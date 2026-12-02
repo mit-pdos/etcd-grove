@@ -30,6 +30,8 @@ open Perennial.gryff.replica (XS rowOwn stackOwn euOwn nSlots)
 open Perennial.gryff.replica2 (Repl2Names tagOf vtOf depsOf cmdOf rid32 handlerIface)
 
 
+variable [model.GrN]
+
 section reps
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [Perennial.gryff.GryffCfg]
 variable [go_gctx : GoGlobalContext]
@@ -139,7 +141,7 @@ def ptrElems (ρ : Repl2Names) (s : RState) (M : GMap replica.Node Loc) : IProp 
 /-- The pure facts of `epaxosOwn`. -/
 def epFacts (xs : XS) (s : RState) (isp : List GoSlice) (cfs : List Loc)
     (M : GMap replica.Node Loc) (cu : GoArray w32 5) (pm : GMap w64 src.gryffproto.ValTag) : Prop :=
-  isp.length = 3 ∧ cfs.length = 3 ∧ s.crtInstance.length = 3 ∧ depsOf cu = s.committedUpTo ∧
+  isp.length = model.nR ∧ cfs.length = model.nR ∧ s.crtInstance.length = model.nR ∧ depsOf cu = s.committedUpTo ∧
       (∀ kk, kk ≠ W64 0 → pm.lookup kk = none) ∧ (pm.lookup (W64 0)).map vtOf = s.prevValTag ∧
       (∀ q i : w32, model.inBox q i = true →
         (s.inst q i).isSome = (M.lookup (sint.Z q, sint.Z i)).isSome) ∧
@@ -147,7 +149,7 @@ def epFacts (xs : XS) (s : RState) (isp : List GoSlice) (cfs : List Loc)
       (∀ n, (n ∈ xs.1 ∨ xs.numF n ≠ 0 ∨ xs.lowF n ≠ 0) → (M.lookup n).isSome) ∧
       (∀ n, (n ∈ xs.1 ∨ xs.numF n ≠ 0 ∨ xs.lowF n ≠ 0) →
         replica2.committedOrExecuted s n = true) ∧
-      s.conf.length = 3
+      s.conf.length = model.nR
 
 /-- `replica2.epaxosOwn` (its instances `instsG`, its pure part `epFacts`). -/
 def epaxosOwnG (ρ : Repl2Names) (h r : Loc) (xs : XS) (s : RState) : IProp GF :=
@@ -164,7 +166,7 @@ def epaxosOwnG (ρ : Repl2Names) (h r : Loc) (xs : XS) (s : RState) : IProp GF :
     crtS ↦* s.crtInstance ∗
     ghostMapAuth ρ.ptrs 1 M ∗ ptrElems ρ s M ∗
     ([∗list] q ↦ sq ∈ isp, rowOwn M q sq) ∗ instsG ρ xs s M ∗
-    ([∗list] q ∈ List.finRange 3, monoNatAuthOwn (ρ.crt q) 1 (sint.Z (s.crt (rid32 q))).toNat) ∗
+    ([∗list] q ∈ List.finRange model.nR, monoNatAuthOwn (ρ.crt q) 1 (sint.Z (s.crt (rid32 q))).toNat) ∗
     ([∗list] q ↦ cr ∈ cfs, confRepG cr (s.confAt q)) ∗ confRepG msR s.maxSeqK0 ∗
     pvtR ↦$ pm ∗ epaxosRestG h ∗ ⌜epFacts xs s isp cfs M cu pm⌝)
 
@@ -177,7 +179,7 @@ def bagAtG {V : Type} [Pos.Countable V] [ZeroVal V] [TypedPointsto (GF := GF) V]
 /-- `replica2.recoverChanP`. -/
 def recoverChanPG (ρ : Repl2Names) (p : Loc) : IProp GF :=
   iprop(∃ q i : w32, p ↦ (src.gryff.instanceId.mk q i) ∗ ⌜model.rowOk q = true ∧ 0 ≤ sint.Z i⌝ ∗
-    ∃ hq : sint.Z q < 3, monoNatLbOwn (ρ.crt ⟨(sint.Z q).toNat, by omega⟩) ((sint.Z i).toNat + 1))
+    ∃ hq : sint.Z q < model.nR, monoNatLbOwn (ρ.crt ⟨(sint.Z q).toNat, by have := model.nR_pos; omega⟩) ((sint.Z i).toNat + 1))
 
 /-- `replica2.eoChanP`, with the receive token abstract (`Tok`). -/
 def eoChanPG (Tok : Msg → IProp GF) (p : Loc) : IProp GF :=

@@ -22,6 +22,8 @@ namespace Perennial.gryff.pure
 
 open model kahn proto dsverify_lab.harness
 
+variable [GrN]
+
 /-! ## The theorems -/
 
 section

@@ -15,8 +15,10 @@ namespace Perennial.gryff.pure
 
 open model kahn proto dsverify_lab.harness
 
+variable [GrN]
+
 /-- The new entry number is above every entry's number and short reads. -/
-theorem fresh_n {l : List Label} {c : Cfg gNet} (hr : RRec l c) (i : Fin 3) :
+theorem fresh_n {l : List Label} {c : Cfg gNet} (hr : RRec l c) (i : Fin nR) :
     sint.Z ((stR c i).maxN + 1) = sint.Z (stR c i).maxN + 1 ∧
     ∀ k e, (stR c i).ongoingReqs.get? k = some e → sint.Z k < sint.Z ((stR c i).maxN + 1) ∧
       ∀ x ∈ e.shortReads, sint.Z x < sint.Z ((stR c i).maxN + 1) := by
@@ -30,7 +32,7 @@ theorem ne_of_Z_lt {a b : w32} (h : sint.Z a < sint.Z b) : a ≠ b := by
   intro e; subst e; omega
 
 /-- Client writes. -/
-theorem rinv_write {l : List Label} {c c' : Cfg gNet} {i : Fin 3} {s' : RState} {o : List Out}
+theorem rinv_write {l : List Label} {c c' : Cfg gNet} {i : Fin nR} {s' : RState} {o : List Out}
     {rid cid : w32} {k v : w64} {d : Dep} (hs : StepAt l c i (.write rid cid k v d) c' s' o)
     (hW : WInv l c) (hi : RInv l c) : RInv (l ++ [(i, .write rid cid k v d)]) c' := by
   obtain ⟨hu0, hcid, hn24, rfl, hnor⟩ := stepClientWrite_spec' hs.ok
@@ -44,7 +46,7 @@ theorem rinv_write {l : List Label} {c c' : Cfg gNet} {i : Fin 3} {s' : RState} 
   obtain ⟨hops', huniq⟩ := new_op_facts hops hW hu0 hr.uniq
   obtain ⟨hZn, hfr⟩ := fresh_n hr i
   have hsti := hs.sti
-  have hsent : ∀ j, sentR j o = [.write1 m0] := by intro j; rw [hm0]; exact sentR_three' _ j
+  have hsent : ∀ j, sentR j o = [.write1 m0] := by intro j; rw [hm0]; exact sentR_sendAll _ j
   -- old keys differ from the new one
   have hkne : ∀ cid' rid', (cid', rid') ∈ (stR c i).used → 0 ≤ sint.Z cid' →
       shiftInts rid' cid' ≠ shiftInts rid cid := by

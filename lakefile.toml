@@ -1,5 +1,14 @@
 name = "etcdGrove"
-defaultTargets = ["EtcdGrove", "RaftTla", "RaftWitness", "RaftNoAx", "PorcupineDag", "Bbolt", "WalTester", "SpecPlan", "Robustness", "Net", "KvRaft", "Dsverify", "Vr", "Paxos", "SwiftPaxos", "Craq", "Epaxos", "Rabia", "Gryff", "Hraft"]
+defaultTargets = ["EtcdGrove", "RaftTla", "RaftWitness", "RaftNoAx", "PorcupineDag", "Bbolt", "WalTester", "SpecPlan", "Robustness", "Net", "KvRaft", "Vr", "Paxos", "SwiftPaxos", "Craq", "Epaxos", "EpaxosStar", "Rabia", "Gryff", "GryffStar", "Hraft", "QuePaxa"]
+
+# Threads per `lean` (notes/STATUS.md, "Build performance (2026-12-02)"): Lake runs `LEAN_NUM_THREADS`
+# compiles at once (default: the cores), but `lean` ignores that variable and starts a thread pool of
+# its own `-j`, by default the machine's cores (192 on the build VM). A module's parallel elaboration
+# costs CPU: on the VM, its modules of over 30s took 41% more CPU with the default than with `-j1`,
+# 16% more with `-j4` (12% and 1% on 24 saturated cores, CI's shape), at 91-93% of the default's
+# speed. Untraced (`weakLeanArgs`): changing it rebuilds nothing. Only this package's modules (not Perennial's); `etc/timed-build.py --lean-threads`
+# overrides it.
+weakLeanArgs = ["-j4"]
 
 # The Perennial framework, including the Goose translator that produced `Code/` and
 # `GeneratedProof/` (checked by `etc/goose.py --check`). The pin follows branch `lean` of
@@ -7,7 +16,7 @@ defaultTargets = ["EtcdGrove", "RaftTla", "RaftWitness", "RaftNoAx", "PorcupineD
 [[require]]
 name = "perennial"
 git = "https://github.com/mit-pdos/perennial"
-rev = "82b1a1e5192ec4089aceee4a05402f269b65e14e"
+rev = "ef47b51782bc70045dea199cbf97e8f31766b2f1"
 
 # Everything here, laid out by kind and then by Go package path:
 #   Code/<pkg>, GeneratedProof/<pkg>  the Goose translations of raft and of etcd's
@@ -139,12 +148,9 @@ globs = ["Net.+"]
 name = "KvRaft"
 globs = ["KvRaft.+"]
 
-# The dsverify kits ported onto the net extension (notes/dsverify-net-port-plan.md, phase 6;
-# notes/dsv-paxos.md): each kit's Go (etc/goose.py's project dsv-<kit>) and proof, over the part
-# Net's `net` and remote, the main tree's lintest and porcupine. Nothing outside Dsverify imports it.
-[[lean_lib]]
-name = "Dsverify"
-globs = ["Dsverify.+"]
+# (Until 2026-12-02 a `lean_lib Dsverify` held the dsverify kits ported onto the net extension,
+# notes/dsverify-net-port-plan.md, phase 6; every kit has since become a part of its own, quepaxa last,
+# etcd-grove#76, and the directory is gone.)
 
 # vr (notes/vr-plain-plan.md): a key-value store replicated by go-vsr (Viewstamped Replication), its
 # Go (etc/goose.py's project vr: the fork and our driver, examples/dsverify/vr) and proof, over the
@@ -170,6 +176,13 @@ globs = ["Hraft.+"]
 [[lean_lib]]
 name = "Rabia"
 globs = ["Rabia.+"]
+# quepaxa (notes/quepaxa-plain-plan.md): a key-value store replicated by QuePaxa over Go's net and
+# gRPC, its Go (etc/goose.py's project quepaxa: the fork and our driver, examples/dsverify/quepaxa) and
+# proof, over the part Net's `net`, remote and scw, the main tree's grpc (models/grpc), protobuf,
+# go-redis's names, lintest and porcupine. Nothing outside QuePaxa imports it.
+[[lean_lib]]
+name = "QuePaxa"
+globs = ["QuePaxa.+"]
 
 # paxos (notes/paxos-plain-plan.md): a write-once register decided by dsverify-lab's fork of xiang90/paxos
 # and our driver (etc/goose.py's project paxos, examples/dsverify/paxos), and its proof, over the part
@@ -201,6 +214,13 @@ globs = ["Craq.+"]
 name = "Epaxos"
 globs = ["Epaxos.+"]
 
+# EPaxos* (notes/epaxos-optimized-quorum-plan.md §7-8): the epaxos fork with EPaxos*'s recovery and
+# optimized fast quorum (etc/goose.py's project epaxos-star, examples/dsverify/epaxos-star) and its model.
+# Its modules declare Epaxos's names: nothing outside EpaxosStar imports it.
+[[lean_lib]]
+name = "EpaxosStar"
+globs = ["EpaxosStar.+"]
+
 # gryff (notes/gryff-plain-plan.md): a register with compare-and-swap replicated by Gryff over net/rpc
 # and TCP, its Go (etc/goose.py's project gryff: dsverify-lab's fork of Gryff and our driver,
 # examples/dsverify/gryff) and proof, over the part Net's `net`, net/rpc, net/http and remote, the main
@@ -208,6 +228,13 @@ globs = ["Epaxos.+"]
 [[lean_lib]]
 name = "Gryff"
 globs = ["Gryff.+"]
+
+# gryff-star (notes/epaxos-optimized-quorum-plan.md §13-14): gryff's fork with EPaxos*'s commit path and
+# recovery (etc/goose.py's project gryff-star, examples/dsverify/gryff-star) and its model. Its modules
+# declare Gryff's names: nothing outside GryffStar imports it.
+[[lean_lib]]
+name = "GryffStar"
+globs = ["GryffStar.+"]
 
 # The Lean certification of the TCP conformance checker's witnesses
 # (examples/net/conform/check/README.md, "Certification in Lean"): replays a witness and the run's

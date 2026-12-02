@@ -6,6 +6,7 @@ module
 
 public import Proof.os.ForLoeb
 public import Proof.os.ErrorOk
+public import Proof.os.ErrnoPathErr
 public import Spec.os.File__SyncS
 public import GooseLang.Ext.Fs.NoIoErrSpecs
 
@@ -69,15 +70,28 @@ theorem os.File.Sync.wp_proofDirS : os.File.Sync.specDirS (GF := GF) (hG := hG) 
     ipureintro; rfl
   · simp only [decide_eq_false he0, Bool.not_false]
     try wp_auto
-    wp_apply os.wp_wrapErrno_ok _ inner name e he0 $$ Hn Hsys as %pe #Hok
+    wp_apply os.wp_wrapErrno_errno _ inner name e $$ Hn as %err #Hpe
+    ihave #Hok := os.fmtErrorOk_of_errnoPathErr err e he0 $$ Hsys Hpe
+    ihave #Hpe2 := Hpe
+    iunfold os.errnoPathErr at Hpe2
+    icases Hpe2 with ⟨%pe, %op, %path, %heq, -⟩
+    have hpe : err ≠ interface.nil := by rw [heq]; exact fun h => by cases h
     wp_for_post
     iapply HΦ
     iframe
     isplitl []
     · (repeat' isplitl []) <;> iassumption
     ileft
+    isplitr
+    · ipureintro; exact ⟨hpe, hne he0⟩
     iframe Hok
-    ipureintro; exact ⟨fun h => (by cases h), hne he0⟩
+    unfold osErrKnown
+    iright
+    iexists e
+    isplitr
+    · ipureintro; exact he0
+    iright
+    iexact Hpe
 
 end proof
 

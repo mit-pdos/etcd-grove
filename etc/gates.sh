@@ -377,7 +377,9 @@ python3 examples/models/jsonetcd/jsonmodel_forks.py >> "$tmp/nm.log" 2>&1 || nm=
 for x in "examples/dsverify/swiftpaxos/examples/swiftnet/rpc.toml:examples/dsverify/swiftpaxos/examples/swiftnet:swiftnet" \
          "examples/dsverify/craq/examples/craqnet/rpc.toml:examples/dsverify/craq/examples/craqnet:craqnet" \
          "examples/dsverify/epaxos/examples/epaxosnet/rpc.toml:examples/dsverify/epaxos/examples/epaxosnet:epaxosnet" \
+         "examples/dsverify/epaxos-star/examples/epaxosnet/rpc.toml:examples/dsverify/epaxos-star/examples/epaxosnet:epaxosnet" \
          "examples/dsverify/gryff/examples/gryffnet/rpc.toml:examples/dsverify/gryff/examples/gryffnet:gryffnet" \
+         "examples/dsverify/gryff-star/examples/gryffnet/rpc.toml:examples/dsverify/gryff-star/examples/gryffnet:gryffnet" \
          "examples/dsverify/hraft/examples/hraftnet/rpc.toml:examples/dsverify/hraft/examples/hraftnet:hraftnet" \
          "examples/dsverify/hraft/examples/antithesis/rpc.toml:examples/dsverify/hraft/examples/antithesis:antithesis"; do
   IFS=: read -r t o p <<< "$x"

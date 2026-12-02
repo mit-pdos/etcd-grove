@@ -941,7 +941,10 @@ membership_NewClusterFromURLsMap: membership_NewCluster membership_NewMember mem
 membership_RaftCluster__MemberByName: Member__Clone
 etcdserver_isMemberBootstrapped: ?
 etcdserver_bootstrapNewClusterNoWAL: config_ServerConfig__VerifyBootstrap membership_WithMaxLearners membership_NewClusterFromURLsMap membership_RaftCluster__MemberByName config_ServerConfig__BootstrapTimeoutEffective etcdserver_isMemberBootstrapped config_ServerConfig__ShouldDiscover types_ID__String fmt_Errorf
-etcdserver_bootstrapCluster: etcdserver_bootstrapNewClusterNoWAL
+# (bootstrap restart S4-B, 2026-12-02) one spec of `bootstrapCluster` for both cases: the restart's
+# `bootstrapClusterWithWAL` (proved) is a hypothesis here (`?`), its `IsDirWriteable` proved in the WAL Link only
+etcdserver_bootstrapClusterWithWAL: ?
+etcdserver_bootstrapCluster: etcdserver_bootstrapNewClusterNoWAL etcdserver_bootstrapClusterWithWAL
 membership_RaftCluster__ID+O:
 membership_RaftCluster__buildMembershipMetric: types_ID__String_ptr prometheus_GaugeVec__WithLabelValues prometheus_gauge__Set
 membership_RaftCluster__SetID: membership_RaftCluster__buildMembershipMetric
@@ -949,7 +952,6 @@ membership_ValidateMaxLearnerConfig:
 schema_membershipBackend__MustCreateBackendBuckets+Fresh: backend__BatchTx batchTxBuffered__LockOutsideApply batchTxBuffered__UnsafeCreateBucket batchTxBuffered__Unlock schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket
 membership_RaftCluster__SetBackend+Fresh: schema_membershipBackend__MustCreateBackendBuckets+Fresh
 etcdserver_bootClusterRows: ?
-bootstrappedCluster__Finalize: membership_RaftCluster__ID+O membership_RaftCluster__SetID schema_NewMembershipBackend membership_RaftCluster__SetBackend+Fresh RaftCluster__Members membership_ValidateMaxLearnerConfig RaftCluster__IsIDRemoved etcdserver_bootClusterRows
 # (restart S3, D2 (b), 2026-11-11) the restarted raft storage (bootstrap.go), with its body, over
 # raft's storage methods: the restart contract's `memStorRestarted` is its post
 bootstrappedWAL__MemoryStorage: =srvApi_wp_NewMemoryStorage MemoryStorage__ApplySnapshot =srvApi_wp_MemSetHardState =srvApi_wp_MemAppend
@@ -964,10 +966,39 @@ bootstrappedWAL__MemoryStorage: =srvApi_wp_NewMemoryStorage MemoryStorage__Apply
 membership_RaftCluster__ID+Frac:
 config_ServerConfig__WALDir:
 wal_Create+Srv: ?
-pbutil_MustMarshalMessage+Meta: ?
+# (#50 7294142029, 2026-12-01) the WAL metadata codec of `walmetadata.go` (etcd fork `d60ae0595`), which
+# replaced `pbutil.MustMarshalMessage`/`MustUnmarshalMessage` of `etcdserverpb.Metadata` and their two
+# hypothesis specs (`specMeta`)
+walMetaAppendVarint:
+marshalWALMetadata: walMetaAppendVarint
+walMetaReadVarint:
+walMetaSkipFixed:
+unmarshalWALMetadata: walMetaReadVarint
 zap_Logger__Panic: pool_Pool__Get
-bootstrapNewWAL: pbutil_MustMarshalMessage+Meta membership_RaftCluster__ID+Frac config_ServerConfig__WALDir wal_Create+Srv zap_Logger__Panic zap_Error
+bootstrapNewWAL: marshalWALMetadata membership_RaftCluster__ID+Frac config_ServerConfig__WALDir wal_Create+Srv zap_Logger__Panic zap_Error
 bootstrapStorage: bootstrapNewWAL
+# (bootstrap restart S1, 2026-11-29) the haveWAL branch's leaves
+buildConfStateFromV3store: schema_NewMembershipBackend schema_membershipBackend__MustReadMembersFromBackend
+newestSnapshotEntry: =go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetIndex.wp_proof
+bootstrappedCluster__databaseFileMissing: semver_v3_New v3_Version__LessThan
+# (bootstrap restart S4-B, 2026-12-02) one spec of `Finalize` for both cases (moved here from above, after
+# `databaseFileMissing`): the restart's `Recover` on the cluster not yet shared, the PROPOSED folded spec of
+# `Recover` (a hypothesis), the cluster's `Version` (for `databaseFileMissing`'s `clusterVersionMono`)
+membership_RaftCluster__Recover+Folded: ?
+bootstrappedCluster__Finalize: membership_RaftCluster__ID+O membership_RaftCluster__SetID schema_NewMembershipBackend membership_RaftCluster__SetBackend+Fresh RaftCluster__Members membership_ValidateMaxLearnerConfig RaftCluster__IsIDRemoved etcdserver_bootClusterRows membership_RaftCluster__Recover+Folded RaftCluster__Version bootstrappedCluster__databaseFileMissing
+# (bootstrap restart S3, 2026-11-30) the haveWAL branch's raft record over `MemoryStorage`'s restart arm, and
+# the owned cluster's `Members()` (`bootstrapClusterWithWAL`'s, before any lock invariant). Not linked here:
+# `bootstrapClusterWithWAL` itself (proved), whose `IsDirWriteable` callee is proved at every file-extension
+# instance in the WAL Link only (as `bootstrapSnapshot`'s `TouchDirAll`); S5 links it as `bootstrap`'s callee
+membership_RaftCluster__Members+Owned: Member__Clone sort_Sort MembersByID__Len MembersByID__Less MembersByID__Swap
+bootstrapRaftFromWAL: bootstrappedWAL__MemoryStorage raftConfig
+# (bootstrap restart S2, 2026-12-02) a restart's catch-up when the backend is not ahead of the WAL
+bootstrappedWAL__catchUpWithBackend: schema_ReadConsistentIndex HardState__GetCommit
+# (bootstrap restart S2, 2026-12-02) `openWALFromSnapshot` (proved) is not linked here either: its WAL callees
+# (`Open`, `ReadAll`, `Close`, `Repair`, `Repair.specHeld`, `RecordSnapshotDrop`) are proved at the
+# file-extension instances, in the WAL Link; S5 links it with `bootstrapClusterWithWAL`
+# (bootstrap restart S2, 2026-12-02) nor is `bootstrapWALFromSnapshot` (proved, over `openWALFromSnapshot.spec`,
+# `catchUpWithBackend`, the log line's callees, `GetTerm` and `SetRaftTerm`): S5 links it with `openWALFromSnapshot`
 zap_Logger__Named: ?
 raftConfig: zap_Logger__Named NewRaftLoggerZap
 membership_RaftCluster__MemberIDs+Mem: ?
@@ -975,7 +1006,7 @@ membership_RaftCluster__MemberByName+Mem: ?
 membership_RaftCluster__Member+Mem: ?
 bootstrappedWAL__MemoryStorage+Fresh: =srvApi_wp_NewMemoryStorage
 bootstrapRaftFromCluster: membership_RaftCluster__MemberByName+Mem membership_RaftCluster__Member+Mem json_MarshalMemberPtr types_ID__String_ptr types_ID__String membership_RaftCluster__ID zap_String zap_Logger__Info zap_Logger__Panic zap_Error bootstrappedWAL__MemoryStorage+Fresh raftConfig
-bootstrapRaft: membership_RaftCluster__MemberIDs+Mem bootstrapRaftFromCluster
+bootstrapRaft: membership_RaftCluster__MemberIDs+Mem bootstrapRaftFromCluster bootstrapRaftFromWAL
 # (claim #34 step 4, 2026-11-25) `bootstrap` itself at a first start (bootstrap.go), over stages 2-4's
 # callees. Pending (`?`), each a hypothesis of `wp_bootstrap`: `bootstrapSnapshot` (proved, but its
 # `TouchDirAll`/`RemoveMatchFile` callees are linked only in the WAL Link, whose results also take

@@ -21,6 +21,8 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net proto
 open Perennial.gryff.model (RState Copy LB Proposal Msg Ev Out Cmd Deps)
 open Perennial.gryff.replica (XS rowOwn nSlots)
 
+variable [model.GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section
@@ -34,8 +36,8 @@ variable [strconvA : strconv.Assumptions] -- N-5
 set_option goose.wp.extras true
 
 /-- `updateCommitted(replica)`. -/
-theorem wp_updateCommitted' (ρ : Repl2Names) (k : Fin 3) (r gR h : Loc) (xs : XS) (s s' : RState)
-    (q : w32) (hq : 0 ≤ sint.Z q ∧ sint.Z q < 3) (hres : model.updateCommitted s q = some s') :
+theorem wp_updateCommitted' (ρ : Repl2Names) (k : Fin model.nR) (r gR h : Loc) (xs : XS) (s s' : RState)
+    (q : w32) (hq : 0 ≤ sint.Z q ∧ sint.Z q < model.nR) (hres : model.updateCommitted s q = some s') :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ attrEnv k r gR h ∗
         epaxosOwn ρ h r xs s }}
       (App (Val (h @!! go.GoType.PointerType src.gryff.EPaxosRMWHandler.ty @!! go!"updateCommitted"))
@@ -60,6 +62,7 @@ theorem wp_updateCommitted' (ρ : Repl2Names) (k : Fin 3) (r gR h : Loc) (xs : X
     #HR', #HnoC, #HispS, #Hisp, #HcrtS, #Hc1S, #Hcfs, #HmsR, #HpvtR, Hcu, Hcrt, HM, HMe, Hrows, Hinsts,
     Hmono, Hconfs, Hms, Hpm, Hrest, %Hf⟩
   wp_auto
+  have _hn3 := model.nR_le_three
   have hqn : (sint.Z q).toNat = q.toNat := by
     have h1 : uint.Z q = sint.Z q := by word
     have h2 : uint.Z q = (q.toNat : Int) := rfl
@@ -105,7 +108,7 @@ theorem wp_updateCommitted' (ρ : Repl2Names) (k : Fin 3) (r gR h : Loc) (xs : X
   ihave %HispSlen := ownSlice_len _ _ _ $$ Hisp
   ihave %Hsqlen := ownSlice_len _ _ _ $$ Hrow
   have hvb : 0 ≤ sint.Z (kk + 1) ∧ sint.Z (kk + 1) < model.SLOTS := by
-    simp only [model.nR_three_int, model.inBox, decide_eq_true_eq] at hbox; exact ⟨hbox.2.2.1, hbox.2.2.2⟩
+    simp only [model.inBox, decide_eq_true_eq] at hbox; exact ⟨hbox.2.2.1, hbox.2.2.2⟩
   have hjw : sint.Z (W64 (sint.Z (kk + 1))) = sint.Z (kk + 1) := by word
   obtain ⟨p, hp⟩ : ∃ p, ptrs[(sint.Z (W64 (sint.Z (kk + 1)))).toNat]? = some p :=
     ⟨_, List.getElem?_eq_getElem (by

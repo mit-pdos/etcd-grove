@@ -195,21 +195,13 @@ end Perennial.gryff.replica2.h3
 
 namespace Perennial.gryff.replica2.h3
 open Perennial.gryff.model
-
-/-- A broadcast from replica `k`: to `k + 1`, then `k + 2` (mod 3). -/
-theorem bcast_eq (s : RState) (k : Fin 3) (hid : s.id = BitVec.ofNat 32 k.val) (m : Msg) :
-    bcast s m = some [.send (k + 1) m, .send (k + 2) m] := by
-  have h0 : sint.Z (0 : w32) = 0 := rfl
-  have h1 : sint.Z (1 : w32) = 1 := rfl
-  have h2 : sint.Z (2 : w32) = 2 := rfl
-  set_option linter.unusedSimpArgs false in
-  rcases k with ⟨_ | _ | _ | n, hk⟩
-  all_goals first | omega | (simp [bcast, peerOrder, sendPeer, sendTo, dstOf, hid, h0, h1, h2] <;> rfl)
+variable [GrN]
 
 end Perennial.gryff.replica2.h3
 
 namespace Perennial.gryff.replica2.h3
 open Perennial.gryff.model
+variable [GrN]
 
 /-- `handlePrepare`'s reply to a Prepare on a new copy. -/
 def prepNewReply (s : RState) (m : PrepareM) : PrepareReplyM :=
@@ -275,17 +267,18 @@ end Perennial.gryff.replica2.h3
 
 namespace Perennial.gryff.replica2.h3
 open Perennial.gryff.model
+variable [GrN]
 
 /-- A send to a peer: its destination is a replica id other than the sender's. -/
-theorem sendPeer_some (s : RState) (k : Fin 3) (hid : s.id = BitVec.ofNat 32 k.val) (x : w32)
+theorem sendPeer_some (s : RState) (k : Fin nR) (hid : s.id = BitVec.ofNat 32 k.val) (x : w32)
     (m : Msg) (o : Out) (h : sendPeer s x m = some o) :
-    ∃ q : Fin 3, x = BitVec.ofNat 32 q.val ∧ q ≠ k ∧ o = .send q m := by
+    ∃ q : Fin nR, x = BitVec.ofNat 32 q.val ∧ q ≠ k ∧ o = .send q m := by
   unfold sendPeer sendTo dstOf at h
   by_cases hx : x = s.id
   · simp [hx] at h
   · simp only [hx, ↓reduceIte] at h
-    by_cases hr : 0 ≤ sint.Z x ∧ sint.Z x < 3
-    · rw [dif_pos (show 0 ≤ sint.Z x ∧ sint.Z x < (nR : Int) from hr)] at h
+    by_cases hr : 0 ≤ sint.Z x ∧ sint.Z x < (nR : Int)
+    · rw [dif_pos hr] at h
       simp only [Option.map_some, Option.some.injEq] at h
       have hx' : x = BitVec.ofNat 32 (sint.Z x).toNat := by
         have hc := BitVec.toInt_eq_toNat_cond x
@@ -296,12 +289,13 @@ theorem sendPeer_some (s : RState) (k : Fin 3) (hid : s.id = BitVec.ofNat 32 k.v
         split at hc <;> omega
       refine ⟨⟨(sint.Z x).toNat, by omega⟩, hx', ?_, h.symm⟩
       intro e; apply hx; rw [hid, hx', ← e]
-    · rw [dif_neg (show ¬(0 ≤ sint.Z x ∧ sint.Z x < (nR : Int)) from hr)] at h; simp at h
+    · rw [dif_neg hr] at h; simp at h
 
 end Perennial.gryff.replica2.h3
 
 namespace Perennial.gryff.replica2.h3
 open Perennial.gryff.model
+variable [GrN]
 
 /-! `setInst` changes the instances only. -/
 section setInst
@@ -327,6 +321,7 @@ end Perennial.gryff.replica2.h3
 
 namespace Perennial.gryff.replica2.h3
 open Perennial.gryff.model
+variable [GrN]
 
 /-- The copy recovery starts from (`InstanceSpace[q][i]`, or the fresh `&Instance{...}`). -/
 def recBase (s : RState) (q i : w32) : Copy :=
@@ -415,6 +410,7 @@ end Perennial.gryff.replica2.h3
 
 namespace Perennial.gryff.replica2.h3
 open Perennial.gryff.model
+variable [GrN]
 
 /-- `handlePrepareReply`'s guards (the code's early returns), then `prMain`. -/
 theorem stepPrepareReply_guards (s s' : RState) (m : PrepareReplyM) (outs : List Out)

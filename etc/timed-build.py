@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run `lake build`, recording how long each module compile took.
 
-    ./etc/timed-build.py [--dir DIR] [--] [LAKE_ARGS...]
+    ./etc/timed-build.py [--dir DIR] [--lean-threads N] [--] [LAKE_ARGS...]
     ./etc/timed-build.py --selftest
 
 Runs `lake build LAKE_ARGS` with Lake pointed at a copy of the Lean toolchain
@@ -14,6 +14,14 @@ not hash the `lean` path into its traces, so this is `lake build`: it rebuilds
 exactly what a plain `lake build` would, leaves the same build behind, and
 exits with Lake's status. Only the modules it compiles are timed; one a plain
 `lake build` compiled stays up to date, and untimed, until it changes.
+
+Threads: Lake runs `LEAN_NUM_THREADS` compiles at once (default: the cores),
+but `lean` ignores that variable: each compile's own thread pool is its `-j`,
+the lakefile's `weakLeanArgs` for this package's modules, otherwise the
+machine's cores. `--lean-threads N` (or `$TIMED_BUILD_LEAN_THREADS`) makes the
+shim pass `-j N` last to every module compile, of every package, overriding
+the lakefile's; Lake's traces hold neither, so it changes no trace. For
+measuring the thread count; a build of record leaves it to the lakefile.
 
 `etc/build-report.py` reports on the recorded builds (it only reads them).
 Standard library only.
@@ -31,13 +39,16 @@ import time
 DEFAULT_DIR = os.path.join(".lake", "build-report")
 
 
-def wrap(real_lean, log, args):
+def wrap(real_lean, log, args, threads=None):
     """Run the real `lean` on `args`; if it compiles a module, record it.
 
     Lake also runs `lean --githash` and the like; only invocations with a
     `.lean` source are recorded.
     """
     src = next((a for a in args if a.endswith(".lean")), None)
+    if threads is not None and src is not None:
+        # Last: `lean` takes the last `-j`, so this overrides the lakefile's.
+        args = args + ["-j", str(threads)]
     start = time.time()
     pid = os.fork()
     if pid == 0:
@@ -83,7 +94,7 @@ def real_sysroot():
     return out.stdout.strip()
 
 
-def make_sysroot(root, real, log):
+def make_sysroot(root, real, log, threads=None):
     """A copy of the toolchain at `root`, all symlinks except a `bin/lean` shim."""
     shutil.rmtree(root, ignore_errors=True)
     os.makedirs(os.path.join(root, "bin"))
@@ -102,12 +113,14 @@ def make_sysroot(root, real, log):
         os.path.join(real, "bin", "lean"),
         os.path.abspath(log),
     ]
+    if threads is not None:
+        cmd[4:4] = ["--threads", str(threads)]
     with open(shim, "w") as f:
         f.write(f'#!/bin/sh\nexec {shlex.join(cmd)} "$@"\n')
     os.chmod(shim, 0o755)
 
 
-def run_build(outdir, lake_args):
+def run_build(outdir, lake_args, threads=None):
     """Run `lake build lake_args` under the shim; (build id, lake's exit status)."""
     os.makedirs(outdir, exist_ok=True)
     start = time.time()
@@ -119,10 +132,13 @@ def run_build(outdir, lake_args):
             "start": start,
             "args": lake_args,
             "cores": os.cpu_count(),
+            "affinity": len(os.sched_getaffinity(0)),
+            "lake_jobs": os.environ.get("LEAN_NUM_THREADS"),
+            "lean_threads": threads,
         }
         f.write(json.dumps({"meta": meta}) + "\n")
     root = os.path.join(outdir, "sysroot")
-    make_sysroot(root, real_sysroot(), log)
+    make_sysroot(root, real_sysroot(), log, threads)
     env = dict(
         os.environ, LAKE_OVERRIDE_LEAN="true", LEAN_SYSROOT=os.path.abspath(root)
     )
@@ -148,7 +164,7 @@ def selftest():
         # A fake `lean` that compiles only when given a .lean file.
         fake = os.path.join(tmp, "lean")
         with open(fake, "w") as f:
-            f.write('#!/bin/sh\ncase "$*" in *--fail*) exit 3;; esac\necho out\n')
+            f.write('#!/bin/sh\ncase "$*" in *--fail*) exit 3;; *-j*) echo "$*"; exit 0;; esac\necho out\n')
         os.chmod(fake, 0o755)
         wlog = os.path.join(tmp, "w.jsonl")
         script = os.path.abspath(__file__)
@@ -161,6 +177,16 @@ def selftest():
                 check=False,
             )
 
+        p = subprocess.run(
+            [sys.executable, "-I", script, "--wrap", "--threads", "2", fake, wlog + ".t", "M.lean"],
+            capture_output=True, text=True, check=False,
+        )
+        check("shim passes --threads as -j to compiles", p.stdout == "M.lean -j 2\n")
+        p = subprocess.run(
+            [sys.executable, "-I", script, "--wrap", "--threads", "2", fake, wlog + ".t", "-j", "4", "M.lean"],
+            capture_output=True, text=True, check=False,
+        )
+        check("shim's -j comes after a compile's own", p.stdout == "-j 4 M.lean -j 2\n")
         p = shim("--githash")
         check("shim passes stdout through", p.stdout == "out\n")
         check("shim records nothing for non-compiles", not os.path.exists(wlog))
@@ -180,9 +206,12 @@ def selftest():
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
-    # The shim: --wrap REAL_LEAN LOG ARGS..., everything after passed to lean.
+    # The shim: --wrap [--threads N] REAL_LEAN LOG ARGS..., everything after passed to lean.
     if argv[:1] == ["--wrap"]:
-        return wrap(argv[1], argv[2], argv[3:])
+        threads = None
+        if argv[1:2] == ["--threads"]:
+            threads, argv = int(argv[2]), argv[:1] + argv[3:]
+        return wrap(argv[1], argv[2], argv[3:], threads)
     if argv in (["-h"], ["--help"]):
         print(__doc__.strip())
         return 0
@@ -191,9 +220,17 @@ def main(argv=None):
     outdir = DEFAULT_DIR
     if argv[:1] == ["--dir"] and len(argv) > 1:
         outdir, argv = argv[1], argv[2:]
+    threads = os.environ.get("TIMED_BUILD_LEAN_THREADS") or None
+    if argv[:1] == ["--lean-threads"] and len(argv) > 1:
+        threads, argv = argv[1], argv[2:]
+    if threads is not None:
+        threads = int(threads)
+        if threads < 1:
+            print("timed-build: --lean-threads wants a positive number", file=sys.stderr)
+            return 2
     if argv[:1] == ["--"]:
         argv = argv[1:]
-    build, status = run_build(outdir, argv)
+    build, status = run_build(outdir, argv, threads)
     print(f"timed-build: recorded build {build} in {outdir} (lake exited {status}); "
           "`etc/build-report.py` reports on it", file=sys.stderr)
     return status

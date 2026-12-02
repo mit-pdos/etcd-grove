@@ -45,6 +45,7 @@ public import Perennial.Proof.time.Link
 public import Proof.encoding.base64.Init
 public import Proof.google_golang_org.grpc.codes.Init
 public import Proof.google_golang_org.grpc.credentials.Init
+public import Proof.google_golang_org.grpc.credentials.insecure.Init
 public import Proof.google_golang_org.grpc.grpclog.Init
 public import Proof.google_golang_org.grpc.internal.Init
 public import Proof.google_golang_org.grpc.internal.grpcsync.Init

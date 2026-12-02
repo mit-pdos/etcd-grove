@@ -19,6 +19,8 @@ namespace Perennial.gryff.pure
 
 open model kahn proto
 
+variable [GrN]
+
 /-- The chain frame: `PrevValTag`, the id and the instance counters kept. -/
 def PF (s s' : RState) : Prop :=
   s'.prevValTag = s.prevValTag ∧ s'.id = s.id ∧ s'.crtInstance = s.crtInstance
@@ -280,7 +282,7 @@ theorem PF.pfs {s s' : RState} (h : PF s s') : PFs s s' := Or.inl h
 
 /-- The chain frame over every step: the id is kept, the instance counters only grow, and only
 an execution changes `PrevValTag` (`stepExec_pc`). -/
-theorem step_pc {r : Fin 3} {s s' : RState} {e : Ev} {o : List Out}
+theorem step_pc {r : Fin nR} {s s' : RState} {e : Ev} {o : List Out}
     (h : stepR r s e = .ok (s', o)) :
     s'.id = s.id ∧ (∀ q, sint.Z (s.crt q) ≤ sint.Z (s'.crt q)) ∧
       ((∀ q i, e ≠ .exec q i) → s'.prevValTag = s.prevValTag) := by
@@ -336,7 +338,7 @@ theorem PFs.len {s s' : RState} (h : PFs s s') : s'.crtInstance.length = s.crtIn
   · rw [h.2.2]; simp [RState.setCrt]
 
 /-- Every step keeps the length of the instance counters. -/
-theorem step_crt_len {r : Fin 3} {s s' : RState} {e : Ev} {o : List Out}
+theorem step_crt_len {r : Fin nR} {s s' : RState} {e : Ev} {o : List Out}
     (h : stepR r s e = .ok (s', o)) : s'.crtInstance.length = s.crtInstance.length := by
   cases e with
   | read => exact (stepClientRead_pf h).pfs.len
@@ -367,7 +369,7 @@ theorem step_crt_len {r : Fin 3} {s s' : RState} {e : Ev} {o : List Out}
     | executeOverwrite => exact (stepExecuteOverwrite_pf h).pfs.len
 
 /-- An RMW request raises its replica's own instance counter by one. -/
-theorem stepRMW_crt {r : Fin 3} {s s' : RState} {rid cid : w32} {k : w64} {d : Dep} {a b : w64}
+theorem stepRMW_crt {r : Fin nR} {s s' : RState} {rid cid : w32} {k : w64} {d : Dep} {a b : w64}
     {o : List Out} (h : stepR r s (.rmw rid cid k d a b) = .ok (s', o))
     (hlen : (s.id).toNat < s.crtInstance.length) :
     sint.Z (s'.crt s.id) = sint.Z (s.crt s.id) + 1 := by

@@ -16,8 +16,10 @@ namespace Perennial.gryff.pure.tot
 
 open model kahn
 
+variable [GrN]
+
 /-- A copy with bookkeeping replaced by one with bookkeeping of the same proposals and candidate. -/
-theorem Good.setLb {st : Fin 3 → RState} {r : Fin 3} {S : RState} (h : Good st r S) {q i : w32}
+theorem Good.setLb {st : Fin nR → RState} {r : Fin nR} {S : RState} (h : Good st r S) {q i : w32}
     {c c' : Copy} (hc : S.inst q i = some c) {lb0 : LB} (hlb0 : c.lb = some lb0)
     (hne : c.status ≠ St.EXECUTED) (hcm : c'.cmds = c.cmds) (hl : c'.leader = c.leader)
     (hs : c'.slot = c.slot) (hst : stOk c'.status) (hnn : c'.status ≠ St.NONE)
@@ -42,8 +44,8 @@ theorem Good.setLb {st : Fin 3 → RState} {r : Fin 3} {S : RState} (h : Good st
   · intro c1 h1; rw [hc] at h1; cases h1
     exact ⟨fun _ => Or.inl (by rw [hlb]; simp), fun hx => absurd hx hne⟩
 
-theorem bcast_out {st : Fin 3 → RState} {r : Fin 3} {S' : RState} (hid : S'.id = rid32 r)
-    (msg : Msg) (P : Fin 3 → Nat) (hm : ∀ d, d ≠ r → MInv P (upd st r S') d msg) :
+theorem bcast_out {st : Fin nR → RState} {r : Fin nR} {S' : RState} (hid : S'.id = rid32 r)
+    (msg : Msg) (P : Fin nR → Nat) (hm : ∀ d, d ≠ r → MInv P (upd st r S') d msg) :
     OkO (bcast S' msg) (fun outs => ∀ x ∈ outs, OutOk P (upd st r S') x) := by
   rw [bcast_eq hid]
   refine OkO.some ?_
@@ -53,12 +55,12 @@ theorem bcast_out {st : Fin 3 → RState} {r : Fin 3} {S' : RState} (hid : S'.id
   exact hm d (peers_ne hd)
 
 /-- `r`'s own copy (in its new state) with bookkeeping: the proposer of a request. -/
-theorem PropC.self {st : Fin 3 → RState} {r : Fin 3} {S' : RState} {q i : w32} {c : Copy}
+theorem PropC.self {st : Fin nR → RState} {r : Fin nR} {S' : RState} {q i : w32} {c : Copy}
     (hc : S'.inst q i = some c) (hl : c.lb ≠ none) : PropC (upd st r S') r q i :=
   ⟨c, by rw [upd_self]; exact hc, Or.inl hl⟩
 
 /-- An Accept broadcast by `r` for its copy. -/
-theorem accept_out {st : Fin 3 → RState} {r : Fin 3} {S' : RState} (hid : S'.id = rid32 r)
+theorem accept_out {st : Fin nR → RState} {r : Fin nR} {S' : RState} (hid : S'.id = rid32 r)
     {q i : w32} (hb : InstB (Pf st) q i) (hl : ∃ c, S'.inst q i = some c ∧ c.lb ≠ none)
     (b : w32) {cmds : List Cmd} (hcm : cmdsOk cmds = true) (seq : w32) (deps : Deps) (base : ValTag) :
     OkO (bcastAccept S' q i b cmds seq deps base)
@@ -70,7 +72,7 @@ theorem accept_out {st : Fin 3 → RState} {r : Fin 3} {S' : RState} (hid : S'.i
   exact ⟨⟨r, Ne.symm hd, hid, PropC.self hc hl⟩, hb, hcm⟩
 
 /-- A PreAccept broadcast by `r` for its copy. -/
-theorem preAccept_out {st : Fin 3 → RState} {r : Fin 3} {S' : RState} (hid : S'.id = rid32 r)
+theorem preAccept_out {st : Fin nR → RState} {r : Fin nR} {S' : RState} (hid : S'.id = rid32 r)
     {q i : w32} (hb : InstB (Pf st) q i) (hl : ∃ c, S'.inst q i = some c ∧ c.lb ≠ none)
     (b : w32) {cmds : List Cmd} (hcm : cmdsOk cmds = true) (hne : cmds ≠ []) (seq : w32)
     (deps : Deps) (base : ValTag) :
@@ -83,7 +85,7 @@ theorem preAccept_out {st : Fin 3 → RState} {r : Fin 3} {S' : RState} (hid : S
   exact ⟨⟨r, Ne.symm hd, hid, PropC.self hc hl⟩, hb, hcm, hne⟩
 
 /-- A Prepare broadcast by `r` for its copy. -/
-theorem prepare_out {st : Fin 3 → RState} {r : Fin 3} {S' : RState} (hid : S'.id = rid32 r)
+theorem prepare_out {st : Fin nR → RState} {r : Fin nR} {S' : RState} (hid : S'.id = rid32 r)
     {q i : w32} (hb : InstB (Pf st) q i) (hl : ∃ c, S'.inst q i = some c ∧ c.lb ≠ none)
     (b : w32) :
     OkO (bcastPrepare S' q i b) (fun outs => ∀ x ∈ outs, OutOk (Pf st) (upd st r S') x) := by
@@ -94,7 +96,7 @@ theorem prepare_out {st : Fin 3 → RState} {r : Fin 3} {S' : RState} (hid : S'.
   exact ⟨⟨r, Ne.symm hd, hid, PropC.self hc hl⟩, hb⟩
 
 /-- A Commit broadcast by `r`. -/
-theorem commit_out {st : Fin 3 → RState} {r : Fin 3} {S' : RState} (hid : S'.id = rid32 r)
+theorem commit_out {st : Fin nR → RState} {r : Fin nR} {S' : RState} (hid : S'.id = rid32 r)
     {q i : w32} (hb : InstB (Pf st) q i) {cmds : List Cmd} (hcm : cmdsOk cmds = true) (seq : w32)
     (deps : Deps) (base : ValTag) :
     OkO (bcastCommit S' q i cmds seq deps base)
@@ -133,7 +135,7 @@ macro "accleaf" : tactic => `(tactic|
    · rename_i hx
      exact (OkO.not_none (accept_out (by simpa using hid) hb (by simp) _ hcok.1 _ _ _) hx).elim))
 
-theorem stepAcceptReply_ok (st : Fin 3 → RState) (r : Fin 3) (hI : InvS st) (m : AcceptReplyM)
+theorem stepAcceptReply_ok (st : Fin nR → RState) (r : Fin nR) (hI : InvS st) (m : AcceptReplyM)
     (hm : MInv (Pf st) st r (.acceptReply m)) : Ok (stepAcceptReply (st r) m) (Post st r) := by
   simp only [MInv] at hm
   obtain ⟨hb, c, hc, hlbc⟩ := hm
@@ -166,7 +168,7 @@ theorem stepAcceptReply_ok (st : Fin 3 → RState) (r : Fin 3) (hI : InvS st) (m
           · exact absurd h' (hx _)
         · rw [hacc] at h; revert h; simp only [committedSt]; decide
 
-theorem stepPreAcceptReply_ok (st : Fin 3 → RState) (r : Fin 3) (hI : InvS st)
+theorem stepPreAcceptReply_ok (st : Fin nR → RState) (r : Fin nR) (hI : InvS st)
     (m : PreAcceptReplyM) (hm : MInv (Pf st) st r (.preAcceptReply m)) :
     Ok (stepPreAcceptReply (st r) m) (Post st r) := by
   simp only [MInv] at hm
@@ -210,7 +212,7 @@ theorem stepPreAcceptReply_ok (st : Fin 3 → RState) (r : Fin 3) (hI : InvS st)
           · exact absurd h' (hx _)
         · rw [hpre] at h; revert h; simp only [committedSt]; decide
 
-theorem stepPreAcceptOK_ok (st : Fin 3 → RState) (r : Fin 3) (hI : InvS st)
+theorem stepPreAcceptOK_ok (st : Fin nR → RState) (r : Fin nR) (hI : InvS st)
     (m : PreAcceptOKM) (hm : MInv (Pf st) st r (.preAcceptOK m)) :
     Ok (stepPreAcceptOK (st r) m) (Post st r) := by
   simp only [MInv] at hm

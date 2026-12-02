@@ -32,6 +32,8 @@ open Perennial.gryff.replica2
 open Perennial.gryff.model (RState Copy LB Proposal Msg Ev Out Cmd Deps)
 open Perennial.gryff.replica (XS rowOwn nSlots)
 
+variable [model.GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section
@@ -74,16 +76,19 @@ theorem epaxosRest_cpcounter (h : Loc) :
 /-- `deps` after `j` iterations of `for q := 0; q < N; q++ { deps[q] = -1 }`. -/
 def depsInit (j : Nat) : List w32 := List.replicate j (W32 (-1)) ++ List.replicate (5 - j) (W32 0)
 
-theorem depsInit_succ (j : Nat) (hj : j < 3) :
+theorem depsInit_succ (j : Nat) (hj : j < 5) :
     (depsInit j).set j (W32 (-1)) = depsInit (j + 1) := by
-  obtain rfl | rfl | rfl : j = 0 ∨ j = 1 ∨ j = 2 := by omega
+  obtain rfl | rfl | rfl | rfl | rfl : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 4 := by omega
   all_goals rfl
+
+theorem depsInit_nR : depsInit model.nR = model.initDeps := by
+  simp only [depsInit, model.initDeps]; rfl
 
 variable [pD : GryffPartiDeps (GF := GF)]
 
 /-- `startPhase1(replica, instance, ballot, proposals, cmds, batchSize)`: the step `model.startPhase1`
 (the slot is free or holds an uncommitted copy, replaced; the commands are CAS on key 0). -/
-theorem startPhase1_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR h pa co : Loc)
+theorem startPhase1_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h pa co : Loc)
     (xs : XS) (t : List Ev) (s s' : RState) (outs rest : List Out) (replica islot ballot : w32)
     (psl : GoSlice) (prs : List Proposal) (csl : GoSlice) (cmds : List Cmd) (bs : w64)
     (hstep : model.startPhase1 s replica islot ballot prs cmds = .ok (s', outs))
@@ -106,7 +111,7 @@ theorem startPhase1_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR 
   icases Henv with ⟨#HgR, #Hpa, #Hco, #Hh, #HR, #HId, #HN, #HDur, #Hgen, #Hfix⟩
   wp_auto
   -- `deps[q] = -1` for each replica
-  ihave HI : (∃ j : Nat, "%Hj" ∷ ⌜j ≤ 3⌝ ∗ "q" ∷ q_ptr ↦ W64 (j : Int) ∗
+  ihave HI : (∃ j : Nat, "%Hj" ∷ ⌜j ≤ model.nR⌝ ∗ "q" ∷ q_ptr ↦ W64 (j : Int) ∗
       "deps" ∷ deps_ptr ↦ (array.mk 5 (depsInit j) : GoArray w32 5) : IProp GF) $$ [q deps]
   · iexists 0
     iframe
@@ -114,22 +119,26 @@ theorem startPhase1_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR 
   irename «instance» => Hinst
   wp_for HI
   wp_if_destruct
-  · have hj3 : j < 3 := by word
+  · have _hn3 := model.nR_le_three
+    have hj3 : j < model.nR := by
+      have := Hif; simp only [sint_W64_nR] at this; word
     rw [ite_eq_left (show 0 ≤ sint.Z (W64 (j : Int)) ∧ sint.Z (W64 (j : Int)) < 5 by word)]
     wp_apply wire.wp_store_arr32 $$ [deps] as deps
     · iframe deps; ipureintro; word
     wp_for_post
     iframe
     iexists (j + 1)
-    rw [show (sint.Z (W64 (j : Int))).toNat = j by word, depsInit_succ j hj3]
+    rw [show (sint.Z (W64 (j : Int))).toNat = j by word, depsInit_succ j (by omega)]
     iframe deps
     isplitr
     · ipureintro; omega
     rw [show W64 ((j + 1 : Nat) : Int) = W64 (j : Int) + W64 1 by word]; iexact q
-  obtain rfl : j = 3 := by word
+  obtain rfl : j = model.nR := by
+    have := model.nR_le_three
+    have := Hif; simp only [sint_W64_nR] at this; word
   have hb' := of_decide_eq_true hbox
   obtain ⟨hq0, hq3, hi0, hiS⟩ := hb'
-  have _hn3 : ((model.nR : Nat) : Int) = 3 := rfl
+  have _hn3 := model.nR_le_three
   have hqn : (sint.Z (W64 (sint.Z replica))).toNat = replica.toNat := by
     have h1 : uint.Z replica = sint.Z replica := by word
     have h2 : uint.Z replica = (replica.toNat : Int) := rfl
@@ -138,8 +147,8 @@ theorem startPhase1_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR 
   wp_join iprop(deps_ptr ↦ (array.mk 5 (sp1Deps0 s replica islot) : GoArray w32 5) ∗
       instance_ptr ↦ islot ∗ replica_ptr ↦ replica ∗ e_ptr ↦ h)
     with [deps Hinst replica e] as ⟨deps, Hinst, replica, e⟩
-  · have : sp1Deps0 s (rid32 k) islot = [-1, -1, -1, 0, 0] := by
-      simp only [sp1Deps0, hid]; rw [if_neg (by simp)]
+  · have : sp1Deps0 s (rid32 k) islot = depsInit model.nR := by
+      simp only [sp1Deps0, hid]; rw [if_neg (by simp), depsInit_nR]
     rw [this]
     iframe
   · rw [ite_eq_left (show 0 ≤ sint.Z (W64 (sint.Z replica)) ∧ sint.Z (W64 (sint.Z replica)) < 5 by
@@ -148,8 +157,8 @@ theorem startPhase1_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR 
     · iframe deps; ipureintro; word
     wp_join_done
     rw [hqn]
-    have : sp1Deps0 s replica islot = model.Deps.setAt [-1, -1, -1, 0, 0] replica.toNat (islot - 1) := by
-      simp only [sp1Deps0, hid]; rw [if_pos (by simpa using Hif)]
+    have : sp1Deps0 s replica islot = model.Deps.setAt (depsInit model.nR) replica.toNat (islot - 1) := by
+      simp only [sp1Deps0, hid]; rw [if_pos (by simpa using Hif), depsInit_nR]
     rw [this]
     iframe
   -- `updateAttributes`
@@ -365,7 +374,7 @@ theorem startPhase1_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR 
     iframe
 
 /-- `bcastAccept` with `epaxosOwn` (H3's form: the global `ea` is in `epaxosRest`). -/
-theorem bcastAccept_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR h : Loc)
+theorem bcastAccept_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h : Loc)
     (xs : XS) (t : List Ev) (s : RState) (q i b seq : w32) (sl : GoSlice)
     (gs : List src.state.Command) (deps : GoArray w32 5) (base : src.gryffproto.ValTag)
     (outs rest : List Out) (hid : s.id = rid32 k)
@@ -386,7 +395,7 @@ theorem bcastAccept_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR
   iapply HΦ; iframe Hpend; iapply Hepc $$ Hrest
 
 /-- `bcastCommit` with `epaxosOwn` (H3's form: the globals `ec`, `ecs` are in `epaxosRest`). -/
-theorem bcastCommit_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR h : Loc)
+theorem bcastCommit_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h : Loc)
     (xs : XS) (t : List Ev) (s : RState) (q i seq : w32) (sl : GoSlice)
     (gs : List src.state.Command) (deps : GoArray w32 5) (base : src.gryffproto.ValTag)
     (outs rest : List Out) (hid : s.id = rid32 k)

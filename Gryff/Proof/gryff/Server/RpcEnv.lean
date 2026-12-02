@@ -21,7 +21,7 @@ namespace Perennial.gryff
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net
 
 section
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext] [Perennial.gryff.GryffCfg]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext] [Perennial.gryff.model.GrN] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
 variable [net.rpc.Assumptions] [π : NetProtoGS]
 

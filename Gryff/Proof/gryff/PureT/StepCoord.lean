@@ -16,7 +16,9 @@ namespace Perennial.gryff.pure.tot
 
 open model kahn
 
-theorem SI.ofCoord {P : Fin 3 → Nat} {r : Fin 3} {s s' : RState} (h : SI P r s) (he : EqE s s')
+variable [GrN]
+
+theorem SI.ofCoord {P : Fin nR → Nat} {r : Fin nR} {s s' : RState} (h : SI P r s) (he : EqE s s')
     (hn : s'.nReqs ≤ 1048576) (hb : s'.maxN.toNat + (s.crt (rid32 r)).toNat ≤ s'.nReqs)
     (hu : ∀ p ∈ s'.used, 0 ≤ p.1.toInt)
     (hc : CoordOK s'.maxN s'.ongoingReqs s'.wops s'.rops s'.used) : SI P r s' := by
@@ -40,7 +42,7 @@ theorem SI.ofCoord {P : Fin 3 → Nat} {r : Fin 3} {s s' : RState} (h : SI P r s
     usedPos := hu
     coord := hc }
 
-theorem Mono.ofCoord {r : Fin 3} {s s' : RState} (he : EqE s s') (hu : ∀ p ∈ s.used, p ∈ s'.used)
+theorem Mono.ofCoord {r : Fin nR} {s s' : RState} (he : EqE s s') (hu : ∀ p ∈ s.used, p ∈ s'.used)
     (hw : ∀ rid cid, (cid, rid) ∈ s.used →
       (∀ w, s.wops.get? (shiftInts rid cid) = some w → w.writeTag ≠ none) →
       (∀ w, s'.wops.get? (shiftInts rid cid) = some w → w.writeTag ≠ none)) : Mono r s s' where
@@ -74,7 +76,7 @@ variable (s : RState) (v : w64) (t : model.Tag)
   unfold RState.overwrite; split <;> rfl
 end ow
 
-theorem stepRead1Reply_ok (st : Fin 3 → RState) (r : Fin 3) (hI : InvS st) (m : Read1ReplyM) :
+theorem stepRead1Reply_ok (st : Fin nR → RState) (r : Fin nR) (hI : InvS st) (m : Read1ReplyM) :
     Ok (stepRead1Reply (st r) m) (Post st r) := by
   cases hr : (st r).rops.get? (shiftInts m.requestId m.clientId) with
   | none =>
@@ -96,10 +98,11 @@ end Perennial.gryff.pure.tot
 namespace Perennial.gryff.pure.tot
 open model kahn
 
+variable [GrN]
+
 theorem mapM_sendTo_all (msg : Msg) :
-    ([0, 1, 2] : List w32).mapM (fun q => sendTo q msg) =
-      some [Out.send 0 msg, Out.send 1 msg, Out.send 2 msg] := by
-  rfl
+    replicaIds.mapM (fun q => sendTo q msg) = some (sendAll msg) :=
+  mapM_sendTo_replicaIds msg
 
 theorem wt_put {ws : AMap 64 WriteOp} {K id : w64} {w0 w' : WriteOp}
     (h : ∀ w, ws.get? K = some w → w.writeTag ≠ none) (h0 : ws.get? id = some w0)
@@ -124,7 +127,7 @@ theorem wt_del {ws : AMap 64 WriteOp} {K id : w64}
   · cases hw
   · exact h w hw
 
-theorem w1post_core (st : Fin 3 → RState) (r : Fin 3) (hI : InvS st) {id : w64} {w w' : WriteOp}
+theorem w1post_core (st : Fin nR → RState) (r : Fin nR) (hI : InvS st) {id : w64} {w w' : WriteOp}
     (hw : (st r).wops.get? id = some w) (hn : w'.n = w.n) (hv : w'.maxValTag.v = -1)
     (ha : w'.numWrite1Applies = 0) (hr : w'.requestId = w.requestId) (hc : w'.clientId = w.clientId)
     (hwt : w'.writeTag = w.writeTag ∨ w'.writeTag ≠ none) :
@@ -135,7 +138,7 @@ theorem w1post_core (st : Fin 3 → RState) (r : Fin 3) (hI : InvS st) {id : w64
     SI.ofCoord (hI r) ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ (hI r).nreq (hI r).budget (hI r).usedPos
       ((hI r).coord.updWrite hw hn hv ha hr hc)⟩
 
-theorem w1postA (st : Fin 3 → RState) (r : Fin 3) (hI : InvS st) {id : w64} {w w' : WriteOp}
+theorem w1postA (st : Fin nR → RState) (r : Fin nR) (hI : InvS st) {id : w64} {w w' : WriteOp}
     (hw : (st r).wops.get? id = some w) (hn : w'.n = w.n) (hv : w'.maxValTag.v = -1)
     (ha : w'.numWrite1Applies = 0) (hr : w'.requestId = w.requestId) (hc : w'.clientId = w.clientId)
     (hwt : w'.writeTag = w.writeTag ∨ w'.writeTag ≠ none) :
@@ -143,13 +146,13 @@ theorem w1postA (st : Fin 3 → RState) (r : Fin 3) (hI : InvS st) {id : w64} {w
   obtain ⟨h1, h2⟩ := w1post_core st r hI hw hn hv ha hr hc hwt
   exact Post.of h1 rfl h2 (by simp)
 
-theorem w1postB (st : Fin 3 → RState) (r : Fin 3) (hI : InvS st) {id : w64} {w w' : WriteOp}
+theorem w1postB (st : Fin nR → RState) (r : Fin nR) (hI : InvS st) {id : w64} {w w' : WriteOp}
     (hw : (st r).wops.get? id = some w) (hn : w'.n = w.n) (hv : w'.maxValTag.v = -1)
     (ha : w'.numWrite1Applies = 0) (hr : w'.requestId = w.requestId) (hc : w'.clientId = w.clientId)
     (hwt : w'.writeTag ≠ none) (M : Write2ProxiedM) (hMk : M.k = 0) (hMr : M.replicaId = (st r).id)
     (hMrid : M.requestId = w.requestId) (hMcid : M.clientId = w.clientId) :
     Post st r ({ st r with wops := (st r).wops.put id w' },
-      [Out.send 0 (.write2 M), Out.send 1 (.write2 M), Out.send 2 (.write2 M)]) := by
+      sendAll (.write2 M)) := by
   obtain ⟨h1, h2⟩ := w1post_core st r hI hw hn hv ha hr hc (Or.inr hwt)
   refine Post.of h1 rfl h2 ?_
   obtain ⟨-, -, -, -, hk, hu⟩ := (hI r).coord.wops _ (AMap.mem_of_get? hw)
@@ -161,20 +164,12 @@ theorem w1postB (st : Fin 3 → RState) (r : Fin 3) (hI : InvS st) {id : w64} {w
     · rw [upd_self, hMcid, hMrid, ← hk]
       intro w'' hw''
       rw [AMap.get?_put] at hw''; simp at hw''; subst hw''; exact hwt
-  have : OutOk (Pf st) (upd st r { st r with wops := (st r).wops.put id w' }) (.send 0 (.write2 M)) ∧
-      OutOk (Pf st) (upd st r { st r with wops := (st r).wops.put id w' }) (.send 1 (.write2 M)) ∧
-      OutOk (Pf st) (upd st r { st r with wops := (st r).wops.put id w' }) (.send 2 (.write2 M)) := by
-    simp only [OutOk, MInv]
-    exact ⟨⟨hMk, r, by rw [hMr, (hI r).id], hwk⟩, ⟨hMk, r, by rw [hMr, (hI r).id], hwk⟩,
-      ⟨hMk, r, by rw [hMr, (hI r).id], hwk⟩⟩
   intro x hx
-  simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
-  rcases hx with rfl | rfl | rfl
-  · exact this.1
-  · exact this.2.1
-  · exact this.2.2
+  obtain ⟨j, -, rfl⟩ := List.mem_map.1 hx
+  simp only [OutOk, MInv]
+  exact ⟨hMk, r, by rw [hMr, (hI r).id], hwk⟩
 
-theorem stepWrite1Reply_ok (st : Fin 3 → RState) (r : Fin 3) (hI : InvS st) (m : Write1ReplyM)
+theorem stepWrite1Reply_ok (st : Fin nR → RState) (r : Fin nR) (hI : InvS st) (m : Write1ReplyM)
     (hm : MInv (Pf st) st r (.write1Reply m)) : Ok (stepWrite1Reply (st r) m) (Post st r) := by
   simp only [MInv] at hm
   cases hw : (st r).wops.get? (shiftInts m.requestId m.clientId) with
@@ -315,7 +310,7 @@ theorem shortCircuit_ok (s : RState) (hc : CoordOK s.maxN s.ongoingReqs s.wops s
     · rw [h1]; simp only [hon]; exact OkO.some ⟨oq, rs, rfl, h2, h4⟩
     · rw [h1]; exact OkO.some ⟨oq, rs, rfl, h2, h4⟩
 
-theorem stepWrite2Reply_ok (st : Fin 3 → RState) (r : Fin 3) (hI : InvS st) (m : Write2ReplyM)
+theorem stepWrite2Reply_ok (st : Fin nR → RState) (r : Fin nR) (hI : InvS st) (m : Write2ReplyM)
     (hm : MInv (Pf st) st r (.write2Reply m)) : Ok (stepWrite2Reply (st r) m) (Post st r) := by
   simp only [MInv] at hm
   cases hw : (st r).wops.get? (shiftInts m.requestId m.clientId) with
@@ -371,7 +366,7 @@ theorem stepWrite2Reply_ok (st : Fin 3 → RState) (r : Fin 3) (hI : InvS st) (m
       apply w1postA st r hI hw
       all_goals first | rfl | exact hw1.2.2.1 | exact hw1.2.2.2.1 | exact Or.inl rfl | exact Or.inr (by simp)
 
-theorem budget_lt {P : Fin 3 → Nat} {r : Fin 3} {s : RState} (h : SI P r s) (hn : s.nReqs < 1048576) :
+theorem budget_lt {P : Fin nR → Nat} {r : Fin nR} {s : RState} (h : SI P r s) (hn : s.nReqs < 1048576) :
     s.maxN.toNat < 1048576 := by
   have := h.budget; omega
 
@@ -392,7 +387,7 @@ theorem wt_newKey {s : RState} (hpos : ∀ p ∈ s.used, 0 ≤ p.1.toInt) {rid c
     subst e1 e2; exact absurd h0 hu
   · exact hw w' hw'
 
-theorem stepClientWrite_ok (st : Fin 3 → RState) (r : Fin 3) (hI : InvS st) (rid cid : w32)
+theorem stepClientWrite_ok (st : Fin nR → RState) (r : Fin nR) (hI : InvS st) (rid cid : w32)
     (k v : w64) (d : Dep) (hk : k = 0) (hd : slt d.key 0 = true) (hc : sge cid 0 = true)
     (hn : (st r).nReqs < 1048576) (hu : (cid, rid) ∉ (st r).used) :
     Ok (stepClientWrite (st r) rid cid k v d) (Post st r) := by
@@ -410,31 +405,31 @@ theorem stepClientWrite_ok (st : Fin 3 → RState) (r : Fin 3) (hI : InvS st) (r
           · exact hc'
           · exact (hI r).usedPos _ hp)
       ((hI r).coord.newWrite hmx rid cid _ rfl rfl rfl rfl rfl)) ?_
-  have hm : ∀ (j : Fin 3) (M : Write1ProxiedM) (P : Fin 3 → Nat) (st' : Fin 3 → RState),
+  have hm : ∀ (j : Fin nR) (M : Write1ProxiedM) (P : Fin nR → Nat) (st' : Fin nR → RState),
       M.k = 0 → slt M.d.key 0 = true → M.forceWrite = 1 → M.replicaId = (st r).id →
       OutOk P st' (Out.send j (Msg.write1 M)) := by
     intro j M P st' h1 h2 h3 h4; simp only [OutOk, MInv]; exact ⟨h1, h2, h3, r, h4.trans (hI r).id⟩
   intro x hx
-  simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
-  rcases hx with rfl | rfl | rfl <;> exact hm _ _ _ _ rfl hd rfl rfl
+  obtain ⟨j, -, rfl⟩ := List.mem_map.1 hx
+  exact hm _ _ _ _ rfl hd rfl rfl
 
 /-- The replicas other than `r`, in increasing order. -/
-def others (r : Fin 3) : List (Fin 3) := [0, 1, 2].filter (fun i => i ≠ r)
+def others (r : Fin nR) : List (Fin nR) := (List.finRange nR).filter (fun i => i ≠ r)
 
-theorem others_ne {r q : Fin 3} (h : q ∈ others r) : q ≠ r := by
-  simp [others] at h; exact h.2
+theorem others_ne {r q : Fin nR} (h : q ∈ others r) : q ≠ r := by
+  simp [others] at h; exact h
 
-theorem mapM_sendPeer_others {s : RState} {r : Fin 3} (hs : s.id = rid32 r) (msg : Msg) :
-    (([0, 1, 2] : List w32).filter (fun i => decide ¬i = s.id)).mapM (fun q => sendPeer s q msg) =
+theorem mapM_sendPeer_others {s : RState} {r : Fin nR} (hs : s.id = rid32 r) (msg : Msg) :
+    (replicaIds.filter (fun i => decide ¬i = s.id)).mapM (fun q => sendPeer s q msg) =
       some ((others r).map (fun q => Out.send q msg)) := by
-  simp only [sendPeer, hs]
-  rcases r with ⟨_|_|_|_, h⟩
-  · rfl
-  · rfl
-  · rfl
-  · omega
+  have e : replicaIds.filter (fun i => decide ¬i = s.id) = (others r).map rid32 := by
+    rw [replicaIds_eq, List.filter_map, others, hs]
+    congr 1; apply List.filter_congr; intro q _
+    simp only [Function.comp, decide_not]
+    congr 1; exact decide_eq_decide.2 ⟨fun h => rid32_inj h, fun h => by rw [h]⟩
+  rw [e]; exact mapM_sendPeer_ridN hs msg _ (fun q hq => others_ne hq)
 
-theorem stepClientRead_ok (st : Fin 3 → RState) (r : Fin 3) (hI : InvS st) (rid cid : w32)
+theorem stepClientRead_ok (st : Fin nR → RState) (r : Fin nR) (hI : InvS st) (rid cid : w32)
     (k : w64) (d : Dep) (hk : k = 0) (hd : slt d.key 0 = true) (hc : sge cid 0 = true)
     (hn : (st r).nReqs < 1048576) (hu : (cid, rid) ∉ (st r).used) :
     Ok (stepClientRead (st r) rid cid k d) (Post st r) := by

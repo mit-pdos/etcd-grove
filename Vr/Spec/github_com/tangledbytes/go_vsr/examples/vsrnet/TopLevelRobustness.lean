@@ -7,7 +7,7 @@ addresses, each client machine's serve, configuration and go-vsr addresses), pas
 program as a Go value (`deploymentLit d`, below). Every program first checks `d` (Go's
 `vsrnet.WellFormed`: 1 to 255 servers, 1 to `2 ^ 13` clients, and every address valid and distinct
 from the others, the servers listed in any order) and returns at once if the check fails, so the
-statement takes no premise on `d`: on a malformed deployment every machine stops after its check. The
+statement assumes nothing of `d`: on a malformed deployment every machine stops after its check. The
 bounds: the configuration carries its number of replicas in one byte; the proof bounds every message by
 the number of clients. go-vsr's replicas and clients sort their members with `ipv4port.Less` (by IP,
 then port: fixed here to compare all four bytes of the IPs, `issues/go-vsr-ipv4port-less-16bit.md`),
@@ -50,7 +50,7 @@ clients' own panics (go-vsr's assertions, an index out of range) are excluded to
 **The bounds** are the proof's. Steps: remote's clock hands out one receipt per step and its counters
 must not wrap (`remoteStepBound`, `Net/Proof/.../examples/lib/remote/Bounds.lean`). Threads: none.
 
-**Premises**: none. The deployment is checked by the programs (above); the configuration is chosen by
+**The machines' initial state**: nothing beyond what `Robust` requires. The deployment is checked by the programs (above); the configuration is chosen by
 the orchestrator and checked by each machine on receipt. `Robust` itself requires every machine to be
 a fresh Go process and the machines and the network to start in their extensions' initial states (no
 listener, no connection). The class is the translation's package assumption (`vsrnet.Assumptions`);

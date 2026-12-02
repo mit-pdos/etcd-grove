@@ -50,7 +50,7 @@ abbrev go_etcd_io.etcd.client.pkg.v3.fileutil.Preallocate.specAu : Prop :=
     (App (App (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.Preallocate)) (Val #f))
       (Val #sz)) (Val #ext))
   {{ (err : GoInterface), RET #err; os.ownFile f fd name dqf ∗ os.ownOff f o ∗ osFd fd dq d ∗ K ∗
-      preallocPostH d.ino m sz.toNat ext err }}
+      (⌜ext = false⌝ ∨ osErrKnown err) ∗ preallocPostH d.ino m sz.toNat ext err }}
 
 end spec
 

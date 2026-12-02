@@ -52,6 +52,8 @@ namespace Perennial.gryff
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode proto dsverify_lab.harness
 open model kahn pure
 
+variable [GrN]
+
 /-! ## Countability (ghost state over model events) -/
 
 theorem evEnc_inj {a b : Ev} (h : evCodec.enc a = evCodec.enc b) : a = b := by
@@ -72,13 +74,13 @@ instance msg.countable : Pos.Countable Msg :=
 /-! ## Vocabulary -/
 
 /-- Replica `k`'s outputs after its events `t` (`[]` if a step fails: never for a real trace). -/
-def outsP (k : Fin 3) (t : List Ev) : List Out := ((runP gNet k t).map Prod.snd).getD []
+def outsP (k : Fin nR) (t : List Ev) : List Out := ((runP gNet k t).map Prod.snd).getD []
 
 /-- The messages to `q` among outputs `o` (`kahn.sentTo` at the model's types). -/
-def sentToR (q : Fin 3) (o : List Out) : List Msg := sentTo gNet q o
+def sentToR (q : Fin nR) (o : List Out) : List Msg := sentTo gNet q o
 
 /-- Replica `k`'s stream of messages to `q` (`q = k`: to itself) after its events `t`, in order. -/
-def streamOf (k q : Fin 3) (t : List Ev) : List Msg := sentToR q (outsP k t)
+def streamOf (k q : Fin nR) (t : List Ev) : List Msg := sentToR q (outsP k t)
 
 /-- An operation's id (stage 1's `OpId`: client id, request id, as integers). -/
 def _root_.Perennial.gryff.pure.Op.idZ (o : Op) : OpId := (sint.Z o.cid, sint.Z o.rid)
@@ -98,13 +100,13 @@ def linEntries (l : List Label) (k : Nat) : List (OpId × RegOutput w64) :=
   (lin l k).map fun o => (o.idZ, opOut l o)
 
 /-- The predicted traces, from the predicted words. -/
-def decodeT (ws : Fin 3 → List w64) : Fin 3 → List Ev := fun k => evCodec.decodeAll (ws k)
+def decodeT (ws : Fin nR → List w64) : Fin nR → List Ev := fun k => evCodec.decodeAll (ws k)
 
 /-- The messages to `q` handed out (`n < cur (k, q)`) and consumed (no token left), over every
 sender `k`, by stream index. -/
-def consumedTo (T : Fin 3 → List Ev) (cur : GMap (Nat × Nat) Nat)
-    (rx : GMap (Nat × Nat × Nat) Msg) (q : Fin 3) : List Msg :=
-  (List.finRange 3).flatMap fun k =>
+def consumedTo (T : Fin nR → List Ev) (cur : GMap (Nat × Nat) Nat)
+    (rx : GMap (Nat × Nat × Nat) Msg) (q : Fin nR) : List Msg :=
+  (List.finRange nR).flatMap fun k =>
     ((List.range ((cur.lookup (k.val, q.val)).getD 0)).filter
       (fun n => (rx.lookup (k.val, q.val, n)).isNone)).filterMap
       (fun n => (streamOf k q (T k))[n]?)
@@ -117,7 +119,7 @@ def infoMeta (n : OpInfo) : OpMeta := ⟨n.input, .unplaced, n.au, n.rcpt, n.cla
 /-- The invariant's abstract state. -/
 structure Inv2St where
   /-- each replica id's real trace -/
-  T : Fin 3 → List Ev
+  T : Fin nR → List Ev
   /-- the real history, in real order -/
   l1 : List Label
   /-- each replica id's predicted words (keys 0, 1, 2; `none` until set) -/
@@ -153,22 +155,22 @@ structure Inv2St where
 structure Inv2Facts (S : Inv2St) : Prop where
   /-- the history is a run of the model; its projections are the traces -/
   run : ∃ c, GRun (Cfg.init gNet) S.l1 c
-  proj : ∀ r : Fin 3, projR S.l1 r = S.T r
+  proj : ∀ r : Fin nR, projR S.l1 r = S.T r
   /-- predictions: a slot per replica id; each set prediction extends its trace's encoding -/
-  predKeys : ∀ k : Fin 3, (S.P.lookup k.val).isSome
-  predPrefix : ∀ (k : Fin 3) ws, S.P.lookup k.val = some (some ws) →
+  predKeys : ∀ k : Fin nR, (S.P.lookup k.val).isSome
+  predPrefix : ∀ (k : Fin nR) ws, S.P.lookup k.val = some (some ws) →
     ∃ rest, ((S.T k).map evCodec.enc).flatten ++ rest = ws
   /-- a set replica id's prediction is its registry node's (D13) -/
   predNode : ∀ i ws, S.P.lookup i = some (some ws) →
     ∃ n, S.idNode.lookup i = some n ∧ S.NP.lookup n = some (some ws)
   /-- while a prediction is unset, nothing happened -/
-  unset : (∃ k : Fin 3, S.P.lookup k.val = some none) → S.l1 = [] ∧ S.linL = []
+  unset : (∃ k : Fin nR, S.P.lookup k.val = some none) → S.l1 = [] ∧ S.linL = []
   /-- once all are set: reality is reachable in the predicted traces, and a continuation of the
   real history to their closure fixes the linearization -/
-  closure : ∀ ws : Fin 3 → List w64, (∀ k : Fin 3, S.P.lookup k.val = some (some (ws k))) →
+  closure : ∀ ws : Fin nR → List w64, (∀ k : Fin nR, S.P.lookup k.val = some (some (ws k))) →
     Reach (N := gNet) (decodeT ws) (fun k => (S.T k).length) ∧
     ∃ (l2 : List Label) (c : Cfg gNet), GRun (Cfg.init gNet) (S.l1 ++ l2) c ∧
-      (∀ r : Fin 3, projR (S.l1 ++ l2) r = (decodeT ws r).take (close (N := gNet) (decodeT ws) r)) ∧
+      (∀ r : Fin nR, projR (S.l1 ++ l2) r = (decodeT ws r).take (close (N := gNet) (decodeT ws) r)) ∧
       S.linL = linEntries (S.l1 ++ l2) S.l1.length
   /-- the abstract register is the frontier's value -/
   val : S.σ = frontVal S.l1 S.l1.length
@@ -179,7 +181,7 @@ structure Inv2Facts (S : Inv2St) : Prop where
   reg : ∀ o ∈ ops S.l1, ∃ n, S.info.lookup o.idZ = some n ∧ n.input = o.inp
   /-- request tokens: of registered operations, at a replica id, never handled yet -/
   reqReg : ∀ id k i, S.reqs.lookup id = some (k, i) →
-    k < 3 ∧ ∃ n, S.info.lookup id = some n ∧ n.input = i
+    k < nR ∧ ∃ n, S.info.lookup id = some n ∧ n.input = i
   reqFresh : ∀ id ki, S.reqs.lookup id = some ki → ∀ o ∈ ops S.l1, o.idZ ≠ id
   /-- a request (token or handled) is of a client id bound to a connection, within the
   connection's counter, at the connection's replica id -/
@@ -211,31 +213,58 @@ structure Inv2Facts (S : Inv2St) : Prop where
       id1 = id2
   /-- hence the model's per-replica budget at every real request (a request token's replica
   has handled fewer than 1048576 client requests) -/
-  reqBudget : ∀ id (k : Fin 3) i, S.reqs.lookup id = some (k.val, i) →
+  reqBudget : ∀ id (k : Fin nR) i, S.reqs.lookup id = some (k.val, i) →
     (stOf k (S.T k)).nReqs < 1048576
   /-- messages: per pair, the tokens handed out are within the sender's stream; a token names
   its stream's message; a replica's handled messages are exactly the consumed ones -/
-  curOk : ∀ k q : Fin 3, ∃ c, S.cur.lookup (k.val, q.val) = some c ∧
+  curOk : ∀ k q : Fin nR, ∃ c, S.cur.lookup (k.val, q.val) = some c ∧
     c ≤ (streamOf k q (S.T k)).length
-  rxOk : ∀ k q n m, S.rx.lookup (k, q, n) = some m → ∃ (k' q' : Fin 3), k'.val = k ∧ q'.val = q ∧
+  rxOk : ∀ k q n m, S.rx.lookup (k, q, n) = some m → ∃ (k' q' : Fin nR), k'.val = k ∧ q'.val = q ∧
     n < (S.cur.lookup (k, q)).getD 0 ∧ (streamOf k' q' (S.T k'))[n]? = some m
-  recvdOk : ∀ q : Fin 3, (recvd gNet (S.T q)).Perm (consumedTo S.T S.cur S.rx q)
+  recvdOk : ∀ q : Fin nR, (recvd gNet (S.T q)).Perm (consumedTo S.T S.cur S.rx q)
 
 /-! ## Resources -/
 
 section defs
 variable [GooseExts] {GF : BundledGFunctors} [AllG GF] [InvGS_gen .hasLC GF]
 
+/-- The invariant's halves of the replicas' traces (each replica's lock invariant has the
+other half, `traceHalf`). -/
+def tracesAuth (γ : ProtoNames) (T : Fin nR → List Ev) : IProp GF :=
+  iprop([∗list] k ∈ List.finRange nR, monoListAuthOwn (γ.s2.trace k.val) (1 : Qp).half (T k))
+
+instance tracesAuth_timeless (γ : ProtoNames) (T : Fin nR → List Ev) :
+    Timeless (tracesAuth (GF := GF) γ T) := by
+  unfold tracesAuth; infer_instance
+
+/-- Replica `k`'s half out of `tracesAuth`, and back with the traces `T'` (`T` elsewhere). -/
+theorem tracesAuth_acc (γ : ProtoNames) (T : Fin nR → List Ev) (k : Fin nR) :
+    tracesAuth (GF := GF) γ T ⊢ monoListAuthOwn (γ.s2.trace k.val) (1 : Qp).half (T k) ∗
+      ∀ T' : Fin nR → List Ev, ⌜∀ j, j ≠ k → T' j = T j⌝ -∗
+        monoListAuthOwn (γ.s2.trace k.val) (1 : Qp).half (T' k) -∗ tracesAuth γ T' := by
+  unfold tracesAuth
+  have hk : (List.finRange nR)[k.val]? = some k := by simp
+  refine (BigSepL.bigSepL_lookup_acc_impl hk).trans (sep_mono_right ?_)
+  iintro H %T' %hT' Hk
+  iapply H $$ %(fun _ (j : Fin nR) => iprop(monoListAuthOwn (GF := GF) (γ.s2.trace (Fin.val j)) (1 : Qp).half (T' j)))
+    [] Hk
+  imodintro
+  iintro %i %j %hij %hne Hj
+  have hji : j.val = i := by
+    obtain ⟨h, e⟩ := List.getElem?_eq_some_iff.1 hij
+    rw [← e]; simp
+  have hjk : j ≠ k := fun e => hne (by rw [← hji, e])
+  simp only [hT' j hjk]
+  iexact Hj
+
 /-- The invariant's body. -/
 def gryffInv2Body (γ : ProtoNames) : IProp GF :=
   iprop(∃ S : Inv2St,
     ghostVar γ.reg (1 : Qp).half S.σ ∗
-    monoListAuthOwn (γ.s2.trace 0) (1 : Qp).half (S.T 0) ∗
-    monoListAuthOwn (γ.s2.trace 1) (1 : Qp).half (S.T 1) ∗
-    monoListAuthOwn (γ.s2.trace 2) (1 : Qp).half (S.T 2) ∗
+    tracesAuth γ S.T ∗
     monoListAuthOwn γ.s2.hist 1 S.l1 ∗
     ghostMapAuth γ.s2.pred 1 S.P ∗ ghostMapAuth γ.s2.nodePred 1 S.NP ∗
-    ([∗list] i ∈ List.range 3, match S.idNode.lookup i with
+    ([∗list] i ∈ List.range nR, match S.idNode.lookup i with
       | some n => nodeIdIs γ n (W64 i)
       | none => iprop(True)) ∗
     ghostMapAuth γ.s2.budget 1 S.B ∗
@@ -255,11 +284,11 @@ instance gryffInv2_persistent (γ : ProtoNames) : Persistent (gryffInv2 (GF := G
   unfold gryffInv2; infer_instance
 
 /-- Replica id `k`'s trace is `t`: the lock invariant's half (the invariant has the other). -/
-def traceHalf (γ : ProtoNames) (k : Fin 3) (t : List Ev) : IProp GF :=
+def traceHalf (γ : ProtoNames) (k : Fin nR) (t : List Ev) : IProp GF :=
   monoListAuthOwn (γ.s2.trace k) (1 : Qp).half t
 
 /-- Replica id `k`'s trace extends `t` (persistent). -/
-def traceLb (γ : ProtoNames) (k : Fin 3) (t : List Ev) : IProp GF :=
+def traceLb (γ : ProtoNames) (k : Fin nR) (t : List Ev) : IProp GF :=
   monoListLbOwn (γ.s2.trace k) t
 
 /-- The real history extends `l` (persistent). -/
@@ -286,10 +315,11 @@ registry's invariant, `deployInv`, which spends slot `i` at the `i`-th registrat
 def predSlot (γ : ProtoNames) (i : Nat) : IProp GF :=
   ghostMapElem γ.s2.pred i (DFrac.own 1) (none : Option (List w64))
 
-/-- All three replica ids' predictions are set (persistent): what a replica needs before its
-first step (D13: the registry's `Ready` answer gives it, before `NewReplica`). -/
+/-- Every replica id's prediction is set (persistent; `ws i` is replica id `i`'s): what a
+replica needs before its first step (D13: the registry's `Ready` answer gives it, before
+`NewReplica`). -/
 def predsSet (γ : ProtoNames) : IProp GF :=
-  iprop(∃ ws0 ws1 ws2, predIdIs γ 0 ws0 ∗ predIdIs γ 1 ws1 ∗ predIdIs γ 2 ws2)
+  iprop(∃ ws : Fin nR → List w64, [∗list] i ∈ List.finRange nR, predIdIs γ i.val (ws i))
 
 /-- Replica node `n` has not claimed its replica id's start resources from the registry
 (exclusive; the start gives it to node `n`'s boot; `deploy_claim`). -/
@@ -304,45 +334,45 @@ def budget (γ : ProtoNames) (n : Nat) : IProp GF :=
 
 /-- The receiving side's cursor on `k`'s stream to `q` (exclusive): `n` messages handed out as
 tokens. For `k ≠ q` the listener of `q`'s connection with `k`; for `k = q` the replica's lock. -/
-def rxCurTok (γ : ProtoNames) (k q : Fin 3) (n : Nat) : IProp GF :=
+def rxCurTok (γ : ProtoNames) (k q : Fin nR) (n : Nat) : IProp GF :=
   ghostMapElem γ.s2.rxCur (k.val, q.val) (DFrac.own 1) n
 
 /-- The receive token of message `n` of `k`'s stream to `q`, which is `m` (exclusive; consumed
 by `q`'s step handling it). -/
-def rxTok (γ : ProtoNames) (k q : Fin 3) (n : Nat) (m : Msg) : IProp GF :=
+def rxTok (γ : ProtoNames) (k q : Fin nR) (n : Nat) (m : Msg) : IProp GF :=
   ghostMapElem γ.s2.rx (k.val, q.val, n) (DFrac.own 1) m
 
 /-- The request token of operation `id` with input `i`, at replica id `k` (exclusive; minted by
 `k`'s client listener, consumed by `k`'s step handling the request). -/
-def reqTok (γ : ProtoNames) (k : Fin 3) (id : OpId) (i : RegInput w64) : IProp GF :=
+def reqTok (γ : ProtoNames) (k : Fin nR) (id : OpId) (i : RegInput w64) : IProp GF :=
   ghostMapElem γ.s2.reqs id (DFrac.own 1) (k.val, i)
 
 /-- Client connection `conn` is accepted at replica id `k` (persistent). -/
-def connRepIs (γ : ProtoNames) (conn : Nat) (k : Fin 3) : IProp GF :=
+def connRepIs (γ : ProtoNames) (conn : Nat) (k : Fin nR) : IProp GF :=
   ghostMapElem γ.s2.connRep conn DFrac.discard k.val
 
 /-- The first messages `ms` of `k`'s stream to `q` (persistent). -/
-def streamLb (γ : ProtoNames) (k q : Fin 3) (ms : List Msg) : IProp GF :=
+def streamLb (γ : ProtoNames) (k q : Fin nR) (ms : List Msg) : IProp GF :=
   iprop(∃ t, traceLb γ k t ∗ ⌜ms <+: streamOf k q t⌝)
 
 /-- Replica id `i`'s start resources, which wait in the registry's invariant until the node
 registered as `i` claims them (`deploy_claim`): its lock's trace half at `[]` and its receiving
-cursors on the three streams to it (`k`'s listener of its connection with `q`, `q ≠ i`; its lock,
+cursors on the `N` streams to it (`k`'s listener of its connection with `q`, `q ≠ i`; its lock,
 `q = i`), at `0`. -/
-def idSlotRes (γ : ProtoNames) (i : Fin 3) : IProp GF :=
-  iprop(traceHalf γ i [] ∗ rxCurTok γ 0 i 0 ∗ rxCurTok γ 1 i 0 ∗ rxCurTok γ 2 i 0)
+def idSlotRes (γ : ProtoNames) (i : Fin nR) : IProp GF :=
+  iprop(traceHalf γ i [] ∗ [∗list] q ∈ List.finRange nR, rxCurTok γ q i 0)
 
 /-- What a replica's step on `e` consumes: a message's receive token, a client request's token
 (its id and input from the event's fields), nothing for a timer, a recovery trigger or an
 execution. -/
-def evTok (γ : ProtoNames) (k : Fin 3) (e : Ev) : IProp GF :=
+def evTok (γ : ProtoNames) (k : Fin nR) (e : Ev) : IProp GF :=
   match e with
-  | .msg m => iprop(∃ (k' : Fin 3) (n : Nat), rxTok γ k' k n m)
+  | .msg m => iprop(∃ (k' : Fin nR) (n : Nat), rxTok γ k' k n m)
   | e => match e.clientReq with
     | some (cid, rid, i) => reqTok γ k (sint.Z cid, sint.Z rid) i
     | none => iprop(True)
 
-instance traceLb_persistent (γ : ProtoNames) (k : Fin 3) (t : List Ev) :
+instance traceLb_persistent (γ : ProtoNames) (k : Fin nR) (t : List Ev) :
     Persistent (traceLb (GF := GF) γ k t) := by unfold traceLb; infer_instance
 instance histLb_persistent (γ : ProtoNames) (l : List Label) :
     Persistent (histLb (GF := GF) γ l) := by unfold histLb; infer_instance
@@ -352,9 +382,9 @@ instance predIdIs_persistent (γ : ProtoNames) (i : Nat) (ws : List w64) :
     Persistent (predIdIs (GF := GF) γ i ws) := by unfold predIdIs; infer_instance
 instance predsSet_persistent (γ : ProtoNames) : Persistent (predsSet (GF := GF) γ) := by
   unfold predsSet; infer_instance
-instance connRepIs_persistent (γ : ProtoNames) (conn : Nat) (k : Fin 3) :
+instance connRepIs_persistent (γ : ProtoNames) (conn : Nat) (k : Fin nR) :
     Persistent (connRepIs (GF := GF) γ conn k) := by unfold connRepIs; infer_instance
-instance streamLb_persistent (γ : ProtoNames) (k q : Fin 3) (ms : List Msg) :
+instance streamLb_persistent (γ : ProtoNames) (k q : Fin nR) (ms : List Msg) :
     Persistent (streamLb (GF := GF) γ k q ms) := by unfold streamLb; infer_instance
 
 end defs

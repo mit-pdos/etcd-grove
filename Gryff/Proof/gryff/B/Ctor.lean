@@ -20,6 +20,8 @@ namespace Perennial.gryff.unitB
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net proto
 open model replica2
 
+variable [GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 set_option goose.wp.extras true
@@ -37,16 +39,14 @@ theorem set_prefix (xs : List w32) (j : Nat) (hj : j < xs.length) {v : w32} (hv 
     rfl
 
 /-- The coordinator's `allReplicas` after the loop. -/
-theorem prefix3 (xs : List w32) (hl : xs.length = 3)
-    (h : ∀ m : Nat, m < 3 → xs.getD m (W32 0) = W32 m) : xs = [W32 0, W32 1, W32 2] := by
-  match xs, hl with
-  | [a, b, c], _ =>
-    have h0 := h 0 (by omega)
-    have h1 := h 1 (by omega)
-    have h2 := h 2 (by omega)
-    simp at h0 h1 h2
-    subst h0 h1 h2
-    rfl
+theorem prefixN (xs : List w32) (hl : xs.length = nR)
+    (h : ∀ m : Nat, m < nR → xs.getD m (W32 0) = W32 m) : xs = replicaIds := by
+  apply List.ext_getElem
+  · simp [hl, replicaIds, replicaNats]
+  · intro i h1 h2
+    have e := h i (by omega)
+    rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h1, Option.getD_some] at e
+    rw [e]; simp [replicaIds, replicaNats]
 
 section
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
@@ -68,7 +68,7 @@ theorem amapRep_nil {n : Nat} {V : Type} (mR : Loc) (am : AMap n V) (R : Loc →
 
 /-- `gryffcommon.NewGryffParticipant(id, iparti, false)`: the participant at the initial state
 (no stored tag, no ongoing write). -/
-theorem NewGryffParticipant_wp (k : Fin 3) (ip : GoInterface) :
+theorem NewGryffParticipant_wp (k : Fin nR) (ip : GoInterface) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryffcommon }}
       (App (App (App (Val (@! gryff.src.gryffcommon.NewGryffParticipant)) (Val #(rid32 k)))
         (Val #ip)) (Val #false))
@@ -102,12 +102,12 @@ theorem NewGryffParticipant_wp (k : Fin 3) (ip : GoInterface) :
   · ipureintro; intro c; rfl
   iempintro
 
-/-- `gryffcommon.NewGryffCoordinator(id, icoord, false, 3, true, false, false)` (the kit's
+/-- `gryffcommon.NewGryffCoordinator(id, icoord, false, N, true, false, false)` (the kit's
 configuration): the coordinator at the initial state. -/
-theorem NewGryffCoordinator_wp (ρ : Repl2Names) (k : Fin 3) (ic : GoInterface) :
+theorem NewGryffCoordinator_wp (ρ : Repl2Names) (k : Fin nR) (ic : GoInterface) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryffcommon }}
       (App (App (App (App (App (App (App (Val (@! gryff.src.gryffcommon.NewGryffCoordinator))
-        (Val #(rid32 k))) (Val #ic)) (Val #false)) (Val #(W64 3))) (Val #true)) (Val #false))
+        (Val #(rid32 k))) (Val #ic)) (Val #false)) (Val #(W64 nR))) (Val #true)) (Val #false))
         (Val #false))
     {{ (co : Loc), RET #co; coordOwn ρ co ic k (RState.init k.val) }} := by
   wp_start
@@ -117,8 +117,8 @@ theorem NewGryffCoordinator_wp (ρ : Repl2Names) (k : Fin 3) (ic : GoInterface) 
     (go.GoType.PointerType src.gryffcommon.ReadOp.ty)) as %ropsR Hrops
   wp_apply (wp_map_make1 (K := w64) (V := Loc) go.int64
     (go.GoType.PointerType src.gryffcommon.WriteOp.ty)) as %wopsR Hwops
-  wp_apply (wp_slice_make2 (V := w32) (W64 3)) as %arS ⟨Har, -⟩
-  · ipureintro; decide
+  wp_apply (wp_slice_make2 (V := w32) (W64 nR)) as %arS ⟨Har, -⟩
+  · ipureintro; have := nR_le_three; word
   wp_apply (wp_map_make1 (K := w32) (V := Loc) go.int32
     (go.GoType.PointerType src.gryffcommon.OngoingOp.ty)) as %orR Hor
   wp_apply (wp_map_make1 (K := w64) (V := w32) src.state.Key.ty go.int32) as %fkR Hfk
@@ -128,23 +128,23 @@ theorem NewGryffCoordinator_wp (ρ : Repl2Names) (k : Fin 3) (ic : GoInterface) 
   · ipureintro; decide
   ihave IH : iprop(∃ (j : w64) (xs : List w32),
       "i" ∷ i_ptr ↦ j ∗ "Har" ∷ arS ↦* xs ∗
-      "%Hj" ∷ ⌜0 ≤ sint.Z j ∧ sint.Z j ≤ 3 ∧ xs.length = 3 ∧
+      "%Hj" ∷ ⌜0 ≤ sint.Z j ∧ sint.Z j ≤ nR ∧ xs.length = nR ∧
         ∀ m : Nat, m < sint.nat j → xs.getD m (W32 0) = W32 m⌝) $$ [i Har]
   · iexists _, _
     iframe
     ipureintro
-    refine ⟨by decide, by decide, by simp, ?_⟩
+    refine ⟨by decide, by have := nR_le_three; word, by simp only [List.length_replicate, sint_nat_W64_nR], ?_⟩
     intro m hm
     simp at hm; omega
   wp_for IH
   wp_if_destruct
   · ihave %Hlen := ownSlice_len $$ Har
     obtain ⟨Hj0, Hj3, Hxl, Hxs⟩ := Hj
+    have hlt : sint.Z j < nR := by simp only [sint_W64_nR] at Hif; simpa using Hif
     have hb : 0 ≤ sint.Z j ∧ sint.Z j < sint.Z arS.len := by
       refine ⟨Hj0, ?_⟩
       have h1 := Hlen.1
       rw [Hxl] at h1
-      have : sint.Z (W64 3) = 3 := by decide
       word
     rw [if_pos hb]
     wp_apply wp_store_slice_index arS (sint.Z j) xs (W32 (sint.Z j)) $$ [Har] as Har
@@ -154,7 +154,6 @@ theorem NewGryffCoordinator_wp (ρ : Repl2Names) (k : Fin 3) (ic : GoInterface) 
     iexists _, _
     iframe
     ipureintro
-    have hlt : sint.Z j < 3 := by rw [show sint.Z (W64 3) = 3 by decide] at Hif; exact Hif
     refine ⟨by word, by word, by simp [Hxl], ?_⟩
     have hjn : (sint.Z j).toNat = sint.nat j := rfl
     have hz : ((sint.nat j : Nat) : Int) = sint.Z j := by
@@ -163,11 +162,11 @@ theorem NewGryffCoordinator_wp (ρ : Repl2Names) (k : Fin 3) (ic : GoInterface) 
     exact set_prefix xs (sint.nat j) (v := W32 (sint.Z j)) (by rw [Hxl]; omega) (by rw [hz]) Hxs
       _ (by word)
   · obtain ⟨Hj0, Hj3, Hxl, Hxs⟩ := Hj
-    have hj3 : sint.nat j = 3 := by
-      have : sint.Z (W64 3) = 3 := by decide
-      show (sint.Z j).toNat = 3; omega
+    have hj3 : sint.nat j = nR := by
+      have : ¬ sint.Z j < nR := by simp only [sint_W64_nR] at Hif; simpa using Hif
+      show (sint.Z j).toNat = nR; omega
     rw [hj3] at Hxs
-    have hx : xs = [W32 0, W32 1, W32 2] := prefix3 xs Hxl Hxs
+    have hx : xs = replicaIds := prefixN xs Hxl Hxs
     subst hx
     iStructNamed «$r0»
     ipersist id

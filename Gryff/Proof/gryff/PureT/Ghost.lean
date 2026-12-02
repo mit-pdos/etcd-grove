@@ -16,6 +16,8 @@ namespace Perennial.gryff.pure.tot
 
 open model kahn
 
+variable [GrN]
+
 /-- `s'` has `s`'s ghost fields. -/
 def GhostEq (s s' : RState) : Prop := s'.nReqs = s.nReqs ∧ s'.used = s.used
 
@@ -419,7 +421,7 @@ theorem ghost_stepPrepareReply (s : RState) (m : PrepareReplyM) {res : RState ×
 
 /-- **R-I-1** (unit I's request): a step changes the ghost fields only at a client request:
 `nReqs` grows by one and `used` gains the request's key. Any state. -/
-theorem stepR_ghost {k : Fin 3} {s s' : RState} {e : Ev} {o : List Out}
+theorem stepR_ghost {k : Fin nR} {s s' : RState} {e : Ev} {o : List Out}
     (h : stepR k s e = .ok (s', o)) :
     s'.nReqs = s.nReqs + (if e.clientReq.isSome then 1 else 0) ∧
       ∀ key ∈ s'.used, key ∈ s.used ∨ ∃ i, e.clientReq = some (key.1, key.2, i) := by

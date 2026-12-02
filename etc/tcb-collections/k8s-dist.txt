@@ -208,6 +208,7 @@ opaque etcd_dist.httpPeerSvc
 opaque etcd_dist.peerHandlerRaw
 opaque grpcCliPI
 opaque grpcConnClosedRaw
+opaque grpcConnFresh
 opaque grpcConnOptsRaw
 opaque grpcRepModelOf
 opaque grpcRepliesFit

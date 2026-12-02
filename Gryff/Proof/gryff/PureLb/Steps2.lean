@@ -16,6 +16,8 @@ namespace Perennial.gryff.pure
 
 open model kahn proto dsverify_lab.harness
 
+variable [GrN]
+
 theorem w2of_eq {o : Op} {m : Write2ProxiedM} (h : w2of o (.write2 m) = true) :
     m.requestId = o.rid ∧ m.clientId = o.cid ∧ m.replicaId = rid32 o.r := by
   simpa [w2of, and_assoc] using h
@@ -25,7 +27,7 @@ theorem w2rOf_eq {o : Op} {m : Write2ReplyM} (h : w2rOf o (.write2Reply m) = tru
   simpa [w2rOf] using h
 
 /-- `Write2`s: the reply joins the write's in-flight replies, an applier's store below the tag. -/
-theorem rinv_write2 {l : List Label} {c c' : Cfg gNet} {i : Fin 3} {s' : RState} {o : List Out}
+theorem rinv_write2 {l : List Label} {c c' : Cfg gNet} {i : Fin nR} {s' : RState} {o : List Out}
     {m : Write2ProxiedM} (hs : StepAt l c i (.msg (.write2 m)) c' s' o)
     (hi : RInv l c) : RInv (l ++ [(i, .msg (.write2 m))]) c' := by
   obtain ⟨hfr, hfw, htg, x, hx, rfl⟩ := stepWrite2_spec hs.ok

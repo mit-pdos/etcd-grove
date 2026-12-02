@@ -91,6 +91,12 @@ func (pr *Proxy) executeClientBatches(s []string) []client.ClientBatch {
 			continue
 		}
 		pr.executedBatches[s[i]] = true
+		// a batch of sender -1 is the proxy's own (the empty "nil" batch, or an epoch summary in
+		// leader mode 2, "Epoch1,2,..."), not a client command: it is not executed (the summary is
+		// read from the decided ids by the leader-sequence logic)
+		if batch.Sender == -1 {
+			continue
+		}
 		batches = append(batches, batch)
 	}
 

@@ -16,6 +16,8 @@ namespace Perennial.gryff.p2
 
 open model kahn pure dsverify_lab.harness
 
+variable [GrN]
+
 /-! ## Replays -/
 
 theorem replayOk_iff : ∀ (s : w64) (L : List (RegInput w64 × RegOutput w64)) (s' : w64),
@@ -118,7 +120,7 @@ theorem reply_handled {S : Inv2St} (hf : Inv2Facts S) {l2 : List Label} {c : Cfg
 earlier request of the same client id is at the same replica and replied to before (the
 bindings, the order of registrations). -/
 theorem wb_snoc {S : Inv2St} (hf : Inv2Facts S) {l2 : List Label} {c : Cfg gNet}
-    (h2 : GRun (Cfg.init gNet) (S.l1 ++ l2) c) {k : Fin 3} {e : Ev}
+    (h2 : GRun (Cfg.init gNet) (S.l1 ++ l2) c) {k : Fin nR} {e : Ev}
     (htok : ∀ cid rid i, e.clientReq = some (cid, rid, i) →
       S.reqs.lookup (sint.Z cid, sint.Z rid) = some (k.val, i)) :
     WB (S.l1 ++ [(k, e)]) := by

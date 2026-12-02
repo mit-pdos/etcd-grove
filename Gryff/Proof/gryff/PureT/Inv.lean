@@ -24,11 +24,13 @@ namespace Perennial.gryff.pure.tot
 
 open model kahn
 
+variable [GrN]
+
 /-- The number of instances replica `q` created (`crtInstance[q]` at `q`). -/
-def Pf (st : Fin 3 → RState) (q : Fin 3) : Nat := ((st q).crt (rid32 q)).toNat
+def Pf (st : Fin nR → RState) (q : Fin nR) : Nat := ((st q).crt (rid32 q)).toNat
 
 /-- `(q, i)` is an instance some replica created: `q` a row, `i` below its count. -/
-def InstB (P : Fin 3 → Nat) (q i : w32) : Prop := ∃ q' : Fin 3, q = rid32 q' ∧ i.toNat < P q'
+def InstB (P : Fin nR → Nat) (q i : w32) : Prop := ∃ q' : Fin nR, q = rid32 q' ∧ i.toNat < P q'
 
 /-- A status the code uses. -/
 def stOk (x : w8) : Prop :=
@@ -74,50 +76,50 @@ structure CoordOK (mx : w32) (oq : AMap 32 OngoingOp) (ws : AMap 64 WriteOp) (rs
     ∀ o, oq.get? rop.n = some o → o.isRead = true
 
 /-- Replica `r`'s state. -/
-structure SI (P : Fin 3 → Nat) (r : Fin 3) (s : RState) : Prop where
+structure SI (P : Fin nR → Nat) (r : Fin nR) (s : RState) : Prop where
   id : s.id = rid32 r
-  lcrt : s.crtInstance.length = 3
+  lcrt : s.crtInstance.length = nR
   lcut : s.committedUpTo.length = 5
-  lconf : s.conf.length = 3
+  lconf : s.conf.length = nR
   nreq : s.nReqs ≤ 1048576
   budget : s.maxN.toNat + (s.crt (rid32 r)).toNat ≤ s.nReqs
-  crt : ∀ q : Fin 3, (s.crt (rid32 q)).toNat ≤ P q
+  crt : ∀ q : Fin nR, (s.crt (rid32 q)).toNat ≤ P q
   inst : ∀ q i c, s.inst q i = some c → InstB P q i ∧ CopyOK q i c
   own : ∀ i : w32, i.toNat < (s.crt (rid32 r)).toNat → (s.inst (rid32 r) i).isSome
   ownOK : ∀ i c, s.inst (rid32 r) i = some c → OwnOK c
-  cut : ∀ q : Fin 3, s.cut (rid32 q) = -1 ∨ (s.cut (rid32 q)).toNat < 1048576
-  conf : ∀ q : Fin 3, ∀ hi, s.confAt q.val = some hi → (s.inst (rid32 q) hi).isSome
+  cut : ∀ q : Fin nR, s.cut (rid32 q) = -1 ∨ (s.cut (rid32 q)).toNat < 1048576
+  conf : ∀ q : Fin nR, ∀ hi, s.confAt q.val = some hi → (s.inst (rid32 q) hi).isSome
   propQ : ∀ p ∈ s.proposeQ, p.cmd.ok = true
   usedPos : ∀ p ∈ s.used, 0 ≤ p.1.toInt
   coord : CoordOK s.maxN s.ongoingReqs s.wops s.rops s.used
 
 /-- Replica `L`'s copy of `(q, i)` exists and keeps its bookkeeping until committed (`L` sent a
 request for it, or gets a reply to one). -/
-def PropC (st : Fin 3 → RState) (L : Fin 3) (q i : w32) : Prop :=
+def PropC (st : Fin nR → RState) (L : Fin nR) (q i : w32) : Prop :=
   ∃ c, (st L).inst q i = some c ∧ (c.lb ≠ none ∨ committedSt c.status)
 
 /-- Replica `x` executed `(q, i)` with a command. -/
-def ExecC (st : Fin 3 → RState) (x : Fin 3) (q i : w32) : Prop :=
+def ExecC (st : Fin nR → RState) (x : Fin nR) (q i : w32) : Prop :=
   ∃ c, (st x).inst q i = some c ∧ c.status = St.EXECUTED ∧ c.cmds ≠ []
 
 /-- The coordinator `q`'s write with key `(cid, rid)`: the key is used, and its record (if any)
 has its tag. -/
-def WK (st : Fin 3 → RState) (q : Fin 3) (rid cid : w32) : Prop :=
+def WK (st : Fin nR → RState) (q : Fin nR) (rid cid : w32) : Prop :=
   0 ≤ cid.toInt ∧ (cid, rid) ∈ (st q).used ∧
     ∀ w, (st q).wops.get? (shiftInts rid cid) = some w → w.writeTag ≠ none
 
 /-- A request of `L ≠ r` for `(q, i)`. -/
-def FromL (st : Fin 3 → RState) (r : Fin 3) (leaderId q i : w32) : Prop :=
+def FromL (st : Fin nR → RState) (r : Fin nR) (leaderId q i : w32) : Prop :=
   ∃ L, L ≠ r ∧ leaderId = rid32 L ∧ PropC st L q i
 
 /-- A message in flight to `r`. -/
-def MInv (P : Fin 3 → Nat) (st : Fin 3 → RState) (r : Fin 3) : Msg → Prop
-  | .read1 m => m.k = 0 ∧ m.d = dep0 ∧ ∃ q : Fin 3, m.replicaId = rid32 q
+def MInv (P : Fin nR → Nat) (st : Fin nR → RState) (r : Fin nR) : Msg → Prop
+  | .read1 m => m.k = 0 ∧ m.d = dep0 ∧ ∃ q : Fin nR, m.replicaId = rid32 q
   | .read2 _ => False
   | .read1Reply _ => True
   | .read2Reply _ => False
-  | .write1 m => m.k = 0 ∧ slt m.d.key 0 = true ∧ m.forceWrite = 1 ∧ ∃ q : Fin 3, m.replicaId = rid32 q
-  | .write2 m => m.k = 0 ∧ ∃ q : Fin 3, m.replicaId = rid32 q ∧ WK st q m.requestId m.clientId
+  | .write1 m => m.k = 0 ∧ slt m.d.key 0 = true ∧ m.forceWrite = 1 ∧ ∃ q : Fin nR, m.replicaId = rid32 q
+  | .write2 m => m.k = 0 ∧ ∃ q : Fin nR, m.replicaId = rid32 q ∧ WK st q m.requestId m.clientId
   | .write1Reply m => m.vt.v = -1
   | .write2Reply m => WK st r m.requestId m.clientId
   | .preAccept m => FromL st r m.leaderId m.replica m.inst ∧ InstB P m.replica m.inst ∧
@@ -139,7 +141,7 @@ def InvC (c : Cfg gNet) : Prop :=
   (∀ r, SI (Pf c.st) r (c.st r)) ∧ ∀ r m, m ∈ c.inflight r → MInv (Pf c.st) c.st r m
 
 /-- What a step of replica `r` from `s` to `s'` keeps. -/
-structure Mono (r : Fin 3) (s s' : RState) : Prop where
+structure Mono (r : Fin nR) (s s' : RState) : Prop where
   id : s'.id = s.id
   used : ∀ p ∈ s.used, p ∈ s'.used
   crt : (s.crt (rid32 r)).toNat ≤ (s'.crt (rid32 r)).toNat
@@ -151,16 +153,16 @@ structure Mono (r : Fin 3) (s s' : RState) : Prop where
     (∀ w, s'.wops.get? (shiftInts rid cid) = some w → w.writeTag ≠ none)
 
 /-- The configuration's states after replica `r` steps to `s'`. -/
-def upd (st : Fin 3 → RState) (r : Fin 3) (s' : RState) : Fin 3 → RState :=
+def upd (st : Fin nR → RState) (r : Fin nR) (s' : RState) : Fin nR → RState :=
   fun j => if j = r then s' else st j
 
 /-- An output's obligation. -/
-def OutOk (P : Fin 3 → Nat) (st : Fin 3 → RState) : Out → Prop
+def OutOk (P : Fin nR → Nat) (st : Fin nR → RState) : Out → Prop
   | .send d m => MInv P st d m
   | .ext _ => True
 
 /-- The postcondition of a step of replica `r` (states `st`) with result `(s', o)`. -/
-def Post (st : Fin 3 → RState) (r : Fin 3) (res : RState × List Out) : Prop :=
+def Post (st : Fin nR → RState) (r : Fin nR) (res : RState × List Out) : Prop :=
   Mono r (st r) res.1 ∧ SI (Pf (upd st r res.1)) r res.1 ∧
     ∀ x ∈ res.2, OutOk (Pf (upd st r res.1)) (upd st r res.1) x
 

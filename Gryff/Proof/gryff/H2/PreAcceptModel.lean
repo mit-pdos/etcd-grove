@@ -15,6 +15,8 @@ namespace Perennial.gryff.replica2
 
 open Perennial.gryff.model
 
+variable [GrN]
+
 /-- `handlePreAccept`'s state after the `crtInstance` update. -/
 def paS1 (s : RState) (m : PreAcceptM) : RState :=
   if sge m.inst (s.crt m.replica) then s.setCrt m.replica (m.inst + 1) else s
@@ -40,11 +42,11 @@ def paCopy (inst : Option Copy) (m : PreAcceptM) (seq : w32) (deps : Deps) (base
 
 /-- `uncommittedDeps`. -/
 def paUnc (s1 : RState) (deps : Deps) : Bool :=
-  [0, 1, 2].any (fun q => sgt (deps.at q) (s1.committedUpTo.at q))
+  replicaNats.any (fun q => sgt (deps.at q) (s1.committedUpTo.at q))
 
 /-- The reply's condition. -/
 def paReplyCond (s1 : RState) (m : PreAcceptM) (deps : Deps) (changed : Bool) : Bool :=
-  (((changed.or ([0, 1, 2].any (fun q => sgt (deps.at q) (s1.committedUpTo.at q)))).or
+  (((changed.or (replicaNats.any (fun q => sgt (deps.at q) (s1.committedUpTo.at q)))).or
     (decide (m.replica ≠ m.leaderId))).or (!isInitialBallot m.ballot))
 
 /-- `paS1` changes `crtInstance` only. -/

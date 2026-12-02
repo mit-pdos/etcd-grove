@@ -6,7 +6,7 @@ fork of Rabia and our driver, `examples/dsverify/rabia`), **over every deploymen
 configuration addresses, each client machine's serve and configuration addresses), passed to every
 machine's program as a Go value (`deploymentLit d`, below). Every program first checks `d` (Go's
 `rabianet.WellFormed`: 1 to 255 servers, 1 to `2 ^ 27` clients, every address valid and distinct from
-the others) and returns at once if the check fails, so the statement takes no premise on `d`: on a
+the others) and returns at once if the check fails, so the statement assumes nothing of `d`: on a
 malformed deployment every machine stops after its check. The bounds are the code's: the configuration
 carries its number of servers in one byte; a proxy numbers all its clients' requests' batches with one `uint32`
 (`ProSeq`), and each client makes at most 16 requests (8 operations, a get retried up to 3 times;
@@ -51,8 +51,8 @@ panics (a reply without one result, an index out of range) are excluded too.
 per step and its counters must not wrap (`remoteStepBound`, `Net/Proof/.../examples/lib/remote/
 Bounds.lean`). Threads: none.
 
-**Premises**: one, on the machines' initial state: **every process is launched with `GODEBUG`'s
-`fips140` setting unset or `off`** (`crypto.fips140.godebugFips140`, Perennial's opaque text of the
+**The machines' initial state.** Every process is launched with `GODEBUG`'s
+`fips140` setting unset or `off` (`crypto.fips140.godebugFips140`, Perennial's opaque text of the
 setting, `""` or `"off"`). The model has one `godebugFips140` for all machines, which is the same
 condition on each of them. Go reads the setting once, at `crypto/internal/fips140`'s `init` (which the
 servers' and clients' programs run: go-redis, which Rabia's proxy imports, reaches it through
@@ -68,7 +68,7 @@ Trusted besides: the Goose translation of the fork and the driver (`Rabia/Code/r
 `etc/tcb-collections/rabia.txt`: gogo's two initializers and three `Register*` calls, the five zerolog
 `Event` methods, `runtime.initFuncsOk`, `os.signal.Notify` on SIGINT/SIGTERM (an environment claim:
 nobody sends those signals to the deployment's processes), and go-redis's initializer
-(`github_com.go_redis.redis.v8.wp_initialize'`, under the premise above).
+(`github_com.go_redis.redis.v8.wp_initialize'`, under the initial-state condition above).
 
 This file holds everything the theorem is stated in beyond the translated Go and the framework, in
 reading order: the deployment (`rabia_dist.Deployment`, Go's `rabianet.Deployment` field by field), the

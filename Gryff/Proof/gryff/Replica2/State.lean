@@ -62,6 +62,8 @@ open Perennial.gryff.model (RState Copy LB RecoveryInstance Proposal ReadOp Writ
 open Perennial.gryff.replica (XS rowOwn stackOwn euOwn nSlots)
 open github_com.goose_lang.primitive (ProphId)
 
+variable [model.GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 /-! ## Pure projections of Go values -/
@@ -163,10 +165,36 @@ def writeEvOf (g : src.gryffproto.Write) : Ev :=
 def rmwEvOf (g : src.gryffproto.RMW) : Ev :=
   .rmw g.RequestId' g.ClientId' g.K' (depOf g.D') g.OldValue' g.NewValue'
 
-/-- A replica id (`Fin 3`) as Go's `int32`. -/
-def rid32 (k : Fin 3) : w32 := W32 k.val
+/-- A replica id (`Fin model.nR`) as Go's `int32`. -/
+def rid32 (k : Fin model.nR) : w32 := W32 k.val
 
 end proj
+
+/-- `PreferredPeerOrder` as `NewReplica` sets it (N-9): `int32((int(r.Id) + 1 + i) % r.N)` for
+`i < N`, the peers in cyclic order after `k`, then `k`. -/
+def ppoList (k : Fin model.nR) : List w32 :=
+  (List.range model.nR).map (fun m : Nat => W32 (((k.val : Int) + 1 + (m : Int)) % (model.nR : Int)))
+
+/-- `N` as Go's `int` (`e.R.N`, `c.numReplicas`) and as an `int32`, read back. -/
+@[simp] theorem sint_W64_nR : sint.Z (W64 (model.nR : Int)) = model.nR := by
+  nR_decide
+@[simp] theorem sint_nat_W64_nR : sint.nat (W64 (model.nR : Int)) = model.nR := by
+  nR_decide
+@[simp] theorem sint_ofNat64_nR : sint.Z (BitVec.ofNat 64 model.nR) = model.nR := by
+  nR_decide
+@[simp] theorem sint_nat_ofNat64_nR : sint.nat (BitVec.ofNat 64 model.nR) = model.nR := by
+  nR_decide
+@[simp] theorem sint_W32_nR : sint.Z (W32 (model.nR : Int)) = model.nR := by
+  nR_decide
+
+@[simp] theorem sint_W32_sint_W64_nR : sint.Z (W32 (sint.Z (W64 (model.nR : Int)))) = model.nR := by
+  nR_decide
+/-- `N/2` (`e.R.N/2`, `c.numReplicas/2`) is `NHALF` for both replica counts. -/
+theorem sdiv_nR_two : BitVec.sdiv (W64 (model.nR : Int)) (W64 2) = model.NHALF := by
+  nR_decide
+
+@[simp] theorem ppoList_length (k : Fin model.nR) : (ppoList k).length = model.nR := by
+  simp [ppoList]
 
 /-! ## Ghost names of one replica -/
 
@@ -178,7 +206,7 @@ structure Repl2Names where
   slot keeps its pointer; owned, by the lock, for the others: H3-R1) -/
   ptrs : GName
   /-- per row `q`, a lower bound on `crtInstance[q]` (mono nat; the recovery trigger's guard) -/
-  crt : Fin 3 → GName
+  crt : Fin model.nR → GName
   /-- client id ↦ its connection's writer (persistent elements; `GetClientWriter`) -/
   writers : GName
   /-- the lock's boot state (a ghost variable, half in the lock, half the run goroutine's:
@@ -386,7 +414,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem 
 `ip`): the store's tag `tag` (`storeTag[0].Tag`, a persistent cell; no entry: `tag0`), the
 ongoing writes `ong` (client id ↦ request id; each entry's `SentWrite1Reply` is true and
 `FastOverwite` false: every Write1 is forced). Key 0 only. -/
-@[irreducible] def partiOwn (pa : Loc) (ip : GoInterface) (k : Fin 3) (tag : model.Tag)
+@[irreducible] def partiOwn (pa : Loc) (ip : GoInterface) (k : Fin model.nR) (tag : model.Tag)
     (ong : AMap 32 w32) : IProp GF :=
   iprop(∃ (smR owR : Loc) (sm : GMap w64 Loc) (ow : GMap w32 Loc),
     pa.[src.gryffcommon.GryffParticipant, go!"id"] ↦□ rid32 k ∗
@@ -433,18 +461,18 @@ ops' `MaxAppliedTag`: `writeOpRep`). `MaxTags` (H1-R2: `HandleWrite2Reply` deref
 `&c.maxAppliedTag`), else `&c.maxAppliedTag` or a write's persistent `WriteTag`.
 `ForcedKeysChanged` (H1-R8: `HandleForceWrite` ranges over it) is an owned empty slice
 (`HandleForceWrite` stores a fresh `make([]Key, 0)`; nothing else writes it). -/
-@[irreducible] def coordOwn (ρ : Repl2Names) (co : Loc) (ic : GoInterface) (k : Fin 3)
+@[irreducible] def coordOwn (ρ : Repl2Names) (co : Loc) (ic : GoInterface) (k : Fin model.nR)
     (s : RState) : IProp GF :=
   iprop(∃ (ropsR wopsR orR mtR fkR : Loc) (arS : GoSlice) (mst mat : src.gryffproto.Tag)
       (fkc : GoSlice) (mt : GMap w64 Loc) (fk : GMap w64 w32),
     co.[src.gryffcommon.GryffCoordinator, go!"id"] ↦□ rid32 k ∗
     co.[src.gryffcommon.GryffCoordinator, go!"icoord"] ↦□ ic ∗
     co.[src.gryffcommon.GryffCoordinator, go!"regular"] ↦□ false ∗
-    co.[src.gryffcommon.GryffCoordinator, go!"numReplicas"] ↦□ W64 3 ∗
+    co.[src.gryffcommon.GryffCoordinator, go!"numReplicas"] ↦□ W64 model.nR ∗
     co.[src.gryffcommon.GryffCoordinator, go!"proxy"] ↦□ true ∗
     co.[src.gryffcommon.GryffCoordinator, go!"thrifty"] ↦□ false ∗
     co.[src.gryffcommon.GryffCoordinator, go!"epaxosMode"] ↦□ false ∗
-    co.[src.gryffcommon.GryffCoordinator, go!"allReplicas"] ↦□ arS ∗ arS ↦*□ [W32 0, W32 1, W32 2] ∗
+    co.[src.gryffcommon.GryffCoordinator, go!"allReplicas"] ↦□ arS ∗ arS ↦*□ model.replicaIds ∗
     co.[src.gryffcommon.GryffCoordinator, go!"rops"] ↦□ ropsR ∗
     co.[src.gryffcommon.GryffCoordinator, go!"wops"] ↦□ wopsR ∗
     co.[src.gryffcommon.GryffCoordinator, go!"OngoingReqs"] ↦□ orR ∗
@@ -536,17 +564,17 @@ matches `xs` at any other node. -/
     ([∗list] q ↦ sq ∈ isp, rowOwn M q sq) ∗
     ([∗map] n ↦ p ∈ M, ∃ c, ⌜s.inst (BitVec.ofInt 32 n.1) (BitVec.ofInt 32 n.2) = some c⌝ ∗
       copyRep ρ xs n p c) ∗
-    ([∗list] q ∈ List.finRange 3, monoNatAuthOwn (ρ.crt q) 1 (sint.Z (s.crt (rid32 q))).toNat) ∗
+    ([∗list] q ∈ List.finRange model.nR, monoNatAuthOwn (ρ.crt q) 1 (sint.Z (s.crt (rid32 q))).toNat) ∗
     ([∗list] q ↦ cr ∈ cfs, confRep cr (s.confAt q)) ∗ confRep msR s.maxSeqK0 ∗
     pvtR ↦$ pm ∗ epaxosRest h ∗
-    ⌜isp.length = 3 ∧ cfs.length = 3 ∧ s.crtInstance.length = 3 ∧ depsOf cu = s.committedUpTo ∧
+    ⌜isp.length = model.nR ∧ cfs.length = model.nR ∧ s.crtInstance.length = model.nR ∧ depsOf cu = s.committedUpTo ∧
       (∀ kk, kk ≠ W64 0 → pm.lookup kk = none) ∧ (pm.lookup (W64 0)).map vtOf = s.prevValTag ∧
       (∀ q i : w32, model.inBox q i = true →
         (s.inst q i).isSome = (M.lookup (sint.Z q, sint.Z i)).isSome) ∧
       (∀ q i : w32, model.inBox q i = false → s.inst q i = none) ∧
       (∀ n, (n ∈ xs.1 ∨ xs.numF n ≠ 0 ∨ xs.lowF n ≠ 0) → (M.lookup n).isSome) ∧
       (∀ n, (n ∈ xs.1 ∨ xs.numF n ≠ 0 ∨ xs.lowF n ≠ 0) → committedOrExecuted s n = true) ∧
-      s.conf.length = 3⌝) -- H2a-R2
+      s.conf.length = model.nR⌝) -- H2a-R2
 
 /-- `ProposeChan`'s contents, oldest first (only the lock's holder sends to it, re-proposals,
 and receives from it, `handlePropose`; the kit's clients never send `GEN_PROPOSE`, which the
@@ -581,7 +609,7 @@ def handlerIface (h : Loc) : GoInterface :=
 
 /-- **The replica's heap at model state `s`** (replica id `k`, `*gryff.Replica` at `r`), with the
 executor's search state `xs` (the lock's half of `ρ.xs`). -/
-@[irreducible] def replicaOwnX (ρ : Repl2Names) (k : Fin 3) (r : Loc) (xs : XS) (s : RState) :
+@[irreducible] def replicaOwnX (ρ : Repl2Names) (k : Fin model.nR) (r : Loc) (xs : XS) (s : RState) :
     IProp GF :=
   iprop(∃ (gR pa co h : Loc),
     r.[src.gryff.Replica, go!"Replica"] ↦□ gR ∗
@@ -593,7 +621,7 @@ executor's search state `xs` (the lock's half of `ρ.xs`). -/
     proposeOwn ρ gR s.proposeQ ∗ scratchOwn r ∗ ⌜s.id = rid32 k⌝)
 
 /-- The replica's heap at model state `s` (the executor's search state hidden). -/
-def replicaOwn (ρ : Repl2Names) (k : Fin 3) (r : Loc) (s : RState) : IProp GF :=
+def replicaOwn (ρ : Repl2Names) (k : Fin model.nR) (r : Loc) (s : RState) : IProp GF :=
   iprop(∃ xs, replicaOwnX ρ k r xs s)
 
 end owns
@@ -625,26 +653,26 @@ taken (`clientsOwn`). -/
 def escrowName (ρ : Repl2Names) : GName := (ρ.chans "clientEscrow").stateName
 
 /-- Replica id `k`'s peers. -/
-def peers (k : Fin 3) : List (Fin 3) := (List.finRange 3).filter (· ≠ k)
+def peers (k : Fin model.nR) : List (Fin model.nR) := (List.finRange model.nR).filter (· ≠ k)
 
 /-- **Unit N's slot.** Replica id `k`'s writer `w` of its connection with peer `q` has been handed
 the first messages `ms` of `k`'s stream to `q` (on the wire if the writer has no error: the
 connection's protocol, `peerStreamOk`, holds of what it sent; a failed writer accepts nothing
 more, `Wire/Specs.lean`'s `wp_Marshal`), with nothing buffered. Its body (the `bufio.Writer`'s
 `ownWriter` with the dial / accept protocol of the connection, `Proto/Wire.lean`) is unit N's. -/
-@[irreducible] def peerWriterAt (_γ : GryffNames GF) (_k _q : Fin 3) (_w : Loc)
+@[irreducible] def peerWriterAt (_γ : GryffNames GF) (_k _q : Fin model.nR) (_w : Loc)
     (_ms : List Msg) : IProp GF := netN.peerWriterB _γ _k _q _w _ms
 
 /-- **Unit N's slot.** The client writers replica `k` has taken from `clientWriters` (the lock's
 part of the client-writer hand-off: `serveClient` registers a connection's writer under
 `clientIdMapsLock`; the run loop, under the replica's lock, writes the replies), each writer's
 bytes being whole replies with their `clientReplyOk` (`Proto/Wire.lean`'s `acceptStream`). -/
-@[irreducible] def clientsOwn (_γ : GryffNames GF) (_ρ : Repl2Names) (_k : Fin 3) (_gR : Loc) :
+@[irreducible] def clientsOwn (_γ : GryffNames GF) (_ρ : Repl2Names) (_k : Fin model.nR) (_gR : Loc) :
     IProp GF :=
   iprop((∃ C : GMap w32 Loc, ghostMapAuth (escrowName _ρ) (1 : Qp) C ∗
       [∗map] hs ↦ w ∈ C, writerIs _ρ hs w ∗ netN.clientWriterB _γ hs w) ∗
     ∃ (dS : GoSlice) (dms : List Loc), _gR.[src.genericsmr.Replica, go!"delayRPC"] ↦□ dS ∗
-      dS ↦*□ dms ∗ ⌜dms.length = 3⌝ ∗
+      dS ↦*□ dms ∗ ⌜dms.length = model.nR⌝ ∗
       [∗list] mp ∈ dms, ∃ M : GMap w8 Bool, mp ↦$ M ∗ ⌜∀ c b, M !! c = some b → b = false⌝)
 
 /-- The self stream's receiving side, held by the lock: the cursor (`rxCurTok γ k k n`), with
@@ -653,35 +681,35 @@ bytes being whole replies with their `clientReplyOk` (`Proto/Wire.lean`'s `accep
 loop's handlers; the executor's `ExecuteOverwrite` since fork 9b1b858), so each self-message's
 token is minted (`recv_msg` at `k = q`) before its channel send and travels in the channel
 element (`msgChanP`, `eoChanP`): no escrow. -/
-def selfOwn (γ : GryffNames GF) (k : Fin 3) (st owed : List Msg) : IProp GF :=
+def selfOwn (γ : GryffNames GF) (k : Fin model.nR) (st owed : List Msg) : IProp GF :=
   iprop(∃ n : Nat, rxCurTok γ.proto k k n ∗ ⌜n + owed.length = st.length ∧ st.drop n = owed⌝)
 
 /-- The generic replica's `Alive` slice after `ConnectToPeers` (N1-3): the peers' entries true,
 the own entry `k` false (the code never sets it; the broadcast loops range over the peers). -/
-def aliveList (k : Fin 3) : List Bool :=
-  [decide ((0 : Fin 3) ≠ k), decide ((1 : Fin 3) ≠ k), decide ((2 : Fin 3) ≠ k)]
+def aliveList (k : Fin model.nR) : List Bool :=
+  (List.finRange model.nR).map fun q => decide (q ≠ k)
 
-theorem aliveList_get (k q : Fin 3) : (aliveList k)[q.val]? = some (decide (q ≠ k)) := by
-  obtain ⟨q, hq⟩ := q
-  rcases q with _ | _ | _ | q
-  · rfl
-  · rfl
-  · rfl
-  · omega
+theorem aliveList_length (k : Fin model.nR) : (aliveList k).length = model.nR := by
+  simp [aliveList]
+
+theorem aliveList_get (k q : Fin model.nR) : (aliveList k)[q.val]? = some (decide (q ≠ k)) := by
+  unfold aliveList
+  rw [List.getElem?_map, List.getElem?_eq_getElem (by simp)]
+  simp
 
 /-- The `Alive` field of the generic replica `gR` of replica `k` (persistent; set by
 `ConnectToPeers` / `waitForPeerConnections` without the lock, before the run loop; N1-3). -/
-def aliveAt (k : Fin 3) (gR : Loc) : IProp GF :=
+def aliveAt (k : Fin model.nR) (gR : Loc) : IProp GF :=
   iprop(∃ aS : GoSlice, gR.[src.genericsmr.Replica, go!"Alive"] ↦□ aS ∗ aS ↦*□ aliveList k)
 
-instance aliveAt_persistent (k : Fin 3) (gR : Loc) : Persistent (aliveAt (GF := GF) k gR) := by
+instance aliveAt_persistent (k : Fin model.nR) (gR : Loc) : Persistent (aliveAt (GF := GF) k gR) := by
   unfold aliveAt; infer_instance
 
 /-- The network side of replica `k`'s lock at trace `t`, with `owed q` the messages to `q` still to
 send (a suffix of `streamOf k q t`): the peer writers, the self stream, the client writers, the
 trace's lower bound, the `Alive` slice (N1-3). -/
-def netAt (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r : Loc) (t : List Ev)
-    (owed : Fin 3 → List Msg) : IProp GF :=
+def netAt (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r : Loc) (t : List Ev)
+    (owed : Fin model.nR → List Msg) : IProp GF :=
   iprop(∃ (gR : Loc) (pwS : GoSlice) (pws : List Loc),
     r.[src.gryff.Replica, go!"Replica"] ↦□ gR ∗
     gR.[src.genericsmr.Replica, go!"PeerWriters"] ↦□ pwS ∗ pwS ↦*□ pws ∗
@@ -695,7 +723,7 @@ def netAt (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r : Loc) (t : List
 its channel with its receive token, a client reply with its `opDone`). `pendingOuts γ ρ k r t []` is
 what the lock holds between steps. It depends on `outs` only through each destination's
 messages and the replies (`pendingOuts_congr`): the code may interleave destinations. -/
-@[irreducible] def pendingOuts (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r : Loc)
+@[irreducible] def pendingOuts (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r : Loc)
     (t : List Ev) (outs : List Out) : IProp GF :=
   iprop(netAt γ ρ k r t (fun q => sentToR q outs) ∗
     [∗list] x ∈ pure.extsIn outs, opDone γ.proto x.keyZ x.out)
@@ -714,14 +742,14 @@ def msgKind : Msg → String
 and the replica's self-sends fill): a message of that kind with its receive token (`recv_msg`'s:
 from a peer's listener, `k' ≠ k`, or from the replica's own send under its lock, `k' = k`,
 `pendingOuts_self`). -/
-def msgChanP (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (kd : String) (v : GoInterface) :
+def msgChanP (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (kd : String) (v : GoInterface) :
     IProp GF :=
   iprop(∃ (p : Loc) (m : Msg), ⌜msgKind m = kd ∧ v = interface.mkOk (msgTy m) #p⌝ ∗ msgAt p m ∗
-    ∃ (k' : Fin 3) (n : Nat), rxTok γ.proto k' k n m)
+    ∃ (k' : Fin model.nR) (n : Nat), rxTok γ.proto k' k n m)
 
 /-- An element of `executeOverwriteChan` (a bare `*ExecuteOverwrite`; self-messages only, sent by
 the executor under the lock after `resolveExec` and the step: `pendingOuts_self`'s token). -/
-def eoChanP (γ : GryffNames GF) (k : Fin 3) (p : Loc) : IProp GF :=
+def eoChanP (γ : GryffNames GF) (k : Fin model.nR) (p : Loc) : IProp GF :=
   iprop(∃ m, msgAt p (.executeOverwrite m) ∗ ∃ n, rxTok γ.proto k k n (.executeOverwrite m))
 
 /-- An element of a client request channel (`readChan`, `writeChan`, `rmwChan`, kind `kd`): a
@@ -729,7 +757,7 @@ def eoChanP (γ : GryffNames GF) (k : Fin 3) (p : Loc) : IProp GF :=
 the writer its client id's, and the request's shape (`Ev.Producible`: key 0, `D.Key < 0`, client
 id ≥ 0), which `serveClient` reads off the parsed bytes (`Proto/WireDefs.reqBytesD`: `K' = 0`,
 `D'.Key' = -1`, `ClientId' = hs`; the handshake's `hs < peerMark`), for `step_ok_req`. -/
-def reqChanP (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (kd : String) (c : Loc) :
+def reqChanP (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (kd : String) (c : Loc) :
     IProp GF :=
   iprop(∃ (p w : Loc) (e : Ev) (cid rid : w32) (i : dsverify_lab.harness.RegInput w64),
     c ↦ (src.genericsmr.ClientRPC.mk (interface.mkOk (go.GoType.PointerType
@@ -742,13 +770,13 @@ def reqChanP (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (kd : String) (c
 `i < crtInstance[q]`): the recovery trigger's guard, by `crtInstance`'s monotonicity. -/
 def recoverChanP (ρ : Repl2Names) (p : Loc) : IProp GF :=
   iprop(∃ q i : w32, p ↦ (src.gryff.instanceId.mk q i) ∗ ⌜model.rowOk q = true ∧ 0 ≤ sint.Z i⌝ ∗
-    ∃ hq : sint.Z q < 3, monoNatLbOwn (ρ.crt ⟨(sint.Z q).toNat, by omega⟩) ((sint.Z i).toNat + 1))
+    ∃ hq : sint.Z q < model.nR, monoNatLbOwn (ρ.crt ⟨(sint.Z q).toNat, by have := model.nR_pos; omega⟩) ((sint.Z i).toNat + 1))
 
 /-! ## The lock invariant and the handle -/
 
 /-- The lock's contents at trace `t` and search state `xs` (what a holder of the lock opens,
 after the boot). -/
-def lockedAt (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r : Loc) (p : ProphId)
+def lockedAt (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r : Loc) (p : ProphId)
     (t : List Ev) (xs : XS) : IProp GF :=
   iprop(traceHalf γ.proto k t ∗ replicaProph γ.proto k p t [] ∗
     replicaOwnX ρ k r xs (pure.stOf k t) ∗ pendingOuts γ ρ k r t [] ∗
@@ -760,7 +788,7 @@ before `NewReplica` has built the participant, the coordinator and the rpc table
 `ConnectToPeers` has set the peer writers (without the lock): the run goroutine holds the rest
 (`loopTok`) and completes the lock invariant at its first iteration; meanwhile the executor finds
 no instance (`crtInstance` is all 0) and only reads the instance space's bookkeeping. -/
-def lockBoot (ρ : Repl2Names) (k : Fin 3) (r : Loc) : IProp GF :=
+def lockBoot (ρ : Repl2Names) (k : Fin model.nR) (r : Loc) : IProp GF :=
   iprop(∃ (h : Loc) (xs : XS), r.[src.gryff.Replica, go!"rmwHandler"] ↦□ handlerIface h ∗
     epaxosOwn ρ h r xs (model.RState.init k.val) ∗ ghostVar ρ.xs (1 : Qp).half xs ∗
     ghostVar ρ.boot (1 : Qp).half true)
@@ -768,14 +796,14 @@ def lockBoot (ρ : Repl2Names) (k : Fin 3) (r : Loc) : IProp GF :=
 /-- **Replica `k`'s lock invariant** (G2's mutex; `p` its trace prophecy): after the boot, the
 trace's half, the prophecy at that trace with nothing resolved ahead, the heap at the trace's
 model state, the network side with nothing owed (`lockedAt`); before, `lockBoot`. -/
-def replicaLockInv (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r : Loc) (p : ProphId) :
+def replicaLockInv (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r : Loc) (p : ProphId) :
     IProp GF :=
   iprop((∃ (t : List Ev) (xs : XS), lockedAt γ ρ k r p t xs) ∨ lockBoot ρ k r)
 
 /-- The run goroutine's boot resources beyond the network side (unit N's, `loopTok`'s body): the
 prophecy at the empty trace, the trace's half, and the replica's heap at the initial state but
 the EPaxos part (which the lock's boot state holds, `lockBoot`). -/
-def bootRest (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r : Loc) : IProp GF :=
+def bootRest (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r : Loc) : IProp GF :=
   iprop(∃ (p : ProphId) (gR pa co h : Loc), globalAddr src.gryff.traceProph ↦□ p ∗
     traceHalf γ.proto k [] ∗ replicaProph γ.proto k p [] [] ∗
     r.[src.gryff.Replica, go!"Replica"] ↦□ gR ∗ r.[src.gryff.Replica, go!"parti"] ↦□ pa ∗
@@ -790,7 +818,7 @@ first, the boot half `ghostVar ρ.boot ½ true` with the rest of the replica's h
 state (`replicaOwn` without the EPaxos part), the trace's half at `[]`, the prophecy, and the
 network side with the peer writers `ConnectToPeers` set (to deposit into the lock: `lockBoot` ⟶
 `lockedAt`); after, the half `ghostVar ρ.boot ½ false`. -/
-@[irreducible] def loopTok (_γ : GryffNames GF) (_ρ : Repl2Names) (_k : Fin 3) (_r : Loc) :
+@[irreducible] def loopTok (_γ : GryffNames GF) (_ρ : Repl2Names) (_k : Fin model.nR) (_r : Loc) :
     IProp GF :=
   iprop(ghostVar _ρ.boot (1 : Qp).half false ∨
     (ghostVar _ρ.boot (1 : Qp).half true ∗ bootRest _γ _ρ _k _r ∗ pendingOuts _γ _ρ _k _r [] []))
@@ -805,7 +833,7 @@ the client request channels, `forceWriteChan`
 `DoneAdaptingChan`, `OnClientConnect`; the listeners never get those kinds: the peer stream
 protocol carries model messages only). `executeOverwriteChan` and `instancesToRecover` are the
 executor's handle's (`isExec`). -/
-@[irreducible] def replicaChans (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR h : Loc) :
+@[irreducible] def replicaChans (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h : Loc) :
     IProp GF :=
   iprop(
     bagAt (t := src.fastrpc.Serializable.ty) ρ src.gryff.Replica r go!"read1ChanProxied" "read1" (msgChanP γ ρ k "read1") ∗
@@ -902,19 +930,19 @@ def reqTy (kd : String) : go.GoType :=
 that the handlers read (unit N's, in `genericOk`; `Replica2/Specs.lean`'s `h2Fixed` and
 `prepCodes` are its laws): `Thrifty` false, `Exec` true, `PreferredPeerOrder` (`Alive` is not here:
 `ConnectToPeers` writes it; it is in the lock's `netAt`, `aliveAt`, N1-3),
-`PeerAddrList` (3 addresses), `Stats` (`statsOk`'s body), the broadcast optimization off, and the
+`PeerAddrList` (`N` addresses), `Stats` (`statsOk`'s body), the broadcast optimization off, and the
 rpc codes each kind was registered with, in the handler's and the replica's `*RPC` fields,
 `Dreply` true (H2c-R3), `r.maxSeenTag` (never written after `NewReplica`: `TagSeen` is never
 called). -/
-def genericFixed (k : Fin 3) (r gR h : Loc) : IProp GF :=
+def genericFixed (k : Fin model.nR) (r gR h : Loc) : IProp GF :=
   iprop(∃ (pS alS : GoSlice) (addrs : List GoString) (st : Loc)
       (cPA cA cC cCS cPAR cPAO cAR cEx cP cPR cR1 cR2 cW1 cW2 cR1R cR2R cW1R cW2R : w8),
     gR.[src.genericsmr.Replica, go!"Thrifty"] ↦□ false ∗
     gR.[src.genericsmr.Replica, go!"Exec"] ↦□ true ∗ -- `Alive`: N1-3 (in `netAt`)
     gR.[src.genericsmr.Replica, go!"PreferredPeerOrder"] ↦□ pS ∗
-      pS ↦*□ [W32 (((k.val : Int) + 1) % 3), W32 (((k.val : Int) + 2) % 3), rid32 k] ∗ -- N-9
+      pS ↦*□ ppoList k ∗ -- N-9
     gR.[src.genericsmr.Replica, go!"PeerAddrList"] ↦□ alS ∗ alS ↦*□ addrs ∗
-      ⌜addrs.length = 3⌝ ∗
+      ⌜addrs.length = model.nR⌝ ∗
     gR.[src.genericsmr.Replica, go!"Stats"] ↦□ st ∗ netN.statsOkB st ∗
     h.[src.gryff.EPaxosRMWHandler, go!"broadcastOptimizationEnabled"] ↦□ false ∗
     h.[src.gryff.EPaxosRMWHandler, go!"preAcceptRPC"] ↦□ cPA ∗ ⌜netN.kindCode "preAccept" = some cPA⌝ ∗
@@ -955,7 +983,7 @@ registered (in `r.*RPC` / `e.*RPC`) and the `rpcTable` / `clientRpcTable` mappin
 channels of `replicaChans` (the listeners' dispatch); `delayRPC` empty (no delayed sends); the
 `clientIdMapsLock` with its invariant (the client readers and writers, `writerIs`); `Stats`
 (`statsOk`); `PeerAddrList` (the replicas' addresses, `nodes`). -/
-@[irreducible] def genericOk (_γ : GryffNames GF) (_ρ : Repl2Names) (_k : Fin 3)
+@[irreducible] def genericOk (_γ : GryffNames GF) (_ρ : Repl2Names) (_k : Fin model.nR)
     (_r _gR _h : Loc) : IProp GF :=
   iprop(□ ∃ (rt ct st mu cwm crm : Loc) (M CM : GMap w8 Loc),
     _gR.[src.genericsmr.Replica, go!"rpcTable"] ↦□ rt ∗ rt ↦${DFrac.discard} M ∗
@@ -990,14 +1018,14 @@ instance rpcCodeIs_persistent (kd : String) (c : w8) : Persistent (rpcCodeIs (GF
   unfold rpcCodeIs; infer_instance
 
 /-- `genericOk` is persistent (H2-R3; its body is unit N's sealed slot). -/
-instance genericOk_persistent (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR h : Loc) :
+instance genericOk_persistent (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h : Loc) :
     Persistent (genericOk γ ρ k r gR h) := by
   unfold genericOk; infer_instance
 
 /-- **The executor's handle** (persistent; what `go e.executeCommands()` starts with, inside
 `NewEPaxosRMWHandler`, before the replica is complete): the fixed fields it reads, the mutex with
 the lock invariant, the two channels it sends to, the invariants. -/
-@[irreducible] def isExec (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r h : Loc) :
+@[irreducible] def isExec (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h : Loc) :
     IProp GF :=
   iprop(∃ (gR mtx ex : Loc) (p : ProphId),
     r.[src.gryff.Replica, go!"Replica"] ↦□ gR ∗
@@ -1008,7 +1036,7 @@ the lock invariant, the two channels it sends to, the invariants. -/
     h.[src.gryff.EPaxosRMWHandler, go!"R"] ↦□ r ∗
     h.[src.gryff.EPaxosRMWHandler, go!"exec"] ↦□ ex ∗ ex.[src.gryff.Exec, go!"r"] ↦□ h ∗
     gR.[src.genericsmr.Replica, go!"Id"] ↦□ rid32 k ∗
-    gR.[src.genericsmr.Replica, go!"N"] ↦□ W64 3 ∗
+    gR.[src.genericsmr.Replica, go!"N"] ↦□ W64 model.nR ∗
     gR.[src.genericsmr.Replica, go!"Shutdown"] ↦□ false ∗
     sync.isMutex mtx (replicaLockInv γ ρ k r p) ∗
     bagAt (t := go.GoType.PointerType src.gryff.ExecuteOverwrite.ty) ρ src.gryff.EPaxosRMWHandler h
@@ -1019,7 +1047,7 @@ the lock invariant, the two channels it sends to, the invariants. -/
 
 set_option synthInstance.maxSize 1000 in
 set_option synthInstance.maxHeartbeats 400000 in
-instance isExec_persistent (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r h : Loc) :
+instance isExec_persistent (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h : Loc) :
     Persistent (isExec γ ρ k r h) := by
   unfold isExec bagAt; infer_instance
 
@@ -1027,7 +1055,7 @@ instance isExec_persistent (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r
 configuration's flags (`Shutdown` false for good, proxy mode, `shortcircuitTime` 100 (B-R3: `run`
 reads it), no beacons, replies after
 execution, not durable), the run loop's channels, the generic replica's fixed parts. -/
-@[irreducible] def isReplica (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r : Loc) :
+@[irreducible] def isReplica (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r : Loc) :
     IProp GF :=
   iprop(∃ (gR h : Loc), isExec γ ρ k r h ∗
     r.[src.gryff.Replica, go!"Replica"] ↦□ gR ∗
@@ -1041,7 +1069,7 @@ execution, not durable), the run loop's channels, the generic replica's fixed pa
 
 set_option synthInstance.maxSize 1000 in
 set_option synthInstance.maxHeartbeats 400000 in
-instance isReplica_persistent (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r : Loc) :
+instance isReplica_persistent (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r : Loc) :
     Persistent (isReplica γ ρ k r) := by
   unfold isReplica replicaChans bagAt; infer_instance
 
@@ -1092,12 +1120,12 @@ variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem 
 
 /-- `crtInstance` never decreases (the recovery trigger's guard survives the lock's release:
 `recoverChanP`'s lower bound; every handler updating `crtInstance` updates `ρ.crt`). -/
-theorem stepR_crt_mono (k : Fin 3) (s s' : RState) (e : Ev) (o : List Out)
+theorem stepR_crt_mono (k : Fin model.nR) (s s' : RState) (e : Ev) (o : List Out)
     (h : model.stepR k s e = .ok (s', o)) (q : w32) : sint.Z (s.crt q) ≤ sint.Z (s'.crt q) :=
   (pure.step_pc h).2.1 q
 
 /-- A step keeps the replica id. -/
-theorem stepR_id (k : Fin 3) (s s' : RState) (e : Ev) (o : List Out)
+theorem stepR_id (k : Fin model.nR) (s s' : RState) (e : Ev) (o : List Out)
     (h : model.stepR k s e = .ok (s', o)) : s'.id = s.id :=
   (pure.step_pc h).1
 
@@ -1105,13 +1133,13 @@ theorem stepR_id (k : Fin 3) (s s' : RState) (e : Ev) (o : List Out)
 
 /-- The heap does not hold the model's ghost fields (`nReqs`, `used`): a client request's step
 changes them for free. -/
-theorem replicaOwnX_ghost (ρ : Repl2Names) (k : Fin 3) (r : Loc) (xs : XS) (s : RState)
+theorem replicaOwnX_ghost (ρ : Repl2Names) (k : Fin model.nR) (r : Loc) (xs : XS) (s : RState)
     (n : Nat) (u : List (w32 × w32)) :
     replicaOwnX (GF := GF) ρ k r xs s ⊢ replicaOwnX ρ k r xs { s with nReqs := n, used := u } := by
   unfold replicaOwnX coordOwn epaxosOwn; exact .rfl
 
 /-- The replica id. -/
-theorem replicaOwn_id (ρ : Repl2Names) (k : Fin 3) (r : Loc) (s : RState) :
+theorem replicaOwn_id (ρ : Repl2Names) (k : Fin model.nR) (r : Loc) (s : RState) :
     replicaOwn (GF := GF) ρ k r s ⊢ replicaOwn ρ k r s ∗ ⌜s.id = rid32 k⌝ := by
   unfold replicaOwn replicaOwnX
   iintro ⟨%xs, %gR, %pa, %co, %h, H1, H2, H3, H4, Hp, Hv, Hc, He, Hx, Hpr, Hs, %Hid⟩
@@ -1122,7 +1150,7 @@ theorem replicaOwn_id (ρ : Repl2Names) (k : Fin 3) (r : Loc) (s : RState) :
   · ipureintro; exact Hid
 
 /-- **Split** (every handler's first step): the replica's heap is its packages' parts. -/
-theorem replicaOwnX_split (ρ : Repl2Names) (k : Fin 3) (r : Loc) (xs : XS) (s : RState) :
+theorem replicaOwnX_split (ρ : Repl2Names) (k : Fin model.nR) (r : Loc) (xs : XS) (s : RState) :
     replicaOwnX ρ k r xs s ⊣⊢ ∃ (gR pa co h : Loc),
       r.[src.gryff.Replica, go!"Replica"] ↦□ gR ∗ r.[src.gryff.Replica, go!"parti"] ↦□ pa ∗
       r.[src.gryff.Replica, go!"coord"] ↦□ co ∗
@@ -1135,7 +1163,7 @@ theorem replicaOwnX_split (ρ : Repl2Names) (k : Fin 3) (r : Loc) (xs : XS) (s :
 
 /-- The coordinator's part depends on `maxN`, `rops`, `wops`, `ongoingReqs` only (the
 coordinator's specs move the rest of the state with the participant's callbacks). -/
-theorem coordOwn_congr (ρ : Repl2Names) (co : Loc) (ic : GoInterface) (k : Fin 3)
+theorem coordOwn_congr (ρ : Repl2Names) (co : Loc) (ic : GoInterface) (k : Fin model.nR)
     (s s' : RState) (h1 : s'.maxN = s.maxN) (h2 : s'.rops = s.rops) (h3 : s'.wops = s.wops)
     (h4 : s'.ongoingReqs = s.ongoingReqs) :
     coordOwn (GF := GF) ρ co ic k s ⊢ coordOwn ρ co ic k s' := by
@@ -1155,7 +1183,7 @@ theorem epaxosOwn_congr (ρ : Repl2Names) (h r : Loc) (xs : XS) (s s' : RState)
   unfold epaxosOwn; rw [hc, hcf, hce, h1, h2, h3, h4, h5, h6]
 
 /-- A lower bound of `crtInstance[q]` (the executor's, before it sends a recovery trigger). -/
-theorem epaxosOwn_crtLb (ρ : Repl2Names) (h r : Loc) (xs : XS) (s : RState) (q : Fin 3) :
+theorem epaxosOwn_crtLb (ρ : Repl2Names) (h r : Loc) (xs : XS) (s : RState) (q : Fin model.nR) :
     epaxosOwn (GF := GF) ρ h r xs s ⊢
       epaxosOwn ρ h r xs s ∗ monoNatLbOwn (ρ.crt q) (sint.Z (s.crt (rid32 q))).toNat := by
   unfold epaxosOwn
@@ -1167,7 +1195,7 @@ theorem epaxosOwn_crtLb (ρ : Repl2Names) (h r : Loc) (xs : XS) (s : RState) (q 
   iframe
 
 /-- A lower bound is below `crtInstance[q]` (the run loop's recovery case: the trigger's guard). -/
-theorem epaxosOwn_crtLb_le (ρ : Repl2Names) (h r : Loc) (xs : XS) (s : RState) (q : Fin 3)
+theorem epaxosOwn_crtLb_le (ρ : Repl2Names) (h r : Loc) (xs : XS) (s : RState) (q : Fin model.nR)
     (n : Nat) :
     epaxosOwn ρ h r xs s ∗ monoNatLbOwn (ρ.crt q) n ⊢
       epaxosOwn ρ h r xs s ∗ ⌜n ≤ (sint.Z (s.crt (rid32 q))).toNat⌝ := by
@@ -1186,11 +1214,11 @@ theorem epaxosOwn_crtLb_le (ρ : Repl2Names) (h r : Loc) (xs : XS) (s : RState) 
 
 /-- Only each destination's messages and the replies count (the code may interleave
 destinations, and the participant's `OngoingWrites` loop may answer in any order). -/
-theorem pendingOuts_congr (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r : Loc)
+theorem pendingOuts_congr (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r : Loc)
     (t : List Ev) (outs outs' : List Out) (h1 : ∀ q, sentToR q outs = sentToR q outs')
     (h2 : (pure.extsIn outs).Perm (pure.extsIn outs')) :
     pendingOuts γ ρ k r t outs ⊢ pendingOuts γ ρ k r t outs' := by
-  have hf : (fun q => sentToR q outs) = (fun q => sentToR q outs') := funext h1
+  have hf : (fun q : Fin model.nR => sentToR q outs) = (fun q : Fin model.nR => sentToR q outs') := funext h1
   unfold pendingOuts
   rw [hf]
   iintro ⟨Hn, Hd⟩
@@ -1199,13 +1227,13 @@ theorem pendingOuts_congr (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r 
 
 /-- **After the step** (`Loop`'s cases, after `replica_step`): the lock's network side at `t`
 with nothing owed, and `replica_step`'s results at `t ++ [e]`, are the obligations to send `outs`. -/
-theorem pendingOuts_step (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r : Loc)
+theorem pendingOuts_step (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r : Loc)
     (t : List Ev) (e : Ev) (outs : List Out)
-    (hs : ∀ q : Fin 3, streamOf k q (t ++ [e]) = streamOf k q t ++ sentToR q outs) :
+    (hs : ∀ q : Fin model.nR, streamOf k q (t ++ [e]) = streamOf k q t ++ sentToR q outs) :
     pendingOuts γ ρ k r t [] ∗ traceLb γ.proto k (t ++ [e]) ∗
         ([∗list] x ∈ pure.extsIn outs, opDone γ.proto x.keyZ x.out) ⊢
       pendingOuts γ ρ k r (t ++ [e]) outs := by
-  have sentToR_nil : ∀ q : Fin 3, sentToR q [] = [] := fun _ => rfl
+  have sentToR_nil : ∀ q : Fin model.nR, sentToR q [] = [] := fun _ => rfl
   unfold pendingOuts netAt selfOwn
   iintro ⟨⟨⟨%gR, %pwS, %pws, #H1, #H2, #H3, Hpeers, ⟨%n, Hcur, %hn⟩, Hcl, -, #Hal⟩, -⟩, #Htlb, Hdone⟩
   iframe Hdone
@@ -1236,7 +1264,7 @@ theorem pendingOuts_step (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r :
 executor's `executeOverwriteChan <- ...`; all under the lock, after the step): the next owed
 message to itself gets its receive token (`recv_msg` at `k = q`, from the lock's self cursor and
 the trace's lower bound), which goes in the channel element (`msgChanP`, `eoChanP`). -/
-theorem pendingOuts_self (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r : Loc)
+theorem pendingOuts_self (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r : Loc)
     (t : List Ev) (m : Msg) (outs : List Out) (E : CoPset) (hE : ↑gryffN ⊆ E) :
     gryffInv2 γ.proto ∗ pendingOuts γ ρ k r t (.send k m :: outs) ⊢
       |={E}=> ∃ j, pendingOuts γ ρ k r t outs ∗ rxTok γ.proto k k j m := by
@@ -1290,8 +1318,8 @@ theorem pendingOuts_self (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r :
     simpa using congrArg List.tail hdrop
 
 /-- A step without outputs: the lock's network side moves to the new trace. -/
-theorem pendingOuts_nil_step (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r : Loc)
-    (t : List Ev) (e : Ev) (hs : ∀ q : Fin 3, streamOf k q (t ++ [e]) = streamOf k q t) :
+theorem pendingOuts_nil_step (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r : Loc)
+    (t : List Ev) (e : Ev) (hs : ∀ q : Fin model.nR, streamOf k q (t ++ [e]) = streamOf k q t) :
     pendingOuts γ ρ k r t [] ∗ traceLb γ.proto k (t ++ [e]) ⊢ pendingOuts γ ρ k r (t ++ [e]) [] := by
   iintro ⟨Hp, Hlb⟩
   iapply pendingOuts_step γ ρ k r t e [] (fun q => by rw [hs q]; exact (List.append_nil _).symm)
@@ -1302,7 +1330,7 @@ theorem pendingOuts_nil_step (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) 
 
 /-- **The `Alive` slice** (N1-3): the lock's network side holds it (`netAt`'s `aliveAt`), for
 the handlers' broadcasts (`bcast*`, recovery) that skip the peers not alive. -/
-theorem pendingOuts_alive (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR : Loc)
+theorem pendingOuts_alive (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR : Loc)
     (t : List Ev) (outs : List Out) :
     r.[src.gryff.Replica, go!"Replica"] ↦□ gR ∗ pendingOuts γ ρ k r t outs ⊢
       pendingOuts γ ρ k r t outs ∗ aliveAt k gR := by
@@ -1320,7 +1348,7 @@ theorem pendingOuts_alive (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r 
 /-! ### The handle -/
 
 /-- The handle's contents (the run loop's first step). -/
-theorem isReplica_open (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r : Loc) :
+theorem isReplica_open (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r : Loc) :
     isReplica γ ρ k r ⊣⊢ ∃ (gR h : Loc), isExec γ ρ k r h ∗
       r.[src.gryff.Replica, go!"Replica"] ↦□ gR ∗
       r.[src.gryff.Replica, go!"Shutdown"] ↦□ false ∗ r.[src.gryff.Replica, go!"proxy"] ↦□ true ∗
@@ -1332,7 +1360,7 @@ theorem isReplica_open (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r : L
   unfold isReplica; exact .rfl
 
 /-- The executor's handle's contents (the executor's and the run loop's first step). -/
-theorem isExec_open (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r h : Loc) :
+theorem isExec_open (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h : Loc) :
     isExec γ ρ k r h ⊣⊢ ∃ (gR mtx ex : Loc) (p : ProphId),
       r.[src.gryff.Replica, go!"Replica"] ↦□ gR ∗
       r.[src.gryff.Replica, go!"rmwHandler"] ↦□ handlerIface h ∗
@@ -1341,7 +1369,7 @@ theorem isExec_open (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r h : Lo
       h.[src.gryff.EPaxosRMWHandler, go!"R"] ↦□ r ∗
       h.[src.gryff.EPaxosRMWHandler, go!"exec"] ↦□ ex ∗ ex.[src.gryff.Exec, go!"r"] ↦□ h ∗
       gR.[src.genericsmr.Replica, go!"Id"] ↦□ rid32 k ∗
-      gR.[src.genericsmr.Replica, go!"N"] ↦□ W64 3 ∗
+      gR.[src.genericsmr.Replica, go!"N"] ↦□ W64 model.nR ∗
       gR.[src.genericsmr.Replica, go!"Shutdown"] ↦□ false ∗
       sync.isMutex mtx (replicaLockInv γ ρ k r p) ∗
       bagAt (t := go.GoType.PointerType src.gryff.ExecuteOverwrite.ty) ρ src.gryff.EPaxosRMWHandler h

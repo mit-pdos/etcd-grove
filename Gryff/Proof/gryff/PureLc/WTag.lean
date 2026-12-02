@@ -16,11 +16,13 @@ namespace Perennial.gryff.pure
 
 open model kahn proto
 
+variable [GrN]
+
 /-- Every write record's `WriteTag` has `rmwc = 0`. -/
 def WTag0 (s : RState) : Prop :=
   ∀ K w, s.wops.get? K = some w → ∀ t, w.writeTag = some t → t.rmwc = 0
 
-theorem wtag0_step {r : Fin 3} {s s' : RState} {e : Ev} {o : List Out}
+theorem wtag0_step {r : Fin nR} {s s' : RState} {e : Ev} {o : List Out}
     (h : stepR r s e = .ok (s', o)) (hs : WTag0 s) : WTag0 s' := by
   have of_eq : s'.wops = s.wops → WTag0 s' := fun he => by unfold WTag0; rw [he]; exact hs
   cases e with
@@ -77,6 +79,8 @@ namespace Perennial.gryff.pure
 
 open model kahn proto
 
+variable [GrN]
+
 /-- The low half of `ShiftInts(a, b)` is `b`. -/
 theorem shiftInts_low {a b a' b' : w32} (h : shiftInts a b = shiftInts a' b') : b = b' := by
   unfold shiftInts at h
@@ -113,7 +117,7 @@ theorem stepWrite1Reply_wt {s s' : RState} {m : Write1ReplyM} {o : List Out}
 def WCid (s : RState) : Prop :=
   ∀ K w, s.wops.get? K = some w → ∀ t, w.writeTag = some t → ∃ rid, K = shiftInts rid t.cid
 
-theorem wcid_step {r : Fin 3} {s s' : RState} {e : Ev} {o : List Out}
+theorem wcid_step {r : Fin nR} {s s' : RState} {e : Ev} {o : List Out}
     (h : stepR r s e = .ok (s', o)) (hs : WCid s) : WCid s' := by
   have of_eq : s'.wops = s.wops → WCid s' := fun he => by unfold WCid; rw [he]; exact hs
   cases e with

@@ -16,8 +16,10 @@ namespace Perennial.gryff.pure
 
 open model kahn proto dsverify_lab.harness
 
+variable [GrN]
+
 /-- Client reads. -/
-theorem rinv_read {l : List Label} {c c' : Cfg gNet} {i : Fin 3} {s' : RState} {o : List Out}
+theorem rinv_read {l : List Label} {c c' : Cfg gNet} {i : Fin nR} {s' : RState} {o : List Out}
     {rid cid : w32} {k : w64} {d : Dep} (hs : StepAt l c i (.read rid cid k d) c' s' o)
     (hW : WInv l c) (hi : RInv l c) : RInv (l ++ [(i, .read rid cid k d)]) c' := by
   obtain ⟨hu0, hcid, hn24, ⟨X, rfl⟩, hL, hout⟩ := stepClientRead_spec' hs.ok

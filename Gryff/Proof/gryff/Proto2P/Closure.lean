@@ -17,6 +17,8 @@ namespace Perennial.gryff.p2
 
 open model kahn pure
 
+variable [GrN]
+
 /-- The messages consumed in `t` (Kahn's `recvd` at the model, typed over `Msg`). -/
 def recvdR (t : List Ev) : List Msg := t.filterMap Ev.recv
 
@@ -26,38 +28,38 @@ theorem recvdR_append (t t' : List Ev) : recvdR (t ++ t') = recvdR t ++ recvdR t
 theorem recvdR_single (e : Ev) : recvdR [e] = (e.recv.map (fun x => [x])).getD [] := by
   unfold recvdR; rw [List.filterMap_cons, List.filterMap_nil]; cases e.recv <;> rfl
 
-theorem token_count_lt' {S : Inv2St} (hf : Inv2Facts S) {k' q : Fin 3} {n : Nat} {m : Msg}
+theorem token_count_lt' {S : Inv2St} (hf : Inv2Facts S) {k' q : Fin nR} {n : Nat} {m : Msg}
     (hrx : S.rx.lookup (k'.val, q.val, n) = some m) :
     (recvdR (S.T q)).count m < sum3 (fun k => (streamOf k q (S.T k)).count m) :=
   token_count_lt hf hrx
 
 /-- The traces after replica `k`'s step on `e`. -/
-def traceSnoc (T : Fin 3 → List Ev) (k : Fin 3) (e : Ev) : Fin 3 → List Ev :=
+def traceSnoc (T : Fin nR → List Ev) (k : Fin nR) (e : Ev) : Fin nR → List Ev :=
   fun r => if r = k then T k ++ [e] else T r
 
-theorem traceSnoc_self (T : Fin 3 → List Ev) (k : Fin 3) (e : Ev) :
+theorem traceSnoc_self (T : Fin nR → List Ev) (k : Fin nR) (e : Ev) :
     traceSnoc T k e k = T k ++ [e] := by simp [traceSnoc]
 
-theorem traceSnoc_ne (T : Fin 3 → List Ev) {k r : Fin 3} (e : Ev) (h : r ≠ k) :
+theorem traceSnoc_ne (T : Fin nR → List Ev) {k r : Fin nR} (e : Ev) (h : r ≠ k) :
     traceSnoc T k e r = T r := by simp [traceSnoc, h]
 
-theorem proj_traceSnoc {l : List Label} {T : Fin 3 → List Ev} (hp : ∀ r, projR l r = T r)
-    (k : Fin 3) (e : Ev) (r : Fin 3) : projR (l ++ [(k, e)]) r = traceSnoc T k e r := by
+theorem proj_traceSnoc {l : List Label} {T : Fin nR → List Ev} (hp : ∀ r, projR l r = T r)
+    (k : Fin nR) (e : Ev) (r : Fin nR) : projR (l ++ [(k, e)]) r = traceSnoc T k e r := by
   rw [proj_snoc, hp]
   by_cases h : r = k
   · subst h; simp [traceSnoc]
   · simp [traceSnoc, h]
 
 /-- The predicted traces extend the real ones. -/
-theorem decodeT_prefix {S : Inv2St} (hf : Inv2Facts S) {ws : Fin 3 → List w64}
-    (hP : ∀ i : Fin 3, S.P.lookup i.val = some (some (ws i))) (i : Fin 3) :
+theorem decodeT_prefix {S : Inv2St} (hf : Inv2Facts S) {ws : Fin nR → List w64}
+    (hP : ∀ i : Fin nR, S.P.lookup i.val = some (some (ws i))) (i : Fin nR) :
     decodeT ws i = S.T i ++ evCodec.decodeAll ((hf.predPrefix i (ws i) (hP i)).choose) := by
   have h := (hf.predPrefix i (ws i) (hP i)).choose_spec
   unfold decodeT
   conv => lhs; rw [← h]
   exact evCodec.decodeAll_enc (S.T i) _
 
-theorem decodeT_snoc {ws : Fin 3 → List w64} {t : List Ev} {k : Fin 3} {e : Ev} {rest : List w64}
+theorem decodeT_snoc {ws : Fin nR → List w64} {t : List Ev} {k : Fin nR} {e : Ev} {rest : List w64}
     (h : (t.map evCodec.enc).flatten ++ evCodec.enc e ++ rest = ws k) :
     decodeT ws k = t ++ [e] ++ evCodec.decodeAll rest := by
   unfold decodeT
@@ -69,18 +71,18 @@ theorem decodeT_snoc {ws : Fin 3 → List w64} {t : List Ev} {k : Fin 3} {e : Ev
 
 /-- The real configuration's states run the traces. -/
 theorem real_runP {S : Inv2St} (hf : Inv2Facts S) {c : Cfg gNet}
-    (hc : GRun (Cfg.init gNet) S.l1 c) (k : Fin 3) :
+    (hc : GRun (Cfg.init gNet) S.l1 c) (k : Fin nR) :
     runP gNet k (S.T k) = some (c.st k, outsP k (S.T k)) := by
   have := (grun_init_acc hc).1 k
   rw [hf.proj k] at this; exact this
 
 theorem real_stOf {S : Inv2St} (hf : Inv2Facts S) {c : Cfg gNet}
-    (hc : GRun (Cfg.init gNet) S.l1 c) (k : Fin 3) : stOf k (S.T k) = c.st k :=
+    (hc : GRun (Cfg.init gNet) S.l1 c) (k : Fin nR) : stOf k (S.T k) = c.st k :=
   stOf_of_runP (real_runP hf hc k)
 
 /-- A message the replica consumes is in flight in the real configuration. -/
 theorem real_inflight {S : Inv2St} (hf : Inv2Facts S) {c : Cfg gNet}
-    (hc : GRun (Cfg.init gNet) S.l1 c) {q : Fin 3} {m : Msg}
+    (hc : GRun (Cfg.init gNet) S.l1 c) {q : Fin nR} {m : Msg}
     (hlt : (recvdR (S.T q)).count m < sum3 (fun k => (streamOf k q (S.T k)).count m)) :
     m ∈ c.inflight q := by
   apply inflight_of_count hc
@@ -91,8 +93,8 @@ theorem real_inflight {S : Inv2St} (hf : Inv2Facts S) {c : Cfg gNet}
 
 /-- **The closure across a step**: the new history is a run, its positions are reachable in the
 predicted traces, and it extends to their closure. -/
-theorem step_closure {S : Inv2St} (hf : Inv2Facts S) {ws : Fin 3 → List w64}
-    (hP : ∀ i : Fin 3, S.P.lookup i.val = some (some (ws i))) {k : Fin 3} {e : Ev}
+theorem step_closure {S : Inv2St} (hf : Inv2Facts S) {ws : Fin nR → List w64}
+    (hP : ∀ i : Fin nR, S.P.lookup i.val = some (some (ws i))) {k : Fin nR} {e : Ev}
     {rest : List w64} (hws : ((S.T k).map evCodec.enc).flatten ++ evCodec.enc e ++ rest = ws k)
     {s' : RState} {outs : List Out} (hstep : stepR k (stOf k (S.T k)) e = .ok (s', outs))
     (hrecv : ∀ m, e.recv = some m →
@@ -100,14 +102,14 @@ theorem step_closure {S : Inv2St} (hf : Inv2Facts S) {ws : Fin 3 → List w64}
     (∃ c1, GRun (Cfg.init gNet) (S.l1 ++ [(k, e)]) c1) ∧
       Reach (N := gNet) (decodeT ws) (fun r => (traceSnoc S.T k e r).length) ∧
       ∃ (l2 : List Label) (c : Cfg gNet), GRun (Cfg.init gNet) ((S.l1 ++ [(k, e)]) ++ l2) c ∧
-        ∀ r : Fin 3, projR ((S.l1 ++ [(k, e)]) ++ l2) r =
+        ∀ r : Fin nR, projR ((S.l1 ++ [(k, e)]) ++ l2) r =
           (decodeT ws r).take (close (N := gNet) (decodeT ws) r) := by
   obtain ⟨c, hc⟩ := hf.run
   obtain ⟨hreach, -⟩ := hf.closure ws hP
   have hstep' : stepR k (c.st k) e = .ok (s', outs) := by rw [← real_stOf hf hc k]; exact hstep
   -- the new global step
-  let c1 : Cfg gNet := ⟨fun (j : Fin 3) => if j = k then s' else c.st j,
-    fun (j : Fin 3) => (if j = k then consume (gNet.recv e) (c.inflight j) else c.inflight j) ++
+  let c1 : Cfg gNet := ⟨fun (j : Fin nR) => if j = k then s' else c.st j,
+    fun (j : Fin nR) => (if j = k then consume (gNet.recv e) (c.inflight j) else c.inflight j) ++
       sentTo gNet j outs⟩
   have hgs : ∃ x, GStep c k e c1 x := by
     refine ⟨_, s', outs, gStep_ok hstep', fun m hm => ?_, rfl, (by rfl), (by rfl)⟩
@@ -143,7 +145,7 @@ theorem step_closure {S : Inv2St} (hf : Inv2Facts S) {ws : Fin 3 → List w64}
         rw [recvdR_append, List.count_append, recvdR_single, hm']
         simp only [Option.map_some, Option.getD_some, List.count_singleton_self]
         omega
-      have hout : ∀ r : Fin 3, kahn.outsAt (N := gNet) (decodeT ws) r (S.T r).length =
+      have hout : ∀ r : Fin nR, kahn.outsAt (N := gNet) (decodeT ws) r (S.T r).length =
           outsP r (S.T r) := by
         intro r
         have := congrArg (fun t => ((runP gNet r t).map Prod.snd).getD []) (htake r)
@@ -160,7 +162,7 @@ theorem step_closure {S : Inv2St} (hf : Inv2Facts S) {ws : Fin 3 → List w64}
         _ = _ := hb.symm
   have hreach' : Reach (N := gNet) (decodeT ws) (fun r => (traceSnoc S.T k e r).length) := by
     have hfun : bump (N := gNet) (fun r => (S.T r).length) k =
-        (fun (r : Fin 3) => (traceSnoc S.T k e r).length) := by
+        (fun (r : Fin nR) => (traceSnoc S.T k e r).length) := by
       funext r
       unfold bump traceSnoc
       by_cases h : r = k

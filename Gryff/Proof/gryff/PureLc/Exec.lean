@@ -17,6 +17,8 @@ namespace Perennial.gryff.pure
 
 open model kahn proto
 
+variable [GrN]
+
 theorem vt0_props (base : ValTag) (pv : Option ValTag) :
     tagLe base.t.toP (match pv with
       | none => base
@@ -62,7 +64,7 @@ theorem stepExec_full {s s' : RState} {q i : w32} {o : List Out} (h : stepExec s
     | exact (vt0_props _ _).2
 /-- Replica `r`'s `j`-th event in a run: an `.ok` step from its state after its first `j` events
 (the run's state at the event's label `n`) to its state after `j + 1`, with outputs `outsOf`. -/
-theorem proj_step {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) {r : Fin 3}
+theorem proj_step {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) {r : Fin nR}
     {j : Nat} {e : Ev} (hj : (projR l r)[j]? = some e) :
     ∃ n s' o, l[n]? = some (r, e) ∧ cutSt l n r = stOf r ((projR l r).take j) ∧
       stepR r (stOf r ((projR l r).take j)) e = .ok (s', o) ∧

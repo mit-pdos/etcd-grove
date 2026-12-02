@@ -21,6 +21,8 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net proto
 open model kahn pure replica2
 open github_com.goose_lang.primitive (ProphId)
 
+variable [GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 /-- A pure consequence, keeping the premise. -/
@@ -31,30 +33,20 @@ section
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS]
 
-theorem trace_agree (γ : ProtoNames) (k : Fin 3) (T : Fin 3 → List Ev) (t : List Ev) :
-    monoListAuthOwn (GF := GF) (γ.s2.trace 0) (1 : Qp).half (T 0) ∗
-      monoListAuthOwn (γ.s2.trace 1) (1 : Qp).half (T 1) ∗
-      monoListAuthOwn (γ.s2.trace 2) (1 : Qp).half (T 2) ∗
+theorem trace_agree (γ : ProtoNames) (k : Fin nR) (T : Fin nR → List Ev) (t : List Ev) :
+    tracesAuth (GF := GF) γ T ∗
       monoListAuthOwn (γ.s2.trace k) (1 : Qp).half t ⊢ ⌜T k = t⌝ := by
-  iintro ⟨H0, H1, H2, Ht⟩
-  have hk3 : k = 0 ∨ k = 1 ∨ k = 2 := by
-    rcases k with ⟨_ | _ | _ | n, hk⟩
-    · exact .inl rfl
-    · exact .inr (.inl rfl)
-    · exact .inr (.inr rfl)
-    · omega
-  rcases hk3 with rfl | rfl | rfl
-  · icases monoListAuthOwn_agree _ _ _ _ _ $$ H0 Ht with %h; ipureintro; exact h.2
-  · icases monoListAuthOwn_agree _ _ _ _ _ $$ H1 Ht with %h; ipureintro; exact h.2
-  · icases monoListAuthOwn_agree _ _ _ _ _ $$ H2 Ht with %h; ipureintro; exact h.2
+  iintro ⟨H, Ht⟩
+  icases tracesAuth_acc γ T k $$ H with ⟨Hk, -⟩
+  icases monoListAuthOwn_agree _ _ _ _ _ $$ Hk Ht with %h; ipureintro; exact h.2
 
 
 /-- The invariant's body: replica `k`'s trace runs (unfolds `gryffInv2Body`, unit I's). -/
-theorem body_trace_runs (γ : ProtoNames) (k : Fin 3) (t : List Ev) :
+theorem body_trace_runs (γ : ProtoNames) (k : Fin nR) (t : List Ev) :
     gryffInv2Body (GF := GF) γ ∗ traceHalf γ k t ⊢
       gryffInv2Body γ ∗ traceHalf γ k t ∗ ⌜∃ o, runP gNet k t = some (stOf k t, o)⌝ := by
   unfold gryffInv2Body traceHalf
-  iintro ⟨⟨%S, Hreg, H0, H1, H2, Hh, Hp, Hnp, Hid, Hb, Hl, Ho, Htu, Hc, Hpl, Hcr, Hrc, Hrx, Hrq,
+  iintro ⟨⟨%S, Hreg, HT, Hh, Hp, Hnp, Hid, Hb, Hl, Ho, Htu, Hc, Hpl, Hcr, Hrc, Hrx, Hrq,
     %Hf, Hops⟩, Ht⟩
   have hT : ∀ t', S.T k = t' → ∃ o, runP gNet k t' = some (stOf k t', o) := by
     intro t' ht'
@@ -68,7 +60,7 @@ theorem body_trace_runs (γ : ProtoNames) (k : Fin 3) (t : List Ev) :
     split
     · rename_i h; have h2 := h.symm.trans ho; cases h2; exact ho
     · rename_i h; have h2 := h.symm.trans ho; cases h2
-  icases keep_pure (trace_agree γ k S.T t) $$ [H0 H1 H2 Ht] with ⟨⟨H0, H1, H2, Ht⟩, %Hk⟩
+  icases keep_pure (trace_agree γ k S.T t) $$ [HT Ht] with ⟨⟨HT, Ht⟩, %Hk⟩
   · iframe
   iframe Ht
   isplitl
@@ -76,7 +68,7 @@ theorem body_trace_runs (γ : ProtoNames) (k : Fin 3) (t : List Ev) :
   · ipureintro; exact hT t Hk
 
 /-- Replica `k`'s trace runs (the invariant's history is a run whose projections are the traces). -/
-theorem trace_runs (γ : ProtoNames) (k : Fin 3) (t : List Ev) (E : CoPset) (hE : ↑gryffN ⊆ E) :
+theorem trace_runs (γ : ProtoNames) (k : Fin nR) (t : List Ev) (E : CoPset) (hE : ↑gryffN ⊆ E) :
     gryffInv2 (GF := GF) γ ∗ traceHalf γ k t ⊢
       |={E}=> traceHalf γ k t ∗ ⌜∃ o, runP gNet k t = some (stOf k t, o)⌝ := by
   unfold gryffInv2
@@ -102,7 +94,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalCon
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem : go.Semantics] [fa : src.fastrpc.Assumptions]
 
 /-- `critical_step`'s proof. -/
-theorem critical_step_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r : Loc)
+theorem critical_step_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin nR) (r : Loc)
     (p : ProphId) (t : List Ev) (e : Ev) (s' : RState) (outs : List Out) :
     ⌜model.stepR k (pure.stOf k t) e = .ok (s', outs)⌝ ∗
         gryffInv2 γ.proto ∗ predsSet γ.proto ∗ traceHalf γ.proto k t ∗
@@ -124,8 +116,8 @@ theorem critical_step_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (
   · ipureintro; exact stOf_snoc k t e s' outs Hrun Hs
 
 /-- The recovery trigger's lower bound against the heap's `crtInstance[q]`. -/
-theorem replicaOwnX_crtLb_le (ρ : Repl2Names) (k : Fin 3) (r : Loc) (xs : replica.XS)
-    (s : RState) (q : Fin 3) (n : Nat) :
+theorem replicaOwnX_crtLb_le (ρ : Repl2Names) (k : Fin nR) (r : Loc) (xs : replica.XS)
+    (s : RState) (q : Fin nR) (n : Nat) :
     replicaOwnX ρ k r xs s ∗ monoNatLbOwn (ρ.crt q) n ⊢
       replicaOwnX ρ k r xs s ∗ ⌜n ≤ (sint.Z (s.crt (replica2.rid32 q))).toNat⌝ := by
   iintro ⟨Hown, Hlb⟩
@@ -141,7 +133,7 @@ theorem replicaOwnX_crtLb_le (ρ : Repl2Names) (k : Fin 3) (r : Loc) (xs : repli
 /-- **A run-loop case's critical section** (after the lock, the resolution and the step's `.ok`):
 the handler's precondition (the heap at `stOf k t`, the obligations of the step at `t ++ [e]`)
 and, from the handler's postcondition, the lock's contents at `t ++ [e]`. -/
-theorem loop_step_open (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r : Loc)
+theorem loop_step_open (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin nR) (r : Loc)
     (pr : ProphId) (t : List Ev) (xs : replica.XS) (e : Ev)
     (hok : ∃ s' o, model.stepR k (pure.stOf k t) e = .ok (s', o)) :
     gryffInv2 γ.proto ∗ predsSet γ.proto ∗ evTok γ.proto k e ∗ £ 1 ∗ £ 1 ∗

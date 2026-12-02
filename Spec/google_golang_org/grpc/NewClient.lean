@@ -36,7 +36,14 @@ what they return to the connection's attempts (`connCredsOk`; every attempt is a
 the contract holds). Since 2026-11-23 (#24's S2 signatures): the credentials' contract holds for the
 resources of a family `Ok`, and the connection's calls take one of them from their callers
 (`grpcConn … Ok`). (grpc-trusted-T, T7, 2026-11-24) Any stream interceptor (until then etcd's, and one,
-`dialOk`), the passthrough resolver, and the connection's options in the post. -/
+`dialOk`), the passthrough resolver, and the connection's options in the post. (quepaxa-dial,
+2026-12-01, `grpc.Dial` per option (b): what `DialContext`'s proof needs of `NewClient`) A third form
+of target, a passthrough one by the dial's default scheme (`dialDefaultPassthrough`); no error when
+the dial is `dialNoErr` (insecure credentials, no per-RPC credentials, a passthrough target with a
+non-empty endpoint); the connection's `dopts.block` field, read-only, `false` (no descriptor sets it,
+and only `NewClient` writes `dopts`); and the connection's facts are released by giving up the token
+`grpcConnFresh conn (dialNoErr ds target)`, which `ClientConn.exitIdleMode` takes before (so that it
+runs on a connection nothing else holds, which cannot have been closed). -/
 abbrev grpc.NewClient.spec : Prop :=
   ∀ (target : GoString) (sl : GoSlice) (ds : List GrpcDialOpt) (rb : GoInterface)
     (scheme : GoString) (addrs : List GoString) (Ok : IProp GF → Prop) (Q : GrpcMd → IProp GF),
@@ -45,9 +52,13 @@ abbrev grpc.NewClient.spec : Prop :=
       [∗list] pc ∈ credsOfDial ds, perRPCCredsOk pc Ok Q }}
     (App (App (Val (@! google_golang_org.grpc.NewClient)) (Val #target)) (Val #sl))
   {{ (conn : Loc) (err : GoInterface), RET (PairV #conn #err);
-      (⌜err = GoInterface.nil⌝ ∗ grpcConn conn addrs (unaryIcsOf ds) [] Ok ∗
-          connCredsOk conn (credsOfDial ds) Q ∗ grpcConnOpts conn (connOptsOf ds)) ∨
-        ⌜err ≠ GoInterface.nil⌝ }}
+      (⌜err = GoInterface.nil⌝ ∗ grpcConnFresh conn (dialNoErr ds target) ∗
+          (grpcConnFresh conn (dialNoErr ds target) -∗
+            grpcConn conn addrs (unaryIcsOf ds) [] Ok ∗
+            connCredsOk conn (credsOfDial ds) Q ∗ grpcConnOpts conn (connOptsOf ds)) ∗
+          conn.[google_golang_org.grpc.ClientConn, go!"dopts"].[google_golang_org.grpc.dialOptions,
+            go!"block"] ↦□ false) ∨
+        ⌜err ≠ GoInterface.nil ∧ ¬ dialNoErr ds target⌝ }}
 
 end spec
 

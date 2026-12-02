@@ -372,7 +372,9 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.ZeroToEnd.wp_specWalTail (Mr : Wa
     iright
     isplitr
     · ipureintro; exact he
-    icases Hr with ⟨%o', %m', %ys, %hm', Hoff, Hm', Hys⟩
+    icases Hr with ⟨#Hek, %o', %m', %ys, %hm', Hoff, Hm', Hys⟩
+    isplitl []
+    · iexact Hek
     obtain ⟨hom, hmp', hys, hv⟩ := hm'
     rw [hT] at hom hys
     ihave Hys : osBytes i (bs.take o0).length (DFrac.own (1 : Qp).half) ys $$ [Hys]

@@ -22,6 +22,8 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net proto
 open Perennial.gryff.model (RState Copy LB RecoveryInstance Proposal ReadOp WriteOp OngoingOp
   Msg Ev Ext Out Cmd Deps AMap StepRes)
 
+variable [model.GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section
@@ -31,7 +33,7 @@ variable [gA : examples.gryffnet.Assumptions] [fa : src.fastrpc.Assumptions] [wi
 variable [binA : wire.BinaryVarintHyps GF]
 variable [strconvA : strconv.Assumptions] -- N-5
 
-theorem GryffParticipant.wp_GetStoreMetadata_int (pa : Loc) (ip : GoInterface) (k : Fin 3)
+theorem GryffParticipant.wp_GetStoreMetadata_int (pa : Loc) (ip : GoInterface) (k : Fin model.nR)
     (smR owR : Loc) (sm : GMap w64 Loc) (tag : model.Tag) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryffcommon ∗
         partiFix pa ip k smR owR ∗ smR ↦$ sm ∗ storeRep sm tag }}
@@ -110,7 +112,7 @@ theorem GryffParticipant.wp_GetStoreMetadata_int (pa : Loc) (ip : GoInterface) (
 
 
 attribute [-instance] go.InterfaceSemantics.method_interface_ok in
-theorem GryffParticipant.wp_HandleOverwrite_int (pa : Loc) (ip : GoInterface) (k : Fin 3)
+theorem GryffParticipant.wp_HandleOverwrite_int (pa : Loc) (ip : GoInterface) (k : Fin model.nR)
     (smR owR : Loc) (sm : GMap w64 Loc) (V : w64 → IProp GF) (vt : model.ValTag)
     (v : w64) (tp : Loc) (gt : src.gryffproto.Tag) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryffcommon ∗

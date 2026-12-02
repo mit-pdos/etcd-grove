@@ -40,6 +40,8 @@ namespace Perennial.gryff.pure
 
 open model kahn proto
 
+variable [GrN]
+
 theorem Tag.gt_iff (a b : model.Tag) : Iff (a.gt b = true) (tagLt b.toP a.toP) := by
   obtain ⟨a1, a2, a3⟩ := a; obtain ⟨b1, b2, b3⟩ := b
   simp only [model.Tag.gt, model.Tag.cmp, model.Tag.toP, tagLt, slt]
@@ -95,10 +97,10 @@ Proved by unit AW: the invariant `pureA.AW.WInv` (`GryffProof/PureA/WitDefs.lean
 step: `WitStep.lean`), its ghost linked to the RMW labels' cuts (`WitRun.lean`, `witness_cut`);
 here `ops` / `rmwInst` are unfolded and the stores' growth (`step_tag_mono`) supplied. -/
 theorem witness_committed {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) {o : Op}
-    (ho : o ∈ ops l) {a b : w64} (hi : o.inp = .cas a b) {n : Nat} {r : Fin 3} {cp : Copy}
+    (ho : o ∈ ops l) {a b : w64} (hi : o.inp = .cas a b) {n : Nat} {r : Fin nR} {cp : Copy}
     (hcp : (cutSt l n r).inst (rmwInst l o).1 (rmwInst l o).2 = some cp)
     (hst : cp.status = St.COMMITTED) (hc : cp.cmds ≠ []) :
-    ∃ w1 w2 : Fin 3, w1 ≠ w2 ∧ tagLe (cutSt l o.g w1).tag.toP cp.base.t.toP ∧
+    ∃ w1 w2 : Fin nR, w1 ≠ w2 ∧ tagLe (cutSt l o.g w1).tag.toP cp.base.t.toP ∧
       tagLe (cutSt l o.g w2).tag.toP cp.base.t.toP := by
   have hT : pureA.AW.TagMono := fun _ _ _ _ _ hs => step_tag_mono hs
   unfold ops at ho
@@ -130,7 +132,7 @@ to the `rmwc` of a tag carried from a base or a previous result; writes' tags ha
 at most `9 · 2^21` (unit A's `exec_nodup`: an instance of the box executes once per replica):
 the tag-bound invariant `La.tinv` (unit L-a, `PureLa/Inv.lean`). -/
 theorem rmwc_bounded {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) (n : Nat)
-    (r : Fin 3) : RmwcBounded (cutSt l n r) :=
+    (r : Fin nR) : RmwcBounded (cutSt l n r) :=
   La.rmwc_cut h n r
 
 theorem tagLt_rmwc_succ (t : model.Tag) (hb : sint.Z t.rmwc < 2 ^ 31 - 1) :

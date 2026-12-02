@@ -23,6 +23,8 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net proto
 open Perennial.gryff.model (RState Copy LB Proposal Msg Ev Out Cmd Deps)
 open Perennial.gryff.replica (XS rowOwn nSlots)
 
+variable [model.GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 theorem overwrite_eq (s : RState) (v : w64) (t : model.Tag) :
@@ -52,7 +54,7 @@ theorem epaxosOwn_valTag (ρ : Repl2Names) (h r : Loc) (xs : XS) (s : RState) (v
 
 variable [pD : GryffPartiDeps (GF := GF)] in
 set_option maxHeartbeats 4000000 in
-theorem executeOverwrite_spec (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r h : Loc)
+theorem executeOverwrite_spec (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h : Loc)
     (m : model.ExecuteOverwriteM) :
     epHandlerSpec γ ρ k r h go!"executeOverwrite" (.executeOverwrite m) := by
   intro p t s s' outs hstep

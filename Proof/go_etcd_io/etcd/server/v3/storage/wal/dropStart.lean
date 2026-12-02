@@ -5,7 +5,8 @@ module
 
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.dropStart
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot__GetIndex
-public import Spec.fmt.ErrorfErrs
+public import Spec.fmt.ErrorfErrsTerm
+public import Proof.errors.ErrTree
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.PkgInit
 
 @[expose] public section
@@ -26,7 +27,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 
 theorem go_etcd_io.etcd.server.v3.storage.wal.dropStart.wp_proof
     (wp_SnapIndex : go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetIndex.spec (GF := GF) (hG := hG))
-    (wp_Errorf : fmt.ErrorfErrs.spec (GF := GF) (hG := hG)) :
+    (wp_ErrorfT : fmt.ErrorfErrsTerm.spec (GF := GF) (hG := hG)) :
     go_etcd_io.etcd.server.v3.storage.wal.dropStart.spec (GF := GF) (hG := hG) := by
   intro sl disc ok sp s
   wp_start as Hsp
@@ -37,7 +38,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.dropStart.wp_proof
     · iapply isPkgInit_access $$ Hpkg
     ihave #HeX := wal.walInit_ErrSliceOutOfRange $$ Hwi
     iunfold wal.errVar at HeX
-    icases HeX with ⟨%eX, #HeX, #HeXok, -⟩
+    icases HeX with ⟨%eX, #HeX, #HeXok, -, #HeXtr⟩
     (try wp_auto)
     wp_apply wp_SnapIndex sp s $$ Hsp
     (try wp_auto)
@@ -45,20 +46,29 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.dropStart.wp_proof
     isplitr
     · ipureintro; rfl
     iintro %asl ⟨Hasl, -⟩
-    wp_apply wp_Errorf _ _ [GoInterface.ok eX, interface.mkOk go.uint64 #s.1] [eX] ?wf
-      $$ [Hasl] as %e1 #He1
+    wp_apply wp_ErrorfT _ _ [GoInterface.ok eX, interface.mkOk go.uint64 #s.1] [eX] ?wf ?w1
+      $$ [Hasl] as %e1 ⟨#He1, #Htr⟩
     case wf => errargs_wf
+    case w1 => wraps_le1
     · iframe
-      iapply (BigSepL.bigSepL_singleton (Φ := fun _ e => errOk (GF := GF) e)).2
-      iexact HeXok
+      iapply (BigSepL.bigSepL_singleton
+        (Φ := fun _ e => iprop(errOk (GF := GF) e ∗ errTreeTerm (GF := GF) (GoInterface.ok e)))).2
+      isplitl []
+      · iexact HeXok
+      · iexact HeXtr
     (try wp_auto)
     iapply HΦ
-    ipureintro
-    simp
+    isplitr
+    · ipureintro; simp
+    iright
+    ihave #Herrs : isPkgInit (PROP := IProp GF) pkg_id.errors $$ []
+    · iPkgInit
+    iapply errIsTerm_of_tree $$ Herrs Htr
   · (try wp_auto)
     iapply HΦ
-    ipureintro
-    simp
+    isplitr
+    · ipureintro; simp
+    ileft; ipureintro; rfl
 
 end proof
 

@@ -34,6 +34,8 @@ namespace Perennial.gryff.netN
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net proto
 open Perennial.gryff.replica2
 
+variable [model.GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section
@@ -44,57 +46,96 @@ variable [net.Assumptions] [nS : NetSpecs GF] [strA : StringsIndexHyp GF]
 
 
 /-- The higher peers. -/
-def above (k : Fin 3) : Fin 3 → Bool := fun j => decide (k < j)
+def above (k : Fin model.nR) : Fin model.nR → Bool := fun j => decide (k < j)
 
 /-- How many slots are filled. -/
-def cnt (cs : Fin 3 → Bool) : Nat := (cs 0).toNat + (cs 1).toNat + (cs 2).toNat
+def cnt (cs : Fin model.nR → Bool) : Nat := (List.finRange model.nR).countP cs
+
+/-- A predicate `cs` below `p` on a list, missing one element of `p`, counts strictly less. -/
+theorem countP_lt_of_missing {α : Type} [DecidableEq α] (cs p : α → Bool) (l : List α)
+    (hle : ∀ x ∈ l, cs x → p x)
+    (j : α) (hj : j ∈ l) (hpj : p j = true) (hcj : cs j = false) : l.countP cs < l.countP p := by
+  induction l with
+  | nil => simp at hj
+  | cons a l ih =>
+    have hle' : ∀ x ∈ l, cs x → p x := fun x hx => hle x (List.mem_cons_of_mem a hx)
+    have hmono : l.countP cs ≤ l.countP p := List.countP_mono_left hle'
+    rw [List.countP_cons, List.countP_cons]
+    by_cases haj : a = j
+    · subst haj; rw [if_neg (by simp [hcj]), if_pos hpj]; omega
+    · have hj' : j ∈ l := by
+        rcases List.mem_cons.1 hj with e | e
+        · exact absurd e.symm haj
+        · exact e
+      have := ih hle' hj'
+      have ha := hle a List.mem_cons_self
+      by_cases hca : cs a = true
+      · rw [if_pos hca, if_pos (ha hca)]; omega
+      · rw [if_neg hca]; split <;> omega
+
+theorem countP_above (k : Fin model.nR) :
+    (List.finRange model.nR).countP (above k) = model.nR - 1 - k.val := by
+  unfold above; revert k; nR_decide
 
 /-- The accept loop's exit: every higher slot is filled. -/
-theorem cnt_full (k : Fin 3) (cs : Fin 3 → Bool) (h : ∀ j, cs j = true → k < j)
-    (hc : 3 ≤ k.val + 1 + cnt cs) : ∀ j, above k j = true → cs j = true := by
-  have h0 := h 0; have h1 := h 1; have h2 := h 2
-  unfold cnt at hc
+theorem cnt_full (k : Fin model.nR) (cs : Fin model.nR → Bool) (h : ∀ j, cs j = true → k < j)
+    (hc : model.nR ≤ k.val + 1 + cnt cs) : ∀ j, above k j = true → cs j = true := by
   intro j hj
-  unfold above at hj
-  simp only [decide_eq_true_eq] at hj
-  obtain ⟨k, hk⟩ := k
-  obtain ⟨j, hj3⟩ := j
-  simp only [Fin.lt_def] at h0 h1 h2 hj
-  rcases k with _ | _ | _ | k <;> rcases j with _ | _ | _ | j <;>
-    cases e0 : cs 0 <;> cases e1 : cs 1 <;> cases e2 : cs 2 <;>
-    simp_all [Fin.lt_def] <;> omega
+  cases hcj : cs j
+  · exfalso
+    have := countP_lt_of_missing cs (above k) _ (fun x _ hx => by unfold above; simpa using h x hx)
+      j (List.mem_finRange j) hj hcj
+    rw [countP_above] at this
+    unfold cnt at hc
+    have := k.isLt
+    omega
+  · rfl
 
-theorem set3 (cs : Fin 3 → Bool) (q : Fin 3) :
-    [cs 0, cs 1, cs 2].set ((q.val : Int).toNat) true =
-      [upd cs q true 0, upd cs q true 1, upd cs q true 2] := by
-  obtain ⟨q, hq⟩ := q
-  rcases q with _ | _ | _ | q
-  all_goals first | omega | (simp [upd])
+theorem set_cs (cs : Fin model.nR → Bool) (q : Fin model.nR) :
+    ((List.finRange model.nR).map cs).set ((q.val : Int).toNat) true =
+      (List.finRange model.nR).map (upd cs q true) := by
+  rw [show ((q.val : Int).toNat) = q.val by simp]
+  apply List.ext_getElem?
+  intro i
+  simp only [List.getElem?_set, List.getElem?_map, List.length_map, List.length_finRange]
+  by_cases hi : i < model.nR
+  · have e : (List.finRange model.nR)[i]? = some ⟨i, hi⟩ := by simp [hi]
+    rw [e]
+    simp only [Option.map_some, upd]
+    by_cases hiq : q.val = i
+    · subst hiq; simp
+    · rw [if_neg hiq, if_neg (fun e => hiq (by rw [← e]))]
+  · have e : (List.finRange model.nR)[i]? = none := List.getElem?_eq_none (by simp; omega)
+    rw [e]; simp; have := q.isLt; omega
 
-theorem cnt_upd (cs : Fin 3 → Bool) (q : Fin 3) (h : cs q = false) :
+theorem cnt_upd (cs : Fin model.nR → Bool) (q : Fin model.nR) (h : cs q = false) :
     cnt (upd cs q true) = cnt cs + 1 := by
-  obtain ⟨q, hq⟩ := q
-  unfold cnt upd
-  rcases q with _ | _ | _ | q
-  all_goals first | omega | (simp_all <;> omega)
+  unfold cnt
+  have key : ∀ l : List (Fin model.nR), l.Nodup →
+      l.countP (upd cs q true) = l.countP cs + (if q ∈ l then 1 else 0) := by
+    intro l hl
+    induction l with
+    | nil => simp
+    | cons a l ih =>
+      have hnd := List.nodup_cons.1 hl
+      simp only [List.countP_cons, ih hnd.2, List.mem_cons]
+      by_cases haq : a = q
+      · subst haq; simp [upd, h, hnd.1]
+      · have hu : upd cs q true a = cs a := by simp [upd, haq]
+        rw [hu]
+        have : (q = a ∨ q ∈ l) ↔ q ∈ l := ⟨fun e => e.elim (fun e => absurd e.symm haq) id, Or.inr⟩
+        simp only [this]; omega
+  rw [key _ (List.nodup_finRange _), if_pos (List.mem_finRange q)]
 
-theorem slots_congr (γ : GryffNames GF) (k : Fin 3) (S : PeerSlices) (P : Fin 3 → Bool)
-    (cs cs' : Fin 3 → Bool) (h : ∀ j, P j = true → cs j = cs' j) :
+theorem slots_congr (γ : GryffNames GF) (k : Fin model.nR) (S : PeerSlices) (P : Fin model.nR → Bool)
+    (cs cs' : Fin model.nR → Bool) (h : ∀ j, P j = true → cs j = cs' j) :
     slots (hG := hG) γ k S P cs ⊢ slots γ k S P cs' := by
   unfold slots
-  have h0 := h 0; have h1 := h 1; have h2 := h 2
-  iintro ⟨H0, H1, H2⟩
-  isplitl [H0]
-  · cases hp : P 0
-    · simp only [hp, Bool.false_eq_true, ↓reduceIte]; itrivial
-    · simp only [hp, ↓reduceIte]; rw [← h0 hp]; iexact H0
-  isplitl [H1]
-  · cases hp : P 1
-    · simp only [hp, Bool.false_eq_true, ↓reduceIte]; itrivial
-    · simp only [hp, ↓reduceIte]; rw [← h1 hp]; iexact H1
-  · cases hp : P 2
-    · simp only [hp, Bool.false_eq_true, ↓reduceIte]; itrivial
-    · simp only [hp, ↓reduceIte]; rw [← h2 hp]; iexact H2
+  apply BigSepL.bigSepL_mono
+  intro _ j _
+  cases hp : P j
+  · exact .rfl
+  · simp only [↓reduceIte]; rw [h j hp]
 
 theorem logArg_int (n : w64) : ⊢ logArg (hG := hG) (interface.mkOk go.int #n) := by
   iapply logArg_wf
@@ -113,7 +154,7 @@ theorem set_two {α : Type} (a b c : α) : [a, b].set (sint.nat (W64 (0 + 1))) c
 /-- What `waitForPeerConnections` hands back through `done`: the listener (at the wildcard
 `la` of the replica's port) and the higher peers' slots, filled. Port: `Net/`'s listener
 (`isListener`, `netLisOn`, its state `netLis`, owned). -/
-def doneRes (γ : GryffNames GF) (k : Fin 3) (gR : Loc) (S : PeerSlices) (la : GoString) :
+def doneRes (γ : GryffNames GF) (k : Fin model.nR) (gR : Loc) (S : PeerSlices) (la : GoString) :
     IProp GF :=
   iprop(∃ (li : GoInterface) (l : w64) (o : Bool),
     gR.[src.genericsmr.Replica, go!"Listener"] ↦ li ∗ Perennial.net.isListener li l ∗
@@ -213,7 +254,7 @@ theorem wp_NewWriter_conn (tc : Loc) (la ra ed : GoInterface) (J Q : List w8 →
 
 /-- `serveClient`'s spec (`Replica2/SpecsN.lean`'s `Replica.serveClient.wp`, proved in
 `N/Serve.lean`), as a premise: the accept loops hand client connections to it. -/
-def serveClientSpec (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR : Loc) : Prop :=
+def serveClientSpec (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR : Loc) : Prop :=
   ∀ (conn : GoInterface) (rd : Loc) (hs : w32),
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.genericsmr ∗ isReplica γ ρ k r ∗
         r.[src.gryff.Replica, go!"Replica"] ↦□ gR ∗ clientConnIn γ ρ k conn rd hs ∗
@@ -223,7 +264,7 @@ def serveClientSpec (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR : L
     {{ RET #(); True }}
 
 /-- An accepted connection whose client handshake `hs` was read: `clientConnIn`. -/
-theorem clientConnIn_intro (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (t : Loc) (c : Nat)
+theorem clientConnIn_intro (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (t : Loc) (c : Nat)
     (a a0 : GoString) (la ra ed eof : GoInterface) (rd : Loc) (hs : w32)
     (hc : hs < peerMark) (ha0 : a0 ∈ replicaAddrs) :
     Perennial.net.connAt t c true a la ra ∗ globalAddr io.EOF ↦□ eof ∗
@@ -256,18 +297,19 @@ theorem clientConnIn_intro (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (t
 
 set_option goose.wp.extras true
 
-theorem waitForPeerConnections_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3)
+theorem waitForPeerConnections_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR)
     (r gR : Loc) (S : PeerSlices) (pal : GoSlice) (nodes : List GoString) (ip port : GoString)
     (ch : Loc) (γd : ChanNames) (ws : List w64)
-    (hn : nodes.length = 3 ∧ nodes[k.val]? = some (ip ++ go!":" ++ port))
+    (hn : nodes.length = model.nR ∧ nodes[k.val]? = some (ip ++ go!":" ++ port))
     (ha : ip ++ go!":" ++ port ∈ replicaAddrs)
-    (hS : sliceShape S.pS 3 ∧ sliceShape S.rS 3 ∧ sliceShape S.wS 3 ∧ sliceShape S.aS 3)
+    (hS : sliceShape S.pS model.nR ∧ sliceShape S.rS model.nR ∧ sliceShape S.wS model.nR ∧
+      sliceShape S.aS model.nR)
     (wp_serve : serveClientSpec γ ρ k r gR)
     (wp_rfl : lib.io.ReadFull.specLt (GF := GF) (hG := hG)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.genericsmr ∗ isReplica γ ρ k r ∗
         r.[src.gryff.Replica, go!"Replica"] ↦□ gR ∗
         gR.[src.genericsmr.Replica, go!"Id"] ↦□ rid32 k ∗
-        gR.[src.genericsmr.Replica, go!"N"] ↦□ W64 3 ∗
+        gR.[src.genericsmr.Replica, go!"N"] ↦□ W64 (model.nR : Int) ∗
         gR.[src.genericsmr.Replica, go!"PeerAddrList"] ↦□ pal ∗ pal ↦*□ nodes ∗
         □ portId γ (ip ++ go!":" ++ port) (W32 (k.val : Int)) ∗
         lisProto (lisAddrOf (ip ++ go!":" ++ port)) (gryffWireP γ (ip ++ go!":" ++ port))
@@ -288,10 +330,11 @@ theorem waitForPeerConnections_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fi
   wp_start as ⟨#Hrep, #HgR, #HId, #HN, #Hpal, #Hnodes, #Hport, #Hlp, Hlis,
     #HpS, #HrS, #HwS, #HaS, Hslots, #Hdone, #Hsh, #Hpred⟩
   have hk3 := k.isLt
+  have _hn3 := model.nR_le_three
   have hidx : sint.Z (W64 (sint.Z (rid32 k))) = (k.val : Int) := by unfold rid32; word
   have hlok := lisAddr_listenOk ha
   ihave %Hpall := ownSlice_len _ _ _ $$ Hnodes
-  have hpal : sint.Z pal.len = 3 := by have := Hpall.1; rw [hn.1] at this; word
+  have hpal : sint.Z pal.len = model.nR := by have := Hpall.1; rw [hn.1] at this; word
   wp_auto
   rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by omega, by omega⟩)]
   wp_apply wp_load_slice_index pal (sint.Z (W64 (sint.Z (rid32 k)))) nodes _ (ip ++ go!":" ++ port)
@@ -411,13 +454,13 @@ theorem waitForPeerConnections_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fi
   icases Hli with ⟨%tl, %xl, %Hlv, #Hlat⟩
   subst Hlv
   wp_apply (wp_slice_make2 (V := Bool) _) as %cS ⟨HcS, -⟩
-  · ipureintro; decide
+  · ipureintro; rw [replica2.sint_W64_nR]; omega
   have e0 : arrayIndexRef w8 (sint.Z (W64 0)) b_ptr = b_ptr := go.arrayIndexRef_0 _ _
   have e4 : (W64 4 - W64 0 : w64) = W64 4 := rfl
   rw [e0, e4] at *
   ihave Hb := slice_array b_ptr _ _ (by decide) $$ b
-  ihave IH : iprop(∃ (iv : w32) (cs : Fin 3 → Bool) (bb : List w8) (o : Bool),
-      "i" ∷ i_ptr ↦ iv ∗ "HcS" ∷ cS ↦* [cs 0, cs 1, cs 2] ∗
+  ihave IH : iprop(∃ (iv : w32) (cs : Fin model.nR → Bool) (bb : List w8) (o : Bool),
+      "i" ∷ i_ptr ↦ iv ∗ "HcS" ∷ cS ↦* (List.finRange model.nR).map cs ∗
       "%Hcs" ∷ ⌜(∀ j, cs j = true → k < j) ∧ sint.Z iv = k.val + 1 + cnt cs⌝ ∗
       "Hslots" ∷ slots γ k S (above k) cs ∗
       "Hb" ∷ slice.mk b_ptr (W64 4) (W64 4) ↦* bb ∗ "%Hbb" ∷ ⌜bb.length = 4⌝ ∗
@@ -426,12 +469,16 @@ theorem waitForPeerConnections_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fi
         interface.mkOk (go.GoType.PointerType Perennial.net.TCPListener.ty) #tl)
       $$ [i HcS Hslots Hb Hlis Hnl]
   · iexists _, (fun _ => false), _, true
+    rw [show (List.finRange model.nR).map (fun _ : Fin model.nR => false) =
+      List.replicate (sint.nat (W64 (model.nR : Int))) false by
+      rw [List.map_const', List.length_finRange, replica2.sint_nat_W64_nR]]
     iframe
     isplitr
     · ipureintro
       refine ⟨fun j h => absurd h (by simp), ?_⟩
-      unfold cnt rid32
-      simp only [Bool.toNat_false, Nat.add_zero]
+      have h0 : cnt (fun _ : Fin model.nR => false) = 0 := by simp [cnt]
+      rw [h0]
+      unfold rid32
       clear hdrop
       word
     ipureintro; rfl
@@ -439,8 +486,11 @@ theorem waitForPeerConnections_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fi
   wp_if_destruct
   rotate_left
   · -- every higher peer connected: hand back through `done`
-    have h3 : sint.Z (W32 (sint.Z (W64 3))) = 3 := by decide
-    have hfull := cnt_full k cs Hcs.1 (by have := Hcs.2; omega)
+    have h3 : sint.Z (W32 (sint.Z (W64 (model.nR : Int)))) = model.nR := replica2.sint_W32_sint_W64_nR
+    have hfull := cnt_full k cs Hcs.1 (by
+      have := Hcs.2
+      show model.nR ≤ k.val + 1 + cnt cs
+      omega)
     wp_apply (wp_bag_send γd ch true (fun _ : Bool => doneRes γ k gR S (go!":" ++ port)))
       $$ [Hlis Hslots Hnl]
     · iframe Hdone
@@ -607,8 +657,8 @@ theorem waitForPeerConnections_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fi
   have hkZ : sint.Z (rid32 k) = (k.val : Int) := by unfold rid32; have := k.isLt; word
   rw [show decide (sint.Z idv ≤ sint.Z (rid32 k)) = false from decide_eq_false (by omega)]
   wp_auto
-  rw [show decide (sint.Z (W32 (sint.Z (W64 3))) ≤ sint.Z idv) = false from
-    decide_eq_false (by rw [show sint.Z (W32 (sint.Z (W64 3))) = 3 from by decide]; omega)]
+  rw [show decide (sint.Z (W32 (sint.Z (W64 (model.nR : Int)))) ≤ sint.Z idv) = false from
+    decide_eq_false (by rw [replica2.sint_W32_sint_W64_nR]; omega)]
   wp_auto
   wp_apply wp_slice_literal (V := GoInterface) _
   isplitr
@@ -619,7 +669,7 @@ theorem waitForPeerConnections_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fi
   wp_apply log.wp_Printf_logArg _ _ _ _ $$ [$Hsl6] as -
   · rw [set_two]; iexact Hla6
   -- peer `q`'s slot
-  obtain ⟨q, hq⟩ : ∃ q : Fin 3, idv = W32 (q.val : Int) :=
+  obtain ⟨q, hq⟩ : ∃ q : Fin model.nR, idv = W32 (q.val : Int) :=
     ⟨⟨idv.toNat, Hids.2⟩, by apply BitVec.eq_of_toNat_eq; simp⟩
   subst hq
   have hqZ : sint.Z (W64 (sint.Z (W32 (q.val : Int)))) = (q.val : Int) := by
@@ -632,7 +682,7 @@ theorem waitForPeerConnections_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fi
   icases Hslot with ⟨%cv0, %rd0, %w0, %al0, Hcells, -⟩
   iunfold cellsAt at Hcells
   icases Hcells with ⟨Hp0, Hr0, Hw0, Ha0⟩
-  have hl3 : ∀ s : GoSlice, sliceShape s 3 → sint.Z s.len = 3 := fun s h => h.1
+  have hl3 : ∀ s : GoSlice, sliceShape s model.nR → sint.Z s.len = model.nR := fun s h => h.1
   rw [hqZ, ite_eq_left_of_eq_true _ _ (eq_true ⟨by omega, by rw [hl3 _ hS.1]; omega⟩)]
   wp_auto
   subst hidor
@@ -689,16 +739,15 @@ theorem waitForPeerConnections_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fi
     (.cons_int _ _ _ (.int32 _) .nil)
   wp_apply log.wp_Printf_logArg _ _ _ _ $$ [$Hsl7 $Hla7] as -
   ihave %HcSl := ownSlice_len _ _ _ $$ HcS
-  have hcS : sint.Z cS.len = 3 := by
+  have hcS : sint.Z cS.len = model.nR := by
     obtain ⟨h1, h2⟩ := HcSl
-    simp only [List.length_cons, List.length_nil] at h1
-    unfold sint.nat at h1; simp only [sint.Z] at h2; show cS.len.toInt = 3; omega
+    simp only [List.length_map, List.length_finRange] at h1
+    unfold sint.nat at h1; simp only [sint.Z] at h2; show cS.len.toInt = model.nR; omega
   have hq3 := q.isLt
   rw [hqZ]
   rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by omega, by omega⟩)]
-  have hget : [cs 0, cs 1, cs 2][(q.val : Int).toNat]? = some (cs q) := by
-    obtain ⟨q, hq⟩ := q
-    rcases q with _ | _ | _ | q <;> first | rfl | omega
+  have hget : ((List.finRange model.nR).map cs)[(q.val : Int).toNat]? = some (cs q) := by
+    rw [show ((q.val : Int).toNat) = q.val by simp, List.getElem?_map]; simp
   wp_apply wp_load_slice_index cS (q.val : Int) _ _ (cs q) (by omega) $$ [HcS] as HcS
   · iframe HcS; ipureintro; exact hget
   cases hcq : cs q
@@ -707,11 +756,11 @@ theorem waitForPeerConnections_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fi
     rw [hqZ]
     rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by omega, by omega⟩)]
     wp_apply wp_store_slice_index $$ [HcS] as HcS
-    · iframe HcS; ipureintro; simp; omega
+    · iframe HcS; ipureintro; simp
     wp_for_post
     iframe
     iexists _, upd cs q true, _, o
-    rw [set3 cs q]
+    rw [set_cs cs q]
     iframe
     ipureintro
     refine ⟨⟨fun j hj => ?_, ?_⟩, by simp [u32Le_length]⟩

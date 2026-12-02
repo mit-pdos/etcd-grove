@@ -44,10 +44,11 @@ elif [ -f "$what" ]; then prompt=$what; else prompt="$LAB/prompts/$what.txt"; fi
 [ -r "$prompt" ] || { echo "no prompt $prompt"; exit 1; }
 echo "opening prompt: $prompt" 
 
-# 2. the container check, proxy and all (in a throwaway run, so the real one stays untouched)
+# 2. the container check, proxy and all (in a throwaway run, so the real one stays untouched: $VERIFY_RUN,
+# default test1; it must be of the run's toolchain, its home's elan default: test436 for v4.36.0)
 stage 2 "container check: isolation, proxy, offline Go and Lean builds (a few minutes)"
 # (with this run's copy of the scripts)
-SCRIPTS_OF="$LAB/runs/$run" "$HERE/sandbox.sh" start-shell test1 bash /opt/lab/check-env.sh 2>&1 | grep --line-buffered -v '^go: downloading' | tee "$LAB/runs/$run/check.log"
+SCRIPTS_OF="$LAB/runs/$run" "$HERE/sandbox.sh" start-shell "${VERIFY_RUN:-test1}" bash /opt/lab/check-env.sh 2>&1 | grep --line-buffered -v '^go: downloading' | tee "$LAB/runs/$run/check.log"
 grep -q '^FAIL' "$LAB/runs/$run/check.log" && { echo "container check failed: not starting $run"; exit 1; }
 grep -q 'proxy reaches api.anthropic.com' "$LAB/runs/$run/check.log" || { echo "proxy not checked: not starting $run"; exit 1; }
 grep -q 'proxy reaches platform.claude.com' "$LAB/runs/$run/check.log" || { echo "proxy not checked: not starting $run"; exit 1; }

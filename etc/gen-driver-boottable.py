@@ -16,8 +16,9 @@ Each driver is one entry of `DRIVERS` (`Driver`): the part `Net/`'s library driv
 `vsrnet` (the part `Vr/`, notes/vr-plain-plan.md), paxos's `paxosnet` (the part `Paxos/`,
 notes/paxos-plain-plan.md), swiftpaxos's `swiftnet` (the part `SwiftPaxos/`,
 notes/swiftpaxos-plain-plan.md), craq's `craqnet` (the part `Craq/`, notes/craq-plain-plan.md), epaxos's `epaxosnet` (the part
-`Epaxos/`, notes/epaxos-plain-plan.md), rabia's `rabianet` (the part `Rabia/`, notes/rabia-plain-plan.md) and hraft's `hraftnet` and
-`rserver` (the part `Hraft/`, notes/hraft-plain-plan.md). A new example adds an entry.
+`Epaxos/`, notes/epaxos-plain-plan.md), rabia's `rabianet` (the part `Rabia/`, notes/rabia-plain-plan.md), hraft's `hraftnet` and
+`rserver` (the part `Hraft/`, notes/hraft-plain-plan.md) and quepaxa's `quepaxanet` (the part `QuePaxa/`,
+notes/quepaxa-plain-plan.md). A new example adds an entry.
 """
 import dataclasses, os, re, sys, textwrap
 W=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -96,6 +97,14 @@ DRIVERS={
                   " `wp_initialize'` (the machine's package state, `ownGoState`, handed to the entry"
                   " point after it)",
                   g_off_le=True),
+  'quepaxa': Driver(root='QuePaxa', pkg='raxos.examples.quepaxanet', dir='raxos/examples/quepaxanet',
+                    table='PkgTable.lean', owned=[], name='quepaxanet', title='quepaxa',
+                    source="`quepaxanet`'s `PkgTable.lean`: every machine runs `quepaxanet`'s"
+                    " initialization, then its entry point",
+                    owned_doc="`quepaxanet` alone: every other package's first initialization is its"
+                    " `wp_initialize'` (the machine's package state, `ownGoState`, handed to the entry"
+                    " point after it)",
+                    g_off_le=True),
   'paxos': Driver(root='Paxos', pkg='github_com.xiang90.paxos.examples.paxosnet',
                   dir='github_com/xiang90/paxos/examples/paxosnet', table='PkgTable.lean', owned=[],
                   name='paxosnet', title='paxos',

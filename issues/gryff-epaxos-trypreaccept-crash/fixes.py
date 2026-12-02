@@ -12,6 +12,7 @@ F7  a TryPreAccept refused for a newer base names no conflicting instance: no In
 F9  handleTryPreAcceptReply: a refusal naming no conflicting instance restarts phase 1
 F10 the TryPreAccept proposes the recovery's candidate, the value an OK quorum then accepts
 F11 handleTryPreAccept records the pre-accepted copy in the conflict tables (updateConflicts)
+F11u F11 for upstream faea8bf's text (run.sh upstream: use F11u, not F11)
 F12 findPreAcceptConflicts trusts another instance's dependency on the candidate only once that
     instance is committed (an accepted value that is not chosen can be replaced by a recovery)
 
@@ -93,6 +94,15 @@ rep('F11','''        tpa.Instance, tpa.Replica, tpa.Ballot}
       e.maxSeq = tpa.Seq + 1
     }
     e.replyTryPreAccept(''')
+# F11 for upstream faea8bf's handleTryPreAccept (its pre-accept block differs from our fork's)
+rep('F11u', '    e.replyTryPreAccept(tpa.LeaderId, &epaxosproto.TryPreAcceptReply{e.R.Id, tpa.Replica, tpa.Instance, TRUE,',
+    '''    // F11: a pre-accepted copy is in the conflict tables (a later PreAccept of an interfering
+    // command at this replica depends on it), as handlePreAccept records it
+    e.updateConflicts(tpa.Command, tpa.Replica, tpa.Instance, tpa.Seq)
+    if tpa.Seq >= e.maxSeq {
+      e.maxSeq = tpa.Seq + 1
+    }
+    e.replyTryPreAccept(tpa.LeaderId, &epaxosproto.TryPreAcceptReply{e.R.Id, tpa.Replica, tpa.Instance, TRUE,''')
 rep('F12', '      if inst.Deps[replica] >= instance {',
     '      if inst.Deps[replica] >= instance && inst.Status >= epaxosproto.COMMITTED { // F12')
 rep('NOTPA', '    } else if !ir.leaderResponded && ir.preAcceptCount >= (e.R.N/2+1)/2 {',

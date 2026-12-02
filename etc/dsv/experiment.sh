@@ -44,7 +44,7 @@ LAB=$(cd "${DSV_LAB:?set DSV_LAB to the experiment directory}" && pwd)
 TOKEN=${DSV_TOKEN:-$LAB/token}
 # the environment the scripts started in tmux need (a tmux server started earlier has its own)
 export DSV_LAB=$LAB DSV_TOKEN=$TOKEN   # for loadlog.sh and snapshot.sh
-TENV="DSV_LAB=$(printf %q "$LAB") DSV_TOKEN=$(printf %q "$TOKEN") IMAGE=$(printf %q "${IMAGE:-}")${LEAN_TOOLCHAIN:+ LEAN_TOOLCHAIN=$(printf %q "$LEAN_TOOLCHAIN")}"
+TENV="DSV_LAB=$(printf %q "$LAB") DSV_TOKEN=$(printf %q "$TOKEN") IMAGE=$(printf %q "${IMAGE:-}")${LEAN_TOOLCHAIN:+ LEAN_TOOLCHAIN=$(printf %q "$LEAN_TOOLCHAIN")}${VERIFY_RUN:+ VERIFY_RUN=$(printf %q "$VERIFY_RUN")}"
 R="$LAB/runs/$run"; [ -d "$R" ] || { echo "no run $run"; exit 1; }
 S=/sys/fs/cgroup/machine.slice/dsverify-$run.scope
 screen() { tmux capture-pane -p -t "$run" -S -60 2>/dev/null; }

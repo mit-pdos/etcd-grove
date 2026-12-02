@@ -58,7 +58,7 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.ZeroToEnd.wp_proofAu
   wp_apply os.File.Seek.wp_end f fd name dqf o dq (DFrac.own (1 : Qp).half) d m hfd hsz
     $$ [Hf Ho Hfd Hm] as %n %err ⟨Hf, Hfd, Hm, Hr⟩
   · iframe; iexact Hinv
-  icases Hr with (⟨%hn, Ho⟩ | ⟨%herr, Ho⟩)
+  icases Hr with (⟨%hn, Ho⟩ | ⟨%herr, Ho, #Hk⟩)
   rotate_left
   · cases err with
     | nil => exact absurd rfl herr
@@ -69,6 +69,8 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.ZeroToEnd.wp_proofAu
     iright
     isplitr
     · ipureintro; intro h; cases h
+    isplitl []
+    · iexact Hk
     iexists o, m, xs
     iframe
     ipureintro; exact ⟨hole, rfl, hxs, .inl rfl⟩
@@ -77,7 +79,7 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.ZeroToEnd.wp_proofAu
   have hmin : min m.size o.toNat = o.toNat := by omega
   wp_apply wp_Truncate f fd name dqf o dq d m xs K P hfd hwr ho0 hmaps (by omega) hP
     (fun m' h h' => (hPQ m' h (by omega)).1)
-    $$ [Hf Hfd Hm Hb HK] as %err ⟨Hf, Hfd, HK, Hr, -⟩
+    $$ [Hf Hfd Hm Hb HK] as %err ⟨Hf, Hfd, HK, Hr, -, #Hk⟩
   · rw [hmin]; iframe; iframe Hinv; iexact Hto
   icases Hr with (⟨%he, %zs, Hd⟩ | ⟨%he, Hd⟩)
   rotate_left
@@ -90,6 +92,8 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.ZeroToEnd.wp_proofAu
     iright
     isplitr
     · ipureintro; intro h; cases h
+    isplitl []
+    · iexact Hk
     icases Hd with (⟨%zs, Hd⟩ | ⟨%xs', %hxs', Hd⟩)
     · icases ftDoneH_shrunk _ m o.toNat zs hole $$ Hd with ⟨%m1, %hm1, Hm⟩
       iexists W64 m.size, m1, []
@@ -119,7 +123,7 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.ZeroToEnd.wp_proofAu
   wp_apply wp_Preallocate f fd name dqf dq d m1 (W64 m.size) (W64 m.size) true K Q hfd hwr
     (by rw [hm1.2.1, hmaps]) (by omega) (by omega) (by omega) (by omega) (fun _ => by omega)
     (fun m' h h' => (hPQ m' (by rw [← hm1.2.2.2.2.2]; exact h) (by rw [hsN] at h'; exact h')).2)
-    $$ [Hf Ho Hfd Hm HK] as %err ⟨Hf, Ho, Hfd, HK, Hr⟩
+    $$ [Hf Ho Hfd Hm HK] as %err ⟨Hf, Ho, Hfd, HK, Hpk, Hr⟩
   · iframe
     rw [hsN]
     isplitl []
@@ -129,6 +133,8 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.ZeroToEnd.wp_proofAu
     isplitl []
     · iexact Hfs
     iexact Hts
+  icases Hpk with (%hf | #Hk)
+  · simp at hf
   simp only [preallocPostH, ↓reduceIte]
   icases Hr with ⟨%w, %hw, Hg⟩
   iunfold preGrownH at Hg
@@ -163,6 +169,8 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.ZeroToEnd.wp_proofAu
     iright
     isplitr
     · ipureintro; intro h; cases h
+    isplitl []
+    · iexact Hk
     icases (osZerosA_unfold _ _ _ _).1 $$ Hz with ⟨%zs, %hzs, Hz⟩
     iexists W64 m.size, m', _
     iframe

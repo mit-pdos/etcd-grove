@@ -17,6 +17,21 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
+### A field load's `TypeRepr` through an axiomatized field's `sorry` (2026-12-02, quepaxa-recvown)
+
+- **Limitation.** `structFieldRef_step'` needs `TypeRepr t V` of the struct; instance search finds it as
+  `IntoValTyped.type_repr` of `underlying_to_into_val_typed` over the struct's generated
+  `<S>_into_val_typed`, which is built from every field's `IntoValTyped`. When one field has a type Goose
+  does not translate (its instances `sorry -- axiomatized type`), a proof that only loads another field
+  depends on `sorryAx`. Seen in `grpc.DialContext.wp_proof` (`ClientConn.parsedTarget : resolver.Target`).
+- **Workaround.** `attribute [-instance] <S>.<S>_into_val_typed` in the proof's section: search then takes
+  the package's `<S>.type_repr` assumption (`go.type_repr_underlying`), which needs no field instance
+  (`Proof/google_golang_org/grpc/DialContext.lean`).
+- **Proposed change.** Generate a direct `TypeRepr` instance per struct (from the package's
+  `type_repr` assumption) with a priority above the `IntoValTyped` route, or give `type_repr` of
+  `underlying_to_into_val_typed` a lower priority, so a field load never goes through the field instances.
+- **Status.** Open.
+
 ### `wp_auto` on a whole struct points-to: a kernel blow-up under Lean v4.36.0 (2026-12-02, #78)
 
 - **Limitation.** Under Lean v4.36.0 (Perennial `b00b88f6a` and later), the proof term `wp_auto` builds
@@ -301,6 +316,9 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
   translated with its body (its `reflectlite.TypeOf(key).Comparable()` check modelled) and a spec giving
   `isContext` of a value context over `isContext` or `Background()`; `isParentCtx` widened to a `*valueCtx`
   chain over `Background()`/`TODO()` (`propagateCancel` returns at `Done() == nil`).
+- **Status (2026-12-02).** (2)'s `WithValue` part landed: Perennial `eb2ce8e04`, pin bump on branch
+  `pin-withvalue/2026-12-02`; `context.WithValue.wp_proofPtr` is a theorem (entry "`context.WithValue`
+  translated with its body" under "Landed"). `WithCancel.wp_proofValBg` (the `isParentCtx` part) stays.
 ### `encoding/binary`'s `AppendUint32` has no spec (2026-11-23, phase7-s2-core)
 
 Perennial translates `bigEndian` with its bodies but specifies only `Uint32`/`Uint64`/`PutUint32`/
@@ -2504,6 +2522,51 @@ non-empty separator that is no infix of a field and does not overlap them) in Pe
 - **Status.** Recorded only.
 
 ## Landed
+
+### `context.WithValue` translated with its body; `reflectlite.rtype.Comparable` modelled (2026-12-02, #81; #24 option A)
+
+- **Limitation.** Perennial translated `context.WithValue` names-only (`context.toml`: `"!WithValue"`,
+  `"!internal/reflectlite"` in `imports`), because its `reflectlite.TypeOf(key).Comparable()` was a
+  names-only stub (`gomodel.Stuck`) of the `internal/reflectlite` model. Every `WithValue` call was stuck,
+  and etcd-grove assumed `context.WithValue.wp_proofPtr` (`Net/Spec/context/WithValuePtr.lean`, pointer
+  keys only). grpc's keys are named empty structs, which that axiom does not cover (#81 groups C and S).
+- **Workaround here.** The interim axiom `context.WithValue.wp_proofPtr` (statement unchanged since #24).
+- **Change** (Perennial branch `context-withvalue/2026-12-02`, head eb2ce8e04; reviewed with review-trusted and
+  an independent reviewer of the model):
+  - `rtype.Comparable` is Go model code in the reflectlite overlay (`goose/model/overlay/internal/reflectlite/
+    type.go`, `isComparable`, over the existing reflectcore queries): func, map, slice → false; array → its
+    element's; struct → all its fields' (blank fields included); every other kind → true; stuck on a
+    `go.layoutModelled` type. Difftest against the real `reflect`, `context.WithValue`'s panic and run-time
+    `==` (`goose/model/reflect/harness/diff/comparable_test.go`, incomparable cases included).
+  - `internal.reflectlite.{isComparable,rtype.Comparable}.spec`: the result is `reflect.comparableN n T`
+    (`Proof/internal/reflectcore/Base.lean`; `comparableN_pointer`: every pointer type is comparable).
+  - `context.WithValue` translated; `context.WithValue.spec` (`Perennial/Spec/context/WithValue.lean`): for
+    `parent key : GoInterfaceOk` and `comparableN n key.ty = some true`, it returns
+    `interface.mkOk (ptr valueCtx.ty) #q` with `vctxField q ↦□ ok parent`, `key ↦□ ok key`, `val ↦□ v`,
+    the premises of `ctxValue_valueCtx`.
+  - `context.keyEqOk_of_ty_ne` (moved from `LibKeysChain.lean`'s `EtcdGrove.context.keyEqOk_of_ty_ne`) and
+    `context.keyEqOk_of_go_eq` (two keys of one type whose `==` is equality of values) in
+    `Perennial/Proof/context/CtxValue.lean`.
+  - `context`'s initializer now initializes `internal/reflectlite` (its `initialize` proof and Link follow).
+- **When the pin reaches it.**
+  - `Net/Proof/context/WithValuePtr.lean`: the axiom becomes a theorem,
+    `fun parent kt k v => context.wp_WithValue parent ⟨go.GoType.PointerType kt, #k⟩ v 1
+    (reflect.comparableN_pointer 0 kt)` (checked against the branch:
+    /shared/tmp/zeldovich-proving-3/grpc/wv/WithValuePtrCorollary.lean; it needs `[HasExt reflectExt]`).
+    Update `etc/tcb-baseline.txt` and the collections listing it (gryff, craq, rpcdriver, swiftpaxos, epaxos).
+  - `LibKeysChain.lean`'s `keyEqOk_of_ty_ne`: use Perennial's (`_root_.Perennial.context.keyEqOk_of_ty_ne`).
+  - grpc's struct keys (#81 C, S): `context.wp_WithValue` with `comparableN` of the key's named empty struct
+    type (by `simp [reflect.comparableN, ...]`), and `keyEqOk_of_go_eq` for lookups of the same key type.
+  - The main tree's `context.WithValue.wp_proof` stays (its `Value` clause needs a statement change, for
+    Upamanyu: 7345954635).
+- **Not done (C of the plan).** `*valueCtx` over an `isContext` parent as an `isContext`, and `isParentCtx`
+  widened to valueCtx chains over `Background()` (would retire `WithCancel.wp_proofValBg`): not started.
+- **Status.** Landed: Perennial `eb2ce8e04` (its `lean`), pin bump on branch `pin-withvalue/2026-12-02`:
+  `Net/Proof/context/WithValuePtr.lean`'s axiom is the theorem above (`[HasExt reflectExt]`, as are
+  `net.http.Serve.wp_rpc`/`ListenAndServe.wp_rpc` that apply it); `LibKeysChain.lean`'s copy of
+  `keyEqOk_of_ty_ne` deleted for Perennial's. `etc/link_exts.py`: a Link's own theorem named like an
+  imported one (the etcdserver Link's `context.wp_WithValue`, its own `WithValue.wp_proof`) no longer takes
+  the imported one's `[HasExt reflectExt]`. grpc's struct keys (above) are still to do.
 
 ### `strings.Builder.Grow` has no spec (2026-11-24, phase 7 S5)
 
@@ -4728,6 +4791,41 @@ execution. Also local, for Perennial: `Exts.globalStart`'s projection at an exte
   model: a translated or hand-written `HashTrieMap`, or `sync.Map` as an opaque handle with a
   heap-cell points-to and specs of `Load`/`Store`/`Delete`/`Range` (the shapes of `MapHyp`).
   **Status.** Not proposed yet.
+- **Update 2026-12-01 (quepaxa-plain plan §9 axioms 11-17, branch `quepaxa-qp-srv/2026-12-01`; each
+  axiom needs Upamanyu's approval).** Still `sorry` at the pin `d76fe0fd5` and on Perennial
+  `origin/lean` (`603071c59`, `c8f01164b`), and Perennial still translates no `sync.Map` method. In
+  place of quepaxa's `MapHyp` premise, the main tree now states the gap as seven named interim axioms
+  over a fixed opaque `syncMapOwn` (namespace `Perennial.EtcdGrove`), shared by etcd and dsverify:
+  `syncMapHtm_tp` and `syncMapHtm_ivt` (Perennial's two `sorry` instances, word for word, at
+  `HashTrieMap[any, any]`, high-priority instances), `syncMapOwn_timeless`, `syncMap_own_zero`
+  (`Proof/sync/MapDefs.lean`, with `sync.Map`'s generated instances restated over the first two:
+  `syncMap.syncMap_typed_pointsto`, `syncMap_into_val_typed`, the field accesses), and
+  `sync.Map.{Load,Store,Delete}.wp_proof` (`Spec/sync/Map__*.lean`, `Proof/sync/Map__*.lean`: logically
+  atomic, string keys). Joint consistency: `Proof/sync/MapWitness.lean` (11-12 are Perennial's
+  statements; 13-14 hold of `own := True`; 15-17 have no in-logic model). Go evidence:
+  `examples/stdlib/syncmap` (`-race`). **Proposed**, to retire all seven: Perennial gives
+  `HashTrieMap` instances (or `sync.Map` a model) and specs of `Load`/`Store`/`Delete` (and `Range`,
+  `LoadOrStore`) over it.
+- **Update 2026-12-01 (h66, after h65's independent review; same branch).** `syncMapOwn` was not
+  indexed by the heap, so an ownership made in one process (a generation, a machine) could be carried
+  through an invariant to another whose map sits at the same location (a package-level `var M
+  sync.Map`, at the same `globalAddr` in every process): **refuted** (h65; Go witness
+  `notes/axiom-review/syncmap-crash/`, `notes/axiom-review/quepaxa-serve-wild-syncmap.md`). Fixed:
+  `syncMapOwn` takes `[hG : HeapGS hlc GF]`, so do `syncMapOwn_timeless`/`syncMap_own_zero` (through
+  it) and the Load/Store/Delete specs (`syncMapOwn (hG := hG)`); the `True` witness still holds at
+  every `hG`. **`syncMapHtm_tp` did not take `hG`** (`#check`ed on the VM: `[GooseExts] → {GF} →
+  TypedPointsto (HashTrieMap GoInterface GoInterface)`; `syncMapHtm_ivt` did, through its section
+  variables): `TypedPointsto` has no heap parameter and Lean drops a section variable the type does
+  not mention (`include hG in` too, on an `axiom`), so the whole `sync.Map` typed points-to (its other
+  field is `noCopy`'s `True`) was process-independent, and a kept generation-1 `globalAddr M ↦ zero`
+  would give generation 2 a second `syncMap_own_zero`. Fixed: `syncMapHtm_tp` has its own binder
+  `[hG : HeapGS hlc GF]` (now `[GooseExts] → [GooseInterp] → {hlc} → {GF} → [HeapGS hlc GF] →
+  TypedPointsto …`); Perennial's instance still inhabits it at every heap (`MapWitness.lean`).
+  **Perennial's own `sorry` instances have the same shape** (`HashTrieMap_typed_pointsto`, and every
+  `sorry -- axiomatized type` `TypedPointsto`: heap-independent, the `sorry` mentions no `hG`); harmless
+  while they are `sorry`, but their replacement (a model, #79) must be heap-indexed. Draft Perennial
+  issue (not filed): `notes/axiom-review/syncmap-perennial-issue-draft.md`. See also etcd-grove #79 (a
+  verified Go model of `sync.Map` in Perennial), which must give heap-indexed instances.
 ## 2026-11-23: `strings.LastIndex` and `log.Print` have no model (net/rpc server, branch `models-rpc-server`)
 
 - **Limitation.** Perennial's `strings.toml` translates or trusts neither `LastIndex` (names only: its Go body

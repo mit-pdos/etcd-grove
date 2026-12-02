@@ -183,6 +183,13 @@ names follow the paths, e.g. `Spec.go_etcd_io.raft.v3.tracker.NewInflights`):
   tree's go-redis (project `goredis`, names only, shared with quepaxa), `os/signal` and `io/ioutil`
   (project `dist-std`). Initializers: its entry of `PLAIN_PARTS`; boot table: its entry of `DRIVERS`.
   Nothing outside it imports it; trust base: `etc/tcb-collections/rabia.txt`.
+- `QuePaxa/` is another, converted to vr's form (`notes/quepaxa-plain-plan.md`): dsverify-lab's QuePaxa
+  fork with our driver `examples/dsverify/quepaxa/examples/quepaxanet` (project `quepaxa`; and yaml.v2),
+  over `Net/`, the main tree's gRPC (`models/grpc`), `sync.Map` and protobuf specs, go-redis (project
+  `goredis`, names only, shared with rabia) and encoding/gob. Its result `quepaxa_robust` is vr's form
+  (every deployment a Go value, checked by the programs; the proxies' and recorders' wildcard
+  listeners). Initializers: its entry of `PLAIN_PARTS`; boot table: its entry of `DRIVERS`. Nothing
+  outside it imports it; trust base: `etc/tcb-collections/quepaxa.txt`.
 - `Paxos/` is another, converted to vr's form (`notes/paxos-plain-plan.md`, in progress: its top-level
   statement `paxos_robust` is phase 2's): a write-once register decided by dsverify-lab's fork of
   xiang90/paxos with our driver `examples/dsverify/paxos/examples/paxosnet` (project `paxos`), over

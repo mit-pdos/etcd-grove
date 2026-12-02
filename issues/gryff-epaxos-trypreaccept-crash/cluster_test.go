@@ -44,6 +44,10 @@ import (
 // registration a fix changes; a run against a fixed handler sets it to the fix's).
 var tryPreAcceptProto fastrpc.Serializable = new(epaxosproto.TryPreAccept)
 
+// testThrifty: the replicas' thrifty flag (GRYFF_THRIFTY=1: the NSDI'20 experiments' setting,
+// `server_thrifty: true`, with EPaxos's optimized fast quorum F + (F+1)/2; default off, gryffnet.go's).
+var testThrifty = os.Getenv("GRYFF_THRIFTY") != ""
+
 func init() {
 	if os.Getenv("GRYFF_FIXED_REG") != "" {
 		// the fix (fork-fixes.patch, F1) registers the type the run loop asserts
@@ -146,7 +150,7 @@ func (c *tcluster) snapshot(i int32) map[[2]int32]string {
 	return m
 }
 
-// newTestReplica builds replica id of n as NewReplica(..., thrifty=false, exec=true, dreply=true,
+// newTestReplica builds replica id of n as NewReplica(..., thrifty=testThrifty, exec=true, dreply=true,
 // ..., proxy=true, noConflicts=false, ..., EPAXOS, ..., broadcastOptimizationEnabled=false) does
 // (gryffnet.go's configuration), less the network, the run loop and the executor goroutine, with
 // rows of testRowSize instances. The RPC registrations are NewEPaxosRMWHandler's, in its order.
@@ -155,7 +159,7 @@ func newTestReplica(id, n int, out []*bytes.Buffer) (*EPaxosRMWHandler, map[uint
 	for i := range addrs {
 		addrs[i] = fmt.Sprintf("r%d", i)
 	}
-	gr := genericsmr.NewReplicaDurable(id, addrs, false, true, true, false, "", false)
+	gr := genericsmr.NewReplicaDurable(id, addrs, testThrifty, true, true, false, "", false)
 	for q := 0; q < n; q++ {
 		if q != id {
 			gr.PeerWriters[q] = bufio.NewWriter(out[q])

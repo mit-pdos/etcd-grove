@@ -1,0 +1,29 @@
+--- a/src/gryff/epaxosrmwhandler.go
++++ b/src/gryff/epaxosrmwhandler.go
+@@ -213,7 +213,7 @@
+   e.acceptReplyRPC = e.R.RegisterRPC(new(epaxosproto.AcceptReply), e.acceptReplyChan)
+   e.commitRPC = e.R.RegisterRPC(new(gryffproto.ECommit), e.commitChan)
+   e.commitShortRPC = e.R.RegisterRPC(new(epaxosproto.CommitShort), e.commitShortChan)
+-  e.tryPreAcceptRPC = e.R.RegisterRPC(new(epaxosproto.TryPreAccept), e.tryPreAcceptChan)
++  e.tryPreAcceptRPC = e.R.RegisterRPC(new(gryffproto.TryPreAccept), e.tryPreAcceptChan) // F1
+   e.tryPreAcceptReplyRPC = e.R.RegisterRPC(new(epaxosproto.TryPreAcceptReply), e.tryPreAcceptReplyChan)
+   e.executedRPC = e.R.RegisterRPC(new(gryffproto.Executed), e.executedChan)
+   e.preAcceptOKReplyRPC = e.R.RegisterRPC(new(gryffproto.PreAcceptOKReply),
+@@ -667,7 +667,7 @@
+   tpa.Seq = seq
+   tpa.Deps = deps
+   tpa.Base = base
+-  args := &pa
++  args := &tpa // F2 (G6)
+ 
+   for q := int32(0); q < int32(e.R.N); q++ {
+     if q == e.R.Id {
+@@ -2031,7 +2031,7 @@
+     }
+   }
+   for q := int32(0); q < int32(e.R.N); q++ {
+-    for i := e.ExecedUpTo[q]; i < e.crtInstance[q]; i++ {
++    for i := e.ExecedUpTo[q] + 1; i < e.crtInstance[q]; i++ { // F3 (G7)
+       if replica == q && instance == i {
+         // no point checking past instance in replica's row, since replica would have
+         // set the dependencies correctly for anything started after instance

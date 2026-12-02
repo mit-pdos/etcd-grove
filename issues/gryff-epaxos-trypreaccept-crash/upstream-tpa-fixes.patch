@@ -1,0 +1,123 @@
+--- a/src/gryff/epaxosrmwhandler.go
++++ b/src/gryff/epaxosrmwhandler.go
+@@ -213,7 +213,7 @@
+   e.acceptReplyRPC = e.R.RegisterRPC(new(epaxosproto.AcceptReply), e.acceptReplyChan)
+   e.commitRPC = e.R.RegisterRPC(new(gryffproto.ECommit), e.commitChan)
+   e.commitShortRPC = e.R.RegisterRPC(new(epaxosproto.CommitShort), e.commitShortChan)
+-  e.tryPreAcceptRPC = e.R.RegisterRPC(new(epaxosproto.TryPreAccept), e.tryPreAcceptChan)
++  e.tryPreAcceptRPC = e.R.RegisterRPC(new(gryffproto.TryPreAccept), e.tryPreAcceptChan) // F1
+   e.tryPreAcceptReplyRPC = e.R.RegisterRPC(new(epaxosproto.TryPreAcceptReply), e.tryPreAcceptReplyChan)
+   e.executedRPC = e.R.RegisterRPC(new(gryffproto.Executed), e.executedChan)
+   e.preAcceptOKReplyRPC = e.R.RegisterRPC(new(gryffproto.PreAcceptOKReply),
+@@ -667,7 +667,7 @@
+   tpa.Seq = seq
+   tpa.Deps = deps
+   tpa.Base = base
+-  args := &pa
++  args := &tpa // F2 (G6)
+ 
+   for q := int32(0); q < int32(e.R.N); q++ {
+     if q == e.R.Id {
+@@ -1930,7 +1930,9 @@
+       }
+       inst.lb.preparing = false
+       inst.lb.tryingToPreAccept = true
+-      e.bcastTryPreAccept(preply.Replica, preply.Instance, inst.ballot, inst.Cmds, inst.Seq, inst.Deps, inst.Base)
++      // F10: the TryPreAccept proposes the candidate (ir), the value an OK quorum accepts
++      // (handleTryPreAcceptReply), also when the local copy conflicts and keeps its own
++      e.bcastTryPreAccept(preply.Replica, preply.Instance, inst.ballot, ir.cmds, ir.seq, ir.deps, ir.base)
+     } else {
+       //start Phase1 in the initial leader's instance
+       inst.lb.preparing = false
+@@ -1967,6 +1969,7 @@
+       tpa.Replica,
+       tpa.Instance,
+       inst.Status})
++    return // F5
+   }
+   
+   changed := false
+@@ -1985,10 +1988,10 @@
+       tpa.Replica,
+       tpa.Instance,
+       FALSE,
+-      inst.ballot,
++      tpa.Ballot, // F5 (G8)
+       confRep,
+       confInst,
+-      e.InstanceSpace[confRep][confInst].Status})
++      confStatus(e, conflict, confRep, confInst)}) // F7
+   } else {
+     // can pre-accept
+     if tpa.Instance >= e.crtInstance[tpa.Replica] {
+@@ -2013,7 +2016,13 @@
+         nil,
+         tpa.Instance, tpa.Replica}
+     }
+-    e.replyTryPreAccept(tpa.LeaderId, &epaxosproto.TryPreAcceptReply{e.R.Id, tpa.Replica, tpa.Instance, TRUE, inst.ballot, 0, 0, 0})
++    // F11: a pre-accepted copy is in the conflict tables (a later PreAccept of an interfering
++    // command at this replica depends on it), as handlePreAccept records it
++    e.updateConflicts(tpa.Command, tpa.Replica, tpa.Instance, tpa.Seq)
++    if tpa.Seq >= e.maxSeq {
++      e.maxSeq = tpa.Seq + 1
++    }
++    e.replyTryPreAccept(tpa.LeaderId, &epaxosproto.TryPreAcceptReply{e.R.Id, tpa.Replica, tpa.Instance, TRUE, tpa.Ballot, 0, 0, 0}) // F5 (G8)
+   }
+ }
+ 
+@@ -2025,13 +2034,13 @@
+       // we consider this a conflict because we shouldn't regress to PRE-ACCEPTED
+       return true, replica, instance
+     }
+-    if inst.Seq == tpa.Seq && equal(&inst.Deps, &tpa.Deps) {
++    if inst.Seq == seq && equal(&inst.Deps, &deps) { // F4
+       // already PRE-ACCEPTED, no point looking for conflicts again
+       return false, replica, instance
+     }
+   }
+   for q := int32(0); q < int32(e.R.N); q++ {
+-    for i := e.ExecedUpTo[q]; i < e.crtInstance[q]; i++ {
++    for i := e.ExecedUpTo[q] + 1; i < e.crtInstance[q]; i++ { // F3 (G7)
+       if replica == q && instance == i {
+         // no point checking past instance in replica's row, since replica would have
+         // set the dependencies correctly for anything started after instance
+@@ -2045,7 +2054,7 @@
+       if inst == nil || inst.Cmds == nil || len(inst.Cmds) == 0 {
+         continue
+       }
+-      if inst.Deps[replica] >= instance {
++      if inst.Deps[replica] >= instance && inst.Status >= epaxosproto.COMMITTED { // F12
+         // instance q.i depends on instance replica.instance, it is not a conflict
+         continue
+       }
+@@ -2097,11 +2106,17 @@
+       inst.lb.tryingToPreAccept = false
+       return
+     }
++    if tpar.ConflictReplica < 0 {
++      // F9: refused for a newer base, no conflicting instance: restart phase 1
++      inst.lb.tryingToPreAccept = false
++      e.startPhase1(tpar.Replica, tpar.Instance, inst.ballot, inst.lb.clientProposals, ir.cmds, len(ir.cmds))
++      return
++    }
+     inst.lb.possibleQuorum[tpar.AcceptorId] = false
+     inst.lb.possibleQuorum[tpar.ConflictReplica] = false
+     notInQuorum := 0
+     for q := 0; q < e.R.N; q++ {
+-      if !inst.lb.possibleQuorum[tpar.AcceptorId] {
++      if !inst.lb.possibleQuorum[q] { // F6
+         notInQuorum++
+       }
+     }
+@@ -2182,3 +2197,11 @@
+       w.lb.clientProposals[0].Reply, w.Cmds[0].OldValue)
+   }
+ }
++
++// F7: a refusal for a newer base names no conflicting instance (confRep = -1)
++func confStatus(e *EPaxosRMWHandler, conflict bool, q int32, i int32) int8 {
++  if !conflict {
++    return epaxosproto.NONE
++  }
++  return e.InstanceSpace[q][i].Status
++}

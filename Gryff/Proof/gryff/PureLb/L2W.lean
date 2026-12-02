@@ -20,12 +20,14 @@ namespace Perennial.gryff.pure
 
 open model kahn proto dsverify_lab.harness
 
+variable [GrN]
+
 theorem noR_not_writeReply {o : List Out} (h : NoR o) {cid rid : w32} {f : w8} :
     Out.ext (.writeReply cid rid f) ∉ o := fun hx => by
   have := h _ hx; simp [isROut] at this
 
 /-- The events whose outputs can contain a write reply. -/
-theorem writeReply_src {r : Fin 3} {s s' : RState} {e : Ev} {outs : List Out} {cid rid : w32}
+theorem writeReply_src {r : Fin nR} {s s' : RState} {e : Ev} {outs : List Out} {cid rid : w32}
     {f : w8} (h : stepR r s e = .ok (s', outs))
     (hx : Out.ext (.writeReply cid rid f) ∈ outs) :
     (∃ m, e = .msg (.read1Reply m)) ∨ (∃ m, e = .msg (.write1Reply m)) ∨
@@ -71,7 +73,7 @@ theorem stepWrite2Reply_cnt {s s' : RState} {m : Write2ReplyM} {o : List Out} {w
   all_goals (first | (simp at hx; done) | assumption)
 
 /-- The step's outputs, from a reachable configuration. -/
-structure ReplyCtx (l : List Label) (cn : Cfg gNet) (R : Fin 3) (e : Ev) (s' : RState)
+structure ReplyCtx (l : List Label) (cn : Cfg gNet) (R : Fin nR) (e : Ev) (s' : RState)
     (outs : List Out) : Prop where
   run : GRun (Cfg.init gNet) l cn
   ok : stepR R (stR cn R) e = .ok (s', outs)
@@ -110,7 +112,7 @@ theorem shortCircuit_del {s s' : RState} {n : w32} {value : ValTag} {f : Bool} {
          rw [AMap.get?_del, if_pos rfl]))
 
 /-- **Read reply ownership**: a read reply output at `R` has the key of a read at `R`. -/
-theorem readReply_owner {l : List Label} {cn : Cfg gNet} {R : Fin 3} {e : Ev} {s' : RState}
+theorem readReply_owner {l : List Label} {cn : Cfg gNet} {R : Fin nR} {e : Ev} {s' : RState}
     {outs : List Out} (hc : ReplyCtx l cn R e s' outs) {cid rid : w32} {v : w64} {f : w8}
     (hx : Out.ext (.readReply cid rid v f) ∈ outs) :
     (∃ o ∈ ops l, o.r = R ∧ o.inp = .read ∧ o.cid = cid ∧ o.rid = rid) ∧
@@ -141,7 +143,7 @@ theorem readReply_owner {l : List Label} {cn : Cfg gNet} {R : Fin 3} {e : Ev} {s
         stepWrite1Reply_some hk hwv hwa (hM R _ hm) hstep
       rcases hbr with ⟨-, -, rfl⟩ | ⟨_, _, _, _, _, _, _, _, _, rfl⟩
       · cases hx
-      · simp at hx
+      · simp [sendAll] at hx
   · cases hk : (stR cn R).wops.get? (shiftInts m.requestId m.clientId) with
     | none => obtain ⟨-, rfl⟩ := stepWrite2Reply_none hk hstep; cases hx
     | some w =>
@@ -176,7 +178,7 @@ theorem readReply_owner {l : List Label} {cn : Cfg gNet} {R : Fin 3} {e : Ev} {s
 /-- **Write reply ownership**: a write reply output at `R` completes a write's record at `R`
 (a `Write2Reply` with a majority of replies counted), whose owner is a write at `R` with the
 reply's key. -/
-theorem writeReply_owner {l : List Label} {cn : Cfg gNet} {R : Fin 3} {e : Ev} {s' : RState}
+theorem writeReply_owner {l : List Label} {cn : Cfg gNet} {R : Fin nR} {e : Ev} {s' : RState}
     {outs : List Out} (hc : ReplyCtx l cn R e s' outs) {cid rid : w32} {f : w8}
     (hx : Out.ext (.writeReply cid rid f) ∈ outs) :
     ∃ m w wt, e = .msg (.write2Reply m) ∧ Msg.write2Reply m ∈ infR cn R ∧
@@ -206,7 +208,7 @@ theorem writeReply_owner {l : List Label} {cn : Cfg gNet} {R : Fin 3} {e : Ev} {
         stepWrite1Reply_some hk hwv hwa (hM R _ hm) hstep
       rcases hbr with ⟨-, -, rfl⟩ | ⟨_, _, _, _, _, _, _, _, _, rfl⟩
       · cases hx
-      · simp at hx
+      · simp [sendAll] at hx
   · cases hk : (stR cn R).wops.get? (shiftInts m.requestId m.clientId) with
     | none => obtain ⟨-, rfl⟩ := stepWrite2Reply_none hk hstep; cases hx
     | some w =>
@@ -234,7 +236,7 @@ theorem writeReply_owner {l : List Label} {cn : Cfg gNet} {R : Fin 3} {e : Ev} {
 
 /-- **RMW reply ownership**: an RMW reply output at `R` has the key of an RMW at `R` (it is
 `handleExecuted`'s, from a proposal of `R`'s state, owned by an RMW: `pown`). -/
-theorem rmwReply_owner {l : List Label} {cn : Cfg gNet} {R : Fin 3} {e : Ev} {s' : RState}
+theorem rmwReply_owner {l : List Label} {cn : Cfg gNet} {R : Fin nR} {e : Ev} {s' : RState}
     {outs : List Out} (hc : ReplyCtx l cn R e s' outs) {cid rid : w32} {f : w8}
     (hx : Out.ext (.rmwReply cid rid f) ∈ outs) :
     ∃ o ∈ ops l, o.r = R ∧ (∃ a b, o.inp = .cas a b) ∧ o.cid = cid ∧ o.rid = rid := by
@@ -243,7 +245,7 @@ theorem rmwReply_owner {l : List Label} {cn : Cfg gNet} {R : Fin 3} {e : Ev} {s'
   exact ⟨o, ho, a1, a2, by rw [a3, h1], by rw [a4, h2]⟩
 
 /-- **Reply ownership**: a reply output at `R` has the key of an operation at `R` of its kind. -/
-theorem reply_owner {l : List Label} {cn : Cfg gNet} {R : Fin 3} {e : Ev} {s' : RState}
+theorem reply_owner {l : List Label} {cn : Cfg gNet} {R : Fin nR} {e : Ev} {s' : RState}
     {outs : List Out} (hc : ReplyCtx l cn R e s' outs) {x : Ext} (hx : Out.ext x ∈ outs) :
     ∃ o ∈ ops l, o.r = R ∧ (o.cid, o.rid) = x.key ∧ x.fits o.inp := by
   cases x with
@@ -264,7 +266,7 @@ theorem reply_owner {l : List Label} {cn : Cfg gNet} {R : Fin 3} {e : Ev} {s' : 
 
 /-- The configuration before label `n` of a run, and the step at `n`. -/
 theorem label_ctx {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) {n : Nat}
-    {R : Fin 3} {e : Ev} (hn : l[n]? = some (R, e)) :
+    {R : Fin nR} {e : Ev} (hn : l[n]? = some (R, e)) :
     ∃ cn s' outs, ReplyCtx (l.take n) cn R e s' outs ∧ outsAt l n = outs ∧
       (∀ r, cutSt l n r = stR cn r) ∧ cutSt l (n + 1) R = s' ∧
       (∀ q, q ≠ R → cutSt l (n + 1) q = cutSt l n q) := by

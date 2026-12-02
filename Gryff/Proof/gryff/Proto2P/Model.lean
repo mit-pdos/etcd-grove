@@ -17,16 +17,18 @@ namespace Perennial.gryff.p2
 
 open model kahn pure
 
+variable [GrN]
+
 /-- **(Model fact; hub request R-I-1, `notes/hub-requests2.md`; proved by unit A2.)** A step changes the ghost fields
 only at a client request: `nReqs` grows by one and `used` gains the request's key. -/
-theorem stepR_ghost {k : Fin 3} {s s' : RState} {e : Ev} {o : List Out}
+theorem stepR_ghost {k : Fin nR} {s s' : RState} {e : Ev} {o : List Out}
     (h : stepR k s e = .ok (s', o)) :
     s'.nReqs = s.nReqs + (if e.clientReq.isSome then 1 else 0) ∧
       ∀ key ∈ s'.used, key ∈ s.used ∨ ∃ i, e.clientReq = some (key.1, key.2, i) := by
   -- R-I-1: unit A2's `pure.tot.stepR_ghost` (`GryffProof/PureT/Ghost.lean`)
   exact pure.tot.stepR_ghost h
 
-theorem gStep_ok_inv {k : Fin 3} {s s' : RState} {e : Ev} {o : List Out}
+theorem gStep_ok_inv {k : Fin nR} {s s' : RState} {e : Ev} {o : List Out}
     (h : gNet.step k s e = some (s', o)) : stepR k s e = .ok (s', o) := by
   change (stepR k s e).toOption = some (s', o) at h
   revert h
@@ -35,7 +37,7 @@ theorem gStep_ok_inv {k : Fin 3} {s s' : RState} {e : Ev} {o : List Out}
   | ok r => intro h; cases h; rfl
 
 /-- Along a run: `nReqs` counts the client requests, `used` holds only their keys. -/
-theorem runFrom_ghost (k : Fin 3) :
+theorem runFrom_ghost (k : Fin nR) :
     ∀ (es : List Ev) (s : RState) (s' : RState) (o : List Out),
       runFrom gNet k s es = some (s', o) →
       s'.nReqs = s.nReqs + (es.filter (fun e => e.clientReq.isSome)).length ∧
@@ -67,7 +69,7 @@ theorem runFrom_ghost (k : Fin 3) :
             · exact Or.inr ⟨e, List.mem_cons_self .., i, hi⟩
           · exact Or.inr ⟨e', List.mem_cons_of_mem _ he', i, hi⟩
 
-theorem runP_ghost {k : Fin 3} {es : List Ev} {s : RState} {o : List Out}
+theorem runP_ghost {k : Fin nR} {es : List Ev} {s : RState} {o : List Out}
     (h : runP gNet k es = some (s, o)) :
     s.nReqs = (es.filter (fun e => e.clientReq.isSome)).length ∧
       ∀ key ∈ s.used, ∃ e ∈ es, ∃ i, e.clientReq = some (key.1, key.2, i) := by
@@ -96,7 +98,7 @@ theorem ops_ids_nodup {l : List Label} (hwb : WB l) (P : Op → Bool) :
   omega
 
 /-- A key handled at replica `k` in `l` is an operation of `l` at `k`. -/
-theorem used_ops {l : List Label} {k : Fin 3} {key : w32 × w32} {s : RState} {o : List Out}
+theorem used_ops {l : List Label} {k : Fin nR} {key : w32 × w32} {s : RState} {o : List Out}
     (hr : runP gNet k (projR l k) = some (s, o)) (hk : key ∈ s.used) :
     ∃ op ∈ ops l, op.r = k ∧ op.cid = key.1 ∧ op.rid = key.2 := by
   obtain ⟨-, h2⟩ := runP_ghost hr
@@ -129,7 +131,7 @@ theorem used_ops {l : List Label} {k : Fin 3} {key : w32 × w32} {s : RState} {o
 
 /-- **The budget at a request token's replica** (D14): the replica's handled requests are
 distinct registered operations other than the token's, and at most 1048576 are registered. -/
-theorem reqBudget_of {l : List Label} {k : Fin 3} {s : RState} {o : List Out}
+theorem reqBudget_of {l : List Label} {k : Fin nR} {s : RState} {o : List Out}
     {info : GMap proto.OpId OpInfo} {id : proto.OpId}
     (hr : runP gNet k (projR l k) = some (s, o)) (hwb : WB l)
     (hreg : ∀ op ∈ ops l, (info.lookup op.idZ).isSome)

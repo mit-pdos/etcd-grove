@@ -15,6 +15,8 @@ namespace Perennial.gryff.replica2
 
 open Perennial.gryff.model
 
+variable [GrN]
+
 /-- The bookkeeping after a pre-accept OK. -/
 def paokLB (lb : LB) : LB := { lb with preAcceptOKs := lb.preAcceptOKs + 1 }
 

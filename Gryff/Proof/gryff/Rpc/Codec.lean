@@ -49,7 +49,7 @@ abbrev mOf [GooseExts] [GoSemanticsFunctions] [GoGlobalContext] (na nr cl : GoSt
   net.rpc.Method.mk (functions na []) (functions nr []) (functions cl [])
 
 section codec
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext] [Perennial.gryff.GryffCfg]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext] [Perennial.gryff.model.GrN] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
@@ -197,7 +197,7 @@ end codec
 /-! ## The receivers -/
 
 section methods
-variable [GooseExts] [GoSemanticsFunctions] [GoGlobalContext] [Perennial.gryff.GryffCfg]
+variable [GooseExts] [GoSemanticsFunctions] [GoGlobalContext] [Perennial.gryff.model.GrN] [Perennial.gryff.GryffCfg]
 
 /-- The master's methods' generated `Method`s. -/
 abbrev mGetLeader : net.rpc.Method := mOf examples.gryffnet.rpcNewArg_r0_GetLeader
@@ -216,7 +216,7 @@ end methods
 
 
 section rcv
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext] [Perennial.gryff.GryffCfg]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext] [Perennial.gryff.model.GrN] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [net.rpc.Assumptions] [π : NetProtoGS]
 

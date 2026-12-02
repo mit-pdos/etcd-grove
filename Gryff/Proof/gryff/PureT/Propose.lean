@@ -17,7 +17,9 @@ namespace Perennial.gryff.pure.tot
 
 open model kahn
 
-theorem Post.trans {st : Fin 3 → RState} {r : Fin 3} {S : RState} (hM : Mono r (st r) S)
+variable [GrN]
+
+theorem Post.trans {st : Fin nR → RState} {r : Fin nR} {S : RState} (hM : Mono r (st r) S)
     {res : RState × List Out} (h : Post (upd st r S) r res) : Post st r res := by
   have he : upd (upd st r S) r res.1 = upd st r res.1 := by
     funext j; simp only [upd]; split <;> rfl
@@ -26,11 +28,11 @@ theorem Post.trans {st : Fin 3 → RState} {r : Fin 3} {S : RState} (hM : Mono r
   · rw [← he]; exact h2
   · rw [← he]; exact h3
 
-theorem startPhase1_upd {st : Fin 3 → RState} {r : Fin 3} {S : RState}
+theorem startPhase1_upd {st : Fin nR → RState} {r : Fin nR} {S : RState}
     (hP : ∀ q, Pf (upd st r S) q ≤ 1048576) (hid : S.id = rid32 r)
-    (hconf : ∀ q : Nat, q < 3 → ∀ hi, S.confAt q = some hi →
+    (hconf : ∀ q : Nat, q < nR → ∀ hi, S.confAt q = some hi →
       inBox (BitVec.ofNat 32 q) hi = true ∧ (S.inst (BitVec.ofNat 32 q) hi).isSome)
-    {q i : w32} {q' : Fin 3} (hq : q = rid32 q') (hb : InstB (Pf (upd st r S)) q i) (b : w32)
+    {q i : w32} {q' : Fin nR} (hq : q = rid32 q') (hb : InstB (Pf (upd st r S)) q i) (b : w32)
     (proposals : List Proposal) {cmds : List Cmd} (hcm : cmdsOk cmds = true) (hne : cmds ≠ [])
     (hG : ∀ c : Copy, c.cmds = cmds → c.status = St.PREACCEPTED → c.slot = i → c.leader = q →
       (∃ lb, c.lb = some lb ∧ lb.clientProposals = proposals ∧ lb.recoveryInst = none) →
@@ -41,14 +43,14 @@ theorem startPhase1_upd {st : Fin 3 → RState} {r : Fin 3} {S : RState}
 /-- The leader's state after `handlePropose`'s first lines (`crtInstance[r]` incremented, the
 batch taken from `ProposeChan`) with its new instance's copy: the invariant, with the bound of row
 `r` one larger. -/
-theorem propose_si (st : Fin 3 → RState) (r : Fin 3) (hI : InvS st) (S1 : RState)
+theorem propose_si (st : Fin nR → RState) (r : Fin nR) (hI : InvS st) (S1 : RState)
     (h1 : S1.id = (st r).id) (h2 : S1.inst = (st r).inst) (h3 : S1.crtInstance = (st r).crtInstance)
     (h4 : S1.committedUpTo = (st r).committedUpTo) (h5 : S1.conf = (st r).conf)
     (h6 : S1.proposeQ = (st r).proposeQ) (h7 : S1.nReqs = (st r).nReqs + 1) {cid rid : w32}
     (h8 : S1.used = (cid, rid) :: (st r).used) (h9 : S1.maxN = (st r).maxN)
     (h10 : S1.ongoingReqs = (st r).ongoingReqs) (h11 : S1.wops = (st r).wops)
     (h12 : S1.rops = (st r).rops) (hn : (st r).nReqs < 1048576) (hcpos : 0 ≤ cid.toInt)
-    (n : Nat) (P : Fin 3 → Nat)
+    (n : Nat) (P : Fin nR → Nat)
     (hPr : P r = ((st r).crt (rid32 r)).toNat + 1) (hPq : ∀ q, q ≠ r → P q = Pf st q)
     (c : Copy) (hcm : cmdsOk c.cmds = true) (hne : c.cmds ≠ []) (hst : c.status = St.PREACCEPTED)
     (hsl : c.slot = S1.crt S1.id) (hle : c.leader = S1.id) (lb : LB)
@@ -71,7 +73,7 @@ theorem propose_si (st : Fin 3 → RState) (r : Fin 3) (hI : InvS st) (S1 : RSta
   have hN : ((st r).crt (rid32 r)).toNat + 1 ≤ 1048576 := by have := hs.budget; omega
   have hinc : ((st r).crt (rid32 r) + 1).toNat = ((st r).crt (rid32 r)).toNat + 1 := by
     rw [BitVec.toNat_add]; simp; omega
-  have hcrt : ∀ q : Fin 3, ((({ S1.setCrt (rid32 r) ((st r).crt (rid32 r) + 1) with
+  have hcrt : ∀ q : Fin nR, ((({ S1.setCrt (rid32 r) ((st r).crt (rid32 r) + 1) with
       proposeQ := (S1.setCrt (rid32 r) ((st r).crt (rid32 r) + 1)).proposeQ.drop n }).setInst
         (rid32 r) ((st r).crt (rid32 r)) c)).crt (rid32 q) =
         if q = r then (st r).crt (rid32 r) + 1 else (st r).crt (rid32 q) := by
@@ -161,7 +163,7 @@ theorem propose_si (st : Fin 3 → RState) (r : Fin 3) (hI : InvS st) (S1 : RSta
     · rfl
     · simpa [RState.setCrt, h2] using this
 
-theorem Mono.setInst_none {r : Fin 3} {s : RState} {q i : w32} {c : Copy}
+theorem Mono.setInst_none {r : Fin nR} {s : RState} {q i : w32} {c : Copy}
     (h : s.inst q i = none) : Mono r s (s.setInst q i c) := by
   refine ⟨rfl, fun _ h => h, Nat.le_refl _, ?_, fun _ _ _ h => h⟩
   intro q' i' c0 h0
@@ -169,7 +171,7 @@ theorem Mono.setInst_none {r : Fin 3} {s : RState} {q i : w32} {c : Copy}
   · obtain ⟨rfl, rfl⟩ := he; rw [h] at h0; cases h0
   · exact ⟨c0, by simp [he, h0], fun x => x, fun x => ⟨x, rfl⟩⟩
 
-theorem stepClientRMW_ok (st : Fin 3 → RState) (r : Fin 3) (hI : InvS st) (rid cid : w32)
+theorem stepClientRMW_ok (st : Fin nR → RState) (r : Fin nR) (hI : InvS st) (rid cid : w32)
     (k : w64) (d : Dep) (oldV newV : w64) (hk : k = 0) (hd : slt d.key 0 = true)
     (hc : sge cid 0 = true) (hn : (st r).nReqs < 1048576) (hu : (cid, rid) ∉ (st r).used)
     (hpq : (st r).proposeQ.length ≤ (st r).nReqs) :
@@ -200,7 +202,7 @@ theorem stepClientRMW_ok (st : Fin 3 → RState) (r : Fin 3) (hI : InvS st) (rid
   have hN : ((st r).crt (rid32 r)).toNat + 1 ≤ 1048576 := by omega
   have hinc : ((st r).crt (rid32 r) + 1).toNat = ((st r).crt (rid32 r)).toNat + 1 := by
     rw [BitVec.toNat_add]; simp; omega
-  have hS3 : ∀ q : Fin 3, ((st r).crtInstance.set (rid32 r).toNat
+  have hS3 : ∀ q : Fin nR, ((st r).crtInstance.set (rid32 r).toNat
       ((st r).crtInstance.getD (rid32 r).toNat 0 + 1)).getD (rid32 q).toNat 0 =
       if q = r then (st r).crt (rid32 r) + 1 else (st r).crt (rid32 q) := by
     intro q

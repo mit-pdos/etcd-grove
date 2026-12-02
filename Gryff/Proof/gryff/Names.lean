@@ -52,7 +52,7 @@ structure Proto2Names where
   nodePred : GName
   claim : GName
   budget : GName
-  trace : Fin 3 → GName
+  trace : Nat → GName
   hist : GName
   rxCur : GName
   rx : GName

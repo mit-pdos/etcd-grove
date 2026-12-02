@@ -44,7 +44,12 @@ Each record is fresh (`schema/snapshotmeta/read.go:54-70`, `ReadMembers`, which
 `readMembersFromBackend` calls through `UnsafeReadMembers`: `m := &membership.Member{ID: memberID}`,
 then `json.Unmarshal(v, &m)`, which decodes into `*m`), so the caller owns its fields, `RaftAttributes.PeerURLs` (a fresh slice)
 and `RaftAttributes.IsLearner` among them; which values they hold is `membersOf`'s
-(`membersOf_decode`).
+(`membersOf_decode`). (Bootstrap restart S1, 2026-11-29; `ID` too, `memberReadAt`'s `mIDAddr l ↦ k`:)
+**each record's `ID` is its map key**: the map is keyed by the parsed key (`members[memberID] = m`), the
+`ID` preset to it, and `json.Unmarshal` overwrites it with the value's `"id"` (tag `json:"id"`, no
+`omitempty`, no JSON methods), which `membersDecode` makes `mm.id` for the key `memberKey mm.id`. Without
+the premise a value `{"id":2}` under the key `1` gives key 1 with ID 2 (`TestReviewMRMMismatch`); the fresh
+review (2026-11-29, #34, SOUND) read back 8 saved members with `ID` the key (`TestReviewMRMIDField`).
 (Until 2026-11-01 the pre took the writer's half `rbOwn d.γB bk`, the store's reader token and no
 decoding premise, which made it false: a caller inside a batch with a pending delete of a member
 reads the old member, `TestBksReadInsidePendingBatch`; an undecodable key panics,

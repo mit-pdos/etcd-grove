@@ -49,14 +49,16 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.preallocExtend.wp_proofAu
   · subst he
     rw [show errnoErr (0 : w64) = interface.nil from ite_eq_left_iff.mpr (fun h => absurd rfl h)]
     wp_auto
+    ihave #Hk0 := (osErrKnown_nil (GF := GF))
     iapply HΦ
     have hw : w0 = sz.toNat := hw0.2.2 rfl
     subst hw
-    iframe Hf Ho Hfd HK
+    iframe Hf Ho Hfd HK Hk0
     iexists sz.toNat
     isplitr
     · ipureintro; exact ⟨hle, Nat.le_refl _, fun _ => rfl⟩
     iapply preGrownH_mono _ _ _ (fun h => ⟨rfl, h.2⟩) $$ Hg
+  ihave #Hke := osErrKnown_errno (GF := GF) e he
   rw [show errnoErr e = interface.ok ⟨syscall.Errno.ty, #e⟩ from if_neg he]
   wp_auto
   ihave #Htree := errno_errTree (GF := GF) e
@@ -66,7 +68,7 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.preallocExtend.wp_proofAu
   cases b
   · wp_auto
     iapply HΦ
-    iframe Hf Ho Hfd HK
+    iframe Hf Ho Hfd HK Hke
     iexists w0
     isplitr
     · ipureintro; exact ⟨hw0.1, hw0.2.1, fun h => by cases h⟩
@@ -79,10 +81,10 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.preallocExtend.wp_proofAu
       icases Hg with ⟨%m1, %hm1, Hm1, Hz⟩
       obtain ⟨rfl, hmm, hcz1, hg1, hpc1, hlo1, -⟩ := hm1
       wp_apply wp_trunc f fd name dqf dq d m1 o sz K P hfd hwr (hmm.trans hmaps) ho0 ho1 (by omega)
-          hsz1 hw0.2.1 (fun m' h h' => hP m' (by omega) h') $$ [Hf Ho Hfd Hm1 HK] as %err ⟨Hf, Ho, Hfd, HK, %w, %hw, Hg'⟩
+          hsz1 hw0.2.1 (fun m' h h' => hP m' (by omega) h') $$ [Hf Ho Hfd Hm1 HK] as %err ⟨Hf, Ho, Hfd, HK, #Hkt, %w, %hw, Hg'⟩
       · iframe; iframe Hinv; iexact Hts
       iapply HΦ
-      iframe Hf Ho Hfd HK
+      iframe Hf Ho Hfd HK Hkt
       iexists w
       isplitr
       · ipureintro; exact ⟨by omega, hw.2.1, hw.2.2⟩
@@ -98,10 +100,10 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.preallocExtend.wp_proofAu
         icases Hg with ⟨%m1, %hm1, Hm1, Hz⟩
         obtain ⟨rfl, hmm, hcz1, hg1, hpc1, hlo1, -⟩ := hm1
         wp_apply wp_trunc f fd name dqf dq d m1 o sz K P hfd hwr (hmm.trans hmaps) ho0 ho1 (by omega)
-            hsz1 hw0.2.1 (fun m' h h' => hP m' (by omega) h') $$ [Hf Ho Hfd Hm1 HK] as %err ⟨Hf, Ho, Hfd, HK, %w, %hw, Hg'⟩
+            hsz1 hw0.2.1 (fun m' h h' => hP m' (by omega) h') $$ [Hf Ho Hfd Hm1 HK] as %err ⟨Hf, Ho, Hfd, HK, #Hkt, %w, %hw, Hg'⟩
         · iframe; iframe Hinv; iexact Hts
         iapply HΦ
-        iframe Hf Ho Hfd HK
+        iframe Hf Ho Hfd HK Hkt
         iexists w
         isplitr
         · ipureintro; exact ⟨by omega, hw.2.1, hw.2.2⟩
@@ -111,7 +113,7 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.preallocExtend.wp_proofAu
       · try rw [decide_eq_false h4]
         wp_auto
         iapply HΦ
-        iframe Hf Ho Hfd HK
+        iframe Hf Ho Hfd HK Hke
         iexists w0
         isplitr
         · ipureintro; exact ⟨hw0.1, hw0.2.1, fun h => by cases h⟩

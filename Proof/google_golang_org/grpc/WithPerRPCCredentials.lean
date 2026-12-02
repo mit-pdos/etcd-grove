@@ -57,7 +57,7 @@ theorem grpc.WithPerRPCCredentials.wp_proof :
     as %ns ⟨Hns, Hncap, _⟩
   iapply HΨ $$ Hp Hns Hncap
   ipureintro
-  simp [dialOptsKeep, dialOptSets]
+  simp [dialOptsKeep, dialOptsFrom, dialOptSets]
 
 end proof
 

@@ -19,6 +19,8 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net proto
 open model replica2
 open Perennial.gryff.replica (XS stackOwn stackElems euOwn)
 
+variable [GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section
@@ -83,57 +85,47 @@ theorem list14 {α : Type _} (l : List α) (h : l.length = 14) :
   · simp at h
 
 /-- Replica id `i`'s receive cursors at its start (`idSlotRes`'), as `connectRes` holds them. -/
-theorem rxCur_split (γ : ProtoNames) (i : Fin 3) :
-    rxCurTok (GF := GF) γ 0 i 0 ∗ rxCurTok γ 1 i 0 ∗ rxCurTok γ 2 i 0 ⊢
+theorem rxCur_split (γ : ProtoNames) (i : Fin nR) :
+    ([∗list] q ∈ List.finRange nR, rxCurTok (GF := GF) γ q i 0) ⊢
       ([∗list] q ∈ peers i, rxCurTok γ q i 0) ∗ rxCurTok γ i i 0 := by
-  iintro ⟨H0, H1, H2⟩
-  obtain ⟨i, hi⟩ := i
-  rcases i with _ | _ | _ | i
-  · simp only [peers, List.finRange, List.ofFn, Fin.foldr, Fin.foldr.loop, List.filter,
-      decide_eq_true_eq]
-    isimp [BigSepL.bigSepL_cons, BigSepL.bigSepL_nil]
-    iframe
-  · simp only [peers, List.finRange, List.ofFn, Fin.foldr, Fin.foldr.loop, List.filter,
-      decide_eq_true_eq]
-    isimp [BigSepL.bigSepL_cons, BigSepL.bigSepL_nil]
-    iframe
-  · simp only [peers, List.finRange, List.ofFn, Fin.foldr, Fin.foldr.loop, List.filter,
-      decide_eq_true_eq]
-    isimp [BigSepL.bigSepL_cons, BigSepL.bigSepL_nil]
-    iframe
-  · omega
+  have hp : (List.finRange nR).Perm (i :: peers i) := by
+    have h := List.perm_cons_erase (List.mem_finRange i)
+    rw [(List.nodup_finRange nR).erase_eq_filter] at h
+    refine h.trans (List.Perm.cons _ (List.Perm.of_eq ?_))
+    unfold peers; congr 1
+  iintro H
+  ihave H := (BigSepL.bigSepL_perm hp).1 $$ H
+  icases BigSepL.bigSepL_cons.1 $$ H with ⟨Hi, Hp⟩
+  iframe
 
 /-- Replica id `i`'s prediction, from all three's. -/
-theorem predsSet_at (γ : ProtoNames) (i : Fin 3) :
+theorem predsSet_at (γ : ProtoNames) (i : Fin nR) :
     predsSet (GF := GF) γ ⊢ ∃ ws, predIdIs γ i.val ws := by
   unfold predsSet
-  iintro ⟨%w0, %w1, %w2, H0, H1, H2⟩
-  obtain ⟨i, hi⟩ := i
-  rcases i with _ | _ | _ | i
-  · iexists w0; iexact H0
-  · iexists w1; iexact H1
-  · iexists w2; iexact H2
-  · omega
+  iintro ⟨%ws, H⟩
+  iexists ws i
+  iapply preds_get (GF := GF) γ ws i $$ H
 
-/-- `PreferredPeerOrder`'s entries for replica id `id < 3` of three (N-9's list). -/
-theorem ppo_list (id : w64) (hid : uint.nat id < 3) (ps : List w32) (hlen : ps.length = 3)
-    (hv : ∀ m : Nat, m < 3 → ps[m]? = some (netN.ppoVal id (W64 3) m)) :
-    ps = [W32 ((((uint.nat id : Nat) : Int) + 1) % 3), W32 ((((uint.nat id : Nat) : Int) + 2) % 3),
-      W32 ((uint.nat id : Nat) : Int)] := by
-  rcases ps with _ | ⟨a, _ | ⟨b, _ | ⟨c, _ | ⟨d, ps⟩⟩⟩⟩ <;> simp at hlen
-  have ha := hv 0 (by decide)
-  have hb := hv 1 (by decide)
-  have hc := hv 2 (by decide)
-  simp only [List.getElem?_cons_zero, List.getElem?_cons_succ, Option.some.injEq] at ha hb hc
-  subst ha hb hc
-  have hidc : id = W64 0 ∨ id = W64 1 ∨ id = W64 2 := by
-    have h3 : id.toNat < 3 := by simpa [uint.nat, uint.Z] using hid
-    rcases h : id.toNat with _ | _ | _ | n
-    · left; apply BitVec.eq_of_toNat_eq; rw [h]; rfl
-    · right; left; apply BitVec.eq_of_toNat_eq; rw [h]; rfl
-    · right; right; apply BitVec.eq_of_toNat_eq; rw [h]; rfl
-    · omega
-  rcases hidc with rfl | rfl | rfl <;> decide
+/-- `ppoVal` on small ids, for each replica count. -/
+theorem ppoVal_small : ∀ n : Nat, n < 4 → 2 ≤ n → ∀ i : Nat, i < n → ∀ m : Nat, m < n →
+    netN.ppoVal (W64 (i : Int)) (W64 (n : Int)) m = W32 (((i : Int) + 1 + (m : Int)) % (n : Int)) := by
+  decide
+
+/-- `PreferredPeerOrder`'s entries for replica id `id < N` (N-9's list). -/
+theorem ppo_list (id : w64) (hid : uint.nat id < nR) (ps : List w32) (hlen : ps.length = nR)
+    (hv : ∀ m : Nat, m < nR → ps[m]? = some (netN.ppoVal id (W64 nR) m)) :
+    ps = replica2.ppoList ⟨uint.nat id, hid⟩ := by
+  apply List.ext_getElem?
+  intro m
+  by_cases hm : m < nR
+  · rw [hv m hm, replica2.ppoList, List.getElem?_map, List.getElem?_range hm, Option.map_some]
+    congr 1
+    have hidw : id = W64 ((uint.nat id : Nat) : Int) := by
+      apply BitVec.eq_of_toNat_eq; simp [uint.nat]
+    have e := ppoVal_small nR (by have := nR_le_three; omega) nR_two_le _ hid m hm
+    rw [← hidw] at e
+    exact e
+  · rw [List.getElem?_eq_none (by omega), List.getElem?_eq_none (by simp; omega)]
 
 theorem xs0_facts : xs0.1 = [] ∧ ∀ u, xs0.numF u = 0 := by
   refine ⟨rfl, fun u => ?_⟩

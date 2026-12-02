@@ -820,7 +820,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.validSnapshotEntries.wp_proofPinne
           (try wp_auto)
           ihave #HeX := wal.walInit_ErrCRCMismatch $$ Hw
           iunfold wal.errVar at HeX
-          icases HeX with ⟨%eX, #HeX, -, #HeXt⟩
+          icases HeX with ⟨%eX, #HeX, -, #HeXt, -⟩
           (try wp_auto)
           ihave Hall := vse_streams dec IoE eof fs fsD kD k off' c' true hkD $$ [Hleft Hk Hdec]
           · iframe

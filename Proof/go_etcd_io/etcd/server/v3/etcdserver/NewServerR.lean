@@ -377,11 +377,14 @@ theorem NewServer.wp_proofRG
       exact ⟨Hsb, Hsw.2, Hbl, HiA, Himg, Hist, Hcsm, Hct, Hpurl, Or.inl rfl⟩
     · -- the second case: the WAL's snapshot `j = σ.b` above the backend's index, its `.snap.db` saved
       icases Hrow with ⟨%j, %Hj, #Hsv, Hcf⟩
-      -- the snapshot's file: out of the directory (`snapDir_take`, the counter raised to `j + 1`), or,
-      -- the install having taken it before the stop or crash, given back by the row
+      -- the snapshot's file, sealed with the counter at `j + 1` (`storage.snapHeld`; AR-7: never opened
+      -- here, the contract's `OpenSnapshotBackend` opens it): out of the directory (`snapDir_take`, the
+      -- counter raised to `j + 1`), or, the install having taken it before the stop or crash, given back
+      -- by the row as a plain file, sealed here (`snapHeld_intro`) with the counter, already at `j + 1`
       ihave Hft : iprop(|NC={⊤}=> ∃ Ds : backend.Data,
-          backend.fileAt (snap.snapDBPath (config.snapDirOf cfg.DataDir') j) Ds ∗
-          □ srvImageM γ.authOn γ j Ds ∗ monoNatAuthOwn γt 1 (uint.nat j + 1)) $$ [Hcf Hγt Hlc1]
+          storage.snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') j) Ds
+            (monoNatAuthOwn γt 1 (uint.nat j + 1)) ∗
+          □ srvImageM γ.authOn γ j Ds) $$ [Hcf Hγt Hlc1]
       · iintro Hnc
         icases Hcf with (%Hcle' | ⟨%Hceq, %Ds, Hfa, #HimgS⟩)
         · ihave #Hsdir' : snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ)
@@ -392,20 +395,21 @@ theorem NewServer.wp_proofRG
           imod snapDir_take (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ) (snapRmM γt) j
               (monoNatAuthOwn γt 1 ct₀) (monoNatAuthOwn γt 1 (uint.nat j + 1))
               $$ Hlc1 Hsdir' Hsv Hγt Hno Hup Hnc with ⟨Hnc, %Ds, Hheld, #HimgS⟩
-          icases storage.snapHeld_restart _ _ _ $$ Hheld with ⟨Hfa, Hγt⟩
           imodintro
           iframe Hnc
           iexists Ds
-          iframe Hfa HimgS Hγt
+          iframe Hheld HimgS
         · imodintro
           iframe Hnc
           iexists Ds
-          iframe Hfa HimgS
+          iframe HimgS
+          iapply storage.snapHeld_intro
+          iframe Hfa
           rw [Hj.1, ← Hceq]
           iexact Hγt
       iapply (wp_ncfupd _ _ rfl)
       iintro Hnc
-      imod Hft $$ Hnc with ⟨Hnc, %Ds, Hfa, #HimgS, Hγt⟩
+      imod Hft $$ Hnc with ⟨Hnc, %Ds, Hfa, #HimgS⟩
       imodintro
       iframe Hnc
       -- its image certificate, at the KV names' start values (the cluster's auth mode off)
@@ -453,7 +457,7 @@ theorem NewServer.wp_proofRG
       · rw [HρRaft]; iexact HA'
       rw [HρRaft] at HpurlJ
       have Hjc : uint.nat j ≤ σ.commit := by rw [Hj.1]; exact Hwrf.2.2.1
-      ihave Hc2 := Hboot2 $$ %Hs %j %A' %Ds [] [] []
+      ihave Hc2 := Hboot2 $$ %Hs %j %A' %Ds %(monoNatAuthOwn γt 1 (uint.nat j + 1)) [] [] []
       · ipureintro
         exact ⟨Hj.2, Hj.1, Himg.1, Hwrf, by omega, Hbco, Hfnc, Hdwd, Hdisk.1, Hbwb, HpurlJ, HcvlJ,
           Hterm j Hjc⟩
@@ -466,7 +470,7 @@ theorem NewServer.wp_proofRG
       inext
       iintro %b %err Hb
       iapply HΦ
-      icases Hb with (%Herr | ⟨%Herr, Hb⟩)
+      icases Hb with (%Herr | ⟨%Herr, Hb, Hγt⟩)
       · ileft; ipureintro; exact Herr
       iright
       isplitr

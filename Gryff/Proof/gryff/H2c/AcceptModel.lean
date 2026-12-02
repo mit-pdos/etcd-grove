@@ -15,6 +15,8 @@ namespace Perennial.gryff.replica2
 
 open Perennial.gryff.model
 
+variable [GrN]
+
 /-- `handleAccept`'s state after the `crtInstance` update. -/
 def acS1 (s : RState) (m : EAcceptM) : RState :=
   if sge m.inst (s.crt m.replica) then s.setCrt m.replica (m.inst + 1) else s

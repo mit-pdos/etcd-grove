@@ -15,23 +15,20 @@ namespace Perennial.gryff.pure
 
 open model kahn proto dsverify_lab.harness
 
-theorem dstOf_eq {q : w32} {d : Fin 3} (h : dstOf q = some d) : q = rid32 d := by
+variable [GrN]
+
+theorem dstOf_eq {q : w32} {d : Fin nR} (h : dstOf q = some d) : q = rid32 d := by
   unfold dstOf at h
   split at h
   · rename_i hq
     cases h
-    simp only [nR_three_int] at hq
-    have h3 : sint.Z q = 0 ∨ sint.Z q = 1 ∨ sint.Z q = 2 := by omega
-    rcases h3 with h0 | h0 | h0
-    · have : q = 0 := BitVec.eq_of_toInt_eq (by simpa [sint.Z] using h0)
-      subst this; simp [rid32, sint.Z]
-    · have : q = 1 := BitVec.eq_of_toInt_eq (by simpa [sint.Z] using h0)
-      subst this; simp [rid32, sint.Z]
-    · have : q = 2 := BitVec.eq_of_toInt_eq (by simpa [sint.Z] using h0)
-      subst this; simp [rid32, sint.Z]
+    apply BitVec.eq_of_toInt_eq
+    have e := ridN_sint (⟨(sint.Z q).toNat, by omega⟩ : Fin nR)
+    simp only [sint.Z] at e hq
+    rw [e]; omega
   · cases h
 
-theorem sentR_sendTo {q : w32} {msg : Msg} {x : Out} (hx : sendTo q msg = some x) {j : Fin 3}
+theorem sentR_sendTo {q : w32} {msg : Msg} {x : Out} (hx : sendTo q msg = some x) {j : Fin nR}
     {m : Msg} (h : m ∈ sentR j [x]) : m = msg ∧ q = rid32 j := by
   obtain ⟨d, hd, rfl⟩ := sendTo_out hx
   rw [sentR_single] at h
@@ -39,7 +36,7 @@ theorem sentR_sendTo {q : w32} {msg : Msg} {x : Out} (hx : sendTo q msg = some x
   · rename_i hdj; subst hdj; exact ⟨List.mem_singleton.1 h, dstOf_eq hd⟩
   · cases h
 
-theorem sentR_ext (x : Ext) (j : Fin 3) : sentR j [.ext x] = [] := rfl
+theorem sentR_ext (x : Ext) (j : Fin nR) : sentR j [.ext x] = [] := rfl
 
 theorem AMap.mem_of_get? {n : Nat} {V : Type} {m : model.AMap n V} {K : BitVec n} {v : V}
     (h : m.get? K = some v) : (K, v) ∈ m := by
@@ -53,8 +50,8 @@ theorem AMap.mem_of_get? {n : Nat} {V : Type} {m : model.AMap n V} {K : BitVec n
     · exact List.mem_cons_of_mem _ (ih h)
 
 /-- The store now is at least the store at an earlier cut. -/
-theorem StepAt.cut_le {l : List Label} {c c' : Cfg gNet} {i : Fin 3} {e : Ev} {s' : RState}
-    {o : List Out} (hs : StepAt l c i e c' s' o) {g : Nat} (hg : g ≤ l.length) (q : Fin 3) :
+theorem StepAt.cut_le {l : List Label} {c c' : Cfg gNet} {i : Fin nR} {e : Ev} {s' : RState}
+    {o : List Out} (hs : StepAt l c i e c' s' o) {g : Nat} (hg : g ≤ l.length) (q : Fin nR) :
     tagLe (cutSt l g q).tag.toP (stR c q).tag.toP := by
   have e1 := cut_tag_mono hs.run q hg
   rwa [cutSt_len hs.run] at e1
@@ -79,7 +76,7 @@ theorem new_op_facts {l : List Label} {c : Cfg gNet} {onew : Op} {l' : List Labe
     · rfl
 
 /-- Client RMWs. -/
-theorem rinv_rmw {l : List Label} {c c' : Cfg gNet} {i : Fin 3} {s' : RState} {o : List Out}
+theorem rinv_rmw {l : List Label} {c c' : Cfg gNet} {i : Fin nR} {s' : RState} {o : List Out}
     {rid cid : w32} {k : w64} {d : Dep} {a b : w64}
     (hs : StepAt l c i (.rmw rid cid k d a b) c' s' o) (hW : WInv l c)
     (hi : RInv l c) : RInv (l ++ [(i, .rmw rid cid k d a b)]) c' := by
@@ -120,7 +117,7 @@ theorem rinv_rmw {l : List Label} {c c' : Cfg gNet} {i : Fin 3} {s' : RState} {o
     · cases hv
 
 /-- `Write1`s. -/
-theorem rinv_write1 {l : List Label} {c c' : Cfg gNet} {i : Fin 3} {s' : RState} {o : List Out}
+theorem rinv_write1 {l : List Label} {c c' : Cfg gNet} {i : Fin nR} {s' : RState} {o : List Out}
     {m : Write1ProxiedM} (hs : StepAt l c i (.msg (.write1 m)) c' s' o)
     (hi : RInv l c) : RInv (l ++ [(i, .msg (.write1 m))]) c' := by
   obtain ⟨hfw, hout⟩ := stepWrite1_spec hs.ok
@@ -135,7 +132,7 @@ theorem rinv_write1 {l : List Label} {c c' : Cfg gNet} {i : Fin 3} {s' : RState}
   rw [hsent j x hx]; rfl
 
 /-- `Read1`s: the reply carries the replier's store, after the overwrite with the coordinator's. -/
-theorem rinv_read1 {l : List Label} {c c' : Cfg gNet} {i : Fin 3} {s' : RState} {o : List Out}
+theorem rinv_read1 {l : List Label} {c c' : Cfg gNet} {i : Fin nR} {s' : RState} {o : List Out}
     {m : Read1ProxiedM} (hs : StepAt l c i (.msg (.read1 m)) c' s' o)
     (hi : RInv l c) : RInv (l ++ [(i, .msg (.read1 m))]) c' := by
   obtain ⟨hfr, hfw, htag, x, hx, rfl⟩ := stepRead1_spec hs.ok
@@ -159,7 +156,7 @@ theorem rinv_read1 {l : List Label} {c c' : Cfg gNet} {i : Fin 3} {s' : RState} 
 
 /-- Shrinking the ongoing requests and read records keeps a write's record facts. -/
 theorem w2st_shrink {l l' : List Label} {ow : Op} {sent : Option (Nat × model.Tag)}
-    {C : List (Fin 3 × Bool)} {s s' : RState} (hW : s'.wops.get? ow.key = s.wops.get? ow.key)
+    {C : List (Fin nR × Bool)} {s s' : RState} (hW : s'.wops.get? ow.key = s.wops.get? ow.key)
     (hO : Shrinks s.ongoingReqs s'.ongoingReqs) (hR : Shrinks s.rops s'.rops)
     (hops : ops l' = ops l) (h : W2St l ow sent C s) : W2St l' ow sent C s' := by
   intro w hw
@@ -173,7 +170,7 @@ theorem w2st_shrink {l l' : List Label} {ow : Op} {sent : Option (Nat × model.T
   | some v => rw [hR _ _ h']; rfl
 
 /-- `Read1Reply`s: a fresh record is completed and deleted. -/
-theorem rinv_read1Reply {l : List Label} {c c' : Cfg gNet} {i : Fin 3} {s' : RState}
+theorem rinv_read1Reply {l : List Label} {c c' : Cfg gNet} {i : Fin nR} {s' : RState}
     {o : List Out} {m : Read1ReplyM} (hs : StepAt l c i (.msg (.read1Reply m)) c' s' o)
     (hi : RInv l c) : RInv (l ++ [(i, .msg (.read1Reply m))]) c' := by
   have hops := ops_snoc_none (l := l) (i := i) (e := .msg (.read1Reply m)) rfl

@@ -15,6 +15,8 @@ namespace Perennial.gryff.pure.La
 
 open model kahn Perennial.gryff.pure
 
+variable [GrN]
+
 theorem nReqs_updateConflicts (s : RState) (cmds : List Cmd) (q i sq : w32) :
     (updateConflicts s cmds q i sq).nReqs = s.nReqs := (updateConflicts_fields s cmds q i sq).2.2.2.2.2
 
@@ -156,7 +158,7 @@ def isReqEv : Ev → Bool
   | .rmw .. => true
   | _ => false
 
-theorem step_nReqs {r : Fin 3} {s s' : RState} {e : Ev} {o : List Out}
+theorem step_nReqs {r : Fin nR} {s s' : RState} {e : Ev} {o : List Out}
     (h : stepR r s e = .ok (s', o)) (he : isReqEv e = false) : s'.nReqs = s.nReqs := by
   cases e with
   | read => cases he

@@ -1,0 +1,89 @@
+# quepaxa (notes/quepaxa-plain-plan.md; until 2026-12-02 the kit dsv-quepaxa, dsv-quepaxa.txt,
+# notes/dsv-quepaxa.md): dsverify-lab's QuePaxa fork (quepaxa-bump-1) with our driver
+# examples/dsverify/quepaxa/examples/quepaxanet over the net extension, examples/lib/remote and the main
+# tree's gRPC, in the part QuePaxa/ (etc/goose.py's project quepaxa): the replica's, proxy's and
+# proposer's results (QuePaxa/Proof/raxos/{Replica,Proxy,Proposer}/Results.lean), the driver's link
+# (examples/quepaxanet/Link.lean) and the top level (examples/quepaxanet/TopLevelRobustness.lean:
+# `quepaxa_robust`, every deployment, no premise but the fips140 GODEBUG condition). Its axioms (plan
+# §9): the message registrations (1-8), the main tree's gRPC and `sync.Map` trust boundary (9-17 and
+# the shared opaques), protobuf's MarshalPb/UnmarshalPb, grpc's initializer's (`grpclog.initFuncsOk`,
+# `proto.EqualStatus`), the kept library axioms (gob's and yaml.v2's initializers, `math/rand.Seed`,
+# `fmt.Println`) and go-redis's initializer under the fips140 condition (§7 Q8, rabia's decision).
+#
+# Trusted code (not axioms, so not in the baseline; goose `trusted` declarations, part of the trust
+# base as CLAUDE.md's `TrustedCode/` says): QuePaxa/TrustedCode/raxos/replica/src.lean and
+# QuePaxa/TrustedCode/raxos/proto/client.lean, the no-op models (`λ: <>, #()`) of protoc-gen-go's
+# descriptor-table initializers of QuePaxa's two `.pb.go` files (`init.0` and the
+# `file_*_proto_{rawDesc,rawDescData,msgTypes,goTypes,depIdxs}` variables' initializers). Why
+# faithful (the pattern of claim issue #32, etcd's protobuf packages, 2026-11-22): protoc-gen-go's
+# `file_X_proto_init()` builds the descriptor reflectively and registers it in `protoregistry`; it
+# panics only on a malformed descriptor or a conflicting registration, which a well-formed
+# generated file registered once does not have, and no translated code reads the registries or
+# the descriptor tables.
+#
+# The Go verified: examples/dsverify/quepaxa/ (the fork's common, configuration, proto,
+# proto/client, replica/src, and the driver examples/quepaxanet).
+#
+#   etc/tcb-report.py --collection etc/tcb-collections/quepaxa.txt            what it rests on
+#   etc/tcb-report.py --collection etc/tcb-collections/quepaxa.txt --check    against the lines below
+#   etc/tcb-report.py --collection etc/tcb-collections/quepaxa.txt --check --update
+#
+# `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
+# `axiom X`/`sorry X`: the baseline.
+roots ^QuePaxa/Proof/raxos/
+axiom Perennial.encoding.gob.wp_initialize'
+axiom Perennial.google_golang_org.grpc.grpclog.initFuncsOk
+axiom Perennial.github_com.go_redis.redis.v8.wp_initialize'
+axiom Perennial.gopkg_in.yaml_v2.wp_initialize'
+axiom Perennial.math.rand.Seed.wp_proof
+axiom Perennial.raxos.hyp.fmt.Println.wp_proof
+axiom Perennial.raxos.msg.cbEncC_ok
+axiom Perennial.raxos.msg.pbClientBatchC_reg
+axiom Perennial.raxos.msg.pbDecideRequestT_reqReg
+axiom Perennial.raxos.msg.pbDecideResponseT_repReg
+axiom Perennial.raxos.msg.pbDecisionsT_reqReg
+axiom Perennial.raxos.msg.pbEmptyT_repReg
+axiom Perennial.raxos.msg.pbProposerMessageT_reqReg
+axiom Perennial.raxos.msg.pbRecorderResponseT_repReg
+axiom grpc.ClientConn.Invoke.wp_proof
+axiom grpc.ClientConn.exitIdleMode.wp_proof
+axiom grpc.NewClient.wp_proof
+axiom grpc.Server.Serve.wp_proof
+axiom grpcConn
+axiom grpcConn_persistent
+axiom grpcProtoCodec
+axiom grpcResolverAt
+axiom grpcSrvAtLis
+axiom grpcStatsHandlerOk
+axiom grpcWrotePeer
+axiom proto.EqualStatus.wp_proof
+axiom proto.MarshalPb.wp_proof
+axiom proto.UnmarshalPb.wp_proof
+axiom sync.Map.Delete.wp_proof
+axiom sync.Map.Load.wp_proof
+axiom sync.Map.Store.wp_proof
+axiom syncMapHtm_ivt
+axiom syncMapHtm_tp
+axiom syncMapOwn_timeless
+axiom syncMap_own_zero
+opaque Perennial.raxos.msg.cbDecode
+opaque Perennial.raxos.msg.clientMI
+opaque Perennial.raxos.msg.replicaMI
+opaque credsYieldRaw
+opaque grpcCliPI
+opaque grpcConnClosedRaw
+opaque grpcConnFresh
+opaque grpcConnOptsRaw
+opaque grpcRepModelOf
+opaque grpcRepliesFit
+opaque grpcReqModelOf
+opaque grpcSrvPI
+opaque metadata.transportMDRaw
+opaque noRefusalAt
+opaque pbModelOf
+opaque peer.transportPeer
+opaque streamRepModelOf
+opaque streamReqModelOf
+opaque syncMapOwn
+opaque trace.otelSpan
+opaque v3rpc.ctxCauseOkRaw

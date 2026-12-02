@@ -17,6 +17,7 @@ public import SpecPlan.Spec.PkgInit.google_golang_org.grpc.resolver
 public import SpecPlan.Spec.PkgInit.google_golang_org.grpc.mem
 public import SpecPlan.Spec.PkgInit.net
 public import SpecPlan.Spec.PkgInit.google_golang_org.grpc.credentials
+public import SpecPlan.Spec.PkgInit.google_golang_org.grpc.credentials.insecure
 public import SpecPlan.Spec.PkgInit.google_golang_org.grpc.stats
 public import SpecPlan.Spec.PkgInit.encoding.base64
 public import Perennial.Proof.strconv.Base

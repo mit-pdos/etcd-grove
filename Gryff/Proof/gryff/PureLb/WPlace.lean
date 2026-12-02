@@ -19,6 +19,8 @@ namespace Perennial.gryff.pure
 
 open model kahn proto dsverify_lab.harness
 
+variable [GrN]
+
 /-! ## `firstFrom` -/
 
 theorem firstFrom_succ {α : Type} (a n : Nat) (f : Nat → Option α) :

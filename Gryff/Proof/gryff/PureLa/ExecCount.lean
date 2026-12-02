@@ -19,6 +19,8 @@ namespace Perennial.gryff.pure.La
 
 open model kahn Perennial.gryff.pure
 
+variable [GrN]
+
 /-- An execution step's count: one if it is an execution with a result. -/
 def dEx (e : Ev) (o : List Out) : Nat :=
   match e with
@@ -32,12 +34,12 @@ theorem filterMap_congr'' {α β : Type} {f g : α → Option β} :
     rw [List.filterMap_cons, List.filterMap_cons, h a (by simp),
       filterMap_congr'' (fun b hb => h b (by simp [hb]))]
 
-theorem outsOf_snoc_lt (r : Fin 3) (es : List Ev) (e : Ev) {j : Nat} (hj : j < es.length) :
+theorem outsOf_snoc_lt (r : Fin nR) (es : List Ev) (e : Ev) {j : Nat} (hj : j < es.length) :
     outsOf r (es ++ [e]) j = outsOf r es j := by
   unfold outsOf resOf
   rw [List.getElem?_append_left hj, List.take_append_of_le_length (Nat.le_of_lt hj)]
 
-theorem execSeq_snoc (r : Fin 3) (es : List Ev) (e : Ev) :
+theorem execSeq_snoc (r : Fin nR) (es : List Ev) (e : Ev) :
     (execSeq r (es ++ [e])).length = (execSeq r es).length +
       dEx e (match stepR r (stOf r es) e with
         | .ok (_, o) => o
@@ -76,7 +78,7 @@ theorem stepExec_inBox {s s' : RState} {q i : w32} {o : List Out}
   peel h
   all_goals (simp only [Bool.not_eq_true', Bool.not_eq_false] at *; assumption)
 
-theorem execSeq_inBox (r : Fin 3) (es : List Ev) {x : (w32 × w32) × ValTag}
+theorem execSeq_inBox (r : Fin nR) (es : List Ev) {x : (w32 × w32) × ValTag}
     (hx : x ∈ execSeq r es) : inBox x.1.1 x.1.2 = true := by
   unfold execSeq at hx
   obtain ⟨j, -, hj⟩ := List.mem_filterMap.1 hx
@@ -111,7 +113,7 @@ theorem inBox_toNat {q i : w32} (h : inBox q i = true) : q.toNat < 3 ∧ i.toNat
   unfold inBox at h
   obtain ⟨h1, h2, h3, h4⟩ := of_decide_eq_true h
   simp only [SLOTS] at h4
-  simp only [nR_three_int] at h2
+  have := nR_le_three
   have e1 : (q.toNat : Int) = sint.Z q := by
     unfold sint.Z; rw [BitVec.toInt_eq_toNat_of_msb]
     exact BitVec.msb_eq_false_iff_two_mul_lt.2 (BitVec.toInt_pos_iff.1 (by unfold sint.Z at h1; exact h1))
@@ -120,7 +122,7 @@ theorem inBox_toNat {q i : w32} (h : inBox q i = true) : q.toNat < 3 ∧ i.toNat
     exact BitVec.msb_eq_false_iff_two_mul_lt.2 (BitVec.toInt_pos_iff.1 (by unfold sint.Z at h3; exact h3))
   omega
 
-theorem execSeq_len (r : Fin 3) (es : List Ev) (hn : ((execSeq r es).map Prod.fst).Nodup) :
+theorem execSeq_len (r : Fin nR) (es : List Ev) (hn : ((execSeq r es).map Prod.fst).Nodup) :
     (execSeq r es).length ≤ 3 * 2 ^ 21 := by
   have hb : ∀ x ∈ (execSeq r es).map Prod.fst, inBox x.1 x.2 = true := by
     intro x hx
