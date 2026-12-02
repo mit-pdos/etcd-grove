@@ -2,7 +2,7 @@
 
 Reviewed: `notes/epaxos-optimized-quorum-plan.md` l. 863-970 (worktree `epaxos-star-m2b`),
 `nonissues/gryff-epaxos-thrifty-five-replicas-base-unrecoverable.md`. Sources read first: Gryff NSDI'20
-with appendix (fetched to `h132/gryff/paper.pdf`, text `p.txt`): §4.3 (Alg. 3/4), App. B.2 (Alg. 5/6),
+with appendix (https://www.usenix.org/system/files/nsdi20-paper-burke.pdf): §4.3 (Alg. 3/4), App. B.2 (Alg. 5/6),
 B.3 Lemma B.11, B.4; EPaxos TR §6.1-6.2, Theorem 7; EPaxos* Fig. 5 l. 50-80, Fig. 7 (l. 57t), Inv. 7.
 
 **Verdict: SOUND WITH CAVEATS.** The impossibility at (n, f, e) = (5, 2, 2) is correct, and so is the
