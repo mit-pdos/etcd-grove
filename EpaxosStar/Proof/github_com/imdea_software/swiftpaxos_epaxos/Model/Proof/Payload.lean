@@ -1024,7 +1024,7 @@ theorem payInv_step {S S' : Sys C} (hN : NamesInv S) (hB : BallotInv S) (hI0 : I
   have hmo0 : ∀ x c s d, OwnInit S x c s d → OwnInit S' x c s d :=
     ownInit_mono (fun a h => hG.evs.subset h)
   cases hs with
-  | propose i alive props hi _ =>
+  | propose i alive props hi _ _ =>
     refine hI.apply i (hPropose_y ((hI.st i).mono hmo (fun _ h => h)) alive props ?_)
     intro x b c s d v ho
     obtain ⟨hx, hb⟩ := hPropose_pa (S.rs i) alive props x b c s d v ho

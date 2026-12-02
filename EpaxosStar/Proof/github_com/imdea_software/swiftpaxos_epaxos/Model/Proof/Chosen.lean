@@ -72,7 +72,7 @@ theorem vb_step {S S' : Sys C} (hR : Reachable S) (hI : VB S) (hs : Step S S') :
       ∀ o ∈ p.2, ∀ e, RepOut o e → e.vballot ≤ e.ballot :=
     fun hk o ho e he => vb_new (hBl.st _) ((hk.2 o ho).2.2 e he)
   cases hs with
-  | propose i alive props hi _ =>
+  | propose i alive props hi _ _ =>
     refine vb_apply hI rfl rfl i _ _
       (of_qkp (hPropose_qk (hRk.st i) alive props (hN.low i _) (fun n hn => ?_)))
     rw [hN.id i] at hn ⊢
@@ -739,7 +739,7 @@ theorem ch_step {S S' : Sys C} (hR : Reachable S) (hI : AChosen S) (hc : chosenS
     fun x b v h => Ch.mono (hI x b v h) lift
   have hZ : ∀ j, CSt (Ch S') (S.rs j) := cst_pre hR hI lift
   cases hs with
-  | propose i alive props _ _ => exact ch_apply hI rfl rfl i _ _ (hPropose_c _ alive props)
+  | propose i alive props _ _ _ => exact ch_apply hI rfl rfl i _ _ (hPropose_c _ alive props)
   | deliver fr to alive m rest _ hnet =>
     have hhead : m ∈ S.net fr to := by rw [hnet]; exact List.mem_cons_self ..
     have hmem : (fr, to, m) ∈ S.sent := (ballotInv_reachable S hR).net fr to m hhead

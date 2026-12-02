@@ -302,7 +302,7 @@ theorem step_evs {S S' : Sys C} (hR : Reachable S) (hD : DepsInv S) (hs : Step S
       PAOK (S.rs i) os ∧ PAOne os := by
   have hN := namesInv_reachable S hR
   cases hs with
-  | propose i alive props _ _ =>
+  | propose i alive props _ _ _ =>
     exact Or.inr ⟨i, _, fun p e h => mem_apply_evs.mp h, hPropose_paok (S.rs i) alive props⟩
   | deliver fr to alive m rest _ hnet =>
     have hmem : (fr, to, m) ∈ S.sent :=

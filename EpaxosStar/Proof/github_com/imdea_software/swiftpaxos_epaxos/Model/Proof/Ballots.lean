@@ -252,7 +252,7 @@ theorem ballotInv_init (t : Bool) : BallotInv (Sys.init (C := C) t) :=
 
 theorem ballotInv_step {S S' : Sys C} (hI : BallotInv S) (hs : Step S S') : BallotInv S' := by
   cases hs with
-  | propose i alive props _ _ =>
+  | propose i alive props _ _ _ =>
     have ho := hPropose_obl (S.rs i) alive props
     refine hI.apply i _ _ (fun x r lb hr hl => ?_) (fun o hoo => ?_)
     · rcases ho.1 x r lb hr hl with h | h

@@ -637,7 +637,7 @@ theorem SRInv.apply {S : Sys C} (hI : SRInv S) (i : Nat) {p : RState C × List (
 theorem srInv_step {S S' : Sys C} (hB : BallotInv S) (hR : RepInv S) (hV : VInv S) (hI : SRInv S)
     (hs : Step S S') : SRInv S' := by
   cases hs with
-  | propose i alive props hi _ =>
+  | propose i alive props hi _ _ =>
     exact hI.apply i ((hPropose_sd (S.rs i) alive props).toSRK _)
   | deliver fr to alive m rest _ hnet =>
     have hmem : (fr, to, m) ∈ S.sent := hB.net fr to m (by rw [hnet]; exact List.mem_cons_self ..)

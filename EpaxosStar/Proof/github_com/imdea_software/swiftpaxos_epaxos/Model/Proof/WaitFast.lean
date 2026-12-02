@@ -78,7 +78,7 @@ theorem ownRep_step {S S' : Sys C} (hR : Reachable S) (hI : OwnRep S) (hs : Step
     OwnRep S' := by
   have hN := namesInv_reachable S hR
   cases hs with
-  | propose i alive props _ _ =>
+  | propose i alive props _ _ _ =>
     intro x b c s d v h
     rcases mem_apply_evs.mp h with h | ⟨-, ho⟩
     · exact hI x b c s d v h

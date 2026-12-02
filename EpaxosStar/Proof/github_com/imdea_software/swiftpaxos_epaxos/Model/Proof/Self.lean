@@ -582,7 +582,7 @@ theorem SelfInv.of_rs {S S' : Sys C} (hI : SelfInv S)
 theorem selfInv_step {S S' : Sys C} (hN : NamesInv S) (hB : BallotInv S) (hI : SelfInv S)
     (hs : Step S S') : SelfInv S' := by
   cases hs with
-  | propose i alive props hi _ =>
+  | propose i alive props hi _ _ =>
     exact hI.apply i hi (hN.id i) _ _ ((Mono.refl _).hPropose alive props)
       (hPropose_so (hI.st i hi) alive props)
   | deliver fr to alive m rest hto hnet =>

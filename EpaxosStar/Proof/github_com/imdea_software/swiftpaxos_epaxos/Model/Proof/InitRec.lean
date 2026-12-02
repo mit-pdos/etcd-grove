@@ -584,7 +584,7 @@ theorem aInit_step {S S' : Sys C} (hR : Reachable S) (hB : BallotInv S) (hRp : R
   have hmo : ∀ x c s d, OwnInit S x c s d → OwnInit S' x c s d :=
     ownInit_mono (fun a h => hG.evs.subset h)
   cases hs with
-  | propose i alive props hi _ =>
+  | propose i alive props hi _ _ =>
     exact hA.apply i (hPropose_a ((hA i).mono (fun e he => mem_apply_evs.mpr (Or.inl he))) alive
       props (fun e ho => mem_apply_evs.mpr (Or.inr ⟨rfl, ho⟩)))
   | deliver fr to alive m rest _ hnet =>

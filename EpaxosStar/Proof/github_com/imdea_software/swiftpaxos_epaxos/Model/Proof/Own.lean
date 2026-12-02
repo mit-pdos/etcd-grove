@@ -740,7 +740,7 @@ theorem OwnInv.of_rs {S S' : Sys C} (hI : OwnInv S)
 theorem ownInv_step {S S' : Sys C} (hN : NamesInv S) (hI : OwnInv S) (hs : Step S S') :
     OwnInv S' := by
   cases hs with
-  | propose i alive props hi _ =>
+  | propose i alive props hi _ _ =>
     exact hI.apply i (hN.id i) (hPropose_ok (hI.st i) alive props (by rw [hN.id i]; exact hi))
   | deliver fr to alive m rest _ hnet =>
     have hI' : OwnInv { S with net := upd S.net fr (upd (S.net fr) to rest) } :=

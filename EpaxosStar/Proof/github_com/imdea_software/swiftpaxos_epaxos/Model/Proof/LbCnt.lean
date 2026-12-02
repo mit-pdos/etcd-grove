@@ -713,7 +713,7 @@ theorem accCnt_step {S S' : Sys C} (hR : Reachable S) (hI : AccCnt S) (hs : Step
   have hB := ballotInv_reachable S hR
   have hfl : ∀ l, One.Fl (S.rs l) := fun l => (hO.st l).1
   cases hs with
-  | propose i alive props _ _ =>
+  | propose i alive props _ _ _ =>
     exact hI.apply rfl rfl (fun _ _ => List.Sublist.refl _) i _ _
       (keepK hI rfl (fun _ _ => List.Sublist.refl _) i _ _ (hPropose_ak (S.rs i) alive props))
   | deliver fr to alive m rest _ hnet =>

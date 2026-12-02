@@ -725,7 +725,7 @@ theorem cmInv_step {S S' : Sys C} (hR : Reachable S) (hI : CmInv S) (hs : Step S
   have hO := oneInv_reachable S hR
   have hfl : ∀ l, Fl (S.rs l) := fun l => (hO.st l).1
   cases hs with
-  | propose i alive props hi _ =>
+  | propose i alive props hi _ _ =>
     have hfresh : (S.rs i).inst ⟨(S.rs i).id, ((S.rs i).crtInstance (S.rs i).id + 1).toNat⟩ =
         none := by
       rw [hN.id i]

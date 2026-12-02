@@ -675,7 +675,7 @@ theorem accInv_step {S S' : Sys C} (hR : Reachable S) (hI : AccInv S) (hs : Step
   have hO := oneInv_reachable S hR
   have hfl : ∀ l, One.Fl (S.rs l) := fun l => (hO.st l).1
   cases hs with
-  | propose i alive props _ _ =>
+  | propose i alive props _ _ _ =>
     exact hI.apply i _ _ (hPropose_ak (S.rs i) alive props)
   | deliver fr to alive m rest _ _ =>
     have hI1 : AccInv ({ S with net := upd S.net fr (upd (S.net fr) to rest) } : Sys C) := hI

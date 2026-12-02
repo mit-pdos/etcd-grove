@@ -94,7 +94,7 @@ theorem NetSub.apply {S S1 : Sys C} (hI : NetSub S) (hsent : S1.sent = S.sent)
 
 theorem netSub_step {S S' : Sys C} (hI : NetSub S) (hs : Step S S') : NetSub S' := by
   cases hs with
-  | propose i alive props _ _ => exact hI.apply rfl (fun _ _ => List.Sublist.refl _) i _ _
+  | propose i alive props _ _ _ => exact hI.apply rfl (fun _ _ => List.Sublist.refl _) i _ _
   | deliver fr to alive m rest _ hnet =>
     exact NetSub.apply (S1 := { S with net := upd S.net fr (upd (S.net fr) to rest) }) hI rfl
       (LbPA.net_shrink_sub S fr to m rest hnet) to _ _
@@ -141,7 +141,7 @@ theorem PeerInv.apply {S S1 : Sys C} (hI : PeerInv S) (hrs : S1.rs = S.rs) (i : 
 
 theorem peerInv_step {S S' : Sys C} (hI : PeerInv S) (hs : Step S S') : PeerInv S' := by
   cases hs with
-  | propose i alive props _ _ => exact hI.apply rfl i _ _ ((Mono.refl _).hPropose alive props)
+  | propose i alive props _ _ _ => exact hI.apply rfl i _ _ ((Mono.refl _).hPropose alive props)
   | deliver fr to alive m rest _ _ =>
     exact PeerInv.apply (S1 := { S with net := upd S.net fr (upd (S.net fr) to rest) }) hI rfl to _ _
       ((Mono.refl _).hMsg alive m)
@@ -1043,7 +1043,7 @@ theorem accOnce_step {S S' : Sys C} (hR : Reachable S) (hI : AccOnce S) (hs : St
   have hB := balInv_reachable S hR
   have hpeer := peerInv_reachable S hR
   cases hs with
-  | propose i alive props hi _ =>
+  | propose i alive props hi _ _ =>
     have hfresh : (S.rs i).inst ⟨(S.rs i).id, ((S.rs i).crtInstance (S.rs i).id + 1).toNat⟩ =
         none := by
       rw [hN.id i]
@@ -1085,7 +1085,7 @@ theorem aokTok_step {S S' : Sys C} (hR : Reachable S) (hI : AokTok S) (hs : Step
   have hB := ballotInv_reachable S hR
   have hSf := selfInv_reachable S hR
   cases hs with
-  | propose i alive props _ _ =>
+  | propose i alive props _ _ _ =>
     exact hI.apply rfl (fun _ _ => List.Sublist.refl _) i _ _
       (fun o ho => (hPropose_q _ alive props o ho).aok)
   | deliver fr to alive m rest _ hnet =>

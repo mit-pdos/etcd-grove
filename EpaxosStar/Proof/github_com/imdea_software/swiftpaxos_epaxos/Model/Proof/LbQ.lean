@@ -40,7 +40,7 @@ theorem LowInv.apply {S S1 : Sys C} (hI : LowInv S) (hevs : S1.evs = S.evs)
 
 theorem lowInv_step {S S' : Sys C} (hI : LowInv S) (hs : Step S S') : LowInv S' := by
   cases hs with
-  | propose i alive props hi _ => exact hI.apply rfl rfl i hi _ _
+  | propose i alive props hi _ _ => exact hI.apply rfl rfl i hi _ _
   | deliver fr to alive m rest hto _ =>
     exact LowInv.apply (S1 := { S with net := upd S.net fr (upd (S.net fr) to rest) }) hI rfl rfl
       to hto _ _

@@ -468,7 +468,7 @@ theorem fast_new {S : Sys C} (hR : Reachable S) {fr to : Nat} {a : PreAcceptRepl
 theorem fqInv_step {S S' : Sys C} (hR : Reachable S) (hI : FQInv S) (hs : Step S S') :
     FQInv S' := by
   cases hs with
-  | propose i alive props _ _ => exact hI.apply_nf rfl i _ _ (hPropose_nf (S.rs i) alive props)
+  | propose i alive props _ _ _ => exact hI.apply_nf rfl i _ _ (hPropose_nf (S.rs i) alive props)
   | deliver fr to alive m rest _ hnet =>
     have hhead : m ∈ S.net fr to := by rw [hnet]; exact List.mem_cons_self ..
     refine hI.apply (T := ({ S with net := upd S.net fr (upd (S.net fr) to rest) } : Sys C)) rfl to

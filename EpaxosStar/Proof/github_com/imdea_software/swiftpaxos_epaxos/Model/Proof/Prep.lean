@@ -952,7 +952,7 @@ theorem prepInv_step {S S' : Sys C} (hB : BalInv S) (hN : BallotInv S) (hI : Pre
   have hheld : ∀ i to m y b, (i, to, m) ∈ S.sent → Msg.accX m = some (y, b) →
       heldAt (S.rs i) y b := fun i to m y b h hm => hB.msg i to m y b h (accX_bal hm)
   cases hs with
-  | propose i alive props hi _ =>
+  | propose i alive props hi _ _ =>
     have hk := hPropose_pk (S.rs i) alive props
     exact hI.apply i (hheld i) (fun to m h => hN.net i to m h) _ _ hk.1.fresh
       (fun o ho => (hk.2 o ho).1) [] _ rfl (fun _ h => by cases h) (fun _ h => by cases h)

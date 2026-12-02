@@ -417,7 +417,7 @@ theorem ISInv.apply {S : Sys C} (hI : ISInv S) (i : Nat) {σ : RState C} (h : IS
 
 theorem isInv_step {S S' : Sys C} (hI : ISInv S) (hs : Step S S') : ISInv S' := by
   cases hs with
-  | propose i alive props _ _ => exact hI.apply i ((hI i).hPropose alive props) _
+  | propose i alive props _ _ _ => exact hI.apply i ((hI i).hPropose alive props) _
   | deliver fr to alive m rest _ _ =>
     have hI0 : ISInv ({ S with net := upd S.net fr (upd (S.net fr) to rest) } : Sys C) := hI
     exact hI0.apply to ((hI to).hMsg alive m) _
@@ -604,7 +604,7 @@ theorem CrtInv.apply {S : Sys C} (hI : CrtInv S) (i : Nat) {p : RState C × List
 theorem crtInv_step {S S' : Sys C} (hR : Reachable S) (hI : CrtInv S) (hs : Step S S') :
     CrtInv S' := by
   cases hs with
-  | propose i alive props _ _ =>
+  | propose i alive props _ _ _ =>
     have hN := namesInv_reachable S hR
     exact hI.apply i (hPropose_rc (S.rs i) alive props (by rw [hN.id i]; exact hN.low i i))
   | deliver fr to alive m rest _ _ =>
@@ -990,7 +990,7 @@ theorem VFP.apply [LawfulEpCmd C] {S T : Sys C}
 theorem vfp_step [LawfulEpCmd C] {S S' : Sys C}
     (hR : Reachable S) (hI : VFP S) (hs : Step S S') : VFP S' := by
   cases hs with
-  | propose i alive props _ _ =>
+  | propose i alive props _ _ _ =>
     exact VFP.apply hR hI rfl i _ _ (Or.inl (hPropose_nv (S.rs i) alive props))
   | deliver fr to alive m rest _ _ =>
     refine VFP.apply hR hI (T := { S with net := upd S.net fr (upd (S.net fr) to rest) }) rfl

@@ -763,7 +763,7 @@ theorem org_step [LawfulEpCmd C] {S S' : Sys C} (hR : Reachable S) (hI : decided
   have hn : NopP (Org S') := org_nop S'
   have hZ : ∀ j, ZSt (Org S') (S.rs j) := zst_pre hR hI lift
   cases hs with
-  | propose i alive props _ _ => exact org_apply hI rfl rfl i _ _ (hPropose_z _ alive props)
+  | propose i alive props _ _ _ => exact org_apply hI rfl rfl i _ _ (hPropose_z _ alive props)
   | deliver fr to alive m rest _ hnet =>
     have hhead : m ∈ S.net fr to := by rw [hnet]; exact List.mem_cons_self ..
     have hmem : (fr, to, m) ∈ S.sent := (ballotInv_reachable S hR).net fr to m hhead

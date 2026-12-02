@@ -1121,7 +1121,7 @@ theorem oneInv_step {S S' : Sys C} (hR : Reachable S) (hI : OneInv S) (hs : Step
       ownB i lb.lastTriedBallot :=
     fun i x r lb hr hl => by have := (hO.st i x r lb hr hl).1; rw [hN.id i] at this; exact this
   cases hs with
-  | propose i alive props hi _ =>
+  | propose i alive props hi _ _ =>
     have hfresh : (S.rs i).inst ⟨(S.rs i).id, ((S.rs i).crtInstance (S.rs i).id + 1).toNat⟩ =
         none := by
       rw [hN.id i]

@@ -1025,7 +1025,7 @@ theorem BalInv.of_rs {S S' : Sys C} (hI : BalInv S) (hrs : ∀ j, (S'.rs j).inst
 theorem balInv_step {S S' : Sys C} (hN : NamesInv S) (hB : BallotInv S) (hI : BalInv S)
     (hs : Step S S') : BalInv S' := by
   cases hs with
-  | propose i alive props hi _ =>
+  | propose i alive props hi _ _ =>
     refine hI.apply i (hPropose_bk (hI.st i) alive props (hN.low i _) (fun n hn => ?_))
     rw [hN.id i] at hn ⊢
     cases hh : (S.rs i).inst ⟨i, n⟩ with

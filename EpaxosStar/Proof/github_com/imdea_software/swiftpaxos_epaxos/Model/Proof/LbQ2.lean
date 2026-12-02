@@ -920,7 +920,7 @@ theorem qInv_step {S S' : Sys C} (hR : Reachable S) (hI : QInv S) (hs : Step S S
   have hfl : ∀ l, One.Fl (S.rs l) := fun l => (hO.st l).1
   have hRep := repInv_reachable S hR
   cases hs with
-  | propose i alive props _ _ =>
+  | propose i alive props _ _ _ =>
     exact hI.apply rfl rfl rfl i _ _ (fun h => hPropose_q h alive props)
   | deliver fr to alive m rest hto hnet =>
     have hmem : (fr, to, m) ∈ S.sent :=
