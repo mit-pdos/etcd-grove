@@ -407,4 +407,172 @@ theorem hCommit_keep (τ : RState C) (alive : Nat → Bool) (m : Accept C) :
       exact KeepProv.pre (by outs_triv) (KeepProv.seq ((committedHere_keep _ m.x).of
         ((h0.setInst_lb h2 _ (by rfl)).updateConflicts _ _ _)) (checkWaiting_keep _ alive))
 
+/-- Split an output obligation over `++` and `::` into its pieces. -/
+macro "outs_split" : tactic => `(tactic| (
+  simp only [List.forall_mem_append, List.forall_mem_cons, List.forall_mem_nil, and_true]
+  repeat' apply And.intro
+  all_goals (try (intro _ h; simp only [List.not_mem_nil] at h))))
+
+theorem hAcceptReply_keep (τ : RState C) (alive : Nat → Bool) (m : AcceptReply) :
+    KeepProv τ (hAcceptReply τ alive m) := by
+  unfold hAcceptReply
+  split
+  · exact KeepProv.nil (LbKeep.refl _)
+  · rename_i r hr
+    split
+    · exact KeepProv.nil (LbKeep.refl _)
+    · rename_i lb hlb
+      have hr' : (τ.bumpRecv m.ballot).inst m.x = some r := by simp [hr]
+      have h0 := (LbKeep.refl τ).bumpRecv m.ballot
+      dsimp only
+      split
+      · exact KeepProv.nil h0
+      split
+      · exact KeepProv.nil h0
+      split
+      · exact KeepProv.nil h0
+      split
+      · have hS : LbKeep τ ((τ.bumpRecv m.ballot).setInst m.x
+            { r with lb := some { lb with acceptOKs := lb.acceptOKs + 1, status := stCOMMITTED },
+                     status := stCOMMITTED }) :=
+          h0.setInst_same hr' _ (fun lb' h' => ⟨lb, hlb, by lb_tac h'⟩)
+        have hc := (committedHere_keep _ m.x).of hS
+        have hw := (checkWaiting_keep _ alive).of hc.1
+        refine ⟨hw.1, ?_⟩
+        outs_split
+        · trivial
+        · exact hc.2
+        · exact accProv_bcastCommitOf
+        · exact hw.2
+      · exact ⟨h0.setInst_same hr' _ (fun lb' h' => ⟨lb, hlb, by lb_tac h'⟩), by outs_split⟩
+
+theorem hPreAcceptReply_keep (τ : RState C) (alive : Nat → Bool) (m : PreAcceptReply) :
+    KeepProv τ (hPreAcceptReply τ alive m) := by
+  unfold hPreAcceptReply
+  split
+  · exact KeepProv.nil (LbKeep.refl _)
+  · rename_i r hr
+    split
+    · exact KeepProv.nil (LbKeep.refl _)
+    · rename_i lb hlb
+      have hr' : (τ.bumpRecv m.ballot).inst m.x = some r := by simp [hr]
+      have h0 := (LbKeep.refl τ).bumpRecv m.ballot
+      have hat : lbAt τ m.x lb.lastTriedBallot := ⟨r, lb, hr, hlb, rfl⟩
+      dsimp only
+      split
+      · exact KeepProv.nil h0
+      split
+      · exact KeepProv.nil h0
+      split
+      · exact KeepProv.nil h0
+      split
+      · exact KeepProv.nil h0
+      split
+      · exact KeepProv.nil h0
+      split
+      · refine ⟨?_, ?_⟩
+        · exact ((checkWaiting_keep _ alive).of ((committedHere_keep _ m.x).of
+            (h0.setInst_same hr' _ (fun lb' h' => ⟨lb, hlb, by lb_tac h'⟩))).1).1
+        · outs_split
+          · trivial
+          · trivial
+          · exact ((committedHere_keep _ m.x).of
+              (h0.setInst_same hr' _ (fun lb' h' => ⟨lb, hlb, by lb_tac h'⟩))).2
+          · exact fun o ho => ((committedHere_keep _ m.x).of
+              (h0.setInst_same hr' _ (fun lb' h' => ⟨lb, hlb, by lb_tac h'⟩))).1.accProv
+              ((checkWaiting_keep _ alive).2 o ho)
+          · exact accProv_bcastCommitOf
+      split
+      · refine ⟨h0.setInst_same hr' _ (fun lb' h' => ⟨lb, hlb, by lb_tac h'⟩), ?_⟩
+        outs_split
+        · exact hat
+        · exact accProv_bcastAcceptOf hat
+      · exact ⟨h0.setInst_same hr' _ (fun lb' h' => ⟨lb, hlb, by lb_tac h'⟩), by outs_split⟩
+
+theorem accProv_waitings {σ : RState C} (l : List Nat) (x : InstId) (k : Int) :
+    ∀ o ∈ l.map (fun q => Out.send q (.waiting ⟨x, k⟩)), AccProv σ o := by
+  intro o ho; simp only [List.mem_map] at ho; obtain ⟨q, _, rfl⟩ := ho; trivial
+
+/-- `hValidateOK`'s bookkeeping writes keep the ballot of the live recovery. -/
+theorem hValidateOK_keep (τ : RState C) (alive : Nat → Bool) (m : ValidateOK) :
+    KeepProv τ (hValidateOK τ alive m) := by
+  unfold hValidateOK
+  dsimp only
+  have h0 := (LbKeep.refl τ).bumpRecv m.ballot
+  rcases hr : recoveryLB (τ.bumpRecv m.ballot) m.x m.ballot with ⟨τ2, _ | lb⟩
+  · exact KeepProv.nil (h0.trans (recoveryLB_keep_of hr))
+  · obtain ⟨he, r, hrr, hlb, -, -, -⟩ := recoveryLB_some hr
+    subst he
+    dsimp only
+    have hm := h0.modLb m.x (fun _ => { lb with validateOKs := lb.validateOKs ++ [m.acceptorId], inv := m.inv.foldl addInvalidating lb.inv }) (fun r' lb' h1 h2 => by
+      rw [hrr] at h1; cases h1; rw [hlb] at h2; cases h2; rfl)
+    split
+    · exact KeepProv.nil h0
+    split
+    · exact KeepProv.nil h0
+    split
+    · exact KeepProv.nil hm
+    have hm2 := modLb_flags_keep hm m.x (fun lb => { lb with validating := false }) (fun _ => rfl)
+    split
+    · exact (recoveryAccept_keep _ _ _ _ _ _ _).of hm2
+    split
+    · exact (recoveryAccept_keep _ _ _ _ _ _ _).of hm2
+    have hm3 := modLb_flags_keep hm2 m.x (fun lb => { lb with waiting := true }) (fun _ => rfl)
+    rw [List.append_assoc]
+    refine KeepProv.pre ?_ (KeepProv.pre (accProv_waitings _ _ _)
+      ((checkWaiting_keep _ alive).of ((waitingK_keep hm3 m.x _).waitingRecoveries _)))
+    outs_split
+    trivial
+
+theorem recoverFromQuorum_keep (τ : RState C) (alive : Nat → Bool) (x : InstId) :
+    KeepProv τ (recoverFromQuorum τ alive x) := by
+  unfold recoverFromQuorum
+  split
+  · exact KeepProv.nil (LbKeep.refl _)
+  · rename_i lb hlb
+    dsimp only
+    split
+    · exact recoveryCommit_keep ..
+    split
+    · exact recoveryAccept_keep ..
+    split
+    · exact recoveryAccept_keep ..
+    split
+    · exact recoveryAccept_keep ..
+    split
+    · exact recoveryAccept_keep ..
+    rw [List.append_assoc]
+    refine KeepProv.pre (fun o ho => ?_) (KeepProv.pre ?_ ?_)
+    · exact ((LbKeep.refl τ).modLb x _ (fun r' lb' h1 h2 => by
+        simp only [h1, Option.bind_some, h2] at hlb; cases hlb; rfl)).accProv
+        ((validateHere_keep _ _ _ _ _ _).2 o ho)
+    · intro o ho; simp only [List.mem_map] at ho; obtain ⟨q, _, rfl⟩ := ho; trivial
+    · exact (hValidateOK_keep _ alive _).of (((LbKeep.refl τ).modLb x _ (fun r' lb' h1 h2 => by
+        simp only [h1, Option.bind_some, h2] at hlb; cases hlb; rfl)).trans
+        (validateHere_keep _ _ _ _ _ _).1)
+
+theorem hPrepareReply_keep (τ : RState C) (alive : Nat → Bool) (m : PrepareReply C) :
+    KeepProv τ (hPrepareReply τ alive m) := by
+  unfold hPrepareReply
+  dsimp only
+  have h0 := (LbKeep.refl τ).bumpRecv m.ballot
+  rcases hr : recoveryLB (τ.bumpRecv m.ballot) m.x m.ballot with ⟨τ2, _ | lb⟩
+  · exact KeepProv.nil (h0.trans (recoveryLB_keep_of hr))
+  · obtain ⟨he, r, hrr, hlb, -, -, -⟩ := recoveryLB_some hr
+    subst he
+    dsimp only
+    have hm := h0.modLb m.x (fun _ => { lb with prepareReplies := lb.prepareReplies ++ [m] })
+      (fun r' lb' h1 h2 => by rw [hrr] at h1; cases h1; rw [hlb] at h2; cases h2; rfl)
+    split
+    · exact KeepProv.nil h0
+    split
+    · exact KeepProv.nil h0
+    split
+    · exact (checkWaiting_keep _ alive).of hm
+    split
+    · exact KeepProv.nil hm
+    have hm2 := modLb_flags_keep hm m.x
+      (fun lb => { lb with preparing := false, qSize := lb.prepareReplies.length }) (fun _ => rfl)
+    exact KeepProv.seq ((recoverFromQuorum_keep _ alive m.x).of hm2) (checkWaiting_keep _ alive)
+
 end Perennial.github_com.imdea_software.swiftpaxos_epaxos.model
