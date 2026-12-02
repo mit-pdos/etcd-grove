@@ -33,7 +33,7 @@ theorem step_pv {S S' : Sys C} (hR : Reachable S) (hs : Step S S') :
   have hN := namesInv_reachable S hR
   have hD := depsInv_reachable S hR
   cases hs with
-  | propose i alive props _ _ =>
+  | propose i alive props _ _ _ =>
     exact Or.inr ⟨i, _, by rw [Sys.apply_evs], (hPropose_paok (S.rs i) alive props).1,
       (hPropose_paok (S.rs i) alive props).2, Or.inl (hPropose_nv (S.rs i) alive props)⟩
   | deliver fr to alive m rest _ hnet =>
