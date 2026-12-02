@@ -133,7 +133,7 @@ theorem raft.tickElection.wp_proof
     · isplitl [Hmsg]
       · rw [show tickMsg MsgHup id = { (zero_val MessageM) with Type' := W32 0, From' := id } from rfl]
         iapply msgIn_toC (show movesB (W32 0) = false by decide) _ _ _ $$ Hmsg
-      repeat (isplitr; · first | iempintro | (ipureintro; simp) | (ipureintro; msg_ne))
+      repeat (isplitr; · first | itrivial | (ipureintro; simp) | (ipureintro; msg_ne))
       imodintro
       iintro %ty %Hty
       rw [show mtypeOf (tickMsg MsgHup id).Type' = none from rfl] at Hty

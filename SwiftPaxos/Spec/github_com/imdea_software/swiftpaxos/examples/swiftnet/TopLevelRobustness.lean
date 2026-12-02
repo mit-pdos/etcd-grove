@@ -67,14 +67,19 @@ clients' own panics are excluded too.
 **The bounds** are the proof's. Steps: remote's clock (`remoteStepBound`). Threads: net/rpc's server
 and net/http's first initialization (`rpcThreadBound`, above).
 
-**Premises**: none. The deployment is checked by the programs (above); the configuration is chosen
-by the orchestrator and checked by each machine on receipt. `Robust` itself requires every machine
+**Premise**: one, on the machines' initial state: every machine's process is launched with GODEBUG's
+`fips140` setting unset or `off` (`crypto.fips140.godebugFips140`, the setting in effect, is `""` or
+`"off"`). Go reads the setting once, in `crypto/internal/fips140`'s initializer (which every machine
+runs: google/uuid imports `crypto/rand`); any other value panics there (an unknown one, or, in this
+`purego` build, `on`, `only` and `debug`) or turns on FIPS 140-3 mode, which the models do not
+describe. Otherwise none: the deployment is checked by the programs (above); the configuration is
+chosen by the orchestrator and checked by each machine on receipt. `Robust` itself requires every machine
 to be a fresh Go process and the machines and the network to start in their extensions' initial
 states (no listener, no connection). The class is the translation's package assumption
 (`swiftnet.Assumptions`); the extensions are the net extension, closed world (only the deployment's
 machines use the network), SHA-256 with its no-collision filter, and reflect (`netShaExts`). Trusted
-besides: the Goose translation of the fork and the driver, gods' model (`models/gods`), google/uuid's
-model (`models/uuid`), the net/rpc and net/http models with the codec generated from
+besides: the Goose translation of the fork and the driver (and of google/uuid v1.3.1), gods' model
+(`models/gods`), the net/rpc and net/http models with the codec generated from
 `examples/swiftnet/rpc.toml` (`models/net/rpc/rpcgen.py`); the axioms the proof rests on are listed in
 `etc/tcb-collections/swiftpaxos.txt` (encoding/gob's eight, os/signal's `Notify` with the
 environment claim that nobody sends SIGUSR1 to the deployment's processes, Net's interim net/http and
@@ -90,6 +95,7 @@ public import SwiftPaxos.GeneratedProof.github_com.imdea_software.swiftpaxos.exa
 public import GooseLang.Ext.Net.ShaExts
 public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.Bounds
 public import Robustness.Statement
+public import Perennial.TrustedCode.crypto.fips140
 
 @[expose] public section
 noncomputable section
@@ -184,6 +190,7 @@ def swiftpaxos_robust.spec : Prop :=
   ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [swiftnet_sem : github_com.imdea_software.swiftpaxos.examples.swiftnet.Assumptions]
     (d : swiftpaxos_dist.Deployment) (σ : Nat → state) (g : GlobalState),
+    (crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off") →
     Robustness.Robust [] (swiftpaxos_dist.machines d σ) g rpcThreadBound remoteStepBound
 
 end github_com.imdea_software.swiftpaxos.examples.swiftnet

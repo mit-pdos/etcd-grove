@@ -611,7 +611,7 @@ theorem wp_awaitConf (wp_Listen : net.Listen.spec (GF := GF) (hG := hG))
   rw [List.nil_append]
   ihave Hrv := recvTokL_later $$ Hrv
   iapply fupd_wp
-  imod (lc_fupd_elim_later (GF := GF) (E := ⊤)) $$ Hlc1 Hrv with Hrv
+  imod (lc_fupd_elim_later (PROP := IProp GF) (E := ⊤)) $$ Hlc1 Hrv with Hrv
   imodintro
   ihave ⟨-, Hpp⟩ := recvTok_proto $$ Hrv
   ihave #Hok := conf_learn γ cn x1 y1 z1 cf hcf $$ Hpp

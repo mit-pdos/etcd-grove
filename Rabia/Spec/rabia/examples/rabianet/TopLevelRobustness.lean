@@ -179,7 +179,7 @@ def rabia_robust.spec : Prop :=
   ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [rabianet_sem : rabia.examples.rabianet.Assumptions]
     (d : rabia_dist.Deployment) (σ : Nat → state) (g : GlobalState) (threads : Nat),
-    (crypto.fips140.godebugFips140 = "" ∨ crypto.fips140.godebugFips140 = "off") →
+    (crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off") →
     Robustness.Robust [] (rabia_dist.machines d σ) g threads remoteStepBound
 
 end rabia.examples.rabianet

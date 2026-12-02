@@ -62,7 +62,7 @@ theorem svcAddr_list_proto [π : NetProtoGS] [ρ : RemoteGS] {I O : Type} [Pos.C
 /-- An address without a call budget: a call needs nothing. -/
 theorem budUnit_none [ρ : RemoteGS] (a : GoString) (h : ρ.bud a = none) :
     ⊢ budUnit (Gg := hG.goose_globalGS) a := by
-  unfold budUnit; rw [h]; iempintro
+  unfold budUnit; rw [h]; itrivial
 
 /-- The orchestrator's call to the machine at `a`, its precondition but the input: `Report`'s at the
 compactor service, from `cO`'s facts. -/
@@ -80,7 +80,7 @@ theorem reportPre [π : NetProtoGS] [ρ : RemoteGS] (addrsL : List GoString) (a 
   isplitl []
   · iunfold compSvc; iunfold reportSvc
     isplitl []
-    · iempintro
+    · itrivial
     iintro %o Ho; iexact Ho
   iapply budUnit_none a (hb a (List.mem_of_getElem? ha))
 

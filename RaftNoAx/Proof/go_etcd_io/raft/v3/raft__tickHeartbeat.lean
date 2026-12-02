@@ -167,7 +167,7 @@ theorem raft.tickHeartbeat.wp_proof
         · isplitl [Hmsg]
           · rw [show tickMsg MsgCheckQuorum id = { (zero_val MessageM) with Type' := W32 12, From' := id } from rfl]
             iapply msgIn_toC (show movesB (W32 12) = false by decide) _ _ _ $$ Hmsg
-          repeat (isplitr; · first | iempintro | (ipureintro; simp) | (ipureintro; msg_ne))
+          repeat (isplitr; · first | itrivial | (ipureintro; simp) | (ipureintro; msg_ne))
           imodintro
           iintro %ty %Hty
           rw [show mtypeOf (tickMsg MsgCheckQuorum id).Type' = none from rfl] at Hty
@@ -356,7 +356,7 @@ theorem raft.tickHeartbeat.wp_proof
       · isplitl [Hmsg]
         · rw [show tickMsg MsgBeat id = { (zero_val MessageM) with Type' := W32 1, From' := id } from rfl]
           iapply msgIn_toC (show movesB (W32 1) = false by decide) _ _ _ $$ Hmsg
-        repeat (isplitr; · first | iempintro | (ipureintro; simp) | (ipureintro; msg_ne))
+        repeat (isplitr; · first | itrivial | (ipureintro; simp) | (ipureintro; msg_ne))
         imodintro
         iintro %ty %Hty
         rw [show mtypeOf (tickMsg MsgBeat id).Type' = none from rfl] at Hty

@@ -141,7 +141,7 @@ theorem wgsWg_mint (wg : Loc) (γS : WgsWgNames) (γh : WgsShNames) (n : Nat) :
     obtain ⟨Hv, -⟩ := Hc
     exfalso
     revert Hv
-    simp only [CMRA.Valid, DFrac.op_own]
+    simp only [ORA.Valid, DFrac.op_own]
     intro h
     have : (1 : Rat) + 1 ≤ 1 := h
     grind
@@ -205,7 +205,7 @@ theorem wgsWg_unshare (wg : Loc) (γS : WgsWgNames) (γh : WgsShNames) :
     obtain ⟨Hv, -⟩ := Hc
     exfalso
     revert Hv
-    simp only [CMRA.Valid, DFrac.op_own]
+    simp only [ORA.Valid, DFrac.op_own]
     intro h
     have : (1 : Rat) + 1 ≤ 1 := h
     grind

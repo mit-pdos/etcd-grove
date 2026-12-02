@@ -139,7 +139,7 @@ theorem wp_load_index {V : Type} [ZeroVal V] [TypedPointsto (GF := GF) V] {t : g
     · iexact Hs
     ipureintro; exact hx
   iapply HΦ
-  iempintro
+  itrivial
 
 /-- Element `k` of slice `sl` is `x` (read-only): what `sl[k]` loads (`wp_load_at`), opened once
 from the slice's representation (`undosRO_at`, ...) and read as often as the Go reads it. -/
@@ -164,7 +164,7 @@ theorem wp_load_at {V : Type} [ZeroVal V] [TypedPointsto (GF := GF) V] {t : go.G
   wp_apply wp_load_index sl k xs x hk Hx $$ [Hs]
   · iexact Hs
   iapply HΦ
-  iempintro
+  itrivial
 
 /-- A slice of persistent elements, element `k`. -/
 theorem sliceRO_at {V A : Type} [ZeroVal V] [TypedPointsto (GF := GF) V] [Inhabited A]

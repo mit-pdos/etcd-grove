@@ -53,7 +53,7 @@ theorem auth.tokenSimple.genTokenPrefix.wp_proof
   · iPkgInit
   ihave #Hreader := crypto.rand.isInitialized_access $$ Hrand
   unfold crypto.rand.isInitialized
-  icases Hreader with ⟨%rdr, #Reader⟩
+  icases Hreader with #Reader
   try wp_auto
   wp_apply (wp_slice_make2 (V := w8) (W64 16)) $$ [] as %ret ⟨Hret, -⟩
   · ipureintro; word

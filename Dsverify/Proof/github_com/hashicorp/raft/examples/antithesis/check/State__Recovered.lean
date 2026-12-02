@@ -43,13 +43,13 @@ theorem State.Recovered.wp_proof (wp_recoveredHead : recoveredHead.spec (GF := G
   cases x1
   · rw [h1, andM_ok_false] at hr; cases hr
     try wp_auto
-    iapply HΦ; iempintro
+    iapply HΦ; itrivial
   · rw [h1, andM_ok_true] at hr
     try wp_auto
     wp_apply wp_recoveredTail p s k e ev ll l snl sn b r $$ [Hs He Hl Hsn]
     · iframe Hs He Hl Hsn; ipureintro; exact ⟨hk0, hk1, hb, hbig, hr⟩
     try wp_auto
-    iapply HΦ; iempintro
+    iapply HΦ; itrivial
 
 end proof
 

@@ -466,8 +466,6 @@ theorem wp_osOpenCreate_cf (d b : GoString) (N : Namespace) (R : Roots) (γ : GN
     iexists j, b, h
     dsimp only [thrRes]
     iframe Hv Hw2
-    isplitr
-    · iempintro
     ipureintro; first | exact ⟨trivial, hn, hfa⟩ | exact ⟨hn, hfa⟩
 
 

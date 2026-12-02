@@ -492,7 +492,7 @@ theorem pendD_choice (γ : KNames) (γl γp : GName) (g0 : HSt) (factsOf : Input
       iexact H
   | false =>
     simp only [Bool.false_eq_true, ↓reduceIte]
-    imod (lc_fupd_elim_later (GF := GF) (E := ⊤) (P := linAUD γl g0 (boxIn i) K)) $$ Hlc HU with HU
+    imod (lc_fupd_elim_later (PROP := IProp GF) (E := ⊤) (P := linAUD γl g0 (boxIn i) K)) $$ Hlc HU with HU
     iunfold pendCtxD at Hinv
     iinv Hinv with >Hi Hclose
     iunfold pendDBody at Hi

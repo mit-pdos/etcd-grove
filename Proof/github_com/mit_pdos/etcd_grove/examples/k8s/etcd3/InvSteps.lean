@@ -694,7 +694,7 @@ theorem rw_au (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : HSt) (γk
         ipureintro; exact ⟨Hr, Hok⟩
       imodintro
       simp only [Bool.false_eq_true, ↓reduceIte]
-      iempintro
+      itrivial
     · -- the linearization point: `lintest`'s update commits with the model's output
       isimp only [↓reduceIte] at Hb
       icases Hb with ⟨Htok, %Hpost⟩
@@ -847,7 +847,7 @@ theorem pend_rw (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : HSt) (�
         ipureintro; exact ⟨Hr, Hok⟩
       imodintro
       simp only [Bool.false_eq_true, ↓reduceIte]
-      iempintro
+      itrivial
     · isimp only [↓reduceIte] at Hb
       icases Hb with ⟨Htok, %Hpost⟩
       obtain ⟨hw', habs, hn, hki⟩ := Hpost

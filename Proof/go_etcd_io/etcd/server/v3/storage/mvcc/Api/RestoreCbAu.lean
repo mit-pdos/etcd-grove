@@ -24,7 +24,7 @@ noncomputable section
 namespace Perennial
 namespace EtcdGrove
 
-open Iris Iris.BI Iris.OFE Iris.CMRA Iris.ProofMode go_etcd_io.etcd.server.v3.storage.mvcc
+open Iris Iris.BI Iris.OFE Iris.ORA Iris.ProofMode go_etcd_io.etcd.server.v3.storage.mvcc
 
 section core
 variable [GooseExts] [GooseSemantics] [GooseInterp]

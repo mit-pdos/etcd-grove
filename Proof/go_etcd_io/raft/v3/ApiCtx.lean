@@ -18,11 +18,11 @@ noncomputable section
 namespace Perennial
 namespace EtcdGrove
 
-open Iris Iris.BI OFE CMRA Iris.ProofMode go_etcd_io.raft.v3
+open Iris Iris.BI OFE ORA Iris.ProofMode go_etcd_io.raft.v3
 
 -- from Proof/go_etcd_io/raft/v3/InvNode.lean
 section
-open Iris Iris.BI OFE CMRA Iris.ProofMode go_etcd_io.raft.v3
+open Iris Iris.BI OFE ORA Iris.ProofMode go_etcd_io.raft.v3
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]

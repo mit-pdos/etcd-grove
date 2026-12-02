@@ -170,7 +170,7 @@ theorem RegisterRPCTable.wp_proof
           [$Hk Hown] with ⟨Hown, HwL⟩
         · iExactEq Hown; simp [sp.Msg.frame, sp.Msg.code, sp.rpcTable]; rfl
         iapply fupd_wp
-        imod (lc_fupd_elim_later (GF := netDistGF) (E := ⊤)) $$ Hlc1 HwL with ⟨#Hw, %Hcm⟩
+        imod (lc_fupd_elim_later (PROP := IProp netDistGF) (E := ⊤)) $$ Hlc1 HwL with ⟨#Hw, %Hcm⟩
         imodintro
         ipersist Hob
         ipersist Hcsl
@@ -232,7 +232,7 @@ theorem RegisterRPCTable.wp_proof
           [$Hk Hown] with ⟨Hown, HwL⟩
         · iExactEq Hown; simp [sp.Msg.frame, sp.Msg.code, sp.rpcTable, sp.Msg.body]; rfl
         iapply fupd_wp
-        imod (lc_fupd_elim_later (GF := netDistGF) (E := ⊤)) $$ Hlc1 HwL with ⟨#Hw, %Hcm⟩
+        imod (lc_fupd_elim_later (PROP := IProp netDistGF) (E := ⊤)) $$ Hlc1 HwL with ⟨#Hw, %Hcm⟩
         imodintro
         ipersist Hob
         ihave %Hwire : ⌜sp.wireOk sa.rep sa.bal⌝ $$ [Hw]
@@ -303,7 +303,7 @@ theorem RegisterRPCTable.wp_proof
           [$Hk Hown] with ⟨Hown, HwL⟩
         · iExactEq Hown; simp [sp.Msg.frame, sp.Msg.code, sp.rpcTable]; rfl
         iapply fupd_wp
-        imod (lc_fupd_elim_later (GF := netDistGF) (E := ⊤)) $$ Hlc1 HwL with ⟨#Hw, %Hcm⟩
+        imod (lc_fupd_elim_later (PROP := IProp netDistGF) (E := ⊤)) $$ Hlc1 HwL with ⟨#Hw, %Hcm⟩
         imodintro
         ipersist Hob
         ipersist Hcsl

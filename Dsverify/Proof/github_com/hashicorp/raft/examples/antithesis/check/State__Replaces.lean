@@ -81,7 +81,7 @@ theorem State.Replaces.wp_proof
         simp only [Bool.not_false, if_true] at Hb
         cases Hb
         wpx
-        iapply HΦ; iempintro
+        iapply HΦ; itrivial
       · rw [hr] at Hb
         simp only [Bool.not_true, Bool.false_eq_true, if_false] at Hb
         obtain ⟨k, hk, Hb⟩ := bind_ok Hb
@@ -101,7 +101,7 @@ theorem State.Replaces.wp_proof
         · simp only [Bool.not_false, if_true] at Hb
           cases Hb
           wpx
-          iapply HΦ; iempintro
+          iapply HΦ; itrivial
         · simp only [Bool.not_true, Bool.false_eq_true, if_false] at Hb
           have hkn' : 0 ≤ sint.Z wk ∧ sint.Z wk < s.cfg.server.length := ⟨Hk0, by rw [Hwk1]; exact_mod_cast Hwk2⟩
           icases pendingRO_at _ _ wk (by rw [HWf.len_pending]; exact hkn') $$ HPending with ⟨%v, #Hv, #Hpv⟩
@@ -136,19 +136,19 @@ theorem State.Replaces.wp_proof
               refine ⟨Hk0, hkn'.2, hpl, ?_, by rw [hkn, Hwi]; exact hhf⟩
               unfold bigOk; rw [Hwi, ← hlen]; rw [numBound_eq] at hbb; omega
             wpx
-            iapply HΦ; iempintro
+            iapply HΦ; itrivial
     · have h22 := h22 (by simpa using Hif)
       cases h22
       simp only [Bool.not_false, if_true] at Hb
       cases Hb
       wpx
-      iapply HΦ; iempintro
+      iapply HΦ; itrivial
   · have h12 := h12 (by simpa using Hif)
     cases h12
     simp only [Bool.not_false, if_true] at Hb
     cases Hb
     wpx
-    iapply HΦ; iempintro
+    iapply HΦ; itrivial
 
 end proof
 

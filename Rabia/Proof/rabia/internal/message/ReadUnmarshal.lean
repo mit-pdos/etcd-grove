@@ -44,7 +44,7 @@ theorem frameIs_use (br : Loc) (ri : GoInterfaceOk) (cn : Nat) (s : Bool) (P : P
         (R ++ frame bs) ∗ ⌜D bs⌝ := by
   iintro Hlc #HF Hown
   ihave ⟨Hown, Hpp⟩ := net.connReader_proto br ri connPre cn s P E (R ++ frame bs) $$ Hown
-  imod (lc_fupd_elim_later (GF := GF) (E := ⊤)) $$ Hlc Hpp with #Hpp
+  imod (lc_fupd_elim_later (PROP := IProp GF) (E := ⊤)) $$ Hlc Hpp with #Hpp
   iunfold frameIs at HF
   ihave %HD := HF $$ %bs %hbs Hpp
   imodintro

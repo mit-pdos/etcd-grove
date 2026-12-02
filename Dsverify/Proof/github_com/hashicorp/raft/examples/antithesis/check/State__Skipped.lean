@@ -86,7 +86,7 @@ theorem State.Skipped.wp_proof
       wpx
       wp_for_post
       try wp_auto
-      iapply HΦ; iempintro
+      iapply HΦ; itrivial
     · have : (en.type == go!"command") = false := by
         rw [← Hge.2.1]; simpa using Hif
       rw [this] at hqb
@@ -107,7 +107,7 @@ theorem State.Skipped.wp_proof
     cases hqb
     rw [if_neg (by simp)]
     wpx
-    iapply HΦ; iempintro
+    iapply HΦ; itrivial
 
 end proof
 

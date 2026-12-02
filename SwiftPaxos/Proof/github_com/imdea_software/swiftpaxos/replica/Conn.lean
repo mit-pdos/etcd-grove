@@ -175,7 +175,7 @@ theorem replica.Replica.waitForPeerConnections.wp_proof
         · subst Hen
           icases sp.ownReader_proto br _ cid true _ ([] ++ [c0]) $$ Hrd with ⟨Hrd, HpL⟩
           iapply fupd_wp
-          imod (lc_fupd_elim_later (GF := netDistGF) (E := ⊤)) $$ Hlc1 HpL with #HppU
+          imod (lc_fupd_elim_later (PROP := IProp netDistGF) (E := ⊤)) $$ Hlc1 HpL with #HppU
           imodintro
           ihave #Hpp1 : protoPrefix (sp.inP γ γc γm) cid ([] ++ [c0]) $$ []
           · unfold protoPrefix; iexact HppU
@@ -226,7 +226,7 @@ theorem replica.Replica.waitForPeerConnections.wp_proof
                 omega
               icases sp.ownReader_proto br _ cid true _ ([] ++ [W8 255] ++ data) $$ Hrd with ⟨Hrd, HpL⟩
               iapply fupd_wp
-              imod (lc_fupd_elim_later (GF := netDistGF) (E := ⊤)) $$ Hlc1 HpL with #HppU
+              imod (lc_fupd_elim_later (PROP := IProp netDistGF) (E := ⊤)) $$ Hlc1 HpL with #HppU
               imodintro
               ihave #Hpp2 : protoPrefix (sp.inP γ γc γm) cid ([] ++ [W8 255] ++ data) $$ []
               · unfold protoPrefix; iexact HppU

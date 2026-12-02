@@ -22,7 +22,6 @@ neutral module path"). Translated by goose project `models` (`etc/goose.py`, lea
 | `encoding/json/`: Go 1.27.3's `encoding/json` as a model (a standard-library model: `goroot.py`) | Go's code (the default build's `v2_*.go`: the API, the error types, `Number`, `HTMLEscape`) but for reflection and encoding/json/v2, replaced by the program's generated codec (`model.go`), and the Decoder over jsontext (`v2_stream.go`: jsontext's buffer and top-level framing, the scanner `jsoncodec.Scan`); Goose translates it (checked by hand: a GOROOT of links, `goroot.py farm`; with its bodies, tried 2026-11-23); the main tree's `Code/encoding/json.lean` is its names only (std_models of projects etcd, k8s-apiserver, k8s-daemonset, since 2026-11-23: the real package's names before); specs: the Lean half (mit-pdos/etcd-grove#24) | that every behavior of Go's encoding/json the program observes is one of the model's (`model.go`'s doc: values, error-or-not and io.EOF/ErrUnexpectedEOF, bytes and Write calls, Read calls with their lengths); not modelled, a panic: MarshalIndent, Indent, Compact, SetIndent, Token, More, DisallowUnknownFields, v2's options | `internal/jsonstreamtest` (`run.sh`: the same stream tests against the real encoding/json and the model, both reproducing the real build's golden transcripts: vsr's wire format over net.Pipe and over scripted readers, chunk sizes, streams cut at every byte, read errors, malformed streams, 3000 random streams) |
 | `grpc/`: grpc-go v1.84.0 as a model (a module model: Go module `google.golang.org/grpc`, put in place by a `replace`, `grpc/gomodel.py`) | grpc-go's code (status, codes, metadata, peer, credentials, resolver, encoding, the options, `invoke`, the interceptor chains, the client stream's attempts and replay, the server stream, `processRPC`, `Serve`, `GracefulStop`, `Stop`) but for its transport and connection management, replaced by the model's (`model_*.go`: one stream per connection; see below); Lean: specs to come (phase 5.4's Lean half) | that every behavior of grpc-go v1.84.0 over Linux TCP, as the program observes it, is one of the model's (`model_transport.go`'s and `model_clientconn.go`'s docs; below), with no header block written over the receiver's 16 MiB limit (grpc-go's default with the environment variable `GRPC_GO_EXPERIMENTAL_ENABLE_8KB_DEFAULT_HEADER_LIST_SIZE` not `true`; with it `true`, grpc-go refuses at 8 KB, outside the claim; `model_wire.go`, `headerListTooLarge`, 2026-11-23) | `internal/grpcdifftest` (`run.sh`: the same tests against grpc-go and the model, faults included, header lists over the 16 MiB limit too (`headerlimit_test.go`); the invariants with the model's choices random; `examples/` built against the model; `--etcd`: etcd's examples over the model) |
 | `gods/`: gods v1.18.1 as a model (a module model: Go module `github.com/emirpasic/gods`, put in place by a `replace`): the packages the kits reach (`utils`, `containers`, `maps`, `trees`, `trees/redblacktree`, `maps/treemap`) | gods' code verbatim but the red-black tree iterator's `Next` and `Prev`, rewritten without `goto` (`MODEL:`, `trees/redblacktree/iterator.go`; goose takes no `goto`, mit-pdos/perennial#691); translated by the dsv-epaxos and dsv-swiftpaxos projects (`module_models`); proved: the treemap specs the kits use (`NewWith`, `Put`, `Get`, `Select`, `Iterator`, `Next`, `Value`: `treemap.hyps_true`, `Dsverify/Proof/github_com/emirpasic/gods/maps/treemap/`; `notes/gods-verified.md`) | that the rewritten `Next`/`Prev` behave as gods' (the same conditions, field reads and writes, in the same order) | `internal/tpdifftest` (`run.sh`: `rbt_test.go`, random red-black trees and iterator walks step by step against gods v1.18.1, and the treemap tests, equal transcripts) |
-| `uuid/`: google/uuid v1.3.1 as a model (module `github.com/google/uuid`) | v1.3.1's code for `Must`, `New`, `UUID.{ID,Time}` and what Go reaches through an interface (`String`, `MarshalText`/`UnmarshalText`, `MarshalBinary`/`UnmarshalBinary`, `Value`/`Scan`, with `Parse`/`ParseBytes`); `NewRandom`'s 16 bytes from goose's `primitive.RandomUint64` (`MODEL:`); translated into `Dsverify/` (project dsv-swiftpaxos, 2026-11-25: `New`, `NewRandom`, `Must`, `UUID.ID`, `xvalues` with bodies), its `wp_initialize'` proved; `New`'s and `UUID.ID`'s specs still axioms (`notes/axiom-review/dsv-fix4/google-uuid.md`) | every behavior of v1.3.1 through that API is one of the model's, provided the program never assigns `crypto/rand.Reader` and is not built with boringcrypto (`doc.go`); v4 coverage structural (`ArbitraryInt`) | `internal/tpdifftest` (`ID`/`Time`, formatting, text/binary/JSON/gob/SQL and parsing on random, edge and malformed inputs against v1.3.1; a replaced `crypto/rand.Reader`, and `testdata/randprobe`: outside the premise, v1.3.1 fails) |
 | `concurrent-map/`: orcaman/concurrent-map v1.0.0 as a model (module `github.com/orcaman/concurrent-map`) | v1.0.0's code unchanged for what the kits call (`New`, `GetShard`, `Set`, `Upsert`, `Get`, `Has`, `Remove`, `IterCb`; `Count`, `IsEmpty` for the fork's tests); `MarshalJSON` (encoding/json's interface) `NotModelled`; the rest removed; Goose takes it (tried); no spec yet | every behavior of v1.0.0 through that API is one of the model's (the same code and types), but JSON (`concurrent_map.go`'s doc) | `internal/tpdifftest` (random sequences under several `SHARD_COUNT`s, concurrent runs, formatting, against v1.0.0 and the model; JSON `NotModelled` in the model) |
 | `log/slog/`: Go 1.27.3's `log/slog` as a model (a standard-library model: `goroot.py`) | the API the vr kit calls (`New`, `DiscardHandler`, `Logger.{Debug,Info,Warn,Error,Handler}`, `Debug`, `Handler`; `Record`, `Attr` opaque) and `Level` with its methods (Go's code, reached by fmt and the encoders); `New` refuses any handler but `DiscardHandler` (`MODEL:`); Goose takes it (tried, with its bodies); no spec yet | **no effect the program observes**: every behavior of Go's log/slog through that API is one of the model's, no record being ever enabled through it (DiscardHandler; the default handler, level Info, behind `Debug`); `NotModelled`: a program-supplied Handler (`doc.go`) | `internal/slogdifftest` (`run.sh`: the same tests against Go's log/slog and the model, an overlay: returns and panics, a nil and a zero Logger, `New(nil)`, `Handler()`'s identity, `Level`'s formatting and parsing, no argument method called, nothing written to stdout/stderr) |
 
@@ -149,12 +148,13 @@ program whose behavior depends on how many connections carry its calls is outsid
 grpc-go's reflection check of the handler's type (grpc-go exits when it fails; generated code cannot
 fail it).
 
-## The third-party library models (`gods/`, `uuid/`, `concurrent-map/`)
+## The third-party library models (`gods/`, `concurrent-map/`)
 
 Models of the third-party Go modules the dsverify kits use (mit-pdos/etcd-grove#24): SwiftPaxos's
-`state` package (the swiftpaxos and epaxos kits) keeps its store in a gods treemap; its `client`
-names itself with a uuid (the swiftpaxos kit); its `swift` package keeps its command descriptors in
-concurrent maps (the swiftpaxos kit). The dsverify lab replaced each module by a cut-down copy
+`state` package (the swiftpaxos and epaxos kits) keeps its store in a gods treemap; its `swift`
+package keeps its command descriptors in concurrent maps (the swiftpaxos kit). (Its `client` names
+itself with a uuid: google/uuid v1.3.1 had a model here, `uuid/`, until 2026-12-02, when it was
+translated from its own code, over Perennial's `crypto/rand`.) The dsverify lab replaced each module by a cut-down copy
 (`harness/rpcmodel/{gods,uuid,cmap}`); these are their models under the rules above. Each keeps its
 module's path and directory layout (a model build replaces the module, as for grpc: a kit's
 -modfile, or `etc/goose.py`'s `module_models`) and starts from the module's source at the version
@@ -164,8 +164,8 @@ marshalers, encoding/json's `MarshalJSON`/`UnmarshalJSON`, database/sql's `Value
 the library's code, or as a `NotModelled` panic where the library's code is not modelled. (Cutting
 such a method would not break the program's build but change what it prints or encodes: a cut is
 sound only for a name a program must call by name.) The places a model changes are marked `MODEL:`,
-and `diff.py gods|uuid|concurrent-map [--stat]` computes the difference (2026-11-23: gods +57
--58 lines, uuid +60 -710, concurrent-map +31 -182; log/slog +94 -2704). Each model's package doc states its trusted
+and `diff.py gods|concurrent-map [--stat]` computes the difference (2026-11-23: gods +57
+-58 lines, uuid (removed since) +60 -710, concurrent-map +31 -182; log/slog +94 -2704). Each model's package doc states its trusted
 claim, its premises, and what is not claimed:
 
 - **gods** (`trees/redblacktree/iterator.go`): gods' own code, but the red-black tree iterator's
@@ -176,14 +176,6 @@ claim, its premises, and what is not claimed:
   model's (the rest of the module's packages the kits reach are its code, unchanged). Until
   2026-11-23 the model was a sorted slice in place of the tree (`git log`), with `NotModelled`
   panics; gods' own code needs neither premise nor exclusion.
-- **uuid** (`doc.go`): `NewRandom`'s bytes come from two `primitive.RandomUint64()` (`ArbitraryInt`
-  in Goose's semantics: every 16 bytes with the version-4 and variant bits set is a result, so the
-  coverage of v1.3.1's results is structural; the test only illustrates it) where v1.3.1 reads
-  crypto/rand.Reader; the error is nil. Premises: the program never assigns `crypto/rand.Reader`
-  (v1.3.1 captures it at its initialization, and a package initialized earlier could replace it:
-  `internal/tpdifftest/testdata/randprobe` shows v1.3.1's `New` panicking then), and it is not built
-  with boringcrypto. Not claimed: the process's fatal error when the kernel's random source fails,
-  uniqueness, the distribution.
 - **concurrent-map** (`concurrent_map.go`): v1.0.0's code, only shortened; `MarshalJSON`
   `NotModelled`.
 
@@ -193,7 +185,7 @@ the claims.
 
 The evidence is `internal/tpdifftest` (`run.sh`, in the gates; it fetches the pinned modules if the
 module cache lacks them): one test module built twice, against the real modules (its go.mod) and
-against the models (a temporary -modfile replacing the three, tag `tpmodel`); each build checks the
+against the models (a temporary -modfile replacing the two, tag `tpmodel`); each build checks the
 library against the tests' own references and writes transcripts of everything it observed (a
 panic's text included), and the two builds' transcripts must be equal byte for byte (2026-11-23:
 treemap 4000 random sequences, 157622 operations, 313521 transcript lines, and the zero, `new`, nil,
@@ -202,12 +194,9 @@ red-black tree iterator 3000 random trees (118971 Puts, 59264 Removes of random 
 `utils.IntComparator` and the kits' `state.KeyComparator`), 112138 iterator steps (`Next`, `Prev`,
 `Begin`, `End`, `First`, `Last`, `NextTo`, `PrevTo`, from `Iterator`, treemap's iterator and
 `IteratorAt`, `Key` and `Value` after each, against a reference), 743 walks while the tree changes,
-126657 transcript lines; `Next` and `Prev` fully covered; uuid `ID`/`Time` on 20258 UUIDs,
-fmt, text, binary, JSON, gob and SQL of 240 UUIDs, `Parse`/`ParseBytes`/`UnmarshalText`/`Scan` of
-381 valid, cut, mutated and random texts, 20000 `New`/`NewRandom`/`Must` samples, a replaced
-`crypto/rand.Reader`; concurrent-map 1510 random sequences, 92518 operations, SHARD_COUNT 1 to
+126657 transcript lines; `Next` and `Prev` fully covered; concurrent-map 1510 random sequences, 92518 operations, SHARD_COUNT 1 to
 32768, 60 concurrent runs of 8 goroutines, fmt of a shard). Each build also checks the `NotModelled`
-cases (uuid's, concurrent-map's): a panic in the model, the library's behavior otherwise. Beside it, SwiftPaxos's own tests
+cases (concurrent-map's): a panic in the model, the library's behavior otherwise. Beside it, SwiftPaxos's own tests
 (`state`, `swift`, `client` of the fork's packages under `examples/dsverify/swiftpaxos`, branch
 `dsv-swiftpaxos`) pass built against the three models, and so do epaxos's (`epaxos`,
 `examples/epaxosnet`, `master`, `replica`, `state` under `examples/dsverify/epaxos`, branch

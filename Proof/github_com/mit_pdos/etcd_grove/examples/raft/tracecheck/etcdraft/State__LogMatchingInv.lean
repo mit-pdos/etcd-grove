@@ -240,7 +240,7 @@ theorem State.LogMatchingInv.wp_proof (wp_EntriesEqual : EntriesEqual.spec (GF :
             try wp_auto
             have hsub : ∀ l : List Entry, subslice 0 (sint.nat k) l = l.take (sint.nat k) := by
               intro l; simp [subslice]
-            rw [hsub, hsub]
+            simp only [hsub]
             have hH := hHt Hif
             by_cases he : (st.s (uint.nat y)).log.take (sint.nat k) = (st.s (uint.nat y2)).log.take (sint.nat k)
             · rw [decide_eq_true he]

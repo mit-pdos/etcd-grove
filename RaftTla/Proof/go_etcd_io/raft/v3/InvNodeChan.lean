@@ -108,7 +108,7 @@ noncomputable section
 namespace Perennial
 namespace EtcdGrove
 
-open Iris Iris.BI OFE CMRA Iris.ProofMode go_etcd_io.raft.v3
+open Iris Iris.BI OFE ORA Iris.ProofMode go_etcd_io.raft.v3
 
 /-! ## Countability of the channels' element types -/
 

@@ -1422,7 +1422,7 @@ PROJECTS = [
         # 66dfc21, run swift-n2nofast-1), the system's packages, with our driver on examples/lib/remote
         # (`examples/swiftnet`: every machine's program, its entry point chosen by a deployment value),
         # `examples/dsverify/swiftpaxos` (a Go module of its own, module path the fork's). Into the part
-        # `SwiftPaxos/`, with google/uuid (from its model, models/uuid) and concurrent-map (names and
+        # `SwiftPaxos/`, with google/uuid (v1.3.1, its bodies) and concurrent-map (names and
         # types only); remote, `net` and the net/rpc and net/http models the part `Net/`'s (std_models);
         # gods (project gods), encoding/gob and os/signal (project dist-std), lintest, porcupine, bufio,
         # encoding/hex and encoding/json the main tree's. Until 2026-12-01 the kit dsv-swiftpaxos
@@ -1447,11 +1447,10 @@ PROJECTS = [
         owned=[os.path.join("github_com", "imdea_software"), os.path.join("github_com", "google", "uuid"),
                os.path.join("github_com", "orcaman")],
         std_models=["net/rpc", "net/http", "encoding/json"],
-        # gods v1.18.1 from its model (as project gods translates it), google/uuid v1.3.1 from its
-        # model, models/uuid (v1.3.1's code, `NewRandom` over goose's `primitive.RandomUint64`:
-        # models/README.md), so that `New`, `UUID.ID` and its initializer are proved
-        module_models={"github.com/emirpasic/gods": "models/gods",
-                       "github.com/google/uuid": "models/uuid"},
+        # gods v1.18.1 from its model (as project gods translates it); google/uuid v1.3.1 the real
+        # module (its `NewRandom` reads `crypto/rand.Reader`, Perennial's; until 2026-12-02 from its
+        # model, models/uuid, over goose's `primitive.RandomUint64`)
+        module_models={"github.com/emirpasic/gods": "models/gods"},
     ),
     Project(
         name="models-net",

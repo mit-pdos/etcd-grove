@@ -266,13 +266,13 @@ theorem bootG_own : BootG (getIsPkgInit (GF := netDistGF)) := by
 
 /-- The machine's boot (`boot_swiftnet` at `swiftnet`'s package table), from its empty package
 state. -/
-theorem wp_boot :
+theorem wp_boot (Hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off") :
     {{ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ }}
       (App (Val examples.swiftnet.initialize') (Val #()))
     {{ RET #(); isPkgInit (PROP := IProp netDistGF) swiftnetPkg ∗ bootRes }} := by
   iintro %Φ Hgs HΦ
   ihave Hown := ownInitializing_of_empty (gOff bootS1 (getIsPkgInit (GF := netDistGF))) $$ Hgs
-  iapply (boot_swiftnet bootG_own) $$ Hown
+  iapply (boot_swiftnet bootG_own Hfips) $$ Hown
   inext
   iintro ⟨-, #Hkp, HR⟩
   iapply HΦ
@@ -319,7 +319,8 @@ section good
 variable [SwCfg]
 
 /-- **The orchestrator's machine** (see the file header). -/
-theorem wp_orchProg [ρ : RemoteGS] (wp_Orch : examples.swiftnet.Orch.spec (hG := hG))
+theorem wp_orchProg [ρ : RemoteGS] (Hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
+    (wp_Orch : examples.swiftnet.Orch.spec (hG := hG))
     (γ : SwiftNames netDistGF) (γk : GName) (γp : PendNames)
     (hrb : receiptBound netDistGF ≤ 2 ^ 63) :
     ⊢ orchMach (G := hG.goose_globalGS) γ γk γp -∗
@@ -327,7 +328,7 @@ theorem wp_orchProg [ρ : RemoteGS] (wp_Orch : examples.swiftnet.Orch.spec (hG :
       WP (swiftpaxos_dist.orchProg SwCfg.cfgD) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} := by
   iintro Hsh Hgs -
   unfold swiftpaxos_dist.orchProg
-  wp_apply wp_boot $$ Hgs as ⟨#Hkp, -⟩
+  wp_apply (wp_boot Hfips) $$ Hgs as ⟨#Hkp, -⟩
   wp_pures
   wp_bind (swiftpaxos_dist.deploymentLit SwCfg.cfgD)
   iapply swiftpaxos_dist.wp_deploymentLit
@@ -339,7 +340,8 @@ theorem wp_orchProg [ρ : RemoteGS] (wp_Orch : examples.swiftnet.Orch.spec (hG :
   ipureintro; rfl
 
 /-- **Client `c`'s machine** (see the file header). -/
-theorem wp_clientProg [ρ : RemoteGS] (wp_Client : examples.swiftnet.Client.spec (hG := hG))
+theorem wp_clientProg [ρ : RemoteGS] (Hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
+    (wp_Client : examples.swiftnet.Client.spec (hG := hG))
     (γ : SwiftNames netDistGF) (γk : GName) (c : Nat) (hc : c < nClients)
     (hrb : receiptBound netDistGF ≤ 2 ^ 64) :
     ⊢ clientMach (G := hG.goose_globalGS) γ γk c -∗
@@ -347,7 +349,7 @@ theorem wp_clientProg [ρ : RemoteGS] (wp_Client : examples.swiftnet.Client.spec
       WP (swiftpaxos_dist.clientProg SwCfg.cfgD c) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} := by
   iintro Hsh Hgs -
   unfold swiftpaxos_dist.clientProg
-  wp_apply wp_boot $$ Hgs as ⟨#Hkp, HR⟩
+  wp_apply (wp_boot Hfips) $$ Hgs as ⟨#Hkp, HR⟩
   ihave ⟨Hfr, Hcf, #Hcb, Hpool⟩ := bootRes_client hrb $$ HR
   ipersist Hpool
   wp_pures
@@ -371,7 +373,8 @@ theorem wp_clientProg [ρ : RemoteGS] (wp_Client : examples.swiftnet.Client.spec
   exact hF.elim
 
 /-- **The master's machine** (see the file header). -/
-theorem wp_masterProg (wp_Master : examples.swiftnet.Master.spec (hG := hG))
+theorem wp_masterProg (Hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
+    (wp_Master : examples.swiftnet.Master.spec (hG := hG))
     (γ : SwiftNames netDistGF)
     (hb : threadBound netDistGF ≤ 2 ^ 31 ∧ receiptBound netDistGF ≤ 2 ^ 64) :
     ⊢ serverShare (G := hG.goose_globalGS) γ 0 -∗
@@ -379,7 +382,7 @@ theorem wp_masterProg (wp_Master : examples.swiftnet.Master.spec (hG := hG))
       WP (swiftpaxos_dist.masterProg SwCfg.cfgD) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} := by
   iintro Hsh Hgs Htok
   unfold swiftpaxos_dist.masterProg
-  wp_apply wp_boot $$ Hgs as ⟨#Hkp, HR⟩
+  wp_apply (wp_boot Hfips) $$ Hgs as ⟨#Hkp, HR⟩
   ihave HB := bootRes_server 0 hb $$ [$HR $Htok]
   wp_pures
   wp_bind (swiftpaxos_dist.deploymentLit SwCfg.cfgD)
@@ -392,7 +395,8 @@ theorem wp_masterProg (wp_Master : examples.swiftnet.Master.spec (hG := hG))
   ipureintro; rfl
 
 /-- **Replica `i`'s machine** (see the file header). -/
-theorem wp_replicaProg (wp_Replica : examples.swiftnet.Replica.spec (hG := hG))
+theorem wp_replicaProg (Hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
+    (wp_Replica : examples.swiftnet.Replica.spec (hG := hG))
     (γ : SwiftNames netDistGF) (i : Nat) (hi : i < nReplicas)
     (hb : threadBound netDistGF ≤ 2 ^ 31 ∧ receiptBound netDistGF ≤ 2 ^ 64) :
     ⊢ serverShare (G := hG.goose_globalGS) γ (i + 1) -∗
@@ -400,7 +404,7 @@ theorem wp_replicaProg (wp_Replica : examples.swiftnet.Replica.spec (hG := hG))
       WP (swiftpaxos_dist.replicaProg SwCfg.cfgD i) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} := by
   iintro Hsh Hgs Htok
   unfold swiftpaxos_dist.replicaProg
-  wp_apply wp_boot $$ Hgs as ⟨#Hkp, HR⟩
+  wp_apply (wp_boot Hfips) $$ Hgs as ⟨#Hkp, HR⟩
   ihave HB := bootRes_server (i + 1) hb $$ [$HR $Htok]
   wp_pures
   wp_bind (swiftpaxos_dist.deploymentLit SwCfg.cfgD)
@@ -415,13 +419,14 @@ theorem wp_replicaProg (wp_Replica : examples.swiftnet.Replica.spec (hG := hG))
 end good
 
 /-- **The orchestrator's machine on a malformed deployment** (see the file header). -/
-theorem wp_orchProg_bad (wp_Orch : examples.swiftnet.Orch.specBad (hG := hG))
+theorem wp_orchProg_bad (Hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
+    (wp_Orch : examples.swiftnet.Orch.specBad (hG := hG))
     (d : swiftpaxos_dist.Deployment) (hd : ¬ d.WF) :
     ⊢ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ -∗ threadTok -∗
       WP (swiftpaxos_dist.orchProg d) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} := by
   iintro Hgs -
   unfold swiftpaxos_dist.orchProg
-  wp_apply wp_boot $$ Hgs as ⟨#Hkp, -⟩
+  wp_apply (wp_boot Hfips) $$ Hgs as ⟨#Hkp, -⟩
   wp_pures
   wp_bind (swiftpaxos_dist.deploymentLit d)
   iapply swiftpaxos_dist.wp_deploymentLit
@@ -431,13 +436,14 @@ theorem wp_orchProg_bad (wp_Orch : examples.swiftnet.Orch.specBad (hG := hG))
   ipureintro; rfl
 
 /-- **Client `c`'s machine on a malformed deployment** (see the file header). -/
-theorem wp_clientProg_bad (wp_Client : examples.swiftnet.Client.specBad (hG := hG))
+theorem wp_clientProg_bad (Hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
+    (wp_Client : examples.swiftnet.Client.specBad (hG := hG))
     (d : swiftpaxos_dist.Deployment) (hd : ¬ d.WF) (c : Nat) :
     ⊢ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ -∗ threadTok -∗
       WP (swiftpaxos_dist.clientProg d c) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} := by
   iintro Hgs -
   unfold swiftpaxos_dist.clientProg
-  wp_apply wp_boot $$ Hgs as ⟨#Hkp, -⟩
+  wp_apply (wp_boot Hfips) $$ Hgs as ⟨#Hkp, -⟩
   wp_pures
   wp_bind (swiftpaxos_dist.deploymentLit d)
   iapply swiftpaxos_dist.wp_deploymentLit
@@ -447,13 +453,14 @@ theorem wp_clientProg_bad (wp_Client : examples.swiftnet.Client.specBad (hG := h
   ipureintro; rfl
 
 /-- **The master's machine on a malformed deployment** (see the file header). -/
-theorem wp_masterProg_bad (wp_Master : examples.swiftnet.Master.specBad (hG := hG))
+theorem wp_masterProg_bad (Hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
+    (wp_Master : examples.swiftnet.Master.specBad (hG := hG))
     (d : swiftpaxos_dist.Deployment) (hd : ¬ d.WF) :
     ⊢ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ -∗ threadTok -∗
       WP (swiftpaxos_dist.masterProg d) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} := by
   iintro Hgs -
   unfold swiftpaxos_dist.masterProg
-  wp_apply wp_boot $$ Hgs as ⟨#Hkp, -⟩
+  wp_apply (wp_boot Hfips) $$ Hgs as ⟨#Hkp, -⟩
   wp_pures
   wp_bind (swiftpaxos_dist.deploymentLit d)
   iapply swiftpaxos_dist.wp_deploymentLit
@@ -463,13 +470,14 @@ theorem wp_masterProg_bad (wp_Master : examples.swiftnet.Master.specBad (hG := h
   ipureintro; rfl
 
 /-- **Replica `i`'s machine on a malformed deployment** (see the file header). -/
-theorem wp_replicaProg_bad (wp_Replica : examples.swiftnet.Replica.specBad (hG := hG))
+theorem wp_replicaProg_bad (Hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
+    (wp_Replica : examples.swiftnet.Replica.specBad (hG := hG))
     (d : swiftpaxos_dist.Deployment) (hd : ¬ d.WF) (i : Nat) :
     ⊢ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ -∗ threadTok -∗
       WP (swiftpaxos_dist.replicaProg d i) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} := by
   iintro Hgs -
   unfold swiftpaxos_dist.replicaProg
-  wp_apply wp_boot $$ Hgs as ⟨#Hkp, -⟩
+  wp_apply (wp_boot Hfips) $$ Hgs as ⟨#Hkp, -⟩
   wp_pures
   wp_bind (swiftpaxos_dist.deploymentLit d)
   iapply swiftpaxos_dist.wp_deploymentLit

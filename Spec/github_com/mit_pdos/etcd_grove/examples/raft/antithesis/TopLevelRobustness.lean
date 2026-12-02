@@ -12,6 +12,14 @@ machines that may crash and restart and of those that never crash, each a fresh 
 fewer than `bound` steps along which every machine keeps fewer than `threads` threads, no thread is
 stuck and none has an unrecovered panic). This file only states it (to audit); the proof is in
 `Proof/github_com/mit_pdos/etcd_grove/examples/raft/antithesis/TopLevelRobustness.lean`.
+
+**The `fips140` setting** (a premise on the machines' initial state, the plain line before the
+conclusion): every process is launched with `GODEBUG`'s `fips140` setting unset or `off`
+(`crypto.fips140.godebugFips140`, Perennial's opaque text of the setting). The model has one
+`godebugFips140` for all machines, which is the same condition on each of them. Go reads the setting
+once, at `crypto/internal/fips140`'s `init` (which the program runs: raft imports `crypto/rand`), and it
+cannot change afterwards. Any value other than `on`, `only`, `debug`, `off` or `""` panics there;
+`on`, `only` and `debug` turn on FIPS 140-3 mode, which the models do not describe.
 -/
 module
 
@@ -76,9 +84,8 @@ covers them. No snapshots or membership changes (B3). The network drops every fo
 (`Cluster.send`: a follower's `MsgProp` to its leader; mit-pdos/etcd-grove#44: raft's side landed,
 the harness's is pending), so the theorem does not cover forwarding.
 
-**Premises.** None but the package assumptions of the translations (`antithesis.Assumptions`, which
-includes `antithesis.check.Assumptions`) and `log.NewModel` (the model of `log.New`, which raft's
-package initializer calls), both trusted.
+**Premises.** The `fips140` setting (below), and the package assumptions of the translations
+(`antithesis.Assumptions`, which includes `antithesis.check.Assumptions`), trusted.
 
 **Extensions.** `trivialExts` (`[idIssueExt]`, the request ids' issue record, whose one operation
 the program never runs), in any initial state: the program touches no file and no network.
@@ -102,7 +109,8 @@ raftpb codec registrations `pbEntryC_reg`, `pbMessageC_reg`. -/
 def raft_antithesis_robust_durable.spec : Prop :=
   ∀ [lctx : GoLocalContext] [sem : go.Semantics]
     [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Assumptions]
-    [hLog : log.NewModel] (σ : state) (g : GlobalState),
+    (σ : state) (g : GlobalState),
+    (crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off") →
     Robustness.Robust [] [(antithesisProgram, σ)] g (threads := antThreadBound)
       (bound := antStepBound)
 

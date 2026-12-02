@@ -2,7 +2,10 @@
 module
 
 public import Perennial.Code.encoding.binary
-public import Perennial.Code.github_com.goose_lang.primitive
+public import Perennial.Code.sync
+public import Perennial.Code.time
+public import Perennial.Code.io
+public import Perennial.Code.crypto.rand
 public import Perennial.Golang.Defn
 
 @[expose] public section
@@ -22,6 +25,16 @@ end pkg_id
 
 namespace github_com.google.uuid
 
+noncomputable def Domain.ty [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.Named go!"github.com/google/uuid.Domain" [])
+
+attribute [irreducible] Domain.ty
+
+noncomputable def NullUUID.ty [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.Named go!"github.com/google/uuid.NullUUID" [])
+
+attribute [irreducible] NullUUID.ty
+
 noncomputable def Time.ty [GooseExts] [GoGlobalContext] : go.GoType :=
   (go.GoType.Named go!"github.com/google/uuid.Time" [])
 
@@ -32,16 +45,157 @@ noncomputable def UUID.ty [GooseExts] [GoGlobalContext] : go.GoType :=
 
 attribute [irreducible] UUID.ty
 
+noncomputable def Version.ty [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.Named go!"github.com/google/uuid.Version" [])
+
+attribute [irreducible] Version.ty
+
+noncomputable def Variant.ty [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.Named go!"github.com/google/uuid.Variant" [])
+
+attribute [irreducible] Variant.ty
+
 noncomputable def invalidLengthError.ty [GooseExts] [GoGlobalContext] : go.GoType :=
   (go.GoType.Named go!"github.com/google/uuid.invalidLengthError" [])
 
 attribute [irreducible] invalidLengthError.ty
 
+opaque Person [GooseExts] [GoGlobalContext] : val
+
+opaque Group [GooseExts] [GoGlobalContext] : val
+
+opaque Org [GooseExts] [GoGlobalContext] : val
+
+opaque lillian [GooseExts] [GoGlobalContext] : val
+
+opaque unix [GooseExts] [GoGlobalContext] : val
+
+opaque epoch [GooseExts] [GoGlobalContext] : val
+
+opaque g1582 [GooseExts] [GoGlobalContext] : val
+
+opaque g1582ns100 [GooseExts] [GoGlobalContext] : val
+
+opaque Invalid [GooseExts] [GoGlobalContext] : val
+
+opaque RFC4122 [GooseExts] [GoGlobalContext] : val
+
+opaque Reserved [GooseExts] [GoGlobalContext] : val
+
+opaque Microsoft [GooseExts] [GoGlobalContext] : val
+
+opaque Future [GooseExts] [GoGlobalContext] : val
+
+@[reducible] noncomputable def randPoolSize [GooseExts] [GoGlobalContext] : val :=
+  #(256 : Int)
+
+noncomputable def Nil [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/google/uuid.Nil"
+
+noncomputable def nodeMu [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/google/uuid.nodeMu"
+
+noncomputable def ifname [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/google/uuid.ifname"
+
+noncomputable def nodeID [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/google/uuid.nodeID"
+
+noncomputable def zeroID [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/google/uuid.zeroID"
+
+noncomputable def timeMu [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/google/uuid.timeMu"
+
+noncomputable def lasttime [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/google/uuid.lasttime"
+
+noncomputable def clockSeq [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/google/uuid.clockSeq"
+
+noncomputable def timeNow [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/google/uuid.timeNow"
+
 noncomputable def xvalues [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/google/uuid.xvalues"
 
+noncomputable def rander [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/google/uuid.rander"
+
+noncomputable def poolEnabled [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/google/uuid.poolEnabled"
+
+noncomputable def poolMu [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/google/uuid.poolMu"
+
+noncomputable def poolPos [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/google/uuid.poolPos"
+
+noncomputable def pool [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/google/uuid.pool"
+
+noncomputable def NewDCESecurity [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/google/uuid.NewDCESecurity"
+
+noncomputable def NewDCEPerson [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/google/uuid.NewDCEPerson"
+
+noncomputable def NewDCEGroup [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/google/uuid.NewDCEGroup"
+
+noncomputable def NewHash [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/google/uuid.NewHash"
+
+noncomputable def NewMD5 [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/google/uuid.NewMD5"
+
+noncomputable def NewSHA1 [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/google/uuid.NewSHA1"
+
+noncomputable def NodeInterface [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/google/uuid.NodeInterface"
+
+noncomputable def SetNodeInterface [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/google/uuid.SetNodeInterface"
+
+noncomputable def setNodeInterface [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/google/uuid.setNodeInterface"
+
+noncomputable def NodeID [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/google/uuid.NodeID"
+
+noncomputable def SetNodeID [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/google/uuid.SetNodeID"
+
+noncomputable def getHardwareInterface [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/google/uuid.getHardwareInterface"
+
+noncomputable def GetTime [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/google/uuid.GetTime"
+
+noncomputable def getTime [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/google/uuid.getTime"
+
+noncomputable def ClockSequence [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/google/uuid.ClockSequence"
+
+noncomputable def clockSequence [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/google/uuid.clockSequence"
+
+noncomputable def SetClockSequence [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/google/uuid.SetClockSequence"
+
+noncomputable def setClockSequence [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/google/uuid.setClockSequence"
+
+noncomputable def randomBits [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/google/uuid.randomBits"
+
 noncomputable def xtob [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/google/uuid.xtob"
+
+noncomputable def IsInvalidLengthError [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/google/uuid.IsInvalidLengthError"
 
 noncomputable def Parse [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/google/uuid.Parse"
@@ -49,22 +203,49 @@ noncomputable def Parse [GooseExts] [GoGlobalContext] : GoString :=
 noncomputable def ParseBytes [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/google/uuid.ParseBytes"
 
+noncomputable def MustParse [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/google/uuid.MustParse"
+
+noncomputable def FromBytes [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/google/uuid.FromBytes"
+
 noncomputable def Must [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/google/uuid.Must"
 
 noncomputable def encodeHex [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/google/uuid.encodeHex"
 
+noncomputable def SetRand [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/google/uuid.SetRand"
+
+noncomputable def EnableRandPool [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/google/uuid.EnableRandPool"
+
+noncomputable def DisableRandPool [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/google/uuid.DisableRandPool"
+
+noncomputable def NewUUID [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/google/uuid.NewUUID"
+
 noncomputable def New [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/google/uuid.New"
+
+noncomputable def NewString [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/google/uuid.NewString"
 
 noncomputable def NewRandom [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/google/uuid.NewRandom"
 
+noncomputable def NewRandomFromReader [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/google/uuid.NewRandomFromReader"
+
+noncomputable def newRandomFromPool [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/google/uuid.newRandomFromPool"
+
 /-- ID returns the id for a Version 2 UUID. IDs are only defined for Version 2
     UUIDs.
 
-    go: dce.go:16:18 -/
+    go: dce.go:66:18 -/
 noncomputable def UUID.ID.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "uuid"
   (Lam BAnon
@@ -83,7 +264,7 @@ noncomputable def UUID.ID.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- Must returns uuid if err is nil and panics otherwise.
 
-    go: uuid.go:134:6 -/
+    go: uuid.go:178:6 -/
 noncomputable def Must.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "uuid"
   (Lam "err"
@@ -111,7 +292,7 @@ noncomputable def Must.impl [GooseExts] [GoGlobalContext] : val :=
 
        uuid.Must(uuid.NewRandom())
 
-    go: version4.go:17:6 -/
+    go: version4.go:13:6 -/
 noncomputable def New.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc UUID.ty))) (App (Val (GoInstruction (GoZeroVal UUID.ty))) (Val #())))
@@ -144,18 +325,114 @@ noncomputable def New.impl [GooseExts] [GoGlobalContext] : val :=
      equivalent to the odds of creating a few tens of trillions of UUIDs in a
      year and having one duplicate.
 
-    MODEL: v1.3.1 is NewRandomFromReader(rander) (rander = crypto/rand.Reader; the pool is never
-    enabled: the model has no EnableRandPool): io.ReadFull of 16 bytes, which cannot fail (Go >=
-    1.24's crypto/rand.Reader), then the version and variant bits. The model's 16 bytes are two
-    primitive.RandomUint64(), big-endian; the bits are set by v1.3.1's code; the error is nil.
-
-    go: version4.go:40:6 -/
+    go: version4.go:39:6 -/
 noncomputable def NewRandom.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc UUID.ty))) (App (Val (GoInstruction (GoZeroVal UUID.ty))) (Val #())))
   (Let "$res1" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
   (Seq (App (Val exceptionDo)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (App (App (Val (GoInstruction (FuncResolve newRandomFromPool []))) (Val #())) (Val #()))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore UUID.ty))) (Pair (Var "$res0") (Var "$r0"))))))))))))
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (GlobalVarAddr poolEnabled))) (Val #()))))
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.io.Reader.ty))) (App (Val (GoInstruction (GlobalVarAddr rander))) (Val #())))
+  (App (App (Val (GoInstruction (FuncResolve NewRandomFromReader []))) (Val #())) (Var "$a0")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore UUID.ty))) (Pair (Var "$res0") (Var "$r0"))))))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (Pair (App (Val (GoInstruction (GoLoad UUID.ty))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))
+
+/-- NewRandomFromReader returns a UUID based on bytes read from a given io.Reader.
+
+    go: version4.go:47:6 -/
+noncomputable def NewRandomFromReader.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "r"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc UUID.ty))) (App (Val (GoInstruction (GoZeroVal UUID.ty))) (Val #())))
+  (Let "$res1" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "r" (App (Val (GoInstruction (GoAlloc _root_.Perennial.io.Reader.ty))) (Var "r"))
   (Let "uuid" (App (Val (GoInstruction (GoAlloc UUID.ty))) (App (Val (GoInstruction (GoZeroVal UUID.ty))) (Val #())))
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.io.Reader.ty))) (Var "r"))
+  (Let "$a1" (Let "$s" (Var "uuid")
+  (App (Val (GoInstruction (Slice UUID.ty))) (Pair (Pair (Var "$s") (Val #(W64 0))) (Val #(W64 16)))))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.io.ReadFull []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoOr go.byte))) (Pair (App (Val (GoInstruction (GoOp GoAnd go.byte))) (Pair (App (Val (GoInstruction (GoLoad go.byte))) (App (Val (GoInstruction (IndexRef UUID.ty))) (Pair (Var "uuid") (Val #(W64 6))))) (Val #(W8 15)))) (Val #(W8 64))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoOr go.byte))) (Pair (App (Val (GoInstruction (GoOp GoAnd go.byte))) (Pair (App (Val (GoInstruction (GoLoad go.byte))) (App (Val (GoInstruction (IndexRef UUID.ty))) (Pair (Var "uuid") (Val #(W64 8))))) (Val #(W8 63)))) (Val #(W8 128))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad UUID.ty))) (Var "uuid"))
+  (Let "$r1" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore UUID.ty))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.byte))) (Pair (App (Val (GoInstruction (IndexRef UUID.ty))) (Pair (Var "uuid") (Val #(W64 8)))) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.byte))) (Pair (App (Val (GoInstruction (IndexRef UUID.ty))) (Pair (Var "uuid") (Val #(W64 6)))) (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad UUID.ty))) (App (Val (GoInstruction (GlobalVarAddr Nil))) (Val #())))
+  (Let "$r1" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore UUID.ty))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
+  (App (Val doExecute)
+  (Var "$r0"))))))))))))
+  (Pair (App (Val (GoInstruction (GoLoad UUID.ty))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))
+
+/-- go: version4.go:58:6 -/
+noncomputable def newRandomFromPool.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc UUID.ty))) (App (Val (GoInstruction (GoZeroVal UUID.ty))) (Val #())))
+  (Let "$res1" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "uuid" (App (Val (GoInstruction (GoAlloc UUID.ty))) (App (Val (GoInstruction (GoZeroVal UUID.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoOp GoOr go.byte))) (Pair (App (Val (GoInstruction (GoOp GoAnd go.byte))) (Pair (App (Val (GoInstruction (GoLoad go.byte))) (App (Val (GoInstruction (IndexRef UUID.ty))) (Pair (Var "uuid") (Val #(W64 6))))) (Val #(W8 15)))) (Val #(W8 64))))
@@ -177,19 +454,94 @@ noncomputable def NewRandom.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.byte))) (Pair (App (Val (GoInstruction (IndexRef UUID.ty))) (Pair (Var "uuid") (Val #(W64 6)))) (Var "$r0"))))))))
   (App (Val doExecute)
-  (Let "$a0" (Let "$s" (Var "uuid")
-  (App (Val (GoInstruction (Slice UUID.ty))) (Pair (Pair (Var "$s") (Val #(W64 8))) (Val #(W64 16)))))
-  (Let "$a1" (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.goose_lang.primitive.RandomUint64 []))) (Val #())) (Val #()))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.encoding.binary.bigEndian.ty) go!"PutUint64"))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.encoding.binary.BigEndian))) (Val #()))) (Var "$a0")) (Var "$a1"))))))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (GlobalVarAddr poolMu))) (Val #()))) (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (GlobalVarAddr poolPos))) (Val #())) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (GlobalVarAddr poolPos))) (Val #()))) (Val #(W64 16))))))))))
   (App (Val doExecute)
   (Let "$a0" (Let "$s" (Var "uuid")
-  (App (Val (GoInstruction (Slice UUID.ty))) (Pair (Pair (Var "$s") (Val #(W64 0))) (Val #(W64 8)))))
-  (Let "$a1" (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.goose_lang.primitive.RandomUint64 []))) (Val #())) (Val #()))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.encoding.binary.bigEndian.ty) go!"PutUint64"))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.encoding.binary.BigEndian))) (Val #()))) (Var "$a0")) (Var "$a1"))))))))
+  (App (Val (GoInstruction (Slice UUID.ty))) (Pair (Pair (Var "$s") (Val #(W64 0))) (Val #(W64 16)))))
+  (Let "$a1" (Let "$s" (App (Val (GoInstruction (GlobalVarAddr pool))) (Val #()))
+  (App (Val (GoInstruction (Slice (go.GoType.ArrayType 256 go.byte)))) (Pair (Pair (Var "$s") (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (GlobalVarAddr poolPos))) (Val #())))) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (GlobalVarAddr poolPos))) (Val #()))) (Val #(W64 16)))))))
+  (App (App (App (Val (GoInstruction (FuncResolve go.copy [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0")) (Var "$a1"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (GlobalVarAddr poolPos))) (Val #()))) (App (Val (GoInstruction (Convert go.untypedInt go.int))) (Val randPoolSize)))))
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.io.Reader.ty))) (App (Val (GoInstruction (GlobalVarAddr rander))) (Val #())))
+  (Let "$a1" (Let "$s" (App (Val (GoInstruction (GlobalVarAddr pool))) (Val #()))
+  (App (Val (GoInstruction (Slice (go.GoType.ArrayType 256 go.byte)))) (Pair (Pair (Var "$s") (Val #(W64 0))) (Val #(W64 256)))))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.io.ReadFull []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Val #(W64 0))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (GlobalVarAddr poolPos))) (Val #())) (Var "$r0")))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad UUID.ty))) (App (Val (GoInstruction (GlobalVarAddr Nil))) (Val #())))
+  (Let "$r1" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore UUID.ty))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (GlobalVarAddr poolMu))) (Val #()))) (Val #()))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
+  (App (Val doExecute)
+  (Var "$r0")))))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (GlobalVarAddr poolMu))) (Val #()))) (Val #()))))))
   (Pair (App (Val (GoInstruction (GoLoad UUID.ty))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))
 
+/-- The package variables goose does not translate (the `skip` entries of the package's
+goose config): no Lean name, allocation or initialization step, so no translated code names
+them. Trusted: not running each one's Go initializer is unobservable (it terminates, cannot
+panic, and has no effect beyond the variable), for the reason given.
+
+- `NameSpaceDNS` (`var NameSpaceDNS = Must(Parse("6ba7b810-9dad-11d1-80b4-00c04fd430c8"))`): `Must(Parse(c))` of a constant `c`, a well-formed UUID string (hash.go): `Parse` of it returns a nil
+error (it is 36 bytes, with dashes at 8, 13, 18 and 23 and hex digits elsewhere: every byte pair is in
+`xvalues`), so `Must` returns and the initializer terminates without a panic, writing only its
+variable (every Go program importing uuid runs it at start).
+- `NameSpaceURL` (`var NameSpaceURL = Must(Parse("6ba7b811-9dad-11d1-80b4-00c04fd430c8"))`): `Must(Parse(c))` of a constant `c`, a well-formed UUID string (hash.go): `Parse` of it returns a nil
+error (it is 36 bytes, with dashes at 8, 13, 18 and 23 and hex digits elsewhere: every byte pair is in
+`xvalues`), so `Must` returns and the initializer terminates without a panic, writing only its
+variable (every Go program importing uuid runs it at start).
+- `NameSpaceOID` (`var NameSpaceOID = Must(Parse("6ba7b812-9dad-11d1-80b4-00c04fd430c8"))`): `Must(Parse(c))` of a constant `c`, a well-formed UUID string (hash.go): `Parse` of it returns a nil
+error (it is 36 bytes, with dashes at 8, 13, 18 and 23 and hex digits elsewhere: every byte pair is in
+`xvalues`), so `Must` returns and the initializer terminates without a panic, writing only its
+variable (every Go program importing uuid runs it at start).
+- `NameSpaceX500` (`var NameSpaceX500 = Must(Parse("6ba7b814-9dad-11d1-80b4-00c04fd430c8"))`): `Must(Parse(c))` of a constant `c`, a well-formed UUID string (hash.go): `Parse` of it returns a nil
+error (it is 36 bytes, with dashes at 8, 13, 18 and 23 and hex digits elsewhere: every byte pair is in
+`xvalues`), so `Must` returns and the initializer terminates without a panic, writing only its
+variable (every Go program importing uuid runs it at start).
+- `interfaces` (`var interfaces []net.Interface // cached list of interfaces`): A zero value, `var interfaces []net.Interface` (node_net.go): nil, no allocation and no call. Skipped
+rather than translated because its type is `net`'s, which would make uuid import `net` for a variable
+that only the untranslated `node_net.go` reads.
+- `jsonNull` (`var jsonNull = []byte("null")`): A conversion of a constant, `[]byte("null")` (null.go): an allocation with no call; it terminates,
+cannot panic and has no effect beyond its variable.
+-/
+noncomputable def skipped' : List go.SkippedVar := [
+  ⟨"github.com/google/uuid.NameSpaceDNS", "`Must(Parse(c))` of a constant `c`, a well-formed UUID string (hash.go): `Parse` of it returns a nil\nerror (it is 36 bytes, with dashes at 8, 13, 18 and 23 and hex digits elsewhere: every byte pair is in\n`xvalues`), so `Must` returns and the initializer terminates without a panic, writing only its\nvariable (every Go program importing uuid runs it at start).", "var NameSpaceDNS = Must(Parse(\"6ba7b810-9dad-11d1-80b4-00c04fd430c8\"))"⟩,
+  ⟨"github.com/google/uuid.NameSpaceURL", "`Must(Parse(c))` of a constant `c`, a well-formed UUID string (hash.go): `Parse` of it returns a nil\nerror (it is 36 bytes, with dashes at 8, 13, 18 and 23 and hex digits elsewhere: every byte pair is in\n`xvalues`), so `Must` returns and the initializer terminates without a panic, writing only its\nvariable (every Go program importing uuid runs it at start).", "var NameSpaceURL = Must(Parse(\"6ba7b811-9dad-11d1-80b4-00c04fd430c8\"))"⟩,
+  ⟨"github.com/google/uuid.NameSpaceOID", "`Must(Parse(c))` of a constant `c`, a well-formed UUID string (hash.go): `Parse` of it returns a nil\nerror (it is 36 bytes, with dashes at 8, 13, 18 and 23 and hex digits elsewhere: every byte pair is in\n`xvalues`), so `Must` returns and the initializer terminates without a panic, writing only its\nvariable (every Go program importing uuid runs it at start).", "var NameSpaceOID = Must(Parse(\"6ba7b812-9dad-11d1-80b4-00c04fd430c8\"))"⟩,
+  ⟨"github.com/google/uuid.NameSpaceX500", "`Must(Parse(c))` of a constant `c`, a well-formed UUID string (hash.go): `Parse` of it returns a nil\nerror (it is 36 bytes, with dashes at 8, 13, 18 and 23 and hex digits elsewhere: every byte pair is in\n`xvalues`), so `Must` returns and the initializer terminates without a panic, writing only its\nvariable (every Go program importing uuid runs it at start).", "var NameSpaceX500 = Must(Parse(\"6ba7b814-9dad-11d1-80b4-00c04fd430c8\"))"⟩,
+  ⟨"github.com/google/uuid.interfaces", "A zero value, `var interfaces []net.Interface` (node_net.go): nil, no allocation and no call. Skipped\nrather than translated because its type is `net`'s, which would make uuid import `net` for a variable\nthat only the untranslated `node_net.go` reads.", "var interfaces []net.Interface // cached list of interfaces"⟩,
+  ⟨"github.com/google/uuid.jsonNull", "A conversion of a constant, `[]byte(\"null\")` (null.go): an allocation with no call; it terminates,\ncannot panic and has no effect beyond its variable.", "var jsonNull = []byte(\"null\")"⟩]
+
 noncomputable instance info' : PkgInfo pkg_id.github_com.google.uuid where
-  pkgImportedPkgs := [pkg_id.encoding.binary, pkg_id.github_com.goose_lang.primitive]
+  pkgImportedPkgs := [pkg_id.encoding.binary, pkg_id.sync, pkg_id.time, pkg_id.io, pkg_id.crypto.rand]
 
 opaque «_».init [GooseExts] [GoGlobalContext] : val
 
@@ -199,6 +551,25 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val exceptionDo)
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (FuncResolve _root_.Perennial.time.Now []))) (Val #()))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$v0" (Val #(W8 255))
   (Let "$v1" (Val #(W8 255))
@@ -457,28 +828,76 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (Let "$v254" (Val #(W8 255))
   (Let "$v255" (Val #(W8 255))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.ArrayType 256 go.byte)))) (LiteralValue [(KeyedElement none (ElementExpression go.byte (Var "$v0"))), (KeyedElement none (ElementExpression go.byte (Var "$v1"))), (KeyedElement none (ElementExpression go.byte (Var "$v2"))), (KeyedElement none (ElementExpression go.byte (Var "$v3"))), (KeyedElement none (ElementExpression go.byte (Var "$v4"))), (KeyedElement none (ElementExpression go.byte (Var "$v5"))), (KeyedElement none (ElementExpression go.byte (Var "$v6"))), (KeyedElement none (ElementExpression go.byte (Var "$v7"))), (KeyedElement none (ElementExpression go.byte (Var "$v8"))), (KeyedElement none (ElementExpression go.byte (Var "$v9"))), (KeyedElement none (ElementExpression go.byte (Var "$v10"))), (KeyedElement none (ElementExpression go.byte (Var "$v11"))), (KeyedElement none (ElementExpression go.byte (Var "$v12"))), (KeyedElement none (ElementExpression go.byte (Var "$v13"))), (KeyedElement none (ElementExpression go.byte (Var "$v14"))), (KeyedElement none (ElementExpression go.byte (Var "$v15"))), (KeyedElement none (ElementExpression go.byte (Var "$v16"))), (KeyedElement none (ElementExpression go.byte (Var "$v17"))), (KeyedElement none (ElementExpression go.byte (Var "$v18"))), (KeyedElement none (ElementExpression go.byte (Var "$v19"))), (KeyedElement none (ElementExpression go.byte (Var "$v20"))), (KeyedElement none (ElementExpression go.byte (Var "$v21"))), (KeyedElement none (ElementExpression go.byte (Var "$v22"))), (KeyedElement none (ElementExpression go.byte (Var "$v23"))), (KeyedElement none (ElementExpression go.byte (Var "$v24"))), (KeyedElement none (ElementExpression go.byte (Var "$v25"))), (KeyedElement none (ElementExpression go.byte (Var "$v26"))), (KeyedElement none (ElementExpression go.byte (Var "$v27"))), (KeyedElement none (ElementExpression go.byte (Var "$v28"))), (KeyedElement none (ElementExpression go.byte (Var "$v29"))), (KeyedElement none (ElementExpression go.byte (Var "$v30"))), (KeyedElement none (ElementExpression go.byte (Var "$v31"))), (KeyedElement none (ElementExpression go.byte (Var "$v32"))), (KeyedElement none (ElementExpression go.byte (Var "$v33"))), (KeyedElement none (ElementExpression go.byte (Var "$v34"))), (KeyedElement none (ElementExpression go.byte (Var "$v35"))), (KeyedElement none (ElementExpression go.byte (Var "$v36"))), (KeyedElement none (ElementExpression go.byte (Var "$v37"))), (KeyedElement none (ElementExpression go.byte (Var "$v38"))), (KeyedElement none (ElementExpression go.byte (Var "$v39"))), (KeyedElement none (ElementExpression go.byte (Var "$v40"))), (KeyedElement none (ElementExpression go.byte (Var "$v41"))), (KeyedElement none (ElementExpression go.byte (Var "$v42"))), (KeyedElement none (ElementExpression go.byte (Var "$v43"))), (KeyedElement none (ElementExpression go.byte (Var "$v44"))), (KeyedElement none (ElementExpression go.byte (Var "$v45"))), (KeyedElement none (ElementExpression go.byte (Var "$v46"))), (KeyedElement none (ElementExpression go.byte (Var "$v47"))), (KeyedElement none (ElementExpression go.byte (Var "$v48"))), (KeyedElement none (ElementExpression go.byte (Var "$v49"))), (KeyedElement none (ElementExpression go.byte (Var "$v50"))), (KeyedElement none (ElementExpression go.byte (Var "$v51"))), (KeyedElement none (ElementExpression go.byte (Var "$v52"))), (KeyedElement none (ElementExpression go.byte (Var "$v53"))), (KeyedElement none (ElementExpression go.byte (Var "$v54"))), (KeyedElement none (ElementExpression go.byte (Var "$v55"))), (KeyedElement none (ElementExpression go.byte (Var "$v56"))), (KeyedElement none (ElementExpression go.byte (Var "$v57"))), (KeyedElement none (ElementExpression go.byte (Var "$v58"))), (KeyedElement none (ElementExpression go.byte (Var "$v59"))), (KeyedElement none (ElementExpression go.byte (Var "$v60"))), (KeyedElement none (ElementExpression go.byte (Var "$v61"))), (KeyedElement none (ElementExpression go.byte (Var "$v62"))), (KeyedElement none (ElementExpression go.byte (Var "$v63"))), (KeyedElement none (ElementExpression go.byte (Var "$v64"))), (KeyedElement none (ElementExpression go.byte (Var "$v65"))), (KeyedElement none (ElementExpression go.byte (Var "$v66"))), (KeyedElement none (ElementExpression go.byte (Var "$v67"))), (KeyedElement none (ElementExpression go.byte (Var "$v68"))), (KeyedElement none (ElementExpression go.byte (Var "$v69"))), (KeyedElement none (ElementExpression go.byte (Var "$v70"))), (KeyedElement none (ElementExpression go.byte (Var "$v71"))), (KeyedElement none (ElementExpression go.byte (Var "$v72"))), (KeyedElement none (ElementExpression go.byte (Var "$v73"))), (KeyedElement none (ElementExpression go.byte (Var "$v74"))), (KeyedElement none (ElementExpression go.byte (Var "$v75"))), (KeyedElement none (ElementExpression go.byte (Var "$v76"))), (KeyedElement none (ElementExpression go.byte (Var "$v77"))), (KeyedElement none (ElementExpression go.byte (Var "$v78"))), (KeyedElement none (ElementExpression go.byte (Var "$v79"))), (KeyedElement none (ElementExpression go.byte (Var "$v80"))), (KeyedElement none (ElementExpression go.byte (Var "$v81"))), (KeyedElement none (ElementExpression go.byte (Var "$v82"))), (KeyedElement none (ElementExpression go.byte (Var "$v83"))), (KeyedElement none (ElementExpression go.byte (Var "$v84"))), (KeyedElement none (ElementExpression go.byte (Var "$v85"))), (KeyedElement none (ElementExpression go.byte (Var "$v86"))), (KeyedElement none (ElementExpression go.byte (Var "$v87"))), (KeyedElement none (ElementExpression go.byte (Var "$v88"))), (KeyedElement none (ElementExpression go.byte (Var "$v89"))), (KeyedElement none (ElementExpression go.byte (Var "$v90"))), (KeyedElement none (ElementExpression go.byte (Var "$v91"))), (KeyedElement none (ElementExpression go.byte (Var "$v92"))), (KeyedElement none (ElementExpression go.byte (Var "$v93"))), (KeyedElement none (ElementExpression go.byte (Var "$v94"))), (KeyedElement none (ElementExpression go.byte (Var "$v95"))), (KeyedElement none (ElementExpression go.byte (Var "$v96"))), (KeyedElement none (ElementExpression go.byte (Var "$v97"))), (KeyedElement none (ElementExpression go.byte (Var "$v98"))), (KeyedElement none (ElementExpression go.byte (Var "$v99"))), (KeyedElement none (ElementExpression go.byte (Var "$v100"))), (KeyedElement none (ElementExpression go.byte (Var "$v101"))), (KeyedElement none (ElementExpression go.byte (Var "$v102"))), (KeyedElement none (ElementExpression go.byte (Var "$v103"))), (KeyedElement none (ElementExpression go.byte (Var "$v104"))), (KeyedElement none (ElementExpression go.byte (Var "$v105"))), (KeyedElement none (ElementExpression go.byte (Var "$v106"))), (KeyedElement none (ElementExpression go.byte (Var "$v107"))), (KeyedElement none (ElementExpression go.byte (Var "$v108"))), (KeyedElement none (ElementExpression go.byte (Var "$v109"))), (KeyedElement none (ElementExpression go.byte (Var "$v110"))), (KeyedElement none (ElementExpression go.byte (Var "$v111"))), (KeyedElement none (ElementExpression go.byte (Var "$v112"))), (KeyedElement none (ElementExpression go.byte (Var "$v113"))), (KeyedElement none (ElementExpression go.byte (Var "$v114"))), (KeyedElement none (ElementExpression go.byte (Var "$v115"))), (KeyedElement none (ElementExpression go.byte (Var "$v116"))), (KeyedElement none (ElementExpression go.byte (Var "$v117"))), (KeyedElement none (ElementExpression go.byte (Var "$v118"))), (KeyedElement none (ElementExpression go.byte (Var "$v119"))), (KeyedElement none (ElementExpression go.byte (Var "$v120"))), (KeyedElement none (ElementExpression go.byte (Var "$v121"))), (KeyedElement none (ElementExpression go.byte (Var "$v122"))), (KeyedElement none (ElementExpression go.byte (Var "$v123"))), (KeyedElement none (ElementExpression go.byte (Var "$v124"))), (KeyedElement none (ElementExpression go.byte (Var "$v125"))), (KeyedElement none (ElementExpression go.byte (Var "$v126"))), (KeyedElement none (ElementExpression go.byte (Var "$v127"))), (KeyedElement none (ElementExpression go.byte (Var "$v128"))), (KeyedElement none (ElementExpression go.byte (Var "$v129"))), (KeyedElement none (ElementExpression go.byte (Var "$v130"))), (KeyedElement none (ElementExpression go.byte (Var "$v131"))), (KeyedElement none (ElementExpression go.byte (Var "$v132"))), (KeyedElement none (ElementExpression go.byte (Var "$v133"))), (KeyedElement none (ElementExpression go.byte (Var "$v134"))), (KeyedElement none (ElementExpression go.byte (Var "$v135"))), (KeyedElement none (ElementExpression go.byte (Var "$v136"))), (KeyedElement none (ElementExpression go.byte (Var "$v137"))), (KeyedElement none (ElementExpression go.byte (Var "$v138"))), (KeyedElement none (ElementExpression go.byte (Var "$v139"))), (KeyedElement none (ElementExpression go.byte (Var "$v140"))), (KeyedElement none (ElementExpression go.byte (Var "$v141"))), (KeyedElement none (ElementExpression go.byte (Var "$v142"))), (KeyedElement none (ElementExpression go.byte (Var "$v143"))), (KeyedElement none (ElementExpression go.byte (Var "$v144"))), (KeyedElement none (ElementExpression go.byte (Var "$v145"))), (KeyedElement none (ElementExpression go.byte (Var "$v146"))), (KeyedElement none (ElementExpression go.byte (Var "$v147"))), (KeyedElement none (ElementExpression go.byte (Var "$v148"))), (KeyedElement none (ElementExpression go.byte (Var "$v149"))), (KeyedElement none (ElementExpression go.byte (Var "$v150"))), (KeyedElement none (ElementExpression go.byte (Var "$v151"))), (KeyedElement none (ElementExpression go.byte (Var "$v152"))), (KeyedElement none (ElementExpression go.byte (Var "$v153"))), (KeyedElement none (ElementExpression go.byte (Var "$v154"))), (KeyedElement none (ElementExpression go.byte (Var "$v155"))), (KeyedElement none (ElementExpression go.byte (Var "$v156"))), (KeyedElement none (ElementExpression go.byte (Var "$v157"))), (KeyedElement none (ElementExpression go.byte (Var "$v158"))), (KeyedElement none (ElementExpression go.byte (Var "$v159"))), (KeyedElement none (ElementExpression go.byte (Var "$v160"))), (KeyedElement none (ElementExpression go.byte (Var "$v161"))), (KeyedElement none (ElementExpression go.byte (Var "$v162"))), (KeyedElement none (ElementExpression go.byte (Var "$v163"))), (KeyedElement none (ElementExpression go.byte (Var "$v164"))), (KeyedElement none (ElementExpression go.byte (Var "$v165"))), (KeyedElement none (ElementExpression go.byte (Var "$v166"))), (KeyedElement none (ElementExpression go.byte (Var "$v167"))), (KeyedElement none (ElementExpression go.byte (Var "$v168"))), (KeyedElement none (ElementExpression go.byte (Var "$v169"))), (KeyedElement none (ElementExpression go.byte (Var "$v170"))), (KeyedElement none (ElementExpression go.byte (Var "$v171"))), (KeyedElement none (ElementExpression go.byte (Var "$v172"))), (KeyedElement none (ElementExpression go.byte (Var "$v173"))), (KeyedElement none (ElementExpression go.byte (Var "$v174"))), (KeyedElement none (ElementExpression go.byte (Var "$v175"))), (KeyedElement none (ElementExpression go.byte (Var "$v176"))), (KeyedElement none (ElementExpression go.byte (Var "$v177"))), (KeyedElement none (ElementExpression go.byte (Var "$v178"))), (KeyedElement none (ElementExpression go.byte (Var "$v179"))), (KeyedElement none (ElementExpression go.byte (Var "$v180"))), (KeyedElement none (ElementExpression go.byte (Var "$v181"))), (KeyedElement none (ElementExpression go.byte (Var "$v182"))), (KeyedElement none (ElementExpression go.byte (Var "$v183"))), (KeyedElement none (ElementExpression go.byte (Var "$v184"))), (KeyedElement none (ElementExpression go.byte (Var "$v185"))), (KeyedElement none (ElementExpression go.byte (Var "$v186"))), (KeyedElement none (ElementExpression go.byte (Var "$v187"))), (KeyedElement none (ElementExpression go.byte (Var "$v188"))), (KeyedElement none (ElementExpression go.byte (Var "$v189"))), (KeyedElement none (ElementExpression go.byte (Var "$v190"))), (KeyedElement none (ElementExpression go.byte (Var "$v191"))), (KeyedElement none (ElementExpression go.byte (Var "$v192"))), (KeyedElement none (ElementExpression go.byte (Var "$v193"))), (KeyedElement none (ElementExpression go.byte (Var "$v194"))), (KeyedElement none (ElementExpression go.byte (Var "$v195"))), (KeyedElement none (ElementExpression go.byte (Var "$v196"))), (KeyedElement none (ElementExpression go.byte (Var "$v197"))), (KeyedElement none (ElementExpression go.byte (Var "$v198"))), (KeyedElement none (ElementExpression go.byte (Var "$v199"))), (KeyedElement none (ElementExpression go.byte (Var "$v200"))), (KeyedElement none (ElementExpression go.byte (Var "$v201"))), (KeyedElement none (ElementExpression go.byte (Var "$v202"))), (KeyedElement none (ElementExpression go.byte (Var "$v203"))), (KeyedElement none (ElementExpression go.byte (Var "$v204"))), (KeyedElement none (ElementExpression go.byte (Var "$v205"))), (KeyedElement none (ElementExpression go.byte (Var "$v206"))), (KeyedElement none (ElementExpression go.byte (Var "$v207"))), (KeyedElement none (ElementExpression go.byte (Var "$v208"))), (KeyedElement none (ElementExpression go.byte (Var "$v209"))), (KeyedElement none (ElementExpression go.byte (Var "$v210"))), (KeyedElement none (ElementExpression go.byte (Var "$v211"))), (KeyedElement none (ElementExpression go.byte (Var "$v212"))), (KeyedElement none (ElementExpression go.byte (Var "$v213"))), (KeyedElement none (ElementExpression go.byte (Var "$v214"))), (KeyedElement none (ElementExpression go.byte (Var "$v215"))), (KeyedElement none (ElementExpression go.byte (Var "$v216"))), (KeyedElement none (ElementExpression go.byte (Var "$v217"))), (KeyedElement none (ElementExpression go.byte (Var "$v218"))), (KeyedElement none (ElementExpression go.byte (Var "$v219"))), (KeyedElement none (ElementExpression go.byte (Var "$v220"))), (KeyedElement none (ElementExpression go.byte (Var "$v221"))), (KeyedElement none (ElementExpression go.byte (Var "$v222"))), (KeyedElement none (ElementExpression go.byte (Var "$v223"))), (KeyedElement none (ElementExpression go.byte (Var "$v224"))), (KeyedElement none (ElementExpression go.byte (Var "$v225"))), (KeyedElement none (ElementExpression go.byte (Var "$v226"))), (KeyedElement none (ElementExpression go.byte (Var "$v227"))), (KeyedElement none (ElementExpression go.byte (Var "$v228"))), (KeyedElement none (ElementExpression go.byte (Var "$v229"))), (KeyedElement none (ElementExpression go.byte (Var "$v230"))), (KeyedElement none (ElementExpression go.byte (Var "$v231"))), (KeyedElement none (ElementExpression go.byte (Var "$v232"))), (KeyedElement none (ElementExpression go.byte (Var "$v233"))), (KeyedElement none (ElementExpression go.byte (Var "$v234"))), (KeyedElement none (ElementExpression go.byte (Var "$v235"))), (KeyedElement none (ElementExpression go.byte (Var "$v236"))), (KeyedElement none (ElementExpression go.byte (Var "$v237"))), (KeyedElement none (ElementExpression go.byte (Var "$v238"))), (KeyedElement none (ElementExpression go.byte (Var "$v239"))), (KeyedElement none (ElementExpression go.byte (Var "$v240"))), (KeyedElement none (ElementExpression go.byte (Var "$v241"))), (KeyedElement none (ElementExpression go.byte (Var "$v242"))), (KeyedElement none (ElementExpression go.byte (Var "$v243"))), (KeyedElement none (ElementExpression go.byte (Var "$v244"))), (KeyedElement none (ElementExpression go.byte (Var "$v245"))), (KeyedElement none (ElementExpression go.byte (Var "$v246"))), (KeyedElement none (ElementExpression go.byte (Var "$v247"))), (KeyedElement none (ElementExpression go.byte (Var "$v248"))), (KeyedElement none (ElementExpression go.byte (Var "$v249"))), (KeyedElement none (ElementExpression go.byte (Var "$v250"))), (KeyedElement none (ElementExpression go.byte (Var "$v251"))), (KeyedElement none (ElementExpression go.byte (Var "$v252"))), (KeyedElement none (ElementExpression go.byte (Var "$v253"))), (KeyedElement none (ElementExpression go.byte (Var "$v254"))), (KeyedElement none (ElementExpression go.byte (Var "$v255")))]))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad _root_.Perennial.io.Reader.ty))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.crypto.rand.Reader))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Val #false)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedInt go.int))) (Val randPoolSize))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.ArrayType 256 go.byte)))) (Pair (App (Val (GoInstruction (GlobalVarAddr xvalues))) (Val #())) (Var "$r0")))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (GlobalVarAddr poolPos))) (Val #())) (Var "$r0")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (App (Val (GoInstruction (GlobalVarAddr poolEnabled))) (Val #())) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.io.Reader.ty))) (Pair (App (Val (GoInstruction (GlobalVarAddr rander))) (Val #())) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.ArrayType 256 go.byte)))) (Pair (App (Val (GoInstruction (GlobalVarAddr xvalues))) (Val #())) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.FunctionType (go.signature.Signature [] false [_root_.Perennial.time.Time.ty]))))) (Pair (App (Val (GoInstruction (GlobalVarAddr timeNow))) (Val #())) (Var "$r0"))))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.encoding.binary.initialize') (Val #()))))))
   (App (Val doExecute)
-  (App (Val _root_.Perennial.github_com.goose_lang.primitive.initialize') (Val #()))))))
+  (App (Val _root_.Perennial.sync.initialize') (Val #()))))))
   (App (Val doExecute)
-  (App (Val (go.GlobalAlloc xvalues (go.GoType.ArrayType 256 go.byte))) (Val #()))))))))
+  (App (Val _root_.Perennial.time.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.io.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.crypto.rand.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (go.GlobalAlloc Nil UUID.ty)) (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (go.GlobalAlloc nodeMu _root_.Perennial.sync.Mutex.ty)) (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (go.GlobalAlloc ifname go.string)) (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (go.GlobalAlloc nodeID (go.GoType.ArrayType 6 go.byte))) (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (go.GlobalAlloc zeroID (go.GoType.ArrayType 6 go.byte))) (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (go.GlobalAlloc timeMu _root_.Perennial.sync.Mutex.ty)) (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (go.GlobalAlloc lasttime go.uint64)) (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (go.GlobalAlloc clockSeq go.uint16)) (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (go.GlobalAlloc timeNow (go.GoType.FunctionType (go.signature.Signature [] false [_root_.Perennial.time.Time.ty])))) (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (go.GlobalAlloc xvalues (go.GoType.ArrayType 256 go.byte))) (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (go.GlobalAlloc rander _root_.Perennial.io.Reader.ty)) (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (go.GlobalAlloc poolEnabled go.bool)) (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (go.GlobalAlloc poolMu _root_.Perennial.sync.Mutex.ty)) (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (go.GlobalAlloc poolPos go.int)) (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (go.GlobalAlloc pool (go.GoType.ArrayType 256 go.byte))) (Val #()))))))))
 
-abbrev Time [GooseExts] : Type := w64
+abbrev Domain [GooseExts] : Type := w8
 
-@[reducible] noncomputable def Time.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
-  go.int64
+@[reducible] noncomputable def Domain.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  go.byte
 
-class Time.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  underlying : go.UnderlyingDirectedEq Time.ty Time.underlying
-  method_set : go.MethodSetIs Time.ty []
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType Time.ty) []
+class Domain.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  underlying : go.UnderlyingDirectedEq Domain.ty Domain.underlying
+  method_set : go.MethodSetIs Domain.ty [(go!"String", (some (go.signature.Signature [] false [go.string])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType Domain.ty) [(go!"String", (some (go.signature.Signature [] false [go.string])))]
 
-attribute [instance] Time.TypeAssumptions.underlying
-  Time.TypeAssumptions.method_set
-  Time.TypeAssumptions.ptr_method_set
+attribute [instance] Domain.TypeAssumptions.underlying
+  Domain.TypeAssumptions.method_set
+  Domain.TypeAssumptions.ptr_method_set
 
 abbrev UUID [GooseExts] : Type := (GoArray w8 16)
 
@@ -487,8 +906,8 @@ abbrev UUID [GooseExts] : Type := (GoArray w8 16)
 
 class UUID.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   underlying : go.UnderlyingDirectedEq UUID.ty UUID.underlying
-  method_set : go.MethodSetIs UUID.ty [(go!"ID", (some (go.signature.Signature [] false [go.uint32]))), (go!"MarshalBinary", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), go.error]))), (go!"MarshalText", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), go.error]))), (go!"String", (some (go.signature.Signature [] false [go.string]))), (go!"Time", (some (go.signature.Signature [] false [Time.ty]))), (go!"Value", (some (go.signature.Signature [] false [(go.GoType.Named go!"database/sql/driver.Value" []), go.error])))]
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType UUID.ty) [(go!"ID", (some (go.signature.Signature [] false [go.uint32]))), (go!"MarshalBinary", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), go.error]))), (go!"MarshalText", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), go.error]))), (go!"Scan", (some (go.signature.Signature [(go.GoType.InterfaceType [])] false [go.error]))), (go!"String", (some (go.signature.Signature [] false [go.string]))), (go!"Time", (some (go.signature.Signature [] false [Time.ty]))), (go!"UnmarshalBinary", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.error]))), (go!"UnmarshalText", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.error]))), (go!"Value", (some (go.signature.Signature [] false [(go.GoType.Named go!"database/sql/driver.Value" []), go.error])))]
+  method_set : go.MethodSetIs UUID.ty [(go!"ClockSequence", (some (go.signature.Signature [] false [go.int]))), (go!"Domain", (some (go.signature.Signature [] false [Domain.ty]))), (go!"ID", (some (go.signature.Signature [] false [go.uint32]))), (go!"MarshalBinary", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), go.error]))), (go!"MarshalText", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), go.error]))), (go!"NodeID", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte)]))), (go!"String", (some (go.signature.Signature [] false [go.string]))), (go!"Time", (some (go.signature.Signature [] false [Time.ty]))), (go!"URN", (some (go.signature.Signature [] false [go.string]))), (go!"Value", (some (go.signature.Signature [] false [(go.GoType.Named go!"database/sql/driver.Value" []), go.error]))), (go!"Variant", (some (go.signature.Signature [] false [Variant.ty]))), (go!"Version", (some (go.signature.Signature [] false [Version.ty])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType UUID.ty) [(go!"ClockSequence", (some (go.signature.Signature [] false [go.int]))), (go!"Domain", (some (go.signature.Signature [] false [Domain.ty]))), (go!"ID", (some (go.signature.Signature [] false [go.uint32]))), (go!"MarshalBinary", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), go.error]))), (go!"MarshalText", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), go.error]))), (go!"NodeID", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte)]))), (go!"Scan", (some (go.signature.Signature [(go.GoType.InterfaceType [])] false [go.error]))), (go!"String", (some (go.signature.Signature [] false [go.string]))), (go!"Time", (some (go.signature.Signature [] false [Time.ty]))), (go!"URN", (some (go.signature.Signature [] false [go.string]))), (go!"UnmarshalBinary", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.error]))), (go!"UnmarshalText", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.error]))), (go!"Value", (some (go.signature.Signature [] false [(go.GoType.Named go!"database/sql/driver.Value" []), go.error]))), (go!"Variant", (some (go.signature.Signature [] false [Variant.ty]))), (go!"Version", (some (go.signature.Signature [] false [Version.ty])))]
   ID_unfold : MethodUnfold UUID.ty go!"ID" UUID.ID.impl
   ptr_ID_unfold : MethodUnfold (go.GoType.PointerType UUID.ty) go!"ID" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve UUID.ty go!"ID"))) (App (Val (GoInstruction (GoLoad UUID.ty))) (Var "$r"))))
@@ -498,6 +917,89 @@ attribute [instance] UUID.TypeAssumptions.underlying
   UUID.TypeAssumptions.ptr_method_set
   UUID.TypeAssumptions.ID_unfold
   UUID.TypeAssumptions.ptr_ID_unfold
+
+structure NullUUID [GooseExts] where
+  mk ::
+  UUID' : UUID
+  Valid' : Bool
+
+noncomputable instance NullUUID.zero_val [GooseExts] : ZeroVal NullUUID :=
+  ⟨NullUUID.mk zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def NullUUID.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"UUID" UUID.ty),
+(go.field_decl.FieldDecl go!"Valid" go.bool)]
+
+@[irreducible] noncomputable def NullUUID.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  NullUUID.fieldsUnsealed
+
+noncomputable instance equals_unfold_NullUUID [GooseExts] [GoGlobalContext] :
+    EqualsUnfold NullUUID.fields NullUUID.fieldsUnsealed :=
+  ⟨by unfold NullUUID.fields; rfl⟩
+
+@[reducible] noncomputable def NullUUID.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType NullUUID.fields)
+
+class NullUUID.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : go.TypeReprUnderlying NullUUID.underlying NullUUID
+  underlying : go.UnderlyingDirectedEq NullUUID.ty NullUUID.underlying
+  get_UUID : ∀ (x : NullUUID), go.IsGoStepPureDetTagged under (StructFieldGet NullUUID.underlying go!"UUID") #x (Val #(x.UUID'))
+  set_UUID : ∀ (x : NullUUID) (y : UUID), go.IsGoStepPureDetTagged under (StructFieldSet NullUUID.underlying go!"UUID") (PairV #x #y) (Val #(({ x with UUID' := y } : NullUUID)))
+  get_Valid : ∀ (x : NullUUID), go.IsGoStepPureDetTagged under (StructFieldGet NullUUID.underlying go!"Valid") #x (Val #(x.Valid'))
+  set_Valid : ∀ (x : NullUUID) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet NullUUID.underlying go!"Valid") (PairV #x #y) (Val #(({ x with Valid' := y } : NullUUID)))
+  method_set : go.MethodSetIs NullUUID.ty [(go!"MarshalBinary", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), go.error]))), (go!"MarshalJSON", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), go.error]))), (go!"MarshalText", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), go.error]))), (go!"Value", (some (go.signature.Signature [] false [(go.GoType.Named go!"database/sql/driver.Value" []), go.error])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType NullUUID.ty) [(go!"MarshalBinary", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), go.error]))), (go!"MarshalJSON", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), go.error]))), (go!"MarshalText", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), go.error]))), (go!"Scan", (some (go.signature.Signature [(go.GoType.InterfaceType [])] false [go.error]))), (go!"UnmarshalBinary", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.error]))), (go!"UnmarshalJSON", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.error]))), (go!"UnmarshalText", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.error]))), (go!"Value", (some (go.signature.Signature [] false [(go.GoType.Named go!"database/sql/driver.Value" []), go.error])))]
+
+attribute [instance] NullUUID.TypeAssumptions.type_repr
+  NullUUID.TypeAssumptions.underlying
+  NullUUID.TypeAssumptions.get_UUID
+  NullUUID.TypeAssumptions.set_UUID
+  NullUUID.TypeAssumptions.get_Valid
+  NullUUID.TypeAssumptions.set_Valid
+  NullUUID.TypeAssumptions.method_set
+  NullUUID.TypeAssumptions.ptr_method_set
+
+abbrev Time [GooseExts] : Type := w64
+
+@[reducible] noncomputable def Time.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  go.int64
+
+class Time.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  underlying : go.UnderlyingDirectedEq Time.ty Time.underlying
+  method_set : go.MethodSetIs Time.ty [(go!"UnixTime", (some (go.signature.Signature [] false [go.int64, go.int64])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType Time.ty) [(go!"UnixTime", (some (go.signature.Signature [] false [go.int64, go.int64])))]
+
+attribute [instance] Time.TypeAssumptions.underlying
+  Time.TypeAssumptions.method_set
+  Time.TypeAssumptions.ptr_method_set
+
+abbrev Version [GooseExts] : Type := w8
+
+@[reducible] noncomputable def Version.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  go.byte
+
+class Version.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  underlying : go.UnderlyingDirectedEq Version.ty Version.underlying
+  method_set : go.MethodSetIs Version.ty [(go!"String", (some (go.signature.Signature [] false [go.string])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType Version.ty) [(go!"String", (some (go.signature.Signature [] false [go.string])))]
+
+attribute [instance] Version.TypeAssumptions.underlying
+  Version.TypeAssumptions.method_set
+  Version.TypeAssumptions.ptr_method_set
+
+abbrev Variant [GooseExts] : Type := w8
+
+@[reducible] noncomputable def Variant.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  go.byte
+
+class Variant.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  underlying : go.UnderlyingDirectedEq Variant.ty Variant.underlying
+  method_set : go.MethodSetIs Variant.ty [(go!"String", (some (go.signature.Signature [] false [go.string])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType Variant.ty) [(go!"String", (some (go.signature.Signature [] false [go.string])))]
+
+attribute [instance] Variant.TypeAssumptions.underlying
+  Variant.TypeAssumptions.method_set
+  Variant.TypeAssumptions.ptr_method_set
 
 structure invalidLengthError [GooseExts] where
   mk ::
@@ -535,23 +1037,41 @@ attribute [instance] invalidLengthError.TypeAssumptions.type_repr
   invalidLengthError.TypeAssumptions.ptr_method_set
 
 class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  Domain_instance : Domain.TypeAssumptions
+  NullUUID_instance : NullUUID.TypeAssumptions
   Time_instance : Time.TypeAssumptions
   UUID_instance : UUID.TypeAssumptions
+  Version_instance : Version.TypeAssumptions
+  Variant_instance : Variant.TypeAssumptions
   invalidLengthError_instance : invalidLengthError.TypeAssumptions
   Must_unfold : FuncUnfold Must [] Must.impl
   New_unfold : FuncUnfold New [] New.impl
   NewRandom_unfold : FuncUnfold NewRandom [] NewRandom.impl
+  NewRandomFromReader_unfold : FuncUnfold NewRandomFromReader [] NewRandomFromReader.impl
+  newRandomFromPool_unfold : FuncUnfold newRandomFromPool [] newRandomFromPool.impl
   import_binary_Assumption : _root_.Perennial.encoding.binary.Assumptions
-  import_primitive_Assumption : _root_.Perennial.github_com.goose_lang.primitive.Assumptions
+  import_sync_Assumption : _root_.Perennial.sync.Assumptions
+  import_time_Assumption : _root_.Perennial.time.Assumptions
+  import_io_Assumption : _root_.Perennial.io.Assumptions
+  import_rand_Assumption : _root_.Perennial.crypto.rand.Assumptions
 
-attribute [instance] Assumptions.Time_instance
+attribute [instance] Assumptions.Domain_instance
+  Assumptions.NullUUID_instance
+  Assumptions.Time_instance
   Assumptions.UUID_instance
+  Assumptions.Version_instance
+  Assumptions.Variant_instance
   Assumptions.invalidLengthError_instance
   Assumptions.Must_unfold
   Assumptions.New_unfold
   Assumptions.NewRandom_unfold
+  Assumptions.NewRandomFromReader_unfold
+  Assumptions.newRandomFromPool_unfold
   Assumptions.import_binary_Assumption
-  Assumptions.import_primitive_Assumption
+  Assumptions.import_sync_Assumption
+  Assumptions.import_time_Assumption
+  Assumptions.import_io_Assumption
+  Assumptions.import_rand_Assumption
 
 end github_com.google.uuid
 

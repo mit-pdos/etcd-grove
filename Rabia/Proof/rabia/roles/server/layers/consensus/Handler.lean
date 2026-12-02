@@ -203,7 +203,7 @@ theorem hslots_restore (γl : SrvNames) (γc : ConsNames) (s : Nat) (e : SlotV)
 
 theorem valid_st_bit {M : Facts} (hM : Valid M) {X s p : Nat} {v : FVal}
     (h : M (.st X s p) = some v) : ∃ b, v = .bit b ∧ b ≤ 1 := by
-  unfold Valid at hM
+  unfold model.Valid at hM
   split at hM
   · have := hM.2.1 _ _ h
     cases v <;> simp [Justified] at this
@@ -212,7 +212,7 @@ theorem valid_st_bit {M : Facts} (hM : Valid M) {X s p : Nat} {v : FVal}
 
 theorem valid_vt_bit {M : Facts} (hM : Valid M) {X s p : Nat} {v : FVal}
     (h : M (.vt X s p) = some v) : ∃ b, v = .bit b ∧ b ≤ 2 := by
-  unfold Valid at hM
+  unfold model.Valid at hM
   split at hM
   · have := hM.2.1 _ _ h
     cases v <;> simp [Justified] at this

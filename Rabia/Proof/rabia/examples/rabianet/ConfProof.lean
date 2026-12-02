@@ -816,7 +816,7 @@ theorem awaitConf.wp_proof (D : ConfNetDeps (GF := GF)) : awaitConf.spec (GF := 
       by_cases hl5 : data.length = 5
       · ihave ⟨Hrecv, Hp⟩ := recvTokL_proto _ _ _ _ $$ Hrecv
         iapply fupd_wp
-        imod (lc_fupd_elim_later (GF := GF) (E := ⊤)) $$ Hlc1 Hp with #Hp
+        imod (lc_fupd_elim_later (PROP := IProp GF) (E := ⊤)) $$ Hlc1 Hp with #Hp
         imodintro
         unfold protoPrefix
         icases Hp with (%Hnil | ⟨%ext, %Hext, #HP⟩)
