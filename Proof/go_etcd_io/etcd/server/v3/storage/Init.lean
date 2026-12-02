@@ -15,6 +15,7 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.Base
 public import Perennial.Proof.fmt.Link
 public import Perennial.Proof.sync.Link
+public import Perennial.Proof.time.Link
 public import Proof.github_com.Masterminds.semver.v3.Init
 public import Proof.github_com.dustin.go_humanize.Init
 public import Proof.github_com.prometheus.client_golang.prometheus.Init
@@ -23,6 +24,7 @@ public import Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.Init
 public import Proof.go_etcd_io.etcd.server.v3.config.Init
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Init
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.cindex.Init
+public import Proof.go_etcd_io.etcd.server.v3.features.Init
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.Init
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.Init
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.Init
