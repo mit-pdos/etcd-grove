@@ -288,18 +288,19 @@ theorem fresh_ids (γ : EpNames) (S : CSys) (F : List (Proposal WCmd)) (B : Prop
 theorem sysAuthB_chan_set (γ : EpNames) (S S' : CSys) (i : Nat) (hi : i < nR)
     (hrest : ∀ j, j ≠ i → sameAt S S' j) (hrep : S'.core.rs i = S.core.rs i)
     (hob : S'.outbox i = S.outbox i)
-    (hcur : S'.execCur i = S.execCur i) (hidx : S'.execIdx i = S.execIdx i) :
+    (hcur : S'.execCur i = S.execCur i) (hidx : S'.execIdx i = S.execIdx i)
+    (hlog : S'.execLog i = S.execLog i) (heut : S'.execedUpTo i = S.execedUpTo i) :
     sysAuthB (GF := GF) γ S -∗ (chanAuthB γ i (S.proposeChan i) ==∗ chanAuthB γ i (S'.proposeChan i)) ==∗
       sysAuthB γ S' := by
   iintro Ha Hupd
   ihave ⟨Hi, Hclose⟩ := sysAuthB_acc γ S i hi $$ Ha
   iunfold sysAuthRepB at Hi
-  icases Hi with ⟨HL, Hob, Hcu, Hch⟩
+  icases Hi with ⟨HL, Hob, Hcu, Hch, Hex⟩
   imod Hupd $$ Hch with Hch
   imodintro
   iapply Hclose $$ %S' %hrest
   iunfold sysAuthRepB
-  rw [hrep, hob, hcur, hidx]
+  rw [hrep, hob, hcur, hidx, hlog, show eutOf S' i = eutOf S i by unfold eutOf; rw [heut]]
   iframe
 
 /-- The system after `handlePropose`'s channel and owner updates (`CSys.propose`'s `S2`). -/
@@ -313,8 +314,9 @@ theorem proposeMid_fields (S : CSys) (i : Nat) (batch : List (Proposal WCmd)) :
     (proposeMid S i batch).execCur = S.execCur ∧ (proposeMid S i batch).execIdx = S.execIdx ∧
     (proposeMid S i batch).proposeChan = upd S.proposeChan i ((S.proposeChan i).diff batch) ∧
     (proposeMid S i batch).gexec = S.gexec ∧ (proposeMid S i batch).fired = S.fired ∧
-    (proposeMid S i batch).ops = S.ops := by
-  unfold proposeMid; dsimp only; split <;> exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+    (proposeMid S i batch).ops = S.ops ∧ (proposeMid S i batch).execLog = S.execLog ∧
+    (proposeMid S i batch).execedUpTo = S.execedUpTo := by
+  unfold proposeMid; dsimp only; split <;> exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
 
 theorem propose_eq (S : CSys) (i : Nat) (alive : Nat → Bool) (batch : List (Proposal WCmd)) :
     S.propose i alive batch =
@@ -368,11 +370,13 @@ theorem ep_proposeB (hI : ∀ T : Sys WCmd, Reachable T → Inv T) (γ : EpNames
     obtain ⟨inp, -, h⟩ := hvals p hp; rw [h]; exact cmdOf_isNone inp
   -- the channel: the re-proposals' tokens consumed
   let S2 := proposeMid Sm i batch
-  obtain ⟨e1, e2, e3, e4, e5, e6, e7, e8⟩ := proposeMid_fields Sm i batch
+  obtain ⟨e1, e2, e3, e4, e5, e6, e7, e8, e9, e10⟩ := proposeMid_fields Sm i batch
   ihave HT := inChan_toks (GF := GF) γ i T $$ HT
   imod sysAuthB_chan_set γ S S2 i hi (fun j hj => ⟨by rw [e1]; rfl, by rw [e2]; rfl, by rw [e3]; rfl,
-      by rw [e4]; rfl, by rw [e5]; simp [Sm, addOps, upd_other _ _ _ _ hj]⟩)
-      (by rw [e1]; rfl) (by rw [e2]; rfl) (by rw [e3]; rfl) (by rw [e4]; rfl) $$ Ha [HT] with Ha
+      by rw [e4]; rfl, by rw [e5]; simp [Sm, addOps, upd_other _ _ _ _ hj], by rw [e9]; rfl,
+      by rw [e10]; rfl⟩)
+      (by rw [e1]; rfl) (by rw [e2]; rfl) (by rw [e3]; rfl) (by rw [e4]; rfl) (by rw [e9]; rfl)
+      (by rw [e10]; rfl) $$ Ha [HT] with Ha
   · iintro Hch
     imod chan_consume γ i T _ $$ Hch HT with Hch
     imodintro
@@ -446,14 +450,16 @@ theorem ep_clientProposeB (γ : EpNames) (N : Namespace) (E : CoPset) (i : Nat) 
     (fun q hq => by simp at hq; subst hq; rw [hcmd]; exact inPre_scanOk inp hpre)
   ihave ⟨Hi, Hcl⟩ := sysAuthB_acc γ S i hi $$ Ha
   iunfold sysAuthRepB at Hi
-  icases Hi with ⟨HL, Hob, Hcu, Hch⟩
+  icases Hi with ⟨HL, Hob, Hcu, Hch, Hex⟩
   imod chan_mint1 γ i (S.proposeChan i) p $$ Hch with ⟨Hch, Htok⟩
-  ihave Ha := Hcl $$ %S' %(fun j hj => ⟨rfl, rfl, rfl, rfl, by simp [S', addOps, upd_other _ _ _ _ hj]⟩)
-  ihave Ha := Ha $$ [HL Hob Hcu Hch]
+  ihave Ha := Hcl $$ %S' %(fun j hj => ⟨rfl, rfl, rfl, rfl, by simp [S', addOps, upd_other _ _ _ _ hj],
+    rfl, rfl⟩)
+  ihave Ha := Ha $$ [HL Hob Hcu Hch Hex]
   · iunfold sysAuthRepB
     rw [show S'.proposeChan i = S.proposeChan i ++ [p] by simp [S', addOps],
       show S'.core = S.core from rfl, show S'.outbox = S.outbox from rfl,
-      show S'.execCur = S.execCur from rfl, show S'.execIdx = S.execIdx from rfl]
+      show S'.execCur = S.execCur from rfl, show S'.execIdx = S.execIdx from rfl,
+      show S'.execLog = S.execLog from rfl, show eutOf S' i = eutOf S i from rfl]
     iframe
   imod Hclose $$ [Ha Hkv Hfired Hn Hops Hp1] with -
   · inext

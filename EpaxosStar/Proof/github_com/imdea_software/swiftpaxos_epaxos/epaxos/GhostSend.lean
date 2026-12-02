@@ -186,7 +186,7 @@ theorem ep_sendUpdB (γ : EpNames) (N : Namespace) (i to : Nat) (m : model.Msg W
   subst he
   imod sentHalf_append $$ Hc Hh with ⟨Hc, Hh⟩
   imod outbox_updateB γ S S' i to (m :: rest) (fun j t h => handed'_outbox_other S i to rest j t h)
-    ⟨rfl, rfl, rfl, fun _ => List.Subperm.refl _⟩ $$ Ha Hob with ⟨Ha, Hob⟩
+    ⟨rfl, rfl, rfl, fun _ => List.Subperm.refl _⟩ ⟨rfl, rfl⟩ $$ Ha Hob with ⟨Ha, Hob⟩
   ihave Hn := Hn $$ [Hc Hd]
   · iunfold netEntryB
     iexists ws ++ [w], tags ++ [some ws.length], dl
@@ -224,7 +224,7 @@ theorem ep_sendLostB (γ : EpNames) (N : Namespace) (E : CoPset) (i to : Nat) (m
   iunfold netEntryB at He
   icases He with ⟨%ws, %tags, %dl, Hc, %hok, Hd⟩
   imod outbox_updateB γ S S' i to (m :: rest) (fun j t h => handed'_outbox_other S i to rest j t h)
-    ⟨rfl, rfl, rfl, fun _ => List.Subperm.refl _⟩ $$ Ha Hob with ⟨Ha, Hob⟩
+    ⟨rfl, rfl, rfl, fun _ => List.Subperm.refl _⟩ ⟨rfl, rfl⟩ $$ Ha Hob with ⟨Ha, Hob⟩
   ihave Hn := Hn $$ [Hc Hd]
   · iunfold netEntryB
     iexists ws, tags ++ [none], dl

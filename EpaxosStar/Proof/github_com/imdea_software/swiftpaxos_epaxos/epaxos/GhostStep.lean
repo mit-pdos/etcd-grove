@@ -145,7 +145,7 @@ theorem ghost_handleB (γ : EpNames) (S : CSys) (i : Nat) (σ σ' : RS) (outs : 
   iunfold sysAuthRepB at Hi
   iunfold repFragB at Hf
   iunfold repIdleB at Hidle
-  icases Hi with ⟨⟨%L, HL, %hL⟩, Hob, Hcu, Hch⟩
+  icases Hi with ⟨⟨%L, HL, %hL⟩, Hob, Hcu, Hch, Hex⟩
   icases Hf with ⟨-, %L', HL', %hL'⟩
   ihave %hLL := rsAuth_agree _ _ _ _ _ $$ HL HL'
   obtain ⟨-, rfl⟩ := hLL
@@ -163,10 +163,10 @@ theorem ghost_handleB (γ : EpNames) (S : CSys) (i : Nat) (σ σ' : RS) (outs : 
   · ipureintro
     exact ⟨hσ, (Prod.mk.inj hcu).1, (Prod.mk.inj hcu).2, hob⟩
   let S' := S.handle (S.core.apply i σ' outs) i outs
-  isplitl [Hclose HL Hob Hcu Hch]
+  isplitl [Hclose HL Hob Hcu Hch Hex]
   · iapply Hclose $$ %S' %(fun j hj => ⟨by simp [S', CSys.handle, upd_other _ _ _ _ hj],
       by simp [S', CSys.handle, upd_other _ _ _ _ hj], rfl, rfl,
-      by simp [S', CSys.handle, upd_other _ _ _ _ hj]⟩)
+      by simp [S', CSys.handle, upd_other _ _ _ _ hj], rfl, rfl⟩)
     iunfold sysAuthRepB
     isplitl [HL]
     · rw [show S'.core.rs i = σ' by simp [S', CSys.handle]]; iexact HL
@@ -177,6 +177,7 @@ theorem ghost_handleB (γ : EpNames) (S : CSys) (i : Nat) (σ σ' : RS) (outs : 
       rw [show S'.outbox i to = outs.filterMap (Out.sendTo to) by
         simp [S', CSys.handle, hob to hk']]
     rw [show S'.execCur i = S.execCur i from rfl, show S'.execIdx i = S.execIdx i from rfl,
+      show S'.execLog i = S.execLog i from rfl, show eutOf S' i = eutOf S i from rfl,
       show S'.proposeChan i = S.proposeChan i ++ outs.filterMap Out.repOf by simp [S', CSys.handle]]
     iframe
   iframe Hf

@@ -9,7 +9,9 @@ model message map `absMsg` and the per-stream relation `netOk`.
   every element's `crtInstance` is below the current one (pointwise), so an element read off the list
   (`rsIdx`) is a lower bound (`crtLb`).
 * `outbox i to` (`S.outbox i to`, model messages), `cur i` (`(S.execCur i, S.execIdx i)`): ghost
-  variables, halves. (No pending broadcast: `CSys` has none, plan §12.9; `ProtoNames.pend` is unused.)
+  variables, halves. (No pending broadcast: `CSys` has none, plan §12.9.)
+* `pend i` (the name `ProtoNames.pend`, unused otherwise): `(S.execLog i, eutOf S i)`, the executor's log
+  and `ExecedUpTo` (EXECUTED is "in `execLog`", plan §12.9), halves (`exFragB`).
 * `chan i`: the re-proposal tokens, a ghost map from a fresh key to the proposal; the authority's
   entries, as a list without repeated keys, are a sub-multiset of `S.proposeChan i`.
 
@@ -100,7 +102,14 @@ def crtBelow (L : List RS) (σ : RS) : Prop :=
 /-- The fields of replica `j` the authority tracks are the same in `S` and `S'`. -/
 def sameAt (S S' : CSys) (j : Nat) : Prop :=
   S'.core.rs j = S.core.rs j ∧ S'.outbox j = S.outbox j ∧ S'.execCur j = S.execCur j ∧
-    S'.execIdx j = S.execIdx j ∧ S'.proposeChan j = S.proposeChan j
+    S'.execIdx j = S.execIdx j ∧ S'.proposeChan j = S.proposeChan j ∧
+    S'.execLog j = S.execLog j ∧ S'.execedUpTo j = S.execedUpTo j
+
+/-- Replica `i`'s `ExecedUpTo[q]`, `q < nR` (what the executor's array holds). -/
+def eutOf (S : CSys) (i : Nat) : List Int := (List.range nR).map (S.execedUpTo i)
+
+/-- `ExecedUpTo` at the start (every entry `-1`). -/
+def eutInit : List Int := (List.range nR).map (fun _ => -1)
 
 theorem range_getElem? {n i : Nat} (h : i < n) : (List.range n)[i]? = some i := by
   simp [h]
@@ -179,7 +188,8 @@ def sysAuthRepB (γ : EpNames) (S : CSys) (i : Nat) : IProp GF :=
   iprop((∃ L : List RS, rsAuth (γ.proto.rep i) Qp.quarter L ∗ ⌜L.getLast? = some (S.core.rs i)⌝) ∗
     ([∗list] to ∈ List.range nR, ghostVar (γ.proto.outbox i to) (1 : Qp).half (S.outbox i to)) ∗
     ghostVar (γ.proto.cur i) (1 : Qp).half (S.execCur i, S.execIdx i) ∗
-    chanAuthB γ i (S.proposeChan i))
+    chanAuthB γ i (S.proposeChan i) ∗
+    ghostVar (γ.proto.pend i) (1 : Qp).half (S.execLog i, eutOf S i))
 
 def sysAuthB (γ : EpNames) (S : CSys) : IProp GF :=
   iprop([∗list] i ∈ List.range nR, sysAuthRepB γ S i)
@@ -202,6 +212,11 @@ def outboxFragB (γ : EpNames) (i to : Nat) (ms : List (model.Msg WCmd)) : IProp
 
 def curFragB (γ : EpNames) (i : Nat) (cur : List InstId) (idx : Nat) : IProp GF :=
   iprop(⌜i < nR⌝ ∗ ghostVar (γ.proto.cur i) (1 : Qp).half (cur, idx))
+
+/-- Replica `i`'s executor's log (`S.execLog i`) and `ExecedUpTo` (`eutOf S i`), the half the
+replica holds (the name `ProtoNames.pend`, which `CSys` has no other use for). -/
+def exFragB (γ : EpNames) (i : Nat) (log : List InstId) (eut : List Int) : IProp GF :=
+  iprop(⌜i < nR⌝ ∗ ghostVar (γ.proto.pend i) (1 : Qp).half (log, eut))
 
 instance crtLbB_persistent (γ : EpNames) (i q : Nat) (n : Int) : Persistent (crtLbB (GF := GF) γ i q n) := by
   unfold crtLbB; infer_instance
@@ -270,8 +285,8 @@ theorem bigSepL_bupd_mono {A : Type} (l : List A) (P Q : A → IProp GF)
 
 theorem sysAuthRepB_congr (γ : EpNames) {S S' : CSys} {j : Nat} (h : sameAt S S' j) :
     sysAuthRepB (GF := GF) γ S' j = sysAuthRepB γ S j := by
-  obtain ⟨h1, h2, h3, h4, h5⟩ := h
-  unfold sysAuthRepB; rw [h1, h2, h3, h4, h5]
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := h
+  unfold sysAuthRepB eutOf; rw [h1, h2, h3, h4, h5, h6, h7]
 
 theorem sysAuthB_acc (γ : EpNames) (S : CSys) (i : Nat) (hi : i < nR) :
     sysAuthB (GF := GF) γ S ⊢ sysAuthRepB γ S i ∗ ∀ S' : CSys, ⌜∀ j, j ≠ i → sameAt S S' j⌝ -∗

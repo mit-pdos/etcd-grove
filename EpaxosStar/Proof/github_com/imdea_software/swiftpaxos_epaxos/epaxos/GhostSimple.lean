@@ -76,7 +76,7 @@ theorem ep_beTheLeaderB (γ : EpNames) (N : Namespace) (E : CoPset) (i : Nat) (�
     { S with core := { S.core with rs := upd S.core.rs i { S.core.rs i with isLeader := true } } }
   have hR' : CReachable S' := creachable_step hR (CStep.beLeader S i hi)
   imod sys_updateB γ S S' i (S.core.rs i) (fun j hj => by simp [S', upd_other _ _ _ _ hj])
-    (fun q => by simp [S']) ⟨rfl, rfl, rfl, fun _ => List.Subperm.refl _⟩ $$ Ha Hf with ⟨Ha, Hf⟩
+    (fun q => by simp [S']) ⟨rfl, rfl, rfl, fun _ => List.Subperm.refl _⟩ ⟨rfl, rfl⟩ $$ Ha Hf with ⟨Ha, Hf⟩
   imod Hclose $$ [Ha Hkv Hfired Hn Hops] with -
   · inext
     iapply epInvB_close γ S S' hR' rfl rfl rfl rfl rfl $$ Ha Hkv Hfired Hn Hops

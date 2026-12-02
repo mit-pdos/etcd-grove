@@ -81,6 +81,12 @@ head (exclusive; `[]`, `0` whenever the instance lock is free). -/
 def curFrag (γ : EpNames) (i : Nat) (cur : List InstId) (idx : Nat) : IProp GF :=
   curFragB γ i cur idx
 
+/-- Replica `i`'s executor has executed the instances `log`, in order, and its `ExecedUpTo[q]` is
+`eut[q]` for `q < nR` (exclusive; held by replica `i`'s instance lock invariant): the code's status
+EXECUTED is "in `log`" (plan §12.9). -/
+def exFrag (γ : EpNames) (i : Nat) (log : List InstId) (eut : List Int) : IProp GF :=
+  exFragB γ i log eut
+
 theorem repFrag_agree (γ : EpNames) (S : CSys) (i : Nat) (σ : RS) :
     sysAuth (GF := GF) γ S -∗ repFrag γ i σ -∗ ⌜S.core.rs i = σ⌝ := by
   unfold sysAuth repFrag
@@ -99,19 +105,21 @@ theorem sys_update (γ : EpNames) (S S' : CSys) (i : Nat) (σ : RS)
     (h : ∀ j, j ≠ i → S'.core.rs j = S.core.rs j)
     (hcrt : ∀ q, (S.core.rs i).crtInstance q ≤ (S'.core.rs i).crtInstance q)
     (hrest : S'.outbox = S.outbox ∧ S'.execCur = S.execCur ∧ S'.execIdx = S.execIdx ∧
-      ∀ j, (S.proposeChan j).Subperm (S'.proposeChan j)) :
+      ∀ j, (S.proposeChan j).Subperm (S'.proposeChan j))
+    (hex : S'.execLog = S.execLog ∧ S'.execedUpTo = S.execedUpTo) :
     sysAuth (GF := GF) γ S -∗ repFrag γ i σ ==∗ sysAuth γ S' ∗ repFrag γ i (S'.core.rs i) :=
-  sys_updateB γ S S' i σ h hcrt hrest
+  sys_updateB γ S S' i σ h hcrt hrest hex
 
 /-- A step that changes no tracked field (the channels only grow). -/
 theorem sys_update_norep (γ : EpNames) (S S' : CSys) (h : S'.core.rs = S.core.rs)
     (hrest : S'.outbox = S.outbox ∧ S'.execCur = S.execCur ∧ S'.execIdx = S.execIdx ∧
-      ∀ j, (S.proposeChan j).Subperm (S'.proposeChan j)) :
+      ∀ j, (S.proposeChan j).Subperm (S'.proposeChan j))
+    (hex : S'.execLog = S.execLog ∧ S'.execedUpTo = S.execedUpTo) :
     sysAuth (GF := GF) γ S ==∗ sysAuth γ S' := by
   unfold sysAuth
   iintro Ha
   imodintro
-  iapply sysAuthB_chan_mono γ S S' h hrest.1 hrest.2.1 hrest.2.2.1 hrest.2.2.2 $$ Ha
+  iapply sysAuthB_chan_mono γ S S' h hrest.1 hrest.2.1 hrest.2.2.1 hrest.2.2.2 hex $$ Ha
 
 /-- A lower bound of `crtInstance[q]`, read off replica `i`'s fragment. -/
 theorem crtLb_get (γ : EpNames) (i q : Nat) (σ : RS) :
@@ -136,9 +144,10 @@ other tracked fields unchanged, the channels only grow). -/
 theorem outbox_update (γ : EpNames) (S S' : CSys) (i to : Nat) (ms : List (model.Msg WCmd))
     (h : ∀ j t, (j, t) ≠ (i, to) → S'.outbox j t = S.outbox j t)
     (hrest : S'.core.rs = S.core.rs ∧ S'.execCur = S.execCur ∧
-      S'.execIdx = S.execIdx ∧ ∀ j, (S.proposeChan j).Subperm (S'.proposeChan j)) :
+      S'.execIdx = S.execIdx ∧ ∀ j, (S.proposeChan j).Subperm (S'.proposeChan j))
+    (hex : S'.execLog = S.execLog ∧ S'.execedUpTo = S.execedUpTo) :
     sysAuth (GF := GF) γ S -∗ outboxFrag γ i to ms ==∗ sysAuth γ S' ∗ outboxFrag γ i to (S'.outbox i to) :=
-  outbox_updateB γ S S' i to ms h hrest
+  outbox_updateB γ S S' i to ms h hrest hex
 
 theorem cur_agree (γ : EpNames) (S : CSys) (i : Nat) (cur : List InstId) (idx : Nat) :
     sysAuth (GF := GF) γ S -∗ curFrag γ i cur idx -∗ ⌜S.execCur i = cur ∧ S.execIdx i = idx⌝ :=
@@ -154,7 +163,8 @@ each replica's initial fragment, idle. -/
 theorem sys_alloc :
     ⊢ |==> ∃ pn : ProtoNames, ∀ γ : EpNames, ⌜γ.proto = pn⌝ -∗
       sysAuth (GF := GF) γ csInit ∗
-      ([∗list] i ∈ List.range nR, repFrag γ i (rsInit i) ∗ repIdle γ i) := sys_allocB
+      ([∗list] i ∈ List.range nR, repFrag γ i (rsInit i) ∗ repIdle γ i ∗ exFrag γ i [] eutInit) :=
+  sys_allocB
 
 /-! ## The handlers' outputs, as resources -/
 
@@ -263,10 +273,10 @@ variable {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS]
 variable [EpCfg]
 
 /-- Replica `i`'s protocol start resources (for `Registry.lean`'s `repStart`, carried by the
-registration exchange, with the framework's `repFwStart γ i`): its initial fragment, idle, and the
-protocol invariant (persistent). -/
+registration exchange, with the framework's `repFwStart γ i`): its initial fragment, idle, its
+executor's empty log, and the protocol invariant (persistent). -/
 def epRepStart (γ : EpNames) (i : Nat) : IProp GF :=
-  iprop(repFrag γ i (rsInit i) ∗ repIdle γ i ∗ inv protoN (epInv γ))
+  iprop(repFrag γ i (rsInit i) ∗ repIdle γ i ∗ exFrag γ i [] eutInit ∗ inv protoN (epInv γ))
 
 end start
 
