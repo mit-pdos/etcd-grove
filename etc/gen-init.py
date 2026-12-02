@@ -5588,8 +5588,9 @@ def linked_module(q):
 # `wp_initialize'` takes the run's `fips140` GODEBUG setting unset or `off` as its first hypothesis
 # (`crypto/internal/fips140`'s and `drbg`'s initializers need it), as do raft's hand-written
 # `wp_initialize'`s (raft imports `crypto/rand`). A generated file whose package's closure holds
-# `crypto/rand` takes the condition as the section hypothesis `hfips` (`include`d, so every theorem of
-# the section takes it, first) and passes it on, as `part_hyp_fix` does for `FIPS_INITS`.
+# `crypto/rand`: its initialization theorems (`wp_initialize'`, `_lb`, `_res`) take the condition as
+# their first explicit hypothesis `hfips` and pass it on (as `part_hyp_fix` does for `FIPS_INITS`,
+# with a section hypothesis there).
 RAND_PKG = 'crypto.rand'
 RAND_FIPS_COND = ('_root_.Perennial.crypto.fips140.godebugFips140 = go!"" ∨ '
                   '_root_.Perennial.crypto.fips140.godebugFips140 = go!"off"')
@@ -5602,15 +5603,17 @@ def rand_fips_fix(p, txt):
     if p == RAND_PKG or RAND_PKG not in closure(p):
         return txt
     if 'variable (hfips :' not in txt:
-        txt, k = re.subn(r'(?m)^(variable \[sem : go\.Semantics\].*)$',
-                         lambda m: m.group(1) + f'\nvariable (hfips : {RAND_FIPS_COND})\ninclude hfips', txt)
+        # the initialization theorems only (not the section's other lemmas and definitions)
+        txt, k = re.subn(r"(?m)^(theorem wp_initialize'(?:_lb|_res)? \[HasExt reflectExt\]) ",
+                         lambda m: m.group(1) + f'\n    (hfips : {RAND_FIPS_COND})\n    ', txt)
         if not k:
             return txt
     for q in RAND_FIPS_THMS:
         txt = txt.replace(f"_root_.Perennial.{q}.wp_initialize' _ ", f"(_root_.Perennial.{q}.wp_initialize' hfips) _ ")
-    txt = re.sub(r"_root_\.Perennial\.([\w.]+)\.wp_initialize'_lb _ ",
-                 lambda m: m.group(0) if m.group(1) not in inv or RAND_PKG not in closure(m.group(1))
-                 else f"_root_.Perennial.{m.group(1)}.wp_initialize'_lb hfips _ ", txt)
+    txt = re.sub(r"_root_\.Perennial\.([\w.]+)\.wp_initialize'(_lb|_res|) _ ",
+                 lambda m: m.group(0) if m.group(1) in RAND_FIPS_THMS or m.group(1) not in inv
+                 or RAND_PKG not in closure(m.group(1))
+                 else f"_root_.Perennial.{m.group(1)}.wp_initialize'{m.group(2)} hfips _ ", txt)
     txt = re.sub(r"\((wp_initialize'(?:_res|_lb)?) get_is_pkg_init", r"(\1 hfips get_is_pkg_init", txt)
     return txt
 

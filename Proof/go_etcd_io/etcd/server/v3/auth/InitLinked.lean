@@ -55,8 +55,6 @@ variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
-variable (hfips : _root_.Perennial.crypto.fips140.godebugFips140 = go!"" ∨ _root_.Perennial.crypto.fips140.godebugFips140 = go!"off")
-include hfips
 variable [package_sem : _root_.Perennial.go_etcd_io.etcd.server.v3.auth.Assumptions]
 variable [promreg_gs : EtcdGrove.prometheus.PromRegGS GF]
 
@@ -142,7 +140,7 @@ theorem wp_initialize'_res [HasExt reflectExt] (get_is_pkg_init : GoString → I
       EtcdGrove.ExternalInit.math_big _root_.Perennial.math.big.wp_initialize' _ Hinit.2.2.2.2.2.2.2.2.2.2.2.1))
     $$ Hown as ⟨Hown, #Hd11⟩
   wp_apply (EtcdGrove.initResL_carry _ _ _ _ (EtcdGrove.initLb_of_spec pkg_id.crypto.rand _root_.Perennial.crypto.rand.initialize'
-      EtcdGrove.ExternalInit.crypto_rand (_root_.Perennial.crypto.rand.wp_initialize' hfips) _ Hinit.2.2.2.2.2.2.2.2.2.2.1))
+      EtcdGrove.ExternalInit.crypto_rand _root_.Perennial.crypto.rand.wp_initialize' _ Hinit.2.2.2.2.2.2.2.2.2.2.1))
     $$ Hown as ⟨Hown, #Hd10⟩
   wp_apply (EtcdGrove.initResL_carry _ _ _ _ (_root_.Perennial.go_etcd_io.etcd.pkg.v3.adt.wp_initialize'_lb _ Hinit.2.2.2.2.2.2.2.2.2.1))
     $$ Hown as ⟨Hown, #Hd9⟩
@@ -338,7 +336,7 @@ theorem wp_initialize' [HasExt reflectExt] (get_is_pkg_init : GoString → IProp
       (App (Val initialize') (Val #()))
     {{ RET #(); ownInitializing get_is_pkg_init ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth }} :=
-  EtcdGrove.wp_init_of_regResL _ _ _ _ (wp_initialize'_res hfips get_is_pkg_init Hinit)
+  EtcdGrove.wp_init_of_regResL _ _ _ _ (wp_initialize'_res get_is_pkg_init Hinit)
 
 
 end go_etcd_io.etcd.server.v3.auth
