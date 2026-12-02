@@ -847,3 +847,31 @@ the three open items (WAL area tie, the image's split, the stop token in the slo
   it is a corollary only of its auth-off half): confirm with etcd-grove-03 before writing, or state it as a proof-tier
   lemma `MainLogger.wp_runC` in `MainLogger.lean` (no spec change). Then P4 at `K = true` as briefed.
 - Sorries unchanged (3: P4, A, `clusterStartDCC`); no axiom, opaque or sorry touched; TCB not rerun (no change).
+
+## P4-11 (2026-12-02, agent P4-11 of etcd-grove-03): item (1) done; P4's body not started (context limit)
+
+**START HERE.**
+- **Done (`ab5be8b4d1`, `babec4bd3a`), all in `dist/server/MainLogger.lean` (proof tier; no spec changed, no twin):**
+  - `MainLogger.nsStepC K γl cv lg pl γ d idm lm Γ : IProp` (the `NewServer` step, a wand: from `serverConfig`'s post,
+    `noProxyEnv` and `threadTok`, `WP NewServer #cfg` with post `(⌜err ≠ nil⌝ ∗ threadTok) ∨ (⌜err = nil⌝ ∗ threadTok ∗
+    ∃ ρ E₀ γn, ⌜γn.N = srvNet γ ∧ γn.dir = dirD d ∧ kvCongr ρ.rd.kv Γ.kv⌝ ∗ memberBuiltLK K srv ρ E₀ lg γn idm
+    (2^48-1) false lm γl)`); the caller's start resources are what the wand captures (no abstract `P`).
+  - `MainLogger.serveStepC K γl lg m idm lm Γ : Prop` (the `Serve` step: `etcdstart.Serve s m.client` from
+    `memberUpLK K s ρ E₀ lg γn idm lm γl`, `kvCongr ρ.rd.kv Γ.kv`, `etcdAddrAt m.client Γ idm`).
+  - `MainLogger.wp_runC` (callee specs, `Hrb48`, `K γl cv lg d i m γ idm lm Γ`, `Hwf Hm Hdir`, `hServe :
+    serveStepC …`): the triple of `MainLogger cv lg` from `isPkgInit ∗ zapLoggerOk lg ∗ threadTok ∗ configRepr cv d i ∗
+    httpAddrAt γ idm m.peer ∗ etcdAddrAt m.client Γ idm ∗ nsStepC …`.
+  - `MainLogger.wp_proof` starts with `wp_start_folded`; auth off: the ghost part, then `wp_runC` at `K = false`,
+    `γl = c.ls idm`, `γ = { c.γ with reg := c.reg idm }`, `Γ = c.view` (`hServe` from `Serve_dist.spec` via
+    `memberUpLK_false`; the step from `NewServer_dist` under `iapply wp_fupd`, ending in `memberBuiltL_K`); auth on:
+    today's proof after the call step.
+  - Checked: `etc/lean-check.py --fast --split -a` (0 errors); Lake build of `MainLogger` and its importer leaves
+    (build 20261202-205014-3988881).
+- **Next, item (2), P4 at `K = true`** (`crash/MemberCrashBoot.lean:129`). First move `nsStepC`/`serveStepC`/`wp_runC`
+  out of `MainLogger.lean` (proof tier) into a defs module `dist/server/MainLoggerRun.lean` (same imports as
+  `MainLogger.lean`; `MainLogger.lean` imports it): `MemberCrashBoot` is defs tier (`etc/tier-check.py --tier`) and
+  may not import a proof module. Then as briefed: slot by arm (`srvKeepFirst_alloc`/`srvKeepRestart_alloc`/
+  `srvCrashImage_splitK`), `γl` fresh (`lessorSlot_alloc`), discharge `nsStepC true γl …` from `hNS`'s arms
+  (`isServerBuiltC_of_gapK`), `serveStepC true γl …` from `hServe` (`specCanon` at `K = true`, tie vacuous at auth off
+  and `lmOf d = .none`), crash handler `memberKeepS_of_srvKeepInv` + `hcrash`. Then `clusterStartDCC`.
+- Sorries unchanged (3: P4, A, `clusterStartDCC`); no axiom/opaque added.
