@@ -39,10 +39,12 @@ it (`commit_save_au`).
 
 **The backend's meta keys.** The batch lock's invariant `batchLockInv` holds the batch
 transaction's meta keys `TM mm` (the backend's resource: `metaWriter`'s view), half of a ghost
-mirror of them, and `pend`. The read view (what `ReadTx` reads) is only ever read while `ci`
-is 0, and then the stored meta keys have not been written since the backend was opened: they
-are `γ.m0`, the meta keys the backend was opened with (`readView`: a read returns `m0` while
-`written` is false). Once a commit stores a non-zero index, `written` is true for good.
+mirror of them, and `pend`. The read view (what `ReadTx` reads) is only ever read in the boot
+window (`bootWinSt`: nothing in flight, `ci` 0 or the loaded index), and then the stored meta keys
+are `γ.m0`, the meta keys the backend was opened with (`bootView`: a read returns `m0`): the only
+writers of the keys since the open are the commits' hooks, storing `ci`'s pair, which is nothing
+(`ci` 0) or the loaded `γ.m0` again (2026-12-02: until then `readView`, which needed the keys
+unwritten, `written` false, and so did not survive the commits of a restart's boot window).
 
 **One protocol, several backends** (D22 receiver epochs, S7f, 2026-10-23; `notes/decisions.md`,
 "D22 receiver epochs, S7f carried out"). The names split: the logical ones (`ci`, `st`, `fz`, and
@@ -196,7 +198,7 @@ instance flightInv_timeless (γ : ApplyNames) (s : ApplyState) :
 /-- **The meta keys written** (persistent; J8a-4, 2026-11-01, `notes/decisions.md`, "J8a-4"): a
 commit stored a consistent index at the names `γ` since their backend was opened, or the names were
 retired. Once written, for good: `γ.wr`'s `true` is discarded, so no step makes the keys unwritten
-again, and it refutes the read view's whole `false` (`readView`). -/
+again. -/
 def wrDone (γ : ApplyNames) : IProp GF := dghostVar γ.wr DFrac.discard true
 
 instance wrDone_persistent (γ : ApplyNames) : Persistent (wrDone (GF := GF) γ) := by
@@ -257,13 +259,17 @@ theorem wrOwn_or (γ : ApplyNames) (w b : Bool) :
 
 /-- The protocol invariant's state out of the stored-index window: the consistent index (the
 client's half of its mirror), the protocol's state, the stored meta index `mi` and whether it has
-been written since the backend was opened (`wrOwn`): a non-zero `ci` is not below the stored index,
-and while `ci` is 0 the stored keys are the initial ones; the window's token. -/
+been written since the backend was opened (`wrOwn`): a non-zero `ci` is not below the stored index;
+while `ci` is 0 the stored index is the initial one (2026-12-02: until then "the keys unwritten",
+`w = false`, which a reset of `ci` to 0 after commits, `recoverSnapshot`'s same-backend
+`ci.SetBackend`, could not re-establish; the stored index is what `ciEff` needs, and a commit at
+`ci = 0` stores nothing); the stored index is never below the initial one (commits store a `ci` not
+below it: what makes the reset from the loaded index possible, `ci_reset_au`); the window's token. -/
 def consInvAt (γ : ApplyNames) (s : ApplyState) (mi : w64) (w : Bool) : IProp GF :=
   iprop(ciIdx γ.ci s.k ∗ ghostVar γ.st (1 : Qp).half s ∗ ghostVar γ.mt (1 : Qp).half mi ∗
     wrOwn γ w ∗
     ⌜s.k ≠ W64 0 → uint.Z mi ≤ uint.Z s.k⌝ ∗
-    ⌜s.k = W64 0 → w = false⌝ ∗ ⌜w = false → mi = γ.m0.1⌝ ∗ flightInv γ s ∗ token γ.fz)
+    ⌜s.k = W64 0 → mi = γ.m0.1⌝ ∗ ⌜uint.Z γ.m0.1 ≤ uint.Z mi⌝ ∗ flightInv γ s ∗ token γ.fz)
 
 /-- **The protocol frozen in the stored-index window** (D22 the stored-index window, 2026-10-23;
 `notes/decisions.md`, "D22 the stored-index window carried out"): a commit stored the apply
@@ -271,13 +277,13 @@ thread's consistent index `s.k` (nothing in flight: `commit_freeze_au`), the app
 deposited a quarter of the protocol's state here and holds the other quarter, a quarter of the
 stored index's mirror and the token `γ.fz` (`freezeY`). While frozen no step of the apply thread can
 run (it holds no half of the state), so `ci` stays `s.k`, which every commit stores again. The
-stored index is `ciEff γ s.k`: `s.k` with the meta keys written (`wrOwn γ true`), or, with `ci` 0
-(2026-11-02, the merged snapshot's window after a restart: `UnsafeSave` stores nothing), the
-initial `γ.m0.1` with the keys unwritten. -/
+stored index is `ciEff γ s.k`: `s.k`, or, with `ci` 0 (2026-11-02, the merged snapshot's window
+after a restart: `UnsafeSave` stores nothing), the initial `γ.m0.1`; the keys unwritten only with
+`ci` 0; the stored index not below the initial one (as `consInvAt`'s). -/
 def consFrozen (γ : ApplyNames) (s : ApplyState) (mi : w64) (w : Bool) : IProp GF :=
   iprop(ciIdx γ.ci s.k ∗ ghostVar γ.st (1 : Qp).half s ∗ ghostVar γ.st (1 : Qp).half.half s ∗
     ghostVar γ.mt (1 : Qp).half.half mi ∗ wrOwn γ w ∗
-    ⌜mi = ciEff γ s.k ∧ (s.k = W64 0 → w = false) ∧ (w = false → s.k = W64 0) ∧
+    ⌜mi = ciEff γ s.k ∧ uint.Z γ.m0.1 ≤ uint.Z mi ∧ (w = false → s.k = W64 0) ∧
       s.pending = false ∧ stOk γ s⌝)
 
 instance consFrozen_timeless (γ : ApplyNames) (s : ApplyState) (mi : w64) (w : Bool) :
@@ -390,7 +396,9 @@ variable {Rw : TRow GF}
 instance consInv_timeless (γ : ApplyNames) (Rw : TRow GF) :
     Timeless (consInv (GF := GF) γ Rw) := by
   have hT' : ∀ a b, Timeless (iprop(□ Rw.IR a b) : IProp GF) := fun a b => inferInstance
-  unfold consInv consInvAt; infer_instance
+  have hA : ∀ γ' s mi w, Timeless (consInvAt (GF := GF) γ' s mi w) := fun γ' s mi w => by
+    unfold consInvAt; infer_instance
+  unfold consInv; infer_instance
 
 theorem consInv_withPh (γ : ApplyNames) (π : ApplyPhys) :
     consInv (GF := GF) (γ.withPh π) Rw = consInv γ Rw := rfl
@@ -510,13 +518,6 @@ def batchLockInv (γ : ApplyNames) (TM : MetaCI → IProp GF) : IProp GF :=
   iprop(∃ mm : MetaCI, ghostVar γ.mt (1 : Qp).half mm.1 ∗ TM mm ∗ token γ.pend ∗ applyRegdF γ ∗
     (⌜mm.2 = γ.m0.2⌝ ∨ wrDone γ))
 
-/-- The read view of the meta keys, as the backend's `ReadTx` contract (`metaReadTx`) sees
-it: while no commit has stored meta keys, they read as `γ.m0`. `γ.wr`'s whole `false` is the
-invariant's; a reader's linearization point borrows it (J8a-4, 2026-11-01: until then a
-`ghostVar`, which the invariant's openers could set back to `false`). -/
-def readView (γ : ApplyNames) (m : MetaCI) : IProp GF :=
-  iprop(dghostVar γ.wr (DFrac.own 1) false ∗ ⌜m = γ.m0⌝)
-
 /-- The batch lock's stored term after a commit's `UnsafeSave` of `k` (`metaAfterSave`): the
 term is the initial one, or the keys are written; a save of `k ≠ 0` writes them. -/
 theorem termOk_after_save (γ : ApplyNames) (mm : MetaCI) (k t : w64) :
@@ -528,12 +529,12 @@ theorem termOk_after_save (γ : ApplyNames) (mm : MetaCI) (k t : w64) :
 
 /-- The protocol's state out of the window: `ci` and the stored index, as an index (`ciEff`), at
 least the stored index. -/
-theorem consInvAt_mi (γ : ApplyNames) (s : ApplyState) (mi : w64) (w : Bool)
-    (Hmk : s.k ≠ W64 0 → uint.Z mi ≤ uint.Z s.k) (Hk0 : s.k = W64 0 → w = false)
-    (Hw0 : w = false → mi = γ.m0.1) : uint.Z mi ≤ uint.Z (ciEff γ s.k) := by
+theorem consInvAt_mi (γ : ApplyNames) (s : ApplyState) (mi : w64)
+    (Hmk : s.k ≠ W64 0 → uint.Z mi ≤ uint.Z s.k) (Hk0 : s.k = W64 0 → mi = γ.m0.1) :
+    uint.Z mi ≤ uint.Z (ciEff γ s.k) := by
   unfold ciEff
   by_cases hk : s.k = W64 0
-  · have := Hw0 (Hk0 hk); subst this; simp [hk]
+  · have := Hk0 hk; subst this; simp [hk]
   · simp only [hk, ↓reduceIte]; exact Hmk hk
 /-- A registry index of the authority, the authority kept. -/
 theorem reg_lookup (γr : GName) (l : List ApplyPhys) (i : Nat) (π : ApplyPhys) :
@@ -628,7 +629,7 @@ theorem hook_set_au (γ : ApplyNames) (s : ApplyState) (i : w64) (Φ : IProp GF)
     ipureintro
     refine ⟨fun _ => ?_, fun h => ?_, Hw0, hi, ?_, hlt⟩
     · by_cases hk : s.k = W64 0
-      · have := Hw0 (Hk0 hk); subst this; simp only [hk, ↓reduceIte] at Hok; omega
+      · have := Hk0 hk; subst this; simp only [hk, ↓reduceIte] at Hok; omega
       · have := Hmk hk; simp only [hk, ↓reduceIte] at Hok; omega
     · exfalso; subst hi; rw [h] at hlt; simp at hlt
     · split at Hok <;> omega
@@ -684,10 +685,47 @@ def loadedMeta (m : MetaCI) : MetaCI := if m.1 = W64 0 then (W64 0, W64 0) else 
 theorem loadedMeta_fst (m : MetaCI) : (loadedMeta m).1 = m.1 := by
   unfold loadedMeta; split <;> simp_all
 
-/-- One read of the read view while `ci` is 0: it reads `γ.m0`. -/
-theorem read_view_au (γ : ApplyNames) (s : ApplyState) (hk : s.k = W64 0) (Ψ : MetaCI → IProp GF) :
+/-- **The boot window's states** (2026-12-02): nothing in flight, and the consistent index unloaded
+(`0`) or loaded with the meta keys the backend was opened with (`γ.m0.1`). `consInv_alloc`'s and
+`ci_swap_au`'s states, the load's (`stLoaded`), a restart's `bootOkR` state `⟨γ.m0.1, γ.m0.1, 0, false⟩`
+and `ci_reset_au`'s are in it; the apply thread's first step (`hook_set_au`, `ci_advance_au`) leaves
+it. -/
+def bootWinSt (γ : ApplyNames) (s : ApplyState) : Prop :=
+  s.pending = false ∧ (s.k = W64 0 ∨ s.k = γ.m0.1)
+
+/-- In the window the consistent index, as an index, is the stored one the backend was opened with. -/
+theorem bootWinSt_ciEff {γ : ApplyNames} {s : ApplyState} (h : bootWinSt γ s) :
+    ciEff γ s.k = γ.m0.1 := by
+  unfold ciEff
+  rcases h.2 with h0 | h1
+  · rw [if_pos h0]
+  · by_cases h0 : s.k = W64 0
+    · rw [if_pos h0]
+    · rw [if_neg h0]; exact h1
+
+/-- A restart's loaded state (`bootOkR`'s `Hthr`) is in the window. -/
+theorem bootWinSt_restart (γ : ApplyNames) :
+    bootWinSt γ ⟨γ.m0.1, γ.m0.1, W64 0, false⟩ := ⟨rfl, Or.inr rfl⟩
+
+/-- A state at `0` with nothing in flight (`consInv_alloc`'s, `ci_swap_au`'s, `ci_reset_au`'s) is in
+the window. -/
+theorem bootWinSt_zero (γ : ApplyNames) (p e : w64) :
+    bootWinSt γ ⟨W64 0, p, e, false⟩ := ⟨rfl, Or.inl rfl⟩
+
+/-- **The boot window's view** of the meta keys at the names `γ` (2026-12-02; the read view the
+backend's `ReadTx` contract, `metaReadTx`, is stated at: `applyMetaAt`, `bootMetaAt`): the
+invariant's halves of the protocol's state, at a window state, and of the current names, `γ.ph`
+(lent by a reader at its linearization point: `read_boot_au`); the keys read are the ones the
+backend was opened with. No `γ.wr` is read, so it survives any number of commits (until 2026-12-02
+the view was `readView`, `γ.wr`'s whole `false`, gone at the first commit that stored the keys). -/
+def bootView (γ : ApplyNames) (m : MetaCI) : IProp GF :=
+  iprop(∃ s : ApplyState, ghostVar γ.st (1 : Qp).half s ∗ curOwn γ ∗ ⌜bootWinSt γ s ∧ m = γ.m0⌝)
+
+/-- **One read of the boot view** by the holder of the apply thread's half at a window state `s`: it
+reads `γ.m0`, whatever commits stored since the open (no `wr` is read). -/
+theorem read_boot_au (γ : ApplyNames) (s : ApplyState) (hs : bootWinSt γ s) (Ψ : MetaCI → IProp GF) :
     inv applyN (consInv γ Rw) ⊢ applyThread γ s -∗ (applyThread γ s -∗ Ψ γ.m0) -∗
-      readAU (⊤ \ ↑applyN) (readView γ) Ψ := by
+      readAU (⊤ \ ↑applyN) (bootView γ) Ψ := by
   iintro #Hinv Hst HΨ
   unfold readAU
   iinv Hinv with Hi Hclose
@@ -702,23 +740,27 @@ theorem read_view_au (γ : ApplyNames) (s : ApplyState) (hk : s.k = W64 0) (Ψ :
   icases Hi with ⟨Hk, Hs, Hm, Hw, %Hmk, %Hk0, %Hw0, Hrel, Hfzt⟩
   icombine Hst Hs gives %Heq
   obtain ⟨_, rfl⟩ := Heq
-  have hw : w = false := Hk0 hk
-  subst hw
   imodintro
   iexists γ.m0
-  iunfold readView
-  rw [wrOwn_false]
-  iframe Hw
-  isplitr
-  · ipureintro; rfl
-  iintro ⟨Hw, -⟩
+  isplitl [Hs Hci]
+  · iunfold bootView
+    iexists s
+    isplitl [Hs]
+    · iexact Hs
+    isplitl [Hci]
+    · iexact Hci
+    ipureintro; exact ⟨hs, rfl⟩
+  iintro Hv
+  iunfold bootView at Hv
+  icases Hv with ⟨%s1, Hs, Hci, %Hs1⟩
+  icombine Hst Hs gives %Heq'
+  obtain ⟨_, rfl⟩ := Heq'
   imod Hclose $$ [Hci Hr Hk Hs Hm Hw Hrel Hfzt] with -
   · inext
-    iapply consInv_close γ l s (s) mi false (Int.le_refl _) s.eff s.p ⟨rfl, rfl⟩
+    iapply consInv_close γ l s s mi w (Int.le_refl _) s.eff s.p ⟨rfl, rfl⟩
     iframe Hci Hr Hir
     ileft
     iunfold consInvAt
-    rw [wrOwn_false]
     iframe Hfzt
     iframe
     ipureintro
@@ -729,22 +771,22 @@ theorem read_view_au (γ : ApplyNames) (s : ApplyState) (hk : s.k = W64 0) (Ψ :
   iframe Hcu
   iexact Hst
 
-/-- The two reads of `UnsafeReadConsistentIndex` while `ci` is 0 (the slow path of
-`ConsistentIndex`/`UnsafeConsistentIndex`): they return `loadedMeta γ.m0`. -/
-theorem read_ci_au (γ : ApplyNames) (s : ApplyState) (hk : s.k = W64 0)
-    (Ψ : MetaCI → IProp GF) :
+/-- **The two reads of `UnsafeReadConsistentIndex` at the boot view** (a window state; the slow path
+of `ConsistentIndex`/`UnsafeConsistentIndex`): they return `loadedMeta γ.m0`, the pair the load
+stores. -/
+theorem read_ci_boot_au (γ : ApplyNames) (s : ApplyState) (hs : bootWinSt γ s) (Ψ : MetaCI → IProp GF) :
     inv applyN (consInv γ Rw) ⊢ applyThread γ s -∗ (applyThread γ s -∗ Ψ (loadedMeta γ.m0)) -∗
-      readCIAU (⊤ \ ↑applyN) (readView γ) Ψ := by
+      readCIAU (⊤ \ ↑applyN) (bootView γ) Ψ := by
   iintro #Hinv Hst HΨ
   unfold readCIAU
-  iapply read_view_au γ s hk $$ Hinv Hst
+  iapply read_boot_au γ s hs $$ Hinv Hst
   iintro Hst
   unfold loadedMeta
   by_cases h0 : γ.m0.1 = W64 0
   · simp only [h0, ↓reduceIte]
     iapply HΨ $$ Hst
   · simp only [h0, ↓reduceIte]
-    iapply read_view_au γ s hk $$ Hinv Hst
+    iapply read_boot_au γ s hs $$ Hinv Hst
     iintro Hst
     iapply HΨ $$ Hst
 
@@ -768,9 +810,7 @@ theorem ci_load_store_au (γ : ApplyNames) (s : ApplyState) (hk : s.k = W64 0)
   icases Hi with ⟨Hk, Hs, Hm, Hw, %Hmk, %Hk0, %Hw0, Hrel, Hfzt⟩
   icombine Hst Hs gives %Heq
   obtain ⟨_, rfl⟩ := Heq
-  have hw : w = false := Hk0 hk
-  subst hw
-  have hmi : mi = γ.m0.1 := Hw0 rfl
+  have hmi : mi = γ.m0.1 := Hk0 hk
   subst hmi
   iunfold flightInv at Hrel
   rw [hp]
@@ -784,7 +824,7 @@ theorem ci_load_store_au (γ : ApplyNames) (s : ApplyState) (hk : s.k = W64 0)
   imod ghostVar_update_halves { s with k := γ.m0.1 } $$ Hst Hs with ⟨Hst, Hs⟩
   imod Hclose $$ [Hci Hr Hk Hs Hm Hw Hfzt] with -
   · inext
-    iapply consInv_close γ l s ({ s with k := γ.m0.1 }) γ.m0.1 false (ciEff_load_le γ s.k hk) s.eff s.p ⟨rfl, rfl⟩
+    iapply consInv_close γ l s ({ s with k := γ.m0.1 }) γ.m0.1 w (ciEff_load_le γ s.k hk) s.eff s.p ⟨rfl, rfl⟩
     iframe Hci Hr Hir
     ileft
     iunfold consInvAt
@@ -796,8 +836,75 @@ theorem ci_load_store_au (γ : ApplyNames) (s : ApplyState) (hk : s.k = W64 0)
     ipureintro
     unfold stOk ciEff at Hok ⊢
     simp only [hk, ↓reduceIte] at Hok
-    refine ⟨fun _ => Int.le_refl _, fun _ => rfl, fun _ => rfl, ?_⟩
+    refine ⟨fun _ => Int.le_refl _, fun _ => rfl, Int.le_refl _, ?_⟩
     split <;> simp_all
+  imodintro
+  iapply HΦ
+  iunfold applyThread
+  iframe Hcu
+  (try rw [hp])
+  iexact Hst
+
+/-- **The consistent index reset to 0 in the boot window** (2026-12-02; for `recoverSnapshot`'s
+same-backend `ci.SetBackend(be)`, its store of `ci = 0`, `consistentIndex.SetBackend.spec`'s update):
+the apply thread at a window state `s` (`ci` 0 or the loaded `γ.m0.1`, nothing in flight) sets `ci`
+to 0 at the same backend's names; `ciEff` stays `γ.m0.1`, and the stored index is `γ.m0.1` (the
+commits since the load stored it, and no commit stores below the initial index). -/
+theorem ci_reset_au (γ : ApplyNames) (s : ApplyState) (hs : bootWinSt γ s) (Φ : IProp GF) :
+    inv applyN (consInv γ Rw) ⊢ applyThread γ s -∗
+      (applyThread γ { s with k := W64 0 } -∗ Φ) -∗
+      |={⊤ \ ↑ciN, ∅}=> ∃ k0 : w64, ciIdx γ.ci k0 ∗ (ciIdx γ.ci (W64 0) ={∅, ⊤ \ ↑ciN}=∗ Φ) := by
+  iintro #Hinv Hst HΦ
+  iinv Hinv with Hi Hclose
+  imod Hi with Hi
+  iunfold applyThread at Hst
+  icases Hst with ⟨Hst, Hcu⟩
+  icases consInv_open γ $$ [$Hi $Hcu] with ⟨Hcu, Hci, %l, %s0, %mi, %w, Hi, Hr, #Hir⟩
+  icases Hi with (Hi | Hfz)
+  rotate_left
+  · iexfalso; iapply frozen_thread_false $$ [$Hfz $Hst]
+  iunfold consInvAt at Hi
+  icases Hi with ⟨Hk, Hs, Hm, Hw, %Hmk, %Hk0, %Hw0, Hrel, Hfzt⟩
+  icombine Hst Hs gives %Heq
+  obtain ⟨_, rfl⟩ := Heq
+  have hp : s.pending = false := hs.1
+  have hmi : mi = γ.m0.1 := by
+    by_cases h0 : s.k = W64 0
+    · exact Hk0 h0
+    · have h1 : s.k = γ.m0.1 := hs.2.resolve_left h0
+      have := Hmk h0
+      rw [h1] at this
+      exact uint_Z_inj.mp (by omega)
+  subst hmi
+  have hce : ciEff γ s.k = γ.m0.1 := bootWinSt_ciEff hs
+  iunfold flightInv at Hrel
+  rw [hp]
+  icases Hrel with %Hok
+  iapply fupd_mask_intro (Std.LawfulSet.empty_subset)
+  iintro Hmask
+  iexists s.k
+  iframe Hk
+  iintro Hk
+  imod Hmask with -
+  imod ghostVar_update_halves { s with k := W64 0 } $$ Hst Hs with ⟨Hst, Hs⟩
+  imod Hclose $$ [Hci Hr Hk Hs Hm Hw Hfzt] with -
+  · inext
+    iapply consInv_close γ l s ({ s with k := W64 0 }) γ.m0.1 w
+      (by rw [hce]; unfold ciEff; simp) s.eff s.p ⟨rfl, rfl⟩
+    iframe Hci Hr Hir
+    ileft
+    iunfold consInvAt
+    iframe Hfzt
+    iframe
+    iunfold flightInv
+    dsimp only
+    (try rw [hp])
+    ipureintro
+    unfold stOk at Hok ⊢
+    rw [hce] at Hok
+    refine ⟨fun h => absurd rfl h, fun _ => rfl, Int.le_refl _, ?_⟩
+    unfold ciEff
+    simpa using Hok
   imodintro
   iapply HΦ
   iunfold applyThread
@@ -949,7 +1056,7 @@ theorem ci_advance_au (γ : ApplyNames) (s : ApplyState) (i : w64) (hp : s.pendi
   have hmi : uint.Z mi ≤ uint.Z (ciEff γ s.k) := by
     unfold ciEff
     by_cases hk : s.k = W64 0
-    · have := Hw0 (Hk0 hk); subst this; simp [hk]
+    · have := Hk0 hk; subst this; simp [hk]
     · have := Hmk hk; simp only [hk, ↓reduceIte]; exact this
   have hi0 : i ≠ W64 0 := by intro h; rw [h] at hlt; simp at hlt
   imod Hclose $$ [Hci Hr Hk Hs Hm Hw Hfzt] with -
@@ -1137,7 +1244,7 @@ theorem commit_save_auR (γ : ApplyNames) (mm : MetaCI) (Ψ : w64 → IProp GF) 
     unfold commitOk
     unfold stOk ciEff at Hok
     by_cases hk : s.k = W64 0
-    · have := Hw0 (Hk0 hk); simp only [hk, ↓reduceIte] at Hok ⊢; rw [this]; exact Hok
+    · have := Hk0 hk; simp only [hk, ↓reduceIte] at Hok ⊢; rw [this]; exact Hok
     · simp only [hk, ↓reduceIte] at Hok ⊢; exact Hok
   imod Hclose $$ [Hci Hr Hk Hs Hm Hw Hfzt] with -
   · inext
@@ -1152,17 +1259,12 @@ theorem commit_save_auR (γ : ApplyNames) (mm : MetaCI) (Ψ : w64 → IProp GF) 
     iunfold flightInv
     rw [hps]
     ipureintro
-    refine ⟨fun hk => ?_, fun hk => ?_, fun hw => ?_, Hok⟩
+    refine ⟨fun hk => ?_, fun hk => ?_, ?_, Hok⟩
     · rw [ite_eq_right (fun h => absurd h hk)]; exact Int.le_refl _
-    · have hd : decide (s.k ≠ W64 0) = false := decide_eq_false (fun h => h hk)
-      rw [hd, Hk0 hk]
+    · rw [ite_eq_left hk]; exact Hk0 hk
     · by_cases hk : s.k = W64 0
-      · have hd : decide (s.k ≠ W64 0) = false := decide_eq_false (fun h => h hk)
-        rw [hd, Bool.or_false] at hw
-        rw [ite_eq_left hk]; exact Hw0 hw
-      · have hd : decide (s.k ≠ W64 0) = true := decide_eq_true hk
-        rw [hd, Bool.or_true] at hw
-        cases hw
+      · rw [ite_eq_left hk]; exact Hw0
+      · rw [ite_eq_right (fun h => absurd h hk)]; have := Hmk hk; omega
   imodintro
   ihave #Hrow : iprop(□ Rw.IR s.eff s.p ∨ ⌜s.k = W64 0 ∧ s.eff = s.p⌝) $$ []
   · ileft; iexact Hir
@@ -1237,15 +1339,18 @@ theorem commit_freeze_au (γ : ApplyNames) (mm : MetaCI) (s : ApplyState) (Ψ : 
   have hif : (if s.k = W64 0 then mm.1 else s.k) = ciEff γ s.k := by
     unfold ciEff
     by_cases hk : s.k = W64 0
-    · rw [if_pos hk, if_pos hk]; exact Hw0 (Hk0 hk)
+    · rw [if_pos hk, if_pos hk]; exact Hk0 hk
     · rw [if_neg hk, if_neg hk]
-  have hw' : (s.k = W64 0 → (w || decide (s.k ≠ W64 0)) = false) ∧
-      ((w || decide (s.k ≠ W64 0)) = false → s.k = W64 0) := by
+  have hlow : uint.Z γ.m0.1 ≤ uint.Z (ciEff γ s.k) := by
+    rw [← hif]
     by_cases hk : s.k = W64 0
-    · have hd : decide (s.k ≠ W64 0) = false := decide_eq_false (fun h => h hk)
-      rw [hd, Bool.or_false]; exact ⟨fun _ => Hk0 hk, fun _ => hk⟩
+    · rw [if_pos hk]; exact Hw0
+    · rw [if_neg hk]; have := Hmk hk; omega
+  have hw' : (w || decide (s.k ≠ W64 0)) = false → s.k = W64 0 := by
+    by_cases hk : s.k = W64 0
+    · exact fun _ => hk
     · have hd : decide (s.k ≠ W64 0) = true := decide_eq_true hk
-      rw [hd, Bool.or_true]; exact ⟨fun h => absurd h hk, fun h => Bool.noConfusion h⟩
+      rw [hd, Bool.or_true]; exact fun h => Bool.noConfusion h
   imod ghostVar_update_halves (ciEff γ s.k) $$ Hml Hm with ⟨Hml, Hm⟩
   imod wrOwn_or γ w (decide (s.k ≠ W64 0)) $$ Hw with ⟨Hw, Hwd⟩
   icases (ghostVar_split_half γ.mt (1 : Qp).half (ciEff γ s.k)).1 $$ Hm with ⟨Hm, Hmq⟩
@@ -1262,7 +1367,7 @@ theorem commit_freeze_au (γ : ApplyNames) (mm : MetaCI) (s : ApplyState) (Ψ : 
     isplitl [Hsq]
     · iexact Hsq
     ipureintro
-    exact ⟨rfl, hw'.1, hw'.2, hps, Hok⟩
+    exact ⟨rfl, hlow, hw', hps, Hok⟩
   imodintro
   have hsave : commitOk s (if s.k = W64 0 then mm.1 else s.k) := by
     rw [hif]
@@ -1294,7 +1399,7 @@ theorem unfreeze (γ : ApplyNames) (s : ApplyState) :
     iapply token_exclusive $$ Htok Hfzt
   iunfold consFrozen at Hfz
   icases Hfz with ⟨Hk, Hs, Hsq0, Hm, Hw, %Hf⟩
-  obtain ⟨hmi, hw1, hw2, hps, Hok⟩ := Hf
+  obtain ⟨hmi, hw1, -, hps, Hok⟩ := Hf
   icombine Hsq Hsq0 gives %Heq
   obtain ⟨_, rfl⟩ := Heq
   subst hmi
@@ -1310,9 +1415,9 @@ theorem unfreeze (γ : ApplyNames) (s : ApplyState) :
     iunfold flightInv
     rw [hps]
     ipureintro
-    refine ⟨fun hk => ?_, hw1, fun h => ?_, Hok⟩
+    refine ⟨fun hk => ?_, fun h => ?_, hw1, Hok⟩
     · unfold ciEff; rw [if_neg hk]; exact Int.le_refl _
-    · unfold ciEff; rw [if_pos (hw2 h)]
+    · unfold ciEff; rw [if_pos h]
   imodintro
   iunfold applyThread
   iframe Hcu
@@ -1517,7 +1622,7 @@ theorem ci_swap_auR (γ : ApplyNames) (s s' : ApplyState) (π' : ApplyPhys) (j :
   icases Hi with ⟨Hk, Hs, Hm, Hw, %Hmk, %Hk0, %Hw0, -, Hfzt⟩
   icombine Hst Hs gives %Heq
   obtain ⟨_, rfl⟩ := Heq
-  have hmi : uint.Z mi ≤ uint.Z (ciEff γ s.k) := consInvAt_mi γ s mi w Hmk Hk0 Hw0
+  have hmi : uint.Z mi ≤ uint.Z (ciEff γ s.k) := consInvAt_mi γ s mi Hmk Hk0
   -- (J8a-4) the old backend's meta keys count as written: no read view of it is left
   imod wrOwn_done γ w $$ Hw with #Hwd
   iunfold consRest at Hr
@@ -1563,7 +1668,7 @@ theorem ci_swap_auR (γ : ApplyNames) (s s' : ApplyState) (π' : ApplyPhys) (j :
       iunfold flightInv
       rw [hps']
       ipureintro
-      exact ⟨fun h => absurd rfl h, fun _ => rfl, fun _ => rfl, hok⟩
+      exact ⟨fun h => absurd rfl h, fun _ => rfl, Int.le_refl _, hok⟩
     iunfold consRest
     iframe Ha
     isplitl [Hret Hm]
@@ -1642,7 +1747,7 @@ theorem consInv_allocR (γci : CINames) (m0 : MetaCI) (bwb bopn bcls : GName) (M
       iframe Hk Hst1 Hmt1 Hwr Hfz
       iunfold flightInv
       ipureintro
-      refine ⟨fun h => absurd rfl h, fun _ => rfl, fun _ => rfl, ?_⟩
+      refine ⟨fun h => absurd rfl h, fun _ => rfl, Int.le_refl _, ?_⟩
       unfold stOk ciEff
       simp only [↓reduceIte]
       refine ⟨by word, Int.le_refl _⟩

@@ -47,8 +47,10 @@ def perennial_instances():
 def fpath(pkg):
     return pkg.replace("«", "").replace("»", "").replace(".", "/")
 
-# (net-swap, etcd-dist D2, 2026-11-22) the main tree's `net` is the part `Net/`'s translation
-NET_PART = {"net", "models_lab.jsoncodec",  # and the JSON model methods' jsoncodec (#24 J3)
+# (net-swap, etcd-dist D2, 2026-11-22) the main tree's `net` is the part `Net/`'s translation; so are
+# models.lab's pbcodec, which walpb's generated PbModel* methods import (#37 S3, 2026-11-23), and
+# jsoncodec, which the JSON model methods import (#24 J3)
+NET_PART = {"net", "models_lab.pbcodec", "models_lab.jsoncodec",
             # (etcd_safe integration round 2, 2026-11-25) the dist programs' `lib/remote`, the part's
             # translation (Net/Code), which the dist examples' generated proofs import
             "github_com.mit_pdos.etcd_grove.examples.lib.remote"}

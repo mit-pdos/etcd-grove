@@ -9,6 +9,10 @@
 # with its validity check, `NewEncoder`, `Encoder.Encode`); (dsv-vr round 12, 2026-11-25) the stream
 # decoder (`NewDecoder`, `Decoder.Decode` and its buffer: `readValue`, `badStart`, `fetch`,
 # `endsInNumber`) and `(*SyntaxError).Error`; the rest names only.
+# Trusted (TrustedCode/encoding/json.lean): `stuck`, the model's not-modelled point (model.go;
+# models/README.md, "Not modelled: stuck"), whose model is Perennial's `internal.gomodel.Stuck.impl`
+# (`SetCodec`'s second registration and `getCodec` with none registered call it).
+trusted = ["stuck"]
 translate = ["!*", "codecMu", "codec", "SetCodec", "getCodec", "marshalAny", "Marshal", "Unmarshal",
   "valid", "skipSpace", "isSpace", "scanDone", "scanMore", "NewEncoder", "Encoder.Encode",
   "NewDecoder", "Decoder.Decode", "Decoder.readValue", "Decoder.badStart", "Decoder.fetch",

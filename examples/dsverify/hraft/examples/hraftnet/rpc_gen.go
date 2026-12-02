@@ -13,13 +13,6 @@ import (
 // The net/rpc model's codec of this program's types (models/net/rpc/rpcgen.py; the encoding and
 // gob's decoding it reproduces: rpcgen_core.py's doc).
 
-// rpcNotModelled is the value the codec panics with outside the model (the net/http model's
-// server does not recover a panic whose value has a NotModelled method).
-type rpcNotModelled string
-
-// NotModelled marks the value as the models' panic.
-func (rpcNotModelled) NotModelled() {}
-
 func rpcErrDecode() error {
 	return errors.New("net/rpc model: malformed value")
 }
@@ -2005,123 +1998,124 @@ func rpcEncode(v any) []byte {
 		return rpcEnc_t3(rpcPutTag("github.com/hashicorp/raft/examples/hraftnet/rpctransport.AppendReq"), x)
 	case *p_rpctransport.AppendReq:
 		if x == nil {
-			panic(rpcNotModelled("net/rpc model: Encode of a nil *p_rpctransport.AppendReq (gob: cannot encode nil pointer)"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Encode of a nil *p_rpctransport.AppendReq (gob: cannot encode nil pointer)
 		}
 		return rpcEnc_t3(rpcPutTag("github.com/hashicorp/raft/examples/hraftnet/rpctransport.AppendReq"), *x)
 	case p_rpctransport.AppendResp:
 		return rpcEnc_t13(rpcPutTag("github.com/hashicorp/raft/examples/hraftnet/rpctransport.AppendResp"), x)
 	case *p_rpctransport.AppendResp:
 		if x == nil {
-			panic(rpcNotModelled("net/rpc model: Encode of a nil *p_rpctransport.AppendResp (gob: cannot encode nil pointer)"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Encode of a nil *p_rpctransport.AppendResp (gob: cannot encode nil pointer)
 		}
 		return rpcEnc_t13(rpcPutTag("github.com/hashicorp/raft/examples/hraftnet/rpctransport.AppendResp"), *x)
 	case p_rpctransport.SnapReq:
 		return rpcEnc_t17(rpcPutTag("github.com/hashicorp/raft/examples/hraftnet/rpctransport.SnapReq"), x)
 	case *p_rpctransport.SnapReq:
 		if x == nil {
-			panic(rpcNotModelled("net/rpc model: Encode of a nil *p_rpctransport.SnapReq (gob: cannot encode nil pointer)"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Encode of a nil *p_rpctransport.SnapReq (gob: cannot encode nil pointer)
 		}
 		return rpcEnc_t17(rpcPutTag("github.com/hashicorp/raft/examples/hraftnet/rpctransport.SnapReq"), *x)
 	case p_rpctransport.SnapResp:
 		return rpcEnc_t21(rpcPutTag("github.com/hashicorp/raft/examples/hraftnet/rpctransport.SnapResp"), x)
 	case *p_rpctransport.SnapResp:
 		if x == nil {
-			panic(rpcNotModelled("net/rpc model: Encode of a nil *p_rpctransport.SnapResp (gob: cannot encode nil pointer)"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Encode of a nil *p_rpctransport.SnapResp (gob: cannot encode nil pointer)
 		}
 		return rpcEnc_t21(rpcPutTag("github.com/hashicorp/raft/examples/hraftnet/rpctransport.SnapResp"), *x)
 	case p_rpctransport.PreVoteReq:
 		return rpcEnc_t23(rpcPutTag("github.com/hashicorp/raft/examples/hraftnet/rpctransport.PreVoteReq"), x)
 	case *p_rpctransport.PreVoteReq:
 		if x == nil {
-			panic(rpcNotModelled("net/rpc model: Encode of a nil *p_rpctransport.PreVoteReq (gob: cannot encode nil pointer)"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Encode of a nil *p_rpctransport.PreVoteReq (gob: cannot encode nil pointer)
 		}
 		return rpcEnc_t23(rpcPutTag("github.com/hashicorp/raft/examples/hraftnet/rpctransport.PreVoteReq"), *x)
 	case p_rpctransport.PreVoteResp:
 		return rpcEnc_t25(rpcPutTag("github.com/hashicorp/raft/examples/hraftnet/rpctransport.PreVoteResp"), x)
 	case *p_rpctransport.PreVoteResp:
 		if x == nil {
-			panic(rpcNotModelled("net/rpc model: Encode of a nil *p_rpctransport.PreVoteResp (gob: cannot encode nil pointer)"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Encode of a nil *p_rpctransport.PreVoteResp (gob: cannot encode nil pointer)
 		}
 		return rpcEnc_t25(rpcPutTag("github.com/hashicorp/raft/examples/hraftnet/rpctransport.PreVoteResp"), *x)
 	case p_rpctransport.VoteReq:
 		return rpcEnc_t27(rpcPutTag("github.com/hashicorp/raft/examples/hraftnet/rpctransport.VoteReq"), x)
 	case *p_rpctransport.VoteReq:
 		if x == nil {
-			panic(rpcNotModelled("net/rpc model: Encode of a nil *p_rpctransport.VoteReq (gob: cannot encode nil pointer)"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Encode of a nil *p_rpctransport.VoteReq (gob: cannot encode nil pointer)
 		}
 		return rpcEnc_t27(rpcPutTag("github.com/hashicorp/raft/examples/hraftnet/rpctransport.VoteReq"), *x)
 	case p_rpctransport.VoteResp:
 		return rpcEnc_t29(rpcPutTag("github.com/hashicorp/raft/examples/hraftnet/rpctransport.VoteResp"), x)
 	case *p_rpctransport.VoteResp:
 		if x == nil {
-			panic(rpcNotModelled("net/rpc model: Encode of a nil *p_rpctransport.VoteResp (gob: cannot encode nil pointer)"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Encode of a nil *p_rpctransport.VoteResp (gob: cannot encode nil pointer)
 		}
 		return rpcEnc_t29(rpcPutTag("github.com/hashicorp/raft/examples/hraftnet/rpctransport.VoteResp"), *x)
 	case p_rpctransport.TimeoutReq:
 		return rpcEnc_t31(rpcPutTag("github.com/hashicorp/raft/examples/hraftnet/rpctransport.TimeoutReq"), x)
 	case *p_rpctransport.TimeoutReq:
 		if x == nil {
-			panic(rpcNotModelled("net/rpc model: Encode of a nil *p_rpctransport.TimeoutReq (gob: cannot encode nil pointer)"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Encode of a nil *p_rpctransport.TimeoutReq (gob: cannot encode nil pointer)
 		}
 		return rpcEnc_t31(rpcPutTag("github.com/hashicorp/raft/examples/hraftnet/rpctransport.TimeoutReq"), *x)
 	case p_rpctransport.TimeoutResp:
 		return rpcEnc_t33(rpcPutTag("github.com/hashicorp/raft/examples/hraftnet/rpctransport.TimeoutResp"), x)
 	case *p_rpctransport.TimeoutResp:
 		if x == nil {
-			panic(rpcNotModelled("net/rpc model: Encode of a nil *p_rpctransport.TimeoutResp (gob: cannot encode nil pointer)"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Encode of a nil *p_rpctransport.TimeoutResp (gob: cannot encode nil pointer)
 		}
 		return rpcEnc_t33(rpcPutTag("github.com/hashicorp/raft/examples/hraftnet/rpctransport.TimeoutResp"), *x)
 	case service.AdminArgs:
 		return rpcEnc_t37(rpcPutTag("github.com/hashicorp/raft/examples/hraftnet/service.AdminArgs"), x)
 	case *service.AdminArgs:
 		if x == nil {
-			panic(rpcNotModelled("net/rpc model: Encode of a nil *service.AdminArgs (gob: cannot encode nil pointer)"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Encode of a nil *service.AdminArgs (gob: cannot encode nil pointer)
 		}
 		return rpcEnc_t37(rpcPutTag("github.com/hashicorp/raft/examples/hraftnet/service.AdminArgs"), *x)
 	case service.AdminReply:
 		return rpcEnc_t39(rpcPutTag("github.com/hashicorp/raft/examples/hraftnet/service.AdminReply"), x)
 	case *service.AdminReply:
 		if x == nil {
-			panic(rpcNotModelled("net/rpc model: Encode of a nil *service.AdminReply (gob: cannot encode nil pointer)"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Encode of a nil *service.AdminReply (gob: cannot encode nil pointer)
 		}
 		return rpcEnc_t39(rpcPutTag("github.com/hashicorp/raft/examples/hraftnet/service.AdminReply"), *x)
 	case service.ApplyArgs:
 		return rpcEnc_t41(rpcPutTag("github.com/hashicorp/raft/examples/hraftnet/service.ApplyArgs"), x)
 	case *service.ApplyArgs:
 		if x == nil {
-			panic(rpcNotModelled("net/rpc model: Encode of a nil *service.ApplyArgs (gob: cannot encode nil pointer)"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Encode of a nil *service.ApplyArgs (gob: cannot encode nil pointer)
 		}
 		return rpcEnc_t41(rpcPutTag("github.com/hashicorp/raft/examples/hraftnet/service.ApplyArgs"), *x)
 	case service.ApplyReply:
 		return rpcEnc_t43(rpcPutTag("github.com/hashicorp/raft/examples/hraftnet/service.ApplyReply"), x)
 	case *service.ApplyReply:
 		if x == nil {
-			panic(rpcNotModelled("net/rpc model: Encode of a nil *service.ApplyReply (gob: cannot encode nil pointer)"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Encode of a nil *service.ApplyReply (gob: cannot encode nil pointer)
 		}
 		return rpcEnc_t43(rpcPutTag("github.com/hashicorp/raft/examples/hraftnet/service.ApplyReply"), *x)
 	case service.ReadArgs:
 		return rpcEnc_t45(rpcPutTag("github.com/hashicorp/raft/examples/hraftnet/service.ReadArgs"), x)
 	case *service.ReadArgs:
 		if x == nil {
-			panic(rpcNotModelled("net/rpc model: Encode of a nil *service.ReadArgs (gob: cannot encode nil pointer)"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Encode of a nil *service.ReadArgs (gob: cannot encode nil pointer)
 		}
 		return rpcEnc_t45(rpcPutTag("github.com/hashicorp/raft/examples/hraftnet/service.ReadArgs"), *x)
 	case service.ReadReply:
 		return rpcEnc_t47(rpcPutTag("github.com/hashicorp/raft/examples/hraftnet/service.ReadReply"), x)
 	case *service.ReadReply:
 		if x == nil {
-			panic(rpcNotModelled("net/rpc model: Encode of a nil *service.ReadReply (gob: cannot encode nil pointer)"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Encode of a nil *service.ReadReply (gob: cannot encode nil pointer)
 		}
 		return rpcEnc_t47(rpcPutTag("github.com/hashicorp/raft/examples/hraftnet/service.ReadReply"), *x)
 	case service.StatusReply:
 		return rpcEnc_t49(rpcPutTag("github.com/hashicorp/raft/examples/hraftnet/service.StatusReply"), x)
 	case *service.StatusReply:
 		if x == nil {
-			panic(rpcNotModelled("net/rpc model: Encode of a nil *service.StatusReply (gob: cannot encode nil pointer)"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Encode of a nil *service.StatusReply (gob: cannot encode nil pointer)
 		}
 		return rpcEnc_t49(rpcPutTag("github.com/hashicorp/raft/examples/hraftnet/service.StatusReply"), *x)
 	}
-	panic(rpcNotModelled("net/rpc model: Encode of a value of a type the codec does not list"))
+	rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Encode of a value of a type the codec does not list
+	return nil // (not reached: rpcStuck does not return)
 }
 
 // rpcDecode is the codec's Decode: into a non-nil pointer to a value of a listed type, of the
@@ -2134,10 +2128,10 @@ func rpcDecode(data []byte, ptr any) error {
 	switch p := ptr.(type) {
 	case *p_rpctransport.AppendReq:
 		if p == nil {
-			panic(rpcNotModelled("net/rpc model: Decode into a nil *p_rpctransport.AppendReq"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Decode into a nil *p_rpctransport.AppendReq
 		}
 		if tag != "github.com/hashicorp/raft/examples/hraftnet/rpctransport.AppendReq" {
-			panic(rpcNotModelled("net/rpc model: decoding a " + tag + " into a p_rpctransport.AppendReq is not modelled"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: decoding a value of another type into a p_rpctransport.AppendReq
 		}
 		r, ok2 := rpcDec_t3(rest, p)
 		if !ok2 || len(r) != 0 {
@@ -2146,10 +2140,10 @@ func rpcDecode(data []byte, ptr any) error {
 		return nil
 	case *p_rpctransport.AppendResp:
 		if p == nil {
-			panic(rpcNotModelled("net/rpc model: Decode into a nil *p_rpctransport.AppendResp"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Decode into a nil *p_rpctransport.AppendResp
 		}
 		if tag != "github.com/hashicorp/raft/examples/hraftnet/rpctransport.AppendResp" {
-			panic(rpcNotModelled("net/rpc model: decoding a " + tag + " into a p_rpctransport.AppendResp is not modelled"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: decoding a value of another type into a p_rpctransport.AppendResp
 		}
 		r, ok2 := rpcDec_t13(rest, p)
 		if !ok2 || len(r) != 0 {
@@ -2158,10 +2152,10 @@ func rpcDecode(data []byte, ptr any) error {
 		return nil
 	case *p_rpctransport.SnapReq:
 		if p == nil {
-			panic(rpcNotModelled("net/rpc model: Decode into a nil *p_rpctransport.SnapReq"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Decode into a nil *p_rpctransport.SnapReq
 		}
 		if tag != "github.com/hashicorp/raft/examples/hraftnet/rpctransport.SnapReq" {
-			panic(rpcNotModelled("net/rpc model: decoding a " + tag + " into a p_rpctransport.SnapReq is not modelled"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: decoding a value of another type into a p_rpctransport.SnapReq
 		}
 		r, ok2 := rpcDec_t17(rest, p)
 		if !ok2 || len(r) != 0 {
@@ -2170,10 +2164,10 @@ func rpcDecode(data []byte, ptr any) error {
 		return nil
 	case *p_rpctransport.SnapResp:
 		if p == nil {
-			panic(rpcNotModelled("net/rpc model: Decode into a nil *p_rpctransport.SnapResp"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Decode into a nil *p_rpctransport.SnapResp
 		}
 		if tag != "github.com/hashicorp/raft/examples/hraftnet/rpctransport.SnapResp" {
-			panic(rpcNotModelled("net/rpc model: decoding a " + tag + " into a p_rpctransport.SnapResp is not modelled"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: decoding a value of another type into a p_rpctransport.SnapResp
 		}
 		r, ok2 := rpcDec_t21(rest, p)
 		if !ok2 || len(r) != 0 {
@@ -2182,10 +2176,10 @@ func rpcDecode(data []byte, ptr any) error {
 		return nil
 	case *p_rpctransport.PreVoteReq:
 		if p == nil {
-			panic(rpcNotModelled("net/rpc model: Decode into a nil *p_rpctransport.PreVoteReq"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Decode into a nil *p_rpctransport.PreVoteReq
 		}
 		if tag != "github.com/hashicorp/raft/examples/hraftnet/rpctransport.PreVoteReq" {
-			panic(rpcNotModelled("net/rpc model: decoding a " + tag + " into a p_rpctransport.PreVoteReq is not modelled"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: decoding a value of another type into a p_rpctransport.PreVoteReq
 		}
 		r, ok2 := rpcDec_t23(rest, p)
 		if !ok2 || len(r) != 0 {
@@ -2194,10 +2188,10 @@ func rpcDecode(data []byte, ptr any) error {
 		return nil
 	case *p_rpctransport.PreVoteResp:
 		if p == nil {
-			panic(rpcNotModelled("net/rpc model: Decode into a nil *p_rpctransport.PreVoteResp"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Decode into a nil *p_rpctransport.PreVoteResp
 		}
 		if tag != "github.com/hashicorp/raft/examples/hraftnet/rpctransport.PreVoteResp" {
-			panic(rpcNotModelled("net/rpc model: decoding a " + tag + " into a p_rpctransport.PreVoteResp is not modelled"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: decoding a value of another type into a p_rpctransport.PreVoteResp
 		}
 		r, ok2 := rpcDec_t25(rest, p)
 		if !ok2 || len(r) != 0 {
@@ -2206,10 +2200,10 @@ func rpcDecode(data []byte, ptr any) error {
 		return nil
 	case *p_rpctransport.VoteReq:
 		if p == nil {
-			panic(rpcNotModelled("net/rpc model: Decode into a nil *p_rpctransport.VoteReq"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Decode into a nil *p_rpctransport.VoteReq
 		}
 		if tag != "github.com/hashicorp/raft/examples/hraftnet/rpctransport.VoteReq" {
-			panic(rpcNotModelled("net/rpc model: decoding a " + tag + " into a p_rpctransport.VoteReq is not modelled"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: decoding a value of another type into a p_rpctransport.VoteReq
 		}
 		r, ok2 := rpcDec_t27(rest, p)
 		if !ok2 || len(r) != 0 {
@@ -2218,10 +2212,10 @@ func rpcDecode(data []byte, ptr any) error {
 		return nil
 	case *p_rpctransport.VoteResp:
 		if p == nil {
-			panic(rpcNotModelled("net/rpc model: Decode into a nil *p_rpctransport.VoteResp"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Decode into a nil *p_rpctransport.VoteResp
 		}
 		if tag != "github.com/hashicorp/raft/examples/hraftnet/rpctransport.VoteResp" {
-			panic(rpcNotModelled("net/rpc model: decoding a " + tag + " into a p_rpctransport.VoteResp is not modelled"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: decoding a value of another type into a p_rpctransport.VoteResp
 		}
 		r, ok2 := rpcDec_t29(rest, p)
 		if !ok2 || len(r) != 0 {
@@ -2230,10 +2224,10 @@ func rpcDecode(data []byte, ptr any) error {
 		return nil
 	case *p_rpctransport.TimeoutReq:
 		if p == nil {
-			panic(rpcNotModelled("net/rpc model: Decode into a nil *p_rpctransport.TimeoutReq"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Decode into a nil *p_rpctransport.TimeoutReq
 		}
 		if tag != "github.com/hashicorp/raft/examples/hraftnet/rpctransport.TimeoutReq" {
-			panic(rpcNotModelled("net/rpc model: decoding a " + tag + " into a p_rpctransport.TimeoutReq is not modelled"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: decoding a value of another type into a p_rpctransport.TimeoutReq
 		}
 		r, ok2 := rpcDec_t31(rest, p)
 		if !ok2 || len(r) != 0 {
@@ -2242,10 +2236,10 @@ func rpcDecode(data []byte, ptr any) error {
 		return nil
 	case *p_rpctransport.TimeoutResp:
 		if p == nil {
-			panic(rpcNotModelled("net/rpc model: Decode into a nil *p_rpctransport.TimeoutResp"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Decode into a nil *p_rpctransport.TimeoutResp
 		}
 		if tag != "github.com/hashicorp/raft/examples/hraftnet/rpctransport.TimeoutResp" {
-			panic(rpcNotModelled("net/rpc model: decoding a " + tag + " into a p_rpctransport.TimeoutResp is not modelled"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: decoding a value of another type into a p_rpctransport.TimeoutResp
 		}
 		r, ok2 := rpcDec_t33(rest, p)
 		if !ok2 || len(r) != 0 {
@@ -2254,10 +2248,10 @@ func rpcDecode(data []byte, ptr any) error {
 		return nil
 	case *service.AdminArgs:
 		if p == nil {
-			panic(rpcNotModelled("net/rpc model: Decode into a nil *service.AdminArgs"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Decode into a nil *service.AdminArgs
 		}
 		if tag != "github.com/hashicorp/raft/examples/hraftnet/service.AdminArgs" {
-			panic(rpcNotModelled("net/rpc model: decoding a " + tag + " into a service.AdminArgs is not modelled"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: decoding a value of another type into a service.AdminArgs
 		}
 		r, ok2 := rpcDec_t37(rest, p)
 		if !ok2 || len(r) != 0 {
@@ -2266,10 +2260,10 @@ func rpcDecode(data []byte, ptr any) error {
 		return nil
 	case *service.AdminReply:
 		if p == nil {
-			panic(rpcNotModelled("net/rpc model: Decode into a nil *service.AdminReply"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Decode into a nil *service.AdminReply
 		}
 		if tag != "github.com/hashicorp/raft/examples/hraftnet/service.AdminReply" {
-			panic(rpcNotModelled("net/rpc model: decoding a " + tag + " into a service.AdminReply is not modelled"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: decoding a value of another type into a service.AdminReply
 		}
 		r, ok2 := rpcDec_t39(rest, p)
 		if !ok2 || len(r) != 0 {
@@ -2278,10 +2272,10 @@ func rpcDecode(data []byte, ptr any) error {
 		return nil
 	case *service.ApplyArgs:
 		if p == nil {
-			panic(rpcNotModelled("net/rpc model: Decode into a nil *service.ApplyArgs"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Decode into a nil *service.ApplyArgs
 		}
 		if tag != "github.com/hashicorp/raft/examples/hraftnet/service.ApplyArgs" {
-			panic(rpcNotModelled("net/rpc model: decoding a " + tag + " into a service.ApplyArgs is not modelled"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: decoding a value of another type into a service.ApplyArgs
 		}
 		r, ok2 := rpcDec_t41(rest, p)
 		if !ok2 || len(r) != 0 {
@@ -2290,10 +2284,10 @@ func rpcDecode(data []byte, ptr any) error {
 		return nil
 	case *service.ApplyReply:
 		if p == nil {
-			panic(rpcNotModelled("net/rpc model: Decode into a nil *service.ApplyReply"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Decode into a nil *service.ApplyReply
 		}
 		if tag != "github.com/hashicorp/raft/examples/hraftnet/service.ApplyReply" {
-			panic(rpcNotModelled("net/rpc model: decoding a " + tag + " into a service.ApplyReply is not modelled"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: decoding a value of another type into a service.ApplyReply
 		}
 		r, ok2 := rpcDec_t43(rest, p)
 		if !ok2 || len(r) != 0 {
@@ -2302,10 +2296,10 @@ func rpcDecode(data []byte, ptr any) error {
 		return nil
 	case *service.ReadArgs:
 		if p == nil {
-			panic(rpcNotModelled("net/rpc model: Decode into a nil *service.ReadArgs"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Decode into a nil *service.ReadArgs
 		}
 		if tag != "github.com/hashicorp/raft/examples/hraftnet/service.ReadArgs" {
-			panic(rpcNotModelled("net/rpc model: decoding a " + tag + " into a service.ReadArgs is not modelled"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: decoding a value of another type into a service.ReadArgs
 		}
 		r, ok2 := rpcDec_t45(rest, p)
 		if !ok2 || len(r) != 0 {
@@ -2314,10 +2308,10 @@ func rpcDecode(data []byte, ptr any) error {
 		return nil
 	case *service.ReadReply:
 		if p == nil {
-			panic(rpcNotModelled("net/rpc model: Decode into a nil *service.ReadReply"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Decode into a nil *service.ReadReply
 		}
 		if tag != "github.com/hashicorp/raft/examples/hraftnet/service.ReadReply" {
-			panic(rpcNotModelled("net/rpc model: decoding a " + tag + " into a service.ReadReply is not modelled"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: decoding a value of another type into a service.ReadReply
 		}
 		r, ok2 := rpcDec_t47(rest, p)
 		if !ok2 || len(r) != 0 {
@@ -2326,10 +2320,10 @@ func rpcDecode(data []byte, ptr any) error {
 		return nil
 	case *service.StatusReply:
 		if p == nil {
-			panic(rpcNotModelled("net/rpc model: Decode into a nil *service.StatusReply"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Decode into a nil *service.StatusReply
 		}
 		if tag != "github.com/hashicorp/raft/examples/hraftnet/service.StatusReply" {
-			panic(rpcNotModelled("net/rpc model: decoding a " + tag + " into a service.StatusReply is not modelled"))
+			rpcStuck() // MODEL: not modelled (stuck): net/rpc model: decoding a value of another type into a service.StatusReply
 		}
 		r, ok2 := rpcDec_t49(rest, p)
 		if !ok2 || len(r) != 0 {
@@ -2337,5 +2331,6 @@ func rpcDecode(data []byte, ptr any) error {
 		}
 		return nil
 	}
-	panic(rpcNotModelled("net/rpc model: Decode into a value of a type the codec does not list"))
+	rpcStuck() // MODEL: not modelled (stuck): net/rpc model: Decode into a value of a type the codec does not list
+	return nil // (not reached: rpcStuck does not return)
 }

@@ -587,7 +587,7 @@ noncomputable def ExampleDeployment.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoLoad Deployment.ty))) (Var "$res0")))))
 
 /-- jencAnyExtra: under Goose the codec has no unnamed type; encoding a value of a type it does
-    not know panics (NotModelled).
+    not know is stuck (not modelled: jsoncodec.Stuck).
 
     go: json_extra_goose_gen.go:13:6 -/
 noncomputable def jencAnyExtra.impl [GooseExts] [GoGlobalContext] : val :=
@@ -600,14 +600,24 @@ noncomputable def jencAnyExtra.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "d" (App (Val (GoInstruction (GoAlloc go.uint64))) (Var "d"))
   (Let "v" (App (Val (GoInstruction (GoAlloc go.any))) (Var "v"))
   (Let "b" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "b"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.SliceType go.byte)))) (Val UntypedNil))
+  (Let "$r1" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (Convert _root_.Perennial.models_lab.jsoncodec.NotModelled.ty (go.GoType.InterfaceType [])))) (Val #(go!"json model: encoding a value of a type the codec does not know")))
-  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))))))
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.models_lab.jsoncodec.Stuck []))) (Val #())) (Val #()))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))))
 
-/-- jsonUnmarshalExtra: decoding into a type the codec does not know panics (NotModelled).
+/-- jsonUnmarshalExtra: decoding into a type the codec does not know is stuck (not modelled: jsoncodec.Stuck).
 
-    go: json_extra_goose_gen.go:18:6 -/
+    go: json_extra_goose_gen.go:19:6 -/
 noncomputable def jsonUnmarshalExtra.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "data"
   (Lam "v"
@@ -615,14 +625,20 @@ noncomputable def jsonUnmarshalExtra.impl [GooseExts] [GoGlobalContext] : val :=
   (Seq (App (Val exceptionDo)
   (Let "v" (App (Val (GoInstruction (GoAlloc go.any))) (Var "v"))
   (Let "data" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "data"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (Convert _root_.Perennial.models_lab.jsoncodec.NotModelled.ty (go.GoType.InterfaceType [])))) (Val #(go!"json model: decoding into a type the codec does not know")))
-  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0")))))))
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.models_lab.jsoncodec.Stuck []))) (Val #())) (Val #())))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
 
 /-- jsonMarshal is the codec's Marshal: v's encoding as real encoding/json's Marshal writes it,
     for v nil, a value of one of the codec's types or a basic type, or a pointer to one; any
-    other v panics (NotModelled).
+    other v is stuck (not modelled: jsoncodec.Stuck).
 
     go: json_gen.go:15:6 -/
 noncomputable def jsonMarshal.impl [GooseExts] [GoGlobalContext] : val :=
@@ -676,7 +692,7 @@ noncomputable def jsonMarshal.impl [GooseExts] [GoGlobalContext] : val :=
 /-- jsonUnmarshal is the codec's Unmarshal: decodes data (one valid JSON value, whitespace
     around it) into *v as real encoding/json's Unmarshal does, v a non-nil pointer to one of the
     codec's types; real encoding/json's error for a nil pointer, a non-pointer of one of its
-    types, or nil; any other v panics (NotModelled).
+    types, or nil; any other v is stuck (not modelled: jsoncodec.Stuck).
 
     go: json_gen.go:27:6 -/
 noncomputable def jsonUnmarshal.impl [GooseExts] [GoGlobalContext] : val :=
@@ -959,7 +975,7 @@ noncomputable def jsonUnmarshal.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
 
 /-- jencAny appends the encoding of v by its dynamic type (nil: null) inside d arrays and
-    objects; a type the codec does not know panics (NotModelled).
+    objects; a type the codec does not know is stuck (not modelled: jsoncodec.Stuck).
 
     go: json_gen.go:87:6 -/
 noncomputable def jencAny.impl [GooseExts] [GoGlobalContext] : val :=
@@ -3081,8 +3097,7 @@ noncomputable def jenc_S_log_Log.impl [GooseExts] [GoGlobalContext] : val :=
   (Var "$r0")))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGe go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "d")) (Val jsonCycleDepth))))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (Convert _root_.Perennial.models_lab.jsoncodec.NotModelled.ty (go.GoType.InterfaceType [])))) (Val #(go!"json model: a slice nested 1000 deep (encoding/json's cycle detection)")))
-  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.models_lab.jsoncodec.Stuck []))) (Val #())) (Val #())))
   (App (Val doExecute)
   (Val #()))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.SliceType _root_.Perennial.github_com.tangledbytes.go_vsr.pkg.log.Log.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.github_com.tangledbytes.go_vsr.pkg.log.Log.ty)))) (Var "v")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.SliceType _root_.Perennial.github_com.tangledbytes.go_vsr.pkg.log.Log.ty)))) (Val UntypedNil)))))
@@ -3213,8 +3228,7 @@ noncomputable def jdec_S_log_Log.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType _root_.Perennial.github_com.tangledbytes.go_vsr.pkg.log.Log.ty)))) (Pair (Var "s") (Var "$r0")))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.SliceType _root_.Perennial.github_com.tangledbytes.go_vsr.pkg.log.Log.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.github_com.tangledbytes.go_vsr.pkg.log.Log.ty)))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (go.GoType.SliceType _root_.Perennial.github_com.tangledbytes.go_vsr.pkg.log.Log.ty))))) (Var "p"))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.SliceType _root_.Perennial.github_com.tangledbytes.go_vsr.pkg.log.Log.ty)))) (Val UntypedNil))))))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (Convert _root_.Perennial.models_lab.jsoncodec.NotModelled.ty (go.GoType.InterfaceType [])))) (Val #(go!"json model: decoding a non-empty array into a non-nil slice")))
-  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.models_lab.jsoncodec.Stuck []))) (Val #())) (Val #())))
   (App (Val doExecute)
   (Val #()))))))
   (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "empty"))
