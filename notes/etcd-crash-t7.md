@@ -988,3 +988,27 @@ the three open items (WAL area tie, the image's split, the stop token in the slo
   Alternative: `CrashBootWpGT` giving the handler `£ 2` (a Net statement: worse).
 - Sorries unchanged (3: P4, A, `clusterStartDCC`); no axiom/opaque. Build not rerun (no Lean change since P4-12's
   20261202-211353-4132783); TCB unchanged.
+
+## P4-16 (2026-12-02, agent P4-16 of etcd-grove-03): pre-boot crash fixed; P4's slot and crash handler proved
+
+**START HERE.**
+- **Done (`91c00f308c`, `49dc260f11`):** P4-15's fix as decided. `memberKeepFOf`'s disjunct `▷ memberGen (atCtx L)`
+  (`MemberKeepSlot.lean`); `memberKeepS` (`MemberBoot.lean`) gains a third arm `memberClusterFacts C ∗ KeepF L`
+  (form decided: the cluster's facts kept, no `£`; without them P6 cannot rebuild `memberGen`, whose first row they
+  are; the handler has them, persistent); P6's new case is B4 at the law's `£ 1` (B4, T7 unchanged; P6 re-checked).
+  New defs: `memberGenN`, `memberGenSlot C cfg id KeepB KeepBc γh L` (`inv memberGenN (memberGen ∨ (£ 1 ∗ ∃ γd Sr
+  kr γph γt, srvKeepInv … γph γt L ∗ token γt) ∨ token γh)`), `memberKeepS_of_genSlot` (proved: with the handler's
+  `£ 1`, `token γh`, the cluster's facts and `crashed`, gives `£ 1 ∗ memberKeepS`).
+- **P4 (`member_crash_boot`):** proved except the run: intro the generation (`subst lc`), the cluster's facts
+  copied out of `memberGen`, `token_alloc` (`γh`), `inv_alloc` of the generation slot at `memberGen`; the crash
+  handler is closed (`memberKeepS_of_genSlot`, then `hcrash` at `⟨fl', lctx, …⟩`: `osInv`, `gooseOsGS` and
+  `etcdIdCrashRest` do not depend on the Go context field, rewritten by `rfl`).
+- **The one `sorry` left (P4's):** `WP serverProg d i {{ v, ⌜v = #()⌝ }}` at `⟨G, ⟨fl, lctx, nh, gs, th, cr⟩⟩`
+  from `threadTok`, `ownGoState ∅`, and persistent `memberDistFacts c d i`, `clusterFacts …` and the generation slot
+  (the `inv memberGenN …` above, at `γh`). Plan: P4-12's (skeleton as `member_boot_dist`; `MainDeployment.wp_runR`
+  → `MainDeploymentLogger.wp_runR` → `MainLogger.wp_runC true γl`), with § "P4-15" (b): at the `NewServer` step
+  (`nsStepC`), open the slot (its `memberGen` arm), `hboot`, allocate the keep slot, close at the booted arm with
+  `£ 1` and `token γt`.
+- Sorries 3 (P4, A, `clusterStartDCC`), unchanged in count; no axiom/opaque. Build/TCB: see below.
+- Checked: full build 20261202-213833-231331 (0 errors); `etc/tcb-report.py --check` matches. Stopped at the context
+  limit (coordinator's order); no WIP beyond these notes.
