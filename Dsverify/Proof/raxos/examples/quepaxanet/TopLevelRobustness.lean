@@ -33,18 +33,18 @@ public import Dsverify.Proof.raxos.examples.quepaxanet.cmd.server2.PkgTable
 public import Dsverify.Proof.raxos.examples.quepaxanet.cmd.server3.PkgTable
 public import Dsverify.Proof.raxos.examples.quepaxanet.cmd.server4.PkgTable
 public import Dsverify.Proof.raxos.examples.quepaxanet.cmd.server5.PkgTable
-public import Dsverify.Proof.raxos.examples.quepaxanet.cmd.orch.Init
-public import Dsverify.Proof.raxos.examples.quepaxanet.cmd.client0.Init
-public import Dsverify.Proof.raxos.examples.quepaxanet.cmd.client1.Init
-public import Dsverify.Proof.raxos.examples.quepaxanet.cmd.client2.Init
-public import Dsverify.Proof.raxos.examples.quepaxanet.cmd.client3.Init
-public import Dsverify.Proof.raxos.examples.quepaxanet.cmd.client4.Init
-public import Dsverify.Proof.raxos.examples.quepaxanet.cmd.client5.Init
-public import Dsverify.Proof.raxos.examples.quepaxanet.cmd.server1.Init
-public import Dsverify.Proof.raxos.examples.quepaxanet.cmd.server2.Init
-public import Dsverify.Proof.raxos.examples.quepaxanet.cmd.server3.Init
-public import Dsverify.Proof.raxos.examples.quepaxanet.cmd.server4.Init
-public import Dsverify.Proof.raxos.examples.quepaxanet.cmd.server5.Init
+public import Dsverify.Proof.raxos.examples.quepaxanet.cmd.orch.InitLinked
+public import Dsverify.Proof.raxos.examples.quepaxanet.cmd.client0.InitLinked
+public import Dsverify.Proof.raxos.examples.quepaxanet.cmd.client1.InitLinked
+public import Dsverify.Proof.raxos.examples.quepaxanet.cmd.client2.InitLinked
+public import Dsverify.Proof.raxos.examples.quepaxanet.cmd.client3.InitLinked
+public import Dsverify.Proof.raxos.examples.quepaxanet.cmd.client4.InitLinked
+public import Dsverify.Proof.raxos.examples.quepaxanet.cmd.client5.InitLinked
+public import Dsverify.Proof.raxos.examples.quepaxanet.cmd.server1.InitLinked
+public import Dsverify.Proof.raxos.examples.quepaxanet.cmd.server2.InitLinked
+public import Dsverify.Proof.raxos.examples.quepaxanet.cmd.server3.InitLinked
+public import Dsverify.Proof.raxos.examples.quepaxanet.cmd.server4.InitLinked
+public import Dsverify.Proof.raxos.examples.quepaxanet.cmd.server5.InitLinked
 
 @[expose] public section
 
@@ -101,7 +101,7 @@ end boot
 /-- **The QuePaxa kit, closed** (see the statement's file). -/
 theorem quepaxa_remote_robust : quepaxa_remote_robust.spec := by
   intro gctx lctx sem s0 s1 s2 s3 s4 s5 s6 s7 s8 s9 s10 s11 bvi
-    hri hgri qv hgrpc hworld hmap σ g threads
+    hri qv hgrpc hworld hmap σ g threads
   refine Net.robust_of_distProtoLisRB
     (GF := remoteGF) quepaxaKitAddrs kitLis (system σ) g threads
     (2 ^ 63) kitLis_pairwise kitLis_disj ?_
@@ -156,7 +156,6 @@ theorem quepaxa_remote_robust : quepaxa_remote_robust.spec := by
     subst hGG hctx
     letI hG : HeapGS .hasLC remoteGF := ⟨G', ⟨Lexts, Llctx, Lheap, Lgs, Lthr, Lcr⟩⟩
     haveI : github_com.go_redis.redis.v8.InitHyp remoteGF := hri G' hG.goose_localGS
-    haveI : google_golang_org.grpc.InitHyp remoteGF := hgri G' hG.goose_localGS
     haveI : hyp.PbHyp remoteGF := ⟨hyp.proto.Marshal.wp_proof, hyp.proto.Unmarshal.wp_proof⟩
     haveI : hyp.RandHyp remoteGF := ⟨math.rand.Seed.wp_proof⟩
     haveI : hyp.UtcHyp remoteGF := ⟨hyp.time.Time.UTC.wp_proof⟩

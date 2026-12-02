@@ -23,7 +23,6 @@ module
 
 public import Dsverify.Spec.raxos.examples.quepaxanet.TopLevelRobustness
 public import Proof.github_com.go_redis.redis.v8.InitInstancesLinked
-public import Dsverify.Proof.google_golang_org.grpc.InitInstancesLinked
 
 @[expose] public section
 
@@ -141,12 +140,10 @@ every global ghost state, for the vocabulary `local_qv` (the statement takes eac
 every machine's heap `heapAt G L`). -/
 theorem premises_hold [HasExt reflectExt] :
     _root_.Perennial.github_com.go_redis.redis.v8.InitHyp GF ∧
-    _root_.Perennial.google_golang_org.grpc.InitHyp GF ∧
     (∀ [NetProtoGS], grpc.GrpcHyp (cd := qpCodec) (local_qv (GF := GF)).grpc) ∧
     (∀ G : GooseGlobalGS HasLC.hasLC GF, grpc.GrpcWorldHyp (Gg := G) (local_qv (GF := GF)).grpc) ∧
     sync.MapHyp (local_qv (GF := GF)).map :=
   ⟨_root_.Perennial.github_com.go_redis.redis.v8.initHyp_holds,
-    _root_.Perennial.google_golang_org.grpc.initHyp_holds,
     fun {_} => grpc_holds, fun G => world_holds (Gg := G), map_holds⟩
 
 end bundle
@@ -165,14 +162,13 @@ statement's own form (`quepaxa_remote_robust.spec`), for the vocabulary `local_q
 theorem nonvacuous_premises :
     (∀ G L, letI := heapAt G L;
       _root_.Perennial.github_com.go_redis.redis.v8.InitHyp remoteGF ∧
-      _root_.Perennial.google_golang_org.grpc.InitHyp remoteGF ∧
       (∀ [NetProtoGS], grpc.GrpcHyp (cd := qpCodec) (local_qv (GF := remoteGF)).grpc) ∧
       sync.MapHyp (local_qv (GF := remoteGF)).map) ∧
     (∀ G : GooseGlobalGS HasLC.hasLC remoteGF, grpc.GrpcWorldHyp (Gg := G) (local_qv (GF := remoteGF)).grpc) := by
   refine ⟨fun G L => ?_, fun G => world_holds (Gg := G)⟩
-  obtain ⟨h2, h5, h12, -, h14⟩ := premises_hold (GF := remoteGF)
+  obtain ⟨h2, h12, -, h14⟩ := premises_hold (GF := remoteGF)
     (hG := heapAt G L)
-  exact ⟨h2, h5, h12, h14⟩
+  exact ⟨h2, h12, h14⟩
 
 end statement
 

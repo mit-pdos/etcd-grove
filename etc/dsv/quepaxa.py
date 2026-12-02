@@ -24,28 +24,24 @@ GOOSE = dict(
     module_models={"google.golang.org/grpc": "models/grpc"},
     lean_roots=["raxos=Dsverify", "gopkg.in/yaml.v2=Dsverify",
                 "github.com/go-redis/redis/v8=", "io/ioutil=",
-                "encoding/gob=", "google.golang.org/grpc=Dsverify",
+                "encoding/gob=",
                 "github.com/mit-pdos/etcd-grove/examples/lib/remote=Net",
                 "github.com/mit-pdos/etcd-grove=", "github.com/anishathalye/porcupine=",
                 "google.golang.org=", "bufio=",
                 "net=Net", "os=", "syscall=", "io/fs=", "internal/poll=", "internal/syscall="],
     packages=["gopkg.in/yaml.v2",
-              "google.golang.org/grpc", "google.golang.org/grpc/codes",
-              "google.golang.org/grpc/status", "google.golang.org/grpc/internal",
               "./common", "./configuration", "./proto", "./proto/client", "./replica/src",
               "./examples/quepaxanet", "./examples/quepaxanet/cmd/orch"]
              + ["./examples/quepaxanet/cmd/client%d" % c for c in range(6)]
              + ["./examples/quepaxanet/cmd/server%d" % s for s in range(1, 6)],
-    owned=["raxos", os.path.join("gopkg_in", "yaml_v2"), os.path.join("google_golang_org", "grpc")],
+    owned=["raxos", os.path.join("gopkg_in", "yaml_v2")],
     expand_comment_tabs=True,
 )
 
 # etc/gen-init.py: QuePaxa's packages, its kit's and its names-only libraries
 QP = 'raxos'
 QP_NODES = ['orch'] + [f'client{c}' for c in range(6)] + [f'server{s}' for s in range(1, 6)]
-PKGS = ['gopkg_in.yaml_v2',
-        'google_golang_org.grpc', 'google_golang_org.grpc.codes', 'google_golang_org.grpc.status',
-        'google_golang_org.grpc.internal', f'{QP}.common', f'{QP}.configuration', f'{QP}.proto', f'{QP}.proto.client',
+PKGS = ['gopkg_in.yaml_v2', f'{QP}.common', f'{QP}.configuration', f'{QP}.proto', f'{QP}.proto.client',
         f'{QP}.replica.src', f'{QP}.examples.quepaxanet'] + \
     [f'{QP}.examples.quepaxanet.cmd.{n}' for n in QP_NODES]
 PROGRAMS = {f'{QP}.examples.quepaxanet.cmd.{n}':
@@ -53,7 +49,9 @@ PROGRAMS = {f'{QP}.examples.quepaxanet.cmd.{n}':
 # the main tree's packages they import beside `NET_MAIN`'s (their `Init.lean` the main tree's where
 # it generates the same, etc/gen-init.py's `shared_inits` (L1, 2026-11-24: all but `proto`'s, which
 # the main tree takes from raft's); protobuf's facts: `Proof/google_golang_org/protobuf/PkgInit.lean`)
-MAIN = ['bufio', 'google_golang_org.protobuf.proto',
+# (quepaxa-port, 2026-12-02) not protobuf's `proto`: its `wp_initialize'` is the main tree's, in raft's
+# `Init` (gen-init's `RAFT_INIT`), which grpc's initializer reaches (the part's own copy clashed with it)
+MAIN = ['bufio',
         'google_golang_org.protobuf.reflect.protoreflect',
         'google_golang_org.protobuf.runtime.protoimpl', 'google_golang_org.protobuf.internal.impl',
         'google_golang_org.protobuf.internal.pragma',
@@ -63,7 +61,10 @@ MAIN = ['bufio', 'google_golang_org.protobuf.proto',
         # (2026-12-01) go-redis's names (project goredis; its `wp_initialize'` the class `InitHyp`,
         # `Proof/github_com/go_redis/redis/v8/Init.lean`: `HYP_INITS`) and io/ioutil (project
         # dist-std; its `Init.lean` the main tree's, generated), the main tree's
-        'github_com.go_redis.redis.v8', 'io.ioutil']
+        'github_com.go_redis.redis.v8', 'io.ioutil',
+        # (quepaxa-port, plan step 5, 2026-12-02) grpc, its codes and status: the main tree's (models/grpc
+        # with its bodies, project etcd; its initializer proved there), their closure with them
+        'google_golang_org.grpc', 'google_golang_org.grpc.codes', 'google_golang_org.grpc.status']
 # the packages whose `wp_initialize'` is a trust-boundary axiom (`Dsverify/Proof/<pkg>/Init.lean`;
 # dsv-fix3, #8 2026-11-25T02:20:53Z: until then the class `InitHyp`, a premise of the statement; go-redis's
 # and grpc's still are, gen-init's `DSV_PREMISE_INITS`: their axiom reviews refuted them): the names-only libraries, whose variables' initializers are untranslated. Not
@@ -76,55 +77,17 @@ MAIN = ['bufio', 'google_golang_org.protobuf.proto',
 # Not grpc/codes (dsv-retire-2, 2026-11-25, mit-pdos/etcd-grove#49 step 2): translated as the main
 # tree's, with grpc's `internal` (`CanonicalString`, which its `init` sets), both `Init.lean` generated
 # with a proved `wp_initialize'` (`special` below)
-HYP_INITS = ['gopkg_in.yaml_v2', 'github_com.go_redis.redis.v8', 'encoding.gob',
-             'google_golang_org.grpc']
+HYP_INITS = ['gopkg_in.yaml_v2', 'github_com.go_redis.redis.v8', 'encoding.gob']
 # the part's own names-only translations of packages the main tree translates otherwise (grpc's):
 # the main tree's configurations (`SPECIAL`) do not apply
-OWN = {'google_golang_org.grpc', 'google_golang_org.grpc.codes', 'google_golang_org.grpc.status',
-       'google_golang_org.grpc.internal'}
+# (quepaxa-port, plan step 5, 2026-12-02) none since grpc is the main tree's (models/grpc translated
+# with its bodies by project etcd; its initializer proved there, `Proof/google_golang_org/grpc/Init.lean`)
+OWN = set()
 
 
 def special(g):
     """Configurations of the kit's packages (`g`: etc/gen-init.py's globals)."""
     SPECIAL = {}
-    # (dsv-retire-2, 2026-11-25) grpc's `internal` and `codes`, the part's own translations (`OWN`), as
-    # the main tree's (etc/gen-init.py's `SPECIAL` for them) but over the part's one hook cell
-    GI, GC = 'google_golang_org.grpc.internal', 'google_golang_org.grpc.codes'
-    SPECIAL[GI] = dict(
-        doc='''Its fact (`internalInit`, `Base.lean`): the invariant of its hook cell `CanonicalString`
-(`hookCell`, `Proof/runtime/InitInv.lean`), which `codes`' initializer, holding its package state, opens
-for a plain store. Its initializer initializes its import `time`, allocates its translated variables
-(`CanonicalString`, no initializer, so `nil`; the others with their initializers: constants, a constant
-product and function literals), stores their initial values and puts `CanonicalString`'s cell in its
-invariant (dsv-retire-2, 2026-11-25; until then names only, its `wp_initialize'` a trust-boundary
-axiom); its other variables are names only.''',
-        alloc_types={'CanonicalString': 'GoInterface', 'KeepaliveMinPingTime': 'w64',
-                     'KeepaliveMinServerPingTime': 'w64', 'GRPCResolverSchemeExtraMetadata': 'GoString',
-                     'UserSetDefaultScheme': 'Bool', 'TimeAfterFunc': 'GoFunc',
-                     'NewStreamWaitingForResolver': 'GoFunc', 'AsyncReporterCleanupDelegate': 'GoFunc'},
-        finish=['imod (EtcdGrove.grpcInternal.hookCell_alloc (hG := hG) (V := GoInterface) ⊤ _ _) '
-                '$$ HCanonicalString with #CCanonicalString']
-        + g.FIN_PRE[:6] + ['try imodintro', f'unfold _root_.Perennial.{GI}.internalInit',
-                           'iexact CCanonicalString'],
-    )
-    SPECIAL[GC] = dict(
-        doc='''Its fact is `True`. Its initializer allocates `strToCode`, initializes its import (grpc's
-`internal`), runs its translated initializer, a map literal, and its translated `init` function, which
-stores `canonicalString`, converted to `any`, in `internal.CanonicalString`, another package's variable:
-through `internal`'s invariant, lending the initializer's package state (`EtcdGrove.grpcInternal.
-wp_store_hook`). (dsv-retire-2, 2026-11-25: until then names only, its `wp_initialize'` a trust-boundary
-axiom.)''',
-        alloc_types={'strToCode': 'Loc'},
-        before={'strToCode': g.map_lit_steps('Hsc', 'GoString', 'w32', 'go.string', f'{GC}.Code.ty', 17)},
-        after={'init.«0»': [
-            f'ihave #Hfi : (_root_.Perennial.{GI}.internalInit (hG := hG) : IProp GF) $$ []',
-            '· iapply isPkgInit_access $$ {Hd:google_golang_org.grpc.internal}',
-            'try wp_auto',
-            'wp_apply (EtcdGrove.grpcInternal.wp_store_hook (hG := hG) (V := GoInterface) (t := go.any) '
-            '_ _ _ _) $$ [Hfi Hown] as Hown',
-            f'· iframe Hown; unfold _root_.Perennial.{GI}.internalInit; iexact Hfi',
-            'try wp_auto']},
-    )
     # (dsv-quepaxa) QuePaxa's replica: its translated gRPC service descriptor (the fact keeps nothing yet;
     # the lab's `srcState` is the descriptor's points-to, for the recorder's `RegisterService`)
     # (dsv-quepaxa) QuePaxa's replica: its translated gRPC service descriptor; the fact `srcState`
@@ -208,9 +171,10 @@ this says porcupine accepts every history, under every fault the net extension a
 
 **Premises** (visible; each a hypothesis class of the proof at the bundle `remoteGF`, for every
 machine's heap `heapAt G L`, or for the global ghost state `G`; notes/dsv-quepaxa.md, "Hypotheses"):
-* the initializers of go-redis v8 and grpc (`InitHyp`: each runs without panicking), with no
-  translation or model here; kept premises because their `axiom`-skill reviews refuted them as
-  axioms (`notes/axiom-review/dsv-inits/github-com-go-redis-redis-v8.md`, `google-golang-org-grpc.md`);
+* the initializer of go-redis v8 (`InitHyp`: it runs without panicking), with no translation or
+  model here; kept a premise because its `axiom`-skill review refuted it as an axiom
+  (`notes/axiom-review/dsv-inits/github-com-go-redis-redis-v8.md`). (grpc's initializer is the main
+  tree's, proved over its model, since quepaxa-port, notes/quepaxa-plain-plan.md §8 step 5);
 * `qv : hyp.QpVocab remoteGF`, the abstract vocabulary of the gRPC and `sync.Map` hypotheses (any:
   the premises below are about it);
 * gRPC's unary path over `qv.grpc` and the codec `hyp.qpCodec` (`hyp.grpc.GrpcHyp`, for every heap
@@ -222,22 +186,20 @@ machine's heap `heapAt G L`, or for the global ghost state `G`; notes/dsv-quepax
 Not premises: protobuf's `Marshal`/`Unmarshal` of QuePaxa's messages, math/rand's `Seed`,
 `time.Time.UTC`, `sort.Ints` and `fmt.Println` are per-function trust-boundary axioms, and so are
 the initializers of the other libraries with no translation or model here (yaml.v2, io/ioutil,
-encoding/gob, grpc/codes; their `wp_initialize'`); every axiom the result rests on is listed in
+encoding/gob; their `wp_initialize'`); every axiom the result rests on is listed in
 `etc/tcb-collections/dsv-quepaxa.txt`. math/rand's initializer and package-level `Intn` are
 Perennial's proofs.
 Proved in `Dsverify/Proof/raxos/examples/quepaxanet/TopLevelRobustness.lean`.''',
-        import_list=['public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.Bounds', 'public import Dsverify.Proof.raxos.examples.quepaxanet.TopLevelDefs', 'public import Net.Statement.DistDeploy', 'public import Robustness.Statement', 'public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.counter.Shared', 'public import Dsverify.Proof.raxos.Hyp', 'public import Proof.github_com.go_redis.redis.v8.Init', 'public import Dsverify.Proof.google_golang_org.grpc.Init'],
+        import_list=['public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.Bounds', 'public import Dsverify.Proof.raxos.examples.quepaxanet.TopLevelDefs', 'public import Net.Statement.DistDeploy', 'public import Robustness.Statement', 'public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.counter.Shared', 'public import Dsverify.Proof.raxos.Hyp', 'public import Proof.github_com.go_redis.redis.v8.Init'],
         opens=['open github_com.mit_pdos.etcd_grove.examples.lib.remote.counter (remoteGF)'],
         heap_at='spec',
         heap_at_doc='''A machine's heap over `remoteGF` at the deployment's Go local context `lctx` (the heaps the
 proof makes, one per machine): the global ghost state `G` and the local `L`, its local context
 `lctx`. The heap premises below hold of every such heap.''',
         addrs='quepaxaKitAddrs', steps='remoteStepBound',
-        binders=['     [go.BasicIntoValInj],', '    (∀ G L, letI := heapAt G L; github_com.go_redis.redis.v8.InitHyp remoteGF) →', '    (∀ G L, letI := heapAt G L; google_golang_org.grpc.InitHyp remoteGF) →', '    ∀ (qv : raxos.hyp.QpVocab remoteGF),', '    (∀ G L (π : NetProtoGS), letI := heapAt G L;', '      raxos.hyp.grpc.GrpcHyp (cd := raxos.hyp.qpCodec) qv.grpc) →', '    (∀ G : GooseGlobalGS HasLC.hasLC remoteGF, raxos.hyp.grpc.GrpcWorldHyp (Gg := G) qv.grpc) →', '    (∀ G L, letI := heapAt G L; raxos.hyp.sync.MapHyp qv.map) →', '    ∀ (σ : Nat → state) (g : GlobalState) (threads : Nat),'],
+        binders=['     [go.BasicIntoValInj],', '    (∀ G L, letI := heapAt G L; github_com.go_redis.redis.v8.InitHyp remoteGF) →', '    ∀ (qv : raxos.hyp.QpVocab remoteGF),', '    (∀ G L (π : NetProtoGS), letI := heapAt G L;', '      raxos.hyp.grpc.GrpcHyp (cd := raxos.hyp.qpCodec) qv.grpc) →', '    (∀ G : GooseGlobalGS HasLC.hasLC remoteGF, raxos.hyp.grpc.GrpcWorldHyp (Gg := G) qv.grpc) →', '    (∀ G L, letI := heapAt G L; raxos.hyp.sync.MapHyp qv.map) →', '    ∀ (σ : Nat → state) (g : GlobalState) (threads : Nat),'],
         premises=[('hredis', dict(raw='    (∀ G L, letI := heapAt G L; github_com.go_redis.redis.v8.InitHyp remoteGF) →',
                                   classes=['github_com.go_redis.redis.v8.InitHyp'])),
-                  ('hgrpcinit', dict(raw='    (∀ G L, letI := heapAt G L; google_golang_org.grpc.InitHyp remoteGF) →',
-                                     classes=['google_golang_org.grpc.InitHyp'])),
                   ('hgrpc', dict(raw='''    (∀ G L (π : NetProtoGS), letI := heapAt G L;
       raxos.hyp.grpc.GrpcHyp (cd := raxos.hyp.qpCodec) qv.grpc) →''', classes=['raxos.hyp.grpc.GrpcHyp'])),
                   ('hworld', dict(raw='    (∀ G : GooseGlobalGS HasLC.hasLC remoteGF, raxos.hyp.grpc.GrpcWorldHyp (Gg := G) qv.grpc) →',

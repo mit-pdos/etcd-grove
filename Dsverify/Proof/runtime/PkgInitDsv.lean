@@ -12,7 +12,7 @@ module
 public import Proof.runtime.PkgInitExt
 public import Code.encoding.gob
 public import Code.github_com.go_redis.redis.v8.chunk0
-public import Dsverify.Code.google_golang_org.grpc
+public import Code.google_golang_org.protobuf.proto
 public import Dsverify.Code.gopkg_in.yaml_v2
 public import Net.Code.net.rpc
 
@@ -31,8 +31,8 @@ theorem ExternalInit.encoding_gob [GooseExts] [GoGlobalContext] :
     ExternalInit pkg_id.encoding.gob _root_.Perennial.encoding.gob.initialize' := ⟨⟩
 theorem ExternalInit.github_com_go_redis_redis_v8 [GooseExts] [GoGlobalContext] :
     ExternalInit pkg_id.github_com.go_redis.redis.v8 _root_.Perennial.github_com.go_redis.redis.v8.initialize' := ⟨⟩
-theorem ExternalInit.google_golang_org_grpc [GooseExts] [GoGlobalContext] :
-    ExternalInit pkg_id.google_golang_org.grpc _root_.Perennial.google_golang_org.grpc.initialize' := ⟨⟩
+theorem ExternalInit.google_golang_org_protobuf_proto [GooseExts] [GoGlobalContext] :
+    ExternalInit pkg_id.google_golang_org.protobuf.proto _root_.Perennial.google_golang_org.protobuf.proto.initialize' := ⟨⟩
 theorem ExternalInit.gopkg_in_yaml_v2 [GooseExts] [GoGlobalContext] :
     ExternalInit pkg_id.gopkg_in.yaml_v2 _root_.Perennial.gopkg_in.yaml_v2.initialize' := ⟨⟩
 theorem ExternalInit.net_rpc [GooseExts] [GoGlobalContext] :

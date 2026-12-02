@@ -8,9 +8,9 @@ public import Perennial.GeneratedProof.context
 public import Perennial.GeneratedProof.encoding.binary
 public import Perennial.GeneratedProof.fmt
 public import GeneratedProof.github_com.go_redis.redis.v8
-public import Dsverify.GeneratedProof.google_golang_org.grpc
-public import Dsverify.GeneratedProof.google_golang_org.grpc.codes
-public import Dsverify.GeneratedProof.google_golang_org.grpc.status
+public import GeneratedProof.google_golang_org.grpc
+public import GeneratedProof.google_golang_org.grpc.codes
+public import GeneratedProof.google_golang_org.grpc.status
 public import GeneratedProof.google_golang_org.protobuf.reflect.protoreflect
 public import GeneratedProof.google_golang_org.protobuf.runtime.protoimpl
 public import Perennial.GeneratedProof.io

@@ -41,7 +41,7 @@ premises, to be discharged when each piece comes as one shared change:
 module
 
 public import Dsverify.Proof.raxos.Msg
-public import Dsverify.Proof.google_golang_org.grpc.Base
+public import Proof.google_golang_org.grpc.Init
 public import Net.Proof.models_lab.pbcodec.Codec
 public import GooseLang.Ext.Net.Proto
 public import Net.Proof.net.Base

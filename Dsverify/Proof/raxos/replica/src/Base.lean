@@ -9,9 +9,9 @@ module
 public import Dsverify.GeneratedProof.raxos.replica.src
 public import Net.Proof.net.Base
 public import Proof.github_com.go_redis.redis.v8.Base
-public import Dsverify.Proof.google_golang_org.grpc.Base
-public import Dsverify.Proof.google_golang_org.grpc.codes.Base
-public import Dsverify.Proof.google_golang_org.grpc.status.Base
+public import Proof.google_golang_org.grpc.Init
+public import Proof.google_golang_org.grpc.codes.Init
+public import Proof.google_golang_org.grpc.status.Init
 public import Dsverify.Proof.raxos.common.Base
 public import Dsverify.Proof.raxos.configuration.Base
 public import Dsverify.Proof.raxos.proto.Base

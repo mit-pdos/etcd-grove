@@ -15,9 +15,10 @@ this says porcupine accepts every history, under every fault the net extension a
 
 **Premises** (visible; each a hypothesis class of the proof at the bundle `remoteGF`, for every
 machine's heap `heapAt G L`, or for the global ghost state `G`; notes/dsv-quepaxa.md, "Hypotheses"):
-* the initializers of go-redis v8 and grpc (`InitHyp`: each runs without panicking), with no
-  translation or model here; kept premises because their `axiom`-skill reviews refuted them as
-  axioms (`notes/axiom-review/dsv-inits/github-com-go-redis-redis-v8.md`, `google-golang-org-grpc.md`);
+* the initializer of go-redis v8 (`InitHyp`: it runs without panicking), with no translation or
+  model here; kept a premise because its `axiom`-skill review refuted it as an axiom
+  (`notes/axiom-review/dsv-inits/github-com-go-redis-redis-v8.md`). (grpc's initializer is the main
+  tree's, proved over its model, since quepaxa-port, notes/quepaxa-plain-plan.md §8 step 5);
 * `qv : hyp.QpVocab remoteGF`, the abstract vocabulary of the gRPC and `sync.Map` hypotheses (any:
   the premises below are about it);
 * gRPC's unary path over `qv.grpc` and the codec `hyp.qpCodec` (`hyp.grpc.GrpcHyp`, for every heap
@@ -29,7 +30,7 @@ machine's heap `heapAt G L`, or for the global ghost state `G`; notes/dsv-quepax
 Not premises: protobuf's `Marshal`/`Unmarshal` of QuePaxa's messages, math/rand's `Seed`,
 `time.Time.UTC`, `sort.Ints` and `fmt.Println` are per-function trust-boundary axioms, and so are
 the initializers of the other libraries with no translation or model here (yaml.v2, io/ioutil,
-encoding/gob, grpc/codes; their `wp_initialize'`); every axiom the result rests on is listed in
+encoding/gob; their `wp_initialize'`); every axiom the result rests on is listed in
 `etc/tcb-collections/dsv-quepaxa.txt`. math/rand's initializer and package-level `Intn` are
 Perennial's proofs.
 Proved in `Dsverify/Proof/raxos/examples/quepaxanet/TopLevelRobustness.lean`.
@@ -43,7 +44,6 @@ public import Robustness.Statement
 public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.counter.Shared
 public import Dsverify.Proof.raxos.Hyp
 public import Proof.github_com.go_redis.redis.v8.Init
-public import Dsverify.Proof.google_golang_org.grpc.Init
 
 @[expose] public section
 
@@ -85,7 +85,6 @@ def quepaxa_remote_robust.spec : Prop :=
     [server5_sem : cmd.server5.Assumptions]
      [go.BasicIntoValInj],
     (∀ G L, letI := heapAt G L; github_com.go_redis.redis.v8.InitHyp remoteGF) →
-    (∀ G L, letI := heapAt G L; google_golang_org.grpc.InitHyp remoteGF) →
     ∀ (qv : raxos.hyp.QpVocab remoteGF),
     (∀ G L (π : NetProtoGS), letI := heapAt G L;
       raxos.hyp.grpc.GrpcHyp (cd := raxos.hyp.qpCodec) qv.grpc) →
