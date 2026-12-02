@@ -3,7 +3,7 @@ module
 
 public import Perennial.Proof.ProofPrelude
 public import Dsverify.GeneratedProof.gopkg_in.yaml_v2
-public import Dsverify.GeneratedProof.io.ioutil
+public import GeneratedProof.io.ioutil
 public import Perennial.GeneratedProof.strconv
 public import Perennial.Golang.Theory
 public import Dsverify.Code.raxos.configuration

@@ -1,0 +1,22 @@
+# gryff (notes/gryff-plain-plan.md): a register with compare-and-swap replicated by Gryff (dsverify-lab's
+# gryff-bump-1 fork) over net/rpc and TCP over the net extension, with the driver
+# examples/dsverify/gryff/examples/gryffnet, in the part Gryff/ (etc/goose.py's project gryff). Its
+# theorem `gryff_robust` (Gryff/Spec/gryff/examples/gryffnet/TopLevelRobustness.lean) rests on Net's
+# two interim axioms of `context`, the trust-boundary axiom of math/rand's Seed (the main tree's,
+# review notes/axiom-review/dsv-fix4/math-rand-seed.md) and Net's interim axioms of net/http's
+# initializer (`net.http.wp_initialize'`, `net.http.wp_init_first`). Until 2026-12-01 the kit's
+# collection dsv-gryff.txt (notes/dsv-gryff.md), with the same axioms.
+#
+#   etc/tcb-report.py --collection etc/tcb-collections/gryff.txt            what it rests on
+#   etc/tcb-report.py --collection etc/tcb-collections/gryff.txt --check    against the lines below
+#   etc/tcb-report.py --collection etc/tcb-collections/gryff.txt --check --update
+#
+# `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
+# `axiom X`/`sorry X`: the baseline (`--check --update`).
+roots ^Gryff/Proof/gryff/
+axiom Perennial.context.WithCancel.wp_proofValBg
+axiom Perennial.context.WithValue.wp_proofPtr
+axiom Perennial.math.rand.Seed.wp_proof
+axiom Perennial.net.http.wp_init_first
+axiom Perennial.net.http.wp_initialize'
+opaque Perennial.net.http.godebugHttpmuxgo121

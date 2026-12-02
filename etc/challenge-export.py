@@ -52,7 +52,7 @@ _spec.loader.exec_module(kg)
 
 KEYS = {'title': str, 'project': str, 'root': str, 'go_dir': str, 'go_pkg_dir': str, 'statement': str,
         'proof': str, 'namespace': str, 'theorem': str, 'proof_roots': list, 'owned': str, 'give': list,
-        'tcb_collection': str, 'allowed_axioms': list, 'prompt': dict, 'checks': list}
+        'tcb_collection': str, 'allowed_axioms': list, 'prompt': dict, 'checks': list, 'premises': str}
 REQUIRED = ('project', 'root', 'go_dir', 'go_pkg_dir', 'statement', 'proof', 'namespace', 'theorem',
             'proof_roots', 'owned', 'prompt')
 
@@ -92,6 +92,8 @@ def load(ex):
     c.setdefault('checks', [])
     c.setdefault('allowed_axioms', [])
     c.setdefault('tcb_collection', f'etc/tcb-collections/{ex}.txt')
+    # (rabia, 2026-12-01) the goal's premises, said in CLAUDE.md (default: none)
+    c.setdefault('premises', 'the statement takes no premise')
     c['name'] = ex
     for m in (c['statement'], c['proof']):
         if not under(m, c['proof_roots']):
@@ -124,6 +126,30 @@ def lean_root(c):
     """The Go module path as the part's trees name it (`github.com/tangledbytes/go-vsr` ->
     `github_com/tangledbytes/go_vsr`), as comparator-check.sh computes it."""
     return '/'.join(re.sub(r'[.-]', '_', x) for x in gomodule(c).split('/'))
+
+
+def owned_trees(c):
+    """The trees whose `.lean` files are the agent's (challenge.conf's `owned_tree=` lines, which
+    comparator-check.sh takes from the solution): the `proof_roots` as paths, and the part's `Code/` and
+    `GeneratedProof/` under the system's Go module path. With the system's package path as its roots
+    (rabia, swiftpaxos: zeldovich-coordinator, #76 comment 7327869792) these are the part's four trees
+    under the Go module path, the comparator's default; the part's other trees (a library's proofs and
+    trust-boundary axioms under its own package path, `runtime/PkgInitDsv`) ship as the environment.
+    (2026-12-01, rabia's first export: the whole part's `Spec/` and `Proof/`.)"""
+    r = c['root']
+    return [x.replace('.', '/') for x in c['proof_roots']] + [
+        f'{r}/Code/{lean_root(c)}', f'{r}/GeneratedProof/{lean_root(c)}']
+
+
+def part_env(c):
+    """The part's `Spec/` and `Proof/` outside the agent's trees (`owned_trees`), shipped as the
+    environment: CLAUDE.md's "Do not edit" names them (none when the roots are the whole part)."""
+    r = c['root']
+    own = owned_trees(c)
+    own_paths = [t + '/' for t in own]
+    return [f'{r}/{t}' for t in ('Spec', 'Proof') if f'{r}/{t}' not in own and any(
+        not os.path.join(dp, f)[len(ROOT) + 1:].startswith(tuple(own_paths))
+        for dp, _, fs in os.walk(os.path.join(ROOT, r, t)) for f in fs if f.endswith('.lean'))]
 
 
 def translation(m):
@@ -179,7 +205,10 @@ def plan(c, gen_paths=None):
     for m in sorted(set(axm.values())):
         if under(m, roots):
             allow.setdefault(m, 'axiom')
-    for m in sorted(kg.closure([m for m, w in allow.items() if w == 'axiom'], imports)):
+    # (the vocabulary of every allowlisted axiom's module, whether that module is the example's or ships
+    # as the environment: swiftpaxos's gob axioms, `SwiftPaxos/Proof/encoding/gob/`, are outside its
+    # proof_roots and state their specs over the system's codec modules; h41, 2026-12-01)
+    for m in sorted(kg.closure(sorted(set(axm.values())), imports)):
         if under(m, roots):
             allow.setdefault(m, 'axiom vocabulary')
     bad = sorted(f'{m}: {", ".join(t)}' for m in allow if allow[m].startswith('axiom') and (t := wp_theorems(m)))
@@ -293,6 +322,7 @@ def prompt(c):
         'EXAMPLE': c['name'], 'SYSTEM': c['prompt']['system'].strip(), 'CHECK': c['prompt']['check'].strip(),
         'GO_DIR': c['go_dir'], 'ROOT': c['root'], 'THEOREM': c['theorem'],
         'SPEC_FILE': mod_path(c['statement']), 'PROOF_FILE': mod_path(c['proof']), 'LEAN_ROOT': lean_root(c),
+        'OWNED': ', '.join(owned_trees(c)),
         'AXIOMS': "Lean's three axioms (propext, Classical.choice, Quot.sound)" + (
             ' and, of the trust base, only the allowlisted ' + ', '.join(al) if al else '')})
 
@@ -360,9 +390,13 @@ def export(c, dest, skill=True, skill_from=None, code_changes='allowed', allow_d
     pf = os.path.join(dest, mod_path(c['proof']))
     os.makedirs(os.path.dirname(pf), exist_ok=True)
     open(pf, 'w').write(stub(c, pl))
+    # fixed: the statement's closure, and the allowlisted axioms' modules with their vocabulary (the
+    # agent's trees hold them: owned_trees)
     fixed = [mod_path(c['statement'])] + sorted(mod_path(m) for m, why in allow.items()
-                                                 if why == 'statement' and m != c['statement'])
-    given = sorted(mod_path(m) for m, why in allow.items() if why != 'statement')
+                                                 if why in ('statement', 'axiom', 'axiom vocabulary')
+                                                 and m != c['statement'])
+    given = sorted(mod_path(m) for m, why in allow.items()
+                   if why not in ('statement', 'axiom', 'axiom vocabulary'))
     cm = fill(TEMPLATE, {
         'TITLE': c['title'], 'EXAMPLE': c['name'], 'GO_DIR': c['go_dir'], 'ROOT': c['root'],
         'LEAN_ROOT': lean_root(c), 'PROJECT': c['project'], 'THEOREM': c['theorem'],
@@ -370,7 +404,12 @@ def export(c, dest, skill=True, skill_from=None, code_changes='allowed', allow_d
         'FIXED_FILES': '\n'.join(f'- `{f}`' for f in fixed),
         'GIVEN': '\n'.join(f'- `{f}`' for f in given) or '- none',
         'CHECKS': '\n'.join(f'  - `{x}`' for x in checks(c)),
-        'CODE_CHANGES': code_changes, 'AXIOMS_DONE': axioms_done(c), 'SOURCE': head})
+        'CODE_CHANGES': code_changes, 'AXIOMS_DONE': axioms_done(c), 'SOURCE': head,
+        'PREMISES': c['premises'],
+        'PART_ENV': ''.join(f'- anything under `{t}/` but `{t}/{lean_root(c)}/` (the part\'s libraries\' '
+                            f'proofs, trust-boundary axioms and registrations: the environment);\n'
+                            for t in part_env(c)),
+        'OWNED': ', '.join(f'`{t}/`' for t in owned_trees(c))})
     open(os.path.join(dest, 'CLAUDE.md'), 'w').write(cm)
     # provenance (the lab's scripts name a run by its `example:`, a kit's by its `kit:`; `project:` is
     # where its prophecy patches go, etc/proph-patches/<project>/)
@@ -392,6 +431,8 @@ def export(c, dest, skill=True, skill_from=None, code_changes='allowed', allow_d
         f'# written by {ME} {c["name"]} from etcd-grove {head}\n'
         f'theorem=Perennial.{c["namespace"]}.{c["theorem"]}\nsolution={c["proof"]}\nlayout={c["root"]}\n'
         f'gomodule={gomodule(c)}\ntest=./{c["go_pkg_dir"]}\nperennial={pin}\n'
+        f'# the agent\'s Lean: the solution\'s .lean files under these trees (else {c["root"]}/*/<gomodule>)\n'
+        + ''.join(f'owned_tree={t}\n' for t in owned_trees(c)) +
         f'# the challenge is the exported tree (etcd-grove\'s translations and infrastructure), not Goose\'s\n'
         f'# output regenerated by the lab: the statement\'s module over it\n'
         f'tree=etcd-grove {head}\nstatement={c["statement"]}\n'

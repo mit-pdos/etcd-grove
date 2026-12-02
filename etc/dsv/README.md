@@ -1,8 +1,8 @@
 # etc/dsv: one file per dsverify kit
 
 Each kit ported into the part `Dsverify/` (notes/dsv-paxos.md) has one file here, `<kit>.py`
-(`craq.py`; paxos, the first kit, is the plain part `Paxos/` since 2026-12-01, and hraft the plain part `Hraft/`, notes/hraft-plain-plan.md;
-notes/paxos-plain-plan.md), and edits no shared script: `etc/goose.py` and `etc/gen-init.py` load every `*.py`
+(`quepaxa.py`; paxos, the first kit, is the plain part `Paxos/` since 2026-12-01, notes/paxos-plain-plan.md,
+and hraft the plain part `Hraft/`, notes/hraft-plain-plan.md), and edits no shared script: `etc/goose.py` and `etc/gen-init.py` load every `*.py`
 here (`goose.dsv_kits()`, in name order; files starting with `_`, the generator `kitgen.py` and the experiment scripts' `proxy.py` are skipped). The `Dsverify` lib's
 glob in `lakefile.toml` (`Dsverify.+`) already covers every kit's modules, and a kit's trust base is
 its own `etc/tcb-collections/dsv-<kit>.txt` (the gates glob that directory).
@@ -51,6 +51,10 @@ without panicking** -- the same trust as gen-init's `opaqueInitsOk`/`initFuncsOk
   `etc/dsv/tools/inithyp-instances.py`): go-redis v8 and grpc (dsv-fix3, 2026-11-25:
   `GODEBUG=fips140=bogus` panics in go-redis's `crypto/tls` closure; a program registering grpc's
   `binarylog.proto` first panics in grpc's initializer), until the project lead picks the fix;
+  for go-redis the fix is picked (2026-12-01, #76 comment 7326991675): outside `Dsverify/` its
+  `wp_initialize'` is an axiom taking the fips140 GODEBUG condition (`etc/gen-init.py`'s `FIPS_INITS`;
+  rabia), while quepaxa here keeps the class `InitHyp` (its generated `Init` calls `InitHyp.wp_init`)
+  until its statement takes the same form;
 - each is counted in the tcb collection of every kit whose programs initialize the package
   (`etc/tcb-collections/dsv-<kit>.txt`, `etc/tcb-report.py --collection ... --check --update`).
 
@@ -95,7 +99,7 @@ pdqsort's heapsort fallback overflows `2*root+1` past `2^62` elements (#18), so 
 sorts with `slices.Sort` and short-circuits the reads only while `len(keys) <= maxShortReads`
 (`1 << 20`; a read skipped completes by its own replies), proved over Perennial's `slices.wp_Sort`
 and `cmp.Less` at `int32` (`Spec/cmp/Less.lean`).
-Left premises: craq's `RpcHttpServe` (waits on S5), the go-redis and grpc `InitHyp`s, quepaxa's
+Left premises (craq's `RpcHttpServe` retired 2026-12-01 by Net's proved `http.ListenAndServe`, craq now a plain example, `notes/craq-plain-plan.md`): the go-redis and grpc `InitHyp`s, quepaxa's
 `QpVocab`, `GrpcHyp`, `GrpcWorldHyp` (an allocation law of the ghost state) and `MapHyp` (its `ivt`
 stands in for Perennial's `sorry` instances of `sync.Map`'s memory: a model fact).
 
@@ -117,8 +121,8 @@ this repository (notes/dsv-skill.md):
    `examples/<kitpkg>` on `examples/lib/remote`: `kit.go` with `Orch()`, `Client(c)`, `Server(id)`).
 2. Write `etc/dsv/<kit>.py`: `GOOSE`, `PKGS`, `PROGRAMS` (and the rest of the table above), then its
    `KITGEN` section (notes/dsv-kitgen.md, "Inputs"; `paxos.py` was the full example, at
-commits before 2026-12-01 (paxos is the plain part `Paxos/` since: notes/paxos-plain-plan.md), `swiftpaxos.py`
-   a kit adopting only the boot tables): the roles and their machines, the codecs, the statement
+commits before 2026-12-01 (paxos is the plain part `Paxos/` since: notes/paxos-plain-plan.md); until 2026-12-01 `swiftpaxos.py`
+   was a kit adopting only the boot tables, now the part `SwiftPaxos/`): the roles and their machines, the codecs, the statement
    (theorem name, addresses, step bound, premises), and the Lean templates of each role (its share,
    its `wp_main`, ...).
 3. Run `etc/goose.py`, `etc/gen-init.py`, then `etc/dsv/kitgen.py <kit>`: the commands' mains,
@@ -155,7 +159,8 @@ a dirty one), `DIR` gets this repository's tracked files but:
   from their exported copies, so that `tier-check.py --check` passes there);
 - `notes/`, `CLAUDE.md`, `.claude/` but the dsverify skill, `old/dsverify/`, dsverify kits' issues,
   other kits' `etc/tcb-collections/dsv-*.txt`, `etc/kitlibs-check-test/` (its `rabia*` KitLibs are
-  rabia's reference solution), the experiment scripts (kitgen's `EXPERIMENT`, `etc/dsv/statement/`)
+  rabia's reference solution, over a frozen copy of rabia's last kit, `KitLibsCheckTest/rabiakit/`:
+  rabia is the plain part `Rabia/` since 2026-12-01, notes/rabia-plain-plan.md), the experiment scripts (kitgen's `EXPERIMENT`, `etc/dsv/statement/`)
   and the prompt's template `challenge-prompt.txt`, this README's section on them (stripped from
   the exported copy), the landed statement's premise classes nothing else shipped imports,
   the kit's `NonVacuityLinked.lean`, and every module importing a left-out one;
