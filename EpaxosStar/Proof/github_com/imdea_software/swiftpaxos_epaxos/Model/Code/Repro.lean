@@ -2,7 +2,7 @@
 Where a handler's re-proposals come from (notes/epaxos-optimized-quorum-plan.md §12.4, what the
 proposal tokens need): a handler's re-proposals are the concatenation of batches, one per
 instance (distinct), each held by a bookkeeping of the replica before the step, and each instance,
-after the step, holds no proposals any more and is committed as a Nop (`RP`). Only
+after the step, holds no proposals any more and is committed as a Nop (`RPro`). Only
 `committedHere` re-proposes; its callers have just committed the instance.
 -/
 module
@@ -27,7 +27,7 @@ def dropped (σ : RState C) (y : InstId) : Prop :=
 
 /-- The re-proposals `os` of a step from `τ` to `σ`: batches of distinct instances, each held in
 `τ`, dropped and committed as a Nop in `σ`. -/
-def RP (τ σ : RState C) (os : List (Out C)) : Prop :=
+def RPro (τ σ : RState C) (os : List (Out C)) : Prop :=
   ∃ L : List (InstId × List (Proposal C)), os.filterMap Out.repOf = (L.map (·.2)).flatten ∧
     (L.map (·.1)).Nodup ∧ ∀ y ps, (y, ps) ∈ L → cpAt τ y ps ∧ dropped σ y ∧ isComNop σ y
 
@@ -73,26 +73,26 @@ macro "norep" : tactic => `(tactic| (
     List.append_nil, List.nil_append])
   first | rfl | (split <;> rfl) | (simp only [List.filterMap_append, List.filterMap_cons, List.filterMap_nil, Out.repOf]; done)))
 
-namespace RP
+namespace RPro
 
 variable {τ σ σ1 σ2 : RState C}
 
-theorem noRep {os : List (Out C)} (h : os.filterMap Out.repOf = []) : RP τ σ os :=
+theorem noRep {os : List (Out C)} (h : os.filterMap Out.repOf = []) : RPro τ σ os :=
   ⟨[], by simp [h], by simp, by simp⟩
 
-theorem of {τ' : RState C} (hk : CPK τ τ') {os : List (Out C)} (h : RP τ' σ os) : RP τ σ os := by
+theorem of {τ' : RState C} (hk : CPK τ τ') {os : List (Out C)} (h : RPro τ' σ os) : RPro τ σ os := by
   obtain ⟨L, h1, h2, h3⟩ := h
   refine ⟨L, h1, h2, fun y ps hy => ?_⟩
   obtain ⟨⟨r, lb, a1, a2, a3⟩, b, c⟩ := h3 y ps hy
   exact ⟨hk y r lb ps a1 a2 a3, b, c⟩
 
-theorem post {os : List (Out C)} (h : RP τ σ os) {l : List (Out C)}
-    (hl : l.filterMap Out.repOf = []) : RP τ σ (os ++ l) := by
+theorem post {os : List (Out C)} (h : RPro τ σ os) {l : List (Out C)}
+    (hl : l.filterMap Out.repOf = []) : RPro τ σ (os ++ l) := by
   obtain ⟨L, h1, h2, h3⟩ := h
   exact ⟨L, by rw [List.filterMap_append, h1, hl, List.append_nil], h2, h3⟩
 
-theorem pre {os : List (Out C)} (h : RP τ σ os) {l : List (Out C)}
-    (hl : l.filterMap Out.repOf = []) : RP τ σ (l ++ os) := by
+theorem pre {os : List (Out C)} (h : RPro τ σ os) {l : List (Out C)}
+    (hl : l.filterMap Out.repOf = []) : RPro τ σ (l ++ os) := by
   obtain ⟨L, h1, h2, h3⟩ := h
   exact ⟨L, by rw [List.filterMap_append, h1, hl, List.nil_append], h2, h3⟩
 
@@ -108,15 +108,15 @@ theorem entry_later (hk : CPK σ1 σ2) (hc : CK σ1 σ2) {y : InstId} (hd : drop
   · obtain ⟨r2, hr2, hs2, hc2, -, -⟩ := hc y r hr hs
     exact ⟨r2, hr2, hs2, by rw [hc2]; exact hnop⟩
 
-theorem later {os : List (Out C)} (h : RP τ σ1 os) (hk : CPK σ1 σ2) (hc : CK σ1 σ2) :
-    RP τ σ2 os := by
+theorem later {os : List (Out C)} (h : RPro τ σ1 os) (hk : CPK σ1 σ2) (hc : CK σ1 σ2) :
+    RPro τ σ2 os := by
   obtain ⟨L, h1, h2, h3⟩ := h
   refine ⟨L, h1, h2, fun y ps hy => ?_⟩
   obtain ⟨a, b, c⟩ := h3 y ps hy
   exact ⟨a, entry_later hk hc b c⟩
 
-theorem seq {o1 o2 : List (Out C)} (h1 : RP τ σ1 o1) (h2 : RP σ1 σ2 o2) (hk1 : CPK τ σ1)
-    (hk2 : CPK σ1 σ2) (hc : CK σ1 σ2) : RP τ σ2 (o1 ++ o2) := by
+theorem seq {o1 o2 : List (Out C)} (h1 : RPro τ σ1 o1) (h2 : RPro σ1 σ2 o2) (hk1 : CPK τ σ1)
+    (hk2 : CPK σ1 σ2) (hc : CK σ1 σ2) : RPro τ σ2 (o1 ++ o2) := by
   obtain ⟨L1, a1, a2, a3⟩ := h1
   obtain ⟨L2, b1, b2, b3⟩ := h2
   refine ⟨L1 ++ L2, by rw [List.filterMap_append, a1, b1]; simp, ?_, fun y ps hy => ?_⟩
@@ -134,7 +134,7 @@ theorem seq {o1 o2 : List (Out C)} (h1 : RP τ σ1 o1) (h2 : RP σ1 σ2 o2) (hk1
     · obtain ⟨⟨r, lb, c1, c2, c3⟩, d, e⟩ := b3 y ps hy
       exact ⟨hk1 y r lb ps c1 c2 c3, d, e⟩
 
-end RP
+end RPro
 
 theorem CPK.modLb_const {τ σ : RState C} (h : CPK τ σ) {x : InstId} {r : InstRec C} {lb : LbRec C}
     (hx : σ.inst x = some r) (hl : r.lb = some lb) (L : LbRec C)
@@ -145,8 +145,8 @@ theorem CPK.modLb_const {τ σ : RState C} (h : CPK τ σ) {x : InstId} {r : Ins
 
 /-! ## The building blocks -/
 
-theorem committedHere_rp (τ : RState C) (x : InstId) (hc : isCom τ x) :
-    RP τ (committedHere τ x).1 (committedHere τ x).2 := by
+theorem committedHere_rpro (τ : RState C) (x : InstId) (hc : isCom τ x) :
+    RPro τ (committedHere τ x).1 (committedHere τ x).2 := by
   unfold committedHere
   split
   · rename_i r hr
@@ -171,15 +171,15 @@ theorem committedHere_rp (τ : RState C) (x : InstId) (hc : isCom τ x) :
             dsimp only at hlb'
             simp only [Option.some.injEq] at hlb'
             subst hlb'; rfl
-        · exact RP.noRep rfl
-      · exact RP.noRep rfl
-    · exact RP.noRep rfl
-  · exact RP.noRep rfl
+        · exact RPro.noRep rfl
+      · exact RPro.noRep rfl
+    · exact RPro.noRep rfl
+  · exact RPro.noRep rfl
 
-theorem recoveryAccept_rp (τ : RState C) (alive : Nat → Bool) (x : InstId) (cmds : List C)
+theorem recoveryAccept_rpro (τ : RState C) (alive : Nat → Bool) (x : InstId) (cmds : List C)
     (seq : Int) (deps : List Int) (fv : Bool) :
-    RP τ (recoveryAccept τ alive x cmds seq deps fv).1 (recoveryAccept τ alive x cmds seq deps fv).2 := by
-  refine RP.noRep ?_
+    RPro τ (recoveryAccept τ alive x cmds seq deps fv).1 (recoveryAccept τ alive x cmds seq deps fv).2 := by
+  refine RPro.noRep ?_
   unfold recoveryAccept
   split
   · split
@@ -187,9 +187,9 @@ theorem recoveryAccept_rp (τ : RState C) (alive : Nat → Bool) (x : InstId) (c
     · rfl
   · rfl
 
-theorem recoveryCommit_rp (τ : RState C) (alive : Nat → Bool) (x : InstId) (cmds : List C)
+theorem recoveryCommit_rpro (τ : RState C) (alive : Nat → Bool) (x : InstId) (cmds : List C)
     (seq : Int) (deps : List Int) :
-    RP τ (recoveryCommit τ alive x cmds seq deps).1 (recoveryCommit τ alive x cmds seq deps).2 := by
+    RPro τ (recoveryCommit τ alive x cmds seq deps).1 (recoveryCommit τ alive x cmds seq deps).2 := by
   unfold recoveryCommit
   split
   · rename_i r hr
@@ -203,28 +203,28 @@ theorem recoveryCommit_rp (τ : RState C) (alive : Nat → Bool) (x : InstId) (c
                  cmds := some cmds, seq := seq, deps := deps, bal := lb.lastTriedBallot,
                  vbal := lb.lastTriedBallot, status := stCOMMITTED } (fun lb' h' => Or.inr ⟨lb, hlb, by
         cp_tac h'⟩)).bumpCrt x.q x.i).updateConflicts cmds x seq
-      refine (((committedHere_rp _ x ?hc).of hk).pre (l := [Out.ev _]) rfl).post (repOf_sendAll _ _)
+      refine (((committedHere_rpro _ x ?hc).of hk).pre (l := [Out.ev _]) rfl).post (repOf_sendAll _ _)
       exact isCom_uc (isCom_bc (isCom_set (Nat.le_refl _)) _ _) _ _ _
-    · exact RP.noRep rfl
-  · exact RP.noRep rfl
+    · exact RPro.noRep rfl
+  · exact RPro.noRep rfl
 
-theorem endWait_rp (τ : RState C) (alive : Nat → Bool) (x : InstId) {p : RState C × List (Out C)}
-    (he : endWait τ alive x = some p) : RP τ p.1 p.2 := by
+theorem endWait_rpro (τ : RState C) (alive : Nat → Bool) (x : InstId) {p : RState C × List (Out C)}
+    (he : endWait τ alive x = some p) : RPro τ p.1 p.2 := by
   unfold endWait at he
   dsimp only at he
   repeat' split at he
   all_goals first
     | (cases he; done)
     | (injection he with he; subst he
-       first | exact recoveryCommit_rp _ _ _ _ _ _ | exact recoveryAccept_rp _ _ _ _ _ _ _)
+       first | exact recoveryCommit_rpro _ _ _ _ _ _ | exact recoveryAccept_rpro _ _ _ _ _ _ _)
 
-theorem checkWaitingPass_rp (τ : RState C) (alive : Nat → Bool) :
-    RP τ (checkWaitingPass τ alive).1 (checkWaitingPass τ alive).2.1 := by
+theorem checkWaitingPass_rpro (τ : RState C) (alive : Nat → Bool) :
+    RPro τ (checkWaitingPass τ alive).1 (checkWaitingPass τ alive).2.1 := by
   unfold checkWaitingPass
   dsimp only
   have key := foldl_inv
     (fun acc : RState C × List (Out C) × List InstId × Bool =>
-      CPK τ acc.1 ∧ CK τ acc.1 ∧ RP τ acc.1 acc.2.1)
+      CPK τ acc.1 ∧ CK τ acc.1 ∧ RPro τ acc.1 acc.2.1)
     (fun (acc : RState C × List (Out C) × List InstId × Bool) (iid : InstId) =>
       match acc with
       | (σ, outs, still, pr) =>
@@ -238,7 +238,7 @@ theorem checkWaitingPass_rp (τ : RState C) (alive : Nat → Bool) :
             | some (σ, o) => (modLb σ iid (fun lb => { lb with waiting := false }), outs ++ o,
                               still, true)
             | none => (σ, outs, still ++ [iid], pr))
-    τ.waitingRecoveries (τ, [], [], false) ⟨CPK.refl τ, CK.refl τ, RP.noRep rfl⟩ ?_
+    τ.waitingRecoveries (τ, [], [], false) ⟨CPK.refl τ, CK.refl τ, RPro.noRep rfl⟩ ?_
   · exact key.2.2.later ((CPK.refl _).waitingRecoveries _) ((CK.refl _).waitingRecoveries _)
   · intro acc iid _ hacc
     rcases acc with ⟨σ1, outs, still, pr⟩
@@ -261,104 +261,104 @@ theorem checkWaitingPass_rp (τ : RState C) (alive : Nat → Bool) :
           · try dsimp only
             have k3 := endWait_cpk σ2 alive iid he
             have c3 := endWait_ck hu alive he
-            have r3 := endWait_rp σ2 alive iid he
+            have r3 := endWait_rpro σ2 alive iid he
             simp only at k3 c3 r3
             have k4 := (CPK.refl σ3).modLb_flags iid (fun lb => { lb with waiting := false })
               (fun _ => rfl)
             have c4 := (CK.refl σ3).modLb iid (fun lb => { lb with waiting := false })
             exact ⟨(hk.trans k3).trans k4, (hck.trans c3).trans c4,
-              (RP.seq hrp r3 hk k3 c3).later k4 c4⟩
+              (RPro.seq hrp r3 hk k3 c3).later k4 c4⟩
 
-theorem checkWaitingN_rp (alive : Nat → Bool) (k : Nat) (τ : RState C) :
-    RP τ (checkWaitingN alive k τ).1 (checkWaitingN alive k τ).2 := by
+theorem checkWaitingN_rpro (alive : Nat → Bool) (k : Nat) (τ : RState C) :
+    RPro τ (checkWaitingN alive k τ).1 (checkWaitingN alive k τ).2 := by
   induction k generalizing τ with
-  | zero => exact RP.noRep rfl
+  | zero => exact RPro.noRep rfl
   | succ k ih =>
     unfold checkWaitingN
     dsimp only
     split
-    · exact RP.seq (checkWaitingPass_rp τ alive) (ih _) (checkWaitingPass_cpk τ alive)
+    · exact RPro.seq (checkWaitingPass_rpro τ alive) (ih _) (checkWaitingPass_cpk τ alive)
         (checkWaitingN_cpk alive k _) (checkWaitingN_ck alive k _)
-    · exact checkWaitingPass_rp τ alive
+    · exact checkWaitingPass_rpro τ alive
 
-theorem checkWaiting_rp (τ : RState C) (alive : Nat → Bool) :
-    RP τ (checkWaiting τ alive).1 (checkWaiting τ alive).2 :=
-  checkWaitingN_rp alive _ τ
+theorem checkWaiting_rpro (τ : RState C) (alive : Nat → Bool) :
+    RPro τ (checkWaiting τ alive).1 (checkWaiting τ alive).2 :=
+  checkWaitingN_rpro alive _ τ
 
 /-! ## The handlers -/
 
-theorem hCommit_rp (τ : RState C) (alive : Nat → Bool) (m : Accept C) :
-    RP τ (hCommit τ alive m).1 (hCommit τ alive m).2 := by
+theorem hCommit_rpro (τ : RState C) (alive : Nat → Bool) (m : Accept C) :
+    RPro τ (hCommit τ alive m).1 (hCommit τ alive m).2 := by
   unfold hCommit
   dsimp only
   have h0 := (((CPK.refl τ).bumpCrt m.x.q m.x.i).bumpRecv m.ballot).getOrDefault m.x
   have h2 := Mono.getOrDefault_snd_eq ((τ.bumpCrt m.x.q m.x.i).bumpRecv m.ballot) m.x
   split
-  · exact RP.noRep rfl
+  · exact RPro.noRep rfl
   · split
-    · exact RP.noRep rfl
+    · exact RPro.noRep rfl
     · rw [List.append_assoc]
-      refine RP.pre (RP.seq ((committedHere_rp _ m.x ?hc).of ?hk) (checkWaiting_rp _ alive)
+      refine RPro.pre (RPro.seq ((committedHere_rpro _ m.x ?hc).of ?hk) (checkWaiting_rpro _ alive)
         ?hk1 (checkWaiting_cpk _ alive) (checkWaiting_ck _ alive)) rfl
       case hk => exact (h0.setInst_lb h2 _ (by rfl)).updateConflicts _ _ _
       case hk1 =>
         exact ((h0.setInst_lb h2 _ (by rfl)).updateConflicts _ _ _).trans (committedHere_cpk _ _)
       case hc => exact isCom_uc (isCom_set (Nat.le_refl _)) _ _ _
 
-theorem hAcceptReply_rp (τ : RState C) (alive : Nat → Bool) (m : AcceptReply) :
-    RP τ (hAcceptReply τ alive m).1 (hAcceptReply τ alive m).2 := by
+theorem hAcceptReply_rpro (τ : RState C) (alive : Nat → Bool) (m : AcceptReply) :
+    RPro τ (hAcceptReply τ alive m).1 (hAcceptReply τ alive m).2 := by
   unfold hAcceptReply
   split
-  · exact RP.noRep rfl
+  · exact RPro.noRep rfl
   · rename_i r hr
     split
-    · exact RP.noRep rfl
+    · exact RPro.noRep rfl
     · rename_i lb hlb
       have hr' : (τ.bumpRecv m.ballot).inst m.x = some r := by simp [hr]
       have h0 := (CPK.refl τ).bumpRecv m.ballot
       dsimp only
       split
-      · exact RP.noRep rfl
+      · exact RPro.noRep rfl
       split
-      · exact RP.noRep rfl
+      · exact RPro.noRep rfl
       split
-      · exact RP.noRep rfl
+      · exact RPro.noRep rfl
       split
-      · refine RP.seq (RP.post (RP.pre (RP.of ?hk (committedHere_rp _ m.x ?hc))
-          rfl) (repOf_sendAll _ _)) (checkWaiting_rp _ alive) ?hk1 (checkWaiting_cpk _ alive)
+      · refine RPro.seq (RPro.post (RPro.pre (RPro.of ?hk (committedHere_rpro _ m.x ?hc))
+          rfl) (repOf_sendAll _ _)) (checkWaiting_rpro _ alive) ?hk1 (checkWaiting_cpk _ alive)
           (checkWaiting_ck _ alive)
         case hk => exact h0.setInst_same hr' _ (fun lb' h' => Or.inr ⟨lb, hlb, by cp_tac h'⟩)
         case hk1 =>
           exact (h0.setInst_same hr' _ (fun lb' h' => Or.inr ⟨lb, hlb, by cp_tac h'⟩)).trans
             (committedHere_cpk _ _)
         case hc => exact isCom_set (Nat.le_refl _)
-      · exact RP.noRep rfl
+      · exact RPro.noRep rfl
 
-theorem hPreAcceptReply_rp (τ : RState C) (alive : Nat → Bool) (m : PreAcceptReply) :
-    RP τ (hPreAcceptReply τ alive m).1 (hPreAcceptReply τ alive m).2 := by
+theorem hPreAcceptReply_rpro (τ : RState C) (alive : Nat → Bool) (m : PreAcceptReply) :
+    RPro τ (hPreAcceptReply τ alive m).1 (hPreAcceptReply τ alive m).2 := by
   unfold hPreAcceptReply
   split
-  · exact RP.noRep rfl
+  · exact RPro.noRep rfl
   · rename_i r hr
     split
-    · exact RP.noRep rfl
+    · exact RPro.noRep rfl
     · rename_i lb hlb
       have hr' : (τ.bumpRecv m.ballot).inst m.x = some r := by simp [hr]
       have h0 := (CPK.refl τ).bumpRecv m.ballot
       dsimp only
       split
-      · exact RP.noRep rfl
+      · exact RPro.noRep rfl
       split
-      · exact RP.noRep rfl
+      · exact RPro.noRep rfl
       split
-      · exact RP.noRep rfl
+      · exact RPro.noRep rfl
       split
-      · exact RP.noRep rfl
+      · exact RPro.noRep rfl
       split
-      · exact RP.noRep rfl
+      · exact RPro.noRep rfl
       split
-      · refine RP.post (RP.seq (RP.pre (RP.of ?hk (committedHere_rp _ m.x ?hc))
-          rfl) (checkWaiting_rp _ alive) ?hk1 (checkWaiting_cpk _ alive) (checkWaiting_ck _ alive))
+      · refine RPro.post (RPro.seq (RPro.pre (RPro.of ?hk (committedHere_rpro _ m.x ?hc))
+          rfl) (checkWaiting_rpro _ alive) ?hk1 (checkWaiting_cpk _ alive) (checkWaiting_ck _ alive))
           (repOf_sendAll _ _)
         case hk => exact h0.setInst_same hr' _ (fun lb' h' => Or.inr ⟨lb, hlb, by cp_tac h'⟩)
         case hk1 =>
@@ -366,57 +366,57 @@ theorem hPreAcceptReply_rp (τ : RState C) (alive : Nat → Bool) (m : PreAccept
             (committedHere_cpk _ _)
         case hc => exact isCom_set (Nat.le_refl _)
       split
-      · exact RP.noRep (by norep)
-      · exact RP.noRep rfl
+      · exact RPro.noRep (by norep)
+      · exact RPro.noRep rfl
 
-theorem hValidateOK_rp (τ : RState C) (alive : Nat → Bool) (m : ValidateOK) :
-    RP τ (hValidateOK τ alive m).1 (hValidateOK τ alive m).2 := by
+theorem hValidateOK_rpro (τ : RState C) (alive : Nat → Bool) (m : ValidateOK) :
+    RPro τ (hValidateOK τ alive m).1 (hValidateOK τ alive m).2 := by
   unfold hValidateOK
   dsimp only
   have h0 := (CPK.refl τ).bumpRecv m.ballot
   rcases hr : recoveryLB (τ.bumpRecv m.ballot) m.x m.ballot with ⟨τ2, _ | lb⟩
-  · exact RP.noRep rfl
+  · exact RPro.noRep rfl
   · obtain ⟨he, r, hrr, hlb, -, -, -⟩ := recoveryLB_some hr
     subst he
     dsimp only
     have hm := h0.modLb m.x (fun _ => { lb with validateOKs := lb.validateOKs ++ [m.acceptorId], inv := m.inv.foldl addInvalidating lb.inv })
       (fun r' lb' h1 h2 => by rw [hrr] at h1; cases h1; rw [hlb] at h2; cases h2; rfl)
     split
-    · exact RP.noRep rfl
+    · exact RPro.noRep rfl
     split
-    · exact RP.noRep rfl
+    · exact RPro.noRep rfl
     split
-    · exact RP.noRep rfl
+    · exact RPro.noRep rfl
     have hm2 := hm.modLb_flags m.x (fun lb => { lb with validating := false }) (fun _ => rfl)
     split
-    · exact RP.of hm2 (recoveryAccept_rp _ _ _ _ _ _ _)
+    · exact RPro.of hm2 (recoveryAccept_rpro _ _ _ _ _ _ _)
     split
-    · exact RP.of hm2 (recoveryAccept_rp _ _ _ _ _ _ _)
+    · exact RPro.of hm2 (recoveryAccept_rpro _ _ _ _ _ _ _)
     have hm3 := hm2.modLb_flags m.x (fun lb => { lb with waiting := true }) (fun _ => rfl)
     rw [List.append_assoc]
-    refine RP.pre (RP.pre (RP.of ((hm3.waitingK m.x _).waitingRecoveries _) (checkWaiting_rp _ alive))
+    refine RPro.pre (RPro.pre (RPro.of ((hm3.waitingK m.x _).waitingRecoveries _) (checkWaiting_rpro _ alive))
       (repOf_map_send' (C := C) _ _)) rfl
 
 set_option maxHeartbeats 1000000 in
-theorem recoverFromQuorum_rp (τ : RState C) (alive : Nat → Bool) (x : InstId) :
-    RP τ (recoverFromQuorum τ alive x).1 (recoverFromQuorum τ alive x).2 := by
+theorem recoverFromQuorum_rpro (τ : RState C) (alive : Nat → Bool) (x : InstId) :
+    RPro τ (recoverFromQuorum τ alive x).1 (recoverFromQuorum τ alive x).2 := by
   unfold recoverFromQuorum
   split
-  · exact RP.noRep rfl
+  · exact RPro.noRep rfl
   · rename_i lb hlb
     dsimp only
     split
-    · exact recoveryCommit_rp _ _ _ _ _ _
+    · exact recoveryCommit_rpro _ _ _ _ _ _
     split
-    · exact recoveryAccept_rp _ _ _ _ _ _ _
+    · exact recoveryAccept_rpro _ _ _ _ _ _ _
     split
-    · exact recoveryAccept_rp _ _ _ _ _ _ _
+    · exact recoveryAccept_rpro _ _ _ _ _ _ _
     split
-    · exact recoveryAccept_rp _ _ _ _ _ _ _
+    · exact recoveryAccept_rpro _ _ _ _ _ _ _
     split
-    · exact recoveryAccept_rp _ _ _ _ _ _ _
+    · exact recoveryAccept_rpro _ _ _ _ _ _ _
     rw [List.append_assoc]
-    refine RP.pre (RP.pre (RP.of ?hk (hValidateOK_rp _ alive _)) ?_) ?_
+    refine RPro.pre (RPro.pre (RPro.of ?hk (hValidateOK_rpro _ alive _)) ?_) ?_
     case hk =>
       obtain ⟨r0, hr0, hl0⟩ : ∃ r0, τ.inst x = some r0 ∧ r0.lb = some lb := by
         cases h : τ.inst x with
@@ -426,38 +426,38 @@ theorem recoverFromQuorum_rp (τ : RState C) (alive : Nat → Bool) (x : InstId)
     · exact repOf_map_sendg (C := C) _ _ _
     · unfold validateHere; norep
 
-theorem hPrepareReply_rp (τ : RState C) (alive : Nat → Bool) (m : PrepareReply C) :
-    RP τ (hPrepareReply τ alive m).1 (hPrepareReply τ alive m).2 := by
+theorem hPrepareReply_rpro (τ : RState C) (alive : Nat → Bool) (m : PrepareReply C) :
+    RPro τ (hPrepareReply τ alive m).1 (hPrepareReply τ alive m).2 := by
   unfold hPrepareReply
   dsimp only
   have h0 := (CPK.refl τ).bumpRecv m.ballot
   rcases hr : recoveryLB (τ.bumpRecv m.ballot) m.x m.ballot with ⟨τ2, _ | lb⟩
-  · exact RP.noRep rfl
+  · exact RPro.noRep rfl
   · obtain ⟨he, r, hrr, hlb, -, -, -⟩ := recoveryLB_some hr
     subst he
     dsimp only
     have hm := h0.modLb m.x (fun _ => { lb with prepareReplies := lb.prepareReplies ++ [m] })
       (fun r' lb' h1 h2 => by rw [hrr] at h1; cases h1; rw [hlb] at h2; cases h2; rfl)
     split
-    · exact RP.noRep rfl
+    · exact RPro.noRep rfl
     split
-    · exact RP.noRep rfl
+    · exact RPro.noRep rfl
     split
-    · exact RP.of hm (checkWaiting_rp _ alive)
+    · exact RPro.of hm (checkWaiting_rpro _ alive)
     split
-    · exact RP.noRep rfl
+    · exact RPro.noRep rfl
     have hm2 := hm.modLb_flags m.x
       (fun lb => { lb with preparing := false, qSize := lb.prepareReplies.length }) (fun _ => rfl)
-    exact RP.seq (RP.of hm2 (recoverFromQuorum_rp _ alive _)) (checkWaiting_rp _ alive)
+    exact RPro.seq (RPro.of hm2 (recoverFromQuorum_rpro _ alive _)) (checkWaiting_rpro _ alive)
       (hm2.trans (recoverFromQuorum_cpk _ alive _)) (checkWaiting_cpk _ alive)
       (checkWaiting_ck _ alive)
 
-theorem hWaiting_rp (τ : RState C) (alive : Nat → Bool) (m : Waiting) :
-    RP τ (hWaiting τ alive m).1 (hWaiting τ alive m).2 := by
+theorem hWaiting_rpro (τ : RState C) (alive : Nat → Bool) (m : Waiting) :
+    RPro τ (hWaiting τ alive m).1 (hWaiting τ alive m).2 := by
   unfold hWaiting
   dsimp only
   split
-  · exact RP.noRep rfl
+  · exact RPro.noRep rfl
   · have h1 := (CPK.refl τ).getOrDefault m.x
     have h2 := Mono.getOrDefault_snd_eq τ m.x
     have h3 : CPK τ (if m.k > (getOrDefault τ m.x).2.waitingK then
@@ -466,36 +466,36 @@ theorem hWaiting_rp (τ : RState C) (alive : Nat → Bool) (m : Waiting) :
       split
       · exact h1.setInst_lb h2 _ (by rfl)
       · exact h1
-    exact RP.of h3 (checkWaiting_rp _ alive)
+    exact RPro.of h3 (checkWaiting_rpro _ alive)
 
-theorem hMsg_rp (τ : RState C) (alive : Nat → Bool) (m : Msg C) :
-    RP τ (hMsg τ alive m).1 (hMsg τ alive m).2 := by
+theorem hMsg_rpro (τ : RState C) (alive : Nat → Bool) (m : Msg C) :
+    RPro τ (hMsg τ alive m).1 (hMsg τ alive m).2 := by
   cases m with
   | prepare m =>
-    refine RP.noRep ?_; unfold hMsg hPrepare; dsimp only; split <;> rfl
-  | prepareReply m => exact hPrepareReply_rp τ alive m
+    refine RPro.noRep ?_; unfold hMsg hPrepare; dsimp only; split <;> rfl
+  | prepareReply m => exact hPrepareReply_rpro τ alive m
   | preAccept m =>
-    refine RP.noRep ?_; unfold hMsg hPreAccept; dsimp only; split <;> rfl
-  | preAcceptReply m => exact hPreAcceptReply_rp τ alive m
+    refine RPro.noRep ?_; unfold hMsg hPreAccept; dsimp only; split <;> rfl
+  | preAcceptReply m => exact hPreAcceptReply_rpro τ alive m
   | accept m =>
-    refine RP.noRep ?_; unfold hMsg hAccept; dsimp only; split
+    refine RPro.noRep ?_; unfold hMsg hAccept; dsimp only; split
     · rfl
     · split <;> rfl
-  | acceptReply m => exact hAcceptReply_rp τ alive m
-  | commit m => exact hCommit_rp τ alive m
+  | acceptReply m => exact hAcceptReply_rpro τ alive m
+  | commit m => exact hCommit_rpro τ alive m
   | validate m =>
-    refine RP.noRep ?_; unfold hMsg hValidate validateHere; dsimp only; split <;> rfl
-  | validateOK m => exact hValidateOK_rp τ alive m
-  | waiting m => exact hWaiting_rp τ alive m
+    refine RPro.noRep ?_; unfold hMsg hValidate validateHere; dsimp only; split <;> rfl
+  | validateOK m => exact hValidateOK_rpro τ alive m
+  | waiting m => exact hWaiting_rpro τ alive m
 
-theorem hRecover_rp (τ : RState C) (alive : Nat → Bool) (x : InstId) :
+theorem hRecover_rpro (τ : RState C) (alive : Nat → Bool) (x : InstId) :
     (hRecover τ alive x).2.filterMap Out.repOf = [] := by
   unfold hRecover
   dsimp only
   repeat' split
   all_goals first | rfl | (simp only [List.filterMap_append, bcastPrepare, repOf_sendAll, List.append_nil]; rfl)
 
-theorem hPropose_rp (τ : RState C) (alive : Nat → Bool) (props : List (Proposal C)) :
+theorem hPropose_rpro (τ : RState C) (alive : Nat → Bool) (props : List (Proposal C)) :
     (hPropose τ alive props).2.filterMap Out.repOf = [] := by
   unfold hPropose
   split
