@@ -1,7 +1,7 @@
 /-
 No self-sends (notes/epaxos-optimized-quorum-plan.md §11.5, item 2's VU prerequisites): every
-message a replica sends goes to another replica, and every message carrying a `leaderId` names
-its sender. The broadcasts go to the first `n - 1` of `PreferredPeerOrder` (or the cyclic order
+message a replica sends goes to another replica, and every message carrying a `leaderId` (and
+every RecoverOK's `acceptorId`) names its sender. The broadcasts go to the first `n - 1` of `PreferredPeerOrder` (or the cyclic order
 after `id`, `bcastPrepare`), which excludes `id`; the Validates and Waitings filter `id` out; a reply
 goes to the request's `leaderId`, its sender, which is another replica.
 
@@ -20,9 +20,11 @@ namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos.model
 
 variable {C : Type} [DecidableEq C] [EpCmd C] [EpN]
 
-/-- The `leaderId` a message carries (its coordinator's messages). -/
+/-- The sender a message names: the `leaderId` of a coordinator's message, the `acceptorId` of a
+RecoverOK. -/
 def Msg.leader : Msg C → Option Nat
   | .prepare m => some m.leaderId
+  | .prepareReply m => some m.acceptorId
   | .preAccept m => some m.leaderId
   | .accept m => some m.leaderId
   | .commit m => some m.leaderId
@@ -265,7 +267,13 @@ theorem hPrepare_so {τ : RState C} (m : Prepare) (hin : m.leaderId ≠ τ.id) :
   dsimp only
   split
   · exact SO.nil
-  · exact SO.reply hin rfl
+  · rename_i hb
+    intro o ho
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at ho; subst ho
+    intro q' m' h; cases h
+    refine ⟨hin, fun l hl => ?_⟩
+    simp only [Msg.leader, recoverOK, Option.some.injEq] at hl
+    rw [← hl, getOrDefault_id, bumpRecv_id]
 
 theorem validateHere_so {τ σ : RState C} (x : InstId) (b : Int) (cmds : List C) (seq : Int)
     (deps : List Int) : SO τ (validateHere σ x b cmds seq deps).2.2 := by
