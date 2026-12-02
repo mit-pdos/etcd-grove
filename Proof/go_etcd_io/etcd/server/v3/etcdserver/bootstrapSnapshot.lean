@@ -59,15 +59,15 @@ theorem bootstrapSnapshot.wp_proof
     (hStr : zap.String.spec (GF := GF) (hG := hG))
     (hErr : zap.Error.spec (GF := GF) (hG := hG)) :
     bootstrapSnapshot.spec (GF := GF) (hG := hG) := by
-  intro cfg Hfits
+  intro cfg R jm Hfits
   rcases hfs : backend.theFs GF with _ | ⟨Sx, okx, hasx, nex⟩
-  · simp only [bootFs.dirFresh, backend.onFs_none hfs]
+  · simp only [bootFs.dirFreshAt, backend.onFs_none hfs]
     wp_start as ⟨-, H⟩
     iexfalso; iexact H
-  simp only [bootFs.dirFresh, snapFreeAll, backend.fileFree, backend.fileFreeDur, snap.snapDirOwn,
+  simp only [bootFs.dirFreshAt, snapFreeAll, backend.fileFree, backend.fileFreeDur, snap.snapDirOwn,
     backend.onFs_some hfs]
   wp_start as ⟨#Hzlg, Hdf⟩
-  icases Hdf with ⟨%R, %j, %h, ⟨%hclean, -, %hcur⟩, #Hinv, #Hsh, #Hab, Hp, Hc, Hn⟩
+  icases Hdf with ⟨%h, ⟨%hclean, -, %hcur⟩, #Hinv, #Hsh, #Hab, Hp, Hc, Hn⟩
   wp_auto
   ipersist cfg
   ihave #Hcf := cfg
@@ -87,16 +87,16 @@ theorem bootstrapSnapshot.wp_proof
   -- `TouchDirAll(cfg.Logger, cfg.SnapDir())`
   wp_apply (hSnapDir cfg_ptr DFrac.discard cfg.DataDir' Hlen) as #HDD
   · iframe DataDirF
-  imod Fs.osNames_split R j (.except []) [go!"snap"] h CoPset.subseteq_top $$ Hsh Hn with ⟨Hs, -⟩
+  imod Fs.osNames_split R jm (.except []) [go!"snap"] h CoPset.subseteq_top $$ Hsh Hn with ⟨Hs, -⟩
   have hb : (Fs.NameSet.except []).inter [go!"snap"] = .only [go!"snap"] := by
     simp [Fs.NameSet.inter]
   rw [hb]
-  wp_apply (hTouch cfg.Logger' R j (config.snapDirOf cfg.DataDir')
-      (path.joinModel [cfg.DataDir', go!"member"]) go!"snap" 1 (h.restrict j (.only [go!"snap"]))
+  wp_apply (hTouch cfg.Logger' R jm (config.snapDirOf cfg.DataDir')
+      (path.joinModel [cfg.DataDir', go!"member"]) go!"snap" (1 : Qp).half (h.restrict jm (.only [go!"snap"]))
       hsd bootSnap.nameOk_snap Hslen (bootSnap.restrictN_none _ _ hcur _)) $$ [Hp Hc Hs]
     as %terr ⟨Hp, Hc, Hr⟩
   · iframe Hp Hc Hs; iframe #
-  icases Hr with (⟨%Hne, -⟩ | ⟨%Heq, %h', %hJ, %J, %n, ⟨%hJ1, -, %hJ3, %hJ4⟩, Hs, HJ, #Hcm⟩)
+  icases Hr with (⟨%Hne, -⟩ | ⟨%Heq, %h', %hJ, %J, %n, ⟨%hJ1, %hnx, %hJ3, %hJ4⟩, Hs, HJ, #Hcm⟩)
   · obtain ⟨ti, rfl⟩ : ∃ ti, terr = GoInterface.ok ti := by
       cases terr with
       | nil => exact absurd rfl Hne
@@ -116,14 +116,17 @@ theorem bootstrapSnapshot.wp_proof
     iexfalso; iexact Hf
   subst Heq
   wp_auto
-  icases Fs.osCallPerm_child R _ go!"snap" _ j 1 $$ Hp Hc with ⟨Hp, Hc⟩
-  ihave HpJ := Fs.osPathS_child R _ go!"snap" (DFrac.own 1) j J h' bootSnap.nameOk_snap hJ1 $$ Hp Hs
+  icases Fs.osCallPerm_child R _ go!"snap" _ jm 1 $$ Hp Hc with ⟨Hp, Hc⟩
+  icases osNames_halves _ jm _ h' $$ Hs with ⟨Hs, Hs2⟩
+  ihave HpJ := Fs.osPathS_child R _ go!"snap" (DFrac.own (1 : Qp).half) jm J h' bootSnap.nameOk_snap hJ1 $$ Hp Hs
+  imod osSpineDur_one _ R jm go!"snap" (DFrac.own (1 : Qp).half) h' J n hJ1 hnx ⊤ CoPset.subseteq_top
+    $$ Hsh Hs2 Hcm with Hsp
   rw [← hsd]
   have hJn : ∀ b, hJ.cur !! b = none := fun b => by rw [hJ3]; rfl
   -- `RemoveMatchFile(cfg.Logger, cfg.SnapDir(), tmp)`
   wp_apply (hSnapDir cfg_ptr DFrac.discard cfg.DataDir' Hlen) as #HDDr
   · iframe DataDirF
-  wp_apply (hRemove cfg.Logger' (config.snapDirOf cfg.DataDir') _ R J (DFrac.own 1) 1 (DFrac.own 1) hJ
+  wp_apply (hRemove cfg.Logger' (config.snapDirOf cfg.DataDir') _ R J (DFrac.own (1 : Qp).half) 1 (DFrac.own 1) hJ
       hJn) $$ [HpJ Hc HJ] as %rerr ⟨HpJ, Hc, HJ⟩
   · iframe HpJ Hc HJ; iframe #
   (try wp_auto)
@@ -147,7 +150,7 @@ theorem bootstrapSnapshot.wp_proof
   -- `RemoveMatchFile(cfg.Logger, cfg.SnapDir(), db.tmp)`
   wp_apply (hSnapDir cfg_ptr DFrac.discard cfg.DataDir' Hlen) as #HDDr
   · iframe DataDirF
-  wp_apply (hRemove cfg.Logger' (config.snapDirOf cfg.DataDir') _ R J (DFrac.own 1) 1 (DFrac.own 1) hJ
+  wp_apply (hRemove cfg.Logger' (config.snapDirOf cfg.DataDir') _ R J (DFrac.own (1 : Qp).half) 1 (DFrac.own 1) hJ
       hJn) $$ [HpJ Hc HJ] as %rerr ⟨HpJ, Hc, HJ⟩
   · iframe HpJ Hc HJ; iframe #
   (try wp_auto)
@@ -171,7 +174,7 @@ theorem bootstrapSnapshot.wp_proof
   -- `RemoveMatchFile(cfg.Logger, cfg.SnapDir(), .snap)`
   wp_apply (hSnapDir cfg_ptr DFrac.discard cfg.DataDir' Hlen) as #HDDr
   · iframe DataDirF
-  wp_apply (hRemove cfg.Logger' (config.snapDirOf cfg.DataDir') _ R J (DFrac.own 1) 1 (DFrac.own 1) hJ
+  wp_apply (hRemove cfg.Logger' (config.snapDirOf cfg.DataDir') _ R J (DFrac.own (1 : Qp).half) 1 (DFrac.own 1) hJ
       hJn) $$ [HpJ Hc HJ] as %rerr ⟨HpJ, Hc, HJ⟩
   · iframe HpJ Hc HJ; iframe #
   (try wp_auto)
@@ -196,7 +199,7 @@ theorem bootstrapSnapshot.wp_proof
     wp_join_done
     try (ipureintro; trivial)
   -- the snapshot directory's claims
-  imod bootSnap.snapDir_carve R cfg.DataDir' J 1 1 hJ n Hfits hJn hJ4 $$ Hinv Hsh Hcm HpJ Hc HJ
+  imod bootSnap.snapDir_carve R cfg.DataDir' J (1 : Qp).half 1 hJ n Hfits hJn hJ4 $$ Hinv Hsh Hcm HpJ Hc HJ
     with ⟨Hdb, ⟨%F, %hF, HF⟩, %q', %qc', %h', Hp', Hc', Hrest⟩
   -- `snap.New(cfg.Logger, cfg.SnapDir())`
   wp_apply (hSnapDir cfg_ptr DFrac.discard cfg.DataDir' Hlen) as #HDDn
@@ -207,6 +210,8 @@ theorem bootstrapSnapshot.wp_proof
   (try wp_auto)
   iapply HΦ
   iframe Hss Hdb
+  isplitl [Hsp]
+  · iexists J; iexact Hsp
   isplitr [Hp' Hc' Hrest]
   · iexists F
     iframe HF

@@ -558,3 +558,23 @@ the three open items (WAL area tie, the image's split, the stop token in the slo
     `osSpineDur Jm [snap] J`, its proof (`bootstrapSnapshot.lean:87`) adapted;
   - concatenation with `osSpineDur_cons`.
   The tail cannot land green without the head: `bootstrap.lean` must produce the new `walPart`.
+
+## CS-12 (2026-12-02, agent CS-12 of etcd-grove-03): the spine's head; the tail not started (context stop)
+
+- **Step 1 done** (`6ae1d07674`): `Proof/go_etcd_io/etcd/server/v3/etcdserver/SrvSpine.lean` (defs tier):
+  `osPathDur_root`, `osSpineDur_snoc`, `osPathDur_child` moved out of `MemberCrash.lean` (which imports it), plus
+  `osSpineDur_inst` (CS-11's draft), `osNames_persist`, `osNames_halves`, `osSpineDur_append` and `osSpineDur_one`
+  (a durable one-name spine from half of `TouchDirAll`'s claim, `h.next ≤ n` and `osCommitLb n`).
+- **Step 2 (the head) done** (packet §3 ties 3-4): `bootFs.dirFreshAt R d j` names the inode, spine at `own ½`;
+  `bootFs.memberDir` adds `backend.onFs (osSpineDur jd [member] jm)` (unproved law's post);
+  `bootstrapSnapshot.spec` takes `R jm` and returns `backend.onFs (∃ J, osSpineDur jm [snap] J)`, proved;
+  `bootstrap.lean` unfolds `memberDir`, rebuilds `walPart`, and joins the two into `Hspine : backend.onFs (∃ J,
+  osSpineDur jd [member, snap] J)` (`bootFs.spine_join`, `BootParts.lean`), then drops it. `bootFs.memberDir_parts`
+  and `bootFs.dirFreshAt_dirFresh` are deleted; `bootFs.dirFresh` is now unused (delete it with its doc mentions).
+- **Next (the tail, CS-11's route unchanged)**: `bootFs.walPart` gains the spine conjunct at `a`'s instances
+  (`letI := a.ext; letI := a.semOk; letI := a.has; ∃ jd J, ⌜(DataDir, jd) ∈ a.R⌝ ∗ osSpineDur jd [member, snap] J`);
+  in `bootstrap.lean`, convert `Hspine` (at `backend.theFs`'s instances; case on `backend.theFs GF`, none is `False`)
+  with `osSpineDur_inst` when building `Hwp`; `BootFsLaws`'s `walExist` frames it; then `bootstrapNewWAL` →
+  `wal.bootOk_intro`, `wal.bootOk`/`_startK` at `h`, and `wp_proofGAtA_keeps` → `srvKeepRowP_row`; then `specArmF`.
+  Record walPart's strengthening in the packet (tie 5). Lemma-call tip: in a `backend.theFs` case, destructure
+  `⟨Sx, okx, hasx, nex⟩` so the instances are local; normalise `[a] ++ [b]` in a `have` before `iapply`.

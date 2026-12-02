@@ -180,10 +180,19 @@ theorem bootstrap.wp_proof
     ileft; ipureintro; exact fun h => nomatch h
   subst Heq
   wp_auto
-  icases bootFs.memberDir_parts cfg $$ Hmd with ⟨Hwp, Hdf⟩
+  iunfold bootFs.memberDir at Hmd
+  icases Hmd with ⟨%Hwd0, %a, Ha, %hg, %jd, %jm, %hjd, Hdf, Hsm⟩
+  ihave Hwp : bootFs.walPart cfg $$ [Ha]
+  · iunfold bootFs.walPart
+    isplitr
+    · ipureintro; exact Hwd0
+    iexists a
+    iframe Ha
+    ipureintro; exact ⟨⟨jd, hjd, hg.1⟩, hg.2⟩
   -- `bootstrapSnapshot(cfg)`
-  wp_apply (hSnap cfg Hfits) $$ [Hdf] as %ss ⟨#Hss, Hsfree, Hff, Hsdo⟩
+  wp_apply (hSnap cfg a.R jm Hfits) $$ [Hdf] as %ss ⟨#Hss, Hssp, Hsfree, Hff, Hsdo⟩
   · iframe Hdf; iframe #
+  ihave Hspine := bootFs.spine_join jd jm $$ [$Hsm $Hssp]
   -- `rafthttp.NewRoundTripper(cfg.PeerTLSInfo, cfg.PeerDialTimeout())`
   wp_apply (hPDT cfg_ptr cfg.ElectionTicks' cfg.TickMs') as %dt -
   · iframe #

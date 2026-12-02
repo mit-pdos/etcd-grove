@@ -160,6 +160,13 @@ theorem osSpineDur_one (L : GooseLocalGS GF) (R : Roots) (j : Ino) (b : GoString
     ipureintro; exact hc
   ipureintro; rfl
 
+/-- A whole claim, as two halves. -/
+theorem osNames_halves (L : GooseLocalGS GF) (j : Ino) (N : NameSet) (h : NamesH) :
+    osNames (L := L) j N (DFrac.own 1) h ⊢
+      osNames (L := L) j N (DFrac.own (1 : Qp).half) h ∗ osNames (L := L) j N (DFrac.own (1 : Qp).half) h := by
+  have e := (osNames_frac (L := L) j N (1 : Qp).half (1 : Qp).half h).1
+  rwa [Qp.half_add_half] at e
+
 end laws
 
 /-! ### The instances a durable spine is stated at (CS-11) -/

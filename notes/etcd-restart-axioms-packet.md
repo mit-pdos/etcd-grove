@@ -220,6 +220,25 @@ supports, are recorded here and proceed).**
    **This statement must be discharged by its proof** (whoever proves `bootFsTouchMember`: `TouchDirAll.spec` at
    `a.R` and the data directory's root `jd`).
 
+**CS-12 ties (2026-12-02; coordinator-E's standing rule).** The head of the spine `member/snap` (`srvKeepRow`).
+3. **Tie 3, the member directory's durable name** (`bootFs.memberDir`, the post of the unproved law
+   `bootFsTouchMember`). Before: `… ∗ ∃ jd, ⌜(DataDir, jd) ∈ a.R⌝ ∗ bootFs.dirFreshAt a.R (DataDir/member)`, the member
+   directory's spine at `own 1`. After: `… ∗ ∃ jd jm, ⌜(DataDir, jd) ∈ a.R⌝ ∗ bootFs.dirFreshAt a.R (DataDir/member) jm
+   ∗ backend.onFs (osSpineDur jd [member] jm)`, with `bootFs.dirFreshAt R d j` naming the directory's inode `j` and its
+   spine at `own ½` (`bootFs.dirFresh d` no longer follows; `bootFs.dirFreshAt_dirFresh` and `bootFs.memberDir_parts`
+   are gone, `bootstrap`'s proof rebuilds `walPart` itself). A ghost choice the real code supports: `TouchDirAll.spec`'s
+   post gives the whole claim on `member` naming the new directory, `h'.next ≤ n` and `osCommitLb n`; half of the
+   claim extends the spine, the other half is discarded into the durable spine (`SrvSpine.lean`'s `osSpineDur_one`).
+   **This statement must be discharged by its proof** (whoever proves `bootFsTouchMember`).
+4. **Tie 4, `bootstrapSnapshot.spec`** (`Spec/.../etcdserver/bootstrapSnapshot.lean`, a proved spec; a hypothesis of
+   the server's Link discharged by `bootstrapSnapshot.wp_proof`). Before: `∀ cfg, DirFits DataDir → {{ … ∗
+   bootFs.dirFresh (DataDir/member) }} … {{ ss, isSnapshotter ∗ snapFreeAll ∗ fileFree ∗ snapDirOwn }}`. After: `∀ cfg R
+   jm, DirFits DataDir → {{ … ∗ bootFs.dirFreshAt R (DataDir/member) jm }} … {{ ss, isSnapshotter ∗ backend.onFs (∃ J,
+   osSpineDur jm [snap] J) ∗ snapFreeAll ∗ fileFree ∗ snapDirOwn }}`: the member state's precondition (tie 3), and
+   the durable name `snap` (`TouchDirAll`'s claim on `snap` halved, as in tie 3). Proved (`bootstrapSnapshot.lean`).
+   `bootstrap`'s proof joins the two (`bootFs.spine_join`: `backend.onFs (∃ J, osSpineDur jd [member, snap] J)`); the
+   tail (`walPart`'s spine conjunct, `wal.bootOk`, `srvKeepRowP_row`) is not done yet.
+
 ## 4. Recommendation
 
 **Route (c): no Go change now.** P4 (`member_crash_boot`) is proved over today's program from `specG_distK` (fixed, at
