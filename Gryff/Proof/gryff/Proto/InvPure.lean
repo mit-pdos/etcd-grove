@@ -787,15 +787,15 @@ theorem store_update_pure {σ : w64} {stores : GMap Nat (w64 × PTag)} {tv : GMa
   have hx' := hx
   obtain ⟨x_ge0, _, _⟩ := hx'
   -- the frontiers
-  generalize hF : median3 a.2 b.2 c.2 = F at *
+  generalize hF : frontier 3 (tags3 a.2 b.2 c.2) = F at *
   obtain ⟨a', ha', haa⟩ := stores_insert_grow hk hlt 0 a ha (v' := v')
   obtain ⟨b', hb', hbb⟩ := stores_insert_grow hk hlt 1 b hb (v' := v')
   obtain ⟨c', hc', hcc⟩ := stores_insert_grow hk hlt 2 c hc (v' := v')
-  have hFF : tagLe F (median3 a'.2 b'.2 c'.2) := hF ▸ median3_mono haa hbb hcc
-  generalize hF' : median3 a'.2 b'.2 c'.2 = F' at hFF
+  have hFF : tagLe F (frontier 3 (tags3 a'.2 b'.2 c'.2)) := hF ▸ tags3_frontier_mono haa hbb hcc
+  generalize hF' : frontier 3 (tags3 a'.2 b'.2 c'.2) = F' at hFF
   have hF0 : tagLe tag0 F := by
     rw [← hF]
-    rcases median3_mem a.2 b.2 c.2 with e | e | e <;> rw [e]
+    rcases tags3_frontier_mem a.2 b.2 c.2 with e | e | e <;> rw [e]
     · exact x_ge0 _ _ (f_sv 0 a ha)
     · exact x_ge0 _ _ (f_sv 1 b hb)
     · exact x_ge0 _ _ (f_sv 2 c hc)
@@ -923,7 +923,7 @@ theorem store_update_pure {σ : w64} {stores : GMap Nat (w64 × PTag)} {tv : GMa
     · rw [GMap.lookup_insert_ne _ _ e] at h'; exact f_sv k' vt h'
   have hF'stored : ∃ vF, tv.lookup F' = some vF := by
     rw [← hF']
-    rcases median3_mem a'.2 b'.2 c'.2 with e | e | e <;> rw [e]
+    rcases tags3_frontier_mem a'.2 b'.2 c'.2 with e | e | e <;> rw [e]
     · exact ⟨_, hsv' 0 a' ha'⟩
     · exact ⟨_, hsv' 1 b' hb'⟩
     · exact ⟨_, hsv' 2 c' hc'⟩
@@ -983,8 +983,8 @@ theorem frontier_ge_of_two {stores : GMap Nat (w64 × PTag)} {a b c : w64 × PTa
     (ha : stores.lookup 0 = some a) (hb : stores.lookup 1 = some b)
     (hc : stores.lookup 2 = some c) {k1 k2 : Nat} (hk : k1 ≠ k2) (hk1 : k1 < 3) (hk2 : k2 < 3)
     {t : PTag} {x1 x2 : w64 × PTag} (h1 : stores.lookup k1 = some x1) (h2 : stores.lookup k2 = some x2)
-    (hx1 : tagLe t x1.2) (hx2 : tagLe t x2.2) : tagLe t (median3 a.2 b.2 c.2) := by
-  apply le_median3_of_two
+    (hx1 : tagLe t x1.2) (hx2 : tagLe t x2.2) : tagLe t (frontier 3 (tags3 a.2 b.2 c.2)) := by
+  apply le_tags3_frontier_of_two
   have g : ∀ k x, k < 3 → stores.lookup k = some x → tagLe t x.2 →
       (k = 0 ∧ tagLe t a.2) ∨ (k = 1 ∧ tagLe t b.2) ∨ (k = 2 ∧ tagLe t c.2) := by
     intro k x hk h hx
@@ -1028,7 +1028,7 @@ theorem invFacts_char {σ : w64} {stores : GMap Nat (w64 × PTag)} {tv : GMap PT
     (ha : stores.lookup 0 = some a) (hb : stores.lookup 1 = some b) (hc : stores.lookup 2 = some c)
     (h : invFactsCore σ stores tv lbs ops lin insts execS preds turns) :
     ∀ id m, ops.lookup id = some m →
-      ((∃ o, (id, o) ∈ lin) ↔ qualP ops (median3 a.2 b.2 c.2) m) := by
+      ((∃ o, (id, o) ∈ lin) ↔ qualP ops (frontier 3 (tags3 a.2 b.2 c.2)) m) := by
   obtain ⟨a', b', c', ha', hb', hc', -, -, -, -, f_lin, -⟩ := h
   rw [ha] at ha'; rw [hb] at hb'; rw [hc] at hc'
   cases ha'; cases hb'; cases hc'
@@ -1100,7 +1100,7 @@ theorem opDone_read_pure {σ : w64} {stores : GMap Nat (w64 × PTag)} {tv : GMap
   obtain ⟨a, b, c, ha, hb, hc, -, -, f_lbs, -, -, -, -, -, f_linops, f_nodup, f_ord, f_replay,
     f_hist, f_uniq, -⟩ := hI'
   have hchar := invFacts_char ha hb hc hI
-  generalize hF : median3 a.2 b.2 c.2 = F at hchar f_hist
+  generalize hF : frontier 3 (tags3 a.2 b.2 c.2) = F at hchar f_hist
   obtain ⟨x1, hx1, hle1⟩ := f_lbs k1 t hl1
   obtain ⟨x2, hx2, hle2⟩ := f_lbs k2 t hl2
   have htF : tagLe t F := hF ▸ frontier_ge_of_two ha hb hc hk hk1 hk2 hx1 hx2 hle1 hle2

@@ -6,8 +6,9 @@ The pure model of Gryff's register protocol (stage 1, one key), which Gryff's in
 
 * Tags (carstamps) `(ts, cid, rmwc)` as integers (the Go fields' signed values), ordered
   lexicographically as `gryffproto.Tag.Compare` does (`tagLt`).
-* The frontier of three replicas' stores: the median tag (`median3`): a tag is on a quorum (two of
-  three replicas hold it or a greater one) iff it is at most the median.
+* The frontier of `n` replicas' stores (`frontier`): the greatest tag a majority (`n/2+1`) of them
+  reach, the `(n/2+1)`-th largest; a tag is on a majority iff it is at most the frontier
+  (`TagOrder.le_frontier_iff`). A quorum is a predicate on `Fin n`, its size `qcard`.
 * Operations: a client operation is named by `(client id, request id)` (`OpId`); its input is a
   read, a write of `v`, or a compare-and-swap; a write's and an RMW's tag is unique to it
   (`producer`), a read is placed after the write or RMW of the tag it returns.
@@ -40,9 +41,29 @@ instance (a b : PTag) : Decidable (tagLe a b) := by unfold tagLe; infer_instance
 
 def tagMax (a b : PTag) : PTag := if tagLt a b then b else a
 
-/-- The median of three tags: the greatest tag that two of them reach. -/
-def median3 (a b c : PTag) : PTag :=
-  tagMax (if tagLt a b then a else b) (if tagLt (tagMax a b) c then tagMax a b else c)
+/-- The size of a quorum of `n` replicas, given as a predicate on their ids. -/
+def qcard (n : Nat) (p : Fin n → Prop) [DecidablePred p] : Nat :=
+  (List.finRange n).countP (fun i => decide (p i))
+
+/-- Replica `i` qualifies when a majority (`n/2+1`) of the `n` replicas reach its tag. -/
+def frontQual (n : Nat) (st : Fin n → PTag) (i : Fin n) : Prop :=
+  n / 2 + 1 ≤ qcard n (fun j => tagLe (st i) (st j))
+
+instance (n : Nat) (st : Fin n → PTag) : DecidablePred (frontQual n st) :=
+  fun _ => by unfold frontQual; infer_instance
+
+/-- The frontier of `n` replicas' tags: the greatest tag that a majority (`n/2+1`) of them reach,
+i.e. the `(n/2+1)`-th largest (`tag0` only when `n = 0`). -/
+def frontier (n : Nat) (st : Fin n → PTag) : PTag :=
+  match ((List.finRange n).filter (fun i => decide (frontQual n st i))).map st with
+  | [] => tag0
+  | x :: xs => xs.foldl tagMax x
+
+/-- Three tags as the tags of replicas `0, 1, 2`. -/
+def tags3 (a b c : PTag) : Fin 3 → PTag
+  | ⟨0, _⟩ => a
+  | ⟨1, _⟩ => b
+  | _ => c
 
 /-- An RMW's result tag from the tag it applies to (G1). -/
 def rmwTag (t : PTag) : PTag := (t.1, t.2.1, t.2.2 + 1)

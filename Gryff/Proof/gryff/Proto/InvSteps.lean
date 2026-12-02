@@ -75,7 +75,7 @@ theorem core_change {σ : w64} {stores : GMap Nat (w64 × PTag)} {tv : GMap PTag
     (hnl : ∀ o, (id, o) ∉ lin)
     (hnq : ∀ a b c : w64 × PTag, stores.lookup 0 = some a → stores.lookup 1 = some b →
       stores.lookup 2 = some c → ¬ ∃ t freg, m'.place = .placed (some t) freg ∧ tagLe freg t ∧
-      tagLe t (median3 a.2 b.2 c.2) ∧
+      tagLe t (frontier 3 (tags3 a.2 b.2 c.2)) ∧
       (rank m'.input = 0 ∨ t = tag0 ∨ ∃ id' m'' o', ops'.lookup id' = some m'' ∧
         rank m''.input = 0 ∧ m''.place.tag? = some t ∧ (id', o') ∈ lin))
     (huq : ∀ id2 m2 t, id2 ≠ id → ops.lookup id2 = some m2 → m'.place.tag? = some t →
@@ -353,7 +353,7 @@ theorem write_no_clash {σ : w64} {stores : GMap Nat (w64 × PTag)} {tv : GMap P
     {a b c : w64 × PTag} (ha : stores.lookup 0 = some a) (hb : stores.lookup 1 = some b)
     (hc : stores.lookup 2 = some c)
     {id : OpId} {m : OpMeta} (hm : ops.lookup id = some m) (hu : m.place = .unplaced)
-    {t : PTag} (hlt : tagLt (median3 a.2 b.2 c.2) t) (hcid : t.2.1 = id.1) (h0 : t.2.2 = 0) :
+    {t : PTag} (hlt : tagLt (frontier 3 (tags3 a.2 b.2 c.2)) t) (hcid : t.2.1 = id.1) (h0 : t.2.2 = 0) :
     ∀ id2 m2, id2 ≠ id → ops.lookup id2 = some m2 → rank m2.input = 0 →
       m2.place.tag? ≠ some t := by
   intro id2 m2 hne hm2 hr2 ht2
@@ -402,18 +402,18 @@ theorem recPlace_rec {σ : w64} {stores : GMap Nat (w64 × PTag)} {tv : GMap PTa
     (hc : stores.lookup 2 = some c)
     {id : OpId} {m : OpMeta} (hm : ops.lookup id = some m) (hu : m.place = .unplaced)
     (p : Option PTag) :
-    placeRec m.input id (median3 a.2 b.2 c.2) p (recPlace ops m.input id (median3 a.2 b.2 c.2) p) := by
+    placeRec m.input id (frontier 3 (tags3 a.2 b.2 c.2)) p (recPlace ops m.input id (frontier 3 (tags3 a.2 b.2 c.2)) p) := by
   unfold placeRec
   cases p with
   | none => left; rfl
   | some t =>
-    by_cases hc' : placeOk m.input id (median3 a.2 b.2 c.2) t ∧ (rank m.input = 0 → ∀ id2 m2,
+    by_cases hc' : placeOk m.input id (frontier 3 (tags3 a.2 b.2 c.2)) t ∧ (rank m.input = 0 → ∀ id2 m2,
         id2 ≠ id → ops.lookup id2 = some m2 → rank m2.input = 0 → m2.place.tag? ≠ some t)
     · left; unfold recPlace; simp only; rw [if_pos hc']
     · right
       refine ⟨by unfold recPlace; simp only; rw [if_neg hc'], fun t' ht' => ?_⟩
       cases ht'
-      by_cases hok : placeOk m.input id (median3 a.2 b.2 c.2) t
+      by_cases hok : placeOk m.input id (frontier 3 (tags3 a.2 b.2 c.2)) t
       · cases hi : m.input with
         | read => exact absurd ⟨hok, fun h0 => by rw [hi] at h0; cases h0⟩ hc'
         | write v =>
@@ -438,14 +438,14 @@ theorem op_place_nofire {σ : w64} {stores : GMap Nat (w64 × PTag)} {tv : GMap 
     {a b c : w64 × PTag} (ha : stores.lookup 0 = some a) (hb : stores.lookup 1 = some b)
     (hc : stores.lookup 2 = some c)
     {id : OpId} {n : OpInfo} (hm : ops.lookup id = some (joinMeta n .unplaced)) (p : Option PTag)
-    (hnf : ¬ placeFires ops n.input (recPlace ops n.input id (median3 a.2 b.2 c.2) p)
-      (median3 a.2 b.2 c.2)) :
+    (hnf : ¬ placeFires ops n.input (recPlace ops n.input id (frontier 3 (tags3 a.2 b.2 c.2)) p)
+      (frontier 3 (tags3 a.2 b.2 c.2))) :
     invFactsB σ stores tv lbs (ops.insert id (joinMeta n (.placed
-        (recPlace ops n.input id (median3 a.2 b.2 c.2) p) (median3 a.2 b.2 c.2)))) lin insts execS
+        (recPlace ops n.input id (frontier 3 (tags3 a.2 b.2 c.2)) p) (frontier 3 (tags3 a.2 b.2 c.2))))) lin insts execS
       preds turns ∧
     placeShapes (ops.insert id (joinMeta n (.placed
-        (recPlace ops n.input id (median3 a.2 b.2 c.2) p) (median3 a.2 b.2 c.2)))) := by
-  generalize hF : median3 a.2 b.2 c.2 = F at hnf
+        (recPlace ops n.input id (frontier 3 (tags3 a.2 b.2 c.2)) p) (frontier 3 (tags3 a.2 b.2 c.2))))) := by
+  generalize hF : frontier 3 (tags3 a.2 b.2 c.2) = F at hnf
   generalize hq : recPlace ops n.input id F p = q at hnf
   have hcore := h.1
   have hnl := unplaced_not_lin hcore hm rfl
@@ -529,18 +529,18 @@ theorem op_place_fire {σ : w64} {stores : GMap Nat (w64 × PTag)} {tv : GMap PT
     {a b c : w64 × PTag} (ha : stores.lookup 0 = some a) (hb : stores.lookup 1 = some b)
     (hc : stores.lookup 2 = some c)
     {id : OpId} {n : OpInfo} (hm : ops.lookup id = some (joinMeta n .unplaced)) (p : Option PTag)
-    (hfire : placeFires ops n.input (recPlace ops n.input id (median3 a.2 b.2 c.2) p)
-      (median3 a.2 b.2 c.2)) :
-    recPlace ops n.input id (median3 a.2 b.2 c.2) p = some (median3 a.2 b.2 c.2) ∧
+    (hfire : placeFires ops n.input (recPlace ops n.input id (frontier 3 (tags3 a.2 b.2 c.2)) p)
+      (frontier 3 (tags3 a.2 b.2 c.2))) :
+    recPlace ops n.input id (frontier 3 (tags3 a.2 b.2 c.2)) p = some (frontier 3 (tags3 a.2 b.2 c.2)) ∧
     invFactsB σ stores tv lbs (ops.insert id (joinMeta n (.placed
-        (some (median3 a.2 b.2 c.2)) (median3 a.2 b.2 c.2)))) (lin ++ [(id, .value σ)]) insts
+        (some (frontier 3 (tags3 a.2 b.2 c.2))) (frontier 3 (tags3 a.2 b.2 c.2))))) (lin ++ [(id, .value σ)]) insts
       execS preds turns ∧
     placeShapes (ops.insert id (joinMeta n (.placed
-        (some (median3 a.2 b.2 c.2)) (median3 a.2 b.2 c.2)))) := by
+        (some (frontier 3 (tags3 a.2 b.2 c.2))) (frontier 3 (tags3 a.2 b.2 c.2))))) := by
   obtain ⟨hi, t, hq, htF, hprod⟩ := hfire
   obtain ⟨-, hok, -⟩ := recPlace_some hq
   rw [hi] at hok
-  have htF' : t = median3 a.2 b.2 c.2 := tagLe_antisymm htF hok
+  have htF' : t = frontier 3 (tags3 a.2 b.2 c.2) := tagLe_antisymm htF hok
   subst htF'
   refine ⟨hq, ?_, ?_⟩
   rotate_left
@@ -549,7 +549,7 @@ theorem op_place_fire {σ : w64} {stores : GMap Nat (w64 × PTag)} {tv : GMap PT
     · rw [e, GMap.lookup_insert] at hm2; cases hm2
       refine ⟨fun v hv => ?_, fun o nn hv => ?_⟩ <;> simp [joinMeta, hi] at hv
     · rw [GMap.lookup_insert_ne _ _ (Ne.symm e)] at hm2; exact hsh id2 m2 t' hm2 ht'
-  generalize hF : median3 a.2 b.2 c.2 = F at *
+  generalize hF : frontier 3 (tags3 a.2 b.2 c.2) = F at *
   have hcore := h.1
   have hnl := unplaced_not_lin hcore hm rfl
   have hchar := invFacts_char ha hb hc hcore

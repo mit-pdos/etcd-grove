@@ -7,7 +7,7 @@ Unit L: the stores (each replica's register `(val, tag)`) and the frontier.
 * `overwrite_tag`: `HandleOverwrite` only raises the store, to at least the written tag.
 * `step_tag_mono` (`StoreSteps.lean`): **a step never lowers the store**.
 * `cut_tag_mono`, `front_mono`: along a run the stores and the frontier only grow.
-* `median3_le_of_two`: two tags at most `t` make the frontier at most `t` (used by L1).
+* `front_le_of_pair`: two stores at most `t` make the frontier at most `t` (used by L1).
 -/
 module
 
@@ -51,32 +51,12 @@ theorem cut_tag_mono {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l
 /-- **The frontier only grows** along a run. -/
 theorem front_mono {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c)
     {k k' : Nat} (hkk : k ≤ k') : tagLe (front l k) (front l k') :=
-  median3_mono (cut_tag_mono h 0 hkk) (cut_tag_mono h 1 hkk) (cut_tag_mono h 2 hkk)
+  frontier3_mono (cut_tag_mono h 0 hkk) (cut_tag_mono h 1 hkk) (cut_tag_mono h 2 hkk)
 
-theorem median3_le_of_two {a b c t : PTag}
-    (h : (tagLe a t ∧ tagLe b t) ∨ (tagLe a t ∧ tagLe c t) ∨ (tagLe b t ∧ tagLe c t)) :
-    tagLe (median3 a b c) t := by
-  rw [median3_eq]
-  rw [tagMax_le_iff]
-  rcases h with ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩
-  · exact ⟨tagLe_trans (tagMin_le_l a b) h1, tagLe_trans (tagMin_le_l _ _) (tagMax_le_iff.2 ⟨h1, h2⟩)⟩
-  · refine ⟨tagLe_trans (tagMin_le_l a b) h1, tagLe_trans (tagMin_le_r _ _) h2⟩
-  · refine ⟨tagLe_trans (tagMin_le_r a b) h1, tagLe_trans (tagMin_le_r _ _) h2⟩
-
-theorem median3_le_of_pair {l : List Label} {k : Nat} {t : PTag} {w1 w2 : Fin 3} (hne : w1 ≠ w2)
+/-- Two distinct stores at most `t` make the frontier at most `t`. -/
+theorem front_le_of_pair {l : List Label} {k : Nat} {t : PTag} {w1 w2 : Fin 3} (hne : w1 ≠ w2)
     (h1 : tagLe (cutSt l k w1).tag.toP t) (h2 : tagLe (cutSt l k w2).tag.toP t) :
-    tagLe (front l k) t := by
-  unfold front
-  apply median3_le_of_two
-  match w1, w2, hne, h1, h2 with
-  | 0, 0, hne, _, _ => exact absurd rfl hne
-  | 1, 1, hne, _, _ => exact absurd rfl hne
-  | 2, 2, hne, _, _ => exact absurd rfl hne
-  | 0, 1, _, h1, h2 => exact Or.inl ⟨h1, h2⟩
-  | 1, 0, _, h1, h2 => exact Or.inl ⟨h2, h1⟩
-  | 0, 2, _, h1, h2 => exact Or.inr (Or.inl ⟨h1, h2⟩)
-  | 2, 0, _, h1, h2 => exact Or.inr (Or.inl ⟨h2, h1⟩)
-  | 1, 2, _, h1, h2 => exact Or.inr (Or.inr ⟨h1, h2⟩)
-  | 2, 1, _, h1, h2 => exact Or.inr (Or.inr ⟨h2, h1⟩)
+    tagLe (front l k) t :=
+  frontier3_le_of_pair (st := fun r => (cutSt l k r).tag.toP) hne h1 h2
 
 end Perennial.gryff.pure
