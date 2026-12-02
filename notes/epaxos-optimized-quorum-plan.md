@@ -1254,7 +1254,7 @@ before `fastSafe`/`chosenSafe` (the Lemma 11 case uses Visibility of the post-st
 | A-lb | count, wait, acc, commit, promise (`hRecover`) | per phase above; counts by the stream model (one reply per sender, removed from `net` when counted) |
 | A-net | deliver, lose, every send | FIFO; Accept/Commit at `β` follow the Validates at `β` on each stream |
 
-### 11.5 Progress (h108, h109, h112, h114, h115, h116, h118, 2026-12-02; every file below builds, no `sorry`, no axiom)
+### 11.5 Progress (h108, h109, h112, h114, h115, h116, h117, h118, h119, 2026-12-02; every file below builds, no `sorry`, no axiom)
 
 Files in `EpaxosStar/Proof/github_com/imdea_software/swiftpaxos_epaxos/Model/Proof/`:
 
@@ -1279,6 +1279,8 @@ Files in `EpaxosStar/Proof/github_com/imdea_software/swiftpaxos_epaxos/Model/Pro
 | `Unique.lean` (h116) | **`InitInv`**: with `OwnInit S x c s d` ("`x.q` logged `preAccepted x x.q c s d _`"), every `preAccepted`/`validated` event, every PreAccept/Validate sent, every RecoverOK (sent or `selfReply`) at PREACCEPTED(_EQ) (as `(command, initSeq, initDeps)`) and every record at PREACCEPTED(_EQ) (`cmds = initCmds = some c`, `initDeps = some d`) carries an `OwnInit` triple (`IRec`/`IRep`/`IEv`/`IMsg`, parameterized by the predicate `P`, set to the final system's `OwnInit`); per block `IK P` (state predicate `IRecs P` and output facts, composing over `++` alone); `recoverFromQuorum`'s validated head of `rset Q` from `prepareReplies` (`RepInv`); `hPropose_pa` (its event is its replica's own at its initial ballot). **`initUnique_reachable`** (the `Inv` conjunct; uniqueness from `preAcceptOnce` at `x.q`), `ownInit_of` |
 | `Payload.lean` (h118) | **`PayInv`**: with `Pay S x c := c = noop ∨ ∃ s d, OwnInit S x c s d`, per record (`YR`) every `cmds = some c` is `Pay`, `stPREACCEPTED ≤ status → cmds ≠ none`, `initCmds ≠ none → cmds ≠ none`; per bookkeeping (`YL`) `lb.cmds` is `Pay`, `validating ∨ waiting → lb.cmds ≠ none`, `stPREACCEPTED ≤ lb.status → lb.cmds ≠ none ∧ r.cmds ≠ none`, every reply of `prepareReplies` at ≥ PREACCEPTED has a `Pay` command; every Accept/Commit sent, `accepted`/`committed` event and RecoverOK (sent or `selfReply`) at ≥ PREACCEPTED carries `Pay`; every instance a replica pre-accepted or validated (`KOf`) is held with `initCmds ≠ none` (`Hd`). Per block `YB Q K` (state `YSt Q K`, outputs `YO Q`), `YK Q K` for the blocks logging a pre-accept/validation (`K` extended by their instances, `PEv`; the others composed through Regs's `NR`); `hValidateOK`'s `waiting := true` by `modLb_at` (the bookkeeping computed). **`keepsPayload_reachable`** (the `Inv` conjunct), **`payload_reachable`** (A-payload as §11.2 states it), `pay_reachable` (its `Pay` form), `ownInit_unique` |
 | `InitRec.lean` (h118) | **`AInit`** (A-init): per record (`ARec E`, `E` the replica's events in the final system) `initDeps = some d ⇒ initCmds = some c` and a pre-accept or validation of `(c, initSeq, d)`; `isPreAccepted status ⇒` a pre-accept with reported value `valOf r` and initial `(initSeq, initDeps)`. Per block `AR E` (state only) for the blocks that do not write `init*`, `AK E` (`AO E os → AR E σ`: the block's events in `E`) for `hPreAccept`, `hPropose`, `hValidate`, `recoverFromQuorum`, `hPrepareReply`; `validateHere` at a PREACCEPTED(_EQ) record rewrites the same triple (`IRecs` of `Unique.lean` and `PUnique (OwnInit S')`, `S'` reachable). **`initRec_reachable`**, **`preAccRec_reachable`** |
+| `One.lean` (h117) | **A-one**: **`One.OneInv`** = `msg` (every Accept `(fr, to, a)` sent has `fr`'s `accepted a.x a.ballot ⟨a.command, a.seq, a.deps⟩` event), `src` (every `accepted x b v` of `p` is at a ballot `p` owns, or copies an Accept `(x, b, v)` sent), `st` (per replica `l`, `OSt (ownAccs S l) (S.rs l)`: `ownAccs` its acceptances at ballots it owns; `Fl` a flagged bookkeeping (`preparing ∨ validating ∨ waiting`) is at status NONE; `Uniq` one value per `(x, b)`; `Held` each own acceptance's instance has a bookkeeping at `lastTriedBallot ≥ b`, at `= b` with status ≥ ACCEPTED). Per block `OKBu U σ (σ', os)`: for every list `E` of earlier own acceptances, `OSt E σ → U → OSt (E ++ accs os) σ'`, and the Accepts of `os` are logged in `os` (the accumulator carries the step's earlier acceptances to its later blocks; no state relation needed); preconditions `Undec` (`recoveryAccept`, `endWait`: status < ACCEPTED, from `Fl` and the flag seen) and `NoneAt` (`recoverFromQuorum`, carried from `hPrepareReply`'s `preparing` through its `modLb`s, `ON`). `hAccept` apart: its event is at the sender's ballot (A-own) and the sender is another replica (`no_self_sends`), so not own. **`oneInv_reachable`**, **`acceptIssued_unique`** (`acceptIssued S x b v → acceptIssued S x b v' → v = v'`; axioms propext, Classical.choice, Quot.sound) |
+| `Rok.lean` (h119) | **A-rok 1-4** (RecoverOK soundness). **`RokInv`**: `st` (per record `RRec`: `vbal ≤ bal`; a bookkeeping at ACCEPTED or above only on a record at ACCEPTED or above; a PREACCEPTED(_EQ) record is backed by its replica's `preAccepted` event reporting its `seq`/`deps`), `dv` (an `accepted`/`committed` event of `p` at `w` ⇒ `p` holds the instance decided with `vbal ≥ w`), `rep` (a RecoverOK `m` of `p` (`RokBy`: sent by `p` or `p`'s `selfReply`): `p` still promised `≥ m.ballot`, its `vbal` reached `m.ballot` or is `m.vballot` with decidedness reported (`RepSt`); `m.acceptorId = p`, `m.ballot ≥ n`, and the four items `Rok1`-`Rok4`). Per handler `QKP E τ p` (`RSt` with the events `E` plus the outputs', `VRel`: `bal`, `vbal`, decidedness only rise, and `vbal` is kept with its decidedness or reaches the old promise; outputs: `LowOut` against the block's input (an acceptance/commit at `w ≥` the promise or at the decided `vbal`; a pre-accept only at an initial promise), `DvOut` at its final state, `NoRok`); `hPrepare`/`hRecover` apart (`QKQ`, `NewSt`), their replies' items from the pre-state: `stateRecorded` (1), `dv` (2), `evPA` + `RRec` + `IRec`/`initUnique` + `preAcceptOnce` (3, 4: `pa_eq`, `pa_triple`). `liveAt` threaded as in `Bal.lean`. **`rokInv_reachable`**, **`rok_reachable`** (items 1-4 for `recReply S m`, sender `m.acceptorId`), `rok1_reachable`..`rok4_reachable`. No A-one, no A-init needed (the record-level pre-accept fact is `RRec`'s third part). |
 
 **The proof pattern, for the next conjuncts** (`Ballots.lean` is the template): a system invariant
 `XInv` with (a) a per-replica part, (b) facts about every message sent and every event; a lemma
@@ -1330,6 +1332,23 @@ right-composition style of `Mono`/`LbKeep`, `KeepProv.seq/pre/of` for outputs); 
   `AK E p := AO E p.2 → AR E p.1` on the pair, so that a `split` of the handler's match moves both
   components together; composites take `hE.left`.
 
+- (h117) `tauto` and `by_contra` are Mathlib: not available here. For a Bool guard `hw : ¬(!lb.waiting) = true`, `revert hw; cases lb.waiting <;> simp`.
+- (h117) `by decide` on `stACCEPTED ≤ {lb with status := stCOMMITTED, ..}.status` fails ("expected type must not contain free variables"): use a closed lemma `acc_le_comm : stACCEPTED ≤ stCOMMITTED` and `(fun _ => by exact acc_le_comm)`.
+- (h117) `h.1 _ _ _ hr hlb hf` with `hf : lbFlag lb'` unifies the `_` with the new record `lb'` and then rejects `hlb : r.lb = some lb`: give the bookkeeping explicitly (`h.1 m.x r lb hr hlb hf`).
+- (h117) A term `OSt.updateConflicts (OSt.setInst_new …) _ _ _` against `startPhase1`'s state did not elaborate (placeholders); `apply OSt.updateConflicts; apply OSt.setInst_new … ` did.
+- (h117) Over an accumulator (`∀ E, OSt E σ → OSt (E ++ accs os) σ'`) the composition is `++` and `List.append_assoc`; a predicate depending on its list only through membership (`OSt.sub`) makes output reordering (`OKBu.chain`) free.
+- (h117) `lean-check` without `--fast` (lead's tip); the whole 1190-line file elaborates in ~5 s.
+- (h119) `etc/lean-check.py --fast` fails on `EpaxosStar/` ("Unknown option linter.unreachableTactic": the
+  part does not import the linter); check without `--fast` (seconds per file).
+- (h119) Names `RK`, `*_rk` exist already (`Reps.lean`): a new file's relation needs a fresh prefix (here `QK`).
+- (h119) A `refine` with named holes `⟨?v, ?l, ?p⟩` misfired (the hole names clashed with something in
+  scope; the error showed an unrelated hypothesis as the argument): use distinctive hole names
+  (`?pv1`). `have hk := …setInst_dec hr _ (by rfl) …` with a `_` record fails (the lesson of §11.5);
+  `refine Lemma (… setInst_dec hr _ ?hv … ) …` then `case hv => rfl` works.
+- (h119) `rcases hh : τ.inst x with _ | r0` (hRecover's `key`): pass `hh`, not `rfl`, for facts about
+  `τ.inst x` in the generalized goal.
+- (h117, h119) There is no `AuxDefs.lean` and no `Aux S`: §11.2's auxiliary conjuncts are stated, from §11.2's words, in the file that proves each (`acceptIssued_unique`, `rok_reachable`, `payload_reachable`, ...); `Results.lean` collects them.
+
 **What is left** (everything else of §11.4): the remaining `Inv` conjuncts and the auxiliary ones,
 in roughly this order, each with a file like `Ballots.lean`:
 1. ~~A-id, A-crt, A-named, A-evInst, `ownRowFresh`, `preAcceptOnce`~~ (done, `Names.lean`);
@@ -1368,8 +1387,8 @@ in roughly this order, each with a file like `Ballots.lean`:
    **Done (h114):** no self-sends (`Self.lean`) and the stream-order fact with its A-lb half
    (`Prep.lean`), and `prepareReplies` provenance (`Reps.lean`). **Done (h115):** A-rok 5 and VU
    (`Valid.lean`), then `stateRecorded` and A-commitEv (`Recorded.lean`). Item 2 is complete;
-3. ~~A-own~~ (done, `Own.lean`), A-one, A-ack, A-lb (the bookkeeping per phase,
-   with the stream-model counting of replies), A-rok 1-4 (~~A-rok 5~~ done, `Valid.lean`); ~~no
+3. ~~A-own~~ (done, `Own.lean`), ~~A-one~~ (done, `One.lean`, h117), A-ack, A-lb (the bookkeeping per phase,
+   with the stream-model counting of replies), ~~A-rok 1-4~~ (done, `Rok.lean`, h119; ~~A-rok 5~~ done, `Valid.lean`); ~~no
    self-sends and the stream order~~ (done, `Self.lean`, `Prep.lean`).
    **A-one, the design (h115, not started):** reduce every `acceptIssued x b v` to an *own*
    acceptance of `b`'s owner, then show the owner accepts at most once per `(x, b)`. Four facts, one
