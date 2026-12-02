@@ -654,13 +654,27 @@ they are; `WellFormed` at 3). `lake build Gryff` green at each commit.
 - **`H2c2`:** the `if e.R.N > 3` (committed-deps merge) and `e.R.N <= 3` gates of
   `handlePreAccept{OK,Reply}` by `nR_gt3_dec`/`nR_le3_dec` (`H2c2/Base`); `H2c/Helpers` takes
   `H2a/Reply`'s generic `sendPeer_some` instead of `H3/Pure`'s.
-- **Next:** the connection layer `N/{ConnDefs, WaitPeers, ConnSlots, Connect}` (`slots`/`tri` as
-  `[∗list] j ∈ finRange nR`; `slots_acc`/`tri_acc` as `Proto2/InvDefs.tracesAuth_acc`, by
-  `bigSepL_lookup_acc_impl`; `slices_split`/`slices_join` need a per-index existential gathered into a
-  list (`∃ ys, ⌜ys.length = n⌝ ∗ [∗list] i ↦ x ∈ l, Φ i x (ys.getD i d)`, by induction) and a
-  length-congruence of big seps; `WaitPeers`' `cnt` a `countP` over `finRange nR`, `cS ↦*
-  (finRange nR).map cs`), then `B/{Registry, NewReplica}`, `Server`/`Rpc`/`Client`/`Cfg`,
-  `Proto2P/Init`, `StartInit`/`Start` (`H3/*` keeps its transitional fixes for G1).
+- **The connection layer (same helper, later commits):** `N/ConnDefs`' `slots γ k S P cs` is
+  `[∗list] j ∈ finRange nR, if P j then slotOwn … else True`, `slots_acc` by
+  `bigSepL_lookup_acc_impl`; generic helpers there: `finRange_getElem?_val`, `finRange_acc` (one
+  element out, back with a predicate equal elsewhere), `bigSepL_congr_len` (two big seps over lists
+  of one length, equal element by element), `bigSepL_exists_getD` (a per-element existential gathered
+  into a list of witnesses). `N/ConnSlots`: `tri P` is `[∗list] j ∈ finRange nR, P j` (`tri_acc`,
+  `tri_sep`, `tri_merge`), `peers_tri` by `bigSepL_filter_ite`, `slices_split`/`slices_join` for any N
+  (`bigSepL_len_finRange`, `getD_map'`). `N/WaitPeers`: `cnt` a `countP` over `finRange nR`
+  (`countP_lt_of_missing`, `countP_above` by `nR_decide`, `cnt_full`, `cnt_upd`), `cS ↦* (finRange
+  nR).map cs` (`set_cs`). `Replica2/Specs.connectRes`: `nodes.length = nR`, the four peer slices
+  `List.replicate nR`. `B/NewReplica`: `crt_alloc` allocates the `nR` crt authorities (`ρ.crt` the
+  function `gs.getD · 0`).
+- **Left, all tied to the deployment's replica count** (so with item 4, "the deployment supplies n"):
+  `B/Registry` (`addrOf_mem`, `portAddr_lis_ok`: `k < 3` over the deployment's three
+  `replicaAddrs`), `B/NewReplica` (the registry's `nodes.length = 3`, `hN : nN = W64 3`, the
+  PreferredPeerOrder loop at 3), `Server/Deploy` (the master registry's `k < 3`, `predsSet_intro`),
+  `StartInit` (`stores0`, `lbs0`, `invFacts 3`, `preds0`/`claims0`/`cur0` over keys 0..2: these become
+  `List.range nR` folds, `Proto2P/Init`'s `preds0_lookup`/`cur0_lookup` then over `Fin nR`), `Start`
+  (`tracesAuth_three`, `idSlotRes` at `[0, 1, 2]`), `Server`/`Rpc`/`Client`/`Cfg`,
+  `Replica2/Results` (44 `Fin 3`, the per-replica linking). `H3/*` keeps its transitional fixes for
+  G1 (EPaxos*).
 
 **Step 3: the N > 3 branch, for n ∈ {4, 5} (5-10 helper-weeks, 3-8k new lines, uncertain). Widens
 `WellFormed` to `2 <= N <= 5`, the code's maximum.**
