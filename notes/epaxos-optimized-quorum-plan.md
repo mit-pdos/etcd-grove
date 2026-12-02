@@ -1636,7 +1636,7 @@ in roughly this order, each with a file like `Ballots.lean`:
    then `exact` it). Structure-valued invariants (`InitInv`) are not unfolded for `{ S with net := … }`:
    rebuild them, `⟨hI.st, hI.ev, hI.msg⟩`.
 5. `chosenSafe`, A-chosen, `agreement`, `ackSound`;
-6. ~~A-fastQ, `fastSeen`~~ (done, `FastQ.lean`, `FastSeen.lean`, h125), `fastSafe`, `waitingExcludesFast` (design above, needs A-lb past l. 57), ~~`validateFinds`~~ (done, `ValidateFinds.lean`, h126, with the `noop` law: finding above), `decidedOrigin` (fast case and `mergeAll_union` done, `Origin.lean`, h126), `validateFinds`, `decidedOrigin`;
+6. ~~A-fastQ, `fastSeen`~~ (done, `FastQ.lean`, `FastSeen.lean`, h125), `fastSafe`, `waitingExcludesFast` (design above, needs A-lb past l. 57), ~~`validateFinds`~~ (done, `ValidateFinds.lean`, h126, with the `noop` law: finding above), `decidedOrigin` (fast case and `mergeAll_union` done, `Origin.lean`, h126);
 7. ~~`preAcceptsCover`~~ (done, `Cover.lean`, h121), `visibility` (after item 6; `ua_cover`/`cover_new` ready) (needs `LawfulEpCmd` and a lemma that `updateAttributes` raises
    `deps[x.q]` to `≥ x.i` for a conflicting registration);
 8. `Results.lean`: `epaxosStar_model_safe` (Agreement, Visibility; `#print axioms`), and
