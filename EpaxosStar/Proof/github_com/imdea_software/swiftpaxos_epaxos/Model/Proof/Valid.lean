@@ -23,6 +23,7 @@ ballot, with its own reply at the head). Proved in the style of `Prep.lean`.
 module
 
 public import EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.Model.Proof.Reps
+public import EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.Model.Proof.Cause
 
 @[expose] public section
 
@@ -1027,51 +1028,6 @@ structure VInv (S : Sys C) : Prop where
   vm : ∀ l p a r, Msg.validate a ∈ S.net l p → (S.rs p).inst a.x = some r → r.bal = a.ballot →
     r.status < stACCEPTED
 
-theorem ownB_inj {i j : Nat} {b : Int} (hi : ownB i b) (hj : ownB j b) : i = j := by
-  unfold ownB at hi hj; rw [hi] at hj; exact_mod_cast hj
-
-section
-variable {S : Sys C} {i : Nat} {σ : RState C} {os : List (Out C)}
-
-theorem mem_apply_sent {fr to : Nat} {m : Msg C} :
-    (fr, to, m) ∈ (S.apply i σ os).sent ↔ (fr, to, m) ∈ S.sent ∨ (fr = i ∧ Out.send to m ∈ os) := by
-  simp only [Sys.apply_sent, List.mem_append, List.mem_filterMap]
-  constructor
-  · rintro (h | ⟨o, ho, h⟩)
-    · exact Or.inl h
-    · cases o <;> simp [Out.sendOf] at h
-      obtain ⟨rfl, rfl, rfl⟩ := h
-      exact Or.inr ⟨rfl, ho⟩
-  · rintro (h | ⟨rfl, ho⟩)
-    · exact Or.inl h
-    · exact Or.inr ⟨_, ho, rfl⟩
-
-theorem mem_apply_evs {p : Nat} {e : Ev C} :
-    (p, e) ∈ (S.apply i σ os).evs ↔ (p, e) ∈ S.evs ∨ (p = i ∧ Out.ev e ∈ os) := by
-  simp only [Sys.apply_evs, List.mem_append, List.mem_filterMap]
-  constructor
-  · rintro (h | ⟨o, ho, h⟩)
-    · exact Or.inl h
-    · cases o <;> simp [Out.evOf] at h
-      obtain ⟨rfl, rfl⟩ := h
-      exact Or.inr ⟨rfl, ho⟩
-  · rintro (h | ⟨rfl, ho⟩)
-    · exact Or.inl h
-    · exact Or.inr ⟨_, ho, rfl⟩
-
-theorem mem_apply_net {fr to : Nat} {m : Msg C} :
-    m ∈ (S.apply i σ os).net fr to → m ∈ S.net fr to ∨ (fr = i ∧ Out.send to m ∈ os) := by
-  simp only [Sys.apply_net, List.mem_append]
-  rintro (h | h)
-  · exact Or.inl h
-  · split at h
-    · exact Or.inr ⟨by assumption, mem_filterMap_sendTo h⟩
-    · cases h
-
-theorem apply_rs_eq (j : Nat) : (S.apply i σ os).rs j = if j = i then σ else S.rs j := by
-  simp [upd_apply]
-
-end
 
 theorem VInv.apply {S : Sys C} (hI : VInv S) (i : Nat) {W : InstId → InstRec C → Prop}
     (σ : RState C) (os : List (Out C)) (hDK : DK W (S.rs i) σ)
@@ -1173,14 +1129,9 @@ theorem accX_obal {m : Msg C} {y : InstId} {b : Int} (h : Msg.accX m = some (y, 
   cases m <;> simp_all [Msg.accX, Msg.obal]
 
 theorem net_drop_sub {S : Sys C} {fr to : Nat} {m : Msg C} {rest : List (Msg C)}
-    (hnet : S.net fr to = m :: rest) (a c : Nat) :
-    ({ S with net := upd S.net fr (upd (S.net fr) to rest) } : Sys C).net a c <+ S.net a c := by
-  by_cases ha : a = fr
-  · subst ha
-    by_cases hc : c = to
-    · subst hc; simp only [upd_same]; rw [hnet]; exact List.sublist_cons_self _ _
-    · simp [upd_other _ _ _ _ hc]
-  · simp [upd_other _ _ _ _ ha]
+    (hnet : Picked (S.net fr to) m rest) (a c : Nat) :
+    ({ S with net := upd S.net fr (upd (S.net fr) to rest) } : Sys C).net a c <+ S.net a c :=
+  hnet.net_sub a c
 
 theorem self_of {S : Sys C} (hB : BallotInv S) (hSf : SelfInv S) (hO : OwnInv S) {i l : Nat}
     {a : Accept C} (h : Msg.validate a ∈ S.net l i) : l ≠ i ∧ ownB l a.ballot :=
@@ -1205,8 +1156,10 @@ theorem post_bal {S0 : Sys C} {i : Nat} {σ : RState C} {os : List (Out C)}
 
 theorem vInv_deliver {S : Sys C} (hN : NamesInv S) (hB : BallotInv S) (hSf : SelfInv S)
     (hO : OwnInv S) (hBl : BalInv S) (hP : PrepInv S) (hR : RepInv S) (hI : VInv S)
+    (hKey : ∀ l p a m, Msg.validate a ∈ S.net l p → (l, p, m) ∈ S.sent →
+      Msg.accX m = some (a.x, a.ballot) → False)
     (fr to : Nat) (alive : Nat → Bool) (m : Msg C) (rest : List (Msg C))
-    (hnet : S.net fr to = m :: rest)
+    (hnet : Picked (S.net fr to) m rest)
     (hown : ∀ x r lb, (hMsg (S.rs to) alive m).1.inst x = some r → r.lb = some lb →
       ownB to lb.lastTriedBallot)
     (habal : AbalSt (hMsg (S.rs to) alive m).1) (hbal' : BalSt (hMsg (S.rs to) alive m).1) :
@@ -1218,7 +1171,7 @@ theorem vInv_deliver {S : Sys C} (hN : NamesInv S) (hB : BallotInv S) (hSf : Sel
   have hself : ∀ l a, Msg.validate a ∈
       ({ S with net := upd S.net fr (upd (S.net fr) to rest) } : Sys C).net l to →
       l ≠ to ∧ ownB l a.ballot := fun l a h => self_of hB hSf hO ((hsub l to).subset h)
-  have hmem : (fr, to, m) ∈ S.sent := hB.net fr to m (by rw [hnet]; exact List.mem_cons_self ..)
+  have hmem : (fr, to, m) ∈ S.sent := hB.net fr to m hnet.mem
   have hidto := hN.id to
   -- no preparing bookkeeping of the instance at the ballot of an Accept or Commit from `fr`
   have hH : ∀ (am : Accept C), Msg.obal m = some am.ballot → ∀ r lb, (S.rs to).inst am.x = some r →
@@ -1227,21 +1180,19 @@ theorem vInv_deliver {S : Sys C} (hN : NamesInv S) (hB : BallotInv S) (hSf : Sel
     have h1 := (hO.st to am.x r lb hr hl).1
     rw [hidto, heq] at h1
     exact (hSf.msg fr to _ hmem).1 (ownB_inj (hO.msg fr to _ am.ballot hmem hob) h1)
-  -- an Accept or Commit from `fr` at the head: no Validate at its ballot behind it
+  -- an Accept or Commit `(x, b)` from `fr`: no Validate `(x, b)` from `fr` is still in flight
   have hVm : ∀ (am : Accept C), Msg.accX m = some (am.x, am.ballot) → ∀ x (r : InstRec C) l a,
       x = am.x → r.bal = am.ballot → Msg.validate a ∈
         ({ S with net := upd S.net fr (upd (S.net fr) to rest) } : Sys C).net l to →
       a.x = x → r.bal = a.ballot → False := by
     intro am hacc x r l a hx hb hn hax hba
-    have hsn := hB.net l to _ ((hsub l to).subset hn)
+    have hn0 := (hsub l to).subset hn
+    have hsn := hB.net l to _ hn0
     have h1 := hO.msg l to _ a.ballot hsn rfl
     have h2 := hO.msg fr to _ am.ballot hmem (accX_obal hacc)
     have hl : l = fr := ownB_inj h1 (by rw [← hba, hb]; exact h2)
     subst hl
-    have hrest : Msg.validate a ∈ rest := by simpa using hn
-    refine hP.net l to ⟨m, .validate a, am.x, am.ballot, hacc, ?_, ?_⟩
-    · simp only [Msg.valX, Option.some.injEq, Prod.mk.injEq]; exact ⟨hax.trans hx, hba.symm.trans hb⟩
-    · rw [hnet]; exact List.Sublist.cons_cons _ (List.singleton_sublist.mpr hrest)
+    exact hKey l to a m hn0 hmem (by rw [hacc, hax, hx, ← hba, hb])
   cases m with
   | prepare pm =>
     have hk := hPrepare_dk (hBl.st to) pm
@@ -1335,6 +1286,8 @@ theorem vInv_deliver {S : Sys C} (hN : NamesInv S) (hB : BallotInv S) (hSf : Sel
 
 theorem vInv_step {S S' : Sys C} (hN : NamesInv S) (hB : BallotInv S) (hSf : SelfInv S)
     (hO : OwnInv S) (hBl : BalInv S) (hP : PrepInv S) (hR : RepInv S)
+    (hKey : ∀ l p a m, Msg.validate a ∈ S.net l p → (l, p, m) ∈ S.sent →
+      Msg.accX m = some (a.x, a.ballot) → False)
     (hN' : NamesInv S') (hO' : OwnInv S') (hSt' : StatusInv S') (hBl' : BalInv S')
     (hI : VInv S) (hs : Step S S') : VInv S' := by
   cases hs with
@@ -1343,7 +1296,7 @@ theorem vInv_step {S S' : Sys C} (hN : NamesInv S) (hB : BallotInv S) (hSf : Sel
       (fun o ho => ((hPropose_pk (S.rs i) alive props).2 o ho).2) (post_own hN' hO')
       (fun l a h => self_of hB hSf hO h) (post_abal hSt')
   | deliver fr to alive m rest _ hnet =>
-    exact vInv_deliver hN hB hSf hO hBl hP hR hI fr to alive m rest hnet (post_own hN' hO')
+    exact vInv_deliver hN hB hSf hO hBl hP hR hI hKey fr to alive m rest hnet (post_own hN' hO')
       (post_abal hSt') (post_bal hBl')
   | lose fr to m rest hnet =>
     exact hI.of_inst (fun _ => rfl) rfl rfl (fun a c _ h => (net_drop_sub hnet a c).subset h)
@@ -1379,7 +1332,7 @@ theorem vInv_reachable : ∀ S : Sys C, Reachable S → VInv S :=
   reachable_induction _ vInv_init (fun S S' hR hI hs =>
     vInv_step (namesInv_reachable S hR) (ballotInv_reachable S hR) (selfInv_reachable S hR)
       (ownInv_reachable S hR) (balInv_reachable S hR) (prepInv_reachable S hR)
-      (repInv_reachable S hR) (namesInv_reachable S' (hR.step hs))
+      (repInv_reachable S hR) (causeKey_reachable S hR) (namesInv_reachable S' (hR.step hs))
       (ownInv_reachable S' (hR.step hs)) (statusInv_reachable S' (hR.step hs))
       (balInv_reachable S' (hR.step hs)) hI hs)
 

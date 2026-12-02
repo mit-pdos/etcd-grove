@@ -1091,7 +1091,7 @@ theorem aokTok_step {S S' : Sys C} (hR : Reachable S) (hI : AokTok S) (hs : Step
   | deliver fr to alive m rest _ hnet =>
     by_cases hm : ∃ a, m = .accept a
     · obtain ⟨ma, rfl⟩ := hm
-      have hsent : (fr, to, Msg.accept ma) ∈ S.sent := hB.net fr to _ (by rw [hnet]; exact List.mem_cons_self ..)
+      have hsent : (fr, to, Msg.accept ma) ∈ S.sent := hB.net fr to _ hnet.mem
       have hlead : ma.leaderId = fr := (hSf.msg fr to _ hsent).2 _ rfl
       have hne : fr ≠ to := (hSf.msg fr to _ hsent).1
       obtain ⟨hna, haok⟩ := hAccept_outs' (S.rs to) ma
@@ -1123,7 +1123,7 @@ theorem aokTok_step {S S' : Sys C} (hR : Reachable S) (hI : AokTok S) (hs : Step
       by_cases hlp : l = fr ∧ p = to
       · obtain ⟨rfl, rfl⟩ := hlp
         simp only [upd_same, ↓reduceIte]
-        rw [hnet, List.countP_cons] at h2
+        rw [hnet.countP] at h2
         -- the new AcceptOK, if counted, is for `(ma.x, ≤ ma.ballot)`
         by_cases hc : ((hAccept (S.rs p) ma).2.filterMap (Out.sendTo l)).countP (isAOK x b) = 0
         · rw [hc]; split at h2 <;> omega
