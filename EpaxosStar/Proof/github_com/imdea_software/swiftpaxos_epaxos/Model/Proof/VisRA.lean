@@ -483,6 +483,483 @@ theorem checkWaiting_v {τ : RState C} (hS : VSt A l τ) (alive : Nat → Bool) 
     VB A l (checkWaiting τ alive) :=
   checkWaitingN_v alive _ hS
 
+theorem validateHere_v {τ : RState C} (hS : VSt A l τ) (x : InstId) (b : Int) (cmds : List C)
+    (seq : Int) (deps : List Int) (hu : ∀ r, τ.inst x = some r → r.status < stCOMMITTED) :
+    VSt A l (validateHere τ x b cmds seq deps).1 := by
+  unfold validateHere
+  dsimp only
+  refine (((hS.getOrDefault x).setInst_keep (Mono.getOrDefault_snd_eq τ x) _ (by rfl)
+    (fun hc => absurd hc ?_)).bumpCrt _ _).updateConflicts _ _ _
+  show ¬ stCOMMITTED ≤ (getOrDefault τ x).2.status
+  rcases getOrDefault_cases τ x with h | ⟨_, h⟩
+  · exact not_com_of_lt (hu _ h)
+  · rw [h]; exact not_com_of_lt none_lt_com
+
+theorem wK_v {σ : RState C} (h : VSt A l σ) (x : InstId) (k : Int) : VSt A l (wK σ x k) := by
+  unfold wK
+  split
+  · rename_i r hr
+    split
+    · exact h.setInst_same hr _ rfl rfl rfl rfl
+    · exact h
+  · exact h
+
+theorem VSt.modLb3 {σ : RState C} (h : VSt A l σ) {x : InstId} {r : InstRec C} {lb : LbRec C}
+    (hr : σ.inst x = some r) (hl : r.lb = some lb) (f g k : LbRec C → LbRec C)
+    (hk : VLb A l x (k (g (f lb)))) :
+    VSt A l (model.modLb (model.modLb (model.modLb σ x f) x g) x k) := by
+  have e1 := modLb_eq hr hl f
+  have hr1 : (model.modLb σ x f).inst x = some { r with lb := some (f lb) } := by rw [e1]; simp
+  have e2 := modLb_eq hr1 rfl g
+  have hr2 : (model.modLb (model.modLb σ x f) x g).inst x =
+      some { { r with lb := some (f lb) } with lb := some (g (f lb)) } := by rw [e2]; simp
+  rw [modLb_eq hr2 rfl k, e2, e1]
+  unfold RState.setInst
+  simp only [upd_upd_same]
+  exact h.setInst_lb hr hl _ rfl (fun _ => hk) rfl rfl rfl
+
+/-- The wait (l. 67-68): `waitingK`, `waitingRecoveries`, the Waitings, `checkWaiting`. -/
+theorem wait_tail_v {σ : RState C} (alive : Nat → Bool) (x : InstId) (k : Int)
+    (ws : List (Out C)) (L : List InstId) (hws : RAO A l ws) (h : VSt A l σ) :
+    VB A l ((checkWaiting { wK σ x k with waitingRecoveries := L } alive).1,
+      [.ev (.waitingSent x k)] ++ ws ++
+        (checkWaiting { wK σ x k with waitingRecoveries := L } alive).2) := by
+  intro hE
+  have hc := checkWaiting_v ((wK_v h x k).waitingRecoveries L) alive hE.right
+  exact ⟨hc.1, RAO.append (RAO.append (rao_ev (fun _ _ _ h => by cases h)) hws) hc.2⟩
+
+theorem hValidateOK_v {τ : RState C} (hS : VSt A l τ) (alive : Nat → Bool) (m : ValidateOK)
+    (hP : ∃ c s d, A m.acceptorId (.validated m.x m.ballot c s d m.inv)) :
+    VB A l (hValidateOK τ alive m) := by
+  unfold hValidateOK
+  dsimp only
+  have h0 := hS.bumpRecv m.ballot
+  rcases hr : recoveryLB (τ.bumpRecv m.ballot) m.x m.ballot with ⟨τ2, _ | lb⟩
+  · exact VB.nil (recoveryLB_v h0 hr)
+  · obtain ⟨he, r, hrr, hlb, hb, -, -, -⟩ := recoveryLB_some hr
+    subst he
+    dsimp only
+    split
+    · exact VB.nil h0
+    next hv =>
+    have hval : lb.validating = true := by simpa using hv
+    obtain ⟨u, f, w⟩ := (h0 m.x r hrr).1 lb hlb
+    obtain ⟨q1, nd, hβ, hvv⟩ := f (Or.inl hval)
+    split
+    · exact VB.nil h0
+    next hq =>
+    have hnc : m.acceptorId ∉ lb.validateOKs := by
+      intro hmem
+      apply hq
+      simp only [Bool.or_eq_true, Bool.not_eq_true']
+      exact Or.inr (List.elem_eq_true_of_mem hmem)
+    have hnd : (lb.validateOKs ++ [m.acceptorId]).Nodup :=
+      List.nodup_append.mpr ⟨nd, List.nodup_cons.mpr ⟨by simp, List.nodup_nil⟩,
+        fun a ha b hb hab => by
+          simp only [List.mem_singleton] at hb; subst hb; subst hab; exact hnc ha⟩
+    have hG1 : VLb A l m.x { lb with validateOKs := lb.validateOKs ++ [m.acceptorId], inv := m.inv.foldl addInvalidating lb.inv } := by
+      refine ⟨fun p hp => ?_, fun _ => ⟨q1, hnd, hβ, hvv⟩, fun hw => ?_⟩
+      · rcases List.mem_append.mp hp with hp | hp
+        · obtain ⟨c, s, d, inv, a, b⟩ := u p hp
+          exact ⟨c, s, d, inv, a, fun k hk => foldl_old _ (b k hk)⟩
+        · simp only [List.mem_singleton] at hp; subst hp
+          obtain ⟨c, s, d, a⟩ := hP
+          refine ⟨c, s, d, m.inv, ?_, fun k hk => foldl_new _ _ hk⟩
+          simp only; rw [hb]; exact a
+      · have := w hw; simp only [List.length_append]; omega
+    have hm := h0.modLb_at hrr hlb (fun _ => { lb with validateOKs := lb.validateOKs ++ [m.acceptorId], inv := m.inv.foldl addInvalidating lb.inv }) hG1
+    split
+    · exact VB.nil hm
+    next hlen =>
+    have hlen' : lb.qSize ≤ (lb.validateOKs ++ [m.acceptorId]).length := by
+      omega
+    have hm2 := hm.modLb_frame m.x (fun lb => { lb with validating := false })
+      (fun _ hv => hv.frame rfl rfl rfl rfl rfl rfl rfl (fun h => by cases h) id)
+    split
+    · next hinv =>
+      refine recoveryAccept_v hm2 alive m.x _ _ _ _ (fun _ r' lb' hr' hl' => ?_)
+      rw [modLb_modLb hrr hlb] at hr'
+      simp only [setInst_inst, upd_same, Option.some.injEq] at hr'
+      subst hr'
+      simp only [Option.some.injEq] at hl'
+      subst hl'
+      refine ⟨lb.validateOKs ++ [m.acceptorId], hnd, Nat.le_trans q1 hlen', hvv, fun p hp => ?_⟩
+      obtain ⟨c, s, d, inv, a, b⟩ := hG1.1 p hp
+      refine ⟨c, s, d, inv, a, fun k hk => ?_⟩
+      obtain ⟨k', hk', -⟩ := b k hk
+      simp only at hk' hinv
+      rw [hinv] at hk'; cases hk'
+    split
+    · exact recoveryAcceptNop_v hm2 alive m.x
+    refine wait_tail_v alive m.x _ _ _ (fun _ _ _ h => by simp at h) ?_
+    refine h0.modLb3 hrr hlb _ _ _ ⟨hG1.1, fun _ => ⟨q1, hnd, hβ, hvv⟩, fun _ => hlen'⟩
+
+/-- The Validate phase's core (l. 58). -/
+theorem rfq_tail_v {σa : RState C} (alive : Nat → Bool) (x : InstId) (b : Int) (cmd : List C)
+    (seq : Int) (deps : List Int) (sends : List (Out C)) (hs : RAO A l sends) (hid : σa.id = l)
+    (hu : ∀ r, σa.inst x = some r → r.status < stCOMMITTED)
+    (hS : A l (.validated x b cmd seq deps (invalidating σa x cmd deps)) → VSt A l σa) :
+    VB A l
+      ((hValidateOK (validateHere σa x b cmd seq deps).1 alive
+        (validateHere σa x b cmd seq deps).2.1).1,
+      (validateHere σa x b cmd seq deps).2.2 ++ sends ++
+        (hValidateOK (validateHere σa x b cmd seq deps).1 alive
+          (validateHere σa x b cmd seq deps).2.1).2) := by
+  intro hE
+  have hv : A l (.validated x b cmd seq deps (invalidating σa x cmd deps)) :=
+    hE _ (List.mem_append_left _ (List.mem_append_left _ (by unfold validateHere; simp)))
+  have h1 := validateHere_v (hS hv) x b cmd seq deps hu
+  have hown : (validateHere σa x b cmd seq deps).2.1 = ⟨l, x, b, invalidating σa x cmd deps⟩ := by
+    unfold validateHere; simp [getOrDefault_id, hid]
+  have h2 := hValidateOK_v h1 alive (validateHere σa x b cmd seq deps).2.1
+    (by rw [hown]; exact ⟨cmd, seq, deps, hv⟩) hE.right
+  refine ⟨h2.1, RAO.append (RAO.append ?_ hs) h2.2⟩
+  intro y b' v h
+  unfold validateHere at h
+  simp at h
+
+theorem recoverFromQuorum_v {τ : RState C} (hS : VSt A l τ) (hid : τ.id = l) {x : InstId}
+    (hpre : ∀ r lb, τ.inst x = some r → r.lb = some lb →
+      slowQuorum ≤ lb.qSize ∧ lb.lastTriedBallot ≠ (x.q : Int) ∧ lb.waiting = false ∧
+        r.status < stCOMMITTED)
+    (alive : Nat → Bool) : VB A l (recoverFromQuorum τ alive x) := by
+  unfold recoverFromQuorum
+  rcases hl : (τ.inst x).bind (·.lb) with _ | lb0
+  · exact VB.nil hS
+  obtain ⟨r, hr, hrl⟩ := bind_lb_some hl
+  obtain ⟨p1, p2, p3, p4⟩ := hpre r lb0 hr hrl
+  dsimp only
+  split
+  · exact recoveryCommit_v hS alive x _ _ _
+  split
+  · exact recoveryAccept_v hS alive x _ _ _ _ (fun h => by cases h)
+  split
+  · exact recoveryAcceptNop_v hS alive x
+  split
+  · exact recoveryAcceptNop_v hS alive x
+  split
+  · exact recoveryAcceptNop_v hS alive x
+  refine rfq_tail_v alive x _ _ _ _ _ (fun _ _ _ h => by simp at h)
+    (by rw [modLb_eq hr hrl]; simp [hid]) (fun r' hr' => ?_) (fun hv => ?_)
+  · rw [modLb_eq hr hrl] at hr'
+    simp only [setInst_inst, upd_same, Option.some.injEq] at hr'
+    subst hr'; exact p4
+  · exact hS.modLb_at hr hrl _ ⟨fun p hp => (by cases hp), fun _ => ⟨p1, List.nodup_nil, p2, _, hv⟩,
+      fun hw => (by simp only at hw; rw [p3] at hw; cases hw)⟩
+
+theorem hPrepareReply_v {τ : RState C} (hS : VSt A l τ) (hid : τ.id = l) (alive : Nat → Bool)
+    (m : PrepareReply C) : VB A l (hPrepareReply τ alive m) := by
+  unfold hPrepareReply
+  dsimp only
+  have h0 := hS.bumpRecv m.ballot
+  rcases hr : recoveryLB (τ.bumpRecv m.ballot) m.x m.ballot with ⟨τ2, _ | lb⟩
+  · exact VB.nil (recoveryLB_v h0 hr)
+  · obtain ⟨he, r, hrr, hlb, hb, hni, -, hst⟩ := recoveryLB_some hr
+    subst he
+    dsimp only
+    have hv0 := (h0 m.x r hrr).1 lb hlb
+    have happ : VLb A l m.x { lb with prepareReplies := lb.prepareReplies ++ [m] } :=
+      hv0.frame rfl rfl rfl rfl rfl rfl rfl id id
+    split
+    · exact VB.nil h0
+    split
+    · exact VB.nil h0
+    split
+    · exact checkWaiting_v (h0.modLb_at hrr hlb _ happ) alive
+    next hwf =>
+    split
+    · exact VB.nil (h0.modLb_at hrr hlb _ happ)
+    next hc =>
+    have hlen : slowQuorum ≤ (lb.prepareReplies ++ [m]).length := by
+      refine Nat.le_of_not_lt (fun h => hc ?_)
+      simp only [List.length_append, List.length_singleton] at h
+      simp [h]
+    have hwf' : lb.waiting = false := by simpa using hwf
+    have hβ : lb.lastTriedBallot ≠ (m.x.q : Int) := by
+      intro h
+      have : m.ballot ≠ (m.x.q : Int) := by simpa [isInitialBallot] using hni
+      exact this (hb ▸ h)
+    rw [modLb_modLb hrr hlb]
+    refine VB.seq ?rq (fun h => checkWaiting_v h alive)
+    apply recoverFromQuorum_v
+    case hS =>
+      refine h0.setInst_lb hrr hlb _ rfl (fun _ => ?_) rfl rfl rfl
+      refine ⟨hv0.1, fun hf => ?_, fun hw => ?_⟩
+      · obtain ⟨-, b, c, d⟩ := hv0.2.1 hf; exact ⟨hlen, b, c, d⟩
+      · simp only at hw; rw [hwf'] at hw; cases hw
+    case hid => simp [hid]
+    case hpre =>
+      intro r1 lb1 h1 h1l
+      simp only [setInst_inst, upd_same, Option.some.injEq] at h1
+      subst h1
+      simp only [Option.some.injEq] at h1l
+      subst h1l
+      exact ⟨hlen, hβ, hwf', hst⟩
+
+theorem hRecover_v {τ : RState C} (hS : VSt A l τ) (alive : Nat → Bool) (x : InstId) :
+    VB A l (hRecover τ alive x) := by
+  unfold hRecover
+  have key : ∀ (τ0 : RState C) (r0 : InstRec C) (stop : Bool), VSt A l τ0 →
+      τ0.inst x = some r0 →
+      VB A l (if stop = true then (τ0, ([] : List (Out C))) else
+        match nextBallot τ0 r0.bal 0 with
+        | none => (τ0, [])
+        | some b =>
+          (τ0.setInst x { r0 with bal := b, lb := some { (lbDefault : LbRec C) with
+              clientProposals := r0.lb.bind (·.clientProposals), lastTriedBallot := b,
+              prepareReplies := [recoverOK τ0 { r0 with bal := b } x], preparing := true } },
+            [Out.ev (.selfReply (recoverOK τ0 { r0 with bal := b } x))] ++
+              bcastPrepare τ0 alive x b)) := by
+    intro τ0 r0 stop h0 hr0
+    split
+    · exact VB.nil h0
+    · split
+      · exact VB.nil h0
+      · refine VB.mk (h0.setInst _ _ ⟨fun lb' h' => ?_, fun hc => (h0 x r0 hr0).2 hc⟩)
+          (RAO.append (rao_ev (fun _ _ _ h => by cases h)) (rao_sendAll _ _))
+        simp only [Option.some.injEq] at h'; subst h'
+        exact vlb_empty rfl rfl rfl
+  rcases hh : τ.inst x with _ | r0
+  · exact key _ newInstanceDefault false
+      (hS.setInst _ _ ⟨fun lb h' => by simp [newInstanceDefault] at h',
+        fun hc => absurd hc (not_com_of_lt none_lt_com)⟩) (by simp)
+  · exact key _ _ _ hS hh
+
+theorem startPhase1_v {σ : RState C} (h : VSt A l σ) (alive : Nat → Bool) (cmds : List C)
+    (x : InstId) (props : List (Proposal C)) : VB A l (startPhase1 σ alive cmds x props) := by
+  unfold startPhase1
+  dsimp only
+  exact VB.mk ((h.setInst _ _ ⟨fun lb' h' => (by
+    simp only [Option.some.injEq] at h'; subst h'; exact vlb_empty rfl rfl rfl),
+    fun hc => absurd hc (by exact not_com_of_lt pa_lt_com)⟩).updateConflicts _ _ _)
+    (RAO.append (rao_ev (fun _ _ _ h => by cases h)) (rao_sendAll _ _))
+
+theorem hPropose_v {τ : RState C} (hS : VSt A l τ) (alive : Nat → Bool)
+    (props : List (Proposal C)) : VB A l (hPropose τ alive props) := by
+  unfold hPropose
+  split
+  · exact VB.nil hS
+  · exact startPhase1_v (hS.crtSet _) alive _ _ _
+
+theorem hPreAcceptReply_v {τ : RState C} (hS : VSt A l τ) (alive : Nat → Bool)
+    (m : PreAcceptReply) : VB A l (hPreAcceptReply τ alive m) := by
+  unfold hPreAcceptReply
+  split
+  · exact VB.nil hS
+  · rename_i r hr
+    split
+    · exact VB.nil hS
+    · rename_i lb hlb
+      have h0 := hS.bumpRecv m.ballot
+      dsimp only
+      split
+      · exact VB.nil h0
+      next hcom =>
+      split
+      · exact VB.nil h0
+      next hg2 =>
+      have hβ : lb.lastTriedBallot = (m.x.q : Int) := by simpa [isInitialBallot] using hg2
+      obtain ⟨u0, f0, -⟩ := (hS m.x r hr).1 lb hlb
+      have hoff : lb.validating = false ∧ lb.waiting = false := by
+        refine ⟨?_, ?_⟩
+        · cases hv : lb.validating
+          · rfl
+          · exact absurd hβ (f0 (Or.inl hv)).2.2.1
+        · cases hw : lb.waiting
+          · rfl
+          · exact absurd hβ (f0 (Or.inr hw)).2.2.1
+      have hvl : ∀ lb' : LbRec C, lb'.validateOKs = lb.validateOKs → lb'.inv = lb.inv →
+          lb'.lastTriedBallot = lb.lastTriedBallot → lb'.validating = lb.validating →
+          lb'.waiting = lb.waiting → VLb A l m.x lb' := by
+        intro lb' a b c d e
+        exact (show VLb A l m.x lb from ⟨u0, f0, fun h => by rw [hoff.2] at h; cases h⟩).off a b c
+          (by rw [d]; exact hoff.1) (by rw [e]; exact hoff.2)
+      split
+      · exact VB.nil h0
+      split
+      · exact VB.nil h0
+      split
+      · exact VB.nil h0
+      split
+      · refine VB.seq (VB.seq (VB.seq (fun hE => ⟨h0.setInst m.x _ ⟨fun lb' h' => ?pafoff,
+          fun _ => by exact hE _ (List.mem_cons_self ..)⟩, ?pawo⟩)
+          (fun h => committedHere_v h m.x)) (fun h => checkWaiting_v h alive))
+          (fun h => VB.mk h (rao_sendAll _ _))
+        case pafoff =>
+          simp only [Option.some.injEq] at h'; subst h'; exact hvl _ rfl rfl rfl rfl rfl
+        case pawo => intro _ _ _ hw; simp at hw
+      split
+      · exact VB.mk (h0.setInst _ _ ⟨fun lb' h' => (by
+          simp only [Option.some.injEq] at h'; subst h'; exact hvl _ rfl rfl rfl rfl rfl),
+          fun hc => absurd hc (by exact not_com_of_lt acc_lt_com)⟩)
+          (RAO.append (rao_ev (fun _ _ _ h => by cases h)) (rao_sendAll _ _))
+      · exact VB.nil (h0.setInst _ _ ⟨fun lb' h' => (by
+          simp only [Option.some.injEq] at h'; subst h'; exact hvl _ rfl rfl rfl rfl rfl),
+          fun hc => (hS m.x r hr).2 hc⟩)
+
+theorem hAcceptReply_v {τ : RState C} (hS : VSt A l τ) (alive : Nat → Bool)
+    (m : AcceptReply) : VB A l (hAcceptReply τ alive m) := by
+  unfold hAcceptReply
+  split
+  · exact VB.nil hS
+  · rename_i r hr
+    split
+    · exact VB.nil hS
+    · rename_i lb hlb
+      have h0 := hS.bumpRecv m.ballot
+      have hv0 := (hS m.x r hr).1 lb hlb
+      dsimp only
+      split
+      · exact VB.nil h0
+      split
+      · exact VB.nil h0
+      split
+      · exact VB.nil h0
+      split
+      · refine VB.seq (VB.seq (VB.seq (fun hE => ⟨h0.setInst m.x _ ⟨fun lb' h' => ?arfoff,
+          fun _ => by exact hE _ (List.mem_singleton_self _)⟩, rao_ev (fun _ _ _ h => by cases h)⟩)
+          (fun h => committedHere_v h m.x)) (fun h => VB.mk h (rao_sendAll _ _)))
+          (fun h => checkWaiting_v h alive)
+        case arfoff =>
+          simp only [Option.some.injEq] at h'; subst h'
+          exact hv0.frame rfl rfl rfl rfl rfl rfl rfl id id
+      · exact VB.nil (h0.setInst _ _ ⟨fun lb' h' => (by
+          simp only [Option.some.injEq] at h'; subst h'
+          exact hv0.frame rfl rfl rfl rfl rfl rfl rfl id id), fun hc => (hS m.x r hr).2 hc⟩)
+
+theorem hMsg_v {τ : RState C} (hS : VSt A l τ) (hid : τ.id = l) (alive : Nat → Bool) (m : Msg C)
+    (hP : ∀ vm, m = .validateOK vm → ∃ c s d, A vm.acceptorId (.validated vm.x vm.ballot c s d vm.inv))
+    (hu : ∀ am, m = .validate am → ∀ r, τ.inst am.x = some r → r.bal = am.ballot →
+      r.status < stACCEPTED) : VB A l (hMsg τ alive m) := by
+  cases m with
+  | prepareReply p => exact hPrepareReply_v hS hid alive p
+  | preAcceptReply a => exact hPreAcceptReply_v hS alive a
+  | acceptReply a => exact hAcceptReply_v hS alive a
+  | validateOK a => exact hValidateOK_v hS alive a (hP a rfl)
+  | prepare m =>
+    unfold hMsg hPrepare; dsimp only; split
+    · exact VB.nil (hS.bumpRecv _ |>.getOrDefault _)
+    · refine VB.mk ((hS.bumpRecv _ |>.getOrDefault _).setInst_same (Mono.getOrDefault_snd_eq _ _)
+        _ rfl rfl rfl rfl) ?_
+      intro _ _ _ h; simp at h
+  | preAccept m =>
+    unfold hMsg hPreAccept; dsimp only; split
+    · exact VB.nil ((hS.bumpRecv _ |>.bumpCrt _ _).getOrDefault _)
+    · refine VB.mk ((((hS.bumpRecv _ |>.bumpCrt _ _).getOrDefault _).setInst_keep
+        (Mono.getOrDefault_snd_eq _ _) _ (by rfl) (fun hc => absurd hc ?_)).updateConflicts _ _ _) ?_
+      · simp only; split
+        · exact not_com_of_lt paeq_lt_com
+        · exact not_com_of_lt pa_lt_com
+      · intro _ _ _ h; simp at h
+  | accept m =>
+    unfold hMsg hAccept; dsimp only; split
+    · exact VB.nil ((hS.bumpRecv _ |>.bumpCrt _ _).getOrDefault _)
+    · split
+      · refine VB.mk ((hS.bumpRecv _ |>.bumpCrt _ _).getOrDefault _) ?_
+        intro _ _ _ h; simp at h
+      · refine VB.mk (((hS.bumpRecv _ |>.bumpCrt _ _).getOrDefault _ |>.setInst_keep
+          (Mono.getOrDefault_snd_eq _ _) _ (by rfl)
+          (fun hc => absurd hc (by exact not_com_of_lt acc_lt_com))).updateConflicts _ _ _) ?_
+        intro _ _ _ h; simp at h
+  | commit m =>
+    unfold hMsg hCommit; dsimp only; split
+    · exact VB.nil ((hS.bumpCrt _ _ |>.bumpRecv _).getOrDefault _)
+    · split
+      · exact VB.nil ((hS.bumpCrt _ _ |>.bumpRecv _).getOrDefault _)
+      · refine VB.seq (VB.seq (fun hE => ⟨(((hS.bumpCrt _ _ |>.bumpRecv _).getOrDefault _
+          |>.setInst_keep (Mono.getOrDefault_snd_eq _ _) _ (by rfl)
+            (fun _ => by exact hE _ (List.mem_singleton_self _))).updateConflicts _ _ _),
+            rao_ev (fun _ _ _ h => by cases h)⟩) (fun h => committedHere_v h _))
+          (fun h => checkWaiting_v h alive)
+  | validate m =>
+    unfold hMsg hValidate; dsimp only; split
+    · exact VB.nil (hS.bumpRecv _ |>.getOrDefault _)
+    · next hb =>
+      refine VB.mk (validateHere_v (hS.bumpRecv _ |>.getOrDefault _) m.x m.ballot m.command m.seq
+        m.deps (fun r hr => ?_)) ?_
+      · rw [Mono.getOrDefault_snd_eq] at hr
+        cases hr
+        rcases getOrDefault_cases (τ.bumpRecv m.ballot) m.x with h | ⟨_, h⟩
+        · simp only [bumpRecv_inst] at h
+          exact Nat.lt_trans (hu m rfl _ h (by simpa using hb)) acc_lt_com
+        · rw [h]; exact none_lt_com
+      · intro _ _ _ h; unfold validateHere at h; simp at h
+  | waiting m =>
+    unfold hMsg hWaiting; dsimp only; split
+    · exact VB.nil hS
+    · refine checkWaiting_v ?_ alive
+      split
+      · exact (hS.getOrDefault _).setInst_same (Mono.getOrDefault_snd_eq _ _) _ rfl rfl rfl rfl
+      · exact hS.getOrDefault _
+
+/-! ## The system invariant -/
+
+/-- **RA** with its state part: every replica's records are `VRec` (over the history's events), and
+every `recAccept` is backed. -/
+def RAInv (S : Sys C) : Prop :=
+  (∀ l, VSt (fun p e => (p, e) ∈ S.evs) l (S.rs l)) ∧
+    ∀ l x b v, (l, Ev.recAccept x b v) ∈ S.evs → RAF (fun p e => (p, e) ∈ S.evs) l x b v
+
+theorem RAInv.apply {S S1 : Sys C} (hI : RAInv S) (hevs : S1.evs = S.evs) (hrs : S1.rs = S.rs)
+    (i : Nat) (σ : RState C) (os : List (Out C))
+    (hk : VSt (fun p e => (p, e) ∈ (S1.apply i σ os).evs) i (S.rs i) →
+      VB (fun p e => (p, e) ∈ (S1.apply i σ os).evs) i (σ, os)) :
+    RAInv (S1.apply i σ os) := by
+  have hEm : ∀ p e, (p, e) ∈ S.evs → (p, e) ∈ (S1.apply i σ os).evs :=
+    fun p e h => mem_apply_evs.mpr (Or.inl (by rw [hevs]; exact h))
+  have hEO : EO (fun e => (i, e) ∈ (S1.apply i σ os).evs) os :=
+    fun e h => mem_apply_evs.mpr (Or.inr ⟨rfl, h⟩)
+  obtain ⟨hst, hwo⟩ := hk ((hI.1 i).mono hEm) hEO
+  refine ⟨fun l => ?_, fun p x b v h => ?_⟩
+  · simp only [Sys.apply_rs, upd_apply]
+    split
+    · rename_i hli; subst hli; exact hst
+    · rw [hrs]; exact (hI.1 l).mono hEm
+  · rcases mem_apply_evs.mp h with h | ⟨rfl, ho⟩
+    · rw [hevs] at h; exact (hI.2 p x b v h).mono hEm
+    · exact hwo x b v ho
+
+theorem raInv_step {S S' : Sys C} (hR : Reachable S) (hI : RAInv S) (hs : Step S S') :
+    RAInv S' := by
+  have hid := (namesInv_reachable S hR).id
+  have hVP := vpInv_reachable S hR
+  have hV := vInv_reachable S hR
+  cases hs with
+  | propose i alive props _ _ =>
+    exact hI.apply rfl rfl i _ _ (fun h => hPropose_v h alive props)
+  | deliver fr to alive m rest hto hnet =>
+    have hmem : (fr, to, m) ∈ S.sent :=
+      (ballotInv_reachable S hR).net fr to m (by rw [hnet]; exact List.mem_cons_self ..)
+    refine RAInv.apply (S1 := { S with net := upd S.net fr (upd (S.net fr) to rest) }) hI rfl rfl
+      to _ _ (fun h => hMsg_v h (hid to) alive m (fun vm hvm => ?_) (fun am ham r hr hb => ?_))
+    · subst hvm
+      obtain ⟨c, s, d, h⟩ := hVP fr to vm hmem
+      exact ⟨c, s, d, mem_apply_evs.mpr (Or.inl h)⟩
+    · subst ham
+      exact hV.vm fr to am r (by rw [hnet]; exact List.mem_cons_self ..) hr hb
+  | lose fr to m rest _ => exact hI
+  | recover i alive x _ _ _ =>
+    exact hI.apply rfl rfl i _ _ (fun h => hRecover_v h alive x)
+  | beLeader i _ =>
+    refine ⟨fun l => ?_, hI.2⟩
+    by_cases h : l = i
+    · subst h; simp only [upd_same]; exact (hI.1 l).of_inst rfl
+    · simp only [upd_other _ _ _ _ h]; exact hI.1 l
+
+theorem raInv_init (t : Bool) : RAInv (Sys.init (C := C) t) :=
+  ⟨fun l x r h => by simp [Sys.init, RState.init] at h, fun p x b v h => by simp [Sys.init] at h⟩
+
+theorem raInv_reachable : ∀ S : Sys C, Reachable S → RAInv S :=
+  reachable_induction _ raInv_init (fun _ _ hR hI hs => raInv_step hR hI hs)
+
 end VisRA
+
+open VisRA in
+/-- **RA**: a `recAccept x b v` event of `l` stands on a duplicate-free list `V` of at least `n - f`
+replicas, each of which validated `x` at `b` reporting an `inv` every instance of which `l` logged
+committed with a Nop or with `x` in its deps; and `l` validated `x` at `b` with `v`. -/
+theorem recAccept_reachable (S : Sys C) (hR : Reachable S) {l : Nat} {x : InstId} {b : Int}
+    {v : Val C} (h : evAt S l (.recAccept x b v)) : RAF (fun p e => evAt S p e) l x b v :=
+  (raInv_reachable S hR).2 l x b v h
 
 end Perennial.github_com.imdea_software.swiftpaxos_epaxos.model
