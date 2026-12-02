@@ -566,7 +566,8 @@ arm at the data directory's state `ds` with its keep-dependent rows in the slot 
   token (`nodeVacantA`), the slot at the key `srvKeyF ρ` and half of its phase at `.first false false false`
   (whose content is raft's state at `RaftState.init` with the vacancy's crash token, the WAL area's keep and the
   snapshot map's authority);
-- crash: before, the image without the slot's rows (`srvCrashImageRest`), the slot at a restart key
+- crash: before, the image without the slot's rows (`srvCrashImageRest`), raft's vacancy without its crash token
+  (`nodeVacantA`, P4-6: the image's `nodeVacant` armed, as the fresh arm's), the slot at a restart key
   `srvKeyR ρo γm D` and the image's raft state `S`, and half of its phase at `.restart false false` (whose content
   is what the image gives directly: raft's state `S` with the vacancy's crash token and the snapshot directory's
   keep; P4-5/P4-6: raft's crash-aware durability, the WAL area's keep, the spine and the backend's keep move in
@@ -592,7 +593,7 @@ abbrev NewServer.crashAware_dist.law [π : Net.NetProtoGS] (ds : DataDir) (on cm
       on = false → cmp = false → NewServer.specArmC_distK (GF := GF) (hG := hG) ρo S σ i A D mb M
         (fun cfg γ id => iprop(∃ (γm γd : GName),
           ⌜kr = srvKeyR ρo γm D ∧ γ.snapLoc id = some γd⌝ ∗
-          srvCrashImageRest γ ρo id cfg.DataDir' S σ i A D mb M γm ∗
+          srvCrashImageRest γ ρo id cfg.DataDir' S σ i A D mb M γm ∗ (∃ x, nodeVacantA γ.cl id x) ∗
           srvKeepInv (lctx := hG.goose_localGS.goose_go_local_context) γ id cfg.DataDir' γd S Kb Kbc kr γph γt L ∗ srvKeepPh γph (1 : Qp).half (.restart false false)))
         (fun cfg γ id γrn => iprop(srvKeepPh γph (1 : Qp).half (.restart true true) ∗ srvKeepRowF γ id cfg.DataDir' γrn))
         (fun _ _ _ => iprop(∃ ph, srvKeepPh γph (1 : Qp).half ph))

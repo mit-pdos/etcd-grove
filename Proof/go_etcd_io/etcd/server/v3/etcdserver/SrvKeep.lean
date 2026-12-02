@@ -164,16 +164,6 @@ def srvKNOk (γ : SrvRaft) (id : w64) (dd : GoString) (k : SrvKN GF) : Prop :=
     config.snapDirOf dd = joinPath dd [go!"member", go!"snap"] ∧
     ∀ i, PathFits (snap.snapDBPath (config.snapDirOf dd) i)
 
-/-- **A restart's witness before `newRaftNode`** (P4-6): the run's names agree with member `id`'s raft names `γ` up
-to the request registry, and its snapshot directory's names are the member's (all `srvKeepAt`'s `.restart false _`
-phase needs: the image gives no WAL or backend names). -/
-def srvKNSnapOk (γ : SrvRaft) (id : w64) (k : SrvKN GF) : Prop :=
-  (∃ r : GName, k.γ = { γ with reg := r }) ∧ k.γ.snapLoc id = some k.γd
-
-theorem srvKNOk.snapOk {γ : SrvRaft} {id : w64} {dd : GoString} {k : SrvKN GF} (h : srvKNOk γ id dd k) :
-    srvKNSnapOk γ id k :=
-  ⟨h.1, h.2.2.2.1⟩
-
 /-! ## The keep slot (§9, as revised by Revision 1, §R1.3) -/
 
 /-- The keep slot's phase: a first generation's (`node`: raft's state moved into `rnDurInvK`; `snap`: the
@@ -216,6 +206,15 @@ so the boot cannot fix them; the callee picks them when it moves `node`.) -/
 def srvKeyR (ρo : ReqNames) (γm : GName) (D : backend.Data) : SrvKeepKey GF :=
   fun ph k => k.ρo = ρo ∧ k.γm = γm ∧ (∀ n, ph = .restart n false → k.Dn = D)
 
+/-- **The key at a phase, by the names a restart's image gives** (P4-6): the key holds of every witness whose
+writer is `ρo`, removal counter `γm` and backend data `Dn` (`srvKeepAt`'s `.restart false _`, which has no witness). -/
+def srvKeyAt (kr : SrvKeepKey GF) (ph : SrvKeepPh) (ρo : ReqNames) (γm : GName) (Dn : backend.Data) : Prop :=
+  ∀ k : SrvKN GF, k.ρo = ρo → k.γm = γm → k.Dn = Dn → kr ph k
+
+theorem srvKeyR_at (ρo : ReqNames) (γm : GName) (D : backend.Data) (ph : SrvKeepPh) :
+    srvKeyAt (GF := GF) (srvKeyR ρo γm D) ph ρo γm D :=
+  fun _ h1 h2 h3 => ⟨h1, h2, fun _ _ => h3⟩
+
 /-- What the slot holds at phase `ph`, for member `id` of raft names `γ` with data directory `dd`, over the backend's
 open and closed keeps `Kb`/`Kbc` (T10's: fixed definitions in the specs, never binders) and the key `kr`; `Sr` is
 a restart's raft state (the image's), which a restart's slot holds until `newRaftNode` moves it (P4-5). -/
@@ -239,12 +238,16 @@ def srvKeepAt (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName) (Sr : Raft
       srvSnapKeepK k dd ∗
       osSpineDur k.jd [go!"member", go!"snap"] k.J ∗ (if o then Kb k else Kbc k))
   -- (P4-5, P4-6: decided by etcd-grove-03) before `newRaftNode`, only what the image gives directly: raft's state
-  -- `Sr` with the vacancy's crash token and the snapshot directory's keep, at a witness whose snapshot names are
-  -- the member's (`srvKNSnapOk`). No WAL area keep (the image's WAL files are `NewServer`'s: `walFilesC` holds no
-  -- `walInv`), no backend keep or spine (the image has neither `Kbc k` nor the geometry `srvKNOk` names): those
-  -- come in with raft's, at `.restart true _`; a crash before then restarts from the image (B4).
-  | .restart false o => iprop(∃ k : SrvKN GF, ⌜srvKNSnapOk γ id k ∧ kr (.restart false o) k⌝ ∗
-      raftState γ.cl id Sr ∗ (∃ x, nodeCrashTok γ.cl id x) ∗ srvSnapKeepK k dd)
+  -- `Sr` with the vacancy's crash token and the snapshot directory's keep, at the member's snapshot names `γd'` and
+  -- a removal counter `γm` that the key holds of (`srvKeyAt`: every witness with the writer `ρo`, the counter `γm`
+  -- and the backend data `Dn`; no witness `SrvKN` here, which would name a WAL handle the image does not have).
+  -- No WAL area keep (the image's WAL files are `NewServer`'s: `walFilesC` holds no `walInv`), no backend keep or
+  -- spine (the image has neither `Kbc k` nor the geometry `srvKNOk` names): those come in with raft's, at
+  -- `.restart true _`; a crash before then restarts from the image (B4).
+  | .restart false o => iprop(∃ (ρo : ReqNames) (γm γd' : GName) (Dn : backend.Data),
+      ⌜γ.snapLoc id = some γd' ∧ srvKeyAt kr (.restart false o) ρo γm Dn⌝ ∗
+      raftState γ.cl id Sr ∗ (∃ x, nodeCrashTok γ.cl id x) ∗
+      snapDirKeep (config.snapDirOf dd) γd' (srvImageM γ.authOn γ) (fun j => monoNatLbOwn γm (uint.nat j + 1)))
   | .stopped => iprop(∃ k : SrvKN GF, ⌜srvKNOk γ id dd k ∧ kr .stopped k⌝ ∗
       srvDurKeep k.γ id k.νk k.h ∗ srvWalKeep k.h ∗ srvSnapKeepK k dd ∗
       osSpineDur k.jd [go!"member", go!"snap"] k.J ∗ Kbc k)

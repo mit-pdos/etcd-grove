@@ -104,15 +104,16 @@ theorem srvKeepFirst_alloc (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
   iexists γph, γt
   iframe Hinv Hph Htk
 
-/-- **A restart's keep slot** (P4's restart boot, before `NewServer`; P4-5): from the slot's two credits, the image's
-raft state `S` with the vacancy's crash token (`nodeVacant_arm`'s), the snapshot directory's keep, the durable spine
-and the closed backend's keep at the restart's witnesses `k` (whose facts and key the caller gives), the slot at
-`.restart false false` (raft not yet moved, the backend closed) with half of its phase, and the slot's crash token.
-No WAL area keep: before `newRaftNode` the slot holds none (`srvKeepAt`). -/
+/-- **A restart's slot** (P4-5; P4-6: what the image gives directly): with two later credits, raft's state `S`, the
+vacancy's crash token and the snapshot directory's keep at the member's snapshot names `γd'` and a removal counter
+`γm` the key holds of (`srvKeyAt`), the slot at `.restart false false`. -/
 theorem srvKeepRestart_alloc (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName) (S : RaftState)
-    (Kb Kbc : SrvKN GF → IProp GF) (kr : SrvKeepKey GF) (k : SrvKN GF) (x : CrashNames) (E : CoPset)
-    (hk : srvKNSnapOk γ id k) (hkr : kr (.restart false false) k) :
-    £ 2 ∗ raftState γ.cl id S ∗ nodeCrashTok γ.cl id x ∗ srvSnapKeepK k dd ⊢ |={E}=>
+    (Kb Kbc : SrvKN GF → IProp GF) (kr : SrvKeepKey GF) (ρo : ReqNames) (γm γd' : GName) (Dn : backend.Data)
+    (x : CrashNames) (E : CoPset)
+    (hsl : γ.snapLoc id = some γd') (hkr : srvKeyAt kr (.restart false false) ρo γm Dn) :
+    £ 2 ∗ raftState γ.cl id S ∗ nodeCrashTok γ.cl id x ∗
+      snapDirKeep (config.snapDirOf dd) γd' (srvImageM γ.authOn γ) (fun j => monoNatLbOwn γm (uint.nat j + 1))
+      ⊢ |={E}=>
       ∃ γph γt, srvKeepInv (lctx := hG.goose_localGS.goose_go_local_context) γ id dd γd S Kb Kbc kr γph γt
           hG.goose_localGS ∗
         srvKeepPh γph (1 : Qp).half (.restart false false) ∗ token (GF := GF) γt := by
@@ -120,14 +121,46 @@ theorem srvKeepRestart_alloc (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GN
   imod srvKeepInv_alloc (lctx := hG.goose_localGS.goose_go_local_context) γ id dd γd S Kb Kbc kr
     hG.goose_localGS (.restart false false) E $$ Hlc [Hrs Hct Hsn] with ⟨%γph, %γt, Hinv, Hph, Htk⟩
   · simp only [srvKeepAt]
-    iexists k
+    iexists ρo, γm, γd', Dn
     isplitr
-    · ipureintro; exact ⟨hk, hkr⟩
+    · ipureintro; exact ⟨hsl, hkr⟩
     iframe Hsn Hrs
     iexists x; iexact Hct
   imodintro
   iexists γph, γt
   iframe Hinv Hph Htk
+
+/-- **A restart image split for the slot** (P4-6): member `id`'s crash image `srvCrashImageAt` is the law's crash
+arm's rest (`srvCrashImageRest`, at the image's removal counter `γm`), the vacancy armed at some `x`
+(`nodeVacant_arm`: `nodeVacantA` for `NewServer`, its crash token for the slot), raft's state `S` and the snapshot
+directory's keep at the member's snapshot names `γd'` and `γm` (`srvKeepRestart_alloc`'s inputs). -/
+theorem srvCrashImage_splitK (γ : SrvRaft) (ρo : ReqNames) (id : w64) (dd : GoString) (S : RaftState)
+    (σ : StorContents) (i : w64) (A : List EntryModel) (D : backend.Data) (mb : Membership)
+    (M : GMap Loc MemStorNamesRec) (E : CoPset) :
+    srvCrashImageAt γ ρo id dd S σ i A D mb M ⊢ |={E}=>
+      ∃ (γm γd' : GName) (x : CrashNames), ⌜γ.snapLoc id = some γd'⌝ ∗
+        srvCrashImageRest γ ρo id dd S σ i A D mb M γm ∗ nodeVacantA γ.cl id x ∗
+        raftState γ.cl id S ∗ nodeCrashTok γ.cl id x ∗
+        snapDirKeep (config.snapDirOf dd) γd' (srvImageM γ.authOn γ) (fun j => monoNatLbOwn γm (uint.nat j + 1)) := by
+  iintro Him
+  iunfold srvCrashImageAt at Him
+  icases Him with ⟨Hv, Hrs, %hρ, Hlog, %hi, Hmv, Hci, Hconf, Hcw, Hwi, Hreg, Hfl, Hsn⟩
+  icases Hsn with ⟨%γd', %γm, %c, %hsl, Hb2, Hsk, Hmn⟩
+  imod nodeVacant_arm γ.cl id E $$ Hv with ⟨%x, Hva, Hct⟩
+  imodintro
+  iexists γm, γd', x
+  isplitr
+  · ipureintro; exact hsl
+  iframe Hva Hrs Hct Hsk
+  iunfold srvCrashImageRest
+  iframe Hlog Hmv Hci Hconf Hcw Hwi Hreg Hfl
+  isplitr
+  · ipureintro; exact hρ
+  isplitr
+  · ipureintro; exact hi
+  iexists γd', c
+  iframe Hb2 Hmn
+  ipureintro; exact hsl
 
 end alloc
 
