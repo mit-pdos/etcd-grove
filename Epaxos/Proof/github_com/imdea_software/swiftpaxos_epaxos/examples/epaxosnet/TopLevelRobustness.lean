@@ -57,7 +57,7 @@ theorem epaxos_robust : epaxos_robust.spec := by
     fun m hm => (hl m (by simpa using hm)).1
   by_cases hD : d.WF
   · letI : model.EpN := epNOf d hD
-    letI ecfg : EpCfg := ⟨d, hD, by rw [model.nR_unfold]⟩
+    letI ecfg : EpCfg := ⟨d, hD, by rw [model.nR_unfold]; rfl⟩
     refine Net.robust_of_distProtoLisRBTT (GF := remoteGF) epAddrs epLas
       (epaxos_dist.machines d σ) g rpcThreadBound remoteStepBound epLas_pairwise epLas_disj ?_
       ⟨epAddrs_nodup, epAddrs_ok, hnetG, hnetL⟩ hfresh hg hl
