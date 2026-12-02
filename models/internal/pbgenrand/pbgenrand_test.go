@@ -998,3 +998,64 @@ func TestRefusalsPbModel(t *testing.T) {
 	}
 	t.Logf("refused as expected:\n%s", out)
 }
+
+// TestNotLegacyCodecNames: pbdesc's legacy-codec check is by protobuf-go's interfaces (#37 S3, the
+// narrowing for #82): a generated message with methods named Marshal and Unmarshal of other signatures
+// (QuePaxa's `Marshal(io.Writer) error`, `Unmarshal(io.Reader) error`, which protobuf-go never calls) is
+// accepted, and its generated methods match protobuf-go (the generated tests, pbmodel_gen_test.go, and
+// their concurrent run under -race); one with `Marshal() ([]byte, error)` (protobuf-go's legacyMarshaler)
+// is still refused, and so is one with only `Unmarshal([]byte) error` (legacyUnmarshaler).
+func TestNotLegacyCodecNames(t *testing.T) {
+	s := newSetup(t)
+	dir := t.TempDir()
+	s.newModule(t, dir)
+	inner := &descriptorpb.DescriptorProto{Name: proto.String("In"), Field: []*descriptorpb.FieldDescriptorProto{
+		fld("a", 1, i32, opt), fld("t", 2, descriptorpb.FieldDescriptorProto_TYPE_STRING, opt)}}
+	wr := &descriptorpb.DescriptorProto{Name: proto.String("Wr"), Field: []*descriptorpb.FieldDescriptorProto{
+		fld("x", 1, i32, opt), fld("s", 2, descriptorpb.FieldDescriptorProto_TYPE_STRING, opt),
+		fld("b", 3, descriptorpb.FieldDescriptorProto_TYPE_BYTES, opt),
+		withType(fld("in", 4, descriptorpb.FieldDescriptorProto_TYPE_MESSAGE, opt), ".nl.In"),
+		withType(fld("ins", 5, descriptorpb.FieldDescriptorProto_TYPE_MESSAGE, rep), ".nl.In"),
+		fld("xs", 6, descriptorpb.FieldDescriptorProto_TYPE_UINT64, rep)}}
+	f := refusedFile("nl", "proto3", inner, wr)
+	s.protocGenGo(t, dir, []*descriptorpb.FileDescriptorProto{f}, "")
+	must(t, os.WriteFile(filepath.Join(dir, "nl", "wire.go"), []byte("package nl\n\nimport \"io\"\n\n"+
+		"func (x *Wr) Marshal(w io.Writer) error { _, err := w.Write(nil); return err }\n\n"+
+		"func (x *Wr) Unmarshal(r io.Reader) error { _, err := r.Read(nil); return err }\n"), 0o644))
+	toml := "[protobuf]\nimports = { nl = \"pbgenrand.tmp/nl\" }\nroots = [\"nl.Wr\"]\n"
+	tomlPath := filepath.Join(dir, "protobuf.toml")
+	must(t, os.WriteFile(tomlPath, []byte(toml), 0o644))
+	out, code := runCode(dir, nil, "python3", s.pbgen, tomlPath, dir, "--pbmodel")
+	if code != 0 {
+		t.Fatalf("pbgen --pbmodel refuses a message whose Marshal/Unmarshal are not protobuf-go's legacy "+
+			"codec methods (exit %d):\n%s", code, out)
+	}
+	out, code = runCode(dir, goEnv("PBGEN_TEST_SCALE=1"), "go", "test", "-count=1", "-v", "-tags", "pbmodel",
+		"-timeout", "60m", "./nl")
+	if code != 0 {
+		t.Fatalf("the generated tests fail:\n%s", failures(out))
+	}
+	out, code = runCode(dir, goEnv("PBGEN_TEST_SCALE=1"), "go", "test", "-count=1", "-race", "-tags", "pbmodel",
+		"-run", "TestPbModelConcurrent", "-timeout", "60m", "./nl")
+	if code != 0 {
+		t.Fatalf("the concurrent test fails under -race:\n%s", failures(out))
+	}
+	// the legacy interfaces still refused, each on its own
+	for _, c := range []struct{ name, src string }{
+		{"LegM", "func (x *LegM) Marshal() ([]byte, error) { return nil, nil }\n"},
+		{"LegU", "func (x *LegU) Unmarshal(b []byte) error { return nil }\n"},
+	} {
+		d := t.TempDir()
+		s.newModule(t, d)
+		g := refusedFile("lg", "proto3", &descriptorpb.DescriptorProto{Name: proto.String(c.name),
+			Field: []*descriptorpb.FieldDescriptorProto{fld("x", 1, i32, opt)}})
+		s.protocGenGo(t, d, []*descriptorpb.FileDescriptorProto{g}, "")
+		must(t, os.WriteFile(filepath.Join(d, "lg", "leg.go"), []byte("package lg\n\n"+c.src), 0o644))
+		tp := filepath.Join(d, "protobuf.toml")
+		must(t, os.WriteFile(tp, []byte("[protobuf]\nimports = { lg = \"pbgenrand.tmp/lg\" }\nroots = [\"lg."+c.name+"\"]\n"), 0o644))
+		out, code := runCode(d, nil, "python3", s.pbgen, tp, d, "--pbmodel")
+		if code != 2 || !strings.Contains(out, "message lg."+c.name+" (lg/lg.proto): not an APIv2 message, or with its own Marshal/Unmarshal methods") {
+			t.Errorf("%s (a legacy codec method) not refused (exit %d):\n%s", c.name, code, out)
+		}
+	}
+}

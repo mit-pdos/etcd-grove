@@ -1596,12 +1596,12 @@ PROJECTS = [
         module_models={"google.golang.org/grpc": "models/grpc"},
         # (#37 stage S3b, 2026-12-02) the replica's messages with the protobuf model's same-package
         # methods (`PbModel*`; their gRPC registrations are claims about `proto`'s entry points with
-        # the model's bodies). Not the client's `ClientBatch` and `ClientStatus`: pbgen refuses them
-        # (protoc-gen-go messages with their own `Marshal`/`Unmarshal(io.Reader/Writer)`, which
-        # pbdesc takes for protobuf-go's legacy path; #82, the pbdesc narrowing for Upamanyu)
+        # the model's bodies), and the client's `ClientBatch` and `ClientStatus` (their own
+        # `Marshal(io.Writer)`/`Unmarshal(io.Reader)` are not protobuf-go's legacy codec methods:
+        # pbdesc's narrowing, #82, branch pb37-pbdesc-narrow)
         pbmodel_roots=["raxos/replica/src." + t for t in (
             "DecideRequest", "DecideResponse", "Decisions", "Empty", "ProposerMessage",
-            "RecorderResponse")],
+            "RecorderResponse")] + ["raxos/proto/client." + t for t in ("ClientBatch", "ClientStatus")],
         pbmodel_in_project=True,
         expand_comment_tabs=True,
         lean_roots=["raxos=QuePaxa", "gopkg.in/yaml.v2=QuePaxa", "models.lab=Net",
