@@ -185,3 +185,197 @@ false statement.
 
 The Lean proof itself (step 5 of the skill: no Lean edits in this task). The closed (adequacy) form.
 Interleavings (`Recover` is under the lock; its other readers take it).
+
+## AR-8: the fix applied (2026-12-02, design (C′), approved by coordinator-E, #50 7358744674)
+
+Branch `ar8-fix/2026-12-02`. This is not the restatement proposed above: (C′) needs no premise on
+`Recover` at all. The slot was a monotone counter, which `Recover` cannot keep, since Go may load nil
+after a version. It becomes a **ghost variable of "is `c.version` set"**, half in the lock invariant
+and half with the apply thread. The apply thread is the only one that writes `c.version` (`SetVersion`,
+`Recover`) and the only one that needs to know whether `Version()` is nil (`start`'s three
+`ClusterVersion()` calls, `databaseFileMissing`'s two `Version()` calls). Every other caller reads
+`Version()` with nothing lent and learns only "nil or a read-only version".
+
+### The packet: before and after
+
+**`rcVerSlot`** (`Proof/.../api/membership/Defs.lean`, defs):
+
+```lean
+-- before
+iprop(∃ (vp : Loc) (n : Nat), membership.rcVersionAddr c ↦ vp ∗ monoNatAuthOwn γcv 1 n ∗
+  (⌜vp = null ∧ n = 0⌝ ∨ ⌜n = 1⌝ ∗ ∃ x, vp ↦□ x ∗ ⌜apply.semverValid (semver.render x)⌝))
+-- after
+iprop(∃ (vp : Loc) (b : Bool), membership.rcVersionAddr c ↦ vp ∗ ghostVar γcv (1 : Qp).half b ∗
+  (⌜vp = null ∧ b = false⌝ ∨ ⌜b = true⌝ ∗ ∃ x, vp ↦□ x ∗ ⌜apply.semverValid (semver.render x)⌝))
+```
+
+New vocabulary in the same file:
+
+- `membership.rcVerAppAt c γcv b := isRaftClusterV c γcv ∗ ghostVar γcv ½ b`: the apply thread's half,
+  with the lock it pairs with.
+- `membership.rcVerApp c := ∃ γcv b, rcVerAppAt c γcv b`.
+- `membership.rcVerTok c : Option (GName × Bool) → IProp`: `none ↦ True`, `some (γcv, b) ↦ rcVerAppAt c γcv b`.
+- `membership.verRet v h := ∀ γcv b, h = some (γcv, b) → (v = null ↔ b = false)`.
+
+`rcVerSlot_boot`, `rcLockInv_boot` and `rcVerSlot_recovered` (`BootFinalizeR.lean`) also return the
+apply thread's half at the slot's value.
+
+**`clusterBeOn`** (`Proof/.../etcdserver/InvRest.lean`, defs). It is the resource the apply thread owns,
+in `srvObjsOn`, hence in `E.RO`:
+
+```lean
+-- before
+def clusterBeOn (c be : Loc) : IProp GF := iprop(∃ (mbl lg : Loc), ⌜lg ≠ null⌝ ∗ … c.be ↦ … ∗ …)
+-- after (the old body renamed clusterBeField, unchanged)
+def clusterBeOn (c be : Loc) : IProp GF := iprop(clusterBeField c be ∗ membership.rcVerApp c)
+```
+
+**`Version.spec`** (`Spec/.../api/membership/RaftCluster__Version.lean`; proved in `RaftCluster__Version.lean`):
+
+```lean
+-- before
+∀ (c : Loc) (γcv : GName) (known : Bool),
+{{ isPkgInit … ∗ membership.isRaftClusterV c γcv ∗ (if known then monoNatLbOwn γcv 1 else True) }}
+  c.Version()
+{{ (v : Loc), RET #v; ⌜v = null ∧ known = false⌝ ∨
+    ⌜v ≠ null⌝ ∗ (∃ x, v ↦□ x) ∗ monoNatLbOwn γcv 1 }}
+-- after
+∀ (c : Loc) (h : Option (GName × Bool)),
+{{ isPkgInit … ∗ membership.isRaftCluster c ∗ membership.rcVerTok c h }}
+  c.Version()
+{{ (v : Loc), RET #v; (⌜v = null⌝ ∨ ⌜v ≠ null⌝ ∗ ∃ x, v ↦□ x) ∗
+    membership.rcVerTok c h ∗ ⌜membership.verRet v h⌝ }}
+```
+
+The same change appears where the contract is lifted or used:
+
+- `clusterVersionMono cl` (`Proof/.../etcdserver/InvStart.lean`): the `γcv` parameter is dropped.
+- `clusterVersionOk s` (same file) is now `∃ cl, srvClusterAddr s ↦□ cl ∗ □ ∀ h, {{ rcVerTok cl h }}
+  s.ClusterVersion() {{ … ∗ rcVerTok cl h ∗ ⌜verRet v h⌝ }}`.
+- `EtcdServer.ClusterVersion.spec` (proved).
+- `bootstrappedCluster.databaseFileMissing.spec` (proved): it takes `membership.rcVerApp bc.cl'` and
+  gives it back, in place of the `γcv` parameter.
+
+**`Recover.spec`** (axiom, `Spec/.../api/membership/RaftCluster__Recover.lean`): **the statement's text
+is unchanged**. Its pre and post `clusterBeOn c d.be` now hold the apply thread's half (`∃ γcv b`), so
+`Recover` holds both halves under the lock and sets `b` to whether it loaded a version. The post says
+nothing about the new `b` (it is existential), and no premise is added. Only the docstring's slot
+paragraph changes: "nil only if the slot was at `0` … `memBucketsOk`" is replaced by the
+ghost-variable argument.
+
+**`Recover.specFolded`, its shared case** (`Spec/.../membership/RaftCluster__RecoverFolded.lean`,
+PROPOSED, a hypothesis of `Finalize`'s restart arm):
+
+```lean
+-- before (pre / post)
+membership.isRaftCluster c ∗ clusterBeOn c d.be ∗ … / clusterBeOn c d.be ∗ backend.bkRPool … ∗ …
+-- after: the field and the half side by side (Finalize builds clusterBeOn only after the call)
+membership.isRaftCluster c ∗ membership.rcVerApp c ∗ … ∗ clusterBeField c d.be ∗ … /
+membership.rcVerApp c ∗ backend.bkRPool … ∗ threadTok ∗ membership.clusterMem c mem' ∗ clusterBeField c d.be
+```
+
+`specFolded_shared`, which derives the shared case from `Recover.spec`, still proves it by unfolding
+`clusterBeOn`. The owned case and the top level are over `clusterBeField`: the half does not exist yet.
+
+**`memBucketsOk`** (`InvRest.lean`): the definition is unchanged (it is opaque). Its docstring's
+**"Widened" clause** ("the `cluster` bucket holds a version whenever `c.version` is set") **is removed**.
+The opaque is again what the earlier reviews (`clusterimage-ids.md`, `membership-alarm.md`) checked.
+
+**`clusterImageOk_restModel`** (axiom): the text is unchanged. Its docstring's fifth bullet ("the
+cluster version is present once `c`'s is set") is removed with the clause and replaced by a dated note.
+
+**`bootOk` / `bootOkR`** (`InvBoot.lean`, `InvRestart.lean`) and **the posts of `bootstrap.wp_proofOne`,
+`wp_proofRestart`, `wp_proofUnserved`, `wp_proof_dist`**: **no row's text changes**.
+
+- The existing row `"HclBe" ∷ clusterBeOn bc.cl' d.be` now also hands out the apply thread's half
+  (`rcVerApp`). That is the one more ghost resource the ruling asked for. It is carried by the row's
+  definition, not by a new row, so the rows that etcd-grove-03's `etcd-crash-t7` and the S4-A change
+  rewrite are untouched.
+- `Finalize` (proved) builds the half in both arms. The first arm gets it from `rcLockInv_boot`, at
+  `false`. The restart arm gets it from `rcVerSlot_recovered`, at the loaded value, after
+  `databaseFileMissing` has borrowed it.
+
+`EtcdServer.SetBackend.specFresh`'s post is over `clusterBeField`: a new cluster's field, before the
+lock exists. The non-fresh `SetBackend.spec` keeps `clusterBeOn`, and the half passes through.
+
+### Fresh review (the `axiom` skill), 2026-12-02
+
+What was reviewed:
+
+- `membership.RaftCluster.Recover.wp_proof`: the axiom. Its text is unchanged; its meaning changed
+  through `clusterBeOn`.
+- `membership.RaftCluster.Version.spec`: now the statement of a proved theorem. It is reviewed as the
+  contract the counterexample abused.
+- `clusterImageOk_restModel`, with `memBucketsOk` without the clause.
+- The bootstrap axioms' strengthened posts.
+
+1. **The counterexample, re-run.** `recover_test.go` (`recover-translated/recover_test.go`), go1.27.3,
+   3/3 runs, as before (the Go code is unchanged): the first `Recover` gives `Version() = 3.6.0`, the
+   second `<nil>`, and `*v2` panics at `recover_test.go:51`. **Its Lean triple is no longer provable.**
+   - Step 4 of the outline needed `Version.spec` at `known = true` after the second `Recover`, with the
+     witness `monoNatLbOwn γcv 1` from the first `Version()`. That witness no longer exists.
+   - A caller of `Version()` now has two choices. It lends nothing (`h = none`): the post is "nil or a
+     version", so `*v2` cannot be proved. Or it lends the apply thread's half at some `b`: then
+     `verRet` says `v2 = null ↔ b = false`.
+   - The program does hold the half: `SetBackend.spec`'s post `clusterBeOn` includes it. But the second
+     `Recover` gives it back at an **unknown** `b` (the post's `∃ γcv b`), so the program cannot exclude
+     `v2 = null`.
+   - What the first `Version()` told the program (`b = true` then) does not survive `Recover`, which
+     may change `b`, as Go may load nil. The only way to learn `b` again is to call `Version()`, which
+     is what Go does.
+   - No pure fact of `memBucketsOk` enters any more: the gap between the pure image premise and the
+     slot is gone.
+2. **`Recover.spec` against the body, the slot only.** The other points of the body (1-7 above) are
+   unchanged.
+   - `Recover` runs under the lock: `rcLockInv` gives the lock's half at `b₀`.
+   - The precondition's `clusterBeOn` gives the apply thread's half at the same lock's `γcv`.
+     `rcVerAppAt` carries its own `isRaftClusterV c γcv`, so the two halves are of one variable,
+     whatever γ the precondition's `isRaftCluster c` names.
+   - Both halves together update to `b' := (loaded ≠ nil)` (`ghostVar_update_halves`).
+   - `UnsafeLoad`'s `c.version` is nil, or `MustParse` of the stored string: a fresh version whose
+     rendering parses (point 2 above). Either way it re-establishes `rcVerSlot` at `b'`, and the half
+     goes back in `clusterBeOn` at `b'`.
+   - **Survives.** It is provable once the rest of the body is: the slot needs no premise.
+3. **Can two threads hold the apply half?** No.
+   - It is created once per cluster, by `Finalize`. Its only constructors are `rcLockInv_boot` and
+     `rcVerSlot_recovered`, each from a fresh `ghostVar_alloc` paired with a fresh lock invariant.
+   - It travels in `clusterBeOn`, which is not persistent and moves with `E.RO` (`srvObjsOn`).
+   - `start` borrows it before the apply loop exists and gives it back before starting the loop
+     (`srvBuiltRestartR_verApp`, in the new defs module `ClusterVerApp.lean`).
+   - A program outside the server that builds its own cluster gets the half through `SetBackend` and a
+     `Finalize`-like construction. That is sound for the same reason.
+4. **`Version.spec`** is proved (`RaftCluster__Version.lean`), so nothing in it is trusted. The proof
+   locks the mutex of the lent half's own `isRaftClusterV`, or of `isRaftCluster`'s γ when nothing is
+   lent. `ghostVar_agree` of the two halves gives `verRet`.
+5. **The bootstrap posts** (axioms `bootstrap.wp_proofOne`, `wp_proofRestart`, `wp_proofUnserved`,
+   `wp_proof_dist`).
+   - The added content is a half of a fresh ghost variable, paired with the cluster lock the same post
+     creates.
+   - It is true of Go in the sense these axioms are: `Finalize`, the code that makes the cluster,
+     constructs exactly this, and `Finalize` is proved.
+   - It adds no claim visible in Go: it is ghost only.
+   - Attack tried: a client that uses the half to infer `Version() ≠ nil` without calling `Version()`.
+     It fails: the half's value is existential in `bootOk` (`rcVerApp`). `SetVersion`'s trusted row
+     (`isClusterRest`, through `roLens RO (srvRestOwn ∗ clusterBeOn)`) also gives `RO` back at an
+     existential value.
+   - **Survives.**
+6. **`SetVersion`'s trusted row.** Its text is unchanged. Through the lens it now receives the half
+   with `clusterBeOn`. This is true of Go: `SetVersion` takes the lock and sets `c.version` to a parsed,
+   non-nil version (whether or not `shouldApplyV3`), so with both halves it sets `b := true`.
+   **Survives.**
+7. **`clusterImageOk_restModel` without the clause.** It is back to the statement that
+   `clusterimage-ids.md` and `membership-alarm.md` reviewed (the clause was added after them). It was
+   not re-attacked here beyond the slot.
+
+**Open point: `c.downgradeInfo`** (point 8 above, unchanged by AR-8).
+
+- `UnsafeLoad` writes `c.downgradeInfo`, but neither `rcLockInv` nor `Recover.spec` owns that field.
+- The cluster's builder keeps `downgradeInfo ↦ dp` (`clusterOwned`), and nothing takes it from the
+  builder when the cluster is shared. So the builder still holds `↦ dp` after `Recover` stored nil.
+- It cannot be exploited today, because there is no spec yet of an exported reader (`DowngradeInfo`,
+  `IsReadyToDowngrade`).
+- Fix, when the first such spec comes: put the field in `rcLockInv`, or take it in `Recover.spec`, as
+  `specFolded`'s owned case already does.
+
+**Verdict after AR-8:** the refutation no longer applies. With the ghost-variable slot, `Recover.spec`
+survives the attacks above.

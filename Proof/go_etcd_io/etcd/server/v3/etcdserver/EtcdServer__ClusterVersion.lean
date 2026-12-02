@@ -26,7 +26,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 theorem EtcdServer.ClusterVersion.wp_proof :
     EtcdServer.ClusterVersion.spec (GF := GF) (hG := hG) := by
-  intro s cl γcv known
+  intro s cl h
   wp_start as ⟨#Hcl, #Hmono, Hk⟩
   iunfold clusterVersionMono at Hmono
   icases Hmono with ⟨%Hnn, #Hv⟩

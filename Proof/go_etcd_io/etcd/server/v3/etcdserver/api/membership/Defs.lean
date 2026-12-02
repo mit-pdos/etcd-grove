@@ -174,20 +174,20 @@ instance membership.rcLocalIn_persistent (c : Loc) (ms : GMap w64 Loc) :
   unfold membership.rcLocalIn; infer_instance
 
 /-- **The cluster `c`'s version slot at the ghost name `γcv`** (prove-ps2-bootstage1, 2026-11-23, #34
-stage 1, `notes/bootstrap-proof-plan.md` §7.1 I1): `c.version` is `vp`, and the slot holds the whole
-authority of the monotone counter `γcv` at `n`: either `vp` is nil and `n = 0` (the version not yet
-known), or `n = 1` and `vp` points read-only to a version `x` whose rendering parses
-(`semverValid (semver.render x)`: `Version`'s `semver.MustParse(c.version.String())` does not panic). A
-reader that saw a version holds `monoNatLbOwn γcv 1`, so a later `Version()` returns non-nil
-(`clusterVersionMono`). The writers of `c.version`: `NewCluster`'s literal (nil, `rcLockInv_boot`),
-`SetVersion` (a parsed version) and `Recover`/`UnsafeLoad` (`ClusterVersionFromBackend`: nil, or
-`MustParse` of the stored string), both under the lock. (AR-8, 2026-12-02) The slot holds **half**
-of the counter's authority; the apply thread holds the other half (`membership.rcVerAppAt`, in
-`clusterBeOn`), so the two agree on `n` and only a holder of both (the apply thread under the lock:
-`SetVersion`, `Recover`) moves it. -/
+stage 1, `notes/bootstrap-proof-plan.md` §7.1 I1; AR-8, 2026-12-02, `notes/axiom-review/recover-translated.md`:
+until then the whole authority of a monotone counter, which `Recover` could not keep): `c.version` is `vp`,
+and the slot holds half of the ghost variable `γcv`, whether the version is known (`b`): either `vp` is nil
+and `b = false`, or `b = true` and `vp` points read-only to a version `x` whose rendering parses
+(`semverValid (semver.render x)`: `Version`'s `semver.MustParse(c.version.String())` does not panic). The
+apply thread holds the other half (`membership.rcVerAppAt`, in `clusterBeOn`): the two agree on `b`, so the
+apply thread knows whether `Version()` returns nil (`Version`'s spec, with the half), and only a holder
+of both moves it: the writers of `c.version`, under the lock, are `NewCluster`'s literal (nil,
+`rcLockInv_boot`), `SetVersion` (a parsed version: `b := true`) and `Recover`/`UnsafeLoad`
+(`ClusterVersionFromBackend`: nil or `MustParse` of the stored string: `b` by what it loaded), both run
+by the apply thread. -/
 def membership.rcVerSlot (c : Loc) (γcv : GName) : IProp GF :=
-  iprop(∃ (vp : Loc) (n : Nat), membership.rcVersionAddr c ↦ vp ∗ monoNatAuthOwn γcv (1 : Qp).half n ∗
-    (⌜vp = null ∧ n = 0⌝ ∨ ⌜n = 1⌝ ∗ ∃ x : github_com.Masterminds.semver.v3.Version,
+  iprop(∃ (vp : Loc) (b : Bool), membership.rcVersionAddr c ↦ vp ∗ ghostVar γcv (1 : Qp).half b ∗
+    (⌜vp = null ∧ b = false⌝ ∨ ⌜b = true⌝ ∗ ∃ x : github_com.Masterminds.semver.v3.Version,
       vp ↦□ x ∗ ⌜apply.semverValid (semver.render x)⌝))
 
 /-- What `c`'s mutex guards (of it, what `Members`, `IsLocalMemberLearner` and `IsIDRemoved`
@@ -215,17 +215,33 @@ instance membership.isRaftClusterV_persistent (c : Loc) (γcv : GName) :
   unfold membership.isRaftClusterV; infer_instance
 
 /-- **The apply thread's share of the cluster `c`'s version slot, at the version name `γcv` and the
-value `n`** (AR-8, 2026-12-02, `notes/axiom-review/recover-translated.md`): the cluster's lock at `γcv`
-(`isRaftClusterV`) and the half of the slot's counter its lock invariant does not hold (`rcVerSlot`
-holds the other half): the two halves agree on `n`, and moving the counter takes both, so the writers
-of `c.version` (`SetVersion`, `Recover`, both called by the apply thread under the lock) hold this. -/
-def membership.rcVerAppAt (c : Loc) (γcv : GName) (n : Nat) : IProp GF :=
-  iprop(membership.isRaftClusterV c γcv ∗ monoNatAuthOwn γcv (1 : Qp).half n)
+value `b`** (AR-8, 2026-12-02, `notes/axiom-review/recover-translated.md`): the cluster's lock at `γcv`
+(`isRaftClusterV`) and the half of the slot's ghost variable its lock invariant does not hold
+(`rcVerSlot` holds the other half): the two halves agree on `b` (whether `c.version` is set), and
+changing it takes both, so the writers of `c.version` (`SetVersion`, `Recover`, both called by the apply
+thread under the lock) hold this. -/
+def membership.rcVerAppAt (c : Loc) (γcv : GName) (b : Bool) : IProp GF :=
+  iprop(membership.isRaftClusterV c γcv ∗ ghostVar γcv (1 : Qp).half b)
 
 /-- **The apply thread's share of the cluster `c`'s version slot**, at some version name and value
 (`rcVerAppAt`; AR-8): part of `clusterBeOn`, the apply thread's owned part of the cluster. -/
 def membership.rcVerApp (c : Loc) : IProp GF :=
-  iprop(∃ (γcv : GName) (n : Nat), membership.rcVerAppAt c γcv n)
+  iprop(∃ (γcv : GName) (b : Bool), membership.rcVerAppAt c γcv b)
+
+/-- **What a caller of `Version()` lends** (AR-8): nothing (`none`), or the apply thread's share of
+the version slot at `γcv` and `b` (`some (γcv, b)`, `rcVerAppAt`), with which the answer is nil exactly
+when `b` is false (`verRet`). -/
+def membership.rcVerTok (c : Loc) : Option (GName × Bool) → IProp GF
+  | none => iprop(True)
+  | some (γcv, b) => membership.rcVerAppAt c γcv b
+
+theorem membership.rcVerTok_some (c : Loc) (γcv : GName) (b : Bool) :
+    membership.rcVerTok (GF := GF) c (some (γcv, b)) = membership.rcVerAppAt c γcv b := rfl
+
+/-- **`Version()`'s answer `v` against what its caller lent** (AR-8): with the apply thread's share at
+`b`, `v` is nil exactly when `b` is false. -/
+def membership.verRet (v : Loc) (h : Option (GName × Bool)) : Prop :=
+  ∀ (γcv : GName) (b : Bool), h = some (γcv, b) → (v = null ↔ b = false)
 
 /-- **The cluster `c`** (persistent): its mutex, guarding `rcLockInv c γcv` at some version name
 `γcv` (#34 stage 1: `isRaftClusterV`). -/
@@ -334,40 +350,32 @@ theorem membership.isRaftCluster_static (c : Loc) :
     rw [(membership.rcLockInv_static c γcv).to_eq]
     iexact H
 
-/-- The counter's whole authority as two halves, both ways (the version slot's and the apply
-thread's, AR-8). -/
-theorem membership.verAuth_halves (γ : GName) (n : Nat) :
-    (monoNatAuthOwn (GF := GF) γ 1 n : IProp GF) ⊣⊢
-      monoNatAuthOwn γ (1 : Qp).half n ∗ monoNatAuthOwn γ (1 : Qp).half n := by
-  conv => lhs; rw [← Qp.half_add_half 1]
-  exact (monoNatAuthOwn_fractional γ n).fractional _ _
-
 /-- **The version slot at boot** (#34 stage 1, I2): `NewCluster`'s literal leaves `c.version` nil;
-a fresh counter at `0` makes the slot, and (AR-8) the apply thread's half of it. -/
+a fresh ghost variable at `false` makes the slot, and (AR-8) the apply thread's half of it. -/
 theorem membership.rcVerSlot_boot (c : Loc) :
     membership.rcVersionAddr c ↦ (null : Loc) ⊢ |==> ∃ γcv : GName,
-      membership.rcVerSlot (GF := GF) c γcv ∗ monoNatAuthOwn γcv (1 : Qp).half 0 := by
+      membership.rcVerSlot (GF := GF) c γcv ∗ ghostVar γcv (1 : Qp).half false := by
   iintro Hv
-  imod mono_nat_own_alloc 0 with ⟨%γcv, Ha, -⟩
-  ihave ⟨Ha, Ha'⟩ := (membership.verAuth_halves γcv 0).1 $$ Ha
+  imod ghostVar_alloc (GF := GF) false with ⟨%γcv, Ha⟩
+  ihave ⟨Ha, Ha'⟩ := (ghostVar_split_half γcv 1 false).1 $$ Ha
   imodintro
   iexists γcv
   iframe Ha'
   unfold membership.rcVerSlot
-  iexists null, 0
+  iexists null, false
   iframe Hv Ha
   ileft
   ipureintro; exact ⟨rfl, rfl⟩
 
 /-- **The lock invariant at boot** (#34 stage 1, `notes/bootstrap-proof-plan.md` §7.1 I2): the
 other fields as before, and `c.version` nil; (AR-8) with the apply thread's half of the version
-slot's counter, at `0`. -/
+slot's ghost variable, at `false`. -/
 theorem membership.rcLockInv_boot (c : Loc) (ms : GMap w64 Loc) (mem : GMap w64 apply.MemberM)
     (rp : Loc) (hsz : GMap.size ms ≤ 2 ^ 62) :
     membership.memAt (GF := GF) c (1 : Qp).half ms mem ∗ membership.rcLocalIn c ms ∗
       membership.rcRemovedAddr c ↦ rp ∗ rp ↦$ (∅ : GMap w64 Bool) ∗
       membership.rcVersionAddr c ↦ (null : Loc) ⊢
-    |==> ∃ γcv : GName, membership.rcLockInv c γcv ∗ monoNatAuthOwn γcv (1 : Qp).half 0 := by
+    |==> ∃ γcv : GName, membership.rcLockInv c γcv ∗ ghostVar γcv (1 : Qp).half false := by
   iintro ⟨Hmem, #Hloc, Hrf, Hrm, Hv⟩
   imod membership.rcVerSlot_boot c $$ Hv with ⟨%γcv, Hslot, Ha⟩
   imodintro

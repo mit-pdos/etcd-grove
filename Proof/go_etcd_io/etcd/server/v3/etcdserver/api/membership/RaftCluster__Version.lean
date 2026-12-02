@@ -1,8 +1,9 @@
 /-
 Proof of `Spec/go_etcd_io/etcd/server/v3/etcdserver/api/membership/RaftCluster__Version.lean`.
 Lean-first (no Rocq counterpart); prove-ps2-bootstage1, 2026-11-23 (#34 stage 1): under the
-cluster's mutex, the version slot (`rcVerSlot`): nil at `0`, or a read-only version at `1`, whose
-rendering `MustParse` reads back.
+cluster's mutex, the version slot (`rcVerSlot`): nil at `false`, or a read-only version at `true`,
+whose rendering `MustParse` reads back (AR-8, 2026-12-02: the slot a ghost variable, the apply thread's
+share lent or not).
 -/
 module
 
@@ -32,9 +33,48 @@ theorem membership.RaftCluster.Version.wp_proof
     (hMP : semver.MustParse.spec (GF := GF) (hG := hG))
     (hVS : semver.Version.String.spec (GF := GF) (hG := hG)) :
     membership.RaftCluster.Version.spec (GF := GF) (hG := hG) := by
-  intro c γcv known
-  wp_start as ⟨#Hrc, Hk⟩
-  iunfold membership.isRaftClusterV at Hrc
+  intro c h
+  wp_start as ⟨#Hrc0, Htok⟩
+  -- (AR-8) the lock at the lent share's name (any, if none is lent), and the share against the slot
+  ihave Hsel : (∃ γcv : GName, membership.isRaftClusterV c γcv ∗
+      (∀ b' : Bool, ghostVar γcv (1 : Qp).half b' -∗
+        ghostVar γcv (1 : Qp).half b' ∗ membership.rcVerTok c h ∗
+          ⌜∀ (γ : GName) (b : Bool), h = some (γ, b) → b' = b⌝) : IProp GF) $$ [Htok]
+  · rcases h with _ | ⟨γ, b⟩
+    · iunfold membership.isRaftCluster at Hrc0
+      icases Hrc0 with ⟨%γcv, #HrcV⟩
+      iexists γcv
+      isplitr
+      · iexact HrcV
+      iintro %b' Ha
+      isplitl [Ha]
+      · iexact Ha
+      isplitl [Htok]
+      · iexact Htok
+      ipureintro
+      intro γ b hh
+      cases hh
+    · ihave Htok' : membership.rcVerAppAt (GF := GF) c γ b $$ [Htok]
+      · rw [← membership.rcVerTok_some]; iexact Htok
+      iunfold membership.rcVerAppAt at Htok'
+      icases Htok' with ⟨#HrcV, Hhalf⟩
+      iexists γ
+      isplitr
+      · iexact HrcV
+      iintro %b' Ha
+      ihave %Hbb := ghostVar_agree γ b' (1 : Qp).half b (1 : Qp).half $$ Ha Hhalf
+      isplitl [Ha]
+      · iexact Ha
+      isplitl [Hhalf]
+      · rw [membership.rcVerTok_some]
+        iunfold membership.rcVerAppAt
+        iframe HrcV Hhalf
+      ipureintro
+      intro γ' b'' hh
+      obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hh)
+      exact Hbb
+  icases Hsel with ⟨%γcv, #HrcV, Hag⟩
+  iunfold membership.isRaftClusterV at HrcV
   wp_auto
   wp_apply wp_with_defer as %defer defer
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
@@ -43,11 +83,12 @@ theorem membership.RaftCluster.Version.wp_proof
   · iPkgInit
   wp_method_call
   wp_call
-  wp_apply sync.Mutex.wp_Lock $$ [$Hrc] as ⟨Hlocked, Hinv⟩
+  wp_apply sync.Mutex.wp_Lock $$ [$HrcV] as ⟨Hlocked, Hinv⟩
   iunfold membership.rcLockInv at Hinv
   icases Hinv with ⟨%mm, %mem, Hmem, %Hsz, #Hloc, %rp, Hrf, Hrm, Hslot⟩
   iunfold membership.rcVerSlot at Hslot
-  icases Hslot with ⟨%vp, %n, Hvp, Ha, Hcase⟩
+  icases Hslot with ⟨%vp, %b', Hvp, Ha, Hcase⟩
+  ihave ⟨Ha, Htok, %Hbb⟩ := Hag $$ %b' Ha
   wp_auto
   wp_if_destruct
   · -- nil: the version is not known
@@ -56,17 +97,9 @@ theorem membership.RaftCluster.Version.wp_proof
     · iexfalso
       ihave %Hnn := typedPointsto_not_null _ x DFrac.discard $$ Hx
       exact absurd rfl Hnn
-    ihave %Hk0 : ⌜known = false⌝ $$ [Hk Ha]
-    · cases known with
-      | false => ipureintro; rfl
-      | true =>
-        simp only [↓reduceIte]
-        ihave %Hle := monoNatLbOwn_valid γcv (1 : Qp).half n 1 $$ Ha Hk
-        obtain ⟨_, rfl⟩ := Hn
-        omega
     wp_method_call
     wp_call
-    wp_apply sync.Mutex.wp_Unlock $$ [$Hrc $Hlocked Hmem Hrf Hrm Hvp Ha]
+    wp_apply sync.Mutex.wp_Unlock $$ [$HrcV $Hlocked Hmem Hrf Hrm Hvp Ha]
     · inext
       iunfold membership.rcLockInv
       iexists mm, mem
@@ -76,12 +109,19 @@ theorem membership.RaftCluster.Version.wp_proof
       iexists rp
       iframe Hrf Hrm
       iunfold membership.rcVerSlot
-      iexists null, n
+      iexists null, b'
       iframe Hvp Ha
       ileft; ipureintro; exact ⟨rfl, Hn.2⟩
     (try wp_auto)
     iapply HΦ
-    ileft; ipureintro; exact ⟨rfl, Hk0⟩
+    isplitr
+    · ileft; ipureintro; rfl
+    isplitl [Htok]
+    · iexact Htok
+    ipureintro
+    intro γ b hh
+    rw [← Hbb γ b hh, Hn.2]
+    simp
   · icases Hcase with (%Hn | ⟨%Hn1, %x, #Hx, %Hxv⟩)
     · exact absurd Hn.1 Hif
     wp_apply hVS vp DFrac.discard x $$ [] as -
@@ -92,10 +132,9 @@ theorem membership.RaftCluster.Version.wp_proof
     · exact absurd Hxv Hbad.1
     obtain ⟨rfl, Hvnn⟩ := Hv
     wp_auto
-    ihave #Hlb := monoNatLbOwn_get γcv (1 : Qp).half n $$ Ha
     wp_method_call
     wp_call
-    wp_apply sync.Mutex.wp_Unlock $$ [$Hrc $Hlocked Hmem Hrf Hrm Hvp Ha]
+    wp_apply sync.Mutex.wp_Unlock $$ [$HrcV $Hlocked Hmem Hrf Hrm Hvp Ha]
     · inext
       iunfold membership.rcLockInv
       iexists mm, mem
@@ -105,7 +144,7 @@ theorem membership.RaftCluster.Version.wp_proof
       iexists rp
       iframe Hrf Hrm
       iunfold membership.rcVerSlot
-      iexists vp, n
+      iexists vp, b'
       iframe Hvp Ha
       iright
       isplitr
@@ -115,13 +154,17 @@ theorem membership.RaftCluster.Version.wp_proof
       ipureintro; exact Hxv
     (try wp_auto)
     iapply HΦ
-    iright
     isplitr
-    · ipureintro; exact Hvnn
-    isplitr
-    · iexists y; iexact Hy
-    subst Hn1
-    iexact Hlb
+    · iright
+      isplitr
+      · ipureintro; exact Hvnn
+      iexists y; iexact Hy
+    isplitl [Htok]
+    · iexact Htok
+    ipureintro
+    intro γ b hh
+    rw [← Hbb γ b hh, Hn1]
+    simp [Hvnn]
 
 end proof
 
