@@ -1268,6 +1268,34 @@ off `quepaxa-port` `bb5cd96824`, 2026-12-02; not landed; each a building commit,
   `MsgSize.lean`'s fixed-deployment bounds (`regId_len` 32, `regBatch_len` 192: h75's note). The
   start (`Start*`, step 4) builds the instance from `by_cases hD : d.WF`.
 
+**Step 6 progress, continued (helper h98, same branch, 2026-12-02; not landed).**
+
+- **(0) done**: the statement's header calls the `fips140` line the machines' initial state ("**The
+  machines' initial state.** Every process is launched with ..."), not a premise; the def unchanged.
+- **(1)/(3) done, each lean-checked and `lake build` of the modules green** (nothing imports them yet):
+  `WellFormed.wp_proof` (h92's proof; the hang was the `rfl` over the division: `uZ_div`, a lemma over
+  variables, `BitVec.toNat_udiv` + `Int.natCast_ediv`); `Digits.lean` (`wp_digit`, `wp_digits`,
+  `bstr_len_w64`), `Conf.lean` (`goConf`, `wp_choose ns` with `okFor ns`, `wp_encode`/`wp_decode` over
+  `c.valid` with `decode(b, c.n)`, `wp_String`, `wp_attemptMs`/`wp_attempt`, `wp_log_Println`),
+  `Gen.lean` (`qiv`, `QIn.countable`, `wp_mix`, `wp_Gen` with `"v<c>-<j>"`, `wp_Gens nc` for
+  `0 < sint.Z nc`, lock invariant of `nc` counters), `serveAddrs.lean` (`wp_serveAddrs`: `D.serveAddrs`),
+  `config.lean` (`peerCfg`/`clientCfg`, `Deployment.peersCfg`/`clientsCfg` = `mapIdx` of them, `cfgValD`,
+  `wp_config` for a `D` whose addresses are all `addrOk`). Proof pattern of a `for i, x := range`
+  with a key: the loop's counter shadows the key's cell (`i_ptr✝`); `rename_i ki_ptr` and
+  `irename : (ki_ptr ↦ (_ : w64) : IProp GF) => ki` before the invariant.
+- **Left of (3)**, all over the ghost state and so after (2): `Configure`/`sendConf` (old `KitOrch`'s
+  `wp_sendConf_of`/`wp_send_of`), `awaitConf` (old `KitAwait`, now `decode(b, ns)`: `wp_decode` at
+  `c.n = ns` from `okFor`), `newClient` (old `KitNewClient`, now over `d.Clients[c]` and
+  `d.Servers`' proxies), `runReplica` (old `KitServer` after `wp_config`: `cfgVal n` becomes `cfgValD D`,
+  so `raxos.New`'s spec and `ReplicaDefs.cfgVal`/`peersCfg`/`clientsCfg` move to `D`'s: (2)),
+  `runClient`, `Orch`/`Client`/`Server` with their `_bad` forms, the `ClientSpec` (old `Kit.lean`:
+  `qR`, `sharedRes`, `orchRes`/`clientRes`/`serverRes`, the specs; `qiv` now in `Gen.lean`).
+- **(2) not started**; h92's design above stands. One point to settle first: a section `variable
+  [QpCfg]` is included in every theorem of the section (an instance-implicit with no dependencies),
+  as rabia's `variable [Perennial.rabia.RbCfg]`; acceptable, but `ReplicaDefs.peersCfg`/`clientsCfg`
+  should become `cfgD.peersCfg`/`cfgD.clientsCfg` (`config.lean`'s, over `DeployDefs`), so that
+  `wp_config`'s post is the replica's `cfgVal` unchanged in shape.
+
 ## 9. The axioms
 
 Checked against `origin/lean` `166b9fdfab` (Perennial pin `d76fe0fd5`). Every name below either exists
