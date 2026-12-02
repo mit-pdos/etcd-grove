@@ -727,3 +727,71 @@ Confirmed present on `origin/lean` (PLAN §3's specs): `grpc.NewServer.spec` (pr
 only; the model's body at `models/grpc/dialoptions.go:410`), `grpc.Dial`'s spec (names only; the
 model's `clientconn.go:195`), `grpcLisAt`, `netListenerOpenOn`, `dialDefaultPassthrough`,
 `syncMapOwn`.
+
+### Marshal failures of the `Consensus` messages (registrations 3-8): `send` kept (helper h70, 2026-12-02)
+
+The question (coordinator-E, #76 comment 7331884252): protobuf-go refuses to marshal a proto3 `string`
+holding invalid UTF-8 (`proto.Marshal` returns `errInvalidUTF8`: protobuf-go v1.36.12
+`internal/impl/codec_gen.go:5042-5048,5107,5250`, the `*ValidateUTF8` coders). Every `Consensus` message
+has such fields (`replica/src/consensus.proto:1` is `proto3`; `ids`, `id`, `message`), and the
+registrations' `send` (`PerTypeConsensusDefs.lean`'s `*Send`) say nothing of UTF-8. Do the main tree's
+gRPC specs allow the marshal to fail, in both directions? **Yes, in both: nothing in them claims that a
+message `send` holds marshals, only that its encoding is short; so `send` stays as it is (no `strOk`).**
+
+**Client direction (a request that fails to marshal).** `ClientConn.Invoke`'s axiom
+(`Spec/google_golang_org/grpc/ClientConn__Invoke.lean`, `Proof/…/ClientConn__Invoke.lean`) runs the
+chain over an invoker meeting `grpcInvokerOk` (`Proof/google_golang_org/grpc/InvGrpc.lean:796`). Its
+precondition takes `Req.send inp m` and `⌜Req.wireLen m < grpcMsgMax⌝` (`:806`), a size bound only; its
+postcondition is a disjunction whose second branch (`:813-820`) is any non-nil `clientErr` with a gRPC
+status (`hasGRPCStatus`), the reply back as `Rep.own`, no `Φ`, and only the description constraints
+(not a refusal under `kvMethod`/NR, `Ψe d` only for `d ∈ handlerDescs`). What grpc-go v1.84.0 does:
+`invoke` returns `cs.SendMsg(req)`'s error (`call.go:75-76`); `SendMsg` returns `prepareMsg`'s
+(`stream.go:1072-1075`), which returns `encode`'s (`rpc_util.go:818-820`):
+`status.Errorf(codes.Internal, "grpc: error while marshaling: …")`. That is a `*status.Error`
+(`hasGRPCStatus`, `clientErr`, `statusErrOk`, `errCellOk`, `notLearnerErr`), with a description that is
+none of `refusalDescs` (`Proof/go_etcd_io/etcd/cache/v3/Base.lean:84`) or `handlerDescs`
+(`InvGrpcBase.lean`), so it is an instance of the error branch; nothing reaches the server (the
+handler never runs). The model (`models/grpc`) is the same code: `call.go:75`, `stream.go:784-786`,
+`rpc_util.go:813-820`. The allocation before the failure is `proto.Size` bytes
+(`encoding/proto/proto.go:43-80`: `Size`, then `Marshal`/`MarshalAppend`, which return the error),
+which `wireLen` bounds whatever the strings hold (`proto.Size` does not check UTF-8, and the Lean
+`enc*` counts a string's bytes): the precondition's size bound is exactly what the allocation needs.
+The server side of a request (`grpcDecOk`, `InvGrpcBase.lean:713-722`) allows `dec` to fail too, so a
+request that fails to *unmarshal* is covered as well (it cannot occur from this client, which never
+sends one).
+
+**Server direction (a reply that fails to marshal).** A handler's run contract (`grpcRunOkMd`,
+`InvGrpcBase.lean:1120`, and `grpcMethodOkMd`, `:767`, which handlers are proved against) asks of a
+successful reply only `Rep.send l m' ∗ Φ m'` (`:1129`, `:776`): no claim that it marshals. `Serve`'s
+axiom (`Proof/google_golang_org/grpc/Server__Serve.lean:56`) gives the client what `grpcInvokerOk` says
+(the reply's `Φ m'` on a success; the error branch otherwise) and, for the reply, needs only
+`grpcRepliesBounded Svc` (`InvGrpcRun.lean:205-211`): every reply `send` holds has `wireLen` below
+`grpcMsgMax`, the allocation bound (`grpcReplyMax`, `InvGrpcServer.lean:548-554`, whose docstring
+already says that a reply that fails after marshalling, `ResourceExhausted`, is one "which the client's
+attempt contract allows"). What grpc-go v1.84.0 does: `wrapUnaryHandler` returns `stream.SendMsg(reply)`'s
+error (`server.go:1281-1289`); `serverStream.SendMsg` returns `prepareMsg`'s `encode` error
+(`stream.go:1842-1845`) and its deferred function writes that status to the client
+(`stream.go:1822-1824`, `writeStatus` of `codes.Internal`); `processStreamingRPC` then sees a status error
+(`server.go:1460-1467`, `status.FromError` ok), whose `writeStatus` is a no-op (written once), and returns:
+no panic (grpc-go's only panic on a send error is the old unary path's for a non-status error, and
+`encode`'s error is a status). The client's `RecvMsg` gets the `Internal` status, `invoke` returns it: the
+error branch of `grpcInvokerOk` again, and the handler's `Φ m'` is dropped, which the error branch
+allows. The model is the same code (`models/grpc/server.go:1166-1173,1276-1286`,
+`stream.go:1088-1112`).
+
+**Evidence** (Go, run against grpc-go v1.84.0 and the model, both passing):
+`examples/dsverify/quepaxa/examples/raxospb/marshalfail_test.go`. `TestMarshalFailRequest`:
+`FetchBatches` with an id `"\xc3\x28"` returns `Internal` "grpc: error while marshaling" and the handler
+does not run (a later valid call does). `TestMarshalFailReply`: an `ESP` handler replying with an id
+`"\xff"` makes the call return `Internal` "grpc: error while marshaling", and the server goes on serving
+(a valid reply after each failed one comes back).
+
+**So** the registrations' `send` need not pin UTF-8: a message that does not marshal is one the specs
+already let fail, at the cost of an error the program must handle (QuePaxa's stubs' callers already
+take `err ≠ nil`). `strOk` would be needed only by a spec that claims a send succeeds; none of the gRPC
+ones does (`proto.MarshalPb.spec` does, and takes `I.data.marshals`, which `ClientBatch`'s registration,
+axioms 1-2, discharges). Two docstrings overstate the claim and could be sharpened when the files are
+next touched (a docstring edit rebuilds their cones): `grpcRepliesBounded`'s headline "Every reply …
+marshals" (`InvGrpcRun.lean:188`) and `Serve`'s "below `grpcReplyMax` it marshals"
+(`Server__Serve.lean:55`): both mean "its marshalling allocates below `maxAlloc`"; the statements are size
+bounds only.
