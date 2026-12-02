@@ -13113,3 +13113,25 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   from the first, its second case from the second. The image's committed log (`∃ l'`) comes from raft's durable log
   through its commit (`raftState_commitLog`), not the handed log. `srvDiskImage` and every top-level statement unchanged.
 - **Decision.** coordinator-E, 2026-11-29 (the row-3 brief, R3-36's proposed fix). Untrusted; no axiom or `sorry`.
+## 2026-12-02: `WAL.ReadAll.spec`'s error arm gives `errIsTerm err` (bootstrap restart S2)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/storage/wal/WAL__ReadAll.lean` (`WAL.ReadAll.spec`'s error arm).
+- **Defect.** The error arm said nothing of the error, but a caller tests it: `openWALFromSnapshot`
+  (`bootstrap.go:840-845`) calls `errors.Is(err, io.ErrUnexpectedEOF)`, which runs `err`'s `Is` and `Unwrap` methods,
+  so no proof of that call exists over the spec. S2's proof took the twin spec `WAL.ReadAll.specTerm`
+  (`WAL__ReadAllTerm.lean`, PROPOSED, not proved) as a hypothesis instead.
+- **Evidence.** `Proof/.../etcdserver/openWALFromSnapshot.lean` (`hReadAll`); every error `ReadAll` returns is a chain of
+  `*errorString`, `*fmt.wrapError`, `*fs.PathError` and `syscall.Errno` values, whose `Is`/`Unwrap` return.
+- **Change.** The error arm gains `∗ errIsTerm err` (a stronger post; callers' obligations unchanged), proved in
+  `WAL.ReadAll.wp_proof` with the callee posts it needs strengthened in their own proofs; `specTerm` retired and S2's
+  proof takes `WAL.ReadAll.spec`.
+- **Callee posts strengthened** (each a stronger post; existing callers drop the new conjunct): the error arms gain
+  `osErrKnown err` (`Proof/errors/ErrKnown.lean`: `nil`, an `Errno`, or a `*PathError` of one) in `os.File.SyncS`,
+  `fileutil.Fsync.specDirS`, `os.File.Close.wp_dirS`, `os.OpenFile.wp_dirSOk`/`os.Open.wp_dirSOk`,
+  `fileutil.OpenDir.spec`/`specOk`, `wal.syncDir.spec`, `os.File.Seek.wp_end`/`wp_endOff`, `os.File.Truncate.specAu`,
+  `fileutil.preallocExtendTrunc.specAu`/`preallocExtend.specAu` (and `Preallocate.specAu`, `⌜ext = false⌝ ∨ osErrKnown err`),
+  `fileutil.ZeroToEnd.specAu` and `ZeroToEnd.specWalTail`; `wal.dropStart.spec` gains `⌜err = nil⌝ ∨ errIsTerm err`,
+  and so do `wal.prefixFileMiss`, `wal.snapshotPrefix.spec` and `wal.reopenAtRecord.spec` (from
+  `openWALFiles`' and the decoder's error facts); `wal.errVar` carries `errTreeTerm` (`etc/gen-init.py`).
+  `ReadAll`'s `fmt.Errorf` calls go through `fmt.ErrorfErrsTerm.spec` (its `wp_Errorf` hypothesis dropped).
+- **Decision.** coordinator-E, 2026-12-02 (#50 7342748408: one canonical spec, no twin). Untrusted; no axiom or `sorry`.

@@ -1140,7 +1140,9 @@ def _walErrVar(x, tag):
     return [f'ihave #V{x} : (EtcdGrove.wal.errVar {x} : IProp GF) $$ []',
             '· unfold EtcdGrove.wal.errVar', '  iexists _', f'  iframe H{x}', '  isplitl []',
             '  · iapply EtcdGrove.errorString_errOk', f'    iexact E{tag}',
-            f'  · iapply EtcdGrove.errIsTerm_errorString x{tag}; iexact {{Hd:errors}}']
+            '  isplitl []',
+            f'  · iapply EtcdGrove.errIsTerm_errorString x{tag}; iexact {{Hd:errors}}',
+            f'  · iapply EtcdGrove.errTreeTerm_errorString x{tag}']
 
 
 # (metric-inits, 2026-11-19) a metric whose initializer is translated: `prometheus.New<Kind>` of an
@@ -1219,7 +1221,7 @@ LFS_SPECIAL['go_etcd_io.etcd.server.v3.storage.wal'] = dict(
 metrics `walFsyncSec`, `walWriteSec` (histograms) and `walWriteBytes` (a gauge) hold metrics whose
 `Observe`/`Add` return (`wal.metricsInit`), `SegmentSizeBytes` holds `64000000`, `MaxSaveBatchBytes`
 `2^42` (fix 0009), every error
-variable an error whose `Error()` returns and on which `errors.Is` returns (`wal.errVar`), and `openWALFilesFn` the function
+variable an error whose `Error()` returns and on which `errors.Is` returns, with its tree (`wal.errVar`), and `openWALFilesFn` the function
 `openWALFiles`, read-only for good. Its initializer
 allocates its variables, initializes its imports and runs their initializers: the metrics'
 translated `prometheus` constructors (metrics.go, over prometheus's `NewHistogram`, `ExponentialBuckets`
@@ -1228,7 +1230,7 @@ translated `errors.New` calls, `ErrCRCMismatch = walpb.ErrCRCMismatch` (`walpbIn
 crc32.MakeTable(crc32.Castagnoli)` (`hash.crc32.MakeTable.wp_proof`), and its untranslated `init`
 function (`prometheus.MustRegister` of the metrics), which the trust-boundary axiom `initFuncsOk`
 says returns.''',
-    imports=['Perennial.Proof.errors.NewVar', 'Proof.hash.crc32.MakeTable', 'Proof.errors.ErrIsTerm', 'Proof.errors.ErrorStringOk'] + PROM_CTORS,
+    imports=['Perennial.Proof.errors.NewVar', 'Proof.hash.crc32.MakeTable', 'Proof.errors.ErrIsTerm', 'Proof.errors.ErrTree', 'Proof.errors.ErrorStringOk'] + PROM_CTORS,
     alloc_types=dict({x: 'GoInterface' for x in _WAL_ERRS + _WAL_METRICS}, crcTable='Loc', openWALFilesFn='GoFunc',
                      SegmentSizeBytes='w64', MaxSaveBatchBytes='w64'),
     before=dict({x: metric_steps_to(x, k, f'EtcdGrove.wal.{t}') for x, k, t in
@@ -1239,7 +1241,7 @@ says returns.''',
                 ErrCRCMismatch=['try wp_auto',
                     'ihave #Hpb : (EtcdGrove.walpb.walpbInit : IProp GF) $$ []',
                     '· iapply isPkgInit_access $$ {Hd:go_etcd_io.etcd.server.v3.storage.wal.walpb}',
-                    'icases Hpb with ⟨%eC, #HpbC, #HpbOk, #HpbT, -⟩', 'try wp_auto'],
+                    'icases Hpb with ⟨%eC, #HpbC, #HpbOk, #HpbT, %xC, %heC, -⟩', 'try wp_auto'],
                 crcTable=['try wp_auto',
                           'rw [show (W32 2197175160) = _root_.Perennial.hash.crc32.castagnoliPoly from rfl]',
                           'wp_apply _root_.Perennial.EtcdGrove.hash.crc32.MakeTable.wp_proof as %tab #Htab',
@@ -1248,7 +1250,8 @@ says returns.''',
                                                     'walWriteSec', 'walWriteBytes', 'openWALFilesFn']] +
            [l for x, t in _WAL_NEW_ERRS for l in _walErrVar(x, t)] +
            ['ihave #VErrCRCMismatch : (EtcdGrove.wal.errVar ErrCRCMismatch : IProp GF) $$ []',
-            '· unfold EtcdGrove.wal.errVar', '  iexists _', '  iframe HErrCRCMismatch HpbOk HpbT'] +
+            '· unfold EtcdGrove.wal.errVar', '  iexists _', '  iframe HErrCRCMismatch HpbOk HpbT',
+            '  rw [heC]', '  iapply EtcdGrove.errTreeTerm_errorString xC'] +
            FIN_PRE[:6] +
            ['imodintro', 'unfold EtcdGrove.wal.walInit EtcdGrove.WalFs.walCrcTable EtcdGrove.wal.metricsInit',
             'iframe #'],

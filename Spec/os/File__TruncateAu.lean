@@ -25,6 +25,7 @@ public import Proof.os.ResizeAuW
 public import Proof.os.TcKnows
 public import Spec.fmt.ErrorOk
 public import GooseLang.Ext.Fs.FsNoErr
+public import Proof.errors.ErrKnown
 
 @[expose] public section
 
@@ -124,7 +125,7 @@ abbrev os.File.Truncate.specAu : Prop :=
          ((∃ zs, os.ftDoneH d.ino m sz.toNat zs) ∨
           ∃ xs' : List ByteG, ⌜xs'.map Prod.fst = xs.map Prod.fst⌝ ∗
             os.ftUndoneH d.ino m sz.toNat xs'))) ∗
-      fmtErrorOkOrNil err }}
+      fmtErrorOkOrNil err ∗ osErrKnown err }}
 
 end spec
 

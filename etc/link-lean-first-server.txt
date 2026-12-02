@@ -986,7 +986,7 @@ bootstrappedCluster__databaseFileMissing: semver_v3_New v3_Version__LessThan
 membership_RaftCluster__Members+Owned: Member__Clone sort_Sort MembersByID__Len MembersByID__Less MembersByID__Swap
 bootstrapRaftFromWAL: bootstrappedWAL__MemoryStorage raftConfig
 # (bootstrap restart S2, 2026-12-02) `openWALFromSnapshot` (proved) is not linked here either: its WAL callees
-# (`Open`, `ReadAll.specTerm`, `Close`, `Repair`, `Repair.specHeld`, `RecordSnapshotDrop`) are proved at the
+# (`Open`, `ReadAll`, `Close`, `Repair`, `Repair.specHeld`, `RecordSnapshotDrop`) are proved at the
 # file-extension instances, in the WAL Link; S5 links it with `bootstrapClusterWithWAL`
 zap_Logger__Named: ?
 raftConfig: zap_Logger__Named NewRaftLoggerZap
