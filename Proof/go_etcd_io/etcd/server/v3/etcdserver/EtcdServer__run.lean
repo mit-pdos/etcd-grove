@@ -1209,6 +1209,9 @@ theorem EtcdServer.run.wp_proofG
     icases Hmsinv0 with ⟨%pin, #Hlocpin, #Htag, -⟩
     iunfold srvMergeAttachment
     iexists msc, pin; iframe Hmsc Hmsci Hlocpin Htag
+  -- (G2 route (b), 2026-12-02) the loop gets its WAL share without the stop's claim, which `run` keeps for
+  -- its deferred `r.stop()` (`raftNode.stop` sends it on `stopped`)
+  icases rnWalTokL_keep γn (srvRAddr s) $$ Hwtl with ⟨Hwstop, Hwtl⟩
   wp_apply hRS Er γn (srvRAddr s) «$r0_ptr» P (∃ c : w64, srvCommittedOwn γr c)
     $$ [Hloop Hrdone Hcomm Hsend Hwtl]
   · rw [HEγr]; iframe Hrh Hrn Hmsinv0 Hslb0; iframe
@@ -1706,7 +1709,7 @@ theorem EtcdServer.run.wp_proofG
     icases srvStop.raft_stop s γn γk $$ [$Hrp $Htrs] with ⟨Hsc, HST⟩
     rw [← hST]
     (try wp_auto)
-    wp_apply hRStop Er γn (srvRAddr s) A $$ [$Hpkg $Hrn $HST $Hrunh $Hwta $Hsc $Happly]
+    wp_apply hRStop Er γn (srvRAddr s) A $$ [$Hpkg $Hrn $HST $Hrunh $Hwta $Hsc $Happly $Hwstop]
       as ⟨Hvac, %S, %σ, HrS, Hwc, %Hsh, #Hbi, #Hwcert, #Hdag⟩
     -- the records' commit at least the ghost log: `|A₀|` and `|A|` from `raftNode.stop` (S1: until
     -- then `|A₀|` from the restart data's false row 3, `rnRestartOk_commit`)

@@ -3,7 +3,7 @@
 **DRAFT (etcd_safe D3 restart line, D3-2; `notes/etcd-restart-axioms-packet.md` §1.5): the keep-mode built part**
 that `NewServer.specG_distK`'s success arm states (AR-1's fix (A), `/shared/tmp/ar1/verdict.md` §2; P5s's G2,
 `notes/etcd-dist-p5s.md` §4). In keep mode the member's generation keeps the graceful stop's token `token γ.wal.stop`
-in its crash slot (`srvDurKeep`), so the raft loop does not hold it: `rnWalTokLK` is `rnWalTokL` without it, and
+in its crash slot (`srvDurKeep`), so the raft loop does not hold it: `rnWalTokLK` (`InvRaftNode.lean` since G2-1, which `raftNode.start` takes) is `rnWalTokL` without it, and
 `srvBuiltGK` is `srvBuiltG` (`ServerOn.lean`) with `rnWalTokLK` in place of `rnWalTokL` and nothing else. Both are
 weakenings of today's (`srvBuiltG_keep`): the in-process construction gives them, the stop's token set aside.
 
@@ -33,19 +33,6 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
-
-/-- **The loop's share of the WAL in keep mode**: `rnWalTokL` without the stop's claim `token γ.wal.stop`, which
-the member's crash slot keeps (`srvDurKeep`). -/
-def rnWalTokLK (γ : RNNames GF) (r : Loc) : IProp GF :=
-  iprop(rnWalTok γ r (1 : Qp).half ∗
-    ∃ (st : GoInterface) (cid : w64), rnStorageAddr r ↦□ st ∗
-      walMetaIs γ.wal.h γ.id cid ∗ walPurgeRight γ.wal.h ∗ walStorRd st γ.wal.h)
-
-theorem rnWalTokL_keep (γ : RNNames GF) (r : Loc) :
-    rnWalTokL γ r ⊢ token γ.wal.stop ∗ rnWalTokLK γ r := by
-  unfold rnWalTokL rnWalTokLK
-  iintro ⟨H1, Hs, H2⟩
-  iframe Hs H1 H2
 
 /-- **The built part in keep mode** (see the file header): `srvBuiltG`'s rows, the loop's WAL share `rnWalTokLK`. -/
 def srvBuiltGK (on : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)

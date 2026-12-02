@@ -28,7 +28,7 @@ escrow (`rn_esc_take`). (R2c review F2, 2026-11-06: until then `wp_proofStop`, b
 `wp_proof` of a weaker `spec` without the image, used only by the `run.spec` R2c-4 removed.) -/
 theorem raftNode.stop.wp_proof : raftNode.stop.spec (GF := GF) (hG := hG) := by
   intro E γ r A
-  wp_start as ⟨#Hr, HST, Hrun, Hwt, Hsc, Happ⟩
+  wp_start as ⟨#Hr, HST, Hrun, Hwt, Hsc, Happ, Hws⟩
   iunfold isRaftNode at Hr
   iNamed Hr
   iunfold rnWalTokA at Hwt
@@ -51,8 +51,8 @@ theorem raftNode.stop.wp_proof : raftNode.stop.spec (GF := GF) (hG := hG) := by
     · ipureintro; exact ⟨rfl, rfl⟩
     isplitr
     · iapply is_bag_is_chan $$ Hbag
-    iapply bag_send_au γs stc _ () _ $$ [$Hlc1 $Hlc2] Hbag [HST Hrun Hwo Hwap]
-    · iframe HST Hrun Hwo Hwap
+    iapply bag_send_au γs stc _ () _ $$ [$Hlc1 $Hlc2] Hbag [HST Hrun Hwo Hwap Hws]
+    · iframe HST Hrun Hwo Hwap Hws
     inext
     wp_auto
     wp_apply_core chan.wp_receive dnc γ.done $$ Hdch

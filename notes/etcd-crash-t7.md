@@ -276,3 +276,25 @@ Either way the generation's keep gets the token only through `srvWalKeep` (one o
   `rnStopImage` that restartN consumes: 1.5-3k lines.
 - **Next:** Upamanyu's decision on T1/T2. Then the token's threading: `WalAreas.lean:207` keeps `Hc`, `CreateSrv`
   ties the token to the new WAL, `bootOk`, `NewServer`. Then G2 by (b), then P4.
+
+## G2-1 (2026-12-02, agent G2-1 of etcd-grove-03)
+
+**START HERE.** G2 by route (b), the raft-wrapper half, done in the uniform form (no mode parameter below `run`):
+the stop's claim `token γ.wal.stop` now always travels with the stop, in both modes.
+- `rnStopBag` (`InvRaftNode.lean`): `stopped`'s payload ends in `(token γ.wal.app ∗ token γ.wal.stop)`.  `newRaftNode`'s bag allocation at the new payload.
+  `rnWalTokLK`/`rnWalTokL_keep` moved here from `ServerOnK.lean` (unchanged).
+- `raftNode.start.spec`: takes `rnWalTokLK` (was `rnWalTokL`); `onStop` gets the token from `stopped`. A
+  weaker precondition, so the old spec is a corollary by weakening (no twin). Proof re-checked.
+- `raftNode.stop.spec`: one more premise, `token γ.wal.stop` (sent on `stopped`). Its only caller is `run`.
+- `run` (in process, statement unchanged): splits `rnWalTokL` by `rnWalTokL_keep` before `r.start`, keeps the token
+  through its loop, gives it to the deferred `r.stop()`. No other spec changed (`Start`, `NewServer`, `srvBuiltG`,
+  T2, P6, `memberKeepR` untouched).
+- Why not a keep-mode variant of `isRaftNode`: the bag's predicate is fixed in `newRaftNode` before `γw` exists
+  (`E.ST` cannot name `γw.wal.stop`), so a mode would need a new field in `RNEnv`/`RNNames`. The uniform form needs none.
+
+**Left (steps 3-5, keep mode only):** generalize `run.spec` over `K : Bool`: `isServerRunC` gets a loop-share
+parameter (default `rnWalTokL γn (srvRAddr s)`, `rnWalTokLK` in keep mode) and SP `srvStopReq … ∗ token γn.wal.stop`
+in keep mode. The proof does a case split on `K` at the split before `r.start` (in keep mode: nothing kept) and at the
+stop receive (in keep mode: the token comes out of `HSP`). Then `Start`/`start` over `srvBuiltGK`, `srvStop.keep`'s
+`HardStop`/`Stop` putting the token in the request, and `newRaftNode`'s post (today it gives `token γw.wal.stop`
+separately, so a keep-mode caller already gets `rnWalTokLK` plus the token for the keep: maybe no change).
