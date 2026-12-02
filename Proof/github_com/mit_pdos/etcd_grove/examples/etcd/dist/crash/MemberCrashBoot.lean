@@ -32,6 +32,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Mem
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.ClusterStartC
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.DeploymentClass
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.MemberKeepSlot
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.MemberSlotAlloc
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.NewServerDistCanonical
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.ServeDistCanonical
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.AdequacyMember
@@ -272,7 +273,36 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
           -- from `memberBoot`'s raft state, vacancy and snapshot map and `wal.bootRes`; restart:
           -- `srvCrashImage_splitK` then `srvKeepRestart_alloc` at the key `srvKeyR ρo γm D`, `srvKeyR_at`), the
           -- slot closed at its booted arm (`£ 1 ∗ token γb`), then `hNS` at the arm and `isServerBuiltC_of_gapK`
-          sorry
+          icases Hb with (⟨%ρ, %E₀, %Φs, %r, %Hkc, Hmb, Hwb⟩ | Hb)
+          · -- (P4-22, P4-24) a first start: the keep slot at `.first false false false`, the key `srvKeyF ρ`
+            iunfold etcdstart.memberBoot at Hmb
+            icases Hmb with ⟨%Hρb, %Hnsn, ⟨Hnb, Hrs, Hv⟩, #Hsrl, #Hidc, #Hpfxi, #Hidk, #HNZ0, #Hpmint, #Hrdctx,
+              Hids, Hwtok, Hidx, Hcokm, Hrev, Hnk, #Hkvinv, Hreg, %γd, %Hsloc, Hsdir⟩
+            icases (lc_split (n := 2) (m := 1)).1 $$ Hlc3 with ⟨Hlc2, Hl1⟩
+            imod (srvKeepFirst_alloc (memberCfgD d i) { (memberClD c d boot).γ with reg := r } (memberIdD d i) γd
+              (memberCrash.memberKbOf (memberIdD d i) KeepB ⟨fl, lctx, nh, gs, th, cr⟩)
+              (memberCrash.memberKbcOf (memberIdD d i) KeepBc ⟨fl, lctx, nh, gs, th, cr⟩)
+              (srvKeyF ρ) (⊤ \ ↑memberCrash.memberGenN)) $$ [Hlc2 Hwb Hrs Hv Hsdir]
+              with ⟨Hwbk, Hva, %γph, %γt, #Hkinv, Hph, Htkt⟩
+            · iframe
+            imod Hclose $$ [Hl1 Htkb Htkt] with -
+            · inext; iright; ileft
+              iframe Hl1 Htkb
+              iexists r, γd, RaftState.init, srvKeyF ρ, γph, γt
+              iframe Hkinv Htkt
+            imodintro
+            iframe Hnc
+            -- P4's remaining goal (P4-24), first start: `hNS … .fresh` (`specArmF_distK`) at the cfg `cfg`, the
+            -- raft names `{ c.γ with reg := r }`, the key `srvKeyF ρ`, from `Hpre`, the rows of `memberBoot`, `Hwbk`
+            -- (`wal.bootResK (memberCfgD d i)`, its `DataDir'` the cfg's), `Hva`, `Hkinv`, `Hph`, the lessor
+            -- half/slot `Hlh Hls`; the post through `isServerBuiltC_of_gapK` to `memberBuiltLK true` (`HΦ'`)
+            sorry
+          · -- P4's remaining goal (P4-24), restart: from `Hb` (`memberRestartBoot γ' ρ E₀ Φs id ∗ srvCrashImage γ' ρo
+            -- id (memberCfgD d i).DataDir'`, `γ' = { c.γ with reg := r }`, `restartNames ρo ρ`, `kvCongr`), `Hlc3`,
+            -- `Htkb`, `Hnc`, `Hclose`, the lessor half/slot: `srvCrashImage_splitK`, `srvKeepRestart_alloc` at
+            -- `srvKeyR ρo γm D`, close `Hclose` at the booted arm, then `hNS … .crash` and `isServerBuiltC_of_gapK`
+            -- for `WP NewServer(cfg) {{ Φ' }}`
+            sorry
         · imod Htkb2 with Htkb2
           iexfalso
           iapply token_exclusive (GF := etcdDistGF) γb $$ Htkb Htkb2
