@@ -78,10 +78,12 @@ theorem replica.Replica.waitForPeerConnections.spec_holds (hSC : replica.Replica
     #HAlive, -, #HRPC, -, -, -, #HShut, -, -, -, -, -, -, #HEwma, #HLat, #HDt, %HL, #HLf,
     #HCI, -, -⟩
   ihave %Hal := ownSlice_len _ _ _ $$ HL0
-  have hN : L.length = 5 := HL.1
-  have hid5 : id < 5 := by have := HL.2; omega
+  have hN : L.length = nR := HL.1
+  have hnR7 := nR_le
+  have hid5 : id < nR := by have := HL.2; omega
   have hidz : sint.Z (W64 (sint.Z (W32 (id : Int)))) = (id : Int) := by word
-  have hal : sint.Z p.addrs.len = 5 := by have h1 := Hal.1; have h2 := Hal.2; rw [hN] at h1; word
+  have hal : sint.Z p.addrs.len = nR := by
+    have h1 := Hal.1; have h2 := Hal.2; rw [hN] at h1; change _ = (sint.Z _).toNat at h1; omega
   have hgl : L[id]? = some (L.getD id []) := by
     rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega)]; rfl
   ihave #Hap := fwRO_addrProto γ L id HL.2 $$ HLf HCI
@@ -165,7 +167,7 @@ theorem replica.Replica.waitForPeerConnections.spec_holds (hSC : replica.Replica
   wp_if_destruct
   · exfalso; simp only [goose_wp_simp_extra, goose_wp_simp] at Hif
   ipersist Hlis
-  ihave HJ : (∃ k : Nat, "i" ∷ i_ptr ↦ W32 (k : Int) ∗ "%Hk" ∷ ⌜id + 1 ≤ k ∧ k ≤ 5⌝ ∗
+  ihave HJ : (∃ k : Nat, "i" ∷ i_ptr ↦ W32 (k : Int) ∗ "%Hk" ∷ ⌜id + 1 ≤ k ∧ k ≤ nR⌝ ∗
       "Hwf" ∷ wfOwnX γ id L p ∗ "Hnl" ∷ netLis (extLocalGS netExt (L := hG.goose_localGS)) l (L.getD id []) true) $$ [i Hwf Hnl]
   · iexists id + 1
     rw [show W32 (id : Int) + W32 1 = W32 ((id + 1 : Nat) : Int) by word]
@@ -174,6 +176,7 @@ theorem replica.Replica.waitForPeerConnections.spec_holds (hSC : replica.Replica
   wp_for HJ
   rw [hN]
   wp_if_destruct
+  all_goals try simp only [sintZ_nR] at Hif
   · -- one more accept
     wp_apply (net.Listener.Accept.spec_addrOk EpNetDeps.accept) tl l x (L.getD id [])
         (fun _ => netLis (extLocalGS netExt (L := hG.goose_localGS)) l (L.getD id []) true)
@@ -203,7 +206,7 @@ theorem replica.Replica.waitForPeerConnections.spec_holds (hSC : replica.Replica
       rw [show W32 (k : Int) + W32 1 = W32 ((k + 1 : Nat) : Int) by word]
       iframe
       ipureintro
-      have : k < 5 := by
+      have : k < nR := by
         revert Hif; word
       omega
     · icases net.resErr_netErr _ _ _ _ _ _ _ $$ Herr with %Herr'
@@ -224,7 +227,7 @@ theorem replica.Replica.waitForPeerConnections.spec_holds (hSC : replica.Replica
       rw [show W32 (k : Int) + W32 1 = W32 ((k + 1 : Nat) : Int) by word]
       iframe
       ipureintro
-      have : k < 5 := by
+      have : k < nR := by
         revert Hif; word
       omega
   · -- done: the cells and the listener go back to `ConnectToPeers`
