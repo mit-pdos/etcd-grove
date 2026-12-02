@@ -1033,7 +1033,9 @@ etcdserver_NewServer+RAt: zap_Logger__Error zap_Error zap_Logger__Info zap_Logge
 # (its goroutine can panic: `dbOpensOk`), the snapshotter's `DBFilePath`, `os.Rename` and the
 # configuration's `BackendPath`; raft's metadata getter and `fmt.Errorf` are linked elsewhere (`@`).
 fmt_Errorf: @
-snap_Snapshotter__DBFilePath:
+# (KC-12, 2026-12-02) proved with its body: `fileutil.ReadDir` with no error (`ReadDir.wp_specNE`, over
+# `sort.Strings` and `filepath.Ext`), `fmt.Sprintf`, `filepath.Join`, `fileutil.Exist` at any instances
+snap_Snapshotter__DBFilePath: =_root_.Perennial.sort.wp_Strings filepath_Ext filepath_Join =_root_.Perennial.fmt.wp_Sprintf =go_etcd_io.etcd.client.pkg.v3.fileutil.Exist.wp_proof
 # (claim #34, 2026-11-23) the snapshotter's constructor, proved (`snapshotterRO` defined, the
 # `fsyncDir` field: axiom review in notes/axiom-review/)
 snap_New: zap_NewNop
@@ -1051,6 +1053,8 @@ filepathlite_Clean: filepathlite_lazybuf__index filepathlite_lazybuf__append fil
 filepath_Clean: filepathlite_Clean
 filepath_join: filepath_Clean
 filepath_Join: filepath_join
+filepathlite_Ext: filepathlite_IsPathSeparator
+filepath_Ext: filepathlite_Ext
 datadir_ToMemberDir: filepath_Join
 datadir_ToSnapDir: filepath_Join datadir_ToMemberDir
 datadir_ToBackendFileName: filepath_Join datadir_ToSnapDir

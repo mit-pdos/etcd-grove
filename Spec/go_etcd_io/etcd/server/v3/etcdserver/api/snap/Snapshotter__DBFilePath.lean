@@ -1,15 +1,17 @@
 /-
-`snap.Snapshotter.DBFilePath(id)` (`etcdserver/api/snap/db.go`; names only): the path of the
+`snap.Snapshotter.DBFilePath(id)` (`etcdserver/api/snap/db.go`): the path of the
 database snapshot of index `id` if the file exists, else an error (the snapshot directory
-unreadable, or no such file: `ErrNoDBSnapshot`, with a warning). The trust boundary (D22 S-f,
-2026-10-19; an axiom in `Proof/.../snap/Snapshotter__DBFilePath.lean`). Lean-first (no Rocq
-counterpart); the vocabulary is `Proof/.../snap/Defs.lean`.
+unreadable, or no such file: `ErrNoDBSnapshot`, with a warning). Until KC-12 (2026-12-02) the trust
+boundary (D22 S-f, 2026-10-19; an axiom); now proved with its body in
+`Proof/.../snap/Snapshotter__DBFilePath.lean`. Lean-first (no Rocq counterpart); the vocabulary is
+`Proof/.../snap/Defs.lean`.
 -/
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Defs
 public import Spec.fmt.ErrorOk
 public import GeneratedProof.go_etcd_io.etcd.server.v3.etcdserver.api.snap
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.Base
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvSnapshot
 
 @[expose] public section
@@ -35,10 +37,14 @@ epochs, S8d, 2026-10-24; with the file there, `ErrNoDBSnapshot` is not returned)
 `dir` field, `isSnapshotter ss sd`; until then over the opaque `snapDBPath ss`,
 `notes/snapdir-crossworld.md`.) The error is
 `fmtErrorOk` (fmt soundness 2, 2026-11-18: until then `fmt.argOk`, which no longer says it has
-`Error() string`, what `Errorf`'s `%w` of it needs). -/
+`Error() string`, what `Errorf`'s `%w` of it needs). (KC-12, 2026-12-02, `notes/specs-only/ledger.md`)
+The package's initialization, `isPkgInit` of `snap`, as `SpecPlan`'s: the body calls `fileutil`, `fmt`
+and `filepath`. (The proof never takes the error arm: under the file extension's `FsNoErrAll` the
+directory read does not fail; `dirReadOk` stays opaque, `ReleaseSnapDBs`'s axiom names it.) -/
 abbrev snap.Snapshotter.DBFilePath.spec : Prop :=
   ∀ (ss : Loc) (sd : GoString) (id : w64) (D : backend.Data),
-  {{ isSnapshotter (GF := GF) ss sd ∗ backend.fileAt (snapDBPath sd id) D }}
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.snap ∗
+      isSnapshotter (GF := GF) ss sd ∗ backend.fileAt (snapDBPath sd id) D }}
     (App (Val (ss @!! go.GoType.PointerType
         _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter.ty @!!
         go!"DBFilePath")) (Val #id))

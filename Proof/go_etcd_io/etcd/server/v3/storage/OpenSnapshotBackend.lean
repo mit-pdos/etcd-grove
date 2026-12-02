@@ -66,9 +66,11 @@ theorem storage.OpenSnapshotBackend.wp_proof
   · iPkgInit
   ihave #Hfmt : isPkgInit (PROP := IProp GF) pkg_id.fmt $$ []
   · iPkgInit
+  ihave #Hsnap : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.snap $$ []
+  · iPkgInit
   wp_auto
   wp_apply wp_GetIndex $$ [$Hraftpb $Hsm] as Hsm
-  wp_apply wp_DBFilePath $$ [$Hss $Hf] as %p %err ⟨Hf, Hp⟩
+  wp_apply wp_DBFilePath $$ [$Hsnap $Hss $Hf] as %p %err ⟨Hf, Hp⟩
   icases Hp with (%Hp | ⟨%Herr, Hok⟩)
   · obtain ⟨rfl, rfl⟩ := Hp
     wp_auto

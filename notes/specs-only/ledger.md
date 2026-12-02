@@ -8,6 +8,21 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-02: `snap.Snapshotter.DBFilePath`'s pre lacked the package's initialization (KC-12)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/api/snap/Snapshotter__DBFilePath.lean` (until now
+  the axiom of D22 S-f). SpecPlan's `snap/Snapshotter__DBFilePath.lean` already has it.
+- **Defect.** The pre was `isSnapshotter ss sd ∗ backend.fileAt (snapDBPath sd id) D`: no `isPkgInit` of
+  `snap`, harmless for an axiom, but the body calls `fileutil.ReadDir` (`os.Open`, whose proof needs
+  `syscall`'s initialization), `fmt.Sprintf` and `filepath.Join`, whose specs take their packages'
+  `isPkgInit`, which nothing in the pre gives.
+- **Evidence.** The proof of `DBFilePath` with its body (`Proof/.../snap/Snapshotter__DBFilePath.lean`).
+- **Change.** The pre gains `isPkgInit pkg_id.…snap` first, as SpecPlan's; its one caller,
+  `storage.OpenSnapshotBackend`, gets it from `storage`'s (`iPkgInit`). The post is unchanged (its error
+  arm, `¬ dirReadOk ss`, is never taken by the proof).
+- **Decision.** KC-12 (extra premise on a now-proved internal spec that its caller in the branch
+  discharges, converging to SpecPlan's), for etcd-grove-03's review.
+
 ## 2026-12-01: `grpc.Dial`'s credentials premise admitted nil credentials; `NewClient` widened for `DialContext` (quepaxa-dial, helper h61)
 
 - **Spec.** `Spec/google_golang_org/grpc/Dial.lean` (`grpc.Dial.spec`, until now the axiom of

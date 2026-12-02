@@ -306,10 +306,12 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest__String
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.exceedsRequestLimit
 public import Proof.path.filepath.Clean
 public import Proof.path.filepath.Dir
+public import Proof.path.filepath.Ext
 public import Proof.path.filepath.Join
 public import Proof.path.filepath.join
 public import Proof.internal.filepathlite.Clean
 public import Proof.internal.filepathlite.Dir
+public import Proof.internal.filepathlite.Ext
 public import Proof.internal.filepathlite.FromSlash
 public import Proof.internal.filepathlite.IsPathSeparator
 public import Proof.internal.filepathlite.VolumeName
@@ -794,6 +796,7 @@ public import Proof.encoding.json.Results
 public import Net.Proof.models_lab.jsoncodec.Linked
 public import Proof.bytes.BufferLinked
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot__GetIndex
+public import Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.Exist
 public import Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir
 public import Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.FsyncS
 public import Proof.os.File__SyncS
@@ -1357,13 +1360,17 @@ theorem consistentIndex.wp_UnsafeSave :
     consistentIndex.UnsafeSave.spec (GF := GF) (hG := hG) :=
   consistentIndex.UnsafeSave.wp_proof schema.wp_UnsafeUpdateConsistentIndex schema.wp_UnsafeUpdateConsistentIndexRaftTerm
 
-theorem snap.Snapshotter.wp_DBFilePath :
-    snap.Snapshotter.DBFilePath.spec (GF := GF) (hG := hG) :=
-  snap.Snapshotter.DBFilePath.wp_proof
+theorem filepathlite.wp_IsPathSeparator :
+    filepathlite.IsPathSeparator.spec (GF := GF) (hG := hG) :=
+  filepathlite.IsPathSeparator.wp_proof
 
-theorem os.wp_Rename :
-    os.Rename.spec (GF := GF) (hG := hG) :=
-  os.Rename.wp_proof
+theorem filepathlite.wp_Ext :
+    filepathlite.Ext.spec (GF := GF) (hG := hG) :=
+  filepathlite.Ext.wp_proof filepathlite.wp_IsPathSeparator
+
+theorem filepath.wp_Ext :
+    filepath.Ext.spec (GF := GF) (hG := hG) :=
+  filepath.Ext.wp_proof filepathlite.wp_Ext
 
 theorem filepathlite.lazybuf.wp_index :
     filepathlite.lazybuf.index.spec (GF := GF) (hG := hG) :=
@@ -1376,10 +1383,6 @@ theorem filepathlite.lazybuf.wp_append :
 theorem filepathlite.lazybuf.wp_string :
     filepathlite.lazybuf.string.spec (GF := GF) (hG := hG) :=
   filepathlite.lazybuf.string.wp_proof
-
-theorem filepathlite.wp_IsPathSeparator :
-    filepathlite.IsPathSeparator.spec (GF := GF) (hG := hG) :=
-  filepathlite.IsPathSeparator.wp_proof
 
 theorem filepathlite.wp_volumeNameLen :
     filepathlite.volumeNameLen.spec (GF := GF) (hG := hG) :=
@@ -1408,6 +1411,14 @@ theorem filepath.wp_join :
 theorem filepath.wp_Join :
     filepath.Join.spec (GF := GF) (hG := hG) :=
   filepath.Join.wp_proof filepath.wp_join
+
+theorem snap.Snapshotter.wp_DBFilePath :
+    snap.Snapshotter.DBFilePath.spec (GF := GF) (hG := hG) :=
+  snap.Snapshotter.DBFilePath.wp_proof _root_.Perennial.sort.wp_Strings filepath.wp_Ext filepath.wp_Join _root_.Perennial.fmt.wp_Sprintf go_etcd_io.etcd.client.pkg.v3.fileutil.Exist.wp_proof
+
+theorem os.wp_Rename :
+    os.Rename.spec (GF := GF) (hG := hG) :=
+  os.Rename.wp_proof
 
 theorem datadir.wp_ToMemberDir :
     datadir.ToMemberDir.spec (GF := GF) (hG := hG) :=
