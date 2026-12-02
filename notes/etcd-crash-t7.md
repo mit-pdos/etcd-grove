@@ -749,3 +749,34 @@ the three open items (WAL area tie, the image's split, the stop token in the slo
   spec re-derived, reviewed before Lean.
 - Sorries unchanged (3: P4, A, `clusterStartDCC`); no axiom/opaque. Commits `363cb68be1`, `e32085d572`. Built:
   20261202-200545-3469597 (green: `MemberCrashBoot`, `MemberSlotAlloc`, `MemberKeepSlot`, `MemberCrash` and cones).
+
+## P4-7 (2026-12-02, agent P4-7 of etcd-grove-03): STOPPED before any Lean change (a design step false in Lean)
+
+**START HERE.**
+- **The finding.** Decision (b)'s corollary does not hold: `MainLogger.spec`'s proof calls `NewServer` by
+  `specG_dist` (non-keep: post `srvBuiltG`, `Start` at `K = false` through `memberBuiltL`/`isServerBuilt_offC`), and
+  its user `AdequacyMember.lean` (l. 137) supplies `specG_dist` from the `NewServer_dist` axiom. `MainLogger.specC`'s
+  fresh arm must be the law's fresh arm (`specArmF_distK`, keep mode, post `srvBuiltGK`, `Start` at `K = true`): P4's
+  first generation needs its keeps (`srvKeepFirst_alloc`). The only bridge goes the other way
+  (`NewServer.specCanon_dist_G`: fresh arm ⊢ `specG_dist`, dropping the keeps); no axiom or proof asserts the fresh
+  arm (`NewServerDistCanonical.lean`'s header: "a definition only"). So re-deriving `MainLogger.spec` from
+  `specC` would give `MainLogger.wp_proof` a premise its users cannot discharge: a trust-base change (assert the
+  canonical arm) or an unprovable link.
+- **What is possible without it (recommended):** item (1) alone, generic in `K`: a defs module beside
+  `etcdstart/Start.lean` with `memberBuiltLK K s ρ E₀ lg γn id N served m γl` (`memberBuiltL`'s rows with
+  `isServerBuilt … ∗ srvStop.keep` replaced by `∃ Er at₀ x₀, isServerBuiltC .off s γA ci TM E ρ ρ.rd Er γrn b
+  (W64 0) at₀ (W64 0) x₀ N (rnWalTokLM K γrn (srvRAddr s))` and `E.authMode = .off`), its split (copy of
+  `memberBuiltL_split`, `MemberSplit.lean` l. 353, which never opens the built row) and `wp_Start_builtLK`
+  (`wp_Start_builtL`'s proof from `isServerBuiltC_mid` on; `Start.spec` at `K`, whose post differs only in the
+  stop right's `srvStopReqK K`, which `memberUpL` drops). Then the after-`NewServer` run (`MainLogger.lean`
+  l. ~380-470, auth off) as one lemma over `memberBuiltLK K … false` (its WP stated by the caller's context:
+  simplest as a `MainLogger` spec generic in the `NewServer` step, below). `MainLogger.spec` uses it at `K = false`
+  (`isServerBuilt_offC` + `srvStop.slot_intro`, as now), P4's run at `K = true` (`isServerBuiltC_of_gapK` + slot).
+- **Needs a decision (etcd-grove-03):** with (b)'s corollary out, either (i) `MainLogger.specC` as a second spec of
+  `MainLogger` sharing the run lemma (a twin by the rule, until (A) proves the canonical arm and
+  `AdequacyMember` moves to `specC`, retiring `MainLogger.spec`); or (ii) one spec `MainLogger.specC` whose
+  `NewServer` step is a hypothesis over an abstract row family reaching `memberBuiltLK K` (instances: `specG_dist`
+  at `K = false` for today's spec, the law's arms at `K = true` for P4), `MainLogger.spec` its corollary; or (iii)
+  assert the canonical fresh arm (trust base: user). Recommend (ii) if its hypothesis stays readable, else (i)
+  with the retirement recorded.
+- Nothing changed in Lean; sorries unchanged (3: P4, A, `clusterStartDCC`); no build needed.
