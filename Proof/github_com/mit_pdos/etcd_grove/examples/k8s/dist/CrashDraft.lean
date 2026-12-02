@@ -8,6 +8,7 @@ The statement `k8s_robust.spec` and `members`/`others` are in `Spec/.../examples
 - `CrashConds`: the statement's three conditions, as one shorthand for the skeleton.
 - `ObBootFacts`, `ObEnv`, `ObFsInit`: the internal obligations the old form's premises became (the scope
   note's KC-4 list); hypotheses of what discharges `K8sBootC`/`K8sBootCBad`, or of `k8s_safe_of_boot`.
+  `ObBootFacts` is proved (`obBootFacts`, KC-7).
 - `K8sBootC`/`K8sBootCBad` and `k8s_safe_of_boot`: the reduction to the machines' boot WPs, by etcd-dist's
   crash bridge `robust_of_dist_crash_adequacy_etcdNet` at D4b's issue record, as etcd-dist's `etcd_safe_of_boot`.
   Not `EtcdBootC`: that one is stated over etcd-dist's deployment and stable programs (the scope note's
@@ -23,6 +24,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.BootSkel
 public import Robustness.NoCrash
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.BootFactsWf
 
 @[expose] public section
 
@@ -55,6 +57,10 @@ They are what the old form's premises became: proved inside the boot, not stated
 
 /-- **`BootFacts` from `WellFormed`** (Upamanyu's ruling: route (b), proved). -/
 def ObBootFacts : Prop := ∀ d : Deployment, d.WellFormed → ∃ boot, etcd_dist.BootFacts d.cluster boot
+
+/-- **`ObBootFacts` holds** (KC-7): the log is `etcd_dist.bootOf` of the cluster's members
+(`etcd_dist.bootFacts_of_wf`, from the cluster's `WellFormed`). -/
+theorem obBootFacts : ObBootFacts := fun d hd => ⟨_, etcd_dist.bootFacts_of_wf hd.1⟩
 
 /-- **`EtcdEnv` of a well-formed k8s deployment**: `authRecordsFit`, `apply.backendUnderQuota`,
 `grpcRepliesFit`, `leasePeersOk` from the k8s workload's bounds; `storage.diskOk` from the semantics' no
