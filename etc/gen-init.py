@@ -6310,8 +6310,9 @@ PART_INITS = ['github_com.anishathalye.porcupine', 'github_com.mit_pdos.etcd_gro
               # Code/os.toml, rawConn)
               'internal.filepathlite',
               # (#37 stage S3b, 2026-12-02) `proto`'s new import (the model's `Unmarshal` reads
-              # `protowire.DefaultRecursionLimit`) and raftpb's (its `PbModel*` methods call pbcodec)
-              'google_golang_org.protobuf.encoding.protowire', 'models_lab.pbcodec']
+              # `protowire.DefaultRecursionLimit`; raftpb's other new import, pbcodec, has an `Init.lean`
+              # that reaches no raft, which the parts import as it is)
+              'google_golang_org.protobuf.encoding.protowire']
 
 
 def part_paths(inits):

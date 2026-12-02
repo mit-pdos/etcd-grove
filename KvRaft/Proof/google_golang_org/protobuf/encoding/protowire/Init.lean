@@ -7,7 +7,7 @@ variable).
 -/
 module
 
-public import Proof.google_golang_org.protobuf.PkgInit
+public import KvRaft.Proof.go_etcd_io.raft.v3.Base
 public import Proof.runtime.PkgInitExt
 
 @[expose] public section

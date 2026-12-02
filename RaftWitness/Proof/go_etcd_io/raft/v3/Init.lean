@@ -39,7 +39,7 @@ public import RaftWitness.Proof.os.Init
 public import RaftWitness.Proof.google_golang_org.protobuf.reflect.protoreflect.Init
 public import RaftWitness.Proof.google_golang_org.protobuf.runtime.protoimpl.Init
 public import RaftWitness.Proof.google_golang_org.protobuf.encoding.protowire.Init
-public import RaftWitness.Proof.models_lab.pbcodec.Init
+public import Proof.models_lab.pbcodec.Init
 public import Perennial.Proof.sync.atomic.Link
 
 @[expose] public section
