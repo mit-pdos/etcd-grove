@@ -1254,7 +1254,7 @@ before `fastSafe`/`chosenSafe` (the Lemma 11 case uses Visibility of the post-st
 | A-lb | count, wait, acc, commit, promise (`hRecover`) | per phase above; counts by the stream model (one reply per sender, removed from `net` when counted) |
 | A-net | deliver, lose, every send | FIFO; Accept/Commit at `β` follow the Validates at `β` on each stream |
 
-### 11.5 Progress (h108, h109, h112, h114, h115, h116, h117, h118, h119, 2026-12-02; every file below builds, no `sorry`, no axiom)
+### 11.5 Progress (h108, h109, h112, h114, h115, h116, h117, h118, h119, h121, 2026-12-02; every file below builds, no `sorry`, no axiom)
 
 Files in `EpaxosStar/Proof/github_com/imdea_software/swiftpaxos_epaxos/Model/Proof/`:
 
@@ -1281,6 +1281,8 @@ Files in `EpaxosStar/Proof/github_com/imdea_software/swiftpaxos_epaxos/Model/Pro
 | `InitRec.lean` (h118) | **`AInit`** (A-init): per record (`ARec E`, `E` the replica's events in the final system) `initDeps = some d ⇒ initCmds = some c` and a pre-accept or validation of `(c, initSeq, d)`; `isPreAccepted status ⇒` a pre-accept with reported value `valOf r` and initial `(initSeq, initDeps)`. Per block `AR E` (state only) for the blocks that do not write `init*`, `AK E` (`AO E os → AR E σ`: the block's events in `E`) for `hPreAccept`, `hPropose`, `hValidate`, `recoverFromQuorum`, `hPrepareReply`; `validateHere` at a PREACCEPTED(_EQ) record rewrites the same triple (`IRecs` of `Unique.lean` and `PUnique (OwnInit S')`, `S'` reachable). **`initRec_reachable`**, **`preAccRec_reachable`** |
 | `One.lean` (h117) | **A-one**: **`One.OneInv`** = `msg` (every Accept `(fr, to, a)` sent has `fr`'s `accepted a.x a.ballot ⟨a.command, a.seq, a.deps⟩` event), `src` (every `accepted x b v` of `p` is at a ballot `p` owns, or copies an Accept `(x, b, v)` sent), `st` (per replica `l`, `OSt (ownAccs S l) (S.rs l)`: `ownAccs` its acceptances at ballots it owns; `Fl` a flagged bookkeeping (`preparing ∨ validating ∨ waiting`) is at status NONE; `Uniq` one value per `(x, b)`; `Held` each own acceptance's instance has a bookkeeping at `lastTriedBallot ≥ b`, at `= b` with status ≥ ACCEPTED). Per block `OKBu U σ (σ', os)`: for every list `E` of earlier own acceptances, `OSt E σ → U → OSt (E ++ accs os) σ'`, and the Accepts of `os` are logged in `os` (the accumulator carries the step's earlier acceptances to its later blocks; no state relation needed); preconditions `Undec` (`recoveryAccept`, `endWait`: status < ACCEPTED, from `Fl` and the flag seen) and `NoneAt` (`recoverFromQuorum`, carried from `hPrepareReply`'s `preparing` through its `modLb`s, `ON`). `hAccept` apart: its event is at the sender's ballot (A-own) and the sender is another replica (`no_self_sends`), so not own. **`oneInv_reachable`**, **`acceptIssued_unique`** (`acceptIssued S x b v → acceptIssued S x b v' → v = v'`; axioms propext, Classical.choice, Quot.sound) |
 | `Rok.lean` (h119) | **A-rok 1-4** (RecoverOK soundness). **`RokInv`**: `st` (per record `RRec`: `vbal ≤ bal`; a bookkeeping at ACCEPTED or above only on a record at ACCEPTED or above; a PREACCEPTED(_EQ) record is backed by its replica's `preAccepted` event reporting its `seq`/`deps`), `dv` (an `accepted`/`committed` event of `p` at `w` ⇒ `p` holds the instance decided with `vbal ≥ w`), `rep` (a RecoverOK `m` of `p` (`RokBy`: sent by `p` or `p`'s `selfReply`): `p` still promised `≥ m.ballot`, its `vbal` reached `m.ballot` or is `m.vballot` with decidedness reported (`RepSt`); `m.acceptorId = p`, `m.ballot ≥ n`, and the four items `Rok1`-`Rok4`). Per handler `QKP E τ p` (`RSt` with the events `E` plus the outputs', `VRel`: `bal`, `vbal`, decidedness only rise, and `vbal` is kept with its decidedness or reaches the old promise; outputs: `LowOut` against the block's input (an acceptance/commit at `w ≥` the promise or at the decided `vbal`; a pre-accept only at an initial promise), `DvOut` at its final state, `NoRok`); `hPrepare`/`hRecover` apart (`QKQ`, `NewSt`), their replies' items from the pre-state: `stateRecorded` (1), `dv` (2), `evPA` + `RRec` + `IRec`/`initUnique` + `preAcceptOnce` (3, 4: `pa_eq`, `pa_triple`). `liveAt` threaded as in `Bal.lean`. **`rokInv_reachable`**, **`rok_reachable`** (items 1-4 for `recReply S m`, sender `m.acceptorId`), `rok1_reachable`..`rok4_reachable`. No A-one, no A-init needed (the record-level pre-accept fact is `RRec`'s third part). |
+| `Deps.lean` (h121) | **A-deps**: `DLe d d'` (pointwise `getD _ (-1)` order), `DOk d` (`length = n`, every `getD j (-1) ≥ -1`). **`DepsInv`**: every `preAccepted x b c s d v` event has `DOk d ∧ DOk v.deps ∧ DLe d v.deps`. `updateAttributes` as two folds of named steps (`uaRow` = `kRaise` then `raise` at `d2Of`; `uaSeq`; `ua_eq` by `rfl`), `raise_urel`/`raise_hit`, `ua_dok` (a well-formed vector stays so and only rises), generic `foldl_rel`/`foldl_hit`. Per step (`step_evs`): no new event, or the events of one replica's outputs, which are `PAOK` (each pre-accept's reported deps are `updateAttributes` over the replica's conflicts map at the step's start, of well-formed deps) and `PAOne` (one pre-accepted instance per step); `hPropose_paok`, `hPreAccept_paok` (the PreAccept's deps are its owner's initial deps, `InitInv.msg`, so `DOk` by `DepsInv`), every other handler by `hMsg_nk`/`hRecover_nk` (`OutOK`: no pre-accept). **`depsInv_reachable`**, **`deps_reachable`** (A-deps as §11.2 states it, for events), **`preAcceptDeps_reachable`** (PreAccepts sent) |
+| `Cover.lean` (h121) | **`preAcceptsCover`** (Inv. 8) under `[LawfulEpCmd C]`. **`ua_cover`**: `Registered σ y c'`, `conflictBatch c' cmds`, `y.q < n`, `|deps| = n` ⇒ `inDeps (updateAttributes σ cmds seq deps).2 y` (by `conflict_cover`: the key entry `keyCand_ge`, or `d2Of`'s `lastOf_ge`); `ev_row_lt` (an event's row is `< n`: A-named + `rs_high_reachable`); `cover_new` (a step's new pre-accept covers the replica's earlier ones: `RegInv` at the step's start); **`preAcceptsCover_reachable`** (the `Inv` conjunct). Axioms of all three exported theorems: propext, Classical.choice, Quot.sound |
 
 **The proof pattern, for the next conjuncts** (`Ballots.lean` is the template): a system invariant
 `XInv` with (a) a per-replica part, (b) facts about every message sent and every event; a lemma
@@ -1349,6 +1351,31 @@ right-composition style of `Mono`/`LbKeep`, `KeepProv.seq/pre/of` for outputs); 
   `τ.inst x` in the generalized goal.
 - (h117, h119) There is no `AuxDefs.lean` and no `Aux S`: §11.2's auxiliary conjuncts are stated, from §11.2's words, in the file that proves each (`acceptIssued_unique`, `rok_reachable`, `payload_reachable`, ...); `Results.lean` collects them.
 
+- (h121) `nomatch h, …` inside an anonymous constructor parses as `nomatch` over two discriminants:
+  parenthesize, `(nomatch h)`.
+- (h121) `if_pos`/`if_neg` are deprecated in this toolchain (warnings): `split` and close the other
+  branch by `absurd`, or `simp only [h, ↓reduceIte]`.
+- (h121) `mem_apply_evs.mp h` fails for `deliver` (its system is `{ S with net := … }`, and the
+  implicit `S` is taken from the expected type): `mem_apply_evs'` takes the system `T` and `T.evs =
+  S.evs` (`rfl`).
+- (h121) A state-free output fact on pre-accepts is cheap for every non-pre-accepting handler through
+  Names.lean's `hMsg_nk`/`hRecover_nk` (`OutOK` says `isPA = false`), no per-handler lemma needed.
+- (h121) Stating `updateAttributes`'s loop bodies as named `def`s (`kRaise`, `d2Of`, `uaRow`, `uaSeq`)
+  with `ua_eq : updateAttributes … = … := rfl` avoids restating its `match`es (a `match` in another
+  file is a different matcher, so not syntactically equal).
+
+**Finding (scope of A-deps; no model change):** §11.2's "the same lengths for every deps of a message"
+is false as worded: `newInstanceDefault.deps = []` and `recoverOK` reports `r.deps`,
+`r.initDeps.getD []`, so a RecoverOK from a replica holding the instance at status NONE (`hPrepare` on a
+fresh instance) has `deps = initDeps = []`. Proved instead: the pre-accept events (both vectors) and
+the PreAccepts sent. A conditional form (RecoverOK at ≥ PREACCEPTED, Accept/Commit/Validate,
+PreAcceptReply) was not proved: no row of §11.4 reads it (`decidedOrigin` and `visibility` read the
+lengths of pre-accept events only; `unionDeps` is of length `n` by construction).
+
+**Visibility (Inv. 2) not started:** its §11.4 row needs `decidedOrigin` and `validateFinds`
+(item 6). `ua_cover` and `cover_new` are what its "union ⊒ reported" and "a pre-accept after the
+validation sees the validated payload's registration" cases need.
+
 **What is left** (everything else of §11.4): the remaining `Inv` conjuncts and the auxiliary ones,
 in roughly this order, each with a file like `Ballots.lean`:
 1. ~~A-id, A-crt, A-named, A-evInst, `ownRowFresh`, `preAcceptOnce`~~ (done, `Names.lean`);
@@ -1414,7 +1441,7 @@ in roughly this order, each with a file like `Ballots.lean`:
    output facts; `recoveryAccept`'s caller guarantee (a flag set before the step) is what
    `Prep.lean`'s `RQ` and `Valid.lean`'s `rfq_validates` already thread through `hPrepareReply`;
 4. ~~`keepsPayload`, A-payload, A-init~~ (done, `Payload.lean`, `InitRec.lean`, h118), ~~`initUnique`~~ (done,
-   `Unique.lean`), ~~`regCovers`~~ (done, `Regs.lean`); left: A-deps.
+   `Unique.lean`), ~~`regCovers`~~ (done, `Regs.lean`), ~~A-deps~~ (done, `Deps.lean`, h121, for pre-accept events and PreAccepts: see h121's finding).
    **`keepsPayload` with A-payload, the design (h116, not started):** `Pay S x c := c = noop ∨ ∃ s d,
    OwnInit S x c s d`; one invariant over a predicate `Q` (the final system's `Pay`) and a set `K` (the
    instances a replica pre-accepted or validated before the step), per block `YSt Q K σ ∧ outputs`, as
@@ -1443,7 +1470,7 @@ in roughly this order, each with a file like `Ballots.lean`:
    rebuild them, `⟨hI.st, hI.ev, hI.msg⟩`.
 5. `chosenSafe`, A-chosen, `agreement`, `ackSound`;
 6. A-fastQ, `fastSeen`, `fastSafe`, `waitingExcludesFast`, `validateFinds`, `decidedOrigin`;
-7. `preAcceptsCover`, `visibility` (needs `LawfulEpCmd` and a lemma that `updateAttributes` raises
+7. ~~`preAcceptsCover`~~ (done, `Cover.lean`, h121), `visibility` (after item 6; `ua_cover`/`cover_new` ready) (needs `LawfulEpCmd` and a lemma that `updateAttributes` raises
    `deps[x.q]` to `≥ x.i` for a conflicting registration);
 8. `Results.lean`: `epaxosStar_model_safe` (Agreement, Visibility; `#print axioms`), and
    `etc/tcb-collections/epaxos-star.txt`.
