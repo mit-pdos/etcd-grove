@@ -92,7 +92,7 @@ private theorem walReopened_read [inj : go.BasicIntoValInj] (a : WalA GF) (id ci
     walReopened a inj id cid w σ Hs s σr ⊢
       walReopened a inj id cid w σ Hs s σr ∗ ⌜σr.hs = σ.hs ∧ σr.ents.map walEntUnwrap = σ.ents⌝ := by
   unfold walReopened
-  iintro ⟨%i, %d, %d', H1, H2, H3, H4, H5, H6, H7, H8, %hf⟩
+  iintro ⟨%i, %d, %d', H1, H2, H3, H4, H5, H6, H7, H8, %hf, H9⟩
   isplitl
   · iexists i, d, d'
     iframe

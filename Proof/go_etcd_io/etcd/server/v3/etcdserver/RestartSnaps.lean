@@ -87,12 +87,6 @@ theorem walValidSnaps_map (f : EntryM → EntryM) (I : WalHist) (k : Nat) :
   funext o
   cases o <;> rfl
 
-/-- **The facts of a restart's files**, without the newest pair (`walFilesC`'s, with the entries sized;
-`walFilesFacts` is these and the newest pair). -/
-def walFilesFactsC (id cid : w64) (σ : StorContents) (Hs : WalHist) (d : WalDur) : Prop :=
-  walSrvHist d.H = Hs ∧ walRead Hs = some σ ∧ walCommitLe Hs ∧ walCommitMono Hs ∧
-    walIdxLe (2 ^ 61 - 1) Hs ∧ d.metadata = walMetaEnc id cid ∧ d.sized = true ∧ walEntsSized d.H
-
 /-- **With nothing purged, the files' newest valid pair is `σ`'s base** (`walReadCut_base` at `0`). -/
 theorem walFilesFacts_base_cut0 {id cid : w64} {σ : StorContents} {Hs : WalHist} {s : w64 × w64} {d : WalDur}
     (hf : walFilesFacts id cid σ Hs s d) (hc : d.cut = 0) : σ.base = entryID.mk s.2 s.1 := by
@@ -105,9 +99,9 @@ theorem walFilesFacts_base_cut0 {id cid : w64} {σ : StorContents} {Hs : WalHist
 `walReopenRead_eq`, the read's `walReadCut` is `walRead`'s, `walReadR_eq_openPos`, and its base is the pair,
 `walReadCut_base`). -/
 theorem walFilesFacts_base_read {id cid : w64} {σ : StorContents} {Hs : WalHist} {s : w64 × w64} {d : WalDur}
-    {σr : StorContents} (hf : walFilesFacts id cid σ Hs s d)
+    {σr : StorContents} (hf : walFilesFactsC id cid σ Hs d)
     (hr : WalEnc.walReadAllOk (d.H.map WalOpG.toM) d.cut s σr) : σ.base = entryID.mk s.2 s.1 := by
-  obtain ⟨hHs, hrd, hcl, -, hidx, -, -, -, -⟩ := hf
+  obtain ⟨hHs, hrd, hcl, -, hidx, -, -, -⟩ := hf
   have hHsI : Hs = (d.H.map WalOpG.toM).map (walOpMapE walEntUnwrap) := by rw [← hHs]; rfl
   subst hHsI
   generalize d.H.map WalOpG.toM = I at hrd hcl hidx hr
@@ -166,23 +160,6 @@ def walFilesVS (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist) (
     ⌜walFilesFactsC id cid σ Hs d⌝ ∗
     (⌜snaps = walValidSnaps (d.H.map WalOpG.toM) d.cut⌝ ∨ WalFs.walTornI a.dir i))
 
-/-- **A restart's files at the snapshot pair `s`, or torn** (exclusive): `walFilesSnap` with its newest pair `s`
-weakened to `s` newest or the incarnation torn: what `ReadAll`'s atomic precondition takes (`⌜newest⌝ ∨ walTornI`,
-`au_ownPor`), for an `openWALFromSnapshot` that admits a torn incarnation. -/
-def walFilesSnapT (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist) (s : w64 × w64) : IProp GF :=
-  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-  iprop(∃ (i : Nat) (d : WalDur), WalFs.walDiskAtI a.dir i d ∗ WalFs.walNamed a.dir i ∗
-    WalFs.walUnlockedTok ∗ Fs.osCallPerm (Fs.callKey a.R a.dir) (1 : Qp).half ∗
-    ⌜walFilesFactsC id cid σ Hs d⌝ ∗
-    (⌜some s = walNewestPair (walValidSnaps (d.H.map WalOpG.toM) d.cut)⌝ ∨ WalFs.walTornI a.dir i))
-
-/-- **A restart's files whose incarnation is torn** (exclusive): `ReadAll` on them fails. -/
-def walFilesTorn (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist) : IProp GF :=
-  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-  iprop(∃ (i : Nat) (d : WalDur), WalFs.walDiskAtI a.dir i d ∗ WalFs.walNamed a.dir i ∗
-    WalFs.walUnlockedTok ∗ Fs.osCallPerm (Fs.callKey a.R a.dir) (1 : Qp).half ∗
-    ⌜walFilesFactsC id cid σ Hs d⌝ ∗ WalFs.walTornI a.dir i)
-
 /-- **The pairs' newest is the files' newest, or torn.** -/
 theorem walFilesVS_snapT (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist)
     (snaps : List (w64 × w64)) (s : w64 × w64) (hs : walNewestPair snaps = some s) :
@@ -203,25 +180,6 @@ theorem walFilesVS_newestIdx (a : WalA GF) (id cid : w64) (σ : StorContents) (H
     walFilesVS a id cid σ Hs snaps ⊢
       walFilesSnapT a id cid σ Hs (snaps.getD (newestSnapIdx snaps) (W64 0, W64 0)) :=
   walFilesVS_snapT a id cid σ Hs snaps _ (newestSnapIdx_pair snaps h)
-
-/-- **Not torn: the files at their newest pair** (`openWALFromSnapshot.spec`'s premise); **or torn.** -/
-theorem walFilesSnapT_cases (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist) (s : w64 × w64) :
-    walFilesSnapT a id cid σ Hs s ⊢ walFilesSnap a id cid σ Hs s ∨ walFilesTorn a id cid σ Hs := by
-  unfold walFilesSnapT walFilesSnap walFilesTorn
-  iintro ⟨%i, %d, Hd, Hn, Hu, Hc, %hf, Hor⟩
-  icases Hor with (%hs | #Ht)
-  · ileft
-    iexists i, d
-    iframe Hd Hn Hu Hc
-    ipureintro
-    obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩ := hf
-    exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, hs⟩
-  · iright
-    iexists i, d
-    iframe Hd Hn Hu Hc
-    isplitr
-    · ipureintro; exact hf
-    iexact Ht
 
 theorem walFilesVS_walFilesC (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist)
     (snaps : List (w64 × w64)) :
@@ -264,10 +222,10 @@ theorem walReopened_base (a : WalA GF) (inj : go.BasicIntoValInj) (id cid : w64)
     walReopened a inj id cid w σ Hs s σr ⊢
       walReopened a inj id cid w σ Hs s σr ∗ ⌜σ.base = entryID.mk s.2 s.1⌝ := by
   unfold walReopened
-  iintro ⟨%i, %d, %d', H1, H2, H3, H4, H5, H6, H7, H8, %hf⟩
-  isplitl [H1 H2 H3 H4 H5 H6 H7 H8]
+  iintro ⟨%i, %d, %d', H1, H2, H3, H4, H5, H6, H7, H8, %hf, H9⟩
+  isplitl [H1 H2 H3 H4 H5 H6 H7 H8 H9]
   · iexists i, d, d'
-    iframe H1 H2 H3 H4 H5 H6 H7 H8
+    iframe H1 H2 H3 H4 H5 H6 H7 H8 H9
     ipureintro; exact hf
   · ipureintro
     exact walFilesFacts_base_read hf.1 hf.2.2.2.2.2

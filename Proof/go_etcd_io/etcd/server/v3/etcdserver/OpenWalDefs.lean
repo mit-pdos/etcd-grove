@@ -66,6 +66,16 @@ def walFilesFacts (id cid : w64) (σ : StorContents) (Hs : WalHist) (s : w64 × 
     walIdxLe (2 ^ 61 - 1) Hs ∧ d.metadata = walMetaEnc id cid ∧ d.sized = true ∧ walEntsSized d.H ∧
     some s = walNewestPair (walValidSnaps (d.H.map WalOpG.toM) d.cut)
 
+/-- **The facts of a restart's files**, without the newest pair (`walFilesC`'s, with the entries sized;
+`walFilesFacts` is these and the newest pair). -/
+def walFilesFactsC (id cid : w64) (σ : StorContents) (Hs : WalHist) (d : WalDur) : Prop :=
+  walSrvHist d.H = Hs ∧ walRead Hs = some σ ∧ walCommitLe Hs ∧ walCommitMono Hs ∧
+    walIdxLe (2 ^ 61 - 1) Hs ∧ d.metadata = walMetaEnc id cid ∧ d.sized = true ∧ walEntsSized d.H
+
+theorem walFilesFacts.toC {id cid : w64} {σ : StorContents} {Hs : WalHist} {s : w64 × w64} {d : WalDur}
+    (h : walFilesFacts id cid σ Hs s d) : walFilesFactsC id cid σ Hs d :=
+  ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2.1, h.2.2.2.2.2.2.1, h.2.2.2.2.2.2.2.1⟩
+
 /-- **Monotone commits do not see the entries** (`walCommitMono` reads only the hard states). -/
 theorem walCommitMono_of_mapE (f : EntryM → EntryM) {I : WalHist}
     (h : walCommitMono (I.map (walOpMapE f))) : walCommitMono I := by
@@ -103,6 +113,55 @@ theorem walFilesSnap_walFilesC (a : WalA GF) (id cid : w64) (σ : StorContents) 
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, -⟩ := hf
   exact ⟨h1, h2, h3, h4, h5, h6, h7, fun _ => h8⟩
 
+/-- **A restart's files at the snapshot pair `s`, or torn** (exclusive; 2026-12-02, `RestartSnaps.lean`):
+`walFilesSnap` with its newest pair `s` weakened to `s` newest or the incarnation torn (`walTornI`, persistent):
+what `ValidSnapshotEntries`' torn disjunct leaves (`walFilesVS_snapT`), and what `ReadAll`'s atomic precondition
+takes (`⌜newest⌝ ∨ walTornI`). -/
+def walFilesSnapT (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist) (s : w64 × w64) : IProp GF :=
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  iprop(∃ (i : Nat) (d : WalDur), WalFs.walDiskAtI a.dir i d ∗ WalFs.walNamed a.dir i ∗
+    WalFs.walUnlockedTok ∗ Fs.osCallPerm (Fs.callKey a.R a.dir) (1 : Qp).half ∗
+    ⌜walFilesFactsC id cid σ Hs d⌝ ∗
+    (⌜some s = walNewestPair (walValidSnaps (d.H.map WalOpG.toM) d.cut)⌝ ∨ WalFs.walTornI a.dir i))
+
+/-- **A restart's files whose incarnation is torn** (exclusive): `ReadAll` on them fails. -/
+def walFilesTorn (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist) : IProp GF :=
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  iprop(∃ (i : Nat) (d : WalDur), WalFs.walDiskAtI a.dir i d ∗ WalFs.walNamed a.dir i ∗
+    WalFs.walUnlockedTok ∗ Fs.osCallPerm (Fs.callKey a.R a.dir) (1 : Qp).half ∗
+    ⌜walFilesFactsC id cid σ Hs d⌝ ∗ WalFs.walTornI a.dir i)
+
+/-- **The files at their newest pair are the files at it or torn.** -/
+theorem walFilesSnap_walFilesSnapT (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist)
+    (s : w64 × w64) :
+    walFilesSnap (GF := GF) a id cid σ Hs s ⊢ walFilesSnapT a id cid σ Hs s := by
+  unfold walFilesSnap walFilesSnapT
+  iintro ⟨%i, %d, Hd, Hn, Hu, Hc, %hf⟩
+  iexists i, d
+  iframe Hd Hn Hu Hc
+  isplitr
+  · ipureintro; exact hf.toC
+  ileft; ipureintro; exact hf.2.2.2.2.2.2.2.2
+
+/-- **Not torn: the files at their newest pair; or torn.** -/
+theorem walFilesSnapT_cases (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist) (s : w64 × w64) :
+    walFilesSnapT (GF := GF) a id cid σ Hs s ⊢ walFilesSnap a id cid σ Hs s ∨ walFilesTorn a id cid σ Hs := by
+  unfold walFilesSnapT walFilesSnap walFilesTorn
+  iintro ⟨%i, %d, Hd, Hn, Hu, Hc, %hf, Hor⟩
+  icases Hor with (%hs | #Ht)
+  · ileft
+    iexists i, d
+    iframe Hd Hn Hu Hc
+    ipureintro
+    obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩ := hf
+    exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, hs⟩
+  · iright
+    iexists i, d
+    iframe Hd Hn Hu Hc
+    isplitr
+    · ipureintro; exact hf
+    iexact Ht
+
 /-- **The area's share a restart holds beside its files** (see the file header). -/
 def walAreaHeld (a : WalA GF) (qp : Qp) : IProp GF :=
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
@@ -114,7 +173,9 @@ variable [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 
 /-- **The WAL `openWALFromSnapshot` leaves open** (see the file header): the handle `w` to append at the
 incarnation `i`, the purge right, the durable state `d'` (the files' `d` with the pending drop record
-appended), synced and named, the area's invariants and the client's half of the call permission. -/
+appended), synced and named, the area's invariants and the client's half of the call permission. (2026-12-02)
+The files' facts without the newest pair (`walFilesFactsC`), and the newest pair or the incarnation torn, as
+`walFilesSnapT` gave them: `ReadAll.spec`'s success arm does not say the incarnation was not torn. -/
 def walReopened (a : WalA GF) (inj : go.BasicIntoValInj) (id cid : w64) (w : Loc) (σ : StorContents)
     (Hs : WalHist) (s : w64 × w64) (σr : StorContents) : IProp GF :=
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W; letI := inj
@@ -122,9 +183,10 @@ def walReopened (a : WalA GF) (inj : go.BasicIntoValInj) (id cid : w64) (w : Loc
     WalFs.walDiskAtI a.dir i d' ∗ WalFs.walNamed a.dir i ∗ WalFs.walSyncedLb a.dir i d'.H.length ∗
     WalFs.walLenLb w a.dir i d'.H.length ∗ WalFs.walAreaOk walCodec walSrvMr a.R a.jr a.r ∗
     Fs.osCallPerm (Fs.callKey a.R a.r) (1 : Qp).half ∗
-    ⌜walFilesFacts id cid σ Hs s d ∧ d'.H = d.H ++ walDropOps (walPendDrop (d.H.map WalOpG.toM)) ∧
+    ⌜walFilesFactsC id cid σ Hs d ∧ d'.H = d.H ++ walDropOps (walPendDrop (d.H.map WalOpG.toM)) ∧
       d'.metadata = d.metadata ∧ d'.sized = d.sized ∧ d'.cut = d.cut ∧
-      WalEnc.walReadAllOk (d.H.map WalOpG.toM) d.cut s σr⌝)
+      WalEnc.walReadAllOk (d.H.map WalOpG.toM) d.cut s σr⌝ ∗
+    (⌜some s = walNewestPair (walValidSnaps (d.H.map WalOpG.toM) d.cut)⌝ ∨ WalFs.walTornI a.dir i))
 
 end reopened
 
@@ -195,6 +257,35 @@ theorem au_ownPor {X : Type} (P : X → IProp GF) (φ ψ : X → Prop) (T : X �
     isplitr
     · ipureintro; exact hφ
     ileft; ipureintro; exact hψ
+  isplit
+  · iintro ⟨Hp, -, -⟩
+    imod Hclose with -
+    imodintro
+    iexact Hp
+  · iintro Hp
+    imod Hclose with -
+    imodintro
+    iframe Hp
+    ipureintro; rfl
+
+/-- `au_ownPor` with the disjunction given (`□`, either side): `openWALFromSnapshot`'s `ReadAll` on files at their
+newest pair or torn (`walFilesSnapT`). -/
+theorem au_ownPorP {X : Type} (P : X → IProp GF) (φ ψ : X → Prop) (T : X → IProp GF) (x0 : X) (hφ : φ x0)
+    (f : X → X) (E : CoPset) :
+    □ (⌜ψ x0⌝ ∨ T x0) ∗ P x0 ⊢ AU <{ ∃∃ x : X, P x ∗ ⌜φ x⌝ ∗ (⌜ψ x⌝ ∨ T x) }> @ E, ∅
+      <{ P (f x), COMM ⌜x = x0⌝ ∗ P (f x0) }> := by
+  iintro ⟨#Hor, Hp⟩
+  iauintro
+  unfold atomic_acc
+  iapply fupd_mask_intro Iris.Std.LawfulSet.empty_subset
+  iintro Hclose
+  isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
+  iexists x0
+  isplitl [Hp]
+  · iframe Hp
+    isplitr
+    · ipureintro; exact hφ
+    iexact Hor
   isplit
   · iintro ⟨Hp, -, -⟩
     imod Hclose with -
