@@ -21,7 +21,7 @@ func errRefused() error { return errors.New("tracer: not in this scope") }
 // tracedTransport is a raft.Transport and a raft.WithPreVote, nothing more. Its consumer hands
 // raft one request at a time (deliver), and SetHeartbeatHandler is not passed on, so that
 // heartbeats come through the consumer too (W's serial mode: the binding cannot explain a
-// heartbeat answered on the transport's fast path, design note §2; the kit's transport hands a
+// heartbeat answered on the transport's fast path, design note §2; the driver's transport hands a
 // heartbeat to the consumer when no handler is set).
 type tracedTransport struct {
 	inner    *rpctransport.Transport

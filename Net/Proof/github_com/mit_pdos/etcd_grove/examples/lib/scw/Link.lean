@@ -1,8 +1,8 @@
 /-
 `examples/lib/scw`'s linked results (notes/scw.md): `wp_AddrOk`, `AddrOk`'s proof applied to
 `Decimal`'s, the callee every self-checking workload's `WellFormed` proof takes (vr's, paxos's,
-swiftpaxos's, craq's, epaxos's, rabia's, gryff's `Link.lean`); `wp_Decimal`, the callee of epaxos's
-and gryff's `port`.
+swiftpaxos's, craq's, epaxos's, rabia's, gryff's, hraft's `hraftnet` and `antithesis` `Link.lean`);
+`wp_Decimal`, the callee of epaxos's and gryff's `port`.
 -/
 module
 

@@ -1,9 +1,9 @@
-// Package antithesis is the hraft kit's deployment traced for Antithesis's TLA+ model of
+// Package antithesis is hraft's driver's deployment traced for Antithesis's TLA+ model of
 // hashicorp raft (issue #68; design note §3 Option B, §4): server machines running raft with
 // every step reported (package tracer) to a collector machine (package collector, which runs the
-// checker, package check, on each report as it arrives), the kit's clients (hraftnet.Client,
+// checker, package check, on each report as it arrives), the driver's clients (hraftnet.Client,
 // unchanged), and an orchestrator whose admin only transfers leadership (the model has a fixed
-// voter set) before the kit's linearizability check.
+// voter set) before the driver's linearizability check.
 //
 // Stage H2 (the verified program: Server, Client, Collector, Orch over a Deployment): servers that
 // never crash, over in-memory stores, no snapshots (tracer.ScopeSnapshots) and no pipelined
@@ -15,28 +15,31 @@ import (
 	"strconv"
 
 	"github.com/hashicorp/raft/examples/hraftnet"
+	"github.com/mit-pdos/etcd-grove/examples/lib/scw"
 )
 
-// Deployment is the kit's deployment with the collector's net/rpc address, and the run's
-// pre-vote setting (every server's, and the checker's PreVote constant).
+// Deployment is the cluster (hraftnet's deployment: its servers and clients) with the collector's
+// net/rpc address, and the run's pre-vote setting (every server's, and the checker's PreVote
+// constant).
 type Deployment struct {
-	Kit       hraftnet.Deployment
+	Cluster   hraftnet.Deployment
 	Collector string
 	PreVote   bool
 }
 
-// MinServers is the fewest servers a deployment has: the model's scope (HashicorpRaft.tla's
-// header, "three or more fixed voters").
-const MinServers uint64 = 3
+// MinServers is the fewest servers a deployment has: two, what the proof of the tracer's report laws
+// uses (HashicorpRaft.tla's header says "three or more fixed voters"; one server is a follow-up,
+// etcd-grove#76).
+const MinServers uint64 = 2
 
-// WellFormed says whether d is a deployment the programs run: the kit's (hraftnet.WellFormed: at
+// WellFormed says whether d is a deployment the programs run: the cluster's (hraftnet.WellFormed: at
 // most MaxServers servers and 1 to MaxClients clients, every address valid and distinct), at least
-// MinServers servers, and the collector's address valid and distinct from the kit's.
+// MinServers servers, and the collector's address valid and distinct from the cluster's.
 func WellFormed(d Deployment) bool {
-	if !hraftnet.WellFormed(d.Kit) || uint64(len(d.Kit.Servers)) < MinServers || !hraftnet.AddrOk(d.Collector) {
+	if !hraftnet.WellFormed(d.Cluster) || uint64(len(d.Cluster.Servers)) < MinServers || !scw.AddrOk(d.Collector) {
 		return false
 	}
-	for _, a := range d.Kit.Addrs() {
+	for _, a := range d.Cluster.Addrs() {
 		if a == d.Collector {
 			return false
 		}
@@ -58,10 +61,10 @@ func MachineAddr(k int, p int) string {
 func NewDeployment(n, m int, preVote bool) Deployment {
 	var d Deployment
 	for k := 1; k <= n; k++ {
-		d.Kit.Servers = append(d.Kit.Servers, hraftnet.Member{RPC: MachineAddr(k, Port), Conf: MachineAddr(k, Port+1)})
+		d.Cluster.Servers = append(d.Cluster.Servers, hraftnet.Member{RPC: MachineAddr(k, Port), Conf: MachineAddr(k, Port+1)})
 	}
 	for c := 0; c < m; c++ {
-		d.Kit.Clients = append(d.Kit.Clients, MachineAddr(n+1+c, Port))
+		d.Cluster.Clients = append(d.Cluster.Clients, MachineAddr(n+1+c, Port))
 	}
 	d.Collector = MachineAddr(n+m+1, Port)
 	d.PreVote = preVote
@@ -75,10 +78,10 @@ func (d Deployment) ConfigName() string {
 	if !d.PreVote {
 		pv = "NoPV"
 	}
-	if len(d.Kit.Servers) == 3 {
+	if len(d.Cluster.Servers) == 3 {
 		return "RaftBinding" + pv + ".cfg"
 	}
-	if len(d.Kit.Servers) == 5 {
+	if len(d.Cluster.Servers) == 5 {
 		return "RaftBinding" + pv + "5.cfg"
 	}
 	return ""
