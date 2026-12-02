@@ -726,7 +726,8 @@ checks). 0011 (`SetThrifty`) is a kit knob, not needed (the driver runs thrifty,
    Safe by Agreement (every Commit carries the decided value); the proof must use that invariant here.
 4. Nop is `state.NOOP()` (deps all -1, seq 0) and is not registered in the conflicts map (the paper:
    Nop ⋈ every command). The open question of §7.6 risk 2 stands: a replica that learns an instance only
-   as a Nop does not make later commands depend on it.
+   as a Nop does not make later commands depend on it. (Answered by the review, §8.5: safe, given the monotone conflicts
+   map; M1's invariant is stated there.)
 5. The fast path takes Q = every vote received so far (the paper lets the coordinator pick any Q).
 6. The recovery quorum Q is exactly the first n - f distinct RecoverOKs; later ones (same ballot) serve
    l. 76 only.
@@ -754,3 +755,107 @@ checks). 0011 (`SetThrifty`) is a kit knob, not needed (the driver runs thrifty,
   PrepareReply's InitSeq/InitDeps.
 - **The deployment**: `WellFormed` now takes N = 3, 5, 7 (`MinReplicas` 3); `epaxos_robust`'s
   statement for the new part is M3's to write.
+
+### 8.5 Review (h104) and the gate it led to (2026-12-02)
+
+*Review: helper h104 of i76, independent, at `13a3b78ba5`; the record is
+`notes/epaxos-star-m0-review.md` (its divergence table, attacks and mutation check in full). Gate
+additions: helper h106, test-only (no change to a non-test file of `examples/dsverify/epaxos-star`).*
+
+**Verdict: SOUND with caveats.** No safety bug: the handlers match Figs. 3 and 5 line by line up to the
+encodings and restrictions of §8.3, each checked against App. D's proof; about 900,000 adversarial runs
+(crash-stop, non-FIFO links, race-focused schedules, N = 3 to 9) found no violation. §8.3's departure 4
+(Nop not registered as conflicting with everything) is safe: App. D uses "Nop ⋈ every command" only with
+Inv. 6, and in Go a process that pre-accepted or validated c keeps c's registration in the monotone
+conflicts map, so later conflicting commands still depend on the instance.
+
+**The caveats, and what was done:**
+1. **Gate gap at l. 74** (`k' > n - f - e`, the line that separates the optimized protocol from the
+   baseline): two unsafe mutants passed the whole package, `MU` (abort on any Waiting, the baseline's
+   rule) and `MA` (`>=`). **Fixed**: the review's scenario `TestH104WaitingThreshold` (N = 5, e = 2: both
+   mutants commit 0.0 as a Nop at p1 after p0 committed its payload on the fast path) is in
+   `epaxos/star_review_test.go`.
+2. **Liveness under crash-stop needs the lab's E5** (committed deps raise `crtInstance`; dropped in
+   §8.1): an instance only a crashed replica knew, on which a committed instance depends, is never
+   recovered (the executor recovers up to `crtInstance[q]` only), so the dependent never executes. The
+   M0 explorer missed it because its heal revives every replica. Measured with the new fault explorer
+   and `XNOE5`: 4 stuck runs in 2,000 at N = 3, 6 in 10,000 at N = 5 (the review: 14 in 5,000 and 2 in
+   5,000); with E5 applied by the harness, 0. **Decision for the lead / Upamanyu, not taken here**:
+   M3's statement either lets machines stop for good (then E5, a code change of the fork, is needed)
+   or does not let a replica stop while others depend on its instances. No code change now.
+3. **The explorer barely reaches the subtle recovery lines** (N = 5, 3,000 runs: l. 74-75 0 hits, l.
+   70-71 3, l. 76-79 117), so they rest on scenarios; `MG` (l. 57's R ignoring seq) was caught by
+   nothing. **Fixed**: `TestReviewRecoverySeqInR` (N = 5, e = 2: a replica whose vote has the initial
+   deps but a higher seq, from a slow-path Accept of an earlier conflicting batch, is not in R; with `MG`
+   the recovery commits the higher seq against p0's fast-path commit). l. 76's initial-coordinator case
+   (`MT`) and l. 70-71 are caught by the existing `TestStarWaitLateRecoverOKFromInitialCoordinator`
+   and `TestStarWaitInvalidatingCommit`, l. 74-75 now by the two l. 74 tests.
+4. **Replies counted per message, not per sender**: PreAcceptOK and AcceptOK are counted per message
+   (RecoverOK and ValidateOK per acceptor); with duplicated deliveries agreement breaks (the review: 30
+   violations in 3,000 runs at N = 3). Safe over TCP streams (no duplicates, no resend in the code).
+   **Decision for M1, not taken here**: M1 gets "at most one PreAcceptReply per (sender, instance) and
+   one AcceptReply per (sender, ballot)" from the stream model, or the code deduplicates by sender (a
+   per-sender bitmap: cheap, and it removes the dependency). No code change now.
+
+**New explorer modes** (`epaxos/star_explore_faults_test.go`, the review's `TestH104Explore`):
+`TestStarExploreFaults` (crash-stop of up to f replicas, their in-flight messages still delivered, heal
+among the live ones; non-FIFO links; a recovery weight; losses in half the runs) and
+`TestStarExploreRace` (each run starts with 2-3 conflicting PUTs at distinct coordinators, partial
+PreAccept and reply delivery, coordinators crashed, then concurrent recoveries); knobs `XCRASH`, `XFIFO`,
+`XREC`, `XRACE`, `XNOTHRIFTY`, `XNOE5`. The harness applies E5 at heal (caveat 2); `XNOE5` counts the runs
+it leaves unexecuted as stuck. On the code: 20,000 runs each at N = 3, 5, 7, both tests: 0 violations,
+0 stuck. **Not brought**: the review's per-pair execution-order check (it needs an execution log appended
+in `exec.go`, instrumentation in non-test code) and its duplication knob `XDUP` (it shows caveat 4's
+violations by design).
+
+**Mutation table** (each mutant in a scratch copy: the package's default `go test` run, then 3,000 runs
+each of `TestStarExplore` (losses in half), `TestStarExploreFaults` and `TestStarExploreRace` at N = 3,
+5, 7; "v/s" are violations/stuck at N = 3, 5, 7; tools `/shared/tmp/zeldovich-proving-3/i76/h106/tools/`).
+**Every mutant is caught by the default `go test ./epaxos`.** The unmutated code: nothing fails, 0/0
+everywhere.
+
+| mutant | failing tests in the default run | explore | faults | race |
+|---|---|---|---|---|
+| `MA` l. 74 `>=` | `TestH104WaitingThreshold` | 0 | 0 | 0 |
+| `MU` l. 74 the baseline's rule | `TestH104WaitingThreshold` | 0 | 0 | 0 |
+| `MG` l. 57's R ignores seq | `TestReviewRecoverySeqInR` | 0 | 0 | 0 |
+| `MT` l. 76's initial-coordinator case removed | `TestStarWaitLateRecoverOKFromInitialCoordinator` | 0 | 0 | 0 |
+| `MI` Validate does not register the payload | `TestStarValidateStoresPayload` | 0 | 0 | 0 |
+| `MB` Lemma 11 `rmax <= \|Q\|-e+1` | `TestStarWaitingAbort` | v 0, 14, 2 | v 0, 2, 0 | v 0, 1, 0 |
+| `MC` l. 86 current deps for initDep | `TestStarExploreFaults` | v 6, 10, 4 | v 5, 1, 0 | 0 |
+| `MD` l. 86 ignores `id' ∉ D` | 2 explorers, `TestReviewRecoverySeqInR` | v 139, 40, 12 | v 14, 1, 2 | 0 |
+| `ME` fast path after joining a recovery | 3 explorers, 1 scenario | v 49, 99, 99 | v 64, 32, 13 | v 14, 8, 2 |
+| `MF` PreAccept after joining | 2 explorers | v 31, 16, 8 | v 5, 0, 1 | 0 |
+| `MK` Accept without the promise check | 3 explorers | v 154, 194, 271 | v 17, 22, 42 | v 10, 11, 32 |
+| `MQ` fast rule ignores seq | `TestStarExplore` | v 20, 22, 18 | v 4, 2, 0 | 0 |
+| `MR` l. 56 removed | 7 scenarios | 0 | s 263, 69, 20 | s 644, 193, 27 |
+| `MS` l. 57 threshold - 1 | `TestFastPathNeedsRecoverableQuorum`, `TestStarAppendixE` | 0 | s 0, 6, 22 | s 0, 71, 139 |
+| `MV` coordOutside inverted | 7 scenarios, 3 explorers | v 42, 18, 0 | v 22, 3, 0; s 0, 8, 5 | v 6, 0, 0; s 0, 13, 23 |
+| validate skipped | 10 scenarios | v 0, 75, 18 | v 0, 66, 14 | v 0, 147, 59 |
+| Lemma 11's disjunct removed | `TestStarLemma11` | 0 | s 0, 13, 5 | s 0, 93, 46 |
+| l. 70 removed | `TestStarWaitInvalidatingCommit` | v 0, 3, 1 | v 0, 3, 1 | 0 |
+| l. 72 removed | 2 scenarios | 0 | 0 | 0 |
+| l. 74 removed | `TestStarWaitingAbort` | 0 | 0 | 0 |
+| l. 76 removed | the two late-RecoverOK scenarios | 0 | 0 | 0 |
+| one ballot variable | 2 scenarios, `TestStarExplore` | v 14, 1, 0 | 0 | 0 |
+| the thrifty fast rule | 3 explorers | v 207, 50, 7 | v 67, 4, 0 | v 32, 0, 0 |
+| fast quorum one too small | 13 scenarios, 3 explorers | v 269, 425, 64 | v 94, 84, 5 | v 12, 56, 1 |
+| `MW` Commit at a lower ballot (control: expected safe) | `TestThreeReplicasStaleAcceptAfterLoweredPromise` panics in its own code (`z.lb` nil: the instance is already committed), a harness artifact | 0 | 0 | 0 |
+
+**What M1-M3 must watch** (the review's list, in short):
+1. Reply counting relies on no duplication (caveat 4): from the stream model, or a per-sender bitmap.
+2. `handleAccept` on a committed replica replies AcceptOK with `inst.bal` without accepting: sound only
+   because a committed (c, seq, D) equals every Accept at a ballot at least the replica's promise, so
+   Inv. 1, 9 and 10 come before AcceptOK counting.
+3. The conflicts map is monotone (it stands for Inv. 6 and for Nop ⋈ everything); also `initDep ⊆ dep`
+   (vector <=), and every non-⊥ initCmd/initDep of id equals the original PreAccept's (App. D's remark
+   for Lemma 11). Invariant: pre-accepted or validated id with c implies the map covers id for c's keys.
+4. Two conflict relations: l. 16 uses the map's T, l. 86 and l. 70 `state.Conflict` C, T ⊇ C;
+   agreement and Visibility are stated for C (the Nop's key-0 `NONE` is C-conflicting with a PUT on key
+   0, excluded where it matters).
+5. The fresh-instance invariant at the owner: `startPhase1` overwrites `InstanceSpace[r.Id][crt+1]`
+   (resetting `bal`), safe only if `InstanceSpace[r.Id][k] = nil` for `k > crtInstance[r.Id]`.
+6. Ballots: the encoding of 0 (every ballot below N), recovery ballots >= N owned by `b mod N`, `bal`
+   never lowered (`recoveryAccept`, `recoveryCommit` against `recoveryLB`'s `bal <= lastTried`).
+7. Liveness (M3): E5, or a statement that keeps a replica from stopping for good while others depend
+   on its instances (caveat 2); l. 70-79 rest on scenarios.
