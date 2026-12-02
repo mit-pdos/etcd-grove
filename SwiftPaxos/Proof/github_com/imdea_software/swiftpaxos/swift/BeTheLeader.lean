@@ -64,7 +64,7 @@ theorem swift.Replica.BeTheLeader.wp_proof
     · ipureintro; word
     simp only
     have hm1 := swift.srem_m1 N ⟨HNme.1, HNme.2.1⟩
-    have hN' : 1 ≤ N ∧ N ≤ 30 := ⟨HNme.1, HNme.2.1⟩
+    have hN' : 1 ≤ N ∧ N ≤ 34 := ⟨HNme.1, HNme.2.1⟩
     wp_if_destruct
     · try wp_auto
       wp_if_destruct
@@ -128,7 +128,7 @@ theorem swift.Replica.BeTheLeader.wp_proof
     · ipureintro; word
     simp only
     have hm1 := swift.srem_m1 N ⟨HNme.1, HNme.2.1⟩
-    have hN' : 1 ≤ N ∧ N ≤ 30 := ⟨HNme.1, HNme.2.1⟩
+    have hN' : 1 ≤ N ∧ N ≤ 34 := ⟨HNme.1, HNme.2.1⟩
     wp_if_destruct
     · try wp_auto
       wp_if_destruct

@@ -3,7 +3,7 @@
 // Antithesis's server does (antithesis-fm/server/wrap.go, "W" below; issue #68, design note §4):
 // the same events, with the same fields (events.go), typed (check.Event: the collector checks
 // them as they arrive; written as W's JSON lines only for TLC, by the runner's dump). Nothing
-// here needs code inside raft, or a change to the kit's packages.
+// here needs code inside raft, or a change to the driver's packages.
 //
 // The differences from W are the architecture's (design note §3, Option B):
 //
@@ -21,7 +21,7 @@
 //     registered is reported before anything that depends on it; and a reply raft has given is
 //     reported before the role, race S) and a TimeoutNow's receive is reported with its reply
 //     (W reports it at the transport, before raft takes it: race S2).
-//   - Node and peer names are the checker's: kit server ID "k" is "raftk" (Name).
+//   - Node and peer names are the checker's: driver server ID "k" is "raftk" (Name).
 //   - The code is in Goose's subset (it is translated and verified, #68 H2): no maps, no
 //     reflection, no text encoding.
 package tracer

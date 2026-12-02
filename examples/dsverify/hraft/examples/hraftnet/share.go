@@ -8,8 +8,8 @@ import (
 	"github.com/hashicorp/raft/examples/hraftnet/rpctransport"
 )
 
-// (share.go: named to sort after the kit's other files, so that the package's imports keep their
-// order.) The kit's helpers that the traced deployment (examples/antithesis, #68) reuses, exported.
+// (share.go: named to sort after the driver's other files, so that the package's imports keep their
+// order.) The driver's helpers that the traced deployment (examples/antithesis, #68) reuses, exported.
 
 // ServerID is server s's raft ID (serverID).
 func ServerID(s uint64) raft.ServerID { return serverID(s) }

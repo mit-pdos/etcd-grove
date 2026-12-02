@@ -1,0 +1,26 @@
+# hraft (notes/hraft-plain-plan.md, notes/dsv-hraft.md): hashicorp/raft from dsverify-lab's hraft-4, in
+# the part Hraft/ (#48; until 2026-12-01 the kit dsv-hraft in Dsverify/). The roots are the Links of the
+# raft package, of snapstore and of the driver
+# (Hraft/Proof/github_com/hashicorp/raft/{,examples/snapstore/,examples/hraftnet/}Link.lean,
+# etc/gen-link.py --hraft, --hraft-snapstore, --hraftnet: every proof applied to its callees' results;
+# the driver's over Net's proofs, remote's Link and the main tree's `strconv.Atoi_dec`), and the closed
+# theorems `hraft_nocrash_robust` and `hraft_robust` (examples/hraftnet/TopLevelRobustness.lean: over
+# every deployment, a Go value each machine's program checks first; `hraft_robust`'s servers crash and
+# restart, `rserver.ServerR(d, i, dir)` over the file extension, from an empty data directory, over Net's
+# `robust_of_netFsBootT`, Net/Statement/NetFsBridgeT.lean), and the restartable server's proofs
+# (examples/hraftnet/rserver/, its Link). The antithesis theorem and proofs (examples/antithesis/) are
+# under the same pattern too (their own collections: hraft-antithesis*.txt). All of raft's 188 proofs
+# are linked (`io.Copy`'s two specs by Proof/io/Copy.lean, over Perennial's sync.Pool), and every proof
+# of the driver. The closed theorems' `#print axioms`: Lean's three and Net/'s interim axiom
+# net.http.wp_initialize' (the machines' boots run net/rpc's initializer, which runs net/http's), as
+# craq's; none of hraft's own.
+#
+#   etc/tcb-report.py --collection etc/tcb-collections/hraft.txt            what it rests on
+#   etc/tcb-report.py --collection etc/tcb-collections/hraft.txt --check    against the lines below
+#   etc/tcb-report.py --collection etc/tcb-collections/hraft.txt --check --update
+#
+# `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
+# `axiom X`/`sorry X`: the baseline, written by --check --update.
+roots ^Hraft/Proof/github_com/hashicorp/
+axiom Perennial.net.http.wp_initialize'
+opaque Perennial.net.http.godebugHttpmuxgo121

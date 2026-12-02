@@ -495,7 +495,7 @@ theorem swift.Replica.handlePropose.wp_proof (RC : Loc → w32 → IProp netDist
   · iframe Hinv Hlb0
   imod (fupd_mask_mono (E1 := ↑sp.spN) (E2 := ⊤) (by simp)) $$ Hsm0 with %Hsm0
   imodintro
-  have hlen00 : s0.length ≤ 32 * 2 ^ 32 := by
+  have hlen00 : s0.length ≤ 130 * 2 ^ 32 := by
     have := swift.small_ids_len (s0.map Prod.fst) g9 (by
       intro y hy; obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hy; exact Hsm0 p hp)
     simpa using this
@@ -619,7 +619,7 @@ theorem swift.Replica.handlePropose.wp_proof (RC : Loc → w32 → IProp netDist
   -- N2-nofast (fork 66dfc21): `recalled && desc.waitingAck != nil && r.Id != r.leader()`:
   -- return. Either branch is a safe exit or the old path: the condition is read under the
   -- owner state (`waitingAck` from `descCore`, the ballot for `leader()`) and given back.
-  have hN0 : 1 ≤ c.N ∧ c.N ≤ 30 := ⟨Hids.2.2.2.1, Hids.2.2.2.2.1⟩
+  have hN0 : 1 ≤ c.N ∧ c.N ≤ 34 := ⟨Hids.2.2.2.1, Hids.2.2.2.2.1⟩
   wp_bind (If (If (Val _) _ _) _ _)
   iapply (wp_wand (Φ := fun v => iprop(⌜∃ bb : Bool, v = #bb⌝ ∗
       swift.descOwn c RC MP γd d x b iprop(swift.descCore c d x b ∗ (swift.descRest c b x d ∗ Do)) ∗
@@ -662,7 +662,7 @@ theorem swift.Replica.handlePropose.wp_proof (RC : Loc → w32 → IProp netDist
   -- the new fast ack
   wp_apply (wp_newFA vP) $$ [$HvP] as %la ⟨%fa0, Hla⟩
   ihave ⟨%qe2, %bw2, Hbal2, %Hbw2, Hbalb⟩ := swift.descOwn_ballot c RC MP γd d x b _ $$ Hown
-  have hN : 1 ≤ c.N ∧ c.N ≤ 30 := ⟨Hids.2.2.2.1, Hids.2.2.2.2.1⟩
+  have hN : 1 ≤ c.N ∧ c.N ≤ 34 := ⟨Hids.2.2.2.1, Hids.2.2.2.2.1⟩
   wp_auto
   wp_apply (swift.Replica.wp_leader wp_Leader c.rp c.rr bw2 _ c.N hN) $$ [$Hbal2 $Hrr $HN] as Hbal2
   wp_join iprop(∃ sqv : w64, la ↦ swift.MFastAck.mk me bw2 x pd' hs' sqv ∗ fastAck_ptr ↦ la ∗
@@ -696,7 +696,7 @@ theorem swift.Replica.handlePropose.wp_proof (RC : Loc → w32 → IProp netDist
   · iframe Hinv Hlb0
   imod (fupd_mask_mono (E1 := ↑sp.spN) (E2 := ⊤) (by simp)) $$ Hsm with %Hsm
   imodintro
-  have hlen0 : s0.length ≤ 32 * 2 ^ 32 := by
+  have hlen0 : s0.length ≤ 130 * 2 ^ 32 := by
     have := swift.small_ids_len (s0.map Prod.fst) g9 (by
       intro y hy; obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hy; exact Hsm p hp)
     simpa using this

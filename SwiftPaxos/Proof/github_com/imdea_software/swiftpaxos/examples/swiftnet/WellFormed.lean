@@ -9,7 +9,7 @@ module
 
 public import SwiftPaxos.Spec.github_com.imdea_software.swiftpaxos.examples.swiftnet.WellFormed
 public import SwiftPaxos.Spec.github_com.imdea_software.swiftpaxos.examples.swiftnet.Deployment__Addrs
-public import SwiftPaxos.Spec.github_com.imdea_software.swiftpaxos.examples.swiftnet.AddrOk
+public import Net.Spec.github_com.mit_pdos.etcd_grove.examples.lib.scw.AddrOk
 public import SwiftPaxos.Spec.github_com.imdea_software.swiftpaxos.examples.swiftnet.RPCAddr
 public import SwiftPaxos.Spec.github_com.imdea_software.swiftpaxos.examples.swiftnet.portAlone
 
@@ -97,7 +97,7 @@ private theorem allAddrs_eq (D : swiftpaxos_dist.Deployment) :
   simp [Deployment.allAddrs, Deployment.rpcAddrs, Deployment.replicaAddrs]
 
 theorem WellFormed.wp_proof (wp_Addrs : Deployment.Addrs.spec (GF := GF) (hG := hG))
-    (wp_AddrOk : AddrOk.spec (GF := GF) (hG := hG))
+    (wp_AddrOk : github_com.mit_pdos.etcd_grove.examples.lib.scw.AddrOk.spec (GF := GF) (hG := hG))
     (wp_RPCAddr : RPCAddr.spec (GF := GF) (hG := hG))
     (wp_portAlone : portAlone.spec (GF := GF) (hG := hG)) :
     WellFormed.spec (GF := GF) (hG := hG) := by
@@ -113,8 +113,8 @@ theorem WellFormed.wp_proof (wp_Addrs : Deployment.Addrs.spec (GF := GF) (hG := 
   have hS := uint_len _ _ Hls.1 Hls.2
   have hC := uint_len _ _ Hlc.1 Hlc.2
   have h1 : uint.Z (W64 1) = 1 := rfl
-  have h7 : uint.Z (W64 30) = 30 := rfl
-  have h8 : uint.Z (W64 32) = 32 := rfl
+  have h7 : uint.Z (W64 34) = 34 := rfl
+  have h8 : uint.Z (W64 130) = 130 := rfl
   wp_auto
   wp_if_destruct
   · iapply (wf_false Φ D (fun h => by

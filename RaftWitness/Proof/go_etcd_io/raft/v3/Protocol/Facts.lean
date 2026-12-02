@@ -980,7 +980,7 @@ private theorem ownLogGhost_init (γ : RaftNames) (id t : w64) (L : List EntryM)
   isplitr; · ipureintro; exact Hγm
   isplitr; · iapply (BigSepM.bigSepM_empty).2; iempintro
   isplitr; · ipureintro; intro t Ht; simp at Ht
-  isplitr; · unfold leadLogOwn; rw [Hrole]; iempintro
+  isplitr; · unfold leadLogOwn; rw [Hrole]; itrivial
   isplitr; · ipureintro; exact Hγa
   isplitr; · iapply (BigSepM.bigSepM_empty).2; iempintro
   isplitr; · ipureintro; intro k Hk; simp at Hk
@@ -991,7 +991,7 @@ private theorem ownLogGhost_init (γ : RaftNames) (id t : w64) (L : List EntryM)
     rw [Hlog, Hbase, Hcommit, base0_index, HWL]
     exact ⟨PlogWf_wfR _ _ HwfL, Int.natCast_nonneg _, by omega⟩
   isplitr; · rw [Hlog, Hbase]; iexact HrL
-  isplitr; · unfold matchedOk; rw [Hrole]; iempintro
+  isplitr; · unfold matchedOk; rw [Hrole]; itrivial
   isplitr
   · unfold commitIn
     isplitr
@@ -1028,7 +1028,7 @@ private theorem ownLogGhost_init (γ : RaftNames) (id t : w64) (L : List EntryM)
   isplitr; · unfold logRecs; iapply (BigSepL.bigSepL_nil).2; iempintro
   isplitr; · ipureintro; exact Hγc
   isplitr; · ipureintro; intro T HT; simp at HT
-  isplitr; · unfold campOwn; rw [Hrole]; iempintro
+  isplitr; · unfold campOwn; rw [Hrole]; itrivial
   isplitr; · ipureintro; exact Hγl
   isplitr; · unfold vlogsOk; iapply (BigSepM.bigSepM_empty).2; iempintro
   isplitr; · unfold histsOk; iapply (BigSepM.bigSepM_empty).2; iempintro
@@ -1118,7 +1118,7 @@ private theorem ownRaftGhost_init (γ : RaftNames) (id t : w64) (L : List EntryM
   isplitr
   · rw [show (initPStateAt t L).votes = ∅ from rfl, granted_empty]
     iapply (BigSepM.bigSepM_empty).2; iempintro
-  isplitr; · unfold leaderWit; rw [Hrole]; iempintro
+  isplitr; · unfold leaderWit; rw [Hrole]; itrivial
   isplitl [Hlg]; · iexact Hlg
   isplitr; · ipureintro; intro _ h; exact Hnz h.symm
   isplitr; · ipureintro; intro _; rfl
@@ -1133,7 +1133,7 @@ private theorem ownRaftGhost_init (γ : RaftNames) (id t : w64) (L : List EntryM
     isplitr; · ipureintro; exact Hγlc
     isplitr; · iapply (BigSepM.bigSepM_empty).2; iempintro
     isplitr; · ipureintro; intro t Ht; simp at Ht
-    unfold lcmLead; rw [Hrole]; iempintro
+    unfold lcmLead; rw [Hrole]; itrivial
   isplitl [Hrq Hcr0]
   · unfold rdOwn
     iexists γrq, ∅
@@ -1158,7 +1158,7 @@ private theorem ownRaftGhost_init (γ : RaftNames) (id t : w64) (L : List EntryM
   isplitr; · ipureintro; exact Hγwg
   isplitr; · iapply (BigSepM.bigSepM_empty).2; iempintro
   isplitr; · ipureintro; intro t Ht; simp at Ht
-  unfold wRole; rw [Hrole]; iempintro
+  unfold wRole; rw [Hrole]; itrivial
 
 private theorem alloc_nodes (γ : RaftNames) (ids : GSet w64) (t : w64) (L : List EntryM)
     {md : Bool} (Hmode : γ.reDyn.isSome = md) :

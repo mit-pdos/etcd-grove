@@ -8,6 +8,8 @@ module
 public import Proof.os.ForLoeb
 public import Perennial.Proof.internal.gomodel.Link
 public import Proof.os.Base
+public import Proof.os.ErrnoPathErr
+public import Proof.errors.ErrKnown
 public import Spec.os.File__WriteAt
 public import GooseLang.Ext.Fs.Specs
 
@@ -127,7 +129,7 @@ theorem os.File.Seek.wp_end (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac)
     {{ (n : w64) (err : GoInterface), RET (PairV #n #err); os.ownFile f fd name dqf ∗
         osFd fd dq d ∗ osMeta d.ino dqm m ∗
         ((⌜n = W64 m.size ∧ err = interface.nil⌝ ∗ os.ownOff f (W64 m.size)) ∨
-         (⌜err ≠ interface.nil⌝ ∗ os.ownOff f o)) }} := by
+         (⌜err ≠ interface.nil⌝ ∗ os.ownOff f o ∗ EtcdGrove.osErrKnown err)) }} := by
   unfold os.ownFile os.ownOff
   wp_start as ⟨#Hinv, ⟨%inner, #Hf, Hfd, #Hn, #Hnb, #Hap, #Hsys⟩, ⟨%inner', #Hf', Ho⟩, Hosfd, Hm⟩
   try simp only [os.modelOffMax, os.modelSeekMax, os.modelMaxRW]
@@ -183,15 +185,17 @@ theorem os.File.Seek.wp_end (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac)
   · have he' : ¬ e = W64 0 := he
     simp only [decide_eq_false he', Bool.not_false]
     try wp_auto
-    wp_apply os.wp_wrapErrno _ inner name e $$ Hn as %pe
+    wp_apply os.wp_wrapErrno_errno _ inner name e $$ Hn as %pe #Hpe
     iapply HΦ
     iframe Hosfd Hm
     isplitl [Hfd]
     · iexists inner; iframe; (repeat' isplitl []) <;> iassumption
     · iright
       isplitr
-      · ipureintro; intro h; cases h
-      iexists inner; iframe; iassumption
+      · iapply os.errnoPathErr_ne _ _ $$ Hpe
+      isplitl [Ho]
+      · iexists inner; iframe; iassumption
+      · iapply EtcdGrove.osErrKnown_pathErr _ _ he' $$ Hpe
 
 /-- `f.Write(b)` on an open fd at the offset `o` (`0 ≤ o ≤ size`, `o + len(b) < 2^62`), over
 `WriteAt`'s spec at `o`: `WriteAt`'s state; on success `len(b)` and the offset past `b`; on an

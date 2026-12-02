@@ -7,6 +7,9 @@
 machine's file system has two roots, the area `/w` (inode 0) and the oracle directory `/o` (inode 1),
 both empty, and nothing else (`fsRoots`, `Robustness/FsStart.lean`): so the first boot's facts
 (`tFirst`) hold. Checked by `etc/premise-witness.py`.
+
+The `fips140` premise (an opaque fact about the run's environment, `crypto.fips140.godebugFips140`)
+is the witnesses' hypothesis `hfips`: the premises hold together when the setting is unset or `off`.
 -/
 module
 
@@ -41,13 +44,15 @@ theorem tRoots_init : FsInit (fsRoots tRoots) :=
 /-- The witness's environment. -/
 def tEnv0 : TEnv := ⟨go!"/w", go!"/o", (fsRoots tRoots).fs.roots, 0, 1⟩
 
-theorem etcd_wal_safe.premisesSat : premise_sat% etcd_wal_safe.spec := by
+theorem etcd_wal_safe.premisesSat
+    (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off") :
+    premise_sat% etcd_wal_safe.spec := by
   intros
   exact ⟨freshState (fsRoots tRoots, ((), ())), ⟨((), ((), ())), ∅⟩, tEnv0,
     tRoots_init, rfl, by decide, by decide, by decide,
     ⟨rfl, (fsRoots_mem _ 0).2 (by decide), fun _ _ => fsRoots_entry _ _ _,
       (fsRoots_mem _ 1).2 (by decide), fsRoots_entry _ _ _, fsRoots_entry _ _ _⟩,
-    (robustStart_one (σ := freshState (fsRoots tRoots, ((), ()))) (g := ⟨((), ((), ())), ∅⟩)
+    hfips, (robustStart_one (σ := freshState (fsRoots tRoots, ((), ()))) (g := ⟨((), ((), ())), ∅⟩)
       (fresh_freshState _) (by exts_init)
       (by first
         | exts_init

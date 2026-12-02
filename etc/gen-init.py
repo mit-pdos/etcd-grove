@@ -1140,7 +1140,9 @@ def _walErrVar(x, tag):
     return [f'ihave #V{x} : (EtcdGrove.wal.errVar {x} : IProp GF) $$ []',
             '· unfold EtcdGrove.wal.errVar', '  iexists _', f'  iframe H{x}', '  isplitl []',
             '  · iapply EtcdGrove.errorString_errOk', f'    iexact E{tag}',
-            f'  · iapply EtcdGrove.errIsTerm_errorString x{tag}; iexact {{Hd:errors}}']
+            '  isplitl []',
+            f'  · iapply EtcdGrove.errIsTerm_errorString x{tag}; iexact {{Hd:errors}}',
+            f'  · iapply EtcdGrove.errTreeTerm_errorString x{tag}']
 
 
 # (metric-inits, 2026-11-19) a metric whose initializer is translated: `prometheus.New<Kind>` of an
@@ -1219,7 +1221,7 @@ LFS_SPECIAL['go_etcd_io.etcd.server.v3.storage.wal'] = dict(
 metrics `walFsyncSec`, `walWriteSec` (histograms) and `walWriteBytes` (a gauge) hold metrics whose
 `Observe`/`Add` return (`wal.metricsInit`), `SegmentSizeBytes` holds `64000000`, `MaxSaveBatchBytes`
 `2^42` (fix 0009), every error
-variable an error whose `Error()` returns and on which `errors.Is` returns (`wal.errVar`), and `openWALFilesFn` the function
+variable an error whose `Error()` returns and on which `errors.Is` returns, with its tree (`wal.errVar`), and `openWALFilesFn` the function
 `openWALFiles`, read-only for good. Its initializer
 allocates its variables, initializes its imports and runs their initializers: the metrics'
 translated `prometheus` constructors (metrics.go, over prometheus's `NewHistogram`, `ExponentialBuckets`
@@ -1228,7 +1230,7 @@ translated `errors.New` calls, `ErrCRCMismatch = walpb.ErrCRCMismatch` (`walpbIn
 crc32.MakeTable(crc32.Castagnoli)` (`hash.crc32.MakeTable.wp_proof`), and its untranslated `init`
 function (`prometheus.MustRegister` of the metrics), which the trust-boundary axiom `initFuncsOk`
 says returns.''',
-    imports=['Perennial.Proof.errors.NewVar', 'Proof.hash.crc32.MakeTable', 'Proof.errors.ErrIsTerm', 'Proof.errors.ErrorStringOk'] + PROM_CTORS,
+    imports=['Perennial.Proof.errors.NewVar', 'Proof.hash.crc32.MakeTable', 'Proof.errors.ErrIsTerm', 'Proof.errors.ErrTree', 'Proof.errors.ErrorStringOk'] + PROM_CTORS,
     alloc_types=dict({x: 'GoInterface' for x in _WAL_ERRS + _WAL_METRICS}, crcTable='Loc', openWALFilesFn='GoFunc',
                      SegmentSizeBytes='w64', MaxSaveBatchBytes='w64'),
     before=dict({x: metric_steps_to(x, k, f'EtcdGrove.wal.{t}') for x, k, t in
@@ -1239,7 +1241,7 @@ says returns.''',
                 ErrCRCMismatch=['try wp_auto',
                     'ihave #Hpb : (EtcdGrove.walpb.walpbInit : IProp GF) $$ []',
                     '· iapply isPkgInit_access $$ {Hd:go_etcd_io.etcd.server.v3.storage.wal.walpb}',
-                    'icases Hpb with ⟨%eC, #HpbC, #HpbOk, #HpbT, -⟩', 'try wp_auto'],
+                    'icases Hpb with ⟨%eC, #HpbC, #HpbOk, #HpbT, %xC, %heC, -⟩', 'try wp_auto'],
                 crcTable=['try wp_auto',
                           'rw [show (W32 2197175160) = _root_.Perennial.hash.crc32.castagnoliPoly from rfl]',
                           'wp_apply _root_.Perennial.EtcdGrove.hash.crc32.MakeTable.wp_proof as %tab #Htab',
@@ -1248,7 +1250,8 @@ says returns.''',
                                                     'walWriteSec', 'walWriteBytes', 'openWALFilesFn']] +
            [l for x, t in _WAL_NEW_ERRS for l in _walErrVar(x, t)] +
            ['ihave #VErrCRCMismatch : (EtcdGrove.wal.errVar ErrCRCMismatch : IProp GF) $$ []',
-            '· unfold EtcdGrove.wal.errVar', '  iexists _', '  iframe HErrCRCMismatch HpbOk HpbT'] +
+            '· unfold EtcdGrove.wal.errVar', '  iexists _', '  iframe HErrCRCMismatch HpbOk HpbT',
+            '  rw [heC]', '  iapply EtcdGrove.errTreeTerm_errorString xC'] +
            FIN_PRE[:6] +
            ['imodintro', 'unfold EtcdGrove.wal.walInit EtcdGrove.WalFs.walCrcTable EtcdGrove.wal.metricsInit',
             'iframe #'],
@@ -5584,11 +5587,45 @@ def linked_module(q):
     return init_module(q)
 
 
+# (2026-12-02, the Perennial pin bump to `7904bb071`) `crypto/rand` is translated, and its
+# `wp_initialize'` takes the run's `fips140` GODEBUG setting unset or `off` as its first hypothesis
+# (`crypto/internal/fips140`'s and `drbg`'s initializers need it), as do raft's hand-written
+# `wp_initialize'`s (raft imports `crypto/rand`). A generated file whose package's closure holds
+# `crypto/rand`: its initialization theorems (`wp_initialize'`, `_lb`, `_res`) take the condition as
+# their first explicit hypothesis `hfips` and pass it on (as `part_hyp_fix` does for `FIPS_INITS`,
+# with a section hypothesis there).
+RAND_PKG = 'crypto.rand'
+RAND_FIPS_COND = ('_root_.Perennial.crypto.fips140.godebugFips140 = go!"" ∨ '
+                  '_root_.Perennial.crypto.fips140.godebugFips140 = go!"off"')
+RAND_FIPS_THMS = ['crypto.rand', 'go_etcd_io.raft.v3']  # hand-written or Perennial's, taking `hfips`
+
+
+def rand_fips_fix(p, txt):
+    """`txt` (a generated file of `p`) with the hypothesis `hfips` when `p`'s closure holds
+    `crypto/rand` (`RAND_PKG`)."""
+    if p == RAND_PKG or RAND_PKG not in closure(p):
+        return txt
+    if 'variable (hfips :' not in txt:
+        # the initialization theorems only (not the section's other lemmas and definitions)
+        txt, k = re.subn(r"(?m)^(theorem wp_initialize'(?:_lb|_res)?(?: \[[^\]]*\])*) (?=\(get_is_pkg_init)",
+                         lambda m: m.group(1) + f'\n    (hfips : {RAND_FIPS_COND})\n    ', txt)
+        if not k:
+            return txt
+    for q in RAND_FIPS_THMS:
+        txt = txt.replace(f"_root_.Perennial.{q}.wp_initialize' _ ", f"(_root_.Perennial.{q}.wp_initialize' hfips) _ ")
+    txt = re.sub(r"_root_\.Perennial\.([\w.]+)\.wp_initialize'(_lb|_res|) _ ",
+                 lambda m: m.group(0) if m.group(1) in RAND_FIPS_THMS or m.group(1) not in inv
+                 or RAND_PKG not in closure(m.group(1))
+                 else f"_root_.Perennial.{m.group(1)}.wp_initialize'{m.group(2)} hfips _ ", txt)
+    txt = re.sub(r"\((wp_initialize'(?:_res|_lb)?) get_is_pkg_init", r"(\1 hfips get_is_pkg_init", txt)
+    return txt
+
+
 def gen(p, cfg=None):
     """`_gen`'s files, each that names a non-Perennial external initializer importing the tree's
     registrations (`EXT_LOCAL_MOD`) beside the shared ones."""
     _EXT_CALL.clear()
-    outs = _gen(p, cfg)
+    outs = [(path, rand_fips_fix(p, txt)) for path, txt in _gen(p, cfg)]
     base = 'public import Proof.runtime.PkgInitExt\n'
     res = []
     for path, txt in outs:
@@ -5793,8 +5830,6 @@ def _gen(p, cfg=None):
             if v not in vs: vs.append(v)
     for v in vs:
         A(f'variable {v}')
-    if needs_raft and '[_root_.Perennial.log.NewModel]' not in vs:
-        A('variable [_root_.Perennial.log.NewModel]')
     A('')
     A(f'namespace {p}')
     A('')
@@ -6592,6 +6627,9 @@ NET_PKGS = ['net', 'github_com.mit_pdos.etcd_grove.examples.net.wire'] + \
 NET_PKGS += ['models_lab.pbcodec', 'models_lab.jsoncodec']
 # (2026-11-22, notes/remote-port-plan.md) clients on machines of their own (`examples/lib/remote`).
 NET_PKGS += ['github_com.mit_pdos.etcd_grove.examples.lib.remote']
+# (2026-12-01, notes/scw.md) generic support for the self-checking workloads (`examples/lib/scw`), which
+# vr's, paxos's and swiftpaxos's workloads import.
+NET_PKGS += ['github_com.mit_pdos.etcd_grove.examples.lib.scw']
 # (2026-11-22) its counter instance (R4) and the instance's four commands, programs of the part.
 REMOTE_NODES = ['orch', 'client0', 'client1', 'server']
 NET_PKGS += ['github_com.mit_pdos.etcd_grove.examples.lib.remote.counter'] + \
@@ -6924,6 +6962,19 @@ def kit_part(k):
 # notes/axiom-review/dsv-inits/github-com-go-redis-redis-v8.md, google-golang-org-grpc.md)
 DSV_PREMISE_INITS = ['github_com.go_redis.redis.v8', 'google_golang_org.grpc']
 
+# (2026-12-01, mit-pdos/etcd-grove#76, the project lead's decision on notes/rabia-plain-plan.md §7 Q1)
+# the `DSV_PREMISE_INITS` packages whose `wp_initialize'` is, outside `Dsverify/`, a trust-boundary
+# axiom taking the plain condition below as its first hypothesis (go-redis's: its `crypto/tls`
+# closure's `crypto/internal/fips140` initializer panics unless the `fips140` GODEBUG setting is
+# unset, `off`, or one of `on`/`only`/`debug`, which the models do not describe;
+# notes/axiom-review/go-redis-init-fips.md). A plain part's generated `Init.lean` whose package's
+# closure holds one takes the condition as the section hypothesis `hfips` (`include`d, so every
+# theorem of the section takes it, first) and passes it on. `Dsverify/` (quepaxa, still a kit) keeps
+# the class `InitHyp`, its statement's premise, and calls the class's field.
+FIPS_INITS = ['github_com.go_redis.redis.v8']
+FIPS_COND = ('_root_.Perennial.crypto.fips140.godebugFips140 = go!"" ∨ '
+             '_root_.Perennial.crypto.fips140.godebugFips140 = go!"off"')
+
 
 def part_hyp_fix(root, path, txt, need):
     """A generated file of the part at `root` whose package's closure holds a hypothesis package
@@ -6942,9 +6993,25 @@ def part_hyp_fix(root, path, txt, need):
         if f'public import {mod}\n' not in txt:
             txt = re.sub(r'(?m)^(public import .*\n)(?!public import)',
                          lambda m: m.group(1) + f'public import {mod}\n', txt, count=1)
-        if q in DSV_PREMISE_INITS:
+        if q in FIPS_INITS and root != DSV_ROOT:
+            # (quepaxa-plain, 2026-12-02) a split package's `wp_initialize'` is in its `InitLinked.lean`
+            if path.endswith(('/Init.lean', '/InitLinked.lean')):
+                txt = re.sub(r'(?m)^(variable \[sem : go\.Semantics\].*)$',
+                             lambda m: m.group(1) + f'\nvariable (hfips : {FIPS_COND})\ninclude hfips', txt)
+                txt = txt.replace(f"_root_.Perennial.{q}.wp_initialize' _ ",
+                                  f"(_root_.Perennial.{q}.wp_initialize' hfips) _ ")
+                txt = txt.replace("(wp_initialize'_lb get_is_pkg_init Hinit)",
+                                  "(wp_initialize'_lb hfips get_is_pkg_init Hinit)")
+                # the part's packages whose closure holds `q`: their `wp_initialize'_lb` takes `hfips`
+                txt = re.sub(r"_root_\.Perennial\.([\w.]+)\.wp_initialize'_lb _ ",
+                             lambda m: m.group(0) if q not in need.get(dirof(m.group(1)), [])
+                             else f"_root_.Perennial.{m.group(1)}.wp_initialize'_lb hfips _ ", txt)
+        elif q in DSV_PREMISE_INITS:
             txt = re.sub(r'(?m)^(variable \[sem : go\.Semantics\].*)$',
                          lambda m: m.group(1) + f'\nvariable [_root_.Perennial.{q}.InitHyp GF]', txt)
+            if q in FIPS_INITS:
+                txt = txt.replace(f"_root_.Perennial.{q}.wp_initialize' _ ",
+                                  f"_root_.Perennial.{q}.InitHyp.wp_init _ ")
     return txt
 
 
@@ -6966,8 +7033,15 @@ def part_special(parts):
     """The parts' `special(g)` configurations, added to `SPECIAL` (a package configured twice is
     an error)."""
     g = types.SimpleNamespace(**globals())
+    root_of = {}
     for k in parts:
         for p, cfg in (k.special(g) if k.special else {}).items():
+            if p in SPECIAL and p in PART_CFG and root_of[PART_CFG[p]] != k.root:
+                # (EPaxos*, 2026-12-02) a part at another root that translates the same Go package
+                # (`EpaxosStar/`, a copy of `Epaxos/`'s tree changed by the EPaxos* series): its own
+                # configuration, for its own generation only
+                PART_OWN_CFG[(k.name, p)] = cfg
+                continue
             if p in SPECIAL and p in k.own:
                 # (dsv-retire-2, 2026-11-25) the part's own translation of a package the main tree
                 # configures too (grpc's `codes` and `internal`): the part's configuration, for its
@@ -6978,6 +7052,7 @@ def part_special(parts):
                 sys.exit(f'gen-init: {k.where} ({k.name}) configures {p}, which already has a configuration')
             SPECIAL[p] = cfg
             PART_CFG[p] = k.name
+            root_of[k.name] = k.root
 
 
 # vr (notes/vr-plain-plan.md): its own part `Vr/` (etc/goose.py's project vr): go-vsr's packages,
@@ -7040,14 +7115,32 @@ GODS = [f'github_com.emirpasic.gods.{p}' for p in
 def swift_special(g):
     """Configurations of swiftpaxos's packages (`g`: this file's globals)."""
     SPECIAL, newvars_cfg, FIN_PRE, SWIFT = {}, g.newvars_cfg, g.FIN_PRE, SWIFT_PKG
-    # (dsv-retire-2, 2026-11-25) google/uuid's model: its one variable, the array literal `xvalues`
+    # (uuid-real, 2026-12-02) google/uuid v1.3.1 (until then its model, models/uuid, whose one variable
+    # was the array literal `xvalues`): its fact, `rander` and `poolEnabled` hold `crypto/rand.Reader`'s
+    # value and `false` for good (`Base.lean`); `crypto/rand`'s initializer takes the `fips140`
+    # condition (Perennial's crypto/rand plan, decision Q1), so this one does too (`rand_fips_fix`)
     SPECIAL['github_com.google.uuid'] = dict(
-        doc='''Its fact is `True`. Its initializer allocates `xvalues`, initializes its imports
-(`encoding/binary`, goose's `primitive`) and stores `xvalues`' array literal (the model's, models/uuid,
-v1.3.1's `util.go`; dsv-retire-2, 2026-11-25: until then names only, its `wp_initialize'` a
-trust-boundary axiom).''',
-        alloc_types={'xvalues': 'GoArray w8 256'},
-        before={'xvalues': ['try wp_auto']},
+        doc='''Its fact (`Base.lean`): `rander` holds the default reader (`crypto/rand.Reader`'s value) and
+`poolEnabled` holds `false`, for good (only the untranslated `SetRand`, `EnableRandPool` and
+`DisableRandPool` write them). Its initializer allocates its variables, initializes its imports
+(`encoding/binary`, `sync`, `time`, `io`, `crypto/rand`) and runs its variables' translated
+initializers (`timeNow = time.Now`, `xvalues`' array literal, `rander = rand.Reader`, `poolEnabled =
+false`, `poolPos = randPoolSize`). It takes the condition on `GODEBUG`'s `fips140` setting
+(`hfips`) that `crypto/rand`'s initializer takes (Perennial's `crypto.rand.initialize'.spec`: it runs
+`crypto/internal/fips140`'s). (google/uuid v1.3.1 since 2026-12-02; until then its model, models/uuid,
+whose one variable was `xvalues`; until dsv-retire-2, 2026-11-25, names only, its `wp_initialize'` a
+trust-boundary axiom.)''',
+        alloc_types={'xvalues': 'GoArray w8 256', 'Nil': 'github_com.google.uuid.UUID',
+                     'nodeMu': '_root_.Perennial.sync.Mutex', 'ifname': 'GoString',
+                     'nodeID': 'GoArray w8 6', 'zeroID': 'GoArray w8 6',
+                     'timeMu': '_root_.Perennial.sync.Mutex', 'lasttime': 'w64', 'clockSeq': 'w16',
+                     'timeNow': 'GoFunc', 'rander': 'GoInterface', 'poolEnabled': 'Bool',
+                     'poolMu': '_root_.Perennial.sync.Mutex', 'poolPos': 'w64',
+                     'pool': 'GoArray w8 256'},
+        before={'timeNow': ['ihave #HcrR := _root_.Perennial.crypto.rand.isInitialized_access $$ {Hd:crypto.rand}',
+                            'iunfold _root_.Perennial.crypto.rand.isInitialized at HcrR'],
+                'xvalues': ['try wp_auto']},
+        finish=['ipersist Hrander', 'ipersist HpoolEnabled', 'iframe Hown', 'is_pkg_init_finish'],
         # the literal's 256 nested `Let`s
         rec_depth=100000, heavy=True)
     SPECIAL[f'{SWIFT}.dlog'] = dict(
@@ -7073,6 +7166,178 @@ calls).''',
             'try wp_auto',
             f'wp_apply _root_.Perennial.errors.wp_New_errorString as %x{x} ⟨#F{x}, #M{x}⟩']
     return SPECIAL
+
+
+# rabia (notes/rabia-plain-plan.md): the configurations of its packages (until 2026-12-01
+# `etc/dsv/rabia.py`'s `special`, unchanged).
+RABIA_PKG = 'rabia'
+
+
+def rabia_special(g):
+    """Configurations of rabia's packages (`g`: this file's globals)."""
+    SPECIAL, newvars_cfg, FIN_PRE = {}, g.newvars_cfg, g.FIN_PRE
+    SPECIAL['rabia.internal.config'] = dict(
+        doc='''Its fact (`Base.lean`): `Conf`'s invariant `confInv`, as initialized. Its initializer
+allocates `Conf` and initializes its imports.''',
+        alloc_types={'Conf': 'rabia.internal.config.Config'},
+        finish=['imod (inv_alloc _root_.Perennial.rabia.internal.config.confN ⊤ '
+                '(_root_.Perennial.rabia.internal.config.confInv (GF := GF))) $$ [HConf] with #Hcinv',
+                '· inext; iunfold _root_.Perennial.rabia.internal.config.confInv; ileft; iexact HConf'] +
+               FIN_PRE[:6])
+    # rabia's `message` (message.pb.go's variables and two `init`s): the errors (`errors.New`, verb-less
+    # `fmt.Errorf`), the `MsgType` maps, the file descriptor's slice, and gogo proto's `Register*` calls,
+    # whose specs are the fields of the hypothesis `proto.Hyps` (names only here: notes/dsv-rabia.md),
+    # carried by every package above (`vars`)
+    _DSV_MSG = 'rabia.internal.message'
+    _DSV_IMI = '_root_.Perennial.github_com.gogo.protobuf.proto.InternalMessageInfo'
+    _DSV_PH = '_root_.Perennial.github_com.gogo.protobuf.proto.Hyps'
+    SPECIAL[_DSV_MSG] = newvars_cfg({
+        'alloc_types': {'MsgType_name': 'Loc', 'MsgType_value': 'Loc',
+                        'fileDescriptor_33c57e4bae7b9afd': 'GoSlice', 'xxx_messageInfo_Msg': _DSV_IMI,
+                        'xxx_messageInfo_ConsensusObj': _DSV_IMI, 'xxx_messageInfo_Command': _DSV_IMI},
+        'before': {
+            'MsgType_name': ['try wp_auto',
+                             'wp_apply (wp_map_make1 (K := w32) (V := GoString)) as %mName Hm',
+                             'repeat (wp_apply wp_mapInsert $$ Hm as Hm)'],
+            'MsgType_value': ['try wp_auto',
+                              'wp_apply (wp_map_make1 (K := GoString) (V := w32)) as %mVal Hm2',
+                              'repeat (wp_apply wp_mapInsert $$ Hm2 as Hm2)'],
+            'fileDescriptor_33c57e4bae7b9afd': [
+                'try wp_auto', 'wp_apply wp_slice_literal (V := w8) _', 'isplitr',
+                '· ipureintro; first | rfl | (with_unfolding_all rfl) | simp | decide',
+                'iintro %fdp ⟨Hfds, _⟩'],
+        },
+        'after': {
+            # (#24) the package state out of `Hown` for the `Register*` calls (`proto.Hyps`; each
+            # `RegisterType` on a typed `nil` pointer, not the `nil` interface, dsv-fix3), and
+            # `MsgType_value`'s points-to for `RegisterEnum` (consumed: called once, here)
+            'init.«0»': ['iunfold EtcdGrove.ownInitLb at Hown',
+                         'icases Hown with ⟨%σg, Hg, #Hok, %Hle⟩',
+                         f'wp_apply ({_DSV_PH}.RegisterEnum (GF := GF)) $$ [$Hg $HMsgType_value] as Hg',
+                         'try wp_auto',
+                         f'wp_apply ({_DSV_PH}.RegisterType (GF := GF)) $$ [$Hg] as Hg',
+                         '· ipureintro; first | exact nofun | simp',
+                         'try wp_auto',
+                         f'wp_apply ({_DSV_PH}.RegisterType (GF := GF)) $$ [$Hg] as Hg',
+                         '· ipureintro; first | exact nofun | simp',
+                         'try wp_auto',
+                         f'wp_apply ({_DSV_PH}.RegisterType (GF := GF)) $$ [$Hg] as Hg',
+                         '· ipureintro; first | exact nofun | simp',
+                         'try wp_auto'],
+            'init.«1»': [f'wp_apply ({_DSV_PH}.RegisterFile (GF := GF)) $$ [$Hg] as Hg',
+                         'try wp_auto',
+                         'ihave Hown : EtcdGrove.ownInitLb get_is_pkg_init σ0 $$ [Hg]',
+                         '· iunfold EtcdGrove.ownInitLb; iexists σg; iframe Hg Hok; ipureintro; exact Hle'],
+        },
+        # (#24) gogo proto's `Register*` specs (`proto/Spec.lean`), a premise of their own
+        'imports': ['Rabia.Proof.github_com.gogo.protobuf.proto.Spec'],
+        'vars': [f'[{_DSV_PH} GF]'],
+        'rec_depth': 100000,
+        'heavy': True,
+        # its fact (`message/Base.lean`'s `msgFact`): the framing's two errors, non-`nil`
+        'finish': ['ipersist HerrFrameTooLarge', 'ipersist HerrFrameTooLong'] + FIN_PRE[:6] +
+                  ['iunfold _root_.Perennial.rabia.internal.message.msgFact',
+                   'iexists _, _', 'iframe HerrFrameTooLarge HerrFrameTooLong',
+                   'ipureintro', 'simp [interface.mkOk]'],
+    }, ['errFrameTooLong', 'errFrameTooLarge', 'ErrInvalidLengthMessage', 'ErrIntOverflowMessage',
+        'ErrUnexpectedEndOfGroupMessage'],
+       errorf={'ErrInvalidLengthMessage': 'proto: negative length found during unmarshaling',
+               'ErrIntOverflowMessage': 'proto: integer overflow',
+               'ErrUnexpectedEndOfGroupMessage': 'proto: unexpected end of group'})
+
+    # (dsv-retire-3, 2026-11-26) zerolog's `internal/json`: `JSONMarshalFunc` (no initializer, so
+    # `nil`; zerolog's `init` sets it) and `noEscapeTable` (a zero `[256]bool`, then `init.0`'s loop)
+    ZJ, ZL = 'github_com.rs.zerolog.internal.json', 'github_com.rs.zerolog'
+    SPECIAL[ZJ] = dict(
+        doc='''Its fact (`jsonInit`, `Base.lean`): the invariant of its hook cell `JSONMarshalFunc`
+(`hookCell`, `Proof/runtime/InitInv.lean`), which zerolog's initializer, holding its package state, opens
+for a plain store, and `noEscapeTable`, read-only for good. Its initializer allocates both (no
+initializer for `JSONMarshalFunc`, so `nil`; a zero array for the table), initializes its imports and
+runs its translated `init`, whose loop fills the table (`wp_init0`, `InitLoop.lean`). (dsv-retire-3,
+2026-11-26: until then names only, zerolog's `wp_initialize'` a trust-boundary axiom.)''',
+        alloc_types={'JSONMarshalFunc': 'GoFunc', 'noEscapeTable': 'GoArray Bool 256'},
+        initfn_apply={'init.«0»': ['wp_apply (wp_init0 _) $$ HnoEscapeTable as ⟨%tb, HnoEscapeTable⟩',
+                                  'try wp_auto']},
+        imports=['Rabia.Proof.github_com.rs.zerolog.internal.json.InitLoop'],
+        finish=['imod (EtcdGrove.grpcInternal.hookCell_alloc (hG := hG) (V := GoFunc) ⊤ _ _) '
+                '$$ HJSONMarshalFunc with #CJSONMarshalFunc', 'ipersist HnoEscapeTable']
+        + g.FIN_PRE[:6] + ['try imodintro', f'unfold _root_.Perennial.{ZJ}.jsonInit',
+                           'iframe CJSONMarshalFunc', 'iexists _', 'iexact HnoEscapeTable'],
+    )
+    # (dsv-retire-3) zerolog's fact (`zerologInit`, `Base.lean`): `gLevel`'s cell into its invariant,
+    # `eventPool` into a `sync.Pool` of events, the variables the fact keeps read-only (made at the end of
+    # `init.0`, while the goal is still a WP), and the fact itself after `is_pkg_init_finish`
+    ZL_FACT = ['-- the fact (`zerologInit`, `Base.lean`)', 'imod inv_alloc _root_.Perennial.github_com.rs.zerolog.gLevelN ⊤ (iprop(∃ v : w32, pgl ↦ v)) $$ [HgCell] with #IgCell', '· inext; iexists _; iexact HgCell', 'imod sync.init_Pool pep _ iprop(True) _root_.Perennial.github_com.rs.zerolog.eventElem ⊤ ?_ $$ [HepCell] with #Hpool', 'rotate_left', '· iframe HepCell', '  iapply sync.newSpec_of_true', '  iright', '  wp_start', '  dsimp only', '  wp_auto', '  wp_apply (wp_slice_make3 (V := w8) (W64 0) (W64 500) (by decide)) as %sb ⟨Hsb, Hcap, -⟩', '  wp_alloc le as Hle', '  wp_auto', '  iapply HΦ', '  unfold _root_.Perennial.github_com.rs.zerolog.eventElem', '  iexists le, _, _', '  iframe Hle', '  isplitr', '  · ipureintro; rfl', '  iframe', 'ipersist HgLevel', 'ipersist HLevelFieldName', 'ipersist HLevelTraceValue', 'ipersist HLevelDebugValue', 'ipersist HLevelInfoValue', 'ipersist HLevelWarnValue', 'ipersist HLevelErrorValue', 'ipersist HLevelFieldMarshalFunc', 'ipersist Henc', 'ipersist HeventPool']
+    ZL_FIN = ['try imodintro', 'unfold _root_.Perennial.github_com.rs.zerolog.zerologInit', 'isplitl []', '· iexists pgl; iframe #', 'isplitl []', '· iexact HLevelFieldName', 'isplitl []', '· iexists _; iframe HLevelFieldMarshalFunc', '  unfold _root_.Perennial.github_com.rs.zerolog.marshalSpec', '  iintro %lv', '  wp_start as %hlv', '  haveI : go.NotInterface go.int8 := ⟨by simp [go.int8]⟩', '  simp only [_root_.Perennial.github_com.rs.zerolog.fiveLevels, List.mem_cons, List.not_mem_nil,', '    _root_.or_false] at hlv', '  rcases hlv with rfl | rfl | rfl | rfl | rfl', '  all_goals (repeat (first | wp_method_call | wp_call | wp_auto))', '  all_goals (simp (config := { decide := true }) only', '    [_root_.Perennial.github_com.rs.zerolog.levelString, ↓reduceIte]; iapply HΦ; itrivial)', 'isplitl []', '· iexact Henc', 'isplitl []', '· iexists pep, _; iframe #; ipureintro; simp [func.nil]', 'iexists wdis; iexact HDis', 'rfl']
+    SPECIAL[ZL] = dict(
+        doc='''Its fact (`zerologInit`, `Base.lean`): `gLevel`'s cell in an invariant, `LevelFieldName`,
+`LevelFieldMarshalFunc` with its spec on the five levels, `enc`, `eventPool`'s `sync.Pool` of events and
+`ioutil.Discard`'s value, read-only for good. Its initializer allocates its translated variables, initializes its imports,
+runs their translated initializers (constants, function literals, `sync.Pool` literals, `new(int32)`)
+and its two translated `init`s: `init.0` (`ctx.go`: `SetGlobalLevel(TraceLevel)`, `disabledLogger =
+&Nop()`) and `init.1` (`encoder_json.go`), which stores a closure in `internal/json`'s
+`JSONMarshalFunc`, another package's variable: through `internal/json`'s invariant, lending the
+initializer's package state (`EtcdGrove.grpcInternal.wp_store_hook`). (dsv-retire-3, 2026-11-26: until
+then names only, its `wp_initialize'` a trust-boundary axiom.)''',
+        alloc_types={'arrayPool': 'Loc', 'consoleBufPool': '_root_.Perennial.sync.Pool',
+                     'th': f'_root_.Perennial.{ZL}.timestampHook', 'disabledLogger': 'Loc',
+                     'enc': f'_root_.Perennial.{ZJ}.Encoder', 'eventPool': 'Loc',
+                     **{x: 'GoString' for x in ['TimestampFieldName', 'LevelFieldName', 'LevelTraceValue',
+                                                'LevelDebugValue', 'LevelInfoValue', 'LevelWarnValue',
+                                                'LevelErrorValue', 'LevelFatalValue', 'LevelPanicValue',
+                                                'MessageFieldName', 'ErrorFieldName', 'CallerFieldName',
+                                                'ErrorStackFieldName', 'TimeFieldFormat']},
+                     **{x: 'GoFunc' for x in ['LevelFieldMarshalFunc', 'CallerMarshalFunc', 'ErrorStackMarshaler',
+                                              'ErrorMarshalFunc', 'InterfaceMarshalFunc', 'TimestampFunc',
+                                              'ErrorHandler']},
+                     'CallerSkipFrameCount': 'w64', 'DurationFieldUnit': 'w64', 'DurationFieldInteger': 'Bool',
+                     'gLevel': 'Loc', 'disableSampling': 'Loc', 'Often': 'w32', 'Sometimes': 'w32',
+                     'Rarely': 'w32'},
+        imports=['Rabia.Proof.github_com.rs.zerolog.NewNil'],
+        # the translated variable initializers: constants, function literals (`recv_eq_func_mk`), the
+        # `sync.Pool` literals, `new(int32)`s
+        before={'arrayPool': ['repeat (first | (rw [recv_eq_func_mk BAnon BAnon]; wp_auto) | (wp_func_lits; wp_auto) | wp_auto)'],
+                # `gLevel`'s cell (`new(int32)`, shadowed by `disableSampling`'s), named for `SetGlobalLevel`
+                # and `eventPool`'s `sync.Pool` (`new(Pool)`'s cell), for the fact
+                '$inits': ['rename_i _ pep pgl', 'irename: (pgl ↦ (_ : w32) : IProp GF) => HgCell',
+                           'irename: (pep ↦ (_ : _root_.Perennial.sync.Pool) : IProp GF) => HepCell']},
+        after={'init.«0»': [
+            "-- `SetGlobalLevel(TraceLevel)`: the atomic store into `gLevel`'s cell, owned here",
+            'unfold TraceLevel',
+            'wp_func_call',
+            'wp_call',
+            'try wp_auto',
+            'wp_apply_core sync.atomic.wp_StoreInt32 $$ [] [-]',
+            '· iexact {Hd:sync.atomic}',
+            'iapply fupd_mask_intro Std.LawfulSet.empty_subset',
+            'iintro Hmask',
+            'inext',
+            'iexists _',
+            'iframe HgCell',
+            'iintro HgCell',
+            'imod Hmask with -',
+            'imodintro',
+            'try wp_auto',
+            "-- `Nop()`: `New(nil).Level(Disabled)`; `New(nil)` reads `ioutil.Discard` (io/ioutil's fact)",
+            'ihave #ID : (∃ w : GoInterface, globalAddr _root_.Perennial.io.ioutil.Discard ↦□ w : IProp GF) $$ []',
+            '· iapply isPkgInit_access $$ {Hd:io.ioutil}',
+            'icases ID with ⟨%wdis, #HDis⟩',
+            'wp_apply (wp_Nop wdis) $$ HDis as %lnop -',
+            'try wp_auto'] + ZL_FACT,
+            'init.«1»': [
+            f'ihave #Hfj : (_root_.Perennial.{ZJ}.jsonInit (hG := hG) : IProp GF) $$ []',
+            f'· iapply isPkgInit_access $$ {{Hd:{ZJ}}}',
+            'try wp_auto',
+            f'unfold _root_.Perennial.{ZJ}.jsonInit',
+            'icases Hfj with ⟨#Hfc, -⟩',
+            'wp_apply (EtcdGrove.grpcInternal.wp_store_hook (hG := hG) (V := GoFunc) _ _ _ _) $$ [Hfc Hown] as Hown',
+            '· iframe Hown Hfc',
+            'try wp_auto']},
+        finish=g.FIN_PRE[:6] + ZL_FIN,
+    )
+    return SPECIAL
+
+
 PAXOS_PKG = 'github_com.xiang90.paxos'
 
 
@@ -7108,7 +7373,286 @@ allocates them, initializes its imports and runs their translated initializers.'
     return SPECIAL
 
 
+# epaxos (notes/epaxos-plain-plan.md): the configurations of its packages (until 2026-12-01
+# `etc/dsv/epaxos.py`'s `special`, unchanged).
+EPAXOS_PKG = 'github_com.imdea_software.swiftpaxos_epaxos'
+EPAXOS_GODS = [f'github_com.emirpasic.gods.{p}' for p in
+               ['utils', 'containers', 'maps', 'trees', 'trees.redblacktree', 'maps.treemap']]
+
+
+def epaxos_special(g):
+    """Configurations of epaxos's packages (`g`: this file's globals)."""
+    SPECIAL, newvars_cfg, EP = {}, g.newvars_cfg, EPAXOS_PKG
+    SPECIAL[f'{EP}.dlog'] = dict(
+        doc='''Its fact is `True`. Its initializer initializes its imports, allocates `DLOG` and stores
+`false`.''',
+        alloc_types={'DLOG': 'Bool'})
+    SPECIAL[f'{EP}.replica.defs'] = dict(
+        doc='''Its fact is `LatencyConf ↦□ ""` (no code writes it). Its initializer initializes its
+imports, allocates `LatencyConf`, `Storage` and `StoreFilname` and stores their string constants.''',
+        alloc_types={'LatencyConf': 'GoString', 'Storage': 'GoString', 'StoreFilname': 'GoString'},
+        finish=['ipersist HLatencyConf', 'iframe Hown', 'is_pkg_init_finish'])
+    SPECIAL[f'{EP}.replica'] = newvars_cfg(dict(
+        doc='''Its fact is `True`. Its initializer initializes its imports, allocates its two error
+variables and runs their translated initializers (`quorum.go`: `errors.New` calls).'''),
+        ['NO_QUORUM_FILE', 'THREE_QUARTERS'])
+    SPECIAL[f'{EP}.epaxos'] = newvars_cfg(dict(
+        doc='''Its fact is `True`. Its initializer initializes its imports, allocates
+`errVarintOverflow` (an `errors.New` call, `varint.go`) and `deferMap` (`make(map[uint64]uint64)`,
+`epaxos.go`) and runs their translated initializers.''',
+        alloc_types={'deferMap': 'GoMap'}), ['errVarintOverflow'])
+    SPECIAL[f'{EP}.epaxos']['before']['errVarintOverflow'] = [
+        'try wp_auto', 'wp_apply (wp_map_make1 (K := w64) (V := w64) go.uint64 go.uint64) as %mdm Hdm',
+        'try wp_auto'] + SPECIAL[f'{EP}.epaxos']['before']['errVarintOverflow']
+    return SPECIAL
+
+
+def epaxos_star_special(g):
+    """Configurations of EPaxos*'s packages (`EpaxosStar/`, the same Go paths as epaxos's): epaxos's,
+    but for `epaxos`, whose `deferMap` (TryPreAccept's) the EPaxos* series removed."""
+    SPECIAL = epaxos_special(g)
+    SPECIAL[f'{EPAXOS_PKG}.epaxos'] = g.newvars_cfg(dict(
+        doc='''Its fact is `True`. Its initializer initializes its imports, allocates
+`errVarintOverflow` (an `errors.New` call, `varint.go`) and runs its translated initializer.'''),
+        ['errVarintOverflow'])
+    return SPECIAL
+
+
+GRYFF = 'gryff'
+GRYFF_SRC = ['fastrpc', 'dlog', 'state', 'stats', 'clientproto', 'genericsmrproto', 'masterproto',
+             'epaxosproto', 'gryffproto', 'bitvec', 'bloomfilter', 'genericsmr', 'gryffcommon',
+             'gryff', 'masterlib', 'serverlib']
+
+
+def gryff_special(g):
+    """Configurations of gryff's packages (`g`: this file's globals; until 2026-12-01 the kit
+    `etc/dsv/gryff.py`'s `special`, unchanged)."""
+    SPECIAL = {}
+    SPECIAL[f'{GRYFF}.src.dlog'] = dict(
+        doc='''Its fact (`dlog/Base.lean`): `DLOG` holds `false`, read-only for good (no code writes it; what
+`dlog.Printf`'s no-op needs, the lab's `dlog_init_access`). Its initializer initializes its imports,
+allocates `DLOG` (`false`, its zero value).''',
+        alloc_types={'DLOG': 'Bool'},
+        finish=['ipersist HDLOG'] + g.FIN_PRE[:6])
+    SPECIAL[f'{GRYFF}.src.gryff'] = dict(
+        doc='''Its fact is `True`. Its initializer initializes its imports, allocates its variables, stores
+`stack` (`make([]*Instance, 0, 100)`), `cpcounter` (0) and `deferMap` (`make(map[uint64]uint64)`), and
+runs its `init()` (the trace prophecy, `traceProph` from `primitive.NewProph()`: prophecy-only code
+of the prophecy patch `etc/proph-patches/gryff/01-trace-prophecy.patch`, notes/dsv-gryff.md). The variables and the prophecy are dropped here: a replica node keeps them
+from its own boot (`Gryff/Proof/gryff/Boot/Defs.lean`, `examples/gryffnet/Boot.lean`; notes/dsv-gryff.md, "Package
+initializers").''',
+        alloc_types={'traceProph': 'github_com.goose_lang.primitive.ProphId', 'deferMap': 'GoMap',
+                     'aokr': 'src.gryffproto.AcceptOKReply',
+                     'paokr': 'src.gryffproto.PreAcceptOKReply',
+                     'ecs': 'src.epaxosproto.CommitShort', 'ec': 'src.gryffproto.ECommit',
+                     'ea': 'src.gryffproto.EAccept', 'tpa': 'src.gryffproto.TryPreAccept',
+                     'pa': 'src.gryffproto.PreAccept', 'happy': 'w64', 'slow': 'w64',
+                     'weird': 'w64', 'conflicted': 'w64', 'cpcounter': 'w64',
+                     'cpMarker': 'GoSlice', 'bf_PT': 'w32', 'stack': 'GoSlice'},
+        before={'stack': ['try wp_auto',
+                          'wp_apply (wp_slice_make3 (V := Loc) (W64 0) (W64 100) (by decide)) as %stk -',
+                          'try wp_auto'],
+                'deferMap': ['try wp_auto',
+                             'wp_apply (wp_map_make1 (K := w64) (V := w64) go.uint64 go.uint64) as %dm -',
+                             'try wp_auto']},
+        after={'init.«0»': ['wp_apply github_com.goose_lang.primitive.wp_NewProph as %pvs %p -',
+                            'try wp_auto']})
+    return SPECIAL
+
+
+# hashicorp raft (notes/hraft-plain-plan.md): its own part `Hraft/` (etc/goose.py's project hraft):
+# raft's package, the snapshot store, the driver `hraftnet` (with its transport, service, disk and
+# restartable server `rserver`) and the traced deployment of Antithesis's model (`antithesis`, its
+# checker, tracer and collector); every machine runs `hraftnet`'s, `rserver`'s or `antithesis`'s
+# initialization, then its entry point over the deployment value (their package tables,
+# `PkgTable.lean`). net/rpc's and net/http's initializers are `Net/`'s (external; their
+# `wp_initialize'` and first-run `wp_init_first` Net's interim axioms, `NET_AXIOM_INITS`), as craq's.
+# `examples/lib/durable` is translated with its bodies into the part (its own translation of a package
+# the main tree keeps trusted): its configuration is WalTester's. Until 2026-12-01 the kit
+# `etc/dsv/hraft.py` (notes/dsv-hraft.md).
+HRAFT = 'github_com.hashicorp.raft'
+_DURABLE = 'github_com.mit_pdos.etcd_grove.examples.lib.durable'
+
+
+# raft's `errors.New` package variables, with their messages (api.go, kept.go, replication.go,
+# encoding.go), and snapstore's
+HRAFT_ERRS = dict(
+    ErrLeader="node is the leader",
+    ErrNotLeader="node is not the leader",
+    ErrNotVoter="node is not a voter",
+    ErrLeadershipLost="leadership lost while committing log",
+    ErrAbortedByRestore="snapshot restored while committing log",
+    ErrRaftShutdown="raft is already shutdown",
+    ErrEnqueueTimeout="timed out enqueuing operation",
+    ErrNothingNewToSnapshot="nothing new to snapshot",
+    ErrUnsupportedProtocol="operation not supported with current protocol version",
+    ErrCantBootstrap="bootstrap only works on new clusters",
+    ErrLeadershipTransferInProgress="leadership transfer in progress",
+    ErrIncompatibleLogStore="log store does not implement some required methods or malformed",
+    ErrTransportShutdown="transport shutdown",
+    ErrPipelineShutdown="append pipeline closed",
+    ErrLogNotFound="log not found",
+    ErrPipelineReplicationNotSupported="pipeline replication not supported",
+    errShortBuffer="encoding: short buffer",
+)
+HRAFT_SNAP_ERRS = dict(ErrNoSnapshot="snapstore: no such snapshot", ErrClosed="snapstore: sink closed")
+# the disk's (codec.go, disk.go, snap.go)
+HRAFT_DISK_ERRS = dict(ErrCorrupt="disk: corrupt file", ErrNotFound="not found", ErrMissing="disk: missing file",
+                 ErrNoSnapshot="disk: no such snapshot", ErrClosed="disk: sink closed")
+
+
+# raft's three stable-store keys (raft.go), with the bytes they hold
+HRAFT_KEYS = dict(keyCurrentTerm="CurrentTerm", keyLastVoteTerm="LastVoteTerm", keyLastVoteCand="LastVoteCand")
+# `RaftErr`'s constructors (`Base.lean`), in `RaftErr.all`'s order, with their variables
+HRAFT_ERR_CODES = dict(
+    leader="ErrLeader", notLeader="ErrNotLeader", notVoter="ErrNotVoter",
+    leadershipLost="ErrLeadershipLost", abortedByRestore="ErrAbortedByRestore",
+    raftShutdown="ErrRaftShutdown", enqueueTimeout="ErrEnqueueTimeout",
+    nothingNewToSnapshot="ErrNothingNewToSnapshot", unsupportedProtocol="ErrUnsupportedProtocol",
+    cantBootstrap="ErrCantBootstrap", leadershipTransferInProgress="ErrLeadershipTransferInProgress",
+    incompatibleLogStore="ErrIncompatibleLogStore", shortBuffer="errShortBuffer",
+    transportShutdown="ErrTransportShutdown", pipelineShutdown="ErrPipelineShutdown",
+    logNotFound="ErrLogNotFound", pipelineReplicationNotSupported="ErrPipelineReplicationNotSupported")
+
+
+def hraft_raft_cfg(FIN_PRE):
+    """raft's configuration: its fact is the lab's `pkgGlobals` (`Base.lean`): the error variables
+    pairwise distinct (`errVals`), the keys' read-only bytes, `nextObserverID`'s invariant. The
+    proof is the lab's `initialize.lean` (dsverify-lab examples/hraft/proof 241f27e), its lemmas in
+    `InitLemmas.lean`: each `errors.New` by `wp_New_excl`, which keeps three quarters of the new
+    `errorString`'s field (`exclS`), whence the variables' values are pairwise distinct
+    (`exclS_nodup`)."""
+    errs = list(HRAFT_ERRS)
+    assert sorted(errs) == sorted(HRAFT_ERR_CODES.values())
+    before = {x: ['try wp_auto', f'wp_apply wp_New_excl as %x{x} ⟨#S{x}, #E{x}, X{x}⟩'] for x in errs}
+    # inmem_store.go's `var _ CommitTrackingLogStore = &InmemCommitTrackingStore{}` (an allocation)
+    before['ErrTransportShutdown'] = ['try wp_auto', 'wp_alloc_anon'] + before['ErrTransportShutdown']
+    # progress.go's `var _ ReadCloserWrapper = &countingReadCloser{}`, then raft.go's three keys
+    before['keyCurrentTerm'] = ['try wp_auto', 'wp_alloc_anon', 'try wp_auto'] + [
+        l for k, b in HRAFT_KEYS.items()
+        for l in [f'wp_apply wp_string_to_bytes go!"{b}" as %s{k} ⟨S{k}, -⟩', 'try wp_auto']]
+    before['$end'] = ['try wp_auto']
+    codes = list(HRAFT_ERR_CODES.items())
+    finish = [f'ipersist H{x}' for x in errs] + \
+        [l for k in HRAFT_KEYS for l in [f'ipersist S{k}', f'ipersist H{k}']] + [
+        'imod inv_alloc nextObserverIDN ⊤ (∃ n : w64, globalAddr nextObserverID ↦ n) $$ [HnextObserverID]',
+        '  with #Hobs',
+        '· inext; iexists _; iexact HnextObserverID',
+        'let g : RaftErr → Loc := fun c =>',
+        '  match c with'] + [f'    | .{c} => x{x}' for c, x in codes] + [
+        'ihave %Hnd := exclS_nodup g RaftErr.all $$ [' + ' '.join(f'X{x}' for _, x in codes) + ']',
+        '· simp only [RaftErr.all, g]',
+        '  iframe',
+        '  iapply BigSepL.bigSepL_nil.2',
+        '  iempintro',
+        'have Hinj : Function.Injective',
+        '    (fun c => interface.mkOk (go.GoType.PointerType errors.errorString.ty) #(g c)) := by',
+        '  intro a b h',
+        '  have h1 : g a = g b := by',
+        '    simp only [interface.mkOk, GoInterface.ok.injEq, GoInterfaceOk.mk.injEq] at h',
+        '    exact go.intoVal_inj h.2',
+        '  have hall : ∀ c, c ∈ RaftErr.all := by intro c; cases c <;> simp [RaftErr.all]',
+        '  exact nodup_map_inj g Hnd (hall a) (hall b) h1'] + FIN_PRE[:6] + [
+        'imodintro',
+        'unfold pkgGlobals',
+        'isplitr',
+        '· iexists (fun c => interface.mkOk (go.GoType.PointerType errors.errorString.ty) #(g c))',
+        '  unfold errVals',
+        '  isplitr',
+        '  · ipureintro; exact Hinj',
+        '  iapply (bigSepL_all _).2',
+        '  simp only [g, RaftErr.var, RaftErr.msg]',
+        '  iframe #'] + [
+        l for _, x in codes[:-1]
+        for l in ['  isplitr', f'  · iunfold errors.newVar; iexists _; iframe H{x} S{x} E{x}']] + [
+        f'  iunfold errors.newVar; iexists _; iframe H{codes[-1][1]} S{codes[-1][1]} E{codes[-1][1]}'] + [
+        l for k in HRAFT_KEYS for l in ['isplitr', f'· iexists s{k}; iframe #']] + ['iexact Hobs']
+    return dict(
+        doc='''Its fact (`pkgGlobals`, `Base.lean`, the lab's): its error variables (translated `errors.New`
+calls) hold pairwise distinct errors, each `errors.newVar` of its message (`errVals`), the three
+stable-store keys read-only bytes, and `nextObserverID` an invariant. Its initializer allocates its
+variables, initializes its imports and runs their translated initializers; the proof is the lab's
+`initialize.lean` (its lemmas: `InitLemmas.lean`).''',
+        imports=['Perennial.Proof.errors.NewVar', 'Hraft.Proof.github_com.hashicorp.raft.InitLemmas'],
+        alloc_types=dict({x: 'GoInterface' for x in errs}, **{k: 'GoSlice' for k in HRAFT_KEYS},
+                         nextObserverID='w64'),
+        before=before,
+        finish=finish)
+
+
+def hraft_special(g):
+    """Configurations of hraft's packages (`g`: etc/gen-init.py's globals). raft's fact is the
+    lab's `pkgGlobals` (`raft_cfg`); snapstore's is its `errors.New` variables' `errors.newVar`s,
+    as craq's."""
+    SPECIAL, FIN_PRE = {}, g.FIN_PRE
+
+    def errs_cfg(xs, extra_alloc):
+        return dict(
+            doc=f'''Its fact (`Base.lean`): its error variables ({", ".join("`" + x + "`" for x in xs)}, translated
+`errors.New` calls) each hold `errors.New` of their message (`errors.newVar`). Its initializer
+allocates its variables, initializes its imports and runs their translated initializers.''',
+            imports=['Perennial.Proof.errors.NewVar'],
+            alloc_types=dict({x: 'GoInterface' for x in xs}, **extra_alloc),
+            before=dict({x: ['try wp_auto', f'wp_apply _root_.Perennial.errors.wp_New_errorString as %x{x} ⟨#S{x}, #M{x}⟩']
+                         for x in xs}, **{'$end': ['try wp_auto']}),
+            finish=[f'ipersist H{x}' for x in xs] + FIN_PRE[:6] + ['imodintro',
+                   'unfold _root_.Perennial.errors.newVar'] +
+                   [l for x in xs[:-1] for l in ['isplitr', f'· iexists _; iframe H{x} S{x} M{x}']] +
+                   [f'iexists _; iframe H{xs[-1]} S{xs[-1]} M{xs[-1]}'])
+
+    SPECIAL[HRAFT] = hraft_raft_cfg(FIN_PRE)
+    # snapstore's fact is the lab's `isInit` (its conjuncts named): unfolded before the conjuncts
+    SPECIAL[f'{HRAFT}.examples.snapstore'] = errs_cfg(list(HRAFT_SNAP_ERRS), {})
+    fin = SPECIAL[f'{HRAFT}.examples.snapstore']['finish']
+    i = fin.index('unfold _root_.Perennial.errors.newVar')
+    fin[i:i] = ['unfold isInit']
+    # (hraft_robust R3) the disk's fact: its error variables' `errors.newVar`s
+    SPECIAL[f'{HRAFT}.examples.hraftnet.disk'] = errs_cfg(list(HRAFT_DISK_ERRS), {})
+    fin = SPECIAL[f'{HRAFT}.examples.hraftnet.disk']['finish']
+    i = fin.index('unfold _root_.Perennial.errors.newVar')
+    fin[i:i] = ['unfold isInit']
+    SPECIAL[_DURABLE] = g.WT_SPECIAL[_DURABLE]
+    return SPECIAL
+
+
 # The plain parts, one entry each (notes/vr-plain-plan.md).
+def quepaxa_special(g):
+    """Configurations of quepaxa's packages (`g`: this file's globals)."""
+    SPECIAL = {}
+    # (dsv-quepaxa) QuePaxa's replica: its translated gRPC service descriptor (the fact keeps nothing yet;
+    # the lab's `srcState` is the descriptor's points-to, for the recorder's `RegisterService`)
+    # (dsv-quepaxa) QuePaxa's replica: its translated gRPC service descriptor; the fact `srcState`
+    # (`Dsverify/Proof/raxos/replica/src/Base.lean`, the lab's `PkgState.lean`) is the descriptor's
+    # points-to, for the recorder's `RegisterService` (`descOk`)
+    SPECIAL['raxos.replica.src'] = dict(
+        doc='''Its fact (`srcState`, `Base.lean`): `Consensus_ServiceDesc` holds, read-only for good,
+the descriptor of service `Consensus` (its three methods with their generated handlers, no
+streams (an empty slice, read-only), its `HandlerType` the typed nil `(*ConsensusServer)(nil)`). Its initializer allocates
+and sets the translated gRPC service descriptor (a `grpc.ServiceDesc` literal), initializes its
+imports and runs the trusted initializers of protoc-gen-go's descriptor tables and `init` (models
+in `TrustedCode/` that do nothing).''',
+        alloc_types={'Consensus_ServiceDesc': 'google_golang_org.grpc.ServiceDesc'},
+        before={'$inits': ['try wp_auto',
+                           'wp_apply (wp_slice_literal (V := google_golang_org.grpc.MethodDesc) '
+                           '(t := google_golang_org.grpc.MethodDesc.ty) '
+                           '[⟨go!"ESP", functions _Consensus_ESP_Handler []⟩, '
+                           '⟨go!"FetchBatches", functions _Consensus_FetchBatches_Handler []⟩, '
+                           '⟨go!"InformDecision", functions _Consensus_InformDecision_Handler []⟩])',
+                           'isplitr', '· ipureintro; rfl', 'iintro %ml ⟨Hml, -⟩',
+                           'try wp_auto',
+                           'wp_apply (wp_slice_literal (V := google_golang_org.grpc.StreamDesc) '
+                           '(t := google_golang_org.grpc.StreamDesc.ty) [])',
+                           'isplitr', '· ipureintro; rfl', 'iintro %sl ⟨Hsl, -⟩',
+                           'try wp_auto',
+                           'ipersist HConsensus_ServiceDesc', 'ipersist Hml', 'ipersist Hsl']},
+        finish=['iframe Hown', 'imodintro', 'isplitr', '· ipureintro', '  exact isPanic_intoVal _',
+                'is_pkg_init_finish', 'unfold srcState', 'imodintro', 'iexists _',
+                'iframe HConsensus_ServiceDesc', 'isplitr', '· ipureintro; exact ⟨rfl, rfl, rfl⟩',
+                'isplitr', '· iexact Hml', 'iexact Hsl'],
+    )
+    return SPECIAL
+
+
 PLAIN_PARTS = [
     Part(
         name='vr', root='Vr',
@@ -7154,6 +7698,59 @@ PLAIN_PARTS = [
         special=swift_special,
         where="etc/gen-init.py's PLAIN_PARTS",
     ),
+    # rabia (notes/rabia-plain-plan.md): its own part `Rabia/` (etc/goose.py's project rabia): Rabia's
+    # packages, zerolog (with its bodies, its `Init.lean` generated with a proved `wp_initialize'`) and
+    # the driver `rabianet` (every machine's program: `rabianet`'s initialization, then its entry
+    # point; its package table, `PkgTable.lean`). gogo's `proto` and `gogoproto` (names only) are
+    # hypotheses (their `wp_initialize'` trust-boundary axioms, `Rabia/Proof/<pkg>/Init.lean`), and so
+    # are go-redis's two packages (the main tree's, project goredis; its `wp_initialize'` still the
+    # class `InitHyp`, `DSV_PREMISE_INITS`: notes/rabia-plain-plan.md §7 Q1). os/signal and io/ioutil
+    # (project dist-std) are the main tree's, their `Init.lean` generated with the part's and shared.
+    # Not math/rand: Perennial proves its `wp_initialize'`. (Until 2026-12-01 the kit
+    # `etc/dsv/rabia.py`, into `Dsverify/`, with the driver's twelve `cmd` packages.)
+    Part(
+        name='rabia', root='Rabia',
+        pkgs=[f'{RABIA_PKG}.{p}' for p in ['internal.config', 'internal.message', 'internal.queue',
+                                           'internal.ledger', 'internal.tcp', 'internal.logger',
+                                           'internal.system', 'roles.server.layers.network',
+                                           'roles.server.layers.consensus', 'roles.server.layers.proxy',
+                                           'roles.server', 'examples.rabianet']]
+        + ['github_com.rs.zerolog.internal.json', 'github_com.rs.zerolog'],
+        programs={f'{RABIA_PKG}.examples.rabianet': 'Proof/rabia/examples/rabianet/PkgTable.lean'},
+        main=['bufio', 'container.heap', 'path', 'path.filepath', 'internal.filepathlite',
+              'encoding.json', 'os.signal', 'io.ioutil', 'github_com.go_redis.redis.v8',
+              'github_com.go_redis.redis.v8.internal.proto'],
+        hyp_inits=['github_com.gogo.protobuf.proto', 'github_com.gogo.protobuf.gogoproto',
+                   'github_com.go_redis.redis.v8', 'github_com.go_redis.redis.v8.internal.proto'],
+        special=rabia_special,
+        where="etc/gen-init.py's PLAIN_PARTS",
+    ),
+    # quepaxa (notes/quepaxa-plain-plan.md): its own part `QuePaxa/` (etc/goose.py's project quepaxa):
+    # QuePaxa's packages, yaml.v2 (names only; its `wp_initialize'` the part's trust-boundary axiom,
+    # `QuePaxa/Proof/gopkg_in/yaml_v2/Init.lean`) and the driver `quepaxanet` (every machine's program:
+    # `quepaxanet`'s initialization, then its entry point; its package table, `PkgTable.lean`). grpc (the
+    # model with its bodies, its initializer proved), protobuf's runtime, bufio, io/ioutil, go-redis
+    # (its `wp_initialize'` the main tree's axiom under the `fips140` condition, `FIPS_INITS`) and
+    # encoding/gob (its `wp_initialize'` the main tree's axiom) are the main tree's. Not protobuf's
+    # `proto`: its `wp_initialize'` is the main tree's, in raft's `Init`, which grpc's initializer reaches.
+    # (Until 2026-12-02 the kit `etc/dsv/quepaxa.py`, into `Dsverify/`, with the driver's twelve `cmd`
+    # packages.)
+    Part(
+        name='quepaxa', root='QuePaxa',
+        pkgs=['gopkg_in.yaml_v2'] + [f'raxos.{p}' for p in ['common', 'configuration', 'proto',
+                                                             'proto.client', 'replica.src',
+                                                             'examples.quepaxanet']],
+        programs={'raxos.examples.quepaxanet': 'Proof/raxos/examples/quepaxanet/PkgTable.lean'},
+        main=['bufio',
+              'google_golang_org.protobuf.reflect.protoreflect',
+              'google_golang_org.protobuf.runtime.protoimpl', 'google_golang_org.protobuf.internal.impl',
+              'google_golang_org.protobuf.internal.pragma',
+              'encoding.gob', 'github_com.go_redis.redis.v8', 'io.ioutil',
+              'google_golang_org.grpc', 'google_golang_org.grpc.codes', 'google_golang_org.grpc.status'],
+        hyp_inits=['gopkg_in.yaml_v2', 'github_com.go_redis.redis.v8', 'encoding.gob'],
+        special=quepaxa_special,
+        where="etc/gen-init.py's PLAIN_PARTS",
+    ),
     # paxos (notes/paxos-plain-plan.md; until 2026-12-01 the kit etc/dsv/paxos.py): its own part `Paxos/`
     # (etc/goose.py's project paxos): the fork's package and the driver `paxosnet` (every machine's
     # program: `paxosnet`'s initialization, then its entry point; its package table, `PkgTable.lean`)
@@ -7176,6 +7773,81 @@ PLAIN_PARTS = [
         special=craq_special,
         where="etc/gen-init.py's PLAIN_PARTS",
     ),
+    # epaxos (notes/epaxos-plain-plan.md): its own part `Epaxos/` (etc/goose.py's project epaxos):
+    # the fork's packages and the driver `epaxosnet` (every machine's program; its package table,
+    # `PkgTable.lean`). gods, bufio and encoding/json are the main tree's (`main`); net/rpc's and
+    # net/http's initializers are `Net/`'s (external; their `wp_initialize'` and first-run
+    # `wp_init_first` Net's interim axioms). (Until 2026-12-01 the kit `etc/dsv/epaxos.py`, into
+    # `Dsverify/`, with the driver's seventeen commands' tables.)
+    Part(
+        name='epaxos', root='Epaxos',
+        pkgs=[f'{EPAXOS_PKG}.{p}' for p in ['rpc', 'dlog', 'config', 'state', 'replica.defs', 'replica',
+                                            'epaxos', 'master', 'examples.epaxosnet']],
+        programs={f'{EPAXOS_PKG}.examples.epaxosnet':
+                  f'Proof/{EPAXOS_PKG.replace(".", "/")}/examples/epaxosnet/PkgTable.lean'},
+        # the main tree's packages its closure adds to `NET_MAIN` (bufio, encoding/json and net/http's)
+        main=['bufio', 'encoding.json', 'path', 'internal.bytealg', 'net.url', 'crypto.tls'] + EPAXOS_GODS,
+        main_gen=['bufio', 'encoding.json'] + EPAXOS_GODS,
+        special=epaxos_special,
+        where="etc/gen-init.py's PLAIN_PARTS",
+    ),
+    # EPaxos* (notes/epaxos-optimized-quorum-plan.md §7-8): its own part `EpaxosStar/` (etc/goose.py's
+    # project epaxos-star), the epaxos fork with EPaxos*'s recovery under the same Go paths: epaxos's
+    # entry under the part's root (its configurations `epaxos_special`, given once, `part_special`)
+    Part(
+        name='epaxos-star', root='EpaxosStar',
+        pkgs=[f'{EPAXOS_PKG}.{p}' for p in ['rpc', 'dlog', 'config', 'state', 'replica.defs', 'replica',
+                                            'epaxos', 'master', 'examples.epaxosnet']],
+        programs={f'{EPAXOS_PKG}.examples.epaxosnet':
+                  f'Proof/{EPAXOS_PKG.replace(".", "/")}/examples/epaxosnet/PkgTable.lean'},
+        main=['bufio', 'encoding.json', 'path', 'internal.bytealg', 'net.url', 'crypto.tls'] + EPAXOS_GODS,
+        main_gen=['bufio', 'encoding.json'] + EPAXOS_GODS,
+        special=epaxos_star_special,
+        where="etc/gen-init.py's PLAIN_PARTS",
+    ),
+    # gryff (notes/gryff-plain-plan.md; until 2026-12-01 the kit etc/dsv/gryff.py): its own part
+    # `Gryff/` (etc/goose.py's project gryff): the fork's packages and the driver `gryffnet` (every
+    # machine's program: `gryffnet`'s initialization, then its entry point; its package table,
+    # `PkgTable.lean`)
+    Part(
+        name='gryff', root='Gryff',
+        pkgs=[f'{GRYFF}.src.{p}' for p in GRYFF_SRC] + [f'{GRYFF}.examples.gryffnet'],
+        programs={f'{GRYFF}.examples.gryffnet': f'Proof/{GRYFF}/examples/gryffnet/PkgTable.lean'},
+        # the main tree's packages net/http's closure needs (as Net's rpcdriver)
+        main=['bufio', 'path', 'internal.bytealg', 'net.url', 'crypto.tls'],
+        main_gen=['bufio'],
+        special=gryff_special,
+        where="etc/gen-init.py's PLAIN_PARTS",
+    ),
+    # hashicorp raft (notes/hraft-plain-plan.md; until 2026-12-01 the kit etc/dsv/hraft.py): its own part
+    # `Hraft/` (etc/goose.py's project hraft)
+    Part(
+        name='hraft', root='Hraft',
+        pkgs=[HRAFT, f'{HRAFT}.examples.snapstore', f'{HRAFT}.examples.hraftnet.rpctransport',
+              f'{HRAFT}.examples.hraftnet.service', f'{HRAFT}.examples.hraftnet',
+              # hraft_robust: the durable stores and the restartable server machine
+              f'{HRAFT}.examples.hraftnet.disk', _DURABLE, f'{HRAFT}.examples.hraftnet.rserver',
+              # #68 H1: the antithesis checker; H2: the traced deployment
+              f'{HRAFT}.examples.antithesis.check',
+              f'{HRAFT}.examples.antithesis.tracer', f'{HRAFT}.examples.antithesis.collector',
+              f'{HRAFT}.examples.antithesis'],
+        # the machines' package tables (every machine runs `hraftnet`'s, `rserver`'s or `antithesis`'s
+        # initializer, then its entry point over the deployment value)
+        programs={f'{HRAFT}.examples.hraftnet':
+                  f'Proof/{HRAFT.replace(".", "/")}/examples/hraftnet/PkgTable.lean',
+                  f'{HRAFT}.examples.hraftnet.rserver':
+                  f'Proof/{HRAFT.replace(".", "/")}/examples/hraftnet/rserver/PkgTable.lean',
+                  f'{HRAFT}.examples.antithesis':
+                  f'Proof/{HRAFT.replace(".", "/")}/examples/antithesis/PkgTable.lean'},
+        # the main tree's packages net/http's closure needs (as craq's), and the bodied durable's
+        # imports that os does not import
+        main=['bufio', 'path', 'internal.bytealg', 'net.url', 'crypto.tls',
+              'internal.filepathlite', 'path.filepath'],
+        main_gen=['bufio'],
+        own=(_DURABLE,),
+        special=hraft_special,
+        where="etc/gen-init.py's PLAIN_PARTS",
+    ),
 ]
 
 
@@ -7195,6 +7867,22 @@ stores the function value `loop` (not called) in `watchSignalLoop`.''',
     alloc_types={'handlers': '_root_.Perennial.os.signal.«struct#c69a5a71»',
                  'watchSignalLoopOnce': '_root_.Perennial.sync.Once',
                  'watchSignalLoop': 'GoFunc'})
+
+
+# (rabia-plain, 2026-12-01) io/ioutil (project dist-std: names only but `Discard`), the main tree's, for
+# rabia's zerolog and quepaxa: a root, so that its `Init.lean` is the main tree's (the parts' `main`
+# share it). Until then translated into `Dsverify/` (its configuration kit quepaxa's).
+ROOTS.append('io.ioutil')
+# (dsv-retire-1-inits) io/ioutil: `var Discard io.Writer = io.Discard`, its only initializer
+SPECIAL['io.ioutil'] = dict(
+    doc='''Its fact (`Base.lean`): `Discard` holds some writer, read-only for good (dsv-retire-3,
+2026-11-26: zerolog's `New(nil)` reads it; until then `True`). Its initializer allocates `Discard`,
+initializes its import `io` and copies `io.Discard` (which io's fact holds, read-only) into `Discard`.''',
+    alloc_types={'Discard': 'GoInterface'},
+    before={'Discard': ['ihave #IO := _root_.Perennial.io.isInit_access $$ {Hd:io}',
+                        'icases IO with ⟨⟨%wd, #Hiod⟩, -⟩',
+                        'wp_auto']},
+    finish=['ipersist HDiscard'] + FIN_PRE[:6] + ['try imodintro', 'try iexists _', 'try iexact HDiscard'])
 
 
 # (vr-plain, 2026-12-01) `log/slog`, the main tree's (project slog: the model with its bodies), for

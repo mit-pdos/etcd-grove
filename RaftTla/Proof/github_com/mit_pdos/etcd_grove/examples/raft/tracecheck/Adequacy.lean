@@ -34,8 +34,7 @@ package initialization (`Init.lean`, `PkgTable.lean`, generated) and `Main`'s sp
   `proto.Marshal`'s trust-boundary spec (`tracecheck.premises_of_spec`), whose axiom `Results.lean`
   passes (the main tree's `proto.MarshalBootConfChange.wp_proof`, copied).
 - **The Go semantics** is a parameter, as in every Perennial result: `GoGlobalContext`,
-  `GoLocalContext`, `go.Semantics`, the package assumptions `tracecheck.Assumptions`, and raft's
-  initialization premise, the model of `log.New` (`log.NewModel`).
+  `GoLocalContext`, `go.Semantics`, and the package assumptions `tracecheck.Assumptions`.
 -/
 module
 
@@ -93,8 +92,8 @@ semantics): every real execution of `tracecheckProgram` (the package's initializ
 result is `#()`; no thread is stuck; no thread has ended in a panic. -/
 theorem tracecheck_adequate_of [lctx : GoLocalContext] [sem : go.Semantics]
     [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.tracecheck.Assumptions]
-    [hLog : log.NewModel]
     (wp_Main : tcMainSpec)
+    (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
     (σ : state) (g : GlobalState) (Hlctx : σ.goState.goLctx = lctx) (Hinit : IsInit σ)
     (Hthreads : σ.threads = 1)
     (n : Nat) (Hn : n + 6 ≤ 2 ^ 61) (κs : List Observation) (t2 : List Expr) (σ2 : CfgState)
@@ -110,7 +109,7 @@ theorem tracecheck_adequate_of [lctx : GoLocalContext] [sem : go.Semantics]
   haveI : ThreadBoundLe tcGF (2 ^ 31) := ⟨Nat.le_of_eq HT⟩
   have Hbound : receiptBound tcGF + 5 ≤ 2 ^ 61 := by rw [HN]; omega
   unfold progOk0
-  refine ⟨_, _, github_com.mit_pdos.etcd_grove.examples.raft.tracecheck.wp_initialize' _
+  refine ⟨_, _, github_com.mit_pdos.etcd_grove.examples.raft.tracecheck.wp_initialize' hfips _
     github_com.mit_pdos.etcd_grove.examples.raft.tracecheck.getIsPkgInit_wf, ?_⟩
   iintro #Hpkg -
   ihave #Hcc : context.isClosedchanInit (GF := tcGF) $$ []

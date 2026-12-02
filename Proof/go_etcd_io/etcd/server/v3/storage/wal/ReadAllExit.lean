@@ -141,7 +141,7 @@ theorem ownFbrs_halves (IoE : GoInterface → Prop) (eof : GoInterface) :
     iintro -
     isplitl
     · iapply (BigSepL.bigSepL_nil (PROP := IProp GF)).2; iempintro
-    · iintro -; simp only [ownFbrs]; iempintro
+    · iintro -; simp only [ownFbrs]; itrivial
   | fbr :: fbrs, ⟨fr, bs, S⟩ :: fs, r :: rs, g :: gs, hl, hk => by
     obtain ⟨f, fd, nm, fl, hS⟩ := hk 0 _ g rfl rfl
     simp only at hS

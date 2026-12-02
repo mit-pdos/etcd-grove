@@ -46,7 +46,7 @@ theorem grpc.WithNoProxy.wp_proof : grpc.WithNoProxy.spec (GF := GF) (hG := hG) 
   wp_auto
   iapply HΨ $$ Hp
   ipureintro
-  simp [dialOptsKeep, dialOptSets]
+  simp [dialOptsKeep, dialOptsFrom, dialOptSets]
 
 end proof
 

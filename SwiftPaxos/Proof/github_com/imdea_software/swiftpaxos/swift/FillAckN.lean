@@ -1874,7 +1874,7 @@ theorem swift.Replica.fillNewLeaderAckN.wp_proofN (rp : Loc) (γ : sp.Names) (γ
                 refine ⟨fun y hy => sp.syncOrder_complete M HMf.2 y hy, fun q hq => ?_, HMf.2⟩
                 obtain ⟨y, c, D⟩ := q
                 obtain ⟨-, hpm⟩ := Hseq.2 y c D hq
-                have hlenS : (sp.syncSeq M).length ≤ 32 * 2 ^ 32 := by
+                have hlenS : (sp.syncSeq M).length ≤ 130 * 2 ^ 32 := by
                   have := swift.small_ids_len ((sp.syncSeq M).map Prod.fst)
                     (by rw [Hseq.1]; exact sp.syncOrder_nodup M)
                     (by

@@ -49,8 +49,7 @@ public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.examples.swi
 public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.examples.swiftnet.EntryBad
 public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.examples.swiftnet.WellFormed
 public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.examples.swiftnet.Deployment__Addrs
-public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.examples.swiftnet.AddrOk
-public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.examples.swiftnet.decimal
+public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.scw.Link
 public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.examples.swiftnet.RPCAddr
 public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.examples.swiftnet.host
 public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.examples.swiftnet.port
@@ -331,7 +330,7 @@ variable [go_gctx : GoGlobalContext] {GF : BundledGFunctors} [hG : HeapGS HasLC.
 /-- **The deployment's check** (`WellFormed(d)`), linked. -/
 theorem wp_WellFormed : examples.swiftnet.WellFormed.spec (GF := GF) (hG := hG) :=
   examples.swiftnet.WellFormed.wp_proof examples.swiftnet.Deployment.Addrs.wp_proof
-    (examples.swiftnet.AddrOk.wp_proof examples.swiftnet.decimal.wp_proof)
+    EtcdGrove.scw.wp_AddrOk
     (examples.swiftnet.RPCAddr.wp_proof examples.swiftnet.host.wp_proof
       examples.swiftnet.port.wp_proof)
     (examples.swiftnet.portAlone.wp_proof examples.swiftnet.port.wp_proof)

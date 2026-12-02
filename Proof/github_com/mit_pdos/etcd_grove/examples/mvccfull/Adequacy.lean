@@ -94,16 +94,15 @@ attribute [local instance] etcdFsExts etcdFsExtsSemantics etcdFsExtsInterp etcdF
 credits, GooseLang's heap, prophecies and package state. Every other slot is the unit functor. -/
 def mvccfullGF : BundledGFunctors := fun i =>
   match i with
-  | 0 => ⟨AllURF, inferInstance⟩
-  | 1 => ⟨InvMapF, inferInstance⟩
-  | 2 => ⟨constOF CoPsetDisjL, inferInstance⟩
-  | 3 => ⟨constOF (DisjointLeibnizSet PosSet), inferInstance⟩
-  | 4 => ⟨Auth.AuthURF (constOF Credit), inferInstance⟩
-  | 5 => ⟨constOF (NaHeapUR Loc val), inferInstance⟩
-  | 6 => ⟨constOF (HeapView proph_id (Agree (DiscreteO (List val))) (GMap proph_id)),
-          inferInstance⟩
-  | 7 => ⟨GhostVarF (GMap GoString Bool), inferInstance⟩
-  | _ => ⟨constOF Unit, inferInstance⟩
+  | 0 => ⟨AllURF⟩
+  | 1 => ⟨InvMapF⟩
+  | 2 => ⟨constOF CoPsetDisjL⟩
+  | 3 => ⟨constOF (DisjointLeibnizSet PosSet)⟩
+  | 4 => ⟨Auth.AuthURF (constOF Credit)⟩
+  | 5 => ⟨constOF (NaHeapUR Loc val)⟩
+  | 6 => ⟨constOF (HeapView proph_id (Agree (DiscreteO (List val))) (GMap proph_id))⟩
+  | 7 => ⟨GhostVarF (GMap GoString Bool)⟩
+  | _ => ⟨constOF Unit⟩
 
 /-- The universal camera at slot 0. -/
 def mvccfullGF_allG : AllG mvccfullGF := ⟨⟨0, rfl⟩⟩
@@ -153,6 +152,7 @@ theorem mvccfull_adequate_below [lctx : GoLocalContext] [sem : go.Semantics]
     [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
     (r : GoString)
     (HEnv : EtcdVerifyOff)
+    (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
     (σ : state) (g : GlobalState) (Hlctx : σ.goState.goLctx = lctx) (Hinit : IsInit σ)
     (Hfs : Fs.FsInit (extLocal Fs.fsExt σ.world)) (j0 : Fs.Ino)
     (Hr : (r, j0) ∈ (extLocal Fs.fsExt σ.world).fs.roots)
@@ -198,7 +198,7 @@ theorem mvccfull_adequate_below [lctx : GoLocalContext] [sem : go.Semantics]
   · iapply Hst $$ Hl
   iintro Hroot
   unfold mvccfullProgram
-  wp_apply (github_com.mit_pdos.etcd_grove.examples.mvccfull.wp_initialize' _
+  wp_apply (github_com.mit_pdos.etcd_grove.examples.mvccfull.wp_initialize' hfips _
     github_com.mit_pdos.etcd_grove.examples.mvccfull.getIsPkgInit_wf) $$ [Hown Hregs] as ⟨-, #Hpkg⟩
   · iframe Hown Hregs
   wp_apply (mvccfull.wp_MainAt r) $$ [Hroot Htok]
@@ -217,6 +217,7 @@ theorem mvccfull_adequate [lctx : GoLocalContext] [sem : go.Semantics]
     [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
     (r : GoString)
     (HEnv : EtcdVerifyOff)
+    (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
     (σ : state) (g : GlobalState) (Hlctx : σ.goState.goLctx = lctx) (Hinit : IsInit σ)
     (Hfs : Fs.FsInit (extLocal Fs.fsExt σ.world)) (j0 : Fs.Ino)
     (Hr : (r, j0) ∈ (extLocal Fs.fsExt σ.world).fs.roots)
@@ -227,7 +228,7 @@ theorem mvccfull_adequate [lctx : GoLocalContext] [sem : go.Semantics]
     (∀ v t2', t2 = Val v :: t2' → v = #()) ∧
     (∀ e2, e2 ∈ t2 → RealNotStuck e2 σ2) ∧
     (∀ e2, e2 ∈ t2 → ¬ UnrecoveredPanic e2) :=
-  mvccfull_adequate_below r HEnv σ g Hlctx Hinit Hfs j0 Hr Hthreads (n + 2) (by omega)
+  mvccfull_adequate_below r HEnv hfips σ g Hlctx Hinit Hfs j0 Hr Hthreads (n + 2) (by omega)
     n κs t2 σ2 (RealNstepsBelow.of_one Hsteps Hthreads) (by omega)
 
 end adequacy

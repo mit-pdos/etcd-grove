@@ -505,7 +505,12 @@ PROJECTS = [
         # (upstream etcd, this fork before it) refuses a WAL holding one ("unexpected block type 6",
         # no panic, no wrong read), and etcd's downgrade check does not see it: a downgrade across
         # this change is unsupported until those segments are purged or the member is re-added.
-        rev="fc5c79be47b274fd63de4db915f0b7e699ecfff3",
+        # Then (2026-12-01, #50 7294142029; Upamanyu's route 2 for the WAL's metadata record, 2026-11-30)
+        # d60ae0595 (branch `goose-lean-metacodec/2026-11-30`, on fc5c79be4): `server/etcdserver/walmetadata.go`,
+        # a hand-written codec for `etcdserverpb.Metadata` (`marshalWALMetadata`, `unmarshalWALMetadata`) in
+        # Goose's subset, replacing `pbutil.MustMarshalMessage`/`MustUnmarshalMessage` at bootstrap's two uses;
+        # `walmetadata_test.go` checks it against protobuf-go v1.36.12 (same bytes; the same inputs accepted).
+        rev="d60ae05955c46ca429d0cb42be01bf4acc494072",
         # grpc-go v1.84.0 (etcd's go.mod) from its model, models/grpc (the same API; its transport
         # and connection management replaced: models/README.md, "The grpc model"), so that grpc's
         # specs can be proved over the model's bodies (notes/phase7-plan.md, S0)
@@ -963,11 +968,11 @@ PROJECTS = [
                         "internal/filepathlite="],
             packages=["."],
             owned=[os.path.join("github_com", "mit_pdos", "etcd_grove", "examples", "lib", "durable")]),
-            # and into the part Dsverify (notes/dsv-hraft.md, "hraft_robust"): the hraft kit's
-            # restartable servers keep raft's stores in files of the bodied `durable`, over fsExt
+            # and into the part Hraft (notes/dsv-hraft.md, "hraft_robust"; until 2026-12-01 `Dsverify/`):
+            # hraft's restartable servers keep raft's stores in files of the bodied `durable`, over fsExt
             Part(
-            root="Dsverify",
-            lean_roots=["github.com/mit-pdos/etcd-grove/examples/lib/durable=Dsverify",
+            root="Hraft",
+            lean_roots=["github.com/mit-pdos/etcd-grove/examples/lib/durable=Hraft",
                         "github.com/mit-pdos/etcd-grove=", "os=", "syscall=", "golang.org/x/sys=",
                         "io/fs=", "internal/poll=", "internal/syscall=", "path/filepath=",
                         "internal/filepathlite="],
@@ -1152,6 +1157,21 @@ PROJECTS = [
         owned=[os.path.join("github_com", "mit_pdos", "etcd_grove", "examples", "lib", "remote")],
     ),
     Project(
+        name="scw",
+        # Generic support for stating self-checking workloads (notes/scw.md; mit-pdos/etcd-grove#76):
+        # `examples/lib/scw` (a Go module of its own), `AddrOk` and its `Decimal` helper, which every
+        # workload's deployment check calls (and epaxos's and gryff's `port`). Into the part `Net/`,
+        # beside the address lemmas, once for all the workloads (until 2026-12-01 each workload's
+        # copy, translated and proved in its part).
+        repo=None,
+        rev=None,
+        local=os.path.join("examples", "lib", "scw"),
+        root="Net",
+        lean_roots=["github.com/mit-pdos/etcd-grove/examples/lib/scw=Net"],
+        packages=["."],
+        owned=[os.path.join("github_com", "mit_pdos", "etcd_grove", "examples", "lib", "scw")],
+    ),
+    Project(
         name="slog",
         # `log/slog` from its model (models/log/slog, std_models; notes/vr-plain-plan.md), translated with
         # its bodies into the main tree (`Code/log/slog.toml`): its specs (`Spec/log/slog/`) are proved from
@@ -1180,6 +1200,7 @@ PROJECTS = [
         root="Vr",
         lean_roots=["github.com/tangledbytes/go-vsr=Vr", "log/slog=",
                     "github.com/mit-pdos/etcd-grove/examples/lib/remote=Net",
+                    "github.com/mit-pdos/etcd-grove/examples/lib/scw=Net",
                     "github.com/mit-pdos/etcd-grove=", "github.com/anishathalye/porcupine=",
                     "encoding/json=", "models.lab=Net",
                     "net=Net", "os=", "syscall=", "io/fs=", "internal/poll=", "internal/syscall="],
@@ -1201,6 +1222,90 @@ PROJECTS = [
                            "github.com/tangledbytes/go-vsr/pkg/log.Logs"],
     ),
     Project(
+        name="gryff",
+        # gryff (notes/gryff-plain-plan.md; etcd-grove#76): a register with compare-and-swap
+        # replicated by Gryff, dsverify-lab's fork of Gryff (examples/gryff/fork/gryff, commit
+        # ef17c2d, run gryff-bump-1, at lab master 915f964) with our driver on examples/lib/remote,
+        # `examples/dsverify/gryff` (a Go module of its own, module path the fork's, `gryff`). Into
+        # the part `Gryff/`, with remote, `net` and the net/rpc and net/http models the part `Net/`'s
+        # (std_models), lintest and porcupine the main tree's. Until 2026-12-01 the kit
+        # `etc/dsv/gryff.py` (project dsv-gryff, into `Dsverify/`, notes/dsv-gryff.md).
+        repo=None,
+        rev=None,
+        local=os.path.join("examples", "dsverify", "gryff"),
+        root="Gryff",
+        lean_roots=["gryff=Gryff",
+                    "github.com/mit-pdos/etcd-grove/examples/lib/remote=Net",
+                    "github.com/mit-pdos/etcd-grove/examples/lib/scw=Net",
+                    "github.com/mit-pdos/etcd-grove=", "github.com/anishathalye/porcupine=",
+                    "net=Net", "os=", "syscall=", "io/fs=", "internal/poll=", "internal/syscall=",
+                    "bufio=", "net/url=", "path=", "crypto/tls=", "vendor=Net",
+                    "golang.org/x/net/http/httpguts=Net", "go/token=Net"],
+        packages=["./src/fastrpc", "./src/dlog", "./src/state", "./src/stats", "./src/clientproto",
+                  "./src/genericsmrproto", "./src/masterproto", "./src/epaxosproto",
+                  "./src/gryffproto", "./src/bitvec", "./src/bloomfilter", "./src/genericsmr",
+                  "./src/gryffcommon", "./src/gryff", "./src/masterlib", "./src/serverlib",
+                  "./examples/gryffnet"],
+        owned=["gryff"],
+        std_models=["net/rpc", "net/http"],
+    ),
+    Project(
+        name="epaxos",
+        # epaxos (notes/epaxos-plain-plan.md; etcd-grove#76): dsverify-lab's epaxos-e1nogs-1 fork of
+        # imdea-software/swiftpaxos (fork commit 71d99d4), the packages the system runs, with our
+        # driver on examples/lib/remote (`examples/epaxosnet`: every machine's program, its entry
+        # point chosen by a deployment value), `examples/dsverify/epaxos` (a Go module of its own,
+        # module path the fork's with "-epaxos": swiftpaxos's project translates the same
+        # repository). Into the part `Epaxos/`, with remote, `net` and the net/rpc and net/http models
+        # the part `Net/`'s (std_models); gods (project gods), lintest, porcupine, bufio and
+        # encoding/json (its model's names) the main tree's. Until 2026-12-01 the kit dsv-epaxos
+        # (`etc/dsv/epaxos.py`, into `Dsverify/`, with the driver's seventeen `cmd` packages).
+        repo=None,
+        rev=None,
+        local=os.path.join("examples", "dsverify", "epaxos"),
+        root="Epaxos",
+        lean_roots=["github.com/imdea-software/swiftpaxos-epaxos=Epaxos",
+                    "github.com/emirpasic/gods=",
+                    "github.com/mit-pdos/etcd-grove/examples/lib/remote=Net",
+                    "github.com/mit-pdos/etcd-grove/examples/lib/scw=Net",
+                    "github.com/mit-pdos/etcd-grove=", "github.com/anishathalye/porcupine=",
+                    "net=Net", "os=", "syscall=", "io/fs=", "internal/poll=", "internal/syscall=",
+                    "bufio=", "encoding/json=", "net/url=", "path=", "crypto/tls=",
+                    "golang.org/x/net/http/httpguts=Net", "vendor=Net", "go/token=Net"],
+        packages=["./rpc", "./dlog", "./config", "./state", "./replica/defs", "./replica",
+                  "./epaxos", "./master", "./examples/epaxosnet"],
+        owned=[os.path.join("github_com", "imdea_software", "swiftpaxos_epaxos")],
+        std_models=["net/rpc", "net/http", "encoding/json"],
+        # gods v1.18.1 from its model, models/gods (as project gods translates it)
+        module_models={"github.com/emirpasic/gods": "models/gods"},
+    ),
+    Project(
+        name="epaxos-star",
+        # EPaxos* (notes/epaxos-optimized-quorum-plan.md §7-8, etcd-grove#76): the epaxos fork with
+        # EPaxos*'s recovery and optimized fast quorum (Ryabinin, Gotsman, Sutra, OPODIS'25), a copy of
+        # project epaxos's tree with the M0 series on top, `examples/dsverify/epaxos-star` (the same Go
+        # module path). Into the part `EpaxosStar/`, otherwise project epaxos's configuration; its
+        # modules declare `Epaxos/`'s names, so nothing outside the part imports it. M3's swap (§7.1)
+        # retires project epaxos.
+        repo=None,
+        rev=None,
+        local=os.path.join("examples", "dsverify", "epaxos-star"),
+        root="EpaxosStar",
+        lean_roots=["github.com/imdea-software/swiftpaxos-epaxos=EpaxosStar",
+                    "github.com/emirpasic/gods=",
+                    "github.com/mit-pdos/etcd-grove/examples/lib/remote=Net",
+                    "github.com/mit-pdos/etcd-grove/examples/lib/scw=Net",
+                    "github.com/mit-pdos/etcd-grove=", "github.com/anishathalye/porcupine=",
+                    "net=Net", "os=", "syscall=", "io/fs=", "internal/poll=", "internal/syscall=",
+                    "bufio=", "encoding/json=", "net/url=", "path=", "crypto/tls=",
+                    "golang.org/x/net/http/httpguts=Net", "vendor=Net", "go/token=Net"],
+        packages=["./rpc", "./dlog", "./config", "./state", "./replica/defs", "./replica",
+                  "./epaxos", "./master", "./examples/epaxosnet"],
+        owned=[os.path.join("github_com", "imdea_software", "swiftpaxos_epaxos")],
+        std_models=["net/rpc", "net/http", "encoding/json"],
+        module_models={"github.com/emirpasic/gods": "models/gods"},
+    ),
+    Project(
         name="paxos",
         # paxos (notes/paxos-plain-plan.md; etcd-grove#76; until 2026-12-01 the kit dsv-paxos,
         # notes/dsv-paxos.md): a write-once register decided by dsverify-lab's fork of xiang90/paxos
@@ -1214,6 +1319,7 @@ PROJECTS = [
         root="Paxos",
         lean_roots=["github.com/xiang90/paxos=Paxos",
                     "github.com/mit-pdos/etcd-grove/examples/lib/remote=Net",
+                    "github.com/mit-pdos/etcd-grove/examples/lib/scw=Net",
                     "github.com/mit-pdos/etcd-grove=", "github.com/anishathalye/porcupine=",
                     "net=Net", "os=", "syscall=", "io/fs=", "internal/poll=", "internal/syscall="],
         packages=[".", "./examples/paxosnet"],
@@ -1234,6 +1340,7 @@ PROJECTS = [
         root="Craq",
         lean_roots=["github.com/despreston/go-craq=Craq",
                     "github.com/mit-pdos/etcd-grove/examples/lib/remote=Net",
+                    "github.com/mit-pdos/etcd-grove/examples/lib/scw=Net",
                     "github.com/mit-pdos/etcd-grove=", "github.com/anishathalye/porcupine=",
                     "net=Net", "os=", "syscall=", "io/fs=", "internal/poll=", "internal/syscall=",
                     "bufio=", "net/url=", "path=", "crypto/tls=", "vendor=Net",
@@ -1241,6 +1348,45 @@ PROJECTS = [
         packages=["./transport", "./transport/netrpc", "./store", "./store/kv", "./node",
                   "./coordinator", "./examples/craqnet"],
         owned=[os.path.join("github_com", "despreston")],
+        std_models=["net/rpc", "net/http"],
+    ),
+    Project(
+        name="hraft",
+        # hashicorp raft (notes/hraft-plain-plan.md; etcd-grove#76; until 2026-12-01 the kit dsv-hraft,
+        # notes/dsv-hraft.md): dsverify-lab's hraft-4 verification fork of hashicorp/raft v1.8.0
+        # (examples/hraft/fork/raft at lab c39f136, fork commit 02f88d5 on v1.8.0 0f543c0), without the
+        # lab's in-process harness, `examples/dsverify/hraft` (a Go module of its own, module path the
+        # fork's), with our driver `examples/hraftnet` on examples/lib/remote, its restartable servers
+        # (`rserver`, `disk`) and the traced deployment of Antithesis's model (`examples/antithesis`,
+        # its checker, tracer and collector). Into the part `Hraft/`, with remote, `net`, `net/rpc` and
+        # `net/http` the part `Net/`'s (the models: std_models), lintest and porcupine the main tree's.
+        # The fork needs only the standard library and goose's `primitive`; the driver adds net/rpc
+        # (Net's model) and remote.
+        repo=None,
+        rev=None,
+        local=os.path.join("examples", "dsverify", "hraft"),
+        root="Hraft",
+        lean_roots=["github.com/hashicorp/raft=Hraft",
+                    "github.com/mit-pdos/etcd-grove/examples/lib/remote=Net",
+                    "github.com/mit-pdos/etcd-grove/examples/lib/scw=Net",
+                    "github.com/mit-pdos/etcd-grove/examples/lib/durable=Hraft",
+                    "github.com/mit-pdos/etcd-grove=", "github.com/anishathalye/porcupine=",
+                    "net=Net", "os=", "syscall=", "io/fs=", "internal/poll=", "internal/syscall=",
+                    "bufio=", "net/url=", "path=", "crypto/tls=", "vendor=Net",
+                    "golang.org/x/sys=", "path/filepath=", "internal/filepathlite=",
+                    "golang.org/x/net/http/httpguts=Net", "go/token=Net"],
+        packages=[".", "./examples/snapstore", "./examples/hraftnet/rpctransport",
+                  "./examples/hraftnet/service", "./examples/hraftnet",
+                  # hraft_robust: the durable stores and the restartable servers
+                  "./examples/hraftnet/disk", "./examples/hraftnet/rserver",
+                  # #68 H1 (notes/hraft-antithesis-plan.md): the Go transcription of Antithesis's
+                  # HashicorpRaft.tla + RaftBinding.tla (not its `!goose` verdict.go, ndjson, cmd)
+                  "./examples/antithesis/check",
+                  # #68 H2: the traced deployment (its tracer, its collector; not their `!goose`
+                  # files: the runner's crash server and stream dump)
+                  "./examples/antithesis/tracer", "./examples/antithesis/collector",
+                  "./examples/antithesis"],
+        owned=[os.path.join("github_com", "hashicorp")],
         std_models=["net/rpc", "net/http"],
     ),
     Project(
@@ -1276,10 +1422,99 @@ PROJECTS = [
         repo=None,
         rev=None,
         local="models",
-        lean_roots=["encoding/gob=", "os/signal=", "os=", "syscall=", "io/fs=", "internal/poll=",
-                    "internal/syscall="],
-        packages=["encoding/gob", "os/signal"],
-        owned=[os.path.join("encoding", "gob"), os.path.join("os", "signal")],
+        # (rabia-plain, 2026-12-01) and `io/ioutil`, names only but `Discard` (rabia's zerolog and
+        # quepaxa's; its `wp_initialize'` proved; until then translated into `Dsverify/` by the kits)
+        lean_roots=["encoding/gob=", "os/signal=", "io/ioutil=", "os=", "syscall=", "io/fs=",
+                    "internal/poll=", "internal/syscall="],
+        packages=["encoding/gob", "os/signal", "io/ioutil"],
+        owned=[os.path.join("encoding", "gob"), os.path.join("os", "signal"),
+               os.path.join("io", "ioutil")],
+    ),
+    Project(
+        name="goredis",
+        # go-redis v8.11.5, names and types only (`Code/github_com/go_redis/**.toml`), into the main
+        # tree, for rabia's proxy (which imports it for two storage modes the deployment never uses)
+        # and quepaxa's replica: both Go modules pin v8.11.5 (notes/dsv-quepaxa.md, "go-redis").
+        # Its `wp_initialize'` is the class `InitHyp` (`Proof/github_com/go_redis/redis/v8/Init.lean`;
+        # etc/gen-init.py's `DSV_PREMISE_INITS`). Until 2026-12-01 translated into the part `Dsverify/`
+        # by the kit dsv-rabia (notes/rabia-plain-plan.md, §4: a common home, as gods). From rabia's
+        # Go module (any module requiring v8.11.5 resolves it).
+        repo=None,
+        rev=None,
+        local=os.path.join("examples", "dsverify", "rabia"),
+        expand_comment_tabs=True,
+        lean_roots=["github.com/go-redis/redis/v8=",
+                    "github.com/mit-pdos/etcd-grove=", "net=Net", "os=", "syscall=", "io/fs=",
+                    "internal/poll=", "internal/syscall=", "bufio=", "path="],
+        packages=["github.com/go-redis/redis/v8", "github.com/go-redis/redis/v8/internal/proto"],
+        owned=[os.path.join("github_com", "go_redis")],
+    ),
+    Project(
+        name="rabia",
+        # rabia (notes/rabia-plain-plan.md; etcd-grove#76): a key-value store replicated by Rabia's
+        # randomized consensus, dsverify-lab's Rabia fork (examples/rabia/fork/rabia at lab master
+        # 915f964, fork ef2a93b, run rabia-r1wake-1) with our driver on examples/lib/remote
+        # (`examples/rabianet`: every machine's program, its entry point chosen by a deployment
+        # value), `examples/dsverify/rabia` (module `rabia`). Into the part `Rabia/`, with zerolog
+        # (with its bodies) and gogo/protobuf (names only); remote and `net` the part `Net/`'s;
+        # go-redis (project goredis), os/signal and io/ioutil (project dist-std), lintest, porcupine,
+        # bufio, container/heap, path and encoding/json (its model's names) the main tree's. Until
+        # 2026-12-01 the kit dsv-rabia (`etc/dsv/rabia.py`, into `Dsverify/`, with the driver's twelve
+        # `cmd` packages).
+        repo=None,
+        rev=None,
+        local=os.path.join("examples", "dsverify", "rabia"),
+        root="Rabia",
+        expand_comment_tabs=True,
+        lean_roots=["rabia=Rabia", "github.com/rs/zerolog=Rabia",
+                    "github.com/gogo/protobuf=Rabia", "github.com/go-redis/redis/v8=",
+                    "os/signal=", "io/ioutil=",
+                    "encoding/json=", "path/filepath=", "internal/filepathlite=",
+                    "github.com/mit-pdos/etcd-grove/examples/lib/remote=Net",
+                    "github.com/mit-pdos/etcd-grove/examples/lib/scw=Net",
+                    "github.com/mit-pdos/etcd-grove=", "github.com/anishathalye/porcupine=",
+                    "net=Net", "os=", "syscall=", "io/fs=", "internal/poll=", "internal/syscall=",
+                    "bufio=", "container/heap=", "path="],
+        packages=["github.com/rs/zerolog", "github.com/rs/zerolog/internal/json",
+                  "github.com/gogo/protobuf/proto", "github.com/gogo/protobuf/gogoproto",
+                  "./internal/config", "./internal/message", "./internal/queue", "./internal/ledger",
+                  "./internal/tcp", "./internal/logger", "./internal/system",
+                  "./roles/server/layers/network", "./roles/server/layers/consensus",
+                  "./roles/server/layers/proxy", "./roles/server", "./examples/rabianet"],
+        # (dsv-retire-3) zerolog's `InterfaceMarshalFunc = json.Marshal`: encoding/json the model's names
+        std_models=["encoding/json"],
+        owned=["rabia", os.path.join("github_com", "rs"), os.path.join("github_com", "gogo")],
+    ),
+    Project(
+        name="quepaxa",
+        # quepaxa (notes/quepaxa-plain-plan.md; etcd-grove#76): a key-value store replicated by
+        # QuePaxa, dsverify-lab's quepaxa-bump-1 fork (examples/quepaxa/fork/quepaxa at lab master
+        # 915f964, fork 77b5258, with the fix of plan §7 Q9) with our driver on examples/lib/remote
+        # (`examples/quepaxanet`: every machine's program, its entry point chosen by a deployment
+        # value), `examples/dsverify/quepaxa` (a Go module of its own, module path the fork's,
+        # `raxos`). Into the part `QuePaxa/`, with yaml.v2 (names only); remote, scw and `net` the
+        # part `Net/`'s; grpc (from its model, models/grpc, with its bodies), protobuf, go-redis
+        # (project goredis), io/ioutil and encoding/gob's names (project dist-std), lintest, porcupine,
+        # bufio and os the main tree's. Until 2026-12-02 the kit dsv-quepaxa (`etc/dsv/quepaxa.py`,
+        # into `Dsverify/`, with the driver's twelve `cmd` packages).
+        repo=None,
+        rev=None,
+        local=os.path.join("examples", "dsverify", "quepaxa"),
+        root="QuePaxa",
+        module_models={"google.golang.org/grpc": "models/grpc"},
+        expand_comment_tabs=True,
+        lean_roots=["raxos=QuePaxa", "gopkg.in/yaml.v2=QuePaxa",
+                    "github.com/go-redis/redis/v8=", "io/ioutil=",
+                    "encoding/gob=",
+                    "github.com/mit-pdos/etcd-grove/examples/lib/remote=Net",
+                    "github.com/mit-pdos/etcd-grove/examples/lib/scw=Net",
+                    "github.com/mit-pdos/etcd-grove=", "github.com/anishathalye/porcupine=",
+                    "google.golang.org=", "bufio=",
+                    "net=Net", "os=", "syscall=", "io/fs=", "internal/poll=", "internal/syscall="],
+        packages=["gopkg.in/yaml.v2",
+                  "./common", "./configuration", "./proto", "./proto/client", "./replica/src",
+                  "./examples/quepaxanet"],
+        owned=["raxos", os.path.join("gopkg_in", "yaml_v2")],
     ),
     Project(
         name="swiftpaxos",
@@ -1288,7 +1523,7 @@ PROJECTS = [
         # 66dfc21, run swift-n2nofast-1), the system's packages, with our driver on examples/lib/remote
         # (`examples/swiftnet`: every machine's program, its entry point chosen by a deployment value),
         # `examples/dsverify/swiftpaxos` (a Go module of its own, module path the fork's). Into the part
-        # `SwiftPaxos/`, with google/uuid (from its model, models/uuid) and concurrent-map (names and
+        # `SwiftPaxos/`, with google/uuid (v1.3.1, its bodies) and concurrent-map (names and
         # types only); remote, `net` and the net/rpc and net/http models the part `Net/`'s (std_models);
         # gods (project gods), encoding/gob and os/signal (project dist-std), lintest, porcupine, bufio,
         # encoding/hex and encoding/json the main tree's. Until 2026-12-01 the kit dsv-swiftpaxos
@@ -1299,6 +1534,7 @@ PROJECTS = [
         root="SwiftPaxos",
         lean_roots=["github.com/imdea-software/swiftpaxos=SwiftPaxos",
                     "github.com/mit-pdos/etcd-grove/examples/lib/remote=Net",
+                    "github.com/mit-pdos/etcd-grove/examples/lib/scw=Net",
                     "github.com/mit-pdos/etcd-grove=", "github.com/anishathalye/porcupine=",
                     "github.com/emirpasic/gods=", "github.com/google/uuid=SwiftPaxos",
                     "github.com/orcaman/concurrent-map=SwiftPaxos", "encoding/gob=",
@@ -1312,11 +1548,10 @@ PROJECTS = [
         owned=[os.path.join("github_com", "imdea_software"), os.path.join("github_com", "google", "uuid"),
                os.path.join("github_com", "orcaman")],
         std_models=["net/rpc", "net/http", "encoding/json"],
-        # gods v1.18.1 from its model (as project gods translates it), google/uuid v1.3.1 from its
-        # model, models/uuid (v1.3.1's code, `NewRandom` over goose's `primitive.RandomUint64`:
-        # models/README.md), so that `New`, `UUID.ID` and its initializer are proved
-        module_models={"github.com/emirpasic/gods": "models/gods",
-                       "github.com/google/uuid": "models/uuid"},
+        # gods v1.18.1 from its model (as project gods translates it); google/uuid v1.3.1 the real
+        # module (its `NewRandom` reads `crypto/rand.Reader`, Perennial's; until 2026-12-02 from its
+        # model, models/uuid, over goose's `primitive.RandomUint64`)
+        module_models={"github.com/emirpasic/gods": "models/gods"},
     ),
     Project(
         name="models-net",
@@ -2566,7 +2801,8 @@ def dsv_kits():
     for f in sorted(os.listdir(d)) if os.path.isdir(d) else []:
         # (the generator, the experiment scripts' proxy and the run-analysis scripts: etc/dsv/README.md)
         if not f.endswith(".py") or f.startswith("_") or f in ("kitgen.py", "proxy.py", "tokens.py",
-                                                                "backtrack.py", "parallel.py", "compare.py"):
+                                                                "backtrack.py", "parallel.py", "compare.py",
+                                                                "rundone.py"):
             continue
         spec = importlib.util.spec_from_file_location("dsv_kit_" + f[:-3], os.path.join(d, f))
         m = importlib.util.module_from_spec(spec)

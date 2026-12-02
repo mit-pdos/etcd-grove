@@ -20,7 +20,7 @@ attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp
   GooseGlobalGS.gooseInvGS netShaExts_has netShaExts_hasSha256
 
 /-- The leader's id as `leader()` computes it is the model's `leaderOf`. -/
-theorem swift.rid_leader (bw : w32) (N b : Nat) (hN : 1 ≤ N ∧ N ≤ 30) (hb : sp.bal bw = b)
+theorem swift.rid_leader (bw : w32) (N b : Nat) (hN : 1 ≤ N ∧ N ≤ 34) (hb : sp.bal bw = b)
     (hpos : 0 ≤ sint.Z bw) :
     sp.rid (BitVec.srem bw (W32 (sint.Z (W64 (N : Int))))) = sp.leaderOf N b := by
   have hv := replica.quorum.leader_val bw N (by omega) hpos
@@ -33,7 +33,7 @@ theorem swift.rid_leader (bw : w32) (N b : Nat) (hN : 1 ≤ N ∧ N ≤ 30) (hb 
   simp
 
 /-- A replica id that is not `leader()`'s (both non-negative) is not the model's leader. -/
-theorem swift.rid_ne_leader (me bw : w32) (N b : Nat) (hN : 1 ≤ N ∧ N ≤ 30) (hb : sp.bal bw = b)
+theorem swift.rid_ne_leader (me bw : w32) (N b : Nat) (hN : 1 ≤ N ∧ N ≤ 34) (hb : sp.bal bw = b)
     (hpos : 0 ≤ sint.Z bw) (hme : 0 ≤ sint.Z me)
     (hne : me ≠ BitVec.srem bw (W32 (sint.Z (W64 (N : Int))))) :
     sp.rid me ≠ sp.leaderOf N b := by

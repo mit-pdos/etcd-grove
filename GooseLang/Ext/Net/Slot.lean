@@ -302,7 +302,7 @@ theorem depSlot_claim (E : CoPset) (hE : (↑netSlotN : CoPset) ⊆ E) (cn : Nat
   iintro #Hm #Hs Hf #Hlb Hlc
   unfold depSlotInv
   iinv Hs with Hb Hclose
-  imod (lc_fupd_elim_later (GF := GF) (E := E \ ↑(depSlotN cn))
+  imod (lc_fupd_elim_later (PROP := IProp GF) (E := E \ ↑(depSlotN cn))
     (P := depSlotBody (Gg := Gg) cn γ ready D Φ)) $$ Hlc Hb with Hb
   iunfold depSlotBody at Hb
   iunfold slotClaimed at Hb
@@ -345,7 +345,7 @@ theorem depSlot_answer (E : CoPset) (hE : (↑netSlotN : CoPset) ⊆ E) (cn : Na
   iintro #Hs Hr HΦ Hlc
   unfold depSlotInv slotRunTok
   iinv Hs with Hb Hclose
-  imod (lc_fupd_elim_later (GF := GF) (E := E \ ↑(depSlotN cn))
+  imod (lc_fupd_elim_later (PROP := IProp GF) (E := E \ ↑(depSlotN cn))
     (P := depSlotBody (Gg := Gg) cn γ ready D Φ)) $$ Hlc Hb with Hb
   iunfold depSlotBody at Hb
   iunfold slotClaimed at Hb
@@ -394,7 +394,7 @@ theorem depSlot_take (E : CoPset) (hE : (↑netSlotN : CoPset) ⊆ E) (cn : Nat)
   iintro #Hs Ht #Hlb Hlc
   unfold depSlotInv slotDone
   iinv Hs with Hb Hclose
-  imod (lc_fupd_elim_later (GF := GF) (E := E \ ↑(depSlotN cn))
+  imod (lc_fupd_elim_later (PROP := IProp GF) (E := E \ ↑(depSlotN cn))
     (P := depSlotBody (Gg := Gg) cn γ ready D Φ)) $$ Hlc Hb with Hb
   iunfold depSlotBody at Hb
   iunfold slotClaimed at Hb
@@ -474,7 +474,7 @@ theorem depSlot_takeRefused (E : CoPset) (hE : (↑netSlotN : CoPset) ⊆ E) (cn
   iintro #Hm #Hs Ht #Hr Hlc
   unfold depSlotInv
   iinv Hs with Hb Hclose
-  imod (lc_fupd_elim_later (GF := GF) (E := E \ ↑(depSlotN cn))
+  imod (lc_fupd_elim_later (PROP := IProp GF) (E := E \ ↑(depSlotN cn))
     (P := depSlotBody (Gg := Gg) cn γ ready D Φ)) $$ Hlc Hb with Hb
   iunfold depSlotBody at Hb
   iunfold slotClaimed at Hb
@@ -505,7 +505,7 @@ theorem depSlot_withdraw (E : CoPset) (hE : (↑netSlotN : CoPset) ⊆ E) (cn : 
   iintro #Hs Ht Hw Hlc
   unfold depSlotInv
   iinv Hs with Hb Hclose
-  imod (lc_fupd_elim_later (GF := GF) (E := E \ ↑(depSlotN cn))
+  imod (lc_fupd_elim_later (PROP := IProp GF) (E := E \ ↑(depSlotN cn))
     (P := depSlotBody (Gg := Gg) cn γ ready D Φ)) $$ Hlc Hb with Hb
   iunfold depSlotBody at Hb
   iunfold slotClaimed at Hb

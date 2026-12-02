@@ -33,7 +33,7 @@ import (
 // and the orchestrator asks for none. H4 turns it on.
 const ScopeSnapshots = false
 
-// Name is the checker's name of kit server ID id ("k" is "raftk"), "" for "" (the model's Nil).
+// Name is the checker's name of driver server ID id ("k" is "raftk"), "" for "" (the model's Nil).
 func Name(id string) string {
 	if id == "" {
 		return ""

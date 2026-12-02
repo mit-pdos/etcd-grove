@@ -95,6 +95,15 @@ theorem decUe_term (e : GoInterface) : errIsTerm (GF := GF) e ⊢ decUe e := by
   iright; ileft
   iexact H
 
+/-- **`errIsTerm` of a non-`nil` error from `decUe`** (2026-12-02, `ReadAll`'s error arm): `notUeof` carries it. -/
+theorem errIsTerm_of_decUe (e : GoInterface) (h : e ≠ GoInterface.nil) : decUe (GF := GF) e ⊢ errIsTerm e := by
+  unfold decUe notUeof
+  iintro #H
+  icases H with (%h0 | #H | ⟨-, #H⟩)
+  · exact absurd h0 h
+  · iexact H
+  · iexact H
+
 /-- `decUe` of `nil`. -/
 theorem decUe_nil : ⊢ decUe (GF := GF) GoInterface.nil := by
   unfold decUe

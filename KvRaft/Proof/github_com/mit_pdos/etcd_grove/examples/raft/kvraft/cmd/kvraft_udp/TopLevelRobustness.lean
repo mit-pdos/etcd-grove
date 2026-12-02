@@ -518,13 +518,13 @@ variable [_root_.Perennial.path.filepath.Assumptions]
 variable [os.Assumptions]
 variable [syscall.Assumptions]
 variable [_root_.Perennial.errors.Assumptions]
-variable [_root_.Perennial.log.NewModel]
 
 /-- **A replica's program** (`ReplicaLinked.lean`'s `kvReplica_wp`, with `RunNodeUDP`): from the
 generation's empty package state and, if `RunNodeUDP`'s check passes (`runNodeOk`; otherwise it
 returns at once), the replica's address protocols and, at every address map, the start resource and
 the UDP side's (`udpProcStart`). -/
-theorem kvraftUdpReplica_wp (γ : KdNames) (vs : List w64) (cl : ClusterConfig) (addrs dir : GoString) (id : w64)
+theorem kvraftUdpReplica_wp (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
+    (γ : KdNames) (vs : List w64) (cl : ClusterConfig) (addrs dir : GoString) (id : w64)
     (γu : UdpNames) :
     ⊢ ownGoState (GF := GF) ∅ -∗
       (⌜runNodeOk (splitAddrs addrs) (uint.nat id) dir (uint.nat cl.voters)
@@ -538,7 +538,7 @@ theorem kvraftUdpReplica_wp (γ : KdNames) (vs : List w64) (cl : ClusterConfig) 
       WP (kvraftUdpReplicaProgram cl addrs dir id) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} := by
   iintro Hgs Hres
   unfold kvraftUdpReplicaProgram
-  wp_apply (github_com.mit_pdos.etcd_grove.examples.raft.kvraft.wp_initialize' _
+  wp_apply (github_com.mit_pdos.etcd_grove.examples.raft.kvraft.wp_initialize' hfips _
       github_com.mit_pdos.etcd_grove.examples.raft.kvraft.getIsPkgInit_wf) $$ [Hgs] as ⟨-, #Hpkg⟩
   · rw [ownInitializing_unseal]
     unfold ownInitializingDef
@@ -569,7 +569,8 @@ storage registry): kvraft's boot and the boot file's (`udp_gen_boot`), the progr
 (`kvraftUdpReplica_wp`), and the crash obligation: kvraft's `kvGen_crash` (with the one later credit),
 then the boot file's `udp_boot_crash` on the crash's rest, which give the next generation's
 `kvraftUdpGen` at the same directory. -/
-theorem kvraftUdpRep_gen (γ : KdNames) (γu : UdpNames) (vs : List w64) (cl : ClusterConfig) (addrs dir : GoString)
+theorem kvraftUdpRep_gen (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
+    (γ : KdNames) (γu : UdpNames) (vs : List w64) (cl : ClusterConfig) (addrs dir : GoString)
     (id : w64) (J : Fs.Ino) (R : Fs.Roots)
     (hrun : runNodeOk (splitAddrs addrs) (uint.nat id) dir (uint.nat cl.voters)
       (uint.nat cl.maxSizePerMsg) (uint.nat cl.maxCommittedSizePerReady) (uint.nat cl.maxInflightMsgs))
@@ -614,7 +615,7 @@ theorem kvraftUdpRep_gen (γ : KdNames) (γu : UdpNames) (vs : List w64) (cl : C
     with ⟨%bn, ⟨%hbn1, %hbn2⟩, Hbs, Hbk⟩
   imodintro
   isplitl [Hgs Hst Hbs]
-  · iapply kvraftUdpReplica_wp γ vs cl addrs dir id γu $$ Hgs
+  · iapply kvraftUdpReplica_wp hfips γ vs cl addrs dir id γu $$ Hgs
     iintro %-
     isplitr
     · iexact Hpr
@@ -683,7 +684,8 @@ theorem kvraftUdpRep_gen (γ : KdNames) (γu : UdpNames) (vs : List w64) (cl : C
 
 /-- **The checking client's program returns** (kvraft's `kvcheck_wp_program`, over kvraft-udp's
 extensions). -/
-theorem kvraftUdpCheck_wp_program (γ : KdNames) (cl : ClusterConfig) (addrs : GoString)
+theorem kvraftUdpCheck_wp_program (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
+    (γ : KdNames) (cl : ClusterConfig) (addrs : GoString)
     (hrb : receiptBound GF ≤ 2 ^ 63) :
     ⊢ (⌜validAddrs (splitAddrs addrs) (uint.nat cl.voters) = true⌝ -∗
         rkvInv γ ∗ rkvVal γ raft_kvreconf.kvEmpty ∗
@@ -694,7 +696,7 @@ theorem kvraftUdpCheck_wp_program (γ : KdNames) (cl : ClusterConfig) (addrs : G
       WP (kvraftUdpCheckProgram cl addrs) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} := by
   iintro Hres Hgs
   unfold kvraftUdpCheckProgram
-  wp_apply (github_com.mit_pdos.etcd_grove.examples.raft.kvraft.kvcheck.wp_initialize' _
+  wp_apply (github_com.mit_pdos.etcd_grove.examples.raft.kvraft.kvcheck.wp_initialize' hfips _
       github_com.mit_pdos.etcd_grove.examples.raft.kvraft.kvcheck.getIsPkgInit_wf) $$ [Hgs]
     as ⟨-, #Hpkg⟩
   · rw [ownInitializing_unseal]
@@ -765,10 +767,11 @@ def kvraftUdpClient (γ : KdNames) (rs : List GoString) : IProp GF :=
 
 variable [lctx : GoLocalContext] [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.kvraft.kvcheck.Assumptions]
-variable [log_sem : log.NewModel] [NaInvG GF]
+variable [NaInvG GF]
 
 /-- **Every generation of replica `i + 1`** (`CrashBootWpU`, as kvraft's `kvPc_crashBoot`). -/
-theorem kvraftUdpPc_crashBoot (γ : KdNames) (γu : UdpNames) (cl : ClusterConfig) (addrs dir : GoString)
+theorem kvraftUdpPc_crashBoot (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
+    (γ : KdNames) (γu : UdpNames) (cl : ClusterConfig) (addrs dir : GoString)
     (i : Nat) (hi : i < (splitAddrs addrs).length)
     (hvc : validCluster (splitAddrs addrs) (uint.nat cl.voters) (uint.nat cl.maxSizePerMsg)
       (uint.nat cl.maxCommittedSizePerReady) (uint.nat cl.maxInflightMsgs) = true)
@@ -792,7 +795,7 @@ theorem kvraftUdpPc_crashBoot (γ : KdNames) (γu : UdpNames) (cl : ClusterConfi
   iintro ⟨#Hgl, ⟨%J, %R, ⟨%hJ, %hR⟩, Hg⟩, Hgs⟩ -
   imod kdStor_alloc (GF := GF) ⊤ with ⟨%k, #Hsi⟩
   letI : KdStor GF := k
-  have Hrep := kvraftUdpRep_gen (GF := GF) γ γu (bootVoters (uint.nat cl.voters)) cl
+  have Hrep := kvraftUdpRep_gen (GF := GF) hfips γ γu (bootVoters (uint.nat cl.voters)) cl
     addrs dir (W64 ((i : Int) + 1)) J R ⟨hvc, hid1, hid2, hdir⟩
     hid32 hR hJ (by rw [hγ.1]; exact hid2)
     ⟨hγ.2.1, hγ.2.2.1, hγ.2.2.2.1, hγ.2.2.2.2.1, hγ.2.2.2.2.2, by rw [hγ.1]; exact hlen⟩
@@ -830,7 +833,8 @@ theorem kvraftUdpPc_crashBoot (γ : KdNames) (γu : UdpNames) (cl : ClusterConfi
 `kvPc_skip_crashBoot`): its program runs kvraft's initialization, then `RunNodeUDP`'s check fails
 (`kvraftUdpReplica_wp`, nothing else needed); after a crash, the next generation's empty package state.
 (`γ`, `γu` name the specs' facts, unused.) -/
-theorem kvraftUdpPc_skip_crashBoot (γ : KdNames) (γu : UdpNames) (cl : ClusterConfig)
+theorem kvraftUdpPc_skip_crashBoot (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
+    (γ : KdNames) (γu : UdpNames) (cl : ClusterConfig)
     (addrs dir : GoString) (id : w64)
     (hno : ¬ runNodeOk (splitAddrs addrs) (uint.nat id) dir (uint.nat cl.voters)
       (uint.nat cl.maxSizePerMsg) (uint.nat cl.maxCommittedSizePerReady)
@@ -845,7 +849,7 @@ theorem kvraftUdpPc_skip_crashBoot (γ : KdNames) (γu : UdpNames) (cl : Cluster
   iintro Hgs -
   imodintro
   isplitl [Hgs]
-  · iapply kvraftUdpReplica_wp (GF := GF) γ [] cl addrs dir id γu $$ Hgs
+  · iapply kvraftUdpReplica_wp (GF := GF) hfips γ [] cl addrs dir id γu $$ Hgs
     iintro %h
     iexfalso
     ipureintro
@@ -912,7 +916,8 @@ theorem kvraftUdpPc_first (γ : KdNames) (vs : List w64) (rs : List GoString) (�
   iframe Hg Hu
 
 /-- **The checking client** (`StableBootWpU`, as kvraft's `kvClient_stable`), at valid addresses. -/
-theorem kvraftUdpClient_stable (γ : KdNames) (cl : ClusterConfig) (addrs : GoString) (σc : state)
+theorem kvraftUdpClient_stable (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
+    (γ : KdNames) (cl : ClusterConfig) (addrs : GoString) (σc : state)
     (hva : validAddrs (splitAddrs addrs) (uint.nat cl.voters) = true)
     (hrb : receiptBound GF ≤ 2 ^ 63) :
     StableBootWpU (GF := GF) (kvraftUdpCheckProgram cl addrs) σc (kvraftUdpClient γ (splitAddrs addrs)) := by
@@ -924,7 +929,7 @@ theorem kvraftUdpClient_stable (γ : KdNames) (cl : ClusterConfig) (addrs : GoSt
   unfold validAddrs at hva'
   obtain ⟨hok, -⟩ := of_decide_eq_true hva'
   letI : KdStor GF := ⟨0⟩
-  have H := kvraftUdpCheck_wp_program (GF := GF) γ cl addrs hrb
+  have H := kvraftUdpCheck_wp_program (GF := GF) hfips γ cl addrs hrb
   unfold kvraftUdpClient
   iintro ⟨#Hinv, Hval, Hopn, Hrseq, #Haddrs⟩ - Hgs -
   imodintro
@@ -939,7 +944,8 @@ theorem kvraftUdpClient_stable (γ : KdNames) (cl : ClusterConfig) (addrs : GoSt
 
 /-- **The checking client, at invalid addresses** (`StableBootWpU`, as kvraft's `kvClient_skip`):
 `Check` returns at once. -/
-theorem kvraftUdpClient_skip (γ : KdNames) (cl : ClusterConfig) (addrs : GoString) (σc : state)
+theorem kvraftUdpClient_skip (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
+    (γ : KdNames) (cl : ClusterConfig) (addrs : GoString) (σc : state)
     (hva : ¬ validAddrs (splitAddrs addrs) (uint.nat cl.voters) = true)
     (hrb : receiptBound GF ≤ 2 ^ 63) :
     StableBootWpU (GF := GF) (kvraftUdpCheckProgram cl addrs) σc iprop(True) := by
@@ -948,7 +954,7 @@ theorem kvraftUdpClient_skip (γ : KdNames) (cl : ClusterConfig) (addrs : GoStri
   try dsimp only
   letI hG : HeapGS .hasLC GF := ⟨G, L⟩
   letI : KdStor GF := ⟨0⟩
-  have H := kvraftUdpCheck_wp_program (GF := GF) γ cl addrs hrb
+  have H := kvraftUdpCheck_wp_program (GF := GF) hfips γ cl addrs hrb
   iintro - - Hgs -
   imodintro
   iapply H $$ [] Hgs
@@ -975,8 +981,8 @@ the programs see the addresses split (`splitAddrs addrs`), at least as many as t
 * both pass: the store, the addresses' protocols, kvraft-udp's names and address invariants, every
   replica's generations and the client. -/
 theorem kvraft_udp_robust : kvraft_udp_robust.spec := by
-  intro lctx sem package_sem log_sem cl dir replicas
-    σc g hrep addrs hfresh hig hil
+  intro lctx sem package_sem cl dir replicas
+    σc g hrep hfips addrs hfresh hig hil
   have hm : replicas.length ≤ (splitAddrs addrs).length := by
     have h := splitAddrs_intercalate_length (replicas.map (·.1))
     rw [List.length_map] at h
@@ -1001,7 +1007,7 @@ theorem kvraft_udp_robust : kvraft_udp_robust.spec := by
     · ipureintro
       intro i m hm'
       obtain ⟨p, -, rfl, -⟩ := replica_mem _ replicas i m hm'
-      exact kvraftUdpPc_skip_crashBoot γ γu cl addrs dir _
+      exact kvraftUdpPc_skip_crashBoot hfips γ γu cl addrs dir _
         (fun h => hva (validAddrs_of_validCluster h.1))
     isplitr
     · ipureintro
@@ -1009,7 +1015,7 @@ theorem kvraft_udp_robust : kvraft_udp_robust.spec := by
       match j, hm' with
       | 0, hm' =>
         cases hm'
-        exact kvraftUdpClient_skip γ cl addrs σc hva (by omega)
+        exact kvraftUdpClient_skip hfips γ cl addrs σc hva (by omega)
     isplitl
     · iapply bigSepL_of_forall
       intro k m
@@ -1043,7 +1049,7 @@ theorem kvraft_udp_robust : kvraft_udp_robust.spec := by
     match j, hm' with
     | 0, hm' =>
       cases hm'
-      exact kvraftUdpClient_stable γ cl addrs σc hva (by omega)
+      exact kvraftUdpClient_stable hfips γ cl addrs σc hva (by omega)
   by_cases hrun : validCluster (splitAddrs addrs) (uint.nat cl.voters) (uint.nat cl.maxSizePerMsg)
       (uint.nat cl.maxCommittedSizePerReady) (uint.nat cl.maxInflightMsgs) = true ∧
       dir.length < 2 ^ 39
@@ -1058,7 +1064,7 @@ theorem kvraft_udp_robust : kvraft_udp_robust.spec := by
     · ipureintro
       intro i m hm'
       obtain ⟨p, -, rfl, -⟩ := replica_mem _ replicas i m hm'
-      exact kvraftUdpPc_skip_crashBoot γ γu cl addrs dir _ (fun h => hrun ⟨h.1, h.2.2.2⟩)
+      exact kvraftUdpPc_skip_crashBoot hfips γ γu cl addrs dir _ (fun h => hrun ⟨h.1, h.2.2.2⟩)
     isplitr
     · ipureintro; exact hcs
     isplitl []
@@ -1092,7 +1098,7 @@ theorem kvraft_udp_robust : kvraft_udp_robust.spec := by
     intro i m hm'
     obtain ⟨p, hp, rfl, -⟩ := replica_mem _ replicas i m hm'
     have hi : i < replicas.length := (List.getElem?_eq_some_iff.1 hp).1
-    exact kvraftUdpPc_crashBoot γ γu cl addrs dir i (by omega) hvc hdir hγ
+    exact kvraftUdpPc_crashBoot hfips γ γu cl addrs dir i (by omega) hvc hdir hγ
   isplitr
   · ipureintro; exact hcs
   isplitl [Hnodes Hhis]
@@ -1128,13 +1134,13 @@ its premise on the file systems passed through (as kvraft's; kvraft's `kvraft_ex
 shows the example's configuration passes `RunNode`'s check, which is `RunNodeUDP`'s). -/
 theorem kvraft_udp_robust_example_of (H : kvraft_udp_robust.spec) :
     kvraft_udp_robust_example.spec := by
-  intro lctx sem package_sem log_sem σ₁ σ₂ σ₃ σ₄ σ₅
-    σc g hfs
-  have h := @H lctx sem package_sem log_sem
+  intro lctx sem package_sem σ₁ σ₂ σ₃ σ₄ σ₅
+    σc g hfs hfips
+  have h := @H lctx sem package_sem
     exampleConfig go!"/var/lib/kvraft"
     [(go!"10.0.0.1:7001", σ₁), (go!"10.0.0.2:7001", σ₂), (go!"10.0.0.3:7001", σ₃),
      (go!"10.0.0.4:7001", σ₄), (go!"10.0.0.5:7001", σ₅)] σc g
-    ?_
+    ?_ hfips
   · exact h
   · intro a σ hm
     simp only [List.mem_cons, Prod.mk.injEq, List.not_mem_nil, _root_.or_false] at hm

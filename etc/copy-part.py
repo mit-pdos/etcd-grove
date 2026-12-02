@@ -3,7 +3,7 @@
 
 usage: etc/copy-part.py [--part NAME]... [--check] [--list]
 
-  --part    only this part (RaftNoAx, KvRaft or Dsverify; repeatable; default: all).
+  --part    only this part (RaftNoAx, KvRaft, Hraft or EpaxosStar; repeatable; default: all).
   --check   write nothing; exit 1 if a copy differs from what is checked in (or is missing, or a
             copy is stale), listing the files.
   --list    print the modules of the closure that the part has (copied or generated), with why
@@ -218,7 +218,7 @@ class Part:
 
     def owned(self):
         out = [o for _, os_ in self.pieces() for o in os_]
-        # (Dsverify) only the packages the copy is for: the part translates many more, its own
+        # (Hraft) only the packages the copy is for: the part translates many more, its own
         only = getattr(self, "only_owned", None)
         return out if only is None else [o for o in out if o in only]
 
@@ -310,31 +310,61 @@ def kvraft_gen_init_paths():
     return sorted(gen_init().kvraft_paths())
 
 
-# (hraft_robust R3, 2026-11-28) `Dsverify/`'s copy of the bodied `durable`'s proofs (the hraft kit's disk,
+# (hraft_robust R3, 2026-11-28) `Hraft/`'s copy of the bodied `durable`'s proofs (hraft's driver's disk,
 # `examples/hraftnet/disk`, writes its files through it): its roots are durable's `Link`, `Crash` and `Boot`
 # (the disk's specs and crash lemma use them), read with the part's own files first; its source is
 # `WalTester/` (the bodied `durable` over fsExt) and the main tree. Only the closure that reaches the part's
-# `durable` translation is copied (the rest of `Dsverify/` is its own).
-DSV_DURABLE = "Proof.github_com.mit_pdos.etcd_grove.examples.lib.durable"
+# `durable` translation is copied (the rest of `Hraft/` is its own; until 2026-12-01 the part was `Dsverify/`).
+HRAFT_DURABLE = "Proof.github_com.mit_pdos.etcd_grove.examples.lib.durable"
 
 
-def dsverify_roots(part):
-    return [f"{DSV_DURABLE}.{x}" for x in ("Link", "Crash", "Boot")]
+def hraft_roots(part):
+    return [f"{HRAFT_DURABLE}.{x}" for x in ("Link", "Crash", "Boot")]
 
 
-def dsverify_gen_init_paths():
-    return [f"Proof/{DSV_DURABLE[len('Proof.'):].replace('.', '/')}/Init.lean"]
+def hraft_gen_init_paths():
+    return [f"Proof/{HRAFT_DURABLE[len('Proof.'):].replace('.', '/')}/Init.lean"]
+
+
+# (EPaxos* M1, 2026-12-02) `EpaxosStar/` (notes/epaxos-optimized-quorum-plan.md §7.1): the epaxos fork with
+# EPaxos*'s recovery, translated under `Epaxos/`'s Go paths (project epaxos-star). Its source is `Epaxos/`
+# (then the main tree); its roots the package facts (`Base.lean`) of its translated packages, which its
+# generated initializers import, read with the part's own files first. The modules recovery does not touch
+# are copied from `Epaxos/` as M3 needs them (a root added here); a copy that changes becomes the part's own.
+EPAXOS_STAR_PKGS = ["rpc", "dlog", "config", "state", "replica.defs", "replica", "epaxos", "master",
+                    "examples.epaxosnet"]
+EPAXOS_PKG = "github_com.imdea_software.swiftpaxos_epaxos"
+
+
+def epaxosstar_roots(part):
+    return [f"Proof.{EPAXOS_PKG}.{p}.Base" for p in EPAXOS_STAR_PKGS]
+
+
+def epaxosstar_gen_init_paths():
+    """The files etc/gen-init.py writes for the part (PLAIN_PARTS' entry epaxos-star): each package's
+    `Init.lean` (and its `InitLinked.lean` split, where `Epaxos/`'s has one), the program's `PkgTable`,
+    the registrations `PkgInitDsv` (read off the entry, without running the generation)."""
+    gi = gen_init()
+    k = [x for x in gi.PLAIN_PARTS if x.name == "epaxos-star"][0]
+    out = []
+    for p in k.pkgs:
+        d = "Proof/" + p.replace(".", "/")
+        out.append(f"{d}/Init.lean")
+        if os.path.exists(os.path.join(ROOT, "Epaxos", d, "InitLinked.lean")):
+            out.append(f"{d}/InitLinked.lean")
+    return sorted(out + list(k.programs.values()) + ["Proof/runtime/PkgInitDsv.lean"])
 
 
 PARTS = {
+    "EpaxosStar": Part("EpaxosStar", ["Epaxos", ""], epaxosstar_roots, True, {}, epaxosstar_gen_init_paths),
     "RaftNoAx": Part("RaftNoAx", [""], raftnoax_roots, False, {}, raftnoax_gen_init_paths),
-    "Dsverify": Part("Dsverify", ["WalTester", ""], dsverify_roots, True, {}, dsverify_gen_init_paths),
+    "Hraft": Part("Hraft", ["WalTester", ""], hraft_roots, True, {}, hraft_gen_init_paths),
     "KvRaft": Part("KvRaft", ["Net", "WalTester", "RaftNoAx", ""], own_roots, True, {},
                   kvraft_gen_init_paths),
 }
 
 
-PARTS["Dsverify"].only_owned = {os.path.join("github_com", "mit_pdos", "etcd_grove", "examples", "lib", "durable")}
+PARTS["Hraft"].only_owned = {os.path.join("github_com", "mit_pdos", "etcd_grove", "examples", "lib", "durable")}
 
 
 def closure(part):

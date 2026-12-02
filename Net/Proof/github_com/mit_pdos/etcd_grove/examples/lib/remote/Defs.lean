@@ -717,7 +717,7 @@ theorem slot_claim (E : CoPset) (hE : ↑(slotN cn) ⊆ E) (a : GoString) (γ : 
   iintro #Hs Hf Hlc
   unfold slotInv
   iinv Hs with Hb Hclose
-  imod (lc_fupd_elim_later (GF := GF) (E := E \ ↑(slotN cn)) (P := slotBody S a cn γ i Φ)) $$ Hlc Hb with Hb
+  imod (lc_fupd_elim_later (PROP := IProp GF) (E := E \ ↑(slotN cn)) (P := slotBody S a cn γ i Φ)) $$ Hlc Hb with Hb
   iunfold slotBody at Hb
   icases Hb with (⟨HL, Hu, Hd⟩ | ⟨Hf', -⟩)
   · ihave ⟨Hd1, Hd2⟩ := (monoListAuthOwn_fractional (GF := GF) γ.d ([] : List O)).fractional
@@ -745,7 +745,7 @@ theorem slot_done (E : CoPset) (hE : ↑(slotN cn) ⊆ E) (a : GoString) (γ : S
   iintro #Hs Hr HΦ Hlc
   unfold slotInv runTok
   iinv Hs with Hb Hclose
-  imod (lc_fupd_elim_later (GF := GF) (E := E \ ↑(slotN cn)) (P := slotBody S a cn γ i Φ)) $$ Hlc Hb with Hb
+  imod (lc_fupd_elim_later (PROP := IProp GF) (E := E \ ↑(slotN cn)) (P := slotBody S a cn γ i Φ)) $$ Hlc Hb with Hb
   iunfold slotBody at Hb
   icases Hb with (⟨-, -, Hd⟩ | ⟨Hf, (Hd | ⟨%o', Hd, -⟩)⟩)
   · icases monoListAuthOwn_agree (GF := GF) γ.d _ _ _ _ $$ Hr Hd with %h
@@ -785,7 +785,7 @@ theorem slot_take (E : CoPset) (hE : ↑(slotN cn) ⊆ E) (a : GoString) (γ : S
   iintro #Hs Ht #Hlb Hlc
   unfold slotInv doneLb
   iinv Hs with Hb Hclose
-  imod (lc_fupd_elim_later (GF := GF) (E := E \ ↑(slotN cn)) (P := slotBody S a cn γ i Φ)) $$ Hlc Hb with Hb
+  imod (lc_fupd_elim_later (PROP := IProp GF) (E := E \ ↑(slotN cn)) (P := slotBody S a cn γ i Φ)) $$ Hlc Hb with Hb
   iunfold slotBody at Hb
   icases Hb with (⟨-, -, Hd⟩ | ⟨Hf, (Hd | ⟨%o', Hd, (HΦ | Ht')⟩)⟩)
   · icases mono_list_auth_lb_valid (GF := GF) γ.d _ _ _ $$ Hd Hlb with %h

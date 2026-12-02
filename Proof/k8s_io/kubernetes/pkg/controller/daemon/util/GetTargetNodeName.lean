@@ -11,6 +11,7 @@ public import Perennial.Proof.github_com.mit_pdos.perennial.goose.model.strings.
 
 set_option linter.unusedSectionVars false
 set_option maxHeartbeats 4000000
+set_option maxRecDepth 8192
 
 noncomputable section
 

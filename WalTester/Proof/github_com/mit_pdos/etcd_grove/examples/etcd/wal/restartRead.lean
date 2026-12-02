@@ -316,7 +316,7 @@ theorem restartRead.wp_proof
       (fun dd => some pr = walNewestPair (walValidSnaps (dd.H.map WalOpG.toM) dd.cut)) hnp1
     iframe; iframe #
   subst hdd
-  icases Hr3 with (⟨%herr3, Hfail⟩ | ⟨%herr3, %σ, %esL, %hra, #Hhs, #Hesl, #Hents, -, Hwf, #Hnm2, #Hsl2,
+  icases Hr3 with (⟨%herr3, Hfail, -⟩ | ⟨%herr3, %σ, %esL, %hra, #Hhs, #Hesl, #Hents, -, Hwf, #Hnm2, #Hsl2,
     #Hlen2, Hpw⟩)
   · -- the read failed: `Close`, then `Repair` once
     cases err3 with

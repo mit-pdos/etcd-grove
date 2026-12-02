@@ -67,12 +67,13 @@ variable [sem : go.Semantics]
 variable [package_sem : _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 variable [promreg_gs : EtcdGrove.prometheus.PromRegGS GF]
 variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
-variable [_root_.Perennial.log.NewModel]
 
 namespace go_etcd_io.etcd.server.v3.storage.wal
 
 set_option maxHeartbeats 8000000 in
-theorem wp_initialize'_res [HasExt reflectExt] (get_is_pkg_init : GoString → IProp GF)
+theorem wp_initialize'_res [HasExt reflectExt]
+    (hfips : _root_.Perennial.crypto.fips140.godebugFips140 = go!"" ∨ _root_.Perennial.crypto.fips140.godebugFips140 = go!"off")
+    (get_is_pkg_init : GoString → IProp GF)
     (Hinit : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.server.v3.storage.wal get_is_pkg_init) :
     {{ EtcdGrove.ownInitResL get_is_pkg_init (EtcdGrove.regResL (GF := GF) regQs) }}
       (App (Val initialize') (Val #()))
@@ -109,7 +110,7 @@ theorem wp_initialize'_res [HasExt reflectExt] (get_is_pkg_init : GoString → I
   wp_apply wp_GlobalAlloc (V := GoInterface) walWriteSec _ as HwalWriteSec
   wp_apply wp_GlobalAlloc (V := GoInterface) walFsyncSec _ as HwalFsyncSec
   wp_apply (EtcdGrove.initResL_carry _ _ _ _ (EtcdGrove.initLb_of_spec pkg_id.go_etcd_io.raft.v3 _root_.Perennial.go_etcd_io.raft.v3.initialize'
-      EtcdGrove.ExternalInit.go_etcd_io_raft_v3 _root_.Perennial.go_etcd_io.raft.v3.wp_initialize' _ Hinit.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1))
+      EtcdGrove.ExternalInit.go_etcd_io_raft_v3 (_root_.Perennial.go_etcd_io.raft.v3.wp_initialize' hfips) _ Hinit.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1))
     $$ Hown as ⟨Hown, #Hd23⟩
   wp_apply (EtcdGrove.initResL_carry _ _ _ _ (_root_.Perennial.hash.crc32.wp_initialize'_lb _ Hinit.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1))
     $$ Hown as ⟨Hown, #Hd22⟩
@@ -216,7 +217,7 @@ theorem wp_initialize'_res [HasExt reflectExt] (get_is_pkg_init : GoString → I
   try wp_auto
   ihave #Hpb : (EtcdGrove.walpb.walpbInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hd11
-  icases Hpb with ⟨%eC, #HpbC, #HpbOk, #HpbT, -⟩
+  icases Hpb with ⟨%eC, #HpbC, #HpbOk, #HpbT, %xC, %heC, -⟩
   try wp_auto
   -- translated initializer of ErrSnapshotMismatch))
   try wp_auto
@@ -311,7 +312,9 @@ theorem wp_initialize'_res [HasExt reflectExt] (get_is_pkg_init : GoString → I
     isplitl []
     · iapply EtcdGrove.errorString_errOk
       iexact EBW
+    isplitl []
     · iapply EtcdGrove.errIsTerm_errorString xBW; iexact Hd2
+    · iapply EtcdGrove.errTreeTerm_errorString xBW
   ihave #VErrMetadataConflict : (EtcdGrove.wal.errVar ErrMetadataConflict : IProp GF) $$ []
   · unfold EtcdGrove.wal.errVar
     iexists _
@@ -319,7 +322,9 @@ theorem wp_initialize'_res [HasExt reflectExt] (get_is_pkg_init : GoString → I
     isplitl []
     · iapply EtcdGrove.errorString_errOk
       iexact EMC
+    isplitl []
     · iapply EtcdGrove.errIsTerm_errorString xMC; iexact Hd2
+    · iapply EtcdGrove.errTreeTerm_errorString xMC
   ihave #VErrFileNotFound : (EtcdGrove.wal.errVar ErrFileNotFound : IProp GF) $$ []
   · unfold EtcdGrove.wal.errVar
     iexists _
@@ -327,7 +332,9 @@ theorem wp_initialize'_res [HasExt reflectExt] (get_is_pkg_init : GoString → I
     isplitl []
     · iapply EtcdGrove.errorString_errOk
       iexact EFN
+    isplitl []
     · iapply EtcdGrove.errIsTerm_errorString xFN; iexact Hd2
+    · iapply EtcdGrove.errTreeTerm_errorString xFN
   ihave #VErrSnapshotMismatch : (EtcdGrove.wal.errVar ErrSnapshotMismatch : IProp GF) $$ []
   · unfold EtcdGrove.wal.errVar
     iexists _
@@ -335,7 +342,9 @@ theorem wp_initialize'_res [HasExt reflectExt] (get_is_pkg_init : GoString → I
     isplitl []
     · iapply EtcdGrove.errorString_errOk
       iexact ESM
+    isplitl []
     · iapply EtcdGrove.errIsTerm_errorString xSM; iexact Hd2
+    · iapply EtcdGrove.errTreeTerm_errorString xSM
   ihave #VErrSnapshotNotFound : (EtcdGrove.wal.errVar ErrSnapshotNotFound : IProp GF) $$ []
   · unfold EtcdGrove.wal.errVar
     iexists _
@@ -343,7 +352,9 @@ theorem wp_initialize'_res [HasExt reflectExt] (get_is_pkg_init : GoString → I
     isplitl []
     · iapply EtcdGrove.errorString_errOk
       iexact ESN
+    isplitl []
     · iapply EtcdGrove.errIsTerm_errorString xSN; iexact Hd2
+    · iapply EtcdGrove.errTreeTerm_errorString xSN
   ihave #VErrSliceOutOfRange : (EtcdGrove.wal.errVar ErrSliceOutOfRange : IProp GF) $$ []
   · unfold EtcdGrove.wal.errVar
     iexists _
@@ -351,7 +362,9 @@ theorem wp_initialize'_res [HasExt reflectExt] (get_is_pkg_init : GoString → I
     isplitl []
     · iapply EtcdGrove.errorString_errOk
       iexact ESO
+    isplitl []
     · iapply EtcdGrove.errIsTerm_errorString xSO; iexact Hd2
+    · iapply EtcdGrove.errTreeTerm_errorString xSO
   ihave #VErrDecoderNotFound : (EtcdGrove.wal.errVar ErrDecoderNotFound : IProp GF) $$ []
   · unfold EtcdGrove.wal.errVar
     iexists _
@@ -359,7 +372,9 @@ theorem wp_initialize'_res [HasExt reflectExt] (get_is_pkg_init : GoString → I
     isplitl []
     · iapply EtcdGrove.errorString_errOk
       iexact EDN
+    isplitl []
     · iapply EtcdGrove.errIsTerm_errorString xDN; iexact Hd2
+    · iapply EtcdGrove.errTreeTerm_errorString xDN
   ihave #VErrSaveBatchTooLarge : (EtcdGrove.wal.errVar ErrSaveBatchTooLarge : IProp GF) $$ []
   · unfold EtcdGrove.wal.errVar
     iexists _
@@ -367,7 +382,9 @@ theorem wp_initialize'_res [HasExt reflectExt] (get_is_pkg_init : GoString → I
     isplitl []
     · iapply EtcdGrove.errorString_errOk
       iexact EBL
+    isplitl []
     · iapply EtcdGrove.errIsTerm_errorString xBL; iexact Hd2
+    · iapply EtcdGrove.errTreeTerm_errorString xBL
   ihave #VerrSnapDropData : (EtcdGrove.wal.errVar errSnapDropData : IProp GF) $$ []
   · unfold EtcdGrove.wal.errVar
     iexists _
@@ -375,11 +392,15 @@ theorem wp_initialize'_res [HasExt reflectExt] (get_is_pkg_init : GoString → I
     isplitl []
     · iapply EtcdGrove.errorString_errOk
       iexact ESD
+    isplitl []
     · iapply EtcdGrove.errIsTerm_errorString xSD; iexact Hd2
+    · iapply EtcdGrove.errTreeTerm_errorString xSD
   ihave #VErrCRCMismatch : (EtcdGrove.wal.errVar ErrCRCMismatch : IProp GF) $$ []
   · unfold EtcdGrove.wal.errVar
     iexists _
     iframe HErrCRCMismatch HpbOk HpbT
+    rw [heC]
+    iapply EtcdGrove.errTreeTerm_errorString xC
   iframe Hown
   imodintro
   isplitr
@@ -392,13 +413,15 @@ theorem wp_initialize'_res [HasExt reflectExt] (get_is_pkg_init : GoString → I
 
 /-- Perennial's form with the rights to register the closure's metric names (decision D16),
 from `wp_initialize'_res`. -/
-theorem wp_initialize' [HasExt reflectExt] (get_is_pkg_init : GoString → IProp GF)
+theorem wp_initialize' [HasExt reflectExt]
+    (hfips : _root_.Perennial.crypto.fips140.godebugFips140 = go!"" ∨ _root_.Perennial.crypto.fips140.godebugFips140 = go!"off")
+    (get_is_pkg_init : GoString → IProp GF)
     (Hinit : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.server.v3.storage.wal get_is_pkg_init) :
     {{ ownInitializing get_is_pkg_init ∗ EtcdGrove.prometheus.regsFree (GF := GF) regQs }}
       (App (Val initialize') (Val #()))
     {{ RET #(); ownInitializing get_is_pkg_init ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal }} :=
-  EtcdGrove.wp_init_of_regResL _ _ _ _ (wp_initialize'_res get_is_pkg_init Hinit)
+  EtcdGrove.wp_init_of_regResL _ _ _ _ (wp_initialize'_res hfips get_is_pkg_init Hinit)
 
 
 end go_etcd_io.etcd.server.v3.storage.wal

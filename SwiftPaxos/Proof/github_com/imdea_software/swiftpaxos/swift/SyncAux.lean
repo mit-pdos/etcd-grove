@@ -192,7 +192,7 @@ theorem sp.cmdIs_all (mC : GMap sp.CmdId sp.Cmd) (l : List sp.CmdId) :
 /-- Distinct registered commands are at most `8 · 2^10` (see the file header). -/
 theorem sp.cmdIs_list_len (E : CoPset) (hE : ↑sp.spN ⊆ E) (l : List sp.CmdId) (hnd : l.Nodup) :
     sp.inv γ γc γm γl ∗ □ ([∗list] x ∈ l, ∃ c, sp.cmdIs γ x c) ⊢
-      |={E}=> ⌜l.length ≤ 32 * 1000⌝ := by
+      |={E}=> ⌜l.length ≤ 130 * 1000⌝ := by
   unfold sp.inv
   iintro ⟨#Hinv, #Hl⟩
   iinv Hinv with Hi Hclose

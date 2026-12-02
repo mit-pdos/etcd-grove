@@ -100,7 +100,7 @@ theorem ops_au (γ : Cluster) (N : Namespace) (data : List w8)
       iexists ops ++ [⟨t, W32 0, data⟩]
       iexact Hops
     imodintro
-    iempintro
+    itrivial
 
 /-- **A proposal's update, persistent** (`□?b`, any `b`): `ops_au` under `□`, since `opsInv` is
 persistent; the form a cluster with duplicated proposals (`dup`) takes. -/

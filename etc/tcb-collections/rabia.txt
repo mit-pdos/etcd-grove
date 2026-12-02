@@ -1,0 +1,31 @@
+# rabia (notes/rabia-plain-plan.md; until 2026-12-01 the kit dsv-rabia, dsv-rabia.txt, notes/dsv-rabia.md):
+# dsverify-lab's Rabia (rabia-r1wake-1) over the net extension and examples/lib/remote, in the part Rabia/
+# (etc/goose.py's project rabia): the server's links (roles/server/Link.lean), the driver's
+# (examples/rabianet/Link.lean) and the top level (examples/rabianet/TopLevelRobustness.lean:
+# `rabia_robust`).
+# The library functions are per-function trust-boundary axioms (Rabia/Proof/<pkg>/<fn>.lean and the main
+# tree's Proof/<pkg>/, reviews notes/axiom-review/dsv-fix4/, dsv-fix6/zerolog.md), listed below.
+#
+#   etc/tcb-report.py --collection etc/tcb-collections/rabia.txt            what it rests on
+#   etc/tcb-report.py --collection etc/tcb-collections/rabia.txt --check    against the lines below
+#   etc/tcb-report.py --collection etc/tcb-collections/rabia.txt --check --update
+#
+# `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
+# `axiom X`/`sorry X`: the baseline (2026-12-01, B3c): gogo's five, zerolog's five `Event` methods,
+# `os.signal.Notify.wp_proofQuietSigs`, `runtime.initFuncsOk`; and (2026-12-01, #76's decision on
+# notes/rabia-plain-plan.md §7 Q1) go-redis's initializer under the fips140 GODEBUG condition
+# (`github_com.go_redis.redis.v8.wp_initialize'`, notes/axiom-review/go-redis-init-fips.md).
+roots ^Rabia/Proof/rabia/
+axiom Perennial.github_com.go_redis.redis.v8.wp_initialize'
+axiom Perennial.github_com.gogo.protobuf.gogoproto.wp_initialize'
+axiom Perennial.github_com.gogo.protobuf.proto.RegisterEnum.wp_proofMsgType
+axiom Perennial.github_com.gogo.protobuf.proto.RegisterFile.wp_proof
+axiom Perennial.github_com.gogo.protobuf.proto.RegisterType.wp_proof
+axiom Perennial.github_com.gogo.protobuf.proto.wp_initialize'
+axiom Perennial.github_com.rs.zerolog.Event.Bool.wp_proof
+axiom Perennial.github_com.rs.zerolog.Event.Float64.wp_proof
+axiom Perennial.github_com.rs.zerolog.Event.Int.wp_proof
+axiom Perennial.github_com.rs.zerolog.Event.Msg.wp_proof
+axiom Perennial.github_com.rs.zerolog.Event.Uint32.wp_proof
+axiom Perennial.os.signal.Notify.wp_proofQuietSigs
+axiom Perennial.runtime.initFuncsOk

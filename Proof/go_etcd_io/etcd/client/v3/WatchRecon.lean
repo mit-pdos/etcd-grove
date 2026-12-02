@@ -72,7 +72,7 @@ theorem ptsto_w64_half_whole (l : Loc) (v1 v2 : w64) :
   ihave %Hv := ptsto_w64_valid l v1 v2 _ _ $$ H
   exfalso
   revert Hv
-  simp only [CMRA.Valid, DFrac.op_own]
+  simp only [ORA.Valid, DFrac.op_own]
   intro h
   have : (1 / 2 : Rat) + 1 ≤ 1 := h
   grind

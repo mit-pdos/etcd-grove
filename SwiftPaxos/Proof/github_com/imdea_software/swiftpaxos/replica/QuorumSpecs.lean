@@ -12,8 +12,8 @@ internal specs (not frozen), over the pure model `QuorumPure.lean`.
 * the quorum system of the deployment (no quorum file: `config.plain`), `isQS sys N`
   (persistent): `qs` as above and no listed ballots.
 
-Premises the callers supply (and why): `1 ≤ N ≤ 30` (the membership's size; for these `N`, `numAQ_pos`:
-every leader leads between 1 and `2 ^ 30` fast quorums, so `NumAQ` fits an int32); a non-negative ballot for `AQ`, `SameHigher` (a negative one makes Go's
+Premises the callers supply (and why): `1 ≤ N ≤ 34` (the membership's size; for these `N`, `numAQ_pos`:
+every leader leads at least 1 and, `C(N - 1, N / 2)`, fewer than `2 ^ 31` fast quorums, so `NumAQ` fits an int32); a non-negative ballot for `AQ`, `SameHigher` (a negative one makes Go's
 `%` negative, `qs[l]` nil and the next `%` a division by zero: F1). `NextBallotOf` and
 `SameHigher` return the int32 arithmetic's (wrapping) value; `nextBallot_val` gives its exact
 value when the caller knows it fits.
@@ -71,7 +71,7 @@ def qsOwn (qs : Loc) (N : Nat) (L : Nat → List (List Nat)) (dq : DFrac) : IPro
 
 /-- The quorum set of `NewQuorumSet(N / 2 + 1, N)` (persistent). -/
 def qsIs (qs : Loc) (N : Nat) : IProp netDistGF :=
-  iprop(⌜1 ≤ N ∧ N ≤ 30⌝ ∗ qsOwn qs N (lqs N) DFrac.discard)
+  iprop(⌜1 ≤ N ∧ N ≤ 34⌝ ∗ qsOwn qs N (lqs N) DFrac.discard)
 
 /-- The deployment's quorum system (no quorum file), persistent. -/
 def isQS (sys : Loc) (N : Nat) : IProp netDistGF :=
@@ -202,14 +202,14 @@ abbrev replica.NewQuorumsOfLeader.spec : Prop :=
     (App (Val (@! replica.NewQuorumsOfLeader)) (Val #()))
   {{ (p : Loc), RET #p; lqsOwn p (DFrac.own 1) [] }}
 
-/-- `subsets(ids, N, k, i, q, qs, treat)` (`N ≤ 30`, `q` the replicas chosen so far, below
+/-- `subsets(ids, N, k, i, q, qs, treat)` (`N ≤ 34`, `q` the replicas chosen so far, below
 `i`): every leader's list grows by the emitted sets containing it (`emitL N k i q`), `q` is
 restored. -/
 abbrev replica.subsets.spec : Prop :=
   ∀ (ids : GoSlice) (N : Nat) (k : w64) (i : Nat) (q : Loc) (cur : List Nat) (qs : Loc)
     (L : Nat → List (List Nat)) (treat : GoFunc),
   {{ ids ↦*□ idsList N ∗ qOwn q (DFrac.own 1) cur ∗ qsOwn qs N L (DFrac.own 1) ∗ treatOk treat ∗
-      ⌜N ≤ 30 ∧ i ≤ N ∧ (∀ x ∈ cur, x < i) ∧ cur.Nodup ∧ -(i : Int) ≤ sint.Z k ∧ sint.Z k ≤ N ∧
+      ⌜N ≤ 34 ∧ i ≤ N ∧ (∀ x ∈ cur, x < i) ∧ cur.Nodup ∧ -(i : Int) ≤ sint.Z k ∧ sint.Z k ≤ N ∧
         ∀ l, (L l).length + ((emitL N (sint.Z k) i cur).filter (fun s => decide (l ∈ s))).length
           < 2 ^ 31⌝ }}
     (App (App (App (App (App (App (App (Val (@! replica.subsets)) (Val #ids)) (Val #(W64 N)))
@@ -219,7 +219,7 @@ abbrev replica.subsets.spec : Prop :=
 /-- `newQuorumSetAdvance(N / 2 + 1, N, treat)` with a no-op `treat`. -/
 abbrev replica.newQuorumSetAdvance.spec : Prop :=
   ∀ (N : Nat) (treat : GoFunc),
-  {{ treatOk treat ∗ ⌜1 ≤ N ∧ N ≤ 30⌝ }}
+  {{ treatOk treat ∗ ⌜1 ≤ N ∧ N ≤ 34⌝ }}
     (App (App (App (Val (@! replica.newQuorumSetAdvance)) (Val #(W64 (N / 2 + 1)))) (Val #(W64 N)))
       (Val #treat))
   {{ (qs : Loc), RET #qs; qsIs qs N }}
@@ -227,7 +227,7 @@ abbrev replica.newQuorumSetAdvance.spec : Prop :=
 /-- `NewQuorumSet(N / 2 + 1, N)`. -/
 abbrev replica.NewQuorumSet.spec : Prop :=
   ∀ (N : Nat),
-  {{ (⌜1 ≤ N ∧ N ≤ 30⌝ : IProp netDistGF) }}
+  {{ (⌜1 ≤ N ∧ N ≤ 34⌝ : IProp netDistGF) }}
     (App (App (Val (@! replica.NewQuorumSet)) (Val #(W64 (N / 2 + 1)))) (Val #(W64 N)))
   {{ (qs : Loc), RET #qs; qsIs qs N }}
 
@@ -252,7 +252,7 @@ majority, no error. `r`'s `N` field (the only one read) is the configuration's `
 abbrev replica.NewQuorumSystem.spec : Prop :=
   ∀ (r : Loc) (dq : DFrac) (N : Nat) (msg : GoString),
   {{ (errors.newVar replica.NO_QUORUM_FILE msg : IProp netDistGF) ∗
-      (structFieldRef replica.Replica go!"N" r) ↦{dq} (W64 (N : Int)) ∗ ⌜1 ≤ N ∧ N ≤ 30⌝ }}
+      (structFieldRef replica.Replica go!"N" r) ↦{dq} (W64 (N : Int)) ∗ ⌜1 ≤ N ∧ N ≤ 34⌝ }}
     (App (App (App (Val (@! replica.NewQuorumSystem)) (Val #(W64 (N / 2 + 1)))) (Val #r))
       (Val #(go!"")))
   {{ (sys : Loc), RET (PairV #sys #interface.nil);

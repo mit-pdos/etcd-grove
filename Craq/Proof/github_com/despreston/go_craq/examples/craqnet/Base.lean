@@ -10,6 +10,7 @@ public import Craq.Proof.github_com.despreston.go_craq.node.Base
 public import Craq.Proof.github_com.despreston.go_craq.store.kv.Base
 public import Craq.Proof.github_com.despreston.go_craq.transport.netrpc.Base
 public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.Base
+public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.scw.Base
 public import Perennial.Proof.errors.Base
 public import Perennial.Proof.log
 public import Perennial.Proof.sync

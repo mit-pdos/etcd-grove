@@ -6,7 +6,7 @@ The new leader's `MSync` fits a gob frame, and what `MSync.Marshal` gives with i
 discharged (round 18, sv-swc; notes/prove-swift.md §22):
 
 * `swift.syncWireOf`, `swift.syncFits`, `swift.syncCands` (moved here from MarshalSync.lean).
-* `swift.syncFits_of`: an `MSync` of at most `32 · 1000` entries, whose values are shorter than
+* `swift.syncFits_of`: an `MSync` of at most `130 · 1000` entries, whose values are shorter than
   `2^16` and whose dependency lists hold at most two ids per entry in all, fits (`Msg.wf`).
 * `sp.lkAlong_length`, `sp.lkAlong_deps_sum`, `sp.recoverSync_deps_sum`: `recoverSync`'s
   dependency lists (`lkDeps` along its order) hold at most two ids per entry in all (a get
@@ -258,10 +258,10 @@ def swift.syncWireOf (me bl : w32) (M : sp.SyncMsg) : sp.SyncWire :=
 
 end pure
 
-/-- `M`'s listing fits gob's size limit: its size measure is below `2 ^ 31` bytes
+/-- `M`'s listing fits gob's size limit: its size measure is below `2 ^ 33 - 2 ^ 12` bytes
 (`GobFmt.fits_of`; a premise of `marshalHG`; `swift.syncFits_of`). -/
 def swift.syncFits (me bl : w32) (M : sp.SyncMsg) : Prop :=
-  (swift.syncWireOf me bl M).cEnc.length < 2 ^ 31
+  (swift.syncWireOf me bl M).cEnc.length < 2 ^ 33 - 2 ^ 12
 
 /-- The messages `MSync.Marshal` may write for an `MSync` listing `M` (Go's map order is chosen
 at the write): a wire `MSync` with the sender's fields listing `M`, written as a gob stream of
@@ -270,11 +270,12 @@ def swift.syncCands [sp.GobFmt] (me bl : w32) (M : sp.SyncMsg) (mm : sp.Msg) : P
   ∃ (m : sp.SyncWire) (bs : List w8), mm = .sync m bs ∧ m.rep = me ∧ m.bal = bl ∧
     sp.syncWireOk m M ∧ sp.GobFmt.bytes m bs
 
-/-- **An `MSync` fits a frame** when it has at most `32 · 1000` entries (the registered
-commands' bound: at most 32 clients, sequence numbers below `MaxOps` = 1000), values shorter than
-`2^16` (`Cmd.wf`, C20) and dependency lists of at most two ids per entry in all
-(`sp.recoverSync_deps_sum`): its measure is below `43 + 65656 · 32000 < 2^31`. -/
-theorem swift.syncFits_of (me bl : w32) (M : sp.SyncMsg) (hn : M.length ≤ 32 * 1000)
+/-- **An `MSync` fits a frame** when it has at most `130 · 1000` entries (the registered
+commands' bound: at most `MaxClients` = 130 clients, sequence numbers below `MaxOps` = 1000), values
+shorter than `2^16` (`Cmd.wf`, C20) and dependency lists of at most two ids per entry in all
+(`sp.recoverSync_deps_sum`): its measure is at most `43 + 65656 · 130000 = 8535280043 < 2^33 - 2^12
+= 8589930496` (131 clients would not fit: `43 + 65656 · 131000 > 2^33`). -/
+theorem swift.syncFits_of (me bl : w32) (M : sp.SyncMsg) (hn : M.length ≤ 130 * 1000)
     (hv : ∀ p ∈ M, p.2.1.val.length < 2 ^ 16)
     (hd : (M.map (fun p => p.2.2.length)).sum ≤ 2 * M.length) :
     swift.syncFits me bl M := by
@@ -300,8 +301,8 @@ theorem swift.syncFits_of (me bl : w32) (M : sp.SyncMsg) (hn : M.length ≤ 32 *
       omega)
   simp only [sp.KitVal.encode, sp.SyncWire.cEnc, sp.cMapOpt, sp.cList, sp.cI32, sp.cU64,
     List.length_append, List.length_cons, u64Le_length, List.length_map, List.map_map] at e1 e2 e3 ⊢
-  have m1 : M.length * 24 ≤ 32 * 1000 * 24 := Nat.mul_le_mul_right _ hn
-  have m2 : M.length * (40 + 2 ^ 16) ≤ 32 * 1000 * (40 + 2 ^ 16) := Nat.mul_le_mul_right _ hn
+  have m1 : M.length * 24 ≤ 130 * 1000 * 24 := Nat.mul_le_mul_right _ hn
+  have m2 : M.length * (40 + 2 ^ 16) ≤ 130 * 1000 * (40 + 2 ^ 16) := Nat.mul_le_mul_right _ hn
   omega
 
 section specs

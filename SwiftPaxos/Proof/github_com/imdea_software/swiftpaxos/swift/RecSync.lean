@@ -42,7 +42,7 @@ structure swift.RepsOk (N : Nat) (reps : List (Nat × sp.Report)) : Prop where
   ne : reps ≠ []
   nodup : (reps.map Prod.fst).Nodup
   len : reps.length ≤ N
-  hN : 1 ≤ N ∧ N ≤ 30
+  hN : 1 ≤ N ∧ N ≤ 34
   rep : ∀ a ∈ reps, a.1 < N ∧ a.2.cbal < 2 ^ 31
   ents : ∀ a ∈ reps, ∀ e ∈ a.2.entries, e.phase.toNat ≤ 3 ∧ e.cmd.op ≠ swift.opSCAN ∧
     (e.phase.toNat = 1 → e.dep.Nodup)

@@ -9,6 +9,9 @@ in any state). It has no premise of its own (2026-11-28: the Iris premise `Hprem
 contract at the bootstrap log's conf changes, is now the trust-boundary axiom
 `proto.MarshalBootConfChange.wp_proof`; the bootstrap log's pure facts, a premise until 2026-11-24, are
 proved, `tracecheck.bootLogFacts_bootLog`). Checked by `etc/premise-witness.py`.
+
+The `fips140` premise (an opaque fact about the run's environment, `crypto.fips140.godebugFips140`)
+is the witnesses' hypothesis `hfips`: the premises hold together when the setting is unset or `off`.
 -/
 module
 
@@ -27,10 +30,12 @@ attribute [local instance] trivialExts trivialExtsSemantics trivialExtsInterp tr
 
 open Robustness
 
-theorem raft_tracecheck_robust.premisesSat : premise_sat% raft_tracecheck_robust.spec := by
+theorem raft_tracecheck_robust.premisesSat
+    (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off") :
+    premise_sat% raft_tracecheck_robust.spec := by
   intros
   exact ⟨freshState ((∅ : IdIssueState), ((), ())), ⟨((), ((), ())), ∅⟩,
-    (robustStart_one (fresh_freshState _) (by exts_init) (by exts_init)).1⟩
+    hfips, (robustStart_one (fresh_freshState _) (by exts_init) (by exts_init)).1⟩
 
 end EtcdGrove
 end Perennial

@@ -49,13 +49,13 @@ variable [_root_.Perennial.path.filepath.Assumptions]
 variable [os.Assumptions]
 variable [syscall.Assumptions]
 variable [_root_.Perennial.errors.Assumptions]
-variable [_root_.Perennial.log.NewModel]
 
 /-- **A replica's program** (see the file header): from the generation's empty package state and,
 if `RunNode`'s check passes (`runNodeOk`; otherwise it returns at once), the replica's address
 protocols and the start resource at every address map holding exactly the addresses, given the
 globals the package's imports' facts give (`TopPkg.lean`), which `RunNode` reads too. -/
 theorem kvReplica_wp
+    (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
     (γ : KdNames) (vs : List w64) (cl : ClusterConfig) (addrs dir : GoString) (id : w64) :
     ⊢ ownGoState (GF := GF) ∅ -∗
       (⌜runNodeOk (splitAddrs addrs) (uint.nat id) dir (uint.nat cl.voters)
@@ -68,7 +68,7 @@ theorem kvReplica_wp
       WP (kvraftReplicaProgram cl addrs dir id) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} := by
   iintro Hgs Hres
   unfold kvraftReplicaProgram
-  wp_apply (github_com.mit_pdos.etcd_grove.examples.raft.kvraft.wp_initialize' _
+  wp_apply (github_com.mit_pdos.etcd_grove.examples.raft.kvraft.wp_initialize' hfips _
       github_com.mit_pdos.etcd_grove.examples.raft.kvraft.getIsPkgInit_wf) $$ [Hgs] as ⟨-, #Hpkg⟩
   · rw [ownInitializing_unseal]
     unfold ownInitializingDef
@@ -101,6 +101,7 @@ the program's WP
 (`kvReplica_wp`) and the crash obligation (`kvGen_crash`, with one later credit), which gives the next
 generation's `kvGen` at the same file. -/
 theorem kvRep_gen
+    (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
     (γ : KdNames) (vs : List w64) (cl : ClusterConfig) (addrs dir : GoString) (id : w64)
     (f : DurFs.DFile) (R : Fs.Roots)
     (hrun : runNodeOk (splitAddrs addrs) (uint.nat id) dir (uint.nat cl.voters)
@@ -128,7 +129,7 @@ theorem kvRep_gen
     with ⟨%fl, ⟨%hfl1, %hfl2⟩, Hst, Hk⟩
   imodintro
   isplitl [Hgs Hst]
-  · iapply kvReplica_wp γ vs cl addrs dir id $$ Hgs
+  · iapply kvReplica_wp hfips γ vs cl addrs dir id $$ Hgs
     iintro %-
     isplitr
     · iexact Hpr

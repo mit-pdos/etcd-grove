@@ -1,6 +1,6 @@
 /-
 The differential test of the Lean transcription (`HraftCheck.run`,
-`Dsverify/Proof/github_com/hashicorp/raft/examples/antithesis/check/Tla/`) against TLC and the
+`Hraft/Proof/github_com/hashicorp/raft/examples/antithesis/check/Tla/`) against TLC and the
 Go checker: on the fixtures `cmd/leanexport` writes (the streams as the Go reader parsed them, a
 field written only where it is not the zero value, with TLC's and the Go's verdicts), the Lean
 verdict must agree with TLC's as diff_test.go's `agrees` says (kind and event; for a violation the
@@ -11,7 +11,7 @@ properties; for TLC's ERROR an `EvalM` error), and so with the Go's. The configu
   lake env lean --run examples/dsverify/hraft/examples/antithesis/check/testdata/LeanDiff.lean fixtures.ndjson
 -/
 import Lean.Data.Json
-import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.check.Tla.Check
+import Hraft.Proof.github_com.hashicorp.raft.examples.antithesis.check.Tla.Check
 
 open Lean Perennial Perennial.EtcdGrove.HraftCheck
 

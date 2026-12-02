@@ -71,13 +71,13 @@ def ownedPkgs : List GoString :=
 /-- A program's table gives every package of `swiftnet`'s import closure its fact. -/
 structure BootG (G : GoString → IProp GF) : Prop where
   e_internal_abi : G pkg_id.internal.abi = isPkgInit (PROP := IProp GF) pkg_id.internal.abi
+  e_unsafe : G pkg_id.«unsafe» = isPkgInit (PROP := IProp GF) pkg_id.«unsafe»
   e_internal_gomodel : G pkg_id.internal.gomodel = isPkgInit (PROP := IProp GF) pkg_id.internal.gomodel
   e_internal_reflectcore : G pkg_id.internal.reflectcore = isPkgInit (PROP := IProp GF) pkg_id.internal.reflectcore
   e_internal_reflectlite : G pkg_id.internal.reflectlite = isPkgInit (PROP := IProp GF) pkg_id.internal.reflectlite
   e_errors : G pkg_id.errors = isPkgInit (PROP := IProp GF) pkg_id.errors
   e_internal_bytealg : G pkg_id.internal.bytealg = isPkgInit (PROP := IProp GF) pkg_id.internal.bytealg
   e_internal_stringslite : G pkg_id.internal.stringslite = isPkgInit (PROP := IProp GF) pkg_id.internal.stringslite
-  e_unsafe : G pkg_id.«unsafe» = isPkgInit (PROP := IProp GF) pkg_id.«unsafe»
   e_math_bits : G pkg_id.math.bits = isPkgInit (PROP := IProp GF) pkg_id.math.bits
   e_internal_strconv : G pkg_id.internal.strconv = isPkgInit (PROP := IProp GF) pkg_id.internal.strconv
   e_unicode_utf8 : G pkg_id.unicode.utf8 = isPkgInit (PROP := IProp GF) pkg_id.unicode.utf8
@@ -92,6 +92,7 @@ structure BootG (G : GoString → IProp GF) : Prop where
   e_reflect : G pkg_id.reflect = isPkgInit (PROP := IProp GF) pkg_id.reflect
   e_fmt : G pkg_id.fmt = isPkgInit (PROP := IProp GF) pkg_id.fmt
   e_strings : G pkg_id.strings = isPkgInit (PROP := IProp GF) pkg_id.strings
+  e_github_com_mit_pdos_etcd_grove_examples_lib_scw : G pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.scw = isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.scw
   e_bytes : G pkg_id.bytes = isPkgInit (PROP := IProp GF) pkg_id.bytes
   e_bufio : G pkg_id.bufio = isPkgInit (PROP := IProp GF) pkg_id.bufio
   e_math : G pkg_id.math = isPkgInit (PROP := IProp GF) pkg_id.math
@@ -139,8 +140,18 @@ structure BootG (G : GoString → IProp GF) : Prop where
   e_github_com_imdea_software_swiftpaxos_master : G pkg_id.github_com.imdea_software.swiftpaxos.master = isPkgInit (PROP := IProp GF) pkg_id.github_com.imdea_software.swiftpaxos.master
   e_github_com_imdea_software_swiftpaxos_rpc : G pkg_id.github_com.imdea_software.swiftpaxos.rpc = isPkgInit (PROP := IProp GF) pkg_id.github_com.imdea_software.swiftpaxos.rpc
   e_math_rand : G pkg_id.math.rand = isPkgInit (PROP := IProp GF) pkg_id.math.rand
-  e_github_com_goose_lang_primitive : G pkg_id.github_com.goose_lang.primitive = isPkgInit (PROP := IProp GF) pkg_id.github_com.goose_lang.primitive
+  e_crypto_internal_boring_sig : G pkg_id.crypto.internal.boring.sig = isPkgInit (PROP := IProp GF) pkg_id.crypto.internal.boring.sig
+  e_hash : G pkg_id.hash = isPkgInit (PROP := IProp GF) pkg_id.hash
+  e_crypto_internal_boring : G pkg_id.crypto.internal.boring = isPkgInit (PROP := IProp GF) pkg_id.crypto.internal.boring
+  e_crypto_internal_fips140deps_godebug : G pkg_id.crypto.internal.fips140deps.godebug = isPkgInit (PROP := IProp GF) pkg_id.crypto.internal.fips140deps.godebug
+  e_crypto_internal_fips140 : G pkg_id.crypto.internal.fips140 = isPkgInit (PROP := IProp GF) pkg_id.crypto.internal.fips140
+  e_crypto_internal_sysrand : G pkg_id.crypto.internal.sysrand = isPkgInit (PROP := IProp GF) pkg_id.crypto.internal.sysrand
+  e_crypto_internal_fips140_drbg : G pkg_id.crypto.internal.fips140.drbg = isPkgInit (PROP := IProp GF) pkg_id.crypto.internal.fips140.drbg
+  e_crypto_internal_rand : G pkg_id.crypto.internal.rand = isPkgInit (PROP := IProp GF) pkg_id.crypto.internal.rand
+  e_math_big : G pkg_id.math.big = isPkgInit (PROP := IProp GF) pkg_id.math.big
+  e_crypto_rand : G pkg_id.crypto.rand = isPkgInit (PROP := IProp GF) pkg_id.crypto.rand
   e_github_com_google_uuid : G pkg_id.github_com.google.uuid = isPkgInit (PROP := IProp GF) pkg_id.github_com.google.uuid
+  e_github_com_goose_lang_primitive : G pkg_id.github_com.goose_lang.primitive = isPkgInit (PROP := IProp GF) pkg_id.github_com.goose_lang.primitive
   e_github_com_imdea_software_swiftpaxos_client : G pkg_id.github_com.imdea_software.swiftpaxos.client = isPkgInit (PROP := IProp GF) pkg_id.github_com.imdea_software.swiftpaxos.client
   e_github_com_imdea_software_swiftpaxos_replica : G pkg_id.github_com.imdea_software.swiftpaxos.replica = isPkgInit (PROP := IProp GF) pkg_id.github_com.imdea_software.swiftpaxos.replica
   e_encoding_gob : G pkg_id.encoding.gob = isPkgInit (PROP := IProp GF) pkg_id.encoding.gob
@@ -159,9 +170,13 @@ theorem wf_internal_abi {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.internal.abi G :=
   And.intro h.e_internal_abi True.intro
 
+theorem wf_unsafe {G : GoString → IProp GF} (h : BootG G) :
+    GetIsPkgInitProp pkg_id.«unsafe» G :=
+  And.intro h.e_unsafe True.intro
+
 theorem wf_internal_gomodel {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.internal.gomodel G :=
-  And.intro h.e_internal_gomodel True.intro
+  And.intro h.e_internal_gomodel ⟨wf_unsafe h, True.intro⟩
 
 theorem wf_internal_reflectcore {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.internal.reflectcore G :=
@@ -182,10 +197,6 @@ theorem wf_internal_bytealg {G : GoString → IProp GF} (h : BootG G) :
 theorem wf_internal_stringslite {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.internal.stringslite G :=
   And.intro h.e_internal_stringslite ⟨wf_internal_bytealg h, True.intro⟩
-
-theorem wf_unsafe {G : GoString → IProp GF} (h : BootG G) :
-    GetIsPkgInitProp pkg_id.«unsafe» G :=
-  And.intro h.e_unsafe True.intro
 
 theorem wf_math_bits {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.math.bits G :=
@@ -242,6 +253,10 @@ theorem wf_fmt {G : GoString → IProp GF} (h : BootG G) :
 theorem wf_strings {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.strings G :=
   And.intro h.e_strings ⟨wf_internal_gomodel h, wf_internal_bytealg h, wf_unicode_utf8 h, wf_internal_stringslite h, wf_io h, wf_sync h, True.intro⟩
+
+theorem wf_github_com_mit_pdos_etcd_grove_examples_lib_scw {G : GoString → IProp GF} (h : BootG G) :
+    GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.scw G :=
+  And.intro h.e_github_com_mit_pdos_etcd_grove_examples_lib_scw True.intro
 
 theorem wf_bytes {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.bytes G :=
@@ -357,7 +372,7 @@ theorem wf_github_com_imdea_software_swiftpaxos_replica_defs {G : GoString → I
 
 theorem wf_log {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.log G :=
-  And.intro h.e_log ⟨wf_sync h, True.intro⟩
+  And.intro h.e_log ⟨wf_io h, wf_sync h, wf_sync_atomic h, True.intro⟩
 
 theorem wf_crypto_tls {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.crypto.tls G :=
@@ -431,13 +446,53 @@ theorem wf_math_rand {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.math.rand G :=
   And.intro h.e_math_rand ⟨wf_sync h, wf_sync_atomic h, True.intro⟩
 
-theorem wf_github_com_goose_lang_primitive {G : GoString → IProp GF} (h : BootG G) :
-    GetIsPkgInitProp pkg_id.github_com.goose_lang.primitive G :=
-  And.intro h.e_github_com_goose_lang_primitive True.intro
+theorem wf_crypto_internal_boring_sig {G : GoString → IProp GF} (h : BootG G) :
+    GetIsPkgInitProp pkg_id.crypto.internal.boring.sig G :=
+  And.intro h.e_crypto_internal_boring_sig True.intro
+
+theorem wf_hash {G : GoString → IProp GF} (h : BootG G) :
+    GetIsPkgInitProp pkg_id.hash G :=
+  And.intro h.e_hash ⟨wf_io h, True.intro⟩
+
+theorem wf_crypto_internal_boring {G : GoString → IProp GF} (h : BootG G) :
+    GetIsPkgInitProp pkg_id.crypto.internal.boring G :=
+  And.intro h.e_crypto_internal_boring ⟨wf_crypto_internal_boring_sig h, wf_hash h, True.intro⟩
+
+theorem wf_crypto_internal_fips140deps_godebug {G : GoString → IProp GF} (h : BootG G) :
+    GetIsPkgInitProp pkg_id.crypto.internal.fips140deps.godebug G :=
+  And.intro h.e_crypto_internal_fips140deps_godebug True.intro
+
+theorem wf_crypto_internal_fips140 {G : GoString → IProp GF} (h : BootG G) :
+    GetIsPkgInitProp pkg_id.crypto.internal.fips140 G :=
+  And.intro h.e_crypto_internal_fips140 ⟨wf_crypto_internal_fips140deps_godebug h, wf_strings h, True.intro⟩
+
+theorem wf_crypto_internal_sysrand {G : GoString → IProp GF} (h : BootG G) :
+    GetIsPkgInitProp pkg_id.crypto.internal.sysrand G :=
+  And.intro h.e_crypto_internal_sysrand ⟨wf_internal_gomodel h, True.intro⟩
+
+theorem wf_crypto_internal_fips140_drbg {G : GoString → IProp GF} (h : BootG G) :
+    GetIsPkgInitProp pkg_id.crypto.internal.fips140.drbg G :=
+  And.intro h.e_crypto_internal_fips140_drbg ⟨wf_bytes h, wf_crypto_internal_fips140 h, wf_errors h, wf_crypto_internal_sysrand h, wf_io h, wf_sync h, wf_sync_atomic h, True.intro⟩
+
+theorem wf_crypto_internal_rand {G : GoString → IProp GF} (h : BootG G) :
+    GetIsPkgInitProp pkg_id.crypto.internal.rand G :=
+  And.intro h.e_crypto_internal_rand ⟨wf_crypto_internal_boring h, wf_crypto_internal_fips140_drbg h, wf_io h, True.intro⟩
+
+theorem wf_math_big {G : GoString → IProp GF} (h : BootG G) :
+    GetIsPkgInitProp pkg_id.math.big G :=
+  And.intro h.e_math_big ⟨wf_fmt h, wf_errors h, True.intro⟩
+
+theorem wf_crypto_rand {G : GoString → IProp GF} (h : BootG G) :
+    GetIsPkgInitProp pkg_id.crypto.rand G :=
+  And.intro h.e_crypto_rand ⟨wf_crypto_internal_boring h, wf_crypto_internal_fips140_drbg h, wf_crypto_internal_rand h, wf_io h, wf_math_big h, True.intro⟩
 
 theorem wf_github_com_google_uuid {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.github_com.google.uuid G :=
-  And.intro h.e_github_com_google_uuid ⟨wf_encoding_binary h, wf_github_com_goose_lang_primitive h, True.intro⟩
+  And.intro h.e_github_com_google_uuid ⟨wf_encoding_binary h, wf_sync h, wf_time h, wf_io h, wf_crypto_rand h, True.intro⟩
+
+theorem wf_github_com_goose_lang_primitive {G : GoString → IProp GF} (h : BootG G) :
+    GetIsPkgInitProp pkg_id.github_com.goose_lang.primitive G :=
+  And.intro h.e_github_com_goose_lang_primitive True.intro
 
 theorem wf_github_com_imdea_software_swiftpaxos_client {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.github_com.imdea_software.swiftpaxos.client G :=
@@ -489,17 +544,22 @@ theorem wf_github_com_mit_pdos_etcd_grove_examples_lib_remote {G : GoString → 
 
 theorem wf_github_com_imdea_software_swiftpaxos_examples_swiftnet {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.github_com.imdea_software.swiftpaxos.examples.swiftnet G :=
-  And.intro h.e_github_com_imdea_software_swiftpaxos_examples_swiftnet ⟨wf_fmt h, wf_strings h, wf_errors h, wf_github_com_imdea_software_swiftpaxos_replica_defs h, wf_net_rpc h, wf_github_com_imdea_software_swiftpaxos_master h, wf_github_com_imdea_software_swiftpaxos_swift h, wf_io h, wf_log h, wf_math_rand h, wf_net h, wf_net_http h, wf_sync h, wf_sync_atomic h, wf_time h, wf_github_com_anishathalye_porcupine h, wf_github_com_goose_lang_primitive h, wf_github_com_imdea_software_swiftpaxos_client h, wf_github_com_imdea_software_swiftpaxos_config h, wf_github_com_imdea_software_swiftpaxos_dlog h, wf_github_com_mit_pdos_etcd_grove_examples_lib_remote h, True.intro⟩
+  And.intro h.e_github_com_imdea_software_swiftpaxos_examples_swiftnet ⟨wf_fmt h, wf_strings h, wf_github_com_mit_pdos_etcd_grove_examples_lib_scw h, wf_errors h, wf_github_com_imdea_software_swiftpaxos_replica_defs h, wf_net_rpc h, wf_github_com_imdea_software_swiftpaxos_master h, wf_github_com_imdea_software_swiftpaxos_swift h, wf_io h, wf_log h, wf_math_rand h, wf_net h, wf_net_http h, wf_sync h, wf_sync_atomic h, wf_time h, wf_github_com_anishathalye_porcupine h, wf_github_com_goose_lang_primitive h, wf_github_com_imdea_software_swiftpaxos_client h, wf_github_com_imdea_software_swiftpaxos_config h, wf_github_com_imdea_software_swiftpaxos_dlog h, wf_github_com_mit_pdos_etcd_grove_examples_lib_remote h, True.intro⟩
 
 theorem wfO_internal_abi {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.internal.abi (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.internal.abi ∉ ownedPkgs) (hS _ hm))).trans
     h.e_internal_abi) True.intro
 
+theorem wfO_unsafe {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
+    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.«unsafe» (gOff S G) :=
+  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.«unsafe» ∉ ownedPkgs) (hS _ hm))).trans
+    h.e_unsafe) True.intro
+
 theorem wfO_internal_gomodel {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.internal.gomodel (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.internal.gomodel ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_internal_gomodel) True.intro
+    h.e_internal_gomodel) ⟨wfO_unsafe h S hS, True.intro⟩
 
 theorem wfO_internal_reflectcore {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.internal.reflectcore (gOff S G) :=
@@ -525,11 +585,6 @@ theorem wfO_internal_stringslite {G : GoString → IProp GF} (h : BootG G) (S : 
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.internal.stringslite (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.internal.stringslite ∉ ownedPkgs) (hS _ hm))).trans
     h.e_internal_stringslite) ⟨wfO_internal_bytealg h S hS, True.intro⟩
-
-theorem wfO_unsafe {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
-    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.«unsafe» (gOff S G) :=
-  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.«unsafe» ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_unsafe) True.intro
 
 theorem wfO_math_bits {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.math.bits (gOff S G) :=
@@ -600,6 +655,11 @@ theorem wfO_strings {G : GoString → IProp GF} (h : BootG G) (S : List GoString
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.strings (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.strings ∉ ownedPkgs) (hS _ hm))).trans
     h.e_strings) ⟨wfO_internal_gomodel h S hS, wfO_internal_bytealg h S hS, wfO_unicode_utf8 h S hS, wfO_internal_stringslite h S hS, wfO_io h S hS, wfO_sync h S hS, True.intro⟩
+
+theorem wfO_github_com_mit_pdos_etcd_grove_examples_lib_scw {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
+    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.scw (gOff S G) :=
+  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.scw ∉ ownedPkgs) (hS _ hm))).trans
+    h.e_github_com_mit_pdos_etcd_grove_examples_lib_scw) True.intro
 
 theorem wfO_bytes {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.bytes (gOff S G) :=
@@ -744,7 +804,7 @@ theorem wfO_github_com_imdea_software_swiftpaxos_replica_defs {G : GoString → 
 theorem wfO_log {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.log (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.log ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_log) ⟨wfO_sync h S hS, True.intro⟩
+    h.e_log) ⟨wfO_io h S hS, wfO_sync h S hS, wfO_sync_atomic h S hS, True.intro⟩
 
 theorem wfO_crypto_tls {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.crypto.tls (gOff S G) :=
@@ -821,15 +881,65 @@ theorem wfO_math_rand {G : GoString → IProp GF} (h : BootG G) (S : List GoStri
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.math.rand ∉ ownedPkgs) (hS _ hm))).trans
     h.e_math_rand) ⟨wfO_sync h S hS, wfO_sync_atomic h S hS, True.intro⟩
 
-theorem wfO_github_com_goose_lang_primitive {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
-    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.github_com.goose_lang.primitive (gOff S G) :=
-  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.github_com.goose_lang.primitive ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_github_com_goose_lang_primitive) True.intro
+theorem wfO_crypto_internal_boring_sig {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
+    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.crypto.internal.boring.sig (gOff S G) :=
+  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.crypto.internal.boring.sig ∉ ownedPkgs) (hS _ hm))).trans
+    h.e_crypto_internal_boring_sig) True.intro
+
+theorem wfO_hash {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
+    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.hash (gOff S G) :=
+  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.hash ∉ ownedPkgs) (hS _ hm))).trans
+    h.e_hash) ⟨wfO_io h S hS, True.intro⟩
+
+theorem wfO_crypto_internal_boring {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
+    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.crypto.internal.boring (gOff S G) :=
+  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.crypto.internal.boring ∉ ownedPkgs) (hS _ hm))).trans
+    h.e_crypto_internal_boring) ⟨wfO_crypto_internal_boring_sig h S hS, wfO_hash h S hS, True.intro⟩
+
+theorem wfO_crypto_internal_fips140deps_godebug {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
+    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.crypto.internal.fips140deps.godebug (gOff S G) :=
+  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.crypto.internal.fips140deps.godebug ∉ ownedPkgs) (hS _ hm))).trans
+    h.e_crypto_internal_fips140deps_godebug) True.intro
+
+theorem wfO_crypto_internal_fips140 {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
+    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.crypto.internal.fips140 (gOff S G) :=
+  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.crypto.internal.fips140 ∉ ownedPkgs) (hS _ hm))).trans
+    h.e_crypto_internal_fips140) ⟨wfO_crypto_internal_fips140deps_godebug h S hS, wfO_strings h S hS, True.intro⟩
+
+theorem wfO_crypto_internal_sysrand {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
+    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.crypto.internal.sysrand (gOff S G) :=
+  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.crypto.internal.sysrand ∉ ownedPkgs) (hS _ hm))).trans
+    h.e_crypto_internal_sysrand) ⟨wfO_internal_gomodel h S hS, True.intro⟩
+
+theorem wfO_crypto_internal_fips140_drbg {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
+    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.crypto.internal.fips140.drbg (gOff S G) :=
+  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.crypto.internal.fips140.drbg ∉ ownedPkgs) (hS _ hm))).trans
+    h.e_crypto_internal_fips140_drbg) ⟨wfO_bytes h S hS, wfO_crypto_internal_fips140 h S hS, wfO_errors h S hS, wfO_crypto_internal_sysrand h S hS, wfO_io h S hS, wfO_sync h S hS, wfO_sync_atomic h S hS, True.intro⟩
+
+theorem wfO_crypto_internal_rand {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
+    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.crypto.internal.rand (gOff S G) :=
+  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.crypto.internal.rand ∉ ownedPkgs) (hS _ hm))).trans
+    h.e_crypto_internal_rand) ⟨wfO_crypto_internal_boring h S hS, wfO_crypto_internal_fips140_drbg h S hS, wfO_io h S hS, True.intro⟩
+
+theorem wfO_math_big {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
+    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.math.big (gOff S G) :=
+  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.math.big ∉ ownedPkgs) (hS _ hm))).trans
+    h.e_math_big) ⟨wfO_fmt h S hS, wfO_errors h S hS, True.intro⟩
+
+theorem wfO_crypto_rand {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
+    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.crypto.rand (gOff S G) :=
+  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.crypto.rand ∉ ownedPkgs) (hS _ hm))).trans
+    h.e_crypto_rand) ⟨wfO_crypto_internal_boring h S hS, wfO_crypto_internal_fips140_drbg h S hS, wfO_crypto_internal_rand h S hS, wfO_io h S hS, wfO_math_big h S hS, True.intro⟩
 
 theorem wfO_github_com_google_uuid {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.github_com.google.uuid (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.github_com.google.uuid ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_github_com_google_uuid) ⟨wfO_encoding_binary h S hS, wfO_github_com_goose_lang_primitive h S hS, True.intro⟩
+    h.e_github_com_google_uuid) ⟨wfO_encoding_binary h S hS, wfO_sync h S hS, wfO_time h S hS, wfO_io h S hS, wfO_crypto_rand h S hS, True.intro⟩
+
+theorem wfO_github_com_goose_lang_primitive {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
+    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.github_com.goose_lang.primitive (gOff S G) :=
+  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.github_com.goose_lang.primitive ∉ ownedPkgs) (hS _ hm))).trans
+    h.e_github_com_goose_lang_primitive) True.intro
 
 theorem wfO_github_com_imdea_software_swiftpaxos_replica {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.github_com.imdea_software.swiftpaxos.replica (gOff S G) :=

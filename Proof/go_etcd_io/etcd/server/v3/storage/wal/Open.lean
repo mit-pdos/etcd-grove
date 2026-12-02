@@ -160,7 +160,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.Open.wp_proof (Mr : WalMarshal)
       iframe #
     imodintro
     iframe Hnc
-    icases Hod with (⟨%fd, %he2, Hf, Hfd⟩ | ⟨⟨%he2, %hf⟩, #He2⟩)
+    icases Hod with (⟨%fd, %he2, Hf, Hfd⟩ | ⟨⟨%he2, %hf⟩, #He2, -⟩)
     · -- success: the directory fd kept as `w.dirFile`
       subst he2
       try wp_auto

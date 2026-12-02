@@ -22,7 +22,7 @@ function (the lab judges whether each is true of Go).
 -/
 module
 
-public import Dsverify.Proof.rabia.examples.rabianet.TopLevelDefs
+public import KitLibsCheckTest.rabiakit.TopLevelDefs
 
 @[expose] public section
 
