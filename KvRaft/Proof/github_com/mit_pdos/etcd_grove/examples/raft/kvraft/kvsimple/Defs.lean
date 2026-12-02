@@ -11,7 +11,10 @@ kvraft's store and wire protocol, as kvcheck's are (`kvcheck/StoreDefs.lean`, `k
   without the checker's object);
 * `stepsOk sl chs`: a configuration's steps, the slice `sl` of read-only `*ConfChangeSingle`s
   holding `chs`;
-* `configOk c ls`: a `configuration` at one of the replicas, with at most three steps.
+* `configOk c ls`: a `configuration` at one of the replicas, with at most three steps;
+* `opAu_own`: the atomic update of an operation `f` at the key `k` from the store's value `x`, which
+  the checker owns (no other client proposes an operation): it answers `f x k` and hands back
+  `rkvVal γ (f x)`.
 -/
 module
 
@@ -64,6 +67,31 @@ def stepsOk (sl : GoSlice) (chs : List ConfChangeSingleM) : IProp GF :=
 def configOk (c : github_com.mit_pdos.etcd_grove.examples.raft.kvraft.kvsimple.configuration)
     (ls : List GoString) : IProp GF :=
   iprop(∃ chs : List ConfChangeSingleM, ⌜c.to' ∈ ls ∧ chs.length ≤ 3⌝ ∗ stepsOk c.steps' chs)
+
+open Iris.ProofMode in
+/-- The checker's atomic update of an operation, from its own `rkvVal` (see the file header). -/
+theorem opAu_own (γ : KdNames) (f : raft_kvreconf.KVMap → raft_kvreconf.KVMap) (k : List w8)
+    (x : raft_kvreconf.KVMap) :
+    rkvVal (GF := GF) γ x ⊢ opAu γ f k (fun r => iprop(⌜r = f x k⌝ ∗ rkvVal γ (f x))) := by
+  unfold opAu
+  refine (Iris.BI.and_intro Iris.BI.true_intro .rfl).trans (aupd_intro ?_)
+  iintro ⟨-, Hx⟩
+  unfold atomic_acc
+  iapply fupd_mask_intro Std.LawfulSet.empty_subset
+  iintro Hmask
+  iexists ⟨x, ⟨⟩⟩
+  isimp only [Std.Tele.app]
+  isplitl [Hx]
+  · iexact Hx
+  isplit
+  · iintro Hx
+    imod Hmask with -
+    imodintro
+    iexact Hx
+  · iintro %y Hx
+    imod Hmask with -
+    imodintro
+    iframe Hx
 
 end defs
 
