@@ -673,3 +673,22 @@ image is `¬ (i ≤ σ.commit ∧ σ.b ≤ i ∧ bootLen ≤ i)`; the three case
 | `σ.commit < i` (backend ahead of the WAL's commit) | restart branch; raft restarts at the WAL's commit, below `|A|` | `NodeStartSpecR`/`rnBootPre`'s `|A₀| ≤ σ.commit` dropped (raft's point is already `min |A₀| σ.commit` in `raftNode_of_RestartNode`; the premise itself stays); `replaySeed_facts`'s `l.length ≤ S.commit` (it reads terms up to `|A₀|`, possibly past `σ.last`); `rnRestartOk`'s `|a0| ≤ commit0` removed from `raftNode.start` (`rnRestartOk_a0_le`, `rnStopImage`/`wal.stopImage`'s commit bound) and from the apply thread (`rnRestartOk_winAbove` is false after a crash: a leader's snapshot in `(σ.last, i]` is installed), replaced by `applyAll`'s keep case (T4 round 4 item 1: `applySnapshot.specKeep` proved, `applyAll`'s keep tail not; `rnApSnap` must carry `rnReplayJob` for the payload). `notes/etcd-dist-d6.md` "T4 round 4" has the steps. Largest. |
 
 Order: `i < σ.b` first (an instance via a contract-case lemma), then `σ.commit < i` (T4 round 4), then `i < bootLen`.
+
+## CS-17 (2026-12-02, agent CS-17 of etcd-grove-03): (A) done; (B) not started (context stop)
+
+**START HERE.**
+- **(A) done** (packet §3 tie 6; build 20261202-214442-341758): `srvDiskImageAt … M ct` (vacancy row `∃ x,
+  nodeVacantA x ∗ ct x`, `ct` defaults to `fun _ => emp`); `rnBootPre … SV ct`, `rnBootKeep … ct` (`.restart` =
+  `token νk.tk ∗ ct νk.x`), `newRaftNode.spec` and `NodeStartSpecR` take `ct`; `NodeStartSpecR`'s post carries
+  `token γw.walK.tk ∗ ct γw.walK.x`; `NewServer.specRAt` takes `ct` and its post gains `(∃ x, ct x) ∗` (the four
+  return points of `wp_proofRG`: the vacancy's on the early error, `Hdct` after the node starts; the durability token
+  is still dropped there, `-` at `NewServerR.lean:632`); `specR_of_RAt` at `ct := emp`; `srvCrashImageAt_disk`
+  returns the tied image at `ct := nodeCrashTok γ.cl id`; `wp_proofC`'s proved case gets `specC`'s crash token from
+  `specRAt`'s post. `StopShutdown`'s graceful image frames `emp`.
+- **(B) not started.** Design (from reading, not tried): `bootOkR`/`wal.restartOk` are shared by the graceful
+  contract, so the crash rows (`walCrashTok (W := h.W)`, `(dd,jd) ∈ h.R`, root geometry, `osSpineDur jd [member, snap] J`)
+  must not be unconditional rows there (the graceful image has no `walCrashTok`): make them a parameter as in (A)
+  (`emp` for `bootstrapRestartContract`), or a separate conjunct of `bootstrapCrashContract`'s case-1 post beside
+  `bootOkR`, with `srvFilesCH`'s pre gaining the same rows at the area `a` (`srvCrashImageAt` row, produced by
+  `memberGen_crash`, which is in this tree: `crash/MemberCrash.lean`). The law's text changes (trust base; count
+  unchanged). Then `wp_proofRAt_keeps` as CS-15's recommendation.

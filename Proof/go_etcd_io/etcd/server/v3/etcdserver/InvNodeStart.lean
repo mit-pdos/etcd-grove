@@ -299,7 +299,7 @@ at `σ`, `cs` and `Applied = 0`, with the frame `Q`; the cluster, its receipts' 
 the durable state `S`, the configuration `m` at `a`). -/
 def rnBootPre (γr : SrvRaft) (bv : bootstrappedRaft) (cv : Config) (lok : GoInterfaceOk)
     (pv : List Peer) (ps : List w64) (ctxs : List (List w8)) (Q : GName → IProp GF)
-    (SV : SnapshotM → IProp GF) :
+    (SV : SnapshotM → IProp GF) (ct : CrashNames → IProp GF) :
     RNBoot → IProp GF
   | .fresh =>
     letI := srvStor (GF := GF) γr
@@ -319,7 +319,9 @@ def rnBootPre (γr : SrvRaft) (bv : bootstrappedRaft) (cv : Config) (lok : GoInt
           out ↦*□ (σ.ents.map EntryModel.ofM).foldl replayAddEntry [] ∗
             restartStorage γr.cl (memStorIface bv.storage') σ cs 0 Q SV -∗ Φ #out) -∗
         WP (App (Val (@! replayTermsFromStorage)) (Val #bv.storage')) {{ Φ }}) ∗
-      isCluster γr.cl srvClusterN ∗ readyFits γr.cl srvClusterN ∗ (∃ x, nodeVacantA γr.cl cv.ID' x) ∗
+      isCluster γr.cl srvClusterN ∗ readyFits γr.cl srvClusterN ∗
+      -- (CS-17, 2026-12-02, the packet's §3 tie) the vacancy with `ct` at its arm (`srvDiskImageAt`'s row)
+      (∃ x, nodeVacantA γr.cl cv.ID' x ∗ ct x) ∗
       raftState γr.cl cv.ID' S ∗ confAt γr.cl a m)
 
 /-- (restart S3 item 5, Q35 (a), r2db §4.3, 2026-11-11) **What the node's start gives of the boot
@@ -363,11 +365,12 @@ def rnBootWal (γr : SrvRaft) (id : w64) (h : WalH GF) : RNBoot → IProp GF
 /-- (CS-5, 2026-12-02) **What a first start keeps for the generation's crash**: at `fresh`, the crash-aware
 durability's crash token (`token νk.tk`, `rnDurK_alloc_fresh`'s) and raft's arm's crash token
 (`nodeCrashTok`, `nodeVacant_arm`'s at the arm `νk.x`); at a restart (CS-16, 2026-12-02) the durability's
-crash token (`rnRestartAllocK.law`'s); raft's arm's crash token not yet (the restart's vacancy, `rnBootPre`'s,
-comes armed without it: the graceful image `srvDiskImageAt` carries none). -/
-def rnBootKeep (γr : SrvRaft) (id : w64) (νk : WalNamesK GF) : RNBoot → IProp GF
+crash token (`rnRestartAllocK.law`'s) and (CS-17, 2026-12-02, the packet's §3 tie) the vacancy's `ct` at the
+arm `νk.x` (`rnBootPre`'s: `emp` after a graceful stop, raft's crash token after a crash). -/
+def rnBootKeep (γr : SrvRaft) (id : w64) (νk : WalNamesK GF) (ct : CrashNames → IProp GF) :
+    RNBoot → IProp GF
   | .fresh => iprop(token νk.tk ∗ nodeCrashTok γr.cl id νk.x)
-  | .restart .. => iprop(token νk.tk)
+  | .restart .. => iprop(token νk.tk ∗ ct νk.x)
 
 end defs
 

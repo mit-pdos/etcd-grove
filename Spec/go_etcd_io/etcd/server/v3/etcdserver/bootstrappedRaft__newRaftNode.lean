@@ -72,7 +72,9 @@ abbrev bootstrappedRaft.newRaftNode.spec : Prop :=
     (pre : List EntryModel) (h : WalH GF)
     (pv : List Peer) (ps : List w64) (ctxs : List (List w8)) (Q : GName → IProp GF)
     -- (restart S3 item 5, Q35 (a)) how the node boots
-    (bt : RNBoot),
+    (bt : RNBoot)
+    -- (CS-17, 2026-12-02, the packet's §3 tie) what a restart's vacancy carries at its arm (`rnBootPre`)
+    (ct : CrashNames → IProp GF),
   letI := srvStor (GF := GF) γr
   ∀ (SV : SnapshotM → IProp GF) [∀ sv, Persistent (SV sv)],
   (∀ sv, SV sv ⊢ snapshotValid γr.cl sv) →
@@ -101,7 +103,7 @@ abbrev bootstrappedRaft.newRaftNode.spec : Prop :=
       -- conjuncts) the configuration and the peers, the storage as `StartNode` boots it with the
       -- frame `Q`, this node's boot token, its id vacant and its durable state at `RaftState.init`;
       -- at a restart, `RestartNode`'s
-      "Hboot" ∷ rnBootPre γr bv cv lok pv ps ctxs Q SV bt ∗
+      "Hboot" ∷ rnBootPre γr bv cv lok pv ps ctxs Q SV ct bt ∗
       -- the contracts (`InvNodeStart.lean`; 2026-11-03: `rnTickerOk E` gone, `newRaftNode`'s
       -- proof calls the ticker's spec)
       -- (premises to axioms, 2026-11-24: `rnLoggerZapOk`, `rnTimeoutDetectorOk` gone, now `newRaftNode`'s callees' trust-boundary specs)
@@ -142,7 +144,7 @@ abbrev bootstrappedRaft.newRaftNode.spec : Prop :=
         rnDurInvK γr cv.ID' γw.walK h ∗ nodeArm n γr.cl γw.walK.x ∗ rnWalViewK γw.walK (bt.view γr, none) ∗
         token γw.wal.stop ∗ token γw.wal.app ∗ walCommitLb γw.wal (bt.view γr).l ∗
         -- (CS-5, 2026-12-02) at a first start, the durability's and raft's arm's crash tokens (`rnBootKeep`)
-        rnBootKeep γr cv.ID' γw.walK bt ∗
+        rnBootKeep γr cv.ID' γw.walK ct bt ∗
         -- (2026-10-30, the repair) the storage's frame (`InitialState` ran before the node's
         -- goroutine), at the storage's key (2026-11-01, durability stage II (l): the frame depends
         -- on the key, as `restartStorage`'s, so that the storage's invariant allocated at the key

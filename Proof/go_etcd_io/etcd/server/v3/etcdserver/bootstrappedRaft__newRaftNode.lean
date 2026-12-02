@@ -45,7 +45,7 @@ theorem bootstrappedRaft.newRaftNode.wp_proof
     -- restatement is pending, #50)
     (hRestartAlloc : rnRestartAllocK.law (GF := GF)) :
     bootstrappedRaft.newRaftNode.spec (GF := GF) (hG := hG) := by
-  intro E γr b ss wal cl sd dq bv cv lok γs pre hw pv ps ctxs Q bt
+  intro E γr b ss wal cl sd dq bv cv lok γs pre hw pv ps ctxs Q bt ct
   letI := srvStor (GF := GF) γr
   intro SV hPers hValid
   wp_start as Hpre
@@ -78,7 +78,7 @@ theorem bootstrappedRaft.newRaftNode.wp_proof
         rnDurInvK γr cv.ID' νk hw ∗ nodeArm nn γr.cl νk.x ∗ rnWalViewK νk (bt.view γr, none) ∗
         token νk.ν.stop ∗ token νk.ν.app ∗ walCommitLb νk.ν (bt.view γr).l ∗
         -- (CS-5) at a first start, the crash tokens
-        rnBootKeep γr cv.ID' νk bt)
+        rnBootKeep γr cv.ID' νk ct bt)
     at next with [n terms b configB peersB storageB Hc Hpeers Hboot Hwal] as ⟨%nn, %K, %view, terms, #Hseed, n, b, configB, storageB, peersB, Hpeers,
       #Hnode, Hrun, #Hpin, Hbpost, HQ, %νk, %Hνk, #Hdur, #Harm, Hwv, Hwst, Hwap, #Hwlb, Hkeep⟩
   · cases bt with
@@ -159,7 +159,7 @@ theorem bootstrappedRaft.newRaftNode.wp_proof
       iframe Harm Htk Hct
     | restart σ cs S a m A₀ =>
       iunfold rnBootPre at Hboot
-      icases Hboot with ⟨%Hpure, Hbs, #Hclu, #Hfits, ⟨%x, Hvac⟩, Hrst, #Hconf⟩
+      icases Hboot with ⟨%Hpure, Hbs, #Hclu, #Hfits, ⟨%x, Hvac, Hctx⟩, Hrst, #Hconf⟩
       obtain ⟨Hcfg, Hba, Hac, Hboot, Hcs, Hhold, Hnsm⟩ := Hpure
       have Hlen0 : decide (bv.peers'.len = W64 0) = true := by
         apply decide_eq_true
@@ -251,9 +251,10 @@ theorem bootstrappedRaft.newRaftNode.wp_proof
       iframe Hdur Hwv Hwst Hwap Hwlb
       isplitr
       · ipureintro; exact ⟨Hνk.2.2, Hνk.2.1⟩
-      rw [Hνk.1]
       simp only [rnBootKeep]
-      iframe Harm Htk
+      -- (CS-17) the vacancy's `ct` at the arm (`νk.x = x`)
+      rw [Hνk.1]
+      iframe Harm Htk Hctx
   (try wp_auto)
   -- `raftStatus = n.Status` under `raftStatusMu`
   iunfold rnRaftStatusOk at Hrs
@@ -315,7 +316,7 @@ theorem bootstrappedRaft.newRaftNode.wp_proof
   ihave Hwtok : token γw.wal.stop ∗ token γw.wal.app ∗ walCommitLb γw.wal (bt.view γr).l $$ [Hwst Hwap]
   · simp only [RNNames.wal]; rw [hwal]; iframe Hwst Hwap Hwlb
   icases Hwtok with ⟨Hwst', Hwap', #Hwlb'⟩
-  ihave Hkeep' : rnBootKeep γr cv.ID' γw.walK bt $$ [Hkeep]
+  ihave Hkeep' : rnBootKeep γr cv.ID' γw.walK ct bt $$ [Hkeep]
   · rw [hwal]; iexact Hkeep
   iframe Hseed Hnode Hst' Hrd1' Hrd2' Hbuilt Hb Hpeers HQ Hrun Hpin Hbpost Hdur' Harm' Hwv' Hwst' Hwap' Hwlb' Hkeep'
   -- the closure meets `isRNIDRemoved`

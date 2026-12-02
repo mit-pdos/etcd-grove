@@ -868,7 +868,9 @@ abbrev NodeStartSpecR : Prop :=
   ∀ (γr : SrvRaft) (E : RNEnv GF) (b ss wal cl : Loc) (sd : GoString) (dq : DFrac)
     (bv : bootstrappedRaft) (cv : Config) (lok : GoInterfaceOk) (γs : MemStorNames)
     (hw : WalH GF) (pv : List Peer) (ctxs : List (List w8)) (issued : GName)
-    (σ : StorContents) (cs : ConfStateM) (S : RaftState) (m : Membership) (A₀ : List EntryModel),
+    (σ : StorContents) (cs : ConfStateM) (S : RaftState) (m : Membership) (A₀ : List EntryModel)
+    -- (CS-17, 2026-12-02, the packet's §3 tie) what the vacancy carries at its arm (`rnBootPre`'s)
+    (ct : CrashNames → IProp GF),
     letI : MemStorReg GF := ⟨γr.reg⟩
     letI := srvStor (GF := GF) γr
     {{ "#Hpkg" ∷ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
@@ -899,7 +901,7 @@ abbrev NodeStartSpecR : Prop :=
         -- the configuration at the backend's index, the server's raft-log invariant, the backend's
         -- log committed, the records' snapshot certificate
         "#Hclu" ∷ isCluster γr.cl srvClusterN ∗ "#Hrf" ∷ readyFits γr.cl srvClusterN ∗
-        "Hvac" ∷ (∃ x, nodeVacantA γr.cl cv.ID' x) ∗ "HrS" ∷ raftState γr.cl cv.ID' S ∗
+        "Hvac" ∷ (∃ x, nodeVacantA γr.cl cv.ID' x ∗ ct x) ∗ "HrS" ∷ raftState γr.cl cv.ID' S ∗
         "#Hconf" ∷ confAt γr.cl A₀.length m ∗
         "#Hlinv" ∷ srvRaftLogInv ⟨γr, [], W64 0⟩ ∗ "#HA0" ∷ srvRLogLb ⟨γr, [], W64 0⟩ A₀ ∗
         "#Hcert" ∷ walSnapCert γr.cl σ ∗
@@ -952,7 +954,10 @@ abbrev NodeStartSpecR : Prop :=
           memSnapNone γs (walSnapCS σ cs) ∗
           rnStopClaim γw ∗
           -- (P5) the crash-aware durability and the stop's and the apply thread's WAL tokens
-          rnDurInvK γw.node γw.id γw.walK γw.wal.h ∗ token γw.wal.stop ∗ token γw.wal.app }}
+          rnDurInvK γw.node γw.id γw.walK γw.wal.h ∗ token γw.wal.stop ∗ token γw.wal.app ∗
+          -- (CS-16/CS-17, 2026-12-02) what the restart keeps for the generation's crash (`rnBootKeep` at a
+          -- restart): the durability's crash token and the vacancy's `ct` at the arm
+          token γw.walK.tk ∗ ct γw.walK.x }}
 
 end compose
 

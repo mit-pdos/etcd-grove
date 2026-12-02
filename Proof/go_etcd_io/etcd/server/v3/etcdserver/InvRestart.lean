@@ -296,11 +296,14 @@ thread's `srvSnapOwn` at the graceful stop's ghost applied index (route (C), 202
 so a restart's `srvBuiltRestartR` row at `ai₀ + |A| = i` follows); (S6a-2) `ssₒ`'s paths are `dd`'s
 (from `srvSnapRO`, `bootOk`'s `Hssp`), so that the restart reuses the invariant at its own
 snapshotter.) (wal-link, 2026-11-19, approved by the user via etcd-grove-03: the invariant over the
-directory `config.snapDirOf dd`, no snapshotter in it: `notes/snapdir-crossworld.md`.) -/
+directory `config.snapDirOf dd`, no snapshotter in it: `notes/snapdir-crossworld.md`.) (CS-17, 2026-12-02, the
+packet's §3 tie, decided by etcd-grove-03: the vacancy row carries `ct` at the vacancy's arm `x`: `emp` (the
+default) at a graceful stop, raft's crash token `nodeCrashTok γ.cl id` from a crash image,
+`srvCrashImageAt_disk`, so that the restart keeps it tied to the arm.) -/
 def srvDiskImageAt (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) (S : RaftState)
     (σ : StorContents) (i : w64) (A : List EntryModel) (D : backend.Data) (m : Membership)
-    (M : GMap Loc MemStorNamesRec) : IProp GF :=
-  iprop((∃ x, nodeVacantA γ.cl id x) ∗ raftState γ.cl id S ∗
+    (M : GMap Loc MemStorNamesRec) (ct : CrashNames → IProp GF := fun _ => iprop(emp)) : IProp GF :=
+  iprop((∃ x, nodeVacantA γ.cl id x ∗ ct x) ∗ raftState γ.cl id S ∗
     ⌜ρ.rd.raft.raft = γ ∧ ρ.rd.kv.c0 = W64 0⌝ ∗ srvRLogLb ρ.rd.raft A ∗
     ⌜uint.Z i = uint.Z ρ.rd.raft.ai0 + A.length ∧
       imageRestAt ρ.rd.kv γ.boot i (ρ.rd.raft.pre ++ A) D ∧

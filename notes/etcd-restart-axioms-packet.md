@@ -251,6 +251,18 @@ supports, are recorded here and proceed).**
    geometry and the spine at the WAL's instances); `srvKeepRowP_rowG` (`DataDir.lean`, over `srvKeepRowP_row` and
    `osSpineDur_inst`) gives `srvKeepRow` at the program's instances. `osSpineDur` moved to `OsSpineDur.lean` (below
    `WalApi`, which states it).
+6. **Tie 6, raft's crash token on the restart's vacancy** (CS-17, 2026-12-02, decided by etcd-grove-03 under
+   coordinator-E's standing rule; proposed by CS-16). `srvDiskImageAt … M ct` (`InvRestart.lean`): the vacancy row
+   `∃ x, nodeVacantA γ.cl id x` becomes `∃ x, nodeVacantA γ.cl id x ∗ ct x`, `ct : CrashNames → IProp GF` with default
+   `fun _ => emp` (so `specR`, `srvDiskImage` and the graceful stop's image read as before up to `∗ emp`). The same
+   row in `rnBootPre … SV ct (.restart …)` and `NodeStartSpecR` (a new `ct` binder); `rnBootKeep … ct (.restart …) =
+   token νk.tk ∗ ct νk.x`, and `NodeStartSpecR`'s post gains `token γw.walK.tk ∗ ct γw.walK.x`
+   (`raftNode_of_RestartNode`); `bootstrappedRaft.newRaftNode.spec` gains a `ct` binder. `NewServer.specRAt` takes
+   `ct` (its image `srvDiskImageAt … M ct`) and its post gains `(∃ x, ct x) ∗` in front of both arms (the restarted
+   node's `ct γrn.walK.x`, or, on an error before the node starts, the image's vacancy's); `specR_of_RAt` takes
+   `ct := emp` and drops it. `srvCrashImageAt_disk` returns the tied image at `ct := nodeCrashTok γ.cl id` (no
+   separate `∃ x, nodeCrashTok`), and `wp_proofC`'s graceful case takes `specC`'s crash token from `specRAt`'s post.
+   Internal specs and proved proofs only; no axiom, Link hypothesis or exported statement changes.
 
 ## 4. Recommendation
 

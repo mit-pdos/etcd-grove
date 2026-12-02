@@ -747,7 +747,10 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   ihave Hσc := wal.stopImage_intro _ S σ ai hσ.1 (by simp at h3; omega) hwrf
     $$ [Hσc Hdag]
   · iframe Hσc Hdag
-  iframe Hvac Hrst HA HM Hfc Hconf Hσc
+  iframe Hrst HA HM Hfc Hconf Hσc
+  -- (CS-17) the graceful image's vacancy carries `emp` (`srvDiskImageAt`'s default `ct`)
+  isplitl [Hvac]
+  · icases Hvac with ⟨%x, Hvac⟩; iexists x; iframe Hvac
   isplitr
   · ipureintro; exact ⟨rfl, hc0'⟩
   isplitr

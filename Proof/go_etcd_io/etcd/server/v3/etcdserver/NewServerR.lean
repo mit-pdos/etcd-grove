@@ -241,7 +241,7 @@ theorem NewServer.wp_proofRG
     (hBSC : bootstrappedServer.Close.spec (GF := GF) (hG := hG)) :
     NewServer.specRAt (GF := GF) (hG := hG) := by
   haveI := Hp.1
-  intro cfg U γ id ρ ρo E₀ N Φs γn dir m S σ i₀ A₀ D₀ mb₀ M HρRaft HrN Hrule Hnsm Hc0 Hch0 Hlog0 Hkcmp Hcbl
+  intro cfg U γ id ρ ρo E₀ N Φs γn dir m S σ i₀ A₀ D₀ mb₀ M ctk HρRaft HrN Hrule Hnsm Hc0 Hch0 Hlog0 Hkcmp Hcbl
     Hmrb Hmto Hcb Hcmp0 HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hdirs Hlbc Hbco Hfnc
     Hdwd Hbwb
   have Hslg : ∃ m' : lease.Mode, lease.runCfg (GF := GF) ρ.rd.kv.lm m' := ⟨m, lease.bootCfg_run Hlbc⟩
@@ -494,6 +494,9 @@ theorem NewServer.wp_proofRG
     wp_apply h0
     · iexact Hzlg
     iapply HΦ
+    -- (CS-17) the image's `ct`, from the vacancy (the node not started)
+    isplitl [Hvac]
+    · icases Hvac with ⟨%x, -, Hct⟩; iexists x; iexact Hct
     ileft
     iframe Htok
     ipureintro; exact ⟨rfl, Herr⟩
@@ -616,7 +619,7 @@ theorem NewServer.wp_proofRG
     iunfold srvClusterOk at Hco
     icases Hco with ⟨-, -, -, #H, -⟩
     iexact H
-  ihave Hvac : (∃ x, nodeVacantA γ.cl cv.ID' x) $$ [Hvac]
+  ihave Hvac : (∃ x, nodeVacantA γ.cl cv.ID' x ∗ ctk x) $$ [Hvac]
   · rw [Hrid]; iexact Hvac
   ihave HrS : raftState γ.cl cv.ID' S $$ [HrS]
   · rw [Hrid]; iexact HrS
@@ -626,10 +629,10 @@ theorem NewServer.wp_proofRG
   · rw [Hrcfg.peersNil]; iunfold peersCtx; iapply BigSepL2.bigSepL2_nil.2; itrivial
   wp_apply (hNS γ (srvErM false ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A) id (srvTrKey γn γk)
       (srvTrStopK γk)) bs.raft' bs.ss' bw.w' bc.cl' (config.snapDirOf cfg.DataDir') (DFrac.own 1) bv cv lok γs hw pv [] ρ.ids.issued
-      σ cs S mb A)
+      σ cs S mb A ctk)
     $$ [Hbv Hc Hrest Hpeers Hvac HrS Hwrec]
     as %r ⟨%γrn, %rvr, %Hrnames, #Hsws, Hrd1, Hrd2, Hr, Hrtm, #HstepI, Hloop, Happly, Hrunh, Hinst, Hbv, -, #Hminv,
-      Hmsmeta, Hmsnone, Hrsc, #Hdur, Hwstop, Hwapp⟩
+      Hmsmeta, Hmsnone, Hrsc, #Hdur, Hwstop, Hwapp, -, Hdct⟩
   · iframe Hbv Hc Hrest Hpeers Hvac HrS Hwrec
     iframe #
     ipureintro
@@ -958,6 +961,9 @@ theorem NewServer.wp_proofRG
     · iframe Hb Hsto Hbk HB HSC HoO1
       ipureintro; exact Hbe0
     iapply HΦ
+    -- (CS-17) the image's `ct`, at the restarted node's arm
+    isplitl [Hdct]
+    · iexists _; iexact Hdct
     ileft
     iframe Htok
     ipureintro; exact ⟨rfl, by simp⟩
@@ -1472,6 +1478,9 @@ theorem NewServer.wp_proofRG
     · iframe Hb Hsto Hbk HB HSC HoO1
       ipureintro; exact Hbe0
     iapply HΦ
+    -- (CS-17) the image's `ct`, at the restarted node's arm
+    isplitl [Hdct]
+    · iexists _; iexact Hdct
     ileft
     iframe Htok
     ipureintro; exact ⟨rfl, by simp⟩
@@ -2285,6 +2294,9 @@ theorem NewServer.wp_proofRG
   imodintro
   wp_auto
   iapply HΦ
+  -- (CS-17) the image's `ct`, at the restarted node's arm
+  isplitl [Hdct]
+  · iexists _; iexact Hdct
   iright
   isplitr
   · ipureintro; rfl
