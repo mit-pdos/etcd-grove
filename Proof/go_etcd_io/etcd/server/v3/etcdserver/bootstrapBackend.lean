@@ -223,7 +223,7 @@ theorem bootstrapBackend.wp_proof
   have hlim1 := hcfg.2.2.1
   obtain ⟨hbr, hciK, hhP, hWf, -, hlpP, halP, hauP, hauuP, haurP, hmbP, hmrP, hclP⟩ :=
     bootKB_P (Classical.ofNonempty) null gx (storage.openLimit cfg) hlim0 hlim1
-  ihave #HmS := hMS cl γ0 $$ Hinv
+  ihave #HmS := bootstrapBackend.metaSnap.rows hMS cl γ0 $$ Hinv
   have hm0 : metaIs (∅ : backend.Data) π0.m0 := ⟨rfl, rfl⟩
   have hr0 : metaRaftTermOf (∅ : backend.Data) = π0.rk0 := rfl
   ihave #Hpr0 : iprop(⌜π0.m0.1 = W64 0⌝ ∨ □ srvCIPair (GF := GF) cl π0.m0.1 π0.m0.2) $$ []

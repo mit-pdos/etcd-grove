@@ -435,7 +435,7 @@ theorem RegInv.apply {S : Sys C} (hI : RegInv S) (i : Nat) {p : RState C × List
 
 theorem regInv_step {S S' : Sys C} (hI : RegInv S) (hs : Step S S') : RegInv S' := by
   cases hs with
-  | propose i alive props _ _ => exact hI.apply i (hPropose_rp (S.rs i) alive props)
+  | propose i alive props _ _ _ => exact hI.apply i (hPropose_rp (S.rs i) alive props)
   | deliver fr to alive m rest _ _ =>
     have hI0 : RegInv ({ S with net := upd S.net fr (upd (S.net fr) to rest) } : Sys C) := hI
     refine hI0.apply to ?_

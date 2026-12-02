@@ -1342,6 +1342,33 @@ PROJECTS = [
         std_models=["net/rpc", "net/http"],
     ),
     Project(
+        name="gryff-star",
+        # gryff-star (notes/epaxos-optimized-quorum-plan.md §13-14, etcd-grove#76): gryff's fork with
+        # EPaxos*'s commit path and recovery (Ryabinin, Gotsman, Sutra, OPODIS'25) and D = (seq, deps,
+        # base), a copy of project gryff's tree with the G0 series on top, `examples/dsverify/gryff-star`
+        # (the same Go module path, `gryff`). Into the part `GryffStar/`, otherwise project gryff's
+        # configuration; its modules declare `Gryff/`'s names, so nothing outside the part imports it.
+        # No prophecy patch yet (G2.0 ports gryff's). The swap (§7.1, G2.6) retires project gryff.
+        repo=None,
+        rev=None,
+        local=os.path.join("examples", "dsverify", "gryff-star"),
+        root="GryffStar",
+        lean_roots=["gryff=GryffStar",
+                    "github.com/mit-pdos/etcd-grove/examples/lib/remote=Net",
+                    "github.com/mit-pdos/etcd-grove/examples/lib/scw=Net",
+                    "github.com/mit-pdos/etcd-grove=", "github.com/anishathalye/porcupine=",
+                    "net=Net", "os=", "syscall=", "io/fs=", "internal/poll=", "internal/syscall=",
+                    "bufio=", "net/url=", "path=", "crypto/tls=", "vendor=Net",
+                    "golang.org/x/net/http/httpguts=Net", "go/token=Net"],
+        packages=["./src/fastrpc", "./src/dlog", "./src/state", "./src/stats", "./src/clientproto",
+                  "./src/genericsmrproto", "./src/masterproto", "./src/epaxosproto",
+                  "./src/gryffproto", "./src/bitvec", "./src/bloomfilter", "./src/genericsmr",
+                  "./src/gryffcommon", "./src/gryff", "./src/masterlib", "./src/serverlib",
+                  "./examples/gryffnet"],
+        owned=["gryff"],
+        std_models=["net/rpc", "net/http"],
+    ),
+    Project(
         name="epaxos",
         # epaxos (notes/epaxos-plain-plan.md; etcd-grove#76): dsverify-lab's epaxos-e1nogs-1 fork of
         # imdea-software/swiftpaxos (fork commit 71d99d4), the packages the system runs, with our

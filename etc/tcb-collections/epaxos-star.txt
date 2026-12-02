@@ -1,0 +1,13 @@
+# epaxos-star (notes/epaxos-optimized-quorum-plan.md §10-11): the model of the EPaxos* recovery fork
+# (examples/dsverify/epaxos-star) in the part EpaxosStar/, and M2's invariant, Model/Results.lean:
+# `epaxosStar_model_safe` (Agreement and Visibility of every reachable system, for every `EpN` and every
+# command type with `LawfulEpCmd`) and `epaxosStar_inv` (all 19 conjuncts of `Inv`). Its `#print axioms`:
+# Lean's three only (no axiom or `sorry` of this repository: the baseline below is empty).
+#
+#   etc/tcb-report.py --collection etc/tcb-collections/epaxos-star.txt            what it rests on
+#   etc/tcb-report.py --collection etc/tcb-collections/epaxos-star.txt --check    against the lines below
+#   etc/tcb-report.py --collection etc/tcb-collections/epaxos-star.txt --check --update
+#
+# `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
+# `axiom X`/`sorry X`: the baseline: the axioms and `sorry`s the roots rest on.
+roots ^EpaxosStar/Proof/github_com/imdea_software/swiftpaxos_epaxos/Model/Results
