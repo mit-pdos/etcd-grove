@@ -56,6 +56,12 @@ theorem readVarint_suffix {bs r : List w8} {v : Nat} (h : readVarint bs = some (
   have : pre.length ≠ 0 := by simpa using hne
   omega
 
+/-- What `readVarint` leaves is the input after the varint's bytes. -/
+theorem readVarint_drop {bs r : List w8} {v : Nat} (h : readVarint bs = some (v, r)) :
+    r = bs.drop (bs.length - r.length) := by
+  obtain ⟨pre, rfl, -⟩ := readVarintK_suffix 0 bs v r h
+  simp
+
 theorem readTag_suffix {lim : Nat} {bs r : List w8} {n w : Nat}
     (h : readTag lim bs = some (n, w, r)) : r.length < bs.length := by
   unfold readTag at h
@@ -429,6 +435,35 @@ theorem readVarint_prefix : ∀ (i : Nat) (bs : List w8), i ≤ 9 →
         have := bs[i].isLt; omega
       rw [this, Nat.mul_add, ← Nat.mul_assoc, Nat.mul_comm (2 ^ (7 * i)) (bs[i].toNat % 128)]
       omega
+
+theorem varintAcc_succ (bs : List w8) (i : Nat) (hil : i < bs.length) :
+    varintAcc bs (i + 1) = varintAcc bs i + (bs[i]'hil).toNat % 128 * 2 ^ (7 * i) := by
+  simp [varintAcc, List.getD_eq_getElem?_getD, hil]
+
+/-- `readVarint` ends at byte `i` (no continuation bit; at the 10th byte, 0 or 1). -/
+theorem readVarint_stop (bs : List w8) (i : Nat) (hi : i ≤ 9)
+    (hc : ∀ j < i, ∃ h : j < bs.length, 128 ≤ (bs[j]'h).toNat) (hil : i < bs.length)
+    (hlt : (bs[i]'hil).toNat < 128) (h9 : i = 9 → (bs[i]'hil).toNat < 2) :
+    readVarint bs = some (varintAcc bs i + 2 ^ (7 * i) * (bs[i]'hil).toNat, bs.drop (i + 1)) := by
+  rw [readVarint_prefix i bs hi hc, List.drop_eq_getElem_cons hil, readVarintK]
+  by_cases e : i = 9
+  · have := h9 e
+    simp only [e, ite_true] at this ⊢
+    simp [this]
+  · simp [e, hlt]
+
+/-- `readVarint` fails at a 10th byte above 1. -/
+theorem readVarint_bad10 (bs : List w8) (hc : ∀ j < 9, ∃ h : j < bs.length, 128 ≤ (bs[j]'h).toNat)
+    (hil : 9 < bs.length) (hb : ¬ (bs[9]'hil).toNat < 2) : readVarint bs = none := by
+  rw [readVarint_prefix 9 bs (by omega) hc, List.drop_eq_getElem_cons hil, readVarintK]
+  simp [hb]
+
+/-- `readVarint` fails when the input ends before the varint does. -/
+theorem readVarint_short (bs : List w8) (i : Nat) (hi : i ≤ 9)
+    (hc : ∀ j < i, ∃ h : j < bs.length, 128 ≤ (bs[j]'h).toNat) (hl : bs.length ≤ i) :
+    readVarint bs = none := by
+  rw [readVarint_prefix i bs hi hc, List.drop_eq_nil_of_le hl]
+  rfl
 
 /-! ## Inverses -/
 
