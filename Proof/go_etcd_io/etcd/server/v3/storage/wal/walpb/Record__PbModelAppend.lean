@@ -39,6 +39,8 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.PbModelAppend.wp_proo
     go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.PbModelAppend.spec (GF := GF) (hG := hG) := by
   intro l c b bs cached
   wp_start as ⟨#Hro, Hb, Hcap⟩
+  ihave %Hwf := ownSlice_wf _ _ _ $$ Hb
+  ihave Hk := sliceKeep_refl (V := w8) b Hwf
   iunfold recRoC at Hro
   iunfold recPtsCC at Hro
   icases Hro with ⟨%pt, %pc, %ds, %Hl, #HT, #HTc, #HC, #HCc, #HD, #HDc, #Hhid⟩
@@ -57,8 +59,10 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.PbModelAppend.wp_proo
     | (ihave %Hpt := typedPointsto_not_null pt _ _ $$ HTc
        simp only [decide_eq_false Hpt, Bool.not_false]
        wp_auto
-       wp_apply (wp_AppendTag _ _ _ _ (by word) (by word)) $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap⟩
-       wp_apply wp_AppendVarint $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap⟩)
+       wp_apply (wp_AppendTag _ _ _ _ (by word) (by word)) $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap, Hk1⟩
+       ihave Hk := sliceKeep_trans b _ b1 Hwf.1 $$ [$Hk $Hk1]
+       wp_apply wp_AppendVarint $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, Hk1⟩
+       ihave Hk := sliceKeep_trans b _ b2 Hwf.1 $$ [$Hk $Hk1])
   -- `Crc`
   all_goals cases crc
   all_goals (iunfold recCell at HCc; simp only)
@@ -67,8 +71,10 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.PbModelAppend.wp_proo
     | (ihave %Hpc := typedPointsto_not_null pc _ _ $$ HCc
        simp only [decide_eq_false Hpc, Bool.not_false]
        wp_auto
-       wp_apply (wp_AppendTag _ _ _ _ (by word) (by word)) $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap⟩
-       wp_apply wp_AppendVarint $$ [$Hb $Hcap] as %b4 ⟨Hb, Hcap⟩)
+       wp_apply (wp_AppendTag _ _ _ _ (by word) (by word)) $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, Hk1⟩
+       ihave Hk := sliceKeep_trans b _ b3 Hwf.1 $$ [$Hk $Hk1]
+       wp_apply wp_AppendVarint $$ [$Hb $Hcap] as %b4 ⟨Hb, Hcap, Hk1⟩
+       ihave Hk := sliceKeep_trans b _ b4 Hwf.1 $$ [$Hk $Hk1])
   -- `Data`
   all_goals cases data
   all_goals (iunfold recBytes at HDc; simp only)
@@ -77,11 +83,14 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.PbModelAppend.wp_proo
     | (icases HDc with ⟨%Hds, #Hd⟩
        simp only [decide_eq_false Hds, Bool.not_false]
        wp_auto
-       wp_apply (wp_AppendTag _ _ _ _ (by word) (by word)) $$ [$Hb $Hcap] as %b5 ⟨Hb, Hcap⟩
-       wp_apply wp_AppendBytes $$ [$Hb $Hcap $Hd] as %b6 ⟨Hb, Hcap, -⟩)
+       wp_apply (wp_AppendTag _ _ _ _ (by word) (by word)) $$ [$Hb $Hcap] as %b5 ⟨Hb, Hcap, Hk1⟩
+       ihave Hk := sliceKeep_trans b _ b5 Hwf.1 $$ [$Hk $Hk1]
+       wp_apply wp_AppendBytes $$ [$Hb $Hcap $Hd] as %b6 ⟨Hb, Hcap, -, Hk1⟩
+       ihave Hk := sliceKeep_trans b _ b6 Hwf.1 $$ [$Hk $Hk1])
   -- the unknown fields, then the result
   all_goals
-    wp_apply wp_slice_append $$ [$Hb $Hcap $HUs] as %b7 ⟨Hb, Hcap, -⟩
+    wp_apply wp_slice_append_keep $$ [$Hb $Hcap $HUs] as %b7 ⟨Hb, Hcap, -, Hk1⟩
+    ihave Hk := sliceKeep_trans b _ b7 Hwf.1 $$ [$Hk $Hk1]
     iapply HΦ
     simp only [recEnc, optVarintField, optBytesField, Option.map, Wire.tag, Wire.FVal.payload,
       models_lab.pbcodec.zext32, List.append_assoc, List.nil_append]

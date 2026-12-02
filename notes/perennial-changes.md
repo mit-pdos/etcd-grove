@@ -17,6 +17,20 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
+### `append` keeps its input's array: in place, or given back (2026-12-02, #37 S3c2)
+
+- **Limitation.** `wp_slice_append`'s post gives the result and its capacity only; `wp_slice_append_undo`
+  gives the input back only in exchange for the result. Neither says that the result is `sl[0:N]` (in
+  place) or that `sl`'s array and capacity are untouched and owned again (reallocated): what a caller
+  keeping a reusable buffer across an append chain needs (`proto.MarshalAppendCachedRecord`'s in-place
+  clause, for the WAL encoder's 1 MiB buffer).
+- **Workaround.** `Net/Proof/models_lab/pbcodec/SliceKeep.lean`: `sliceKeep V b b'` (`b' = b[0:N]`, or
+  `b ↦* ys ∗ ownSliceCap b`), `sliceKeep_trans` (chains), `sliceKeep_ptr` (same pointer and capacity),
+  and `wp_slice_append_keep`, a copy of `wp_slice_append_undo`'s proof with that post.
+- **Proposed change.** Add `sliceKeep` and `wp_slice_append_keep` (with `_trans`, `_ptr`) to
+  `Perennial/Golang/Theory/Slice.lean`, beside `wp_slice_append_undo`; drop the local copy.
+- **Status.** Local; not yet proposed.
+
 ### `make` with capacity 0 returns a non-nil slice, which `wp_slice_make3` does not say (2026-12-02, #37 S3c)
 
 - **Limitation.** `wp_slice_make3`'s post is `sl ↦* replicate len 0 ∗ ownSliceCap sl ∗ ⌜sl.cap = cap⌝`;
