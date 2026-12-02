@@ -730,7 +730,8 @@ committed log `l₀` the restored view `⟨S, σ.hs, none, l₀⟩` is within (`
 `S`, the invariant at the view (nothing pending), its tokens and the handed log's lower bound, as
 `rnDurK_alloc.law` at a first start. (P5-RESTART, option (B), 2026-11-26) Only the restart read's own
 certificate: the invariant's certificates start from it (`walHistCertsK` at the restarted history's
-length), not from the restarted history's snapshot records. -/
+length), not from the restarted history's snapshot records. (CS-16, 2026-12-02) The crash token `token νk.tk`
+returned, as at a first start (`rnBootKeep`). -/
 abbrev rnRestartAllocK.law : Prop :=
   ∀ (γn : SrvRaft) (id : w64) (x : CrashNames) (sd : w64 → IProp GF) (h : WalH GF) (σ : StorContents)
     (S : RaftState) (l₀ : List LogEntry),
@@ -739,7 +740,9 @@ abbrev rnRestartAllocK.law : Prop :=
       raftState γn.cl id S ={⊤}=∗
       ∃ νk : WalNamesK GF, ⌜νk.x = x ∧ νk.sd = sd ∧ νk.ν.h = h⌝ ∗ rnDurInvK γn id νk h ∗
         rnWalViewK νk (⟨S, σ.hs, none, l₀⟩, none) ∗
-        token νk.ν.stop ∗ token νk.ν.app ∗ walCommitLb νk.ν l₀
+        token νk.ν.stop ∗ token νk.ν.app ∗ walCommitLb νk.ν l₀ ∗
+        -- (CS-16, 2026-12-02) the durability's crash token, kept for the generation's crash
+        token νk.tk
 
 /-- **The crash** (the deliverable for T7, `notes/etcd-dist-d6.md` §10): after the crash of the
 generation (`crashed`), with the invariant's crash token and raft's crash token of the arm `νk.x`,

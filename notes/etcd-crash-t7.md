@@ -640,3 +640,36 @@ crashed area returns the area's names; the roots are the data directory's as at 
 `bootOkR`/`wal.restartOk` after 94365971 lands, then (a), (b), and `wp_proofRAt_keeps` (post: `srvBuiltRC .off …
 rnWalTokLK` ∗ `srvKeepRowP` ∗ `srvKeepGeo`, as `wp_proofGAtA_keeps`; `specArmC` then via `srvKeepRowP_rowG`). (a) and
 (b) can go first without the decision. Step (2) (`wp_proofC`'s `sorry`) not surveyed (context).
+
+## CS-16 (2026-12-02, agent CS-16 of etcd-grove-03): item (1) done; item (2) stopped (design step false in Lean); survey of `wp_proofC`
+
+**START HERE.**
+- **(1) done** (no statement outside the server's internals): `rnRestartAllocK.law`'s post gains `token νk.tk`
+  (`InvWalCrash.lean`), its proof keeps it (`InvWalCrashSteps.lean`, was the last `-`), `rnBootKeep .restart =
+  token νk.tk` (`InvNodeStart.lean`), `bootstrappedRaft.newRaftNode`'s proof frames it. `NodeStartSpecR`'s post
+  does not carry it yet (`raftNode_of_RestartNode` drops `Hkeep` with `-`): adding it is a stronger post whose
+  callers (`NewServerR.lean`) must thread it up to `wp_proofRAt_keeps`; not done (no consumer yet).
+- **(2) stopped**: tying `x` in `rnBootPre .restart` (`∃ x, nodeVacantA x ∗ nodeCrashTok x`) is false for the
+  graceful restart: `NodeStartSpecR`'s `Hvac` comes from `NewServerR`'s image `srvDiskImageAt` (`∃ x,
+  nodeVacantA γ.cl id x`, no crash token; part of `NewServer.specR`'s statement, `Spec/.../NewServerR.lean:111`),
+  and the graceful stop leaves the crash token in the stopped generation's keep, not in the image
+  (`raftNode.stop`'s post: `∃ x, nodeVacantA`). The crash path loses the tie in `srvCrashImageAt_disk`, which
+  arms the crash image's `nodeVacant` (`nodeVacant_arm`: tied) and then splits it into `srvDiskImageAt`'s
+  `∃ x, nodeVacantA x` and a separate `∃ x, nodeCrashTok x`.
+  **Proposal** (needs the coordinator: it changes `specR`'s/`specRAt`'s statement): one parameter `ct :
+  CrashNames → IProp GF` on the vacancy row: `srvDiskImageAt`'s `∃ x, nodeVacantA x ∗ ct x`, `rnBootPre .restart`
+  and `NodeStartSpecR` the same, `rnBootKeep .restart = token νk.tk ∗ ct νk.x` (newRaftNode already has `νk.x = x`
+  from `rnRestartAllocK.law`). The graceful caller takes `ct := fun _ => emp`; `srvCrashImageAt_disk` returns the
+  tied form at `ct := nodeCrashTok γ.cl id`. Alternative: the graceful stop's image keeps the crash token too
+  (moves it out of the keep row; larger).
+
+**Survey of `NewServer.wp_proofC`'s `sorry`** (`NewServerCrash.lean:90`; no proof written). The non-graceful
+image is `¬ (i ≤ σ.commit ∧ σ.b ≤ i ∧ bootLen ≤ i)`; the three cases overlap, and each needs the others' tools:
+
+| case | what bootstrap does | what the proof needs |
+|---|---|---|
+| `i < σ.b` (received-snapshot window) | `bootstrapCrashContract`'s 2nd case: `.snap.db` recovery, post at `(σ, j = σ.b, Ds)` | (a) `snapRowB2`'s 2nd disjunct turned into a graceful image at `j = σ.b`: `srvRLogLb` of `A'` (`|A'| = σ.b - ai0`, from `walSnapCert`'s committed snapshot), `imageRestAt`/`mvccImage` for `Ds`, `confAt` at `j` (`srv_confAt_simple`), `srvCIPair` at `j`; (b) `bootstrapAtR_of_crash_snap`, the contract's 2nd case as `bootstrapAtR` at `(σ.b, A', Ds)` (twin of `bootstrapAtR_of_crash`); (c) `bootLen ≤ σ.b` when `σ.b > i` (a snapshot record is at an applied index ≥ bootLen: a fact to add to `wal.crashImageR`/`walSnapCert`, or this case also lands in the one below). Then `hRAt` applies as in the proved case. Smallest of the three. |
+| `i < bootLen` (backend inside the bootstrap batch) | restart branch; the contract asks only `bootLen ≤ σ.commit` | `specRAt`'s restart invariant at a backend whose membership is a prefix of the boot membership: the restart construction (`srvBuiltRestartR`, `imageRestAt ρ.rd.kv γ.boot i …`) assumes the bootstrap batch applied; the apply thread then re-applies the batch's conf changes above `i` (`applyConfChange` adding members not yet in the backend). Needs `specRAt`/`wp_proofRG` generalized (drop `bootLen ≤ i`), not an instance. Large. |
+| `σ.commit < i` (backend ahead of the WAL's commit) | restart branch; raft restarts at the WAL's commit, below `|A|` | `NodeStartSpecR`/`rnBootPre`'s `|A₀| ≤ σ.commit` dropped (raft's point is already `min |A₀| σ.commit` in `raftNode_of_RestartNode`; the premise itself stays); `replaySeed_facts`'s `l.length ≤ S.commit` (it reads terms up to `|A₀|`, possibly past `σ.last`); `rnRestartOk`'s `|a0| ≤ commit0` removed from `raftNode.start` (`rnRestartOk_a0_le`, `rnStopImage`/`wal.stopImage`'s commit bound) and from the apply thread (`rnRestartOk_winAbove` is false after a crash: a leader's snapshot in `(σ.last, i]` is installed), replaced by `applyAll`'s keep case (T4 round 4 item 1: `applySnapshot.specKeep` proved, `applyAll`'s keep tail not; `rnApSnap` must carry `rnReplayJob` for the payload). `notes/etcd-dist-d6.md` "T4 round 4" has the steps. Largest. |
+
+Order: `i < σ.b` first (an instance via a contract-case lemma), then `σ.commit < i` (T4 round 4), then `i < bootLen`.

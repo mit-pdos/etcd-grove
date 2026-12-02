@@ -227,7 +227,7 @@ theorem bootstrappedRaft.newRaftNode.wp_proof
       icases Hwal with ⟨Hwr, %Hvw, #Hwc, #Hwl0⟩
       icases rnRestartWal_snapDurTriv γr.cl _ hw σ $$ Hwr with ⟨Hwr, #Hwd⟩
       imod hRestartAlloc γr cv.ID' x (fun _ => iprop(True)) hw σ S' _ Hvw $$ Hwr Hwc Hwd Hwl0 Hrst
-        with ⟨%νk, %Hνk, #Hdur, Hwv, Hwst, Hwap, #Hwlb⟩
+        with ⟨%νk, %Hνk, #Hdur, Hwv, Hwst, Hwap, #Hwlb, Htk⟩
       imodintro
       (try wp_auto)
       isplitr
@@ -253,7 +253,7 @@ theorem bootstrappedRaft.newRaftNode.wp_proof
       · ipureintro; exact ⟨Hνk.2.2, Hνk.2.1⟩
       rw [Hνk.1]
       simp only [rnBootKeep]
-      iframe Harm
+      iframe Harm Htk
   (try wp_auto)
   -- `raftStatus = n.Status` under `raftStatusMu`
   iunfold rnRaftStatusOk at Hrs
