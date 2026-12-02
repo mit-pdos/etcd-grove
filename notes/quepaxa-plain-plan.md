@@ -1109,6 +1109,12 @@ old route; (2) the switch, one commit:
 - `NonVacuityLinked.lean` deleted (only go-redis's `InitHyp` is left, never instantiated);
   `etc/iris-premise-baseline.txt` loses the `GrpcHyp` line; collection `dsv-quepaxa.txt`'s header updated,
   **its baseline not** (below).
+- Gates the switch moved (commit 3): `model-param` (rule 7 now sees the six registrations: the models and
+  their `Sat` theorems drop the unused `[HasExt Net.netExt]`, the axioms keep their section and text;
+  `pb*T_wireLen_ok` for the three requests; `MIN_REGS` 50): ok. `etc/api/grpc.txt`: the `GrpcSpecs`
+  instance is built in `Replica/Results.lean` (`grpcSpecs_linked`, a linking file), not in
+  `TopLevelRobustness`: ok. Collection `grpc.txt` gains `grpc.ClientConn.exitIdleMode.wp_proof`: ok.
+  Tier ok. `goose`, `exit-check` fail on quepaxanet's `cmd/` as before.
 - **Found (stopped on): the proved `Dial` rests on a `sorry`.** Full `lake build` green, tier ok, but
   `etc/tcb-report.py --check` reports, besides what the plan expects (axioms 3-8
   `pb*T_reqReg`/`pb*T_repReg`, `grpc.ClientConn.exitIdleMode.wp_proof`; in the collection also
