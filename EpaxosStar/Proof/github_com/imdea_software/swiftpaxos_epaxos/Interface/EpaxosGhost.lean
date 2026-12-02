@@ -13,14 +13,15 @@ reachable), from which `CInv S` follows by M2's theorem (`epInv_cinv`: `cInv_rea
 messages are the model's through `absMsg` (`epaxos/GhostDefs.lean`), stream by stream (`netOk`).
 
 **The steps** (the laws the handlers' proofs use, each a `CStep` of the authoritative system):
-`ep_beTheLeader`, `ep_sendUpd`, `ep_sendLost`, `ep_recover`, the executor's `ep_execSCC`, `ep_execCmd`,
+`ep_beTheLeader`, `ep_sendUpd`, `ep_sendLost`, `ep_sendDrop`, `ep_recover`, `ep_deliver` (any handed
+message of a stream: the bag network, plan §12.11), `ep_lose`, the executor's `ep_execSCC`, `ep_execCmd`,
 `ep_instDone`, `ep_execBump`; `handlePropose`'s (`ep_propose`, `ep_clientPropose`) are in
-`Interface/EpaxosRep.lean` (they name the framework's `opTok`). `ep_deliver` and the `lose` of a
-handed message wait for M1's bag network (plan §12.11).
+`Interface/EpaxosRep.lean` (they name the framework's `opTok`).
 -/
 module
 
 public import EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.GhostExec
+public import EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.GhostDeliver
 
 @[expose] public section
 
@@ -271,6 +272,44 @@ theorem ep_recover (σ : RS) (x : InstId) (n : Int) (hE : ↑protoN ⊆ E) (hi :
       repFrag γ i (hRecover σ (fun _ => true) x).1 ∗ outsOk γ i (hRecover σ (fun _ => true) x).2 := by
   rw [epInv_unseal, repIdle_eq, outsOk_eq]; unfold epInvDef repFrag crtLb
   exact ep_recoverB γ protoN E i σ x n hE hi hq hn
+
+/-- `SendMsg` drops the head of the outbox (as `ep_sendLost`) and the code-level system loses it at
+once (`CStep.hand`, then `CStep.lose`): nothing of it is left in the streams. -/
+theorem ep_sendDrop (to : Nat) (m : model.Msg WCmd) (rest : List (model.Msg WCmd))
+    (hE : ↑protoN ⊆ E) (hne : i ≠ to) :
+    ⊢ inv protoN (epInv (GF := GF) γ) -∗ outboxFrag γ i to (m :: rest) ={E}=∗ outboxFrag γ i to rest := by
+  rw [epInv_unseal]; unfold epInvDef outboxFrag
+  exact ep_sendDropB γ protoN E i to m rest hE hne
+
+/-- **The run loop's receipt of a peer message** (`CStep.deliver`, every peer alive: (c′)): replica `i`,
+idle, takes the wire message `w` at position `k` of the stream from `fr` (its `msgSent` fact and delivery
+token, consumed), the model's `m` (`absMsg w = some m`). The stream is a bag (plan §12.11): `m` is any
+handed message of it, the one the position's tag names. Also returns what the step knows of the
+pre-state (`deliverPre`; M2's theorem gives its `CInv`). -/
+theorem ep_deliver (σ : RS) (fr k : Nat) (w : wmsg.Msg) (m : model.Msg WCmd) (hE : ↑protoN ⊆ E)
+    (hi : i < nR) (hfr : fr < nR) (hne : fr ≠ i) (hw : absMsg w = some m) :
+    ⊢ inv protoN (epInv (GF := GF) γ) -∗ repFrag γ i σ -∗ repIdle γ i -∗ msgSent γ fr i k w -∗
+      delivTok γ i fr k -∗ £ 1 ={E}=∗
+      ⌜deliverPre fr i m σ⌝ ∗ repFrag γ i (hMsg σ (fun _ => true) m).1 ∗
+        outsOk γ i (hMsg σ (fun _ => true) m).2 := by
+  rw [epInv_unseal, repIdle_eq, outsOk_eq]; unfold epInvDef repFrag
+  exact ep_deliverB γ protoN E i σ fr k w m hE hi hfr hne hw
+
+/-- A wire message with a delivery token is a protocol message (`absMsg w = some m`): the beacons take no
+position of the protocol list, and their receipt is no step. -/
+theorem ep_deliver_abs (fr k : Nat) (w : wmsg.Msg) (hE : ↑protoN ⊆ E) (hi : i < nR) (hfr : fr < nR)
+    (hne : fr ≠ i) :
+    ⊢ inv protoN (epInv (GF := GF) γ) -∗ msgSent γ fr i k w -∗ delivTok γ i fr k ={E}=∗
+      delivTok γ i fr k ∗ ⌜∃ m, absMsg w = some m⌝ := by
+  rw [epInv_unseal]; unfold epInvDef
+  exact ep_deliver_absB γ protoN E i fr k w hE hi hfr hne
+
+/-- A written message whose delivery token replica `i` gives up is lost (`CStep.lose`). -/
+theorem ep_lose (fr k : Nat) (w : wmsg.Msg) (hE : ↑protoN ⊆ E) (hi : i < nR) (hfr : fr < nR)
+    (hne : fr ≠ i) :
+    ⊢ inv protoN (epInv (GF := GF) γ) -∗ msgSent γ fr i k w -∗ delivTok γ i fr k ={E}=∗ True := by
+  rw [epInv_unseal]; unfold epInvDef
+  exact ep_loseB γ protoN E i fr k w hE hi hfr hne
 
 /-- The executor starts component `C` (Tarjan popped it; `sort.Sort`): `CStep.execSCC`. -/
 theorem ep_execSCC (σ : RS) (log : List InstId) (eut : List Int) (C : List InstId)
