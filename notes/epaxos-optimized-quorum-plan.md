@@ -2007,3 +2007,39 @@ beyond the two base mutants (13.1).
   EPaxos*'s with D opaque, and (B) is §9.2's induction over the values a ballot accepts.
 - Liveness under thrifty sending with a crashed peer (13.1, h131's `Alive`): a genericsmr change, if the
   deployment ever runs thrifty.
+
+### 13.6 Independent review of G0 (helper h137, who did not write it; 2026-12-02)
+
+**Verdict: SOUND WITH CAVEATS.** No safety bug in the handlers; the gate missed many unsafe mutants,
+now caught by 15 scenario tests (`src/gryff/star_review_test.go`, test-only; the real code passes them).
+- Read Figs. 3 and 5 first and compared every handler line by line before §13: the concordance matches
+  §13.3 row for row. Departure 3 (a Validate after a higher ballot's Commit) is sound by the Paxos
+  argument; a Commit not setting `abal` is safe. Both obligations of §9.6 are met; §9.2's count needs the
+  initial leader outside R, which l. 56 guarantees; every stored initial attribute equals the original
+  PreAccept's. Quorums: e = 0, 1, 1, 1 and fast quorums 2, 2, 3, 4 at N = 2..5; only N = 3 is an
+  optimized configuration, N = 2, 4, 5 run the paper's baseline protocol.
+- **The deployed configurations never exercise most of Fig. 5:** with l. 56 and e ≤ 1, R plus the
+  initial leader is a full quorum, so (by argument) validation never changes a decision at N = 2..5; the
+  l. 65 disjuncts and l. 70 are unreachable and l. 74's threshold does not matter to safety; waits end at
+  l. 72 or l. 76. So the explorer cannot catch l. 60-75 mutants; the new scenarios set e = 2 at N = 5 by
+  hand. G1/G2 should know this.
+- **Mutation:** 44 mutants against the default tests and `TestGExplore` (N = 2-5, four cells, 1000 runs).
+  Escapes, now each caught by a new scenario: l. 74 (`>=`, abort on any Waiting, removed, the
+  coordinator's own Waiting not counted); l. 65 (Lemma 11 disjunct removed, `|R| ≤ |Q| - e + 1`, abort
+  whenever the coordinator is outside Q, committed disjunct removed); validation skipped; Validate not
+  registering the payload; l. 86's uncommitted case removed; l. 70, 72, 76 removed and l. 76's
+  initial-coordinator case removed; R ignoring seq or deps; the fast rule ignoring seq; pre-accepting
+  after joining a recovery ballot (at the deployed N = 5, e = 1). Equivalent by argument: four. Not
+  closed: l. 86 reading `dep`/`cmd` instead of `initDep`/`initCmd` (no counterexample found; the proof
+  must use the initial attributes, as the paper does).
+- **Explorer variations on the real code:** non-FIFO links 0 failures; 5% duplicated messages break
+  agreement, dependencies and the base (replies are counted per message, §13's departure 7: TCP excludes
+  duplicates, so G1 takes "one reply per sender" from the stream model, as M1 did); permanent crashes are
+  the gate's crash-stop mode (durable storage is off: the deployment never restarts a replica).
+- **Pre-existing defects (not G0's; G0 makes the first more frequent through l. 56's no-ops):**
+  (1) a request whose instance is decided as a no-op is never executed or answered: its proposals go
+  back on `ProposeChan`, which no loop reads, and ride only as later commands of the next batch, of which
+  the executor runs only the first command and answers only the first client (liveness only); (2)
+  `handleCommitShort` would be unsafe if used (it marks a copy committed but keeps its old command and
+  base); it is sent only when `Exec` is false, which the deployment never sets, so the proof's
+  configuration fixes `Exec` true. Both to be recorded (nonissues) before G1.
