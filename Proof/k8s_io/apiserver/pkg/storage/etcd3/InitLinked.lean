@@ -194,8 +194,9 @@ theorem wp_initialize'_lb [HasExt reflectExt] (get_is_pkg_init : GoString → IP
   try wp_auto
   haveI : google_golang_org.grpc.grpclog.LoggerV2.ty ≤u google_golang_org.grpc.grpclog.internal.LoggerV2.underlying := ⟨(go.underlying_unfold (t := google_golang_org.grpc.grpclog.LoggerV2.ty)).trans (go.underlying_unfold (t := google_golang_org.grpc.grpclog.internal.LoggerV2.ty))⟩
   try wp_auto
-  wp_apply (EtcdGrove.grpclog.SetLoggerV2.wp_proof _
-      (k8s_io.apiserver.pkg.storage.etcd3.klogWrapper_ne_componentData _))
+  wp_apply (EtcdGrove.grpclog.SetLoggerV2.wp_proof (hG := hG) _ _ _
+      (k8s_io.apiserver.pkg.storage.etcd3.klogWrapper_ne_componentData _)) $$ [Hown] as Hown
+  · iframe Hown; try iexact Hd29
   try wp_auto
   -- the translated init.«2»
   wp_func_call

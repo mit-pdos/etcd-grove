@@ -464,7 +464,7 @@ theorem wf_google_golang_org_grpc_credentials_insecure {G : GoString → IProp G
 
 theorem wf_google_golang_org_grpc_metadata {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.google_golang_org.grpc.metadata G :=
-  And.intro h.e_google_golang_org_grpc_metadata ⟨wf_context h, wf_strings h, wf_google_golang_org_grpc_internal h, True.intro⟩
+  And.intro h.e_google_golang_org_grpc_metadata ⟨wf_context h, wf_fmt h, wf_strings h, wf_google_golang_org_grpc_internal h, True.intro⟩
 
 theorem wf_google_golang_org_grpc_stats {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.google_golang_org.grpc.stats G :=
@@ -488,7 +488,7 @@ theorem wf_google_golang_org_grpc_internal_metadata {G : GoString → IProp GF} 
 
 theorem wf_google_golang_org_grpc_peer {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.google_golang_org.grpc.peer G :=
-  And.intro h.e_google_golang_org_grpc_peer ⟨wf_net h, wf_google_golang_org_grpc_credentials h, True.intro⟩
+  And.intro h.e_google_golang_org_grpc_peer ⟨wf_fmt h, wf_net h, wf_strings h, wf_google_golang_org_grpc_credentials h, True.intro⟩
 
 theorem wf_google_golang_org_grpc_internal_grpcsync {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.google_golang_org.grpc.internal.grpcsync G :=
@@ -900,7 +900,7 @@ theorem wfO_google_golang_org_grpc_credentials_insecure {G : GoString → IProp 
 theorem wfO_google_golang_org_grpc_metadata {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.google_golang_org.grpc.metadata (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.google_golang_org.grpc.metadata ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_google_golang_org_grpc_metadata) ⟨wfO_context h S hS, wfO_strings h S hS, wfO_google_golang_org_grpc_internal h S hS, True.intro⟩
+    h.e_google_golang_org_grpc_metadata) ⟨wfO_context h S hS, wfO_fmt h S hS, wfO_strings h S hS, wfO_google_golang_org_grpc_internal h S hS, True.intro⟩
 
 theorem wfO_google_golang_org_grpc_stats {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.google_golang_org.grpc.stats (gOff S G) :=
@@ -930,7 +930,7 @@ theorem wfO_google_golang_org_grpc_internal_metadata {G : GoString → IProp GF}
 theorem wfO_google_golang_org_grpc_peer {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.google_golang_org.grpc.peer (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.google_golang_org.grpc.peer ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_google_golang_org_grpc_peer) ⟨wfO_net h S hS, wfO_google_golang_org_grpc_credentials h S hS, True.intro⟩
+    h.e_google_golang_org_grpc_peer) ⟨wfO_fmt h S hS, wfO_net h S hS, wfO_strings h S hS, wfO_google_golang_org_grpc_credentials h S hS, True.intro⟩
 
 theorem wfO_google_golang_org_grpc_internal_grpcsync {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.google_golang_org.grpc.internal.grpcsync (gOff S G) :=

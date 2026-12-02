@@ -2099,8 +2099,8 @@ the compactor registry, at the registry's name (`CompactorRegistry`, a variable 
 importing this one). Its initializer allocates its variables, initializes its imports, runs
 the translated initializers (`errTooMany`, an `errors.New` error; `typeToMessage`, a map literal;
 `defaultWatcherMaxLimit`, kept read-only in the fact) and its translated `init` functions: `compact.go`'s makes
-`endpointsMap` (then the registry's mutex is made, with the map empty), `logger.go`'s sets grpc's logger (`grpclog.SetLoggerV2`, names-only: the
-trust-boundary axiom `grpclog.SetLoggerV2.wp_proof`), `watcher.go`'s stores in
+`endpointsMap` (then the registry's mutex is made, with the map empty), `logger.go`'s sets grpc's logger (`grpclog.SetLoggerV2`, translated
+since #81 D6, 2026-12-02: its proof, through the package state), `watcher.go`'s stores in
 `fatalOnDecodeError` whether `KUBE_PANIC_WATCH_DECODE_ERROR` parses as true (`os.Getenv` and
 `strconv.ParseBool`: the trust-boundary axiom `os.Getenv.wp_proof`, and `strconv.ParseBool.wp_proof`, proved
 over Perennial's translation since 2026-11-20).''',
@@ -2160,8 +2160,11 @@ over Perennial's translation since 2026-11-20).''',
                      '⟨(go.underlying_unfold (t := google_golang_org.grpc.grpclog.LoggerV2.ty)).trans '
                      '(go.underlying_unfold (t := google_golang_org.grpc.grpclog.internal.LoggerV2.ty))⟩',
                      'try wp_auto',
-                     'wp_apply (EtcdGrove.grpclog.SetLoggerV2.wp_proof _',
-                     '    (k8s_io.apiserver.pkg.storage.etcd3.klogWrapper_ne_componentData _))',
+                     # (#81 D6, 2026-12-02) proved over its body: it stores in grpclog/internal's
+                     # hook cells, through the package state (`ownInitLb`)
+                     'wp_apply (EtcdGrove.grpclog.SetLoggerV2.wp_proof (hG := hG) _ _ _',
+                     '    (k8s_io.apiserver.pkg.storage.etcd3.klogWrapper_ne_componentData _)) $$ [Hown] as Hown',
+                     '· iframe Hown; try iexact {Hd:google_golang_org.grpc.grpclog}',
                      'try wp_auto'],
         'init.«2»': ['wp_apply EtcdGrove.os.Getenv.wp_proof as %_ -', 'try wp_auto',
                      'wp_apply EtcdGrove.strconv.ParseBool.wp_proof as %_ %_ -', 'try wp_auto',
@@ -5044,10 +5047,20 @@ prove-metav1, 2026-11-27, until then `initFuncsOk`), which appends `RegisterConv
                         '· iframe', '  isplitl [] <;> iassumption', 'try wp_auto']})
 # (prove-k8s3, 2026-11-21) grpclog's `internal`, imported (types only) so that grpclog's `LoggerV2`
 # is its interface: its variables' initializers, translated.
-SPECIAL['google_golang_org.grpc.grpclog.internal'] = dict(doc='''Its fact is `True`. Its initializer initializes its imports, allocates its variables and runs
-their translated initializers (prove-k8s3, 2026-11-21): `severityName`, a slice literal, and the
-function values `sprintf`, `sprint`, `sprintln` (`fmt`'s) and `exit` (`os.Exit`).''',
+# (#81 D6, 2026-12-02) its fact: the logger variables `LoggerV2Impl` and `DepthLoggerV2Impl` as hook cells
+# (`grpclogInternalInit`, `cache/v3/Base.lean`), which `grpclog.SetLoggerV2` stores in
+_GLI_BASE = '_root_.Perennial.go_etcd_io.etcd.cache.v3.google_golang_org.grpc.grpclog.internal'
+SPECIAL['google_golang_org.grpc.grpclog.internal'] = dict(doc='''Its fact (`grpclogInternalInit`, `cache/v3/Base.lean`; #81 D6, 2026-12-02, until then `True`): the
+logger variables `LoggerV2Impl` and `DepthLoggerV2Impl` (no initializers: each holds `nil`) as write-only
+hook cells (`hookCell`), which `grpclog.SetLoggerV2`, called by package initializers, stores in. Its
+initializer initializes its imports, allocates its variables and runs their translated initializers
+(prove-k8s3, 2026-11-21): `severityName`, a slice literal, and the function values `sprintf`, `sprint`,
+`sprintln` (`fmt`'s) and `exit` (`os.Exit`).''',
     alloc_types=_ALLOC_ANY,
+    imports=['Proof.runtime.InitInv'],
+    finish=_hook_alloc_steps('GoInterface', ['LoggerV2Impl', 'DepthLoggerV2Impl']) + FIN_PRE[:6] + [
+        'try imodintro', f'unfold {_GLI_BASE}.grpclogInternalInit {_GLI_BASE}.loggerCells',
+        f'simp only [{_GI_BASE}.hookCells]', 'iframe #', 'try (imodintro; itrivial)'],
     before={'severityName': ['try wp_auto',
                 'wp_apply (wp_slice_literal (l := [go!"INFO", go!"WARNING", go!"ERROR", go!"FATAL"])); '
                 'isplitr; (· ipureintro; rfl); iintro %sn -',

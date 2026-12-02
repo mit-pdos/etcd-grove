@@ -289,15 +289,18 @@ section client
 variable [peer_sem : google_golang_org.grpc.peer.Assumptions]
 
 /-- **The `*peer.Peer` `p`, owned, holding the zero peer or one grpc wrote** (what a `grpc.Peer(p)`
-call option's attempt leaves there). -/
+call option's attempt leaves there), and `fmt` initialized (#81 D7, 2026-12-02: `Peer.String` calls
+`fmt.Fprintf` on every path, the zero peer's too). -/
 def grpcPeerBuf (p : Loc) : IProp GF :=
-  iprop(∃ pv : google_golang_org.grpc.peer.Peer, p ↦ pv ∗
+  iprop(isPkgInit (PROP := IProp GF) pkg_id.fmt ∗ ∃ pv : google_golang_org.grpc.peer.Peer, p ↦ pv ∗
     ⌜pv = zero_val google_golang_org.grpc.peer.Peer ∨ grpcWrotePeer pv⌝)
 
 theorem grpcPeerBuf_zero (p : Loc) :
-    p ↦ zero_val google_golang_org.grpc.peer.Peer ⊢ grpcPeerBuf (GF := GF) p := by
-  iintro Hp
+    isPkgInit (PROP := IProp GF) pkg_id.fmt ∗ p ↦ zero_val google_golang_org.grpc.peer.Peer ⊢
+      grpcPeerBuf (GF := GF) p := by
+  iintro ⟨#Hfmt, Hp⟩
   unfold grpcPeerBuf
+  iframe Hfmt
   iexists _
   iframe
   ipureintro; left; rfl

@@ -13166,3 +13166,8 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   `grpcPeerBuf` from `grpc.Peer`'s option and the attempt, which can carry the fact. No top-level
   statement changes.
 - **Decision.** Upamanyu via coordinator-E, #81 7353359872 (D7).
+- **Implemented** (helper lv, branch `grpc-leaves/2026-12-02`): `grpcPeerBuf` holds `isPkgInit fmt`;
+  `grpcWrotePeer pv` is defined as `HasExt netExt` ∧ each address `nil` or a `*net.TCPAddr` ∧ the auth info
+  `nil` or `insecure`'s `info{CommonAuthInfo{1}}`. Two additions to the text above, for the axiom review:
+  `nil` addresses (a weaker claim), and `HasExt netExt` (the net model's `TCPAddr.String` is an operation
+  of the net extension; carried in the definition so that no linked theorem gains the instance).
