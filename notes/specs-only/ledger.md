@@ -8,6 +8,28 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-01: `grpc.Dial`'s credentials premise admitted nil credentials; `NewClient` widened for `DialContext` (quepaxa-dial, helper h61)
+
+- **Spec.** `Spec/google_golang_org/grpc/Dial.lean` (`grpc.Dial.spec`, until now the axiom of
+  `notes/quepaxa-plain-plan.md` §9, axiom 9), `Spec/google_golang_org/grpc/NewClient.lean` (the axiom
+  `grpc.NewClient.wp_proof`), `Spec/google_golang_org/grpc/WithInsecure.lean`,
+  `Spec/google_golang_org/grpc/credentials/insecure/NewCredentials.lean`. (SpecPlan's `grpc/NewClient.lean`
+  is the plan's own, over opaque predicates; unchanged.)
+- **Defect.** `Dial.spec` promised `err = nil` given `GrpcDialOpt.transportCreds ∈ ds`, which
+  `WithTransportCredentials(nil)` meets, and with which grpc's `NewClient` returns
+  `errNoTransportSecurity` (`validateTransportCredentials`): the axiom was false for that dial. And
+  `NewClient.spec` let every dial fail, so `Dial`'s `err = nil` could not be proved from it.
+- **Evidence.** Proving `DialContext` over `NewClient`'s axiom (option (b), #76 7328575219).
+- **Change.** A descriptor `.insecure` (`WithInsecure`'s, whose closure sets grpc's insecure credentials,
+  `insecureCredsIs`; `NewCredentials`' post says so); `Dial.spec`'s premise `dialInsecure ds` (the last
+  credentials option is `WithInsecure`) and `∀ s, .defaultScheme s ∉ ds` in place of `.transportCreds ∈
+  ds`; `NewClient.spec`: the target form `dialDefaultPassthrough`, the error branch only when not
+  `dialNoErr ds target`, the success's facts released through the token `grpcConnFresh` (which
+  `exitIdleMode` takes), and `dopts.block ↦□ false`. `dialOptsKeep` keeps `TransportCredentials` and
+  `defaultScheme`. Review notes: `notes/axiom-review/grpc-dial-b.md`.
+- **Decision.** Upamanyu's option (b) (#76, 7328575219, 7330246892); the premise change is this proof's
+  finding, for the lead's review (nothing linked `Dial` yet).
+
 ## 2026-12-01: `CrashOkTV` without the log check (#66 T3, helper tv)
 
 - **Spec.** `Proof/go_etcd_io/raft/v3/NodeApiVocab.lean` (`NodeDriverState.CrashOkTV`, the premise of the node API's

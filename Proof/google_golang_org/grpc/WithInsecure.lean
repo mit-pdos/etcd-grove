@@ -49,11 +49,11 @@ theorem grpc.WithInsecure.wp_proof
   imodintro
   iintro %p %dopt %Ψ Hp HΨ
   wp_auto
-  wp_apply wp_NewCredentials $$ [$Hins] as %ic -
+  wp_apply wp_NewCredentials $$ [$Hins] as %ic %Hic
   try wp_auto
   iapply HΨ $$ Hp
   ipureintro
-  simp [dialOptsKeep, dialOptSets]
+  simp [dialOptsKeep, dialOptSets, Hic]
 
 end proof
 

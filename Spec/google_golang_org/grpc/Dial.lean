@@ -1,6 +1,8 @@
 /-
-`grpc.Dial(target, opts...)` (grpc's `clientconn.go`, names only; deprecated in grpc-go, supported
-throughout 1.x: QuePaxa's `setupgRPC` dials its recorders with it). Lean-first (no Rocq counterpart).
+`grpc.Dial(target, opts...)` (grpc's `clientconn.go`, translated with its body since 2026-12-01,
+quepaxa-dial: `grpc.Dial` per option (b), `notes/quepaxa-plain-plan.md` §8; until then names only, and
+this spec an axiom; deprecated in grpc-go, supported throughout 1.x: QuePaxa's `setupgRPC` dials its
+recorders with it). Lean-first (no Rocq counterpart).
 -/
 module
 
@@ -23,8 +25,11 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
 /-- **`grpc.Dial(target, opts...)`, non-blocking, to a target grpc resolves to itself**: dial options
-doing `ds` (`dialOptsAt`) that set transport credentials, no resolver (`WithResolvers` would be looked
-up first) and no per-RPC credentials, and a target of `passthroughByteOk` bytes whose first byte is a
+doing `ds` (`dialOptsAt`) with grpc's insecure transport credentials (`dialInsecure`: the last option
+setting them is `WithInsecure()`; until 2026-12-01 `.transportCreds ∈ ds`, which `WithTransportCredentials(nil)`
+met, and with which grpc returns `errNoTransportSecurity`), no resolver (`WithResolvers` would be looked
+up first), no default scheme of their own (only the unexported `withDefaultScheme` sets one) and no
+per-RPC credentials, and a target of `passthroughByteOk` bytes whose first byte is a
 digit (`url.Parse` finds no scheme in it, so `Dial`'s default scheme applies: grpc dials
 `passthrough:///target`, whose resolver reports the one address `target`). Returns no error and a
 connection that reaches the server at `target` with the unary interceptor chain the options set
@@ -34,8 +39,8 @@ connection that reaches the server at `target` with the unary interceptor chain 
 abbrev grpc.Dial.spec : Prop :=
   ∀ (target : GoString) (sl : GoSlice) (ds : List GrpcDialOpt) (Ok : IProp GF → Prop),
   {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc ∗ dialOptsAt sl ds ∗
-      ⌜(∀ rbs, GrpcDialOpt.resolvers rbs ∉ ds) ∧ GrpcDialOpt.transportCreds ∈ ds ∧
-        credsOfDial ds = [] ∧ (∀ b ∈ target, passthroughByteOk b) ∧
+      ⌜(∀ rbs, GrpcDialOpt.resolvers rbs ∉ ds) ∧ (∀ s, GrpcDialOpt.defaultScheme s ∉ ds) ∧
+        dialInsecure ds ∧ credsOfDial ds = [] ∧ (∀ b ∈ target, passthroughByteOk b) ∧
         ∃ (b : w8) (rest : GoString), target = b :: rest ∧ 48 ≤ b.toNat ∧ b.toNat ≤ 57⌝ }}
     (App (App (Val (@! google_golang_org.grpc.Dial)) (Val #target)) (Val #sl))
   {{ (conn : Loc) (err : GoInterface), RET (PairV #conn #err);

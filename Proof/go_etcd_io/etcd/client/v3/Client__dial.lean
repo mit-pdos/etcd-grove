@@ -207,8 +207,10 @@ theorem Client.dial.wp_proof
       iapply BigSepL.bigSepL_nil.2; itrivial
     iapply HΦ
     iframe Hlt
-    icases Hres with (⟨%Herr, #Hconn, #Hcc, #Hco⟩ | %Herr)
-    · ileft
+    icases Hres with (⟨%Herr, Hfr, Hrel, -⟩ | %Herr)
+    · ispecialize Hrel $$ Hfr
+      icases Hrel with ⟨#Hconn, #Hcc, #Hco⟩
+      ileft
       isplitr
       · ipureintro; exact Herr
       have Hics : unaryIcsOf (kaOpts cfg ++ [GrpcDialOpt.resolvers [rb]] ++
@@ -230,7 +232,7 @@ theorem Client.dial.wp_proof
       · iapply connTokOk_none conn _ P
         iexact Hcc
     · iright
-      ipureintro; exact Herr
+      ipureintro; exact Herr.1
   · have Hdok : dialOk (kaOpts cfg ++ [GrpcDialOpt.resolvers [rb]] ++
         [.transportCreds, .streamInterceptor si, .unaryInterceptor ic] ++
         [GrpcDialOpt.perRPCCreds pc] ++ List.replicate n .noProxy) rb :=
@@ -251,8 +253,10 @@ theorem Client.dial.wp_proof
       iexact Hpc
     iapply HΦ
     iframe Hlt
-    icases Hres with (⟨%Herr, #Hconn, #Hcc, #Hco⟩ | %Herr)
-    · ileft
+    icases Hres with (⟨%Herr, Hfr, Hrel, -⟩ | %Herr)
+    · ispecialize Hrel $$ Hfr
+      icases Hrel with ⟨#Hconn, #Hcc, #Hco⟩
+      ileft
       isplitr
       · ipureintro; exact Herr
       have Hics : unaryIcsOf (kaOpts cfg ++ [GrpcDialOpt.resolvers [rb]] ++
@@ -274,7 +278,7 @@ theorem Client.dial.wp_proof
       · iapply connTokOk_one conn pc P
         iexact Hcc
     · iright
-      ipureintro; exact Herr
+      ipureintro; exact Herr.1
 
 end proof
 

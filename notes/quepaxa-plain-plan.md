@@ -634,6 +634,18 @@ gone, `exitIdleMode` new, `NewClient` widened (two facts more in its post, one m
 the coordinator's threshold (more than a few days, or wide breakage), (b) is small: proceed unless
 Upamanyu says otherwise.
 
+**Done (helper h61, 2026-12-01, branch `quepaxa-dial/2026-12-01`).** As estimated, with two findings.
+`Dial`, `DialContext`, `withDefaultScheme`, `WithLocalDNSResolution` translated and proved; axiom 9 gone;
+`grpc.ClientConn.exitIdleMode.wp_proof` new; `NewClient` widened (`dialDefaultPassthrough`; no error on
+`dialNoErr`; `dopts.block ↦□ false`). (1) `exitIdleMode` cannot claim `nil` on any connection with
+`Close`'s axiom unchanged (a `Close` first makes it `errConnClosing`), so `NewClient`'s facts are released
+by giving up an exclusive token `grpcConnFresh` that `exitIdleMode` takes (one `ispecialize` at each of
+the 3 call sites). (2) Axiom 9's premise `.transportCreds ∈ ds` admitted `WithTransportCredentials(nil)`
+(`errNoTransportSecurity`): `WithInsecure`'s descriptor is now `.insecure` (`insecureCredsIs`,
+`NewCredentials`' post) and `Dial.spec` takes `dialInsecure ds` and no `.defaultScheme` in `ds`
+(ledger 2026-12-01). Evidence: `models/grpc/model_exitidle_test.go`, `raxospb/dial_test.go`
+(`TestDialExitIdle`). Review notes: `notes/axiom-review/grpc-dial-b.md` (independent review pending).
+
 Steps 1–4 are independent of each other (any order, in parallel). Q8 and Q9 can be decided any time
 before step 6; Q1 before step 5's size work.
 
@@ -650,7 +662,7 @@ there or is new; "PLAN #" is PLAN §1's numbering.
 | 2 | `Perennial.raxos.msg.pbClientBatchC_reg` | `pbModelOf … ClientBatch.ty = some pbClientBatchC` (`pbSnapC_reg` pattern, `PbSnapshot.lean:308`) | same | same |
 | 3–5 | `Perennial.raxos.msg.pb{ProposerMessage,DecideRequest,Decisions}T_reqReg` | `grpcReqModelOf` registrations (`PerTypeStringValue.lean:299`'s pattern) | `QuePaxa/Proof/raxos/replica/src/PerTypeConsensus.lean` | step 1's Go test (`wireLen` against `proto.Size`) |
 | 6–8 | `Perennial.raxos.msg.pb{RecorderResponse,DecideResponse,Empty}T_repReg` | `grpcRepModelOf` registrations | same | same |
-| 9 | `Perennial.EtcdGrove.grpc.Dial.wp_proof` | `Dial(target, opts)` with a transport-credentials option, no resolvers, a passthrough target: nil error and `grpcConn` (PLAN §1c's draft). Not provable now: `NewClient` is itself an axiom with no points-to of `cc` | `Spec/` and `Proof/google_golang_org/grpc/Dial.lean` | Go test against grpc-go v1.84 and `models/grpc` |
+| 9 | ~~`Perennial.EtcdGrove.grpc.Dial.wp_proof`~~ (retired 2026-12-01 by option (b): a theorem over `NewClient` widened and the new `Perennial.EtcdGrove.grpc.ClientConn.exitIdleMode.wp_proof`, §8) | `Dial(target, opts)` with a transport-credentials option, no resolvers, a passthrough target: nil error and `grpcConn` (PLAN §1c's draft). Not provable now: `NewClient` is itself an axiom with no points-to of `cc` | `Spec/` and `Proof/google_golang_org/grpc/Dial.lean` | Go test against grpc-go v1.84 and `models/grpc` |
 | 11 | `Perennial.EtcdGrove.syncMapHtm_tp` | Perennial's `sorry` `HashTrieMap_typed_pointsto` at `any, any` | `Proof/sync/MapDefs.lean` | the witness (`MapWitness.lean`) |
 | 12 | `Perennial.EtcdGrove.syncMapHtm_ivt` | Perennial's `sorry` `HashTrieMap_into_val_typed` | same | same |
 | 13 | `Perennial.EtcdGrove.syncMapOwn_timeless` | `Timeless (syncMapOwn m M)` | same | `own := True` |
