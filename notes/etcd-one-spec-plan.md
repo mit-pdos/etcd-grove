@@ -196,7 +196,13 @@ Spec-tier and defs-tier drafts of steps 1 (scratch check) and 2; no existing spe
 - **Canonical dist `Serve`:** `Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/ServeDistCanonical.lean`:
   `etcd_dist.Serve_dist.specCanon` = `Serve_dist.spec` with binder `γl`, premise `(Γ.auth = true ∨ Γ.kv.lm ≠ .none →
   γl = Γ.ls mid)`, `Γ.kv.lm γl` in both `memberUp(On)L`, and `(Γ.auth = true → grpcRepliesFit)`; Conditions L and C in
-  the docstring. **Proved:** `Serve_dist.specCanon_inst : specCanon → Serve_dist.spec` (at `γl := Γ.ls mid`).
+  the docstring. **Proved:** `Serve_dist.specCanon_inst : specCanon → Serve_dist.spec` (at `γl := Γ.ls mid`, `K := false`).
+  **Changed 2026-12-02 (P4-9, decided by etcd-grove-03):** a binder `K : Bool` (the run's keep mode), the auth-off row
+  `etcdstart.memberUpLK K … Γ.kv.lm γl` instead of `memberUpL`: after a keep-mode `Start` (a crash boot, `K = true`)
+  the stop right is at `srvStopReqK true` (`srvStopReq ∗ token w`), which no lemma turns into `memberUpL`'s
+  (`srvStopRight` sealed; P4-8's finding). `memberUpLK`, `memberUpLK_false`, `memberUpLK_req` and the converse
+  `memberUpL_K` are in `MemberLessor.lean` beside `memberUpL`. A definition asserted by no axiom (P4's hypothesis
+  only), so no trust change; the axiom `Serve_dist.spec` stays on `memberUpL` (= `memberUpLK false`).
 - **Dist `NewServer` (fresh arm only):** `Spec/.../examples/etcd/dist/NewServerDistCanonical.lean`:
   `NewServer.specArmF_dist on cmp` = `specG_distK`'s text with `"%Haufit" ∷ ⌜on = true → authRecordsFit⌝`. Not done:
   its crash arm (`specC_dist` with the keep row), the `DataDir` dispatch, and `specArmF_dist → specG_dist` (the same

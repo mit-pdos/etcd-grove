@@ -803,3 +803,20 @@ the three open items (WAL area tie, the image's split, the stop token in the slo
   (2)-(4) as briefed, the generic run's `Serve` step at `K` (by `Serve_dist.spec` + `memberUpLK_false` at false, by
   `specCanon` at true).
 - Nothing else changed; sorries unchanged (3: P4, A, `clusterStartDCC`); TCB unchanged (no axiom/opaque/sorry touched).
+
+## P4-9 (2026-12-02, agent P4-9 of etcd-grove-03): item (1) done; stopped at the context limit
+
+**START HERE.**
+- **Done (the decision):** `Serve_dist.specCanon` takes a binder `K : Bool` and its auth-off row is
+  `etcdstart.memberUpLK K … Γ.kv.lm γl`. `memberUpLK`, `memberUpLK_false`, `memberUpLK_req` moved from
+  `dist/server/MemberBuiltK.lean` to `dist/MemberLessor.lean` (namespace `etcdstart`, beside `memberUpL`), plus the
+  converse `memberUpL_K : memberUpL ⊢ memberUpLK false`. `Serve_dist.specCanon_inst` re-proved at `K := false` (by
+  `memberUpL_K`). Recorded in `notes/etcd-one-spec-plan.md` (the packet describes no `specCanon` row). The axiom
+  `Serve_dist.spec` is unchanged.
+- **Next, item (2), prepared but not applied:** `/shared/tmp/p4/p49-wip.patch` (the full file:
+  `/shared/tmp/p4/MainLogger.new`) moves `MainLogger.wp_proof`'s auth-off run onto the K lemmas at `K = false`
+  (`memberBuiltL_K`, `memberBuiltLK_split false`, `wp_Start_builtLK false`, `memberUpLK_req false`, `Serve_dist.spec`
+  through `memberUpLK_false`; imports `MemberBuiltK`). Not checked yet. Then lift l. ~380-466 into
+  `MainLogger.specC` (generic `K`, with the `NewServer` step a hypothesis that reaches `memberBuiltLK K`), and
+  `MainLogger.spec` its instance at `K = false`; then P4's body at `K = true` (`hServe` at `K = true`).
+- Sorries unchanged (3: P4, A, `clusterStartDCC`); no axiom, opaque or sorry touched.

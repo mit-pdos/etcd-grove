@@ -6,7 +6,8 @@ to the view's `Γ.ls mid` only where an axiom can read it, `Γ.auth = true ∨ �
 the spec's docstring with its dependencies, AR-6's S1), and the k8s line's guard `Γ.auth = true → grpcRepliesFit`
 (KC-9, `k8s-crash-scope/2026-12-01`'s `ServeDist.lean`; AR-5's caveat, extended by AR-6's S2). **Condition C** (in
 the docstring too) stays. **A definition only: no axiom asserts it; `Serve_dist.wp_proof` and its text are unchanged.** Today's
-`Serve_dist.spec` is the instance `γl := Γ.ls mid` (`Serve_dist.specCanon_inst`, proved below); `Serve_distR.spec` is
+`Serve_dist.spec` is the instance `γl := Γ.ls mid`, `K := false` (`Serve_dist.specCanon_inst`, proved below); the auth-off row
+takes the member at a keep mode `K` (`etcdstart.memberUpLK K`, P4-9: a crash boot's `Start` runs at `K = true`); `Serve_distR.spec` is
 the instance at auth off and `.none` (not restated here).
 -/
 module
@@ -56,7 +57,10 @@ abbrev Serve_dist.specCanon : Prop :=
     [π : NetProtoGS] (s : Loc) (a : GoString) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
     (mid : w64) (Γ : DistView)
     -- (option (3), AR-2) the member's lessor name, free; tied to the view's where an axiom reads it (Condition L)
-    (γl : GName),
+    (γl : GName)
+    -- (P4-9, decided by etcd-grove-03 2026-12-02) the run's keep mode: the auth-off member's stop right is at
+    -- `Start`'s request `srvStopReqK K` (`etcdstart.memberUpLK`); a crash boot starts at `K = true`
+    (K : Bool),
   (Γ.auth = true ∨ Γ.kv.lm ≠ .none → γl = Γ.ls mid) →
   -- with auth on, distinct auth names per member (the lease review's form; redundant given the tie below;
   -- guarded, re-review C's N2)
@@ -86,7 +90,7 @@ abbrev Serve_dist.specCanon : Prop :=
         kvCongr ρ.rd.kv Γ.kv ∧ (Γ.auth = false ∨ ρ.rd.kv.hist = Γ.kv.hist)⌝ ∗
       -- the member's auth names `Γ.au mid` (auth on), its lessor `Γ.ls mid`, its lease mode `Γ.kv.lm`
       (if Γ.auth then etcdstart.memberUpOnL s ρ E₀ lg γn mid (Γ.au mid) Γ.kv.lm γl
-        else etcdstart.memberUpL s ρ E₀ lg γn mid Γ.kv.lm γl) ∗
+        else etcdstart.memberUpLK K s ρ E₀ lg γn mid Γ.kv.lm γl) ∗
       etcdAddrAt (Gg := hG.goose_globalGS) a Γ mid }}
     (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Serve)) (Val #s))
       (Val #a))
@@ -102,19 +106,25 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-/-- **Today's `Serve_dist.spec` is the canonical one at `γl := Γ.ls mid`** (the gate holds by `rfl`; the
-unconditional `grpcRepliesFit` gives the guarded one). -/
+/-- **Today's `Serve_dist.spec` is the canonical one at `γl := Γ.ls mid` and `K := false`** (the gate holds by `rfl`;
+the unconditional `grpcRepliesFit` gives the guarded one; `memberUpL` is `memberUpLK false`, `etcdstart.memberUpL_K`). -/
 theorem Serve_dist.specCanon_inst (h : Serve_dist.specCanon (GF := GF) (hG := hG)) :
     Serve_dist.spec (GF := GF) (hG := hG) := by
   intro _ _ π s a ρ E₀ lg γn mid Γ Hau
   wp_start_folded as Hpre
   icases Hpre with ⟨Hz, %Hp, Hm, Ha⟩
-  iapply (h s a ρ E₀ lg γn mid Γ (Γ.ls mid) (fun _ => rfl) Hau) $$ [Hz Hm Ha]
+  iapply (h s a ρ E₀ lg γn mid Γ (Γ.ls mid) false (fun _ => rfl) Hau) $$ [Hz Hm Ha]
   · isplitr; · iassumption
-    iframe Hz Hm Ha
-    ipureintro
-    obtain ⟨h1, h2, h3, h4, h5, h6⟩ := Hp
-    exact ⟨h1, h2, fun _ => h3, h4, h5, h6⟩
+    iframe Hz Ha
+    isplitr
+    · ipureintro
+      obtain ⟨h1, h2, h3, h4, h5, h6⟩ := Hp
+      exact ⟨h1, h2, fun _ => h3, h4, h5, h6⟩
+    cases Γ.auth
+    · simp only [Bool.false_eq_true, ↓reduceIte]
+      iapply etcdstart.memberUpL_K $$ Hm
+    · simp only [↓reduceIte]
+      iexact Hm
   iintro !> %err -
   iapply HΦ
   ipureintro; trivial

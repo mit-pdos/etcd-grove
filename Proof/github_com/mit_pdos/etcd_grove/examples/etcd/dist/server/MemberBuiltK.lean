@@ -9,10 +9,11 @@ member's rows at a mode `K`, with the built server already in `Start`'s form:
 
 * `memberBuiltLK K …`: `memberBuiltL`'s rows, the built row `∃ Er at₀ c₀ x₀, isServerBuiltC .off … (rnWalTokLM K …)`
   with `E.authMode = .off`, and no stop keep (the slot is made before; at `K = false` by `memberBuiltL_K`);
-* `memberUpLK K …`: `memberUpL`'s rows, the stop right at `Start`'s request `srvStopReqK K … w` (some `w`); at
-  `K = false` it is `memberUpL` (`memberUpLK_false`). **At `K = true` it is not `memberUpL`**: the stop right's
+* `etcdstart.memberUpLK K …` (in `MemberLessor.lean` since P4-9, beside `memberUpL`, for `Serve_dist.specCanon`):
+  `memberUpL`'s rows, the stop right at `Start`'s request `srvStopReqK K … w` (some `w`); at `K = false` it is
+  `memberUpL` (`memberUpLK_false`, `memberUpL_K`). **At `K = true` it is not `memberUpL`**: the stop right's
   channel carries `srvStopReq ∗ token w`, and nothing turns it into `memberUpL`'s (`srvStopReq` alone);
-* `memberBuiltLK_split`, `memberUpLK_req`: `memberBuiltL_split`, `memberUpL_req` at `K`;
+* `memberBuiltLK_split`: `memberBuiltL_split` at `K` (`memberUpLK_req`, `memberUpL_req`'s, is in `MemberLessor.lean`);
 * `wp_Start_builtLK`: `Start` at `K`, from `memberBuiltLK K` to `memberUpLK K`.
 -/
 module
@@ -41,41 +42,6 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
-
-/-- **`memberUpL` at the run's keep mode `K`** (see the file header): the stop right at `srvStopReqK K … w`. -/
-def memberUpLK (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
-    (id : w64) (m : lease.Mode) (γl : GName) : IProp GF :=
-  iprop(∃ (E : apply.AEnv GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γw : GName),
-    ⌜envAgree E E₀ ∧ E.authOn = false ∧ cfg.Logger' = lg ∧ cfg.TracerOptions' = slice.nil ∧
-      cfg.WatchProgressNotifyInterval' = 0 ∧ mvcc.api.mvccLeases E.γ = γl⌝ ∗
-    srvServeStock s E ∗ srvRunReadStock s ρ.rd ∗
-    isServerReq s E { ρ with wait := γw } ∗ isServerRead s E ρ.rd ∗ srvGoRes s ∗ srvLgReader s ∗
-    ([∗list] _x ∈ List.replicate memberReadN (), srvReadReader s ρ.rd) ∗
-    srvWatchBuilt s E ∗ srvServeFacts s E cfg ∗
-    srvBemuReader s ∗
-    srvPeerCtl γn s id ∗ srvLeaseRd s E m ∗
-    (∃ (dd : GoString) (w : GName), srvStopRight s E ρ.rd.raft.raft ρ id dd (srvStopReqK K s E ρ dd w)))
-
-/-- At `K = false`, `memberUpLK` is `memberUpL`. -/
-theorem memberUpLK_false (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
-    (id : w64) (m : lease.Mode) (γl : GName) :
-    memberUpLK (GF := GF) false s ρ E₀ lg γn id m γl ⊢ memberUpL s ρ E₀ lg γn id m γl := by
-  iintro H
-  iunfold memberUpLK at H
-  iunfold memberUpL
-  icases H with ⟨%E, %cfg, %γw, %HE, Hstk, Hrs, Hreq, Hrd, Hgo, Hlr, Hrr, Hwb, Hsf, Hbemu, Hpc, Hlrd,
-    %dd, %w, Hright⟩
-  iexists E, cfg, γw
-  isplitr
-  · ipureintro; exact HE
-  isplitl [Hstk]
-  · iexact Hstk
-  isplitl [Hrs]
-  · iexact Hrs
-  iframe Hreq Hrd Hgo Hlr Hrr Hwb Hsf Hbemu Hpc Hlrd
-  iexists dd
-  simp only [srvStopReqK, Bool.cond_false]
-  iexact Hright
 
 /-- **`memberBuiltL` at the run's keep mode `K`** (see the file header): its rows, the built server in `Start`'s
 form `isServerBuiltC .off … (rnWalTokLM K …)` at auth off, no stop keep. -/
@@ -174,31 +140,6 @@ theorem memberBuiltLK_split (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.A
     isplitr
     · iexact Hnm
     iexact Hps
-
-/-- **`memberUpL_req` at `K`**: the request view split off `memberUpLK`. -/
-theorem memberUpLK_req (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
-    (id : w64) (lm : lease.Mode) (γl : GName) :
-    memberUpLK (GF := GF) K s ρ E₀ lg γn id lm γl ⊢
-      memberUpLK K s ρ E₀ lg γn id lm γl ∗ ∃ (on : Bool) (E : apply.AEnv GF) (ρ' : ReqNames),
-        isServerReqM on s E ρ' := by
-  iintro H
-  iunfold memberUpLK at H
-  icases H with ⟨%E, %cfg, %γw, %HE, Hstk, Hrs, #Hreq, Hrest⟩
-  isplitl [Hstk Hrs Hrest]
-  · iunfold memberUpLK
-    iexists E, cfg, γw
-    isplitr
-    · ipureintro; exact HE
-    isplitl [Hstk]
-    · iexact Hstk
-    isplitl [Hrs]
-    · iexact Hrs
-    isplitr
-    · iexact Hreq
-    iexact Hrest
-  · iexists false, E, { ρ with wait := γw }
-    rw [isServerReqM_false]
-    iexact Hreq
 
 /-- **`wp_Start_builtL` at `K`**: `Start.spec` at `K`, from `memberBuiltLK K` to `memberUpLK K`. -/
 theorem wp_Start_builtLK (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG)) (K : Bool)
