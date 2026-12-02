@@ -1214,6 +1214,60 @@ off `quepaxa-port` `bb5cd96824`, 2026-12-02; not landed; each a building commit,
   mine), `Replica/EspImpl.lean` (one spec line), `Proxy/RunSummary.lean`, the `[qv : …]` section lines
   of the touched files, and this section.
 
+**Step 6 progress, continued (helper h92, branch `quepaxa-recvown/2026-12-02`, 2026-12-02; not landed).**
+
+- **(1) done, a building commit** (`lake build QuePaxa Dsverify` green): the part `QuePaxa/` (project
+  `quepaxa` in `etc/goose.py`, `etc/dsv/quepaxa.py` deleted, so kitgen no longer sees quepaxa); the
+  translation regenerated from the phase-1 Go (cmd/ gone; the driver's unused `decimal` copy deleted:
+  `port` reads its digits itself); gen-init's `PLAIN_PARTS` entry `quepaxa` (`quepaxa_special`); the
+  fips140 section hypothesis (`FIPS_INITS`) now also put in a split package's `InitLinked.lean` (the
+  replica's), so go-redis's initializer is the main tree's axiom under the condition (no `InitHyp`);
+  `lean_lib QuePaxa`. The fork's Q9 fix re-proved: `wp_executeClientBatches` (the proxy's own batches of
+  sender -1 marked executed, neither executed nor answered; the model still executes their commands,
+  which are reads, so the store is the same: `Proxy/Pure.lean`'s `liveB`, `execBatch_reads`,
+  `runBatches_filter_store`, `execSeq_results_filter`); its post and `commit_ghost`'s hypothesis now
+  say `x ∈ freshIds …` (only membership was used). Set aside, not built, in `old/quepaxa-driver/`: the
+  `Kit*` proofs, `Mains`, `Linked`, `Start`, `StartAddr`, `StartGhost`, `TopLevelDefs`, the kit statement
+  and its proof (they are over the old driver; the rewrite starts from them). `Addrs.lean` kept
+  (`Ghost.lean` imports it), now hand-kept.
+- **The statement written** (`QuePaxa/Spec/raxos/examples/quepaxanet/TopLevelRobustness.lean`, builds):
+  §3's draft with the approved changes only: 1 to 255 servers (Q9; the sentence on the panic with
+  fewer than 3 replicas dropped), the fips140 premise line and its paragraph (rabia's), the wildcard
+  caveat (the port rule stricter than Linux on several hosts; `Serve`'s wildcard form), the epochs-of-
+  one-slot liveness note, go-redis's axiom in the trusted list, the import of
+  `Perennial.TrustedCode.crypto.fips140`. Its exact diff against the draft: the lead's report.
+- **(3), the driver's deployment functions** (each building): `DeployDefs.lean` (the lists,
+  `Deployment.addrs` in Go's order, `wildAddrs`, `hostOf`/`portNat`, `Deployment.WF` = Go's
+  `WellFormed`, decidable), `DeployRepr.lean`, `DeploymentLit.lean` (`wp_deploymentLit`),
+  `AddrFacts.lean` (swiftpaxos's, its `RPCAddr` part left out), `host`, `port`, `portAlone`,
+  `Deployment.Addrs` (spec and proof), `WellFormed` (spec built; its proof, written from swiftpaxos's,
+  is `old/quepaxa-driver/wip/WellFormed.lean`, not yet checked: its first version passed every step up
+  to the slot bound's `if` (Go's `(MaxSlots-1)/(n*K) < m`, whose division the translation guards with a
+  zero test: `hmul`), the division rewritten (`hdiv`: `BitVec.toNat_udiv`) after a version with `rfl` on
+  BitVec constants hung the check; the VM then refused to build (disk below 48G). Move it back to
+  `QuePaxa/Proof/raxos/examples/quepaxanet/` and `lean-check -a` it).
+  Left of (3): `config(d)` (QuePaxa's configuration from `d`: `Peers[i] = {decimal(i+1), host, port
+  strings}`), `Gens(nc)`, `Gen`'s `"v<c>-<j>"`, `choose`/`decode(b, ns)`, `Configure`, `awaitConf`,
+  `serveAddrs`, `newClient`, `runReplica`, `runClient`, the entry points with their `_bad` forms
+  (rabia's `EntryBad.lean`, `OrchProof`, `ClientProof`, `ServerProof`).
+- **(2) not started: the design for it.** A class `QpCfg` (`cfgD : quepaxa_dist.Deployment`, `cfgWF :
+  cfgD.WF`), rabia's `RbCfg`, in `examples/quepaxanet/QpCfg.lean` over `DeployDefs`; `Addrs.lean`'s
+  names redefined over it with the same names, 1-based as now (`proxyAddr k := (cfgD.servers.getD (k-1)
+  default).proxy`, `recAddr`, `confAddr` likewise; `clientAddr c`, `cconfAddr c` 0-based; `recLis r :=
+  "0.0.0.0:" ++ decimalNat (portNat (recAddr r))`, `proxyLis` likewise); `serverIds := (List.range'
+  1 ns).map Int.ofNat`, `tickets` over `ns`, `nc`, 20 (`Ghost.lean:142-147`), `tickets_length_lt` from
+  `cfgWF.slots`. Every section downstream of `Ghost.lean` then needs the instance: add one line
+  `variable [QpCfg]` right after the first `namespace Perennial.raxos…` of each file that imports
+  `Ghost` (a namespace-level variable covers all its sections; theorems take it as an instance
+  argument). Then `c < 6` → `c < nC`, `List.range 6` → `List.range nC`, `[1, 2, 3, 4, 5]` →
+  `List.range' 1 nS` (`Proto.lean`'s `netProtos`, the proxy's client maps, `batchReg`, `smrInv`), and
+  the configuration model (`ReplicaDefs.peersCfg`/`clientsCfg`: `ipOf`/`decStr (7606+k)` →
+  `hostOf`/`decimalNat (portNat …)` of `d`'s addresses), whose users (`Proxy/NewHelpers`' `np_decStr_*`
+  on `k ≤ 5` and clients `< 6`, `Proxy/NetDial`, `Replica/Server`) re-prove the address round trip with
+  `AddrFacts`' `split_addrOk`/`eq_hostPort` and the general `decimal` facts (`SumPure`'s, h75), and
+  `MsgSize.lean`'s fixed-deployment bounds (`regId_len` 32, `regBatch_len` 192: h75's note). The
+  start (`Start*`, step 4) builds the instance from `by_cases hD : d.WF`.
+
 ## 9. The axioms
 
 Checked against `origin/lean` `166b9fdfab` (Perennial pin `d76fe0fd5`). Every name below either exists
