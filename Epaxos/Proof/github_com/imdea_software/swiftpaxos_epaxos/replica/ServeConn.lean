@@ -332,7 +332,7 @@ theorem replica.Replica.serveConn.spec_holds
         as %nn %err ⟨%data, %Hd, Hb1, HrL⟩
       ihave Hrecv := recvTokL_later $$ HrL
       iapply fupd_wp
-      imod (lc_fupd_elim_later (GF := GF) (E := ⊤)) $$ Hlc1 Hrecv with Hrecv
+      imod (lc_fupd_elim_later (PROP := IProp GF) (E := ⊤)) $$ Hlc1 Hrecv with Hrecv
       imodintro
       obtain ⟨rfl, hdl, herr⟩ := Hd
       rcases data with _ | ⟨x, _ | ⟨y, t⟩⟩

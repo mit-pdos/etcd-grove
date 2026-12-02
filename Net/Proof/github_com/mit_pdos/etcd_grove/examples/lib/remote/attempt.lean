@@ -144,7 +144,7 @@ theorem attempt.wp_proof (wp_DialTimeout : net.DialTimeout.spec (GF := GF) (hG :
     obtain ⟨rfl, rfl, Hbl⟩ := Hbd
     ihave HrL := recvTokL_later cn false (repP S) _ $$ HrL
     iapply fupd_wp
-    imod (lc_fupd_elim_later (GF := GF) (E := ⊤) (P := recvTok (Gg := hG.goose_globalGS) cn false (repP S) ([] ++ frame bd))) $$ Hlc1 HrL with HrT
+    imod (lc_fupd_elim_later (PROP := IProp GF) (E := ⊤) (P := recvTok (Gg := hG.goose_globalGS) cn false (repP S) ([] ++ frame bd))) $$ Hlc1 HrL with HrT
     icases recvTok_proto cn false (repP S) _ $$ HrT with ⟨-, #Hpp⟩
     rw [List.nil_append]
     ihave Hvk := rep_read S cn γ i bd (by simp only [maxLen] at Hbl; omega) $$ Hso Hpp

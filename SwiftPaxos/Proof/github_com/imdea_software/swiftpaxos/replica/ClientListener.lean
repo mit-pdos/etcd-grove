@@ -113,7 +113,7 @@ theorem replica.Replica.clientListener.wp_proof
       · subst Hen
         icases sp.ownReader_proto br _ cid true _ ([] ++ [c]) $$ Hrd with ⟨Hrd, HpL⟩
         iapply fupd_wp
-        imod (lc_fupd_elim_later (GF := netDistGF) (E := ⊤)) $$ Hlc1 HpL with #HppU
+        imod (lc_fupd_elim_later (PROP := IProp netDistGF) (E := ⊤)) $$ Hlc1 HpL with #HppU
         ihave #Hpp' : protoPrefix (sp.inP γ γc γm) cid ([] ++ [c]) $$ []
         · unfold protoPrefix; iexact HppU
         imodintro
@@ -283,7 +283,7 @@ theorem replica.Replica.clientListener.wp_proof
         · subst Hen
           icases sp.ownReader_proto br _ cid true _ (R ++ [c]) $$ Hrd with ⟨Hrd, HpL⟩
           iapply fupd_wp
-          imod (lc_fupd_elim_later (GF := netDistGF) (E := ⊤)) $$ Hlc1 HpL with #HppU
+          imod (lc_fupd_elim_later (PROP := IProp netDistGF) (E := ⊤)) $$ Hlc1 HpL with #HppU
           ihave #Hpp' : protoPrefix (sp.inP γ γc γm) cid (R ++ [c]) $$ []
           · unfold protoPrefix; iexact HppU
           imodintro
@@ -349,7 +349,7 @@ theorem replica.Replica.clientListener.wp_proof
     wp_apply (lc := 1) wp_PUnm _ _ _ _ (R ++ [W8 0]) $$ [$Hpkg4 $Hrs $Hrd $«$r0»] as %er3 ⟨%data, Hrd, Hres⟩
     icases sp.ownReader_proto br _ cid true _ (R ++ [W8 0] ++ data) $$ Hrd with ⟨Hrd, HpL⟩
     iapply fupd_wp
-    imod (lc_fupd_elim_later (GF := netDistGF) (E := ⊤)) $$ Hlc1 HpL with #HppU
+    imod (lc_fupd_elim_later (PROP := IProp netDistGF) (E := ⊤)) $$ Hlc1 HpL with #HppU
     ihave #Hpp' : protoPrefix (sp.inP γ γc γm) cid (R ++ [W8 0] ++ data) $$ []
     · unfold protoPrefix; iexact HppU
     imodintro

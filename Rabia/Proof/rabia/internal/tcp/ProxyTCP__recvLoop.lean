@@ -122,7 +122,7 @@ theorem wp_ProxyTCP_recvLoop (D : TcpDeps (GF := GF)) (γ : Names) (cf : RCfg) (
     wp_auto_lc 1
     ihave ⟨Hbr, Hpp⟩ := rdOwn_proto br cid true (proxyP γ k) _ $$ Hbr
     iapply fupd_wp
-    imod (lc_fupd_elim_later (GF := GF) (E := ⊤)) $$ Hlc1 Hpp with #Hpp
+    imod (lc_fupd_elim_later (PROP := IProp GF) (E := ⊤)) $$ Hlc1 Hpp with #Hpp
     imodintro
     ihave ⟨%Hseq, #Hreq, #Hest⟩ := proxyP_read γ k cid c hc qs Hqs q Hq' $$ Hpp
     -- the receipts: claimed at the first request; the requests' numbers increase
