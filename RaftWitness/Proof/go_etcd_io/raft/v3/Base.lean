@@ -37,6 +37,8 @@ public import Perennial.Proof.log
 public import Perennial.Proof.io
 public import Perennial.Proof.errors
 public import Proof.os.PkgInit
+-- (#37 stage S3b) raftpb's `PbModel*` methods call pbcodec: its instance
+public import Net.Proof.models_lab.pbcodec.Base
 
 @[expose] public section
 

@@ -5,6 +5,8 @@ public import Perennial.Proof.ProofPrelude
 public import ManualProof.google_golang_org.genproto.googleapis.rpc.status
 public import GeneratedProof.google_golang_org.protobuf.runtime.protoimpl
 public import GeneratedProof.google_golang_org.protobuf.types.known.anypb
+public import Net.GeneratedProof.models_lab.pbcodec
+public import Perennial.GeneratedProof.sync.atomic
 public import Perennial.Golang.Theory
 public import Code.google_golang_org.genproto.googleapis.rpc.status
 

@@ -409,11 +409,11 @@ theorem getIsPkgInit_wf : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove
   have h69 : GetIsPkgInitProp pkg_id.go_etcd_io.raft.v3.raftpb (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h33, h30, h26, h61, h54, h59, h68, True.intro⟩
+    exact ⟨h33, h30, h26, h61, h54, h66, h9, h59, h68, True.intro⟩
   have h70 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.server.v3.storage.wal.walpb (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h66, h9, h5, h33, h61, h69, h59, h68, True.intro⟩
+    exact ⟨h69, h66, h9, h5, h33, h61, h59, h68, True.intro⟩
   have h71 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.pkg.v3.ioutil (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
