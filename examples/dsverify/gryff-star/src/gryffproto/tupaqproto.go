@@ -254,6 +254,11 @@ type PrepareReply struct {
 	Seq        int32
 	Deps       [5]int32
   Base       ValTag
+	// gryff-star: EPaxos*'s initDep (Fig. 5 l. 49's RecoverOK carries it): the attributes (InitSeq,
+	// InitDeps, InitBase) of the instance's PreAccept or of the last Validate received
+	InitSeq    int32
+	InitDeps   [5]int32
+	InitBase   ValTag
 }
 
 type PreAccept struct {

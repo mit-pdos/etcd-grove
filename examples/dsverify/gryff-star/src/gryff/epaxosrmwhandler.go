@@ -1994,7 +1994,8 @@ func (e *EPaxosRMWHandler) handlePrepare(prepare *epaxosproto.Prepare) {
       nil,
       -1,
       nildeps,
-      gryffproto.ValTag{0, gryffproto.Tag{0, 0, 0}}}
+      gryffproto.ValTag{0, gryffproto.Tag{0, 0, 0}},
+      -1, nildeps, gryffproto.ValTag{0, gryffproto.Tag{0, 0, 0}}} // (initial attributes: none yet)
   } else {
     ok := TRUE
     if prepare.Ballot < inst.ballot {
@@ -2013,7 +2014,8 @@ func (e *EPaxosRMWHandler) handlePrepare(prepare *epaxosproto.Prepare) {
       inst.Cmds,
       inst.Seq,
       inst.Deps,
-      inst.Base}
+      inst.Base,
+      -1, nildeps, gryffproto.ValTag{0, gryffproto.Tag{0, 0, 0}}} // (initial attributes: none yet)
   }
 
   e.replyPrepare(prepare.LeaderId, preply)

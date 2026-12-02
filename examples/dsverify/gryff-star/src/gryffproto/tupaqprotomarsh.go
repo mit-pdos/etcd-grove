@@ -306,6 +306,21 @@ func (t *PrepareReply) Marshal(wire io.Writer) {
 	bs[23] = byte(tmp32 >> 24)
 	wire.Write(bs)
 	t.Base.Marshal(wire)
+	// gryff-star: the initial attributes
+	tmp32 = t.InitSeq
+	bs[0] = byte(tmp32)
+	bs[1] = byte(tmp32 >> 8)
+	bs[2] = byte(tmp32 >> 16)
+	bs[3] = byte(tmp32 >> 24)
+	for k := 0; k < 5; k++ {
+		tmp32 = t.InitDeps[k]
+		bs[4+4*k] = byte(tmp32)
+		bs[5+4*k] = byte(tmp32 >> 8)
+		bs[6+4*k] = byte(tmp32 >> 16)
+		bs[7+4*k] = byte(tmp32 >> 24)
+	}
+	wire.Write(bs)
+	t.InitBase.Marshal(wire)
 }
 
 func (t *PrepareReply) Unmarshal(rr io.Reader) error {
@@ -348,6 +363,17 @@ func (t *PrepareReply) Unmarshal(rr io.Reader) error {
 	t.Deps[3] = int32((uint32(bs[16]) | (uint32(bs[17]) << 8) | (uint32(bs[18]) << 16) | (uint32(bs[19]) << 24)))
 	t.Deps[4] = int32((uint32(bs[20]) | (uint32(bs[21]) << 8) | (uint32(bs[22]) << 16) | (uint32(bs[23]) << 24)))
 	if err := t.Base.Unmarshal(wire); err != nil { // fix (N2): a nested field's error ends the message
+		return err
+	}
+	// gryff-star: the initial attributes
+	if _, err := io.ReadAtLeast(wire, bs, 24); err != nil {
+		return err
+	}
+	t.InitSeq = int32((uint32(bs[0]) | (uint32(bs[1]) << 8) | (uint32(bs[2]) << 16) | (uint32(bs[3]) << 24)))
+	for k := 0; k < 5; k++ {
+		t.InitDeps[k] = int32((uint32(bs[4+4*k]) | (uint32(bs[5+4*k]) << 8) | (uint32(bs[6+4*k]) << 16) | (uint32(bs[7+4*k]) << 24)))
+	}
+	if err := t.InitBase.Unmarshal(wire); err != nil {
 		return err
 	}
 	return nil
