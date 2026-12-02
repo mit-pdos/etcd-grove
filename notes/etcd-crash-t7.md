@@ -804,3 +804,37 @@ Verified: full build 20261202-225622-1525813, `tcb-report --check` matches (370/
 Next: `wp_proofRAt_keeps` (CS-19 § item 4, CS-15): instead of dropping `Kw aw` in `wp_proofRAt`'s case 1, carry it
 to the keep row (`wal.restartOk_startK` gives `Kw h.toWalA`, so `h.toWalA = aw` and `srvCrashRows dd aw`); case 2
 (the `.snap.db` recovery) has no rows, so the keep row there needs its own source or a case split.
+
+## CS-22 (2026-12-02, agent CS-22 of etcd-grove-03): tie 7b done; `wp_proofRAt_keeps` mapped, not started (context)
+
+**START HERE.** Done: Go check (`server/etcdserver/bootstrap.go:77-89`, `:623-690`): with a WAL directory every
+restart, `.snap.db` recovery or not, opens the WAL on the same area (`bootstrapWALFromSnapshot` →
+`openWALFromSnapshot` → `wal.Open(cfg.WALDir(), …)`); `RecoverSnapshotBackend` only renames the snapshot's file over
+`member/snap/db`. So **tie 7b** (decided rule): `bootstrapCrashContract`'s second case `∀ … a`, pre `srvFilesCHA … a ∗
+srvCrashRows … a ∗ backend.fileAt …`, post `bootOkR … (Kw := fun a' => ⌜a' = a⌝ ∗ srvCrashRows … a)`
+(`InvCrashImage.lean`, docstring with the Go reasoning; packet §3 tie 7b); `bootstrapAtR`'s case 2 at `P`/`Kw`
+(`_of_restart` converts to `srvFilesCH`, `_of_crash` passes `a`); `wp_proofRAt` passes `Pw aw` to case 2 and drops
+`Kw aw` there as in case 1 (`NewServerR.lean`, both `bootOkR_monoK` calls). Commit 4cd1d37e82.
+
+Verified: full build 20261202-232133-1815694 (green), `tcb-report --check` matches (370/0/89). No WIP: nothing of `_keeps` was written.
+
+**Next: `wp_proofRAt_keeps`** (not started). Sources, all in `wp_proofRG` (`NewServerR.lean`):
+- `token γrn.walK.tk`: the node start's post, the `-` before `Hdct` (~l. 643); `nodeCrashTok γrn.walK.x` is `Hdct`
+  (`ct γw.walK.x`) once `ct := nodeCrashTok γ.cl id`; `rnDurInvK` is `#Hdur`; the stop token `Hwstop`.
+- `Kw aw h.toWalA`: in `bootOkR` (both cases now); `wal.restartOk_startK` (`WalApi.lean:980`) gives it with
+  `storage.walOpen h 1` (for `srvWalKeep`'s `walInv`/`osSharedInv`, as `wp_proofGAtA_keeps` gets them from
+  `bootOk_startK`'s `walOpen`). At the crash `Kw`: `h.toWalA = aw` and `srvCrashRows dd aw` = `walCrashTok (W := h.W)` +
+  geometry + spine, i.e. `srvKeepGeo dd γrn` (`srvKeepGeo_eq`) and `srvWalKeep`'s token.
+- `srvSnapKeep`: not in `specRAt`'s pre; the crash image's `snapDirKeep` (`srvCrashImageAt_disk`'s `HsK`), framed by
+  `specArmC`'s proof, not by `_keeps`.
+Design point to settle first: `specRAt` is generic in `ct P Kw`, the keep row needs the crash instances. Proposed form
+(no twin: `wp_proofRAt` its corollary): `_keeps` generic in `ct P Kw`, success post = `specRAt`'s with `srvBuiltR …
+∗ srvStop.keep` replaced by the keep-mode built part (a restart `srvBuiltRK` at `rnWalTokLK`, analogue of
+`srvBuiltGK`; CS-2's scratch `srvBuiltRK_unkeep` is the conversion back) and the raw keeps `∃ a h, ⌜h = γrn.wal.h⌝ ∗
+Kw a h.toWalA ∗ ct γrn.walK.x ∗ token γrn.walK.tk ∗ rnDurInvK … ∗ token γrn.wal.stop(=νk.ν.stop?) ∗ walInv/osSharedInv`;
+the error arm keeps `(∃ x, ct x)`. Check `srvStop.keep`'s sealed content (`StopApi.lean:80`) for what the stop
+token moves out of.
+**`specArmC` from `wp_proofC` over it** (statement only): instantiate `_keeps` at `ct := nodeCrashTok γ.cl id`,
+`P := srvCrashRows dd`, `Kw := ⌜·=a⌝ ∗ srvCrashRows dd a` (`bootstrapAtR_of_crash`), frame `srvSnapKeep` from
+`srvCrashImageAt_disk`, then `srvKeepRowP` + `srvKeepGeo` → `srvKeepRow` by `srvKeepRowP_rowG`, as `wp_proofArmF`;
+`wp_proofC`'s `sorry` cases (CS-16's survey) stay `sorry`.
