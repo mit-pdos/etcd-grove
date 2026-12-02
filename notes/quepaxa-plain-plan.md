@@ -936,6 +936,74 @@ lemmas done; each a building commit (full `lake build Dsverify` green at `15e8ff
 **Left now, in order** (h72's list below, item 1 reduced to F7's call sites): F7 (a)-(c); then items 2-6
 below unchanged (`grpcRepliesBounded` is now `consensusSvc_repliesBounded`).
 
+**Step 5 progress, continued (helper h79, same branch, 2026-12-02).** Each a building commit (full
+`lake build Dsverify` green at each); nothing switched yet, the old route still carries the proof.
+
+- **F7 call sites, done** (`936c4853c4`). The old stubs take the request bounds the switched ones need,
+  so the switch only moves them: `wp_FetchBatches` takes `idsShort ids` (`fetchReqP` carries it: the
+  proxy's from `slotDec_short`, now `idsShort`, through `decided_idsShort`; `regs_short`/`bregs_short`
+  moved to `MsgSize.lean`), `wp_InformDecision` `(encDecs ds).length < 2^32` (`prop_decideds_idsShort`,
+  `Proposer/Esp.lean`, and `consLemmas.tickets_length_lt`, h75's text), `wp_ESP`
+  `(encPM m).length < 2^32` (`prop_pm_wire`: the sent value's ids by `sent_short`, the batches registered,
+  at most 50: `propRep` now carries `bs.length ≤ 50`, from the request's `init` by `prop_init_len`; the
+  decided slots). At the switch: `encDReq_len ids h`, and `grpcMsgMax = 2 ^ 32` by `rfl`/`unfold`.
+- **`srcState`, done** (same commit): the descriptor's `Streams` is `↦*□ []`; `SPECIAL['raxos.replica.src']`'s
+  script keeps the slice literal's points-to (`Hsl`, persisted); `Init`/`InitLinked` regenerated.
+- **Server, registration, serve loop, dial: built, unused** (`2056cbd598`,
+  `Dsverify/Proof/raxos/Replica/ServeGrpc.lean`): `consensusMds`, `consensus_regs` (the registrations
+  under their full names), `consensus_descIs` (`srcState` as `grpcDescIs`), `consensus_serves`
+  (`grpcServes (consensusSvc γ k) [] [] (descRegs "Consensus" consensusMds (connIface gc)) []` from the
+  `*_runOkG`), `consensus_nodup`, `wp_RegisterConsensusServerG`, `wp_serveG` (NewServer, registration,
+  `QpNetDeps.listen` with `grpc_listen_lis_au` from `recLisG`, `Serve` with `grpcServeTok_on`), and
+  `wp_Recorder_NetworkInitG` (pre: `recLisG γ k` in place of `recLisP`); `recAddr_dialOk`,
+  `insecure_dialOk`, `unaryIcsOf_insecure`, `recConn_of_dial` (`Dial`'s `grpcConn` and `recLisG` give
+  `recConn`). The section variable for the specs is `[gsp : hyp.GrpcSpecs GF]` (a `gs` would shadow the
+  server's location).
+- **`pmOk` at the ESP callers, done** (`32c91fe516`): `regId_strOk`/`regs_strOk` (registered ids are
+  ASCII), `pmOk_of`; `prop_pm_wire` also returns the sent ids' `strOk`; `extractDecidedSlots` returns
+  `dslotOk` of its slots and `Propose`'s loop invariant keeps `∀ d ∈ ds', dslotOk d` beside `Hdsl`;
+  `wp_ESP` takes `⌜pmOk m⌝` (the old wand stays until the switch drops it).
+- **The stubs' other premises, done** (`a2a4c4a294`): the callers keep `WithTimeout`'s third conjunct
+  (`#Hfrom`) and derive `#Hcok : ctxOk ctx cd`, `#Hom : metadata.outMD ctx none`
+  (`EtcdGrove.metadata.outgoingCtxOkC_bgFrom`, `outMD_bgFrom`, `ctxOk_of_isContext`, imported from
+  `Proof.context.LibKeysChain`); `extractDecisionSlots` returns `dslotOk`; the old stubs take all three.
+  So at the switch the callers' `iframe #` already finds what `wp_ESPg`/`wp_FetchBatchesg`/
+  `wp_InformDecisiong` ask, but `recConn`, the `*Send` forms (`pmSend` = `⌜pmIn⌝ ∗ isPkgInit ∗ repPM
+  .discard`; `pmIn` from `pmOk`) and the replies.
+- **Found (blocks the switch's ESP callers): the proposer copies the reply.** `proposer.go:509`,
+  `responsesArray = append(responsesArray, *r)`, loads the whole `RecorderResponse` the stub returned.
+  Over the main tree's `Invoke` the reply is the model's `recv` (`repRR out .discard rr`, `recvOwn` the
+  default `True`): its fields read-only and its protobuf runtime fields (`state`, `sizeCache`) in the
+  invariant `inv pbRtN (rtRR out)`. A whole-struct load is field by field (`Golang/Theory/Auto.lean`'s
+  `struct_load_fields`, over a uniform `structFieldsPointsto … dq`), so no existing lemma loads it. Two
+  ways: (a) a load lemma for a shared message, each field's load atomic, the runtime fields' loads
+  opening `pbRtN` (a variant of `struct_load_fields` with a per-field resource; local to
+  `Dsverify/`, general enough to propose to Perennial); the copy's value then has the reply's `S'`,
+  `F'`, `M'`, which is all `rrVal`/`repliesRep` use; (b) `pbRecorderResponseT.recvOwn` giving the runtime
+  fields (the client allocated the reply and owns it after `Invoke`), which changes what registration
+  axiom 6 states: needs Upamanyu's approval. (a) is the default. Independently, `rpRep`
+  (`Proposer/Defs.lean`: `l ↦□ x` of a `RecorderResponse_Proposal`) must become the shared form
+  (`repRRProp l .discard`, field reads only: `proposer.go:268-289, 542-589` read `F.Priority` …, never
+  copy `*F`), and `repRR_persist`, `replyP`'s `repRR r (own 1)` and `final_check`'s
+  `ptRR out (DFrac.own 1) xr` go to `.discard`. The fetch reply (`DecideResponse`) is read field by field
+  (`convertToClientBatches`); check its nested `*ClientBatch` copies the same way.
+
+**Left now, in order:** (1) the shared-reply load (above) and the callers over shared replies, in the
+old route first (the old stubs' posts weakened to `.discard`: each stub persists its owned reply, then
+the callers adapt; a green step); (2) the switch, one commit: `Proto.lean`'s `netProtos`/`recLisP`/
+`world`/`consensusMS`/`espSpec…` deleted and `netProtosG` renamed (its users import `ProtoGrpc`);
+`peersP`/`peersAcc`/`peerOk` over `recConn γ (j+1) cc`; `Esp.lean`'s stubs deleted, `EspGrpc`'s used
+(callers: `pmSend` from `repPM` and `pmOk`; drop the `⌜pmOk⌝ -∗` wand); `setupgRPC` over
+`gsp.WithInsecure`, the slice literal as `dialOptsAt sl [.insecure]`, `gsp.Dial` with
+`recAddr_dialOk`/`insecure_dialOk`, then `recConn_of_dial`; `Serve.lean`'s `descOk`/old serve and
+`Handlers.lean`/`Fetch.lean`'s `handlerOk`s deleted, `ServeGrpc`'s used (`Replica/Server.lean`'s
+`NetworkInit`); `Start.lean`'s `recs_setup` over `grpc_lis_set` (from `depSlots_alloc` once and the
+wildcards' `lisUnset`), `kit_start` without `GrpcWorldHyp.world_alloc`; `qv` and the gRPC part of
+`Hyp.lean` removed; kitgen's statement in `etc/dsv/quepaxa.py` loses `qv`, `hgrpc`, `hworld`;
+`TopLevelRobustness` builds `hyp.GrpcSpecs` from the linked proofs; `NonVacuityLinked.lean` deleted;
+`etc/iris-premise-baseline.txt`; the collection (gRPC axioms, 3-8); (3) item 7 (`MarshalPb`/
+`UnmarshalPb`), independent.
+
 Steps 1–4 are independent of each other (any order, in parallel). Q8 and Q9 can be decided any time
 before step 6; Q1 before step 5's size work.
 
