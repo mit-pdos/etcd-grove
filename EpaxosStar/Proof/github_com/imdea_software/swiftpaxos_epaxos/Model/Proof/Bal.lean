@@ -405,6 +405,7 @@ theorem recoveryCommit_bk {τ : RState C} (h : BalSt τ) (alive : Nat → Bool) 
           (fun _ h => by cases h) o ho)
     · exact BKP.nil (BK.refl h)
   · exact BKP.nil (BK.refl h)
+
 theorem endWait_bk {τ : RState C} (h : BalSt τ) (alive : Nat → Bool) (x : InstId)
     (hl : liveAt τ x) {p : RState C × List (Out C)} (he : endWait τ alive x = some p) : BKP τ p := by
   unfold endWait at he
