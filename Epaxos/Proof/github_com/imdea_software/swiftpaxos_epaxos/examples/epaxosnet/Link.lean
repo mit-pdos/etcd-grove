@@ -7,7 +7,7 @@ calls from Net's `Client.Call` and the codec's laws, the receivers from the serv
 the wire's (`wire/Link.lean`), dlog's, Net's (`Listen`, `DialTimeout`, `Conn.*`, net/rpc's
 `SetCodec`, `Client.Call`, `Client.Close`), bufio's, `time.Sleep`, primitive's `RandomUint64`, and
 remote's `ServeClient`/`Check`; the driver's deployment functions (`WellFormed` over `scw.AddrOk`,
-`decimal`, `port`, `host`, `itoa`, `RPCAddr`, `portAlone`, `Deployment.Addrs`); then the entry points
+`port` over `scw.Decimal`, `host`, `itoa`, `RPCAddr`, `portAlone`, `Deployment.Addrs`); then the entry points
 `Master`, `Replica`, `Client`, `Orch` on the well-formed deployment (`EpCfg`) and their `_bad`
 versions on any other. net/rpc over HTTP is
 `Net/`'s specs (`netRpcHttpHyp`, bundled as `RpcHttpHyp`, `Interface/RpcHttpHyps.lean`); the
@@ -20,7 +20,6 @@ public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.examples.
 public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.EntryBad
 public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.WellFormed
 public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.scw.Link
-public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.decimal
 public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.portAlone
 public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.host
 public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.port
@@ -88,7 +87,7 @@ variable [net.rpc.Assumptions] [π : NetProtoGS]
 variable [master.Assumptions] [epaxos.Assumptions] [log.Assumptions] [net.http.Assumptions]
 
 
-theorem wp_port : port.spec (GF := GF) (hG := hG) := port.wp_proof decimal.wp_proof
+theorem wp_port : port.spec (GF := GF) (hG := hG) := port.wp_proof EtcdGrove.scw.wp_Decimal
 
 theorem wp_RPCAddr : RPCAddr.spec (GF := GF) (hG := hG) :=
   RPCAddr.wp_proof host.wp_proof wp_port itoa.wp_proof
