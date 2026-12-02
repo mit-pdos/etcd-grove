@@ -32,16 +32,18 @@ namespace Perennial.gryff.pureA.AI
 open Perennial Perennial.gryff.model Perennial.gryff.pure Perennial.gryff.kahn Perennial.gryff.pureA
 open Perennial.gryff.pureA.AW
 
+variable [GrN]
+
 /-- When each replica first recorded each instance in its conflict table. -/
-abbrev RecG := Fin 3 → w32 → w32 → Option Nat
+abbrev RecG := Fin nR → w32 → w32 → Option Nat
 
 /-- The creation deps of each instance. -/
 abbrev DepG := w32 → w32 → Option Deps
 
 /-- Replica `w` covers deps `D` of instance `(q, i)` at a time `τ ≤ κ`, except row `e`. -/
-def Cov (rc : RecG) (κ : Nat) (q i : w32) (D : Deps) (w : Fin 3) (e : Option (Fin 3)) : Prop :=
+def Cov (rc : RecG) (κ : Nat) (q i : w32) (D : Deps) (w : Fin nR) (e : Option (Fin nR)) : Prop :=
   ∃ τ, τ ≤ κ ∧ (∃ t, rc w q i = some t ∧ t ≤ τ) ∧
-    ∀ (r : Fin 3) j t, rc w (rid32 r) j = some t → t < τ → rid32 r ≠ q → e ≠ some r →
+    ∀ (r : Fin nR) j t, rc w (rid32 r) j = some t → t < τ → rid32 r ≠ q → e ≠ some r →
       sint.Z j ≤ sint.Z (D.at r.val)
 
 /-- Two coverers. -/
@@ -57,20 +59,20 @@ def ValI (rc : RecG) (κ : Nat) (q i : w32) (D : Deps) (st : w8) : Prop :=
 
 /-! ## Rows -/
 
-theorem rid32_toNat (r : Fin 3) : (rid32 r).toNat = r.val := by revert r; decide
+theorem rid32_toNat (r : Fin nR) : (rid32 r).toNat = r.val := ridN_toNat r
 
-theorem rid32_inj {a b : Fin 3} (h : rid32 a = rid32 b) : a = b := by
+theorem rid32_inj {a b : Fin nR} (h : rid32 a = rid32 b) : a = b := by
   have := congrArg BitVec.toNat h
   rw [rid32_toNat, rid32_toNat] at this
   exact Fin.ext this
 
-theorem fin3_pigeon (a1 a2 b1 b2 : Fin 3) (ha : a1 ≠ a2) (hb : b1 ≠ b2) :
+theorem fin3_pigeon (a1 a2 b1 b2 : Fin nR) (ha : a1 ≠ a2) (hb : b1 ≠ b2) :
     a1 = b1 ∨ a1 = b2 ∨ a2 = b1 ∨ a2 = b2 := by
-  revert a1 a2 b1 b2; decide
+  revert a1 a2 b1 b2; nR_decide
 
-theorem fin3_other (w1 w2 L R : Fin 3) (hLR : L ≠ R) (h12 : w1 ≠ w2) (h1 : ¬ (w1 = L ∨ w1 = R)) :
+theorem fin3_other (w1 w2 L R : Fin nR) (hLR : L ≠ R) (h12 : w1 ≠ w2) (h1 : ¬ (w1 = L ∨ w1 = R)) :
     w2 = L ∨ w2 = R := by
-  revert w1 w2 L R; decide
+  revert w1 w2 L R; nR_decide
 
 /-! ## The core of D1 -/
 
@@ -78,17 +80,17 @@ section core
 variable {rc : RecG} {κ : Nat}
 
 /-- `w` covers `(q, i)` with an exception other than `R`. -/
-def Good (rc : RecG) (κ : Nat) (q i : w32) (D : Deps) (R w : Fin 3) : Prop :=
+def Good (rc : RecG) (κ : Nat) (q i : w32) (D : Deps) (R w : Fin nR) : Prop :=
   ∃ e, Cov rc κ q i D w e ∧ e ≠ some R
 
-theorem rec_of_good {q i : w32} {D : Deps} {R w : Fin 3} (g : Good rc κ q i D R w) :
+theorem rec_of_good {q i : w32} {D : Deps} {R w : Fin nR} (g : Good rc κ q i D R w) :
     ∃ t, rc w q i = some t := by
   obtain ⟨e, ⟨τ, -, ⟨t, ht, -⟩, -⟩, -⟩ := g
   exact ⟨t, ht⟩
 
 /-- A good coverer of `x` that misses `y`: it recorded `x` strictly before `y`. -/
 theorem lt_of_good (inj : ∀ w q j q' j' t, rc w q j = some t → rc w q' j' = some t → q = q' ∧ j = j')
-    {L R w : Fin 3} (hLR : L ≠ R) {ix iy : w32} {D : Deps}
+    {L R w : Fin nR} (hLR : L ≠ R) {ix iy : w32} {D : Deps}
     (nx : ¬ sint.Z iy ≤ sint.Z (D.at R.val)) (g : Good rc κ (rid32 L) ix D R w) :
     ∃ tx, rc w (rid32 L) ix = some tx ∧ ∀ ty, rc w (rid32 R) iy = some ty → tx < ty := by
   obtain ⟨e, ⟨τ, -, ⟨tx, h1, h2⟩, h3⟩, he⟩ := g
@@ -101,7 +103,7 @@ theorem lt_of_good (inj : ∀ w q j q' j' t, rc w q j = some t → rc w q' j' = 
     exact absurd (rid32_inj (inj _ _ _ _ _ _ h1 hy).1) hLR
 
 /-- A pair has a good member among the two rows. -/
-theorem good_rows {L R : Fin 3} (hLR : L ≠ R) {ix : w32} {D : Deps}
+theorem good_rows {L R : Fin nR} (hLR : L ≠ R) {ix : w32} {D : Deps}
     (hW : Wp2 rc κ (rid32 L) ix D) : ∃ a, (a = L ∨ a = R) ∧ Good rc κ (rid32 L) ix D R a := by
   obtain ⟨w1, w2, e, h12, c1, c2, he⟩ := hW
   by_cases h1 : w1 = L ∨ w1 = R
@@ -113,9 +115,9 @@ theorem good_rows {L R : Fin 3} (hLR : L ≠ R) {ix : w32} {D : Deps}
     · cases he; exact h1 (Or.inr rfl)
 
 /-- A member of a pair is good, or `R` is. -/
-theorem good_or_R {L R : Fin 3} {ix : w32} {D : Deps} {w1 w2 : Fin 3} {e : Option (Fin 3)}
+theorem good_or_R {L R : Fin nR} {ix : w32} {D : Deps} {w1 w2 : Fin nR} {e : Option (Fin nR)}
     (c1 : Cov rc κ (rid32 L) ix D w1 none) (c2 : Cov rc κ (rid32 L) ix D w2 e)
-    (he : e = none ∨ e = some w1) {w : Fin 3} (hw : w = w1 ∨ w = w2) :
+    (he : e = none ∨ e = some w1) {w : Fin nR} (hw : w = w1 ∨ w = w2) :
     Good rc κ (rid32 L) ix D R w ∨ Good rc κ (rid32 L) ix D R R := by
   rcases hw with rfl | rfl
   · exact Or.inl ⟨none, c1, by simp⟩
@@ -131,9 +133,9 @@ good coverer of `y` missing `x`. -/
 theorem owner_good_contra
     (own : ∀ w r j t, rc w (rid32 r) j = some t → ∃ t0, rc r (rid32 r) j = some t0 ∧ t0 ≤ t)
     (inj : ∀ w q j q' j' t, rc w q j = some t → rc w q' j' = some t → q = q' ∧ j = j')
-    {L R : Fin 3} (hLR : L ≠ R) {ix iy : w32} {Dx Dy : Deps}
+    {L R : Fin nR} (hLR : L ≠ R) {ix iy : w32} {Dx Dy : Deps}
     (nx : ¬ sint.Z iy ≤ sint.Z (Dx.at R.val)) (ny : ¬ sint.Z ix ≤ sint.Z (Dy.at L.val))
-    (gR : Good rc κ (rid32 L) ix Dx R R) {b : Fin 3} (hb : b = L ∨ b = R)
+    (gR : Good rc κ (rid32 L) ix Dx R R) {b : Fin nR} (hb : b = L ∨ b = R)
     (gb : Good rc κ (rid32 R) iy Dy L b) : False := by
   obtain ⟨tx, hx, kx⟩ := lt_of_good inj hLR nx gR
   obtain ⟨tyb, hyb, ky⟩ := lt_of_good inj (Ne.symm hLR) ny gb
@@ -151,7 +153,7 @@ theorem owner_good_contra
 theorem interf_core
     (own : ∀ w r j t, rc w (rid32 r) j = some t → ∃ t0, rc r (rid32 r) j = some t0 ∧ t0 ≤ t)
     (inj : ∀ w q j q' j' t, rc w q j = some t → rc w q' j' = some t → q = q' ∧ j = j')
-    {L R : Fin 3} (hLR : L ≠ R) {ix iy : w32} {Dx Dy : Deps}
+    {L R : Fin nR} (hLR : L ≠ R) {ix iy : w32} {Dx Dy : Deps}
     (hx : Wp2 rc κ (rid32 L) ix Dx) (hy : Wp2 rc κ (rid32 R) iy Dy) :
     sint.Z iy ≤ sint.Z (Dx.at R.val) ∨ sint.Z ix ≤ sint.Z (Dy.at L.val) := by
   refine Classical.byContradiction fun hn => ?_

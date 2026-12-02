@@ -25,6 +25,8 @@ namespace Perennial.gryff.pureA.A1d
 
 open Perennial Perennial.gryff.model Perennial.gryff.pure Perennial.gryff.kahn Perennial.gryff.pureA
 
+variable [GrN]
+
 /-! ## Broadcasts -/
 
 theorem mapM_mem' {α β : Type} {f : α → Option β} :
@@ -101,7 +103,7 @@ theorem stepAcceptReply_shape {s s' : RState} {m : AcceptReplyM} {o : List Out}
 /-! ## A bookkeeping update -/
 
 /-- The copy's bookkeeping changes in fields `CInv` does not read: `CInv` is kept. -/
-theorem inv_lb {c c1 : Cfg gNet} {G : GG} {a : Fin 3} {e : Ev} {s' : RState} {o : List Out}
+theorem inv_lb {c c1 : Cfg gNet} {G : GG} {a : Fin nR} {e : Ev} {s' : RState} {o : List Out}
     {q0 i0 : w32} {cp : Copy} {lb lb' : LB} (I : CInv c G)
     (hst : c1.st = fun j => if j = a then s' else c.st j)
     (hinf : c1.inflight = fun j =>
@@ -172,7 +174,7 @@ theorem inv_lb {c c1 : Cfg gNet} {G : GG} {a : Fin 3} {e : Ev} {s' : RState} {o 
 /-! ## The step -/
 
 /-- **`handleAcceptReply`** keeps `CInv` (same history). -/
-theorem inv_acceptReply_core {c c1 : Cfg gNet} {G : GG} {a : Fin 3} {m : AcceptReplyM}
+theorem inv_acceptReply_core {c c1 : Cfg gNet} {G : GG} {a : Fin nR} {m : AcceptReplyM}
     {s' : RState} {o : List Out} (I : CInv c G)
     (hst : c1.st = fun j => if j = a then s' else c.st j)
     (hinf : c1.inflight = fun j =>

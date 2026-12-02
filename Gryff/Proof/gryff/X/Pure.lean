@@ -368,6 +368,7 @@ theorem sendTo_rid (k : Fin 3) (m : Msg) : sendTo (replica2.rid32 k) m = some (.
   have hk := k.isLt
   have h1 : sint.Z (W32 (k.val : Int)) = k.val := by
     simp only [sint.Z]; rw [BitVec.toInt_ofInt]; exact Int.bmod_eq_of_le (by omega) (by omega)
+  have _hn3 : ((nR : Nat) : Int) = 3 := rfl
   rw [dif_pos (by rw [h1]; omega)]
   simp only [Option.map_some, Option.some.injEq]
   congr 1; apply Fin.ext; simp only [h1]; omega

@@ -32,6 +32,8 @@ namespace Perennial.gryff.pureA.AI
 open Perennial Perennial.gryff.model Perennial.gryff.pure Perennial.gryff.kahn Perennial.gryff.pureA
 open Perennial.gryff.pureA.AW
 
+variable [GrN]
+
 /-- Pointwise deps order (signed). -/
 def DLe (D D' : Deps) : Prop := ∀ k : Nat, sint.Z (D.at k) ≤ sint.Z (D'.at k)
 
@@ -44,16 +46,16 @@ def CandI (rc : RecG) (κ : Nat) (q i : w32) (ri : Option RecoveryInstance) : Pr
   ∀ r, ri = some r → r.cmds ≠ [] → ValI rc κ q i r.deps r.status
 
 /-- Facts about replica `a`'s copy `cp` of instance `(q, i)`. -/
-structure CopyI (rc : RecG) (κ : Nat) (dg : DepG) (q i : w32) (a : Fin 3) (cp : Copy) : Prop where
+structure CopyI (rc : RecG) (κ : Nat) (dg : DepG) (q i : w32) (a : Fin nR) (cp : Copy) : Prop where
   val : cp.cmds ≠ [] → cp.status ≠ St.NONE → ValI rc κ q i cp.deps cp.status ∧
-    (cp.status = St.PREACCEPTED → Cov rc κ q i cp.deps a none ∧ 3 ≤ cp.deps.length)
+    (cp.status = St.PREACCEPTED → Cov rc κ q i cp.deps a none ∧ nR ≤ cp.deps.length)
   own0 : cp.cmds ≠ [] → q = rid32 a → cp.ballot = 0 → cp.status = St.PREACCEPTED →
     ∃ D, dg q i = some D ∧ DLe D cp.deps
   cand : ∀ lb, cp.lb = some lb → ¬ isCommitted cp.status → CandI rc κ q i lb.recoveryInst
 
 /-- Facts about a message in flight to `d`. -/
-def MsgI (rc : RecG) (κ : Nat) (dg : DepG) (d : Fin 3) : Msg → Prop
-  | .preAccept m => m.cmds ≠ [] → 3 ≤ m.deps.length ∧ SameRow m.replica m.inst m.deps ∧
+def MsgI (rc : RecG) (κ : Nat) (dg : DepG) (d : Fin nR) : Msg → Prop
+  | .preAccept m => m.cmds ≠ [] → nR ≤ m.deps.length ∧ SameRow m.replica m.inst m.deps ∧
       (∃ w, w ≠ d ∧ Cov rc κ m.replica m.inst m.deps w none) ∧
       (m.ballot = 0 → dg m.replica m.inst = some m.deps)
   | .preAcceptReply m => m.ok ≠ FALSE → SameRow m.replica m.inst m.deps ∧
@@ -68,17 +70,17 @@ def MsgI (rc : RecG) (κ : Nat) (dg : DepG) (d : Fin 3) : Msg → Prop
 
 /-- **The interference invariant.** -/
 structure IInv (c : Cfg gNet) (κ : Nat) (rc : RecG) (dg : DepG) : Prop where
-  loc : ∀ a : Fin 3, Loc (c.st a)
+  loc : ∀ a : Fin nR, Loc (c.st a)
   clock : ∀ w q j t, rc w q j = some t → t < κ
   inj : ∀ w q j q' j' t, rc w q j = some t → rc w q' j' = some t → q = q' ∧ j = j'
   own : ∀ w r j t, rc w (rid32 r) j = some t → ∃ t0, rc r (rid32 r) j = some t0 ∧ t0 ≤ t
-  born : ∀ w q j t, rc w q j = some t → ∃ r : Fin 3, q = rid32 r ∧
+  born : ∀ w q j t, rc w q j = some t → ∃ r : Fin nR, q = rid32 r ∧
     sint.Z j < sint.Z ((c.st r).crt (rid32 r))
-  dgRec : ∀ q j D, dg q j = some D → ∃ r : Fin 3, ∃ t, q = rid32 r ∧ rc r q j = some t
-  confLen : ∀ a, (c.st a).conf.length = 3
-  tab : ∀ (a r : Fin 3) j t, rc a (rid32 r) j = some t →
+  dgRec : ∀ q j D, dg q j = some D → ∃ r : Fin nR, ∃ t, q = rid32 r ∧ rc r q j = some t
+  confLen : ∀ a, (c.st a).conf.length = nR
+  tab : ∀ (a r : Fin nR) j t, rc a (rid32 r) j = some t →
     ∃ hi, (c.st a).confAt r.val = some hi ∧ sint.Z j ≤ sint.Z hi
-  ownRow : ∀ (a : Fin 3) j, 0 ≤ sint.Z j → sint.Z j < sint.Z ((c.st a).crt (rid32 a)) →
+  ownRow : ∀ (a : Fin nR) j, 0 ≤ sint.Z j → sint.Z j < sint.Z ((c.st a).crt (rid32 a)) →
     ∃ t, rc a (rid32 a) j = some t
   copies : ∀ a q i cp, cpOf c a q i = some cp → CopyI rc κ dg q i a cp
   msgs : ∀ d m, m ∈ c.inflight d → MsgI rc κ dg d m
@@ -92,13 +94,14 @@ theorem intf_init : IInv (Cfg.init gNet) 0 (fun _ _ _ => none) (fun _ _ => none)
   own _ _ _ _ h := by cases h
   born _ _ _ _ h := by cases h
   dgRec _ _ _ h := by cases h
-  confLen _ := rfl
+  confLen _ := by show (RState.init _).conf.length = nR; simp [RState.init]
   tab _ _ _ _ h := by cases h
   ownRow a j h0 hlt := by
     exfalso
     have e : sint.Z ((Cfg.init gNet).st a |>.crt (rid32 a)) = 0 := by
-      obtain ⟨a, ha⟩ := a
-      rcases a with _ | _ | _ | a <;> first | omega | rfl
+      show sint.Z ((RState.init a.val).crtInstance.getD _ 0) = 0
+      simp only [RState.init, List.getD_eq_getElem?_getD, List.getElem?_replicate]
+      split <;> rfl
     omega
   copies _ _ _ _ h := by cases h
   msgs _ _ h := by cases h
@@ -111,7 +114,7 @@ theorem interf_vals {c : Cfg gNet} {κ : Nat} {rc : RecG} {dg : DepG} (I : IInv 
     {q i q' i' : w32} {D D' : Deps} (hv : SameRow q i D ∧ Wp2 rc κ q i D)
     (hv' : SameRow q' i' D' ∧ Wp2 rc κ q' i' D') (hne : (q, i) ≠ (q', i')) :
     sint.Z i' ≤ sint.Z (D.at q'.toNat) ∨ sint.Z i ≤ sint.Z (D'.at q.toNat) := by
-  have row : ∀ {q i D}, Wp2 rc κ q i D → ∃ r : Fin 3, q = rid32 r := by
+  have row : ∀ {q i D}, Wp2 rc κ q i D → ∃ r : Fin nR, q = rid32 r := by
     intro q i D h
     obtain ⟨w1, -, -, -, ⟨τ, -, ⟨t, ht, -⟩, -⟩, -⟩ := h
     obtain ⟨r, hr, -⟩ := I.born _ _ _ _ ht
@@ -130,7 +133,7 @@ theorem interf_vals {c : Cfg gNet} {κ : Nat} {rc : RecG} {dg : DepG} (I : IInv 
 
 /-- A committed copy's value. -/
 theorem copy_committed {c : Cfg gNet} {κ : Nat} {rc : RecG} {dg : DepG} (I : IInv c κ rc dg)
-    {a : Fin 3} {q i : w32} {cp : Copy} (h : (c.st a).inst q i = some cp)
+    {a : Fin nR} {q i : w32} {cp : Copy} (h : (c.st a).inst q i = some cp)
     (hs : cp.status = St.COMMITTED ∨ cp.status = St.EXECUTED) (hc : cp.cmds ≠ []) :
     SameRow q i cp.deps ∧ Wp2 rc κ q i cp.deps := by
   have hn : cp.status ≠ St.NONE := by rcases hs with e | e <;> rw [e] <;> decide
@@ -138,12 +141,12 @@ theorem copy_committed {c : Cfg gNet} {κ : Nat} {rc : RecG} {dg : DepG} (I : II
   exact ⟨h1, h3 (by unfold Strong; rcases hs with e | e <;> simp [e])⟩
 
 theorem commit_committed {c : Cfg gNet} {κ : Nat} {rc : RecG} {dg : DepG} (I : IInv c κ rc dg)
-    {d : Fin 3} {m : ECommitM} (h : Msg.commit m ∈ c.inflight d) (hc : m.cmds ≠ []) :
+    {d : Fin nR} {m : ECommitM} (h : Msg.commit m ∈ c.inflight d) (hc : m.cmds ≠ []) :
     SameRow m.replica m.inst m.deps ∧ Wp2 rc κ m.replica m.inst m.deps :=
   I.msgs d _ h hc
 
 theorem reply_committed {c : Cfg gNet} {κ : Nat} {rc : RecG} {dg : DepG} (I : IInv c κ rc dg)
-    {d : Fin 3} {m : PrepareReplyM} (h : Msg.prepareReply m ∈ c.inflight d)
+    {d : Fin nR} {m : PrepareReplyM} (h : Msg.prepareReply m ∈ c.inflight d)
     (hs : m.status = St.COMMITTED ∨ m.status = St.EXECUTED) (hc : m.cmds ≠ []) :
     SameRow m.replica m.inst m.deps ∧ Wp2 rc κ m.replica m.inst m.deps := by
   have hn : m.status ≠ St.NONE := by rcases hs with e | e <;> rw [e] <;> decide

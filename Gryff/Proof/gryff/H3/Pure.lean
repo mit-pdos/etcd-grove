@@ -18,6 +18,8 @@ namespace Perennial.gryff.replica2.h3
 
 open Perennial.gryff.model
 
+variable [GrN]
+
 /-- An ACCEPTED reply beats the candidate (none, not ACCEPTED, or of a smaller `vbal`). -/
 def prBetter (lb : LB) (m : PrepareReplyM) : Bool :=
   match lb.recoveryInst with
@@ -283,7 +285,7 @@ theorem sendPeer_some (s : RState) (k : Fin 3) (hid : s.id = BitVec.ofNat 32 k.v
   · simp [hx] at h
   · simp only [hx, ↓reduceIte] at h
     by_cases hr : 0 ≤ sint.Z x ∧ sint.Z x < 3
-    · rw [dif_pos hr] at h
+    · rw [dif_pos (show 0 ≤ sint.Z x ∧ sint.Z x < (nR : Int) from hr)] at h
       simp only [Option.map_some, Option.some.injEq] at h
       have hx' : x = BitVec.ofNat 32 (sint.Z x).toNat := by
         have hc := BitVec.toInt_eq_toNat_cond x
@@ -294,7 +296,7 @@ theorem sendPeer_some (s : RState) (k : Fin 3) (hid : s.id = BitVec.ofNat 32 k.v
         split at hc <;> omega
       refine ⟨⟨(sint.Z x).toNat, by omega⟩, hx', ?_, h.symm⟩
       intro e; apply hx; rw [hid, hx', ← e]
-    · simp [hr] at h
+    · rw [dif_neg (show ¬(0 ≤ sint.Z x ∧ sint.Z x < (nR : Int)) from hr)] at h; simp at h
 
 end Perennial.gryff.replica2.h3
 

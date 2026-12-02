@@ -22,7 +22,9 @@ namespace Perennial.gryff.pureA.A1b
 
 open Perennial Perennial.gryff.model Perennial.gryff.pure Perennial.gryff.kahn Perennial.gryff.pureA
 
-theorem copyOk_Geq {c : Cfg gNet} {G G' : GG} {q i : w32} {a : Fin 3} {cp : Copy}
+variable [GrN]
+
+theorem copyOk_Geq {c : Cfg gNet} {G G' : GG} {q i : w32} {a : Fin nR} {cp : Copy}
     (e : G' q i = G q i) (h : CopyOk c G q i a cp) : CopyOk c G' q i a cp := by
   refine ⟨h.nonneg, h.ballotForm, h.vbalLe, h.stOk, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
     rw [e]
@@ -36,12 +38,12 @@ theorem copyOk_Geq {c : Cfg gNet} {G G' : GG} {q i : w32} {a : Fin 3} {cp : Copy
   · exact h.preparing
   · exact h.eqTrack
 
-theorem copyOk_balEq {c c1 : Cfg gNet} {G : GG} {q i : w32} {a : Fin 3} {cp : Copy}
+theorem copyOk_balEq {c c1 : Cfg gNet} {G : GG} {q i : w32} {a : Fin nR} {cp : Copy}
     (hb : balOf c1 q i = balOf c q i) (h : CopyOk c G q i a cp) : CopyOk c1 G q i a cp :=
   { h with preparing := by rw [hb]; exact h.preparing }
 
 /-- **A step changing one copy of its replica** (same ballot) keeps the invariant. -/
-theorem oneCopy_inv {c c1 : Cfg gNet} {G G' : GG} {a : Fin 3} {e : Ev} {z : Msg} {s1 : RState}
+theorem oneCopy_inv {c c1 : Cfg gNet} {G G' : GG} {a : Fin nR} {e : Ev} {z : Msg} {s1 : RState}
     {o : List Out} {q i : w32} {cp0 cp' : Copy}
     (I : CInv c G)
     (hst : c1.st = fun j => if j = a then s1 else c.st j)
@@ -61,33 +63,33 @@ theorem oneCopy_inv {c c1 : Cfg gNet} {G G' : GG} {a : Fin 3} {e : Ev} {z : Msg}
     (hnew : CopyOk c G' q i a cp')
     (hpm : ∀ lb, cp'.lb = some lb → lb.preparing = true → ¬ isCommitted cp'.status →
       Own (sint.Z cp'.ballot) a →
-      (∀ Y : Fin 3, (infR c1 Y).countP (isPrepareAt q i cp'.ballot) +
+      (∀ Y : Fin nR, (infR c1 Y).countP (isPrepareAt q i cp'.ballot) +
         (infR c1 a).countP (isOKReplyAt q i cp'.ballot Y) ≤ 1) ∧
       (sint.Z lb.prepareOKs = 1 → a ≠ rowOf q ∧
         (infR c1 (rowOf q)).countP (isPrepareAt q i cp'.ballot) = 0 ∧
         (infR c1 a).countP (isOKReplyAt q i cp'.ballot (rowOf q)) = 0))
-    (hsent : ∀ (d : Fin 3) y, y ∈ sentR d o → MsgOk c1 G' d y ∧
+    (hsent : ∀ (d : Fin nR) y, y ∈ sentR d o → MsgOk c1 G' d y ∧
       (msgInst y = none ∨ msgInst y = some (q, i)) ∧ (∀ x, y = .preAccept x → x.ballot ≠ 0) ∧
       (∀ q' i' b, isPrepareAt q' i' b y = false) ∧ (∀ q' i' b Y, isOKReplyAt q' i' b Y y = false)) :
     CInv c1 G' ∧ ∀ q' i', Evolve (rowOf q') (G q' i') (balOf c q' i') (G' q' i') (balOf c1 q' i') := by
   have hsta : c1.st a = s1 := by rw [hst]; exact if_pos rfl
-  have hsto : ∀ j : Fin 3, j ≠ a → c1.st j = c.st j := by
+  have hsto : ∀ j : Fin nR, j ≠ a → c1.st j = c.st j := by
     intro j hj; rw [hst]; exact if_neg hj
   have hcpa : ∀ q' i', cpOf c1 a q' i' =
       if q' = q ∧ i' = i then some cp' else cpOf c a q' i' := by
     intro q' i'; simp only [cpOf, hsta]; exact hs1 q' i'
-  have hcpo : ∀ j : Fin 3, j ≠ a → ∀ q' i', cpOf c1 j q' i' = cpOf c j q' i' := by
+  have hcpo : ∀ j : Fin nR, j ≠ a → ∀ q' i', cpOf c1 j q' i' = cpOf c j q' i' := by
     intro j hj q' i'; simp only [cpOf, hsto j hj]
-  have hcpn : ∀ (j : Fin 3) q' i', ¬ (j = a ∧ q' = q ∧ i' = i) → cpOf c1 j q' i' = cpOf c j q' i' := by
+  have hcpn : ∀ (j : Fin nR) q' i', ¬ (j = a ∧ q' = q ∧ i' = i) → cpOf c1 j q' i' = cpOf c j q' i' := by
     intro j q' i' hn
     by_cases hj : j = a
     · subst hj; rw [hcpa, if_neg (fun h' => hn ⟨rfl, h'⟩)]
     · exact hcpo j hj _ _
-  have hid : ∀ j : Fin 3, (c1.st j).id = rid32 j := by
+  have hid : ∀ j : Fin nR, (c1.st j).id = rid32 j := by
     intro j; by_cases hj : j = a
     · subst hj; rw [hsta, hs1id]; exact I.ids _
     · rw [hsto j hj]; exact I.ids j
-  have hcrt : ∀ (j : Fin 3) q', (c1.st j).crt q' = (c.st j).crt q' := by
+  have hcrt : ∀ (j : Fin nR) q', (c1.st j).crt q' = (c.st j).crt q' := by
     intro j q'; by_cases hj : j = a
     · subst hj; rw [hsta]; simp only [RState.crt, hs1crt]
     · rw [hsto j hj]
@@ -107,16 +109,16 @@ theorem oneCopy_inv {c c1 : Cfg gNet} {G G' : GG} {a : Fin 3} {e : Ev} {z : Msg}
     · obtain ⟨rfl, rfl⟩ := hq; exact X.cre v h
     · rw [hGo q' i' hq] at h; exact h
   have hcnt := countP_step hinf hze hz
-  have hle : ∀ (j : Fin 3) (p : Msg → Bool), (∀ d y, y ∈ sentR d o → p y = false) →
+  have hle : ∀ (j : Fin nR) (p : Msg → Bool), (∀ d y, y ∈ sentR d o → p y = false) →
       (infR c1 j).countP p ≤ (infR c j).countP p := by
     intro j p hp
     have e := hcnt j p
     have : (sentR j o).countP p = 0 := List.countP_eq_zero.2 fun y hy => by simp [hp j y hy]
     omega
   have I0 := I.inst q i
-  refine ⟨⟨hid, fun q' i' => ?_, fun (d : Fin 3) (y : Msg) hy => ?_, fun j q' => ?_,
-    fun j q' i' cp hc => ?_, fun (d : Fin 3) (y : Msg) q' j hy hj => ?_, fun (j : Fin 3) => ?_,
-    fun (q0 : Fin 3) j0 h0 h1 => ?_, fun (R' : Fin 3) q' i' cp lb hc hl hp hnc ho => ?_⟩, E⟩
+  refine ⟨⟨hid, fun q' i' => ?_, fun (d : Fin nR) (y : Msg) hy => ?_, fun j q' => ?_,
+    fun j q' i' cp hc => ?_, fun (d : Fin nR) (y : Msg) q' j hy hj => ?_, fun (j : Fin nR) => ?_,
+    fun (q0 : Fin nR) j0 h0 h1 => ?_, fun (R' : Fin nR) q' i' cp lb hc hl hp hnc ho => ?_⟩, E⟩
   · -- instances
     by_cases hq : q' = q ∧ i' = i
     · obtain ⟨h1, h2⟩ := hq; subst q' i'
@@ -233,10 +235,10 @@ theorem oneCopy_inv {c c1 : Cfg gNet} {G G' : GG} {a : Fin 3} {e : Ev} {z : Msg}
       exact hpm lb hl hp hnc ho
     · rw [hcpn R' q' i' hA'] at hc
       obtain ⟨k1, k2⟩ := I.prepMult R' q' i' cp lb hc hl hp hnc ho
-      have hP : ∀ Y : Fin 3, (infR c1 Y).countP (isPrepareAt q' i' cp.ballot) ≤
+      have hP : ∀ Y : Fin nR, (infR c1 Y).countP (isPrepareAt q' i' cp.ballot) ≤
           (infR c Y).countP (isPrepareAt q' i' cp.ballot) :=
         fun Y => hle Y _ fun d y hy => (hsent d y hy).2.2.2.1 _ _ _
-      have hO : ∀ Y : Fin 3, (infR c1 R').countP (isOKReplyAt q' i' cp.ballot Y) ≤
+      have hO : ∀ Y : Fin nR, (infR c1 R').countP (isOKReplyAt q' i' cp.ballot Y) ≤
           (infR c R').countP (isOKReplyAt q' i' cp.ballot Y) :=
         fun Y => hle R' _ fun d y hy => (hsent d y hy).2.2.2.2 _ _ _ _
       refine ⟨fun Y => ?_, fun h1 => ?_⟩
@@ -275,17 +277,18 @@ theorem mapM_memA {α β : Type} {f : α → Option β} :
         · obtain ⟨a', ha', h'⟩ := mapM_memA hl y hy
           exact ⟨a', by simp [ha'], h'⟩
 
-theorem dstOf_some {q : w32} {d : Fin 3} (h : dstOf q = some d) : rid32 d = q := by
+theorem dstOf_some {q : w32} {d : Fin nR} (h : dstOf q = some d) : rid32 d = q := by
   unfold dstOf at h
   split at h
   · rename_i h'
     cases h
+    have h3 := h'
     have e : rowOf q = ⟨(sint.Z q).toNat, by omega⟩ := by
-      unfold rowOf; rw [dite_eq_left_of_eq_true (eq_true h')]
+      unfold rowOf; rw [dite_eq_left_of_eq_true (eq_true h3)]
     rw [← e]; exact rid32_rowOf (by unfold rowOk; exact decide_eq_true h')
   · cases h
 
-theorem mem_sentR {o : List Out} {d : Fin 3} {y : Msg} (h : y ∈ sentR d o) : Out.send d y ∈ o := by
+theorem mem_sentR {o : List Out} {d : Fin nR} {y : Msg} (h : y ∈ sentR d o) : Out.send d y ∈ o := by
   unfold sentR at h
   obtain ⟨x, hx, hx'⟩ := List.mem_filterMap.1 h
   cases x with
@@ -298,7 +301,7 @@ theorem mem_sentR {o : List Out} {d : Fin 3} {y : Msg} (h : y ∈ sentR d o) : O
 
 /-- A broadcast's messages: `msg`, to peers. -/
 theorem bcast_sent' {s : RState} {msg : Msg} {o : List Out}
-    (h : bcast s msg = some o) : ∀ (d : Fin 3) y, y ∈ sentR d o → y = msg ∧ rid32 d ≠ s.id := by
+    (h : bcast s msg = some o) : ∀ (d : Fin nR) y, y ∈ sentR d o → y = msg ∧ rid32 d ≠ s.id := by
   intro d y hy
   obtain ⟨q, -, hq⟩ := mapM_memA h _ (mem_sentR hy)
   unfold sendPeer at hq; split at hq
@@ -309,8 +312,8 @@ theorem bcast_sent' {s : RState} {msg : Msg} {o : List Out}
     cases e
     exact ⟨rfl, by rw [dstOf_some hd']; exact hne⟩
 
-theorem bcast_sent {s : RState} {a : Fin 3} {msg : Msg} {o : List Out} (hid : s.id = rid32 a)
-    (h : bcast s msg = some o) : ∀ (d : Fin 3) y, y ∈ sentR d o → y = msg ∧ d ≠ a := by
+theorem bcast_sent {s : RState} {a : Fin nR} {msg : Msg} {o : List Out} (hid : s.id = rid32 a)
+    (h : bcast s msg = some o) : ∀ (d : Fin nR) y, y ∈ sentR d o → y = msg ∧ d ≠ a := by
   intro d y hy
   obtain ⟨q, -, hq⟩ := mapM_memA h _ (mem_sentR hy)
   unfold sendPeer at hq; split at hq
@@ -341,7 +344,7 @@ theorem startPhase1_facts {s s' : RState} {q i b : w32} {ps : List Proposal} {cm
     ∃ cp, (∀ q' i', s'.inst q' i' = if q' = q ∧ i' = i then some cp else s.inst q' i') ∧
       s'.id = s.id ∧ s'.crtInstance = s.crtInstance ∧ cp.ballot = b ∧ cp.vbal = b ∧
       cp.status = St.PREACCEPTED ∧ (∀ lb, cp.lb = some lb → lb.preparing = false) ∧
-      ∀ (d : Fin 3) y, y ∈ sentR d o → ∃ x : PreAcceptM, y = .preAccept x ∧ x.leaderId = s.id ∧
+      ∀ (d : Fin nR) y, y ∈ sentR d o → ∃ x : PreAcceptM, y = .preAccept x ∧ x.leaderId = s.id ∧
         x.replica = q ∧ x.inst = i ∧ x.ballot = b ∧ rid32 d ≠ s.id := by
   unfold startPhase1 at h
   peel h
@@ -367,7 +370,7 @@ theorem pre_facts : ¬ isCommitted St.PREACCEPTED ∧ isPre St.PREACCEPTED ∧ S
   unfold isCommitted isPre; decide
 
 /-- A replica's votes are at most its copy's ballot (not committed). -/
-theorem votes_le_ballot {c : Cfg gNet} {G : GG} {q i : w32} {a : Fin 3} {cp : Copy}
+theorem votes_le_ballot {c : Cfg gNet} {G : GG} {q i : w32} {a : Fin nR} {cp : Copy}
     (k : CopyOk c G q i a cp) (hnc : ¬ isCommitted cp.status) :
     ∀ b' u, (G q i).acc a b' u → b' ≤ sint.Z cp.ballot := by
   intro b' u hu
@@ -379,7 +382,7 @@ theorem votes_le_ballot {c : Cfg gNet} {G : GG} {q i : w32} {a : Fin 3} {cp : Co
 
 /-- The Accept decisions (an ACCEPTED or counted candidate, a no-op): the recoverer's copy becomes
 ACCEPTED at its ballot with the proposal `c'.valA`, Accepts to the peers. -/
-theorem accept_branch {c c1 : Cfg gNet} {G : GG} {a : Fin 3} {m : PrepareReplyM} {s' : RState}
+theorem accept_branch {c c1 : Cfg gNet} {G : GG} {a : Fin nR} {m : PrepareReplyM} {s' : RState}
     {o : List Out} {cp0 c' : Copy} (I : CInv c G)
     (hst : c1.st = fun j => if j = a then s' else c.st j)
     (hinf : c1.inflight = fun j =>
@@ -440,7 +443,7 @@ theorem accept_branch {c c1 : Cfg gNet} {G : GG} {a : Fin 3} {m : PrepareReplyM}
     Or.inr ⟨rfl, by rw [hcb], rfl⟩⟩
 
 /-- The restart decision: `startPhase1` at the recoverer's ballot. -/
-theorem restart_branch {c c1 : Cfg gNet} {G : GG} {a : Fin 3} {m : PrepareReplyM} {s' : RState}
+theorem restart_branch {c c1 : Cfg gNet} {G : GG} {a : Fin nR} {m : PrepareReplyM} {s' : RState}
     {o : List Out} {cp0 : Copy} {lbx : LB} {ps : List Proposal} {cmds : List Cmd} (I : CInv c G)
     (hst : c1.st = fun j => if j = a then s' else c.st j)
     (hinf : c1.inflight = fun j =>
@@ -510,7 +513,7 @@ theorem restart_branch {c c1 : Cfg gNet} {G : GG} {a : Fin 3} {m : PrepareReplyM
 /-! ## `handlePrepareReply` -/
 
 /-- **`stepPrepareReply` keeps the invariant.** -/
-theorem prepareReply_inv {c c1 : Cfg gNet} {G : GG} {a : Fin 3} {m : PrepareReplyM} {s' : RState}
+theorem prepareReply_inv {c c1 : Cfg gNet} {G : GG} {a : Fin nR} {m : PrepareReplyM} {s' : RState}
     {o : List Out} (I : CInv c G)
     (hst : c1.st = fun j => if j = a then s' else c.st j)
     (hinf : c1.inflight = fun j =>
@@ -522,7 +525,7 @@ theorem prepareReply_inv {c c1 : Cfg gNet} {G : GG} {a : Fin 3} {m : PrepareRepl
   have hm' : Msg.prepareReply m ∈ infR c a := hm
   have hzpa : ∀ x, Msg.prepareReply m ≠ .preAccept x := fun x h => by cases h
   have hcnt := countP_step hinf hze hm'
-  have hdec : o = [] → ∀ (j : Fin 3) p, (infR c1 j).countP p ≤ (infR c j).countP p := by
+  have hdec : o = [] → ∀ (j : Fin nR) p, (infR c1 j).countP p ≤ (infR c j).countP p := by
     intro ho j p; have := hcnt j p; subst ho; simp only [sentR, List.filterMap_nil,
       List.countP_nil] at this; omega
   obtain ⟨cp0, hc0⟩ := stepPrepareReply_some h
@@ -530,7 +533,7 @@ theorem prepareReply_inv {c c1 : Cfg gNet} {G : GG} {a : Fin 3} {m : PrepareRepl
   have hid := I.ids a
   have hMsg := I.msgs a _ hm
   have k0 := (I.inst m.replica m.inst).copies a cp0 hc0'
-  have hnosent : ∀ (d : Fin 3) y, y ∉ sentR d [] := fun d y hy => by simp [sentR] at hy
+  have hnosent : ∀ (d : Fin nR) y, y ∉ sentR d [] := fun d y hy => by simp [sentR] at hy
   rcases stepPrepareReply_cases h with ⟨rfl, rfl⟩ | ⟨c0, lb0, hc, hl, rfl, rfl⟩ |
     ⟨c0, lb0, hc, hl, hp, hnc, hok, hb, hms, rfl, hbc⟩ |
     ⟨c0, lb0, hc, hl, hp, hnc, hok, hb, hms, hcmd, hbox, hpm⟩

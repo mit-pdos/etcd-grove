@@ -17,6 +17,8 @@ namespace Perennial.gryff.pureA.SPA
 
 open Perennial Perennial.gryff.model Perennial.gryff.pure Perennial.gryff.kahn
 
+variable [GrN]
+
 def Bump (s : RState) (m : PreAcceptM) (s1 : RState) : Prop :=
   s1 = s ∨ (sge m.inst (s.crt m.replica) = true ∧ s1 = s.setCrt m.replica (m.inst + 1))
 

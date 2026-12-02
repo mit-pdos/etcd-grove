@@ -20,7 +20,9 @@ namespace Perennial.gryff.pureA.AI
 open Perennial Perennial.gryff.model Perennial.gryff.pure Perennial.gryff.kahn Perennial.gryff.pureA
 open Perennial.gryff.pureA.AW
 
-variable {rc : RecG} {κ : Nat} {dg : DepG} {s s' : RState} {a : Fin 3} {o : List Out}
+variable [GrN]
+
+variable {rc : RecG} {κ : Nat} {dg : DepG} {s s' : RState} {a : Fin nR} {o : List Out}
 
 /-! ## Helpers -/
 
@@ -52,7 +54,7 @@ theorem cM {q i : w32} {c : Copy} (h : CopyI rc κ dg q i a c) :
 theorem wM {q i : w32} {D : Deps} (h : Wp2 rc κ q i D) : Wp2 (addRec rc a κ none) (κ + 1) q i D :=
   wp2_mono (addRec_ext rc a κ none) (Nat.le_succ _) h
 
-theorem vM {q i : w32} {D : Deps} {w : Fin 3} {e : Option (Fin 3)} (h : Cov rc κ q i D w e) :
+theorem vM {q i : w32} {D : Deps} {w : Fin nR} {e : Option (Fin nR)} (h : Cov rc κ q i D w e) :
     Cov (addRec rc a κ none) (κ + 1) q i D w e :=
   cov_mono (addRec_ext rc a κ none) (Nat.le_succ _) h
 
@@ -167,7 +169,7 @@ theorem li_preAcceptReply {m : PreAcceptReplyM} (C : CtxI rc κ dg s a)
   -- the merged value
   have hv : c2.cmds ≠ [] → SameRow m.replica m.inst c2.deps ∧
       Wp2 (addRec rc a κ none) (κ + 1) m.replica m.inst c2.deps ∧
-      Cov (addRec rc a κ none) (κ + 1) m.replica m.inst c2.deps a none ∧ 3 ≤ c2.deps.length ∧
+      Cov (addRec rc a κ none) (κ + 1) m.replica m.inst c2.deps a none ∧ nR ≤ c2.deps.length ∧
       DLe c.deps c2.deps := by
     intro hn
     rw [M.cmds] at hn

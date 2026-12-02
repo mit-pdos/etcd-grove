@@ -28,10 +28,12 @@ namespace Perennial.gryff.pureA.SPA
 
 open Perennial Perennial.gryff.model Perennial.gryff.pure Perennial.gryff.kahn
 
+variable [GrN]
+
 /-- The history with a fast commit of `v`. -/
 def addFast (g : Gh Val) (v : Val) : Gh Val := { g with fast := fun w => g.fast w ∨ w = v }
 
-theorem ainv_fastOnly {g : Gh Val} {bal bal' : Fin 3 → Option Int} {L : Fin 3} {f : Val → Prop}
+theorem ainv_fastOnly {g : Gh Val} {bal bal' : Fin nR → Option Int} {L : Fin nR} {f : Val → Prop}
     (I : AInv g bal L) (E : Evolve L g bal { g with fast := f } bal') :
     AInv { g with fast := f } bal' L where
   prop_uniq := I.prop_uniq
@@ -80,7 +82,7 @@ theorem z0_iff {x : w32} (h : sint.Z x = 0) : x = 0 := by
 set_option maxHeartbeats 1000000 in
 /-- Proposer `a`'s PREACCEPTED copy `cp` of `(q, i)` at ballot `b` becomes ACCEPTED at `b` with
 value `c'.valA`, and the Accepts go to the peers. -/
-theorem inv_acceptOwn {c c1 : Cfg gNet} {G : GG} {a : Fin 3} {q i : w32} {cp c' : Copy}
+theorem inv_acceptOwn {c c1 : Cfg gNet} {G : GG} {a : Fin nR} {q i : w32} {cp c' : Copy}
     {m0 : Msg} {o : List Out} (I : CInv c G)
     (hst : c1.st = fun j => if j = a then (c.st a).setInst q i c' else c.st j)
     (hinf : c1.inflight = fun j =>
@@ -208,7 +210,7 @@ theorem inv_acceptOwn {c c1 : Cfg gNet} {G : GG} {a : Fin 3} {q i : w32} {cp c' 
 set_option maxHeartbeats 1000000 in
 /-- The leader `a`'s PREACCEPTED ballot-0 copy `cp` of `(q, i)` is committed (`leaderCommit` of a
 copy `c2` with `cp`'s value, ballot and vbal) on an unchanged pre-accept. -/
-theorem inv_fast {c c1 : Cfg gNet} {G : GG} {a : Fin 3} {q i : w32} {cp c2 : Copy} {lb2 : LB}
+theorem inv_fast {c c1 : Cfg gNet} {G : GG} {a : Fin nR} {q i : w32} {cp c2 : Copy} {lb2 : LB}
     {m0 : Msg} {s' : RState} {o : List Out} (I : CInv c G)
     (hst : c1.st = fun j => if j = a then s' else c.st j)
     (hinf : c1.inflight = fun j =>
@@ -307,7 +309,7 @@ theorem inv_fast {c c1 : Cfg gNet} {G : GG} {a : Fin 3} {q i : w32} {cp c2 : Cop
 set_option maxHeartbeats 1000000 in
 /-- `a`'s PREACCEPTED copy `cp` is replaced by `cp'` with the same status, ballot, vbal and
 bookkeeping read by `CInv` (the value may change, but not at the leader's ballot 0); nothing sent. -/
-theorem inv_keepPre {c c1 : Cfg gNet} {G : GG} {a : Fin 3} {q i : w32} {cp cp' : Copy}
+theorem inv_keepPre {c c1 : Cfg gNet} {G : GG} {a : Fin nR} {q i : w32} {cp cp' : Copy}
     {m0 : Msg} (I : CInv c G)
     (hst : c1.st = fun j => if j = a then (c.st a).setInst q i cp' else c.st j)
     (hinf : c1.inflight = fun j =>
@@ -407,18 +409,18 @@ theorem inv_keepPre {c c1 : Cfg gNet} {G : GG} {a : Fin 3} {q i : w32} {cp cp' :
 
 /-! ## `handlePreAcceptOK` -/
 
-theorem ballot0_of {c : Cfg gNet} {G : GG} {q i : w32} {a : Fin 3} {cp : Copy}
+theorem ballot0_of {c : Cfg gNet} {G : GG} {q i : w32} {a : Fin nR} {cp : Copy}
     (hC : CopyOk c G q i a cp) (h : isInitialBallot cp.ballot = true) : cp.ballot = 0 := by
   rcases hC.ballotForm with h0 | ⟨R, hR⟩
   · exact h0
   · have := own_ge hR; have := init_lt h; omega
 
-theorem safeAt0 {g : Gh Val} {bal : Fin 3 → Option Int} {L : Fin 3} {v : Val} :
+theorem safeAt0 {g : Gh Val} {bal : Fin nR → Option Int} {L : Fin nR} {v : Val} :
     SafeAt g bal L (sint.Z (0 : w32)) v := by
   intro b' h0 h1; rw [z0] at h1; omega
 
 /-- **`handlePreAcceptOK` keeps the invariant.** -/
-theorem inv_preAcceptOK_core {c c1 : Cfg gNet} {G : GG} {a : Fin 3} {m : PreAcceptOKM} {s' : RState}
+theorem inv_preAcceptOK_core {c c1 : Cfg gNet} {G : GG} {a : Fin nR} {m : PreAcceptOKM} {s' : RState}
     {o : List Out} (I : CInv c G)
     (hst : c1.st = fun j => if j = a then s' else c.st j)
     (hinf : c1.inflight = fun j =>
@@ -454,18 +456,18 @@ theorem inv_preAcceptOK_core {c c1 : Cfg gNet} {G : GG} {a : Fin 3} {m : PreAcce
 theorem prod3_eq {α β γ : Type} {p : α × β × γ} {z : γ} (h : p.2.2 = z) : p = (p.1, p.2.1, z) := by
   obtain ⟨x, y, w⟩ := p; cases h; rfl
 
-theorem ofNat_ne_rid {k : Nat} {L : Fin 3} (hk : k < 3) (hne : k ≠ L.val) :
+theorem ofNat_ne_rid {k : Nat} {L : Fin nR} (hk : k < nR) (hne : k ≠ L.val) :
     BitVec.ofNat 32 k ≠ rid32 L := by
   intro h
   have e := congrArg BitVec.toNat h
   simp only [rid32, BitVec.toNat_ofNat] at e
-  have := L.isLt
+  have := L.isLt; have := nR_le_three
   rw [Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)] at e
   exact hne e
 
 set_option maxHeartbeats 2000000 in
 /-- **`handlePreAcceptReply` keeps the invariant.** -/
-theorem inv_preAcceptReply_core {c c1 : Cfg gNet} {G : GG} {a : Fin 3} {m : PreAcceptReplyM}
+theorem inv_preAcceptReply_core {c c1 : Cfg gNet} {G : GG} {a : Fin nR} {m : PreAcceptReplyM}
     {s' : RState} {o : List Out} (I : CInv c G)
     (hst : c1.st = fun j => if j = a then s' else c.st j)
     (hinf : c1.inflight = fun j =>
@@ -509,7 +511,7 @@ theorem inv_preAcceptReply_core {c c1 : Cfg gNet} {G : GG} {a : Fin 3} {m : PreA
     subst this
     have hmdeps : m.deps = c0.deps := by
       refine deps_ext hlen fun k => ?_
-      by_cases hk : k = (rowOf m.replica).val ∨ 3 ≤ k
+      by_cases hk : k = (rowOf m.replica).val ∨ nR ≤ k
       · exact hrows k hk
       · rw [not_or] at hk
         refine (e4 k (by omega) ?_).symm

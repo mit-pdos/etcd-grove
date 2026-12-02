@@ -17,6 +17,8 @@ namespace Perennial.gryff.pureA.AW
 
 open Perennial Perennial.gryff.model Perennial.gryff.pure Perennial.gryff.kahn Perennial.gryff.pureA
 
+variable [GrN]
+
 /-- `handleAccept` on an instance without copy makes a copy without bookkeeping. -/
 theorem accept_lb_none {s s' : RState} {m : EAcceptM} {o : List Out}
     (h : stepAccept s m = .ok (s', o)) (hc : s.inst m.replica m.inst = none) :
@@ -45,7 +47,7 @@ theorem sp1W {t t' : RState} {r i b : w32} {ps : List Proposal} {cs : List Cmd} 
       t'.id = t.id ∧ t'.crtInstance = t.crtInstance ∧
       cp.status = St.PREACCEPTED ∧ cp.ballot = b ∧ cp.cmds = cs ∧ cs ≠ [] ∧ cp.base = t.storeVT ∧
       (∀ lb, cp.lb = some lb → lb.recoveryInst = none) ∧
-      ∀ (d : Fin 3) y, y ∈ A1b.sentR d o → ∃ x : PreAcceptM, y = .preAccept x ∧
+      ∀ (d : Fin nR) y, y ∈ A1b.sentR d o → ∃ x : PreAcceptM, y = .preAccept x ∧
         x.replica = r ∧ x.inst = i ∧ x.ballot = b ∧ x.base = cp.base ∧ rid32 d ≠ t.id := by
   unfold startPhase1 at h
   peel h

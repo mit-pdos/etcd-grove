@@ -16,6 +16,8 @@ namespace Perennial.gryff.pureA.SPA
 
 open Perennial Perennial.gryff.model Perennial.gryff.pure Perennial.gryff.kahn
 
+variable [GrN]
+
 /-- The merged copy `c2` of `handlePreAcceptReply` (attributes merged, base raised to the reply's
 when larger). -/
 structure Merged (s : RState) (m : PreAcceptReplyM) (c c2 : Copy) : Prop where

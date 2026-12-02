@@ -16,6 +16,8 @@ namespace Perennial.gryff.pureA
 
 open Perennial Perennial.gryff.model Perennial.gryff.pure Perennial.gryff.kahn
 
+variable [GrN]
+
 theorem copySim_lb {c : Copy} {l l' : LB} (hc : c.lb = some l) (e : lbProj l' = lbProj l) :
     CopySim c { c with lb := some l' } :=
   ⟨rfl, rfl, rfl, Or.inl rfl, by rw [hc]; simp only [Option.map_some, e]⟩
@@ -34,7 +36,7 @@ theorem handleExecuted_sim {s s' : RState} {m : ExecutedM} {o : List Out}
        | exact quietO_nil
        | exact quietO_ext))
 
-theorem inv_executed {c c1 : Cfg gNet} {G : GG} {a : Fin 3} {m : ExecutedM} {s' : RState}
+theorem inv_executed {c c1 : Cfg gNet} {G : GG} {a : Fin nR} {m : ExecutedM} {s' : RState}
     {o : List Out} (I : CInv c G) (hp : Post c a (.msg (.executed m)) s' o c1)
     (_hm : Msg.executed m ∈ c.inflight a) (h : stepR a (c.st a) (.msg (.executed m)) = .ok (s', o)) :
     StepInv c c1 G :=

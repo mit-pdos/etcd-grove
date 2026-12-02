@@ -193,7 +193,7 @@ theorem outsAt_last (l : List Label) (k : Fin 3) (e : Ev) :
   rw [List.getElem?_append_right (Nat.le_refl _), Nat.sub_self]
   simp only [List.getElem?_cons_zero]
   rw [List.take_append_of_le_length (Nat.le_refl _), List.take_length]
-  rfl
+  rcases stepR k (stOf k (projR l k)) e with _ | ⟨_, _⟩ <;> rfl
 
 /-! ## Operations per replica -/
 

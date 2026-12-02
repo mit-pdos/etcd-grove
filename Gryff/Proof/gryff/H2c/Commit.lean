@@ -78,9 +78,10 @@ theorem handleCommit_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r h
   clear hstep
   subst Hg
   have hbox' := hbox
-  simp only [model.inBox, commitOf] at hbox'
+  simp only [model.nR_three_int, model.inBox, commitOf] at hbox'
   have hbox' := of_decide_eq_true hbox'
   obtain ⟨hq0, hq3, hi0, hiS⟩ := hbox'
+  have _hn3 : ((model.nR : Nat) : Int) = 3 := rfl
   icases epaxosOwn_slot_open ρ h r xs s g.Replica g.Instance hbox $$ Hep with
     ⟨%ispS, %sq, %crtS, %isp, %ptrs, %ip, #HR, #HispS, #Hisp, %Hsl, Hrow, Hslot, %Hxsf, #HelS, #HcrtS,
       Hcrt, Hmono, Hrest, Hclose⟩
@@ -190,7 +191,7 @@ theorem handleCommit_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r h
     ihave %Hnn := typedPointsto_not_null _ _ _ $$ «$r0»
     icases Hclose with ⟨-, Hb, -⟩
     have hco : committedOrExecuted s (sint.Z g.Replica, sint.Z g.Instance) = false := by
-      simp only [committedOrExecuted, model.committedCopy, BitVec.ofInt_toInt, hsi]
+      simp only [model.nR_three_int, committedOrExecuted, model.committedCopy, BitVec.ofInt_toInt, hsi]
       split <;> rfl
     obtain ⟨hx1, hx2, hx3⟩ := Hxsf hco
     rw [hiw]

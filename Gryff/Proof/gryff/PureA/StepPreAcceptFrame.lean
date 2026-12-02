@@ -30,30 +30,33 @@ namespace Perennial.gryff.pureA.SPA
 
 open Perennial Perennial.gryff.model Perennial.gryff.pure Perennial.gryff.kahn
 
+variable [GrN]
+
 /-! ## Small facts -/
 
-theorem rowOf_rid (a : Fin 3) : rowOf (rid32 a) = a := by
-  revert a; decide
+theorem rowOf_rid (a : Fin nR) : rowOf (rid32 a) = a := by
+  have := a.isLt
+  unfold rowOf; rw [dif_pos (by rw [ridN_sint]; omega)]
+  apply Fin.ext; simp [ridN_sint]
 
-theorem dstOf_rid (a : Fin 3) : dstOf (rid32 a) = some a := by
-  revert a; decide
+theorem dstOf_rid (a : Fin nR) : dstOf (rid32 a) = some a := dstOf_ridN a
 
 theorem rid_rowOf {q : w32} (h : rowOk q = true) : rid32 (rowOf q) = q := by
   simp only [rowOk, decide_eq_true_eq] at h
   unfold rowOf rid32
   rw [dif_pos h]
   simp only
+  have := nR_le_three
   word
 
-theorem rid_ne {a b : Fin 3} (h : a ≠ b) : rid32 a ≠ rid32 b := by
-  revert a b; decide
+theorem rid_ne {a b : Fin nR} (h : a ≠ b) : rid32 a ≠ rid32 b := fun e => h (ridN_inj e)
 
-theorem own_unique {b : Int} {R R' : Fin 3} (h : Own b R) (h' : Own b R') : R = R' := by
+theorem own_unique {b : Int} {R R' : Fin nR} (h : Own b R) (h' : Own b R') : R = R' := by
   obtain ⟨k, hk, rfl⟩ := h; obtain ⟨k', hk', e⟩ := h'
-  have := R.isLt; have := R'.isLt
+  have := R.isLt; have := R'.isLt; have := nR_le_three
   apply Fin.ext; omega
 
-theorem own_ge {b : Int} {R : Fin 3} (h : Own b R) : 16 ≤ b := by
+theorem own_ge {b : Int} {R : Fin nR} (h : Own b R) : 16 ≤ b := by
   obtain ⟨k, hk, rfl⟩ := h; omega
 
 theorem init_lt {x : w32} (h : isInitialBallot x = true) : sint.Z x < 16 := by
@@ -90,14 +93,14 @@ theorem setAt_length (d : Deps) (q : Nat) (x : w32) : (d.setAt q x).length = d.l
 theorem setAt_at_ne (d : Deps) {q k : Nat} (x : w32) (h : k ≠ q) : (d.setAt q x).at k = d.at k := by
   simp [Deps.setAt, Deps.at, List.getD_eq_getElem?_getD, Ne.symm h]
 
-/-- `updateAttributes` keeps the length and the rows `≥ 3`, and (at a non-leader) the leader's row. -/
+/-- `updateAttributes` keeps the length and the rows `≥ N`, and (at a non-leader) the leader's row. -/
 theorem updAttr_deps {s : RState} {cmds : List Cmd} {seq0 : w32} {deps0 : Deps} {r : w32} {seq : w32}
     {deps : Deps} {ch : Bool}
     (h : updateAttributes s cmds seq0 deps0 r = some (seq, deps, ch)) :
     deps.length = deps0.length ∧
-      ∀ k, (3 ≤ k ∨ (s.id ≠ r ∧ BitVec.ofNat 32 k = r)) → deps.at k = deps0.at k := by
+      ∀ k, (nR ≤ k ∨ (s.id ≠ r ∧ BitVec.ofNat 32 k = r)) → deps.at k = deps0.at k := by
   let P : w32 × Deps × Bool → Prop := fun st => st.2.1.length = deps0.length ∧
-      ∀ k, (3 ≤ k ∨ (s.id ≠ r ∧ BitVec.ofNat 32 k = r)) → st.2.1.at k = deps0.at k
+      ∀ k, (nR ≤ k ∨ (s.id ≠ r ∧ BitVec.ofNat 32 k = r)) → st.2.1.at k = deps0.at k
   unfold updateAttributes at h
   simp only [bind, Option.bind] at h
   split at h
@@ -115,7 +118,7 @@ theorem updAttr_deps {s : RState} {cmds : List Cmd} {seq0 : w32} {deps0 : Deps} 
       cases hst
       refine forIn_opt_mem _ _ _ P hP ?_ r2 hr2
       intro _ st2 st2' _ hP2 hst2
-      have hq3 : q < 3 := by simp at hq; omega
+      have hq3 : q < nR := by simpa [replicaNats] using hq
       have key : ∀ (hi : w32) (x : w32) (b : Bool), P (x, st2.2.1.setAt q hi, b) := by
         intro hi x b
         refine ⟨by rw [setAt_length]; exact hP2.1, fun k hk => ?_⟩
@@ -163,7 +166,7 @@ than the merger's. -/
 theorem merge_eq {s : RState} {seq1 seq2 seq : w32} {deps1 deps2 deps : Deps}
     (h : mergeAttributes s seq1 deps1 seq2 deps2 = (seq, deps, true)) :
     seq = seq1 ∧ deps = deps1 ∧ seq1 = seq2 ∧
-      ∀ q : Nat, q < 3 → BitVec.ofNat 32 q ≠ s.id → deps1.at q = deps2.at q := by
+      ∀ q : Nat, q < nR → BitVec.ofNat 32 q ≠ s.id → deps1.at q = deps2.at q := by
   unfold mergeAttributes at h
   simp only [Id.run, bind, pure] at h
   have hf : ∀ q (st : Bool × Deps), ∃ st', (if BitVec.ofNat 32 q = s.id then
@@ -183,7 +186,7 @@ theorem merge_eq {s : RState} {seq1 seq2 seq : w32} {deps1 deps2 deps : Deps}
       · exact ⟨(false, st.snd.setAt q (deps2.at q)), by simp [h1, h2, h3], fun e => by simp at e⟩
       · exact ⟨(false, st.snd), by simp [h1, h2, h3], fun e => by simp at e⟩
     · exact ⟨st, by simp [h1, h2], fun e => ⟨e, rfl, fun _ => by simpa using h2⟩⟩
-  have e3 : ∀ q : Nat, q < 3 → q ∈ [0, 1, 2] := by intro q hq; simp; omega
+  have e3 : ∀ q : Nat, q < nR → q ∈ replicaNats := by intro q hq; simpa [replicaNats] using hq
   by_cases hs : seq1 ≠ seq2
   · exfalso
     rw [if_pos hs] at h
@@ -216,19 +219,18 @@ theorem Z_succ32' {x : w32} (h1 : sint.Z x < 2 ^ 31 - 1) : sint.Z (x + 1) = sint
   have := BitVec.toInt_le (x := x); have := BitVec.le_toInt (x := x)
   simp [Int.bmod]; omega
 
-theorem rid_inj {a b : Fin 3} (h : rid32 a = rid32 b) : a = b := by
-  revert a b; decide
+theorem rid_inj {a b : Fin nR} (h : rid32 a = rid32 b) : a = b := ridN_inj h
 
 /-- `t` is `s`, or `s` with `crt[q]` raised to `j + 1` (when `j ≥ crt[q]`). -/
 def CrtB (s t : RState) (q j : w32) : Prop :=
   t = s ∨ (sge j (s.crt q) = true ∧ t = s.setCrt q (j + 1))
 
-theorem crtB_core {s t : RState} {q0 i0 : w32} (h : CrtB s t q0 i0) (O : Fin 3 → w32)
+theorem crtB_core {s t : RState} {q0 i0 : w32} (h : CrtB s t q0 i0) (O : Fin nR → w32)
     (hO : ∀ r, sint.Z (s.crt (rid32 r)) ≤ sint.Z (O r))
     (hbelow : rowOk q0 = true ∧ 0 ≤ sint.Z i0 ∧ sint.Z i0 < sint.Z (O (rowOf q0)))
-    (a : Fin 3) (hOa : O a = s.crt (rid32 a)) :
+    (a : Fin nR) (hOa : O a = s.crt (rid32 a)) :
     t.id = s.id ∧ t.inst = s.inst ∧ t.crt (rid32 a) = s.crt (rid32 a) ∧
-      (∀ r : Fin 3, sint.Z (t.crt (rid32 r)) ≤ sint.Z (O r)) ∧
+      (∀ r : Fin nR, sint.Z (t.crt (rid32 r)) ≤ sint.Z (O r)) ∧
       t.crtInstance.length = s.crtInstance.length := by
   rcases h with rfl | ⟨hge, rfl⟩
   · exact ⟨rfl, rfl, rfl, hO, rfl⟩
@@ -249,22 +251,22 @@ theorem crtB_core {s t : RState} {q0 i0 : w32} (h : CrtB s t q0 i0) (O : Fin 3 �
       · rw [h1]; exact hO r
     · rw [(crt_setCrt' _ _ _ _).2 e]; exact hO r
 
-theorem crtB_facts {c : Cfg gNet} {G : GG} (I : CInv c G) {a : Fin 3} {t : RState} {q0 i0 : w32}
+theorem crtB_facts {c : Cfg gNet} {G : GG} (I : CInv c G) {a : Fin nR} {t : RState} {q0 i0 : w32}
     (h : CrtB (c.st a) t q0 i0)
     (hbelow : rowOk q0 = true ∧ 0 ≤ sint.Z i0 ∧ sint.Z i0 < sint.Z ((c.st (rowOf q0)).crt q0)) :
     t.id = (c.st a).id ∧ t.inst = (c.st a).inst ∧ t.crt (rid32 a) = (c.st a).crt (rid32 a) ∧
-      (∀ r : Fin 3, sint.Z (t.crt (rid32 r)) ≤ sint.Z ((c.st r).crt (rid32 r))) ∧
+      (∀ r : Fin nR, sint.Z (t.crt (rid32 r)) ≤ sint.Z ((c.st r).crt (rid32 r))) ∧
       t.crtInstance.length = (c.st a).crtInstance.length := by
   have hb : rowOk q0 = true ∧ 0 ≤ sint.Z i0 ∧
-      sint.Z i0 < sint.Z ((fun r : Fin 3 => (c.st r).crt (rid32 r)) (rowOf q0)) := by
+      sint.Z i0 < sint.Z ((fun r : Fin nR => (c.st r).crt (rid32 r)) (rowOf q0)) := by
     simp only [rid_rowOf hbelow.1]; exact hbelow
-  exact crtB_core h (fun r : Fin 3 => (c.st r).crt (rid32 r)) (fun r => I.crtOwn a r) hb a rfl
+  exact crtB_core h (fun r : Fin nR => (c.st r).crt (rid32 r)) (fun r => I.crtOwn a r) hb a rfl
 
-theorem balOf_some {c : Cfg gNet} {q i : w32} {a : Fin 3} {cp : Copy} (h : cpOf c a q i = some cp) :
+theorem balOf_some {c : Cfg gNet} {q i : w32} {a : Fin nR} {cp : Copy} (h : cpOf c a q i = some cp) :
     balOf c q i a = some (sint.Z cp.ballot) := by
   simp only [balOf, h, Option.map_some]
 
-theorem balOf_some_inv {c : Cfg gNet} {q i : w32} {a : Fin 3} {B : Int}
+theorem balOf_some_inv {c : Cfg gNet} {q i : w32} {a : Fin nR} {B : Int}
     (h : balOf c q i a = some B) : ∃ cp, cpOf c a q i = some cp ∧ sint.Z cp.ballot = B := by
   simp only [balOf] at h
   cases e : cpOf c a q i with
@@ -295,7 +297,7 @@ theorem balOf_congr {c c1 : Cfg gNet} {q i : w32} (h : ∀ a, cpOf c1 a q i = cp
     balOf c1 q i = balOf c q i := by
   funext a; simp only [balOf, h]
 
-theorem copyOk_congr {c c1 : Cfg gNet} {G : GG} {q i : w32} {a : Fin 3} {cp : Copy}
+theorem copyOk_congr {c c1 : Cfg gNet} {G : GG} {q i : w32} {a : Fin nR} {cp : Copy}
     (hb : balOf c1 q i = balOf c q i) (h : CopyOk c G q i a cp) : CopyOk c1 G q i a cp :=
   { h with preparing := by rw [hb]; exact h.preparing }
 
@@ -312,7 +314,7 @@ theorem instOk_congr {c c1 : Cfg gNet} {G : GG} {q i : w32} (h : ∀ a, cpOf c1 
       ownMono := fun b R hR hp => by rw [hb]; exact I.ownMono b R hR hp
       fresh := fun hn => I.fresh (fun a => (h a).symm.trans (hn a)) }
 
-theorem copyOk_G {c : Cfg gNet} {G1 G2 : GG} {q i : w32} {a : Fin 3} {cp : Copy}
+theorem copyOk_G {c : Cfg gNet} {G1 G2 : GG} {q i : w32} {a : Fin nR} {cp : Copy}
     (e : G2 q i = G1 q i) (h : CopyOk c G1 q i a cp) : CopyOk c G2 q i a cp where
   nonneg := h.nonneg
   ballotForm := h.ballotForm
@@ -342,7 +344,7 @@ theorem instOk_G {c : Cfg gNet} {G1 G2 : GG} {q i : w32} (e : G2 q i = G1 q i)
 
 /-- `g'` adds to `g` only facts about acceptor `R` (proposals at `R`'s ballots or `L`'s ballot 0
 when `R = L`, `R`'s votes and unchanged pre-accepts, a fast commit when `R = L`). -/
-structure GOnly (R L : Fin 3) (g g' : Gh Val) : Prop where
+structure GOnly (R L : Fin nR) (g g' : Gh Val) : Prop where
   acc : ∀ a b u, g'.acc a b u → ¬ g.acc a b u → a = R
   prop : ∀ b u, g'.prop b u → ¬ g.prop b u → (b = 0 ∧ R = L) ∨ Own b R
   rst : ∀ b, g'.rst b → g.rst b
@@ -350,12 +352,12 @@ structure GOnly (R L : Fin 3) (g g' : Gh Val) : Prop where
   eq : ∀ a, g'.eq a → ¬ g.eq a → a = R
   fast : ∀ v, g'.fast v → ¬ g.fast v → R = L
 
-theorem GOnly.refl (R L : Fin 3) (g : Gh Val) : GOnly R L g g :=
+theorem GOnly.refl (R L : Fin nR) (g : Gh Val) : GOnly R L g g :=
   ⟨fun _ _ _ h hn => absurd h hn, fun _ _ h hn => absurd h hn, fun _ h => h, fun _ h => h,
    fun _ h hn => absurd h hn, fun _ h hn => absurd h hn⟩
 
 /-- An unchanged copy of an acceptor other than the stepping one keeps `CopyOk`. -/
-theorem copyOk_keep {c c1 : Cfg gNet} {G G' : GG} {q i : w32} {a R : Fin 3} {cp : Copy}
+theorem copyOk_keep {c c1 : Cfg gNet} {G G' : GG} {q i : w32} {a R : Fin nR} {cp : Copy}
     (hC : CopyOk c G q i a cp)
     (E : Evolve (rowOf q) (G q i) (balOf c q i) (G' q i) (balOf c1 q i))
     (O : GOnly R (rowOf q) (G q i) (G' q i)) (ha : a ≠ R) : CopyOk c1 G' q i a cp := by
@@ -415,7 +417,7 @@ ballot-0 PreAccept's receiver-copy and multiplicity facts in the new configurati
 theorem msgOk_evolve {c c1 : Cfg gNet} {G G' : GG}
     (E : ∀ q i, Evolve (rowOf q) (G q i) (balOf c q i) (G' q i) (balOf c1 q i))
     (hcu : ∀ q i v w, (G' q i).cre v → (G' q i).cre w → v = w)
-    {d : Fin 3} {m : Msg} (h : MsgOk c G d m)
+    {d : Fin nR} {m : Msg} (h : MsgOk c G d m)
     (hpa : ∀ x, m = .preAccept x → x.ballot = 0 →
       (∀ cp, cpOf c1 d x.replica x.inst = some cp →
         0 < sint.Z cp.ballot ∨ cp.status = St.ACCEPTED ∨ isCommitted cp.status) ∧
@@ -475,20 +477,20 @@ theorem msgOk_evolve {c c1 : Cfg gNet} {G G' : GG}
 
 /-- Replica `a`'s step touching (in its state) only its copy of `(q0, i0)` and its `crt` (its own
 row's unchanged, the others' within their owners'), consuming `m0` and sending `o`. -/
-structure Step1 (c c1 : Cfg gNet) (a : Fin 3) (q0 i0 : w32) (m0 : Msg) (o : List Out) : Prop where
+structure Step1 (c c1 : Cfg gNet) (a : Fin nR) (q0 i0 : w32) (m0 : Msg) (o : List Out) : Prop where
   st : ∀ j, j ≠ a → c1.st j = c.st j
-  inf : ∀ j : Fin 3, c1.inflight j =
+  inf : ∀ j : Fin nR, c1.inflight j =
     (if j = a then (c.inflight j).erase m0 else c.inflight j) ++ sentTo gNet j o
   id : (c1.st a).id = (c.st a).id
   inst : ∀ q i, ¬ (q = q0 ∧ i = i0) → (c1.st a).inst q i = (c.st a).inst q i
   len : (c1.st a).crtInstance.length = (c.st a).crtInstance.length
   crtA : (c1.st a).crt (rid32 a) = (c.st a).crt (rid32 a)
-  crtLe : ∀ r : Fin 3, sint.Z ((c1.st a).crt (rid32 r)) ≤ sint.Z ((c.st r).crt (rid32 r))
+  crtLe : ∀ r : Fin nR, sint.Z ((c1.st a).crt (rid32 r)) ≤ sint.Z ((c.st r).crt (rid32 r))
 
 section frame
-variable {c c1 : Cfg gNet} {a : Fin 3} {q0 i0 : w32} {m0 : Msg} {o : List Out}
+variable {c c1 : Cfg gNet} {a : Fin nR} {q0 i0 : w32} {m0 : Msg} {o : List Out}
 
-theorem Step1.cp (S : Step1 c c1 a q0 i0 m0 o) (j : Fin 3) (q i : w32)
+theorem Step1.cp (S : Step1 c c1 a q0 i0 m0 o) (j : Fin nR) (q i : w32)
     (h : ¬ (j = a ∧ q = q0 ∧ i = i0)) : cpOf c1 j q i = cpOf c j q i := by
   unfold cpOf
   by_cases hj : j = a
@@ -499,7 +501,7 @@ theorem Step1.bal (S : Step1 c c1 a q0 i0 m0 o) (q i : w32) (h : ¬ (q = q0 ∧ 
     balOf c1 q i = balOf c q i :=
   balOf_congr fun j => S.cp j q i (fun e => h e.2)
 
-theorem Step1.crt_own (S : Step1 c c1 a q0 i0 m0 o) (q : Fin 3) :
+theorem Step1.crt_own (S : Step1 c c1 a q0 i0 m0 o) (q : Fin nR) :
     (c1.st q).crt (rid32 q) = (c.st q).crt (rid32 q) := by
   by_cases hq : q = a
   · subst hq; exact S.crtA
@@ -509,13 +511,13 @@ theorem Step1.crt_row (S : Step1 c c1 a q0 i0 m0 o) {q : w32} (h : rowOk q = tru
     (c1.st (rowOf q)).crt q = (c.st (rowOf q)).crt q := by
   have := S.crt_own (rowOf q); rwa [rid_rowOf h] at this
 
-theorem Step1.old (_S : Step1 c c1 a q0 i0 m0 o) {d : Fin 3} {x : Msg}
+theorem Step1.old (_S : Step1 c c1 a q0 i0 m0 o) {d : Fin nR} {x : Msg}
     (h : x ∈ (if d = a then (c.inflight d).erase m0 else c.inflight d)) : x ∈ c.inflight d := by
   split at h
   · exact List.erase_subset h
   · exact h
 
-theorem Step1.countP_le (S : Step1 c c1 a q0 i0 m0 o) (d : Fin 3) (p : Msg → Bool)
+theorem Step1.countP_le (S : Step1 c c1 a q0 i0 m0 o) (d : Fin nR) (p : Msg → Bool)
     (hp : ∀ x, x ∈ sentTo gNet d o → p x = false) :
     (c1.inflight d).countP p ≤ (c.inflight d).countP p := by
   have e1 : (c1.inflight d).countP p = (if d = a then (c.inflight d).erase m0 else c.inflight d).countP p +
@@ -564,7 +566,7 @@ theorem inv_frame {G G' : GG} (I : CInv c G) (S : Step1 c c1 a q0 i0 m0 o)
     · exact instOk_G (hG q i hf) (instOk_congr (fun j => S.cp j q i (fun e => hf e.2)) (I.inst q i))
   have hcu : ∀ q i v w, (G' q i).cre v → (G' q i).cre w → v = w := fun q i =>
     (IO q i).ainv.cre_uniq
-  have hmem : ∀ (d : Fin 3) x, x ∈ c1.inflight d →
+  have hmem : ∀ (d : Fin nR) x, x ∈ c1.inflight d →
       x ∈ (if d = a then (c.inflight d).erase m0 else c.inflight d) ∨ x ∈ sentTo gNet d o := by
     intro d x hx; rw [S.inf d] at hx; exact List.mem_append.1 hx
   refine ⟨{ ids := ?_, inst := IO, msgs := ?_, crtOwn := ?_, copyBelow := ?_, msgBelow := ?_,

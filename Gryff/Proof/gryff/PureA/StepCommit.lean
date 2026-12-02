@@ -22,6 +22,8 @@ namespace Perennial.gryff.pureA.A1d
 
 open Perennial Perennial.gryff.model Perennial.gryff.pure Perennial.gryff.kahn Perennial.gryff.pureA
 
+variable [GrN]
+
 theorem stepCommit_shape {s s' : RState} {m : ECommitM} {o : List Out}
     (h : stepCommit s m = .ok (s', o)) :
     o = [] ∧ ∃ t, CrtB s t m.replica m.inst ∧
@@ -56,14 +58,14 @@ theorem stepCommit_shape {s s' : RState} {m : ECommitM} {o : List Out}
         by first | exact Or.inl ⟨rfl, rfl, rfl⟩ | exact Or.inr ⟨_, rfl, (by assumption), rfl, rfl⟩⟩⟩)
 
 /-- `AInv` along an evolution that keeps the history. -/
-theorem ainv_evolve_same {g : Gh Val} {bal bal' : Fin 3 → Option Int} {L : Fin 3} (A : AInv g bal L)
+theorem ainv_evolve_same {g : Gh Val} {bal bal' : Fin nR → Option Int} {L : Fin nR} (A : AInv g bal L)
     (E : Evolve L g bal g bal') : AInv g bal' L :=
   { A with
     prop_safe := fun b u hp => safeAt_evolve E (A.prop_safe b u hp)
     rst_safe := fun b hr => safeAll_evolve E (A.rst_safe b hr) }
 
 /-- The committed copy (ballot and vbal: the old copy's, or `0` for a new one). -/
-theorem copyOk_commit {c c1 : Cfg gNet} {G : GG} {q i : w32} {a : Fin 3} {cp : Copy}
+theorem copyOk_commit {c c1 : Cfg gNet} {G : GG} {q i : w32} {a : Fin nR} {cp : Copy}
     (IO : InstOk c G q i) (hcs : cp.status = St.COMMITTED) (hch : Chosen (G q i) cp.valA)
     (hold : (cpOf c a q i = none ∧ cp.ballot = 0 ∧ cp.vbal = 0) ∨
       ∃ c0, cpOf c a q i = some c0 ∧ cp.ballot = c0.ballot ∧ cp.vbal = c0.vbal) :
@@ -103,7 +105,7 @@ theorem chosen_copy {c : Cfg gNet} {G : GG} {q i : w32} (IO : InstOk c G q i) {v
 /-- **A copy becomes COMMITTED with a chosen value** (its ballot and vbal kept, or `0` for a new
 copy), nothing else changes in the instance space, no message is sent: `CInv` is kept with the same
 history. Shared with `StepAcceptReply.lean` (the proposer's commit). -/
-theorem inv_commit_copy {c c1 : Cfg gNet} {G : GG} {a : Fin 3} {e : Ev} {s' : RState}
+theorem inv_commit_copy {c c1 : Cfg gNet} {G : GG} {a : Fin nR} {e : Ev} {s' : RState}
     {o : List Out} {q0 i0 : w32} {cp : Copy} (I : CInv c G)
     (hst : c1.st = fun j => if j = a then s' else c.st j)
     (hinf : c1.inflight = fun j =>
@@ -112,7 +114,7 @@ theorem inv_commit_copy {c c1 : Cfg gNet} {G : GG} {a : Fin 3} {e : Ev} {s' : RS
     (hcp : ∀ q i, ¬ (q = q0 ∧ i = i0) → s'.inst q i = (c.st a).inst q i)
     (hcp0 : s'.inst q0 i0 = some cp)
     (hcrtA : s'.crt (rid32 a) = (c.st a).crt (rid32 a))
-    (hcrtLe : ∀ r : Fin 3, sint.Z (s'.crt (rid32 r)) ≤ sint.Z ((c.st r).crt (rid32 r)))
+    (hcrtLe : ∀ r : Fin nR, sint.Z (s'.crt (rid32 r)) ≤ sint.Z ((c.st r).crt (rid32 r)))
     (hbelow : rowOk q0 = true ∧ 0 ≤ sint.Z i0 ∧ sint.Z i0 < sint.Z ((c.st (rowOf q0)).crt q0))
     (hcs : cp.status = St.COMMITTED) (hch : Chosen (G q0 i0) cp.valA)
     (hold : (cpOf c a q0 i0 = none ∧ cp.ballot = 0 ∧ cp.vbal = 0) ∨
@@ -175,7 +177,7 @@ theorem inv_commit_copy {c c1 : Cfg gNet} {G : GG} {a : Fin 3} {e : Ev} {s' : RS
   · intro cp' lb' h1 _ _ hn _; rw [hcp0] at h1; cases h1; exact absurd (Or.inl hcs) hn
 
 /-- **`handleCommit`** keeps `CInv` (same history). -/
-theorem inv_commit_core {c c1 : Cfg gNet} {G : GG} {a : Fin 3} {m : ECommitM} {s' : RState}
+theorem inv_commit_core {c c1 : Cfg gNet} {G : GG} {a : Fin nR} {m : ECommitM} {s' : RState}
     {o : List Out} (I : CInv c G)
     (hst : c1.st = fun j => if j = a then s' else c.st j)
     (hinf : c1.inflight = fun j =>

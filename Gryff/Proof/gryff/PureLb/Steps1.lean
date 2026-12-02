@@ -20,6 +20,7 @@ theorem dstOf_eq {q : w32} {d : Fin 3} (h : dstOf q = some d) : q = rid32 d := b
   split at h
   · rename_i hq
     cases h
+    simp only [nR_three_int] at hq
     have h3 : sint.Z q = 0 ∨ sint.Z q = 1 ∨ sint.Z q = 2 := by omega
     rcases h3 with h0 | h0 | h0
     · have : q = 0 := BitVec.eq_of_toInt_eq (by simpa [sint.Z] using h0)

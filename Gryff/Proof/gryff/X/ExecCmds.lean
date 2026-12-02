@@ -110,6 +110,7 @@ theorem wp_executeCommands (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc
       (App (Val (h @!! go.GoType.PointerType src.gryff.EPaxosRMWHandler.ty @!!
         go!"executeCommands")) (Val #()))
     {{ RET #(); True }} := by
+  have _hn3 : ((model.nR : Nat) : Int) = 3 := rfl
   iintro %Φ Hpre HΦ
   icases Hpre with ⟨#Hpkg, #Hfix, #HrSd, Hpriv, %Hpre⟩
   wp_method_call

@@ -20,18 +20,20 @@ namespace Perennial.gryff.pureA.AI
 open Perennial Perennial.gryff.model Perennial.gryff.pure Perennial.gryff.kahn Perennial.gryff.pureA
 open Perennial.gryff.pureA.AW
 
+variable [GrN]
+
 /-- What a step of replica `a` from state `s` may use. -/
-structure CtxI (rc : RecG) (κ : Nat) (dg : DepG) (s : RState) (a : Fin 3) : Prop where
+structure CtxI (rc : RecG) (κ : Nat) (dg : DepG) (s : RState) (a : Fin nR) : Prop where
   id : s.id = rid32 a
   copies : ∀ q i cp, s.inst q i = some cp → CopyI rc κ dg q i a cp
-  tab : ∀ (r : Fin 3) j t, rc a (rid32 r) j = some t →
+  tab : ∀ (r : Fin nR) j t, rc a (rid32 r) j = some t →
     ∃ hi, s.confAt r.val = some hi ∧ sint.Z j ≤ sint.Z hi
-  confLen : s.conf.length = 3
+  confLen : s.conf.length = nR
   clock : ∀ w q j t, rc w q j = some t → t < κ
   own : ∀ w r j t, rc w (rid32 r) j = some t → ∃ t0, rc r (rid32 r) j = some t0 ∧ t0 ≤ t
 
 /-- A step's obligations (no creation). -/
-structure StepI (rc : RecG) (κ : Nat) (dg : DepG) (s s' : RState) (a : Fin 3) (o : List Out)
+structure StepI (rc : RecG) (κ : Nat) (dg : DepG) (s s' : RState) (a : Fin nR) (o : List Out)
     (ox : Option (w32 × w32)) : Prop where
   conf : ConfLe s s'
   crtOwn : s'.crt s.id = s.crt s.id
@@ -39,7 +41,7 @@ structure StepI (rc : RecG) (κ : Nat) (dg : DepG) (s s' : RState) (a : Fin 3) (
     s'.inst q j ≠ none ∧ (q = s.id ∨ ∃ w t, rc w q j = some t)
   loc : LocalI (addRec rc a κ ox) (κ + 1) dg s s' a o
 
-variable {rc : RecG} {κ : Nat} {dg : DepG} {s s' : RState} {a : Fin 3} {o : List Out}
+variable {rc : RecG} {κ : Nat} {dg : DepG} {s s' : RState} {a : Fin nR} {o : List Out}
 
 /-! ## Helpers -/
 
@@ -91,7 +93,7 @@ theorem uc_crt (t : RState) (cmds : List Cmd) (q j sq p : w32) :
     (updateConflicts t cmds q j sq).crt p = t.crt p := by
   unfold RState.crt; rw [(updateConflicts_inst _ _ _ _ _).2.2]
 
-theorem toNat_lt_of_inBox {q j : w32} (h : inBox q j = true) : q.toNat < 3 := by
+theorem toNat_lt_of_inBox {q j : w32} (h : inBox q j = true) : q.toNat < nR := by
   simp only [inBox, decide_eq_true_eq] at h
   obtain ⟨h1, h2, -⟩ := h
   unfold sint.Z at h1 h2
@@ -99,9 +101,10 @@ theorem toNat_lt_of_inBox {q j : w32} (h : inBox q j = true) : q.toNat < 3 := by
   split at h1 <;> omega
 
 /-- A coverer of `D` covers `D'` equal to it on the three rows. -/
-theorem cov_eq3 {rc : RecG} {κ : Nat} {q i : w32} {D D' : Deps} {w : Fin 3} {e : Option (Fin 3)}
+theorem cov_eq3 {rc : RecG} {κ : Nat} {q i : w32} {D D' : Deps} {w : Fin nR} {e : Option (Fin nR)}
     (hD : ∀ k, k < 5 → D.at k = D'.at k) (h : Cov rc κ q i D w e) : Cov rc κ q i D' w e :=
-  cov_weaken (fun _ h => h) (fun r _ => by rw [hD r.val (by omega)]; exact Int.le_refl _) h
+  cov_weaken (fun _ h => h) (fun r _ => by
+    rw [hD r.val (by have := r.isLt; have := nR_le_three; omega)]; exact Int.le_refl _) h
 
 /-! ## handlePreAccept -/
 
@@ -170,7 +173,7 @@ theorem li_preAccept {m : PreAcceptM} (C : CtxI rc κ dg s a) (hm : MsgI rc κ d
       · rw [preAccept_lb_none h hn0 cp hin] at hlb; cases hlb
       · rw [el] at hlb; exact cand_of_old (C.copies _ _ _ hc) hlb (not_cae hnc)
     · intro d y hy
-      have hda : ∀ d0 : Fin 3, dstOf m.leaderId = some d0 → m.leaderId ≠ s.id → d0 ≠ a := by
+      have hda : ∀ d0 : Fin nR, dstOf m.leaderId = some d0 → m.leaderId ≠ s.id → d0 ≠ a := by
         intro d0 hd0 hne e; subst e
         exact hne (by rw [C.id, ← A1b.dstOf_some hd0])
       rcases U.out with ⟨hne, d0, hd0, rfl⟩ | ⟨hEQ, hrl, hinit, hne, d0, hd0, rfl⟩

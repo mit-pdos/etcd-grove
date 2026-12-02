@@ -30,9 +30,11 @@ namespace Perennial.gryff.pureA.SPA
 
 open Perennial Perennial.gryff.model Perennial.gryff.pure Perennial.gryff.kahn
 
+variable [GrN]
+
 /-! ## Helpers -/
 
-theorem step1_of {c c1 : Cfg gNet} {a : Fin 3} {e : Ev} {m0 : Msg} {s' : RState} {o : List Out}
+theorem step1_of {c c1 : Cfg gNet} {a : Fin nR} {e : Ev} {m0 : Msg} {s' : RState} {o : List Out}
     {q0 i0 : w32} (he : gNet.recv e = some m0)
     (hst : c1.st = fun j => if j = a then s' else c.st j)
     (hinf : c1.inflight = fun j =>
@@ -41,7 +43,7 @@ theorem step1_of {c c1 : Cfg gNet} {a : Fin 3} {e : Ev} {m0 : Msg} {s' : RState}
     (hinst : ∀ q i, ¬ (q = q0 ∧ i = i0) → s'.inst q i = (c.st a).inst q i)
     (hlen : s'.crtInstance.length = (c.st a).crtInstance.length)
     (hcrtA : s'.crt (rid32 a) = (c.st a).crt (rid32 a))
-    (hcrtLe : ∀ r : Fin 3, sint.Z (s'.crt (rid32 r)) ≤ sint.Z ((c.st r).crt (rid32 r))) :
+    (hcrtLe : ∀ r : Fin nR, sint.Z (s'.crt (rid32 r)) ≤ sint.Z ((c.st r).crt (rid32 r))) :
     Step1 c c1 a q0 i0 m0 o := by
   have hstA : c1.st a = s' := by rw [hst]; exact if_pos rfl
   refine ⟨fun j hj => by rw [hst]; exact if_neg hj, fun j => ?_, by rw [hstA]; exact hid,
@@ -50,25 +52,25 @@ theorem step1_of {c c1 : Cfg gNet} {a : Fin 3} {e : Ev} {m0 : Msg} {s' : RState}
   rw [hinf]
   simp only [he, consume]
 
-theorem cpOf_postA {c c1 : Cfg gNet} {a : Fin 3} {s' : RState}
+theorem cpOf_postA {c c1 : Cfg gNet} {a : Fin nR} {s' : RState}
     (hst : c1.st = fun j => if j = a then s' else c.st j) (q i : w32) :
     cpOf c1 a q i = s'.inst q i := by
   have : c1.st a = s' := by rw [hst]; exact if_pos rfl
   simp only [cpOf, this]
 
-theorem cpOf_postN {c c1 : Cfg gNet} {a j : Fin 3} {s' : RState}
+theorem cpOf_postN {c c1 : Cfg gNet} {a j : Fin nR} {s' : RState}
     (hst : c1.st = fun j => if j = a then s' else c.st j) (h : j ≠ a) (q i : w32) :
     cpOf c1 j q i = cpOf c j q i := by
   have : c1.st j = c.st j := by rw [hst]; exact if_neg h
   simp only [cpOf, this]
 
-theorem pa_nonneg {c : Cfg gNet} {G : GG} {d : Fin 3} {m : PreAcceptM}
+theorem pa_nonneg {c : Cfg gNet} {G : GG} {d : Fin nR} {m : PreAcceptM}
     (hM : MsgOk c G d (.preAccept m)) : 0 ≤ sint.Z m.ballot := by
   by_cases h0 : m.ballot = 0
   · rw [h0]; decide
   · exact Int.le_of_lt (hM.2 h0).1
 
-theorem notCAE_pre {c : Cfg gNet} {G : GG} {q i : w32} {a : Fin 3} {cp : Copy}
+theorem notCAE_pre {c : Cfg gNet} {G : GG} {q i : w32} {a : Fin nR} {cp : Copy}
     (hC : CopyOk c G q i a cp) (h : ¬ isCAE cp) : cp.status = St.NONE ∨ isPre cp.status := by
   rcases hC.stOk with h1 | h1 | h1 | h1 | h1
   · exact Or.inl h1
@@ -101,9 +103,9 @@ theorem deps_of_upd {s : RState} {cmds : List Cmd} {seq0 : w32} {deps0 : Deps} {
     (he : depsEqual deps deps0 = true) : deps = deps0 := by
   obtain ⟨hl, hk⟩ := updAttr_deps h
   refine deps_ext hl fun k => ?_
-  by_cases k3 : 3 ≤ k
+  by_cases k3 : nR ≤ k
   · exact hk k (Or.inl k3)
-  · exact depsEqual_at he (by omega)
+  · exact depsEqual_at he (by have := nR_le_three; omega)
 
 theorem count_erase_one {l : List Msg} {x : Msg} (h : l.count x = 1) : x ∉ l.erase x := by
   intro hx
@@ -112,7 +114,7 @@ theorem count_erase_one {l : List Msg} {x : Msg} (h : l.count x = 1) : x ∉ l.e
   omega
 
 /-- `AInv` for a history adding only unchanged pre-accepts, along an evolution. -/
-theorem ainv_eqOnly {g : Gh Val} {bal bal' : Fin 3 → Option Int} {L : Fin 3} {e : Fin 3 → Prop}
+theorem ainv_eqOnly {g : Gh Val} {bal bal' : Fin nR → Option Int} {L : Fin nR} {e : Fin nR → Prop}
     (I : AInv g bal L) (E : Evolve L g bal { g with eq := e } bal') :
     AInv { g with eq := e } bal' L where
   prop_uniq := I.prop_uniq
@@ -137,7 +139,7 @@ theorem pre_of {x : w8} (h : x = St.PREACCEPTED ∨ x = St.PREACCEPTED_EQ) :
   · exact ⟨Or.inr rfl, stPre_ne.2.1, stPre_ne.2.2.2.1,
       fun h => h.elim stPre_ne.2.2.2.2.2.1 stPre_ne.2.2.2.2.2.2.2⟩
 
-theorem sendP_dst {s : RState} {R : Fin 3} {msg : Msg} {x : Out} (h : SendP s (rid32 R) msg x) :
+theorem sendP_dst {s : RState} {R : Fin nR} {msg : Msg} {x : Out} (h : SendP s (rid32 R) msg x) :
     x = .send R msg := by
   obtain ⟨-, d, hd, rfl⟩ := h
   rw [dstOf_rid] at hd; cases hd; rfl
@@ -147,12 +149,12 @@ theorem storeVT_t (s : RState) : s.storeVT.t = s.tag := rfl
 /-! ## The update of the copy -/
 
 /-- The history after the update: `eq a` when the new copy is unchanged at ballot 0. -/
-def gUpd (g : Gh Val) (a : Fin 3) (cp : Copy) (b : w32) : Gh Val :=
+def gUpd (g : Gh Val) (a : Fin nR) (cp : Copy) (b : w32) : Gh Val :=
   { g with eq := fun x => g.eq x ∨ (x = a ∧ cp.status = St.PREACCEPTED_EQ ∧ b = 0) }
 
 theorem z0 : sint.Z (0 : w32) = 0 := by decide
 
-theorem mem_sentTo {o : List Out} {d : Fin 3} {m : Msg} (h : m ∈ sentTo gNet d o) :
+theorem mem_sentTo {o : List Out} {d : Fin nR} {m : Msg} (h : m ∈ sentTo gNet d o) :
     Out.send d m ∈ o := by
   unfold sentTo at h
   obtain ⟨y, hy, hy'⟩ := List.mem_filterMap.1 h
@@ -164,14 +166,14 @@ theorem mem_sentTo {o : List Out} {d : Fin 3} {m : Msg} (h : m ∈ sentTo gNet d
     · cases hy'
   | ext x => cases hy'
 
-theorem mem_sent1 {d0 d : Fin 3} {msg y : Msg} (h : y ∈ sentTo gNet d [Out.send d0 msg]) :
+theorem mem_sent1 {d0 d : Fin nR} {msg y : Msg} (h : y ∈ sentTo gNet d [Out.send d0 msg]) :
     d0 = d ∧ y = msg := by
   have := List.mem_singleton.1 (mem_sentTo h)
   cases this; exact ⟨rfl, rfl⟩
 
 /-- A step of `a` leaving its copy of `(q0, i0)` (and every other) alone, sending no PreAccept:
 the history is unchanged. -/
-theorem inv_same {c c1 : Cfg gNet} {G : GG} {a : Fin 3} {q0 i0 : w32} {m0 : Msg} {o : List Out}
+theorem inv_same {c c1 : Cfg gNet} {G : GG} {a : Fin nR} {q0 i0 : w32} {m0 : Msg} {o : List Out}
     (I : CInv c G) (S : Step1 c c1 a q0 i0 m0 o) (hcpA : cpOf c1 a q0 i0 = cpOf c a q0 i0)
     (hbelow : rowOk q0 = true ∧ 0 ≤ sint.Z i0 ∧ sint.Z i0 < sint.Z ((c.st (rowOf q0)).crt q0))
     (hnew : ∀ d x, x ∈ sentTo gNet d o → MsgOk c1 G d x ∧
@@ -202,7 +204,7 @@ theorem inv_same {c c1 : Cfg gNet} {G : GG} {a : Fin 3} {q0 i0 : w32} {m0 : Msg}
 
 set_option maxHeartbeats 1000000 in
 /-- The update of `a`'s copy of `(m.replica, m.inst)` (`PAUpd`). -/
-theorem inv_preAccept_upd {c c1 : Cfg gNet} {G : GG} {a : Fin 3} {m : PreAcceptM} {s1 : RState}
+theorem inv_preAccept_upd {c c1 : Cfg gNet} {G : GG} {a : Fin nR} {m : PreAcceptM} {s1 : RState}
     {cp : Copy} {x : Out} (I : CInv c G)
     (hst : c1.st = fun j => if j = a then
       updateConflicts (s1.setInst m.replica m.inst cp) m.cmds m.replica m.inst m.seq else c.st j)
@@ -485,7 +487,7 @@ theorem inv_preAccept_upd {c c1 : Cfg gNet} {G : GG} {a : Fin 3} {m : PreAcceptM
   · intro _ _ _; exact ⟨cp, hcpA, hpre.2.1⟩
 
 /-- **`handlePreAccept` keeps the invariant.** -/
-theorem inv_preAccept_core {c c1 : Cfg gNet} {G : GG} {a : Fin 3} {m : PreAcceptM} {s' : RState}
+theorem inv_preAccept_core {c c1 : Cfg gNet} {G : GG} {a : Fin nR} {m : PreAcceptM} {s' : RState}
     {o : List Out} (I : CInv c G)
     (hst : c1.st = fun j => if j = a then s' else c.st j)
     (hinf : c1.inflight = fun j =>

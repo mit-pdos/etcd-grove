@@ -124,6 +124,7 @@ theorem updateAttributes_eq (s : RState) (cmds : List Cmd) (seq0 : w32) (deps0 :
         some (uaH s cmds st3)) := by
   unfold updateAttributes
   dsimp only
+  rw [model.replicaNats_three]
   rw [forIn_three (g := uaG s cmds replica)]
   · have : ∀ (X : Option UA) (F : UA → Option UA), (X >>= F) = Option.bind X F := fun _ _ => rfl
     simp only [this, Option.bind_assoc]
@@ -404,7 +405,7 @@ theorem wp_updateAttributes_at (ρ : Repl2Names) (k : Fin 3) (r gR h : Loc) (xs 
             icases rows_acc' M isp n sq hsq $$ Hrows with ⟨Hrow, Hrowsc⟩
             icases (Perennial.gryff.replica.rowOwn_open ..).1 $$ Hrow with ⟨%ptrs, Hrow, %Hrowf⟩
             have hvb : 0 ≤ sint.Z v ∧ sint.Z v < model.SLOTS := by
-              simp only [model.inBox, decide_eq_true_eq] at hwin; exact ⟨hwin.2.2.1, hwin.2.2.2⟩
+              simp only [model.nR_three_int, model.inBox, decide_eq_true_eq] at hwin; exact ⟨hwin.2.2.1, hwin.2.2.2⟩
             obtain ⟨p, hp⟩ : ∃ p, ptrs[(sint.Z v).toNat]? = some p :=
               ⟨_, List.getElem?_eq_getElem (by
                 rw [Hrowf.1]; unfold Perennial.gryff.replica.nSlots; unfold model.SLOTS at hvb; omega)⟩

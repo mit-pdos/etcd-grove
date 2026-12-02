@@ -50,6 +50,7 @@ theorem startPhase1_cases (s s' : RState) (replica islot ballot : w32) (prs : Li
         (sp1Copy replica islot ballot prs cmds seq deps s.storeVT)) cmds replica islot seq)
         replica islot ballot cmds seq deps s.storeVT = some outs := by
   unfold startPhase1 at h
+  rw [initDeps_three] at h
   have hd : sp1Deps0 s replica islot = (if replica ≠ s.id then
       Deps.setAt ([-1, -1, -1, 0, 0] : Deps) replica.toNat (islot - 1) else [-1, -1, -1, 0, 0]) := rfl
   by_cases hr : replica ≠ s.id

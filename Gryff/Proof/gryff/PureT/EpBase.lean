@@ -38,7 +38,7 @@ theorem InstB.inBox {st : Fin 3 → RState} (hI : InvS st) {q i : w32} (h : Inst
   have hq := rid32_toInt q'
   have hi := toInt_small (x := i) (by omega)
   unfold model.inBox
-  simp only [SLOTS, sint.Z]
+  simp only [model.nR_three_int, SLOTS, sint.Z]
   apply decide_eq_true
   have := q'.isLt
   omega
@@ -272,7 +272,7 @@ theorem updAttr_ok (s : RState)
       inBox (BitVec.ofNat 32 q) hi = true ∧ (s.inst (BitVec.ofNat 32 q) hi).isSome)
     (cmds : List Cmd) (seq : w32) (deps : Deps) (rep : w32) :
     OkO (updateAttributes s cmds seq deps rep) (fun _ => True) := by
-  simp only [updateAttributes]
+  simp only [replicaNats_three, updateAttributes]
   apply OkO.bind
   refine (OkO.loop _ _ _ (fun _ _ => True) trivial ?_).mono (fun _ _ => ?_)
   · intro pre q post b hl _
@@ -335,7 +335,7 @@ theorem advanceCut_ok (s : RState) (q : w32) (hq : ∃ q' : Fin 3, q = rid32 q')
           · omega
       have hi := toInt_small (x := k + 1) (by omega)
       unfold inBox
-      simp only [SLOTS, sint.Z]
+      simp only [nR_three_int, SLOTS, sint.Z]
       apply decide_eq_true
       have := q'.isLt
       omega

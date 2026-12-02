@@ -138,6 +138,7 @@ theorem wp_sc (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc) (t : List E
         sync.ownMutex mtx ∗ L.LA t' xs' ∗ execPrivG ρ h xs' S' ∗ idxp ↦ W64 (idx' : Int) ∗
         ⌜t <+: t' ∧ Post (depR (stOf k t')) (xs.toT S idx) G vn (xs'.toT S' idx') ∧
           SCF (stOf k t') xs' S' idx'⌝ }} := by
+  have _hn3 : ((model.nR : Nat) : Int) = 3 := rfl
   iintro %Φ Hpre HΦ
   iloeb as IH generalizing %t %xs %S %idx %G %vn %v %Φ Hpre HΦ
   icases Hpre with ⟨#Hpkg, #Hfix, Hown, HLA, Hpriv, Hidx, #Hv, %Hpre⟩
@@ -515,7 +516,7 @@ theorem wp_sc (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc) (t : List E
             · iapply (rowOwn_open ..).2; iexists ptrs; iframe; ipureintro; exact Hrowf
             have hsome : ((stOf k tw).inst q i).isSome := by
               have := Hep'.2.2.2.2.2.2.1 q i (by
-                simp only [inBox, decide_eq_true_eq]; unfold model.SLOTS; omega)
+                simp only [model.nR_three_int, inBox, decide_eq_true_eq]; unfold model.SLOTS; omega)
               rw [this, hMp]; rfl
             wp_if_destruct
             · iexists true
@@ -557,7 +558,7 @@ theorem wp_sc (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc) (t : List E
         have hpnn : pw ≠ Loc.null := by
           intro hpn; rw [if_pos hpn] at hMp
           have := Hep'.2.2.2.2.2.2.1 q i (by
-            simp only [inBox, decide_eq_true_eq]; unfold model.SLOTS; omega)
+            simp only [model.nR_three_int, inBox, decide_eq_true_eq]; unfold model.SLOTS; omega)
           rw [hsome, hMp] at this; cases this
         rw [if_neg hpnn] at hMp
         wp_auto
@@ -617,7 +618,7 @@ theorem wp_sc (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc) (t : List E
           have hpnn : pw ≠ Loc.null := by
             intro hpn; rw [if_pos hpn] at hMp
             have := Hep'.2.2.2.2.2.2.1 q i (by
-              simp only [inBox, decide_eq_true_eq]; unfold model.SLOTS; omega)
+              simp only [model.nR_three_int, inBox, decide_eq_true_eq]; unfold model.SLOTS; omega)
             rw [HW2.2.2, hMp] at this; cases this
           rw [if_neg hpnn] at hMp
           rw [ite_eq_left hql]
@@ -653,6 +654,7 @@ theorem wp_sc (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc) (t : List E
             have hii : BitVec.ofInt 32 (sint.Z i) = i := BitVec.ofInt_toInt
             have hwcc : committedCopy (stOf k tw2) (sint.Z q, sint.Z i) = some cw := by
               unfold committedCopy
+              simp only [model.nR_three_int]
               rw [if_pos (show 0 ≤ sint.Z q ∧ sint.Z q < 3 ∧ 0 ≤ sint.Z i ∧ sint.Z i < model.SLOTS from
                 ⟨hq3.1, hq3.2, hiq.1, by unfold model.SLOTS; omega⟩)]
               simp only [hqq, hii] at hcw ⊢; rw [hcw]; simp [hcwst]
@@ -667,7 +669,7 @@ theorem wp_sc (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc) (t : List E
             have hpnn : pw ≠ Loc.null := by
               intro hpn; rw [if_pos hpn] at hMp
               have := Hep'.2.2.2.2.2.2.1 q i (by
-                simp only [inBox, decide_eq_true_eq]; unfold model.SLOTS; omega)
+                simp only [model.nR_three_int, inBox, decide_eq_true_eq]; unfold model.SLOTS; omega)
               rw [show (stOf k tw2).inst q i = some cw by rw [← hqq, ← hii]; exact hcw, hMp] at this
               cases this
             rw [if_neg hpnn] at hMp

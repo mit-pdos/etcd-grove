@@ -32,6 +32,7 @@ theorem sendPeer_some (s : RState) (k : Fin 3) (hid : s.id = rid32 k) (lid : w32
   · rename_i hne
     split at hs
     · rename_i hb
+      have _hn3 : ((model.nR : Nat) : Int) = 3 := rfl
       simp only [Option.map_some, Option.some.injEq] at hs
       refine ⟨⟨(sint.Z lid).toNat, by omega⟩, hs.symm, ?_, ?_⟩
       · simp only [rid32]

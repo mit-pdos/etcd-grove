@@ -24,6 +24,8 @@ namespace Perennial.gryff.pureA.AI
 
 open Perennial Perennial.gryff.model Perennial.gryff.pure Perennial.gryff.kahn Perennial.gryff.pureA
 
+variable [GrN]
+
 theorem setAt_at_same {d : Deps} {k : Nat} {x : w32} (h : k < d.length) : (d.setAt k x).at k = x := by
   simp [Deps.setAt, Deps.at, List.getD, h]
 
@@ -71,10 +73,10 @@ theorem forIn_opt_rel {α β : Type} (l : List α) (b : β) (f : α → β → O
       · exact k3 hx'
 
 theorem raise_case {s : RState} {a : Nat} {hi0 sq : w32} {d : Deps} {ch : Bool} {P : Prop}
-    (hb : 3 ≤ d.length) (hc0 : s.confAt a = some hi0) (hgt : sgt hi0 (d.at a) = true) :
+    (hb : nR ≤ d.length) (hc0 : s.confAt a = some hi0) (hgt : sgt hi0 (d.at a) = true) :
     ∃ b' : w32 × Deps × Bool, ForInStep.yield (sq, d.setAt a hi0, ch) = ForInStep.yield b' ∧
-      3 ≤ b'.2.1.length ∧ (DLe d b'.2.1 ∧ b'.2.1.length = d.length) ∧
-      (P → a < 3 → ∀ hi, s.confAt a = some hi → sint.Z hi ≤ sint.Z (b'.2.1.at a)) := by
+      nR ≤ b'.2.1.length ∧ (DLe d b'.2.1 ∧ b'.2.1.length = d.length) ∧
+      (P → a < nR → ∀ hi, s.confAt a = some hi → sint.Z hi ≤ sint.Z (b'.2.1.at a)) := by
   simp only [sgt, slt, decide_eq_true_eq] at hgt
   refine ⟨_, rfl, by rw [setAt_len]; exact hb, ⟨dle_setAt hgt, setAt_len⟩, fun _ ha hi hh => ?_⟩
   rw [hc0] at hh; cases hh
@@ -82,9 +84,9 @@ theorem raise_case {s : RState} {a : Nat} {hi0 sq : w32} {d : Deps} {ch : Bool} 
 
 theorem updAttr_facts {s : RState} {cmds : List Cmd} {seq0 : w32} {deps0 : Deps} {replica : w32}
     {r : w32 × Deps × Bool} (h : updateAttributes s cmds seq0 deps0 replica = some r)
-    (hl : 3 ≤ deps0.length) :
+    (hl : nR ≤ deps0.length) :
     DLe deps0 r.2.1 ∧ r.2.1.length = deps0.length ∧
-    (cmds ≠ [] → ∀ k, k < 3 → ¬ (s.id ≠ replica ∧ BitVec.ofNat 32 k = replica) →
+    (cmds ≠ [] → ∀ k, k < nR → ¬ (s.id ≠ replica ∧ BitVec.ofNat 32 k = replica) →
       ∀ hi, s.confAt k = some hi → sint.Z hi ≤ sint.Z (r.2.1.at k)) := by
   unfold updateAttributes at h
   rw [obind_some_iff] at h
@@ -93,14 +95,14 @@ theorem updAttr_facts {s : RState} {cmds : List Cmd} {seq0 : w32} {deps0 : Deps}
   obtain ⟨st2, -, h4⟩ := h2
   simp only [opure_some_iff] at h4
   subst h4
-  have res : ∀ x : Nat, 3 ≤ st1.2.1.length ∧
+  have res : ∀ x : Nat, nR ≤ st1.2.1.length ∧
       (DLe deps0 st1.2.1 ∧ st1.2.1.length = deps0.length) ∧
-      (x ∈ [0, 1, 2] → x < 3 → ¬ (s.id ≠ replica ∧ BitVec.ofNat 32 x = replica) → cmds ≠ [] →
+      (x ∈ replicaNats → x < nR → ¬ (s.id ≠ replica ∧ BitVec.ofNat 32 x = replica) → cmds ≠ [] →
         ∀ hi, s.confAt x = some hi → sint.Z hi ≤ sint.Z (st1.2.1.at x)) := by
     intro x
     refine forIn_opt_rel _ _ _
-      (fun b : w32 × Deps × Bool => 3 ≤ b.2.1.length)
-      (fun b : w32 × Deps × Bool => x < 3 → ¬ (s.id ≠ replica ∧ BitVec.ofNat 32 x = replica) → cmds ≠ [] →
+      (fun b : w32 × Deps × Bool => nR ≤ b.2.1.length)
+      (fun b : w32 × Deps × Bool => x < nR → ¬ (s.id ≠ replica ∧ BitVec.ofNat 32 x = replica) → cmds ≠ [] →
         ∀ hi, s.confAt x = some hi → sint.Z hi ≤ sint.Z (b.2.1.at x))
       (fun b b' : w32 × Deps × Bool => DLe b.2.1 b'.2.1 ∧ b'.2.1.length = b.2.1.length)
       (fun b => ⟨DLe.refl _, rfl⟩) (fun _ _ _ h1 h2 => ⟨h1.1.trans h2.1, h2.2.trans h1.2⟩)
@@ -115,8 +117,8 @@ theorem updAttr_facts {s : RState} {cmds : List Cmd} {seq0 : w32} {deps0 : Deps}
     obtain ⟨st3, h3, h4⟩ := hf
     rw [opure_some_iff] at h4; subst h4
     obtain ⟨i1, i2, i3⟩ := forIn_opt_rel _ _ _
-      (fun b : w32 × Deps × Bool => 3 ≤ b.2.1.length)
-      (fun b : w32 × Deps × Bool => a < 3 → ∀ hi, s.confAt a = some hi → sint.Z hi ≤ sint.Z (b.2.1.at a))
+      (fun b : w32 × Deps × Bool => nR ≤ b.2.1.length)
+      (fun b : w32 × Deps × Bool => a < nR → ∀ hi, s.confAt a = some hi → sint.Z hi ≤ sint.Z (b.2.1.at a))
       (fun b b' : w32 × Deps × Bool => DLe b.2.1 b'.2.1 ∧ b'.2.1.length = b.2.1.length)
       (fun b => ⟨DLe.refl _, rfl⟩) (fun _ _ _ h1 h2 => ⟨h1.1.trans h2.1, h2.2.trans h1.2⟩)
       (fun b b' hq hr h3 hi hh => Int.le_trans (hq h3 hi hh) (hr.1 a)) (cmds.headD default) hb (by
@@ -142,12 +144,7 @@ theorem updAttr_facts {s : RState} {cmds : List Cmd} {seq0 : w32} {deps0 : Deps}
     obtain ⟨c0, rest, rfl⟩ := List.exists_cons_of_ne_nil hc
     exact i3 (by simp) hlt
   refine ⟨(res 0).2.1.1, (res 0).2.1.2, fun hc k hk hsk hi hh => ?_⟩
-  have hm : k ∈ [0, 1, 2] := by
-    rcases k with _ | _ | _ | k
-    · simp
-    · simp
-    · simp
-    · omega
+  have hm : k ∈ replicaNats := by simpa [replicaNats] using hk
   exact (res k).2.2 hm hk hsk hc hi hh
 
 theorem forIn_id_rel {α β : Type} (l : List α) (b : β) (f : α → β → Id (ForInStep β))
@@ -170,19 +167,19 @@ theorem forIn_id_rel {α β : Type} (l : List α) (b : β) (f : α → β → Id
     · exact k3 hx'
 
 theorem merge_loop (s : RState) (deps2 : Deps) (B : Bool × Deps)
-    (F : Nat → Bool × Deps → Id (ForInStep (Bool × Deps))) (hl : 3 ≤ B.2.length)
-    (hF : ∀ a b, 3 ≤ b.2.length → ∃ b', (F a b).run = .yield b' ∧ 3 ≤ b'.2.length ∧
+    (F : Nat → Bool × Deps → Id (ForInStep (Bool × Deps))) (hl : nR ≤ B.2.length)
+    (hF : ∀ a b, nR ≤ b.2.length → ∃ b', (F a b).run = .yield b' ∧ nR ≤ b'.2.length ∧
       (DLe b.2 b'.2 ∧ b'.2.length = b.2.length) ∧
-      (a < 3 → BitVec.ofNat 32 a ≠ s.id → sint.Z (deps2.at a) ≤ sint.Z (b'.2.at a))) :
-    DLe B.2 (forIn [0, 1, 2] B F).run.2 ∧ (forIn [0, 1, 2] B F).run.2.length = B.2.length ∧
-      ∀ k, k < 3 → BitVec.ofNat 32 k ≠ s.id →
-        sint.Z (deps2.at k) ≤ sint.Z ((forIn [0, 1, 2] B F).run.2.at k) := by
-  have res : ∀ x : Nat, 3 ≤ (forIn [0, 1, 2] B F).run.2.length ∧
-      (DLe B.2 (forIn [0, 1, 2] B F).run.2 ∧ (forIn [0, 1, 2] B F).run.2.length = B.2.length) ∧
-      (x ∈ [0, 1, 2] → x < 3 → BitVec.ofNat 32 x ≠ s.id →
-        sint.Z (deps2.at x) ≤ sint.Z ((forIn [0, 1, 2] B F).run.2.at x)) := fun x =>
-    forIn_id_rel _ _ _ (fun b : Bool × Deps => 3 ≤ b.2.length)
-      (fun b : Bool × Deps => x < 3 → BitVec.ofNat 32 x ≠ s.id → sint.Z (deps2.at x) ≤ sint.Z (b.2.at x))
+      (a < nR → BitVec.ofNat 32 a ≠ s.id → sint.Z (deps2.at a) ≤ sint.Z (b'.2.at a))) :
+    DLe B.2 (forIn replicaNats B F).run.2 ∧ (forIn replicaNats B F).run.2.length = B.2.length ∧
+      ∀ k, k < nR → BitVec.ofNat 32 k ≠ s.id →
+        sint.Z (deps2.at k) ≤ sint.Z ((forIn replicaNats B F).run.2.at k) := by
+  have res : ∀ x : Nat, nR ≤ (forIn replicaNats B F).run.2.length ∧
+      (DLe B.2 (forIn replicaNats B F).run.2 ∧ (forIn replicaNats B F).run.2.length = B.2.length) ∧
+      (x ∈ replicaNats → x < nR → BitVec.ofNat 32 x ≠ s.id →
+        sint.Z (deps2.at x) ≤ sint.Z ((forIn replicaNats B F).run.2.at x)) := fun x =>
+    forIn_id_rel _ _ _ (fun b : Bool × Deps => nR ≤ b.2.length)
+      (fun b : Bool × Deps => x < nR → BitVec.ofNat 32 x ≠ s.id → sint.Z (deps2.at x) ≤ sint.Z (b.2.at x))
       (fun b b' : Bool × Deps => DLe b.2 b'.2 ∧ b'.2.length = b.2.length)
       (fun b => ⟨DLe.refl _, rfl⟩) (fun _ _ _ h1 h2 => ⟨h1.1.trans h2.1, h2.2.trans h1.2⟩)
       (fun b b' hq hr h3 hn => Int.le_trans (hq h3 hn) (hr.1 x)) x hl
@@ -190,30 +187,25 @@ theorem merge_loop (s : RState) (deps2 : Deps) (B : Bool × Deps)
         obtain ⟨b', e, k1, k2, k3⟩ := hF a b hb
         exact ⟨b', e, k1, k2, fun ea => ea ▸ k3⟩)
   refine ⟨(res 0).2.1.1, (res 0).2.1.2, fun k hk hn => ?_⟩
-  have hm : k ∈ [0, 1, 2] := by
-    rcases k with _ | _ | _ | k
-    · simp
-    · simp
-    · simp
-    · omega
+  have hm : k ∈ replicaNats := by simpa [replicaNats] using hk
   exact (res k).2.2 hm hk hn
 
-theorem merge_facts {s : RState} {seq1 seq2 : w32} {deps1 deps2 : Deps} (hl : 3 ≤ deps1.length) :
+theorem merge_facts {s : RState} {seq1 seq2 : w32} {deps1 deps2 : Deps} (hl : nR ≤ deps1.length) :
     DLe deps1 (mergeAttributes s seq1 deps1 seq2 deps2).2.1 ∧
     (mergeAttributes s seq1 deps1 seq2 deps2).2.1.length = deps1.length ∧
-    ∀ k, k < 3 → BitVec.ofNat 32 k ≠ s.id →
+    ∀ k, k < nR → BitVec.ofNat 32 k ≠ s.id →
       sint.Z (deps2.at k) ≤ sint.Z ((mergeAttributes s seq1 deps1 seq2 deps2).2.1.at k) := by
   unfold mergeAttributes
   dsimp only
-  have body : ∀ (a : Nat) (b : Bool × Deps), 3 ≤ b.2.length → ∃ b' : Bool × Deps,
+  have body : ∀ (a : Nat) (b : Bool × Deps), nR ≤ b.2.length → ∃ b' : Bool × Deps,
       (if BitVec.ofNat 32 a = s.id then pure (ForInStep.yield (b.fst, b.snd))
         else if b.snd.at a ≠ deps2.at a then
           if sgt (deps2.at a) (b.snd.at a) = true then
             pure (ForInStep.yield (false, b.snd.setAt a (deps2.at a)))
           else pure (ForInStep.yield (false, b.snd))
         else pure (ForInStep.yield (b.fst, b.snd)) : Id (ForInStep (Bool × Deps))).run = .yield b' ∧
-      3 ≤ b'.2.length ∧ (DLe b.2 b'.2 ∧ b'.2.length = b.2.length) ∧
-      (a < 3 → BitVec.ofNat 32 a ≠ s.id → sint.Z (deps2.at a) ≤ sint.Z (b'.2.at a)) := by
+      nR ≤ b'.2.length ∧ (DLe b.2 b'.2 ∧ b'.2.length = b.2.length) ∧
+      (a < nR → BitVec.ofNat 32 a ≠ s.id → sint.Z (deps2.at a) ≤ sint.Z (b'.2.at a)) := by
     intro a b hb
     split
     · rename_i he

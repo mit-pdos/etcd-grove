@@ -17,6 +17,8 @@ namespace Perennial.gryff.pureA.AI
 
 open Perennial Perennial.gryff.model Perennial.gryff.pure Perennial.gryff.kahn Perennial.gryff.pureA
 
+variable [GrN]
+
 /-- Every reachable configuration has ghosts satisfying `IInv`. -/
 theorem intf_reach {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) :
     ∃ κ rc dg, IInv c κ rc dg :=

@@ -17,7 +17,9 @@ namespace Perennial.gryff.pureA.AI
 open Perennial Perennial.gryff.model Perennial.gryff.pure Perennial.gryff.kahn Perennial.gryff.pureA
 open Perennial.gryff.pureA.AW
 
-variable {rc : RecG} {κ : Nat} {dg : DepG} {s s' : RState} {a : Fin 3} {o : List Out}
+variable [GrN]
+
+variable {rc : RecG} {κ : Nat} {dg : DepG} {s s' : RState} {a : Fin nR} {o : List Out}
 
 /-- A reply's value facts. -/
 def RepI (rc : RecG) (κ : Nat) (m : PrepareReplyM) : Prop :=

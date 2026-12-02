@@ -18,8 +18,10 @@ namespace Perennial.gryff.pureA.AI
 open Perennial Perennial.gryff.model Perennial.gryff.pure Perennial.gryff.kahn Perennial.gryff.pureA
 open Perennial.gryff.pureA.AW
 
+variable [GrN]
+
 /-- A step's obligations give the invariant after it (no creation). -/
-theorem post_of_stepI {c c1 : Cfg gNet} {G' : GG} {κ : Nat} {rc : RecG} {dg : DepG} {a : Fin 3}
+theorem post_of_stepI {c c1 : Cfg gNet} {G' : GG} {κ : Nat} {rc : RecG} {dg : DepG} {a : Fin nR}
     {e : Ev} {s' : RState} {o : List Out} {ox : Option (w32 × w32)}
     (I : CInv c G) (I1 : CInv c1 G') (J : IInv c κ rc dg) (hp : Post c a e s' o c1) (hloc : Loc s')
     (hcrt : ∀ r, sint.Z ((c.st r).crt (rid32 r)) ≤ sint.Z ((c1.st r).crt (rid32 r)))
@@ -44,7 +46,7 @@ theorem post_of_stepI {c c1 : Cfg gNet} {G' : GG} {κ : Nat} {rc : RecG} {dg : D
     exact ⟨t, (addRec_ext rc a κ ox).keep _ _ _ _ ht⟩
 
 /-- **The interference invariant after a step.** -/
-theorem intf_step {c c1 : Cfg gNet} {G G' : GG} {κ : Nat} {rc : RecG} {dg : DepG} {a : Fin 3}
+theorem intf_step {c c1 : Cfg gNet} {G G' : GG} {κ : Nat} {rc : RecG} {dg : DepG} {a : Fin nR}
     {e : Ev} {x : List Ext} (I : CInv c G) (I1 : CInv c1 G') (J : IInv c κ rc dg)
     (h : GStep c a e c1 x) : ∃ rc' dg', IInv c1 (κ + 1) rc' dg' := by
   obtain ⟨s', o, hs, hrecv, -, hst, hinf⟩ := h
@@ -56,7 +58,7 @@ theorem intf_step {c c1 : Cfg gNet} {G G' : GG} {κ : Nat} {rc : RecG} {dg : Dep
     ⟨hid, fun q i cp h => J.copies a q i cp h, J.tab a, J.confLen a, J.clock, J.own⟩
   have hlk := step_lk (J.loc a) hok
   have hloc := loc_of_lstep (J.loc a) hlk.1
-  have hcrt : ∀ r : Fin 3, sint.Z ((c.st r).crt (rid32 r)) ≤ sint.Z ((c1.st r).crt (rid32 r)) := by
+  have hcrt : ∀ r : Fin nR, sint.Z ((c.st r).crt (rid32 r)) ≤ sint.Z ((c1.st r).crt (rid32 r)) := by
     intro r
     by_cases hr : r = a
     · subst hr; rw [st_postA hp]

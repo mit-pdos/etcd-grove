@@ -32,8 +32,10 @@ set_option linter.unusedSectionVars false
 
 namespace Perennial.gryff.model
 
+variable [GrN]
+
 /-- A replica's output: a message to a replica (itself included) or a reply to a client. -/
-abbrev Out := kahn.Out 3 Msg Ext
+abbrev Out := kahn.Out nR Msg Ext
 
 /-- Why a step has no result. -/
 inductive Fail where
@@ -71,8 +73,8 @@ abbrev dead {m : Type → Type} [FailM m] {α : Type} : m α := FailM.failDead
 /-! ## Sends -/
 
 /-- A replica id as a process (`none`: not a replica id). -/
-def dstOf (x : w32) : Option (Fin 3) :=
-  if h : 0 ≤ sint.Z x ∧ sint.Z x < 3 then some ⟨(sint.Z x).toNat, by omega⟩ else none
+def dstOf (x : w32) : Option (Fin nR) :=
+  if h : 0 ≤ sint.Z x ∧ sint.Z x < nR then some ⟨(sint.Z x).toNat, by omega⟩ else none
 
 /-- A message to replica `q` that goes to the own channel when `q == r.Id` (`replyRead1Replica`,
 `sendWrite1To`, ...: both are a message to `q`). `none`: `q` is not a replica id (`SendMsg` would
@@ -88,10 +90,10 @@ def sendPeer (s : RState) (q : w32) (m : Msg) : Option Out :=
 beacons are off). `e.R.Alive[q]` is true for every peer once `ConnectToPeers` returned (before the
 run loop starts). -/
 def peerOrder (s : RState) : List w32 :=
-  [0, 1].map (fun i : Nat => BitVec.ofNat 32 ((s.id.toNat + 1 + i) % 3))
+  peerOffsets.map (fun i : Nat => BitVec.ofNat 32 ((s.id.toNat + 1 + i) % nR))
 
 /-- A broadcast to the peers in `PreferredPeerOrder` (`bcastPreAccept`, `bcastAccept`,
-`bcastCommit` with Exec: N - 1 = 2 sends, all peers alive). -/
+`bcastCommit` with Exec: N - 1 sends, all peers alive). -/
 def bcast (s : RState) (m : Msg) : Option (List Out) := (peerOrder s).mapM (fun q => sendPeer s q m)
 
 /-! ## The participant's store (`GryffParticipant.HandleOverwrite`, key 0, noConflicts false) -/
@@ -101,6 +103,21 @@ def RState.overwrite (s : RState) (v : w64) (t : Tag) : RState :=
   if s.tag.lt t then { s with val := v, tag := t } else s
 
 /-! ## EPaxos helpers -/
+
+/-- `startPhase1`'s `var deps [DS]int32` with `deps[q] = -1` for `q < N`. -/
+def initDeps : Deps := List.replicate nR (-1) ++ List.replicate (5 - nR) 0
+
+/-- **Temporary** (`Model/GrN.lean`'s transition). -/
+@[simp] theorem initDeps_three : @initDeps GrN.three = [-1, -1, -1, 0, 0] := rfl
+
+theorem initDeps_length : (initDeps).length = 5 := by
+  have := nR_le_three; simp [initDeps]; omega
+
+theorem initDeps_at {k : Nat} (hk : k < nR) : sint.Z (initDeps.at k) = -1 := by
+  unfold initDeps Deps.at
+  rw [List.getD_eq_getElem?_getD, List.getElem?_append_left (by simp; exact hk),
+    List.getElem?_replicate]
+  simp [hk]; rfl
 
 /-- `e.R.N / 2` (Go `int`). -/
 def NHALF : w64 := 1
@@ -149,7 +166,7 @@ def updateAttributes (s : RState) (cmds : List Cmd) (seq0 : w32) (deps0 : Deps) 
   let mut seq := seq0
   let mut deps := deps0
   let mut changed := false
-  for q in [0, 1, 2] do
+  for q in replicaNats do
     if s.id ≠ replica ∧ BitVec.ofNat 32 q = replica then continue
     for _c in cmds do
       match s.confAt q with
@@ -184,7 +201,7 @@ def mergeAttributes (s : RState) (seq1 : w32) (deps1 : Deps) (seq2 : w32) (deps2
     equal := false
     if sgt seq2 seq1 then
       seq1 := seq2
-  for q in [0, 1, 2] do
+  for q in replicaNats do
     if BitVec.ofNat 32 q = s.id then continue
     if deps1.at q ≠ deps2.at q then
       equal := false
@@ -207,7 +224,7 @@ def bcastCommit (s : RState) (replica islot : w32) (cmds : List Cmd) (seq : w32)
     (base : ValTag) : Option (List Out) :=
   bcast s (.commit { replica, inst := islot, cmds, seq, deps, base })
 
-/-- `bcastPrepare(replica, instance, ballot)`: its loop visits `(Id + 1) % N`, `(Id + 2) % N`, the
+/-- `bcastPrepare(replica, instance, ballot)`: its loop visits `(Id + 1) % N`, ..., `(Id + N - 1) % N`, the
 same peers in the same order as `PreferredPeerOrder`. -/
 def bcastPrepare (s : RState) (replica islot ballot : w32) : Option (List Out) :=
   bcast s (.prepare { leaderId := s.id, replica, inst := islot, ballot })

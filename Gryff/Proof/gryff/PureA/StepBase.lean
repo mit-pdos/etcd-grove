@@ -22,13 +22,15 @@ namespace Perennial.gryff.pureA
 
 open Perennial Perennial.gryff.model Perennial.gryff.pure Perennial.gryff.kahn
 
+variable [GrN]
+
 /-! ## Transport -/
 
 theorem balOf_congr {c c1 : Cfg gNet} {q i : w32} (h : ∀ a, cpOf c1 a q i = cpOf c a q i) :
     balOf c1 q i = balOf c q i := by
   funext a; simp only [balOf, h]
 
-theorem copyOk_congr {c c1 : Cfg gNet} {G : GG} {q i : w32} {a : Fin 3} {cp : Copy}
+theorem copyOk_congr {c c1 : Cfg gNet} {G : GG} {q i : w32} {a : Fin nR} {cp : Copy}
     (hb : balOf c1 q i = balOf c q i) (h : CopyOk c G q i a cp) : CopyOk c1 G q i a cp :=
   { h with preparing := by rw [hb]; exact h.preparing }
 
@@ -51,11 +53,11 @@ def isEp : Msg → Bool
   | .prepare _ | .prepareReply _ => true
   | _ => false
 
-theorem msgOk_quiet {c : Cfg gNet} {G : GG} {d : Fin 3} {m : Msg} (h : isEp m = false) :
+theorem msgOk_quiet {c : Cfg gNet} {G : GG} {d : Fin nR} {m : Msg} (h : isEp m = false) :
     MsgOk c G d m := by
   cases m <;> first | trivial | cases h
 
-theorem msgOk_congr {c c1 : Cfg gNet} {G : GG} {d : Fin 3} {m : Msg}
+theorem msgOk_congr {c c1 : Cfg gNet} {G : GG} {d : Fin nR} {m : Msg}
     (hcp : ∀ q j, msgInst m = some (q, j) → ∀ a, cpOf c1 a q j = cpOf c a q j)
     (hcnt : ∀ x, m = .preAccept x → (c.inflight d).count (Msg.preAccept x : gNet.M) = 1 →
       (c1.inflight d).count (Msg.preAccept x : gNet.M) = 1)
@@ -78,7 +80,7 @@ theorem msgOk_congr {c c1 : Cfg gNet} {G : GG} {d : Fin 3} {m : Msg}
 /-! ## Steps outside EPaxos -/
 
 /-- The step's result as `kahn.GStep` gives it. -/
-def Post (c : Cfg gNet) (a : Fin 3) (e : Ev) (s' : RState) (o : List Out) (c1 : Cfg gNet) : Prop :=
+def Post (c : Cfg gNet) (a : Fin nR) (e : Ev) (s' : RState) (o : List Out) (c1 : Cfg gNet) : Prop :=
   c1.st = (fun j => if j = a then s' else c.st j) ∧
     c1.inflight = (fun j =>
       (if j = a then consume (gNet.recv e) (c.inflight j) else c.inflight j) ++ sentTo gNet j o)
@@ -86,7 +88,7 @@ def Post (c : Cfg gNet) (a : Fin 3) (e : Ev) (s' : RState) (o : List Out) (c1 : 
 /-- No EPaxos message among the outputs. -/
 def QuietO (o : List Out) : Prop := ∀ d m, Out.send d m ∈ o → isEp m = false
 
-theorem sentTo_quiet {o : List Out} (h : QuietO o) {j : Fin 3} {m : Msg}
+theorem sentTo_quiet {o : List Out} (h : QuietO o) {j : Fin nR} {m : Msg}
     (hm : m ∈ sentTo gNet j o) : isEp m = false := by
   unfold sentTo at hm
   obtain ⟨y, hy, hy'⟩ := List.mem_filterMap.1 hm
@@ -99,8 +101,8 @@ theorem sentTo_quiet {o : List Out} (h : QuietO o) {j : Fin 3} {m : Msg}
   | ext x => cases hy'
 
 /-- The in-flight messages after a quiet step: a sublist of the old ones plus quiet messages. -/
-theorem quiet_inflight {c c1 : Cfg gNet} {a : Fin 3} {e : Ev} {s' : RState} {o : List Out}
-    (hp : Post c a e s' o c1) (ho : QuietO o) (d : Fin 3) :
+theorem quiet_inflight {c c1 : Cfg gNet} {a : Fin nR} {e : Ev} {s' : RState} {o : List Out}
+    (hp : Post c a e s' o c1) (ho : QuietO o) (d : Fin nR) :
     ∃ l : List gNet.M, List.Sublist l (c.inflight d) ∧ c1.inflight d = l ++ sentTo gNet d o ∧
       (∀ m, m ∈ sentTo gNet d o → isEp m = false) := by
   refine ⟨if d = a then consume (gNet.recv e) (c.inflight d) else c.inflight d, ?_, by rw [hp.2],
@@ -119,17 +121,17 @@ theorem countP_quiet {l l' new : List Msg} (hs : List.Sublist l l')
   rw [this]; exact Nat.le_trans (Nat.le_of_eq (Nat.add_zero _)) hs.countP_le
 
 /-- **A quiet step** keeps the invariant with the same history. -/
-theorem inv_quiet {c c1 : Cfg gNet} {G : GG} {a : Fin 3} {e : Ev} {s' : RState} {o : List Out}
+theorem inv_quiet {c c1 : Cfg gNet} {G : GG} {a : Fin nR} {e : Ev} {s' : RState} {o : List Out}
     (I : CInv c G) (hp : Post c a e s' o c1) (hf : Frame (c.st a) s') (ho : QuietO o) :
     CInv c1 G ∧ ∀ q i, Evolve (rowOf q) (G q i) (balOf c q i) (G q i) (balOf c1 q i) := by
-  have hst : ∀ j : Fin 3, Frame (c.st j) (c1.st j) := fun j => by
+  have hst : ∀ j : Fin nR, Frame (c.st j) (c1.st j) := fun j => by
     rw [hp.1]
     by_cases h : j = a
     · subst h; simp only [ite_true]; exact hf
     · simp only [h, ite_false]; exact ⟨rfl, rfl, rfl⟩
   have hcp : ∀ a q i, cpOf c1 a q i = cpOf c a q i := fun a q i => by
     simp only [cpOf, (hst a).2.1]
-  have hcrt : ∀ (j : Fin 3) q, (c1.st j).crt q = (c.st j).crt q := fun j q => by
+  have hcrt : ∀ (j : Fin nR) q, (c1.st j).crt q = (c.st j).crt q := fun j q => by
     simp only [RState.crt, (hst j).2.2]
   have hinf := quiet_inflight hp ho
   have hmem : ∀ d m, m ∈ c1.inflight d → isEp m = true → m ∈ c.inflight d := fun d m hm he => by
@@ -306,7 +308,7 @@ keeps `CInv` with an extended history (`StepInv`). -/
 def StepInv (c c1 : Cfg gNet) (G : GG) : Prop :=
   ∃ G', CInv c1 G' ∧ ∀ q i, Evolve (rowOf q) (G q i) (balOf c q i) (G' q i) (balOf c1 q i)
 
-theorem inv_quiet' {c c1 : Cfg gNet} {G : GG} {a : Fin 3} {e : Ev} {s' : RState} {o : List Out}
+theorem inv_quiet' {c c1 : Cfg gNet} {G : GG} {a : Fin nR} {e : Ev} {s' : RState} {o : List Out}
     (I : CInv c G) (hp : Post c a e s' o c1) (hf : Frame (c.st a) s') (ho : QuietO o) :
     StepInv c c1 G := ⟨G, inv_quiet I hp hf ho⟩
 

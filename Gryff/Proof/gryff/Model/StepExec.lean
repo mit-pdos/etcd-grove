@@ -31,11 +31,13 @@ set_option linter.unusedSectionVars false
 
 namespace Perennial.gryff.model
 
+variable [GrN]
+
 open Perennial.gryff.replica (Node sccStep keyLt XClosed boxList)
 
 /-- The copy of instance `n` if it is committed or executed. -/
 def committedCopy (s : RState) (n : Node) : Option Copy :=
-  if 0 ≤ n.1 ∧ n.1 < 3 ∧ 0 ≤ n.2 ∧ n.2 < SLOTS then
+  if 0 ≤ n.1 ∧ n.1 < nR ∧ 0 ≤ n.2 ∧ n.2 < SLOTS then
     match s.inst (BitVec.ofInt 32 n.1) (BitVec.ofInt 32 n.2) with
     | some c => if c.status = St.COMMITTED ∨ c.status = St.EXECUTED then some c else none
     | none => none
@@ -51,7 +53,7 @@ def executedB (s : RState) (n : Node) : Bool :=
 (`strongconnect` visits `ExecedUpTo[q] + 1 .. Deps[q]`; the instances up to `ExecedUpTo[q]` are
 executed). -/
 def depR (s : RState) (u w : Node) : Prop :=
-  ∃ c, committedCopy s u = some c ∧ 0 ≤ w.1 ∧ w.1 < 3 ∧ 0 ≤ w.2 ∧
+  ∃ c, committedCopy s u = some c ∧ 0 ≤ w.1 ∧ w.1 < nR ∧ 0 ≤ w.2 ∧
     w.2 ≤ sint.Z (c.deps.at w.1.toNat)
 
 /-- G4's sort key of a committed instance: `(Seq, Leader, Slot)` of its copy. -/
