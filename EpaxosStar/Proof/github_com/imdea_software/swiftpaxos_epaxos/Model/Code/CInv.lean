@@ -25,7 +25,7 @@ theorem invExec_step (hP : PHyp) {S S' : CSys} (hR : Reachable S.core) (hX : Inv
   | clientPropose i p _ hp hok => exact invExec_clientPropose hX hp hok
   | propose i alive batch hi _ hbne hsub _ hnone => exact invExec_propose hP h0 hX hi hsub hbne hnone
   | deliver fr to alive m rest hto _ hnet hh => exact invExec_deliver hP h0 hX hto hnet hh
-  | lose fr to m rest hnet hh => exact invExec_lose hX hnet hh
+  | lose fr to m rest _ hh => exact invExec_lose hX hh
   | hand i to m rest hm => exact invExec_hand hX hm
   | recover i alive x hi _ hq hx => exact invExec_recover hP h0 hX hi hq hx
   | beLeader i hi => exact invExec_beLeader hP h0 hX hi

@@ -159,7 +159,7 @@ theorem own_new {S S' : Sys C} (hR : Reachable S) (hs : Step S S') {x : InstId} 
       omega
   | deliver fr to alive m rest hto hnet =>
     have hmem : (fr, to, m) ∈ S.sent :=
-      (ballotInv_reachable S hR).net fr to m (by rw [hnet]; exact List.mem_cons_self ..)
+      (ballotInv_reachable S hR).net fr to m hnet.mem
     rcases mem_apply_evs' (T := { S with net := upd S.net fr (upd (S.net fr) to rest) }) rfl h
       with h | ⟨hto', ho⟩
     · exact absurd h hn
@@ -240,7 +240,7 @@ theorem cho_step {S S' : Sys C} (hR : Reachable S) (hI : AChosen S) (hc : chosen
   cases hs with
   | propose i alive props _ _ _ => exact cho_apply hI rfl rfl i _ _ (hPropose_c _ alive props)
   | deliver fr to alive m rest _ hnet =>
-    have hhead : m ∈ S.net fr to := by rw [hnet]; exact List.mem_cons_self ..
+    have hhead : m ∈ S.net fr to := hnet.mem
     have hmem : (fr, to, m) ∈ S.sent := (ballotInv_reachable S hR).net fr to m hhead
     refine cho_apply (T := ({ S with net := upd S.net fr (upd (S.net fr) to rest) } : Sys C)) hI
       rfl rfl to _ _ ?_

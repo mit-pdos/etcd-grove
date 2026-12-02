@@ -730,7 +730,7 @@ theorem accCnt_step {S S' : Sys C} (hR : Reachable S) (hI : AccCnt S) (hs : Step
         refine ⟨L, g1.trans hk'.symm, g2, fun p hp => ?_⟩
         rw [hb]; exact cnt_keep (S := S) (S1 := ({ S with net := upd S.net fr (upd (S.net fr) to rest) } : Sys C)) rfl hsub to _ _ (g3 p hp)
       · obtain ⟨L, g1, g2, g3⟩ := hI to a.x r0 lb0 h1 h2 h3
-        have hhead : Msg.acceptReply a ∈ S.net fr to := by rw [hnet]; exact List.mem_cons_self ..
+        have hhead : Msg.acceptReply a ∈ S.net fr to := hnet.mem
         have hsentA : (fr, to, Msg.acceptReply a) ∈ S.sent := hB.net fr to _ hhead
         have hfrto : fr ≠ to := (no_self_sends S hR _ _ _ hsentA).1
         have hpx : isAOK (C := C) a.x lb0.lastTriedBallot (Msg.acceptReply a) = true := by
@@ -739,7 +739,7 @@ theorem accCnt_step {S S' : Sys C} (hR : Reachable S) (hI : AccCnt S) (hs : Step
           intro hmem
           have hlt := g3 fr hmem
           have hle := aok_le_one hR h1 h2 fr
-          rw [hnet, List.countP_cons] at hlt
+          rw [hnet.countP] at hlt
           simp only [hpx, ↓reduceIte] at hlt
           omega
         refine ⟨L ++ [fr], by simp [g1, hcnt], ?_, fun p hp => ?_⟩
@@ -753,7 +753,7 @@ theorem accCnt_step {S S' : Sys C} (hR : Reachable S) (hI : AccCnt S) (hs : Step
             show (upd S.net p (upd (S.net p) to rest) p to).countP _ < (stream S p to).countP _
             simp only [upd_same]
             have hns := (netSub_reachable S hR p to).countP_le (p := isAOK a.x lb0.lastTriedBallot)
-            rw [hnet, List.countP_cons] at hns
+            rw [hnet.countP] at hns
             simp only [hpx, ↓reduceIte] at hns
             omega
     · have hm' : ∀ a, m ≠ .acceptReply a := fun a h => hm ⟨a, h⟩

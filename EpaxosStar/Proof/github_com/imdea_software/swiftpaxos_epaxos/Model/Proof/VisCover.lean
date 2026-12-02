@@ -38,7 +38,7 @@ theorem step_pv {S S' : Sys C} (hR : Reachable S) (hs : Step S S') :
       (hPropose_paok (S.rs i) alive props).2, Or.inl (hPropose_nv (S.rs i) alive props)⟩
   | deliver fr to alive m rest _ hnet =>
     have hmem : (fr, to, m) ∈ S.sent :=
-      (ballotInv_reachable S hR).net fr to m (by rw [hnet]; exact List.mem_cons_self ..)
+      (ballotInv_reachable S hR).net fr to m hnet.mem
     refine Or.inr ⟨to, (hMsg (S.rs to) alive m).2, by rw [Sys.apply_evs], ?_⟩
     have hpa : PAOK (S.rs to) (hMsg (S.rs to) alive m).2 ∧ PAOne (hMsg (S.rs to) alive m).2 := by
       cases m

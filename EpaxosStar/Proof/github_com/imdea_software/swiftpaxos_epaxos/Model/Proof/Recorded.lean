@@ -640,7 +640,7 @@ theorem srInv_step {S S' : Sys C} (hB : BallotInv S) (hR : RepInv S) (hV : VInv 
   | propose i alive props hi _ _ =>
     exact hI.apply i ((hPropose_sd (S.rs i) alive props).toSRK _)
   | deliver fr to alive m rest _ hnet =>
-    have hmem : (fr, to, m) ∈ S.sent := hB.net fr to m (by rw [hnet]; exact List.mem_cons_self ..)
+    have hmem : (fr, to, m) ∈ S.sent := hB.net fr to m hnet.mem
     have hI0 : SRInv ({ S with net := upd S.net fr (upd (S.net fr) to rest) } : Sys C) := hI
     refine hI0.apply to ?_
     show SRK (S.rs to) (hMsg (S.rs to) alive m)
@@ -663,7 +663,7 @@ theorem srInv_step {S S' : Sys C} (hB : BallotInv S) (hR : RepInv S) (hV : VInv 
     | commit am => exact hCommit_sr (S.rs to) alive am
     | validate am =>
       exact (hValidate_sd (S.rs to) am (fun r hr hb =>
-        hV.vm fr to am r (by rw [hnet]; exact List.mem_cons_self ..) hr hb)).toSRK _
+        hV.vm fr to am r hnet.mem hr hb)).toSRK _
     | validateOK vm => exact hValidateOK_sr (S.rs to) alive vm
     | waiting w => exact hWaiting_sr (S.rs to) alive w
   | lose fr to m rest hnet => exact hI

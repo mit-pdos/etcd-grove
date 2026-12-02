@@ -38,15 +38,8 @@ theorem invExec_hand {S : CSys} (hX : InvExec S) {i to : Nat} {m : Msg WCmd} {re
         · rw [upd_same, upd_other _ _ _ _ ht]; exact ⟨W, hW⟩
       · rw [upd_other _ _ _ _ hf]; exact ⟨W, hW⟩ }
 
-/-- The head of a stream, handed over, leaves the outbox a suffix of the rest. -/
-theorem suffix_tail {m : Msg WCmd} {rest W o : List (Msg WCmd)} (h : m :: rest = W ++ o)
-    (hl : o.length < (m :: rest).length) : ∃ W', rest = W' ++ o := by
-  cases W with
-  | nil => simp only [List.nil_append] at h; rw [← h] at hl; exact absurd hl (Nat.lt_irrefl _)
-  | cons a W' => simp only [List.cons_append, List.cons.injEq] at h; exact ⟨W', h.2⟩
-
-theorem invExec_lose {S : CSys} (hX : InvExec S) {fr to : Nat} {m : Msg WCmd}
-    {rest : List (Msg WCmd)} (hnet : S.core.net fr to = m :: rest) (hh : S.handed fr to) :
+theorem invExec_lose {S : CSys} (hX : InvExec S) {fr to : Nat}
+    {rest : List (Msg WCmd)} (hh : S.handed fr to rest) :
     InvExec { S with core := { S.core with net := upd S.core.net fr (upd (S.core.net fr) to rest) } } :=
   { hX with
     outboxSuffix := fun f t => by
@@ -57,8 +50,7 @@ theorem invExec_lose {S : CSys} (hX : InvExec S) {fr to : Nat} {m : Msg WCmd}
         by_cases ht : t = to
         · subst ht
           rw [upd_same, upd_same]
-          rw [hnet] at hW
-          exact suffix_tail hW (by rw [← hnet]; exact hh)
+          exact hh
         · rw [upd_same, upd_other _ _ _ _ ht]; exact ⟨W, hW⟩
       · rw [upd_other _ _ _ _ hf]; exact ⟨W, hW⟩ }
 

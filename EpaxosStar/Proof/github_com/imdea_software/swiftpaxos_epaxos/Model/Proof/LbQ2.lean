@@ -924,7 +924,7 @@ theorem qInv_step {S S' : Sys C} (hR : Reachable S) (hI : QInv S) (hs : Step S S
     exact hI.apply rfl rfl rfl i _ _ (fun h => hPropose_q h alive props)
   | deliver fr to alive m rest hto hnet =>
     have hmem : (fr, to, m) ∈ S.sent :=
-      (ballotInv_reachable S hR).net fr to m (by rw [hnet]; exact List.mem_cons_self ..)
+      (ballotInv_reachable S hR).net fr to m hnet.mem
     refine QInv.apply (S1 := { S with net := upd S.net fr (upd (S.net fr) to rest) }) hI rfl rfl rfl
       to _ _ (fun h => hMsg_q h (hfl to) alive m ?_)
     intro p hp
