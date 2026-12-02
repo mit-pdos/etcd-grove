@@ -591,3 +591,21 @@ the three open items (WAL area tie, the image's split, the stop token in the slo
 - **Next**: prove `NewServer.specArmF on cmp` (needs the Fs instances in scope): from `wp_proofGAtA_keeps`, map
   `specArmF`'s pre to keeps' (reverse of `NewServer.specCanon_GAtA`'s pre mapping, `NewServerCanonical.lean`) and the
   post, turning `Hkeep ∗ Hkgeo` into `srvKeepRow` with `srvKeepRowP_rowG`.
+
+## CS-14 (2026-12-02, agent CS-14 of etcd-grove-03): `specArmF` proved (build 20261202-205944-4055076, TCB 370/0/89); the dist arm not direct
+
+- **Done**: `NewServer.wp_proofArmF : NewServer.specArmF on cmp` (`NewServer.lean`, section `armF` with the file
+  extension's instances; the file now imports `NewServerCanonical`; proof tier, unlinked like `wp_proofGAtA`). Same
+  callee hypotheses as `wp_proofGAtA`; proof: `wp_proofGAtA_keeps` with `Hrows` split into `Hwdf`, `Hnboot`'s raft
+  state and vacancy (rejoined by explicit `isplitl`: `iframe` does not descend into the named triple) and `Hsdir`;
+  post: `srvKeepRowP_rowG` turns `Hkeep ∗ Hkgeo` into `srvKeepRow`, the error arm's `Err` is `True`.
+- **Not done, not direct**: `specArmF_dist`. The dist text is `NewServer_dist.wp_proof`'s side of the trust boundary
+  (an axiom, `etc/tcb-baseline.txt`), its auth guard `on = true → authRecordsFit` is weaker than the in-process
+  premise (CS-3: the in-process proof needs it at auth off), and its network names are the post's: proving it would be
+  a new axiom or a restatement, a hard stop. Recommended: the dist arm stays the restated axiom text (plan §2).
+- **The crash arm `specArmC` (noted, not started)** needs: (1) a keep-mode restart proof, `wp_proofRAt_keeps`
+  (CS-6's pattern on `NewServerR.lean`'s `wp_proofRAt`: the loop at `srvBuiltRC .off … rnWalTokLK`, the stop's token
+  and the partial keep row in the post), the restart's keep row sourced from the crash image (the WAL area's
+  `walCrashTok`, raft's crash token, the snapshot directory's, the durable spine already on disk, so no `srvKeepGeo`
+  step from a fresh `bootOk`); (2) `wp_proofC`'s `sorry` closed (`NewServerCrash.lean:90`: the received-snapshot
+  window `i < σ.b`, `i < bootLen`, `σ.commit < i`; T10 / D6 §4 T4), then `specArmC` as `wp_proofC` over (1).
