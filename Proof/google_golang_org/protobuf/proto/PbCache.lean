@@ -11,8 +11,11 @@ mismatch fails the marshal: D-C, no error post, ruled out by premises only).
 - `any`: nothing (D-B: a fractionally shared message that is not frozen; or a frozen one whose caches
   are in an invariant that says nothing of them, as `walpb.Record`'s `recHidden`). A cached size
   of such a level is any value; an uncached one is the size.
-- `excl`: the owner holds the cache (its points-to), so it knows each level's value: after an
-  uncached `PbModelSize`, `cacheStore` of the size (`cacheStore_fresh`).
+- `excl`: the owner holds the message's cache token (`PbModelC.cacheExcl`, `PbCacheExcl.lean`: no
+  other thread runs a `UseCachedSize` size or marshal of it), so it knows each level's value: after an
+  uncached `PbModelSize`, `cacheStore` of the size (`cacheStore_fresh`), which other threads' uncached
+  sizes and default marshals store again, unchanged. (Not the cache's points-to: `proto.SizePb.spec`
+  stores into the cache of any frozen message, on `roC` alone.)
 - `frozen n`: a frozen message of size `n` whose every cache, once written, is 0 or `n + 1`
   (`cacheFresh`): every write is a recomputation from frozen fields, hence of the same value; the
   mode D-A needs for a default `Marshal`, which reads the nested caches.
@@ -22,8 +25,10 @@ with message fields). At a type without message fields (`walpb.Record`) the list
 empty and the premise holds (`nestedFresh_nil`): its cached marshal's bytes never read a cache.
 
 This first version has what `walpb.Record`'s methods use (the mode `any`) and the definitions the
-general case is stated in; the modes' ghost state (an `excl` level's points-to, a `frozen` level's
-invariant) comes with the first type with message fields.
+general case is stated in; the modes' ghost state (an `excl` level's token, a `frozen` level's
+invariant) comes with the first type with message fields. The `excl` token's generic vocabulary
+(`pbCacheTok`, `pbCacheFresh`) and the specs over it (`proto.SizePbExcl`,
+`proto.MarshalAppendCachedPb`) are a draft for review (branch `pb37-cached`, 2026-12-02).
 -/
 module
 
