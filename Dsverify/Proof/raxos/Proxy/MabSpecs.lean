@@ -38,10 +38,10 @@ def seqStr (p : List Nat) : GoString := (List.intersperse go!"," (p.map decimal)
 
 theorem summaryId_seqStr (p : List Nat) : summaryId p = go!"Epoch" ++ seqStr p := rfl
 
-theorem w64_mul_small (t : Nat) (jj : w64) (ht : t ≤ 40000) (h0 : 0 ≤ sint.Z jj) (h5 : sint.Z jj ≤ 5) :
+theorem w64_mul_small (t : Nat) (jj : w64) (ht : t ≤ 40000) (h0 : 0 ≤ sint.Z jj) (h5 : sint.Z jj ≤ 255) :
     W64 (t : Int) * jj = W64 ((t : Int) * sint.Z jj) := by
-  have hb : (t : Int) * sint.Z jj ≤ 200000 := by
-    have := Int.mul_le_mul (a := (t:Int)) (b := sint.Z jj) (c := 40000) (d := 5) (by omega) h5 h0 (by omega)
+  have hb : (t : Int) * sint.Z jj ≤ 10200000 := by
+    have := Int.mul_le_mul (a := (t:Int)) (b := sint.Z jj) (c := 40000) (d := 255) (by omega) h5 h0 (by omega)
     omega
   have hb0 : 0 ≤ (t : Int) * sint.Z jj := Int.mul_nonneg (by omega) h0
   have h1 : BitVec.toInt (W64 (t:Int) * jj) = t * sint.Z jj := by
@@ -55,9 +55,9 @@ theorem w64_mul_small (t : Nat) (jj : w64) (ht : t ≤ 40000) (h0 : 0 ≤ sint.Z
   apply BitVec.eq_of_toInt_eq; exact h1.trans h2.symm
 
 
-theorem w64_mul_toInt (a b : w64) (ha : 0 ≤ sint.Z a ∧ sint.Z a ≤ 1000000)
-    (hb : 0 ≤ sint.Z b ∧ sint.Z b ≤ 1000000) : sint.Z (a * b) = sint.Z a * sint.Z b := by
-  have h1 : sint.Z a * sint.Z b ≤ 1000000 * 1000000 :=
+theorem w64_mul_toInt (a b : w64) (ha : 0 ≤ sint.Z a ∧ sint.Z a ≤ 100000000)
+    (hb : 0 ≤ sint.Z b ∧ sint.Z b ≤ 100000000) : sint.Z (a * b) = sint.Z a * sint.Z b := by
+  have h1 : sint.Z a * sint.Z b ≤ 100000000 * 100000000 :=
     Int.mul_le_mul ha.2 hb.2 hb.1 (by omega)
   have h0 : 0 ≤ sint.Z a * sint.Z b := Int.mul_nonneg ha.1 hb.1
   show BitVec.toInt _ = _
@@ -85,7 +85,7 @@ abbrev getLeaderSequence_spec : Prop :=
   ∀ (γ : QNames) (γs : GName) (c : QConf) (k : Nat) (pr : Loc) (i : w64) (rl : GoSlice)
     (slots : List Slot) (L : List (Option (List GoString))),
   {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ sharedConsts c k pr ∗
-      ⌜c.ok ∧ 1 ≤ k ∧ k ≤ c.n ∧ 0 ≤ sint.Z i ∧ sint.Z i ≤ 100000⌝ ∗
+      ⌜c.valid ∧ 1 ≤ k ∧ k ≤ c.n ∧ 0 ≤ sint.Z i ∧ sint.Z i ≤ 10000000⌝ ∗
       inv consN (consInv γ) ∗ confIs γ c ∗ logRd γ γs c pr rl slots L }}
     (App (Val (pr @!! go.GoType.PointerType Proxy.ty @!! go!"getLeaderSequence")) (Val #i))
   {{ (sl : GoSlice) (q : List Nat), RET #sl; sl ↦* seqOf q ∗ ⌜isPerm c.n q⌝ ∗
@@ -96,7 +96,7 @@ abbrev getLeaderSequence_spec : Prop :=
 abbrev getLeaderWait_spec : Prop :=
   ∀ (c : QConf) (k : Nat) (pr : Loc) (sl : GoSlice) (q : List Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ sharedConsts c k pr ∗
-      ⌜c.ok ∧ 1 ≤ k ∧ k ≤ c.n ∧ isPerm c.n q⌝ ∗ sl ↦* seqOf q }}
+      ⌜c.valid ∧ 1 ≤ k ∧ k ≤ c.n ∧ isPerm c.n q⌝ ∗ sl ↦* seqOf q }}
     (App (Val (pr @!! go.GoType.PointerType Proxy.ty @!! go!"getLeaderWait")) (Val #sl))
   {{ RET #(W64 (c.tmo * q.idxOf k)); ⌜q.idxOf k < c.n⌝ ∗ sl ↦* seqOf q }}
 
@@ -104,7 +104,7 @@ abbrev getLeaderWait_spec : Prop :=
 abbrev isBeginningOfEpoch_spec : Prop :=
   ∀ (c : QConf) (k : Nat) (pr : Loc) (i : w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ sharedConsts c k pr ∗
-      ⌜c.ok ∧ 0 ≤ sint.Z i ∧ sint.Z i ≤ 100000⌝ }}
+      ⌜c.valid ∧ 0 ≤ sint.Z i ∧ sint.Z i ≤ 10000000⌝ }}
     (App (Val (pr @!! go.GoType.PointerType Proxy.ty @!! go!"isBeginningOfEpoch")) (Val #i))
   {{ RET #(decide (sumSlot c.n c.ep (sint.Z i))); True }}
 
@@ -112,7 +112,7 @@ abbrev isBeginningOfEpoch_spec : Prop :=
 abbrev hasAllDecided_spec : Prop :=
   ∀ (c : QConf) (k : Nat) (pr : Loc) (e : w64) (rl : GoSlice) (slots : List Slot),
   {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ sharedConsts c k pr ∗
-      ⌜c.ok ∧ 0 ≤ sint.Z e ∧ sint.Z e ≤ 100000⌝ ∗
+      ⌜c.valid ∧ 0 ≤ sint.Z e ∧ sint.Z e ≤ 10000000⌝ ∗
       pr.[Proxy, go!"replicatedLog"] ↦ rl ∗ rl ↦* slots }}
     (App (Val (pr @!! go.GoType.PointerType Proxy.ty @!! go!"hasAllDecided")) (Val #e))
   {{ (b : Bool), RET #b; pr.[Proxy, go!"replicatedLog"] ↦ rl ∗ rl ↦* slots }}
@@ -121,7 +121,7 @@ abbrev hasAllDecided_spec : Prop :=
 abbrev updateEpochTime_spec : Prop :=
   ∀ (c : QConf) (k : Nat) (pr : Loc) (i : w64) (rl : GoSlice) (slots : List Slot),
   {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ sharedConsts c k pr ∗
-      ⌜c.ok ∧ 0 ≤ sint.Z i ∧ sint.Z i ≤ 100000⌝ ∗ epochOwn pr ∗
+      ⌜c.valid ∧ 0 ≤ sint.Z i ∧ sint.Z i ≤ 10000000⌝ ∗ epochOwn pr ∗
       pr.[Proxy, go!"replicatedLog"] ↦ rl ∗ rl ↦* slots }}
     (App (Val (pr @!! go.GoType.PointerType Proxy.ty @!! go!"updateEpochTime")) (Val #i))
   {{ RET #(); epochOwn pr ∗ pr.[Proxy, go!"replicatedLog"] ↦ rl ∗ rl ↦* slots }}
@@ -131,7 +131,7 @@ abbrev calculateSequence_spec : Prop :=
   ∀ (γ : QNames) (γs : GName) (c : QConf) (k : Nat) (pr : Loc) (e : w64) (rl : GoSlice)
     (slots : List Slot) (L : List (Option (List GoString))),
   {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ sharedConsts c k pr ∗
-      ⌜c.ok ∧ 1 ≤ k ∧ k ≤ c.n ∧ 2 * (c.n : Int) ≤ sint.Z e ∧ sint.Z e ≤ 1000⌝ ∗
+      ⌜c.valid ∧ 1 ≤ k ∧ k ≤ c.n ∧ 2 * (c.n : Int) ≤ sint.Z e ∧ sint.Z e ≤ 2000000⌝ ∗
       inv consN (consInv γ) ∗ confIs γ c ∗ logRd γ γs c pr rl slots L ∗ epochOwn pr }}
     (App (Val (pr @!! go.GoType.PointerType Proxy.ty @!! go!"calculateSequence")) (Val #e))
   {{ (p : List Nat), RET #(seqStr p); ⌜isPerm c.n p⌝ ∗ logRd γ γs c pr rl slots L ∗

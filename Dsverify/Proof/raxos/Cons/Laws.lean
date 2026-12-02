@@ -70,10 +70,20 @@ theorem leadEv_sum (γ : QNames) (c : QConf) (i me : Int) (p : List Nat)
   iintro Hd
   unfold leadEv
   iright
+  ileft
   iexists p
   iframe Hd
   ipureintro
   exact ⟨h, hp, hme⟩
+
+/-- The only replica, when there is one. -/
+theorem leadEv_one (γ : QNames) (c : QConf) (i me : Int) (h : c.n = 1) (hme : me = 1) :
+    ⊢@{IProp GF} leadEv γ c i me := by
+  unfold leadEv
+  iright
+  iright
+  ipureintro
+  exact ⟨h, hme⟩
 
 /-! ### Consensus laws -/
 
@@ -149,12 +159,12 @@ theorem decided_summary (γ : QNames) (E : CoPset) (hE : ↑consN ⊆ E) (c : QC
 
 /-- A proxy issues the init token of a slot `i` at or above its frontier `n`, spending a credit;
 `i` is at most one past the frontier's slot or past `m` slots known spent (`handleClientBatch`:
-`proposeIndex` is `lastProposedIndex + 1`, then past decided slots). Every slot is in `[1, 600]`.
+`proposeIndex` is `lastProposedIndex + 1`, then past decided slots). Every slot is in `[1, 10^6)`.
 -/
 theorem init_issue (γ : QNames) (E : CoPset) (hE : ↑consN ⊆ E) (me n m i : Int) (t : Ticket)
     (hi : n ≤ i ∧ i ≤ max n (m + 1)) :
     ⊢@{IProp GF} inv consN (consInv γ) -∗ initFront γ me n -∗ credit γ t -∗ spentLb γ m ={E}=∗
-      initFront γ me (i + 1) ∗ initTok γ me i ∗ ⌜1 ≤ i ∧ i ≤ 600⌝ := by
+      initFront γ me (i + 1) ∗ initTok γ me i ∗ ⌜1 ≤ i ∧ i < 1000000⌝ := by
   iintro #Hinv Hfront Hcred Hspent
   unfold consInv
   iinv Hinv with ⟨%W, %R, %Fr, %T, %Tix, %Cr, %Rd, %S, >Hhist, >Hh, >HR, >HRs, >%HRW, >HFr, >HFrs,
@@ -210,7 +220,7 @@ theorem init_issue (γ : QNames) (E : CoPset) (hE : ↑consN ⊆ E) (me n m i : 
     intro t' h; rcases List.mem_append.1 h with h | h
     · exact hSCr t' h
     · simp at h; subst h; rw [HCrl']; rfl
-  have h600 := spent_le600 hTix hCr hNd' hSCr'
+  have h600 := spent_lt hTix hCr hNd' hSCr'
   simp only [List.length_append, List.length_singleton] at h600
   imod Hclose $$ [-Hh2 Htok] with -
   · inext
@@ -442,10 +452,10 @@ theorem init_tok_spent (γ : QNames) (E : CoPset) (hE : ↑consN ⊆ E) (me i : 
   ihave %Hne := ghostMapElem_ne γ.inits (me, i) (me, i) _ () () $$ Htok Htok'
   exact absurd rfl Hne
 
-/-- Every event's slot is in `[1, 600]`, and at least that many credits are spent. -/
+/-- Every event's slot is in `[1, 10^6)`, and at least that many credits are spent. -/
 theorem evIn_bound (γ : QNames) (E : CoPset) (hE : ↑consN ⊆ E) (e : Ev) :
     ⊢@{IProp GF} inv consN (consInv γ) -∗ evIn γ e ={E}=∗
-      spentLb γ e.slot ∗ ⌜1 ≤ e.slot ∧ e.slot ≤ 600⌝ := by
+      spentLb γ e.slot ∗ ⌜1 ≤ e.slot ∧ e.slot < 1000000⌝ := by
   iintro #Hinv Ha
   unfold consInv
   iinv Hinv with ⟨%W, %R, %Fr, %T, %Tix, %Cr, %Rd, %S, >Hhist, >Hh, >HR, >HRs, >%HRW, >HFr, >HFrs,
@@ -454,7 +464,7 @@ theorem evIn_bound (γ : QNames) (E : CoPset) (hE : ↑consN ⊆ E) (e : Ev) :
   ihave ⟨%c, #Hc, %hc⟩ := hist_reach_mem γ W _ hma $$ Hh
   obtain ⟨me, ids, lead, hin⟩ := slots_inited (conf_n_pos hc.1) hc.2 e hma
   obtain ⟨h1, h2, -⟩ := Hpure.2.2.1 me e.slot (Hpure.2.2.2.1 _ _ _ _ hin)
-  have h600 := spent_le600 Hpure.2.2.2.2.1 Hpure.2.2.2.2.2.1 Hpure.2.2.2.2.2.2.1 Hpure.2.2.2.2.2.2.2
+  have h600 := spent_lt Hpure.2.2.2.2.1 Hpure.2.2.2.2.2.1 Hpure.2.2.2.2.2.2.1 Hpure.2.2.2.2.2.2.2
   ihave #Hlb := monoListLbOwn_get γ.spent 1 S $$ HS
   imod Hclose $$ [-] with -
   · inext

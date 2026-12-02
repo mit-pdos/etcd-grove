@@ -159,7 +159,7 @@ theorem rp_slot_undecided (slots : List Slot) (m n : Nat) (sx : Slot)
 
 theorem rp_smrP_ext (γ : QNames) (pr bm ebm : Loc) (L : List (Option (List GoString)))
     (c : w64) (D : List (List GoString)) (Bm : GMap GoString Batch) (m : Nat)
-    (h : m = 0 ∨ L.length + m ≤ 601) :
+    (h : m = 0 ∨ L.length + m ≤ 1000000) :
     smrP (GF := GF) γ pr bm ebm L c D Bm ⊢ smrP γ pr bm ebm (L ++ List.replicate m none) c D Bm := by
   iintro Hs
   iunfold smrP at Hs

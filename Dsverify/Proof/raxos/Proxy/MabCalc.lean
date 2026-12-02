@@ -5,6 +5,7 @@ Package `proxy`: leader mode 2's `hasAllDecided`, `updateEpochTime`, `calculateS
 module
 
 public import Dsverify.Proof.raxos.Proxy.MabSpecs
+public import Dsverify.Proof.raxos.Proxy.SumPure
 public import Dsverify.Proof.raxos.Hyp
 public import Dsverify.Proof.raxos.LibDeps
 public import Perennial.Proof.time.Link
@@ -26,17 +27,16 @@ open raxos.replica.src
 
 instance mab_notInterface_int64 : go.NotInterface go.int64 := ⟨by unfold go.int64; trivial⟩
 
-theorem mab_mul_small (x : w64) (m : Nat) (hm : m ≤ 5) (h0 : 0 ≤ sint.Z x) (h1 : sint.Z x ≤ 200000) :
+theorem mab_mul_small (x : w64) (m : Nat) (hm : m ≤ 255) (h0 : 0 ≤ sint.Z x)
+    (h1 : sint.Z x ≤ 100000000) :
     sint.Z (x * W64 (m : Int)) = sint.Z x * m := by
-  have : m = 0 ∨ m = 1 ∨ m = 2 ∨ m = 3 ∨ m = 4 ∨ m = 5 := by omega
-  rcases this with rfl|rfl|rfl|rfl|rfl|rfl <;> word
+  have hW : sint.Z (W64 (m : Int)) = m := by word
+  rw [w64_mul_toInt x (W64 (m : Int)) ⟨h0, h1⟩ ⟨by omega, by omega⟩, hW]
 
-theorem mab_sdiv_small (x : w64) (m : Nat) (hm1 : 1 ≤ m) (hm : m ≤ 5) (h0 : 0 ≤ sint.Z x)
-    (h1 : sint.Z x ≤ 100000) :
+theorem mab_sdiv_small (x : w64) (m : Nat) (hm1 : 1 ≤ m) (hm : m ≤ 255) (h0 : 0 ≤ sint.Z x)
+    (h1 : sint.Z x ≤ 100000000) :
     sint.Z (BitVec.sdiv x (W64 (m : Int))) = (sint.Z x).tdiv m := by
-  have hW : sint.Z (W64 (m : Int)) = m := by
-    have : m = 1 ∨ m = 2 ∨ m = 3 ∨ m = 4 ∨ m = 5 := by omega
-    rcases this with rfl|rfl|rfl|rfl|rfl <;> rfl
+  have hW : sint.Z (W64 (m : Int)) = m := by word
   rw [show sint.Z (BitVec.sdiv x (W64 (m : Int))) = (BitVec.sdiv x (W64 (m : Int))).toInt from rfl,
     BitVec.toInt_sdiv_of_ne_or_ne]
   · have hW' : (W64 (m : Int)).toInt = m := hW
@@ -152,30 +152,6 @@ theorem mab_perm_of_nodup (ps : List Nat) (n : Nat) (hnd : ps.Nodup)
       exact ⟨x - 1, by omega, by omega⟩
     simp [hx, hxp]
 
-/-- A one-digit string (the lab's `digitString`). -/
-def digitString (d : Int) : GoString := [W8 (48 + d)]
-
-/-- `fmtInt i 10` of a digit `0 ≤ i < 10` (the main tree's `strconv.FormatInt.spec` gives
-`fmtInt`): its one-digit string. -/
-theorem fmtInt_digit (i : w64) (h0 : 0 ≤ sint.Z i) (h10 : sint.Z i < 10) :
-    internal.strconv.fmtInt i (W64 10) = digitString (sint.Z i) := by
-  obtain ⟨n, hn, rfl⟩ : ∃ n : Nat, n < 10 ∧ i = W64 (n : Int) := ⟨(sint.Z i).toNat, by omega, by word⟩
-  have : n = 0 ∨ n = 1 ∨ n = 2 ∨ n = 3 ∨ n = 4 ∨ n = 5 ∨ n = 6 ∨ n = 7 ∨ n = 8 ∨ n = 9 := by omega
-  rcases this with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-  · unfold internal.strconv.fmtInt internal.strconv.fmtUint
-    rw [if_neg (by decide), dif_pos (by decide), internal.strconv.baseDigits, if_pos (by decide)]
-    decide
-
-/-- `decimal` of a replica `1..5`: `FormatInt`'s one-digit string. -/
-theorem mab_decimal_digit (p : Nat) (h1 : 1 ≤ p) (h5 : p ≤ 5) : decimal p = digitString p := by
-  have : p = 1 ∨ p = 2 ∨ p = 3 ∨ p = 4 ∨ p = 5 := by omega
-  rcases this with rfl | rfl | rfl | rfl | rfl <;>
-  · simp only [decimal, digitString, Nat.toString_eq_ofList_toDigits, String.toUTF8_eq_toByteArray,
-      String.toByteArray_ofList]
-    rw [Nat.toDigits_of_lt_base (by omega)]
-    simp only [Nat.digitChar_eq_one.2 rfl, Nat.digitChar_eq_two.2 rfl, Nat.digitChar_eq_three.2 rfl, Nat.digitChar_eq_four.2 rfl, Nat.digitChar_eq_five.2 rfl]
-    decide +kernel
-
 /-- `calculateSequence`'s string `s` after the entries `ps`: `",p"` for each. -/
 def mabAcc (ps : List Nat) : GoString := (ps.map (fun p => go!"," ++ decimal p)).flatten
 
@@ -183,16 +159,18 @@ theorem mabAcc_snoc (ps : List Nat) (p : Nat) :
     mabAcc (ps ++ [p]) = mabAcc ps ++ go!"," ++ decimal p := by
   simp [mabAcc]
 
-theorem mabAcc_length (ps : List Nat) (hr : ∀ p ∈ ps, 1 ≤ p ∧ p ≤ 5) :
-    (mabAcc ps).length = 2 * ps.length := by
+theorem mabAcc_length (ps : List Nat) (hr : ∀ p ∈ ps, p < 1000) :
+    ps.length ≤ (mabAcc ps).length ∧ (mabAcc ps).length ≤ 4 * ps.length := by
   induction ps with
-  | nil => rfl
+  | nil => simp [mabAcc]
   | cons p ps ih =>
     have h1 := ih (fun q hq => hr q (List.mem_cons_of_mem _ hq))
+    have h2 := decimal_length_le 2 p (Nat.lt_of_lt_of_le (hr p (by simp)) (by decide))
     unfold mabAcc at h1 ⊢
-    rw [List.map_cons, List.flatten_cons, List.length_append, h1, List.length_append,
-      mab_decimal_digit p (hr p (by simp)).1 (hr p (by simp)).2]
-    simp [digitString]; omega
+    have hc : (go!"," : GoString).length = 1 := rfl
+    rw [List.map_cons, List.flatten_cons, List.length_append, List.length_append, hc,
+      List.length_cons]
+    omega
 
 theorem mab_intersperse (sep : GoString) (y : GoString) (ys : List GoString) :
     (List.intersperse sep (y :: ys)).flatten = y ++ (ys.map (sep ++ ·)).flatten := by
@@ -216,18 +194,17 @@ variable [raxos.replica.src.Assumptions] [raxos.proto.client.Assumptions]
 variable [strconv.Assumptions] [time.Assumptions] [hsort : hyp.SortHyp GF]
 variable [QpFormatIntDeps GF]
 
-/-- `strconv.FormatInt(i, 10)` for `0 <= i < 10` (the lab's `strconv.wp_FormatInt`), from the
-main tree's `strconv.FormatInt.spec`. -/
-theorem wp_FormatInt_digit (i : w64) (h0 : 0 ≤ sint.Z i) (h10 : sint.Z i < 10) :
+/-- `strconv.FormatInt(i, 10)` for `0 <= i`, from the main tree's `strconv.FormatInt.spec`. -/
+theorem wp_FormatInt_nat (i : w64) (h0 : 0 ≤ sint.Z i) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.strconv }}
       (App (App (Val (@! _root_.Perennial.strconv.FormatInt)) (Val #i)) (Val #(W64 10)))
-    {{ RET #(digitString (sint.Z i)); True }} := by
+    {{ RET #(decimal (sint.Z i).toNat); True }} := by
   iintro %Φ #Hpkg HΦ
   iapply (QpFormatIntDeps.formatInt i (W64 10))
   · iframe Hpkg; ipureintro; decide
   inext
   iintro %str %Hstr
-  rw [Hstr, fmtInt_digit i h0 h10]
+  rw [Hstr, fmtInt_decimal i h0]
   iapply HΦ
   itrivial
 
@@ -240,12 +217,12 @@ theorem wp_hasAllDecided : hasAllDecided_spec (GF := GF) (hG := hG) := by
   icases Hc with ⟨-, -, -, -, -, -, #Hep, #Hn⟩
   wp_auto
   obtain ⟨Hcok, He0, He1⟩ := Hok
-  have Hep1 : 1 ≤ c.ep ∧ c.ep ≤ 5 := ⟨Hcok.2.2.2.2.1, Hcok.2.2.2.2.2.1⟩
-  have Hs0 : sint.Z (e * W64 c.ep) = sint.Z e * c.ep := mab_mul_small e c.ep Hep1.2 He0 (by omega)
-  have Hs1' := mab_mul_small (e + W64 1) c.ep Hep1.2 (by word) (by word)
+  have Hep1 : 1 ≤ c.ep ∧ c.ep ≤ 5 := by unfold QConf.valid at Hcok; omega
+  have Hs0 : sint.Z (e * W64 c.ep) = sint.Z e * c.ep := mab_mul_small e c.ep (by omega) He0 (by omega)
+  have Hs1' := mab_mul_small (e + W64 1) c.ep (by omega) (by word) (by word)
   rw [show sint.Z (e + W64 1) = sint.Z e + 1 by word, Int.add_mul, Int.one_mul] at Hs1'
-  have HP : sint.Z e * c.ep ≤ 500000 := by
-    have := Int.mul_le_mul (a := sint.Z e) (b := (c.ep : Int)) (c := 100000) (d := 5) (by omega) (by omega) (by omega) (by omega)
+  have HP : sint.Z e * c.ep ≤ 50000000 := by
+    have := Int.mul_le_mul (a := sint.Z e) (b := (c.ep : Int)) (c := 10000000) (d := 5) (by omega) (by omega) (by omega) (by omega)
     omega
   have HP0 : 0 ≤ sint.Z e * c.ep := Int.mul_nonneg He0 (by omega)
   generalize sint.Z e * c.ep = P at Hs0 Hs1' HP HP0
@@ -289,10 +266,10 @@ theorem wp_updateEpochTime (wp_hasAllDecided : hasAllDecided_spec (GF := GF) (hG
   icases Hep with ⟨%et, %ets, Het, Hets, Hetc⟩
   wp_auto
   obtain ⟨Hcok, Hi0, Hi1⟩ := Hok
-  have Hep1 : 1 ≤ c.ep ∧ c.ep ≤ 5 := ⟨Hcok.2.2.2.2.1, Hcok.2.2.2.2.2.1⟩
+  have Hep1 : 1 ≤ c.ep ∧ c.ep ≤ 5 := by unfold QConf.valid at Hcok; omega
   have Hne : sint.Z (W64 (c.ep : Int)) ≠ 0 := by word
-  have Hdiv : 0 ≤ sint.Z (BitVec.sdiv i (W64 (c.ep : Int))) ∧ sint.Z (BitVec.sdiv i (W64 (c.ep : Int))) ≤ 100000 := by
-    rw [mab_sdiv_small i c.ep Hep1.1 Hep1.2 Hi0 Hi1]
+  have Hdiv : 0 ≤ sint.Z (BitVec.sdiv i (W64 (c.ep : Int))) ∧ sint.Z (BitVec.sdiv i (W64 (c.ep : Int))) ≤ 10000000 := by
+    rw [mab_sdiv_small i c.ep Hep1.1 (by omega) Hi0 (by omega)]
     constructor
     · exact Int.tdiv_nonneg Hi0 (by omega)
     · have := Int.tdiv_le_self (c.ep : Int) Hi0
@@ -404,21 +381,19 @@ theorem mab_set_replicate {α : Type} (l : List α) (z x : α) (n : Nat) (h : l.
     show n - (l.length + 1) = m by omega, List.append_assoc]
   rfl
 
-theorem mab_w64_succ (jj : w64) (h0 : 0 ≤ sint.Z jj) (h1 : sint.Z jj < 5) :
+theorem mab_w64_succ (jj : w64) (h0 : 0 ≤ sint.Z jj) (h1 : sint.Z jj < 255) :
     W64 (((sint.nat jj + 1 : Nat)) : Int) = jj + W64 1 := by
-  have : sint.Z jj = 0 ∨ sint.Z jj = 1 ∨ sint.Z jj = 2 ∨ sint.Z jj = 3 ∨ sint.Z jj = 4 := by omega
-  rcases this with h | h | h | h | h <;>
-  · have hn : sint.nat jj = (sint.Z jj).toNat := rfl
-    rw [hn, h]; word
+  have hn : sint.nat jj = (sint.Z jj).toNat := rfl
+  rw [hn]; word
 
-theorem mab_seqOf_snoc (ps : List Nat) (jj : w64) (h0 : 0 ≤ sint.Z jj) (h1 : sint.Z jj < 5) :
+theorem mab_seqOf_snoc (ps : List Nat) (jj : w64) (h0 : 0 ≤ sint.Z jj) (h1 : sint.Z jj < 255) :
     seqOf ps ++ [jj + W64 1] = seqOf (ps ++ [sint.nat jj + 1]) := by
   rw [← mab_w64_succ jj h0 h1]
   unfold seqOf
   rw [List.map_append, List.map_singleton]
 
-theorem mab_seqOf_mem (ps : List Nat) (hr : ∀ p ∈ ps, 1 ≤ p ∧ p ≤ 5) (jj : w64)
-    (h0 : 0 ≤ sint.Z jj) (h1 : sint.Z jj < 5) :
+theorem mab_seqOf_mem (ps : List Nat) (hr : ∀ p ∈ ps, 1 ≤ p ∧ p ≤ 255) (jj : w64)
+    (h0 : 0 ≤ sint.Z jj) (h1 : sint.Z jj < 255) :
     (jj + W64 1) ∈ seqOf ps ↔ (sint.nat jj + 1) ∈ ps := by
   rw [← mab_w64_succ jj h0 h1]
   unfold seqOf
@@ -458,13 +433,13 @@ theorem wp_calculateSequence (wp_getLeaderSequence : getLeaderSequence_spec (GF 
   icases Hep with ⟨%et, %ets, Het, Hets, Hetc⟩
   wp_auto
   obtain ⟨Hcok, Hk1, Hk2, He0, He1⟩ := Hok
-  have Hn35 : c.n = 3 ∨ c.n = 5 := Hcok.1
-  have Hep1 : 1 ≤ c.ep ∧ c.ep ≤ 5 := ⟨Hcok.2.2.2.2.1, Hcok.2.2.2.2.2.1⟩
+  have Hn35 : 1 ≤ c.n ∧ c.n ≤ 255 := by unfold QConf.valid at Hcok; omega
+  have Hep1 : 1 ≤ c.ep ∧ c.ep ≤ 5 := by unfold QConf.valid at Hcok; omega
   have H2n : sint.Z (W64 2 * W64 (c.n : Int)) = 2 * c.n := by
     rw [mab_mul_small (W64 2) c.n (by omega) (by decide) (by decide)]; rfl
   rw [H2n, decide_eq_false (by omega)]
   wp_auto
-  have Hnz : sint.Z (W64 (c.n : Int)) = c.n := by rcases Hn35 with h | h <;> rw [h] <;> rfl
+  have Hnz : sint.Z (W64 (c.n : Int)) = c.n := by word
   wp_apply (wp_slice_make2 (V := GoSlice)) as %tm ⟨Htm, Htmc⟩
   · ipureintro; omega
   -- `times[i] = make([]int64, 0)` for each replica
@@ -474,7 +449,7 @@ theorem wp_calculateSequence (wp_getLeaderSequence : getLeaderSequence_spec (GF 
       $$ [i Htm]
   · iexists W64 0, []
     rw [show sint.nat (W64 (c.n : Int)) = c.n - ([] : List GoSlice).length by
-      rcases Hn35 with h | h <;> rw [h] <;> rfl]
+      rw [List.length_nil, Nat.sub_zero]; word]
     iframe
     isplitl []
     · iunfold mabTimesOwn; iapply BigSepL.bigSepL_nil.2; iempintro
@@ -524,10 +499,10 @@ theorem wp_calculateSequence (wp_getLeaderSequence : getLeaderSequence_spec (GF 
         repeat' (first | wp_auto | simp only [Hb, _root_.and_self, ↓reduceIte])
         wp_if_destruct
         · have Hje : sint.Z (j * W64 (c.ep : Int)) = sint.Z j * c.ep :=
-            mab_mul_small j c.ep Hep1.2 Hj.1 (by omega)
-          have Hjb : 0 ≤ sint.Z j * c.ep ∧ sint.Z j * c.ep ≤ 100000 := by
+            mab_mul_small j c.ep (by omega) Hj.1 (by omega)
+          have Hjb : 0 ≤ sint.Z j * c.ep ∧ sint.Z j * c.ep ≤ 10000000 := by
             refine ⟨Int.mul_nonneg Hj.1 (by omega), ?_⟩
-            have := Int.mul_le_mul (a := sint.Z j) (b := (c.ep : Int)) (c := 1000) (d := 5)
+            have := Int.mul_le_mul (a := sint.Z j) (b := (c.ep : Int)) (c := 2000000) (d := 5)
               (by omega) (by omega) (by omega) (by omega)
             omega
           wp_apply wp_getLeaderSequence γ γs c k pr (j * W64 (c.ep : Int)) rl slots L $$ [Hlog]
@@ -546,13 +521,13 @@ theorem wp_calculateSequence (wp_getLeaderSequence : getLeaderSequence_spec (GF 
             as Hqs
           · iframe Hqs; ipureintro; simp [seqOf, hld]
           ihave %Htmlen := ownSlice_len $$ Htm
+          have Hld' : sint.Z (W64 (ld : Int) - W64 1) = (ld : Int) - 1 := by word
           have Hb1 : 0 ≤ sint.Z (W64 (ld : Int) - W64 1) ∧ sint.Z (W64 (ld : Int) - W64 1) < sint.Z tm.len := by
-            have hl5 : ld = 1 ∨ ld = 2 ∨ ld = 3 ∨ ld = 4 ∨ ld = 5 := by omega
             have := Htmlen.1
-            rcases hl5 with h | h | h | h | h <;> subst h <;> constructor <;> word
+            rw [Hld']; constructor <;> word
           have Hld1 : sint.nat (W64 (ld : Int) - W64 1) = ld - 1 := by
-            have : ld = 1 ∨ ld = 2 ∨ ld = 3 ∨ ld = 4 ∨ ld = 5 := by omega
-            rcases this with h | h | h | h | h <;> subst h <;> rfl
+            rw [show sint.nat (W64 (ld : Int) - W64 1) = (sint.Z (W64 (ld : Int) - W64 1)).toNat from rfl,
+              Hld']; omega
           repeat' (first | wp_auto | simp only [Hb1, Hb, _root_.and_self, ↓reduceIte])
           have Htn : ld - 1 < tss.length := by omega
           list_elem tss (ld - 1) as t
@@ -611,7 +586,7 @@ theorem wp_calculateSequence (wp_getLeaderSequence : getLeaderSequence_spec (GF 
   · ipureintro; word
   wp_apply (wp_slice_make2 (V := w64)) as %e2 ⟨He2s, He2c⟩
   · ipureintro; word
-  have Hnn : sint.nat (W64 (c.n : Int)) = c.n := by rcases Hn35 with h | h <;> rw [h] <;> rfl
+  have Hnn : sint.nat (W64 (c.n : Int)) = c.n := by word
   rw [Hnn]
   ihave HI : (∃ (i : w64) (vs : List w64), "i" ∷ i_ptr ↦ i ∗
       "He1s" ∷ e1 ↦* (vs ++ List.replicate (c.n - vs.length) (W64 0)) ∗
@@ -777,7 +752,7 @@ theorem wp_calculateSequence (wp_getLeaderSequence : getLeaderSequence_spec (GF 
     simp only [seqOf, List.length_map] at Hsql
     rw [Hpl] at Hsql
     have := Hsql.1
-    rcases Hn35 with h | h <;> rw [h] at this ⊢ <;> word
+    word
   rw [Hsqn]
   wp_auto
   ihave HI : (∃ (i : w64), "i" ∷ i_ptr ↦ i ∗ "s" ∷ s_ptr ↦ mabAcc (ps.take (sint.nat i)) ∗
@@ -794,8 +769,8 @@ theorem wp_calculateSequence (wp_getLeaderSequence : getLeaderSequence_spec (GF 
     repeat' (first | wp_auto | simp only [Hbi, _root_.and_self, ↓reduceIte])
     wp_apply wp_load_slice_index sq (sint.Z i) (seqOf ps) _ (W64 (p : Int)) Hbi.1 $$ [Hsq] as Hsq
     · iframe Hsq; ipureintro; simp [seqOf, Hp]
-    wp_apply wp_FormatInt_digit (W64 (p : Int)) (by word) (by word)
-    rw [show sint.Z (W64 (p : Int)) = (p : Int) by word, ← mab_decimal_digit p Hp5.1 (by omega)]
+    wp_apply wp_FormatInt_nat (W64 (p : Int)) (by word)
+    rw [show (sint.Z (W64 (p : Int))).toNat = p by word]
     wp_for_post
     iframe
     iexists i + W64 1; iframe
@@ -809,17 +784,17 @@ theorem wp_calculateSequence (wp_getLeaderSequence : getLeaderSequence_spec (GF 
   rw [Hin, List.take_length]
   wp_func_call
   wp_auto
-  have Hlen : (mabAcc ps).length = 2 * c.n := by
-    rw [mabAcc_length ps (fun q hq => ⟨(Hrps q hq).1, by have := (Hrps q hq).2; omega⟩), Hpl]
+  have Hlen : 1 ≤ (mabAcc ps).length ∧ (mabAcc ps).length ≤ 1020 := by
+    have := mabAcc_length ps (fun q hq => by have := (Hrps q hq).2; omega)
+    omega
   have Hl63 : ((mabAcc ps).length : Int) ≤ maxAddr := by
-    unfold maxAddr; rcases Hn35 with h | h <;> rw [h] at Hlen <;> omega
+    unfold maxAddr; omega
   simp only [Hl63, ↓reduceIte]
-  rw [Hlen]
-  have Hb : sint.Z (W64 1) ≤ sint.Z (W64 ((2 * c.n : Nat) : Int)) ∧
-      sint.Z (W64 ((2 * c.n : Nat) : Int)) ≤ ((mabAcc ps).length : Int) := by
-    rw [Hlen]; rcases Hn35 with h | h <;> rw [h] <;> decide
-  have Hd : (sint.nat (W64 ((2 * c.n : Nat) : Int)) - 1) = (mabAcc ps).length - 1 := by
-    rw [Hlen]; rcases Hn35 with h | h <;> rw [h] <;> rfl
+  have Hb : sint.Z (W64 1) ≤ sint.Z (W64 ((mabAcc ps).length : Int)) ∧
+      sint.Z (W64 ((mabAcc ps).length : Int)) ≤ ((mabAcc ps).length : Int) := by
+    constructor <;> word
+  have Hd : (sint.nat (W64 ((mabAcc ps).length : Int)) - 1) = (mabAcc ps).length - 1 := by
+    word
   wp_auto
   simp only [Hb, _root_.and_self, ↓reduceIte, Hd, _root_.true_and]
   rw [List.take_of_length_le (by simp), mabAcc_drop ps (by intro h; rw [h] at Hpl; simp at Hpl; omega)]

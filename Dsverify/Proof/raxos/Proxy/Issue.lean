@@ -34,13 +34,13 @@ instance decided_persistent'' (γ : QNames) (i : Int) (ids : List GoString) :
   unfold decided; infer_instance
 
 /-- `handleClientBatch` issues slot `p`: either the frontier `n` itself, or past it, when slot
-`p - 1` is decided (the loop skipped decided slots). The credit pays; the slot is in `[1, 600]`
+`p - 1` is decided (the loop skipped decided slots). The credit pays; the slot is in `[1, 10^6)`
 (so `instanceTimeouts[p]` is in bounds). -/
 theorem issue_ghost (γ : QNames) (E : CoPset) (hE : ↑consN ⊆ E) (k : Int) (n p : Int) (t : Ticket)
     (ids : List GoString) (hnp : n ≤ p) :
     ⊢@{IProp GF} inv consN (consInv γ) -∗ spentLb γ 0 -∗ initFront γ k n -∗ credit γ t -∗
       (⌜p = n⌝ ∨ decided γ (p - 1) ids) ={E}=∗
-      initFront γ k (p + 1) ∗ initTok γ k p ∗ ⌜1 ≤ p ∧ p ≤ 600⌝ := by
+      initFront γ k (p + 1) ∗ initTok γ k p ∗ ⌜1 ≤ p ∧ p < 1000000⌝ := by
   iintro #Hcons #Hsp0 Hfr Hcr Hcase
   icases Hcase with (%Hpn | #Hdec)
   · subst Hpn

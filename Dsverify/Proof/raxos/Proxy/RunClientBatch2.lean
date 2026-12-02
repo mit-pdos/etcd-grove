@@ -110,12 +110,12 @@ theorem wp_handleClientBatch
       wp_join iprop(∃ (p : w64), proposeIndex_ptr ↦ p ∗ rl ↦* slots ∗ logP γ γs cf slots L ∗
           pr_ptr ↦ pr ∗ pr.[Proxy, go!"replicatedLog"] ↦ rl ∗
           ⌜sint.Z lp + 1 ≤ sint.Z p ∧ (sint.Z p = sint.Z lp + 1 ∨ sint.Z p ≤ slots.length) ∧
-            sint.Z p ≤ 601 ∧ sint.Z c < sint.Z p⌝ ∗
+            sint.Z p ≤ 1000000 ∧ sint.Z c < sint.Z p⌝ ∗
           (⌜sint.Z p = sint.Z lp + 1⌝ ∨ ∃ ids, decided γ (sint.Z p - 1) ids))
         at next with [proposeIndex Hsl Hlog pr Hrl] as ⟨%p, proposeIndex, Hsl, Hlog, pr, Hrl, %Hpx, Hpd⟩
       · ihave HI : (∃ (p : w64), "proposeIndex" ∷ proposeIndex_ptr ↦ p ∗
             "%Hp" ∷ ⌜sint.Z lp + 1 ≤ sint.Z p ∧ (sint.Z p = sint.Z lp + 1 ∨ sint.Z p ≤ slots.length) ∧
-              sint.Z p ≤ 601⌝ ∗
+              sint.Z p ≤ 1000000⌝ ∗
             "Hpd" ∷ (⌜sint.Z p = sint.Z lp + 1⌝ ∨ ∃ ids, decided γ (sint.Z p - 1) ids) : IProp GF)
             $$ [proposeIndex]
         · iexists (lp + W64 1)
@@ -186,11 +186,11 @@ theorem wp_handleClientBatch
       -- the leader's wait
       wp_apply (wp_gls γ γs cf k pr p rl slots L) $$ [Hrl Hsl Hlog]
         as %sl %q ⟨Hseq, %Hq, -, Hlogrd⟩
-      · iframe #; iunfold logRd; iframe; ipureintro; exact ⟨Hk.1, Hk.2.1, Hk.2.2, by word, by word⟩
+      · iframe #; iunfold logRd; iframe; ipureintro; exact ⟨Hk.1.valid, Hk.2.1, Hk.2.2, by word, by word⟩
       iunfold logRd at Hlogrd
       icases Hlogrd with ⟨Hrl, Hsl, Hlog⟩
       wp_apply (wp_glw cf k pr sl q) $$ [$Hseq]
-      · iframe #; ipureintro; exact ⟨Hk.1, Hk.2.1, Hk.2.2, Hq⟩
+      · iframe #; ipureintro; exact ⟨Hk.1.valid, Hk.2.1, Hk.2.2, Hq⟩
       iintro ⟨%Hqi, -⟩
       wp_auto
       wp_if_destruct

@@ -137,12 +137,15 @@ def sumSlot (n e i : Int) : Prop := 2 * n ≤ i.tdiv e ∧ i = i.tdiv e * e
 instance (n e i : Int) : Decidable (sumSlot n e i) := by unfold sumSlot; infer_instance
 
 /-- Replica `me` is slot `i`'s leader by the history `W`: the round-robin leader of the first
-`2n` epochs, or the first replica of the summary decided in the previous epoch's first slot. -/
+`2n` epochs, or the first replica of the summary decided in the previous epoch's first slot, or,
+with a single replica, that replica (which leads every slot: a replica that has not learned the
+previous epoch's summary puts itself last, `sequenceWithSelfLast`, so first when it is alone). -/
 def leaderOk {Ev : Type} (decideEv : Int → List GoString → Ev) (n e : Int) (W : List Ev)
     (i me : Int) : Prop :=
   (i.tdiv e ≤ 2 * n ∧ me = rrLeader n e i) ∨
   (2 * n < i.tdiv e ∧ ∃ p : List Nat, decideEv ((i.tdiv e - 1) * e) [summaryId p] ∈ W ∧
-    isPerm n.toNat p ∧ p.head?.map (fun k : Nat => (k : Int)) = some me)
+    isPerm n.toNat p ∧ p.head?.map (fun k : Nat => (k : Int)) = some me) ∨
+  (n = 1 ∧ me = 1)
 
 /-- What a proposer with leader flag `lead` at step `s` with value `P` sends to a recorder: `P`,
 with a new random priority at a propose step (`S % 4 = 0`) after step 4 or if it is not the
@@ -575,9 +578,10 @@ theorem Step.decide_mono {n e W W'} (hW : ∀ x ∈ W, x ∈ W') {i a}
 
 theorem leaderOk.mono {n e W W'} (hW : ∀ x ∈ W, x ∈ W') {i me}
     (h : leaderOk Ev.decide n e W i me) : leaderOk Ev.decide n e W' i me := by
-  rcases h with h | ⟨h1, p, h2, h3, h4⟩
+  rcases h with h | ⟨h1, p, h2, h3, h4⟩ | h
   · exact .inl h
-  · exact .inr ⟨h1, p, hW _ h2, h3, h4⟩
+  · exact .inr (.inl ⟨h1, p, hW _ h2, h3, h4⟩)
+  · exact .inr (.inr h)
 
 /-! ### The invariant -/
 
@@ -794,19 +798,38 @@ theorem Inv.extend {n e : Int} {W : World} (I : Inv n e W) (x : Ev)
 end AgreeInv
 namespace AgreeInv
 
+/-- With a single replica, every leader is replica 1. -/
+theorem leaderOk_one {n e W i me} (hn : n = 1) (h : leaderOk Ev.decide n e W i me) : me = 1 := by
+  subst hn
+  rcases h with ⟨-, rfl⟩ | ⟨-, p, -, hp, h4⟩ | ⟨-, rfl⟩
+  · simp [rrLeader]
+  · have : p = [1] := by
+      unfold isPerm at hp
+      simpa using hp
+    subst this
+    simp at h4
+    omega
+  · rfl
+
 /-- Two leaders of a slot by the history are the same replica, given agreement on the history. -/
 theorem leaderOk_unique {n e W i me me'}
     (hag : ∀ j a b, Ev.decide j a ∈ W → Ev.decide j b ∈ W → a = b)
     (h : leaderOk Ev.decide n e W i me) (h' : leaderOk Ev.decide n e W i me') : me = me' := by
-  rcases h with ⟨h1, rfl⟩ | ⟨h1, p, h2, -, h4⟩ <;>
-    rcases h' with ⟨h1', rfl⟩ | ⟨h1', p', h2', -, h4'⟩
-  · rfl
-  · omega
-  · omega
-  · have := hag _ _ _ h2 h2'
-    simp only [List.cons.injEq, and_true] at this
-    have hh := summaryId_head this
-    rw [hh] at h4; rw [h4] at h4'; cases h4'; rfl
+  by_cases hn : n = 1
+  · rw [leaderOk_one hn h, leaderOk_one hn h']
+  rcases h with ⟨h1, rfl⟩ | ⟨h1, p, h2, -, h4⟩ | ⟨hn', -⟩
+  · rcases h' with ⟨h1', rfl⟩ | ⟨h1', -⟩ | ⟨hn', -⟩
+    · rfl
+    · omega
+    · exact absurd hn' hn
+  · rcases h' with ⟨h1', -⟩ | ⟨h1', p', h2', -, h4'⟩ | ⟨hn', -⟩
+    · omega
+    · have := hag _ _ _ h2 h2'
+      simp only [List.cons.injEq, and_true] at this
+      have hh := summaryId_head this
+      rw [hh] at h4; rw [h4] at h4'; cases h4'; rfl
+    · exact absurd hn' hn
+  · exact absurd hn' hn
 
 section inv
 variable {n e : Int} {W : World} (I : Inv n e W) (hn : 1 ≤ n)

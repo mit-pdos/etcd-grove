@@ -45,17 +45,17 @@ theorem tickets_length_lt : tickets.length < 1000000 := by
   have e : tickets.length = 600 := by simp [tickets, serverIds, List.length_flatMap]; rfl
   omega
 
-theorem spent_le600 {S : List Ticket} {Tix : GMap Ticket (Nat × Nat)} {Cr : GMap Ticket Unit}
+theorem spent_lt {S : List Ticket} {Tix : GMap Ticket (Nat × Nat)} {Cr : GMap Ticket Unit}
     {Rd : GMap Nat Nat}
     (hTix : ∀ t, (Tix !! t).isSome → t ∈ tickets)
     (hCr : ∀ t, (Cr !! t).isSome → ∃ cid n, Tix !! t = some (cid, n) ∧ ∃ m, Rd !! cid = some m ∧ n < m)
-    (hNd : S.Nodup) (hS : ∀ t ∈ S, (Cr !! t).isSome) : S.length ≤ 600 := by
+    (hNd : S.Nodup) (hS : ∀ t ∈ S, (Cr !! t).isSome) : S.length < 1000000 := by
   have hsub : ∀ t ∈ S, t ∈ tickets := by
     intro t ht
     obtain ⟨cid, n, h1, -⟩ := hCr t (hS t ht)
     exact hTix t (by rw [h1]; rfl)
   have := (List.subperm_of_subset hNd hsub).length_le
-  have e : tickets.length = 600 := by simp [tickets, serverIds, List.length_flatMap]; rfl
+  have := tickets_length_lt
   omega
 
 theorem recState_snoc (W : World) (e : Ev) (r i : Int) :
@@ -143,19 +143,21 @@ theorem leadEv_ok (γ : QNames) (c : QConf) (W : World) (i me : Int) (lead : Boo
     simp only [ite_true]
     iintro Ha Hl
     unfold leadEv
-    icases Hl with (%h | ⟨%p, Hd, %hp⟩)
+    icases Hl with (%h | ⟨%p, Hd, %hp⟩ | %h)
     · ipureintro; intro _; exact Or.inl h
     · unfold decided
       ihave %hm := evIn_mem γ 1 W _ $$ Ha Hd
       ipureintro; intro _
-      exact Or.inr ⟨hp.1, p, hm, by simpa using hp.2.1, hp.2.2⟩
+      exact Or.inr (Or.inl ⟨hp.1, p, hm, by simpa using hp.2.1, hp.2.2⟩)
+    · ipureintro; intro _
+      exact Or.inr (Or.inr ⟨by have := h.1; omega, h.2⟩)
 
 /-- Every step of the empty history is an `init`. -/
 theorem step_nil {n e : Int} {ev : Ev} (h : Step n e [] ev) :
     ∃ i me ids lead, ev = .init i me ids lead := by
   cases h <;> simp_all
 
-/-- The credits spent are at most the tickets (`spent_le600` without the workload's count). -/
+/-- The credits spent are at most the tickets (`spent_lt` without the workload's bound). -/
 theorem spent_le_tickets {S : List Ticket} {Tix : GMap Ticket (Nat × Nat)} {Cr : GMap Ticket Unit}
     {Rd : GMap Nat Nat}
     (hTix : ∀ t, (Tix !! t).isSome → t ∈ tickets)

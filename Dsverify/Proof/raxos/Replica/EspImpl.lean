@@ -164,7 +164,7 @@ theorem wp_espImpl (γ : QNames) (k : Nat) (re : Loc) (idx s : w64) (pl : Loc)
     (pv : ProposerMessage_Proposal) (v : pure.Val) (me : Int) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ isRecorder γ k re ∗
         ptProp pl .discard pv ∗ valRep (propValue pv) v ∗ evIn γ (.send (sint.Z idx) me (sint.Z s) v) ∗
-        ⌜1 ≤ sint.Z idx ∧ sint.Z idx ≤ 600⌝ }}
+        ⌜1 ≤ sint.Z idx ∧ sint.Z idx < 1000000⌝ }}
       (App (App (App (Val (re @!! go.GoType.PointerType Recorder.ty @!! go!"espImpl")) (Val #idx))
         (Val #s)) (Val #pl))
     {{ (S : w64) (F M : Value), RET (PairV (PairV #S #F) #M);

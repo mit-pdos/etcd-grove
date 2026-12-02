@@ -126,7 +126,7 @@ theorem wp_proposeToIndex
   · iframe Hts; ipureintro; exact ⟨Hbi.1, by have := Hts.1; word⟩
   -- leader mode 2: an epoch's first slot from epoch `2n` on proposes the summary
   wp_apply (wp_isBeginningOfEpoch cf k pr i) $$ []
-  · iframe #; ipureintro; exact ⟨Hk.1, by word, by word⟩
+  · iframe #; ipureintro; exact ⟨Hk.1.valid, by word, by word⟩
   wp_if_destruct
   · have Hss : sumSlot cf.n cf.ep (sint.Z i) := Hif
     have wp_sum' := wp_sum
@@ -350,13 +350,13 @@ theorem wp_proposeToIndex
   wp_apply (wp_getLeaderSequence γ γs cf k pr i rl slots L) $$ [Hrl Hsl Hlog]
     as %lsl %q ⟨Hlsl, %Hq, #Hld, Hlogrd⟩
   · iframe #; iunfold logRd; iframe Hrl Hsl; iunfold logP; iframe Hlog
-    ipureintro; exact ⟨⟨Hk.1, Hk.2.1, Hk.2.2, by word, by word⟩, HlenL⟩
+    ipureintro; exact ⟨⟨Hk.1.valid, Hk.2.1, Hk.2.2, by word, by word⟩, HlenL⟩
   iunfold logRd at Hlogrd
   icases Hlogrd with ⟨Hrl, Hsl, Hlog⟩
   iunfold logP at Hlog
   icases Hlog with ⟨-, Hlog⟩
   wp_apply (wp_getLeaderWait cf k pr lsl q) $$ [$Hlsl]
-  · iframe #; ipureintro; exact ⟨Hk.1, Hk.2.1, Hk.2.2, Hq⟩
+  · iframe #; ipureintro; exact ⟨Hk.1.valid, Hk.2.1, Hk.2.2, Hq⟩
   iintro ⟨%Hqi, -⟩
   have Hfl := rp_flag cf k q Hk.1 ⟨Hk.2.1, Hk.2.2⟩ Hq
   wp_auto

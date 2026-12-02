@@ -39,7 +39,7 @@ def proposeSummary_spec : Prop :=
   ∀ (γ : QNames) (γs : GName) (cf : QConf) (k : Nat) (pr : Loc) (i : w64) (rl : GoSlice)
     (slots : List Slot) (L : List (Option (List GoString))),
   {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ sharedConsts cf k pr ∗
-      ⌜cf.ok ∧ 1 ≤ k ∧ k ≤ cf.n ∧ sumSlot cf.n cf.ep (sint.Z i) ∧ 1 ≤ sint.Z i ∧ sint.Z i ≤ 600 ∧
+      ⌜cf.ok ∧ 1 ≤ k ∧ k ≤ cf.n ∧ sumSlot cf.n cf.ep (sint.Z i) ∧ 1 ≤ sint.Z i ∧ sint.Z i < 1000000 ∧
         ¬ (sint.Z i < slots.length ∧ ∃ s, slots[sint.nat i]? = some s ∧ s.decided' = true)⌝ ∗
       inv consN (consInv γ) ∗ inv smrN (smrInv γ) ∗ confIs γ cf ∗
       chanField ProposeRequest.ty pr go!"proxyToProposerChan" (proposeReqP γ k) ∗
@@ -77,7 +77,7 @@ theorem wp_proposePreviousEpochSummary
   wp_apply (wp_calc γ γs cf k pr (BitVec.sdiv i (W64 cf.ep)) rl slots L) $$ [Hlog Hepo]
     as %p ⟨%Hp, Hlog, Hepo⟩
   · iframe #; iframe; ipureintro
-    exact ⟨Hi.1, Hi.2.1, Hi.2.2.1, by rw [Hd]; exact Hss.1, by rw [Hd]; omega⟩
+    exact ⟨Hi.1.valid, Hi.2.1, Hi.2.2.1, by rw [Hd]; exact Hss.1, by rw [Hd]; omega⟩
   have Hsp : sumPerm p := by unfold sumPerm; rcases Hok.1 with h | h <;> rw [h] at Hp <;> simp [Hp]
   wp_apply (wp_slice_make2 (V := GoString)) as %sp0 ⟨-, -⟩
   · ipureintro; word
@@ -121,9 +121,9 @@ theorem wp_proposePreviousEpochSummary
     as %bp1 ⟨Hbp1, Hbp1cap, -⟩
   -- the leader flag
   wp_apply (wp_gls γ γs cf k pr i rl slots L) $$ [Hlog] as %lsl %q ⟨Hlsl, %Hq, #Hld, Hlog⟩
-  · iframe #; iframe; ipureintro; exact ⟨Hi.1, Hi.2.1, Hi.2.2.1, by omega, by omega⟩
+  · iframe #; iframe; ipureintro; exact ⟨Hi.1.valid, Hi.2.1, Hi.2.2.1, by omega, by omega⟩
   wp_apply (wp_glw cf k pr lsl q) $$ [$Hlsl]
-  · iframe #; ipureintro; exact ⟨Hi.1, Hi.2.1, Hi.2.2.1, Hq⟩
+  · iframe #; ipureintro; exact ⟨Hi.1.valid, Hi.2.1, Hi.2.2.1, Hq⟩
   iintro ⟨%Hqi, -⟩
   have Hfl := rp_flag cf k q Hi.1 ⟨Hi.2.1, Hi.2.2.1⟩ Hq
   wp_auto

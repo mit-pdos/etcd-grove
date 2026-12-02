@@ -165,7 +165,7 @@ theorem rd_wp_getHighestIndex (pr : Loc) (sl : GoSlice) (is : List w64) (hne : i
 a summary slot (its proposal is an epoch summary, not a client batch). -/
 theorem rd_wp_putBack (γ : QNames) (γs : GName) (cf : QConf) (k : Nat)
     (pr : Loc) (rl : GoSlice) (slots : List Slot) (i : w64) (s : Slot) (pids : List GoString)
-    (hc : cf.ok) (hi : 0 ≤ sint.Z i ∧ sint.Z i ≤ 100000) (hs : slots[sint.nat i]? = some s) :
+    (hc : cf.ok) (hi : 0 ≤ sint.Z i ∧ sint.Z i ≤ 10000000) (hs : slots[sint.nat i]? = some s) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ sharedConsts cf k pr ∗
         pr.[Proxy, go!"replicatedLog"] ↦ rl ∗ rl ↦* slots ∗ rd_tbP γ γs pr ∗
         s.proposedBatch' ↦*□ pids ∗
@@ -178,7 +178,7 @@ theorem rd_wp_putBack (γ : QNames) (γs : GName) (cf : QConf) (k : Nat)
   icases Hc2 with ⟨-, -, -, -, #Hlm, -, -, -⟩
   wp_auto
   wp_apply (wp_isBeginningOfEpoch cf k pr i) $$ []
-  · iframe #; ipureintro; exact ⟨hc, hi⟩
+  · iframe #; ipureintro; exact ⟨hc.valid, hi.1, by omega⟩
   wp_if_destruct
   · iapply HΦ; iframe
   iunfold rd_tbP at Htbp

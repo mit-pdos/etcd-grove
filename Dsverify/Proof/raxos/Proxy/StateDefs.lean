@@ -96,7 +96,7 @@ def smrP (γ : QNames) (pr bm ebm : Loc) (L : List (Option (List GoString))) (c 
     (D : List (List GoString)) (Bm : GMap GoString Batch) : IProp GF :=
   iprop(∃ (E : GMap GoString Bool) (t : time.Time),
     pr.[Proxy, go!"committedIndex"] ↦ c ∗ pr.[Proxy, go!"lastTimeCommitted"] ↦ t ∗
-    ⌜sint.Z c = D.length ∧ D.length < L.length ∧ L.length ≤ 601 ∧
+    ⌜sint.Z c = D.length ∧ D.length < L.length ∧ L.length ≤ 1000000 ∧
       ∀ i (h : i < D.length), L[i + 1]? = some (some D[i])⌝ ∗
     execLb γ D ∗ kvOwn bm (execLog (fun x => Bm !! x) D).store ∗ ebm ↦$ E ∗
     ⌜doneRel E (execLog (fun x => Bm !! x) D).done⌝ ∗ knownP γ Bm ∗
