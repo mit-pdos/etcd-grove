@@ -229,6 +229,13 @@ globs = ["EpaxosStar.+"]
 name = "Gryff"
 globs = ["Gryff.+"]
 
+# gryff-star (notes/epaxos-optimized-quorum-plan.md §13-14): gryff's fork with EPaxos*'s commit path and
+# recovery (etc/goose.py's project gryff-star, examples/dsverify/gryff-star) and its model. Its modules
+# declare Gryff's names: nothing outside GryffStar imports it.
+[[lean_lib]]
+name = "GryffStar"
+globs = ["GryffStar.+"]
+
 # The Lean certification of the TCP conformance checker's witnesses
 # (examples/net/conform/check/README.md, "Certification in Lean"): replays a witness and the run's
 # traced calls through the proved deciders of GooseLang/Ext/Net/Decide.lean.
