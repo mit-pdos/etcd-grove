@@ -17,6 +17,7 @@ public import Hraft.Proof.github_com.hashicorp.raft.examples.antithesis.tracer.I
 public import Hraft.Proof.github_com.hashicorp.raft.examples.hraftnet.InitLinked
 public import Hraft.Proof.github_com.hashicorp.raft.examples.hraftnet.rpctransport.InitLinked
 public import Hraft.Proof.github_com.hashicorp.raft.examples.hraftnet.service.Init
+public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.scw.Init
 public import Net.Proof.net.rpc.InitLinked
 public import Proof.runtime.PkgInitExt
 public import Hraft.Proof.runtime.PkgInitDsv
@@ -57,11 +58,12 @@ theorem wp_initialize'_lb [HasExt reflectExt] (get_is_pkg_init : GoString → IP
   iframe Hown
   iintro Hown
   wp_auto
-  wp_apply (_root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.rpctransport.wp_initialize'_lb _ Hinit.2.2.2.2.2.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd11⟩
-  wp_apply (_root_.Perennial.github_com.hashicorp.raft.wp_initialize'_lb _ Hinit.2.2.2.2.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd10⟩
+  wp_apply (_root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.rpctransport.wp_initialize'_lb _ Hinit.2.2.2.2.2.2.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd12⟩
+  wp_apply (_root_.Perennial.github_com.hashicorp.raft.wp_initialize'_lb _ Hinit.2.2.2.2.2.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd11⟩
   wp_apply (EtcdGrove.initLb_of_spec pkg_id.errors _root_.Perennial.errors.initialize'
-      EtcdGrove.ExternalInit.errors _root_.Perennial.errors.wp_initialize' _ Hinit.2.2.2.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd9⟩
-  wp_apply (_root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.service.wp_initialize'_lb _ Hinit.2.2.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd8⟩
+      EtcdGrove.ExternalInit.errors _root_.Perennial.errors.wp_initialize' _ Hinit.2.2.2.2.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd10⟩
+  wp_apply (_root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.service.wp_initialize'_lb _ Hinit.2.2.2.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd9⟩
+  wp_apply (_root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.scw.wp_initialize'_lb _ Hinit.2.2.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd8⟩
   wp_apply (EtcdGrove.initLb_of_spec pkg_id.strconv _root_.Perennial.strconv.initialize'
       EtcdGrove.ExternalInit.strconv _root_.Perennial.strconv.wp_initialize' _ Hinit.2.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd7⟩
   wp_apply (_root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.wp_initialize'_lb _ Hinit.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd6⟩

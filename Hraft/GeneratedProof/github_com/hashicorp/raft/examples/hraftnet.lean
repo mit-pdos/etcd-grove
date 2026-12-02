@@ -10,6 +10,7 @@ public import Hraft.GeneratedProof.github_com.hashicorp.raft.examples.hraftnet.r
 public import Hraft.GeneratedProof.github_com.hashicorp.raft.examples.hraftnet.service
 public import Hraft.GeneratedProof.github_com.hashicorp.raft.examples.snapstore
 public import Net.GeneratedProof.github_com.mit_pdos.etcd_grove.examples.lib.remote
+public import Net.GeneratedProof.github_com.mit_pdos.etcd_grove.examples.lib.scw
 public import Perennial.GeneratedProof.io
 public import Net.GeneratedProof.net
 public import Net.GeneratedProof.net.rpc

@@ -106,6 +106,7 @@ structure BootG (G : GoString → IProp GF) : Prop where
   e_bytes : G pkg_id.bytes = isPkgInit (PROP := IProp GF) pkg_id.bytes
   e_strings : G pkg_id.strings = isPkgInit (PROP := IProp GF) pkg_id.strings
   e_github_com_hashicorp_raft : G pkg_id.github_com.hashicorp.raft = isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft
+  e_github_com_mit_pdos_etcd_grove_examples_lib_scw : G pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.scw = isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.scw
   e_cmp : G pkg_id.cmp = isPkgInit (PROP := IProp GF) pkg_id.cmp
   e_slices : G pkg_id.slices = isPkgInit (PROP := IProp GF) pkg_id.slices
   e_sort : G pkg_id.sort = isPkgInit (PROP := IProp GF) pkg_id.sort
@@ -282,6 +283,10 @@ theorem wf_github_com_hashicorp_raft {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.github_com.hashicorp.raft G :=
   And.intro h.e_github_com_hashicorp_raft ⟨wf_errors h, wf_fmt h, wf_io h, wf_strconv h, wf_sync h, wf_sync_atomic h, wf_time h, wf_bytes h, wf_context h, wf_strings h, wf_github_com_goose_lang_primitive h, True.intro⟩
 
+theorem wf_github_com_mit_pdos_etcd_grove_examples_lib_scw {G : GoString → IProp GF} (h : BootG G) :
+    GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.scw G :=
+  And.intro h.e_github_com_mit_pdos_etcd_grove_examples_lib_scw True.intro
+
 theorem wf_cmp {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.cmp G :=
   And.intro h.e_cmp True.intro
@@ -388,7 +393,7 @@ theorem wf_github_com_mit_pdos_etcd_grove_examples_lib_remote {G : GoString → 
 
 theorem wf_github_com_hashicorp_raft_examples_hraftnet {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.github_com.hashicorp.raft.examples.hraftnet G :=
-  And.intro h.e_github_com_hashicorp_raft_examples_hraftnet ⟨wf_io h, wf_net h, wf_sync_atomic h, wf_time h, wf_github_com_anishathalye_porcupine h, wf_github_com_goose_lang_primitive h, wf_github_com_hashicorp_raft_examples_hraftnet_rpctransport h, wf_github_com_hashicorp_raft_examples_hraftnet_service h, wf_github_com_mit_pdos_etcd_grove_examples_lib_remote h, wf_errors h, wf_github_com_hashicorp_raft h, wf_net_rpc h, wf_strconv h, wf_github_com_hashicorp_raft_examples_snapstore h, True.intro⟩
+  And.intro h.e_github_com_hashicorp_raft_examples_hraftnet ⟨wf_github_com_mit_pdos_etcd_grove_examples_lib_scw h, wf_io h, wf_net h, wf_sync_atomic h, wf_time h, wf_github_com_anishathalye_porcupine h, wf_github_com_goose_lang_primitive h, wf_github_com_hashicorp_raft_examples_hraftnet_rpctransport h, wf_github_com_hashicorp_raft_examples_hraftnet_service h, wf_github_com_mit_pdos_etcd_grove_examples_lib_remote h, wf_errors h, wf_github_com_hashicorp_raft h, wf_net_rpc h, wf_strconv h, wf_github_com_hashicorp_raft_examples_snapstore h, True.intro⟩
 
 theorem wf_path_filepath {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.path.filepath G :=
@@ -585,6 +590,11 @@ theorem wfO_github_com_hashicorp_raft {G : GoString → IProp GF} (h : BootG G) 
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.github_com.hashicorp.raft (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.github_com.hashicorp.raft ∉ ownedPkgs) (hS _ hm))).trans
     h.e_github_com_hashicorp_raft) ⟨wfO_errors h S hS, wfO_fmt h S hS, wfO_io h S hS, wfO_strconv h S hS, wfO_sync h S hS, wfO_sync_atomic h S hS, wfO_time h S hS, wfO_bytes h S hS, wfO_context h S hS, wfO_strings h S hS, wfO_github_com_goose_lang_primitive h S hS, True.intro⟩
+
+theorem wfO_github_com_mit_pdos_etcd_grove_examples_lib_scw {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
+    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.scw (gOff S G) :=
+  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.scw ∉ ownedPkgs) (hS _ hm))).trans
+    h.e_github_com_mit_pdos_etcd_grove_examples_lib_scw) True.intro
 
 theorem wfO_cmp {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.cmp (gOff S G) :=

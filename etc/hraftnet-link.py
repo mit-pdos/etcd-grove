@@ -10,7 +10,7 @@ enclosing namespace (innermost first), then in each opened one, then from the ro
 * a proof of the kit: its result in this Link (`hraftnet.wp_Orch`, `hraftnet.rpctransport.Conn.wp_Call`);
 * a proof of raft or snapstore: its result in that package's Link (`etc/hraft-link.py`);
 * a spec of Perennial or of the main tree: as `etc/hraft-link.py` resolves it;
-* one of `EXT` below (Net's proofs, remote's Link, the main tree's `strconv.Atoi_dec`), a variant
+* one of `EXT` below (Net's proofs, remote's and scw's Links, the main tree's `strconv.Atoi_dec`), a variant
   `(name : <G>.spec_<v> ...)` included (`net.rpc.NewServer.spec_owned`).
 
 Each result is stated under its proof file's `variable`s. A callee with no result is an error.
@@ -55,6 +55,9 @@ EXT = {
     ("github_com.mit_pdos.etcd_grove.examples.lib.remote.ServeClient", ""):
         ("Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.Link", "_root_.Perennial.EtcdGrove.remote.wp_ServeClient"),
     ("strconv.Atoi_dec", ""): ("Proof.strconv.Atoi_dec", "_root_.Perennial.EtcdGrove.strconv.Atoi_dec.wp_proof"),
+    # the deployment checks' address check: scw's (notes/scw.md)
+    ("github_com.mit_pdos.etcd_grove.examples.lib.scw.AddrOk", ""):
+        ("Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.scw.Link", "_root_.Perennial.EtcdGrove.scw.wp_AddrOk"),
 }
 # (hraft_robust) the disk's callees `durable.Read`/`durable.Write`: the part's bodied copy of durable
 # (etc/copy-part.py), proved over fsExt in its own Link, never the main tree's trusted durable, whose

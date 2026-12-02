@@ -5,7 +5,7 @@ module
 
 public import Hraft.Spec.github_com.hashicorp.raft.examples.antithesis.WellFormed
 public import Hraft.Spec.github_com.hashicorp.raft.examples.hraftnet.WellFormed
-public import Hraft.Spec.github_com.hashicorp.raft.examples.hraftnet.AddrOk
+public import Net.Spec.github_com.mit_pdos.etcd_grove.examples.lib.scw.AddrOk
 public import Hraft.Spec.github_com.hashicorp.raft.examples.hraftnet.Deployment__Addrs
 
 @[expose] public section
@@ -32,7 +32,7 @@ variable [package_sem : github_com.hashicorp.raft.examples.antithesis.Assumption
 set_option goose.wp.extras true
 
 theorem WellFormed.wp_proof (wp_WF : hraftnet.WellFormed.spec (GF := GF))
-    (wp_AddrOk : hraftnet.AddrOk.spec (GF := GF)) (wp_Addrs : hraftnet.Deployment.Addrs.spec (GF := GF)) :
+    (wp_AddrOk : github_com.mit_pdos.etcd_grove.examples.lib.scw.AddrOk.spec (GF := GF)) (wp_Addrs : hraftnet.Deployment.Addrs.spec (GF := GF)) :
     WellFormed.spec (GF := GF) := by
   intro v D
   wp_start as #Hr

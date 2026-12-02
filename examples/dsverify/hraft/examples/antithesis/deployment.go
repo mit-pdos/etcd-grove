@@ -15,6 +15,7 @@ import (
 	"strconv"
 
 	"github.com/hashicorp/raft/examples/hraftnet"
+	"github.com/mit-pdos/etcd-grove/examples/lib/scw"
 )
 
 // Deployment is the cluster (hraftnet's deployment: its servers and clients) with the collector's
@@ -34,7 +35,7 @@ const MinServers uint64 = 3
 // most MaxServers servers and 1 to MaxClients clients, every address valid and distinct), at least
 // MinServers servers, and the collector's address valid and distinct from the cluster's.
 func WellFormed(d Deployment) bool {
-	if !hraftnet.WellFormed(d.Cluster) || uint64(len(d.Cluster.Servers)) < MinServers || !hraftnet.AddrOk(d.Collector) {
+	if !hraftnet.WellFormed(d.Cluster) || uint64(len(d.Cluster.Servers)) < MinServers || !scw.AddrOk(d.Collector) {
 		return false
 	}
 	for _, a := range d.Cluster.Addrs() {

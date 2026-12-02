@@ -5,7 +5,7 @@ craq's `BootLinked.lean`). A linking module: it composes the initializers' proof
 Every command imports `hraftnet` only, whose initializer runs, innermost first, snapstore's (and
 raft's), then net/rpc's, its first run on the machine (Net's `net.rpc.wp_init_first`, given Net's
 proved `NewServer.spec_owned`; net/rpc's initializer runs net/http's by net/http's `wp_initialize'`),
-then raft's, `errors`, remote's, `service`'s, `rpctransport`'s, ... (initialized already, or not
+then raft's, `errors`, remote's, `service`'s, `rpctransport`'s, ..., scw's (initialized already, or not
 owning anything). The two packages whose first run hands the machine owned resources, `hraftnet` and
 net/rpc, are initialized here for the first time, from a table (`gOff S G`, `BootTable.lean`) in which
 they are not initialized yet: `boot_hraftnet` returns net/rpc's codec unregistered (`codecUnset`,
@@ -110,6 +110,9 @@ theorem boot_hraftnet [HasExt reflectExt] :
   wp_apply net.wp_initialize' _ (wf_net hk) $$ Hown as ⟨Hown, #Hg9⟩
   try wp_auto
   wp_apply io.wp_initialize' _ (wf_io hk) $$ Hown as ⟨Hown, #Hg10⟩
+  try wp_auto
+  wp_apply github_com.mit_pdos.etcd_grove.examples.lib.scw.wp_initialize' _
+    (wf_github_com_mit_pdos_etcd_grove_examples_lib_scw hk) $$ Hown as ⟨Hown, #Hg11⟩
   try wp_auto
   iunfold net.rpc.rpcFirstRes at Hres
   icases Hres with ⟨Hcu, -⟩

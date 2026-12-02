@@ -8,6 +8,7 @@ public import Hraft.Code.github_com.hashicorp.raft.examples.antithesis.tracer
 public import Hraft.Code.github_com.hashicorp.raft.examples.antithesis.collector
 public import Hraft.Code.github_com.hashicorp.raft.examples.hraftnet
 public import Perennial.Code.strconv
+public import Net.Code.github_com.mit_pdos.etcd_grove.examples.lib.scw
 public import Hraft.Code.github_com.hashicorp.raft.examples.hraftnet.service
 public import Perennial.Code.errors
 public import Hraft.Code.github_com.hashicorp.raft
@@ -712,7 +713,7 @@ noncomputable def Collect.impl [GooseExts] [GoGlobalContext] : val :=
     most MaxServers servers and 1 to MaxClients clients, every address valid and distinct), at least
     MinServers servers, and the collector's address valid and distinct from the cluster's.
 
-    go: deployment.go:36:6 -/
+    go: deployment.go:37:6 -/
 noncomputable def WellFormed.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -749,7 +750,7 @@ noncomputable def WellFormed.impl [GooseExts] [GoGlobalContext] : val :=
   (If (If (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Deployment.ty))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Cluster"))) (Var "d")))
   (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.WellFormed []))) (Val #())) (Var "$a0")))) (Val #true) (App (Val (GoInstruction (GoOp GoLt go.uint64))) (Pair (App (Val (GoInstruction (Convert go.int go.uint64))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Member.ty)))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Deployment.ty go!"Servers"))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Cluster"))) (Var "d"))))
   (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Member.ty)]))) (Val #())) (Var "$a0")))) (Val MinServers)))) (Val #true) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Collector"))) (Var "d")))
-  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.AddrOk []))) (Val #())) (Var "$a0")))))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.scw.AddrOk []))) (Val #())) (Var "$a0")))))
   (Let "$r0" (Val #false)
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
@@ -762,7 +763,7 @@ noncomputable def WellFormed.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- MachineAddr is examples/lib/robust's address of machine k (from 1), at port p.
 
-    go: deployment.go:52:6 -/
+    go: deployment.go:53:6 -/
 noncomputable def MachineAddr.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "k"
   (Lam "p"
@@ -784,7 +785,7 @@ noncomputable def MachineAddr.impl [GooseExts] [GoGlobalContext] : val :=
     n+1..n+m, the collector on machine n+m+1 (and the orchestrator on n+m+2, which listens
     nowhere).
 
-    go: deployment.go:59:6 -/
+    go: deployment.go:60:6 -/
 noncomputable def NewDeployment.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Lam "m"
@@ -858,7 +859,7 @@ noncomputable def NewDeployment.impl [GooseExts] [GoGlobalContext] : val :=
 /-- ConfigName is the TLC configuration of Antithesis's spec/ that d's stream is checked with
     (their Server sets are raft1..raft3 and raft1..raft5), "" for another size.
 
-    go: deployment.go:74:21 -/
+    go: deployment.go:75:21 -/
 noncomputable def Deployment.ConfigName.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Lam BAnon
@@ -17214,12 +17215,13 @@ noncomputable def server.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))
 
 noncomputable instance info' : PkgInfo pkg_id.github_com.hashicorp.raft.examples.antithesis where
-  pkgImportedPkgs := [pkg_id.net.rpc, pkg_id.time, pkg_id.github_com.hashicorp.raft.examples.antithesis.check, pkg_id.github_com.hashicorp.raft.examples.antithesis.tracer, pkg_id.github_com.hashicorp.raft.examples.antithesis.collector, pkg_id.github_com.hashicorp.raft.examples.hraftnet, pkg_id.strconv, pkg_id.github_com.hashicorp.raft.examples.hraftnet.service, pkg_id.errors, pkg_id.github_com.hashicorp.raft, pkg_id.github_com.hashicorp.raft.examples.hraftnet.rpctransport]
+  pkgImportedPkgs := [pkg_id.net.rpc, pkg_id.time, pkg_id.github_com.hashicorp.raft.examples.antithesis.check, pkg_id.github_com.hashicorp.raft.examples.antithesis.tracer, pkg_id.github_com.hashicorp.raft.examples.antithesis.collector, pkg_id.github_com.hashicorp.raft.examples.hraftnet, pkg_id.strconv, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.scw, pkg_id.github_com.hashicorp.raft.examples.hraftnet.service, pkg_id.errors, pkg_id.github_com.hashicorp.raft, pkg_id.github_com.hashicorp.raft.examples.hraftnet.rpctransport]
 
 noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (App (Val (package.init pkg_id.github_com.hashicorp.raft.examples.antithesis)) (Lam BAnon
   (App (Val exceptionDo)
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -17244,6 +17246,8 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.strconv.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.scw.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.service.initialize') (Val #()))))))
   (App (Val doExecute)
@@ -17543,6 +17547,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_collector_Assumption : _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.collector.Assumptions
   import_hraftnet_Assumption : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Assumptions
   import_strconv_Assumption : _root_.Perennial.strconv.Assumptions
+  import_scw_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.scw.Assumptions
   import_service_Assumption : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.service.Assumptions
   import_errors_Assumption : _root_.Perennial.errors.Assumptions
   import_raft_Assumption : _root_.Perennial.github_com.hashicorp.raft.Assumptions
@@ -17725,6 +17730,7 @@ attribute [instance] Assumptions.Deployment_instance
   Assumptions.import_collector_Assumption
   Assumptions.import_hraftnet_Assumption
   Assumptions.import_strconv_Assumption
+  Assumptions.import_scw_Assumption
   Assumptions.import_service_Assumption
   Assumptions.import_errors_Assumption
   Assumptions.import_raft_Assumption

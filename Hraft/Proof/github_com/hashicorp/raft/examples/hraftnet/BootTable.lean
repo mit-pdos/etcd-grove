@@ -70,6 +70,7 @@ def ownedPkgs : List GoString :=
 
 /-- A program's table gives every package of `hraftnet`'s import closure its fact. -/
 structure BootG (G : GoString → IProp GF) : Prop where
+  e_github_com_mit_pdos_etcd_grove_examples_lib_scw : G pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.scw = isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.scw
   e_internal_abi : G pkg_id.internal.abi = isPkgInit (PROP := IProp GF) pkg_id.internal.abi
   e_internal_gomodel : G pkg_id.internal.gomodel = isPkgInit (PROP := IProp GF) pkg_id.internal.gomodel
   e_internal_reflectcore : G pkg_id.internal.reflectcore = isPkgInit (PROP := IProp GF) pkg_id.internal.reflectcore
@@ -133,6 +134,10 @@ structure BootG (G : GoString → IProp GF) : Prop where
   e_github_com_mit_pdos_etcd_grove_examples_lib_lintest_perclient : G pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.lintest.perclient = isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.lintest.perclient
   e_github_com_mit_pdos_etcd_grove_examples_lib_remote : G pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.remote = isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.remote
   e_github_com_hashicorp_raft_examples_hraftnet : G pkg_id.github_com.hashicorp.raft.examples.hraftnet = isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet
+
+theorem wf_github_com_mit_pdos_etcd_grove_examples_lib_scw {G : GoString → IProp GF} (h : BootG G) :
+    GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.scw G :=
+  And.intro h.e_github_com_mit_pdos_etcd_grove_examples_lib_scw True.intro
 
 theorem wf_internal_abi {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.internal.abi G :=
@@ -384,7 +389,12 @@ theorem wf_github_com_mit_pdos_etcd_grove_examples_lib_remote {G : GoString → 
 
 theorem wf_github_com_hashicorp_raft_examples_hraftnet {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.github_com.hashicorp.raft.examples.hraftnet G :=
-  And.intro h.e_github_com_hashicorp_raft_examples_hraftnet ⟨wf_io h, wf_net h, wf_sync_atomic h, wf_time h, wf_github_com_anishathalye_porcupine h, wf_github_com_goose_lang_primitive h, wf_github_com_hashicorp_raft_examples_hraftnet_rpctransport h, wf_github_com_hashicorp_raft_examples_hraftnet_service h, wf_github_com_mit_pdos_etcd_grove_examples_lib_remote h, wf_errors h, wf_github_com_hashicorp_raft h, wf_net_rpc h, wf_strconv h, wf_github_com_hashicorp_raft_examples_snapstore h, True.intro⟩
+  And.intro h.e_github_com_hashicorp_raft_examples_hraftnet ⟨wf_github_com_mit_pdos_etcd_grove_examples_lib_scw h, wf_io h, wf_net h, wf_sync_atomic h, wf_time h, wf_github_com_anishathalye_porcupine h, wf_github_com_goose_lang_primitive h, wf_github_com_hashicorp_raft_examples_hraftnet_rpctransport h, wf_github_com_hashicorp_raft_examples_hraftnet_service h, wf_github_com_mit_pdos_etcd_grove_examples_lib_remote h, wf_errors h, wf_github_com_hashicorp_raft h, wf_net_rpc h, wf_strconv h, wf_github_com_hashicorp_raft_examples_snapstore h, True.intro⟩
+
+theorem wfO_github_com_mit_pdos_etcd_grove_examples_lib_scw {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
+    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.scw (gOff S G) :=
+  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.scw ∉ ownedPkgs) (hS _ hm))).trans
+    h.e_github_com_mit_pdos_etcd_grove_examples_lib_scw) True.intro
 
 theorem wfO_internal_abi {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.internal.abi (gOff S G) :=

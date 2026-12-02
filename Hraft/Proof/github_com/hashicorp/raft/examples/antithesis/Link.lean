@@ -117,6 +117,7 @@ public import Hraft.Proof.github_com.hashicorp.raft.examples.antithesis.tracer.t
 public import Hraft.Proof.github_com.hashicorp.raft.examples.antithesis.tracer.voteReq
 public import Hraft.Proof.github_com.hashicorp.raft.examples.antithesis.tracer.voteResp
 public import Hraft.Proof.github_com.hashicorp.raft.examples.hraftnet.Link
+public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.scw.Link
 public import Net.Proof.net.rpc.Results
 public import Perennial.Proof.sync.Link
 
@@ -157,7 +158,7 @@ theorem antithesis.wp_CheckConfig : _root_.Perennial.github_com.hashicorp.raft.e
   _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.CheckConfig.wp_proof antithesis.wp_ServerNames _root_.Perennial.EtcdGrove.HraftCheck.wp_NewConfig
 
 theorem antithesis.wp_WellFormed : _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.WellFormed.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.WellFormed.wp_proof _root_.Perennial.EtcdGrove.hraftnet.wp_WellFormed _root_.Perennial.EtcdGrove.hraftnet.wp_AddrOk _root_.Perennial.EtcdGrove.hraftnet.Deployment.wp_Addrs
+  _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.WellFormed.wp_proof _root_.Perennial.EtcdGrove.hraftnet.wp_WellFormed _root_.Perennial.EtcdGrove.scw.wp_AddrOk _root_.Perennial.EtcdGrove.hraftnet.Deployment.wp_Addrs
 
 end link
 

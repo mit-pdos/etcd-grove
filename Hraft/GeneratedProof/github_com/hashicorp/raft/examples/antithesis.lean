@@ -10,6 +10,7 @@ public import Hraft.GeneratedProof.github_com.hashicorp.raft.examples.antithesis
 public import Hraft.GeneratedProof.github_com.hashicorp.raft.examples.hraftnet
 public import Hraft.GeneratedProof.github_com.hashicorp.raft.examples.hraftnet.rpctransport
 public import Hraft.GeneratedProof.github_com.hashicorp.raft.examples.hraftnet.service
+public import Net.GeneratedProof.github_com.mit_pdos.etcd_grove.examples.lib.scw
 public import Net.GeneratedProof.net.rpc
 public import Perennial.GeneratedProof.strconv
 public import Perennial.GeneratedProof.time

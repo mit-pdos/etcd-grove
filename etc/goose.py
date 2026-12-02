@@ -1336,6 +1336,7 @@ PROJECTS = [
         root="Hraft",
         lean_roots=["github.com/hashicorp/raft=Hraft",
                     "github.com/mit-pdos/etcd-grove/examples/lib/remote=Net",
+                    "github.com/mit-pdos/etcd-grove/examples/lib/scw=Net",
                     "github.com/mit-pdos/etcd-grove/examples/lib/durable=Hraft",
                     "github.com/mit-pdos/etcd-grove=", "github.com/anishathalye/porcupine=",
                     "net=Net", "os=", "syscall=", "io/fs=", "internal/poll=", "internal/syscall=",

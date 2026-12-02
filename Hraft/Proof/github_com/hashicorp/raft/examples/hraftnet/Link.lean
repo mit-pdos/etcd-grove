@@ -9,7 +9,6 @@ module
 
 public import Hraft.Proof.github_com.hashicorp.raft.Link
 public import Hraft.Proof.github_com.hashicorp.raft.examples.hraftnet.APITimeout
-public import Hraft.Proof.github_com.hashicorp.raft.examples.hraftnet.AddrOk
 public import Hraft.Proof.github_com.hashicorp.raft.examples.hraftnet.AdminTarget
 public import Hraft.Proof.github_com.hashicorp.raft.examples.hraftnet.BootConfiguration
 public import Hraft.Proof.github_com.hashicorp.raft.examples.hraftnet.Client
@@ -41,7 +40,6 @@ public import Hraft.Proof.github_com.hashicorp.raft.examples.hraftnet.chooseOps
 public import Hraft.Proof.github_com.hashicorp.raft.examples.hraftnet.client
 public import Hraft.Proof.github_com.hashicorp.raft.examples.hraftnet.command
 public import Hraft.Proof.github_com.hashicorp.raft.examples.hraftnet.configure
-public import Hraft.Proof.github_com.hashicorp.raft.examples.hraftnet.decimal
 public import Hraft.Proof.github_com.hashicorp.raft.examples.hraftnet.disk.Disk__DeleteRange
 public import Hraft.Proof.github_com.hashicorp.raft.examples.hraftnet.disk.Disk__FirstIndex
 public import Hraft.Proof.github_com.hashicorp.raft.examples.hraftnet.disk.Disk__Get
@@ -190,6 +188,7 @@ public import Hraft.Proof.github_com.hashicorp.raft.examples.hraftnet.service.wa
 public import Hraft.Proof.github_com.hashicorp.raft.examples.snapstore.Link
 public import Hraft.Proof.github_com.mit_pdos.etcd_grove.examples.lib.durable.Link
 public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.Link
+public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.scw.Link
 public import Net.Proof.net.Conn__Close
 public import Net.Proof.net.Conn__Read
 public import Net.Proof.net.Conn__Write
@@ -230,30 +229,6 @@ theorem hraftnet.wp_apiTimeout : _root_.Perennial.github_com.hashicorp.raft.exam
 
 theorem hraftnet.wp_APITimeout : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.APITimeout.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.APITimeout.wp_proof hraftnet.wp_apiTimeout
-
-end link
-
-section link
-variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics]
-variable [package_sem : github_com.hashicorp.raft.examples.hraftnet.Assumptions]
-
-theorem hraftnet.wp_decimal : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.decimal.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.decimal.wp_proof
-
-theorem hraftnet.wp_AddrOk : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.AddrOk.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.AddrOk.wp_proof hraftnet.wp_decimal
-
-end link
-
-section link
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
-variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics]
-variable [package_sem : github_com.hashicorp.raft.examples.hraftnet.Assumptions]
 
 theorem hraftnet.wp_rnd : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.rnd.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.rnd.wp_proof
@@ -327,7 +302,7 @@ theorem hraftnet.Deployment.wp_Addrs : _root_.Perennial.github_com.hashicorp.raf
   _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Deployment.Addrs.wp_proof
 
 theorem hraftnet.wp_WellFormed : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.WellFormed.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.WellFormed.wp_proof hraftnet.Deployment.wp_Addrs hraftnet.wp_AddrOk
+  _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.WellFormed.wp_proof hraftnet.Deployment.wp_Addrs _root_.Perennial.EtcdGrove.scw.wp_AddrOk
 
 end link
 

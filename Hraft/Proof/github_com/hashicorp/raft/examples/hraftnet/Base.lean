@@ -13,6 +13,7 @@ public import Perennial.Proof.time.Base
 public import Perennial.Proof.github_com.goose_lang.primitive.Base
 public import Proof.github_com.anishathalye.porcupine.Base
 public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.Base
+public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.scw.Base
 public import Hraft.Proof.github_com.hashicorp.raft.Base
 public import Hraft.Proof.github_com.hashicorp.raft.examples.snapstore.Base
 public import Hraft.Proof.github_com.hashicorp.raft.examples.hraftnet.rpctransport.Base

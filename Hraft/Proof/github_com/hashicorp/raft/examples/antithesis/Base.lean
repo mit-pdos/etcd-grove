@@ -22,6 +22,7 @@ public import Hraft.Proof.github_com.hashicorp.raft.examples.hraftnet.service.Ba
 public import Hraft.Proof.github_com.hashicorp.raft.examples.antithesis.tracer.Base
 public import Hraft.Proof.github_com.hashicorp.raft.examples.antithesis.collector.Base
 public import Hraft.Proof.github_com.hashicorp.raft.examples.hraftnet.Base
+public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.scw.Base
 public import Net.Proof.net.Base
 public import Net.Proof.net.rpc.PkgInit
 public import Net.Proof.net.http.PkgInit

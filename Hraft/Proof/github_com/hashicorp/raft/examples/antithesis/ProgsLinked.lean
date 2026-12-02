@@ -128,12 +128,15 @@ theorem boot_antithesis [HasExt reflectExt] :
   try wp_auto
   wp_apply boot_rpctransport $$ Hown as ⟨Hown, #Hd11, Hcu⟩
   try wp_auto
-  wp_apply github_com.hashicorp.raft.wp_initialize' _ Hinit.2.2.2.2.2.2.2.2.2.2.1 $$ Hown as ⟨Hown, #Hd10⟩
+  wp_apply github_com.hashicorp.raft.wp_initialize' _ Hinit.2.2.2.2.2.2.2.2.2.2.2.1 $$ Hown as ⟨Hown, #Hd10⟩
   try wp_auto
-  wp_apply errors.wp_initialize' _ Hinit.2.2.2.2.2.2.2.2.2.1 $$ Hown as ⟨Hown, #Hd9⟩
+  wp_apply errors.wp_initialize' _ Hinit.2.2.2.2.2.2.2.2.2.2.1 $$ Hown as ⟨Hown, #Hd9⟩
   try wp_auto
-  wp_apply github_com.hashicorp.raft.examples.hraftnet.service.wp_initialize' _ Hinit.2.2.2.2.2.2.2.2.1
+  wp_apply github_com.hashicorp.raft.examples.hraftnet.service.wp_initialize' _ Hinit.2.2.2.2.2.2.2.2.2.1
     $$ Hown as ⟨Hown, #Hd8⟩
+  try wp_auto
+  wp_apply github_com.mit_pdos.etcd_grove.examples.lib.scw.wp_initialize' _ Hinit.2.2.2.2.2.2.2.2.1
+    $$ Hown as ⟨Hown, #Hd12⟩
   try wp_auto
   wp_apply strconv.wp_initialize' _ Hinit.2.2.2.2.2.2.2.1 $$ Hown as ⟨Hown, #Hd7⟩
   try wp_auto

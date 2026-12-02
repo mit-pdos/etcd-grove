@@ -8,7 +8,7 @@ module
 
 public import Hraft.Spec.github_com.hashicorp.raft.examples.hraftnet.WellFormed
 public import Hraft.Spec.github_com.hashicorp.raft.examples.hraftnet.Deployment__Addrs
-public import Hraft.Spec.github_com.hashicorp.raft.examples.hraftnet.AddrOk
+public import Net.Spec.github_com.mit_pdos.etcd_grove.examples.lib.scw.AddrOk
 
 @[expose] public section
 
@@ -85,7 +85,8 @@ private theorem uint_len (w : w64) (n : Nat) (h : n = sint.nat w) (h0 : 0 ≤ si
   word
 
 theorem WellFormed.wp_proof (wp_Addrs : Deployment.Addrs.spec (GF := GF) (hG := hG))
-    (wp_AddrOk : AddrOk.spec (GF := GF) (hG := hG)) : WellFormed.spec (GF := GF) (hG := hG) := by
+    (wp_AddrOk : github_com.mit_pdos.etcd_grove.examples.lib.scw.AddrOk.spec (GF := GF) (hG := hG)) :
+    WellFormed.spec (GF := GF) (hG := hG) := by
   intro v D
   wp_start as #Hd
   ihave #Hd' := Hd
