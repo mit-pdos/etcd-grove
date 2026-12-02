@@ -24,7 +24,11 @@ translate = ["!*", "NewBackendHooks", "BackendHooks.OnPreCommitUnsafe", "Backend
   "BackendQuota.Cost", "costPut", "costTxnReq", "costTxn", "kvOverhead", "leaseOverhead",
   # (pin e94f33b50, 2026-11-25) backend.go's `syncDir` (`OpenSnapshotBackend`'s directory sync after
   # the rename, over `fileutil.OpenDir`/`Fsync`), with its body
-  "syncDir"]
+  "syncDir",
+  # (bootstrap restart S4-A, 2026-12-02, #34) backend.go's `RecoverSnapshotBackend` (the restart's
+  # choice between the old backend and the snapshot's), with its body, over `schema.ReadConsistentIndex`,
+  # the backend's `Close`, `snap.New` and `OpenSnapshotBackend`
+  "RecoverSnapshotBackend"]
 imports = ["!*", "sync", "github.com/dustin/go-humanize",
   "github.com/prometheus/client_golang/prometheus", "go.uber.org/zap", "google.golang.org/protobuf/proto", "fmt", "os",
   "go.etcd.io/etcd/server/v3/config", "go.etcd.io/etcd/server/v3/etcdserver/api/snap",

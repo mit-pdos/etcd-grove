@@ -32,6 +32,45 @@ theorem upd_apply {α β : Type} [DecidableEq α] (f : α → β) (a : α) (b : 
     upd f a (f a) = f := by
   funext a'; by_cases h : a' = a <;> simp [upd, h]
 
+
+/-! ## `Picked`: a message taken out of a stream -/
+
+namespace Picked
+
+variable {α : Type} {l rest : List α} {m : α}
+
+theorem head (r : List α) (m : α) : Picked (m :: r) m r := ⟨[], r, rfl, rfl⟩
+
+theorem mem (h : Picked l m rest) : m ∈ l := by
+  obtain ⟨l1, l2, rfl, -⟩ := h; simp
+
+theorem sub (h : Picked l m rest) : List.Sublist rest l := by
+  obtain ⟨l1, l2, rfl, rfl⟩ := h
+  exact List.Sublist.append_left (List.sublist_cons_self _ _) _
+
+theorem mem_rest (h : Picked l m rest) {a : α} (ha : a ∈ rest) : a ∈ l := h.sub.subset ha
+
+theorem countP (h : Picked l m rest) (p : α → Bool) :
+    l.countP p = rest.countP p + if p m then 1 else 0 := by
+  obtain ⟨l1, l2, rfl, rfl⟩ := h
+  simp only [List.countP_append, List.countP_cons]; omega
+
+/-- Taking the picked message out of `net fr to` leaves every stream a sublist of the old one. -/
+theorem net_sub {net : Nat → Nat → List α} {fr to : Nat} (h : Picked (net fr to) m rest)
+    (a c : Nat) : List.Sublist (upd net fr (upd (net fr) to rest) a c) (net a c) := by
+  by_cases ha : a = fr
+  · subst ha
+    by_cases hc : c = to
+    · subst hc; simp only [upd_same]; exact h.sub
+    · simp [upd_other _ _ _ _ hc]
+  · simp [upd_other _ _ _ _ ha]
+
+theorem net_mem {net : Nat → Nat → List α} {fr to : Nat} (h : Picked (net fr to) m rest)
+    {a c : Nat} {x : α} (hx : x ∈ upd net fr (upd (net fr) to rest) a c) : x ∈ net a c :=
+  (h.net_sub a c).subset hx
+
+end Picked
+
 variable {C : Type} [DecidableEq C] [EpCmd C] [EpN]
 
 /-! ## Outputs -/

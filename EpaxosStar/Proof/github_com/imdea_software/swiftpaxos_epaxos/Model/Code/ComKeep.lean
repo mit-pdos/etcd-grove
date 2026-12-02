@@ -562,7 +562,7 @@ theorem step_ck {S S' : Sys C} (hR : Reachable S) (hs : Step S S') (p : Nat) :
     split
     · rename_i he; subst he
       exact hMsg_ck _ alive m (fun a ha r hr hb => by
-        subst ha; exact hV.vm fr p a r (by rw [hnet]; exact List.mem_cons_self ..) hr hb)
+        subst ha; exact hV.vm fr p a r hnet.mem hr hb)
     · exact CK.refl _
   | lose => exact CK.refl _
   | recover i alive x _ _ _ =>

@@ -470,7 +470,7 @@ theorem fqInv_step {S S' : Sys C} (hR : Reachable S) (hI : FQInv S) (hs : Step S
   cases hs with
   | propose i alive props _ _ _ => exact hI.apply_nf rfl i _ _ (hPropose_nf (S.rs i) alive props)
   | deliver fr to alive m rest _ hnet =>
-    have hhead : m ∈ S.net fr to := by rw [hnet]; exact List.mem_cons_self ..
+    have hhead : m ∈ S.net fr to := hnet.mem
     refine hI.apply (T := ({ S with net := upd S.net fr (upd (S.net fr) to rest) } : Sys C)) rfl to
       _ _ ?_
     show ∀ x v, Out.ev (.fastCommit x v) ∈ (hMsg (S.rs to) alive m).2 → to = x.q → FastQ _ x v
