@@ -960,3 +960,31 @@ the three open items (WAL area tie, the image's split, the stop token in the slo
   `£ 1`; the handler's `£ 1` strips the later of `inv`).
 - Sorries unchanged (3: P4, A, `clusterStartDCC`); no axiom/opaque. Build not rerun (no Lean change since P4-12's
   20261202-211353-4132783); TCB unchanged.
+
+## P4-15 (2026-12-02, agent P4-15 of etcd-grove-03): STOPPED (option 1 is short of later credits)
+
+**START HERE.**
+- **Done:** nothing committed in Lean. Tried option 1 (decided by etcd-grove-03): `memberKeepFOf … L` with the
+  disjunct `etcd_dist.memberGen C cfg id` (at `atCtx L`) and one more `ileft` in `memberKeepS_of_srvKeepAt`'s two
+  `KeepF` cases: compiles (`MemberKeepSlot.lean`, 0 errors). Reverted; the variant below is
+  `/shared/tmp/p4/p415-wip.patch` (`▷ memberGen`, checked).
+- **Stopped (a design step false in Lean): the pre-boot crash needs two credits, the handler has one, and none
+  exists before the first step.** At a crash before any program step the handler holds `P L` (`memberPcD`: no
+  credit; nothing allocated at time 0 can hold one) and `CrashBootWpGT`'s single `£ 1` (`DistCrashAdequacy.lean:
+  525`). `hcrash` (`memberGen_crash.law`) consumes a `£ 1`, and every arm of `memberKeepS` demands another:
+  `memberKeep` = `memberClusterFacts ∗ £ 1 ∗ (KeepF L ∨ …)` (`MemberCrash.lean:798`), the stopped arm `… ∗ £ 1 ∗ …`.
+  So with the new disjunct inside `KeepF` (inside `memberKeep`) the unbooted case needs 2 credits (plus one more to
+  strip the generation slot's later if its content is `memberGen`), whatever the slot.
+- **Proposed fix (needs etcd-grove-03: changes `memberKeepS`'s shape and P6's case split):**
+  (i) `memberKeepFOf`'s new disjunct is `▷ memberGen (atCtx L)` (the patch); (ii) `memberKeepS … L` gains a third,
+  bare disjunct `KeepF L` (no cluster facts, no `£`); P6's (`memberGenS_crash_law_holds`) new case is B4 directly,
+  with the law's `£ 1` (B4 strips the `▷` with its own credit: B4's text unchanged). Then: (a) generation slot at
+  time 0, `inv Ng (memberGen ∨ (£ 1 ∗ ∃ γd Sr kr γph γt, srvKeepInv … γph γt L ∗ token γt) ∨ token γh)`, the
+  handler holding `token γh` (and `memberClusterFacts`, persistent, copied out of `memberGen` before the alloc);
+  (d) handler: open with `token γh`; unbooted: `▷ memberGen` is the new `KeepF` arm (`later_or` splits the `▷`),
+  `hcrash` with the handler's `£ 1`; booted: `▷(£ 1 ∗ …)` gives `£ 1` (timeless) to strip the rest,
+  `memberKeepS_of_srvKeepInv` with the handler's `£ 1`, its returned `£ 1` to `hcrash`; (b) unchanged (open after
+  `initialize'` and a step's credits, `hboot`, slot alloc, close at the booted arm with `£ 1`).
+  Alternative: `CrashBootWpGT` giving the handler `£ 2` (a Net statement: worse).
+- Sorries unchanged (3: P4, A, `clusterStartDCC`); no axiom/opaque. Build not rerun (no Lean change since P4-12's
+  20261202-211353-4132783); TCB unchanged.
