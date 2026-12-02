@@ -1855,3 +1855,191 @@ Probed each E root with `etc/copy-part.py --list` (what its closure adds): only 
 **Lead decision on h130's question** (restructure `Interface.Registry` and `EpCfg` so the replica framework
 and master come in as copies before B3/B4): deferred. §12.6's order stands: `CSys` (12.4), then B3, then
 E's copies; the restructuring is revisited only if B3 slips.
+
+## 13. G0 done: the gryff-star fork and its Go evidence (2026-12-02)
+
+*Helper h133 of i76, branch `gryff-star-g0b/2026-12-02` (off `lean` 95d456c06f). Go only: no Lean, no
+translation (no `etc/goose.py` project for the copy yet). Upamanyu's decision (#76, 7352274417): option
+(a) of §9.4, e = 1 at N = 5.*
+
+### 13.1 The series (`examples/dsverify/gryff-star`, on `3722b9bc39`, the unchanged copy)
+
+| commit | what | justified by |
+|---|---|---|
+| copy (`3722b9bc39`) | `examples/dsverify/gryff` byte for byte, same module path (`gryff`) | — |
+| Γ3a (`6dcc354452`) | `configureQuorums`, `quorumF`/`fastE`, `fastPathQuorum` = n - e; default e = Gryff's own (no behaviour change) | infrastructure |
+| tests (`4a4143df85`) | the harness of `issues/gryff-epaxos-trypreaccept-crash` and the issue tests in the package, failing here: the TryPreAccept issues (crash, wrong-buffer, base-refusal, nil-instance, stale-attributes, scan-below-row), `TestGTryPreAcceptRecordsConflicts`, `TestGExplore`, `TestStarResidualSeed` (§3.3's thrifty N = 5 seed 10), `TestGThriftyFastPathOlderBase`, `TestStarFastPath` (N = 4, 5 non-thrifty: G18's slow path) | the upstream issues and nonissues of §3.2-3.3, §7.4 |
+| Γ1a (`f38d9d496f`) | Validate, ValidateOK, Waiting (`gryffproto/starproto.go`); PrepareReply's InitSeq/InitDeps/InitBase | `TestStarMessagesRoundTrip` |
+| Γ2 (`db897867ac`) | the fast rule compares every reply with the initial attributes, base included (on the old recovery) | `TestGThriftyFastPathOlderBase` passes |
+| Γ1, Γ4 (`4594c7eb28`) | Fig. 3's commit path and Fig. 5's recovery replace explicit prepare and TryPreAccept; D = (seq, deps, base) | every test above passes; `TestGExplore` N = 2-5 |
+| Γ3 (`7e180b8718`) | e = EPaxos*'s optimum lowered to Gryff's base condition: e = 0, 1, 1, 1 at N = 2, 3, 4, 5 (fast quorums 2, 2, 3, 4), thrifty or not | `TestStarQuorumSizes`, `TestStarFastPath` |
+| tests (`7b52644fd9`) | §9.3's runs (`TestStarFiveReplicasBaseE2`/`E1`), the review's obligations (`TestStarRecoveryRaisedBase`, `TestStarRecoveryBaseInR`), the explorer's (B) check, `GRYFF_E`, crash-stop mode | §9.3, review h132 |
+| driver (`2a74e479e8`) | `NReplicas` 5 (WellFormed takes 2..5); the copy in `etc/gates.sh`'s codec check | §7.4's gate at N = 3, 4, 5 |
+
+**What G0 chose.**
+- *The driver's range*: 2 to 5 replicas (`NReplicas = 5`), Gryff's whole range, as M0's `MinReplicas`
+  widened epaxos-star's; G1/G2 set the proof's bound.
+- *e per N* (`configureQuorums`): EPaxos*'s optimum `min(f, floor((n-f+1)/2))`, lowered while Gryff's
+  base condition `(n - f - e + 1) + (floor(n/2) + 1) > n` fails. That is §9.5's rule written once: the
+  optimum at N <= 4, e = 1 at N = 5. Thrifty no longer changes e; it only changes how many peers the
+  leader's PreAccept (n - e - 1) and its ballot-0 Accept (n - f - 1) go to.
+- *The review's (h132) obligations.* (1) A pre-acceptor records the base it raised: `handlePreAccept`
+  stores `storeBase(...)` in its copy (`inst.Base`) and its reply, and initDep's base separately
+  (`initBase`), so l. 57's `dep_q = initDep_q` compares a raised base with the leader's. (2) One variant
+  throughout: the non-thrifty l. 22 (`handlePreAcceptReply`: every vote equal to initDep, base included)
+  and the non-thrifty l. 57 (`recoverFromQuorum`: `Seq, Deps, Base` = `InitSeq, InitDeps, InitBase`);
+  thrifty sending is message loss to that protocol, as in epaxos-star. Each obligation has a mutant that
+  only its scenario catches: recording the leader's base fails `TestStarRecoveryRaisedBase`; an R that
+  ignores the base fails `TestStarRecoveryBaseInR` (the explorer misses both).
+- *h131's stall.* The copy's genericsmr never clears `Alive` either. Recovery does not depend on it:
+  Recover (Prepare) and a recovery's Accept go to every peer whatever the thrifty flag, Validate to Q
+  (which answered), Waiting and Commit to every peer marked alive. With upstream's thrifty Prepare put
+  back, the explorer's crash mode finds the stall (908 of 1000 runs stuck at N = 3, 968 at N = 5,
+  thrifty); with the fork's, none (§13.2). What is left (not in the gate: the deployment runs
+  non-thrifty): a *thrifty* leader whose PreAccept or ballot-0 Accept targets a crashed peer waits
+  until some replica's executor recovers the instance; a recovery led by the leader itself, or with
+  the leader in Q, decides a no-op (l. 56), and the resubmitted proposal goes to the same peers. So
+  thrifty + a permanently crashed peer in the leader's preferred order can keep its RMWs from
+  committing (a liveness problem, not a safety one). The fix is genericsmr's: clear `Alive[q]` when
+  q's connection ends (as swiftpaxos's replicaListener does, under the replica's lock). Not done:
+  it is outside §9.2's design and the deployment is non-thrifty.
+
+### 13.2 The gate
+
+- **Package tests**: `go test ./src/... -count=1` passes (the vet check included); `go vet
+  -composites=false ./...` is clean (the original fails vet's composites check, 81 unkeyed literals,
+  and printf: the dlog call was in the removed `handlePreAcceptOK`).
+- **Explorer** (`TestGExplore`, `GRYFF_NS=2,3,4,5 GRYFF_RUNS=2000 GRYFF_ALL=1`, thrifty
+  `GRYFF_THRIFTY=1` and not, crash-stop `GRYFF_CRASH=1` and not): checks after every run agreement,
+  dependencies, executions, (B) (`baseError`: every committed RMW's base is at least the
+  (floor(n/2)+1)-th largest store of its key when it was invoked: review h132's form of (B)) and, after
+  the final recoveries, that no live replica knows an uncommitted instance (`stuckError`). **0 failures
+  in every cell** (counts in 13.4). Sanity: at N = 5 with `GRYFF_E=2`, 32 base violations in 2000 runs
+  (first seed 179); with upstream's thrifty Prepare and crashes, 908/968 stuck runs (N = 3/5).
+- **`TestDeployment`** (`GRYFFNET_NREP=N GRYFFNET_RUNS=10 GRYFFNET_PAR=2`, the driver's non-thrifty
+  replicas): N = 3: 10 of 10 runs, 78 of 78 operations answered, porcupine Ok; N = 4: 10 of 10, 80 of
+  80; N = 5: 10 of 10, 116 of 116. At most 19 of the test binary's processes at once (each run kills
+  its machines when it returns).
+- **§9.3** (`star_base_test.go`): at e = 2 (by hand), run (i) fast-commits r with base t0, the recovery
+  from Q = {p2, p4, p5} decides it, and run (ii) decides the same, so r's CAS executes on t0 though w
+  (t1) completed first, and succeeds while the replicas holding w keep it; at e = 1, no fast commit with
+  3 of 5 in (i), and both runs decide a no-op.
+
+### 13.3 Concordance: the paper's lines and the Go (`examples/dsverify/gryff-star/src/gryff/epaxosrmwhandler.go`)
+
+| paper | Go | notes |
+|---|---|---|
+| Fig. 3 l. 8-10 submit | `handlePropose`, `startPhase1`, `bcastPreAccept` | D = (seq, deps, base): `updateAttributes` over the conflict tables, the base the leader's store of the key; only the replica's own proposals, at ballot 0 |
+| l. 11-18 PreAccept | `handlePreAccept`, `storeBase` | pre: the message's ballot initial, `bal` initial (< 16), status NONE, else no reply; records cmd, initCmd, initDep (`init*`), dep = D plus known conflicts, the base raised to the store (recorded: obligation 1) |
+| l. 19-25 PreAcceptOK | `handlePreAcceptReply`, `commitAsLeader`, `acceptAsLeader` | pre `lb.ballot` = `inst.ballot` = 0, phase preaccepted; fast: n - e - 1 replies, every one = initDep (base included); slow: n - f - 1 replies and a differing one or every PreAccept sent answered, the union (base by tag) in `lb` |
+| l. 26-33 Accept | `handleAccept` | pre `b >= bal`; registers the payload (l. 30); a lower ballot gets a FALSE reply (departure 8) |
+| l. 34-36 AcceptOK | `handleAcceptReply` | own vote counted: `acceptOKs + 1 >= n - f` |
+| l. 37-42 Commit | `handleCommit`, `committedHere` | a committed copy is final; no ballot (departure 3) |
+| Fig. 5 l. 43-45 recover | `startRecoveryForInstance`, `makeBallotLargerThan`, `bcastPrepare` | joins its ballot, answers itself; Recover to every peer (thrifty or not) |
+| l. 46-49 Recover | `handlePrepare`, `recoverOK` | pre `bal < b`, else no reply; RecoverOK = PrepareReply with VBallot (abal), dep (Seq, Deps, Base), initDep (Init*) |
+| l. 50-51 | `handlePrepareReply`, `recoveryLB` | Q = the first n - f distinct acceptors |
+| l. 52-56, 80 | `recoverFromQuorum`, `abal`, `acceptNop` | abal = vbal with every initial ballot (< 16) and -1 as 0 |
+| l. 57-60 | `recoverFromQuorum` | R by `isPreAccepted` and (Seq, Deps, Base) = (InitSeq, InitDeps, InitBase); Validate to Q, own ValidateOK at once |
+| l. 61-68 | `handleValidateOK`, `addInvalidating` | I kept with the highest reported status; Waiting to every peer marked alive and to itself |
+| l. 69-79 wait | `checkWaiting`, `endWait`, `handleWaiting` | event-driven, cases in the order 76, 70, 72, 74; `waitingK` the largest k received |
+| l. 81-87 Validate | `handleValidate`, `validateHere`, `invalidating` | I over deps only; cmd not overwritten on a copy committed here (departure 3); ValidateOK to the coordinator only |
+| Fig. 8 l. 88-90 | `executeCommands` → `instancesToRecover` | no Ω: each replica's executor recovers after `COMMIT_GRACE_PERIOD` |
+| l. 91-92 | `committedHere` | the initial leader resubmits a proposal committed as a no-op (the fork's G11) |
+| l. 93-94 TryRecover | — | not implemented |
+| Figs. 6-7 (thrifty, App. B) | — | not implemented: thrifty only limits whom the ballot-0 PreAccept and Accept go to (message loss to the non-thrifty protocol) |
+
+**Departures**, each a restriction of the paper's behaviours, an encoding, or Gryff's:
+1. **Gryff's base is part of D** (§9.2): D = (seq, deps, base); equality (l. 22, 57) compares all three,
+   union (l. 24) takes seq and deps by max and the base by its carstamp; Validate stores the base in
+   initDep and computes I over deps only (Gryff's writes and reads do not go through EPaxos). The
+   executor runs each RMW on `max(base, PrevValTag)` (unchanged). The fast quorum is lowered where the
+   base needs it (N = 5: e = 1, §9.3).
+2. D is Gryff's (seq, deps) with vector deps (q.i ∈ D iff i <= deps[q], the executor's reading); "id' ∉
+   D" (l. 86) scans each row from deps[q] + 1 below `crtInstance[q]` (Gryff's crtInstance is the next
+   free slot).
+3. Gryff's Commit carries no ballot: a Commit is taken whatever `bal` (Agreement makes it the decided
+   value), a committed copy is final, and so `bal` stays: a Validate of the ballot the replica joined
+   can then arrive after a higher ballot's Commit, and `validateHere` does not overwrite a committed
+   copy's command (it still records initCmd/initDep and answers; Paxos's ballots keep that ballot from
+   deciding otherwise).
+4. Ballots: `(k << 4) | id`; every ballot below 16 is EPaxos*'s ballot 0 (`isInitialBallot`), recovery
+   ballots are >= 16, owned by `b & 15`; vbal -1 is none (abal 0).
+5. Nop is the empty command list with no dependency (deps -1, base zero); it is registered nowhere (no
+   command to register); the executor executes nothing for it.
+6. The fast path takes Q = every vote received so far; the recovery quorum Q is the first n - f distinct
+   RecoverOKs (later ones serve l. 76 only); the wait's cases are tried in a fixed order.
+7. Replies are counted per message (PreAccept replies, AcceptReplies) and per acceptor (RecoverOK,
+   ValidateOK), as epaxos-star (its review's caveat 4: safe over TCP, no duplicates).
+8. No NACKs, but for Gryff's FALSE AcceptReply to a lower ballot, which the coordinator ignores; a
+   message whose precondition fails is otherwise dropped.
+9. Removed from the fork with TryPreAccept: the defer map, the short PreAcceptOK, and the broadcast
+   optimization (non-leaders committing by counting PreAcceptOK/AcceptOK broadcasts; the flag is kept
+   and ignored: the deployment never set it). CommitShort is kept as it was (sent only when not
+   executing, which the deployment never does).
+
+### 13.4 Explorer totals (2000 runs per N and cell)
+
+0 failures in every cell (agreement, dependencies, executions, (B), stuck). Committed instances (no-ops)
+and the recovery's Validate / ValidateOK / Waiting deliveries:
+
+| N | non-thrifty | thrifty | non-thrifty, crash-stop | thrifty, crash-stop |
+|---|---|---|---|---|
+| 2 | 16000 (3273), no Validate (e = 0) | the same (thrifty sends to n - e - 1 = 1 peer = every peer) | the same (f = 0: no crash) | the same |
+| 3 | 16000 (3581); 987 / 618 / 132 | 16000 (4872); 766 / 494 / 262 | 13151 (3194); 909 / 686 / 85 | 13139 (6400); 912 / 737 / 412 |
+| 4 | 16000 (4972); 986 / 670 / 126 | 16000 (5898); 706 / 485 / 171 | 13916 (4924); 1129 / 878 / 110 | 13903 (9140); 1008 / 841 / 370 |
+| 5 | 16000 (5445); 2250 / 1483 / 488 | 16000 (6127); 2092 / 1397 / 532 | 13589 (6036); 2708 / 2216 / 319 | 13515 (7904); 2530 / 2105 / 636 |
+
+(Crash-stop runs commit fewer instances: proposals at a crashed replica are not made.) The explorer
+reaches the wait (Waiting) at every N >= 3, but rarely; the paper's rarer lines rest on the scenarios,
+as in epaxos-star (its review's caveat 3): no mutation campaign of the wait's lines was run here
+beyond the two base mutants (13.1).
+
+### 13.5 What G1 needs from G0
+
+- The translation: a goose project `gryff-star` (`local` = `examples/dsverify/gryff-star`, root
+  `GryffStar`, otherwise `gryff`'s configuration); the new file `gryffproto/starproto.go` (codecs) and
+  the handler's new functions are plain Go (no closures; `sort.Slice` only in a test).
+- The model's shapes: `Instance` gains `initCmds`, `initSeq`, `initDeps`, `initBase`, `waitingK`;
+  `LeaderBookkeeping` is rewritten (ballot, status, the union `cmds/seq/deps/base`, the recovery's
+  `preparing/validating/waiting`, `prepareReplies`, `qSize`, `rmax`, `validateOKs`, `inv*`); the handler
+  gains `quorumF`, `fastE`, `waitingRecoveries`; `RecoveryInstance` and the TryPreAccept state are gone.
+- (B) is now a property the proof must state (the explorer checks it): with the base in D, Agreement is
+  EPaxos*'s with D opaque, and (B) is §9.2's induction over the values a ballot accepts.
+- Liveness under thrifty sending with a crashed peer (13.1, h131's `Alive`): a genericsmr change, if the
+  deployment ever runs thrifty.
+
+### 13.6 Independent review of G0 (helper h137, who did not write it; 2026-12-02)
+
+**Verdict: SOUND WITH CAVEATS.** No safety bug in the handlers; the gate missed many unsafe mutants,
+now caught by 15 scenario tests (`src/gryff/star_review_test.go`, test-only; the real code passes them).
+- Read Figs. 3 and 5 first and compared every handler line by line before §13: the concordance matches
+  §13.3 row for row. Departure 3 (a Validate after a higher ballot's Commit) is sound by the Paxos
+  argument; a Commit not setting `abal` is safe. Both obligations of §9.6 are met; §9.2's count needs the
+  initial leader outside R, which l. 56 guarantees; every stored initial attribute equals the original
+  PreAccept's. Quorums: e = 0, 1, 1, 1 and fast quorums 2, 2, 3, 4 at N = 2..5; only N = 3 is an
+  optimized configuration, N = 2, 4, 5 run the paper's baseline protocol.
+- **The deployed configurations never exercise most of Fig. 5:** with l. 56 and e ≤ 1, R plus the
+  initial leader is a full quorum, so (by argument) validation never changes a decision at N = 2..5; the
+  l. 65 disjuncts and l. 70 are unreachable and l. 74's threshold does not matter to safety; waits end at
+  l. 72 or l. 76. So the explorer cannot catch l. 60-75 mutants; the new scenarios set e = 2 at N = 5 by
+  hand. G1/G2 should know this.
+- **Mutation:** 44 mutants against the default tests and `TestGExplore` (N = 2-5, four cells, 1000 runs).
+  Escapes, now each caught by a new scenario: l. 74 (`>=`, abort on any Waiting, removed, the
+  coordinator's own Waiting not counted); l. 65 (Lemma 11 disjunct removed, `|R| ≤ |Q| - e + 1`, abort
+  whenever the coordinator is outside Q, committed disjunct removed); validation skipped; Validate not
+  registering the payload; l. 86's uncommitted case removed; l. 70, 72, 76 removed and l. 76's
+  initial-coordinator case removed; R ignoring seq or deps; the fast rule ignoring seq; pre-accepting
+  after joining a recovery ballot (at the deployed N = 5, e = 1). Equivalent by argument: four. Not
+  closed: l. 86 reading `dep`/`cmd` instead of `initDep`/`initCmd` (no counterexample found; the proof
+  must use the initial attributes, as the paper does).
+- **Explorer variations on the real code:** non-FIFO links 0 failures; 5% duplicated messages break
+  agreement, dependencies and the base (replies are counted per message, §13's departure 7: TCP excludes
+  duplicates, so G1 takes "one reply per sender" from the stream model, as M1 did); permanent crashes are
+  the gate's crash-stop mode (durable storage is off: the deployment never restarts a replica).
+- **Pre-existing defects (not G0's; G0 makes the first more frequent through l. 56's no-ops):**
+  (1) a request whose instance is decided as a no-op is never executed or answered: its proposals go
+  back on `ProposeChan`, which no loop reads, and ride only as later commands of the next batch, of which
+  the executor runs only the first command and answers only the first client (liveness only); (2)
+  `handleCommitShort` would be unsafe if used (it marks a copy committed but keeps its old command and
+  base); it is sent only when `Exec` is false, which the deployment never sets, so the proof's
+  configuration fixes `Exec` true. Both to be recorded (nonissues) before G1.
