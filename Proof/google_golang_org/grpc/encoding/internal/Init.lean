@@ -2,12 +2,14 @@
 Package initialization of `google_golang_org.grpc.encoding.internal`
 (item 8, 2026-10-17): its `wp_initialize'`.
 
-Its fact is `True`. Its initializer initializes its imports (it has no initialized
-variable).
+Its fact (`encodingInternalInit`, `cache/v3/Base.lean`; grpc-model, 2026-12-02, #81 G0): its hook
+variable `RegisterCompressorForTesting`'s cell in an init-time invariant (`hookCell`), which `encoding`'s
+`init` writes. Its initializer allocates it (no initializer: `nil`) and puts it in its invariant.
 -/
 module
 
 public import Proof.go_etcd_io.etcd.cache.v3.Base
+public import Proof.google_golang_org.grpc.internal.Hooks
 public import Proof.runtime.PkgInitExt
 
 @[expose] public section
@@ -46,9 +48,19 @@ theorem wp_initialize'_lb (get_is_pkg_init : GoString → IProp GF)
   iframe Hown
   iintro Hown
   wp_auto
-  wp_apply wp_GlobalAlloc (V := TODO) RegisterCompressorForTesting _ as HRegisterCompressorForTesting
+  iapply wp_fupd
+  wp_apply wp_GlobalAlloc (V := GoInterface) RegisterCompressorForTesting _ as HRegisterCompressorForTesting
+  imod (EtcdGrove.grpcInternal.hookCell_alloc (hG := hG) (V := GoInterface) ⊤ _ _) $$ HRegisterCompressorForTesting with #CRC
   iframe Hown
+  imodintro
+  isplitr
+  · ipureintro
+    exact isPanic_intoVal _
   is_pkg_init_finish
+  try imodintro
+  unfold _root_.Perennial.go_etcd_io.etcd.cache.v3.google_golang_org.grpc.encoding.internal.encodingInternalInit
+  iframe #
+  try (imodintro; itrivial)
 
 /-- Perennial's form, from `wp_initialize'_lb`. -/
 theorem wp_initialize' (get_is_pkg_init : GoString → IProp GF)

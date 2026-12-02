@@ -360,8 +360,28 @@ instance grpc_attributes_is_pkg_init_inst : IsPkgInit (IProp GF) pkg_id.google_g
 instance grpc_attributes_get_is_pkg_init_wf_inst :
     GetIsPkgInitWf (IProp GF) pkg_id.google_golang_org.grpc.attributes :=
   build_get_is_pkg_init_wf
+namespace google_golang_org.grpc.resolver
+
+/-- The namespace of the resolver registry's invariant. -/
+def mapN : Namespace := nroot.@"grpcResolverMap"
+
+/-- **`resolver`'s package fact** (grpc-model, 2026-12-02, #81 G0; until then `True`): `m`, the registry of
+resolver builders, holds a map for good, whose contents (a scheme to its builder) are in an init-time
+invariant (`initInv`): `Register`, which writes it, is called by package initializers (the `init`s of
+`internal/resolver/passthrough` and `unix`; `resolver.go:54`, "must only be called during initialization
+time"). -/
+def resolverInit : IProp GF :=
+  iprop(∃ (mp : Loc) (γI : GName),
+    globalAddr _root_.Perennial.google_golang_org.grpc.resolver.m ↦□ mp ∗
+    inv mapN (initInv (∃ M : GMap GoString GoInterface, mp ↦$ M) γI))
+
+instance resolverInit_persistent : Persistent (resolverInit (GF := GF)) := by
+  unfold resolverInit; infer_instance
+
+end google_golang_org.grpc.resolver
+
 instance grpc_resolver_is_pkg_init_inst : IsPkgInit (IProp GF) pkg_id.google_golang_org.grpc.resolver :=
-  define_is_pkg_init iprop(True)
+  define_is_pkg_init google_golang_org.grpc.resolver.resolverInit
 instance grpc_resolver_get_is_pkg_init_wf_inst :
     GetIsPkgInitWf (IProp GF) pkg_id.google_golang_org.grpc.resolver :=
   build_get_is_pkg_init_wf
@@ -507,8 +527,22 @@ instance grpc_insecure_is_pkg_init_inst : IsPkgInit (IProp GF) pkg_id.google_gol
 instance grpc_insecure_get_is_pkg_init_wf_inst :
     GetIsPkgInitWf (IProp GF) pkg_id.google_golang_org.grpc.credentials.insecure :=
   build_get_is_pkg_init_wf
+namespace google_golang_org.grpc.encoding.internal
+
+/-- **`encoding/internal`'s package fact** (grpc-model, 2026-12-02, #81 G0): its hook variable
+`RegisterCompressorForTesting`'s cell in an init-time invariant (`hookCell`), which `encoding`'s `init`
+writes and no translated code reads. -/
+def encodingInternalInit : IProp GF :=
+  google_golang_org.grpc.internal.hookCell GoInterface
+    (globalAddr _root_.Perennial.google_golang_org.grpc.encoding.internal.RegisterCompressorForTesting)
+
+instance encodingInternalInit_persistent : Persistent (encodingInternalInit (GF := GF)) := by
+  unfold encodingInternalInit google_golang_org.grpc.internal.hookCell; infer_instance
+
+end google_golang_org.grpc.encoding.internal
+
 instance grpc_encoding_internal_is_pkg_init_inst : IsPkgInit (IProp GF) pkg_id.google_golang_org.grpc.encoding.internal :=
-  define_is_pkg_init iprop(True)
+  define_is_pkg_init google_golang_org.grpc.encoding.internal.encodingInternalInit
 instance grpc_encoding_internal_get_is_pkg_init_wf_inst :
     GetIsPkgInitWf (IProp GF) pkg_id.google_golang_org.grpc.encoding.internal :=
   build_get_is_pkg_init_wf
@@ -522,8 +556,21 @@ instance golang_org_x_net_trace_is_pkg_init_inst : IsPkgInit (IProp GF) pkg_id.g
 instance golang_org_x_net_trace_get_is_pkg_init_wf_inst :
     GetIsPkgInitWf (IProp GF) pkg_id.golang_org.x.net.trace :=
   build_get_is_pkg_init_wf
+namespace google_golang_org.grpc.backoff
+
+/-- **`backoff`'s package fact** (grpc-model, 2026-12-02, #81 G0): `DefaultConfig` holds its literal for
+good (no translated code writes it; `internal/backoff`'s initializer reads it). -/
+def backoffInit : IProp GF :=
+  iprop(∃ c : _root_.Perennial.google_golang_org.grpc.backoff.Config,
+    globalAddr _root_.Perennial.google_golang_org.grpc.backoff.DefaultConfig ↦□ c)
+
+instance backoffInit_persistent : Persistent (backoffInit (GF := GF)) := by
+  unfold backoffInit; infer_instance
+
+end google_golang_org.grpc.backoff
+
 instance grpc_backoff_is_pkg_init_inst : IsPkgInit (IProp GF) pkg_id.google_golang_org.grpc.backoff :=
-  define_is_pkg_init iprop(True)
+  define_is_pkg_init google_golang_org.grpc.backoff.backoffInit
 instance grpc_backoff_get_is_pkg_init_wf_inst :
     GetIsPkgInitWf (IProp GF) pkg_id.google_golang_org.grpc.backoff :=
   build_get_is_pkg_init_wf
@@ -532,8 +579,27 @@ instance grpc_channelz_is_pkg_init_inst : IsPkgInit (IProp GF) pkg_id.google_gol
 instance grpc_channelz_get_is_pkg_init_wf_inst :
     GetIsPkgInitWf (IProp GF) pkg_id.google_golang_org.grpc.channelz :=
   build_get_is_pkg_init_wf
+namespace google_golang_org.grpc.encoding
+
+/-- The namespace of the codec registry's invariant. -/
+def codecsN : Namespace := nroot.@"grpcEncodingCodecs"
+
+/-- **`encoding`'s package fact** (grpc-model, 2026-12-02, #81 G0): `registeredCodecs` holds a map for
+good, whose contents (a content subtype to its codec) are in an init-time invariant (`initInv`):
+`RegisterCodecV2`, which writes it, is called by package initializers (`encoding/proto`'s `init`;
+`encoding_v2.go:63`, "must only be called during initialization time"). -/
+def encodingInit : IProp GF :=
+  iprop(∃ (mp : Loc) (γI : GName),
+    globalAddr _root_.Perennial.google_golang_org.grpc.encoding.registeredCodecs ↦□ mp ∗
+    inv codecsN (initInv (∃ M : GMap GoString GoInterface, mp ↦$ M) γI))
+
+instance encodingInit_persistent : Persistent (encodingInit (GF := GF)) := by
+  unfold encodingInit; infer_instance
+
+end google_golang_org.grpc.encoding
+
 instance grpc_encoding_is_pkg_init_inst : IsPkgInit (IProp GF) pkg_id.google_golang_org.grpc.encoding :=
-  define_is_pkg_init iprop(True)
+  define_is_pkg_init google_golang_org.grpc.encoding.encodingInit
 instance grpc_encoding_get_is_pkg_init_wf_inst :
     GetIsPkgInitWf (IProp GF) pkg_id.google_golang_org.grpc.encoding :=
   build_get_is_pkg_init_wf

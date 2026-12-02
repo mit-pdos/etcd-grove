@@ -378,22 +378,22 @@ theorem getIsPkgInit_wf : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove
     refine And.intro ?_ ?_
     · rfl
     exact ⟨h29, h28, h11, True.intro⟩
-  have h62 : GetIsPkgInitProp pkg_id.google_golang_org.grpc.encoding (getIsPkgInit (GF := GF)) := by
-    refine And.intro ?_ ?_
-    · rfl
-    exact ⟨h59, h29, h60, h61, True.intro⟩
-  have h63 : GetIsPkgInitProp pkg_id.google_golang_org.grpc.encoding.proto (getIsPkgInit (GF := GF)) := by
-    refine And.intro ?_ ?_
-    · rfl
-    exact ⟨h62, True.intro⟩
-  have h64 : GetIsPkgInitProp pkg_id.google_golang_org.grpc.internal.mem (getIsPkgInit (GF := GF)) := by
+  have h62 : GetIsPkgInitProp pkg_id.google_golang_org.grpc.internal.mem (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
     exact ⟨h34, h19, h59, h10, h38, True.intro⟩
-  have h65 : GetIsPkgInitProp pkg_id.google_golang_org.grpc.mem (getIsPkgInit (GF := GF)) := by
+  have h63 : GetIsPkgInitProp pkg_id.google_golang_org.grpc.mem (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h34, h38, h64, h13, h10, h6, True.intro⟩
+    exact ⟨h34, h38, h62, h13, h10, h6, True.intro⟩
+  have h64 : GetIsPkgInitProp pkg_id.google_golang_org.grpc.encoding (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h13, h59, h29, h60, h61, h63, True.intro⟩
+  have h65 : GetIsPkgInitProp pkg_id.google_golang_org.grpc.encoding.proto (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h64, True.intro⟩
   have h66 : GetIsPkgInitProp pkg_id.google_golang_org.grpc.channelz (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
@@ -485,7 +485,7 @@ theorem getIsPkgInit_wf : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove
   have h88 : GetIsPkgInitProp pkg_id.google_golang_org.grpc (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h11, h31, h12, h13, h39, h48, h5, h34, h49, h50, h29, h10, h37, h38, h51, h54, h55, h56, h57, h62, h63, h65, h26, h66, h67, h68, h69, h70, h72, h25, h73, h53, h75, h28, h27, h71, h76, h61, h77, h47, h78, h46, h79, h81, h36, h82, h83, h84, h85, h6, h86, h87, True.intro⟩
+    exact ⟨h11, h31, h12, h13, h39, h48, h5, h34, h49, h50, h29, h10, h37, h38, h51, h54, h55, h56, h57, h64, h65, h63, h26, h66, h67, h68, h69, h70, h72, h25, h73, h53, h75, h28, h27, h71, h76, h61, h77, h47, h78, h46, h79, h81, h36, h82, h83, h84, h85, h6, h86, h87, True.intro⟩
   have h89 : GetIsPkgInitProp pkg_id.google_golang_org.protobuf.types.known.wrapperspb (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl

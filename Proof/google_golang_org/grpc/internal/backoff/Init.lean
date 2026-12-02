@@ -2,14 +2,16 @@
 Package initialization of `google_golang_org.grpc.internal.backoff`
 (item 8, 2026-10-17): its `wp_initialize'`.
 
-Its fact is `True`. Its initializer initializes its imports (it has no initialized
-variable).
+Its fact is `True`. Its initializer allocates `DefaultExponential` and `ErrResetBackoff`,
+initializes its imports and runs their translated initializers (grpc-model, 2026-12-02, #81 G0): a struct
+literal of `backoff.DefaultConfig` (its load: `backoff`'s fact) and `errors.New` of a constant.
 -/
 module
 
 public import Proof.go_etcd_io.etcd.cache.v3.Base
 public import Perennial.Proof.errors.Link
 public import Proof.google_golang_org.grpc.backoff.Init
+public import Perennial.Proof.errors.NewVar
 public import Proof.runtime.PkgInitExt
 
 @[expose] public section
@@ -48,13 +50,20 @@ theorem wp_initialize'_lb [HasExt reflectExt] (get_is_pkg_init : GoString → IP
   iframe Hown
   iintro Hown
   wp_auto
-  wp_apply wp_GlobalAlloc (V := TODO) ErrResetBackoff _ as HErrResetBackoff
-  wp_apply wp_GlobalAlloc (V := TODO) DefaultExponential _ as HDefaultExponential
+  wp_apply wp_GlobalAlloc (V := GoInterface) ErrResetBackoff _ as HErrResetBackoff
+  wp_apply wp_GlobalAlloc (V := google_golang_org.grpc.internal.backoff.Exponential) DefaultExponential _ as HDefaultExponential
   wp_apply (_root_.Perennial.google_golang_org.grpc.backoff.wp_initialize'_lb _ Hinit.2.2.1) _ $$ Hown as ⟨Hown, #Hd2⟩
   wp_apply (EtcdGrove.initLb_of_spec pkg_id.errors _root_.Perennial.errors.initialize'
       EtcdGrove.ExternalInit.errors _root_.Perennial.errors.wp_initialize' _ Hinit.2.1) _ $$ Hown as ⟨Hown, #Hd1⟩
   -- translated initializer of DefaultExponential))
+  ihave #Hbo : (_root_.Perennial.go_etcd_io.etcd.cache.v3.google_golang_org.grpc.backoff.backoffInit (hG := hG) : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Hd2
+  unfold _root_.Perennial.go_etcd_io.etcd.cache.v3.google_golang_org.grpc.backoff.backoffInit
+  icases Hbo with ⟨%dc, #Hdc⟩
+  try wp_auto
   -- translated initializer of ErrResetBackoff))
+  try wp_auto
+  wp_apply _root_.Perennial.errors.wp_New_errorString as %xErrResetBackoff ⟨#_, #MErrResetBackoff⟩
   -- translated initializer of _root_.Perennial.google_golang_org.grpc.backoff.DefaultConfig))
   iframe Hown
   is_pkg_init_finish

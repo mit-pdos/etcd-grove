@@ -26,7 +26,8 @@ noncomputable def codecV2.ty [GooseExts] [GoGlobalContext] : go.GoType :=
 
 attribute [irreducible] codecV2.ty
 
-opaque Name [GooseExts] [GoGlobalContext] : val
+@[reducible] noncomputable def Name [GooseExts] [GoGlobalContext] : val :=
+  #(go!"proto")
 
 noncomputable def init.«0» [GooseExts] [GoGlobalContext] : GoString :=
   go!"google.golang.org/grpc/encoding/proto.init.0"

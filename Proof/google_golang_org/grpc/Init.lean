@@ -29,7 +29,12 @@ came from the trust-boundary axiom `DefaultBackoffConfig_init`.) No translated c
 `EnableTracing`; a program that writes it (etcd's `embed` at log level debug, grpc-proxy `--debug`)
 gets no proof: it would need the cell, which `finish` makes persistent; it runs its translated initializer of `logger`, `grpclog.Component(...)` (phase7-inits batch 2,
 2026-11-25, until then the trust-boundary axiom `opaqueInitsOk`; `Component`'s proof, through
-`grpclog`'s fact).
+`grpclog`'s fact). Since the grpc model's whole package is translated with its
+bodies (grpc-model, 2026-12-02, #81 G0), it also runs the translated initializers of its other
+variables: `errors.New` of constants (Perennial's `errors.wp_New_errorString`), `status.Error` of
+constant codes other than `OK` (`status.Error.wp_linked`; the messages of `context.Canceled` and
+`context.DeadlineExceeded` from `context`'s fact), `status.New(codes.OK, "")` (`status.wp_New_statusAt`),
+and literals.
 -/
 module
 
@@ -89,6 +94,7 @@ public import Proof.os.Init
 public import Perennial.Proof.errors.NewVar
 public import Proof.google_golang_org.grpc.internal.FromOutRaw
 public import Proof.google_golang_org.grpc.internal.Hooks
+public import Proof.google_golang_org.grpc.internal.status.Methods
 
 @[expose] public section
 

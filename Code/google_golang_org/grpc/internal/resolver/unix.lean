@@ -31,9 +31,11 @@ noncomputable def nopResolver.ty [GooseExts] [GoGlobalContext] : go.GoType :=
 
 attribute [irreducible] nopResolver.ty
 
-opaque unixScheme [GooseExts] [GoGlobalContext] : val
+@[reducible] noncomputable def unixScheme [GooseExts] [GoGlobalContext] : val :=
+  #(go!"unix")
 
-opaque unixAbstractScheme [GooseExts] [GoGlobalContext] : val
+@[reducible] noncomputable def unixAbstractScheme [GooseExts] [GoGlobalContext] : val :=
+  #(go!"unix-abstract")
 
 noncomputable def init.«0» [GooseExts] [GoGlobalContext] : GoString :=
   go!"google.golang.org/grpc/internal/resolver/unix.init.0"

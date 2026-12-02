@@ -4,6 +4,8 @@ module
 public import Perennial.Proof.ProofPrelude
 public import GeneratedProof.google_golang_org.grpc.encoding.internal
 public import GeneratedProof.google_golang_org.grpc.internal.grpcutil
+public import GeneratedProof.google_golang_org.grpc.mem
+public import Perennial.GeneratedProof.io
 public import Perennial.GeneratedProof.slices
 public import Perennial.GeneratedProof.strings
 public import Perennial.Golang.Theory
@@ -19,44 +21,6 @@ namespace Perennial
 open Iris Iris.BI
 noncomputable section
 namespace google_golang_org.grpc.encoding
-
-namespace Compressor
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : google_golang_org.grpc.encoding.Assumptions]
-
-noncomputable instance Compressor_typed_pointsto :
-    TypedPointsto (GF := GF) google_golang_org.grpc.encoding.Compressor :=
-  sorry -- axiomatized type
-
-noncomputable instance Compressor_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) google_golang_org.grpc.encoding.Compressor google_golang_org.grpc.encoding.Compressor.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end Compressor
-
-namespace CodecV2
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : google_golang_org.grpc.encoding.Assumptions]
-
-noncomputable instance CodecV2_typed_pointsto :
-    TypedPointsto (GF := GF) google_golang_org.grpc.encoding.CodecV2 :=
-  sorry -- axiomatized type
-
-noncomputable instance CodecV2_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) google_golang_org.grpc.encoding.CodecV2 google_golang_org.grpc.encoding.CodecV2.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end CodecV2
 
 end google_golang_org.grpc.encoding
 end

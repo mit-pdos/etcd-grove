@@ -30,8 +30,8 @@ public import Proof.google_golang_org.grpc.codes.InitLinked
 public import Proof.google_golang_org.grpc.connectivity.InitLinked
 public import Proof.google_golang_org.grpc.credentials.InitLinked
 public import Proof.google_golang_org.grpc.credentials.insecure.InitLinked
-public import Proof.google_golang_org.grpc.encoding.Init
-public import Proof.google_golang_org.grpc.encoding.proto.Init
+public import Proof.google_golang_org.grpc.encoding.InitLinked
+public import Proof.google_golang_org.grpc.encoding.proto.InitLinked
 public import Proof.google_golang_org.grpc.grpclog.Init
 public import Proof.google_golang_org.grpc.internal.InitLinked
 public import Proof.google_golang_org.grpc.internal.backoff.Init
@@ -41,7 +41,7 @@ public import Proof.google_golang_org.grpc.internal.grpcutil.Init
 public import Proof.google_golang_org.grpc.internal.metadata.InitLinked
 public import Proof.google_golang_org.grpc.internal.resolver.passthrough.Init
 public import Proof.google_golang_org.grpc.internal.resolver.unix.Init
-public import Proof.google_golang_org.grpc.internal.serviceconfig.Init
+public import Proof.google_golang_org.grpc.internal.serviceconfig.InitLinked
 public import Proof.google_golang_org.grpc.internal.stats.InitLinked
 public import Proof.google_golang_org.grpc.internal.status.InitLinked
 public import Proof.google_golang_org.grpc.internal.transport.networktype.Init
@@ -103,39 +103,39 @@ theorem wp_initialize'_lb [HasExt reflectExt] (get_is_pkg_init : GoString → IP
   wp_auto
   iapply wp_fupd
   wp_apply wp_GlobalAlloc (V := Bool) EnableTracing _ as HEnableTracing
-  wp_apply wp_GlobalAlloc (V := TODO) emptyMethodConfig _ as HemptyMethodConfig
+  wp_apply wp_GlobalAlloc (V := google_golang_org.grpc.internal.serviceconfig.MethodConfig) emptyMethodConfig _ as HemptyMethodConfig
   wp_apply wp_GlobalAlloc (V := GoFunc) metadataFromOutgoingContextRaw _ as HmetadataFromOutgoingContextRaw
-  wp_apply wp_GlobalAlloc (V := TODO) ErrServerStopped _ as HErrServerStopped
+  wp_apply wp_GlobalAlloc (V := GoInterface) ErrServerStopped _ as HErrServerStopped
   wp_apply wp_GlobalAlloc (V := GoSlice) globalServerOptions _ as HglobalServerOptions
   wp_apply wp_GlobalAlloc (V := google_golang_org.grpc.serverOptions) defaultServerOptions _ as HdefaultServerOptions
   wp_apply wp_GlobalAlloc (V := GoInterface) logger _ as Hlogger
-  wp_apply wp_GlobalAlloc (V := TODO) statusOK _ as HstatusOK
-  wp_apply wp_GlobalAlloc (V := TODO) errContextDeadline _ as HerrContextDeadline
-  wp_apply wp_GlobalAlloc (V := TODO) errContextCanceled _ as HerrContextCanceled
+  wp_apply wp_GlobalAlloc (V := Loc) statusOK _ as HstatusOK
+  wp_apply wp_GlobalAlloc (V := GoInterface) errContextDeadline _ as HerrContextDeadline
+  wp_apply wp_GlobalAlloc (V := GoInterface) errContextCanceled _ as HerrContextCanceled
   wp_apply wp_GlobalAlloc (V := GoSlice) http2ErrConvTab _ as Hhttp2ErrConvTab
-  wp_apply wp_GlobalAlloc (V := TODO) http2ErrCodeNames _ as Hhttp2ErrCodeNames
+  wp_apply wp_GlobalAlloc (V := GoSlice) http2ErrCodeNames _ as Hhttp2ErrCodeNames
   wp_apply wp_GlobalAlloc (V := GoInterface) errHeaderListTooLarge _ as HerrHeaderListTooLarge
   wp_apply wp_GlobalAlloc (V := GoInterface) errMalformedFrame _ as HerrMalformedFrame
   wp_apply wp_GlobalAlloc (V := GoSlice) transportFailureCodes _ as HtransportFailureCodes
-  wp_apply wp_GlobalAlloc (V := TODO) errTransportClosing _ as HerrTransportClosing
-  wp_apply wp_GlobalAlloc (V := TODO) errIllegalHeaderWrite _ as HerrIllegalHeaderWrite
+  wp_apply wp_GlobalAlloc (V := google_golang_org.grpc.connectionError) errTransportClosing _ as HerrTransportClosing
+  wp_apply wp_GlobalAlloc (V := GoInterface) errIllegalHeaderWrite _ as HerrIllegalHeaderWrite
   wp_apply wp_GlobalAlloc (V := GoInterface) errStreamDone _ as HerrStreamDone
-  wp_apply wp_GlobalAlloc (V := TODO) grpcStatusDetailsBinHeader _ as HgrpcStatusDetailsBinHeader
+  wp_apply wp_GlobalAlloc (V := GoString) grpcStatusDetailsBinHeader _ as HgrpcStatusDetailsBinHeader
   wp_apply wp_GlobalAlloc (V := GoSlice) globalPerTargetDialOptions _ as HglobalPerTargetDialOptions
   wp_apply wp_GlobalAlloc (V := GoSlice) globalDialOptions _ as HglobalDialOptions
-  wp_apply wp_GlobalAlloc (V := TODO) ErrClientConnTimeout _ as HErrClientConnTimeout
-  wp_apply wp_GlobalAlloc (V := TODO) errTransportCredentialsMissing _ as HerrTransportCredentialsMissing
-  wp_apply wp_GlobalAlloc (V := TODO) errNoTransportCredsInBundle _ as HerrNoTransportCredsInBundle
-  wp_apply wp_GlobalAlloc (V := TODO) errTransportCredsAndBundle _ as HerrTransportCredsAndBundle
-  wp_apply wp_GlobalAlloc (V := TODO) errNoTransportSecurity _ as HerrNoTransportSecurity
-  wp_apply wp_GlobalAlloc (V := TODO) PickFirstBalancerName _ as HPickFirstBalancerName
-  wp_apply wp_GlobalAlloc (V := TODO) invalidDefaultServiceConfigErrPrefix _ as HinvalidDefaultServiceConfigErrPrefix
-  wp_apply wp_GlobalAlloc (V := TODO) errConnIdling _ as HerrConnIdling
-  wp_apply wp_GlobalAlloc (V := TODO) errConnClosing _ as HerrConnClosing
-  wp_apply wp_GlobalAlloc (V := TODO) errConnDrain _ as HerrConnDrain
+  wp_apply wp_GlobalAlloc (V := GoInterface) ErrClientConnTimeout _ as HErrClientConnTimeout
+  wp_apply wp_GlobalAlloc (V := GoInterface) errTransportCredentialsMissing _ as HerrTransportCredentialsMissing
+  wp_apply wp_GlobalAlloc (V := GoInterface) errNoTransportCredsInBundle _ as HerrNoTransportCredsInBundle
+  wp_apply wp_GlobalAlloc (V := GoInterface) errTransportCredsAndBundle _ as HerrTransportCredsAndBundle
+  wp_apply wp_GlobalAlloc (V := GoInterface) errNoTransportSecurity _ as HerrNoTransportSecurity
+  wp_apply wp_GlobalAlloc (V := GoString) PickFirstBalancerName _ as HPickFirstBalancerName
+  wp_apply wp_GlobalAlloc (V := GoString) invalidDefaultServiceConfigErrPrefix _ as HinvalidDefaultServiceConfigErrPrefix
+  wp_apply wp_GlobalAlloc (V := GoInterface) errConnIdling _ as HerrConnIdling
+  wp_apply wp_GlobalAlloc (V := GoInterface) errConnClosing _ as HerrConnClosing
+  wp_apply wp_GlobalAlloc (V := GoInterface) errConnDrain _ as HerrConnDrain
   wp_apply wp_GlobalAlloc (V := GoInterface) ErrClientConnClosing _ as HErrClientConnClosing
-  wp_apply wp_GlobalAlloc (V := TODO) unaryStreamDesc _ as HunaryStreamDesc
-  wp_apply wp_GlobalAlloc (V := TODO) DefaultBackoffConfig _ as HDefaultBackoffConfig
+  wp_apply wp_GlobalAlloc (V := Loc) unaryStreamDesc _ as HunaryStreamDesc
+  wp_apply wp_GlobalAlloc (V := google_golang_org.grpc.BackoffConfig) DefaultBackoffConfig _ as HDefaultBackoffConfig
   wp_apply (_root_.Perennial.golang_org.x.net.trace.wp_initialize'_lb _ Hinit.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd52⟩
   wp_apply (EtcdGrove.initLb_of_spec pkg_id.bytes _root_.Perennial.bytes.initialize'
       EtcdGrove.ExternalInit.bytes _root_.Perennial.bytes.wp_initialize' _ Hinit.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd51⟩
@@ -204,25 +204,47 @@ theorem wp_initialize'_lb [HasExt reflectExt] (get_is_pkg_init : GoString → IP
       EtcdGrove.ExternalInit.time _root_.Perennial.time.wp_initialize' _ Hinit.2.1) _ $$ Hown as ⟨Hown, #Hd1⟩
   -- translated initializer of DefaultBackoffConfig))
   -- translated initializer of unaryStreamDesc))
+  try wp_auto
+  wp_alloc_anon
+  try wp_auto
   -- translated initializer of ErrClientConnClosing))
   try wp_auto
   wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrClientConnClosing -
   · ipureintro; simp only [google_golang_org.grpc.codes.OK]; exact fun h => absurd (go.intoVal_inj h) (by decide)
   -- translated initializer of errConnDrain))
+  try wp_auto
+  wp_apply _root_.Perennial.errors.wp_New_errorString as %xerrConnDrain ⟨#_, #MerrConnDrain⟩
   -- translated initializer of errConnClosing))
+  try wp_auto
+  wp_apply _root_.Perennial.errors.wp_New_errorString as %xerrConnClosing ⟨#_, #MerrConnClosing⟩
   -- translated initializer of errConnIdling))
+  try wp_auto
+  wp_apply _root_.Perennial.errors.wp_New_errorString as %xerrConnIdling ⟨#_, #MerrConnIdling⟩
   -- translated initializer of invalidDefaultServiceConfigErrPrefix))
   -- translated initializer of PickFirstBalancerName))
   -- translated initializer of errNoTransportSecurity))
+  try wp_auto
+  wp_apply _root_.Perennial.errors.wp_New_errorString as %xerrNoTransportSecurity ⟨#_, #MerrNoTransportSecurity⟩
   -- translated initializer of errTransportCredsAndBundle))
+  try wp_auto
+  wp_apply _root_.Perennial.errors.wp_New_errorString as %xerrTransportCredsAndBundle ⟨#_, #MerrTransportCredsAndBundle⟩
   -- translated initializer of errNoTransportCredsInBundle))
+  try wp_auto
+  wp_apply _root_.Perennial.errors.wp_New_errorString as %xerrNoTransportCredsInBundle ⟨#_, #MerrNoTransportCredsInBundle⟩
   -- translated initializer of errTransportCredentialsMissing))
+  try wp_auto
+  wp_apply _root_.Perennial.errors.wp_New_errorString as %xerrTransportCredentialsMissing ⟨#_, #MerrTransportCredentialsMissing⟩
   -- translated initializer of ErrClientConnTimeout))
+  try wp_auto
+  wp_apply _root_.Perennial.errors.wp_New_errorString as %xErrClientConnTimeout ⟨#_, #MErrClientConnTimeout⟩
   -- translated initializer of grpcStatusDetailsBinHeader))
   -- translated initializer of errStreamDone))
   try wp_auto
   wp_apply _root_.Perennial.errors.wp_New_errorString as %xerrStreamDone ⟨#_, #MerrStreamDone⟩
   -- translated initializer of errIllegalHeaderWrite))
+  try wp_auto
+  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rerrIllegalHeaderWrite -
+  · ipureintro; simp only [google_golang_org.grpc.codes.OK]; exact fun h => absurd (go.intoVal_inj h) (by decide)
   -- translated initializer of errTransportClosing))
   -- translated initializer of transportFailureCodes))
   try wp_auto
@@ -235,13 +257,28 @@ theorem wp_initialize'_lb [HasExt reflectExt] (get_is_pkg_init : GoString → IP
   try wp_auto
   wp_apply _root_.Perennial.errors.wp_New_errorString as %xerrHeaderListTooLarge ⟨#_, #MerrHeaderListTooLarge⟩
   -- translated initializer of http2ErrCodeNames))
+  try wp_auto
+  wp_apply (wp_slice_literal (l := _)); isplitr; (· ipureintro; rfl); iintro %shttp2ErrCodeNames ⟨Shttp2ErrCodeNames, -⟩
+  try wp_auto
   -- translated initializer of http2ErrConvTab))
   try wp_auto
   wp_apply (wp_slice_literal (l := _)); isplitr; (· ipureintro; rfl); iintro %shttp2ErrConvTab ⟨Shttp2ErrConvTab, -⟩
   try wp_auto
   -- translated initializer of errContextCanceled))
+  ihave #Hcti : (_root_.Perennial.context.isInit : IProp GF) $$ []
+  · iapply _root_.Perennial.context.isInit_access $$ Hd3
+  icases Hcti with ⟨-, -, -, -, -, ⟨%xcc, #Hxcc, #Hxcs⟩, #Hxdl, -⟩
+  try wp_auto
+  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rerrContextCanceled -
+  · ipureintro; simp only [google_golang_org.grpc.codes.OK]; exact fun h => absurd (go.intoVal_inj h) (by decide)
   -- translated initializer of errContextDeadline))
+  try wp_auto
+  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rerrContextDeadline -
+  · ipureintro; simp only [google_golang_org.grpc.codes.OK]; exact fun h => absurd (go.intoVal_inj h) (by decide)
   -- translated initializer of statusOK))
+  try wp_auto
+  wp_apply (EtcdGrove.status.wp_New_statusAt _ _) as %sOK #HsOK
+  try wp_auto
   -- translated initializer of logger))
   try wp_auto
   wp_apply (EtcdGrove.grpclog.Component.wp_proof (hG := hG) _ _ _) $$ [Hown] as %llogger ⟨Hown, -⟩
@@ -250,6 +287,8 @@ theorem wp_initialize'_lb [HasExt reflectExt] (get_is_pkg_init : GoString → IP
   -- translated initializer of defaultServerOptions))
   try wp_auto
   -- translated initializer of ErrServerStopped))
+  try wp_auto
+  wp_apply _root_.Perennial.errors.wp_New_errorString as %xErrServerStopped ⟨#_, #MErrServerStopped⟩
   -- translated initializer of metadataFromOutgoingContextRaw))
   try wp_auto
   ihave #Hmdi : (_root_.Perennial.go_etcd_io.etcd.cache.v3.google_golang_org.grpc.metadata.metadataInit (hG := hG) : IProp GF) $$ []

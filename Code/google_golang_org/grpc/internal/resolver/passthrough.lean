@@ -31,7 +31,8 @@ noncomputable def passthroughResolver.ty [GooseExts] [GoGlobalContext] : go.GoTy
 
 attribute [irreducible] passthroughResolver.ty
 
-opaque scheme [GooseExts] [GoGlobalContext] : val
+@[reducible] noncomputable def scheme [GooseExts] [GoGlobalContext] : val :=
+  #(go!"passthrough")
 
 noncomputable def init.«0» [GooseExts] [GoGlobalContext] : GoString :=
   go!"google.golang.org/grpc/internal/resolver/passthrough.init.0"

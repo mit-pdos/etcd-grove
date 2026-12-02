@@ -3,10 +3,12 @@ module
 
 public import GeneratedProof.google_golang_org.grpc.encoding
 public import SpecPlan.Spec.PkgInit.Base
+public import Perennial.Proof.io.Base
 public import Perennial.Proof.slices.Base
 public import Perennial.Proof.strings.Base
 public import SpecPlan.Spec.PkgInit.google_golang_org.grpc.encoding.internal
 public import SpecPlan.Spec.PkgInit.google_golang_org.grpc.internal.grpcutil
+public import SpecPlan.Spec.PkgInit.google_golang_org.grpc.mem
 
 @[expose] public section
 noncomputable section

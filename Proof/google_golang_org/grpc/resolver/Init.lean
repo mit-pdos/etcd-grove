@@ -2,9 +2,12 @@
 Package initialization of `google_golang_org.grpc.resolver`
 (item 8, 2026-10-17): its `wp_initialize'`.
 
-Its fact is `True`. Its initializer allocates its two variables and runs their translated
-initializers (`m = make(map[string]Builder)`, `defaultScheme = "passthrough"`, `resolver.go:38-43`),
-after initializing its imports (`serviceconfig`, `attributes`: types only).
+Its fact (`resolverInit`, `cache/v3/Base.lean`;
+grpc-model, 2026-12-02, #81 G0, until then `True`): `m` holds a map for good, whose contents are in an
+init-time invariant (`initInv`), for `Register`, which package initializers call (the `init`s of
+`internal/resolver/passthrough` and `unix`). Its initializer allocates its two variables and runs their
+translated initializers (`m = make(map[string]Builder)`, `defaultScheme = "passthrough"`,
+`resolver.go:38-43`), after initializing its imports.
 -/
 module
 
@@ -12,6 +15,7 @@ public import Proof.go_etcd_io.etcd.cache.v3.Base
 public import Proof.google_golang_org.grpc.attributes.Init
 public import Proof.google_golang_org.grpc.serviceconfig.Init
 public import Proof.net.url.Init
+public import Proof.google_golang_org.grpc.internal.Hooks
 public import Proof.runtime.PkgInitExt
 
 @[expose] public section
@@ -50,6 +54,7 @@ theorem wp_initialize'_lb [HasExt reflectExt] (get_is_pkg_init : GoString → IP
   iframe Hown
   iintro Hown
   wp_auto
+  iapply wp_fupd
   wp_apply wp_GlobalAlloc (V := GoString) defaultScheme _ as HdefaultScheme
   wp_apply wp_GlobalAlloc (V := Loc) m _ as Hm
   wp_apply (_root_.Perennial.google_golang_org.grpc.serviceconfig.wp_initialize'_lb _ Hinit.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd3⟩
@@ -61,8 +66,19 @@ theorem wp_initialize'_lb [HasExt reflectExt] (get_is_pkg_init : GoString → IP
   try wp_auto
   -- translated initializer of defaultScheme))
   try wp_auto
+  ipersist Hm
+  imod (EtcdGrove.grpcInternal.initInv_alloc (hG := hG) _root_.Perennial.go_etcd_io.etcd.cache.v3.google_golang_org.grpc.resolver.mapN ⊤ iprop(∃ M : GMap GoString GoInterface, (mb ↦$ M : IProp GF))) $$ [Hmb] with ⟨%γR, #HR⟩
+  · inext; iexists _; iexact Hmb
   iframe Hown
+  imodintro
+  isplitr
+  · ipureintro
+    exact isPanic_intoVal _
   is_pkg_init_finish
+  try imodintro
+  unfold _root_.Perennial.go_etcd_io.etcd.cache.v3.google_golang_org.grpc.resolver.resolverInit
+  iexists mb, γR
+  iframe #
 
 /-- Perennial's form, from `wp_initialize'_lb`. -/
 theorem wp_initialize' [HasExt reflectExt] (get_is_pkg_init : GoString → IProp GF)

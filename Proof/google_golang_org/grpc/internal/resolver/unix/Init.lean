@@ -2,13 +2,15 @@
 Package initialization of `google_golang_org.grpc.internal.resolver.unix`
 (item 8, 2026-10-17): its `wp_initialize'`.
 
-Its fact is `True`. Its initializer initializes its imports (it has no initialized
-variable).
+Its fact is `True`. Its initializer initializes its import (`resolver`) and runs its translated
+`init` function (grpc-model, 2026-12-02, #81 G0), `resolver.Register(&builder{})`, whose insert in
+`resolver`'s registry goes through `resolver`'s init-time invariant (`wp_initMap_insert`).
 -/
 module
 
 public import Proof.go_etcd_io.etcd.cache.v3.Base
 public import Proof.google_golang_org.grpc.resolver.Init
+public import Proof.google_golang_org.grpc.internal.Hooks
 public import Proof.runtime.PkgInitExt
 
 @[expose] public section
@@ -36,7 +38,7 @@ variable [package_sem : _root_.Perennial.google_golang_org.grpc.internal.resolve
 
 namespace google_golang_org.grpc.internal.resolver.unix
 
-theorem wp_initialize'_lb (get_is_pkg_init : GoString → IProp GF)
+theorem wp_initialize'_lb [HasExt reflectExt] (get_is_pkg_init : GoString → IProp GF)
     (Hinit : GetIsPkgInitProp pkg_id.google_golang_org.grpc.internal.resolver.unix get_is_pkg_init) (σ0 : GMap GoString Bool) :
     {{ EtcdGrove.ownInitLb get_is_pkg_init σ0 }}
       (App (Val initialize') (Val #()))
@@ -52,11 +54,40 @@ theorem wp_initialize'_lb (get_is_pkg_init : GoString → IProp GF)
   wp_func_call
   wp_call
   try wp_auto
+  ihave #Hrs : (_root_.Perennial.go_etcd_io.etcd.cache.v3.google_golang_org.grpc.resolver.resolverInit (hG := hG) : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Hd1
+  unfold _root_.Perennial.go_etcd_io.etcd.cache.v3.google_golang_org.grpc.resolver.resolverInit
+  icases Hrs with ⟨%mpr, %γR, #Hmr, #HR⟩
+  try wp_auto
+  wp_alloc_anon
+  try wp_auto
+  wp_func_call
+  wp_call
+  try wp_auto
+  try wp_method_call
+  try wp_auto
+  try simp only [_root_.Perennial.google_golang_org.grpc.internal.resolver.passthrough.scheme]
+  try wp_auto
+  wp_apply (EtcdGrove.grpcInternal.wp_initMap_insert (V := GoInterface) _ go.string _ _ _ _ _ _) $$ [HR Hown] as Hown
+  · iframe HR Hown
+  try wp_auto
+  wp_alloc_anon
+  try wp_auto
+  wp_func_call
+  wp_call
+  try wp_auto
+  try wp_method_call
+  try wp_auto
+  try simp only [_root_.Perennial.google_golang_org.grpc.internal.resolver.passthrough.scheme]
+  try wp_auto
+  wp_apply (EtcdGrove.grpcInternal.wp_initMap_insert (V := GoInterface) _ go.string _ _ _ _ _ _) $$ [HR Hown] as Hown
+  · iframe HR Hown
+  try wp_auto
   iframe Hown
   is_pkg_init_finish
 
 /-- Perennial's form, from `wp_initialize'_lb`. -/
-theorem wp_initialize' (get_is_pkg_init : GoString → IProp GF)
+theorem wp_initialize' [HasExt reflectExt] (get_is_pkg_init : GoString → IProp GF)
     (Hinit : GetIsPkgInitProp pkg_id.google_golang_org.grpc.internal.resolver.unix get_is_pkg_init) :
     {{ ownInitializing get_is_pkg_init }}
       (App (Val initialize') (Val #()))

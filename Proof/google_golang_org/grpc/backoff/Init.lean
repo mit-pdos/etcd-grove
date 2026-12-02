@@ -2,8 +2,9 @@
 Package initialization of `google_golang_org.grpc.backoff`
 (item 8, 2026-10-17): its `wp_initialize'`.
 
-Its fact is `True`. Its initializer initializes its imports (it has no initialized
-variable).
+Its fact (`backoffInit`, `cache/v3/Base.lean`; grpc-model, 2026-12-02, #81 G0): `DefaultConfig`
+holds its literal for good (no translated code writes it; `internal/backoff`'s initializer reads it). Its
+initializer allocates it and runs its translated initializer, a struct literal of constants.
 -/
 module
 
@@ -47,12 +48,21 @@ theorem wp_initialize'_lb [HasExt reflectExt] (get_is_pkg_init : GoString → IP
   iframe Hown
   iintro Hown
   wp_auto
-  wp_apply wp_GlobalAlloc (V := TODO) DefaultConfig _ as HDefaultConfig
+  iapply wp_fupd
+  wp_apply wp_GlobalAlloc (V := google_golang_org.grpc.backoff.Config) DefaultConfig _ as HDefaultConfig
   wp_apply (EtcdGrove.initLb_of_spec pkg_id.time _root_.Perennial.time.initialize'
       EtcdGrove.ExternalInit.time _root_.Perennial.time.wp_initialize' _ Hinit.2.1) _ $$ Hown as ⟨Hown, #Hd1⟩
   -- translated initializer of DefaultConfig))
+  ipersist HDefaultConfig
   iframe Hown
+  imodintro
+  isplitr
+  · ipureintro
+    exact isPanic_intoVal _
   is_pkg_init_finish
+  try imodintro
+  unfold _root_.Perennial.go_etcd_io.etcd.cache.v3.google_golang_org.grpc.backoff.backoffInit
+  iexists _; iexact HDefaultConfig
 
 /-- Perennial's form, from `wp_initialize'_lb`. -/
 theorem wp_initialize' [HasExt reflectExt] (get_is_pkg_init : GoString → IProp GF)
