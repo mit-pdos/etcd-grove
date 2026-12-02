@@ -132,6 +132,18 @@ theorem wp_wrapErrno_errno (op : GoString) (inner : Loc) (name : GoString) (e : 
   try wp_auto
   iapply HΦ $$ Herr
 
+/-- **A `*PathError` of a nonzero errno is one `fmt` formats** (2026-12-02, `readall-errterm`): what
+`wp_modelPathError_ok` gives, from `errnoPathErr`'s fields, so that a proof can wrap with
+`wp_wrapErrno_errno` and keep both facts. -/
+theorem fmtErrorOk_of_errnoPathErr (err : GoInterface) (e : w64) (he : e ≠ 0) :
+    syscall.errnoOk (GF := GF) ⊢ errnoPathErr (GF := GF) err e -∗ EtcdGrove.fmtErrorOk (GF := GF) err := by
+  unfold errnoPathErr
+  iintro #Hsys #H
+  icases H with ⟨%pe, %op, %path, %heq, #Op, #Path, #Err⟩
+  subst heq
+  iapply (pathError_fmtErrorOk pe op path (errnoErr e)) $$ Op Path Err
+  iapply (errnoErr_fmtErrorOk e he) $$ Hsys
+
 end wps
 
 end os

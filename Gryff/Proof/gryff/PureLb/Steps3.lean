@@ -15,8 +15,10 @@ namespace Perennial.gryff.pure
 
 open model kahn proto dsverify_lab.harness
 
+variable [GrN]
+
 /-- The records after replacing one write record by one with the same ids and number. -/
-theorem rrec_wput {l l' : List Label} {c c' : Cfg gNet} {i : Fin 3} {K : w64} {w w' : WriteOp}
+theorem rrec_wput {l l' : List Label} {c c' : Cfg gNet} {i : Fin nR} {K : w64} {w w' : WriteOp}
     (hr : RRec l c) (hops : ops l' = ops l)
     (hst : stR c' i = { stR c i with wops := (stR c i).wops.put K w' })
     (hstj : ∀ j, j ≠ i → stR c' j = stR c j)
@@ -55,11 +57,8 @@ theorem rrec_wput {l l' : List Label} {c c' : Cfg gNet} {i : Fin 3} {K : w64} {w
     · subst hR; rw [hst]; exact h5 R
     · rw [hstj R hR]; exact h5 R
 
-theorem sentR_three' (w : Msg) (j : Fin 3) :
-    sentR j [.send 0 w, .send 1 w, .send 2 w] = [w] := sentR_three w j
-
 /-- `Write1Reply`s: a record's counters, possibly the `Write2`s (never a short-circuit). -/
-theorem rinv_write1Reply {l : List Label} {c c' : Cfg gNet} {i : Fin 3} {s' : RState}
+theorem rinv_write1Reply {l : List Label} {c c' : Cfg gNet} {i : Fin nR} {s' : RState}
     {o : List Out} {m : Write1ReplyM} (hs : StepAt l c i (.msg (.write1Reply m)) c' s' o)
     (hW : WInv l c) (hi : RInv l c) : RInv (l ++ [(i, .msg (.write1Reply m))]) c' := by
   have hops := ops_snoc_none (l := l) (i := i) (e := .msg (.write1Reply m)) rfl
@@ -132,8 +131,8 @@ theorem rinv_write1Reply {l : List Label} {c c' : Cfg gNet} {i : Fin 3} {s' : RS
           exact w2st_shrink a (by rw [b]; exact Shrinks.rfl') (by rw [d]; exact Shrinks.rfl') hops h
     · -- the `Write2`s are sent
       have hid : m2.replicaId = rid32 i := by rw [hm2c]; exact hW.1.id i
-      have hsent : ∀ j, sentR j [.send 0 (.write2 m2), .send 1 (.write2 m2), .send 2 (.write2 m2)]
-          = [.write2 m2] := fun j => sentR_three' _ j
+      have hsent : ∀ j, sentR j (sendAll (.write2 m2))
+          = [.write2 m2] := fun j => sentR_sendAll _ j
       have hu := (hW.1.ops ow how)
       refine ⟨msgs_step hs hm (fun R => ?_) (fun o ho => Or.inl (hops ▸ ho)) (fun j x hx => ?_),
         hrr, fun ow' how' v' hv' => ?_⟩

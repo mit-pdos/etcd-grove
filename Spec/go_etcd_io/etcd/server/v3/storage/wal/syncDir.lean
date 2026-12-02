@@ -36,7 +36,7 @@ abbrev go_etcd_io.etcd.server.v3.storage.wal.syncDir.spec : Prop :=
       osCallPerm (GF := GF) (callKey R p) qc ∗ osLogLb (GF := GF) n }}
     (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.syncDir)) (Val #p))
   {{ (err : GoInterface), RET #err; osPathS R p dq j ∗ osCallPerm (callKey R p) qc ∗
-      (⌜err ≠ interface.nil⌝ ∨ ⌜err = interface.nil⌝ ∗ osCommitLb n) }}
+      (⌜err ≠ interface.nil⌝ ∗ osErrKnown err ∨ ⌜err = interface.nil⌝ ∗ osCommitLb n) }}
 
 end spec
 

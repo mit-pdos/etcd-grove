@@ -22,6 +22,8 @@ namespace Perennial.gryff.pure
 
 open model kahn proto dsverify_lab.harness
 
+variable [GrN]
+
 /-! ## The RMW side -/
 
 /-- An RMW is replied to at most once: `handleExecuted` replies from the head proposal of the
@@ -78,7 +80,7 @@ theorem write_l2 {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) 
 /-! ## Reads -/
 
 /-- Label `n` (at `r`) is `r`'s event number `|projR (l.take n) r|`. -/
-theorem proj_at_label (l : List Label) {n : Nat} {r : Fin 3} {e : Ev} (hn : l[n]? = some (r, e)) :
+theorem proj_at_label (l : List Label) {n : Nat} {r : Fin nR} {e : Ev} (hn : l[n]? = some (r, e)) :
     (projR l r)[(projR (l.take n) r).length]? = some e ∧
     (projR l r).take (projR (l.take n) r).length = projR (l.take n) r := by
   obtain ⟨hlt, he⟩ := List.getElem?_eq_some_iff.1 hn
@@ -92,7 +94,7 @@ theorem proj_at_label (l : List Label) {n : Nat} {r : Fin 3} {e : Ev} (hn : l[n]
   · simp
 
 /-- A read reply's step determines a tag (`readTag` is `some`). -/
-theorem readTag_some {l : List Label} {cn : Cfg gNet} {R : Fin 3} {e : Ev} {s' : RState}
+theorem readTag_some {l : List Label} {cn : Cfg gNet} {R : Fin nR} {e : Ev} {s' : RState}
     {outs : List Out} (hc : ReplyCtx l cn R e s' outs) {cid rid : w32} {v : w64} {f : w8}
     (hx : Out.ext (.readReply cid rid v f) ∈ outs) :
     ∃ t, readTag (stR cn R) (shiftInts rid cid) e = some t := by
@@ -122,7 +124,7 @@ theorem readTag_some {l : List Label} {cn : Cfg gNet} {R : Fin 3} {e : Ev} {s' :
         stepWrite1Reply_some hk hwv hwa (hM R _ hm) hstep
       rcases hbr with ⟨-, -, rfl⟩ | ⟨_, _, _, _, _, _, _, _, _, rfl⟩
       · cases hx
-      · simp at hx
+      · simp [sendAll] at hx
   · cases hk : (stR cn R).wops.get? (shiftInts m.requestId m.clientId) with
     | none => obtain ⟨-, rfl⟩ := stepWrite2Reply_none hk hstep; cases hx
     | some w =>
@@ -133,7 +135,7 @@ theorem readTag_some {l : List Label} {cn : Cfg gNet} {R : Fin 3} {e : Ev} {s' :
   · exact (hM R _ hm).elim
 
 /-- All read replies of a step carry the same value. -/
-theorem readReply_same_v {l : List Label} {cn : Cfg gNet} {R : Fin 3} {e : Ev} {s' : RState}
+theorem readReply_same_v {l : List Label} {cn : Cfg gNet} {R : Fin nR} {e : Ev} {s' : RState}
     {outs : List Out} (hc : ReplyCtx l cn R e s' outs) {c1 r1 c2 r2 : w32} {v1 v2 : w64}
     {f1 f2 : w8} (hx1 : Out.ext (.readReply c1 r1 v1 f1) ∈ outs)
     (hx2 : Out.ext (.readReply c2 r2 v2 f2) ∈ outs) : v1 = v2 := by
@@ -158,7 +160,7 @@ theorem readReply_same_v {l : List Label} {cn : Cfg gNet} {R : Fin 3} {e : Ev} {
         stepWrite1Reply_some hk hwv hwa (hM R _ hm) hstep
       rcases hbr with ⟨-, -, rfl⟩ | ⟨_, _, _, _, _, _, _, _, _, rfl⟩
       · cases hx1
-      · simp at hx1
+      · simp [sendAll] at hx1
   · cases hk : (stR cn R).wops.get? (shiftInts m.requestId m.clientId) with
     | none => obtain ⟨-, rfl⟩ := stepWrite2Reply_none hk hstep; cases hx1
     | some w =>

@@ -22,6 +22,8 @@ namespace Perennial.gryff.pure.La
 
 open model kahn Perennial.gryff.pure
 
+variable [GrN]
+
 /-- A tag within the bounds. -/
 structure TB (T E : Int) (t : model.Tag) : Prop where
   ts0 : 0 ≤ sint.Z t.ts

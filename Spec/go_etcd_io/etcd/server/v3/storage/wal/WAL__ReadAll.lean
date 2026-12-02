@@ -7,7 +7,8 @@ the update at `walAuMask`, plan §11), its success post restated (`walReadAllOk`
 the raft messages it returns through `WalPbIn` (`P.hsIn`, `walEntsIn`; the main tree's
 `walSaveEnts false` dropped: `entIn` carries no size cache, so I9 does not arise). S/ =
 `server/storage/wal/` at the pin with the local fork patches. To be proved in
-`Proof/go_etcd_io/etcd/server/v3/storage/wal/WAL__ReadAll.lean`. Lean-first.
+`Proof/go_etcd_io/etcd/server/v3/storage/wal/WAL__ReadAll.lean`. Lean-first. The error arm gives `errIsTerm err`
+(2026-12-02, ledger: `errors.Is` returns on the error, for `openWALFromSnapshot`'s test).
 -/
 module
 
@@ -80,7 +81,7 @@ abbrev go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.spec (P : WalPbIn GF) (
   {{ (mdp : GoSlice) (hp : Loc) (sl : GoSlice) (err : GoInterface),
       RET (PairV (PairV (PairV #mdp #hp) #sl) #err);
       osPathS R r (DFrac.own qp) jr ∗ osCallPerm (callKey R r) qc ∗ ∃ d : WalDur, Q d ∗
-      ((⌜err ≠ GoInterface.nil⌝ ∗ walReadFailedF Mr w dir) ∨
+      ((⌜err ≠ GoInterface.nil⌝ ∗ walReadFailedF Mr w dir ∗ errIsTerm err) ∨
        (⌜err = GoInterface.nil⌝ ∗ ∃ (σ : StorContents) (esL : List Loc),
         ⌜walReadAllOk (d.H.map WalOpG.toM) d.cut s σ⌝ ∗ P.hsIn hp σ.hs ∗ sl ↦*□ esL ∗
         walEntsIn P esL σ.ents ∗ mdp ↦*□ d.metadata ∗

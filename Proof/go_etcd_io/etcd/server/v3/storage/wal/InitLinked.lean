@@ -217,7 +217,7 @@ theorem wp_initialize'_res [HasExt reflectExt]
   try wp_auto
   ihave #Hpb : (EtcdGrove.walpb.walpbInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hd11
-  icases Hpb with ⟨%eC, #HpbC, #HpbOk, #HpbT, -⟩
+  icases Hpb with ⟨%eC, #HpbC, #HpbOk, #HpbT, %xC, %heC, -⟩
   try wp_auto
   -- translated initializer of ErrSnapshotMismatch))
   try wp_auto
@@ -312,7 +312,9 @@ theorem wp_initialize'_res [HasExt reflectExt]
     isplitl []
     · iapply EtcdGrove.errorString_errOk
       iexact EBW
+    isplitl []
     · iapply EtcdGrove.errIsTerm_errorString xBW; iexact Hd2
+    · iapply EtcdGrove.errTreeTerm_errorString xBW
   ihave #VErrMetadataConflict : (EtcdGrove.wal.errVar ErrMetadataConflict : IProp GF) $$ []
   · unfold EtcdGrove.wal.errVar
     iexists _
@@ -320,7 +322,9 @@ theorem wp_initialize'_res [HasExt reflectExt]
     isplitl []
     · iapply EtcdGrove.errorString_errOk
       iexact EMC
+    isplitl []
     · iapply EtcdGrove.errIsTerm_errorString xMC; iexact Hd2
+    · iapply EtcdGrove.errTreeTerm_errorString xMC
   ihave #VErrFileNotFound : (EtcdGrove.wal.errVar ErrFileNotFound : IProp GF) $$ []
   · unfold EtcdGrove.wal.errVar
     iexists _
@@ -328,7 +332,9 @@ theorem wp_initialize'_res [HasExt reflectExt]
     isplitl []
     · iapply EtcdGrove.errorString_errOk
       iexact EFN
+    isplitl []
     · iapply EtcdGrove.errIsTerm_errorString xFN; iexact Hd2
+    · iapply EtcdGrove.errTreeTerm_errorString xFN
   ihave #VErrSnapshotMismatch : (EtcdGrove.wal.errVar ErrSnapshotMismatch : IProp GF) $$ []
   · unfold EtcdGrove.wal.errVar
     iexists _
@@ -336,7 +342,9 @@ theorem wp_initialize'_res [HasExt reflectExt]
     isplitl []
     · iapply EtcdGrove.errorString_errOk
       iexact ESM
+    isplitl []
     · iapply EtcdGrove.errIsTerm_errorString xSM; iexact Hd2
+    · iapply EtcdGrove.errTreeTerm_errorString xSM
   ihave #VErrSnapshotNotFound : (EtcdGrove.wal.errVar ErrSnapshotNotFound : IProp GF) $$ []
   · unfold EtcdGrove.wal.errVar
     iexists _
@@ -344,7 +352,9 @@ theorem wp_initialize'_res [HasExt reflectExt]
     isplitl []
     · iapply EtcdGrove.errorString_errOk
       iexact ESN
+    isplitl []
     · iapply EtcdGrove.errIsTerm_errorString xSN; iexact Hd2
+    · iapply EtcdGrove.errTreeTerm_errorString xSN
   ihave #VErrSliceOutOfRange : (EtcdGrove.wal.errVar ErrSliceOutOfRange : IProp GF) $$ []
   · unfold EtcdGrove.wal.errVar
     iexists _
@@ -352,7 +362,9 @@ theorem wp_initialize'_res [HasExt reflectExt]
     isplitl []
     · iapply EtcdGrove.errorString_errOk
       iexact ESO
+    isplitl []
     · iapply EtcdGrove.errIsTerm_errorString xSO; iexact Hd2
+    · iapply EtcdGrove.errTreeTerm_errorString xSO
   ihave #VErrDecoderNotFound : (EtcdGrove.wal.errVar ErrDecoderNotFound : IProp GF) $$ []
   · unfold EtcdGrove.wal.errVar
     iexists _
@@ -360,7 +372,9 @@ theorem wp_initialize'_res [HasExt reflectExt]
     isplitl []
     · iapply EtcdGrove.errorString_errOk
       iexact EDN
+    isplitl []
     · iapply EtcdGrove.errIsTerm_errorString xDN; iexact Hd2
+    · iapply EtcdGrove.errTreeTerm_errorString xDN
   ihave #VErrSaveBatchTooLarge : (EtcdGrove.wal.errVar ErrSaveBatchTooLarge : IProp GF) $$ []
   · unfold EtcdGrove.wal.errVar
     iexists _
@@ -368,7 +382,9 @@ theorem wp_initialize'_res [HasExt reflectExt]
     isplitl []
     · iapply EtcdGrove.errorString_errOk
       iexact EBL
+    isplitl []
     · iapply EtcdGrove.errIsTerm_errorString xBL; iexact Hd2
+    · iapply EtcdGrove.errTreeTerm_errorString xBL
   ihave #VerrSnapDropData : (EtcdGrove.wal.errVar errSnapDropData : IProp GF) $$ []
   · unfold EtcdGrove.wal.errVar
     iexists _
@@ -376,11 +392,15 @@ theorem wp_initialize'_res [HasExt reflectExt]
     isplitl []
     · iapply EtcdGrove.errorString_errOk
       iexact ESD
+    isplitl []
     · iapply EtcdGrove.errIsTerm_errorString xSD; iexact Hd2
+    · iapply EtcdGrove.errTreeTerm_errorString xSD
   ihave #VErrCRCMismatch : (EtcdGrove.wal.errVar ErrCRCMismatch : IProp GF) $$ []
   · unfold EtcdGrove.wal.errVar
     iexists _
     iframe HErrCRCMismatch HpbOk HpbT
+    rw [heC]
+    iapply EtcdGrove.errTreeTerm_errorString xC
   iframe Hown
   imodintro
   isplitr

@@ -9,7 +9,7 @@ invariant's laws (`Proto2/*`).
   its projection, and the messages in flight to `q` are, as a multiset, those sent to `q` minus
   those `q` consumed (`grun_init_acc`).
 
-The lemmas are stated over a generic `kahn.Net` where they can be (`Fin gNet.n` is `Fin 3` only up
+The lemmas are stated over a generic `kahn.Net` where they can be (`Fin gNet.n` is `Fin nR` only up
 to unfolding `gNet`, which `rw` does not see through) and instantiated at `gNet` with `exact`.
 -/
 module
@@ -24,6 +24,8 @@ set_option linter.unusedSectionVars false
 namespace Perennial.gryff.p2
 
 open model kahn pure
+
+variable [GrN]
 
 instance inv2St_inhabited : Inhabited Inv2St :=
   ⟨⟨fun _ => [], [], ∅, ∅, ∅, ∅, W64 0, [], ∅, ∅, ∅, ∅, ∅, ∅, ∅, ∅⟩⟩
@@ -151,40 +153,40 @@ theorem recvd_append_gen (N : Net) (es es' : List N.E) :
 
 /-! ## The model's instances -/
 
-theorem gStep_ok {k : Fin 3} {s s' : RState} {e : Ev} {o : List Out}
+theorem gStep_ok {k : Fin nR} {s s' : RState} {e : Ev} {o : List Out}
     (hs : stepR k s e = .ok (s', o)) : gNet.step k s e = some (s', o) := by
   show (stepR k s e).toOption = _
   rw [hs]; rfl
 
-theorem runP_snoc {k : Fin 3} {t : List Ev} {s s' : RState} {o o' : List Out} {e : Ev}
+theorem runP_snoc {k : Fin nR} {t : List Ev} {s s' : RState} {o o' : List Out} {e : Ev}
     (h : runP gNet k t = some (s, o)) (hs : stepR k s e = .ok (s', o')) :
     runP gNet k (t ++ [e]) = some (s', o ++ o') :=
   runP_snoc_gen gNet k h (gStep_ok hs)
 
-theorem runP_prefix {k : Fin 3} {t u : List Ev} {s : RState} {o : List Out}
+theorem runP_prefix {k : Fin nR} {t u : List Ev} {s : RState} {o : List Out}
     (h : runP gNet k (t ++ u) = some (s, o)) :
     ∃ s1 o1, runP gNet k t = some (s1, o1) ∧ o1 <+: o :=
   runP_prefix_gen gNet k h
 
-theorem stOf_of_runP {k : Fin 3} {t : List Ev} {s : RState} {o : List Out}
+theorem stOf_of_runP {k : Fin nR} {t : List Ev} {s : RState} {o : List Out}
     (h : runP gNet k t = some (s, o)) : stOf k t = s := by
   unfold stOf; rw [h]
 
-theorem outsP_of_runP {k : Fin 3} {t : List Ev} {s : RState} {o : List Out}
+theorem outsP_of_runP {k : Fin nR} {t : List Ev} {s : RState} {o : List Out}
     (h : runP gNet k t = some (s, o)) : outsP k t = o := by
   unfold outsP; rw [h]; rfl
 
-theorem sentTo_append (q : Fin 3) (o o' : List Out) :
+theorem sentTo_append (q : Fin nR) (o o' : List Out) :
     sentToR q (o ++ o') = sentToR q o ++ sentToR q o' :=
   sentTo_append_gen gNet q o o'
 
-theorem sentTo_prefix (q : Fin 3) {o o' : List Out} (h : o <+: o') :
+theorem sentTo_prefix (q : Fin nR) {o o' : List Out} (h : o <+: o') :
     sentToR q o <+: sentToR q o' := by
   obtain ⟨r, rfl⟩ := h
   rw [sentTo_append]; exact List.prefix_append _ _
 
 /-- One step of a replica whose trace runs: its state, outputs and streams after it. -/
-theorem step_snoc {k : Fin 3} {t : List Ev} {s s' : RState} {o outs : List Out} {e : Ev}
+theorem step_snoc {k : Fin nR} {t : List Ev} {s s' : RState} {o outs : List Out} {e : Ev}
     (h : runP gNet k t = some (s, o)) (hs : stepR k (stOf k t) e = .ok (s', outs)) :
     runP gNet k (t ++ [e]) = some (s', o ++ outs) ∧ stOf k (t ++ [e]) = s' ∧
       outsP k (t ++ [e]) = outsP k t ++ outs ∧
@@ -196,26 +198,26 @@ theorem step_snoc {k : Fin 3} {t : List Ev} {s s' : RState} {o outs : List Out} 
   · intro q; unfold streamOf; rw [outsP_of_runP h', outsP_of_runP h, sentTo_append]
 
 /-- A prefix of a running trace runs, and its streams are prefixes. -/
-theorem streamOf_prefix {k : Fin 3} {t t' : List Ev} {s : RState} {o : List Out}
-    (h : runP gNet k t' = some (s, o)) (hp : t <+: t') (q : Fin 3) :
+theorem streamOf_prefix {k : Fin nR} {t t' : List Ev} {s : RState} {o : List Out}
+    (h : runP gNet k t' = some (s, o)) (hp : t <+: t') (q : Fin nR) :
     streamOf k q t <+: streamOf k q t' := by
   obtain ⟨u, rfl⟩ := hp
   obtain ⟨s1, o1, h1, ho⟩ := runP_prefix h
   unfold streamOf; rw [outsP_of_runP h1, outsP_of_runP h]
   exact sentTo_prefix q ho
 
-theorem runP_prefix' {k : Fin 3} {t t' : List Ev} {s : RState} {o : List Out}
+theorem runP_prefix' {k : Fin nR} {t t' : List Ev} {s : RState} {o : List Out}
     (h : runP gNet k t' = some (s, o)) (hp : t <+: t') :
     ∃ s1 o1, runP gNet k t = some (s1, o1) := by
   obtain ⟨u, rfl⟩ := hp
   obtain ⟨s1, o1, h1, -⟩ := runP_prefix h
   exact ⟨s1, o1, h1⟩
 
-theorem proj_append (l l' : List Label) (r : Fin 3) :
+theorem proj_append (l l' : List Label) (r : Fin nR) :
     projR (l ++ l') r = projR l r ++ projR l' r :=
   (proj_append_gen gNet l l' r).symm
 
-theorem proj_snoc (l : List Label) (k r : Fin 3) (e : Ev) :
+theorem proj_snoc (l : List Label) (k r : Fin nR) (e : Ev) :
     projR (l ++ [(k, e)]) r = projR l r ++ (if r = k then [e] else []) := by
   rw [proj_append]
   congr 1
@@ -327,11 +329,11 @@ theorem grun_acc {N : Net} {c c' : Cfg N} {l : List (Fin N.n × N.E)} (h : GRun 
 /-- From the initial configuration: each replica's state and outputs after its projection, and
 the in-flight messages to `q`: sent to `q` minus consumed by `q`. -/
 theorem grun_init_acc {c : Cfg gNet} {l : List Label} (h : GRun (Cfg.init gNet) l c) :
-    (∀ k : Fin 3, runP gNet k (projR l k) = some (c.st k, outsP k (projR l k))) ∧
-      ∀ (q : Fin 3) m, (c.inflight q).count m + (recvd gNet (projR l q)).count m =
+    (∀ k : Fin nR, runP gNet k (projR l k) = some (c.st k, outsP k (projR l k))) ∧
+      ∀ (q : Fin nR) m, (c.inflight q).count m + (recvd gNet (projR l q)).count m =
         sumN gNet (fun k => (streamOf k q (projR l k)).count m) := by
   obtain ⟨O, hO, hc⟩ := grun_acc h
-  have hr : ∀ k : Fin 3, runP gNet k (projR l k) = some (c.st k, O k) := fun k => hO k
+  have hr : ∀ k : Fin nR, runP gNet k (projR l k) = some (c.st k, O k) := fun k => hO k
   refine ⟨fun k => by rw [hr k, outsP_of_runP (hr k)]; exact rfl, fun q m => ?_⟩
   rw [hc q m]
   have : ((Cfg.init gNet).inflight q).count m = 0 := rfl
@@ -343,7 +345,7 @@ theorem grun_init_acc {c : Cfg gNet} {l : List Label} (h : GRun (Cfg.init gNet) 
 /-- A message counted more often among the sends to `q` than among `q`'s receipts is in
 flight. -/
 theorem inflight_of_count {c : Cfg gNet} {l : List Label} (h : GRun (Cfg.init gNet) l c)
-    {q : Fin 3} {m : Msg}
+    {q : Fin nR} {m : Msg}
     (hlt : (recvd gNet (projR l q)).count m <
       sumN gNet (fun k => (streamOf k q (projR l k)).count m)) :
     m ∈ c.inflight q := by

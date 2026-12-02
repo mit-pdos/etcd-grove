@@ -18,6 +18,8 @@ namespace Perennial.gryff.netN
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net proto
 
+variable [model.GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section
@@ -26,11 +28,11 @@ variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem 
 
 
 /-- The lower peers (dialed). -/
-def below (k : Fin 3) : Fin 3 → Bool := fun j => decide (j < k)
+def below (k : Fin model.nR) : Fin model.nR → Bool := fun j => decide (j < k)
 /-- The own slot (never written). -/
-def atk (k : Fin 3) : Fin 3 → Bool := fun j => decide (j = k)
+def atk (k : Fin model.nR) : Fin model.nR → Bool := fun j => decide (j = k)
 
-theorem slot_dist (γ : GryffNames GF) (k : Fin 3) (S : PeerSlices) (j : Fin 3) (b : Bool) :
+theorem slot_dist (γ : GryffNames GF) (k : Fin model.nR) (S : PeerSlices) (j : Fin model.nR) (b : Bool) :
     slotOwn γ k S j b ⊢ (if below k j then slotOwn γ k S j b else True) ∗
       (if above k j then slotOwn γ k S j b else True) ∗
       (if atk k j then slotOwn γ k S j b else True) := by
@@ -58,105 +60,91 @@ theorem slot_dist (γ : GryffNames GF) (k : Fin 3) (S : PeerSlices) (j : Fin 3) 
     isplitr; itrivial
     iframe H
 
+/-- A big separating conjunction over a list of length `nR`, indexed by the replica ids. -/
+theorem bigSepL_len_finRange {A : Type} (l : List A) (hl : l.length = model.nR)
+    (Φ : Nat → A → IProp GF) (Ψ : Fin model.nR → IProp GF)
+    (h : ∀ (j : Fin model.nR) x, l[j.val]? = some x → Φ j.val x ⊣⊢ Ψ j) :
+    ([∗list] i ↦ x ∈ l, Φ i x) ⊣⊢ [∗list] j ∈ List.finRange model.nR, Ψ j :=
+  bigSepL_congr_len l _ Φ (fun _ j => Ψ j) (by simp [hl]) (fun i x j hx hj => by
+    have e := finRange_getElem?_val hj; subst e; exact h j x hx)
+
 /-- The four slices as three slots (`ConnectToPeers`' start). -/
-theorem slices_split (γ : GryffNames GF) (k : Fin 3) (S : PeerSlices) :
-    S.pS ↦* List.replicate 3 interface.nil ∗ S.rS ↦* List.replicate 3 null ∗
-      S.wS ↦* List.replicate 3 null ∗ S.aS ↦* List.replicate 3 false ⊢
-    ⌜sliceShape S.pS 3 ∧ sliceShape S.rS 3 ∧ sliceShape S.wS 3 ∧ sliceShape S.aS 3⌝ ∗
+theorem slices_split (γ : GryffNames GF) (k : Fin model.nR) (S : PeerSlices) :
+    S.pS ↦* List.replicate model.nR interface.nil ∗ S.rS ↦* List.replicate model.nR null ∗
+      S.wS ↦* List.replicate model.nR null ∗ S.aS ↦* List.replicate model.nR false ⊢
+    ⌜sliceShape S.pS model.nR ∧ sliceShape S.rS model.nR ∧ sliceShape S.wS model.nR ∧
+      sliceShape S.aS model.nR⌝ ∗
     slots γ k S (below k) (fun _ => false) ∗ slots γ k S (above k) (fun _ => false) ∗
       slots γ k S (atk k) (fun _ => false) := by
+  have hne : ∀ {A : Type} (x : A), List.replicate model.nR x ≠ [] := fun x => by
+    have := model.nR_pos; simp; omega
+  have hrep : ∀ {A : Type} (x : A) (Φ : Nat → A → IProp GF),
+      ([∗list] i ↦ v ∈ List.replicate model.nR x, Φ i v) ⊣⊢
+        [∗list] j ∈ List.finRange model.nR, Φ j.val x := fun x Φ =>
+    bigSepL_len_finRange _ (by simp) Φ (fun j => Φ j.val x) (fun j v hv => by
+      rw [List.getElem?_replicate] at hv; split at hv
+      · cases hv; exact .rfl
+      · cases hv)
   iintro ⟨Hp, Hr, Hw, Ha⟩
-  icases ownSlice_elems _ _ (by simp) $$ Hp with ⟨%hp, Hp⟩
-  icases ownSlice_elems _ _ (by simp) $$ Hr with ⟨%hr, Hr⟩
-  icases ownSlice_elems _ _ (by simp) $$ Hw with ⟨%hw, Hw⟩
-  icases ownSlice_elems _ _ (by simp) $$ Ha with ⟨%ha, Ha⟩
+  icases ownSlice_elems _ _ (hne _) $$ Hp with ⟨%hp, Hp⟩
+  icases ownSlice_elems _ _ (hne _) $$ Hr with ⟨%hr, Hr⟩
+  icases ownSlice_elems _ _ (hne _) $$ Hw with ⟨%hw, Hw⟩
+  icases ownSlice_elems _ _ (hne _) $$ Ha with ⟨%ha, Ha⟩
   simp only [List.length_replicate] at hp hr hw ha
   isplitr
   · ipureintro; exact ⟨hp, hr, hw, ha⟩
-  simp only [List.replicate, BigSepL.bigSepL_cons, BigSepL.bigSepL_nil]
-  icases Hp with ⟨Hp0, Hp1, Hp2, -⟩
-  icases Hr with ⟨Hr0, Hr1, Hr2, -⟩
-  icases Hw with ⟨Hw0, Hw1, Hw2, -⟩
-  icases Ha with ⟨Ha0, Ha1, Ha2, -⟩
-  ihave H0 : slotOwn γ k S 0 false $$ [Hp0 Hr0 Hw0 Ha0]
-  · iunfold slotOwn; iexists _, _, _, _; iunfold cellsAt
+  ihave Hp := (hrep _ _).1 $$ Hp
+  ihave Hr := (hrep _ _).1 $$ Hr
+  ihave Hw := (hrep _ _).1 $$ Hw
+  ihave Ha := (hrep _ _).1 $$ Ha
+  ihave H := BigSepL.bigSepL_sep_eqv.2 $$ [$Hw $Ha]
+  ihave H := BigSepL.bigSepL_sep_eqv.2 $$ [$Hr $H]
+  ihave H := BigSepL.bigSepL_sep_eqv.2 $$ [$Hp $H]
+  ihave H := BigSepL.bigSepL_mono (Ψ := fun _ j => iprop(
+      (if below k j then slotOwn γ k S j false else True) ∗
+      (if above k j then slotOwn γ k S j false else True) ∗
+      (if atk k j then slotOwn γ k S j false else True))) (fun {_ j} _ => by
+    refine .trans ?_ (slot_dist γ k S j false)
+    iintro ⟨P, R, W, A⟩
+    iunfold slotOwn; iexists _, _, _, _; iunfold cellsAt
     simp only [Bool.false_eq_true, ↓reduceIte]
-    rw [show ((((0 : Fin 3) : Nat)) : Int) = ((0 : Nat) : Int) from rfl]
     iframe
-    ipureintro; rfl
-  ihave H1 : slotOwn γ k S 1 false $$ [Hp1 Hr1 Hw1 Ha1]
-  · iunfold slotOwn; iexists _, _, _, _; iunfold cellsAt
-    simp only [Bool.false_eq_true, ↓reduceIte]
-    rw [show ((((1 : Fin 3) : Nat)) : Int) = ((0 + 1 : Nat) : Int) from rfl]
-    iframe
-    ipureintro; rfl
-  ihave H2 : slotOwn γ k S 2 false $$ [Hp2 Hr2 Hw2 Ha2]
-  · iunfold slotOwn; iexists _, _, _, _; iunfold cellsAt
-    simp only [Bool.false_eq_true, ↓reduceIte]
-    rw [show ((((2 : Fin 3) : Nat)) : Int) = ((0 + 1 + 1 : Nat) : Int) from rfl]
-    iframe
-    ipureintro; rfl
-  icases slot_dist γ k S 0 false $$ H0 with ⟨A0, B0, C0⟩
-  icases slot_dist γ k S 1 false $$ H1 with ⟨A1, B1, C1⟩
-  icases slot_dist γ k S 2 false $$ H2 with ⟨A2, B2, C2⟩
+    ipureintro; rfl) $$ H
+  icases BigSepL.bigSepL_sep_eqv.1 $$ H with ⟨HA, H⟩
+  icases BigSepL.bigSepL_sep_eqv.1 $$ H with ⟨HB, HC⟩
   unfold slots
   iframe
 
-/-- A predicate at each of the three ids. -/
-def tri (P : Fin 3 → IProp GF) : IProp GF := iprop(P 0 ∗ P 1 ∗ P 2)
+/-- A predicate at each replica id. -/
+def tri (P : Fin model.nR → IProp GF) : IProp GF := iprop([∗list] j ∈ List.finRange model.nR, P j)
 
-theorem tri_acc (P P' : Fin 3 → IProp GF) (q : Fin 3) (h : ∀ j, j ≠ q → P j = P' j) :
+theorem tri_acc (P P' : Fin model.nR → IProp GF) (q : Fin model.nR) (h : ∀ j, j ≠ q → P j = P' j) :
     tri P ⊢ P q ∗ (P' q -∗ tri P') := by
-  unfold tri
-  iintro ⟨H0, H1, H2⟩
-  obtain ⟨q, hq3⟩ := q
-  rcases q with _ | _ | _ | q
-  · rw [show (⟨_, hq3⟩ : Fin 3) = 0 from Fin.ext rfl]
-    rw [h 1 (by intro e; have := congrArg Fin.val e; simp at this),
-      h 2 (by intro e; have := congrArg Fin.val e; simp at this)]
-    iframe H0; iintro H; iframe
-  · rw [show (⟨_, hq3⟩ : Fin 3) = 1 from Fin.ext rfl]
-    rw [h 0 (by intro e; have := congrArg Fin.val e; simp at this),
-      h 2 (by intro e; have := congrArg Fin.val e; simp at this)]
-    iframe H1; iintro H; iframe
-  · rw [show (⟨_, hq3⟩ : Fin 3) = 2 from Fin.ext rfl]
-    rw [h 0 (by intro e; have := congrArg Fin.val e; simp at this),
-      h 1 (by intro e; have := congrArg Fin.val e; simp at this)]
-    iframe H2; iintro H; iframe
-  · omega
+  unfold tri; exact finRange_acc P P' q h
 
-theorem tri_sep (P Q : Fin 3 → IProp GF) : tri (fun j => iprop(P j ∗ Q j)) ⊣⊢ tri P ∗ tri Q := by
-  unfold tri
-  show iprop((P 0 ∗ Q 0) ∗ (P 1 ∗ Q 1) ∗ (P 2 ∗ Q 2)) ⊣⊢ _
-  constructor
-  · iintro ⟨⟨A0, B0⟩, ⟨A1, B1⟩, ⟨A2, B2⟩⟩; iframe
-  · iintro ⟨⟨A0, A1, A2⟩, ⟨B0, B1, B2⟩⟩; iframe
+theorem tri_sep (P Q : Fin model.nR → IProp GF) :
+    tri (fun j => iprop(P j ∗ Q j)) ⊣⊢ tri P ∗ tri Q := by
+  unfold tri; exact BigSepL.bigSepL_sep_eqv
+
+theorem bigSepL_filter_ite {A : Type} (l : List A) (p : A → Bool) (Φ : A → IProp GF) :
+    ([∗list] x ∈ l.filter p, Φ x) ⊣⊢ [∗list] x ∈ l, if p x then Φ x else iprop(True) := by
+  induction l with
+  | nil => exact .rfl
+  | cons a l ih =>
+    refine .trans ?_ BigSepL.bigSepL_cons.symm
+    cases hp : p a
+    · simp only [List.filter_cons, hp, Bool.false_eq_true, ↓reduceIte]
+      exact ih.trans true_sep.symm
+    · simp only [List.filter_cons, hp, ↓reduceIte]
+      exact BigSepL.bigSepL_cons.trans (sep_congr .rfl ih)
 
 /-- The peers of `k` as the ids other than `k`. -/
-theorem peers_tri (k : Fin 3) (Φ : Fin 3 → IProp GF) :
+theorem peers_tri (k : Fin model.nR) (Φ : Fin model.nR → IProp GF) :
     ([∗list] q ∈ replica2.peers k, Φ q) ⊣⊢ tri (fun j => if j = k then iprop(True) else Φ j) := by
   unfold tri replica2.peers
-  obtain ⟨k, hk⟩ := k
-  rcases k with _ | _ | _ | k
-  · rw [show (⟨_, hk⟩ : Fin 3) = 0 from Fin.ext rfl]
-    rw [show (List.finRange 3).filter (fun x => decide (x ≠ (0 : Fin 3))) = [1, 2] from by decide]
-    simp (config := {decide := true}) only [↓reduceIte, BigSepL.bigSepL_cons, BigSepL.bigSepL_nil]
-    constructor
-    · iintro ⟨H1, H2, -⟩; iframe
-    · iintro ⟨-, H1, H2⟩; iframe; iapply BigSepL.bigSepL_nil.2; iempintro
-  · rw [show (⟨_, hk⟩ : Fin 3) = 1 from Fin.ext rfl]
-    rw [show (List.finRange 3).filter (fun x => decide (x ≠ (1 : Fin 3))) = [0, 2] from by decide]
-    simp (config := {decide := true}) only [↓reduceIte, BigSepL.bigSepL_cons, BigSepL.bigSepL_nil]
-    constructor
-    · iintro ⟨H0, H2, -⟩; iframe
-    · iintro ⟨H0, -, H2⟩; iframe; iapply BigSepL.bigSepL_nil.2; iempintro
-  · rw [show (⟨_, hk⟩ : Fin 3) = 2 from Fin.ext rfl]
-    rw [show (List.finRange 3).filter (fun x => decide (x ≠ (2 : Fin 3))) = [0, 1] from by decide]
-    simp (config := {decide := true}) only [↓reduceIte, BigSepL.bigSepL_cons, BigSepL.bigSepL_nil]
-    constructor
-    · iintro ⟨H0, H1, -⟩; iframe
-    · iintro ⟨H0, H1, -⟩; iframe; iapply BigSepL.bigSepL_nil.2; iempintro
-  · omega
+  refine (bigSepL_filter_ite _ _ Φ).trans (BiEntails.of_eq (BigSepL.bigSepL_eq_of_forall_eq ?_))
+  intro _ j
+  by_cases h : j = k <;> simp [h]
 
 theorem ite_sep (c : Prop) [Decidable c] (A B : IProp GF) :
     (if c then iprop(True) else iprop(A ∗ B)) ⊢
@@ -165,25 +153,19 @@ theorem ite_sep (c : Prop) [Decidable c] (A B : IProp GF) :
   · simp only [h, ↓reduceIte]; iintro -; isplitl <;> itrivial
   · simp only [h, ↓reduceIte]; iintro H; iexact H
 
-theorem tri_merge (k : Fin 3) (A B : Fin 3 → IProp GF) :
+theorem tri_merge (k : Fin model.nR) (A B : Fin model.nR → IProp GF) :
     tri (fun j => if j = k then iprop(True) else A j) ∗
       tri (fun j => if j = k then iprop(True) else B j) ⊢
     tri (fun j => if j = k then iprop(True) else iprop(A j ∗ B j)) := by
+  refine (tri_sep _ _).2.trans ?_
   unfold tri
-  iintro ⟨⟨A0, A1, A2⟩, ⟨B0, B1, B2⟩⟩
-  isplitl [A0 B0]
-  · by_cases h : (0 : Fin 3) = k
-    · simp only [h, ↓reduceIte]; itrivial
-    · simp only [h, ↓reduceIte] at *; iframe
-  isplitl [A1 B1]
-  · by_cases h : (1 : Fin 3) = k
-    · simp only [h, ↓reduceIte]; itrivial
-    · simp only [h, ↓reduceIte] at *; iframe
-  · by_cases h : (2 : Fin 3) = k
-    · simp only [h, ↓reduceIte]; itrivial
-    · simp only [h, ↓reduceIte] at *; iframe
+  apply BigSepL.bigSepL_mono
+  intro _ j _
+  by_cases h : j = k
+  · simp only [h, ↓reduceIte]; iintro -; itrivial
+  · simp only [h, ↓reduceIte]; exact .rfl
 
-theorem slot_gather (γ : GryffNames GF) (k : Fin 3) (S : PeerSlices) (j : Fin 3) :
+theorem slot_gather (γ : GryffNames GF) (k : Fin model.nR) (S : PeerSlices) (j : Fin model.nR) :
     (if below k j then slotOwn γ k S j true else True) ∗
       (if above k j then slotOwn γ k S j true else True) ∗
       (if atk k j then slotOwn γ k S j false else True) ⊢
@@ -228,60 +210,93 @@ theorem slot_gather (γ : GryffNames GF) (k : Fin 3) (S : PeerSlices) (j : Fin 3
     rw [decide_eq_true h3]
     iframe
 
+theorem getD_map' {A B : Type} (f : A → B) (l : List A) (i : Nat) (d : A) :
+    (l.map f).getD i (f d) = f (l.getD i d) := by
+  simp only [List.getD_eq_getElem?_getD, List.getElem?_map]
+  cases l[i]? <;> rfl
+
 /-- The three slots back as the four slices (`ConnectToPeers`' end), with the peers' readers
 and writers, and `Alive` with the peers' entries true and the own entry false (N1-3). -/
-theorem slices_join (γ : GryffNames GF) (k : Fin 3) (S : PeerSlices)
-    (hS : sliceShape S.pS 3 ∧ sliceShape S.rS 3 ∧ sliceShape S.wS 3 ∧ sliceShape S.aS 3) :
+theorem slices_join (γ : GryffNames GF) (k : Fin model.nR) (S : PeerSlices)
+    (hS : sliceShape S.pS model.nR ∧ sliceShape S.rS model.nR ∧ sliceShape S.wS model.nR ∧
+      sliceShape S.aS model.nR) :
     slots γ k S (below k) (fun _ => true) ∗ slots γ k S (above k) (fun _ => true) ∗
       slots γ k S (atk k) (fun _ => false) ⊢
     ∃ (cvs : List GoInterface) (rds ws : List Loc),
-      ⌜rds.length = 3 ∧ ws.length = 3⌝ ∗
+      ⌜rds.length = model.nR ∧ ws.length = model.nR⌝ ∗
       S.pS ↦* cvs ∗ S.rS ↦* rds ∗ S.wS ↦* ws ∗ S.aS ↦* replica2.aliveList k ∗
       tri (fun j => if j = k then iprop(True) else peerReaderB γ j k (rds.getD j.val null) []) ∗
       tri (fun j => if j = k then iprop(True) else peerWriterB γ k j (ws.getD j.val null) []) := by
   obtain ⟨hp, hr, hw, ha⟩ := hS
   unfold slots
-  iintro ⟨⟨A0, A1, A2⟩, ⟨B0, B1, B2⟩, ⟨C0, C1, C2⟩⟩
-  icases slot_gather γ k S 0 $$ [$A0 $B0 $C0] with ⟨%cv0, %rd0, %w0, Hc0, H0⟩
-  icases slot_gather γ k S 1 $$ [$A1 $B1 $C1] with ⟨%cv1, %rd1, %w1, Hc1, H1⟩
-  icases slot_gather γ k S 2 $$ [$A2 $B2 $C2] with ⟨%cv2, %rd2, %w2, Hc2, H2⟩
-  iunfold cellsAt at Hc0 Hc1 Hc2
-  icases Hc0 with ⟨P0, R0, W0, L0⟩
-  icases Hc1 with ⟨P1, R1, W1, L1⟩
-  icases Hc2 with ⟨P2, R2, W2, L2⟩
-  iexists [cv0, cv1, cv2], [rd0, rd1, rd2], [w0, w1, w2]
+  iintro ⟨HA, HB, HC⟩
+  ihave H := BigSepL.bigSepL_sep_eqv.2 $$ [$HB $HC]
+  ihave H := BigSepL.bigSepL_sep_eqv.2 $$ [$HA $H]
+  let d : GoInterface × Loc × Loc := (interface.nil, null, null)
+  ihave H := BigSepL.bigSepL_mono (Ψ := fun _ j => iprop(∃ t : GoInterface × Loc × Loc,
+      cellsAt S j.val t.1 t.2.1 t.2.2 (decide (j ≠ k)) ∗
+      (if j = k then True else peerReaderB γ j k t.2.1 [] ∗ peerWriterB γ k j t.2.2 [])))
+    (fun {_ j} _ => by
+      refine (slot_gather γ k S j).trans ?_
+      iintro ⟨%cv, %rd, %w, Hc, H⟩
+      iexists (cv, rd, w)
+      iframe) $$ H
+  icases bigSepL_exists_getD _ d _ $$ H with ⟨%ts, %hts, H⟩
+  simp only [List.length_finRange] at hts
+  ihave H := BigSepL.bigSepL_mono (Ψ := fun i j => iprop(
+      sliceIndexRef GoInterface (j.val : Int) S.pS ↦ (ts.getD i d).1 ∗
+      sliceIndexRef Loc (j.val : Int) S.rS ↦ (ts.getD i d).2.1 ∗
+      sliceIndexRef Loc (j.val : Int) S.wS ↦ (ts.getD i d).2.2 ∗
+      sliceIndexRef Bool (j.val : Int) S.aS ↦ decide (j ≠ k) ∗
+      (if j = k then True else peerReaderB γ j k ((ts.map (·.2.1)).getD j.val null) []) ∗
+      (if j = k then True else peerWriterB γ k j ((ts.map (·.2.2)).getD j.val null) [])))
+    (fun {i j} hij => by
+      have e := finRange_getElem?_val hij; subst e
+      have e1 : (ts.map (·.2.1)).getD j.val null = (ts.getD j.val d).2.1 := getD_map' (·.2.1) ts j.val d
+      have e2 : (ts.map (·.2.2)).getD j.val null = (ts.getD j.val d).2.2 := getD_map' (·.2.2) ts j.val d
+      simp only [e1, e2]
+      iintro ⟨Hc, H⟩
+      iunfold cellsAt at Hc
+      icases Hc with ⟨P, R, W, A⟩
+      iframe P R W A
+      by_cases h : j = k
+      · simp only [h, ↓reduceIte]; isplitl <;> itrivial
+      · simp only [h, ↓reduceIte]; iexact H) $$ H
+  icases BigSepL.bigSepL_sep_eqv.1 $$ H with ⟨Hp, H⟩
+  icases BigSepL.bigSepL_sep_eqv.1 $$ H with ⟨Hr, H⟩
+  icases BigSepL.bigSepL_sep_eqv.1 $$ H with ⟨Hw, H⟩
+  icases BigSepL.bigSepL_sep_eqv.1 $$ H with ⟨Ha, H⟩
+  icases BigSepL.bigSepL_sep_eqv.1 $$ H with ⟨Hrd, Hwr⟩
+  iexists ts.map (·.1), ts.map (·.2.1), ts.map (·.2.2)
   isplitr
-  · ipureintro; exact ⟨rfl, rfl⟩
-  isplitl [P0 P1 P2]
-  · iapply ownSlice_of_elems _ _ hp
-    iapply BigSepL.bigSepL_cons.2; iframe
-    iapply BigSepL.bigSepL_cons.2; iframe
-    iapply BigSepL.bigSepL_cons.2; iframe
-    iapply BigSepL.bigSepL_nil.2; iempintro
-  isplitl [R0 R1 R2]
-  · iapply ownSlice_of_elems _ _ hr
-    iapply BigSepL.bigSepL_cons.2; iframe
-    iapply BigSepL.bigSepL_cons.2; iframe
-    iapply BigSepL.bigSepL_cons.2; iframe
-    iapply BigSepL.bigSepL_nil.2; iempintro
-  isplitl [W0 W1 W2]
-  · iapply ownSlice_of_elems _ _ hw
-    iapply BigSepL.bigSepL_cons.2; iframe
-    iapply BigSepL.bigSepL_cons.2; iframe
-    iapply BigSepL.bigSepL_cons.2; iframe
-    iapply BigSepL.bigSepL_nil.2; iempintro
-  isplitl [L0 L1 L2]
-  · unfold replica2.aliveList
-    iapply ownSlice_of_elems _ _ ha
-    iapply BigSepL.bigSepL_cons.2; iframe
-    iapply BigSepL.bigSepL_cons.2; iframe
-    iapply BigSepL.bigSepL_cons.2; iframe
-    iapply BigSepL.bigSepL_nil.2; iempintro
-  simp only [tri, Fin.isValue, Fin.val_zero, Fin.val_one, Fin.val_two, List.getD_cons_zero,
-    List.getD_cons_succ]
-  icases ite_sep _ _ _ $$ H0 with ⟨Ra, Wa⟩
-  icases ite_sep _ _ _ $$ H1 with ⟨Rb, Wb⟩
-  icases ite_sep _ _ _ $$ H2 with ⟨Rc, Wc⟩
+  · ipureintro; simp [hts]
+  have hcv : ∀ {A : Type} (f : GoInterface × Loc × Loc → A) (Φ : Nat → A → IProp GF),
+      ([∗list] i ↦ v ∈ ts.map f, Φ i v) ⊣⊢ [∗list] i ↦ j ∈ List.finRange model.nR, Φ j.val (f (ts.getD i d)) :=
+    fun f Φ => bigSepL_congr_len _ _ _ _ (by simp [hts]) (fun i v j hv hj => by
+      have e := finRange_getElem?_val hj; subst e
+      rw [List.getElem?_map] at hv
+      obtain ⟨t, ht, rfl⟩ := Option.map_eq_some_iff.1 hv
+      rw [List.getD_eq_getElem?_getD, ht]; exact .rfl)
+  isplitl [Hp]
+  · iapply ownSlice_of_elems _ _ (by simpa [hts] using hp)
+    iapply (hcv (·.1) (fun i v => iprop(sliceIndexRef GoInterface (i : Int) S.pS ↦ v))).2
+    iexact Hp
+  isplitl [Hr]
+  · iapply ownSlice_of_elems _ _ (by simpa [hts] using hr)
+    iapply (hcv (·.2.1) (fun i v => iprop(sliceIndexRef Loc (i : Int) S.rS ↦ v))).2
+    iexact Hr
+  isplitl [Hw]
+  · iapply ownSlice_of_elems _ _ (by simpa [hts] using hw)
+    iapply (hcv (·.2.2) (fun i v => iprop(sliceIndexRef Loc (i : Int) S.wS ↦ v))).2
+    iexact Hw
+  isplitl [Ha]
+  · iapply ownSlice_of_elems _ _ (by simpa [replica2.aliveList_length] using ha)
+    unfold replica2.aliveList
+    rw [BigSepL.bigSepL_map]
+    iapply (BigSepL.bigSepL_mono (Φ := fun i j => iprop(sliceIndexRef Bool (j.val : Int) S.aS ↦ decide (j ≠ k)))
+      (fun {i j} hij => by have e := finRange_getElem?_val hij; subst e; exact .rfl))
+    iexact Ha
+  unfold tri
   iframe
 
 end

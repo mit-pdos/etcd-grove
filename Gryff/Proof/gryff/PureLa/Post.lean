@@ -17,6 +17,8 @@ namespace Perennial.gryff.pure.La
 
 open model kahn Perennial.gryff.pure
 
+variable [GrN]
+
 /-- What a step keeps: new bounds `T' ∈ [T, T + ΔPot]`, `E + dEx`. -/
 def Post (T E : Int) (e : Ev) (s s' : RState) (o : List Out) : Prop :=
   ∃ T', T ≤ T' ∧ T' - T ≤ Pot s' - Pot s ∧ SB T' (E + (dEx e o : Int)) s' ∧
@@ -44,11 +46,11 @@ theorem post_of' {T E : Int} {e : Ev} {s s' : RState} {o : List Out} (hd : dEx e
   obtain ⟨T', h1, h2, h3, h4, h5, h6⟩ := h
   exact post_of hd ⟨T', h1, h2, h3, h4, h5, h6 ▸ hn⟩
 
-theorem fw_wops {r : Fin 3} {s s' : RState} {e : Ev} {o : List Out}
+theorem fw_wops {r : Fin nR} {s s' : RState} {e : Ev} {o : List Out}
     (h : stepR r s e = .ok (s', o)) (he : Ev.wspecial e = false) : s'.wops = s.wops :=
   (step_fw_other h he).1.1
 
-theorem step_post {r : Fin 3} {s s' : RState} {e : Ev} {o : List Out} {T E : Int}
+theorem step_post {r : Fin nR} {s s' : RState} {e : Ev} {o : List Out} {T E : Int}
     (hs : SB T E s) (hm : ∀ m, e.recv = some m → MB T E m) (hsrt : Srt s.wops)
     (hn : s.nReqs ≤ 1048576) (hT : 0 ≤ T) (hT72 : T ≤ 3145728) (hE : 0 ≤ E) (hE2 : E < 2 ^ 31 - 2)
     (h : stepR r s e = .ok (s', o)) : Post T E e s s' o := by

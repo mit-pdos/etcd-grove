@@ -64,7 +64,7 @@ abbrev go_etcd_io.etcd.client.pkg.v3.fileutil.ZeroToEnd.specAu : Prop :=
             m'.lo ≤ min m.lo o.toNat⌝ ∗
             osMeta d.ino (DFrac.own (1 : Qp).half) m' ∗
             osZerosA d.ino o.toNat (m.size - o.toNat) (DFrac.own (1 : Qp).half)) ∨
-       (⌜err ≠ interface.nil⌝ ∗ ∃ (o' : w64) (m' : OsMeta) (ys : List ByteG),
+       (⌜err ≠ interface.nil⌝ ∗ osErrKnown err ∗ ∃ (o' : w64) (m' : OsMeta) (ys : List ByteG),
           ⌜o.toNat ≤ m'.size ∧ m'.maps = m.maps ∧ ys.length = m'.size - o.toNat ∧
             (ys.map Prod.fst = xs.map Prod.fst ∨ ∀ y ∈ ys, y.1 = 0)⌝ ∗
           os.ownOff f o' ∗ osMeta d.ino (DFrac.own (1 : Qp).half) m' ∗

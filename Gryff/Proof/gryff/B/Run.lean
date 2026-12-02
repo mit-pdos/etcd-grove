@@ -20,6 +20,8 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net proto
 open model replica2
 open github_com.goose_lang.primitive (ProphId)
 
+variable [GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section
@@ -27,7 +29,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalCon
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem : go.Semantics]
 variable [gA : examples.gryffnet.Assumptions] [fa : src.fastrpc.Assumptions] [wire.BufioSpecs GF]
 
-theorem SetForceWrite_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r : Loc) :
+theorem SetForceWrite_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin nR) (r : Loc) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ isReplica γ ρ k r }}
       (App (repMB r go!"SetForceWrite") (Val #()))
     {{ RET #(); True }} := by
@@ -81,7 +83,7 @@ local macro "run_rest" : tactic => `(tactic| (
 
 /-- `run()`, with the handlers' and the generic replica's specs as hypotheses (their units');
 `CR`, `LO` are unit N's `connectRes`, `listenerOwn` (`Replica2/Specs.lean`). -/
-theorem run_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR : Loc)
+theorem run_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin nR) (r gR : Loc)
     (CR LO : IProp GF)
     (hCTP : {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.genericsmr ∗ isReplica γ ρ k r ∗
         r.[src.gryff.Replica, go!"Replica"] ↦□ gR ∗ CR }}

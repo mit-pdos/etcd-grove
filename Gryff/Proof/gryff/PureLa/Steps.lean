@@ -16,6 +16,8 @@ namespace Perennial.gryff.pure.La
 
 open model kahn Perennial.gryff.pure
 
+variable [GrN]
+
 theorem TB_of_inst {T E : Int} {s : RState} (hs : SB T E s) {q i : w32} {c : Copy}
     (hc : s.inst q i = some c) : TB T E c.base.t := (hs.inst q i c hc).1
 

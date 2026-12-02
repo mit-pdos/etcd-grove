@@ -160,7 +160,7 @@ theorem wp_Replica_bad [net.rpc.Assumptions] [net.http.Assumptions] :
 
 /-! ## The entry points on the deployment the proof is about -/
 
-variable [GryffCfg]
+variable [Perennial.gryff.model.GrN] [GryffCfg]
 
 variable [ρ : RemoteGS] in
 /-- The orchestrator. -/
@@ -193,7 +193,7 @@ theorem wp_HandleHTTP : net.rpc.HandleHTTP.spec (GF := GF) (hG := hG) :=
   net.rpc.HandleHTTP.wp_proof wp_SHandleHTTP
 
 /-- The master's machine (`DialHTTP`: Net's, see `section rpc`). -/
-theorem wp_Master : Master.spec (GF := GF) (hG := hG) := by
+theorem wp_Master [HasExt reflectExt] : Master.spec (GF := GF) (hG := hG) := by
   haveI := bufioSpecs (GF := GF) (hG := hG)
   haveI := netSpecs (GF := GF) (hG := hG)
   exact Master.wp_proof gryffCodecLaws gryffRcvLaws Call_wp net.rpc.DialHTTP.wp SetCodec_wp
@@ -201,7 +201,7 @@ theorem wp_Master : Master.spec (GF := GF) (hG := hG) := by
     wp_WellFormed atoi.wp_proof
 
 /-- Every replica's machine. -/
-theorem wp_Replica : Replica.spec (GF := GF) (hG := hG) := by
+theorem wp_Replica [HasExt reflectExt] : Replica.spec (GF := GF) (hG := hG) := by
   haveI := bufioSpecs (GF := GF) (hG := hG)
   haveI := netSpecs (GF := GF) (hG := hG)
   exact Replica.wp_proof lib.io.ReadFull.wp_proofLt gryffCodecLaws gryffRcvLaws Call_wp

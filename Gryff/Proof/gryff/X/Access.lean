@@ -24,11 +24,13 @@ open Perennial.gryff.replica2 (Repl2Names)
 open Perennial.gryff.pure (stOf)
 open github_com.goose_lang.primitive (ProphId)
 
+variable [model.GrN]
+
 section
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [π : NetProtoGS]
 variable [sem : go.Semantics] [gryff_sem : src.gryff.Assumptions]
-variable {k : Fin 3} {ρ : Repl2Names} {r h : Loc} {p : ProphId}
+variable {k : Fin model.nR} {ρ : Repl2Names} {r h : Loc} {p : ProphId}
 
 set_option goose.wp.extras true
 

@@ -36,6 +36,8 @@ namespace Perennial.gryff.pure
 
 open model kahn
 
+variable [GrN]
+
 /-- A free event the system produces: client requests of the system's shape (key 0, no
 dependency: `D.Key < 0`, Go's own test (`participant.go`: `if dep.Key >= 0`), the dependency's
 other fields arbitrary; a client id ≥ 0: client ids are below 2^31). Stage 1's client grammar
@@ -49,26 +51,26 @@ def _root_.Perennial.gryff.model.Ev.Producible : Ev → Prop
 
 /-- **Totality for messages.** A message in flight to replica `r` in a reachable configuration is
 handled: its step is `.ok`. -/
-theorem total_msg {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) (r : Fin 3)
+theorem total_msg {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) (r : Fin nR)
     (m : Msg) (hm : m ∈ c.inflight r) :
     ∃ s' o, stepR r (c.st r) (.msg m) = .ok (s', o) :=
   tot.total_msg' h r m hm
 
 theorem total_msg_ne_never {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c)
-    (r : Fin 3) (m : Msg) (hm : m ∈ c.inflight r) :
+    (r : Fin nR) (m : Msg) (hm : m ∈ c.inflight r) :
     stepR r (c.st r) (.msg m) ≠ .error .never := by
   obtain ⟨s', o, e⟩ := total_msg h r m hm
   rw [e]; intro h'; cases h'
 
 theorem total_msg_ne_dead {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c)
-    (r : Fin 3) (m : Msg) (hm : m ∈ c.inflight r) :
+    (r : Fin nR) (m : Msg) (hm : m ∈ c.inflight r) :
     stepR r (c.st r) (.msg m) ≠ .error .dead := by
   obtain ⟨s', o, e⟩ := total_msg h r m hm
   rw [e]; intro h'; cases h'
 
 /-- **Totality for free events.** A free event of the system's shape is `.ok` or `disabled` at
 every replica in a reachable configuration. -/
-theorem total_free {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) (r : Fin 3)
+theorem total_free {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) (r : Fin nR)
     (e : Ev) (he : e.recv = none) (hp : e.Producible) :
     (∃ s' o, stepR r (c.st r) e = .ok (s', o)) ∨ stepR r (c.st r) e = .error .disabled := by
   refine tot.total_free' h r e he (fun rid cid k d hk => ?_)
@@ -92,25 +94,25 @@ theorem stepR_ok_of_ne {r : StepRes} (h1 : r ≠ .error .never) (h2 : r ≠ .err
   | .error .dead => exact absurd rfl h3
 
 /-- The forced-write ticker's step is always `.ok` (and changes nothing). -/
-theorem stepR_forceWrite (k : Fin 3) (s : RState) : stepR k s .forceWrite = .ok (s, []) := rfl
+theorem stepR_forceWrite (k : Fin nR) (s : RState) : stepR k s .forceWrite = .ok (s, []) := rfl
 
 /-- **A client request** with a fresh key (`(cid, rid) ∉ used`) under the budget is not
 `disabled`. -/
-theorem stepReq_ne_disabled (k : Fin 3) (s : RState) (e : Ev) {cid rid : w32}
+theorem stepReq_ne_disabled (k : Fin nR) (s : RState) (e : Ev) {cid rid : w32}
     {i : dsverify_lab.harness.RegInput w64} (hr : e.clientReq = some (cid, rid, i)) (hu : (cid, rid) ∉ s.used)
     (hb : s.nReqs < 1048576) : stepR k s e ≠ .error .disabled :=
   tot.stepReq_ne_disabled' k s e hr hu hb
 
 /-- **The recovery trigger** `(q, i)` with its guard (`q` a row, `0 ≤ i < crtInstance[q]`) is not
 `disabled`. -/
-theorem stepRecover_ne_disabled (k : Fin 3) (s : RState) (q i : w32) (hq : rowOk q = true)
+theorem stepRecover_ne_disabled (k : Fin nR) (s : RState) (q i : w32) (hq : rowOk q = true)
     (h0 : 0 ≤ sint.Z i) (hc : sint.Z i < sint.Z (s.crt q)) :
     stepR k s (.recover q i) ≠ .error .disabled :=
   tot.stepRecover_ne_disabled' k s q i hq h0 hc
 
 /-- **The execution** of `(q, i)` with its guard (in the box, committed, `execGuard`: a member of
 the component the executor's search popped) is not `disabled`. -/
-theorem stepExec_ne_disabled (k : Fin 3) (s : RState) (q i : w32) (c : Copy)
+theorem stepExec_ne_disabled (k : Fin nR) (s : RState) (q i : w32) (c : Copy)
     (hb : inBox q i = true) (hc : s.inst q i = some c) (hs : c.status = St.COMMITTED)
     (hg : execGuard s (sint.Z q, sint.Z i)) :
     stepR k s (.exec q i) ≠ .error .disabled :=

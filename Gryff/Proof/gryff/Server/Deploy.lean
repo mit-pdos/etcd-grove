@@ -7,7 +7,7 @@ registrations, the invariant that ties the master's registry to Gryff's node ids
 
 * `deployInv δ γp` (namespace `deployN`, allocated by the start, `deploy_alloc`): the
   registry's other authority half over `ks.map addrOf` (`ks`: the registered replica nodes, in
-  registration order, distinct, each below 3), the authority of `γp.nodeIds` (its keys are
+  registration order, distinct, each below `nR`), the authority of `γp.nodeIds` (its keys are
   registered nodes), and `nodeIdIs γp k i` for the `i`-th registered node `k`.
 * The master holds the first authority half (`deployStartDef`) and appends to both halves under
   its lock, opening `deployInv` (`deploy_register`).
@@ -17,11 +17,11 @@ registrations, the invariant that ties the master's registry to Gryff's node ids
   `regPred γp i k`; slot `i`'s start resources (`idSlotRes`) stay in the invariant until node `k`
   claims them with its token (`slotClaimTok`, `deploy_claim`).
 * A replica that got a `Ready` reply (`regReady`: a witness of the full list and its index) gets
-  its `nodeIdIs` from the invariant (`deploy_nodeId`), and all three predictions with its own
+  its `nodeIdIs` from the invariant (`deploy_nodeId`), and all `nR` predictions with its own
   (`deploy_ready`); `registeredAsDef` is the reply's facts, that `nodeIdIs` and those
   predictions.
 * Agreement (`registeredAsDef_agree`): two witnesses of the registry are prefix-comparable, and
-  two full lists are permutations of the same three addresses, hence equal.
+  two full lists are permutations of the same `nR` addresses, hence equal.
 -/
 module
 
@@ -43,15 +43,15 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section pureAddr
-variable [GryffCfg]
+variable [Perennial.gryff.model.GrN] [GryffCfg]
 
 /-! ## Pure facts about the replicas' addresses -/
 
-theorem addrOf_inj {k1 k2 : Nat} (h1 : k1 < 3) (h2 : k2 < 3) (h : addrOf k1 = addrOf k2) :
+theorem addrOf_inj {k1 k2 : Nat} (h1 : k1 < model.nR) (h2 : k2 < model.nR) (h : addrOf k1 = addrOf k2) :
     k1 = k2 :=
   portAddr_inj h1 h2 h
 
-theorem map_addrOf_inj {ks1 ks2 : List Nat} (h1 : ∀ k ∈ ks1, k < 3) (h2 : ∀ k ∈ ks2, k < 3)
+theorem map_addrOf_inj {ks1 ks2 : List Nat} (h1 : ∀ k ∈ ks1, k < model.nR) (h2 : ∀ k ∈ ks2, k < model.nR)
     (h : ks1.map addrOf = ks2.map addrOf) : ks1 = ks2 := by
   induction ks1 generalizing ks2 with
   | nil => cases ks2 with
@@ -70,17 +70,17 @@ theorem prefix_map_addrOf {ks : List Nat} {L : List GoString} (h : L <+: ks.map 
   obtain ⟨a, b, hab, ha, _⟩ := List.map_eq_append_iff.mp ht.symm
   exact ⟨a, ⟨b, hab.symm⟩, ha.symm⟩
 
-theorem bound_subset {ks : List Nat} (hb : ∀ k ∈ ks, k < 3) : ks ⊆ [0, 1, 2] := by
-  intro x hx; have := hb x hx; simp only [List.mem_cons, List.not_mem_nil, or_false]; omega
+theorem bound_subset {ks : List Nat} (hb : ∀ k ∈ ks, k < model.nR) : ks ⊆ List.range model.nR := by
+  intro x hx; exact List.mem_range.2 (hb x hx)
 
-/-- Distinct replica nodes number at most 3. -/
-theorem nodup_bound_length {ks : List Nat} (hnd : ks.Nodup) (hb : ∀ k ∈ ks, k < 3) :
-    ks.length ≤ 3 :=
-  (List.subperm_of_subset hnd (bound_subset hb)).length_le
+/-- Distinct replica nodes number at most `nR`. -/
+theorem nodup_bound_length {ks : List Nat} (hnd : ks.Nodup) (hb : ∀ k ∈ ks, k < model.nR) :
+    ks.length ≤ model.nR := by
+  simpa using (List.subperm_of_subset hnd (bound_subset hb)).length_le
 
-/-- Three distinct replica nodes are a permutation of `[0, 1, 2]`. -/
-theorem nodup_bound_perm {ks : List Nat} (hnd : ks.Nodup) (hb : ∀ k ∈ ks, k < 3)
-    (hl : ks.length = 3) : ks.Perm [0, 1, 2] :=
+/-- `nR` distinct replica nodes are a permutation of `List.range nR`. -/
+theorem nodup_bound_perm {ks : List Nat} (hnd : ks.Nodup) (hb : ∀ k ∈ ks, k < model.nR)
+    (hl : ks.length = model.nR) : ks.Perm (List.range model.nR) :=
   (List.subperm_of_subset hnd (bound_subset hb)).perm_of_length_le (by simp [hl])
 
 /-! ## The deployment's invariant and the start resources -/
@@ -88,7 +88,7 @@ theorem nodup_bound_perm {ks : List Nat} (hnd : ks.Nodup) (hb : ∀ k ∈ ks, k 
 end pureAddr
 
 section defs
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.model.GrN] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS]
 
 instance nodeIdIs_timeless (γp : ProtoNames) (k : Nat) (id : w64) :
@@ -114,18 +114,18 @@ def regCarry (γp : ProtoNames) (k : Nat) : IProp GF := iprop(∃ ws, predIs γp
 `rpcServices`), and its rpc addresses serve net/rpc over HTTP (`DialHTTP`'s handshake). -/
 def worldOk (γ : GryffNames GF) : Prop :=
   (∀ a svc, γ.rpc.SS a svc = rpcServicesDef γ.deploy (regCarry γ.proto) a svc) ∧
-  (∀ a, (lisAccepts masterRpcLis a ∨ ∃ k, k < 3 ∧ lisAccepts (replicaRpcLis k) a) →
+  (∀ a, (lisAccepts masterRpcLis a ∨ ∃ k, k < model.nR ∧ lisAccepts (replicaRpcLis k) a) →
     γ.rpc.hs a = net.rpc.connectReq net.rpc.defaultRPCPath ∧ γ.rpc.hsAns a = net.rpc.connectAns)
 
 /-- Replica id `i`'s prediction is registered node `k`'s (persistent). -/
 def regPred (γp : ProtoNames) (i k : Nat) : IProp GF :=
   iprop(∃ ws, predIs γp k ws ∗ predIdIs γp i ws)
 
-/-- Replica id `i`'s start resources (`idSlotRes`; nothing for `i ≥ 3`). -/
+/-- Replica id `i`'s start resources (`idSlotRes`; nothing for `i ≥ nR`). -/
 def idSlotResN (γp : ProtoNames) (i : Nat) : IProp GF :=
-  if h : i < 3 then idSlotRes γp ⟨i, h⟩ else iprop(True)
+  if h : i < model.nR then idSlotRes γp ⟨i, h⟩ else iprop(True)
 
-theorem idSlotResN_lt (γp : ProtoNames) (i : Nat) (h : i < 3) :
+theorem idSlotResN_lt (γp : ProtoNames) (i : Nat) (h : i < model.nR) :
     idSlotResN γp i ⊣⊢ idSlotRes γp ⟨i, h⟩ := by
   unfold idSlotResN; rw [dif_pos h]; exact .rfl
 
@@ -133,10 +133,10 @@ theorem idSlotResN_lt (γp : ProtoNames) (i : Nat) (h : i < 3) :
 def deployInv (δ : DeployNames) (γp : ProtoNames) : IProp GF :=
   iprop(∃ (ks : List Nat) (M : GMap Nat w64),
     regAuth δ (1 : Qp).half (ks.map addrOf) ∗ ghostMapAuth γp.nodeIds 1 M ∗
-    ⌜ks.Nodup ∧ (∀ k ∈ ks, k < 3) ∧ ∀ k, M !! k ≠ none → k ∈ ks⌝ ∗
+    ⌜ks.Nodup ∧ (∀ k ∈ ks, k < model.nR) ∧ ∀ k, M !! k ≠ none → k ∈ ks⌝ ∗
     ([∗list] i ↦ k ∈ ks, nodeIdIs γp k (W64 i)) ∗
     ([∗list] i ↦ k ∈ ks, regPred γp i k ∗ (slotClaimTok γp k ∨ idSlotResN γp i)) ∗
-    [∗list] i ∈ List.range' ks.length (3 - ks.length), predSlot γp i ∗ idSlotResN γp i)
+    [∗list] i ∈ List.range' ks.length (model.nR - ks.length), predSlot γp i ∗ idSlotResN γp i)
 
 /-- The master's start resources: the registry's authority half, empty, the invariant, and the
 rpc world's services. -/
@@ -149,11 +149,11 @@ def deployStartDef (γ : GryffNames GF) : IProp GF :=
 def deployRegResDef (γ : GryffNames GF) (_k : Nat) : IProp GF :=
   iprop(inv deployN (deployInv γ.deploy γ.proto) ∗ ⌜worldOk γ⌝)
 
-/-- Replica node `k` registered as `id` with the list `nodes`; all three replica ids' predictions
+/-- Replica node `k` registered as `id` with the list `nodes`; all `nR` replica ids' predictions
 are set, `id`'s is `k`'s recorded one (D13). -/
 def registeredAsDef (γ : GryffNames GF) (k : Nat) (id : w64) (nodes : List GoString) :
     IProp GF :=
-  iprop(⌜k < 3⌝ ∗ regReady γ.deploy k id nodes ∗ nodeIdIs γ.proto k id ∗ predsSet γ.proto ∗
+  iprop(⌜k < model.nR⌝ ∗ regReady γ.deploy k id nodes ∗ nodeIdIs γ.proto k id ∗ predsSet γ.proto ∗
     regPred γ.proto (uint.nat id) k)
 
 instance deployRegResDef_persistent (γ : GryffNames GF) (k : Nat) :
@@ -192,7 +192,7 @@ end defs
 /-! ## The registry's ghost laws -/
 
 section reg
-variable [GooseExts] {GF : BundledGFunctors} [AllG GF] [Perennial.gryff.GryffCfg]
+variable [GooseExts] {GF : BundledGFunctors} [AllG GF] [Perennial.gryff.model.GrN] [Perennial.gryff.GryffCfg]
 
 theorem regAuth_halves (δ : DeployNames) (L : List GoString) :
     regAuth δ 1 L ⊣⊢ regAuth δ (1 : Qp).half L ∗ regAuth δ (1 : Qp).half L := by
@@ -263,15 +263,15 @@ end reg
 
 
 section laws
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.model.GrN] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS]
 
 /-- The start's allocation of the registry and its invariant, from the authority of Gryff's
-node ids (empty) and the three replica ids' slots (D13: unset predictions, start resources): the
+node ids (empty) and the `nR` replica ids' slots (D13: unset predictions, start resources): the
 master's half of the registry (empty) and the invariant. -/
 theorem deploy_alloc (γp : ProtoNames) (E : CoPset) :
     ghostMapAuth (K := Nat) (V := w64) γp.nodeIds 1 ∅ ∗
-      ([∗list] i ∈ [0, 1, 2], predSlot γp i ∗ idSlotResN γp i) ⊢
+      ([∗list] i ∈ List.range model.nR, predSlot γp i ∗ idSlotResN γp i) ⊢
       |={E}=> (∃ δ : DeployNames, regAuth δ (1 : Qp).half [] ∗ inv deployN (deployInv δ γp)) := by
   iintro ⟨HM, Hsl⟩
   imod (@mono_list_own_alloc GF _ GoString _ []) with ⟨%γr, Ha, -⟩
@@ -294,7 +294,8 @@ theorem deploy_alloc (γp : ProtoNames) (E : CoPset) :
     · iapply BigSepL.bigSepL_nil.2; iempintro
     isplitr [Hsl]
     · iapply BigSepL.bigSepL_nil.2; iempintro
-    rw [show List.range' ([] : List Nat).length (3 - ([] : List Nat).length) = [0, 1, 2] from rfl]
+    rw [show List.range' ([] : List Nat).length (model.nR - ([] : List Nat).length) = List.range model.nR from by
+      simp [List.range_eq_range']]
     iexact Hsl
   imodintro
   iexists ⟨γr⟩
@@ -306,7 +307,7 @@ theorem deploy_alloc (γp : ProtoNames) (E : CoPset) :
 halves of the registry move to `ks ++ [k]`, and `k` gets its node id `ks.length`; replica id
 `ks.length`'s prediction becomes `k`'s, which the request carried (D13, `pred_register`). -/
 theorem deploy_register (δ : DeployNames) (γp : ProtoNames) (ks : List Nat) (k : Nat)
-    (ws : List w64) (hk : k < 3) (hks : ∀ x ∈ ks, x < 3) (hnot : k ∉ ks) (E : CoPset)
+    (ws : List w64) (hk : k < model.nR) (hks : ∀ x ∈ ks, x < model.nR) (hnot : k ∉ ks) (E : CoPset)
     (hE : ↑deployN ⊆ E) (hE2 : ↑gryffN ⊆ E \ ↑deployN) :
     inv deployN (deployInv δ γp) ∗ gryffInv2 γp ∗ predIs γp k ws ∗
         regAuth δ (1 : Qp).half (ks.map addrOf) ⊢
@@ -327,13 +328,13 @@ theorem deploy_register (δ : DeployNames) (γp : ProtoNames) (ks : List Nat) (k
     · rfl
     · exfalso; exact hnot (Hf.2.2 k (by rw [h]; simp))
   imod ghost_map_insert_persist k (W64 ks.length) hMk $$ HM with ⟨HM, #Hel⟩
-  have hlen3 : ks.length < 3 := by
+  have hlen3 : ks.length < model.nR := by
     have := nodup_bound_length (ks := k :: ks) (List.nodup_cons.mpr ⟨hnot, Hf.1⟩)
       (by intro x hx; simp at hx; rcases hx with rfl | hx; exact hk; exact hks x hx)
     simp at this; omega
-  have hr : List.range' ks.length (3 - ks.length) =
-      ks.length :: List.range' (ks.length + 1) (3 - (ks.length + 1)) := by
-    rw [show 3 - ks.length = (3 - (ks.length + 1)) + 1 by omega, List.range'_succ]
+  have hr : List.range' ks.length (model.nR - ks.length) =
+      ks.length :: List.range' (ks.length + 1) (model.nR - (ks.length + 1)) := by
+    rw [show model.nR - ks.length = (model.nR - (ks.length + 1)) + 1 by omega, List.range'_succ]
   rw [hr]
   icases BigSepL.bigSepL_cons.1 $$ Hfree with ⟨⟨Hslot, Hres⟩, Hfree⟩
   ihave #Hnid : nodeIdIs γp k (W64 ks.length) $$ []
@@ -399,7 +400,7 @@ theorem deploy_lb (δ : DeployNames) (γp : ProtoNames) (L : List GoString) (E :
 
 /-- A replica's node id, from a `Ready` registration: the registry's invariant gives its
 `nodeIdIs`. -/
-theorem deploy_nodeId (δ : DeployNames) (γp : ProtoNames) (k : Nat) (hk : k < 3) (id : w64)
+theorem deploy_nodeId (δ : DeployNames) (γp : ProtoNames) (k : Nat) (hk : k < model.nR) (id : w64)
     (nodes : List GoString) (E : CoPset) (hE : ↑deployN ⊆ E) :
     inv deployN (deployInv δ γp) ∗ regReady δ k id nodes ⊢ |={E}=> nodeIdIs γp k id := by
   iintro ⟨#Hinv, #Hr⟩
@@ -411,7 +412,7 @@ theorem deploy_nodeId (δ : DeployNames) (γp : ProtoNames) (k : Nat) (hk : k < 
   icases regAuth_lb_prefix δ (1 : Qp).half (ks.map addrOf) nodes $$ [Ha Hlb] with %Hpre
   · iframe Ha Hlb
   obtain ⟨ks', hks', rfl⟩ := prefix_map_addrOf Hpre
-  have hl3 : ks'.length = 3 := by
+  have hl3 : ks'.length = model.nR := by
     have := Hf.1.length_eq; simpa using this
   have hle := nodup_bound_length Hks.1 Hks.2.1
   have hkseq : ks' = ks := hks'.eq_of_length (by have := hks'.length_le; omega)
@@ -423,7 +424,7 @@ theorem deploy_nodeId (δ : DeployNames) (γp : ProtoNames) (k : Nat) (hk : k < 
     · rw [h] at Hid; simp at Hid
     · rw [h] at Hid; simp only [Option.map_some, Option.some.injEq] at Hid
       exact ⟨k', rfl, Hid⟩
-  have hk' : k' < 3 := Hks.2.1 k' (List.mem_of_getElem? Hk')
+  have hk' : k' < model.nR := Hks.2.1 k' (List.mem_of_getElem? Hk')
   have hkk := addrOf_inj hk' hk Hak
   subst hkk
   icases (BigSepL.bigSepL_lookup_acc (Φ := fun i x => nodeIdIs (GF := GF) γp x (W64 i))
@@ -446,9 +447,55 @@ theorem deploy_nodeId (δ : DeployNames) (γp : ProtoNames) (k : Nat) (hk : k < 
   rw [hid]
   iexact Hel
 
-/-- A `Ready` registration's predictions (D13): the registry is full, so the three replica ids'
+/-- Two big separating conjunctions over lists of one length, element by element. -/
+theorem bigSepL_mono_len {A B : Type} (l1 : List A) (l2 : List B) (Φ : Nat → A → IProp GF)
+    (Ψ : Nat → B → IProp GF) (hl : l1.length = l2.length)
+    (h : ∀ i x y, l1[i]? = some x → l2[i]? = some y → Φ i x ⊢ Ψ i y) :
+    ([∗list] i ↦ x ∈ l1, Φ i x) ⊢ [∗list] i ↦ y ∈ l2, Ψ i y := by
+  induction l1 generalizing l2 Φ Ψ with
+  | nil => cases l2 with
+    | nil => exact .rfl
+    | cons => simp at hl
+  | cons a l1 ih => cases l2 with
+    | nil => simp at hl
+    | cons b l2 =>
+      exact sep_mono (h 0 a b rfl rfl)
+        (ih l2 (fun i => Φ (i + 1)) (fun i => Ψ (i + 1)) (by simpa using hl)
+          (fun i x y h1 h2 => h (i + 1) x y h1 h2))
+
+/-- A per-element existential, gathered into a list of witnesses. -/
+theorem bigSepL_exists_list {A B : Type} (l : List A) (d : B) (Φ : Nat → A → B → IProp GF) :
+    ([∗list] i ↦ x ∈ l, ∃ y, Φ i x y) ⊢
+      ∃ ys : List B, ⌜ys.length = l.length⌝ ∗ [∗list] i ↦ x ∈ l, Φ i x (ys.getD i d) := by
+  induction l generalizing Φ with
+  | nil => iintro -; iexists ([] : List B); isplitr; ipureintro; rfl; iapply BigSepL.bigSepL_nil.2; iempintro
+  | cons a l ih =>
+    iintro ⟨⟨%y, Hy⟩, Hl⟩
+    icases ih (fun i => Φ (i + 1)) $$ Hl with ⟨%ys, %hys, Hl⟩
+    iexists y :: ys
+    isplitr
+    · ipureintro; simp [hys]
+    iapply BigSepL.bigSepL_cons.2
+    iframe
+
+/-- `predsSet` from the registered replica ids' predictions (`ks`: every replica registered). -/
+theorem predsSet_of_regPreds (γ : ProtoNames) (ks : List Nat) (hl : ks.length = model.nR) :
+    ([∗list] i ↦ k ∈ ks, regPred (GF := GF) γ i k) ⊢ predsSet γ := by
+  iintro H
+  ihave H := BigSepL.bigSepL_mono (Ψ := fun i _ => iprop(∃ ws, predIdIs (GF := GF) γ i ws))
+    (fun {_ _} _ => by unfold regPred; iintro ⟨%ws, -, Hp⟩; iexists ws; iexact Hp) $$ H
+  icases bigSepL_exists_list ks ([] : List w64) (fun i _ ws => predIdIs (GF := GF) γ i ws) $$ H
+    with ⟨%ys, -, H⟩
+  unfold predsSet
+  iexists (fun j : Fin model.nR => ys.getD j.val [])
+  iapply (bigSepL_mono_len ks (List.finRange model.nR) _ _ (by simp [hl]) (fun i k j _ hj => by
+    obtain ⟨_, e⟩ := List.getElem?_eq_some_iff.1 hj
+    have hji : j.val = i := by rw [← e]; simp
+    simp only [hji]; exact .rfl)) $$ H
+
+/-- A `Ready` registration's predictions (D13): the registry is full, so the `nR` replica ids'
 predictions are set (`predsSet`), and the caller's is its own recorded one (`regPred`). -/
-theorem deploy_ready (δ : DeployNames) (γp : ProtoNames) (k : Nat) (hk : k < 3) (id : w64)
+theorem deploy_ready (δ : DeployNames) (γp : ProtoNames) (k : Nat) (hk : k < model.nR) (id : w64)
     (nodes : List GoString) (E : CoPset) (hE : ↑deployN ⊆ E) :
     inv deployN (deployInv δ γp) ∗ regReady δ k id nodes ⊢
       |={E}=> predsSet γp ∗ regPred γp (uint.nat id) k := by
@@ -461,7 +508,7 @@ theorem deploy_ready (δ : DeployNames) (γp : ProtoNames) (k : Nat) (hk : k < 3
   icases regAuth_lb_prefix δ (1 : Qp).half (ks.map addrOf) nodes $$ [Ha Hlb] with %Hpre
   · iframe Ha Hlb
   obtain ⟨ks', hks', rfl⟩ := prefix_map_addrOf Hpre
-  have hl3 : ks'.length = 3 := by
+  have hl3 : ks'.length = model.nR := by
     have := Hf.1.length_eq; simpa using this
   have hle := nodup_bound_length Hks.1 Hks.2.1
   have hkseq : ks' = ks := hks'.eq_of_length (by have := hks'.length_le; omega)
@@ -473,42 +520,32 @@ theorem deploy_ready (δ : DeployNames) (γp : ProtoNames) (k : Nat) (hk : k < 3
     · rw [h] at Hid; simp at Hid
     · rw [h] at Hid; simp only [Option.map_some, Option.some.injEq] at Hid
       exact ⟨k', rfl, Hid⟩
-  have hk' : k' < 3 := Hks.2.1 k' (List.mem_of_getElem? Hk')
+  have hk' : k' < model.nR := Hks.2.1 k' (List.mem_of_getElem? Hk')
   have hkk := addrOf_inj hk' hk Hak
   subst hkk
-  obtain ⟨a, b, c, rfl⟩ : ∃ a b c, ks' = [a, b, c] := by
-    match ks', hl3 with
-    | [a, b, c], _ => exact ⟨a, b, c, rfl⟩
-  ihave #Hrp : □ ([∗list] i ↦ k ∈ [a, b, c], regPred γp i k) $$ [Hreg]
-  · icases Hreg with ⟨⟨#R0, -⟩, ⟨#R1, -⟩, ⟨#R2, -⟩, -⟩
-    imodintro
-    iframe R0 R1 R2
-    iempintro
+  ihave #Hrp : □ ([∗list] i ↦ k ∈ ks', regPred γp i k) $$ [Hreg]
+  · ihave H2 : [∗list] i ↦ k ∈ ks', regPred (GF := GF) γp i k $$ [Hreg]
+    · iapply (BigSepL.bigSepL_mono (Φ := fun i x => iprop(regPred (GF := GF) γp i x ∗
+        (slotClaimTok γp x ∨ idSlotResN γp i))) (Ψ := fun i k => regPred (GF := GF) γp i k)
+        (fun {_ _} _ => by iintro ⟨#R, -⟩; iexact R)) $$ Hreg
+    haveI : Persistent ([∗list] i ↦ k ∈ ks', regPred (GF := GF) γp i k) :=
+      BigSepL.bigSepL_persistent (fun _ _ _ => inferInstance)
+    iapply (intuitionistically_intro (P := iprop([∗list] i ↦ k ∈ ks', regPred (GF := GF) γp i k))
+      .rfl) $$ H2
   ihave #Hk := (BigSepL.bigSepL_lookup (Φ := fun i x => regPred γp i x) Hk') $$ Hrp
   imod Hclose $$ [Ha HM Hids Hreg Hfree] with -
   · inext
-    iexists [a, b, c], M
+    iexists ks', M
     iframe Ha HM Hids Hreg Hfree
     ipureintro; exact Hks
   imodintro
-  ihave #R0 := (BigSepL.bigSepL_lookup (Φ := fun i x => regPred γp i x)
-    (show [a, b, c][0]? = some a from rfl)) $$ Hrp
-  ihave #R1 := (BigSepL.bigSepL_lookup (Φ := fun i x => regPred γp i x)
-    (show [a, b, c][1]? = some b from rfl)) $$ Hrp
-  ihave #R2 := (BigSepL.bigSepL_lookup (Φ := fun i x => regPred γp i x)
-    (show [a, b, c][2]? = some c from rfl)) $$ Hrp
-  unfold regPred
-  icases R0 with ⟨%w0, -, #P0⟩
-  icases R1 with ⟨%w1, -, #P1⟩
-  icases R2 with ⟨%w2, -, #P2⟩
   iframe Hk
-  iapply predsSet_intro (GF := GF) γp w0 w1 w2
-  iframe P0 P1 P2
+  iapply predsSet_of_regPreds (GF := GF) γp ks' hl3 $$ Hrp
 
 /-- **Claim** (D13; replica node `k`'s boot, registered as `id`, before `NewReplica`): its
 replica id's start resources, once (the node's claim token stays in the invariant in their
 place). -/
-theorem deploy_claim (δ : DeployNames) (γp : ProtoNames) (k : Nat) (hk : k < 3) (id : w64)
+theorem deploy_claim (δ : DeployNames) (γp : ProtoNames) (k : Nat) (hk : k < model.nR) (id : w64)
     (nodes : List GoString) (E : CoPset) (hE : ↑deployN ⊆ E) :
     inv deployN (deployInv δ γp) ∗ regReady δ k id nodes ∗ slotClaimTok γp k ⊢
       |={E}=> idSlotResN γp (uint.nat id) := by
@@ -521,7 +558,7 @@ theorem deploy_claim (δ : DeployNames) (γp : ProtoNames) (k : Nat) (hk : k < 3
   icases regAuth_lb_prefix δ (1 : Qp).half (ks.map addrOf) nodes $$ [Ha Hlb] with %Hpre
   · iframe Ha Hlb
   obtain ⟨ks', hks', rfl⟩ := prefix_map_addrOf Hpre
-  have hl3 : ks'.length = 3 := by
+  have hl3 : ks'.length = model.nR := by
     have := Hf.1.length_eq; simpa using this
   have hle := nodup_bound_length Hks.1 Hks.2.1
   have hkseq : ks' = ks := hks'.eq_of_length (by have := hks'.length_le; omega)
@@ -533,7 +570,7 @@ theorem deploy_claim (δ : DeployNames) (γp : ProtoNames) (k : Nat) (hk : k < 3
     · rw [h] at Hid; simp at Hid
     · rw [h] at Hid; simp only [Option.map_some, Option.some.injEq] at Hid
       exact ⟨k', rfl, Hid⟩
-  have hk' : k' < 3 := Hks.2.1 k' (List.mem_of_getElem? Hk')
+  have hk' : k' < model.nR := Hks.2.1 k' (List.mem_of_getElem? Hk')
   have hkk := addrOf_inj hk' hk Hak
   subst hkk
   icases (BigSepL.bigSepL_lookup_acc (Φ := fun i x => iprop(regPred γp i x ∗

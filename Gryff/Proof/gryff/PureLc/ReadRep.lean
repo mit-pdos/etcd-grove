@@ -16,6 +16,8 @@ namespace Perennial.gryff.pure
 
 open model kahn proto
 
+variable [GrN]
+
 /-- Read replies among a step's outputs are produced pairs, with the step's `readTag`. -/
 def RRep (Q : w64 → model.Tag → Prop) (s : RState) (e : Ev) (o : List Out) : Prop :=
   ∀ cid rid v z, Out.ext (.readReply cid rid v z) ∈ o →
@@ -190,7 +192,7 @@ theorem startPhase1_noRR {s s' : RState} {q i b : w32} {ps : List Proposal} {cs 
   all_goals (cases h; rr_sends)
 
 /-- **Read replies, per step.** -/
-theorem step_rr {r : Fin 3} {s s' : RState} {e : Ev} {o : List Out}
+theorem step_rr {r : Fin nR} {s s' : RState} {e : Ev} {o : List Out}
     (h : stepR r s e = .ok (s', o)) (hs : VS Q s) (hm : ∀ m, e.recv = some m → VM Q m)
     (hkey : ∀ K rd, s.rops.get? K = some rd → K = shiftInts rd.requestId rd.clientId) :
     RRep Q s e o := by

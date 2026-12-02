@@ -48,7 +48,7 @@ theorem grpc.WithUnaryInterceptor.wp_proof : grpc.WithUnaryInterceptor.spec (GF 
   wp_auto
   iapply HΨ $$ Hp
   ipureintro
-  simp [dialOptsKeep, dialOptSets]
+  simp [dialOptsKeep, dialOptsFrom, dialOptSets]
 
 end proof
 

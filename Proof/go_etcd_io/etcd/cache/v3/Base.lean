@@ -523,6 +523,13 @@ abbrev grpcInit : IProp GF :=
     ∃ dso : google_golang_org.grpc.serverOptions,
       globalAddr google_golang_org.grpc.defaultServerOptions ↦□ dso ∗ ⌜grpcDefaultSrvOpts dso⌝)
 
+-- (quepaxa-qp-msg, 2026-12-01) grpc imports `credentials/insecure` (`WithInsecure`): its instance
+-- before grpc's (moved from the names-only block below)
+instance grpc_insecure_is_pkg_init_inst : IsPkgInit (IProp GF) pkg_id.google_golang_org.grpc.credentials.insecure :=
+  define_is_pkg_init iprop(True)
+instance grpc_insecure_get_is_pkg_init_wf_inst :
+    GetIsPkgInitWf (IProp GF) pkg_id.google_golang_org.grpc.credentials.insecure :=
+  build_get_is_pkg_init_wf
 instance grpc_is_pkg_init_inst : IsPkgInit (IProp GF) pkg_id.google_golang_org.grpc :=
   define_is_pkg_init grpcInit
 instance grpc_get_is_pkg_init_wf_inst :
@@ -1437,11 +1444,6 @@ instance clientv3_resolver_get_is_pkg_init_wf_inst :
 -- endpoint's credentials requirement, the default logger); `logutil`'s instance moved here from
 -- `etcdserver/BaseApply.lean` (stage R8b), now that `clientv3` imports it. (`crypto/tls`'s:
 -- `Proof/crypto/tls/PkgInit.lean`, L1, 2026-11-24.)
-instance grpc_insecure_is_pkg_init_inst : IsPkgInit (IProp GF) pkg_id.google_golang_org.grpc.credentials.insecure :=
-  define_is_pkg_init iprop(True)
-instance grpc_insecure_get_is_pkg_init_wf_inst :
-    GetIsPkgInitWf (IProp GF) pkg_id.google_golang_org.grpc.credentials.insecure :=
-  build_get_is_pkg_init_wf
 instance clientv3_endpoint_is_pkg_init_inst : IsPkgInit (IProp GF) pkg_id.go_etcd_io.etcd.client.v3.internal.endpoint :=
   define_is_pkg_init iprop(True)
 instance clientv3_endpoint_get_is_pkg_init_wf_inst :

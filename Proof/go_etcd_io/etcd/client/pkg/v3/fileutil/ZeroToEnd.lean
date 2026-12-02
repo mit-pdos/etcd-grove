@@ -58,7 +58,7 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.ZeroToEnd.wp_proof
   wp_apply os.File.Seek.wp_end f fd name dqf o dq (DFrac.own 1) d m hfd hsz
     $$ [Hf Ho Hfd Hm] as %n %err ⟨Hf, Hfd, Hm, Hr⟩
   · iframe; iexact Hinv
-  icases Hr with (⟨%hn, Ho⟩ | ⟨%herr, Ho⟩)
+  icases Hr with (⟨%hn, Ho⟩ | ⟨%herr, Ho, -⟩)
   rotate_left
   · cases err with
     | nil => exact absurd rfl herr

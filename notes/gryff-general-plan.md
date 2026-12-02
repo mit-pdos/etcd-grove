@@ -496,6 +496,206 @@ over replicas.
   `_hn3`, `replicaNats_three`, `initDeps_three`, the `rcases` for matchers) are all in unconverted
   files and go with them.
 
+**Step 2 progress, item 3: the pure layer done (2026-12-02, helper h85, same branch, head after
+this entry).** Every module of `Pure`, `PureA`, `PureT`, `PureP`, `PureL`, `PureLa`, `PureLb`,
+`PureLc` (and `B/Pure`, `H2/PreAcceptModel`, `H2b/Phase1Model`, `H2c/{Commit,Accept,Leader}Model`,
+`H2c2/{Exec,PAOK,PAR}Model`) has `variable [GrN]` and no `Fin 3`; `lake build Gryff` green at each
+commit. The order tool: `/shared/tmp/zeldovich-proving-3/i76/h85/bin/order.py WORKTREE` lists the
+unconverted modules (a `Fin 3` or the word `model`, in `Model/GrN`'s import cone) in import order,
+`READY` when all their imports are converted (`skip.txt` beside it: model-free modules, `Model/Codec`,
+`N/Wire{Defs,Inj,Laws}`, `H1/SortPure`, `PureLa/Count`); `bin/conv.py` is h80's plus `List.finRange 3`,
+`frontier 3`, `q < 3 → ∀ hi`; `bin/step.sh N` converts the READY ones and lean-checks them.
+- **What needed more than renaming** (each now generic, for the next units to use):
+  - `Pure/Run`: `sendAll m` (a send to every replica, `(finRange nR).map (.send · m)`) with
+    `mapM_sendTo_replicaIds` (the model's `replicaIds.mapM (sendTo · m)`), `sentTo_sendAll`,
+    `replicaIds_eq` (`= (finRange nR).map rid32`), `mapM_sendTo_ridN`. The client write's and the
+    Write1Reply's three sends (`stepClientWrite_spec`, `stepWrite1Reply_some`, `w1postB`) say
+    `o = sendAll (.write1 m)`; a member is `List.mem_map.1 hx`; `PureL/WRec`'s `sentR_sendAll` (via
+    `sentR_eq`: `sentR` is `kahn.sentTo`, proved by cases since the matchers differ).
+  - `PureT/Basic`'s `peers`/`peerOrder_eq`/`peers_ne`/`bcast_eq` are `Pure/Run`'s `peersN` and
+    lemmas; `PureT/StepCoord`'s `others r` is `(finRange nR).filter (· ≠ r)`,
+    `mapM_sendPeer_others` proved over `replicaIds_eq`.
+  - `Pure/LinDefs`: `front` is `frontier nR`, `rmwPlace` over `finRange nR`, and **`frontVal` is the
+    value of the first store (`find?` over `finRange nR`) whose tag is the frontier** (it was store
+    0, else 1, else 2); `PureLc/F1`'s `hFv` from `frontier_mem`, `Proto2P/Init`'s `frontVal_nil` by
+    cases.
+  - `PureLa/Inv`: `Tc`/`El` are sums over `finRange nR` (`sumL_nonneg`, `sumL_zero`, `sumL_le`,
+    `sumL_upd`); their bounds unchanged (`≤ 3 · 2^20`, `≤ 9 · 2^21`).
+  - `PureLb/ExBase`: `phCnt` is a `countP` over `finRange nR`; `cnt_le3`, `cnt_le2` (a replica not
+    in the phase: `≤ nR - 1 ≤ 2`), `cnt_pos`, `cnt_two` (two members of the filter), `cnt_upd3`
+    (by `cnt_upd3_list`) proved generically, their statements unchanged.
+  - `PureT/Inv`'s `SI.lcrt`/`lconf`, `PureLc/Chain`'s `proj_id`: lengths `nR`; `PureP/Deps`'s
+    `DB_deps0 : DB initDeps` (DB stays at rows `< 3`, which `initDeps` keeps below `SLOTS`);
+    `H2b/Phase1Model`'s `sp1Deps0` and `H2/PreAcceptModel`'s `paUnc`/`paReplyCond` over
+    `initDeps`/`replicaNats`; hconf premises `q < nR`; `PureLb/Steps1`'s `dstOf_eq` over `ridN_sint`.
+- **Pitfall: two atoms for one term.** In an unconverted file, a term built from a converted
+  lemma's statement (`Fin nR` at `GrN.three`) and the same term written locally (`Fin 3`) are
+  defeq but different atoms for `omega` (`PureLb/Steps4`, `L1Read`: `(C.filter (·.2)).length`).
+  Converting the file fixes it; until then `exact_mod_cast` bridges.
+- **Transitional fixes left:** the `_three` lemmas in `Model/GrN.lean`/`initDeps_three` and their
+  uses in unconverted files (`H*`, `B`, `N`, `X`, `Proto*`, `Replica2`); none in a converted file.
+- **Next: `Proto2/InvDefs` (the only READY module), and with it the three-variable ghost state.**
+  `Names.lean`'s `Proto2Names.trace : Fin 3 → GName` must be indexed over `nR`: either `trace : Nat →
+  GName` used at `k.val`, or kept with a cast. The invariant's three `monoListAuthOwn (γ.s2.trace i)`
+  halves (`Proto2/InvDefs.gryffInv2Body`, `Proto2P/Ghost.traces3` with `fin3_cases`/`traces3_update`,
+  `Start.lean:353`) become `[∗list] k ∈ List.finRange nR, …` with a lookup/update lemma, and
+  `List.range 3` (`idNode`) `List.range nR`. Then `Proto2P` (`sum3`, `ws0 ws1 ws2`), `Proto2`,
+  `Proto`, `Replica2`, `N`, `H*`, `B`, `X`, `S`, `Server`/`Rpc`/`Client`/`Cfg`, `StartInit`/`Start`,
+  `examples` (plan item 3's order), then item 4 (the global instance removed, `WellFormed`).
+
+**Step 2 progress, item 3: Proto2, Proto2P, Replica2/State (2026-12-02, helper h99, branch
+`gryff-s2c/2026-12-02`).** Scope (the i76 lead, after #76 7340296203): convert only what EPaxos*'s
+recovery rebuild (milestone G1) will not replace: `Names`, `Proto2`, `Proto2P`, `Start` and the Go
+proofs; `PureT`/`PureA` stay as they are (already converted). `WellFormed` stays at 3 (item 4 not
+done: Upamanyu, #76 7338550652, 7339708466). `lake build Gryff` green at each commit.
+- **Ghost names:** `Proto2Names.trace : Nat → GName` (a `Fin nR` index coerces); the invariant's
+  three halves are `tracesAuth γ T := [∗list] k ∈ finRange nR, monoListAuthOwn (γ.s2.trace k) ½ (T k)`
+  (`Proto2/InvDefs`, with `tracesAuth_acc`: one replica's half out, back with any `T'` equal
+  elsewhere, and `tracesAuth_timeless`); `Proto2P/Ghost`'s `traces3` lemmas are
+  `tracesAuth_update`/`_agree`/`_lb`, generic; the 11 destructurings of `gryffInv2Body` take one
+  `Htr3` (no more re-packing). `Start` builds it with the transitional `tracesAuth_three`.
+- **Predictions:** `predsSet γ := ∃ ws : Fin nR → List w64, [∗list] i ∈ finRange nR, predIdIs γ i
+  (ws i)`; `preds_lookup`/`preds_get` generic (`ws3`, `fin3_cases` gone); `predsSet_intro` (three
+  named predictions) moved to `Server/Deploy`, transitional. `ids_update` over `List.range nR`.
+- **Converted (`[GrN]`, no `Fin 3`):** `Proto2/{InvDefs, Laws, Wire, Replica}`, all of `Proto2P`,
+  `Proto/{Wire, ClientLaws}` (`portId`/`peerRole` ids `< nR`; `ClientLaws` had no `Fin 3` but states
+  facts over `Label`: the order tool misses such files), `N/NetDefs`, `Replica2/State`, `S/Mono`
+  (`monos_lb`/`monos_le` for any `Fin n`, by `bigSepL_mem_acc`). `Proto2/Wire`'s `rid3` is `ridOfW`
+  (`% nR`). `Replica2/State`: `epaxosOwn`'s crt authorities over `finRange nR`, `crtInstance`/`conf`
+  of length `nR`, `aliveList k := (finRange nR).map (· ≠ k)` (`aliveList_length`), `recoverChanP`'s
+  `q < nR` (`X/Defs`' copies follow).
+- **Left at 3 in `Replica2/State`, for the Go-proof pass** (each a Go value the deployment sets from
+  `R.N`, so each changes with its users in `H*`/`B`/`N`/`X`/`Server`): `numReplicas`/`N ↦□ W64 3`,
+  `PreferredPeerOrder` as the 3-element list (N-9), `PeerAddrList`/`delayRPC` of length 3, the
+  `InstanceSpace` and `conflicts` rows (`isp`/`cfs` length 3).
+- **Transitional fixes added in unconverted files** (to go with them): `N/ConnSlots` and `B/BootLem`
+  rewrite `peers`/`aliveList` at `model.nR` by `decide`/`rfl`; `H2b/Bcast`, `H3/Bcast` use
+  `aliveList_length, model.nR_three`; `B/Loop` adds `nR_le_three` to an `omega`.
+- **Tools:** `/shared/tmp/zeldovich-proving-3/i76/h99/bin/{conv.py,order.py,lc1.sh,bg.sh}` (h85's,
+  `conv.py` no longer takes `open … model (names)` for an open of `model`).
+- **Next** (`order.py`): `N/StateLaws` (`dms.length = 3`, `nodup_finRange 3`), `N/SpecsDefs`,
+  `N/{Register, SendMsg, Recv, Listener, Reply}`, `B/{Resolve, Step, LockBoot, Loop, Run}`,
+  `Replica2/Specs`, `B/{Handler, BootLem}`, then `H*`, `X`, `Server`/`Rpc`/`Client`/`Cfg`, `StartInit`/
+  `Start`. The Go literals above are best done together with `R.N` in `B/NewReplica` (where the
+  replica is built) and its readers.
+
+**Step 2 progress, item 3: the Go configuration values, N, B, X, H1 (2026-12-02, helper h105, branch
+`gryff-s2d/2026-12-02`).** Same scope as h99's (`PureT`/`PureA` and the recovery handlers `H3` left as
+they are; `WellFormed` at 3). `lake build Gryff` green at each commit.
+- **`Replica2/State`'s Go values over `nR`:** `numReplicas`/`N ↦□ W64 nR`; `allReplicas ↦*□ replicaIds`;
+  `PreferredPeerOrder ↦*□ ppoList k` (`ppoList k := (range nR).map ((k + 1 + m) % nR)`, with
+  `ppoList_length` and the transitional `ppoList_three`); `PeerAddrList`, `delayRPC`, `InstanceSpace`,
+  `conflicts` of length `nR`; `Replica/ExecDefs`' `euOwn` (`ExecedUpTo`) of length `nR` (it takes
+  `[model.GrN]`). The `simp` lemmas `sint_W64_nR`, `sint_nat_W64_nR`, `sint_ofNat64_nR`,
+  `sint_nat_ofNat64_nR`, `sint_W32_nR`, `sint_W32_sint_W64_nR` read `N` back (by `nR_decide`), and
+  `sdiv_nR_two : N / 2 = NHALF`.
+- **`Proto2/InvDefs`' `idSlotRes`:** its receive cursors are `[∗list] q ∈ finRange nR, rxCurTok γ q i 0`.
+  They were three `Fin nR` literals `0 1 2`, which at `nR = 2` wrap (`2 = 0`): a statement wrong at
+  N = 2 that h99's conversion compiled. Check other converted definitions for `Fin nR` numerals.
+  `B/BootLem`'s `rxCur_split` is generic, by `finRange nR ~ i :: peers i`.
+- **Converted (`[GrN]`, no `Fin 3`):** `B/{Ctor, Resolve, Step, LockBoot, Loop, Run, Handler, BootLem}`
+  (`Ctor`'s `allReplicas` loop by `prefixN`; `Handler`'s `r.N` rows loop; `BootLem`'s `ppo_list` by the
+  closed `ppoVal_small`), `N/{StateLaws, SpecsDefs, Register, SendMsg, Handshake, Recv, Reply, ConnLaws,
+  Listener, Serve, ClientConn}`, `Replica2/Specs` (`h2Fixed`'s `PreferredPeerOrder = ppoList k`),
+  `X/*` (the executor's replica loops to `r.N`; `X/Pure`'s `committedCopy_boxN`, rows `< nR`),
+  `Proto/{WireDefs, WireLaws}`, `WS/Ports` (missed by the order tool: they state facts over
+  `portId`/`peerRole`), all of `H1` (`replAfter`/`r2After` over `replicaIds.take`, `takeN_succ`,
+  `replAfter_end`/`r2After_end` at `iv = N`; `r2Y`'s `numRead2Replies := N - len`), `H2/{Base, EpState,
+  Env}` (`crt_monos_update` by `bigSepL_bupd`), `Replica2/SpecsN`, `H2a/{AttrEnv, Conf, EpAt, Equal}`
+  (`attrEnv`'s `N` is `W64 nR`, `updateConflicts`' row `replica < nR`).
+- **Pitfalls met:**
+  - A loop on `i < N` whose condition reads `sint.Z (W64 ↑nR)`: in the body `Hif` is a `Prop` with that
+    atom (`simp only [sint_W64_nR] at` it, or `sint_W32_sint_W64_nR` for `int32(N)`); where
+    `wp_if_destruct` leaves `#(decide P) = #true` (`B/Handler`, `B/Ctor`), `rw [sint_W64_nR]` right after
+    `wp_for` makes the condition `sint.Z j < ↑nR` and the old proof works; this did NOT work in
+    `X/ExecCmds` (it changed the shape of a later inner loop): there `Hif` was usable as is.
+  - `simp only [lemma]` on an Iris goal also rewrites the hypotheses in the context (they are part of
+    the goal term); `rw [show nR = … ]` there rewrites every `nR`, the hypotheses' too.
+  - Facts like `sint.Z (W64 ↑nR) = ↑nR` kept in the context make `simp … at *; omega` time out
+    (`X/ExecCmds`): rewrite at the use instead.
+  - **Kernel "application type mismatch" on an `_proof_N` auxiliary** (omega's abstracted proofs) after
+    a conversion added a hypothesis (`H2b/Bcast`, `X/SC`): give the term directly
+    (`Int.natCast_nonneg j` for `0 ≤ ↑j`), or keep the new hypothesis local to the `have` that uses it.
+  - `simp only [sint.nat]` alone turns `sint.nat x` into `x.toInt.toNat` while other hypotheses keep
+    `sint.Z x`: two atoms for omega; unfold `sint.Z` together with it.
+- **Transitional fixes added in unconverted files** (marked `transitional`, to go with them):
+  `H2a/H2b/H2c/H2c2` `rw [Hf.1, model.nR_three]` (epFacts' lengths are `nR`), `H2a/{UpdAttr, Merge}`'s
+  loop-exit `hqv`, `H2b/Bcast`'s `ppo_elem`
+  over `ppoList_three`, `H2b/Phase1`'s and `H2b/Propose`'s loop facts, `H2c*`'s `N / 2` by `sdiv_nR_two`,
+  `B/Registry`, `N/WaitPeers`, `Start`'s `idSlotRes` at `[0, 1, 2]`, `B/NewReplica`'s `delayRPC` length.
+- **Next** (`/shared/tmp/zeldovich-proving-3/i76/h105/bin/order.py`): `H2a/{UpdAttr, Commit, Merge,
+  Reply, Results}` (`UpdAttr`'s and `Merge`'s loop exits carry a transitional `hqv` over `nR_three_int`), `H2/{Attr, InstOpen,
+  PreAccept}`, `H2b/{Bcast, Phase1, Propose}`, `H2c/*`, `H2c2/*`. The real work there: the loops
+  over the replicas written for three (`H2a/UpdAttr`'s `forIn_three`/`stq` and `H2a/Merge`'s
+  `List.range 3` fold become a fold over `List.range q`; `H2b/Phase1`'s `depsInit`; `H2b/Bcast`'s
+  broadcast loop `j ≤ 1` over `ppoList`'s first `N - 1` entries, `peersN`). Then the connection layer
+  `N/{ConnDefs, WaitPeers, ConnSlots, Connect}` (`slots`/`tri` are three explicit slots; `connectRes`'s
+  `nodes.length = 3` and the `List.replicate 3` peer slices go to `nR` with them), `B/{Registry,
+  NewReplica}` (the `crt` names `gc0 gc1 gc2` become `nR` allocations), `Server`/`Rpc`/`Client`/`Cfg`,
+  `Proto2P/Init`, `StartInit`/`Start` (remove `tracesAuth_three`, `predsSet_intro`). `H3/*` (Prepare,
+  recovery) stays for G1 and keeps its transitional fixes.
+
+**Step 2 progress, item 3: H2, H2a, H2b, H2c, H2c2 (2026-12-02, helper h113, branch
+`gryff-s2e/2026-12-02`).** Same scope (`PureT`/`PureA`/`H3` left; `WellFormed` at 3). Every module of
+`H2`, `H2a`, `H2b`, `H2c`, `H2c2` has `[model.GrN]` and no `Fin 3`, no `nR_three`, no transitional fix;
+`lake build Gryff` green.
+- **`H2a/UpdAttr`:** the model's `updateAttributes` is `foldRows (uaG …) st0 nR` then `uaH`
+  (`foldRows g init n`: the row steps `g 0 … g (n-1)`, `forIn_range_rows` from Lean's `forIn` over
+  `List.range n`); the loop invariant holds `rowSt g init q` (the state after `q` rows), stepped by
+  `rowSt_step` and closed by `rowSt_of` (no more `forIn_three`/`stq`).
+- **`H2a/Merge`:** the fold over `List.range nR` (`mergeAttributes_eq`), the loop exit at `q = nR`.
+- **`H2b/Bcast`:** `bcast_eq'` is `pure.bcast_peersN` (the pending outs are
+  `(pure.peersN k).map (.send · M)`); `ppo_elem k j` (`j + 2 ≤ nR`): `PreferredPeerOrder[j]` is the
+  `j`-th of `peersN k`; the loop invariants `j + 2 ≤ nR` (PreAccept/Accept: `sent < N - 1`) and
+  `j + 1 ≤ nR` (Commit), the exits by `List.drop_eq_nil_of_le` (`peersN_length = nR - 1`);
+  `drop_cons_of_getElem?` replaces `fin3_add`; `sint_nR_sub1` reads `N - 1`. `bcFixed`'s and
+  `fastPathQuorum_wp`'s `N ↦□ W64 nR`.
+- **`H2b/Phase1`:** `depsInit_succ` for `j < 5`, `depsInit_nR : depsInit nR = initDeps`.
+- **`H2c2`:** the `if e.R.N > 3` (committed-deps merge) and `e.R.N <= 3` gates of
+  `handlePreAccept{OK,Reply}` by `nR_gt3_dec`/`nR_le3_dec` (`H2c2/Base`); `H2c/Helpers` takes
+  `H2a/Reply`'s generic `sendPeer_some` instead of `H3/Pure`'s.
+- **The connection layer (same helper, later commits):** `N/ConnDefs`' `slots γ k S P cs` is
+  `[∗list] j ∈ finRange nR, if P j then slotOwn … else True`, `slots_acc` by
+  `bigSepL_lookup_acc_impl`; generic helpers there: `finRange_getElem?_val`, `finRange_acc` (one
+  element out, back with a predicate equal elsewhere), `bigSepL_congr_len` (two big seps over lists
+  of one length, equal element by element), `bigSepL_exists_getD` (a per-element existential gathered
+  into a list of witnesses). `N/ConnSlots`: `tri P` is `[∗list] j ∈ finRange nR, P j` (`tri_acc`,
+  `tri_sep`, `tri_merge`), `peers_tri` by `bigSepL_filter_ite`, `slices_split`/`slices_join` for any N
+  (`bigSepL_len_finRange`, `getD_map'`). `N/WaitPeers`: `cnt` a `countP` over `finRange nR`
+  (`countP_lt_of_missing`, `countP_above` by `nR_decide`, `cnt_full`, `cnt_upd`), `cS ↦* (finRange
+  nR).map cs` (`set_cs`). `Replica2/Specs.connectRes`: `nodes.length = nR`, the four peer slices
+  `List.replicate nR`. `B/NewReplica`: `crt_alloc` allocates the `nR` crt authorities (`ρ.crt` the
+  function `gs.getD · 0`).
+- **Left, all tied to the deployment's replica count** (so with item 4, "the deployment supplies n"):
+  `B/Registry` (`addrOf_mem`, `portAddr_lis_ok`: `k < 3` over the deployment's three
+  `replicaAddrs`), `B/NewReplica` (the registry's `nodes.length = 3`, `hN : nN = W64 3`, the
+  PreferredPeerOrder loop at 3), `Server/Deploy` (the master registry's `k < 3`, `predsSet_intro`),
+  `StartInit` (`stores0`, `lbs0`, `invFacts 3`, `preds0`/`claims0`/`cur0` over keys 0..2: these become
+  `List.range nR` folds, `Proto2P/Init`'s `preds0_lookup`/`cur0_lookup` then over `Fin nR`), `Start`
+  (`tracesAuth_three`, `idSlotRes` at `[0, 1, 2]`), `Server`/`Rpc`/`Client`/`Cfg`,
+  `Replica2/Results` (44 `Fin 3`, the per-replica linking). `H3/*` keeps its transitional fixes for
+  G1 (EPaxos*).
+
+**Step 2 progress, item 4: done, `WellFormed` takes 2 ≤ N ≤ 3 (2026-12-02, helper h120, branch
+`gryff-s2f/2026-12-02`).** The global `GrN.three` and every `_three` lemma are gone; the deployment
+supplies `n`: `GryffCfg` takes `[model.GrN]` and carries `cfg_nr : cfgD.replicas.length = nR`, and
+`gryff_robust` builds `⟨d.replicas.length, hD.nr_two, hD.nr_le⟩`. `Deployment.WF`'s `nr_eq` is
+`nr_two`/`nr_le`; Go's `WellFormed` checks `n < 2 || NReplicas < n` (`NReplicas` = 3 is now the most).
+`Cfg`'s facts are over `k < nR` (`replicaAddrs`/`replicaRpcAddrs` = `(range nR).map`,
+`mem_replicaAddrs`); `Server/*` (the master's `N`, slices of capacity `nR`, `deployInv` over `nR` slots,
+`predsSet_of_regPreds` gathers the `nR` registered predictions), `Client/*` (`c % nR`), `Rpc/Defs`,
+`Shares`, `B/{Registry,NewReplica}`, `StartInit` (`stores0`, `lbs0`, `preds0`, `claims0` folds over
+`range nR`; `cur0` over `curKeys`, grouped by receiver), `Start` (`gryffLas`/`gryffWild` over `nR`,
+`mono_list_alloc_halves`, `bigSepL_fupd_pers`; `gryff_start`'s server shares over `range (nR + 1)`),
+`Replica2/Results`, `examples/gryffnet/{ServerSpec,ServerProof,ProgsLinked,TopLevelRobustness}`.
+**H3 at n = 2 needed no new fact**: its transitional fixes went (`bcastPrepare`'s loop over
+`peersN`, `sendPeer_some` over `Fin nR`, `N/2` by `sdiv_nR_two`) and every recovery proof checked
+unchanged otherwise. `Server/MasterRun`'s `wp_Master_Run'` needs `maxHeartbeats 4000000` (52s).
+Go evidence: `TestDeployment` (`GRYFFNET_NREP`) at N = 2 and N = 3, porcupine Ok on every run, every
+operation answered; the test now kills each run's machines when the run returns (before, they lived
+until the whole test ended, ~1300 processes for 200 runs). No axiom, `sorry` or premise added; the
+statement's text changed only in its comments' bounds.
+
 **Step 3: the N > 3 branch, for n ∈ {4, 5} (5-10 helper-weeks, 3-8k new lines, uncertain). Widens
 `WellFormed` to `2 <= N <= 5`, the code's maximum.**
 - **Model** (`Model/Step*`, about 0.5-1k lines; the Go model's proofs in `H*`/`X` follow, about

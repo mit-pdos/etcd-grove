@@ -19,6 +19,8 @@ namespace Perennial.gryff.pure
 
 open model kahn proto dsverify_lab.harness
 
+variable [GrN]
+
 /-! ## The counters' flow -/
 
 /-- `v` is the `(numReplicasExecuted, repliedClient)` of instance `(q, i)`'s bookkeeping in `s`. -/
@@ -337,7 +339,7 @@ def Ev.xspecial : Ev → Bool
   | _ => false
 
 set_option maxHeartbeats 4000000 in
-theorem step_noX {r : Fin 3} {s s' : RState} {e : Ev} {o : List Out}
+theorem step_noX {r : Fin nR} {s s' : RState} {e : Ev} {o : List Out}
     (h : stepR r s e = .ok (s', o)) (he : Ev.xspecial e = false) : NoX o := by
   cases e with
   | read =>
@@ -345,7 +347,7 @@ theorem step_noX {r : Fin 3} {s s' : RState} {e : Ev} {o : List Out}
     intro x hx; obtain ⟨dd, rfl, -⟩ := ho x hx; rfl
   | write =>
     obtain ⟨-, -, -, -, -, m0, -, -, -, rfl⟩ := stepClientWrite_spec h
-    intro x hx; simp at hx; rcases hx with rfl | rfl | rfl <;> rfl
+    intro x hx; obtain ⟨j, -, rfl⟩ := List.mem_map.1 hx; rfl
   | rmw =>
     change stepClientRMW _ _ _ _ _ _ _ = _ at h
     unfold stepClientRMW at h; peel h; replace h := (handlePropose_ok h).2.2; unfold handleProposeBody at h
@@ -396,7 +398,7 @@ theorem stepClientRMW_lf {s s' : RState} {rid cid : w32} {k : w64} {d : Dep} {a 
 set_option maxHeartbeats 4000000 in
 /-- The counters' flow of every step but `handleExecuted`'s (direct or after an
 `ExecuteOverwrite` to self). -/
-theorem step_lflow {r : Fin 3} {s s' : RState} {e : Ev} {o : List Out}
+theorem step_lflow {r : Fin nR} {s s' : RState} {e : Ev} {o : List Out}
     (h : stepR r s e = .ok (s', o)) (he : Ev.mspecial e = false) : LFlow s s' := by
   cases e with
   | read => exact (stepClientRead_eqip h).lf

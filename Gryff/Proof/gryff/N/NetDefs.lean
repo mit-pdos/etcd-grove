@@ -32,6 +32,8 @@ namespace Perennial.gryff.netN
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net proto
 open Perennial.gryff.model (Msg)
 
+variable [model.GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section net
@@ -40,7 +42,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS]
 variable [sem : go.Semantics]
 
 /-- `peerWriterAt`'s body: see the module header. -/
-def peerWriterB (γ : GryffNames GF) (k q : Fin 3) (w : Loc) (ms : List Msg) : IProp GF :=
+def peerWriterB (γ : GryffNames GF) (k q : Fin model.nR) (w : Loc) (ms : List Msg) : IProp GF :=
   iprop(∃ (wr : wire.WSt GF) (J Q : List w8 → IProp GF) (hdr W sent pend : List w8)
       (err : GoInterface),
     wire.writerOk wr J Q ∗ wire.ownWriter w wr J Q sent pend err ∗

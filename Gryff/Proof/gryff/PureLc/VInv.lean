@@ -18,6 +18,8 @@ namespace Perennial.gryff.pure
 
 open model kahn proto
 
+variable [GrN]
+
 /-- L3's predicate in run `L`. -/
 def QL (L : List Label) (v : w64) (t : model.Tag) : Prop := Prod L v t ∧ 0 ≤ sint.Z t.rmwc
 
@@ -27,17 +29,17 @@ theorem QL_zero (L : List Label) : QL L 0 model.tag0 :=
 
 /-- The values invariant of a configuration. -/
 def VInv (L : List Label) (c : Cfg gNet) : Prop :=
-  ∀ j : Fin 3, VS (QL L) (stR c j) ∧ ∀ m ∈ infR c j, VM (QL L) m
+  ∀ j : Fin nR, VS (QL L) (stR c j) ∧ ∀ m ∈ infR c j, VM (QL L) m
 
 /-- A configuration on a prefix of `L` holds `L`'s cut states. -/
 theorem stR_prefix {L l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c)
-    (hpre : l <+: L) (r : Fin 3) : stR c r = cutSt L l.length r := by
+    (hpre : l <+: L) (r : Fin nR) : stR c r = cutSt L l.length r := by
   obtain ⟨L2, rfl⟩ := hpre
   rw [grun_st h r]; unfold cutSt; rw [List.take_left' rfl, List.take_length]
 
 /-- An RMW whose instance some replica executed (with a result) has that result. -/
 theorem rmwRes_of_exec {L : List Label} {cL : Cfg gNet} (hL : GRun (Cfg.init gNet) L cL) {o : Op}
-    {r : Fin 3} {vt : ValTag} (hm : (rmwInst L o, vt) ∈ execSeq r (projR L r)) :
+    {r : Fin nR} {vt : ValTag} (hm : (rmwInst L o, vt) ∈ execSeq r (projR L r)) :
     rmwRes L o = some vt := by
   cases hr : rmwRes L o with
   | some vt' =>
@@ -56,7 +58,7 @@ theorem rmwRes_of_exec {L : List Label} {cL : Cfg gNet} (hL : GRun (Cfg.init gNe
 
 /-- **Source: an execution's result is produced.** -/
 theorem src_exec {L l : List Label} {cL c : Cfg gNet} (hL : GRun (Cfg.init gNet) L cL)
-    (h : GRun (Cfg.init gNet) l c) (hi : VInv L c) {i : Fin 3} {q i' : w32}
+    (h : GRun (Cfg.init gNet) l c) (hi : VInv L c) {i : Fin nR} {q i' : w32}
     (hpre : l ++ [(i, .exec q i')] <+: L) {s' : RState} {o : List Out}
     (hs : stepR i (stR c i) (.exec q i') = .ok (s', o)) {vt : ValTag} (hv : execRes o = some vt) :
     QL L vt.v vt.t := by
@@ -103,7 +105,7 @@ theorem src_exec {L l : List Label} {cL c : Cfg gNet} (hL : GRun (Cfg.init gNet)
 
 /-- **Source: a write's new `WriteTag`, with its value, is produced.** -/
 theorem src_write {L l : List Label} {cL c : Cfg gNet} (hL : GRun (Cfg.init gNet) L cL)
-    (h : GRun (Cfg.init gNet) l c) (hi : VInv L c) {i : Fin 3} {m : Write1ReplyM}
+    (h : GRun (Cfg.init gNet) l c) (hi : VInv L c) {i : Fin nR} {m : Write1ReplyM}
     (hpre : l ++ [(i, .msg (.write1Reply m))] <+: L) {s' : RState} {o : List Out}
     (hs : stepR i (stR c i) (.msg (.write1Reply m)) = .ok (s', o)) {K : w64} {w w' : WriteOp}
     (hw : (stR c i).wops.get? K = some w) (hn : w.writeTag = none) (hw' : s'.wops.get? K = some w')
@@ -181,7 +183,7 @@ theorem src_write {L l : List Label} {cL c : Cfg gNet} (hL : GRun (Cfg.init gNet
         (by rw [show c' + 1 + (jn - (c' + 1)) = jn by omega, hseq]; exact hw)
       rw [hn] at this; cases this
 
-theorem vinv_step {L l : List Label} {cL c c' : Cfg gNet} {i : Fin 3} {e : Ev} {x : List Ext}
+theorem vinv_step {L l : List Label} {cL c c' : Cfg gNet} {i : Fin nR} {e : Ev} {x : List Ext}
     (hL : GRun (Cfg.init gNet) L cL) (h : GRun (Cfg.init gNet) l c) (hi : VInv L c)
     (hs : GStep c i e c' x) (hpre : l ++ [(i, e)] <+: L) : VInv L c' := by
   obtain ⟨s', o, hst⟩ := StepAt.of h hs
@@ -217,7 +219,7 @@ theorem vinv {L : List Label} {cL : Cfg gNet} (hL : GRun (Cfg.init gNet) L cL) :
 
 /-- L3 at a cut's states. -/
 theorem vinv_cut {L : List Label} {cL : Cfg gNet} (hL : GRun (Cfg.init gNet) L cL) (n : Nat)
-    (r : Fin 3) : VS (QL L) (cutSt L n r) := by
+    (r : Fin nR) : VS (QL L) (cutSt L n r) := by
   obtain ⟨cn, h1, -, h3⟩ := grun_cut hL n
   have hs : stR cn r = cutSt L n r := by
     obtain ⟨o', ho'⟩ := h3 r; unfold cutSt; rw [stOf_of_runP ho']; rfl

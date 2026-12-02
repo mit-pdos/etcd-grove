@@ -23,6 +23,8 @@ namespace Perennial.gryff.pure
 
 open model kahn proto
 
+variable [GrN]
+
 section
 variable (Q : w64 → model.Tag → Prop)
 
@@ -675,7 +677,7 @@ theorem stepWrite1Reply_v {s s' : RState} {m : Write1ReplyM} {o : List Out}
 end
 
 /-- **L3 per step.** -/
-theorem step_v {Q : w64 → model.Tag → Prop} {r : Fin 3} {s s' : RState} {e : Ev} {o : List Out}
+theorem step_v {Q : w64 → model.Tag → Prop} {r : Fin nR} {s s' : RState} {e : Ev} {o : List Out}
     (h : stepR r s e = .ok (s', o)) (hq0 : Q 0 model.tag0) (hs : VS Q s)
     (hm : ∀ m, e.recv = some m → VM Q m)
     (hsE : ∀ q i, e = .exec q i → ∀ vt, execRes o = some vt → QV Q vt)

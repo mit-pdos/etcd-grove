@@ -13,6 +13,8 @@ namespace Perennial.gryff.replica2
 
 open Perennial.gryff.model
 
+variable [GrN]
+
 /-- A new max tag (`read.maxValTag == nil || vt.T.GreaterThan(read.maxValTag.T)`). -/
 def r1New (read : ReadOp) (m : Read1ReplyM) : Bool :=
   match read.maxValTag with
@@ -43,7 +45,7 @@ def r1C (b : ReadOp) : ReadOp :=
 
 /-- The replicas a Read2 goes to. -/
 def r2Reps (c : ReadOp) : List w32 :=
-  ([0, 1, 2] : List w32).filter (fun i => !(c.replicasWithMaxTag.contains i))
+  replicaIds.filter (fun i => !(c.replicasWithMaxTag.contains i))
 
 /-- The state with the read op `r` stored back. -/
 def r1Put (s : RState) (read : ReadOp) (m : Read1ReplyM) (r : ReadOp) : RState :=
@@ -110,16 +112,18 @@ theorem r1C_f (b : ReadOp) (h : b.determinedReadVal = false) :
 
 /-- The replicas `HandleRead1Reply`'s loop has collected after `i`: those below `i` not in `L`. -/
 def r2After (L : List w32) (iv : w32) : List w32 :=
-  (([W32 0, W32 1, W32 2] : List w32).take (sint.nat iv)).filter (fun x => !(L.contains x))
+  (replicaIds.take (sint.nat iv)).filter (fun x => !(L.contains x))
 
-theorem r2After_succ (L : List w32) (iv : w32) (h0 : 0 ≤ sint.Z iv) (h3 : sint.Z iv < 3) :
+theorem r2After_succ (L : List w32) (iv : w32) (h0 : 0 ≤ sint.Z iv) (h3 : sint.Z iv < nR) :
     r2After L (iv + W32 1) = r2After L iv ++ (if L.contains iv then [] else [iv]) := by
   unfold r2After
-  rw [take3_succ iv h0 h3, List.filter_append]
+  rw [takeN_succ iv h0 h3, List.filter_append]
   by_cases h : iv ∈ L <;> simp [h, List.filter]
 
-theorem r2After_three (L : List w32) :
-    r2After L (W32 3) = ([0, 1, 2] : List w32).filter (fun i => !(L.contains i)) := rfl
+theorem r2After_end (L : List w32) (iv : w32) (h : sint.Z iv = nR) :
+    r2After L iv = replicaIds.filter (fun i => !(L.contains i)) := by
+  unfold r2After
+  rw [List.take_of_length_le (by rw [replicaIds_length]; simp only [sint.nat, sint.Z] at *; omega)]
 
 theorem ct_step (L : List w32) (j : Nat) (kk iv : w32) (h : L[j]? = some kk) (hne : iv ≠ kk)
     (hc : (L.take j).contains iv = false) : (L.take (j + 1)).contains iv = false := by
@@ -136,11 +140,12 @@ theorem ct_hit (L : List w32) (j : Nat) (iv : w32) (h : L[j]? = some iv) : L.con
   simpa using this
 
 /-- The read op when its Read2s are sent (`numRead2Replies` set), and after (`sentRead2Round`). -/
-def r2Y (c : ReadOp) : ReadOp := { c with numRead2Replies := 3 - BitVec.ofNat 64 (r2Reps c).length }
+def r2Y (c : ReadOp) : ReadOp :=
+  { c with numRead2Replies := BitVec.ofNat 64 nR - BitVec.ofNat 64 (r2Reps c).length }
 
 def r2Z (c : ReadOp) : ReadOp := { r2Y c with sentRead2Round := true }
 
-theorem stepRead1Reply_inv (k : Fin 3) (s s' : RState) (m : Read1ReplyM) (outs : List Out)
+theorem stepRead1Reply_inv (k : Fin nR) (s s' : RState) (m : Read1ReplyM) (outs : List Out)
     (h : stepR k s (.msg (.read1Reply m)) = .ok (s', outs)) :
     (s.rops.get? (shiftInts m.requestId m.clientId) = none ∧ s' = s ∧ outs = []) ∨
     ∃ read, s.rops.get? (shiftInts m.requestId m.clientId) = some read ∧
@@ -162,7 +167,7 @@ theorem stepRead1Reply_inv (k : Fin 3) (s s' : RState) (m : Read1ReplyM) (outs :
               (.read2 ⟨(r1C (r1B s read m)).requestId, (r1C (r1B s read m)).clientId, 0, rv,
                 s.id⟩) = some outs ∧
             s' = r1Put s read m { r1C (r1B s read m) with
-                numRead2Replies := 3 - BitVec.ofNat 64 (r2Reps (r1C (r1B s read m))).length,
+                numRead2Replies := BitVec.ofNat 64 nR - BitVec.ofNat 64 (r2Reps (r1C (r1B s read m))).length,
                 sentRead2Round := true })))) := by
   simp only [stepR, stepRead1Reply, bind, Except.bind, pure, Except.pure, never, disabled, dead,
     FailM.failNever, FailM.failDisabled, FailM.failDead] at h

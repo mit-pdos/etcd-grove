@@ -38,6 +38,8 @@ namespace Perennial.gryff.netN
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net proto
 
+variable [model.GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 /-! ## The handshake's bits -/
@@ -122,30 +124,26 @@ instance clientReplyOk_pers (γ : GryffNames GF) (cid : w32) (m : List w8) :
   unfold clientReplyOk; infer_instance
 
 theorem replicaAddrs_idx {a : GoString} (ha : a ∈ replicaAddrs) :
-    ∃ j, j < 3 ∧ portAddr j = a := by
-  simp only [replicaAddrs, List.mem_cons, List.not_mem_nil, or_false] at ha
-  rcases ha with rfl | rfl | rfl
-  · exact ⟨0, by decide, rfl⟩
-  · exact ⟨1, by decide, rfl⟩
-  · exact ⟨2, by decide, rfl⟩
+    ∃ j, j < model.nR ∧ portAddr j = a :=
+  mem_replicaAddrs.1 ha
 
 /-- A replica port's id is persistent (it is its node's registered id). -/
-theorem portId_pers (γ : GryffNames GF) (a : GoString) (id : w32) (ha : a ∈ replicaAddrs) :
+theorem portId_pers (γ : GryffNames GF) (a : GoString) (id : w32) (_ha : a ∈ replicaAddrs) :
     portId γ a id ⊢ □ portId γ a id := by
-  obtain ⟨j, hj, rfl⟩ := replicaAddrs_idx ha
-  iintro H
-  ihave #H' := (portId_node γ j id hj).1 $$ H
+  unfold portId
+  iintro ⟨%j, %hj, #H⟩
   imodintro
-  iapply (portId_node γ j id hj).2 $$ H'
+  iexists j; iframe H; ipureintro; exact hj
 
 /-- A replica port has one id. -/
-theorem portId_agree (γ : GryffNames GF) (a : GoString) (i j : w32) (ha : a ∈ replicaAddrs) :
+theorem portId_agree (γ : GryffNames GF) (a : GoString) (i j : w32) (_ha : a ∈ replicaAddrs) :
     portId γ a i ∗ portId γ a j ⊢ ⌜i = j⌝ := by
-  obtain ⟨n, hn, rfl⟩ := replicaAddrs_idx ha
-  iintro ⟨Hi, Hj⟩
-  ihave Hi := (portId_node γ n i hn).1 $$ Hi
-  ihave Hj := (portId_node γ n j hn).1 $$ Hj
-  ihave %h := nodeIdIs_agree γ.proto n (W64 (uint.Z i)) (W64 (uint.Z j)) $$ [$Hi $Hj]
+  unfold portId
+  iintro ⟨⟨%n, ⟨%hn, %he⟩, Hi⟩, ⟨%n', ⟨%hn', %he'⟩, Hj⟩⟩
+  have := model.nR_le_three
+  have e : n' = n := portAddr_inj (by omega) (by omega) (he'.symm.trans he)
+  subst e
+  ihave %h := nodeIdIs_agree γ.proto n' (W64 (uint.Z i)) (W64 (uint.Z j)) $$ [$Hi $Hj]
   ipureintro
   apply BitVec.eq_of_toNat_eq
   have h2 := congrArg BitVec.toNat h
@@ -173,7 +171,7 @@ instance clientConnAt_timeless (γ : GryffNames GF) (hs : w32) (cid : Nat) :
     Timeless (clientConnAt γ hs cid) := by
   unfold clientConnAt; infer_instance
 
-instance peerStreamOk_timeless (γ : ProtoNames) (k q : Fin 3) (W : List w8) :
+instance peerStreamOk_timeless (γ : ProtoNames) (k q : Fin model.nR) (W : List w8) :
     Timeless (peerStreamOk (GF := GF) γ k q W) := by
   unfold peerStreamOk predIdIs traceLb; infer_instance
 
@@ -238,7 +236,7 @@ theorem acc_dial (γ : GryffNames GF) (a : GoString) (c : Nat) (hs : w32) (Y : L
     protoPrefix (gryffWireP γ a) c (u32Le hs ++ Y) ⊢
       ∃ body, ⌜Y <+: body⌝ ∗
         ((∃ (id dst : w32), ⌜hs = id ||| peerMark ∧ id < peerMark⌝ ∗ □ peerRole γ a id ∗
-            □ portId γ a dst ∗ peerStreamOk γ.proto (rid3 id) (rid3 dst) body) ∨
+            □ portId γ a dst ∗ peerStreamOk γ.proto (ridOfW id) (ridOfW dst) body) ∨
          (⌜hs < peerMark⌝ ∗ clientConnAt γ hs c ∗ ∃ last, clientReqsOk γ hs last body)) := by
   iintro #Hp
   unfold protoPrefix
@@ -269,9 +267,9 @@ theorem acc_dial (γ : GryffNames GF) (a : GoString) (c : Nat) (hs : w32) (Y : L
 
 /-- A peer's handshake read by the acceptor `k` (port `a`): the peer's id is above `k`, below 3. -/
 theorem acc_peer_ids (γ : GryffNames GF) (a : GoString) (ha : a ∈ replicaAddrs) (c : Nat)
-    (hs : w32) (k : Fin 3) (hp : ¬ hs < peerMark) :
+    (hs : w32) (k : Fin model.nR) (hp : ¬ hs < peerMark) :
     protoPrefix (gryffWireP γ a) c (u32Le hs) ∗ □ portId γ a (W32 (k.val : Int)) ⊢
-      ⌜k.val < (hs &&& ~~~peerMark).toNat ∧ (hs &&& ~~~peerMark).toNat < 3⌝ := by
+      ⌜k.val < (hs &&& ~~~peerMark).toNat ∧ (hs &&& ~~~peerMark).toNat < model.nR⌝ := by
   iintro ⟨#HI, #Hk⟩
   rw [show u32Le hs = u32Le hs ++ [] by simp]
   ihave ⟨%body, -, Hcase⟩ := acc_dial γ a c hs [] $$ HI
@@ -285,6 +283,7 @@ theorem acc_peer_ids (γ : GryffNames GF) (a : GoString) (ha : a ∈ replicaAddr
     rw [heq]
     ipureintro
     have hk := k.isLt
+    have := model.nR_le_three
     simp only [uint.Z, BitVec.toNat_ofInt] at Hids
     constructor <;> omega
   · exact absurd Hlt hp
@@ -303,7 +302,7 @@ theorem acc_client_conn (γ : GryffNames GF) (a : GoString) (c : Nat) (hs : w32)
 /-- The accepted peer connection's reader bridge (peer `q`, acceptor `k` on port `a`; the reader
 `peerReaderB`'s peek). -/
 theorem acc_peer_reader (γ : GryffNames GF) (a : GoString) (ha : a ∈ replicaAddrs) (c : Nat)
-    (k q : Fin 3) (br : Loc) (rd : wire.RSt GF) :
+    (k q : Fin model.nR) (br : Loc) (rd : wire.RSt GF) :
     □ portId γ a (W32 (k.val : Int)) ⊢
       □ (∀ Y, ⌜Y ≠ []⌝ -∗
         wire.ownReader br rd (recvTokL (Gg := hG.goose_globalGS) c true (gryffWireP γ a))
@@ -322,7 +321,7 @@ theorem acc_peer_reader (γ : GryffNames GF) (a : GoString) (ha : a ∈ replicaA
     subst Hd
     have heq := or_peerMark_inj _ _ (W32_lt_peerMark q) Hid.2 Hid.1
     subst heq
-    rw [rid3_W32, rid3_W32] at *
+    rw [ridOfW_W32, ridOfW_W32] at *
     imodintro
     iexists body
     iframe Hps
@@ -331,7 +330,7 @@ theorem acc_peer_reader (γ : GryffNames GF) (a : GoString) (ha : a ∈ replicaA
 
 /-- The accepted peer connection's writer bridge (acceptor `k` on port `a`, peer `q`). -/
 theorem acc_peer_writer (γ : GryffNames GF) (a : GoString) (ha : a ∈ replicaAddrs) (c : Nat)
-    (k q : Fin 3) :
+    (k q : Fin model.nR) :
     □ portId γ a (W32 (k.val : Int)) ∗
       sentLb (Gg := hG.goose_globalGS) c false (u32Le (peerHs q)) ⊢
       □ (∀ X, peerStreamOk γ.proto k q X -∗ □ gryffWireQ γ a c ([] ++ X)) := by
@@ -354,7 +353,7 @@ theorem acc_peer_writer (γ : GryffNames GF) (a : GoString) (ha : a ∈ replicaA
   isplitr
   · ipureintro; exact ⟨rfl, W32_lt_peerMark q⟩
   iframe Hk
-  rw [rid3_W32, rid3_W32]
+  rw [ridOfW_W32, ridOfW_W32]
   iexact Hps
 
 /-- The accepted client connection's reader bridge (`clientConnIn`'s peek). -/
@@ -443,7 +442,7 @@ theorem gryffWireQ_closed (γ : GryffNames GF) (a : GoString) :
 /-- The dialer `k`'s reader bridge on its connection to `q`'s port `a` (its handshake sent):
 what `q` writes is `q`'s stream to `k`. -/
 theorem dial_reader (γ : GryffNames GF) (a : GoString) (ha : a ∈ replicaAddrs) (c : Nat)
-    (k q : Fin 3) (br : Loc) (rd : wire.RSt GF) :
+    (k q : Fin model.nR) (br : Loc) (rd : wire.RSt GF) :
     □ portId γ a (W32 (q.val : Int)) ∗
       sentLb (Gg := hG.goose_globalGS) c false (u32Le (peerHs k)) ⊢
       □ (∀ Y, ⌜Y ≠ []⌝ -∗
@@ -477,7 +476,7 @@ theorem dial_reader (γ : GryffNames GF) (a : GoString) (ha : a ∈ replicaAddrs
     subst Hd
     have heq := or_peerMark_inj _ _ (W32_lt_peerMark k) Hid.2 Hid.1
     subst heq
-    rw [rid3_W32, rid3_W32]
+    rw [ridOfW_W32, ridOfW_W32]
     imodintro
     iexists full
     iframe Hps

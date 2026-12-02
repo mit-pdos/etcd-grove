@@ -25,10 +25,12 @@ open Perennial.gryff.replica2 (Repl2Names rid32)
 open Perennial.gryff.pure (stOf)
 open github_com.goose_lang.primitive (ProphId)
 
+variable [model.GrN]
+
 section
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [π : NetProtoGS] [sem : go.Semantics]
-variable {k : Fin 3} {ρ : Repl2Names} {r h : Loc} {p : ProphId}
+variable {k : Fin model.nR} {ρ : Repl2Names} {r h : Loc} {p : ProphId}
 variable [gryff_sem : src.gryff.Assumptions]
 
 set_option goose.wp.extras true
@@ -54,9 +56,8 @@ theorem committedCopy_of {s : RState} {q i : w32} {c : Copy} (hb : inBox q i = t
     committedCopy s (sint.Z q, sint.Z i) = some c := by
   have hq : BitVec.ofInt 32 (sint.Z q) = q := BitVec.ofInt_toInt
   have hi : BitVec.ofInt 32 (sint.Z i) = i := BitVec.ofInt_toInt
-  simp only [model.nR_three_int, inBox, decide_eq_true_eq] at hb
+  simp only [inBox, decide_eq_true_eq] at hb
   unfold committedCopy
-  simp only [model.nR_three_int]
   rw [if_pos hb]
   simp only [hq, hi, hc]
   rw [if_pos hs]
@@ -94,6 +95,10 @@ theorem euv_set_facts {X : List Node} (euv : List w32) (qn : Nat) (e1 e' : w32)
 theorem sint32_succ (x : w32) (h : sint.Z x < 2 ^ 31 - 1) : sint.Z (x + W32 1) = sint.Z x + 1 := by
   word
 
+theorem sint32_succ_of (x : w32) (h0 : 0 ≤ sint.Z (x + W32 1)) (h1 : -1 ≤ sint.Z x) :
+    sint.Z (x + W32 1) = sint.Z x + 1 := by
+  word
+
 theorem slotView_some_open {ρ : Repl2Names} {xs : XS} {s : RState} {q i : w32} {pw : Loc}
     {c : Copy} (hc : s.inst q i = some c) :
     slotView (GF := GF) ρ xs s q i pw ⊣⊢
@@ -118,7 +123,7 @@ theorem EP_slot (xs : XS) (s : RState) (q i : w32) (hb : inBox q i = true) :
     epaxosOwnG (GF := GF) ρ h r xs s ⊢ ∃ (ispS sq : GoSlice) (isp : List GoSlice)
         (ptrs : List Loc) (pw : Loc),
       h.[src.gryff.EPaxosRMWHandler, go!"InstanceSpace"] ↦□ ispS ∗ ispS ↦*□ isp ∗
-      ⌜isp[(sint.Z q).toNat]? = some sq ∧ ptrs[(sint.Z i).toNat]? = some pw ∧ isp.length = 3 ∧
+      ⌜isp[(sint.Z q).toNat]? = some sq ∧ ptrs[(sint.Z i).toNat]? = some pw ∧ isp.length = model.nR ∧
         ptrs.length = nSlots⌝ ∗
       sq ↦* ptrs ∗ slotView ρ xs s q i pw ∗
       (sq ↦* ptrs -∗ slotView ρ xs s q i pw -∗ epaxosOwnG ρ h r xs s) := by
@@ -126,7 +131,7 @@ theorem EP_slot (xs : XS) (s : RState) (q i : w32) (hb : inBox q i = true) :
   icases (epaxosOwnG_open ..).1 $$ HEP with ⟨%ispS, %crtS, %c1S, %isp, %msR, %pvtR, %cfs, %M,
     %cu, %pm, #HhR, #HnoC, #HIS, #Hisp, #Hcrt, #Hc1, #Hc1s, #Hms, #Hpvt, Hcu, Hcrtv, HM, HMe,
     Hrows, Hinsts, Hmono, Hconfs, Hconf, Hpm, Hrst, %Hep⟩
-  have hq3 : 0 ≤ sint.Z q ∧ sint.Z q < 3 ∧ 0 ≤ sint.Z i ∧ sint.Z i < model.SLOTS := by
+  have hq3 : 0 ≤ sint.Z q ∧ sint.Z q < model.nR ∧ 0 ≤ sint.Z i ∧ sint.Z i < model.SLOTS := by
     simpa [inBox] using hb
   have hqn : (sint.Z q).toNat < isp.length := by rw [Hep.1]; omega
   obtain ⟨sq, hsq⟩ : ∃ sq, isp[(sint.Z q).toNat]? = some sq := ⟨_, List.getElem?_eq_getElem hqn⟩
@@ -185,7 +190,7 @@ theorem ExecLaws.LA_slot (L : ExecLaws (GF := GF) k ρ r h p) (t : List Ev) (xs 
     (q i : w32) (hb : inBox q i = true) :
     L.LA t xs ⊢ ∃ (ispS sq : GoSlice) (isp : List GoSlice) (ptrs : List Loc) (pw : Loc),
       h.[src.gryff.EPaxosRMWHandler, go!"InstanceSpace"] ↦□ ispS ∗ ispS ↦*□ isp ∗
-      ⌜isp[(sint.Z q).toNat]? = some sq ∧ ptrs[(sint.Z i).toNat]? = some pw ∧ isp.length = 3 ∧
+      ⌜isp[(sint.Z q).toNat]? = some sq ∧ ptrs[(sint.Z i).toNat]? = some pw ∧ isp.length = model.nR ∧
         ptrs.length = nSlots⌝ ∗
       sq ↦* ptrs ∗ slotView ρ xs (stOf k t) q i pw ∗
       (sq ↦* ptrs -∗ slotView ρ xs (stOf k t) q i pw -∗ L.LA t xs) := by
@@ -209,7 +214,7 @@ theorem ExecLaws.LA_slot (L : ExecLaws (GF := GF) k ρ r h p) (t : List Ev) (xs 
 theorem EP_crt (xs : XS) (s : RState) :
     epaxosOwnG (GF := GF) ρ h r xs s ⊢ ∃ crtS : GoSlice,
       h.[src.gryff.EPaxosRMWHandler, go!"crtInstance"] ↦□ crtS ∗ crtS ↦* s.crtInstance ∗
-      ⌜s.crtInstance.length = 3⌝ ∗ (crtS ↦* s.crtInstance -∗ epaxosOwnG ρ h r xs s) := by
+      ⌜s.crtInstance.length = model.nR⌝ ∗ (crtS ↦* s.crtInstance -∗ epaxosOwnG ρ h r xs s) := by
   iintro HEP
   icases (epaxosOwnG_open ..).1 $$ HEP with ⟨%ispS, %crtS, %c1S, %isp, %msR, %pvtR, %cfs, %M,
     %cu, %pm, #HhR, #HnoC, #HIS, #Hisp, #Hcrt, #Hc1, #Hc1s, #Hms, #Hpvt, Hcu, Hcrtv, HM, HMe,
@@ -228,7 +233,7 @@ theorem EP_crt (xs : XS) (s : RState) :
 theorem ExecLaws.LA_crt (L : ExecLaws (GF := GF) k ρ r h p) (t : List Ev) (xs : XS) :
     L.LA t xs ⊢ ∃ crtS : GoSlice,
       h.[src.gryff.EPaxosRMWHandler, go!"crtInstance"] ↦□ crtS ∗ crtS ↦* (stOf k t).crtInstance ∗
-      ⌜(stOf k t).crtInstance.length = 3⌝ ∗ (crtS ↦* (stOf k t).crtInstance -∗ L.LA t xs) := by
+      ⌜(stOf k t).crtInstance.length = model.nR⌝ ∗ (crtS ↦* (stOf k t).crtInstance -∗ L.LA t xs) := by
   iintro HLA
   icases (L.LA_open ..).1 $$ HLA with ⟨HTH, HPr, HRs, HEP, Hxs1, HPO, HBt⟩
   icases EP_crt xs (stOf k t) $$ HEP with ⟨%crtS, #Hcrt, Hcrtv, %Hl, Hclose⟩
@@ -242,9 +247,9 @@ theorem ExecLaws.LA_crt (L : ExecLaws (GF := GF) k ρ r h p) (t : List Ev) (xs :
   ihave HEP := Hclose $$ Hcrtv
   iapply (L.LA_open ..).2; iframe
 
-theorem monoNat_lb_of_bigSep (ρ : Repl2Names) (f : Fin 3 → Nat) (qf : Fin 3) :
-    ([∗list] q ∈ List.finRange 3, monoNatAuthOwn (GF := GF) (ρ.crt q) 1 (f q)) ⊢
-      ([∗list] q ∈ List.finRange 3, monoNatAuthOwn (ρ.crt q) 1 (f q)) ∗
+theorem monoNat_lb_of_bigSep (ρ : Repl2Names) (f : Fin model.nR → Nat) (qf : Fin model.nR) :
+    ([∗list] q ∈ List.finRange model.nR, monoNatAuthOwn (GF := GF) (ρ.crt q) 1 (f q)) ⊢
+      ([∗list] q ∈ List.finRange model.nR, monoNatAuthOwn (ρ.crt q) 1 (f q)) ∗
         monoNatLbOwn (ρ.crt qf) (f qf) := by
   refine persistent_entails_left ?_
   refine ((BigSepL.bigSepL_lookup_acc (i := qf.val) (x := qf) (by simp)).1).trans ?_
@@ -252,7 +257,7 @@ theorem monoNat_lb_of_bigSep (ρ : Repl2Names) (f : Fin 3 → Nat) (qf : Fin 3) 
 
 /-- A lower bound of `crtInstance[q]`. -/
 theorem ExecLaws.LA_crtLb (L : ExecLaws (GF := GF) k ρ r h p) (t : List Ev) (xs : XS)
-    (qf : Fin 3) :
+    (qf : Fin model.nR) :
     L.LA t xs ⊢ L.LA t xs ∗ monoNatLbOwn (ρ.crt qf) (sint.Z ((stOf k t).crt (rid32 qf))).toNat := by
   iintro HLA
   icases (L.LA_open ..).1 $$ HLA with ⟨HTH, HPr, HRs, HEP, Hxs1, HPO, HBt⟩
@@ -295,19 +300,19 @@ theorem ExecLaws.closed_relock (L : ExecLaws (GF := GF) k ρ r h p) (t : List Ev
 
 /-- An element of `instancesToRecover` (`recoverChanPG`): the trigger `&instanceId{q, i}` with a
 lower bound of `crtInstance[q]` above `i`. -/
-theorem recover_elem (ρ : Repl2Names) (pl : Loc) (q i : w32) (qf : Fin 3) (n : Nat)
+theorem recover_elem (ρ : Repl2Names) (pl : Loc) (q i : w32) (qf : Fin model.nR) (n : Nat)
     (hqf : qf.val = (sint.Z q).toNat) (hq0 : 0 ≤ sint.Z q) (hi : 0 ≤ sint.Z i)
     (hn : (sint.Z i).toNat + 1 ≤ n) :
     pl ↦ src.gryff.instanceId.mk q i ∗ monoNatLbOwn (ρ.crt qf) n ⊢ recoverChanPG (GF := GF) ρ pl := by
   unfold recoverChanPG
   iintro ⟨Hp, #Hlb⟩
-  have hq3 : sint.Z q < 3 := by have := qf.isLt; omega
+  have hq3 : sint.Z q < model.nR := by have := qf.isLt; omega
   iexists q, i
   iframe Hp
   isplitr
-  · ipureintro; simp only [model.nR_three_int, model.rowOk, decide_eq_true_eq]; omega
+  · ipureintro; simp only [model.rowOk, decide_eq_true_eq]; omega
   iexists hq3
-  have he : (⟨(sint.Z q).toNat, by omega⟩ : Fin 3) = qf := Fin.ext hqf.symm
+  have he : (⟨(sint.Z q).toNat, by omega⟩ : Fin model.nR) = qf := Fin.ext hqf.symm
   rw [he]
   iapply (monoNatLbOwn_le _ hn)
   iexact Hlb

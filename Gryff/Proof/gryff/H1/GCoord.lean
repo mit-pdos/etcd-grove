@@ -26,6 +26,8 @@ open Perennial.gryff.model (RState Copy LB RecoveryInstance Proposal ReadOp Writ
   Msg Ev Ext Out Cmd Deps AMap StepRes)
 open Perennial.gryff.replica (XS)
 
+variable [model.GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section
@@ -42,7 +44,7 @@ variable [pD : GryffPartiDeps (GF := GF)]
 
 /-- The coordinator's callbacks (H1c's `Replica_icoordOk_proof`, the frozen statement with H1b-R2's
 premise). -/
-theorem icoord_get (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r pa : Loc)
+theorem icoord_get (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r pa : Loc)
     (t : List Ev) (ong : AMap 32 w32) :
     isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ isReplica γ ρ k r ∗
       r.[src.gryff.Replica, go!"parti"] ↦□ pa ⊢
@@ -51,7 +53,7 @@ theorem icoord_get (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r pa : Lo
 
 variable [cD : GryffCoordDeps (GF := GF)]
 
-theorem handleForceWrite.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r : Loc) :
+theorem handleForceWrite.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r : Loc) :
     stepSpec γ ρ k r (App (repM r go!"handleForceWrite") (Val #())) iprop(True) .forceWrite := by
   intro t s s' outs hstep
   simp only [model.stepR, model.stepForceWrite, Pure.pure, Except.pure, Except.ok.injEq,
@@ -75,7 +77,7 @@ theorem handleForceWrite.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fi
   simp only [List.nil_append]
   iexact HC
 
-theorem handleRead2Reply.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r : Loc)
+theorem handleRead2Reply.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r : Loc)
     (m : model.Read2ReplyM) :
     msgHandlerSpec γ ρ k r (repM r go!"handleRead2Reply") (.read2Reply m) := by
   intro p t s s' outs hstep
@@ -104,7 +106,7 @@ theorem handleRead2Reply.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fi
   iapply coord_close γ ρ k r gR h pa co xs s s' t hf Hid $$ [$Henv $Hrest $Hco HC]
   iexact HC
 
-theorem handleRead1Reply.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r : Loc)
+theorem handleRead1Reply.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r : Loc)
     (m : model.Read1ReplyM) :
     msgHandlerSpec γ ρ k r (repM r go!"handleRead1Reply") (.read1Reply m) := by
   intro p t s s' outs hstep
@@ -142,7 +144,7 @@ theorem handleRead1Reply.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fi
   iapply coord_close γ ρ k r gR h pa co xs s s' t hf Hid $$ [$Henv $Hrest $Hco HC]
   iexact HC
 
-theorem handleWrite1Reply.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r : Loc)
+theorem handleWrite1Reply.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r : Loc)
     (m : model.Write1ReplyM) :
     msgHandlerSpec γ ρ k r (repM r go!"handleWrite1Reply") (.write1Reply m) := by
   intro p t s s' outs hstep
@@ -174,7 +176,7 @@ theorem handleWrite1Reply.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : F
   iapply coord_close γ ρ k r gR h pa co xs s s' t hf Hid $$ [$Henv $Hrest $Hco HC]
   iexact HC
 
-theorem handleWrite2Reply.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r : Loc)
+theorem handleWrite2Reply.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r : Loc)
     (m : model.Write2ReplyM) :
     msgHandlerSpec γ ρ k r (repM r go!"handleWrite2Reply") (.write2Reply m) := by
   intro p t s s' outs hstep
@@ -204,7 +206,7 @@ theorem handleWrite2Reply.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : F
   iapply coord_close γ ρ k r gR h pa co xs s s' t hf Hid $$ [$Henv $Hrest $Hco HC]
   iexact HC
 
-theorem handleRead.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r p w : Loc)
+theorem handleRead.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r p w : Loc)
     (g : src.gryffproto.Read) :
     stepSpec γ ρ k r (App (repM r go!"handleRead") (Val #p))
       iprop(p ↦ g ∗ writerIs ρ g.ClientId' w) (readEvOf g) := by
@@ -248,7 +250,7 @@ theorem handleRead.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (
   iapply coord_close γ ρ k r gR h pa co xs s s' t hf Hid $$ [$Henv $Hrest $Hco HC]
   iexact HC
 
-theorem handleWrite.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r p w : Loc)
+theorem handleWrite.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r p w : Loc)
     (g : src.gryffproto.Write) :
     stepSpec γ ρ k r (App (repM r go!"handleWrite") (Val #p))
       iprop(p ↦ g ∗ writerIs ρ g.ClientId' w) (writeEvOf g) := by

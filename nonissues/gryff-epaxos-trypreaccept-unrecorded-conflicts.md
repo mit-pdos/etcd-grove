@@ -28,6 +28,14 @@ The explorer, with F11 left out, found it in 3 of 3000 runs at N = 5 (seed 1943)
 **Why not an issue:** it is reachable only once a TryPreAccept is delivered, behind
 [`gryff-epaxos-trypreaccept-crash`](../issues/gryff-epaxos-trypreaccept-crash.md).
 
+**Upstream with the crash fixes alone (2026-12-02, helper h91):** not reproduced separately. On
+upstream `faea8bf` with the crash fixes (F1-F3), the explorer reaches the TryPreAccept path, but its
+agreement and dependency failures cannot be attributed to this defect: upstream fails them in 16-40%
+of runs with TryPreAccept disabled altogether (`NOTPA`), through its other recovery bugs (the lab's
+G-fixes). On our fork, which carries those, the crash fixes plus the fixes of the crashes behind them
+(F2, F5, F7, F9, F10) are needed before an explorer run gets this far
+(`notes/epaxos-optimized-quorum-plan.md`, §3, the cascade tables).
+
 ## Proof
 
 no: dead at N = 3. F11 of `../issues/gryff-epaxos-trypreaccept-crash/fork-fixes.patch` is needed before

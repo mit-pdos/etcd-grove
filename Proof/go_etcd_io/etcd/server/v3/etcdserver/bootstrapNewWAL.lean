@@ -1,13 +1,14 @@
 /-
 The proof of `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapNewWAL.lean` (claim #34, stage 4,
-2026-11-25): the metadata (`MustMarshalMessage.specMeta`: `walMetaEnc nodeID cid`), `wal.Create` in the
+2026-11-25): the metadata (`marshalWALMetadata`: `walMetaEnc nodeID cid`; until 2026-12-01 the hypothesis
+`pbutil.MustMarshalMessage.specMeta`), `wal.Create` in the
 fresh WAL area (`wal.Create.specSrv`: it succeeds, the WAL opened), no `SetUnsafeNoFsync`
 (`cfg.UnsafeNoFsync` false), the record. Lean-first.
 -/
 module
 
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapNewWAL
-public import Spec.go_etcd_io.etcd.pkg.v3.pbutil.MustMarshalMessageMeta
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.marshalWALMetadata
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__IDFrac
 public import Spec.go_etcd_io.etcd.server.v3.config.ServerConfig__WALDir
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.CreateSrv
@@ -33,7 +34,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 theorem bootstrapNewWAL.wp_proof
-    (hMeta : go_etcd_io.etcd.pkg.v3.pbutil.MustMarshalMessage.specMeta (GF := GF) (hG := hG))
+    (hMeta : marshalWALMetadata.spec (GF := GF) (hG := hG))
     (hID : membership.RaftCluster.ID.specFrac (GF := GF) (hG := hG))
     (hWALDir : config.ServerConfig.WALDir.spec (GF := GF) (hG := hG))
     (hCreate : wal.Create.specSrv (GF := GF) (hG := hG))
@@ -44,8 +45,6 @@ theorem bootstrapNewWAL.wp_proof
   wp_start as ⟨#Hzlg, Hwp, Hc, Hcid⟩
   iunfold bootFs.walPart at Hwp
   icases Hwp with ⟨%Hwd, Hwa⟩
-  ihave #Hppkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.pbutil $$ []
-  · iPkgInit
   ihave #Hmpkg : isPkgInit (PROP := IProp GF)
       pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership $$ []
   · iPkgInit
@@ -66,18 +65,8 @@ theorem bootstrapNewWAL.wp_proof
   wp_apply (hID bc.cl' dqc cid) $$ [Hcid] as Hcid
   · iframe Hcid
   try wp_auto
-  wp_apply (IntoValTyped.wp_alloc (V := go_etcd_io.etcd.api.v3.etcdserverpb.Metadata)
-    (t := go_etcd_io.etcd.api.v3.etcdserverpb.Metadata.ty) _) as %ml Hml
-  try wp_auto
-  -- `MustMarshalMessage(&Metadata{NodeID: new(nodeID), ClusterID: new(cid)})`
-  wp_apply (hMeta _ _ bc.nodeID' cid (DFrac.own 1) (DFrac.own 1)) $$ [Hml «$v0» «$v1»]
-    as %md ⟨Hmd, -, -, -, -⟩
-  · isplitl [Hml]
-    · iexact Hml
-    isplitr
-    · ipureintro; rfl
-    simp only
-    iframe
+  -- `marshalWALMetadata(uint64(cl.nodeID), uint64(cl.cl.ID()))`
+  wp_apply (hMeta bc.nodeID' cid) as %md ⟨Hmd, -⟩
   try wp_auto
   imod ownSlice_persist md _ _ $$ Hmd with #Hmd
   -- `wal.Create(cfg.Logger, cfg.WALDir(), metadata)`

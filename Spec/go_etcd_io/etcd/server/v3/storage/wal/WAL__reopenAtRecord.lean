@@ -23,7 +23,7 @@ abbrev wal.reopenAtRecord.spec : Prop :=
        "Hfb" ∷ fb ↦ v ∗ "Hnames" ∷ v.names' ↦* names }}
       (App (Val (w @!! go.GoType.PointerType WAL.ty @!! go!"reopenAtRecord")) (Val #fb))
     {{ (err : GoInterface), RET (PairV #false #err);
-       P ∗ structFieldRef WAL go!"lg" w ↦ lg ∗ structFieldRef WAL go!"dir" w ↦ dir ∗
+       (⌜err = GoInterface.nil⌝ ∨ errIsTerm err) ∗ P ∗ structFieldRef WAL go!"lg" w ↦ lg ∗ structFieldRef WAL go!"dir" w ↦ dir ∗
        structFieldRef WAL go!"start" w ↦ sp ∗ fb ↦ v ∗ v.names' ↦* names }}
 
 end Perennial.EtcdGrove

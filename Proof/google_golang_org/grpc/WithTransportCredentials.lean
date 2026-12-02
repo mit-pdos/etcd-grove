@@ -48,7 +48,7 @@ theorem grpc.WithTransportCredentials.wp_proof : grpc.WithTransportCredentials.s
   wp_auto
   iapply HΨ $$ Hp
   ipureintro
-  simp [dialOptsKeep, dialOptSets]
+  simp [dialOptsKeep, dialOptsFrom, dialOptSets]
 
 end proof
 

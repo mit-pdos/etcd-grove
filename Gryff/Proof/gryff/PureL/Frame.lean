@@ -18,6 +18,8 @@ namespace Perennial.gryff.pure
 
 open model kahn proto
 
+variable [GrN]
+
 /-- The messages of the write records' accounting. -/
 def isWMsg : Msg → Bool
   | .write1 _ => true
@@ -260,6 +262,9 @@ theorem stepExecuteOverwrite_fw {s s' : RState} {m : ExecuteOverwriteM} {o : Lis
 /-! ## The write path's handlers -/
 
 namespace AMap
+
+variable [GrN]
+
 theorem get?_put {n : Nat} {V : Type} (m : model.AMap n V) (k k' : BitVec n) (v : V) :
     (m.put k v).get? k' = if k' = k then some v else m.get? k' := by
   induction m with
@@ -320,7 +325,7 @@ theorem stepClientWrite_spec {s s' : RState} {rid cid : w32} {k v : w64} {d : De
     (∃ w : WriteOp, w.numWrite1Replies = 0 ∧ w.writeTag = none ∧
       s'.wops = s.wops.put (shiftInts rid cid) w) ∧
     ∃ m : Write1ProxiedM, m.requestId = rid ∧ m.clientId = cid ∧ m.replicaId = s.id ∧
-      o = [.send 0 (.write1 m), .send 1 (.write1 m), .send 2 (.write1 m)] := by
+      o = sendAll (.write1 m) := by
   unfold stepClientWrite at h
   peel h
   cases h
@@ -330,8 +335,7 @@ theorem stepClientWrite_spec {s s' : RState} {rid cid : w32} {k v : w64} {d : De
   · simp only [Bool.not_eq_true', Bool.not_eq_false, Bool.and_eq_true, sge, sle,
       decide_eq_true_eq] at hg
     exact hg.2
-  · simp [List.mapM_cons, sendTo, dstOf, sint.Z] at hm
-    rw [← hm]; rfl
+  · rw [mapM_sendTo_replicaIds] at hm; exact (Option.some.inj hm).symm
 
 theorem stepWrite1_spec {s s' : RState} {m : Write1ProxiedM} {o : List Out}
     (h : stepWrite1 s m = .ok (s', o)) : FW s s' ∧ (o = [] ∨ ∃ x,
@@ -490,7 +494,7 @@ def Ev.wspecial : Ev → Bool
   | _ => false
 
 /-- Every other step keeps the write accounting. -/
-theorem step_fw_other {r : Fin 3} {s s' : RState} {e : Ev} {o : List Out}
+theorem step_fw_other {r : Fin nR} {s s' : RState} {e : Ev} {o : List Out}
     (h : stepR r s e = .ok (s', o)) (he : Ev.wspecial e = false) : FW s s' ∧ NoW o := by
   cases e with
   | read => cases he

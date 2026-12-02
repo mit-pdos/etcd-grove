@@ -35,6 +35,8 @@ namespace Perennial.gryff.replica2
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net proto
 open wire Perennial.gryff.netN
 
+variable [model.GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 /-- A handshake below `peerMark` (`hs & PeerHandshake == 0`). -/
@@ -117,7 +119,7 @@ theorem resErr_errAny' (k : NetErr) (op : GoString) (src addr : GoInterface)
 
 /-- An accepted connection at replica `k`'s port `a0` (`Accept`'s result, at an address `a` the
 wildcard listener takes). -/
-def acceptedConn (γ : GryffNames GF) (k : Fin 3) (conn : GoInterface) : IProp GF :=
+def acceptedConn (γ : GryffNames GF) (k : Fin model.nR) (conn : GoInterface) : IProp GF :=
   iprop(∃ (t : Loc) (c : Nat) (a a0 : GoString) (la ra : GoInterface),
     ⌜conn = interface.mkOk (go.GoType.PointerType Perennial.net.TCPConn.ty) #t ∧ a0 ∈ replicaAddrs⌝ ∗
     Perennial.net.connAt t c true a la ra ∗
@@ -126,7 +128,7 @@ def acceptedConn (γ : GryffNames GF) (k : Fin 3) (conn : GoInterface) : IProp G
 
 set_option goose.wp.extras true
 
-theorem clientListener_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR : Loc)
+theorem clientListener_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR : Loc)
     (conn : GoInterface) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.genericsmr ∗ isReplica γ ρ k r ∗
         r.[src.gryff.Replica, go!"Replica"] ↦□ gR ∗ acceptedConn γ k conn }}
@@ -289,7 +291,7 @@ theorem clientListener_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r 
   first | itrivial | (ipureintro; trivial) | (iclear Hb; itrivial)
 
 /-- `listenerOwn`'s body (opened without unfolding the `Net/` predicates inside). -/
-theorem listenerOwn_open (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (gR : Loc) :
+theorem listenerOwn_open (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (gR : Loc) :
     listenerOwn γ ρ k gR ⊢ ∃ (li : GoInterface) (l : w64) (a0 : GoString) (o : Bool),
       gR.[src.genericsmr.Replica, go!"Listener"] ↦□ li ∗ Perennial.net.isListener li l ∗
       netLisOn (extLocalGS netExt (L := hG.goose_localGS)) l (lisAddrOf a0) ∗
@@ -304,7 +306,7 @@ theorem isListener_open (li : GoInterface) (l : w64) :
       Perennial.net.lisAt t l x := by
   unfold Perennial.net.isListener; exact .rfl
 
-theorem WaitForClientConnections_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3)
+theorem WaitForClientConnections_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR)
     (r gR : Loc) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.genericsmr ∗ isReplica γ ρ k r ∗
         r.[src.gryff.Replica, go!"Replica"] ↦□ gR ∗ listenerOwn γ ρ k gR }}

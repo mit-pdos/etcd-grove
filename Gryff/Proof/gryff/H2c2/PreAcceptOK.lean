@@ -25,6 +25,8 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net proto
 open Perennial.gryff.model (RState Copy LB Proposal Msg Ev Out Cmd Deps)
 open Perennial.gryff.replica (XS rowOwn nSlots)
 
+variable [model.GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section
@@ -42,7 +44,7 @@ theorem msgAt_preAcceptOK (p : Loc) (mm : model.PreAcceptOKM) :
   unfold msgAt; exact .rfl
 
 set_option maxHeartbeats 8000000 in
-theorem handlePreAcceptOK_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r h p : Loc)
+theorem handlePreAcceptOK_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h p : Loc)
     (m : model.PreAcceptOKM) (t : List Ev) (s s' : RState) (outs : List Out)
     (hstep : model.stepR k s (.msg (.preAcceptOK m)) = .ok (s', outs)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ isReplica γ ρ k r ∗
@@ -62,10 +64,10 @@ theorem handlePreAcceptOK_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3)
   subst Hg
   simp only [preAcceptOKOf, Hid] at hbox hsi hcases
   have hbox' := hbox
-  simp only [model.nR_three_int, model.inBox] at hbox'
+  simp only [model.inBox] at hbox'
   have hbox' := of_decide_eq_true hbox'
   obtain ⟨hq0, hq3, hi0, hiS⟩ := hbox'
-  have _hn3 : ((model.nR : Nat) : Int) = 3 := rfl
+  have _hn3 := model.nR_le_three
   icases epaxosOwn_slot_open ρ h r xs s (rid32 k) g.Instance' hbox $$ Hep with
     ⟨%ispS, %sq, %crtS, %isp, %ptrs, %ip, #HR, #HispS, #Hisp, %Hsl, Hrow, Hslot, %Hxsf, #HelS, #HcrtS,
       Hcrt, Hmono, Hrest, Hclose⟩
@@ -161,6 +163,8 @@ theorem handlePreAcceptOK_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3)
   rw [hlb]
   icases (lbRep_some ..).1 $$ Hlb with ⟨%gb, Hgb, Hprs, Hcd, Hri, %Hgbf⟩
   obtain ⟨f1, f2, f3, f4, f5, f6, f7, f8, f9, f10⟩ := Hgbf
+  wp_auto
+  rw [nR_gt3_dec]
   wp_auto
   h2c_printf
   ihave #HThr : gR.[src.genericsmr.Replica, go!"Thrifty"] ↦□ false $$ []
@@ -503,9 +507,9 @@ theorem handlePreAcceptOK_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3)
     simp only [Bool.false_and, Bool.and_false, Bool.true_and, Bool.false_eq_true, _root_.false_and, _root_.false_or,
       _root_.true_and] at hcases
     wp_auto
-    have hd2 : decide (sint.Z (BitVec.sdiv (W64 3) (W64 2)) ≤ sint.Z (lb.preAcceptOKs + W64 1)) =
+    have hd2 : decide (sint.Z (BitVec.sdiv (W64 (model.nR : Int)) (W64 2)) ≤ sint.Z (lb.preAcceptOKs + W64 1)) =
         model.sge (paokLB lb).preAcceptOKs model.NHALF := by
-      rw [show BitVec.sdiv (W64 3) (W64 2) = model.NHALF by decide]; rfl
+      rw [sdiv_nR_two]; rfl
     rw [hd2]
     generalize hN : model.sge (paokLB lb).preAcceptOKs model.NHALF = bN at hcases ⊢
     cases bN
@@ -618,7 +622,7 @@ theorem handlePreAcceptOK_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3)
       · ipureintro; exact hid'
 
 /-- **`handlePreAcceptOK.wp`** (`Replica2/Specs.lean`), at its frozen statement. -/
-theorem handlePreAcceptOK_spec (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r h : Loc)
+theorem handlePreAcceptOK_spec (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h : Loc)
     (m : model.PreAcceptOKM) : epHandlerSpec γ ρ k r h go!"handlePreAcceptOK" (.preAcceptOK m) := by
   intro p t s s' outs hstep
   iintro %Φ ⟨#Hpkg, #Hrep, Hown, Hpend, Hh, Hmsg⟩ HΦ

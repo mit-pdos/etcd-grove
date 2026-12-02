@@ -346,7 +346,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.wp_unnamed
   imodintro
   iframe Hnc
   -- the directory's `Close`
-  wp_apply os.File.Close.wp_dirS df2 dfd2 dnm2 j ph $$ [Hdff Hdfd] as %err3 #Hek3
+  wp_apply os.File.Close.wp_dirS df2 dfd2 dnm2 j ph $$ [Hdff Hdfd] as %err3 ⟨#Hek3, -⟩
   · iframe; iexact Hosinv
   (try wp_auto)
   wp_apply sync.Mutex.wp_Unlock _ (BI.pure True : IProp GF) $$ [$Hmu $Hsync $Hlocked]

@@ -17,15 +17,17 @@ namespace Perennial.gryff.pure
 
 open model kahn proto dsverify_lab.harness
 
-theorem le_front_of_pair {l : List Label} {k : Nat} {t : PTag} {w1 w2 : Fin 3} (hne : w1 ≠ w2)
+variable [GrN]
+
+theorem le_front_of_pair {l : List Label} {k : Nat} {t : PTag} {w1 w2 : Fin nR} (hne : w1 ≠ w2)
     (h1 : tagLe t (cutSt l k w1).tag.toP) (h2 : tagLe t (cutSt l k w2).tag.toP) :
     tagLe t (front l k) :=
-  le_frontier3_of_pair (st := fun r => (cutSt l k r).tag.toP) hne h1 h2
+  le_frontier_of_pair nR_le_three (st := fun r => (cutSt l k r).tag.toP) hne h1 h2
 
 /-- At a read reply (from the configuration before it), two distinct replicas' stores after the
 step hold at least the reply's tag. -/
 theorem reply_stores {l : List Label} {cn : Cfg gNet} (hrun : GRun (Cfg.init gNet) l cn)
-    {R : Fin 3} {m : Msg} {s' : RState} {outs : List Out}
+    {R : Fin nR} {m : Msg} {s' : RState} {outs : List Out}
     (hm : m ∈ infR cn R) (hstep : stepR R (stR cn R) (.msg m) = .ok (s', outs))
     {cid rid : w32} {v : w64} {f : w8} (hx : Out.ext (.readReply cid rid v f) ∈ outs)
     {t : model.Tag} (ht : readTag (stR cn R) (shiftInts rid cid) (.msg m) = some t) :
@@ -67,7 +69,7 @@ theorem reply_stores {l : List Label} {cn : Cfg gNet} (hrun : GRun (Cfg.init gNe
         stepWrite1Reply_some hk hwv hwa (hM R _ hm) hstep
       rcases hbr with ⟨-, -, rfl⟩ | ⟨_, _, _, _, _, _, _, _, _, rfl⟩
       · cases hx
-      · simp at hx
+      · simp [sendAll] at hx
   · cases hk : (stR cn R).wops.get? (shiftInts m.requestId m.clientId) with
     | none => obtain ⟨-, rfl⟩ := stepWrite2Reply_none hk hstep; cases hx
     | some w =>

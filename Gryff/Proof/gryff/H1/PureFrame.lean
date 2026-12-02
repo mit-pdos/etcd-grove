@@ -15,6 +15,8 @@ namespace Perennial.gryff.replica2
 
 open Perennial.gryff.model
 
+variable [GrN]
+
 /-- The parts of the state a coordinator step keeps. -/
 def epf (s : RState) :=
   (s.ongoing, s.id, s.inst, s.crtInstance, s.committedUpTo, s.conf, s.maxSeqK0, s.prevValTag,
@@ -27,12 +29,12 @@ theorem epf_shortCircuit (s s2 : RState) (n : w32) (value : model.ValTag) (fo : 
     (o : List Out) (h : model.shortCircuit s n value fo = some (s2, o)) : epf s2 = epf s := by
   rw [sc.shortCircuit_frame s s2 n value fo o h]; rfl
 
-theorem stepRead2Reply_epf (k : Fin 3) (s s' : RState) (m : Read2ReplyM) (outs : List Out)
+theorem stepRead2Reply_epf (k : Fin nR) (s s' : RState) (m : Read2ReplyM) (outs : List Out)
     (h : stepR k s (.msg (.read2Reply m)) = .ok (s', outs)) : epf s' = epf s := by
   rcases stepRead2Reply_inv k s s' m outs h with ⟨-, rfl, -⟩ | ⟨read, -, ⟨-, rv, -, rfl, -⟩ | ⟨-, rfl, -⟩⟩
     <;> rfl
 
-theorem stepWrite2Reply_epf (k : Fin 3) (s s' : RState) (m : Write2ReplyM) (outs : List Out)
+theorem stepWrite2Reply_epf (k : Fin nR) (s s' : RState) (m : Write2ReplyM) (outs : List Out)
     (h : stepR k s (.msg (.write2Reply m)) = .ok (s', outs)) : epf s' = epf s := by
   rcases stepWrite2Reply_inv k s s' m outs h with ⟨-, rfl, -⟩ |
     ⟨w, -, ⟨-, wt, s2, outs2, -, hsc, rfl, -⟩ | ⟨-, rfl, -⟩⟩
@@ -42,7 +44,7 @@ theorem stepWrite2Reply_epf (k : Fin 3) (s s' : RState) (m : Write2ReplyM) (outs
     · cases hsc; rfl
   · rfl
 
-theorem stepWrite1Reply_epf (k : Fin 3) (s s' : RState) (m : Write1ReplyM) (outs : List Out)
+theorem stepWrite1Reply_epf (k : Fin nR) (s s' : RState) (m : Write1ReplyM) (outs : List Out)
     (h : stepR k s (.msg (.write1Reply m)) = .ok (s', outs)) : epf s' = epf s := by
   rcases stepWrite1Reply_inv k s s' m outs h with ⟨-, rfl, -⟩ | ⟨w, -, hw⟩
   · rfl
@@ -57,7 +59,7 @@ theorem r1S_epf (s : RState) (read : ReadOp) (m : Read1ReplyM) : epf (r1S s read
   · exact epf_overwrite _ _ _
   · rfl
 
-theorem stepRead1Reply_epf (k : Fin 3) (s s' : RState) (m : Read1ReplyM) (outs : List Out)
+theorem stepRead1Reply_epf (k : Fin nR) (s s' : RState) (m : Read1ReplyM) (outs : List Out)
     (h : stepR k s (.msg (.read1Reply m)) = .ok (s', outs)) : epf s' = epf s := by
   rcases stepRead1Reply_inv k s s' m outs h with ⟨-, rfl, -⟩ | ⟨read, -, hc⟩
   · rfl
@@ -122,6 +124,8 @@ end Perennial.gryff.replica2
 namespace Perennial.gryff.replica2
 
 open Perennial.gryff.model
+
+variable [GrN]
 
 theorem stepClientRead_key (s : RState) (rid cid : w32) (k : w64) (d : Dep) (r : RState × List Out)
     (h : stepClientRead s rid cid k d = .ok r) : k = 0 := by

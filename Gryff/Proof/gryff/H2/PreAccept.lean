@@ -27,6 +27,8 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net proto
 open Perennial.gryff.model (RState Copy LB Proposal Msg Ev Out Cmd Deps)
 open Perennial.gryff.replica (XS rowOwn nSlots)
 
+variable [model.GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section
@@ -52,7 +54,7 @@ def paEarly (s : RState) (m : model.PreAcceptM) : Prop :=
 variable [pD : GryffPartiDeps (GF := GF)]
 
 set_option maxHeartbeats 4000000 in
-theorem handlePreAccept_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r h p : Loc)
+theorem handlePreAccept_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h p : Loc)
     (m : model.PreAcceptM) (t : List Ev) (s s' : RState) (outs : List Out)
     (hstep : model.stepR k s (.msg (.preAccept m)) = .ok (s', outs)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ isReplica γ ρ k r ∗
@@ -76,10 +78,10 @@ theorem handlePreAccept_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (
   clear hstep
   subst Hg
   have hbox' := hbox
-  simp only [model.nR_three_int, model.inBox, preAcceptOf] at hbox'
+  simp only [model.inBox, preAcceptOf] at hbox'
   have hbox' := of_decide_eq_true hbox'
   obtain ⟨hq0, hq3, hi0, hiS⟩ := hbox'
-  have _hn3 : ((model.nR : Nat) : Int) = 3 := rfl
+  have _hn3 := model.nR_le_three
   wp_auto
   -- `inst := e.InstanceSpace[Replica][Instance]`
   have hqw : sint.Z (W64 (sint.Z g.Replica)) = sint.Z g.Replica := by word
@@ -218,7 +220,7 @@ theorem handlePreAccept_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (
   wp_apply wp_load_slice_index (t := go.int32) crtS _ _ _ cq (by rw [hqw]; omega) $$ [$Hcrt] as Hcrt
   · ipureintro; exact hcq
   wp_join iprop(crtS ↦* (paS1 s (preAcceptOf g)).crtInstance ∗
-      ([∗list] q ∈ List.finRange 3, monoNatAuthOwn (ρ.crt q) 1
+      ([∗list] q ∈ List.finRange model.nR, monoNatAuthOwn (ρ.crt q) 1
         (sint.Z ((paS1 s (preAcceptOf g)).crt (rid32 q))).toNat) ∗
       e_ptr ↦ h ∗ preAccept_ptr ↦ p ∗ p ↦ wire.gryffproto.PreAccept.goVal g sl)
     with [Hcrt Hmono e preAccept Hp] as ⟨Hcrt, Hmono, e, preAccept, Hp⟩
@@ -251,7 +253,7 @@ theorem handlePreAccept_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (
       [Hcu Hcrt HM HMe Hrows Hinsts Hmono Hconfs Hms Hpm Hrest]
   · simp only [epaxosOwnAt]
     have hco : committedOrExecuted (paS1 s (preAcceptOf g)) = committedOrExecuted s := by
-      funext n; simp only [model.nR_three_int, committedOrExecuted, model.committedCopy, paS1_inst]
+      funext n; simp only [committedOrExecuted, model.committedCopy, paS1_inst]
     simp only [instsRep, paS1_inst, paS1_confAt, paS1_maxSeqK0]
     rw [hco]
     iframe # ∗
@@ -362,25 +364,22 @@ theorem handlePreAccept_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (
       deps_ptr ↦ deps' ∗ h.[src.gryff.EPaxosRMWHandler, go!"CommittedUpTo"] ↦ cu ∗ e_ptr ↦ h)
     at next with [uncommittedDeps deps Hcu e q] as ⟨uncommittedDeps, deps, Hcu, e⟩
   · ihave HI : iprop(∃ qv : w64, q_ptr ↦ qv ∗ uncommittedDeps_ptr ↦ false ∗
-        ⌜0 ≤ sint.Z qv ∧ sint.Z qv ≤ 3 ∧ ∀ j : Nat, (j : Int) < sint.Z qv →
+        ⌜0 ≤ sint.Z qv ∧ sint.Z qv ≤ model.nR ∧ ∀ j : Nat, (j : Int) < sint.Z qv →
           model.sgt ((depsOf deps').at j) (s.committedUpTo.at j) = false⌝) $$ [q uncommittedDeps]
     · iexists W64 0; iframe; ipureintro
-      refine ⟨by decide, by decide, fun j hj => ?_⟩
+      refine ⟨by decide, by word, fun j hj => ?_⟩
       exfalso; simp at hj; omega
     wp_for HI
     icases HI with ⟨q, uncommittedDeps, %Hq⟩
     wp_auto
-    have hpu : ∀ j : Nat, j < 3 → (paUnc (paS1 s (preAcceptOf g)) (depsOf deps') = true ↔
-        ∃ j' : Nat, j' < 3 ∧ model.sgt ((depsOf deps').at j') (s.committedUpTo.at j') = true) := by
+    have hpu : ∀ j : Nat, j < model.nR → (paUnc (paS1 s (preAcceptOf g)) (depsOf deps') = true ↔
+        ∃ j' : Nat, j' < model.nR ∧ model.sgt ((depsOf deps').at j') (s.committedUpTo.at j') = true) := by
       intro _ _
-      simp only [paUnc, paS1_committedUpTo, List.any_eq_true, List.mem_cons, List.mem_nil_iff,
-        or_false]
-      constructor
-      · rintro ⟨x, hx, h⟩; exact ⟨x, by omega, h⟩
-      · rintro ⟨j', hj', h⟩; exact ⟨j', by omega, h⟩
+      simp only [paUnc, model.replicaNats, paS1_committedUpTo, List.any_eq_true, List.mem_range]
     wp_if_destruct
-    · have hq3 : sint.Z qv < 3 := by have := go.intoVal_inj Hif; simp at this; word
-      have hq5 : 0 ≤ sint.Z qv ∧ sint.Z qv < 5 := by omega
+    · have hq3 : sint.Z qv < model.nR := by
+        have := go.intoVal_inj Hif; simp only [sint_W64_nR] at this; simp at this; omega
+      have hq5 : 0 ≤ sint.Z qv ∧ sint.Z qv < 5 := by have := model.nR_le_three; omega
       rw [ite_eq_left hq5]
       wp_apply wire.wp_load_arr32 $$ [$deps] as deps
       · ipureintro; exact hq5
@@ -392,7 +391,7 @@ theorem handlePreAccept_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (
       rw [hat, hat, hcu]
       wp_if_destruct
       · wp_for_post
-        rw [(hpu 0 (by omega)).2 ⟨(sint.Z qv).toNat, by omega, by
+        rw [(hpu 0 (by have := model.nR_pos; omega)).2 ⟨(sint.Z qv).toNat, by omega, by
           simp only [model.sgt, model.slt, decide_eq_true_eq]; exact Hif⟩]
         iframe
         ipureintro; rfl
@@ -408,12 +407,14 @@ theorem handlePreAccept_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (
         · have : j = (sint.Z qv).toNat := by omega
           subst this
           simp only [model.sgt, model.slt, decide_eq_false_iff_not]; exact Hif
-    · have hq3 : ¬ sint.Z qv < sint.Z (W64 3) := fun h' => Hif (by rw [decide_eq_true h'])
+    · have hq3 : ¬ sint.Z qv < sint.Z (W64 (model.nR : Int)) := fun h' => Hif (by rw [decide_eq_true h'])
       rw [decide_eq_false hq3]; simp only [Bool.false_eq_true, ↓reduceIte]
+      have hq3' : (model.nR : Int) ≤ sint.Z qv := by
+        have h := hq3; simp only [sint_W64_nR] at h; omega
       have : paUnc (paS1 s (preAcceptOf g)) (depsOf deps') = false := by
-        rw [← Bool.not_eq_true, hpu 0 (by omega)]
+        rw [← Bool.not_eq_true, hpu 0 (by have := model.nR_pos; omega)]
         rintro ⟨j', hj', h⟩
-        rw [Hq.2.2 j' (by word)] at h; exact absurd h (by simp)
+        rw [Hq.2.2 j' (by omega)] at h; exact absurd h (by simp)
       rw [this]
       iframe
   -- the status

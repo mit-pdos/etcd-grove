@@ -108,20 +108,43 @@ def programs(defs):
 
 
 def modules():
-    """[(Go module path, directory)] of examples/, longest path first."""
-    mods = []
+    """[(Go module path, {part root or None: directory})] of examples/, longest path first. A module
+    path that two directories declare (a copy of an example, made to be changed before it replaces the
+    original: examples/dsverify/epaxos-star, notes/epaxos-optimized-quorum-plan.md §7.1) is, for a
+    program of the part `R`, the directory that the project of etc/goose.py translating into `R`
+    (`root`) takes as `local`; for a program of no such part (`None`), the one directory a project
+    translates, if there is exactly one (a copy that no project translates yet is no program's)."""
+    mods = collections.defaultdict(list)
     for gomod in EXAMPLES.rglob("go.mod"):
         for line in gomod.read_text().splitlines():
             if line.startswith("module "):
-                mods.append((line.split()[1], gomod.parent))
+                mods[line.split()[1]].append(gomod.parent)
                 break
-    return sorted(mods, key=lambda m: -len(m[0]))
+    out = []
+    for path, dirs in mods.items():
+        by = {None: dirs[0]}
+        if len(dirs) > 1:
+            sys.dont_write_bytecode = True  # no etc/__pycache__
+            sys.path.insert(0, str(ROOT / "etc"))
+            import goose  # noqa: E402  (etc/goose.py: the projects)
+            local = {}
+            for p in goose.PROJECTS:
+                if getattr(p, "local", None):
+                    local.setdefault((ROOT / p.local).resolve(), set()).add(getattr(p, "root", None) or "")
+            mine = [d for d in dirs if d.resolve() in local]
+            by = {None: mine[0] if len(mine) == 1 else (None if mine else dirs[0])}
+            for d in mine:
+                for r in local[d.resolve()]:
+                    by[r] = d
+        out.append((path, by))
+    return sorted(out, key=lambda m: -len(m[0]))
 
 
-def module_of(gopath, mods):
-    for path, d in mods:
+def module_of(gopath, mods, part=None):
+    """The directory of the Go module holding `gopath`, for a program of the part `part`."""
+    for path, by in mods:
         if gopath == path or gopath.startswith(path + "/"):
-            return d
+            return by.get(part, by[None])
     return None
 
 
@@ -151,7 +174,7 @@ def main():
     named = [(rel, ps) for rel, ps in progs if ps]
     for rel, ps in named:
         for p in ps:
-            d = module_of(p, mods)
+            d = module_of(p, mods, part_of(rel))
             if d is None:
                 bad.append(f"{rel}: {p} is in no Go module of examples/")
             else:

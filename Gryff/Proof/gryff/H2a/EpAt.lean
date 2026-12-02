@@ -24,6 +24,8 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net proto
 open Perennial.gryff.model (RState Copy LB Proposal Msg Ev Out Cmd Deps)
 open Perennial.gryff.replica (XS rowOwn nSlots)
 
+variable [model.GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section
@@ -60,7 +62,7 @@ def epaxosOwnAt (ρ : Repl2Names) (h r : Loc) (xs : XS) (s : RState) (W : EpW) :
         (if committedOrExecuted s n then DFrac.discard else DFrac.own 1) p) ∗
       ([∗list] q ↦ sq ∈ W.isp, rowOwn W.M q sq) ∗
       instsRep ρ xs s W.M ∗
-      ([∗list] q ∈ List.finRange 3, monoNatAuthOwn (ρ.crt q) 1 (sint.Z (s.crt (rid32 q))).toNat) ∗
+      ([∗list] q ∈ List.finRange model.nR, monoNatAuthOwn (ρ.crt q) 1 (sint.Z (s.crt (rid32 q))).toNat) ∗
       ([∗list] q ↦ cr ∈ W.cfs, confRep cr (s.confAt q)) ∗ confRep W.msR s.maxSeqK0 ∗
       W.pvtR ↦$ W.pm ∗ epaxosRest h ∗
       ⌜epFacts xs s W.isp W.cfs W.M W.cu W.pm⌝)

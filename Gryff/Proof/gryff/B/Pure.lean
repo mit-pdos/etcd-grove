@@ -15,6 +15,8 @@ namespace Perennial.gryff.unitB
 
 open model kahn pure
 
+variable [GrN]
+
 theorem runFrom_append {N : Net} (k : Fin N.n) (s : N.S) (l1 l2 : List N.E) :
     runFrom N k s (l1 ++ l2) =
       (runFrom N k s l1).bind (fun r => (runFrom N k r.1 l2).map (fun r2 => (r2.1, r.2 ++ r2.2))) := by
@@ -42,7 +44,7 @@ theorem runP_snoc {N : Net} (k : Fin N.n) (t : List N.E) (e : N.E) (s s' : N.S) 
   simp [runFrom, hstep]
 
 /-- A trace that runs: its state after one more `.ok` step is the step's. -/
-theorem stOf_snoc (k : Fin 3) (t : List Ev) (e : Ev) (s' : RState) (outs : List Out)
+theorem stOf_snoc (k : Fin nR) (t : List Ev) (e : Ev) (s' : RState) (outs : List Out)
     (h : ∃ o, runP gNet k t = some (stOf k t, o))
     (hs : stepR k (stOf k t) e = .ok (s', outs)) : stOf k (t ++ [e]) = s' := by
   obtain ⟨o, ho⟩ := h

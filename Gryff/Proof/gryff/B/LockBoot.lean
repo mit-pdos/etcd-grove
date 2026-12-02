@@ -20,13 +20,15 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net proto
 open model kahn pure replica2
 open github_com.goose_lang.primitive (ProphId)
 
+variable [GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 /-- The empty trace's state. -/
-theorem stOf_nil (k : Fin 3) : pure.stOf k [] = model.RState.init k.val := rfl
+theorem stOf_nil (k : Fin nR) : pure.stOf k [] = model.RState.init k.val := rfl
 
 /-- The initial state's id. -/
-theorem init_id (k : Fin 3) : (model.RState.init k.val).id = replica2.rid32 k := rfl
+theorem init_id (k : Fin nR) : (model.RState.init k.val).id = replica2.rid32 k := rfl
 
 section
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
@@ -34,7 +36,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem 
 
 /-- `lock_boot` with the replica's prophecy cell (B-R5: the lock's prophecy `p` is the one
 `loopTok` holds the boot resources of). -/
-theorem lock_boot_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r : Loc)
+theorem lock_boot_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin nR) (r : Loc)
     (p : ProphId) :
     globalAddr src.gryff.traceProph ↦□ p ∗ replicaLockInv γ ρ k r p ∗ loopTok γ ρ k r ⊢
       |==> ((∃ (t : List Ev) (xs : replica.XS), lockedAt γ ρ k r p t xs) ∗ loopTok γ ρ k r) := by

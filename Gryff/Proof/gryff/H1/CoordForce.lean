@@ -21,6 +21,8 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net proto
 open Perennial.gryff.model (RState Copy LB RecoveryInstance Proposal ReadOp WriteOp OngoingOp
   Msg Ev Ext Out Cmd Deps AMap StepRes)
 
+variable [model.GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section
@@ -32,7 +34,7 @@ variable [strconvA : strconv.Assumptions] -- N-5
 
 
 theorem GryffCoordinator.HandleForceWrite.wp_proof (ρ : Repl2Names) (co : Loc) (ic : GoInterface)
-    (k : Fin 3) (s : RState) :
+    (k : Fin model.nR) (s : RState) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryffcommon ∗ coordOwn ρ co ic k s }}
       (App (coordM co go!"HandleForceWrite") (Val #()))
     {{ RET #(); coordOwn ρ co ic k s }} := by

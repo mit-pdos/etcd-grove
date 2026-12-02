@@ -17,6 +17,8 @@ namespace Perennial.gryff.pure
 
 open model kahn proto
 
+variable [GrN]
+
 theorem placeLe_iff {l : List Label} {o : Op} {f : PTag} :
     placeLe l o f = true ↔ ∃ t, place l o = some t ∧ tagLe t.toP f := by
   unfold placeLe

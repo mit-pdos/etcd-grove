@@ -19,6 +19,8 @@ namespace Perennial.gryff.pure
 
 open model kahn proto dsverify_lab.harness
 
+variable [GrN]
+
 /-- `p` is the first proposal of instance `(q, i)`'s bookkeeping in `s`. -/
 def HeadIn (s : RState) (q i : w32) (p : Proposal) : Prop :=
   ∃ c lb, s.inst q i = some c ∧ c.lb = some lb ∧ lb.clientProposals.head? = some p
@@ -246,7 +248,7 @@ theorem stepClientRMW_head {s s' : RState} {rid cid : w32} {k : w64} {d : Dep} {
     exact Or.inl ⟨rfl, rfl, rfl, rfl⟩
   · exact Or.inr h1
 
-theorem step_hflow {r : Fin 3} {s s' : RState} {e : Ev} {o : List Out}
+theorem step_hflow {r : Fin nR} {s s' : RState} {e : Ev} {o : List Out}
     (h : stepR r s e = .ok (s', o)) :
     ∀ q i p, HeadIn s' q i p → HeadIn s q i p ∨ ∃ rid cid k d a b, e = .rmw rid cid k d a b ∧
       q = s.id ∧ i = s.crt s.id ∧ p.client = cid ∧ p.cmdId = rid := by
@@ -306,7 +308,7 @@ theorem hown_init : HOwn [] (Cfg.init gNet) := by
   change (RState.init R.val).inst q i = some c at hc
   cases hc
 
-theorem hown_step {l : List Label} {c c' : Cfg gNet} {i : Fin 3} {e : Ev} {x : List Ext}
+theorem hown_step {l : List Label} {c c' : Cfg gNet} {i : Fin nR} {e : Ev} {x : List Ext}
     (h : GRun (Cfg.init gNet) l c) (hi : HOwn l c) (hst : GStep c i e c' x) :
     HOwn (l ++ [(i, e)]) c' := by
   obtain ⟨s', o, hs⟩ := StepAt.of h hst

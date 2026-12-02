@@ -21,6 +21,8 @@ namespace Perennial.gryff
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode proto dsverify_lab.harness
 open model kahn pure p2
 
+variable [GrN]
+
 section
 variable [GooseExts] {GF : BundledGFunctors} [AllG GF] [InvGS_gen .hasLC GF]
 
@@ -48,94 +50,74 @@ theorem monoList_halves_update {A : Type} [Pos.Countable A] (γt : GName) (l l' 
   iframe H1 H2 Hlb
   ipureintro; rfl
 
-/-- The invariant's halves of the three traces. -/
-def traces3 (γ : ProtoNames) (T : Fin 3 → List Ev) : IProp GF :=
-  iprop(monoListAuthOwn (γ.s2.trace 0) (1 : Qp).half (T 0) ∗
-    monoListAuthOwn (γ.s2.trace 1) (1 : Qp).half (T 1) ∗
-    monoListAuthOwn (γ.s2.trace 2) (1 : Qp).half (T 2))
-
-theorem fin3_cases (k : Fin 3) : k = 0 ∨ k = 1 ∨ k = 2 := by
-  revert k; decide
-
-theorem traces3_update (γ : ProtoNames) (T : Fin 3 → List Ev) (k : Fin 3) (t : List Ev) (e : Ev) :
-    traces3 (GF := GF) γ T ∗ traceHalf γ k t ⊢ |==>
-      (⌜T k = t⌝ ∗ traces3 γ (traceSnoc T k e) ∗ traceHalf γ k (t ++ [e]) ∗
+theorem tracesAuth_update (γ : ProtoNames) (T : Fin nR → List Ev) (k : Fin nR) (t : List Ev) (e : Ev) :
+    tracesAuth (GF := GF) γ T ∗ traceHalf γ k t ⊢ |==>
+      (⌜T k = t⌝ ∗ tracesAuth γ (traceSnoc T k e) ∗ traceHalf γ k (t ++ [e]) ∗
         traceLb γ k (t ++ [e])) := by
-  unfold traces3 traceHalf traceLb
-  iintro ⟨⟨H0, H1, H2⟩, Ht⟩
-  rcases fin3_cases k with rfl | rfl | rfl
-  · imod monoList_halves_update (GF := GF) (γ.s2.trace 0) (T 0) t [e] $$ [H0 Ht]
-      with ⟨%h, H0, Ht, Hlb⟩
-    · iframe H0 Ht
-    subst h
-    imodintro
-    simp only [traceSnoc]
-    iframe
-  · imod monoList_halves_update (GF := GF) (γ.s2.trace 1) (T 1) t [e] $$ [H1 Ht]
-      with ⟨%h, H1, Ht, Hlb⟩
-    · iframe H1 Ht
-    subst h
-    imodintro
-    simp only [traceSnoc]
-    iframe
-  · imod monoList_halves_update (GF := GF) (γ.s2.trace 2) (T 2) t [e] $$ [H2 Ht]
-      with ⟨%h, H2, Ht, Hlb⟩
-    · iframe H2 Ht
-    subst h
-    imodintro
-    simp only [traceSnoc]
-    iframe
+  unfold traceHalf traceLb
+  iintro ⟨H, Ht⟩
+  icases tracesAuth_acc γ T k $$ H with ⟨Hk, Hback⟩
+  imod monoList_halves_update (GF := GF) (γ.s2.trace k) (T k) t [e] $$ [Hk Ht]
+    with ⟨%h, Hk, Ht, Hlb⟩
+  · iframe Hk Ht
+  subst h
+  ihave HT := Hback $$ %(traceSnoc T k e) %(fun j hj => traceSnoc_ne T e hj) [Hk]
+  · rw [traceSnoc_self]; iexact Hk
+  imodintro
+  iframe HT Ht Hlb
+  ipureintro; rfl
 
-theorem traces3_agree (γ : ProtoNames) (T : Fin 3 → List Ev) (k : Fin 3) (t : List Ev) :
-    traces3 (GF := GF) γ T ∗ traceHalf γ k t ⊢ ⌜T k = t⌝ := by
-  unfold traces3 traceHalf
-  iintro ⟨⟨H0, H1, H2⟩, Ht⟩
-  rcases fin3_cases k with rfl | rfl | rfl
-  · ihave %h := monoListAuthOwn_agree (GF := GF) _ _ _ _ _ $$ H0 Ht
-    ipureintro; exact h.2
-  · ihave %h := monoListAuthOwn_agree (GF := GF) _ _ _ _ _ $$ H1 Ht
-    ipureintro; exact h.2
-  · ihave %h := monoListAuthOwn_agree (GF := GF) _ _ _ _ _ $$ H2 Ht
-    ipureintro; exact h.2
+theorem tracesAuth_agree (γ : ProtoNames) (T : Fin nR → List Ev) (k : Fin nR) (t : List Ev) :
+    tracesAuth (GF := GF) γ T ∗ traceHalf γ k t ⊢ ⌜T k = t⌝ := by
+  unfold traceHalf
+  iintro ⟨H, Ht⟩
+  icases tracesAuth_acc γ T k $$ H with ⟨Hk, -⟩
+  ihave %h := monoListAuthOwn_agree (GF := GF) _ _ _ _ _ $$ Hk Ht
+  ipureintro; exact h.2
 
 /-! ## Predictions -/
 
-/-- The three predictions as a function. -/
-def ws3 (ws0 ws1 ws2 : List w64) : Fin 3 → List w64 :=
-  fun i => if i.val = 0 then ws0 else if i.val = 1 then ws1 else ws2
+theorem preds_lookup_list (γ : ProtoNames) (P : GMap Nat (Option (List w64)))
+    (ws : Fin nR → List w64) : ∀ L : List (Fin nR),
+    ⊢ ghostMapAuth (GF := GF) γ.s2.pred 1 P -∗ ([∗list] i ∈ L, predIdIs γ i.val (ws i)) -∗
+      ⌜∀ i ∈ L, P.lookup i.val = some (some (ws i))⌝
+  | [] => by
+    iintro _ _
+    ipureintro
+    intro i hi
+    cases hi
+  | a :: L => by
+    iintro HP H
+    icases BigSepL.bigSepL_cons.1 $$ H with ⟨Ha, H⟩
+    ihave %hL := preds_lookup_list γ P ws L $$ HP H
+    unfold predIdIs
+    ihave %ha := ghost_map_lookup $$ HP Ha
+    ipureintro
+    intro i hi
+    rcases List.mem_cons.1 hi with rfl | hi
+    · exact ha
+    · exact hL i hi
 
-theorem preds_lookup (γ : ProtoNames) (P : GMap Nat (Option (List w64))) (ws0 ws1 ws2 : List w64) :
-    ⊢ ghostMapAuth (GF := GF) γ.s2.pred 1 P -∗ predIdIs γ 0 ws0 -∗ predIdIs γ 1 ws1 -∗
-        predIdIs γ 2 ws2 -∗
-      ⌜∀ i : Fin 3, P.lookup i.val = some (some (ws3 ws0 ws1 ws2 i))⌝ := by
-  unfold predIdIs
-  iintro HP H0 H1 H2
-  ihave %h0 := ghost_map_lookup $$ HP H0
-  ihave %h1 := ghost_map_lookup $$ HP H1
-  ihave %h2 := ghost_map_lookup $$ HP H2
+theorem preds_lookup (γ : ProtoNames) (P : GMap Nat (Option (List w64))) (ws : Fin nR → List w64) :
+    ⊢ ghostMapAuth (GF := GF) γ.s2.pred 1 P -∗
+        ([∗list] i ∈ List.finRange nR, predIdIs γ i.val (ws i)) -∗
+      ⌜∀ i : Fin nR, P.lookup i.val = some (some (ws i))⌝ := by
+  iintro HP H
+  ihave %h := preds_lookup_list γ P ws _ $$ HP H
   ipureintro
-  intro i
-  rcases fin3_cases i with rfl | rfl | rfl
-  · exact h0
-  · exact h1
-  · exact h2
+  exact fun i => h i (List.mem_finRange i)
 
-theorem preds_get (γ : ProtoNames) (ws0 ws1 ws2 : List w64) (k : Fin 3) :
-    predIdIs (GF := GF) γ 0 ws0 ∗ predIdIs γ 1 ws1 ∗ predIdIs γ 2 ws2 ⊢
-      predIdIs γ k.val (ws3 ws0 ws1 ws2 k) := by
-  rcases fin3_cases k with rfl | rfl | rfl
-  · show _ ⊢ predIdIs γ 0 ws0
-    iintro ⟨H0, -, -⟩; iexact H0
-  · show _ ⊢ predIdIs γ 1 ws1
-    iintro ⟨-, H1, -⟩; iexact H1
-  · show _ ⊢ predIdIs γ 2 ws2
-    iintro ⟨-, -, H2⟩; iexact H2
+theorem preds_get (γ : ProtoNames) (ws : Fin nR → List w64) (k : Fin nR) :
+    ([∗list] i ∈ List.finRange nR, predIdIs (GF := GF) γ i.val (ws i)) ⊢
+      predIdIs γ k.val (ws k) :=
+  BigSepL.bigSepL_mem (Φ := fun i : Fin nR => predIdIs (GF := GF) γ i.val (ws i))
+    (List.mem_finRange k)
 
 /-! ## Event tokens -/
 
-theorem evTok_cases (γ : ProtoNames) (k : Fin 3) (e : Ev) :
+theorem evTok_cases (γ : ProtoNames) (k : Fin nR) (e : Ev) :
     evTok (GF := GF) γ k e ⊢
-      (∃ (m : Msg) (k' : Fin 3) (n : Nat), ⌜e = .msg m⌝ ∗ rxTok γ k' k n m) ∨
+      (∃ (m : Msg) (k' : Fin nR) (n : Nat), ⌜e = .msg m⌝ ∗ rxTok γ k' k n m) ∨
       (∃ (cid rid : w32) (i : RegInput w64), ⌜e.clientReq = some (cid, rid, i)⌝ ∗
         reqTok γ k (sint.Z cid, sint.Z rid) i) ∨
       ⌜e.recv = none ∧ e.clientReq = none⌝ := by
@@ -176,7 +158,7 @@ theorem evTok_cases (γ : ProtoNames) (k : Fin 3) (e : Ev) :
     iintro -; iright; iright; ipureintro; exact ⟨rfl, rfl⟩
 
 /-- Consume the event's token from the invariant's maps. -/
-theorem evTok_consume (γ : ProtoNames) (S : Inv2St) (k : Fin 3) (e : Ev) :
+theorem evTok_consume (γ : ProtoNames) (S : Inv2St) (k : Fin nR) (e : Ev) :
     ghostMapAuth (GF := GF) γ.s2.rx 1 S.rx ∗ ghostMapAuth γ.s2.reqs 1 S.reqs ∗ evTok γ k e ⊢ |==>
       (∃ rx' reqs', ⌜tokStep S k e rx' reqs'⌝ ∗ ghostMapAuth γ.s2.rx 1 rx' ∗
         ghostMapAuth γ.s2.reqs 1 reqs') := by
@@ -328,25 +310,28 @@ namespace Perennial.gryff
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode proto dsverify_lab.harness
 open model kahn pure p2
 
+variable [GrN]
+
 section
 variable {PROP : Type _} [BI PROP] [BIAffine PROP]
 
-theorem ids_update (Φ : Option Nat → Nat → PROP) (M : GMap Nat Nat) (i n : Nat) (hi : i < 3) :
-    ([∗list] j ∈ List.range 3, Φ (M.lookup j) j) ∗ Φ (some n) i ⊢
-      [∗list] j ∈ List.range 3, Φ ((M.insert i n).lookup j) j := by
-  rcases (show i = 0 ∨ i = 1 ∨ i = 2 by omega) with rfl | rfl | rfl
-  · show (Φ (M.lookup 0) 0 ∗ Φ (M.lookup 1) 1 ∗ Φ (M.lookup 2) 2 ∗ emp) ∗ Φ (some n) 0 ⊢
-      Φ (some n) 0 ∗ Φ (M.lookup 1) 1 ∗ Φ (M.lookup 2) 2 ∗ emp
-    iintro ⟨⟨-, H1, H2, -⟩, Hn⟩
-    iframe Hn H1 H2
-  · show (Φ (M.lookup 0) 0 ∗ Φ (M.lookup 1) 1 ∗ Φ (M.lookup 2) 2 ∗ emp) ∗ Φ (some n) 1 ⊢
-      Φ (M.lookup 0) 0 ∗ Φ (some n) 1 ∗ Φ (M.lookup 2) 2 ∗ emp
-    iintro ⟨⟨H0, -, H2, -⟩, Hn⟩
-    iframe Hn H0 H2
-  · show (Φ (M.lookup 0) 0 ∗ Φ (M.lookup 1) 1 ∗ Φ (M.lookup 2) 2 ∗ emp) ∗ Φ (some n) 2 ⊢
-      Φ (M.lookup 0) 0 ∗ Φ (M.lookup 1) 1 ∗ Φ (some n) 2 ∗ emp
-    iintro ⟨⟨H0, H1, -, -⟩, Hn⟩
-    iframe Hn H0 H1
+theorem ids_update (Φ : Option Nat → Nat → PROP) (M : GMap Nat Nat) (i n : Nat) (hi : i < nR) :
+    ([∗list] j ∈ List.range nR, Φ (M.lookup j) j) ∗ Φ (some n) i ⊢
+      [∗list] j ∈ List.range nR, Φ ((M.insert i n).lookup j) j := by
+  have hk : (List.range nR)[i]? = some i := by simp [hi]
+  iintro ⟨H, Hn⟩
+  icases (BigSepL.bigSepL_lookup_acc_impl hk) $$ H with ⟨-, Hback⟩
+  iapply Hback $$ %(fun _ j => Φ ((M.insert i n).lookup j) j) [] [Hn]
+  · imodintro
+    iintro %k %j %hkj %hne Hj
+    have hj : j = k := by
+      obtain ⟨h, e⟩ := List.getElem?_eq_some_iff.1 hkj
+      rw [← e]; simp
+    subst hj
+    simp only [GMap.lookup_insert_ne M n (Ne.symm hne)]
+    iexact Hj
+  · simp only [GMap.lookup_insert]
+    iexact Hn
 
 end
 
@@ -357,29 +342,27 @@ namespace Perennial.gryff
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode proto dsverify_lab.harness
 open model kahn pure p2
 
+variable [GrN]
+
 section
 variable [GooseExts] {GF : BundledGFunctors} [AllG GF] [InvGS_gen .hasLC GF]
 
-theorem traces3_agree' (γ : ProtoNames) (T : Fin 3 → List Ev) (k : Fin 3) (t : List Ev) :
-    ⊢ traces3 (GF := GF) γ T -∗ traceHalf γ k t -∗ ⌜T k = t⌝ := by
+theorem tracesAuth_agree' (γ : ProtoNames) (T : Fin nR → List Ev) (k : Fin nR) (t : List Ev) :
+    ⊢ tracesAuth (GF := GF) γ T -∗ traceHalf γ k t -∗ ⌜T k = t⌝ := by
   iintro H1 H2
-  iapply traces3_agree γ T k t
+  iapply tracesAuth_agree γ T k t
   iframe H1 H2
 
-theorem traces3_lb (γ : ProtoNames) (T : Fin 3 → List Ev) (k : Fin 3) (t : List Ev) :
-    ⊢ traces3 (GF := GF) γ T -∗ traceLb γ k t -∗ ⌜t <+: T k⌝ := by
-  unfold traces3 traceLb
-  iintro ⟨H0, H1, H2⟩ Ht
-  rcases fin3_cases k with rfl | rfl | rfl
-  · ihave %h := mono_list_auth_lb_valid (GF := GF) _ _ _ _ $$ H0 Ht
-    ipureintro; exact h.2
-  · ihave %h := mono_list_auth_lb_valid (GF := GF) _ _ _ _ $$ H1 Ht
-    ipureintro; exact h.2
-  · ihave %h := mono_list_auth_lb_valid (GF := GF) _ _ _ _ $$ H2 Ht
-    ipureintro; exact h.2
+theorem tracesAuth_lb (γ : ProtoNames) (T : Fin nR → List Ev) (k : Fin nR) (t : List Ev) :
+    ⊢ tracesAuth (GF := GF) γ T -∗ traceLb γ k t -∗ ⌜t <+: T k⌝ := by
+  unfold traceLb
+  iintro H Ht
+  icases tracesAuth_acc γ T k $$ H with ⟨Hk, -⟩
+  ihave %h := mono_list_auth_lb_valid (GF := GF) _ _ _ _ $$ Hk Ht
+  ipureintro; exact h.2
 
 /-- A client request's token names its replica and input. -/
-theorem evTok_req_lookup (γ : ProtoNames) (k : Fin 3) (e : Ev)
+theorem evTok_req_lookup (γ : ProtoNames) (k : Fin nR) (e : Ev)
     (R : GMap OpId (Nat × RegInput w64)) :
     ⊢ ghostMapAuth (GF := GF) γ.s2.reqs 1 R -∗ evTok γ k e -∗
       ⌜∀ cid rid i, e.clientReq = some (cid, rid, i) →
@@ -404,10 +387,12 @@ namespace Perennial.gryff
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode proto dsverify_lab.harness
 open model kahn pure p2
 
+variable [GrN]
+
 section
 variable [GooseExts] {GF : BundledGFunctors} [AllG GF] [InvGS_gen .hasLC GF]
 
-theorem connRep_lookup (γ : ProtoNames) (R : GMap Nat Nat) (conn : Nat) (k : Fin 3) (last : Int) :
+theorem connRep_lookup (γ : ProtoNames) (R : GMap Nat Nat) (conn : Nat) (k : Fin nR) (last : Int) :
     ⊢ ghostMapAuth (GF := GF) γ.s2.connRep 1 R -∗ (⌜last < 0⌝ ∨ connRepIs γ conn k) -∗
       ⌜last < 0 ∨ R.lookup conn = some k.val⌝ := by
   iintro HR (%hl | H)
@@ -416,7 +401,7 @@ theorem connRep_lookup (γ : ProtoNames) (R : GMap Nat Nat) (conn : Nat) (k : Fi
     ihave %h := ghost_map_lookup $$ HR H
     ipureintro; exact Or.inr h
 
-theorem connRep_update (γ : ProtoNames) (R : GMap Nat Nat) (conn : Nat) (k : Fin 3) (last : Int)
+theorem connRep_update (γ : ProtoNames) (R : GMap Nat Nat) (conn : Nat) (k : Fin nR) (last : Int)
     (hn : last < 0 → R.lookup conn = none) :
     ghostMapAuth (GF := GF) γ.s2.connRep 1 R ∗ (⌜last < 0⌝ ∨ connRepIs γ conn k) ⊢ |==>
       (ghostMapAuth γ.s2.connRep 1 (R.insert conn k.val) ∗ connRepIs γ conn k) := by

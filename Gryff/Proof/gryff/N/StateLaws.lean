@@ -18,6 +18,8 @@ namespace Perennial.gryff.replica2
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net proto
 open Perennial.gryff.model (Msg Out)
 
+variable [model.GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section
@@ -29,11 +31,11 @@ theorem rpcCodeIs_eq (kd : String) (code : w8) :
     rpcCodeIs (GF := GF) kd code = iprop(⌜netN.kindCode kd = some code⌝) := by
   unfold rpcCodeIs; rfl
 
-theorem peerWriterAt_eq (γ : GryffNames GF) (k q : Fin 3) (w : Loc) (ms : List Msg) :
+theorem peerWriterAt_eq (γ : GryffNames GF) (k q : Fin model.nR) (w : Loc) (ms : List Msg) :
     peerWriterAt γ k q w ms = netN.peerWriterB γ k q w ms := by
   unfold peerWriterAt; rfl
 
-theorem peerWriterAt_unfold (γ : GryffNames GF) (k q : Fin 3) (w : Loc) (ms : List Msg) :
+theorem peerWriterAt_unfold (γ : GryffNames GF) (k q : Fin model.nR) (w : Loc) (ms : List Msg) :
     peerWriterAt γ k q w ms ⊣⊢ netN.peerWriterB γ k q w ms := by
   unfold peerWriterAt; exact .rfl
 
@@ -43,22 +45,22 @@ theorem rpcCodeIs_elim (kd : String) (code : w8) :
 
 /-- `pendingOuts`' body (an interface definition, `Replica2/State.lean`; unfolded by unit N's
 proofs of `SendMsg` and `ConnectToPeers`). -/
-theorem pendingOuts_unfold (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r : Loc)
+theorem pendingOuts_unfold (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r : Loc)
     (t : List model.Ev) (outs : List Out) :
     pendingOuts γ ρ k r t outs ⊣⊢ netAt γ ρ k r t (fun q => sentToR q outs) ∗
       [∗list] x ∈ pure.extsIn outs, opDone γ.proto x.keyZ x.out := by
   unfold pendingOuts; exact .rfl
 
-theorem clientsOwn_unfold (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (gR : Loc) :
+theorem clientsOwn_unfold (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (gR : Loc) :
     clientsOwn γ ρ k gR ⊣⊢ ((∃ C : GMap w32 Loc, ghostMapAuth (escrowName ρ) (1 : Qp) C ∗
       [∗map] hs ↦ w ∈ C, writerIs ρ hs w ∗ netN.clientWriterB γ hs w) ∗
     ∃ (dS : GoSlice) (dms : List Loc), gR.[src.genericsmr.Replica, go!"delayRPC"] ↦□ dS ∗
-      dS ↦*□ dms ∗ ⌜dms.length = 3⌝ ∗
+      dS ↦*□ dms ∗ ⌜dms.length = model.nR⌝ ∗
       [∗list] mp ∈ dms, ∃ M : GMap w8 Bool, mp ↦$ M ∗ ⌜∀ c b, M !! c = some b → b = false⌝) := by
   unfold clientsOwn; exact .rfl
 
 /-- What `SendMsg` reads of the generic replica's fixed parts. -/
-theorem genericOk_send (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR h : Loc) :
+theorem genericOk_send (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h : Loc) :
     genericOk γ ρ k r gR h ⊢
       gR.[src.genericsmr.Replica, go!"Id"] ↦□ rid32 k ∗
       isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryffproto ∗
@@ -70,7 +72,7 @@ theorem genericOk_send (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR 
   iframe #
 
 /-- The fixed fields (`genericFixed`) are part of `genericOk`. -/
-theorem genericOk_fixed (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR h : Loc) :
+theorem genericOk_fixed (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h : Loc) :
     genericOk γ ρ k r gR h ⊢ □ genericFixed k r gR h := by
   unfold genericOk
   iintro #H
@@ -80,7 +82,7 @@ theorem genericOk_fixed (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR
   iexact Hf
 
 /-- What the listeners read of the generic replica's fixed parts. -/
-theorem genericOk_listen (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR h : Loc) :
+theorem genericOk_listen (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h : Loc) :
     genericOk γ ρ k r gR h ⊢ ∃ (rt st : Loc) (M : GMap w8 Loc),
       gR.[src.genericsmr.Replica, go!"rpcTable"] ↦□ rt ∗ rt ↦${DFrac.discard} M ∗
       □ ([∗list] kd ∈ netKinds, ∃ (c : w8) (pp obj ch : Loc),
@@ -100,14 +102,14 @@ theorem genericOk_listen (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r g
   iframe #
 
 
-theorem sentToR_send_self (q : Fin 3) (m : Msg) (o : List Out) :
+theorem sentToR_send_self (q : Fin model.nR) (m : Msg) (o : List Out) :
     sentToR q (.send q m :: o) = m :: sentToR q o := by
   unfold sentToR kahn.sentTo
   apply List.filterMap_cons_some
   dsimp only
   exact if_pos rfl
 
-theorem sentToR_send_other (q q' : Fin 3) (m : Msg) (o : List Out) (h : q' ≠ q) :
+theorem sentToR_send_other (q q' : Fin model.nR) (m : Msg) (o : List Out) (h : q' ≠ q) :
     sentToR q' (.send q m :: o) = sentToR q' o := by
   unfold sentToR kahn.sentTo
   apply List.filterMap_cons_none
@@ -120,7 +122,7 @@ theorem forall2_snoc {α β : Type} {R : α → β → Prop} {xs : List α} {ys 
   | nil => exact .cons hab .nil
   | cons h _ ih => exact .cons h ih
 
-theorem extsIn_send (q : Fin 3) (m : Msg) (o : List Out) :
+theorem extsIn_send (q : Fin model.nR) (m : Msg) (o : List Out) :
     pure.extsIn (.send q m :: o) = pure.extsIn o := by
   simp [pure.extsIn]
 
@@ -181,7 +183,7 @@ theorem msgCode_same {m m1 : Msg} {c : w8} (h : netN.msgCode m = some c)
 
 /-- The next message on a peer's stream after whole messages: its code is a message kind's, and
 the bytes after the code are comparable with the message's encoding. -/
-theorem peer_next (γ : GryffNames GF) (q k : Fin 3) (msV : List Msg) (V W : List w8) (c : w8)
+theorem peer_next (γ : GryffNames GF) (q k : Fin model.nR) (msV : List Msg) (V W : List w8) (c : w8)
     (D : List w8) (hV : msgsWire msV V) (hp : V ++ c :: D <+: W) :
     peerStreamOk γ.proto q k W ⊢ ⌜∃ (m1 : Msg) (e1 : List w8), netN.msgCode m1 = some c ∧
       netN.msgWireB m1 (c :: e1) ∧ (D <+: e1 ∨ e1 <+: D)⌝ := by
@@ -197,10 +199,10 @@ theorem peer_next (γ : GryffNames GF) (q k : Fin 3) (msV : List Msg) (V W : Lis
   obtain ⟨rfl, rfl⟩ := he
   exact ⟨m1, e1, hc1, hm1, hD⟩
 
-theorem peers_nodup (k : Fin 3) : (peers k).Nodup :=
-  List.Nodup.sublist (List.filter_sublist) (List.nodup_finRange 3)
+theorem peers_nodup (k : Fin model.nR) : (peers k).Nodup :=
+  List.Nodup.sublist (List.filter_sublist) (List.nodup_finRange _)
 
-theorem mem_peers (k q : Fin 3) (hq : q ≠ k) : q ∈ peers k := by
+theorem mem_peers (k q : Fin model.nR) (hq : q ≠ k) : q ∈ peers k := by
   unfold peers; simp [hq]
 
 end

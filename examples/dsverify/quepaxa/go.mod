@@ -9,12 +9,14 @@ replace (
 	github.com/anishathalye/porcupine => ../../../third_party/porcupine
 	github.com/mit-pdos/etcd-grove/examples/lib/lintest => ../../lib/lintest
 	github.com/mit-pdos/etcd-grove/examples/lib/remote => ../../lib/remote
+	github.com/mit-pdos/etcd-grove/examples/lib/scw => ../../lib/scw
 )
 
 require (
 	github.com/anishathalye/porcupine v1.3.1
 	github.com/go-redis/redis/v8 v8.11.5
 	github.com/mit-pdos/etcd-grove/examples/lib/remote v0.0.0-00010101000000-000000000000
+	github.com/mit-pdos/etcd-grove/examples/lib/scw v0.0.0-00010101000000-000000000000
 	google.golang.org/grpc v1.84.0
 	google.golang.org/protobuf v1.36.12
 	gopkg.in/yaml.v2 v2.4.0

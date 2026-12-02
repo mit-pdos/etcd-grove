@@ -162,21 +162,23 @@ theorem Client.wp_proof
       iapply BigSepL2.bigSepL2_singleton.2; iexact Ho
     isplitr
     · iunfold dialTargetOk
-      iright
+      iright; ileft
       ipureintro; exact drvAddr_passthrough
     rw [show credsOfDial [GrpcDialOpt.transportCreds] = [] from rfl]
     iapply BigSepL.bigSepL_nil.2; itrivial
-  icases Hd with (⟨%He, #Hconn, #Hcreds, #Hopts⟩ | %He)
+  icases Hd with (⟨%He, Hfr, Hrel, -⟩ | %He)
   simp only [show unaryIcsOf [GrpcDialOpt.transportCreds] = [] from rfl,
     show credsOfDial [GrpcDialOpt.transportCreds] = [] from rfl]
   rotate_left
   · cases err with
-    | nil => exact absurd rfl He
+    | nil => exact absurd rfl He.1
     | ok e =>
       try wp_auto
       iapply HΦ
       iexact Htok
   subst He
+  ispecialize Hrel $$ Hfr
+  icases Hrel with ⟨#Hconn, #Hcreds, #Hopts⟩
   try wp_auto
   wp_apply wp_NewDriverClient as %c ⟨%dc, %Hc, #Hcc⟩
   subst Hc

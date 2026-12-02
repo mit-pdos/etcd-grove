@@ -17,9 +17,11 @@ namespace Perennial.gryff.pure
 
 open model kahn proto dsverify_lab.harness
 
+variable [GrN]
+
 /-- **No re-creation**: an operation's absent record stays absent through a step at its
 coordinator (a new record's key is fresh; the operation's key is used). -/
-theorem rec_none_step {l : List Label} {c : Cfg gNet} {i : Fin 3} {e : Ev} {s' : RState}
+theorem rec_none_step {l : List Label} {c : Cfg gNet} {i : Fin nR} {e : Ev} {s' : RState}
     {outs : List Out} (hc : ReplyCtx l c i e s' outs) {o : Op} (ho : o ∈ ops l) (hor : o.r = i) :
     ((stR c i).rops.get? o.key = none → s'.rops.get? o.key = none) ∧
     ((stR c i).wops.get? o.key = none → s'.wops.get? o.key = none) := by

@@ -24,8 +24,10 @@ namespace Perennial.gryff.pure
 
 open model kahn proto
 
+variable [GrN]
+
 /-- Along a run, each replica's store only grows. -/
-theorem cut_tag_mono {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) (r : Fin 3)
+theorem cut_tag_mono {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) (r : Fin nR)
     {k k' : Nat} (hkk : k ≤ k') : tagLe (cutSt l k r).tag.toP (cutSt l k' r).tag.toP := by
   obtain ⟨d, rfl⟩ := Nat.exists_eq_add_of_le hkk
   clear hkk
@@ -51,12 +53,12 @@ theorem cut_tag_mono {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l
 /-- **The frontier only grows** along a run. -/
 theorem front_mono {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c)
     {k k' : Nat} (hkk : k ≤ k') : tagLe (front l k) (front l k') :=
-  frontier3_mono (cut_tag_mono h 0 hkk) (cut_tag_mono h 1 hkk) (cut_tag_mono h 2 hkk)
+  frontier_mono (fun r => cut_tag_mono h r hkk)
 
 /-- Two distinct stores at most `t` make the frontier at most `t`. -/
-theorem front_le_of_pair {l : List Label} {k : Nat} {t : PTag} {w1 w2 : Fin 3} (hne : w1 ≠ w2)
+theorem front_le_of_pair {l : List Label} {k : Nat} {t : PTag} {w1 w2 : Fin nR} (hne : w1 ≠ w2)
     (h1 : tagLe (cutSt l k w1).tag.toP t) (h2 : tagLe (cutSt l k w2).tag.toP t) :
     tagLe (front l k) t :=
-  frontier3_le_of_pair (st := fun r => (cutSt l k r).tag.toP) hne h1 h2
+  frontier_le_of_pair nR_le_three (st := fun r => (cutSt l k r).tag.toP) hne h1 h2
 
 end Perennial.gryff.pure

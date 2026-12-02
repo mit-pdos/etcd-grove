@@ -16,25 +16,27 @@ namespace Perennial.gryff.pure.tot
 
 open model kahn
 
-theorem InstB.inBox' {P : Fin 3 → Nat} (hP : ∀ q, P q ≤ 1048576) {q i : w32} (h : InstB P q i) :
+variable [GrN]
+
+theorem InstB.inBox' {P : Fin nR → Nat} (hP : ∀ q, P q ≤ 1048576) {q i : w32} (h : InstB P q i) :
     model.inBox q i = true := by
   obtain ⟨q', rfl, hlt⟩ := h
   have h24 := hP q'
   have hq := rid32_toInt q'
   have hi := toInt_small (x := i) (by omega)
   unfold model.inBox
-  simp only [model.nR_three_int, SLOTS, sint.Z]
+  simp only [SLOTS, sint.Z]
   apply decide_eq_true
-  have := q'.isLt
+  have := q'.isLt; have := nR_le_three
   omega
 
 /-- `startPhase1` of a batch `cmds` (non-empty, of the system's shape) at a state `S` whose copy
 of `(q, i)` may be replaced by the new PREACCEPTED copy. -/
-theorem startPhase1_ok {st' : Fin 3 → RState} {r : Fin 3} (hP : ∀ q, Pf st' q ≤ 1048576) {S : RState}
+theorem startPhase1_ok {st' : Fin nR → RState} {r : Fin nR} (hP : ∀ q, Pf st' q ≤ 1048576) {S : RState}
     (hid : S.id = rid32 r)
-    (hconf : ∀ q : Nat, q < 3 → ∀ hi, S.confAt q = some hi →
+    (hconf : ∀ q : Nat, q < nR → ∀ hi, S.confAt q = some hi →
       inBox (BitVec.ofNat 32 q) hi = true ∧ (S.inst (BitVec.ofNat 32 q) hi).isSome)
-    {q i : w32} {q' : Fin 3} (hq : q = rid32 q') (hb : InstB (Pf st') q i) (b : w32)
+    {q i : w32} {q' : Fin nR} (hq : q = rid32 q') (hb : InstB (Pf st') q i) (b : w32)
     (proposals : List Proposal) {cmds : List Cmd} (hcm : cmdsOk cmds = true) (hne : cmds ≠ [])
     (hG : ∀ c : Copy, c.cmds = cmds → c.status = St.PREACCEPTED → c.slot = i → c.leader = q →
       (∃ lb, c.lb = some lb ∧ lb.clientProposals = proposals ∧ lb.recoveryInst = none) →
@@ -58,15 +60,15 @@ theorem startPhase1_ok {st' : Fin 3 → RState} {r : Fin 3} (hP : ∀ q, Pf st' 
     · rename_i hx
       exact (OkO.not_none (updAttr_ok S hconf _ _ _ _) (fun a ha => hx a.1 a.2.1 a.2.2 ha)).elim
 
-theorem rowOk_eq {q : w32} (h : rowOk q = true) : ∃ q' : Fin 3, q = rid32 q' := by
-  simp only [nR_three_int, rowOk, decide_eq_true_eq, sint.Z] at h
-  have hq : q.toNat < 3 := by
+theorem rowOk_eq {q : w32} (h : rowOk q = true) : ∃ q' : Fin nR, q = rid32 q' := by
+  simp only [rowOk, decide_eq_true_eq, sint.Z] at h
+  have hq : q.toNat < nR := by
     rw [BitVec.toInt_eq_toNat_cond] at h
     split at h <;> omega
   refine ⟨⟨q.toNat, hq⟩, ?_⟩
   simp [rid32]
 
-theorem recover_instB {st : Fin 3 → RState} {r : Fin 3} (hI : InvS st) {q i : w32}
+theorem recover_instB {st : Fin nR → RState} {r : Fin nR} (hI : InvS st) {q i : w32}
     (hg : (rowOk q && sle 0 i && slt i ((st r).crt q)) = true) : InstB (Pf st) q i := by
   simp only [Bool.and_eq_true] at hg
   obtain ⟨⟨h1, h2⟩, h3⟩ := hg
@@ -85,7 +87,7 @@ theorem recover_instB {st : Fin 3 → RState} {r : Fin 3} (hI : InvS st) {q i : 
   omega
 
 /-- A copy given new recovery bookkeeping (keeping its proposals, if it had bookkeeping). -/
-theorem Good.recCopy {st : Fin 3 → RState} {r : Fin 3} {S : RState} (h : Good st r S) {q i : w32}
+theorem Good.recCopy {st : Fin nR → RState} {r : Fin nR} {S : RState} (h : Good st r S) {q i : w32}
     {c c' : Copy} (hc : S.inst q i = some c) (hnc : ¬ committedSt c.status)
     (hcm : c'.cmds = c.cmds) (hst : c'.status = c.status) (hl : c'.leader = c.leader)
     (hs : c'.slot = c.slot)
@@ -107,7 +109,7 @@ theorem Good.recCopy {st : Fin 3 → RState} {r : Fin 3} {S : RState} (h : Good 
   · intro c1 h1; rw [hc] at h1; cases h1
     exact ⟨fun _ => Or.inl (by rw [hlb]; simp), fun hx => absurd (Or.inr hx) hnc⟩
 
-theorem stepRecover_ok (st : Fin 3 → RState) (r : Fin 3) (hI : InvS st) (q i : w32)
+theorem stepRecover_ok (st : Fin nR → RState) (r : Fin nR) (hI : InvS st) (q i : w32)
     (hg : (rowOk q && sle 0 i && slt i ((st r).crt q)) = true) :
     Ok (stepRecover (st r) q i) (Post st r) := by
   have hid := (hI r).id
@@ -182,7 +184,7 @@ theorem stepRecover_ok (st : Fin 3 → RState) (r : Fin 3) (hI : InvS st) (q i :
 
 /-- A copy with bookkeeping replaced by any copy (of the instance, of the system's shape) with
 bookkeeping of the same proposals. -/
-theorem Good.setLb2 {st : Fin 3 → RState} {r : Fin 3} {S : RState} (h : Good st r S) {q i : w32}
+theorem Good.setLb2 {st : Fin nR → RState} {r : Fin nR} {S : RState} (h : Good st r S) {q i : w32}
     {c c' : Copy} (hc : S.inst q i = some c) {lb0 : LB} (hlb0 : c.lb = some lb0)
     (hne : c.status ≠ St.EXECUTED) (hcm : cmdsOk c'.cmds = true)
     (hpre : (c'.status = St.PREACCEPTED ∨ c'.status = St.PREACCEPTED_EQ) → c'.cmds ≠ [])
@@ -225,8 +227,8 @@ theorem tpa_contra (ir : RecoveryInstance) (hok : RIok ir)
   exact h1 (Or.inr ⟨h2.1, h2.2, hok.2.2.2 (ne_zero_of_sge h2.2)⟩)
 
 /-- The restart of phase 1 by a recovery (G24's last case): the candidate's command. -/
-theorem restart_ok {st : Fin 3 → RState} {r : Fin 3} (hI : InvS st) {S1 : RState}
-    (hS1 : Good st r S1) (hid : S1.id = rid32 r) {q i : w32} {q' : Fin 3} (hq : q = rid32 q')
+theorem restart_ok {st : Fin nR → RState} {r : Fin nR} (hI : InvS st) {S1 : RState}
+    (hS1 : Good st r S1) (hid : S1.id = rid32 r) {q i : w32} {q' : Fin nR} (hq : q = rid32 q')
     (hb : InstB (Pf st) q i) {c1 : Copy} (hc1 : S1.inst q i = some c1)
     (hne1 : c1.status ≠ St.EXECUTED) {props : List Proposal}
     (hlbx : ∃ lb1, c1.lb = some lb1 ∧ LBok lb1 ∧ props = lb1.clientProposals)
@@ -386,17 +388,16 @@ macro_rules
       Bool.not_false, never_bind, dead_bind, disabled_bind, pure_bind', map_never, map_dead,
       Bool.and_true, Bool.true_and, Bool.and_false, Bool.false_and, Bool.or_false, Bool.false_or,
       Bool.or_true, Bool.true_or, if_true, if_false,
-      -- the transition's n = 3 (`Model/GrN.lean`)
-      nR_three_int, replicaIds_three, peerOffsets_three, true_or, or_true, false_or, or_false, true_and,
+      true_or, or_true, false_or, or_false, true_and,
       and_true, false_and, and_false, $xs,*] $[$loc]?)
 
 set_option maxHeartbeats 4000000 in
 /-- `handlePrepareReply` for a reply reporting a PREACCEPTED(_EQ) copy, at a recovering copy. -/
-theorem pr_pre (st : Fin 3 → RState) (r : Fin 3) (hI : InvS st) (m : PrepareReplyM)
+theorem pr_pre (st : Fin nR → RState) (r : Fin nR) (hI : InvS st) (m : PrepareReplyM)
     (hb : InstB (Pf st) m.replica m.inst) (c : Copy) (hc : (st r).inst m.replica m.inst = some c)
     (hmcm : cmdsOk m.cmds = true)
     (hmpre : m.status = St.PREACCEPTED ∨ m.status = St.PREACCEPTED_EQ → m.cmds ≠ [])
-    (q' : Fin 3) (hq' : m.replica = rid32 q') (hid : (st r).id = rid32 r)
+    (q' : Fin nR) (hq' : m.replica = rid32 q') (hid : (st r).id = rid32 r)
     (f1 : sgt (0 : w64) 0 = false) (f2 : sgt (1 : w64) 0 = true) (f3 : ((0 : w64) == 0) = true)
     (hA : ¬ m.status = St.ACCEPTED) (hC : ¬ (m.status = St.COMMITTED ∨ m.status = St.EXECUTED))
     (hP : m.status = St.PREACCEPTED ∨ m.status = St.PREACCEPTED_EQ)
@@ -419,7 +420,7 @@ theorem pr_pre (st : Fin 3 → RState) (r : Fin 3) (hI : InvS st) (m : PrepareRe
     riOf, hlb0, hprep, hnc0, hok, hbal, hri, hacc, hslt]
   all_goals prclose
 
-theorem stepPrepareReply_ok (st : Fin 3 → RState) (r : Fin 3) (hI : InvS st)
+theorem stepPrepareReply_ok (st : Fin nR → RState) (r : Fin nR) (hI : InvS st)
     (m : PrepareReplyM) (hm : MInv (Pf st) st r (.prepareReply m)) :
     Ok (stepPrepareReply (st r) m) (Post st r) := by
   simp only [MInv] at hm

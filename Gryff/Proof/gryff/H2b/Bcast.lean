@@ -12,6 +12,7 @@ In a section with one `HeapGS` (H2-R0).
 module
 
 public import Gryff.Proof.gryff.H2.Env
+public import Gryff.Proof.gryff.Pure.Run
 public import Gryff.Proof.gryff.Replica.Base
 public import Gryff.GeneratedProof.gryff.examples.gryffnet
 
@@ -27,33 +28,47 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net proto
 open Perennial.gryff.replica2
 open Perennial.gryff.model (RState Copy LB Proposal Msg Ev Out Cmd Deps)
 
+variable [model.GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
-/-- A broadcast from replica `k`: to `k + 1`, then `k + 2` (mod 3). (H3's `bcast_eq`.) -/
-theorem bcast_eq' (s : RState) (k : Fin 3) (hid : s.id = rid32 k) (m : Msg) :
-    model.bcast s m = some [.send (k + 1) m, .send (k + 2) m] := by
-  have h0 : sint.Z (0 : w32) = 0 := rfl
-  have h1 : sint.Z (1 : w32) = 1 := rfl
-  have h2 : sint.Z (2 : w32) = 2 := rfl
-  have hid' : s.id = BitVec.ofNat 32 k.val := by rw [hid]; rfl
-  set_option linter.unusedSimpArgs false in
-  rcases k with ⟨_ | _ | _ | n, hk⟩
-  all_goals first | omega | (simp [model.bcast, model.peerOrder, model.sendPeer, model.sendTo,
-    model.dstOf, hid', h0, h1, h2] <;> rfl)
+theorem rid32_model (k : Fin model.nR) : rid32 k = pure.rid32 k := by
+  simp only [rid32, pure.rid32, W32, BitVec.ofInt_natCast]
 
-/-- `PreferredPeerOrder[j]` (`[(k+1)%3, (k+2)%3, k]`, N-9) is peer `qf` (`j ≤ 1`). -/
-theorem ppo_elem (k : Fin 3) (j : Nat) (hj : j ≤ 1) :
-    ∃ qf : Fin 3, ([W32 (((k.val : Int) + 1) % 3), W32 (((k.val : Int) + 2) % 3), rid32 k] :
-        List w32)[j]? =
-        some (rid32 qf) ∧ qf ≠ k ∧ qf = k + (1 + ⟨j, by omega⟩) ∧
-      sint.Z (rid32 qf) = qf.val := by
-  refine ⟨k + (1 + ⟨j, by omega⟩), ?_, ?_, rfl, ?_⟩ <;>
-  rcases k with ⟨_ | _ | _ | _, hk⟩ <;> (obtain rfl | rfl : j = 0 ∨ j = 1 := by omega) <;>
-    first | omega | decide +revert
+/-- A broadcast from replica `k`: to its peers in `PreferredPeerOrder`'s order (`peersN`). -/
+theorem bcast_eq' (s : RState) (k : Fin model.nR) (hid : s.id = rid32 k) (m : Msg) :
+    model.bcast s m = some ((pure.peersN k).map (fun q => (.send q m : Out))) :=
+  pure.bcast_peersN (by rw [hid, rid32_model]) m
 
-theorem fin3_add (k : Fin 3) :
-    k + (1 + ⟨0, by omega⟩) = k + 1 ∧ k + (1 + ⟨1, by omega⟩) = k + 2 := by
-  revert k; decide
+/-- `PreferredPeerOrder[j]` (`(k + 1 + j) % N`, N-9) is peer `qf`, the `j`th of `peersN k`
+(`j < N - 1`). -/
+theorem ppo_elem (k : Fin model.nR) (j : Nat) (hj : j + 2 ≤ model.nR) :
+    ∃ qf : Fin model.nR, (ppoList k)[j]? = some (rid32 qf) ∧ qf ≠ k ∧
+      ((pure.peersN k)[j]? = some qf ∧ sint.Z (rid32 qf) = qf.val) := by
+  have hp : (pure.peersN k)[j]? =
+      some ⟨(k.val + 1 + j) % model.nR, Nat.mod_lt _ model.nR_pos⟩ := by
+    simp only [pure.peersN, model.peerOffsets, List.getElem?_map,
+      List.getElem?_range (by omega : j < model.nR - 1), Option.map_some]
+  refine ⟨_, ?_, pure.mem_peersN.1 (List.mem_of_getElem? hp), hp, ?_⟩
+  · simp only [ppoList, List.getElem?_map, List.getElem?_range (by omega : j < model.nR),
+      Option.map_some, rid32, Int.natCast_emod, Int.natCast_add]
+    push_cast; rfl
+  · rw [rid32_model, pure.ridN_sint]
+
+theorem sint_nR_sub1 : sint.Z (W64 (model.nR : Int) - W64 1) = (model.nR : Int) - 1 := by
+  nR_decide
+
+theorem drop_cons_of_getElem? {α : Type} (l : List α) (j : Nat) (a : α) (h : l[j]? = some a) :
+    l.drop j = a :: l.drop (j + 1) := by
+  induction l generalizing j with
+  | nil => simp at h
+  | cons b l ih =>
+    cases j with
+    | zero => simp at h; simp [h]
+    | succ j => simp only [List.drop_succ_cons]; exact ih j (by simpa using h)
+
+theorem peersN_length (k : Fin model.nR) : (pure.peersN k).length = model.nR - 1 := by
+  simp [pure.peersN, model.peerOffsets]
 
 section
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
@@ -66,9 +81,9 @@ variable [strconvA : strconv.Assumptions] -- N-5
 set_option goose.wp.extras true
 
 /-- What the broadcasts and replies read (persistent). -/
-abbrev bcFixed (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR h : Loc) : IProp GF :=
+abbrev bcFixed (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h : Loc) : IProp GF :=
   iprop(h.[src.gryff.EPaxosRMWHandler, go!"R"] ↦□ r ∗ r.[src.gryff.Replica, go!"Replica"] ↦□ gR ∗
-    gR.[src.genericsmr.Replica, go!"Id"] ↦□ rid32 k ∗ gR.[src.genericsmr.Replica, go!"N"] ↦□ W64 3 ∗
+    gR.[src.genericsmr.Replica, go!"Id"] ↦□ rid32 k ∗ gR.[src.genericsmr.Replica, go!"N"] ↦□ W64 (model.nR : Int) ∗
     □ h2Fixed k gR h ∗ □ genericOk γ ρ k r gR h)
 
 theorem cmdsRep_open (sl : GoSlice) (cs : List Cmd) :
@@ -119,7 +134,7 @@ theorem epaxosRest_ec (h : Loc) :
   iexists ms, lcp, lci, cS, cs, mskR, msk
   iframe
 
-theorem bcastPreAccept_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR h : Loc)
+theorem bcastPreAccept_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h : Loc)
     (t : List Ev) (s : RState) (q i b seq : w32) (sl : GoSlice) (cmds : List Cmd)
     (deps : GoArray w32 5) (base : src.gryffproto.ValTag) (outs rest : List Out)
     (hid : s.id = rid32 k)
@@ -159,34 +174,34 @@ theorem bcastPreAccept_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r 
     simp only [wire.gryffproto.PreAccept.goVal]
     iframe Hpa Hgs
     ipureintro; simp only [preAcceptOf, hid, Hgsc]
-  ihave HI : (∃ j : Nat, "%Hj" ∷ ⌜j ≤ 1⌝ ∗ "sent" ∷ sent_ptr ↦ W64 (j : Int) ∗
+  ihave HI : (∃ j : Nat, "%Hj" ∷ ⌜j + 2 ≤ model.nR⌝ ∗ "sent" ∷ sent_ptr ↦ W64 (j : Int) ∗
       "q" ∷ q_ptr ↦ W64 (j : Int) ∗ "Hm" ∷ msgAt (globalAddr src.gryff.pa) M ∗
       "Hpend" ∷ pendingOuts γ ρ k r t
-        (([kahn.Out.send (k + 1) M, kahn.Out.send (k + 2) M] : List Out).drop j ++ rest) : IProp GF)
+        (((pure.peersN k).map (fun q => (kahn.Out.send q M : Out))).drop j ++ rest) : IProp GF)
     $$ [sent q Hm Hpend]
   · iexists 0
     rw [List.drop_zero]
     iframe
-    ipureintro; omega
+    ipureintro; have := model.nR_two_le; omega
   irename «instance» => Hinst
   wp_for HI
   wp_if_destruct
   · ihave %HPOl := ownSlice_len _ _ _ $$ HPOS
     ihave %HAll := ownSlice_len _ _ _ $$ HAlS
     ihave %HPALl := ownSlice_len _ _ _ $$ HPALS
-    have hjw : sint.Z (W64 (j : Int)) = j := by word
+    have hjw : sint.Z (W64 (j : Int)) = j := by have := model.nR_le_three; word
     obtain ⟨qf, hqel, hqk, hqv⟩ := ppo_elem k j Hj
-    have hPOl : sint.Z pS.len = 3 := by
+    have hPOl : sint.Z pS.len = model.nR := by
       have h1 := HPOl.1; have h2 := HPOl.2
-      simp only [List.length_cons, List.length_nil, sint.nat, sint.Z] at h1 h2 ⊢; omega
-    have hAll : sint.Z aS.len = 3 := by
+      simp only [ppoList_length, sint.nat, sint.Z] at h1 h2 ⊢; omega
+    have hAll : sint.Z aS.len = model.nR := by
       have h1 := HAll.1; have h2 := HAll.2
-      simp only [aliveList, List.length_cons, List.length_nil, sint.nat, sint.Z] at h1 h2 ⊢; omega
-    have hPALl : sint.Z alS.len = 3 := by
+      simp only [aliveList_length, sint.nat, sint.Z] at h1 h2 ⊢; omega
+    have hPALl : sint.Z alS.len = model.nR := by
       have h1 := HPALl.1; have h2 := HPALl.2
       simp only [HPAl, sint.nat, sint.Z] at h1 h2 ⊢; omega
     rw [hjw, ite_eq_left (show 0 ≤ (j : Int) ∧ (j : Int) < sint.Z pS.len by omega)]
-    wp_apply wp_load_slice_index pS (j : Int) _ DFrac.discard _ (by omega) $$ [HPOS] as -
+    wp_apply wp_load_slice_index pS (j : Int) _ DFrac.discard _ (Int.natCast_nonneg j) $$ [HPOS] as -
     · iframe HPOS; ipureintro; exact hqel
     have hqw : sint.Z (W64 (sint.Z (rid32 qf))) = (qf.val : Int) := by
       rw [hqv.2]; have := qf.isLt; word
@@ -194,13 +209,13 @@ theorem bcastPreAccept_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r 
     have hb2 : 0 ≤ (qf.val : Int) ∧ (qf.val : Int) < sint.Z aS.len := by have := qf.isLt; omega
     have hb3 : 0 ≤ (qf.val : Int) ∧ (qf.val : Int) < sint.Z alS.len := by have := qf.isLt; omega
     simp only [hqw, ite_eq_left hb2]
-    wp_apply wp_load_slice_index aS (qf.val : Int) _ DFrac.discard true (by omega) $$ [HAlS] as -
+    wp_apply wp_load_slice_index aS (qf.val : Int) _ DFrac.discard true (Int.natCast_nonneg _) $$ [HAlS] as -
     · iframe HAlS; ipureintro; simpa [hqk] using aliveList_get k qf
     simp only [hjw, ite_eq_left hb1]
-    wp_apply wp_load_slice_index pS (j : Int) _ DFrac.discard _ (by omega) $$ [HPOS] as -
+    wp_apply wp_load_slice_index pS (j : Int) _ DFrac.discard _ (Int.natCast_nonneg j) $$ [HPOS] as -
     · iframe HPOS; ipureintro; exact hqel
     simp only [hjw, hqw, ite_eq_left hb1, ite_eq_left hb2, ite_eq_left hb3]
-    wp_apply wp_load_slice_index pS (j : Int) _ DFrac.discard _ (by omega) $$ [HPOS] as -
+    wp_apply wp_load_slice_index pS (j : Int) _ DFrac.discard _ (Int.natCast_nonneg j) $$ [HPOS] as -
     · iframe HPOS; ipureintro; exact hqel
     simp only [hjw, hqw, ite_eq_left hb1, ite_eq_left hb2, ite_eq_left hb3]
     obtain ⟨ad, had⟩ : ∃ ad, addrs[qf.val]? = some ad :=
@@ -216,19 +231,16 @@ theorem bcastPreAccept_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r 
     · iapply replica.dlog_init_access; iPkgInit
     wp_apply replica.wp_dlog_Printf $$ [$Hdlog]
     simp only [hjw, hqw, ite_eq_left hb1, ite_eq_left hb2, ite_eq_left hb3]
-    wp_apply wp_load_slice_index pS (j : Int) _ DFrac.discard _ (by omega) $$ [HPOS] as -
+    wp_apply wp_load_slice_index pS (j : Int) _ DFrac.discard _ (Int.natCast_nonneg j) $$ [HPOS] as -
     · iframe HPOS; ipureintro; exact hqel
-    have hdrop : ([kahn.Out.send (k + 1) M, kahn.Out.send (k + 2) M] : List Out).drop j =
-        kahn.Out.send qf M :: ([kahn.Out.send (k + 1) M, kahn.Out.send (k + 2) M] : List Out).drop (j + 1) := by
-      rw [hqv.1]
-      obtain rfl | rfl : j = 0 ∨ j = 1 := by omega
-      · rw [(fin3_add k).1]; rfl
-      · rw [(fin3_add k).2]; rfl
+    have hdrop : ((pure.peersN k).map (fun q => (kahn.Out.send q M : Out))).drop j =
+        kahn.Out.send qf M :: ((pure.peersN k).map (fun q => (kahn.Out.send q M : Out))).drop (j + 1) :=
+      drop_cons_of_getElem? _ j _ (by rw [List.getElem?_map, hqv.1]; rfl)
     rw [hdrop, List.cons_append]
     wp_method_call; wp_call
     wp_auto
     have hspec := Replica.SendMsg.wp γ ρ k qf r gR h t M (globalAddr src.gryff.pa) cPA
-      (([kahn.Out.send (k + 1) M, kahn.Out.send (k + 2) M] : List Out).drop (j + 1) ++ rest) hqk
+      (((pure.peersN k).map (fun q => (kahn.Out.send q M : Out))).drop (j + 1) ++ rest) hqk
     have hMty : msgTy M = go.GoType.PointerType src.gryffproto.PreAccept.ty := by subst hM; rfl
     have hMk : msgKind M = "preAccept" := by subst hM; rfl
     simp only [genM, hMty, hMk] at hspec
@@ -236,11 +248,13 @@ theorem bcastPreAccept_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r 
     · iframe Hm Hpend Hok HgR HcPAc
     wp_if_destruct
     · -- `sent >= n`: the second peer, the loop ends
-      obtain rfl : j = 1 := by word
+      have hjn : j + 2 = model.nR := by
+        have := model.nR_le_three; have := model.nR_two_le
+        (try simp only [sint_nR_sub1, sint_W64_nR] at Hif); word
       wp_for_post
       wp_apply wp_recoverPanic $$ [Hpnc] as Hpnc
       · iexact Hpnc
-      simp only [List.drop_succ_cons, List.drop_nil, List.nil_append]
+      rw [List.drop_eq_nil_of_le (by rw [List.length_map, peersN_length]; omega), List.nil_append]
       wp_auto
       iapply HΦ
       iframe Hpend
@@ -253,13 +267,15 @@ theorem bcastPreAccept_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r 
       iexists (j + 1)
       iframe Hm Hpend
       isplitr
-      · ipureintro; word
+      · ipureintro
+        have := model.nR_le_three; have := model.nR_two_le; (try simp only [sint_nR_sub1, sint_W64_nR] at Hif); word
       isplitl [sent]
       · rw [show W64 ((j + 1 : Nat) : Int) = W64 (j : Int) + W64 1 by word]; iexact sent
       rw [show W64 ((j + 1 : Nat) : Int) = W64 (j : Int) + W64 1 by word]; iexact q
-  · exfalso; apply Hif; word
+  · exfalso; apply Hif
+    have := model.nR_le_three; have := model.nR_two_le; (try simp only [sint_nR_sub1, sint_W64_nR]); word
 
-theorem bcastAccept_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR h : Loc)
+theorem bcastAccept_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h : Loc)
     (t : List Ev) (s : RState) (q i b seq : w32) (sl : GoSlice) (cmds : List Cmd)
     (deps : GoArray w32 5) (base : src.gryffproto.ValTag) (outs rest : List Out)
     (hid : s.id = rid32 k)
@@ -298,62 +314,60 @@ theorem bcastAccept_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR 
     simp only [wire.gryffproto.EAccept.goVal]
     iframe Hea Hgs
     ipureintro; simp only [acceptOf, hid, Hgsc]
-  ihave HI : (∃ j : Nat, "%Hj" ∷ ⌜j ≤ 1⌝ ∗ "sent" ∷ sent_ptr ↦ W64 (j : Int) ∗
+  ihave HI : (∃ j : Nat, "%Hj" ∷ ⌜j + 2 ≤ model.nR⌝ ∗ "sent" ∷ sent_ptr ↦ W64 (j : Int) ∗
       "q" ∷ q_ptr ↦ W64 (j : Int) ∗ "Hm" ∷ msgAt (globalAddr src.gryff.ea) M ∗
       "Hpend" ∷ pendingOuts γ ρ k r t
-        (([kahn.Out.send (k + 1) M, kahn.Out.send (k + 2) M] : List Out).drop j ++ rest) : IProp GF)
+        (((pure.peersN k).map (fun q => (kahn.Out.send q M : Out))).drop j ++ rest) : IProp GF)
     $$ [sent q Hm Hpend]
   · iexists 0
     rw [List.drop_zero]
     iframe
-    ipureintro; omega
+    ipureintro; have := model.nR_two_le; omega
   wp_for HI
   wp_if_destruct
   · ihave %HPOl := ownSlice_len _ _ _ $$ HPOS
     ihave %HAll := ownSlice_len _ _ _ $$ HAlS
-    have hjw : sint.Z (W64 (j : Int)) = j := by word
+    have hjw : sint.Z (W64 (j : Int)) = j := by have := model.nR_le_three; word
     obtain ⟨qf, hqel, hqk, hqv⟩ := ppo_elem k j Hj
-    have hPOl : sint.Z pS.len = 3 := by
+    have hPOl : sint.Z pS.len = model.nR := by
       have h1 := HPOl.1; have h2 := HPOl.2
-      simp only [List.length_cons, List.length_nil, sint.nat, sint.Z] at h1 h2 ⊢; omega
-    have hAll : sint.Z aS.len = 3 := by
+      simp only [ppoList_length, sint.nat, sint.Z] at h1 h2 ⊢; omega
+    have hAll : sint.Z aS.len = model.nR := by
       have h1 := HAll.1; have h2 := HAll.2
-      simp only [aliveList, List.length_cons, List.length_nil, sint.nat, sint.Z] at h1 h2 ⊢; omega
+      simp only [aliveList_length, sint.nat, sint.Z] at h1 h2 ⊢; omega
     have hqw : sint.Z (W64 (sint.Z (rid32 qf))) = (qf.val : Int) := by
       rw [hqv.2]; have := qf.isLt; word
     have hb1 : 0 ≤ (j : Int) ∧ (j : Int) < sint.Z pS.len := by omega
     have hb2 : 0 ≤ (qf.val : Int) ∧ (qf.val : Int) < sint.Z aS.len := by have := qf.isLt; omega
     simp only [hjw, ite_eq_left hb1]
-    wp_apply wp_load_slice_index pS (j : Int) _ DFrac.discard _ (by omega) $$ [HPOS] as -
+    wp_apply wp_load_slice_index pS (j : Int) _ DFrac.discard _ (Int.natCast_nonneg j) $$ [HPOS] as -
     · iframe HPOS; ipureintro; exact hqel
     simp only [hqw, ite_eq_left hb2]
-    wp_apply wp_load_slice_index aS (qf.val : Int) _ DFrac.discard true (by omega) $$ [HAlS] as -
+    wp_apply wp_load_slice_index aS (qf.val : Int) _ DFrac.discard true (Int.natCast_nonneg _) $$ [HAlS] as -
     · iframe HAlS; ipureintro; simpa [hqk] using aliveList_get k qf
     simp only [hjw, ite_eq_left hb1]
-    wp_apply wp_load_slice_index pS (j : Int) _ DFrac.discard _ (by omega) $$ [HPOS] as -
+    wp_apply wp_load_slice_index pS (j : Int) _ DFrac.discard _ (Int.natCast_nonneg j) $$ [HPOS] as -
     · iframe HPOS; ipureintro; exact hqel
-    have hdrop : ([kahn.Out.send (k + 1) M, kahn.Out.send (k + 2) M] : List Out).drop j =
-        kahn.Out.send qf M :: ([kahn.Out.send (k + 1) M, kahn.Out.send (k + 2) M] : List Out).drop (j + 1) := by
-      rw [hqv.1]
-      obtain rfl | rfl : j = 0 ∨ j = 1 := by omega
-      · rw [(fin3_add k).1]; rfl
-      · rw [(fin3_add k).2]; rfl
+    have hdrop : ((pure.peersN k).map (fun q => (kahn.Out.send q M : Out))).drop j =
+        kahn.Out.send qf M :: ((pure.peersN k).map (fun q => (kahn.Out.send q M : Out))).drop (j + 1) :=
+      drop_cons_of_getElem? _ j _ (by rw [List.getElem?_map, hqv.1]; rfl)
     rw [hdrop, List.cons_append]
     wp_method_call; wp_call
     wp_auto
     have hspec := Replica.SendMsg.wp γ ρ k qf r gR h t M (globalAddr src.gryff.ea) cA
-      (([kahn.Out.send (k + 1) M, kahn.Out.send (k + 2) M] : List Out).drop (j + 1) ++ rest) hqk
+      (((pure.peersN k).map (fun q => (kahn.Out.send q M : Out))).drop (j + 1) ++ rest) hqk
     have hMty : msgTy M = go.GoType.PointerType src.gryffproto.EAccept.ty := by subst hM; rfl
     have hMk : msgKind M = "accept" := by subst hM; rfl
     simp only [genM, hMty, hMk] at hspec
     wp_apply hspec $$ [Hm Hpend] as ⟨Hm, Hpend⟩
     · iframe Hm Hpend Hok HgR HcAc
     wp_if_destruct
-    · obtain rfl : j = 1 := by word
+    · have hjn : j + 2 = model.nR := by
+        have := model.nR_le_three; have := model.nR_two_le; (try simp only [sint_nR_sub1, sint_W64_nR] at Hif); word
       wp_for_post
       wp_apply wp_recoverPanic $$ [Hpnc] as Hpnc
       · iexact Hpnc
-      simp only [List.drop_succ_cons, List.drop_nil, List.nil_append]
+      rw [List.drop_eq_nil_of_le (by rw [List.length_map, peersN_length]; omega), List.nil_append]
       wp_auto
       iapply HΦ
       iframe Hpend
@@ -366,13 +380,15 @@ theorem bcastAccept_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR 
       iexists (j + 1)
       iframe Hm Hpend
       isplitr
-      · ipureintro; word
+      · ipureintro
+        have := model.nR_le_three; have := model.nR_two_le; (try simp only [sint_nR_sub1, sint_W64_nR] at Hif); word
       isplitl [sent]
       · rw [show W64 ((j + 1 : Nat) : Int) = W64 (j : Int) + W64 1 by word]; iexact sent
       rw [show W64 ((j + 1 : Nat) : Int) = W64 (j : Int) + W64 1 by word]; iexact q
-  · exfalso; apply Hif; word
+  · exfalso; apply Hif
+    have := model.nR_le_three; have := model.nR_two_le; (try simp only [sint_nR_sub1, sint_W64_nR]); word
 
-theorem bcastCommit_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR h : Loc)
+theorem bcastCommit_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h : Loc)
     (t : List Ev) (s : RState) (q i seq : w32) (sl : GoSlice) (cmds : List Cmd)
     (deps : GoArray w32 5) (base : src.gryffproto.ValTag) (outs rest : List Out)
     (hid : s.id = rid32 k)
@@ -411,31 +427,32 @@ theorem bcastCommit_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR 
     simp only [wire.gryffproto.ECommit.goVal]
     iframe Hec Hgs
     ipureintro; simp only [commitOf, Hgsc]
-  ihave HI : (∃ j : Nat, "%Hj" ∷ ⌜j ≤ 2⌝ ∗
+  ihave HI : (∃ j : Nat, "%Hj" ∷ ⌜j + 1 ≤ model.nR⌝ ∗
       "q" ∷ q_ptr ↦ W64 (j : Int) ∗ "Hm" ∷ msgAt (globalAddr src.gryff.ec) M ∗
       "Hpend" ∷ pendingOuts γ ρ k r t
-        (([kahn.Out.send (k + 1) M, kahn.Out.send (k + 2) M] : List Out).drop j ++ rest) : IProp GF)
+        (((pure.peersN k).map (fun q => (kahn.Out.send q M : Out))).drop j ++ rest) : IProp GF)
     $$ [q Hm Hpend]
   · iexists 0
     rw [List.drop_zero]
     iframe
-    ipureintro; omega
+    ipureintro; have := model.nR_two_le; omega
   irename «instance» => Hinst
   wp_for HI
   wp_if_destruct
-  · have Hj1 : j ≤ 1 := by word
+  · have Hj1 : j + 2 ≤ model.nR := by
+      have := model.nR_le_three; have := model.nR_two_le; (try simp only [sint_nR_sub1, sint_W64_nR] at Hif); word
     ihave %HPOl := ownSlice_len _ _ _ $$ HPOS
     ihave %HAll := ownSlice_len _ _ _ $$ HAlS
     ihave %HPALl := ownSlice_len _ _ _ $$ HPALS
-    have hjw : sint.Z (W64 (j : Int)) = j := by word
+    have hjw : sint.Z (W64 (j : Int)) = j := by have := model.nR_le_three; word
     obtain ⟨qf, hqel, hqk, hqv⟩ := ppo_elem k j Hj1
-    have hPOl : sint.Z pS.len = 3 := by
+    have hPOl : sint.Z pS.len = model.nR := by
       have h1 := HPOl.1; have h2 := HPOl.2
-      simp only [List.length_cons, List.length_nil, sint.nat, sint.Z] at h1 h2 ⊢; omega
-    have hAll : sint.Z aS.len = 3 := by
+      simp only [ppoList_length, sint.nat, sint.Z] at h1 h2 ⊢; omega
+    have hAll : sint.Z aS.len = model.nR := by
       have h1 := HAll.1; have h2 := HAll.2
-      simp only [aliveList, List.length_cons, List.length_nil, sint.nat, sint.Z] at h1 h2 ⊢; omega
-    have hPALl : sint.Z alS.len = 3 := by
+      simp only [aliveList_length, sint.nat, sint.Z] at h1 h2 ⊢; omega
+    have hPALl : sint.Z alS.len = model.nR := by
       have h1 := HPALl.1; have h2 := HPALl.2
       simp only [HPAl, sint.nat, sint.Z] at h1 h2 ⊢; omega
     have hqw : sint.Z (W64 (sint.Z (rid32 qf))) = (qf.val : Int) := by
@@ -444,16 +461,16 @@ theorem bcastCommit_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR 
     have hb2 : 0 ≤ (qf.val : Int) ∧ (qf.val : Int) < sint.Z aS.len := by have := qf.isLt; omega
     have hb3 : 0 ≤ (qf.val : Int) ∧ (qf.val : Int) < sint.Z alS.len := by have := qf.isLt; omega
     simp only [hjw, ite_eq_left hb1]
-    wp_apply wp_load_slice_index pS (j : Int) _ DFrac.discard _ (by omega) $$ [HPOS] as -
+    wp_apply wp_load_slice_index pS (j : Int) _ DFrac.discard _ (Int.natCast_nonneg j) $$ [HPOS] as -
     · iframe HPOS; ipureintro; exact hqel
     simp only [hqw, ite_eq_left hb2]
-    wp_apply wp_load_slice_index aS (qf.val : Int) _ DFrac.discard true (by omega) $$ [HAlS] as -
+    wp_apply wp_load_slice_index aS (qf.val : Int) _ DFrac.discard true (Int.natCast_nonneg _) $$ [HAlS] as -
     · iframe HAlS; ipureintro; simpa [hqk] using aliveList_get k qf
     simp only [hjw, ite_eq_left hb1]
-    wp_apply wp_load_slice_index pS (j : Int) _ DFrac.discard _ (by omega) $$ [HPOS] as -
+    wp_apply wp_load_slice_index pS (j : Int) _ DFrac.discard _ (Int.natCast_nonneg j) $$ [HPOS] as -
     · iframe HPOS; ipureintro; exact hqel
     simp only [hjw, hqw, ite_eq_left hb1, ite_eq_left hb2, ite_eq_left hb3]
-    wp_apply wp_load_slice_index pS (j : Int) _ DFrac.discard _ (by omega) $$ [HPOS] as -
+    wp_apply wp_load_slice_index pS (j : Int) _ DFrac.discard _ (Int.natCast_nonneg j) $$ [HPOS] as -
     · iframe HPOS; ipureintro; exact hqel
     simp only [hjw, hqw, ite_eq_left hb1, ite_eq_left hb2, ite_eq_left hb3]
     obtain ⟨ad, had⟩ : ∃ ad, addrs[qf.val]? = some ad :=
@@ -469,19 +486,16 @@ theorem bcastCommit_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR 
     · iapply replica.dlog_init_access; iPkgInit
     wp_apply replica.wp_dlog_Printf $$ [$Hdlog]
     simp only [hjw, hqw, ite_eq_left hb1, ite_eq_left hb2, ite_eq_left hb3]
-    wp_apply wp_load_slice_index pS (j : Int) _ DFrac.discard _ (by omega) $$ [HPOS] as -
+    wp_apply wp_load_slice_index pS (j : Int) _ DFrac.discard _ (Int.natCast_nonneg j) $$ [HPOS] as -
     · iframe HPOS; ipureintro; exact hqel
-    have hdrop : ([kahn.Out.send (k + 1) M, kahn.Out.send (k + 2) M] : List Out).drop j =
-        kahn.Out.send qf M :: ([kahn.Out.send (k + 1) M, kahn.Out.send (k + 2) M] : List Out).drop (j + 1) := by
-      rw [hqv.1]
-      obtain rfl | rfl : j = 0 ∨ j = 1 := by omega
-      · rw [(fin3_add k).1]; rfl
-      · rw [(fin3_add k).2]; rfl
+    have hdrop : ((pure.peersN k).map (fun q => (kahn.Out.send q M : Out))).drop j =
+        kahn.Out.send qf M :: ((pure.peersN k).map (fun q => (kahn.Out.send q M : Out))).drop (j + 1) :=
+      drop_cons_of_getElem? _ j _ (by rw [List.getElem?_map, hqv.1]; rfl)
     rw [hdrop, List.cons_append]
     wp_method_call; wp_call
     wp_auto
     have hspec := Replica.SendMsg.wp γ ρ k qf r gR h t M (globalAddr src.gryff.ec) cC
-      (([kahn.Out.send (k + 1) M, kahn.Out.send (k + 2) M] : List Out).drop (j + 1) ++ rest) hqk
+      (((pure.peersN k).map (fun q => (kahn.Out.send q M : Out))).drop (j + 1) ++ rest) hqk
     have hMty : msgTy M = go.GoType.PointerType src.gryffproto.ECommit.ty := by subst hM; rfl
     have hMk : msgKind M = "commit" := by subst hM; rfl
     simp only [genM, hMty, hMk] at hspec
@@ -492,12 +506,13 @@ theorem bcastCommit_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR 
     iexists (j + 1)
     iframe Hm Hpend
     isplitr
-    · ipureintro; word
+    · ipureintro; omega
     rw [show W64 ((j + 1 : Nat) : Int) = W64 (j : Int) + W64 1 by word]; iexact q
-  · obtain rfl : j = 2 := by word
+  · have hjn : j + 1 = model.nR := by
+      have := model.nR_le_three; have := model.nR_two_le; (try simp only [sint_nR_sub1, sint_W64_nR] at Hif); word
     wp_apply wp_recoverPanic $$ [Hpnc] as Hpnc
     · iexact Hpnc
-    simp only [List.drop_succ_cons, List.drop_nil, List.nil_append]
+    rw [List.drop_eq_nil_of_le (by rw [List.length_map, peersN_length]; omega), List.nil_append]
     wp_auto
     iapply HΦ
     iframe Hpend
@@ -510,18 +525,19 @@ theorem bcastCommit_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR 
 theorem fastPathQuorum_wp (r gR h : Loc) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗
         h.[src.gryff.EPaxosRMWHandler, go!"R"] ↦□ r ∗ r.[src.gryff.Replica, go!"Replica"] ↦□ gR ∗
-        gR.[src.genericsmr.Replica, go!"N"] ↦□ W64 3 ∗
+        gR.[src.genericsmr.Replica, go!"N"] ↦□ W64 (model.nR : Int) ∗
         gR.[src.genericsmr.Replica, go!"Thrifty"] ↦□ false }}
       (App (Val (h @!! go.GoType.PointerType src.gryff.EPaxosRMWHandler.ty @!! go!"fastPathQuorum"))
         (Val #()))
     {{ RET #model.FPQ; True }} := by
   wp_start as ⟨#HR, #HgR, #HN, #HThr⟩
   wp_auto
-  rw [show (W64 2 * BitVec.sdiv (W64 3) (W64 2) : w64) = model.FPQ by rfl]
+  rw [show (W64 2 * BitVec.sdiv (W64 (model.nR : Int)) (W64 2) : w64) = model.FPQ by
+    rw [sdiv_nR_two]; rfl]
   wp_end
 
 /-- `replyPreAccept(q, reply)`: the reply to peer `q`. -/
-theorem replyPreAccept_wp (γ : GryffNames GF) (ρ : Repl2Names) (k q : Fin 3) (r gR h : Loc)
+theorem replyPreAccept_wp (γ : GryffNames GF) (ρ : Repl2Names) (k q : Fin model.nR) (r gR h : Loc)
     (t : List Ev) (pr : Loc) (rm : model.PreAcceptReplyM) (rest : List Out) (hq : q ≠ k)
     (x : w32) (hx : x = rid32 q) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ bcFixed γ ρ k r gR h ∗
@@ -545,7 +561,7 @@ theorem replyPreAccept_wp (γ : GryffNames GF) (ρ : Repl2Names) (k q : Fin 3) (
   iapply HΦ; iframe
 
 /-- `replyAccept(q, reply)`: the reply to peer `q`. -/
-theorem replyAccept_wp (γ : GryffNames GF) (ρ : Repl2Names) (k q : Fin 3) (r gR h : Loc)
+theorem replyAccept_wp (γ : GryffNames GF) (ρ : Repl2Names) (k q : Fin model.nR) (r gR h : Loc)
     (t : List Ev) (pr : Loc) (rm : model.AcceptReplyM) (rest : List Out) (hq : q ≠ k)
     (x : w32) (hx : x = rid32 q) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ bcFixed γ ρ k r gR h ∗
@@ -569,7 +585,7 @@ theorem replyAccept_wp (γ : GryffNames GF) (ρ : Repl2Names) (k q : Fin 3) (r g
   iapply HΦ; iframe
 
 /-- `replyExecuted(q, reply)`: the reply to peer `q`. -/
-theorem replyExecuted_wp (γ : GryffNames GF) (ρ : Repl2Names) (k q : Fin 3) (r gR h : Loc)
+theorem replyExecuted_wp (γ : GryffNames GF) (ρ : Repl2Names) (k q : Fin model.nR) (r gR h : Loc)
     (t : List Ev) (pr : Loc) (rm : model.ExecutedM) (rest : List Out) (hq : q ≠ k)
     (x : w32) (hx : x = rid32 q) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ bcFixed γ ρ k r gR h ∗

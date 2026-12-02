@@ -16,29 +16,31 @@ namespace Perennial.gryff.p2
 
 open model kahn pure
 
+variable [GrN]
+
 /-! ## Sums over the three replica ids -/
 
 /-- The sum of `f` over the three replica ids. -/
-def sum3 (f : Fin 3 → Nat) : Nat := ((List.finRange 3).map f).sum
+def sum3 (f : Fin nR → Nat) : Nat := ((List.finRange nR).map f).sum
 
-theorem sumN_gNet (f : Fin 3 → Nat) : sumN gNet f = sum3 f := rfl
+theorem sumN_gNet (f : Fin nR → Nat) : sumN gNet f = sum3 f := rfl
 
-theorem sum3_add (f g : Fin 3 → Nat) : sum3 (fun k => f k + g k) = sum3 f + sum3 g :=
+theorem sum3_add (f g : Fin nR → Nat) : sum3 (fun k => f k + g k) = sum3 f + sum3 g :=
   sumL_add f g _
 
-theorem sum3_ite (i : Fin 3) (a : Nat) : sum3 (fun k => if k = i then a else 0) = a :=
+theorem sum3_ite (i : Fin nR) (a : Nat) : sum3 (fun k => if k = i then a else 0) = a :=
   sumL_ite i a _ (List.nodup_finRange _) (List.mem_finRange i)
 
-theorem sum3_le {f g : Fin 3 → Nat} (h : ∀ k, f k ≤ g k) : sum3 f ≤ sum3 g := sumL_le h _
+theorem sum3_le {f g : Fin nR → Nat} (h : ∀ k, f k ≤ g k) : sum3 f ≤ sum3 g := sumL_le h _
 
-theorem sum3_congr {f g : Fin 3 → Nat} (h : ∀ k, f k = g k) : sum3 f = sum3 g := by
+theorem sum3_congr {f g : Fin nR → Nat} (h : ∀ k, f k = g k) : sum3 f = sum3 g := by
   unfold sum3; congr 1; exact List.map_congr_left (fun k _ => h k)
 
 /-- `sentCount` (Kahn's) at the model: a sum over the replica ids. -/
-theorem sentCount_eq (T : Traces gNet) (p : kahn.Pos gNet) (j : Fin 3) (m : Msg) :
+theorem sentCount_eq (T : Traces gNet) (p : kahn.Pos gNet) (j : Fin nR) (m : Msg) :
     sentCount T p j m = sum3 (fun i => (sentTo gNet j (kahn.outsAt T i (p i))).count m) := by
   unfold sentCount sum3
-  show List.foldr _ 0 (List.finRange 3) = _
+  show List.foldr _ 0 (List.finRange nR) = _
   rw [List.sum_eq_foldr, List.foldr_map]
   rfl
 
@@ -165,14 +167,14 @@ theorem pickL_succ_false {α : Type} (s : List α) (c : Nat) (P : Nat → Bool) 
 /-! ## Tokens -/
 
 /-- `consumedTo` as a `flatMap` of picks. -/
-theorem consumedTo_eq (T : Fin 3 → List Ev) (cur : GMap (Nat × Nat) Nat)
-    (rx : GMap (Nat × Nat × Nat) Msg) (q : Fin 3) :
-    consumedTo T cur rx q = (List.finRange 3).flatMap fun k =>
+theorem consumedTo_eq (T : Fin nR → List Ev) (cur : GMap (Nat × Nat) Nat)
+    (rx : GMap (Nat × Nat × Nat) Msg) (q : Fin nR) :
+    consumedTo T cur rx q = (List.finRange nR).flatMap fun k =>
       pickL (streamOf k q (T k)) ((cur.lookup (k.val, q.val)).getD 0)
         (fun n => (rx.lookup (k.val, q.val, n)).isNone) := rfl
 
-theorem consumedTo_count (T : Fin 3 → List Ev) (cur : GMap (Nat × Nat) Nat)
-    (rx : GMap (Nat × Nat × Nat) Msg) (q : Fin 3) (m : Msg) :
+theorem consumedTo_count (T : Fin nR → List Ev) (cur : GMap (Nat × Nat) Nat)
+    (rx : GMap (Nat × Nat × Nat) Msg) (q : Fin nR) (m : Msg) :
     (consumedTo T cur rx q).count m = sum3 (fun k =>
       (pickL (streamOf k q (T k)) ((cur.lookup (k.val, q.val)).getD 0)
         (fun n => (rx.lookup (k.val, q.val, n)).isNone)).count m) := by
@@ -180,7 +182,7 @@ theorem consumedTo_count (T : Fin 3 → List Ev) (cur : GMap (Nat × Nat) Nat)
 
 /-- **A token's message is in flight**: with an unconsumed token of message `n` of `k'`'s stream
 to `q`, `q` consumed fewer copies of it than were sent to it. -/
-theorem token_count_lt {S : Inv2St} (hf : Inv2Facts S) {k' q : Fin 3} {n : Nat} {m : Msg}
+theorem token_count_lt {S : Inv2St} (hf : Inv2Facts S) {k' q : Fin nR} {n : Nat} {m : Msg}
     (hrx : S.rx.lookup (k'.val, q.val, n) = some m) :
     (recvd gNet (S.T q)).count m < sum3 (fun k => (streamOf k q (S.T k)).count m) := by
   obtain ⟨k'', q'', hk, hq, hn, hm⟩ := hf.rxOk _ _ _ _ hrx
@@ -191,7 +193,7 @@ theorem token_count_lt {S : Inv2St} (hf : Inv2Facts S) {k' q : Fin 3} {n : Nat} 
   have hc : (recvd gNet (S.T q'')).count m = (consumedTo S.T S.cur S.rx q'').count m := hperm
   rw [hc, consumedTo_count]
   -- the picks plus the token's index are within each stream
-  have key : ∀ k : Fin 3,
+  have key : ∀ k : Fin nR,
       (pickL (streamOf k q'' (S.T k)) ((S.cur.lookup (k.val, q''.val)).getD 0)
         (fun j => (S.rx.lookup (k.val, q''.val, j)).isNone)).count m +
         (if k = k'' then 1 else 0) ≤ (streamOf k q'' (S.T k)).count m := by

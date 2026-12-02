@@ -15,6 +15,8 @@ namespace Perennial.gryff.replica2
 
 open Perennial.gryff.model
 
+variable [GrN]
+
 /-- The bookkeeping after an `Executed` notice. -/
 def exLB (lb : LB) : LB := { lb with numReplicasExecuted := lb.numReplicasExecuted + 1 }
 

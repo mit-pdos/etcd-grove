@@ -42,7 +42,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section ghost
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.model.GrN] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS]
 
 /-- Gryff's invariant: stage 2's (`Proto2/InvDefs.lean`). -/
@@ -103,7 +103,7 @@ def replicaBootRes (γ : GryffNames GF) (k : Nat) : IProp GF :=
 end ghost
 
 section net
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext] [Perennial.gryff.GryffCfg]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext] [Perennial.gryff.model.GrN] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS] [RA : RpcHttpAddr GF]
 
 /-- The rpc listeners' protocols (persistent): the master's and each replica's net/rpc listener
@@ -111,7 +111,7 @@ serve the rpc world behind net/rpc's HTTP handshake. -/
 def rpcLises (γ : GryffNames GF) : IProp GF :=
   iprop(RA.rpcLisP γ.rpc masterRpcLis (net.rpc.connectReq net.rpc.defaultRPCPath)
       net.rpc.connectAns ∗
-    [∗list] k ∈ [0, 1, 2], RA.rpcLisP γ.rpc (replicaRpcLis k)
+    [∗list] k ∈ List.range model.nR, RA.rpcLisP γ.rpc (replicaRpcLis k)
       (net.rpc.connectReq net.rpc.defaultRPCPath) net.rpc.connectAns)
 
 instance rpcLises_persistent (γ : GryffNames GF) : Persistent (rpcLises γ) := by
@@ -119,7 +119,7 @@ instance rpcLises_persistent (γ : GryffNames GF) : Persistent (rpcLises γ) := 
 
 /-- Every node's network share (persistent): the listeners' protocols the start set. -/
 def netShare (γ : GryffNames GF) : IProp GF :=
-  iprop(([∗list] k ∈ [0, 1, 2], replicaLis γ k) ∗ rpcLises γ)
+  iprop(([∗list] k ∈ List.range model.nR, replicaLis γ k) ∗ rpcLises γ)
 
 instance netShare_persistent (γ : GryffNames GF) : Persistent (netShare γ) := by
   unfold netShare; infer_instance
@@ -128,7 +128,7 @@ instance netShare_persistent (γ : GryffNames GF) : Persistent (netShare γ) := 
 def clientNodeShare (γ : GryffNames GF) (c : Nat) : IProp GF :=
   iprop(netShare γ ∗ □ sharedInvs γ ∗ clientStartRes γ c)
 
-/-- Server node `i`'s share: server node 0 is the master, server nodes 1..3 the replicas. -/
+/-- Server node `i`'s share: server node 0 is the master, server nodes 1..nR the replicas. -/
 def serverShare (γ : GryffNames GF) (i : Nat) : IProp GF :=
   iprop(netShare γ ∗ □ sharedInvs γ ∗
     (if i = 0 then masterStartRes γ else replicaStartRes γ (i - 1) ∗ replicaBootRes γ (i - 1)))

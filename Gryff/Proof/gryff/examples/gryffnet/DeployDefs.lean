@@ -118,7 +118,7 @@ master's, then each replica's and its net/rpc address. -/
 def Deployment.wildAddrs (d : Deployment) : List GoString :=
   d.master :: d.replicas.flatMap (fun a => [a, rpcAddrOf a])
 
-/-- The number of replicas (Go's `NReplicas`: the proof's). -/
+/-- The most replicas (Go's `NReplicas`: the proof's; the fewest is 2). -/
 abbrev nReplicas : Nat := 3
 
 /-- The most clients (Go's `MaxClients`: the proof's request budget, `4 * 2 ^ 18` requests). -/
@@ -126,7 +126,8 @@ abbrev maxClients : Nat := 2 ^ 18
 
 /-- **A well-formed deployment** (Go's `gryffnet.WellFormed`). -/
 structure Deployment.WF (d : Deployment) : Prop where
-  nr_eq : d.nr = nReplicas
+  nr_two : 2 ≤ d.nr
+  nr_le : d.nr ≤ nReplicas
   nc_pos : 1 ≤ d.nc
   nc_le : d.nc ≤ maxClients
   nodup : d.allAddrs.Nodup
@@ -134,11 +135,11 @@ structure Deployment.WF (d : Deployment) : Prop where
   alone : ∀ w ∈ d.wildAddrs, ∀ a ∈ d.allAddrs, a ≠ w → portNat a ≠ portNat w
 
 instance Deployment.WF.decidable (d : Deployment) : Decidable d.WF :=
-  decidable_of_iff (d.nr = nReplicas ∧ 1 ≤ d.nc ∧ d.nc ≤ maxClients ∧
+  decidable_of_iff (2 ≤ d.nr ∧ d.nr ≤ nReplicas ∧ 1 ≤ d.nc ∧ d.nc ≤ maxClients ∧
       d.allAddrs.Nodup ∧ (∀ a ∈ d.allAddrs, Net.addrOk a = true) ∧
       (∀ w ∈ d.wildAddrs, ∀ a ∈ d.allAddrs, a ≠ w → portNat a ≠ portNat w))
-    ⟨fun ⟨a, b, c, e, f, g⟩ => ⟨a, b, c, e, f, g⟩,
-     fun ⟨a, b, c, e, f, g⟩ => ⟨a, b, c, e, f, g⟩⟩
+    ⟨fun ⟨a0, a, b, c, e, f, g⟩ => ⟨a0, a, b, c, e, f, g⟩,
+     fun ⟨a0, a, b, c, e, f, g⟩ => ⟨a0, a, b, c, e, f, g⟩⟩
 
 /-! ## Membership -/
 

@@ -499,7 +499,7 @@ theorem wp_gens_next (g : Loc) (c : w64) :
     wp_apply (Gen.wp_proof _ _) as %x -
     iapply HΦ; itrivial
 
-theorem Orch.wp_proof [GryffCfg] (wp_Model : Model.spec (GF := GF) (hG := hG))
+theorem Orch.wp_proof [Perennial.gryff.model.GrN] [GryffCfg] (wp_Model : Model.spec (GF := GF) (hG := hG))
     (wp_Check : github_com.mit_pdos.etcd_grove.examples.lib.remote.Check.spec (GF := GF) (hG := hG)
       (St := w64) (I := In) (O := w64))
     (wp_WellFormed : WellFormed.spec (GF := GF) (hG := hG)) :
@@ -575,15 +575,15 @@ theorem Orch.wp_proof [GryffCfg] (wp_Model : Model.spec (GF := GF) (hG := hG))
 
 /-- Client `c`'s token for remote's `ServeClient` (persistent): its `*Sys` under its lock, and
 what its operations read (the kit's package, Gryff's invariants, the replica ports' protocols). -/
-def clientTok [GryffCfg] (γ : GryffNames GF) (c : Nat) (sys : GoInterface) : IProp GF :=
+def clientTok [Perennial.gryff.model.GrN] [GryffCfg] (γ : GryffNames GF) (c : Nat) (sys : GoInterface) : IProp GF :=
   iprop(sysTok γ c sys ∗ isPkgInit (PROP := IProp GF) kpkg ∗ □ protoInvs γ ∗ replicaLises γ)
 
-instance clientTok_persistent [GryffCfg] (γ : GryffNames GF) (c : Nat) (sys : GoInterface) :
+instance clientTok_persistent [Perennial.gryff.model.GrN] [GryffCfg] (γ : GryffNames GF) (c : Nat) (sys : GoInterface) :
     Persistent (clientTok γ c sys) := by
   unfold clientTok replicaLises; infer_instance
 
 /-- `Op(sys, in)`: client `c`'s operation, under `Sys.mu` (remote's `opMaybe`). -/
-theorem wp_Op [GryffCfg] (wp_op : op.spec (GF := GF) (hG := hG)) (γ : GryffNames GF) (c : Nat)
+theorem wp_Op [Perennial.gryff.model.GrN] [GryffCfg] (wp_op : op.spec (GF := GF) (hG := hG)) (γ : GryffNames GF) (c : Nat)
     (hc : c < nClients)
     (a : GoString) :
     ⊢ opMaybe (hG := hG) (casR γ.proto) a (clientTok γ c)
@@ -633,7 +633,7 @@ theorem wp_newSys (rs : GoSlice) (nc c : w64) :
   iframe
 
 /-- Client `c`'s `*Sys`, its state under its lock, from its start resources. -/
-theorem sys_init [GryffCfg] (γ : GryffNames GF) (c : Nat) (sp mu cl : Loc) (rs : GoSlice) :
+theorem sys_init [Perennial.gryff.model.GrN] [GryffCfg] (γ : GryffNames GF) (c : Nat) (sp mu cl : Loc) (rs : GoSlice) :
     sp ↦ Sys.mk mu (W64 c) rs (W64 nClients) cl false (W64 0) ∗ mu ↦ zero_val sync.Mutex ∗
         cl ↦ zero_val client ∗ rs ↦*□ GryffCfg.cfgD.replicas ∗ clientStartRes γ c ⊢
       |={⊤}=> sysFixed c sp mu cl ∗ sync.isMutex mu (sysSt γ c sp cl) := by
@@ -666,7 +666,7 @@ theorem sys_init [GryffCfg] (γ : GryffNames GF) (c : Nat) (sp mu cl : Loc) (rs 
   iexists rs
   iframe #
 
-theorem Client.wp_proof [GryffCfg] (wp_op : op.spec (GF := GF) (hG := hG))
+theorem Client.wp_proof [Perennial.gryff.model.GrN] [GryffCfg] (wp_op : op.spec (GF := GF) (hG := hG))
     (wp_ServeClient : github_com.mit_pdos.etcd_grove.examples.lib.remote.ServeClient.spec
       (GF := GF) (hG := hG) (I := In) (O := w64))
     (wp_WellFormed : WellFormed.spec (GF := GF) (hG := hG)) :

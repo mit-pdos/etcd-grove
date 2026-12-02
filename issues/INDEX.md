@@ -4,7 +4,7 @@
 
 The bugs with a valid failing Go test (format: [README.md](README.md)); the findings without one are in [../nonissues/](../nonissues/INDEX.md).
 
-## Not reported (91)
+## Not reported (100)
 
 | Issue | Blocks proof | Upstream links |
 |---|---|---|
@@ -58,6 +58,9 @@ The bugs with a valid failing Go test (format: [README.md](README.md)); the find
 | [bbolt: on 32-bit platforms every transaction panics with "unaligned 64-bit atomic operation"](bbolt-txstats-unaligned-32bit.md) | no | etcd-io/bbolt#1300 pr merged; etcd-io/bbolt#577 issue closed |
 | [bbolt: a database restored from `Tx.WriteTo` loses both meta pages after two failed commits](bbolt-writeto-meta-parity.md) | no | etcd-io/bbolt#1311 issue open |
 | [epaxos: with an even number of replicas, two conflicting commands both take the fast path and replicas execute them in different orders](epaxos-even-replicas-disjoint-fast-quorums.md) | no |  |
+| [epaxos: recovering a command committed on the fast path can commit it again with other dependencies, and replicas diverge](epaxos-optimized-fast-quorum-recovery-diverges.md) | no |  |
+| [epaxos: a replica that recovers its own slow instance can execute a put that the other replicas commit as a no-op](epaxos-own-instance-recovery-loses-put.md) | no |  |
+| [epaxos: with three replicas, a recovery can commit one instance with two dependency lists, and replicas execute conflicting puts in different orders](epaxos-three-replicas-slow-path-lowers-promise.md) | no |  |
 | [server: the alarms gauge counts an alarm activated twice twice, and stays at 1 after it is disarmed](etcd-apply-alarm-gauge-reactivate.md) | no |  |
 | [clientv3: `Maintenance.Status` panics after `SetEndpoints()` with no endpoint, and races `SetEndpoints`](etcd-client-dial-empty-endpoints.md) | no |  |
 | [clientv3: `SetEndpoints` races the client's first RPC (resolver `Build` vs `SetEndpoints`)](etcd-client-resolver-build-race.md) | no | etcd-io/etcd#22710 issue open; etcd-io/etcd#13201 issue closed |
@@ -82,8 +85,13 @@ The bugs with a valid failing Go test (format: [README.md](README.md)); the find
 | [watch: a PrevKv watch's first events can arrive without PrevKv when the key is written while the watch is created](etcd-watch-prevkv-before-created.md) | no | kubernetes/kubernetes#121285 issue closed; kubernetes/kubernetes#100112 issue closed; etcd-io/etcd#6120 issue closed |
 | [grpc-go: marshaling a message whose encoding is over 2^48 bytes panics instead of failing with ResourceExhausted](grpc-codec-alloc-before-size-check.md) | no | grpc/grpc-go#9056 issue closed |
 | [gryff: with six or more replicas, the first read-modify-write crashes its replica](gryff-epaxos-rmw-six-replicas-panic.md) | no |  |
+| [gryff: with thrifty replicas, a crashed replica blocks forever the RMWs (and their recovery) of the replicas that send to it](gryff-epaxos-thrifty-two-crashes-stall.md) | no |  |
+| [gryff: a replica that refuses a recovery's TryPreAccept because it has a newer write crashes](gryff-epaxos-trypreaccept-base-refusal.md) | no |  |
 | [gryff: with four or five replicas, a recovery's TryPreAccept crashes every replica that receives it](gryff-epaxos-trypreaccept-crash.md) | no |  |
+| [gryff: a replica that has never seen an RMW crashes on that RMW's TryPreAccept](gryff-epaxos-trypreaccept-nil-instance.md) | no |  |
 | [gryff: with four or five replicas, recovering an RMW that depends on another can crash the recovering replica](gryff-epaxos-trypreaccept-scan-below-row.md) | no |  |
+| [gryff: a recovery's TryPreAccept sends the recovering replica's own copy instead of the value it recovers, crashing receivers or committing an unchecked value](gryff-epaxos-trypreaccept-stale-attributes.md) | no |  |
+| [gryff: a recovery's TryPreAccept carries the recovering replica's last PreAccept instead of the recovered RMW, and its receivers crash](gryff-epaxos-trypreaccept-wrong-buffer.md) | no |  |
 | [gryff: with `-rmwHandler sdp`, two concurrent compare-and-swaps from the same value can both succeed](gryff-sdp-rmw-concurrent-cas-both-succeed.md) | no |  |
 | [client-go: `Indexer.GetIndexers` races with `AddIndexers` (concurrent map read and write)](k8s-clientgo-getindexers-unlocked-map.md) | no |  |
 | [DaemonSet controller creates a second pod on a node after a pod create that is committed but returns an error](k8s-daemonset-ambiguous-create-duplicate-pod.md) | no | kubernetes/kubernetes#86140 pr merged; kubernetes/kubernetes#138181 pr merged; kubernetes/kubernetes#139657 pr open; kubernetes/enhancements#5647 issue open |
@@ -91,6 +99,7 @@ The bugs with a valid failing Go test (format: [README.md](README.md)); the find
 | [client-go: the exponential failure rate limiter returns a negative delay when the backoff reaches exactly 2^63 ns](k8s-workqueue-exponential-backoff-2to63.md) | no |  |
 | [klog: Infof, Warningf and Errorf panic on an empty message when a logger is set](klog-printf-empty-with-logger.md) | no | kubernetes/klog#272 pr merged |
 | [clientv3/leasing: a `WithFromKey` delete does not make other leasing clients drop the keys they cache](leasing-delete-fromkey-skips-revoke.md) | no | etcd-io/etcd#22083 issue open; etcd-io/etcd#22118 pr open; etcd-io/etcd#20704 issue closed |
+| [quepaxa: with one or two replicas in leader mode 2, a replica panics executing its epoch summary as a key-value command](quepaxa-epoch-summary-few-replicas-panic.md) | no |  |
 | [raft: with `AsyncStorageWrites`, entries applied after a snapshot that includes them diverge the state machine](raft-async-snapshot-during-apply-divergence.md) | no | etcd-io/raft#8 pr merged |
 | [raft: `Status()` reports `AutoLeave: false` in a joint configuration entered with auto-leave](raft-config-clone-autoleave.md) | no |  |
 | [The noax Raft fork rejects a configuration change carrying an optional protobuf field](raft-noax-confchange-wire-compat.md) | no |  |

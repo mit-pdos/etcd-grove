@@ -327,7 +327,7 @@ macro "create_named_cont" w:term:max tf:term:max "(" fA:tacticSeq ")" "(" fB:tac
     wp_apply wp_OpenDir r R jr (DFrac.own (e + a')) (1 : Qp).half.half $$ [Hp Hperm]
       as %pf %perr ⟨Hp, Hperm, Hod⟩
     · iframe; iframe #
-    icases Hod with (⟨%pfd, %hperr, Hpf, Hpfd⟩ | ⟨%hperr, #Hpe⟩)
+    icases Hod with (⟨%pfd, %hperr, Hpf, Hpfd⟩ | ⟨%hperr, #Hpe, -⟩)
     rotate_left
     · -- `OpenDir` failed: logged, then the deferred `cleanupWAL`
       ihave Hperm := osCallPerm_congr _ (hkcR nm).symm $$ Hperm
@@ -361,7 +361,7 @@ macro "create_named_cont" w:term:max tf:term:max "(" fA:tacticSeq ")" "(" fB:tac
     wp_apply wp_FsyncDir pf pfd r (DFrac.own 1) R jr .idle (x.1 + 1) $$ [Hpf Hpfd] as %ferr
       ⟨Hpf, Hpfd, Hfr⟩
     · iframe; iframe #
-    icases Hfr with (⟨%hfe, #Hpe⟩ | ⟨%hfe, #Hcm⟩)
+    icases Hfr with (⟨%hfe, #Hpe, -⟩ | ⟨%hfe, #Hcm⟩)
     · -- `Fsync` failed: the parent closed (not by `dirCloser`, which would overwrite `perr`: the fork's
       -- fix, `nonissues/etcd-wal-create-parent-fsync-nil-nil.md`), logged, the deferred `cleanupWAL`
       replace hfe := hfe.1
@@ -410,7 +410,7 @@ macro "create_named_cont" w:term:max tf:term:max "(" fA:tacticSeq ")" "(" fB:tac
     iclear Hhspec Hhs
     try wp_auto
     -- `dirCloser()`
-    wp_apply os.File.Close.wp_dirS pf pfd r jr .idle $$ [Hpf Hpfd] as %cerr #Hpe
+    wp_apply os.File.Close.wp_dirS pf pfd r jr .idle $$ [Hpf Hpfd] as %cerr ⟨#Hpe, -⟩
     · iframe; iframe #
     by_cases hce : cerr = interface.nil
     rotate_left
@@ -818,7 +818,7 @@ theorem wal.Create.wp_proof (P : WalPbIn GF) (Mr : WalMarshal) (hnil : WalPbIn.N
     wp_apply (os.File.Seek.wp_end f fd _ (DFrac.own 1) (W64 0) (DFrac.own 1) (DFrac.own 1)
       (⟨i, false, true, lo, lk⟩ : OsFd) Fs.newMeta hfi.1 hnsz) $$ [$Hf $Hoff $Hfd $Hm] as %n %err ⟨Hf, Hfd, Hm, Hsk⟩
     · iframe #
-    icases Hsk with (⟨%hn, Hoff⟩ | ⟨%herr, Hoff⟩)
+    icases Hsk with (⟨%hn, Hoff⟩ | ⟨%herr, Hoff, -⟩)
     rotate_left
     · -- the seek failed: the deferred `f.Close()` and `RemoveAll(nm.tmp)`, the abort
       cases err
@@ -1094,7 +1094,7 @@ theorem wal.Create.wp_proof (P : WalPbIn GF) (Mr : WalMarshal) (hnil : WalPbIn.N
     subst he5
     ihave HT := (osNames_join jr (.only [tmpName nm]) e b' hT3 hqq).1 $$ [HTe HTb]
     · iframe
-    icases Hsd with (%hse | ⟨%hse, #Hcm1⟩)
+    icases Hsd with (⟨%hse, -⟩ | ⟨%hse, #Hcm1⟩)
     · -- `syncDir` failed: the deferred `f.Close()` and `RemoveAll(nm.tmp)`, the abort
       rcases serr4 with ei | _
       rotate_left

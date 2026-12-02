@@ -32,10 +32,25 @@ proof holds a descriptor of is one of these:
   address itself, never through an HTTP `CONNECT` proxy named by the process environment
   (`HTTPS_PROXY` or `https_proxy`), which grpc-go's delegating resolver reads otherwise. The model (`models/grpc`) reads no
   proxy variable, so `NewClient`'s axiom says the same of a dial with or without it.
+* `.insecure` (`WithInsecure()`: sets `dopts.copts.TransportCredentials` to grpc's insecure credentials,
+  a value of type `insecureTC`, as `insecure.NewCredentials()` returns, `insecureCredsIs`; since
+  2026-12-01, quepaxa's dial):
+  unlike `.transportCreds`, which names no credentials (`WithTransportCredentials(c)` of any `c`, nil
+  included), it says which: non-nil, whose `Info()` is `{SecurityProtocol: "insecure"}`;
+* `.defaultScheme s` (`withDefaultScheme(s)`, unexported: `DialContext` prepends
+  `withDefaultScheme("passthrough")`; sets `dopts.defaultScheme`, the scheme `NewClient` falls back to
+  for a target with no registered scheme);
+* `.localDNS` (`WithLocalDNSResolution()`: sets `dopts.enableLocalDNSResolution`, which only grpc-go's
+  proxy resolver reads, for a `dns` target; `DialContext` prepends it).
 An option a descriptor does not describe (`WithChainUnaryInterceptor`, `WithDefaultCallOptions`,
 ...) has no descriptor: a dial that holds one is not covered
 (`clientv3.New`'s premises exclude `Config.DialOptions`,
 `nonissues/etcd-client-dialoptions-unary-interceptor.md`).
+A future descriptor or spec for `WithStatsHandler`, `WithDefaultCallOptions`, `ForceCodec` or a global
+dial-option hook (`internal.AddGlobalDialOptions`) must exclude the replies a registration gives
+`recvOwn` (QuePaxa's `RecorderResponse`, `pbRecorderResponseT_repReg`): their ownership after `Invoke`
+returns holds only while grpc keeps no reference to the reply, which a stats handler or another codec
+breaks (the review of that registration, caveat 1; `notes/quepaxa-plain-plan.md` §8, option (b)).
 
 **The unary chain** (`unaryIcsOf ds`): grpc's `chainUnaryClientInterceptors` runs `dopts.unaryInt`
 (the last `WithUnaryInterceptor`'s) first, then `dopts.chainUnaryInts`, which no descriptor sets:
@@ -89,6 +104,9 @@ inductive GrpcDialOpt where
   | keepalive
   | perRPCCreds (pc : GoInterface)
   | noProxy
+  | insecure
+  | defaultScheme (s : GoString)
+  | localDNS
 
 /-- The per-RPC credentials a descriptor adds, if it adds some. -/
 def GrpcDialOpt.credsOf : GrpcDialOpt → Option GoInterface
@@ -162,23 +180,54 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
-/-- The fields of grpc's `dialOptions` the descriptors are about (`GrpcDialOpt`) other than the one
-an option sets, unchanged. -/
-def dialOptsKeep (d : GrpcDialOpt) (o o' : google_golang_org.grpc.dialOptions) : Prop :=
-  (match d with | .unaryInterceptor _ => True | _ => o'.unaryInt' = o.unaryInt') ∧
-  (match d with | .streamInterceptor _ => True | _ => o'.streamInt' = o.streamInt') ∧
-  (match d with | .resolvers _ => True | _ => o'.resolvers' = o.resolvers') ∧
-  (match d with
-    | .perRPCCreds _ => True
-    | _ => o'.copts'.PerRPCCredentials' = o.copts'.PerRPCCredentials')
+/-- **`o` with the fields of grpc's `dialOptions` a descriptor `d` may set taken from `o'`**: the one
+field its option's closure assigns in grpc-go v1.84.0 (`dialoptions.go`; `WithInsecure` and
+`WithTransportCredentials`: `copts.TransportCredentials`, `WithKeepaliveParams`:
+`copts.KeepaliveParams`, `WithNoProxy`: `useProxy`, `WithLocalDNSResolution`:
+`enableLocalDNSResolution`, ...); every other field is `o`'s. -/
+def dialOptsFrom (d : GrpcDialOpt) (o o' : google_golang_org.grpc.dialOptions) :
+    google_golang_org.grpc.dialOptions :=
+  match d with
+  | .unaryInterceptor _ => { o with unaryInt' := o'.unaryInt' }
+  | .streamInterceptor _ => { o with streamInt' := o'.streamInt' }
+  | .resolvers _ => { o with resolvers' := o'.resolvers' }
+  | .perRPCCreds _ =>
+    { o with copts' := { o.copts' with PerRPCCredentials' := o'.copts'.PerRPCCredentials' } }
+  | .transportCreds | .insecure =>
+    { o with copts' := { o.copts' with TransportCredentials' := o'.copts'.TransportCredentials' } }
+  | .keepalive =>
+    { o with copts' := { o.copts' with KeepaliveParams' := o'.copts'.KeepaliveParams' } }
+  | .noProxy => { o with useProxy' := o'.useProxy' }
+  | .defaultScheme _ => { o with defaultScheme' := o'.defaultScheme' }
+  | .localDNS => { o with enableLocalDNSResolution' := o'.enableLocalDNSResolution' }
 
-/-- What an interceptor option sets (`unaryInt`, `streamInt`), and what `WithNoProxy` sets
-(`useProxy` false); nothing for the other descriptors. -/
+/-- **Every field of grpc's `dialOptions` other than the one a descriptor `d` may set is unchanged**
+(`dialOptsFrom`). It is total over the struct (and over `copts`), not a list of the fields the
+descriptors are about: `NewClient`'s spec claims no error and `block = false` from the descriptors
+alone, so an option closure that set any other field (`block`, `timeout`, `copts.CredsBundle`,
+`defaultServiceConfigRawJSON`, ...) must not be provable to do a descriptor (h64's review, caveat C1,
+`notes/axiom-review/grpc-dial-b.md`). -/
+def dialOptsKeep (d : GrpcDialOpt) (o o' : google_golang_org.grpc.dialOptions) : Prop :=
+  o' = dialOptsFrom d o o'
+
+/-- **`c` is grpc's insecure transport credentials** (pure; quepaxa-dial, 2026-12-01): a value of
+`credentials/insecure`'s type `insecureTC` (what `insecure.NewCredentials()` returns), whose `Info()`
+is `{SecurityProtocol: "insecure"}` (no server name) and whose handshakes do nothing. -/
+def insecureCredsIs (c : GoInterface) : Prop :=
+  ∃ v : val, c = interface.mkOk google_golang_org.grpc.credentials.insecure.insecureTC.ty v
+
+/-- What an interceptor option sets (`unaryInt`, `streamInt`), what `WithNoProxy` sets (`useProxy`
+false), what `WithInsecure` sets (the transport credentials, grpc's insecure ones), what
+`withDefaultScheme(s)` sets (`defaultScheme`, `s`) and what `WithLocalDNSResolution` sets
+(`enableLocalDNSResolution`); nothing for the other descriptors. -/
 def dialOptSets (d : GrpcDialOpt) (o' : google_golang_org.grpc.dialOptions) : Prop :=
   match d with
   | .unaryInterceptor ic => o'.unaryInt' = ic
   | .streamInterceptor ic => o'.streamInt' = ic
   | .noProxy => o'.useProxy' = false
+  | .insecure => insecureCredsIs o'.copts'.TransportCredentials'
+  | .defaultScheme s => o'.defaultScheme' = s
+  | .localDNS => o'.enableLocalDNSResolution' = true
   | _ => True
 
 /-- **What the closure `f` of a dial option `d` does to `*dialOptions`** (persistent; phase 7 S1,
@@ -186,8 +235,8 @@ def dialOptSets (d : GrpcDialOpt) (o' : google_golang_org.grpc.dialOptions) : Pr
 `p ↦ dopt'`, where `dopt'` sets what `d` sets (`.unaryInterceptor ic`: `unaryInt` is `ic`; likewise
 `.streamInterceptor`; `.resolvers rbs`: the resolvers, whose elements `us` and capacity it is given,
 are `us ++ rbs`; `.perRPCCreds pc`: the per-RPC credentials, likewise, `cs ++ [pc]`;
-`.transportCreds`, `.keepalive`: fields no descriptor is about) and keeps the others
-(`dialOptsKeep`). -/
+`.transportCreds`: the transport credentials, `.keepalive`: the keepalive parameters, to values no
+descriptor is about) and keeps every other field (`dialOptsKeep`). -/
 def dialOptFnOk (f : GoFunc) : GrpcDialOpt → IProp GF
   | .resolvers rbs => iprop(□ ∀ (p : Loc) (dopt : google_golang_org.grpc.dialOptions)
       (us : List GoInterface) (Φ : val → IProp GF),
@@ -263,6 +312,54 @@ def dialPassthrough (ds : List GrpcDialOpt) (target : GoString) (addrs : List Go
     ∃ a : GoString, a ≠ [] ∧ (∀ b ∈ a, passthroughByteOk b) ∧
       target = go!"passthrough:///" ++ a ∧ addrs = [a]
 
+/-- The default scheme a descriptor sets, if it sets one. -/
+def GrpcDialOpt.schemeOf : GrpcDialOpt → Option GoString
+  | .defaultScheme s => some s
+  | _ => none
+
+/-- **A dial to the address `target` through grpc's `passthrough` resolver as the dial's default scheme**
+(pure; quepaxa-dial, 2026-12-01: `DialContext`'s form, `grpc.Dial("127.0.0.1:7627", …)`): the dial sets
+no resolver, its last `withDefaultScheme` is `"passthrough"`, and `target` is a non-empty address of
+`passthroughByteOk` bytes whose first byte is a digit. `url.Parse` finds no scheme in it (a scheme
+starts with a letter: it fails, a first path segment holding a colon, or parses with the empty scheme,
+which no resolver is registered for), so `NewClient` falls back to `defaultScheme + ":///" + target`
+(`initParsedTargetAndResolverBuilder`), grpc's global `passthrough` builder, whose resolver reports the
+one address `target` (`addrs = [target]`) with no service config. Assumed, as for `dialPassthrough`:
+no verified program calls `resolver.SetDefaultScheme` (which would override the dial's default scheme)
+or `resolver.Register` (neither has a spec). -/
+def dialDefaultPassthrough (ds : List GrpcDialOpt) (target : GoString) (addrs : List GoString) : Prop :=
+  (∀ rbs, GrpcDialOpt.resolvers rbs ∉ ds) ∧
+    (ds.filterMap GrpcDialOpt.schemeOf).getLast? = some go!"passthrough" ∧
+    (∀ b ∈ target, passthroughByteOk b) ∧
+    (∃ (b : w8) (rest : GoString), target = b :: rest ∧ 48 ≤ b.toNat ∧ b.toNat ≤ 57) ∧
+    addrs = [target]
+
+/-- Whether a descriptor sets the transport credentials, and to grpc's insecure ones (`true`) or to
+any (`false`, `WithTransportCredentials`). -/
+def GrpcDialOpt.credsSetOf : GrpcDialOpt → Option Bool
+  | .insecure => some true
+  | .transportCreds => some false
+  | _ => none
+
+/-- **A dial whose transport credentials are grpc's insecure ones** (pure): the last option setting
+them is a `WithInsecure()`. -/
+def dialInsecure (ds : List GrpcDialOpt) : Prop :=
+  (ds.filterMap GrpcDialOpt.credsSetOf).getLast? = some true
+
+/-- **A dial `NewClient` makes without error, through grpc's `passthrough` resolver** (pure;
+quepaxa-dial, 2026-12-01): insecure transport credentials (`dialInsecure`: non-nil, no credentials
+bundle, `Info().SecurityProtocol` `"insecure"`), no per-RPC credentials, and a passthrough target
+(explicit, `dialPassthrough`, or by the default scheme, `dialDefaultPassthrough`) with a non-empty
+endpoint. `NewClient`'s error paths are then all excluded: the target parses and resolves
+(`initParsedTargetAndResolverBuilder`), `validateTransportCredentials` finds credentials and, as they
+are insecure, checks the per-RPC credentials (none), and `initAuthority` errs only on an authority
+option (`WithAuthority`, no descriptor) differing from the credentials' server name (insecure's is
+empty). And `ClientConn.exitIdleMode` builds the passthrough resolver, which errs only on an empty
+endpoint. -/
+def dialNoErr (ds : List GrpcDialOpt) (target : GoString) : Prop :=
+  dialInsecure ds ∧ credsOfDial ds = [] ∧
+    ∃ addrs, dialPassthrough ds target addrs ∨ dialDefaultPassthrough ds target addrs
+
 /-- **The connection's options a call's behavior depends on** (grpc-trusted-T, T7, 2026-11-24):
 its unary interceptor chain, its stream interceptor (the last `WithStreamInterceptor`'s, or none),
 its per-RPC credentials. -/
@@ -304,11 +401,12 @@ theorem dialOk_perRPCCreds (ds : List GrpcDialOpt) (rb : GoInterface) (pc : GoIn
 
 /-- **How `NewClient` finds the target's addresses** (persistent; grpc-trusted-T, T7, 2026-11-24): the
 dial's one resolver `rb` (`dialOk`), which resolves the target's scheme `scheme` to `addrs`
-(`grpcResolverAt`, taken), or grpc's `passthrough` resolver (`dialPassthrough`). -/
+(`grpcResolverAt`, taken), or grpc's `passthrough` resolver (`dialPassthrough`), or (quepaxa-dial,
+2026-12-01) grpc's `passthrough` resolver as the dial's default scheme (`dialDefaultPassthrough`). -/
 def dialTargetOk (ds : List GrpcDialOpt) (target : GoString) (rb : GoInterface) (scheme : GoString)
     (addrs : List GoString) : IProp GF :=
   iprop((⌜dialOk ds rb ∧ (scheme ++ go!"://") <+: target⌝ ∗ grpcResolverAt rb scheme addrs) ∨
-    ⌜dialPassthrough ds target addrs⌝)
+    ⌜dialPassthrough ds target addrs⌝ ∨ ⌜dialDefaultPassthrough ds target addrs⌝)
 
 include hG in
 /-- The raw fact behind `grpcConnOpts` (opaque, interim: made only by `grpc.NewClient`'s axiom; S2d's
@@ -326,6 +424,16 @@ def grpcConnOpts (conn : Loc) (d : GrpcConnOpts) : IProp GF := iprop(□ grpcCon
 instance grpcConnOpts_persistent (conn : Loc) (d : GrpcConnOpts) :
     Persistent (grpcConnOpts (GF := GF) conn d) := by
   unfold grpcConnOpts; infer_instance
+
+include hG in
+/-- **The connection `conn` is `NewClient`'s, not handed out yet** (exclusive, opaque: made only by
+`grpc.NewClient`'s axiom, once per connection, consumed by the release its post gives; quepaxa-dial,
+2026-12-01), and `ClientConn.exitIdleMode` returns no error on it if `noErr` holds (`NewClient`'s
+`dialNoErr ds target`: its resolver builder is grpc's `passthrough`, with a non-empty endpoint).
+While it is held, nothing else of `conn` exists (`grpcConn`, which `ClientConn.Close` and the calls
+take, is released by giving it up), so `conn` has not been closed: `exitIdleMode`'s only error on a
+passthrough dial, `errConnClosing`, is excluded. -/
+opaque grpcConnFresh (conn : Loc) (noErr : Prop) : IProp GF := iprop(True)
 
 /-- No-proxy options set no resolver: a dial with them is `NewClient`'s if the dial without them is. -/
 theorem dialOk_noProxy (ds : List GrpcDialOpt) (rb : GoInterface) (n : Nat) :
@@ -345,6 +453,51 @@ theorem streamIcOf_noProxy (ds : List GrpcDialOpt) (n : Nat) :
     | zero => rfl
     | succ n ih => simp [List.replicate_succ, List.filterMap_cons, GrpcDialOpt.streamOf, ih]
   simp [List.filterMap_append, h]
+
+/-- **The options `DialContext` prepends** (`withDefaultScheme("passthrough")`,
+`WithLocalDNSResolution()`). -/
+def dialContextPrefix : List GrpcDialOpt := [.defaultScheme go!"passthrough", .localDNS]
+
+theorem credsOfDial_dialContextPrefix (ds : List GrpcDialOpt) :
+    credsOfDial (dialContextPrefix ++ ds) = credsOfDial ds := by
+  simp [dialContextPrefix, GrpcDialOpt.credsOf]
+
+theorem unaryIcsOf_dialContextPrefix (ds : List GrpcDialOpt) :
+    unaryIcsOf (dialContextPrefix ++ ds) = unaryIcsOf ds := by
+  simp [unaryIcsOf, dialContextPrefix, List.filterMap_cons, GrpcDialOpt.unaryOf]
+
+theorem connOptsOf_dialContextPrefix (ds : List GrpcDialOpt) :
+    connOptsOf (dialContextPrefix ++ ds) = connOptsOf ds := by
+  unfold connOptsOf
+  rw [unaryIcsOf_dialContextPrefix, credsOfDial_dialContextPrefix]
+  simp [streamIcOf, dialContextPrefix, List.filterMap_cons, GrpcDialOpt.streamOf]
+
+/-- **`DialContext`'s dial makes no error** (`dialNoErr` of the prefixed options), for options with
+no resolver and no default scheme of their own, insecure credentials and no per-RPC credentials, and
+a target of `passthroughByteOk` bytes with a leading digit. -/
+theorem dialNoErr_dialContextPrefix (ds : List GrpcDialOpt) (target : GoString)
+    (hres : ∀ rbs, GrpcDialOpt.resolvers rbs ∉ ds) (hsch : ∀ s, GrpcDialOpt.defaultScheme s ∉ ds)
+    (hins : dialInsecure ds) (hcreds : credsOfDial ds = [])
+    (hbytes : ∀ b ∈ target, passthroughByteOk b)
+    (hdig : ∃ (b : w8) (rest : GoString), target = b :: rest ∧ 48 ≤ b.toNat ∧ b.toNat ≤ 57) :
+    dialNoErr (dialContextPrefix ++ ds) target ∧
+      dialDefaultPassthrough (dialContextPrefix ++ ds) target [target] := by
+  have hnone : ds.filterMap GrpcDialOpt.schemeOf = [] := by
+    rw [List.filterMap_eq_nil_iff]
+    intro d hd
+    cases d with
+    | defaultScheme s => exact absurd hd (hsch s)
+    | _ => rfl
+  have hdp : dialDefaultPassthrough (dialContextPrefix ++ ds) target [target] := by
+    refine ⟨?_, ?_, hbytes, hdig, rfl⟩
+    · intro rbs h
+      simp [dialContextPrefix] at h
+      exact hres rbs h
+    · simp [dialContextPrefix, List.filterMap_cons, GrpcDialOpt.schemeOf, hnone]
+  refine ⟨⟨?_, ?_, [target], Or.inr hdp⟩, hdp⟩
+  · unfold dialInsecure at hins ⊢
+    simpa [dialContextPrefix, List.filterMap_cons, GrpcDialOpt.credsSetOf] using hins
+  · rw [credsOfDial_dialContextPrefix, hcreds]
 
 /-- **The slice `sl` of `WithNoProxy()`'s options, read-only** (persistent; none or more): the
 dial options a configuration of `clientv3.New` may carry (`clientCfgOk`). -/

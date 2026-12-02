@@ -15,13 +15,15 @@ namespace Perennial.gryff.pure.tot
 
 open model kahn
 
-theorem Good.ofEq {st : Fin 3 → RState} {r : Fin 3} {S S' : RState} (h : Good st r S)
+variable [GrN]
+
+theorem Good.ofEq {st : Fin nR → RState} {r : Fin nR} {S S' : RState} (h : Good st r S)
     (he : EqE S S') (hg : EqG S S') : Good st r S' :=
   ⟨h.mono.trans (Mono.of_eq he hg), h.si.congr he hg,
     by rw [← h.crt]; simp [RState.crt, he.crtInstance]⟩
 
 /-- A copy's bookkeeping replaced (same proposals and candidate), its shape kept. -/
-theorem Good.setLbS {st : Fin 3 → RState} {r : Fin 3} {S : RState} (h : Good st r S) {q i : w32}
+theorem Good.setLbS {st : Fin nR → RState} {r : Fin nR} {S : RState} (h : Good st r S) {q i : w32}
     {c c' : Copy} (hc : S.inst q i = some c) {lb0 : LB} (hlb0 : c.lb = some lb0)
     (hcm : c'.cmds = c.cmds) (hst : c'.status = c.status) (hl : c'.leader = c.leader)
     (hs : c'.slot = c.slot) {lb : LB} (hlb : c'.lb = some lb)
@@ -42,7 +44,7 @@ theorem Good.setLbS {st : Fin 3 → RState} {r : Fin 3} {S : RState} (h : Good s
     exact ⟨fun _ => Or.inl (by rw [hlb]; simp), fun hx => ⟨hst ▸ hx, hcm⟩⟩
 
 /-- `handleExecuted` at a state `S` (the replica's, maybe with a store overwrite). -/
-theorem handleExecuted_ok {st : Fin 3 → RState} {r : Fin 3} (hI : InvS st) {S : RState}
+theorem handleExecuted_ok {st : Fin nR → RState} {r : Fin nR} (hI : InvS st) {S : RState}
     (hG : Good st r S) (hid : S.id = rid32 r) (m : ExecutedM) (hrep : m.replica = rid32 r)
     (hb : InstB (Pf st) m.replica m.inst) :
     Ok (handleExecuted S m) (Post st r) := by
@@ -66,7 +68,7 @@ theorem handleExecuted_ok {st : Fin 3 → RState} {r : Fin 3} (hI : InvS st) {S 
         intro x hx; simp at hx; subst hx; trivial
       · exact Ok.ret (Good.post (hG.setLbS hc hlb rfl rfl rfl rfl rfl rfl rfl) (by simp))
 
-theorem stepExecuteOverwrite_ok (st : Fin 3 → RState) (r : Fin 3) (hI : InvS st)
+theorem stepExecuteOverwrite_ok (st : Fin nR → RState) (r : Fin nR) (hI : InvS st)
     (m : ExecuteOverwriteM) (hm : MInv (Pf st) st r (.executeOverwrite m)) :
     Ok (stepExecuteOverwrite (st r) m) (Post st r) := by
   simp only [MInv] at hm
@@ -91,7 +93,7 @@ theorem stepExecuteOverwrite_ok (st : Fin 3 → RState) (r : Fin 3) (hI : InvS s
     · first | exact hb | (rw [← hL]; exact hb)
     · rw [upd_self, ow_inst]; first | exact hcx | (rw [← hL]; exact hcx)
 
-theorem stepExec_ok (st : Fin 3 → RState) (r : Fin 3) (hI : InvS st) (q i : w32) (c : Copy)
+theorem stepExec_ok (st : Fin nR → RState) (r : Fin nR) (hI : InvS st) (q i : w32) (c : Copy)
     (hbx : inBox q i = true) (hc : (st r).inst q i = some c) (hs : c.status = St.COMMITTED)
     (hg : execGuard (st r) (sint.Z q, sint.Z i)) :
     Ok (stepExec (st r) q i) (Post st r) := by

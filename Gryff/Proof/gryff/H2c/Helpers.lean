@@ -12,6 +12,7 @@ module
 
 public import Gryff.Proof.gryff.H2.Attr
 public import Gryff.Proof.gryff.H2b.Bcast
+public import Gryff.Proof.gryff.H2a.Reply
 public import Gryff.Proof.gryff.H3.Pure
 public import Gryff.GeneratedProof.gryff.examples.gryffnet
 
@@ -26,6 +27,8 @@ namespace Perennial.gryff.replica2
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net proto
 open Perennial.gryff.model (RState Copy LB Proposal Msg Ev Out Cmd Deps)
 open Perennial.gryff.replica (XS rowOwn nSlots)
+
+variable [model.GrN]
 
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
@@ -47,11 +50,11 @@ variable [strconvA : strconv.Assumptions] -- N-5
 
 /- `updateCommitted`, `mergeAttributes`: H2a's `wp_updateCommitted` (`H2/Attr.lean`) and
 `wp_mergeAttributes` (`H2a/Merge.lean`), same statements (integration: H2c's sorry'd copies
-removed; `updateCommitted`'s row premise is `0 ≤ q < 3`). -/
+removed; `updateCommitted`'s row premise is `0 ≤ q < N`). -/
 
 /-- `bcastCommit(replica, instance, cmds, seq, deps, base)` (H2b's): the model's sends, in order;
 the globals `ec` / `ecs` are `epaxosRest`'s. -/
-theorem wp_bcastCommit (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR h pa co : Loc)
+theorem wp_bcastCommit (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h pa co : Loc)
     (t : List Ev) (s : RState) (hid : s.id = rid32 k) (q i : w32) (sl : GoSlice)
     (gs : List src.state.Command) (seq : w32) (deps : GoArray w32 5)
     (base : src.gryffproto.ValTag) (os outs : List Out)
@@ -74,7 +77,7 @@ theorem wp_bcastCommit (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR 
   iapply HΦ; iframe
 
 /-- `bcastAccept(replica, instance, ballot, cmds, seq, deps, base)` (H2b's). -/
-theorem wp_bcastAccept (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR h pa co : Loc)
+theorem wp_bcastAccept (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h pa co : Loc)
     (t : List Ev) (s : RState) (hid : s.id = rid32 k) (q i b : w32) (sl : GoSlice)
     (gs : List src.state.Command) (seq : w32) (deps : GoArray w32 5)
     (base : src.gryffproto.ValTag) (os outs : List Out)
@@ -97,7 +100,7 @@ theorem wp_bcastAccept (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR 
   iapply HΦ; iframe
 
 /-- `replyAccept(replicaId, reply)` (H2b's): `SendMsg` to a peer. -/
-theorem wp_replyAccept (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR h pa co : Loc)
+theorem wp_replyAccept (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h pa co : Loc)
     (t : List Ev) (s : RState) (hid : s.id = rid32 k) (q : w32) (p : Loc)
     (m : model.AcceptReplyM) (o : Out) (outs : List Out)
     (hs : model.sendPeer s q (.acceptReply m) = some o) :
@@ -105,7 +108,7 @@ theorem wp_replyAccept (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR 
         msgAt p (.acceptReply m) ∗ pendingOuts γ ρ k r t (o :: outs) }}
       (App (App (hM h go!"replyAccept") (Val #q)) (Val #p))
     {{ RET #(); msgAt p (.acceptReply m) ∗ pendingOuts γ ρ k r t outs }} := by
-  obtain ⟨d, hx, hne, rfl⟩ := h3.sendPeer_some s k hid q _ o hs
+  obtain ⟨d, rfl, hx, hne⟩ := sendPeer_some s k hid q _ o hs
   iintro %Φ ⟨#Hpkg, #Henv, Hm, Hpend⟩ HΦ
   iunfold epEnv at Henv
   icases Henv with ⟨#HgR, -, -, -, #HR, #Hid, #HN, -, #Hgen, #Hfix⟩

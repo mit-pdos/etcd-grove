@@ -30,7 +30,7 @@ Perennial `fce59af75`), on the one-byte path of `stringslite.Index`, which reads
 variable (so it holds with the class's `True` precondition, without `isPkgInit`) -/
 
 section strindex
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext] [Perennial.gryff.GryffCfg]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext] [Perennial.gryff.model.GrN] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
 variable [_root_.Perennial.strings.Assumptions]
 

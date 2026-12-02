@@ -18,7 +18,12 @@ namespace Perennial.gryff.pure.La
 
 open model kahn Perennial.gryff.pure
 
+variable [GrN]
+
 namespace AMap
+
+variable [GrN]
+
 theorem mem_of_get? {n : Nat} {V : Type} {m : model.AMap n V} {k : BitVec n} {v : V}
     (h : m.get? k = some v) : (k, v) ∈ m := by
   obtain ⟨l1, l2, rfl, -⟩ := List.lookup_eq_some_iff.1 h
@@ -222,7 +227,7 @@ theorem stepExec_shape {s s' : RState} {q i : w32} {o : List Out}
     ∃ c, s.inst q i = some c ∧
       ((o = [] ∧ s' = s.setInst q i { c with status := St.EXECUTED }) ∨
        ∃ vt0 : ValTag, (vt0 = c.base ∨ ∃ pvt, s.prevValTag = some pvt ∧ vt0 = pvt) ∧
-         ∃ (m : ExecuteOverwriteM) (d : Fin 3), o = [.send d (.executeOverwrite m)] ∧
+         ∃ (m : ExecuteOverwriteM) (d : Fin nR), o = [.send d (.executeOverwrite m)] ∧
            m.t = { vt0.t with rmwc := vt0.t.rmwc + 1 } ∧
            s' = ({ s with prevValTag := some ⟨m.v, m.t⟩ } : RState).setInst
              q i { c with status := St.EXECUTED }) := by

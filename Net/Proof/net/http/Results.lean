@@ -454,10 +454,10 @@ variable [HasExt Net.netExt] [π : Net.NetProtoGS] [net.Assumptions]
 variable [bufio_sem : bufio.Assumptions]
 
 /-- `http.Serve(l, nil)` on an rpc listener, over `Serve.wpHandler` with the two context axioms
-(`context.WithValue.wp_proofPtr`, `context.WithCancel.wp_proofValBg`: interim, pending Perennial's
-`internal/reflectlite` model and a wider `isParentCtx`) and `DefaultServeMux`'s dispatch (until
+(`context.WithValue.wp_proofPtr`, proved since 2026-12-02; `context.WithCancel.wp_proofValBg`:
+interim, pending a wider `isParentCtx`) and `DefaultServeMux`'s dispatch (until
 2026-11-25 an interim axiom). -/
-theorem Serve.wp_rpc [log.Assumptions] : Serve.spec_rpc (GF := GF) (hG := hG) :=
+theorem Serve.wp_rpc [log.Assumptions] [HasExt reflectExt] : Serve.spec_rpc (GF := GF) (hG := hG) :=
   Serve.wp_proof_rpc (Serve.wpHandler context.WithValue.wp_proofPtr context.WithCancel.wp_proofValBg)
     net.url.PathUnescape.wp strings.wp_IndexByte strings.wp_Count net.url.URL.EscapedPath.wp
 
@@ -471,7 +471,7 @@ theorem Server.ListenAndServe.wp [log.Assumptions]
 
 /-- `http.ListenAndServe(a, nil)` serving net/rpc (2026-12-01), over `Server.ListenAndServe.wp` with
 the two context axioms, as `Serve.wp_rpc`, and `DefaultServeMux`'s dispatch. -/
-theorem ListenAndServe.wp_rpc [log.Assumptions] : ListenAndServe.spec_rpc (GF := GF) (hG := hG) :=
+theorem ListenAndServe.wp_rpc [log.Assumptions] [HasExt reflectExt] : ListenAndServe.spec_rpc (GF := GF) (hG := hG) :=
   ListenAndServe.wp_proof_rpc
     (Server.ListenAndServe.wp context.WithValue.wp_proofPtr context.WithCancel.wp_proofValBg)
     net.url.PathUnescape.wp strings.wp_IndexByte strings.wp_Count net.url.URL.EscapedPath.wp

@@ -19,6 +19,7 @@ module
 
 public import Gryff.Proof.gryff.Replica.ExecModel
 public import Gryff.Proof.gryff.Replica.Base
+public import Gryff.Proof.gryff.Model.GrN
 public import Perennial.Golang.Theory.Chan.Idioms.Bag
 public import Perennial.Proof.sync
 
@@ -334,8 +335,8 @@ theorem stackOwn_intro (ρ : ReplNames) (S : List Node) (s : GoSlice) (ptrs : Li
   ipureintro; exact ⟨hlen, hcap⟩
 
 /-- `ExecedUpTo`: every instance up to it is executed. -/
-def euOwn (euS : GoSlice) (X : List Node) : IProp GF :=
-  iprop(∃ euv : List w32, euS ↦* euv ∗ ⌜euv.length = 3 ∧ ∀ (q : Nat) (e : w32), euv[q]? = some e →
+def euOwn [model.GrN] (euS : GoSlice) (X : List Node) : IProp GF :=
+  iprop(∃ euv : List w32, euS ↦* euv ∗ ⌜euv.length = model.nR ∧ ∀ (q : Nat) (e : w32), euv[q]? = some e →
     -1 ≤ sint.Z e ∧ ∀ i : Int, 0 ≤ i → i ≤ sint.Z e → ((q : Int), i) ∈ X⌝)
 
 theorem stackOwn_open (ρ : ReplNames) (S : List Node) :
@@ -344,9 +345,9 @@ theorem stackOwn_open (ρ : ReplNames) (S : List Node) :
       ⌜ptrs.length = S.length ∧ 0 < sint.Z s.cap ∧ sint.Z s.cap < 2 ^ 60⌝ ∗
       stackElems ρ S ptrs := .rfl
 
-theorem euOwn_open (euS : GoSlice) (X : List Node) :
+theorem euOwn_open [model.GrN] (euS : GoSlice) (X : List Node) :
     euOwn (GF := GF) euS X ⊣⊢ ∃ euv : List w32, euS ↦* euv ∗
-      ⌜euv.length = 3 ∧ ∀ (q : Nat) (e : w32), euv[q]? = some e →
+      ⌜euv.length = model.nR ∧ ∀ (q : Nat) (e : w32), euv[q]? = some e →
         -1 ≤ sint.Z e ∧ ∀ i : Int, 0 ≤ i → i ≤ sint.Z e → ((q : Int), i) ∈ X⌝ := .rfl
 
 /-- `PrevValTag`: the last result of the executed RMWs, at key 0. -/

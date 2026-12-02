@@ -15,21 +15,23 @@ namespace Perennial.gryff.pure.tot
 
 open model kahn
 
+variable [GrN]
+
 theorem stOk_of {x : w8} (h : x = St.NONE ∨ x = St.PREACCEPTED ∨ x = St.PREACCEPTED_EQ ∨
     x = St.ACCEPTED ∨ x = St.COMMITTED ∨ x = St.EXECUTED) : stOk x := h
 
-theorem sendPeer_eq (s : RState) (r' : Fin 3) (m : Msg) :
+theorem sendPeer_eq (s : RState) (r' : Fin nR) (m : Msg) :
     sendPeer s (rid32 r') m = if rid32 r' = s.id then none else some (.send r' m) := by
   simp [sendPeer, sendTo_rid]
 
-theorem rid32_eq_iff (a b : Fin 3) : rid32 a = rid32 b ↔ a = b :=
+theorem rid32_eq_iff (a b : Fin nR) : rid32 a = rid32 b ↔ a = b :=
   ⟨rid32_inj, fun h => h ▸ rfl⟩
 
-theorem PropC.updNe {st : Fin 3 → RState} {r L : Fin 3} {s' : RState} {q i : w32} (hL : L ≠ r)
+theorem PropC.updNe {st : Fin nR → RState} {r L : Fin nR} {s' : RState} {q i : w32} (hL : L ≠ r)
     (h : PropC st L q i) : PropC (upd st r s') L q i := by
   unfold PropC; rw [upd_ne _ _ hL]; exact h
 
-theorem own_none {st : Fin 3 → RState} {r : Fin 3} {s : RState} (h : Good st r s) {q i : w32}
+theorem own_none {st : Fin nR → RState} {r : Fin nR} {s : RState} (h : Good st r s) {q i : w32}
     (hb : InstB (Pf st) q i) (hc : s.inst q i = none) (hq : q = rid32 r) : False := by
   subst hq; have := own_some h hb; rw [hc] at this; cases this
 
@@ -57,13 +59,13 @@ theorem SameC.mono {old : Option Copy} {c c' : Copy} (h : SameC c c') (ho : old 
   exact ⟨by rw [h.lb, h.status]; exact id, fun x => ⟨h.status ▸ x, h.cmds⟩⟩
 
 /-- A copy at `r` replaced by one with the same shape. -/
-theorem Good.setSame {st : Fin 3 → RState} {r : Fin 3} {s : RState} (h : Good st r s) {q i : w32}
+theorem Good.setSame {st : Fin nR → RState} {r : Fin nR} {s : RState} (h : Good st r s) {q i : w32}
     {c c' : Copy} (hc : s.inst q i = some c) (hs : SameC c c') : Good st r (s.setInst q i c') := by
   obtain ⟨hb, hcok⟩ := h.copy hc
   exact h.setInst hb (hs.copyOK hcok)
     (fun hq => hs.ownOK (h.si.ownOK i c (hq ▸ hc))) (hs.mono hc)
 
-theorem stepPrepare_ok (st : Fin 3 → RState) (r : Fin 3) (hI : InvS st) (m : PrepareM)
+theorem stepPrepare_ok (st : Fin nR → RState) (r : Fin nR) (hI : InvS st) (m : PrepareM)
     (hm : MInv (Pf st) st r (.prepare m)) : Ok (stepPrepare (st r) m) (Post st r) := by
   simp only [MInv, FromL] at hm
   obtain ⟨⟨L, hL, hlid, hPC⟩, hb⟩ := hm
@@ -98,6 +100,8 @@ end Perennial.gryff.pure.tot
 namespace Perennial.gryff.pure.tot
 open model kahn
 
+variable [GrN]
+
 theorem OkO.of_eq {α : Type} {x : Option α} {P : α → Prop} (h : OkO x P) {a : α} (hx : x = Option.some a) :
     P a := by
   obtain ⟨b, hb, hp⟩ := h; rw [hx] at hb; cases hb; exact hp
@@ -107,7 +111,7 @@ theorem OkO.not_none {α : Type} {x : Option α} {P : α → Prop} (h : OkO x P)
   obtain ⟨b, hb, _⟩ := h; exact hx b hb
 
 /-- A copy committed in place (`handleCommit`, the proposer's commit). -/
-theorem Good.commitCopy {st : Fin 3 → RState} {r : Fin 3} {S : RState} (h : Good st r S)
+theorem Good.commitCopy {st : Fin nR → RState} {r : Fin nR} {S : RState} (h : Good st r S)
     {q i : w32} {c : Copy} (hc : S.inst q i = some c) (hne : c.status ≠ St.EXECUTED)
     {cmds : List Cmd} (hcmds : cmdsOk cmds = true) {L : Option LB} (hL : L = c.lb ∨ L = none)
     {c'' : Copy} (h1 : c''.cmds = cmds) (h2 : c''.status = St.COMMITTED) (h3 : c''.leader = c.leader)
@@ -130,7 +134,7 @@ theorem Good.commitCopy {st : Fin 3 → RState} {r : Fin 3} {S : RState} (h : Go
   · intro c0 h0; rw [hc] at h0; cases h0
     exact ⟨fun _ => Or.inr (Or.inl h2), fun hx => absurd hx hne⟩
 
-theorem stepCommit_ok (st : Fin 3 → RState) (r : Fin 3) (hI : InvS st) (m : ECommitM)
+theorem stepCommit_ok (st : Fin nR → RState) (r : Fin nR) (hI : InvS st) (m : ECommitM)
     (hm : MInv (Pf st) st r (.commit m)) : Ok (stepCommit (st r) m) (Post st r) := by
   simp only [MInv] at hm
   obtain ⟨hb, hcmds⟩ := hm
@@ -194,7 +198,7 @@ theorem stepCommit_ok (st : Fin 3 → RState) (r : Fin 3) (hI : InvS st) (m : EC
             exact hG0.commitCopy hc hne hcmds (Or.inl rfl) rfl rfl rfl rfl rfl
 
 /-- A copy replaced in an uncommitted state by one with its bookkeeping. -/
-theorem Good.replaceLb {st : Fin 3 → RState} {r : Fin 3} {S : RState} (h : Good st r S)
+theorem Good.replaceLb {st : Fin nR → RState} {r : Fin nR} {S : RState} (h : Good st r S)
     {q i : w32} {c : Copy} (hc : S.inst q i = some c) (hnc : ¬ committedSt c.status) {c' : Copy}
     (hcmds : cmdsOk c'.cmds = true)
     (hpre : (c'.status = St.PREACCEPTED ∨ c'.status = St.PREACCEPTED_EQ) → c'.cmds ≠ [])
@@ -212,16 +216,16 @@ theorem Good.replaceLb {st : Fin 3 → RState} {r : Fin 3} {S : RState} (h : Goo
     · exact Or.inl (hlb ▸ hx)
     · exact absurd hx hnc
 
-theorem Good.newCopy {st : Fin 3 → RState} {r : Fin 3} {S : RState} (h : Good st r S)
+theorem Good.newCopy {st : Fin nR → RState} {r : Fin nR} {S : RState} (h : Good st r S)
     {q i : w32} {c : Copy} (hb : InstB (Pf st) q i) (hc : S.inst q i = none) (hcok : CopyOK q i c) :
     Good st r (S.setInst q i c) :=
   h.setInst hb hcok (fun hq => (own_none h hb hc hq).elim) (by rw [hc]; intro c0 h0; cases h0)
 
-theorem FromL.updNe {st : Fin 3 → RState} {r : Fin 3} {l q i : w32} (h : FromL st r l q i)
+theorem FromL.updNe {st : Fin nR → RState} {r : Fin nR} {l q i : w32} (h : FromL st r l q i)
     (s' : RState) : ∃ L, L ≠ r ∧ l = rid32 L ∧ PropC (upd st r s') L q i := by
   obtain ⟨L, h1, h2, h3⟩ := h; exact ⟨L, h1, h2, h3.updNe h1⟩
 
-theorem stepAccept_ok (st : Fin 3 → RState) (r : Fin 3) (hI : InvS st) (m : EAcceptM)
+theorem stepAccept_ok (st : Fin nR → RState) (r : Fin nR) (hI : InvS st) (m : EAcceptM)
     (hm : MInv (Pf st) st r (.accept m)) : Ok (stepAccept (st r) m) (Post st r) := by
   simp only [MInv] at hm
   obtain ⟨hF, hb, hcmds⟩ := hm
@@ -264,8 +268,8 @@ theorem stepAccept_ok (st : Fin 3 → RState) (r : Fin 3) (hI : InvS st) (m : EA
             (fun h => by exfalso; simp only at h; revert h; decide) rfl rfl
             (stOk_of (by simp only; decide)) (by simp only; decide) rfl))
 
-theorem Good.updConf' {st : Fin 3 → RState} {r : Fin 3} {s : RState} (h : Good st r s)
-    (cmds : List Cmd) {q : w32} {q' : Fin 3} (hq : q = rid32 q') {i : w32}
+theorem Good.updConf' {st : Fin nR → RState} {r : Fin nR} {s : RState} (h : Good st r s)
+    (cmds : List Cmd) {q : w32} {q' : Fin nR} (hq : q = rid32 q') {i : w32}
     (hi : (s.inst q i).isSome) (seq : w32) : Good st r (updateConflicts s cmds q i seq) := by
   subst hq; exact h.updConf cmds hi seq
 
@@ -278,7 +282,7 @@ theorem pre_ne_none (b : Bool) : (if b = true then St.PREACCEPTED else St.PREACC
   cases b <;> decide
 
 /-- The two replies to a PreAccept from `L`. -/
-theorem preAcc_out {st : Fin 3 → RState} {r L : Fin 3} {q i : w32}
+theorem preAcc_out {st : Fin nR → RState} {r L : Fin nR} {q i : w32}
     (hb : InstB (Pf st) q i) (hPC : PropC st L q i) (hLr : L ≠ r) (S : RState) :
     (∀ (x : PreAcceptReplyM), x.replica = q → x.inst = i →
       OutOk (Pf st) (upd st r S) (Out.send L (.preAcceptReply x))) ∧
@@ -287,7 +291,7 @@ theorem preAcc_out {st : Fin 3 → RState} {r L : Fin 3} {q i : w32}
   · simp only [OutOk, MInv, h1, h2]; exact ⟨hb, hPC.updNe hLr⟩
   · simp only [OutOk, MInv]; subst hq; exact ⟨hb, hPC.updNe hLr⟩
 
-theorem stepPreAccept_ok (st : Fin 3 → RState) (r : Fin 3) (hI : InvS st) (m : PreAcceptM)
+theorem stepPreAccept_ok (st : Fin nR → RState) (r : Fin nR) (hI : InvS st) (m : PreAcceptM)
     (hm : MInv (Pf st) st r (.preAccept m)) : Ok (stepPreAccept (st r) m) (Post st r) := by
   simp only [MInv] at hm
   obtain ⟨hF, hb, hcmds, hne⟩ := hm
@@ -396,8 +400,8 @@ theorem updateCommitted_form {s s' : RState} {q : w32} (h : updateCommitted s q 
   · cases h; exact ⟨_, rfl⟩
   · cases h
 
-theorem Good.updCommitted' {st : Fin 3 → RState} (hI : InvS st) {r : Fin 3} {s : RState}
-    (h : Good st r s) {q : w32} {q' : Fin 3} (hq : q = rid32 q') :
+theorem Good.updCommitted' {st : Fin nR → RState} (hI : InvS st) {r : Fin nR} {s : RState}
+    (h : Good st r s) {q : w32} {q' : Fin nR} (hq : q = rid32 q') :
     OkO (updateCommitted s q) (fun s' => Good st r s' ∧ ∃ cu, s' = { s with committedUpTo := cu }) := by
   subst hq
   obtain ⟨s', h1, h2⟩ := h.updCommitted hI q'
@@ -405,8 +409,8 @@ theorem Good.updCommitted' {st : Fin 3 → RState} (hI : InvS st) {r : Fin 3} {s
 
 /-- The commit at the proposer (`leaderCommit`): the copy `c` (from `c0`, with the same commands,
 leader, slot) committed with bookkeeping `lb` (from `c0`'s, the same proposals and candidate). -/
-theorem leaderCommit_ok {st : Fin 3 → RState} {r : Fin 3} (hI : InvS st) {S : RState}
-    (hG : Good st r S) {q i : w32} {q' : Fin 3} (hq : q = rid32 q') {c0 c : Copy}
+theorem leaderCommit_ok {st : Fin nR → RState} {r : Fin nR} (hI : InvS st) {S : RState}
+    (hG : Good st r S) {q i : w32} {q' : Fin nR} (hq : q = rid32 q') {c0 c : Copy}
     (hc0 : S.inst q i = some c0) (hne : c0.status ≠ St.EXECUTED) (hcm : c.cmds = c0.cmds)
     (hl : c.leader = c0.leader) (hs : c.slot = c0.slot) {lb0 lb : LB} (hlb0 : c0.lb = some lb0)
     (hp : lb.clientProposals = lb0.clientProposals) (hri : lb.recoveryInst = lb0.recoveryInst) :

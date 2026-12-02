@@ -15,6 +15,8 @@ namespace Perennial.gryff.replica2
 
 open Perennial.gryff.model
 
+variable [GrN]
+
 /-- The leader's copy after merging a reply's attributes (and its base, if newer). -/
 def prC (c : Copy) (m : PreAcceptReplyM) (seq : w32) (deps : Deps) : Copy :=
   if m.base.t.gt c.base.t then { c with seq, deps, base := m.base } else { c with seq, deps }
