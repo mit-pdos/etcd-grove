@@ -29,6 +29,12 @@ import (
 	"google.golang.org/protobuf/types/descriptorpb"
 )
 
+// The legacy codec interfaces of protobuf-go v1.36.12 (internal/impl/legacy_message.go:375-383).
+var (
+	legacyMarshalerType   = reflect.TypeOf((*interface{ Marshal() ([]byte, error) })(nil)).Elem()
+	legacyUnmarshalerType = reflect.TypeOf((*interface{ Unmarshal([]byte) error })(nil)).Elem()
+)
+
 // Dump is the schema of the roots' closure.
 type Dump struct {
 	Messages []Message `json:"messages"`
@@ -70,8 +76,10 @@ type Message struct {
 	LegacyOneofFuncs bool `json:"legacy_oneof_funcs"`
 	// LegacyCodec: the registered Go type is not an APIv2 message (it does not implement
 	// protoreflect.ProtoMessage: protobuf-go wraps it through its legacy path), or has its own
-	// codec methods (Marshal, Unmarshal, XXX_Marshal, XXX_Unmarshal, XXX_Size: APIv1 and gogo
-	// types), which protobuf-go's legacy path calls instead of its coders.
+	// codec methods (`Marshal() ([]byte, error)`, `Unmarshal([]byte) error`, XXX_Marshal,
+	// XXX_Unmarshal, XXX_Size: APIv1 and gogo types), which protobuf-go's legacy path calls instead
+	// of its coders (a method of the name with another signature is not one: protobuf-go reaches
+	// them through its legacyMarshaler/legacyUnmarshaler interfaces only).
 	LegacyCodec bool `json:"legacy_codec"`
 	// GoSizeCache, GoUnknownFields: the struct fields protobuf-go's struct reader
 	// (internal/impl/message.go:158-170, structInfo) takes as the size cache (named "sizeCache" or
@@ -238,7 +246,17 @@ func message(md protoreflect.MessageDescriptor) Message {
 					m.LegacyOneofFuncs = true
 				}
 			}
-			for _, name := range []string{"Marshal", "Unmarshal", "XXX_Marshal", "XXX_Unmarshal", "XXX_Size"} {
+			// protobuf-go's legacy codec methods are the interfaces legacyMarshaler
+			// (`Marshal() ([]byte, error)`) and legacyUnmarshaler (`Unmarshal([]byte) error`),
+			// internal/impl/legacy_message.go:375-383, which it reaches only by type assertions to
+			// them (legacy_message.go:62, 71, 404, 419, 438): a method of that name with another
+			// signature (QuePaxa's `Marshal(io.Writer) error`) is never called by protobuf-go, so it
+			// is not one. (#37 S3, the narrowing for #82; until 2026-12-02 any method of the name.)
+			// The APIv1 table methods (XXX_Marshal, XXX_Unmarshal, XXX_Size) by name, as before.
+			if t.Implements(legacyMarshalerType) || t.Implements(legacyUnmarshalerType) {
+				m.LegacyCodec = true
+			}
+			for _, name := range []string{"XXX_Marshal", "XXX_Unmarshal", "XXX_Size"} {
 				if _, ok := t.MethodByName(name); ok {
 					m.LegacyCodec = true
 				}

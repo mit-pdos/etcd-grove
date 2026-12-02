@@ -34,7 +34,8 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **`c.Recover(api.UpdateCapability)`** (PROPOSED, not proved; see the file header) on the real backend
-`d` (its `be` field, owned: `clusterBeOn`, after `SetBackend`), with **the idle part of the cluster's
+`d` (its `be` field, owned: `clusterBeField`, after `SetBackend`; in the shared case also the apply
+thread's share of the version slot, `rcVerApp`, the rest of `clusterBeOn`: AR-8, 2026-12-02), with **the idle part of the cluster's
 buckets** `r` (`rbOwnIn d.γB membership.clusterBkts r`) whose three buckets are a good image for `c` of the
 members `mem'` (`clusterImageOk c r mem'`), by whether `c` is shared:
 
@@ -71,10 +72,10 @@ abbrev membership.RaftCluster.Recover.specFolded : Prop :=
   membership.clusterImageOk c r mem' →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api ∗
-      clusterBeOn c d.be ∗ backend.isBackend d.γB d.P W Pk d.be ∗
+      clusterBeField c d.be ∗ backend.isBackend d.γB d.P W Pk d.be ∗
       backend.rbOwnIn d.γB membership.clusterBkts r ∗
       (if shared then
-        membership.isRaftCluster c ∗
+        membership.isRaftCluster c ∗ membership.rcVerApp c ∗
         (∃ lgc : Loc, membership.rcLgAddr c ↦□ lgc ∗ zapLoggerOk lgc) ∗
         backend.bkRPool d.γB d.P d.be ∗ threadTok ∗ membership.clusterMem c mem
       else
@@ -90,9 +91,10 @@ abbrev membership.RaftCluster.Recover.specFolded : Prop :=
     (App (Val (c @!! go.GoType.PointerType
       go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster.ty @!! go!"Recover"))
       (Val #(functions go_etcd_io.etcd.server.v3.etcdserver.api.UpdateCapability [])))
-  {{ RET #(); clusterBeOn c d.be ∗ backend.rbOwnIn d.γB membership.clusterBkts r ∗
+  {{ RET #(); clusterBeField c d.be ∗ backend.rbOwnIn d.γB membership.clusterBkts r ∗
       if shared then
-        backend.bkRPool d.γB d.P d.be ∗ threadTok ∗ membership.clusterMem c mem'
+        membership.rcVerApp c ∗ backend.bkRPool d.γB d.P d.be ∗ threadTok ∗
+          membership.clusterMem c mem'
       else
         ⌜c ≠ null⌝ ∗ membership.rcMutexAddr c ↦ (zero_val _root_.Perennial.sync.Mutex) ∗
         backend.rdTok d.γB d.P d.be ∗ backend.bOpen d.γB qo ∗
@@ -114,10 +116,13 @@ theorem membership.RaftCluster.Recover.specFolded_shared
   have h' := h true c d W Pk r mem mem' 1 (W64 0) (W64 0) null ∅ null ∅ null null Himg
   simp only [↓reduceIte] at h'
   iintro %Φ ⟨#Hm, #Ha, #Hrc, HclBe, #Hlg, #HB, Hpool, Htt, HRB, Hmem⟩ HΦ
-  iapply h' $$ [HclBe HRB Hpool Htt Hmem]
-  · iframe HclBe HRB Hpool Htt Hmem; iframe #
-  iintro !> ⟨HclBe, HRB, Hpool, Htt, Hmem⟩
+  iunfold clusterBeOn at HclBe
+  icases HclBe with ⟨HclBe, Hva⟩
+  iapply h' $$ [HclBe HRB Hva Hpool Htt Hmem]
+  · iframe HclBe HRB Hva Hpool Htt Hmem; iframe #
+  iintro !> ⟨HclBe, HRB, Hva, Hpool, Htt, Hmem⟩
   iapply HΦ
+  iunfold clusterBeOn
   iframe
 
 end spec

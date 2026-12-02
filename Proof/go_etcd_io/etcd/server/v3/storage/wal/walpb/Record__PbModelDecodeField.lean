@@ -146,7 +146,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.PbModelDecodeField.wp
         rw [hsk] at Hr
         obtain ⟨rfl, hk⟩ := Hr
         wp_auto
-        wp_apply (wp_AppendTag _ _ _ _ (Nat.lt_trans hnum (by decide)) htyp) $$ [$Hu $Hucap] as %u1 ⟨Hu, Hucap⟩
+        wp_apply (wp_AppendTag _ _ _ _ (Nat.lt_trans hnum (by decide)) htyp) $$ [$Hu $Hucap] as %u1 ⟨Hu, Hucap, -⟩
         try rw [hN]
         try rw [hT]
         ihave %Hwf := ownSlice_wf _ _ _ $$ Hb
@@ -262,7 +262,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.PbModelDecodeField.wp
           rw [hsk] at Hr
           obtain ⟨rfl, hk⟩ := Hr
           wp_auto
-          wp_apply (wp_AppendTag _ _ _ _ (Nat.lt_trans hnum (by decide)) htyp) $$ [$Hu $Hucap] as %u1 ⟨Hu, Hucap⟩
+          wp_apply (wp_AppendTag _ _ _ _ (Nat.lt_trans hnum (by decide)) htyp) $$ [$Hu $Hucap] as %u1 ⟨Hu, Hucap, -⟩
           try rw [hN]
           try rw [hT]
           ihave %Hwf := ownSlice_wf _ _ _ $$ Hb
@@ -356,7 +356,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.PbModelDecodeField.wp
             rw [hsk] at Hr
             obtain ⟨rfl, hk⟩ := Hr
             wp_auto
-            wp_apply (wp_AppendTag _ _ _ _ (Nat.lt_trans hnum (by decide)) htyp) $$ [$Hu $Hucap] as %u1 ⟨Hu, Hucap⟩
+            wp_apply (wp_AppendTag _ _ _ _ (Nat.lt_trans hnum (by decide)) htyp) $$ [$Hu $Hucap] as %u1 ⟨Hu, Hucap, -⟩
             try rw [hN]
             try rw [hT]
             ihave %Hwf := ownSlice_wf _ _ _ $$ Hb
@@ -412,7 +412,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.PbModelDecodeField.wp
           rw [hsk] at Hr
           obtain ⟨rfl, hk⟩ := Hr
           wp_auto
-          wp_apply (wp_AppendTag _ _ _ _ (Nat.lt_trans hnum (by decide)) htyp) $$ [$Hu $Hucap] as %u1 ⟨Hu, Hucap⟩
+          wp_apply (wp_AppendTag _ _ _ _ (Nat.lt_trans hnum (by decide)) htyp) $$ [$Hu $Hucap] as %u1 ⟨Hu, Hucap, -⟩
           try rw [hN]
           try rw [hT]
           ihave %Hwf := ownSlice_wf _ _ _ $$ Hb

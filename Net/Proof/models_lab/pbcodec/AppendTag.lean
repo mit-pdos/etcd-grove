@@ -33,7 +33,7 @@ theorem AppendTag.wp_proof (wp_AppendVarint : AppendVarint.spec (GF := GF) (hG :
   intro b bs num typ h1 h2
   wp_start as ⟨Hb, Hcap⟩
   wp_auto
-  wp_apply wp_AppendVarint $$ [$Hb $Hcap] as %b' ⟨Hb', Hcap'⟩
+  wp_apply wp_AppendVarint $$ [$Hb $Hcap] as %b' ⟨Hb', Hcap', Hk⟩
   (try wp_auto)
   iapply HΦ
   rw [EtcdGrove.Wire.tag, ← tagWord num typ h1 h2]
