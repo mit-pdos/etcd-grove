@@ -1,4 +1,3 @@
--- The copy for the part `GryffStar/` of `Gryff/Proof/gryff/Model/Step.lean` (etc/copy-part.py; rerun it, do not edit).
 /-
 Ported from dsverify-lab examples/gryff/proof/GryffProof/Model/Step.lean (run gryff-bump-1, lab master 915f964; notes/dsv-gryff.md).
 
@@ -26,17 +25,19 @@ replica ids 0, ..., N-1).
 | `commit` | `commitChan` → `handleCommit` | `stepCommit` |
 | `prepareReply` | `prepareReplyChan` → `handlePrepareReply` | `stepPrepareReply` |
 | `preAcceptReply` | `preAcceptReplyChan` → `handlePreAcceptReply` | `stepPreAcceptReply` |
-| `preAcceptOK` | `preAcceptOKChan` → `handlePreAcceptOK` | `stepPreAcceptOK` |
 | `acceptReply` | `acceptReplyChan` → `handleAcceptReply` | `stepAcceptReply` |
+| `validate` | `validateChan` → `handleValidate` | `stepValidate` |
+| `validateOK` | `validateOKChan` → `handleValidateOK` | `stepValidateOK` |
+| `waiting` | `waitingChan` → `handleWaiting` | `stepWaiting` |
 | `executed` | `executedChan` → `handleExecuted` | `handleExecuted` |
 | `executeOverwrite` | `executeOverwriteChan` → `executeOverwrite` | `stepExecuteOverwrite` |
 | `recover` | `instancesToRecover` → `startRecoveryForInstance` | `stepRecover` |
 | `exec` | `executeCommands` → `executeCommand` → `strongconnect` | `stepExec` |
 
 Cases of `Loop` without an event: `slowClockChan`, `BeaconChan`, `DoneAdaptingChan` (beacons
-off: never fire), `commitShortChan`, `tryPreAcceptChan`, `tryPreAcceptReplyChan`,
-`preAcceptOKReplyChan`, `acceptOKReplyChan`, `write1TimeoutChan`, `write2ConcurrentTimeoutChan`
-(never sent to), `OnClientConnect` (statistics only: no state change; not modelled).
+off: never fire), `commitShortChan`, `write1TimeoutChan`, `write2ConcurrentTimeoutChan`
+(never sent to; gryff-star removed the TryPreAccept, PreAcceptOK and broadcast-optimization
+channels), `OnClientConnect` (statistics only: no state change; not modelled).
 -/
 module
 
@@ -74,10 +75,12 @@ noncomputable def stepR (_k : Fin nR) (s : RState) : Ev → StepRes
   | .msg (.commit m) => stepCommit s m
   | .msg (.prepareReply m) => stepPrepareReply s m
   | .msg (.preAcceptReply m) => stepPreAcceptReply s m
-  | .msg (.preAcceptOK m) => stepPreAcceptOK s m
   | .msg (.acceptReply m) => stepAcceptReply s m
   | .msg (.executed m) => handleExecuted s m
   | .msg (.executeOverwrite m) => stepExecuteOverwrite s m
+  | .msg (.validate m) => stepValidate s m
+  | .msg (.validateOK m) => stepValidateOK s m
+  | .msg (.waiting m) => stepWaiting s m
 
 /-- Replica `k`'s step as the `kahn.Net` takes it: every failure (`never`, `disabled`, `dead`) is
 `none`, "not enabled". -/

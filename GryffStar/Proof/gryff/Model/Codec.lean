@@ -1,4 +1,3 @@
--- The copy for the part `GryffStar/` of `Gryff/Proof/gryff/Model/Codec.lean` (etc/copy-part.py; rerun it, do not edit).
 /-
 Ported from dsverify-lab examples/gryff/proof/GryffProof/Model/Codec.lean (run gryff-bump-1, lab master 915f964; notes/dsv-gryff.md).
 
@@ -22,7 +21,9 @@ the model keeps; a dropped Go field is not resolved), in the structure's field o
   `Deps` has no length bound, so a list is self-delimiting; Go's `[5]int32` gives 11 words.
 
 The kind words (1-24) follow `Msg`'s constructors, then `Ev`'s (`notes/stage2-codec.md`: the table
-of kinds, Go resolution functions and words).
+of kinds, Go resolution functions and words). gryff-star (G1.1): 11 (PreAcceptOK) is unused,
+Validate, ValidateOK and Waiting are 25, 26, 27, and PrepareReply carries initDep after its
+fields; the Go side (the prophecy patch) comes with G2.0.
 
 `dec1` is the inverse: a kind word, then the fields, each read back (`setWidth`). This file is the
 codec's definition and its two computational facts, not a protocol proof.
@@ -254,11 +255,6 @@ def decPreAcceptReply : Dec PreAcceptReplyM := do
   let deps ← decDeps; let base ← decVT
   pure ⟨replica, inst, ok, ballot, seq, deps, base⟩
 
-def encPreAcceptOK (m : PreAcceptOKM) : List w64 := [ofI32 m.inst]
-def decPreAcceptOK : Dec PreAcceptOKM := do
-  let inst ← dI32
-  pure ⟨inst⟩
-
 def encAccept (m : EAcceptM) : List w64 :=
   [ofI32 m.leaderId, ofI32 m.replica, ofI32 m.inst, ofI32 m.ballot, ofI32 m.seq] ++
     encDeps m.deps ++ encCmds m.cmds ++ encVT m.base
@@ -289,12 +285,42 @@ def decPrepare : Dec PrepareM := do
 
 def encPrepareReply (m : PrepareReplyM) : List w64 :=
   [ofI32 m.acceptorId, ofI32 m.replica, ofI32 m.inst, ofU8 m.ok, ofI32 m.ballot, ofI32 m.vbal,
-    ofI8 m.status] ++ encCmds m.cmds ++ [ofI32 m.seq] ++ encDeps m.deps ++ encVT m.base
+    ofI8 m.status] ++ encCmds m.cmds ++ [ofI32 m.seq] ++ encDeps m.deps ++ encVT m.base ++
+    [ofI32 m.initSeq] ++ encDeps m.initDeps ++ encVT m.initBase
 def decPrepareReply : Dec PrepareReplyM := do
   let acceptorId ← dI32; let replica ← dI32; let inst ← dI32; let ok ← dW8; let ballot ← dI32
   let vbal ← dI32; let status ← dW8; let cmds ← decCmds; let seq ← dI32; let deps ← decDeps
-  let base ← decVT
-  pure ⟨acceptorId, replica, inst, ok, ballot, vbal, status, cmds, seq, deps, base⟩
+  let base ← decVT; let initSeq ← dI32; let initDeps ← decDeps; let initBase ← decVT
+  pure ⟨acceptorId, replica, inst, ok, ballot, vbal, status, cmds, seq, deps, base, initSeq,
+    initDeps, initBase⟩
+
+def encI32s (l : List w32) : List w64 := encList (fun x => [ofI32 x]) l
+def decI32s : Dec (List w32) := decList dI32
+
+@[simp] theorem decI32s_run (l : List w32) (r : List w64) :
+    decI32s.run (encI32s l ++ r) = some (l, r) :=
+  decList_enc (fun x => [ofI32 x]) dI32 (fun a r => by simp) l r
+
+def encValidate (m : ValidateM) : List w64 :=
+  [ofI32 m.leaderId, ofI32 m.replica, ofI32 m.inst, ofI32 m.ballot] ++ encCmds m.cmds ++
+    [ofI32 m.seq] ++ encDeps m.deps ++ encVT m.base
+def decValidate : Dec ValidateM := do
+  let leaderId ← dI32; let replica ← dI32; let inst ← dI32; let ballot ← dI32
+  let cmds ← decCmds; let seq ← dI32; let deps ← decDeps; let base ← decVT
+  pure ⟨leaderId, replica, inst, ballot, cmds, seq, deps, base⟩
+
+def encValidateOK (m : ValidateOKM) : List w64 :=
+  [ofI32 m.acceptorId, ofI32 m.replica, ofI32 m.inst, ofI32 m.ballot] ++ encI32s m.iReplica ++
+    encI32s m.iInstance ++ encI32s m.iStatus
+def decValidateOK : Dec ValidateOKM := do
+  let acceptorId ← dI32; let replica ← dI32; let inst ← dI32; let ballot ← dI32
+  let iReplica ← decI32s; let iInstance ← decI32s; let iStatus ← decI32s
+  pure ⟨acceptorId, replica, inst, ballot, iReplica, iInstance, iStatus⟩
+
+def encWaiting (m : WaitingM) : List w64 := [ofI32 m.replica, ofI32 m.inst, ofI32 m.k]
+def decWaiting : Dec WaitingM := do
+  let replica ← dI32; let inst ← dI32; let k ← dI32
+  pure ⟨replica, inst, k⟩
 
 def encExecuted (m : ExecutedM) : List w64 := [ofI32 m.replica, ofI32 m.inst]
 def decExecuted : Dec ExecutedM := do
@@ -321,7 +347,6 @@ def encEv : Ev → List w64
   | .msg (.write2Reply m) => 8 :: encWrite2Reply m
   | .msg (.preAccept m) => 9 :: encPreAccept m
   | .msg (.preAcceptReply m) => 10 :: encPreAcceptReply m
-  | .msg (.preAcceptOK m) => 11 :: encPreAcceptOK m
   | .msg (.accept m) => 12 :: encAccept m
   | .msg (.acceptReply m) => 13 :: encAcceptReply m
   | .msg (.commit m) => 14 :: encCommit m
@@ -329,6 +354,9 @@ def encEv : Ev → List w64
   | .msg (.prepareReply m) => 16 :: encPrepareReply m
   | .msg (.executed m) => 17 :: encExecuted m
   | .msg (.executeOverwrite m) => 18 :: encExecuteOverwrite m
+  | .msg (.validate m) => 25 :: encValidate m
+  | .msg (.validateOK m) => 26 :: encValidateOK m
+  | .msg (.waiting m) => 27 :: encWaiting m
   | .read rid cid k d => [19, ofI32 rid, ofI32 cid, k] ++ encDep d
   | .write rid cid k v d => [20, ofI32 rid, ofI32 cid, k, v] ++ encDep d
   | .rmw rid cid k d oldV newV => [21, ofI32 rid, ofI32 cid, k] ++ encDep d ++ [oldV, newV]
@@ -349,7 +377,6 @@ def decBody (k : w64) : Dec Ev :=
   | 8 => do let m ← decWrite2Reply; pure (.msg (.write2Reply m))
   | 9 => do let m ← decPreAccept; pure (.msg (.preAccept m))
   | 10 => do let m ← decPreAcceptReply; pure (.msg (.preAcceptReply m))
-  | 11 => do let m ← decPreAcceptOK; pure (.msg (.preAcceptOK m))
   | 12 => do let m ← decAccept; pure (.msg (.accept m))
   | 13 => do let m ← decAcceptReply; pure (.msg (.acceptReply m))
   | 14 => do let m ← decCommit; pure (.msg (.commit m))
@@ -370,6 +397,9 @@ def decBody (k : w64) : Dec Ev :=
   | 22 => pure .forceWrite
   | 23 => do let q ← dI32; let i ← dI32; pure (.recover q i)
   | 24 => do let q ← dI32; let i ← dI32; pure (.exec q i)
+  | 25 => do let m ← decValidate; pure (.msg (.validate m))
+  | 26 => do let m ← decValidateOK; pure (.msg (.validateOK m))
+  | 27 => do let m ← decWaiting; pure (.msg (.waiting m))
   | _ => fail
 
 /-- One event: its kind word, then its body. -/
@@ -387,10 +417,11 @@ theorem decEv_enc (e : Ev) (rest : List w64) : decEv (encEv e ++ rest) = some (e
       simp [decEv, encEv, decBody, decRead1, encRead1, decRead2, encRead2, decRead1Reply,
         encRead1Reply, decRead2Reply, encRead2Reply, decWrite1, encWrite1, decWrite2, encWrite2,
         decWrite1Reply, encWrite1Reply, decWrite2Reply, encWrite2Reply, decPreAccept,
-        encPreAccept, decPreAcceptReply, encPreAcceptReply, decPreAcceptOK, encPreAcceptOK,
+        encPreAccept, decPreAcceptReply, encPreAcceptReply,
         decAccept, encAccept, decAcceptReply, encAcceptReply, decCommit, encCommit, decPrepare,
         encPrepare, decPrepareReply, encPrepareReply, decExecuted, encExecuted,
-        decExecuteOverwrite, encExecuteOverwrite]
+        decExecuteOverwrite, encExecuteOverwrite, decValidate, encValidate, decValidateOK,
+        encValidateOK, decWaiting, encWaiting]
   | _ => simp [decEv, encEv, decBody]
 
 /-- A decoder that never lengthens its input. -/
@@ -463,7 +494,6 @@ theorem mono_decWrite1Reply : Mono decWrite1Reply := by unfold decWrite1Reply; m
 theorem mono_decWrite2Reply : Mono decWrite2Reply := by unfold decWrite2Reply; mono_tac
 theorem mono_decPreAccept : Mono decPreAccept := by unfold decPreAccept; mono_tac
 theorem mono_decPreAcceptReply : Mono decPreAcceptReply := by unfold decPreAcceptReply; mono_tac
-theorem mono_decPreAcceptOK : Mono decPreAcceptOK := by unfold decPreAcceptOK; mono_tac
 theorem mono_decAccept : Mono decAccept := by unfold decAccept; mono_tac
 theorem mono_decAcceptReply : Mono decAcceptReply := by unfold decAcceptReply; mono_tac
 theorem mono_decCommit : Mono decCommit := by unfold decCommit; mono_tac
@@ -471,6 +501,11 @@ theorem mono_decPrepare : Mono decPrepare := by unfold decPrepare; mono_tac
 theorem mono_decPrepareReply : Mono decPrepareReply := by unfold decPrepareReply; mono_tac
 theorem mono_decExecuted : Mono decExecuted := by unfold decExecuted; mono_tac
 theorem mono_decExecuteOverwrite : Mono decExecuteOverwrite := by unfold decExecuteOverwrite; mono_tac
+theorem mono_decI32s : Mono decI32s := mono_decList mono_dI32
+theorem mono_decValidate : Mono decValidate := by unfold decValidate; mono_tac
+theorem mono_decValidateOK : Mono decValidateOK := by
+  unfold decValidateOK; repeat (first | with_reducible apply mono_pure | with_reducible apply mono_dI32 | apply mono_decI32s | with_reducible apply mono_bind | intro _)
+theorem mono_decWaiting : Mono decWaiting := by unfold decWaiting; mono_tac
 
 theorem mono_decBody (k : w64) : Mono (decBody k) := by
   unfold decBody
@@ -486,7 +521,6 @@ theorem mono_decBody (k : w64) : Mono (decBody k) := by
     | exact mono_bind mono_decWrite2Reply fun _ => mono_pure _
     | exact mono_bind mono_decPreAccept fun _ => mono_pure _
     | exact mono_bind mono_decPreAcceptReply fun _ => mono_pure _
-    | exact mono_bind mono_decPreAcceptOK fun _ => mono_pure _
     | exact mono_bind mono_decAccept fun _ => mono_pure _
     | exact mono_bind mono_decAcceptReply fun _ => mono_pure _
     | exact mono_bind mono_decCommit fun _ => mono_pure _
@@ -494,6 +528,9 @@ theorem mono_decBody (k : w64) : Mono (decBody k) := by
     | exact mono_bind mono_decPrepareReply fun _ => mono_pure _
     | exact mono_bind mono_decExecuted fun _ => mono_pure _
     | exact mono_bind mono_decExecuteOverwrite fun _ => mono_pure _
+    | exact mono_bind mono_decValidate fun _ => mono_pure _
+    | exact mono_bind mono_decValidateOK fun _ => mono_pure _
+    | exact mono_bind mono_decWaiting fun _ => mono_pure _
     | mono_tac
 
 theorem decEv_shorter (l : List w64) (e : Ev) (rest : List w64) (h : decEv l = some (e, rest)) :

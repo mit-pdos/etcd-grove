@@ -1,4 +1,3 @@
--- The copy for the part `GryffStar/` of `Gryff/Proof/gryff/Model/StepExec.lean` (etc/copy-part.py; rerun it, do not edit).
 /-
 Ported from dsverify-lab examples/gryff/proof/GryffProof/Model/StepExec.lean (run gryff-bump-1, lab master 915f964; notes/dsv-gryff.md).
 
@@ -103,7 +102,7 @@ noncomputable def stepExec (s : RState) (q i : w32) : StepRes := do
   s := s.setInst q i { c with status := St.EXECUTED }
   return (s, outs)
 
-/-- `handleExecuted(ex)` → `incrementNumReplicasExecuted(inst)`: once a majority (`N/2 + 1 = 2`)
+/-- `handleExecuted(ex)` → `incrementNumReplicasExecuted(inst)`: once a majority (`N/2 + 1`)
 executed the instance, the leader answers its first client proposal (`completeRMWWriter` on the
 proposal's writer, the client's connection when it proposed; the reply's value is the proposal's
 `OldValue`, G43 / H-AN-1: the leader's own copy's commands are not read). -/
@@ -111,11 +110,14 @@ def handleExecuted (s : RState) (m : ExecutedM) : StepRes := do
   if !inBox m.replica m.inst then dead -- dead: Executed names an instance of the instance space
   let some c := s.inst m.replica m.inst | return (s, [])
   let some lb := c.lb | return (s, [])
+  -- gryff-star: no client of this replica waits on the instance (a recovery's bookkeeping, or
+  -- proposals resubmitted after a no-op)
+  if lb.clientProposals.isEmpty then return (s, [])
   let lb := { lb with numReplicasExecuted := lb.numReplicasExecuted + 1 }
-  if !lb.repliedClient && sge lb.numReplicasExecuted 2 then
+  if !lb.repliedClient && sge lb.numReplicasExecuted (BitVec.ofNat 32 (nR / 2 + 1)) then
     let lb := { lb with repliedClient := true }
     let some p := lb.clientProposals.head?
-      | dead -- dead (G43): the bookkeeping of an executed instance at its leader has proposals
+      | dead -- dead: `clientProposals` is not empty (checked above)
     return (s.setInst m.replica m.inst { c with lb := some lb },
       [.ext (.rmwReply p.client p.cmdId 1)])
   return (s.setInst m.replica m.inst { c with lb := some lb }, [])

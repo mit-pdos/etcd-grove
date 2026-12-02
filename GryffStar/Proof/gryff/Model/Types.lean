@@ -1,6 +1,9 @@
--- The copy for the part `GryffStar/` of `Gryff/Proof/gryff/Model/Types.lean` (etc/copy-part.py; rerun it, do not edit).
 /-
 Ported from dsverify-lab examples/gryff/proof/GryffProof/Model/Types.lean (run gryff-bump-1, lab master 915f964; notes/dsv-gryff.md).
+gryff-star (notes/epaxos-optimized-quorum-plan.md §13-14, G1.1): `Copy` gains EPaxos*'s initial
+payload and attributes (`initCmds`, `initSeq`, `initDeps`, `initBase`) and `waitingK`;
+`LeaderBookkeeping` (`LB`) is rewritten; `RecoveryInstance` is gone; `RState` gains
+`waitingRecoveries`; `PrepareReplyM` moved here (the bookkeeping keeps the replies).
 
 The pure model of one Gryff replica (stage 2, unit M): its data types and its state `RState`.
 
@@ -139,8 +142,8 @@ def Deps.at (d : Deps) (q : Nat) : w32 := d.getD q 0
 /-- `deps[q] = x`. -/
 def Deps.setAt (d : Deps) (q : Nat) (x : w32) : Deps := d.set q x
 
-/-- `var nildeps [DS]int32`. -/
-def nildeps : Deps := [0, 0, 0, 0, 0]
+/-- `nilDeps()` (gryff-star): `-1` in every row of the deployment (`q < N`), `0` beyond. -/
+def nilDeps [GrN] : Deps := List.replicate nR (-1) ++ List.replicate (5 - nR) 0
 
 /-- A client proposal (`genericsmr.Propose`): `CommandId` (the RMW's request id), the command,
 and the client id whose writer `Reply` is (`HandleRMW`: `e.R.GetClientWriter(rmw.ClientId)`).
@@ -151,45 +154,73 @@ structure Proposal where
   cmd : Cmd
 deriving DecidableEq, Repr, Inhabited
 
-/-- `RecoveryInstance` (all fields). -/
-structure RecoveryInstance where
-  cmds : List Cmd
+/-- `gryffproto.PrepareReply` (EPaxos*'s RecoverOK, Fig. 5 l. 49): all fields. Here rather than in
+`Msg.lean` because the recovery's bookkeeping keeps the replies it received (`LB.prepareReplies`);
+the coordinator's own reply (`recoverOK(inst, ...)`) is a snapshot of its copy (its fields are
+values; its `Command` slice is never mutated in place). -/
+structure PrepareReplyM where
+  acceptorId : w32
+  replica : w32
+  inst : w32
+  ok : w8
+  ballot : w32
+  vbal : w32
   status : w8
+  cmds : List Cmd
   seq : w32
   deps : Deps
   base : ValTag
-  /-- `preAcceptCount int` -/
-  preAcceptCount : w64
-  leaderResponded : Bool
-  vbal : w32
+  initSeq : w32
+  initDeps : Deps
+  initBase : ValTag
 deriving DecidableEq, Repr, Inhabited
 
-/-- `LeaderBookkeeping`. Dropped: `tryingToPreAccept`, `possibleQuorum`, `tpaOKs` (read only by
-TryPreAccept code, unreachable: see `stepPrepareReply`), the times (`committedTime`, `executedTime`,
-`blockStartTime`, `depReadTime`: statistics/logging). `clientProposals` is `[]` for Go's `nil`
-(a non-nil empty slice never occurs: `handlePropose`'s batch has at least one proposal);
-`committedDeps` is `[]` for `nil` (read only for N > 3). -/
+/-- `LeaderBookkeeping` (gryff-star: rewritten for EPaxos*'s commit path and recovery). Dropped: the
+times (`committedTime`, `executedTime`, `blockStartTime`: statistics). `clientProposals` is `[]` for
+Go's `nil` (a non-nil one is a batch of at least one proposal, `handlePropose`; `committedHere`
+sets it to `nil`); `cmds` is `[]` for `nil` (`newLeaderBookkeeping` leaves it `nil`; it is read only
+after the leader set it: `startPhase1`, `acceptAsLeader`, `recoverFromQuorum`, `endWait`);
+`validateOKs` is `[]` for `nil` (`make([]bool, N)` once validating). `inv` is Go's three parallel
+slices `invReplica`, `invInstance`, `invStatus` as one list of triples (`addInvalidating`, the only
+writer besides their reset to `nil`, appends to the three together). -/
 structure LB where
   clientProposals : List Proposal
-  maxRecvBallot : w32
-  prepareOKs : w64
+  /-- the ballot at which this replica leads the instance (0 for its own proposal) -/
+  ballot : w32
+  /-- PREACCEPTED, ACCEPTED, COMMITTED, or NONE (a recovery before its Accept or Commit) -/
+  status : w8
   allEqual : Bool
   preAcceptOKs : w64
+  preAcceptsSent : w64
   acceptOKs : w64
-  nacks : w64
-  originalDeps : Deps
-  committedDeps : List w32
-  recoveryInst : Option RecoveryInstance
+  /-- the value the leader accepts or commits (the union of the votes; a recovery's candidate) -/
+  cmds : List Cmd
+  seq : w32
+  deps : Deps
+  base : ValTag
   preparing : Bool
+  validating : Bool
+  waiting : Bool
+  /-- the RecoverOKs received, oldest first (the recovery quorum Q is the first `qSize`) -/
+  prepareReplies : List PrepareReplyM
+  qSize : w64
+  rmax : w64
+  validateOKs : List Bool
+  nValidateOKs : w64
+  /-- the set I: (replica, instance, reported status) -/
+  inv : List (w32 × w32 × w32)
   numReplicasExecuted : w32
   repliedClient : Bool
 deriving DecidableEq, Repr, Inhabited
 
 /-- `Instance` (a replica's copy of an instance). Dropped: `Index`, `Lowlink` (the executor's
 search state, abstracted by the execution event's guard), `bfilter` (always nil, never read).
-`cmds` is `[]` for Go's `nil`: only copies of status NONE have `nil` commands (wire-decoded
-command lists are never nil: `make([]state.Command, alen)`), and the executor's waits on `nil`
-commands concern only uncommitted copies, which its guard excludes. -/
+`cmds` is `[]` for Go's `nil`: only copies of status NONE that were never validated have `nil`
+commands (`newInstanceDefault`; a copy pre-accepted, accepted, committed or validated got its
+commands from a message, whose decoded command list is never nil, `make([]state.Command, alen)`,
+or from the leader's own non-nil list), and the code distinguishes `nil` from empty
+(`isNop`) only on committed copies. `initCmds` is `none` for `nil` (EPaxos*'s bottom: never
+pre-accepted or validated here). -/
 structure Copy where
   cmds : List Cmd
   ballot : w32
@@ -201,6 +232,14 @@ structure Copy where
   slot : w32
   leader : w32
   vbal : w32
+  /-- EPaxos*'s initCmd and initDep: the payload and attributes of the instance's PreAccept or of
+  the last Validate received -/
+  initCmds : Option (List Cmd)
+  initSeq : w32
+  initDeps : Deps
+  initBase : ValTag
+  /-- the largest k of a Waiting(id, k) received for the instance (Fig. 5 l. 74) -/
+  waitingK : w32
 deriving DecidableEq, Repr, Inhabited
 
 /-! ## Ballots (`makeUniqueBallot`, ...: Go's `>>` on `int32` is arithmetic) -/
@@ -336,6 +375,9 @@ structure RState where
   /-- The (client id, request id) of the client requests handled (ghost: a client request whose
   key was already used here is not enabled; the kit's clients never repeat a key). -/
   used : List (w32 × w32)
+  /-- `e.waitingRecoveries` (gryff-star): the recoveries this replica leads that wait at Fig. 5
+  l. 69, as (replica, instance), in order. -/
+  waitingRecoveries : List (w32 × w32)
 deriving Inhabited
 
 /-! ## Accessors -/
@@ -388,5 +430,6 @@ def RState.init [GrN] (k : Nat) : RState where
   proposeQ := []
   nReqs := 0
   used := []
+  waitingRecoveries := []
 
 end Perennial.gryff.model

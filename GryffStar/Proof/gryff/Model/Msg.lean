@@ -1,4 +1,3 @@
--- The copy for the part `GryffStar/` of `Gryff/Proof/gryff/Model/Msg.lean` (etc/copy-part.py; rerun it, do not edit).
 /-
 Ported from dsverify-lab examples/gryff/proof/GryffProof/Model/Msg.lean (run gryff-bump-1, lab master 915f964; notes/dsv-gryff.md).
 
@@ -6,10 +5,11 @@ The model's messages (`Msg`), events (`Ev`) and external outputs (`Ext`).
 
 `Msg` has one constructor per message kind ever sent in this configuration, each holding the
 projection of the Go struct: the fields some reachable branch of its handler reads (a dropped
-field is named in the structure's doc comment, with why). Kinds never sent: TryPreAccept(Reply)
-(TryPreAccept is unreachable, see `stepPrepareReply`), CommitShort (Exec = true), PreAcceptOKReply,
-AcceptOKReply (broadcast optimization off), beacons (off), Write1 timeouts (every Write1 is
-forced), Write2 concurrent timeouts (only commented-out code starts them).
+field is named in the structure's doc comment, with why). Kinds never sent: CommitShort (Exec =
+true), beacons (off), Write1 timeouts (every Write1 is forced), Write2 concurrent timeouts (only
+commented-out code starts them). gryff-star: TryPreAccept(Reply), PreAcceptOK, PreAcceptOKReply and
+AcceptOKReply are gone from the code; Validate, ValidateOK and Waiting are new (`starproto.go`),
+and `PrepareReplyM` (with EPaxos*'s initDep) is in `Types.lean`.
 
 Self-messages (sent to the replica's own channels) are messages to self (`kahn.Out.send self`):
 the coordinator's Write1/Write2 to itself, the participant's replies to its own coordinator, the
@@ -120,11 +120,6 @@ structure PreAcceptReplyM where
   base : ValTag
 deriving DecidableEq, Repr
 
-/-- `epaxosproto.PreAcceptOK`: all fields. -/
-structure PreAcceptOKM where
-  inst : w32
-deriving DecidableEq, Repr
-
 /-- `gryffproto.EAccept`. Dropped: `Count` (read only when `DO_CHECKPOINTING`). -/
 structure EAcceptM where
   leaderId : w32
@@ -163,19 +158,36 @@ structure PrepareM where
   ballot : w32
 deriving DecidableEq, Repr
 
-/-- `gryffproto.PrepareReply`: all fields. -/
-structure PrepareReplyM where
-  acceptorId : w32
+/-- `gryffproto.Validate` (EPaxos*'s Validate(b, id, c, D), Fig. 5 l. 60): all fields. -/
+structure ValidateM where
+  leaderId : w32
   replica : w32
   inst : w32
-  ok : w8
   ballot : w32
-  vbal : w32
-  status : w8
   cmds : List Cmd
   seq : w32
   deps : Deps
   base : ValTag
+deriving DecidableEq, Repr
+
+/-- `gryffproto.ValidateOK` (ValidateOK(b, id, I), Fig. 5 l. 87): all fields; entry k of I is
+instance `iReplica[k].iInstance[k]` with status `iStatus[k]` (the handler reads the three up to the
+shortest). -/
+structure ValidateOKM where
+  acceptorId : w32
+  replica : w32
+  inst : w32
+  ballot : w32
+  iReplica : List w32
+  iInstance : List w32
+  iStatus : List w32
+deriving DecidableEq, Repr
+
+/-- `gryffproto.Waiting` (Waiting(id, k), Fig. 5 l. 68): all fields. -/
+structure WaitingM where
+  replica : w32
+  inst : w32
+  k : w32
 deriving DecidableEq, Repr
 
 /-- `gryffproto.Executed`: all fields. -/
@@ -205,7 +217,6 @@ inductive Msg where
   | write2Reply (m : Write2ReplyM)
   | preAccept (m : PreAcceptM)
   | preAcceptReply (m : PreAcceptReplyM)
-  | preAcceptOK (m : PreAcceptOKM)
   | accept (m : EAcceptM)
   | acceptReply (m : AcceptReplyM)
   | commit (m : ECommitM)
@@ -213,6 +224,9 @@ inductive Msg where
   | prepareReply (m : PrepareReplyM)
   | executed (m : ExecutedM)
   | executeOverwrite (m : ExecuteOverwriteM)
+  | validate (m : ValidateM)
+  | validateOK (m : ValidateOKM)
+  | waiting (m : WaitingM)
 deriving DecidableEq, Repr
 
 /-- An external output: a reply to a client (by Gryff client id; the replica writes it to the

@@ -1,4 +1,3 @@
--- The copy for the part `GryffStar/` of `Gryff/Proof/gryff/Model/StepBase.lean` (etc/copy-part.py; rerun it, do not edit).
 /-
 Ported from dsverify-lab examples/gryff/proof/GryffProof/Model/StepBase.lean (run gryff-bump-1, lab master 915f964; notes/dsv-gryff.md).
 
@@ -105,22 +104,39 @@ def RState.overwrite (s : RState) (v : w64) (t : Tag) : RState :=
 
 /-! ## EPaxos helpers -/
 
-/-- `startPhase1`'s `var deps [DS]int32` with `deps[q] = -1` for `q < N`. -/
-def initDeps : Deps := List.replicate nR (-1) ++ List.replicate (5 - nR) 0
+theorem nilDeps_length : (nilDeps).length = 5 := by
+  have := nR_le_three; simp [nilDeps]; omega
 
-theorem initDeps_length : (initDeps).length = 5 := by
-  have := nR_le_three; simp [initDeps]; omega
-
-theorem initDeps_at {k : Nat} (hk : k < nR) : sint.Z (initDeps.at k) = -1 := by
-  unfold initDeps Deps.at
+theorem nilDeps_at {k : Nat} (hk : k < nR) : sint.Z (nilDeps.at k) = -1 := by
+  unfold nilDeps Deps.at
   rw [List.getD_eq_getElem?_getD, List.getElem?_append_left (by simp; exact hk),
     List.getElem?_replicate]
   simp [hk]; rfl
 
-/-- `e.R.N / 2` (Go `int`). -/
+/-- `e.R.N / 2` (Go `int`; 1 for N = 2, 3), the Gryff register's majority less one. -/
 def NHALF : w64 := 1
-/-- `fastPathQuorum()`: `2 * F`, `F = N / 2` (not thrifty). -/
-def FPQ : w64 := 2
+
+/-- A Go `int` from a small natural number (a quorum size). -/
+def iw (k : Nat) : w64 := BitVec.ofNat 64 k
+
+/-- `configureQuorums`'s loop: e lowered while Gryff's base condition
+`(n - f - e + 1) + (n/2 + 1) > n` fails. -/
+def lowerE (n f : Nat) : Nat → Nat
+  | 0 => 0
+  | fe + 1 => if (n - f - (fe + 1) + 1) + (n / 2 + 1) ≤ n then lowerE n f fe else fe + 1
+
+/-- `e.quorumF` (`configureQuorums`): f = (n - 1) / 2. -/
+def quorumF : Nat := (nR - 1) / 2
+
+/-- `e.fastE` (`configureQuorums`): EPaxos*'s optimum `min(f, (n - f + 1) / 2)`, lowered by
+`lowerE`. -/
+def fastE : Nat := lowerE nR quorumF (min ((nR - quorumF + 1) / 2) quorumF)
+
+/-- `fastPathQuorum()`: n - e. -/
+def fastPathQuorum : Nat := nR - fastE
+
+/-- `slowQuorum()`: n - f. -/
+def slowQuorum : Nat := nR - quorumF
 
 /-- The loop of `updateCommitted(q)` from `CommittedUpTo[q] = k`: the last `k'` such that
 `k+1 .. k'` are committed or executed. Fuel: the loop ends at the first slot not committed, at most
@@ -222,9 +238,13 @@ def bcastCommit (s : RState) (replica islot : w32) (cmds : List Cmd) (seq : w32)
     (base : ValTag) : Option (List Out) :=
   bcast s (.commit { replica, inst := islot, cmds, seq, deps, base })
 
-/-- `bcastPrepare(replica, instance, ballot)`: its loop visits `(Id + 1) % N`, ..., `(Id + N - 1) % N`, the
-same peers in the same order as `PreferredPeerOrder`. -/
+/-- A send to every peer in id order (`for q := 0; q < N; q++`, skipping `r.Id`; every peer
+alive): `bcastPrepare`'s and the Waiting broadcast's loop. -/
+def bcastIds (s : RState) (m : Msg) : Option (List Out) :=
+  (replicaIds.filter (fun q => q != s.id)).mapM (fun q => sendPeer s q m)
+
+/-- `bcastPrepare(replica, instance, ballot)` (gryff-star: to every peer, in id order). -/
 def bcastPrepare (s : RState) (replica islot ballot : w32) : Option (List Out) :=
-  bcast s (.prepare { leaderId := s.id, replica, inst := islot, ballot })
+  bcastIds s (.prepare { leaderId := s.id, replica, inst := islot, ballot })
 
 end Perennial.gryff.model
