@@ -272,7 +272,7 @@ supports, are recorded here and proceed).**
    cfg.DataDir' a` in place of `srvFilesCH cfg.DataDir' id σ Hs D`, and its post is `bootOkR … b (Kw := fun a' =>
    ⌜a' = a⌝ ∗ srvCrashRows cfg.DataDir' a)`: the opened WAL's area is `a`, and the rows come back there. Go: `wal.Open`
    on the area's directory returns a WAL over the area's own files (CS-15), and `bootstrap`'s first case (no
-   `.snap.db` recovery; no record written, F2) touches nothing the rows describe. The second case is unchanged.
+   `.snap.db` recovery; no record written, F2) touches nothing the rows describe. The second case: tie 7b below.
    Internal (defaulted, so every other use reads as before): `wal.restartOk … Kw` (`Kw h.toWalA` inside its `∃ h`;
    `wal.restartOk_monoK`), `bootOkR … Kw` (`bootOkR_monoK`); `srvDiskImageAt … ct P` (the files row `∃ Hs a,
    srvFilesCHA … a ∗ P a ∗ walDanglingValid …`, `P` default `emp`); `bootstrapAtR … P Kw` (case 1: `∀ a`, pre
@@ -281,6 +281,18 @@ supports, are recorded here and proceed).**
    returns the image at `P := srvCrashRows dd`; `bootstrapAtR_of_crash` at `P := srvCrashRows`, `Kw a := ⌜· = a⌝ ∗
    srvCrashRows … a`. `NewServer.wp_proofRAt` drops `Kw aw` for now; `wp_proofRAt_keeps` takes it (next). No axiom,
    sorry, opaque or Link hypothesis added; the TCB counts are unchanged (370/0/89).
+   **Tie 7b, the same for the `.snap.db` case** (CS-22, 2026-12-02, decided by etcd-grove-03 as a standing rule
+   once the Go code shows case 2 opens the WAL on the same area). **Trusted text:** `bootstrapCrashContract`'s second
+   case quantifies `a`, takes `srvFilesCHA cfg.DataDir' id σ Hs D a ∗ srvCrashRows cfg.DataDir' a ∗ backend.fileAt
+   (snapDBPath …) j Ds` in place of `srvFilesCH … ∗ backend.fileAt …`, and its post is `bootOkR … b (Kw := fun a' =>
+   ⌜a' = a⌝ ∗ srvCrashRows cfg.DataDir' a)`. Go (`server/etcdserver/bootstrap.go`): with a WAL directory
+   (`haveWAL`), `bootstrap` always calls `bootstrapWALFromSnapshot` (lines 84-89) after `bootstrapBackend`, and its
+   `openWALFromSnapshot` calls `wal.Open(cfg.WALDir(), …)`, on the same area as case 1; the `.snap.db` recovery
+   (`recoverSnapshot` → `RecoverSnapshotBackend`) only renames the snapshot's backend file over `member/snap/db`, which
+   is no WAL file and no entry of the spine's directories (`osSpineDur`'s claims are the names `member` in `dd` and
+   `snap` in `member`), and writes no record (F2). Internal: `bootstrapAtR`'s case 2 the same at `P`/`Kw`
+   (`_of_restart` converts to `srvFilesCH` and drops `P a = emp`); `wp_proofRAt` passes `Pw aw` to case 2 and drops
+   `Kw aw` there too. Counts unchanged (370/0/89).
 
 ## 4. Recommendation
 

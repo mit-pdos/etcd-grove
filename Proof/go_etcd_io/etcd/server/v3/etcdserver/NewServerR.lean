@@ -457,7 +457,7 @@ theorem NewServer.wp_proofRG
       · rw [HρRaft]; iexact HA'
       rw [HρRaft] at HpurlJ
       have Hjc : uint.nat j ≤ σ.commit := by rw [Hj.1]; exact Hwrf.2.2.1
-      ihave Hc2 := Hboot2 $$ %Hs %j %A' %Ds [] [] []
+      ihave Hc2 := Hboot2 $$ %Hs %j %A' %Ds %aw [] [] []
       · ipureintro
         exact ⟨Hj.2, Hj.1, Himg.1, Hwrf, by omega, Hbco, Hfnc, Hdwd, Hdisk.1, Hbwb, HpurlJ, HcvlJ,
           Hterm j Hjc⟩
@@ -465,16 +465,17 @@ theorem NewServer.wp_proofRG
         iframe HmviS
         ipureintro; exact ⟨Himr.2, HimgJ, HstJ⟩
       · iexact HpairS
-      -- (CS-21, tie 7) the second case takes the files at some area (`srvFilesCH`); the row `Pw aw` is dropped
-      ihave Hfiles := (srvFilesCH_A cfg.DataDir' id σ Hs D₀).2 $$ [Hfiles]
-      · iexists aw; iexact Hfiles
-      iapply Hc2 $$ [Hz Hf Hv Hcr Hrauth Hfiles Hfa]
+      -- (CS-22, tie 7b) the second case at the area `aw` with its row `Pw aw`, as the first
+      iapply Hc2 $$ [Hz Hf Hv Hcr Hrauth Hfiles HPw Hfa]
       · iframe
       inext
       iintro %b %err Hb
       iapply HΦ
       icases Hb with (%Herr | ⟨%Herr, Hb⟩)
       · ileft; ipureintro; exact Herr
+      -- (CS-22) the relay `Kw aw` dropped here, as in the first case
+      ihave Hb := bootOkR_monoK _ _ _ _ _ _ _ _ _ _ _ _ _ (Kw aw) (fun _ => iprop(emp))
+        (fun _ => by iintro -; iempintro) $$ Hb
       iright
       isplitr
       · ipureintro; exact Herr

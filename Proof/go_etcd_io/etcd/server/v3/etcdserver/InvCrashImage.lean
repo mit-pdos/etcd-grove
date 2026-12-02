@@ -165,7 +165,14 @@ area `a` (`srvFilesCHA`) with what a crash leaves there (`srvCrashRows`: the nex
 area's root geometry, the data directory's durable spine), and relays them to `bootOkR`'s `wal.restartOk`
 at the opened WAL's area, which is `a` (`Kw`). Go: `wal.Open` on the area's directory returns a WAL over the
 area's own files, and `bootstrap` (its first case: no `.snap.db` recovery, no record written, F2) touches
-nothing the rows describe. -/
+nothing the rows describe
+(CS-22, packet §3 tie 7b, decided by etcd-grove-03 2026-12-02) The second case the same: the files at a named
+area `a` with `srvCrashRows` there, relayed by `Kw` as in the first. Go: `bootstrap` opens the WAL in every case
+with a WAL directory (`haveWAL`, `bootstrap.go:84-89`: `bootstrapWALFromSnapshot`, whose `openWALFromSnapshot` calls
+`wal.Open(cfg.WALDir(), …)` on the same area), after `recoverSnapshot`, whose `.snap.db` recovery
+(`RecoverSnapshotBackend`) touches only the backend's files in `member/snap` (renaming the snapshot's file over
+`db`): no WAL file, no entry of the spine's directories `member`, `snap` (the spine's claims are of those names
+in their parents), and no record written (F2). -/
 def bootstrapCrashContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
     (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) : IProp GF :=
   iprop((□ ∀ (σ : StorContents) (Hs : WalHist) (i : w64) (L : List EntryModel) (D : backend.Data)
@@ -197,7 +204,7 @@ def bootstrapCrashContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
         ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗
           bootOkR cfg γ id N dir σ Hs i L D M b (Kw := fun a' => iprop(⌜a' = a⌝ ∗ srvCrashRows cfg.DataDir' a)) }}) ∗
   (□ ∀ (σ : StorContents) (Hs : WalHist) (i : w64) (D : backend.Data) (j : w64) (Ls : List EntryModel)
-      (Ds : backend.Data) (M : GMap Loc MemStorNamesRec),
+      (Ds : backend.Data) (M : GMap Loc MemStorNamesRec) (a : WalA GF),
     ⌜uint.nat i < σ.b ∧ uint.nat j = σ.b ∧
       backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName go_etcd_io.etcd.server.v3.storage.schema.ciKeyBytes = encMeta i ∧
       walReadFacts σ ∧ γ.cl.bootLen ≤ σ.commit ∧
@@ -219,11 +226,12 @@ def bootstrapCrashContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
         (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
         ⌜EtcdVerifyOff⌝ ∗
         bootCfgRO cfg U ∗ memStorRegAuth M ∗
-        srvFilesCH cfg.DataDir' id σ Hs D ∗
+        srvFilesCHA cfg.DataDir' id σ Hs D a ∗ srvCrashRows cfg.DataDir' a ∗
         backend.fileAt (snap.snapDBPath (config.snapDirOf cfg.DataDir') j) Ds }}
       (App (Val (@! bootstrap)) (Val #cfg))
     {{ (b : Loc) (err : GoInterface), RET (PairV #b #err);
-        ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs j Ls Ds M b }}))
+        ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗
+          bootOkR cfg γ id N dir σ Hs j Ls Ds M b (Kw := fun a' => iprop(⌜a' = a⌝ ∗ srvCrashRows cfg.DataDir' a)) }}))
 
 end boot
 

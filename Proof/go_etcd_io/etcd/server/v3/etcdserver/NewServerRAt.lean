@@ -45,7 +45,8 @@ witnesses `σ i L D M`). (R3-34 S2, 2026-11-29) With its second case at `σ i D 
 `j Ls Ds`: the `.snap.db` recovery, which both the graceful contract (since R3-35) and the crash contract
 state in the same words. (CS-21, packet §3 tie 7, decided by etcd-grove-03 2026-12-02) Its first case takes
 the files at a named WAL area `a` with the image's row `P a` there, and gives `bootOkR`'s relay `Kw a`: `emp`
-by default (the graceful contract), `srvCrashRows` and its relay from the crash contract. -/
+by default (the graceful contract), `srvCrashRows` and its relay from the crash contract. (CS-22, tie 7b) Its
+second case the same. -/
 def bootstrapAtR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
     (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) (σ : StorContents) (i : w64)
     (L : List EntryModel) (D : backend.Data) (M : GMap Loc MemStorNamesRec)
@@ -73,7 +74,7 @@ def bootstrapAtR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : Boot
       (App (Val (@! bootstrap)) (Val #cfg))
     {{ (b : Loc) (err : GoInterface), RET (PairV #b #err);
         ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs i L D M b (Kw := Kw a) }})) ∗
-  (□ ∀ (Hs : WalHist) (j : w64) (Ls : List EntryModel) (Ds : backend.Data),
+  (□ ∀ (Hs : WalHist) (j : w64) (Ls : List EntryModel) (Ds : backend.Data) (a : WalA GF),
     ⌜uint.nat i < σ.b ∧ uint.nat j = σ.b ∧
       backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName go_etcd_io.etcd.server.v3.storage.schema.ciKeyBytes = encMeta i ∧
       walReadFacts σ ∧ γ.cl.bootLen ≤ σ.commit ∧
@@ -92,11 +93,11 @@ def bootstrapAtR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : Boot
         (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
         ⌜EtcdVerifyOff⌝ ∗
         bootCfgRO cfg U ∗ memStorRegAuth M ∗
-        srvFilesCH cfg.DataDir' id σ Hs D ∗
+        srvFilesCHA cfg.DataDir' id σ Hs D a ∗ P a ∗
         backend.fileAt (snap.snapDBPath (config.snapDirOf cfg.DataDir') j) Ds }}
       (App (Val (@! bootstrap)) (Val #cfg))
     {{ (b : Loc) (err : GoInterface), RET (PairV #b #err);
-        ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs j Ls Ds M b }}))
+        ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs j Ls Ds M b (Kw := Kw a) }}))
 
 instance bootstrapAtR_persistent (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
     (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) (σ : StorContents) (i : w64)
@@ -139,11 +140,17 @@ theorem bootstrapAtR_of_restart (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
     iapply (srvFilesCH_A cfg.DataDir' id σ Hs D).2
     iexists a; iexact Hfa
   · imodintro
-    iintro %Hs %j %Ls %Ds %Hp Hst Hpr
+    iintro %Hs %j %Ls %Ds %a %Hp Hst Hpr
     ihave Hc := H2 $$ %σ %Hs %i %D %j %Ls %Ds %M [] [Hst]
     · ipureintro; exact Hp
     · iexact Hst
-    iapply Hc $$ Hpr
+    ihave #Hc := Hc $$ Hpr
+    imodintro
+    iintro %Φ ⟨Hz, Hf, Hv, Hcr, Hreg, Hfa, -, Hsn⟩ HΦ
+    iapply Hc $$ [Hz Hf Hv Hcr Hreg Hfa Hsn] HΦ
+    iframe
+    iapply (srvFilesCH_A cfg.DataDir' id σ Hs D).2
+    iexists a; iexact Hfa
 
 /-- The crash contract at an image whose records meet the WAL's read facts (the restart contract's
 `i ≤ σ.commit` puts the bootstrap log, below the index, below the commit: the crash contract's
@@ -165,8 +172,8 @@ theorem bootstrapAtR_of_crash (cfg : go_etcd_io.etcd.server.v3.config.ServerConf
     · iexact Hst
     iapply Hc $$ Hpr
   · imodintro
-    iintro %Hs %j %Ls %Ds %Hp Hst Hpr
-    ihave Hc := H2 $$ %σ %Hs %i %D %j %Ls %Ds %M [] [Hst]
+    iintro %Hs %j %Ls %Ds %a %Hp Hst Hpr
+    ihave Hc := H2 $$ %σ %Hs %i %D %j %Ls %Ds %M %a [] [Hst]
     · ipureintro; exact Hp
     · iexact Hst
     iapply Hc $$ Hpr
