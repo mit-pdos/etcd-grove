@@ -9,7 +9,7 @@ Branch `scw-raft-simple/2026-12-02`. Go: `examples/raft/kvraft/kvsimple/` (`kvsi
 `kvsimple_test.go`). Statement draft (it elaborates; no proof yet):
 `KvRaft/Spec/github_com/mit_pdos/etcd_grove/examples/raft/kvraft/kvsimple/TopLevelRobustness.lean`.
 
-Revised four times the same day on Upamanyu's reviews ("just do a write, then a read, then an assertion,
+Revised five times the same day on Upamanyu's reviews ("just do a write, then a read, then an assertion,
 with a concurrent thread doing random reconfiguration. I don't see reconfig in this Check
 function"). The first version had a loop of four Puts, each followed by a Get and a Read of two
 keys, and separate reconfiguration machines (`Reconfigure`, `Deployment.Reconfigurers`). The
@@ -22,7 +22,9 @@ helper function"), the requests went into three one-line helpers, `reconfigure`,
 On the fourth ("I want to show the randomness in the Check function. The purpose of Check is to
 illustrate that writing an scw involves doing lots of non-deterministic things, such as doing
 totally random reconfig"), the random choices moved into `Check` as plain `math/rand` calls, and
-the helpers keep only the plumbing. This note describes that version.
+the helpers keep only the plumbing. On the fifth, the goroutine became schematic,
+`for { reconfigure(d, randomConfiguration(d)) }`, with the random choices in
+`randomConfiguration`, one line each. This note describes that version.
 
 ## What the statement says
 
@@ -47,10 +49,13 @@ is no premise on `d`: every program checks `WellFormed(d)` first and returns if 
   (`RunNode.wp_proof`, crash-safe) and client request (`Request.spec`) are exactly the two pieces a
   simple workload needs. A sibling module with its own `go.mod` would need a project, a part and
   its own copies of kvraft's modules. A subpackage needs one line in `etc/goose.py`.
-- **`Check` is the whole story**: a goroutine that loops forever, picking with `rand.Intn` a
-  replica to send to, zero to three steps (each a random kind, `addVoter`, `addLearner` or
-  `remove`, of a random replica's id) and a transition, then `reconfigure(to, steps,
-  transition)`; then `put(d, "x", "1")`; then `if get(d, "x") != "1" { panic }`. The helpers hold
+- **`Check` is the whole story**: a goroutine that loops forever on `reconfigure(d,
+  randomConfiguration(d))`; then `put(d, "x", "1")`; then `if get(d, "x") != "1" { panic }`.
+  `randomConfiguration` makes every random choice with `rand.Intn`, one line each: the replica
+  to send to, zero to three steps (each a random kind, `addVoter`, `addLearner` or `remove`, of
+  a random replica's id) and the transition. It returns them as one `configuration` value, which
+  `reconfigure` sends to the replica it names. The loop calls `reconfigure` directly rather than
+  spawning a goroutine per iteration, so the number of threads stays bounded. The helpers hold
   only the plumbing: `kvraft.Request`, the request kinds (`ReqConf`, `ReqPropose`), the encoding
   (`ConfChangeSingle`/`ConfChangeV2`, `PutConfChange`, `EncodeOp` with ids 1 and 2) and the
   timeout. `put` and `get` retry at random replicas internally (`propose`); showing that loop in

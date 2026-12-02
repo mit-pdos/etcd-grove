@@ -80,11 +80,38 @@ func remove(id uint64) *pb.ConfChangeSingle {
 	return &pb.ConfChangeSingle{Type: pb.ConfChangeRemoveNode.Enum(), NodeId: new(id)}
 }
 
-// reconfigure proposes the change of steps, with transition (0 automatic, 1 joint left
-// automatically, 2 joint left explicitly), at the replica at addr, ignoring the answer.
-func reconfigure(addr string, steps []*pb.ConfChangeSingle, transition int) {
-	cc := &pb.ConfChangeV2{Transition: pb.ConfChangeTransition(transition).Enum(), Changes: steps}
-	kvraft.Request(addr, kvraft.ReqConf, opTimeout, kvraft.PutConfChange(nil, cc))
+// A configuration is one configuration change, and the replica to propose it at.
+type configuration struct {
+	to         string                  // the replica's address
+	steps      []*pb.ConfChangeSingle  // the change's steps
+	transition pb.ConfChangeTransition // automatic, joint left automatically, or joint left explicitly
+}
+
+// randomConfiguration is a random configuration change at a random replica.
+func randomConfiguration(d Deployment) configuration {
+	n := len(d.Replicas)
+	var c configuration
+	c.to = d.Replicas[rand.Intn(n)]     // any replica
+	for k := rand.Intn(4); k > 0; k-- { // zero to three steps
+		id := uint64(rand.Intn(n)) + 1 // any replica's id
+		switch rand.Intn(3) {          // any kind of step
+		case 0:
+			c.steps = append(c.steps, addVoter(id))
+		case 1:
+			c.steps = append(c.steps, addLearner(id))
+		default:
+			c.steps = append(c.steps, remove(id))
+		}
+	}
+	// any transition; no steps with the automatic one leaves a joint configuration
+	c.transition = pb.ConfChangeTransition(rand.Intn(3))
+	return c
+}
+
+// reconfigure proposes c's change at c's replica, ignoring the answer.
+func reconfigure(d Deployment, c configuration) {
+	cc := &pb.ConfChangeV2{Transition: c.transition.Enum(), Changes: c.steps}
+	kvraft.Request(c.to, kvraft.ReqConf, opTimeout, kvraft.PutConfChange(nil, cc))
 }
 
 // propose runs the operation op (kvraft.EncodeOp) through raft's log and returns its answer,
@@ -119,24 +146,9 @@ func Check(d Deployment) {
 	if !WellFormed(d) {
 		return
 	}
-	n := len(d.Replicas)
 	go func() {
 		for {
-			to := d.Replicas[rand.Intn(n)] // any replica
-			var steps []*pb.ConfChangeSingle
-			for k := rand.Intn(4); k > 0; k-- { // zero to three steps
-				id := uint64(rand.Intn(n)) + 1 // any replica's id
-				switch rand.Intn(3) {          // any kind of step
-				case 0:
-					steps = append(steps, addVoter(id))
-				case 1:
-					steps = append(steps, addLearner(id))
-				default:
-					steps = append(steps, remove(id))
-				}
-			}
-			// any transition; no steps with the automatic one leaves a joint configuration
-			reconfigure(to, steps, rand.Intn(3))
+			reconfigure(d, randomConfiguration(d))
 		}
 	}()
 	put(d, "x", "1")

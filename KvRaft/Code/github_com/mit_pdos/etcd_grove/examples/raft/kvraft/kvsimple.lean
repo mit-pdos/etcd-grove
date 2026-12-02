@@ -29,6 +29,11 @@ noncomputable def Deployment.ty [GooseExts] [GoGlobalContext] : go.GoType :=
 
 attribute [irreducible] Deployment.ty
 
+noncomputable def configuration.ty [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.Named go!"github.com/mit-pdos/etcd-grove/examples/raft/kvraft/kvsimple.configuration" [])
+
+attribute [irreducible] configuration.ty
+
 @[reducible] noncomputable def preVote [GooseExts] [GoGlobalContext] : val :=
   #true
 
@@ -64,6 +69,9 @@ noncomputable def addLearner [GooseExts] [GoGlobalContext] : GoString :=
 
 noncomputable def remove [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/raft/kvraft/kvsimple.remove"
+
+noncomputable def randomConfiguration [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/mit-pdos/etcd-grove/examples/raft/kvraft/kvsimple.randomConfiguration"
 
 noncomputable def reconfigure [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/raft/kvraft/kvsimple.reconfigure"
@@ -186,25 +194,98 @@ noncomputable def remove.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeSingle.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeSingle.ty)))) (Var "$res0")))))
 
-/-- reconfigure proposes the change of steps, with transition (0 automatic, 1 joint left
-    automatically, 2 joint left explicitly), at the replica at addr, ignoring the answer.
+/-- randomConfiguration is a random configuration change at a random replica.
 
-    go: kvsimple.go:85:6 -/
-noncomputable def reconfigure.impl [GooseExts] [GoGlobalContext] : val :=
-  (LamV "addr"
-  (Lam "steps"
-  (Lam "transition"
+    go: kvsimple.go:91:6 -/
+noncomputable def randomConfiguration.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "d"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc configuration.ty))) (App (Val (GoInstruction (GoZeroVal configuration.ty))) (Val #())))
   (Seq (App (Val exceptionDo)
-  (Let "transition" (App (Val (GoInstruction (GoAlloc go.int))) (Var "transition"))
-  (Let "steps" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeSingle.ty))))) (Var "steps"))
-  (Let "addr" (App (Val (GoInstruction (GoAlloc go.string))) (Var "addr"))
-  (Let "$r0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeV2.ty))) (Let "$v0" (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeTransition.ty go!"Enum"))) (App (Val (GoInstruction (Convert go.int _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeTransition.ty))) (App (Val (GoInstruction (GoLoad go.int))) (Var "transition")))) (Val #()))
-  (Let "$v1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeSingle.ty))))) (Var "steps"))
+  (Let "d" (App (Val (GoInstruction (GoAlloc Deployment.ty))) (Var "d"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Replicas"))) (Var "d")))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.string)]))) (Val #())) (Var "$a0")))
+  (Let "n" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "c" (App (Val (GoInstruction (GoAlloc configuration.ty))) (App (Val (GoInstruction (GoZeroVal configuration.ty))) (Val #())))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.string)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Replicas"))) (Var "d"))) (Let "$a0" (App (Val (GoInstruction (GoLoad go.int))) (Var "n"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.math.rand.Intn []))) (Val #())) (Var "$a0"))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert go.int _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeTransition.ty))) (Let "$a0" (Val #(W64 3))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.math.rand.Intn []))) (Val #())) (Var "$a0"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad configuration.ty))) (Var "c"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore configuration.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeTransition.ty))) (Pair (App (Val (GoInstruction (StructFieldRef configuration.ty go!"transition"))) (Var "c")) (Var "$r0"))))))))
+  (Let "$r0" (Let "$a0" (Val #(W64 4))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.math.rand.Intn []))) (Val #())) (Var "$a0")))
+  (Let "k" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (App (Val doFor) (Lam BAnon
+  (App (Val (GoInstruction (GoOp GoGt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "k")) (Val #(W64 0)))))) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (Convert go.int go.uint64))) (Let "$a0" (App (Val (GoInstruction (GoLoad go.int))) (Var "n"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.math.rand.Intn []))) (Val #())) (Var "$a0")))) (Val #(W64 1))))
+  (Let "id" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$sw" (Let "$a0" (Val #(W64 3))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.math.rand.Intn []))) (Val #())) (Var "$a0")))
+  (If (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (Var "$sw") (Val #(W64 0))))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeSingle.ty))))) (App (Val (GoInstruction (StructFieldRef configuration.ty go!"steps"))) (Var "c")))
+  (Let "$a1" (Let "$sl0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "id"))
+  (App (App (Val (GoInstruction (FuncResolve addVoter []))) (Val #())) (Var "$a0")))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeSingle.ty))))) (LiteralValue [(KeyedElement none (ElementExpression (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeSingle.ty) (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeSingle.ty))]))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeSingle.ty))))) (Pair (App (Val (GoInstruction (StructFieldRef configuration.ty go!"steps"))) (Var "c")) (Var "$r0")))))
+  (If (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (Var "$sw") (Val #(W64 1))))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeSingle.ty))))) (App (Val (GoInstruction (StructFieldRef configuration.ty go!"steps"))) (Var "c")))
+  (Let "$a1" (Let "$sl0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "id"))
+  (App (App (Val (GoInstruction (FuncResolve addLearner []))) (Val #())) (Var "$a0")))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeSingle.ty))))) (LiteralValue [(KeyedElement none (ElementExpression (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeSingle.ty) (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeSingle.ty))]))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeSingle.ty))))) (Pair (App (Val (GoInstruction (StructFieldRef configuration.ty go!"steps"))) (Var "c")) (Var "$r0")))))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeSingle.ty))))) (App (Val (GoInstruction (StructFieldRef configuration.ty go!"steps"))) (Var "c")))
+  (Let "$a1" (Let "$sl0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "id"))
+  (App (App (Val (GoInstruction (FuncResolve remove []))) (Val #())) (Var "$a0")))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeSingle.ty))))) (LiteralValue [(KeyedElement none (ElementExpression (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeSingle.ty) (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeSingle.ty))]))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeSingle.ty))))) (Pair (App (Val (GoInstruction (StructFieldRef configuration.ty go!"steps"))) (Var "c")) (Var "$r0"))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "id") (Var "$r0")))))))))
+  (Lam BAnon
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "k") (App (Val (GoInstruction (GoOp GoSub go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "k")) (Val #(W64 1)))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "k") (Var "$r0"))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (App (Val (GoInstruction (StructFieldRef configuration.ty go!"to"))) (Var "c")) (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "n") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoLoad configuration.ty))) (Var "$res0")))))
+
+/-- reconfigure proposes c's change at c's replica, ignoring the answer.
+
+    go: kvsimple.go:112:6 -/
+noncomputable def reconfigure.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "d"
+  (Lam "c"
+  (Seq (App (Val exceptionDo)
+  (Let "c" (App (Val (GoInstruction (GoAlloc configuration.ty))) (Var "c"))
+  (Let "d" (App (Val (GoInstruction (GoAlloc Deployment.ty))) (Var "d"))
+  (Let "$r0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeV2.ty))) (Let "$v0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeTransition.ty) go!"Enum"))) (App (Val (GoInstruction (StructFieldRef configuration.ty go!"transition"))) (Var "c"))) (Val #()))
+  (Let "$v1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeSingle.ty))))) (App (Val (GoInstruction (StructFieldRef configuration.ty go!"steps"))) (Var "c")))
   (App (Val (GoInstruction (CompositeLiteral _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeV2.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Transition")) (ElementExpression (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeTransition.ty) (Var "$v0"))), (KeyedElement (some (KeyField go!"Changes")) (ElementExpression (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeSingle.ty)) (Var "$v1")))])))))
   (Let "cc" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeV2.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeV2.ty)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "addr"))
+  (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef configuration.ty go!"to"))) (Var "c")))
   (Let "$a1" (Val #(W8 3))
   (Let "$a2" (Val opTimeout)
   (Let "$a3" (Let "$a0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.SliceType go.byte)))) (Val UntypedNil))
@@ -212,14 +293,14 @@ noncomputable def reconfigure.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.PutConfChange []))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (App (App (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.Request []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3")))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeV2.ty)))) (Pair (Var "cc") (Var "$r0")))))))))))
-  (Val #())))))
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeV2.ty)))) (Pair (Var "cc") (Var "$r0"))))))))))
+  (Val #()))))
 
 /-- propose runs the operation op (kvraft.EncodeOp) through raft's log and returns its answer,
     retrying at random replicas until one answers; op is the same at every retry, so it takes
     effect once (kvraft applies an operation's encoding once).
 
-    go: kvsimple.go:93:6 -/
+    go: kvsimple.go:120:6 -/
 noncomputable def propose.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Lam "op"
@@ -268,7 +349,7 @@ noncomputable def propose.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- put writes v at k, at random replicas until one answers (operation id 1: the checker's only Put).
 
-    go: kvsimple.go:103:6 -/
+    go: kvsimple.go:130:6 -/
 noncomputable def put.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Lam "k"
@@ -290,7 +371,7 @@ noncomputable def put.impl [GooseExts] [GoGlobalContext] : val :=
 /-- get reads k through raft's log, at random replicas until one answers (operation id 2: the
     checker's only Get).
 
-    go: kvsimple.go:109:6 -/
+    go: kvsimple.go:136:6 -/
 noncomputable def get.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Lam "k"
@@ -318,76 +399,21 @@ noncomputable def get.impl [GooseExts] [GoGlobalContext] : val :=
     That one comparison is a linearizability check: the checker is the only client that writes,
     and its Get starts after its Put has been answered, so a linearizable store returns "1".
 
-    go: kvsimple.go:118:6 -/
+    go: kvsimple.go:145:6 -/
 noncomputable def Check.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Seq (App (Val exceptionDo)
   (Let "d" (App (Val (GoInstruction (GoAlloc Deployment.ty))) (Var "d"))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Replicas"))) (Var "d")))
-  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.string)]))) (Val #())) (Var "$a0")))
-  (Let "n" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
-  (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$go" (Lam BAnon
   (Seq (App (Val exceptionDo)
   (App (App (App (Val doFor) (Lam BAnon
   (Val #true))) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.string)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Replicas"))) (Var "d"))) (Let "$a0" (App (Val (GoInstruction (GoLoad go.int))) (Var "n"))
-  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.math.rand.Intn []))) (Val #())) (Var "$a0"))))))
-  (Let "to" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "steps" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeSingle.ty))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeSingle.ty))))) (Val #())))
-  (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "to"))
-  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeSingle.ty))))) (Var "steps"))
-  (Let "$a2" (Let "$a0" (Val #(W64 3))
-  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.math.rand.Intn []))) (Val #())) (Var "$a0")))
-  (App (App (App (App (Val (GoInstruction (FuncResolve reconfigure []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2"))))))))
-  (Let "$r0" (Let "$a0" (Val #(W64 4))
-  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.math.rand.Intn []))) (Val #())) (Var "$a0")))
-  (Let "k" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (App (Val doFor) (Lam BAnon
-  (App (Val (GoInstruction (GoOp GoGt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "k")) (Val #(W64 0)))))) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (Convert go.int go.uint64))) (Let "$a0" (App (Val (GoInstruction (GoLoad go.int))) (Var "n"))
-  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.math.rand.Intn []))) (Val #())) (Var "$a0")))) (Val #(W64 1))))
-  (Let "id" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$sw" (Let "$a0" (Val #(W64 3))
-  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.math.rand.Intn []))) (Val #())) (Var "$a0")))
-  (If (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (Var "$sw") (Val #(W64 0))))
-  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeSingle.ty))))) (Var "steps"))
-  (Let "$a1" (Let "$sl0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "id"))
-  (App (App (Val (GoInstruction (FuncResolve addVoter []))) (Val #())) (Var "$a0")))
-  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeSingle.ty))))) (LiteralValue [(KeyedElement none (ElementExpression (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeSingle.ty) (Var "$sl0")))])))
-  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeSingle.ty))]))) (Val #())) (Var "$a0")) (Var "$a1"))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeSingle.ty))))) (Pair (Var "steps") (Var "$r0")))))
-  (If (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (Var "$sw") (Val #(W64 1))))
-  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeSingle.ty))))) (Var "steps"))
-  (Let "$a1" (Let "$sl0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "id"))
-  (App (App (Val (GoInstruction (FuncResolve addLearner []))) (Val #())) (Var "$a0")))
-  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeSingle.ty))))) (LiteralValue [(KeyedElement none (ElementExpression (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeSingle.ty) (Var "$sl0")))])))
-  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeSingle.ty))]))) (Val #())) (Var "$a0")) (Var "$a1"))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeSingle.ty))))) (Pair (Var "steps") (Var "$r0")))))
-  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeSingle.ty))))) (Var "steps"))
-  (Let "$a1" (Let "$sl0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "id"))
-  (App (App (Val (GoInstruction (FuncResolve remove []))) (Val #())) (Var "$a0")))
-  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeSingle.ty))))) (LiteralValue [(KeyedElement none (ElementExpression (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeSingle.ty) (Var "$sl0")))])))
-  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeSingle.ty))]))) (Val #())) (Var "$a0")) (Var "$a1"))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeSingle.ty))))) (Pair (Var "steps") (Var "$r0"))))))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "id") (Var "$r0")))))))))
-  (Lam BAnon
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "k") (App (Val (GoInstruction (GoOp GoSub go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "k")) (Val #(W64 1)))))))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "k") (Var "$r0")))))))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "to") (Var "$r0")))))))))
+  (Let "$a0" (App (Val (GoInstruction (GoLoad Deployment.ty))) (Var "d"))
+  (Let "$a1" (Let "$a0" (App (Val (GoInstruction (GoLoad Deployment.ty))) (Var "d"))
+  (App (App (Val (GoInstruction (FuncResolve randomConfiguration []))) (Val #())) (Var "$a0")))
+  (App (App (App (Val (GoInstruction (FuncResolve reconfigure []))) (Val #())) (Var "$a0")) (Var "$a1")))))))
   (Lam BAnon
   (Val #()))))
   (Val #())))
@@ -409,8 +435,6 @@ noncomputable def Check.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (Fork
   (App (Var "$go") (Val #()))))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "n") (Var "$r0")))))))))
   (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad Deployment.ty))) (Var "d"))
   (App (App (Val (GoInstruction (FuncResolve WellFormed []))) (Val #())) (Var "$a0"))))
   (App (Val doReturn)
@@ -485,13 +509,62 @@ attribute [instance] Deployment.TypeAssumptions.type_repr
   Deployment.TypeAssumptions.method_set
   Deployment.TypeAssumptions.ptr_method_set
 
+structure configuration [GooseExts] where
+  mk ::
+  to' : GoString
+  steps' : GoSlice
+  transition' : _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeTransition
+
+noncomputable instance configuration.zero_val [GooseExts] : ZeroVal configuration :=
+  ⟨configuration.mk zeroValDef zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def configuration.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"to" go.string),
+(go.field_decl.FieldDecl go!"steps" (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeSingle.ty))),
+(go.field_decl.FieldDecl go!"transition" _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeTransition.ty)]
+
+@[irreducible] noncomputable def configuration.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  configuration.fieldsUnsealed
+
+noncomputable instance equals_unfold_configuration [GooseExts] [GoGlobalContext] :
+    EqualsUnfold configuration.fields configuration.fieldsUnsealed :=
+  ⟨by unfold configuration.fields; rfl⟩
+
+@[reducible] noncomputable def configuration.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType configuration.fields)
+
+class configuration.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : go.TypeReprUnderlying configuration.underlying configuration
+  underlying : go.UnderlyingDirectedEq configuration.ty configuration.underlying
+  get_to : ∀ (x : configuration), go.IsGoStepPureDetTagged under (StructFieldGet configuration.underlying go!"to") #x (Val #(x.to'))
+  set_to : ∀ (x : configuration) (y : GoString), go.IsGoStepPureDetTagged under (StructFieldSet configuration.underlying go!"to") (PairV #x #y) (Val #(({ x with to' := y } : configuration)))
+  get_steps : ∀ (x : configuration), go.IsGoStepPureDetTagged under (StructFieldGet configuration.underlying go!"steps") #x (Val #(x.steps'))
+  set_steps : ∀ (x : configuration) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet configuration.underlying go!"steps") (PairV #x #y) (Val #(({ x with steps' := y } : configuration)))
+  get_transition : ∀ (x : configuration), go.IsGoStepPureDetTagged under (StructFieldGet configuration.underlying go!"transition") #x (Val #(x.transition'))
+  set_transition : ∀ (x : configuration) (y : _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeTransition), go.IsGoStepPureDetTagged under (StructFieldSet configuration.underlying go!"transition") (PairV #x #y) (Val #(({ x with transition' := y } : configuration)))
+  method_set : go.MethodSetIs configuration.ty []
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType configuration.ty) []
+
+attribute [instance] configuration.TypeAssumptions.type_repr
+  configuration.TypeAssumptions.underlying
+  configuration.TypeAssumptions.get_to
+  configuration.TypeAssumptions.set_to
+  configuration.TypeAssumptions.get_steps
+  configuration.TypeAssumptions.set_steps
+  configuration.TypeAssumptions.get_transition
+  configuration.TypeAssumptions.set_transition
+  configuration.TypeAssumptions.method_set
+  configuration.TypeAssumptions.ptr_method_set
+
 class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   Deployment_instance : Deployment.TypeAssumptions
+  configuration_instance : configuration.TypeAssumptions
   WellFormed_unfold : FuncUnfold WellFormed [] WellFormed.impl
   Replica_unfold : FuncUnfold Replica [] Replica.impl
   addVoter_unfold : FuncUnfold addVoter [] addVoter.impl
   addLearner_unfold : FuncUnfold addLearner [] addLearner.impl
   remove_unfold : FuncUnfold remove [] remove.impl
+  randomConfiguration_unfold : FuncUnfold randomConfiguration [] randomConfiguration.impl
   reconfigure_unfold : FuncUnfold reconfigure [] reconfigure.impl
   propose_unfold : FuncUnfold propose [] propose.impl
   put_unfold : FuncUnfold put [] put.impl
@@ -503,11 +576,13 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_raftpb_Assumption : _root_.Perennial.go_etcd_io.raft.v3.raftpb.Assumptions
 
 attribute [instance] Assumptions.Deployment_instance
+  Assumptions.configuration_instance
   Assumptions.WellFormed_unfold
   Assumptions.Replica_unfold
   Assumptions.addVoter_unfold
   Assumptions.addLearner_unfold
   Assumptions.remove_unfold
+  Assumptions.randomConfiguration_unfold
   Assumptions.reconfigure_unfold
   Assumptions.propose_unfold
   Assumptions.put_unfold

@@ -94,6 +94,80 @@ noncomputable instance Deployment_access_store_Dir (l : Loc) (v : github_com.mit
 end def_
 end Deployment
 
+namespace configuration
+section def_
+
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem' : github_com.mit_pdos.etcd_grove.examples.raft.kvraft.kvsimple.Assumptions]
+
+noncomputable instance configuration_typed_pointsto :
+    TypedPointsto (GF := GF) github_com.mit_pdos.etcd_grove.examples.raft.kvraft.kvsimple.configuration where
+  typedPointstoDef l v dq := iprop(
+    "to" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.raft.kvraft.kvsimple.configuration go!"to" l) v.to' dq ∗
+    "steps" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.raft.kvraft.kvsimple.configuration go!"steps" l) v.steps' dq ∗
+    "transition" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.raft.kvraft.kvsimple.configuration go!"transition" l) v.transition' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
+
+noncomputable instance configuration_into_val_typed :
+    IntoValTypedUnderlying (GF := GF) github_com.mit_pdos.etcd_grove.examples.raft.kvraft.kvsimple.configuration github_com.mit_pdos.etcd_grove.examples.raft.kvraft.kvsimple.configuration.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance configuration_access_load_to (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.raft.kvraft.kvsimple.configuration) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.raft.kvraft.kvsimple.configuration go!"to" l) v.to' dq)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.raft.kvraft.kvsimple.configuration go!"to" l) v.to' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance configuration_access_store_to (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.raft.kvraft.kvsimple.configuration) (to' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.raft.kvraft.kvsimple.configuration go!"to" l) v.to' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.raft.kvraft.kvsimple.configuration go!"to" l) to' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with to' := to' } : github_com.mit_pdos.etcd_grove.examples.raft.kvraft.kvsimple.configuration) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance configuration_access_load_steps (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.raft.kvraft.kvsimple.configuration) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.raft.kvraft.kvsimple.configuration go!"steps" l) v.steps' dq)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.raft.kvraft.kvsimple.configuration go!"steps" l) v.steps' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance configuration_access_store_steps (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.raft.kvraft.kvsimple.configuration) (steps' : GoSlice) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.raft.kvraft.kvsimple.configuration go!"steps" l) v.steps' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.raft.kvraft.kvsimple.configuration go!"steps" l) steps' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with steps' := steps' } : github_com.mit_pdos.etcd_grove.examples.raft.kvraft.kvsimple.configuration) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance configuration_access_load_transition (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.raft.kvraft.kvsimple.configuration) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.raft.kvraft.kvsimple.configuration go!"transition" l) v.transition' dq)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.raft.kvraft.kvsimple.configuration go!"transition" l) v.transition' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance configuration_access_store_transition (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.raft.kvraft.kvsimple.configuration) (transition' : _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeTransition) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.raft.kvraft.kvsimple.configuration go!"transition" l) v.transition' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.raft.kvraft.kvsimple.configuration go!"transition" l) transition' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with transition' := transition' } : github_com.mit_pdos.etcd_grove.examples.raft.kvraft.kvsimple.configuration) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+end def_
+end configuration
+
 end github_com.mit_pdos.etcd_grove.examples.raft.kvraft.kvsimple
 end
 end Perennial
