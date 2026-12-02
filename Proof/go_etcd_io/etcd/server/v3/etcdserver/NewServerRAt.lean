@@ -43,11 +43,15 @@ variable [MemStorReg GF]
 /-- **`bootstrap`'s restart contract at one image** (`bootstrapRestartContract`'s body at the image's
 witnesses `σ i L D M`). (R3-34 S2, 2026-11-29) With its second case at `σ i D M`, every snapshot file
 `j Ls Ds`: the `.snap.db` recovery, which both the graceful contract (since R3-35) and the crash contract
-state in the same words. -/
+state in the same words. (CS-21, packet §3 tie 7, decided by etcd-grove-03 2026-12-02) Its first case takes
+the files at a named WAL area `a` with the image's row `P a` there, and gives `bootOkR`'s relay `Kw a`: `emp`
+by default (the graceful contract), `srvCrashRows` and its relay from the crash contract. -/
 def bootstrapAtR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
     (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) (σ : StorContents) (i : w64)
-    (L : List EntryModel) (D : backend.Data) (M : GMap Loc MemStorNamesRec) : IProp GF :=
-  iprop((□ ∀ Hs : WalHist, (⌜σ.b ≤ uint.nat i ∧ uint.nat i ≤ σ.commit ∧ γ.cl.bootLen ≤ uint.nat i ∧
+    (L : List EntryModel) (D : backend.Data) (M : GMap Loc MemStorNamesRec)
+    (P : WalA GF → IProp GF := fun _ => iprop(emp))
+    (Kw : WalA GF → WalA GF → IProp GF := fun _ _ => iprop(emp)) : IProp GF :=
+  iprop((□ ∀ (Hs : WalHist) (a : WalA GF), (⌜σ.b ≤ uint.nat i ∧ uint.nat i ≤ σ.commit ∧ γ.cl.bootLen ≤ uint.nat i ∧
       bootCfgOk cfg ∧ cfg.ForceNewCluster' = false ∧ cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' ∧
       storage.dbOpensOk ∧
       N + 7 + bootWB ≤ backend.wbInit ∧
@@ -65,10 +69,10 @@ def bootstrapAtR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : Boot
         (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
         ⌜EtcdVerifyOff⌝ ∗
         bootCfgRO cfg U ∗ memStorRegAuth M ∗
-        srvFilesCH cfg.DataDir' id σ Hs D }}
+        srvFilesCHA cfg.DataDir' id σ Hs D a ∗ P a }}
       (App (Val (@! bootstrap)) (Val #cfg))
     {{ (b : Loc) (err : GoInterface), RET (PairV #b #err);
-        ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs i L D M b }})) ∗
+        ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs i L D M b (Kw := Kw a) }})) ∗
   (□ ∀ (Hs : WalHist) (j : w64) (Ls : List EntryModel) (Ds : backend.Data),
     ⌜uint.nat i < σ.b ∧ uint.nat j = σ.b ∧
       backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName go_etcd_io.etcd.server.v3.storage.schema.ciKeyBytes = encMeta i ∧
@@ -96,8 +100,9 @@ def bootstrapAtR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : Boot
 
 instance bootstrapAtR_persistent (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
     (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) (σ : StorContents) (i : w64)
-    (L : List EntryModel) (D : backend.Data) (M : GMap Loc MemStorNamesRec) :
-    Persistent (bootstrapAtR (GF := GF) cfg U γ id N dir σ i L D M) := by
+    (L : List EntryModel) (D : backend.Data) (M : GMap Loc MemStorNamesRec) (P : WalA GF → IProp GF)
+    (Kw : WalA GF → WalA GF → IProp GF) :
+    Persistent (bootstrapAtR (GF := GF) cfg U γ id N dir σ i L D M P Kw) := by
   unfold bootstrapAtR; infer_instance
 
 /-- `bootstrap`'s restart contract is persistent (as `bootstrapContract`; moved here from
@@ -122,11 +127,17 @@ theorem bootstrapAtR_of_restart (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
   iintro ⟨#H, #H2⟩
   isplitl
   · imodintro
-    iintro %Hs %Hp Hst Hpr
+    iintro %Hs %a %Hp Hst Hpr
     ihave Hc := H $$ %σ %Hs %i %L %D %M [] [Hst]
     · ipureintro; exact Hp
     · iexact Hst
-    iapply Hc $$ Hpr
+    ihave #Hc := Hc $$ Hpr
+    imodintro
+    iintro %Φ ⟨Hz, Hf, Hv, Hcr, Hreg, Hfa, -⟩ HΦ
+    iapply Hc $$ [Hz Hf Hv Hcr Hreg Hfa] HΦ
+    iframe
+    iapply (srvFilesCH_A cfg.DataDir' id σ Hs D).2
+    iexists a; iexact Hfa
   · imodintro
     iintro %Hs %j %Ls %Ds %Hp Hst Hpr
     ihave Hc := H2 $$ %σ %Hs %i %D %j %Ls %Ds %M [] [Hst]
@@ -140,13 +151,14 @@ theorem bootstrapAtR_of_restart (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
 theorem bootstrapAtR_of_crash (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
     (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) (σ : StorContents) (i : w64)
     (L : List EntryModel) (D : backend.Data) (M : GMap Loc MemStorNamesRec) (hw : walReadFacts σ) :
-    bootstrapCrashContract (GF := GF) cfg U γ id N dir ⊢ bootstrapAtR cfg U γ id N dir σ i L D M := by
+    bootstrapCrashContract (GF := GF) cfg U γ id N dir ⊢ bootstrapAtR cfg U γ id N dir σ i L D M
+      (srvCrashRows cfg.DataDir') (fun a a' => iprop(⌜a' = a⌝ ∗ srvCrashRows cfg.DataDir' a)) := by
   unfold bootstrapCrashContract bootstrapAtR
   iintro ⟨#H, #H2⟩
   isplitl
   · imodintro
-    iintro %Hs %Hp Hst Hpr
-    ihave Hc := H $$ %σ %Hs %i %L %D %M [] [Hst]
+    iintro %Hs %a %Hp Hst Hpr
+    ihave Hc := H $$ %σ %Hs %i %L %D %M %a [] [Hst]
     · ipureintro
       obtain ⟨a1, a2, a3, a4, a5, a6, a7, -, a9⟩ := Hp.2.2.2
       exact ⟨Hp.1, Hp.2.1, hw, Nat.le_trans Hp.2.2.1 Hp.2.1, a1, a2, a3, a4, a5, a6, a7, a9⟩
@@ -177,13 +189,15 @@ log, `confAt_committed`, so both are the boot one under the server's raft-log in
 (`nodeVacant_arm`: its crash token returned, for `specC`'s post; and the snapshot directory's crash
 token, `srvSnapKeep`, D-T7-2: the graceful image keeps only the handle), the WAL's slot `wal.stopImage` from
 `wal.crashImageR`; the rest is the same; (CS-17, 2026-12-02, the packet's §3 tie) the crash token stays
-in the image's vacancy row, tied to the arm (`ct := nodeCrashTok γ.cl id`). Otherwise the crash image is returned with the reason (T10's
+in the image's vacancy row, tied to the arm (`ct := nodeCrashTok γ.cl id`); (CS-21, tie 7) what the crash left
+at the WAL area stays in the files row, tied to the files (`P := srvCrashRows dd`). Otherwise the crash image is returned with the reason (T10's
 restatement, 2026-11-25, weakened those rows). -/
 theorem srvCrashImageAt_disk (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) (S : RaftState)
     (σ : StorContents) (i : w64) (A : List EntryModel) (D : backend.Data) (m : Membership)
     (M : GMap Loc MemStorNamesRec) (E : CoPset) (hC : ↑srvConfN ⊆ E) (hL : ↑srvLogN ⊆ E) :
     srvRaftLogInv (GF := GF) ⟨γ, [], W64 0⟩ ∗ srvCrashImageAt (GF := GF) γ ρ id dd S σ i A D m M ⊢
-      |={E}=> (srvDiskImageAt γ ρ id dd S σ i A D m M (nodeCrashTok γ.cl id) ∗ ⌜walReadFacts σ⌝ ∗
+      |={E}=> (srvDiskImageAt γ ρ id dd S σ i A D m M (nodeCrashTok γ.cl id) (srvCrashRows dd) ∗
+        ⌜walReadFacts σ⌝ ∗
         srvSnapKeep γ id dd) ∨
       (srvCrashImageAt γ ρ id dd S σ i A D m M ∗
         ⌜¬ (uint.nat i ≤ σ.commit ∧ σ.b ≤ uint.nat i ∧ γ.cl.bootLen ≤ uint.nat i)⌝) := by
@@ -198,10 +212,6 @@ theorem srvCrashImageAt_disk (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoS
   unfold srvCrashImageAt srvDiskImageAt wal.crashImageR snapRowB2
   iintro ⟨#Hsrl, Hvac, HrS, %Hρ, #HA, %Himp, Hmv, #Hpair, #Hconf, Hcrow, ⟨%Hw, #Hcert, Hl⟩, Hreg, Hfiles,
     ⟨%γd, %γm, %c, %Hsl, Hrow, Hsdi, Hmn⟩⟩
-  icases Hfiles with ⟨%Hs, %a, Hfa, -, Hdg⟩
-  ihave Hfiles : iprop(∃ Hs : WalHist, srvFilesCH dd id σ Hs D ∗ walDanglingValid γ.cl (γ.snapLoc id) Hs)
-    $$ [Hfa Hdg]
-  · iexists Hs; iframe Hdg; iapply (srvFilesCH_A dd id σ Hs D).2; iexists a; iexact Hfa
   -- (T10s3b B8) the stored `confState` is the index's in both cases of `confRowW`: the configurations
   -- at `i` and `i + 1` are both the boot one
   ihave Hcs : |={E}=> ⌜∀ cs, v3ConfStateIs D cs → confStateIs cs m⌝ $$ [Hcrow]
@@ -271,7 +281,10 @@ abbrev NewServer.specRAt : Prop :=
     (mb : Membership) (M : GMap Loc MemStorNamesRec)
     -- (CS-17, 2026-12-02, the packet's §3 tie) what the image's vacancy carries at its arm: `emp` after a
     -- graceful stop (`specR`), raft's crash token after a crash (`srvCrashImageAt_disk`)
-    (ct : CrashNames → IProp GF),
+    (ct : CrashNames → IProp GF)
+    -- (CS-21, tie 7) what the image's files row carries at the WAL area, and `bootstrap`'s relay of it:
+    -- `emp` after a graceful stop, `srvCrashRows` and its relay after a crash (`bootstrapAtR_of_crash`)
+    (P : WalA GF → IProp GF) (Kw : WalA GF → WalA GF → IProp GF),
   ρ.rd.raft = ⟨γ, [], W64 0⟩ →
   -- the restarted names the stopped ones where the cluster sees them
   restartNames ρo ρ →
@@ -309,12 +322,12 @@ abbrev NewServer.specRAt : Prop :=
       "#Hfg" ∷ isFeatureGate cfg.ServerFeatureGate' ∗
       "#Hlcp" ∷ featureIs cfg.ServerFeatureGate' go!"LeaseCheckpoint" false ∗
       -- `bootstrap`'s contract on the stopped member's data directory
-      "#HbootR" ∷ bootstrapAtR cfg U γ id N dir σ i A D M ∗
+      "#HbootR" ∷ bootstrapAtR cfg U γ id N dir σ i A D M P Kw ∗
       "#Hzlg" ∷ zapLoggerOk cfg.Logger' ∗
       "#Hvoff" ∷ ⌜EtcdVerifyOff⌝ ∗
       "#Hcfgro" ∷ bootCfgRO cfg U ∗
       -- the stopped member's image, in the configuration's data directory
-      "Himg" ∷ srvDiskImageAt γ ρo id cfg.DataDir' S σ i A D mb M ct ∗
+      "Himg" ∷ srvDiskImageAt γ ρo id cfg.DataDir' S σ i A D mb M ct P ∗
       "#Hsrl" ∷ srvRaftLogInv ρ.rd.raft ∗
       "#Hidc" ∷ idClusterInv ρ.ids.issued ρ.ids.cnt ρ.ids.wn ρ.ids.fs ρ.ids.gen srvFloorFacts ∗
       "#Hpfxi" ∷ idPfxInv ρ.ids.gen ρ.ids.pfx ∗
@@ -381,7 +394,8 @@ theorem NewServer.specR_of_RAt (h : NewServer.specRAt (GF := GF) (hG := hG)) :
     Hmrb Hmto Hcb Hcmp0 HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hdirs Hlbc Hbco Hfnc
     Hdwd Hbwb
   letI : MemStorReg GF := ⟨γ.reg⟩
-  have h' := h cfg U γ id ρ ρo E₀ N Φs γn dir m S σ i A D mb M (fun _ => iprop(emp)) HρRaft HrN Hrule Hnsm Hc0 Hch0 Hlog0
+  have h' := h cfg U γ id ρ ρo E₀ N Φs γn dir m S σ i A D mb M (fun _ => iprop(emp)) (fun _ => iprop(emp))
+    (fun _ _ => iprop(emp)) HρRaft HrN Hrule Hnsm Hc0 Hch0 Hlog0
     Hkcmp Hcbl Hmrb Hmto Hcb Hcmp0 HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hdirs Hlbc
     Hbco Hfnc Hdwd Hbwb
   iintro %Φ Hpre HΦ

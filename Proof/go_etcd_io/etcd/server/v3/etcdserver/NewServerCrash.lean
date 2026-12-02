@@ -69,7 +69,8 @@ theorem NewServer.wp_proofC (hRAt : NewServer.specRAt (GF := GF) (hG := hG)) :
   · isplitr
     · rw [← HρRaft]; iexact Hsrl
     iexact Himg
-  · have h' := hRAt cfg U γ id ρ ρo E₀ N Φs γn dir m S σ i A D mb M (nodeCrashTok γ.cl id) HρRaft HrN Hrule Hnsm Hc0 Hch0
+  · have h' := hRAt cfg U γ id ρ ρo E₀ N Φs γn dir m S σ i A D mb M (nodeCrashTok γ.cl id)
+      (srvCrashRows cfg.DataDir') (fun a a' => iprop(⌜a' = a⌝ ∗ srvCrashRows cfg.DataDir' a)) HρRaft HrN Hrule Hnsm Hc0 Hch0
       Hlog0 Hkcmp Hcbl Hmrb Hmto Hcb Hcmp0 HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc
       Hdirs Hlbc Hbco Hfnc Hdwd Hbwb
     ihave #HbootR := bootstrapAtR_of_crash cfg U γ id N dir σ i A D M Hw $$ HbootC

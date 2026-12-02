@@ -729,10 +729,17 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   · iframe Hpath Hcd
   -- (row 3, 2026-11-28) the files at their history
   -- (item 3, 2026-11-28) with the history's dangling snapshot records valid (`rnWalClosedW`'s)
-  ihave Hfc : iprop(∃ Hs : WalHist, srvFilesCH dd C.rn.id σ Hs D ∗
+  -- (CS-21, tie 7) at the files' WAL area, with `emp` there (`srvDiskImageAt`'s default row `P`)
+  ihave Hfc : iprop(∃ (Hs : WalHist) (a : WalA GF), srvFilesCHA dd C.rn.id σ Hs D a ∗ iprop(emp) ∗
     walDanglingValid C.rn.node.cl (C.rn.node.snapLoc C.rn.id) Hs)
     $$ [Hw Hfh]
-  · iexists Hsw; iframe Hdang; iunfold srvFilesCH; iframe Hw Hfh
+  · icases Hw with ⟨%a, %cid, Hd, Hw⟩
+    iexists Hsw, a
+    isplitl [Hw Hfh Hd]
+    · iunfold srvFilesCHA; iframe Hfh; iexists cid; iframe Hd Hw
+    isplitr
+    · iempintro
+    iexact Hdang
   -- the image
   imodintro
   iapply HΦ

@@ -241,7 +241,7 @@ theorem NewServer.wp_proofRG
     (hBSC : bootstrappedServer.Close.spec (GF := GF) (hG := hG)) :
     NewServer.specRAt (GF := GF) (hG := hG) := by
   haveI := Hp.1
-  intro cfg U γ id ρ ρo E₀ N Φs γn dir m S σ i₀ A₀ D₀ mb₀ M ctk HρRaft HrN Hrule Hnsm Hc0 Hch0 Hlog0 Hkcmp Hcbl
+  intro cfg U γ id ρ ρo E₀ N Φs γn dir m S σ i₀ A₀ D₀ mb₀ M ctk Pw Kw HρRaft HrN Hrule Hnsm Hc0 Hch0 Hlog0 Hkcmp Hcbl
     Hmrb Hmto Hcb Hcmp0 HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hdirs Hlbc Hbco Hfnc
     Hdwd Hbwb
   have Hslg : ∃ m' : lease.Mode, lease.runCfg (GF := GF) ρ.rd.kv.lm m' := ⟨m, lease.bootCfg_run Hlbc⟩
@@ -280,14 +280,15 @@ theorem NewServer.wp_proofRG
   -- (bkarea, 2026-11-22) the data directory shorter than `2^60` bytes (`srvSnapRO`'s)
   -- (row 3, 2026-11-28) the files' history, which the restart contract passes through; (item 3) its
   -- dangling snapshot records valid (`walDanglingValid`), for the restart's invariant
-  icases Hfiles with ⟨%Hs, Hfiles, #Hdang⟩
-  icases srvFilesCH_dataDir_len _ _ _ _ _ $$ Hfiles with ⟨%Hddl, Hfiles⟩
+  -- (CS-21, tie 7) at the files' WAL area `aw`, with the image's row there `Pw aw`
+  icases Hfiles with ⟨%Hs, %aw, Hfiles, HPw, #Hdang⟩
+  icases srvFilesCHA_dataDir_len _ _ _ _ _ _ $$ Hfiles with ⟨%Hddl, Hfiles⟩
   -- (item 2, 2026-11-28) its indices within raft's room, for the restart's handover
-  icases srvFilesCH_idxLe _ _ _ _ _ $$ Hfiles with ⟨Hfiles, %Hidx⟩
+  icases srvFilesCHA_idxLe _ _ _ _ _ _ $$ Hfiles with ⟨Hfiles, %Hidx⟩
   -- (row 3, 2026-11-29) its read's commit within its last index, for the restart's handover
-  icases srvFilesCH_commitLe _ _ _ _ _ $$ Hfiles with ⟨Hfiles, %Hcle⟩
+  icases srvFilesCHA_commitLe _ _ _ _ _ _ $$ Hfiles with ⟨Hfiles, %Hcle⟩
   -- (R3-38, review F1) its saved commits monotone, for the restart's handover
-  icases srvFilesCH_commitMono _ _ _ _ _ $$ Hfiles with ⟨Hfiles, %Hcmono⟩
+  icases srvFilesCHA_commitMono _ _ _ _ _ _ $$ Hfiles with ⟨Hfiles, %Hcmono⟩
   rw [Hρo] at Himp
   ihave #HA0 : srvRLogLb ⟨γ, [], W64 0⟩ A₀ $$ []
   · rw [← Hρo]; iexact HA
@@ -340,7 +341,7 @@ theorem NewServer.wp_proofRG
           confAt γ.cl (uint.nat i') mb' ∗
           monoNatAuthOwn γt 1 ct' ∗
           bootOkR cfg γ id N dir σ Hs i' A' D' M b) -∗ Φ (PairV #b #err)) -∗
-      WP (App (Val (@! bootstrap)) (Val #cfg)) {{ Φ }}) $$ [Hrow Hrauth Hfiles Hγt Hlc1]
+      WP (App (Val (@! bootstrap)) (Val #cfg)) {{ Φ }}) $$ [Hrow Hrauth Hfiles HPw Hγt Hlc1]
   · iintro %Φ ⟨Hz, Hf, Hv, Hcr⟩ HΦ
     icases Hrow with (%Hrow | Hrow)
     · -- the first case: the WAL's snapshot at or below the backend's index; the image restarts as it is
@@ -354,20 +355,23 @@ theorem NewServer.wp_proofRG
       imod restart_peerURLs ρ.rd.raft ρ.rd.kv A₀ (by rw [HρRaft]) $$ HkvI Hsrl [] with %Hpurl
       · rw [HρRaft]; iexact HA0
       rw [HρRaft] at Hpurl
-      ihave Hc1 := Hboot1 $$ %Hs [] [] []
+      ihave Hc1 := Hboot1 $$ %Hs %aw [] [] []
       · ipureintro
         exact ⟨Hsb, Hsw.2, Hbl, Hbco, Hfnc, Hdwd, Hdisk.1, Hbwb, Hpurl, Hcvl, Hwrf, Hterm i₀ Hsw.2⟩
       · iexists ρo.rd.kv, A₀, u₀
         iframe Hmvi
         ipureintro; exact ⟨Himr.2, Himg, Hist⟩
       · iexact Hpair
-      iapply Hc1 $$ [Hz Hf Hv Hcr Hrauth Hfiles]
+      iapply Hc1 $$ [Hz Hf Hv Hcr Hrauth Hfiles HPw]
       · iframe
       inext
       iintro %b %err Hb
       iapply HΦ
       icases Hb with (%Herr | ⟨%Herr, Hb⟩)
       · ileft; ipureintro; exact Herr
+      -- (CS-21, tie 7) the relay `Kw aw` dropped here (the restart's keep row takes it: `wp_proofRAt_keeps`)
+      ihave Hb := bootOkR_monoK _ _ _ _ _ _ _ _ _ _ _ _ _ (Kw aw) (fun _ => iprop(emp))
+        (fun _ => by iintro -; iempintro) $$ Hb
       iright
       isplitr
       · ipureintro; exact Herr
@@ -461,6 +465,9 @@ theorem NewServer.wp_proofRG
         iframe HmviS
         ipureintro; exact ⟨Himr.2, HimgJ, HstJ⟩
       · iexact HpairS
+      -- (CS-21, tie 7) the second case takes the files at some area (`srvFilesCH`); the row `Pw aw` is dropped
+      ihave Hfiles := (srvFilesCH_A cfg.DataDir' id σ Hs D₀).2 $$ [Hfiles]
+      · iexists aw; iexact Hfiles
       iapply Hc2 $$ [Hz Hf Hv Hcr Hrauth Hfiles Hfa]
       · iframe
       inext

@@ -263,6 +263,24 @@ supports, are recorded here and proceed).**
    `ct := emp` and drops it. `srvCrashImageAt_disk` returns the tied image at `ct := nodeCrashTok γ.cl id` (no
    separate `∃ x, nodeCrashTok`), and `wp_proofC`'s graceful case takes `specC`'s crash token from `specRAt`'s post.
    Internal specs and proved proofs only; no axiom, Link hypothesis or exported statement changes.
+7. **Tie 7, what a crash leaves at the WAL area, relayed through `bootstrap`** (CS-18's recommendation, CS-19 to
+   CS-21, 2026-12-02, decided by etcd-grove-03). Definitions (`InvRestart.lean`): `srvFilesCHA dd id σ Hs D a`
+   (`srvFilesCH` at a named WAL area `a`; `srvFilesCH_A : srvFilesCH ⊣⊢ ∃ a, srvFilesCHA … a`) and `srvCrashRows dd a`
+   (`walCrashTok (W := a.W)` ∗ the area's root geometry under `dd` ∗ the spine `osSpineDur jd [member, snap] J`).
+   **Trusted text:** `bootstrapCrashContract`'s first case (`InvCrashImage.lean`; `bootstrapCrashContract.law`,
+   `CrashInterim.lean`) quantifies the area `a`, takes `srvFilesCHA cfg.DataDir' id σ Hs D a ∗ srvCrashRows
+   cfg.DataDir' a` in place of `srvFilesCH cfg.DataDir' id σ Hs D`, and its post is `bootOkR … b (Kw := fun a' =>
+   ⌜a' = a⌝ ∗ srvCrashRows cfg.DataDir' a)`: the opened WAL's area is `a`, and the rows come back there. Go: `wal.Open`
+   on the area's directory returns a WAL over the area's own files (CS-15), and `bootstrap`'s first case (no
+   `.snap.db` recovery; no record written, F2) touches nothing the rows describe. The second case is unchanged.
+   Internal (defaulted, so every other use reads as before): `wal.restartOk … Kw` (`Kw h.toWalA` inside its `∃ h`;
+   `wal.restartOk_monoK`), `bootOkR … Kw` (`bootOkR_monoK`); `srvDiskImageAt … ct P` (the files row `∃ Hs a,
+   srvFilesCHA … a ∗ P a ∗ walDanglingValid …`, `P` default `emp`); `bootstrapAtR … P Kw` (case 1: `∀ a`, pre
+   `srvFilesCHA … a ∗ P a`, post `bootOkR (Kw := Kw a)`); `NewServer.specRAt` takes `P Kw`; `srvCrashImageAt`'s
+   files row carries `srvCrashRows dd a` (produced by `memberGen_crash_law_holds`), and `srvCrashImageAt_disk`
+   returns the image at `P := srvCrashRows dd`; `bootstrapAtR_of_crash` at `P := srvCrashRows`, `Kw a := ⌜· = a⌝ ∗
+   srvCrashRows … a`. `NewServer.wp_proofRAt` drops `Kw aw` for now; `wp_proofRAt_keeps` takes it (next). No axiom,
+   sorry, opaque or Link hypothesis added; the TCB counts are unchanged (370/0/89).
 
 ## 4. Recommendation
 

@@ -158,11 +158,18 @@ the fork's `catchUpWithBackend` (`bootstrap.go:761-818`) writes one when the bac
 WAL's commit, so the first case now asks `i ≤ σ.commit` (the only instance used, `bootstrapAtR_of_crash`,
 has it; a crash image with the backend ahead is returned with its reason, `NewServer.specC`). The second
 case needs no premise: its backend is the snapshot's file at `j = σ.b ≤ σ.commit` (`walReadFacts`), so
-`catchUpWithBackend` returns at once. -/
+`catchUpWithBackend` returns at once.
+
+(CS-21, packet §3 tie 7, decided by etcd-grove-03 2026-12-02) The first case takes the files at a named WAL
+area `a` (`srvFilesCHA`) with what a crash leaves there (`srvCrashRows`: the next generation's crash token, the
+area's root geometry, the data directory's durable spine), and relays them to `bootOkR`'s `wal.restartOk`
+at the opened WAL's area, which is `a` (`Kw`). Go: `wal.Open` on the area's directory returns a WAL over the
+area's own files, and `bootstrap` (its first case: no `.snap.db` recovery, no record written, F2) touches
+nothing the rows describe. -/
 def bootstrapCrashContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
     (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) : IProp GF :=
   iprop((□ ∀ (σ : StorContents) (Hs : WalHist) (i : w64) (L : List EntryModel) (D : backend.Data)
-      (M : GMap Loc MemStorNamesRec),
+      (M : GMap Loc MemStorNamesRec) (a : WalA GF),
     -- (row 3's F2, 2026-11-28) the backend's index at or below the WAL's commit: above it, the fork's
     -- `catchUpWithBackend` writes a `Save` (or a `SaveSnapshot` and a `Save`) during `bootstrap`, so the
     -- history would not pass through to `bootOkR`'s `wal.restartOk`
@@ -184,10 +191,11 @@ def bootstrapCrashContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
         (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
         ⌜EtcdVerifyOff⌝ ∗
         bootCfgRO cfg U ∗ memStorRegAuth M ∗
-        srvFilesCH cfg.DataDir' id σ Hs D }}
+        srvFilesCHA cfg.DataDir' id σ Hs D a ∗ srvCrashRows cfg.DataDir' a }}
       (App (Val (@! bootstrap)) (Val #cfg))
     {{ (b : Loc) (err : GoInterface), RET (PairV #b #err);
-        ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs i L D M b }}) ∗
+        ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗
+          bootOkR cfg γ id N dir σ Hs i L D M b (Kw := fun a' => iprop(⌜a' = a⌝ ∗ srvCrashRows cfg.DataDir' a)) }}) ∗
   (□ ∀ (σ : StorContents) (Hs : WalHist) (i : w64) (D : backend.Data) (j : w64) (Ls : List EntryModel)
       (Ds : backend.Data) (M : GMap Loc MemStorNamesRec),
     ⌜uint.nat i < σ.b ∧ uint.nat j = σ.b ∧

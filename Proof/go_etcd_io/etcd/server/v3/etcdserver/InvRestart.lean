@@ -176,14 +176,15 @@ def srvFilesC (dd : GoString) (id : w64) (σ : StorContents) (D : backend.Data) 
   iprop(∃ Hs : WalHist, srvFilesCH dd id σ Hs D)
 
 /-- (Item 2, 2026-11-28) **The files' history's indices are within raft's room** (`walFilesC`'s). -/
-theorem srvFilesCH_idxLe (dd : GoString) (id : w64) (σ : StorContents) (Hs : WalHist) (D : backend.Data) :
-    srvFilesCH (GF := GF) dd id σ Hs D ⊢ srvFilesCH dd id σ Hs D ∗ ⌜walIdxLe (2 ^ 61 - 1) Hs⌝ := by
-  unfold srvFilesCH
-  iintro ⟨⟨%a, %cid, %ha, Hw⟩, Hb⟩
+theorem srvFilesCHA_idxLe (dd : GoString) (id : w64) (σ : StorContents) (Hs : WalHist) (D : backend.Data)
+    (a : WalA GF) :
+    srvFilesCHA (GF := GF) dd id σ Hs D a ⊢ srvFilesCHA dd id σ Hs D a ∗ ⌜walIdxLe (2 ^ 61 - 1) Hs⌝ := by
+  unfold srvFilesCHA
+  iintro ⟨⟨%cid, %ha, Hw⟩, Hb⟩
   icases walFilesC_idxLe _ _ _ _ _ _ $$ Hw with ⟨Hw, %hidx⟩
   isplitl [Hw Hb]
   · iframe Hb
-    iexists a, cid
+    iexists cid
     isplitr
     · ipureintro; exact ha
     iexact Hw
@@ -191,14 +192,15 @@ theorem srvFilesCH_idxLe (dd : GoString) (id : w64) (σ : StorContents) (Hs : Wa
 
 /-- (Row 3, 2026-11-29) **The files' history's read has its commit within its last index**
 (`walFilesC`'s `walCommitLe`, for the restart's handover). -/
-theorem srvFilesCH_commitLe (dd : GoString) (id : w64) (σ : StorContents) (Hs : WalHist) (D : backend.Data) :
-    srvFilesCH (GF := GF) dd id σ Hs D ⊢ srvFilesCH dd id σ Hs D ∗ ⌜walCommitLe Hs⌝ := by
-  unfold srvFilesCH
-  iintro ⟨⟨%a, %cid, %ha, Hw⟩, Hb⟩
+theorem srvFilesCHA_commitLe (dd : GoString) (id : w64) (σ : StorContents) (Hs : WalHist) (D : backend.Data)
+    (a : WalA GF) :
+    srvFilesCHA (GF := GF) dd id σ Hs D a ⊢ srvFilesCHA dd id σ Hs D a ∗ ⌜walCommitLe Hs⌝ := by
+  unfold srvFilesCHA
+  iintro ⟨⟨%cid, %ha, Hw⟩, Hb⟩
   icases walFilesC_commitLe _ _ _ _ _ _ $$ Hw with ⟨Hw, %hcl⟩
   isplitl [Hw Hb]
   · iframe Hb
-    iexists a, cid
+    iexists cid
     isplitr
     · ipureintro; exact ha
     iexact Hw
@@ -206,14 +208,15 @@ theorem srvFilesCH_commitLe (dd : GoString) (id : w64) (σ : StorContents) (Hs :
 
 /-- (R3-38, review F1) **The files' history's saved commits are monotone** (`walFilesC`'s `walCommitMono`,
 for the restart's handover). -/
-theorem srvFilesCH_commitMono (dd : GoString) (id : w64) (σ : StorContents) (Hs : WalHist) (D : backend.Data) :
-    srvFilesCH (GF := GF) dd id σ Hs D ⊢ srvFilesCH dd id σ Hs D ∗ ⌜walCommitMono Hs⌝ := by
-  unfold srvFilesCH
-  iintro ⟨⟨%a, %cid, %ha, Hw⟩, Hb⟩
+theorem srvFilesCHA_commitMono (dd : GoString) (id : w64) (σ : StorContents) (Hs : WalHist) (D : backend.Data)
+    (a : WalA GF) :
+    srvFilesCHA (GF := GF) dd id σ Hs D a ⊢ srvFilesCHA dd id σ Hs D a ∗ ⌜walCommitMono Hs⌝ := by
+  unfold srvFilesCHA
+  iintro ⟨⟨%cid, %ha, Hw⟩, Hb⟩
   icases walFilesC_commitMono _ _ _ _ _ _ $$ Hw with ⟨Hw, %hcm⟩
   isplitl [Hw Hb]
   · iframe Hb
-    iexists a, cid
+    iexists cid
     isplitr
     · ipureintro; exact ha
     iexact Hw
@@ -221,11 +224,11 @@ theorem srvFilesCH_commitMono (dd : GoString) (id : w64) (σ : StorContents) (Hs
 
 /-- **The data directory of a crashed member's files is shorter than `2^60` bytes**
 (`srvFiles_dataDir_len`'s; item 3, 2026-11-28: at the files' history). -/
-theorem srvFilesCH_dataDir_len (dd : GoString) (id : w64) (σ : StorContents) (Hs : WalHist)
-    (D : backend.Data) :
-    srvFilesCH (GF := GF) dd id σ Hs D ⊢ ⌜dd.length < 2 ^ 60⌝ ∗ srvFilesCH dd id σ Hs D := by
-  unfold srvFilesCH
-  iintro ⟨⟨%a, %cid, %ha, Hw⟩, Hb⟩
+theorem srvFilesCHA_dataDir_len (dd : GoString) (id : w64) (σ : StorContents) (Hs : WalHist)
+    (D : backend.Data) (a : WalA GF) :
+    srvFilesCHA (GF := GF) dd id σ Hs D a ⊢ ⌜dd.length < 2 ^ 60⌝ ∗ srvFilesCHA dd id σ Hs D a := by
+  unfold srvFilesCHA
+  iintro ⟨⟨%cid, %ha, Hw⟩, Hb⟩
   have hf := a.fits
   rw [ha] at hf
   have hl : (srvWalDirOf dd).length < 3800 := hf.1
@@ -234,7 +237,7 @@ theorem srvFilesCH_dataDir_len (dd : GoString) (id : w64) (σ : StorContents) (H
   isplitr
   · ipureintro; omega
   iframe Hb
-  iexists a, cid
+  iexists cid
   iframe Hw
   ipureintro; exact ha
 
@@ -330,7 +333,8 @@ default) at a graceful stop, raft's crash token `nodeCrashTok γ.cl id` from a c
 `srvCrashImageAt_disk`, so that the restart keeps it tied to the arm.) -/
 def srvDiskImageAt (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) (S : RaftState)
     (σ : StorContents) (i : w64) (A : List EntryModel) (D : backend.Data) (m : Membership)
-    (M : GMap Loc MemStorNamesRec) (ct : CrashNames → IProp GF := fun _ => iprop(emp)) : IProp GF :=
+    (M : GMap Loc MemStorNamesRec) (ct : CrashNames → IProp GF := fun _ => iprop(emp))
+    (P : WalA GF → IProp GF := fun _ => iprop(emp)) : IProp GF :=
   iprop((∃ x, nodeVacantA γ.cl id x ∗ ct x) ∗ raftState γ.cl id S ∗
     ⌜ρ.rd.raft.raft = γ ∧ ρ.rd.kv.c0 = W64 0⌝ ∗ srvRLogLb ρ.rd.raft A ∗
     ⌜uint.Z i = uint.Z ρ.rd.raft.ai0 + A.length ∧
@@ -348,7 +352,11 @@ def srvDiskImageAt (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) (S 
     (letI : MemStorReg GF := ⟨γ.reg⟩; memStorRegAuth M) ∗
     -- (item 3, 2026-11-28, approved by coordinator-E on #50 22:57:17Z) the files at their history `Hs`,
     -- and its dangling snapshot records valid snapshots of the cluster (`walDanglingValid`)
-    (∃ Hs : WalHist, srvFilesCH dd id σ Hs D ∗ walDanglingValid γ.cl (γ.snapLoc id) Hs) ∗
+    -- (CS-21, packet §3 tie 7, decided by etcd-grove-03 2026-12-02) at a named WAL area `a` (`srvFilesCHA`),
+    -- with the row `P a` there: `emp` (the default) at a graceful stop, what a crash leaves at the area
+    -- (`srvCrashRows`) from a crash image (`srvCrashImageAt_disk`), so that the restart keeps it tied to the files
+    (∃ (Hs : WalHist) (a : WalA GF), srvFilesCHA dd id σ Hs D a ∗ P a ∗
+      walDanglingValid γ.cl (γ.snapLoc id) Hs) ∗
     -- (restart S6a, (b′)) the member's snapshot directory: the invariant its first start allocated
     -- (at raft's names for the member, its images' certificate the cluster's auth mode's), and the
     -- member's removal counter, at most one past the image's index; (S6a-2) the invariant's
@@ -867,6 +875,17 @@ def bootOkR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft)
     -- translated and proved (`bootstrappedServer.Close.spec`, one-shot: it takes the backend's whole
     -- open token), and `NewServer`'s proof reassembles what it takes; until then the opaque
     -- `"#Hclose" ∷ □ {{ True }} b.Close() {{ True }}`, false (a second call panics)
+
+/-- (CS-21, tie 7) **The relay `Kw` is monotone** (`wal.restartOk_monoK`'s, under `bootOkR`'s records). -/
+theorem bootOkR_monoK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft) (id : w64)
+    (N : Nat) (dir : w64 → List GoString) (σ : StorContents) (Hs : WalHist) (i : w64) (L : List EntryModel)
+    (D : backend.Data) (M : GMap Loc MemStorNamesRec) (b : Loc) (Rw : TRow GF)
+    (Kw Kw' : WalA GF → IProp GF) (hK : ∀ a, Kw a ⊢ Kw' a) :
+    bootOkR (GF := GF) cfg γ id N dir σ Hs i L D M b Rw Kw ⊢ bootOkR cfg γ id N dir σ Hs i L D M b Rw Kw' := by
+  unfold bootOkR
+  iterate 16 refine exists_mono fun _ => ?_
+  iterate 7 refine sep_mono_right ?_
+  exact sep_mono_left (wal.restartOk_monoK _ _ _ _ _ _ _ _ hK)
 
 
 /-- **`bootstrap`'s contract on a stopped member's data directory** (DRAFT, R2c; L3; a premise, as

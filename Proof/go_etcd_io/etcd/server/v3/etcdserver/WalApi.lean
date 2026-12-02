@@ -963,6 +963,16 @@ theorem wal.bootOk_startK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) 
   iframe Hr Hsy Ho Hm Hp Hc Hsp
   ipureintro; exact ⟨Hw, Hd, Hg⟩
 
+/-- (CS-21, tie 7) **The relay `Kw` is monotone** (a caller weakens the crash contract's relay, as
+`NewServer`'s restart proof does to the default `emp` before it opens the slot). -/
+theorem wal.restartOk_monoK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id cid : w64)
+    (w : Loc) (σ : StorContents) (Hs : WalHist) (Kw Kw' : WalA GF → IProp GF) (hK : ∀ a, Kw a ⊢ Kw' a) :
+    wal.restartOk (GF := GF) cfg id cid w σ Hs Kw ⊢ wal.restartOk cfg id cid w σ Hs Kw' := by
+  unfold wal.restartOk
+  refine sep_mono_left (exists_mono fun h => ?_)
+  iterate 8 refine sep_mono_right ?_
+  exact hK _
+
 /-- (P5, 2026-11-25) **What a restart's crash-aware durability takes from `wal.restartOk`**: the open WAL
 `h` at `w`, its history `Hs` (row 3, 2026-11-28: the files' history, passed through; the reader's records
 `walRead Hs = some σ`, no longer the eager fold, the index bound or the commit-le), the whole history

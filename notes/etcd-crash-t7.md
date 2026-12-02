@@ -783,3 +783,24 @@ Next, in order:
    `BootStore`, `StopShutdown`, Spec `NewServerR` 2, `NewServerCrash` 2, `NewServerCanonical` 1); then `bootstrapAtR`'s
    `P`/`Kw` and `srvCrashImageAt_disk` keeping the rows.
 3. The law (CS-19 § item 3), packet §3 tie 7, `tcb-report --check`.
+
+## CS-21 (2026-12-02, agent CS-21 of etcd-grove-03): tie 7 items (2)-(3) done; `wp_proofRAt_keeps` next
+
+**START HERE.** Done: (2) `srvDiskImageAt … ct P` (`InvRestart.lean`): the files row is `∃ Hs a, srvFilesCHA dd
+id σ Hs D a ∗ P a ∗ walDanglingValid …` (`P` default `emp`; `StopShutdown` builds it with `emp`);
+`srvFilesCHA_{dataDir_len,idxLe,commitLe,commitMono}` replace the `srvFilesCH_*` ones (only `NewServerR` used them);
+`wal.restartOk_monoK` (`WalApi.lean`), `bootOkR_monoK`; `bootstrapAtR … P Kw` (`NewServerRAt.lean`; case 1 `∀ a`,
+pre `srvFilesCHA … a ∗ P a`, post `bootOkR (Kw := Kw a)`; case 2 unchanged); `_of_restart` at the defaults,
+`_of_crash` at `P := srvCrashRows cfg.DataDir'`, `Kw a a' := ⌜a' = a⌝ ∗ srvCrashRows … a`; `NewServer.specRAt`
+takes `P Kw` (`specR_of_RAt`: `emp`; `wp_proofC`: the crash ones); `srvCrashImageAt_disk` returns the image at
+`P := srvCrashRows dd` (stopgap gone). `NewServer.wp_proofRAt` names the area `aw`, passes `Pw aw` to case 1 and
+drops the relay `Kw aw` after it (`bootOkR_monoK` to `emp`), converts to `srvFilesCH` in case 2.
+(3) `bootstrapCrashContract` case 1 (`InvCrashImage.lean`): `∀ … a`, pre `srvFilesCHA cfg.DataDir' id σ Hs D a ∗
+srvCrashRows cfg.DataDir' a`, post `bootOkR … (Kw := fun a' => ⌜a' = a⌝ ∗ srvCrashRows cfg.DataDir' a)`; packet §3
+tie 7 (`notes/etcd-restart-axioms-packet.md`).
+
+Verified: full build 20261202-225622-1525813, `tcb-report --check` matches (370/0/89; the law is a definition, no `--update` needed).
+
+Next: `wp_proofRAt_keeps` (CS-19 § item 4, CS-15): instead of dropping `Kw aw` in `wp_proofRAt`'s case 1, carry it
+to the keep row (`wal.restartOk_startK` gives `Kw h.toWalA`, so `h.toWalA = aw` and `srvCrashRows dd aw`); case 2
+(the `.snap.db` recovery) has no rows, so the keep row there needs its own source or a case split.
