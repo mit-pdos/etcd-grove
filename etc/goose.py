@@ -1280,6 +1280,32 @@ PROJECTS = [
         module_models={"github.com/emirpasic/gods": "models/gods"},
     ),
     Project(
+        name="epaxos-star",
+        # EPaxos* (notes/epaxos-optimized-quorum-plan.md §7-8, etcd-grove#76): the epaxos fork with
+        # EPaxos*'s recovery and optimized fast quorum (Ryabinin, Gotsman, Sutra, OPODIS'25), a copy of
+        # project epaxos's tree with the M0 series on top, `examples/dsverify/epaxos-star` (the same Go
+        # module path). Into the part `EpaxosStar/`, otherwise project epaxos's configuration; its
+        # modules declare `Epaxos/`'s names, so nothing outside the part imports it. M3's swap (§7.1)
+        # retires project epaxos.
+        repo=None,
+        rev=None,
+        local=os.path.join("examples", "dsverify", "epaxos-star"),
+        root="EpaxosStar",
+        lean_roots=["github.com/imdea-software/swiftpaxos-epaxos=EpaxosStar",
+                    "github.com/emirpasic/gods=",
+                    "github.com/mit-pdos/etcd-grove/examples/lib/remote=Net",
+                    "github.com/mit-pdos/etcd-grove/examples/lib/scw=Net",
+                    "github.com/mit-pdos/etcd-grove=", "github.com/anishathalye/porcupine=",
+                    "net=Net", "os=", "syscall=", "io/fs=", "internal/poll=", "internal/syscall=",
+                    "bufio=", "encoding/json=", "net/url=", "path=", "crypto/tls=",
+                    "golang.org/x/net/http/httpguts=Net", "vendor=Net", "go/token=Net"],
+        packages=["./rpc", "./dlog", "./config", "./state", "./replica/defs", "./replica",
+                  "./epaxos", "./master", "./examples/epaxosnet"],
+        owned=[os.path.join("github_com", "imdea_software", "swiftpaxos_epaxos")],
+        std_models=["net/rpc", "net/http", "encoding/json"],
+        module_models={"github.com/emirpasic/gods": "models/gods"},
+    ),
+    Project(
         name="paxos",
         # paxos (notes/paxos-plain-plan.md; etcd-grove#76; until 2026-12-01 the kit dsv-paxos,
         # notes/dsv-paxos.md): a write-once register decided by dsverify-lab's fork of xiang90/paxos

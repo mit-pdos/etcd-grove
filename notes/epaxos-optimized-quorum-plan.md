@@ -968,3 +968,131 @@ With (a), §7.4's patches stand, with Γ3's quorum `n - e` and e = `min(f, floor
 N <= 4, e = 1 at N = 5 (`fastPathQuorum` = n - e, replacing Gryff's thrifty/non-thrifty formula), Γ4 as §9.2, and a scenario
 test of §9.3's runs at e = 2 (run (ii) must not accept the stale base, run (i) must commit p1's value)
 to show why N = 5 takes e = 1: written once the copy exists, as the first failing test of Γ4.
+
+## 10. M1: model and invariant (2026-12-02)
+
+*Helper h107 of i76, branch `epaxos-star-m1/2026-12-02` (off M0 at `ced566d9de`). Lean: the part
+`EpaxosStar/` and its model; no `sorry`, no axiom, nothing of `Epaxos/` or `epaxos_robust` changed.*
+
+### 10.1 Infrastructure (§8.4's list, done)
+
+- `etc/goose.py`: project `epaxos-star` (`local` `examples/dsverify/epaxos-star`, root `EpaxosStar`,
+  otherwise project `epaxos`'s configuration); its 21 translated files are in `EpaxosStar/{Code,
+  GeneratedProof}/`. Goose translated every function of the series (no closures, no floats).
+- `etc/gen-init.py`: `PLAIN_PARTS` entry `epaxos-star` (root `EpaxosStar`, the program `epaxosnet`'s
+  `PkgTable`). Its configuration is epaxos's, except for `epaxos`: the series removed `deferMap`
+  (TryPreAccept's), so `epaxos_star_special` replaces that package's configuration. `part_special`
+  gives a part at another root its own configuration of a shared Go path (`PART_OWN_CFG`), where
+  before a second configuration of a path was an error.
+- `etc/copy-part.py`: part `EpaxosStar` (sources `Epaxos/`, then the main tree; roots the nine package
+  facts `Proof/<pkg>/Base.lean`, which the generated initializers import). Nine copies, each with the
+  script's first line. As M3 needs more of `Epaxos/`'s modules, add them to `epaxosstar_roots`. A copy
+  that changes becomes the part's own (delete its first line).
+- `lakefile.toml`: `lean_lib EpaxosStar` (glob `EpaxosStar.+`), in `defaultTargets`.
+- `etc/exit-check.py`: a Go module path that two `examples/` directories declare now resolves per
+  program. A program of part `R` gets the directory of the project translating into `R`. Today only
+  `Epaxos/`'s programs exist, so the check reads `examples/dsverify/epaxos` as before.
+- Not yet: `etc/tcb-collections/epaxos-star.txt`, a `Link`, `Results`. They come with M2's theorem.
+
+### 10.2 The model (`EpaxosStar/Proof/github_com/imdea_software/swiftpaxos_epaxos/Model/`)
+
+| file | what |
+|---|---|
+| `State.lean` (≈900 lines) | `EpN` (n, f, e with `n ≥ 2f+1`, `n+1 ≥ 2e+f`, `e ≤ f`), `EpCmd` (the command operations), messages, `LbRec`/`InstRec`/`RState` with M0's new fields, and the handlers. The handlers mirror `epaxos.go` statement by statement: `hPropose`/`startPhase1`, `hPreAccept`, `hPreAcceptReply` (EPaxos*'s fast rule), `hAccept`, `hAcceptReply`, `hCommit`, `committedHere`, `hRecover`, `hPrepare`, `hPrepareReply`, `recoverFromQuorum`, `invalidating`, `validateHere`, `hValidate`, `hValidateOK`, `addInvalidating`, `hWaiting`, `checkWaiting` (a fuel-bounded fixpoint: one pass per entry, plus one), `endWait`, `recoveryAccept[Nop]`, `recoveryCommit`, `recoveryLB` |
+| `Sys.lean` | the system, `Step` (`propose`, `deliver`, `lose`, `recover`, `beLeader`), `Reach`, `Reachable` |
+| `InvDefs.lean` | the invariant `Inv` (19 conjuncts, table below) and its vocabulary |
+| `Init.lean` | `inv_init : Inv (Sys.init t)` |
+| `Replay.lean` | `exec1` (an executable step, proved to be a `Step`) and three replays, each `∃ S, Reachable S ∧ chk S = true` by `decide +kernel`. **`replay_fast_validate`**: at n = 5, e = 2, a fast commit, then a recovery through Validate with an empty I (l. 64) that commits the same value. **`replay_waiting`**: M0's `waitSetup` at n = 5, ending with Waiting(0.0, 1) sent, `lb.waiting`, and I = {3.0}. **`replay_nop`**: at n = 3, the Nop of l. 56, committed at two replicas, then the coordinator's re-proposal (l. 91-92). `#print axioms` of all four theorems: propext, Classical.choice, Quot.sound |
+
+**How it departs from `Epaxos/`'s model (for M2's sake):**
+- **Ballots, seq, deps entries, `crtInstance` and `waitingK` are `Int`, not `w32`.** M3 shows they
+  stay in range.
+- **Commands are a type `C` with an `EpCmd` instance.** M3 uses `WCmd`; the replays use a three-case
+  type.
+- **The conflicts map is the list of its registrations (`regs`).** `updateAttributes` reads it through
+  `lastOf`/`maxSeqKey`/`keyCand`, as the map's maxima. M3's representation invariant relates the two.
+- **The ghost is a log of events and every message sent.** The messages travel on FIFO streams, one
+  per ordered pair: no duplication. That is watch item 1, taken from the stream model: no per-sender
+  bitmap was added to the code.
+- **Excluded:**
+  - the executor (`ExecedUpTo`, `CommittedUpTo`, the store);
+  - `maxSeq` (written, never read);
+  - `committedDeps` (read only when N > 7);
+  - the handlers' client replies (the deployment's `Dreply` is true);
+  - beacons.
+
+**A model finding (no code change).** `Epaxos/`'s model lets any replica recover any in-range
+instance at any time. EPaxos*'s model must not. Suppose an instance nobody has proposed is recovered:
+its owner answers the Prepare with status NONE and then proposes the instance, and `startPhase1`
+overwrites the promise (§8.5 watch item 5). At n = 3, e = 1 that breaks agreement:
+- q recovers p.k with Q = {q, p}. Since p ∈ Q, l. 56 accepts a Nop at ballot b, and Q commits it.
+- Meanwhile p overwrote its promise, proposes c in p.k, and takes the fast path with the third replica
+  alone (n - e - 1 = 1 reply).
+
+The code never does this: `executeCommands` recovers only instances up to `crtInstance[q]`, and a
+replica raises its `crtInstance[q]` only on messages about instances q proposed. `Step.recover` now
+requires `x.i ≤ crtInstance[x.q]` of the recovering replica. `Inv.ownRowFresh` states what makes the
+overwrite safe.
+
+### 10.3 The paper's App. D on the model (`InvDefs.lean`)
+
+| App. D | `Inv` conjunct | stated as |
+|---|---|---|
+| Inv. 1 Agreement | `agreement` | every Commit sent and every replica's commit of `x` has one value (`commitIssued`) |
+| Inv. 2 Visibility | `visibility` | committed non-Nop `x ≠ x'` with `conflictBatch` payloads: `inDeps` one way |
+| Inv. 3 | `preAcceptOnce` | at most one `preAccepted` event per (replica, instance) |
+| Inv. 4 | `stableDecided` | an `accepted`/`committed` event of p ⇒ p's instance status ≥ ACCEPTED now (also watch item 5) |
+| Inv. 5 | `abalDecided` | `abal vbal > 0` ⇒ status ≥ ACCEPTED |
+| Inv. 6 | `keepsPayload`, `initUnique`, `regCovers` | after pre-accepting or validating `c`: cmds = c, or Nop when no longer pre-accepted; all pre-accepts and validations of `x` carry one payload and one initial attribute pair (App. D's remark for Lemma 11; watch item 3); the conflicts map covers every such payload (Nop ⋈ everything, departure 4) |
+| Inv. 7 | `fastSeen` | after a fast commit of `v`: every recovery quorum (`recQuorum`: n - f RecoverOKs at one ballot, distinct acceptors) that reaches l. 57 (`reaches57`) has `|R| ≥ |Q| - e` and every reply of R has `v` |
+| Inv. 8 | `preAcceptsCover` | two pre-accepts by one replica of conflicting payloads: one in the other's reported deps |
+| Inv. 9a/b | `chosenSafe` | `slowChosen x b v` (n - f distinct `accepted` events at b) ⇒ every Accept and Commit at `b' ≥ b` is `v` |
+| Inv. 10a/b | `fastSafe` | a fast commit of `v` ⇒ every Accept and Commit of `x` is `v` |
+| Props. 17-18 | `decidedOrigin` | an accepted or committed non-Nop value is a quorum's union of pre-accepts (`unionOfQuorum`) or a Validate-phase Accept (`recAccept`, l. 64/73) |
+| Lemma 9 (code form) | `validateFinds` | a validation of `x` with `D` reports every earlier pre-accepted/validated `y` of the replica with a conflicting payload, `y ∉ D`, `x ∉ initDeps(y)`, unless `y` is committed there as a Nop or with `x` in its deps |
+| Lemma 12 | `waitingExcludesFast` | Waiting(`x'`, `k'`) with `k' > n - f - e` excludes the fast path of a conflicting `x`, neither in the other's initial deps |
+| Lemma 11 | — | M2's own lemma inside `fastSafe` (l. 65's second disjunct); no conjunct |
+| watch item 2 | `ackSound` | an AcceptOK(`x`, `b`) comes from a replica that accepted at `b`, or committed the value every Accept at `b` carries |
+| — | `stateRecorded` | a replica's ACCEPTED/COMMITTED instance is in the history at its `vbal` |
+| watch item 5 | `ownRowFresh` | nothing in a replica's own row past its `crtInstance` |
+| watch item 6 | `ballotsOwned` | an acceptance is at the initial ballot `x.q` or at a recovery ballot `≥ n` |
+| Lemmas 19-20 | — | the executor's, framed over `Epaxos/`'s `InvExec` in M2 (§7.3, "Framing only") |
+
+### 10.4 What M2 must prove
+
+**The theorem.** `∀ S, Reachable S → Inv S`: `inv_init` and one preservation lemma per `Step`
+constructor, i.e. per handler. Then `epaxosStar_model_safe` (Agreement and Visibility over every
+reachable system, every `EpN`), in a `Results.lean` with `#print axioms`.
+
+**Auxiliary conjuncts.** `Inv` is not inductive as stated. Expect to add these first, in
+`InvDefs.lean` or a `Model/Proof/Aux*.lean`:
+- one Accept value per (x, b) (one coordinator per ballot, and it sends at most once per ballot);
+- RecoverOK soundness: a reply's `(vballot, status, command, seq, deps, initSeq, initDeps)` is the
+  sender's state at the time, so it is backed by the sender's events;
+- promises only rise: `bal` never lowered. The exception is `startPhase1`'s overwrite, which
+  `ownRowFresh` excludes. That needs "every instance of row p named anywhere is ≤ p's
+  `crtInstance[p]`";
+- the bookkeeping:
+  - `prepareReplies` have distinct acceptors, and its first `qSize` entries are the quorum;
+  - `validateOKs` ⊆ Q;
+  - `rmax = |R|`;
+  - `lb.cmds/seq/deps` is the chosen reply's;
+  - `waitingK` is monotone and ≤ some sent Waiting's `k`;
+- the conflicts map only rises (`regs` only grows), and `initDeps ⊑ deps` pointwise for pre-accepts.
+
+**Dividing the work.** M2 can split as §7.3 says, with one file per handler under `Model/Proof/`:
+- (a) the Paxos part: Invs. 4, 5, 9, Agreement, `ackSound`;
+- (b) the fast path and Validate: Invs. 6, 7, 10, Lemmas 9, 11, 12;
+- (c) Visibility, Inv. 8, Props. 17-18.
+
+`checkWaiting` is a fuel-bounded loop. Its preservation is an induction over passes and entries,
+each `endWait` a `recoveryAccept`/`recoveryCommit`.
+
+**What M3 inherits** (the refinement, not M2's concern):
+- the w32 ranges;
+- the map's representation;
+- `seqAt` on a `nil` instance: the Go code would panic there, so M3 must show `updateAttributes`
+  only names instances the replica holds;
+- `Dreply`;
+- N ≤ 7 (`allCommitted`);
+- PreferredPeerOrder.
