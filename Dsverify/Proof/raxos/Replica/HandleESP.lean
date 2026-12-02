@@ -48,7 +48,7 @@ theorem wp_HandleESP (γ : QNames) (k : Nat) (re req : Loc) (m : PM) :
   iunfold isRecorder at Hre'
   icases Hre' with ⟨%cb, %γs, %ch, %γc, %mu, #Hcb, #Hst, #Hch, #Hchb, #Hname, #Hmu, #Hmux, #Hinv, %Hk⟩
   iunfold pmFacts at Hfacts
-  icases Hfacts with ⟨%p, %me, %Hp, #Hsend, #Hbatches, #Hdec⟩
+  icases Hfacts with ⟨%p, %me, %Hp, #Hsend, #Hbatches, #Hdec, %Hslen⟩
   iunfold repPM at Hreq
   icases Hreq with ⟨%x, %sps, #Hx, %Hxu, %Hxf, #HP, #Hsps, #Hslots⟩
   rw [Hp]
@@ -149,7 +149,9 @@ theorem wp_HandleESP (γ : QNames) (k : Nat) (re req : Loc) (m : PM) :
       wp_apply wp_bag_send γc ch _ (decisionP γ) $$ [$Hchb]
       · unfold decisionP
         isplitl []
-        · iapply decidedSlotsP_of $$ [$Hisl $Hpsl $Hdsl $Hacc]
+        · iapply decidedSlotsP_of γ _ _ _ _ _ _ (by
+            have h1 := Hi.2.2; have h2 := Hi.2.1; have h3 := Hspl; have h4 := Hsl; word)
+            $$ [$Hisl $Hpsl $Hdsl $Hacc]
         · ipureintro; dsimp only; simp at Hif; word
       iframe
       ipureintro; rfl

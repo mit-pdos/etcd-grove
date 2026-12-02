@@ -6,6 +6,7 @@ the slot is piggybacked on the next proposal.
 -/
 module
 
+public import Dsverify.Proof.raxos.Cons.Short
 public import Dsverify.Proof.raxos.Proxy.RunDecideGhost
 public import Dsverify.Proof.raxos.Proxy.RunSmrCode
 public import Dsverify.Proof.raxos.Proxy.RunRemove
@@ -39,6 +40,8 @@ theorem wp_handleProposeResponse
   intro γ cf k pr γq m
   wp_start as ⟨#Hsh, Hown, Hm⟩
   iunfold proposeRespP at Hm
+  icases Hm with ⟨Hm, Htok⟩
+  iunfold proposeRespD at Hm
   icases Hm with ⟨%ids, %ids0, #Hdecs, #Hdec, %lead, #Hinit⟩
   wp_auto
   wp_if_destruct
@@ -174,9 +177,14 @@ theorem wp_handleProposeResponse
     as ⟨%slots'', %c', %D', %Bm', Hrl, Hsl, Hlog, Hsmr⟩
   · iframe Husm Hrl Hsl Hlog Hsmr
   iunfold decState at Hdecst
-  icases Hdecst with ⟨%ls, %ps, %ds, Hls, Hps, Hds, Hdsp, Hlcap, Hpcap, Hdcap⟩
+  icases Hdecst with ⟨%ls, %ps, %ds, %rs, Hls, Hps, Hds, Hdsp, Hlcap, Hpcap, Hdcap, Hrs, %Hrsl⟩
   iunfold decidedSlotsP at Hdsp
   icases Hdsp with ⟨%is, %prs, %dsls, %dss, #His, #Hprs, #Hdsls, %Hlens, #Hall⟩
+  ihave %Hisl := ownSlice_len $$ His
+  ihave Hrs : [∗list] r ∈ rs ++ [sint.Z m.index'], respTok γ k r $$ [Hrs Htok]
+  · iapply BigSepL.bigSepL_snoc.2; iframe
+  icases respToks_len_keep γ k _ $$ Hrs with ⟨Hrs, %Hrslen⟩
+  simp only [List.length_append, List.length_singleton] at Hrslen
   wp_auto
   wp_bind (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.int)))) (Val (LiteralValueV _)))
   iapply wp_slice_literal (V := w64) (t := go.int) [m.index']
@@ -222,14 +230,22 @@ theorem wp_handleProposeResponse
   isplitr
   · ipureintro; exact Hlpb
   isplitr [Hch Hauth Htoks Hits Hts Htlp Hepo]
-  · iunfold decState
-    iexists ls', ps', ds'
-    iframe Hls Hps Hds Hlcap Hpcap Hdcap
+  · icases (BI.and_intro .rfl (ownSlice_len ls' _ _)).trans BI.persistent_and_sep_mp $$ His'
+      with ⟨His', %Hisl'⟩
+    iunfold decState
+    iexists ls', ps', ds', rs ++ [sint.Z m.index']
+    iframe Hls Hps Hds Hlcap Hpcap Hdcap Hrs
+    isplitl; rotate_left
+    · ipureintro; simp only [List.length_append, List.length_singleton] at Hisl' ⊢; omega
     iunfold decidedSlotsP
     iexists is ++ [m.index'], prs ++ [m.proposer'], dsls ++ [m.decisions'], dss ++ [ids]
     iframe His' Hprs' Hdsls'
     isplitr
-    · ipureintro; simp [Hlens.1, Hlens.2.1, Hlens.2.2]
+    · ipureintro
+      simp only [List.length_append, List.length_singleton]
+      obtain ⟨h1, h2, h3, h4⟩ := Hlens
+      have h5 := Hisl.1
+      refine ⟨by omega, by omega, by omega, by omega⟩
     iapply BigSepL.bigSepL_snoc.2
     isplitl []
     · iapply BigSepL.bigSepL_impl $$ Hall
@@ -246,7 +262,7 @@ theorem wp_handleProposeResponse
     iframe Hdecs Hdec
     ipureintro
     refine ⟨?_, ?_, Hok.2.1⟩
-    · rw [← Hlens.2.2]; simp
+    · rw [← Hlens.2.2.1]; simp
     · rw [← Hlens.1]; simp
   iframe Hepo
   iunfold ownProp

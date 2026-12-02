@@ -228,7 +228,7 @@ theorem wp_handleClientBatch
       iintro -
       wp_auto
       wp_join with [Hdec]
-      · wp_apply (wp_hdn γ pr) $$ [$Hdec] as Hdec
+      · wp_apply (wp_hdn γ k pr) $$ [$Hdec] as Hdec
         · iframe Hdecch
         wp_join_done
       wp_apply time.wp_Now as %tn2 -

@@ -337,7 +337,7 @@ theorem newProxy_proof
           show List.replicate 0 (zero_val GoSlice) = ([] : List GoSlice) from rfl,
           show List.replicate 0 (zero_val GoString) = ([] : List GoString) from rfl,
           show List.replicate 0 (zero_val Slot) = ([] : List Slot) from rfl, List.nil_append]
-        ihave Hdec := np_decState γ pr_ptr ls ps ds $$ lastDecidedIndexes lastDecidedProposers
+        ihave Hdec := np_decState γ k pr_ptr ls ps ds $$ lastDecidedIndexes lastDecidedProposers
           lastDecidedDecisions Hls Hps Hds Hlsc Hpsc Hdsc
         ihave Hprop := np_ownProp γ k pr_ptr γq pri γpri its t2 (W64 0) $$ proposeRequestIndex Hpri
           Hγq instanceTimeouts Hits lastTimeProposed batchTime

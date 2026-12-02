@@ -47,28 +47,30 @@ theorem rn_decidedSlotsP_empty (γ : QNames) (a b c : GoSlice) :
   · ipureintro; simp
   iapply BigSepL.bigSepL_nil.2; iempintro
 
-/-- Fresh, empty decided slots (the reset). -/
-theorem rn_decState_reset (γ : QNames) (pr : Loc) (a b c : GoSlice) :
+/-- Fresh, empty decided slots (the reset; the receipts stay). -/
+theorem rn_decState_reset (γ : QNames) (k : Nat) (pr : Loc) (a b c : GoSlice) (rs : List Int) :
     ⊢@{IProp GF} pr.[Proxy, go!"lastDecidedIndexes"] ↦ a -∗
       pr.[Proxy, go!"lastDecidedProposers"] ↦ b -∗ pr.[Proxy, go!"lastDecidedDecisions"] ↦ c -∗
       a ↦* ([] : List w64) -∗ b ↦* ([] : List w32) -∗ c ↦* ([] : List GoSlice) -∗
       ownSliceCap w64 a (DFrac.own 1) -∗ ownSliceCap w32 b (DFrac.own 1) -∗
-      ownSliceCap GoSlice c (DFrac.own 1) ==∗ decState γ pr := by
-  iintro Hl Hp Hd Ha Hb Hc Hca Hcb Hcc
+      ownSliceCap GoSlice c (DFrac.own 1) -∗ ([∗list] r ∈ rs, respTok γ k r) ==∗ decState γ k pr := by
+  iintro Hl Hp Hd Ha Hb Hc Hca Hcb Hcc Hrs
+  ihave %Ha0 := ownSlice_len $$ Ha
   imod (rn_decidedSlotsP_empty γ a b c) $$ Ha Hb Hc with #Hds
   imodintro
   iunfold decState
-  iexists a, b, c
+  iexists a, b, c, rs
   iframe
-  iexact Hds
+  iframe #
+  try (ipureintro; simp at Ha0; omega)
 
 theorem wp_handleDecisionNotification : handleDecisionNotification_spec (GF := GF) (hG := hG) := by
-  intro γ pr
+  intro γ k pr
   wp_start as ⟨#Hch, Hds⟩
   iunfold chanField at Hch
   icases Hch with ⟨%ch, %γc, #Hchf, #Hbag⟩
   iunfold decState at Hds
-  icases Hds with ⟨%ls, %ps, %ds, Hl, Hp, Hd, #Hsl, Hca, Hcb, Hcc⟩
+  icases Hds with ⟨%ls, %ps, %ds, %rs, Hl, Hp, Hd, #Hsl, Hca, Hcb, Hcc, Hrs, %Hrsl⟩
   ihave #Hsl' := Hsl
   iunfold decidedSlotsP at Hsl'
   icases Hsl' with ⟨%is, %pps, %dsls, %dds, #His, #Hps, #Hdsl, %Hlens, #Hel⟩
@@ -77,9 +79,10 @@ theorem wp_handleDecisionNotification : handleDecisionNotification_spec (GF := G
   wp_if_destruct
   · iapply HΦ
     iunfold decState
-    iexists ls, ps, ds
+    iexists ls, ps, ds, rs
     iframe
     iframe #
+    ipureintro; exact Hrsl
   · wp_apply wp_bag_send $$ [Hbag]
     · iframe Hbag
       iunfold decisionP
@@ -94,13 +97,15 @@ theorem wp_handleDecisionNotification : handleDecisionNotification_spec (GF := G
     wp_apply +noauto (wp_slice_make2 (V := GoSlice)) as %c ⟨Hc, Hcap_c⟩
     · ipureintro; word
     simp only [List.replicate_zero]
+    ihave %Ha0 := ownSlice_len $$ Ha
     imod (rn_decidedSlotsP_empty γ a b c) $$ Ha Hb Hc with #Hds
     wp_auto
     iapply HΦ
     iunfold decState
-    iexists a, b, c
+    iexists a, b, c, rs
     iframe
-    iexact Hds
+    iframe #
+    try (ipureintro; simp at Ha0; omega)
 
 end proofs
 

@@ -252,11 +252,11 @@ theorem wp_InformDecisiong (γ : QNames) (r : Nat) (l cc : Loc) (ctx : GoInterfa
           (interface.mkOk (go.GoType.PointerType google_golang_org.grpc.ClientConn.ty) #cc)) ∗
         recConn γ r cc ∗ ctxOk ctx cd ∗ metadata.outMD ctx none ∗
         decsSend ml ds ∗ ⌜(encDecs ds).length < grpcMsgMax⌝ ∗ ⌜∀ d ∈ ds, dslotOk d⌝ ∗
-        ([∗list] d ∈ ds, decided γ d.index d.ids) }}
+        ⌜ds.length ≤ tickets.length⌝ ∗ ([∗list] d ∈ ds, decided γ d.index d.ids) }}
       (App (App (App (Val (l @!! go.GoType.PointerType consensusClient.ty @!! go!"InformDecision"))
         (Val #(interface.ok ctx))) (Val #ml)) (Val #slice.nil))
     {{ (out : Loc) (err : GoInterface), RET (PairV #out #err); True }} := by
-  wp_start as ⟨#Hl, #Hcc, #Hctx, #Hom, #Hsend, %Hw, %Hok, Hds⟩
+  wp_start as ⟨#Hl, #Hcc, #Hctx, #Hom, #Hsend, %Hw, %Hok, %Hdlen, Hds⟩
   iStructNamed Hl
   iunfold recConn at Hcc
   icases Hcc with ⟨#Hc, -, -, #He⟩
@@ -273,7 +273,9 @@ theorem wp_InformDecisiong (γ : QNames) (r : Nat) (l cc : Loc) (ctx : GoInterfa
     iintro %md -
     unfold informSpecH informSpecT
     iframe Hds
-    ipureintro; exact Hok
+    isplitr
+    · ipureintro; exact Hok
+    ipureintro; exact Hdlen
   wp_auto
   ihave Hown : (pbEmptyT (GF := GF)).own «$r0_ptr» $$ [«$r0»]
   · simp only [pbEmptyT]; iexists _; iexact «$r0»

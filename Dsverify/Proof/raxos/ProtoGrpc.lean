@@ -105,7 +105,8 @@ def fetchSpecT (γ : QNames) :
 /-- `/Consensus/InformDecision` (`Proto.lean`'s `informSpec` over the models). -/
 def informSpecT (γ : QNames) :
     GrpcMd → List DSlot → (Unit → IProp GF) → (GoString → IProp GF) → IProp GF :=
-  fun _ ds Φ _ => iprop(⌜∀ d ∈ ds, dslotOk d⌝ ∗ ([∗list] d ∈ ds, decided γ d.index d.ids) ∗ Φ ())
+  fun _ ds Φ _ => iprop(⌜∀ d ∈ ds, dslotOk d⌝ ∗ ⌜ds.length ≤ tickets.length⌝ ∗
+    ([∗list] d ∈ ds, decided γ d.index d.ids) ∗ Φ ())
 
 /-- **Recorder `r`'s service table**: `Consensus`' three unary methods, none flagged as never
 refusing (the plan's Q6). -/

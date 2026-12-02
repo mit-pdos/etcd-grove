@@ -275,7 +275,7 @@ theorem wp_extractDecidedSlots (γ : QNames) (p : Loc) (isl dsl psl : GoSlice) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ decidedSlotsP γ isl psl dsl }}
       (App (App (App (Val (p @!! go.GoType.PointerType Proposer.ty @!! go!"extractDecidedSlots"))
         (Val #isl)) (Val #dsl)) (Val #psl))
-    {{ (r : GoSlice), RET #r; ∃ ds, dsRep γ r ds }} := by
+    {{ (r : GoSlice), RET #r; ∃ ds, dsRep γ r ds ∗ ⌜ds.length ≤ tickets.length⌝ }} := by
   wp_start as #Hds
   iunfold decidedSlotsP at Hds
   icases Hds with ⟨%is, %ps, %dsls, %ds, #His, #Hps, #Hdsls, %Hlens, #Hdl⟩
@@ -284,7 +284,7 @@ theorem wp_extractDecidedSlots (γ : QNames) (p : Loc) (isl dsl psl : GoSlice) :
   ihave %Hl3 := ownSlice_len _ _ _ $$ Hdsls
   wp_auto
   have Hll : isl.len = dsl.len := by
-    have a := Hl1.1; have b := Hl3.1; have c := Hlens.1; have d := Hlens.2.2
+    have a := Hl1.1; have b := Hl3.1; have c := Hlens.1; have d := Hlens.2.2.1
     word
   rw [_root_.decide_eq_true Hll]
   wp_auto
@@ -297,7 +297,7 @@ theorem wp_extractDecidedSlots (γ : QNames) (p : Loc) (isl dsl psl : GoSlice) :
       "Hrc" ∷ ownSliceCap Loc r (DFrac.own 1) ∗
       "#Hq" ∷ repList repPMSlot qs .discard dacc ∗
       "#Hdec" ∷ ([∗list] d ∈ dacc, decided γ d.index d.ids) ∗
-      "%Hi" ∷ ⌜0 ≤ sint.Z i ∧ sint.Z i ≤ sint.Z isl.len⌝ : IProp GF) $$ [i rA HrAc]
+      "%Hi" ∷ ⌜0 ≤ sint.Z i ∧ sint.Z i ≤ sint.Z isl.len ∧ dacc.length = sint.nat i⌝ : IProp GF) $$ [i rA HrAc]
   · iexists W64 0, rA, [], []
     iframe
     iframe #
@@ -305,7 +305,7 @@ theorem wp_extractDecidedSlots (γ : QNames) (p : Loc) (isl dsl psl : GoSlice) :
     · iapply repList_nil
     isplitr
     · iapply BigSepL.bigSepL_nil.2; iempintro
-    ipureintro; word
+    ipureintro; exact ⟨by word, by word, by simp; rfl⟩
   wp_for HI
   wp_if_destruct
   · have Hlt : sint.Z i < sint.Z isl.len := by
@@ -357,14 +357,19 @@ theorem wp_extractDecidedSlots (γ : QNames) (p : Loc) (isl dsl psl : GoSlice) :
     iframe #
     isplitr
     · iapply BigSepL.bigSepL_nil.2; iempintro
-    ipureintro; word
+    ipureintro
+    refine ⟨by word, by word, ?_⟩
+    simp only [List.length_append, List.length_singleton, Hi.2.2]; word
   · have Hge : ¬ sint.Z i < sint.Z isl.len := by
       revert Hif; by_cases h : sint.Z i < sint.Z isl.len <;> simp [h]
     iapply HΦ
     iexists dacc
-    unfold dsRep
-    iexists qs
-    iframe #
+    isplitl []
+    · unfold dsRep
+      iexists qs
+      iframe #
+    ipureintro
+    have := Hi.2.2; have := Hi.2.1; have := Hl1.1; have := Hlens.1; have := Hlens.2.2.2; word
 
 /-- `extractDecisionSlots(indexes, decisions, proposers)`: the decided slots. -/
 theorem wp_extractDecisionSlots (γ : QNames) (p : Loc) (isl dsl psl : GoSlice) :
@@ -372,7 +377,8 @@ theorem wp_extractDecisionSlots (γ : QNames) (p : Loc) (isl dsl psl : GoSlice) 
       (App (App (App (Val (p @!! go.GoType.PointerType Proposer.ty @!! go!"extractDecisionSlots"))
         (Val #isl)) (Val #dsl)) (Val #psl))
     {{ (r : GoSlice), RET #r; ∃ (sps : List Loc) (ds : List DSlot), r ↦*□ sps ∗
-        repList repDecSlot sps .discard ds ∗ [∗list] d ∈ ds, decided γ d.index d.ids }} := by
+        repList repDecSlot sps .discard ds ∗ ([∗list] d ∈ ds, decided γ d.index d.ids) ∗
+        ⌜ds.length ≤ tickets.length⌝ }} := by
   wp_start as #Hds
   iunfold decidedSlotsP at Hds
   icases Hds with ⟨%is, %ps, %dsls, %ds, #His, #Hps, #Hdsls, %Hlens, #Hdl⟩
@@ -381,7 +387,7 @@ theorem wp_extractDecisionSlots (γ : QNames) (p : Loc) (isl dsl psl : GoSlice) 
   ihave %Hl3 := ownSlice_len _ _ _ $$ Hdsls
   wp_auto
   have Hll : isl.len = dsl.len := by
-    have a := Hl1.1; have b := Hl3.1; have c := Hlens.1; have d := Hlens.2.2
+    have a := Hl1.1; have b := Hl3.1; have c := Hlens.1; have d := Hlens.2.2.1
     word
   rw [_root_.decide_eq_true Hll]
   wp_auto
@@ -394,7 +400,7 @@ theorem wp_extractDecisionSlots (γ : QNames) (p : Loc) (isl dsl psl : GoSlice) 
       "Hrc" ∷ ownSliceCap Loc r (DFrac.own 1) ∗
       "#Hq" ∷ repList repDecSlot qs .discard dacc ∗
       "#Hdec" ∷ ([∗list] d ∈ dacc, decided γ d.index d.ids) ∗
-      "%Hi" ∷ ⌜0 ≤ sint.Z i ∧ sint.Z i ≤ sint.Z isl.len⌝ : IProp GF) $$ [i arr HrAc]
+      "%Hi" ∷ ⌜0 ≤ sint.Z i ∧ sint.Z i ≤ sint.Z isl.len ∧ dacc.length = sint.nat i⌝ : IProp GF) $$ [i arr HrAc]
   · iexists W64 0, rA, [], []
     iframe
     iframe #
@@ -402,7 +408,7 @@ theorem wp_extractDecisionSlots (γ : QNames) (p : Loc) (isl dsl psl : GoSlice) 
     · iapply repList_nil
     isplitr
     · iapply BigSepL.bigSepL_nil.2; iempintro
-    ipureintro; word
+    ipureintro; exact ⟨by word, by word, by simp; rfl⟩
   wp_for HI
   wp_if_destruct
   · have Hlt : sint.Z i < sint.Z isl.len := by
@@ -454,12 +460,16 @@ theorem wp_extractDecisionSlots (γ : QNames) (p : Loc) (isl dsl psl : GoSlice) 
     iframe #
     isplitr
     · iapply BigSepL.bigSepL_nil.2; iempintro
-    ipureintro; word
+    ipureintro
+    refine ⟨by word, by word, ?_⟩
+    simp only [List.length_append, List.length_singleton, Hi.2.2]; word
   · have Hge : ¬ sint.Z i < sint.Z isl.len := by
       revert Hif; by_cases h : sint.Z i < sint.Z isl.len <;> simp [h]
     iapply HΦ
     iexists qs, dacc
     iframe #
+    ipureintro
+    have := Hi.2.2; have := Hi.2.1; have := Hl1.1; have := Hlens.1; have := Hlens.2.2.2; word
 
 /-- `convertToClientBatches(batches)`: the batches as `client.ClientBatch` values. -/
 theorem wp_convertToClientBatches (p : Loc) (sl : GoSlice) (ps : List Loc) (bs : List Batch) :

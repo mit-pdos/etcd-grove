@@ -97,21 +97,26 @@ theorem np_smrP (γ : QNames) (pr bm ebm kvm : Loc) (t1 : time.Time) :
   · intro x hx; simp at hx
 
 /-- No decided slot to piggyback. -/
-theorem np_decState (γ : QNames) (pr : Loc) (ls ps ds : GoSlice) :
+theorem np_decState (γ : QNames) (k : Nat) (pr : Loc) (ls ps ds : GoSlice) :
     ⊢ pr.[Proxy, go!"lastDecidedIndexes"] ↦ ls -∗ pr.[Proxy, go!"lastDecidedProposers"] ↦ ps -∗
       pr.[Proxy, go!"lastDecidedDecisions"] ↦ ds -∗
       ls ↦*□ ([] : List w64) -∗ ps ↦*□ ([] : List w32) -∗ ds ↦*□ ([] : List GoSlice) -∗
       ownSliceCap w64 ls (DFrac.own 1) -∗ ownSliceCap w32 ps (DFrac.own 1) -∗
-      ownSliceCap GoSlice ds (DFrac.own 1) -∗ decState (GF := GF) γ pr := by
+      ownSliceCap GoSlice ds (DFrac.own 1) -∗ decState (GF := GF) γ k pr := by
   iintro Hl Hp Hd #Hls #Hps #Hds Hlc Hpc Hdc
+  ihave %Hls0 := ownSlice_len $$ Hls
   unfold decState
-  iexists ls, ps, ds
+  iexists ls, ps, ds, []
   iframe Hl Hp Hd Hlc Hpc Hdc
+  isplitr; rotate_left
+  · isplitr
+    · iapply BigSepL.bigSepL_nil.2; iempintro
+    ipureintro; simp at Hls0; omega
   unfold decidedSlotsP
   iexists [], [], [], []
   iframe #
   isplitr
-  · ipureintro; exact ⟨rfl, rfl, rfl⟩
+  · ipureintro; exact ⟨rfl, rfl, rfl, by simp⟩
   iapply BigSepL.bigSepL_nil.2; iempintro
 
 /-- No pending slot; no timer. -/
@@ -160,7 +165,7 @@ theorem np_own (γ : QNames) (c : QConf) (k : Nat) (pr : Loc) (γq γs : GName) 
       pr.[Proxy, go!"lastProposedIndex"] ↦ W64 0 -∗ initFront γ k 1 -∗
       pr.[Proxy, go!"toBeProposed"] ↦ tb -∗ tb ↦* ([] : List GoString) -∗
       ownSliceCap GoString tb (DFrac.own 1) -∗
-      decState γ pr -∗ epochOwn pr -∗ ownProp γ k pr γq 0 1 -∗ |==> proxyOwn γ c k pr := by
+      decState γ k pr -∗ epochOwn pr -∗ ownProp γ k pr γq 0 1 -∗ |==> proxyOwn γ c k pr := by
   iintro #Hst #Hhas #Hcb #Hbm #Hebm Hrl Hsl Hrlc #Hdb Hc Ht #Hmode #Hkl #Hkv Hkvm HE #Hnil
     Hlp Hfront Htb Htbs Htbc Hdec Hep Hprop
   imod np_smrP γ pr bm ebm kvm t1 $$ Hc Ht Hmode Hkl Hkv Hkvm HE Hnil with Hsmr

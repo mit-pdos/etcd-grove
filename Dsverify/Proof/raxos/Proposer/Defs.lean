@@ -228,9 +228,9 @@ instance fetchRespP_persistent (γ : QNames) (v : FetchResposne) :
     Persistent (fetchRespP (GF := GF) γ v) := by
   unfold fetchRespP; infer_instance
 
-instance proposeReqP_persistent (γ : QNames) (me : Int) (v : ProposeRequest) :
-    Persistent (proposeReqP (GF := GF) γ me v) := by
-  unfold proposeReqP; infer_instance
+instance proposeReqD_persistent (γ : QNames) (me : Int) (v : ProposeRequest) :
+    Persistent (proposeReqD (GF := GF) γ me v) := by
+  unfold proposeReqD; infer_instance
 
 instance peersP_persistent (γ : QNames) (n : Nat) (sl : GoSlice) :
     Persistent (peersP (GF := GF) γ n sl) := by

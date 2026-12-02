@@ -132,11 +132,11 @@ theorem inform_handlerOkG (γ : QNames) (k : Nat) (gc re : Loc) (S : IProp GF) :
   icases HSpec with ⟨%md, -, HSpec⟩
   iunfold informSpecH at HSpec
   iunfold informSpecT at HSpec
-  icases HSpec with ⟨%Hok, Hds, HΦ⟩
+  icases HSpec with ⟨%Hok, %Hdlen, Hds, HΦ⟩
   ihave Hr' := (show (pbDecisionsT (GF := GF)).recv r m ⊢ repDecs r .discard m from .rfl) $$ Hr
   iapply wp_GRPCConnection_InformDecision γ k gc re r m (GoInterface.ok ci)
     $$ [$Hpkg $Hgc $Hre $Hr' $Hds]
-  · ipureintro; exact Hok
+  · ipureintro; exact ⟨Hok, Hdlen⟩
   inext
   iintro %resp %err ⟨%Herr, #He⟩
   subst Herr

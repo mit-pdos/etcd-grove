@@ -277,12 +277,12 @@ theorem wp_InformDecision (γ : QNames) (r : Nat) (l cc : Loc) (ctx : GoInterfac
         l ↦□ (consensusClient.mk
           (interface.mkOk (go.GoType.PointerType google_golang_org.grpc.ClientConn.ty) #cc)) ∗
         qv.grpc.isClientConn cc (world γ) (recAddr r) ∗
-        context.isContext ctx cd ∗ repDecs ml dq ds ∗
+        context.isContext ctx cd ∗ repDecs ml dq ds ∗ ⌜ds.length ≤ tickets.length⌝ ∗
         ([∗list] d ∈ ds, decided γ d.index d.ids) }}
       (App (App (App (Val (l @!! go.GoType.PointerType consensusClient.ty @!! go!"InformDecision"))
         (Val #(interface.ok ctx))) (Val #ml)) (Val #opts))
     {{ (out : Loc) (err : GoInterface), RET (PairV #out #err); True }} := by
-  wp_start as ⟨%Hr, #Hl, #Hcc, #Hctx, Hm, Hds⟩
+  wp_start as ⟨%Hr, #Hl, #Hcc, #Hctx, Hm, %Hdlen, Hds⟩
   wp_auto
   iStructNamed Hl
   wp_auto
@@ -320,6 +320,8 @@ theorem wp_InformDecision (γ : QNames) (r : Nat) (l cc : Loc) (ctx : GoInterfac
           iexists ds
           isplitr
           · ipureintro; exact ⟨rfl, Hok⟩
+          isplitr
+          · ipureintro; exact Hdlen
           iframe Hds
         · itrivial
       · iintro -; itrivial

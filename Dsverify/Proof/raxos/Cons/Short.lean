@@ -91,6 +91,12 @@ theorem respToks_len (γ : QNames) (me : Int) (rs : List Int) :
   ihave %h := respToks_nodup γ me rs $$ H
   ipureintro; exact slots_len h
 
+/-- `respToks_len`, keeping the receipts. -/
+theorem respToks_len_keep (γ : QNames) (me : Int) (rs : List Int) :
+    ([∗list] i ∈ rs, respTok (GF := GF) γ me i) ⊢
+      ([∗list] i ∈ rs, respTok (GF := GF) γ me i) ∗ ⌜rs.length ≤ tickets.length⌝ :=
+  (BI.and_intro .rfl (respToks_len γ me rs)).trans BI.persistent_and_sep_mp
+
 /-! ## F4: the values' ids -/
 
 /-- The ids of an `init` event: at most 50, each registered. -/

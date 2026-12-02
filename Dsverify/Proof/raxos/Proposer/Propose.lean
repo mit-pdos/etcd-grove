@@ -165,6 +165,8 @@ macro "finish_next" Pn:term:max nv:term:max : tactic => `(tactic| (
   rw [← sint_add_one] at *
   iframe
   iexists Sw + W64 1, $Pn, $nv, dsn, []
+  isplitr
+  · ipureintro; simp
   iframe
   iframe #
   unfold dsRep
@@ -232,10 +234,10 @@ macro "final_check" : tactic => `(tactic| (
 set_option maxHeartbeats 16000000 in
 theorem wp_handleProposeRequest (γ : QNames) (c : QConf) (k : Nat) (p : Loc) (msg : ProposeRequest) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ proposerP γ c k p ∗
-        proposeReqP γ k msg }}
+        proposeReqD γ k msg }}
       (App (Val (p @!! go.GoType.PointerType Proposer.ty @!! go!"handleProposeRequest"))
         (Val #msg))
-    {{ (r : ProposeResponse), RET #r; proposeRespP γ k r }} := by
+    {{ (r : ProposeResponse), RET #r; ⌜r.index' = msg.instance'⌝ ∗ proposeRespD γ k r }} := by
   wp_start as ⟨#Hprop, #Hreq⟩
   unfold proposerP
   icases Hprop with ⟨%pv, %γ1, %γ2, %γ4, %γ5, %γ6, #Hp, %Hpv, #Hconf, #Hpeers, -, -, -, -,
@@ -245,13 +247,13 @@ theorem wp_handleProposeRequest (γ : QNames) (c : QConf) (k : Nat) (p : Loc) (m
   have Hmaj := conf_maj_sint c Hc
   have Hcnat : sint.nat (W64 c.n) = c.n := by
     show (sint.Z (W64 c.n)).toNat = c.n; rw [Hcn.1]; simp
-  unfold proposeReqP
+  unfold proposeReqD
   icases Hreq with ⟨%ids, %vs, %bs, #Hids, #Hvs, #Hbs, %Hreqf, #Hinit, #Hds⟩
   iStructNamed Hp
   wp_auto
   wp_apply wp_getProposeClientBatches γ p msg.proposalBtch' vs bs $$ [] as %cb ⟨%bps, #Hcb, #Hbps⟩
   · iframe #
-  wp_apply wp_extractDecidedSlots γ p _ _ _ $$ [] as %dsl ⟨%ds0, #Hds0⟩
+  wp_apply wp_extractDecidedSlots γ p _ _ _ $$ [] as %dsl ⟨%ds0, #Hds0, %Hds0len⟩
   · iframe #
   ipersist message
   ipersist prop
@@ -280,12 +282,14 @@ theorem wp_handleProposeRequest (γ : QNames) (c : QConf) (k : Nat) (p : Loc) (m
     exact ⟨⟨hi_eq, name_eq, trivial⟩, Hbfit.2⟩
   -- the loop
   ihave HI : (∃ (Sw : w64) (Pv : ProposerMessage_Proposal) (Pval : pure.Val) (dsl' : GoSlice)
-      (ds' : List DSlot),
+      (ds' : List DSlot), "%Hdsl" ∷ ⌜ds'.length ≤ tickets.length⌝ ∗
       "S" ∷ S_ptr ↦ Sw ∗ "P" ∷ P_ptr ↦ Pv ∗ "decidedSlots" ∷ decidedSlots_ptr ↦ dsl' ∗
       "#HP" ∷ propRep γ Pv Pval ∗ "#Hdsr" ∷ dsRep γ dsl' ds' ∗
       "#Hpst" ∷ evIn γ (.pstate (sint.Z msg.instance') k msg.isLeader' (sint.Z Sw) Pval) : IProp GF)
       $$ [S P decidedSlots]
   · iexists W64 4, _, ⟨hi, k, sint.Z pv.threadId', ids⟩, dsl, ds0
+    isplitr
+    · ipureintro; exact Hds0len
     rw [show sint.Z (W64 4) = (4 : Int) from rfl]
     iframe
     iframe #
@@ -592,7 +596,9 @@ theorem wp_handleProposeRequest (γ : QNames) (c : QConf) (k : Nat) (p : Loc) (m
           · ipureintro; rfl
           simp only [Prop'.val]
           iframe #
+          try (isplitl []; · iapply BigSepL.bigSepL_nil.2; iempintro)
           try (iapply BigSepL.bigSepL_nil.2; iempintro)
+          try (ipureintro; first | exact Hdsl | simp)
         icases Hres with (⟨%Herr, %rr, Hrr, Hpost⟩ | ⟨%Herr, %Hnull⟩)
         · subst Herr
           iunfold espPost at Hpost
@@ -656,7 +662,9 @@ theorem wp_handleProposeRequest (γ : QNames) (c : QConf) (k : Nat) (p : Loc) (m
               · ipureintro; rfl
               simp only [Prop'.val]
               iframe #
+              try (isplitl []; · iapply BigSepL.bigSepL_nil.2; iempintro)
               try (iapply BigSepL.bigSepL_nil.2; iempintro)
+              try (ipureintro; first | exact Hdsl | simp)
             icases Hres with (⟨%Herr, %rr, Hrr, Hpost⟩ | ⟨%Herr, %Hnull⟩)
             · subst Herr
               iunfold espPost at Hpost
@@ -718,6 +726,7 @@ theorem wp_handleProposeRequest (γ : QNames) (c : QConf) (k : Nat) (p : Loc) (m
         iframe #
         simp only [Prop'.val]
         iframe #
+        try (ipureintro; first | exact Hdsl | simp)
       icases Hres with (⟨%Herr, %rr, Hrr, Hpost⟩ | ⟨%Herr, %Hnull⟩)
       · subst Herr
         iunfold espPost at Hpost
@@ -823,6 +832,8 @@ theorem wp_handleProposeRequest (γ : QNames) (c : QConf) (k : Nat) (p : Loc) (m
     wp_for_post
     iframe
     iexists Sw, Pv, Pval, dsn, []
+    isplitr
+    · ipureintro; simp
     iframe
     iframe #
     unfold dsRep
@@ -1086,7 +1097,9 @@ theorem wp_handleProposeRequest (γ : QNames) (c : QConf) (k : Nat) (p : Loc) (m
             repeat (first | rw [ite_eq_left_of_eq_true _ _ (eq_true hb)] | wp_auto)
             wp_for_post
             iapply HΦ
-            unfold proposeRespP
+            isplitr
+            · ipureintro; rfl
+            unfold proposeRespD
             iexists st0.F.ids, ids
             dsimp only
             iframe #
@@ -1124,7 +1137,9 @@ theorem wp_handleProposeRequest (γ : QNames) (c : QConf) (k : Nat) (p : Loc) (m
             wp_auto
             wp_for_post
             iapply HΦ
-            unfold proposeRespP
+            isplitr
+            · ipureintro; rfl
+            unfold proposeRespD
             iexists Pval.ids, ids
             dsimp only
             iframe #
@@ -1232,6 +1247,8 @@ theorem wp_handleProposeRequest (γ : QNames) (c : QConf) (k : Nat) (p : Loc) (m
           wp_for_post
           iframe
           iexists Sc, Pc', Pvc, dsn, []
+          isplitr
+          · ipureintro; simp
           iframe
           iframe #
           unfold dsRep

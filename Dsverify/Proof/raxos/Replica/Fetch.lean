@@ -310,11 +310,11 @@ theorem fetch_handlerOk (γ : QNames) (k : Nat) (gc re : Loc) :
 
 theorem wp_HandleDecisions (γ : QNames) (k : Nat) (re req : Loc) (ds : List DSlot) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ isRecorder γ k re ∗
-        repDecs req .discard ds ∗ ⌜∀ d ∈ ds, dslotOk d⌝ ∗
+        repDecs req .discard ds ∗ ⌜∀ d ∈ ds, dslotOk d⌝ ∗ ⌜ds.length ≤ tickets.length⌝ ∗
         [∗list] d ∈ ds, decided γ d.index d.ids }}
       (App (Val (re @!! go.GoType.PointerType Recorder.ty @!! go!"HandleDecisions")) (Val #req))
     {{ RET #(); True }} := by
-  wp_start as ⟨#Hre, #Hreq, %Hok, #Hdec⟩
+  wp_start as ⟨#Hre, #Hreq, %Hok, %Hdlen, #Hdec⟩
   ihave #Hre' := Hre
   iunfold isRecorder at Hre'
   icases Hre' with ⟨%cb, %γs, %ch, %γc, %mu, #Hcb, #Hst, #Hch, #Hchb, #Hname, #Hmu, #Hmux, #Hinv, %Hk⟩
@@ -414,7 +414,9 @@ theorem wp_HandleDecisions (γ : QNames) (k : Nat) (re req : Loc) (ds : List DSl
       wp_apply wp_bag_send γc ch _ (decisionP γ) $$ [$Hchb]
       · unfold decisionP
         isplitl []
-        · iapply decidedSlotsP_of $$ [$Hisl $Hpsl $Hdsl $Hacc]
+        · iapply decidedSlotsP_of γ _ _ _ _ _ _ (by
+            have h1 := Hi.2.2; have h2 := Hi.2.1; have h3 := Hspl; have h4 := Hsl; word)
+            $$ [$Hisl $Hpsl $Hdsl $Hacc]
         · ipureintro; dsimp only; simp at Hif; word
       iapply HΦ; itrivial
   · iapply HΦ; itrivial
@@ -423,19 +425,19 @@ theorem wp_GRPCConnection_InformDecision (γ : QNames) (k : Nat) (gc re lin : Lo
     (ds : List DSlot) (ctx : GoInterface) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗
         gc.[GRPCConnection, go!"Recorder"] ↦□ re ∗ isRecorder γ k re ∗ repDecs lin .discard ds ∗
-        ⌜∀ d ∈ ds, dslotOk d⌝ ∗ [∗list] d ∈ ds, decided γ d.index d.ids }}
+        ⌜∀ d ∈ ds, dslotOk d⌝ ∗ ⌜ds.length ≤ tickets.length⌝ ∗ [∗list] d ∈ ds, decided γ d.index d.ids }}
       (App (App (Val (gc @!! go.GoType.PointerType GRPCConnection.ty @!! go!"InformDecision"))
         (Val #ctx)) (Val #lin))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); ⌜err = interface.nil⌝ ∗
         repEmpty resp .discard }} := by
-  wp_start as ⟨#Hgc, #Hre, #Hreq, %Hok, #Hdec⟩
+  wp_start as ⟨#Hgc, #Hre, #Hreq, %Hok, %Hdlen, #Hdec⟩
   wp_auto
   irename «$r0» => He
   generalize «$r0_ptr» = le at *
   imod ptEmpty_share ⊤ _ _ ?st $$ He with #He
   case st => exact stateOk_zero _
   wp_apply wp_HandleDecisions γ k re lin ds $$ [$Hre $Hreq $Hdec]
-  · ipureintro; exact Hok
+  · ipureintro; exact ⟨Hok, Hdlen⟩
   iapply HΦ
   isplitr
   · ipureintro; rfl
@@ -485,7 +487,7 @@ theorem inform_handlerOk (γ : QNames) (k : Nat) (gc re : Loc) :
   wp_auto
   icases Hv with ⟨%bs, %Φ, HS, HGot, %v, Hv, %Hv0⟩
   iunfold informSpec at HS
-  icases HS with ⟨%ds, ⟨%Hbs, %Hds⟩, #Hdecs, HΦ⟩
+  icases HS with ⟨%ds, ⟨%Hbs, %Hds⟩, %Hdlen, #Hdecs, HΦ⟩
   ihave Hv := Hv $$ %(⟨ds, Hds, Hbs.symm⟩ : ∃ v0, (∀ d ∈ v0, dslotOk d) ∧ encDecs v0 = bs)
   have Hvm := Hv0 ds Hds Hbs.symm
   subst Hvm
@@ -496,7 +498,7 @@ theorem inform_handlerOk (γ : QNames) (k : Nat) (gc re : Loc) :
   wp_auto
   wp_apply wp_GRPCConnection_InformDecision γ k gc re lin v _ $$ [$Hgc $Hre $Hv $Hdecs]
     as %resp %err ⟨%Herr, #Hrr⟩
-  · ipureintro; exact Hds
+  · ipureintro; exact ⟨Hds, Hdlen⟩
   subst Herr
   iapply HΘ
   ileft

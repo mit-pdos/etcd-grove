@@ -84,14 +84,19 @@ theorem wp_runProposer (γ : QNames) (c : QConf) (k : Nat) (p : Loc) :
       iapply bag_recv_au γ1 _ _ _ $$ [$Hlc3 $Hlc4] Hc1
       inext
       iintro %v Hv
+      iunfold proposeReqP at Hv
+      icases Hv with ⟨Hv, Htok⟩
       wp_auto
-      wp_apply wp_handleProposeRequest γ c k p v $$ [$Hv] as %r Hr
+      wp_apply wp_handleProposeRequest γ c k p v $$ [$Hv] as %r ⟨%Hri, Hr⟩
       · iframe #
       wp_if_destruct <;>
       first
         | (wp_for_post; itrivial)
-        | (wp_apply wp_bag_send γ2 _ r (proposeRespP γ k) $$ [$Hr]
+        | (wp_apply wp_bag_send γ2 _ r (proposeRespP γ k) $$ [Hr Htok]
            · iframe #
+             iunfold proposeRespP
+             rw [Hri]
+             iframe
            wp_for_post
            itrivial)
     iapply BigAndL.bigAndL_cons.2

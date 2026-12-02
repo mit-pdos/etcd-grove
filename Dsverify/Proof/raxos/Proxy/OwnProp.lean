@@ -59,12 +59,14 @@ def ownProp (γ : QNames) (k : Nat) (pr : Loc) (γq : GName) (lp : Int) (n : Nat
     pr.[Proxy, go!"lastTimeProposed"] ↦ tlp ∗ pr.[Proxy, go!"batchTime"] ↦□ bt)
 
 /-- The decided slots to piggyback on the next proposal (`lastDecided*`), with the slices'
-capacities. -/
-def decState (γ : QNames) (pr : Loc) : IProp GF :=
-  iprop(∃ (ls ps ds : GoSlice), pr.[Proxy, go!"lastDecidedIndexes"] ↦ ls ∗
+capacities, and the receipts of proxy `k`'s proposals answered so far (`respTok`), at least one per
+slot of `lastDecided*` (what bounds them: plan §8, F6). -/
+def decState (γ : QNames) (k : Nat) (pr : Loc) : IProp GF :=
+  iprop(∃ (ls ps ds : GoSlice) (rs : List Int), pr.[Proxy, go!"lastDecidedIndexes"] ↦ ls ∗
     pr.[Proxy, go!"lastDecidedProposers"] ↦ ps ∗ pr.[Proxy, go!"lastDecidedDecisions"] ↦ ds ∗
     decidedSlotsP γ ls ps ds ∗ ownSliceCap w64 ls (DFrac.own 1) ∗
-    ownSliceCap w32 ps (DFrac.own 1) ∗ ownSliceCap GoSlice ds (DFrac.own 1))
+    ownSliceCap w32 ps (DFrac.own 1) ∗ ownSliceCap GoSlice ds (DFrac.own 1) ∗
+    ([∗list] r ∈ rs, respTok γ k r) ∗ ⌜sint.nat ls.len ≤ rs.length⌝)
 
 /-- The epochs' times (`epochTimes`, leader mode 2's measurements: any values). -/
 def epochOwn (pr : Loc) : IProp GF :=
@@ -87,7 +89,7 @@ def ownQ (γ : QNames) (c : QConf) (k : Nat) (pr : Loc) (γq : GName) : IProp GF
     ⌜0 ≤ sint.Z lp ∧ sint.Z lp ≤ 600⌝ ∗
     pr.[Proxy, go!"toBeProposed"] ↦ tb ∗ tb ↦* tbs ∗ ownSliceCap GoString tb (DFrac.own 1) ∗
     ([∗list] x ∈ tbs, idP γ γs x) ∗
-    decState γ pr ∗ epochOwn pr ∗
+    decState γ k pr ∗ epochOwn pr ∗
     ownProp γ k pr γq (sint.Z lp) slots.length)
 
 end defs

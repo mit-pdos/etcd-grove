@@ -119,31 +119,42 @@ def batchesP (γ : QNames) (vs : List raxos.proto.client.ClientBatch) (bs : List
   iprop(⌜vs.length = bs.length ∧ ∀ b ∈ bs, batchFit b⌝ ∗
     [∗list] k ↦ v ∈ vs, ∃ b, ⌜bs[k]? = some b⌝ ∗ repCBVal v .discard b ∗ batchReg γ b.id b)
 
-/-- Decided slots in three parallel slices (`lastDecided*`, `Decision`'s fields), all decided
+/-- Decided slots in three parallel slices (`lastDecided*`, `Decision`'s fields), all decided, at
+most as many as there are tickets (plan §8, F6: a proxy's receipts bound its `lastDecided*`)
 (persistent). -/
 def decidedSlotsP (γ : QNames) (isl psl dsl : GoSlice) : IProp GF :=
   iprop(∃ (is : List w64) (ps : List w32) (dsls : List GoSlice) (ds : List (List GoString)),
     isl ↦*□ is ∗ psl ↦*□ ps ∗ dsl ↦*□ dsls ∗
-    ⌜is.length = ds.length ∧ ps.length = ds.length ∧ dsls.length = ds.length⌝ ∗
+    ⌜is.length = ds.length ∧ ps.length = ds.length ∧ dsls.length = ds.length ∧
+      ds.length ≤ tickets.length⌝ ∗
     [∗list] k ↦ d ∈ ds, ∃ (sl : GoSlice) (i : w64), ⌜dsls[k]? = some sl ∧ is[k]? = some i ∧
       ∀ x ∈ d, strOk x⌝ ∗ sl ↦*□ d ∗ decided γ (sint.Z i) d)
 
-/-- A propose request of proxy `me` (`proposeToIndex`, `proposePreviousEpochSummary`): its slot
-was proposed with its ids and its leader flag (`init`; the event's step holds the flag's
+/-- What a propose request of proxy `me` says (`proposeToIndex`, `proposePreviousEpochSummary`): its
+slot was proposed with its ids and its leader flag (`init`; the event's step holds the flag's
 justification), the batches are the ids' registered ones, the piggybacked slots are decided
 (persistent). -/
-def proposeReqP (γ : QNames) (me : Int) (v : ProposeRequest) : IProp GF :=
+def proposeReqD (γ : QNames) (me : Int) (v : ProposeRequest) : IProp GF :=
   iprop(∃ (ids : List GoString) (vs : List raxos.proto.client.ClientBatch) (bs : List Batch),
     v.proposalStr' ↦*□ ids ∗ v.proposalBtch' ↦*□ vs ∗ batchesP γ vs bs ∗
     ⌜bs.map Batch.id = ids⌝ ∗
     evIn γ (.init (sint.Z v.instance') me ids v.isLeader') ∗
     decidedSlotsP γ v.lastDecidedIndexes' v.lastDecidedProposers' v.lastDecidedDecisions')
 
-/-- A propose response of proxy `me`'s proposer: a decision of a slot `me` proposed
+/-- A propose request of proxy `me` on its channel: what it says, and the proposal's receipt
+(`respTok`, which the proposer hands back with its response: plan §8, F6). -/
+def proposeReqP (γ : QNames) (me : Int) (v : ProposeRequest) : IProp GF :=
+  iprop(proposeReqD γ me v ∗ respTok γ me (sint.Z v.instance'))
+
+/-- What a propose response of proxy `me`'s proposer says: a decision of a slot `me` proposed
 (persistent). -/
-def proposeRespP (γ : QNames) (me : Int) (v : ProposeResponse) : IProp GF :=
+def proposeRespD (γ : QNames) (me : Int) (v : ProposeResponse) : IProp GF :=
   iprop(∃ (ids ids0 : List GoString), v.decisions' ↦*□ ids ∗ decided γ (sint.Z v.index') ids ∗
     ∃ lead, evIn γ (.init (sint.Z v.index') me ids0 lead))
+
+/-- A propose response on its channel: what it says, and the receipt of its slot's proposal. -/
+def proposeRespP (γ : QNames) (me : Int) (v : ProposeResponse) : IProp GF :=
+  iprop(proposeRespD γ me v ∗ respTok γ me (sint.Z v.index'))
 
 /-- Decided slots (`Decision`), at least one (`handleRecorderResponse` reads `indexes[0]`)
 (persistent). -/

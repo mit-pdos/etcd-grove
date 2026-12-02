@@ -44,14 +44,14 @@ def proposeSummary_spec : Prop :=
       inv consN (consInv γ) ∗ inv smrN (smrInv γ) ∗ confIs γ cf ∗
       chanField ProposeRequest.ty pr go!"proxyToProposerChan" (proposeReqP γ k) ∗
       initTok γ k (sint.Z i) ∗ logRd γ γs cf pr rl slots L ∗ ownSliceCap Slot rl (DFrac.own 1) ∗
-      epochOwn pr ∗ decState γ pr }}
+      epochOwn pr ∗ decState γ k pr }}
     (App (Val (pr @!! go.GoType.PointerType Proxy.ty @!! go!"proposePreviousEpochSummary"))
       (Val #i))
   {{ RET #(); ∃ (rl' : GoSlice) (slots' : List Slot) (m : Nat),
       logRd γ γs cf pr rl' slots' (L ++ List.replicate m none) ∗
       ownSliceCap Slot rl' (DFrac.own 1) ∗
       ⌜(m = 0 ∨ slots.length + m ≤ sint.nat i + 1) ∧ sint.nat i < slots'.length⌝ ∗
-      epochOwn pr ∗ decState γ pr }} 
+      epochOwn pr ∗ decState γ k pr }} 
 /-- `proposeSummary_spec`, from `calculateSequence`'s. -/
 theorem wp_proposePreviousEpochSummary
     (wp_calc : calculateSequence_spec (GF := GF) (hG := hG)) :
@@ -136,19 +136,22 @@ theorem wp_proposePreviousEpochSummary
   -- the summary's batch is registered; the proposal's init event
   imod (rs_sum_register γ cf p Hi.1 Hp) $$ Hsmri with #Hreg
   iunfold decState at Hdec
-  icases Hdec with ⟨%ls, %ps, %ds, Hls, Hps, Hds, #Hdsp, Hlscap, Hpscap, Hdscap⟩
+  icases Hdec with ⟨%ls, %ps, %ds, %rs, Hls, Hps, Hds, #Hdsp, Hlscap, Hpscap, Hdscap, Hrs, %Hrsl⟩
   subst Hbl
   imod (rs_cons_init γ cf (k : Int) (sint.Z i) [summaryId p] (decide (q.head? = some k)) Hi.1
-    (by simp) (by simp) (fun _ => ⟨p, Hp, rfl⟩)) $$ Hcons Hconf Htok Hld [] with ⟨#Hinit, -⟩
+    (by simp) (by simp) (fun _ => ⟨p, Hp, rfl⟩)) $$ Hcons Hconf Htok Hld [] with ⟨#Hinit, Hresp⟩
   · iapply BigSepL.bigSepL_singleton.2
     iexists _; iexact Hreg
   ipersist Hbp1
   iunfold chanField at Hpch
   icases Hpch with ⟨%pch, %γp, #Hpchf, #Hpbag⟩
   wp_auto
-  wp_apply wp_bag_send $$ [Hpbag]
+  wp_apply wp_bag_send $$ [Hpbag Hresp]
   · iframe Hpbag
     iunfold proposeReqP
+    isplitr [Hresp]; rotate_left
+    · dsimp only; iexact Hresp
+    iunfold proposeReqD
     iexists [summaryId p], _, [⟨summaryId p, -1, [summaryId p]⟩]
     dsimp only
     iframe #
@@ -263,6 +266,7 @@ theorem wp_proposePreviousEpochSummary
   · ipureintro; word
   wp_apply +noauto (wp_slice_make2 (V := GoSlice)) as %ds' ⟨Hds', Hds'cap⟩
   · ipureintro; word
+  ihave %Hls'0 := ownSlice_len $$ Hls'
   ipersist Hls'
   ipersist Hps'
   ipersist Hds'
@@ -294,8 +298,10 @@ theorem wp_proposePreviousEpochSummary
   isplitr
   · ipureintro; exact ⟨Hm.imp id (fun h => by word), by simpa using Hil⟩
   iunfold decState
-  iexists ls', ps', ds'
+  iexists ls', ps', ds', rs
   iframe
+  isplitr; rotate_left
+  · ipureintro; simp at Hls'0; omega
   iunfold decidedSlotsP
   iexists List.replicate 0 (zero_val w64), List.replicate 0 (zero_val w32),
     List.replicate 0 (zero_val GoSlice), []

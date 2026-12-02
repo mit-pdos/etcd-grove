@@ -426,7 +426,7 @@ theorem wp_handleDecisionRequest (γ : QNames) (cf : QConf) (k : Nat) (p : Loc) 
   wp_auto
   wp_apply context.wp_Background
   wp_apply context.wp_WithTimeout_Background as %ctx %γctx %cancel %dl ⟨#Hcancel, #Hctx, -⟩
-  wp_apply wp_extractDecisionSlots γ p _ _ _ $$ [] as %dsl ⟨%sps, %ds, #Hsps, #Hspsr, #Hdec⟩
+  wp_apply wp_extractDecisionSlots γ p _ _ _ $$ [] as %dsl ⟨%sps, %ds, #Hsps, #Hspsr, #Hdec, %Hdslen⟩
   · iframe #
   imod sync.init_WaitGroup (sync.join.wgjN.@"wg") wg_ptr $$ wg with ⟨%γwg, Hwg⟩
   imod sync.join.init wg_ptr γwg $$ Hwg with Hwg
@@ -473,10 +473,12 @@ theorem wp_handleDecisionRequest (γ : QNames) (cf : QConf) (k : Nat) (p : Loc) 
       · iframe #
         isplitr
         · ipureintro; exact Hr
-        unfold repDecs
-        iexists _, sps
-        iframe #
-        ipureintro; rfl
+        isplitr
+        · unfold repDecs
+          iexists _, sps
+          iframe #
+          ipureintro; rfl
+        ipureintro; exact Hdslen
       wp_apply sync.join.WaitGroup.wp_Done iprop(True) wg_ptr $$ [Hdone]
       · iframe
       itrivial

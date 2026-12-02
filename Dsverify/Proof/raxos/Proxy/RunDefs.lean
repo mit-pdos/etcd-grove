@@ -76,11 +76,11 @@ abbrev Start_spec : Prop :=
 
 /-- `pr.handleDecisionNotification()`: sends the decided slots to piggyback, if any. -/
 abbrev handleDecisionNotification_spec : Prop :=
-  ∀ (γ : QNames) (pr : Loc),
+  ∀ (γ : QNames) (k : Nat) (pr : Loc),
   {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗
-      chanField Decision.ty pr go!"proxyToProposerDecisionChan" (decisionP γ) ∗ decState γ pr }}
+      chanField Decision.ty pr go!"proxyToProposerDecisionChan" (decisionP γ) ∗ decState γ k pr }}
     (App (Val (pr @!! go.GoType.PointerType Proxy.ty @!! go!"handleDecisionNotification")) (Val #()))
-  {{ RET #(); decState γ pr }}
+  {{ RET #(); decState γ k pr }}
 
 abbrev handleClientBatch_spec : Prop :=
   ∀ (γ : QNames) (c : QConf) (k : Nat) (pr : Loc) (γq : GName) (v : raxos.proto.client.ClientBatch),

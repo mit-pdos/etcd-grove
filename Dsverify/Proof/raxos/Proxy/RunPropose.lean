@@ -368,10 +368,10 @@ theorem wp_proposeToIndex
     exact fun h => Hif (Hfl.2 h)
   -- the proposal: its init event, from the slot's token
   iunfold decState at Hdec
-  icases Hdec with ⟨%ls, %ps, %ds, Hls, Hps, Hds, #Hdsp, Hlscap, Hpscap, Hdscap⟩
+  icases Hdec with ⟨%ls, %ps, %ds, %rs, Hls, Hps, Hds, #Hdsp, Hlscap, Hpscap, Hdscap, Hrs, %Hrsl⟩
   subst Hbl
   imod (rs_cons_init γ cf (k : Int) (sint.Z i) ids (decide (q.head? = some k)) Hk.1 Hbs.2.1 Hbs.2.2
-    (fun h => absurd (decide_eq_true h) (by rw [Hns]; simp))) $$ Hcons Hconf Htok Hld [] with ⟨#Hinit, -⟩
+    (fun h => absurd (decide_eq_true h) (by rw [Hns]; simp))) $$ Hcons Hconf Htok Hld [] with ⟨#Hinit, Hresp⟩
   · iapply BigSepL.bigSepL_impl $$ Hidsp
     imodintro
     iintro %n %x %_ Hx
@@ -381,9 +381,12 @@ theorem wp_proposeToIndex
   ipersist Hbp
   wp_load
   wp_auto
-  wp_apply wp_bag_send $$ [Hpbag]
+  wp_apply wp_bag_send $$ [Hpbag Hresp]
   · iframe Hpbag
     iunfold proposeReqP
+    isplitr [Hresp]; rotate_left
+    · dsimp only; iexact Hresp
+    iunfold proposeReqD
     iexists ids, vs, bs
     dsimp only
     iframe #
@@ -465,6 +468,7 @@ theorem wp_proposeToIndex
   · ipureintro; word
   wp_apply +noauto (wp_slice_make2 (V := GoSlice)) as %ds' ⟨Hds', Hds'cap⟩
   · ipureintro; word
+  ihave %Hls'0 := ownSlice_len $$ Hls'
   ipersist Hls'
   ipersist Hps'
   ipersist Hds'
@@ -496,10 +500,12 @@ theorem wp_proposeToIndex
   · iapply rp_smrP_ext (m := m) (h := Hm.imp id (fun h => by rw [← HlenL]; word)) $$ Hsmr
   isplitr
   · ipureintro; exact Hlpb
-  isplitl [Hls Hps Hds Hls'cap Hps'cap Hds'cap]
+  isplitl [Hls Hps Hds Hls'cap Hps'cap Hds'cap Hrs]
   · iunfold decState
-    iexists ls', ps', ds'
+    iexists ls', ps', ds', rs
     iframe
+    isplitr; rotate_left
+    · ipureintro; simp at Hls'0; omega
     iunfold decidedSlotsP
     iexists List.replicate 0 (zero_val w64), List.replicate 0 (zero_val w32),
       List.replicate 0 (zero_val GoSlice), []

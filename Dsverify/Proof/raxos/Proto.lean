@@ -124,11 +124,12 @@ def rrOf (st : RecSt) : RR := ⟨st.S, some (rrPropOf st.F), some (rrPropOf st.M
 def rrNotFound : RR := ⟨0, none, none, true⟩
 
 /-- The facts of an ESP request: its proposal was sent at its step, its client batches are
-registered, its decided slots are decided. -/
+registered, its decided slots are decided, at most as many as there are tickets (a proxy's
+`lastDecided*`, plan §8 F6). -/
 def pmFacts (γ : QNames) (m : PM) : IProp GF :=
   iprop(∃ (p : Prop') (me : Int), ⌜m.p = some p⌝ ∗ evIn γ (.send m.index me m.s p.val) ∗
     ([∗list] b ∈ p.batches, batchReg γ b.id b ∗ ⌜batchFit b⌝) ∗
-    ([∗list] d ∈ m.slots, decided γ d.index d.ids))
+    ([∗list] d ∈ m.slots, decided γ d.index d.ids) ∗ ⌜m.slots.length ≤ tickets.length⌝)
 
 /-- `/Consensus/ESP` at recorder `r`. -/
 def espSpec (γ : QNames) (r : Int) : UnarySpec GF := fun req Φ =>
@@ -146,7 +147,7 @@ def fetchSpec (γ : QNames) : UnarySpec GF := fun req Φ =>
 
 /-- `/Consensus/InformDecision`. -/
 def informSpec (γ : QNames) : UnarySpec GF := fun req Φ =>
-  iprop(∃ ds : List DSlot, ⌜req = encDecs ds ∧ ∀ d ∈ ds, dslotOk d⌝ ∗
+  iprop(∃ ds : List DSlot, ⌜req = encDecs ds ∧ ∀ d ∈ ds, dslotOk d⌝ ∗ ⌜ds.length ≤ tickets.length⌝ ∗
     ([∗list] d ∈ ds, decided γ d.index d.ids) ∗ Φ encEmpty)
 
 /-- The recorder named `r` at address `a`, if `a` is one of server nodes `1..5`'s recorder

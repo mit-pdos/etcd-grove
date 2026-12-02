@@ -199,14 +199,14 @@ theorem decAcc_snoc (γ : QNames) (is : List w64) (ps : List w32) (dsls : List G
     · rw [← Hl.1, List.getElem?_append_right (Nat.le_refl _)]; simp
 
 theorem decidedSlotsP_of (γ : QNames) (isl psl dsl : GoSlice) (is : List w64) (ps : List w32)
-    (dsls : List GoSlice) :
+    (dsls : List GoSlice) (hlen : is.length ≤ tickets.length) :
     isl ↦*□ is ∗ psl ↦*□ ps ∗ dsl ↦*□ dsls ∗ decAcc (GF := GF) γ is ps dsls ⊢
       decidedSlotsP γ isl psl dsl := by
   unfold decidedSlotsP decAcc
   iintro ⟨#H1, #H2, #H3, ⟨%ds, %Hl, #Hs⟩⟩
   iexists is, ps, dsls, ds
   iframe #
-  ipureintro; exact Hl
+  ipureintro; exact ⟨Hl.1, Hl.2.1, Hl.2.2, by rw [← Hl.1]; exact hlen⟩
 
 instance repList_persistent {A : Type} (rep : Loc → DFrac → A → IProp GF) (ps : List Loc)
     (xs : List A) [h : ∀ p x, Persistent (rep p .discard x)] :
