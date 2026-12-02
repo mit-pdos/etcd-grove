@@ -679,4 +679,4 @@ the three open items (WAL area tie, the image's split, the stop token in the slo
   Also open in the restart split: `srvWalKeep h` out of `walFilesC` (sealed, `WalRecsCrash.lean`; a law needed),
   the snapshot keep is direct (the image's `snapDirKeep` row is `srvSnapKeepK` at `k.γd = γd`, `k.γm = γm`).
 - (3) (the run after `NewServer`, generalizing `MainLogger.wp_proof`) not started.
-- Sorries unchanged (3: P4, A, `clusterStartDCC`). No axiom or opaque. Build: see the report.
+- Sorries unchanged (3: P4, A, `clusterStartDCC`). No axiom or opaque. Built: 20261202-195106-3050844 (green: `MemberCrashBoot`, `MemberSlotAlloc` and their cones).
