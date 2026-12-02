@@ -1349,7 +1349,9 @@ func (r *Replica) startRecoveryForInstance(replica int32, instance int32) {
 		inst.Status,
 		inst.Cmds,
 		inst.Seq,
-		inst.Deps}
+		inst.Deps,
+		-1,
+		nil}
 
 	lb.prepareReplies = append(lb.prepareReplies, preply)
 	lb.leaderResponded = r.Id == replica
@@ -1386,7 +1388,9 @@ func (r *Replica) handlePrepare(prepare *Prepare) {
 		inst.Status,
 		inst.Cmds,
 		inst.Seq,
-		inst.Deps}
+		inst.Deps,
+		-1,
+		nil}
 	r.replyPrepare(prepare.LeaderId, preply)
 }
 
