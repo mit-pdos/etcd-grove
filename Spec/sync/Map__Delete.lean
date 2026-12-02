@@ -33,8 +33,8 @@ map's contents. It takes `sync`'s package fact. -/
 abbrev sync.Map.Delete.spec : Prop :=
   ∀ (m : Loc) (k : GoString) (Φ : val → IProp GF),
   ⊢ isPkgInit (PROP := IProp GF) pkg_id.sync -∗
-  (AU <{ ∃∃ (M : GMap GoString GoInterface), syncMapOwn (GF := GF) m M }> @ ⊤, ∅
-    <{ syncMapOwn (GF := GF) m (M.delete k), COMM Φ #() }>) -∗
+  (AU <{ ∃∃ (M : GMap GoString GoInterface), syncMapOwn (hG := hG) m M }> @ ⊤, ∅
+    <{ syncMapOwn (hG := hG) m (M.delete k), COMM Φ #() }>) -∗
   WP (App (Val (m @!! go.GoType.PointerType _root_.Perennial.sync.Map.ty @!! go!"Delete"))
     (Val #(strKey k))) {{ Φ }}
 

@@ -1,6 +1,8 @@
 # Review: `Serve`'s wildcard form and `sync.Map`'s axioms (quepaxa-plain plan §9 axioms 10-17, 2026-12-01)
 
-**The author's self-review** (helper h40 of i76, who wrote the axioms on branch `quepaxa-qp-srv/2026-12-01`,
+**Independent reviews done** (2026-12-01): h64 (10: sound, with caveats) and h65 (11-17: **13-17
+refuted** for crash and multi-machine proofs as first stated, fixed; 11 with the same flaw, fixed);
+their sections are at the end. What follows them first is **the author's self-review** (helper h40 of i76, who wrote the axioms on branch `quepaxa-qp-srv/2026-12-01`,
 commits `f79b913d27`, `74b86c7dc2`). It is not the independent review the `axiom` skill asks for: one is
 still needed before Upamanyu's approval. No counterexample program was built (the skill's evidence); the
 attacks below were tried on paper against the statements and the pinned Go code (go1.27.3, grpc-go
@@ -104,3 +106,89 @@ effect atomically; (c) the memory instances are Perennial's missing ones.
   should be programs and proofs, as the skill requires.
 - A linearizability check (porcupine over a map model) for 15-17's test, if the reviewer wants more than
   the consequences tested.
+
+## Independent review (h64): 10, `Serve`'s wildcard form
+
+By h64 (helper of i76), with the `axiom` skill, read-only (`git show` of `f79b913d27`); Go experiment
+`wild_test.go` in h64's scratch (grpc-go v1.84.0, go1.27.3). **Sound, with caveats.**
+
+Claim: with Go's server being built, the listener open at `la` (a valid address or a wildcard
+`":p"`/`"0.0.0.0:p"`/`"[::]:p"`), registered reply models bounding replies, and every valid address `la`
+takes (`lisAccepts`: all addresses with port `p`) having grpc's protocols for `Svc`, `Serve` serves every
+connection it accepts per `Svc`. Attacks tried, each failed:
+- *grpc dispatching on the local address*: grpc-go's `Serve`/`handleRawConn` give the local address only
+  to channelz and `peer.LocalAddr`. Measured: a server on `"0.0.0.0:p"`, `":p"`, `"[::]:p"` serves calls
+  dialed to `127.0.0.1:p`, `127.0.0.2:p`, `127.9.9.9:p` identically.
+- *Two tables at one address* (a wildcard and a specific `Svc'`, or two overlapping wildcards):
+  `grpcLisAt` comes only from `grpc_lis_set`, which consumes `lisUnset la` (every covered address's
+  `netPend ∅` and listening token); `addrUnset b` holds the same `netPend b ∅`; `addrs_lis_start` hands
+  them out only under pairwise-disjoint wildcards. Both proved; a second listener needs the token in
+  `lisToks la`'s invariant.
+- *The model's over-approximation* (D21: a wildcard on machine M "accepts" connections dialed to another
+  machine's `b:p`): only adds behaviours; in reality such a dial reaches `b`'s owner (closed world D13)
+  or is refused, a transport failure `Invoke` allows. `Listen` may always fail.
+- *No-refusal leakage*: `grpcServeTokOn` has no `grpcSrvAtLis` branch, so a wildcard server yields no
+  `noRefusalAt`; `grpcSvcNRAt b` is a property of the handlers.
+- *`a` used as an address elsewhere*: `Serve.spec`'s post is `True`; `grpcLisAt_addr` needs `addrOk b`,
+  so nothing licenses `Dial("0.0.0.0:p")` (D22).
+- *QuePaxa's re-serve loop* (`recorder.go`'s `serve`): `grpcLisAt` is persistent and `listen_lis_au`
+  puts the right back; grpc-go closes the listener when `Serve` returns; a failed re-`Listen` retries.
+
+Caveats: **C5** soundness rests on D21's over-approximation and D13's closed world, which a wildcard
+widens from one address to every address with port `p` (worth one sentence in QuePaxa's deployment
+premise: every machine owning an address with that port runs the same service, or nothing, on it).
+**C6** the wildcard form takes only `grpcRepliesBounded` (no `grpcRepliesFit` branch): narrower, fine.
+
+## Independent review (h65): 11-17, `sync.Map`
+
+By h65 (helper of i76), with the `axiom` skill, read-only (`git show` of `6d3cad719d`; Perennial pin
+`d76fe0fd5`; go1.27.3's `sync/map.go`, `internal/sync/hashtriemap.go`).
+
+**The Go side: sound.** For a string key, `Load`/`Store` (= `Swap`)/`Delete` (= `LoadAndDelete`) never
+panic: `keyHash` of a `string` is defined; values are never compared (`valEqual` nil); a full-hash
+collision goes to the overflow list; "ran out of hash bits" is unreachable. Each operation is
+linearizable at one atomic slot load or store; `Load` returns the stored interface verbatim
+(`Store(k, nil)` gives `(nil, true)`, matching `getD nil`/`isSome`); the zero `Map` is empty. Failed
+attacks: copy after use or whole-struct load (each needs the full points-to `syncMap_own_zero`
+consumed); two `syncMapOwn` in one heap (two `own 1` points-tos of one location); a named string key
+type (not `strKey k`); `syncMapHtm_tp`/`_ivt` used in a fake heap (`crossWorld`: a resource does not
+come back out of a fake world's WP; only pure facts, and none about `syncMapOwn` exists).
+
+**13-17 (`syncMapOwn`, `syncMap_own_zero`, Load/Store/Delete) as first stated: REFUTED** (argued; no
+Lean counterexample built). *The gap*: `syncMapOwn m M` took no `HeapGS`, so it was the same
+proposition in every generation and on every machine, while every other heap resource is indexed by
+the generation's and machine's `GooseLocalGS`, and crash and distributed adequacy share invariants
+across them (the WAL proof does, `walInv_crash`). A package-level `var M sync.Map` sits at the same
+`Loc` in every process (`GlobalVarAddr` steps to `globalAddr v`; `Robust` fixes one `lctx`). *The
+program* (`syncmap-crash/`, run as its README says): boot 1 stores `"k"` and writes a durable marker;
+boot 2 (marker present) panics if `M.Load("k")` misses, which it always does in Go. *The proof
+sketch*: allocate `I := marker absent ∨ (marker present ∗ syncMapOwn (globalAddr M) {"k":1})`;
+generation 1 gets `syncMapOwn … ∅` from `syncMap_own_zero`, `Store`s, writes the marker and moves the
+token into `I`; generation 2 opens `I` at `Load`'s linearization point (mask `⊤,∅`) and gets
+`ok = true`: the panic is unreachable in the logic. *Variant without crashes*: two machines running
+one package's programs, A passing its token to B through an invariant. *Not exploitable* for a
+heap-allocated map (QuePaxa's only one, `replica/src/clientbatchstore.go:21`, is a struct field;
+allocation is nondeterministic), so the QuePaxa results were not affected.
+
+**11 (`syncMapHtm_tp`), 12 (`syncMapHtm_ivt`): sound with a caveat**, the same root cause: if
+`syncMapHtm_tp` does not capture `hG`, the whole `sync.Map` typed points-to (`noCopy`'s is `True`) is
+process-independent, and a generation-1 `globalAddr M ↦ zero` kept unused in an invariant gives
+generation 2 a second `syncMap_own_zero`: two empty tokens for one live map. Perennial's own `sorry`
+instances have the same shape. **13 (`syncMapOwn_timeless`): sound** (ghost-only; stays sound after the
+fix). **14: refuted with 13-17, sound once `syncMapOwn` is indexed.**
+
+**The fix (h66, 2026-12-01, approved by the lead and coordinator-E).** `syncMapOwn` takes
+`[hG : HeapGS hlc GF]` (as `osEnvRaw` takes the process's `HeapGS`), opaque in it; `syncMapOwn_timeless`,
+`syncMap_own_zero` and the Load/Store/Delete specs and axioms are stated at the section's `hG`
+(`syncMapOwn (hG := hG)`). `#check` (VM): `syncMapHtm_tp` **did not** take `hG` (`[GooseExts] → {GF} →
+TypedPointsto …`; `include hG in` does not keep it either), so it got its own binder
+`{hlc} {GF} [hG : HeapGS hlc GF]` and now does; `syncMapHtm_ivt` already did. `MapWitness.lean`: the
+witness `witOwn hG m M := True` meets 13 and 14 at every `hG`, and Perennial's instance inhabits 11's
+type at every heap. Perennial's `sorry` instances share the flaw (`notes/perennial-changes.md`,
+"`sync.Map`", update 2026-12-01; issue draft `syncmap-perennial-issue-draft.md`, not filed).
+
+**QuePaxa messages** (`quepaxa-qp-msg`, reviewed by h65 too; recorded with that branch's notes):
+`raxos.msg.cbEncC_ok` sound (`go test ./examples/raxospb/` ok at go1.27.3, protobuf v1.36.12);
+`pbClientBatchC_reg` sound (`pbModelOf` takes `hG`); the planned consensus registrations sound with
+caveats (the grpc specs must allow a marshal failure on non-UTF-8 strings in both directions, or
+`send` gets `strOk`; keep `grpcReqModelOf`/`grpcRepModelOf` keyed on `hG`).

@@ -7,8 +7,10 @@ imported by nothing.
   instances of `internal/sync.HashTrieMap` at `any, any` (the `example`s below: each instance inhabits
   the axiom's type, 12's over Perennial's points-to in place of 11), so the axioms assert exactly what
   Perennial already asserts with `sorry`, at one instantiation, and nothing of `sync.Map`'s layout.
+  (11 is stated per heap, `include hG`, where Perennial's instance is one for all heaps: the axiom is
+  a family of instances, each inhabited by Perennial's, so it asserts no more than it.)
 * `syncMapOwn_timeless` and `syncMap_own_zero` (13, 14) hold of the ownership `fun _ _ => True`
-  (`witOwn_timeless`, `witOwn_zero`), the value `syncMapOwn` is defined with.
+  (`witOwn_timeless`, `witOwn_zero`), the value `syncMapOwn` is defined with, at every heap `hG`.
 * The specs of `Load`, `Store` and `Delete` (15-17) are triples of functions Perennial translates names
   only: no in-logic model exists to witness them; their evidence is the Go test
   `examples/stdlib/syncmap`. A full witness needs Perennial's model of `sync.Map`
@@ -57,17 +59,18 @@ example : IntoValTypedUnderlying (GF := GF) (internal.sync.HashTrieMap GoInterfa
     (internal.sync.HashTrieMap.underlying go.any go.any) :=
   syncMapHtm_ivt
 
-/-- The witness ownership: the value `syncMapOwn` is defined with. -/
-def witOwn (_m : Loc) (_M : GMap GoString GoInterface) : IProp GF := iprop(True)
+/-- The witness ownership: the value `syncMapOwn` is defined with, over the same binders (the heap's
+`HeapGS` included, which it ignores). -/
+def witOwn (_hG : HeapGS hlc GF) (_m : Loc) (_M : GMap GoString GoInterface) : IProp GF := iprop(True)
 
 /-- Axiom 13 holds of the witness. -/
-theorem witOwn_timeless (m : Loc) (M : GMap GoString GoInterface) : Timeless (witOwn (GF := GF) m M) := by
+theorem witOwn_timeless (m : Loc) (M : GMap GoString GoInterface) : Timeless (witOwn hG m M) := by
   unfold witOwn; infer_instance
 
 /-- Axiom 14 holds of the witness. -/
 theorem witOwn_zero (m : Loc) :
     ⊢ typedPointsto (GF := GF) m (zero_val _root_.Perennial.sync.Map) (DFrac.own 1) ==∗
-      witOwn (GF := GF) m ∅ := by
+      witOwn hG m ∅ := by
   unfold witOwn
   iintro -
   imodintro

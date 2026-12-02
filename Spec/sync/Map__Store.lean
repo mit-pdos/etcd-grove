@@ -33,8 +33,8 @@ contents become `M[k := v]`. It takes `sync`'s package fact. -/
 abbrev sync.Map.Store.spec : Prop :=
   ∀ (m : Loc) (k : GoString) (v : GoInterface) (Φ : val → IProp GF),
   ⊢ isPkgInit (PROP := IProp GF) pkg_id.sync -∗
-  (AU <{ ∃∃ (M : GMap GoString GoInterface), syncMapOwn (GF := GF) m M }> @ ⊤, ∅
-    <{ syncMapOwn (GF := GF) m (M.insert k v), COMM Φ #() }>) -∗
+  (AU <{ ∃∃ (M : GMap GoString GoInterface), syncMapOwn (hG := hG) m M }> @ ⊤, ∅
+    <{ syncMapOwn (hG := hG) m (M.insert k v), COMM Φ #() }>) -∗
   WP (App (App (Val (m @!! go.GoType.PointerType _root_.Perennial.sync.Map.ty @!! go!"Store"))
     (Val #(strKey k))) (Val #v)) {{ Φ }}
 
