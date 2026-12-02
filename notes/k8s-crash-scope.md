@@ -1063,3 +1063,41 @@ refuted by `dbOpenOk = True`) and `OpenBackend` (the channel carrying `New`'s po
 `New`'s `threadTok` with its fork token, the `select` with `time.After`, the deferred `Info`), then the
 axiom deleted, `dbOpensOk`/`renameOk := True`, the Link (`etc/gen-link.py --server`), and the baseline's
 `axiom storage.OpenBackend.wp_proof` and two `opaque` lines removed by hand.
+
+## KC-15 (2026-12-02): `OpenBackend`'s premises and the `dbOpts` chain (work in progress, uncommitted)
+
+Decided by etcd-grove-03 (#50): `MemoryMlock` off as a premise discharged from the workloads' fixed configuration;
+the stronger-post chain bbolt `Open` → `newBackend` → `New` for `dbOpts`. The agent stopped at its context budget
+before a build, so **nothing of the Lean work is committed**: the whole diff is `/shared/tmp/kc15-wip.patch` (apply
+with `git apply` on `41a934edf5`), each file lean-checked (`--fast`) with 0 errors where marked below.
+
+**Done in the patch (forms decided):**
+1. `storage.openMmapOk cfg` gains `∧ cfg.MemoryMlock' = false` (so `openPre` and `bootCfgOk` carry it without new
+   conjuncts in `NewServer*`'s `%Hmmap`); `openMmapOk_of_quota_zero` and `etcdstart.bootCfgOk_of` take
+   `cfg.MemoryMlock' = false`, every caller (`newServerMode`, `StartMemberAuth`, `MainLogger`, `auth/startServer`,
+   `auth3/startMember`) passes `rfl` from its configuration literal. No top-level statement's text changes. Not checked.
+2. `openPre`'s pure part gains `cfg.DataDir'.length < 2 ^ 60`: `OpenBackend`'s body calls `cfg.BackendPath()`, whose
+   spec takes it (found here; KC-14 missed it). Both callers had it (`bootstrapBackend`'s `hdd`, `SnapApplyWalk`'s
+   `hdd`). Not checked. Ledger entry 2026-12-02 (in the patch) records (1)-(3).
+3. bbolt: `optsAtNoErrS l dq o sy` (`Spec/go_etcd_io/bbolt/Options.lean`: when `sy`, `NoSync`/`NoGrowSync` off;
+   `optsAtNoErr_S`, `optsAtNoErrS_drop`); `Open.spec` takes `(sy : Bool)` after `D`, pre/post `optsAtNoErrS … sy`,
+   success arm `… ∗ boltCloser γ ∗ (⌜sy = true⌝ -∗ boltSyncs γ)` (`OptsM` has no sync fields, so the brief's
+   `o.noSync` became the index). `Open.wp_proofG` takes `Sy` with `hWsy`/`hWsyg`, `open_boltSyncs` (from
+   `isBoltCoreP`'s `dblAt`), `open_ret` proves the wand. Checked: `Open.lean` 0 errors.
+4. backend: `optsAtS_boltS` (BboltOptions); `newOutM` takes `noFsync`, plain arm `⌜noFsync = false⌝ -∗ dbOpts γ.db`
+   (InvNew imports DbOpts); `New.spec`/`newBackend.spec` pass `cfg.UnsafeNoFsync'`; `newBackend.wp_core`'s `Y` is
+   `DBNames → IProp GF`; `kvGlue_Open` takes `optsAtS … u u` and gives `⌜u = false⌝ -∗ dbOpts γ`. Checked:
+   BboltOptions, InvNew, newBackend, New, NewPlain 0 errors. `openOutM` (InvOpen) now equals `newOutM` at
+   `noFsync` by cases on the mode.
+
+**Left:** check the unchecked callers (above; `etc/importers.py --uses openMmapOk_of_quota_zero`, `bootCfgOk_of`,
+`openPre`), then the targeted build; storage's `newBackend` spec and proof (`DefaultBackendConfig` has no spec yet:
+write one, or read its body; `BackendPath` with the new length premise; `zap.Duration`/`Int'`/`Logger.Info` under
+`zapLoggerOk`; `FeatureGate.Enabled` from `isFeatureGate`; `New.spec` at `cfg.Mlock' = false` from `openMmapOk`, the
+mmap bound from `openMmapOk`'s first conjunct, its panic arm refuted by `dbOpenOk`); `OpenBackend`'s proof (Perennial's
+`Handshake` idiom on the unbuffered `beOpened`, `P v` = `newBackend`'s post at `v`, `Q` = `True`; the goroutine by
+`wp_fork_tok_body`, its token paying `New`'s `threadTok`; the `select` as `Lock.LockWithTimeout`'s proof, the
+`time.After` clause by `bag_recv_au`; `time.Now`/`Since`, `zap.String`/`Duration`, the deferred `Info`); then the
+axiom deleted, `dbOpensOk := True`, `backend.renameOk := True`, `etc/gen-link.py --server` (with the manifest),
+full build, `etc/goose.py --check`, TCB `--check` and the baseline/collection lines removed by hand.
+
