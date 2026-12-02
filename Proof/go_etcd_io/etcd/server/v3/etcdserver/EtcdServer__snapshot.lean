@@ -113,7 +113,7 @@ theorem EtcdServer.snapshot.wp_proof
   cases toDisk
   all_goals (
   wp_start as ⟨Hrtm, #Hsrv, #Hsa, Hss, #Hfz, #Hnal, Hstor, #Hdisk, #Hal, #Hsdir, #Hrmlb, #Hecs, #Hft, ⟨%kv, #Hkvf, #Hiskv, %Hkve⟩, #Hwp, Hai,
-    Hat, Hcs, Hst, Hbe, Happ, Hlr, HKV, Hwt, #Hwh, Htt⟩
+    Hat, Hcs, Hst, Hbe, Happ, Hlr, HKV, Hwt, #Hwh, Htt, #Hsup⟩
   -- (R2b-1 stage 5) the applied log's committed lower bound, kept from `srvSnapStor`
   iunfold srvSnapStor at Hstor
   icases Hstor with ⟨Hmsi, #HappliedAt, #Hncl, #Hrli, ⟨%Aw, #HAw, %HAwp⟩⟩
@@ -187,7 +187,7 @@ theorem EtcdServer.snapshot.wp_proof
       iapply HΦ
       iframe Hrtm
       iexists st
-      iframe Hai Hat Hst Hbe Happ Hlr HKV Hfz Hwt Htt
+      iframe Hai Hat Hst Hbe Happ Hlr HKV Hfz Hwt Htt Hsup
       isplitl [Hd Hm Hf]
       · iunfold srvSnapState
         iexists d, m, f
@@ -206,7 +206,7 @@ theorem EtcdServer.snapshot.wp_proof
         (Val #()))
       iapply (wp_ci_get (Rw := TRow.triv) hCI _ γ ci b rt st Hloop.1) $$ [Hst Hbe Hrtm]
       · iframe #; iframe Hst Hbe Hrtm
-        ileft; ipureintro; exact stLoaded_self_k0 γ st Hloop.2.2
+        iapply ciLoadSup_get; iexact Hsup
       iintro ⟨Hst, Hbe, Hrtm⟩
       wp_apply hVer snap' (memSnapMade ai at' c []) (ciEff γ st.k) (by exact Hci) $$ []
       · iframe #
@@ -223,8 +223,10 @@ theorem EtcdServer.snapshot.wp_proof
         ipureintro; exact ⟨Hdm.1, Int.le_refl _⟩
       isplitl [Hcs]
       · iunfold epConfState; iframe Hcs Hcsok
+      isplitr
+      · iapply (ciLoadSup_of_loaded _ _ _ (stLoaded_idem γ st))
       ipureintro
-      refine ⟨⟨by rw [hlp]; exact Hloop.1, by rw [hlpp, hlc]; exact Hloop.2.1, stLoaded_idem γ st⟩, hlc⟩
+      refine ⟨⟨by rw [hlp]; exact Hloop.1, by rw [hlpp, hlc]; exact Hloop.2⟩, hlc⟩
   · -- `toDisk`: the `Info` log, `forceDiskSnapshot := false`, `KV().Commit()`
     wp_apply hMID s sv.memberID $$ []
     · iframe #
@@ -326,7 +328,7 @@ theorem EtcdServer.snapshot.wp_proof
       iapply HΦ
       iframe Hrtm
       iexists st
-      iframe Hai Hat Hst Hbe Happ Hlr HKV Hfz Hwt Htt
+      iframe Hai Hat Hst Hbe Happ Hlr HKV Hfz Hwt Htt Hsup
       isplitl [Hd Hm Hf]
       · iunfold srvSnapState
         iexists d, m, false
@@ -345,7 +347,7 @@ theorem EtcdServer.snapshot.wp_proof
         (Val #()))
       iapply (wp_ci_get (Rw := TRow.triv) hCI _ γ ci b rt st Hloop.1) $$ [Hst Hbe Hrtm]
       · iframe #; iframe Hst Hbe Hrtm
-        ileft; ipureintro; exact stLoaded_self_k0 γ st Hloop.2.2
+        iapply ciLoadSup_get; iexact Hsup
       iintro ⟨Hst, Hbe, Hrtm⟩
       wp_apply hVer snap' (memSnapMade ai at' c []) (ciEff γ st.k) (by exact Hci) $$ []
       · iframe #
@@ -494,8 +496,10 @@ theorem EtcdServer.snapshot.wp_proof
         ipureintro; exact ⟨Int.le_refl _, Int.le_refl _⟩
       isplitl [Hcs]
       · iunfold epConfState; iframe Hcs Hcsok
+      isplitr
+      · iapply (ciLoadSup_of_loaded _ _ _ (stLoaded_idem γ st))
       ipureintro
-      refine ⟨⟨by rw [hlp]; exact Hloop.1, by rw [hlpp, hlc]; exact Hloop.2.1, stLoaded_idem γ st⟩, hlc⟩
+      refine ⟨⟨by rw [hlp]; exact Hloop.1, by rw [hlpp, hlc]; exact Hloop.2⟩, hlc⟩
 
 end proof
 

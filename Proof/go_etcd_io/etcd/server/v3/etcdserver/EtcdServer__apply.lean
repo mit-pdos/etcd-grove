@@ -211,7 +211,7 @@ theorem EtcdServer.apply.wp_proofOff
   simp only [isServerM_false, srvApplyKVM_false, kvAppliedM_false, hT,
     srvRunH_apply_spec, srvRestRM_false]
   wp_start as ⟨Hrtm, #Hsrv, #Hbw, #Hes, #Hents, Hst, Hbe, Happ, Hcs, #Hcv0, Hlr, Hgr, Hrdk, HKV, Hao, #Hlog0, #Hbc,
-    #HWP, #HWA0, Hfs, Hka, HRS, #Hkb, %Hg0, Hdv, #Hdvr, Hrun, HAR, -⟩
+    #HWP, #HWA0, Hfs, Hka, HRS, #Hkb, %Hg0, Hdv, #Hdvr, Hrun, HAR, -, #Hsup⟩
   icases srvApRes_cfg_size s γr (ghostOf rp A) $$ HAR with ⟨HAR, %hsz20⟩
   -- the post in the off rows (the token rights `True`, the auth state unconstrained)
   ihave HΦ : ∀ (appliedt appliedi : w64) (shouldStop : Bool),
@@ -224,7 +224,7 @@ theorem EtcdServer.apply.wp_proofOff
           srvWTTaken γp.cnt (w + ms.length) ∗
           (∃ x' : apply.ApplyKV, srvApplyKV s E ρ.wait x' ∗ ⌜entriesStep (ciEff γ st.k) ms x x'⌝ ∗
             appliedLogAt γr g' x'.log ∗ kvApplied γr.raft γr.kv (ghostOf rp (A ++ ms)) x' ∗
-            srvRestR E γr rp (A ++ ms)) ∗
+            srvRestR E γr rp (A ++ ms)) ∗ ciLoadSup γr.raft.raft.cl γ st' ∗
           ⌜uint.Z g' = uint.Z γr.raft.ai0 + (ghostOf rp (A ++ ms)).length ∧
             (ms.getLast?).map EntryModel.index = some appliedi ∧
             (ms.getLast?).map EntryModel.term = some appliedt ∧
@@ -233,14 +233,14 @@ theorem EtcdServer.apply.wp_proofOff
             shouldStop = false⌝)) -∗
         Φ (PairV (PairV #appliedt #appliedi) #shouldStop) $$ [HΦ]
   · iintro %appliedt %appliedi %shouldStop ⟨Hfs, Hrtm, Hdv, Hrun, HAR, %st', %a', %at', %csl, %g', Hst,
-      Hbe, Hci, Hcs, Hcv, Hlr, Hgr, Hrdk, Hao, HWT, ⟨%x', HKV, %Hstep, Hlog, Hka, HRS⟩, %Hp⟩
+      Hbe, Hci, Hcs, Hcv, Hlr, Hgr, Hrdk, Hao, HWT, ⟨%x', HKV, %Hstep, Hlog, Hka, HRS⟩, #Hsup', %Hp⟩
     iapply HΦ
     iframe Hfs Hrtm Hdv Hrun HAR
     iexists st', a', at', csl, g'
     iframe Hst Hbe Hci Hcs Hcv Hlr Hgr Hrdk Hao HWT
     isplitl [HKV Hlog Hka HRS]
     · iexists x', sa; iframe HKV Hlog Hka HRS; ipureintro; exact Hstep
-    ipureintro; exact Hp
+    iframe Hsup'; ipureintro; exact Hp
   ihave #Hsrv0 := Hsrv
   -- (the auth-mode merge) the mode off: `setAppliedIndex`/`setTerm` are stated at `E.authOn`
   imod authOn_false_of_off s γ ci TM E ρ γr ρ.wait x (ghostOf rp A) $$ [$Hsrv0 $HKV $Hka] with
@@ -296,7 +296,7 @@ theorem EtcdServer.apply.wp_proofOff
   ipersist ep
   ipersist es
   obtain ⟨Hf0pos, Hf0n, Hms⟩ := hfrom
-  obtain ⟨Hpend, Hp0, Hld0⟩ := hok
+  obtain ⟨Hpend, Hp0⟩ := hok
   have Hf0m1 : uint.Z (f0 - 1) = uint.Z f0 - 1 := by word
   rw [Hf0m1] at Hp0
   ihave HI : (∃ (j : w64) (st' : ApplyState) (a' t' : w64) (csl : Loc) (sb : Bool)
@@ -311,6 +311,8 @@ theorem EtcdServer.apply.wp_proofOff
       "#Hlog" ∷ appliedLogAt γr aw xj.log ∗
       -- (D22 J5) the write tokens taken, one per entry
       "#HWA" ∷ srvWTTaken γp.cnt (w + sint.nat j) ∗
+      -- (AR-9) the consistent index's load supply
+      "#Hld" ∷ ciLoadSup γr.raft.raft.cl γ st' ∗
       "Hka" ∷ kvApplied γr.raft γr.kv Γ xj ∗
       "HRS" ∷ srvRestR E γr rp (A ++ ms.take (sint.nat j)) ∗
       "HAR" ∷ srvApRes s γr Γ ∗
@@ -327,7 +329,7 @@ theorem EtcdServer.apply.wp_proofOff
           srvWTTaken γp.cnt (w + ms.length) ∗
           (∃ x' : apply.ApplyKV, srvApplyKV s E ρ.wait x' ∗ ⌜entriesStep (ciEff γ st.k) ms x x'⌝ ∗
             appliedLogAt γr g' x'.log ∗ kvApplied γr.raft γr.kv (ghostOf rp (A ++ ms)) x' ∗
-            srvRestR E γr rp (A ++ ms)) ∗
+            srvRestR E γr rp (A ++ ms)) ∗ ciLoadSup γr.raft.raft.cl γ st' ∗
           ⌜uint.Z g' = uint.Z γr.raft.ai0 + (ghostOf rp (A ++ ms)).length ∧
             (ms.getLast?).map EntryModel.index = some appliedi ∧
             (ms.getLast?).map EntryModel.term = some appliedt ∧
@@ -340,7 +342,6 @@ theorem EtcdServer.apply.wp_proofOff
         uint.Z st'.p = max (uint.Z (ciEff γ st.k)) (uint.Z f0 - 1 + sint.Z j) ∧
         uint.Z (ciEff γ st'.k) = (if sint.Z j = 0 then uint.Z (ciEff γ st.k)
           else max (uint.Z (ciEff γ st.k)) (uint.Z f0 - 1 + sint.Z j))⌝ ∗
-      "%Hld" ∷ ⌜stLoaded γ st' = st'⌝ ∗
       "%Hlast" ∷ ⌜∀ m : EntryModel, 0 < sint.nat j → ms[sint.nat j - 1]? = some m →
         m.index = ai ∧ m.term = at'⌝ ∗
       "%Haw" ∷ ⌜uint.Z aw = uint.Z γr.raft.ai0 + Γ.length⌝ ∗
@@ -353,8 +354,10 @@ theorem EtcdServer.apply.wp_proofOff
     iframe Hlog0 Hcv0
     isplitr
     · iexact HWA0
+    isplitr
+    · iexact Hsup
     ipureintro
-    refine ⟨rfl, by word, ⟨Hpend, ?_, ?_⟩, Hld0, fun m h => absurd h (by simp), Hg0, by simp, by simp⟩
+    refine ⟨rfl, by word, ⟨Hpend, ?_, ?_⟩, fun m h => absurd h (by simp), Hg0, by simp, by simp⟩
     · rw [Hp0]; simp
     · simp
   wp_for HI
@@ -422,7 +425,7 @@ theorem EtcdServer.apply.wp_proofOff
     wp_apply_core (wp_ci_get (Rw := TRow.triv) hCI _ γ ci b rt st' Hstj.1) $$ [Hst Hbe Hrtm]
       [cnt iv shouldStop appliedi appliedt Happ Hcs Hlr Hgr Hrdk Hfs HKV Hao Hphi e Hka HRS Hdv Hrun HAR]
     · iframe Hcipkg Hci Hinv Hst Hbe Hrtm
-      ileft; ipureintro; exact stLoaded_self_k0 γ st' Hld
+      iapply ciLoadSup_get; iexact Hld
     iintro ⟨Hst, Hbe, Hrtm⟩
     obtain ⟨hlp, hlpp, hlpe, hlc⟩ := stLoaded_facts γ st'
     wp_pure
@@ -598,13 +601,16 @@ theorem EtcdServer.apply.wp_proofOff
         · iexact Hlog'
         isplitr
         · iexact HWA2
-        ipureintro
         have hidx0 : m.index ≠ W64 0 := by
           intro h
           have h' : uint.Z m.index = 0 := by rw [h]; rfl
           omega
+        isplitr
+        · iapply (ciLoadSup_of_loaded _ γ ⟨m.index, m.index, eff', false⟩
+            (stLoaded_self_of_k0 γ _ (fun h => absurd h hidx0)))
+        ipureintro
         refine ⟨by rw [hjs]; exact entriesStep_take_succ _ ms _ m x xj x1 Hm_lookup Hxs hb1,
-          by omega, ⟨by simp, ?_, ?_⟩, stLoaded_self_of_k0 γ _ (fun h => absurd h hidx0), ?_, by have := hiA; simp only [List.length_append, List.length_singleton] at this ⊢; omega,
+          by omega, ⟨by simp, ?_, ?_⟩, ?_, by have := hiA; simp only [List.length_append, List.length_singleton] at this ⊢; omega,
           (ghostOf_past _ _ (by have := hpast; simp only [List.length_append, List.length_singleton] at this ⊢; omega)).symm,
           by first | exact Hsb | simp⟩
         · rw [hj1]; omega
@@ -874,14 +880,17 @@ theorem EtcdServer.apply.wp_proofOff
         · iexact Hlog'
         isplitr
         · iexact HWA2
-        ipureintro
         have hidx0 : m.index ≠ W64 0 := by
           intro h
           have h' : uint.Z m.index = 0 := by rw [h]; rfl
           omega
+        isplitr
+        · iapply (ciLoadSup_of_loaded _ γ ⟨m.index, m.index, eff', false⟩
+            (stLoaded_self_of_k0 γ _ (fun h => absurd h hidx0)))
+        ipureintro
         have hb1 := hconf (by rw [h1]; decide)
         refine ⟨by rw [hjs]; exact entriesStep_take_succ _ ms _ m x xj xj Hm_lookup Hxs hb1,
-          by omega, ⟨by simp, ?_, ?_⟩, stLoaded_self_of_k0 γ _ (fun h => absurd h hidx0), ?_, by have := hiA; simp only [List.length_append, List.length_singleton] at this ⊢; omega,
+          by omega, ⟨by simp, ?_, ?_⟩, ?_, by have := hiA; simp only [List.length_append, List.length_singleton] at this ⊢; omega,
           (ghostOf_past _ _ (by have := hpast; simp only [List.length_append, List.length_singleton] at this ⊢; omega)).symm,
           by first | exact Hsb | simp⟩
         · rw [hj1]; omega
@@ -1014,9 +1023,11 @@ theorem EtcdServer.apply.wp_proofOff
           rw [htk2]
           iframe
           iframe Hcv Hlog HWA2
+          isplitr
+          · iapply (ciLoadSup_of_loaded _ γ (stLoaded γ st') (stLoaded_idem γ st'))
           ipureintro
           exact ⟨by rw [hjs]; exact entriesStep_take_succ _ ms _ m x xj xj Hm_lookup Hxs hb1,
-            by omega, ⟨hpend'', hstj'.1, hstj'.2⟩, stLoaded_idem γ st', hlast', Haw, hΓ', by first | exact Hsb | simp⟩
+            by omega, ⟨hpend'', hstj'.1, hstj'.2⟩, hlast', Haw, hΓ', by first | exact Hsb | simp⟩
         · -- a conf change, replayed (`applyConfChange(cc, ep, false)`): no raft call, the ghost
           -- rows kept
           (try simp only [h1])
@@ -1078,10 +1089,12 @@ theorem EtcdServer.apply.wp_proofOff
           rw [htk2]
           iframe
           iframe Hcv Hlog HWA2
+          isplitr
+          · iapply (ciLoadSup_of_loaded _ γ (stLoaded γ st') (stLoaded_idem γ st'))
           ipureintro
           have hb1 := hconf (by rw [h1]; decide)
           exact ⟨by rw [hjs]; exact entriesStep_take_succ _ ms _ m x xj xj Hm_lookup Hxs hb1,
-            by omega, ⟨hpend'', hstj'.1, hstj'.2⟩, stLoaded_idem γ st', hlast', Haw, hΓ', by first | exact Hsb | simp⟩)
+            by omega, ⟨hpend'', hstj'.1, hstj'.2⟩, hlast', Haw, hΓ', by first | exact Hsb | simp⟩)
       have hpast : rp.A₀.length ≤ (A ++ ms.take (sint.nat j)).length := Nat.le_of_not_lt hW
       -- (R2d') past the window (`hW` false): the ghost log is Go's
       have hΓe : Γ = A ++ ms.take (sint.nat j) := by rw [HΓ]; exact ghostOf_past _ _ hpast
@@ -1129,11 +1142,13 @@ theorem EtcdServer.apply.wp_proofOff
     isplitl [HKV Hka HRS]
     · iexists xj; iframe HKV Hlogf Hka HRS
       ipureintro; exact Hxs
+    isplitr
+    · iexact Hld
     ipureintro
     have hne0 : sint.Z j ≠ 0 := by omega
     rw [ite_eq_right hne0] at Hstj
     obtain ⟨hpend', hp', hc'⟩ := Hstj
-    refine ⟨Haw, by rw [hgl]; simp [hmi], by rw [hgl]; simp [hmt], ⟨hpend', ?_, Hld⟩, ?_, Hsb⟩
+    refine ⟨Haw, by rw [hgl]; simp [hmi], by rw [hgl]; simp [hmt], ⟨hpend', ?_⟩, ?_, Hsb⟩
     · rw [hp', hc', ← hmi, hidx, hjZ]; omega
     · rw [hc', ← hmi, hidx, hjZ]; omega
 
@@ -1279,7 +1294,7 @@ theorem EtcdServer.apply.wp_proofOn
   rw [hAuthOn]
   simp only [srvApplyKVM_true, kvAppliedM_true, srvRunH_apply_spec]
   wp_start as ⟨Hrtm, #Hsrv, #Hbw, #Hes, #Hents, Hst, Hbe, Happ, Hcs, #Hcv0, Hlr, Hgr, Hrdk, HKV, Hao, #Hlog0, #Hbc,
-    #HWP, #HWA0, Hfs, Hka, HRS, #Hkb, %Hg0, Hdv, #Hdvr, Hrun, HAR, HtokR⟩
+    #HWP, #HWA0, Hfs, Hka, HRS, #Hkb, %Hg0, Hdv, #Hdvr, Hrun, HAR, HtokR, #Hsup⟩
   icases srvApRes_cfg_size s γr (ghostOf rp A) $$ HAR with ⟨HAR, %hsz20⟩
   ihave #Hsrv0 := Hsrv
   ihave #Pmem : isPkgInit (PROP := IProp GF)
@@ -1333,7 +1348,7 @@ theorem EtcdServer.apply.wp_proofOn
   ipersist ep
   ipersist es
   obtain ⟨Hf0pos, Hf0n, Hms⟩ := hfrom
-  obtain ⟨Hpend, Hp0, Hld0⟩ := hok
+  obtain ⟨Hpend, Hp0⟩ := hok
   have Hf0m1 : uint.Z (f0 - 1) = uint.Z f0 - 1 := by word
   rw [Hf0m1] at Hp0
   ihave HI : (∃ (j : w64) (st' : ApplyState) (a' t' : w64) (csl : Loc) (sb : Bool)
@@ -1349,6 +1364,8 @@ theorem EtcdServer.apply.wp_proofOn
       "#Hlog" ∷ appliedLogAt γr aw xj.log ∗
       -- (D22 J5) the write tokens taken, one per entry
       "#HWA" ∷ srvWTTaken γp.cnt (w + sint.nat j) ∗
+      -- (AR-9) the consistent index's load supply
+      "#Hld" ∷ ciLoadSup γr.raft.raft.cl γ st' ∗
       "Hka" ∷ kvAppliedOn γr.raft γr.kv Γ xj saj (kvLeases γr.kv Γ) ∗
       "HRS" ∷ srvRestRM true E γr rp (A ++ ms.take (sint.nat j)) ∗
       "HAR" ∷ srvApRes s γr Γ ∗
@@ -1368,7 +1385,7 @@ theorem EtcdServer.apply.wp_proofOn
             ⌜entriesStep (ciEff γ st.k) ms x x'⌝ ∗ appliedLogAt γr g' x'.log ∗
             kvAppliedOn γr.raft γr.kv (ghostOf rp (A ++ ms)) x' sa'
               (kvLeases γr.kv (ghostOf rp (A ++ ms))) ∗
-            srvRestRM true E γr rp (A ++ ms)) ∗
+            srvRestRM true E γr rp (A ++ ms)) ∗ ciLoadSup γr.raft.raft.cl γ st' ∗
           ⌜uint.Z g' = uint.Z γr.raft.ai0 + (ghostOf rp (A ++ ms)).length ∧
             (ms.getLast?).map EntryModel.index = some appliedi ∧
             (ms.getLast?).map EntryModel.term = some appliedt ∧
@@ -1381,7 +1398,6 @@ theorem EtcdServer.apply.wp_proofOn
         uint.Z st'.p = max (uint.Z (ciEff γ st.k)) (uint.Z f0 - 1 + sint.Z j) ∧
         uint.Z (ciEff γ st'.k) = (if sint.Z j = 0 then uint.Z (ciEff γ st.k)
           else max (uint.Z (ciEff γ st.k)) (uint.Z f0 - 1 + sint.Z j))⌝ ∗
-      "%Hld" ∷ ⌜stLoaded γ st' = st'⌝ ∗
       "%Hlast" ∷ ⌜∀ m : EntryModel, 0 < sint.nat j → ms[sint.nat j - 1]? = some m →
         m.index = ai ∧ m.term = at'⌝ ∗
       "%Haw" ∷ ⌜uint.Z aw = uint.Z γr.raft.ai0 + Γ.length⌝ ∗
@@ -1394,8 +1410,10 @@ theorem EtcdServer.apply.wp_proofOn
     iframe Hlog0 Hcv0
     isplitr
     · iexact HWA0
+    isplitr
+    · iexact Hsup
     ipureintro
-    refine ⟨rfl, by word, ⟨Hpend, ?_, ?_⟩, Hld0, fun m h => absurd h (by simp), Hg0, by simp, by simp⟩
+    refine ⟨rfl, by word, ⟨Hpend, ?_, ?_⟩, fun m h => absurd h (by simp), Hg0, by simp, by simp⟩
     · rw [Hp0]; simp
     · simp
   wp_for HI
@@ -1464,7 +1482,7 @@ theorem EtcdServer.apply.wp_proofOn
     wp_apply_core (wp_ci_get (Rw := TRow.triv) hCI _ γ ci b rt st' Hstj.1) $$ [Hst Hbe Hrtm]
       [cnt iv shouldStop appliedi appliedt Happ Hcs Hlr Hgr Hrdk Hfs HKV Hao Hphi e Hka HRS Hdv Hrun HAR HtokR]
     · iframe Hcipkg Hci Hinv Hst Hbe Hrtm
-      ileft; ipureintro; exact stLoaded_self_k0 γ st' Hld
+      iapply ciLoadSup_get; iexact Hld
     iintro ⟨Hst, Hbe, Hrtm⟩
     obtain ⟨hlp, hlpp, hlpe, hlc⟩ := stLoaded_facts γ st'
     wp_pure
@@ -1695,13 +1713,16 @@ theorem EtcdServer.apply.wp_proofOn
         · iexact Hlog'
         isplitr
         · iexact HWA2
-        ipureintro
         have hidx0 : m.index ≠ W64 0 := by
           intro h
           have h' : uint.Z m.index = 0 := by rw [h]; rfl
           omega
+        isplitr
+        · iapply (ciLoadSup_of_loaded _ γ ⟨m.index, m.index, eff', false⟩
+            (stLoaded_self_of_k0 γ _ (fun h => absurd h hidx0)))
+        ipureintro
         refine ⟨by rw [hjs]; exact entriesStep_take_succ _ ms _ m x xj x1 Hm_lookup Hxs hb1,
-          by omega, ⟨by simp, ?_, ?_⟩, stLoaded_self_of_k0 γ _ (fun h => absurd h hidx0), ?_, by have := hiA; simp only [List.length_append, List.length_singleton] at this ⊢; omega,
+          by omega, ⟨by simp, ?_, ?_⟩, ?_, by have := hiA; simp only [List.length_append, List.length_singleton] at this ⊢; omega,
           (ghostOf_past _ _ (by have := hpast; simp only [List.length_append, List.length_singleton] at this ⊢; omega)).symm,
           by first | exact Hsb | simp⟩
         · rw [hj1]; omega
@@ -1976,14 +1997,17 @@ theorem EtcdServer.apply.wp_proofOn
         · iexact Hlog'
         isplitr
         · iexact HWA2
-        ipureintro
         have hidx0 : m.index ≠ W64 0 := by
           intro h
           have h' : uint.Z m.index = 0 := by rw [h]; rfl
           omega
+        isplitr
+        · iapply (ciLoadSup_of_loaded _ γ ⟨m.index, m.index, eff', false⟩
+            (stLoaded_self_of_k0 γ _ (fun h => absurd h hidx0)))
+        ipureintro
         have hb1 := hconf (by rw [h1]; decide)
         refine ⟨by rw [hjs]; exact entriesStep_take_succ _ ms _ m x xj xj Hm_lookup Hxs hb1,
-          by omega, ⟨by simp, ?_, ?_⟩, stLoaded_self_of_k0 γ _ (fun h => absurd h hidx0), ?_, by have := hiA; simp only [List.length_append, List.length_singleton] at this ⊢; omega,
+          by omega, ⟨by simp, ?_, ?_⟩, ?_, by have := hiA; simp only [List.length_append, List.length_singleton] at this ⊢; omega,
           (ghostOf_past _ _ (by have := hpast; simp only [List.length_append, List.length_singleton] at this ⊢; omega)).symm,
           by first | exact Hsb | simp⟩
         · rw [hj1]; omega
@@ -2123,9 +2147,11 @@ theorem EtcdServer.apply.wp_proofOn
           rw [htk2]
           iframe
           iframe Hcv Hlog HWA2
+          isplitr
+          · iapply (ciLoadSup_of_loaded _ γ (stLoaded γ st') (stLoaded_idem γ st'))
           ipureintro
           exact ⟨by rw [hjs]; exact entriesStep_take_succ _ ms _ m x xj xj Hm_lookup Hxs hb1,
-            by omega, ⟨hpend'', hstj'.1, hstj'.2⟩, stLoaded_idem γ st', hlast', Haw, hΓ', by first | exact Hsb | simp⟩
+            by omega, ⟨hpend'', hstj'.1, hstj'.2⟩, hlast', Haw, hΓ', by first | exact Hsb | simp⟩
         · -- a conf change, replayed (`applyConfChange(cc, ep, false)`): no raft call, the ghost
           -- rows kept
           (try simp only [h1])
@@ -2188,10 +2214,12 @@ theorem EtcdServer.apply.wp_proofOn
           rw [htk2]
           iframe
           iframe Hcv Hlog HWA2
+          isplitr
+          · iapply (ciLoadSup_of_loaded _ γ (stLoaded γ st') (stLoaded_idem γ st'))
           ipureintro
           have hb1 := hconf (by rw [h1]; decide)
           exact ⟨by rw [hjs]; exact entriesStep_take_succ _ ms _ m x xj xj Hm_lookup Hxs hb1,
-            by omega, ⟨hpend'', hstj'.1, hstj'.2⟩, stLoaded_idem γ st', hlast', Haw, hΓ', by first | exact Hsb | simp⟩)
+            by omega, ⟨hpend'', hstj'.1, hstj'.2⟩, hlast', Haw, hΓ', by first | exact Hsb | simp⟩)
       have hpast : rp.A₀.length ≤ (A ++ ms.take (sint.nat j)).length := Nat.le_of_not_lt hW
       -- (R2d') past the window (`hW` false): the ghost log is Go's
       have hΓe : Γ = A ++ ms.take (sint.nat j) := by rw [HΓ]; exact ghostOf_past _ _ hpast
@@ -2239,11 +2267,13 @@ theorem EtcdServer.apply.wp_proofOn
     isplitl [HKV Hka HRS]
     · iexists xj, saj; iframe HKV Hlogf Hka HRS
       ipureintro; exact Hxs
+    isplitr
+    · iexact Hld
     ipureintro
     have hne0 : sint.Z j ≠ 0 := by omega
     rw [ite_eq_right hne0] at Hstj
     obtain ⟨hpend', hp', hc'⟩ := Hstj
-    refine ⟨Haw, by rw [hgl]; simp [hmi], by rw [hgl]; simp [hmt], ⟨hpend', ?_, Hld⟩, ?_, Hsb⟩
+    refine ⟨Haw, by rw [hgl]; simp [hmi], by rw [hgl]; simp [hmt], ⟨hpend', ?_⟩, ?_, Hsb⟩
     · rw [hp', hc', ← hmi, hidx, hjZ]; omega
     · rw [hc', ← hmi, hidx, hjZ]; omega
 

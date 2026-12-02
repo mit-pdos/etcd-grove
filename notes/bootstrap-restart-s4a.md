@@ -168,6 +168,27 @@ and post.
   the server's `Link` as `SnapshotMetadata__GetIndex+CC`.
 - `applySnapshot`'s caller (`SnapApplyWalk.lean`) converts its `smOpt` (`smOpt_smOptCC`).
 
+## AR-9: the apply thread's state in a restart (2026-12-02, the coordinator's decision, #50 7360985100): before and after
+
+A restart without a backend file swaps in the snapshot's backend and loads nothing (`recoverSnapshot`:
+`ci.SetBackend(be)`, then `ci.ConsistentIndex()` only `if beExist`), and Go's first load is the apply loop's.
+So the cache is unloaded (`k = 0`) with a nonzero stored index, which the old `Hthr` excluded.
+
+- `bootOkR`'s `Hthr` (`InvRestart.lean`): `applyThread γA ⟨γA.m0.1, γA.m0.1, 0, false⟩` →
+  `∃ k, applyThread γA ⟨k, γA.m0.1, 0, false⟩ ∗ ⌜k = γA.m0.1 ∨ k = 0⌝ ∗ ciLoadSup γ.cl γA ⟨k, …⟩`. A
+  weakening of the four bootstrap axioms' posts: the old state is the left disjunct, and `ciLoadSup` holds of
+  a loaded state outright. A fresh start's `bootOk` is unchanged.
+- `loopOk` (`InvApplier.lean`): `pending = false ∧ p = max (ciEff k) a ∧ stLoaded γ st = st` →
+  `pending = false ∧ p = max (ciEff k) a`. The old form is `loopOkL`, kept where the state is loaded: the fresh
+  start's bundles (`applyBuilt`, `applyBuiltNA`, `applyBuiltNAOn`, `applyBuiltOn`, `applyBuiltC`) and the
+  apply-time snapshot (`applyAll.specSnapM`'s post, `snapSt_loopOk`).
+- `ciLoadSup cl γ st := ⌜stLoaded γ st = st⌝ ∨ □ (srvCIPair cl γ.m0.1 γ.m0.2 ∗ bootIdx γ.reg γ.dn γ.m0.1)`
+  (new, persistent) travels beside `loopOk` on the restart chain: `applyBuiltR`, `srvRestartAtR`,
+  `applyResR` and the specs `apply`, `applyEntries.specBatchAt`, `applyAll.specBatch`, `snapshot`,
+  `snapshotIfNeededAndCompactRaftLog.specBatch` (pre and post). Their loads take `ciLoadSup_get`: `wp_ci_get`'s
+  right disjunct (`srvCIP` from the pair and the boot index) instead of `stLoaded_self_k0`. After a load the
+  state is loaded and the supply is `ciLoadSup_of_loaded`.
+
 ## Not done in this pass: the canonical `bootstrapBackend.spec`
 
 The canonical spec with both `haveWAL` arms (with `spec_fresh` and gap 4's deferred `Close`) is not stated yet.

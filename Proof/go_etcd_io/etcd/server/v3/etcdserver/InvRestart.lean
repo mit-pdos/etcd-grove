@@ -720,7 +720,14 @@ def bootOkR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft)
     -- (keepfix-d, Hthr correction, 2026-11-27) the consistent index as Go leaves it: `bootstrapBackend` loads
     -- it (`bootstrap.go:316/324`, `recoverSnapshot` `:537/:542` at the pin 251a430ce), so its value is the
     -- stored index `γA.m0.1` (until then `0`, which a restart's loaded field contradicts)
-    "Hthr" ∷ applyThread γA ⟨γA.m0.1, γA.m0.1, W64 0, false⟩ ∗
+    -- (AR-9, 2026-12-02, the coordinator's decision, #50: a weakening) loaded (`k = γA.m0.1`) or not
+    -- (`k = 0`): `recoverSnapshot`'s recovery without a backend file swaps in the snapshot's backend and
+    -- loads nothing (`recoverSnapshot`: `ci.SetBackend(be)`, then `ci.ConsistentIndex()` only `if beExist`), and Go
+    -- loads nothing before the apply loop; with the load's supply (`ciLoadSup`: the stored pair a
+    -- committed entry and the boot index, `boot_mint`'s), which the loaded state has outright. Until then
+    -- `applyThread γA ⟨γA.m0.1, γA.m0.1, W64 0, false⟩`, false of that recovery
+    "Hthr" ∷ (∃ k : w64, applyThread γA ⟨k, γA.m0.1, W64 0, false⟩ ∗ ⌜k = γA.m0.1 ∨ k = W64 0⌝ ∗
+      ciLoadSup γ.cl γA ⟨k, γA.m0.1, W64 0, false⟩) ∗
     -- (R2c review, F1: the applying index and term are the apply loop's own fields, which
     -- `NewConsistentIndex` leaves at 0 and `SetBackend` does not set: as on a first start)
     "Happ" ∷ ciApplying cil (W64 0) (W64 0) ∗ "Hown" ∷ ciOwner cil bk.be' ∗

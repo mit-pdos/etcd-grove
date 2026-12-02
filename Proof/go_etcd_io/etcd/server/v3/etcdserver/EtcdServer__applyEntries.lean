@@ -71,7 +71,7 @@ theorem EtcdServer.applyEntries.wp_proofBatch
   intro s γ ci TM E ρ b ep ap es ents ms f0 rac st ai at0 a t cs x γr rp A γp dv w g sa rt hM hRB Hms
     Hai1 Hok hEok hEpk hdv Hg0 Hrt0
   unfold EtcdServer.apply.spec EtcdServer.apply.specAt at hApply
-  wp_start as ⟨Hrtm, #Hsrv, #Hbw, #Hes, #Hrac, #Hesl, #Hentsat, Hai, Hat, Hcs, #Hcv, Hst, Hbe, Happ, Hlr, Hgr, Hmr, HKV, Hao, #Hlog, #Hbc, #HW, #HWA, Hfs, Hka, HRS, #Hkb, Hdv, #Hdvr, Hrun, HAR, HtokR⟩
+  wp_start as ⟨Hrtm, #Hsrv, #Hbw, #Hes, #Hrac, #Hesl, #Hentsat, Hai, Hat, Hcs, #Hcv, Hst, Hbe, Happ, Hlr, Hgr, Hmr, HKV, Hao, #Hlog, #Hbc, #HW, #HWA, Hfs, Hka, HRS, #Hkb, Hdv, #Hdvr, Hrun, HAR, HtokR, #Hsup⟩
   ihave %Hlen := ownSlice_len _ _ _ $$ Hesl
   iunfold entriesAt at Hentsat
   icases Hentsat with ⟨%Hlen2, #Hent⟩
@@ -104,6 +104,8 @@ theorem EtcdServer.applyEntries.wp_proofBatch
       · ipureintro; rfl
       iframe Hlog
       rw [show A ++ unapplied ai [] = A by simp [unapplied]]; iframe Hka HRS
+    isplitr
+    · iexact Hsup
     ipureintro
     refine ⟨by rw [show A ++ unapplied ai [] = A by simp [unapplied]]; exact Hg0, Hok, ?_, by simp [unapplied], Or.inl ⟨by simp [unapplied], rfl⟩, Or.inl ⟨by simp [unapplied], rfl⟩⟩
     simp only [List.getLast?_nil, Option.map_none, Option.getD_none]
@@ -201,10 +203,10 @@ theorem EtcdServer.applyEntries.wp_proofBatch
       (ai + 1) ep cs rac st a t x γr rp A γp dv w g sa rt hM hRB hne' hfrom' hok' hEok hEpk hdv hrt0
       $$ [Hrtm Hst Hbe Happ Hcs Hcv Hlr Hgr Hmr HKV Hao Hfs Hka HRS Hdv Hrun HAR HtokR]
       as %appt %appi %stop ⟨Hfs, Hrtm, Hdv, Hrun, HAR, %st', %a', %at', %csl, %g', Hst, HtokR, Hbe, Happ, Hcs, #Hcv', Hlr, Hgr, Hmr, Hao, #HWA',
-        ⟨%x', %sa', HKV, %Hx', #Hlog', Hka, HRS⟩, %Hpost⟩
+        ⟨%x', %sa', HKV, %Hx', #Hlog', Hka, HRS⟩, #Hsup', %Hpost⟩
     · rw [show ai + 1 - 1 = ai by word]
       iframe Hrtm Hsrv Hbw' Hsub Hentsd Hst Hbe Happ Hcs Hcv Hlr Hgr Hmr HKV Hao HW HWA Hfs Hbc' Hlog Hka HRS Hkb'
-        Hdv Hdvr2 Hrun HAR HtokR
+        Hdv Hdvr2 Hrun HAR HtokR Hsup
       ipureintro; exact Hg0
     obtain ⟨hg', hli, hlt, hok2, hci2, hstop⟩ := Hpost
     -- `apply` never asks to stop (D19m: no member removed), so `stopWithDelay` is not reached
@@ -241,6 +243,8 @@ theorem EtcdServer.applyEntries.wp_proofBatch
       · ipureintro; rw [hun]; exact Hx'
       iframe Hlog'
       rw [hun]; iframe Hka HRS
+    isplitr
+    · iexact Hsup'
     ipureintro
     refine ⟨by rw [hun]; exact hg', hok2, hfin, ?_, Or.inr hci2, Or.inr (by rw [hun]; exact hlt)⟩
     rw [hun, List.length_drop, happi, hmLi]
@@ -275,6 +279,8 @@ theorem EtcdServer.applyEntries.wp_proofBatch
       · ipureintro; rw [hun]; rfl
       iframe Hlog
       rw [hun, List.append_nil]; iframe Hka HRS
+    isplitr
+    · iexact Hsup
     ipureintro
     refine ⟨by rw [hun, List.append_nil]; exact Hg0, Hok, ?_, by rw [hun]; simp, Or.inl ⟨hun, rfl⟩, Or.inl ⟨hun, rfl⟩⟩
     rw [hmL]

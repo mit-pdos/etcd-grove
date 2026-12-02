@@ -485,7 +485,7 @@ theorem EtcdServer.start.wp_proof
   icases HBr with ⟨%P, %HPa, ⟨%ms, #Hms, Hsnap⟩, Hloop, Happly, Happ, Hso⟩
   iunfold applyBuiltR at Happ
   icases Happ with ⟨%st₀, %a, %t, %f, %g₀, %sa₀, Hth, %Hlo, Hbe, Hca, Hrt, Halg, Hbm, Hrdk, Hbo,
-    ⟨%ua, Hua, Hres, #Hfor, Hkv⟩, HRA, Hrdat, Hao, #Hlog, Hkr, Hrest, Hap, Hfs, Htok⟩
+    ⟨%ua, Hua, Hres, #Hfor, Hkv⟩, HRA, Hrdat, Hao, #Hlog, Hkr, Hrest, Hap, Hfs, Htok, #Hsup⟩
   -- the read side, from the component's row (`acRes_read`)
   icases acRes_read C s E ua sa₀ hm $$ Hres with ⟨Hres, #HaR⟩
   -- (D22 J1b) the snapshot path's resources to the apply thread, its persistent bundle to `run`
@@ -498,7 +498,7 @@ theorem EtcdServer.start.wp_proof
       [Hth Hbe Hca Hrt Halg Hbm Hrdk Hbo Hua Hkv HRA Hres Hrdat Hao Hkr Hrest Hap Hfs Htok Hwg1 HRD Hso]
   · iunfold srvRestartAtR
     iexists st₀, a, t, f, g₀, sa₀
-    iframe Hth Hbe Hca Hrt Halg Hbm Hrdk Hao Hso Hfs Hwg1 Hlog Hkr Hrest Hap Htok
+    iframe Hth Hbe Hca Hrt Halg Hbm Hrdk Hao Hso Hfs Hwg1 Hlog Hkr Hrest Hap Htok Hsup
     isplitr
     · ipureintro; exact Hlo
     iunfold srvApplyKVC

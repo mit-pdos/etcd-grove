@@ -371,7 +371,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
     icases Hcs with ⟨Hcs, #Hcsok⟩
     -- the step's end, shared by the selects' branches: the apply thread at a state `stF` of the
     -- same consistent index
-    ihave Hfin : iprop(∀ stF : ApplyState, ⌜loopOk γ' stF sv.Metadata'.Index' ∧
+    ihave Hfin : iprop(∀ stF : ApplyState, ⌜loopOkL γ' stF sv.Metadata'.Index' ∧
           ciEff γ' stF.k = sv.Metadata'.Index'⌝ -∗
         epAppliedIAddr ep ↦ sv.Metadata'.Index' -∗ epAppliedTAddr ep ↦ sv.Metadata'.Term' -∗
         epConfStateAddr ep ↦ cs' -∗ srvSnapState s ep mst γs sv.Metadata'.Index' (W64 0) -∗
@@ -420,7 +420,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
         ihave Hss : srvSnapState s ep mst γs sv.Metadata'.Index' (W64 0) $$ [Hsd Hsm Hsf0]
         · iunfold srvSnapState; iexists _, _, _; iframe Hsd Hsm Hsf0 Hmst Hslb0
           ipureintro; constructor <;> word
-        have hF : loopOk γ' st' sv.Metadata'.Index' ∧ ciEff γ' st'.k = sv.Metadata'.Index' :=
+        have hF : loopOkL γ' st' sv.Metadata'.Index' ∧ ciEff γ' st'.k = sv.Metadata'.Index' :=
           ⟨hlo', hci'⟩
         iapply Hfin $$ %st' %hF Hai Hat Hcs Hss Hst Hbe Happ Hlr Hgr Hrdk HKV Hka HRS Hcursor HbootField Hao
       iapply BigAndL.bigAndL_nil.2
@@ -448,7 +448,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
     · iunfold srvSnapState; iexists _, _, _; iframe Hsd Hsm Hsf1 Hmst Hslb0
       ipureintro; constructor <;> word
     -- `select { case m := <-s.r.msgSnapC: ...; default: }`, as `wp_proof`'s at the snapshot's index
-    have hF : loopOk γ' st' sv.Metadata'.Index' ∧ ciEff γ' st'.k = sv.Metadata'.Index' := ⟨hlo', hci'⟩
+    have hF : loopOkL γ' st' sv.Metadata'.Index' ∧ ciEff γ' st'.k = sv.Metadata'.Index' := ⟨hlo', hci'⟩
     have hlenZ : uint.Z sv.Metadata'.Index' = (A'.length : Int) := Hif.len
     iunfold srvMergeAttachment at Hmerge
     icases Hmerge with ⟨%srcChan, %pin, #Hcf, #Hmscb, #Hlocpin, #Htagpin⟩
@@ -536,7 +536,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
                   simp only [List.length_nil, Nat.zero_add]; omega)
               $$ HA'
             imod mergedCreate_window hsh hPers hReach hImg hSnap hOn hSave hPut hUR hID hName hSafe false s
-                γ' ci TM' E' ρ γr b' st' sv.Metadata'.Index' a t A' x' ρ.wait γp ua kv' hlo' srvTermPos_of_cluster_holds tk
+                γ' ci TM' E' ρ γr b' st' sv.Metadata'.Index' a t A' x' ρ.wait γp ua kv' (loopOk_of_L hlo') srvTermPos_of_cluster_holds tk
                 (fun _ => False) (fun _ => True) emp (fun _ h => h.elim)
               $$ [Hst Hbe Happ HKVc HRS Hr1 Hl1 HthT]
               with ⟨%be, %dq, %RC, %RC', %RS, %RS', %Qd, Hkc, HRC, Hbeo, Hbs, HRCS, Hback⟩
@@ -598,8 +598,8 @@ theorem EtcdServer.applyAll.wp_proofSnapM
               as ⟨Hgr, Hlr⟩
             · iframe #; iframe Hgr Hlr; rw [HγNt]; iframe Hbun
             (try wp_auto)
-            have hF3 : loopOk γ' st3 sv.Metadata'.Index' ∧ ciEff γ' st3.k = sv.Metadata'.Index' :=
-              ⟨Hst3.2.1, by rw [Hst3.2.2]; exact hci'⟩
+            have hF3 : loopOkL γ' st3 sv.Metadata'.Index' ∧ ciEff γ' st3.k = sv.Metadata'.Index' :=
+              by rw [Hst3.2.2.2]; exact ⟨hlo', hci'⟩
             iapply Hfin $$ %st3 %hF3 Hai Hat Hcs Hss Hst Hbe Happ Hlr Hgr Hrdk HKV Hka HRS Hcursor HbootField Hao
           · (try wp_auto)
             wp_apply (hGTo.1 m (DFrac.own 1) DFrac.discard false sm) $$ [Hm] as Hm
@@ -930,7 +930,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
   icases Hcs with ⟨Hcs, #Hcsok⟩
   -- the step's end, shared by the selects' branches: the apply thread at a state `stF` of the
   -- same consistent index
-  ihave Hfin : iprop(∀ stF : ApplyState, ⌜loopOk γ' stF sv.Metadata'.Index' ∧
+  ihave Hfin : iprop(∀ stF : ApplyState, ⌜loopOkL γ' stF sv.Metadata'.Index' ∧
         ciEff γ' stF.k = sv.Metadata'.Index'⌝ -∗
       epAppliedIAddr ep ↦ sv.Metadata'.Index' -∗ epAppliedTAddr ep ↦ sv.Metadata'.Term' -∗
       epConfStateAddr ep ↦ cs' -∗ srvSnapState s ep mst γs sv.Metadata'.Index' (W64 0) -∗
@@ -981,7 +981,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
       ihave Hss : srvSnapState s ep mst γs sv.Metadata'.Index' (W64 0) $$ [Hsd Hsm Hsf0]
       · iunfold srvSnapState; iexists _, _, _; iframe Hsd Hsm Hsf0 Hmst Hslb0
         ipureintro; constructor <;> word
-      have hF : loopOk γ' st' sv.Metadata'.Index' ∧ ciEff γ' st'.k = sv.Metadata'.Index' :=
+      have hF : loopOkL γ' st' sv.Metadata'.Index' ∧ ciEff γ' st'.k = sv.Metadata'.Index' :=
         ⟨hlo', hci'⟩
       iapply Hfin $$ %st' %hF Hai Hat Hcs Hss Hst Hbe Happ Hlr Hgr Hrdk HKV Hka HRS Hcursor HbootField Hao
     iapply BigAndL.bigAndL_nil.2
@@ -1009,7 +1009,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
   · iunfold srvSnapState; iexists _, _, _; iframe Hsd Hsm Hsf1 Hmst Hslb0
     ipureintro; constructor <;> word
   -- `select { case m := <-s.r.msgSnapC: ...; default: }`, as `wp_proofOn`'s at the snapshot's index
-  have hF : loopOk γ' st' sv.Metadata'.Index' ∧ ciEff γ' st'.k = sv.Metadata'.Index' := ⟨hlo', hci'⟩
+  have hF : loopOkL γ' st' sv.Metadata'.Index' ∧ ciEff γ' st'.k = sv.Metadata'.Index' := ⟨hlo', hci'⟩
   have hlenZ : uint.Z sv.Metadata'.Index' = (A'.length : Int) := Hif.len
   iunfold srvMergeAttachment at Hmerge
   icases Hmerge with ⟨%srcChan, %pin, #Hcf, #Hmscb, #Hlocpin, #Htagpin⟩
@@ -1097,7 +1097,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
                 simp only [List.length_nil, Nat.zero_add]; omega)
             $$ HA'
           imod mergedCreate_window hsh hPers hReach hImg hSnap hOn hSave hPut hUR hID hName hSafe true
-              s γ' ci TM' E' ρ γr b' st' sv.Metadata'.Index' a t A' x' ρ.wait γp ua kv' hlo' srvTermPos_of_cluster_holds tk
+              s γ' ci TM' E' ρ γr b' st' sv.Metadata'.Index' a t A' x' ρ.wait γp ua kv' (loopOk_of_L hlo') srvTermPos_of_cluster_holds tk
               auth.authBkts (authBucketsAt (kvAuth γr.kv A'))
               (srvAuthApplyResB s E' (kvAuth γr.kv A')) authBkts_rest
             $$ [Hst Hbe Happ HKVc HRS Hr1 Hl1 HthT HL]
@@ -1168,8 +1168,8 @@ theorem EtcdServer.applyAll.wp_proofSnapM
             as ⟨Hgr, Hlr⟩
           · iframe #; iframe Hgr Hlr; rw [HγNt]; iframe Hbun
           (try wp_auto)
-          have hF3 : loopOk γ' st3 sv.Metadata'.Index' ∧ ciEff γ' st3.k = sv.Metadata'.Index' :=
-            ⟨Hst3.2.1, by rw [Hst3.2.2]; exact hci'⟩
+          have hF3 : loopOkL γ' st3 sv.Metadata'.Index' ∧ ciEff γ' st3.k = sv.Metadata'.Index' :=
+            by rw [Hst3.2.2.2]; exact ⟨hlo', hci'⟩
           iapply Hfin $$ %st3 %hF3 Hai Hat Hcs Hss Hst Hbe Happ Hlr Hgr Hrdk HKV Hka HRS Hcursor HbootField Hao
         · (try wp_auto)
           wp_apply (hGTo.1 m (DFrac.own 1) DFrac.discard false sm) $$ [Hm] as Hm

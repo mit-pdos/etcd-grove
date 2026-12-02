@@ -74,6 +74,13 @@ and the protocol's names carrying the boot flag and dead count (`ApplyNames.bt`,
   after the swap, so the dead backends' mirrors are fixed.
 - after `bootstrap` returns, the only `SetBackend` is `applySnapshot`'s (`server.go:1083-1091`), which runs
   after the boot has ended, and it is not a boot swap. The boot's end is the post's `bootEnded`.
+**The apply thread's state in a restart** (AR-9, 2026-12-02, the coordinator's decision, #50 7360985100;
+a weakening of the post). `bootOkR`'s `Hthr` is `∃ k, applyThread γA ⟨k, γA.m0.1, 0, false⟩` with
+`k = γA.m0.1 ∨ k = 0` and the load's supply `ciLoadSup` (until then `k = γA.m0.1` only). Why it holds of
+Go: a restart with a backend file reloads the index from it (`recoverSnapshot`: `ci.ConsistentIndex()` after the
+swap only `if beExist`), the loaded state `k = γA.m0.1`; one without swaps in the snapshot's backend and
+loads nothing, and nothing loads it before the apply loop, so `k = 0`, with the stored pair (`srvCIPair`)
+and the boot index (`bootIdx`) that the boot minted for its load. A fresh start's `bootOk` is unchanged.
 No statement changes beyond what `bootOk` and `bootOkR` carry. -/
 axiom bootstrap.wp_proofUnserved : bootstrap.specUnserved (GF := GF) (hG := hG)
 
