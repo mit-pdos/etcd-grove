@@ -9,7 +9,7 @@ to every machine's program as a Go value (`deploymentLit d`, below). Every progr
 (Go's `swiftnet.WellFormed`: 1 to 34 replicas, 1 to 130 clients; every address valid, and each
 replica's net/rpc address, its port plus 1000, too; all of them distinct; and the master's and each
 replica's port the port of no other address) and returns at once if the check fails, so the
-statement takes no premise on `d`: on a malformed deployment every machine stops after its check.
+statement assumes nothing of `d`: on a malformed deployment every machine stops after its check.
 The bounds: at most 34 replicas, the code's own limit (a leader's fast quorums, the `N / 2 + 1`
 replicas containing it, number `C(N - 1, N / 2)`, at most `C(33, 17) < 2 ^ 31` for `N ≤ 34`, so the
 code's int32 counts of them do not wrap; at 35 replicas, `C(34, 17) > 2 ^ 31`, they do; a replica
@@ -67,12 +67,12 @@ clients' own panics are excluded too.
 **The bounds** are the proof's. Steps: remote's clock (`remoteStepBound`). Threads: net/rpc's server
 and net/http's first initialization (`rpcThreadBound`, above).
 
-**Premise**: one, on the machines' initial state: every machine's process is launched with GODEBUG's
+**The machines' initial state.** Every machine's process is launched with GODEBUG's
 `fips140` setting unset or `off` (`crypto.fips140.godebugFips140`, the setting in effect, is `""` or
 `"off"`). Go reads the setting once, in `crypto/internal/fips140`'s initializer (which every machine
 runs: google/uuid imports `crypto/rand`); any other value panics there (an unknown one, or, in this
 `purego` build, `on`, `only` and `debug`) or turns on FIPS 140-3 mode, which the models do not
-describe. Otherwise none: the deployment is checked by the programs (above); the configuration is
+describe. Nothing else is assumed: the deployment is checked by the programs (above); the configuration is
 chosen by the orchestrator and checked by each machine on receipt. `Robust` itself requires every machine
 to be a fresh Go process and the machines and the network to start in their extensions' initial
 states (no listener, no connection). The class is the translation's package assumption

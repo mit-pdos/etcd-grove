@@ -8,7 +8,7 @@ configuration addresses, each client machine's serve and configuration addresses
 machine's program as a Go value (`deploymentLit d`, below). Every program first checks `d` (Go's
 `craqnet.WellFormed`: 1 to `MaxNodes` = 255 chain nodes, 1 to `MaxClients` = `2 ^ 30` clients,
 every address valid and distinct from the others) and returns at once if the check fails, so the
-statement takes no premise on `d`: on a malformed deployment every machine stops after its check.
+statement assumes nothing of `d`: on a malformed deployment every machine stops after its check.
 The bounds: on the chain nodes, the code's (the configuration message carries the number of chain
 nodes, and each removal its node's index, in one byte); on the clients, `MaxClients` = `2 ^ 30`,
 the proof's, remote's checker's (`remote.Check`'s spec takes fewer than `2 ^ 31` client addresses,
@@ -59,7 +59,7 @@ the driver's own panics are excluded too.
 not wrap (`remoteStepBound`). Threads: net/rpc's server and net/http's first initialization
 (`rpcThreadBound`, above).
 
-**Premises**: none. The deployment is checked by the programs (above); the configuration is chosen by
+**The machines' initial state**: nothing beyond what `Robust` requires. The deployment is checked by the programs (above); the configuration is chosen by
 the orchestrator and checked by each machine on receipt. `Robust` itself requires every machine to be
 a fresh Go process and the machines and the network to start in their extensions' initial states (no
 listener, no connection). The class is the translation's package assumption (`craqnet.Assumptions`);
