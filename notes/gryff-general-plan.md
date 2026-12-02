@@ -247,6 +247,35 @@ Every step keeps the proof green. A step lands alone when it leaves `WellFormed`
 - This is the frontier and intersection work Upamanyu named. It needs nothing from EPaxos, so it
   can run in parallel with epaxos's section 9 steps.
 
+**Step 1 as done (2026-12-02, helper h76).**
+- **No Mathlib, so no `Finset`.** A quorum is a decidable predicate on `Fin n`, and its size is
+  `qcard n p = (List.finRange n).countP p` (`Proto/Model.lean`). The intersection lemma is
+  `qcard_inter : n < qcard n p + qcard n q → ∃ i, p i ∧ q i`: on a list where no element satisfies
+  both, `countP p + countP q ≤ length` (induction on the list).
+- **The definition** (`Proto/Model.lean`): a replica `i` *qualifies* when a majority reach its tag,
+  `n/2+1 ≤ qcard n (fun j => tagLe (st i) (st j))`; `frontier n st` is the greatest qualifying tag
+  (a `foldl tagMax` over the qualifying replicas' tags, `tag0` when none: only at `n = 0`). That is
+  the `(n/2+1)`-th largest tag.
+- **The law** (`Proto/TagOrder.lean`, `le_frontier_iff`, for `0 < n`):
+  `tagLe t (frontier n st) ↔ n/2+1 ≤ qcard n (fun i => tagLe t (st i))`.
+  - Some replica qualifies: one with the least tag is reached by all `n ≥ n/2+1`.
+  - (→) the frontier is a qualifying `st i`, and every replica reaching `st i` reaches `t ≤ st i`.
+  - (←) among the replicas reaching `t` (a majority, so some) take one, `m`, with the least tag:
+    all of them reach `st m`, so `m` qualifies, and `t ≤ st m ≤ frontier`.
+- **Its corollaries over n:** `frontier_mem` (it is some replica's tag), `frontier_mono` (it grows
+  when every tag grows: the law at `t := frontier st`), `frontier_le_of` (if `n - n/2` replicas are
+  at most `t`, so is the frontier: else they and the majority at or above the frontier, `n+1` in
+  all, share a replica, by `qcard_inter`), `frontier_const`.
+- **At n = 3**, `qcard 3 p` is the sum of three indicators, and the old `median3` lemmas become
+  corollaries over `st : Fin 3 → PTag` (`frontier3_mem`, `frontier3_mono`, `le_frontier3_of_two`,
+  `frontier3_le_of_two`, and the pair forms `le_frontier3_of_pair`, `frontier3_le_of_pair`); the
+  invariant, whose three stores are separate variables until step 2, names its frontier
+  `frontier 3 (tags3 a.2 b.2 c.2)` (`tags3 a b c : Fin 3 → PTag`). `median3` is deleted.
+- **Files:** `Proto/{Model,TagOrder,InvDefs,InvPure,InvSteps,Inv}`, `Pure/LinDefs`
+  (`front l k = frontier 3 (fun r => (cutSt l k r).tag.toP)`), `PureL/{Store,L1,WRec}`,
+  `PureLb/{L1Read,L2}`, `PureLc/F1`, `StartInit`. No statement of a top-level result changes, and
+  `WellFormed` stays at 3.
+
 **Step 2: `Fin 3` becomes `Fin n` for 2 <= n <= 3 (3-5 helper-weeks, about 4-8k lines touched).
 Widens `WellFormed` to `2 <= len(d.Replicas) <= 3`.**
 - Use a section variable `n` with `2 ≤ n ≤ 3` in every unit (`PureA`, `PureT`, `PureLb`, `PureLc`,
