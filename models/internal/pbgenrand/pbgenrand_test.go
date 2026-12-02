@@ -918,7 +918,7 @@ roots = ["p2.P2", "p2.G2", "p2.Ext", "ed.Ed", "p3.Opt", "p3.One", "p3.Mp", "p3.F
 		"field p3.Fl.d (number 2): double",
 		"field p3.Lz.s (number 1): weak or lazy",
 		"field opq.Opq.x (number 1): no exported Go struct field",
-		"message p3.Leg (p3/p3.proto): not an APIv2 message, or with its own Marshal/Unmarshal methods",
+		"message p3.Leg (p3/p3.proto): not an APIv2 message, or with protobuf-go's legacy codec methods",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("pbgen's refusal does not say %q:\n%s", want, out)
@@ -1054,7 +1054,7 @@ func TestNotLegacyCodecNames(t *testing.T) {
 		tp := filepath.Join(d, "protobuf.toml")
 		must(t, os.WriteFile(tp, []byte("[protobuf]\nimports = { lg = \"pbgenrand.tmp/lg\" }\nroots = [\"lg."+c.name+"\"]\n"), 0o644))
 		out, code := runCode(d, nil, "python3", s.pbgen, tp, d, "--pbmodel")
-		if code != 2 || !strings.Contains(out, "message lg."+c.name+" (lg/lg.proto): not an APIv2 message, or with its own Marshal/Unmarshal methods") {
+		if code != 2 || !strings.Contains(out, "message lg."+c.name+" (lg/lg.proto): not an APIv2 message, or with protobuf-go's legacy codec methods") {
 			t.Errorf("%s (a legacy codec method) not refused (exit %d):\n%s", c.name, code, out)
 		}
 	}

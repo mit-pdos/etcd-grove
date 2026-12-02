@@ -76,11 +76,15 @@ def init.«0».impl : val :=
 /-- `errRequiredNotSet = protoerrors.New("required field not set")` (the model's `proto/model.go`;
 `protoerrors` is protobuf's `internal/errors`): allocates the error (a `*prefixError`, whose `Error`
 reads the package's `prefix`, computed at its initialization from the binary's bytes by
-`internal/detrand`), and cannot panic. The model does nothing, and the variable is not allocated, as
-the variables above. Unlike theirs, its readers are translated: the model's `MarshalOptions.modelMarshal`
-and `CheckInitialized` return it when a required field is missing (`PbModelIsInit` false), and a
-load of it is stuck (no points-to), so the model is less defined than protobuf-go there, never
-more: a proof shows that a message it marshals or checks has every required field. -/
+`internal/detrand`), and cannot panic. The model does nothing: the variable is **never allocated**
+(as the variables above), so no proof ever holds a points-to for it and **every read of it is
+stuck** (no WP rule). Its readers are translated: the model's `MarshalOptions.modelMarshal` (after a
+successful append, unless `AllowPartial`) and `CheckInitialized` return it when `PbModelIsInit()` is
+false. That is **unreachable at every translated type**: all 158 translated `PbModelIsInit` bodies
+(etcd's, raft's, the witness raft's and QuePaxa's message types, none of which has a required
+field) are the constant `true`, so no axiom or proof reaches the load; where a type with a required
+field were translated, the model would be less defined than protobuf-go there, never more.
+Approved as a trusted model on #37 (7356878338). -/
 def errRequiredNotSet.init : val :=
   λ: <>, #()
 
