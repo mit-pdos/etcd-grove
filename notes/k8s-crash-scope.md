@@ -472,3 +472,44 @@ statement of the two statement files compared as text: identical).
 - Checked: full build `20261201-235538-220107` green; `etc/tcb-report.py --check` and the collections
   `k8s-dist`, `etcd-dist`, `etcd-dist-lease`, `k8s` `--check` match their baselines (trusted definitions only
   moved); `etc/tier-check.py --check` ok, no new violation.
+
+## KC-6 (2026-12-02): Upamanyu's review applied, the quota bound, ObBootFacts surveyed
+
+Per Upamanyu's review (#50, coordinator-E's post after 00:07Z). Merged lean `a10161c0e4` (Perennial pin
+unchanged, `d76fe0fd5`).
+
+- **Empty directories, kvraft's path form.** `k8s_robust.spec`'s third condition is now, for each member `i`
+  with member `m`:
+  `∀ p ∈ [go!"/tmp/etcd-grove-data/" ++ m.name ++ go!".etcd", go!"/tmp/etcd-grove-wal/" ++ m.name ++ go!".etcd"],
+     p ∈ (fsOf (σs i)).fs.roots.map (·.1) ∧ ∀ c, (fsOf (σs i)).lookup (joinPath p [c]) = none`
+  (no `∃ j`, no `treeDur.entry`). `fsOf` is kvraft's and hraft's definition, the same one line
+  (`abbrev fsOf (σ : state) : Fs.OsState := extLocal Fs.fsExt σ.world`), restated in the statement file:
+  kvraft's (`KvRaft/`) and hraft's (`Dsverify/`) are in parts the main tree cannot import (each of the two
+  has its own copy too). Sharing one would mean moving it to a base module (e.g. `GooseLang/Ext/Fs/`) and
+  editing kvraft's and hraft's landed defs files: a follow-up, if wanted. `CrashDraft.CrashConds` rewired.
+- **The 2 GiB quota bound** (Go `dist.WellFormed`, `examples/k8s/dist/deploy.go`): a new check after the
+  compactor's, `Rounds < 2^20 ∧ Clients·Ops + Rounds·8400 < 2^19 − 2^16` (`quotaWrites`,
+  `quotaRoundWrites`, `quotaReserve`), error "backend quota"; the derivation in the Go comment: quota
+  `storage.DefaultQuotaBytes` = 2^31 (the cluster sets no `QuotaBackendBytes`), at most one 4 KiB bbolt
+  page per write (the largest write, a store object, is under 160 bytes in bbolt), 2^16 pages reserved for
+  the fixed part, the store's ≤ 1 write per unary operation (watchers write nothing), the compactor's per
+  round `Writes` (400) + one `compact_rev_key` Txn per compaction of each of `Servers + 1` compactors at
+  most every 20 ms during `apiserverAttempt` (40 s): 8400. Lean: `Deployment.QuotaOk` in `WellFormed`
+  (`DeploymentDefs.lean`), `quotaOk_of` and the proof's new branch (`WellFormed.lean`). `TestWellFormed`
+  checks the constants and refuses a deployment over the bound; `go test -short` passes; the test sizes
+  (FullSizes 4·200 + 20·8400 = 168800) are well formed. Full build `20261202-010444-501630` green; `etc/goose.py
+  --project k8s-dist --check` up to date.
+  **Caveat for the `backendUnderQuota` proof:** the compaction count per round is a real-time bound (one
+  compaction per 20 ms interval), not a count the model bounds: in Perennial's semantics a compactor's
+  timer can fire any number of times during a round. The obligation's proof will need either a model of
+  compaction freeing space (each compaction purges the previous `compact_rev_key` revisions) or a different
+  argument; the Go bound is a true limit of the real deployment, not yet one the model can use.
+- **`ObBootFacts`: surveyed, not started** (context budget). `boot` is constructible: entry `k` with
+  term 1, type 1 and data `ccBootWire ps[k] ctxs[k]`. Then: `wire` by construction; `boot` (`BootLog`) from
+  `ccDecodeV1_bootWire` (needs `ctxs.length = ps.length` and each context under 2^64 bytes); `lowNodup`/`lowNz`
+  from the cluster's `WellFormed` (item 3) through `BootGoD.perm`; `cc` from `ccIdOf`/`ccDecodeV1` of
+  `ccBootWire` and `id ∈ ps`. The two hard ones: `data` (`ccBootWire id ctx` within `2^27 − 64` bytes: a
+  length bound on `bootGo.ctxs`, the `json.Marshal` model of a member, plus `cc1EncRaw`'s length) and `urls`
+  (`bootURLsOk`: the boot members `membership.ccMemberOf` decodes from the contexts, their peer URLs valid
+  UTF-8 and disjoint: a JSON round trip of a member, never proved before: putgetK's `BootLogFacts` carries
+  `urls` and `data` as premises).
