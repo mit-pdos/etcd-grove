@@ -949,4 +949,448 @@ theorem hMsg_qk {τ : RState C} (hR : RSt E τ) (hB : BalSt τ) (alive : Nat →
 
 end Handlers
 
+/-! ## The promises: `hPrepare`, `hRecover` -/
+
+section Promises
+
+variable {E : Ev C → Prop}
+
+/-- A reply's fields: the record `r` of `x` with its promise raised to `b`. -/
+def RepOf (r : InstRec C) (x : InstId) (b : Int) (e : PrepareReply C) : Prop :=
+  e.x = x ∧ e.ballot = b ∧ e.vballot = r.vbal ∧ e.status = r.status ∧ e.command = r.cmds.getD [] ∧
+  e.seq = r.seq ∧ e.deps = r.deps ∧ e.initSeq = r.initSeq ∧ e.initDeps = r.initDeps.getD []
+
+theorem repOf_recoverOK (σ : RState C) (r : InstRec C) (x : InstId) (b : Int) :
+    RepOf r x b (recoverOK σ { r with bal := b } x) :=
+  ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+
+/-- A new RecoverOK from `τ`: its sender, a recovery ballot above the record's promise, the
+record's fields, and the record in `σ` promised the ballot with the same `vbal` and status. -/
+def NewSt (τ σ : RState C) (e : PrepareReply C) : Prop :=
+  e.acceptorId = τ.id ∧ (nR : Int) ≤ e.ballot ∧
+  ∃ r, (τ.inst e.x = some r ∨ (τ.inst e.x = none ∧ r = newInstanceDefault)) ∧ r.bal < e.ballot ∧
+    RepOf r e.x e.ballot e ∧
+    ∃ r', σ.inst e.x = some r' ∧ r'.bal = e.ballot ∧ r'.vbal = r.vbal ∧ r'.status = r.status
+
+def RepOut (o : Out C) (e : PrepareReply C) : Prop :=
+  (∃ q, o = .send q (.prepareReply e)) ∨ o = .ev (.selfReply e)
+
+theorem norep {o : Out C} (h : NoRok o) (m : PrepareReply C) : ¬ RepOut o m := by
+  rintro (⟨q, rfl⟩ | rfl)
+  · exact h.1 q m rfl
+  · exact h.2 m rfl
+
+def QKQ (E : Ev C → Prop) (τ : RState C) (p : RState C × List (Out C)) : Prop :=
+  QK E τ p.1 ∧ ∀ o ∈ p.2, o.decAt = none ∧ o.paAt = none ∧ ∀ e, RepOut o e → NewSt τ p.1 e
+
+theorem hPrepare_qkq {τ : RState C} (hR : RSt E τ) (m : Prepare) (hm : (nR : Int) ≤ m.ballot) :
+    QKQ E τ (hPrepare τ m) := by
+  unfold hPrepare
+  dsimp only
+  have h0 := ((QK.refl hR).bumpRecv m.ballot).getOrDefault m.x
+  have h2 := Mono.getOrDefault_snd_eq (τ.bumpRecv m.ballot) m.x
+  have hc := getOrDefault_cases (τ.bumpRecv m.ballot) m.x
+  simp only [bumpRecv_inst] at hc
+  split
+  · exact ⟨h0, fun _ h => by cases h⟩
+  · rename_i hlt
+    have hrr := h0.1 _ _ h2
+    refine ⟨h0.setInst m.x _ ?hrec (fun r1 h1 => ?hvr), fun o ho => ?_⟩
+    case hrec =>
+      refine ⟨?_, hrr.2.1, hrr.2.2⟩
+      dsimp only; have := hrr.1; omega
+    case hvr =>
+      rw [h2] at h1; cases h1
+      exact ⟨by dsimp only; omega, Int.le_refl _, id, Or.inl ⟨rfl, id⟩⟩
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
+    subst ho
+    refine ⟨rfl, rfl, fun e he => ?_⟩
+    rcases he with ⟨q, he⟩ | he
+    · simp only [Out.send.injEq, Msg.prepareReply.injEq] at he
+      obtain ⟨-, rfl⟩ := he
+      exact ⟨by simp [recoverOK, getOrDefault_id], hm, _, hc, by dsimp only [recoverOK]; omega,
+        repOf_recoverOK _ _ _ _, _, setInst_inst_self .., rfl, rfl, rfl⟩
+    · cases he
+
+theorem hRecover_qkq {τ : RState C} (hR : RSt E τ) (alive : Nat → Bool) (x : InstId) :
+    QKQ E τ (hRecover τ alive x) := by
+  unfold hRecover
+  have key : ∀ (τ0 : RState C) (r0 : InstRec C) (stop : Bool), QK E τ τ0 → τ0.inst x = some r0 →
+      τ0.id = τ.id → (τ.inst x = some r0 ∨ (τ.inst x = none ∧ r0 = newInstanceDefault)) →
+      QKQ E τ (if stop = true then (τ0, ([] : List (Out C))) else
+        match nextBallot τ0 r0.bal 0 with
+        | none => (τ0, [])
+        | some b =>
+          (τ0.setInst x { r0 with bal := b, lb := some { (lbDefault : LbRec C) with
+              clientProposals := r0.lb.bind (·.clientProposals), lastTriedBallot := b,
+              prepareReplies := [recoverOK τ0 { r0 with bal := b } x], preparing := true } },
+            [Out.ev (.selfReply (recoverOK τ0 { r0 with bal := b } x))] ++
+              bcastPrepare τ0 alive x b)) := by
+    intro τ0 r0 stop h0 hr0 hid hc
+    split
+    · exact ⟨h0, fun _ h => by cases h⟩
+    · split
+      · exact ⟨h0, fun _ h => by cases h⟩
+      · rename_i b hb
+        have hgt := nextBallot_gt hb
+        have hrange := nextBallot_range hb
+        have hrr := h0.1 x r0 hr0
+        refine ⟨h0.setInst x _ ⟨?_, ?_, hrr.2.2⟩ (fun r1 h1 => ?_), fun o ho => ?_⟩
+        · dsimp only; have := hrr.1; omega
+        · intro lb hl hs
+          simp only [Option.some.injEq] at hl; subst hl
+          simp [lbDefault, stACCEPTED, stNONE] at hs
+        · rw [hr0] at h1; cases h1
+          exact ⟨by dsimp only; omega, Int.le_refl _, id, Or.inl ⟨rfl, id⟩⟩
+        · simp only [List.cons_append, List.nil_append, List.mem_cons] at ho
+          rcases ho with rfl | ho
+          · refine ⟨rfl, rfl, fun e he => ?_⟩
+            rcases he with ⟨q, he⟩ | he
+            · cases he
+            · simp only [Out.ev.injEq, Ev.selfReply.injEq] at he; subst he
+              exact ⟨by simp [recoverOK, hid], hrange.1, r0, hc, by dsimp only [recoverOK]; omega,
+                repOf_recoverOK _ _ _ _, _, setInst_inst_self .., rfl, rfl, rfl⟩
+          · unfold bcastPrepare at ho
+            obtain ⟨q, _, rfl⟩ := mem_sendAll.mp ho
+            exact ⟨rfl, rfl, fun e he => by rcases he with ⟨q', he⟩ | he <;> cases he⟩
+  rcases hh : τ.inst x with _ | r0
+  · exact key _ _ _ ((QK.refl hR).setInst _ _ (rrec_default E x)
+      (fun r1 h1 => by rw [hh] at h1; cases h1)) (by simp) rfl (Or.inr ⟨hh, rfl⟩)
+  · exact key _ _ _ (QK.refl hR) hh rfl (Or.inl hh)
+
+end Promises
+
+/-! ## The system invariant -/
+
+/-- `m` is a RecoverOK of `p`: sent by `p`, or `p`'s own. -/
+def RokBy (S : Sys C) (p : Nat) (m : PrepareReply C) : Prop :=
+  (∃ to, (p, to, Msg.prepareReply m) ∈ S.sent) ∨ (p, Ev.selfReply m) ∈ S.evs
+
+/-- The sender's record now: promised at least `m.ballot`, and its `vbal` reached `m.ballot` or is
+`m`'s with its decidedness reported. -/
+def RepSt (σ : RState C) (m : PrepareReply C) : Prop :=
+  ∃ r, σ.inst m.x = some r ∧ m.ballot ≤ r.bal ∧
+    (m.ballot ≤ r.vbal ∨ (r.vbal = m.vballot ∧ (stACCEPTED ≤ r.status → stACCEPTED ≤ m.status)))
+
+/-- A-rok 1. -/
+def Rok1 (S : Sys C) (m : PrepareReply C) : Prop :=
+  (m.status = stACCEPTED → acceptIssued S m.x m.vballot ⟨m.command, m.seq, m.deps⟩) ∧
+  (stCOMMITTED ≤ m.status → commitIssued S m.x m.vballot ⟨m.command, m.seq, m.deps⟩)
+
+/-- A-rok 2. -/
+def Rok2 (S : Sys C) (p : Nat) (m : PrepareReply C) : Prop :=
+  ∀ e w, (p, e) ∈ S.evs → e.decAt = some (m.x, w) → w < m.ballot →
+    stACCEPTED ≤ m.status ∧ w ≤ m.vballot
+
+/-- A-rok 3. -/
+def Rok3 (S : Sys C) (p : Nat) (m : PrepareReply C) : Prop :=
+  ∀ b c s d v, (p, Ev.preAccepted m.x b c s d v) ∈ S.evs → stPREACCEPTED ≤ m.status ∧
+    (m.status < stACCEPTED → m.command = c ∧ m.seq = v.seq ∧ m.deps = v.deps ∧ m.initSeq = s ∧
+      m.initDeps = d)
+
+/-- A-rok 4. -/
+def Rok4 (S : Sys C) (p : Nat) (m : PrepareReply C) : Prop :=
+  isPreAccepted m.status = true → ∃ b,
+    (p, Ev.preAccepted m.x b m.command m.initSeq m.initDeps ⟨m.command, m.seq, m.deps⟩) ∈ S.evs
+
+def RepAll (S : Sys C) (p : Nat) (m : PrepareReply C) : Prop :=
+  m.acceptorId = p ∧ (nR : Int) ≤ m.ballot ∧ Rok1 S m ∧ Rok2 S p m ∧ Rok3 S p m ∧ Rok4 S p m
+
+/-- **RecoverOK soundness's invariant.** -/
+structure RokInv (S : Sys C) : Prop where
+  st : ∀ p, RSt (fun e => (p, e) ∈ S.evs) (S.rs p)
+  dv : ∀ p e x w, (p, e) ∈ S.evs → e.decAt = some (x, w) →
+    ∃ r, (S.rs p).inst x = some r ∧ stACCEPTED ≤ r.status ∧ w ≤ r.vbal
+  rep : ∀ p m, RokBy S p m → RepSt (S.rs p) m ∧ RepAll S p m
+
+theorem Rok1.mono {S S' : Sys C} (hs : ∀ a ∈ S.sent, a ∈ S'.sent) (he : ∀ a ∈ S.evs, a ∈ S'.evs)
+    {m : PrepareReply C} (h : Rok1 S m) : Rok1 S' m := by
+  refine ⟨fun h1 => ?_, fun h1 => ?_⟩
+  · rcases h.1 h1 with ⟨l, fr, to, h2⟩ | ⟨p, h2⟩
+    · exact Or.inl ⟨l, fr, to, hs _ h2⟩
+    · exact Or.inr ⟨p, he _ h2⟩
+  · rcases h.2 h1 with ⟨l, fr, to, h2⟩ | ⟨p, h2⟩
+    · exact Or.inl ⟨l, fr, to, hs _ h2⟩
+    · exact Or.inr ⟨p, he _ h2⟩
+
+theorem Rok4.mono {S S' : Sys C} (he : ∀ a ∈ S.evs, a ∈ S'.evs) {p : Nat} {m : PrepareReply C}
+    (h : Rok4 S p m) : Rok4 S' p m := fun hp => by
+  obtain ⟨b, hb⟩ := h hp; exact ⟨b, he _ hb⟩
+
+/-- Two pre-accepts of `x` by one replica are one (`preAcceptOnce`). -/
+theorem pa_eq {S : Sys C} (hR : Reachable S) {p : Nat} {x : InstId} {b b' : Int} {c c' : List C}
+    {s s' : Int} {d d' : List Int} {v v' : Val C} (h : (p, Ev.preAccepted x b c s d v) ∈ S.evs)
+    (h' : (p, Ev.preAccepted x b' c' s' d' v') ∈ S.evs) :
+    b = b' ∧ c = c' ∧ s = s' ∧ d = d' ∧ v = v' := by
+  have hone := preAcceptOnce_reachable S hR p x
+  have hf : ∀ b c s d v, (p, Ev.preAccepted x b c s d v) ∈ S.evs →
+      (p, Ev.preAccepted x b c s d v) ∈ S.evs.filter (fun pe => decide (pe.1 = p) &&
+        match pe.2 with
+        | .preAccepted y .. => decide (y = x)
+        | _ => false) := fun b c s d v h => List.mem_filter.mpr ⟨h, by simp⟩
+  have heq := mem_le_one_eq hone (hf _ _ _ _ _ h) (hf _ _ _ _ _ h')
+  simp only [Prod.mk.injEq, Ev.preAccepted.injEq, true_and] at heq
+  exact heq
+
+/-- A pre-accept by `p` of `x` carries the triple of `p`'s pre-accepted record (`initUnique`). -/
+theorem pa_triple {S : Sys C} (hR : Reachable S) {p : Nat} {x : InstId} {r : InstRec C}
+    (hr : (S.rs p).inst x = some r) (hpa : isPreAccepted r.status = true)
+    {b : Int} {c : List C} {s : Int} {d : List Int} {v : Val C}
+    (he : (p, Ev.preAccepted x b c s d v) ∈ S.evs) :
+    r.cmds = some c ∧ r.initSeq = s ∧ r.initDeps = some d := by
+  obtain ⟨c'', d'', h1, -, h3, hown⟩ := (initInv_reachable S hR).st p x r hr hpa
+  obtain ⟨v'', hv''⟩ := hown
+  obtain ⟨e1, e2, e3⟩ := initUnique_reachable S hR p x.q x c c'' s r.initSeq d d''
+    (Or.inl ⟨v, b, he⟩) (Or.inl ⟨v'', _, hv''⟩)
+  subst e1; subst e3
+  exact ⟨h1, e2.symm, h3⟩
+
+theorem pa_of_lt {s : Nat} (h0 : s ≠ stNONE) (h1 : s < stACCEPTED) : isPreAccepted s = true := by
+  unfold isPreAccepted stPREACCEPTED stPREACCEPTED_EQ
+  unfold stNONE stACCEPTED at *
+  simp only [Bool.or_eq_true, beq_iff_eq]; omega
+
+/-- A new RecoverOK's facts, from the system before the step. -/
+theorem newRep_of {S : Sys C} (hR : Reachable S) (hI : RokInv S) {i : Nat} {σ : RState C}
+    {m : PrepareReply C} (hn : NewSt (S.rs i) σ m) : RepSt σ m ∧ RepAll S i m := by
+  have hN := namesInv_reachable S hR
+  obtain ⟨hid, hbig, r, hc, hlt, ⟨-, -, hvb, hs, hcmd, hseq, hdeps, his, hidp⟩, r', h', hb', hv',
+    hs'⟩ := hn
+  have hsome : r.status ≠ stNONE → (S.rs i).inst m.x = some r := fun hne => by
+    rcases hc with h1 | ⟨-, rfl⟩
+    · exact h1
+    · exact absurd rfl hne
+  refine ⟨⟨r', h', by omega, Or.inr ⟨by rw [hv', hvb], fun h => by rw [hs]; rw [hs'] at h; exact h⟩⟩,
+    by rw [hid, hN.id i], hbig, ⟨fun ha => ?_, fun hcm => ?_⟩, fun e w hev hd hw => ?_,
+    fun b c s d v hev => ?_, fun hpa => ?_⟩
+  · have hrs : r.status = stACCEPTED := by rw [← hs]; exact ha
+    have hsr := stateRecorded_reachable S hR i m.x r (hsome (by rw [hrs]; decide))
+    rw [hvb, hcmd, hseq, hdeps]; exact hsr.1 hrs
+  · have hrs : stCOMMITTED ≤ r.status := by rw [← hs]; exact hcm
+    have hsr := stateRecorded_reachable S hR i m.x r
+      (hsome (by unfold stCOMMITTED at hrs; unfold stNONE; omega))
+    rw [hvb, hcmd, hseq, hdeps]; exact hsr.2 hrs
+  · obtain ⟨r0, hr0, h1, h2⟩ := hI.dv i e m.x w hev hd
+    rcases hc with hc | ⟨hc, -⟩
+    · rw [hc] at hr0; cases hr0
+      exact ⟨by rw [hs]; exact h1, by rw [hvb]; exact h2⟩
+    · rw [hc] at hr0; cases hr0
+  · obtain ⟨r0, hr0, hne⟩ := hN.evPA i m.x b c s d v hev
+    rcases hc with hc | ⟨hc, -⟩
+    · rw [hc] at hr0; cases hr0
+      refine ⟨by rw [hs]; unfold stNONE at hne; unfold stPREACCEPTED; omega, fun hl => ?_⟩
+      have hpa := pa_of_lt hne (by rw [← hs]; exact hl)
+      obtain ⟨b', c', s', d', he'⟩ := (hI.st i m.x r hc).2.2 hpa
+      obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := pa_eq hR hev he'
+      obtain ⟨h1, h2, h3⟩ := pa_triple hR hc hpa he'
+      refine ⟨by rw [hcmd, h1]; rfl, hseq, hdeps, by rw [his, h2], by rw [hidp, h3]; rfl⟩
+    · rw [hc] at hr0; cases hr0
+  · rw [hs] at hpa
+    have hne : r.status ≠ stNONE := fun h => by rw [h] at hpa; cases hpa
+    have hr := hsome hne
+    obtain ⟨b', c', s', d', he'⟩ := (hI.st i m.x r hr).2.2 hpa
+    obtain ⟨h1, h2, h3⟩ := pa_triple hR hr hpa he'
+    refine ⟨b', ?_⟩
+    rw [hcmd, his, hidp, hseq, hdeps, h1, h3, h2]
+    exact he'
+
+theorem rokBy_apply {S : Sys C} {i p : Nat} {σ : RState C} {os : List (Out C)}
+    {m : PrepareReply C} (h : RokBy (S.apply i σ os) p m) :
+    RokBy S p m ∨ (p = i ∧ ∃ o ∈ os, RepOut o m) := by
+  rcases h with ⟨to, h⟩ | h
+  · rcases mem_apply_sent.mp h with h | ⟨rfl, ho⟩
+    · exact Or.inl (Or.inl ⟨to, h⟩)
+    · exact Or.inr ⟨rfl, _, ho, Or.inl ⟨to, rfl⟩⟩
+  · rcases mem_apply_evs.mp h with h | ⟨rfl, ho⟩
+    · exact Or.inl (Or.inr h)
+    · exact Or.inr ⟨rfl, _, ho, Or.inr rfl⟩
+
+theorem RokInv.apply {S : Sys C} (hI : RokInv S) (i : Nat) (σ : RState C) (os : List (Out C))
+    (hst : RSt (Eo (fun e => (i, e) ∈ S.evs) os) σ) (hv : VRel (S.rs i) σ)
+    (ho : ∀ o ∈ os, LowOut (S.rs i) o ∧ DvOut σ o)
+    (hnew : ∀ m, (∃ o ∈ os, RepOut o m) → RepSt σ m ∧ RepAll S i m)
+    (hsep : (∃ m, ∃ o ∈ os, RepOut o m) → ∀ o ∈ os, o.decAt = none ∧ o.paAt = none) :
+    RokInv (S.apply i σ os) := by
+  have hse : ∀ a ∈ S.sent, a ∈ (S.apply i σ os).sent := fun a h => by
+    rcases a with ⟨fr, to, m⟩; exact mem_apply_sent.mpr (Or.inl h)
+  have hee : ∀ a ∈ S.evs, a ∈ (S.apply i σ os).evs := fun a h => by
+    rcases a with ⟨p, e⟩; exact mem_apply_evs.mpr (Or.inl h)
+  refine ⟨fun j => ?_, fun p e x w hev hd => ?_, fun p m hm => ?_⟩
+  · rw [apply_rs_eq]
+    split
+    · rename_i hj; subst hj
+      refine hst.mono (fun e he => mem_apply_evs.mpr ?_)
+      rcases he with he | he
+      · exact Or.inl he
+      · exact Or.inr ⟨rfl, he⟩
+    · exact (hI.st j).mono (fun e he => hee _ he)
+  · rw [apply_rs_eq]
+    rcases mem_apply_evs.mp hev with h | ⟨rfl, h⟩
+    · obtain ⟨r0, hr0, hs, hw⟩ := hI.dv p e x w h hd
+      split
+      · rename_i hp; subst hp
+        obtain ⟨r, hr, -, b, c, -⟩ := hv x r0 hr0
+        exact ⟨r, hr, c hs, Int.le_trans hw b⟩
+      · exact ⟨r0, hr0, hs, hw⟩
+    · simp only [↓reduceIte]; exact (ho _ h).2 x w hd
+  · rw [apply_rs_eq]
+    rcases rokBy_apply hm with hold | ⟨rfl, hnm⟩
+    · obtain ⟨⟨r0, hr0, hb, hd⟩, hid, hbig, h1, h2, h3, h4⟩ := hI.rep p m hold
+      have hrep : RepSt (if p = i then σ else S.rs p) m := by
+        split
+        · rename_i hp; subst hp
+          obtain ⟨r, hr, a, b, -, d⟩ := hv m.x r0 hr0
+          refine ⟨r, hr, Int.le_trans hb a, ?_⟩
+          rcases hd with hd | ⟨hd1, hd2⟩
+          · exact Or.inl (Int.le_trans hd b)
+          · rcases d with ⟨d1, d2⟩ | d1
+            · exact Or.inr ⟨d1.trans hd1, fun h => hd2 (d2 h)⟩
+            · exact Or.inl (Int.le_trans hb d1)
+        · exact ⟨r0, hr0, hb, hd⟩
+      refine ⟨hrep, hid, hbig, h1.mono hse hee, fun e w hev hde hw => ?_,
+        fun b c s d v hev => ?_, h4.mono hee⟩
+      · rcases mem_apply_evs.mp hev with h | ⟨rfl, h⟩
+        · exact h2 e w h hde hw
+        · rcases (ho _ h).1.1 m.x w hde r0 hr0 with e1 | ⟨e1, e2⟩
+          · omega
+          · rcases hd with hd | ⟨hd1, hd2⟩
+            · omega
+            · exact ⟨hd2 e2, by omega⟩
+      · rcases mem_apply_evs.mp hev with h | ⟨rfl, h⟩
+        · exact h3 b c s d v h
+        · have := (ho _ h).1.2 m.x rfl r0 hr0; omega
+    · obtain ⟨hrep, hid, hbig, h1, h2, h3, h4⟩ := hnew m hnm
+      refine ⟨by simp only [↓reduceIte]; exact hrep, hid, hbig, h1.mono hse hee,
+        fun e w hev hde hw => ?_, fun b c s d v hev => ?_, h4.mono hee⟩
+      · rcases mem_apply_evs.mp hev with h | ⟨-, h⟩
+        · exact h2 e w h hde hw
+        · have h' : e.decAt = none := (hsep ⟨m, hnm⟩ _ h).1; rw [h'] at hde; cases hde
+      · rcases mem_apply_evs.mp hev with h | ⟨-, h⟩
+        · exact h3 b c s d v h
+        · have := (hsep ⟨m, hnm⟩ _ h).2; simp [Out.paAt] at this
+
+theorem RokInv.apply0 {S : Sys C} (hI : RokInv S) (i : Nat) {p : RState C × List (Out C)}
+    (hk : QKP (fun e => (i, e) ∈ S.evs) (S.rs i) p) : RokInv (S.apply i p.1 p.2) :=
+  hI.apply i p.1 p.2 hk.1 hk.2.1 (fun o ho => ⟨(hk.2.2 o ho).1, (hk.2.2 o ho).2.1⟩)
+    (fun m ⟨o, ho, hr⟩ => absurd hr (norep (hk.2.2 o ho).2.2 m))
+    (fun ⟨m, o, ho, hr⟩ => absurd hr (norep (hk.2.2 o ho).2.2 m))
+
+theorem RokInv.apply1 {S : Sys C} (hI : RokInv S) (i : Nat) {p : RState C × List (Out C)}
+    (hk : QKQ (fun e => (i, e) ∈ S.evs) (S.rs i) p)
+    (hnew : ∀ m, NewSt (S.rs i) p.1 m → RepSt p.1 m ∧ RepAll S i m) :
+    RokInv (S.apply i p.1 p.2) :=
+  hI.apply i p.1 p.2 (hk.1.1.eo p.2) hk.1.2
+    (fun o ho => ⟨⟨fun x w hw => (by rw [(hk.2 o ho).1] at hw; cases hw),
+      fun x hx => (by rw [(hk.2 o ho).2.1] at hx; cases hx)⟩,
+      fun x w hw => (by rw [(hk.2 o ho).1] at hw; cases hw)⟩)
+    (fun m ⟨o, ho, hr⟩ => hnew m ((hk.2 o ho).2.2 m hr))
+    (fun _ o ho => ⟨(hk.2 o ho).1, (hk.2 o ho).2.1⟩)
+
+theorem rokInv_step {S S' : Sys C} (hR : Reachable S) (hI : RokInv S) (hs : Step S S') :
+    RokInv S' := by
+  have hN := namesInv_reachable S hR
+  have hB := ballotInv_reachable S hR
+  have hBl := balInv_reachable S hR
+  cases hs with
+  | propose i alive props hi _ =>
+    refine hI.apply0 i (hPropose_qk (hI.st i) alive props (hN.low i _) (fun n hn => ?_))
+    rw [hN.id i] at hn ⊢
+    cases hh : (S.rs i).inst ⟨i, n⟩ with
+    | none => rfl
+    | some r =>
+      have := (hN.st i).1 _ r hh
+      simp only [okName, ownerCrt] at this; omega
+  | deliver fr to alive m rest _ hnet =>
+    have hmem : (fr, to, m) ∈ S.sent := hB.net fr to m (by rw [hnet]; exact List.mem_cons_self ..)
+    have hI0 : RokInv ({ S with net := upd S.net fr (upd (S.net fr) to rest) } : Sys C) :=
+      ⟨hI.st, hI.dv, hI.rep⟩
+    by_cases hp : ∃ pm, m = .prepare pm
+    · obtain ⟨pm, rfl⟩ := hp
+      exact hI0.apply1 to (hPrepare_qkq (hI.st to) pm (hBl.prep fr to pm hmem))
+        (fun e h => newRep_of hR hI h)
+    · exact hI0.apply0 to (hMsg_qk (hI.st to) (hBl.st to) alive m (fun pm h => hp ⟨pm, h⟩))
+  | lose fr to m rest hnet => exact ⟨hI.st, hI.dv, hI.rep⟩
+  | recover i alive x _ _ _ =>
+    exact hI.apply1 i (hRecover_qkq (hI.st i) alive x) (fun e h => newRep_of hR hI h)
+  | beLeader i _ =>
+    have hrs : ∀ j, ((upd S.rs i { S.rs i with isLeader := true }) j).inst = (S.rs j).inst := by
+      intro j; by_cases h : j = i
+      · subst h; simp
+      · simp [upd_other _ _ _ _ h]
+    refine ⟨fun j x r h => ?_, fun p e x w h hd => ?_, fun p m hm => ?_⟩
+    · exact hI.st j x r (by rw [← hrs j]; exact h)
+    · obtain ⟨r, hr, h2⟩ := hI.dv p e x w h hd; exact ⟨r, by rw [hrs p]; exact hr, h2⟩
+    · obtain ⟨⟨r, hr, h2⟩, h3⟩ := hI.rep p m hm; exact ⟨⟨r, by rw [hrs p]; exact hr, h2⟩, h3⟩
+
+theorem rokInv_init (t : Bool) : RokInv (Sys.init (C := C) t) :=
+  ⟨fun p x r h => by simp [Sys.init, RState.init] at h, fun p e x w h => by simp [Sys.init] at h,
+   fun p m hm => by rcases hm with ⟨_, h⟩ | h <;> simp [Sys.init] at h⟩
+
+/-- Every reachable system satisfies `RokInv`. -/
+theorem rokInv_reachable : ∀ S : Sys C, Reachable S → RokInv S :=
+  reachable_induction _ rokInv_init (fun _ _ hR hI hs => rokInv_step hR hI hs)
+
+/-- **A-rok 1-4** (plan §11.2): a RecoverOK `m` (sent, or the recovering replica's own) of its
+acceptor `p = m.acceptorId`:
+1. reports an issued Accept (status ACCEPTED) or Commit (COMMITTED or above) of its value at
+   `m.vballot`;
+2. if `p` accepted or committed `m.x` at `w < m.ballot`, reports a decided status and
+   `w ≤ m.vballot`;
+3. if `p` pre-accepted `m.x` with `(c, s, d, v)`, reports a status PREACCEPTED or above, and
+   below ACCEPTED exactly that pre-accept's payload, attributes and initial attributes;
+4. at PREACCEPTED(_EQ), reports a pre-accept of `p`. -/
+theorem rok_reachable (S : Sys C) (hR : Reachable S) (m : PrepareReply C) (hm : recReply S m) :
+    (m.status = stACCEPTED → acceptIssued S m.x m.vballot ⟨m.command, m.seq, m.deps⟩) ∧
+    (stCOMMITTED ≤ m.status → commitIssued S m.x m.vballot ⟨m.command, m.seq, m.deps⟩) ∧
+    (∀ w v, (evAt S m.acceptorId (.accepted m.x w v) ∨ evAt S m.acceptorId (.committed m.x w v)) →
+      w < m.ballot → stACCEPTED ≤ m.status ∧ w ≤ m.vballot) ∧
+    (∀ b c s d v, evAt S m.acceptorId (.preAccepted m.x b c s d v) → stPREACCEPTED ≤ m.status ∧
+      (m.status < stACCEPTED → m.command = c ∧ m.seq = v.seq ∧ m.deps = v.deps ∧
+        m.initSeq = s ∧ m.initDeps = d)) ∧
+    (isPreAccepted m.status = true →
+      preAcc S m.acceptorId m.x m.command m.initSeq m.initDeps ⟨m.command, m.seq, m.deps⟩) := by
+  have hp : ∃ p, RokBy S p m := by
+    rcases hm with ⟨fr, to, h⟩ | ⟨p, h⟩
+    · exact ⟨fr, Or.inl ⟨to, h⟩⟩
+    · exact ⟨p, Or.inr h⟩
+  obtain ⟨p, hp⟩ := hp
+  obtain ⟨-, hid, -, h1, h2, h3, h4⟩ := (rokInv_reachable S hR).rep p m hp
+  subst hid
+  refine ⟨h1.1, h1.2, fun w v hev hw => ?_, h3, fun hpa => h4 hpa⟩
+  rcases hev with h | h
+  · exact h2 _ w h rfl hw
+  · exact h2 _ w h rfl hw
+
+/-- **A-rok 1**. -/
+theorem rok1_reachable (S : Sys C) (hR : Reachable S) (m : PrepareReply C) (hm : recReply S m)
+    (hs : stACCEPTED ≤ m.status) :
+    acceptIssued S m.x m.vballot ⟨m.command, m.seq, m.deps⟩ ∨
+      commitIssued S m.x m.vballot ⟨m.command, m.seq, m.deps⟩ := by
+  obtain ⟨h1, h2, -⟩ := rok_reachable S hR m hm
+  by_cases h : m.status = stACCEPTED
+  · exact Or.inl (h1 h)
+  · exact Or.inr (h2 (by unfold stACCEPTED at hs h; unfold stCOMMITTED; omega))
+
+/-- **A-rok 2**. -/
+theorem rok2_reachable (S : Sys C) (hR : Reachable S) (m : PrepareReply C) (hm : recReply S m)
+    (w : Int) (v : Val C)
+    (he : evAt S m.acceptorId (.accepted m.x w v) ∨ evAt S m.acceptorId (.committed m.x w v))
+    (hw : w < m.ballot) : stACCEPTED ≤ m.status ∧ w ≤ m.vballot :=
+  (rok_reachable S hR m hm).2.2.1 w v he hw
+
+/-- **A-rok 3**. -/
+theorem rok3_reachable (S : Sys C) (hR : Reachable S) (m : PrepareReply C) (hm : recReply S m)
+    (c : List C) (s : Int) (d : List Int) (v : Val C) (he : preAcc S m.acceptorId m.x c s d v) :
+    stPREACCEPTED ≤ m.status ∧
+      (m.status < stACCEPTED → m.command = c ∧ m.seq = v.seq ∧ m.deps = v.deps ∧
+        m.initSeq = s ∧ m.initDeps = d) := by
+  obtain ⟨b, hb⟩ := he
+  exact (rok_reachable S hR m hm).2.2.2.1 b c s d v hb
+
+/-- **A-rok 4**. -/
+theorem rok4_reachable (S : Sys C) (hR : Reachable S) (m : PrepareReply C) (hm : recReply S m)
+    (hp : isPreAccepted m.status = true) :
+    preAcc S m.acceptorId m.x m.command m.initSeq m.initDeps ⟨m.command, m.seq, m.deps⟩ :=
+  (rok_reachable S hR m hm).2.2.2.2 hp
+
 end Perennial.github_com.imdea_software.swiftpaxos_epaxos.model
