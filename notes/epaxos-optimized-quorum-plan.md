@@ -2304,6 +2304,51 @@ true`; the code's sends are a subsequence of the model's, the skipped ones dropp
 `CStep.hand` drop (then `CStep.lose`); `hPropose` keeps a real `alive` (one broadcast, each peer read once).
 Applied (h149, 270a87f786): `bcastAcceptOf` sends to `bcastTo σ alive (nR - 1)`; no proof file changed (every lemma about it was generic in the recipient list).
 
+### 12.12 B3 second half: the handler, recovery, proposal and executor ghost steps over CSys (h151, 2026-12-02)
+
+Branch `epaxos-star-m3d/2026-12-02` (worktree /shared/etcd-grove-wt/epaxos-star-m3d), on h145's §12.11. No
+`sorry`, no axiom, nothing of M1 or `Model/Proof/` changed; `lake build EpaxosStar` green,
+`etc/copy-part.py --check`, `etc/tier-check.py --check` ok.
+
+| file | what |
+|---|---|
+| `epaxos/GhostStep.lean` | `handle_outbox`, `netOk_handle` (a handler's sends enter `core.net` and the outbox together: the stream relation is kept), `netOk_congr`, `netInvB_congr_iff`, `outboxes_update`, `toks_outOk`; **`ghost_handleB`** (authority: replica `i` idle → state `σ'`, outboxes the outputs' sends, channel grown by the re-proposals, tokens minted, `S.handle (S.core.apply i σ' outs)`); **`ep_handleB`** (generic over the code-level step, closes the invariant); **`ep_recoverB`** (`CStep.recover` from `crtLb`, `alive := fun _ => true` per (c′); `crtInstance` monotone by `Mono.hRecover`) |
+| `epaxos/GhostPropose.lean` | `inPre_scanOk` (`clientPropose`'s `scanOk` discharged from the connection's `inPre`), `cmdOf_isNone`, `addOps`/`addOps_reach` (the fresh proposals as `CStep.clientPropose` steps), `chan_consume`, `batch_split`, `fresh_vals`/`ops_vals`/`fresh_ids`, `sysAuthB_chan_set`, `proposeMid`/`propose_eq` (`CSys.propose` = channel/owner update, then `handle`); **`ep_proposeB`** (with the handler's `alive`, M2's `hI` for the re-proposals' commands via `InvExec.chanOps`); **`ep_clientProposeB`** (one proposal into the channel alone, its channel token minted) |
+| `epaxos/GhostExec.lean` | `readyAt`/`sccReadyAt` (`CSys.sccReady` read off the fragments), `lexecAt` (= `S.lexec i`, `lexecAt_eq`), `eutOf_bump`/`eutOf_get`, `outOf_congr_lp`, `inPre_rangeOk`, `kv_step_det`; **`exec_out`** (pure: a command step fires nothing — then a non-NONE slot's op already fired with `outOf (S.lexec i) c` — or fires the slot's op `p`, a client op of `S.ops`, unfired before, by the kv model's step, with that output; from `exec_first`/`exec_again`/`slot_info`/`tokSlot`); `slotFiredB`; `ghost_execB`, `ep_execB` (generic executor step); **`ep_execSCCB`, `ep_execCmdB`** (escrow firing; post `slotFiredB`: the reply's `fired` witness for the slot's proposal), **`ep_instDoneB`, `ep_execBumpB`** |
+| `Interface/EpaxosGhost.lean` | + `exFrag`, `ep_recover`, `slotFired`, `ep_execSCC`, `ep_execCmd` (takes `hI`), `ep_instDone`, `ep_execBump`; `sys_alloc` and `epRepStart` give each replica `exFrag γ i [] eutInit` |
+| `Interface/EpaxosRep.lean` (new; B0's file, only these so far) | `ep_propose` (takes `hI`), `ep_clientPropose` |
+
+**Design change to h145's ghost state (for the lead): the executor's log and `ExecedUpTo` are tracked.**
+`CSys.sccReady` (hence `CStep.execSCC`) and the code's status EXECUTED ("in `execLog`", §12.9) need
+`S.execLog i`, and `CStep.execBump` needs `S.execedUpTo i`; no fragment held them. Added: per replica a
+ghost variable at the otherwise unused name `ProtoNames.pend i` holding `(S.execLog i, eutOf S i)`
+(`eutOf S i = (List.range nR).map (S.execedUpTo i)`), halves in `sysAuthRepB` (5th conjunct) and
+`exFragB γ i log eut` (the replica's; its lock invariant will hold it, with `repFrag`). `sameAt` gains
+`execLog`/`execedUpTo`; `sysAuthB_chan_mono`, `sys_updateB`, `outbox_updateB` (and the interface's
+`sys_update`, `sys_update_norep`, `outbox_update`) take `hex : S'.execLog = S.execLog ∧ S'.execedUpTo =
+S.execedUpTo`. The store is not tracked: it is the replay of the executed sequences (`InvExec.storeOk`),
+read off the fragments as `lastPut (lexecAt σ log cur idx k)`. `ep_execBump` holds `curFrag` too (the scan
+runs under the lock; drop it if the code's scan does not).
+
+**The command step's reply.** CSys has no reply outputs; `ep_execCmd`'s post `slotFired γ w idx c
+(outOf (lexecAt σ log (x :: rest) idx) c)` says: unless `c` is NONE, if `w.lb`'s proposals have one at
+`idx`, it has fired with the command's output against the replica's executed sequences
+(`InvExec.ownerLb` makes it the slot's op). With `storeOk`, that output is what `Execute` on the store
+returns (ExecFacts' `reply_ok` counterpart, left).
+
+**Left (B3 end, B0).** `ep_deliver` and the ghost `lose` (after h150's bag network); the new
+`ModelFacts` (handlers' results as record updates, per the new `State.lean`), `ExecModel` (`gr` over
+`(σ, log)`, `ExRel`, `sort_eq_sccSort` for `sccSort`'s `Int` seqs), `ExecFacts` (`reply_ok`: the store's
+`Execute` result against `outOf (lexecAt …)`, i.e. `storeOk` read off the fragments); `Interface.EpaxosRep`'s
+heap side (`ownRep`, the lock invariant with `repFrag ∗ exFrag ∗ repIdle`, `isReplica`); then the epaxos
+package's copies (none became copyable yet: every old epaxos-package proof above `Ghost*` names the old
+`RState`/`Sys`).
+
+**Lessons.** `iinv` (its side-condition `simp`) unfolds `Option.getD` in the goal: a `generalize`/`rw` of
+`(w.cmds.getD []).getD idx default` after it finds nothing; do it before `iintro`. `rw [e]; rfl` errors
+"no goals" when `rw` closes the goal; `try rfl`. A unification hole for the `S` of `netOk_congr` was
+solved to the wrong system (`Sm` instead of `S`): give it (`(S := S)`).
+
 ## 13. G0 done: the gryff-star fork and its Go evidence (2026-12-02)
 
 *Helper h133 of i76, branch `gryff-star-g0b/2026-12-02` (off `lean` 95d456c06f). Go only: no Lean, no
