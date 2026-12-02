@@ -112,24 +112,31 @@ theorem wp_New_of (hRN : replica.New.spec (GF := GF)) (hReg : rpc.Table.Register
   rw [hslen]
   wp_apply (wp_slice_make2 (V := GoSlice) (W64 (nR : Int))) as %iss ⟨Hiss, -⟩
   · ipureintro; word
+  try rw [sintNat_nR]
   try rw [hslen]
   wp_apply (wp_slice_make2 (V := w32) (W64 (nR : Int))) as %crt ⟨Hcrt, -⟩
   · ipureintro; word
+  try rw [sintNat_nR]
   try rw [hslen]
   wp_apply (wp_slice_make2 (V := w32) (W64 (nR : Int))) as %cut ⟨Hcut, -⟩
   · ipureintro; word
+  try rw [sintNat_nR]
   try rw [hslen]
   wp_apply (wp_slice_make2 (V := w32) (W64 (nR : Int))) as %eut ⟨Heut, -⟩
   · ipureintro; word
+  try rw [sintNat_nR]
   try rw [hslen]
   wp_apply (wp_slice_make2 (V := GoMap) (W64 (nR : Int))) as %cfs ⟨Hcfs, -⟩
   · ipureintro; word
+  try rw [sintNat_nR]
   try rw [hslen]
   wp_apply (wp_slice_make2 (V := w32) (W64 (nR : Int))) as %ls ⟨Hls, -⟩
   · ipureintro; word
+  try rw [sintNat_nR]
   try rw [hslen]
   wp_apply (wp_slice_make2 (V := w32) (W64 (nR : Int))) as %lp ⟨Hlp, -⟩
   · ipureintro; word
+  try rw [sintNat_nR]
   wp_apply (wp_map_make1 (K := w64) (V := w32) _ _) as %msk Hmsk
   wp_apply_core (chan.wp_make2 (V := Loc) (W64 2000000))
   · ipureintro; word

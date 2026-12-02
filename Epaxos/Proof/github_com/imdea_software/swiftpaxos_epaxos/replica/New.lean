@@ -55,15 +55,20 @@ theorem replica.New.spec_holds (hIS : state.InitState.spec (GF := GF)) : replica
   rw [hslen]
   wp_apply (wp_slice_make2 (V := GoInterface) (W64 (nR : Int))) as %peers ⟨Hpeers, -⟩
   · ipureintro; word
+  try rw [sintNat_nR]
   wp_apply (wp_slice_make2 (V := Loc) (W64 (nR : Int))) as %readers ⟨Hreaders, -⟩
   · ipureintro; word
+  try rw [sintNat_nR]
   wp_apply (wp_slice_make2 (V := Loc) (W64 (nR : Int))) as %writers ⟨Hwriters, -⟩
   · ipureintro; word
+  try rw [sintNat_nR]
   wp_apply (wp_map_make1 (K := w32) (V := Loc) _ _) as %cw Hcw
   wp_apply (wp_slice_make2 (V := Bool) (W64 (nR : Int))) as %alive ⟨Halive, -⟩
   · ipureintro; word
+  try rw [sintNat_nR]
   wp_apply (wp_slice_make2 (V := w32) (W64 (nR : Int))) as %ppo ⟨Hppo, -⟩
   · ipureintro; word
+  try rw [sintNat_nR]
   have hIS' := hIS
   unfold state.InitState.spec at hIS'
   wp_apply hIS' as %st Hst
@@ -77,8 +82,10 @@ theorem replica.New.spec_holds (hIS : state.InitState.spec (GF := GF)) : replica
   · ipureintro; word
   wp_apply (wp_slice_make2 (V := w64) (W64 (nR : Int))) as %ewma ⟨Hewma, -⟩
   · ipureintro; word
+  try rw [sintNat_nR]
   wp_apply (wp_slice_make2 (V := w64) (W64 (nR : Int))) as %lat ⟨Hlat, -⟩
   · ipureintro; word
+  try rw [sintNat_nR]
   -- `defs.LatencyConf` is `""` (the `defs` package's state, `defsPkgStateDef`), so `Dt` stays nil
   ihave #Hdefs : (isPkgInit pkg_id.github_com.imdea_software.swiftpaxos_epaxos.replica.defs : IProp GF) $$ []
   · iPkgInit

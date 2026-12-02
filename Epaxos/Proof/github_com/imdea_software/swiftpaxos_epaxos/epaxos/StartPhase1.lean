@@ -313,6 +313,7 @@ theorem wp_startPhase1 (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : EpNa
   wp_auto
   wp_apply (wp_slice_make2 (V := w32) (W64 (nR : Int))) as %dsl ⟨Hdsl, -⟩
   · ipureintro; decide
+  try rw [sintNat_nR]
   irename : (instance_ptr ↦ n : IProp GF) => Hinstance
   -- `deps[q] = -1` for every `q`
   ihave %Hdl := ownSlice_len _ _ _ $$ Hdsl
@@ -361,6 +362,7 @@ theorem wp_startPhase1 (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : EpNa
     -- `comDeps` (not tracked)
     wp_apply (wp_slice_make2 (V := w32) (W64 (nR : Int))) as %csl ⟨Hcsl, -⟩
     · ipureintro; decide
+    try rw [sintNat_nR]
     ihave %Hcl := ownSlice_len _ _ _ $$ Hcsl
     have hcl : sint.Z csl.len = nR := by
       have h1 := Hcl.1; have := Hcl.2; simp only [List.length_replicate] at h1; word

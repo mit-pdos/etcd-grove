@@ -130,8 +130,11 @@ theorem wp_fastQuorumReplies (r rr : Loc) :
     {{ RET #(W64 ((2 * fR - 1 : Nat) : Int)); True }} := by
   wp_start as ⟨#Hrr, #HF⟩
   wp_auto
-  rcases (show fR = 2 ∨ fR = 3 by have := fR_ge; have := fR_le; omega) with h | h <;> rw [h] <;>
-    (iapply HΦ; iempintro)
+  rw [show W64 2 * W64 ((fR : Nat) : Int) - W64 1 = W64 ((2 * fR - 1 : Nat) : Int) by
+    rcases (show fR = 2 ∨ fR = 3 by have := fR_ge; have := fR_le; omega) with h | h <;> rw [h] <;>
+      decide]
+  iapply HΦ
+  iempintro
 
 set_option maxHeartbeats 4000000 in
 /-- `bcastPreAccept(replica, instance)`: the PreAccept built from `lb`, sent to the first

@@ -127,8 +127,10 @@ theorem wp_executeCommands (hEx : state.Command.Execute.spec (GF := GF))
   wp_auto
   wp_apply (wp_slice_make2 (V := w32) (W64 (nR : Int))) as %pis ⟨Hpis, -⟩
   · ipureintro; word
+  try rw [sintNat_nR]
   wp_apply (wp_slice_make2 (V := w64) (W64 (nR : Int))) as %tos ⟨Htos, -⟩
   · ipureintro; word
+  try rw [sintNat_nR]
   -- `problemInstance[q] = -1; timeout[q] = 0`
   ihave HI : (∃ k : Nat, "q" ∷ q_ptr ↦ W64 (k : Int) ∗ "%Hk" ∷ ⌜k ≤ nR⌝ ∗
       "Hpis" ∷ (∃ l : List w32, pis ↦* l ∗ ⌜l.length = nR⌝) ∗
