@@ -5,7 +5,13 @@ design (B), 2026-12-02): the trust boundary (protobuf-go is names-only), over a 
 (`pbModelOf`, `InvProto.lean`) and the generic, opaque, persistent freshness witness of
 `PbCacheFresh.lean` (introduced only by `proto.SizePbFresh`).
 The generic form of `proto.MarshalAppendCachedRecord.spec` (at `walpb.Record` only, on `roC` alone).
-For grpc's `codecV2.Marshal` (`proto.Size`, then this, #81 K-a). Lean-first.
+For grpc's `codecV2.Marshal` (#81 K-a: `proto.Size`, then this at 1 KiB or more, into a pooled buffer of
+the size's capacity; `proto.MarshalCachedPb` below), `models/grpc/encoding/proto/proto.go:43-80`.
+**The call's form**: `marshalOptions := proto.MarshalOptions{UseCachedSize: true}` is a local variable
+and `marshalOptions.MarshalAppend(b, m)` a value-receiver call on it, which goose translates as a call of
+the method through the variable's address (`MethodResolve (PointerType MarshalOptions) "MarshalAppend"`
+applied to the local's location: the WAL's `opts.MarshalAppend`, `Code/go_etcd_io/etcd/server/v3/storage/
+wal.lean`, and rafthttp's, are translated so), hence `o ↦{dq} cachedSizeOpts` on a pointer `o`. Lean-first.
 -/
 module
 

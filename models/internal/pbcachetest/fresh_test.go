@@ -81,7 +81,7 @@ func fmtErr(err error) string {
 }
 
 // The allowed sequences: two roots sharing a sub-message (with caches stored before freezing); for each
-// root, two goroutines each run proto.Size of it and then UseCachedSize MarshalAppends of it, repeatedly
+// root, two goroutines each run proto.Size of it and then UseCachedSize MarshalAppends and Marshals of it, repeatedly
 // (one root's cached appends overlap the other root's Size, which refreshes the shared x); meanwhile
 // other goroutines read fields and run proto.Size and default proto.Marshal of both roots. Every result
 // is right (MarshalAppendCachedPb's post, buffers that fit and that do not), and after each Size every
@@ -144,6 +144,10 @@ func TestCachedSizeFreshWitness(t *testing.T) {
 					}
 					if s := checkAppend(r, w, c); s != "" {
 						fail("cached MarshalAppend: " + s)
+					}
+					// MarshalCachedPb: grpc's codecV2 below its pooling threshold.
+					if out, err := cached.Marshal(r); err != nil || !bytes.Equal(out, w) || out == nil {
+						fail("cached Marshal")
 					}
 					for _, m := range levels {
 						if get(m) != int32(len(wire(t, m))+1) {

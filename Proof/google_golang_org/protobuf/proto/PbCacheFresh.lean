@@ -2,7 +2,7 @@
 **The size-cache freshness witness of a frozen message** (#37 S3; DRAFT for review, branch
 `pb37-cached`, design (B), 2026-12-02, reworked after the axiom review
 `/shared/tmp/zeldovich-proving-3/pb37/review-cached/review.md`): the vocabulary of
-`proto.SizePbFresh.spec` and `proto.MarshalAppendCachedPb.spec`. (Design (A), an exclusive owner's
+`proto.SizePbFresh.spec`, `proto.MarshalAppendCachedPb.spec` and `proto.MarshalCachedPb.spec`. (Design (A), an exclusive owner's
 token, is the branch's first commit; (B)'s first version, a per-instance field `PbModelC.cacheFreshW`,
 its second: unsound, the review's findings 1-2, since an instance could define a witness that `roC`
 implies, or one owning the cache cells `roC`'s invariant already holds.)
@@ -10,7 +10,7 @@ implies, or one owning the cache cells `roC`'s invariant already holds.)
 - `pbCacheFresh I l c` (persistent): every level of the frozen message at `l` holding `c` holds
   `cacheStore` of its size, now and in every later state. **Generic and opaque**: no instance defines
   it and nothing in Lean says what it is, so no proof can make one; **only `proto.SizePbFresh`'s post
-  introduces it**, and only `proto.MarshalAppendCachedPb` consumes it. Its meaning is the Go argument
+  introduces it**, and only `proto.MarshalAppendCachedPb` and `proto.MarshalCachedPb` consume it. Its meaning is the Go argument
   below, trusted with those two axioms.
 
 **Why freshness, once reached, is forever (the global argument).** Fix a frozen message and one of its
@@ -27,7 +27,7 @@ So a stale store (not `cacheStore n`) needs a stale read in a case-2 recomputati
 in the calls that run `UseCachedSize`, and each one this repository's trust base offers or runs reads
 only levels already refreshed, or no cache at all:
 - **specs of `proto` (this directory):**
-  - `proto.MarshalAppendCachedPb` (this draft): requires its root's `pbCacheFresh`, so every level it
+  - `proto.MarshalAppendCachedPb` and `proto.MarshalCachedPb` (this draft): each requires its root's `pbCacheFresh`, so every level it
     reads was refreshed before the call started;
   - default marshals, whose marshal pass runs with `MarshalUseCachedSize` after an uncached size pass
     of the same root that completed first (`proto/encode.go:184-193`), so every level it reads was
@@ -107,7 +107,8 @@ opaque pbCacheFreshRaw {hlc : HasLC} (GF : BundledGFunctors) [GooseExts] [GooseS
   iprop(False)
 
 /-- **Every level of the frozen message at `l` holding `c` is fresh, for good** (see the file header):
-introduced only by `proto.SizePbFresh`, consumed by `proto.MarshalAppendCachedPb`. -/
+introduced only by `proto.SizePbFresh`, consumed by `proto.MarshalAppendCachedPb` and
+`proto.MarshalCachedPb`. -/
 def pbCacheFresh (I : PbTypeC GF) (l : Loc) (c : I.data.C) : IProp GF :=
   iprop(<pers> pbCacheFreshRaw GF I l c)
 
