@@ -692,3 +692,36 @@ Order: `i < σ.b` first (an instance via a contract-case lemma), then `σ.commit
   `bootOkR`, with `srvFilesCH`'s pre gaining the same rows at the area `a` (`srvCrashImageAt` row, produced by
   `memberGen_crash`, which is in this tree: `crash/MemberCrash.lean`). The law's text changes (trust base; count
   unchanged). Then `wp_proofRAt_keeps` as CS-15's recommendation.
+
+## CS-18 (2026-12-02, agent CS-18 of etcd-grove-03): (B) STOPPED before any Lean change (a design step false in Lean)
+
+**START HERE.** The decided form of (B) (a separate conjunct beside `bootOkR` in case 1 of
+`bootstrapCrashContract.law`'s post, the WAL area's `walCrashTok` "at `h.W`", `bootOkR`/`wal.restartOk`
+untouched) cannot name `h`: the open WAL `h` is existential inside `wal.restartOk` (`@[no_expose]`,
+`WalApi.lean:912`, `∃ h, ⌜h.w = w⌝ ∗ …`) and its location `w = bw.w'` is existential inside `bootOkR`
+(`InvRestart.lean:604`, behind `b ↦ bs`, `bs.storage' ↦ sto`, `sto.wal' ↦ bw`, all owned whole). A conjunct
+beside it can only quantify its own `∃ a : WalA GF` (or `∃ h`), and nothing ties that to `restartOk`'s `h`:
+there is no agreement lemma between a `walCrashTok (W := W)` and `storage.walOpen h 1` (`walCrashTok_excl`
+is exclusivity at one `W`), and `WalA.W`/`R`/`r`/`jr`/the instances are plain fields. So `wp_proofRAt_keeps`
+could not build `srvKeepRow`'s `srvWalKeep h`/geometry at `h = γrn.wal.h` from it.
+
+The same gap is on the precondition side: the files' area `a` is existential inside `srvFilesCH`
+(`InvRestart.lean:135`, `∃ a cid, ⌜a.dir = srvWalDirOf dd⌝ ∗ walFilesC a …`), so a new `srvCrashImageAt` row
+"at the files' `WalA a`" beside `∃ Hs, srvFilesCH …` is not tied to the files either.
+
+**Recommendation** (one packet-§3 tie 7, all text with defaults so every existing use is unchanged):
+1. `srvCrashRows dd (a : WalA GF)` := `walCrashTok (W := a.W)` (at `a`'s instances) `∗ ⌜∃ jd, (dd,jd) ∈ a.R ∧
+   (a.r,a.jr) ∈ a.R ∧ a.r ≠ dd ∧ IsUnder a.r a.dir⌝ ∗` the spine `osSpineDur jd [member, snap] J` (as `srvKeepGeo`).
+2. `srvFilesCHA dd id σ Hs D a` (the body of `srvFilesCH` at a named area; `srvFilesCH = ∃ a, srvFilesCHA …`,
+   by `rfl`-level unfolding); `srvCrashImageAt`'s files row becomes `∃ Hs a, srvFilesCHA … a ∗ srvCrashRows dd a ∗
+   walDanglingValid …` (produced by `memberGen_crash_law_holds` from the WAL crash law, `wal/Crash.lean:273`).
+3. `wal.restartOk … (Kw : WalA GF → IProp GF := fun _ => emp)` with `Kw h.toWalA` inside its `∃ h`, and `bootOkR`
+   relaying `Kw` (as CS-17's `ct`); `bootstrapRestartContract` untouched (default). `bootstrapCrashContract` case 1:
+   `∀ … a`, pre `srvFilesCHA … a ∗ srvCrashRows cfg.DataDir' a` (or kept as `srvFilesCH` plus the rows under one
+   `∃ a`), post `bootOkR … (Kw := fun a' => ⌜a' = a⌝ ∗ srvCrashRows cfg.DataDir' a)`. Go: `wal.Open` on the area
+   returns a WAL over the area's own names (CS-15). This touches `wal.restartOk`/`bootOkR` (94365971's AR-8 area:
+   a defaulted parameter, a mechanical merge) and the law's text (counts unchanged).
+Alternative without touching `restartOk`: a conjunct naming the WAL through `b`'s points-to chain as wands; not
+recommended (fragile, and its truth needs `walOpen` to determine the handle, which it does not).
+
+(C) `wp_proofRAt_keeps` waits on (B). No Lean changed; TCB not re-run (no change).
