@@ -139,6 +139,7 @@ theorem wp_sc (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc) (t : List E
         ⌜t <+: t' ∧ Post (depR (stOf k t')) (xs.toT S idx) G vn (xs'.toT S' idx') ∧
           SCF (stOf k t') xs' S' idx'⌝ }} := by
   have _hn3 : ((model.nR : Nat) : Int) = 3 := rfl
+  have _hW3 : sint.Z (W32 (sint.Z (W64 ((model.nR : Nat) : Int)))) = 3 := by decide -- transitional (GrN.three)
   iintro %Φ Hpre HΦ
   iloeb as IH generalizing %t %xs %S %idx %G %vn %v %Φ Hpre HΦ
   icases Hpre with ⟨#Hpkg, #Hfix, Hown, HLA, Hpriv, Hidx, #Hv, %Hpre⟩

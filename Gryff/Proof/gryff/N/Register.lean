@@ -18,6 +18,8 @@ namespace Perennial.gryff.replica2
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net proto
 
+variable [model.GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section
@@ -27,7 +29,7 @@ variable [gA : examples.gryffnet.Assumptions] [fa : src.fastrpc.Assumptions] [wi
 
 
 /-- What `GetClientWriter` reads of `genericOk`: the client maps' mutex and its invariant. -/
-theorem genericOk_clients (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR h : Loc) :
+theorem genericOk_clients (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h : Loc) :
     genericOk γ ρ k r gR h ⊢ ∃ (mu cwm crm : Loc),
       gR.[src.genericsmr.Replica, go!"clientIdMapsLock"] ↦□ mu ∗
       gR.[src.genericsmr.Replica, go!"clientWriters"] ↦□ cwm ∗
@@ -43,7 +45,7 @@ theorem genericOk_clients (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r 
 
 set_option goose.wp.extras true
 
-theorem GetClientWriter_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3)
+theorem GetClientWriter_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR)
     (r gR h : Loc) (cid : w32) (w : Loc) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.genericsmr ∗ genericOk γ ρ k r gR h ∗
         writerIs ρ cid w }}

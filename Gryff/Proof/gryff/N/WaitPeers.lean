@@ -598,6 +598,7 @@ theorem waitForPeerConnections_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fi
   imod Hpl with #Hpp
   imodintro
   ihave %Hids := acc_peer_ids γ _ ha cid hs k hc $$ [$Hpp $Hport]
+  have _hn3 : model.nR = 3 := rfl -- transitional (GrN.three)
   rw [hPH]
   obtain ⟨hidlt, hidor⟩ := peer_split hs hc
   generalize hidv : hs &&& ~~~peerMark = idv at hidlt hidor Hids

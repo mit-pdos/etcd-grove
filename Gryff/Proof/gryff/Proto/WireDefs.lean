@@ -21,6 +21,8 @@ namespace Perennial.gryff
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net dsverify_lab.harness
 open wire.gryffproto
 
+variable [model.GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 /-- `WireLaws.replyBytesOk`, stated before it (the same text, with the opcodes inlined). -/

@@ -120,6 +120,7 @@ theorem registry_ports (γ : GryffNames GF) (k : Nat) (id : w64) (nodes : List G
   simp only [uint.Z, W32]
   rw [BitVec.toNat_ofInt, BitVec.toNat_ofInt]
   have := kr.isLt
+  have _hn3 : ((model.nR : Nat) : Int) = 3 := rfl -- transitional (GrN.three)
   omega
 
 end

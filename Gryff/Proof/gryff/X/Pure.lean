@@ -67,6 +67,14 @@ theorem depR_back {s s' : RState} (h : Stable s s') {u w : Node}
   rw [hc'] at hc''; cases hc''
   exact ⟨c, hc, h0, h1, h2, by rw [← hdeps]; exact h3⟩
 
+/-- A node with a committed copy is in the model's box (rows below `N`). -/
+theorem committedCopy_boxN {s : RState} {n : Node} (h : (committedCopy s n).isSome) :
+    0 ≤ n.1 ∧ n.1 < nR ∧ 0 ≤ n.2 ∧ n.2 < SLOTS := by
+  unfold committedCopy at h
+  split at h
+  · assumption
+  · simp at h
+
 /-- Every node with a committed copy is in the box. -/
 theorem committedCopy_box {s : RState} {n : Node} (h : (committedCopy s n).isSome) :
     replica.inBox n := by
@@ -345,10 +353,7 @@ theorem execRes_stable {s s' : RState} {q i : w32} {c : Copy} {outs : List Out}
     have := (committedCopy_inst hc1).1
     rw [h1, h2, hc] at this; cases this
     refine ⟨{ c with status := St.EXECUTED }, ?_, rfl, rfl, rfl, rfl⟩
-    have hb : 0 ≤ n.1 ∧ n.1 < nR ∧ 0 ≤ n.2 ∧ n.2 < SLOTS := by
-      unfold committedCopy at hc1; split at hc1
-      · assumption
-      · simp at hc1
+    have hb := committedCopy_boxN (show (committedCopy s n).isSome by rw [hc1]; rfl)
     unfold committedCopy RState.setInst
     rw [if_pos hb]
     simp only [h1, h2, and_self, if_true, or_true]
