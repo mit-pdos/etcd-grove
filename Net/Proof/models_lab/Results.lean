@@ -22,7 +22,7 @@ The codec obligations (`pbcodec.PbCodec`, `marshalOk`, `unmarshalOk`; `jsoncodec
 module
 
 public import Net.Proof.models_lab.pbcodec.Codec
-public import Net.Proof.models_lab.pbcodec.Init
+public import Proof.models_lab.pbcodec.Init
 public import Net.Proof.models_lab.jsoncodec.Codec
 public import Proof.models_lab.jsoncodec.Init
 public import Net.Proof.models_lab.jsoncodec.Linked

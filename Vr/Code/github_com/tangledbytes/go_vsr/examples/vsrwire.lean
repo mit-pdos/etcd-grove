@@ -1505,7 +1505,7 @@ noncomputable def jdecRaw.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$r0" (Let "$a0" (Let "$s" (App (Val (GoInstruction (GoLoad _root_.Perennial.encoding.json.RawMessage.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.encoding.json.RawMessage.ty)))) (Var "p")))
   (App (Val (GoInstruction (Slice _root_.Perennial.encoding.json.RawMessage.ty))) (Pair (Pair (Var "$s") (Val #(W64 0))) (Val #(W64 0)))))
   (Let "$a1" (Let "$s" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
-  (App (Val (GoInstruction (Slice (go.GoType.SliceType go.byte)))) (Pair (Pair (Var "$s") (App (Val (GoInstruction (GoLoad go.uint64))) (Var "j"))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "k")))))
+  (App (Val (GoInstruction (Slice (go.GoType.SliceType go.byte)))) (Pair (Pair (Var "$s") (App (Val (GoInstruction (Convert go.uint64 go.int))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "j")))) (App (Val (GoInstruction (Convert go.uint64 go.int))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "k"))))))
   (App (App (App (Val (GoInstruction (FuncResolve go.append [_root_.Perennial.encoding.json.RawMessage.ty]))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "k"))

@@ -407,6 +407,7 @@ for x in "examples/dsverify/swiftpaxos/examples/swiftnet/rpc.toml:examples/dsver
          "examples/dsverify/epaxos/examples/epaxosnet/rpc.toml:examples/dsverify/epaxos/examples/epaxosnet:epaxosnet" \
          "examples/dsverify/epaxos-star/examples/epaxosnet/rpc.toml:examples/dsverify/epaxos-star/examples/epaxosnet:epaxosnet" \
          "examples/dsverify/gryff/examples/gryffnet/rpc.toml:examples/dsverify/gryff/examples/gryffnet:gryffnet" \
+         "examples/dsverify/gryff-star/examples/gryffnet/rpc.toml:examples/dsverify/gryff-star/examples/gryffnet:gryffnet" \
          "examples/dsverify/hraft/examples/hraftnet/rpc.toml:examples/dsverify/hraft/examples/hraftnet:hraftnet" \
          "examples/dsverify/hraft/examples/antithesis/rpc.toml:examples/dsverify/hraft/examples/antithesis:antithesis"; do
   IFS=: read -r t o p <<< "$x"
@@ -450,7 +451,7 @@ models/internal/tpdifftest/run.sh >> "$tmp/nm.log" 2>&1 || nm=1
 # the log/slog model (models/log/slog): the same tests against Go's log/slog and the model (an
 # overlay: goroot.py), with equal transcripts
 models/internal/slogdifftest/run.sh >> "$tmp/nm.log" 2>&1 || nm=1
-if [ $nm = 0 ]; then echo "models: ok"; else echo "models: FAILED"; tail -20 "$tmp/nm.log"; fail=1; fi
+if [ $nm = 0 ]; then echo "models: ok"; else echo "models: FAILED"; grep -n -E "^(FAIL|---)|FAIL[: ]|panic:|timed out|differs|out of date|not checked|names the|is not|error" "$tmp/nm.log" | head -40; tail -20 "$tmp/nm.log"; fail=1; fi
 # clients on machines of their own (examples/lib/remote, notes/remote-port-plan.md): the library's and
 # its counter instance's tests over real sockets (fault proxy, the four commands as processes, a
 # double-apply control), and lintest's per-client driver; and scw's (the self-checking workloads'
