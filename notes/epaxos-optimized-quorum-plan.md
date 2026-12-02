@@ -344,3 +344,270 @@ least 1.5x §5.1.
 - Gryff's base under EPaxos*'s Validate (§5.1).
 - EPaxos Revisited (NSDI'21): check what it says on recovery.
 - Before any Lean: Upamanyu's choice between §5.1 (EPaxos*) and §5.3 (TryPreAccept as published).
+  **Decided 2026-12-02: §5.1, route (A)** (#76, 7339708466); the staged plan is §7.
+
+## 7. Staged plan (approved route A)
+
+*Written 2026-12-02 by helper h97 of i76, after Upamanyu approved (A) (#76, 7339708466: "I want a
+fixed up epaxos implementation, and then a full proof of it"). Plan only: no Go or Lean changed.*
+
+The rules this plan keeps: every fork change is justified by a failing test (upstream where the bug is
+upstream's); the fixed fork passes the Go evidence gate before any model is rewritten; the proof is
+for general N and rebuilds recovery once; epaxos's F-generalization on the old recovery (§9.3 steps
+2-4 of `epaxos-plain-plan.md`) stops; `epaxos_robust` (N = 5, 7) stays on `lean` until a milestone
+replaces it.
+
+### 7.1 Where the new code and proof live (so that every milestone can land)
+
+The epaxos fork is not a separate repository: `etc/goose.py`'s project `epaxos` translates
+`examples/dsverify/epaxos` (dsverify-lab's `71d99d4` plus our driver, `repo=None`). Patching it in place
+would break `epaxos_robust` until the whole proof is redone, so nothing could land in between.
+Proposed instead, as `RaftWitness/` did:
+
+- **Go**: `examples/dsverify/epaxos-star`, a copy of `examples/dsverify/epaxos`, made in one commit with
+  no changes. The EPaxos* patches then go on top, one commit each, so the series reads as a diff
+  against the verified fork. It keeps the same Go module path. Project `epaxos-star` in `etc/goose.py`.
+- **Lean**: the part `EpaxosStar/` (`{Code,GeneratedProof,Spec,Proof}`). It declares the same names as
+  `Epaxos/`, so nothing outside it imports it (`RaftWitness`'s rule). The modules recovery does not
+  touch (driver, `replica`, `master`, `NetRpc`, the executor, the client path) start as copies of
+  `Epaxos/`'s, made by `etc/copy-part.py` (as `RaftNoAx/`), and become the part's own once they
+  change. Trust base: `etc/tcb-collections/epaxos-star.txt`.
+- **The swap (M3)**: once `EpaxosStar/` proves the top level, `Epaxos/` and
+  `examples/dsverify/epaxos` are deleted, as in the raft retarget's R6. The project `epaxos` then
+  points at the EPaxos* tree. Whether the part is renamed back to `Epaxos/` is decided then: the
+  rename is mechanical, but every module name changes.
+- **gryff**: the same pattern (`examples/dsverify/gryff-star`, part `GryffStar/`), with one difference:
+  where gryff's general-N work (§7.5) has already landed, the copy starts from it.
+
+### 7.2 Milestones
+
+| | what | lands | the landed theorem after it | Lean lines | helper-days |
+|---|---|---|---|---|---|
+| **M0** | epaxos fork: EPaxos* patches + Go evidence gate | Go series, tests, issues, the `EpaxosStar/` translation | none new; `epaxos_robust` (N = 5, 7, old fork) unchanged | 0 hand-written (translation generated) | 4-6 |
+| **M1** | EPaxos* model: state, steps, the invariant *stated*; paper-to-model map | `EpaxosStar/.../Model/{State,Msg,Sys,InvDefs}` + `inv_init` + scenario replays | `inv_init` and replays only (a check that the model is not vacuous: it reaches a Validate, a Waiting, a Nop) | 3-5k | 6-10 |
+| **M2** | the model's invariant proved, every valid (n, f, e) | `EpaxosStar/.../Model/Proof/*`, `Results` | **`epaxosStar_model_safe`**: every reachable state of the EPaxos* model of the fork satisfies Agreement (App. D Inv. 1), Visibility (Inv. 2) and the execution invariants, for all n, f, e with `n ≥ max(2e+f-1, 2f+1)`. Pure Lean, about the model only. As far as we know, the first machine-checked proof of EPaxos* (the paper's App. D is on paper; dsverify-lab never verified its port) | 12-18k new or rewritten | 25-40 |
+| **M3** | the code refines the model; top level | `EpaxosStar/` Iris proofs, driver, `TopLevelRobustness`; swap (§7.1) | **`epaxos_robust` over the EPaxos\* fork, N ∈ {5, 7}, with the optimized fast quorum** `F + ⌊(F+1)/2⌋` (3 of 5, 5 of 7). Replaces the old theorem; the statement's text is the same apart from its header (which protocol, which quorum) | 6-10k | 15-25 |
+| **M4** | every odd N | `EpN` widened, `WellFormed` | `epaxos_robust` for every odd N from 1 to 2^31 - 1 (`epaxos-plain-plan.md` §9.1's range) | 1.5-3k | 5-10 |
+| **G0** | gryff fork: EPaxos* recovery in `epaxosrmwhandler.go`, the base in D; Go gate | Go series, tests, issues | none new; `gryff_robust` (N = 3) unchanged | 0 | 8-15 |
+| **G1** | gryff over its EPaxos* fork at N = 3 (2 and 3 if gryff's step 2 has landed) | `GryffStar/`; swap | `gryff_robust` over the EPaxos* gryff fork, N = 3 (or 2 ≤ N ≤ 3) | 10-15k | 25-40 |
+| **G2** | gryff at N = 4, 5 (the optimized quorum differs from 2F only from N = 4 on) | `GryffStar/` | `gryff_robust`, 2 ≤ N ≤ 5 (1 ≤ N ≤ 5 if N = 1 comes along) | 4-8k | 15-25 |
+
+**Totals.** epaxos: 22-36k Lean lines, 50-90 helper-days (10-18 helper-weeks). That is more than §5.1's
+8-12 helper-weeks, because M0 and M4 are counted here. gryff: 15-25k lines, 50-80 helper-days. These
+are estimates of new protocol proof, and this project's earlier estimates of that kind ran over.
+§9.3's step 2 was estimated at 200-500 lines, 1 day; it ended in a redesign and a fork bug (§9.5-9.7).
+Treat the upper ends as likely, and budget one round of "an invariant is false of the code: a fork
+fix, then a re-proof" inside M2 and one inside G1.
+
+### 7.3 epaxos, milestone by milestone
+
+**M0: the EPaxos* fork and its evidence.** The starting point is dsverify-lab's series
+(`/shared/dsverify-lab/notes/epaxos-star-patches/0001-0010`, plus 0011 `SetThrifty`). It is re-derived
+and re-tested, not trusted: it was written against `e7c8041`, not `71d99d4`, and the source of its
+rebase onto the final verified fork is not in the lab repository (§2.4). Each patch is checked hunk by
+hunk against the paper's pseudocode and the fork's `fix_*` tests. The patches:
+
+| patch | from the lab | justified by (a test that fails without it) |
+|---|---|---|
+| E1 messages: Validate, ValidateOK, Waiting; RecoverOK (PrepareReply) carries `initSeq/initDeps` | 0001 | none by itself: infrastructure for E2. Lab test `TestStarMessagesRoundTrip` |
+| E2 EPaxos*'s commit path and recovery: Phase 1 above ballot 0 and the dead TryPreAccept go; `initCmd/initDeps` recorded; Validate stores the payload; the wait; Nop resubmission through `committedHere` | 0002, 0007, 0010 | **`issues/epaxos-optimized-fast-quorum-recovery-diverges`** (upstream `35c6936`; with the quorum at 3 of 5, the fork with R-FQ reverted must fail it too, which shows the fork's recovery is what needs changing). **`issues/epaxos-three-replicas-slow-path-lowers-promise`** (`inst.bal = lb.ballot` is gone with Phase 1 above 0; shown on the fork only, §9.7). Sutra 2020's single ballot (`fix_vbal`, `fix_vb`; lab's `TestStarTwoBallotVariables`). TryPreAccept is dead upstream (§2.2), so no upstream test fails *in* it |
+| E3 fast quorum `n - e`, e defaulting to EPaxos*'s optimum (`config.FastQuorum`) | 0003 | the same issue test, now passing at 3 of 5 (lab's `TestStarFastPathRecoverableWithOptimizedQuorum`); `fix_fq` keeps passing at 2F, which the configuration still allows |
+| E4 the coordinator's timeout takes the slow path | 0008 | liveness only, with no upstream safety test. Kept only if `TestDeployment` without it fails to answer clients (the lab's simulation: 114 Nops for 10 operations with one silent crash). Otherwise dropped, which means less code to verify |
+| E5 committed deps raise `crtInstance` | 0006 | liveness; the same rule as E4 |
+| E6 executor's recovery stagger | 0004 | liveness; the same rule as E4 |
+
+The tests come with them: the lab's scenario tests (0005: Fig. 4/Example 6, Lemma 11, each wait exit,
+App. E, two ballot variables) and its randomized simulation (0009). Our `fix_*` tests are adapted where
+the protocol changed, as the lab adapted five.
+
+**The Go evidence gate**, before any Lean (each result goes in this note and is reviewed by a helper
+who did not write the patches):
+- every `fix_*` test, the lab's scenarios and its mutation check (each of the 9 mutations is caught),
+  `go test -race`;
+- h88's and h93's explorers (`issues/epaxos-three-replicas-slow-path-lowers-promise/explore_test.go`,
+  `issues/epaxos-own-instance-recovery-loses-put/explore_test.go`), adapted to the new messages, at
+  N = 3, 5, 7 and every valid e, with 0 violations. Size: §9.7 used 400k runs at N = 3; at least that
+  at N = 3, and 100k each at 5 and 7;
+- `TestDeployment` at N = 3, 5, 7 (`EPAXOSNET_REPLICAS`, from the epaxos-f2 harness), at least 10 runs
+  each, porcupine `Ok`, every operation answered; also 1 and 9 if the harness takes them, as evidence
+  for M4;
+- **a concordance table**: each line of Figs. 3 and 5 (and 8, for E4-E6) mapped to the Go function
+  and line, and each departure listed with the reason it is safe (the lab's design points 1-12, §2.4:
+  vector deps, `abal` as the normalized `vbal`, the commit precondition, Nop as `state.NOOP()` not
+  registered as conflicting, the wait's case order, recovery start). Figs. 6 and 7 (the thrifty
+  variant, App. B) are **not** implemented. The table says so and why SwiftPaxos's thrifty *sending*
+  (PreAccept to `n-e-1` peers) is safe under the non-thrifty fast rule: it is message loss, which
+  the non-thrifty protocol tolerates. Reconcile the line numbers: the lab's commits number Fig. 5
+  from 1 (arXiv v3); the text in `h91/lit/epaxosstar.txt` numbers it 28-87;
+- optional, if cheap: TLC on the paper artifact's `EPaxosCommitWithRecovery.tla` at n = 3, 5. The lab
+  did not run it.
+
+Then `etc/goose.py --project epaxos-star` translates it into `EpaxosStar/`, and the gates must pass
+(the lab's goose run translated every new function, with no closures or float constants left).
+
+**M1: the model, stated.** The existing model is 31k lines (`Epaxos/.../Model/`). What happens to it:
+- **Rewritten (about 10k lines today)**: recovery: `Proof/{HPrepare (1.4k), HPrepReply (0.8k),
+  HRecover (1.5k), RecPhase1 (1.3k), RecAccept (1.0k), RecCommit (0.7k), RecCommitNew (1.2k), Decide
+  (0.6k), HDecide (1.0k), NoneRec (0.4k), Safe (0.3k), G1Replay}`. `RecPhase1` goes altogether (no
+  Phase 1 above ballot 0).
+- **Changed, in the fast rule and for the new fields**: `State.lean` (`hPreAcceptReply`'s fast rule
+  becomes "every counted reply equal to `initDeps`"; `InstRec` gains `initCmd/initSeq/initDeps`, the
+  bookkeeping its wait sets; new `hValidate`, `hValidateOK`, `hWaiting`, the `checkWaiting` fixpoint as
+  one step), `Msg.lean` (TryPreAccept's two constructors become Validate, ValidateOK, Waiting), `Sys.lean`,
+  `InvDefs.lean` (the fast-path conjuncts `fastReplies`, `fastLive`, `noPA`, `fastBlocked`, `safePh`
+  replaced; see the map below), `Proof/{HPreAccept (2.2k), HPARFast, HPARSlow, HPARBase, FastPath,
+  LbCount, HAccept (1.7k), HCommit (1.6k)}`.
+- **Framing only**: the execution and client conjuncts (`InvExec`, `Exec*`, `HPropose`, `Kv*`).
+  Their statements are unchanged, but every new step needs their frame lemmas.
+- `EpN` gains `e` (`n - e` the fast quorum, with the validity condition), so that one model covers
+  every valid (n, f, e). The deployment fixes e at the optimum. A `WellFormed`-checked fast quorum
+  field (the lab's kit chose it at random, to cover both 2F and the optimum) costs little later.
+
+**The paper's App. D invariants on the model** (Fig. 9, Props. 17-18, Lemmas 9, 11, 12), as far as can
+be mapped before writing it:
+
+| App. D | the model today | after M1 |
+|---|---|---|
+| Inv. 1 Agreement | `Inv.agreement` | kept (Nop is the value `state.NOOP()`) |
+| Inv. 2 Visibility | `Inv.depsCover` | kept. To check: that `interfere` excludes the Nop pairs the paper excludes |
+| Inv. 3 one pre-accept per process | `Inv.reports`' "one pre-accept value per (replica, instance, ballot)" | per instance (pre-accept only at ballot 0) |
+| Inv. 4 accepted/committed is stable | `Inv.reports`' status conjuncts, `stGe` monotonicity | kept |
+| Inv. 5 `abal > 0 ⇒` accepted or committed | (implicit in `Inv.ballots`) | new conjunct on `vbal` |
+| Inv. 6 after pre-accept or Validate, `cmd` is c or Nop | `Inv.oneProposal`, `votesFollowProposals` | new: `initCmd` records, the Validate store |
+| Inv. 7 fast path ⇒ line 57 holds only for D | `fastReplies`, `fastLive`, `noPA`, `fastBlocked`, `FastPath.fast_agree` | replaced by a count of `initDeps`-equal pre-accepts in any recovery quorum |
+| Inv. 8 two PreAcceptOKs of conflicting payloads: one in the other's deps | `Inv.attrsCover`, `Inv.witnesses` | kept, extended to Validate's recorded payload |
+| Inv. 9a/b slow-chosen at b ⇒ later Accepts and Commits equal | `Inv.chosenSafe`, `Inv.safe` (`safeAcc`, `blocked`) | kept; `safePh` goes (no Phase 1 above 0) |
+| Inv. 10 fast commit ⇒ every Accept and Commit equal | `chosenSafe`'s fast branch, `Decide.decide_safe` | rewritten: through Validate's result, Lemma 11 (line 65's second disjunct) and Lemma 12 (Waiting `k > n-f-e`) |
+| Props. 17-18 an accepted or committed value is a quorum's union, or a recovery Accept (l. 64/73) | `Inv.decidedChosen`, `Inv.witnesses` | refined with the recovery-Accept branch |
+| Lemma 9 Validate finds the invalidating commands | none (TryPreAccept dead) | new conjuncts on ValidateOK messages and the `invalidating` scan |
+| Lemmas 19-20 execution | `InvExec`, `Inv.execOrder` | kept (a Nop is never executed) |
+
+**M2: the model proved.** Three helpers can split it, merging only in `InvDefs.lean`, which is frozen
+at the end of M1:
+- (a) the Paxos part: Inv. 4, 5, 9, Agreement;
+- (b) the fast path and Validate: Inv. 6, 7, 10, Lemmas 9, 11, 12;
+- (c) Visibility (Inv. 8, 2, Props. 17-18) and the framing of the unchanged conjuncts.
+
+It is landable on its own: a pure theorem in the part's `Results`, with `#print axioms` (Lean's three
+only). Step 1's F-generic counting lemmas (`ar_chosen`, the quorum intersections, `slow_wit`/
+`slow_sup`) carry over, and its `EpN` class is the base.
+
+**M3: the code.** The Iris side (`EpaxosStar/.../epaxos/`):
+- `HandlePrepareReply.lean` (1.8k lines) and its helpers (`PRModel`, `PRDecide`, `RecModel`,
+  `RecInst`, `RecHelpers`) are rewritten;
+- new: `handleValidate`, `handleValidateOK`, `handleWaiting`, `checkWaiting`/`endWait` (a fixpoint
+  that mutates what it iterates over), `invalidating` (a scan of every row past D), and
+  `committedHere`;
+- `HandlePreAcceptReply` gets the new fast rule; `HandleTPA.lean` goes;
+- the codec of the three new messages and the changed PrepareReply (`NetRpc/CodecProof`,
+  `Interface/Marshal`, the RPC table);
+- `GhostDeliver` and `HandlersLink`;
+- the driver copied (unchanged unless E4-E6 change the run loop).
+
+The codec part can start right after M0. The handlers can start after M1, against the model's steps:
+the invariant laws they use are statements, which M2 proves. The top level links once M2 lands.
+Then comes the swap (§7.1).
+
+**M4: every odd N.** `EpN`'s bounds go (`2 ≤ f ≤ 3` and `nR_cases`, which is used for division
+arithmetic, are replaced by general lemmas: §9.4's experience with `word` over a symbolic `nR` applies).
+- N = 3 no longer has the lowered-promise problem (§9.6-9.7): EPaxos* has no Phase 1 above ballot 0.
+- N = 1 has e = 0 (the fast quorum is the leader alone).
+- N ≥ 9 keeps upstream's `allCommitted` gate on the fast path (lab's 0002 keeps it). Under EPaxos*
+  it only makes the fast path rarer, so it costs the loop's Iris proof (§9.3 step 3's code part,
+  200-400 lines) and no invariant.
+- The Go side: `MinReplicas = 1`, `MaxReplicas` as §9.1, and `TestDeployment` at N = 1, 3, 9.
+
+### 7.4 gryff, milestone by milestone
+
+**G0: the gryff fork.** The same recovery goes into `epaxosrmwhandler.go`, whose EPaxos is a copy of
+the original with Gryff's base added. D is `(seq, deps, base)`. The fast rule is EPaxos*'s non-thrifty
+one (every reply equal to the initial attributes, base included), and the leader keeps sending
+thrifty. G18's fix is kept. The patches and what justifies each:
+- Γ1, TryPreAccept replaced by Validate/ValidateOK/Waiting: the upstream issues
+  `issues/gryff-epaxos-trypreaccept-{crash,wrong-buffer,base-refusal,stale-attributes,nil-instance,scan-below-row}`
+  (upstream `faea8bf`, each after only the crash fixes before it), plus §3.3's residual failures (all
+  twelve local fixes, thrifty N = 5, seed 10).
+- Γ2, the fast rule: `nonissues/gryff-epaxos-thrifty-fast-path-older-base` (`TestGThriftyFastPathOlderBase`;
+  per §6, trace upstream's failure first and move it to `issues/`).
+- Γ3, the optimized quorum with thrifty sending: `TestGNoFastPath` under `GRYFF_THRIFTY=1`.
+- Γ4, **the base under Validate**: a design question, not a port (§5.1). What does a replica that has
+  seen a newer write report? Gryff's carstamp argument must also cover a recovered RMW whose base is
+  older than a write that completed meanwhile. First a Go scenario test of exactly that, then the
+  design. If no clean design is found, the fallback is EPaxos*'s *baseline* protocol (Theorem 10) with
+  e = 1, i.e. fast quorum n - 1. It is valid for n ≥ f + 3 with n ≥ 2f + 1 (N = 4, 5), so gryff gets a
+  correct recovery without the optimized quorum. That is not what Upamanyu asked for, so it goes back
+  to him first.
+
+Gate: `TestGExplore` at N = 2-5, thrifty and not, at least 1000 runs per cell with 0 failures (today's
+tables, §3.2-3.3, are the baseline to beat); `TestDeployment` at N = 3, 4, 5; the concordance table
+against Figs. 3 and 5, with Gryff's base as a listed departure.
+
+**G1 and G2: the proof.** Gryff's model is `Gryff/Proof/gryff/`:
+- `PureT`, 4.4k lines: EPaxos steps and recovery; recovery is rebuilt there, as in M1-M2;
+- `PureA`, 13.7k lines: agreement; its recovery part is rewritten;
+- `Model`, 2.5k lines: the steps.
+
+The epaxos M2 proof is the design to follow (gryff's model is a separate codebase, so its lemmas carry
+over as arguments, not as Lean). G1's first task is to measure how much of `PureA` is recovery: that
+is unknown today, and it is the biggest uncertainty in the gryff estimate.
+
+**Interaction with `gryff-general-plan.md`.** Step 2 (`Fin 3` → `Fin n`, 2 ≤ n ≤ 3) is in progress
+(h78, h80). Its register, `Proto` and `PureL*` layers survive route (A); converting `PureT`/`PureA`'s
+recovery would be thrown away. Recommended: step 2 goes on for the layers recovery does not touch, and
+pauses before `PureT`/`PureA` until G1. Step 3 (N > 3 on the TryPreAccept recovery) is replaced by G2.
+
+### 7.5 Reuse from the epaxos-f2 branch
+
+`origin/epaxos-f2/2026-12-02` (h68, h71, h88):
+- **On `lean` already, and the base of everything above**: step 1's EpN generalization (the commits
+  from `75dcfaa341` on: `EpN`, the F-generic counting lemmas, `nR` through the Iris proofs) and the
+  branch's findings and tests (landed by h93: the lowered-promise issue with its explorer, the
+  thrifty-off nonissue, §9.5-9.7 as text).
+- **Its own WIP (`045ad8751c`, does not build) is N = 3-specific and mostly obsolete under EPaxos\***:
+  `paOne`, `paCap`, the first-reply fast and slow paths, the floor `max 1 (2F-1)` in `fastReplies`,
+  `nonleaders`/`three_le_of_nonleader`. All of these serve the old fast rule (counted replies agreeing
+  with each other) and the old recovery's sub-cases 3-6, which EPaxos* replaces.
+- **What to take from the WIP, by hand, in M0 and M4**:
+  - the Go harness: `EPAXOSNET_REPLICAS` in `epaxosnet_test.go`, `MinReplicas = 1`, and what N = 1
+    expects (no answers);
+  - `EpN` with the wider `f` range and the four-way `nR_cases`/`fR_cases`, as a pattern for M4;
+  - the lessons of §9.4's notes on symbolic `nR` (`word` blowups, `sintZ_nR`).
+- The branch is h68's. It can be deleted once the lead agrees nothing more is needed from it.
+
+### 7.6 Risks
+
+1. **The paper's proof is on paper, and our code is not its pseudocode.** App. D omits the proofs of
+   Invs. 3-6 ("easily follow"). The lab's port departs in vector deps, seq, the commit precondition
+   (`Ballot ≥ bal` with committed final), the wait's case order, late RecoverOKs and recovery start.
+   Any of these can make an invariant false of the code mid-M2, as §9.6 did. Mitigation: M1's map,
+   M0's concordance table, and one re-proof round budgeted.
+2. **The Nop question** (the lab's open question, §2.4): a replica that learns an instance only as a
+   Nop does not register it as conflicting. This is believed harmless (the paper uses `Nop ⋈ c'` only
+   in Lemmas 9 and 11), but if Lemma 9's model version needs it, it means a fork change (with a test)
+   during M2.
+3. **`checkWaiting`/`endWait`** mutate the bookkeeping they iterate over, and `invalidating` scans
+   every instance past D: costly Iris loop invariants. Waiting is never exercised by the deployment
+   (the lab's coverage: 0%), only by the scenario tests, so the code proof is its main check.
+4. **Build cost**: the model is the critical path of every rebuild (31k lines; §9.4 recorded
+   `word`/`omega` over a symbolic `nR` reaching 377 GB). A model split along M2's three parts helps
+   parallel helpers.
+5. **Fallback for epaxos** if Lemmas 11-12 (the lines only the optimized protocol has) resist: the
+   baseline EPaxos* (Theorem 10) with e = 1 (2F) at N ≥ 5. This gives a correct recovery at today's
+   quorum, which is less than what was approved, so it goes back to Upamanyu first.
+6. **gryff's base** (G0's Γ4) may have no clean answer; the fallback is in §7.4.
+7. **Estimates**: see §7.2.
+
+### 7.7 Order and parallelism
+
+- **Critical path**: M0 → M1 → M2 → M3 → M4 for epaxos, then G1 → G2.
+- M0 and G0 run in parallel (separate forks, Go only, no VM builds needed beyond the translation's
+  gate).
+- M1 can start once E1/E2's message and state shapes are fixed (inside M0).
+- M2: three helpers, as in §7.3.
+- M3's codec runs alongside M1-M2; its handlers alongside M2, against the step definitions.
+- G1 after M2, for the design.
+- gryff's step 2 goes on, in the layers recovery does not touch.
+
+Calendar, with three helpers on epaxos: M0 about 1 week, M1 1-2, M2 3-5, M3 2-3 after M2, M4 1-2:
+**about 8-13 weeks to all odd N**. gryff, with two helpers starting G0 now: G1 lands about 4-8 weeks
+after M2, G2 3-5 weeks later.
