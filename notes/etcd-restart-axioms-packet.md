@@ -237,7 +237,20 @@ supports, are recorded here and proceed).**
    osSpineDur jm [snap] J) ∗ snapFreeAll ∗ fileFree ∗ snapDirOwn }}`: the member state's precondition (tie 3), and
    the durable name `snap` (`TouchDirAll`'s claim on `snap` halved, as in tie 3). Proved (`bootstrapSnapshot.lean`).
    `bootstrap`'s proof joins the two (`bootFs.spine_join`: `backend.onFs (∃ J, osSpineDur jd [member, snap] J)`); the
-   tail (`walPart`'s spine conjunct, `wal.bootOk`, `srvKeepRowP_row`) is not done yet.
+   tail (`walPart`'s spine conjunct, `wal.bootOk`, `srvKeepRowP_row`) is tie 5.
+5. **Tie 5, the WAL's part carries the spine** (CS-13, 2026-12-02). `bootFs.walPart cfg`: `bootstrap`'s hand-off to
+   `bootstrapStorage`/`bootstrapNewWAL` (a precondition of their proved specs) and the pre/post of the proved
+   `bootFs.walExist.law`.
+   Before: `⌜DedicatedWALDir = srvWalDirOf DataDir⌝ ∗ ∃ a, walAreaFreshA a … ∗ ⌜geo⌝`. After: the same `∗ (at a's
+   instances) ∃ jd J, ⌜(DataDir, jd) ∈ a.R⌝ ∗ osSpineDur jd [member, snap] J`. `bootstrap`'s proof builds it from the
+   joined spine (`bootFs.spine_area`: `backend.onFs` to `a`'s instances, `osSpineDur_inst`; `backend.theFs = none` is
+   `False`); `walExist` frames it; `bootstrapNewWAL` hands it on in `wal.bootOk` (sealed, gains the same conjunct at the
+   WAL `h`'s instances, `h.toWalA = a`), which `wal.bootOk_startK` gives out. A strengthened precondition of proved
+   specs, discharged by `bootstrap`'s proof; no unproved statement changes. `wp_proofGAtA_keeps` (no file-extension
+   instances in scope) returns `srvKeepRowP γ id DataDir (srvWalDirOf DataDir) γrn ∗ srvKeepGeo DataDir γrn` (the
+   geometry and the spine at the WAL's instances); `srvKeepRowP_rowG` (`DataDir.lean`, over `srvKeepRowP_row` and
+   `osSpineDur_inst`) gives `srvKeepRow` at the program's instances. `osSpineDur` moved to `OsSpineDur.lean` (below
+   `WalApi`, which states it).
 
 ## 4. Recommendation
 

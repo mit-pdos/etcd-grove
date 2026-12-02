@@ -2,7 +2,7 @@
 The proof of `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapSnapshot.lean` (claim #34, stage 4,
 2026-11-23), over `TouchDirAll`, `RemoveMatchFile` (of the new, empty directory), `cfg.SnapDir()`,
 `snap.New` and zap's logging, at the program's file-extension instances (`backend.theFs`, which
-`bootFs.dirFresh`'s `backend.onFs` names). The snapshot directory's names are carved by
+`bootFs.dirFreshAt`'s `backend.onFs` names). The snapshot directory's names are carved by
 `bootSnap.snapDir_carve` (`BootSnapCarve.lean`), the rest of its names into the directory's right
 (`snap.snapDirOwn`, claim #34, 2026-11-23). Lean-first.
 -/

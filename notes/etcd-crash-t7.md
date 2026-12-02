@@ -578,3 +578,16 @@ the three open items (WAL area tie, the image's split, the stop token in the slo
   `wal.bootOk_intro`, `wal.bootOk`/`_startK` at `h`, and `wp_proofGAtA_keeps` → `srvKeepRowP_row`; then `specArmF`.
   Record walPart's strengthening in the packet (tie 5). Lemma-call tip: in a `backend.theFs` case, destructure
   `⟨Sx, okx, hasx, nex⟩` so the instances are local; normalise `[a] ++ [b]` in a `have` before `iapply`.
+
+## CS-13 (2026-12-02, agent CS-13 of etcd-grove-03): the spine's tail; `specArmF` not started (context stop)
+
+- **Done** (packet §3 tie 5): `osSpineDur` (+ `_nil`/`_cons`/persistence) moved to `OsSpineDur.lean` (below
+  `WalApi`); `bootFs.walPart` and `wal.bootOk` (+ `_intro`, `_startK`'s post) carry the spine `member/snap` at the
+  area's / WAL's instances; `bootFs.spine_area` (`BootParts`) converts `bootstrap`'s joined spine; `walExist`,
+  `bootstrapNewWAL`, `bootstrap` pass it. `wp_proofGAtA_keeps` (no Fs instances in scope) now returns
+  `srvKeepRowP γ id DataDir (srvWalDirOf DataDir) γrn ∗ srvKeepGeo DataDir γrn`; `srvKeepRowP_rowG` (`DataDir.lean`,
+  over `srvKeepRowP_row` + `osSpineDur_inst`) gives `srvKeepRow` at the program's instances; `srvKeepGeo_eq` helper.
+  `bootFs.dirFresh` deleted (docs point at `dirFreshAt`).
+- **Next**: prove `NewServer.specArmF on cmp` (needs the Fs instances in scope): from `wp_proofGAtA_keeps`, map
+  `specArmF`'s pre to keeps' (reverse of `NewServer.specCanon_GAtA`'s pre mapping, `NewServerCanonical.lean`) and the
+  post, turning `Hkeep ∗ Hkgeo` into `srvKeepRow` with `srvKeepRowP_rowG`.

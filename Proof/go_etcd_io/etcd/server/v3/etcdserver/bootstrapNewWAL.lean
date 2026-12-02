@@ -44,7 +44,7 @@ theorem bootstrapNewWAL.wp_proof
   intro cfg c bc dq dqc cid Hnf
   wp_start as ⟨#Hzlg, Hwp, Hc, Hcid⟩
   iunfold bootFs.walPart at Hwp
-  icases Hwp with ⟨%Hwd, %a, Hwa, %Hgeo⟩
+  icases Hwp with ⟨%Hwd, %a, Hwa, %Hgeo, Hsp⟩
   icases walAreaFreshA_facts a _ $$ Hwa with ⟨%Hfa, Hwa⟩
   ihave #Hmpkg : isPkgInit (PROP := IProp GF)
       pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership $$ []
@@ -88,16 +88,16 @@ theorem bootstrapNewWAL.wp_proof
   iframe
   isplitr
   · ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
-  isplitl [Hopen]
+  isplitl [Hopen Hsp]
   · iapply wal.bootOk_intro
     iexists h
     rw [Hwd]
     icases Hopen with ⟨Ho, Hpr, Hct⟩
-    iframe Ho Hpr Hct
+    subst Hha
+    iframe Ho Hpr Hct Hsp
     ipureintro
     obtain ⟨hdir, hin, -, -⟩ := Hfa
     obtain ⟨⟨jd, hjd, hne⟩, hrr⟩ := Hgeo
-    subst Hha
     refine ⟨Hhw, ⟨jd, hjd⟩, hne, hrr, ?_, rfl⟩
     rw [hin.2]
     exact Or.inr ⟨go!"wal", by simp [slashB]⟩

@@ -14,7 +14,7 @@ The states:
   an existing root, so `TouchDirAll` stats it, syncs its parent and probes `DataDir/.touch`
   (`IsDirWriteable`: written and removed), and the directory is empty again;
 - after `TouchDirAll(MemberDir())`: `bootFs.memberDir cfg` (`bootFs.touchMember.law`): the member
-  directory `DataDir/member` new, empty and wholly the caller's (`bootFs.dirFresh`), and the WAL's part
+  directory `DataDir/member` new, empty and wholly the caller's (`bootFs.dirFreshAt`), and the WAL's part
   (`bootFs.walPart`);
 - `bootstrapSnapshot` takes the member directory and gives the snapshotter, the snapshot names' claims,
   the backend file's free name (`backend.fileFree (config.backendPathOf DataDir)`), which
@@ -303,30 +303,25 @@ directory the member's (`srvWalDirOf`), and that WAL area fresh (`walAreaFresh`:
 takes), handed through to `bootstrapStorage`'s `bootstrapNewWAL`. ((B'), 2026-12-02) The area named
 (`walAreaFreshA a`), with the data directory a root `(DataDir, jd)` of its roots other than its own root
 (`memberAreasFresh`'s (B) row), so that `bootstrapNewWAL` can hand them on at the WAL `wal.Create` opens over `a`
-(`h.toWalA = a`) in `wal.bootOk`. -/
+(`h.toWalA = a`) in `wal.bootOk`. (CS-13, packet §3 tie 5) And the data directory's durable spine
+`member/snap` from a root `(DataDir, jd)` of the area's roots, at the area's file-extension instances
+(`bootstrap` joins it from `memberDir` and `bootstrapSnapshot`), which `bootstrapNewWAL` hands on in `wal.bootOk`
+for the server's keep row (`srvKeepRow`). -/
 def bootFs.walPart (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : IProp GF :=
   iprop(⌜cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir'⌝ ∗
     ∃ a : WalA GF, walAreaFreshA a (srvWalDirOf cfg.DataDir') ∗
-      ⌜(∃ jd, (cfg.DataDir', jd) ∈ a.R ∧ cfg.DataDir' ≠ a.r) ∧ (a.r, a.jr) ∈ a.R⌝)
+      ⌜(∃ jd, (cfg.DataDir', jd) ∈ a.R ∧ cfg.DataDir' ≠ a.r) ∧ (a.r, a.jr) ∈ a.R⌝ ∗
+      (letI := a.ext; letI := a.semOk; letI := a.has;
+        iprop(∃ jd J, ⌜(cfg.DataDir', jd) ∈ a.R⌝ ∗ osSpineDur jd [go!"member", go!"snap"] J)))
 
-/-- **A fresh directory `d`, wholly the caller's**, at the program's file-extension instances
-(`backend.onFs`, where `backend.fileFree` and `backend.bPath` are): `dataAreaFresh`'s shape (a clean
-absolute path, the whole of its spine, of its root's call permission and of its names, none naming an
-entry), for a directory `TouchDirAll` has just made (its post: the new directory's whole claim, empty); and
-(2026-11-23) the dispenser of the call permission above the roots (`Fs.osAboveInv`, persistent), which a
-`TouchDirAll` inside it takes (`TouchDirAll.spec`; `syncDir` above the roots), and `d` shorter than `PATH_MAX`
-(4096 bytes; the bound `TouchDirAll.spec` takes of a path below it follows). -/
-def bootFs.dirFresh (d : GoString) : IProp GF :=
-  backend.onFs iprop(∃ (R : Fs.Roots) (j : Fs.Ino) (h : Fs.NamesH),
-    ⌜cleanAbsPath d ∧ d.length < 4096 ∧ ∀ b, h.cur !! b = none⌝ ∗ Fs.osInv ∗ Fs.osSharedInv R ∗
-    Fs.osAboveInv ∗
-    Fs.osPathS R d (DFrac.own 1) j ∗ Fs.osCallPerm (Fs.callKey R d) 1 ∗
-    Fs.osNames j (.except []) (DFrac.own 1) h)
-
-/-- **`bootFs.dirFresh` at the roots `R`, half of its spine** (CS-10, tie 2; CS-12): the fresh directory `d` below a
+/-- **A fresh directory `d` at the roots `R`, half of its spine** (CS-10, tie 2; CS-12): the fresh directory `d` below a
 root of `R`, the roots and the directory's inode `j` named, the spine to it at `own ½` (the other half of the claim on
 its name is discarded into the durable spine `bootFs.memberDir` keeps), so that the member directory can be stated
-at the WAL area's roots (`bootFs.memberDir`) and `bootstrapSnapshot` can extend its durable spine. -/
+at the WAL area's roots (`bootFs.memberDir`) and `bootstrapSnapshot` can extend its durable spine. At the program's
+file-extension instances (`backend.onFs`): a clean absolute path shorter than `PATH_MAX` (4096 bytes), the root's call
+permission and the directory's names whole, none naming an entry (`TouchDirAll`'s post for a directory it has just
+made), and the dispenser of the call permission above the roots (`Fs.osAboveInv`). (CS-13) `bootFs.dirFresh`, the same
+at roots of its own and the whole spine, is deleted. -/
 def bootFs.dirFreshAt (R : Fs.Roots) (d : GoString) (j : Fs.Ino) : IProp GF :=
   backend.onFs iprop(∃ (h : Fs.NamesH),
     ⌜cleanAbsPath d ∧ d.length < 4096 ∧ ∀ b, h.cur !! b = none⌝ ∗ Fs.osInv ∗ Fs.osSharedInv R ∗
@@ -340,7 +335,7 @@ WAL's part, the member directory `DataDir/member` fresh (`MemberDir()` is
 right `snap.snapDirOwn`, now `bootstrapSnapshot`'s.) (CS-10, tie 2, 2026-12-02, approved by coordinator-E for
 Upamanyu on #50) At the WAL area's roots: the WAL's part with its area `a` named (`bootFs.walPart`'s body) and
 the member directory fresh at `a.R` (`bootFs.dirFreshAt`), below the data directory's root `(DataDir, jd) ∈ a.R`;
-until then `bootFs.walPart cfg ∗ bootFs.dirFresh (DataDir/member)`, the member directory at roots of its own, so
+until then `bootFs.walPart cfg ∗ bootFs.dirFresh (DataDir/member)` (CS-13: deleted), the member directory at roots of its own, so
 that `bootstrap`'s proof could not tie its spine to the WAL's roots (`srvKeepRow`). (CS-12, 2026-12-02) The
 member directory's inode `jm` named, its spine at `own ½` (`bootFs.dirFreshAt`), and the name `member` of the data
 directory durable (`osSpineDur jd [member] jm`: the other half of `TouchDirAll`'s claim on `member`, discarded,
@@ -369,6 +364,21 @@ theorem bootFs.spine_join (jd jm : Fs.Ino) :
     have e := osSpineDur_append (G := hG.goose_globalGS) hG.goose_localGS [go!"member"] [go!"snap"] jd jm J
     simp only [List.cons_append, List.nil_append] at e
     iapply e $$ H1 H2
+
+/-- (CS-13, packet §3 tie 5) **The joined spine at a WAL area's instances**: the spine `bootstrap` joins at the
+program's file-extension instances (`backend.onFs`) is the one `bootFs.walPart` states at the area's
+(`osSpineDur_inst`), from the data directory's root `(d, jd)` of the area's roots. -/
+theorem bootFs.spine_area (a : WalA GF) (d : GoString) (jd : Fs.Ino) :
+    ⌜(d, jd) ∈ a.R⌝ ∗ backend.onFs (GF := GF) (∃ J, osSpineDur jd [go!"member", go!"snap"] J) ⊢
+      (letI := a.ext; letI := a.semOk; letI := a.has;
+        iprop(∃ jd J, ⌜(d, jd) ∈ a.R⌝ ∗ osSpineDur (GF := GF) jd [go!"member", go!"snap"] J)) := by
+  rcases hfs : backend.theFs GF with _ | ⟨Sx, okx, hasx, nex⟩
+  · simp only [backend.onFs_none hfs]; iintro ⟨-, H⟩; iexfalso; iexact H
+  · simp only [backend.onFs_some hfs]
+    iintro ⟨%hjd, %J, H⟩
+    iexists jd, J
+    rw [osSpineDur_inst a.ext Sx a.semOk okx a.has hasx]
+    iframe H; ipureintro; exact hjd
 
 /-- **`TouchDirAll(lg, cfg.DataDir)` on the start** (`bootstrap.go:64`; a law, see the file header):
 an error, or the start again. True of Go: the data directory exists (a root), so `TouchDirAll`

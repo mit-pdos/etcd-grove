@@ -471,8 +471,9 @@ theorem NewServer.wp_proofGAtA_keeps (on cmp : Bool)
             (γrn : RNNames GF) (b : GoInterface) (γk : GName) (τ : SrvTr GF),
             ⌜envAgree E E₀ ∧ E.authOn = on ∧ (on = true → E.authMode = .on γa) ∧
               mvcc.api.mvccLeases E.γ = γl⌝ ∗
-            -- (CS-6) the partial keep row (`srvKeepRowP`), the stop's token in it
-            srvKeepRowP γ id cfg.DataDir' cfg.DedicatedWALDir' γrn ∗
+            -- (CS-6) the partial keep row (`srvKeepRowP`), the stop's token in it; (CS-13) with the WAL directory the
+            -- data directory's and the missing facts at the WAL's instances (`srvKeepGeo`: `srvKeepRowP_rowG`)
+            srvKeepRowP γ id cfg.DataDir' (srvWalDirOf cfg.DataDir') γrn ∗ srvKeepGeo cfg.DataDir' γrn ∗
             srvServeStock srv E ∗
             srvWatchBuilt srv E ∗
             srvBuiltGK on srv γA ci TM E ρ ρ.rd (srvErM on ρ E₀ (W64 0) (W64 0) (bootKVOf on) id (srvTrKey γn γk) (srvTrStopK γk))
@@ -572,7 +573,7 @@ theorem NewServer.wp_proofGAtA_keeps (on cmp : Bool)
   -- are not used yet: R2b-1's stage 4)
   -- (P5, 2026-11-25: until then the WAL's durability allocated here, `wal.bootOk_start`) the opened
   -- WAL's fresh records, for the crash-aware durability `bootstrappedRaft.newRaftNode` allocates
-  icases wal.bootOk_startK _ _ _ _ $$ Hwal with ⟨%hw, %Hhw, Hwrec, -, Hwalo, Hwmeta, Hwpurge, %HwDir, Hwct, %Hwgeo⟩
+  icases wal.bootOk_startK _ _ _ _ $$ Hwal with ⟨%hw, %Hhw, Hwrec, -, Hwalo, Hwmeta, Hwpurge, %HwDir, Hwct, %Hwgeo, Hwsp⟩
   -- (CS-6, 2026-12-02) the WAL area's keep (`srvWalKeep`): the open share's area facts with the crash token
   ihave Hwk := storage_walOpen_keep (GF := GF) hw 1 $$ [Hwalo Hwct]
   · iframe Hwalo Hwct
@@ -1388,7 +1389,7 @@ theorem NewServer.wp_proofGAtA_keeps (on cmp : Bool)
   -- (CS-6, 2026-12-02) the partial keep row (`srvKeepRowP`): the snapshot directory's crash token, raft's
   -- durability with its crash tokens and the stop's, the WAL area's
   have hidK : γrn.id = id := by first | rw [Hrn5, Hrid] | rw [Hrn5, Hrid, Hid]
-  ihave Hkeep : srvKeepRowP γ id cfg.DataDir' cfg.DedicatedWALDir' γrn $$ [Hsdk Hwk Hwtk Hnct Hwstop]
+  ihave Hkeep : srvKeepRowP γ id cfg.DataDir' (srvWalDirOf cfg.DataDir') γrn $$ [Hsdk Hwk Hwtk Hnct Hwstop]
   · unfold srvKeepRowP srvSnapKeep srvDurKeep
     isplitl [Hsdk]
     · iexists γd, γt
@@ -1400,10 +1401,19 @@ theorem NewServer.wp_proofGAtA_keeps (on cmp : Bool)
     iunfold walMetaIs at Hwmeta
     icases Hwmeta with %Hmd
     isplitr
-    · ipureintro; exact ⟨Hrn1, hidK, rfl, rfl, by rw [Hrnν]; exact HwDir, by rw [Hrnν]; exact Hmd⟩
+    · ipureintro; exact ⟨Hrn1, hidK, rfl, rfl, by rw [Hrnν, HwDir]; exact Hwgeo.2.2.2.2, by rw [Hrnν]; exact Hmd⟩
     rw [← Hrn1, ← hidK]
     iframe Hdur Hwtk Hnct Hwstop
     rw [Hrnν]; iexact Hwk
+  -- (CS-13, packet §3 tie 5) the WAL directory the data directory's, and the WAL's root geometry with the spine
+  -- `bootstrap` joined (`wal.bootOk_startK`'s)
+  ihave Hkgeo : srvKeepGeo cfg.DataDir' γrn $$ [Hwsp]
+  · rw [srvKeepGeo_eq cfg.DataDir' γrn hw Hrnν]
+    icases Hwsp with ⟨%jd, %J, %Hjd, Hsp⟩
+    iexists jd, J
+    iframe Hsp
+    ipureintro
+    exact ⟨Hjd, Hwgeo.2.2.1, fun h => Hwgeo.2.1 h.symm, Hwgeo.2.2.2.1⟩
   ihave #Hnro := srv_netRaftOk h90 h91 h92 h93 γn γd s id $$ [$Hpkg $Hprocok]
   generalize htr : «$r0_ptr» = t
   -- (rafthttp stage 6d) the member's URLs, read-only; it is a member of the directory (raft's peer)
@@ -2330,6 +2340,8 @@ theorem NewServer.wp_proofGAtA_keeps (on cmp : Bool)
   · icases HM with %HM; ipureintro; exact ⟨hγs, HM.1, HM.2.1, Hγl⟩
   isplitl [Hkeep]
   · iexact Hkeep
+  isplitl [Hkgeo]
+  · iexact Hkgeo
   isplitl [HsvStk]
   · iexact HsvStk
   iframe Hgap Hserve HSV HMon Hrc Hnm HtokP HServe
@@ -3134,7 +3146,7 @@ theorem NewServer.wp_proofGAtA (on cmp : Bool)
   iintro !> %srv %err ⟨HR, Hpost⟩
   iapply HΦ
   iframe HR
-  icases Hpost with (Hl | ⟨%He, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %Hq, Hkeep, Hstk, Hwb, Hbuilt, Hrest⟩)
+  icases Hpost with (Hl | ⟨%He, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %Hq, Hkeep, -, Hstk, Hwb, Hbuilt, Hrest⟩)
   · ileft; iexact Hl
   iright
   isplitr
@@ -3143,7 +3155,7 @@ theorem NewServer.wp_proofGAtA (on cmp : Bool)
   iexists γA, ci, TM, E, γrn, b, γk, τ
   isplitr
   · ipureintro; exact Hq
-  ihave Hst := srvKeepRowP_stop (GF := GF) γ id cfg.DataDir' cfg.DedicatedWALDir' γrn $$ Hkeep
+  ihave Hst := srvKeepRowP_stop (GF := GF) γ id cfg.DataDir' _ γrn $$ Hkeep
   ihave Hbuilt := srvBuiltGK_unkeep (GF := GF) _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ $$ [Hst Hbuilt]
   · iframe Hst Hbuilt
   iframe Hstk Hwb Hbuilt Hrest

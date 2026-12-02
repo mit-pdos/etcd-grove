@@ -182,17 +182,20 @@ theorem bootstrap.wp_proof
   wp_auto
   iunfold bootFs.memberDir at Hmd
   icases Hmd with ⟨%Hwd0, %a, Ha, %hg, %jd, %jm, %hjd, Hdf, Hsm⟩
-  ihave Hwp : bootFs.walPart cfg $$ [Ha]
-  · iunfold bootFs.walPart
-    isplitr
-    · ipureintro; exact Hwd0
-    iexists a
-    iframe Ha
-    ipureintro; exact ⟨⟨jd, hjd, hg.1⟩, hg.2⟩
   -- `bootstrapSnapshot(cfg)`
   wp_apply (hSnap cfg a.R jm Hfits) $$ [Hdf] as %ss ⟨#Hss, Hssp, Hsfree, Hff, Hsdo⟩
   · iframe Hdf; iframe #
   ihave Hspine := bootFs.spine_join jd jm $$ [$Hsm $Hssp]
+  -- (CS-13, tie 5) the joined spine goes into the WAL's part, at the area's instances
+  ihave Hsp := bootFs.spine_area a cfg.DataDir' jd $$ [$Hspine]
+  · ipureintro; exact hjd
+  ihave Hwp : bootFs.walPart cfg $$ [Ha Hsp]
+  · iunfold bootFs.walPart
+    isplitr
+    · ipureintro; exact Hwd0
+    iexists a
+    iframe Ha Hsp
+    ipureintro; exact ⟨⟨jd, hjd, hg.1⟩, hg.2⟩
   -- `rafthttp.NewRoundTripper(cfg.PeerTLSInfo, cfg.PeerDialTimeout())`
   wp_apply (hPDT cfg_ptr cfg.ElectionTicks' cfg.TickMs') as %dt -
   · iframe #

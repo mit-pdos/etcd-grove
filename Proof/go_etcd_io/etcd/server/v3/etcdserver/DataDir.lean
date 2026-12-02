@@ -12,6 +12,7 @@ entailments only: no spec, axiom or proof of a spec. Used by the drafts `NewServ
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvKeep
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvSpine
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ServerOnK
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BuiltRestart
 
@@ -77,6 +78,23 @@ def srvKeepRowP (γ : SrvRaft) (id : w64) (dd wd : GoString) (γrn : RNNames GF)
     ∃ (νk : WalNamesK GF) (h : WalH GF) (cid : w64),
       ⌜γrn.node = γ ∧ γrn.id = id ∧ νk = γrn.walK ∧ h = γrn.wal.h ∧ h.dir = wd ∧ h.md = walMetaEnc id cid⌝ ∗
       srvDurKeep γ id νk h ∗ srvWalKeep h)
+
+/-- (CS-13, 2026-12-02) **The keep row's missing facts at the WAL's own instances**: the root geometry of the run's
+WAL `γrn.wal.h` (`srvKeepRow`'s) and the durable spine `member/snap` from the data directory's root, stated at the
+WAL's file-extension instances, so that a first start without the program's instances (`wp_proofGAtA_keeps`) can
+hand them on; `srvKeepRowP_rowG` gives `srvKeepRow` at the program's. -/
+def srvKeepGeo (dd : GoString) (γrn : RNNames GF) : IProp GF :=
+  iprop(∃ (jd J : Fs.Ino), ⌜(dd, jd) ∈ γrn.wal.h.R ∧ (γrn.wal.h.r, γrn.wal.h.jr) ∈ γrn.wal.h.R ∧
+      γrn.wal.h.r ≠ dd ∧ IsUnder γrn.wal.h.r γrn.wal.h.dir⌝ ∗
+    (letI := γrn.wal.h.ext; letI := γrn.wal.h.semOk; letI := γrn.wal.h.has;
+      osSpineDur jd [go!"member", go!"snap"] J))
+
+/-- (CS-13) `srvKeepGeo` at a WAL handle equal to the run's. -/
+theorem srvKeepGeo_eq (dd : GoString) (γrn : RNNames GF) (h : WalH GF) (e : γrn.wal.h = h) :
+    srvKeepGeo dd γrn = iprop(∃ (jd J : Fs.Ino), ⌜(dd, jd) ∈ h.R ∧ (h.r, h.jr) ∈ h.R ∧ h.r ≠ dd ∧
+      IsUnder h.r h.dir⌝ ∗
+    (letI := h.ext; letI := h.semOk; letI := h.has; osSpineDur jd [go!"member", go!"snap"] J)) := by
+  subst e; rfl
 
 /-- (CS-6) The partial keep row holds the run's stop token (the rest dropped: affine). -/
 theorem srvKeepRowP_stop (γ : SrvRaft) (id : w64) (dd wd : GoString) (γrn : RNNames GF) :
@@ -155,6 +173,20 @@ theorem srvKeepRowP_row (γ : SrvRaft) (id : w64) (dd : GoString) (γrn : RNName
   iexists νk, γrn.wal.h, cid, jd, J
   iframe Hdk Hwk Hsp
   ipureintro; exact ⟨Hn, Hi, Hk, rfl, Hd, Hm, Hg⟩
+
+/-- (CS-13) **The partial keep row with the facts at the WAL's instances is the keep row** (`srvKeepRowP_row`, the
+spine moved to the program's instances by `osSpineDur_inst`). -/
+theorem srvKeepRowP_rowG (γ : SrvRaft) (id : w64) (dd : GoString) (γrn : RNNames GF) :
+    srvKeepRowP γ id dd (srvWalDirOf dd) γrn ∗ srvKeepGeo dd γrn ⊢ srvKeepRow γ id dd γrn := by
+  unfold srvKeepGeo
+  iintro ⟨Hk, %jd, %J, %Hg, Hsp⟩
+  have e := osSpineDur_inst (GF := GF) γrn.wal.h.ext ‹_› γrn.wal.h.semOk ‹_› γrn.wal.h.has ‹_›
+    jd [go!"member", go!"snap"] J
+  iapply srvKeepRowP_row γ id dd γrn jd J
+  iframe Hk
+  isplitr
+  · ipureintro; exact Hg
+  rw [← e]; iexact Hsp
 
 /-- **The scratch check's first half** (the plan's §5 step 1): the keep row holds the run's stop token, which can be
 split back out (the rest dropped: affine), and raft's crash token of the member's vacancy (`specC`'s

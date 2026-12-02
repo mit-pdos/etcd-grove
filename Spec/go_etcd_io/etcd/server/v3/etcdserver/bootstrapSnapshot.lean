@@ -24,7 +24,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **`bootstrapSnapshot(cfg)` at a first start**: on the fresh member directory `DataDir/member`
-(`bootFs.dirFresh`, the member state's, `bootFs.memberDir`) of a data directory that fits
+(`bootFs.dirFreshAt`, the member state's, `bootFs.memberDir`) of a data directory that fits
 (`bootCfgFresh`'s `Fs.DirFits`), the snapshotter of the snapshot directory (`bootOk`'s `Hss`), the
 claims on every index's `.snap.db` name there, free (`Hsfree`), and the backend file's name, free
 (`backend.fileFree (config.backendPathOf DataDir)`, what `bootstrapBackend` opens), and (claim #34,
@@ -42,7 +42,7 @@ and the paths fit (`config.pathFits_snapDir_child`, `config.pathFits_backendPath
 
 (CS-12, 2026-12-02, coordinator-E's standing rule; `notes/etcd-restart-axioms-packet.md` §3) The member
 directory at the roots `R` with its inode `jm` named and half of its spine (`bootFs.dirFreshAt`, the member
-state's), until then `bootFs.dirFresh`; and the name `snap` of the member directory durable
+state's), until then `bootFs.dirFresh` (CS-13: deleted); and the name `snap` of the member directory durable
 (`osSpineDur jm [snap] J`): `TouchDirAll`'s claim on `snap` is halved, one half discarded with its commit
 bound, the other extends the spine `RemoveMatchFile` and the carve take. The tail of the spine `member/snap`
 that `srvKeepRow` needs. -/

@@ -42,7 +42,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **The member directory `d`'s probe name `.touch`, free** (at the program's file-extension instances,
-`backend.onFs`, as `bootFs.dirFresh`): the directory `d` (shorter than `2^60` bytes), a spine to it and its
+`backend.onFs`, as `bootFs.dirFreshAt`): the directory `d` (shorter than `2^60` bytes), a spine to it and its
 call permission at some fractions, and the claim on its name `.touch` whole, naming nothing. What
 `IsDirWriteable(d)` takes (`IsDirWriteable.spec`) and, on success, gives back. (Not covered: a leftover
 probe file, which a crash between `IsDirWriteable`'s `WriteFile` and `Remove` leaves: `IsDirWriteable

@@ -36,6 +36,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRaftMsg
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvApplier
 public import Proof.go_etcd_io.raft.v3.InvPbSnapSet
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvWal
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.OsSpineDur
 public import Proof.go_etcd_io.etcd.server.v3.storage.StorageRep
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter__ReleaseSnapDBs
 
@@ -744,14 +745,18 @@ the WAL's root geometry, from the area `wal.Create` opened it over (`h.toWalA = 
 directory a root of the WAL's roots (`(DataDir, jd) ∈ h.R`) other than the WAL area's root (`DataDir ≠ h.r`), the
 WAL area's root a root of its roots (`(h.r, h.jr) ∈ h.R`, CS-10: (B)'s row), the WAL directory below that root (`IsUnder h.r h.dir`, `walAreaFreshA`'s `InArea`), and the WAL directory the data
 directory's (`DedicatedWALDir = srvWalDirOf DataDir`, until then sealed in `wal.bootRes` only): what the crash-aware
-keep row `srvKeepRow` states of the server's WAL. Old → new: no geometry → these five facts. -/
+keep row `srvKeepRow` states of the server's WAL. Old → new: no geometry → these five facts. (CS-13, packet §3
+tie 5) And the data directory's durable spine `member/snap` from a root `(DataDir, jd)` of the WAL's roots, at the
+WAL's instances (`bootFs.walPart`'s, handed on): the keep row's spine. Old → new: no spine → the spine. -/
 @[no_expose] def wal.bootOk (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id cid : w64)
     (w : Loc) : IProp GF :=
   iprop(∃ h : WalH GF, ⌜h.w = w⌝ ∗
     walOpenedH h cfg.DedicatedWALDir' id cid walFresh [] true ∗ walPurgeRight h ∗
     (letI := h.ext; letI := h.semOk; letI := h.has; WalFs.walCrashTok (W := h.W)) ∗
     ⌜(∃ jd, (cfg.DataDir', jd) ∈ h.R) ∧ cfg.DataDir' ≠ h.r ∧ (h.r, h.jr) ∈ h.R ∧ IsUnder h.r h.dir ∧
-      cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir'⌝)
+      cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir'⌝ ∗
+    (letI := h.ext; letI := h.semOk; letI := h.has;
+      iprop(∃ jd J, ⌜(cfg.DataDir', jd) ∈ h.R⌝ ∗ osSpineDur jd [go!"member", go!"snap"] J)))
 
 /-- **`wal.bootOk`'s intro** (claim #34 stage 4, 2026-11-25): the WAL `wal.Create` opened in the
 configuration's WAL directory (`wal.Create.specSrv`'s post), as `bootstrapNewWAL` hands it on, with ((B'),
@@ -761,7 +766,9 @@ theorem wal.bootOk_intro (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (
     (∃ h : WalH GF, ⌜h.w = w⌝ ∗ walOpenedH h cfg.DedicatedWALDir' id cid walFresh [] true ∗
         walPurgeRight h ∗ (letI := h.ext; letI := h.semOk; letI := h.has; WalFs.walCrashTok (W := h.W)) ∗
         ⌜(∃ jd, (cfg.DataDir', jd) ∈ h.R) ∧ cfg.DataDir' ≠ h.r ∧ (h.r, h.jr) ∈ h.R ∧ IsUnder h.r h.dir ∧
-          cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir'⌝) ⊢
+          cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir'⌝ ∗
+        (letI := h.ext; letI := h.semOk; letI := h.has;
+      iprop(∃ jd J, ⌜(cfg.DataDir', jd) ∈ h.R⌝ ∗ osSpineDur jd [go!"member", go!"snap"] J))) ⊢
       wal.bootOk (GF := GF) cfg id cid w := by
   unfold wal.bootOk; exact .rfl
 
@@ -941,13 +948,16 @@ theorem wal.bootOk_startK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) 
         (letI := h.ext; letI := h.semOk; letI := h.has; WalFs.walCrashTok (W := h.W)) ∗
         -- ((B'), 2026-12-02) the WAL's root geometry (for `srvKeepRow`)
         ⌜(∃ jd, (cfg.DataDir', jd) ∈ h.R) ∧ cfg.DataDir' ≠ h.r ∧ (h.r, h.jr) ∈ h.R ∧ IsUnder h.r h.dir ∧
-          cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir'⌝ := by
+          cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir'⌝ ∗
+        -- (CS-13) the data directory's durable spine (for `srvKeepRow`)
+        (letI := h.ext; letI := h.semOk; letI := h.has;
+      iprop(∃ jd J, ⌜(cfg.DataDir', jd) ∈ h.R⌝ ∗ osSpineDur jd [go!"member", go!"snap"] J)) := by
   unfold wal.bootOk
-  iintro ⟨%h, %Hw, Hwo, Hp, Hc, %Hg⟩
+  iintro ⟨%h, %Hw, Hwo, Hp, Hc, %Hg, Hsp⟩
   icases walOpenedH_elim _ _ _ _ _ _ _ $$ Hwo with ⟨Ho, Hr, -, Hm, %Hd⟩
   icases walHistH_synced0 h _ _ $$ Hr with ⟨Hr, #Hsy⟩
   iexists h
-  iframe Hr Hsy Ho Hm Hp Hc
+  iframe Hr Hsy Ho Hm Hp Hc Hsp
   ipureintro; exact ⟨Hw, Hd, Hg⟩
 
 /-- (P5, 2026-11-25) **What a restart's crash-aware durability takes from `wal.restartOk`**: the open WAL
