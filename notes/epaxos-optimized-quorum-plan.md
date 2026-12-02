@@ -611,3 +611,146 @@ pauses before `PureT`/`PureA` until G1. Step 3 (N > 3 on the TryPreAccept recove
 Calendar, with three helpers on epaxos: M0 about 1 week, M1 1-2, M2 3-5, M3 2-3 after M2, M4 1-2:
 **about 8-13 weeks to all odd N**. gryff, with two helpers starting G0 now: G1 lands about 4-8 weeks
 after M2, G2 3-5 weeks later.
+
+## 8. M0 done: the EPaxos* fork and its Go evidence (2026-12-02)
+
+*Helper h100 of i76, branch `epaxos-star-m0/2026-12-02`. Go only: no Lean, no translation (the goose
+project `epaxos-star` and the part `EpaxosStar/` are M1's first step, below).*
+
+### 8.1 The series (`examples/dsverify/epaxos-star`, on `b816b84553`, the unchanged copy)
+
+Each commit message cites the figure lines it implements (the paper's numbering: Fig. 3 l. 8-42,
+Fig. 5 l. 43-87, Fig. 8 l. 88-94; §7.3's "28-87" was a slip). dsverify-lab's patches were applied and
+then checked hunk by hunk against Figs. 3 and 5; two changes came out of that (E2 below).
+
+| commit | what | justified by |
+|---|---|---|
+| copy | `examples/dsverify/epaxos` byte for byte, same module path, its own `go.mod`/`go.work` as the original | — |
+| E3a | `config.FastQuorum`, `configureQuorums`, `fastFailuresFor`; default e = 1 (the old 2F): no behaviour change | infrastructure for the next test (split from the lab's 0003) |
+| tests | the issue tests, failing at this commit: `TestOptimizedFastQuorumRecovery{Agreement,DivergentState}` at 3 of 5 (the fork with R-FQ undone: 0.0 committed with deps `[-1 ...]` and `[0 -1 -1 0 -1]`), `TestThreeReplicasSlowPathPromise` (bal 4 < vbal 8), `TestThreeReplicasStaleAcceptAfterLoweredPromise` (stores `["c" "c" "d"]`) | `issues/epaxos-optimized-fast-quorum-recovery-diverges`, `issues/epaxos-three-replicas-slow-path-lowers-promise` |
+| E1 | Validate, ValidateOK, Waiting; RecoverOK with InitSeq/InitDeps (lab 0001 unchanged) | infrastructure; `TestStarMessagesRoundTrip` |
+| E2 | Fig. 3's commit path and Fig. 5's recovery (lab 0002 + 0007, the paper's fast rule l. 22) | the four tests above now pass; `fix_vbal`/`fix_vb` (Sutra 2020) still pass |
+| E3 | default e = min(f, floor((n-f+1)/2)): F + floor((F+1)/2) at n = 2F+1 | the issue tests at the default; `TestStarFastPathRecoverableWithOptimizedQuorum`; `TestStarQuorumSizes` |
+| tests | the lab's paper scenarios (0005, 0010) | Fig. 4/Ex. 6, Lemma 11, each wait exit, App. E, Sutra 2020, Validate's store |
+| tests | `TestStarExplore` (below) | the gate |
+| comments | lab's per-figure numbering renumbered to the paper's | — |
+| driver | `MinReplicas = 3`; `EPAXOSNET_REPLICAS` picks N for `TestDeployment` | §7.3's gate at N = 3 (the lowered promise is gone with Phase 1 above 0) |
+
+**E2's changes to the lab's 0002**, from the check against Fig. 5: (1) the coordinator receives its own
+Waiting (l. 68 sends "to all", self-addressed messages are delivered at once), so that its other
+recoveries waiting on the instance see it at l. 74; the lab sent it to the others only (a liveness
+restriction, not unsafe). (2) the quorums are E3a's n - f, n - e (the lab's 0002 had N/2+1 and e = 1,
+the same at the default). Nothing else in 0002 was found to depart from the pseudocode beyond the
+departures listed in §8.3.
+
+**Dropped from the lab's series**: the liveness patches E4 (0008, the coordinator's timeout takes the
+slow path), E5 (0006, committed deps raise `crtInstance`), E6 (0004, the executor's staggered recovery
+grace): `TestDeployment` answers every operation without them (§8.2). The lab's randomized
+simulation (0009) is not taken either: it needs E4's timeout and an execution counter added to
+`exec.go` (instrumentation in the verified code); the explorer below covers what it checked except the
+per-pair execution order (it checks the final stores instead) and porcupine (which `TestDeployment`
+checks). 0011 (`SetThrifty`) is a kit knob, not needed (the driver runs thrifty, as before).
+
+### 8.2 The gate
+
+- **Package tests** (`go test ./epaxos ./replica ./state ./master`): pass, 54 tests in `epaxos` (one
+  skipped: it runs only under `-race`); `go test -race` passes too.
+- **Explorer** (`TestStarExplore`, adapted from h88's and h93's: FIFO links, proposals of puts, gets and
+  scans on 1-2 keys, resubmissions, recoveries anywhere at any time, failure-detector flips, losses;
+  agreement and Visibility after every step; then heal, execute, and compare the stores; e drawn per
+  run among the valid ones). **0 violations, 0 stuck runs**:
+
+  | N | runs | steps | losses | e per run | instances committed and executed (Nops) |
+  |---|---|---|---|---|---|
+  | 3 | 400,000 | 300 | half the runs | 0: 199,938, 1: 200,062 | 2,192,335 (665,709) |
+  | 3 | 100,000 | 600 | every run | 0, 1 | 597,244 (211,172) |
+  | 3 | 100,000 | 300 | none, no flips | 0, 1 | 531,166 (142,923) |
+  | 5 | 100,000 | 300 | half | 0, 1, 2 (~33k each) | 570,144 (196,648) |
+  | 5 | 50,000 | 600, one key | every run | 0, 1, 2 | 297,885 (111,482) |
+  | 7 | 100,000 | 300 | half | 0, 1, 2 (~33k each) | 597,925 (220,341) |
+  | 7 | 50,000 | 600, one key | every run | 0, 1, 2 | 303,408 (117,449) |
+
+  (At N = 7, e = 3 is not valid: 7 < 2·3 + 3 - 1.) Sanity: with the fast quorum one too small the same
+  explorer finds 175 (N = 3) and 292 (N = 5) violations in 2000 runs.
+- **Mutation check** (each in a scratch copy, then the package's tests and 3000 explorer runs at N = 3, 5,
+  7): all 11 caught. Validate skipped (9 scenario tests; explorer 75 at N = 5, 18 at N = 7); l. 56
+  removed (7 tests); Lemma 11's disjunct removed (`TestStarLemma11`); l. 70 removed
+  (`TestStarWaitInvalidatingCommit`; explorer 3, 1); l. 72 removed (2 tests); l. 74 removed
+  (`TestStarWaitingAbort`); l. 76 removed (the two late-RecoverOK tests); one ballot variable
+  (`TestStarTwoBallotVariables`, `TestPrepareReplyCarriesVBallot`; explorer 14, 1, 0); the thrifty
+  fast rule (explorer 207, 50, 7); fast quorum one too small (14 tests; explorer 269, 425, 64); Validate
+  not storing the payload (`TestStarValidateStoresPayload`). The explorer alone misses six of them
+  (the paper's lines that only rare schedules reach); the scenarios cover those.
+- **`TestDeployment`** without E4-E6 (`EPAXOSNET_REPLICAS`, 10 runs each, 3 at a time): N = 3: 10 of 10
+  runs, 136 of 136 operations answered, porcupine Ok; N = 5: 10 of 10, 124 of 124; N = 7: 9 runs passed
+  (126 answered) and one did not end. More N = 7 runs (`TestDeploymentRun`, 1 or 3 at a time): 103 of
+  107 passed (every operation answered, porcupine Ok); the 4 others never ended, each in porcupine's
+  check, not in the system: with the history recorded (a scratch copy of the test with porcupine under a
+  40 s timeout, 45 runs), the 2 that timed out had every operation answered (22 and 18) and are
+  linearizable (checked offline by a memoized search, `/shared/tmp/zeldovich-proving-3/i76/h100/tools/
+  lincheck.py`). Porcupine's search over this model is exponential on some concurrent histories because
+  the model's `Equal` is always false (no caching; `model.go` says why): a harness problem of the old
+  driver too, not of EPaxos*. So E4-E6 are not needed for `TestDeployment` and are dropped. For M3 the
+  driver test may want porcupine's timeout (an Unknown result reported, not waited on).
+
+### 8.3 Concordance: the paper's lines and the Go (`examples/dsverify/epaxos-star/epaxos/epaxos.go`)
+
+| paper | Go | notes |
+|---|---|---|
+| Fig. 3 l. 8-10 submit | `handlePropose`, `startPhase1`, `bcastPreAccept` | D = `updateAttributes` over the conflicts map (an over-approximation of `{id' : cmd[id'] ⋈ c}`) |
+| l. 11-18 PreAccept | `handlePreAccept`; the coordinator's own in `startPhase1` | pre: the message's ballot is the initial one, `bal` initial, status NONE; no reply otherwise |
+| l. 19-25 PreAcceptOK | `handlePreAcceptReply` | pre: `inst.bal` = the initial ballot (l. 20's bal[id] = 0); fast: every vote so far = initDep and n - e - 1 of them (and upstream's `allCommitted` gate for N > 7); slow: a quorum and a differing vote or every PreAccept answered |
+| l. 26-33 Accept | `handleAccept` | also registers the payload for later deps (l. 30's cmd used by l. 16) |
+| l. 34-36 AcceptOK | `handleAcceptReply` | own vote counted: `acceptOKs + 1 >= n - f` |
+| l. 37-42 Commit | `handleCommit`, `committedHere` | pre `b >= bal` (departure 3) |
+| Fig. 5 l. 43-45 recover | `startRecoveryForInstance`, `nextBallot`, `bcastPrepare` | joins its ballot and answers itself |
+| l. 46-49 Recover | `handlePrepare`, `recoverOK` | pre `bal < b`; no reply otherwise |
+| l. 50-51 | `handlePrepareReply`, `recoveryLB` | Q = the first n - f distinct acceptors |
+| l. 52-56, 80 | `recoverFromQuorum` | abal = `vbal` with every initial ballot as 0 |
+| l. 57-60 | `recoverFromQuorum` | R by `isPreAccepted` and (seq, deps) = (initSeq, initDeps); Validate to Q, own ValidateOK at once |
+| l. 61-68 | `handleValidateOK`, `addInvalidating` | I kept with the highest reported status |
+| l. 69-79 wait | `checkWaiting`, `endWait`, `handleWaiting` | event-driven, cases in the order 76, 70, 72, 74; `waitingK` the largest k received |
+| l. 81-87 Validate | `handleValidate`, `validateHere`, `invalidating` | ValidateOK to the coordinator only (only it reads it) |
+| Fig. 8 l. 88-90 | `executeCommands` → `instancesToRecover` | no Ω: each replica's executor recovers after `COMMIT_GRACE_PERIOD` (liveness only) |
+| l. 91-92 | `committedHere` | the initial coordinator resubmits a proposal committed as a Nop |
+| l. 93-94 TryRecover | — | not implemented |
+| Figs. 6-7 (thrifty variant, App. B) | — | not implemented: the leader still *sends* thriftily (PreAccept to n - e - 1 peers, Accept to n - f - 1), which is message loss to the non-thrifty protocol it runs (its fast rule is l. 22's, not Fig. 6's) |
+
+**Departures**, each a restriction of the paper's behaviours or an encoding of its state:
+1. D is SwiftPaxos's (seq, deps) with vector deps (q.i ∈ D iff i <= deps[q], the executor's reading);
+   union is the pointwise max, equality compares seq too; "id' ∉ D" (l. 86) scans each row past
+   deps[q]. Extra dependencies only add edges (Visibility needs one).
+2. abal is `vbal`, with every initial ballot (below N, or -1) read as 0; recovery ballots are >= N.
+3. Commit is taken at `b >= bal[id]` (the paper: `= b`), and a committed instance is final (an Accept
+   or Commit never overwrites it; the paper lets a higher Accept overwrite it with the same value).
+   Safe by Agreement (every Commit carries the decided value); the proof must use that invariant here.
+4. Nop is `state.NOOP()` (deps all -1, seq 0) and is not registered in the conflicts map (the paper:
+   Nop ⋈ every command). The open question of §7.6 risk 2 stands: a replica that learns an instance only
+   as a Nop does not make later commands depend on it.
+5. The fast path takes Q = every vote received so far (the paper lets the coordinator pick any Q).
+6. The recovery quorum Q is exactly the first n - f distinct RecoverOKs; later ones (same ballot) serve
+   l. 76 only.
+7. The wait's cases are tried in a fixed order (the paper's are a nondeterministic choice).
+8. No NACKs: a message whose precondition fails is dropped.
+
+### 8.4 What M1 needs from M0
+
+- **The translation**: a goose project `epaxos-star` in `etc/goose.py` with `local` =
+  `examples/dsverify/epaxos-star` and root `EpaxosStar`, otherwise the `epaxos` project's
+  configuration (the same `lean_roots` with `github.com/imdea-software/swiftpaxos-epaxos=EpaxosStar`,
+  packages, `std_models`, `module_models`); `etc/gen-init.py`'s part inits; `lakefile.toml`'s lean_lib
+  for the part. The lab's goose run translated every new function (no closures, no float constants).
+  The Go module path is the old one, so `EpaxosStar/`'s module names are `Epaxos/`'s under another
+  root, and nothing outside the part may import it.
+- **Tooling with two copies of one Go module**: `etc/exit-check.py` now resolves a module path that
+  two `examples/` directories declare to the one `etc/goose.py` translates (`local`); once
+  `epaxos-star` is a project too, both are, and the check must tell them apart by the part
+  (`TopLevelDefs.lean`'s root): to do in M1. `etc/gates.sh` checks the copy's net/rpc codec
+  (`rpcgen.py --check`), as the original's.
+- **The model's shapes** (M1 can start from them): `Instance` gains `initCmds`, `initSeq`, `initDeps`,
+  `waitingK`; `LeaderBookkeeping` gains `allEqual`, `preparing`/`validating`/`waiting`, `qSize`,
+  `rmax`, `validateOKs`/`nValidateOKs`, `inv{Replica,Instance,Status}`; `Replica` gains `quorumF`,
+  `fastE`, `waitingRecoveries`; the messages Validate, ValidateOK, Waiting (TryPreAccept's RPC slots) and
+  PrepareReply's InitSeq/InitDeps.
+- **The deployment**: `WellFormed` now takes N = 3, 5, 7 (`MinReplicas` 3); `epaxos_robust`'s
+  statement for the new part is M3's to write.
