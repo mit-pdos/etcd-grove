@@ -31,7 +31,7 @@ open Perennial.raxos.pure (Batch)
 open raxos.replica.src
 
 section defs
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
+variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -171,6 +171,28 @@ theorem pbEmptyT_repSat : (pbEmptyT (GF := GF)).RepSat :=
 
 end sat
 
+/-! ## The requests' encodings fit gRPC's bound at some value (`model-param`'s rule 7) -/
+
+theorem pbProposerMessageT_wireLen_ok :
+    ∃ m, (pbProposerMessageT (GF := GF)).wireLen m < grpcMsgMax :=
+  ⟨⟨0, 0, none, 0, []⟩, by simp [pbProposerMessageT, grpcMsgMax]; decide⟩
+
+theorem pbDecideRequestT_wireLen_ok :
+    ∃ m, (pbDecideRequestT (GF := GF)).wireLen m < grpcMsgMax :=
+  ⟨[], by simp [pbDecideRequestT, grpcMsgMax]; decide⟩
+
+theorem pbDecisionsT_wireLen_ok :
+    ∃ m, (pbDecisionsT (GF := GF)).wireLen m < grpcMsgMax :=
+  ⟨[], by simp [pbDecisionsT, grpcMsgMax]; decide⟩
+
+end defs
+
+section regs
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+
 /-! ## The registrations (trust boundary, §9 axioms 3-8) -/
 
 /-- **`ProposerMessage`'s registration as a unary method's request** (§9 axiom 3; the one model of
@@ -198,6 +220,6 @@ axiom pbDecideResponseT_repReg :
 axiom pbEmptyT_repReg :
     grpcRepModelOf GF Empty.ty = some (pbEmptyT (GF := GF))
 
-end defs
+end regs
 
 end Perennial.raxos.msg

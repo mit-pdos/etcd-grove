@@ -1107,7 +1107,21 @@ old route; (2) the switch, one commit:
   `(∀ G : GooseGlobalGS HasLC.hasLC remoteGF, raxos.hyp.grpc.GrpcWorldHyp (Gg := G) qv.grpc) →` and their
   two docstring bullets removed; "Not premises" gains gRPC. Nothing else (imports unchanged).
 - `NonVacuityLinked.lean` deleted (only go-redis's `InitHyp` is left, never instantiated);
-  `etc/iris-premise-baseline.txt` loses the `GrpcHyp` line; collection `dsv-quepaxa.txt` updated.
+  `etc/iris-premise-baseline.txt` loses the `GrpcHyp` line; collection `dsv-quepaxa.txt`'s header updated,
+  **its baseline not** (below).
+- **Found (stopped on): the proved `Dial` rests on a `sorry`.** Full `lake build` green, tier ok, but
+  `etc/tcb-report.py --check` reports, besides what the plan expects (axioms 3-8
+  `pb*T_reqReg`/`pb*T_repReg`, `grpc.ClientConn.exitIdleMode.wp_proof`; in the collection also
+  `ClientConn.Invoke`, `NewClient`, `Server.Serve` and their opaques), two NEW `sorry`s:
+  `google_golang_org.grpc.resolver.Target.Target_typed_pointsto` and `Target_into_val_typed`, the
+  generated instances of an axiomatized type (`sorry -- axiomatized type`). `#print axioms` (VM,
+  2026-12-02): `grpc.DialContext.wp_proof` depends on `sorryAx`, `grpc.Dial.wp_proof` itself (over its
+  callees' specs) and the other callees do not. So step 2's `Dial` proof (over `DialContext`, landed on
+  `quepaxa-port`) reaches them; no root linked it before the switch. Not accepted into a baseline (the
+  rule: no `sorry`). To fix before landing: find what in `DialContext.wp_proof` needs `resolver.Target`'s
+  instances (`ClientConn`'s struct, whose `parsedTarget` field has that type, is the likely path) and
+  either avoid it or give `resolver.Target` a translation (`Code/google_golang_org/grpc.toml`), then
+  `--check --update` the global baseline and the collection with the expected axioms only.
 
 **Item 7 done (helper h82, 2026-12-02; three building commits, full `lake build Dsverify` green).**
 `proto.Marshal`/`proto.Unmarshal` of `ClientBatch` are the main tree's `proto.MarshalPb.spec`/
