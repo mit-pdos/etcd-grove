@@ -173,7 +173,9 @@ def memberGenN : Namespace := nroot.@"memberGenSlot"
 /-- **The generation slot** (P4-16; decided by etcd-grove-03, `notes/etcd-crash-t7.md` § "P4-15"): allocated at
 the start of generation `L`'s run with its `memberGen`; the boot opens it at the step that runs `hboot` and
 allocates the keep slot `srvKeepInv`, and closes it at the booted arm with a later credit and the keep slot's crash
-token; the crash handler opens it with its own token `token γh` and leaves that token in it (the third arm). -/
+token; the crash handler opens it with its own token `token γh` and `crashed` of `L` and leaves both in it (the third
+arm, the crashed side as `srvKeepInv`'s, P4-19: decided by etcd-grove-03), which a code step of `L` refutes with
+`notCrashed`. -/
 def memberGenSlot (C : etcd_dist.MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64)
     (KeepB KeepBc : GooseLocalGS GF → SrvKN GF → IProp GF) (γh : GName) (L : GooseLocalGS GF) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
@@ -181,7 +183,7 @@ def memberGenSlot (C : etcd_dist.MemberCl) (cfg : go_etcd_io.etcd.server.v3.conf
     (£ 1 ∗ ∃ (γd : GName) (Sr : RaftState) (kr : SrvKeepKey GF) (γph γt : GName),
       srvKeepInv (lctx := lctx) C.γ id cfg.DataDir' γd Sr (memberKbOf id KeepB L) (memberKbcOf id KeepBc L) kr
         γph γt L ∗ token (GF := GF) γt) ∨
-    token (GF := GF) γh)
+    (crashed (hC := L.goose_crashGS) ∗ token (GF := GF) γh))
 
 /-- **The crash handler's step on the generation slot** (P4-16): with the handler's later credit, the slot's
 token `token γh`, the cluster's facts and `crashed` of `L`, the generation's keep `memberKeepS`, and the credit
@@ -200,7 +202,7 @@ theorem memberKeepS_of_genSlot (C : etcd_dist.MemberCl) (cfg : go_etcd_io.etcd.s
   icases Hs with (Hg | ⟨Hl1, Hb⟩ | Htk2)
   · -- unbooted: the bare first keep
     imod Hclose $$ [Htk] with -
-    · inext; iright; iright; iexact Htk
+    · inext; iright; iright; iframe Hcr Htk
     imodintro
     iframe Hlc
     iunfold memberKeepS
@@ -214,10 +216,11 @@ theorem memberKeepS_of_genSlot (C : etcd_dist.MemberCl) (cfg : go_etcd_io.etcd.s
     imod lc_fupd_elim_later (E := ⊤ \ ↑memberGenN) $$ Hl1 Hb with Hb
     icases Hb with ⟨%γd, %Sr, %kr, %γph, %γt, #Hk, Ht⟩
     imod Hclose $$ [Htk] with -
-    · inext; iright; iright; iexact Htk
+    · inext; iright; iright; iframe Hcr Htk
     iapply memberKeepS_of_srvKeepInv C cfg id γd Sr KeepB KeepBc kr γph γt L
     iframe Hcf Hlc Hk Hcr Ht
   · -- the handler's own token: impossible
+    icases Htk2 with ⟨-, Htk2⟩
     imod Htk2 with Htk2
     iexfalso
     iapply token_exclusive (GF := GF) γh $$ Htk Htk2

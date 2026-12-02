@@ -1066,3 +1066,31 @@ the three open items (WAL area tie, the image's split, the stop token in the slo
   + `srvCrashImage_splitK`; `hNS L ds false false` at `memberKbOf`/`memberKbcOf`; close at the booted arm with `£ 1 ∗
   token γt`; the post via `isServerBuiltC_of_gapK`. Then item (3) `clusterStartDCC`.
 - Sorries 3 (P4, A, `clusterStartDCC`); no axiom/opaque. Checked: full build 20261202-221939-965409 (exit 0); `etc/tcb-report.py --check` matches (370/0/89); `etc/tier-check.py --check` ok.
+
+## P4-19 (2026-12-02, agent P4-19 of etcd-grove-03): slot's crashed side done; STOPPED (a design step false in Lean)
+
+**START HERE.**
+- **Done (decided by etcd-grove-03):** `memberGenSlot`'s third arm is `crashed L ∗ token γh` (`MemberKeepSlot.lean`),
+  as `srvKeepInv`'s crashed side; `memberKeepS_of_genSlot` closes the slot there with the handler's `crashed`
+  (`Hcr`); P4's allocation (`MemberCrashBoot.lean`) at the same text. A run step at `L` refutes the arm with
+  `notCrashed` (`wp_ncfupd`/`wp_notCrashed_acc`, as `srvKeepInv_acc`). Full build 20261202-223404-1070253 (exit 0).
+- **Stopped: P4-15 (b)'s step "open the generation slot, run `hboot`, allocate the keep slot, close" is false in
+  Lean: masks.** `hboot : memberGen_boot.law` is an update at `⊤` (`MemberBoot.lean:76`, `={⊤}=∗`), and the
+  slot is an `inv memberGenN`: with it open the mask is `⊤ \ ↑memberGenN`, where an update at `⊤` cannot run.
+  Closing the slot between taking `memberGen` and allocating the keep slot is no way out: a crash in between finds
+  neither `memberGen` nor the keep slot. (Its building blocks are at `⊤` too: `memberBoot_of_slice`,
+  `AllocN.lean:378`; `memberRestartFacts_alloc`, `Restart.lean:228`.)
+- **Second gap (P4-18's open point, confirmed):** the run holds nothing exclusive against the booted arm, so its
+  opening cannot exclude it. Fix (an internal form, prepared): the booted arm also holds a run token `token γb`
+  allocated with `γh` and given to the run; `memberKeepS_of_genSlot` drops it.
+  `/shared/tmp/p4/p419-gamma-b.patch` (diff against `38161bec8f`, both changes; checked with `lean-check`, not built).
+- **Proposed fix (needs etcd-grove-03: changes the hypothesis `hboot`'s text):** `memberGen_boot.law`'s update at
+  a mask `E` with `↑memberGenN ⊆ ⊤ \ E` (simplest: `={⊤ \ ↑memberGenN}=∗`, `memberGenN` moved into
+  `MemberBoot.lean`); P3 then proves it at that mask (its blocks only allocate, to be checked: generalize
+  `memberBoot_of_slice`/`memberRestartFacts_alloc` to any `E`). Credits: the run needs `£ 4` at the opening
+  (`£ 1` strips `▷ memberGen`, `£ 2` for `srvKeepFirst_alloc`/`srvKeepRestart_alloc`, `£ 1` into the booted arm):
+  four `wp_pure_lc` steps after `server.wp_initialize'` (where `Hpkg` gives `bootMarshal` via `bootMarshal_of_spec`).
+  Then `Rg` (a `let` in P4's proof) carries the law's per-arm rows (`kr`, `γph` half, `srvKeepInv`, `memberBoot`/
+  `memberRestartBoot` rest) to `nsStepC` instead of the generation slot.
+- P4's one `sorry` unchanged (`HNS : nsStepC true γl … c.γ d (memberIdD d i) .none (c.view false)`); sorries 3 (P4,
+  A, `clusterStartDCC`); no axiom/opaque; TCB 370/0/89.

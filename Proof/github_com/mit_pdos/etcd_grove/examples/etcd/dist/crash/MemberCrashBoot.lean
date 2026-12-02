@@ -167,7 +167,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
         (memberCrash.memberKbOf (memberIdD d i) KeepB ⟨fl, lctx, nh, gs, th, cr⟩)
         (memberCrash.memberKbcOf (memberIdD d i) KeepBc ⟨fl, lctx, nh, gs, th, cr⟩) kr γph γt
         ⟨fl, lctx, nh, gs, th, cr⟩ ∗ token (GF := etcdDistGF) γt) ∨
-    token (GF := etcdDistGF) γh)) $$ [Hg] with #Hslot
+    (crashed (hC := cr) ∗ token (GF := etcdDistGF) γh))) $$ [Hg] with #Hslot
   · inext; ileft; iunfold memberGen; iframe Hcf Hg
   imodintro
   isplitl [Htok Hgs]
