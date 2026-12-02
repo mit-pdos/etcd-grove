@@ -54,7 +54,8 @@ variable [os.Assumptions]
 variable [syscall.Assumptions]
 
 /-- **The checking client's program returns** (see the file header). -/
-theorem kvcheck_wp_program (γ : KdNames) (cl : ClusterConfig) (addrs : GoString)
+theorem kvcheck_wp_program (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
+    (γ : KdNames) (cl : ClusterConfig) (addrs : GoString)
     (hrb : receiptBound GF ≤ 2 ^ 63) :
     ⊢ (⌜validAddrs (splitAddrs addrs) (uint.nat cl.voters) = true⌝ -∗
         rkvInv γ ∗ rkvVal γ raft_kvreconf.kvEmpty ∗
@@ -65,7 +66,7 @@ theorem kvcheck_wp_program (γ : KdNames) (cl : ClusterConfig) (addrs : GoString
       WP (kvcheckProgram cl addrs) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} := by
   iintro Hres Hgs
   unfold kvcheckProgram
-  wp_apply (github_com.mit_pdos.etcd_grove.examples.raft.kvraft.kvcheck.wp_initialize' _
+  wp_apply (github_com.mit_pdos.etcd_grove.examples.raft.kvraft.kvcheck.wp_initialize' hfips _
       github_com.mit_pdos.etcd_grove.examples.raft.kvraft.kvcheck.getIsPkgInit_wf) $$ [Hgs]
     as ⟨-, #Hpkg⟩
   · -- no package is initialized

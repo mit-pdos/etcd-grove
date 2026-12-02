@@ -55,6 +55,7 @@ if `RunNode`'s check passes (`runNodeOk`; otherwise it returns at once), the rep
 protocols and the start resource at every address map holding exactly the addresses, given the
 globals the package's imports' facts give (`TopPkg.lean`), which `RunNode` reads too. -/
 theorem kvReplica_wp
+    (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
     (γ : KdNames) (vs : List w64) (cl : ClusterConfig) (addrs dir : GoString) (id : w64) :
     ⊢ ownGoState (GF := GF) ∅ -∗
       (⌜runNodeOk (splitAddrs addrs) (uint.nat id) dir (uint.nat cl.voters)
@@ -67,7 +68,7 @@ theorem kvReplica_wp
       WP (kvraftReplicaProgram cl addrs dir id) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} := by
   iintro Hgs Hres
   unfold kvraftReplicaProgram
-  wp_apply (github_com.mit_pdos.etcd_grove.examples.raft.kvraft.wp_initialize' _
+  wp_apply (github_com.mit_pdos.etcd_grove.examples.raft.kvraft.wp_initialize' hfips _
       github_com.mit_pdos.etcd_grove.examples.raft.kvraft.getIsPkgInit_wf) $$ [Hgs] as ⟨-, #Hpkg⟩
   · rw [ownInitializing_unseal]
     unfold ownInitializingDef
