@@ -62,6 +62,24 @@ theorem readVarint_drop {bs r : List w8} {v : Nat} (h : readVarint bs = some (v,
   obtain ⟨pre, rfl, -⟩ := readVarintK_suffix 0 bs v r h
   simp
 
+theorem drop_of_append {bs v r : List w8} (h : bs = v ++ r) : r = bs.drop (bs.length - r.length) := by
+  subst h; simp
+
+/-- What `readTag` leaves is the input after the tag's bytes. -/
+theorem readTag_drop {lim : Nat} {bs r : List w8} {n w : Nat} (h : readTag lim bs = some (n, w, r)) :
+    r = bs.drop (bs.length - r.length) := by
+  unfold readTag at h
+  cases hv : readVarint bs with
+  | none => simp [hv] at h
+  | some p =>
+    obtain ⟨t, r'⟩ := p
+    simp only [hv] at h
+    split at h
+    · simp at h
+    · simp only [Option.some.injEq, Prod.mk.injEq] at h
+      obtain ⟨-, -, rfl⟩ := h
+      exact readVarint_drop hv
+
 theorem readTag_suffix {lim : Nat} {bs r : List w8} {n w : Nat}
     (h : readTag lim bs = some (n, w, r)) : r.length < bs.length := by
   unfold readTag at h
@@ -590,6 +608,11 @@ theorem skipScalar_inv {wt g num : Nat} {bs r : List w8} (h : skipScalar wt bs =
       obtain ⟨hk, -, hr⟩ := readFixed_some (x := p.1) (r := p.2) (by rw [hv])
       exact ⟨bs.take 4, by rw [hr, List.take_append_drop], .i32 _ _ _ (by simp; omega)⟩
   · simp at h
+
+theorem skipScalar_drop {wt : Nat} {bs r : List w8} (h : skipScalar wt bs = some r) :
+    r = bs.drop (bs.length - r.length) := by
+  obtain ⟨v, hv, -⟩ := skipScalar_inv (g := 0) (num := 0) h
+  exact drop_of_append hv
 
 /-- **What `skip` reads is a well-formed value** (`WVal`; the converse of `skip_wval`). -/
 theorem skip_inv : ∀ (fuel g num wt : Nat) (bs r : List w8), skip fuel g num wt bs = some r →
