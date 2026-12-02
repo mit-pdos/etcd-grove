@@ -88,7 +88,7 @@ theorem _root_.List.length_range_filter_ne {n c : Nat} (hc : c < n) :
     ((List.range n).filter (· ≠ c)).length = n - 1 := by
   rw [show n - 1 = (List.range n).length - 1 by simp,
     ← List.length_erase_of_mem (List.mem_range.2 hc), List.Nodup.erase_eq_filter List.nodup_range]
-  congr 1; apply List.filter_congr; intro x _; by_cases h : x = c <;> simp [h, bne_iff_ne]
+  congr 1
 
 theorem mod_lt_two {a n : Nat} (h : a < 2 * n) : a % n = if a < n then a else a - n := by
   split

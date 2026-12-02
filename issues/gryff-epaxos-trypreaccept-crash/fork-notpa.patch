@@ -1,0 +1,11 @@
+--- a/examples/dsverify/gryff/src/gryff/epaxosrmwhandler.go
++++ b/examples/dsverify/gryff/src/gryff/epaxosrmwhandler.go
+@@ -2108,7 +2108,7 @@
+       inst.vbal = inst.ballot // fix (G16): the recovering replica accepts the value at its ballot
+       inst.lb.preparing = false
+       e.bcastAccept(preply.Replica, preply.Instance, inst.ballot, inst.Cmds, inst.Seq, inst.Deps, inst.Base)
+-    } else if !ir.leaderResponded && ir.preAcceptCount >= (e.R.N/2+1)/2 {
++    } else if false && !ir.leaderResponded && ir.preAcceptCount >= (e.R.N/2+1)/2 { // NOTPA
+       //send TryPreAccepts
+       //but first try to pre-accept on the local replica
+       inst.lb.preAcceptOKs = 0

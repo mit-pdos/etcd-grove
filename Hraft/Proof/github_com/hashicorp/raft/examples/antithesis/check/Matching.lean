@@ -189,7 +189,7 @@ theorem Matching.wp_proof (wp_Min : Min.spec (GF := GF) (hG := hG)) :
                 wp_for_post
                 try wp_auto
                 rw [matching_false (i := sint.nat kk - 1) (by rw [hL]; exact hiL) hP]
-                iapply HΦ; iempintro
+                iapply HΦ; itrivial
             · -- k = 1
               have hk2 : ¬ 1 < sint.Z kk := by simpa [sint_one] using Hif
               have hz : sint.nat kk - 1 = 0 := by omega
@@ -215,7 +215,7 @@ theorem Matching.wp_proof (wp_Min : Min.spec (GF := GF) (hG := hG)) :
             wp_for_post
             try wp_auto
             rw [matching_false (i := sint.nat kk - 1) (by rw [hL]; exact hiL) hP]
-            iapply HΦ; iempintro
+            iapply HΦ; itrivial
         · have hP : matchP a b (sint.nat kk - 1) = false := by
             have hne : x ≠ y := fun h => Hif (hiff.1 h).2.1
             unfold matchP; rw [hx!, hy!]; simp [hT, hne]
@@ -223,7 +223,7 @@ theorem Matching.wp_proof (wp_Min : Min.spec (GF := GF) (hG := hG)) :
           wp_for_post
           try wp_auto
           rw [matching_false (i := sint.nat kk - 1) (by rw [hL]; exact hiL) hP]
-          iapply HΦ; iempintro
+          iapply HΦ; itrivial
       · have hP : matchP a b (sint.nat kk - 1) = false := by
           have hne : x ≠ y := fun h => Hif (hiff.1 h).1
           unfold matchP; rw [hx!, hy!]; simp [hT, hne]
@@ -231,7 +231,7 @@ theorem Matching.wp_proof (wp_Min : Min.spec (GF := GF) (hG := hG)) :
         wp_for_post
         try wp_auto
         rw [matching_false (i := sint.nat kk - 1) (by rw [hL]; exact hiL) hP]
-        iapply HΦ; iempintro
+        iapply HΦ; itrivial
     · -- different terms: nothing to check
       have hP : matchP a b (sint.nat kk - 1) = true := by
         unfold matchP; rw [hx!, hy!]; have : x.term ≠ y.term := by rw [← hx.1, ← hy.1]; intro h; apply Hif; word
@@ -259,7 +259,7 @@ theorem Matching.wp_proof (wp_Min : Min.spec (GF := GF) (hG := hG)) :
     simp only [Bool.false_eq_true, ite_false]
     try wp_auto
     rw [show matching a b = true by rw [matching_eq, hL]; exact hall]
-    iapply HΦ; iempintro
+    iapply HΦ; itrivial
 
 end proof
 

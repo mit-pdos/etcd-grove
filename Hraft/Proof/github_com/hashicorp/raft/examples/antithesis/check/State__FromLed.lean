@@ -79,7 +79,7 @@ theorem State.FromLed.wp_proof
   wpx
   cases h1 : leadersHas s.leaders { server := n, term := t }
   · rw [h1] at Hb; simp only [Bool.not_false, if_true] at Hb; cases Hb
-    wpx; iapply HΦ; iempintro
+    wpx; iapply HΦ; itrivial
   rw [h1] at Hb; simp only [Bool.not_true, Bool.false_eq_true, if_false] at Hb
   wpx
   wp_method_call
@@ -90,7 +90,7 @@ theorem State.FromLed.wp_proof
   wpx
   cases h2 : s.ledLog.has t
   · rw [h2] at Hb; simp only [Bool.not_false, if_true] at Hb; cases Hb
-    wpx; iapply HΦ; iempintro
+    wpx; iapply HΦ; itrivial
   rw [h2] at Hb; simp only [Bool.not_true, Bool.false_eq_true, if_false] at Hb
   obtain ⟨pe, hpe, Hb⟩ := bind_ok (m := ev.peer_) Hb
   wpx
@@ -100,7 +100,7 @@ theorem State.FromLed.wp_proof
   by_cases hpn : pe = n
   · rw [decide_eq_true hpn]
     rw [if_pos (by simp [hpn])] at Hb; cases Hb
-    wpx; iapply HΦ; iempintro
+    wpx; iapply HΦ; itrivial
   rw [decide_eq_false hpn]
   rw [if_neg (by simp [hpn])] at Hb
   obtain ⟨l, hl, Hb⟩ := bind_ok (m := s.ledLog.get t) Hb
@@ -165,7 +165,7 @@ theorem State.FromLed.wp_proof
       wpx
       cases h3 : entriesEqual r.entries sb
       · rw [h3] at Hb; simp only [Bool.not_false, if_true] at Hb; cases Hb
-        wpx; iapply HΦ; iempintro
+        wpx; iapply HΦ; itrivial
       rw [h3] at Hb; simp only [Bool.not_true, Bool.false_eq_true, if_false] at Hb
       obtain ⟨c, hc, Hb⟩ := bind_ok (m := r.commit_) Hb
       obtain ⟨sc, hsc, Hb⟩ := bind_ok (m := s.sendCommits l c t) Hb
@@ -178,7 +178,7 @@ theorem State.FromLed.wp_proof
       wpx
       cases sc
       · simp only [Bool.false_eq_true, if_false] at Hb; cases Hb
-        wpx; iapply HΦ; iempintro
+        wpx; iapply HΦ; itrivial
       simp only [if_true] at Hb
       obtain ⟨k, hk, Hb⟩ := bind_ok (m := s.idx n) Hb
       obtain ⟨lc, hlc, Hb⟩ := bind_ok (m := s.ledCommit k c) Hb
@@ -195,7 +195,7 @@ theorem State.FromLed.wp_proof
       wpx
       cases lc
       · simp only [Bool.not_false, if_true] at Hb; cases Hb
-        wpx; iapply HΦ; iempintro
+        wpx; iapply HΦ; itrivial
       simp only [Bool.not_true, Bool.false_eq_true, if_false] at Hb
       obtain ⟨en, hen, Hb⟩ := bind_ok (m := atE _ c) Hb
       icases logsRO_at _ _ wk (by rw [HWf.len_log]; exact ⟨Hk0, Hk1⟩) $$ HLog with ⟨%lv, #Hlv, #Hlk⟩
@@ -235,22 +235,22 @@ theorem State.FromLed.wp_proof
           wpx
           cases hq : entriesEqual s1 s2
           · rw [hq] at Hb; simp only [Bool.not_false, if_true] at Hb; cases Hb
-            wpx; iapply HΦ; iempintro
+            wpx; iapply HΦ; itrivial
           · rw [hq] at Hb; simp only [Bool.not_true, Bool.false_eq_true, if_false] at Hb; cases Hb
-            wpx; iapply HΦ; iempintro
+            wpx; iapply HΦ; itrivial
         · rw [show decide (sint.Z wc ≤ sint.Z ll.len) = false from by rw [Hwc, Hlen]; simpa using hc5]
           rw [h52 (by simpa using hc5)] at Hb
           simp only [Bool.not_false, if_true] at Hb; cases Hb
-          wpx; iapply HΦ; iempintro
+          wpx; iapply HΦ; itrivial
       · rw [decide_eq_false (show ¬ sint.Z ge.Term' ≤ sint.Z wt by rw [Hge.1, Hwt]; exact hc4)]
         rw [if_pos (by simp [hc4])] at Hb; cases Hb
-        wpx; iapply HΦ; iempintro
+        wpx; iapply HΦ; itrivial
     · rw [decide_eq_false (show wpt ≠ wta by rw [Ne, sint_eq_iff, Hwpt, Hwta, Hwp]; exact hc2)]
       rw [if_pos (by simpa using hc2)] at Hb; cases Hb
-      wpx; iapply HΦ; iempintro
+      wpx; iapply HΦ; itrivial
   · rw [decide_eq_false (show ¬ sint.Z (wp + el.len) ≤ sint.Z ll.len by rw [hsum, Hlen]; exact hc1)]
     rw [if_pos (by simp [hc1])] at Hb; cases Hb
-    wpx; iapply HΦ; iempintro
+    wpx; iapply HΦ; itrivial
 
 end proof
 

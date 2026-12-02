@@ -37,6 +37,9 @@ give = [
   "SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.lib.LibSpecs",
 ]
 tcb_collection = "etc/tcb-collections/swiftpaxos.txt"
+# (uuid-real, 2026-12-02) the one premise: google/uuid v1.3.1 is translated from its real code, whose
+# `crypto/rand` import runs `crypto/internal/fips140`'s initializer (Perennial's crypto/rand plan, Q1)
+premises = "the statement takes one premise, on the machines' initial state: every process is launched with GODEBUG's `fips140` setting unset or `off` (`crypto.fips140.godebugFips140 = go!\"\" ∨ crypto.fips140.godebugFips140 = go!\"off\"`)"
 
 # the trust-boundary axioms swiftpaxos_robust rests on: exactly the `axiom` lines of
 # etc/tcb-collections/swiftpaxos.txt (this branch, 2026-12-01; no KitLibs: every library axiom is here).

@@ -54,7 +54,7 @@ theorem recoveredHead.wp_proof (wp_term : Event.term.spec (GF := GF) (hG := hG))
   · have : (x1 != sint.Z t) = true := by rw [← Hw1]; simp; intro h; apply Hif; word
     rw [if_pos this] at Hr; cases Hr
     try wp_auto
-    iapply HΦ; iempintro
+    iapply HΦ; itrivial
   have hx1 : (x1 != sint.Z t) = false := by rw [← Hw1]; simp [Hif]
   rw [if_neg (by simp [hx1])] at Hr
   cases h2 : ev.voteTerm_ with
@@ -70,7 +70,7 @@ theorem recoveredHead.wp_proof (wp_term : Event.term.spec (GF := GF) (hG := hG))
   · have : (x2 != sint.Z vt) = true := by rw [← Hw2]; simp; intro h; apply Hif; word
     rw [if_pos this] at Hr; cases Hr
     try wp_auto
-    iapply HΦ; iempintro
+    iapply HΦ; itrivial
   have hx2 : (x2 != sint.Z vt) = false := by rw [← Hw2]; simp [Hif]
   rw [if_neg (by simp [hx2])] at Hr
   cases h3 : ev.voteFor_ with
@@ -86,7 +86,7 @@ theorem recoveredHead.wp_proof (wp_term : Event.term.spec (GF := GF) (hG := hG))
   · have : (x3 != vf) = true := by simp; exact Hif
     rw [if_pos this] at Hr; cases Hr
     try wp_auto
-    iapply HΦ; iempintro
+    iapply HΦ; itrivial
   rw [if_neg (by simp [Hif])] at Hr
   cases h4 : bootSnapIndex ev with
   | error _ => simp [h4] at Hr
@@ -101,13 +101,13 @@ theorem recoveredHead.wp_proof (wp_term : Event.term.spec (GF := GF) (hG := hG))
   · have : (x4 != (sn.length : Int)) = true := by rw [← Hw4, ← Hsnl]; simp; intro h; apply Hif; word
     rw [if_pos this] at Hr; cases Hr
     try wp_auto
-    iapply HΦ; iempintro
+    iapply HΦ; itrivial
   have hx4 : (x4 != (sn.length : Int)) = false := by rw [← Hw4, ← Hsnl]; simp [Hif]
   rw [if_neg (by simp [hx4])] at Hr
   have h0 : sint.Z (W64 0) = 0 := rfl
   wp_if_destruct
   · have hpos : sn.length > 0 := by have := Hif; rw [h0, Hsnl] at this; omega
-    simp only [hpos, decide_true, pure_ok, andM_ok_true] at Hr
+    simp only [hpos, _root_.decide_true, pure_ok, andM_ok_true] at Hr
     cases h5 : bootSnapTerm ev with
     | error _ => simp [h5] at Hr
     | ok x5 =>
@@ -126,16 +126,16 @@ theorem recoveredHead.wp_proof (wp_term : Event.term.spec (GF := GF) (hG := hG))
     · have : (x5 != x6.term) = false := by rw [← Hw5, ← Hg6.1]; simp [Hif]
       rw [this] at Hr; simp at Hr; cases Hr
       try wp_auto
-      iapply HΦ; iempintro
+      iapply HΦ; itrivial
     · have : (x5 != x6.term) = true := by rw [← Hw5, ← Hg6.1]; simp; intro h; apply Hif; word
       rw [this] at Hr; simp at Hr; cases Hr
       try wp_auto
-      iapply HΦ; iempintro
+      iapply HΦ; itrivial
   · have hpos : ¬ sn.length > 0 := by have := Hif; rw [h0, Hsnl] at this; omega
     simp only [hpos, decide_false, pure_ok, andM_ok_false] at Hr
     simp at Hr; cases Hr
     try wp_auto
-    iapply HΦ; iempintro
+    iapply HΦ; itrivial
 
 end proof
 

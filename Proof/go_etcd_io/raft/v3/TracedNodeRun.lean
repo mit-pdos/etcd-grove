@@ -577,7 +577,7 @@ theorem wp_rn_raft_Step_hup_tr (wp_raft_Step : raft.Step.spec (GF := GF) (hG := 
     · iapply msgF3s_of_ne _ _ (by hup_ne) (by hup_ne)
     isplitl [Hm]
     · iframe Hm
-      repeat (isplitr; · first | iempintro | (ipureintro; simp) | (ipureintro; hup_ne))
+      repeat (isplitr; · first | itrivial | (ipureintro; simp) | (ipureintro; hup_ne))
       imodintro
       iintro %ty %Hty
       rw [Hmt] at Hty

@@ -72,10 +72,10 @@ theorem appendEqB_iff {α : Type} [DecidableEq α] {a b c : List α} :
 it), which is what a read's direction after (`drop` of the one before) shares with the decider's
 own `drop`, and an unchanged direction with itself. -/
 def bytesEqB (a b : List w8) : Bool :=
-  @decide (a = b) (withPtrEqDecEq a b (fun _ => inferInstance))
+  @decide (a = b) (withPtrEqDecEq withPtrEq (fun _ _ _ _ => rfl) a b (fun _ => inferInstance))
 
 theorem bytesEqB_iff {a b : List w8} : bytesEqB a b = true ↔ a = b :=
-  @decide_eq_true_iff (a = b) (withPtrEqDecEq a b (fun _ => inferInstance))
+  @decide_eq_true_iff (a = b) (withPtrEqDecEq withPtrEq (fun _ _ _ _ => rfl) a b (fun _ => inferInstance))
 
 /-- Decides the equality of two directions (`bytesEqB` on their bytes). -/
 def dirEqB (a b : NetDir) : Bool := bytesEqB a.bytes b.bytes && decide (a.status = b.status)

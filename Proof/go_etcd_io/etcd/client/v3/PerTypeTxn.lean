@@ -923,7 +923,7 @@ theorem comparesIs_of_sepL2 (cs : List CmpModel) (ps : List Loc) :
 theorem opsR_split : ∀ (ops : List TxnOp) (ps : List Loc),
     ([∗list] op;p ∈ ops;ps, opR (GF := GF) op p) ⊢ txn.requestOpsIs ps ops ∗ delWiresAtT ps ops
   | [], [] => by
-    iintro -; unfold txn.requestOpsIs delWiresAtT; isplitr <;> iempintro
+    iintro -; unfold txn.requestOpsIs delWiresAtT; isplitr <;> first | itrivial | itrivial
   | [], _ :: _ => by
     iintro H; ihave %Hl := BigSepL2.bigSepL2_length $$ H; simp at Hl
   | _ :: _, [] => by

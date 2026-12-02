@@ -68,7 +68,7 @@ theorem wp_newNilDeps (r rr : Loc) :
     iframe
     ipureintro; simp; omega
   iapply HΦ
-  iempintro
+  itrivial
 
 /-- `newLeaderBookkeepingDefault()`: `newLeaderBookkeeping(nil, newNilDeps(), newNilDeps(),
 newNilDeps(), 0, nil, NONE, -1)`. -/

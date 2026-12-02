@@ -188,7 +188,7 @@ theorem wp_ProxyTCP_connect (D : TcpDeps (GF := GF)) (γ : Names) (cf : RCfg) (k
         wp_auto_lc 1
         ihave ⟨Hbr, Hpp⟩ := rdOwn_proto br cn true (proxyP γ k) _ $$ Hbr
         iapply fupd_wp
-        imod (lc_fupd_elim_later (GF := GF) (E := ⊤)) $$ Hlc1 Hpp with #Hpp
+        imod (lc_fupd_elim_later (PROP := IProp GF) (E := ⊤)) $$ Hlc1 Hpp with #Hpp
         imodintro
         ihave ⟨%c', %Hc'⟩ := proxyP_read_hs γ cf k cn q Hq' $$ [$Hcf $Hpp]
         obtain ⟨hc', hck', rfl⟩ := Hc'

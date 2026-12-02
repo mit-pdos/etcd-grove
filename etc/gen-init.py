@@ -5584,11 +5584,45 @@ def linked_module(q):
     return init_module(q)
 
 
+# (2026-12-02, the Perennial pin bump to `7904bb071`) `crypto/rand` is translated, and its
+# `wp_initialize'` takes the run's `fips140` GODEBUG setting unset or `off` as its first hypothesis
+# (`crypto/internal/fips140`'s and `drbg`'s initializers need it), as do raft's hand-written
+# `wp_initialize'`s (raft imports `crypto/rand`). A generated file whose package's closure holds
+# `crypto/rand`: its initialization theorems (`wp_initialize'`, `_lb`, `_res`) take the condition as
+# their first explicit hypothesis `hfips` and pass it on (as `part_hyp_fix` does for `FIPS_INITS`,
+# with a section hypothesis there).
+RAND_PKG = 'crypto.rand'
+RAND_FIPS_COND = ('_root_.Perennial.crypto.fips140.godebugFips140 = go!"" ∨ '
+                  '_root_.Perennial.crypto.fips140.godebugFips140 = go!"off"')
+RAND_FIPS_THMS = ['crypto.rand', 'go_etcd_io.raft.v3']  # hand-written or Perennial's, taking `hfips`
+
+
+def rand_fips_fix(p, txt):
+    """`txt` (a generated file of `p`) with the hypothesis `hfips` when `p`'s closure holds
+    `crypto/rand` (`RAND_PKG`)."""
+    if p == RAND_PKG or RAND_PKG not in closure(p):
+        return txt
+    if 'variable (hfips :' not in txt:
+        # the initialization theorems only (not the section's other lemmas and definitions)
+        txt, k = re.subn(r"(?m)^(theorem wp_initialize'(?:_lb|_res)?(?: \[[^\]]*\])*) (?=\(get_is_pkg_init)",
+                         lambda m: m.group(1) + f'\n    (hfips : {RAND_FIPS_COND})\n    ', txt)
+        if not k:
+            return txt
+    for q in RAND_FIPS_THMS:
+        txt = txt.replace(f"_root_.Perennial.{q}.wp_initialize' _ ", f"(_root_.Perennial.{q}.wp_initialize' hfips) _ ")
+    txt = re.sub(r"_root_\.Perennial\.([\w.]+)\.wp_initialize'(_lb|_res|) _ ",
+                 lambda m: m.group(0) if m.group(1) in RAND_FIPS_THMS or m.group(1) not in inv
+                 or RAND_PKG not in closure(m.group(1))
+                 else f"_root_.Perennial.{m.group(1)}.wp_initialize'{m.group(2)} hfips _ ", txt)
+    txt = re.sub(r"\((wp_initialize'(?:_res|_lb)?) get_is_pkg_init", r"(\1 hfips get_is_pkg_init", txt)
+    return txt
+
+
 def gen(p, cfg=None):
     """`_gen`'s files, each that names a non-Perennial external initializer importing the tree's
     registrations (`EXT_LOCAL_MOD`) beside the shared ones."""
     _EXT_CALL.clear()
-    outs = _gen(p, cfg)
+    outs = [(path, rand_fips_fix(p, txt)) for path, txt in _gen(p, cfg)]
     base = 'public import Proof.runtime.PkgInitExt\n'
     res = []
     for path, txt in outs:
@@ -5793,8 +5827,6 @@ def _gen(p, cfg=None):
             if v not in vs: vs.append(v)
     for v in vs:
         A(f'variable {v}')
-    if needs_raft and '[_root_.Perennial.log.NewModel]' not in vs:
-        A('variable [_root_.Perennial.log.NewModel]')
     A('')
     A(f'namespace {p}')
     A('')
@@ -6937,8 +6969,8 @@ DSV_PREMISE_INITS = ['github_com.go_redis.redis.v8', 'google_golang_org.grpc']
 # theorem of the section takes it, first) and passes it on. `Dsverify/` (quepaxa, still a kit) keeps
 # the class `InitHyp`, its statement's premise, and calls the class's field.
 FIPS_INITS = ['github_com.go_redis.redis.v8']
-FIPS_COND = ('_root_.Perennial.crypto.fips140.godebugFips140 = "" ∨ '
-             '_root_.Perennial.crypto.fips140.godebugFips140 = "off"')
+FIPS_COND = ('_root_.Perennial.crypto.fips140.godebugFips140 = go!"" ∨ '
+             '_root_.Perennial.crypto.fips140.godebugFips140 = go!"off"')
 
 
 def part_hyp_fix(root, path, txt, need):
@@ -7071,14 +7103,32 @@ GODS = [f'github_com.emirpasic.gods.{p}' for p in
 def swift_special(g):
     """Configurations of swiftpaxos's packages (`g`: this file's globals)."""
     SPECIAL, newvars_cfg, FIN_PRE, SWIFT = {}, g.newvars_cfg, g.FIN_PRE, SWIFT_PKG
-    # (dsv-retire-2, 2026-11-25) google/uuid's model: its one variable, the array literal `xvalues`
+    # (uuid-real, 2026-12-02) google/uuid v1.3.1 (until then its model, models/uuid, whose one variable
+    # was the array literal `xvalues`): its fact, `rander` and `poolEnabled` hold `crypto/rand.Reader`'s
+    # value and `false` for good (`Base.lean`); `crypto/rand`'s initializer takes the `fips140`
+    # condition (Perennial's crypto/rand plan, decision Q1), so this one does too (`rand_fips_fix`)
     SPECIAL['github_com.google.uuid'] = dict(
-        doc='''Its fact is `True`. Its initializer allocates `xvalues`, initializes its imports
-(`encoding/binary`, goose's `primitive`) and stores `xvalues`' array literal (the model's, models/uuid,
-v1.3.1's `util.go`; dsv-retire-2, 2026-11-25: until then names only, its `wp_initialize'` a
-trust-boundary axiom).''',
-        alloc_types={'xvalues': 'GoArray w8 256'},
-        before={'xvalues': ['try wp_auto']},
+        doc='''Its fact (`Base.lean`): `rander` holds the default reader (`crypto/rand.Reader`'s value) and
+`poolEnabled` holds `false`, for good (only the untranslated `SetRand`, `EnableRandPool` and
+`DisableRandPool` write them). Its initializer allocates its variables, initializes its imports
+(`encoding/binary`, `sync`, `time`, `io`, `crypto/rand`) and runs its variables' translated
+initializers (`timeNow = time.Now`, `xvalues`' array literal, `rander = rand.Reader`, `poolEnabled =
+false`, `poolPos = randPoolSize`). It takes the condition on `GODEBUG`'s `fips140` setting
+(`hfips`) that `crypto/rand`'s initializer takes (Perennial's `crypto.rand.initialize'.spec`: it runs
+`crypto/internal/fips140`'s). (google/uuid v1.3.1 since 2026-12-02; until then its model, models/uuid,
+whose one variable was `xvalues`; until dsv-retire-2, 2026-11-25, names only, its `wp_initialize'` a
+trust-boundary axiom.)''',
+        alloc_types={'xvalues': 'GoArray w8 256', 'Nil': 'github_com.google.uuid.UUID',
+                     'nodeMu': '_root_.Perennial.sync.Mutex', 'ifname': 'GoString',
+                     'nodeID': 'GoArray w8 6', 'zeroID': 'GoArray w8 6',
+                     'timeMu': '_root_.Perennial.sync.Mutex', 'lasttime': 'w64', 'clockSeq': 'w16',
+                     'timeNow': 'GoFunc', 'rander': 'GoInterface', 'poolEnabled': 'Bool',
+                     'poolMu': '_root_.Perennial.sync.Mutex', 'poolPos': 'w64',
+                     'pool': 'GoArray w8 256'},
+        before={'timeNow': ['ihave #HcrR := _root_.Perennial.crypto.rand.isInitialized_access $$ {Hd:crypto.rand}',
+                            'iunfold _root_.Perennial.crypto.rand.isInitialized at HcrR'],
+                'xvalues': ['try wp_auto']},
+        finish=['ipersist Hrander', 'ipersist HpoolEnabled', 'iframe Hown', 'is_pkg_init_finish'],
         # the literal's 256 nested `Let`s
         rec_depth=100000, heavy=True)
     SPECIAL[f'{SWIFT}.dlog'] = dict(

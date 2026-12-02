@@ -401,9 +401,9 @@ models/internal/grpcdifftest/run.sh >> "$tmp/nm.log" 2>&1 || nm=1
 # the encoding/json model (models/encoding/json): its stream tests against the real encoding/json's
 # golden transcripts, in the real build and in the model build (an overlay: goroot.py)
 models/internal/jsonstreamtest/run.sh >> "$tmp/nm.log" 2>&1 || nm=1
-# the third-party library models (models/{gods,uuid,concurrent-map}, the dsverify kits'): the same
-# tests against gods v1.18.1, uuid v1.3.1, concurrent-map v1.0.0 and against the models, with equal
-# transcripts
+# the third-party library models (models/{gods,concurrent-map}, the dsverify kits'): the same
+# tests against gods v1.18.1, concurrent-map v1.0.0 and against the models, with equal
+# transcripts (models/uuid removed 2026-12-02: google/uuid v1.3.1 is translated from its code)
 models/internal/tpdifftest/run.sh >> "$tmp/nm.log" 2>&1 || nm=1
 # the log/slog model (models/log/slog): the same tests against Go's log/slog and the model (an
 # overlay: goroot.py), with equal transcripts
@@ -461,6 +461,9 @@ python3 etc/featuregate-check.py || fail=1
 # (Perennial's AngelicExit), so a check must panic; every exit in the programs' own code (under
 # examples/) has its reason in etc/exit-allow.txt (notes/robustness.md; needs go; seconds once cached)
 python3 etc/exit-check.py || fail=1
+# no statement assumes a model of log.New beside log.Assumptions's unfolding to the translated body
+# (the retired log.NewModel; both would make a statement vacuous: etc/log-new-check.py)
+python3 etc/log-new-check.py || fail=1
 return $fail
 }
 

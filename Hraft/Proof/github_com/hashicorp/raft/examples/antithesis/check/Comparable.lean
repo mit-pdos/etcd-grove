@@ -44,11 +44,11 @@ theorem Comparable.wp_proof
     wp_apply wp_ip bl b al a r $$ [Ha Hb]
     · iframe Ha Hb; ipureintro; exact Hr
     wpx
-    iapply HΦ; iempintro
+    iapply HΦ; itrivial
   · simp at Hr
     subst Hr
     wpx
-    iapply HΦ; iempintro
+    iapply HΦ; itrivial
 
 end proof
 

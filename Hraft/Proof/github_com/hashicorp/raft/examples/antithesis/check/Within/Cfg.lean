@@ -160,7 +160,7 @@ theorem logStore_cfg {n : Str} {ev : Event} : OkP (s.logStore n ev) (CfgOf s.cfg
   okp
   all_goals cfg_close
 
-set_option maxHeartbeats 2000000 in
+set_option maxHeartbeats 8000000 in
 theorem logDelete_cfg {n : Str} {ev : Event} : OkP (s.logDelete n ev) (CfgOf s.cfg) := by
   unfold State.logDelete
   okp

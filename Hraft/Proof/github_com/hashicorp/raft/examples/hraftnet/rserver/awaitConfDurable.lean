@@ -137,7 +137,7 @@ theorem awaitConfDurable.wp_proof (wp_listen : listen.spec (GF := GF))
   rw [List.nil_append]
   ihave Hrv := recvTokL_later $$ Hrv
   iapply fupd_wp
-  imod (lc_fupd_elim_later (GF := GF) (E := ⊤)) $$ Hlc1 Hrv with Hrv
+  imod (lc_fupd_elim_later (PROP := IProp GF) (E := ⊤)) $$ Hlc1 Hrv with Hrv
   imodintro
   ihave ⟨-, Hpp⟩ := recvTok_proto $$ Hrv
   ihave #Hok := conf_learn γc ns hns cn x1 $$ Hpp

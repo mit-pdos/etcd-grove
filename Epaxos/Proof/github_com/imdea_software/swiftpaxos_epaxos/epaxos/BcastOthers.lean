@@ -134,7 +134,7 @@ theorem wp_fastQuorumReplies (r rr : Loc) :
     rcases (show fR = 2 ∨ fR = 3 by have := fR_ge; have := fR_le; omega) with h | h <;> rw [h] <;>
       decide]
   iapply HΦ
-  iempintro
+  itrivial
 
 set_option maxHeartbeats 4000000 in
 /-- `bcastPreAccept(replica, instance)`: the PreAccept built from `lb`, sent to the first

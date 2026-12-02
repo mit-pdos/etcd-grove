@@ -1268,7 +1268,7 @@ theorem ownTok_excl (γ : GName) : ownTok (GF := GF) γ ∗ ownTok γ ⊢ False 
   exfalso
   obtain ⟨Hv, _⟩ := Hv
   revert Hv
-  simp only [CMRA.Valid, DFrac.op_own]
+  simp only [ORA.Valid, DFrac.op_own]
   intro h
   have : (1 : Rat) + 1 ≤ 1 := h
   grind

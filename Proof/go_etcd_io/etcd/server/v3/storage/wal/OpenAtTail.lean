@@ -54,7 +54,7 @@ theorem os.File.Name.wp_named (f : Loc) (name : GoString) :
   iStructNamed Hf2
   wp_auto
   iapply HΦ
-  iempintro
+  itrivial
 
 end proof
 

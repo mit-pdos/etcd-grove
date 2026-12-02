@@ -113,7 +113,7 @@ theorem replica.Replica.replicaListener.wp_proof
       -- the byte read is the type of the stream's next message, a peer message
       icases sp.ownReader_proto br cv cid k.side _ (R ++ [c]) $$ Hrd with ⟨Hrd, HpL⟩
       iapply fupd_wp
-      imod (lc_fupd_elim_later (GF := netDistGF) (E := ⊤)) $$ Hlc1 HpL with Hp
+      imod (lc_fupd_elim_later (PROP := IProp netDistGF) (E := ⊤)) $$ Hlc1 HpL with Hp
       imodintro
       icases Hp with (%Hnil | ⟨%ext, %Hext, #HP⟩)
       · simp at Hnil
@@ -133,7 +133,7 @@ theorem replica.Replica.replicaListener.wp_proof
         · subst Hen Hd
           icases sp.ownReader_proto br cv cid k.side _ (R ++ [W8 6] ++ sp.le64 ts) $$ Hrd with ⟨Hrd, HpL⟩
           iapply fupd_wp
-          imod (lc_fupd_elim_later (GF := netDistGF) (E := ⊤)) $$ Hlc1 HpL with Hp
+          imod (lc_fupd_elim_later (PROP := IProp netDistGF) (E := ⊤)) $$ Hlc1 HpL with Hp
           imodintro
           icases Hp with (%Hnil | ⟨%ext2, %Hext2, #HP2⟩)
           · simp at Hnil
@@ -176,7 +176,7 @@ theorem replica.Replica.replicaListener.wp_proof
           · subst Hen Hd
             icases sp.ownReader_proto br cv cid k.side _ (R ++ [W8 7] ++ sp.le64 ts) $$ Hrd with ⟨Hrd, HpL⟩
             iapply fupd_wp
-            imod (lc_fupd_elim_later (GF := netDistGF) (E := ⊤)) $$ Hlc1 HpL with Hp
+            imod (lc_fupd_elim_later (PROP := IProp netDistGF) (E := ⊤)) $$ Hlc1 HpL with Hp
             imodintro
             icases Hp with (%Hnil | ⟨%ext2, %Hext2, #HP2⟩)
             · simp at Hnil
@@ -278,7 +278,7 @@ theorem replica.Replica.replicaListener.wp_proof
           · subst Hen
             icases sp.ownReader_proto br cv cid k.side _ (R ++ [c] ++ data) $$ Hrd with ⟨Hrd, HpL⟩
             iapply fupd_wp
-            imod (lc_fupd_elim_later (GF := netDistGF) (E := ⊤)) $$ Hlc1 HpL with Hp
+            imod (lc_fupd_elim_later (PROP := IProp netDistGF) (E := ⊤)) $$ Hlc1 HpL with Hp
             imodintro
             icases Hp with (%Hnil | ⟨%ext2, %Hext2, #HP2⟩)
             · simp at Hnil

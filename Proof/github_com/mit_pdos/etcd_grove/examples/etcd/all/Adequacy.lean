@@ -112,7 +112,6 @@ variable [go_gctx : GoGlobalContext]
 the file header). -/
 theorem etcd_adequate_of [lctx : GoLocalContext] [sem : go.Semantics]
     [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.all.Assumptions]
-    [log.NewModel]
     (hMain : ∀ hG : HeapGS .hasLC etcdGF,
       etcd_all.MainChecked.spec (GF := etcdGF) (hG := etcdHeapAt hG lctx))
     -- restartN's cluster, `k₅` members, and restart1's one member
@@ -166,7 +165,7 @@ theorem etcd_adequate_of [lctx : GoLocalContext] [sem : go.Semantics]
     intro _
     letI : HeapGS .hasLC etcdGF := etcdHeapAt hG lctx
     unfold progOk
-    refine ⟨_, _, github_com.mit_pdos.etcd_grove.examples.etcd.all.wp_initialize' _
+    refine ⟨_, _, github_com.mit_pdos.etcd_grove.examples.etcd.all.wp_initialize' Hfips _
       github_com.mit_pdos.etcd_grove.examples.etcd.all.getIsPkgInit_wf, ?_⟩
     haveI : ThreadBoundLe etcdGF (2 ^ 28) := ⟨by rw [HT]; word⟩
     haveI : ThreadBoundLe etcdGF (2 ^ 29) := ⟨by rw [HT]; word⟩
@@ -214,7 +213,7 @@ theorem etcd_adequate_of [lctx : GoLocalContext] [sem : go.Semantics]
     intro _
     letI : HeapGS .hasLC etcdGF := etcdHeapAt hG lctx
     unfold progOk
-    refine ⟨_, _, github_com.mit_pdos.etcd_grove.examples.etcd.all.wp_initialize' _
+    refine ⟨_, _, github_com.mit_pdos.etcd_grove.examples.etcd.all.wp_initialize' Hfips _
       github_com.mit_pdos.etcd_grove.examples.etcd.all.getIsPkgInit_wf, ?_⟩
     haveI : ThreadBoundLe etcdGF (2 ^ 28) := ⟨by rw [HT]; word⟩
     haveI : ThreadBoundLe etcdGF (2 ^ 29) := ⟨by rw [HT]; word⟩

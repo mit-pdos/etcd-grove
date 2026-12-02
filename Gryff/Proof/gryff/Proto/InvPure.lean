@@ -218,19 +218,19 @@ theorem execOk_range : ∀ (prev : Option (Int × PTag)) (es : List ExecEntry), 
 
 /-- The first-frozen facts with H-U4-2's (X1-X4; `extraFacts` is now in `Proto/Inv.lean` and
 part of `invFacts`: `invFacts_R`). -/
-def invFactsR (σ : w64) (stores : GMap Nat (w64 × PTag)) (tv : GMap PTag w64)
+def invFactsR (nr : Nat) (σ : w64) (stores : GMap Nat (w64 × PTag)) (tv : GMap PTag w64)
     (lbs : GMap (Nat × PTag) Unit) (ops : GMap OpId OpMeta)
     (lin : List (OpId × RegOutput w64)) (insts : GMap (Int × Int) InstAttrs)
     (execS : List ExecEntry) (preds : GMap Nat (List ExecEntry)) (turns : GMap Int (Int × Bool)) : Prop :=
-  invFactsCore σ stores tv lbs ops lin insts execS preds turns ∧ extraFacts tv ops insts execS
+  invFactsCore nr σ stores tv lbs ops lin insts execS preds turns ∧ extraFacts tv ops insts execS
 
 /-- The invariant's facts give `invFactsR`. -/
-theorem invFacts_R {σ : w64} {stores : GMap Nat (w64 × PTag)} {tv : GMap PTag w64}
+theorem invFacts_R {nr : Nat} {σ : w64} {stores : GMap Nat (w64 × PTag)} {tv : GMap PTag w64}
     {lbs : GMap (Nat × PTag) Unit} {ops : GMap OpId OpMeta} {lin : List (OpId × RegOutput w64)}
     {insts : GMap (Int × Int) InstAttrs} {execS : List ExecEntry}
     {preds : GMap Nat (List ExecEntry)} {turns : GMap Int (Int × Bool)}
-    (h : invFactsB σ stores tv lbs ops lin insts execS preds turns) :
-    invFactsR σ stores tv lbs ops lin insts execS preds turns :=
+    (h : invFactsB nr σ stores tv lbs ops lin insts execS preds turns) :
+    invFactsR nr σ stores tv lbs ops lin insts execS preds turns :=
   ⟨h.1, h.2.1⟩
 
 /-! ## Splitting a sorted `lin` at a tag -/
@@ -756,49 +756,51 @@ theorem opKey_of {ops : GMap OpId OpMeta} {id : OpId} {m : OpMeta} {t : PTag}
     (hm : ops.lookup id = some m) (ht : m.place.tag? = some t) : opKey ops id = (t, rank m.input) := by
   simp [opKey, hm, ht]
 
-/-- A store's register after an update: each of the three lookups grows. -/
-theorem stores_insert_grow {stores : GMap Nat (w64 × PTag)} {k : Nat} {v v' : w64} {t t' : PTag}
-    (hk : stores.lookup k = some (v, t)) (hlt : tagLt t t') (i : Nat) (x : w64 × PTag)
-    (hx : stores.lookup i = some x) :
-    ∃ x', (stores.insert k (v', t')).lookup i = some x' ∧ tagLe x.2 x'.2 := by
-  by_cases e : k = i
-  · subst e; rw [hk] at hx; cases hx
-    exact ⟨(v', t'), GMap.lookup_insert _ _ _, tagLe_of_lt hlt⟩
-  · exact ⟨x, by rw [GMap.lookup_insert_ne _ _ e]; exact hx, tagLe_refl _⟩
+/-- The stores after an update, as a function of the replica: each grows. -/
+theorem stores_insert_fn {nr : Nat} {stores : GMap Nat (w64 × PTag)} {st : Fin nr → w64 × PTag}
+    (hst : ∀ i : Fin nr, stores.lookup i.val = some (st i)) {k : Nat} {v v' : w64} {t t' : PTag}
+    (hk : stores.lookup k = some (v, t)) (hlt : tagLt t t') :
+    ∃ st' : Fin nr → w64 × PTag,
+      (∀ i : Fin nr, (stores.insert k (v', t')).lookup i.val = some (st' i)) ∧
+      ∀ i, tagLe (st i).2 (st' i).2 := by
+  refine ⟨fun i => if i.val = k then (v', t') else st i, fun i => ?_, fun i => ?_⟩
+  · by_cases e : i.val = k
+    · simp only [e, if_true]; exact GMap.lookup_insert _ _ _
+    · simp only [e, if_false]; rw [GMap.lookup_insert_ne _ _ (Ne.symm e)]; exact hst i
+  · by_cases e : i.val = k
+    · simp only [e, if_true]
+      rw [Option.some.inj ((hst i).symm.trans (e ▸ hk))]; exact tagLe_of_lt hlt
+    · simp only [e, if_false]; exact tagLe_refl _
 
 /-- **The pure core of `store_update`**: replica node `k`'s store moves from `(v, t)` to a greater
 stored tag `t'`; the operations the frontier passes are appended to `lin` in place order (`new`,
 whose replay from `σ` gives the new abstract state `σ'`), and every fact is preserved. -/
-theorem store_update_pure {σ : w64} {stores : GMap Nat (w64 × PTag)} {tv : GMap PTag w64}
+theorem store_update_pure {nr : Nat} (hnr : 0 < nr) {σ : w64} {stores : GMap Nat (w64 × PTag)} {tv : GMap PTag w64}
     {lbs : GMap (Nat × PTag) Unit} {ops : GMap OpId OpMeta} {lin : List (OpId × RegOutput w64)}
     {insts : GMap (Int × Int) InstAttrs} {execS : List ExecEntry}
     {preds : GMap Nat (List ExecEntry)} {turns : GMap Int (Int × Bool)} {k : Nat} {v v' : w64}
     {t t' : PTag}
-    (h : invFactsR σ stores tv lbs ops lin insts execS preds turns)
+    (h : invFactsR nr σ stores tv lbs ops lin insts execS preds turns)
     (hk : stores.lookup k = some (v, t)) (htv : tv.lookup t' = some v') (hlt : tagLt t t') :
     ∃ (new : List (OpId × RegOutput w64)) (σ' : w64),
       (∀ x ∈ new, (ops.lookup x.1).isSome ∧ ∀ o, (x.1, o) ∉ lin) ∧ (new.map Prod.fst).Nodup ∧
       replayOk σ (entries ops new) σ' ∧
-      invFactsR σ' (stores.insert k (v', t')) tv (lbs.insert (k, t') ()) ops (lin ++ new) insts
+      invFactsR nr σ' (stores.insert k (v', t')) tv (lbs.insert (k, t') ()) ops (lin ++ new) insts
         execS preds turns := by
-  obtain ⟨⟨a, b, c, ha, hb, hc, f_tv0, f_sv, f_lbs, f_σ, f_lin, f_t1, f_t2, f_prod, f_linops,
+  obtain ⟨⟨st, hst, f_tv0, f_sv, f_lbs, f_σ, f_lin, f_t1, f_t2, f_prod, f_linops,
     f_nodup, f_ord, f_replay, f_hist, f_uniq, f_exec, f_chainS, f_chainP, f_pred1, f_pred2⟩,
     hx⟩ := h
   have hx' := hx
   obtain ⟨x_ge0, _, _⟩ := hx'
   -- the frontiers
-  generalize hF : median3 a.2 b.2 c.2 = F at *
-  obtain ⟨a', ha', haa⟩ := stores_insert_grow hk hlt 0 a ha (v' := v')
-  obtain ⟨b', hb', hbb⟩ := stores_insert_grow hk hlt 1 b hb (v' := v')
-  obtain ⟨c', hc', hcc⟩ := stores_insert_grow hk hlt 2 c hc (v' := v')
-  have hFF : tagLe F (median3 a'.2 b'.2 c'.2) := hF ▸ median3_mono haa hbb hcc
-  generalize hF' : median3 a'.2 b'.2 c'.2 = F' at hFF
+  generalize hF : frontier nr (fun i => (st i).2) = F at *
+  obtain ⟨st', hst', hgrow⟩ := stores_insert_fn hst hk hlt (v' := v')
+  have hFF : tagLe F (frontier nr (fun i => (st' i).2)) := hF ▸ frontier_mono hgrow
+  generalize hF' : frontier nr (fun i => (st' i).2) = F' at hFF
   have hF0 : tagLe tag0 F := by
     rw [← hF]
-    rcases median3_mem a.2 b.2 c.2 with e | e | e <;> rw [e]
-    · exact x_ge0 _ _ (f_sv 0 a ha)
-    · exact x_ge0 _ _ (f_sv 1 b hb)
-    · exact x_ge0 _ _ (f_sv 2 c hc)
+    obtain ⟨i, e⟩ := frontier_mem hnr (fun i => (st i).2)
+    rw [e]; exact x_ge0 _ _ (f_sv _ _ (hst i))
   -- the old linearization, in the non-recursive form
   have hchar : ∀ id m, ops.lookup id = some m → ((∃ o, (id, o) ∈ lin) ↔ qualP ops F m) := by
     have h0 := rank0_of_char (L := lin) (F := F) (P := linRHS ops F lin) f_lin
@@ -923,10 +925,8 @@ theorem store_update_pure {σ : w64} {stores : GMap Nat (w64 × PTag)} {tv : GMa
     · rw [GMap.lookup_insert_ne _ _ e] at h'; exact f_sv k' vt h'
   have hF'stored : ∃ vF, tv.lookup F' = some vF := by
     rw [← hF']
-    rcases median3_mem a'.2 b'.2 c'.2 with e | e | e <;> rw [e]
-    · exact ⟨_, hsv' 0 a' ha'⟩
-    · exact ⟨_, hsv' 1 b' hb'⟩
-    · exact ⟨_, hsv' 2 c' hc'⟩
+    obtain ⟨i, e⟩ := frontier_mem hnr (fun i => (st' i).2)
+    rw [e]; exact ⟨_, hsv' _ _ (hst' i)⟩
   obtain ⟨vF, hvF⟩ := hF'stored
   have hσ' : tv.lookup F' = some σ' := by
     have h1 := hhist F' vF hvF (tagLe_refl _)
@@ -948,7 +948,7 @@ theorem store_update_pure {σ : w64} {stores : GMap Nat (w64 × PTag)} {tv : GMa
     rw [hall] at h1
     rw [hvF, replayOk_det hL5 h1]
   refine ⟨new, σ', hnew_notlin, hnew_nodup, hnew_replay, ?_, hx⟩
-  refine ⟨a', b', c', ha', hb', hc', ?_⟩
+  refine ⟨st', hst', ?_⟩
   simp only [hF']
   refine ⟨f_tv0, hsv', ?_, hσ', ?_, f_t1, ?_, f_prod, ?_, hL3, hL2, hL5, ?_, f_uniq, f_exec,
     f_chainS, f_chainP, f_pred1, f_pred2⟩
@@ -978,27 +978,17 @@ theorem store_update_pure {σ : w64} {stores : GMap Nat (w64 × PTag)} {tv : GMa
 
 /-! ## The commit witnesses (`opDone_intro_*`) -/
 
-/-- Two stores (of the three) at or above `t` put the frontier at or above `t`. -/
-theorem frontier_ge_of_two {stores : GMap Nat (w64 × PTag)} {a b c : w64 × PTag}
-    (ha : stores.lookup 0 = some a) (hb : stores.lookup 1 = some b)
-    (hc : stores.lookup 2 = some c) {k1 k2 : Nat} (hk : k1 ≠ k2) (hk1 : k1 < 3) (hk2 : k2 < 3)
+/-- Two stores (of at most three) at or above `t` put the frontier at or above `t`. -/
+theorem frontier_ge_of_two {nr : Nat} (hn3 : nr ≤ 3) {stores : GMap Nat (w64 × PTag)}
+    {st : Fin nr → w64 × PTag} (hst : ∀ i : Fin nr, stores.lookup i.val = some (st i))
+    {k1 k2 : Nat} (hk : k1 ≠ k2) (hk1 : k1 < nr) (hk2 : k2 < nr)
     {t : PTag} {x1 x2 : w64 × PTag} (h1 : stores.lookup k1 = some x1) (h2 : stores.lookup k2 = some x2)
-    (hx1 : tagLe t x1.2) (hx2 : tagLe t x2.2) : tagLe t (median3 a.2 b.2 c.2) := by
-  apply le_median3_of_two
-  have g : ∀ k x, k < 3 → stores.lookup k = some x → tagLe t x.2 →
-      (k = 0 ∧ tagLe t a.2) ∨ (k = 1 ∧ tagLe t b.2) ∨ (k = 2 ∧ tagLe t c.2) := by
-    intro k x hk h hx
-    match k, hk with
-    | 0, _ => rw [ha] at h; cases h; exact Or.inl ⟨rfl, hx⟩
-    | 1, _ => rw [hb] at h; cases h; exact Or.inr (Or.inl ⟨rfl, hx⟩)
-    | 2, _ => rw [hc] at h; cases h; exact Or.inr (Or.inr ⟨rfl, hx⟩)
-  rcases g k1 x1 hk1 h1 hx1 with ⟨e1, g1⟩ | ⟨e1, g1⟩ | ⟨e1, g1⟩ <;>
-    rcases g k2 x2 hk2 h2 hx2 with ⟨e2, g2⟩ | ⟨e2, g2⟩ | ⟨e2, g2⟩ <;>
-    first
-    | exact absurd (e1.trans e2.symm) hk
-    | exact Or.inl ⟨g1, g2⟩ | exact Or.inl ⟨g2, g1⟩
-    | exact Or.inr (Or.inl ⟨g1, g2⟩) | exact Or.inr (Or.inl ⟨g2, g1⟩)
-    | exact Or.inr (Or.inr ⟨g1, g2⟩) | exact Or.inr (Or.inr ⟨g2, g1⟩)
+    (hx1 : tagLe t x1.2) (hx2 : tagLe t x2.2) : tagLe t (frontier nr (fun i => (st i).2)) := by
+  have e1 := (hst ⟨k1, hk1⟩).symm.trans h1
+  have e2 := (hst ⟨k2, hk2⟩).symm.trans h2
+  cases e1; cases e2
+  exact le_frontier_of_pair hn3 (w1 := ⟨k1, hk1⟩) (w2 := ⟨k2, hk2⟩)
+    (fun e => hk (congrArg Fin.val e)) hx1 hx2
 
 /-- A linearized operation's output is its input's step from some state. -/
 theorem replayOk_output (ops : GMap OpId OpMeta) :
@@ -1021,39 +1011,40 @@ theorem replayOk_output (ops : GMap OpId OpMeta) :
       · exact replayOk_output ops L _ s' h.2 id o m hx hm
 
 /-- The facts' linearization characterization (from `invFacts`). -/
-theorem invFacts_char {σ : w64} {stores : GMap Nat (w64 × PTag)} {tv : GMap PTag w64}
+theorem invFacts_char {nr : Nat} {σ : w64} {stores : GMap Nat (w64 × PTag)} {tv : GMap PTag w64}
     {lbs : GMap (Nat × PTag) Unit} {ops : GMap OpId OpMeta} {lin : List (OpId × RegOutput w64)}
     {insts : GMap (Int × Int) InstAttrs} {execS : List ExecEntry}
-    {preds : GMap Nat (List ExecEntry)} {turns : GMap Int (Int × Bool)} {a b c : w64 × PTag}
-    (ha : stores.lookup 0 = some a) (hb : stores.lookup 1 = some b) (hc : stores.lookup 2 = some c)
-    (h : invFactsCore σ stores tv lbs ops lin insts execS preds turns) :
+    {preds : GMap Nat (List ExecEntry)} {turns : GMap Int (Int × Bool)} {st : Fin nr → w64 × PTag}
+    (hst : ∀ i : Fin nr, stores.lookup i.val = some (st i))
+    (h : invFactsCore nr σ stores tv lbs ops lin insts execS preds turns) :
     ∀ id m, ops.lookup id = some m →
-      ((∃ o, (id, o) ∈ lin) ↔ qualP ops (median3 a.2 b.2 c.2) m) := by
-  obtain ⟨a', b', c', ha', hb', hc', -, -, -, -, f_lin, -⟩ := h
-  rw [ha] at ha'; rw [hb] at hb'; rw [hc] at hc'
-  cases ha'; cases hb'; cases hc'
+      ((∃ o, (id, o) ∈ lin) ↔ qualP ops (frontier nr (fun i => (st i).2)) m) := by
+  obtain ⟨st', hst', -, -, -, -, f_lin, -⟩ := h
+  have e : st' = st := funext fun i => Option.some.inj ((hst' i).symm.trans (hst i))
+  subst e
   have h0 := rank0_of_char (P := linRHS ops _ lin) f_lin (fun m hr => linRHS_rank0 m hr)
   exact fun id m hm => (f_lin id m hm).trans (linRHS_iff_qualP h0 m)
 
 /-- **`opDone_intro_update`'s pure core**: a write or an RMW placed at `t` (from a frontier at or
-below `t`) with two of the three stores at or above `t` is linearized, with output `.done`. -/
-theorem opDone_update_pure {σ : w64} {stores : GMap Nat (w64 × PTag)} {tv : GMap PTag w64}
+below `t`) with two of the (at most three) stores at or above `t` is linearized, with output `.done`. -/
+theorem opDone_update_pure {nr : Nat} (hn3 : nr ≤ 3) {σ : w64} {stores : GMap Nat (w64 × PTag)}
+    {tv : GMap PTag w64}
     {lbs : GMap (Nat × PTag) Unit} {ops : GMap OpId OpMeta} {lin : List (OpId × RegOutput w64)}
     {insts : GMap (Int × Int) InstAttrs} {execS : List ExecEntry}
     {preds : GMap Nat (List ExecEntry)} {turns : GMap Int (Int × Bool)}
-    (h : invFactsCore σ stores tv lbs ops lin insts execS preds turns)
+    (h : invFactsCore nr σ stores tv lbs ops lin insts execS preds turns)
     {id : OpId} {m : OpMeta} {t freg : PTag} {k1 k2 : Nat}
     (hm : ops.lookup id = some m) (hi : m.input ≠ .read) (hpl : m.place = .placed (some t) freg)
-    (hf : tagLe freg t) (hk : k1 ≠ k2) (hk1 : k1 < 3) (hk2 : k2 < 3)
+    (hf : tagLe freg t) (hk : k1 ≠ k2) (hk1 : k1 < nr) (hk2 : k2 < nr)
     (hl1 : lbs.lookup (k1, t) = some ()) (hl2 : lbs.lookup (k2, t) = some ()) :
     (id, RegOutput.done) ∈ lin := by
   have h' := h
-  obtain ⟨a, b, c, ha, hb, hc, -, -, f_lbs, -, -, -, -, -, -, -, -, f_replay, -⟩ := h'
+  obtain ⟨st, hst, -, -, f_lbs, -, -, -, -, -, -, -, -, f_replay, -⟩ := h'
   obtain ⟨x1, hx1, hle1⟩ := f_lbs k1 t hl1
   obtain ⟨x2, hx2, hle2⟩ := f_lbs k2 t hl2
-  have hF := frontier_ge_of_two ha hb hc hk hk1 hk2 hx1 hx2 hle1 hle2
+  have hF := frontier_ge_of_two hn3 hst hk hk1 hk2 hx1 hx2 hle1 hle2
   have hr : rank m.input = 0 := by cases hmi : m.input <;> simp_all [rank]
-  obtain ⟨o, ho⟩ := (invFacts_char ha hb hc h id m hm).2
+  obtain ⟨o, ho⟩ := (invFacts_char hst h id m hm).2
     ((qualP_rank0 m hr).2 ⟨t, freg, hpl, hf, hF⟩)
   obtain ⟨s0, hs0⟩ := replayOk_output ops lin _ _ f_replay id o m ho hm
   have : o = .done := by
@@ -1082,28 +1073,29 @@ theorem replayOk_reads_out (ops : GMap OpId OpMeta) :
     · exact hall x hx
 
 /-- **`opDone_intro_read`'s pure core** (with H-U4-2's facts): a read placed at a stored tag `t`
-(from a frontier at or below `t`) with two of the three stores at or above `t` is linearized, and
+(from a frontier at or below `t`) with two of the (at most three) stores at or above `t` is linearized, and
 returns `t`'s value. -/
-theorem opDone_read_pure {σ : w64} {stores : GMap Nat (w64 × PTag)} {tv : GMap PTag w64}
+theorem opDone_read_pure {nr : Nat} (hn3 : nr ≤ 3) {σ : w64} {stores : GMap Nat (w64 × PTag)}
+    {tv : GMap PTag w64}
     {lbs : GMap (Nat × PTag) Unit} {ops : GMap OpId OpMeta} {lin : List (OpId × RegOutput w64)}
     {insts : GMap (Int × Int) InstAttrs} {execS : List ExecEntry}
     {preds : GMap Nat (List ExecEntry)} {turns : GMap Int (Int × Bool)}
-    (h : invFactsR σ stores tv lbs ops lin insts execS preds turns)
+    (h : invFactsR nr σ stores tv lbs ops lin insts execS preds turns)
     {id : OpId} {m : OpMeta} {t freg : PTag} {k1 k2 : Nat} {v : w64}
     (hm : ops.lookup id = some m) (hi : m.input = .read) (hpl : m.place = .placed (some t) freg)
-    (hf : tagLe freg t) (hk : k1 ≠ k2) (hk1 : k1 < 3) (hk2 : k2 < 3)
+    (hf : tagLe freg t) (hk : k1 ≠ k2) (hk1 : k1 < nr) (hk2 : k2 < nr)
     (hl1 : lbs.lookup (k1, t) = some ()) (hl2 : lbs.lookup (k2, t) = some ())
     (htv : tv.lookup t = some v) :
     (id, RegOutput.value v) ∈ lin := by
   obtain ⟨hI, -, hprod, -⟩ := h
   have hI' := hI
-  obtain ⟨a, b, c, ha, hb, hc, -, -, f_lbs, -, -, -, -, -, f_linops, f_nodup, f_ord, f_replay,
+  obtain ⟨st, hst, -, -, f_lbs, -, -, -, -, -, f_linops, f_nodup, f_ord, f_replay,
     f_hist, f_uniq, -⟩ := hI'
-  have hchar := invFacts_char ha hb hc hI
-  generalize hF : median3 a.2 b.2 c.2 = F at hchar f_hist
+  have hchar := invFacts_char hst hI
+  generalize hF : frontier nr (fun i => (st i).2) = F at hchar f_hist
   obtain ⟨x1, hx1, hle1⟩ := f_lbs k1 t hl1
   obtain ⟨x2, hx2, hle2⟩ := f_lbs k2 t hl2
-  have htF : tagLe t F := hF ▸ frontier_ge_of_two ha hb hc hk hk1 hk2 hx1 hx2 hle1 hle2
+  have htF : tagLe t F := hF ▸ frontier_ge_of_two hn3 hst hk hk1 hk2 hx1 hx2 hle1 hle2
   -- the read qualifies: its tag is `tag0` or its producer qualifies
   have hq : qualP ops F m := by
     refine ⟨t, freg, hpl, hf, htF, ?_⟩

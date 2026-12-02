@@ -2208,7 +2208,7 @@ theorem take_stop (V : WEnv GF) (G : WgsPrm GF) (n : Nat) (P : WsPrm GF) (L : Li
     exfalso
     obtain ⟨Hv, _⟩ := Hv
     revert Hv
-    simp only [CMRA.Valid, DFrac.op_own]
+    simp only [ORA.Valid, DFrac.op_own]
     intro h
     have : (1 / 2 : Rat) + 1 ≤ 1 := h
     grind
@@ -2223,7 +2223,7 @@ theorem take_stop (V : WEnv GF) (G : WgsPrm GF) (n : Nat) (P : WsPrm GF) (L : Li
       exfalso
       obtain ⟨Hv, _⟩ := Hv
       revert Hv
-      simp only [CMRA.Valid, DFrac.op_own]
+      simp only [ORA.Valid, DFrac.op_own]
       intro h
       have : (1 : Rat) + 1 ≤ 1 := h
       grind

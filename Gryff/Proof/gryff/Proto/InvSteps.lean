@@ -34,13 +34,13 @@ def placeRec (i : RegInput w64) (id : OpId) (freg : PTag) (p q : Option PTag) : 
   q = p ∨ (q = none ∧ ∀ t, p = some t → ¬ placeOk i id freg t ∨ ∃ o n, i = .cas o n)
 
 /-- All the invariant's pure facts. -/
-def allFacts (σ : w64) (stores : GMap Nat (w64 × PTag)) (tv : GMap PTag w64)
+def allFacts (nr : Nat) (σ : w64) (stores : GMap Nat (w64 × PTag)) (tv : GMap PTag w64)
     (lbs : GMap (Nat × PTag) Unit) (ops : GMap OpId OpMeta) (info : GMap OpId OpInfo)
     (places : GMap OpId Placement) (lin : List (OpId × RegOutput w64))
     (insts : GMap (Int × Int) InstAttrs) (execS : List ExecEntry)
     (preds : GMap Nat (List ExecEntry)) (turns : GMap Int (Int × Bool))
     (conns : GMap w32 (Option Nat)) (placers : GMap Nat Int) : Prop :=
-  invFactsB σ stores tv lbs ops lin insts execS preds turns ∧ opsJoin ops info places ∧
+  invFactsB nr σ stores tv lbs ops lin insts execS preds turns ∧ opsJoin ops info places ∧
     connFacts conns placers places
 
 theorem entries_congr {ops ops' : GMap OpId OpMeta} :
@@ -63,19 +63,19 @@ theorem preT_congr {ops ops' : GMap OpId OpMeta} {L : List (OpId × RegOutput w6
 `unplaced`), to `m'` (not qualifying, its place not another rank-0 operation's, consistent with
 the chain), keeps the facts that do not mention the turns. The turn facts are given for the new
 map (`ht1`, `ht2`, `hb3`). -/
-theorem core_change {σ : w64} {stores : GMap Nat (w64 × PTag)} {tv : GMap PTag w64}
+theorem core_change {nr : Nat} {σ : w64} {stores : GMap Nat (w64 × PTag)} {tv : GMap PTag w64}
     {lbs : GMap (Nat × PTag) Unit} {ops ops' : GMap OpId OpMeta} {lin : List (OpId × RegOutput w64)}
     {insts : GMap (Int × Int) InstAttrs} {execS : List ExecEntry}
     {preds : GMap Nat (List ExecEntry)} {turns turns' : GMap Int (Int × Bool)}
-    (h : invFactsB σ stores tv lbs ops lin insts execS preds turns)
+    (h : invFactsB nr σ stores tv lbs ops lin insts execS preds turns)
     (id : OpId) (m' : OpMeta)
     (hne : ∀ id', id' ≠ id → ops'.lookup id' = ops.lookup id')
     (hid : ops'.lookup id = some m')
     (hold : ∀ m, ops.lookup id = some m → m.place = .unplaced)
     (hnl : ∀ o, (id, o) ∉ lin)
-    (hnq : ∀ a b c : w64 × PTag, stores.lookup 0 = some a → stores.lookup 1 = some b →
-      stores.lookup 2 = some c → ¬ ∃ t freg, m'.place = .placed (some t) freg ∧ tagLe freg t ∧
-      tagLe t (median3 a.2 b.2 c.2) ∧
+    (hnq : ∀ st : Fin nr → w64 × PTag, (∀ i : Fin nr, stores.lookup i.val = some (st i)) →
+      ¬ ∃ t freg, m'.place = .placed (some t) freg ∧ tagLe freg t ∧
+      tagLe t (frontier nr (fun i => (st i).2)) ∧
       (rank m'.input = 0 ∨ t = tag0 ∨ ∃ id' m'' o', ops'.lookup id' = some m'' ∧
         rank m''.input = 0 ∧ m''.place.tag? = some t ∧ (id', o') ∈ lin))
     (huq : ∀ id2 m2 t, id2 ≠ id → ops.lookup id2 = some m2 → m'.place.tag? = some t →
@@ -87,8 +87,8 @@ theorem core_change {σ : w64} {stores : GMap Nat (w64 × PTag)} {tv : GMap PTag
       (ops'.lookup (cid, r2)).isSome → ∃ o, ((cid, r1), o) ∈ lin)
     (hb3 : ∀ cid r r', turns'.lookup cid = some (r, false) → (ops'.lookup (cid, r')).isSome →
       ∃ o, ((cid, r'), o) ∈ lin) :
-    invFactsB σ stores tv lbs ops' lin insts execS preds turns' := by
-  obtain ⟨⟨a, b, c, ha, hb, hc, f_tv0, f_sv, f_lbs, f_σ, f_lin, _, _, f_prod, f_linops,
+    invFactsB nr σ stores tv lbs ops' lin insts execS preds turns' := by
+  obtain ⟨⟨st, hst, f_tv0, f_sv, f_lbs, f_σ, f_lin, _, _, f_prod, f_linops,
     f_nodup, f_ord, f_replay, f_hist, f_uniq, f_exec, f_chainS, f_chainP, f_pred1, f_pred2⟩,
     ⟨x1, x2, x3⟩, ⟨b1, b2, _⟩⟩ := h
   -- lin's operations are not `id`, so their lookups are unchanged
@@ -98,14 +98,14 @@ theorem core_change {σ : w64} {stores : GMap Nat (w64 × PTag)} {tv : GMap PTag
   have htag_ne : ∀ id2 m2 t, ops.lookup id2 = some m2 → m2.place.tag? = some t → id2 ≠ id := by
     intro id2 m2 t h2 ht e; subst e
     rw [hold m2 h2] at ht; cases ht
-  refine ⟨⟨a, b, c, ha, hb, hc, f_tv0, f_sv, f_lbs, f_σ, ?_, ht1, ht2, ?_, ?_, f_nodup, ?_, ?_, ?_,
+  refine ⟨⟨st, hst, f_tv0, f_sv, f_lbs, f_σ, ?_, ht1, ht2, ?_, ?_, f_nodup, ?_, ?_, ?_,
     ?_, f_exec, f_chainS, ?_, f_pred1, f_pred2⟩, ⟨x1, ?_, x3⟩, ⟨b1, b2, hb3⟩⟩
   · -- the linearization fact
     intro id2 m2 hm2
     by_cases e : id2 = id
     · subst e
       rw [hid] at hm2; cases hm2
-      exact ⟨fun ⟨o, ho⟩ => absurd ho (hnl o), fun h' => absurd h' (hnq a b c ha hb hc)⟩
+      exact ⟨fun ⟨o, ho⟩ => absurd ho (hnl o), fun h' => absurd h' (hnq st hst)⟩
     · rw [hne _ e] at hm2
       rw [f_lin id2 m2 hm2]
       apply exists_congr; intro t; apply exists_congr; intro freg
@@ -162,22 +162,22 @@ theorem ops_lookup_join {ops : GMap OpId OpMeta} {info : GMap OpId OpInfo}
 /-- **`op_begin`'s pure step**: registering `(cid, req)` (the turn `(r, false)`, `r ≤ req`) with
 its names `n` keeps every fact; the turn becomes `(req + 1, true)`. `hreg` is hub request H-U4-9's
 fact (every chain entry's operation is registered). -/
-theorem op_begin_pure {σ : w64} {stores : GMap Nat (w64 × PTag)} {tv : GMap PTag w64}
+theorem op_begin_pure {nr : Nat} {σ : w64} {stores : GMap Nat (w64 × PTag)} {tv : GMap PTag w64}
     {lbs : GMap (Nat × PTag) Unit} {ops : GMap OpId OpMeta} {info : GMap OpId OpInfo}
     {places : GMap OpId Placement} {lin : List (OpId × RegOutput w64)}
     {insts : GMap (Int × Int) InstAttrs} {execS : List ExecEntry}
     {preds : GMap Nat (List ExecEntry)} {turns : GMap Int (Int × Bool)}
     {conns : GMap w32 (Option Nat)} {placers : GMap Nat Int}
-    (h : allFacts σ stores tv lbs ops info places lin insts execS preds turns conns placers)
+    (h : allFacts nr σ stores tv lbs ops info places lin insts execS preds turns conns placers)
     (cid r req : Int) (hr : r ≤ req) (hturn : turns.lookup cid = some (r, false)) (n : OpInfo)
     (hreg : ∀ e a, e ∈ execS → insts.lookup e.inst = some a → (ops.lookup a.op).isSome) :
     info.lookup (cid, req) = none ∧
-    allFacts σ stores tv lbs (ops.insert (cid, req) (joinMeta n .unplaced))
+    allFacts nr σ stores tv lbs (ops.insert (cid, req) (joinMeta n .unplaced))
       (info.insert (cid, req) n) places lin insts execS preds (turns.insert cid (req + 1, true))
       conns placers := by
   obtain ⟨hI, hj, hc⟩ := h
   have hI' := hI
-  obtain ⟨⟨a, b, c, ha, hb, hc', _, _, _, _, _, f_t1, f_t2, _, f_linops, _⟩, _, ⟨_, _, b3⟩⟩ := hI'
+  obtain ⟨⟨st, hst, _, _, _, _, _, f_t1, f_t2, _, f_linops, _⟩, _, ⟨_, _, b3⟩⟩ := hI'
   have hops : ops.lookup (cid, req) = none := by
     cases e : ops.lookup (cid, req) with
     | none => rfl
@@ -195,7 +195,7 @@ theorem op_begin_pure {σ : w64} {stores : GMap Nat (w64 × PTag)} {tv : GMap PT
   · refine core_change hI (cid, req) (joinMeta n .unplaced) (fun id' e => ?_)
       (GMap.lookup_insert _ _ _) (fun m hm => by rw [hops] at hm; cases hm)
       (fun o ho => by obtain ⟨m, hm⟩ := f_linops _ o ho; rw [hops] at hm; cases hm)
-      (fun _ _ _ _ _ _ ⟨t, freg, hpl, _⟩ => by simp [joinMeta] at hpl)
+      (fun _ _ ⟨t, freg, hpl, _⟩ => by simp [joinMeta] at hpl)
       (fun _ _ t _ _ ht => by simp [joinMeta, Placement.tag?] at ht)
       (fun e a he ha' hop => by
         have := hreg e a he ha'; rw [hop, hops] at this; cases this) ?_ ?_ ?_
@@ -241,19 +241,19 @@ theorem op_begin_pure {σ : w64} {stores : GMap Nat (w64 × PTag)} {tv : GMap PT
 
 /-- **`op_end`'s pure step**: a linearized request `(cid, req)` whose turn is pending
 (`(req + 1, true)`) gives the turn back (`(req + 1, false)`). -/
-theorem op_end_pure {σ : w64} {stores : GMap Nat (w64 × PTag)} {tv : GMap PTag w64}
+theorem op_end_pure {nr : Nat} {σ : w64} {stores : GMap Nat (w64 × PTag)} {tv : GMap PTag w64}
     {lbs : GMap (Nat × PTag) Unit} {ops : GMap OpId OpMeta} {info : GMap OpId OpInfo}
     {places : GMap OpId Placement} {lin : List (OpId × RegOutput w64)}
     {insts : GMap (Int × Int) InstAttrs} {execS : List ExecEntry}
     {preds : GMap Nat (List ExecEntry)} {turns : GMap Int (Int × Bool)}
     {conns : GMap w32 (Option Nat)} {placers : GMap Nat Int}
-    (h : allFacts σ stores tv lbs ops info places lin insts execS preds turns conns placers)
+    (h : allFacts nr σ stores tv lbs ops info places lin insts execS preds turns conns placers)
     (cid req : Int) (o : RegOutput w64) (hturn : turns.lookup cid = some (req + 1, true))
     (hreg : (ops.lookup (cid, req)).isSome) (hlin : ((cid, req), o) ∈ lin) :
-    allFacts σ stores tv lbs ops info places lin insts execS preds
+    allFacts nr σ stores tv lbs ops info places lin insts execS preds
       (turns.insert cid (req + 1, false)) conns placers := by
-  obtain ⟨⟨⟨a, b, c, ha, hb, hc, f1, f2, f3, f4, f5, f_t1, f_t2, rest⟩, hx, ⟨b1, b2, b3⟩⟩, hj, hcn⟩ := h
-  refine ⟨⟨⟨a, b, c, ha, hb, hc, f1, f2, f3, f4, f5, ?_, f_t2, rest⟩, hx, ⟨b1, b2, ?_⟩⟩, hj, hcn⟩
+  obtain ⟨⟨⟨st, hst, f1, f2, f3, f4, f5, f_t1, f_t2, rest⟩, hx, ⟨b1, b2, b3⟩⟩, hj, hcn⟩ := h
+  refine ⟨⟨⟨st, hst, f1, f2, f3, f4, f5, ?_, f_t2, rest⟩, hx, ⟨b1, b2, ?_⟩⟩, hj, hcn⟩
   · intro cid' r b' r' ht hs
     by_cases e : cid = cid'
     · subst e; rw [GMap.lookup_insert] at ht; cases ht
@@ -333,33 +333,32 @@ theorem place_join_conn {ops : GMap OpId OpMeta} {info : GMap OpId OpInfo}
       · exact ⟨n', by rw [GMap.lookup_insert_ne _ _ ec]; exact hn', hr⟩
 
 /-- An unplaced registered operation is not linearized. -/
-theorem unplaced_not_lin {σ : w64} {stores : GMap Nat (w64 × PTag)} {tv : GMap PTag w64}
+theorem unplaced_not_lin {nr : Nat} {σ : w64} {stores : GMap Nat (w64 × PTag)} {tv : GMap PTag w64}
     {lbs : GMap (Nat × PTag) Unit} {ops : GMap OpId OpMeta} {lin : List (OpId × RegOutput w64)}
     {insts : GMap (Int × Int) InstAttrs} {execS : List ExecEntry}
     {preds : GMap Nat (List ExecEntry)} {turns : GMap Int (Int × Bool)}
-    (h : invFactsCore σ stores tv lbs ops lin insts execS preds turns) {id : OpId} {m : OpMeta}
+    (h : invFactsCore nr σ stores tv lbs ops lin insts execS preds turns) {id : OpId} {m : OpMeta}
     (hm : ops.lookup id = some m) (hu : m.place = .unplaced) : ∀ o, (id, o) ∉ lin := by
   intro o ho
-  obtain ⟨a, b, c, -, -, -, -, -, -, -, f_lin, -⟩ := h
+  obtain ⟨st, -, -, -, -, -, f_lin, -⟩ := h
   obtain ⟨t, freg, hp, -⟩ := (f_lin id m hm).1 ⟨o, ho⟩
   rw [hu] at hp; cases hp
 
 /-- A write placed above the frontier at its own client's tag collides with no rank-0 place. -/
-theorem write_no_clash {σ : w64} {stores : GMap Nat (w64 × PTag)} {tv : GMap PTag w64}
+theorem write_no_clash {nr : Nat} {σ : w64} {stores : GMap Nat (w64 × PTag)} {tv : GMap PTag w64}
     {lbs : GMap (Nat × PTag) Unit} {ops : GMap OpId OpMeta} {lin : List (OpId × RegOutput w64)}
     {insts : GMap (Int × Int) InstAttrs} {execS : List ExecEntry}
     {preds : GMap Nat (List ExecEntry)} {turns : GMap Int (Int × Bool)}
-    (h : invFactsCore σ stores tv lbs ops lin insts execS preds turns) (hsh : placeShapes ops)
-    {a b c : w64 × PTag} (ha : stores.lookup 0 = some a) (hb : stores.lookup 1 = some b)
-    (hc : stores.lookup 2 = some c)
+    (h : invFactsCore nr σ stores tv lbs ops lin insts execS preds turns) (hsh : placeShapes ops)
+    {st : Fin nr → w64 × PTag} (hst : ∀ i : Fin nr, stores.lookup i.val = some (st i))
     {id : OpId} {m : OpMeta} (hm : ops.lookup id = some m) (hu : m.place = .unplaced)
-    {t : PTag} (hlt : tagLt (median3 a.2 b.2 c.2) t) (hcid : t.2.1 = id.1) (h0 : t.2.2 = 0) :
+    {t : PTag} (hlt : tagLt (frontier nr (fun i => (st i).2)) t) (hcid : t.2.1 = id.1) (h0 : t.2.2 = 0) :
     ∀ id2 m2, id2 ≠ id → ops.lookup id2 = some m2 → rank m2.input = 0 →
       m2.place.tag? ≠ some t := by
   intro id2 m2 hne hm2 hr2 ht2
   have hnl := unplaced_not_lin h hm hu
-  have hchar := invFacts_char ha hb hc h
-  obtain ⟨a', b', c', -, -, -, -, -, -, -, -, -, f_t2, -⟩ := h
+  have hchar := invFacts_char hst h
+  obtain ⟨st', -, -, -, -, -, -, -, f_t2, -⟩ := h
   have hcid2 : id2.1 = id.1 := by
     cases hi : m2.input with
     | read => rw [hi] at hr2; cases hr2
@@ -393,34 +392,33 @@ theorem recPlace_some {ops : GMap OpId OpMeta} {i : RegInput w64} {id : OpId} {F
     · rw [if_neg hc] at h; cases h
 
 /-- What `op_place` records is `placeRec`'s. -/
-theorem recPlace_rec {σ : w64} {stores : GMap Nat (w64 × PTag)} {tv : GMap PTag w64}
+theorem recPlace_rec {nr : Nat} {σ : w64} {stores : GMap Nat (w64 × PTag)} {tv : GMap PTag w64}
     {lbs : GMap (Nat × PTag) Unit} {ops : GMap OpId OpMeta} {lin : List (OpId × RegOutput w64)}
     {insts : GMap (Int × Int) InstAttrs} {execS : List ExecEntry}
     {preds : GMap Nat (List ExecEntry)} {turns : GMap Int (Int × Bool)}
-    (h : invFactsCore σ stores tv lbs ops lin insts execS preds turns) (hsh : placeShapes ops)
-    {a b c : w64 × PTag} (ha : stores.lookup 0 = some a) (hb : stores.lookup 1 = some b)
-    (hc : stores.lookup 2 = some c)
+    (h : invFactsCore nr σ stores tv lbs ops lin insts execS preds turns) (hsh : placeShapes ops)
+    {st : Fin nr → w64 × PTag} (hst : ∀ i : Fin nr, stores.lookup i.val = some (st i))
     {id : OpId} {m : OpMeta} (hm : ops.lookup id = some m) (hu : m.place = .unplaced)
     (p : Option PTag) :
-    placeRec m.input id (median3 a.2 b.2 c.2) p (recPlace ops m.input id (median3 a.2 b.2 c.2) p) := by
+    placeRec m.input id (frontier nr (fun i => (st i).2)) p (recPlace ops m.input id (frontier nr (fun i => (st i).2)) p) := by
   unfold placeRec
   cases p with
   | none => left; rfl
   | some t =>
-    by_cases hc' : placeOk m.input id (median3 a.2 b.2 c.2) t ∧ (rank m.input = 0 → ∀ id2 m2,
+    by_cases hc' : placeOk m.input id (frontier nr (fun i => (st i).2)) t ∧ (rank m.input = 0 → ∀ id2 m2,
         id2 ≠ id → ops.lookup id2 = some m2 → rank m2.input = 0 → m2.place.tag? ≠ some t)
     · left; unfold recPlace; simp only; rw [if_pos hc']
     · right
       refine ⟨by unfold recPlace; simp only; rw [if_neg hc'], fun t' ht' => ?_⟩
       cases ht'
-      by_cases hok : placeOk m.input id (median3 a.2 b.2 c.2) t
+      by_cases hok : placeOk m.input id (frontier nr (fun i => (st i).2)) t
       · cases hi : m.input with
         | read => exact absurd ⟨hok, fun h0 => by rw [hi] at h0; cases h0⟩ hc'
         | write v =>
           rw [hi] at hok
           obtain ⟨hlt, hcid, h0⟩ := hok
           exact absurd ⟨by rw [hi]; exact ⟨hlt, hcid, h0⟩,
-            fun _ => write_no_clash h hsh ha hb hc hm hu hlt hcid h0⟩ hc'
+            fun _ => write_no_clash h hsh hst hm hu hlt hcid h0⟩ hc'
         | cas o n => exact Or.inr ⟨o, n, rfl⟩
       · exact Or.inl hok
 
@@ -430,26 +428,25 @@ def placeFires (ops : GMap OpId OpMeta) (i : RegInput w64) (q : Option PTag) (F 
     rank m'.input = 0 ∧ m'.place = .placed (some t) freg' ∧ tagLe freg' t)
 
 /-- **`op_place`'s pure step, when the placed operation does not qualify at once**. -/
-theorem op_place_nofire {σ : w64} {stores : GMap Nat (w64 × PTag)} {tv : GMap PTag w64}
+theorem op_place_nofire {nr : Nat} {σ : w64} {stores : GMap Nat (w64 × PTag)} {tv : GMap PTag w64}
     {lbs : GMap (Nat × PTag) Unit} {ops : GMap OpId OpMeta} {lin : List (OpId × RegOutput w64)}
     {insts : GMap (Int × Int) InstAttrs} {execS : List ExecEntry}
     {preds : GMap Nat (List ExecEntry)} {turns : GMap Int (Int × Bool)}
-    (h : invFactsB σ stores tv lbs ops lin insts execS preds turns) (hsh : placeShapes ops)
-    {a b c : w64 × PTag} (ha : stores.lookup 0 = some a) (hb : stores.lookup 1 = some b)
-    (hc : stores.lookup 2 = some c)
+    (h : invFactsB nr σ stores tv lbs ops lin insts execS preds turns) (hsh : placeShapes ops)
+    {st : Fin nr → w64 × PTag} (hst : ∀ i : Fin nr, stores.lookup i.val = some (st i))
     {id : OpId} {n : OpInfo} (hm : ops.lookup id = some (joinMeta n .unplaced)) (p : Option PTag)
-    (hnf : ¬ placeFires ops n.input (recPlace ops n.input id (median3 a.2 b.2 c.2) p)
-      (median3 a.2 b.2 c.2)) :
-    invFactsB σ stores tv lbs (ops.insert id (joinMeta n (.placed
-        (recPlace ops n.input id (median3 a.2 b.2 c.2) p) (median3 a.2 b.2 c.2)))) lin insts execS
+    (hnf : ¬ placeFires ops n.input (recPlace ops n.input id (frontier nr (fun i => (st i).2)) p)
+      (frontier nr (fun i => (st i).2))) :
+    invFactsB nr σ stores tv lbs (ops.insert id (joinMeta n (.placed
+        (recPlace ops n.input id (frontier nr (fun i => (st i).2)) p) (frontier nr (fun i => (st i).2))))) lin insts execS
       preds turns ∧
     placeShapes (ops.insert id (joinMeta n (.placed
-        (recPlace ops n.input id (median3 a.2 b.2 c.2) p) (median3 a.2 b.2 c.2)))) := by
-  generalize hF : median3 a.2 b.2 c.2 = F at hnf
+        (recPlace ops n.input id (frontier nr (fun i => (st i).2)) p) (frontier nr (fun i => (st i).2))))) := by
+  generalize hF : frontier nr (fun i => (st i).2) = F at hnf
   generalize hq : recPlace ops n.input id F p = q at hnf
   have hcore := h.1
   have hnl := unplaced_not_lin hcore hm rfl
-  have hchar := invFacts_char ha hb hc hcore
+  have hchar := invFacts_char hst hcore
   rw [hF] at hchar
   have hne : ∀ id', id' ≠ id → (ops.insert id (joinMeta n (.placed q F))).lookup id' =
       ops.lookup id' := fun id' e => GMap.lookup_insert_ne _ _ (Ne.symm e)
@@ -460,7 +457,7 @@ theorem op_place_nofire {σ : w64} {stores : GMap Nat (w64 × PTag)} {tv : GMap 
     · subst e; rw [GMap.lookup_insert, hm]; rfl
     · rw [hne _ e]
   have h0 := h
-  obtain ⟨⟨a', b', c', ha', hb', hc', -, -, -, -, -, f_t1, f_t2, -, -, -, -, -, -, -, -, -,
+  obtain ⟨⟨st', hst', -, -, -, -, -, f_t1, f_t2, -, -, -, -, -, -, -, -, -,
     f_chainP, -⟩, -, ⟨-, -, b3⟩⟩ := h
   refine ⟨core_change h0 id _ hne (GMap.lookup_insert _ _ _)
     (fun m hm' => by rw [hm] at hm'; cases hm'; rfl) hnl ?_ ?_ ?_
@@ -469,8 +466,9 @@ theorem op_place_nofire {σ : w64} {stores : GMap Nat (w64 × PTag)} {tv : GMap 
       (by rw [← hsome]; exact h2))
     (fun cid r r' ht hs => b3 cid r r' ht (by rw [← hsome]; exact hs)), ?_⟩
   · -- the placed operation does not qualify
-    intro a2 b2 c2 ha2 hb2 hc2 ⟨t, freg, hpl, hf, htF, hrest⟩
-    rw [ha] at ha2; rw [hb] at hb2; rw [hc] at hc2; cases ha2; cases hb2; cases hc2
+    intro st2 hst2 ⟨t, freg, hpl, hf, htF, hrest⟩
+    have e : st2 = st := funext fun i => Option.some.inj ((hst2 i).symm.trans (hst i))
+    subst e
     rw [hF] at htF
     simp only [joinMeta, Placement.placed.injEq] at hpl
     obtain ⟨rfl, rfl⟩ := hpl
@@ -521,26 +519,25 @@ theorem op_place_nofire {σ : w64} {stores : GMap Nat (w64 × PTag)} {tv : GMap 
 
 /-- **`op_place`'s pure step, when the placed operation (a read at the frontier) qualifies at
 once**: it is linearized, returning the abstract state. -/
-theorem op_place_fire {σ : w64} {stores : GMap Nat (w64 × PTag)} {tv : GMap PTag w64}
+theorem op_place_fire {nr : Nat} {σ : w64} {stores : GMap Nat (w64 × PTag)} {tv : GMap PTag w64}
     {lbs : GMap (Nat × PTag) Unit} {ops : GMap OpId OpMeta} {lin : List (OpId × RegOutput w64)}
     {insts : GMap (Int × Int) InstAttrs} {execS : List ExecEntry}
     {preds : GMap Nat (List ExecEntry)} {turns : GMap Int (Int × Bool)}
-    (h : invFactsB σ stores tv lbs ops lin insts execS preds turns) (hsh : placeShapes ops)
-    {a b c : w64 × PTag} (ha : stores.lookup 0 = some a) (hb : stores.lookup 1 = some b)
-    (hc : stores.lookup 2 = some c)
+    (h : invFactsB nr σ stores tv lbs ops lin insts execS preds turns) (hsh : placeShapes ops)
+    {st : Fin nr → w64 × PTag} (hst : ∀ i : Fin nr, stores.lookup i.val = some (st i))
     {id : OpId} {n : OpInfo} (hm : ops.lookup id = some (joinMeta n .unplaced)) (p : Option PTag)
-    (hfire : placeFires ops n.input (recPlace ops n.input id (median3 a.2 b.2 c.2) p)
-      (median3 a.2 b.2 c.2)) :
-    recPlace ops n.input id (median3 a.2 b.2 c.2) p = some (median3 a.2 b.2 c.2) ∧
-    invFactsB σ stores tv lbs (ops.insert id (joinMeta n (.placed
-        (some (median3 a.2 b.2 c.2)) (median3 a.2 b.2 c.2)))) (lin ++ [(id, .value σ)]) insts
+    (hfire : placeFires ops n.input (recPlace ops n.input id (frontier nr (fun i => (st i).2)) p)
+      (frontier nr (fun i => (st i).2))) :
+    recPlace ops n.input id (frontier nr (fun i => (st i).2)) p = some (frontier nr (fun i => (st i).2)) ∧
+    invFactsB nr σ stores tv lbs (ops.insert id (joinMeta n (.placed
+        (some (frontier nr (fun i => (st i).2))) (frontier nr (fun i => (st i).2))))) (lin ++ [(id, .value σ)]) insts
       execS preds turns ∧
     placeShapes (ops.insert id (joinMeta n (.placed
-        (some (median3 a.2 b.2 c.2)) (median3 a.2 b.2 c.2)))) := by
+        (some (frontier nr (fun i => (st i).2))) (frontier nr (fun i => (st i).2))))) := by
   obtain ⟨hi, t, hq, htF, hprod⟩ := hfire
   obtain ⟨-, hok, -⟩ := recPlace_some hq
   rw [hi] at hok
-  have htF' : t = median3 a.2 b.2 c.2 := tagLe_antisymm htF hok
+  have htF' : t = frontier nr (fun i => (st i).2) := tagLe_antisymm htF hok
   subst htF'
   refine ⟨hq, ?_, ?_⟩
   rotate_left
@@ -549,10 +546,10 @@ theorem op_place_fire {σ : w64} {stores : GMap Nat (w64 × PTag)} {tv : GMap PT
     · rw [e, GMap.lookup_insert] at hm2; cases hm2
       refine ⟨fun v hv => ?_, fun o nn hv => ?_⟩ <;> simp [joinMeta, hi] at hv
     · rw [GMap.lookup_insert_ne _ _ (Ne.symm e)] at hm2; exact hsh id2 m2 t' hm2 ht'
-  generalize hF : median3 a.2 b.2 c.2 = F at *
+  generalize hF : frontier nr (fun i => (st i).2) = F at *
   have hcore := h.1
   have hnl := unplaced_not_lin hcore hm rfl
-  have hchar := invFacts_char ha hb hc hcore
+  have hchar := invFacts_char hst hcore
   rw [hF] at hchar
   let m' := joinMeta n (.placed (some F) F)
   have hne : ∀ id', id' ≠ id → (ops.insert id m').lookup id' = ops.lookup id' :=
@@ -564,10 +561,11 @@ theorem op_place_fire {σ : w64} {stores : GMap Nat (w64 × PTag)} {tv : GMap PT
     intro id2 m2 t h2 ht e; subst e; rw [hm] at h2; cases h2; cases ht
   have hrank_ne : ∀ id2 m2, (ops.insert id m').lookup id2 = some m2 → rank m2.input = 0 → id2 ≠ id := by
     intro id2 m2 h2 hr e; subst e; rw [hid] at h2; cases h2; simp [m', joinMeta, hi, rank] at hr
-  obtain ⟨⟨a', b', c', ha', hb', hc', f_tv0, f_sv, f_lbs, f_σ, f_lin, f_t1, f_t2, f_prod, f_linops,
+  obtain ⟨⟨st', hst', f_tv0, f_sv, f_lbs, f_σ, f_lin, f_t1, f_t2, f_prod, f_linops,
     f_nodup, f_ord, f_replay, f_hist, f_uniq, f_exec, f_chainS, f_chainP, f_pred1, f_pred2⟩,
     ⟨x1, x2, x3⟩, ⟨b1, b2, b3⟩⟩ := h
-  rw [ha] at ha'; rw [hb] at hb'; rw [hc] at hc'; cases ha'; cases hb'; cases hc'
+  have e : st = st' := funext fun i => Option.some.inj ((hst i).symm.trans (hst' i))
+  subst e
   rw [hF] at f_σ f_lin f_hist
   have hsome : ∀ id', ((ops.insert id m').lookup id').isSome = (ops.lookup id').isSome := by
     intro id'
@@ -577,7 +575,7 @@ theorem op_place_fire {σ : w64} {stores : GMap Nat (w64 × PTag)} {tv : GMap PT
   have hmemL : ∀ id2 o, (id2, o) ∈ lin ++ [(id, RegOutput.value σ)] ↔
       (id2, o) ∈ lin ∨ (id2 = id ∧ o = .value σ) := by
     intro id2 o; simp
-  refine ⟨⟨a, b, c, ha, hb, hc, f_tv0, f_sv, f_lbs, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
+  refine ⟨⟨st, hst, f_tv0, f_sv, f_lbs, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
     f_exec, f_chainS, ?_, f_pred1, f_pred2⟩, ⟨x1, ?_, x3⟩, ⟨b1, b2, ?_⟩⟩
   · rw [hF]; exact f_σ
   · -- the linearization fact
@@ -694,22 +692,23 @@ theorem op_place_fire {σ : w64} {stores : GMap Nat (w64 × PTag)} {tv : GMap PT
 
 
 /-- **`store_update`'s pure step, all facts**: `store_update_pure` with the book-keeping facts. -/
-theorem store_update_all {σ : w64} {stores : GMap Nat (w64 × PTag)} {tv : GMap PTag w64}
+theorem store_update_all {nr : Nat} {σ : w64} {stores : GMap Nat (w64 × PTag)} {tv : GMap PTag w64}
     {lbs : GMap (Nat × PTag) Unit} {ops : GMap OpId OpMeta} {info : GMap OpId OpInfo}
     {places : GMap OpId Placement} {lin : List (OpId × RegOutput w64)}
     {insts : GMap (Int × Int) InstAttrs} {execS : List ExecEntry}
     {preds : GMap Nat (List ExecEntry)} {turns : GMap Int (Int × Bool)}
     {conns : GMap w32 (Option Nat)} {placers : GMap Nat Int} {k : Nat} {v v' : w64}
     {t t' : PTag}
-    (h : allFacts σ stores tv lbs ops info places lin insts execS preds turns conns placers)
+    (h : allFacts nr σ stores tv lbs ops info places lin insts execS preds turns conns placers)
     (hk : stores.lookup k = some (v, t)) (htv : tv.lookup t' = some v') (hlt : tagLt t t') :
     ∃ (new : List (OpId × RegOutput w64)) (σ' : w64),
       (∀ x ∈ new, (ops.lookup x.1).isSome ∧ ∀ o, (x.1, o) ∉ lin) ∧ (new.map Prod.fst).Nodup ∧
       replayOk σ (entries ops new) σ' ∧
-      allFacts σ' (stores.insert k (v', t')) tv (lbs.insert (k, t') ()) ops info places
+      allFacts nr σ' (stores.insert k (v', t')) tv (lbs.insert (k, t') ()) ops info places
         (lin ++ new) insts execS preds turns conns placers := by
   obtain ⟨hI, hj, hc⟩ := h
-  obtain ⟨new, σ', h1, h2, h3, ⟨hcore, hx⟩⟩ := store_update_pure (invFacts_R hI) hk htv hlt
+  have hnr : 0 < nr := by have := hI.2.2.1 k _ hk; omega
+  obtain ⟨new, σ', h1, h2, h3, ⟨hcore, hx⟩⟩ := store_update_pure hnr (invFacts_R hI) hk htv hlt
   obtain ⟨-, -, ⟨b1, b2, b3⟩⟩ := hI
   refine ⟨new, σ', h1, h2, h3, ⟨hcore, hx, ⟨?_, ?_, ?_⟩⟩, hj, hc⟩
   · intro k' vt h'

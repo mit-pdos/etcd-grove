@@ -52,8 +52,11 @@ deployments, refuses malformed ones, and the real path runs.
   contexts Go computes from the cluster;
 - *environment and workload*, `EtcdEnv d.cluster`: opaque propositions about the run (`backendUnderQuota`,
   `grpcRepliesFit`, ...); here their workload is the k8s workloads' writes and replies;
-- *`ETCD_VERIFY` off*, `EtcdVerifyOff`; *`GODEBUG` `fips140` off*, `GodebugFips140Off` (`crypto/sha1`, with
-  which the deployment checks compute the member ids, panics in `fips140=only` mode);
+- *`ETCD_VERIFY` off*, `EtcdVerifyOff`; *`GODEBUG` `fips140` unset or `off`*, `Hfips`, a condition on the
+  machines' initial state, written plainly (Go reads it once, at `crypto/internal/fips140`'s `init`,
+  which raft's `crypto/rand` import reaches; another value panics there or turns on FIPS 140-3 mode,
+  which the models do not describe; and `crypto/sha1`, with which the deployment checks compute the
+  member ids, panics in `fips140=only` mode);
 - the instance binders: the Goose translations' `Assumptions` classes of the two programs' packages
   (`examples/etcd/dist/server`'s and `examples/k8s/dist`'s, which include their imports' classes) and
   the `log` model.
@@ -84,7 +87,6 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.TopLevelDef
 public import Proof.runtime.Start
 public import Proof.go_etcd_io.etcd.client.pkg.v3.verify.Env
 public import Net.Statement.DistDeploy
-public import Proof.log.NewModel
 public import GooseLang.Ext.Net.Ghost
 public import GooseLang.Ext.Fs.Ghost
 public import GooseLang.Ext.IdIssue.Specs
@@ -111,7 +113,6 @@ def k8s_robust_nocrash.spec : Prop :=
   ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
     [k8s_sem : github_com.mit_pdos.etcd_grove.examples.k8s.dist.Assumptions]
-    [log.NewModel]
     -- the deployment (checked by the programs, not a premise)
     (d : Deployment)
     -- bootstrap's log at Go's peers and contexts of the cluster; the environment premises not yet discharged
@@ -125,9 +126,10 @@ def k8s_robust_nocrash.spec : Prop :=
     (Hσn : σn.length = d.nodeCount ∧ ∀ σ ∈ σn, etcd_dist.ClientStart σ)
     -- `ETCD_VERIFY` off (the deployment's value of the variable enables no check)
     (HEnv : EtcdVerifyOff)
-    -- the run's `fips140` GODEBUG setting off (`crypto/sha1`, with which the programs' checks of the
+    -- the run's `fips140` GODEBUG setting unset or off (raft's `crypto/rand` initializer; `crypto/sha1`, with which the programs' checks of the
     -- deployment compute the member ids, panics in `fips140=only`)
-    (Hfips : crypto.fips140.GodebugFips140Off),
+    (Hfips : crypto.fips140.godebugFips140 = go!"" ∨
+      crypto.fips140.godebugFips140 = go!"off"),
     Robust [] (machines d σs σo σn) g (threads := etcd_dist.etcdThreads) (bound := etcd_dist.etcdSteps)
 
 end k8s_dist

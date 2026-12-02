@@ -101,7 +101,7 @@ theorem State.RecordedIn.wp_proof
             wp_apply wp_ee c1 u1 c2 u2 $$ [Hc1 Hc2]
             · iframe Hc1 Hc2
             wpx
-            iapply HΦ; iempintro
+            iapply HΦ; itrivial
           · wpx
             wp_for_post
             iframe
@@ -139,17 +139,17 @@ theorem State.RecordedIn.wp_proof
         rw [hany] at Hb
         simp at Hb
         subst Hb
-        iapply HΦ; iempintro
+        iapply HΦ; itrivial
     · wpx
       have hc : (l.length : Int) < sint.Z c ∨ (s.chain.length : Int) < sint.Z c := by omega
       rw [if_pos (by simpa using hc)] at Hb
       cases Hb
-      iapply HΦ; iempintro
+      iapply HΦ; itrivial
   · wpx
     have hc : (l.length : Int) < sint.Z c ∨ (s.chain.length : Int) < sint.Z c := by omega
     rw [if_pos (by simpa using hc)] at Hb
     cases Hb
-    iapply HΦ; iempintro
+    iapply HΦ; itrivial
 
 end proof
 

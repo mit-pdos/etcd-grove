@@ -101,7 +101,7 @@ theorem toPorcupineModel.wp_proof
     · simp only [hc, Bool.false_eq_true, ↓reduceIte, Option.isSome_none]
       isplitr
       · ipureintro; rw [Hb]; simpa using hc
-      · iempintro
+      · itrivial
   · -- Equal, no Hash
     isplitr
     · ipureintro; nofun

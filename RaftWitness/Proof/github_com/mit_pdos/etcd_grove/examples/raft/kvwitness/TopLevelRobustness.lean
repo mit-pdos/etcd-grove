@@ -34,19 +34,19 @@ variable [go_gctx : GoGlobalContext]
 /-- `kv_porcupine_robust.spec`
 (`RaftWitness/Spec/github_com/mit_pdos/etcd_grove/examples/raft/kvwitness/TopLevelRobustness.lean`). -/
 theorem kv_porcupine_robust : kv_porcupine_robust.spec := by
-  intro lctx sem package_sem hLog σ g
+  intro lctx sem package_sem σ g hfips
   exact
     Robustness.Robust.of_single fun hf n κs t2 σ2 hn Hsteps =>
-      (kv_porcupine_safe
+      (kv_porcupine_safe hfips
         σ g hf.1 hf.2.1 hf.2.2 n (by omega) κs t2 σ2 Hsteps).2
 
 /-- `raft_kvwitness_porcupine_robust.spec`
 (`RaftWitness/Spec/github_com/mit_pdos/etcd_grove/examples/raft/kvwitness/TopLevelRobustness.lean`). -/
 theorem raft_kvwitness_porcupine_robust : raft_kvwitness_porcupine_robust.spec := by
-  intro lctx sem package_sem hLog σ g
+  intro lctx sem package_sem σ g hfips
   exact
     Robustness.Robust.of_single fun hf n κs t2 σ2 hn Hsteps =>
-      (raft_kvwitness_porcupine_safe
+      (raft_kvwitness_porcupine_safe hfips
         σ g hf.1 hf.2.1 hf.2.2 n (by omega) κs t2 σ2 Hsteps).2
 
 end closed

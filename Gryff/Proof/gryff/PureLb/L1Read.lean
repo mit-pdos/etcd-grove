@@ -280,6 +280,6 @@ theorem l1_read_of_inv {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet)
     change tagLe (cutSt (l.take n) o.g q1).tag.toP t.toP at h1
     change tagLe (cutSt (l.take n) o.g q2).tag.toP t.toP at h2
     rw [cutSt_take (l := l) (Nat.le_of_lt hgn)] at h1 h2
-    exact median3_le_of_pair hne h1 h2
+    exact front_le_of_pair hne h1 h2
 
 end Perennial.gryff.pure

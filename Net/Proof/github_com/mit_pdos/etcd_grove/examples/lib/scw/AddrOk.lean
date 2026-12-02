@@ -2,7 +2,7 @@
 
 `scw.AddrOk`'s proof (notes/scw.md; until 2026-12-01 vsrnet's, paxosnet's and swiftnet's copies, of
 hraftnet's, itself etcd/dist's `deployment.AddrOk` proof, the code being the same). The first loop follows `scanGo` (the
-pieces between the separators into `parts`), the second runs `decimal` on each piece (`decimalM`),
+pieces between the separators into `parts`), the second runs `Decimal` on each piece (`decimalM`),
 the result is `goAddrOk a`, which is `addrOk a` (`goAddrOk_eq`). Etcd's premise
 `a.length + 1 < 2 ^ 63` comes from the loop condition's `len(a)` (`wp_string_len_maxAddr`: at most
 `maxAddr`).
@@ -10,7 +10,7 @@ the result is `goAddrOk a`, which is `addrOk a` (`goAddrOk_eq`). Etcd's premise
 module
 
 public import Net.Spec.github_com.mit_pdos.etcd_grove.examples.lib.scw.AddrOk
-public import Net.Spec.github_com.mit_pdos.etcd_grove.examples.lib.scw.decimal
+public import Net.Spec.github_com.mit_pdos.etcd_grove.examples.lib.scw.Decimal
 public import Perennial.Proof.github_com.mit_pdos.perennial.goose.model.strings.Base
 
 @[expose] public section
@@ -63,7 +63,7 @@ private theorem addr_close (Φ : val → IProp GF) (b1 b2 : Bool) (h : b1 = b2) 
   iapply H
   itrivial
 
-theorem AddrOk.wp_proof (wp_decimal : decimal.spec (GF := GF) (hG := hG)) : AddrOk.spec (GF := GF) (hG := hG) := by
+theorem AddrOk.wp_proof (wp_Decimal : Decimal.spec (GF := GF) (hG := hG)) : AddrOk.spec (GF := GF) (hG := hG) := by
   intro a
   wp_start
   try wp_auto
@@ -235,10 +235,10 @@ theorem AddrOk.wp_proof (wp_decimal : decimal.spec (GF := GF) (hG := hG)) : Addr
       try wp_auto
       rw [if_pos ⟨Hk0, by word⟩]
       try wp_auto
-      wp_apply wp_decimal as %w %ok %Hdec
+      wp_apply wp_Decimal as %w %ok %Hdec
       try wp_auto
       cases ok
-      · -- `decimal` refused the piece
+      · -- `Decimal` refused the piece
         have hbad : addrOk a = false := by
           rw [← goAddrOk_eq]
           exact goAddrOk_dec_none Hsome (List.mem_of_getElem? hxk) (by simpa using Hdec.symm)

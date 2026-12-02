@@ -420,7 +420,7 @@ theorem Facts.set_ne (M : Facts) {k k' : FKey} (v : FVal) (h : k' ≠ k) : M.set
 /-- A valid record: at its configuration, or empty. -/
 theorem valid_cases {M : Facts} (hM : Valid M) :
     (∃ c, CfgOf M c ∧ c.Ok ∧ ValidAt c M) ∨ ∀ k, M k = none := by
-  unfold Valid at hM; unfold CfgOf
+  unfold model.Valid at hM; unfold CfgOf
   split at hM
   · rename_i c h; exact Or.inl ⟨c, h, hM⟩
   · exact Or.inr hM

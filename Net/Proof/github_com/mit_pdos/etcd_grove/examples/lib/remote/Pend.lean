@@ -486,7 +486,7 @@ theorem pend_choice (hE : (↑pendN : CoPset) ⊆ ⊤ \ R.Eop) (S : ModelSpec GF
     cases hw : R.B.isWrite (R.mi i) with
     | true =>
       -- a write: its one firing commits lintest's update with its answer
-      imod (lc_fupd_elim_later (GF := GF) (E := ⊤)
+      imod (lc_fupd_elim_later (PROP := IProp GF) (E := ⊤)
         (P := linAU (Gg := Gg) S γ (R.Eop ∪ ↑pendN) (R.iv i) K)) $$ Hlc HU with HU
       imodintro
       iexists (fun o => K (R.ov o))
@@ -565,7 +565,7 @@ theorem pend_choice (hE : (↑pendN : CoPset) ⊆ ⊤ \ R.Eop) (S : ModelSpec GF
         by_cases hb : R.encOut (R.ov (R.B.step (R.mi i) st).2) = bs
         · icases Hc with (⟨HU, >Hlc, >Hγc⟩ | Hc)
           · -- the first firing with the answer's bytes: commit here
-            imod (lc_fupd_elim_later (GF := GF) (E := ((⊤ \ R.Eop) \ ↑pendCtxN) \ ↑readN)
+            imod (lc_fupd_elim_later (PROP := IProp GF) (E := ((⊤ \ R.Eop) \ ↑pendCtxN) \ ↑readN)
               (P := linAU (Gg := Gg) S γ (R.Eop ∪ ↑pendN) (R.iv i) K)) $$ Hlc HU with HU
             imod pend_commit_core R hE S hS γ i K _ hsubR st h s0 M nx Hok hg $$ HU Hv
               with ⟨%h', %s', Hv, %Hok', HK⟩
@@ -654,7 +654,7 @@ theorem pend_choice (hE : (↑pendN : CoPset) ⊆ ⊤ \ R.Eop) (S : ModelSpec GF
             $$ Hγo' Hγo with %h
           cases h
           icases HK with (HK | >Htok')
-          · imod (lc_fupd_elim_later (GF := GF) (E := ⊤ \ ↑readN) (P := K (R.ov o))) $$ Hlc HK
+          · imod (lc_fupd_elim_later (PROP := IProp GF) (E := ⊤ \ ↑readN) (P := K (R.ov o))) $$ Hlc HK
               with HK
             imod Hclosec $$ [Htok] with -
             · inext
@@ -671,7 +671,7 @@ theorem pend_choice (hE : (↑pendN : CoPset) ⊆ ⊤ \ R.Eop) (S : ModelSpec GF
   | false =>
     -- no answer will come: commit now, with the unknown output
     simp only [Bool.false_eq_true, ↓reduceIte]
-    imod (lc_fupd_elim_later (GF := GF) (E := ⊤)
+    imod (lc_fupd_elim_later (PROP := IProp GF) (E := ⊤)
       (P := linAU (Gg := Gg) S γ (R.Eop ∪ ↑pendN) (R.iv i) K)) $$ Hlc HU with HU
     have htop : (↑pendCtxN : CoPset) ⊆ ⊤ := fun p _ => CoPset.mem_full
     unfold pendCtx

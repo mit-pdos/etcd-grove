@@ -1005,7 +1005,7 @@ theorem l1_write_of_inv {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet
   replace hb2 : sint.Z (cutSt l o.g p2.1).tag.ts ≤ sint.Z p2.2.ts := by rw [← ec]; exact hb2
   have k1 : tagLt (cutSt l o.g p1.1).tag.toP t.toP := Or.inl (by simp only [model.Tag.toP]; omega)
   have k2 : tagLt (cutSt l o.g p2.1).tag.toP t.toP := Or.inl (by simp only [model.Tag.toP]; omega)
-  have hm := median3_le_of_pair (l := l) (k := o.g) (t := tagMax (cutSt l o.g p1.1).tag.toP
+  have hm := front_le_of_pair (l := l) (k := o.g) (t := tagMax (cutSt l o.g p1.1).tag.toP
     (cutSt l o.g p2.1).tag.toP) hne (le_tagMax_l _ _) (le_tagMax_r _ _)
   refine tagLt_of_le_of_lt hm ?_
   unfold tagMax; split <;> assumption

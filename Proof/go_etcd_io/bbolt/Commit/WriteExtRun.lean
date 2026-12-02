@@ -380,7 +380,7 @@ theorem Tx.write_ext_gen (hLogger : DB.Logger.spec (GF := GF) (hG := hG))
     · iapply (osBytes_nil' (GF := GF) K.p _ _).2; iempintro
     ihave Hd2 : bytesPointsto (GF := GF) (b +ₗ ((4096 * c.1.toNat : Nat) : Int))
         (DFrac.own (1 : Qp).half) (c.2.2.take 0) $$ []
-    · rw [List.take_zero]; unfold bytesPointsto; iempintro
+    · rw [List.take_zero]; unfold bytesPointsto; itrivial
     ihave IH2 : (∃ (w : Nat) (ysd : List ByteG) (om2 : OsMeta) (Lw2 : List (Nat × Nat)),
         "rem" ∷ rem_ptr ↦ W64 ((c.2.2.length - w : Nat) : Int) ∗
         "offset" ∷ offset_ptr ↦ W64 ((4096 * c.1.toNat + w : Nat) : Int) ∗

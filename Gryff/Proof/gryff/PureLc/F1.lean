@@ -36,9 +36,12 @@ theorem mem_lin {l : List Label} {k : Nat} {o : Op} : o ∈ lin l k ↔
 theorem front_zero (l : List Label) : front l 0 = proto.tag0 := by
   have hc : ∀ r, cutSt l 0 r = RState.init r.val := by
     intro r; show stOf r (projR (l.take 0) r) = _; rw [List.take_zero]; rfl
-  simp only [front, hc, RState.init, model.tag0, model.Tag.toP]
-  unfold sint.Z median3 tagMax
-  simp [tagLt, proto.tag0]
+  have e : (fun r : Fin 3 => (cutSt l 0 r).tag.toP) = fun _ => proto.tag0 := by
+    funext r
+    simp only [hc, RState.init, model.tag0, model.Tag.toP]
+    unfold sint.Z
+    simp [proto.tag0]
+  unfold front; rw [e, frontier_const (by decide)]
 
 theorem front_ge0 {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) (k : Nat) :
     tagLe proto.tag0 (front l k) := by
@@ -267,8 +270,7 @@ theorem lin_replay_run {l1 l2 : List Label} {c : Cfg gNet} (h : GRun (Cfg.init g
   -- the frontier: a store's pair
   obtain ⟨r, hr⟩ : ∃ r, (cutSt l k r).tag.toP = front l k := by
     unfold front
-    rcases median3_mem (cutSt l k 0).tag.toP (cutSt l k 1).tag.toP (cutSt l k 2).tag.toP with
-      e | e | e
+    rcases frontier3_mem (fun r => (cutSt l k r).tag.toP) with e | e | e
     · exact ⟨0, e.symm⟩
     · exact ⟨1, e.symm⟩
     · exact ⟨2, e.symm⟩
@@ -282,11 +284,10 @@ theorem lin_replay_run {l1 l2 : List Label} {c : Cfg gNet} (h : GRun (Cfg.init g
     · rename_i e; exact (hs 0 e).symm
     · split
       · rename_i e; exact (hs 1 e).symm
-      · -- the median is one of the three
+      · -- the frontier is one of the three
         rename_i e0 e1
         have e2 : (cutSt l k 2).tag.toP = front l k := by
-          rcases median3_mem (cutSt l k 0).tag.toP (cutSt l k 1).tag.toP (cutSt l k 2).tag.toP
-            with e | e | e
+          rcases frontier3_mem (fun r => (cutSt l k r).tag.toP) with e | e | e
           · exact absurd e.symm e0
           · exact absurd e.symm e1
           · exact e.symm

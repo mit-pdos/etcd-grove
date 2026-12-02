@@ -1,19 +1,23 @@
 /-
-The package fact of `github.com/google/uuid` (its model, models/uuid; dsv-retire-2, 2026-11-25,
-mit-pdos/etcd-grove#49 step 2): `True`. Translated with the bodies of `New`, `NewRandom`, `Must`,
-`UUID.ID` and its variable `xvalues`, with its imports `encoding/binary` and goose's `primitive`
-(`Dsverify/Code/github_com/google/uuid.toml`), so its dependencies hold their facts (`New`'s
-`BigEndian.PutUint64` reads `encoding/binary`'s). Until then names only, its fact `True` written
-by hand in `Init.lean`, beside the trust-boundary axiom `wp_initialize'`.
-The model rests on its premise (models/README.md, `models/uuid/doc.go`): the program never assigns
-`crypto/rand.Reader` and is not built with boringcrypto (then v1.3.1's `NewRandom` reads 16 bytes that
-cannot fail, which the model draws from `primitive.RandomUint64`).
+The package fact of `github.com/google/uuid` (v1.3.1, translated from its real code since 2026-12-02,
+Perennial's crypto/rand plan §9): `rander` holds the default reader, `crypto/rand.Reader`'s value
+(`crypto.internal.rand.defaultReader`), and `poolEnabled` holds `false`, both for good: their
+initializers write them (`rander = rand.Reader`, `poolEnabled = false`) and only the untranslated
+`SetRand`, `EnableRandPool` and `DisableRandPool` write them after, so no verified program does (a
+program that calls them is outside the specs, as one assigning `crypto/rand.Reader` is outside
+Perennial's). So `NewRandom` reads 16 bytes from the default reader, which fills them and returns no
+error (`crypto.internal.rand.wp_defaultReader_readerOk`), and never takes the pool's branch. (Until
+2026-12-02 uuid was translated from its model, models/uuid, `NewRandom` over goose's
+`primitive.RandomUint64`, its fact `True`; until dsv-retire-2, 2026-11-25, names only.)
 -/
 module
 
 public import SwiftPaxos.GeneratedProof.github_com.google.uuid
 public import Perennial.Proof.encoding.binary.Base
-public import Perennial.Proof.github_com.goose_lang.primitive.Base
+public import Perennial.Proof.crypto.rand.Base
+public import Perennial.Proof.io.Base
+public import Perennial.Proof.sync.Base
+public import Perennial.Proof.time.Base
 
 @[expose] public section
 
@@ -47,10 +51,20 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
+/-- The package-initialized state (the file header): `rander` holds the default reader and
+`poolEnabled` `false`, for good. -/
+abbrev isInitialized : IProp GF :=
+  iprop(globalAddr rander ↦□ crypto.internal.rand.defaultReader ∗ globalAddr poolEnabled ↦□ false)
+
 instance isPkgInit_inst : IsPkgInit (IProp GF) pkg_id.github_com.google.uuid :=
-  define_is_pkg_init iprop(True)
+  define_is_pkg_init
+    iprop(globalAddr rander ↦□ crypto.internal.rand.defaultReader ∗ globalAddr poolEnabled ↦□ false)
 instance get_isPkgInit_wf_inst : GetIsPkgInitWf (IProp GF) pkg_id.github_com.google.uuid :=
   build_get_is_pkg_init_wf
+
+theorem isInitialized_access :
+    isPkgInit (PROP := IProp GF) pkg_id.github_com.google.uuid ⊢ isInitialized (GF := GF) := by
+  with_unfolding_all exact isPkgInit_access (PROP := IProp GF) pkg_id.github_com.google.uuid
 
 end def_
 

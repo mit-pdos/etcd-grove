@@ -51,7 +51,6 @@ whose workloads are all `kv` and whose members run with auth off. -/
 def etcd_kv_safe_nocrash.spec : Prop :=
   ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions] [client_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Assumptions]
-    [log.NewModel]
     (d : Deployment)
     -- M1's scope (the only premise beyond `etcd_robust_nocrash.spec`'s)
     (Hscope : KvOnly d ∧ d.cfg.auth = false)
@@ -63,9 +62,10 @@ def etcd_kv_safe_nocrash.spec : Prop :=
     (Hσn : σn.length = d.nodeList.length ∧ ∀ σ ∈ σn, ClientStart σ)
     -- `ETCD_VERIFY` off (the deployment's value of the variable enables no check)
     (HEnv : EtcdVerifyOff)
-    -- the run's `fips140` GODEBUG setting off (Perennial's environment premise: `crypto/sha1`, which
+    -- the run's `fips140` GODEBUG setting unset or off (raft's `crypto/rand` initializer; `crypto/sha1`, which
     -- the programs' check of the deployment computes the member ids with, panics in `fips140=only`)
-    (Hfips : crypto.fips140.GodebugFips140Off),
+    (Hfips : crypto.fips140.godebugFips140 = go!"" ∨
+      crypto.fips140.godebugFips140 = go!"off"),
     Robust [] (machines d σs σc σn) g (threads := etcdThreads) (bound := etcdSteps)
 
 end etcd_dist

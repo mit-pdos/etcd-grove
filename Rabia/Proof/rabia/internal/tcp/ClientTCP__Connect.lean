@@ -153,7 +153,7 @@ theorem wp_ClientTCP_RecvHandler (D : TcpDeps (GF := GF)) (γ : Names) (cf : RCf
     ihave ⟨Hbr, Hp⟩ := rdOwn_proto br cid false _ _ $$ Hbr
     wp_auto_lc 1
     iapply fupd_wp
-    imod (lc_fupd_elim_later (GF := GF) (E := ⊤)) $$ Hlc1 Hp with #Hp
+    imod (lc_fupd_elim_later (PROP := IProp GF) (E := ⊤)) $$ Hlc1 Hp with #Hp
     ihave #Hrepq := proxyQ_read γ (c % cf.n) cid c hc rs Hrs q Hq $$ [$Hp $Hs]
     imodintro
     wp_apply wp_bag_send γc.recv rc v (repP γ c) $$ [$Hbag]

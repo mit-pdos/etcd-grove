@@ -79,7 +79,7 @@ local macro "bad_finish" hne:ident : tactic => `(tactic|
 
 section boot
 variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
-  [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions] [log.NewModel]
+  [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
 
 /-- The WP of `serverBootBad`, from no package initialized and the main thread's token, under any ghost state over
 the statement's local context (no file or network resource: the program returns before using one). -/
@@ -102,7 +102,7 @@ theorem serverBadWp [srv_sem : server.Assumptions]
   ihave Hown := ownInitializing_of_empty (server.getIsPkgInit (GF := etcdDistGF)) $$ Hgs
   imodintro
   unfold serverProg
-  wp_apply (server.wp_initialize' _ server.getIsPkgInit_wf) $$ [Hown Hns] as ⟨-, #Hpkg⟩
+  wp_apply (server.wp_initialize' Hfips _ server.getIsPkgInit_wf) $$ [Hown Hns] as ⟨-, #Hpkg⟩
   · iframe
   wp_bind (deploymentLit d)
   iapply wp_deploymentLit
@@ -158,7 +158,7 @@ theorem clientBadWp [cl_sem : client.Assumptions]
   ihave Hown := ownInitializing_of_empty (client.getIsPkgInit (GF := etcdDistGF)) $$ Hgs
   imodintro
   unfold clientProg
-  wp_apply (client.wp_initialize' _ client.getIsPkgInit_wf) $$ [Hown Hns] as ⟨-, #Hpkg⟩
+  wp_apply (client.wp_initialize' Hfips _ client.getIsPkgInit_wf) $$ [Hown Hns] as ⟨-, #Hpkg⟩
   · iframe
   wp_bind (deploymentLit d)
   iapply wp_deploymentLit
@@ -213,7 +213,7 @@ theorem nodeBadWp [cl_sem : client.Assumptions]
   ihave Hown := ownInitializing_of_empty (client.getIsPkgInit (GF := etcdDistGF)) $$ Hgs
   imodintro
   unfold nodeProg
-  wp_apply (client.wp_initialize' _ client.getIsPkgInit_wf) $$ [Hown Hns] as ⟨-, #Hpkg⟩
+  wp_apply (client.wp_initialize' Hfips _ client.getIsPkgInit_wf) $$ [Hown Hns] as ⟨-, #Hpkg⟩
   · iframe
   wp_bind (deploymentLit d)
   iapply wp_deploymentLit
@@ -248,7 +248,7 @@ end boot
 (`serverBootBad`, `clientBootBad`, `nodeBootBad`). -/
 theorem etcdBootNCBad_holds :
     EtcdBootNCBad := by
-  intro _ lctx _ _ _ _ d Hd σs σc σn Hfips _ hb i m hm
+  intro _ lctx _ _ _ d Hd σs σc σn Hfips _ hb i m hm
   rcases machines_prog hm with ⟨k, σ, rfl⟩ | ⟨j, σ, rfl⟩ | ⟨n, σ, rfl⟩
   · exact serverBootBad d Hd Hfips k σ
   · exact clientBootBad d Hd Hfips j σ
@@ -285,7 +285,7 @@ stable machine's program checks the deployment and returns (`serverBadWp`, `clie
 the stable machines by `etcdBootNCBad_holds`'s lemmas). -/
 theorem etcdBootCBad_holds :
     EtcdBootCBad := by
-  intro _ lctx _ _ _ _ _ _ _ _ d Hd σs σc σn Hfips _ hb
+  intro _ lctx _ _ _ _ _ _ _ d Hd σs σc σn Hfips _ hb
   refine ⟨fun i m hm => ?_, fun j m hm => ?_⟩
   · simp only [servers, List.getElem?_mapIdx] at hm
     obtain ⟨σ, -, rfl⟩ := Option.map_eq_some_iff.mp hm

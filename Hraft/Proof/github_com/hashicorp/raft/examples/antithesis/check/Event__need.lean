@@ -38,7 +38,7 @@ theorem Event.need.wp_proof : Event.need.spec (GF := GF) (hG := hG) := by
   all_goals try wp_auto
   all_goals wp_if_destruct <;> try (exfalso; first | exact hb.1 Hif | exact Hif hb.2)
   all_goals try wp_auto
-  all_goals (iapply HΦ; iempintro)
+  all_goals (iapply HΦ; itrivial)
 
 end proof
 

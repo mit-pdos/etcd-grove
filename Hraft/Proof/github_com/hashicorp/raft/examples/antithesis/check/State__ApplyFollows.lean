@@ -52,10 +52,10 @@ theorem State.ApplyFollows.wp_proof
     wp_apply wp_lc p s k c y $$ [Hs]
     · iframe Hs; ipureintro; exact ⟨Hk0, Hk1, Hcb, hy⟩
     wpx
-    iapply HΦ; iempintro
+    iapply HΦ; itrivial
   · rw [h2 (by simp only [decide_eq_false_iff_not]; rw [← Hwv]; omega)]
     wpx
-    iapply HΦ; iempintro
+    iapply HΦ; itrivial
 
 end proof
 

@@ -118,7 +118,7 @@ theorem State.recoveredTail.wp_proof (wp_lastIndex : Event.lastIndex.spec (GF :=
             try wp_auto
             simp [orM, andM, hge, hA, hB, hC, hj0] at hr
             subst hr
-            iapply HΦ; iempintro
+            iapply HΦ; itrivial
           · have hj0 : jv ≠ 0 := by rw [← Hwjv]; intro h; apply Hif; word
             have hj0' : (jv != 0) = true := by simp [hj0]
             try wp_auto
@@ -132,7 +132,7 @@ theorem State.recoveredTail.wp_proof (wp_lastIndex : Event.lastIndex.spec (GF :=
               rw [decide_w64_eq, Hw8, Hw9]; cases h : (li == s.junkAt (sint.nat k)) <;> simp_all
             simp [orM, andM, hge, hA, hB, hC, hj0, hj0'] at hr
             subst hr
-            first | (iapply HΦ; iempintro) | (rw [hjj]; iapply HΦ; iempintro) | (rw [hjj]; simp; iapply HΦ; iempintro)
+            first | (iapply HΦ; itrivial) | (rw [hjj]; iapply HΦ; itrivial) | (rw [hjj]; simp; iapply HΦ; itrivial)
         · have hC : ¬ li ≤ si := by rw [← Hw5, ← Hw6]; exact Hif
           cases h5 : bootFirst ev with
           | error _ => simp [orM, andM, hge, hA, hB, hC, h5] at hr
@@ -154,7 +154,7 @@ theorem State.recoveredTail.wp_proof (wp_lastIndex : Event.lastIndex.spec (GF :=
               try wp_auto
               simp [orM, andM, hge, hA, hB, hC, h5, hD, hj0] at hr
               subst hr
-              iapply HΦ; iempintro
+              iapply HΦ; itrivial
             · have hj0 : jv ≠ 0 := by rw [← Hwjv]; intro h; apply Hif; word
               have hj0' : (jv != 0) = true := by simp [hj0]
               try wp_auto
@@ -168,7 +168,7 @@ theorem State.recoveredTail.wp_proof (wp_lastIndex : Event.lastIndex.spec (GF :=
                 rw [decide_w64_eq, Hw8, Hw9]; cases h : (li == s.junkAt (sint.nat k)) <;> simp_all
               simp [orM, andM, hge, hA, hB, hC, h5, hD, hj0, hj0'] at hr
               subst hr
-              first | (iapply HΦ; iempintro) | (rw [hjj]; iapply HΦ; iempintro) | (rw [hjj]; simp; iapply HΦ; iempintro)
+              first | (iapply HΦ; itrivial) | (rw [hjj]; iapply HΦ; itrivial) | (rw [hjj]; simp; iapply HΦ; itrivial)
           · have hD : bf ≠ sint.Z b + 1 := by rw [← Hw7, ← hb1]; intro h; apply Hif; word
             have hD' := Ne.symm hD
             try wp_auto
@@ -185,7 +185,7 @@ theorem State.recoveredTail.wp_proof (wp_lastIndex : Event.lastIndex.spec (GF :=
               try wp_auto
               simp [orM, andM, hge, hA, hB, hC, h5, hD, hD', hj0] at hr
               subst hr
-              iapply HΦ; iempintro
+              iapply HΦ; itrivial
             · have hj0 : jv ≠ 0 := by rw [← Hwjv]; intro h; apply Hif; word
               have hj0' : (jv != 0) = true := by simp [hj0]
               try wp_auto
@@ -199,7 +199,7 @@ theorem State.recoveredTail.wp_proof (wp_lastIndex : Event.lastIndex.spec (GF :=
                 rw [decide_w64_eq, Hw8, Hw9]; cases h : (li == s.junkAt (sint.nat k)) <;> simp_all
               simp [orM, andM, hge, hA, hB, hC, h5, hD, hD', hj0, hj0'] at hr
               subst hr
-              first | (iapply HΦ; iempintro) | (rw [hjj]; iapply HΦ; iempintro) | (rw [hjj]; simp; iapply HΦ; iempintro)
+              first | (iapply HΦ; itrivial) | (rw [hjj]; iapply HΦ; itrivial) | (rw [hjj]; simp; iapply HΦ; itrivial)
       · have hB : termAt (effLog l sn (sint.Z b)) li ≠ lt := by rw [← hA, ← HL1, ← Hwt]; intro h; apply Hif; word
         have hB' := Ne.symm hB
         try wp_auto
@@ -212,7 +212,7 @@ theorem State.recoveredTail.wp_proof (wp_lastIndex : Event.lastIndex.spec (GF :=
           try wp_auto
           simp [orM, andM, hge, hA, hB, hB', hj0] at hr
           subst hr
-          iapply HΦ; iempintro
+          iapply HΦ; itrivial
         · have hj0 : jv ≠ 0 := by rw [← Hwjv]; intro h; apply Hif; word
           have hj0' : (jv != 0) = true := by simp [hj0]
           try wp_auto
@@ -226,7 +226,7 @@ theorem State.recoveredTail.wp_proof (wp_lastIndex : Event.lastIndex.spec (GF :=
             rw [decide_w64_eq, Hw8, Hw9]; cases h : (li == s.junkAt (sint.nat k)) <;> simp_all
           simp [orM, andM, hge, hA, hB, hB', hj0, hj0'] at hr
           subst hr
-          first | (iapply HΦ; iempintro) | (rw [hjj]; iapply HΦ; iempintro) | (rw [hjj]; simp; iapply HΦ; iempintro)
+          first | (iapply HΦ; itrivial) | (rw [hjj]; iapply HΦ; itrivial) | (rw [hjj]; simp; iapply HΦ; itrivial)
     · have hA : ((effLog l sn (sint.Z b)).length : Int) ≠ li := by rw [← HL0, ← Hul]; intro h; apply Hif; word
       have hA' := Ne.symm hA
       try wp_auto
@@ -239,7 +239,7 @@ theorem State.recoveredTail.wp_proof (wp_lastIndex : Event.lastIndex.spec (GF :=
         try wp_auto
         simp [orM, andM, hge, hA, hA', hj0] at hr
         subst hr
-        iapply HΦ; iempintro
+        iapply HΦ; itrivial
       · have hj0 : jv ≠ 0 := by rw [← Hwjv]; intro h; apply Hif; word
         have hj0' : (jv != 0) = true := by simp [hj0]
         try wp_auto
@@ -253,7 +253,7 @@ theorem State.recoveredTail.wp_proof (wp_lastIndex : Event.lastIndex.spec (GF :=
           rw [decide_w64_eq, Hw8, Hw9]; cases h : (li == s.junkAt (sint.nat k)) <;> simp_all
         simp [orM, andM, hge, hA, hA', hj0, hj0'] at hr
         subst hr
-        first | (iapply HΦ; iempintro) | (rw [hjj]; iapply HΦ; iempintro) | (rw [hjj]; simp; iapply HΦ; iempintro)
+        first | (iapply HΦ; itrivial) | (rw [hjj]; iapply HΦ; itrivial) | (rw [hjj]; simp; iapply HΦ; itrivial)
   · have hge : ¬ li ≥ si := by rw [← Hw1, ← Hw2]; exact Hif
     cases h4 : bootSnapTerm ev with
     | error _ => simp [hge, h4] at hr
@@ -300,7 +300,7 @@ theorem State.recoveredTail.wp_proof (wp_lastIndex : Event.lastIndex.spec (GF :=
             try wp_auto
             simp [orM, andM, hge, hA, hB, hC, hj0] at hr
             subst hr
-            iapply HΦ; iempintro
+            iapply HΦ; itrivial
           · have hj0 : jv ≠ 0 := by rw [← Hwjv]; intro h; apply Hif; word
             have hj0' : (jv != 0) = true := by simp [hj0]
             try wp_auto
@@ -314,7 +314,7 @@ theorem State.recoveredTail.wp_proof (wp_lastIndex : Event.lastIndex.spec (GF :=
               rw [decide_w64_eq, Hw8, Hw9]; cases h : (li == s.junkAt (sint.nat k)) <;> simp_all
             simp [orM, andM, hge, hA, hB, hC, hj0, hj0'] at hr
             subst hr
-            first | (iapply HΦ; iempintro) | (rw [hjj]; iapply HΦ; iempintro) | (rw [hjj]; simp; iapply HΦ; iempintro)
+            first | (iapply HΦ; itrivial) | (rw [hjj]; iapply HΦ; itrivial) | (rw [hjj]; simp; iapply HΦ; itrivial)
         · have hC : ¬ li ≤ si := by rw [← Hw5, ← Hw6]; exact Hif
           cases h5 : bootFirst ev with
           | error _ => simp [orM, andM, hge, hA, hB, hC, h5] at hr
@@ -336,7 +336,7 @@ theorem State.recoveredTail.wp_proof (wp_lastIndex : Event.lastIndex.spec (GF :=
               try wp_auto
               simp [orM, andM, hge, hA, hB, hC, h5, hD, hj0] at hr
               subst hr
-              iapply HΦ; iempintro
+              iapply HΦ; itrivial
             · have hj0 : jv ≠ 0 := by rw [← Hwjv]; intro h; apply Hif; word
               have hj0' : (jv != 0) = true := by simp [hj0]
               try wp_auto
@@ -350,7 +350,7 @@ theorem State.recoveredTail.wp_proof (wp_lastIndex : Event.lastIndex.spec (GF :=
                 rw [decide_w64_eq, Hw8, Hw9]; cases h : (li == s.junkAt (sint.nat k)) <;> simp_all
               simp [orM, andM, hge, hA, hB, hC, h5, hD, hj0, hj0'] at hr
               subst hr
-              first | (iapply HΦ; iempintro) | (rw [hjj]; iapply HΦ; iempintro) | (rw [hjj]; simp; iapply HΦ; iempintro)
+              first | (iapply HΦ; itrivial) | (rw [hjj]; iapply HΦ; itrivial) | (rw [hjj]; simp; iapply HΦ; itrivial)
           · have hD : bf ≠ sint.Z b + 1 := by rw [← Hw7, ← hb1]; intro h; apply Hif; word
             have hD' := Ne.symm hD
             try wp_auto
@@ -367,7 +367,7 @@ theorem State.recoveredTail.wp_proof (wp_lastIndex : Event.lastIndex.spec (GF :=
               try wp_auto
               simp [orM, andM, hge, hA, hB, hC, h5, hD, hD', hj0] at hr
               subst hr
-              iapply HΦ; iempintro
+              iapply HΦ; itrivial
             · have hj0 : jv ≠ 0 := by rw [← Hwjv]; intro h; apply Hif; word
               have hj0' : (jv != 0) = true := by simp [hj0]
               try wp_auto
@@ -381,7 +381,7 @@ theorem State.recoveredTail.wp_proof (wp_lastIndex : Event.lastIndex.spec (GF :=
                 rw [decide_w64_eq, Hw8, Hw9]; cases h : (li == s.junkAt (sint.nat k)) <;> simp_all
               simp [orM, andM, hge, hA, hB, hC, h5, hD, hD', hj0, hj0'] at hr
               subst hr
-              first | (iapply HΦ; iempintro) | (rw [hjj]; iapply HΦ; iempintro) | (rw [hjj]; simp; iapply HΦ; iempintro)
+              first | (iapply HΦ; itrivial) | (rw [hjj]; iapply HΦ; itrivial) | (rw [hjj]; simp; iapply HΦ; itrivial)
       · have hB : termAt (effLog l sn (sint.Z b)) si ≠ st := by rw [← hA, ← HL1, ← Hwt]; intro h; apply Hif; word
         have hB' := Ne.symm hB
         try wp_auto
@@ -394,7 +394,7 @@ theorem State.recoveredTail.wp_proof (wp_lastIndex : Event.lastIndex.spec (GF :=
           try wp_auto
           simp [orM, andM, hge, hA, hB, hB', hj0] at hr
           subst hr
-          iapply HΦ; iempintro
+          iapply HΦ; itrivial
         · have hj0 : jv ≠ 0 := by rw [← Hwjv]; intro h; apply Hif; word
           have hj0' : (jv != 0) = true := by simp [hj0]
           try wp_auto
@@ -408,7 +408,7 @@ theorem State.recoveredTail.wp_proof (wp_lastIndex : Event.lastIndex.spec (GF :=
             rw [decide_w64_eq, Hw8, Hw9]; cases h : (li == s.junkAt (sint.nat k)) <;> simp_all
           simp [orM, andM, hge, hA, hB, hB', hj0, hj0'] at hr
           subst hr
-          first | (iapply HΦ; iempintro) | (rw [hjj]; iapply HΦ; iempintro) | (rw [hjj]; simp; iapply HΦ; iempintro)
+          first | (iapply HΦ; itrivial) | (rw [hjj]; iapply HΦ; itrivial) | (rw [hjj]; simp; iapply HΦ; itrivial)
     · have hA : ((effLog l sn (sint.Z b)).length : Int) ≠ si := by rw [← HL0, ← Hul]; intro h; apply Hif; word
       have hA' := Ne.symm hA
       try wp_auto
@@ -421,7 +421,7 @@ theorem State.recoveredTail.wp_proof (wp_lastIndex : Event.lastIndex.spec (GF :=
         try wp_auto
         simp [orM, andM, hge, hA, hA', hj0] at hr
         subst hr
-        iapply HΦ; iempintro
+        iapply HΦ; itrivial
       · have hj0 : jv ≠ 0 := by rw [← Hwjv]; intro h; apply Hif; word
         have hj0' : (jv != 0) = true := by simp [hj0]
         try wp_auto
@@ -435,7 +435,7 @@ theorem State.recoveredTail.wp_proof (wp_lastIndex : Event.lastIndex.spec (GF :=
           rw [decide_w64_eq, Hw8, Hw9]; cases h : (li == s.junkAt (sint.nat k)) <;> simp_all
         simp [orM, andM, hge, hA, hA', hj0, hj0'] at hr
         subst hr
-        first | (iapply HΦ; iempintro) | (rw [hjj]; iapply HΦ; iempintro) | (rw [hjj]; simp; iapply HΦ; iempintro)
+        first | (iapply HΦ; itrivial) | (rw [hjj]; iapply HΦ; itrivial) | (rw [hjj]; simp; iapply HΦ; itrivial)
 
 end proof
 

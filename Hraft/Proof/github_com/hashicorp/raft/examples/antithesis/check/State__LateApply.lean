@@ -62,7 +62,7 @@ theorem State.LateApply.wp_proof
     icases Hpv with %Hnull
     subst Hnull
     wpx
-    iapply HΦ; iempintro
+    iapply HΦ; itrivial
   | some m =>
     iintro #Hpv
     rw [hpk] at Hb
@@ -81,7 +81,7 @@ theorem State.LateApply.wp_proof
     · simp only [hi, Bool.not_false, if_true] at Hb
       cases Hb
       wpx
-      iapply HΦ; iempintro
+      iapply HΦ; itrivial
     · simp only [hi, Bool.not_true, Bool.false_eq_true, if_false] at Hb
       obtain ⟨x, hx, Hb⟩ := bind_ok Hb
       wpx
@@ -129,21 +129,21 @@ theorem State.LateApply.wp_proof
             wp_if_destruct
             · wpx
               simp only [Ht, Hif, _root_.decide_true, Bool.true_and]
-              iapply HΦ; iempintro
+              iapply HΦ; itrivial
             · wpx
               simp only [Ht, Hif, _root_.decide_true, _root_.decide_false, Bool.true_and, Bool.false_and]
-              iapply HΦ; iempintro
+              iapply HΦ; itrivial
           · wpx
             simp only [Hif, _root_.decide_false, Bool.false_and]
-            iapply HΦ; iempintro
+            iapply HΦ; itrivial
         · rw [if_pos (by simp only [Bool.not_eq_true', decide_eq_false_iff_not]; rw [← Hwlv, ← Hwi2]; omega)] at Hb
           cases Hb
           wpx
-          iapply HΦ; iempintro
+          iapply HΦ; itrivial
       · rw [if_pos (by simp only [Bool.not_eq_true', decide_eq_false_iff_not]; rw [← Hsl, ← Hwi]; simpa using Hif)] at Hb
         cases Hb
         wpx
-        iapply HΦ; iempintro
+        iapply HΦ; itrivial
 
 end proof
 

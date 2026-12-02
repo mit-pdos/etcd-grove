@@ -29,7 +29,7 @@ of the real runs is the Go checks' (`examples/raft/kvraft`'s `validate_test.go`,
 included). Every address the UDP endpoint uses is then canonical (`Net.addrOk`, which the UDP
 extension's `ValidDest` uses), so `openUDP`'s check of its own address cannot fail.
 
-**The premises** are kvraft's, verbatim. The UDP extension adds none: `Robust` requires its initial
+**The premises** are kvraft's, verbatim (the `fips140` setting's among them). The UDP extension adds none: `Robust` requires its initial
 state (`Udp.UdpGlobal.init`: no datagram sent; a fresh machine has no socket). `dir` holds both of a
 replica's files (its storage, `replica-<id>`, and its boot counter, `udp-boot-<id>`); empty at the
 start.
@@ -51,13 +51,20 @@ Go's `net.ListenUDP`, `(*UDPConn).WriteToUDP` and `(*UDPConn).ReadFromUDP` are t
 * Threads: fewer than `kvraftUdpThreads = 2 ^ 61 + 1` per machine, which excludes nothing: a machine starts with one thread and each step forks at most one.
 
 Safety only, as kvraft's.
+
+**The `fips140` setting** (a premise on the machines' initial state, the plain line before the
+conclusion): every process is launched with `GODEBUG`'s `fips140` setting unset or `off`
+(`crypto.fips140.godebugFips140`, Perennial's opaque text of the setting). The model has one
+`godebugFips140` for all machines, which is the same condition on each of them. Go reads the setting
+once, at `crypto/internal/fips140`'s `init` (which the program runs: raft imports `crypto/rand`), and it
+cannot change afterwards. Any value other than `on`, `only`, `debug`, `off` or `""` panics there;
+`on`, `only` and `debug` turn on FIPS 140-3 mode, which the models do not describe.
 -/
 module
 
 public import KvRaft.Proof.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.cmd.kvraft_udp.TopLevelDefs
 public import KvRaft.Spec.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.TopLevelRobustness
 public import Robustness.Statement
-public import Proof.log.NewModel
 
 @[expose] public section
 
@@ -80,13 +87,13 @@ variable [go_gctx : GoGlobalContext]
 `replicas[i].1` and runs on the machine `replicas[i].2`; the client runs on the machine `σc`. -/
 def kvraft_udp_robust.spec : Prop :=
   ∀ [lctx : GoLocalContext] [sem : go.Semantics]
-    [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.kvraft.kvcheck.Assumptions]
-    [log_sem : log.NewModel],
+    [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.kvraft.kvcheck.Assumptions],
   ∀ (cl : ClusterConfig) (dir : GoString) (replicas : List (GoString × state)) (σc : state)
     (g : GlobalState),
     (∀ a σ, (a, σ) ∈ replicas →
       dir ∈ (fsOf σ).fs.roots.map (·.1) ∧                 -- dir is an empty root
       ∀ c, (fsOf σ).lookup (joinPath dir [c]) = none) →
+    (crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off") →
     let addrs := List.intercalate go!"," (replicas.map (·.1))
     Robustness.Robust
       (replicas.mapIdx fun i p => (kvraftUdpReplicaProgram cl addrs dir (W64 ((i : Int) + 1)), p.2))
@@ -97,12 +104,12 @@ def kvraft_udp_robust.spec : Prop :=
 UDP. A corollary of `kvraft_udp_robust`. -/
 def kvraft_udp_robust_example.spec : Prop :=
   ∀ [lctx : GoLocalContext] [sem : go.Semantics]
-    [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.kvraft.kvcheck.Assumptions]
-    [log_sem : log.NewModel],
+    [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.kvraft.kvcheck.Assumptions],
   ∀ (σ₁ σ₂ σ₃ σ₄ σ₅ σc : state) (g : GlobalState),
     (∀ σ ∈ [σ₁, σ₂, σ₃, σ₄, σ₅],
       go!"/var/lib/kvraft" ∈ (fsOf σ).fs.roots.map (·.1) ∧
       ∀ c, (fsOf σ).lookup (joinPath go!"/var/lib/kvraft" [c]) = none) →
+    (crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off") →
     let addrs := go!"10.0.0.1:7001,10.0.0.2:7001,10.0.0.3:7001,10.0.0.4:7001,10.0.0.5:7001"
     let dir := go!"/var/lib/kvraft"
     Robustness.Robust

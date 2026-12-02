@@ -63,8 +63,8 @@ abbrev antMainSpec : Prop :=
 /-- **The harness never fails**, from `Main`'s spec (see the file header). -/
 theorem antithesis_adequate_of [lctx : GoLocalContext] [sem : go.Semantics]
     [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Assumptions]
-    [hLog : log.NewModel]
     (wp_Main : antMainSpec)
+    (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
     (σ : state) (g : GlobalState) (Hlctx : σ.goState.goLctx = lctx) (Hinit : IsInit σ)
     (Hthreads : σ.threads = 1)
     (n : Nat) (Hn : n < antStepBound) (κs : List Observation) (t2 : List Expr) (σ2 : CfgState)
@@ -83,7 +83,7 @@ theorem antithesis_adequate_of [lctx : GoLocalContext] [sem : go.Semantics]
   have Hfits : AntHarness.antRunFits antGF := by
     unfold AntHarness.antRunFits; unfold antStepBound at Hn; rw [HN]; omega
   unfold progOk0
-  refine ⟨_, _, github_com.mit_pdos.etcd_grove.examples.raft.antithesis.wp_initialize' _
+  refine ⟨_, _, github_com.mit_pdos.etcd_grove.examples.raft.antithesis.wp_initialize' hfips _
     github_com.mit_pdos.etcd_grove.examples.raft.antithesis.getIsPkgInit_wf, ?_⟩
   iintro #Hpkg Htok
   wp_apply (wp_Main Hfits) $$ [Hpkg Htok]

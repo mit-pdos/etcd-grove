@@ -39,7 +39,7 @@ variable [go_gctx : GoGlobalContext]
 (`Spec/github_com/mit_pdos/etcd_grove/examples/raft/antithesis/TopLevelRobustness.lean`). -/
 theorem raft_antithesis_robust_durable :
     raft_antithesis_robust_durable.spec := by
-  intro lctx sem package_sem hLog σ g
+  intro lctx sem package_sem σ g hfips
   have wp_Main : antMainSpec := by
     intro hG _ _
     letI : MemStorReg antGF := ⟨default⟩
@@ -48,7 +48,7 @@ theorem raft_antithesis_robust_durable :
     exact AntHarness.wp_MainB2 (GF := antGF) (hG := hG)
   exact
     Robustness.Robust.of_single_below fun hf n κs t2 σ2 hn Hsteps =>
-      (antithesis_adequate_of wp_Main σ g hf.1 hf.2.1 hf.2.2 n hn κs t2 σ2 Hsteps).2
+      (antithesis_adequate_of wp_Main hfips σ g hf.1 hf.2.1 hf.2.2 n hn κs t2 σ2 Hsteps).2
 
 end closed
 end EtcdGrove
