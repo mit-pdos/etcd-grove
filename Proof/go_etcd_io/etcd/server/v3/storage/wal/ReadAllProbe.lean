@@ -70,10 +70,13 @@ theorem readAll_prefix_file (M : WalMarshal) (U : WalUnmarshal) (hU : U.Ok M)
   rw [← hname]
   wp_apply wp $$ [Hg Hpd Hperm Hn] as %e HH
   · unfold wal.probeOwn; iframe; iframe #
-  icases HH with ⟨-, -, -, -, HH⟩
+  icases HH with ⟨⟨-, -, -, -, HH⟩, #Hd⟩
   iunfold wal.probeOwn at HH
   icases HH with ⟨Hpd, Hperm, Hn, Hg⟩
   iapply HΦ
+  isplitl
+  rotate_left
+  · iexact Hd
   unfold prefixScanState
   iframe Hpkg Hzap Hoi Hsi Hinv Hk
   unfold probeAccess

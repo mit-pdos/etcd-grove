@@ -1287,7 +1287,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.wp_dropStart :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.dropStart.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.dropStart.wp_proof
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.wp_GetIndex
-    _root_.Perennial.EtcdGrove.walfs.fmt.wp_ErrorfErrs
+    _root_.Perennial.EtcdGrove.walfs.fmt.wp_ErrorfErrsTerm
 
 theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_sync
     (P : WalPbIn GF) (Mr : WalMarshal) :
@@ -1776,7 +1776,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_ReadAll
     (_root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.pkg.v3.pbutil.wp_MustUnmarshalMessageWalSnap
     U) h_WalPbIn_UnmarshalEntLaw h_WalPbIn_GetIndexLaw h_WalPbIn_GetTermLaw h_WalPbIn_CloneStLaw
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_tail
-    _root_.Perennial.EtcdGrove.walfs.fmt.wp_ErrorfErrs
+    _root_.Perennial.EtcdGrove.walfs.fmt.wp_ErrorfErrsTerm
     (_root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_ZeroToEndWalTail
     Mr)
     (_root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_FdatasyncWalPend

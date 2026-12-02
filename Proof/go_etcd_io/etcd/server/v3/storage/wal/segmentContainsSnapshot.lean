@@ -104,13 +104,16 @@ theorem wal.segmentContainsSnapshot.wp_proof
     | succ m => simp [hzero] at hb
   · iframe; iframe #
   icases Hopened with (⟨%frs, %lfs, ⟨%he, %hfl, %hll⟩, Hrsl, -, -, -, Hfiles, Hcl⟩ |
-    ⟨%ei, %he, -, -⟩)
+    ⟨%ei, %he, -, (%hw | #Hterm)⟩)
   rotate_left
+  · cases hw
   · subst he
     (try wp_auto)
     iapply HΦ
-    unfold wal.probeOwn
-    iframe; iframe #
+    isplitl
+    · unfold wal.probeOwn
+      iframe; iframe #
+    iright; iexact Hterm
   subst he
   iunfold wal.walCloser at Hcl
   icases Hcl with ⟨%hcl, #Hcl⟩
@@ -172,7 +175,7 @@ theorem wal.segmentContainsSnapshot.wp_proof
   | ok ei =>
     (try wp_auto)
     iunfold decPost at Hpost
-    icases Hpost with ⟨Hpb, #Hans, -⟩
+    icases Hpost with ⟨Hpb, #Hans, #Hue⟩
     ihave Hall := probe_error_streams dec rcp IoE eof ueof fs fsD kD off c (.ok ei) hkD (by simp) $$ [Hpb Hleft]
     · iframe
     ihave ⟨HS, Hclo⟩ := vse_close dir [g] fs fls lfs htie
@@ -193,7 +196,11 @@ theorem wal.segmentContainsSnapshot.wp_proof
       iapply HΦ
       iunfold wal.probeOwn
       icases BigSepL.bigSepL_singleton.1 $$ HS with Hg
-      iframe; iframe #
+      isplitl
+      · iframe; iframe #
+      first
+        | (ileft; ipureintro; rfl)
+        | (iright; iapply errIsTerm_of_decUe _ (by simp) $$ Hue)
   | nil =>
     (try wp_auto)
     iunfold decPost at Hpost

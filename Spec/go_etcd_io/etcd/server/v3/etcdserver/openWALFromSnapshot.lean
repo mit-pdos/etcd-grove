@@ -40,7 +40,7 @@ once repaired or not repairable, `Repair`'s, `RecordSnapshotDrop`'s) is `lg.Fata
 
 Why it is true of Go: `walsnap` holds `snapshot.Metadata`'s index and term (`new(…GetIndex())`, `GetTerm()`), or
 nothing for `nil`; `wal.Open(cfg.Logger, cfg.WALDir(), &walsnap)` (`Open.spec`: the files are there, `o ≠ none`)
-then `ReadAll` (`ReadAll.specTerm`: at the newest valid record, the only one whose read the files' facts
+then `ReadAll` (`ReadAll.spec`, its error `errIsTerm`: at the newest valid record, the only one whose read the files' facts
 determine); on its failure `Close` (state `failed`), `errors.Is(err, io.ErrUnexpectedEOF)`, `Repair` once (the
 files are unchanged: `Repair.spec`'s update commits `o`) and again; on success `RecordSnapshotDrop` (the pending
 drop), then `unmarshalWALMetadata(wmetadata)` of `walMetaEnc id cid` (the etcd fork `d60ae0595`).
