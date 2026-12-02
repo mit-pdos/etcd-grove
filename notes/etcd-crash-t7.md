@@ -1094,3 +1094,30 @@ the three open items (WAL area tie, the image's split, the stop token in the slo
   `memberRestartBoot` rest) to `nsStepC` instead of the generation slot.
 - P4's one `sorry` unchanged (`HNS : nsStepC true γl … c.γ d (memberIdD d i) .none (c.view false)`); sorries 3 (P4,
   A, `clusterStartDCC`); no axiom/opaque; TCB 370/0/89.
+
+## P4-20 (2026-12-02, agent P4-20 of etcd-grove-03): the boot law's mask and the run token; P4-15 (b) not started
+
+**START HERE.**
+- **Done (decided by etcd-grove-03), commit `b165007033`:** `memberGen_boot.law` updates at `⊤ \ ↑memberGenN`
+  (`MemberBoot.lean`; `memberGenN` moved there from `MemberKeepSlot.lean`). **Not at any mask** (the brief's first
+  choice is false): the restart block `memberRestartFacts_alloc` opens the identifier cluster's invariant
+  (`idKeyFact_pfxOk`, `idIncarnation_alloc` need `↑idClusterN ⊆ E`). Blocks generalized with optional arguments
+  (callers unchanged): `memberBoot_of_slice … (E := ⊤)` (it only allocates), `memberRestartFacts_alloc … (E := ⊤)
+  (HE : ↑idClusterN ⊆ E := by simp)`. P3's proof of the law: **none exists** (no file or branch proves
+  `memberGen_boot.law`), so nothing to re-check; P3 proves it at `E := ⊤ \ ↑memberGenN` (`HE` by `solve_ndisj`).
+- The run token (P4-19's patch, rebased): `memberGenSlot … γh γb L`'s booted arm is `£ 1 ∗ token γb ∗ …`;
+  `member_crash_boot` allocates `γb` after `γh`, `Rg` carries `token γb` to `HNS`; `memberKeepS_of_genSlot` drops it.
+- **Not started: P4-15 (b)** (context). Findings for it:
+  - the four credits: `wp_apply server.wp_initialize'` already takes the `;;` step, and the goal is
+    `WP (deploymentLit d) {{ … MainDeployment … }}`. Proposed: `wp_deploymentLit_lc` in `DeploymentLit.lean`
+    (`∀ v, deploymentRepr v d -∗ £ 4 -∗ Φ #v`), its last `wp_pures` (the struct's build) preceded by `wp_pure_lc`
+    steps (count to check), and `wp_deploymentLit` its corollary (no twin). The opening then sits in the literal's
+    continuation, before `MainDeployment.wp_runR`.
+  - the crashed arm (`crashed ∗ token γh`) is refuted only at a WP (`notCrashed`, `wp_notCrashed_acc`, as
+    `srvKeepInv_acc`): open the slot inside a `wp_ncfupd`-style step there; the booted arm by `token_exclusive γb`.
+  - per arm after `hboot`: first start `memberBoot`'s `raftState init`, `nodeVacant`, `ghostMapAuth γd` and
+    `wal.bootRes` into `srvKeepFirst_alloc` (`£ 2`); restart `srvCrashImage` → `srvCrashImage_splitK` →
+    `srvKeepRestart_alloc` (needs a `kr` with `srvKeyAt kr (.restart false false) ρo γm Dn`: where it comes from is
+    open). Close at the booted arm with `£ 1 ∗ token γb`; `Rg` then carries the rows instead of the slot.
+- P4's one `sorry` unchanged (`HNS : nsStepC true γl … c.γ d (memberIdD d i) .none (c.view false)`); sorries 3;
+  no axiom/opaque. Build/TCB: see the commit after this section.
