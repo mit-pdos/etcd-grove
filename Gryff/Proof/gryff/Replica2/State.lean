@@ -168,6 +168,8 @@ def rmwEvOf (g : src.gryffproto.RMW) : Ev :=
 /-- A replica id (`Fin model.nR`) as Go's `int32`. -/
 def rid32 (k : Fin model.nR) : w32 := W32 k.val
 
+end proj
+
 /-- `PreferredPeerOrder` as `NewReplica` sets it (N-9): `int32((int(r.Id) + 1 + i) % r.N)` for
 `i < N`, the peers in cyclic order after `k`, then `k`. -/
 def ppoList (k : Fin model.nR) : List w32 :=
@@ -191,13 +193,14 @@ def ppoList (k : Fin model.nR) : List w32 :=
 theorem sdiv_nR_two : BitVec.sdiv (W64 (model.nR : Int)) (W64 2) = model.NHALF := by
   nR_decide
 
+@[simp] theorem ppoList_length (k : Fin model.nR) : (ppoList k).length = model.nR := by
+  simp [ppoList]
+
 /-- **Transitional** (`Model/GrN`'s `GrN.three`): `ppoList` at 3, for the unconverted modules. -/
 theorem ppoList_three (k : Fin 3) :
     @ppoList model.GrN.three k =
       [W32 (((k.val : Int) + 1) % 3), W32 (((k.val : Int) + 2) % 3), @rid32 model.GrN.three k] := by
   revert k; decide
-
-end proj
 
 /-! ## Ghost names of one replica -/
 

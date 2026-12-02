@@ -43,10 +43,10 @@ theorem bcast_eq' (s : RState) (k : Fin 3) (hid : s.id = rid32 k) (m : Msg) :
 
 /-- `PreferredPeerOrder[j]` (`[(k+1)%3, (k+2)%3, k]`, N-9) is peer `qf` (`j ≤ 1`). -/
 theorem ppo_elem (k : Fin 3) (j : Nat) (hj : j ≤ 1) :
-    ∃ qf : Fin 3, ([W32 (((k.val : Int) + 1) % 3), W32 (((k.val : Int) + 2) % 3), rid32 k] :
-        List w32)[j]? =
+    ∃ qf : Fin 3, (ppoList k)[j]? =
         some (rid32 qf) ∧ qf ≠ k ∧ qf = k + (1 + ⟨j, by omega⟩) ∧
       sint.Z (rid32 qf) = qf.val := by
+  rw [ppoList_three] -- transitional (GrN.three)
   refine ⟨k + (1 + ⟨j, by omega⟩), ?_, ?_, rfl, ?_⟩ <;>
   rcases k with ⟨_ | _ | _ | _, hk⟩ <;> (obtain rfl | rfl : j = 0 ∨ j = 1 := by omega) <;>
     first | omega | decide +revert
@@ -178,15 +178,15 @@ theorem bcastPreAccept_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r 
     obtain ⟨qf, hqel, hqk, hqv⟩ := ppo_elem k j Hj
     have hPOl : sint.Z pS.len = 3 := by
       have h1 := HPOl.1; have h2 := HPOl.2
-      simp only [List.length_cons, List.length_nil, sint.nat, sint.Z] at h1 h2 ⊢; omega
+      simp only [ppoList_length, model.nR_three, sint.nat, sint.Z] at h1 h2 ⊢; omega
     have hAll : sint.Z aS.len = 3 := by
       have h1 := HAll.1; have h2 := HAll.2
       simp only [aliveList_length, model.nR_three, sint.nat, sint.Z] at h1 h2 ⊢; omega
     have hPALl : sint.Z alS.len = 3 := by
       have h1 := HPALl.1; have h2 := HPALl.2
-      simp only [HPAl, sint.nat, sint.Z] at h1 h2 ⊢; omega
+      simp only [HPAl, model.nR_three, sint.nat, sint.Z] at h1 h2 ⊢; omega
     rw [hjw, ite_eq_left (show 0 ≤ (j : Int) ∧ (j : Int) < sint.Z pS.len by omega)]
-    wp_apply wp_load_slice_index pS (j : Int) _ DFrac.discard _ (by omega) $$ [HPOS] as -
+    wp_apply wp_load_slice_index pS (j : Int) _ DFrac.discard _ (Int.natCast_nonneg j) $$ [HPOS] as -
     · iframe HPOS; ipureintro; exact hqel
     have hqw : sint.Z (W64 (sint.Z (rid32 qf))) = (qf.val : Int) := by
       rw [hqv.2]; have := qf.isLt; word
@@ -194,13 +194,13 @@ theorem bcastPreAccept_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r 
     have hb2 : 0 ≤ (qf.val : Int) ∧ (qf.val : Int) < sint.Z aS.len := by have := qf.isLt; omega
     have hb3 : 0 ≤ (qf.val : Int) ∧ (qf.val : Int) < sint.Z alS.len := by have := qf.isLt; omega
     simp only [hqw, ite_eq_left hb2]
-    wp_apply wp_load_slice_index aS (qf.val : Int) _ DFrac.discard true (by omega) $$ [HAlS] as -
+    wp_apply wp_load_slice_index aS (qf.val : Int) _ DFrac.discard true (Int.natCast_nonneg _) $$ [HAlS] as -
     · iframe HAlS; ipureintro; simpa [hqk] using aliveList_get k qf
     simp only [hjw, ite_eq_left hb1]
-    wp_apply wp_load_slice_index pS (j : Int) _ DFrac.discard _ (by omega) $$ [HPOS] as -
+    wp_apply wp_load_slice_index pS (j : Int) _ DFrac.discard _ (Int.natCast_nonneg j) $$ [HPOS] as -
     · iframe HPOS; ipureintro; exact hqel
     simp only [hjw, hqw, ite_eq_left hb1, ite_eq_left hb2, ite_eq_left hb3]
-    wp_apply wp_load_slice_index pS (j : Int) _ DFrac.discard _ (by omega) $$ [HPOS] as -
+    wp_apply wp_load_slice_index pS (j : Int) _ DFrac.discard _ (Int.natCast_nonneg j) $$ [HPOS] as -
     · iframe HPOS; ipureintro; exact hqel
     simp only [hjw, hqw, ite_eq_left hb1, ite_eq_left hb2, ite_eq_left hb3]
     obtain ⟨ad, had⟩ : ∃ ad, addrs[qf.val]? = some ad :=
@@ -216,7 +216,7 @@ theorem bcastPreAccept_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r 
     · iapply replica.dlog_init_access; iPkgInit
     wp_apply replica.wp_dlog_Printf $$ [$Hdlog]
     simp only [hjw, hqw, ite_eq_left hb1, ite_eq_left hb2, ite_eq_left hb3]
-    wp_apply wp_load_slice_index pS (j : Int) _ DFrac.discard _ (by omega) $$ [HPOS] as -
+    wp_apply wp_load_slice_index pS (j : Int) _ DFrac.discard _ (Int.natCast_nonneg j) $$ [HPOS] as -
     · iframe HPOS; ipureintro; exact hqel
     have hdrop : ([kahn.Out.send (k + 1) M, kahn.Out.send (k + 2) M] : List Out).drop j =
         kahn.Out.send qf M :: ([kahn.Out.send (k + 1) M, kahn.Out.send (k + 2) M] : List Out).drop (j + 1) := by
@@ -315,7 +315,7 @@ theorem bcastAccept_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR 
     obtain ⟨qf, hqel, hqk, hqv⟩ := ppo_elem k j Hj
     have hPOl : sint.Z pS.len = 3 := by
       have h1 := HPOl.1; have h2 := HPOl.2
-      simp only [List.length_cons, List.length_nil, sint.nat, sint.Z] at h1 h2 ⊢; omega
+      simp only [ppoList_length, model.nR_three, sint.nat, sint.Z] at h1 h2 ⊢; omega
     have hAll : sint.Z aS.len = 3 := by
       have h1 := HAll.1; have h2 := HAll.2
       simp only [aliveList_length, model.nR_three, sint.nat, sint.Z] at h1 h2 ⊢; omega
@@ -324,13 +324,13 @@ theorem bcastAccept_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR 
     have hb1 : 0 ≤ (j : Int) ∧ (j : Int) < sint.Z pS.len := by omega
     have hb2 : 0 ≤ (qf.val : Int) ∧ (qf.val : Int) < sint.Z aS.len := by have := qf.isLt; omega
     simp only [hjw, ite_eq_left hb1]
-    wp_apply wp_load_slice_index pS (j : Int) _ DFrac.discard _ (by omega) $$ [HPOS] as -
+    wp_apply wp_load_slice_index pS (j : Int) _ DFrac.discard _ (Int.natCast_nonneg j) $$ [HPOS] as -
     · iframe HPOS; ipureintro; exact hqel
     simp only [hqw, ite_eq_left hb2]
-    wp_apply wp_load_slice_index aS (qf.val : Int) _ DFrac.discard true (by omega) $$ [HAlS] as -
+    wp_apply wp_load_slice_index aS (qf.val : Int) _ DFrac.discard true (Int.natCast_nonneg _) $$ [HAlS] as -
     · iframe HAlS; ipureintro; simpa [hqk] using aliveList_get k qf
     simp only [hjw, ite_eq_left hb1]
-    wp_apply wp_load_slice_index pS (j : Int) _ DFrac.discard _ (by omega) $$ [HPOS] as -
+    wp_apply wp_load_slice_index pS (j : Int) _ DFrac.discard _ (Int.natCast_nonneg j) $$ [HPOS] as -
     · iframe HPOS; ipureintro; exact hqel
     have hdrop : ([kahn.Out.send (k + 1) M, kahn.Out.send (k + 2) M] : List Out).drop j =
         kahn.Out.send qf M :: ([kahn.Out.send (k + 1) M, kahn.Out.send (k + 2) M] : List Out).drop (j + 1) := by
@@ -431,29 +431,29 @@ theorem bcastCommit_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR 
     obtain ⟨qf, hqel, hqk, hqv⟩ := ppo_elem k j Hj1
     have hPOl : sint.Z pS.len = 3 := by
       have h1 := HPOl.1; have h2 := HPOl.2
-      simp only [List.length_cons, List.length_nil, sint.nat, sint.Z] at h1 h2 ⊢; omega
+      simp only [ppoList_length, model.nR_three, sint.nat, sint.Z] at h1 h2 ⊢; omega
     have hAll : sint.Z aS.len = 3 := by
       have h1 := HAll.1; have h2 := HAll.2
       simp only [aliveList_length, model.nR_three, sint.nat, sint.Z] at h1 h2 ⊢; omega
     have hPALl : sint.Z alS.len = 3 := by
       have h1 := HPALl.1; have h2 := HPALl.2
-      simp only [HPAl, sint.nat, sint.Z] at h1 h2 ⊢; omega
+      simp only [HPAl, model.nR_three, sint.nat, sint.Z] at h1 h2 ⊢; omega
     have hqw : sint.Z (W64 (sint.Z (rid32 qf))) = (qf.val : Int) := by
       rw [hqv.2]; have := qf.isLt; word
     have hb1 : 0 ≤ (j : Int) ∧ (j : Int) < sint.Z pS.len := by omega
     have hb2 : 0 ≤ (qf.val : Int) ∧ (qf.val : Int) < sint.Z aS.len := by have := qf.isLt; omega
     have hb3 : 0 ≤ (qf.val : Int) ∧ (qf.val : Int) < sint.Z alS.len := by have := qf.isLt; omega
     simp only [hjw, ite_eq_left hb1]
-    wp_apply wp_load_slice_index pS (j : Int) _ DFrac.discard _ (by omega) $$ [HPOS] as -
+    wp_apply wp_load_slice_index pS (j : Int) _ DFrac.discard _ (Int.natCast_nonneg j) $$ [HPOS] as -
     · iframe HPOS; ipureintro; exact hqel
     simp only [hqw, ite_eq_left hb2]
-    wp_apply wp_load_slice_index aS (qf.val : Int) _ DFrac.discard true (by omega) $$ [HAlS] as -
+    wp_apply wp_load_slice_index aS (qf.val : Int) _ DFrac.discard true (Int.natCast_nonneg _) $$ [HAlS] as -
     · iframe HAlS; ipureintro; simpa [hqk] using aliveList_get k qf
     simp only [hjw, ite_eq_left hb1]
-    wp_apply wp_load_slice_index pS (j : Int) _ DFrac.discard _ (by omega) $$ [HPOS] as -
+    wp_apply wp_load_slice_index pS (j : Int) _ DFrac.discard _ (Int.natCast_nonneg j) $$ [HPOS] as -
     · iframe HPOS; ipureintro; exact hqel
     simp only [hjw, hqw, ite_eq_left hb1, ite_eq_left hb2, ite_eq_left hb3]
-    wp_apply wp_load_slice_index pS (j : Int) _ DFrac.discard _ (by omega) $$ [HPOS] as -
+    wp_apply wp_load_slice_index pS (j : Int) _ DFrac.discard _ (Int.natCast_nonneg j) $$ [HPOS] as -
     · iframe HPOS; ipureintro; exact hqel
     simp only [hjw, hqw, ite_eq_left hb1, ite_eq_left hb2, ite_eq_left hb3]
     obtain ⟨ad, had⟩ : ∃ ad, addrs[qf.val]? = some ad :=
@@ -469,7 +469,7 @@ theorem bcastCommit_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR 
     · iapply replica.dlog_init_access; iPkgInit
     wp_apply replica.wp_dlog_Printf $$ [$Hdlog]
     simp only [hjw, hqw, ite_eq_left hb1, ite_eq_left hb2, ite_eq_left hb3]
-    wp_apply wp_load_slice_index pS (j : Int) _ DFrac.discard _ (by omega) $$ [HPOS] as -
+    wp_apply wp_load_slice_index pS (j : Int) _ DFrac.discard _ (Int.natCast_nonneg j) $$ [HPOS] as -
     · iframe HPOS; ipureintro; exact hqel
     have hdrop : ([kahn.Out.send (k + 1) M, kahn.Out.send (k + 2) M] : List Out).drop j =
         kahn.Out.send qf M :: ([kahn.Out.send (k + 1) M, kahn.Out.send (k + 2) M] : List Out).drop (j + 1) := by
