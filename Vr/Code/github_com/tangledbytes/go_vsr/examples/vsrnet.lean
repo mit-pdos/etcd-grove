@@ -2237,7 +2237,7 @@ noncomputable def jdecRaw.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$r0" (Let "$a0" (Let "$s" (App (Val (GoInstruction (GoLoad _root_.Perennial.encoding.json.RawMessage.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.encoding.json.RawMessage.ty)))) (Var "p")))
   (App (Val (GoInstruction (Slice _root_.Perennial.encoding.json.RawMessage.ty))) (Pair (Pair (Var "$s") (Val #(W64 0))) (Val #(W64 0)))))
   (Let "$a1" (Let "$s" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
-  (App (Val (GoInstruction (Slice (go.GoType.SliceType go.byte)))) (Pair (Pair (Var "$s") (App (Val (GoInstruction (GoLoad go.uint64))) (Var "j"))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "k")))))
+  (App (Val (GoInstruction (Slice (go.GoType.SliceType go.byte)))) (Pair (Pair (Var "$s") (App (Val (GoInstruction (Convert go.uint64 go.int))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "j")))) (App (Val (GoInstruction (Convert go.uint64 go.int))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "k"))))))
   (App (App (App (Val (GoInstruction (FuncResolve go.append [_root_.Perennial.encoding.json.RawMessage.ty]))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "k"))
@@ -4888,9 +4888,9 @@ noncomputable def Codec.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (Convert In.ty go.any))) (Let "$v0" (App (Val (GoInstruction (GoOp GoEquals go.byte))) (Pair (App (Val (GoInstruction (GoLoad go.byte))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.byte)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b")) (Val #(W64 0))))) (Val #(W8 1))))
   (Let "$v1" (App (Val (GoInstruction (Convert (go.GoType.SliceType go.byte) go.string))) (Let "$s" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
-  (App (Val (GoInstruction (Slice (go.GoType.SliceType go.byte)))) (Pair (Pair (Var "$s") (Val #(W64 2))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "k"))))))
+  (App (Val (GoInstruction (Slice (go.GoType.SliceType go.byte)))) (Pair (Pair (Var "$s") (Val #(W64 2))) (App (Val (GoInstruction (Convert go.uint64 go.int))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "k")))))))
   (Let "$v2" (App (Val (GoInstruction (Convert (go.GoType.SliceType go.byte) go.string))) (Let "$s" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
-  (App (Val (GoInstruction (Slice (go.GoType.SliceType go.byte)))) (Pair (Pair (Var "$s") (App (Val (GoInstruction (GoLoad go.uint64))) (Var "k"))) (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$s"))))))
+  (App (Val (GoInstruction (Slice (go.GoType.SliceType go.byte)))) (Pair (Pair (Var "$s") (App (Val (GoInstruction (Convert go.uint64 go.int))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "k")))) (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$s"))))))
   (App (Val (GoInstruction (CompositeLiteral In.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Put")) (ElementExpression go.bool (Var "$v0"))), (KeyedElement (some (KeyField go!"K")) (ElementExpression go.string (Var "$v1"))), (KeyedElement (some (KeyField go!"V")) (ElementExpression go.string (Var "$v2")))]))))))
   (Let "$r1" (Val #true)
   (App (App (Val exceptionSeq) (Lam BAnon

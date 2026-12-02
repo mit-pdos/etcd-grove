@@ -43,7 +43,8 @@ variable [MemStorReg GF]
 /-- **`bootstrap`'s restart contract at one image** (`bootstrapRestartContract`'s body at the image's
 witnesses `σ i L D M`). (R3-34 S2, 2026-11-29) With its second case at `σ i D M`, every snapshot file
 `j Ls Ds`: the `.snap.db` recovery, which both the graceful contract (since R3-35) and the crash contract
-state in the same words. -/
+state in the same words; (AR-7, 2026-12-02) its file sealed (`storage.snapHeld` with the taker's `R'`,
+returned on success), so that only `OpenSnapshotBackend`'s proof opens it. -/
 def bootstrapAtR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
     (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) (σ : StorContents) (i : w64)
     (L : List EntryModel) (D : backend.Data) (M : GMap Loc MemStorNamesRec) : IProp GF :=
@@ -69,7 +70,7 @@ def bootstrapAtR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : Boot
       (App (Val (@! bootstrap)) (Val #cfg))
     {{ (b : Loc) (err : GoInterface), RET (PairV #b #err);
         ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs i L D M b }})) ∗
-  (□ ∀ (Hs : WalHist) (j : w64) (Ls : List EntryModel) (Ds : backend.Data),
+  (□ ∀ (Hs : WalHist) (j : w64) (Ls : List EntryModel) (Ds : backend.Data) (R' : IProp GF),
     ⌜uint.nat i < σ.b ∧ uint.nat j = σ.b ∧
       backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName go_etcd_io.etcd.server.v3.storage.schema.ciKeyBytes = encMeta i ∧
       walReadFacts σ ∧ γ.cl.bootLen ≤ σ.commit ∧
@@ -89,10 +90,10 @@ def bootstrapAtR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : Boot
         ⌜EtcdVerifyOff⌝ ∗
         bootCfgRO cfg U ∗ memStorRegAuth M ∗
         srvFilesCH cfg.DataDir' id σ Hs D ∗
-        backend.fileAt (snap.snapDBPath (config.snapDirOf cfg.DataDir') j) Ds }}
+        storage.snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') j) Ds R' }}
       (App (Val (@! bootstrap)) (Val #cfg))
     {{ (b : Loc) (err : GoInterface), RET (PairV #b #err);
-        ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs j Ls Ds M b }}))
+        ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs j Ls Ds M b ∗ R' }}))
 
 instance bootstrapAtR_persistent (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
     (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) (σ : StorContents) (i : w64)
@@ -128,8 +129,8 @@ theorem bootstrapAtR_of_restart (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
     · iexact Hst
     iapply Hc $$ Hpr
   · imodintro
-    iintro %Hs %j %Ls %Ds %Hp Hst Hpr
-    ihave Hc := H2 $$ %σ %Hs %i %D %j %Ls %Ds %M [] [Hst]
+    iintro %Hs %j %Ls %Ds %R' %Hp Hst Hpr
+    ihave Hc := H2 $$ %σ %Hs %i %D %j %Ls %Ds %M %R' [] [Hst]
     · ipureintro; exact Hp
     · iexact Hst
     iapply Hc $$ Hpr
@@ -153,8 +154,8 @@ theorem bootstrapAtR_of_crash (cfg : go_etcd_io.etcd.server.v3.config.ServerConf
     · iexact Hst
     iapply Hc $$ Hpr
   · imodintro
-    iintro %Hs %j %Ls %Ds %Hp Hst Hpr
-    ihave Hc := H2 $$ %σ %Hs %i %D %j %Ls %Ds %M [] [Hst]
+    iintro %Hs %j %Ls %Ds %R' %Hp Hst Hpr
+    ihave Hc := H2 $$ %σ %Hs %i %D %j %Ls %Ds %M %R' [] [Hst]
     · ipureintro; exact Hp
     · iexact Hst
     iapply Hc $$ Hpr
