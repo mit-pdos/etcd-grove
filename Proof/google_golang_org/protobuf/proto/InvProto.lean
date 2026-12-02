@@ -140,19 +140,17 @@ structure PbModelC (GF : BundledGFunctors) extends PbType GF where
   decC : Loc → C → IProp GF
   /-- The decoded object at a content `dec` describes is `dec` at its model (proved). -/
   decC_dec : ∀ l c, decOk c → decC l c ⊢ dec l (modelOf c)
-  /-- **The owner's hold on a frozen message's size caches** (#37 S3, the cache mode `excl` of
-  `PbCache.lean`; DRAFT for review, branch `pb37-cached`): `cacheExcl l c fresh`, held next to
-  `roC l c`, says that no other thread runs a `UseCachedSize` size or marshal of the message at `l`
-  (or of any message sharing one of its levels) while it is held, and, when `fresh`, that every level
-  of the message (the top level and every message reachable from it through message fields, each
-  object counted once) holds in its `sizeCache` `cacheStore` of that level's size, protobuf-go's
-  `sizePointerSlow` store (`internal/impl/encode.go:118-129`; `PbCache.nestedFresh` of the
-  levels), and keeps holding it while the token is held (another thread's uncached `Size` or default
-  `Marshal` stores the same values, from the frozen fields). Defined per instance (it names the
-  instance's ghost state in `roC`'s invariant); **trusted with the instance** until #37 S3c proves
-  `proto.SizePbExcl`/`proto.MarshalAppendCachedPb` from the per-type `PbModelSize`/`PbModelAppend`
-  specs. The default, `False`, offers no cached marshal at a type until its instance defines it. -/
-  cacheExcl : Loc → C → Bool → IProp GF := fun _ _ _ => iprop(False)
+  /-- **The size-cache freshness witness of a frozen message** (#37 S3; DRAFT for review, branch
+  `pb37-cached`, design (B)), or `none` if the instance does not define one: `W l c`, persistent, says
+  that every level of the frozen message at `l` holding `c` (the top level and every message reachable
+  from it through message fields, each object counted once) has had `cacheStore` of its size stored
+  into its `sizeCache` since it was frozen, and so holds it now and forever (`pbCacheFresh`,
+  `PbCacheFresh.lean`, has the argument). Defined per instance (the ghost state of `roC`'s invariant:
+  a per-level "refreshed" witness); **trusted with the instance** until #37 S3c proves
+  `proto.SizePbFresh`/`proto.MarshalAppendCachedPb` from the per-type `PbModelSize`/`PbModelAppend`
+  specs. `none` (the default) makes both specs vacuous at the type: no instance changes, and no type
+  offers a cached marshal until its instance defines the witness. -/
+  cacheFreshW : Option (Loc → C → IProp GF) := none
 
 attribute [instance] PbModelC.roC_persistent
 

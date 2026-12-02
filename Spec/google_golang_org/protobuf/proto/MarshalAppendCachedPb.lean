@@ -1,14 +1,14 @@
 /-
 `proto.MarshalOptions{UseCachedSize: true}.MarshalAppend` of a registered message type at its wire
-content, its owner holding the message's cache token with every level fresh (#37 S3, the cache mode
-`excl`; DRAFT for review, branch `pb37-cached`, 2026-12-02): the trust boundary (protobuf-go is
-names-only), over a registered pair (`pbModelOf`, `InvProto.lean`) and the token of `PbCacheExcl.lean`.
+content, every level of the message fresh for good (#37 S3; DRAFT for review, branch `pb37-cached`,
+design (B), 2026-12-02): the trust boundary (protobuf-go is names-only), over a registered pair
+(`pbModelOf`, `InvProto.lean`) and the persistent freshness witness of `PbCacheFresh.lean`.
 The generic form of `proto.MarshalAppendCachedRecord.spec` (at `walpb.Record` only, on `roC` alone).
 For grpc's `codecV2.Marshal` (`proto.Size`, then this, #81 K-a). Lean-first.
 -/
 module
 
-public import Proof.google_golang_org.protobuf.proto.PbCacheExcl
+public import Proof.google_golang_org.protobuf.proto.PbCacheFresh
 public import Spec.google_golang_org.protobuf.proto.MarshalAppendCachedRecord
 
 @[expose] public section
@@ -27,11 +27,12 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
 /-- **`o.MarshalAppend(b, m)`, `o` holding `{UseCachedSize: true}`, of a frozen `*T` of a registered
-type holding the wire content `c`**, which marshals, its owner holding the cache token with every level
-fresh (`pbCacheFresh`, as `proto.SizePbExcl` leaves it), with the result's length below `2^47`: appends
-`c`'s encoding (`pbEncC I c`) to `b` and returns the result and `nil`, the token given back unchanged (so
-one message can be sent again). If the result fits `b`'s capacity it is in `b`'s array (the same pointer
-and capacity); otherwise it is a fresh array and `b`'s array comes back untouched.
+type holding the wire content `c`**, which marshals, every level of it fresh for good (`pbCacheFresh`,
+persistent, as `proto.SizePbFresh` gives it), with the result's length below `2^47`: appends `c`'s
+encoding (`pbEncC I c`) to `b` and returns the result and `nil`. If the result fits `b`'s capacity it is
+in `b`'s array (the same pointer and capacity); otherwise it is a fresh array and `b`'s array comes back
+untouched. Any number of threads may call it on the same message (or on messages sharing levels), each
+with the witness of its own root, concurrently with anything any spec offers.
 
 Against protobuf-go v1.36.12: `MarshalAppend` (`proto/encode.go:153-161`) returns `marshal(b, …).Buf`.
 `marshal` (`:174-210`) first sizes the message with `UseCachedSize` (`:184-188`): `sizePointer` returns
@@ -40,22 +41,25 @@ the top level's cache minus one when it is above 0 (`internal/impl/encode.go:52-
 make that the size, so `b` is regrown exactly when the result does not fit (`:189-192`, `make` + `copy`:
 `b`'s array is only read). The marshal pass appends (Go's `append`, `protowire.Append*`), and at every
 nested message (`internal/impl/codec_field.go:163-172`, repeated `:420-433`) appends the level's
-`sizePointer` (its cache minus one, or a recomputation stored as `cacheStore`) as the length prefix, then
-the level's bytes, then checks the prefix against them (`:169-170`, `:431-432`): a stale nested cache
-fails the call (`SizeMismatchError`, wrapped at `proto/encode.go:199-203`, and a nil slice), never wrong
-bytes. Fresh nested caches make every prefix right, so the call succeeds; every store it makes is
-`cacheStore` of the level's size, the value already there (a level holds 0 only past `MaxInt32 - 1`, and
-is recomputed to 0 again), so the token comes back fresh. It fails otherwise only on a missing required
-field or invalid UTF-8 in a proto3 string, which `marshals` excludes (`AllowPartial` false:
-`checkInitialized`, `:206-209`).
+`sizePointer` (its cache minus one, or a recomputation) as the length prefix, then the level's bytes,
+then checks the prefix against them (`:169-170`, `:431-432`): a stale nested cache fails the call
+(`SizeMismatchError`, wrapped at `proto/encode.go:199-203`, and a nil slice), never wrong bytes. Every
+level fresh makes every prefix right, so the call succeeds, and every store it makes is `cacheStore` of
+the level's size (a level holds 0 only past `MaxInt32 - 1`, and is recomputed to 0 again), so it
+refreshes nothing and leaves nothing stale. It fails otherwise only on a missing required field or
+invalid UTF-8 in a proto3 string, which `marshals` excludes (`AllowPartial` false: `checkInitialized`,
+`:206-209`).
 
-**Why `pbCacheFresh`, not `roC` alone** (#37's S3 design, D-A, D-C): a frozen message may hold nested
-caches stored before it was frozen, and a concurrent `UseCachedSize` call by another thread holding
-`roC` can store a stale-derived parent cache after the owner's `Size` refreshed it
-(`TestConcurrentDefaultMarshalOverStaleChild`); either makes this call fail. The token excludes both.
-Concurrent readers of `m`'s fields, and other threads' uncached `Size`/default `Marshal` (`roC` alone),
-are fine: they read fields and store the same cache values (`TestCachedSizeExclusiveOwner` of this
-branch). The size bound is `proto.MarshalAppendPb.spec`'s (the grown allocation below `maxAlloc`). -/
+**Why `pbCacheFresh`, not `roC` alone** (#37's S3 design, D-A, D-C): a frozen message may hold caches
+stored before it was frozen (sized, then written), which make this call fail
+(`TestCachedStaleNestedFails`); and if it ran on `roC` alone it would be a `UseCachedSize` call reading
+unrefreshed levels, which could store a stale-derived parent after another thread's `Size` refreshed it,
+breaking every other holder's witness (`TestCachedSizeConcurrentStaleExcluded`). With the witness, the
+call reads only refreshed levels: the global argument of `PbCacheFresh.lean`, which lists every spec
+that runs a `UseCachedSize` size or marshal and why each is consistent with it. Measured:
+`TestCachedSizeFreshWitness` (two roots sharing a sub-message, each sized, then marshalled with
+`UseCachedSize` concurrently and repeatedly, against concurrent field readers, `Size` and default
+`Marshal`). The size bound is `proto.MarshalAppendPb.spec`'s (the grown allocation below `maxAlloc`). -/
 abbrev proto.MarshalAppendCachedPb.spec : Prop :=
   ∀ (I : PbTypeC GF), pbModelOf GF I.data.ty = some I →
   ∀ (o : Loc) (dq : DFrac) (l : Loc) (c : I.data.C) (b : GoSlice) (xs : List w8),
@@ -67,7 +71,7 @@ abbrev proto.MarshalAppendCachedPb.spec : Prop :=
       @!! go!"MarshalAppend")) (Val #b))
       (Val #(interface.mkOk (go.GoType.PointerType I.data.ty) #l)))
   {{ (b' : GoSlice), RET (PairV #b' #(GoInterface.nil));
-      o ↦{dq} cachedSizeOpts ∗ pbCacheFresh I l c ∗
+      o ↦{dq} cachedSizeOpts ∗
       b' ↦* (xs ++ pbEncC I c) ∗ ownSliceCap w8 b' (DFrac.own 1) ∗
       (⌜(xs ++ pbEncC I c).length ≤ uint.nat b.cap ∧ b'.ptr = b.ptr ∧ b'.cap = b.cap⌝ ∨
         ⌜uint.nat b.cap < (xs ++ pbEncC I c).length⌝ ∗ b ↦* xs ∗ ownSliceCap w8 b (DFrac.own 1)) }}

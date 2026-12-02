@@ -1,12 +1,12 @@
 /-
-The trust boundary: `proto.SizePbExcl.spec` (names-only; registered message types at their wire content,
-`InvProto.lean`, and the cache token of `PbCacheExcl.lean`). **Interim, retired by #37 S3c** (proved
+The trust boundary: `proto.SizePbFresh.spec` (names-only; registered message types at their wire content,
+`InvProto.lean`, and the freshness witness of `PbCacheFresh.lean`). **Interim, retired by #37 S3c** (proved
 from the protobuf model's bodies, `PbModelSize`/`PbModelAppend`). DRAFT for review (branch
 `pb37-cached`): not linked, not in `etc/tcb-baseline.txt` or any collection.
 -/
 module
 
-public import Spec.google_golang_org.protobuf.proto.SizePbExcl
+public import Spec.google_golang_org.protobuf.proto.SizePbFresh
 
 @[expose] public section
 
@@ -24,7 +24,7 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
 /-- Interim trust boundary, retired by #37 S3c (see the file header). -/
-axiom proto.SizePbExcl.wp_proof : proto.SizePbExcl.spec (GF := GF) (hG := hG)
+axiom proto.SizePbFresh.wp_proof : proto.SizePbFresh.spec (GF := GF) (hG := hG)
 
 end proof
 

@@ -1,6 +1,6 @@
 /-
 The trust boundary: `proto.MarshalAppendCachedPb.spec` (names-only; registered message types at their wire content,
-`InvProto.lean`, and the cache token of `PbCacheExcl.lean`). **Interim, retired by #37 S3c** (proved
+`InvProto.lean`, and the freshness witness of `PbCacheFresh.lean`). **Interim, retired by #37 S3c** (proved
 from the protobuf model's bodies, `PbModelSize`/`PbModelAppend`). DRAFT for review (branch
 `pb37-cached`): not linked, not in `etc/tcb-baseline.txt` or any collection.
 -/
