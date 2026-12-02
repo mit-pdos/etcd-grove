@@ -8,7 +8,7 @@ modules of `row3-reader/2026-11-28` (`8c61990f29`) onto `lean` (`dc0999fbb2`), t
 
 ## START HERE (handoff)
 
-**Current: § "G2-3" at the end.** (The bullets below are MG-1's, superseded.)
+**Current: § "T1-1" at the end.** (The bullets below are MG-1's, superseded.)
 
 - Committed, checked (`etc/lean-check.py -a`, 0 errors): `crash/MemberGen.lean` (ported unchanged) and
   `crash/ClusterStartC.lean` (new: `memberPcD` and its pieces, moved verbatim from `MemberCrashBoot.lean`, and the
@@ -345,3 +345,24 @@ baseline (355/0/86), tier check ok. Steps 2-4 not started (context limit). The p
 - Left: the keep-mode bridge `srvBuiltGK` → `isServerBuiltC … (rnWalTokLM true …)` (an `isServerBuiltC_of_gap` at `LW`,
   through `isServerBuiltM_C`, which is at the default `LW` today), then `NewServer.specG_distK`/P4's use of `Start` at
   `K = true`.
+
+## T1-1 (2026-12-02, agent T1-1 of etcd-grove-03)
+
+**START HERE.** T1 (approved by coordinator-E for Upamanyu, #50 01:23Z) and the keep-mode bridge done; no axiom,
+sorry or opaque added. Exact before/after for Upamanyu: packet §3, "T1, as done".
+- **T1** (`f731c4ca70`): `walAreaFresh` gains `WalFs.walCrashTok` (at `a.W`); `lib/etcdstart/WalAreas.lean` keeps
+  `walBoot0`'s token; `wal.Create.specSrv` (unproved hypothesis) returns it at the new WAL's `h.W`; `wal.bootOk`
+  (bootOk's sealed WAL slot) holds it at `h.W`; `wal.bootOk_start`/`_startK` give it out (`NewServer`'s proof drops
+  it: `-`). Only three proofs destructure the area/slot (`WalAreas`, `BootFsLaws`, `NewServer`); the other ~20
+  users frame `walAreaFresh`/`memberAreasFresh`/`wal.bootRes` whole and needed no change. One owner: a proof of
+  `specG_distK` hands the token to `srvWalKeep h`. Not covered: C-I3's `walAreaUnsaved` (`CrashInterim.lean`, parked)
+  lacks the token, so `wal.bootResLeft`'s contract needs it there when C-I3 is taken up.
+- **Bridge** (`186d85b4ae`): `srvBuilt`, `srvBuiltG`, `isServerBuilt`, `isServerBuiltOn`, `isServerBuiltM` take the
+  loop's share `LW` (default `rnWalTokL`), as do `srvBuiltG_false`, `isServerBuiltM_false/_true`,
+  `isServerBuilt_of_gap(On/M)`, `isServerBuiltM_C`, `isServerBuiltC_of_gap`. `srvBuiltGK` is now
+  `srvBuiltG … (rnWalTokLK …)` (the same predicate; was a copy of the rows). `isServerBuiltC_of_gapK`
+  (`ServerOnK.lean`, which now imports `AuthCompRows`): `srvBuiltGK C.isOn … ∗ srvBuildGap … ∗ srvStop.slot … ⊢
+  isServerBuiltC … (rnWalTokLM true γn (srvRAddr s))`, what `Start.spec` takes at `K = true`.
+- **Next:** `NewServer.specG_distK` re-review (AR-4) with T1 in; then P4's use of `Start` at `K = true` through
+  `isServerBuiltC_of_gapK`; the internal exports AR-3 listed (`token νk.tk` from `rnDurK_alloc_fresh`/`newRaftNode`,
+  `nodeVacant_arm` instead of `_armD`, `osSpineDur` from `bootOk`).

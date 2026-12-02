@@ -189,7 +189,7 @@ theorem StartMemberAuth.wp_proof
   icases Hserve with ⟨#Hsf, Hbemu, Hlg1, Hlg2⟩
   -- `s.Start()` at the auth slot's `on γa`: the built part as the slot's row
   have hB := isServerBuiltM_C (GF := GF) (.on γa) srv γA ci TM E ρ ρ.rd Er γrn b (W64 0) (W64 0)
-    (W64 0) x₀ N hγa
+    (W64 0) x₀ N (hC := hγa)
   dsimp only [AuthC.isOn] at hB
   rw [isServerBuiltM_true] at hB
   ihave Hsb := hB $$ [Hsb Hkeep]
