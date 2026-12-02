@@ -999,6 +999,9 @@ bootstrappedWAL__catchUpWithBackend: schema_ReadConsistentIndex HardState__GetCo
 # file-extension instances, in the WAL Link; S5 links it with `bootstrapClusterWithWAL`
 # (bootstrap restart S2, 2026-12-02) nor is `bootstrapWALFromSnapshot` (proved, over `openWALFromSnapshot.spec`,
 # `catchUpWithBackend`, the log line's callees, `GetTerm` and `SetRaftTerm`): S5 links it with `openWALFromSnapshot`
+# (bootstrap restart S4-A, 2026-12-02) nor is `recoverSnapshot` (proved, over `ValidSnapshotEntries.specFilesR`,
+# walpb's `GetTerm`/`GetIndex`, which are proved in the WAL Link, and `RecoverSnapshotBackend`, `SetBackend`,
+# `ConsistentIndex`): S5 links it with `bootstrapBackend`'s restart arm (notes/bootstrap-restart-s4a.md)
 zap_Logger__Named: ?
 raftConfig: zap_Logger__Named NewRaftLoggerZap
 membership_RaftCluster__MemberIDs+Mem: ?
