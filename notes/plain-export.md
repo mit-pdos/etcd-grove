@@ -283,3 +283,23 @@ trees outside them, which CLAUDE.md's "Do not edit" lists as "- anything under `
 "done"; the comparator already took nothing from outside the agent's trees). From swiftpaxos's branch,
 `6bf1d95b87` (the vocabulary of every allowlisted axiom's module, also outside the roots). Results:
 STATUS.md, the entry of this date.
+
+## quepaxa (h111, 2026-12-02)
+
+`etc/challenges/quepaxa.toml`: swiftpaxos's and rabia's form, `proof_roots` the Go module path `raxos`
+(`QuePaxa.{Spec,Proof}.raxos`), the fips140 premise (go-redis's initializer), `allowed_axioms` the 35
+`axiom` lines of `etc/tcb-collections/quepaxa.txt` at their **full names**: the collection (`etc/tcb-report.py`'s
+`short`) drops the namespace `Perennial.EtcdGrove.`, which the comparator and the exporter's
+`Perennial(\.\w+)+` need back (`Perennial.EtcdGrove.grpcConn`, `Perennial.EtcdGrove.sync.Map.Load.wp_proof`,
+...). Two of the allowlisted axioms' modules are under the roots (`proto/client/PbClientBatch`,
+`replica/src/PerTypeConsensus`: fixed files, with `Hyp`, `Msg`, `AtoiSpec`, `Pure/Smr`,
+`PerTypeConsensusDefs`, their vocabulary).
+
+**The name check failed every export from `lean`** since the MIT `LICENSE` (2026-12-01): its copyright line
+names a person. The license requires the notice in every copy, so `etc/dsv/leak-names.txt` allows it
+(`^LICENSE$`, the `Copyright (c)` line). Comments in shipped files that named the reviewer were reworded
+(`etc/goose.py`, `Proof/sync/Map*.lean`, `PbClientBatch.lean`).
+
+Exported on the VM to `/mnt/rocq/dsv/challenges/quepaxa-plain` (and `.lab`) with the comparator tools of
+Lean v4.36.0 (`/mnt/rocq/dsv/lab/cache/tools/comparator-v4.36.0`, `CMP_TOOLS`; `LEAN_TC` the elan
+v4.36.0 toolchain): results in STATUS.md, the entry of this date.
