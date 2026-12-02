@@ -287,3 +287,135 @@ tie is true where the areas are made; only the precondition forgets it.
 `token νk.tk`, `nodeVacant_arm` in `newRaftNode`'s fresh case, the fresh-only post row), keeping `walCrashTok` and the
 `walAreaOk` copy and `snapDirKeep` in `wp_proofGAtA`, and stating its post at `srvBuiltGK` with the stop's token beside
 it. `specArmF` itself cannot be proved until (B) (or another option) is decided.
+
+## CS-5 (2026-12-02, agent CS-5 of etcd-grove-03): the token exports done; `wp_proofGAtA`'s keeps handed on
+
+Done (internal, no trust change, no statement of a top-level result):
+- `rnDurK_alloc_fresh`'s post gains `token νk.tk` (`InvWalCrashSteps.lean`).
+- `rnBootKeep γr id νk bt` (`InvNodeStart.lean`): `token νk.tk ∗ nodeCrashTok γr.cl id νk.x` at `fresh`, `emp` at a
+  restart. `bootstrappedRaft.newRaftNode.spec`'s post gains `rnBootKeep γr cv.ID' γw.walK bt` (a stronger post);
+  its proof's fresh case arms with `nodeVacant_arm` (the token kept; `νk.x = x`).
+- `NodeStartSpec`'s post (`NodeStart.lean`, the fresh composition) gains `token γw.walK.tk ∗ nodeCrashTok
+  γw.node.cl γw.id γw.walK.x`, passed through by `NodeStartLinked.lean` (`NodeStartSpecR` drops the restart's `emp`).
+  `NewServer.wp_proofGAtA` drops both at its `hNS` call (`NewServer.lean:543`, the last two `-`): item 3's sources.
+
+Item 4 (geometry), checked: `h.md = walMetaEnc id cid` is `walMetaIs` (`Hwmeta`, definitional). `h.dir = srvWalDirOf
+dd` is **not** in `wp_proofGAtA`'s context: only `h.dir = cfg.DedicatedWALDir'` (`HwDir`); the equation
+`cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir'` is `BootParts.lean:304`'s, inside the sealed `wal.bootRes`, not
+handed to `NewServer`: an export from `bootstrap`'s contract (same review as (B)), or the keep row states
+`h.dir = cfg.DedicatedWALDir'`. `(h.r, h.jr) ∈ h.R` and `IsUnder h.r h.dir`: **not** in `wal.bootOk` (its body is
+`walOpenedH`, `walPurgeRight`, `walCrashTok`; `walAreaOk` has no geometry): a `bootOk` row, so with (B).
+
+Item 3 (not started: the proof is 2.6k lines; the insertion points, for the next agent):
+- statement: `NewServer.wp_proofGAtA_keeps` = today's theorem renamed, conclusion an inline copy of `specGAtA` whose
+  success arm has, right after the pure conjunct, a partial keep row `srvKeepRowP γ id cfg.DataDir'
+  cfg.DedicatedWALDir' γrn` (new def in `DataDir.lean`: `srvSnapKeep` ∗ `∃ νk h cid, ⌜γrn.node = γ ∧ γrn.id = id ∧
+  νk = γrn.walK ∧ h = γrn.wal.h ∧ h.dir = wd ∧ h.md = walMetaEnc id cid⌝ ∗ rnDurInvK ∗ token νk.tk ∗ nodeCrashTok ∗
+  srvWalKeep h`), `srvBuiltG` unchanged (its stop token split by the consumer with `srvBuiltG_keep`); then
+  `wp_proofGAtA` the corollary (same hypotheses, the post's keep conjunct dropped: `icases` the success arm `⟨%Hn,
+  Htk, %γA, …, %Hp, -, Hrest⟩`).
+- sources: `walCrashTok` at `:473` (the last `-` of `bootOk_startK`'s pattern); `walInv`/`osSharedInv` from
+  `Hwalo : storage.walOpen hw 1` (unfold, `walAreaOk` persistent) before `hNS` takes it at `:540`; `token tk` and
+  `nodeCrashTok` at `:543`; `snapDirKeep` at `:1280` (`snapDirKeep_handle`'s `-`: duplicate `Hsdk` first or split
+  it so the handle stays), with `γn.N = srvNet γ` (`Hγn`) for `γn.N.img = srvImageM γ.authOn γ` and `Hsloc`;
+  `γm := γt` (`snapRmM γt j = monoNatLbOwn γt (j+1)` by `unfold snapRmM`).
+- provide it at `:2196` (after `isplitr · icases HM …`): `isplitl [Hkeep]`. Carry `Hkeep` (assembled once all
+  pieces exist, after `:1280`) through the 900 lines in between; watch every `isplitr [..]`/`rotate_left` whose
+  continuation is the left goal.
+
+## CS-6 (2026-12-02, agent CS-6 of etcd-grove-03): `NewServer.wp_proofGAtA_keeps` proved, `wp_proofGAtA` its corollary
+
+Done (internal, no trust change, no statement of a top-level result; `NewServer.specGAtA`'s text unchanged):
+- `srvKeepRowP γ id dd wd γrn` (`DataDir.lean`, defs tier, section `keepP`, free of the file system extension's
+  instances): `srvSnapKeep γ id dd ∗ ∃ νk h cid, ⌜γrn.node = γ ∧ γrn.id = id ∧ νk = γrn.walK ∧ h = γrn.wal.h ∧
+  h.dir = wd ∧ h.md = walMetaEnc id cid⌝ ∗ srvDurKeep γ id νk h ∗ srvWalKeep h`: `srvKeepRow` without the spine
+  and the root geometry, the WAL directory as the proof has it (`wd := cfg.DedicatedWALDir'`). The stop's token is
+  in it (`srvDurKeep`'s), so the post's built part is `srvBuiltGK`.
+- `srvKeepRowP_row`: `srvKeepRowP γ id dd (srvWalDirOf dd) γrn ∗ ⌜(dd, jd) ∈ h.R ∧ (h.r, h.jr) ∈ h.R ∧ h.r ≠ dd ∧
+  IsUnder h.r h.dir⌝ ∗ osSpineDur jd [member, snap] J ⊢ srvKeepRow γ id dd γrn` (at `h := γrn.wal.h`): what (B)
+  supplies, plus `cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir'` (`BootParts.lean:304`, sealed in `wal.bootRes`).
+  `srvKeepRowP_stop` (the stop's token out), `storage_walOpen_keep` (an open share's `walAreaOk` with
+  `walCrashTok` gives `srvWalKeep`, the share kept). The three `*_unkeep` lemmas moved into `keepP` (they never
+  used the extension's instances; `NewServer.lean` has none).
+- `NewServer.wp_proofGAtA_keeps` (`NewServer.lean`): the old proof, its conclusion an inline copy of `specGAtA` with
+  `srvBuiltGK` and `srvKeepRowP γ id cfg.DataDir' cfg.DedicatedWALDir' γrn` after the arm's pure conjunct. Changes:
+  `bootOk_startK`'s `walCrashTok` kept and `storage_walOpen_keep` applied to `Hwalo`; `Hwmeta` persistent;
+  `hNS`'s two crash tokens kept; the loop's share built as `rnWalTokLK` (the stop's token not spent there);
+  `snapDirKeep_handle`'s keep kept; `Hkeep` assembled right after it and framed at the post.
+- `NewServer.wp_proofGAtA` (same hypotheses, same statement): from `_keeps`, `srvKeepRowP_stop` then
+  `srvBuiltGK_unkeep`.
+
+Build: full 20261202-155441-2323276 green; TCB `--check` matches (370/0/89).
+
+Next: decision (B) (spine, root geometry, the WAL directory's equation from `bootstrap`'s contract), then
+`specCanon`'s fresh arm from `_keeps` with `srvKeepRowP_row`.
+
+
+## CS-7 (2026-12-02, agent CS-7 of etcd-grove-03): (B) STOPPED before any Lean change: the area's roots do not reach `h`
+
+Briefed: implement (B) (`memberAreasFresh` with the data area at the WAL area's instances and roots, `(d, jd) ∈ a.R ∧
+d ≠ a.r`), then `bootOk`'s spine row and root geometry, then `specCanon .fresh`. Checked first whether (B) actually
+delivers `srvKeepRow`'s facts at the server's `h := γrn.wal.h`. It does not:
+
+- `srvKeepRow` (`DataDir.lean:51`) needs `(dd, jd) ∈ h.R`, `(h.r, h.jr) ∈ h.R`, `h.r ≠ dd`, `IsUnder h.r h.dir`, all
+  about **`h`**, the WAL `wal.Create.specSrv` returns. Its post (`Spec/.../storage/wal/CreateSrv.lean`) ties `h` to the
+  precondition's area only by `h.dir = dir` (in `walOpenedH`) and the crash token at `h.W`: the area is inside
+  `walAreaFresh`'s `∃ a`, so `h.R = a.R`, `h.r = a.r`, `h.jr = a.jr` are not stated, and T1's own record says so
+  (packet §3, "T1, as done", item 2: "`h.toWalA = a` cannot be stated across them"). `wal.bootOk`'s docstring too:
+  "a faithful `bootstrap` hands on `walAreaFresh`'s, though the post ties only `h.dir` to it".
+- The instances are not the problem: `HasExt.sem_eq` pins `ExtSemantics fsExt` (`FsCtx.eq`, `backend/InvBbolt.lean:164`;
+  `FsSemOk`/`HasExt` are proofs), so `h.ext = a.ext` = the data area's, whatever they are.
+- The roots are: `Fs.Roots` is data, and two `osSharedInv R`, `osSharedInv R'` (the same namespace `osShN`) cannot be
+  opened together to compare `R` with `R'`. So with (B) alone `(dd, jd) ∈ a.R` and the spine (in `a.R`'s tree) hold,
+  but nothing says `a.R = h.R`; `(h.r, h.jr) ∈ h.R` and `IsUnder h.r h.dir` have no source at all (`walOpenedH`,
+  `walAreaOk`, `walPurgeRight` carry no root geometry).
+- `wal.Create.specSrv` is an unproved hypothesis of the server's `Link.lean` (`h_wal_Create_Srv`, #15's): changing its
+  post is a trust-base change beyond (B) and T1. Hard stop; nothing implemented, no Lean changed.
+
+**Proposed (B'), for the decision** (the smallest change that makes (B) deliver; true of Go, provable by #15):
+1. `walAreaFreshA (a : WalA GF) (dir)` := today's `walAreaFresh` body at `a` (T1's text, unchanged), and
+   `walAreaFresh dir := ∃ a, walAreaFreshA a dir` (definitionally today's).
+2. `wal.Create.specSrv` quantifies the area outside the triple and returns it: `∀ lg dir mp id cid (a : WalA GF),
+   {{ … ∗ walAreaFreshA a dir }} Create … {{ … ∃ h, ⌜h.w = w ∧ h.toWalA = a⌝ ∗ walOpenedH … ∗ walPurgeRight h ∗
+   walCrashTok (W := h.W) }}`. Stronger than today's (today's follows by eliminating the pre's `∃ a`). True of Go: `Create`
+   opens the WAL over the area; `h` is a ghost choice, and #15's proof picks `h := {a with w, γ, md, γh, inj}`.
+3. (B) as approved, written with `walAreaFreshA`: `memberAreasFresh d := ∃ a, walAreaFreshA a (srvWalDirOf d) ∗ ∃ jd,
+   ⌜(d, jd) ∈ a.R ∧ d ≠ a.r⌝ ∗ <dataAreaFresh's body at a.ext, a.semOk, a.has, a.R, jd>`.
+4. Internal from there: `bootFs.walPart`/`bootstrapNewWAL.spec` carry `a` (stronger post `h.toWalA = a`); `wal.bootOk`
+   gains `⌜(cfg.DataDir', jd) ∈ h.R ∧ cfg.DataDir' ≠ h.r ∧ (h.r, h.jr) ∈ h.R ∧ IsUnder h.r h.dir ∧
+   cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir'⌝` (from `walAreaFresh`'s `InArea`, `RootsOk` via `osPathS`) and the
+   spine row from `bootstrap`'s two `TouchDirAll`s (plan as CS-4). Adequacy: `walAreasFresh_boot` has every fact.
+   Packet §3 then records three before/afters: `memberAreasFresh`, `wal.Create.specSrv`, `wal.bootOk`.
+
+Alternative without touching `Create.specSrv`: (A) of CS-4 (the keep row's spine and data root at the data area's own
+roots, no `h.R` facts), which pushes the tie onto the generation's crash law (`MemberCrash`'s `snapClaims_new`,
+`notInArea` use `h.R`), where it has no source either. Not recommended. Recommended: (B').
+
+## CS-8 (2026-12-02, agent CS-8 of etcd-grove-03): the arms parameterized by their keep rows; the crash-aware law as their slot instance
+
+Decision (etcd-grove-03): P4-2's option (ii), one `NewServer` text. Done:
+- **The arms over the keep rows.** Each canonical arm is now a `K` form whose keep-dependent rows are parameters
+  `(Pre Ok Err)`: the fresh arms `NewServer.specArmFK on cmp Pre Ok Err` (in-process, `NewServerCanonical.lean`) and
+  `NewServer.specArmF_distK` (dist, `NewServerDistCanonical.lean`), with `Pre cfg γ id ρ γd` (in place of `Hwdf`,
+  `Hnboot`'s raft rows and `Hsdir`; `Hnboot` is now `nodeBoot` alone), `Ok cfg γ id γrn` (the success post's last row,
+  was `srvKeepRow`), `Err cfg γ id` (an error-arm row); the crash arms `specArmCK`/`specArmC_distK … Pre Ok Err` with
+  `Pre cfg γ id` in place of `Himg`'s `srvCrashImageAt`, the same `Ok`, and `Err` the error arm's two tokens.
+  `specArmF`/`specArmC`/`specArmF_dist`/`specArmC_dist` are the instances at today's rows (`abbrev`s); the four
+  corollaries (`specCanon_GAtA`, `specCanon_C`, `specCanon_dist_G`, `specCanon_dist_C`) stay proved.
+- **`srvKeepInv` carries the two credits** (decision (2)): its body is `£ 2 ∗ ∃ ph, …` (it had no users).
+- **The law** `NewServer.crashAware_dist.law ds on cmp` (`NewServerDistCanonical.lean`, spec tier, an `abbrev …
+  : Prop`): `∀ L γph kr Kb Kbc`, the dist arm at `ds` with the slot's rows: fresh `Pre` = `⌜kr = srvKeyF ρ⌝ ∗
+  wal.bootResK cfg ∗ (∃ x, nodeVacantA γ.cl id x) ∗ srvKeepInv … kr γph L ∗ srvKeepPh γph ½ (.first false false
+  false)`; crash `Pre` = `∃ νk h γm γd, ⌜kr = srvKeyR ρo νk h γm D ∧ γ.snapLoc id = some γd⌝ ∗ srvCrashImageRest …
+  γm ∗ srvKeepInv … ∗ srvKeepPh γph ½ (.restart false)`; both `Ok` = `srvKeepPh γph ½ (.restart true) ∗
+  srvKeepRowF γ id dd γrn` (`srvKeepRow`'s pure facts), `Err` = `∃ ph, srvKeepPh γph ½ ph`. New helper definitions
+  beside it: `walAreaFreshK` (the fresh WAL area without its crash token), `wal.bootResK`, `srvCrashImageRest`
+  (`srvCrashImageAt` without `nodeVacant`, `raftState S` and `snapDirKeep`, at the key's `γm`), `srvKeepRowF`.
+- **Open, for whoever discharges the law (A):** (a) the fresh arm's WAL area in `wal.bootResK` and the slot's
+  `srvWalKeep h` are not tied (`a.W`/`a.R` vs `h`): the slot's `.first` content says only `h.dir = srvWalDirOf dd`;
+  a proof needing the tie strengthens `srvKeepAt`'s `.first` rows or the law's `Pre`; (b) the crash arm's split of the
+  image (`srvCrashImageRest` drops `raftState S`/`nodeVacant`, assuming the boot moved raft's durable state into the
+  slot's `srvDurKeep`, P4-2's reading) is P4-2's text made definite, not yet checked against a restart proof; in
+  particular `srvFilesCH` stays in the image while the slot holds `srvWalKeep` (WAL file ownership to check);
+  (c) `Ok` keeps only `srvKeepRow`'s facts, so the success post's stop token (in `srvDurKeep`) is in the slot: the
+  plain canonical triple from the law needs the slot opened at the end (B4 §3.1).

@@ -43,9 +43,15 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-/-- **The fresh arm** (DRAFT): `NewServer.specGAtA`'s text with the loop in keep mode (`srvBuiltGK`), the keep row
-`srvKeepRow` in the success post. -/
-abbrev NewServer.specArmF (on cmp : Bool) : Prop :=
+/-- **The fresh arm, over the keep rows** (DRAFT): `NewServer.specGAtA`'s text with the loop in keep mode
+(`srvBuiltGK`). (CS-8, 2026-12-02, etcd-grove-03's option (ii)) The rows that depend on where the run's crash keeps
+live are parameters: `Pre cfg γ id ρ γd` (the WAL's slot, raft's durable state and vacancy, the snapshot map's
+authority), `Ok cfg γ id γrn` (the success post's keep row), `Err cfg γ id` (the error post's), as the dist arm's
+(`NewServer.specArmF_distK`); `NewServer.specArmF` is today's instance. -/
+abbrev NewServer.specArmFK (on cmp : Bool)
+    (Pre : go_etcd_io.etcd.server.v3.config.ServerConfig → SrvRaft → w64 → ReqNames → GName → IProp GF)
+    (Ok : go_etcd_io.etcd.server.v3.config.ServerConfig → SrvRaft → w64 → RNNames GF → IProp GF)
+    (Err : go_etcd_io.etcd.server.v3.config.ServerConfig → SrvRaft → w64 → IProp GF) : Prop :=
   ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft)
     (id : w64) (ctxs : List (List w8)) (ρ : ReqNames) (E₀ : apply.AEnv GF) (N : Nat)
     (Φs : w64 → w64 → List w8 → GName → IProp GF)
@@ -98,9 +104,9 @@ abbrev NewServer.specArmF (on cmp : Bool) : Prop :=
       "#Hzlg" ∷ zapLoggerOk cfg.Logger' ∗
       "#Hvoff" ∷ ⌜EtcdVerifyOff⌝ ∗
       "#Hcfgro" ∷ bootCfgRO cfg U ∗ "Hrauth" ∷ memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗
-      "Hwdf" ∷ wal.bootRes cfg ∗
-      "Hnboot" ∷ (nodeBoot γ.cl srvClusterN γ.vs ctxs id ∗ raftState γ.cl id RaftState.init ∗
-        nodeVacant γ.cl id) ∗
+      -- (CS-8) the keep-dependent rows (today's: `wal.bootRes cfg`, `raftState … init ∗ nodeVacant`, the map)
+      "Hrows" ∷ Pre cfg γ id ρ γd ∗
+      "Hnboot" ∷ nodeBoot γ.cl srvClusterN γ.vs ctxs id ∗
       "#Hsrl" ∷ srvRaftLogInv ρ.rd.raft ∗
       "#Hidc" ∷ idClusterInv ρ.ids.issued ρ.ids.cnt ρ.ids.wn ρ.ids.fs ρ.ids.gen srvFloorFacts ∗
       "#Hpfxi" ∷ idPfxInv ρ.ids.gen ρ.ids.pfx ∗
@@ -114,7 +120,7 @@ abbrev NewServer.specArmF (on cmp : Bool) : Prop :=
       "Hrd" ∷ srvReadNamesFreshNK ρ.rd ∗
       "#Hkvinv" ∷ kvInvM on ρ.rd.raft ρ.rd.kv ∗
       "#Hnet" ∷ netHttpOk γn id ∗ "%Hγn" ∷ ⌜γn.N = srvNet γ ∧ γn.dir = dir⌝ ∗
-      "%Hsloc" ∷ ⌜γ.snapLoc id = some γd⌝ ∗ "Hsdir" ∷ ghostMapAuth γd 1 (∅ : GMap w64 Unit) ∗
+      "%Hsloc" ∷ ⌜γ.snapLoc id = some γd⌝ ∗
       "%Haufit" ∷ ⌜authRecordsFit⌝ ∗
       "%Hbuq" ∷ ⌜apply.backendUnderQuota⌝ ∗
       "%Hdisk" ∷ ⌜storage.diskOk⌝ ∗
@@ -122,7 +128,7 @@ abbrev NewServer.specArmF (on cmp : Bool) : Prop :=
       "#Hcci" ∷ context.isClosedchanInit }}
     (App (Val (@! NewServer)) (Val #cfg))
   {{ (srv : Loc) (err : GoInterface), RET (PairV #srv #err); R ∗ (
-      (⌜srv = null ∧ err ≠ GoInterface.nil⌝ ∗ threadTok) ∨
+      (⌜srv = null ∧ err ≠ GoInterface.nil⌝ ∗ threadTok ∗ Err cfg γ id) ∨
       ⌜err = GoInterface.nil⌝ ∗ threadTok ∗
         ∃ (γA : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
           (γrn : RNNames GF) (b : GoInterface) (γk : GName) (τ : SrvTr GF),
@@ -146,13 +152,24 @@ abbrev NewServer.specArmF (on cmp : Bool) : Prop :=
           srvCfgFieldAddr srv go!"ClientCertAuthEnabled" ↦□ cfg.ClientCertAuthEnabled' ∗
           □ (⌜on = true⌝ → srvAuthStoreOn srv E.RD) ∗
           srvStop.keep srv cfg E γrn γk ∗
-          -- (the keep row, both arms) the generation's keeps for its next crash
-          srvKeepRow γ id cfg.DataDir' γrn) }}
+          -- (the keep row, both arms) the generation's keeps for its next crash (CS-8: the row `Ok`)
+          Ok cfg γ id γrn) }}
+
+/-- **Today's fresh arm**: `NewServer.specArmFK` with the keep rows in the triple. -/
+abbrev NewServer.specArmF (on cmp : Bool) : Prop :=
+  NewServer.specArmFK (GF := GF) (hG := hG) on cmp
+    (fun cfg γ id _ γd => iprop(wal.bootRes cfg ∗ (raftState γ.cl id RaftState.init ∗ nodeVacant γ.cl id) ∗
+      ghostMapAuth γd 1 (∅ : GMap w64 Unit)))
+    (fun cfg γ id γrn => srvKeepRow γ id cfg.DataDir' γrn)
+    (fun _ _ _ => iprop(True))
 
 /-- **The crash arm** (DRAFT): `NewServer.specC`'s text at the image's witnesses, with the loop in keep mode
 (`srvBuiltRC .off … rnWalTokLK`) and the keep row on success (`specC`'s two tokens on the error arm). -/
-abbrev NewServer.specArmC (ρo : ReqNames) (S : RaftState) (σ : StorContents) (i : w64)
-    (A : List EntryModel) (D : backend.Data) (mb : Membership) (M : GMap Loc MemStorNamesRec) : Prop :=
+abbrev NewServer.specArmCK (ρo : ReqNames) (S : RaftState) (σ : StorContents) (i : w64)
+    (A : List EntryModel) (D : backend.Data) (mb : Membership) (M : GMap Loc MemStorNamesRec)
+    (Pre : go_etcd_io.etcd.server.v3.config.ServerConfig → SrvRaft → w64 → IProp GF)
+    (Ok : go_etcd_io.etcd.server.v3.config.ServerConfig → SrvRaft → w64 → RNNames GF → IProp GF)
+    (Err : go_etcd_io.etcd.server.v3.config.ServerConfig → SrvRaft → w64 → IProp GF) : Prop :=
   ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft)
     (id : w64) (ρ : ReqNames) (E₀ : apply.AEnv GF) (N : Nat)
     (Φs : w64 → w64 → List w8 → GName → IProp GF)
@@ -199,7 +216,8 @@ abbrev NewServer.specArmC (ρo : ReqNames) (S : RaftState) (σ : StorContents) (
       "#Hvoff" ∷ ⌜EtcdVerifyOff⌝ ∗
       "#Hcfgro" ∷ bootCfgRO cfg U ∗
       -- the image the crash left, in the configuration's data directory
-      "Himg" ∷ srvCrashImageAt γ ρo id cfg.DataDir' S σ i A D mb M ∗
+      -- (CS-8) the keep-dependent rows `Pre` (today's: the whole image `srvCrashImageAt`)
+      "Himg" ∷ Pre cfg γ id ∗
       "#Hsrl" ∷ srvRaftLogInv ρ.rd.raft ∗
       "#Hidc" ∷ idClusterInv ρ.ids.issued ρ.ids.cnt ρ.ids.wn ρ.ids.fs ρ.ids.gen srvFloorFacts ∗
       "#Hpfxi" ∷ idPfxInv ρ.ids.gen ρ.ids.pfx ∗
@@ -225,8 +243,7 @@ abbrev NewServer.specArmC (ρo : ReqNames) (S : RaftState) (σ : StorContents) (
   {{ (srv : Loc) (err : GoInterface), RET (PairV #srv #err);
       -- (the error arm) `specC`'s keeps: raft's crash token of the vacancy `NewServer` arms and the snapshot
       -- directory's crash token (on success both are in the keep row)
-      ((⌜srv = null ∧ err ≠ GoInterface.nil⌝ ∗ threadTok ∗ (∃ x, nodeCrashTok γ.cl id x) ∗
-        srvSnapKeep γ id cfg.DataDir') ∨
+      ((⌜srv = null ∧ err ≠ GoInterface.nil⌝ ∗ threadTok ∗ Err cfg γ id) ∨
       ⌜err = GoInterface.nil⌝ ∗ threadTok ∗
         ∃ (γA : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
           (γrn : RNNames GF) (b : GoInterface) (γk : GName) (τ : SrvTr GF) (at₀ : w64)
@@ -258,8 +275,16 @@ abbrev NewServer.specArmC (ρo : ReqNames) (S : RaftState) (σ : StorContents) (
             lease.srvInvAt false srv E m (lease.recMap (recs.zip ls), ∅, lease.recTTLs mt recs)) ∗
           srvCfgFieldAddr srv go!"ClientCertAuthEnabled" ↦□ cfg.ClientCertAuthEnabled' ∗
           srvStop.keep srv cfg E γrn γk ∗
-          -- (the keep row, both arms; stronger than `specC`'s post)
-          srvKeepRow γ id cfg.DataDir' γrn) }}
+          -- (the keep row, both arms; stronger than `specC`'s post) (CS-8: the row `Ok`)
+          Ok cfg γ id γrn) }}
+
+/-- **Today's crash arm**: `NewServer.specArmCK` with the keep rows in the triple. -/
+abbrev NewServer.specArmC (ρo : ReqNames) (S : RaftState) (σ : StorContents) (i : w64)
+    (A : List EntryModel) (D : backend.Data) (mb : Membership) (M : GMap Loc MemStorNamesRec) : Prop :=
+  NewServer.specArmCK (GF := GF) (hG := hG) ρo S σ i A D mb M
+    (fun cfg γ id => srvCrashImageAt γ ρo id cfg.DataDir' S σ i A D mb M)
+    (fun cfg γ id γrn => srvKeepRow γ id cfg.DataDir' γrn)
+    (fun cfg γ id => iprop((∃ x, nodeCrashTok γ.cl id x) ∗ srvSnapKeep γ id cfg.DataDir'))
 
 /-- **The canonical `NewServer` spec** (DRAFT): by the data directory's state; the crash arm at auth off and no
 compaction (`specC`'s and `etcd_safe`'s class: widening it later deletes the premise). -/
@@ -289,13 +314,27 @@ theorem NewServer.specCanon_GAtA (on cmp : Bool)
   letI : MemStorReg GF := ⟨γ.reg⟩
   wp_start_folded as Hpre
   iapply (h cfg U γ id ctxs ρ E₀ N Φs γn dir γd m γl γa R HρRaft Hrule Hscum Hc0 Hch0 Hlog0 Hkcmp Hcbl Hmrb Hmto Hcb Hcon Hcmp0 HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hdirs Hauthcfg Hlbc Hbco Hbcf Hbwb) $$ [Hpre]
-  · iexact Hpre
+  · iNamed Hpre
+    icases Hnboot with ⟨Hnb, Hrs, Hnv⟩
+    iframe Hγa Hlslot Hpkg Htok Hfg Hlcp Hboot HR Hzlg Hvoff Hcfgro Hrauth Hnb Hsrl Hidc Hpfxi Hidk HNZ0 Hpmint
+    iframe Hrdctx Hids Hwtok Hkvs Hcok Hrev Hrd Hkvinv Hnet Hcci
+    iframe %Hγn
+    iframe %Hsloc
+    iframe %Haufit
+    iframe %Hbuq
+    iframe %Hdisk
+    isplitl [Hwdf Hrs Hnv Hsdir]
+    · dsimp only
+      isplitl [Hwdf]; · iexact Hwdf
+      isplitl [Hrs Hnv]; · iframe Hrs Hnv
+      iexact Hsdir
+    ipureintro; exact Hmmap
   iintro !> %srv %err ⟨HR, Hpost⟩
   iapply HΦ
   iframe HR
-  icases Hpost with (Hl | ⟨%He, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %Hq, Hss, Hwb, Hbg, Hgap, Hsb, Hsv, Hmc,
+  icases Hpost with (⟨%Hl, Htok, -⟩ | ⟨%He, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %Hq, Hss, Hwb, Hbg, Hgap, Hsb, Hsv, Hmc,
     Hrc, Hnm, Htt, Hlist, Hls, Httl, Hcf, #Hau, Hsk, Hkr⟩)
-  · ileft; iexact Hl
+  · ileft; iframe Htok; ipureintro; exact Hl
   ihave ⟨Hst, -, -⟩ := srvKeepRow_stop (GF := GF) γ id cfg.DataDir' γrn $$ Hkr
   ihave Hbg := srvBuiltGK_unkeep (GF := GF) _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ $$ [Hst Hbg]
   · iframe Hst Hbg

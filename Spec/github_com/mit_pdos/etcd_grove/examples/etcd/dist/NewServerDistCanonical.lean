@@ -50,8 +50,18 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-/-- **`NewServer(cfg)` on a member machine, with the crash keeps of a first start** (DRAFT: the dist instance of the canonical spec's fresh arm; see the file header), in the auth mode `on` and the compaction mode `cmp`. -/
-abbrev NewServer.specArmF_dist [π : Net.NetProtoGS] (on cmp : Bool) : Prop :=
+/-- **`NewServer(cfg)` on a member machine, with the crash keeps of a first start, over the keep rows** (DRAFT: the
+dist instance of the canonical spec's fresh arm; see the file header), in the auth mode `on` and the compaction mode
+`cmp`. (CS-8, 2026-12-02, etcd-grove-03's option (ii)) The rows that depend on where the run's crash keeps live are
+parameters, so that one text has two instances: `Pre cfg γ id ρ γd`, the precondition's keep-dependent rows (the WAL's
+slot, raft's durable state and vacancy, the snapshot map's authority); `Ok cfg γ id γrn`, the success post's keep row;
+`Err cfg γ id`, the error post's. Today's arm `NewServer.specArmF_dist` is the instance with the rows in the triple
+(`srvKeepRow` on success); the crash-aware law `NewServer.crashAware_dist.law` the instance with the rows in the keep
+slot `srvKeepInv`. -/
+abbrev NewServer.specArmF_distK [π : Net.NetProtoGS] (on cmp : Bool)
+    (Pre : go_etcd_io.etcd.server.v3.config.ServerConfig → SrvRaft → w64 → ReqNames → GName → IProp GF)
+    (Ok : go_etcd_io.etcd.server.v3.config.ServerConfig → SrvRaft → w64 → RNNames GF → IProp GF)
+    (Err : go_etcd_io.etcd.server.v3.config.ServerConfig → SrvRaft → w64 → IProp GF) : Prop :=
   ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft)
     (id : w64) (ctxs : List (List w8)) (ρ : ReqNames) (E₀ : apply.AEnv GF) (N : Nat)
     (Φs : w64 → w64 → List w8 → GName → IProp GF)
@@ -189,12 +199,12 @@ abbrev NewServer.specArmF_dist [π : Net.NetProtoGS] (on cmp : Bool) : Prop :=
       -- storage registry's authority, empty (the caller allocates it)
       "#Hcfgro" ∷ bootCfgRO cfg U ∗ "Hrauth" ∷ memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗
       -- (2026-11-03, the WAL's API, change 6; its slot) the member's WAL directory fresh: a first start
-      "Hwdf" ∷ wal.bootRes cfg ∗
+      -- (CS-8) the keep-dependent rows: today's instance has here the WAL's slot `wal.bootRes cfg`, this node's
+      -- durable state at `RaftState.init` and its vacant id (`StartNode`'s), and the snapshot map's authority
+      "Hrows" ∷ Pre cfg γ id ρ γd ∗
       -- the cluster's (the node API's allocation, 2026-10-27): this node's boot token, of the
-      -- peers `γ.vs` with the contexts `ctxs`, with (2026-11-01, durability layer 4) its durable
-      -- state at `RaftState.init` and its vacant id (`StartNode`'s), and the server's raft invariant
-      "Hnboot" ∷ (nodeBoot γ.cl srvClusterN γ.vs ctxs id ∗ raftState γ.cl id RaftState.init ∗
-        nodeVacant γ.cl id) ∗
+      -- peers `γ.vs` with the contexts `ctxs`
+      "Hnboot" ∷ nodeBoot γ.cl srvClusterN γ.vs ctxs id ∗
       "#Hsrl" ∷ srvRaftLogInv ρ.rd.raft ∗
       -- (D21e (A), stage M4) the cluster's resources, allocated once (`srvClusterBoot_alloc`):
       -- the claims (with the reserved id `0`, D19c), the proposals' mint, the read contexts;
@@ -236,7 +246,8 @@ abbrev NewServer.specArmF_dist [π : Net.NetProtoGS] (on cmp : Bool) : Prop :=
       -- authority only; the directory itself is `bootOk`'s `Hsfree` (its snapshot names, free) and
       -- `Hsdo` (`snap.snapDirOwn`, restart S6a M1; claim #34, 2026-11-23: the claim on its other names),
       -- which the directory's invariant keeps with this map (`snapDir_init`); `snapDir_alloc` is deleted.
-      "%Hsloc" ∷ ⌜γ.snapLoc id = some γd⌝ ∗ "Hsdir" ∷ ghostMapAuth γd 1 (∅ : GMap w64 Unit) ∗
+      -- (CS-8) the map's authority `ghostMapAuth γd 1 ∅` is one of the rows `Pre`
+      "%Hsloc" ∷ ⌜γ.snapLoc id = some γd⌝ ∗
       -- the named premises of the constructors' axioms (D14e, unit N4): the auth store's record
       -- bound (until 2026-11-12 also the lessor's checkpointer's effects, through `lease.bootCfg`);
       -- (KC-8, 2026-12-02) with auth on only: the cluster view's admin requests all need auth on
@@ -273,7 +284,8 @@ abbrev NewServer.specArmF_dist [π : Net.NetProtoGS] (on cmp : Bool) : Prop :=
       -- (D3-2, AR-1's C2) the error arm claims no keep: `bootstrap` can fail before `wal.Create` (and before the
       -- `TouchDirAll`s), where no WAL and no durable `member/snap` exist; what a failed first start leaves for the
       -- generation's next crash is the open item B4's (the packet's §4)
-      ((⌜srv = null ∧ err ≠ GoInterface.nil⌝ ∗ threadTok) ∨
+      -- (CS-8) the error arm's keep row `Err` (today's: none)
+      ((⌜srv = null ∧ err ≠ GoInterface.nil⌝ ∗ threadTok ∗ Err cfg γ id) ∨
       ⌜err = GoInterface.nil⌝ ∗ threadTok ∗
         ∃ (γn : NetNames GF) (γA : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
           (γrn : RNNames GF) (b : GoInterface) (γk : GName) (τ : SrvTr GF),
@@ -341,7 +353,18 @@ abbrev NewServer.specArmF_dist [π : Net.NetProtoGS] (on cmp : Bool) : Prop :=
           -- (raft's crash token of the vacancy `NewServer` arms among them) and the stop's token (`srvDurKeep`),
           -- the WAL area's invariant with its crash token (`srvWalKeep`), and the durable spine `member/snap` (T8,
           -- D-T7-4); (D3-2, AR-1's C3; D3-3, AR-3's suggestion) at the run's WAL names and node
-          srvKeepRow γ id cfg.DataDir' γrn) }}
+          -- (CS-8) the success arm's keep row `Ok` (today's: `srvKeepRow γ id cfg.DataDir' γrn`)
+          Ok cfg γ id γrn) }}
+
+/-- **Today's dist fresh arm**: `NewServer.specArmF_distK` with the keep rows in the triple: the WAL's fresh slot,
+raft's durable state at `RaftState.init` with its vacancy and the snapshot map's authority before, the keep row
+`srvKeepRow` after, nothing on error. -/
+abbrev NewServer.specArmF_dist [π : Net.NetProtoGS] (on cmp : Bool) : Prop :=
+  NewServer.specArmF_distK (GF := GF) (hG := hG) on cmp
+    (fun cfg γ id _ γd => iprop(wal.bootRes cfg ∗ (raftState γ.cl id RaftState.init ∗ nodeVacant γ.cl id) ∗
+      ghostMapAuth γd 1 (∅ : GMap w64 Unit)))
+    (fun cfg γ id γrn => srvKeepRow γ id cfg.DataDir' γrn)
+    (fun _ _ _ => iprop(True))
 
 /-- **The crash arm, on a member machine** (DRAFT): `NewServer.specC_dist`'s text (`NewServerCDist.lean`) at the
 image's witnesses, with `NewServer.specArmC`'s edits of `specC` and only those: the loop in keep mode
@@ -349,8 +372,11 @@ image's witnesses, with `NewServer.specArmC`'s edits of `specC` and only those: 
 arm. Its `Haufit` stays unconditional, as `specC_dist`'s and the k8s line's (KC-8 guarded `specG_dist` only); at
 this arm's auth off the fresh arm's guard `on = true → authRecordsFit` would be vacuous, so factoring the two arms
 into one text over `on` would drop it here: the plan's §4 open item. -/
-abbrev NewServer.specArmC_dist [π : Net.NetProtoGS] (ρo : ReqNames) (S : RaftState) (σ : StorContents) (i : w64)
-    (A : List EntryModel) (D : backend.Data) (mb : Membership) (M : GMap Loc MemStorNamesRec) : Prop :=
+abbrev NewServer.specArmC_distK [π : Net.NetProtoGS] (ρo : ReqNames) (S : RaftState) (σ : StorContents) (i : w64)
+    (A : List EntryModel) (D : backend.Data) (mb : Membership) (M : GMap Loc MemStorNamesRec)
+    (Pre : go_etcd_io.etcd.server.v3.config.ServerConfig → SrvRaft → w64 → IProp GF)
+    (Ok : go_etcd_io.etcd.server.v3.config.ServerConfig → SrvRaft → w64 → RNNames GF → IProp GF)
+    (Err : go_etcd_io.etcd.server.v3.config.ServerConfig → SrvRaft → w64 → IProp GF) : Prop :=
   ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft)
     (id : w64) (ρ : ReqNames) (E₀ : apply.AEnv GF) (N : Nat)
     (Φs : w64 → w64 → List w8 → GName → IProp GF)
@@ -397,8 +423,9 @@ abbrev NewServer.specArmC_dist [π : Net.NetProtoGS] (ρo : ReqNames) (S : RaftS
       "#Hzlg" ∷ zapLoggerOk cfg.Logger' ∗
       "#Hvoff" ∷ ⌜EtcdVerifyOff⌝ ∗
       "#Hcfgro" ∷ bootCfgRO cfg U ∗
-      -- the image the crash left, in the configuration's data directory
-      "Himg" ∷ srvCrashImageAt γ ρo id cfg.DataDir' S σ i A D mb M ∗
+      -- the image the crash left, in the configuration's data directory (CS-8: the keep-dependent rows `Pre`;
+      -- today's instance: the whole image `srvCrashImageAt γ ρo id cfg.DataDir' S σ i A D mb M`)
+      "Himg" ∷ Pre cfg γ id ∗
       "#Hsrl" ∷ srvRaftLogInv ρ.rd.raft ∗
       "#Hidc" ∷ idClusterInv ρ.ids.issued ρ.ids.cnt ρ.ids.wn ρ.ids.fs ρ.ids.gen srvFloorFacts ∗
       "#Hpfxi" ∷ idPfxInv ρ.ids.gen ρ.ids.pfx ∗
@@ -429,8 +456,8 @@ abbrev NewServer.specArmC_dist [π : Net.NetProtoGS] (ρo : ReqNames) (S : RaftS
   {{ (srv : Loc) (err : GoInterface), RET (PairV #srv #err);
       -- (the error arm) `specC_dist`'s keeps: raft's crash token of the vacancy `NewServer` arms and the snapshot
       -- directory's crash token (on success both are in the keep row)
-      ((⌜srv = null ∧ err ≠ GoInterface.nil⌝ ∗ threadTok ∗ (∃ x, nodeCrashTok γ.cl id x) ∗
-        srvSnapKeep γ id cfg.DataDir') ∨
+      -- (CS-8) the error arm's keep row `Err`
+      ((⌜srv = null ∧ err ≠ GoInterface.nil⌝ ∗ threadTok ∗ Err cfg γ id) ∨
       ⌜err = GoInterface.nil⌝ ∗ threadTok ∗
         ∃ (γn : NetNames GF) (γA : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
           (γrn : RNNames GF) (b : GoInterface) (γk : GName) (τ : SrvTr GF) (at₀ : w64)
@@ -463,8 +490,18 @@ abbrev NewServer.specArmC_dist [π : Net.NetProtoGS] (ρo : ReqNames) (S : RaftS
             lease.srvInvAt false srv E m (lease.recMap (recs.zip ls), ∅, lease.recTTLs mt recs)) ∗
           srvCfgFieldAddr srv go!"ClientCertAuthEnabled" ↦□ cfg.ClientCertAuthEnabled' ∗
           srvStop.keep srv cfg E γrn γk ∗
-          -- (the keep row, both arms; stronger than `specC_dist`'s post)
-          srvKeepRow γ id cfg.DataDir' γrn) }}
+          -- (the keep row, both arms; stronger than `specC_dist`'s post) (CS-8) the keep row `Ok`
+          Ok cfg γ id γrn) }}
+
+/-- **Today's dist crash arm**: `NewServer.specArmC_distK` with the keep rows in the triple: the whole crash image
+before, the keep row `srvKeepRow` on success, raft's crash token of the vacancy and the snapshot directory's crash
+token on error. -/
+abbrev NewServer.specArmC_dist [π : Net.NetProtoGS] (ρo : ReqNames) (S : RaftState) (σ : StorContents) (i : w64)
+    (A : List EntryModel) (D : backend.Data) (mb : Membership) (M : GMap Loc MemStorNamesRec) : Prop :=
+  NewServer.specArmC_distK (GF := GF) (hG := hG) ρo S σ i A D mb M
+    (fun cfg γ id => srvCrashImageAt γ ρo id cfg.DataDir' S σ i A D mb M)
+    (fun cfg γ id γrn => srvKeepRow γ id cfg.DataDir' γrn)
+    (fun cfg γ id => iprop((∃ x, nodeCrashTok γ.cl id x) ∗ srvSnapKeep γ id cfg.DataDir'))
 
 /-- **The canonical `NewServer` spec on a member machine** (DRAFT, the restated `NewServer_dist` the plan proposes):
 by the data directory's state, as `NewServer.specCanon`; the crash arm at auth off and no compaction. -/
@@ -473,6 +510,82 @@ abbrev NewServer.specCanon_dist [π : Net.NetProtoGS] (ds : DataDir) (on cmp : B
   | .fresh => NewServer.specArmF_dist (GF := GF) (hG := hG) on cmp
   | .crash ρo S σ i A D mb M =>
       on = false → cmp = false → NewServer.specArmC_dist (GF := GF) (hG := hG) ρo S σ i A D mb M
+
+/-! ## The crash-aware law (CS-8; P4-2's text, `notes/etcd-crash-t7.md` § "P4-2")
+
+The keep-dependent rows of a run whose crash keeps live in the keep slot `srvKeepInv` (`SrvKeep.lean`), and the law
+`NewServer.crashAware_dist.law`: the dist arms `specArmF_distK`/`specArmC_distK` at those rows. A `.law` (a `Prop`),
+not an axiom: P4 takes it as a hypothesis; the crash-aware canonical proof (A) discharges it. -/
+
+/-- **The fresh WAL area without its crash token** (`walAreaFresh`'s rows but `WalFs.walCrashTok`, which a run over
+the keep slot finds in the slot's `srvWalKeep`, at the slot's `.first false false false`). -/
+def walAreaFreshK (dir : GoString) : IProp GF :=
+  iprop(∃ a : WalA GF, ⌜a.dir = dir ∧ WalFs.InArea a.r a.dir go!"wal" ∧ cleanAbsPath a.r ∧ a.Sio.path a.dir⌝ ∗
+    (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+     iprop(WalFs.walAreaOk walCodec walSrvMr a.R a.jr a.r ∗ WalFs.dirDurable a.r ∗
+      Fs.osPathS a.R a.r (DFrac.own 1) a.jr ∗ WalFs.walAreaRes a.jr ∗
+      Fs.osCallPerm (Fs.callKey a.R a.r) 1 ∗ WalFs.walUnlockedTok ∗
+      WalFs.walAbsent a.dir)))
+
+/-- **The WAL's fresh slot over the keep slot** (`wal.bootRes cfg`'s rows, `wal.bootRes_iff`, with the WAL area's
+crash token in the keep slot: `walAreaFreshK`). -/
+def wal.bootResK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : IProp GF :=
+  iprop(⌜cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir'⌝ ∗ walAreaFreshK (srvWalDirOf cfg.DataDir') ∗
+    dataAreaFresh cfg.DataDir')
+
+/-- **A crash image over the keep slot**: `srvCrashImageAt`'s rows but the exclusive durable ones the slot holds
+at `.restart false` in its own form (raft's durable state and vacancy, in `srvDurKeep`'s crash-aware invariant;
+the snapshot directory's `snapDirKeep`, `srvSnapKeepK`), at the removal counter `γm` of the restart's key. -/
+def srvCrashImageRest (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) (S : RaftState)
+    (σ : StorContents) (i : w64) (A : List EntryModel) (D : backend.Data) (m : Membership)
+    (M : GMap Loc MemStorNamesRec) (γm : GName) : IProp GF :=
+  iprop(⌜ρ.rd.raft.raft = γ ∧ ρ.rd.kv.c0 = W64 0⌝ ∗ srvRLogLb ρ.rd.raft A ∗
+    ⌜uint.Z i = uint.Z ρ.rd.raft.ai0 + A.length ∧
+      imageRestAt ρ.rd.kv γ.boot i (ρ.rd.raft.pre ++ A) D ∧
+      imageStOk (kvModel ρ.rd.kv A) (crevOf ρ.rd.kv A)⌝ ∗
+    (∃ u : Bool, mvcc.api.mvccImage D (kvModel ρ.rd.kv A) (crevOf ρ.rd.kv A) u) ∗
+    (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) ∗
+    confAt γ.cl (uint.nat i) m ∗ confRowW γ.cl i D m ∗
+    wal.crashImageR γ.cl S σ ∗
+    (letI : MemStorReg GF := ⟨γ.reg⟩; memStorRegAuth M) ∗
+    (∃ Hs : WalHist, srvFilesCH dd id σ Hs D ∗ walDanglingValid γ.cl (γ.snapLoc id) Hs) ∗
+    (∃ (γd : GName) (c : Nat), ⌜γ.snapLoc id = some γd⌝ ∗ snapRowB2 γ dd σ i γd c ∗ monoNatAuthOwn γm 1 c))
+
+/-- **The keep row's facts over the keep slot**: `srvKeepRow`'s pure facts tying the run's raft node names `γrn` to
+the member, its pieces (`srvDurKeep`, `srvWalKeep`, the snapshot directory's keep, the spine) being in the slot. -/
+def srvKeepRowF (γ : SrvRaft) (id : w64) (dd : GoString) (γrn : RNNames GF) : IProp GF :=
+  iprop(∃ (cid : w64) (jd : Fs.Ino), ⌜γrn.node = γ ∧ γrn.id = id ∧
+    γrn.wal.h.dir = srvWalDirOf dd ∧ γrn.wal.h.md = walMetaEnc id cid ∧ (dd, jd) ∈ γrn.wal.h.R ∧
+    (γrn.wal.h.r, γrn.wal.h.jr) ∈ γrn.wal.h.R ∧ γrn.wal.h.r ≠ dd ∧ IsUnder γrn.wal.h.r γrn.wal.h.dir⌝)
+
+/-- **The crash-aware `NewServer` law on a member machine** (CS-8; P4-2's text): at the generation `L`, the phase
+variable `γph`, the slot's key `kr` and the backend's keeps `Kb`/`Kbc` (P4: `memberKbOf`/`memberKbcOf`), the dist
+arm at the data directory's state `ds` with its keep-dependent rows in the slot `srvKeepInv`:
+- fresh: before, the WAL's slot without the area's crash token (`wal.bootResK`), raft's vacancy without its crash
+  token (`nodeVacantA`), the slot at the key `srvKeyF ρ` and half of its phase at `.first false false false`
+  (whose content is raft's state at `RaftState.init` with the vacancy's crash token, the WAL area's keep and the
+  snapshot map's authority);
+- crash: before, the image without the slot's rows (`srvCrashImageRest`), the slot at a restart key
+  `srvKeyR ρo νk h γm D` and half of its phase at `.restart false`;
+- both: on success, half of the phase at `.restart true` and the keep row's facts (`srvKeepRowF`); on error, half
+  of the phase at some phase.
+Today's arms (`specArmF_dist`, `specArmC_dist`) are the same text at the rows in the triple. -/
+abbrev NewServer.crashAware_dist.law [π : Net.NetProtoGS] (ds : DataDir) (on cmp : Bool) : Prop :=
+  ∀ (L : GooseLocalGS GF) (γph : GName) (kr : SrvKeepKey GF) (Kb Kbc : SrvKN GF → IProp GF),
+  match ds with
+  | .fresh => NewServer.specArmF_distK (GF := GF) (hG := hG) on cmp
+      (fun cfg γ id ρ γd => iprop(⌜kr = srvKeyF ρ⌝ ∗ wal.bootResK cfg ∗ (∃ x, nodeVacantA γ.cl id x) ∗
+        srvKeepInv (lctx := hG.goose_localGS.goose_go_local_context) γ id cfg.DataDir' γd Kb Kbc kr γph L ∗ srvKeepPh γph (1 : Qp).half (.first false false false)))
+      (fun cfg γ id γrn => iprop(srvKeepPh γph (1 : Qp).half (.restart true) ∗ srvKeepRowF γ id cfg.DataDir' γrn))
+      (fun _ _ _ => iprop(∃ ph, srvKeepPh γph (1 : Qp).half ph))
+  | .crash ρo S σ i A D mb M =>
+      on = false → cmp = false → NewServer.specArmC_distK (GF := GF) (hG := hG) ρo S σ i A D mb M
+        (fun cfg γ id => iprop(∃ (νk : WalNamesK GF) (h : WalH GF) (γm γd : GName),
+          ⌜kr = srvKeyR ρo νk h γm D ∧ γ.snapLoc id = some γd⌝ ∗
+          srvCrashImageRest γ ρo id cfg.DataDir' S σ i A D mb M γm ∗
+          srvKeepInv (lctx := hG.goose_localGS.goose_go_local_context) γ id cfg.DataDir' γd Kb Kbc kr γph L ∗ srvKeepPh γph (1 : Qp).half (.restart false)))
+        (fun cfg γ id γrn => iprop(srvKeepPh γph (1 : Qp).half (.restart true) ∗ srvKeepRowF γ id cfg.DataDir' γrn))
+        (fun _ _ _ => iprop(∃ ph, srvKeepPh γph (1 : Qp).half ph))
 
 end spec
 
@@ -497,8 +610,14 @@ theorem NewServer.specCanon_dist_G [π : Net.NetProtoGS] (on cmp : Bool)
   wp_start_folded as Hpre
   iapply (h cfg U γ id ctxs ρ E₀ N Φs dir γd m γa γl H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 H16 H17 H18 H19 H20 H21 H22 H23 H24 H25 H26 H27 H28 H29 H30 H31 H32) $$ [Hpre]
   · iNamed Hpre
-    iframe Hpkg Htok Hfg Hlcp Hboot Hzlg Hvoff Hcfgro Hrauth Hwdf Hnboot Hsrl Hidc Hpfxi Hidk HNZ0 Hpmint Hrdctx
-    iframe Hids Hwtok Hkvs Hcok Hrev Hrd Hkvinv Hpeers Hnoproxy Hsdir Hcci Hlslot Hγa
+    icases Hnboot with ⟨Hnb, Hrs, Hnv⟩
+    iframe Hpkg Htok Hfg Hlcp Hboot Hzlg Hvoff Hcfgro Hrauth Hnb Hsrl Hidc Hpfxi Hidk HNZ0 Hpmint Hrdctx
+    iframe Hids Hwtok Hkvs Hcok Hrev Hrd Hkvinv Hpeers Hnoproxy Hcci Hlslot Hγa
+    isplitl [Hwdf Hrs Hnv Hsdir]
+    · dsimp only
+      isplitl [Hwdf]; · iexact Hwdf
+      isplitl [Hrs Hnv]; · iframe Hrs Hnv
+      iexact Hsdir
     iframe %Hsloc
     iframe %Hbuq
     iframe %Hdisk
@@ -506,9 +625,9 @@ theorem NewServer.specCanon_dist_G [π : Net.NetProtoGS] (on cmp : Bool)
     ipureintro; exact fun _ => Haufit
   iintro !> %srv %err Hpost
   iapply HΦ
-  icases Hpost with (Hl | ⟨%He, Htok, %γn, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %Hq, Hss, Hwb, Hbg, Hgap, Hsb, Hsv,
-    Hmc, Hrc, Hnm, Htt, Hlist, Hls, Httl, Hcf, #Hau, Hsk, Hkr⟩)
-  · ileft; iexact Hl
+  icases Hpost with (⟨%Hl, Htok, -⟩ | ⟨%He, Htok, %γn, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %Hq, Hss, Hwb, Hbg, Hgap,
+    Hsb, Hsv, Hmc, Hrc, Hnm, Htt, Hlist, Hls, Httl, Hcf, #Hau, Hsk, Hkr⟩)
+  · ileft; iframe Htok; ipureintro; exact Hl
   ihave ⟨Hst, -, -⟩ := srvKeepRow_stop (GF := GF) γ id cfg.DataDir' γrn $$ Hkr
   ihave Hbg := srvBuiltGK_unkeep (GF := GF) _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ $$ [Hst Hbg]
   · iframe Hst Hbg

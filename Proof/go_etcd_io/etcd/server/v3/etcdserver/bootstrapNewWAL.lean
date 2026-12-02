@@ -44,7 +44,8 @@ theorem bootstrapNewWAL.wp_proof
   intro cfg c bc dq dqc cid Hnf
   wp_start as ⟨#Hzlg, Hwp, Hc, Hcid⟩
   iunfold bootFs.walPart at Hwp
-  icases Hwp with ⟨%Hwd, Hwa⟩
+  icases Hwp with ⟨%Hwd, %a, Hwa, %Hgeo⟩
+  icases walAreaFreshA_facts a _ $$ Hwa with ⟨%Hfa, Hwa⟩
   ihave #Hmpkg : isPkgInit (PROP := IProp GF)
       pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership $$ []
   · iPkgInit
@@ -75,8 +76,8 @@ theorem bootstrapNewWAL.wp_proof
   wp_apply (hWALDir cfg_ptr DFrac.discard cfg.DedicatedWALDir' Hwne) as -
   · iframe DedicatedWALDirF; try iframe #
   rw [Hwd]
-  wp_apply (hCreate cfg.Logger' (srvWalDirOf cfg.DataDir') md bc.nodeID' cid) $$ [Hwa]
-    as %w %err ⟨%Herr, Hopen⟩
+  wp_apply (hCreate cfg.Logger' (srvWalDirOf cfg.DataDir') md bc.nodeID' cid a) $$ [Hwa]
+    as %w %err ⟨%Herr, %h, ⟨%Hhw, %Hha⟩, Hopen⟩
   · iframe Hwa; try iframe #
   subst Herr
   try wp_auto
@@ -89,8 +90,17 @@ theorem bootstrapNewWAL.wp_proof
   · ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
   isplitl [Hopen]
   · iapply wal.bootOk_intro
+    iexists h
     rw [Hwd]
-    iexact Hopen
+    icases Hopen with ⟨Ho, Hpr, Hct⟩
+    iframe Ho Hpr Hct
+    ipureintro
+    obtain ⟨hdir, hin, -, -⟩ := Hfa
+    obtain ⟨jd, hjd, hne⟩ := Hgeo
+    subst Hha
+    refine ⟨Hhw, ⟨jd, hjd⟩, hne, ?_, rfl⟩
+    rw [hin.2]
+    exact Or.inr ⟨go!"wal", by simp [slashB]⟩
   iapply typedPointsto_combine _ _ _ Hcnn
   simp only [TypedPointsto.typedPointstoDef]
   iframe

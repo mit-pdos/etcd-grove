@@ -15,6 +15,12 @@ its files kept (`walPurgeRight`): what `wal.bootOk` holds. (P5, 2026-11-25, appr
 by coordinator-E for Upamanyu on #50) The area's crash token (`walAreaFresh`'s `walCrashTok`) comes back at the
 new WAL's generation, `walCrashTok (W := h.W)`: `Create` opens the WAL over the area, so `h.W` is the area's `a.W`
 and the token is framed (what `wal.bootOk` hands on, for `srvWalKeep`).
+((B'), 2026-12-02, approved provisionally by coordinator-E for Upamanyu on #50) The area is named outside the
+triple (`walAreaFreshA a dir`) and the WAL is opened over it, `h.toWalA = a`: its instances, roots, area root and
+crash generation are the area's (until then the area inside `walAreaFresh`'s `∃`, `h` tied to it only by
+`h.dir = dir`, which left `srvKeepRow`'s root facts about `h` without a source). Stronger than the old form, which
+follows (`wal.Create.specSrv_exists`). True of Go: `h` is a ghost choice, and #15's proof of `wal.Create` must
+discharge the `h.toWalA = a` form (it picks `h := {a with w, γ, md, γh, inj}`).
 
 **Not proved: a hypothesis** (`?` in the server's `Link.lean`) of `bootstrapNewWAL`'s linked result,
 #15's to prove (the WAL plan's L5, `notes/wal-link-scope.md`: `bootstrap`'s WAL part). It holds of Go
@@ -59,7 +65,20 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- See the file header. -/
 abbrev wal.Create.specSrv : Prop :=
-  ∀ (lg : Loc) (dir : GoString) (mp : GoSlice) (id cid : w64),
+  ∀ (lg : Loc) (dir : GoString) (mp : GoSlice) (id cid : w64) (a : WalA GF),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk lg ∗
+      mp ↦*□ walMetaEnc id cid ∗ walAreaFreshA a dir }}
+    (App (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Create)) (Val #lg)) (Val #dir))
+      (Val #mp))
+  {{ (w : Loc) (err : GoInterface), RET (PairV #w #err);
+      ⌜err = GoInterface.nil⌝ ∗
+      ∃ h : WalH GF, ⌜h.w = w ∧ h.toWalA = a⌝ ∗ walOpenedH h dir id cid walFresh [] true ∗ walPurgeRight h ∗
+        (letI := h.ext; letI := h.semOk; letI := h.has; WalFs.walCrashTok (W := h.W)) }}
+
+/-- **`wal.Create.specSrv` at an unnamed area** ((B'), 2026-12-02): its form until (B'), the area inside
+`walAreaFresh`'s `∃` and the WAL tied to it only by its directory, follows (a corollary, not a second spec). -/
+theorem wal.Create.specSrv_exists (hC : wal.Create.specSrv (GF := GF) (hG := hG))
+    (lg : Loc) (dir : GoString) (mp : GoSlice) (id cid : w64) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk lg ∗
       mp ↦*□ walMetaEnc id cid ∗ walAreaFresh dir }}
     (App (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Create)) (Val #lg)) (Val #dir))
@@ -67,7 +86,19 @@ abbrev wal.Create.specSrv : Prop :=
   {{ (w : Loc) (err : GoInterface), RET (PairV #w #err);
       ⌜err = GoInterface.nil⌝ ∗
       ∃ h : WalH GF, ⌜h.w = w⌝ ∗ walOpenedH h dir id cid walFresh [] true ∗ walPurgeRight h ∗
-        (letI := h.ext; letI := h.semOk; letI := h.has; WalFs.walCrashTok (W := h.W)) }}
+        (letI := h.ext; letI := h.semOk; letI := h.has; WalFs.walCrashTok (W := h.W)) }} := by
+  iintro %Φ ⟨#Hpkg, #Hlg, #Hmp, Ha⟩ HΦ
+  iunfold walAreaFresh at Ha
+  icases Ha with ⟨%a, Ha⟩
+  iapply (hC lg dir mp id cid a) $$ [Ha]
+  · iframe Ha; iframe #
+  iintro %w %err !> ⟨%he, %h, %hw, Ho, Hp, Hc⟩
+  iapply HΦ
+  isplitr
+  · ipureintro; exact he
+  iexists h
+  iframe Ho Hp Hc
+  ipureintro; exact hw.1
 
 end spec
 

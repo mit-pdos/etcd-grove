@@ -56,17 +56,48 @@ def srvKeepRow (γ : SrvRaft) (id : w64) (dd : GoString) (γrn : RNNames GF) : I
         (h.r, h.jr) ∈ h.R ∧ h.r ≠ dd ∧ IsUnder h.r h.dir⌝ ∗
       srvDurKeep γ id νk h ∗ srvWalKeep h ∗ osSpineDur jd [go!"member", go!"snap"] J)
 
-/-- **The scratch check's first half** (the plan's §5 step 1): the keep row holds the run's stop token, which can be
-split back out (the rest dropped: affine), and raft's crash token of the member's vacancy (`specC`'s
-`∃ x, nodeCrashTok γ.cl id x`), and the snapshot directory's (`srvSnapKeep`). -/
-theorem srvKeepRow_stop (γ : SrvRaft) (id : w64) (dd : GoString) (γrn : RNNames GF) :
-    srvKeepRow γ id dd γrn ⊢
-      token γrn.wal.stop ∗ (∃ x, nodeCrashTok γ.cl id x) ∗ srvSnapKeep γ id dd := by
-  unfold srvKeepRow srvDurKeep
-  iintro ⟨Hsk, %νk, %h, %cid, %jd, %J, %Hq, ⟨-, -, Hct, Hst⟩, -, -⟩
+end defs
+
+/-! ## The partial keep row (CS-6): free of the file system extension's instances -/
+
+section keepP
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+
+/-- (CS-6, 2026-12-02) **The partial keep row** a first start proves today (`NewServer.wp_proofGAtA_keeps`):
+`srvKeepRow` without the durable spine `member/snap` and the root geometry `(dd, jd) ∈ h.R`, `(h.r, h.jr) ∈ h.R`,
+`h.r ≠ dd`, `IsUnder h.r h.dir` (decision (B)), and with the WAL directory as the proof has it, `h.dir = wd` (the
+caller's `cfg.DedicatedWALDir'`; `srvWalDirOf dd` waits for (B) too). `srvKeepRowP_row` gives `srvKeepRow` back
+from the missing facts. -/
+def srvKeepRowP (γ : SrvRaft) (id : w64) (dd wd : GoString) (γrn : RNNames GF) : IProp GF :=
+  iprop(srvSnapKeep γ id dd ∗
+    ∃ (νk : WalNamesK GF) (h : WalH GF) (cid : w64),
+      ⌜γrn.node = γ ∧ γrn.id = id ∧ νk = γrn.walK ∧ h = γrn.wal.h ∧ h.dir = wd ∧ h.md = walMetaEnc id cid⌝ ∗
+      srvDurKeep γ id νk h ∗ srvWalKeep h)
+
+/-- (CS-6) The partial keep row holds the run's stop token (the rest dropped: affine). -/
+theorem srvKeepRowP_stop (γ : SrvRaft) (id : w64) (dd wd : GoString) (γrn : RNNames GF) :
+    srvKeepRowP γ id dd wd γrn ⊢ token γrn.wal.stop := by
+  unfold srvKeepRowP srvDurKeep
+  iintro ⟨-, %νk, %h, %cid, %Hq, ⟨-, -, -, Hst⟩, -⟩
   obtain ⟨-, -, rfl, -⟩ := Hq
-  iframe Hst Hsk
-  iexists _; iexact Hct
+  iexact Hst
+
+/-- (CS-6) **The WAL area's keep from an open share**: the share's persistent area facts (`walAreaOk`'s `walInv`
+and `osSharedInv`) with the area's crash token are `srvWalKeep`; the share stays. -/
+theorem storage_walOpen_keep [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
+    (h : WalH GF) (q : Qp) :
+    storage.walOpen h q ∗ (letI := h.ext; letI := h.semOk; letI := h.has; WalFs.walCrashTok (W := h.W)) ⊢
+      storage.walOpen h q ∗ srvWalKeep h := by
+  unfold storage.walOpen srvWalKeep
+  iintro ⟨⟨Ho, #Ha, #Hl⟩, Hct⟩
+  iframe Ho Ha Hl Hct
+  unfold WalFs.walAreaOk
+  icases Ha with ⟨#Hi, -, #Hs, -⟩
+  iframe Hi Hs
 
 /-- `rnWalTokL_keep` backwards: the stop's token and the keep-mode share give the loop's whole share. -/
 theorem rnWalTokL_unkeep (γ : RNNames GF) (r : Loc) :
@@ -99,7 +130,45 @@ theorem srvBuiltRK_unkeep (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI �
   · iframe Hs Hwtl
   iframe H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 Hwtl Hrest
 
-end defs
+end keepP
+
+section defs2
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+
+/-- (CS-6) **The partial keep row with the missing facts is the keep row**: what decision (B) will supply (the WAL
+directory's place in `dd`, the root geometry, the spine). -/
+theorem srvKeepRowP_row (γ : SrvRaft) (id : w64) (dd : GoString) (γrn : RNNames GF) (jd J : Fs.Ino) :
+    srvKeepRowP γ id dd (srvWalDirOf dd) γrn ∗
+      ⌜(dd, jd) ∈ γrn.wal.h.R ∧ (γrn.wal.h.r, γrn.wal.h.jr) ∈ γrn.wal.h.R ∧ γrn.wal.h.r ≠ dd ∧
+        IsUnder γrn.wal.h.r γrn.wal.h.dir⌝ ∗
+      osSpineDur jd [go!"member", go!"snap"] J ⊢
+      srvKeepRow γ id dd γrn := by
+  unfold srvKeepRowP srvKeepRow
+  iintro ⟨⟨Hsk, %νk, %h, %cid, %Hq, Hdk, Hwk⟩, %Hg, Hsp⟩
+  obtain ⟨Hn, Hi, Hk, rfl, Hd, Hm⟩ := Hq
+  iframe Hsk
+  iexists νk, γrn.wal.h, cid, jd, J
+  iframe Hdk Hwk Hsp
+  ipureintro; exact ⟨Hn, Hi, Hk, rfl, Hd, Hm, Hg⟩
+
+/-- **The scratch check's first half** (the plan's §5 step 1): the keep row holds the run's stop token, which can be
+split back out (the rest dropped: affine), and raft's crash token of the member's vacancy (`specC`'s
+`∃ x, nodeCrashTok γ.cl id x`), and the snapshot directory's (`srvSnapKeep`). -/
+theorem srvKeepRow_stop (γ : SrvRaft) (id : w64) (dd : GoString) (γrn : RNNames GF) :
+    srvKeepRow γ id dd γrn ⊢
+      token γrn.wal.stop ∗ (∃ x, nodeCrashTok γ.cl id x) ∗ srvSnapKeep γ id dd := by
+  unfold srvKeepRow srvDurKeep
+  iintro ⟨Hsk, %νk, %h, %cid, %jd, %J, %Hq, ⟨-, -, Hct, Hst⟩, -, -⟩
+  obtain ⟨-, -, rfl, -⟩ := Hq
+  iframe Hst Hsk
+  iexists _; iexact Hct
+
+end defs2
 
 end EtcdGrove
 end Perennial
