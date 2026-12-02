@@ -7,7 +7,10 @@ set, the roots, the area `a.r` and its directory `a.jr`) whose WAL directory is 
 what `wal.Create(lg, dir, md)` takes of the area (`Spec/.../storage/wal/Create.lean`): the area's
 invariants (`walAreaOk`, at the server's marshaller `walSrvMr`), the area durable (`dirDurable`), its
 spine, the program's part of it (`walAreaRes`), the whole call permission of its root, the generation's
-free lock token, and no WAL in `dir` (`walAbsent`, from which `Create`'s update from the view `none`);
+free lock token, the generation's crash token (`walCrashTok`; T1, 2026-12-02, approved by coordinator-E for
+Upamanyu on #50: the area's own allocation makes it, `walBoot0`, and the WAL `Create` opens over the area hands it
+on in `wal.bootOk`, for the crash-aware keep `srvWalKeep`; until then dropped at the allocation), and no WAL in
+`dir` (`walAbsent`, from which `Create`'s update from the view `none`);
 and the facts on the paths `Create` takes (`InArea`, `cleanAbsPath`; not `Create`'s bound on the
 directory's length, `dir.length < 2 ^ 59`, which holds of every path Linux accepts and which a faithful
 `bootstrap` checks, or fails, itself). (wal-fsfix2, 2026-11-20) The area `a` also carries the no-lock-error
@@ -55,7 +58,8 @@ def walAreaFresh (dir : GoString) : IProp GF :=
     (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
      iprop(WalFs.walAreaOk walCodec walSrvMr a.R a.jr a.r ∗ WalFs.dirDurable a.r ∗
       Fs.osPathS a.R a.r (DFrac.own 1) a.jr ∗ WalFs.walAreaRes a.jr ∗
-      Fs.osCallPerm (Fs.callKey a.R a.r) 1 ∗ WalFs.walUnlockedTok ∗ WalFs.walAbsent a.dir)))
+      Fs.osCallPerm (Fs.callKey a.R a.r) 1 ∗ WalFs.walUnlockedTok ∗ WalFs.walCrashTok ∗
+      WalFs.walAbsent a.dir)))
 
 /-- **A fresh data directory `d`, a root of its own, wholly the caller's** (see the file header), at some
 file-extension instances (the program's, `extsLocalStart`'s). -/

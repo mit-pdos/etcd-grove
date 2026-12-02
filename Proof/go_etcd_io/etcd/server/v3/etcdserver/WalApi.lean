@@ -736,18 +736,23 @@ no-I/O-error instance, the no-lock-error one (`satL`: its files' `flock` calls s
 WAL directory's `Fs.DirFits` (`fits`) and every path below it covered by path (`covP`: there `NoIoErr`'s path clauses apply, an `open`, `rename`,
 `mkdir`, `unlink` or `rmdir` that can succeed does and a failing `unlink`/`rmdir` gives Linux's errno, `PathErrno`;
 and `NoMapLockErr`'s `open` clause with no free fd). Old → new: covered by `NoIoErr` by inode only → also by `NoMapLockErr`, and by path in its
-directory, which fits. -/
+directory, which fits. (T1, 2026-12-02, approved by coordinator-E for Upamanyu on #50) And the WAL area's
+crash token at the open WAL's generation (`walCrashTok (W := h.W)`): `walAreaFresh`'s, which `Create` hands on at
+the WAL it opens over the area (`wal.Create.specSrv`), for the crash-aware keep (`srvWalKeep`). Old → new: no
+token → the token at `h.W`. -/
 @[no_expose] def wal.bootOk (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id cid : w64)
     (w : Loc) : IProp GF :=
   iprop(∃ h : WalH GF, ⌜h.w = w⌝ ∗
-    walOpenedH h cfg.DedicatedWALDir' id cid walFresh [] true ∗ walPurgeRight h)
+    walOpenedH h cfg.DedicatedWALDir' id cid walFresh [] true ∗ walPurgeRight h ∗
+    (letI := h.ext; letI := h.semOk; letI := h.has; WalFs.walCrashTok (W := h.W)))
 
 /-- **`wal.bootOk`'s intro** (claim #34 stage 4, 2026-11-25): the WAL `wal.Create` opened in the
 configuration's WAL directory (`wal.Create.specSrv`'s post), as `bootstrapNewWAL` hands it on. -/
 theorem wal.bootOk_intro (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id cid : w64)
     (w : Loc) :
     (∃ h : WalH GF, ⌜h.w = w⌝ ∗ walOpenedH h cfg.DedicatedWALDir' id cid walFresh [] true ∗
-        walPurgeRight h) ⊢ wal.bootOk (GF := GF) cfg id cid w := by
+        walPurgeRight h ∗ (letI := h.ext; letI := h.semOk; letI := h.has; WalFs.walCrashTok (W := h.W))) ⊢
+      wal.bootOk (GF := GF) cfg id cid w := by
   unfold wal.bootOk; exact .rfl
 
 /-- **What the server takes from `wal.bootOk`** (narrow: the slot convention's elimination laws
@@ -764,16 +769,18 @@ theorem wal.bootOk_start (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (
         token ν.ok ∗ token ν.stop ∗ token ν.app ∗ walCommitLb ν [] ∗
         storage.walOpen h 1 ∗ walMetaIs h id cid ∗ walPurgeRight h ∗
         -- (2026-11-04, R2b-3d) the WAL's directory, the configuration's (the stop image's `srvFiles`)
-        ⌜h.dir = cfg.DedicatedWALDir'⌝ := by
+        ⌜h.dir = cfg.DedicatedWALDir'⌝ ∗
+        -- (T1, 2026-12-02) the area's crash token at the WAL's generation (for `srvWalKeep`)
+        (letI := h.ext; letI := h.semOk; letI := h.has; WalFs.walCrashTok (W := h.W)) := by
   unfold wal.bootOk
-  iintro ⟨%h, %Hw, Hwo, Hp⟩
+  iintro ⟨%h, %Hw, Hwo, Hp, Hc⟩
   icases walOpenedH_elim _ _ _ _ _ _ _ $$ Hwo with ⟨Ho, Hr, %Hf, Hm, %Hd⟩
   ihave Hr := walHistH_walRecs h _ _ _ $$ [Hr]
   · iframe Hr; ipureintro; exact ⟨Hf, walCommitLeFrom_nil walFresh (Nat.le_refl _)⟩
   imod rnDur_alloc cl h $$ Hr with ⟨%ν, #Hinv, Hv, Hok, Hst, Hap, #Hlb⟩
   imodintro
   iexists h, ν
-  iframe Hinv Hv Hok Hst Hap Hlb Ho Hm Hp
+  iframe Hinv Hv Hok Hst Hap Hlb Ho Hm Hp Hc
   ipureintro; exact ⟨Hw, Hd⟩
 
 /-- **What a restart's read of the WAL returns, as facts of the records `σ`** (the interface's
@@ -913,19 +920,21 @@ theorem wal.restartOk_facts (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig
 -- (the restart allocates the crash-aware durability, `wal.restartOk_startRK`).
 
 /-- (P5, 2026-11-25) **What a first start's crash-aware durability takes from `wal.bootOk`**: the open WAL
-`h` at `w`, its (empty) history (`rnDurK_alloc`'s), the empty prefix synced, and what `NewStorage` and
-`Close` take. -/
+`h` at `w`, its (empty) history (`rnDurK_alloc`'s), the empty prefix synced, what `NewStorage` and
+`Close` take, and (T1, 2026-12-02) the area's crash token at `h.W`. -/
 theorem wal.bootOk_startK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id cid : w64) (w : Loc) :
     wal.bootOk (GF := GF) cfg id cid w ⊢
       ∃ h : WalH GF, ⌜h.w = w⌝ ∗ walHistH h [] true ∗
         (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc 0) ∗
-        storage.walOpen h 1 ∗ walMetaIs h id cid ∗ walPurgeRight h ∗ ⌜h.dir = cfg.DedicatedWALDir'⌝ := by
+        storage.walOpen h 1 ∗ walMetaIs h id cid ∗ walPurgeRight h ∗ ⌜h.dir = cfg.DedicatedWALDir'⌝ ∗
+        -- (T1, 2026-12-02) the area's crash token at the WAL's generation (for `srvWalKeep`)
+        (letI := h.ext; letI := h.semOk; letI := h.has; WalFs.walCrashTok (W := h.W)) := by
   unfold wal.bootOk
-  iintro ⟨%h, %Hw, Hwo, Hp⟩
+  iintro ⟨%h, %Hw, Hwo, Hp, Hc⟩
   icases walOpenedH_elim _ _ _ _ _ _ _ $$ Hwo with ⟨Ho, Hr, -, Hm, %Hd⟩
   icases walHistH_synced0 h _ _ $$ Hr with ⟨Hr, #Hsy⟩
   iexists h
-  iframe Hr Hsy Ho Hm Hp
+  iframe Hr Hsy Ho Hm Hp Hc
   ipureintro; exact ⟨Hw, Hd⟩
 
 /-- (P5, 2026-11-25) **What a restart's crash-aware durability takes from `wal.restartOk`**: the open WAL

@@ -138,7 +138,7 @@ theorem bootFs.walExist_law_holds
   iunfold bootFs.walPart at Hw
   icases Hw with ⟨%hdd, Ha⟩
   iunfold walAreaFresh at Ha
-  icases Ha with ⟨%a, %ha, #Hok, Hdur, Hp, Hres, Hperm, Hu, Habs⟩
+  icases Ha with ⟨%a, %ha, #Hok, Hdur, Hp, Hres, Hperm, Hu, Hc, Habs⟩
   obtain ⟨hdir, hin, hcl, hpath⟩ := ha
   have hne : @Fs.FsNoErrAt a.ext a.dir :=
     ⟨⟨a.Sio, a.cov, a.sat, a.satL, fun p hp => hp ▸ hpath⟩,
@@ -164,7 +164,7 @@ theorem bootFs.walExist_law_holds
   iexists a
   isplitr
   · ipureintro; exact ⟨hdir, hin, hcl, hpath⟩
-  iframe Hok Hdur Hp Hres Hperm Hu
+  iframe Hok Hdur Hp Hres Hperm Hu Hc
   iunfold WalFs.walAbsent
   iunfold WalFs.walAbsentI at Habs
   iapply WalFs.walDirIsI_dirIs (W := a.W) a.dir ia none $$ Habs

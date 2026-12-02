@@ -11,7 +11,10 @@ and the WAL is open in `dir` with the member's metadata and no records (`walOpen
 its files kept (`walPurgeRight`): what `wal.bootOk` holds. (P5, 2026-11-25, approved by coordinator-E on
 #50, 07:04Z) The records' history is stated, and empty (`walRecsH … walFresh []`, where it said
 `walRecs … walFresh`): layer 1's `Create` leaves the fresh durable state `walDurFresh`, whose history is
-`[]`; the crash-aware durability invariant's allocation needs it (`rnDurK_alloc`).
+`[]`; the crash-aware durability invariant's allocation needs it (`rnDurK_alloc`). (T1, 2026-12-02, approved
+by coordinator-E for Upamanyu on #50) The area's crash token (`walAreaFresh`'s `walCrashTok`) comes back at the
+new WAL's generation, `walCrashTok (W := h.W)`: `Create` opens the WAL over the area, so `h.W` is the area's `a.W`
+and the token is framed (what `wal.bootOk` hands on, for `srvWalKeep`).
 
 **Not proved: a hypothesis** (`?` in the server's `Link.lean`) of `bootstrapNewWAL`'s linked result,
 #15's to prove (the WAL plan's L5, `notes/wal-link-scope.md`: `bootstrap`'s WAL part). It holds of Go
@@ -63,7 +66,8 @@ abbrev wal.Create.specSrv : Prop :=
       (Val #mp))
   {{ (w : Loc) (err : GoInterface), RET (PairV #w #err);
       ⌜err = GoInterface.nil⌝ ∗
-      ∃ h : WalH GF, ⌜h.w = w⌝ ∗ walOpenedH h dir id cid walFresh [] true ∗ walPurgeRight h }}
+      ∃ h : WalH GF, ⌜h.w = w⌝ ∗ walOpenedH h dir id cid walFresh [] true ∗ walPurgeRight h ∗
+        (letI := h.ext; letI := h.semOk; letI := h.has; WalFs.walCrashTok (W := h.W)) }}
 
 end spec
 

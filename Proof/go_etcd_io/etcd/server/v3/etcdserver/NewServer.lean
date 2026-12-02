@@ -470,7 +470,7 @@ theorem NewServer.wp_proofGAtA (on cmp : Bool)
   -- are not used yet: R2b-1's stage 4)
   -- (P5, 2026-11-25: until then the WAL's durability allocated here, `wal.bootOk_start`) the opened
   -- WAL's fresh records, for the crash-aware durability `bootstrappedRaft.newRaftNode` allocates
-  icases wal.bootOk_startK _ _ _ _ $$ Hwal with ⟨%hw, %Hhw, Hwrec, -, Hwalo, Hwmeta, Hwpurge, %HwDir⟩
+  icases wal.bootOk_startK _ _ _ _ $$ Hwal with ⟨%hw, %Hhw, Hwrec, -, Hwalo, Hwmeta, Hwpurge, %HwDir, -⟩
   -- `bootOk` names two rows `Hmeta`: the storage's hard state, and the backend's
   irename : (memStorMeta bv.storage' γs (HardStateM.mk (W64 0) (W64 0) (W64 0)) : IProp GF) =>
     Hmsmeta

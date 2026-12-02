@@ -11,8 +11,13 @@ that needs the keeps takes `NewServer.specG_distK` as a hypothesis.
 twice, in `srvDurKeep` and in `srvBuiltG`'s `rnWalTokL`, so it was false of `NewServer`). **The re-review (AR-3,
 `/shared/tmp/ar3/verdict.md`) REFUTED D3-2's text by one missing source:** `srvWalKeep h`'s `WalFs.walCrashTok (W :=
 h.W)` is in no precondition (`walAreaFresh` lacks it; the adequacy's copy is dropped at `lib/etcdstart/WalAreas.lean:207`).
-The fix puts it in `walAreaFresh` and `bootOk`, inside the approved `NewServer_dist`'s text, so it waits for Upamanyu
-(`notes/etcd-restart-axioms-packet.md` §3, T1/T2). Until then this text is not provable.
+The fix (T1, approved by coordinator-E for Upamanyu on #50, 2026-12-02 01:23Z; done by T1-1) puts it in
+`walAreaFresh` (at the area's `a.W`, next to `walUnlockedTok`) and in `wal.bootOk` (`bootOk`'s WAL slot, at the opened
+WAL's `h.W`), inside the approved `NewServer_dist`'s text: the adequacy keeps `walBoot0`'s copy
+(`lib/etcdstart/WalAreas.lean`), `wal.Create.specSrv` gives it back at the new WAL, `bootstrapNewWAL` hands it on in
+`wal.bootOk`, and `wal.bootOk_startK` gives it out at the WAL `h` the server runs (`NewServer`'s proof drops it today;
+a proof of this text hands it to `srvWalKeep h`). One owner: the generation's keep gets it only through `srvWalKeep`
+(`notes/etcd-restart-axioms-packet.md` §3, T1's before/after).
 - **The success arm** gains the crash keeps of a first start that the member's generation keeps for its next crash
   (`memberKeepR`, `dist/crash/MemberCrash.lean`): the snapshot directory's crash token `srvSnapKeep` (as
   `NewServer.specC`'s post), and `∃ νk h cid jd J`, the WAL names' geometry, `srvDurKeep γ id νk h` (T2's crash-aware
