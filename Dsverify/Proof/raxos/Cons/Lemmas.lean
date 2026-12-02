@@ -25,8 +25,8 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 
 instance consW_timeless (γ : QNames) (W : World) :
     Timeless (PROP := IProp GF) iprop([∗list] e ∈ W, match e with
-      | .init i me ids _ => iprop(ghostMapElem γ.inits (me, i) (DFrac.own 1) () ∗
-          [∗list] x ∈ ids, ∃ b, batchReg γ x b)
+      | .init i me ids _ => iprop(ghostMapElem γ.inits (me, i) (DFrac.own (1 : Qp).half.half) () ∗
+          ⌜ids.length ≤ 50⌝ ∗ [∗list] x ∈ ids, ∃ b, batchReg γ x b)
       | _ => iprop(True)) := by
   refine BigSepL.bigSepL_timeless fun {k e} _ => ?_
   cases e <;> unfold batchReg <;> infer_instance
@@ -146,6 +146,27 @@ theorem leadEv_ok (γ : QNames) (c : QConf) (W : World) (i me : Int) (lead : Boo
 theorem step_nil {n e : Int} {ev : Ev} (h : Step n e [] ev) :
     ∃ i me ids lead, ev = .init i me ids lead := by
   cases h <;> simp_all
+
+/-- The credits spent are at most the tickets (`spent_le600` without the workload's count). -/
+theorem spent_le_tickets {S : List Ticket} {Tix : GMap Ticket (Nat × Nat)} {Cr : GMap Ticket Unit}
+    {Rd : GMap Nat Nat}
+    (hTix : ∀ t, (Tix !! t).isSome → t ∈ tickets)
+    (hCr : ∀ t, (Cr !! t).isSome → ∃ cid n, Tix !! t = some (cid, n) ∧ ∃ m, Rd !! cid = some m ∧ n < m)
+    (hNd : S.Nodup) (hS : ∀ t ∈ S, (Cr !! t).isSome) : S.length ≤ tickets.length := by
+  have hsub : ∀ t ∈ S, t ∈ tickets := by
+    intro t ht
+    obtain ⟨cid, n, h1, -⟩ := hCr t (hS t ht)
+    exact hTix t (by rw [h1]; rfl)
+  exact (List.subperm_of_subset hNd hsub).length_le
+
+/-- A half of a ghost map element as two quarters (`cons_init`'s split of an init token). -/
+theorem ghostMapElem_quarters {K V : Type} [Pos.Countable K] [Pos.Countable V] (γg : GName) (k : K)
+    (v : V) :
+    ghostMapElem (GF := GF) γg k (DFrac.own (1 : Qp).half) v ⊣⊢
+      ghostMapElem γg k (DFrac.own (1 : Qp).half.half) v ∗
+        ghostMapElem γg k (DFrac.own (1 : Qp).half.half) v := by
+  conv => lhs; rw [← Qp.half_add_half (1 : Qp).half]
+  exact (ghostMapElem_fractional k γg v).fractional _ _
 
 end consLemmas
 

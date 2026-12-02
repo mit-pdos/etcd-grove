@@ -471,11 +471,12 @@ theorem evIn_bound (γ : QNames) (E : CoPset) (hE : ↑consN ⊆ E) (e : Ev) :
 slot `i` with nonempty `ids` (one summary of a permutation at a summary slot), as the slot's
 leader only with the evidence, spending its token. -/
 theorem cons_init (γ : QNames) (E : CoPset) (hE : ↑consN ⊆ E) (c : QConf) (me i : Int)
-    (ids : List GoString) (lead : Bool) (hc : c.ok) (hids : ids ≠ [])
+    (ids : List GoString) (lead : Bool) (hc : c.ok) (hids : ids ≠ []) (hlen : ids.length ≤ 50)
     (hsum : sumSlot c.n c.ep i → ∃ p, isPerm c.n p ∧ ids = [summaryId p]) :
     ⊢@{IProp GF} inv consN (consInv γ) -∗ confIs γ c -∗ initTok γ me i -∗
       (if lead then leadEv γ c i me else iprop(True)) -∗
-      ([∗list] x ∈ ids, ∃ b, batchReg γ x b) ={E}=∗ evIn γ (.init i me ids lead) := by
+      ([∗list] x ∈ ids, ∃ b, batchReg γ x b) ={E}=∗
+        evIn γ (.init i me ids lead) ∗ respTok γ me i := by
   iintro #Hinv #Hc Htok Hlead Hreg
   unfold consInv
   iinv Hinv with ⟨%W, %R, %Fr, %T, %Tix, %Cr, %Rd, %S, >Hhist, >Hh, >HR, >HRs, >%HRW, >HFr, >HFrs,
@@ -498,10 +499,17 @@ theorem cons_init (γ : QNames) (E : CoPset) (hE : ↑consN ⊆ E) (c : QConf) (
   have hsum' : sumSlot (c.n : Int) (c.ep : Int) i → ∃ p, isPerm (c.n : Int).toNat p ∧ ids = [summaryId p] := by
     intro h; obtain ⟨p, hp, he⟩ := hsum h; exact ⟨p, by simpa using hp, he⟩
   have hreach' := Reach.step W _ hR (.init i me ids lead hfresh hids hlead hsum')
+  have hrange : 1 ≤ i ∧ i ≤ tickets.length := by
+    obtain ⟨h1, h2, -⟩ := Hpure.2.2.1 me i (by show (T.lookup (me, i)).isSome = true; rw [HTl]; rfl)
+    have h600 := spent_le_tickets Hpure.2.2.2.2.1 Hpure.2.2.2.2.2.1 Hpure.2.2.2.2.2.2.1
+      Hpure.2.2.2.2.2.2.2
+    exact ⟨h1, by omega⟩
+  icases (ghostMapElem_halves γ.inits (me, i) ()).1 $$ Htok with ⟨Hr1, Hr2⟩
+  icases (ghostMapElem_quarters γ.inits (me, i) ()).1 $$ Hr2 with ⟨Hq1, Hq2⟩
   imod monoListAuthOwn_update_app [Ev.init i me ids lead] $$ Hhist with ⟨Hhist, #Hlb⟩
   have hnr : ∀ r i' s v st, Ev.init i me ids lead ≠ .record r i' s v st := by intros; simp
   iclear Hh
-  imod Hclose $$ [-] with -
+  imod Hclose $$ [-Hr1 Hq2] with -
   · inext
     iexists W ++ [Ev.init i me ids lead], R, Fr, T, Tix, Cr, Rd, S
     iframe
@@ -524,11 +532,16 @@ theorem cons_init (γ : QNames) (E : CoPset) (hE : ↑consN ⊆ E) (c : QConf) (
     iapply BigSepL.bigSepL_singleton.2
     ieval (dsimp only)
     iframe
+    ipureintro; exact hlen
   imodintro
-  unfold evIn
-  iexists W ++ [Ev.init i me ids lead]
-  iframe Hlb
-  ipureintro; simp
+  isplitr [Hr1 Hq2]
+  · unfold evIn
+    iexists W ++ [Ev.init i me ids lead]
+    iframe Hlb
+    ipureintro; simp
+  unfold respTok
+  iframe
+  ipureintro; exact hrange
 
 /-- A decision's ids are registered batches' (the ids some proxy proposed). -/
 theorem decided_registered (γ : QNames) (E : CoPset) (hE : ↑consN ⊆ E) (i : Int)
@@ -546,9 +559,11 @@ theorem decided_registered (γ : QNames) (E : CoPset) (hE : ↑consN ⊆ E) (i :
   obtain ⟨k, hk⟩ := List.mem_iff_getElem?.1 hme
   icases (BigSepL.bigSepL_lookup_acc hk).1 $$ HW with ⟨Hel, HWc⟩
   ieval (dsimp only) at Hel
-  icases Hel with ⟨Htok, #Hreg⟩
+  icases Hel with ⟨Htok, %hlen, #Hreg⟩
   ihave HW := HWc $$ %(Ev.init i me a lead) [Htok]
-  · ieval (dsimp only); iframe; iexact Hreg
+  · ieval (dsimp only); iframe; isplitr
+    · ipureintro; exact hlen
+    iexact Hreg
   have hset : W.set k (Ev.init i me a lead) = W := by
     apply List.ext_getElem?; intro n; rw [List.getElem?_set]
     split

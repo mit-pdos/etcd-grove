@@ -177,7 +177,7 @@ theorem wp_proposeToIndex
       (vs : List raxos.proto.client.ClientBatch) (bs : List Batch),
       "strProposals" ∷ strProposals_ptr ↦ sp ∗ "#Hsp" ∷ sp ↦*□ ids ∗
       "btchProposals" ∷ btchProposals_ptr ↦ bp ∗ "Hbp" ∷ bp ↦* vs ∗
-      "#Hbatches" ∷ batchesP γ vs bs ∗ "%Hbs" ∷ ⌜bs.map Batch.id = ids ∧ ids ≠ []⌝ ∗
+      "#Hbatches" ∷ batchesP γ vs bs ∗ "%Hbs" ∷ ⌜bs.map Batch.id = ids ∧ ids ≠ [] ∧ ids.length ≤ 50⌝ ∗
       "#Hidsp" ∷ ([∗list] x ∈ ids, idP γ γs x) ∗
       "Htb" ∷ pr.[Proxy, go!"toBeProposed"] ↦ tb' ∗ "Htbs" ∷ tb' ↦* tbs' ∗
       "Htbcap" ∷ ownSliceCap GoString tb' (DFrac.own 1) ∗
@@ -233,7 +233,7 @@ theorem wp_proposeToIndex
       rw [show nilBatch.id = go!"nil" from rfl]
       iexact Hnilreg
     isplitr
-    · ipureintro; exact ⟨rfl, by simp⟩
+    · ipureintro; exact ⟨rfl, by simp, by simp⟩
     isplitr
     · iapply BigSepL.bigSepL_singleton.2
       iunfold idP
@@ -336,11 +336,13 @@ theorem wp_proposeToIndex
       isplitr
       · ipureintro
         rw [Hjb, List.take_take, Nat.min_self] at Hbs
-        refine ⟨Hbs, ?_⟩
-        intro h
-        have := congrArg List.length h
-        simp only [List.length_take, List.length_nil] at this
-        omega
+        refine ⟨Hbs, ?_, ?_⟩
+        · intro h
+          have := congrArg List.length h
+          simp only [List.length_take, List.length_nil] at this
+          omega
+        · have : sint.nat bsz ≤ 50 := by word
+          simp only [List.length_take]; omega
       isplitr
       · iexact Hidsp
       iexact Hidsr
@@ -368,8 +370,8 @@ theorem wp_proposeToIndex
   iunfold decState at Hdec
   icases Hdec with ⟨%ls, %ps, %ds, Hls, Hps, Hds, #Hdsp, Hlscap, Hpscap, Hdscap⟩
   subst Hbl
-  imod (rs_cons_init γ cf (k : Int) (sint.Z i) ids (decide (q.head? = some k)) Hk.1 Hbs.2
-    (fun h => absurd (decide_eq_true h) (by rw [Hns]; simp))) $$ Hcons Hconf Htok Hld [] with #Hinit
+  imod (rs_cons_init γ cf (k : Int) (sint.Z i) ids (decide (q.head? = some k)) Hk.1 Hbs.2.1 Hbs.2.2
+    (fun h => absurd (decide_eq_true h) (by rw [Hns]; simp))) $$ Hcons Hconf Htok Hld [] with ⟨#Hinit, -⟩
   · iapply BigSepL.bigSepL_impl $$ Hidsp
     imodintro
     iintro %n %x %_ Hx

@@ -139,7 +139,7 @@ theorem wp_proposePreviousEpochSummary
   icases Hdec with ⟨%ls, %ps, %ds, Hls, Hps, Hds, #Hdsp, Hlscap, Hpscap, Hdscap⟩
   subst Hbl
   imod (rs_cons_init γ cf (k : Int) (sint.Z i) [summaryId p] (decide (q.head? = some k)) Hi.1
-    (by simp) (fun _ => ⟨p, Hp, rfl⟩)) $$ Hcons Hconf Htok Hld [] with #Hinit
+    (by simp) (by simp) (fun _ => ⟨p, Hp, rfl⟩)) $$ Hcons Hconf Htok Hld [] with ⟨#Hinit, -⟩
   · iapply BigSepL.bigSepL_singleton.2
     iexists _; iexact Hreg
   ipersist Hbp1

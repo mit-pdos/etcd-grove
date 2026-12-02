@@ -88,12 +88,13 @@ theorem rs_sum_register (γ : QNames) (c : QConf) (p : List Nat) (hc : c.ok) (hp
   iapply (sum_register γ ⊤ CoPset.subseteq_top c p hc hp) $$ Hinv
 
 theorem rs_cons_init (γ : QNames) (c : QConf) (me i : Int) (ids : List GoString) (lead : Bool)
-    (hc : c.ok) (hids : ids ≠ []) (hsum : sumSlot c.n c.ep i → ∃ p, isPerm c.n p ∧ ids = [summaryId p]) :
+    (hc : c.ok) (hids : ids ≠ []) (hlen : ids.length ≤ 50)
+    (hsum : sumSlot c.n c.ep i → ∃ p, isPerm c.n p ∧ ids = [summaryId p]) :
     ⊢@{IProp GF} inv consN (consInv γ) -∗ confIs γ c -∗ initTok γ me i -∗
       (if lead then leadEv γ c i me else iprop(True)) -∗
-      ([∗list] x ∈ ids, ∃ b, batchReg γ x b) ={⊤}=∗ evIn γ (.init i me ids lead) := by
+      ([∗list] x ∈ ids, ∃ b, batchReg γ x b) ={⊤}=∗ evIn γ (.init i me ids lead) ∗ respTok γ me i := by
   iintro #Hinv #Hc Htok Hl Hids
-  iapply (cons_init γ ⊤ CoPset.subseteq_top c me i ids lead hc hids hsum) $$ Hinv Hc Htok Hl Hids
+  iapply (cons_init γ ⊤ CoPset.subseteq_top c me i ids lead hc hids hlen hsum) $$ Hinv Hc Htok Hl Hids
 
 /-- The leader flag: the wait is zero exactly when the replica is first in the order. -/
 theorem rp_flag (c : QConf) (k : Nat) (q : List Nat) (hc : c.ok) (hk : 1 ≤ k ∧ k ≤ c.n)

@@ -262,6 +262,16 @@ def initFront (γ : QNames) (me : Int) (n : Int) : IProp GF :=
 def initTok (γ : QNames) (me i : Int) : IProp GF :=
   ghostMapElem γ.inits (me, i) (DFrac.own 1) ()
 
+/-- **Proxy `me`'s receipt for its proposal of slot `i`** (exclusive, `respTok_excl`): three quarters
+of the slot's init token, which `cons_init` returns (the invariant keeps the other quarter with the
+`init` event), and the slot's bound (every slot is at most the number of tickets). A proposal's request carries it to
+the proposer and its response back to the proxy, which keeps one per slot of its `lastDecided*`: so
+those hold at most as many slots as there are tickets
+(`respToks_len`), what bounds the size of the messages that carry them (plan §8, F6). -/
+def respTok (γ : QNames) (me i : Int) : IProp GF :=
+  iprop(ghostMapElem γ.inits (me, i) (DFrac.own (1 : Qp).half) () ∗
+    ghostMapElem γ.inits (me, i) (DFrac.own (1 : Qp).half.half) () ∗ ⌜1 ≤ i ∧ i ≤ tickets.length⌝)
+
 /-- The client may send client `c`'s request `j` to replica `k` once (exclusive). -/
 def ticketTok (γ : QNames) (t : Ticket) : IProp GF := ghostMapElem γ.tick t (DFrac.own 1) ()
 
@@ -282,8 +292,9 @@ def spentLb (γ : QNames) (m : Int) : IProp GF :=
 
 /-- The consensus invariant (see the file header): the history is empty until the configuration
 is chosen, and then reachable with its replicas and epochs; recorders' states agree with it; every
-`init` event's token is spent (held here), and no token was issued at or above a proxy's
-frontier. -/
+`init` event's token is spent (a quarter held here, the rest the proposal's receipt `respTok`), its ids
+at most 50 (the proxy's batch size, plan §8 F4) and registered, and no token was issued at or above a
+proxy's frontier. -/
 def consInv [NetProtoGS] (γ : QNames) : IProp GF :=
   iprop(∃ (W : World) (R : GMap Int (GMap Int RecSt)) (Fr : GMap Int Int) (T : GMap (Int × Int) Unit)
       (Tix : GMap Ticket (Nat × Nat)) (Cr : GMap Ticket Unit) (Rd : GMap Nat Nat) (S : List Ticket),
@@ -308,8 +319,8 @@ def consInv [NetProtoGS] (γ : QNames) : IProp GF :=
       (∀ t, (Cr !! t).isSome → ∃ cid n, Tix !! t = some (cid, n) ∧ ∃ m, Rd !! cid = some m ∧ n < m) ∧
       S.Nodup ∧ (∀ t ∈ S, (Cr !! t).isSome)⌝ ∗
     ([∗list] e ∈ W, match e with
-      | .init i me ids _ => ghostMapElem γ.inits (me, i) (DFrac.own 1) () ∗
-          [∗list] x ∈ ids, ∃ b, batchReg γ x b
+      | .init i me ids _ => ghostMapElem γ.inits (me, i) (DFrac.own (1 : Qp).half.half) () ∗
+          ⌜ids.length ≤ 50⌝ ∗ [∗list] x ∈ ids, ∃ b, batchReg γ x b
       | _ => iprop(True)))
 
 /-- Replica `me`'s evidence that it leads slot `i` in the configuration `c` (persistent): the
