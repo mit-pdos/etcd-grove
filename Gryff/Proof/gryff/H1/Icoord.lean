@@ -24,6 +24,8 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net proto
 open Perennial.gryff.model (RState Copy LB RecoveryInstance Proposal ReadOp WriteOp OngoingOp
   Msg Ev Ext Out Cmd Deps AMap StepRes)
 
+variable [model.GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section
@@ -38,7 +40,7 @@ set_option goose.wp.extras true
 
 variable [pD : GryffPartiDeps (GF := GF)] in
 /-- The frozen `Replica_icoordOk` with H1b-R2's premise (`isPkgInit gryff`). -/
-theorem Replica_icoordOk_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r pa : Loc)
+theorem Replica_icoordOk_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r pa : Loc)
     (t : List Ev) (ong : AMap 32 w32) :
     isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗
       isReplica γ ρ k r ∗ r.[src.gryff.Replica, go!"parti"] ↦□ pa ⊢

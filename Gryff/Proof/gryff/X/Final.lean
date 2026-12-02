@@ -32,6 +32,8 @@ open Perennial.gryff.replica2
 open Perennial.gryff.pure (stOf)
 open github_com.goose_lang.primitive (ProphId)
 
+variable [model.GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section
@@ -54,7 +56,7 @@ theorem recoverChanP_eq (ρ : Repl2Names) :
     recoverChanP ρ = recoverChanPG (hG := hG) ρ := by
   funext p; unfold recoverChanP recoverChanPG; rfl
 
-theorem eoChanP_eq (γ : GryffNames GF) (k : Fin 3) :
+theorem eoChanP_eq (γ : GryffNames GF) (k : Fin model.nR) :
     eoChanP γ k = eoChanPG (hG := hG) (fun m => iprop(∃ n, rxTok γ.proto k k n m)) := by
   funext p; unfold eoChanP eoChanPG msgAt; rfl
 
@@ -77,7 +79,7 @@ theorem dlog_of_gryff :
 
 /-- The replica's heap but the EPaxos handler's part and the search state's half (`replicaOwnX`'s
 other conjuncts, the handler fixed to `h`). -/
-def RsX (ρ : Repl2Names) (k : Fin 3) (r h : Loc) (s : RState) : IProp GF :=
+def RsX (ρ : Repl2Names) (k : Fin model.nR) (r h : Loc) (s : RState) : IProp GF :=
   iprop(∃ (gR pa co : Loc),
     r.[src.gryff.Replica, go!"Replica"] ↦□ gR ∗
     r.[src.gryff.Replica, go!"parti"] ↦□ pa ∗
@@ -103,7 +105,7 @@ theorem epaxosOwn_ofG (ρ : Repl2Names) (h r : Loc) (xs : XS) (s : RState) :
   rw [epaxosOwn_eq]
 
 /-- `lockedAt`, with the handler's field, opened. -/
-theorem lockedAt_open (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r h : Loc) (p : ProphId)
+theorem lockedAt_open (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h : Loc) (p : ProphId)
     (t : List Ev) (xs : XS) :
     r.[src.gryff.Replica, go!"rmwHandler"] ↦□ handlerIface h ∗ lockedAt γ ρ k r p t xs ⊢
       traceHalf γ.proto k t ∗ replicaProph γ.proto k p t [] ∗ RsX ρ k r h (stOf k t) ∗
@@ -121,7 +123,7 @@ theorem lockedAt_open (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r h : 
   · unfold RsX; iexists gR, pa, co; iframe; iframe HrR Hpa Hco Hh; ipureintro; exact Hid
   · iapply epaxosOwn_toG; iexact HEP
 
-theorem lockedAt_close (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r h : Loc) (p : ProphId)
+theorem lockedAt_close (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h : Loc) (p : ProphId)
     (t : List Ev) (xs : XS) :
     traceHalf γ.proto k t ∗ replicaProph γ.proto k p t [] ∗ RsX ρ k r h (stOf k t) ∗
       epaxosOwnG (hG := hG) ρ h r xs (stOf k t) ∗ ghostVar ρ.xs (1 : Qp).half xs ∗
@@ -139,7 +141,7 @@ theorem lockedAt_close (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r h :
   · iapply epaxosOwn_ofG; iexact HEP
   · ipureintro; exact Hid
 
-theorem RsX_congr (ρ : Repl2Names) (k : Fin 3) (r h : Loc) (s s' : RState)
+theorem RsX_congr (ρ : Repl2Names) (k : Fin model.nR) (r h : Loc) (s s' : RState)
     (h0 : s'.id = s.id) (h1 : s'.tag = s.tag) (h2 : s'.ongoing = s.ongoing) (h3 : s'.val = s.val)
     (h4 : s'.maxN = s.maxN) (h5 : s'.rops = s.rops) (h6 : s'.wops = s.wops)
     (h7 : s'.ongoingReqs = s.ongoingReqs) (h8 : s'.proposeQ = s.proposeQ) (h9 : s'.id = s.id) :
@@ -157,7 +159,7 @@ theorem RsX_congr (ρ : Repl2Names) (k : Fin 3) (r h : Loc) (s s' : RState)
 theorem gryffN_top : (↑gryffN : CoPset) ⊆ ⊤ := CoPset.subseteq_top
 
 /-- **The executor's laws at `GF`.** -/
-def execLaws (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r h : Loc) (p : ProphId) :
+def execLaws (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h : Loc) (p : ProphId) :
     ExecLaws (GF := GF) k ρ r h p where
   TH := traceHalf γ.proto k
   TLb := traceLb γ.proto k
@@ -285,19 +287,19 @@ def execLaws (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r h : Loc) (p :
     iintro ⟨%gR, %pa, %co, -, -, -, -, -, -, -, -, -, %Hid⟩
     ipureintro; exact Hid
 
-theorem lockedAt_LA (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r h : Loc)
+theorem lockedAt_LA (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h : Loc)
     (p : ProphId) (t : List Ev) (xs : XS) :
     r.[src.gryff.Replica, go!"rmwHandler"] ↦□ handlerIface h ∗ lockedAt γ ρ k r p t xs ⊢
       (execLaws γ ρ k r h p).LA t xs :=
   lockedAt_open γ ρ k r h p t xs
 
-theorem LA_lockedAt (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r h : Loc)
+theorem LA_lockedAt (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h : Loc)
     (p : ProphId) (t : List Ev) (xs : XS) :
     (execLaws γ ρ k r h p).LA t xs ⊢ lockedAt γ ρ k r p t xs :=
   lockedAt_close γ ρ k r h p t xs
 
 /-- The executor's handle at `GF`, from `isExec`. -/
-theorem isExec_toG (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r h : Loc) :
+theorem isExec_toG (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h : Loc) :
     isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ isExec γ ρ k r h ⊢
       ∃ (gR mtx ex : Loc) (p : ProphId), (execLaws γ ρ k r h p).isExecG gR mtx ex := by
   iintro ⟨#Hpkg, #HX⟩
@@ -348,7 +350,7 @@ theorem isExec_toG (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r h : Loc
 
 /-- **`Replica2/Results.lean`'s `strongconnect.wp`** (from `wp_sc`; `scFacts2` is `SCF` since
 H-X-2 (a)). -/
-theorem strongconnect_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r h ex mtx : Loc)
+theorem strongconnect_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h ex mtx : Loc)
     (p : ProphId) (t : List Ev) (xs : XS) (S : List replica.Node) (idx : Nat)
     (Gs : List replica.Node) (vn : replica.Node) (v idxp : Loc) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ isExec γ ρ k r h ∗
@@ -406,7 +408,7 @@ theorem strongconnect_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r h
 
 /-- **`Replica2/Results.lean`'s `executeCommands.wp`** (from `wp_executeCommands`; `r.Shutdown ↦□
 false` from `isExec` (H-X-4), the empty search state from the precondition (H-X-2 (b))). -/
-theorem executeCommands_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r h : Loc)
+theorem executeCommands_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h : Loc)
     (xs : XS) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ isExec γ ρ k r h ∗
         execPriv2 ρ h xs [] ∗ ⌜xs.1 = [] ∧ ∀ u, xs.numF u = 0⌝ }}

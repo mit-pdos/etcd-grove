@@ -33,6 +33,8 @@ open Perennial.gryff.replica2 (Repl2Names rid32 handlerIface scFacts2)
 open Perennial.gryff.pure (stOf)
 open github_com.goose_lang.primitive (ProphId)
 
+variable [model.GrN]
+
 /-- `scFacts2` without its last conjunct (the executed set's closure, H-X-2 (a)). -/
 def scFacts2X (s : RState) (xs : XS) (S : List Node) (idx : Nat) : Prop :=
   (∀ u, u ∈ S ∨ u ∈ xs.1 → (committedCopy s u).isSome) ∧
@@ -75,7 +77,7 @@ theorem SCF_idx {s xs S idx} (h : SCF s xs S idx) (hS : S.Nodup) :
 section
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [π : NetProtoGS] [sem : go.Semantics]
-variable {k : Fin 3} {ρ : Repl2Names} {r h : Loc} {p : ProphId}
+variable {k : Fin model.nR} {ρ : Repl2Names} {r h : Loc} {p : ProphId}
 
 /-- The search's resources with the lock held (stage 1's `scState`). -/
 def ExecLaws.St (L : ExecLaws (GF := GF) k ρ r h p) (mtx idxp : Loc) (t : List Ev) (xs : XS)
@@ -94,7 +96,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : G
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [π : NetProtoGS]
 variable [sem : go.Semantics] [gryff_sem : src.gryff.Assumptions]
 variable [time_sem : time.Assumptions]
-variable {k : Fin 3} {ρ : Repl2Names} {r h : Loc} {p : ProphId}
+variable {k : Fin model.nR} {ρ : Repl2Names} {r h : Loc} {p : ProphId}
 
 set_option goose.wp.extras true
 
@@ -138,7 +140,6 @@ theorem wp_sc (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc) (t : List E
         sync.ownMutex mtx ∗ L.LA t' xs' ∗ execPrivG ρ h xs' S' ∗ idxp ↦ W64 (idx' : Int) ∗
         ⌜t <+: t' ∧ Post (depR (stOf k t')) (xs.toT S idx) G vn (xs'.toT S' idx') ∧
           SCF (stOf k t') xs' S' idx'⌝ }} := by
-  have _hn3 : ((model.nR : Nat) : Int) = 3 := rfl
   iintro %Φ Hpre HΦ
   iloeb as IH generalizing %t %xs %S %idx %G %vn %v %Φ Hpre HΦ
   icases Hpre with ⟨#Hpkg, #Hfix, Hown, HLA, Hpriv, Hidx, #Hv, %Hpre⟩
@@ -279,7 +280,7 @@ theorem wp_sc (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc) (t : List E
   ihave HI : (∃ (q : w32) (tc : List Ev) (xsc : XS) (Sc : List Node) (idxc : Nat),
       "q" ∷ q_ptr ↦ q ∗
       "St" ∷ L.St mtx idxp tc xsc Sc idxc ∗
-      "%HL" ∷ ⌜0 ≤ sint.Z q ∧ sint.Z q ≤ 3 ∧
+      "%HL" ∷ ⌜0 ≤ sint.Z q ∧ sint.Z q ≤ model.nR ∧
         LInv (depR (stOf k tc)) (xs.toT S idx) G vn (fun w => 0 ≤ w.1 ∧ w.1 < sint.Z q)
           (xsc.toT Sc idxc) ∧
         t <+: tc ∧ Stable (stOf k t) (stOf k tc) ∧ SCF (stOf k tc) xsc Sc idxc⌝ : IProp GF)
@@ -328,14 +329,14 @@ theorem wp_sc (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc) (t : List E
       rw [hidxw]
       iframe Hidx
     · ipureintro
-      exact ⟨by decide, by decide, hL0, List.prefix_refl _, Stable.refl _, hF0⟩
+      exact ⟨by decide, by simp, hL0, List.prefix_refl _, Stable.refl _, hF0⟩
   wp_for HI
   wp_if_destruct
   · -- an iteration of the replicas' loop: replica `q`'s dependencies
     obtain ⟨hq0, -, hJL0, htc0, hstc0, hJF0⟩ := HL
-    have hq3 : 0 ≤ sint.Z q ∧ sint.Z q < 3 := ⟨hq0, by
-      have : sint.Z (W32 (sint.Z (W64 3))) = 3 := by word
-      have := Hif; omega⟩
+    have hq3 : 0 ≤ sint.Z q ∧ sint.Z q < model.nR := ⟨hq0, by
+      have := Hif; simp only [replica2.sint_W32_sint_W64_nR] at this; omega⟩
+    have := model.nR_le_three
     have hqw : sint.Z (W64 (sint.Z q)) = sint.Z q := by word
     icases (L.St_open ..).1 $$ St with ⟨Hown, HLA, Hpriv, Hidx⟩
     icases (L.LA_open ..).1 $$ HLA with ⟨HTH, HPr, HRs, HEP, Hxs1, HPO, HBt⟩
@@ -516,7 +517,7 @@ theorem wp_sc (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc) (t : List E
             · iapply (rowOwn_open ..).2; iexists ptrs; iframe; ipureintro; exact Hrowf
             have hsome : ((stOf k tw).inst q i).isSome := by
               have := Hep'.2.2.2.2.2.2.1 q i (by
-                simp only [model.nR_three_int, inBox, decide_eq_true_eq]; unfold model.SLOTS; omega)
+                simp only [inBox, decide_eq_true_eq]; unfold model.SLOTS; omega)
               rw [this, hMp]; rfl
             wp_if_destruct
             · iexists true
@@ -558,7 +559,7 @@ theorem wp_sc (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc) (t : List E
         have hpnn : pw ≠ Loc.null := by
           intro hpn; rw [if_pos hpn] at hMp
           have := Hep'.2.2.2.2.2.2.1 q i (by
-            simp only [model.nR_three_int, inBox, decide_eq_true_eq]; unfold model.SLOTS; omega)
+            simp only [inBox, decide_eq_true_eq]; unfold model.SLOTS; omega)
           rw [hsome, hMp] at this; cases this
         rw [if_neg hpnn] at hMp
         wp_auto
@@ -618,7 +619,7 @@ theorem wp_sc (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc) (t : List E
           have hpnn : pw ≠ Loc.null := by
             intro hpn; rw [if_pos hpn] at hMp
             have := Hep'.2.2.2.2.2.2.1 q i (by
-              simp only [model.nR_three_int, inBox, decide_eq_true_eq]; unfold model.SLOTS; omega)
+              simp only [inBox, decide_eq_true_eq]; unfold model.SLOTS; omega)
             rw [HW2.2.2, hMp] at this; cases this
           rw [if_neg hpnn] at hMp
           rw [ite_eq_left hql]
@@ -654,8 +655,7 @@ theorem wp_sc (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc) (t : List E
             have hii : BitVec.ofInt 32 (sint.Z i) = i := BitVec.ofInt_toInt
             have hwcc : committedCopy (stOf k tw2) (sint.Z q, sint.Z i) = some cw := by
               unfold committedCopy
-              simp only [model.nR_three_int]
-              rw [if_pos (show 0 ≤ sint.Z q ∧ sint.Z q < 3 ∧ 0 ≤ sint.Z i ∧ sint.Z i < model.SLOTS from
+              rw [if_pos (show 0 ≤ sint.Z q ∧ sint.Z q < model.nR ∧ 0 ≤ sint.Z i ∧ sint.Z i < model.SLOTS from
                 ⟨hq3.1, hq3.2, hiq.1, by unfold model.SLOTS; omega⟩)]
               simp only [hqq, hii] at hcw ⊢; rw [hcw]; simp [hcwst]
             have hwX : (sint.Z q, sint.Z i) ∉ xsc'.1 := by
@@ -669,7 +669,7 @@ theorem wp_sc (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc) (t : List E
             have hpnn : pw ≠ Loc.null := by
               intro hpn; rw [if_pos hpn] at hMp
               have := Hep'.2.2.2.2.2.2.1 q i (by
-                simp only [model.nR_three_int, inBox, decide_eq_true_eq]; unfold model.SLOTS; omega)
+                simp only [inBox, decide_eq_true_eq]; unfold model.SLOTS; omega)
               rw [show (stOf k tw2).inst q i = some cw by rw [← hqq, ← hii]; exact hcw, hMp] at this
               cases this
             rw [if_neg hpnn] at hMp
@@ -1125,10 +1125,10 @@ theorem wp_sc (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc) (t : List E
         have hid : ¬ sint.Z i ≤ sint.Z d := Hif
         omega
   · -- every dependency is handled
-    have hq3' : ¬ sint.Z q < 3 := fun hh => Hif (by simp [sint.Z] at hh ⊢; simp [hh])
-    have hq3 : sint.Z q = 3 := by have := HL.2.1; omega
-    have hdec : decide (sint.Z q < sint.Z (W32 (sint.Z (W64 3)))) = false := by
-      rw [decide_eq_false_iff_not, show sint.Z (W32 (sint.Z (W64 3))) = 3 by word]; omega
+    have hq3' : ¬ sint.Z q < model.nR := by simp only [replica2.sint_W32_sint_W64_nR] at Hif; exact Hif
+    have hq3 : sint.Z q = model.nR := by have := HL.2.1; omega
+    have hdec : decide (sint.Z q < sint.Z (W32 (sint.Z (W64 (model.nR : Int))))) = false := by
+      rw [decide_eq_false_iff_not, replica2.sint_W32_sint_W64_nR]; omega
     obtain ⟨-, -, hL, htc, hstc, hFc⟩ := HL
     have hall : ∀ w, depR (stOf k tc) vn w → (0 ≤ w.1 ∧ w.1 < sint.Z q) := by
       intro w hw; obtain ⟨_, _, h0, h3, _⟩ := hw; omega
@@ -1375,10 +1375,10 @@ theorem wp_sc (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc) (t : List E
             rw [← Hiw.2.2.2.2.2.2.2.2.1]; exact BitVec.ofInt_toInt
           have hiw : BitVec.ofInt 32 wn.2 = iw.Slot' := by
             rw [← Hiw.2.2.2.2.2.2.2.2.2.1]; exact BitVec.ofInt_toInt
-          have hwbox := committedCopy_box hwc
           have hinst : (stOf k tw).inst iw.Leader' iw.Slot' = some cw' := by
             rw [← hqw, ← hiw]; exact Hcw
           have hib : model.inBox iw.Leader' iw.Slot' = true := by
+            have hwbox := committedCopy_boxN hwc
             unfold model.inBox; rw [Hiw.2.2.2.2.2.2.2.2.1, Hiw.2.2.2.2.2.2.2.2.2.1]
             obtain ⟨b0, b1, b2, b3⟩ := hwbox
             exact decide_eq_true ⟨b0, b1, b2, b3⟩

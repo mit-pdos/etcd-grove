@@ -21,6 +21,8 @@ namespace Perennial.gryff.replica2
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net proto
 open Perennial.gryff.model (Msg Out)
 
+variable [model.GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section
@@ -294,7 +296,7 @@ theorem msgAt_send (p : Loc) (m : Msg) (code : w8)
 
 /-- **`SendMsg(q, code, m)`**: `Replica2/Specs.lean`'s `Replica.SendMsg.wp`, with the node's
 extra assumptions (hub request N-1). -/
-theorem SendMsg_wp (γ : GryffNames GF) (ρ : Repl2Names) (k q : Fin 3) (r gR h : Loc)
+theorem SendMsg_wp (γ : GryffNames GF) (ρ : Repl2Names) (k q : Fin model.nR) (r gR h : Loc)
     (t : List model.Ev) (m : Msg) (p : Loc) (code : w8) (outs : List Out) (hq : q ≠ k) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.genericsmr ∗ genericOk γ ρ k r gR h ∗
         r.[src.gryff.Replica, go!"Replica"] ↦□ gR ∗ rpcCodeIs (msgKind m) code ∗ msgAt p m ∗
@@ -346,7 +348,7 @@ theorem SendMsg_wp (γ : GryffNames GF) (ρ : Repl2Names) (k q : Fin 3) (r gR h 
   ihave #HQ := Hbr $$ Hps
   have hw : pws[q.val]? = some w := Hwms.1
   rw [show rid32 q = W32 (q.val : Int) from rfl]
-  wp_apply (netN.wp_SendMsg_gen gR q.val q.isLt code (msgTy m) p dS dms mp M hmp HM pwS pws w hw
+  wp_apply (netN.wp_SendMsg_gen gR q.val (by have := q.isLt; have := model.nR_le_three; omega) code (msgTy m) p dS dms mp M hmp HM pwS pws w hw
     (rid32 k) wr J Q (hdr ++ W) e R He.2) $$ [Hmp Hown HR] as ⟨Hmp, HR, Hw⟩
   · iframe Hmp HR
     iframe #

@@ -18,6 +18,8 @@ namespace Perennial.gryff.X
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net
 open Perennial.gryff.replica2 (tagOf)
 
+variable [model.GrN]
+
 theorem cmp_char (a b : model.Tag) :
     a.cmp b = if sint.Z a.ts < sint.Z b.ts ∨ (a.ts = b.ts ∧ sint.Z a.cid < sint.Z b.cid) ∨
         (a.ts = b.ts ∧ a.cid = b.cid ∧ sint.Z a.rmwc < sint.Z b.rmwc) then -1

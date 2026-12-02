@@ -13,6 +13,8 @@ namespace Perennial.gryff.replica2
 
 open Perennial.gryff.model
 
+variable [GrN]
+
 theorem ovw_overwrite (s : RState) (v : w64) (t : model.Tag) :
     (s.overwrite v t).tag = (ovw s.storeVT v t).t ∧ (s.overwrite v t).val = (ovw s.storeVT v t).v ∧
     (s.overwrite v t).ongoing = s.ongoing := by
@@ -181,7 +183,7 @@ theorem stepWrite1_inv (s s' : RState) (m : Write1ProxiedM) (outs : List Out)
          next => cases h)
 
 
-theorem stepRead2Reply_inv (k : Fin 3) (s s' : RState) (m : Read2ReplyM) (outs : List Out)
+theorem stepRead2Reply_inv (k : Fin nR) (s s' : RState) (m : Read2ReplyM) (outs : List Out)
     (h : stepR k s (.msg (.read2Reply m)) = .ok (s', outs)) :
     (s.rops.get? (shiftInts m.requestId m.clientId) = none ∧ s' = s ∧ outs = []) ∨
     ∃ read, s.rops.get? (shiftInts m.requestId m.clientId) = some read ∧

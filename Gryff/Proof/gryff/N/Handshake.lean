@@ -21,6 +21,8 @@ namespace Perennial.gryff.netN
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net proto
 
+variable [model.GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section
@@ -28,18 +30,19 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalCon
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem : go.Semantics]
 
 
-theorem ridOfW_W32 (k : Fin 3) : ridOfW (W32 (k.val : Int)) = k := by
+theorem ridOfW_W32 (k : Fin model.nR) : ridOfW (W32 (k.val : Int)) = k := by
   apply Fin.ext
   simp only [ridOfW]
   have : (W32 (k.val : Int)).toNat = k.val := by
-    have := k.isLt; simp [BitVec.toNat_ofInt]; omega
+    have := k.isLt; have := model.nR_le_three; simp [BitVec.toNat_ofInt]; omega
   rw [this]; exact Nat.mod_eq_of_lt k.isLt
 
 /-- The dialer's handshake. -/
-def peerHs (k : Fin 3) : w32 := W32 (k.val : Int) ||| peerMark
+def peerHs (k : Fin model.nR) : w32 := W32 (k.val : Int) ||| peerMark
 
-theorem W32_lt_peerMark (k : Fin 3) : W32 (k.val : Int) < peerMark := by
+theorem W32_lt_peerMark (k : Fin model.nR) : W32 (k.val : Int) < peerMark := by
   have hk := k.isLt
+  have := model.nR_le_three
   unfold peerMark
   rw [BitVec.lt_def]
   simp only [BitVec.toNat_ofInt]
@@ -47,7 +50,7 @@ theorem W32_lt_peerMark (k : Fin 3) : W32 (k.val : Int) < peerMark := by
 
 /-- **The dialer's writer bridge**: after the handshake, any prefix of `k`'s stream to `q` is
 allowed on the connection (the peer branch of `dialStream`). -/
-theorem dialer_bridge (γ : GryffNames GF) (k q : Fin 3) (a : GoString) (c : Nat) :
+theorem dialer_bridge (γ : GryffNames GF) (k q : Fin model.nR) (a : GoString) (c : Nat) :
     □ peerRole γ a (W32 (k.val : Int)) ∗ □ portId γ a (W32 (q.val : Int)) ⊢
       □ ∀ X, peerStreamOk γ.proto k q X -∗ □ gryffWireP γ a c (u32Le (peerHs k) ++ X) := by
   iintro ⟨#Hrole, #Hport⟩

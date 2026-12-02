@@ -23,6 +23,8 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net proto
 open Perennial.gryff.model (RState Copy LB Proposal Msg Ev Out Cmd Deps)
 open Perennial.gryff.replica (XS rowOwn nSlots)
 
+variable [model.GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section
@@ -32,17 +34,17 @@ variable [gA : examples.gryffnet.Assumptions] [wire.BufioSpecs GF]
 
 
 /-- The fixed fields a handler reads (persistent). -/
-def epEnv (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR h pa co : Loc) : IProp GF :=
+def epEnv (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h pa co : Loc) : IProp GF :=
   iprop(r.[src.gryff.Replica, go!"Replica"] ↦□ gR ∗ r.[src.gryff.Replica, go!"parti"] ↦□ pa ∗
     r.[src.gryff.Replica, go!"coord"] ↦□ co ∗
     r.[src.gryff.Replica, go!"rmwHandler"] ↦□ handlerIface h ∗
     h.[src.gryff.EPaxosRMWHandler, go!"R"] ↦□ r ∗
     gR.[src.genericsmr.Replica, go!"Id"] ↦□ rid32 k ∗
-    gR.[src.genericsmr.Replica, go!"N"] ↦□ W64 3 ∗
+    gR.[src.genericsmr.Replica, go!"N"] ↦□ W64 model.nR ∗
     gR.[src.genericsmr.Replica, go!"Durable"] ↦□ false ∗
     genericOk γ ρ k r gR h ∗ □ h2Fixed k gR h)
 
-instance epEnv_persistent (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR h pa co : Loc) :
+instance epEnv_persistent (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h pa co : Loc) :
     Persistent (epEnv γ ρ k r gR h pa co) := by
   unfold epEnv; infer_instance
 
@@ -51,14 +53,14 @@ theorem handlerOf_open (r h : Loc) :
   unfold handlerOf; exact .rfl
 
 /-- The replica's parts at state `s` (the heap with its packages' parts named). -/
-def parts (ρ : Repl2Names) (k : Fin 3) (r gR h pa co : Loc) (xs : XS) (s : RState) : IProp GF :=
+def parts (ρ : Repl2Names) (k : Fin model.nR) (r gR h pa co : Loc) (xs : XS) (s : RState) : IProp GF :=
   iprop(partiOwn pa (replicaIface r) k s.tag s.ongoing ∗ valOwn gR s.val ∗
     coordOwn ρ co (replicaIface r) k s ∗ epaxosOwn ρ h r xs s ∗
     ghostVar ρ.xs (1 : Qp).half xs ∗ proposeOwn ρ gR s.proposeQ ∗ scratchOwn r ∗
     ⌜s.id = rid32 k⌝)
 
 /-- **Open** a handler's resources. -/
-theorem handler_open (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r h : Loc) (s : RState) :
+theorem handler_open (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h : Loc) (s : RState) :
     isReplica γ ρ k r ∗ handlerOf r h ∗ replicaOwn ρ k r s ⊢
       ∃ (gR pa co : Loc) (xs : XS), epEnv γ ρ k r gR h pa co ∗ parts ρ k r gR h pa co xs s := by
   iintro ⟨Hrep, Hh, Hown⟩
@@ -94,7 +96,7 @@ theorem handler_open (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r h : L
     ipureintro; exact Hid
 
 /-- **Close**: the parts at a new state are the replica's heap. -/
-theorem handler_close (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR h pa co : Loc)
+theorem handler_close (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h pa co : Loc)
     (xs : XS) (s : RState) :
     epEnv γ ρ k r gR h pa co ∗ parts ρ k r gR h pa co xs s ⊢ replicaOwn ρ k r s := by
   iintro ⟨#Henv, Hp⟩

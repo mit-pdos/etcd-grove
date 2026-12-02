@@ -401,7 +401,7 @@ theorem wp_updateAttributes_at (ρ : Repl2Names) (k : Fin 3) (r gR h : Loc) (xs 
             rw [hnq]
             have hn3 : n < 3 := by omega
             obtain ⟨sq, hsq⟩ : ∃ sq, isp[n]? = some sq :=
-              ⟨_, List.getElem?_eq_getElem (by rw [Hf.1]; exact hn3)⟩
+              ⟨_, List.getElem?_eq_getElem (by rw [Hf.1, model.nR_three]; exact hn3)⟩
             icases rows_acc' M isp n sq hsq $$ Hrows with ⟨Hrow, Hrowsc⟩
             icases (Perennial.gryff.replica.rowOwn_open ..).1 $$ Hrow with ⟨%ptrs, Hrow, %Hrowf⟩
             have hvb : 0 ≤ sint.Z v ∧ sint.Z v < model.SLOTS := by
@@ -423,7 +423,7 @@ theorem wp_updateAttributes_at (ρ : Repl2Names) (k : Fin 3) (r gR h : Loc) (xs 
             icases (copyRep_open ..).1 $$ Hc with ⟨%ivs, Hiv, Hcmds, Hlb, %Hivf⟩
             ihave %HispSlen := ownSlice_len _ _ _ $$ Hisp
             have hqi : 0 ≤ sint.Z qv ∧ sint.Z qv < sint.Z ispS.len := by
-              have := HispSlen.1; rw [Hf.1] at this; word
+              have := HispSlen.1; rw [Hf.1, model.nR_three] at this; word
             rw [ite_eq_left hqi]
             wp_apply wp_load_slice_index (t := go.GoType.SliceType (go.GoType.PointerType
               src.gryff.Instance.ty)) ispS (sint.Z qv) isp _ sq hqi.1 $$ [$Hisp] as -
@@ -497,9 +497,10 @@ theorem wp_updateAttributes_at (ρ : Repl2Names) (k : Fin 3) (r gR h : Loc) (xs 
         iexists (qv + W64 1)
         rw [hn1, hB, ← hCB]
         iframe; ipureintro; word
-  · have hq3 : ¬ sint.Z qv < sint.Z (W64 3) := fun h' => Hif (by rw [decide_eq_true h'])
+  · have hq3 : ¬ sint.Z qv < sint.Z (W64 (model.nR : Int)) := fun h' => Hif (by rw [decide_eq_true h'])
     rw [decide_eq_false hq3]; simp only [Bool.false_eq_true, ↓reduceIte]
-    have hqv : (sint.Z qv).toNat = 3 := by word
+    have hqv : (sint.Z qv).toNat = 3 := by -- transitional (GrN.three)
+      have h := hq3; simp only [sint_W64_nR, model.nR_three_int] at h; word
     rw [hqv]
     simp only [stq]
     wp_auto

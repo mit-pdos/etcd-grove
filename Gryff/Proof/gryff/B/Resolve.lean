@@ -24,6 +24,8 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net proto
 open model model.codec replica2
 open github_com.goose_lang.primitive (ProphId)
 
+variable [GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section
@@ -40,7 +42,7 @@ variable [gA : examples.gryffnet.Assumptions] [wire.BufioSpecs GF]
 
 
 /-- One `traceProph.ResolveU64(x)`. -/
-theorem wp_resolveU64 (γ : ProtoNames) (k : Fin 3) (p : ProphId) (t : List Ev)
+theorem wp_resolveU64 (γ : ProtoNames) (k : Fin nR) (p : ProphId) (t : List Ev)
     (ws : List w64) (x : w64) :
     {{ globalAddr src.gryff.traceProph ↦□ p ∗ replicaProph (GF := GF) γ k p t ws }}
       (App (Val ((globalAddr src.gryff.traceProph : Loc) @!!
@@ -62,12 +64,12 @@ macro "rp_step" : tactic => `(tactic| (
   · iframe; iframe #
   try wp_auto))
 
-theorem replicaProph_congr {γ : ProtoNames} {k : Fin 3} {p : ProphId} {tr : List Ev}
+theorem replicaProph_congr {γ : ProtoNames} {k : Fin nR} {p : ProphId} {tr : List Ev}
     {ws ws' : List w64} (h : ws = ws') :
     replicaProph (GF := GF) γ k p tr ws ⊢ replicaProph (GF := GF) γ k p tr ws' := by
   rw [h]
 
-theorem wp_resolveTag (γ : ProtoNames) (k : Fin 3) (r : Loc) (p : ProphId) (tr : List Ev)
+theorem wp_resolveTag (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId) (tr : List Ev)
     (ws : List w64) (l : Loc) (dq : DFrac) (g : src.gryffproto.Tag) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗
         globalAddr src.gryff.traceProph ↦□ p ∗ replicaProph (GF := GF) γ k p tr ws ∗ l ↦{dq} g }}
@@ -90,7 +92,7 @@ theorem wp_resolveTag (γ : ProtoNames) (k : Fin 3) (r : Loc) (p : ProphId) (tr 
   iframe
 
 
-theorem wp_resolveValTag (γ : ProtoNames) (k : Fin 3) (r : Loc) (p : ProphId) (tr : List Ev)
+theorem wp_resolveValTag (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId) (tr : List Ev)
     (ws : List w64) (l : Loc) (dq : DFrac) (g : src.gryffproto.ValTag) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗
         globalAddr src.gryff.traceProph ↦□ p ∗ replicaProph (GF := GF) γ k p tr ws ∗ l ↦{dq} g }}
@@ -112,7 +114,7 @@ theorem wp_resolveValTag (γ : ProtoNames) (k : Fin 3) (r : Loc) (p : ProphId) (
   simp only [TypedPointsto.typedPointstoDef]
   iframe
 
-theorem wp_resolveDep (γ : ProtoNames) (k : Fin 3) (r : Loc) (p : ProphId) (tr : List Ev)
+theorem wp_resolveDep (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId) (tr : List Ev)
     (ws : List w64) (l : Loc) (dq : DFrac) (g : src.gryffproto.Dep) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗
         globalAddr src.gryff.traceProph ↦□ p ∗ replicaProph (GF := GF) γ k p tr ws ∗ l ↦{dq} g }}
@@ -134,7 +136,7 @@ theorem wp_resolveDep (γ : ProtoNames) (k : Fin 3) (r : Loc) (p : ProphId) (tr 
   simp only [TypedPointsto.typedPointstoDef]
   iframe
 
-theorem wp_resolveRead1_g (γ : ProtoNames) (k : Fin 3) (r : Loc) (p : ProphId) (tr : List Ev)
+theorem wp_resolveRead1_g (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId) (tr : List Ev)
     (ws : List w64) (l : Loc) (dq : DFrac) (g : src.gryffproto.Read1Proxied) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗
         globalAddr src.gryff.traceProph ↦□ p ∗ replicaProph (GF := GF) γ k p tr ws ∗ l ↦{dq} g }}
@@ -164,7 +166,7 @@ theorem wp_resolveRead1_g (γ : ProtoNames) (k : Fin 3) (r : Loc) (p : ProphId) 
 
 
 /-- `Replica2/Specs.lean`'s `resolveSpec` (a resolution resolves the words of `e`). -/
-def resolveSpecB (γ : GryffNames GF) (k : Fin 3) (r : Loc) (call : Expr)
+def resolveSpecB (γ : GryffNames GF) (k : Fin nR) (r : Loc) (call : Expr)
     (Pre : IProp GF) (e : Ev) : Prop :=
   ∀ (p : ProphId) (t : List Ev) (ws : List w64),
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗
@@ -172,7 +174,7 @@ def resolveSpecB (γ : GryffNames GF) (k : Fin 3) (r : Loc) (call : Expr)
       call
     {{ RET #(); replicaProph (GF := GF) γ.proto k p t (ws ++ model.evCodec.enc e) ∗ Pre }}
 
-theorem resolveRead1_proof (γ : GryffNames GF) (k : Fin 3) (r p : Loc)
+theorem resolveRead1_proof (γ : GryffNames GF) (k : Fin nR) (r p : Loc)
     (m : model.Read1ProxiedM) :
     resolveSpecB γ k r (App (repMB r go!"resolveRead1") (Val #p)) (msgAt p (.read1 m))
       (.msg (.read1 m)) := by
@@ -190,7 +192,7 @@ theorem resolveRead1_proof (γ : GryffNames GF) (k : Fin 3) (r p : Loc)
   ipureintro; rfl
 
 
-theorem wp_resolveRead2_g (γ : ProtoNames) (k : Fin 3) (r : Loc) (p : ProphId) (tr : List Ev)
+theorem wp_resolveRead2_g (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId) (tr : List Ev)
     (ws : List w64) (l : Loc) (dq : DFrac) (g : src.gryffproto.Read2Proxied) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗
         globalAddr src.gryff.traceProph ↦□ p ∗ replicaProph (GF := GF) γ k p tr ws ∗ l ↦{dq} g }}
@@ -216,7 +218,7 @@ theorem wp_resolveRead2_g (γ : ProtoNames) (k : Fin 3) (r : Loc) (p : ProphId) 
   simp only [TypedPointsto.typedPointstoDef]
   iframe
 
-theorem resolveRead2_proof (γ : GryffNames GF) (k : Fin 3) (r p : Loc)
+theorem resolveRead2_proof (γ : GryffNames GF) (k : Fin nR) (r p : Loc)
     (m : model.Read2ProxiedM) :
     resolveSpecB γ k r (App (repMB r go!"resolveRead2") (Val #p)) (msgAt p (.read2 m))
       (.msg (.read2 m)) := by
@@ -233,7 +235,7 @@ theorem resolveRead2_proof (γ : GryffNames GF) (k : Fin 3) (r p : Loc)
   iframe
   ipureintro; rfl
 
-theorem wp_resolveRead1Reply_g (γ : ProtoNames) (k : Fin 3) (r : Loc) (p : ProphId) (tr : List Ev)
+theorem wp_resolveRead1Reply_g (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId) (tr : List Ev)
     (ws : List w64) (l : Loc) (dq : DFrac) (g : src.gryffproto.Read1Reply) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗
         globalAddr src.gryff.traceProph ↦□ p ∗ replicaProph (GF := GF) γ k p tr ws ∗ l ↦{dq} g }}
@@ -258,7 +260,7 @@ theorem wp_resolveRead1Reply_g (γ : ProtoNames) (k : Fin 3) (r : Loc) (p : Prop
   simp only [TypedPointsto.typedPointstoDef]
   iframe
 
-theorem resolveRead1Reply_proof (γ : GryffNames GF) (k : Fin 3) (r p : Loc)
+theorem resolveRead1Reply_proof (γ : GryffNames GF) (k : Fin nR) (r p : Loc)
     (m : model.Read1ReplyM) :
     resolveSpecB γ k r (App (repMB r go!"resolveRead1Reply") (Val #p)) (msgAt p (.read1Reply m))
       (.msg (.read1Reply m)) := by
@@ -275,7 +277,7 @@ theorem resolveRead1Reply_proof (γ : GryffNames GF) (k : Fin 3) (r p : Loc)
   iframe
   ipureintro; rfl
 
-theorem wp_resolveRead2Reply_g (γ : ProtoNames) (k : Fin 3) (r : Loc) (p : ProphId) (tr : List Ev)
+theorem wp_resolveRead2Reply_g (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId) (tr : List Ev)
     (ws : List w64) (l : Loc) (dq : DFrac) (g : src.gryffproto.Read2Reply) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗
         globalAddr src.gryff.traceProph ↦□ p ∗ replicaProph (GF := GF) γ k p tr ws ∗ l ↦{dq} g }}
@@ -297,7 +299,7 @@ theorem wp_resolveRead2Reply_g (γ : ProtoNames) (k : Fin 3) (r : Loc) (p : Prop
   simp only [TypedPointsto.typedPointstoDef]
   iframe
 
-theorem resolveRead2Reply_proof (γ : GryffNames GF) (k : Fin 3) (r p : Loc)
+theorem resolveRead2Reply_proof (γ : GryffNames GF) (k : Fin nR) (r p : Loc)
     (m : model.Read2ReplyM) :
     resolveSpecB γ k r (App (repMB r go!"resolveRead2Reply") (Val #p)) (msgAt p (.read2Reply m))
       (.msg (.read2Reply m)) := by
@@ -314,7 +316,7 @@ theorem resolveRead2Reply_proof (γ : GryffNames GF) (k : Fin 3) (r p : Loc)
   iframe
   ipureintro; rfl
 
-theorem wp_resolveWrite1_g (γ : ProtoNames) (k : Fin 3) (r : Loc) (p : ProphId) (tr : List Ev)
+theorem wp_resolveWrite1_g (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId) (tr : List Ev)
     (ws : List w64) (l : Loc) (dq : DFrac) (g : src.gryffproto.Write1Proxied) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗
         globalAddr src.gryff.traceProph ↦□ p ∗ replicaProph (GF := GF) γ k p tr ws ∗ l ↦{dq} g }}
@@ -341,7 +343,7 @@ theorem wp_resolveWrite1_g (γ : ProtoNames) (k : Fin 3) (r : Loc) (p : ProphId)
   simp only [TypedPointsto.typedPointstoDef]
   iframe
 
-theorem resolveWrite1_proof (γ : GryffNames GF) (k : Fin 3) (r p : Loc)
+theorem resolveWrite1_proof (γ : GryffNames GF) (k : Fin nR) (r p : Loc)
     (m : model.Write1ProxiedM) :
     resolveSpecB γ k r (App (repMB r go!"resolveWrite1") (Val #p)) (msgAt p (.write1 m))
       (.msg (.write1 m)) := by
@@ -358,7 +360,7 @@ theorem resolveWrite1_proof (γ : GryffNames GF) (k : Fin 3) (r p : Loc)
   iframe
   ipureintro; rfl
 
-theorem wp_resolveWrite2_g (γ : ProtoNames) (k : Fin 3) (r : Loc) (p : ProphId) (tr : List Ev)
+theorem wp_resolveWrite2_g (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId) (tr : List Ev)
     (ws : List w64) (l : Loc) (dq : DFrac) (g : src.gryffproto.Write2Proxied) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗
         globalAddr src.gryff.traceProph ↦□ p ∗ replicaProph (GF := GF) γ k p tr ws ∗ l ↦{dq} g }}
@@ -384,7 +386,7 @@ theorem wp_resolveWrite2_g (γ : ProtoNames) (k : Fin 3) (r : Loc) (p : ProphId)
   simp only [TypedPointsto.typedPointstoDef]
   iframe
 
-theorem resolveWrite2_proof (γ : GryffNames GF) (k : Fin 3) (r p : Loc)
+theorem resolveWrite2_proof (γ : GryffNames GF) (k : Fin nR) (r p : Loc)
     (m : model.Write2ProxiedM) :
     resolveSpecB γ k r (App (repMB r go!"resolveWrite2") (Val #p)) (msgAt p (.write2 m))
       (.msg (.write2 m)) := by
@@ -401,7 +403,7 @@ theorem resolveWrite2_proof (γ : GryffNames GF) (k : Fin 3) (r p : Loc)
   iframe
   ipureintro; rfl
 
-theorem wp_resolveWrite1Reply_g (γ : ProtoNames) (k : Fin 3) (r : Loc) (p : ProphId) (tr : List Ev)
+theorem wp_resolveWrite1Reply_g (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId) (tr : List Ev)
     (ws : List w64) (l : Loc) (dq : DFrac) (g : src.gryffproto.Write1Reply) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗
         globalAddr src.gryff.traceProph ↦□ p ∗ replicaProph (GF := GF) γ k p tr ws ∗ l ↦{dq} g }}
@@ -425,7 +427,7 @@ theorem wp_resolveWrite1Reply_g (γ : ProtoNames) (k : Fin 3) (r : Loc) (p : Pro
   simp only [TypedPointsto.typedPointstoDef]
   iframe
 
-theorem resolveWrite1Reply_proof (γ : GryffNames GF) (k : Fin 3) (r p : Loc)
+theorem resolveWrite1Reply_proof (γ : GryffNames GF) (k : Fin nR) (r p : Loc)
     (m : model.Write1ReplyM) :
     resolveSpecB γ k r (App (repMB r go!"resolveWrite1Reply") (Val #p)) (msgAt p (.write1Reply m))
       (.msg (.write1Reply m)) := by
@@ -442,7 +444,7 @@ theorem resolveWrite1Reply_proof (γ : GryffNames GF) (k : Fin 3) (r p : Loc)
   iframe
   ipureintro; rfl
 
-theorem wp_resolveWrite2Reply_g (γ : ProtoNames) (k : Fin 3) (r : Loc) (p : ProphId) (tr : List Ev)
+theorem wp_resolveWrite2Reply_g (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId) (tr : List Ev)
     (ws : List w64) (l : Loc) (dq : DFrac) (g : src.gryffproto.Write2Reply) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗
         globalAddr src.gryff.traceProph ↦□ p ∗ replicaProph (GF := GF) γ k p tr ws ∗ l ↦{dq} g }}
@@ -465,7 +467,7 @@ theorem wp_resolveWrite2Reply_g (γ : ProtoNames) (k : Fin 3) (r : Loc) (p : Pro
   simp only [TypedPointsto.typedPointstoDef]
   iframe
 
-theorem resolveWrite2Reply_proof (γ : GryffNames GF) (k : Fin 3) (r p : Loc)
+theorem resolveWrite2Reply_proof (γ : GryffNames GF) (k : Fin nR) (r p : Loc)
     (m : model.Write2ReplyM) :
     resolveSpecB γ k r (App (repMB r go!"resolveWrite2Reply") (Val #p)) (msgAt p (.write2Reply m))
       (.msg (.write2Reply m)) := by
@@ -482,7 +484,7 @@ theorem resolveWrite2Reply_proof (γ : GryffNames GF) (k : Fin 3) (r p : Loc)
   iframe
   ipureintro; rfl
 
-theorem wp_resolvePreAcceptOK_g (γ : ProtoNames) (k : Fin 3) (r : Loc) (p : ProphId) (tr : List Ev)
+theorem wp_resolvePreAcceptOK_g (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId) (tr : List Ev)
     (ws : List w64) (l : Loc) (dq : DFrac) (g : src.epaxosproto.PreAcceptOK) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗
         globalAddr src.gryff.traceProph ↦□ p ∗ replicaProph (GF := GF) γ k p tr ws ∗ l ↦{dq} g }}
@@ -503,7 +505,7 @@ theorem wp_resolvePreAcceptOK_g (γ : ProtoNames) (k : Fin 3) (r : Loc) (p : Pro
   simp only [TypedPointsto.typedPointstoDef]
   iframe
 
-theorem resolvePreAcceptOK_proof (γ : GryffNames GF) (k : Fin 3) (r p : Loc)
+theorem resolvePreAcceptOK_proof (γ : GryffNames GF) (k : Fin nR) (r p : Loc)
     (m : model.PreAcceptOKM) :
     resolveSpecB γ k r (App (repMB r go!"resolvePreAcceptOK") (Val #p)) (msgAt p (.preAcceptOK m))
       (.msg (.preAcceptOK m)) := by
@@ -520,7 +522,7 @@ theorem resolvePreAcceptOK_proof (γ : GryffNames GF) (k : Fin 3) (r p : Loc)
   iframe
   ipureintro; rfl
 
-theorem wp_resolveAcceptReply_g (γ : ProtoNames) (k : Fin 3) (r : Loc) (p : ProphId) (tr : List Ev)
+theorem wp_resolveAcceptReply_g (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId) (tr : List Ev)
     (ws : List w64) (l : Loc) (dq : DFrac) (g : src.epaxosproto.AcceptReply) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗
         globalAddr src.gryff.traceProph ↦□ p ∗ replicaProph (GF := GF) γ k p tr ws ∗ l ↦{dq} g }}
@@ -544,7 +546,7 @@ theorem wp_resolveAcceptReply_g (γ : ProtoNames) (k : Fin 3) (r : Loc) (p : Pro
   simp only [TypedPointsto.typedPointstoDef]
   iframe
 
-theorem resolveAcceptReply_proof (γ : GryffNames GF) (k : Fin 3) (r p : Loc)
+theorem resolveAcceptReply_proof (γ : GryffNames GF) (k : Fin nR) (r p : Loc)
     (m : model.AcceptReplyM) :
     resolveSpecB γ k r (App (repMB r go!"resolveAcceptReply") (Val #p)) (msgAt p (.acceptReply m))
       (.msg (.acceptReply m)) := by
@@ -561,7 +563,7 @@ theorem resolveAcceptReply_proof (γ : GryffNames GF) (k : Fin 3) (r p : Loc)
   iframe
   ipureintro; rfl
 
-theorem wp_resolvePrepare_g (γ : ProtoNames) (k : Fin 3) (r : Loc) (p : ProphId) (tr : List Ev)
+theorem wp_resolvePrepare_g (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId) (tr : List Ev)
     (ws : List w64) (l : Loc) (dq : DFrac) (g : src.epaxosproto.Prepare) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗
         globalAddr src.gryff.traceProph ↦□ p ∗ replicaProph (GF := GF) γ k p tr ws ∗ l ↦{dq} g }}
@@ -585,7 +587,7 @@ theorem wp_resolvePrepare_g (γ : ProtoNames) (k : Fin 3) (r : Loc) (p : ProphId
   simp only [TypedPointsto.typedPointstoDef]
   iframe
 
-theorem resolvePrepare_proof (γ : GryffNames GF) (k : Fin 3) (r p : Loc)
+theorem resolvePrepare_proof (γ : GryffNames GF) (k : Fin nR) (r p : Loc)
     (m : model.PrepareM) :
     resolveSpecB γ k r (App (repMB r go!"resolvePrepare") (Val #p)) (msgAt p (.prepare m))
       (.msg (.prepare m)) := by
@@ -602,7 +604,7 @@ theorem resolvePrepare_proof (γ : GryffNames GF) (k : Fin 3) (r p : Loc)
   iframe
   ipureintro; rfl
 
-theorem wp_resolveExecuted_g (γ : ProtoNames) (k : Fin 3) (r : Loc) (p : ProphId) (tr : List Ev)
+theorem wp_resolveExecuted_g (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId) (tr : List Ev)
     (ws : List w64) (l : Loc) (dq : DFrac) (g : src.gryffproto.Executed) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗
         globalAddr src.gryff.traceProph ↦□ p ∗ replicaProph (GF := GF) γ k p tr ws ∗ l ↦{dq} g }}
@@ -624,7 +626,7 @@ theorem wp_resolveExecuted_g (γ : ProtoNames) (k : Fin 3) (r : Loc) (p : ProphI
   simp only [TypedPointsto.typedPointstoDef]
   iframe
 
-theorem resolveExecuted_proof (γ : GryffNames GF) (k : Fin 3) (r p : Loc)
+theorem resolveExecuted_proof (γ : GryffNames GF) (k : Fin nR) (r p : Loc)
     (m : model.ExecutedM) :
     resolveSpecB γ k r (App (repMB r go!"resolveExecuted") (Val #p)) (msgAt p (.executed m))
       (.msg (.executed m)) := by
@@ -643,7 +645,7 @@ theorem resolveExecuted_proof (γ : GryffNames GF) (k : Fin 3) (r p : Loc)
 
 
 
-theorem resolveRead_proof (γ : GryffNames GF) (k : Fin 3) (r l : Loc) (g : src.gryffproto.Read) :
+theorem resolveRead_proof (γ : GryffNames GF) (k : Fin nR) (r l : Loc) (g : src.gryffproto.Read) :
     resolveSpecB γ k r (App (repMB r go!"resolveRead") (Val #l)) iprop(l ↦ g) (readEvOf g) := by
   intro p tr ws
   unfold repMB
@@ -667,7 +669,7 @@ theorem resolveRead_proof (γ : GryffNames GF) (k : Fin 3) (r l : Loc) (g : src.
   simp only [TypedPointsto.typedPointstoDef]
   iframe
 
-theorem resolveWrite_proof (γ : GryffNames GF) (k : Fin 3) (r l : Loc) (g : src.gryffproto.Write) :
+theorem resolveWrite_proof (γ : GryffNames GF) (k : Fin nR) (r l : Loc) (g : src.gryffproto.Write) :
     resolveSpecB γ k r (App (repMB r go!"resolveWrite") (Val #l)) iprop(l ↦ g) (writeEvOf g) := by
   intro p tr ws
   unfold repMB
@@ -692,7 +694,7 @@ theorem resolveWrite_proof (γ : GryffNames GF) (k : Fin 3) (r l : Loc) (g : src
   simp only [TypedPointsto.typedPointstoDef]
   iframe
 
-theorem resolveRMW_proof (γ : GryffNames GF) (k : Fin 3) (r l : Loc) (g : src.gryffproto.RMW) :
+theorem resolveRMW_proof (γ : GryffNames GF) (k : Fin nR) (r l : Loc) (g : src.gryffproto.RMW) :
     resolveSpecB γ k r (App (repMB r go!"resolveRMW") (Val #l)) iprop(l ↦ g) (rmwEvOf g) := by
   intro p tr ws
   unfold repMB
@@ -718,7 +720,7 @@ theorem resolveRMW_proof (γ : GryffNames GF) (k : Fin 3) (r l : Loc) (g : src.g
   simp only [TypedPointsto.typedPointstoDef]
   iframe
 
-theorem resolveForceWrite_proof (γ : GryffNames GF) (k : Fin 3) (r : Loc) :
+theorem resolveForceWrite_proof (γ : GryffNames GF) (k : Fin nR) (r : Loc) :
     resolveSpecB γ k r (App (repMB r go!"resolveForceWrite") (Val #())) iprop(True) .forceWrite := by
   intro p tr ws
   unfold repMB
@@ -732,7 +734,7 @@ theorem resolveForceWrite_proof (γ : GryffNames GF) (k : Fin 3) (r : Loc) :
     simp [evCodec, encEv]
   itrivial
 
-theorem resolveRecover_proof (γ : GryffNames GF) (k : Fin 3) (r : Loc) (q i : w32) :
+theorem resolveRecover_proof (γ : GryffNames GF) (k : Fin nR) (r : Loc) (q i : w32) :
     resolveSpecB γ k r (App (App (repMB r go!"resolveRecover") (Val #q)) (Val #i)) iprop(True)
       (.recover q i) := by
   intro p tr ws
@@ -749,7 +751,7 @@ theorem resolveRecover_proof (γ : GryffNames GF) (k : Fin 3) (r : Loc) (q i : w
     simp [evCodec, encEv, ofI32]
   itrivial
 
-theorem resolveExec_proof (γ : GryffNames GF) (k : Fin 3) (r : Loc) (q i : w32) :
+theorem resolveExec_proof (γ : GryffNames GF) (k : Fin nR) (r : Loc) (q i : w32) :
     resolveSpecB γ k r (App (App (repMB r go!"resolveExec") (Val #q)) (Val #i)) iprop(True)
       (.exec q i) := by
   intro p tr ws
@@ -766,7 +768,7 @@ theorem resolveExec_proof (γ : GryffNames GF) (k : Fin 3) (r : Loc) (q i : w32)
     simp [evCodec, encEv, ofI32]
   itrivial
 
-theorem resolveExecuteOverwrite_proof (γ : GryffNames GF) (k : Fin 3) (r l : Loc)
+theorem resolveExecuteOverwrite_proof (γ : GryffNames GF) (k : Fin nR) (r l : Loc)
     (m : model.ExecuteOverwriteM) :
     resolveSpecB γ k r (App (repMB r go!"resolveExecuteOverwrite") (Val #l))
       (msgAt l (.executeOverwrite m)) (.msg (.executeOverwrite m)) := by
@@ -820,7 +822,7 @@ theorem take_succ_of_get {α : Type} (l : List α) (i : Nat) (x : α) (h : l[i]?
     l.take (i + 1) = l.take i ++ [x] := by
   rw [List.take_add_one, h]; rfl
 
-theorem wp_resolveDeps (γ : ProtoNames) (k : Fin 3) (r : Loc) (p : ProphId) (tr : List Ev)
+theorem wp_resolveDeps (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId) (tr : List Ev)
     (ws : List w64) (a : GoArray w32 5) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗
         globalAddr src.gryff.traceProph ↦□ p ∗ replicaProph (GF := GF) γ k p tr ws }}
@@ -874,7 +876,7 @@ theorem wp_resolveDeps (γ : ProtoNames) (k : Fin 3) (r : Loc) (p : ProphId) (tr
     simp
 
 
-theorem wp_resolveCmds (γ : ProtoNames) (k : Fin 3) (r : Loc) (p : ProphId) (tr : List Ev)
+theorem wp_resolveCmds (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId) (tr : List Ev)
     (ws : List w64) (sl : GoSlice) (dq : DFrac) (cs : List src.state.Command) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗
         globalAddr src.gryff.traceProph ↦□ p ∗ replicaProph (GF := GF) γ k p tr ws ∗ sl ↦*{dq} cs }}
@@ -939,7 +941,7 @@ theorem wp_resolveCmds (γ : ProtoNames) (k : Fin 3) (r : Loc) (p : ProphId) (tr
     simp
 
 
-theorem wp_resolvePreAccept_g (γ : ProtoNames) (k : Fin 3) (r : Loc) (p : ProphId) (tr : List Ev)
+theorem wp_resolvePreAccept_g (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId) (tr : List Ev)
     (ws : List w64) (l : Loc) (dq dqs : DFrac) (g : wire.gryffproto.PreAccept.Msg) (s : GoSlice) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗
         globalAddr src.gryff.traceProph ↦□ p ∗ replicaProph (GF := GF) γ k p tr ws ∗
@@ -978,7 +980,7 @@ theorem wp_resolvePreAccept_g (γ : ProtoNames) (k : Fin 3) (r : Loc) (p : Proph
   simp only [TypedPointsto.typedPointstoDef, wire.gryffproto.PreAccept.goVal]
   iframe
 
-theorem resolvePreAccept_proof (γ : GryffNames GF) (k : Fin 3) (r p : Loc) (m : model.PreAcceptM) :
+theorem resolvePreAccept_proof (γ : GryffNames GF) (k : Fin nR) (r p : Loc) (m : model.PreAcceptM) :
     resolveSpecB γ k r (App (repMB r go!"resolvePreAccept") (Val #p)) (msgAt p (.preAccept m))
       (.msg (.preAccept m)) := by
   intro pr tr ws
@@ -994,7 +996,7 @@ theorem resolvePreAccept_proof (γ : GryffNames GF) (k : Fin 3) (r p : Loc) (m :
   iframe
   ipureintro; rfl
 
-theorem wp_resolveAccept_g (γ : ProtoNames) (k : Fin 3) (r : Loc) (p : ProphId) (tr : List Ev)
+theorem wp_resolveAccept_g (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId) (tr : List Ev)
     (ws : List w64) (l : Loc) (dq dqs : DFrac) (g : wire.gryffproto.EAccept.Msg) (s : GoSlice) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗
         globalAddr src.gryff.traceProph ↦□ p ∗ replicaProph (GF := GF) γ k p tr ws ∗
@@ -1033,7 +1035,7 @@ theorem wp_resolveAccept_g (γ : ProtoNames) (k : Fin 3) (r : Loc) (p : ProphId)
   simp only [TypedPointsto.typedPointstoDef, wire.gryffproto.EAccept.goVal]
   iframe
 
-theorem resolveAccept_proof (γ : GryffNames GF) (k : Fin 3) (r p : Loc) (m : model.EAcceptM) :
+theorem resolveAccept_proof (γ : GryffNames GF) (k : Fin nR) (r p : Loc) (m : model.EAcceptM) :
     resolveSpecB γ k r (App (repMB r go!"resolveAccept") (Val #p)) (msgAt p (.accept m))
       (.msg (.accept m)) := by
   intro pr tr ws
@@ -1049,7 +1051,7 @@ theorem resolveAccept_proof (γ : GryffNames GF) (k : Fin 3) (r p : Loc) (m : mo
   iframe
   ipureintro; rfl
 
-theorem wp_resolveCommit_g (γ : ProtoNames) (k : Fin 3) (r : Loc) (p : ProphId) (tr : List Ev)
+theorem wp_resolveCommit_g (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId) (tr : List Ev)
     (ws : List w64) (l : Loc) (dq dqs : DFrac) (g : wire.gryffproto.ECommit.Msg) (s : GoSlice) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗
         globalAddr src.gryff.traceProph ↦□ p ∗ replicaProph (GF := GF) γ k p tr ws ∗
@@ -1086,7 +1088,7 @@ theorem wp_resolveCommit_g (γ : ProtoNames) (k : Fin 3) (r : Loc) (p : ProphId)
   simp only [TypedPointsto.typedPointstoDef, wire.gryffproto.ECommit.goVal]
   iframe
 
-theorem resolveCommit_proof (γ : GryffNames GF) (k : Fin 3) (r p : Loc) (m : model.ECommitM) :
+theorem resolveCommit_proof (γ : GryffNames GF) (k : Fin nR) (r p : Loc) (m : model.ECommitM) :
     resolveSpecB γ k r (App (repMB r go!"resolveCommit") (Val #p)) (msgAt p (.commit m))
       (.msg (.commit m)) := by
   intro pr tr ws
@@ -1102,7 +1104,7 @@ theorem resolveCommit_proof (γ : GryffNames GF) (k : Fin 3) (r p : Loc) (m : mo
   iframe
   ipureintro; rfl
 
-theorem wp_resolvePrepareReply_g (γ : ProtoNames) (k : Fin 3) (r : Loc) (p : ProphId) (tr : List Ev)
+theorem wp_resolvePrepareReply_g (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId) (tr : List Ev)
     (ws : List w64) (l : Loc) (dq dqs : DFrac) (g : wire.gryffproto.PrepareReply.Msg) (s : GoSlice) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗
         globalAddr src.gryff.traceProph ↦□ p ∗ replicaProph (GF := GF) γ k p tr ws ∗
@@ -1144,7 +1146,7 @@ theorem wp_resolvePrepareReply_g (γ : ProtoNames) (k : Fin 3) (r : Loc) (p : Pr
   simp only [TypedPointsto.typedPointstoDef, wire.gryffproto.PrepareReply.goVal]
   iframe
 
-theorem resolvePrepareReply_proof (γ : GryffNames GF) (k : Fin 3) (r p : Loc) (m : model.PrepareReplyM) :
+theorem resolvePrepareReply_proof (γ : GryffNames GF) (k : Fin nR) (r p : Loc) (m : model.PrepareReplyM) :
     resolveSpecB γ k r (App (repMB r go!"resolvePrepareReply") (Val #p)) (msgAt p (.prepareReply m))
       (.msg (.prepareReply m)) := by
   intro pr tr ws
@@ -1160,7 +1162,7 @@ theorem resolvePrepareReply_proof (γ : GryffNames GF) (k : Fin 3) (r p : Loc) (
   iframe
   ipureintro; rfl
 
-theorem wp_resolvePreAcceptReply_g (γ : ProtoNames) (k : Fin 3) (r : Loc) (p : ProphId) (tr : List Ev)
+theorem wp_resolvePreAcceptReply_g (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId) (tr : List Ev)
     (ws : List w64) (l : Loc) (dq : DFrac) (g : src.gryffproto.PreAcceptReply) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗
         globalAddr src.gryff.traceProph ↦□ p ∗ replicaProph (GF := GF) γ k p tr ws ∗ l ↦{dq} g }}
@@ -1193,7 +1195,7 @@ theorem wp_resolvePreAcceptReply_g (γ : ProtoNames) (k : Fin 3) (r : Loc) (p : 
   simp only [TypedPointsto.typedPointstoDef]
   iframe
 
-theorem resolvePreAcceptReply_proof (γ : GryffNames GF) (k : Fin 3) (r p : Loc)
+theorem resolvePreAcceptReply_proof (γ : GryffNames GF) (k : Fin nR) (r p : Loc)
     (m : model.PreAcceptReplyM) :
     resolveSpecB γ k r (App (repMB r go!"resolvePreAcceptReply") (Val #p)) (msgAt p (.preAcceptReply m))
       (.msg (.preAcceptReply m)) := by
@@ -1218,7 +1220,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalCon
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem : go.Semantics]
 variable [gA : examples.gryffnet.Assumptions] [wire.BufioSpecs GF]
 
-theorem wp_resolveU64_test (γ : ProtoNames) (k : Fin 3) (r : Loc) (p : ProphId) (t : List Ev)
+theorem wp_resolveU64_test (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId) (t : List Ev)
     (ws : List w64) (x : w64) :
     {{ globalAddr src.gryff.traceProph ↦□ p ∗ replicaProph (GF := GF) γ k p t ws }}
       (App (Val ((globalAddr src.gryff.traceProph : Loc) @!!

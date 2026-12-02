@@ -23,6 +23,8 @@ set_option linter.unusedSectionVars false
 
 namespace Perennial.gryff.replica2
 
+variable [model.GrN]
+
 theorem if_pos' {c : Prop} [Decidable c] (h : c) {α : Sort _} {t e : α} : (if c then t else e) = t := by
   simp [h]
 

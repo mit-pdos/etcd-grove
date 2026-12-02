@@ -204,9 +204,10 @@ theorem wp_mergeAttributes (k : Fin 3) (r gR h : Loc) (s : RState) (hid : s.id =
           iframe; iexists (qv + W64 1)
           rw [hstep, this]
           iframe; ipureintro; word
-  · have hq3 : ¬ sint.Z qv < sint.Z (W64 3) := fun h' => Hif (by rw [decide_eq_true h'])
+  · have hq3 : ¬ sint.Z qv < sint.Z (W64 (model.nR : Int)) := fun h' => Hif (by rw [decide_eq_true h'])
     rw [decide_eq_false hq3]; simp only [Bool.false_eq_true, ↓reduceIte]
-    have hqv : (sint.Z qv).toNat = 3 := by word
+    have hqv : (sint.Z qv).toNat = 3 := by -- transitional (GrN.three)
+      have h := hq3; simp only [sint_W64_nR, model.nR_three_int] at h; word
     rw [hqv] at hst
     wp_auto
     iapply HΦ
