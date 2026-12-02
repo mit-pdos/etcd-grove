@@ -601,7 +601,8 @@ they are; `WellFormed` at 3). `lake build Gryff` green at each commit.
   `Proto/{WireDefs, WireLaws}`, `WS/Ports` (missed by the order tool: they state facts over
   `portId`/`peerRole`), all of `H1` (`replAfter`/`r2After` over `replicaIds.take`, `takeN_succ`,
   `replAfter_end`/`r2After_end` at `iv = N`; `r2Y`'s `numRead2Replies := N - len`), `H2/{Base, EpState,
-  Env}` (`crt_monos_update` by `bigSepL_bupd`).
+  Env}` (`crt_monos_update` by `bigSepL_bupd`), `Replica2/SpecsN`, `H2a/{AttrEnv, Conf, EpAt, Equal}`
+  (`attrEnv`'s `N` is `W64 nR`, `updateConflicts`' row `replica < nR`).
 - **Pitfalls met:**
   - A loop on `i < N` whose condition reads `sint.Z (W64 ↑nR)`: in the body `Hif` is a `Prop` with that
     atom (`simp only [sint_W64_nR] at` it, or `sint_W32_sint_W64_nR` for `int32(N)`); where
@@ -618,11 +619,12 @@ they are; `WellFormed` at 3). `lake build Gryff` green at each commit.
   - `simp only [sint.nat]` alone turns `sint.nat x` into `x.toInt.toNat` while other hypotheses keep
     `sint.Z x`: two atoms for omega; unfold `sint.Z` together with it.
 - **Transitional fixes added in unconverted files** (marked `transitional`, to go with them):
-  `H2a/H2b/H2c/H2c2` `rw [Hf.1, model.nR_three]` (epFacts' lengths are `nR`), `H2b/Bcast`'s `ppo_elem`
+  `H2a/H2b/H2c/H2c2` `rw [Hf.1, model.nR_three]` (epFacts' lengths are `nR`), `H2a/{UpdAttr, Merge}`'s
+  loop-exit `hqv`, `H2b/Bcast`'s `ppo_elem`
   over `ppoList_three`, `H2b/Phase1`'s and `H2b/Propose`'s loop facts, `H2c*`'s `N / 2` by `sdiv_nR_two`,
   `B/Registry`, `N/WaitPeers`, `Start`'s `idSlotRes` at `[0, 1, 2]`, `B/NewReplica`'s `delayRPC` length.
-- **Next** (`/shared/tmp/zeldovich-proving-3/i76/h105/bin/order.py`): `Replica2/SpecsN` (Fin only),
-  then `H2a/{AttrEnv, Conf, EpAt, UpdAttr, Commit, Merge, Equal, Reply, Results}`, `H2/{Attr, InstOpen,
+- **Next** (`/shared/tmp/zeldovich-proving-3/i76/h105/bin/order.py`): `H2a/{UpdAttr, Commit, Merge,
+  Reply, Results}` (`UpdAttr`'s and `Merge`'s loop exits carry a transitional `hqv` over `nR_three_int`), `H2/{Attr, InstOpen,
   PreAccept}`, `H2b/{Bcast, Phase1, Propose}`, `H2c/*`, `H2c2/*`. The real work there: the loops
   over the replicas written for three (`H2a/UpdAttr`'s `forIn_three`/`stq` and `H2a/Merge`'s
   `List.range 3` fold become a fold over `List.range q`; `H2b/Phase1`'s `depsInit`; `H2b/Bcast`'s

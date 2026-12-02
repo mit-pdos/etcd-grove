@@ -497,9 +497,10 @@ theorem wp_updateAttributes_at (ρ : Repl2Names) (k : Fin 3) (r gR h : Loc) (xs 
         iexists (qv + W64 1)
         rw [hn1, hB, ← hCB]
         iframe; ipureintro; word
-  · have hq3 : ¬ sint.Z qv < sint.Z (W64 3) := fun h' => Hif (by rw [decide_eq_true h'])
+  · have hq3 : ¬ sint.Z qv < sint.Z (W64 (model.nR : Int)) := fun h' => Hif (by rw [decide_eq_true h'])
     rw [decide_eq_false hq3]; simp only [Bool.false_eq_true, ↓reduceIte]
-    have hqv : (sint.Z qv).toNat = 3 := by word
+    have hqv : (sint.Z qv).toNat = 3 := by -- transitional (GrN.three)
+      have h := hq3; simp only [sint_W64_nR, model.nR_three_int] at h; word
     rw [hqv]
     simp only [stq]
     wp_auto

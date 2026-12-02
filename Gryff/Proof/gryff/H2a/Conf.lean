@@ -21,6 +21,8 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net proto
 open Perennial.gryff.model (RState Copy LB Proposal Msg Ev Out Cmd Deps)
 open Perennial.gryff.replica (XS rowOwn nSlots)
 
+variable [model.GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section
@@ -217,7 +219,7 @@ theorem wp_OpTypesConflict_CAS (o2 : w8) :
 `maxSeqPerKey1`), key 0. -/
 theorem wp_updateConflicts_core (h r gR st : Loc) (c1S : GoSlice) (cfs : List Loc) (cr msR : Loc)
     (sl : GoSlice) (gs : List src.state.Command) (replica inst seq : w32) (o1 o2 : Option w32)
-    (hcs : model.cmdsOk (gs.map cmdOf) = true) (hrep : 0 ≤ sint.Z replica ∧ sint.Z replica < 3)
+    (hcs : model.cmdsOk (gs.map cmdOf) = true) (hrep : 0 ≤ sint.Z replica ∧ sint.Z replica < model.nR)
     (hcr : cfs[(sint.Z replica).toNat]? = some cr) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗
         h.[src.gryff.EPaxosRMWHandler, go!"R"] ↦□ r ∗ r.[src.gryff.Replica, go!"Replica"] ↦□ gR ∗
@@ -491,9 +493,9 @@ theorem ucStep_confAt (replica islot seq : w32) (s : RState) (q : Nat)
   · rw [List.getElem?_set_ne (Ne.symm ‹_›)]
 
 /-- `updateConflicts(cmds, replica, instance, seq)` (the statement of `H2/Attr.lean`). -/
-theorem wp_updateConflicts' (ρ : Repl2Names) (k : Fin 3) (r gR h : Loc) (xs : XS) (s : RState)
+theorem wp_updateConflicts' (ρ : Repl2Names) (k : Fin model.nR) (r gR h : Loc) (xs : XS) (s : RState)
     (sl : GoSlice) (gs : List src.state.Command) (replica inst seq : w32)
-    (hcs : model.cmdsOk (gs.map cmdOf) = true) (hrep : 0 ≤ sint.Z replica ∧ sint.Z replica < 3) :
+    (hcs : model.cmdsOk (gs.map cmdOf) = true) (hrep : 0 ≤ sint.Z replica ∧ sint.Z replica < model.nR) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ attrEnv k r gR h ∗
         epaxosOwn ρ h r xs s ∗ sl ↦*□ gs }}
       (App (App (App (App (Val (h @!! go.GoType.PointerType src.gryff.EPaxosRMWHandler.ty @!!
@@ -508,8 +510,8 @@ theorem wp_updateConflicts' (ρ : Repl2Names) (k : Fin 3) (r gR h : Loc) (xs : X
   icases (epaxosOwn_open ..).1 $$ Hep with ⟨%ispS, %crtS, %c1S, %isp, %msR, %pvtR, %cfs, %M, %cu, %pm,
     #HR', #HnoC, #HispS, #Hisp, #HcrtS, #Hc1S, #Hcfs, #HmsR, #HpvtR, Hcu, Hcrt, HM, HMe, Hrows, Hinsts,
     Hmono, Hconfs, Hms, Hpm, Hrest, %Hf⟩
-  have hconf : s.conf.length = 3 := Hf.2.2.2.2.2.2.2.2.2.2 -- H2a-R2
-  have hcfs : cfs.length = 3 := Hf.2.1
+  have hconf : s.conf.length = model.nR := Hf.2.2.2.2.2.2.2.2.2.2 -- H2a-R2
+  have hcfs : cfs.length = model.nR := Hf.2.1
   have hrn : (sint.Z replica).toNat = replica.toNat := by
     have h1 : uint.Z replica = sint.Z replica := by word
     have h2 : uint.Z replica = (replica.toNat : Int) := rfl
