@@ -364,7 +364,11 @@ EPAXOS_STAR_COPY = [
     # the replica framework, the master and the master's net/rpc, over the part's own
     # `Interface.EpaxosGhost` (its `epRepStart`, `inChan`)
     "Interface.Client", "replica.Results", "master.Results", "NetRpc.Bindings", "NetRpc.Calls",
-    "NetRpc.Methods", "NetRpc.Specs"]
+    "NetRpc.Methods", "NetRpc.Specs",
+    # (M3 B0, h153) the epaxos package over the part's own `epaxos.EpBase` (the access lemmas over the new
+    # `ownRep`): the modules that name nothing of the old model (`Rpc`, `NewInstance` became the part's
+    # own: the lock invariant's three witnesses, the `Instance` struct's four new fields)
+    "epaxos.Alive", "epaxos.Log", "epaxos.Record", "epaxos.Rpc", "epaxos.NewInstance"]
 # Not yet: the deployment's functions (`examples.epaxosnet.{WellFormed,Deployment__Addrs,RPCAddr,host,
 # port,portAlone,itoa}`, their specs, `AddrFacts`, `DeployRepr`): the `Deployment` type they are about is
 # the top-level statement's (`Spec/.../examples/epaxosnet/TopLevelRobustness.lean`, through `DeployDefs`),
