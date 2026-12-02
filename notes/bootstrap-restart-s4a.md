@@ -187,6 +187,30 @@ callee. Now that the restart arm's loads are provable, it needs:
   meta reader's slot.
 - the post at `bootOkR`'s rows, with `bootEnded` after `boot_end`.
 
+**Found 2026-12-02, after the AR-8 merge: a resource leak in the recovery's wand, which blocks the restart arm
+and gap 4.** The recovery needs the boot backend's whole open token and stop resources (`rsbRecPre`:
+`isStopChansM`, `bOpen γo 1`, `X`, `commitReq`), which `Close` consumes. `bootstrapBackend` can only give them
+inside the wand `⌜γA.m0.1 < σ.base.index'⌝ -∗ … -∗ recSnapPre …`, and the wand can be applied only on the
+recovery path. Two of the other paths lose them:
+- `recoverSnapshot`'s **skip** post does not return the wand. `RecoverSnapshotBackend.spec`'s skip post does not
+  return its own wand either, so the resources are gone. `bootstrapBackend`'s post then cannot give `bootLeft`'s
+  open share for the kept boot backend.
+- `recoverSnapshot`'s **error** post returns the wand unspent, but its premise (`m0.1 < index`) is not known
+  there, because `ValidSnapshotEntries` fails before the comparison. The deferred `be.Close()` (gap 4) cannot
+  get `bOpen γo 1` out of it.
+
+The fix is a held resource `Rh`, given separately and returned wherever the recovery does not happen:
+- `RecoverSnapshotBackend.spec`: pre `… ∗ Rh ∗ (⌜c < idx⌝ -∗ RT? -∗ Rh -∗ rsbRecPre … ∗ Kr)`; skip post `… ∗ Rh`.
+  Its proof's skip branch returns it; the recovery branch passes it to the wand.
+- `recoverSnapshot.spec`: the same `Rh`, returned on the error and skip paths, and passed to the wand on the
+  recovery path.
+
+Both proofs are proved and short, and no new premise is needed. With `Rh := bOpen γo 1 ∗ isStopChansM … ∗ X`
+(`commitReq_true`), the restart arm's error paths can close the backend, and its skip path keeps the token for
+`bootLeft`. `Validate`'s error path needs the open token gathered from `bootLeft`, `Finalize`'s share and the
+borrowed slot (`Validate.spec` gives back `rdTok` and `bOpen γ qo`), then `Close`. Each piece exists, but the
+gathering is not written yet.
+
 **`bootOkR`'s `Hthr` (`k = j`)** is not edited in this pass; the restart post states the true state:
 - before (`InvRestart.lean`): `"Hthr" ∷ applyThread γA ⟨γA.m0.1, γA.m0.1, W64 0, false⟩`
 - after (proposed): `"Hthr" ∷ ∃ k, applyThread γA ⟨k, γA.m0.1, W64 0, false⟩ ∗ ⌜k = γA.m0.1 ∨ k = W64 0⌝`, a
