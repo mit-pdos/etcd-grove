@@ -141,6 +141,98 @@ Every step keeps the proof green. A step lands alone when it leaves `WellFormed`
   cluster_test.go`), on the fork's handler.
 - A failure here means a fork fix (or an issue) before step 3, not a proof attempt.
 
+**Step 0 results (2026-12-02, helper h74): done; it failed, so step 3 needs a fork fix first.**
+
+- **Harness** (`issues/gryff-epaxos-trypreaccept-crash/`): `cluster_test.go`, an in-memory cluster
+  of the fork's EPaxos RMW handler, configured as `gryffnet.go` configures it (not thrifty, exec,
+  dreply, no broadcast optimization). Each link is a FIFO byte stream. A delivery decodes the message
+  by the receiver's RPC table, as `replicaListener` does, and runs one iteration of
+  `EPaxosRMWHandler.Loop`. A panic kills that replica. Recoveries go in through `instancesToRecover`,
+  and execution runs the real executor. The package's message buffers (`pa`, `tpa`, ...) are swapped
+  per replica, since in a deployment each process has its own.
+- **Checks:** no panic; agreement (every replica commits the same command, seq, deps and base); the
+  dependency invariant (of two interfering committed instances, one depends on the other); and
+  execution (per key, the replicas apply the same overwrites in the same order). The last check
+  stands in for the register's linearizability, since an RMW reply does not say whether its CAS
+  succeeded.
+- **Tests** (`recovery_test.go`; `run.sh fork|fixed|upstream DIR`, using `go test -overlay`, so the
+  tree is unchanged):
+  - deterministic: fault-free; a slow leader whose recovery takes the Accept branch; competing
+    recoveries; a slow leader whose recovery reaches TryPreAccept (N = 4, 5); and
+    `scan-below-row/scan_test.go`.
+  - `TestGExplore`, a random schedule explorer:
+    - up to 8 CASes on 2 keys, at random replicas;
+    - links held and released, and whole replicas isolated;
+    - recoveries started where a replica's executor would start them (the unknown instances of a row
+      and its first uncommitted one);
+    - executors run at random, and Gryff write overwrites land at single replicas;
+    - then every link heals, recovery runs until every known instance commits, and the executors run.
+- **The fork at N = 2, 3:** clean. 3000 and 5000 explorer runs, with every instance committed and
+  executed, and no TryPreAccept ever sent. This matches the proof's `dead` branch.
+- **The fork at N = 4, 5:** crashes.
+  - In 1000 runs each: at N = 4, 152 runs crash at the TryPreAccept's receiver and 78 at the
+    recovering replica; at N = 5, 230 and 137.
+  - [`issues/gryff-epaxos-trypreaccept-crash.md`](../issues/gryff-epaxos-trypreaccept-crash.md): the
+    handler registers `epaxosproto.TryPreAccept` while the run loop asserts `gryffproto.TryPreAccept`,
+    so every TryPreAccept kills the replica that receives it.
+  - [`issues/gryff-epaxos-trypreaccept-scan-below-row.md`](../issues/gryff-epaxos-trypreaccept-scan-below-row.md):
+    `findPreAcceptConflicts` scans from `ExecedUpTo = -1` (the lab's G7).
+  - Both reproduce on upstream `faea8bf`. Upstream, the explorer also finds agreement violations and
+    executor panics that the fork's G-fixes already cover.
+- **Behind them, with fixes applied** (`fixes.py`, F1-F12; `fork-fixes.patch` is the diff): six more
+  defects, each reached by the explorer once the ones before it were fixed. All are recorded in
+  `nonissues/`, because no upstream test reaches them past the first crash:
+  - `wrong-buffer` (F2, the lab's G6);
+  - `lower-ballot` (F5, with the lab's G8);
+  - `base-refusal` (F7, F9; Gryff's base check in TryPreAccept);
+  - `stale-attributes` (F10);
+  - `unrecorded-conflicts` (F11; a deterministic test shows a CAS that succeeds at one replica and
+    fails at another);
+  - `trusts-uncommitted-deps` (F12).
+
+  The last three break the dependency invariant, so execution order diverges. F10, F11 and F12, and
+  the lab-noted F5, are in upstream's own EPaxos package too (`src/epaxos/epaxos.go`).
+  - F4 and F6 (the lab's "compares with its own last TryPreAccept" and "`notInQuorum` counts the
+    wrong replica") showed no harm in the explorer and are kept as hygiene.
+  - The lab's "empty command in `handleTryPreAccept`" is a consequence of F10.
+- **The patched TryPreAccept is still wrong:**
+  - With F1-F11, a 20000-run sweep (500 steps) is clean at N = 4, and at N = 5 six runs violate
+    dependencies (which led to F12).
+  - With F1-F12, the same sweep still has 4 of 20000 runs at N = 5 that violate dependencies (first
+    seed 508527, `GRYFF_STEPS=500`, not traced).
+  - So patching the TryPreAccept path defect by defect has not converged; the alternative below
+    avoids it.
+  - None of these fixes changes behavior at N <= 3: the explorer at N = 2, 3 gives identical totals,
+    since every fixed line is on the TryPreAccept path.
+- **Found on the way:** at N = 4 and 5 the fork never commits on the fast path. The leader takes the
+  slow path at its second PreAccept OK (`N/2 = 2`), before the fast quorum's third reply (`2F - 1 =
+  3`), and since G18 a reply counts only while the instance is pre-accepted (`TestGNoFastPath`). So
+  the `committedDeps`/`allCommitted` gate (`:1393-1409`, `:1533-1549`) is dead code at N > 3, and
+  step 3 needs no fast-path recovery argument. Every commit at N = 4, 5 goes through an Accept round,
+  or through recovery's Accept or TryPreAccept branch.
+- **Sutra 2020** (an acceptor must report the ballot of the value it accepted, not only its
+  promise): the fork's G16 (`vbal`) covers it. The explorer runs about 50 recoveries per schedule,
+  many concurrent, with no agreement violation outside the TryPreAccept defects.
+- **What step 3 needs:**
+  - **A fork fix first,** a change to the Go under proof (the lead's call), followed by translating
+    the fork again (N = 3 behavior is unchanged). Either:
+    - keeping TryPreAccept: F1-F12 and whatever the remaining failures need. F9 and F12 are candidate
+      rules that make most runs pass, not derived ones, and step 3's agreement proof would have to
+      justify the conflict check and the base-refusal rule it ends with; or
+    - the alternative below.
+  - **The recommended alternative, tested:** never take the TryPreAccept branch, and restart phase 1
+    instead (`fixes.py`'s `NOTPA`, one condition). That is safe because no fast commit happens at
+    N = 4, 5, so a recovery that sees no accepted copy in a majority may choose fresh attributes. It
+    makes every defect above unreachable (`findPreAcceptConflicts` and the TryPreAccept handlers are
+    then never called). It is a one-line fork change, and step 3 then needs no TryPreAccept proof:
+    its model can keep the branch `dead` at every N. With `NOTPA` alone the explorer is clean: 5000
+    runs at each of N = 2, 3, 4, 5, and the 20000-run, 500-step sweep at N = 4, 5 that F1-F12 failed
+    (every instance committed, no panic, no agreement, dependency or execution failure). At N = 2, 3
+    its totals equal the unpatched fork's. The deterministic TryPreAccept tests fail under it only because they
+    expect a TryPreAccept. What NOTPA costs is liveness only: a recovery whose candidate sits at a
+    single replica re-runs phase 1.
+  - **Until then,** `WellFormed` stays at `N <= 3`.
+
 **Step 1: the register layer over n (4-7 helper-days, 1.5-2.5k lines changed). Lands alone, with
 `WellFormed` unchanged.**
 - Replace `median3` with an order-statistic frontier: `frontier n (st : Fin n → PTag)`, the
