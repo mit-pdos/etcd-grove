@@ -990,3 +990,37 @@ fails, a change of an axiom other than the deleted one. So `dirReadOk` stays opa
 `wp_specNE` now; its removals under `NoIoErr`), or have the axiom's owner approve the stronger statement.
 
 **TCB.** See the report: one `axiom` line fewer (`snap.Snapshotter.DBFilePath.wp_proof`); no opaque gone.
+
+## KC-13 (2026-12-02): KC-12 finished; `ReleaseSnapDBs` blocked by the snapshot directory's invariant
+
+**KC-12 finished.** `etc/gen-specs-pkginit.py` (with `PERENNIAL_DIR` set: without it the script reads
+another Perennial and rewrites ~400 modules) regenerated `SpecPlan.Spec.PkgInit...snap` (the imports of
+`fmt`, `os`, `path/filepath`, fileutil); `--check` clean; full build green (build
+`20261202-151107-1991412`). `etc/goose.py --check` clean (rc 0). `etc/tcb-report.py --check` showed only
+`axiom snap.Snapshotter.DBFilePath.wp_proof` gone: removed from `etc/tcb-baseline.txt` and from the collections
+`server`, `snapshot`, `putget-dist`, `etcd-all-single-process`, `etcd-dist`, `k8s-all-single-process`, `k8s-dist`
+(the line deleted by hand, so KC-8's pending `opaque leasePeersOk` diffs in etcd-dist and k8s-dist stay as they were).
+
+**Hard stop: `snap.Snapshotter.ReleaseSnapDBs` cannot be proved against its current spec.** The body
+(`snapshotter.go:45-72`) removes every listed `<hex>.snap.db` below the index. A removal is a file-system
+step on the claim of the name (`osNames j (.only [b])`). For a canonical index `j`, `snapDirBody` holds that
+claim only when `j ∈ M` (`snapFileAt`) or `j ∈ F` (`fileFreeDur`); for `j ∈ E ∖ M` it holds none. Yet Go can
+find such a name present and remove it:
+1. a taken file (`snapDir_take`: the claim goes to the sealed `storage.snapHeld`, and the taker's `□ Rm j`
+   into the invariant), still at its name before `OpenSnapshotBackend`'s rename: the proof has `Rm j` from
+   its own premise, and nothing in the invariant refutes it (the axiom's docstring argues it from outside
+   the logic: "no caller holds `Rm j` for a held `j`", `R'` sealed; a generic `Rm` cannot express it);
+2. a pending file removed by an earlier release and brought back by a crash (`Rm j` covers it, no claim);
+3. a saved index whose file a release removed, written again by Go's `SaveDBFrom` (the axiom models a
+   saved index as kept and steps nothing).
+So the body's `os.Remove` of such a name has no resource to step on. Proving it needs the invariant to keep
+a claim on every canonical name (an `E ∖ M` name: present or absent, any contents), with the taker
+returning the source name's claim after its rename: a change of `snapDirBody`, hence of what the
+`SaveDBFrom`, `ReleaseSnapDBs` and `storage.Release` axioms (which take `snapDirInvH` whole) and
+`snapDir_take`/the crash law mean. That is an interface change for the axioms' owner; not started.
+`snap.dirReadOk` therefore stays opaque, and `storage.diskOk` with it. Not a refutation: case 1 is the
+reviewed meta-argument (`notes/axiom-review/releasesnapdbs.md`); cases 2 and 3 are only where a body proof
+gets stuck, worth a look by the axiom's reviewer.
+
+**`OpenBackend`** not started (KC-11's estimate, about a session; and with `dirReadOk` opaque, `ObEnv`'s
+`diskOk` would stay unprovable after it, only `dbOpensOk`/`renameOk` becoming `True`).

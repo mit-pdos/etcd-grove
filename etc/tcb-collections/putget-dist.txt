@@ -134,7 +134,6 @@ axiom schema.membershipBackend.MustSaveMemberToBackend.wp_proof
 axiom semver.NewVersion.wp_proof
 axiom semver.semverValid_simple
 axiom snap.NewMessage.wp_proof
-axiom snap.Snapshotter.DBFilePath.wp_proof
 axiom snap.Snapshotter.ReleaseSnapDBs.wp_proof
 axiom snapEncC_ok
 axiom sort.SliceIsSorted.wp_proof
