@@ -5,7 +5,8 @@
 The programs of the statements' machines, named (`orchProg`, `clientProg`, `serverProg`,
 `rserverProg`: the statement file writes them inline in `hraft_dist.machines`, `crashServers`,
 `stableMachines`; `machines_eq`, `crashServers_eq`, `stableMachines_eq` by `rfl`), the restartable
-servers' data directory and file system (`hraftDataDir`, `fsOf`, as the statement writes them), and
+servers' data directory (`hraftDataDir`, as the statement writes it; a machine's file system is the shared
+`fsOf`, `GooseLang/Ext/Fs/FsOf.lean`), and
 which program each machine of the machine lists runs: machine `0` the orchestrator, `1 + c` client
 `c`, `1 + nc + k` server `k` (for the crash lists, server `k` at index `k` of `crashServers`, the
 orchestrator and the clients at their indexes of `stableMachines`).
@@ -13,6 +14,7 @@ orchestrator and the clients at their indexes of `stableMachines`).
 module
 
 public import Hraft.Spec.github_com.hashicorp.raft.examples.hraftnet.TopLevelRobustness
+public import GooseLang.Ext.Fs.FsOf
 
 @[expose] public section
 
@@ -27,9 +29,6 @@ namespace github_com.hashicorp.raft.examples.hraftnet
 section fs
 open NetFs
 attribute [local instance] kvraftExts kvraftExtsSemantics kvraftExts_hasFs
-
-/-- A machine's Linux file system: the file extension's local state (as the statement writes it). -/
-abbrev fsOf (σ : state) : Fs.OsState := extLocal Fs.fsExt σ.world
 
 /-- The restartable servers' data directory (`rserver.DataDir`, the statement's `"/var/lib/hraft"`). -/
 abbrev hraftDataDir : GoString := go!"/var/lib/hraft"

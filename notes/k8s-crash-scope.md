@@ -882,3 +882,63 @@ worktree moved to the new environment (`.lake/packages` a real directory of link
 - Full build: exit 0, 63872 jobs, build 20261202-132355-1374678. `etc/tcb-report.py --check`: matches
   (370 axioms, 0 sorries, 89 opaques). Collections: only etcd-dist and k8s-dist differ, by `opaque
   leasePeersOk` gone (KC-8, expected; baselines not updated). `etc/tier-check.py --check`: ok.
+
+## KC-11 (2026-12-02): retiring `storage.diskOk` — survey and estimate
+
+Upamanyu's review (#50, coordinator-E 2026-12-02 00:07Z): prove `storage.OpenBackend` and
+`snap.Snapshotter.DBFilePath` with their bodies to retire `diskOk`, one named axiom until then. This
+session surveyed the route and did the small follow-up; neither axiom is proved yet, so both stay, unchanged.
+
+**What retiring means.** `diskOk = dbOpensOk ∧ snapOpensOk`, `snapOpensOk = (∀ ss, snap.dirReadOk ss) ∧
+(∀ src dst, backend.renameOk src dst) ∧ dbCloseOk`. `dbCloseOk` is already `def … := True` (S3e: once
+`DB.Close_kv` was a theorem with no error case, nothing produced `¬ dbCloseOk`; the specs that name it kept their
+text, their premise trivial and their error case `False`). Mirror it: once each axiom is a theorem, turn the
+opaque into `def … : Prop := True` (`InvOpen.lean`'s `dbOpensOk`, `snap/Defs.lean`'s `dirReadOk`; the only axioms
+that name them are these two, checked by grep). `renameOk` is used by no axiom (`os.Rename` is proved, S5); it
+can be made `True` the same way at no cost (`backend/` defines it). Then `storage.diskOk` is provable (`⟨trivial,
+…⟩`): `ObEnv`'s `diskOk` obligation is discharged, and the ruling's fallback named axiom (not on this
+branch: `grep` finds no `axiom` over `diskOk`) is never needed.
+
+**`DBFilePath`** (`server/etcdserver/api/snap/db.go`, etcd fork `18ab647b0`). Untranslated because
+`Code/go_etcd_io/etcd/server/v3/etcdserver/api/snap.toml` translates only `New`, three `Message` methods, the
+package variables and `init.0` (its `imports` lack `fmt`, `path/filepath`, `fileutil`, `os`): a configuration
+choice, no translator gap is known (`dbFilePath` is `filepath.Join(s.dir, fmt.Sprintf("%016x.snap.db", id))`).
+Body: `fileutil.ReadDir(s.dir)`, `dbFilePath`, `fileutil.Exist(fn)`, else a `Warn` and `ErrNoDBSnapshot`. Its
+spec's pre `backend.fileAt (snapDBPath sd id) D` is `onFs (∃ i, nameAtF … ∗ fileHoldsM i D)`: `nameAtF` holds
+`osPathS R sd dq j`, a share of `callKey R sd` and `osNames j (.only [b]) 1 h` with `h.cur !! b = some (.file i)`,
+exactly `ReadDir.spec`'s and `os.Stat.wp_fileAnySW`'s resources, and `onFs` brings `FsNoErrAll`. What is missing:
+1. **A `ReadDir` with no error** (riskiest). `ReadDir.spec` keeps an error arm; under `dirReadOk := True` the
+   spec's error arm becomes `False`, so the proof must refute it. `os.Open` has `os.Open.wp_dirSNE` (NsSNE.lean,
+   `FsNoErrOn (· = p)`); `Readdirnames` has no NE variant, and the extension's `wp_osDirReadNextGenS'`
+   (`GooseLang/Ext/Fs/TreeSharedRead.lean`) exposes only an `ENOENT → WGone` hook, not the step, so the
+   `NoIoErr` argument (`IoCovers` covers `"DirReadNext"`, Premises.lean) needs a step-level variant, as
+   `wp_osOpenDirGenSQ` has for `open` (then `wp_osDirReadNextSNE`, `os.File.Readdirnames.wp_dirSNE`, and
+   `fileutil.ReadDir.wp_specNE` from `ReadDir.wp_core` with `ErrO`/`ErrR := False`). Untrusted proof work only.
+2. `Sprintf("%016x.snap.db", id) = snapDBName id`: local, from Perennial's `fmt.wp_Sprintf_render` as
+   `fmt.Sprintf_walName_of` does (`encode` by `decide`, `hexPad 16 = WalFs.hex16` by `fmt.hexPad16_uint`).
+3. `filepath.Join` (spec exists), `fileutil.Exist` over `os.Stat.wp_fileAnySW` (its error arm carries
+   `¬ FsNoErrAt (child sd b)`, refuted by `FsNoErrAll`), the `Warn` branch dead.
+4. Retranslation: `snap.toml` adds `Snapshotter.DBFilePath`, `Snapshotter.dbFilePath` and the imports;
+   `etc/goose.py --project etcd`, `--check`. Then the proof file replaces the axiom (`Link.lean` unchanged: it
+   already passes `snap.Snapshotter.DBFilePath.wp_proof`; its callees become hypotheses, `etc/gen-link.py`).
+Estimate: about 1 session (item 1 half of it).
+
+**`OpenBackend`** (`server/storage/backend.go`). `storage.toml` translates `OpenSnapshotBackend`, `syncDir`
+and others but leaves `OpenBackend` names only by choice ("its goroutine may panic: bbolt's `Open` failing"),
+not for a translator gap (goroutines, unbuffered channels, `select` and `time.After` are translated and specified
+elsewhere: `Spec/k8s_io/utils/clock/RealClock__After.lean`). The axiom's own doc says what discharges it: since
+S3e `backend.New`'s panic arm needs `¬ dbOpenOk = ¬ True`, so the goroutine provably does not panic. Work:
+translate `OpenBackend` and `newBackend` (storage's) with bodies (imports `time`, `features`); prove `newBackend`
+(`DefaultBackendConfig`, `BackendPath`, the logger's `Info`s, the feature gate's `Enabled`, the mmap size under
+`openMmapOk`, `backend.New`), and `OpenBackend` (the channel carrying `New`'s post from the goroutine, which pays
+`New`'s `threadTok` with its fork token; the `select` with the timer, both arms; the deferred `Info`). The spec is
+generic in the backend mode `md` (G1 (β): `.plain` and `.crash`, as `backend.New.spec`), so one proof covers
+both. Estimate: about 1 session, more if `New`'s mode-generic post does not transfer through a channel cleanly.
+
+**Order.** `DBFilePath` first (its item 1 is the only new model-level lemma), then `OpenBackend`; after each, the
+opaque becomes `True` and `etc/tcb-report.py --check --update` drops one `axiom` line (and one `opaque` line).
+Total about 2 sessions; then `diskOk` is a theorem (two `axiom` and three `opaque` lines fewer).
+
+**Done here.** The follow-up: `Hraft/Proof/.../hraftnet/Machines.lean` imports the shared
+`GooseLang/Ext/Fs/FsOf.lean` and drops its own `fsOf` (unused there: the hraft statement writes `extLocal Fs.fsExt
+(σ k).world` inline, so its text is unchanged; `Hraft/Spec/` untouched). No Lean proof of either axiom started.
