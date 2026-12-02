@@ -49,8 +49,8 @@ axiom Perennial.net.http.wp_initialize'
 axiom Perennial.os.signal.Notify.wp_proofQuietSigs
 axiom Perennial.os.signal.Notify.wp_proofUsr1Sigs
 axiom Perennial.raxos.hyp.fmt.Println.wp_proof
-axiom Perennial.raxos.hyp.proto.Marshal.wp_proof
-axiom Perennial.raxos.hyp.proto.Unmarshal.wp_proof
+axiom Perennial.raxos.msg.cbEncC_ok
+axiom Perennial.raxos.msg.pbClientBatchC_reg
 axiom Perennial.runtime.GOARCH_amd64
 axiom Perennial.runtime.GOOS_linux
 axiom Perennial.runtime.initFuncsOk
@@ -332,6 +332,13 @@ axiom storage.OpenBackend.wp_proof
 axiom streamKeyFromCtx.wp_proof
 axiom strings.SplitN.wp_proof
 axiom strings.ToLower.wp_proof
+axiom sync.Map.Delete.wp_proof
+axiom sync.Map.Load.wp_proof
+axiom sync.Map.Store.wp_proof
+axiom syncMapHtm_ivt
+axiom syncMapHtm_tp
+axiom syncMapOwn_timeless
+axiom syncMap_own_zero
 axiom time.Time.Format.wp_proofBroken
 axiom trace.Trace.LogIfLong.wp_proof
 axiom traceutil.Tracer.Start.wp_proof
@@ -362,6 +369,7 @@ opaque Perennial.encoding.gob.wireFits
 opaque Perennial.encoding.json.tokJson
 opaque Perennial.github_com.despreston.go_craq.StdLogger
 opaque Perennial.net.http.godebugHttpmuxgo121
+opaque Perennial.raxos.msg.cbDecode
 opaque Perennial.raxos.msg.clientMI
 opaque Perennial.raxos.msg.replicaMI
 opaque apply.backendUnderQuota
@@ -439,6 +447,7 @@ opaque snapDecode
 opaque storage.dbOpensOk
 opaque streamRepModelOf
 opaque streamReqModelOf
+opaque syncMapOwn
 opaque trace.otelSpan
 opaque utiltrace.builtTrace
 opaque v3rpc.ctxCauseOkRaw
