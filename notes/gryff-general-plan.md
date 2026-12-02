@@ -635,6 +635,33 @@ they are; `WellFormed` at 3). `lake build Gryff` green at each commit.
   `Proto2P/Init`, `StartInit`/`Start` (remove `tracesAuth_three`, `predsSet_intro`). `H3/*` (Prepare,
   recovery) stays for G1 and keeps its transitional fixes.
 
+**Step 2 progress, item 3: H2, H2a, H2b, H2c, H2c2 (2026-12-02, helper h113, branch
+`gryff-s2e/2026-12-02`).** Same scope (`PureT`/`PureA`/`H3` left; `WellFormed` at 3). Every module of
+`H2`, `H2a`, `H2b`, `H2c`, `H2c2` has `[model.GrN]` and no `Fin 3`, no `nR_three`, no transitional fix;
+`lake build Gryff` green.
+- **`H2a/UpdAttr`:** the model's `updateAttributes` is `foldRows (uaG …) st0 nR` then `uaH`
+  (`foldRows g init n`: the row steps `g 0 … g (n-1)`, `forIn_range_rows` from Lean's `forIn` over
+  `List.range n`); the loop invariant holds `rowSt g init q` (the state after `q` rows), stepped by
+  `rowSt_step` and closed by `rowSt_of` (no more `forIn_three`/`stq`).
+- **`H2a/Merge`:** the fold over `List.range nR` (`mergeAttributes_eq`), the loop exit at `q = nR`.
+- **`H2b/Bcast`:** `bcast_eq'` is `pure.bcast_peersN` (the pending outs are
+  `(pure.peersN k).map (.send · M)`); `ppo_elem k j` (`j + 2 ≤ nR`): `PreferredPeerOrder[j]` is the
+  `j`-th of `peersN k`; the loop invariants `j + 2 ≤ nR` (PreAccept/Accept: `sent < N - 1`) and
+  `j + 1 ≤ nR` (Commit), the exits by `List.drop_eq_nil_of_le` (`peersN_length = nR - 1`);
+  `drop_cons_of_getElem?` replaces `fin3_add`; `sint_nR_sub1` reads `N - 1`. `bcFixed`'s and
+  `fastPathQuorum_wp`'s `N ↦□ W64 nR`.
+- **`H2b/Phase1`:** `depsInit_succ` for `j < 5`, `depsInit_nR : depsInit nR = initDeps`.
+- **`H2c2`:** the `if e.R.N > 3` (committed-deps merge) and `e.R.N <= 3` gates of
+  `handlePreAccept{OK,Reply}` by `nR_gt3_dec`/`nR_le3_dec` (`H2c2/Base`); `H2c/Helpers` takes
+  `H2a/Reply`'s generic `sendPeer_some` instead of `H3/Pure`'s.
+- **Next:** the connection layer `N/{ConnDefs, WaitPeers, ConnSlots, Connect}` (`slots`/`tri` as
+  `[∗list] j ∈ finRange nR`; `slots_acc`/`tri_acc` as `Proto2/InvDefs.tracesAuth_acc`, by
+  `bigSepL_lookup_acc_impl`; `slices_split`/`slices_join` need a per-index existential gathered into a
+  list (`∃ ys, ⌜ys.length = n⌝ ∗ [∗list] i ↦ x ∈ l, Φ i x (ys.getD i d)`, by induction) and a
+  length-congruence of big seps; `WaitPeers`' `cnt` a `countP` over `finRange nR`, `cS ↦*
+  (finRange nR).map cs`), then `B/{Registry, NewReplica}`, `Server`/`Rpc`/`Client`/`Cfg`,
+  `Proto2P/Init`, `StartInit`/`Start` (`H3/*` keeps its transitional fixes for G1).
+
 **Step 3: the N > 3 branch, for n ∈ {4, 5} (5-10 helper-weeks, 3-8k new lines, uncertain). Widens
 `WellFormed` to `2 <= N <= 5`, the code's maximum.**
 - **Model** (`Model/Step*`, about 0.5-1k lines; the Go model's proofs in `H*`/`X` follow, about
