@@ -65,6 +65,14 @@ every package kvcheck imports, kvraft's among them).
 
 Safety only: an operation no replica ever answers keeps `Check` running (no deadline), which the
 theorem allows.
+
+**The `fips140` setting** (a premise on the machines' initial state, the plain line before the
+conclusion): every process is launched with `GODEBUG`'s `fips140` setting unset or `off`
+(`crypto.fips140.godebugFips140`, Perennial's opaque text of the setting). The model has one
+`godebugFips140` for all machines, which is the same condition on each of them. Go reads the setting
+once, at `crypto/internal/fips140`'s `init` (which the program runs: raft imports `crypto/rand`), and it
+cannot change afterwards. Any value other than `on`, `only`, `debug`, `off` or `""` panics there;
+`on`, `only` and `debug` turn on FIPS 140-3 mode, which the models do not describe.
 -/
 module
 
@@ -99,6 +107,7 @@ def kvraft_robust.spec : Prop :=
     (∀ a σ, (a, σ) ∈ replicas →
       dir ∈ (fsOf σ).fs.roots.map (·.1) ∧                 -- dir is an empty root
       ∀ c, (fsOf σ).lookup (joinPath dir [c]) = none) →
+    (crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off") →
     let addrs := List.intercalate go!"," (replicas.map (·.1))
     Robustness.Robust
       (replicas.mapIdx fun i p => (kvraftReplicaProgram cl addrs dir (W64 ((i : Int) + 1)), p.2))
@@ -120,6 +129,7 @@ def kvraft_robust_example.spec : Prop :=
     (∀ σ ∈ [σ₁, σ₂, σ₃, σ₄, σ₅],
       go!"/var/lib/kvraft" ∈ (fsOf σ).fs.roots.map (·.1) ∧
       ∀ c, (fsOf σ).lookup (joinPath go!"/var/lib/kvraft" [c]) = none) →
+    (crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off") →
     let addrs := go!"10.0.0.1:7001,10.0.0.2:7001,10.0.0.3:7001,10.0.0.4:7001,10.0.0.5:7001"
     let dir := go!"/var/lib/kvraft"
     Robustness.Robust

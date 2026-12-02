@@ -66,7 +66,13 @@ proof's cap, the run's receipt budget (`n` steps take `n + 1` receipts).
 **The premises.** The package assumptions of the translations (`mvccfull`'s, the server's, the
 cache's) and the `os` structs' field layouts, trusted; `HEnv`: `ETCD_VERIFY` off (an environment
 fact); the file system at start (`Hfs`, `Fs.FsInit`) with `r` one of its roots (`Hr`). The extensions
-are the etcd examples' (`etcdFsExts`), with no file I/O error (`etcdFsNoErr`). -/
+are the etcd examples' (`etcdFsExts`), with no file I/O error (`etcdFsNoErr`). And, on the machine's
+initial state, the plain line before the conclusion: the process is launched with `GODEBUG`'s
+`fips140` setting unset or `off` (`crypto.fips140.godebugFips140`, Perennial's opaque text of the
+setting). Go reads it once, at `crypto/internal/fips140`'s `init` (raft, in the server, imports
+`crypto/rand`), and it cannot change afterwards; any value other than `on`, `only`, `debug`, `off` or
+`""` panics there, and `on`, `only` and `debug` turn on FIPS 140-3 mode, which the models do not
+describe. -/
 def mvccfull_robust.spec : Prop :=
   ∀ [lctx : GoLocalContext] [sem : go.Semantics]
     [package_sem : github_com.mit_pdos.etcd_grove.examples.mvccfull.Assumptions]
@@ -75,6 +81,7 @@ def mvccfull_robust.spec : Prop :=
     (HEnv : EtcdVerifyOff)
     (σ : state) (g : GlobalState) (Hfs : Fs.FsInit (extLocal Fs.fsExt σ.world)) (j0 : Fs.Ino)
     (Hr : (r, j0) ∈ (extLocal Fs.fsExt σ.world).fs.roots),
+    (crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off") →
     Robustness.Robust [] [(mvccfullProgram r, σ)] g (threads := mvccfullThreads)
       (bound := mvccfullSteps)
 

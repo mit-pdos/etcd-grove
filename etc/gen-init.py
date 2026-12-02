@@ -5584,11 +5584,42 @@ def linked_module(q):
     return init_module(q)
 
 
+# (2026-12-02, the Perennial pin bump to `7904bb071`) `crypto/rand` is translated, and its
+# `wp_initialize'` takes the run's `fips140` GODEBUG setting unset or `off` as its first hypothesis
+# (`crypto/internal/fips140`'s and `drbg`'s initializers need it), as do raft's hand-written
+# `wp_initialize'`s (raft imports `crypto/rand`). A generated file whose package's closure holds
+# `crypto/rand` takes the condition as the section hypothesis `hfips` (`include`d, so every theorem of
+# the section takes it, first) and passes it on, as `part_hyp_fix` does for `FIPS_INITS`.
+RAND_PKG = 'crypto.rand'
+RAND_FIPS_COND = ('_root_.Perennial.crypto.fips140.godebugFips140 = go!"" ∨ '
+                  '_root_.Perennial.crypto.fips140.godebugFips140 = go!"off"')
+RAND_FIPS_THMS = ['crypto.rand', 'go_etcd_io.raft.v3']  # hand-written or Perennial's, taking `hfips`
+
+
+def rand_fips_fix(p, txt):
+    """`txt` (a generated file of `p`) with the hypothesis `hfips` when `p`'s closure holds
+    `crypto/rand` (`RAND_PKG`)."""
+    if p == RAND_PKG or RAND_PKG not in closure(p):
+        return txt
+    if 'variable (hfips :' not in txt:
+        txt, k = re.subn(r'(?m)^(variable \[sem : go\.Semantics\].*)$',
+                         lambda m: m.group(1) + f'\nvariable (hfips : {RAND_FIPS_COND})\ninclude hfips', txt)
+        if not k:
+            return txt
+    for q in RAND_FIPS_THMS:
+        txt = txt.replace(f"_root_.Perennial.{q}.wp_initialize' _ ", f"(_root_.Perennial.{q}.wp_initialize' hfips) _ ")
+    txt = re.sub(r"_root_\.Perennial\.([\w.]+)\.wp_initialize'_lb _ ",
+                 lambda m: m.group(0) if m.group(1) not in inv or RAND_PKG not in closure(m.group(1))
+                 else f"_root_.Perennial.{m.group(1)}.wp_initialize'_lb hfips _ ", txt)
+    txt = re.sub(r"\((wp_initialize'(?:_res|_lb)?) get_is_pkg_init", r"(\1 hfips get_is_pkg_init", txt)
+    return txt
+
+
 def gen(p, cfg=None):
     """`_gen`'s files, each that names a non-Perennial external initializer importing the tree's
     registrations (`EXT_LOCAL_MOD`) beside the shared ones."""
     _EXT_CALL.clear()
-    outs = _gen(p, cfg)
+    outs = [(path, rand_fips_fix(p, txt)) for path, txt in _gen(p, cfg)]
     base = 'public import Proof.runtime.PkgInitExt\n'
     res = []
     for path, txt in outs:

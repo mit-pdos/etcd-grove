@@ -15,7 +15,7 @@ Perennial `init-facts`; it is the ordinary form now. The package is in the paral
 `RaftWitness/`, which `etc/gen-init.py` does not generate, so the file is hand-written in the
 generated files' form, without their `_lb` part: no package imports this one.)
 
-It takes no premise beyond the package assumptions.
+It takes raft's premise, the run's `fips140` GODEBUG setting unset or `off` (`crypto/rand`'s).
 -/
 module
 
@@ -45,7 +45,10 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.kvwitness.Assumptions]
 
 /-- The store's initialization (see the file header). -/
-theorem wp_initialize' [HasExt reflectExt] (get_is_pkg_init : GoString → IProp GF)
+theorem wp_initialize' [HasExt reflectExt]
+    (hfips : _root_.Perennial.crypto.fips140.godebugFips140 = go!"" ∨
+      _root_.Perennial.crypto.fips140.godebugFips140 = go!"off")
+    (get_is_pkg_init : GoString → IProp GF)
     (Hinit : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.raft.kvwitness
       get_is_pkg_init) :
     {{ ownInitializing get_is_pkg_init }}
@@ -62,7 +65,7 @@ theorem wp_initialize' [HasExt reflectExt] (get_is_pkg_init : GoString → IProp
   wp_apply encoding.binary.wp_initialize' _ Hinit.2.2.2.2.2.2.2.2.2.1 $$ Hown as ⟨Hown, #H9⟩
   wp_apply go_etcd_io.raft.v3.raftpb.wp_initialize' _ Hinit.2.2.2.2.2.2.2.2.1 $$ Hown
     as ⟨Hown, #H8⟩
-  wp_apply go_etcd_io.raft.v3.wp_initialize' _ Hinit.2.2.2.2.2.2.2.1 $$ Hown as ⟨Hown, #H7⟩
+  wp_apply go_etcd_io.raft.v3.wp_initialize' hfips _ Hinit.2.2.2.2.2.2.2.1 $$ Hown as ⟨Hown, #H7⟩
   wp_apply time.wp_initialize' _ Hinit.2.2.2.2.2.2.1 $$ Hown as ⟨Hown, #H6⟩
   wp_apply sync.wp_initialize' _ Hinit.2.2.2.2.2.1 $$ Hown as ⟨Hown, #H5⟩
   wp_apply context.wp_initialize' _ Hinit.2.2.2.2.1 $$ Hown as ⟨Hown, #H4⟩

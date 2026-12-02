@@ -44,8 +44,11 @@ passes on random deployments, rejects malformed ones, and the real path runs.
 - *`ETCD_VERIFY` off*, `HEnv : EtcdVerifyOff` (the run's value of the variable, one for every machine of
   the deployment, enables no check; the shared environment premise, 2026-11-25, in place of each
   machine's `verifyEnvOff` and its token `HEnvTok`);
-- *`GODEBUG` `fips140` off*, `Hfips` (Perennial's `GodebugFips140Off`: `crypto/sha1`, with which every
-  program's check computes the member ids, panics in `fips140=only` mode);
+- *`GODEBUG` `fips140` unset or `off`*, `Hfips`, a condition on the machines' initial state, written
+  plainly: Go reads the setting once, at `crypto/internal/fips140`'s `init` (raft's `crypto/rand`
+  import reaches it), and it cannot change afterwards; another value panics there or turns on FIPS
+  140-3 mode, which the models do not describe (and `crypto/sha1`, with which every program's check
+  computes the member ids, panics in `fips140=only` mode);
 - the instance binders: the Goose translations' `Assumptions` classes and models.
 
 No function contract is a premise: each is a per-function axiom in the function's own file, or a
@@ -110,9 +113,10 @@ def etcd_robust.spec : Prop :=
     -- `ETCD_VERIFY` off (the deployment's value of the variable enables no check; 2026-11-25, was
     -- `verifyEnvOff` of each machine's program and its token `HEnvTok`: `putget_safe`'s, `EtcdVerifyOff`)
     (HEnv : EtcdVerifyOff)
-    -- the run's `fips140` GODEBUG setting off (Perennial's environment premise: `crypto/sha1`, which
+    -- the run's `fips140` GODEBUG setting unset or off (raft's `crypto/rand` initializer; `crypto/sha1`, which
     -- the programs' check of the deployment computes the member ids with, panics in `fips140=only`)
-    (Hfips : crypto.fips140.GodebugFips140Off),
+    (Hfips : crypto.fips140.godebugFips140 = go!"" ∨
+      crypto.fips140.godebugFips140 = go!"off"),
     Robust (servers d σs) (clients d σc ++ nodeMachines d σn) g (threads := etcdThreads)
       (bound := etcdSteps)
 
@@ -131,9 +135,10 @@ def etcd_robust_nocrash.spec : Prop :=
     (Hσn : σn.length = d.nodeList.length ∧ ∀ σ ∈ σn, ClientStart σ)
     -- `ETCD_VERIFY` off (the deployment's value of the variable enables no check)
     (HEnv : EtcdVerifyOff)
-    -- the run's `fips140` GODEBUG setting off (Perennial's environment premise: `crypto/sha1`, which
+    -- the run's `fips140` GODEBUG setting unset or off (raft's `crypto/rand` initializer; `crypto/sha1`, which
     -- the programs' check of the deployment computes the member ids with, panics in `fips140=only`)
-    (Hfips : crypto.fips140.GodebugFips140Off),
+    (Hfips : crypto.fips140.godebugFips140 = go!"" ∨
+      crypto.fips140.godebugFips140 = go!"off"),
     Robust [] (machines d σs σc σn) g (threads := etcdThreads) (bound := etcdSteps)
 
 end etcd_dist

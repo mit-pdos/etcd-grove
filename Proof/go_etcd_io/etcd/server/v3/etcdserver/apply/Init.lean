@@ -63,6 +63,8 @@ variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [_root_.Perennial.errors.Assumptions]
+variable (hfips : _root_.Perennial.crypto.fips140.godebugFips140 = go!"" ∨ _root_.Perennial.crypto.fips140.godebugFips140 = go!"off")
+include hfips
 
 /-- An `errors.New` variable (`errorsNewVar`) holds a leaf pointer error without `Is` whose
 `Error()` returns (`errVarLeaf`), by `ErrorStringLeaf`. -/
