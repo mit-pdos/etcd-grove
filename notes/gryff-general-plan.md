@@ -247,7 +247,8 @@ Every step keeps the proof green. A step lands alone when it leaves `WellFormed`
 - This is the frontier and intersection work Upamanyu named. It needs nothing from EPaxos, so it
   can run in parallel with epaxos's section 9 steps.
 
-**Step 1 as done (2026-12-02, helper h76).**
+**Step 1 as done (2026-12-02, helper h76): done, `lake build Gryff` green; the step's `Fin 3`
+work beyond the frontier (the invariant's three stores as `Fin 3 → _`) is left to step 2.**
 - **No Mathlib, so no `Finset`.** A quorum is a decidable predicate on `Fin n`, and its size is
   `qcard n p = (List.finRange n).countP p` (`Proto/Model.lean`). The intersection lemma is
   `qcard_inter : n < qcard n p + qcard n q → ∃ i, p i ∧ q i`: on a list where no element satisfies
@@ -327,7 +328,7 @@ is safe).
 | Step | What | Widens `WellFormed` | Estimate |
 |---|---|---|---|
 | 0 | Go recovery-stress test of the fork at N = 4, 5 | no | 1-2 helper-days |
-| 1 | `median3` becomes an order-statistic frontier, plus a general quorum-intersection lemma | no (lands alone) | 4-7 helper-days |
+| 1 | `median3` becomes an order-statistic frontier, plus a general quorum-intersection lemma (done 2026-12-02) | no (lands alone) | 4-7 helper-days |
 | 2 | `Fin 3` becomes `Fin n`, 2 <= n <= 3 | 2 <= N <= 3 | 3-5 helper-weeks |
 | 3 | The N > 3 branch: committed deps, TryPreAccept, EPaxos recovery at fast quorum 2F < N | 2 <= N <= 5 (5 first) | 5-10 helper-weeks, uncertain |
 
