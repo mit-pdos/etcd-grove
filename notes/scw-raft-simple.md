@@ -129,6 +129,65 @@ is no premise on `d`: every program checks `WellFormed(d)` first and returns if 
   Against the correct map, the checker exits normally. Against a map that loses every Put, it
   panics ("a Get did not return the value of the Put before it").
 
+## The proof plan (spec-first; 2026-12-02, not started)
+
+`kvsimple_robust` (`KvRaft/Proof/…/kvraft/kvsimple/TopLevelRobustness.lean`), in the part `KvRaft`,
+from kvraft's closed theorem's machinery. Same `GF` (`kvraftGF`), the same store (raft's cluster,
+`rkvInv`, the durable state) and the same bridge (`Net.robust_of_netFsBoot_addrs`).
+
+**Reused as is** (kvraft_robust's proof, `TopLevelRobustness.lean`, `TopStart`, `ReplicaLinked`,
+`TopBoot`):
+- the start: `netProto_alloc`, `kvraft_store_alloc`, `kvraft_addrs_alloc` (raft's cluster at the
+  bootstrap voters, the store's invariant, every replica's durable state, the client's pieces
+  `kvClient`: `rkvVal γ kvEmpty`, the op counter `ghostVar γ.r.opn ½ 0`, the read counters, the
+  replicas' protocols);
+- a replica's generation: `kvGen_boot`, `kvGen_crash`, `kvPc_first` and `kvPc_crashBoot`'s argument
+  (the Go context substituted, `kdStor_alloc`);
+- `RunNode.spec` (linked `wp_RunNode`), `JoinAddrs.spec`, `ValidAddrs.spec`, `Request.spec`,
+  `EncodeOp.spec`, `PutConfChange.spec`; the store's minting of an operation (`kd_mint`, with
+  the caller's atomic update in the datum's slot) and its answer law (`ansOk` for `ReqPropose`).
+
+**New**:
+1. **The replica wrapper** `kvsimpleReplica_wp` (kvraft's `kvReplica_wp`, about 40 lines, with
+   kvsimple's initialization and `Replica`'s body: `WellFormed`, `JoinAddrs`, then `RunNode`, whose
+   `runNodeOk` follows from `WellFormed` and the fixed options by `splitAddrs_joinAddrs`), and
+   `kvsimpleRep_gen` (`kvRep_gen` over that WP; its crash half is unchanged). Better: generalise
+   `kvRep_gen` over the program's WP once, so both use it.
+2. **The reconfiguration goroutine**: `addVoter`/`addLearner`/`remove` (a `ConfChangeSingle`
+   allocated), `randomConfiguration` (`rand.Intn`, the steps' slice; returns a `configuration`
+   whose steps own their pointers), `reconfigure` (the `ConfChangeV2` literal, `PutConfChange`,
+   `Request` with `ReqConf`, whose request fact `F.confOk pl` holds of every payload, as for
+   kvcheck's `reconfigure`). Its thread owns nothing the checker's main thread uses.
+3. **The two-operation check**: `propose(d, op)` (the loop of `Request(ReqPropose)` at
+   `rand.Intn`-chosen replicas until one answers; its spec takes the minted operation datum: an
+   answer satisfies `ansOk`), `put`/`get` (`EncodeOp` with ids 1 and 2, minted at the op counter
+   `0 → 1 → 2`), and `Check`.
+4. **The invariant that makes the Get return `"1"`**: none beyond the store's. The checker owns
+   the store's abstract value (`rkvVal γ x`, from `kvClient`), and no other thread proposes
+   operations (the goroutine sends only `ReqConf`, which changes no key). So the Put's atomic
+   update is `rkvVal kvEmpty ↦ rkvVal [x ↦ 1]`, committed when its entry first commits. The Get's
+   is `rkvVal [x ↦ 1] ↦ rkvVal [x ↦ 1]`, answering `"1"`. The atomic updates are trivial: the
+   checker holds `rkvVal` itself and puts it in each operation's slot, getting it back with the
+   answer.
+5. **The top level**: the deployment's case split on `WellFormed` (invalid: every program returns
+   at once, the bridge at no address, as kvraft's `kvPcSkip`/`kvClient_skip`), the crashing list
+   indexed by `σ`, the stable list one machine (`kvClient`'s share), `Link` (`etc/gen-link.py`,
+   a kvsimple entry), the package initializer (`etc/gen-init.py`: `KVRAFT_INITS`,
+   `KVRAFT_PROGRAMS`), a collection `etc/tcb-collections/kvsimple.txt` (no axiom expected).
+
+**Size estimate**: about 1,200-1,800 lines and 3-4 days.
+- The new function specs and proofs: about 600-900 lines. `randomConfiguration` and `propose`
+  are the largest; kvcheck's `randomChange` (340) and `do` (112) are the models.
+- The replica wrapper: about 100 lines.
+- The top level: about 350 lines. kvraft's is 626 with its example; this one has none.
+- Generated files: the init and the link.
+
+**Risks**:
+- `propose`'s spec must hand the minted datum's slot back with the answer, as kvcheck's `do`
+  does under its lock. Here the ids are constants, so the minting happens in `put`/`get` with
+  the counter half the checker owns, and `kd_mint`'s precondition must be met at a constant id.
+- The thread bound: none (`bound + 1`), as kvraft's.
+
 ## How the proof can reuse kvraft's
 
 - `Replica`: `WellFormed` plus `i < len` gives `runNodeOk (splitAddrs (joinAddrs d.replicas)) …`
