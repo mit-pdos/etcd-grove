@@ -181,7 +181,7 @@ theorem system_boots [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semanti
     subst hm'
     unfold sharesK
     rw [if_neg hi]
-    exact client_bootK (clients.headD go!"") σc Γ mid
+    exact client_bootK Hfips (clients.headD go!"") σc Γ mid
 
 set_option maxHeartbeats 3200000 in
 /-- **`PutgetKBoot` over S5's named hypotheses** (see the file header). -/
