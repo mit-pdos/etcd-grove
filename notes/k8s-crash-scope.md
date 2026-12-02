@@ -588,3 +588,14 @@ indexed by the workload, prove it, with a fresh `axiom` review per changed axiom
 Changed axiom for review: `etcd_dist.NewServer_dist.wp_proof` (its spec `NewServer.specG_dist`, the one line
 above). Statement files (`etcd_robust`, `k8s_robust_nocrash`, putget, putgetk): text unchanged; `EtcdEnv`'s
 meaning weaker (two fields), so the theorems over it are stronger.
+
+**Done** (commit `490bb6b50e`; build `20261202-014733-648626` of the 6 leaves of the change, green; `etc/tier-check.py
+--check` ok). Changed axiom, verbatim (`Spec/.../etcd/dist/NewServerDist.lean`, `NewServer.specG_dist`, the axiom
+`etcd_dist.NewServer_dist.wp_proof`): before `"%Haufit" ∷ ⌜authRecordsFit⌝ ∗`; after
+`"%Haufit" ∷ ⌜on = true → authRecordsFit⌝ ∗` (plus a two-line comment). No other axiom changed. k8s:
+`CrashDraft.obEnv_authRecords` (from `WellFormed`'s `d.cluster.cfg.auth = false`) and `obEnv_of` (`ObEnv` from
+`backendUnderQuota`, `grpcRepliesFit`, `diskOk`); `leasePeersOk` no longer a field. TCB: `etc/tcb-report.py --check`
+matches (356/0/86: the axiom's name unchanged, the opaques still reached elsewhere); collections `etcd-dist-lease`,
+`k8s` match; `etcd-dist` and `k8s-dist` differ by one line each, `opaque leasePeersOk` gone (baselines NOT updated,
+pending the review). Follow-up after review: the docstrings of etcd-dist's and k8s's statement files still list
+`leasePeersOk` among `EtcdEnv`'s fields (left untouched: statement files).
