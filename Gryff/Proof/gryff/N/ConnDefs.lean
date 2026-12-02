@@ -27,9 +27,9 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net proto
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section
+variable [model.GrN]
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem : go.Semantics]
-variable [model.GrN]
 
 
 /-- The four peer slices. -/

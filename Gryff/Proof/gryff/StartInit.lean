@@ -9,6 +9,7 @@ module
 
 public import Gryff.Proof.gryff.Proto.InvDefs
 public import Gryff.Proof.gryff.Proto.TagOrder
+public import Gryff.Proof.gryff.Model.GrN
 
 @[expose] public section
 
@@ -20,23 +21,35 @@ namespace Perennial.gryff
 
 open proto
 
-/-- The replica nodes' stores at the start: `(0, tag0)` for nodes 0, 1, 2. -/
+theorem foldr_insert_lookup {K V : Type} [DecidableEq K] (f : K → V) :
+    ∀ (L : List K) (k : K), (L.foldr (fun x m => GMap.insert x (f x) m) ∅).lookup k =
+      if k ∈ L then some (f k) else none
+  | [], k => by simp
+  | x :: L, k => by
+    show (if x = k then some (f x) else _) = _
+    rw [foldr_insert_lookup f L k]
+    by_cases h : x = k
+    · subst h; simp
+    · simp [h, Ne.symm h]
+
+variable [model.GrN]
+
+/-- The replica nodes' stores at the start: `(0, tag0)` for each node `k < nR`. -/
 def stores0 : GMap Nat (w64 × PTag) :=
-  GMap.insert 0 (W64 0, tag0) (GMap.insert 1 (W64 0, tag0) (GMap.insert 2 (W64 0, tag0) ∅))
+  (List.range model.nR).foldr (fun k m => GMap.insert k (W64 0, tag0) m) ∅
 
 /-- The tags' values at the start: `tag0 ↦ 0`. -/
 def tv0 : GMap PTag w64 := GMap.insert tag0 (W64 0) ∅
 
-/-- The stores' lower bounds at the start: `(k, tag0)` for nodes 0, 1, 2. -/
+/-- The stores' lower bounds at the start: `(k, tag0)` for each node `k < nR`. -/
 def lbs0 : GMap (Nat × PTag) Unit :=
-  GMap.insert (0, tag0) () (GMap.insert (1, tag0) () (GMap.insert (2, tag0) () ∅))
+  ((List.range model.nR).map fun k => (k, tag0)).foldr (fun kt m => GMap.insert kt () m) ∅
 
 theorem stores0_lookup (k : Nat) :
-    stores0.lookup k = if k < 3 then some (W64 0, tag0) else none := by
+    stores0.lookup k = if k < model.nR then some (W64 0, tag0) else none := by
   unfold stores0
-  simp only [GMap.insert]
-  show (if 0 = k then _ else if 1 = k then _ else if 2 = k then _ else GMap.empty.lookup k) = _
-  rcases k with _|_|_|k <;> simp [GMap.empty]
+  rw [foldr_insert_lookup (fun _ => (W64 0, tag0))]
+  simp
 
 theorem tv0_lookup (t : PTag) : tv0.lookup t = if t = tag0 then some (W64 0) else none := by
   unfold tv0
@@ -45,24 +58,22 @@ theorem tv0_lookup (t : PTag) : tv0.lookup t = if t = tag0 then some (W64 0) els
   by_cases h : t = tag0 <;> simp [h, GMap.empty, eq_comm]
 
 theorem lbs0_lookup (k : Nat) (t : PTag) :
-    lbs0.lookup (k, t) = if k < 3 ∧ t = tag0 then some () else none := by
+    lbs0.lookup (k, t) = if k < model.nR ∧ t = tag0 then some () else none := by
   unfold lbs0
-  simp only [GMap.insert]
-  show (if (0, tag0) = (k, t) then _ else if (1, tag0) = (k, t) then _ else
-    if (2, tag0) = (k, t) then _ else GMap.empty.lookup (k, t)) = _
+  rw [foldr_insert_lookup (fun _ => ())]
   by_cases h : t = tag0
-  · subst h; rcases k with _|_|_|k <;> simp [GMap.empty]
-  · simp [GMap.empty, Ne.symm h, h]
+  · subst h; simp
+  · simp [h, Ne.symm h]
 
 theorem empty_lookup {K V : Type} (k : K) : (∅ : GMap K V).lookup k = none := rfl
 
 /-- The pure facts of Gryff's invariant hold of the initial state (any turns map: no operation
 is registered). -/
 theorem invFacts_init (turns : GMap Int (Int × Bool)) :
-    invFacts 3 (W64 0) stores0 tv0 lbs0 ∅ [] ∅ [] ∅ turns := by
+    invFacts model.nR (W64 0) stores0 tv0 lbs0 ∅ [] ∅ [] ∅ turns := by
   refine ⟨⟨?_, ?_, ?_⟩, ?_, ?_⟩
   · refine ⟨fun _ => (W64 0, tag0), fun i => by simp [stores0_lookup, i.isLt], ?_⟩
-    simp only [frontier_const (show 0 < 3 by decide)]
+    simp only [frontier_const model.nR_pos]
     refine ⟨by simp [tv0_lookup], ?_, ?_, by simp [tv0_lookup], ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
       ?_, ?_, trivial, ?_, ?_, ?_, ?_⟩
     · intro k vt h
@@ -113,10 +124,10 @@ theorem opsJoin_init : opsJoin ∅ ∅ ∅ := by
 
 /-! ## Stage 2's initial maps (D13, D14) -/
 
-/-- Keys `0, 1, 2` at `none`: the replica ids' predictions (`γ.s2.pred`) and the replica nodes'
+/-- Keys `k < nR` at `none`: the replica ids' predictions (`γ.s2.pred`) and the replica nodes'
 (`γ.s2.nodePred`) at the start. -/
 def preds0 : GMap Nat (Option (List w64)) :=
-  GMap.insert 0 none (GMap.insert 1 none (GMap.insert 2 none ∅))
+  (List.range model.nR).foldr (fun x m => GMap.insert x (none : Option (List w64)) m) ∅
 
 /-- The keys below `n`, each with `()` (defined by its lookup: never by evaluation). -/
 def rangeMap (n : Nat) : GMap Nat Unit :=
@@ -134,13 +145,47 @@ def budget0 : GMap Nat Unit := rangeMap 1048576
 
 theorem budget0_lookup (u : Nat) : budget0.lookup u = if u < 1048576 then some () else none := rfl
 
-/-- The nine receiving cursors at `0` (`γ.s2.rxCur`). -/
-def cur0 : GMap (Nat × Nat) Nat :=
-  ((List.range 3).flatMap fun k => (List.range 3).map fun q => (k, q)).foldr
-    (fun kq m => GMap.insert kq 0 m) ∅
+/-- The receiving cursor of each sender `k` at each receiver `i`, key `(k, i)`, at `0`
+(`γ.s2.rxCur`), grouped by receiver. -/
+def curKeys : List (Nat × Nat) :=
+  (List.range model.nR).flatMap fun i => (List.range model.nR).map fun k => (k, i)
 
-/-- The claim tokens of the three replica nodes (`γ.s2.claim`). -/
-def claims0 : GMap Nat Unit := GMap.insert 0 () (GMap.insert 1 () (GMap.insert 2 () ∅))
+/-- `map` keeps a list without duplicates when `f` is injective on it. -/
+theorem nodup_map_on' {α β : Type} (f : α → β) : ∀ (l : List α),
+    (∀ a ∈ l, ∀ b ∈ l, f a = f b → a = b) → l.Nodup → (l.map f).Nodup
+  | [], _, _ => List.nodup_nil
+  | x :: l, hf, hn => by
+    rw [List.map_cons, List.nodup_cons]
+    refine ⟨fun hm => ?_, nodup_map_on' f l (fun a ha b hb => hf a (by simp [ha]) b (by simp [hb]))
+      (List.nodup_cons.1 hn).2⟩
+    obtain ⟨y, hy, e⟩ := List.mem_map.1 hm
+    have := hf y (by simp [hy]) x (by simp) e
+    subst this
+    exact (List.nodup_cons.1 hn).1 hy
+
+theorem flatMap_pairs_nodup (n : Nat) : ∀ (L : List Nat), L.Nodup →
+    (L.flatMap fun i => (List.range n).map fun k => (k, i)).Nodup
+  | [], _ => List.nodup_nil
+  | i :: L, hL => by
+    rw [List.flatMap_cons, List.nodup_append]
+    refine ⟨nodup_map_on' (fun k => (k, i)) _ (fun a _ b _ h => (Prod.mk.inj h).1) List.nodup_range,
+      flatMap_pairs_nodup n L (List.nodup_cons.1 hL).2, ?_⟩
+    intro a ha b hb e
+    subst e
+    simp only [List.mem_map, List.mem_range, List.mem_flatMap] at ha hb
+    obtain ⟨k, -, rfl⟩ := ha
+    obtain ⟨j, hj, k', -, h⟩ := hb
+    simp only [Prod.mk.injEq] at h
+    exact (List.nodup_cons.1 hL).1 (h.2 ▸ hj)
+
+theorem curKeys_nodup : curKeys.Nodup := flatMap_pairs_nodup _ _ List.nodup_range
+
+/-- The `nR * nR` receiving cursors at `0` (`γ.s2.rxCur`). -/
+def cur0 : GMap (Nat × Nat) Nat :=
+  curKeys.foldr (fun kq m => GMap.insert kq 0 m) ∅
+
+/-- The claim tokens of the replica nodes (`γ.s2.claim`). -/
+def claims0 : GMap Nat Unit := (List.range model.nR).foldr (fun x m => GMap.insert x () m) ∅
 
 theorem connFacts_init (conns : GMap w32 (Option Nat)) : connFacts conns ∅ ∅ := by
   refine ⟨fun id h => ?_, fun hs cid r _ h => ?_⟩ <;> simp at h

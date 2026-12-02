@@ -946,7 +946,7 @@ exact. Upstream Gryff runs this configuration (thrifty, 5 replicas, the NSDI'20 
 TryPreAccept refuses a newer base and restarts Phase 1 with a fresh base (§3.4's F7/F9), which avoids
 (ii)'s stale base and breaks (i)'s Agreement. That is why F7/F9 read as "unjustified with the fast path
 on" (§3.4): no rule is justified there. Recorded as
-`nonissues/gryff-epaxos-thrifty-five-replicas-base-unrecoverable.md`.
+`issues/gryff-epaxos-five-replicas-fast-quorum-rmw.md` (formerly the nonissue `gryff-epaxos-thrifty-five-replicas-base-unrecoverable`).
 
 ### 9.4 The options (for Upamanyu)
 
@@ -968,6 +968,54 @@ With (a), §7.4's patches stand, with Γ3's quorum `n - e` and e = `min(f, floor
 N <= 4, e = 1 at N = 5 (`fastPathQuorum` = n - e, replacing Gryff's thrifty/non-thrifty formula), Γ4 as §9.2, and a scenario
 test of §9.3's runs at e = 2 (run (ii) must not accept the stale base, run (i) must commit p1's value)
 to show why N = 5 takes e = 1: written once the copy exists, as the first failing test of Γ4.
+
+### 9.6 Upamanyu's choice, the independent review and upstream at N = 5 (2026-12-02)
+
+**Choice** (#76 7352274417): (a), e = 1 at N = 5 (fast quorum 4 of 5); N = 3, 4 keep n - 1. G0 proceeds per §9.5.
+
+**Independent review of §9.1-9.3** (helper h132, who did not write them; read the Gryff paper with App. B,
+the EPaxos TR's Theorem 7 and the EPaxos* paper first): **SOUND WITH CAVEATS**; none changes (a).
+- §9.3's indistinguishability holds: p2's state is the same in both runs, p4/p5 can hold the same Write2,
+  a carstamp says nothing about whether a write completed before the RMW's invocation; clients, timing,
+  randomized recovery and thrifty sending do not separate the runs; App. B's own rmw wait-freedom
+  assumptions force a decision from {p2, p4, p5}. Run (ii) is a real violation whatever carstamp `r`'s
+  result gets.
+- Gap in run (i): with crash-stop, contradicting a fast commit known only to the crashed p1, p3 is harmless
+  unless it leaked. A leak exists: p1 executes `r` and applies v2; a reader's first round is answered by
+  p1, p2, p3 (p2 unchanged); its write-back is acked by p1, p3 before they crash; the write-back copies to
+  the recovery quorum arrive after recovery decides; the read returned v2. Any decision but base t0 then
+  leaves a read of a value nobody wrote. With it, "any recovery" is airtight.
+- Scope: the argument fixes Gryff's register protocol, apply-on-commit, execution from the committed base,
+  and recoveries that decide from n - f replies. One more escape for §9.4: no replica applies an RMW until
+  its commit is stored at a majority (as costly as the slow path, so (a) still wins). §9.4 (b): the fast
+  RMW is already 2 round trips (Alg. 3 l. 19-21), so (b) makes it 3, not 2.
+- §9.1's (B) is worded too weakly (it misses a write that reached a majority, had not returned, and was
+  seen by a read that returned without a write-back): state it as App. B's Property B.1, for every
+  majority, base ≥ the minimum store at invocation; §9.2's proof already proves that form.
+- The TR's step 2.2.2 premise holds at N = 5 (step 7(a) finds F + 1 = 3 pre-acceptors, the leader
+  counted); Gryff's Lemma B.11 reads it as "the base bounds that majority's stores", true for a PreAccept
+  (which merges the store) and false for a TentativePreAccept, whose base handling B.2 leaves unspecified.
+  Accepting regardless of the store breaks B.11 at 1.3.2.2 → 2.3.2 in run (ii); refusing a newer store
+  (upstream's F7/F9) breaks the TR's Theorem 6 in run (i). So no instantiation of Gryff's Algorithms 1-6
+  gives both linearizability with f = 2 of 5 and rmw wait-freedom at the 3-of-5 fast quorum.
+- (a) is safe (3 + 3 > 5; n ≥ 2e + f + 1, so no waiting branch); §9.2's N = 2-4 design is sound. Code
+  obligations for G0: a pre-acceptor records its raised base as its dep (else l. 57's equality check
+  passes vacuously); the fast rule and the recovery rule are the same variant (non-thrifty l. 22/57 or
+  thrifty 57t).
+Full review: helper h132's `review.md` (i76 scratch).
+
+**Upstream `faea8bf` at N = 5, thrifty** (helper h131, `issues/gryff-epaxos-five-replicas-fast-quorum-rmw`):
+neither run reaches §9.3's dilemma: recovery stalls in the Prepare phase in both, identically. Thrifty
+`bcastPrepare` (`epaxosrmwhandler.go:591-617`) targets the next N/2 replicas by id, a peer's `Alive` is
+never cleared (`genericsmr.go:281/319/361`), so with replicas 0 and 2 crashed each round gets one reply
+and `handlePrepareReply` returns at `:1885`; new RMWs stall too (one crash suffices for RMWs at replica 3).
+With the survivors' `Alive` cleared by hand (not upstream behaviour), recovery takes TryPreAccept (`:1905`)
+and then panics without fixes, or with F1-F3 panics at `:1991`, or with F1-F3, F7, F9 re-proposes the RMW
+as a new instance (1.0) committed with the old base, its CAS write dropped as stale and invisible to the
+client. So §9.3's run (i) prediction for upstream with F7/F9 is not what the code does (the nonissue
+notes it). The upstream answer to Upamanyu's question: the NSDI'20 thrifty N = 5 configuration is not
+live with two crashes, so the linearizability dilemma is not reached; by the review, any live
+instantiation would hit it.
 
 ## 10. M1: model and invariant (2026-12-02)
 
@@ -1824,3 +1872,744 @@ Known difficulty: `checkWaiting` re-enters `recoveryAccept`/`recoveryCommit` for
 every commit, so every conjunct touching acceptances or commits needs its `endWait` cases (l. 70-79)
 argued, with the step's state at that entry (not the step's start): `KeepProv`'s style (obligations
 relative to the pre-state, carried through `LbKeep`-like relations) handles this.
+
+## 12. M3: the work plan (h127, 2026-12-02)
+
+*Helper h127 of i76, branch `epaxos-star-m3a/2026-12-02` (off `lean` at `9980dc0b31`). Plan, and the
+first step done: group A0 below is in `EpaxosStar/`, `lake build EpaxosStar` green.*
+
+M3 proves the Go code of `examples/dsverify/epaxos-star` (project `epaxos-star`, part `EpaxosStar/`)
+against the EPaxos* model (`EpaxosStar/.../Model/`, M1; its invariant M2). Starting point: `Epaxos/`'s
+313 modules (`Proof/`, `Spec/`; 95.4k lines), over project `epaxos`.
+
+### 12.1 What changed in the Go (M0's diff, `examples/dsverify/epaxos` vs `epaxos-star`)
+
+Four files differ (`_test.go` aside): `epaxos/epaxos.go`, `epaxos/defs.go`, `config/config.go`
+(`Config.FastQuorum` and its `Read` case) and `examples/epaxosnet/deployment.go` (`MinReplicas` 5 → 3).
+`replica`, `master`, `state`, `rpc`, `dlog`, `replica/defs` and the driver's other files are unchanged.
+Per function (a script comparing the top-level `func` bodies):
+
+| | functions |
+|---|---|
+| gone | `handleTryPreAccept`, `handleTryPreAcceptReply`, `bcastTryPreAccept`, `findPreAcceptConflicts`, `replyTryPreAccept`, `deferredByInstance`, `updateDeferred`; TryPreAccept's and TryPreAcceptReply's codec (`New`, `BinarySize`, `Marshal`, `Unmarshal`, the caches) |
+| changed | `New` (3 new channels and registrations, `configureQuorums`), `run` (3 new select cases, `waitingRecoveries`), `startPhase1`, `bcastPreAccept`, `bcastAccept`, `handlePreAccept` (records `initCmds/initSeq/initDeps`), `handlePreAcceptReply` (l. 22's fast rule, `allEqual`), `handleAccept`, `handleAcceptReply`, `handleCommit` (`committedHere`), `handlePrepare` (no Phase 1 above 0: `recoverOK`), `handlePrepareReply` (153 → 33 lines: the quorum, then `recoverFromQuorum`), `startRecoveryForInstance`, `newInstance`, `newLeaderBookkeeping(Default)`, `fastQuorumReplies` (`n - e - 1`); `PrepareReply.Marshal/Unmarshal` (`InitSeq`, `InitDeps`); `config.Read` |
+| new | `recoverFromQuorum` (82), `recoverOK` (14), `recoveryLB` (18), `recoveryAccept` (29), `recoveryAcceptNop` (6), `recoveryCommit` (29), `handleValidate` (18), `validateHere` (15), `invalidating` (30), `handleValidateOK` (63), `addInvalidating` (13), `inQuorum` (8), `handleWaiting` (14), `checkWaiting` (24), `endWait` (50), `committedHere` (10), `abal`, `isInitial`, `isNop`, `isPreAccepted`, `sameDeps`, `inDeps`, `copyDeps`, `fastFailuresFor`, `configureQuorums`, `fastFailures`, `slowQuorum`, `slowQuorumReplies`; the codec of `Validate` (TryPreAccept's layout, renamed), `ValidateOK` (three `int32` slices), `Waiting` (three `int32`, size not declared) and their caches |
+| structs | `Replica` (3 channels, 3 RPC codes, `quorumF`, `fastE`, `waitingRecoveries`), `Instance` (`initCmds`, `initSeq`, `initDeps`, `waitingK`), `LeaderBookkeeping` (13 fields: `allEqual`, `preparing/validating/waiting`, `qSize`, `rmax`, `validateOKs`, `nValidateOKs`, `inv{Replica,Instance,Status}`), `PrepareReply` |
+
+The RPC codes: `New` registers Prepare 9, PrepareReply 10, PreAccept 11, PreAcceptReply 12, Accept 13,
+AcceptReply 14, Commit 15, **Validate 16, ValidateOK 17, Waiting 18** (TryPreAccept 16 and
+TryPreAcceptReply 17 before): one more code.
+
+### 12.2 How the old proof reaches the model, and why that decides what can be copied
+
+Of `Epaxos/`'s modules outside `Model/`, fourteen import the old model directly:
+`Interface.PeerWire` (`Model.Msg`: the wire records), `Interface.Net`, `epaxos.Tarjan`, `epaxos.NoReply`,
+`examples.epaxosnet.EpCfg` (`Model.State`: `EpN`, `nR`), `Interface.EpaxosGhost`, `epaxos.{ModelFacts,
+GhostLib,ExecModel}` (`Model.Inv`), `epaxos.{GhostLaws,ExecFacts}` (`Model.Proof.Basic`),
+`epaxos.ExecuteCommands` (`ExecWfInv`), `epaxos.GhostDefs` (`NoneRec`), `Interface.Wire`
+(`Model.KvScan`, the store's pure scan, unchanged). Everything else reaches the model through these
+**hinges**: `Interface.PeerWire` alone is below the whole wire layer, the replica framework and the
+master (through `Interface.Varint` → `Interface.Marshal` → `Interface.RpcTable`).
+
+`EpaxosStar/` has its own `Model/{State,Sys,InvDefs,...}` (M1) under the same module names and the same
+namespace `…swiftpaxos_epaxos.model`. So a module of `Epaxos/` copied into the part compiles against the
+**new** model: a copy is right only if it uses nothing of the old model, or only what the part's own
+hinges provide under the old names. `etc/copy-part.py` already copies part to part (`EpaxosStar`'s sources
+are `Epaxos/`, then the main tree; the part's own files are read first): to take a module, add it to
+`EPAXOS_STAR_COPY`; it and whatever of its closure the part does not have are copied, and its imports of a
+module the part has on its own (a hinge rewritten) resolve to that one. No generator change was needed for
+group A0.
+
+**Two vocabulary problems the hinges must solve:**
+1. **The wire records clash with the model's.** `Epaxos/`'s `Model/Msg.lean` declares `model.Prepare`,
+   `model.PrepareReply`, ..., `model.Msg` (w32 fields, the beacons, `committedDeps`, `TryPreAccept`); the
+   new `Model/State.lean` declares `model.Prepare`, ..., `model.Msg C` (Nat/Int fields, no beacons, no
+   `committedDeps`). The wire layer needs the former (the bytes carry w32 and beacons), the bridge needs
+   both, and two modules declaring one name cannot be imported together. Proposed: the part's own
+   `Model/Msg.lean` declares the wire records in a namespace of their own (`…swiftpaxos_epaxos.wmsg`),
+   with `Validate`, `ValidateOK`, `Waiting` and PrepareReply's `initSeq/initDeps`; the copies' `open …
+   model` lines get `open … model hiding Msg Prepare PrepareReply PreAccept PreAcceptReply Accept
+   AcceptReply` and `open … wmsg` (a per-part text substitution in `etc/copy-part.py`, like `RENAME`, so
+   the wire, replica and master modules stay copies). The bridge `absMsg : wmsg.Msg → Option (model.Msg
+   WCmd)` (beacons `none`; `toInt` of the w32 fields; `committedDeps` dropped) is in the ghost modules
+   (12.3, B3), which are the part's own and name both explicitly.
+2. **`EpN` changed, and the new one has no upper bound.** The old `EpN` is `n = 2f + 1`, `2 ≤ f ≤ 3`;
+   its `nR_le` (`nR ≤ 7`), `nR_ge`, `nR_cases` are used by `Interface.Net` and, for the w32/w64 ranges of
+   replica ids and slice lengths, by 39 modules (`replica.{Stream,ReplicaListener,ServeConn,Quorum,New,
+   WaitPeers,Dial,Connect,SendMsg,Beacon,ClosestPeers}`, `master.{New,Run,RunLoop}`,
+   `Interface.{Net,Replica,ReplicaSpec}`, most of `epaxos/`, `examples.epaxosnet.{ClientProof,
+   ServerProof,OpProof,OpDefs}`). The new `EpN` (frozen, M1) has `e` and only `2f + 1 ≤ n`: `nR ≤ 7`
+   is not a theorem under `[EpN]` alone, and the copies are written over `variable [EpN]`. Options (a
+   decision for the lead, before E's copies): (i) a Prop class `EpBound` (`nR ≤ 7`, later M4's `nR <
+   2^31`) and a second substitution in the copies, `[EpN]` → `[EpN] [EpBound]`, with `nR_le`/`nR_ge`
+   restated under it in a defs module of the part (`EpCfg`'s deployment provides the instance); (ii) every
+   module that uses the bound becomes the part's own, with the extra variable (39 modules, 1-line edits
+   each, but no longer tracked as copies). (i) is recommended: M4 then changes one class, not 39 files.
+   `nR_cases` (N ∈ {5, 7}) has N = 3 now: its two users (`replica.Quorum`, `Interface.Net`) are the
+   part's own either way. The part's `EpCfg` instance fixes n = 2F + 1, f = F, e = the optimum.
+3. **The codec does not see the model.** The wire layer's closure (`wire.Results` and below: 35 modules)
+   imports `Model.Msg` but not `Model.State`, so the codec (C1, B0's codec half) can be done before 1 and 2
+   are settled only if 1's namespace is chosen first: the wire records' names are in every wire module.
+   Do 1 first.
+
+### 12.3 Every module, by group
+
+Line counts are `Epaxos/`'s. "Copy" means `etc/copy-part.py`; a copy that fails to build becomes the
+part's own (first line deleted) with the smallest edit.
+
+| group | modules | lines | what | estimate |
+|---|---|---|---|---|
+| **A0 copied (done)** | 32 | 6,246 | reach neither the old model (but `KvScan`) nor the top-level statement: `wire/State/*` (the state machine's codec and execution), `Interface.{Wire,State,Treemap,Names,Misc,RpcHttpHyps,RpcHttpAddrNet,IoReadFullPre}`, `Model.KvScan`, `NetRpc.{Codec,CodecProof,CodecSrv,CodecSrvProof,Wire}` (the master/clients' net/rpc: not the peer messages), `wire.{Binary16,Misc.Dlog,Misc.IsProxy}`, `replica.{ClientWire,IoReadFull,SliceElems}`, `epaxos.BigOpExtra` | done |
+| **A1 generated** | 24 | 2,798 | `<pkg>.{Base,Init,InitLinked}`, `PkgTable`, `PkgInitDsv` (gen-init, already the part's), `examples.epaxosnet.BootTable` (`etc/gen-driver-boottable.py`: give it the part), `examples.epaxosnet.Link` (`etc/gen-link.py`: an `--epaxos-star` list) | 0.5 day of tooling |
+| **D gone** | 62 | 31,659 | the old model (`Model/` but `KvScan`: 61 files; M1/M2 replace it), `epaxos.HandleTPA`, `wire.Marshal.EpaxosTryPreAccept{M,U}` (become Validate's, below) | — |
+| **B0 hinges** | 11 | 4,477 | `Interface.PeerWire` (encoders of Validate, ValidateOK, Waiting; PrepareReply's two fields), `Model/Msg` (12.2, 1), `Interface.Marshal` (the messages' Marshal/Unmarshal specs), `wire.Marshal.{Defs,Decode,Fixed,EpaxosPrepareReply{M,U}}`, `wire.Results`, `Interface.Replica` (`tableOk`: ten registrations, codes 9-18), `Interface.EpaxosRep` (`ownRep`, `ownInst`, `ownLb` with the new fields, ints as the model's `Int`), `Interface.Net` (the per-direction sent lists, over `wmsg.Msg`), `Interface.EpaxosGhost`, `examples.epaxosnet.EpCfg` (12.2, 2) | changed ≈ 1.5k lines, 4-6 days |
+| **C1 new codec** | — | (new) | `wire.Marshal.Validate{M,U}` (TryPreAccept's proofs renamed: same layout), `ValidateOK{M,U}` (three slices: PreAcceptReply's deps pattern three times), `Waiting{M,U}` (fixed 12 bytes, like `EpaxosFixed`'s), the three caches | ≈ 1.6k lines, 3-5 days |
+| **B1 recovery rewritten** | 7 | 3,108 | `epaxos.{HandlePrepare,HandlePrepareReply,PRModel,PRDecide,RecModel,RecInst,RecHelpers}` | with C2 |
+| **C2 new handlers** | — | (new) | `recoverFromQuorum`, `recoverOK`, `recoveryLB`, `recoveryAccept[Nop]`, `recoveryCommit`, `handleValidate`, `validateHere`, `invalidating` (a scan of every row past D), `handleValidateOK`, `addInvalidating`, `inQuorum`, `handleWaiting`, `checkWaiting`/`endWait` (a loop over `waitingRecoveries` that `endWait` shrinks), `committedHere`, the small helpers; ≈ 520 Go lines | B1 + C2: 5-7k lines, 15-20 days |
+| **B2 changed Go** | 27 | 9,739 | `epaxos.{HandlePreAccept,PAModel,PAProof}` (init fields), `{HandlePreAcceptReply,PARModel}` (fast rule), `HandleAccept`, `HandleAcceptReply`, `HandleCommit` (`committedHere`), `StartPhase1`, `{Bcast,BcastKeep,BcastOthers}` (small diffs), `{New,NewLemmas,NewLit,NewInstance}`, `{Run,RunCalls,RunLemmas,RunSpec,RunClock}` (three channels), `HCtx`, `EpBase`, `HandlersLink`, `OutsWfProof`, `NoReply`, `Results` | ≈ 3-4k lines changed, 8-12 days |
+| **B3 ghost bridge** | 14 | 3,631 | `epaxos.Ghost*` (`GhostDeliver`: a delivery is `Step.deliver`), `GhostPropose`, `ModelFacts`, `ExecModel`, `ExecFacts`: from the old `Sys` to the new (below, 12.4) | 2.5-4k lines, 5-8 days, after 12.4 |
+| **B4 top level** | 5 | 1,080 | `Spec/.../TopLevelRobustness` (the statement, same text but its header), its `Proof`, `DeployDefs`, `ProgsLinked`, `BootLinked`; then the swap (§7.1) | 1-2k, 3-5 days, after M2 |
+| **E copies once the hinges are in** | 130 | 32,579 | the replica framework (`replica/*`, 28), the master (9), the wire layer's other messages (`wire.Marshal.{Accept,Commit,PreAccept,PreAcceptReply}{M,U}`, `Common`, `StateOps`, `StateUnm`, `wire.{Bytes,WProg,RProg,Codec}`, `wire/Varint/*`), `Interface.{Varint,LibDeps,RpcTable,ConnBuf,Registry,Client,ReplicaSpec}`, `NetRpc.{Bindings,Calls,Methods,Specs}`, the executor (`epaxos.{ExecuteCommands*,Exec*,FindSCC,Strongconnect,Tarjan,InStack,NodeArray,UpdateCommitted*}`), `epaxos.{Attributes,UpdateConflicts,HandlePropose,Ballot,Slot,Log,Alive,Rpc,Record,CommitWf}`, the driver (`examples.epaxosnet.*`: `Kit*`, `Model*`, `Op*`, `Server*`, `Start`, `Register`, `RpcBoot`, `ClientProof`, `EntryBad`, the deployment functions `WellFormed`, `Deployment__Addrs`, `RPCAddr`, `host`, `port`, `portAlone`, `itoa`, `AddrFacts`, `DeployRepr`, `DeploymentLit`) and the program specs `Spec/.../{Client,Master,Orch,Replica,...}` | expected copies; budget 15-25% to become the part's own (≈ 5-8k lines touched, 8-12 days). Known: `Attributes`/`UpdateConflicts` (the model's conflicts map is the list `regs`, read through `lastOf`/`maxSeqKey`: a representation relation to write), the executor's modules (they read the old `Sys`'s execution fields: depend on 12.4), anything using `nR_cases`, `WellFormed`/`AddrFacts` (`MinReplicas` 3) |
+
+**Total**: ≈ 18-26k lines new or changed, 50-75 helper-days, against §7.2's 6-10k / 15-25. The
+difference is 12.4 and the representation gap (ints, `regs`), which §7.3 did not count.
+
+### 12.4 The code-level system: what the new model leaves out (the largest unplanned item)
+
+`Epaxos/`'s `Sys` is the code's ghost state: besides `rep` and `sent` it has `outbox`/`pending` (the
+broadcasts the run loop drains), `delivered`, `ops`, `proposeChan`, `owner` (the clients' proposals and
+their re-proposal tokens), `execLog`/`execCur`/`execIdx`/`gexec`/`fired` (the executor and the store, what
+the top level's linearizability rests on), and its `Inv` includes the execution invariants (`InvExec`,
+Lemmas 19-20). The new `Sys C` has only `rs`, `net` (FIFO streams), `sent`, `evs`, `reproposed`; M1 left
+out the executor, `maxSeq`, `committedDeps`, the client replies and the beacons (§10.2).
+
+Proposed: a **code-level system** `CSys` in the part (`Model/Code/`, defs tier): the new `Sys WCmd` plus
+the old fields M1 left out, with a step relation whose every step is a `Step` of the protocol system or
+leaves it unchanged (the executor's steps, a proposal entering `proposeChan`, a broadcast drained), and an
+invariant `CInv S := Inv S.core ∧ InvExec S` where `InvExec` and its preservation are ported from
+`Epaxos/`'s `Model/Proof/Exec*`, `HPropose`, `PM*`, `ProposeChan`, `Bcast`, `Kv`, `Crt` (≈ 9.5k lines
+there), using from the protocol only Agreement and Visibility (M2's theorems) and the framing of
+`Inv` across the non-protocol steps (trivial: they leave `core` unchanged). Estimate 5-8k lines, 12-18
+days; it can start now (it needs M2's statements, not their proofs). The alternative, the executor in
+ghost state outside any model, would move the execution invariants into Iris proofs: worse.
+
+### 12.5 How the Iris handlers refer to the model's steps
+
+As `Epaxos/` does (`HandleAccept.lean` against the old `hAccept`): every Go handler's spec is the
+model's function of the same name, `State.lean` mirroring `epaxos.go` statement by statement:
+
+- `r.handleX(m)`: `{ownRep r σ ∗ deliverTok …} r.handleX(m) {ownRep r (hX alive σ (absMsg m)).1 ∗
+  outsOk γ i (hX alive σ (absMsg m)).2}` (`hPreAccept`, `hPreAcceptReply`, `hAccept`, `hAcceptReply`,
+  `hCommit`, `hPrepare`, `hPrepareReply`, `hValidate`, `hValidateOK`, `hWaiting`), where `outsOk`
+  turns each `Out` (`send`, `repropose`, `ev`) into the ghost update of `CSys` (`GhostSend`), and
+  `GhostDeliver` justifies the `Step.deliver` that consumed `m`;
+- the helpers the model also has as functions get their own specs against them, so each Iris proof is
+  one Go function against one Lean function: `recoverFromQuorum`, `recoveryLB`, `recoveryAccept[Nop]`,
+  `recoveryCommit`, `validateHere`, `invalidating`, `addInvalidating`, `endWait`, `committedHere`,
+  `startPhase1`, `recoverOK`;
+- `checkWaiting`: the Go loop restarts its scan after each `endWait` (which removes an entry); the model's
+  `checkWaiting` is fuel-bounded (one pass per entry, plus one). The proof shows the loop's passes are at
+  most the entries plus one, so the model's fuel never runs out first, and the loop invariant is "the
+  state is the model's after k passes";
+- the state relation: Go `int32`s are the model's `Int`s (`sint.Z`), `[]int32` deps are `List Int`, the
+  conflicts maps (`conflicts`, `lastScan`, `lastPut`, `maxSeqPerKey`) are `regs` read through
+  `lastOf`/`maxSeqKey`/`keyCand` (§10.2), and every model `Int` stays in w32 range (the code's ballots
+  `< 2^31`: `maxBallot`; instance numbers below `MAX_INSTANCE`): proved where each is produced, as §10.4
+  lists ("What M3 inherits").
+
+The invariant laws a handler needs (`Inv` conjuncts, e.g. that `seqAt` never sees a nil instance) are
+used as statements: they are M2's theorems, so the handlers can proceed in parallel with M2.
+
+### 12.6 Order
+
+1. (done) A0, `lake build EpaxosStar` green.
+2. The two decisions of 12.2 (the wire records' namespace with the `open` substitution; `EpBound` with
+   the `[EpN]` substitution): `etc/copy-part.py` gains a per-part list of (regex, replacement) applied to
+   the copies (checked by `--check` like the rest). Then B0's codec half and C1 (none of the model needed).
+3. E's copies, group by group (wire, replica, master, NetRpc, driver), each a build; the ones that fail
+   become the part's own.
+4. 12.4's `CSys` (in parallel with 2-3), then B3.
+5. B2, then B1 + C2 (the bulk), then `HandlersLink`.
+6. After M2: B4, `Results`, `etc/tcb-collections/epaxos-star.txt`, the swap.
+
+### 12.7 Decisions (i76 lead, 2026-12-02)
+
+- 12.2's problem 1: the wire records go to their own namespace (`…swiftpaxos_epaxos.wmsg`) in the part's
+  own `Model/Msg.lean`, and `etc/copy-part.py` gains a per-part list of (regex, replacement) applied to the
+  copies' `open` lines, checked by `--check`.
+- 12.2's problem 2: option (i), a Prop class `EpBound` (`nR ≤ 7` for now; M4 replaces it) and the
+  substitution `[EpN]` → `[EpN] [EpBound]` in the copies, `nR_le`/`nR_ge` restated under it in a defs
+  module of the part.
+- The estimate (18-26k lines, 50-75 helper-days, against §7.2's 6-10k and 15-25) is reported on #76; 12.4's
+  `CSys` is accepted as the way the execution invariants are carried.
+
+### 12.8 Steps 2-3 as done (h130, 2026-12-02)
+
+Branch `epaxos-star-m3a/2026-12-02` (worktree /shared/etcd-grove-wt/epaxos-star-m3a).
+
+#### Step 2 (done)
+
+* `etc/copy-part.py`: a per-part list `Part.subs` of (regex, replacement), applied in order to every copy's
+  text after its imports are rewritten (so `--check` compares the substituted text). EpaxosStar's
+  (`EPAXOS_STAR_HIDE`, `EPAXOS_STAR_OPEN`):
+  - `open … model …` (the token `model` alone, so `goose.model.strings` is untouched) becomes the line
+    without `model`, then `open model hiding Msg Prepare PrepareReply PreAccept PreAcceptReply Accept
+    AcceptReply ValidateOK Waiting Msg.prepare … Msg.waiting` and `open wmsg` (the hidden names are the
+    model's records that clash with the wire's; `hiding` accepts the dotted constructor names);
+  - `model.<wire record or enc*>` → `wmsg.…` (the wire modules write `model.Accept`, `model.encAccept`);
+  - `[EpN]` / `[….model.EpN]` → `[…EpN] [Perennial.….model.EpBound]`.
+  No A0 copy was changed by them.
+* `Model/Msg.lean` (own): the wire records in namespace `…swiftpaxos_epaxos.wmsg` (+ Validate,
+  ValidateOK (three `List w32`), Waiting, PrepareReply's `initSeq`/`initDeps`, `Msg` with codes 16-18).
+  It imports `Model/Bound.lean` (hence `Model/State.lean`), so every module that sees `wmsg` sees `model`
+  and `open model hiding …` never names a missing constant.
+* `Model/Bound.lean` (own, defs): `class EpBound [EpN] : Prop` (`3 ≤ n`, `n ≤ 7`), `nR_ge : 3 ≤ nR`,
+  `nR_le : nR ≤ 7`, and a `macro_rules` for `ep_n` that under `[EpBound]` also adds `nR_ge`, `nR_le`,
+  `nR_unfold`, `fR_unfold` (as `Epaxos/`'s `ep_n`); without an instance that expansion fails and the
+  model's `ep_n` is used, so M2's files are unaffected (they do not import Bound). Note `nR_ge` is now
+  `3 ≤ nR` (was `5 ≤ nR`): copies that need 5 will fail (replica.{New,ClosestPeers,Dial,ServeConn,
+  ReplicaListener}, master.{Run,RunLoop,New} use `nR_ge`).
+* `Interface/PeerWire.lean`, `Interface/Marshal.lean` (own): encoders in `wmsg`; `encValidate`
+  (= `encAccept`'s layout), `encValidateOK`, `encWaiting`, `encPrepareReply` with `u32Le initSeq ++
+  encDeps initDeps`; `Msg.wf` (PrepareReply: `∧ depsWf initDeps`; ValidateOK: the three); prefix lemmas;
+  `Msg.tup`; `MsgKind` = 10 kinds, codes 9-18; `ownPrepareReply` (3 slices: `InitDeps` at `dq2`),
+  `ownValidate`, `ownValidateOK` (`IReplica` at `dq1`, `IInstance`/`IStatus` at `dq2`), `ownWaiting`.
+
+#### B0 codec half + C1 (done, `lake build EpaxosStar` green, 6074 jobs)
+
+Own: `wire/Marshal/EpaxosFixed` (Waiting = AcceptReply's proofs renamed: identical Go),
+`EpaxosPrepareReply{M,U}` (extended: InitSeq then the InitDeps loop; `set_option maxRecDepth 4096`, the
+11-field struct overflows `simp only [typedPointstoDef]` otherwise), `EpaxosValidate{M,U}` (Accept's
+proofs, renamed by sed; `list20` → `list20v`), `EpaxosValidateOK{M,U}` (generated once by
+`<scratch>/gen_vok.py`, `gen_vok_u.py` from PreAcceptReply's slice loops), `wire/Results`. Copied: the
+rest of the wire layer (root `wire.Results`).
+
+**Finding for §12.3**: `Validate`'s codec is `Accept`'s (Seq in the 20-byte header), not
+`TryPreAccept`'s (Seq after the commands) as the C1 row says; `Waiting` is `AcceptReply`'s byte for byte.
+
+Lessons (each cost a round):
+* IPM goals: `simp only [List.append_assoc] at *` rewrites the spatial context too; after it the
+  wprog/rdOwn lists are right-nested, so every later list argument (`wp_wprog_Write`'s rest, `wvarintN`'s)
+  must be written right-nested (`X ++ (A ++ B)`), or framing fails ("cannot frame wprog").
+* `try simp only [List.append_assoc] at *` (a stage with nothing to reassociate fails otherwise).
+* A `wp_auto` that the previous `wp_auto` already ran past fails "no progress": `(try wp_auto)`.
+* `lean-check` reports "0 errors" when it stopped at the end of the *edited* declaration; trust only
+  `lake build`.
+
+#### Step 3 (E copies): as far as it goes before B3/B4
+
+Probed each E root with `etc/copy-part.py --list` (what its closure adds): only `Interface.Net` and
+`epaxos.Tarjan` reach neither the ghost bridge nor the top-level statement.
+* `Interface.Net`: **copied** unchanged (builds over `wmsg.Msg` with the substitutions; its `nR_cases`
+  use did not need changing).
+* `epaxos.Tarjan`: **the part's own**, one edit: it imports `Model.Bound` instead of `Model.State` (it
+  imported only `Model.State`, so the substituted `[EpBound]` was unknown).
+* **Blocked** (every other E group): the replica framework, the master, `NetRpc.{Bindings,Calls,Methods,
+  Specs}`, the epaxos helpers (`Ballot`, `Slot`, `Log`, `Alive`, `Rpc`, `Record`, `CommitWf`,
+  `Attributes`, `UpdateConflicts`, the executor) and the driver all reach
+  - `Interface.EpaxosGhost` (through `Interface.Registry`, whose `regXInv` carries the protocol layer's
+    start resources `epRepStart`; and `Interface.Replica` → `replica.Ghost`), which imports the old
+    model's `Model.Inv`, `epaxos.GhostExec` (old `Sys`): B3 after 12.4's `CSys`; and/or
+  - `examples.epaxosnet.EpCfg` → `AddrFacts` → `DeployDefs` → the top-level statement
+    (`Spec/.../TopLevelRobustness`): B4.
+  `etc/copy-part.py` would copy `Epaxos/`'s old `Model.{Inv,InvDefs,Sys,Proof.Basic,Proof.Laws,
+  Proof.NoneRec}` with them, which clash with the part's model. Suggestion: make `Interface.Registry`
+  generic in the protocol layer's start resources (a parameter instead of `epRepStart`) and split
+  `EpCfg` so that `nR`'s instance does not need `DeployDefs`; then the replica framework and the master
+  could come in as copies before B3/B4.
+
+**Lead decision on h130's question** (restructure `Interface.Registry` and `EpCfg` so the replica framework
+and master come in as copies before B3/B4): deferred. §12.6's order stands: `CSys` (12.4), then B3, then
+E's copies; the restructuring is revisited only if B3 slips.
+
+## 13. G0 done: the gryff-star fork and its Go evidence (2026-12-02)
+
+*Helper h133 of i76, branch `gryff-star-g0b/2026-12-02` (off `lean` 95d456c06f). Go only: no Lean, no
+translation (no `etc/goose.py` project for the copy yet). Upamanyu's decision (#76, 7352274417): option
+(a) of §9.4, e = 1 at N = 5.*
+
+### 13.1 The series (`examples/dsverify/gryff-star`, on `3722b9bc39`, the unchanged copy)
+
+| commit | what | justified by |
+|---|---|---|
+| copy (`3722b9bc39`) | `examples/dsverify/gryff` byte for byte, same module path (`gryff`) | — |
+| Γ3a (`6dcc354452`) | `configureQuorums`, `quorumF`/`fastE`, `fastPathQuorum` = n - e; default e = Gryff's own (no behaviour change) | infrastructure |
+| tests (`4a4143df85`) | the harness of `issues/gryff-epaxos-trypreaccept-crash` and the issue tests in the package, failing here: the TryPreAccept issues (crash, wrong-buffer, base-refusal, nil-instance, stale-attributes, scan-below-row), `TestGTryPreAcceptRecordsConflicts`, `TestGExplore`, `TestStarResidualSeed` (§3.3's thrifty N = 5 seed 10), `TestGThriftyFastPathOlderBase`, `TestStarFastPath` (N = 4, 5 non-thrifty: G18's slow path) | the upstream issues and nonissues of §3.2-3.3, §7.4 |
+| Γ1a (`f38d9d496f`) | Validate, ValidateOK, Waiting (`gryffproto/starproto.go`); PrepareReply's InitSeq/InitDeps/InitBase | `TestStarMessagesRoundTrip` |
+| Γ2 (`db897867ac`) | the fast rule compares every reply with the initial attributes, base included (on the old recovery) | `TestGThriftyFastPathOlderBase` passes |
+| Γ1, Γ4 (`4594c7eb28`) | Fig. 3's commit path and Fig. 5's recovery replace explicit prepare and TryPreAccept; D = (seq, deps, base) | every test above passes; `TestGExplore` N = 2-5 |
+| Γ3 (`7e180b8718`) | e = EPaxos*'s optimum lowered to Gryff's base condition: e = 0, 1, 1, 1 at N = 2, 3, 4, 5 (fast quorums 2, 2, 3, 4), thrifty or not | `TestStarQuorumSizes`, `TestStarFastPath` |
+| tests (`7b52644fd9`) | §9.3's runs (`TestStarFiveReplicasBaseE2`/`E1`), the review's obligations (`TestStarRecoveryRaisedBase`, `TestStarRecoveryBaseInR`), the explorer's (B) check, `GRYFF_E`, crash-stop mode | §9.3, review h132 |
+| driver (`2a74e479e8`) | `NReplicas` 5 (WellFormed takes 2..5); the copy in `etc/gates.sh`'s codec check | §7.4's gate at N = 3, 4, 5 |
+
+**What G0 chose.**
+- *The driver's range*: 2 to 5 replicas (`NReplicas = 5`), Gryff's whole range, as M0's `MinReplicas`
+  widened epaxos-star's; G1/G2 set the proof's bound.
+- *e per N* (`configureQuorums`): EPaxos*'s optimum `min(f, floor((n-f+1)/2))`, lowered while Gryff's
+  base condition `(n - f - e + 1) + (floor(n/2) + 1) > n` fails. That is §9.5's rule written once: the
+  optimum at N <= 4, e = 1 at N = 5. Thrifty no longer changes e; it only changes how many peers the
+  leader's PreAccept (n - e - 1) and its ballot-0 Accept (n - f - 1) go to.
+- *The review's (h132) obligations.* (1) A pre-acceptor records the base it raised: `handlePreAccept`
+  stores `storeBase(...)` in its copy (`inst.Base`) and its reply, and initDep's base separately
+  (`initBase`), so l. 57's `dep_q = initDep_q` compares a raised base with the leader's. (2) One variant
+  throughout: the non-thrifty l. 22 (`handlePreAcceptReply`: every vote equal to initDep, base included)
+  and the non-thrifty l. 57 (`recoverFromQuorum`: `Seq, Deps, Base` = `InitSeq, InitDeps, InitBase`);
+  thrifty sending is message loss to that protocol, as in epaxos-star. Each obligation has a mutant that
+  only its scenario catches: recording the leader's base fails `TestStarRecoveryRaisedBase`; an R that
+  ignores the base fails `TestStarRecoveryBaseInR` (the explorer misses both).
+- *h131's stall.* The copy's genericsmr never clears `Alive` either. Recovery does not depend on it:
+  Recover (Prepare) and a recovery's Accept go to every peer whatever the thrifty flag, Validate to Q
+  (which answered), Waiting and Commit to every peer marked alive. With upstream's thrifty Prepare put
+  back, the explorer's crash mode finds the stall (908 of 1000 runs stuck at N = 3, 968 at N = 5,
+  thrifty); with the fork's, none (§13.2). What is left (not in the gate: the deployment runs
+  non-thrifty): a *thrifty* leader whose PreAccept or ballot-0 Accept targets a crashed peer waits
+  until some replica's executor recovers the instance; a recovery led by the leader itself, or with
+  the leader in Q, decides a no-op (l. 56), and the resubmitted proposal goes to the same peers. So
+  thrifty + a permanently crashed peer in the leader's preferred order can keep its RMWs from
+  committing (a liveness problem, not a safety one). The fix is genericsmr's: clear `Alive[q]` when
+  q's connection ends (as swiftpaxos's replicaListener does, under the replica's lock). Not done:
+  it is outside §9.2's design and the deployment is non-thrifty.
+
+### 13.2 The gate
+
+- **Package tests**: `go test ./src/... -count=1` passes (the vet check included); `go vet
+  -composites=false ./...` is clean (the original fails vet's composites check, 81 unkeyed literals,
+  and printf: the dlog call was in the removed `handlePreAcceptOK`).
+- **Explorer** (`TestGExplore`, `GRYFF_NS=2,3,4,5 GRYFF_RUNS=2000 GRYFF_ALL=1`, thrifty
+  `GRYFF_THRIFTY=1` and not, crash-stop `GRYFF_CRASH=1` and not): checks after every run agreement,
+  dependencies, executions, (B) (`baseError`: every committed RMW's base is at least the
+  (floor(n/2)+1)-th largest store of its key when it was invoked: review h132's form of (B)) and, after
+  the final recoveries, that no live replica knows an uncommitted instance (`stuckError`). **0 failures
+  in every cell** (counts in 13.4). Sanity: at N = 5 with `GRYFF_E=2`, 32 base violations in 2000 runs
+  (first seed 179); with upstream's thrifty Prepare and crashes, 908/968 stuck runs (N = 3/5).
+- **`TestDeployment`** (`GRYFFNET_NREP=N GRYFFNET_RUNS=10 GRYFFNET_PAR=2`, the driver's non-thrifty
+  replicas): N = 3: 10 of 10 runs, 78 of 78 operations answered, porcupine Ok; N = 4: 10 of 10, 80 of
+  80; N = 5: 10 of 10, 116 of 116. At most 19 of the test binary's processes at once (each run kills
+  its machines when it returns).
+- **§9.3** (`star_base_test.go`): at e = 2 (by hand), run (i) fast-commits r with base t0, the recovery
+  from Q = {p2, p4, p5} decides it, and run (ii) decides the same, so r's CAS executes on t0 though w
+  (t1) completed first, and succeeds while the replicas holding w keep it; at e = 1, no fast commit with
+  3 of 5 in (i), and both runs decide a no-op.
+
+### 13.3 Concordance: the paper's lines and the Go (`examples/dsverify/gryff-star/src/gryff/epaxosrmwhandler.go`)
+
+| paper | Go | notes |
+|---|---|---|
+| Fig. 3 l. 8-10 submit | `handlePropose`, `startPhase1`, `bcastPreAccept` | D = (seq, deps, base): `updateAttributes` over the conflict tables, the base the leader's store of the key; only the replica's own proposals, at ballot 0 |
+| l. 11-18 PreAccept | `handlePreAccept`, `storeBase` | pre: the message's ballot initial, `bal` initial (< 16), status NONE, else no reply; records cmd, initCmd, initDep (`init*`), dep = D plus known conflicts, the base raised to the store (recorded: obligation 1) |
+| l. 19-25 PreAcceptOK | `handlePreAcceptReply`, `commitAsLeader`, `acceptAsLeader` | pre `lb.ballot` = `inst.ballot` = 0, phase preaccepted; fast: n - e - 1 replies, every one = initDep (base included); slow: n - f - 1 replies and a differing one or every PreAccept sent answered, the union (base by tag) in `lb` |
+| l. 26-33 Accept | `handleAccept` | pre `b >= bal`; registers the payload (l. 30); a lower ballot gets a FALSE reply (departure 8) |
+| l. 34-36 AcceptOK | `handleAcceptReply` | own vote counted: `acceptOKs + 1 >= n - f` |
+| l. 37-42 Commit | `handleCommit`, `committedHere` | a committed copy is final; no ballot (departure 3) |
+| Fig. 5 l. 43-45 recover | `startRecoveryForInstance`, `makeBallotLargerThan`, `bcastPrepare` | joins its ballot, answers itself; Recover to every peer (thrifty or not) |
+| l. 46-49 Recover | `handlePrepare`, `recoverOK` | pre `bal < b`, else no reply; RecoverOK = PrepareReply with VBallot (abal), dep (Seq, Deps, Base), initDep (Init*) |
+| l. 50-51 | `handlePrepareReply`, `recoveryLB` | Q = the first n - f distinct acceptors |
+| l. 52-56, 80 | `recoverFromQuorum`, `abal`, `acceptNop` | abal = vbal with every initial ballot (< 16) and -1 as 0 |
+| l. 57-60 | `recoverFromQuorum` | R by `isPreAccepted` and (Seq, Deps, Base) = (InitSeq, InitDeps, InitBase); Validate to Q, own ValidateOK at once |
+| l. 61-68 | `handleValidateOK`, `addInvalidating` | I kept with the highest reported status; Waiting to every peer marked alive and to itself |
+| l. 69-79 wait | `checkWaiting`, `endWait`, `handleWaiting` | event-driven, cases in the order 76, 70, 72, 74; `waitingK` the largest k received |
+| l. 81-87 Validate | `handleValidate`, `validateHere`, `invalidating` | I over deps only; cmd not overwritten on a copy committed here (departure 3); ValidateOK to the coordinator only |
+| Fig. 8 l. 88-90 | `executeCommands` → `instancesToRecover` | no Ω: each replica's executor recovers after `COMMIT_GRACE_PERIOD` |
+| l. 91-92 | `committedHere` | the initial leader resubmits a proposal committed as a no-op (the fork's G11) |
+| l. 93-94 TryRecover | — | not implemented |
+| Figs. 6-7 (thrifty, App. B) | — | not implemented: thrifty only limits whom the ballot-0 PreAccept and Accept go to (message loss to the non-thrifty protocol) |
+
+**Departures**, each a restriction of the paper's behaviours, an encoding, or Gryff's:
+1. **Gryff's base is part of D** (§9.2): D = (seq, deps, base); equality (l. 22, 57) compares all three,
+   union (l. 24) takes seq and deps by max and the base by its carstamp; Validate stores the base in
+   initDep and computes I over deps only (Gryff's writes and reads do not go through EPaxos). The
+   executor runs each RMW on `max(base, PrevValTag)` (unchanged). The fast quorum is lowered where the
+   base needs it (N = 5: e = 1, §9.3).
+2. D is Gryff's (seq, deps) with vector deps (q.i ∈ D iff i <= deps[q], the executor's reading); "id' ∉
+   D" (l. 86) scans each row from deps[q] + 1 below `crtInstance[q]` (Gryff's crtInstance is the next
+   free slot).
+3. Gryff's Commit carries no ballot: a Commit is taken whatever `bal` (Agreement makes it the decided
+   value), a committed copy is final, and so `bal` stays: a Validate of the ballot the replica joined
+   can then arrive after a higher ballot's Commit, and `validateHere` does not overwrite a committed
+   copy's command (it still records initCmd/initDep and answers; Paxos's ballots keep that ballot from
+   deciding otherwise).
+4. Ballots: `(k << 4) | id`; every ballot below 16 is EPaxos*'s ballot 0 (`isInitialBallot`), recovery
+   ballots are >= 16, owned by `b & 15`; vbal -1 is none (abal 0).
+5. Nop is the empty command list with no dependency (deps -1, base zero); it is registered nowhere (no
+   command to register); the executor executes nothing for it.
+6. The fast path takes Q = every vote received so far; the recovery quorum Q is the first n - f distinct
+   RecoverOKs (later ones serve l. 76 only); the wait's cases are tried in a fixed order.
+7. Replies are counted per message (PreAccept replies, AcceptReplies) and per acceptor (RecoverOK,
+   ValidateOK), as epaxos-star (its review's caveat 4: safe over TCP, no duplicates).
+8. No NACKs, but for Gryff's FALSE AcceptReply to a lower ballot, which the coordinator ignores; a
+   message whose precondition fails is otherwise dropped.
+9. Removed from the fork with TryPreAccept: the defer map, the short PreAcceptOK, and the broadcast
+   optimization (non-leaders committing by counting PreAcceptOK/AcceptOK broadcasts; the flag is kept
+   and ignored: the deployment never set it). CommitShort is kept as it was (sent only when not
+   executing, which the deployment never does).
+
+### 13.4 Explorer totals (2000 runs per N and cell)
+
+0 failures in every cell (agreement, dependencies, executions, (B), stuck). Committed instances (no-ops)
+and the recovery's Validate / ValidateOK / Waiting deliveries:
+
+| N | non-thrifty | thrifty | non-thrifty, crash-stop | thrifty, crash-stop |
+|---|---|---|---|---|
+| 2 | 16000 (3273), no Validate (e = 0) | the same (thrifty sends to n - e - 1 = 1 peer = every peer) | the same (f = 0: no crash) | the same |
+| 3 | 16000 (3581); 987 / 618 / 132 | 16000 (4872); 766 / 494 / 262 | 13151 (3194); 909 / 686 / 85 | 13139 (6400); 912 / 737 / 412 |
+| 4 | 16000 (4972); 986 / 670 / 126 | 16000 (5898); 706 / 485 / 171 | 13916 (4924); 1129 / 878 / 110 | 13903 (9140); 1008 / 841 / 370 |
+| 5 | 16000 (5445); 2250 / 1483 / 488 | 16000 (6127); 2092 / 1397 / 532 | 13589 (6036); 2708 / 2216 / 319 | 13515 (7904); 2530 / 2105 / 636 |
+
+(Crash-stop runs commit fewer instances: proposals at a crashed replica are not made.) The explorer
+reaches the wait (Waiting) at every N >= 3, but rarely; the paper's rarer lines rest on the scenarios,
+as in epaxos-star (its review's caveat 3): no mutation campaign of the wait's lines was run here
+beyond the two base mutants (13.1).
+
+### 13.5 What G1 needs from G0
+
+- The translation: a goose project `gryff-star` (`local` = `examples/dsverify/gryff-star`, root
+  `GryffStar`, otherwise `gryff`'s configuration); the new file `gryffproto/starproto.go` (codecs) and
+  the handler's new functions are plain Go (no closures; `sort.Slice` only in a test).
+- The model's shapes: `Instance` gains `initCmds`, `initSeq`, `initDeps`, `initBase`, `waitingK`;
+  `LeaderBookkeeping` is rewritten (ballot, status, the union `cmds/seq/deps/base`, the recovery's
+  `preparing/validating/waiting`, `prepareReplies`, `qSize`, `rmax`, `validateOKs`, `inv*`); the handler
+  gains `quorumF`, `fastE`, `waitingRecoveries`; `RecoveryInstance` and the TryPreAccept state are gone.
+- (B) is now a property the proof must state (the explorer checks it): with the base in D, Agreement is
+  EPaxos*'s with D opaque, and (B) is §9.2's induction over the values a ballot accepts.
+- Liveness under thrifty sending with a crashed peer (13.1, h131's `Alive`): a genericsmr change, if the
+  deployment ever runs thrifty.
+
+### 13.6 Independent review of G0 (helper h137, who did not write it; 2026-12-02)
+
+**Verdict: SOUND WITH CAVEATS.** No safety bug in the handlers; the gate missed many unsafe mutants,
+now caught by 15 scenario tests (`src/gryff/star_review_test.go`, test-only; the real code passes them).
+- Read Figs. 3 and 5 first and compared every handler line by line before §13: the concordance matches
+  §13.3 row for row. Departure 3 (a Validate after a higher ballot's Commit) is sound by the Paxos
+  argument; a Commit not setting `abal` is safe. Both obligations of §9.6 are met; §9.2's count needs the
+  initial leader outside R, which l. 56 guarantees; every stored initial attribute equals the original
+  PreAccept's. Quorums: e = 0, 1, 1, 1 and fast quorums 2, 2, 3, 4 at N = 2..5; only N = 3 is an
+  optimized configuration, N = 2, 4, 5 run the paper's baseline protocol.
+- **The deployed configurations never exercise most of Fig. 5:** with l. 56 and e ≤ 1, R plus the
+  initial leader is a full quorum, so (by argument) validation never changes a decision at N = 2..5; the
+  l. 65 disjuncts and l. 70 are unreachable and l. 74's threshold does not matter to safety; waits end at
+  l. 72 or l. 76. So the explorer cannot catch l. 60-75 mutants; the new scenarios set e = 2 at N = 5 by
+  hand. G1/G2 should know this.
+- **Mutation:** 44 mutants against the default tests and `TestGExplore` (N = 2-5, four cells, 1000 runs).
+  Escapes, now each caught by a new scenario: l. 74 (`>=`, abort on any Waiting, removed, the
+  coordinator's own Waiting not counted); l. 65 (Lemma 11 disjunct removed, `|R| ≤ |Q| - e + 1`, abort
+  whenever the coordinator is outside Q, committed disjunct removed); validation skipped; Validate not
+  registering the payload; l. 86's uncommitted case removed; l. 70, 72, 76 removed and l. 76's
+  initial-coordinator case removed; R ignoring seq or deps; the fast rule ignoring seq; pre-accepting
+  after joining a recovery ballot (at the deployed N = 5, e = 1). Equivalent by argument: four. Not
+  closed: l. 86 reading `dep`/`cmd` instead of `initDep`/`initCmd` (no counterexample found; the proof
+  must use the initial attributes, as the paper does).
+- **Explorer variations on the real code:** non-FIFO links 0 failures; 5% duplicated messages break
+  agreement, dependencies and the base (replies are counted per message, §13's departure 7: TCP excludes
+  duplicates, so G1 takes "one reply per sender" from the stream model, as M1 did); permanent crashes are
+  the gate's crash-stop mode (durable storage is off: the deployment never restarts a replica).
+- **Pre-existing defects (not G0's; G0 makes the first more frequent through l. 56's no-ops):**
+  (1) a request whose instance is decided as a no-op is never executed or answered: its proposals go
+  back on `ProposeChan`, which no loop reads, and ride only as later commands of the next batch, of which
+  the executor runs only the first command and answers only the first client (liveness only); (2)
+  `handleCommitShort` would be unsafe if used (it marks a copy committed but keeps its old command and
+  base); it is sent only when `Exec` is false, which the deployment never sets, so the proof's
+  configuration fixes `Exec` true. Both to be recorded (nonissues) before G1.
+
+## 14. G1: gryff's proof over the EPaxos* recovery: measurement, options, plan (helper h143, 2026-12-02)
+
+Read-only scoping of milestone G1 of `notes/epaxos-optimized-quorum-plan.md` (§7.2, §7.4: "G1's first
+task is to measure how much of `PureA` is recovery"), in the shape of §12. Sources: worktree
+branch `gryff-star-g0b/2026-12-02` (head `ede74964fe`, G0 done, on `lean`); `Gryff/Proof/gryff/` as on that
+branch (step 2 of `gryff-general-plan.md` landed: `GrN`, 2 ≤ n ≤ 3); `EpaxosStar/` on `lean` and on
+`epaxos-star-m2b-just/2026-12-02` (`d321f5981a`, M2 in progress). No Lean was built; every number below is
+`wc -l` or a reading of the files.
+
+**Naming.** The task asks for "G1 (model + invariant), G2 (code)". §7.2's G1 is gryff at N ≤ 3 end to end
+and its G2 is N = 4, 5. Below, **G1** = the pure half (model, totality, invariant) and **G2** = the code
+half and the top level, both at 2 ≤ N ≤ 3, which together are §7.2's G1; §7.2's G2 (N = 4, 5) is called
+**G3** here.
+
+### 14.0 Answer
+
+- **PureA (13,688 lines) is 25 % recovery proper** (3.4k: the decision, Prepare/PrepareReply/Recover
+  step cases, their interference and witness obligations). Another **23 % (3.1k) is the agreement core
+  whose invariant is shaped by the old recovery** (`Abstract`/`Concrete`/`Inv` and the normal-path step
+  cases); it keeps its structure but is re-proved under a new invariant. **52 % (7.1k) survives** with
+  new handler cases (frames, exec-once, interference, witness, execution chain).
+- **PureT (4,427) is 14 % recovery** (0.6k), 34 % EPaxos normal path (edited), 52 % register and
+  framework (copied or new cases only). PureT is the *totality* proof (no `dead` branch), not "EPaxos steps
+  and recovery" as §7.4 says.
+- **Option (a), porting `EpaxosStar/`'s model and M2 invariant, does not fit as is**: gryff's command fits
+  `C` (CAS on key 0: every pair conflicts, `LawfulEpCmd` is trivial), but the **base cannot go into `C`**
+  (pre-acceptors raise it and the leader merges it by max, so `initUnique`/`keepsPayload` would be false):
+  every value, message, record and event needs a `base` field and `hPreAccept` the local store. Seven
+  further departures (§2.1) and gryff's Kahn bag network (no FIFO) touch most of M2's per-handler lemmas,
+  and gryff's whole top-level chain (Kahn closure, prophecy codec, `PureL` linearizability, the `H*` Iris
+  refinement) is built on gryff's own w32 model, so a bridge or a rebase would be needed on top.
+  M2 is also unfinished (≈31.7k lines on its branch against §7.2's 12-18k).
+- **Recommended: (b)**, rebuild gryff's recovery in its own model and proof style, with M2's §11.2
+  auxiliary list and §11.4 case table as the design, and the new parts written n-generic (`qcard`
+  counting) so that G3 shrinks.
+- **Estimate**: G1 12-20k lines new or rewritten, 40-65 helper-days; G2 9-15k, 35-50 helper-days; together
+  21-35k lines and 75-115 helper-days, against §7.2's 10-15k and 25-40 for the same scope. G3 stays at
+  §7.2's 4-8k, 15-25 days if G1 writes its new parts n-generic. Calendar with three helpers: about
+  7-11 weeks after G1 starts.
+- **A useful fact for the proof (§3.3)**: at gryff's e ≤ 1, every decided non-Nop value is covered by a
+  set of at least n - f - e + 1 replicas, and two such sets intersect at N = 2..5. So agreement and
+  visibility of the l. 57 decision follow from gryff's existing two-coverer arguments (`decide_eq`,
+  `Wp2`, `Wit2`). EPaxos*'s Lemmas 9, 11 and 12 are needed only to show that the Nop branches (l. 65,
+  70, 74) never fire against a fast commit. Those branches are reachable at N = 3 (the explorer sends
+  Waiting there), so the wait machinery cannot be skipped.
+
+### 14.1 Measurement
+
+### 1.1 PureT (4,427 lines, 14 files): totality
+
+| class | files (lines) | total | fate |
+|---|---|---|---|
+| recovery | `EpRecovery` (512, less `startPhase1_ok` ≈ 28), `EpSteps.stepPrepare_ok` (≈ 40), `Ghost`'s `stepPrepare/PrepareReply/Recover` (≈ 70), `Total.recover_cases` (≈ 10), `Inv`'s `RIok`/`LBok` (≈ 15) | **≈ 620 (14 %)** | rewritten: `handlePrepare`/`recoverOK`, `recoverFromQuorum`, `acceptNop`, `handleValidate`/`validateHere`/`invalidating`, `handleValidateOK`/`addInvalidating`, `handleWaiting`, `checkWaiting`/`endWait` (new `dead` branches: `InstanceSpace[v.Replica][v.Instance]` with no range check, `handleValidate` l. 1882; `endWait`'s reads of `I`'s instances; `checkWaiting`'s `.lb`) |
+| EPaxos normal path | `EpBase` 414, `EpSteps` ≈ 420, `EpReplies` 249, `Propose` 278, `EpExec` 130, `startPhase1_ok` 28 | ≈ 1,520 (34 %) | edited: `init*` fields, the fast rule, `commitAsLeader`/`acceptAsLeader`/`committedHere`; `handlePreAcceptOK` gone |
+| register (participant, coordinator) | `Coord` 264, `StepCoord` 489, `StepPart` 156 | 909 (21 %) | copies |
+| framework | `Basic` 273, `Frame` 214, `Inv` ≈ 154, `Total` ≈ 316, `Ghost` ≈ 423 | ≈ 1,380 (31 %) | kept, plus the new message kinds' cases (`MInv` for Validate, ValidateOK, Waiting) |
+
+### 1.2 PureA (13,688 lines, 45 files): agreement (A1), interference (AI), witness (AW), execution chain (AE)
+
+| class | files (lines) | total | fate |
+|---|---|---|---|
+| **recovery proper** | `Decide` 773, `PrepareReply` 168, `StepPrepare` 734, `StepPrepareReply` 723, `StepRecover` 542 (A1); `IntfSteps4` 155, half of `IntfSteps3` ≈ 150 (AI); `WitSteps`' PrepareReply part ≈ 150 (AW) | **≈ 3,395 (25 %)** | rewritten. Old recovery at n ≤ 3: TryPreAccept `dead`, restart of phase 1 (G9/G32), candidate updates `upd1`/`upd2` (G16, G24) |
+| **agreement core shaped by the old recovery** | `Abstract` 346 (ghost `Gh`: `acc`/`prop`/`rst`/`cre`/`eq`/`fast`), `Concrete` 275 (`CInv`, `CopyOk`, `RIOk`, `eqTrack`), `Inv` 137; `StepPreAccept` 520 + `Cases` 138 (has the restart-at-b > 0 case, now gone), `StepPreAcceptReply` 549 + `Cases` 145 (fast rule), `StepAccept` 230, `StepAcceptReply` 220, `StepCommit` 205, `StepRmw` 384 | 3,149 (23 %) | re-proved under the new invariant; structure reused (Paxos part of `Abstract`, `chosen_unique`, the step-case shapes) |
+| frames and infrastructure | `StepBase` 315, `StepFrame` 552, `StepHelp` 239, `StepSim` 314, `StepPreAcceptFrame` 650, `StepExec*` 129, `Exec` 754 (exec once) | 2,953 (22 %) | kept; new handlers' cases (`peel`) |
+| interference (D1 = Visibility) | `IntfDefs` 187, `IntfFrame` 263, `IntfFun` 312, `IntfInv` 156, `IntfQuiet` 152, `IntfRun` 27, `IntfStep` 188, `IntfConf` 89, `IntfSteps` 191, `IntfSteps2` 259, half of `IntfSteps3` ≈ 141 | 1,965 (14 %) | kept; `validateHere`'s registration (`updateConflicts`) is a new recording step; `CandI` becomes the bookkeeping's (c, D) |
+| witness ((B)) | `WitDefs` 308, `WitRun` 203, `WitShapes` 82, `WitStep` 143, `WitSteps` ≈ 299 | 1,035 (8 %) | kept; §9.2's induction (§3.4) |
+| execution chain | `AEChain` 642, `AEList` 166, `AEStep` 383 | 1,191 (9 %) | kept (generic over `AgreeH`/`InterfH`); `AEStep` gains the new handlers' cases |
+
+**Recovery proper: 3.4k (25 %). Rewritten (recovery + core): 6.5k (48 %). Kept with new cases: 7.1k (52 %).**
+
+For comparison, `Epaxos/`'s old model (31.1k lines, TryPreAccept recovery at N = 5, 7) has ≈ 9.5k of
+recovery files (`HRecover` 1541, `HPrepare` 1397, `RecPhase1` 1295, `RecCommitNew` 1154, `RecAccept`
+1037, `HDecide` 952, `HPrepReply` 802, `RecCommit` 690, `Decide` 615): about 30 %, the same share.
+
+### 1.3 The rest of `Gryff/Proof/gryff/` (126.7k lines, 437 files)
+
+| touched by G0's diff | directories (lines) | why |
+|---|---|---|
+| model | `Model` (2,458): `Types`, `Msg`, `Codec`, `StepEpaxos` 314, `StepRecovery` 167, `Step` | new fields, three message kinds, the handlers |
+| pure | `PureT` 4,427, `PureA` 13,688, `PureP` 1,523 (deps range over the new messages; `PropQ`'s re-proposals through `acceptNop`/`committedHere`) | above |
+| EPaxos handler Iris proofs | `H2` 2,002, `H2a` 2,197, `H2b` 1,876, `H2c` 2,880, `H2c2` 2,469, `H3` 2,699 (14.1k) | 17 changed Go functions (817 lines), 27 new (505), 12 gone (390) |
+| wire and run loop | `Wire` 9,430 (partly), `B` 5,486 (`Tables`, `Loop`, `Handler`: three new RPCs), `N` 8,945 (message-kind table), `Replica2` 2,802 (`State`: `Instance`'s five new fields, the rewritten `LeaderBookkeeping`) | `gryffproto/starproto.go` (Validate, ValidateOK, Waiting; PrepareReply's `InitSeq/InitDeps/InitBase`) |
+| unchanged (copies) | `Kahn`, `Pure` (but `Agree`'s `CommittedIn` clause), `PureL`, `PureLa`, `PureLb`, `PureLc`, `Proto`, `Proto2`, `Proto2P`, `H1` (register), `X` (executor), `Server`, `Rpc`, `Client`, `Cfg`, `Start*`, `examples` (≈ 75k) | the register, the executor, linearizability: only through `Pure/Agree`'s and `PureA/WitRun`'s statements |
+
+The pure layer's interface to the rest is small: `agree_run`/`agree` (one committed `IVal` per instance),
+`interf` (D1), `exec_agree`/`exec_same`/`exec_nodup`, `witness_cut` (AW → `PureL/Witness`), and
+`Pure/Totality`'s `total_msg`/`total_free`. Their statements survive; only `CommittedIn`'s message clause
+(`PrepareReplyM` reporting a committed copy) and the new message kinds in `Msg` change.
+
+### 14.2 Options
+
+### 2.1 (a) Port `EpaxosStar/`'s model and M2 invariant into a `GryffStar/` model
+
+What fits:
+- `C` = gryff's `Cmd` (always a CAS on key 0): `sameKey` true, `isGet` false, `conflict` true;
+  `LawfulEpCmd` holds trivially and Visibility gets simpler (every pair conflicts).
+- The handlers have the same names and the same control flow (`recoverFromQuorum`, `validateHere`,
+  `endWait`, ... compared line by line): G0 ported epaxos-star's Fig. 5 code.
+
+What does not:
+1. **D = (seq, deps, base).** The base is not payload: a pre-acceptor raises it to its store
+   (`storeBase`), the leader's slow path takes the max, l. 22/57 compare it, `initBase` records it. Put
+   into `C`, `initUnique` and `keepsPayload` (Inv. 6) and A-payload become false. Needed instead: a
+   `base` field in `Val`, `PreAccept`, `PreAcceptReply`, `Accept`/`Commit`, `PrepareReply`, `Validate`,
+   `InstRec`, `LbRec`, `Ev`; `hPreAccept` takes the replica's store (a step parameter, like `alive`);
+   a merge by carstamp. Agreement and Visibility are D-opaque, so the *arguments* carry over, but every
+   per-handler lemma's text changes.
+2. **Commit carries no ballot** (13.3 departure 3): a Commit is taken at any `bal` and leaves
+   `bal`/`vbal`; a Validate can then meet a committed copy at its ballot. This changes `hCommit` and the
+   conjuncts that read it (`stableDecided`, `abalDecided`, A-rok, A-net, `stateRecorded`).
+3. **Nop is the empty list**, registered nowhere (epaxos-star: `[noopCmd]`, registered).
+4. **Ballots** `(k << 4) | id`, every ballot below 16 initial, owner `b & 15` (epaxos-star: owner
+   `b mod n`, initial `x.q`, recovery `≥ n`).
+5. **`crtInstance` is the next free slot** (epaxos-star: the last used): A-crt/A-named shift by one.
+6. **deps is a fixed `[5]int32`** (rows ≥ n are -1) where epaxos-star's are of length n.
+7. **Gryff's network is a Kahn bag** (`Kahn/Defs.lean`: a message is delivered while its sent count
+   exceeds its received count, in any order, with no sender field), where `EpaxosStar`'s `Sys` has FIFO
+   streams per pair. M2's FIFO-based files (`LbNet` 1,183, `LbCnt` 814, `LbPA` 1,157, `Prep` 1,024,
+   `Valid` 1,411) count one reply per stream and order a Validate before an Accept at its ballot. Under a
+   bag these become multiplicity and causality arguments, as gryff's own `prepMult` already is.
+8. w32 against `Int`, `AMap` conflict tables against `regs`, `Except Fail` totality against total
+   functions.
+
+Then gryff's top level still needs the facts over its own Kahn/w32 model: either a simulation from
+gryff's runs to the ported `Sys` (the size of M3's §12.4 + B3, 3-6k), or a rebase of gryff's
+`H2*`/`H3`/`Replica2` onto the ported model, which is M3 for gryff. And M2 is not finished: its branch
+has ≈ 31.7k lines; the agreement/visibility cycle (h139's `FastGuard`), A-lb past l. 57 and the final
+induction are still open. A port now would follow a moving target.
+
+Cost: rework of most of M2's ≈ 32-40k lines (every per-handler obligation lemma, given 1-8) plus the
+bridge, 25-40k lines in all. Gain: n-general for free, so G3's protocol half disappears.
+
+### 2.2 (b) Rebuild gryff's recovery in `PureT`/`PureA`, M2 as the design
+
+- Keep gryff's model style (w32 code mirror, `Except Fail`, Kahn bag, ghost `Gh` per instance) and
+  everything that reads it. 52 % of PureA, 86 % of PureT and about 75k lines of the rest are copies
+  or get new cases only.
+- The new invariant is M2's, restated in gryff's vocabulary: §11.2's auxiliary list (A-init, A-rok 1-5,
+  A-one, A-ack, A-fastQ, A-lb per phase, A-waitK, A-named/A-crt) and §11.4's table (fastSeen,
+  validateFinds, waitingExcludesFast, chosenSafe, fastSafe, decidedOrigin), with gryff's
+  simplifications:
+  - one command kind, all conflicting;
+  - no phase-1 restart (the `rst` ghost and G9/G32 disappear);
+  - the l. 57 decision is covered by two-coverer arguments at e ≤ 1 (§3.3).
+- Reuse at the Lean level: only representation-free lemmas (`Quorum.lean`'s `inter_count` and filter
+  lemmas, next to gryff's own `qcard_inter`), and M2's proof-pattern lessons (§11.5).
+- The new parts are written n-generic (`qcard`, not "two distinct replicas"). G1 then rewrites 48 % of
+  PureA in counting form, and G3 is left with the surviving pair-based parts (AI's `Wp2`, AW's `Wit2`,
+  the A1 frames) and the Go-side `Fin n` work.
+
+Cost: §4's 21-35k lines for G1 + G2. **Recommended**: it reuses more of what gryff's top level stands on,
+it does not wait for M2, and every departure in 2.1 is already in gryff's model or is a local change there.
+
+### 2.3 What changes for the base (§9.2's (B) induction) under (b)
+
+The witness invariant AW (`WInv`: a replica `w` *witnesses* base `b` of instance `(q, i)` when `w`'s store
+at the instance's creation is at most `b`'s tag; STRONG copies have two distinct witnesses, `Wit2`, which
+at n ≤ 3 is a majority) gains, by §9.2's cases:
+- ballot 0, fast path: every reply equals the initial attributes, base included, so the leader and the
+  n - e - 1 ≥ 1 repliers witness it (at N = 3, 2 witnesses; at N = 2, e = 0, both replicas);
+- slow path: the max over n - f replies, unchanged from today's `Wit2`;
+- l. 57 (R): a reply in R has its raised base equal to `initBase`, so its sender's store was at most
+  `initBase` at pre-accept time, hence at creation (stores only grow). The leader's store at creation is
+  `initBase`, and the leader is not in Q by l. 56. So `R ∪ {L}` (≥ n - f - e + 1) witnesses it: at
+  N = 3 that is `Wit2`; G3's counting form is §9.2's condition `(n - f - e + 1) + (⌊n/2⌋ + 1) > n`;
+- Validate: the bookkeeping's `(c, D)` is R's, and it carries its witnesses to the validated copies'
+  `initBase` (a new `CopyW` clause);
+- copied reported values (l. 54-55, 72-73, 76-79): by induction (an ACCEPTED reply is STRONG, so `Wit2`);
+- Nop: no command, nothing to witness.
+
+The consumer (`PureL/Witness`'s `witness_committed` against the majority frontier) is unchanged at N ≤ 3.
+The two §9.6 obligations are model facts here: a pre-acceptor records its raised base as its own
+(`inst.Base`) and the leader's separately (`initBase`), and the fast rule and recovery use the same
+non-thrifty variant.
+
+### 14.3 Notes for the proof
+
+### 3.1 Configurations (G0's `configureQuorums`)
+- N = 2: f = 0, e = 0, Q = both replicas, so the leader is always in Q. Only l. 53-56 are reachable;
+  there is no Validate.
+- N = 3: f = 1, e = 1, Q = the two non-leaders, |R| ≥ 1. Validate, ValidateOK and Waiting are all
+  reachable (§13.4: 987 / 618 / 132 deliveries in 2000 runs).
+
+### 3.2 The agreement/visibility cycle comes back (h139)
+- The Nop branches need "x was not fast-committed":
+  - l. 65's committed `y ∈ I` and l. 70 by Visibility of the fast-committed `x` with `y` (the
+    validated `D` excludes `y`; the report excludes `x ∈ deps(y)`);
+  - l. 65's Lemma 11 disjunct, at N = 3, by `coord(y) = L`: both instances are L's own, so the later one
+    has the earlier in its initial deps;
+  - l. 74 by Lemma 12.
+- Old gryff proves AI's `IInv` separately, with A1's `CInv` as a helper; A1 never needed interference.
+  Now A1 needs AI for fast-committed values. Break the cycle as `FastGuard` does: visibility of a
+  fast-committed value comes from its creation and pre-accept facts alone (two coverers: the leader
+  and the equal replier), without agreement.
+
+### 3.3 e ≤ 1 makes the decision cheap
+- Coverer sets: fast path n - e, slow path n - f, l. 57 `R ∪ {L}` ≥ n - f - e + 1. Any two meet at
+  N = 2..5: `2(n - f - e + 1) > n` for (n, f, e) = (2, 0, 0), (3, 1, 1), (4, 1, 1), (5, 2, 1).
+- So agreement of the l. 57 decision is the old `decide_eq`: two non-leaders in R carry the one
+  initial value (`initUnique`).
+- Visibility of the l. 57 decision is the old `Wp2`: the leader covers by creation; a member of R
+  covers by an unchanged pre-accept.
+- This agrees with 13.6's review ("validation never changes a decision"). The proof still has to show
+  the Nop branches safe (3.2).
+
+### 3.4 Gryff's bag network
+- No FIFO, so the per-stream arguments of M2 (`LbPA`'s one reply per stream, A-net) become
+  multiplicities (sent count ≤ 1 per (sender, kind, x, b), as `prepMult`) and causality.
+- An Accept or Commit at β leaves the coordinator only after every ValidateOK of Q, so every member
+  of Q handled its Validate first. Members outside Q get no Validate.
+- Departure 3 (a Validate after a higher ballot's Commit) must be allowed by the invariant:
+  `validateHere` rewrites `init*` on a committed copy but not its `cmds`.
+
+### 14.4 Staged plan
+
+### G1: the pure half (model, totality, invariant), 2 ≤ N ≤ 3, part `GryffStar/`
+
+| step | what | files | lines | helper-days | lands |
+|---|---|---|---|---|---|
+| G1.0 | infrastructure: goose project `gryff-star` (`local` `examples/dsverify/gryff-star`, root `GryffStar`, `gryff`'s configuration); `etc/gen-init.py` part entry; `etc/copy-part.py` part `GryffStar` (sources `Gryff/`, then the main tree); `lakefile.toml` `lean_lib GryffStar`; `etc/exit-check.py` per-program resolution as for `EpaxosStar`; copies of `Kahn`, `Pure`, `PureL*`, `Proto*`, `Lib`, `Lab` | generated + configs | 0 hand | 2-3 | translation + copies; `lake build GryffStar` green |
+| G1.1 | the model: `Types` (`Copy` + `initCmds/initSeq/initDeps/initBase/waitingK`; `LB` rewritten: ballot, status, union `cmds/seq/deps/base`, `preparing/validating/waiting`, `prepareReplies`, `qSize`, `rmax`, `validateOKs`, `inv*`; `RState` + `quorumF/fastE/waitingRecoveries`), `Msg` (Validate, ValidateOK, Waiting; PrepareReply's `init*`), `Codec` (three kind words; the trace prophecy's encoding), `StepEpaxos` (PreAccept's `init*` and `storeBase`, l. 22's fast rule, `commitAsLeader`/`acceptAsLeader`/`committedHere`), `StepRecovery` rewritten (`handlePrepare`/`recoverOK`, `handlePrepareReply`/`recoveryLB`/`recoverFromQuorum`/`acceptNop`, `handleValidate`/`validateHere`/`invalidating`, `handleValidateOK`/`addInvalidating`/`inQuorum`, `handleWaiting`, `checkWaiting` (fuel = entries + 1), `endWait`), `Step` dispatch; `Replay.lean` (by `decide`: a fast commit then a recovery through Validate at N = 3; a Waiting; l. 56's Nop) | `GryffStar/Proof/gryff/Model/*` | 1.2-2k | 5-8 | model + replays (non-vacuity) |
+| G1.2 | totality | `PureT/{EpRecovery, EpSteps, EpReplies, Inv, Ghost, Total, Propose}`, `Pure/Totality` | 1.5-2.5k | 6-9 | `total_msg`/`total_free` over the new model |
+| G1.3 | **agreement (A1)**: the ghost (`Gh`: drop `rst`; add validated, `recAccept`, `waitingSent`), `CInv` (M2's aux list in gryff's vocabulary, n-generic), the decision (`Decide` for l. 52-60, 61-68, 69-79), step cases for every handler, the final induction with the cycle broken (3.2) | `PureA/{Abstract, Concrete, Inv, Decide, PrepareReply, StepPrepare, StepPrepareReply, StepRecover}` rewritten; new `StepValidate`, `StepValidateOK`, `StepWaiting`, `CheckWaiting`; `StepPreAccept*`, `StepPreAcceptReply*`, `StepAccept*`, `StepCommit`, `StepRmw` re-proved; frames extended | 7-11k | 22-33 | `agree_run` over the new model |
+| G1.4 | interference (AI): `validateHere`'s registration, the l. 57 and l. 72/73 decisions (`Wp2`), visibility for fast-committed values without agreement (3.2) | `PureA/Intf{Steps2,Steps3,Steps4,Inv}` + new cases | 1.5-2.5k | 5-8 | `interf` |
+| G1.5 | witness (AW): §2.3 | `PureA/Wit{Defs,Steps,Shapes}` | 0.6-1.2k | 3-5 | `witness_cut` |
+| G1.6 | the rest of the pure layer: `AEStep`, `Exec`, `PureP` (deps range of the new messages, `PropQ` through `acceptNop`), `Pure/Agree`'s `CommittedIn`, `PureL*`/`PureLc` where they peel handlers | as listed | 0.5-1.5k | 3-5 | `Pure/Agree`, `Lin` statements over the new model |
+| **G1** | | | **12-20k** | **40-65** | |
+
+Order: G1.0 → G1.1 → {G1.2, G1.3, G1.5} in parallel → G1.4 (with G1.3's cycle) → G1.6. Three helpers;
+G1.3 splits, as M2 did, by conjunct group after its invariant is stated: (i) Paxos, (ii) fast path and
+Validate, (iii) wait and Nop branches.
+
+### G2: the code half and the top level, 2 ≤ N ≤ 3
+
+| step | what | files | lines | helper-days |
+|---|---|---|---|---|
+| G2.0 | trace prophecy patch `etc/proph-patches/gryff-star/01-trace-prophecy.patch` (port of `gryff`'s 464 lines; the new events' resolutions), `etc/prophcheck` | patch | — | 1-2 |
+| G2.1 | wire: Validate, ValidateOK (three slices), Waiting codecs; PrepareReply's `InitSeq/InitDeps/InitBase` (M3's C1 was 1.6k) | `Wire/{Enc,Specs}`, `N/{Marshal,WireDefs}` | 1.5-2.5k | 4-6 |
+| G2.2 | heap ↔ model: `Instance`'s five fields, the new `LeaderBookkeeping`, `waitingRecoveries` | `Replica2/State`, `H2/{InstOpen,EpState}` | 0.8-1.5k | 3-5 |
+| G2.3 | normal-path handlers | `H2` (PreAccept), `H2a` (attributes), `H2b` (phase 1, bcast), `H2c` (Accept, AcceptReply, Commit, `committedHere`), `H2c2` (PreAcceptReply; PreAcceptOK gone) | 2.5-4k changed | 8-12 |
+| G2.4 | recovery handlers, `H3` rewritten: `handlePrepare`, `recoverOK`, `handlePrepareReply`, `recoveryLB`, `recoverFromQuorum`, `acceptNop`, `handleValidate`, `validateHere`, `invalidating` (scan loop), `handleValidateOK`, `addInvalidating`, `inQuorum`, `handleWaiting`, `checkWaiting` (a loop restarted by `endWait`), `endWait` (M3's B1 + C2: 5-7k) | `H3/*` + new | 4-6k | 13-18 |
+| G2.5 | run loop and registry: three new RPC codes and channels (`Loop`), `NewEPaxosRMWHandler`, `configureQuorums` | `B/{Tables,Loop,Handler,NewReplica}`, `N` | 0.8-1.5k | 3-5 |
+| G2.6 | top level: `TopLevelRobustness` (statement text unchanged but its header), `ProgsLinked`, `BootLinked`, `Link` (`etc/gen-link.py --gryff-star`), `etc/tcb-collections/gryff-star.txt`; then the swap (§7.1: delete `Gryff/` and `examples/dsverify/gryff`, project `gryff` → the star tree) | `examples/gryffnet/*` | 0.5-1k | 3-4 |
+| **G2** | | | **9-15k** | **35-50** |
+
+G2.1, G2.2 and G2.5 can start after G1.1, because the handlers refine the model's functions, not the
+invariant (§12.5). G2.3 and G2.4 can start after G1.1 too, using `Pure/Totality`'s statements. Unlike
+M3, gryff needs no code-level system (§12.4): its model already has the executor and the register.
+
+### G3 (§7.2's G2): N = 4, 5
+§7.2's 4-8k, 15-25 days, of which:
+- `GrN` widened to 5;
+- the surviving pair-based PureA parts in counting form (AI's `Wp2`, AW's `Wit2` → §9.2's
+  condition, the A1 frames);
+- the Go proofs' `Fin n` elements beyond 3 (ports, peers, `R.N`);
+- `WellFormed` 2..5.
+
+The model and G1's new parts need no change.
+
+### 14.5 Risks
+
+1. **Estimates.** M2 is at ≈ 31.7k lines and unfinished against 12-18k planned; M3 was re-estimated at
+   18-26k against 6-10k. Treat the upper ends as likely, and budget one round of "an invariant is false
+   of the code: a fork fix, then a re-proof" in G1.3.
+2. **The cycle** (3.2). It is designed in M2 (`FastGuard`, h139) but has not been proved there end to
+   end yet.
+3. **The bag network** (3.4). Every M2 argument that leaned on FIFO is redone by multiplicity and
+   causality. The old gryff A1 shows the technique works, but only at n ≤ 3 with pairs.
+4. **Departure 3** (Commit without a ballot): the invariant must allow a Validate on a committed copy
+   and `init*` rewritten there. 13.6 argued it sound; not yet stated as a conjunct.
+5. **The driver's range.**
+   - G0 set the copy's `NReplicas` to 5, so the copy's `WellFormed` takes 2..5.
+   - A G2 top level at N ≤ 3 needs either `NReplicas = 3` in the copy (a one-line Go change with its
+     test) or G3 first.
+   - **Decision needed** (lead / Upamanyu) before G2.6.
+6. **13.6's pre-existing defects**, to be recorded as nonissues before G1 (13.6 says so):
+   - (1) a no-op'd request is never answered. It is liveness only, and l. 56 makes it more frequent.
+     Check that `gryff_robust`'s "not stuck" is unaffected (a client blocked on a reply is not
+     stuck in Perennial's sense; not verified here).
+   - (2) `handleCommitShort` is unsafe if used. The model keeps CommitShort `never` (Exec = true).
+7. **Struct ripple.** `Instance` gains five fields and `LeaderBookkeeping` is rewritten. Every Iris
+   proof that opens them changes: `H2*`, `H3`, `X`'s executor reads, `Replica2`. `InstOpen` limits the
+   ripple but does not remove it.
+8. **The wait loop.** `checkWaiting`/`endWait` mutate the list they scan, and `invalidating` scans
+   every row past D (§7.6 risk 3). These need costly Iris loop invariants in G2.4.
+9. **Build cost.** `PureA` imports are deep (`PureT/Basic` imports `Pure/Agree`, which imports all of
+   `PureA`). A rewrite of `Concrete` rebuilds most of the pure layer. Keep the new invariant's
+   definitions in a defs module that changes rarely.
+
+### 14.6 Decisions to ask for
+
+1. Option (b) (recommended) over (a).
+2. The copy's `NReplicas` = 3 for G2's top level, or G2 waits for G3 (5 above).
+3. Whether G1's new parts are written n-generic (recommended: about +10-15 % on G1.3/G1.4, and it
+   removes most of G3's PureA work).
+
+### 14.7 Lead decisions (2026-12-02)
+
+- Option (b), gryff's own model and proof, with M2's auxiliary list (§11.2) and case table (§11.4) as
+  the design; the new parts are written N-generic (`qcard` counting), so G3 (N = 4, 5) shrinks.
+- The copy's `NReplicas` (5) is left as is until G2's statement is drafted; the statement's range is
+  chosen then (a one-line Go change to 3 if G3 is not done).
+- The estimate (G1 + G2: 21-35k lines, 75-115 helper-days, about 2-3x §7.2's) is reported on #76.

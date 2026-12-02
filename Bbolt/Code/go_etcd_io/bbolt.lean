@@ -2834,7 +2834,7 @@ noncomputable def Bucket.spill.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Bucket.ty) go!"free"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Bucket.ty)))) (Var "child"))) (Val #()))))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make2 [(go.GoType.SliceType go.byte)]))) (Val #())) (Val #(W64 16)))
+  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make2 [(go.GoType.SliceType go.byte)]))) (Val #())) (App (Val (GoInstruction (Convert go.uintptr go.int))) (Val #(W64 16))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (Convert «unsafe».Pointer (go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.internal.common.InBucket.ty)))) (App (Val (GoInstruction (Convert (go.GoType.PointerType go.byte) «unsafe».Pointer))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.byte)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "value")) (Val #(W64 0))))))
   (Let "bucket" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.internal.common.InBucket.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.internal.common.InBucket.ty)))) (Val #())))
@@ -7204,7 +7204,7 @@ noncomputable def DB.needsInit.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "image" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.byte)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make2 [(go.GoType.SliceType go.byte)]))) (Val #())) (App (Val (GoInstruction (GoOp GoSub go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (Var "size")) (App (Val (GoInstruction (GoLoad go.int64))) (Var "offset")))))
+  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make2 [(go.GoType.SliceType go.byte)]))) (Val #())) (App (Val (GoInstruction (Convert go.int64 go.int))) (App (Val (GoInstruction (GoOp GoSub go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (Var "size")) (App (Val (GoInstruction (GoLoad go.int64))) (Var "offset"))))))
   (Let "tail" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.byte)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -7353,7 +7353,7 @@ noncomputable def DB.metasZero.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "n" (App (Val (GoInstruction (GoAlloc go.int64))) (App (Val (GoInstruction (GoZeroVal go.int64))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make2 [(go.GoType.SliceType go.byte)]))) (Val #())) (App (Val (GoInstruction (GoLoad go.int64))) (Var "n")))
+  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make2 [(go.GoType.SliceType go.byte)]))) (Val #())) (App (Val (GoInstruction (Convert go.int64 go.int))) (App (Val (GoInstruction (GoLoad go.int64))) (Var "n"))))
   (Let "buf" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.byte)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -10431,10 +10431,10 @@ noncomputable def node.splitTwo.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (App (Val (GoInstruction (FuncResolve go.append [nodes.ty]))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$s" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.bbolt.internal.common.Inodes.ty))) (App (Val (GoInstruction (StructFieldRef node.ty go!"inodes"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType node.ty)))) (Var "n"))))
-  (App (Val (GoInstruction (Slice _root_.Perennial.go_etcd_io.bbolt.internal.common.Inodes.ty))) (Pair (Pair (Var "$s") (App (Val (GoInstruction (GoLoad go.uintptr))) (Var "splitIndex"))) (App (App (Val (GoInstruction (FuncResolve go.len [_root_.Perennial.go_etcd_io.bbolt.internal.common.Inodes.ty]))) (Val #())) (Var "$s")))))
+  (App (Val (GoInstruction (Slice _root_.Perennial.go_etcd_io.bbolt.internal.common.Inodes.ty))) (Pair (Pair (Var "$s") (App (Val (GoInstruction (Convert go.uintptr go.int))) (App (Val (GoInstruction (GoLoad go.uintptr))) (Var "splitIndex")))) (App (App (Val (GoInstruction (FuncResolve go.len [_root_.Perennial.go_etcd_io.bbolt.internal.common.Inodes.ty]))) (Val #())) (Var "$s")))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$s" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.bbolt.internal.common.Inodes.ty))) (App (Val (GoInstruction (StructFieldRef node.ty go!"inodes"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType node.ty)))) (Var "n"))))
-  (App (Val (GoInstruction (Slice _root_.Perennial.go_etcd_io.bbolt.internal.common.Inodes.ty))) (Pair (Pair (Var "$s") (Val #(W64 0))) (App (Val (GoInstruction (GoLoad go.uintptr))) (Var "splitIndex")))))
+  (App (Val (GoInstruction (Slice _root_.Perennial.go_etcd_io.bbolt.internal.common.Inodes.ty))) (Pair (Pair (Var "$s") (Val #(W64 0))) (App (Val (GoInstruction (Convert go.uintptr go.int))) (App (Val (GoInstruction (GoLoad go.uintptr))) (Var "splitIndex"))))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType node.ty)))) (Var "n"))

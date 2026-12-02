@@ -30,7 +30,7 @@ open Perennial.gryff.replica (XS rowOwn nSlots)
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.model.GrN] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem : go.Semantics]
 variable [gA : examples.gryffnet.Assumptions] [fa : src.fastrpc.Assumptions] [wire.BufioSpecs GF]
 variable [binA : wire.BinaryVarintHyps GF]
@@ -203,7 +203,7 @@ local macro "h3_pr_same" : tactic => `(tactic| (
 
 variable [pD : GryffPartiDeps (GF := GF)] in
 set_option maxHeartbeats 4000000 in
-theorem handlePrepareReply_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r h p : Loc)
+theorem handlePrepareReply_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h p : Loc)
     (m : model.PrepareReplyM) (t : List Ev) (s s' : RState) (outs : List Out)
     (hstep : model.stepR k s (.msg (.prepareReply m)) = .ok (s', outs)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ isReplica γ ρ k r ∗
@@ -233,9 +233,9 @@ theorem handlePrepareReply_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3
   rw [hc]
   icases Hcase with ⟨%Hnn, Hc⟩
   icases (copyRep_open ..).1 $$ Hc with ⟨%iv, Hiv, #Hcmds, Hlb, %Hivf⟩
-  simp only [model.nR_three_int, model.inBox, decide_eq_true_eq] at hbox
+  simp only [model.inBox, decide_eq_true_eq] at hbox
   obtain ⟨hq0, hq3, hi0, hiS⟩ := hbox
-  have _hn3 : ((model.nR : Nat) : Int) = 3 := rfl
+  have _hn3 := model.nR_le_three
   obtain ⟨hsq, hptr⟩ := Hsl
   ihave %HispL := ownSlice_len _ _ _ $$ Hisp
   ihave %HsqL := ownSlice_len _ _ _ $$ Hsq
@@ -703,9 +703,9 @@ theorem handlePrepareReply_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3
     -- the quorum test
     icases (lbRep_some_open ..).1 $$ Hlb with ⟨%gl, Hgl, Hprops, Hcd, Hri, %Hglf⟩
     wp_auto
-    have hq : (sint.Z gl.prepareOKs' < sint.Z (BitVec.sdiv (W64 3) (W64 2))) ↔
+    have hq : (sint.Z gl.prepareOKs' < sint.Z (BitVec.sdiv (W64 (model.nR : Int)) (W64 2))) ↔
         model.slt LB.prepareOKs model.NHALF = true := by
-      rw [Hglf.2.1, show BitVec.sdiv (W64 3) (W64 2) = model.NHALF by decide]
+      rw [Hglf.2.1, sdiv_nR_two]
       simp [model.slt]
     ihave Hlb : lbRep ρ iv.lb' (some LB) $$ [Hgl Hprops Hcd Hri]
     · iapply (lbRep_some_open ..).2; iexists gl; iframe; ipureintro; exact Hglf
@@ -850,7 +850,7 @@ theorem handlePrepareReply_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3
           wp_auto
           wp_if_destruct
           · have hc1 : sint.Z (W64 1) ≤ sint.Z gri.preAcceptCount' := by
-              rw [show BitVec.sdiv (W64 3) (W64 2) = W64 1 by decide] at Hif; exact Hif
+              rw [show BitVec.sdiv (W64 (model.nR : Int)) (W64 2) = W64 1 from sdiv_nR_two] at Hif; exact Hif
             try wp_auto
             iframe; ipureintro; congr 1
             exact decide_eq_decide.mpr ⟨fun h => Or.inr ⟨trivial, hc1, h⟩,
@@ -859,7 +859,7 @@ theorem handlePrepareReply_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3
             rw [eq_comm, decide_eq_false_iff_not]
             rintro (h | ⟨-, h, -⟩)
             · exact hn3 h
-            · apply Hif; rw [show BitVec.sdiv (W64 3) (W64 2) = W64 1 by decide]; exact h
+            · apply Hif; rw [show BitVec.sdiv (W64 (model.nR : Int)) (W64 2) = W64 1 from sdiv_nR_two]; exact h
         · simp only [Bool.not_true]
           try wp_auto
           iframe; ipureintro; congr 1
@@ -940,7 +940,8 @@ theorem handlePrepareReply_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3
         · cases hlr : gri.leaderResponded'
           · simp only [Bool.not_false]
             wp_auto
-            have e1 : BitVec.sdiv (BitVec.sdiv (W64 3) (W64 2) + W64 1) (W64 2) = W64 1 := by decide
+            have e1 : BitVec.sdiv (BitVec.sdiv (W64 (model.nR : Int)) (W64 2) + W64 1) (W64 2) = W64 1 := by
+              rw [sdiv_nR_two]; decide
             wp_if_destruct
             · rw [e1] at Hif
               iframe; ipureintro; congr 1; simp only [_root_.true_and]; exact (decide_eq_true Hif).symm
@@ -1008,7 +1009,7 @@ theorem handlePrepareReply_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3
 
 variable [pD : GryffPartiDeps (GF := GF)] in
 /-- The frozen `handlePrepareReply.wp`'s statement (`Replica2/Specs.lean`), from the primed one. -/
-theorem handlePrepareReply_wp_frozen (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r h : Loc)
+theorem handlePrepareReply_wp_frozen (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h : Loc)
     (m : model.PrepareReplyM) :
     epHandlerSpec γ ρ k r h go!"handlePrepareReply" (.prepareReply m) :=
   fun p t s s' outs hstep => handlePrepareReply_wp' γ ρ k r h p m t s s' outs hstep

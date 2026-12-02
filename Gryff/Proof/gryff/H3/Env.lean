@@ -30,7 +30,7 @@ open Perennial.gryff.replica (XS rowOwn nSlots)
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.model.GrN] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem : go.Semantics] [fa : src.fastrpc.Assumptions]
 variable [gA : examples.gryffnet.Assumptions] [wire.BufioSpecs GF]
 variable [binA : wire.BinaryVarintHyps GF]
@@ -60,10 +60,10 @@ theorem coe_slot (s : RState) (q i : w32) (hb : model.inBox q i = true) :
       match s.inst q i with
       | some c => decide (c.status = model.St.COMMITTED ∨ c.status = model.St.EXECUTED)
       | none => false := by
-  simp only [model.nR_three_int, model.inBox, decide_eq_true_eq] at hb
+  simp only [model.inBox, decide_eq_true_eq] at hb
   have hq : BitVec.ofInt 32 (sint.Z q) = q := BitVec.ofInt_toInt
   have hi : BitVec.ofInt 32 (sint.Z i) = i := BitVec.ofInt_toInt
-  simp only [model.nR_three_int, committedOrExecuted, model.committedCopy, hq, hi, if_pos hb]
+  simp only [committedOrExecuted, model.committedCopy, hq, hi, if_pos hb]
   rcases s.inst q i with _ | c
   · rfl
   · by_cases h : c.status = model.St.COMMITTED ∨ c.status = model.St.EXECUTED <;> simp [h]
@@ -74,17 +74,17 @@ theorem coe_setInst (s : RState) (q i : w32) (c : Copy) (hb : model.inBox q i = 
   rw [coe_slot _ q i hb]; simp [RState.setInst]
 
 /-- The fixed fields a handler reads (persistent). -/
-def epEnv (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR h pa co : Loc) : IProp GF :=
+def epEnv (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h pa co : Loc) : IProp GF :=
   iprop(r.[src.gryff.Replica, go!"Replica"] ↦□ gR ∗ r.[src.gryff.Replica, go!"parti"] ↦□ pa ∗
     r.[src.gryff.Replica, go!"coord"] ↦□ co ∗
     r.[src.gryff.Replica, go!"rmwHandler"] ↦□ handlerIface h ∗
     h.[src.gryff.EPaxosRMWHandler, go!"R"] ↦□ r ∗
     gR.[src.genericsmr.Replica, go!"Id"] ↦□ rid32 k ∗
-    gR.[src.genericsmr.Replica, go!"N"] ↦□ W64 3 ∗
+    gR.[src.genericsmr.Replica, go!"N"] ↦□ W64 (model.nR : Int) ∗
     gR.[src.genericsmr.Replica, go!"Durable"] ↦□ false ∗
     genericOk γ ρ k r gR h ∗ □ h2Fixed k gR h)
 
-instance epEnv_persistent (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR h pa co : Loc) :
+instance epEnv_persistent (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h pa co : Loc) :
     Persistent (epEnv γ ρ k r gR h pa co) := by
   unfold epEnv; infer_instance
 
@@ -93,14 +93,14 @@ theorem handlerOf_open (r h : Loc) :
   unfold handlerOf; exact .rfl
 
 /-- The replica's parts at state `s` (the heap with its packages' parts named). -/
-def parts (ρ : Repl2Names) (k : Fin 3) (r gR h pa co : Loc) (xs : XS) (s : RState) : IProp GF :=
+def parts (ρ : Repl2Names) (k : Fin model.nR) (r gR h pa co : Loc) (xs : XS) (s : RState) : IProp GF :=
   iprop(partiOwn pa (replicaIface r) k s.tag s.ongoing ∗ valOwn gR s.val ∗
     coordOwn ρ co (replicaIface r) k s ∗ epaxosOwn ρ h r xs s ∗
     ghostVar ρ.xs (1 : Qp).half xs ∗ proposeOwn ρ gR s.proposeQ ∗ scratchOwn r ∗
     ⌜s.id = rid32 k⌝)
 
 /-- **Open** a handler's resources. -/
-theorem handler_open (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r h : Loc) (s : RState) :
+theorem handler_open (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h : Loc) (s : RState) :
     isReplica γ ρ k r ∗ handlerOf r h ∗ replicaOwn ρ k r s ⊢
       ∃ (gR pa co : Loc) (xs : XS), epEnv γ ρ k r gR h pa co ∗ parts ρ k r gR h pa co xs s := by
   iintro ⟨Hrep, Hh, Hown⟩
@@ -136,7 +136,7 @@ theorem handler_open (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r h : L
     ipureintro; exact Hid
 
 /-- **Close**: the parts at a new state are the replica's heap. -/
-theorem handler_close (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR h pa co : Loc)
+theorem handler_close (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h pa co : Loc)
     (xs : XS) (s : RState) :
     epEnv γ ρ k r gR h pa co ∗ parts ρ k r gR h pa co xs s ⊢ replicaOwn ρ k r s := by
   iintro ⟨#Henv, Hp⟩

@@ -56,9 +56,8 @@ theorem committedCopy_of {s : RState} {q i : w32} {c : Copy} (hb : inBox q i = t
     committedCopy s (sint.Z q, sint.Z i) = some c := by
   have hq : BitVec.ofInt 32 (sint.Z q) = q := BitVec.ofInt_toInt
   have hi : BitVec.ofInt 32 (sint.Z i) = i := BitVec.ofInt_toInt
-  simp only [model.nR_three_int, inBox, decide_eq_true_eq] at hb
+  simp only [inBox, decide_eq_true_eq] at hb
   unfold committedCopy
-  simp only [model.nR_three_int]
   rw [if_pos hb]
   simp only [hq, hi, hc]
   rw [if_pos hs]

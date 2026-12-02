@@ -124,12 +124,8 @@ instance clientReplyOk_pers (γ : GryffNames GF) (cid : w32) (m : List w8) :
   unfold clientReplyOk; infer_instance
 
 theorem replicaAddrs_idx {a : GoString} (ha : a ∈ replicaAddrs) :
-    ∃ j, j < 3 ∧ portAddr j = a := by
-  simp only [replicaAddrs, List.mem_cons, List.not_mem_nil, or_false] at ha
-  rcases ha with rfl | rfl | rfl
-  · exact ⟨0, by decide, rfl⟩
-  · exact ⟨1, by decide, rfl⟩
-  · exact ⟨2, by decide, rfl⟩
+    ∃ j, j < model.nR ∧ portAddr j = a :=
+  mem_replicaAddrs.1 ha
 
 /-- A replica port's id is persistent (it is its node's registered id). -/
 theorem portId_pers (γ : GryffNames GF) (a : GoString) (id : w32) (_ha : a ∈ replicaAddrs) :

@@ -32,14 +32,14 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net fmt
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 /-- Replica node `k`'s rpc address. -/
-abbrev rpcAddrOf [GryffCfg] (k : Nat) : GoString := replicaRpcAddr k
+abbrev rpcAddrOf [Perennial.gryff.model.GrN] [GryffCfg] (k : Nat) : GoString := replicaRpcAddr k
 
 section pure
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.model.GrN] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem : go.Semantics]
 
 /-- `Run`'s `Sprintf("%s:%d", addrList[i], portList[i]+1000)` of replica node `k`. -/
-theorem sprintf_rpcAddr (k : Nat) (hk : k < 3) (pv : w64)
+theorem sprintf_rpcAddr (k : Nat) (hk : k < model.nR) (pv : w64)
     (hz : sint.Z pv = gryff_dist.portNat (portAddr k) + 1000) (s : GoString)
     (h : s = _root_.Perennial.fmt.render [.dir none _root_.Perennial.fmt.verb_s, .lit go!":", .dir none _root_.Perennial.fmt.verb_d] [.str (ipOf k), .int (sint.Z pv)]) :
     s = rpcAddrOf k := by
@@ -56,17 +56,13 @@ theorem take_set_succ {A : Type} (cs : List A) (j : Nat) (c : A) (h : j < cs.len
   apply List.set_eq_of_length_le
   simp; omega
 
-theorem rpcAddrOf_mem (k : Nat) (hk : k < 3) : [0, 1, 2][k]? = some k := by
-  rcases k with _|_|_|k
-  · rfl
-  · rfl
-  · rfl
-  · omega
+theorem rpcAddrOf_mem (k : Nat) (hk : k < model.nR) : (List.range model.nR)[k]? = some k := by
+  simp [hk]
 
 end pure
 
 section proof
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.model.GrN] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem : go.Semantics]
 variable [mA : gryff.src.masterlib.Assumptions]
 variable [net.rpc.Assumptions]
@@ -76,14 +72,14 @@ variable (wp_DialHTTP : net.rpc.DialHTTP.spec (GF := GF) (hG := hG))
 
 /-- A client of one of the replicas' rpc addresses (persistent). -/
 def clientOk (γ : GryffNames GF) (c : Loc) : IProp GF :=
-  iprop(∃ k : Nat, ⌜k < 3⌝ ∗ net.rpc.isClient c γ.rpc (replicaRpcAddr k))
+  iprop(∃ k : Nat, ⌜k < model.nR⌝ ∗ net.rpc.isClient c γ.rpc (replicaRpcAddr k))
 
 instance clientOk_persistent (γ : GryffNames GF) (c : Loc) :
     Persistent (clientOk γ c) := by
   unfold clientOk; infer_instance
 
 omit [net.rpc.Assumptions] in
-theorem worldOk_replica (γ : GryffNames GF) (hw : worldOk γ) (k : Nat) (hk : k < 3) :
+theorem worldOk_replica (γ : GryffNames GF) (hw : worldOk γ) (k : Nat) (hk : k < model.nR) :
     γ.rpc.SS (replicaRpcAddr k) go!"Replica" = some replicaSvc := by
   rw [hw.1]
   unfold rpcServicesDef
@@ -197,6 +193,7 @@ theorem wp_Call_BTL (γ : GryffNames GF) (c pa pr : Loc) :
   iintro !> %err -
   iapply HΦ; itrivial
 
+set_option maxHeartbeats 4000000 in
 include L wp_Call wp_DialHTTP in
 theorem wp_Master_Run' (γ : GryffNames GF) (m : Loc) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.masterlib ∗ runPre γ m }}
@@ -217,7 +214,7 @@ theorem wp_Master_Run' (γ : GryffNames GF) (m : Loc) :
   wp_auto
   wp_if_destruct
   · -- all three replicas registered: the registration lists are persistent
-    have hfull : ks.length = 3 := by
+    have hfull : ks.length = model.nR := by
       have h := Hnllen.1; simp only [List.length_map] at h; rw [Hif] at h; word
     rw [dqOf_full ks hfull]
     icases Hnlf with #Hnlf
@@ -239,7 +236,7 @@ theorem wp_Master_Run' (γ : GryffNames GF) (m : Loc) :
     ihave %Hnsllen := ownSlice_len $$ Hnsl
     ihave IH : iprop(∃ (j : w64) (cs : List Loc),
         "i" ∷ i_ptr ↦ j ∗ "Hnsl" ∷ nsl ↦* cs ∗
-        "%Hj" ∷ ⌜0 ≤ sint.Z j ∧ sint.Z j ≤ 3 ∧ cs.length = 3⌝ ∗
+        "%Hj" ∷ ⌜0 ≤ sint.Z j ∧ sint.Z j ≤ model.nR ∧ cs.length = model.nR⌝ ∗
         "#Hcl" ∷ □ ([∗list] c ∈ cs.take (sint.nat j), clientOk γ c)) $$ [i Hnsl]
     · iexists _, _
       iframe
@@ -251,13 +248,13 @@ theorem wp_Master_Run' (γ : GryffNames GF) (m : Loc) :
       iempintro
     wp_for IH
     wp_if_destruct
-    · have hjn : sint.nat j < 3 := by word
+    · have hjn : sint.nat j < model.nR := by word
       obtain ⟨k, hk⟩ : ∃ k, ks[sint.nat j]? = some k :=
         ⟨_, List.getElem?_eq_getElem (by omega)⟩
-      have hk3 : k < 3 := Hks.2.1 k (List.mem_of_getElem? hk)
-      have hal : sint.Z al.len = 3 := by have h := Hallen.1; simp at h; word
-      have hpl : sint.Z pl.len = 3 := by have h := Hpllen.1; simp at h; word
-      have hnsl : sint.Z nsl.len = 3 := by have h := Hnsllen.1; simp at h; word
+      have hk3 : k < model.nR := Hks.2.1 k (List.mem_of_getElem? hk)
+      have hal : sint.Z al.len = model.nR := by have h := Hallen.1; simp at h; word
+      have hpl : sint.Z pl.len = model.nR := by have h := Hpllen.1; simp at h; word
+      have hnsl : sint.Z nsl.len = model.nR := by have h := Hnsllen.1; simp at h; word
       simp only [show 0 ≤ sint.Z j ∧ sint.Z j < sint.Z al.len from ⟨Hj.1, by word⟩]
       wp_apply wp_load_slice_index al (sint.Z j) (ks.map ipOf) DFrac.discard (ipOf k) Hj.1 $$ [] as -
       · iframe #; ipureintro; simp [show (sint.Z j).toNat = sint.nat j from rfl, hk]
@@ -281,6 +278,7 @@ theorem wp_Master_Run' (γ : GryffNames GF) (m : Loc) :
       case pa => exact .str _ _ _ (.int _ _ _ _ (.int _) .nil)
       case fits => fmt_fits
       rw [sprintf_rpcAddr k hk3 _ (sint_portNum_rpc hk3) s Hs]
+      clear Hs
       rw [if_pos ⟨Hj.1, by word⟩]
       ihave #Hra := BigSepL.bigSepL_lookup (Φ := fun _ k => replicaRpcOk (GF := GF) γ k)
         (rpcAddrOf_mem k hk3) $$ Hras
@@ -382,15 +380,15 @@ theorem wp_Master_Run' (γ : GryffNames GF) (m : Loc) :
           · ipureintro; exact Hne'
           iexact Hea'
     · -- every replica dialed: the ping loop
-      have hj3 : sint.nat j = 3 := by word
+      have hj3 : sint.nat j = model.nR := by word
       rw [hj3, List.take_of_length_le (by rw [Hj.2.2]; omega)]
       ihave %Hlsllen := ownSlice_len $$ Hlsl
       ihave %Hasllen := ownSlice_len $$ Hasl
-      rw [if_pos ⟨by decide, by have h := Hlsllen.1; simp at h; word⟩]
+      rw [if_pos ⟨by decide, by have h := Hlsllen.1; simp at h; have := model.nR_pos; word⟩]
       wp_apply wp_store_slice_index lsl (sint.Z (W64 0)) _ true $$ [Hlsl] as Hlsl
-      · iframe; ipureintro; simp
+      · iframe; ipureintro; simp; exact model.nR_pos
       ihave IH3 : iprop(∃ (lv av : List Bool), "Hlsl" ∷ lsl ↦* lv ∗ "Hasl" ∷ asl ↦* av ∗
-          "%Hlv" ∷ ⌜lv.length = 3 ∧ av.length = 3⌝) $$ [Hlsl Hasl]
+          "%Hlv" ∷ ⌜lv.length = model.nR ∧ av.length = model.nR⌝) $$ [Hlsl Hasl]
       · iexists _, _; iframe; ipureintro; simp
       wp_for IH3
       wp_apply time.wp_Sleep
@@ -401,7 +399,7 @@ theorem wp_Master_Run' (γ : GryffNames GF) (m : Loc) :
           "i" ∷ i_ptr ↦ n ∗ "ig" ∷ ig_ptr ↦ iv ∗ "node" ∷ node_ptr ↦ nv ∗
           "new_leader" ∷ new_leader_ptr ↦ nlb ∗
           "Hlsl" ∷ lsl ↦* lv' ∗ "Hasl" ∷ asl ↦* av' ∗
-          "%Hn" ∷ ⌜0 ≤ sint.Z n ∧ sint.Z n ≤ 3 ∧ lv'.length = 3 ∧ av'.length = 3⌝)
+          "%Hn" ∷ ⌜0 ≤ sint.Z n ∧ sint.Z n ≤ model.nR ∧ lv'.length = model.nR ∧ av'.length = model.nR⌝)
         $$ [i ig node new_leader Hlsl Hasl]
       · iexists _, _, _, _, lv, av
         iframe
@@ -484,7 +482,7 @@ theorem wp_Master_Run' (γ : GryffNames GF) (m : Loc) :
           ihave IH5 : iprop(∃ (n2 iv2 : w64) (nv2 : Loc) (lv2 av2 : List Bool),
               "i" ∷ i_ptr ↦ n2 ∗ "ig2" ∷ ig2_ptr ↦ iv2 ∗ "new_master" ∷ new_master_ptr ↦ nv2 ∗
               "Hlsl" ∷ lsl ↦* lv2 ∗ "Hasl" ∷ asl ↦* av2 ∗
-              "%Hn2" ∷ ⌜0 ≤ sint.Z n2 ∧ sint.Z n2 ≤ 3 ∧ lv2.length = 3 ∧ av2.length = 3⌝)
+              "%Hn2" ∷ ⌜0 ≤ sint.Z n2 ∧ sint.Z n2 ≤ model.nR ∧ lv2.length = model.nR ∧ av2.length = model.nR⌝)
             $$ [i ig2 new_master Hlsl Hasl]
           · iexists _, _, _, lv', av'
             iframe

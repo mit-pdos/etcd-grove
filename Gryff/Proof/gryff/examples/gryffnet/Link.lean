@@ -160,7 +160,7 @@ theorem wp_Replica_bad [net.rpc.Assumptions] [net.http.Assumptions] :
 
 /-! ## The entry points on the deployment the proof is about -/
 
-variable [GryffCfg]
+variable [Perennial.gryff.model.GrN] [GryffCfg]
 
 variable [ρ : RemoteGS] in
 /-- The orchestrator. -/

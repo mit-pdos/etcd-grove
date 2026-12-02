@@ -1,6 +1,7 @@
 /-
 The proof of `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapStorage.lean` (claim #34, stage 4,
-2026-11-25): `wal == nil`, so `bootstrapNewWAL` (`bootstrapNewWAL.spec`), then the record. Lean-first.
+2026-11-25): `wal == nil`, so `bootstrapNewWAL` (`bootstrapNewWAL.spec`), then the record; (bootstrap
+restart S4-B, 2026-12-02) `wal != nil`, the record alone. Lean-first.
 -/
 module
 
@@ -27,18 +28,31 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 theorem bootstrapStorage.wp_proof (hNew : bootstrapNewWAL.spec (GF := GF) (hG := hG)) :
     bootstrapStorage.spec (GF := GF) (hG := hG) := by
-  intro cfg bkl c bc dq dqc cid Hnf
-  wp_start as ⟨#Hzlg, Hwp, Hc, Hcid⟩
-  wp_auto
-  wp_apply (hNew cfg c bc dq dqc cid Hnf) $$ [Hwp Hc Hcid]
-    as %w ⟨%bw, Hw, %Hbw, Hboot, Hc, Hcid⟩
-  · iframe Hwp Hc Hcid; iframe #
-  try wp_auto
-  iapply HΦ
-  iexists (bootstrappedStorage.mk bkl w), bw
-  iframe
-  ipureintro
-  exact ⟨rfl, Hbw⟩
+  intro cfg bkl wl c bc dq dqc cid Hnf
+  by_cases hw : wl = null
+  · -- a first start: `bootstrapNewWAL`, then the record
+    subst hw
+    have Hnf := Hnf rfl
+    simp only [↓reduceIte]
+    wp_start as ⟨#Hzlg, Hwp, Hc, Hcid⟩
+    wp_auto
+    wp_apply (hNew cfg c bc dq dqc cid Hnf) $$ [Hwp Hc Hcid]
+      as %w ⟨%bw, Hw, %Hbw, Hboot, Hc, Hcid⟩
+    · iframe Hwp Hc Hcid; iframe #
+    try wp_auto
+    iapply HΦ
+    iexists (bootstrappedStorage.mk bkl w), bw
+    iframe
+    ipureintro
+    exact ⟨rfl, Hbw⟩
+  · -- a restart: the record, `wal == nil` false
+    simp only [hw, ↓reduceIte]
+    wp_start
+    wp_auto
+    try rw [decide_eq_false hw]
+    try wp_auto
+    iapply HΦ
+    iframe
 
 end proof
 

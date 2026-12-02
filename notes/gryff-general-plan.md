@@ -676,6 +676,26 @@ they are; `WellFormed` at 3). `lake build Gryff` green at each commit.
   `Replica2/Results` (44 `Fin 3`, the per-replica linking). `H3/*` keeps its transitional fixes for
   G1 (EPaxos*).
 
+**Step 2 progress, item 4: done, `WellFormed` takes 2 ≤ N ≤ 3 (2026-12-02, helper h120, branch
+`gryff-s2f/2026-12-02`).** The global `GrN.three` and every `_three` lemma are gone; the deployment
+supplies `n`: `GryffCfg` takes `[model.GrN]` and carries `cfg_nr : cfgD.replicas.length = nR`, and
+`gryff_robust` builds `⟨d.replicas.length, hD.nr_two, hD.nr_le⟩`. `Deployment.WF`'s `nr_eq` is
+`nr_two`/`nr_le`; Go's `WellFormed` checks `n < 2 || NReplicas < n` (`NReplicas` = 3 is now the most).
+`Cfg`'s facts are over `k < nR` (`replicaAddrs`/`replicaRpcAddrs` = `(range nR).map`,
+`mem_replicaAddrs`); `Server/*` (the master's `N`, slices of capacity `nR`, `deployInv` over `nR` slots,
+`predsSet_of_regPreds` gathers the `nR` registered predictions), `Client/*` (`c % nR`), `Rpc/Defs`,
+`Shares`, `B/{Registry,NewReplica}`, `StartInit` (`stores0`, `lbs0`, `preds0`, `claims0` folds over
+`range nR`; `cur0` over `curKeys`, grouped by receiver), `Start` (`gryffLas`/`gryffWild` over `nR`,
+`mono_list_alloc_halves`, `bigSepL_fupd_pers`; `gryff_start`'s server shares over `range (nR + 1)`),
+`Replica2/Results`, `examples/gryffnet/{ServerSpec,ServerProof,ProgsLinked,TopLevelRobustness}`.
+**H3 at n = 2 needed no new fact**: its transitional fixes went (`bcastPrepare`'s loop over
+`peersN`, `sendPeer_some` over `Fin nR`, `N/2` by `sdiv_nR_two`) and every recovery proof checked
+unchanged otherwise. `Server/MasterRun`'s `wp_Master_Run'` needs `maxHeartbeats 4000000` (52s).
+Go evidence: `TestDeployment` (`GRYFFNET_NREP`) at N = 2 and N = 3, porcupine Ok on every run, every
+operation answered; the test now kills each run's machines when the run returns (before, they lived
+until the whole test ended, ~1300 processes for 200 runs). No axiom, `sorry` or premise added; the
+statement's text changed only in its comments' bounds.
+
 **Step 3: the N > 3 branch, for n ∈ {4, 5} (5-10 helper-weeks, 3-8k new lines, uncertain). Widens
 `WellFormed` to `2 <= N <= 5`, the code's maximum.**
 - **Model** (`Model/Step*`, about 0.5-1k lines; the Go model's proofs in `H*`/`X` follow, about

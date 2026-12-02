@@ -115,13 +115,17 @@ theorem WellFormed.wp_proof (wp_Addrs : Deployment.Addrs.spec (GF := GF) (hG := 
   have hS := uint_len _ _ Hls.1 Hls.2
   have hC := uint_len _ _ Hlc.1 Hlc.2
   have h1 : uint.Z (W64 1) = 1 := rfl
+  have h2 : uint.Z (W64 2) = 2 := rfl
   have h5 : uint.Z (W64 3) = 3 := rfl
   have hM : uint.Z (W64 262144) = 262144 := rfl
   wp_auto
   wp_if_destruct
-  rotate_left
   · iapply (wf_false Φ D (fun h => by
-      have := h.nr_eq; simp only [Deployment.nr, nReplicas] at this; apply Hif; word)) $$ HΦ
+      have := h.nr_two; simp only [Deployment.nr] at this; word)) $$ HΦ
+  have hns0 := Hif
+  wp_if_destruct
+  · iapply (wf_false Φ D (fun h => by
+      have := h.nr_le; simp only [Deployment.nr, nReplicas] at this; word)) $$ HΦ
   have hns1 := Hif
   wp_if_destruct
   · iapply (wf_false Φ D (fun h => by
@@ -131,8 +135,10 @@ theorem WellFormed.wp_proof (wp_Addrs : Deployment.Addrs.spec (GF := GF) (hG := 
   · iapply (wf_false Φ D (fun h => by
       have := h.nc_le; simp only [Deployment.nc, maxClients] at this; omega)) $$ HΦ
   have hnc2 := Hif
-  have hns : D.nr = nReplicas ∧ 1 ≤ D.nc ∧ D.nc ≤ maxClients := by
-    refine ⟨?_, ?_, ?_⟩
+  have hns : (2 ≤ D.nr ∧ D.nr ≤ nReplicas) ∧ 1 ≤ D.nc ∧ D.nc ≤ maxClients := by
+    refine ⟨⟨?_, ?_⟩, ?_, ?_⟩
+    · simp only [Deployment.nr]
+      word
     · simp only [Deployment.nr, nReplicas]
       word
     · simp only [Deployment.nc]; omega
@@ -338,7 +344,7 @@ theorem WellFormed.wp_proof (wp_Addrs : Deployment.Addrs.spec (GF := GF) (hG := 
   subst hkl
   rw [List.take_length] at Hal
   try wp_auto
-  iapply (wf_true Φ D ⟨hns.1, hns.2.1, hns.2.2, Hok.2.1, hallok, Hal⟩) $$ HΦ
+  iapply (wf_true Φ D ⟨hns.1.1, hns.1.2, hns.2.1, hns.2.2, Hok.2.1, hallok, Hal⟩) $$ HΦ
 
 end proof
 

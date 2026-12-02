@@ -16,36 +16,26 @@ namespace Perennial.gryff.p2
 
 open model kahn pure dsverify_lab.harness
 
+variable [GrN]
+
 /-- The invariant's state at the start (the client ids' turns and connections as allocated). -/
 def inv0 (mt : GMap Int (Int × Bool)) (mc : GMap w32 (Option Nat)) : Inv2St :=
   ⟨fun _ => [], [], preds0, preds0, ∅, budget0, W64 0, [], ∅, mt, mc, ∅, ∅, cur0, ∅, ∅⟩
 
-theorem foldr_insert_lookup {K V : Type} [DecidableEq K] (f : K → V) :
-    ∀ (L : List K) (k : K), (L.foldr (fun x m => GMap.insert x (f x) m) ∅).lookup k =
-      if k ∈ L then some (f k) else none
-  | [], k => by simp
-  | x :: L, k => by
-    show (if x = k then some (f x) else _) = _
-    rw [foldr_insert_lookup f L k]
-    by_cases h : x = k
-    · subst h; simp
-    · simp [h, Ne.symm h]
 
-theorem preds0_eq : preds0 = [0, 1, 2].foldr (fun x m => GMap.insert x (none : Option (List w64)) m) ∅ := rfl
-theorem claims0_eq : claims0 = [0, 1, 2].foldr (fun x m => GMap.insert x () m) ∅ := rfl
+theorem preds0_eq : preds0 = (List.range nR).foldr (fun x m => GMap.insert x (none : Option (List w64)) m) ∅ := rfl
+theorem claims0_eq : claims0 = (List.range nR).foldr (fun x m => GMap.insert x () m) ∅ := rfl
 
-theorem preds0_lookup (k : Fin 3) : preds0.lookup k.val = some none := by
+theorem preds0_lookup (k : Fin nR) : preds0.lookup k.val = some none := by
   rw [preds0_eq, foldr_insert_lookup (fun _ => (none : Option (List w64)))]
-  have := k.isLt
-  simp only [List.mem_cons, List.not_mem_nil, or_false]
-  rw [if_pos (by omega)]
+  simp
 
-theorem cur0_lookup (k q : Fin 3) : cur0.lookup (k.val, q.val) = some 0 := by
-  unfold cur0
+theorem cur0_lookup (k q : Fin nR) : cur0.lookup (k.val, q.val) = some 0 := by
+  unfold cur0 curKeys
   rw [foldr_insert_lookup (fun _ => (0 : Nat))]
   rw [if_pos]
   simp only [List.mem_flatMap, List.mem_range, List.mem_map, Prod.mk.injEq]
-  exact ⟨k.val, k.isLt, q.val, q.isLt, rfl, rfl⟩
+  exact ⟨q.val, q.isLt, k.val, k.isLt, rfl, rfl⟩
 
 theorem frontVal_nil : frontVal [] 0 = W64 0 := by
   unfold frontVal
@@ -67,7 +57,7 @@ theorem facts_init (mt : GMap Int (Int × Bool)) (mc : GMap w32 (Option Nat)) :
       split at h' <;> cases h'
     unset := fun _ => ⟨rfl, rfl⟩
     closure := fun ws h => by
-      have h' : preds0.lookup (0 : Fin 3).val = some (some (ws 0)) := h 0
+      have h' : preds0.lookup (0 : Fin nR).val = some (some (ws 0)) := h 0
       rw [preds0_lookup] at h'; cases h'
     val := frontVal_nil.symm
     wb := ⟨(fun o ho => by rw [hops] at ho; cases ho),

@@ -1070,7 +1070,7 @@ noncomputable def acceptorIds.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.int)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.int)))) (Val #())))
   (Seq (App (Val exceptionDo)
   (Let "nA" (App (Val (GoInstruction (GoAlloc go.uint64))) (Var "nA"))
-  (Let "$r0" (App (App (App (Val (GoInstruction (FuncResolve go.make3 [(go.GoType.SliceType go.int)]))) (Val #())) (Val #(W64 0))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "nA")))
+  (Let "$r0" (App (App (App (Val (GoInstruction (FuncResolve go.make3 [(go.GoType.SliceType go.int)]))) (Val #())) (Val #(W64 0))) (App (Val (GoInstruction (Convert go.uint64 go.int))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "nA"))))
   (Let "ids" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.int)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.int)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -1106,7 +1106,7 @@ noncomputable def learnerIds.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.int)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.int)))) (Val #())))
   (Seq (App (Val exceptionDo)
   (Let "nL" (App (Val (GoInstruction (GoAlloc go.uint64))) (Var "nL"))
-  (Let "$r0" (App (App (App (Val (GoInstruction (FuncResolve go.make3 [(go.GoType.SliceType go.int)]))) (Val #())) (Val #(W64 0))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "nL")))
+  (Let "$r0" (App (App (App (Val (GoInstruction (FuncResolve go.make3 [(go.GoType.SliceType go.int)]))) (Val #())) (Val #(W64 0))) (App (Val (GoInstruction (Convert go.uint64 go.int))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "nL"))))
   (Let "ids" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.int)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.int)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -1487,7 +1487,7 @@ noncomputable def NewNetCluster.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$v1" (Let "$a0" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "nA"))
   (App (App (Val (GoInstruction (FuncResolve acceptorIds []))) (Val #())) (Var "$a0")))
   (Let "$v2" (App (Val (GoInstruction (GoAlloc _root_.Perennial.sync.Mutex.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.sync.Mutex.ty))) (Val #())))
-  (Let "$v3" (App (App (Val (GoInstruction (FuncResolve go.make2 [(go.GoType.SliceType go.bool)]))) (Val #())) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "nC")))
+  (Let "$v3" (App (App (Val (GoInstruction (FuncResolve go.make2 [(go.GoType.SliceType go.bool)]))) (Val #())) (App (Val (GoInstruction (Convert go.uint64 go.int))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "nC"))))
   (App (Val (GoInstruction (CompositeLiteral NetCluster.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"node")) (ElementExpression (go.GoType.PointerType tcpNode.ty) (Var "$v0"))), (KeyedElement (some (KeyField go!"acceptors")) (ElementExpression (go.GoType.SliceType go.int) (Var "$v1"))), (KeyedElement (some (KeyField go!"mu")) (ElementExpression (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) (Var "$v2"))), (KeyedElement (some (KeyField go!"used")) (ElementExpression (go.GoType.SliceType go.bool) (Var "$v3")))])))))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
@@ -2267,7 +2267,7 @@ noncomputable def newTCPNode.impl [GooseExts] [GoGlobalContext] : val :=
   (Lam "$value"
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make2 [(go.GoType.ChannelType go.ChanDir.sendrecv message.ty)]))) (Val #())) (Val InboxSize))
+  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make2 [(go.GoType.ChannelType go.ChanDir.sendrecv message.ty)]))) (Val #())) (App (Val (GoInstruction (Convert go.uint64 go.int))) (Val InboxSize)))
   (App (Val doExecute)
   (App (App (App (Val (map.insert go.int)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.int (go.GoType.ChannelType go.ChanDir.sendrecv message.ty))))) (Var "inbox"))) (App (Val (GoInstruction (GoLoad go.int))) (Var "id"))) (Var "$r0"))))))
   (App (Val doExecute)
@@ -2549,7 +2549,7 @@ noncomputable def readFrame.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make2 [(go.GoType.SliceType go.byte)]))) (Val #())) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "n")))
+  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make2 [(go.GoType.SliceType go.byte)]))) (Val #())) (App (Val (GoInstruction (Convert go.uint64 go.int))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "n"))))
   (Let "b" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.byte)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon

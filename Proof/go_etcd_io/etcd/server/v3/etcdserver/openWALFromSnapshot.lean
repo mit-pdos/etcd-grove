@@ -76,8 +76,8 @@ theorem openWALFromSnapshot.wp_proof
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   haveI := a.sat
   wp_start as ⟨#Hzap, Hsnap, Hfiles, Harea⟩
-  iunfold walFilesSnap at Hfiles
-  icases Hfiles with ⟨%i, %d, Hdisk, #Hn, Htok, Hcp1, %hf⟩
+  iunfold walFilesSnapT at Hfiles
+  icases Hfiles with ⟨%i, %d, Hdisk, #Hn, Htok, Hcp1, %hf, #Hor⟩
   iunfold walAreaHeld at Harea
   icases Harea with ⟨#Harea, Hpath, Hres, Hcp2⟩
   icases Fs.osPathS_callKey a.R a.r _ a.jr $$ Hpath with ⟨Hpath, %hkc⟩
@@ -172,12 +172,12 @@ theorem openWALFromSnapshot.wp_proof
   have hwd : cfg.DedicatedWALDir' ≠ [] := hdir ▸ hdne
   -- the loop: `Open`, `ReadAll`, and on a failed read `Close`, `Repair` once
   ihave Hinv : (∃ (rp : Bool) (d0 : WalDur), "repaired" ∷ repaired_ptr ↦ rp ∗
-      "Hdisk" ∷ WalFs.walDiskAtI a.dir i d0 ∗ "%hf0" ∷ ⌜walFilesFacts id cid σ Hs (snapPairOf so) d0⌝ ∗
+      "Hdisk" ∷ WalFs.walDiskAtI a.dir i d0 ∗ "%hf0" ∷ ⌜walFilesFactsC id cid σ Hs d0 ∧ d0.H = d.H ∧ d0.cut = d.cut⌝ ∗
       "Htok" ∷ WalFs.walUnlockedTok ∗ "Hcp" ∷ Fs.osCallPerm (Fs.callKey a.R a.r) 1 : IProp GF)
     $$ [repaired Hdisk Htok Hcp]
   · iexists false, d
     iframe
-    ipureintro; exact hf
+    ipureintro; exact ⟨hf, rfl, rfl⟩
   wp_for Hinv
   wp_apply hWALDir cfg_ptr DFrac.discard cfg.DedicatedWALDir' hwd $$ [] as -
   · iframe #
@@ -210,21 +210,27 @@ theorem openWALFromSnapshot.wp_proof
   rw [hnf]
   wp_auto
   -- `ReadAll`
-  have hro : some (snapPairOf so) = walNewestPair (walValidSnaps (d0.H.map WalOpG.toM) d0.cut) ∧
-      walCommitMono (d0.H.map WalOpG.toM) := by
-    obtain ⟨h1, -, -, h4, -, -, -, -, h9⟩ := hf0
-    refine ⟨h9, walCommitMono_of_mapE walEntUnwrap ?_⟩
+  have hro : walCommitMono (d0.H.map WalOpG.toM) := by
+    obtain ⟨⟨h1, -, -, h4, -, -, -, -⟩, -, -⟩ := hf0
+    refine walCommitMono_of_mapE walEntUnwrap ?_
     rw [← h1] at h4; exact h4
   let d1 : WalDur := { d0 with unl := max d0.unl (walOpenPos (d0.H.map WalOpG.toM) (snapPairOf so).1) }
   have hfo : fo (some d0) = some d1 := rfl
   rw [hfo]
   ihave Hdisk : WalFs.walDiskAtI a.dir i d1 $$ [Hdisk]
   · iunfold WalFs.walDiskAtI; iexact Hdisk
-  ihave Hau := au_ownPor (WalFs.walDiskAtI a.dir i)
+  have hHc : d1.H = d.H ∧ d1.cut = d.cut := ⟨hf0.2.1, hf0.2.2⟩
+  ihave #Hor1 : (⌜some (snapPairOf so) = walNewestPair (walValidSnaps (d1.H.map WalOpG.toM) d1.cut)⌝ ∨
+      WalFs.walTornI a.dir i : IProp GF) $$ []
+  · rw [hHc.1, hHc.2]; iexact Hor
+  ihave Hau := au_ownPorP (WalFs.walDiskAtI a.dir i)
     (fun d => walOpenPos (d.H.map WalOpG.toM) (snapPairOf so).1 ≤ d.unl ∧ walCommitMono (d.H.map WalOpG.toM))
     (fun d => some (snapPairOf so) = walNewestPair (walValidSnaps (d.H.map WalOpG.toM) d.cut))
     (fun _ => WalFs.walTornI a.dir i)
-    d1 ⟨Nat.le_max_right _ _, hro.2⟩ hro.1 (fun x => x) WalFs.walAuMask $$ Hdisk
+    d1 ⟨Nat.le_max_right _ _, hro⟩ (fun x => x) WalFs.walAuMask $$ [Hdisk]
+  · isplitr
+    · imodintro; iexact Hor1
+    iexact Hdisk
   wp_apply (hReadAll a.R a.jr a.r a.dir go!"wal" w (snapPairOf so) qp (Qp.half 1)
       (fun d => iprop(⌜d = d1⌝ ∗ WalFs.walDiskAtI a.dir i d1)) i hia hca)
     $$ [Hpath Hcp Hop Hau] as %mdp %hp %sl %err2 ⟨Hpath, Hcp, %d2, ⟨%hd2, Hdisk⟩, Hr⟩
@@ -372,7 +378,7 @@ theorem openWALFromSnapshot.wp_proof
   subst hd3
   wp_auto
   -- `unmarshalWALMetadata(wmetadata)`: the files' metadata is `walMetaEnc id cid`
-  have hmd : d1.metadata = walMetaEnc id cid := hf0.2.2.2.2.2.1
+  have hmd : d1.metadata = walMetaEnc id cid := hf0.1.2.2.2.2.2.1
   rw [hmd]
   wp_apply (hUnm mdp DFrac.discard id cid) $$ [Hmd] as -
   · iframe; iframe #
@@ -400,16 +406,20 @@ theorem openWALFromSnapshot.wp_proof
     iframe
     isplitr
     · iexact Harea
-    ipureintro
-    exact ⟨hf0, by simp [hpd], trivial, trivial, trivial, hrd⟩
+    isplitr
+    · ipureintro
+      exact ⟨hf0.1, by simp [hpd], trivial, trivial, trivial, hrd⟩
+    iexact Hor1
   | some hs =>
     simp only [walDropOps, List.length_append, List.length_singleton]
     icases Hlb with ⟨Hsy1, Hlen1⟩
     iframe
     isplitr
     · iexact Harea
-    ipureintro
-    exact ⟨hf0, by simp [hpd], trivial, trivial, trivial, hrd⟩
+    isplitr
+    · ipureintro
+      exact ⟨hf0.1, by simp [hpd], trivial, trivial, trivial, hrd⟩
+    iexact Hor1
 
 end proof
 

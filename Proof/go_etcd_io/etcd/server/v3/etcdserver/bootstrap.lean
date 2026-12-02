@@ -92,6 +92,11 @@ theorem bootstrap.wp_proof
     (hInt : zap.Int'.spec (GF := GF) (hG := hG))
     (hWrap : fmt.ErrorfWrap.spec (GF := GF) (hG := hG)) :
     bootstrap.spec (GF := GF) (hG := hG) := by
+  -- (bootstrap restart S4-B) the first start's cases of the four callees' specs
+  have hClus := bootstrapCluster.spec_fresh hClus
+  have hStor := bootstrapStorage.spec_fresh hStor
+  have hFin := bootstrappedCluster.Finalize.spec_fresh hFin
+  have hRaft := bootstrapRaft.spec_fresh hRaft
   intro _ _ cfg U γ N Hnf Hidr Hune HU Hfips HiOk Hvs Hlog Hmem
   wp_start as ⟨%Hpure, #Hzlg, Hfg, Hvoff, #Hro, Hrauth, Hres, #Htp⟩
   obtain ⟨Hcok, Hfresh, Hwb, Hdb⟩ := Hpure
