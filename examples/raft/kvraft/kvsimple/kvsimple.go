@@ -62,7 +62,8 @@ func Replica(d Deployment, i uint64) {
 		stepDownOnRemoval, maxSizePerMsg, maxCommittedSizePerReady, maxInflightMsgs)
 }
 
-// opTimeout is how long the checker waits at one replica before it tries another.
+// opTimeout is how long the checker waits at one replica for an answer (kvraft.Request needs
+// one: a replica that is down or partitioned never answers).
 const opTimeout = 300 * time.Millisecond
 
 // below is a random number in [0, n) (0 if n is 0).
@@ -78,12 +79,12 @@ func randomReplica(d Deployment) string {
 	return d.Replicas[below(uint64(len(d.Replicas)))]
 }
 
-// randomChange is a random configuration change: a ConfChangeV2 of one to three changes, each
+// randomConfChange is a random configuration change: a ConfChangeV2 of one to three changes, each
 // adding a voter, adding a learner or removing a replica (a random one of d's), with a random
 // transition (automatic, or into a joint configuration left automatically or explicitly); or,
 // one time in eight, the explicit leaving of a joint configuration (an empty ConfChangeV2).
 // Raft refuses the ones it cannot apply.
-func randomChange(d Deployment) *pb.ConfChangeV2 {
+func randomConfChange(d Deployment) *pb.ConfChangeV2 {
 	if below(8) == 0 {
 		return &pb.ConfChangeV2{}
 	}
@@ -98,16 +99,6 @@ func randomChange(d Deployment) *pb.ConfChangeV2 {
 	return cc
 }
 
-// reconfigure proposes, forever, after a random pause below 40ms each time, a random
-// configuration change at a random replica, never waiting for it to be committed (a replica that
-// is not the leader forwards it; one that is down drops it).
-func reconfigure(d Deployment) {
-	for {
-		time.Sleep(time.Duration(below(uint64(40 * time.Millisecond))))
-		kvraft.Request(randomReplica(d), kvraft.ReqConf, opTimeout, kvraft.PutConfChange(nil, randomChange(d)))
-	}
-}
-
 // propose proposes the operation op (kvraft.EncodeOp) through raft's log and returns its answer,
 // retrying at random replicas until one answers. op is the same at every retry, so it takes
 // effect once (kvraft applies an operation's encoding once).
@@ -119,8 +110,8 @@ func propose(d Deployment, op []byte) string {
 	}
 }
 
-// Check is the checker's machine: while a goroutine of its own reconfigures the cluster at
-// random, it writes "x" := "1", reads "x" back, and panics unless the read returns "1".
+// Check is the checker's machine: while a goroutine of its own proposes random configuration
+// changes forever, it writes "x" := "1", reads "x" back, and panics unless the read returns "1".
 //
 // That one comparison is a linearizability check: the checker is the only client that writes,
 // and its Get starts after its Put has been answered, so a linearizable store returns "1".
@@ -128,7 +119,13 @@ func Check(d Deployment) {
 	if !WellFormed(d) {
 		return
 	}
-	go reconfigure(d)
+	// reconfigure forever: a random change at a random replica, never waiting for it to be
+	// committed (a replica that is not the leader forwards it; one that is down drops it)
+	go func() {
+		for {
+			kvraft.Request(randomReplica(d), kvraft.ReqConf, opTimeout, kvraft.PutConfChange(nil, randomConfChange(d)))
+		}
+	}()
 	propose(d, kvraft.EncodeOp(1, kvraft.OpPut, "x", "1"))
 	got := propose(d, kvraft.EncodeOp(2, kvraft.OpGet, "x", ""))
 	if got != "1" {

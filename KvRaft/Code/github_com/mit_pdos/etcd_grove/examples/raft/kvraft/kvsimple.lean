@@ -62,11 +62,8 @@ noncomputable def below [GooseExts] [GoGlobalContext] : GoString :=
 noncomputable def randomReplica [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/raft/kvraft/kvsimple.randomReplica"
 
-noncomputable def randomChange [GooseExts] [GoGlobalContext] : GoString :=
-  go!"github.com/mit-pdos/etcd-grove/examples/raft/kvraft/kvsimple.randomChange"
-
-noncomputable def reconfigure [GooseExts] [GoGlobalContext] : GoString :=
-  go!"github.com/mit-pdos/etcd-grove/examples/raft/kvraft/kvsimple.reconfigure"
+noncomputable def randomConfChange [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/mit-pdos/etcd-grove/examples/raft/kvraft/kvsimple.randomConfChange"
 
 noncomputable def propose [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/raft/kvraft/kvsimple.propose"
@@ -131,7 +128,7 @@ noncomputable def Replica.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- below is a random number in [0, n) (0 if n is 0).
 
-    go: kvsimple.go:69:6 -/
+    go: kvsimple.go:70:6 -/
 noncomputable def below.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
@@ -157,7 +154,7 @@ noncomputable def below.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- randomReplica is the address of a random replica of d.
 
-    go: kvsimple.go:77:6 -/
+    go: kvsimple.go:78:6 -/
 noncomputable def randomReplica.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
@@ -173,14 +170,14 @@ noncomputable def randomReplica.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0")))))
 
-/-- randomChange is a random configuration change: a ConfChangeV2 of one to three changes, each
+/-- randomConfChange is a random configuration change: a ConfChangeV2 of one to three changes, each
     adding a voter, adding a learner or removing a replica (a random one of d's), with a random
     transition (automatic, or into a joint configuration left automatically or explicitly); or,
     one time in eight, the explicit leaving of a joint configuration (an empty ConfChangeV2).
     Raft refuses the ones it cannot apply.
 
-    go: kvsimple.go:86:6 -/
-noncomputable def randomChange.impl [GooseExts] [GoGlobalContext] : val :=
+    go: kvsimple.go:87:6 -/
+noncomputable def randomConfChange.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeV2.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeV2.ty)))) (Val #())))
   (Seq (App (Val exceptionDo)
@@ -255,41 +252,11 @@ noncomputable def randomChange.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeV2.ty)))) (Var "$res0")))))
 
-/-- reconfigure proposes, forever, after a random pause below 40ms each time, a random
-    configuration change at a random replica, never waiting for it to be committed (a replica that
-    is not the leader forwards it; one that is down drops it).
-
-    go: kvsimple.go:104:6 -/
-noncomputable def reconfigure.impl [GooseExts] [GoGlobalContext] : val :=
-  (LamV "d"
-  (Seq (App (Val exceptionDo)
-  (Let "d" (App (Val (GoInstruction (GoAlloc Deployment.ty))) (Var "d"))
-  (App (App (App (Val doFor) (Lam BAnon
-  (Val #true))) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (Val doExecute)
-  (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad Deployment.ty))) (Var "d"))
-  (App (App (Val (GoInstruction (FuncResolve randomReplica []))) (Val #())) (Var "$a0")))
-  (Let "$a1" (Val #(W8 3))
-  (Let "$a2" (Val opTimeout)
-  (Let "$a3" (Let "$a0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.SliceType go.byte)))) (Val UntypedNil))
-  (Let "$a1" (App (Val (GoInstruction (Convert (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeV2.ty) _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeI.ty))) (Let "$a0" (App (Val (GoInstruction (GoLoad Deployment.ty))) (Var "d"))
-  (App (App (Val (GoInstruction (FuncResolve randomChange []))) (Val #())) (Var "$a0"))))
-  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.PutConfChange []))) (Val #())) (Var "$a0")) (Var "$a1"))))
-  (App (App (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.Request []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3")))))))))
-  (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (Convert go.uint64 _root_.Perennial.time.Duration.ty))) (Let "$a0" (App (Val (GoInstruction (Convert _root_.Perennial.time.Duration.ty go.uint64))) (App (Val (GoInstruction (GoOp GoMul _root_.Perennial.time.Duration.ty))) (Pair (Val #(W64 40)) (Val #(W64 1000000)))))
-  (App (App (Val (GoInstruction (FuncResolve below []))) (Val #())) (Var "$a0"))))
-  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.time.Sleep []))) (Val #())) (Var "$a0")))))))
-  (Lam BAnon
-  (Val #())))))
-  (Val #())))
-
 /-- propose proposes the operation op (kvraft.EncodeOp) through raft's log and returns its answer,
     retrying at random replicas until one answers. op is the same at every retry, so it takes
     effect once (kvraft applies an operation's encoding once).
 
-    go: kvsimple.go:114:6 -/
+    go: kvsimple.go:105:6 -/
 noncomputable def propose.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Lam "op"
@@ -330,20 +297,35 @@ noncomputable def propose.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))))
   (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0"))))))
 
-/-- Check is the checker's machine: while a goroutine of its own reconfigures the cluster at
-    random, it writes "x" := "1", reads "x" back, and panics unless the read returns "1".
+/-- Check is the checker's machine: while a goroutine of its own proposes random configuration
+    changes forever, it writes "x" := "1", reads "x" back, and panics unless the read returns "1".
 
     That one comparison is a linearizability check: the checker is the only client that writes,
     and its Get starts after its Put has been answered, so a linearizable store returns "1".
 
-    go: kvsimple.go:127:6 -/
+    go: kvsimple.go:118:6 -/
 noncomputable def Check.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Seq (App (Val exceptionDo)
   (Let "d" (App (Val (GoInstruction (GoAlloc Deployment.ty))) (Var "d"))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$a0" (App (Val (GoInstruction (GoLoad Deployment.ty))) (Var "d"))
-  (Let "$go" (App (Val (GoInstruction (FuncResolve reconfigure []))) (Val #()))
+  (Let "$go" (Lam BAnon
+  (Seq (App (Val exceptionDo)
+  (App (App (App (Val doFor) (Lam BAnon
+  (Val #true))) (Lam BAnon
+  (App (Val doExecute)
+  (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad Deployment.ty))) (Var "d"))
+  (App (App (Val (GoInstruction (FuncResolve randomReplica []))) (Val #())) (Var "$a0")))
+  (Let "$a1" (Val #(W8 3))
+  (Let "$a2" (Val opTimeout)
+  (Let "$a3" (Let "$a0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.SliceType go.byte)))) (Val UntypedNil))
+  (Let "$a1" (App (Val (GoInstruction (Convert (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeV2.ty) _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeI.ty))) (Let "$a0" (App (Val (GoInstruction (GoLoad Deployment.ty))) (Var "d"))
+  (App (App (Val (GoInstruction (FuncResolve randomConfChange []))) (Val #())) (Var "$a0"))))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.PutConfChange []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.Request []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3")))))))))
+  (Lam BAnon
+  (Val #()))))
+  (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad Deployment.ty))) (Var "d"))
@@ -373,7 +355,7 @@ noncomputable def Check.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (App (Val (GoInstruction (FuncResolve propose []))) (Val #())) (Var "$a0")) (Var "$a1"))))))))
   (App (Val doExecute)
   (Fork
-  (App (Var "$go") (Var "$a0")))))))))
+  (App (Var "$go") (Val #()))))))))
   (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad Deployment.ty))) (Var "d"))
   (App (App (Val (GoInstruction (FuncResolve WellFormed []))) (Val #())) (Var "$a0"))))
   (App (Val doReturn)
@@ -454,8 +436,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   Replica_unfold : FuncUnfold Replica [] Replica.impl
   below_unfold : FuncUnfold below [] below.impl
   randomReplica_unfold : FuncUnfold randomReplica [] randomReplica.impl
-  randomChange_unfold : FuncUnfold randomChange [] randomChange.impl
-  reconfigure_unfold : FuncUnfold reconfigure [] reconfigure.impl
+  randomConfChange_unfold : FuncUnfold randomConfChange [] randomConfChange.impl
   propose_unfold : FuncUnfold propose [] propose.impl
   Check_unfold : FuncUnfold Check [] Check.impl
   import_time_Assumption : _root_.Perennial.time.Assumptions
@@ -468,8 +449,7 @@ attribute [instance] Assumptions.Deployment_instance
   Assumptions.Replica_unfold
   Assumptions.below_unfold
   Assumptions.randomReplica_unfold
-  Assumptions.randomChange_unfold
-  Assumptions.reconfigure_unfold
+  Assumptions.randomConfChange_unfold
   Assumptions.propose_unfold
   Assumptions.Check_unfold
   Assumptions.import_time_Assumption

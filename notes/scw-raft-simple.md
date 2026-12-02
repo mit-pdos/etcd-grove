@@ -9,11 +9,14 @@ Branch `scw-raft-simple/2026-12-02`. Go: `examples/raft/kvraft/kvsimple/` (`kvsi
 `kvsimple_test.go`). Statement draft (it elaborates; no proof yet):
 `KvRaft/Spec/github_com/mit_pdos/etcd_grove/examples/raft/kvraft/kvsimple/TopLevelRobustness.lean`.
 
-Revised the same day on Upamanyu's review ("just do a write, then a read, then an assertion,
+Revised twice the same day on Upamanyu's reviews ("just do a write, then a read, then an assertion,
 with a concurrent thread doing random reconfiguration. I don't see reconfig in this Check
 function"). The first version had a loop of four Puts, each followed by a Get and a Read of two
-keys, and separate reconfiguration machines (`Reconfigure`, `Deployment.Reconfigurers`). This
-note describes the revised version.
+keys, and separate reconfiguration machines (`Reconfigure`, `Deployment.Reconfigurers`). The
+second version moved the reconfiguration into a `go reconfigure(d)` with a random pause. On the
+second review ("I want to see the reconfigure calls more visible ... the loop that runs forever,
+with NO pauses because the SCW doesn't need to do any timing things, in the Check function"), the
+loop is written in `Check` itself, with no pause. This note describes that version.
 
 ## What the statement says
 
@@ -38,8 +41,9 @@ is no premise on `d`: every program checks `WellFormed(d)` first and returns if 
   (`RunNode.wp_proof`, crash-safe) and client request (`Request.spec`) are exactly the two pieces a
   simple workload needs. A sibling module with its own `go.mod` would need a project, a part and
   its own copies of kvraft's modules. A subpackage needs one line in `etc/goose.py`.
-- **`Check` is the whole story**: `go reconfigure(d)`, then `propose` of the Put, then `propose`
-  of the Get, then `if got != "1" { panic }`. There is no porcupine, history, model or loop.
+- **`Check` is the whole story**: `go func() { for { kvraft.Request(<random replica>, ReqConf, …,
+  randomConfChange(d)) } }()`, then `propose` of the Put, then `propose` of the Get, then
+  `if got != "1" { panic }`. There is no porcupine, history, model or loop.
   `propose` retries at random replicas until one answers, with the same encoding each time
   (operation ids 1 and 2; kvraft applies an encoding once). Only the checker writes, and its Get
   starts after its Put is answered, so in any linearizable store the Get returns `"1"`. The doc
@@ -47,9 +51,13 @@ is no premise on `d`: every program checks `WellFormed(d)` first and returns if 
 - **No Read through ReadIndex.** The Get goes through the log, which is enough to check that a
   committed write survives reconfigurations and crashes. The read index would add a second read
   path and a second comparison, and the request was one Get.
-- **The reconfiguration goroutine** (`reconfigure`) loops forever. It waits a random pause below
-  40 ms, then proposes a random `ConfChangeV2` at a random replica, without waiting for the
-  commit. The change has one to three single changes (add a voter, add a learner, or remove a
+- **The reconfiguration goroutine**, inline in `Check`, loops forever with no pause. Each
+  iteration proposes a random `ConfChangeV2` (`randomConfChange`) at a random replica, without
+  waiting for the commit. The loop has no timing of its own. The only timeout is `kvraft.Request`'s
+  `opTimeout` (300 ms), which it needs to return from a replica that is down or partitioned. Each
+  request waits for the replica's `ProposeConfChange` to return, so the loop runs at the speed of
+  request round trips; against a replica that is down, the dial is refused at once and the loop
+  moves on. The change has one to three single changes (add a voter, add a learner, or remove a
   node, each naming a random replica of `d`) with a random transition (automatic, joint implicit
   or joint explicit). One time in eight it is the empty `ConfChangeV2` that leaves a joint
   configuration. This is a subset of kvcheck's distribution: it drops `UpdateNode`, the V1
@@ -76,7 +84,7 @@ is no premise on `d`: every program checks `WellFormed(d)` first and returns if 
 - **Bounds**: `kvsimpleStepBound = 2^61` (kvraft's proof's cap, `readyFits_intro`) and
   `kvsimpleThreads = kvsimpleStepBound + 1`, which excludes nothing. Both are named.
 
-## Tests (`go test ./kvsimple` in `examples/raft/kvraft`, 3-10 s)
+## Tests (`go test ./kvsimple` in `examples/raft/kvraft`, 2-10 s)
 
 - `TestDeployment` runs real deployments on loopback with (replicas, voters) of (1,1), (3,3),
   (3,1) and (5,3). Every machine is a process of the test binary running `Replica` or `Check`.
@@ -88,8 +96,10 @@ is no premise on `d`: every program checks `WellFormed(d)` first and returns if 
   - A run counts only if, while the checker ran, a replica reported a configuration other than
     the bootstrap one (only the checker's goroutine changes it) and a replica crashed. With one
     replica no change can apply, so the configuration condition is waived there. Otherwise the
-    run is repeated with a fresh deployment, up to 20 times. With `-count=8` (32 subtests, 44
-    runs) all passed; most subtests need one run, (3,1) sometimes about ten.
+    run is repeated with a fresh deployment, up to 20 times. With the loop unpaced, `-count=8`
+    (32 subtests, 47 runs) all passed in 32 s: average subtest times 0.1 s (1,1), 0.7 s (3,3),
+    1.8 s (3,1) and 1.4 s (5,3). The unpaced loop did not flood raft to the point of stalling the
+    checker. Most subtests need one run, (3,1) sometimes about five.
 - `TestWellFormed`: the deployments it accepts (including an empty `Dir`), and each clause
   rejecting (no replica, no voter, too many voters, a duplicate address, a malformed address, an
   ephemeral port).
@@ -105,7 +115,7 @@ is no premise on `d`: every program checks `WellFormed(d)` first and returns if 
   the fixed options satisfying `ClusterConfig.Ok`. Then `RunNode.spec`, as in
   `kvraft_robust`'s proof. The crash part (the restart program, the file invariant) is kvraft's
   `TopLevelRobustness` proof, with kvcheck's machine replaced.
-- `reconfigure`: `Request.spec` with a ReqConf payload. Its answer is ignored, so it needs only
+- The reconfiguration goroutine: `Request.spec` with a ReqConf payload. Its answer is ignored, so it needs only
   the protocol's request side, as kvcheck's `reconfigure` does. No resource is shared with the
   checker's main thread.
 - `Check`: simpler than kvcheck's proof (lintest's history and porcupine). The invariant is that
