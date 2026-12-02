@@ -1,5 +1,5 @@
 name = "etcdGrove"
-defaultTargets = ["EtcdGrove", "RaftTla", "RaftWitness", "RaftNoAx", "PorcupineDag", "Bbolt", "WalTester", "SpecPlan", "Robustness", "Net", "KvRaft", "Vr", "Paxos", "SwiftPaxos", "Craq", "Epaxos", "EpaxosStar", "Rabia", "Gryff", "Hraft", "QuePaxa"]
+defaultTargets = ["EtcdGrove", "RaftTla", "RaftWitness", "RaftNoAx", "PorcupineDag", "Bbolt", "WalTester", "SpecPlan", "Robustness", "Net", "KvRaft", "Vr", "Paxos", "SwiftPaxos", "Craq", "Epaxos", "EpaxosStar", "Rabia", "Gryff", "GryffStar", "Hraft", "QuePaxa"]
 
 # Threads per `lean` (notes/STATUS.md, "Build performance (2026-12-02)"): Lake runs `LEAN_NUM_THREADS`
 # compiles at once (default: the cores), but `lean` ignores that variable and starts a thread pool of
@@ -228,6 +228,13 @@ globs = ["EpaxosStar.+"]
 [[lean_lib]]
 name = "Gryff"
 globs = ["Gryff.+"]
+
+# gryff-star (notes/epaxos-optimized-quorum-plan.md §13-14): gryff's fork with EPaxos*'s commit path and
+# recovery (etc/goose.py's project gryff-star, examples/dsverify/gryff-star) and its model. Its modules
+# declare Gryff's names: nothing outside GryffStar imports it.
+[[lean_lib]]
+name = "GryffStar"
+globs = ["GryffStar.+"]
 
 # The Lean certification of the TCP conformance checker's witnesses
 # (examples/net/conform/check/README.md, "Certification in Lean"): replays a witness and the run's

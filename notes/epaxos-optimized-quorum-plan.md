@@ -2730,3 +2730,90 @@ The model and G1's new parts need no change.
 - The copy's `NReplicas` (5) is left as is until G2's statement is drafted; the statement's range is
   chosen then (a one-line Go change to 3 if G3 is not done).
 - The estimate (G1 + G2: 21-35k lines, 75-115 helper-days, about 2-3x §7.2's) is reported on #76.
+
+# Notes for plan §14 (h144, G1.0 and G1.1; branch gryff-star-g1a/2026-12-02)
+
+### 14.8 G1.0 and G1.1 as done (h144, 2026-12-02)
+
+**G1.0 (infrastructure).**
+- `etc/goose.py`: project `gryff-star` (`local` `examples/dsverify/gryff-star`, root `GryffStar`,
+  gryff's configuration, `lean_roots` `gryff=GryffStar`). No prophecy patch yet (G2.0 ports
+  `etc/proph-patches/gryff/01-trace-prophecy.patch`).
+- **Go change needed for the translation** (commit "G1.0 (Go)"): goose's modelcheck refuses a copy of
+  a struct or array between two memory places (`docs/design/unsafe-memory.md`, R4). G0's handler had
+  twelve (`inst.initBase = preAccept.Base`, `lb.deps = inst.initDeps`, `lb.base = chosen.Base`, ...,
+  `ValTag` and `[5]int32`). Each now goes through a local (`gooseCopy30`-`41`, the fork's existing
+  T1 idiom). No behaviour change: `go vet` is clean and `go test ./src/gryff` passes. Note that
+  `go test ./src/...` fails at `src/genericsmr` on vet's printf check (`genericsmr.go:370`,
+  `log.Println` with `%v`). That file is unchanged from G0 and gryff's copy, so the failure is
+  probably the Go toolchain's newer vet, not G0. §13.2 says the suite passed.
+- `etc/gen-init.py`: `PLAIN_PARTS` entry `gryff-star` (gryff's, root `GryffStar`), with
+  `gryff_star_special`. It is gryff's configuration but for the package `gryff`: the G0 series
+  removed `tpa`, `paokr`, `aokr` and `deferMap`, and without the patch there is no `init()` (no
+  `traceProph`). A first `gen-init.py` run, made before copy-part's copies existed, gave
+  `gryffcommon/Init.lean` without `[HasExt reflectExt]`. A second run fixed it. Run copy-part first.
+- `etc/copy-part.py`: part `GryffStar` (sources `Gryff/`, main tree; roots the 17 package facts
+  `Proof/gryff/**/Base.lean` and `Model.Step`, `Model.Codec`). There are 42 copies: the model's
+  closure, which is `Kahn/Defs`, `Lab/*`, `Names`, `Proto/{Inv,InvDefs,InvPure,InvSteps,Fire,Model,
+  TagOrder,Epaxos}` and `Replica/{ExecModel,Tarjan}`.
+  **Departure from §14.4's G1.0 row:** `Pure`, `PureL*`, `Proto2*` and `Lib` are not copied.
+  - Each of them imports the model, directly or through `PureA`/`PureT`. `Lib/ReadFullLt` reaches
+    `N`/`Wire`.
+  - Copying them would copy most of `Gryff/`'s pure layer, which G1.1's model change then breaks.
+  - They are added (a root in `gryffstar_roots`) when G1.2-G1.6 take them over.
+- `lakefile.toml`: `lean_lib GryffStar` (glob `GryffStar.+`), in `defaultTargets`.
+- `etc/exit-check.py` needed no change: M1's per-part resolution covers it. It passes.
+- Checks: `lake build GryffStar` (VM, 5856 jobs) passes. `goose.py --check`, `gen-init.py --check`,
+  `copy-part.py --check`, `tier-check.py --check` and `exit-check.py` are ok.
+
+**G1.1 (the model, `GryffStar/Proof/gryff/Model/`).** The part's own files are `Types`, `Msg`,
+`StepBase`, `StepEpaxos`, `StepRecovery`, `StepExec`, `Step`, `Codec` and the new `Replay`. `GrN`
+and `StepGryff` stay copies.
+
+| file | what changed |
+|---|---|
+| `Types` | `Copy` + `initCmds : Option (List Cmd)` (none = Go's nil, EPaxos*'s ⊥), `initSeq/initDeps/initBase`, `waitingK`; `LB` rewritten (ballot, status, allEqual, preAcceptOKs, preAcceptsSent, acceptOKs, the union `cmds/seq/deps/base`, `preparing/validating/waiting`, `prepareReplies`, `qSize`, `rmax`, `validateOKs`, `nValidateOKs`, `inv` as one list of triples, numReplicasExecuted, repliedClient); `RecoveryInstance` gone; `PrepareReplyM` moved here (with `initSeq/initDeps/initBase`); `RState.waitingRecoveries`; `nilDeps` (Go's `nilDeps()`) replaces the all-zero `nildeps` |
+| `Msg` | `ValidateM`, `ValidateOKM` (three lists, as the wire), `WaitingM`; `preAcceptOK` gone |
+| `StepBase` | `quorumF`, `fastE` (`configureQuorums` literally, `lowerE`), `fastPathQuorum`, `slowQuorum`, `iw`; `bcastIds` (id-order loop of `bcastPrepare` and the Waiting broadcast); `FPQ` gone (`NHALF` kept for `StepGryff`) |
+| `StepEpaxos` | `conflictBatch`, `isPreAccepted`, `abal`, `inDeps`, `isNop`, `newInstance(Default)`, `newLB`, `raiseCrt`, `instOrDefault`, `modLB`, `storeBase`; `startPhase1` (records `preAcceptsSent`), `stepPreAccept` (EPaxos*'s pre, `init*`, `storeBase`), `acceptAsLeader`, `acceptNop`, `committedHere`, `commitAsLeader0`/`commitAsLeader`, `stepPreAcceptReply` (l. 22's rule with `fastPossible`), `stepAccept`, `stepAcceptReply`, `stepCommit`; and the wait: `recoveryLB`, `endWait` (`endWait70`, `endWait74`), `checkWaitingPass`, `checkWaitingF`, `checkWaiting` |
+| `StepRecovery` | `recoverOK`, `stepRecover`, `stepPrepare`, `LB.inQuorum`, `invRange`/`invalidates`/`invalidating`, `validateHere`, `addInv`/`LB.addInvalidating`, `stepValidateOK`, `stepValidate`, `recoverFromQuorum`, `stepPrepareReply`, `stepWaiting` |
+| `StepExec` | `handleExecuted`: no-op when `clientProposals` is empty (gryff-star); threshold `N/2 + 1` (was the constant 2) |
+| `Step` | dispatch: `validate`, `validateOK`, `waiting`; `preAcceptOK` gone |
+| `Codec` | 11 unused; 25-27 Validate, ValidateOK, Waiting; PrepareReply's `init*`; `decEv_enc`, `decEv_shorter` re-proved |
+| `Replay` (new) | `kahn.enabledB`/`runSched` (a checked schedule is `kahn.Reach`), a simulator `G` producing the traces, `replay_sound`; `replay_fast_validate`, `replay_waiting`, `replay_nop` at N = 3 by `decide +kernel` |
+
+**Modelling decisions (for G1.2-G1.6 and G2).**
+- **`checkWaiting` is re-entrant in Go.** `endWait`'s l. 76 commit calls `commitAsLeader`, which
+  ends with `checkWaiting()`. This nested call overwrites `e.waitingRecoveries`, and the outer pass
+  overwrites it again when it ends.
+  - The model mirrors this. `checkWaitingF fuel`: one pass over the list captured when the pass
+    began. A nested `checkWaiting` runs with one less fuel and reads the current list. At the end
+    of the pass, `still` is assigned.
+  - Running out of fuel is `dead`. The fuel is `(L + 1)^2 + 1` (L = entries). G1.2 must show
+    that this suffices.
+- **`nil` against empty.**
+  - `cmds` and `LB.cmds` keep `[]` for nil. Go distinguishes nil only in `isNop`, which is read only
+    on committed copies, and those are never nil. This is a G2.2 representation obligation.
+  - `initCmds` is an `Option`. EPaxos*'s ⊥ is visible to the invariant.
+  - `clientProposals` uses `[]` for nil: non-nil means non-empty.
+- **`inv` is one list of triples.** Go keeps three parallel slices, always appended together. This
+  is a G2.2 representation obligation. `ValidateOKM` keeps three lists, as the wire does, and the
+  handler zips them, as Go's `k < len(...)` loop does.
+- **The quorum sizes are functions of `nR`**: `quorumF`, `fastE`, `fastPathQuorum`, `slowQuorum`.
+  Go keeps them as handler fields, constant after `configureQuorums`. Every threshold in the new
+  handlers is written with them, not with N = 3 constants, so the new handlers are N-generic.
+  `GrN` still bounds N at 3: G3 widens it.
+- Statistics globals (`happy`, `slow`, `conflicted`, `weird`), `maxSeq` and the durable log are
+  not modelled, as before.
+
+**Lessons.**
+- With a bag network, a replay cannot name messages by sender. The simulator delivers "the n-th
+  oldest message of kind k to replica i", and the traces are recomputed from the simulator, so no
+  message is written by hand. `enabledB` re-checks every step against `kahn.Enabled`, so the
+  simulator is not trusted.
+- `as` is a keyword in Lean, so it cannot name a pattern variable (`a :: as`).
+- `replay_sound`'s argument must name `acts` (`(acts := ...)`), or `decide` sees a metavariable.
+
+**Lead decision (2026-12-02):** the gryff-star Go workaround (12 copies of a `ValTag`/`[5]int32` between
+memory locations routed through locals, `gooseCopy30`-`41`, goose's rule R4) is accepted: it is the fork's
+existing workaround, behaviour-preserving (`go vet` clean, `go test ./src/gryff` passes), not a protocol change.
