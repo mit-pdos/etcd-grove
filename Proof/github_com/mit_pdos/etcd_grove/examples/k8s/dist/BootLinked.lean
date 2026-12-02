@@ -75,7 +75,7 @@ theorem orchBootK (d : Deployment) (Hfips : crypto.fips140.GodebugFips140Off) (j
   ihave Hown := ownInitializing_of_empty (dist.getIsPkgInit (GF := etcd_dist.etcdDistGF)) $$ Hgs
   imodintro
   unfold orchProg
-  wp_apply (dist.wp_initialize' _ dist.getIsPkgInit_wf) $$ [Hown Hns] as ⟨-, #Hpkg⟩
+  wp_apply (dist.wp_initialize' Hfips _ dist.getIsPkgInit_wf) $$ [Hown Hns] as ⟨-, #Hpkg⟩
   · iframe
   wp_bind (deploymentLit d)
   iapply wp_deploymentLit
@@ -119,7 +119,7 @@ theorem nodeBootK (d : Deployment) (Hfips : crypto.fips140.GodebugFips140Off) (n
   ihave Hown := ownInitializing_of_empty (dist.getIsPkgInit (GF := etcd_dist.etcdDistGF)) $$ Hgs
   imodintro
   unfold nodeProg
-  wp_apply (dist.wp_initialize' _ dist.getIsPkgInit_wf) $$ [Hown Hns] as ⟨-, #Hpkg⟩
+  wp_apply (dist.wp_initialize' Hfips _ dist.getIsPkgInit_wf) $$ [Hown Hns] as ⟨-, #Hpkg⟩
   · iframe
   wp_bind (deploymentLit d)
   iapply wp_deploymentLit
@@ -157,7 +157,7 @@ end boot
 then each machine's boot from its share: members by `member_boot_dist` (lease mode `.none`), orchestrators by
 `orchBootK`, client machines by `nodeBootK`. -/
 theorem k8sBootNC_holds : K8sBootNC := by
-  intro gctx lctx sem srvA k8sA logA d Hd σs σo σn Hp Hfips G hb
+  intro gctx lctx sem srvA k8sA d Hd σs σo σn Hp Hfips G hb
   obtain ⟨boot, Hbf, Henv, Hσs, Hσo, Hσn, HEnv⟩ := Hp
   have hrb : receiptBound etcd_dist.etcdDistGF ≤ 2 ^ 48 := by unfold etcd_dist.etcdSteps at hb; exact hb
   have hV := etcd_putget_dist.wenv_nonempty (GF := etcd_dist.etcdDistGF) mvcc.api.mvccApi_names_nonempty_law_holds
