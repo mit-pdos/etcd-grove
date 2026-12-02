@@ -118,6 +118,10 @@ type tcluster struct {
 	replies []*bytes.Buffer // one client reply stream per proposal
 	props   []state.Command
 	execs   [][]event // execs[i]: the overwrites replica i's executor applied, in order
+	// minBase[v]: for the RMW proposed with new value v, the carstamp its committed base must reach
+	// (plan §9.1's (B), in review h132's form: for every majority M, the base is at least the
+	// smallest of M's stores at the invocation; noteInvocation)
+	minBase map[state.Value]gryffproto.Tag
 	log     []string
 	verbose bool
 	trace   bool // log every change of an instance's copy
@@ -236,7 +240,40 @@ func newCluster(t testing.TB, n int) *tcluster {
 	}
 	c.dead = make([]bool, n)
 	c.execs = make([][]event, n)
+	c.minBase = make(map[state.Value]gryffproto.Tag)
 	return c
+}
+
+// noteInvocation records, for an RMW about to be proposed with new value v on key k, the
+// carstamp its base must reach: the (floor(n/2)+1)-th largest of the replicas' stores of k (dead
+// ones included), the largest x with every majority holding a store at least x.
+func (c *tcluster) noteInvocation(k state.Key, v state.Value) {
+	var tags []gryffproto.Tag
+	for i := 0; i < c.n; i++ {
+		tags = append(tags, *c.e[i].R.GetStoreMetadata(k).Tag)
+	}
+	sort.Slice(tags, func(a, b int) bool { return tags[a].GreaterThan(tags[b]) })
+	c.minBase[v] = tags[c.n/2]
+}
+
+// baseError: an RMW committed with a base older than a write that completed (at a majority)
+// before it was invoked (plan §9.1's (B)), or "".
+func (c *tcluster) baseError() string {
+	for q := int32(0); q < int32(c.n); q++ {
+		for k := int32(0); k < testRowSize; k++ {
+			for i := 0; i < c.n; i++ {
+				in := c.e[i].InstanceSpace[q][k]
+				if !committed(in) || len(in.Cmds) == 0 {
+					continue
+				}
+				if req, ok := c.minBase[in.Cmds[0].V]; ok && req.GreaterThan(in.Base.T) {
+					return fmt.Sprintf("base: instance %d.%d committed at replica %d as %s, below %v, a store of every majority when it was invoked",
+						q, k, i, instString(in), req)
+				}
+			}
+		}
+	}
+	return ""
 }
 
 func (c *tcluster) logf(format string, args ...interface{}) {
@@ -699,7 +736,7 @@ func (c *tcluster) check() {
 	if len(c.panics) > 0 {
 		c.t.Fatalf("%s\nschedule:\n  %s", c.panics[0], strings.Join(c.log, "\n  "))
 	}
-	for _, f := range []func() string{c.agreementError, c.depsError, c.execError} {
+	for _, f := range []func() string{c.agreementError, c.depsError, c.execError, c.baseError} {
 		if s := f(); s != "" {
 			c.t.Fatalf("%s\nschedule:\n  %s", s, strings.Join(c.log, "\n  "))
 		}

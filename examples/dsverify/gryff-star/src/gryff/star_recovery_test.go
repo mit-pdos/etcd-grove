@@ -112,6 +112,13 @@ func explore(t testing.TB, n int, seed int64, steps int) *tcluster {
 	rng := rand.New(rand.NewSource(seed))
 	c := newCluster(t, n)
 	c.trace = os.Getenv("GRYFF_TRACE") != ""
+	if e := envInt("GRYFF_E", -1); e >= 0 {
+		// gryff-star: a fast quorum of n - e by hand (a sanity check of the explorer: at N = 5,
+		// e = 2 breaks (B), plan §9.3)
+		for i := 0; i < n; i++ {
+			c.e[i].fastE = e
+		}
+	}
 	nprop := 0
 	ts := int32(1)
 	act := func() {
@@ -138,6 +145,7 @@ func explore(t testing.TB, n int, seed int64, steps int) *tcluster {
 				if nprop > 1 && rng.Intn(2) == 0 {
 					old = int64(100 + rng.Intn(nprop-1))
 				}
+				c.noteInvocation(state.Key(k), state.Value(100+nprop-1))
 				c.propose(int32(rng.Intn(n)), cas(k, old, int64(100+nprop-1)))
 			}
 		case x < 77:
@@ -166,11 +174,34 @@ func explore(t testing.TB, n int, seed int64, steps int) *tcluster {
 			k := state.Key(1 + rng.Intn(2))
 			tag := gryffproto.Tag{Ts: ts, Cid: 50, Rmwc: 0}
 			v := state.Value(1000 + ts)
-			c.logf("overwrite %d=%d %v at %d", k, v, tag, i)
-			c.onReplica(i, "HandleOverwrite", func() { c.e[i].R.HandleOverwrite(k, v, &tag) })
+			if rng.Intn(2) == 0 {
+				c.logf("overwrite %d=%d %v at %d", k, v, tag, i)
+				c.onReplica(i, "HandleOverwrite", func() { c.e[i].R.HandleOverwrite(k, v, &tag) })
+			} else {
+				// gryff-star: a write that completes, at a random majority
+				for _, j := range rng.Perm(n)[:n/2+1] {
+					j := int32(j)
+					c.logf("overwrite %d=%d %v at %d (completing)", k, v, tag, j)
+					c.onReplica(j, "HandleOverwrite", func() { c.e[j].R.HandleOverwrite(k, v, &tag) })
+				}
+			}
 		}
 	}
+	crashMode := os.Getenv("GRYFF_CRASH") != ""
+	crashed := 0
 	for s := 0; s < steps && len(c.panics) == 0; s++ {
+		if crashMode && crashed < (n-1)/2 && rng.Intn(100) < 2 {
+			// gryff-star: crash-stop of a replica (at most f): what it already sent is still
+			// delivered, nothing reaches it, and it never restarts; its peers' Alive flags stay set
+			// (genericsmr never clears them)
+			i := int32(rng.Intn(n))
+			if !c.dead[i] {
+				c.dead[i] = true
+				crashed++
+				c.logf("crash %d", i)
+			}
+			continue
+		}
 		act()
 	}
 	// heal, then recover until every known instance is committed everywhere alive
@@ -201,6 +232,20 @@ func explore(t testing.TB, n int, seed int64, steps int) *tcluster {
 	}
 	c.settle()
 	return c
+}
+
+// stuckError: after explore's end, an instance a live replica knows of but has not committed
+// (every live replica recovers what it knows; at most f replicas are dead), or "".
+func (c *tcluster) stuckError() string {
+	for i := int32(0); i < int32(c.n); i++ {
+		if c.dead[i] {
+			continue
+		}
+		if u := c.knownUncommitted(i); len(u) > 0 {
+			return fmt.Sprintf("stuck: replica %d knows %v uncommitted after recovery", i, u)
+		}
+	}
+	return ""
 }
 
 // executorRecoveries: the instances replica i's executor would ask to recover once their grace
@@ -256,7 +301,7 @@ func TestGExplore(t *testing.T) {
 			ct := &collectT{TB: t}
 			c := explore(ct, n, seed, steps)
 			for _, l := range c.log {
-				for _, k := range []string{"recover ", "deliver TryPreAccept ", "deliver TryPreAcceptReply", "deliver EAccept", "deliver ECommit", "deliver Prepare "} {
+				for _, k := range []string{"recover ", "deliver Validate ", "deliver ValidateOK", "deliver Waiting", "deliver EAccept", "deliver ECommit", "deliver Prepare "} {
 					if strings.HasPrefix(l, k) {
 						stats[k]++
 					}
@@ -281,8 +326,10 @@ func TestGExplore(t *testing.T) {
 			msg := ""
 			if len(c.panics) > 0 {
 				msg = c.panics[0]
+			} else if s := c.stuckError(); s != "" {
+				msg = s
 			} else {
-				for _, f := range []func() string{c.agreementError, c.depsError, c.execError} {
+				for _, f := range []func() string{c.agreementError, c.depsError, c.execError, c.baseError} {
 					if s := f(); s != "" {
 						msg = s
 						break
@@ -322,8 +369,11 @@ func joinLog(l []string) string {
 
 // classify: a failure's class, for counting (the panic's site or the check that failed).
 func classify(msg string) string {
-	for _, p := range []string{"interface conversion", "index out of range", "nil pointer", "instance ", "interfering", "key "} {
+	for _, p := range []string{"interface conversion", "index out of range", "nil pointer", "stuck: ", "base: ", "instance ", "interfering", "key "} {
 		if i := indexOf(msg, p); i >= 0 {
+			if p == "base: " || p == "stuck: " {
+				return p[:len(p)-2]
+			}
 			if j := indexOf(msg, "(at "); j >= 0 && p != "instance " && p != "interfering" && p != "key " {
 				return msg[i:i+len(p)] + " " + msg[j:]
 			}
