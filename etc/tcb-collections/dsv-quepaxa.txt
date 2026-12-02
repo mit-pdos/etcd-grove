@@ -4,7 +4,8 @@
 # closed theorem `quepaxa_remote_robust` (examples/quepaxanet/TopLevelRobustness.lean: twelve
 # machines, Robust [] under DistDeploy; the statement,
 # Dsverify/Spec/raxos/examples/quepaxanet/TopLevelRobustness.lean, takes as visible premises the
-# `InitHyp`s of go-redis v8 and grpc and the library hypotheses `PbHyp`, `GrpcHyp`, `GrpcWorldHyp`,
+# `InitHyp` of go-redis v8 (grpc's initializer the main tree's proof since quepaxa-port, plan
+# §8 step 5, which brings grpclog's `initFuncsOk` and `proto.EqualStatus`) and the library hypotheses `PbHyp`, `GrpcHyp`, `GrpcWorldHyp`,
 # `MapHyp` of Dsverify/Proof/raxos/Hyp.lean, over an arbitrary vocabulary `QpVocab`). Its axioms:
 # the baseline below.
 # dsv-fix4 (mit-pdos/etcd-grove#49 fix 4): the library functions are per-function trust-boundary
@@ -34,10 +35,12 @@
 # `axiom X`/`sorry X`: the baseline.
 roots ^Dsverify/Proof/raxos/
 axiom Perennial.encoding.gob.wp_initialize'
+axiom Perennial.google_golang_org.grpc.grpclog.initFuncsOk
 axiom Perennial.gopkg_in.yaml_v2.wp_initialize'
 axiom Perennial.math.rand.Seed.wp_proof
 axiom Perennial.raxos.hyp.fmt.Println.wp_proof
 axiom Perennial.raxos.hyp.proto.Marshal.wp_proof
 axiom Perennial.raxos.hyp.proto.Unmarshal.wp_proof
+axiom proto.EqualStatus.wp_proof
 opaque Perennial.raxos.msg.clientMI
 opaque Perennial.raxos.msg.replicaMI
