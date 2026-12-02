@@ -12,14 +12,15 @@ straight to its outboxes, plan §12.9); the invariant holds `CReachable S` (the 
 reachable), from which `CInv S` follows by M2's theorem (`epInv_cinv`: `cInv_reachable`); the wire's
 messages are the model's through `absMsg` (`epaxos/GhostDefs.lean`), stream by stream (`netOk`).
 
-**The steps** (the laws the handlers' proofs use, each a `CStep` of the authoritative system): so far
-`ep_beTheLeader`, `ep_sendUpd`, `ep_sendLost`; the handler, recovery, proposal and executor steps are
-B3's second half (`b3-design.md` §4). `ep_deliver` is blocked: the code does not deliver a
-stream in order, the model does (`b3-design.md` §0).
+**The steps** (the laws the handlers' proofs use, each a `CStep` of the authoritative system):
+`ep_beTheLeader`, `ep_sendUpd`, `ep_sendLost`, `ep_recover`, the executor's `ep_execSCC`, `ep_execCmd`,
+`ep_instDone`, `ep_execBump`; `handlePropose`'s (`ep_propose`, `ep_clientPropose`) are in
+`Interface/EpaxosRep.lean` (they name the framework's `opTok`). `ep_deliver` and the `lose` of a
+handed message wait for M1's bag network (plan §12.11).
 -/
 module
 
-public import EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.GhostSend
+public import EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.GhostExec
 
 @[expose] public section
 
@@ -260,6 +261,65 @@ theorem ep_sendLost (to : Nat) (m : model.Msg WCmd) (rest : List (model.Msg WCmd
     ⊢ inv protoN (epInv (GF := GF) γ) -∗ outboxFrag γ i to (m :: rest) ={E}=∗ outboxFrag γ i to rest := by
   rw [epInv_unseal]; unfold epInvDef outboxFrag
   exact ep_sendLostB γ protoN E i to m rest hE hne
+
+/-- `startRecoveryForInstance(x)` on a request carrying `crtLb γ i x.q n` with `x.i ≤ n` (the request the
+executor made from its fragment: `CStep.recover`, every peer alive, the lead's decision (c′): the peers
+the code skips are dropped by `ep_sendLost`). -/
+theorem ep_recover (σ : RS) (x : InstId) (n : Int) (hE : ↑protoN ⊆ E) (hi : i < nR) (hq : x.q < nR)
+    (hn : (x.i : Int) ≤ n) :
+    ⊢ inv protoN (epInv (GF := GF) γ) -∗ repFrag γ i σ -∗ repIdle γ i -∗ crtLb γ i x.q n -∗ £ 1 ={E}=∗
+      repFrag γ i (hRecover σ (fun _ => true) x).1 ∗ outsOk γ i (hRecover σ (fun _ => true) x).2 := by
+  rw [epInv_unseal, repIdle_eq, outsOk_eq]; unfold epInvDef repFrag crtLb
+  exact ep_recoverB γ protoN E i σ x n hE hi hq hn
+
+/-- The executor starts component `C` (Tarjan popped it; `sort.Sort`): `CStep.execSCC`. -/
+theorem ep_execSCC (σ : RS) (log : List InstId) (eut : List Int) (C : List InstId)
+    (hE : ↑protoN ⊆ E) (hi : i < nR) (hC : sccReadyAt σ log C) :
+    ⊢ inv protoN (epInv (GF := GF) γ) -∗ repFrag γ i σ -∗ curFrag γ i [] 0 -∗ exFrag γ i log eut -∗
+      £ 1 ={E}=∗ repFrag γ i σ ∗ curFrag γ i (sccSort σ C) 0 ∗ exFrag γ i log eut := by
+  rw [epInv_unseal]; unfold epInvDef repFrag curFrag exFrag
+  exact ep_execSCCB γ protoN E i σ log eut C hE hi hC
+
+/-- What a command's reply rests on (`slotFiredB`): unless the command is NONE, if its instance's
+record holds its leader's proposals, the slot's proposal has fired with output `o`. -/
+def slotFired (γ : EpNames) (w : InstRec WCmd) (idx : Nat) (c : WCmd) (o : KvO) : IProp GF :=
+  slotFiredB γ w idx c o
+
+/-- One iteration of the executor's per-command loop: command `idx` of instance `x` (record `w`),
+`CStep.execCmd`. If its slot is executed for the first time anywhere, its op linearizes here (the
+escrow fires from `S.kv` with the second credit), hence the mask with the escrows and the clients'
+namespace. Either way the slot's op has fired with the command's output against the replica's
+executed sequences (`lexecAt`, of which its store is the replay). `hI` is M2's theorem. -/
+theorem ep_execCmd (hI : ∀ T : Sys WCmd, Reachable T → Inv T) (σ : RS) (x : InstId)
+    (rest : List InstId) (w : InstRec WCmd) (idx : Nat) (log : List InstId) (eut : List Int)
+    (hE : ↑protoN ⊆ E) (hEe : ↑escrowN ⊆ E) (hEc : ⊤ \ epEop ⊆ E) (hi : i < nR)
+    (hw : σ.inst x = some w) (hidx : idx < (w.cmds.getD []).length) :
+    ⊢ inv protoN (epInv (GF := GF) γ) -∗ repFrag γ i σ -∗ curFrag γ i (x :: rest) idx -∗
+      exFrag γ i log eut -∗ £ 2 ={E}=∗
+      repFrag γ i σ ∗ curFrag γ i (x :: rest) (idx + 1) ∗ exFrag γ i log eut ∗
+      slotFired γ w idx ((w.cmds.getD []).getD idx default)
+        (CSys.outOf (lexecAt σ log (x :: rest) idx) ((w.cmds.getD []).getD idx default)) := by
+  rw [epInv_unseal]; unfold epInvDef repFrag curFrag exFrag slotFired
+  exact ep_execCmdB hI γ protoN E i σ x rest w idx log eut hE hEe hEc protoN_escrowN_disj
+    protoN_epEop hi hw hidx
+
+/-- The executor ends instance `x` (`w.Status = EXECUTED`): `x` joins the log (`CStep.instDone`). -/
+theorem ep_instDone (σ : RS) (x : InstId) (rest : List InstId) (w : InstRec WCmd) (log : List InstId)
+    (eut : List Int) (hE : ↑protoN ⊆ E) (hi : i < nR) (hw : σ.inst x = some w) :
+    ⊢ inv protoN (epInv (GF := GF) γ) -∗ repFrag γ i σ -∗
+      curFrag γ i (x :: rest) (w.cmds.getD []).length -∗ exFrag γ i log eut -∗ £ 1 ={E}=∗
+      repFrag γ i σ ∗ curFrag γ i rest 0 ∗ exFrag γ i (log ++ [x]) eut := by
+  rw [epInv_unseal]; unfold epInvDef repFrag curFrag exFrag
+  exact ep_instDoneB γ protoN E i σ x rest w log eut hE hi hw
+
+/-- The executor's scan moves `ExecedUpTo[q]` over an executed instance (`CStep.execBump`). -/
+theorem ep_execBump (σ : RS) (cur : List InstId) (idx : Nat) (log : List InstId) (eut : List Int)
+    (q : Nat) (e : Int) (hE : ↑protoN ⊆ E) (hi : i < nR) (hq : q < nR) (he : eut[q]? = some e)
+    (hlog : (⟨q, (e + 1).toNat⟩ : InstId) ∈ log) :
+    ⊢ inv protoN (epInv (GF := GF) γ) -∗ repFrag γ i σ -∗ curFrag γ i cur idx -∗ exFrag γ i log eut -∗
+      £ 1 ={E}=∗ repFrag γ i σ ∗ curFrag γ i cur idx ∗ exFrag γ i log (eut.set q (e + 1)) := by
+  rw [epInv_unseal]; unfold epInvDef repFrag curFrag exFrag
+  exact ep_execBumpB γ protoN E i σ cur idx log eut q e hE hi hq he hlog
 
 end steps
 
