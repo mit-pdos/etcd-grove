@@ -8,7 +8,7 @@ modules of `row3-reader/2026-11-28` (`8c61990f29`) onto `lean` (`dc0999fbb2`), t
 
 ## START HERE (handoff)
 
-**Current: § "P4-3" at the end (P4 restated; STOPPED: `srvKeepInv` has no crashed side), § "P4-2" (gap 2 closed; P4's plan), § "CS-9" ((B') in Lean; STOPPED on `(h.r, h.jr) ∈ h.R`), § "CS-8" (the crash-aware law in Lean), § "CS-7", § "P4-1", § "CS-1" (the one-spec plan), § "TM-1" (state), § "T1-1".** (The bullets below are MG-1's, superseded.)
+**Current: § "P4-4" at the end (option 1 done; fresh boot slot; STOPPED at the restart slot), § "P4-3" (P4 restated), § "P4-2" (gap 2 closed; P4's plan), § "CS-9" ((B') in Lean; STOPPED on `(h.r, h.jr) ∈ h.R`), § "CS-8" (the crash-aware law in Lean), § "CS-7", § "P4-1", § "CS-1" (the one-spec plan), § "TM-1" (state), § "T1-1".** (The bullets below are MG-1's, superseded.)
 
 - Committed, checked (`etc/lean-check.py -a`, 0 errors): `crash/MemberGen.lean` (ported unchanged) and
   `crash/ClusterStartC.lean` (new: `memberPcD` and its pieces, moved verbatim from `MemberCrashBoot.lean`, and the
@@ -641,3 +641,42 @@ the three open items (WAL area tie, the image's split, the stop token in the slo
   phase half rides along and `Start` runs at `K = true`; `MainDeployment`/`MainDeploymentLogger` above it.
 - Sorries unchanged in count (3: P4, A, `clusterStartDCC`). No axiom or opaque added. `clusterStartDCC` not attempted.
 - Built: 20261202-194029-2933638 (green). WIP: none beyond the commit.
+
+## P4-4 (2026-12-02, agent P4-4 of etcd-grove-03): option 1, the fresh boot's slot; STOPPED at the restart slot
+
+**START HERE.**
+- **Option 1 (decided by etcd-grove-03), done** (`6e83ede317`): `srvKeepInv γ id dd γd Kb Kbc kr γph γt L` has body
+  `srvKeepBody … ∨ (crashed (hC := L.goose_crashGS) ∗ token γt)` (`SrvKeep.lean`), with `srvKeepInv_eq`,
+  `srvKeepInv_alloc` (content + `£ 2` → slot, half phase, `token γt`), `srvKeepInv_crash` (token + `crashed` →
+  `£ 2 ∗ ▷ content`, closed on the crashed side), `srvKeepInv_acc` (a code step: `notCrashed` refutes the crashed
+  side). The law binds `γt` beside `γph` (`∀ L γph γt kr`); no other text changed. The crash handler's step:
+  `memberKeepS_of_srvKeepInv` (`crash/MemberKeepSlot.lean`): handler's `£ 1` + slot + `crashed` + token →
+  `£ 1 ∗ memberKeepS …` (the handler's credit strips the later, one slot credit pays `memberKeepS`, the other is
+  left for `hcrash`'s `£ 1`). Credits balance: `CrashBootWpGT`'s handler gets `£ 1`.
+- **Fresh boot** (`crash/MemberSlotAlloc.lean`, new, no sorry): `wal_bootRes_splitK` (`wal.bootRes cfg ⊢
+  wal.bootResK cfg ∗ ∃ h, ⌜h.dir = srvWalDirOf dd⌝ ∗ srvWalKeep h`: `h` over the fresh area, other names arbitrary;
+  `.first` constrains only `h.dir`, the callee re-picks `h` when it moves the phase); `srvKeepFirst_alloc`
+  (`£ 2 ∗ wal.bootRes ∗ raftState init ∗ nodeVacant ∗ ghostMapAuth γd 1 ∅` → the law's fresh rows `wal.bootResK`,
+  `∃ x, nodeVacantA`, the slot at `.first false false false` + half phase + `token γt`). `nodeVacant` →
+  `nodeVacantA ∗ nodeCrashTok` is the existing `nodeVacant_arm` (`InvNodeRule`, importable): no API change. No
+  t7 file edited.
+- **`memberNamesShare`**: not needed at auth off: `γl` is a `∀` binder of `specArmF_distK` (`NewServerDistK.lean:97`),
+  so the boot allocates it fresh (`lease.lessorSlot_alloc`), and `Hγa` is `True` at `on = false`. (Not checked: that
+  no other row at lease mode `.none` ties `γl` to the cluster's `DistView.ls`.)
+- **STOPPED (a design step false in Lean): the restart slot.** The law's crash arm takes the slot at `.restart false`
+  with key `srvKeyR ρo νk h γm D`, whose content holds `srvDurKeep k.γ id νk h`, i.e. `rnDurInvK γ id νk h` with
+  `⌜νk.ν.h = h⌝` and `rnDurBodyK`'s `walHistH h Hs true` (`walDiskAtI h.dir h.γ.inc`, the history's authority
+  `h.γh`) and `walSyncedLb h.dir h.γ.inc`. `h : WalH` is the *open* WAL (`h.w` the handle, `h.γ` the shared
+  handle's names), which `NewServer` creates (`wal.Open` in `bootstrap`); the key fixes `k.h = h` before the call,
+  and raft's laws need `νk.ν.h` = the storage's WAL. So the boot cannot allocate `rnDurInvK` before `NewServer`
+  (`walFilesC` does give `walDiskAtI a.dir i d` at the files' incarnation, but not the handle). Options:
+  1. (recommended) restart phases like the first's: `.restart (n o : Bool)`, `n = false` holding `raftState S ∗
+     ∃ x, nodeCrashTok` (+ the WAL area's keep) and the key's `νk`/`h` constrained only from `n = true`
+     (`srvKeyR … : ph = .restart true _ → k.νk = νk ∧ k.h = h`); the callee moves `n` after `newRaftNode`.
+     `memberKeepS`/`memberKeepRc` (P6's keep) then need a "raft not yet moved" case, as `.first false` has.
+  2. Drop `νk`/`h` from `srvKeyR` (the slot's `∃ k` free in them): smaller, but P6's restart keep ties `h` to the
+     image (check what `memberKeepRc` needs).
+  Also open in the restart split: `srvWalKeep h` out of `walFilesC` (sealed, `WalRecsCrash.lean`; a law needed),
+  the snapshot keep is direct (the image's `snapDirKeep` row is `srvSnapKeepK` at `k.γd = γd`, `k.γm = γm`).
+- (3) (the run after `NewServer`, generalizing `MainLogger.wp_proof`) not started.
+- Sorries unchanged (3: P4, A, `clusterStartDCC`). No axiom or opaque. Build: see the report.
