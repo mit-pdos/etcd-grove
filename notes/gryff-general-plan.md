@@ -447,7 +447,7 @@ over replicas.
     The unit conversions do this anyway.
 - **Next: item 3**, the units bottom-up, each removing its transitional fixes.
 
-**Step 2 progress, item 3 begun (2026-12-02, helper h80, same branch, `7a226a8644`).**
+**Step 2 progress, item 3 begun (2026-12-02, helper h80, same branch, head `a00b588da8`).**
 - **The order is the import graph's, not the plan's unit order.** `PureT/Basic` imports
   `Pure/Agree`, which imports all of `PureA`; `Pure/Run` is below everything. A converted module
   (`variable [GrN]`) can use only converted lemmas (a lemma stated at `GrN.three` does not apply
@@ -456,9 +456,10 @@ over replicas.
   Concrete, Exec, StepBase, StepSim, StepExec, StepExecuted, StepExecuteOverwrite, StepHelp,
   StepRecover, StepRmw, StepPrepare, StepPrepareReply, StepFrame, StepAccept, StepCommit,
   StepAcceptReply, StepPreAcceptFrame, StepPreAcceptCases, StepPreAccept, StepPreAcceptReplyCases,
-  StepPreAcceptReply, Inv}` (**done**), then `PureA/{WitDefs, IntfDefs, IntfInv, IntfFun,
-  IntfFrame, WitShapes, WitSteps, IntfSteps, IntfConf, IntfSteps2, IntfSteps3, IntfSteps4,
-  IntfQuiet, IntfStep, IntfRun, AEStep, AEList, AEChain}`, `Pure/Agree`, `Pure/LinDefs`, then
+  StepPreAcceptReply, Inv, WitDefs, IntfDefs, IntfInv, IntfFun, IntfFrame, WitShapes, WitSteps,
+  IntfSteps, IntfConf, IntfSteps2, IntfSteps3, IntfSteps4, IntfQuiet, IntfStep, IntfRun, AEStep,
+  AEList, AEChain}` (**done**: all of `PureA` but `WitStep`/`WitRun`), then **next** `Pure/Agree`,
+  `Pure/LinDefs`, `PureL/{F4, StoreSteps, Store, Frame, …}`, `PureA/{WitStep, WitRun}`, then
   `PureL`, `PureLa`, `PureLb`, `PureT`, `PureP`, `PureLc`, ... interleaved (compute it from the
   imports: a depth-first walk of each module's `Gryff.*` imports). Non-model files with `Fin 3`:
   `PureA/Abstract` (done), `Proto/TagOrder` (the `frontier3_*` instances), `S/Mono`, `Names`.
@@ -479,20 +480,21 @@ over replicas.
   nR_le_three`; a transitional `nR_three_int` → delete it (and add `nR_le_three` if a bound is
   needed); `[0, 1, 2]` membership → `replicaNats` (`simpa [replicaNats]`); a fact of
   `RState.init` by `rfl` → `simp [RState.init, List.getD_eq_getElem?_getD, List.getElem?_replicate]`.
-  A file with no `Fin 3`/`3` needs no conversion (no `variable [GrN]`: it would add an unused
-  instance argument to every theorem).
+  A file that states facts about model functions needs `variable [GrN]` even without any `3`
+  (`IntfConf`, `IntfRun`: otherwise its lemmas are at `GrN.three` and a converted importer cannot
+  use them); only a file of model-free facts (`PureL/Peel`) stays without it.
+  Invariant and lemma statements say `nR` where they said 3 about replicas (`nR ≤ deps.length`,
+  `k < nR`, `n.1 < nR`, `confLen = nR`); deps arrays keep their 5 (`initDeps_length`,
+  `nR_le_five`). `Replica/ExecModel`'s `boxList` (rows 0..2) stays at 3: the executor's filter
+  is correct for N ≤ 3 (rows ≥ N hold no copy); converted users pass it `nR_le_three`.
 - **Matchers again:** a restated `match` on a model value (`outsOf`'s `match stepR …`) in an
   unconverted file is not `rfl` to the converted original; prove it by `rcases stepR … with _ |
   ⟨_, _⟩ <;> rfl` (`PureLa/ExecCount`, `Proto2P/Ops`). An unconverted file whose statement says
   `Fin 3` where a converted lemma says `Fin nR` may fail to `simp`/`rw` with it: write `Fin nR` in
   the unconverted file (it elaborates at `GrN.three`; `PureLb/WPlace`).
-- **The next batch, tried and reverted** (drafts in `/shared/tmp/zeldovich-proving-3/i76/h80/batch3/`,
-  converted by the script plus `IntfDefs`' `rid32_toNat`/`fin3_pigeon`/`fin3_other`): what broke
-  is `IntfInv` (`confLen = 3` → `nR`, as `CInv.crtLen`; `intf_init.ownRow`'s per-replica `rfl` →
-  an `RState.init` crt lemma), `IntfSteps`' `confLen`, `AEChain` (three spots), and `IntfFun`,
-  which is the real work of the batch: its `updateAttributes`/`mergeAttributes` lemmas are about
-  `forIn [0, 1, 2]` with `3 ≤ deps.length` and `k < 3` (become `forIn replicaNats`, `nR ≤
-  deps.length`, `k < nR`; `PureA/StepPreAcceptFrame`'s `updAttr_deps` shows the form).
+- **Transitional fixes still in converted files: none.** The ones left (`nR_three_int`,
+  `_hn3`, `replicaNats_three`, `initDeps_three`, the `rcases` for matchers) are all in unconverted
+  files and go with them.
 
 **Step 3: the N > 3 branch, for n ∈ {4, 5} (5-10 helper-weeks, 3-8k new lines, uncertain). Widens
 `WellFormed` to `2 <= N <= 5`, the code's maximum.**
