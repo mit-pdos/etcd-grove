@@ -2,6 +2,7 @@
 module
 
 public import Code.google_golang_org.protobuf.reflect.protoreflect
+public import Code.google_golang_org.protobuf.encoding.protowire
 public import Code.google_golang_org.protobuf.internal.pragma
 public import Perennial.Golang.Defn
 public import TrustedCode.google_golang_org.protobuf.proto
@@ -37,6 +38,11 @@ noncomputable def mergeOptions.ty [GooseExts] [GoGlobalContext] : go.GoType :=
   (go.GoType.Named go!"google.golang.org/protobuf/proto.mergeOptions" [])
 
 attribute [irreducible] mergeOptions.ty
+
+noncomputable def pbModelMessage.ty [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.Named go!"google.golang.org/protobuf/proto.pbModelMessage" [])
+
+attribute [irreducible] pbModelMessage.ty
 
 @[reducible] noncomputable def «struct#b984c7d3».fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
   [(go.field_decl.EmbeddedField go!"NoUnkeyedLiterals" _root_.Perennial.google_golang_org.protobuf.internal.pragma.NoUnkeyedLiterals.ty),
@@ -122,6 +128,9 @@ noncomputable def emptyBuf [GooseExts] [GoGlobalContext] : GoString :=
 noncomputable def wireTypes [GooseExts] [GoGlobalContext] : GoString :=
   go!"google.golang.org/protobuf/proto.wireTypes"
 
+noncomputable def errRequiredNotSet [GooseExts] [GoGlobalContext] : GoString :=
+  go!"google.golang.org/protobuf/proto.errRequiredNotSet"
+
 noncomputable def Error [GooseExts] [GoGlobalContext] : GoString :=
   go!"google.golang.org/protobuf/proto.Error"
 
@@ -139,6 +148,9 @@ noncomputable def Unmarshal [GooseExts] [GoGlobalContext] : GoString :=
 
 noncomputable def Marshal [GooseExts] [GoGlobalContext] : GoString :=
   go!"google.golang.org/protobuf/proto.Marshal"
+
+noncomputable def modelEmptyBytes [GooseExts] [GoGlobalContext] : GoString :=
+  go!"google.golang.org/protobuf/proto.modelEmptyBytes"
 
 noncomputable def emptyBytesForMessage [GooseExts] [GoGlobalContext] : GoString :=
   go!"google.golang.org/protobuf/proto.emptyBytesForMessage"
@@ -178,6 +190,12 @@ noncomputable def Clone [GooseExts] [GoGlobalContext] : GoString :=
 
 noncomputable def CloneOf [GooseExts] [GoGlobalContext] : GoString :=
   go!"google.golang.org/protobuf/proto.CloneOf"
+
+noncomputable def modelOf [GooseExts] [GoGlobalContext] : GoString :=
+  go!"google.golang.org/protobuf/proto.modelOf"
+
+noncomputable def stuck [GooseExts] [GoGlobalContext] : GoString :=
+  go!"google.golang.org/protobuf/proto.stuck"
 
 noncomputable def init.«0» [GooseExts] [GoGlobalContext] : GoString :=
   go!"google.golang.org/protobuf/proto.init.0"
@@ -230,8 +248,677 @@ noncomputable def Uint64 [GooseExts] [GoGlobalContext] : GoString :=
 noncomputable def String [GooseExts] [GoGlobalContext] : GoString :=
   go!"google.golang.org/protobuf/proto.String"
 
+/-- CheckInitialized returns an error if any required fields in m are not set.
+
+    go: checkinit.go:14:6 -/
+noncomputable def CheckInitialized.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "m"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "m" (App (Val (GoInstruction (GoAlloc Message.ty))) (Var "m"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr errRequiredNotSet))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (App (App (Val (GoInstruction (MethodResolve pbModelMessage.ty go!"PbModelIsInit"))) (Let "$a0" (App (Val (GoInstruction (Convert Message.ty (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (GoLoad Message.ty))) (Var "m")))
+  (App (App (Val (GoInstruction (FuncResolve modelOf []))) (Val #())) (Var "$a0")))) (Val #()))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals Message.ty))) (Pair (App (Val (GoInstruction (GoLoad Message.ty))) (Var "m")) (App (Val (GoInstruction (Convert go.untypedNil Message.ty))) (Val UntypedNil)))))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))
+
+/-- Unmarshal parses the wire-format message in b and places the result in m.
+    The provided message must be mutable (e.g., a non-nil pointer to a message).
+
+    See the [UnmarshalOptions] type if you need more control.
+
+    go: decode.go:61:6 -/
+noncomputable def Unmarshal.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "b"
+  (Lam "m"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "m" (App (Val (GoInstruction (GoAlloc Message.ty))) (Var "m"))
+  (Let "b" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "b"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad Message.ty))) (Var "m"))
+  (App (App (App (Val (GoInstruction (MethodResolve UnmarshalOptions.ty go!"modelUnmarshal"))) (Let "$v0" (Val #(W64 10000))
+  (App (Val (GoInstruction (CompositeLiteral UnmarshalOptions.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"RecursionLimit")) (ElementExpression go.int (Var "$v0")))])))) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
+
+/-- Unmarshal parses the wire-format message in b and places the result in m.
+    The provided message must be mutable (e.g., a non-nil pointer to a message).
+
+    go: decode.go:68:27 -/
+noncomputable def UnmarshalOptions.Unmarshal.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "o"
+  (Lam "b"
+  (Lam "m"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "o" (App (Val (GoInstruction (GoAlloc UnmarshalOptions.ty))) (Var "o"))
+  (Let "m" (App (Val (GoInstruction (GoAlloc Message.ty))) (Var "m"))
+  (Let "b" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "b"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad Message.ty))) (Var "m"))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType UnmarshalOptions.ty) go!"modelUnmarshal"))) (Var "o")) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef UnmarshalOptions.ty go!"RecursionLimit"))) (Var "o"))) (Val #(W64 0)))))
+  (Let "$r0" (Val #(W64 10000))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef UnmarshalOptions.ty go!"RecursionLimit"))) (Var "o")) (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #()))))))))
+  (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))))
+
+/-- Marshal returns the wire-format encoding of m.
+
+    This is the most common entry point for encoding a Protobuf message.
+
+    See the [MarshalOptions] type if you need more control.
+
+    go: encode.go:105:6 -/
+noncomputable def Marshal.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "m"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.byte)))) (Val #())))
+  (Let "$res1" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "m" (App (Val (GoInstruction (GoAlloc Message.ty))) (Var "m"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (Convert Message.ty (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (GoLoad Message.ty))) (Var "m")))
+  (App (App (Val (GoInstruction (FuncResolve modelOf []))) (Val #())) (Var "$a0")))
+  (Let "x" (App (Val (GoInstruction (GoAlloc pbModelMessage.ty))) (App (Val (GoInstruction (GoZeroVal pbModelMessage.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.SliceType go.byte)))) (Val UntypedNil))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad pbModelMessage.ty))) (Var "x"))
+  (App (App (App (Val (GoInstruction (MethodResolve MarshalOptions.ty go!"modelMarshal"))) (App (Val (GoInstruction (CompositeLiteral MarshalOptions.ty))) (LiteralValue []))) (Var "$a0")) (Var "$a1"))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Let "out" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.byte)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "out"))
+  (Let "$r1" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "out"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0"))) (Val #(W64 0)))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil)))) (Val #false)))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad pbModelMessage.ty))) (Var "x"))
+  (App (App (Val (GoInstruction (FuncResolve modelEmptyBytes []))) (Val #())) (Var "$a0")))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "out") (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "out") (Var "$r0"))))))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore pbModelMessage.ty))) (Pair (Var "x") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals Message.ty))) (Pair (App (Val (GoInstruction (GoLoad Message.ty))) (Var "m")) (App (Val (GoInstruction (Convert go.untypedNil Message.ty))) (Val UntypedNil)))))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.SliceType go.byte)))) (Val UntypedNil))
+  (Let "$r1" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))
+
+/-- Marshal returns the wire-format encoding of m.
+
+    go: encode.go:121:25 -/
+noncomputable def MarshalOptions.Marshal.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "o"
+  (Lam "m"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.byte)))) (Val #())))
+  (Let "$res1" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "o" (App (Val (GoInstruction (GoAlloc MarshalOptions.ty))) (Var "o"))
+  (Let "m" (App (Val (GoInstruction (GoAlloc Message.ty))) (Var "m"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (Convert Message.ty (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (GoLoad Message.ty))) (Var "m")))
+  (App (App (Val (GoInstruction (FuncResolve modelOf []))) (Val #())) (Var "$a0")))
+  (Let "x" (App (Val (GoInstruction (GoAlloc pbModelMessage.ty))) (App (Val (GoInstruction (GoZeroVal pbModelMessage.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.SliceType go.byte)))) (Val UntypedNil))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad pbModelMessage.ty))) (Var "x"))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType MarshalOptions.ty) go!"modelMarshal"))) (Var "o")) (Var "$a0")) (Var "$a1"))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Let "out" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.byte)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "out"))
+  (Let "$r1" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "out"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0"))) (Val #(W64 0)))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil)))) (Val #false)))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad pbModelMessage.ty))) (Var "x"))
+  (App (App (Val (GoInstruction (FuncResolve modelEmptyBytes []))) (Val #())) (Var "$a0")))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "out") (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "out") (Var "$r0"))))))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore pbModelMessage.ty))) (Pair (Var "x") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals Message.ty))) (Pair (App (Val (GoInstruction (GoLoad Message.ty))) (Var "m")) (App (Val (GoInstruction (Convert go.untypedNil Message.ty))) (Val UntypedNil)))))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.SliceType go.byte)))) (Val UntypedNil))
+  (Let "$r1" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #())))))))
+  (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
+
+/-- MODEL: emptyBytesForMessage (below) on a message of the model: m.ProtoReflect().IsValid() is
+    false exactly for a nil *T.
+
+    go: encode.go:138:6 -/
+noncomputable def modelEmptyBytes.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "x"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.byte)))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "x" (App (Val (GoInstruction (GoAlloc pbModelMessage.ty))) (Var "x"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$s" (App (Val (GoInstruction (GlobalVarAddr emptyBuf))) (Val #()))
+  (App (Val (GoInstruction (Slice (go.GoType.ArrayType 0 go.byte)))) (Pair (Pair (Var "$s") (Val #(W64 0))) (Val #(W64 0)))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (App (App (Val (GoInstruction (MethodResolve pbModelMessage.ty go!"PbModelIsNil"))) (App (Val (GoInstruction (GoLoad pbModelMessage.ty))) (Var "x"))) (Val #()))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.SliceType go.byte)))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0")))))
+
+/-- MarshalAppend appends the wire-format encoding of m to b,
+    returning the result.
+
+    This is a less common entry point than [Marshal], which is only needed if you
+    need to supply your own buffers for performance reasons.
+
+    go: encode.go:166:25 -/
+noncomputable def MarshalOptions.MarshalAppend.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "o"
+  (Lam "b"
+  (Lam "m"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.byte)))) (Val #())))
+  (Let "$res1" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "o" (App (Val (GoInstruction (GoAlloc MarshalOptions.ty))) (Var "o"))
+  (Let "m" (App (Val (GoInstruction (GoAlloc Message.ty))) (Var "m"))
+  (Let "b" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "b"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
+  (Let "$a1" (Let "$a0" (App (Val (GoInstruction (Convert Message.ty (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (GoLoad Message.ty))) (Var "m")))
+  (App (App (Val (GoInstruction (FuncResolve modelOf []))) (Val #())) (Var "$a0")))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType MarshalOptions.ty) go!"modelMarshal"))) (Var "o")) (Var "$a0")) (Var "$a1"))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0"))))))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals Message.ty))) (Pair (App (Val (GoInstruction (GoLoad Message.ty))) (Var "m")) (App (Val (GoInstruction (Convert go.untypedNil Message.ty))) (Val UntypedNil)))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
+  (Let "$r1" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))))
+  (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))))
+
+/-- growcap scales up the capacity of a slice.
+
+    Given a slice with a current capacity of oldcap and a desired
+    capacity of wantcap, growcap returns a new capacity >= wantcap.
+
+    The algorithm is mostly identical to the one used by append as of Go 1.14.
+
+    go: encode.go:238:6 -/
+noncomputable def growcap.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "oldcap"
+  (Lam "wantcap"
+  (Let "newcap" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (Let "$res0" (Var "newcap")
+  (Seq (App (Val exceptionDo)
+  (Let "wantcap" (App (Val (GoInstruction (GoAlloc go.int))) (Var "wantcap"))
+  (Let "oldcap" (App (Val (GoInstruction (GoAlloc go.int))) (Var "oldcap"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.int))) (Var "newcap"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "wantcap")) (App (Val (GoInstruction (GoOp GoMul go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "oldcap")) (Val #(W64 2)))))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.int))) (Var "wantcap"))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "newcap") (Var "$r0")))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "oldcap")) (Val #(W64 1024)))))
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoMul go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "oldcap")) (Val #(W64 2))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "newcap") (Var "$r0")))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.int))) (Var "oldcap"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoLe go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "newcap")) (Val #(W64 0)))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.int))) (Var "wantcap"))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "newcap") (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (App (App (Val doFor) (Lam BAnon
+  (If (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (Val #(W64 0)) (App (Val (GoInstruction (GoLoad go.int))) (Var "newcap")))) (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "newcap")) (App (Val (GoInstruction (GoLoad go.int))) (Var "wantcap")))) (Val #false)))) (Lam BAnon
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "newcap") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "newcap")) (App (Val (GoInstruction (GoOp GoDiv go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "newcap")) (Val #(W64 4)))))))))))
+  (Lam BAnon
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "newcap") (Var "$r0"))))))))))))
+  (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0")))))))
+
+/-- Merge merges src into dst, which must be a message with the same descriptor.
+
+    Populated scalar fields in src are copied to dst, while populated
+    singular messages in src are merged into dst by recursively calling Merge.
+    The elements of every list field in src is appended to the corresponded
+    list fields in dst. The entries of every map field in src is copied into
+    the corresponding map field in dst, possibly replacing existing entries.
+    The unknown fields of src are appended to the unknown fields of dst.
+
+    It is semantically equivalent to unmarshaling the encoded form of src
+    into dst with the [UnmarshalOptions.Merge] option specified.
+
+    go: merge.go:25:6 -/
+noncomputable def Merge.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "dst"
+  (Lam "src"
+  (Seq (App (Val exceptionDo)
+  (Let "src" (App (Val (GoInstruction (GoAlloc Message.ty))) (Var "src"))
+  (Let "dst" (App (Val (GoInstruction (GoAlloc Message.ty))) (Var "dst"))
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (App (Val (GoInstruction (MethodResolve pbModelMessage.ty go!"PbModelSelf"))) (Let "$a0" (App (Val (GoInstruction (Convert Message.ty (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (GoLoad Message.ty))) (Var "src")))
+  (App (App (Val (GoInstruction (FuncResolve modelOf []))) (Val #())) (Var "$a0")))) (Val #()))
+  (App (App (Val (GoInstruction (MethodResolve pbModelMessage.ty go!"PbModelMerge"))) (Let "$a0" (App (Val (GoInstruction (Convert Message.ty (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (GoLoad Message.ty))) (Var "dst")))
+  (App (App (Val (GoInstruction (FuncResolve modelOf []))) (Val #())) (Var "$a0")))) (Var "$a0"))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (FuncResolve stuck []))) (Val #())) (Val #())))
+  (App (Val doExecute)
+  (Val #()))))))
+  (Val #()))))
+
+/-- Clone returns a deep copy of m.
+    If the top-level message is invalid, it returns an invalid message as well.
+
+    go: merge.go:44:6 -/
+noncomputable def Clone.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "m"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc Message.ty))) (App (Val (GoInstruction (GoZeroVal Message.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "m" (App (Val (GoInstruction (GoAlloc Message.ty))) (Var "m"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (TypeAssert Message.ty))) (App (App (Val (GoInstruction (MethodResolve pbModelMessage.ty go!"PbModelClone"))) (Let "$a0" (App (Val (GoInstruction (Convert Message.ty (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (GoLoad Message.ty))) (Var "m")))
+  (App (App (Val (GoInstruction (FuncResolve modelOf []))) (Val #())) (Var "$a0")))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Message.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals Message.ty))) (Pair (App (Val (GoInstruction (GoLoad Message.ty))) (Var "m")) (App (Val (GoInstruction (Convert go.untypedNil Message.ty))) (Val UntypedNil)))))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil Message.ty))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Message.ty))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val (GoInstruction (GoLoad Message.ty))) (Var "$res0")))))
+
+/-- CloneOf returns a deep copy of m. If the top-level message is invalid,
+    it returns an invalid message as well.
+
+    go: merge.go:63:6 -/
+noncomputable def CloneOf.impl [GooseExts] [GoGlobalContext] (M : go.GoType) : val :=
+  (LamV "m"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc M))) (App (Val (GoInstruction (GoZeroVal M))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "m" (App (Val (GoInstruction (GoAlloc M))) (Var "m"))
+  (Let "$r0" (App (Val (GoInstruction (TypeAssert M))) (Let "$a0" (App (Val (GoInstruction (Convert M Message.ty))) (App (Val (GoInstruction (GoLoad M))) (Var "m")))
+  (App (App (Val (GoInstruction (FuncResolve Clone []))) (Val #())) (Var "$a0"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore M))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad M))) (Var "$res0")))))
+
+/-- modelOf: m's methods; a value without them is not modelled (stuck), a nil interface
+    included (protobuf-go panics on it, a nil dereference of m.ProtoReflect(), wherever it does not
+    treat it as empty).
+
+    go: model.go:86:6 -/
+noncomputable def modelOf.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "m"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc pbModelMessage.ty))) (App (Val (GoInstruction (GoZeroVal pbModelMessage.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "m" (App (Val (GoInstruction (GoAlloc (go.GoType.InterfaceType [])))) (Var "m"))
+  (Let "__p" (App (Val (GoInstruction (TypeAssert2 pbModelMessage.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.InterfaceType [])))) (Var "m")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "ok" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Let "x" (App (Val (GoInstruction (GoAlloc pbModelMessage.ty))) (App (Val (GoInstruction (GoZeroVal pbModelMessage.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad pbModelMessage.ty))) (Var "x"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore pbModelMessage.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok")))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (FuncResolve stuck []))) (Val #())) (Val #())))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "ok") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore pbModelMessage.ty))) (Pair (Var "x") (Var "$r0"))))))))))))))
+  (App (Val (GoInstruction (GoLoad pbModelMessage.ty))) (Var "$res0")))))
+
+/-- modelMarshal is MarshalOptions.marshal (encode.go:174-210) on a message of the model: the size
+    pass with the options' UseCachedSize (184-188), the buffer grown as protobuf-go grows it when
+    the size does not fit (189-192: growcap), the append pass reading the size caches (193-195:
+    MarshalUseCachedSize set whatever the options), a size mismatch returned as the append returned
+    it (199-205: protobuf-go wraps it, a value not modelled), then, unless AllowPartial, the
+    required-field check (206-209). Deterministic changes nothing in pbgen's subset (no maps, no
+    extensions, no lazy fields: the only places internal/impl's encoder reads it).
+
+    go: model.go:106:25 -/
+noncomputable def MarshalOptions.modelMarshal.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "o"
+  (Lam "b"
+  (Lam "x"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.byte)))) (Val #())))
+  (Let "$res1" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "o" (App (Val (GoInstruction (GoAlloc MarshalOptions.ty))) (Var "o"))
+  (Let "x" (App (Val (GoInstruction (GoAlloc pbModelMessage.ty))) (Var "x"))
+  (Let "b" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "b"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef MarshalOptions.ty go!"UseCachedSize"))) (Var "o")))
+  (App (App (Val (GoInstruction (MethodResolve pbModelMessage.ty go!"PbModelSize"))) (App (Val (GoInstruction (GoLoad pbModelMessage.ty))) (Var "x"))) (Var "$a0")))
+  (Let "n" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
+  (Let "$a1" (Val #true)
+  (App (App (App (Val (GoInstruction (MethodResolve pbModelMessage.ty go!"PbModelAppend"))) (App (Val (GoInstruction (GoLoad pbModelMessage.ty))) (Var "x"))) (Var "$a0")) (Var "$a1"))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Let "out" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.byte)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "out"))
+  (Let "$r1" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr errRequiredNotSet))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (If (If (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef MarshalOptions.ty go!"AllowPartial"))) (Var "o"))) (Val #true) (App (App (Val (GoInstruction (MethodResolve pbModelMessage.ty go!"PbModelIsInit"))) (App (Val (GoInstruction (GoLoad pbModelMessage.ty))) (Var "x"))) (Val #())))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "out"))
+  (Let "$r1" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "out"))
+  (Let "$r1" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "out") (Var "$r0"))))))))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
+  (App (App (Val (GoInstruction (FuncResolve go.cap [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0"))) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0"))) (App (Val (GoInstruction (GoLoad go.int))) (Var "n")))))))
+  (Let "$r0" (App (App (App (Val (GoInstruction (FuncResolve go.make3 [(go.GoType.SliceType go.byte)]))) (Val #())) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0")))) (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
+  (App (App (Val (GoInstruction (FuncResolve go.cap [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0")))
+  (Let "$a1" (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0"))) (App (Val (GoInstruction (GoLoad go.int))) (Var "n"))))
+  (App (App (App (Val (GoInstruction (FuncResolve growcap []))) (Val #())) (Var "$a0")) (Var "$a1")))))
+  (Let "nb" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.byte)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "nb"))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "b") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "nb"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
+  (App (App (App (Val (GoInstruction (FuncResolve go.copy [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0")) (Var "$a1"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "nb") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "n") (Var "$r0")))))))))))
+  (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))))
+
+/-- modelUnmarshal is UnmarshalOptions.Unmarshal with the default options (decode.go:61-64, 90-136):
+    the generated Reset, the decode with the recursion limit, the required-field check, all in the
+    method. Any other option is not modelled.
+
+    go: model.go:126:27 -/
+noncomputable def UnmarshalOptions.modelUnmarshal.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "o"
+  (Lam "b"
+  (Lam "m"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "o" (App (Val (GoInstruction (GoAlloc UnmarshalOptions.ty))) (Var "o"))
+  (Let "m" (App (Val (GoInstruction (GoAlloc Message.ty))) (Var "m"))
+  (Let "b" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "b"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
+  (App (App (Val (GoInstruction (MethodResolve pbModelMessage.ty go!"PbModelUnmarshal"))) (Let "$a0" (App (Val (GoInstruction (Convert Message.ty (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (GoLoad Message.ty))) (Var "m")))
+  (App (App (Val (GoInstruction (FuncResolve modelOf []))) (Val #())) (Var "$a0")))) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (If (If (If (If (If (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef UnmarshalOptions.ty go!"Merge"))) (Var "o"))) (Val #true) (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef UnmarshalOptions.ty go!"AllowPartial"))) (Var "o")))) (Val #true) (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef UnmarshalOptions.ty go!"DiscardUnknown"))) (Var "o")))) (Val #true) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.InterfaceType [(go.InterfaceElem.MethodElem go!"FindExtensionByName" (go.signature.Signature [_root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.FullName.ty] false [_root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.ExtensionType.ty, go.error])), (go.InterfaceElem.MethodElem go!"FindExtensionByNumber" (go.signature.Signature [_root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.FullName.ty, _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.FieldNumber.ty] false [_root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.ExtensionType.ty, go.error]))])))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.InterfaceType [(go.InterfaceElem.MethodElem go!"FindExtensionByName" (go.signature.Signature [_root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.FullName.ty] false [_root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.ExtensionType.ty, go.error])), (go.InterfaceElem.MethodElem go!"FindExtensionByNumber" (go.signature.Signature [_root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.FullName.ty, _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.FieldNumber.ty] false [_root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.ExtensionType.ty, go.error]))])))) (App (Val (GoInstruction (StructFieldRef UnmarshalOptions.ty go!"Resolver"))) (Var "o"))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.InterfaceType [(go.InterfaceElem.MethodElem go!"FindExtensionByName" (go.signature.Signature [_root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.FullName.ty] false [_root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.ExtensionType.ty, go.error])), (go.InterfaceElem.MethodElem go!"FindExtensionByNumber" (go.signature.Signature [_root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.FullName.ty, _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.FieldNumber.ty] false [_root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.ExtensionType.ty, go.error]))])))) (Val UntypedNil)))))) (Val #true) (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef UnmarshalOptions.ty go!"NoLazyDecoding"))) (Var "o")))) (Val #true) (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef UnmarshalOptions.ty go!"RecursionLimit"))) (Var "o"))) (Val #(W64 0))))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef UnmarshalOptions.ty go!"RecursionLimit"))) (Var "o"))) (Val #(W64 10000))))) (Val #false)))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (FuncResolve stuck []))) (Val #())) (Val #())))
+  (App (Val doExecute)
+  (Val #()))))))))
+  (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))))
+
+/-- Reset clears every field in the message.
+    The resulting message shares no observable memory with its previous state
+    other than the memory for the message itself.
+
+    go: reset.go:16:6 -/
+noncomputable def Reset.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "m"
+  (Seq (App (Val exceptionDo)
+  (Let "m" (App (Val (GoInstruction (GoAlloc Message.ty))) (Var "m"))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve pbModelMessage.ty go!"PbModelReset"))) (Let "$a0" (App (Val (GoInstruction (Convert Message.ty (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (GoLoad Message.ty))) (Var "m")))
+  (App (App (Val (GoInstruction (FuncResolve modelOf []))) (Val #())) (Var "$a0")))) (Val #())))))
+  (Val #())))
+
+/-- Size returns the size in bytes of the wire-format encoding of m.
+
+    Note that Size might return more bytes than Marshal will write in the case of
+    lazily decoded messages that arrive in non-minimal wire format: see
+    https://protobuf.dev/reference/go/size/ for more details.
+
+    go: size.go:19:6 -/
+noncomputable def Size.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "m"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "m" (App (Val (GoInstruction (GoAlloc Message.ty))) (Var "m"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad Message.ty))) (Var "m"))
+  (App (App (Val (GoInstruction (MethodResolve MarshalOptions.ty go!"Size"))) (App (Val (GoInstruction (CompositeLiteral MarshalOptions.ty))) (LiteralValue []))) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0")))))
+
+/-- Size returns the size in bytes of the wire-format encoding of m.
+
+    Note that Size might return more bytes than Marshal will write in the case of
+    lazily decoded messages that arrive in non-minimal wire format: see
+    https://protobuf.dev/reference/go/size/ for more details.
+
+    go: size.go:28:25 -/
+noncomputable def MarshalOptions.Size.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "o"
+  (Lam "m"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "o" (App (Val (GoInstruction (GoAlloc MarshalOptions.ty))) (Var "o"))
+  (Let "m" (App (Val (GoInstruction (GoAlloc Message.ty))) (Var "m"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef MarshalOptions.ty go!"UseCachedSize"))) (Var "o")))
+  (App (App (Val (GoInstruction (MethodResolve pbModelMessage.ty go!"PbModelSize"))) (Let "$a0" (App (Val (GoInstruction (Convert Message.ty (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (GoLoad Message.ty))) (Var "m")))
+  (App (App (Val (GoInstruction (FuncResolve modelOf []))) (Val #())) (Var "$a0")))) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals Message.ty))) (Pair (App (Val (GoInstruction (GoLoad Message.ty))) (Var "m")) (App (Val (GoInstruction (Convert go.untypedNil Message.ty))) (Val UntypedNil)))))
+  (Let "$r0" (Val #(W64 0))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #())))))))
+  (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0"))))))
+
 noncomputable instance info' : PkgInfo pkg_id.google_golang_org.protobuf.proto where
-  pkgImportedPkgs := [pkg_id.google_golang_org.protobuf.reflect.protoreflect, pkg_id.google_golang_org.protobuf.internal.pragma]
+  pkgImportedPkgs := [pkg_id.google_golang_org.protobuf.reflect.protoreflect, pkg_id.google_golang_org.protobuf.encoding.protowire, pkg_id.google_golang_org.protobuf.internal.pragma]
 
 opaque «_».init [GooseExts] [GoGlobalContext] : val
 
@@ -245,8 +932,13 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
   (App (App (Val (GoInstruction (FuncResolve init.«0» []))) (Val #())) (Val #())))))
+  (App (Val doExecute)
+  (App (Val errRequiredNotSet.init) (Val #()))))))
   (App (Val doExecute)
   (App (Val wireTypes.init) (Val #()))))))
   (App (Val doExecute)
@@ -258,7 +950,11 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.initialize') (Val #()))))))
   (App (Val doExecute)
-  (App (Val _root_.Perennial.google_golang_org.protobuf.internal.pragma.initialize') (Val #()))))))))
+  (App (Val _root_.Perennial.google_golang_org.protobuf.encoding.protowire.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.google_golang_org.protobuf.internal.pragma.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (go.GlobalAlloc emptyBuf (go.GoType.ArrayType 0 go.byte))) (Val #()))))))))
 
 structure UnmarshalOptions [GooseExts] where
   mk ::
@@ -309,8 +1005,14 @@ class UnmarshalOptions.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalCon
   set_RecursionLimit : ∀ (x : UnmarshalOptions) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet UnmarshalOptions.underlying go!"RecursionLimit") (PairV #x #y) (Val #(({ x with RecursionLimit' := y } : UnmarshalOptions)))
   get_NoLazyDecoding : ∀ (x : UnmarshalOptions), go.IsGoStepPureDetTagged under (StructFieldGet UnmarshalOptions.underlying go!"NoLazyDecoding") #x (Val #(x.NoLazyDecoding'))
   set_NoLazyDecoding : ∀ (x : UnmarshalOptions) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet UnmarshalOptions.underlying go!"NoLazyDecoding") (PairV #x #y) (Val #(({ x with NoLazyDecoding' := y } : UnmarshalOptions)))
-  method_set : go.MethodSetIs UnmarshalOptions.ty [(go!"Unmarshal", (some (go.signature.Signature [(go.GoType.SliceType go.byte), Message.ty] false [go.error]))), (go!"UnmarshalState", (some (go.signature.Signature [«struct#b984c7d3».underlying] false [«struct#f9d6c4b8».underlying, go.error]))), (go!"google.golang.org/protobuf/proto.unmarshal", (some (go.signature.Signature [(go.GoType.SliceType go.byte), _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Message.ty] false [«struct#f9d6c4b8».underlying, go.error]))), (go!"google.golang.org/protobuf/proto.unmarshalList", (some (go.signature.Signature [(go.GoType.SliceType go.byte), (go.GoType.Named go!"google.golang.org/protobuf/encoding/protowire.Type" []), _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.List'.ty, _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.FieldDescriptor.ty] false [go.int, go.error]))), (go!"google.golang.org/protobuf/proto.unmarshalMap", (some (go.signature.Signature [(go.GoType.SliceType go.byte), (go.GoType.Named go!"google.golang.org/protobuf/encoding/protowire.Type" []), _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Map.ty, _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.FieldDescriptor.ty] false [go.int, go.error]))), (go!"google.golang.org/protobuf/proto.unmarshalMessage", (some (go.signature.Signature [(go.GoType.SliceType go.byte), _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Message.ty] false [go.error]))), (go!"google.golang.org/protobuf/proto.unmarshalMessageSet", (some (go.signature.Signature [(go.GoType.SliceType go.byte), _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Message.ty] false [go.error]))), (go!"google.golang.org/protobuf/proto.unmarshalMessageSetField", (some (go.signature.Signature [_root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Message.ty, (go.GoType.Named go!"google.golang.org/protobuf/encoding/protowire.Number" []), (go.GoType.SliceType go.byte)] false [go.error]))), (go!"google.golang.org/protobuf/proto.unmarshalMessageSlow", (some (go.signature.Signature [(go.GoType.SliceType go.byte), _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Message.ty] false [go.error]))), (go!"google.golang.org/protobuf/proto.unmarshalScalar", (some (go.signature.Signature [(go.GoType.SliceType go.byte), (go.GoType.Named go!"google.golang.org/protobuf/encoding/protowire.Type" []), _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.FieldDescriptor.ty] false [_root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Value.ty, go.int, go.error]))), (go!"google.golang.org/protobuf/proto.unmarshalSingular", (some (go.signature.Signature [(go.GoType.SliceType go.byte), (go.GoType.Named go!"google.golang.org/protobuf/encoding/protowire.Type" []), _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Message.ty, _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.FieldDescriptor.ty] false [go.int, go.error])))]
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType UnmarshalOptions.ty) [(go!"Unmarshal", (some (go.signature.Signature [(go.GoType.SliceType go.byte), Message.ty] false [go.error]))), (go!"UnmarshalState", (some (go.signature.Signature [«struct#b984c7d3».underlying] false [«struct#f9d6c4b8».underlying, go.error]))), (go!"google.golang.org/protobuf/proto.unmarshal", (some (go.signature.Signature [(go.GoType.SliceType go.byte), _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Message.ty] false [«struct#f9d6c4b8».underlying, go.error]))), (go!"google.golang.org/protobuf/proto.unmarshalList", (some (go.signature.Signature [(go.GoType.SliceType go.byte), (go.GoType.Named go!"google.golang.org/protobuf/encoding/protowire.Type" []), _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.List'.ty, _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.FieldDescriptor.ty] false [go.int, go.error]))), (go!"google.golang.org/protobuf/proto.unmarshalMap", (some (go.signature.Signature [(go.GoType.SliceType go.byte), (go.GoType.Named go!"google.golang.org/protobuf/encoding/protowire.Type" []), _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Map.ty, _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.FieldDescriptor.ty] false [go.int, go.error]))), (go!"google.golang.org/protobuf/proto.unmarshalMessage", (some (go.signature.Signature [(go.GoType.SliceType go.byte), _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Message.ty] false [go.error]))), (go!"google.golang.org/protobuf/proto.unmarshalMessageSet", (some (go.signature.Signature [(go.GoType.SliceType go.byte), _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Message.ty] false [go.error]))), (go!"google.golang.org/protobuf/proto.unmarshalMessageSetField", (some (go.signature.Signature [_root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Message.ty, (go.GoType.Named go!"google.golang.org/protobuf/encoding/protowire.Number" []), (go.GoType.SliceType go.byte)] false [go.error]))), (go!"google.golang.org/protobuf/proto.unmarshalMessageSlow", (some (go.signature.Signature [(go.GoType.SliceType go.byte), _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Message.ty] false [go.error]))), (go!"google.golang.org/protobuf/proto.unmarshalScalar", (some (go.signature.Signature [(go.GoType.SliceType go.byte), (go.GoType.Named go!"google.golang.org/protobuf/encoding/protowire.Type" []), _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.FieldDescriptor.ty] false [_root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Value.ty, go.int, go.error]))), (go!"google.golang.org/protobuf/proto.unmarshalSingular", (some (go.signature.Signature [(go.GoType.SliceType go.byte), (go.GoType.Named go!"google.golang.org/protobuf/encoding/protowire.Type" []), _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Message.ty, _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.FieldDescriptor.ty] false [go.int, go.error])))]
+  method_set : go.MethodSetIs UnmarshalOptions.ty [(go!"Unmarshal", (some (go.signature.Signature [(go.GoType.SliceType go.byte), Message.ty] false [go.error]))), (go!"UnmarshalState", (some (go.signature.Signature [«struct#b984c7d3».underlying] false [«struct#f9d6c4b8».underlying, go.error]))), (go!"google.golang.org/protobuf/proto.modelUnmarshal", (some (go.signature.Signature [(go.GoType.SliceType go.byte), Message.ty] false [go.error]))), (go!"google.golang.org/protobuf/proto.unmarshal", (some (go.signature.Signature [(go.GoType.SliceType go.byte), _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Message.ty] false [«struct#f9d6c4b8».underlying, go.error]))), (go!"google.golang.org/protobuf/proto.unmarshalList", (some (go.signature.Signature [(go.GoType.SliceType go.byte), _root_.Perennial.google_golang_org.protobuf.encoding.protowire.Type'.ty, _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.List'.ty, _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.FieldDescriptor.ty] false [go.int, go.error]))), (go!"google.golang.org/protobuf/proto.unmarshalMap", (some (go.signature.Signature [(go.GoType.SliceType go.byte), _root_.Perennial.google_golang_org.protobuf.encoding.protowire.Type'.ty, _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Map.ty, _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.FieldDescriptor.ty] false [go.int, go.error]))), (go!"google.golang.org/protobuf/proto.unmarshalMessage", (some (go.signature.Signature [(go.GoType.SliceType go.byte), _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Message.ty] false [go.error]))), (go!"google.golang.org/protobuf/proto.unmarshalMessageSet", (some (go.signature.Signature [(go.GoType.SliceType go.byte), _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Message.ty] false [go.error]))), (go!"google.golang.org/protobuf/proto.unmarshalMessageSetField", (some (go.signature.Signature [_root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Message.ty, _root_.Perennial.google_golang_org.protobuf.encoding.protowire.Number.ty, (go.GoType.SliceType go.byte)] false [go.error]))), (go!"google.golang.org/protobuf/proto.unmarshalMessageSlow", (some (go.signature.Signature [(go.GoType.SliceType go.byte), _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Message.ty] false [go.error]))), (go!"google.golang.org/protobuf/proto.unmarshalScalar", (some (go.signature.Signature [(go.GoType.SliceType go.byte), _root_.Perennial.google_golang_org.protobuf.encoding.protowire.Type'.ty, _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.FieldDescriptor.ty] false [_root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Value.ty, go.int, go.error]))), (go!"google.golang.org/protobuf/proto.unmarshalSingular", (some (go.signature.Signature [(go.GoType.SliceType go.byte), _root_.Perennial.google_golang_org.protobuf.encoding.protowire.Type'.ty, _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Message.ty, _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.FieldDescriptor.ty] false [go.int, go.error])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType UnmarshalOptions.ty) [(go!"Unmarshal", (some (go.signature.Signature [(go.GoType.SliceType go.byte), Message.ty] false [go.error]))), (go!"UnmarshalState", (some (go.signature.Signature [«struct#b984c7d3».underlying] false [«struct#f9d6c4b8».underlying, go.error]))), (go!"google.golang.org/protobuf/proto.modelUnmarshal", (some (go.signature.Signature [(go.GoType.SliceType go.byte), Message.ty] false [go.error]))), (go!"google.golang.org/protobuf/proto.unmarshal", (some (go.signature.Signature [(go.GoType.SliceType go.byte), _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Message.ty] false [«struct#f9d6c4b8».underlying, go.error]))), (go!"google.golang.org/protobuf/proto.unmarshalList", (some (go.signature.Signature [(go.GoType.SliceType go.byte), _root_.Perennial.google_golang_org.protobuf.encoding.protowire.Type'.ty, _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.List'.ty, _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.FieldDescriptor.ty] false [go.int, go.error]))), (go!"google.golang.org/protobuf/proto.unmarshalMap", (some (go.signature.Signature [(go.GoType.SliceType go.byte), _root_.Perennial.google_golang_org.protobuf.encoding.protowire.Type'.ty, _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Map.ty, _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.FieldDescriptor.ty] false [go.int, go.error]))), (go!"google.golang.org/protobuf/proto.unmarshalMessage", (some (go.signature.Signature [(go.GoType.SliceType go.byte), _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Message.ty] false [go.error]))), (go!"google.golang.org/protobuf/proto.unmarshalMessageSet", (some (go.signature.Signature [(go.GoType.SliceType go.byte), _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Message.ty] false [go.error]))), (go!"google.golang.org/protobuf/proto.unmarshalMessageSetField", (some (go.signature.Signature [_root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Message.ty, _root_.Perennial.google_golang_org.protobuf.encoding.protowire.Number.ty, (go.GoType.SliceType go.byte)] false [go.error]))), (go!"google.golang.org/protobuf/proto.unmarshalMessageSlow", (some (go.signature.Signature [(go.GoType.SliceType go.byte), _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Message.ty] false [go.error]))), (go!"google.golang.org/protobuf/proto.unmarshalScalar", (some (go.signature.Signature [(go.GoType.SliceType go.byte), _root_.Perennial.google_golang_org.protobuf.encoding.protowire.Type'.ty, _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.FieldDescriptor.ty] false [_root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Value.ty, go.int, go.error]))), (go!"google.golang.org/protobuf/proto.unmarshalSingular", (some (go.signature.Signature [(go.GoType.SliceType go.byte), _root_.Perennial.google_golang_org.protobuf.encoding.protowire.Type'.ty, _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Message.ty, _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.FieldDescriptor.ty] false [go.int, go.error])))]
+  Unmarshal_unfold : MethodUnfold UnmarshalOptions.ty go!"Unmarshal" UnmarshalOptions.Unmarshal.impl
+  modelUnmarshal_unfold : MethodUnfold UnmarshalOptions.ty go!"modelUnmarshal" UnmarshalOptions.modelUnmarshal.impl
+  ptr_Unmarshal_unfold : MethodUnfold (go.GoType.PointerType UnmarshalOptions.ty) go!"Unmarshal" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve UnmarshalOptions.ty go!"Unmarshal"))) (App (Val (GoInstruction (GoLoad UnmarshalOptions.ty))) (Var "$r"))))
+  ptr_modelUnmarshal_unfold : MethodUnfold (go.GoType.PointerType UnmarshalOptions.ty) go!"modelUnmarshal" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve UnmarshalOptions.ty go!"modelUnmarshal"))) (App (Val (GoInstruction (GoLoad UnmarshalOptions.ty))) (Var "$r"))))
 
 attribute [instance] UnmarshalOptions.TypeAssumptions.type_repr
   UnmarshalOptions.TypeAssumptions.underlying
@@ -330,6 +1032,10 @@ attribute [instance] UnmarshalOptions.TypeAssumptions.type_repr
   UnmarshalOptions.TypeAssumptions.set_NoLazyDecoding
   UnmarshalOptions.TypeAssumptions.method_set
   UnmarshalOptions.TypeAssumptions.ptr_method_set
+  UnmarshalOptions.TypeAssumptions.Unmarshal_unfold
+  UnmarshalOptions.TypeAssumptions.modelUnmarshal_unfold
+  UnmarshalOptions.TypeAssumptions.ptr_Unmarshal_unfold
+  UnmarshalOptions.TypeAssumptions.ptr_modelUnmarshal_unfold
 
 structure MarshalOptions [GooseExts] where
   mk ::
@@ -368,8 +1074,20 @@ class MarshalOptions.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalConte
   set_Deterministic : ∀ (x : MarshalOptions) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet MarshalOptions.underlying go!"Deterministic") (PairV #x #y) (Val #(({ x with Deterministic' := y } : MarshalOptions)))
   get_UseCachedSize : ∀ (x : MarshalOptions), go.IsGoStepPureDetTagged under (StructFieldGet MarshalOptions.underlying go!"UseCachedSize") #x (Val #(x.UseCachedSize'))
   set_UseCachedSize : ∀ (x : MarshalOptions) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet MarshalOptions.underlying go!"UseCachedSize") (PairV #x #y) (Val #(({ x with UseCachedSize' := y } : MarshalOptions)))
-  method_set : go.MethodSetIs MarshalOptions.ty [(go!"Marshal", (some (go.signature.Signature [Message.ty] false [(go.GoType.SliceType go.byte), go.error]))), (go!"MarshalAppend", (some (go.signature.Signature [(go.GoType.SliceType go.byte), Message.ty] false [(go.GoType.SliceType go.byte), go.error]))), (go!"MarshalState", (some (go.signature.Signature [«struct#8d354e5a».underlying] false [«struct#69fc66c6».underlying, go.error]))), (go!"Size", (some (go.signature.Signature [Message.ty] false [go.int]))), (go!"google.golang.org/protobuf/proto.flags", (some (go.signature.Signature [] false [go.uint8]))), (go!"google.golang.org/protobuf/proto.marshal", (some (go.signature.Signature [(go.GoType.SliceType go.byte), _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Message.ty] false [«struct#69fc66c6».underlying, go.error]))), (go!"google.golang.org/protobuf/proto.marshalField", (some (go.signature.Signature [(go.GoType.SliceType go.byte), _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.FieldDescriptor.ty, _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Value.ty] false [(go.GoType.SliceType go.byte), go.error]))), (go!"google.golang.org/protobuf/proto.marshalList", (some (go.signature.Signature [(go.GoType.SliceType go.byte), _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.FieldDescriptor.ty, _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.List'.ty] false [(go.GoType.SliceType go.byte), go.error]))), (go!"google.golang.org/protobuf/proto.marshalMap", (some (go.signature.Signature [(go.GoType.SliceType go.byte), _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.FieldDescriptor.ty, _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Map.ty] false [(go.GoType.SliceType go.byte), go.error]))), (go!"google.golang.org/protobuf/proto.marshalMessage", (some (go.signature.Signature [(go.GoType.SliceType go.byte), _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Message.ty] false [(go.GoType.SliceType go.byte), go.error]))), (go!"google.golang.org/protobuf/proto.marshalMessageSet", (some (go.signature.Signature [(go.GoType.SliceType go.byte), _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Message.ty] false [(go.GoType.SliceType go.byte), go.error]))), (go!"google.golang.org/protobuf/proto.marshalMessageSetField", (some (go.signature.Signature [(go.GoType.SliceType go.byte), _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.FieldDescriptor.ty, _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Value.ty] false [(go.GoType.SliceType go.byte), go.error]))), (go!"google.golang.org/protobuf/proto.marshalMessageSlow", (some (go.signature.Signature [(go.GoType.SliceType go.byte), _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Message.ty] false [(go.GoType.SliceType go.byte), go.error]))), (go!"google.golang.org/protobuf/proto.marshalSingular", (some (go.signature.Signature [(go.GoType.SliceType go.byte), _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.FieldDescriptor.ty, _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Value.ty] false [(go.GoType.SliceType go.byte), go.error]))), (go!"google.golang.org/protobuf/proto.size", (some (go.signature.Signature [_root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Message.ty] false [go.int]))), (go!"google.golang.org/protobuf/proto.sizeField", (some (go.signature.Signature [_root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.FieldDescriptor.ty, _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Value.ty] false [go.int]))), (go!"google.golang.org/protobuf/proto.sizeList", (some (go.signature.Signature [(go.GoType.Named go!"google.golang.org/protobuf/encoding/protowire.Number" []), _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.FieldDescriptor.ty, _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.List'.ty] false [go.int]))), (go!"google.golang.org/protobuf/proto.sizeMap", (some (go.signature.Signature [(go.GoType.Named go!"google.golang.org/protobuf/encoding/protowire.Number" []), _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.FieldDescriptor.ty, _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Map.ty] false [go.int]))), (go!"google.golang.org/protobuf/proto.sizeMessageSet", (some (go.signature.Signature [_root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Message.ty] false [go.int]))), (go!"google.golang.org/protobuf/proto.sizeMessageSlow", (some (go.signature.Signature [_root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Message.ty] false [go.int]))), (go!"google.golang.org/protobuf/proto.sizeSingular", (some (go.signature.Signature [(go.GoType.Named go!"google.golang.org/protobuf/encoding/protowire.Number" []), _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Kind.ty, _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Value.ty] false [go.int])))]
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType MarshalOptions.ty) [(go!"Marshal", (some (go.signature.Signature [Message.ty] false [(go.GoType.SliceType go.byte), go.error]))), (go!"MarshalAppend", (some (go.signature.Signature [(go.GoType.SliceType go.byte), Message.ty] false [(go.GoType.SliceType go.byte), go.error]))), (go!"MarshalState", (some (go.signature.Signature [«struct#8d354e5a».underlying] false [«struct#69fc66c6».underlying, go.error]))), (go!"Size", (some (go.signature.Signature [Message.ty] false [go.int]))), (go!"google.golang.org/protobuf/proto.flags", (some (go.signature.Signature [] false [go.uint8]))), (go!"google.golang.org/protobuf/proto.marshal", (some (go.signature.Signature [(go.GoType.SliceType go.byte), _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Message.ty] false [«struct#69fc66c6».underlying, go.error]))), (go!"google.golang.org/protobuf/proto.marshalField", (some (go.signature.Signature [(go.GoType.SliceType go.byte), _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.FieldDescriptor.ty, _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Value.ty] false [(go.GoType.SliceType go.byte), go.error]))), (go!"google.golang.org/protobuf/proto.marshalList", (some (go.signature.Signature [(go.GoType.SliceType go.byte), _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.FieldDescriptor.ty, _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.List'.ty] false [(go.GoType.SliceType go.byte), go.error]))), (go!"google.golang.org/protobuf/proto.marshalMap", (some (go.signature.Signature [(go.GoType.SliceType go.byte), _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.FieldDescriptor.ty, _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Map.ty] false [(go.GoType.SliceType go.byte), go.error]))), (go!"google.golang.org/protobuf/proto.marshalMessage", (some (go.signature.Signature [(go.GoType.SliceType go.byte), _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Message.ty] false [(go.GoType.SliceType go.byte), go.error]))), (go!"google.golang.org/protobuf/proto.marshalMessageSet", (some (go.signature.Signature [(go.GoType.SliceType go.byte), _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Message.ty] false [(go.GoType.SliceType go.byte), go.error]))), (go!"google.golang.org/protobuf/proto.marshalMessageSetField", (some (go.signature.Signature [(go.GoType.SliceType go.byte), _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.FieldDescriptor.ty, _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Value.ty] false [(go.GoType.SliceType go.byte), go.error]))), (go!"google.golang.org/protobuf/proto.marshalMessageSlow", (some (go.signature.Signature [(go.GoType.SliceType go.byte), _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Message.ty] false [(go.GoType.SliceType go.byte), go.error]))), (go!"google.golang.org/protobuf/proto.marshalSingular", (some (go.signature.Signature [(go.GoType.SliceType go.byte), _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.FieldDescriptor.ty, _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Value.ty] false [(go.GoType.SliceType go.byte), go.error]))), (go!"google.golang.org/protobuf/proto.size", (some (go.signature.Signature [_root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Message.ty] false [go.int]))), (go!"google.golang.org/protobuf/proto.sizeField", (some (go.signature.Signature [_root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.FieldDescriptor.ty, _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Value.ty] false [go.int]))), (go!"google.golang.org/protobuf/proto.sizeList", (some (go.signature.Signature [(go.GoType.Named go!"google.golang.org/protobuf/encoding/protowire.Number" []), _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.FieldDescriptor.ty, _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.List'.ty] false [go.int]))), (go!"google.golang.org/protobuf/proto.sizeMap", (some (go.signature.Signature [(go.GoType.Named go!"google.golang.org/protobuf/encoding/protowire.Number" []), _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.FieldDescriptor.ty, _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Map.ty] false [go.int]))), (go!"google.golang.org/protobuf/proto.sizeMessageSet", (some (go.signature.Signature [_root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Message.ty] false [go.int]))), (go!"google.golang.org/protobuf/proto.sizeMessageSlow", (some (go.signature.Signature [_root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Message.ty] false [go.int]))), (go!"google.golang.org/protobuf/proto.sizeSingular", (some (go.signature.Signature [(go.GoType.Named go!"google.golang.org/protobuf/encoding/protowire.Number" []), _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Kind.ty, _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Value.ty] false [go.int])))]
+  method_set : go.MethodSetIs MarshalOptions.ty [(go!"Marshal", (some (go.signature.Signature [Message.ty] false [(go.GoType.SliceType go.byte), go.error]))), (go!"MarshalAppend", (some (go.signature.Signature [(go.GoType.SliceType go.byte), Message.ty] false [(go.GoType.SliceType go.byte), go.error]))), (go!"MarshalState", (some (go.signature.Signature [«struct#8d354e5a».underlying] false [«struct#69fc66c6».underlying, go.error]))), (go!"Size", (some (go.signature.Signature [Message.ty] false [go.int]))), (go!"google.golang.org/protobuf/proto.flags", (some (go.signature.Signature [] false [go.uint8]))), (go!"google.golang.org/protobuf/proto.marshal", (some (go.signature.Signature [(go.GoType.SliceType go.byte), _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Message.ty] false [«struct#69fc66c6».underlying, go.error]))), (go!"google.golang.org/protobuf/proto.marshalField", (some (go.signature.Signature [(go.GoType.SliceType go.byte), _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.FieldDescriptor.ty, _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Value.ty] false [(go.GoType.SliceType go.byte), go.error]))), (go!"google.golang.org/protobuf/proto.marshalList", (some (go.signature.Signature [(go.GoType.SliceType go.byte), _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.FieldDescriptor.ty, _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.List'.ty] false [(go.GoType.SliceType go.byte), go.error]))), (go!"google.golang.org/protobuf/proto.marshalMap", (some (go.signature.Signature [(go.GoType.SliceType go.byte), _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.FieldDescriptor.ty, _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Map.ty] false [(go.GoType.SliceType go.byte), go.error]))), (go!"google.golang.org/protobuf/proto.marshalMessage", (some (go.signature.Signature [(go.GoType.SliceType go.byte), _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Message.ty] false [(go.GoType.SliceType go.byte), go.error]))), (go!"google.golang.org/protobuf/proto.marshalMessageSet", (some (go.signature.Signature [(go.GoType.SliceType go.byte), _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Message.ty] false [(go.GoType.SliceType go.byte), go.error]))), (go!"google.golang.org/protobuf/proto.marshalMessageSetField", (some (go.signature.Signature [(go.GoType.SliceType go.byte), _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.FieldDescriptor.ty, _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Value.ty] false [(go.GoType.SliceType go.byte), go.error]))), (go!"google.golang.org/protobuf/proto.marshalMessageSlow", (some (go.signature.Signature [(go.GoType.SliceType go.byte), _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Message.ty] false [(go.GoType.SliceType go.byte), go.error]))), (go!"google.golang.org/protobuf/proto.marshalSingular", (some (go.signature.Signature [(go.GoType.SliceType go.byte), _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.FieldDescriptor.ty, _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Value.ty] false [(go.GoType.SliceType go.byte), go.error]))), (go!"google.golang.org/protobuf/proto.modelMarshal", (some (go.signature.Signature [(go.GoType.SliceType go.byte), pbModelMessage.ty] false [(go.GoType.SliceType go.byte), go.error]))), (go!"google.golang.org/protobuf/proto.size", (some (go.signature.Signature [_root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Message.ty] false [go.int]))), (go!"google.golang.org/protobuf/proto.sizeField", (some (go.signature.Signature [_root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.FieldDescriptor.ty, _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Value.ty] false [go.int]))), (go!"google.golang.org/protobuf/proto.sizeList", (some (go.signature.Signature [_root_.Perennial.google_golang_org.protobuf.encoding.protowire.Number.ty, _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.FieldDescriptor.ty, _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.List'.ty] false [go.int]))), (go!"google.golang.org/protobuf/proto.sizeMap", (some (go.signature.Signature [_root_.Perennial.google_golang_org.protobuf.encoding.protowire.Number.ty, _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.FieldDescriptor.ty, _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Map.ty] false [go.int]))), (go!"google.golang.org/protobuf/proto.sizeMessageSet", (some (go.signature.Signature [_root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Message.ty] false [go.int]))), (go!"google.golang.org/protobuf/proto.sizeMessageSlow", (some (go.signature.Signature [_root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Message.ty] false [go.int]))), (go!"google.golang.org/protobuf/proto.sizeSingular", (some (go.signature.Signature [_root_.Perennial.google_golang_org.protobuf.encoding.protowire.Number.ty, _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Kind.ty, _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Value.ty] false [go.int])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType MarshalOptions.ty) [(go!"Marshal", (some (go.signature.Signature [Message.ty] false [(go.GoType.SliceType go.byte), go.error]))), (go!"MarshalAppend", (some (go.signature.Signature [(go.GoType.SliceType go.byte), Message.ty] false [(go.GoType.SliceType go.byte), go.error]))), (go!"MarshalState", (some (go.signature.Signature [«struct#8d354e5a».underlying] false [«struct#69fc66c6».underlying, go.error]))), (go!"Size", (some (go.signature.Signature [Message.ty] false [go.int]))), (go!"google.golang.org/protobuf/proto.flags", (some (go.signature.Signature [] false [go.uint8]))), (go!"google.golang.org/protobuf/proto.marshal", (some (go.signature.Signature [(go.GoType.SliceType go.byte), _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Message.ty] false [«struct#69fc66c6».underlying, go.error]))), (go!"google.golang.org/protobuf/proto.marshalField", (some (go.signature.Signature [(go.GoType.SliceType go.byte), _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.FieldDescriptor.ty, _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Value.ty] false [(go.GoType.SliceType go.byte), go.error]))), (go!"google.golang.org/protobuf/proto.marshalList", (some (go.signature.Signature [(go.GoType.SliceType go.byte), _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.FieldDescriptor.ty, _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.List'.ty] false [(go.GoType.SliceType go.byte), go.error]))), (go!"google.golang.org/protobuf/proto.marshalMap", (some (go.signature.Signature [(go.GoType.SliceType go.byte), _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.FieldDescriptor.ty, _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Map.ty] false [(go.GoType.SliceType go.byte), go.error]))), (go!"google.golang.org/protobuf/proto.marshalMessage", (some (go.signature.Signature [(go.GoType.SliceType go.byte), _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Message.ty] false [(go.GoType.SliceType go.byte), go.error]))), (go!"google.golang.org/protobuf/proto.marshalMessageSet", (some (go.signature.Signature [(go.GoType.SliceType go.byte), _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Message.ty] false [(go.GoType.SliceType go.byte), go.error]))), (go!"google.golang.org/protobuf/proto.marshalMessageSetField", (some (go.signature.Signature [(go.GoType.SliceType go.byte), _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.FieldDescriptor.ty, _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Value.ty] false [(go.GoType.SliceType go.byte), go.error]))), (go!"google.golang.org/protobuf/proto.marshalMessageSlow", (some (go.signature.Signature [(go.GoType.SliceType go.byte), _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Message.ty] false [(go.GoType.SliceType go.byte), go.error]))), (go!"google.golang.org/protobuf/proto.marshalSingular", (some (go.signature.Signature [(go.GoType.SliceType go.byte), _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.FieldDescriptor.ty, _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Value.ty] false [(go.GoType.SliceType go.byte), go.error]))), (go!"google.golang.org/protobuf/proto.modelMarshal", (some (go.signature.Signature [(go.GoType.SliceType go.byte), pbModelMessage.ty] false [(go.GoType.SliceType go.byte), go.error]))), (go!"google.golang.org/protobuf/proto.size", (some (go.signature.Signature [_root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Message.ty] false [go.int]))), (go!"google.golang.org/protobuf/proto.sizeField", (some (go.signature.Signature [_root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.FieldDescriptor.ty, _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Value.ty] false [go.int]))), (go!"google.golang.org/protobuf/proto.sizeList", (some (go.signature.Signature [_root_.Perennial.google_golang_org.protobuf.encoding.protowire.Number.ty, _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.FieldDescriptor.ty, _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.List'.ty] false [go.int]))), (go!"google.golang.org/protobuf/proto.sizeMap", (some (go.signature.Signature [_root_.Perennial.google_golang_org.protobuf.encoding.protowire.Number.ty, _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.FieldDescriptor.ty, _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Map.ty] false [go.int]))), (go!"google.golang.org/protobuf/proto.sizeMessageSet", (some (go.signature.Signature [_root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Message.ty] false [go.int]))), (go!"google.golang.org/protobuf/proto.sizeMessageSlow", (some (go.signature.Signature [_root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Message.ty] false [go.int]))), (go!"google.golang.org/protobuf/proto.sizeSingular", (some (go.signature.Signature [_root_.Perennial.google_golang_org.protobuf.encoding.protowire.Number.ty, _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Kind.ty, _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Value.ty] false [go.int])))]
+  Marshal_unfold : MethodUnfold MarshalOptions.ty go!"Marshal" MarshalOptions.Marshal.impl
+  MarshalAppend_unfold : MethodUnfold MarshalOptions.ty go!"MarshalAppend" MarshalOptions.MarshalAppend.impl
+  Size_unfold : MethodUnfold MarshalOptions.ty go!"Size" MarshalOptions.Size.impl
+  modelMarshal_unfold : MethodUnfold MarshalOptions.ty go!"modelMarshal" MarshalOptions.modelMarshal.impl
+  ptr_Marshal_unfold : MethodUnfold (go.GoType.PointerType MarshalOptions.ty) go!"Marshal" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve MarshalOptions.ty go!"Marshal"))) (App (Val (GoInstruction (GoLoad MarshalOptions.ty))) (Var "$r"))))
+  ptr_MarshalAppend_unfold : MethodUnfold (go.GoType.PointerType MarshalOptions.ty) go!"MarshalAppend" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve MarshalOptions.ty go!"MarshalAppend"))) (App (Val (GoInstruction (GoLoad MarshalOptions.ty))) (Var "$r"))))
+  ptr_Size_unfold : MethodUnfold (go.GoType.PointerType MarshalOptions.ty) go!"Size" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve MarshalOptions.ty go!"Size"))) (App (Val (GoInstruction (GoLoad MarshalOptions.ty))) (Var "$r"))))
+  ptr_modelMarshal_unfold : MethodUnfold (go.GoType.PointerType MarshalOptions.ty) go!"modelMarshal" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve MarshalOptions.ty go!"modelMarshal"))) (App (Val (GoInstruction (GoLoad MarshalOptions.ty))) (Var "$r"))))
 
 attribute [instance] MarshalOptions.TypeAssumptions.type_repr
   MarshalOptions.TypeAssumptions.underlying
@@ -383,6 +1101,14 @@ attribute [instance] MarshalOptions.TypeAssumptions.type_repr
   MarshalOptions.TypeAssumptions.set_UseCachedSize
   MarshalOptions.TypeAssumptions.method_set
   MarshalOptions.TypeAssumptions.ptr_method_set
+  MarshalOptions.TypeAssumptions.Marshal_unfold
+  MarshalOptions.TypeAssumptions.MarshalAppend_unfold
+  MarshalOptions.TypeAssumptions.Size_unfold
+  MarshalOptions.TypeAssumptions.modelMarshal_unfold
+  MarshalOptions.TypeAssumptions.ptr_Marshal_unfold
+  MarshalOptions.TypeAssumptions.ptr_MarshalAppend_unfold
+  MarshalOptions.TypeAssumptions.ptr_Size_unfold
+  MarshalOptions.TypeAssumptions.ptr_modelMarshal_unfold
 
 structure mergeOptions [GooseExts] where
   mk ::
@@ -413,6 +1139,20 @@ attribute [instance] mergeOptions.TypeAssumptions.type_repr
   mergeOptions.TypeAssumptions.underlying
   mergeOptions.TypeAssumptions.method_set
   mergeOptions.TypeAssumptions.ptr_method_set
+
+abbrev pbModelMessage [GooseExts] : Type := GoInterface
+
+@[reducible] noncomputable def pbModelMessage.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.InterfaceType [(go.InterfaceElem.MethodElem go!"PbModelAppend" (go.signature.Signature [(go.GoType.SliceType go.byte), go.bool] false [(go.GoType.SliceType go.byte), go.error])), (go.InterfaceElem.MethodElem go!"PbModelClone" (go.signature.Signature [] false [(go.GoType.InterfaceType [])])), (go.InterfaceElem.MethodElem go!"PbModelIsInit" (go.signature.Signature [] false [go.bool])), (go.InterfaceElem.MethodElem go!"PbModelIsNil" (go.signature.Signature [] false [go.bool])), (go.InterfaceElem.MethodElem go!"PbModelMerge" (go.signature.Signature [(go.GoType.InterfaceType [])] false [go.bool])), (go.InterfaceElem.MethodElem go!"PbModelReset" (go.signature.Signature [] false [])), (go.InterfaceElem.MethodElem go!"PbModelSelf" (go.signature.Signature [] false [(go.GoType.InterfaceType [])])), (go.InterfaceElem.MethodElem go!"PbModelSize" (go.signature.Signature [go.bool] false [go.int])), (go.InterfaceElem.MethodElem go!"PbModelUnmarshal" (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.error]))])
+
+class pbModelMessage.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  underlying : go.UnderlyingDirectedEq pbModelMessage.ty pbModelMessage.underlying
+  method_set : go.MethodSetIs pbModelMessage.ty [(go!"PbModelAppend", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.bool] false [(go.GoType.SliceType go.byte), go.error]))), (go!"PbModelClone", (some (go.signature.Signature [] false [(go.GoType.InterfaceType [])]))), (go!"PbModelIsInit", (some (go.signature.Signature [] false [go.bool]))), (go!"PbModelIsNil", (some (go.signature.Signature [] false [go.bool]))), (go!"PbModelMerge", (some (go.signature.Signature [(go.GoType.InterfaceType [])] false [go.bool]))), (go!"PbModelReset", (some (go.signature.Signature [] false []))), (go!"PbModelSelf", (some (go.signature.Signature [] false [(go.GoType.InterfaceType [])]))), (go!"PbModelSize", (some (go.signature.Signature [go.bool] false [go.int]))), (go!"PbModelUnmarshal", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.error])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType pbModelMessage.ty) []
+
+attribute [instance] pbModelMessage.TypeAssumptions.underlying
+  pbModelMessage.TypeAssumptions.method_set
+  pbModelMessage.TypeAssumptions.ptr_method_set
 
 opaque «struct#b984c7d3».nonempty_type : NonemptyType.{0}
 def «struct#b984c7d3» : Type := «struct#b984c7d3».nonempty_type.type
@@ -472,23 +1212,51 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   UnmarshalOptions_instance : UnmarshalOptions.TypeAssumptions
   MarshalOptions_instance : MarshalOptions.TypeAssumptions
   mergeOptions_instance : mergeOptions.TypeAssumptions
+  pbModelMessage_instance : pbModelMessage.TypeAssumptions
   «struct#b984c7d3_instance» : «struct#b984c7d3».TypeAssumptions
   «struct#f9d6c4b8_instance» : «struct#f9d6c4b8».TypeAssumptions
   «struct#8d354e5a_instance» : «struct#8d354e5a».TypeAssumptions
   «struct#69fc66c6_instance» : «struct#69fc66c6».TypeAssumptions
+  CheckInitialized_unfold : FuncUnfold CheckInitialized [] CheckInitialized.impl
+  Unmarshal_unfold : FuncUnfold Unmarshal [] Unmarshal.impl
+  Marshal_unfold : FuncUnfold Marshal [] Marshal.impl
+  modelEmptyBytes_unfold : FuncUnfold modelEmptyBytes [] modelEmptyBytes.impl
+  growcap_unfold : FuncUnfold growcap [] growcap.impl
+  Merge_unfold : FuncUnfold Merge [] Merge.impl
+  Clone_unfold : FuncUnfold Clone [] Clone.impl
+  CloneOf_unfold : ∀ (M : go.GoType), FuncUnfold CloneOf [M] (CloneOf.impl M)
+  modelOf_unfold : FuncUnfold modelOf [] modelOf.impl
+  stuck_unfold : FuncUnfold stuck [] stuck.impl
   «init.0_unfold» : FuncUnfold init.«0» [] init.«0».impl
+  Reset_unfold : FuncUnfold Reset [] Reset.impl
+  Size_unfold : FuncUnfold Size [] Size.impl
   import_protoreflect_Assumption : _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Assumptions
+  import_protowire_Assumption : _root_.Perennial.google_golang_org.protobuf.encoding.protowire.Assumptions
   import_pragma_Assumption : _root_.Perennial.google_golang_org.protobuf.internal.pragma.Assumptions
 
 attribute [instance] Assumptions.UnmarshalOptions_instance
   Assumptions.MarshalOptions_instance
   Assumptions.mergeOptions_instance
+  Assumptions.pbModelMessage_instance
   Assumptions.«struct#b984c7d3_instance»
   Assumptions.«struct#f9d6c4b8_instance»
   Assumptions.«struct#8d354e5a_instance»
   Assumptions.«struct#69fc66c6_instance»
+  Assumptions.CheckInitialized_unfold
+  Assumptions.Unmarshal_unfold
+  Assumptions.Marshal_unfold
+  Assumptions.modelEmptyBytes_unfold
+  Assumptions.growcap_unfold
+  Assumptions.Merge_unfold
+  Assumptions.Clone_unfold
+  Assumptions.CloneOf_unfold
+  Assumptions.modelOf_unfold
+  Assumptions.stuck_unfold
   Assumptions.«init.0_unfold»
+  Assumptions.Reset_unfold
+  Assumptions.Size_unfold
   Assumptions.import_protoreflect_Assumption
+  Assumptions.import_protowire_Assumption
   Assumptions.import_pragma_Assumption
 
 end google_golang_org.protobuf.proto

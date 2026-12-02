@@ -91,6 +91,8 @@ INST = {
     "Perennial.EtcdGrove.kvraft.Node.accept.wp_proof": (_STORE_B, _STORE_4),
     "Perennial.EtcdGrove.kvraft.Run.wp_proof": (_STORE_B, _STORE_3 + " (kvNodeStart γ vs dir)"),
     "Perennial.EtcdGrove.kvraft.RunNode.wp_proof": (_STORE_B, _STORE_3 + " (kvNodeStart γ vs dir)"),
+    # (2026-12-02, kvsimple) `Replica` over `RunNode`, at `RunNode`'s instantiation
+    "Perennial.EtcdGrove.raft_kvsimple.Replica.wp_proof": (_STORE_B, "(kvFacts γ (fun _ => True)) (kvNodeStart γ vs dir)"),
 }
 SEC_VARS = """variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
 variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
@@ -183,13 +185,23 @@ def link_bbolt_toks(s):
 UDP_PURE = {"putUint32", "putHeader", "putFragment", "putAck", "fragments", "parseAddr"}
 OUT_UDP = "KvRaft/Proof/" + KVDIR + "/cmd/kvraft_udp/Link.lean"
 NS_UDP = "Perennial.EtcdGrove.kvraftUdpLink"
+# (2026-12-02) kvsimple's Link (`--kvsimple`, notes/scw-raft-simple.md): its own proofs (the roots: the
+# subdirectory `kvsimple`) and the kvraft proofs they reach, linked again (not kvraft's `Link`'s results,
+# whose section takes kvcheck's instances, which kvsimple's statement does not have); `--kvraft` leaves
+# the subdirectory out, so that kvraft's Link takes none of kvsimple's instances.
+SIMPLE_SUB = "kvsimple"
+OUT_SIMPLE = "KvRaft/Proof/" + KVDIR + "/" + SIMPLE_SUB + "/Link.lean"
+NS_SIMPLE = "Perennial.EtcdGrove.kvsimpleLink"
 
 
-def main(root, perennial, argv0, check=False, udp=False):
+def main(root, perennial, argv0, check=False, udp=False, simple=False):
     global OUT, NS
     if udp:
         OUT, NS = OUT_UDP, NS_UDP
-    flag = "--kvraft-udp" if udp else "--kvraft"
+    if simple:
+        OUT, NS = OUT_SIMPLE, NS_SIMPLE
+    flag = "--kvsimple" if simple else ("--kvraft-udp" if udp else "--kvraft")
+    ext_links = EXT_LINKS
     decls, opens_of, vars_of = [], {}, {}
     # specs: the part's, the main tree's, Perennial's
     walk(os.path.join(root, "KvRaft", "Spec"), "KvRaft.Spec.", decls, opens_of, vars_of)
@@ -203,7 +215,7 @@ def main(root, perennial, argv0, check=False, udp=False):
         walk(os.path.join(root, d), d.replace("/", ".") + ".", decls, opens_of, vars_of)
     walk(os.path.join(perennial, "Perennial", "Spec"), "Perennial.Spec.", decls, opens_of, vars_of)
     ext_decls = []
-    for src, mod in EXT_LINKS:
+    for src, mod in ext_links:
         scan_file(os.path.join(root, src), mod, ext_decls, opens_of, vars_of)
     for dp, dns, fs in os.walk(os.path.join(perennial, "Perennial", "Proof")):
         dns.sort()
@@ -303,6 +315,7 @@ def main(root, perennial, argv0, check=False, udp=False):
             own[c[0]] = x
 
     rootmod = ROOT_DIR.replace("/", ".")
+    simplemod = rootmod + "." + SIMPLE_SUB + "."
     order, seen, missing = [], set(), set()
 
     def visit(s):
@@ -323,6 +336,8 @@ def main(root, perennial, argv0, check=False, udp=False):
             mod.rsplit(".", 1)[-1] in UDP_PURE
 
     for s in sorted(own, key=lambda s: own[s]["name"]):
+        if own[s]["mod"].startswith(simplemod) != simple:
+            continue
         if own[s]["mod"].startswith(rootmod + ".") and is_udp(own[s]["mod"]) == udp:
             visit(s)
 
@@ -415,7 +430,8 @@ def main(root, perennial, argv0, check=False, udp=False):
     closed = [s for s in order if not hyps_of[s]]
     pend = sorted(set(n for s in order for n in hyps_of[s]))
     what = ("kvraft-udp's UDP transport's proofs (`notes/kvraft-udp-proof-plan.md`) and the kvraft proofs they reach"
-            if udp else "kvraft's and kvcheck's proofs")
+            if udp else ("kvsimple's proofs (`notes/scw-raft-simple.md`) and the kvraft proofs they reach"
+                         if simple else "kvraft's and kvcheck's proofs"))
     head = ("/-\n" + textwrap.fill(
         what + " (the part `KvRaft/`, `notes/kvraft-part.md`), every proof applied to its "
         "callees' results: the part's own, and raft-noax's, `durable`'s, lintest's, porcupine's and "
@@ -466,7 +482,8 @@ attribute [local instance] kvraft.kdStorageModel
         print(f"gen-link.py {flag}: specs with no result (hypotheses): " + ", ".join(sorted(missing)),
               file=sys.stderr)
     rej = [x["name"] for x in decls if x["kind"] == "theorem" and re.search(r"\.wp_proof([A-Z][\w']*)?$", x["name"])
-           and x["mod"].startswith(rootmod + ".") and x.get("spec") is None]
+           and x["mod"].startswith(rootmod + ".") and x["mod"].startswith(simplemod) == simple
+           and x.get("spec") is None]
     if rej:
         print(f"gen-link.py {flag}: root proofs not linked (a binder of no known kind): "
               + ", ".join(sorted(rej)), file=sys.stderr)
