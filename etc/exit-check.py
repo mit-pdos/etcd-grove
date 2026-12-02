@@ -108,14 +108,27 @@ def programs(defs):
 
 
 def modules():
-    """[(Go module path, directory)] of examples/, longest path first."""
-    mods = []
+    """[(Go module path, directory)] of examples/, longest path first. A module path that two
+    directories declare (a copy of an example, made to be changed before it replaces the original:
+    examples/dsverify/epaxos-star, notes/epaxos-optimized-quorum-plan.md §7.1) is the directory a
+    project of etc/goose.py translates (`local`); a copy that no project translates yet is no
+    program's."""
+    mods = collections.defaultdict(list)
     for gomod in EXAMPLES.rglob("go.mod"):
         for line in gomod.read_text().splitlines():
             if line.startswith("module "):
-                mods.append((line.split()[1], gomod.parent))
+                mods[line.split()[1]].append(gomod.parent)
                 break
-    return sorted(mods, key=lambda m: -len(m[0]))
+    out = []
+    for path, dirs in mods.items():
+        if len(dirs) > 1:
+            sys.dont_write_bytecode = True  # no etc/__pycache__
+            sys.path.insert(0, str(ROOT / "etc"))
+            import goose  # noqa: E402  (etc/goose.py: the projects)
+            local = {(ROOT / p.local).resolve() for p in goose.PROJECTS if getattr(p, "local", None)}
+            dirs = [d for d in dirs if d.resolve() in local] or dirs
+        out.append((path, dirs[0]))
+    return sorted(out, key=lambda m: -len(m[0]))
 
 
 def module_of(gopath, mods):

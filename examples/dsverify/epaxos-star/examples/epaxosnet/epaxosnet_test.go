@@ -82,8 +82,11 @@ func (g *addrGen) master() string {
 }
 
 // randomReplicas is a random number of replicas WellFormed accepts (odd, MinReplicas to
-// MaxReplicas).
+// MaxReplicas), or EPAXOSNET_REPLICAS if set.
 func randomReplicas() uint64 {
+	if n := envInt(nrepVar, 0); n > 0 {
+		return uint64(n)
+	}
 	return MinReplicas + 2*rnd((MaxReplicas-MinReplicas)/2+1)
 }
 
@@ -119,11 +122,12 @@ func decode(s string) Deployment {
 
 // The variables TestDeployment's processes read.
 const (
-	nodeVar   = "EPAXOSNET_NODE"   // a server machine's process: "m" the master, "r<i>" replica i
-	deployVar = "EPAXOSNET_DEPLOY" // its deployment (encode)
-	childVar  = "EPAXOSNET_CHILD"  // "1": this process is a run's (TestDeploymentRun)
-	runsVar   = "EPAXOSNET_RUNS"   // how many runs TestDeployment makes (default 3)
-	parVar    = "EPAXOSNET_PAR"    // how many runs at once (default 3)
+	nodeVar   = "EPAXOSNET_NODE"     // a server machine's process: "m" the master, "r<i>" replica i
+	deployVar = "EPAXOSNET_DEPLOY"   // its deployment (encode)
+	childVar  = "EPAXOSNET_CHILD"    // "1": this process is a run's (TestDeploymentRun)
+	runsVar   = "EPAXOSNET_RUNS"     // how many runs TestDeployment makes (default 3)
+	parVar    = "EPAXOSNET_PAR"      // how many runs at once (default 3)
+	nrepVar   = "EPAXOSNET_REPLICAS" // the runs' number of replicas (default: random, randomReplicas)
 )
 
 // runMaxClients bounds a run's number of clients.
@@ -148,7 +152,7 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
-// TestWellFormed: WellFormed accepts random deployments of 5 or 7 replicas and 1 to a few
+// TestWellFormed: WellFormed accepts random deployments of 3, 5 or 7 replicas and 1 to a few
 // hundred clients and ExampleDeployment, and refuses each kind of malformed one.
 func TestWellFormed(t *testing.T) {
 	if !WellFormed(ExampleDeployment()) {
@@ -304,7 +308,7 @@ func TestDeployment(t *testing.T) {
 	}
 }
 
-// TestDeploymentRun is one run of a random deployment (5 or 7 replicas, 1 to runMaxClients
+// TestDeploymentRun is one run of a random deployment (3, 5 or 7 replicas, 1 to runMaxClients
 // clients, at addresses free now), in this process (a child of TestDeployment): the master and
 // each replica a process of its own (Master(d), Replica(d, i): this test binary run again,
 // TestMain), the client machines in this process (Client(d, c)), as the theorem's machines run

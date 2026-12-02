@@ -21,14 +21,15 @@ type Deployment struct {
 
 // The bounds on a deployment's sizes:
 const (
-	// MinReplicas, MaxReplicas: the numbers N of replicas the proof covers, odd ones in this
-	// range: N = 2F+1 replicas tolerating F = (N-1)/2 failures, F = 2 or 3 (N = 5 or 7: the one
-	// code path; notes/epaxos-plain-plan.md, §9). N must be odd: EPaxos's fast quorum (2F replicas,
-	// fastQuorumReplies) is a quorum of N = 2F+1, and for an even N two fast quorums need not
-	// intersect (issues/epaxos-even-replicas-disjoint-fast-quorums.md: two puts executed in
-	// different orders at N = 4). The code runs every odd N up to 2^31-1 (one replica alone commits
-	// nothing: a leader commits on its peers' replies); the bounds are the proof's, for now.
-	MinReplicas uint64 = 5
+	// MinReplicas, MaxReplicas: the numbers N of replicas the deployment runs, odd ones in this
+	// range: N = 2F+1 replicas tolerating F = (N-1)/2 failures, with EPaxos*'s fast quorum
+	// F + floor((F+1)/2) (epaxos.fastFailuresFor; OPODIS'25, Theorem 14). Odd, as before
+	// (upstream's quorums are unsafe at an even N, issues/epaxos-even-replicas-disjoint-fast-
+	// quorums.md; EPaxos*'s are not, but an even N is not part of this deployment). From 3:
+	// EPaxos*'s recovery runs no Phase 1 above ballot 0, so N = 3's lowered promise
+	// (issues/epaxos-three-replicas-slow-path-lowers-promise.md) is gone. The upper bound is the
+	// old proof's (notes/epaxos-optimized-quorum-plan.md §7.2: M4 widens it).
+	MinReplicas uint64 = 3
 	MaxReplicas uint64 = 7
 	// MaxClients: the code's: a client's commands carry ClientId int32(c), and remote.Check's spec
 	// takes fewer than 2^31 clients.
