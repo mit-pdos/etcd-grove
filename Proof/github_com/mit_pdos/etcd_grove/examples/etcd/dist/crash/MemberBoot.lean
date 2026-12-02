@@ -137,13 +137,15 @@ open go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver
 /-- **What the run of generation `L` keeps for its crash, the stopped case included**: T7's `memberKeep` (a first
 generation's `KeepF L`, or a running restartable run's `memberKeepR` with the open backend keep `KeepB L`), or a
 stopped run's (`memberKeepRc` with the closed backend keep `KeepBc L`), with the cluster's facts and the second
-later credit as `memberKeep`'s. -/
+later credit as `memberKeep`'s; or (P4-16, the pre-boot case) a bare first keep `KeepF L` with the cluster's
+facts and no credit: a crash before the slot is allocated, whose crash law is B4 at the law's own credit. -/
 def memberKeepS (C : etcd_dist.MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64)
     (KeepF : GooseLocalGS GF → IProp GF) (KeepB KeepBc : GooseLocalGS GF → SrvKN GF → IProp GF)
     (L : GooseLocalGS GF) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
   iprop(memberKeep C cfg id KeepF KeepB L ∨
-    (memberClusterFacts C ∗ £ 1 ∗ memberKeepRc C cfg id (KeepBc L)))
+    (memberClusterFacts C ∗ £ 1 ∗ memberKeepRc C cfg id (KeepBc L)) ∨
+    (memberClusterFacts C ∗ KeepF L))
 
 /-- The namespace of a generation's keep slot. -/
 def memberKeepN : Namespace := nroot.@"memberKeep"
@@ -217,9 +219,18 @@ theorem memberGenS_crash_law_holds (C : etcd_dist.MemberCl)
   letI hG : HeapGS .hasLC GF := ⟨G, ⟨fl, lc', nh, gs, th, cr⟩⟩
   iintro Hk Hlc #Hcr Hrest Hic #Hosi
   iunfold memberKeepS at Hk
-  icases Hk with (Hk | ⟨Hcf, Hlc2, HR⟩)
+  icases Hk with (Hk | ⟨Hcf, Hlc2, HR⟩ | ⟨Hcf, HF⟩)
   · -- a running generation: T7's restart case and the first generation's (`memberGen_crash_law_holds`)
     iapply hR $$ Hk Hlc Hcr Hrest Hic Hosi
+  rotate_left
+  · -- the pre-boot case (P4-16): B4 at the law's own credit
+    imod hB4 ⟨fl, lc', nh, gs, th, cr⟩ ⟨fl', lc', nh', gs', th', cr'⟩ V' rfl rfl $$ HF Hlc Hcr Hrest Hic Hosi
+      with Hm
+    imodintro
+    iunfold etcd_dist.memberGen
+    isplitl [Hcf]
+    · iunfold memberClusterFacts at Hcf; iexact Hcf
+    iexact Hm
   -- the stopped case: T7's restart case with T10's two phases in place of `memberDbNamed.law`, `dbCrash` and
   -- `memberImage.law`
   iunfold memberKeepRc at HR
