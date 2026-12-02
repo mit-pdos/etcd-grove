@@ -6,6 +6,8 @@ public import Code.go_etcd_io.etcd.api.v3.etcdserverpb.chunk1
 public import Code.go_etcd_io.etcd.api.v3.etcdserverpb.chunk2
 public import Code.go_etcd_io.etcd.api.v3.etcdserverpb.chunk3
 public import Code.go_etcd_io.etcd.api.v3.etcdserverpb.chunk4
+public import Code.go_etcd_io.etcd.api.v3.etcdserverpb.chunk5
+public import Code.go_etcd_io.etcd.api.v3.etcdserverpb.chunk6
 
 @[expose] public section
 
@@ -220,9 +222,11 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   _Auth_RoleAdd_Handler_unfold : FuncUnfold _Auth_RoleAdd_Handler [] _Auth_RoleAdd_Handler.impl
   _Auth_RoleGrantPermission_Handler_unfold : FuncUnfold _Auth_RoleGrantPermission_Handler [] _Auth_RoleGrantPermission_Handler.impl
   import_protoimpl_Assumption : _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.Assumptions
-  import_membershippb_Assumption : _root_.Perennial.go_etcd_io.etcd.api.v3.membershippb.Assumptions
   import_authpb_Assumption : _root_.Perennial.go_etcd_io.etcd.api.v3.authpb.Assumptions
+  import_membershippb_Assumption : _root_.Perennial.go_etcd_io.etcd.api.v3.membershippb.Assumptions
   import_mvccpb_Assumption : _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.Assumptions
+  import_pbcodec_Assumption : _root_.Perennial.models_lab.pbcodec.Assumptions
+  import_atomic_Assumption : _root_.Perennial.sync.atomic.Assumptions
   import_context_Assumption : _root_.Perennial.context.Assumptions
   import_grpc_Assumption : _root_.Perennial.google_golang_org.grpc.Assumptions
 
@@ -425,9 +429,11 @@ attribute [instance] Assumptions.Metadata_instance
   Assumptions._Auth_RoleAdd_Handler_unfold
   Assumptions._Auth_RoleGrantPermission_Handler_unfold
   Assumptions.import_protoimpl_Assumption
-  Assumptions.import_membershippb_Assumption
   Assumptions.import_authpb_Assumption
+  Assumptions.import_membershippb_Assumption
   Assumptions.import_mvccpb_Assumption
+  Assumptions.import_pbcodec_Assumption
+  Assumptions.import_atomic_Assumption
   Assumptions.import_context_Assumption
   Assumptions.import_grpc_Assumption
 

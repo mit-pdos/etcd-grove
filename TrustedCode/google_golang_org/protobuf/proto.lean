@@ -3,10 +3,10 @@ Trusted code for protobuf-go's `google.golang.org/protobuf/proto` (v1.36.12), in
 `google_golang_org.protobuf.proto` like the generated package
 (`Code/google_golang_org/protobuf/proto.toml`).
 
-`proto` is translated names-only (its functions are the trust-boundary specs of
-`Spec/google_golang_org/protobuf/proto/`), so no translated code reads the variables below, and a
-translated reader could not load one: nothing gives a points-to for it (the package's `isPkgInit`
-is `True`). Each model does nothing, and the variable is not allocated (2026-10-20; until then
+`proto` is translated from its model (`models/protobuf-go`, #37 stage S3b, 2026-12-02): the codec's
+entry points with the model's bodies (`Code/google_golang_org/protobuf/proto.toml`), the rest names
+only. No translated code reads the variables below but `errRequiredNotSet`, and a translated reader
+could not load one: nothing gives a points-to for it. Each model does nothing, and the variable is not allocated (2026-10-20; until then
 each was an axiom of the translation, and the trust-boundary axioms `proto.opaqueInitsOk` and
 `proto.initFuncsOk` said they return). Each Go initializer returns without panicking and has no
 effect a translated function can observe, so the no-op loses nothing a proof could use. The other
@@ -15,7 +15,8 @@ and `protowire` translated, for variables whose only readers are untranslated.
 -/
 module
 
-public import Perennial.Golang.Defn.Pre
+public import Perennial.Golang.Defn
+public import Perennial.TrustedCode.internal.gomodel
 
 @[expose] public section
 
@@ -71,6 +72,38 @@ translated code reads `Error` (the trust-boundary specs of `proto`'s functions d
 and `Error` is not allocated (names-only, so no `GlobalAlloc` of it is translated). -/
 def init.«0».impl : val :=
   λ: <>, #()
+
+/-- `errRequiredNotSet = protoerrors.New("required field not set")` (the model's `proto/model.go`;
+`protoerrors` is protobuf's `internal/errors`): allocates the error (a `*prefixError`, whose `Error`
+reads the package's `prefix`, computed at its initialization from the binary's bytes by
+`internal/detrand`), and cannot panic. The model does nothing, and the variable is not allocated, as
+the variables above. Unlike theirs, its readers are translated: the model's `MarshalOptions.modelMarshal`
+and `CheckInitialized` return it when a required field is missing (`PbModelIsInit` false), and a
+load of it is stuck (no points-to), so the model is less defined than protobuf-go there, never
+more: a proof shows that a message it marshals or checks has every required field. -/
+def errRequiredNotSet.init : val :=
+  λ: <>, #()
+
+/-- `stuck()` (the model's `proto/model.go`): the model's not-modelled point, whose Go body is
+`select {}`.
+
+```go
+func stuck() {
+	select {}
+}
+```
+
+Its model is Perennial's `internal.gomodel.Stuck.impl` (`Panic "not modelled"`: no behaviour, a
+stuck panic no `recover` catches and no WP rule steps), the shared stuck point of the Go models
+(models/README.md, "Not modelled: stuck"), as `Net/TrustedCode/net/http.lean`'s. Why it is faithful:
+the model calls it only where it does not model protobuf-go (a message whose type has no generated
+`PbModel*` methods, a nil interface where protobuf-go dereferences it, unmarshal options other than
+the default ones, `MarshalState`, `UnmarshalState`, `Equal`, `MessageName`, the extension functions,
+a `Merge` across types), so it is less defined than protobuf-go there, never more, and a verified
+program never reaches it. Not the Go body's blocking `select {}`, whose WP rule
+(`chan.wp_select_blocking []`, precondition `True`) would prove anything after it, nor a value panic,
+which a program could recover. -/
+def stuck.impl : val := internal.gomodel.Stuck.impl
 
 end code
 end google_golang_org.protobuf.proto

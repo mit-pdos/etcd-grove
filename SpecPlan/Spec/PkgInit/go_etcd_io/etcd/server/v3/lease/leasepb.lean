@@ -3,7 +3,10 @@ module
 
 public import GeneratedProof.go_etcd_io.etcd.server.v3.lease.leasepb
 public import SpecPlan.Spec.PkgInit.Base
+public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.api.v3.etcdserverpb
 public import SpecPlan.Spec.PkgInit.google_golang_org.protobuf.runtime.protoimpl
+public import SpecPlan.Spec.PkgInit.models_lab.pbcodec
+public import Perennial.Proof.sync.atomic.Base
 
 @[expose] public section
 noncomputable section
