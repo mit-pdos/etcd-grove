@@ -94,16 +94,15 @@ attribute [local instance] etcdFsExts etcdFsExtsSemantics etcdFsExtsInterp etcdF
 credits, GooseLang's heap, prophecies and package state. Every other slot is the unit functor. -/
 def mvccfullGF : BundledGFunctors := fun i =>
   match i with
-  | 0 => ⟨AllURF, inferInstance⟩
-  | 1 => ⟨InvMapF, inferInstance⟩
-  | 2 => ⟨constOF CoPsetDisjL, inferInstance⟩
-  | 3 => ⟨constOF (DisjointLeibnizSet PosSet), inferInstance⟩
-  | 4 => ⟨Auth.AuthURF (constOF Credit), inferInstance⟩
-  | 5 => ⟨constOF (NaHeapUR Loc val), inferInstance⟩
-  | 6 => ⟨constOF (HeapView proph_id (Agree (DiscreteO (List val))) (GMap proph_id)),
-          inferInstance⟩
-  | 7 => ⟨GhostVarF (GMap GoString Bool), inferInstance⟩
-  | _ => ⟨constOF Unit, inferInstance⟩
+  | 0 => ⟨AllURF⟩
+  | 1 => ⟨InvMapF⟩
+  | 2 => ⟨constOF CoPsetDisjL⟩
+  | 3 => ⟨constOF (DisjointLeibnizSet PosSet)⟩
+  | 4 => ⟨Auth.AuthURF (constOF Credit)⟩
+  | 5 => ⟨constOF (NaHeapUR Loc val)⟩
+  | 6 => ⟨constOF (HeapView proph_id (Agree (DiscreteO (List val))) (GMap proph_id))⟩
+  | 7 => ⟨GhostVarF (GMap GoString Bool)⟩
+  | _ => ⟨constOF Unit⟩
 
 /-- The universal camera at slot 0. -/
 def mvccfullGF_allG : AllG mvccfullGF := ⟨⟨0, rfl⟩⟩

@@ -254,7 +254,7 @@ theorem kResAlive_closed (alive : GName) (q : Qp) :
   exfalso
   obtain ⟨Hv, -⟩ := Hv
   revert Hv
-  simp only [CMRA.Valid, DFrac.op_own]
+  simp only [ORA.Valid, DFrac.op_own]
   intro h
   have h1 : (q : Rat) + 1 ≤ 1 := h
   have h2 : (0 : Rat) < q := q.2

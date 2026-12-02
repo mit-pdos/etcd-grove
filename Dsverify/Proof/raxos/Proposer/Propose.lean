@@ -202,7 +202,7 @@ macro "final_check" : tactic => `(tactic| (
       wp_auto
       wp_apply wp_mpmc_send γm rch c.n 1
         (replyP γ ts c.n (sint.Z msg.instance') msg.isLeader' (sint.Z Sw) Pval)
-        (fun _ => iprop(True)) UCMRA.unit out $$ [Hprod Htok Hxr HF HM] as Hprod
+        (fun _ => iprop(True)) UORA.unit out $$ [Hprod Htok Hxr HF HM] as Hprod
       · iframe #
         iframe Hprod
         unfold replyP
@@ -473,7 +473,7 @@ theorem wp_handleProposeRequest (γ : QNames) (c : QConf) (k : Nat) (p : Loc) (m
   ihave HI4 : (∃ (n : w64) (na : w32), "i" ∷ i_ptr ↦ n ∗
       "Hwg" ∷ sync.join.ownAdder wg_ptr na
         iprop([∗list] _x ∈ List.replicate (sint.nat n) (), ∃ s, mpmcProducer γm s) ∗
-      "Hprods" ∷ ([∗list] Q ∈ List.replicate (c.n - sint.nat n) (mpmcProducer γm UCMRA.unit), Q) ∗
+      "Hprods" ∷ ([∗list] Q ∈ List.replicate (c.n - sint.nat n) (mpmcProducer γm UORA.unit), Q) ∗
       "Htoks" ∷ ([∗list] j ∈ List.range' (sint.nat n) (c.n - sint.nat n), token (ts j)) ∗
       "%Hn" ∷ ⌜0 ≤ sint.Z n ∧ sint.Z n ≤ c.n ∧ sint.Z na = sint.Z n⌝ : IProp GF)
       $$ [i Hwg Hprods Htoks]
@@ -773,8 +773,8 @@ theorem wp_handleProposeRequest (γ : QNames) (c : QConf) (k : Nat) (p : Loc) (m
   · ipureintro; decide
   simp only [show sint.nat (W64 0) = 0 from rfl, List.replicate_zero]
   ipersist Hra0
-  rw [show List.replicate 1 (mpmcConsumer (GF := GF) γm UCMRA.unit) =
-    [mpmcConsumer γm UCMRA.unit] from rfl]
+  rw [show List.replicate 1 (mpmcConsumer (GF := GF) γm UORA.unit) =
+    [mpmcConsumer γm UORA.unit] from rfl]
   icases BigSepL.bigSepL_cons.1 $$ Hcons with ⟨Hcons, -⟩
   ihave HI5 : (∃ (sl : GoSlice) (rs : List RecorderResponse) (recv : MSet)
       (got : List Got) (rv : Loc),
@@ -787,7 +787,7 @@ theorem wp_handleProposeRequest (γ : QNames) (c : QConf) (k : Nat) (p : Loc) (m
       "%Hgot" ∷ ⌜got.length < c.n / 2 + 1 ∧ (got.map Prod.fst).Nodup ∧ ∀ g ∈ got, g.1 < c.n ∧
         0 < g.2.2.S ∧ variants msg.isLeader' (sint.Z Sw) Pval g.2.1⌝ : IProp GF)
       $$ [responsesArray Hra0c Hcons r]
-  · iexists ra0, [], UCMRA.unit, [], _
+  · iexists ra0, [], UORA.unit, [], _
     iframe
     iframe #
     isplitr
