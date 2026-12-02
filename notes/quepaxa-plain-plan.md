@@ -1004,6 +1004,43 @@ wildcards' `lisUnset`), `kit_start` without `GrpcWorldHyp.world_alloc`; `qv` and
 `etc/iris-premise-baseline.txt`; the collection (gRPC axioms, 3-8); (3) item 7 (`MarshalPb`/
 `UnmarshalPb`), independent.
 
+**The shared-reply load, option (a): the argument, and why it fails (helper h81, 2026-12-02; nothing
+built).** The lead chose (a); written down before the lemma, the argument does not go through, so
+nothing was built and the switch stays blocked on this.
+- *What the invariant holds.* `ptRR l .discard x` (`Msg.lean:1284`) is `fieldsRR l .discard x` (the
+  program's fields `unknownFields`, `S`, `F`, `M`, `ClientBatchesNotFound`, persistent) and
+  `inv pbRtN (rtRR l)`, where `rtRR l` (`:1275`, sealed) is `∃ st sc, state ↦ st (own 1) ∗ sizeCache
+  ↦ sc (own 1) ∗ ⌜stateOk (replicaMI 1) st⌝`: the whole points-to of the two runtime fields, so that the
+  trusted `proto.Marshal`/`Unmarshal` (and nothing else) may store into them.
+- *What (a) needs.* `*r` (`proposer.go:509`) is `GoLoad RecorderResponse #r`, which unfolds to one
+  `GoLoad` per field (`load_struct`, Perennial `Golang/Defn/PostLang.lean:527`; `struct_load_fields`,
+  `Golang/Theory/Auto.lean:1276`). For the program's fields the `.discard` points-tos suffice. For
+  `state` and `sizeCache` the load would have to open `inv pbRtN (rtRR l)` and close it again with the
+  same content, so each load would have to be **one atomic step**.
+- *Why that fails.* None of them is. `state` is a `MessageState`, a struct whose only non-empty field is
+  the pointer `atomicMessageInfo`; a pointer load is `load_predeclared`/`load_primitive`
+  (`Defn/Predeclared.lean:1249`, `PostLang.lean:524`): `Read l`, which is `StartRead l; FinishRead l`
+  (`GooseLang/Lang.lean:370`), two steps. `sizeCache` (`int32`) is `load_plain_scalar`
+  (`Predeclared.lean:1255`): four byte `Read`s, eight steps. Between `StartRead` and `FinishRead` the
+  reader holds `naHeapPointstoSt (RSt 1) l q v` (`GooseLang/Lifting.lean:1590-1622`), not the
+  `heapPointsto l q v` the invariant must be closed with, and the invariant holds the whole fraction,
+  so no part of it can be kept outside across the two steps. This is Go's race model, not a gap of the
+  lemma: a non-atomic read of `state` concurrent with protobuf's `atomic.StorePointer` (which the
+  invariant lets any `Marshal` of the shared reply make) is a data race, which the logic must refuse.
+  So no load lemma can copy a message whose runtime fields are only in `pbRtN`; it needs some fraction
+  of them outside the invariant, which is a change of the reply's representation.
+- *What is left.* (b) as h79 wrote it: `pbRecorderResponseT.recvOwn l r` = the two runtime fields owned
+  (the client allocated `out` and grpc-go keeps no reference to it after `Invoke` returns), `recv l r`
+  the reply's fields `.discard` with `F`/`M` as today (their `repRRProp`, read field by field only:
+  `proposer.go:268-289, 542-589`), `pbRecorderResponseT_repSat` re-proved from `rr_store` (the top
+  struct's runtime fields not given to an invariant). The copy then persists the two owned fields
+  (nothing stores into the reply after) and loads `l ↦□ v` whole. A main-tree precedent:
+  `pbLeaseGrantRequest.recvOwn` (the request's owned `ID`, `InvLease.lean:79`). This changes the
+  definition axiom 6 (`pbRecorderResponseT_repReg`) names, so what it asserts: it needs the lead's and
+  Upamanyu's approval (stopped there, as the task says). (c) A one-line Go change (the proposer keeping
+  `[]*RecorderResponse` and never copying) is excluded by the decision not to change QuePaxa's Go.
+  `DecideResponse` (fetch) is read field by field (`convertToClientBatches`) and is not affected.
+
 Steps 1–4 are independent of each other (any order, in parallel). Q8 and Q9 can be decided any time
 before step 6; Q1 before step 5's size work.
 
