@@ -390,3 +390,32 @@ delivers `srvKeepRow`'s facts at the server's `h := γrn.wal.h`. It does not:
 Alternative without touching `Create.specSrv`: (A) of CS-4 (the keep row's spine and data root at the data area's own
 roots, no `h.R` facts), which pushes the tie onto the generation's crash law (`MemberCrash`'s `snapClaims_new`,
 `notInArea` use `h.R`), where it has no source either. Not recommended. Recommended: (B').
+
+## CS-8 (2026-12-02, agent CS-8 of etcd-grove-03): the arms parameterized by their keep rows; the crash-aware law as their slot instance
+
+Decision (etcd-grove-03): P4-2's option (ii), one `NewServer` text. Done:
+- **The arms over the keep rows.** Each canonical arm is now a `K` form whose keep-dependent rows are parameters
+  `(Pre Ok Err)`: the fresh arms `NewServer.specArmFK on cmp Pre Ok Err` (in-process, `NewServerCanonical.lean`) and
+  `NewServer.specArmF_distK` (dist, `NewServerDistCanonical.lean`), with `Pre cfg γ id ρ γd` (in place of `Hwdf`,
+  `Hnboot`'s raft rows and `Hsdir`; `Hnboot` is now `nodeBoot` alone), `Ok cfg γ id γrn` (the success post's last row,
+  was `srvKeepRow`), `Err cfg γ id` (an error-arm row); the crash arms `specArmCK`/`specArmC_distK … Pre Ok Err` with
+  `Pre cfg γ id` in place of `Himg`'s `srvCrashImageAt`, the same `Ok`, and `Err` the error arm's two tokens.
+  `specArmF`/`specArmC`/`specArmF_dist`/`specArmC_dist` are the instances at today's rows (`abbrev`s); the four
+  corollaries (`specCanon_GAtA`, `specCanon_C`, `specCanon_dist_G`, `specCanon_dist_C`) stay proved.
+- **`srvKeepInv` carries the two credits** (decision (2)): its body is `£ 2 ∗ ∃ ph, …` (it had no users).
+- **The law** `NewServer.crashAware_dist.law ds on cmp` (`NewServerDistCanonical.lean`, spec tier, an `abbrev …
+  : Prop`): `∀ L γph kr Kb Kbc`, the dist arm at `ds` with the slot's rows: fresh `Pre` = `⌜kr = srvKeyF ρ⌝ ∗
+  wal.bootResK cfg ∗ (∃ x, nodeVacantA γ.cl id x) ∗ srvKeepInv … kr γph L ∗ srvKeepPh γph ½ (.first false false
+  false)`; crash `Pre` = `∃ νk h γm γd, ⌜kr = srvKeyR ρo νk h γm D ∧ γ.snapLoc id = some γd⌝ ∗ srvCrashImageRest …
+  γm ∗ srvKeepInv … ∗ srvKeepPh γph ½ (.restart false)`; both `Ok` = `srvKeepPh γph ½ (.restart true) ∗
+  srvKeepRowF γ id dd γrn` (`srvKeepRow`'s pure facts), `Err` = `∃ ph, srvKeepPh γph ½ ph`. New helper definitions
+  beside it: `walAreaFreshK` (the fresh WAL area without its crash token), `wal.bootResK`, `srvCrashImageRest`
+  (`srvCrashImageAt` without `nodeVacant`, `raftState S` and `snapDirKeep`, at the key's `γm`), `srvKeepRowF`.
+- **Open, for whoever discharges the law (A):** (a) the fresh arm's WAL area in `wal.bootResK` and the slot's
+  `srvWalKeep h` are not tied (`a.W`/`a.R` vs `h`): the slot's `.first` content says only `h.dir = srvWalDirOf dd`;
+  a proof needing the tie strengthens `srvKeepAt`'s `.first` rows or the law's `Pre`; (b) the crash arm's split of the
+  image (`srvCrashImageRest` drops `raftState S`/`nodeVacant`, assuming the boot moved raft's durable state into the
+  slot's `srvDurKeep`, P4-2's reading) is P4-2's text made definite, not yet checked against a restart proof; in
+  particular `srvFilesCH` stays in the image while the slot holds `srvWalKeep` (WAL file ownership to check);
+  (c) `Ok` keeps only `srvKeepRow`'s facts, so the success post's stop token (in `srvDurKeep`) is in the slot: the
+  plain canonical triple from the law needs the slot opened at the end (B4 §3.1).

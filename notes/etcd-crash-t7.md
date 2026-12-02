@@ -8,7 +8,7 @@ modules of `row3-reader/2026-11-28` (`8c61990f29`) onto `lean` (`dc0999fbb2`), t
 
 ## START HERE (handoff)
 
-**Current: § "CS-7" at the end (STOPPED: (B) needs (B')), § "CS-1" (the one-spec plan), § "TM-1" (state), § "T1-1" (the work and what is next).** (The bullets below are MG-1's, superseded.)
+**Current: § "CS-8" at the end (the crash-aware law in Lean), § "CS-7" (STOPPED: (B) needs (B')), § "CS-1" (the one-spec plan), § "TM-1" (state), § "T1-1" (the work and what is next).** (The bullets below are MG-1's, superseded.)
 
 - Committed, checked (`etc/lean-check.py -a`, 0 errors): `crash/MemberGen.lean` (ported unchanged) and
   `crash/ClusterStartC.lean` (new: `memberPcD` and its pieces, moved verbatim from `MemberCrashBoot.lean`, and the
@@ -467,3 +467,13 @@ table per keep piece: source in today's proof, change needed). No Lean changed.
 returns has no stated tie to the area's roots); the decision needed is (B') (`Create.specSrv` with the area outside the
 triple and `h.toWalA = a` in its post). Once decided: implement (B') items 1-4, then CS-7's steps (4)-(5) as briefed
 (`srvKeepRowP_row` in `NewServer.wp_proofGAtA_keeps`, then `specCanon .fresh`). Branch unchanged since CS-6 but notes.
+
+## CS-8 (2026-12-02, agent CS-8 of etcd-grove-03): the crash-aware `NewServer` law in Lean, one text
+
+**START HERE.** The canonical arms (in-process and dist) take their keep-dependent rows as parameters (`specArmFK`,
+`specArmCK`, `specArmF_distK`, `specArmC_distK`, each `… Pre Ok Err`); today's arms are their instances, the
+corollaries proved. `NewServer.crashAware_dist.law ds on cmp` (`Spec/.../examples/etcd/dist/NewServerDistCanonical.lean`)
+is the dist arms' slot instance, P4-2's text (binders `L γph kr Kb Kbc`); `srvKeepInv`'s body holds `£ 2` (P4's two
+credits). P4 (branch `etcd-crash-p4/2026-12-02`) imports that module and takes the law as a hypothesis. The rows and
+the three open items (WAL area tie, the image's split, the stop token in the slot): `notes/etcd-one-spec-plan.md`
+§ "CS-8". No axiom, opaque or sorry added.
