@@ -3,7 +3,7 @@
 `NewServer.specC` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/NewServerCrash.lean`; etcd-dist D6, T4,
 2026-11-24, `notes/etcd-dist-d6.md` §4). **WIP: one labeled `sorry`, not linked.**
 
-Over `NewServer.specRAt` (`NewServerRAt.lean`: the graceful restart's proof `NewServer.wp_proofRG`,
+Over `NewServer.specRAt` (`NewServerRAt.lean`: the graceful restart's proof `NewServer.wp_proofRAt_keeps`,
 `bootstrap`'s contract at the image), taken as a callee. Two cases on the image (`srvCrashImageAt_disk`):
 
 * the image is a graceful one (`σ.b ≤ i ≤ σ.commit`, `bootLen ≤ i`, the stored `confState` the index's):

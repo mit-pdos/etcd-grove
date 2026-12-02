@@ -104,8 +104,10 @@ set_option pp.maxSteps 200000 in
 set_option maxHeartbeats 0 in
 /-- **`NewServer(cfg)` at a restart** (`NewServer.specR`), over `wp_proofG`'s callee specs at auth
 off and no compaction (the restart's scope); (D6 T4, 2026-11-24) stated at `bootstrap`'s contract at the
-image (`NewServer.specRAt`), which both the graceful and the crash contract give. -/
-theorem NewServer.wp_proofRG
+image (`NewServer.specRAt`), which both the graceful and the crash contract give; (CS-23, 2026-12-02) with the
+restart's keep (`NewServer.specRAtK`: the built part in keep mode and `srvKeepRaw`), `specRAt` its corollary
+(`NewServer.specRAt_of_RAtK`). -/
+theorem NewServer.wp_proofRAt_keeps
     (h0 : zap.Logger.Error.spec (GF := GF) (hG := hG))
     (h1 : zap.Error.spec (GF := GF) (hG := hG))
     (h2 : zap.Logger.Info.spec (GF := GF) (hG := hG))
@@ -239,7 +241,7 @@ theorem NewServer.wp_proofRG
     (hAG : v3alarm.AlarmStore.Get.spec (GF := GF) (hG := hG))
     -- (R-D1, 2026-11-04) the error paths' `b.Close()` (until then `bootOk`'s `#Hclose`)
     (hBSC : bootstrappedServer.Close.spec (GF := GF) (hG := hG)) :
-    NewServer.specRAt (GF := GF) (hG := hG) := by
+    NewServer.specRAtK (GF := GF) (hG := hG) := by
   haveI := Hp.1
   intro cfg U γ id ρ ρo E₀ N Φs γn dir m S σ i₀ A₀ D₀ mb₀ M ctk Pw Kw HρRaft HrN Hrule Hnsm Hc0 Hch0 Hlog0 Hkcmp Hcbl
     Hmrb Hmto Hcb Hcmp0 HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hdirs Hlbc Hbco Hfnc
@@ -340,7 +342,7 @@ theorem NewServer.wp_proofRG
           (⌜i' = W64 0⌝ ∨ srvCIPair γ.cl i' (metaTermOf D')) ∗
           confAt γ.cl (uint.nat i') mb' ∗
           monoNatAuthOwn γt 1 ct' ∗
-          bootOkR cfg γ id N dir σ Hs i' A' D' M b) -∗ Φ (PairV #b #err)) -∗
+          bootOkR cfg γ id N dir σ Hs i' A' D' M b (Kw := Kw aw)) -∗ Φ (PairV #b #err)) -∗
       WP (App (Val (@! bootstrap)) (Val #cfg)) {{ Φ }}) $$ [Hrow Hrauth Hfiles HPw Hγt Hlc1]
   · iintro %Φ ⟨Hz, Hf, Hv, Hcr⟩ HΦ
     icases Hrow with (%Hrow | Hrow)
@@ -369,9 +371,7 @@ theorem NewServer.wp_proofRG
       iapply HΦ
       icases Hb with (%Herr | ⟨%Herr, Hb⟩)
       · ileft; ipureintro; exact Herr
-      -- (CS-21, tie 7) the relay `Kw aw` dropped here (the restart's keep row takes it: `wp_proofRAt_keeps`)
-      ihave Hb := bootOkR_monoK _ _ _ _ _ _ _ _ _ _ _ _ _ (Kw aw) (fun _ => iprop(emp))
-        (fun _ => by iintro -; iempintro) $$ Hb
+      -- (CS-23) the relay `Kw aw` kept, for the restart's keep (`srvKeepRaw`)
       iright
       isplitr
       · ipureintro; exact Herr
@@ -473,9 +473,7 @@ theorem NewServer.wp_proofRG
       iapply HΦ
       icases Hb with (%Herr | ⟨%Herr, Hb⟩)
       · ileft; ipureintro; exact Herr
-      -- (CS-22) the relay `Kw aw` dropped here, as in the first case
-      ihave Hb := bootOkR_monoK _ _ _ _ _ _ _ _ _ _ _ _ _ (Kw aw) (fun _ => iprop(emp))
-        (fun _ => by iintro -; iempintro) $$ Hb
+      -- (CS-23) the relay `Kw aw` kept, as in the first case
       iright
       isplitr
       · ipureintro; exact Herr
@@ -503,11 +501,11 @@ theorem NewServer.wp_proofRG
     · iexact Hzlg
     iapply HΦ
     -- (CS-17) the image's `ct`, from the vacancy (the node not started)
-    isplitl [Hvac]
-    · icases Hvac with ⟨%x, -, Hct⟩; iexists x; iexact Hct
     ileft
     iframe Htok
-    ipureintro; exact ⟨rfl, Herr⟩
+    isplitr
+    · ipureintro; exact ⟨rfl, Herr⟩
+    icases Hvac with ⟨%x, -, Hct⟩; iexists x; iexact Hct
   subst Herr
   iclear HA HA0 Hmvi Hpair Hconf
   icases Hb with ⟨%i, %A, %D, %mb, %ct, %u, %Hpk, #HA0, #Hmvi, #Hpair, #Hconf, Hγt, Hb⟩
@@ -534,7 +532,7 @@ theorem NewServer.wp_proofRG
     Hsb Hsw.2 Hbl
   -- the WAL: its read facts, and its durability at the restart's view (`wal.restartOk_start`) over
   -- the committed log up to the records' base
-  icases wal.restartOk_facts _ _ _ _ _ _ $$ Hwal with ⟨Hwal, %Hwrf⟩
+  icases wal.restartOk_facts _ _ _ _ _ _ (Kw aw) $$ Hwal with ⟨Hwal, %Hwrf⟩
   have Hl0len : (srvLE ⟨γ, [], W64 0⟩ (A.take σ.b)).length = σ.b := by
     simp [srvLE]; omega
   ihave #Hl0 : isCommittedLogLb γ.cl (srvLE ⟨γ, [], W64 0⟩ (A.take σ.b)) $$ []
@@ -551,9 +549,13 @@ theorem NewServer.wp_proofRG
     ipureintro; exact ⟨Hl'b, Hag⟩
   -- (P5, 2026-11-25: until then the durability allocated here, `wal.restartOk_start`) the restart's
   -- handover of the WAL, for the crash-aware durability `bootstrappedRaft.newRaftNode` allocates
-  icases wal.restartOk_startRK cfg id cid bw.w' σ Hs γ.cl (γ.snapLoc id) S i _ Hl0len Hidx Hcle Hcmono $$ [Hwal Hwsi Hl0] with
-    ⟨%hw, %Hhw, Hwrec, %Hwvok, Hwsi, Hwalo, Hwmeta, Hwpurge, %HwDir⟩
+  icases wal.restartOk_startRK cfg id cid bw.w' σ Hs γ.cl (γ.snapLoc id) S i _ Hl0len Hidx Hcle Hcmono (Kw aw)
+      $$ [Hwal Hwsi Hl0] with
+    ⟨%hw, %Hhw, Hwrec, %Hwvok, Hwsi, Hwalo, Hwmeta, Hwpurge, %HwDir, HKw⟩
   · iframe Hwal Hwsi Hl0 Hdang
+  -- (CS-23) the WAL area's facts and the metadata, for the restart's keep (`srvKeepRaw`)
+  icases storage_walOpen_area (GF := GF) hw 1 $$ Hwalo with ⟨Hwalo, Hwarea⟩
+  icases Hwmeta with #Hwmeta
   iStructNamed Hbc
   wp_auto
   ihave #Hmpkg : isPkgInit (PROP := IProp GF)
@@ -640,7 +642,7 @@ theorem NewServer.wp_proofRG
       σ cs S mb A ctk)
     $$ [Hbv Hc Hrest Hpeers Hvac HrS Hwrec]
     as %r ⟨%γrn, %rvr, %Hrnames, #Hsws, Hrd1, Hrd2, Hr, Hrtm, #HstepI, Hloop, Happly, Hrunh, Hinst, Hbv, -, #Hminv,
-      Hmsmeta, Hmsnone, Hrsc, #Hdur, Hwstop, Hwapp, -, Hdct⟩
+      Hmsmeta, Hmsnone, Hrsc, #Hdur, Hwstop, Hwapp, Hwtk, Hdct⟩
   · iframe Hbv Hc Hrest Hpeers Hvac HrS Hwrec
     iframe #
     ipureintro
@@ -970,11 +972,11 @@ theorem NewServer.wp_proofRG
       ipureintro; exact Hbe0
     iapply HΦ
     -- (CS-17) the image's `ct`, at the restarted node's arm
-    isplitl [Hdct]
-    · iexists _; iexact Hdct
     ileft
     iframe Htok
-    ipureintro; exact ⟨rfl, by simp⟩
+    isplitr
+    · ipureintro; exact ⟨rfl, by simp⟩
+    iexists _; iexact Hdct
   | nil => ?_
   have Htpnn := Htp rfl
   -- (the auth plan's E2i) the auth mode and the auth store's construction in it
@@ -1367,10 +1369,10 @@ theorem NewServer.wp_proofRG
     iframe Hrd2 Hsws
     iframe Hwapp Hdur
     ipureintro; exact Hrnsd
-  ihave Hwtl : rnWalTokL γrn (srvRAddr s) $$ [Hwtl Hwstop Hwmeta Hwpurge Hrd1]
-  · iunfold rnWalTokL
+  -- (CS-23) in keep mode: the stop's token stays out, for the keep
+  ihave Hwtl : rnWalTokLK γrn (srvRAddr s) $$ [Hwtl Hwmeta Hwpurge Hrd1]
+  · iunfold rnWalTokLK
     iframe Hwtl
-    iframe Hwstop
     iunfold rnFixed at Hfix
     iNamed Hfix
     iexists rvr.raftNodeConfig'.storage', _
@@ -1487,11 +1489,11 @@ theorem NewServer.wp_proofRG
       ipureintro; exact Hbe0
     iapply HΦ
     -- (CS-17) the image's `ct`, at the restarted node's arm
-    isplitl [Hdct]
-    · iexists _; iexact Hdct
     ileft
     iframe Htok
-    ipureintro; exact ⟨rfl, by simp⟩
+    isplitr
+    · ipureintro; exact ⟨rfl, by simp⟩
+    iexists _; iexact Hdct
   subst Hterr
   (try wp_auto)
   -- `for _, m := range b.cluster.remotes { if m.ID != b.cluster.nodeID { tr.AddRemote(…) } }`
@@ -2301,10 +2303,22 @@ theorem NewServer.wp_proofRG
   ipersist srv
   imodintro
   wp_auto
+  -- (CS-23) the restart's raw keep: `ct` at the node's arm, raft's durability with its token and the stop's, the WAL
+  -- area's facts and the relay at the opened WAL's area
+  ihave Hkeep : iprop(∃ a, srvKeepRaw γ id (srvWalDirOf cfg.DataDir') ctk (Kw a) γrn)
+      $$ [Hdct Hwtk Hwstop Hwarea HKw]
+  · iexists aw
+    unfold srvKeepRaw
+    iunfold walMetaIs at Hwmeta
+    icases Hwmeta with %Hmd
+    have hidK : γrn.id = id := by first | rw [Hrn5, Hrid] | rw [Hrn5, Hrid, Hid]
+    iexists cid
+    isplitr
+    · ipureintro; exact ⟨Hrn1, hidK, by rw [Hrnν, HwDir, Hdwd], by rw [Hrnν]; exact Hmd⟩
+    rw [← Hrn1, ← hidK]
+    iframe Hdur Hwtk Hdct Hwstop
+    rw [Hrnν]; iframe Hwarea HKw
   iapply HΦ
-  -- (CS-17) the image's `ct`, at the restarted node's arm
-  isplitl [Hdct]
-  · iexists _; iexact Hdct
   iright
   isplitr
   · ipureintro; rfl
@@ -2319,7 +2333,7 @@ theorem NewServer.wp_proofRG
   isplitl [HsvStk]
   · iexact HsvStk
   iframe Hserve HSV HMon Hrc Hnm HtokP HServe
-  iframe ClientCertAuthEnabledS HStopK
+  iframe ClientCertAuthEnabledS HStopK Hkeep
   isplitr
   · unfold srvWatchBuilt
     iexists ws
@@ -2354,7 +2368,7 @@ theorem NewServer.wp_proofRG
   have hργ : ρ.rd.raft.raft = γ := by rw [HρRaft]
   have hpre : ρ.rd.raft.pre = [] := by simp [HρRaft]
   have hidr : γrn.id = id := by rw [Hrn5, Hrid]
-  unfold srvBuiltR srvBuiltRC
+  unfold srvBuiltRK srvBuiltRC
   simp only [AuthC.isOn]
   ihave #HsCIρ : isServerCI (GF := GF) s γA cil ρ.rd.raft.raft.cl $$ []
   · rw [HρRaft]; iexact HsCI
@@ -2879,7 +2893,7 @@ theorem NewServer.wp_proofRG
 
 /-- **`NewServer.specRAt`'s proof as the linker takes it** (D6 T4, 2026-11-24: the callee of the crash
 restart's `NewServer.wp_proofC`; as `wp_proofR` below, which is its graceful instance) (restart S6 B2, 2026-11-14, a form): the
-callees of `NewServer.wp_proof` less the four of the compaction mode, `NewServer.wp_proofRG` at the
+callees of `NewServer.wp_proof` less the four of the compaction mode, `NewServer.wp_proofRAt_keeps` at the
 auth mode off (`authSrvTP_off`, the kit `trivial`), as `NewServer.wp_proof` builds `wp_proofG`'s. -/
 theorem NewServer.wp_proofRAt
     (h0 : zap.Logger.Error.spec (GF := GF) (hG := hG))
@@ -3014,7 +3028,7 @@ theorem NewServer.wp_proofRAt
     -- (R-D1, 2026-11-04) the error paths' `b.Close()` (until then `bootOk`'s `#Hclose`)
     (hBSC : bootstrappedServer.Close.spec (GF := GF) (hG := hG)) :
     NewServer.specRAt (GF := GF) (hG := hG) :=
-  NewServer.wp_proofRG h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h10d h11 h12 h13 h14 h15 h16 h17 h18 h19
+  NewServer.specRAt_of_RAtK <| NewServer.wp_proofRAt_keeps h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h10d h11 h12 h13 h14 h15 h16 h17 h18 h19
     h20 h21 h22 h23 h24 (authSrvTP_off h25 h30) trivial h26 Hp Hr hsh hfresh hopen hrest hRS hCR
     hSR h27 h28 h29 h31 h32 h33 h34 h35 h36 h37 hRCV h38 h39 h41 hPeerStop hRemoteStop h42 h46 h47 h48
     h49 h50 h51 h52 h53 h54 h55 h56 h57 h58 h59 h60 h61 h62 h63 h64 h65 h66 h67 h68 h69 h70 h71 h72
@@ -3023,7 +3037,7 @@ theorem NewServer.wp_proofRAt
 
 
 /-- **`NewServer.specR`'s proof as the linker takes it** (restart S6 B2, 2026-11-14, a form): the
-callees of `NewServer.wp_proof` less the four of the compaction mode, `NewServer.wp_proofRG` at the
+callees of `NewServer.wp_proof` less the four of the compaction mode, `NewServer.wp_proofRAt_keeps` at the
 auth mode off (`authSrvTP_off`, the kit `trivial`), as `NewServer.wp_proof` builds `wp_proofG`'s. -/
 theorem NewServer.wp_proofR
     (h0 : zap.Logger.Error.spec (GF := GF) (hG := hG))
@@ -3158,7 +3172,7 @@ theorem NewServer.wp_proofR
     -- (R-D1, 2026-11-04) the error paths' `b.Close()` (until then `bootOk`'s `#Hclose`)
     (hBSC : bootstrappedServer.Close.spec (GF := GF) (hG := hG)) :
     NewServer.specR (GF := GF) (hG := hG) :=
-  NewServer.specR_of_RAt <| NewServer.wp_proofRG h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h10d h11 h12 h13 h14 h15 h16 h17 h18 h19
+  NewServer.specR_of_RAt <| NewServer.specRAt_of_RAtK <| NewServer.wp_proofRAt_keeps h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h10d h11 h12 h13 h14 h15 h16 h17 h18 h19
     h20 h21 h22 h23 h24 (authSrvTP_off h25 h30) trivial h26 Hp Hr hsh hfresh hopen hrest hRS hCR
     hSR h27 h28 h29 h31 h32 h33 h34 h35 h36 h37 hRCV h38 h39 h41 hPeerStop hRemoteStop h42 h46 h47 h48
     h49 h50 h51 h52 h53 h54 h55 h56 h57 h58 h59 h60 h61 h62 h63 h64 h65 h66 h67 h68 h69 h70 h71 h72

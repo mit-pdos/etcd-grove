@@ -784,14 +784,16 @@ log of the stop image agreeing with it), the image's WAL slot given back, and wh
 theorem wal.restartOk_startRK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id cid : w64)
     (w : Loc) (σ : StorContents) (Hs : WalHist) (cl : Cluster) (sl : Option GName) (S : RaftState) (i : w64)
     (l₀ : List LogEntry) (hl : l₀.length = σ.b) (hidx : walIdxLe (2 ^ 61 - 1) Hs)
-    (hcle : walCommitLe Hs) (hmono : walCommitMono Hs) :
-    wal.restartOk (GF := GF) cfg id cid w σ Hs ∗ wal.stopImage cl S σ i ∗ isCommittedLogLb cl l₀ ∗
+    (hcle : walCommitLe Hs) (hmono : walCommitMono Hs) (Kw : WalA GF → IProp GF := fun _ => emp) :
+    wal.restartOk (GF := GF) cfg id cid w σ Hs Kw ∗ wal.stopImage cl S σ i ∗ isCommittedLogLb cl l₀ ∗
       walDanglingValid cl sl Hs ⊢
       ∃ h : WalH GF, ⌜h.w = w⌝ ∗ rnRestartWal cl sl h σ ∗ ⌜ViewOkB ⟨S, σ.hs, none, l₀⟩ σ⌝ ∗
         wal.stopImage cl S σ i ∗ storage.walOpen h 1 ∗ walMetaIs h id cid ∗ walPurgeRight h ∗
-        ⌜h.dir = cfg.DedicatedWALDir'⌝ := by
+        ⌜h.dir = cfg.DedicatedWALDir'⌝ ∗
+        -- (CS-23) the relay at the WAL's area (`wal.restartOk_startK`'s), for the restart's keep
+        Kw h.toWalA := by
   iintro ⟨Hro, Hsi, #Hl0, #Hdg⟩
-  icases wal.restartOk_startK cfg id cid w σ Hs $$ Hro with ⟨%h, %Hw, Hr, #Hsy, %Hp, Ho, Hm, Hpg, %Hd, -⟩
+  icases wal.restartOk_startK cfg id cid w σ Hs Kw $$ Hro with ⟨%h, %Hw, Hr, #Hsy, %Hp, Ho, Hm, Hpg, %Hd, HKw⟩
   obtain ⟨hrd, hrf⟩ := Hp
   -- (item 2, 2026-11-28) the index bound `hidx` is the image's files' (`walFilesC`), passed by the caller;
   -- (row 3, 2026-11-29) so is the commit-le `hcle`. The reads above the last saved commit (`HistReads`)
@@ -828,7 +830,7 @@ theorem wal.restartOk_startRK (cfg : go_etcd_io.etcd.server.v3.config.ServerConf
       walCommitMono_restartHist hmono, walNoDangling_restartHist hmono⟩
   isplitr
   · ipureintro; exact hv
-  iframe Hsi2 Ho Hm Hpg
+  iframe Hsi2 Ho Hm Hpg HKw
   ipureintro; exact Hd
 
 /-- (P5) **`rnRestartAllocK.law`** (the isolated restart step): `rnDurK_alloc.law` at the restart's

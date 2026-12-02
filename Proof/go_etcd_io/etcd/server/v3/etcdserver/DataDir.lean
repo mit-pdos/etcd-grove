@@ -148,6 +148,60 @@ theorem srvBuiltRK_unkeep (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI �
   · iframe Hs Hwtl
   iframe H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 Hwtl Hrest
 
+/-- (CS-23, 2026-12-02) **The restart's built part in keep mode**: `srvBuiltR` with the loop's WAL share in keep
+mode (`rnWalTokLK`, the stop's token left out: the keep's), as `srvBuiltGK` is `srvBuiltG`'s. `srvBuiltRK_unkeep`
+gives `srvBuiltR` back with the stop's token. -/
+abbrev srvBuiltRK (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
+    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Er : RNEnv GF) (γn : RNNames GF)
+    (b : GoInterface) (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat) : IProp GF :=
+  srvBuiltRC .off s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N (rnWalTokLK γn (srvRAddr s))
+
+/-- (CS-23) **The WAL area's persistent facts** (`srvWalKeep` without the area's crash token): the area's invariant
+and the shared mode's, which an open share holds (`storage_walOpen_area`). -/
+def srvWalArea (h : WalH GF) : IProp GF :=
+  letI := h.ext; letI := h.semOk; letI := h.has
+  iprop(WalFs.walInv (W := h.W) walCodec walSrvMr h.R h.jr h.r ∗ Fs.osSharedInv h.R)
+
+/-- (CS-23) The open share's area facts (`storage_walOpen_keep` without the crash token); the share stays. -/
+theorem storage_walOpen_area (h : WalH GF) (q : Qp) :
+    storage.walOpen h q ⊢ storage.walOpen h q ∗ srvWalArea h := by
+  unfold storage.walOpen srvWalArea
+  iintro ⟨Ho, #Ha, #Hl⟩
+  iframe Ho Ha Hl
+  unfold WalFs.walAreaOk
+  icases Ha with ⟨#Hi, -, #Hs, -⟩
+  iframe Hi Hs
+
+/-- (CS-23) The area's facts with its crash token are `srvWalKeep`. -/
+theorem srvWalArea_keep (h : WalH GF) :
+    srvWalArea h ∗ (letI := h.ext; letI := h.semOk; letI := h.has; WalFs.walCrashTok (W := h.W)) ⊢
+      srvWalKeep h := by
+  unfold srvWalArea srvWalKeep
+  iintro ⟨⟨Hi, Hs⟩, Hc⟩
+  iframe Hi Hs Hc
+
+/-- (CS-23, 2026-12-02) **What a restart keeps for its next crash, at the image's instances** (`wp_proofRAt_keeps`):
+the raw pieces of the keep row's raft and WAL parts, generic in what the image's vacancy carries at its arm (`ct`)
+and in `bootstrap`'s relay at the WAL's area (`Kw`): T2's crash-aware invariant at the run's names, its token, `ct`
+at the node's arm, the stop's token, the WAL area's facts, and the relay at the opened WAL's area. At a crash image
+(`ct := nodeCrashTok γ.cl id`, the relay `srvCrashRows`'s) they are `srvKeepRowP`'s raft and WAL parts. -/
+def srvKeepRaw (γ : SrvRaft) (id : w64) (wd : GoString) (ct : CrashNames → IProp GF)
+    (Kw : WalA GF → IProp GF) (γrn : RNNames GF) : IProp GF :=
+  letI := srvStor (GF := GF) γ
+  iprop(∃ (cid : w64), ⌜γrn.node = γ ∧ γrn.id = id ∧ γrn.wal.h.dir = wd ∧
+      γrn.wal.h.md = walMetaEnc id cid⌝ ∗
+    rnDurInvK γ id γrn.walK γrn.wal.h ∗ token γrn.walK.tk ∗ ct γrn.walK.x ∗ token γrn.walK.ν.stop ∗
+    srvWalArea γrn.wal.h ∗ Kw γrn.wal.h.toWalA)
+
+/-- (CS-23) The raw keep holds the run's stop token and `ct` at some arm (the rest dropped: affine). -/
+theorem srvKeepRaw_stop (γ : SrvRaft) (id : w64) (wd : GoString) (ct : CrashNames → IProp GF)
+    (Kw : WalA GF → IProp GF) (γrn : RNNames GF) :
+    srvKeepRaw γ id wd ct Kw γrn ⊢ token γrn.wal.stop ∗ ∃ x, ct x := by
+  unfold srvKeepRaw
+  iintro ⟨%cid, -, -, -, Hct, Hst, -, -⟩
+  iframe Hst
+  iexists _; iexact Hct
+
 end keepP
 
 section defs2

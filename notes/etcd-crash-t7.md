@@ -838,3 +838,31 @@ token moves out of.
 `P := srvCrashRows dd`, `Kw := ⌜·=a⌝ ∗ srvCrashRows dd a` (`bootstrapAtR_of_crash`), frame `srvSnapKeep` from
 `srvCrashImageAt_disk`, then `srvKeepRowP` + `srvKeepGeo` → `srvKeepRow` by `srvKeepRowP_rowG`, as `wp_proofArmF`;
 `wp_proofC`'s `sorry` cases (CS-16's survey) stay `sorry`.
+
+## CS-23 (2026-12-02, agent CS-23 of etcd-grove-03): `wp_proofRAt_keeps` proved; `specArmC` not started (context)
+
+**START HERE.** Done (CS-22's proposal, decided by etcd-grove-03): `NewServer.wp_proofRAt_keeps` (`NewServerR.lean`,
+the former `wp_proofRG` renamed, its conclusion now `NewServer.specRAtK`), generic in `ct P Kw`.
+- `NewServer.specRAtK` (`NewServerRAt.lean`): `specRAt` with the error arm `⌜…⌝ ∗ threadTok ∗ (∃ x, ct x)` and the
+  success arm's `srvBuiltR` replaced by `srvBuiltRK` plus, after `srvStop.keep`, `∃ a, srvKeepRaw γ id
+  (srvWalDirOf cfg.DataDir') ct (Kw a) γrn`. `NewServer.specRAt_of_RAtK` gives `specRAt` (`srvKeepRaw_stop` +
+  `srvBuiltRK_unkeep`); `wp_proofRAt` (linked) and `wp_proofR` go through it: no twin.
+- `DataDir.lean` (keepP): `srvBuiltRK` (abbrev: `srvBuiltRC .off … (rnWalTokLK γn (srvRAddr s))`), `srvWalArea`
+  (`srvWalKeep` less the crash token), `storage_walOpen_area`, `srvWalArea_keep` (area + `walCrashTok` ⊢ `srvWalKeep`),
+  `srvKeepRaw γ id wd ct Kw γrn` (`∃ cid, ⌜γrn.node = γ ∧ γrn.id = id ∧ γrn.wal.h.dir = wd ∧ γrn.wal.h.md = walMetaEnc
+  id cid⌝ ∗ rnDurInvK γ id γrn.walK γrn.wal.h ∗ token γrn.walK.tk ∗ ct γrn.walK.x ∗ token γrn.walK.ν.stop ∗
+  srvWalArea γrn.wal.h ∗ Kw γrn.wal.h.toWalA`), `srvKeepRaw_stop`.
+- `wal.restartOk_startRK` (`InvWalCrashSteps.lean`) takes `Kw` (default `emp`) and returns `Kw h.toWalA`.
+- In the proof: `bootstrap`'s wrapper keeps `bootOkR … (Kw := Kw aw)` (the two `bootOkR_monoK` drops deleted); the
+  loop's share built as `rnWalTokLK` (the stop token `Hwstop` kept); `Hkeep` built before the success `iapply HΦ`.
+- Stale doc mentions of `wp_proofRG` left in `AuthSrv.lean:142`, `RestartLeasesOn.lean:3` (not edited: rebuild cone).
+
+Verified: full build 20261202-234342-2064389 (green), `tcb-report --check` matches (370/0/89). No WIP.
+
+**Next: `specArmC`** (as CS-22 states it; `NewServerCrash.lean`, over `wp_proofC`, whose `sorry` cases stay):
+`wp_proofC` takes `hRAt : specRAt`; make it take `specRAtK` (or `wp_proofRAt_keeps`'s) and instantiate at `ct :=
+nodeCrashTok γ.cl id`, `P := srvCrashRows dd`, `Kw := fun a b => ⌜b = a⌝ ∗ srvCrashRows dd b`. Then from `srvKeepRaw`
+at these: `⌜h.toWalA = a⌝` and `srvCrashRows dd h.toWalA` give `walCrashTok (W := h.W)` (with `srvWalArea_keep` →
+`srvWalKeep`) and the geometry/spine (`srvKeepGeo`, via `srvKeepGeo_eq`); raft's pieces are `srvDurKeep` (rewrite
+`γ`/`id` by the facts); the crash image's `snapDirKeep` (`srvCrashImageAt_disk`'s `HsK`) is `srvSnapKeep`; together
+`srvKeepRowP … (srvWalDirOf dd)` and `srvKeepRowP_rowG` → `srvKeepRow`. Check `srvCrashRows`'s exact content first.

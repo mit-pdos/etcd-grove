@@ -4,7 +4,7 @@ the hinge between the graceful restart's `NewServer.specR` and the crash restart
 
 `NewServer.specRAt` is `NewServer.specR` with `bootstrap`'s restart contract (`bootstrapRestartContract`,
 over every image) replaced by its instance at the image's witnesses `σ i A D M` (`bootstrapAtR`): the
-only use `NewServer.wp_proofRG` makes of the contract. Both contracts give that instance:
+only use `NewServer.wp_proofRAt_keeps` makes of the contract. Both contracts give that instance:
 
 * the graceful one directly (`bootstrapAtR_of_restart`), so `specR` follows (`NewServer.specR_of_RAt`);
 * the crash one (`bootstrapCrashContract`) at an image whose records meet the WAL's read facts
@@ -20,6 +20,7 @@ module
 
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.NewServerR
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.NewServerCrash
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.DataDir
 
 @[expose] public section
 
@@ -393,6 +394,161 @@ abbrev NewServer.specRAt : Prop :=
             lease.srvInvAt false srv E m (lease.recMap (recs.zip ls), ∅, lease.recTTLs mt recs)) ∗
           srvCfgFieldAddr srv go!"ClientCertAuthEnabled" ↦□ cfg.ClientCertAuthEnabled' ∗
           srvStop.keep srv cfg E γrn γk) }}
+
+/-- (CS-23, 2026-12-02) **`NewServer.specRAt` with the restart's keep** (`NewServer.wp_proofRAt_keeps`): on success
+the built part in keep mode (`srvBuiltRK`) and the raw keep pieces (`srvKeepRaw`: raft's crash-aware durability
+with `ct` at the restarted node's arm and the stop's token, the WAL area's facts, `bootstrap`'s relay at the opened
+WAL's area); on an error `ct` at some arm. `specRAt` is its corollary (`NewServer.specRAt_of_RAtK`); the crash
+restart instantiates it at the crash image's `ct`/`P`/`Kw` (`specArmC`). -/
+abbrev NewServer.specRAtK : Prop :=
+  ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft)
+    (id : w64) (ρ ρo : ReqNames) (E₀ : apply.AEnv GF) (N : Nat)
+    (Φs : w64 → w64 → List w8 → GName → IProp GF)
+    (γn : NetNames GF) (dir : w64 → List GoString) (m : lease.Mode)
+    -- the stopped member's image, at its witnesses (`srvDiskImage`'s)
+    (S : RaftState) (σ : StorContents) (i : w64) (A : List EntryModel) (D : backend.Data)
+    (mb : Membership) (M : GMap Loc MemStorNamesRec)
+    -- (CS-17, 2026-12-02, the packet's §3 tie) what the image's vacancy carries at its arm: `emp` after a
+    -- graceful stop (`specR`), raft's crash token after a crash (`srvCrashImageAt_disk`)
+    (ct : CrashNames → IProp GF)
+    -- (CS-21, tie 7) what the image's files row carries at the WAL area, and `bootstrap`'s relay of it:
+    -- `emp` after a graceful stop, `srvCrashRows` and its relay after a crash (`bootstrapAtR_of_crash`)
+    (P : WalA GF → IProp GF) (Kw : WalA GF → WalA GF → IProp GF),
+  ρ.rd.raft = ⟨γ, [], W64 0⟩ →
+  -- the restarted names the stopped ones where the cluster sees them
+  restartNames ρo ρ →
+  γ.rule = srvRule (W64 0) γ.boot →
+  -- (auth-lease S4, 2026-11-16) a cluster outside raft's no-snapshot mode (`RestartNode`'s)
+  ¬ clusterNoSnap γ.cl →
+  ρ.rd.kv.c0 = W64 0 → ρ.rd.kv.ch0 = apply.alarmChain false false false →
+  ρ.rd.kv.log0 = [[], []] →
+  ρ.rd.kv.cmp = false →
+  mvcc.batchLimitOk cfg.CompactionBatchLimit' →
+  v3rpc.etcdMaxRequestBytesOk (uint.nat cfg.MaxRequestBytes') →
+  v3rpc.maxTxnOpsOk (sint.Z cfg.MaxTxnOps') →
+  v3compactor.bootCfg cfg.AutoCompactionMode' cfg.AutoCompactionRetention' false ρ.rd.kv.cret →
+  E₀.cmp = false →
+  E₀.Nx = srvApi.kvNx ρ.rd false →
+  threadBound GF ≤ backend.rdPoolN →
+  receiptBound GF ≤ 2 ^ 48 → receiptBound GF ≤ N + 1 →
+  γ.boot.length ≤ 2 ^ 60 →
+  ρ.ids.pfx = idPfxOf (W16 (uint.Z id)) → Φs ρ.ids.pfx = srvFloorFact E₀ →
+  (∃ p : Loc, p ≠ null ∧ cfg.ServerFeatureGate' = interface.mkOk
+    (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #p) →
+  netDirOk dir →
+  peerURLsDir dir id U.peer →
+  -- (fmt stage 1, 2026-11-24) the URLs within etcd's URL bounds (`NewServer.spec`'s)
+  etcdURLsFit U.peer → etcdURLsFit U.client →
+  raftNode.bootCfg cfg → rafthttp.bootCfg dir γ.vs →
+  lease.bootCfg (GF := GF) ρ.rd.kv.lm m false →
+  -- what the restart contract covers: no forced new cluster, the WAL in the data directory's
+  -- dedicated WAL directory (wal-link P2)
+  bootCfgOk cfg → cfg.ForceNewCluster' = false → cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' →
+  N + 7 + bootWB ≤ backend.wbInit →
+  letI : MemStorReg GF := ⟨γ.reg⟩
+  {{ "#Hpkg" ∷ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+      "Htok" ∷ threadTok ∗
+      "#Hfg" ∷ isFeatureGate cfg.ServerFeatureGate' ∗
+      "#Hlcp" ∷ featureIs cfg.ServerFeatureGate' go!"LeaseCheckpoint" false ∗
+      -- `bootstrap`'s contract on the stopped member's data directory
+      "#HbootR" ∷ bootstrapAtR cfg U γ id N dir σ i A D M P Kw ∗
+      "#Hzlg" ∷ zapLoggerOk cfg.Logger' ∗
+      "#Hvoff" ∷ ⌜EtcdVerifyOff⌝ ∗
+      "#Hcfgro" ∷ bootCfgRO cfg U ∗
+      -- the stopped member's image, in the configuration's data directory
+      "Himg" ∷ srvDiskImageAt γ ρo id cfg.DataDir' S σ i A D mb M ct P ∗
+      "#Hsrl" ∷ srvRaftLogInv ρ.rd.raft ∗
+      "#Hidc" ∷ idClusterInv ρ.ids.issued ρ.ids.cnt ρ.ids.wn ρ.ids.fs ρ.ids.gen srvFloorFacts ∗
+      "#Hpfxi" ∷ idPfxInv ρ.ids.gen ρ.ids.pfx ∗
+      "#Hidk" ∷ idKeyFactAt ρ.ids.fs ρ.ids.key E₀.γs.slog ∗ "#HNZ0" ∷ idNoZero ρ.ids ∗
+      "#Hpmint" ∷ srvPropMint ρ.rd.raft ρ.ids ∗ "#Hrdctx" ∷ srvRdCtxInv ρ.rd.raft ρ.ids.issued ∗
+      "Hids" ∷ idShare ρ.ids ∗
+      "Hwtok" ∷ idWaitTok ρ.ids ∗
+      -- this incarnation's names, fresh (the caller allocates them per incarnation)
+      "Hkvs" ∷ srvApi.newServerStoreFreshA E₀.γs ∗
+      "Hcok" ∷ ghostMapAuth ρ.rd.kv.cok 1 (∅ : GMap w64 mvcc.Log) ∗
+      "Hrev" ∷ ghostMapAuth E₀.γrev 1 (∅ : GMap w64 Unit) ∗
+      "Hrd" ∷ srvReadNamesFreshNK ρ.rd ∗
+      -- the cluster's KV invariant (the caller has it at `ρo`: `kvInv_restartNames`)
+      "#Hkvinv" ∷ kvInvM false ρ.rd.raft ρ.rd.kv ∗
+      "#Hnet" ∷ netHttpOk γn id ∗ "%Hγn" ∷ ⌜γn.N = srvNet γ ∧ γn.dir = dir⌝ ∗
+      "%Haufit" ∷ ⌜authRecordsFit⌝ ∗
+      "%Hbuq" ∷ ⌜apply.backendUnderQuota⌝ ∗
+      "%Hdisk" ∷ ⌜storage.diskOk⌝ ∗
+      "%Hmmap" ∷ ⌜storage.openMmapOk cfg⌝ ∗
+      -- (premises to axioms, 2026-11-24: `rnLoggerZapOk`, `rnTimeoutDetectorOk` gone, now `newRaftNode`'s callees' trust-boundary specs)
+      "#Hcci" ∷ context.isClosedchanInit }}
+    (App (Val (@! NewServer)) (Val #cfg))
+  {{ (srv : Loc) (err : GoInterface), RET (PairV #srv #err);
+      -- (CS-23) on an error, the image's `ct` at some arm (the image's vacancy's, or the restarted node's)
+      (⌜srv = null ∧ err ≠ GoInterface.nil⌝ ∗ threadTok ∗ (∃ x, ct x)) ∨
+      ⌜err = GoInterface.nil⌝ ∗ threadTok ∗
+        ∃ (γA : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
+          (γrn : RNNames GF) (b : GoInterface) (γk : GName) (τ : SrvTr GF) (at₀ : w64)
+          (A' : List EntryModel) (D' : backend.Data),
+          -- (R3-34 S2, 2026-11-29) the restarted apply state and backend data: the image's, or, after the
+          -- `.snap.db` recovery (a revived WAL snapshot above the image's index), the snapshot file's, a
+          -- longer committed log
+          ⌜envAgree E E₀ ∧ E.authOn = false ∧
+            ((A', D') = (A, D) ∨ (A <+: A' ∧ A.length < A'.length))⌝ ∗
+          srvServeStock srv E ∗
+          srvWatchBuilt srv E ∗
+          -- the built part's restart form, at the restart's apply state (the KV model of `A`)
+          -- (CS-23) in keep mode: the stop's token is the keep's (`srvBuiltRK_unkeep`)
+          srvBuiltRK srv γA ci TM E ρ ρ.rd
+            (srvErM false ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A') id (srvTrKey γn γk)
+              (srvTrStopK γk))
+            γrn b (W64 0) at₀ (W64 0) (restartKV ρ.rd.kv A') N ∗
+          srvServeBuilt srv E cfg ∗
+          srvSVRes srv E ∗
+          srvMonitorCfg srv cfg ∗
+          srvReadyCloser srv E ∗
+          srvNetMember γn srv id τ ∗ srvTrTok γn τ ∗
+          ([∗list] _x ∈ List.replicate http.httpProcSlots (), srvServeRes γn τ) ∗
+          -- the lease subsystem's part, its lessor's history from the snapshot `NewLessor` recovers
+          -- of the image's `lease` bucket (CP2 review finding 2: a first start's is empty)
+          (∃ (recs : List (w64 × w64 × w64)) (ls : List Loc) (mt : w64),
+            ⌜backend.bktEnts ((D'.lookup go!"lease").getD ∅) = recs.map lease.leaseRecEnc ∧
+              ls.length = recs.length⌝ ∗
+            lease.srvInvAt false srv E m (lease.recMap (recs.zip ls), ∅, lease.recTTLs mt recs)) ∗
+          srvCfgFieldAddr srv go!"ClientCertAuthEnabled" ↦□ cfg.ClientCertAuthEnabled' ∗
+          srvStop.keep srv cfg E γrn γk ∗
+          -- (CS-23) the restart's raw keep for its next crash: `ct` at the restarted node's arm, the relay `Kw` of
+          -- the files' area `a` at the opened WAL's area
+          (∃ a, srvKeepRaw γ id (srvWalDirOf cfg.DataDir') ct (Kw a) γrn) }}
+
+/-- (CS-23) **`specRAt` from `specRAtK`**: the keep dropped but for the stop's token, which recombines the keep-mode
+built part into `srvBuiltR` (`srvBuiltRK_unkeep`), and `ct` at the node's arm. -/
+theorem NewServer.specRAt_of_RAtK (h : NewServer.specRAtK (GF := GF) (hG := hG)) :
+    NewServer.specRAt (GF := GF) (hG := hG) := by
+  intro cfg U γ id ρ ρo E₀ N Φs γn dir m S σ i A D mb M ct P Kw HρRaft HrN Hrule Hnsm Hc0 Hch0 Hlog0 Hkcmp Hcbl
+    Hmrb Hmto Hcb Hcmp0 HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hdirs Hlbc Hbco Hfnc
+    Hdwd Hbwb
+  letI : MemStorReg GF := ⟨γ.reg⟩
+  iintro %Φ Hpre HΦ
+  iapply (h cfg U γ id ρ ρo E₀ N Φs γn dir m S σ i A D mb M ct P Kw HρRaft HrN Hrule Hnsm Hc0 Hch0 Hlog0
+    Hkcmp Hcbl Hmrb Hmto Hcb Hcmp0 HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hdirs Hlbc
+    Hbco Hfnc Hdwd Hbwb) $$ Hpre
+  inext
+  iintro %srv %err Hq
+  iapply HΦ
+  icases Hq with (⟨%He, Htok, Hct⟩ | ⟨%He, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %at₀, %A', %D', %Hq,
+    Hstk, Hwb, Hbuilt, H1, H2, H3, H4, H5, H6, H7, H8, H9, Hsk, %a, Hkr⟩)
+  · iframe Hct
+    ileft
+    iframe Htok
+    ipureintro; exact He
+  icases srvKeepRaw_stop (GF := GF) _ _ _ _ _ _ $$ Hkr with ⟨Hst, Hct⟩
+  iframe Hct
+  iright
+  iframe Htok
+  isplitr
+  · ipureintro; exact He
+  iexists γA, ci, TM, E, γrn, b, γk, τ, at₀, A', D'
+  ihave Hbuilt := srvBuiltRK_unkeep (GF := GF) _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ $$ [Hst Hbuilt]
+  · iframe Hst Hbuilt
+  iframe Hstk Hwb Hbuilt H1 H2 H3 H4 H5 H6 H7 H8 H9 Hsk
+  ipureintro; exact Hq
 
 /-- **The graceful restart's spec from `specRAt`**: the restart contract's instance at the image. -/
 theorem NewServer.specR_of_RAt (h : NewServer.specRAt (GF := GF) (hG := hG)) :
