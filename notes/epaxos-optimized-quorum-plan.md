@@ -987,3 +987,164 @@ each `endWait` a `recoveryAccept`/`recoveryCommit`.
 - `Dreply`;
 - N ≤ 7 (`allCommitted`);
 - PreferredPeerOrder.
+
+## 11. M2: the case table and the proof's progress (2026-12-02)
+
+*Helper h108 of i76, branch `epaxos-star-m2/2026-12-02` (off M1 at `b57dc7d2df`). Written before any
+preservation proof, so that a conjunct false of the model shows up here and not one build at a time.*
+
+### 11.1 A finding: `EpCmd` has no law, so Visibility is false of the model as parameterized
+
+`EpCmd` (`State.lean`) leaves `conflict` unrelated to `sameKey`/`isGet`/`isPut`/`isScan`, which
+`updateAttributes` reads. With an instance whose `conflict` is `fun _ _ => true` and whose `sameKey` is
+`fun _ _ => false`, two conflicting proposals at different replicas commit on the fast path with empty
+deps: Inv. 2 (`visibility`), Inv. 8 (`preAcceptsCover`) and so Lemma 12 fail. Not a code bug: Go's
+`state.Conflict` (`state/state.go:72`) is symmetric and holds only for (a) the same key, not both
+reads (a `PUT` among them), or (b) a `SCAN` and a `PUT` in its range, which `updateAttributes` covers
+with `last`/`lastWrite` (a) and `lastPut`/`lastScan` (b, fix S1). **Resolution, no change to M1's
+files:** M2's theorems take a class `LawfulEpCmd C` (`Model/Proof/Laws.lean`):
+- `conflict_symm : conflict c d = conflict d c`;
+- `conflict_cover : conflict d c = true → (sameKey d c = true ∧ (isGet c = false ∨ isGet d = false))
+  ∨ (isScan c = true ∧ isPut d = true) ∨ (isScan c = false ∧ isPut c = true ∧ isScan d = true)`
+  (`d` registered, `c` new: the branch `updateAttributes` takes for `c`).
+
+M3's `WCmd` instance proves it from `state.Conflict`'s translation (the replays' `TCmd` satisfies it).
+`epaxosStar_model_safe` is stated for every `[LawfulEpCmd C]`.
+
+No other conjunct was found false. Every conjunct below was argued against `State.lean`'s handlers.
+
+### 11.2 The auxiliary conjuncts (`Model/Proof/AuxDefs.lean`, `Aux S`)
+
+Grouped as §10.4 lists them. `owner(b)` is `x.q` for `b = x.q`, `b mod n` for `b ≥ n`.
+
+**Identity and names.**
+- **A-id**: `(rs i).id = i`, `peerOrder`/`thrifty` as `RState.init` (only `beLeader` writes `rs`
+  outside `apply`, and it keeps them).
+- **A-crt** ("instances ≤ the owner's `crtInstance`"): `(rs q).crtInstance p ≤ (rs p).crtInstance p` for
+  `p < n`, `= -1` for `p ≥ n`; `crtInstance ≥ -1`.
+- **A-named**: every instance named anywhere (a message of `sent`, an event, `inst`'s domain,
+  `lb.inv`, `lb.prepareReplies`, `waitingRecoveries`, a registration) has `x.q < n` and
+  `x.i ≤ (rs x.q).crtInstance x.q`. With A-crt this is what `ownRowFresh` needs: `hPrepare`,
+  `hValidate` and `hWaiting` create instances by `getOrDefault` without raising `crtInstance`.
+- **A-evInst**: an event of `p` about `x` ⇒ `(rs p).inst x ≠ none` (so `startPhase1`'s fresh
+  instance has no event: `preAcceptOnce`).
+
+**Monotone state, read as history facts** (each a "now vs. some past event" statement, so no two-state
+invariant is needed):
+- **A-status**: a `preAccepted` event of `p` for `x` ⇒ `status ≥ PREACCEPTED` (status only rises:
+  `hPreAccept` needs `NONE`, `startPhase1` writes a fresh instance, `validateHere`/`hPrepare`/
+  `hRecover` do not write it).
+- **A-bal** ("promises only rise"): every message `p` sent about `x` at ballot `b` (PreAcceptOK,
+  AcceptOK, RecoverOK, ValidateOK, and as a coordinator Prepare/Accept/Commit/Validate) and every event
+  of `p` at `b` ⇒ `(rs p).inst x` has `bal ≥ b`; `vbal ≤ bal`.
+- **A-regs**: `regCovers` (Inv. 6) is the only use of "the map only rises".
+- **A-deps**: a `preAccepted x b c s d v` event ⇒ `d ⊑ v.deps` pointwise ("initial deps ≤ reported
+  deps"), `|d| = |v.deps| = n`, entries `≥ -1`; the same lengths for every deps of a message.
+- **A-init**: `inst x = some r` with `r.initDeps = some d` ⇒ `r.initCmds = some c` and `p` pre-accepted
+  or validated `x` with `(c, r.initSeq, d)`; `isPreAccepted r.status` ⇒ `p` pre-accepted `x` with
+  reported value `valOf r` and initial `(r.initSeq, r.initDeps)`.
+- **A-commitEv**: `status ≥ COMMITTED` ⇒ `p` logged `committed x _ (valOf r)` (for `validateFinds`).
+- **A-waitK**: `r.waitingK > 0` ⇒ some `waitingSent x k` with `k ≥ r.waitingK`.
+
+**RecoverOK soundness** (A-rok; `m` a `recReply` of `p` for `x` at `b`; `p` answers only when `bal`
+rises to `b`, and afterwards no event of `p` at a ballot `< b` can happen):
+1. `m.status ≥ ACCEPTED` ⇒ `acceptIssued`/`commitIssued x m.vballot (m's value)`;
+2. `p` accepted or committed `x` at `w < b` ⇒ `m.status ≥ ACCEPTED ∧ w ≤ m.vballot`;
+3. `p` pre-accepted `x` with `(c, s, d, v)` ⇒ `m.status ≥ PREACCEPTED`, and if `m.status < ACCEPTED`,
+   `m.command = c`, `(m.seq, m.deps) = (v.seq, v.deps)`, `(m.initSeq, m.initDeps) = (s, d)`;
+4. `isPreAccepted m.status` ⇒ `p` pre-accepted `x` (3's values);
+5. `abal m.vballot > 0` ⇒ `m.status ≥ ACCEPTED` (Inv. 5 on replies).
+
+**Ballots and one value per ballot.**
+- **A-own**: a Prepare, Accept, Commit or Validate at `b` for `x` is sent by `owner(b)`; a recovery
+  ballot is `≥ n` (`nextBallot`'s `n0 ≥ n`).
+- **A-one**: `acceptIssued x b v ∧ acceptIssued x b v' ⇒ v = v'` (the owner sends Accept at `b` at most
+  once: slow path at `x.q`, or one `recoveryAccept` per ballot, its flags cleared).
+- **A-ack** (`ackSound` strengthened): an AcceptOK `(x, b)` from `fr` ⇒ `fr` accepted at `b`, or `fr`
+  committed `v` at `b' ≤ b` and every Accept at `b` is `v`.
+- **A-chosen**: `commitIssued x b v ⇒ fastCommitted x v ∨ ∃ b₀ ≤ b, slowChosen x b₀ v`.
+- **A-fastQ**: `fastCommitted x v` ⇒ `x.q` pre-accepted `x` reporting `v` with initial `(v.seq,
+  v.deps)`, and `n - e - 1` distinct replicas `≠ x.q` pre-accepted `x` reporting `v`.
+- **A-payload**: `acceptIssued ∨ commitIssued x b v ⇒ v.cmds = noop ∨` some replica pre-accepted or
+  validated `x` with payload `v.cmds` (with `initUnique`: App. D's Inv. 6, "c or Nop").
+
+**The leader's bookkeeping** (A-lb; `l = owner`, `(rs l).inst x = some r`, `r.lb = some lb`,
+`β = lb.lastTriedBallot`):
+- `β ≤ r.bal`; `owner(β) = l`; every Prepare/Accept/Commit/Validate `l` sent for `x` is at a ballot
+  `≤ β`; `nextBallot` gives `β' > r.bal ≥ β`.
+- PA phase (`lb.status ∈ {PREACCEPTED, PREACCEPTED_EQ}`, `β = x.q`): a list of `preAcceptOKs` distinct
+  repliers `≠ l`, each with a PreAcceptOK delivered (sent, no longer in `net · l`), whose reported
+  values merge with `l`'s own to `(lb.seq, lb.deps)`; `allEqual` ⇒ each equals `(r.initSeq,
+  r.initDeps)`; `preAcceptsSent` = PreAccepts sent; no Accept/Commit at `β` sent.
+- Recovery (`preparing ∨ validating ∨ waiting`): `prepareReplies` are RecoverOKs for `x` at `β`
+  from distinct acceptors, the first `l`'s `selfReply`; no Accept/Commit at `β` sent.
+- Past l. 57 (`validating ∨ waiting`): `qSize = n - f`, `Q = take qSize` is a `recQuorum` with
+  `reaches57 Q x`; `rmax = |rset Q| ≥ qSize - e`; `(lb.cmds, lb.seq, lb.deps)` = the head of
+  `rset Q`; `l` validated it at `β`; Validate at `β` sent only to `Q`; `validateOKs` distinct,
+  `⊆ Q`'s acceptors, each with its ValidateOK delivered and its `inv` folded into `lb.inv`; no value
+  is `slowChosen` below `β` (Q blocks it: none of Q accepted anything before answering, and none can
+  at `< β` after); `waiting` ⇒ `validateOKs` = all of `Q`, `l` logged `waitingSent x rmax`,
+  `x ∈ waitingRecoveries`.
+- `lb.status = ACCEPTED`: `l` accepted `(lb.cmds, lb.seq, lb.deps)` at `lb.ballot = β`; if
+  `r.bal ≤ β ∧ r.status < COMMITTED` then `r.vbal = β` and `valOf r` is that value; `acceptOKs`
+  ≤ distinct AcceptOK senders `≠ l` delivered.
+
+**The streams (FIFO; A-net).** `net fr to` is a suffix-closed part of what `fr` sent `to`, in order;
+a Validate `(x, b)` in `net l p` with `(rs p).inst x` at `bal = b` ⇒ `status < ACCEPTED` (Accept and
+Commit at `b` come from `l` after it, on the same stream); per `(x, b)` each replica sends at most one
+PreAcceptOK, AcceptOK and ValidateOK to the owner.
+
+### 11.3 How the steps decompose
+
+Every `Step` is a composition of **atoms**, and `Sys.apply (Sys.apply S i σ₁ o₁) i σ₂ o₂ =
+Sys.apply S i σ₂ (o₁ ++ o₂)` (`Basic.lean`, `apply_apply`), so a handler's preservation is the
+preservation of each atom in turn on the intermediate system (the Go code holds the replica's lock
+throughout, and every intermediate state is one the invariant describes):
+
+| atom | where | writes |
+|---|---|---|
+| **local** (`bumpRecv`, `bumpCrt`, `getOrDefault`, `modLb` flags, `waitingK`, `waitingRecoveries`, `recoveryLB`'s flag clear, `committedHere`) | every handler | bookkeeping only; no event, no protocol message |
+| **promise** (`bal := b`, a RecoverOK) | `hPrepare`, `hRecover` (with a new `lb`, `selfReply`, Prepares) | `bal`, `lb`, RecoverOK |
+| **preAcc** | `startPhase1` (after `hPropose`'s `crtInstance`), `hPreAccept` | instance, regs, `preAccepted`, PreAccepts / PreAcceptOK |
+| **acc** | `hAccept`, slow path of `hPreAcceptReply`, `recoveryAccept[Nop]` | `accepted` (+ `recAccept`), Accepts / AcceptOK |
+| **commit** | `hCommit`, fast path of `hPreAcceptReply`, `hAcceptReply`, `recoveryCommit` | `committed` (+ `fastCommit`), Commits |
+| **validate** | `validateHere` (`hValidate`, l. 58's own) | payload, regs, `validated`, ValidateOK |
+| **count** | `hPreAcceptReply`, `hAcceptReply`, `hPrepareReply`, `hValidateOK` below their thresholds | `lb` counters |
+| **wait** | `hValidateOK` l. 67-68 | flags, `waitingK`, `waitingSent`, Waitings |
+| **checkWaiting** | after every commit, `hValidateOK`, `hPrepareReply`, `hWaiting` | induction over passes and entries: each entry is **local**, or `endWait` = **acc**/**commit** with l. 70-79's justification |
+| **net** | `deliver` (head removed), `lose` | `net` only |
+
+### 11.4 The case table (conjunct × atom)
+
+"frame" = the atom does not touch what the conjunct reads. The justification column names what the
+non-frame atoms need. *Ordering inside a step*: Visibility and A-chosen are proved for the post-state
+before `fastSafe`/`chosenSafe` (the Lemma 11 case uses Visibility of the post-state).
+
+| conjunct | atoms that touch it | why preserved |
+|---|---|---|
+| `agreement` (Inv. 1) | commit | a new commit's value: `hCommit` copies a Commit (`commitIssued`); fast path: `fastSafe` (post); `hAcceptReply`: `l` accepted `v` at `β` (A-lb ACCEPTED) and A-ack: each acker accepted at `β` (so `slowChosen x β v`, then `chosenSafe`) or is committed with the Accept value at `β` = `v`; `recoveryCommit` l. 53/77 copies a committed reply (A-rok 1) |
+| `visibility` (Inv. 2) | commit | both values are, by `decidedOrigin`, a quorum's union or a `recAccept`. Union × union: the two quorums meet (`2(n-f) > n`) at `p`, `preAcceptsCover` at `p`, union ⊒ reported. `recAccept` × other: Lemma 9 (`validateFinds`) at a replica of `Q ∩ Q'`; the found `y` is in `I`, which l. 64 excludes (`I = []`) and l. 72 resolves (committed with `x` in its deps; Nop excluded by agreement); `x ∈ D'` gives `x ∈` the union (A-deps); a pre-accept after the validation sees the validated payload's registration (`regCovers`, law) |
+| `preAcceptOnce` (Inv. 3) | preAcc | `hPreAccept` needs `status = NONE`, and A-status; `startPhase1`'s instance is fresh (`ownRowFresh`), so no event (A-evInst) |
+| `stableDecided` (Inv. 4) | preAcc, acc, commit, validate, promise | status never falls (A-status's argument); `startPhase1` writes only a fresh instance; `validateHere` keeps status |
+| `abalDecided` (Inv. 5) | preAcc, acc, commit | `vbal` is set to a recovery ballot only with status ≥ ACCEPTED; preAcc sets `vbal = x.q < n` (A-named) |
+| `keepsPayload` (Inv. 6) | preAcc, acc, commit, validate | acc/commit write a value with `cmds ∈ {c, noop}` (A-payload, `initUnique`), and the noop with status ≥ ACCEPTED; validate writes `c` (`initUnique`) at status `< ACCEPTED` (A-net: a Validate meets an instance at its ballot only undecided) |
+| `initUnique` (Inv. 6) | preAcc, validate | PreAccepts for `x` are `x.q`'s one `startPhase1` message (A-lb); a Validate's payload is the head of `rset Q`, whose `(command, seq, deps)` are a pre-acceptor's `(c, s, d)` (A-rok 3-4) |
+| `regCovers` (Inv. 6) | preAcc, validate (and every `updateConflicts`) | the registration is appended in the same atom; `regs` only grows |
+| `fastSeen` (Inv. 7) | commit (fast), promise (new RecoverOK) | A-fastQ: `n - e - 1` repliers `≠ x.q`; with `x.q ∉ Q` they meet `Q` in `≥ n - f - e` replicas; each answered after pre-accepting (its ballot then was initial, A-bal), at status `< ACCEPTED` (`reaches57`: none of Q decided, A-rok 2, 5), so with `v` (A-rok 3) and in `rset Q` |
+| `preAcceptsCover` (Inv. 8) | preAcc | the earlier payload is registered (`regCovers`), law ⇒ `updateAttributes` raises `deps[x.q] ≥ x.i` (A-named: `x.q < n`, A-deps: `|deps| = n`) |
+| `chosenSafe` (Inv. 9) | acc, commit | Paxos: a recovery at `β > b` copies the highest decided reply (A-rok 1-2, A-one, induction for `abal` between); l. 56-60 and the Validate phase run only when Q blocks every `b < β` (A-lb); `hAccept`/`hCommit` copy messages |
+| `fastSafe` (Inv. 10) | acc, commit | l. 53-55: copy (induction); l. 56: `x.q ∈ Q` undecided ⇒ `x.q` never fast-commits (A-bal); l. 57/59: `fastSeen`; l. 64/72-73: `fastSeen`'s `v` is `rset`'s head; l. 65 (committed `y` in `I`): Visibility (post) contradicts a fast commit of `x`; l. 65 (`|R| = |Q| - e`, `coord(y) ∉ Q`): `Q ∪ fastQ` is everything, so `coord(y)` pre-accepted both (Inv. 8, contradiction); l. 74: `waitingExcludesFast`; l. 76-79: copy (A-rok 1, induction) or `x.q`'s late answer (undecided ⇒ never fast) |
+| `decidedOrigin` (Props. 17-18) | acc, commit | slow path: A-lb PA's repliers + `l` (`n - f` of them, merge = `unionDeps`, A-deps entries `≥ -1`); fast path: the same quorum, all reporting `initDeps`; copies: induction; l. 64/73: the `recAccept` event in the same atom |
+| `validateFinds` (Lemma 9) | validate | `invalidating` scans `D[q]+1 .. crtInstance[q]` (A-named: `y.i ≤ crtInstance`); for `y` committed: A-commitEv, A-payload (`cmds ∈ {c', noop}`), law `conflict_symm`; otherwise `initCmds`/`initDeps` are `y`'s (A-init) |
+| `waitingExcludesFast` (Lemma 12) | wait, commit (fast) | `R` of the wait (`k = |R|`) and A-fastQ: `coord(x')` is not in `fastQ` (Inv. 8 at it, both initial deps exclude), `x'.q ∉ Q'`, so `|R| ≤ |Q' \ fastQ| ≤ e - 1 ≤ n - f - e` (`n ≥ 2e + f - 1`) |
+| `ackSound` | acc (AcceptOK) | A-ack |
+| `stateRecorded` | acc, commit, validate | the event is logged in the same atom; validate keeps status `< ACCEPTED` (A-net) |
+| `ownRowFresh` | local (`getOrDefault`), preAcc (`hPropose`) | A-named + A-crt |
+| `ballotsOwned` | acc | A-own |
+| A-crt, A-named | local, every send | the message names an instance its sender holds or recovers (`Step.recover`'s premise) |
+| A-lb | count, wait, acc, commit, promise (`hRecover`) | per phase above; counts by the stream model (one reply per sender, removed from `net` when counted) |
+| A-net | deliver, lose, every send | FIFO; Accept/Commit at `β` follow the Validates at `β` on each stream |
+
+### 11.5 Progress
+
+See §11.6 (updated at each commit).
