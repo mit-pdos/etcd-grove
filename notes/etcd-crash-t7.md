@@ -8,7 +8,7 @@ modules of `row3-reader/2026-11-28` (`8c61990f29`) onto `lean` (`dc0999fbb2`), t
 
 ## START HERE (handoff)
 
-**Current: § "P4-4" at the end (option 1 done; fresh boot slot; STOPPED at the restart slot), § "P4-3" (P4 restated), § "P4-2" (gap 2 closed; P4's plan), § "CS-9" ((B') in Lean; STOPPED on `(h.r, h.jr) ∈ h.R`), § "CS-8" (the crash-aware law in Lean), § "CS-7", § "P4-1", § "CS-1" (the one-spec plan), § "TM-1" (state), § "T1-1".** (The bullets below are MG-1's, superseded.)
+**Current: § "P4-5" at the end (two-step restart phase; restart slot alloc), § "P4-4" (option 1 done; fresh boot slot; STOPPED at the restart slot), § "P4-3" (P4 restated), § "P4-2" (gap 2 closed; P4's plan), § "CS-9" ((B') in Lean; STOPPED on `(h.r, h.jr) ∈ h.R`), § "CS-8" (the crash-aware law in Lean), § "CS-7", § "P4-1", § "CS-1" (the one-spec plan), § "TM-1" (state), § "T1-1".** (The bullets below are MG-1's, superseded.)
 
 - Committed, checked (`etc/lean-check.py -a`, 0 errors): `crash/MemberGen.lean` (ported unchanged) and
   `crash/ClusterStartC.lean` (new: `memberPcD` and its pieces, moved verbatim from `MemberCrashBoot.lean`, and the
@@ -680,3 +680,35 @@ the three open items (WAL area tie, the image's split, the stop token in the slo
   the snapshot keep is direct (the image's `snapDirKeep` row is `srvSnapKeepK` at `k.γd = γd`, `k.γm = γm`).
 - (3) (the run after `NewServer`, generalizing `MainLogger.wp_proof`) not started.
 - Sorries unchanged (3: P4, A, `clusterStartDCC`). No axiom or opaque. Built: 20261202-195106-3050844 (green: `MemberCrashBoot`, `MemberSlotAlloc` and their cones).
+
+## P4-5 (2026-12-02, agent P4-5 of etcd-grove-03): the restart's two-step phase; restart slot alloc
+
+**START HERE.**
+- **Phase shape (decided by etcd-grove-03, taken with two forced changes)**: `SrvKeepPh.restart (node open : Bool)`
+  (`SrvKeep.lean`). `.restart false o`: `raftState γ.cl id Sr ∗ ∃ x, nodeCrashTok γ.cl id x`, the snapshot keep, the
+  spine, `Kb`/`Kbc`; `.restart true o`: as before (`srvDurKeep ∗ srvWalKeep`, ...). `Sr` (the image's raft state) is
+  a new parameter of `srvKeepAt`/`srvKeepBody`/`srvKeepInv` and their lemmas (the key cannot carry it: `SrvKN` has no
+  raft state; the law passes `RaftState.init` in the fresh arm, the image's `S` in the crash arm).
+  Forced change 1: **`srvKeyR ρo γm D`** (νk/h dropped, not only made phase-indexed): binders the boot picks before
+  `NewServer` cannot be the WAL `NewServer` opens, so a key constraining them at `.restart true _` would be
+  unsatisfiable by the callee; nothing downstream needs `k.h = h` (P6's keep is `∃ k`).
+  Forced change 2: **no WAL area keep at `.restart false _`**: `walFilesC` (the image's WAL files) holds no `walInv`,
+  `walCrashTok` or `osSharedInv` (T7/P6 drop the new area's `walInv_crash` outputs; the restarted area is
+  `bootstrap`'s), so `srvWalKeep` cannot come out of the image; it moves into the slot with raft's (`if n`).
+- **The law** (`NewServerDistCanonical.lean`): crash arm `∃ γm γd, ⌜kr = srvKeyR ρo γm D ∧ …⌝ ∗ srvCrashImageRest … ∗
+  srvKeepInv … γd S … ∗ srvKeepPh … (.restart false false)`; both posts at `.restart true true`.
+- **P6's "raft not yet moved" case**: folded into `KeepF`: `memberKeepFOf` is the slot at any `SrvKeepPh.preRaft`
+  phase (`.first _ _ _`, `.restart false _`), and B4 (`memberFirstCrash.law`, `MemberCrash.lean`) is generalized
+  (weaker hypothesis): it also takes the issue record's crash rest and concludes `memberFirst ∨ memberRestart`.
+  T7 `memberGen_crash_law_holds` and P6 `memberGenS_crash_law_holds` re-checked (T7's proof: `Hic` passed, the
+  disjunction given whole). `memberKeepS_of_srvKeepAt`/`_of_srvKeepInv` take `Sr`; `.restart false _` goes to `KeepF`.
+- **Restart slot**: `srvKeepRestart_alloc` (`MemberSlotAlloc.lean`): `£ 2 ∗ raftState γ.cl id S ∗ nodeCrashTok ∗
+  srvSnapKeepK k dd ∗ osSpineDur ∗ Kbc k` at caller-given `srvKNOk`/key facts → slot at `.restart false false`.
+- **Open for P4's restart boot** (not started): where the boot gets, from `memberRestart`'s image, `Kbc k`
+  (`memberRestartFacts ∗ KeepBc L k`: T10's closed keep, abstract: needs a law from the image, or the law's crash
+  arm should not ask for it before `NewServer`), the spine `osSpineDur … k.J`, `srvKNOk`'s geometry and `k.h`'s
+  WalA (the image has neither; `srvKNOk` names `k.h`). Recommendation: also make `.restart false _` hold the backend
+  keep and spine only from `node = true` (as the WAL keep), leaving `raftState`, the crash token and the snapshot
+  keep: what the image gives directly; B4' then carries the rest. And B4's restart case needs the image's files
+  back after a crash before `newRaftNode`: `NewServer`'s restart must keep them crash-recoverable (t7's side).
+- (3) P4's body: not started. Sorries unchanged (3: P4, A, `clusterStartDCC`); no axiom/opaque. Built: 20261202-195939-3215366 (green: `MemberCrashBoot`, `MemberSlotAlloc` and their cones).

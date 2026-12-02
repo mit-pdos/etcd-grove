@@ -167,16 +167,25 @@ def srvKNOk (γ : SrvRaft) (id : w64) (dd : GoString) (k : SrvKN GF) : Prop :=
 /-! ## The keep slot (§9, as revised by Revision 1, §R1.3) -/
 
 /-- The keep slot's phase: a first generation's (`node`: raft's state moved into `rnDurInvK`; `snap`: the
-snapshot map moved into `snapDirKeep`; `be`: the backend's crash invariant added), a restart's (`open`: the
-backend open, its crash invariant in place of the closed durable file), or a stopped run's. -/
-inductive SrvKeepPh | first (node snap be : Bool) | restart («open» : Bool) | stopped
+snapshot map moved into `snapDirKeep`; `be`: the backend's crash invariant added), a restart's (`node`: raft's
+state moved into `rnDurInvK`, P4-5: as the first start's, after `newRaftNode`, since the open WAL `rnDurInvK` is over
+exists only then; `open`: the backend open, its crash invariant in place of the closed durable file), or a stopped
+run's. -/
+inductive SrvKeepPh | first (node snap be : Bool) | restart (node «open» : Bool) | stopped
 
 instance SrvKeepPh.countable : Pos.Countable SrvKeepPh :=
   .ofInjective (fun
       | .first n s e => Pos.Countable.encode ((0 : Nat), n, s, e)
-      | .restart o => Pos.Countable.encode ((1 : Nat), o, false, false)
+      | .restart n o => Pos.Countable.encode ((1 : Nat), n, o, false)
       | .stopped => Pos.Countable.encode ((2 : Nat), false, false, false))
-    (by rintro (⟨a, b, c⟩ | a | _) (⟨d, e, f⟩ | d | _) h <;> have h := Pos.encode_inj h <;> simp_all)
+    (by rintro (⟨a, b, c⟩ | ⟨a, b⟩ | _) (⟨d, e, f⟩ | ⟨d, e⟩ | _) h <;> have h := Pos.encode_inj h <;> simp_all)
+
+/-- (P4-5) **The phases before raft's state moved into `rnDurInvK`**: a first start's (all of them: the first
+generation's keep `KeepF`) and a restart's before `newRaftNode`. -/
+def SrvKeepPh.preRaft : SrvKeepPh → Prop
+  | .first _ _ _ => True
+  | .restart n _ => n = false
+  | .stopped => False
 
 /-- The phase variable (half in the slot, half with the code that moves it). -/
 def srvKeepPh (γph : GName) (q : Qp) (ph : SrvKeepPh) : IProp GF := ghostVar γph q ph
@@ -189,16 +198,18 @@ abbrev SrvKeepKey (GF : BundledGFunctors) := SrvKeepPh → SrvKN GF → Prop
 /-- **A first start's key**: the pieces are this run's (`k.ρo = ρ`). -/
 def srvKeyF (ρ : ReqNames) : SrvKeepKey GF := fun _ k => k.ρo = ρ
 
-/-- **A restart's key**: the names the boot allocated from the image. They are raft's crash-aware durability `νk`,
-the WAL `h`, the removal counter `γm` and the image's writer `ρo`. While the backend is closed and not yet opened
-(`.restart false`), its file is at the image's data `D`. That constraint is phase-indexed: `.stopped` holds the data
-the stop closed. -/
-def srvKeyR (ρo : ReqNames) (νk : WalNamesK GF) (h : WalH GF) (γm : GName) (D : backend.Data) : SrvKeepKey GF :=
-  fun ph k => k.ρo = ρo ∧ k.νk = νk ∧ k.h = h ∧ k.γm = γm ∧ (ph = .restart false → k.Dn = D)
+/-- **A restart's key**: the names the boot allocated from the image: the removal counter `γm` and the image's
+writer `ρo`. While the backend is closed and not yet opened (`.restart _ false`), its file is at the image's data
+`D`. That constraint is phase-indexed: `.stopped` holds the data the stop closed. (P4-5: raft's crash-aware
+durability `νk` and the WAL `h` are no longer the key's: `rnDurInvK` is over the open WAL, which `NewServer` opens,
+so the boot cannot fix them; the callee picks them when it moves `node`.) -/
+def srvKeyR (ρo : ReqNames) (γm : GName) (D : backend.Data) : SrvKeepKey GF :=
+  fun ph k => k.ρo = ρo ∧ k.γm = γm ∧ (∀ n, ph = .restart n false → k.Dn = D)
 
 /-- What the slot holds at phase `ph`, for member `id` of raft names `γ` with data directory `dd`, over the backend's
-open and closed keeps `Kb`/`Kbc` (T10's: fixed definitions in the specs, never binders) and the key `kr`. -/
-def srvKeepAt (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName)
+open and closed keeps `Kb`/`Kbc` (T10's: fixed definitions in the specs, never binders) and the key `kr`; `Sr` is
+a restart's raft state (the image's), which a restart's slot holds until `newRaftNode` moves it (P4-5). -/
+def srvKeepAt (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName) (Sr : RaftState)
     (Kb Kbc : SrvKN GF → IProp GF) (kr : SrvKeepKey GF) : SrvKeepPh → IProp GF
   | .first n s e => iprop(∃ (h : WalH GF) (νk : WalNamesK GF) (γm : GName),
       ⌜h.dir = srvWalDirOf dd⌝ ∗ srvWalKeep h ∗
@@ -213,8 +224,12 @@ def srvKeepAt (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName)
           ⌜srvKNOk γ id dd k ∧ kr (.first n s e) k ∧ k.h = h ∧ k.νk = νk ∧ k.γm = γm⌝ ∗
           osSpineDur k.jd [go!"member", go!"snap"] k.J ∗ Kb k
        else True))
-  | .restart o => iprop(∃ k : SrvKN GF, ⌜srvKNOk γ id dd k ∧ kr (.restart o) k⌝ ∗
-      srvDurKeep k.γ id k.νk k.h ∗ srvWalKeep k.h ∗ srvSnapKeepK k dd ∗
+  | .restart n o => iprop(∃ k : SrvKN GF, ⌜srvKNOk γ id dd k ∧ kr (.restart n o) k⌝ ∗
+      -- (P4-5) before `newRaftNode` no WAL area keep: the image's WAL files are `NewServer`'s (`walFilesC` holds
+      -- no `walInv`; the restarted area's invariant is `bootstrap`'s), the WAL's own keep comes with raft's
+      (if n then srvDurKeep k.γ id k.νk k.h ∗ srvWalKeep k.h
+       else raftState γ.cl id Sr ∗ ∃ x, nodeCrashTok γ.cl id x) ∗
+      srvSnapKeepK k dd ∗
       osSpineDur k.jd [go!"member", go!"snap"] k.J ∗ (if o then Kb k else Kbc k))
   | .stopped => iprop(∃ k : SrvKN GF, ⌜srvKNOk γ id dd k ∧ kr .stopped k⌝ ∗
       srvDurKeep k.γ id k.νk k.h ∗ srvWalKeep k.h ∗ srvSnapKeepK k dd ∗
@@ -241,42 +256,42 @@ later credits `£ 2`, which the generation's crash handler takes with the conten
 (P4-4, 2026-12-02, etcd-grove-03's option 1) The body is the content or the crashed side `crashed ∗ token γt` (kvraft's
 `udpBootBody` pattern): the generation's crash handler, which owns `token γt` (the boot gives it beside the run), takes
 the content and closes the slot on the crashed side; a code step refutes that side with `notCrashed` of `L`. -/
-def srvKeepInv (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName) (Kb Kbc : SrvKN GF → IProp GF)
+def srvKeepInv (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName) (Sr : RaftState) (Kb Kbc : SrvKN GF → IProp GF)
     (kr : SrvKeepKey GF) (γph γt : GName) (L : GooseLocalGS GF) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, { L with goose_go_local_context := lctx }⟩
-  inv srvKeepN iprop((£ 2 ∗ ∃ ph, srvKeepPh γph (1 : Qp).half ph ∗ srvKeepAt γ id dd γd Kb Kbc kr ph) ∨
+  inv srvKeepN iprop((£ 2 ∗ ∃ ph, srvKeepPh γph (1 : Qp).half ph ∗ srvKeepAt γ id dd γd Sr Kb Kbc kr ph) ∨
     (crashed (hC := L.goose_crashGS) ∗ token γt))
 
 /-- The slot's content side (`srvKeepInv`'s left disjunct), at the generation `L`. -/
-def srvKeepBody (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName) (Kb Kbc : SrvKN GF → IProp GF)
+def srvKeepBody (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName) (Sr : RaftState) (Kb Kbc : SrvKN GF → IProp GF)
     (kr : SrvKeepKey GF) (γph : GName) (L : GooseLocalGS GF) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, { L with goose_go_local_context := lctx }⟩
-  iprop(£ 2 ∗ ∃ ph, srvKeepPh γph (1 : Qp).half ph ∗ srvKeepAt γ id dd γd Kb Kbc kr ph)
+  iprop(£ 2 ∗ ∃ ph, srvKeepPh γph (1 : Qp).half ph ∗ srvKeepAt γ id dd γd Sr Kb Kbc kr ph)
 
-theorem srvKeepInv_eq (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName) (Kb Kbc : SrvKN GF → IProp GF)
+theorem srvKeepInv_eq (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName) (Sr : RaftState) (Kb Kbc : SrvKN GF → IProp GF)
     (kr : SrvKeepKey GF) (γph γt : GName) (L : GooseLocalGS GF) :
-    srvKeepInv (lctx := lctx) γ id dd γd Kb Kbc kr γph γt L =
-      inv srvKeepN iprop(srvKeepBody (lctx := lctx) γ id dd γd Kb Kbc kr γph L ∨
+    srvKeepInv (lctx := lctx) γ id dd γd Sr Kb Kbc kr γph γt L =
+      inv srvKeepN iprop(srvKeepBody (lctx := lctx) γ id dd γd Sr Kb Kbc kr γph L ∨
         (crashed (hC := L.goose_crashGS) ∗ token γt)) := rfl
 
-instance srvKeepInv_persistent (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName)
+instance srvKeepInv_persistent (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName) (Sr : RaftState)
     (Kb Kbc : SrvKN GF → IProp GF) (kr : SrvKeepKey GF) (γph γt : GName) (L : GooseLocalGS GF) :
-    Persistent (srvKeepInv (lctx := lctx) γ id dd γd Kb Kbc kr γph γt L) := by
+    Persistent (srvKeepInv (lctx := lctx) γ id dd γd Sr Kb Kbc kr γph γt L) := by
   rw [srvKeepInv_eq]; infer_instance
 
 /-- **The slot allocated at a generation's boot** (P4-4): from its content, the slot, its crash token (for the
 generation's crash handler) and the other half of the phase. -/
-theorem srvKeepInv_alloc (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName) (Kb Kbc : SrvKN GF → IProp GF)
+theorem srvKeepInv_alloc (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName) (Sr : RaftState) (Kb Kbc : SrvKN GF → IProp GF)
     (kr : SrvKeepKey GF) (L : GooseLocalGS GF) (ph : SrvKeepPh) (E : CoPset) :
     ⊢ £ 2 -∗ (letI : HeapGS HasLC.hasLC GF := ⟨G, { L with goose_go_local_context := lctx }⟩
-        srvKeepAt γ id dd γd Kb Kbc kr ph) ={E}=∗
-      ∃ γph γt, srvKeepInv (lctx := lctx) γ id dd γd Kb Kbc kr γph γt L ∗
+        srvKeepAt γ id dd γd Sr Kb Kbc kr ph) ={E}=∗
+      ∃ γph γt, srvKeepInv (lctx := lctx) γ id dd γd Sr Kb Kbc kr γph γt L ∗
         srvKeepPh (hG := ⟨G, L⟩) γph (1 : Qp).half ph ∗ token (GF := GF) γt := by
   iintro Hlc Hat
   imod ghostVar_alloc (GF := GF) ph with ⟨%γph, Hw⟩
   icases (ghostVar_split_half (GF := GF) γph 1 ph).1 $$ Hw with ⟨Hw1, Hw2⟩
   imod token_alloc (GF := GF) with ⟨%γt, Htk⟩
-  imod inv_alloc srvKeepN E iprop(srvKeepBody (lctx := lctx) γ id dd γd Kb Kbc kr γph L ∨
+  imod inv_alloc srvKeepN E iprop(srvKeepBody (lctx := lctx) γ id dd γd Sr Kb Kbc kr γph L ∨
       (crashed (hC := L.goose_crashGS) ∗ token γt)) $$ [Hlc Hat Hw1] with #Hinv
   · inext
     ileft
@@ -292,12 +307,12 @@ theorem srvKeepInv_alloc (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName)
 
 /-- **The slot at the generation's crash** (P4-4): with the slot's crash token and `crashed` of `L`, the content
 (its two credits out from under the later), the slot closed on its crashed side. -/
-theorem srvKeepInv_crash (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName) (Kb Kbc : SrvKN GF → IProp GF)
+theorem srvKeepInv_crash (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName) (Sr : RaftState) (Kb Kbc : SrvKN GF → IProp GF)
     (kr : SrvKeepKey GF) (γph γt : GName) (L : GooseLocalGS GF) (E : CoPset) (hE : ↑srvKeepN ⊆ E) :
-    ⊢ srvKeepInv (lctx := lctx) γ id dd γd Kb Kbc kr γph γt L -∗ crashed (hC := L.goose_crashGS) -∗
+    ⊢ srvKeepInv (lctx := lctx) γ id dd γd Sr Kb Kbc kr γph γt L -∗ crashed (hC := L.goose_crashGS) -∗
       token (GF := GF) γt ={E}=∗
       £ 2 ∗ ▷ (letI : HeapGS HasLC.hasLC GF := ⟨G, { L with goose_go_local_context := lctx }⟩
-        iprop(∃ ph, srvKeepPh γph (1 : Qp).half ph ∗ srvKeepAt γ id dd γd Kb Kbc kr ph)) := by
+        iprop(∃ ph, srvKeepPh γph (1 : Qp).half ph ∗ srvKeepAt γ id dd γd Sr Kb Kbc kr ph)) := by
   iintro #Hinv #Hcr Htk
   rw [srvKeepInv_eq]
   imod inv_acc hE $$ Hinv with ⟨Hb, Hclose⟩
@@ -315,11 +330,11 @@ theorem srvKeepInv_crash (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName)
 
 /-- **The slot opened by a code step of the generation `L`** (P4-4): `notCrashed` of `L` refutes the crashed side;
 the step closes it with the content. -/
-theorem srvKeepInv_acc (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName) (Kb Kbc : SrvKN GF → IProp GF)
+theorem srvKeepInv_acc (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName) (Sr : RaftState) (Kb Kbc : SrvKN GF → IProp GF)
     (kr : SrvKeepKey GF) (γph γt : GName) (L : GooseLocalGS GF) (E : CoPset) (hE : ↑srvKeepN ⊆ E) :
-    ⊢ srvKeepInv (lctx := lctx) γ id dd γd Kb Kbc kr γph γt L -∗ notCrashed (hC := L.goose_crashGS) ={E, E \ ↑srvKeepN}=∗
-      notCrashed (hC := L.goose_crashGS) ∗ ▷ srvKeepBody (lctx := lctx) γ id dd γd Kb Kbc kr γph L ∗
-      (▷ srvKeepBody (lctx := lctx) γ id dd γd Kb Kbc kr γph L ={E \ ↑srvKeepN, E}=∗ True) := by
+    ⊢ srvKeepInv (lctx := lctx) γ id dd γd Sr Kb Kbc kr γph γt L -∗ notCrashed (hC := L.goose_crashGS) ={E, E \ ↑srvKeepN}=∗
+      notCrashed (hC := L.goose_crashGS) ∗ ▷ srvKeepBody (lctx := lctx) γ id dd γd Sr Kb Kbc kr γph L ∗
+      (▷ srvKeepBody (lctx := lctx) γ id dd γd Sr Kb Kbc kr γph L ={E \ ↑srvKeepN, E}=∗ True) := by
   iintro #Hinv Hnc
   rw [srvKeepInv_eq]
   imod inv_acc hE $$ Hinv with ⟨Hb, Hclose⟩

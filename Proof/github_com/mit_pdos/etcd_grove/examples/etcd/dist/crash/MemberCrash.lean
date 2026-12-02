@@ -801,18 +801,24 @@ def memberKeep (C : etcd_dist.MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.
   letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
   iprop(memberClusterFacts C ∗ £ 1 ∗ (KeepF L ∨ memberKeepR C cfg id (KeepB L)))
 
-/-- **B4, the first generation's boot phases** (named hypothesis): a crash of a first generation (before
+/-- **B4, the boot phases before raft's durability** (named hypothesis): a crash of a first generation (before
 `newRaftNode` allocates raft's durability, or with an unsaved first `Save`) leaves a data directory from
-which the next generation starts as a first one (`memberFirst`, with T3's leftovers). Needs T3 and T8's
-boot (kvnet's `kd_boot_choose`). -/
-abbrev memberFirstCrash.law (C : etcd_dist.MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+which the next generation starts as a first one (`memberFirst`, with T3's leftovers); (P4-5) a crash of a
+restart before `newRaftNode` (the keep slot's `.restart false _`: raft's state not yet in `rnDurInvK`) leaves the
+image it started from, from which the next generation restarts (`memberRestart`; the issue record's crash rest
+for the restart's prefix generators, as T7's restart case). Needs T3 and T8's boot (kvnet's `kd_boot_choose`). -/
+abbrev memberFirstCrash.law [HasExt idIssueExt] (C : etcd_dist.MemberCl)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (id : w64) (KeepF : GooseLocalGS GF → IProp GF) (Q : OsState → OsState → Prop) : Prop :=
   ∀ (L L' : GooseLocalGS GF) (V' : Hist),
     L.goose_go_local_context = lctx → L'.goose_go_local_context = lctx →
     letI : HeapGS .hasLC GF := ⟨G, L⟩;
     (⊢ KeepF L -∗ £ 1 -∗ crashed (hC := L.goose_crashGS) -∗
       crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) [] false V' -∗
-      osInv (L := L') ={⊤}=∗ etcd_dist.memberFirst (hG := ⟨G, etcd_dist.atCtx L'⟩) C cfg id)
+      idIssueCrashStart (gooseIdIssueGS (L := L)) (gooseIdIssueGS (L := L')) -∗
+      osInv (L := L') ={⊤}=∗
+      iprop(etcd_dist.memberFirst (hG := ⟨G, etcd_dist.atCtx L'⟩) C cfg id ∨
+        etcd_dist.memberRestart (hG := ⟨G, etcd_dist.atCtx L'⟩) C id cfg.DataDir'))
 
 /-- **B1, the backend's image invariant** (named hypothesis; T10's): the run's keep `KeepB` and what the
 crash left of the backend file (`dbCrash`'s `fileHoldsM i0 D'`, `D'` one of the record's data) and of raft
@@ -993,13 +999,13 @@ theorem memberGen_crash_law_holds (C : etcd_dist.MemberCl)
   iintro Hk Hlc #Hcr Hrest Hic #Hosi
   iunfold memberKeep at Hk
   icases Hk with ⟨Hcf, Hlc2, (HF | HR)⟩
-  · imod hB4 ⟨fl, lc', nh, gs, th, cr⟩ ⟨fl', lc', nh', gs', th', cr'⟩ V' rfl rfl $$ HF Hlc Hcr Hrest Hosi
+  · imod hB4 ⟨fl, lc', nh, gs, th, cr⟩ ⟨fl', lc', nh', gs', th', cr'⟩ V' rfl rfl $$ HF Hlc Hcr Hrest Hic Hosi
       with Hm
     imodintro
     iunfold etcd_dist.memberGen
     isplitl [Hcf]
     · iunfold memberClusterFacts at Hcf; iexact Hcf
-    ileft; iexact Hm
+    iexact Hm
   -- the restart case
   iunfold memberKeepR at HR
   icases HR with ⟨%k, %hk, #Hrf, Hdur, Hwal, Hdb, Hsnap, #Hsp, HKB⟩

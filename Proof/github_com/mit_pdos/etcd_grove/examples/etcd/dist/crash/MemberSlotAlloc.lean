@@ -9,7 +9,9 @@ What P4's boot does before it calls `NewServer` by the crash-aware law (`NewServ
   `h.dir`; the callee re-picks `h` when it moves the phase);
 * `srvKeepFirst_alloc`: a first start's slot, allocated at `.first false false false` from the WAL's fresh slot,
   raft's initial state and vacancy (armed: `nodeVacant_arm`, the vacancy for the law, the crash token for the slot)
-  and the snapshot directory's empty map (`memberSlice`'s rows), with the slot's crash token for the crash handler.
+  and the snapshot directory's empty map (`memberSlice`'s rows), with the slot's crash token for the crash handler;
+* `srvKeepRestart_alloc` (P4-5): a restart's slot at `.restart false false` (raft's state and the vacancy's crash
+  token, the snapshot keep, the spine, the closed backend's keep).
 -/
 module
 
@@ -80,13 +82,13 @@ theorem srvKeepFirst_alloc (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     £ 2 ∗ wal.bootRes (GF := GF) cfg ∗ raftState γ.cl id RaftState.init ∗ nodeVacant γ.cl id ∗
       ghostMapAuth γd 1 (∅ : GMap w64 Unit) ⊢ |={E}=>
       wal.bootResK cfg ∗ (∃ x, nodeVacantA γ.cl id x) ∗
-      ∃ γph γt, srvKeepInv (lctx := hG.goose_localGS.goose_go_local_context) γ id cfg.DataDir' γd Kb Kbc kr γph γt
+      ∃ γph γt, srvKeepInv (lctx := hG.goose_localGS.goose_go_local_context) γ id cfg.DataDir' γd RaftState.init Kb Kbc kr γph γt
           hG.goose_localGS ∗
         srvKeepPh γph (1 : Qp).half (.first false false false) ∗ token (GF := GF) γt := by
   iintro ⟨Hlc, Hb, Hrs, Hv, Hm⟩
   icases wal_bootRes_splitK cfg $$ Hb with ⟨Hb, %h, %hdir, Hwk⟩
   imod nodeVacant_arm γ.cl id E $$ Hv with ⟨%x, Hva, Hct⟩
-  imod srvKeepInv_alloc (lctx := hG.goose_localGS.goose_go_local_context) γ id cfg.DataDir' γd Kb Kbc kr
+  imod srvKeepInv_alloc (lctx := hG.goose_localGS.goose_go_local_context) γ id cfg.DataDir' γd RaftState.init Kb Kbc kr
     hG.goose_localGS (.first false false false) E $$ Hlc [Hwk Hrs Hct Hm] with ⟨%γph, %γt, Hinv, Hph, Htk⟩
   · simp only [srvKeepAt, Bool.false_eq_true, ite_false]
     iexists h, (⟨⟨h, default, default, default, default, default⟩, default, x, default, fun _ => iprop(True)⟩ :
@@ -99,6 +101,32 @@ theorem srvKeepFirst_alloc (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
   iframe Hb
   isplitl [Hva]
   · iexists x; iexact Hva
+  iexists γph, γt
+  iframe Hinv Hph Htk
+
+/-- **A restart's keep slot** (P4's restart boot, before `NewServer`; P4-5): from the slot's two credits, the image's
+raft state `S` with the vacancy's crash token (`nodeVacant_arm`'s), the snapshot directory's keep, the durable spine
+and the closed backend's keep at the restart's witnesses `k` (whose facts and key the caller gives), the slot at
+`.restart false false` (raft not yet moved, the backend closed) with half of its phase, and the slot's crash token.
+No WAL area keep: before `newRaftNode` the slot holds none (`srvKeepAt`). -/
+theorem srvKeepRestart_alloc (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName) (S : RaftState)
+    (Kb Kbc : SrvKN GF → IProp GF) (kr : SrvKeepKey GF) (k : SrvKN GF) (x : CrashNames) (E : CoPset)
+    (hk : srvKNOk γ id dd k) (hkr : kr (.restart false false) k) :
+    £ 2 ∗ raftState γ.cl id S ∗ nodeCrashTok γ.cl id x ∗ srvSnapKeepK k dd ∗
+      osSpineDur k.jd [go!"member", go!"snap"] k.J ∗ Kbc k ⊢ |={E}=>
+      ∃ γph γt, srvKeepInv (lctx := hG.goose_localGS.goose_go_local_context) γ id dd γd S Kb Kbc kr γph γt
+          hG.goose_localGS ∗
+        srvKeepPh γph (1 : Qp).half (.restart false false) ∗ token (GF := GF) γt := by
+  iintro ⟨Hlc, Hrs, Hct, Hsn, Hsp, Hkc⟩
+  imod srvKeepInv_alloc (lctx := hG.goose_localGS.goose_go_local_context) γ id dd γd S Kb Kbc kr
+    hG.goose_localGS (.restart false false) E $$ Hlc [Hrs Hct Hsn Hsp Hkc] with ⟨%γph, %γt, Hinv, Hph, Htk⟩
+  · simp only [srvKeepAt, Bool.false_eq_true, ite_false]
+    iexists k
+    isplitr
+    · ipureintro; exact ⟨hk, hkr⟩
+    iframe Hsn Hsp Hkc Hrs
+    iexists x; iexact Hct
+  imodintro
   iexists γph, γt
   iframe Hinv Hph Htk
 
