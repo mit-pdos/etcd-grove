@@ -237,3 +237,53 @@ in. Drafts only: no `axiom`/`sorry`/`opaque`, no existing spec, axiom or trusted
   change). Note: the guarded dist text is then not an instance of anything provable in process at auth off; it
   rests on AR-4's argument (an auth-off store stays at its boot contents).
 - **Plan step 1 (the fresh arm's keeps in process): not started** (budget).
+
+## CS-4 (2026-12-02, agent CS-4 of etcd-grove-03): step 1's survey, STOPPED at an unsourceable keep
+
+Survey first, as briefed: where each piece of `srvKeepRow γ id cfg.DataDir' γrn` (`DataDir.lean`) comes from in
+`NewServer.wp_proofGAtA`'s fresh run, and the internal change it needs. No Lean changed.
+
+| Piece | Source today | Change needed |
+|---|---|---|
+| `srvSnapKeep γ id dd` | `snapDir_init` (`NewServer.lean:1276`) makes `snapDirKeep (snapDirOf dd) γd γn.N.img (snapRmM γt)`; `snapDirKeep_handle` at `:1280` keeps the handle and **drops** it (`-`) | keep it; `snapRmM γt` unfolds to `fun j => monoNatLbOwn γt …`; `γn.N.img = srvImageM γ.authOn γ` and `γ.snapLoc id = some γd` (`Hsloc`, `:1268`) to check. Internal. |
+| `rnDurInvK γ id νk h` | `bootstrappedRaft.newRaftNode`'s post (`rnDurInvK γr cv.ID' γw.walK h`) | none |
+| `token νk.tk` | `rnDurK_alloc_law_holds` returns it; `rnDurK_alloc_fresh` **drops** it (`InvWalCrashSteps.lean:741`, the last `-`) | `rnDurK_alloc_fresh`'s post gains `token νk.tk`; `newRaftNode`'s join and post gain a fresh-only row (the restart's `rnRestartAllocK.law` drops it too: e.g. `rnBootKeep bt γr id νk := match bt with fresh => token νk.tk ∗ nodeCrashTok γr.cl id νk.x | restart .. => emp`, the crash arm's later). Internal. |
+| `nodeCrashTok γ.cl id νk.x` | `nodeVacant_armD` (`bootstrappedRaft__newRaftNode.lean:88`) **drops** it; `nodeVacant_arm` gives it at the same `x`, and `νk.x = x` (`rnDurK_alloc_fresh`'s pure post) | use `nodeVacant_arm`; same row as above. Internal. |
+| `token νk.ν.stop` | `newRaftNode`'s `token γw.wal.stop`; in the post it is inside `srvBuiltG`'s `rnWalTokL` | `srvBuiltG_keep` (`ServerOnK.lean`) splits it off: the post states `srvBuiltGK`. Internal. |
+| `srvWalKeep h`: `walInv`, `osSharedInv h.R` | persistent, inside `storage.walOpen h 1`'s `walAreaOk` (`WalRecs.lean:167`, `wal/CreateDefs.lean:119`) | a persistent copy before `NewStorage` takes the share. Internal. |
+| `srvWalKeep h`: `walCrashTok` | `wal.bootOk_startK`'s last conjunct (T1); `NewServer.lean:473` **drops** it | keep it. Internal. |
+| geometry `h.dir = srvWalDirOf dd`, `h.md = walMetaEnc id cid` | `⌜h.dir = cfg.DedicatedWALDir'⌝` (bootOk_startK) with `wal.bootRes`'s equation (sealed; a law to export, or `bootCfgFresh`); `walMetaIs h id cid` | small laws. Internal. Not checked further. |
+| geometry `(h.r, h.jr) ∈ h.R`, `IsUnder h.r h.dir` | `walAreaFresh`'s `InArea a.r a.dir "wal"`; whether `walOpenedH`/`wal.bootOk` carries it through `wal.Create.specSrv` is **not checked** | possibly a `wal.bootOk` fact (trusted-ish: `Create.specSrv` is an unproved hypothesis). |
+| **`(dd, jd) ∈ h.R`, `h.r ≠ dd`, `osSpineDur jd [member, snap] J`** | **none.** `bootOk` holds no spine. Worse: `memberAreasFresh d = walAreaFresh (srvWalDirOf d) ∗ dataAreaFresh d` (`storage/WalAreaFresh.lean:76`), and the two halves choose **independent** file-system instances and roots (`walAreaFresh`'s `a.ext, a.R`; `dataAreaFresh`'s own `∃ S ok has R j h`), and `dataAreaFresh` says only `osPathS R d (own 1) j`, not that `d` is a root. So from `NewServer`'s precondition the data directory is not provably among the WAL's roots, its spine is not at `h`'s instances, and `specArmF`'s `osSpineDur` (at the spec section's ambient `[ExtSemantics Fs.fsExt]`, tied to neither area) is not derivable at all. | **A design step false in Lean: hard stop.** Options below. |
+
+Even with the instances tied, the spine itself needs `bootstrap`'s proof to export it: `TouchDirAll(cfg.MemberDir())`
+(`bootstrap.lean:159`) and `TouchDirAll(cfg.SnapDir())` (`bootstrapSnapshot.lean:87`) sync the parent, and
+`crash/MemberCrash.lean`'s `osPathDur_root`/`osPathDur_child`/`osSpineDur_snoc` (proved, but in the dist crash
+directory: they move down to a defs module) build `osSpineDur` from their posts; `bootOk` gains the row. Internal, but
+`bootstrap`'s proof and `bootOk` (approved `NewServer_dist` premise through `bootstrapContract`) are touched: same
+review as T1.
+
+**The adequacy does tie them**: `lib/etcdstart/WalAreas.lean`'s `walAreasFresh_boot` builds both halves at the one
+`R` and the ambient instances, with `hrjd : (d, jd) ∈ R` (the data directory a root) and `hrj` the WAL root's. So the
+tie is true where the areas are made; only the precondition forgets it.
+
+**Options** (recommended (B)):
+- **(A) Weaken the keep row**: the spine at the data area's own instances and roots (`∃ S ok has Rd jd J, ⌜(dd, jd) ∈
+  Rd⌝ ∗ osSpineDur (S…) jd [member, snap] J`), drop `(dd, jd) ∈ h.R` and `h.r ≠ dd`. Still needs `dataAreaFresh` to say
+  `d` is a root (`(d, j) ∈ R`, which the adequacy has), a text change of the same kind, and pushes the tie onto the
+  generation's crash law (`MemberBoot`/`MemberCrash` use the spine at the WAL's `R`: `snapClaims_new`, `notInArea`), which
+  then has no source either. Not recommended.
+- **(B) T1-like restatement of `memberAreasFresh`** (inside `wal.bootRes`, so the approved `NewServer_dist`'s `Hwdf` text
+  changes, as T1 did): `memberAreasFresh d := ∃ a : WalA GF, walAreaFresh' a (srvWalDirOf d) ∗ ∃ jd, ⌜(d, jd) ∈ a.R ∧ d ≠
+  a.r⌝ ∗ dataAreaFresh' at a's instances and roots`; the keep row's `osSpineDur` at `h.ext/h.semOk/h.has` (a draft-only
+  change to `srvKeepRow`/`specArmF`, which today quantify the ambient instances). Adequacy: `walAreasFresh_boot` already
+  has every fact (one `R`, `hrjd`, `hrj`, the roots distinct by `RootsOk`). Then `bootOk` gains the spine row (and the
+  WAL root facts if `walOpenedH` lacks them), exported by `bootstrap`'s proof. Estimate: the restatement and adequacy
+  0.5 session; `bootstrap`'s spine export 0.5-1; then the in-process keeps (the internal rows above) 1-1.5.
+- **(C) Drop the spine from the keep** and have the generation re-derive it at the crash from `bootOk`-free facts: none
+  exist (the crash law needs the names durable before the crash). Not viable.
+
+**What can proceed without the decision** (all internal, no trust change): the token exports (`rnDurK_alloc_fresh` +
+`token νk.tk`, `nodeVacant_arm` in `newRaftNode`'s fresh case, the fresh-only post row), keeping `walCrashTok` and the
+`walAreaOk` copy and `snapDirKeep` in `wp_proofGAtA`, and stating its post at `srvBuiltGK` with the stop's token beside
+it. `specArmF` itself cannot be proved until (B) (or another option) is decided.

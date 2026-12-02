@@ -8,7 +8,7 @@ modules of `row3-reader/2026-11-28` (`8c61990f29`) onto `lean` (`dc0999fbb2`), t
 
 ## START HERE (handoff)
 
-**Current: § "CS-1" at the end (the one-spec plan), § "TM-1" (state), § "T1-1" (the work and what is next).** (The bullets below are MG-1's, superseded.)
+**Current: § "CS-4" at the end (STOPPED: step 1's spine keep unsourceable), § "CS-1" (the one-spec plan), § "TM-1" (state), § "T1-1" (the work and what is next).** (The bullets below are MG-1's, superseded.)
 
 - Committed, checked (`etc/lean-check.py -a`, 0 errors): `crash/MemberGen.lean` (ported unchanged) and
   `crash/ClusterStartC.lean` (new: `memberPcD` and its pieces, moved verbatim from `MemberCrashBoot.lean`, and the
@@ -421,3 +421,21 @@ arm's keeps in process: not started).
 proof needs `authRecordsFit` at auth off (`auth.NewAuthStore.wp_proof`'s premise), so KC-8 folds as a `dev` line.
 Not done: factoring the arms (not cheap); plan step 1 (the fresh arm's keeps in process). Next: plan step 1, or
 the fold once Upamanyu approves; AR-6 S4 (mixed clusters) for a future review.
+
+## CS-4 (2026-12-02, agent CS-4 of etcd-grove-03): STOPPED (a design step false in Lean)
+
+**START HERE.** Plan step 1 (the fresh arm's keeps in process) surveyed: `notes/etcd-one-spec-plan.md` § "CS-4" (a
+table per keep piece: source in today's proof, change needed). No Lean changed.
+- Sourceable by internal changes: `srvSnapKeep` (`NewServer.lean:1280` drops `snapDirKeep`), `token νk.tk`
+  (`rnDurK_alloc_fresh` drops it), `nodeCrashTok` (`newRaftNode` uses `nodeVacant_armD`), the stop's token
+  (`srvBuiltG_keep`), `srvWalKeep` (`walAreaOk`'s persistent `walInv`/`osSharedInv`; `walCrashTok` dropped at
+  `NewServer.lean:473`).
+- **Not sourceable: `(dd, jd) ∈ h.R`, `h.r ≠ dd`, `osSpineDur jd [member, snap] J`.** `memberAreasFresh`'s two halves
+  pick independent file-system instances and roots, `dataAreaFresh` does not say `d` is a root, `bootOk` holds no
+  spine, and `specArmF`'s `osSpineDur` is at the section's ambient instances, tied to neither. The adequacy
+  (`walAreasFresh_boot`) has the tie (one `R`, `hrjd`). Options (A)/(B)/(C) in the plan; recommended **(B)**, a T1-like
+  restatement of `memberAreasFresh` (approved `NewServer_dist`'s `Hwdf` text changes), the keep's spine at `h`'s
+  instances, then `bootstrap`'s proof exports the spine into `bootOk` (from the two `TouchDirAll` posts, with
+  `crash/MemberCrash.lean`'s `osPathDur_root/_child`, `osSpineDur_snoc` moved down).
+- Next after the decision: the internal exports (can start now: no trust change), then (B), then
+  `NewServer.wp_proofGAtA` over `specArmF`.
