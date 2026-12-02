@@ -29,16 +29,6 @@ noncomputable def Deployment.ty [GooseExts] [GoGlobalContext] : go.GoType :=
 
 attribute [irreducible] Deployment.ty
 
-noncomputable def client.ty [GooseExts] [GoGlobalContext] : go.GoType :=
-  (go.GoType.Named go!"github.com/mit-pdos/etcd-grove/examples/raft/kvraft/kvsimple.client" [])
-
-attribute [irreducible] client.ty
-
-noncomputable def write.ty [GooseExts] [GoGlobalContext] : go.GoType :=
-  (go.GoType.Named go!"github.com/mit-pdos/etcd-grove/examples/raft/kvraft/kvsimple.write" [])
-
-attribute [irreducible] write.ty
-
 @[reducible] noncomputable def preVote [GooseExts] [GoGlobalContext] : val :=
   #true
 
@@ -75,19 +65,21 @@ noncomputable def randomReplica [GooseExts] [GoGlobalContext] : GoString :=
 noncomputable def randomChange [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/raft/kvraft/kvsimple.randomChange"
 
-noncomputable def Reconfigure [GooseExts] [GoGlobalContext] : GoString :=
-  go!"github.com/mit-pdos/etcd-grove/examples/raft/kvraft/kvsimple.Reconfigure"
+noncomputable def reconfigure [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/mit-pdos/etcd-grove/examples/raft/kvraft/kvsimple.reconfigure"
+
+noncomputable def propose [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/mit-pdos/etcd-grove/examples/raft/kvraft/kvsimple.propose"
 
 noncomputable def Check [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/raft/kvraft/kvsimple.Check"
 
 /-- WellFormed says whether every program can run on d: the addresses are valid and distinct,
     fewer than 2^32, and the initial voters 1..Voters among them (kvraft.ValidAddrs, which
-    RunNode also checks); Dir is short enough for kvraft's file names (kvraft.MaxDirLen). Any
-    number of reconfiguration clients is fine. Every program returns at once on a d that is not
-    well formed.
+    RunNode also checks); Dir is short enough for kvraft's file names (kvraft.MaxDirLen). Every
+    program returns at once on a d that is not well formed.
 
-    go: kvsimple.go:46:6 -/
+    go: kvsimple.go:41:6 -/
 noncomputable def WellFormed.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -107,7 +99,7 @@ noncomputable def WellFormed.impl [GooseExts] [GoGlobalContext] : val :=
 /-- Replica is replica i+1's machine: kvraft's replica process, which never returns. After a
     crash the machine runs Replica again, which restarts from the replica's file.
 
-    go: kvsimple.go:62:6 -/
+    go: kvsimple.go:57:6 -/
 noncomputable def Replica.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Lam "i"
@@ -139,7 +131,7 @@ noncomputable def Replica.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- below is a random number in [0, n) (0 if n is 0).
 
-    go: kvsimple.go:74:6 -/
+    go: kvsimple.go:69:6 -/
 noncomputable def below.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
@@ -165,7 +157,7 @@ noncomputable def below.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- randomReplica is the address of a random replica of d.
 
-    go: kvsimple.go:82:6 -/
+    go: kvsimple.go:77:6 -/
 noncomputable def randomReplica.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
@@ -187,7 +179,7 @@ noncomputable def randomReplica.impl [GooseExts] [GoGlobalContext] : val :=
     one time in eight, the explicit leaving of a joint configuration (an empty ConfChangeV2).
     Raft refuses the ones it cannot apply.
 
-    go: kvsimple.go:91:6 -/
+    go: kvsimple.go:86:6 -/
 noncomputable def randomChange.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeV2.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeV2.ty)))) (Val #())))
@@ -263,16 +255,15 @@ noncomputable def randomChange.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeV2.ty)))) (Var "$res0")))))
 
-/-- Reconfigure is a reconfiguration client's machine: forever, after a random pause below 40ms,
-    it proposes a random configuration change at a random replica, never waiting for it to be
-    committed (a replica that is not the leader forwards it; one that is down drops it).
+/-- reconfigure proposes, forever, after a random pause below 40ms each time, a random
+    configuration change at a random replica, never waiting for it to be committed (a replica that
+    is not the leader forwards it; one that is down drops it).
 
-    go: kvsimple.go:109:6 -/
-noncomputable def Reconfigure.impl [GooseExts] [GoGlobalContext] : val :=
+    go: kvsimple.go:104:6 -/
+noncomputable def reconfigure.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Seq (App (Val exceptionDo)
   (Let "d" (App (Val (GoInstruction (GoAlloc Deployment.ty))) (Var "d"))
-  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (App (Val doFor) (Lam BAnon
   (Val #true))) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -292,45 +283,27 @@ noncomputable def Reconfigure.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.time.Sleep []))) (Val #())) (Var "$a0")))))))
   (Lam BAnon
   (Val #())))))
-  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad Deployment.ty))) (Var "d"))
-  (App (App (Val (GoInstruction (FuncResolve WellFormed []))) (Val #())) (Var "$a0"))))
-  (App (Val doReturn)
-  (Val #()))
-  (App (Val doExecute)
-  (Val #()))))))
   (Val #())))
 
-/-- op runs one operation through raft's log (kind kvraft.OpPut or kvraft.OpGet) and returns its
-    answer (for a Get, the key's value; "" if it has none). It is retried at random replicas until
-    one answers, the same encoding each time, so it takes effect once.
+/-- propose proposes the operation op (kvraft.EncodeOp) through raft's log and returns its answer,
+    retrying at random replicas until one answers. op is the same at every retry, so it takes
+    effect once (kvraft applies an operation's encoding once).
 
-    go: kvsimple.go:131:18 -/
-noncomputable def client.op.impl [GooseExts] [GoGlobalContext] : val :=
-  (LamV "c"
-  (Lam "kind"
-  (Lam "key"
-  (Lam "val"
+    go: kvsimple.go:114:6 -/
+noncomputable def propose.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "d"
+  (Lam "op"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
   (Seq (App (Val exceptionDo)
-  (Let "c" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType client.ty)))) (Var "c"))
-  (Let "val" (App (Val (GoInstruction (GoAlloc go.string))) (Var "val"))
-  (Let "key" (App (Val (GoInstruction (GoAlloc go.string))) (Var "key"))
-  (Let "kind" (App (Val (GoInstruction (GoAlloc go.byte))) (Var "kind"))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef client.ty go!"nextOp"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType client.ty)))) (Var "c"))))
-  (Let "$a1" (App (Val (GoInstruction (GoLoad go.byte))) (Var "kind"))
-  (Let "$a2" (App (Val (GoInstruction (GoLoad go.string))) (Var "key"))
-  (Let "$a3" (App (Val (GoInstruction (GoLoad go.string))) (Var "val"))
-  (App (App (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.EncodeOp []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3"))))))
-  (Let "req" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.byte)))) (Val #())))
-  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "op" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "op"))
+  (Let "d" (App (Val (GoInstruction (GoAlloc Deployment.ty))) (Var "d"))
   (App (App (App (Val doFor) (Lam BAnon
   (Val #true))) (Lam BAnon
-  (Let "__p" (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad Deployment.ty))) (App (Val (GoInstruction (StructFieldRef client.ty go!"d"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType client.ty)))) (Var "c"))))
+  (Let "__p" (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad Deployment.ty))) (Var "d"))
   (App (App (Val (GoInstruction (FuncResolve randomReplica []))) (Val #())) (Var "$a0")))
   (Let "$a1" (Val #(W8 1))
   (Let "$a2" (Val opTimeout)
-  (Let "$a3" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "req"))
+  (Let "$a3" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "op"))
   (App (App (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.Request []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3"))))))
   (Let "$ret0" (Fst (Var "__p"))
   (Let "$ret1" (Snd (Var "__p"))
@@ -353,162 +326,54 @@ noncomputable def client.op.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "ok") (Var "$r1")))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "v") (Var "$r0"))))))))))))))
-  (Lam BAnon
-  (Val #())))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "req") (Var "$r0")))))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (App (Val (GoInstruction (StructFieldRef client.ty go!"nextOp"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType client.ty)))) (Var "c"))) (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef client.ty go!"nextOp"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType client.ty)))) (Var "c")))) (Val #(W64 1)))))))))))))
-  (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0"))))))))
-
-/-- read returns key's value by a read index (raft's ReadIndex, not through the log), retried at
-    random replicas, a fresh read each time, until one answers.
-
-    go: kvsimple.go:143:18 -/
-noncomputable def client.read.impl [GooseExts] [GoGlobalContext] : val :=
-  (LamV "c"
-  (Lam "key"
-  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
-  (Seq (App (Val exceptionDo)
-  (Let "c" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType client.ty)))) (Var "c"))
-  (Let "key" (App (Val (GoInstruction (GoAlloc go.string))) (Var "key"))
-  (App (App (App (Val doFor) (Lam BAnon
-  (Val #true))) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef client.ty go!"nextRead"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType client.ty)))) (Var "c"))))
-  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "key"))
-  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.EncodeRead []))) (Val #())) (Var "$a0")) (Var "$a1"))))
-  (Let "req" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.byte)))) (Val #())))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "__p" (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad Deployment.ty))) (App (Val (GoInstruction (StructFieldRef client.ty go!"d"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType client.ty)))) (Var "c"))))
-  (App (App (Val (GoInstruction (FuncResolve randomReplica []))) (Val #())) (Var "$a0")))
-  (Let "$a1" (Val #(W8 2))
-  (Let "$a2" (Val opTimeout)
-  (Let "$a3" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "req"))
-  (App (App (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.Request []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3"))))))
-  (Let "$ret0" (Fst (Var "__p"))
-  (Let "$ret1" (Snd (Var "__p"))
-  (Let "$r0" (Var "$ret0")
-  (Let "$r1" (Var "$ret1")
-  (Let "ok" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
-  (Let "v" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.byte)))) (Val #())))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok"))
-  (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.SliceType go.byte) go.string))) (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "v")))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (Val doReturn)
-  (Val #()))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))
-  (App (Val doExecute)
-  (Val #())))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "ok") (Var "$r1")))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "v") (Var "$r0"))))))))))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "req") (Var "$r0")))))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (App (Val (GoInstruction (StructFieldRef client.ty go!"nextRead"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType client.ty)))) (Var "c"))) (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef client.ty go!"nextRead"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType client.ty)))) (Var "c")))) (Val #(W64 1))))))))))
   (Lam BAnon
   (Val #()))))))
   (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0"))))))
 
-/-- Check is the checker's machine. It runs a fixed sequence of Puts, each value distinct, and
-    after each one reads every key, by a Get through the log and by a Read through a read index,
-    and panics unless both return the value of the latest Put to that key ("" before the first).
+/-- Check is the checker's machine: while a goroutine of its own reconfigures the cluster at
+    random, it writes "x" := "1", reads "x" back, and panics unless the read returns "1".
 
-    That check is linearizability for these operations: the checker is the only client that
-    writes these keys and it runs one operation at a time, so in any linearizable store each read
-    returns the latest Put before it, which is the checker's own latest.
+    That one comparison is a linearizability check: the checker is the only client that writes,
+    and its Get starts after its Put has been answered, so a linearizable store returns "1".
 
-    go: kvsimple.go:165:6 -/
+    go: kvsimple.go:127:6 -/
 noncomputable def Check.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Seq (App (Val exceptionDo)
   (Let "d" (App (Val (GoInstruction (GoAlloc Deployment.ty))) (Var "d"))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoAlloc client.ty))) (Let "$v0" (App (Val (GoInstruction (GoLoad Deployment.ty))) (Var "d"))
-  (App (Val (GoInstruction (CompositeLiteral client.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"d")) (ElementExpression Deployment.ty (Var "$v0")))]))))
-  (Let "c" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType client.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType client.ty)))) (Val #())))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (Let "$v0" (Val #(go!"x"))
-  (Let "$v1" (Val #(go!"y"))
-  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.string)))) (LiteralValue [(KeyedElement none (ElementExpression go.string (Var "$v0"))), (KeyedElement none (ElementExpression go.string (Var "$v1")))]))))
-  (Let "keys" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.string)))) (Val #())))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (Let "$v0" (Val #(go!"x"))
-  (Let "$v1" (Val #(go!"1"))
-  (Let "$v2" (Val #(go!"y"))
-  (Let "$v3" (Val #(go!"2"))
-  (Let "$v4" (Val #(go!"x"))
-  (Let "$v5" (Val #(go!"3"))
-  (Let "$v6" (Val #(go!"y"))
-  (Let "$v7" (Val #(go!"4"))
-  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType write.ty)))) (LiteralValue [(KeyedElement none (ElementLiteralValue [(KeyedElement none (ElementExpression go.string (Var "$v0"))), (KeyedElement none (ElementExpression go.string (Var "$v1")))])), (KeyedElement none (ElementLiteralValue [(KeyedElement none (ElementExpression go.string (Var "$v2"))), (KeyedElement none (ElementExpression go.string (Var "$v3")))])), (KeyedElement none (ElementLiteralValue [(KeyedElement none (ElementExpression go.string (Var "$v4"))), (KeyedElement none (ElementExpression go.string (Var "$v5")))])), (KeyedElement none (ElementLiteralValue [(KeyedElement none (ElementExpression go.string (Var "$v6"))), (KeyedElement none (ElementExpression go.string (Var "$v7")))]))]))))))))))
-  (Let "writes" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType write.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType write.ty)))) (Val #())))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make1 [(go.GoType.MapType go.string go.string)]))) (Val #())) (Val #()))
-  (Let "latest" (App (Val (GoInstruction (GoAlloc (go.GoType.MapType go.string go.string)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.MapType go.string go.string)))) (Val #())))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType write.ty)))) (Var "writes"))
-  (Let "w" (App (Val (GoInstruction (GoAlloc write.ty))) (App (Val (GoInstruction (GoZeroVal write.ty))) (Val #())))
-  (App (App (Val (slice.forRange write.ty)) (Var "$range"))
-  (Lam "$key"
-  (Lam "$value"
+  (Let "$a0" (App (Val (GoInstruction (GoLoad Deployment.ty))) (Var "d"))
+  (Let "$go" (App (Val (GoInstruction (FuncResolve reconfigure []))) (Val #()))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad Deployment.ty))) (Var "d"))
+  (Let "$a1" (Let "$a0" (Val #(W64 2))
+  (Let "$a1" (Val #(W8 2))
+  (Let "$a2" (Val #(go!"x"))
+  (Let "$a3" (Val #(go!""))
+  (App (App (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.EncodeOp []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3"))))))
+  (App (App (App (Val (GoInstruction (FuncResolve propose []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "got" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef write.ty go!"val"))) (Var "w")))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "keys"))
-  (Let "k" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
-  (App (App (Val (slice.forRange go.string)) (Var "$range"))
-  (Lam "$key"
-  (Lam "$value"
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "k"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType client.ty) go!"read"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType client.ty)))) (Var "c"))) (Var "$a0"))) (App (App (Val (map.lookup1 go.string go.string)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string go.string)))) (Var "latest"))) (App (Val (GoInstruction (GoLoad go.string))) (Var "k")))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "got")) (Val #(go!"1"))))))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (Convert go.string (go.GoType.InterfaceType [])))) (Val #(go!"kvsimple: a Read did not return the latest Put's value")))
+  (Let "$a0" (App (Val (GoInstruction (Convert go.string (go.GoType.InterfaceType [])))) (Val #(go!"kvsimple: a Get did not return the value of the Put before it")))
   (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
   (App (Val doExecute)
   (Val #())))))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (Let "$a0" (Val #(W8 2))
-  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "k"))
-  (Let "$a2" (Val #(go!""))
-  (App (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType client.ty) go!"op"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType client.ty)))) (Var "c"))) (Var "$a0")) (Var "$a1")) (Var "$a2"))))) (App (App (Val (map.lookup1 go.string go.string)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string go.string)))) (Var "latest"))) (App (Val (GoInstruction (GoLoad go.string))) (Var "k")))))))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (Convert go.string (go.GoType.InterfaceType [])))) (Val #(go!"kvsimple: a Get did not return the latest Put's value")))
-  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "got") (Var "$r0")))))))))
   (App (Val doExecute)
-  (Val #()))))))
+  (Let "$a0" (App (Val (GoInstruction (GoLoad Deployment.ty))) (Var "d"))
+  (Let "$a1" (Let "$a0" (Val #(W64 1))
+  (Let "$a1" (Val #(W8 1))
+  (Let "$a2" (Val #(go!"x"))
+  (Let "$a3" (Val #(go!"1"))
+  (App (App (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.EncodeOp []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3"))))))
+  (App (App (App (Val (GoInstruction (FuncResolve propose []))) (Val #())) (Var "$a0")) (Var "$a1"))))))))
   (App (Val doExecute)
-  (Var "$key")))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "k") (Var "$value"))))))))))))
-  (App (Val doExecute)
-  (App (App (App (Val (map.insert go.string)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string go.string)))) (Var "latest"))) (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef write.ty go!"key"))) (Var "w")))) (Var "$r0")))))))
-  (App (Val doExecute)
-  (Let "$a0" (Val #(W8 1))
-  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef write.ty go!"key"))) (Var "w")))
-  (Let "$a2" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef write.ty go!"val"))) (Var "w")))
-  (App (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType client.ty) go!"op"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType client.ty)))) (Var "c"))) (Var "$a0")) (Var "$a1")) (Var "$a2")))))))))
-  (App (Val doExecute)
-  (Var "$key")))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore write.ty))) (Pair (Var "w") (Var "$value"))))))))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.MapType go.string go.string)))) (Pair (Var "latest") (Var "$r0")))))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.SliceType write.ty)))) (Pair (Var "writes") (Var "$r0")))))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.string)))) (Pair (Var "keys") (Var "$r0")))))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.PointerType client.ty)))) (Pair (Var "c") (Var "$r0")))))))))
+  (Fork
+  (App (Var "$go") (Var "$a0")))))))))
   (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad Deployment.ty))) (Var "d"))
   (App (App (Val (GoInstruction (FuncResolve WellFormed []))) (Val #())) (Var "$a0"))))
   (App (Val doReturn)
@@ -541,16 +406,14 @@ structure Deployment [GooseExts] where
   Replicas' : GoSlice
   Voters' : w64
   Dir' : GoString
-  Reconfigurers' : w64
 
 noncomputable instance Deployment.zero_val [GooseExts] : ZeroVal Deployment :=
-  ⟨Deployment.mk zeroValDef zeroValDef zeroValDef zeroValDef⟩
+  ⟨Deployment.mk zeroValDef zeroValDef zeroValDef⟩
 
 @[reducible] noncomputable def Deployment.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
   [(go.field_decl.FieldDecl go!"Replicas" (go.GoType.SliceType go.string)),
 (go.field_decl.FieldDecl go!"Voters" go.uint64),
-(go.field_decl.FieldDecl go!"Dir" go.string),
-(go.field_decl.FieldDecl go!"Reconfigurers" go.uint64)]
+(go.field_decl.FieldDecl go!"Dir" go.string)]
 
 @[irreducible] noncomputable def Deployment.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
   Deployment.fieldsUnsealed
@@ -571,8 +434,6 @@ class Deployment.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] 
   set_Voters : ∀ (x : Deployment) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet Deployment.underlying go!"Voters") (PairV #x #y) (Val #(({ x with Voters' := y } : Deployment)))
   get_Dir : ∀ (x : Deployment), go.IsGoStepPureDetTagged under (StructFieldGet Deployment.underlying go!"Dir") #x (Val #(x.Dir'))
   set_Dir : ∀ (x : Deployment) (y : GoString), go.IsGoStepPureDetTagged under (StructFieldSet Deployment.underlying go!"Dir") (PairV #x #y) (Val #(({ x with Dir' := y } : Deployment)))
-  get_Reconfigurers : ∀ (x : Deployment), go.IsGoStepPureDetTagged under (StructFieldGet Deployment.underlying go!"Reconfigurers") #x (Val #(x.Reconfigurers'))
-  set_Reconfigurers : ∀ (x : Deployment) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet Deployment.underlying go!"Reconfigurers") (PairV #x #y) (Val #(({ x with Reconfigurers' := y } : Deployment)))
   method_set : go.MethodSetIs Deployment.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType Deployment.ty) []
 
@@ -584,113 +445,18 @@ attribute [instance] Deployment.TypeAssumptions.type_repr
   Deployment.TypeAssumptions.set_Voters
   Deployment.TypeAssumptions.get_Dir
   Deployment.TypeAssumptions.set_Dir
-  Deployment.TypeAssumptions.get_Reconfigurers
-  Deployment.TypeAssumptions.set_Reconfigurers
   Deployment.TypeAssumptions.method_set
   Deployment.TypeAssumptions.ptr_method_set
 
-structure client [GooseExts] where
-  mk ::
-  d' : Deployment
-  nextOp' : w64
-  nextRead' : w64
-
-noncomputable instance client.zero_val [GooseExts] : ZeroVal client :=
-  ⟨client.mk zeroValDef zeroValDef zeroValDef⟩
-
-@[reducible] noncomputable def client.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
-  [(go.field_decl.FieldDecl go!"d" Deployment.ty),
-(go.field_decl.FieldDecl go!"nextOp" go.uint64),
-(go.field_decl.FieldDecl go!"nextRead" go.uint64)]
-
-@[irreducible] noncomputable def client.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
-  client.fieldsUnsealed
-
-noncomputable instance equals_unfold_client [GooseExts] [GoGlobalContext] :
-    EqualsUnfold client.fields client.fieldsUnsealed :=
-  ⟨by unfold client.fields; rfl⟩
-
-@[reducible] noncomputable def client.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
-  (go.GoType.StructType client.fields)
-
-class client.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  type_repr : go.TypeReprUnderlying client.underlying client
-  underlying : go.UnderlyingDirectedEq client.ty client.underlying
-  get_d : ∀ (x : client), go.IsGoStepPureDetTagged under (StructFieldGet client.underlying go!"d") #x (Val #(x.d'))
-  set_d : ∀ (x : client) (y : Deployment), go.IsGoStepPureDetTagged under (StructFieldSet client.underlying go!"d") (PairV #x #y) (Val #(({ x with d' := y } : client)))
-  get_nextOp : ∀ (x : client), go.IsGoStepPureDetTagged under (StructFieldGet client.underlying go!"nextOp") #x (Val #(x.nextOp'))
-  set_nextOp : ∀ (x : client) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet client.underlying go!"nextOp") (PairV #x #y) (Val #(({ x with nextOp' := y } : client)))
-  get_nextRead : ∀ (x : client), go.IsGoStepPureDetTagged under (StructFieldGet client.underlying go!"nextRead") #x (Val #(x.nextRead'))
-  set_nextRead : ∀ (x : client) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet client.underlying go!"nextRead") (PairV #x #y) (Val #(({ x with nextRead' := y } : client)))
-  method_set : go.MethodSetIs client.ty []
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType client.ty) [(go!"github.com/mit-pdos/etcd-grove/examples/raft/kvraft/kvsimple.op", (some (go.signature.Signature [go.byte, go.string, go.string] false [go.string]))), (go!"github.com/mit-pdos/etcd-grove/examples/raft/kvraft/kvsimple.read", (some (go.signature.Signature [go.string] false [go.string])))]
-  ptr_op_unfold : MethodUnfold (go.GoType.PointerType client.ty) go!"op" client.op.impl
-  ptr_read_unfold : MethodUnfold (go.GoType.PointerType client.ty) go!"read" client.read.impl
-
-attribute [instance] client.TypeAssumptions.type_repr
-  client.TypeAssumptions.underlying
-  client.TypeAssumptions.get_d
-  client.TypeAssumptions.set_d
-  client.TypeAssumptions.get_nextOp
-  client.TypeAssumptions.set_nextOp
-  client.TypeAssumptions.get_nextRead
-  client.TypeAssumptions.set_nextRead
-  client.TypeAssumptions.method_set
-  client.TypeAssumptions.ptr_method_set
-  client.TypeAssumptions.ptr_op_unfold
-  client.TypeAssumptions.ptr_read_unfold
-
-structure write [GooseExts] where
-  mk ::
-  key' : GoString
-  val' : GoString
-
-noncomputable instance write.zero_val [GooseExts] : ZeroVal write :=
-  ⟨write.mk zeroValDef zeroValDef⟩
-
-@[reducible] noncomputable def write.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
-  [(go.field_decl.FieldDecl go!"key" go.string),
-(go.field_decl.FieldDecl go!"val" go.string)]
-
-@[irreducible] noncomputable def write.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
-  write.fieldsUnsealed
-
-noncomputable instance equals_unfold_write [GooseExts] [GoGlobalContext] :
-    EqualsUnfold write.fields write.fieldsUnsealed :=
-  ⟨by unfold write.fields; rfl⟩
-
-@[reducible] noncomputable def write.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
-  (go.GoType.StructType write.fields)
-
-class write.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  type_repr : go.TypeReprUnderlying write.underlying write
-  underlying : go.UnderlyingDirectedEq write.ty write.underlying
-  get_key : ∀ (x : write), go.IsGoStepPureDetTagged under (StructFieldGet write.underlying go!"key") #x (Val #(x.key'))
-  set_key : ∀ (x : write) (y : GoString), go.IsGoStepPureDetTagged under (StructFieldSet write.underlying go!"key") (PairV #x #y) (Val #(({ x with key' := y } : write)))
-  get_val : ∀ (x : write), go.IsGoStepPureDetTagged under (StructFieldGet write.underlying go!"val") #x (Val #(x.val'))
-  set_val : ∀ (x : write) (y : GoString), go.IsGoStepPureDetTagged under (StructFieldSet write.underlying go!"val") (PairV #x #y) (Val #(({ x with val' := y } : write)))
-  method_set : go.MethodSetIs write.ty []
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType write.ty) []
-
-attribute [instance] write.TypeAssumptions.type_repr
-  write.TypeAssumptions.underlying
-  write.TypeAssumptions.get_key
-  write.TypeAssumptions.set_key
-  write.TypeAssumptions.get_val
-  write.TypeAssumptions.set_val
-  write.TypeAssumptions.method_set
-  write.TypeAssumptions.ptr_method_set
-
 class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   Deployment_instance : Deployment.TypeAssumptions
-  client_instance : client.TypeAssumptions
-  write_instance : write.TypeAssumptions
   WellFormed_unfold : FuncUnfold WellFormed [] WellFormed.impl
   Replica_unfold : FuncUnfold Replica [] Replica.impl
   below_unfold : FuncUnfold below [] below.impl
   randomReplica_unfold : FuncUnfold randomReplica [] randomReplica.impl
   randomChange_unfold : FuncUnfold randomChange [] randomChange.impl
-  Reconfigure_unfold : FuncUnfold Reconfigure [] Reconfigure.impl
+  reconfigure_unfold : FuncUnfold reconfigure [] reconfigure.impl
+  propose_unfold : FuncUnfold propose [] propose.impl
   Check_unfold : FuncUnfold Check [] Check.impl
   import_time_Assumption : _root_.Perennial.time.Assumptions
   import_primitive_Assumption : _root_.Perennial.github_com.goose_lang.primitive.Assumptions
@@ -698,14 +464,13 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_raftpb_Assumption : _root_.Perennial.go_etcd_io.raft.v3.raftpb.Assumptions
 
 attribute [instance] Assumptions.Deployment_instance
-  Assumptions.client_instance
-  Assumptions.write_instance
   Assumptions.WellFormed_unfold
   Assumptions.Replica_unfold
   Assumptions.below_unfold
   Assumptions.randomReplica_unfold
   Assumptions.randomChange_unfold
-  Assumptions.Reconfigure_unfold
+  Assumptions.reconfigure_unfold
+  Assumptions.propose_unfold
   Assumptions.Check_unfold
   Assumptions.import_time_Assumption
   Assumptions.import_primitive_Assumption

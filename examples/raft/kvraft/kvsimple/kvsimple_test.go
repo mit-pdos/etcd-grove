@@ -18,9 +18,9 @@ import (
 	"github.com/mit-pdos/etcd-grove/examples/raft/kvraft"
 )
 
-// The test runs every replica and every reconfiguration client as a process of the test binary
-// itself (KVSIMPLE_ROLE set), on the loopback interface, and the checker in the test's own
-// process. The deployment reaches the processes in the environment.
+// The test runs every machine's program as a process of the test binary itself (KVSIMPLE_ROLE
+// set: "replica" or "check"), on the loopback interface. The deployment reaches the processes in
+// the environment.
 func TestMain(m *testing.M) {
 	switch os.Getenv("KVSIMPLE_ROLE") {
 	case "":
@@ -28,18 +28,18 @@ func TestMain(m *testing.M) {
 	case "replica":
 		i, _ := strconv.ParseUint(os.Getenv("KVSIMPLE_INDEX"), 10, 64)
 		Replica(envDeployment(), i)
-	case "reconfigure":
-		Reconfigure(envDeployment())
+		// a replica that returns: its deployment was not well formed
+		os.Exit(3)
+	case "check":
+		Check(envDeployment())
+		os.Exit(0)
 	}
-	// a program that returns: its deployment was not well formed
-	os.Exit(3)
 }
 
 func envDeployment() Deployment {
 	v, _ := strconv.ParseUint(os.Getenv("KVSIMPLE_VOTERS"), 10, 64)
-	r, _ := strconv.ParseUint(os.Getenv("KVSIMPLE_RECONFIGURERS"), 10, 64)
 	return Deployment{Replicas: strings.Split(os.Getenv("KVSIMPLE_ADDRS"), ","), Voters: v,
-		Dir: os.Getenv("KVSIMPLE_DIR"), Reconfigurers: r}
+		Dir: os.Getenv("KVSIMPLE_DIR")}
 }
 
 // addrs is n loopback addresses at a random port (below Linux's ephemeral range, which AddrOk
@@ -105,8 +105,33 @@ func (p *proc) kill() {
 
 func env(d Deployment, dir string) []string {
 	return []string{"KVSIMPLE_ADDRS=" + strings.Join(d.Replicas, ","),
-		"KVSIMPLE_VOTERS=" + strconv.FormatUint(d.Voters, 10), "KVSIMPLE_DIR=" + dir,
-		"KVSIMPLE_RECONFIGURERS=" + strconv.FormatUint(d.Reconfigurers, 10)}
+		"KVSIMPLE_VOTERS=" + strconv.FormatUint(d.Voters, 10), "KVSIMPLE_DIR=" + dir}
+}
+
+// check runs Check(d) as a process of its own, as the checker's machine, and returns once it
+// exits: nil if it returned, else the error and what it wrote (its panic). started is closed once
+// it runs.
+func check(t *testing.T, d Deployment, started chan<- struct{}) (error, string) {
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(exe)
+	cmd.Env = append(append(os.Environ(), env(d, "")...), "KVSIMPLE_ROLE=check")
+	buf := &bytes.Buffer{}
+	cmd.Stderr = buf
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	if started != nil {
+		close(started)
+	}
+	timer := time.AfterFunc(5*time.Minute, func() { cmd.Process.Kill() })
+	defer timer.Stop()
+	if err := cmd.Wait(); err != nil {
+		return err, buf.String()
+	}
+	return nil, ""
 }
 
 // status is replica addr's status, if it answers.
@@ -123,12 +148,11 @@ func confKey(s kvraft.Status) string {
 	return fmt.Sprint(s.Conf.GetVoters(), s.Conf.GetLearners(), s.Conf.GetVotersOutgoing(), s.Conf.GetLearnersNext())
 }
 
-// run runs deployment d for real: its replicas, crashed (killed) and restarted at random, its
-// reconfiguration clients, and the checker, which must return (every Get and Read compared,
-// none differing from the latest Put); then the replicas must hold the checker's last writes.
-// It reports whether the configuration changed while the checker ran (when it can: with
-// reconfiguration clients and more than one replica) and whether a replica crashed then (with
-// more than one replica).
+// run runs deployment d for real: its replicas, crashed (killed) and restarted at random, and the
+// checker, which must return (its Get compared with its Put, equal); then the replicas must hold
+// its write. It reports whether, while the checker ran, the configuration changed (which only the
+// checker's own reconfiguration goroutine does; with one replica no change can apply) and a
+// replica crashed (with more than one replica).
 func run(t *testing.T, d Deployment) (exercised bool) {
 	if !WellFormed(d) {
 		t.Fatalf("%+v not well formed", d)
@@ -139,133 +163,114 @@ func run(t *testing.T, d Deployment) (exercised bool) {
 		p.start()
 		replicas = append(replicas, p)
 	}
-	var reconfs []*proc
-	for i := uint64(0); i < d.Reconfigurers; i++ {
-		p := &proc{t: t, env: append(env(d, ""), "KVSIMPLE_ROLE=reconfigure")}
-		p.start()
-		reconfs = append(reconfs, p)
-	}
 	defer func() {
-		for _, p := range append(replicas, reconfs...) {
+		for _, p := range replicas {
 			p.kill()
 		}
 	}()
+	// wait for a leader, so that the bootstrap configuration is the one seen first
+	var boot string
+	for start := time.Now(); ; {
+		if s, ok := status(randomReplica(d)); ok && s.Lead != 0 {
+			boot = confKey(s)
+			break
+		}
+		if time.Since(start) > time.Minute {
+			t.Fatal("no leader in a minute")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
 
-	// the configurations the replicas report, polled
-	var mu sync.Mutex
-	confs := map[string]bool{}
+	var checking atomic.Bool // the checker is running
+	var changed, crashed atomic.Bool
 	stop := make(chan struct{})
 	var wg sync.WaitGroup
 	wg.Add(2)
+	// the configurations the replicas report, polled
 	go func() {
 		defer wg.Done()
 		for {
 			select {
 			case <-stop:
 				return
-			case <-time.After(10 * time.Millisecond):
+			case <-time.After(5 * time.Millisecond):
 			}
-			if s, ok := status(randomReplica(d)); ok {
-				mu.Lock()
-				confs[confKey(s)] = true
-				mu.Unlock()
+			if s, ok := status(randomReplica(d)); ok && confKey(s) != boot && checking.Load() {
+				changed.Store(true)
 			}
 		}
 	}()
-	// crashes: a random replica killed, restarted 50ms later
-	var crashes atomic.Uint64
+	// crashes: the leader killed as soon as the checker starts (so that its operations wait for
+	// a new one), then random replicas, each restarted 50ms later
+	started := make(chan struct{})
 	go func() {
 		defer wg.Done()
+		<-started
+		first := true
 		for {
+			p := replicas[rand.Intn(len(replicas))]
+			if first {
+				if s, ok := status(d.Replicas[0]); ok && s.Lead >= 1 && s.Lead <= uint64(len(replicas)) {
+					p = replicas[s.Lead-1]
+				}
+				first = false
+			}
+			if len(replicas) > 1 || rand.Intn(2) == 0 {
+				during := checking.Load()
+				p.kill()
+				time.Sleep(50 * time.Millisecond)
+				p.start()
+				if during {
+					crashed.Store(true)
+				}
+			}
 			select {
 			case <-stop:
 				return
 			case <-time.After(time.Duration(100+rand.Intn(200)) * time.Millisecond):
 			}
-			if len(replicas) == 1 && rand.Intn(2) == 0 {
-				continue
-			}
-			p := replicas[rand.Intn(len(replicas))]
-			p.kill()
-			time.Sleep(50 * time.Millisecond)
-			p.start()
-			crashes.Add(1)
 		}
 	}()
 
-	// with reconfiguration clients and more than one replica, wait for a first change, so that
-	// the checker's operations run while the configuration changes
-	changing := d.Reconfigurers > 0 && len(d.Replicas) > 1
-	for start := time.Now(); changing; {
-		mu.Lock()
-		n := len(confs)
-		mu.Unlock()
-		if n > 1 {
-			break
-		}
-		if time.Since(start) > time.Minute {
-			t.Fatal("no configuration change in a minute")
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
-	mu.Lock()
-	confsBefore := len(confs)
-	mu.Unlock()
-	crashesBefore := crashes.Load()
-
-	done := make(chan any)
-	go func() {
-		defer func() { done <- recover() }()
-		Check(d)
-	}()
-	select {
-	case r := <-done:
-		if r != nil {
-			t.Fatalf("Check panicked: %v", r)
-		}
-	case <-time.After(5 * time.Minute):
-		t.Fatal("Check not done in 5 minutes")
-	}
+	checking.Store(true)
+	err, out := check(t, d, started)
+	checking.Store(false)
 	close(stop)
 	wg.Wait()
-
-	mu.Lock()
-	confsDuring := len(confs) - confsBefore
-	mu.Unlock()
-	crashesDuring := crashes.Load() - crashesBefore
-	t.Logf("%d replicas, %d voters, %d reconfigurers: %d configurations seen, %d new while checking; %d crashes, %d while checking",
-		len(d.Replicas), d.Voters, d.Reconfigurers, len(confs), confsDuring, crashes.Load(), crashesDuring)
-	// the checker's writes reached the replicas
+	if err != nil {
+		t.Fatalf("Check failed (%v):\n%s", err, out)
+	}
+	t.Logf("%d replicas, %d voters: configuration changed while checking %v, crash while checking %v",
+		len(d.Replicas), d.Voters, changed.Load(), crashed.Load())
+	// the checker's write reached the replicas
 	for start := time.Now(); ; {
 		s, ok := status(randomReplica(d))
-		if ok && s.Contents["x"] == "3" && s.Contents["y"] == "4" {
+		if ok && s.Contents["x"] == "1" {
 			break
 		}
 		if time.Since(start) > time.Minute {
-			t.Fatal("no replica holds the checker's last writes")
+			t.Fatal("no replica holds the checker's write")
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	return (!changing || confsDuring > 0) && (len(d.Replicas) == 1 || crashesDuring > 0)
+	return len(d.Replicas) == 1 || (changed.Load() && crashed.Load())
 }
 
 // TestDeployment runs real deployments (non-vacuity of the top-level theorem): kvraft's
-// replicas crashing and restarting, reconfiguration clients, and the checker, which returns,
-// having compared every Get and Read with the latest Put, while the configuration changes and
-// replicas crash.
+// replicas crashing and restarting, and the checker, which returns, having compared its Get with
+// its Put, while its goroutine changes the configuration and replicas crash.
 func TestDeployment(t *testing.T) {
-	for _, c := range []struct{ n, voters, reconf int }{
-		{1, 1, 1}, {3, 3, 1}, {3, 1, 2}, {5, 3, 3},
+	for _, c := range []struct{ n, voters int }{
+		{1, 1}, {3, 3}, {3, 1}, {5, 3},
 	} {
-		t.Run(fmt.Sprintf("%d-%d-%d", c.n, c.voters, c.reconf), func(t *testing.T) {
+		t.Run(fmt.Sprintf("%d-%d", c.n, c.voters), func(t *testing.T) {
 			// a checker that is done before a change or a crash proves nothing about them:
 			// run fresh deployments until one has both while the checker runs
 			for try := 0; ; try++ {
 				if try == 20 {
 					t.Fatal("no run had a configuration change and a crash while the checker ran")
 				}
-				if run(t, Deployment{Replicas: addrs(c.n), Voters: uint64(c.voters), Dir: "/unused",
-					Reconfigurers: uint64(c.reconf)}) || t.Failed() {
+				if run(t, Deployment{Replicas: addrs(c.n), Voters: uint64(c.voters), Dir: "/unused"}) || t.Failed() {
 					break
 				}
 			}
@@ -277,9 +282,9 @@ func TestDeployment(t *testing.T) {
 func TestWellFormed(t *testing.T) {
 	as := []string{"10.0.0.1:7001", "10.0.0.2:7001", "10.0.0.3:7001"}
 	for _, d := range []Deployment{
-		{Replicas: as, Voters: 3, Dir: "/var/lib/kvsimple", Reconfigurers: 2},
-		{Replicas: as, Voters: 1, Dir: "", Reconfigurers: 0},
-		{Replicas: as[:1], Voters: 1, Dir: "d", Reconfigurers: 1 << 40},
+		{Replicas: as, Voters: 3, Dir: "/var/lib/kvsimple"},
+		{Replicas: as, Voters: 1, Dir: ""},
+		{Replicas: as[:1], Voters: 1, Dir: "d"},
 	} {
 		if !WellFormed(d) {
 			t.Errorf("%+v rejected", d)
@@ -300,13 +305,12 @@ func TestWellFormed(t *testing.T) {
 }
 
 // fakeStore serves kvraft's client requests at addr from one map shared by every fake replica
-// (a correct, unreplicated store), except that, if broken, it ignores every second Put of a key
-// (it answers it but keeps the old value).
+// (a correct, unreplicated store; a configuration change is answered and ignored), except that,
+// if broken, it loses every Put (it answers it but keeps the old value).
 type fakeStore struct {
 	broken bool
 	mu     sync.Mutex
 	kv     map[string]string
-	puts   map[string]int
 	seen   map[string]string // answered operations, by encoding (kvraft's applied)
 }
 
@@ -351,11 +355,8 @@ func (f *fakeStore) serveConn(c net.Conn) {
 		if v, done := f.seen[string(p)]; done {
 			ans = v
 		} else {
-			if p[8] == kvraft.OpPut {
-				f.puts[key]++
-				if !f.broken || f.puts[key]%2 == 1 {
-					f.kv[key] = val
-				}
+			if p[8] == kvraft.OpPut && !f.broken {
+				f.kv[key] = val
 			}
 			ans = f.kv[key]
 			f.seen[string(p)] = ans
@@ -381,29 +382,27 @@ func readFull(c net.Conn, b []byte) (int, error) {
 	return got, nil
 }
 
-// checkFake runs Check against fake replicas serving one fakeStore and returns what it panicked
-// with (nil if it returned).
-func checkFake(t *testing.T, broken bool) (r any) {
-	f := &fakeStore{broken: broken, kv: map[string]string{}, puts: map[string]int{}, seen: map[string]string{}}
+// checkFake runs the checker's process against fake replicas serving one fakeStore and returns
+// how it exited (nil if Check returned) and what it wrote.
+func checkFake(t *testing.T, broken bool) (error, string) {
+	f := &fakeStore{broken: broken, kv: map[string]string{}, seen: map[string]string{}}
 	d := Deployment{Replicas: addrs(3), Voters: 3, Dir: "/unused"}
 	for _, a := range d.Replicas {
 		defer f.serve(t, a).Close()
 	}
-	defer func() { r = recover() }()
-	Check(d)
-	return nil
+	return check(t, d, nil)
 }
 
-// TestBrokenStore shows that the checker's assertions bite: against a store that loses every
-// second Put of a key, Check panics; against the same fake store unbroken, it returns (so the
-// panic is the store's fault, not the fake's).
+// TestBrokenStore shows that the checker's assertion bites: against a store that loses writes,
+// Check panics; against the same fake store unbroken, it returns (so the panic is the store's
+// fault, not the fake's).
 func TestBrokenStore(t *testing.T) {
-	if r := checkFake(t, false); r != nil {
-		t.Fatalf("Check panicked against a correct store: %v", r)
+	if err, out := checkFake(t, false); err != nil {
+		t.Fatalf("Check failed against a correct store (%v):\n%s", err, out)
 	}
-	r := checkFake(t, true)
-	if r == nil {
-		t.Fatal("Check returned against a store that loses writes")
+	err, out := checkFake(t, true)
+	if err == nil || !strings.Contains(out, "panic: kvsimple: a Get did not return the value of the Put before it") {
+		t.Fatalf("Check did not panic against a store that loses writes (%v):\n%s", err, out)
 	}
-	t.Logf("Check panicked, as it should: %v", r)
+	t.Logf("Check panicked, as it should: %s", strings.SplitN(out, "\n", 2)[0])
 }

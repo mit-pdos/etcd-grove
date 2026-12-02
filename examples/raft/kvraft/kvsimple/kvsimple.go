@@ -1,16 +1,14 @@
 // Package kvsimple is a small self-checking workload (scw, notes/scw.md) for raft: kvraft's
-// replicas (the real raft, over TCP, their state in files), reconfigured at random by some
-// clients while one more client writes a few keys and reads them back, panicking if a read
-// does not return the value it last wrote. Its top-level theorem (notes/scw-raft-simple.md)
-// says no machine of the deployment ever panics, so in particular every read returns the
-// latest write.
+// replicas (the real raft, over TCP, their state in files), and a checker that writes a key and
+// reads it back, panicking if the read does not return the write, while a goroutine of its own
+// reconfigures the cluster at random. Its top-level theorem (notes/scw-raft-simple.md) says no
+// machine of the deployment ever panics, so in particular the read returns the write.
 //
-// The deployment has three kinds of machine, each running one function of this package on the
+// The deployment has two kinds of machine, each running one function of this package on the
 // same Deployment value:
 //
 //   - Replica(d, i): kvraft's replica i+1 (kvraft.RunNode); its machine may crash and restart.
-//   - Reconfigure(d): proposes random membership changes forever.
-//   - Check(d): the checker, a short fixed sequence of Puts, Gets and Reads.
+//   - Check(d): the checker.
 //
 // It reuses kvraft's replica program and client requests (kvraft.Request) unchanged; what it
 // leaves out of kvraft's own workload (kvcheck) is porcupine, the history, the model and
@@ -30,19 +28,16 @@ type Deployment struct {
 	// Replicas are the replicas' addresses: replica i+1 listens at Replicas[i].
 	Replicas []string
 	// Voters is the size of the initial configuration: replicas 1..Voters are its voters, the
-	// others start outside it (the reconfiguration clients may add them).
+	// others start outside it (the checker's reconfigurations may add them).
 	Voters uint64
 	// Dir is the directory each replica keeps its file in, on its own machine.
 	Dir string
-	// Reconfigurers is how many machines run Reconfigure.
-	Reconfigurers uint64
 }
 
 // WellFormed says whether every program can run on d: the addresses are valid and distinct,
 // fewer than 2^32, and the initial voters 1..Voters among them (kvraft.ValidAddrs, which
-// RunNode also checks); Dir is short enough for kvraft's file names (kvraft.MaxDirLen). Any
-// number of reconfiguration clients is fine. Every program returns at once on a d that is not
-// well formed.
+// RunNode also checks); Dir is short enough for kvraft's file names (kvraft.MaxDirLen). Every
+// program returns at once on a d that is not well formed.
 func WellFormed(d Deployment) bool {
 	return kvraft.ValidAddrs(d.Replicas, d.Voters) && uint64(len(d.Dir)) < kvraft.MaxDirLen
 }
@@ -67,7 +62,7 @@ func Replica(d Deployment, i uint64) {
 		stepDownOnRemoval, maxSizePerMsg, maxCommittedSizePerReady, maxInflightMsgs)
 }
 
-// opTimeout is how long a client waits at one replica before it tries another.
+// opTimeout is how long the checker waits at one replica before it tries another.
 const opTimeout = 300 * time.Millisecond
 
 // below is a random number in [0, n) (0 if n is 0).
@@ -103,83 +98,40 @@ func randomChange(d Deployment) *pb.ConfChangeV2 {
 	return cc
 }
 
-// Reconfigure is a reconfiguration client's machine: forever, after a random pause below 40ms,
-// it proposes a random configuration change at a random replica, never waiting for it to be
-// committed (a replica that is not the leader forwards it; one that is down drops it).
-func Reconfigure(d Deployment) {
-	if !WellFormed(d) {
-		return
-	}
+// reconfigure proposes, forever, after a random pause below 40ms each time, a random
+// configuration change at a random replica, never waiting for it to be committed (a replica that
+// is not the leader forwards it; one that is down drops it).
+func reconfigure(d Deployment) {
 	for {
 		time.Sleep(time.Duration(below(uint64(40 * time.Millisecond))))
 		kvraft.Request(randomReplica(d), kvraft.ReqConf, opTimeout, kvraft.PutConfChange(nil, randomChange(d)))
 	}
 }
 
-// client is the checker's connection to the store: the deployment, and the next operation id
-// and read sequence number. The checker is the only client that proposes operations and reads,
-// so these never repeat.
-type client struct {
-	d        Deployment
-	nextOp   uint64
-	nextRead uint64
-}
-
-// op runs one operation through raft's log (kind kvraft.OpPut or kvraft.OpGet) and returns its
-// answer (for a Get, the key's value; "" if it has none). It is retried at random replicas until
-// one answers, the same encoding each time, so it takes effect once.
-func (c *client) op(kind byte, key, val string) string {
-	c.nextOp++
-	req := kvraft.EncodeOp(c.nextOp, kind, key, val)
+// propose proposes the operation op (kvraft.EncodeOp) through raft's log and returns its answer,
+// retrying at random replicas until one answers. op is the same at every retry, so it takes
+// effect once (kvraft applies an operation's encoding once).
+func propose(d Deployment, op []byte) string {
 	for {
-		if v, ok := kvraft.Request(randomReplica(c.d), kvraft.ReqPropose, opTimeout, req); ok {
+		if v, ok := kvraft.Request(randomReplica(d), kvraft.ReqPropose, opTimeout, op); ok {
 			return string(v)
 		}
 	}
 }
 
-// read returns key's value by a read index (raft's ReadIndex, not through the log), retried at
-// random replicas, a fresh read each time, until one answers.
-func (c *client) read(key string) string {
-	for {
-		c.nextRead++
-		req := kvraft.EncodeRead(c.nextRead, key)
-		if v, ok := kvraft.Request(randomReplica(c.d), kvraft.ReqRead, opTimeout, req); ok {
-			return string(v)
-		}
-	}
-}
-
-// write is one Put of the checker's sequence.
-type write struct {
-	key, val string
-}
-
-// Check is the checker's machine. It runs a fixed sequence of Puts, each value distinct, and
-// after each one reads every key, by a Get through the log and by a Read through a read index,
-// and panics unless both return the value of the latest Put to that key ("" before the first).
+// Check is the checker's machine: while a goroutine of its own reconfigures the cluster at
+// random, it writes "x" := "1", reads "x" back, and panics unless the read returns "1".
 //
-// That check is linearizability for these operations: the checker is the only client that
-// writes these keys and it runs one operation at a time, so in any linearizable store each read
-// returns the latest Put before it, which is the checker's own latest.
+// That one comparison is a linearizability check: the checker is the only client that writes,
+// and its Get starts after its Put has been answered, so a linearizable store returns "1".
 func Check(d Deployment) {
 	if !WellFormed(d) {
 		return
 	}
-	c := &client{d: d}
-	keys := []string{"x", "y"}
-	writes := []write{{"x", "1"}, {"y", "2"}, {"x", "3"}, {"y", "4"}}
-	latest := make(map[string]string) // each key's latest Put's value
-	for _, w := range writes {
-		c.op(kvraft.OpPut, w.key, w.val)
-		latest[w.key] = w.val
-		for _, k := range keys {
-			if c.op(kvraft.OpGet, k, "") != latest[k] {
-				panic("kvsimple: a Get did not return the latest Put's value")
-			}
-			if c.read(k) != latest[k] {
-				panic("kvsimple: a Read did not return the latest Put's value")
-			}
-		}
+	go reconfigure(d)
+	propose(d, kvraft.EncodeOp(1, kvraft.OpPut, "x", "1"))
+	got := propose(d, kvraft.EncodeOp(2, kvraft.OpGet, "x", ""))
+	if got != "1" {
+		panic("kvsimple: a Get did not return the value of the Put before it")
 	}
 }

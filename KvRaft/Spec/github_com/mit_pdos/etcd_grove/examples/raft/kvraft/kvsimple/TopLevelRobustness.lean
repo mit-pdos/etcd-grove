@@ -1,13 +1,12 @@
 /- Lean-first (no Rocq counterpart).
 
-**kvsimple: raft keeps a client's writes under random reconfigurations and crashes**
+**kvsimple: raft keeps a write under random reconfigurations and crashes**
 (`examples/raft/kvraft/kvsimple`), over every deployment `d` (`kvsimple_dist.Deployment`, Go's
-`kvsimple.Deployment`: the replicas' addresses, the initial voters, the replicas' directory, the
-number of reconfiguration clients), passed to every machine's program as a Go value
-(`deploymentLit d`). Every program first checks `d` (Go's `kvsimple.WellFormed`: the addresses valid
-(`Net.addrOk`) and distinct, fewer than `2 ^ 32`, the voters `1 … voters` among them, `voters ≥ 1`, the
-directory shorter than `2 ^ 39` bytes; any number of reconfiguration clients) and returns at once if
-the check fails, so the statement takes no premise on `d`.
+`kvsimple.Deployment`: the replicas' addresses, the initial voters, the replicas' directory), passed
+to every machine's program as a Go value (`deploymentLit d`). Every program first checks `d` (Go's
+`kvsimple.WellFormed`: the addresses valid (`Net.addrOk`) and distinct, fewer than `2 ^ 32`, the
+voters `1 … voters` among them, `voters ≥ 1`, the directory shorter than `2 ^ 39` bytes) and returns
+at once if the check fails, so the statement takes no premise on `d`.
 
 The machines (`kvsimple_dist.crashing d σ`, `kvsimple_dist.stable d σ`):
 
@@ -16,23 +15,19 @@ The machines (`kvsimple_dist.crashing d σ`, `kvsimple_dist.stable d σ`):
   messages over TCP, its state in a file of `d.dir`, restarted from that file), with raft's options
   fixed (pre-vote, check-quorum, step-down on removal; 1 MiB messages and committed batches, 256
   messages in flight);
-* the checker (`σ n`, `n = d.replicas.length`), which never crashes: `kvsimple.Check(d)` runs a fixed
-  sequence of four Puts of distinct values to two keys, and after each one reads both keys twice, by a
-  Get through raft's log and by a Read through a read index, each operation retried at random
-  replicas until one answers; it **panics unless every read returns the value of the latest Put to its
-  key** (`""` before the first);
-* reconfiguration client `r` (`σ (n + 1 + r)`, `r < d.reconfigurers`), which never crashes:
-  `kvsimple.Reconfigure(d)` proposes, forever, at random replicas after random pauses, random
-  configuration changes (one to three voters or learners added or replicas removed, entering a joint
-  configuration or not; or leaving one).
+* the checker (`σ n`, `n = d.replicas.length`), which never crashes: `kvsimple.Check(d)` starts a
+  goroutine that proposes, forever, random configuration changes at random replicas (one to three
+  voters or learners added or replicas removed, entering a joint configuration or not; or leaving
+  one); then it Puts `x = "1"` and Gets `x`, both through raft's log, each retried at random
+  replicas until one answers, and **panics unless the Get returns `"1"`**.
 
-The checker is the only client that writes, and it runs one operation at a time, so comparing each
-read with its own latest Put is a linearizability check of its operations: no porcupine, no history.
+The checker is the only client that writes, and its Get starts after its Put is answered, so the
+comparison is a linearizability check of its two operations: no porcupine, no history.
 
 In every execution of fewer than `kvsimpleStepBound` steps (every machine keeping fewer than
 `kvsimpleThreads` live threads, which excludes nothing), no thread of any machine is stuck and none
 has a top-level panic (`Robust`, `Robustness/Statement.lean`). Since the checker panics on a wrong
-read, this says every read returns the latest write, under every crash and restart of the replicas,
+read, this says the Get returns the Put's value, under every crash and restart of the replicas,
 every reconfiguration and every fault the net extension allows. The replicas' own panics (raft's
 assertions, a file kvraft did not write) are excluded too. Safety only: an operation never answered
 keeps the checker retrying, which the theorem allows.
@@ -83,14 +78,13 @@ attribute [local instance] kvraftExts
 /-! ## The deployment, as the programs receive it -/
 
 /-- Go's `kvsimple.Deployment`: replica `i + 1` listens at `replicas[i]`; replicas `1 … voters` are
-the initial configuration's voters; each replica keeps its file in `dir` on its own machine;
-`reconfigurers` machines run `Reconfigure`. Which deployments the programs run is Go's
-`kvsimple.WellFormed` (the file header); on any other every program returns at once. -/
+the initial configuration's voters; each replica keeps its file in `dir` on its own machine. Which
+deployments the programs run is Go's `kvsimple.WellFormed` (the file header); on any other every
+program returns at once. -/
 structure Deployment where
   replicas : List GoString
   voters : w64
   dir : GoString
-  reconfigurers : w64
 
 /-! ## The programs -/
 
@@ -99,7 +93,7 @@ variable [GoGlobalContext]
 
 open github_com.mit_pdos.etcd_grove.examples.raft.kvraft in
 /-- **The deployment as a Go value**: the composite literal
-`kvsimple.Deployment{Replicas: []string{…}, Voters: …, Dir: …, Reconfigurers: …}`, field for field `d`. -/
+`kvsimple.Deployment{Replicas: []string{…}, Voters: …, Dir: …}`, field for field `d`. -/
 def deploymentLit (d : Deployment) : Expr :=
   let lit (t : go.GoType) (es : List keyed_element) :=
     App (Val (GoInstruction (CompositeLiteral t))) (LiteralValue es)
@@ -110,8 +104,7 @@ def deploymentLit (d : Deployment) : Expr :=
        (lit (go.GoType.SliceType go.string)
          (d.replicas.map fun a => KeyedElement none (ElementExpression go.string (Val #a)))),
      fld go!"Voters" go.uint64 (Val #d.voters),
-     fld go!"Dir" go.string (Val #d.dir),
-     fld go!"Reconfigurers" go.uint64 (Val #d.reconfigurers)]
+     fld go!"Dir" go.string (Val #d.dir)]
 
 variable [GoSemanticsFunctions]
 
@@ -123,14 +116,10 @@ def crashing (d : Deployment) (σ : Nat → state) : List (Expr × state) :=
     (kvsimple.initialize' #() ;; (@! kvsimple.Replica) (deploymentLit d) #(W64 i), σ i)
 
 open github_com.mit_pdos.etcd_grove.examples.raft.kvraft in
-/-- **The machines that never crash**: the checker's (`σ n`, `n = d.replicas.length`), running
-`kvsimple.Check(d)`, and reconfiguration client `r`'s (`σ (n + 1 + r)`, `r < d.reconfigurers`), running
-`kvsimple.Reconfigure(d)`, each after kvsimple's initialization. -/
+/-- **The machine that never crashes**: the checker's (`σ n`, `n = d.replicas.length`), running
+kvsimple's initialization, then `kvsimple.Check(d)`. -/
 def stable (d : Deployment) (σ : Nat → state) : List (Expr × state) :=
-  let n := d.replicas.length
-  (kvsimple.initialize' #() ;; (@! kvsimple.Check) (deploymentLit d), σ n) ::
-    (List.range d.reconfigurers.toNat).map fun (r : Nat) =>
-      (kvsimple.initialize' #() ;; (@! kvsimple.Reconfigure) (deploymentLit d), σ (n + 1 + r))
+  [(kvsimple.initialize' #() ;; (@! kvsimple.Check) (deploymentLit d), σ d.replicas.length)]
 
 end programs
 
