@@ -1254,7 +1254,7 @@ before `fastSafe`/`chosenSafe` (the Lemma 11 case uses Visibility of the post-st
 | A-lb | count, wait, acc, commit, promise (`hRecover`) | per phase above; counts by the stream model (one reply per sender, removed from `net` when counted) |
 | A-net | deliver, lose, every send | FIFO; Accept/Commit at `β` follow the Validates at `β` on each stream |
 
-### 11.5 Progress (h108, h109, h112, h114, h115, h116, 2026-12-02; every file below builds, no `sorry`, no axiom)
+### 11.5 Progress (h108, h109, h112, h114, h115, h116, h118, 2026-12-02; every file below builds, no `sorry`, no axiom)
 
 Files in `EpaxosStar/Proof/github_com/imdea_software/swiftpaxos_epaxos/Model/Proof/`:
 
@@ -1277,6 +1277,8 @@ Files in `EpaxosStar/Proof/github_com/imdea_software/swiftpaxos_epaxos/Model/Pro
 | `Regs.lean` (h115) | **`RegInv`**: every pre-accept and validation event of a replica is registered in its conflicts map for every command of its payload (`updateConflicts` in the same atom, `regs` only grows by `Mono`); per block `NR` (no such event) or `RP` (`Mono` and the events registered in the final state). **`regCovers_reachable`** (the `Inv` conjunct) |
 | `Recorded.lean` (h115) | **`SRInv`**: an instance at ACCEPTED has its replica's `accepted x vbal (valOf r)` event, one at COMMITTED or above its `committed` event; per handler `SRK` (undecided, as before, or recorded by an output event), `SameDec`; `validateHere` takes VU (`hValidate_sd` from `vm`, `recoverFromQuorum_sr`/`hPrepareReply_sr` from `vc` and `rok5`). **`stateRecorded_reachable`** (the `Inv` conjunct), **`commitEv_reachable`** (A-commitEv) |
 | `Unique.lean` (h116) | **`InitInv`**: with `OwnInit S x c s d` ("`x.q` logged `preAccepted x x.q c s d _`"), every `preAccepted`/`validated` event, every PreAccept/Validate sent, every RecoverOK (sent or `selfReply`) at PREACCEPTED(_EQ) (as `(command, initSeq, initDeps)`) and every record at PREACCEPTED(_EQ) (`cmds = initCmds = some c`, `initDeps = some d`) carries an `OwnInit` triple (`IRec`/`IRep`/`IEv`/`IMsg`, parameterized by the predicate `P`, set to the final system's `OwnInit`); per block `IK P` (state predicate `IRecs P` and output facts, composing over `++` alone); `recoverFromQuorum`'s validated head of `rset Q` from `prepareReplies` (`RepInv`); `hPropose_pa` (its event is its replica's own at its initial ballot). **`initUnique_reachable`** (the `Inv` conjunct; uniqueness from `preAcceptOnce` at `x.q`), `ownInit_of` |
+| `Payload.lean` (h118) | **`PayInv`**: with `Pay S x c := c = noop ∨ ∃ s d, OwnInit S x c s d`, per record (`YR`) every `cmds = some c` is `Pay`, `stPREACCEPTED ≤ status → cmds ≠ none`, `initCmds ≠ none → cmds ≠ none`; per bookkeeping (`YL`) `lb.cmds` is `Pay`, `validating ∨ waiting → lb.cmds ≠ none`, `stPREACCEPTED ≤ lb.status → lb.cmds ≠ none ∧ r.cmds ≠ none`, every reply of `prepareReplies` at ≥ PREACCEPTED has a `Pay` command; every Accept/Commit sent, `accepted`/`committed` event and RecoverOK (sent or `selfReply`) at ≥ PREACCEPTED carries `Pay`; every instance a replica pre-accepted or validated (`KOf`) is held with `initCmds ≠ none` (`Hd`). Per block `YB Q K` (state `YSt Q K`, outputs `YO Q`), `YK Q K` for the blocks logging a pre-accept/validation (`K` extended by their instances, `PEv`; the others composed through Regs's `NR`); `hValidateOK`'s `waiting := true` by `modLb_at` (the bookkeeping computed). **`keepsPayload_reachable`** (the `Inv` conjunct), **`payload_reachable`** (A-payload as §11.2 states it), `pay_reachable` (its `Pay` form), `ownInit_unique` |
+| `InitRec.lean` (h118) | **`AInit`** (A-init): per record (`ARec E`, `E` the replica's events in the final system) `initDeps = some d ⇒ initCmds = some c` and a pre-accept or validation of `(c, initSeq, d)`; `isPreAccepted status ⇒` a pre-accept with reported value `valOf r` and initial `(initSeq, initDeps)`. Per block `AR E` (state only) for the blocks that do not write `init*`, `AK E` (`AO E os → AR E σ`: the block's events in `E`) for `hPreAccept`, `hPropose`, `hValidate`, `recoverFromQuorum`, `hPrepareReply`; `validateHere` at a PREACCEPTED(_EQ) record rewrites the same triple (`IRecs` of `Unique.lean` and `PUnique (OwnInit S')`, `S'` reachable). **`initRec_reachable`**, **`preAccRec_reachable`** |
 
 **The proof pattern, for the next conjuncts** (`Ballots.lean` is the template): a system invariant
 `XInv` with (a) a per-replica part, (b) facts about every message sent and every event; a lemma
@@ -1313,6 +1315,20 @@ right-composition style of `Mono`/`LbKeep`, `KeepProv.seq/pre/of` for outputs); 
   state-free output fact (`NR`, `NoRok`) composes over `++` alone; a state relation that admits
   per-handler exceptions (`DK W`) is cheapest with the exception a predicate `W` closed under the
   relation (`WClosed`), the building blocks proved once for `W = NoW`.
+
+- (h118) No finding: `keepsPayload`, A-payload and A-init hold of the model as designed. `keepsPayload`
+  needed no "state at the time" argument and not VU: every `cmds` anywhere is `Pay`, `Pay`'s `OwnInit`
+  part is unique, and a Nop at PREACCEPTED(_EQ) is the owner's initial payload by `IRec`, hence the
+  event's.
+- (h118) A named hole (`?yr`) is a name for the whole proof: a second `?yr` in another branch of the same
+  theorem refers to the first, already assigned (error "application type mismatch" at the second); give
+  each its own name.
+- (h118) `etc/lean-check.py --fast` fails on `EpaxosStar/` ("Unknown option
+  `linter.unreachableTactic`": its `FAST_OPTIONS` name a Batteries linter the part does not import);
+  check without `--fast` (these files check in seconds).
+- (h118) A block whose correctness needs its own output events (A-init's writers) is cheapest stated as
+  `AK E p := AO E p.2 → AR E p.1` on the pair, so that a `split` of the handler's match moves both
+  components together; composites take `hE.left`.
 
 **What is left** (everything else of §11.4): the remaining `Inv` conjuncts and the auxiliary ones,
 in roughly this order, each with a file like `Ballots.lean`:
@@ -1378,8 +1394,8 @@ in roughly this order, each with a file like `Ballots.lean`:
    The per-handler work is one relation (`fl` with the status order per `lastTriedBallot`) plus the
    output facts; `recoveryAccept`'s caller guarantee (a flag set before the step) is what
    `Prep.lean`'s `RQ` and `Valid.lean`'s `rfq_validates` already thread through `hPrepareReply`;
-4. `keepsPayload`, ~~`initUnique`~~ (done, `Unique.lean`), ~~`regCovers`~~ (done, `Regs.lean`), A-payload,
-   A-init, A-deps.
+4. ~~`keepsPayload`, A-payload, A-init~~ (done, `Payload.lean`, `InitRec.lean`, h118), ~~`initUnique`~~ (done,
+   `Unique.lean`), ~~`regCovers`~~ (done, `Regs.lean`); left: A-deps.
    **`keepsPayload` with A-payload, the design (h116, not started):** `Pay S x c := c = noop ∨ ∃ s d,
    OwnInit S x c s d`; one invariant over a predicate `Q` (the final system's `Pay`) and a set `K` (the
    instances a replica pre-accepted or validated before the step), per block `YSt Q K σ ∧ outputs`, as
