@@ -46,7 +46,6 @@ public import SpecPlan.Spec.PkgInit.google_golang_org.grpc.internal.status
 public import SpecPlan.Spec.PkgInit.google_golang_org.grpc.peer
 public import SpecPlan.Spec.PkgInit.google_golang_org.protobuf.proto
 public import SpecPlan.Spec.PkgInit.compress.gzip
-public import SpecPlan.Spec.PkgInit.net.http
 public import SpecPlan.Spec.PkgInit.google_golang_org.grpc.grpclog
 public import SpecPlan.Spec.PkgInit.google_golang_org.grpc.internal.grpcsync
 public import SpecPlan.Spec.PkgInit.google_golang_org.grpc.internal.stats

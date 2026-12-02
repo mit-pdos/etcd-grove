@@ -407,7 +407,6 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_peer_Assumption : _root_.Perennial.google_golang_org.grpc.peer.Assumptions
   import_protobuf_proto_Assumption : _root_.Perennial.google_golang_org.protobuf.proto.Assumptions
   import_gzip_Assumption : _root_.Perennial.compress.gzip.Assumptions
-  import_http_Assumption : _root_.Perennial.net.http.Assumptions
   import_grpclog_Assumption : _root_.Perennial.google_golang_org.grpc.grpclog.Assumptions
   import_grpcsync_Assumption : _root_.Perennial.google_golang_org.grpc.internal.grpcsync.Assumptions
   import_internal_stats_Assumption : _root_.Perennial.google_golang_org.grpc.internal.stats.Assumptions
@@ -803,7 +802,6 @@ attribute [instance] Assumptions.BackoffConfig_instance
   Assumptions.import_peer_Assumption
   Assumptions.import_protobuf_proto_Assumption
   Assumptions.import_gzip_Assumption
-  Assumptions.import_http_Assumption
   Assumptions.import_grpclog_Assumption
   Assumptions.import_grpcsync_Assumption
   Assumptions.import_internal_stats_Assumption

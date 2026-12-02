@@ -761,7 +761,7 @@ theorem getIsPkgInit_wf : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove
   have h124 : GetIsPkgInitProp pkg_id.google_golang_org.grpc (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h25, h84, h58, h12, h85, h95, h6, h28, h46, h52, h49, h11, h66, h67, h96, h99, h100, h101, h102, h107, h108, h106, h59, h109, h110, h111, h112, h113, h69, h42, h114, h98, h115, h24, h23, h68, h116, h104, h117, h94, h118, h93, h119, h61, h65, h120, h121, h122, h123, h7, h29, True.intro⟩
+    exact ⟨h25, h84, h58, h12, h85, h95, h6, h28, h46, h52, h49, h11, h66, h67, h96, h99, h100, h101, h102, h107, h108, h106, h59, h109, h110, h111, h112, h113, h69, h42, h114, h98, h115, h24, h23, h68, h116, h104, h117, h94, h118, h93, h119, h65, h120, h121, h122, h123, h7, h29, True.intro⟩
   have h125 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.api.v3.authpb (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl

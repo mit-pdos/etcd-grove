@@ -7,10 +7,12 @@
 # package variables' initializers are translated (until then 22 were skipped). The six choice points
 # of `model_choose.go` are trusted (TrustedCode/google_golang_org/grpc.lean): the model's only
 # hand-written GooseLang, as models/README.md states.
-translate = ["*", "!modelChoose*", "!modelNoteDial", "!stuck"]
+translate = ["*", "!modelChoose*", "!modelNoteDial", "!stuck", "!Server.ServeHTTP"]
 # `math/rand/v2` is imported only by `model_choose.go`, whose functions are trusted (their Go bodies
 # are not translated); goose mistranslates the signature of its generic `N` (names only)
-imports = ["*", "!math/rand/v2"]
+# `net/http` is imported only by `Server.ServeHTTP` (not modelled: stuck), names only here, so that a
+# program on `Net/`'s net/http model (QuePaxa) can import grpc
+imports = ["*", "!math/rand/v2", "!net/http"]
 
 # translate the definitions of all type declarations goose supports
 translate_types = true
@@ -29,3 +31,53 @@ names = ["modelChooseRandom"]
 reason = """
 Its initializer calls, besides literals of constants and other variables' values: `os.Getenv` reads
 the environment. So it terminates, cannot panic and has no effect beyond its variable."""
+
+[[skip]]
+names = ["_@server.go:1016"]
+reason = """
+An interface check: a nil pointer converted to `http.Handler`. No call, no panic, no effect."""
+
+[[skip]]
+names = ["_@clientconn.go:456"]
+reason = """
+An interface check: a value converted to `ClientConnInterface`. No call, no panic, no effect."""
+
+[[skip]]
+names = ["_@codec.go:60"]
+reason = """
+An interface check: a value converted to `baseCodec`. No call, no panic, no effect."""
+
+[[skip]]
+names = ["_@codec.go:81"]
+reason = """
+An interface check: a value converted to `encoding.CodecV2`. No call, no panic, no effect."""
+
+[[skip]]
+names = ["_@stream_interfaces.go:169"]
+reason = """
+An interface check: a value converted to `ServerStreamingClient[string]`. No call, no panic, no effect."""
+
+[[skip]]
+names = ["_@stream_interfaces.go:170"]
+reason = """
+An interface check: a value converted to `ClientStreamingClient[int, string]`. No call, no panic, no effect."""
+
+[[skip]]
+names = ["_@stream_interfaces.go:171"]
+reason = """
+An interface check: a value converted to `BidiStreamingClient[int, string]`. No call, no panic, no effect."""
+
+[[skip]]
+names = ["_@stream_interfaces.go:211"]
+reason = """
+An interface check: a value converted to `ServerStreamingServer[string]`. No call, no panic, no effect."""
+
+[[skip]]
+names = ["_@stream_interfaces.go:212"]
+reason = """
+An interface check: a value converted to `ClientStreamingServer[int, string]`. No call, no panic, no effect."""
+
+[[skip]]
+names = ["_@stream_interfaces.go:213"]
+reason = """
+An interface check: a value converted to `BidiStreamingServer[int, string]`. No call, no panic, no effect."""

@@ -44,7 +44,6 @@ public import Code.google_golang_org.grpc.internal.status
 public import Code.google_golang_org.grpc.peer
 public import Code.google_golang_org.protobuf.proto
 public import Code.compress.gzip
-public import Code.net.http
 public import Code.google_golang_org.grpc.grpclog
 public import Code.google_golang_org.grpc.internal.grpcsync
 public import Code.google_golang_org.grpc.internal.stats
@@ -18726,50 +18725,6 @@ noncomputable def Server.serveStreams.impl [GooseExts] [GoGlobalContext] : val :
   (App (Val (GoInstruction (GoStore _root_.Perennial.context.Context.ty))) (Pair (Var "ctx") (Var "$r0"))))))))))))
   (Val #()))))))
 
-/-- ServeHTTP implements the Go standard library's http.Handler
-    interface by responding to the gRPC request r, by looking up
-    the requested gRPC method in the gRPC server s.
-
-    The provided HTTP request must have arrived on an HTTP/2
-    connection. When using the Go standard library's server,
-    practically this means that the Request must also have arrived
-    over TLS.
-
-    To share one port (such as 443 for https) between gRPC and an
-    existing http.Handler, use a root http.Handler such as:
-
-    	if r.ProtoMajor == 2 && strings.HasPrefix(
-    		r.Header.Get("Content-Type"), "application/grpc") {
-    		grpcServer.ServeHTTP(w, r)
-    	} else {
-    		yourMux.ServeHTTP(w, r)
-    	}
-
-    Note that ServeHTTP uses Go's HTTP/2 server implementation which is totally
-    separate from grpc-go's HTTP/2 server. Performance and features may vary
-    between the two paths. ServeHTTP does not support some gRPC features
-    available through grpc-go's HTTP/2 server.
-
-    # Experimental
-
-    Notice: This API is EXPERIMENTAL and may be changed or removed in a
-    later release.
-
-    MODEL: not modelled (gRPC over net/http's HTTP/2 server, which etcd uses only with TLS).
-
-    go: server.go:1048:18 -/
-noncomputable def Server.ServeHTTP.impl [GooseExts] [GoGlobalContext] : val :=
-  (LamV "s"
-  (Lam "w"
-  (Lam "r"
-  (Seq (App (Val exceptionDo)
-  (Let "s" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Server.ty)))) (Var "s"))
-  (Let "r" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.net.http.Request.ty)))) (Var "r"))
-  (Let "w" (App (Val (GoInstruction (GoAlloc _root_.Perennial.net.http.ResponseWriter.ty))) (Var "w"))
-  (App (Val doExecute)
-  (App (App (Val (GoInstruction (FuncResolve stuck []))) (Val #())) (Val #())))))))
-  (Val #())))))
-
 /-- go: server.go:1052:18 -/
 noncomputable def Server.addConn.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
@@ -24412,20 +24367,39 @@ goose config): no Lean name, allocation or initialization step, so no translated
 them. Trusted: not running each one's Go initializer is unobservable (it terminates, cannot
 panic, and has no effect beyond the variable), for the reason given.
 
+- `_@clientconn.go:456` (`var _ ClientConnInterface = (*ClientConn)(nil)`): An interface check: a value converted to `ClientConnInterface`. No call, no panic, no effect.
+- `_@codec.go:60` (`var _ baseCodec = codecV0Bridge{}`): An interface check: a value converted to `baseCodec`. No call, no panic, no effect.
+- `_@codec.go:81` (`var _ encoding.CodecV2 = codecV1Bridge{}`): An interface check: a value converted to `encoding.CodecV2`. No call, no panic, no effect.
 - `modelChooseRandom` (`var modelChooseRandom = os.Getenv("GRPC_MODEL_CHOOSE") == "random"`): Its initializer calls, besides literals of constants and other variables' values: `os.Getenv` reads
 the environment. So it terminates, cannot panic and has no effect beyond its variable.
+- `_@server.go:1016` (`var _ http.Handler = (*Server)(nil)`): An interface check: a nil pointer converted to `http.Handler`. No call, no panic, no effect.
+- `_@stream_interfaces.go:169` (`var _ ServerStreamingClient[string] = (*GenericClientStream[int, string])(nil)`): An interface check: a value converted to `ServerStreamingClient[string]`. No call, no panic, no effect.
+- `_@stream_interfaces.go:170` (`var _ ClientStreamingClient[int, string] = (*GenericClientStream[int, string])(nil)`): An interface check: a value converted to `ClientStreamingClient[int, string]`. No call, no panic, no effect.
+- `_@stream_interfaces.go:171` (`var _ BidiStreamingClient[int, string] = (*GenericClientStream[int, string])(nil)`): An interface check: a value converted to `BidiStreamingClient[int, string]`. No call, no panic, no effect.
+- `_@stream_interfaces.go:211` (`var _ ServerStreamingServer[string] = (*GenericServerStream[int, string])(nil)`): An interface check: a value converted to `ServerStreamingServer[string]`. No call, no panic, no effect.
+- `_@stream_interfaces.go:212` (`var _ ClientStreamingServer[int, string] = (*GenericServerStream[int, string])(nil)`): An interface check: a value converted to `ClientStreamingServer[int, string]`. No call, no panic, no effect.
+- `_@stream_interfaces.go:213` (`var _ BidiStreamingServer[int, string] = (*GenericServerStream[int, string])(nil)`): An interface check: a value converted to `BidiStreamingServer[int, string]`. No call, no panic, no effect.
 -/
 noncomputable def skipped' : List go.SkippedVar := [
-  ⟨"google.golang.org/grpc.modelChooseRandom", "Its initializer calls, besides literals of constants and other variables' values: `os.Getenv` reads\nthe environment. So it terminates, cannot panic and has no effect beyond its variable.", "var modelChooseRandom = os.Getenv(\"GRPC_MODEL_CHOOSE\") == \"random\""⟩]
+  ⟨"google.golang.org/grpc._@clientconn.go:456", "An interface check: a value converted to `ClientConnInterface`. No call, no panic, no effect.", "var _ ClientConnInterface = (*ClientConn)(nil)"⟩,
+  ⟨"google.golang.org/grpc._@codec.go:60", "An interface check: a value converted to `baseCodec`. No call, no panic, no effect.", "var _ baseCodec = codecV0Bridge{}"⟩,
+  ⟨"google.golang.org/grpc._@codec.go:81", "An interface check: a value converted to `encoding.CodecV2`. No call, no panic, no effect.", "var _ encoding.CodecV2 = codecV1Bridge{}"⟩,
+  ⟨"google.golang.org/grpc.modelChooseRandom", "Its initializer calls, besides literals of constants and other variables' values: `os.Getenv` reads\nthe environment. So it terminates, cannot panic and has no effect beyond its variable.", "var modelChooseRandom = os.Getenv(\"GRPC_MODEL_CHOOSE\") == \"random\""⟩,
+  ⟨"google.golang.org/grpc._@server.go:1016", "An interface check: a nil pointer converted to `http.Handler`. No call, no panic, no effect.", "var _ http.Handler = (*Server)(nil)"⟩,
+  ⟨"google.golang.org/grpc._@stream_interfaces.go:169", "An interface check: a value converted to `ServerStreamingClient[string]`. No call, no panic, no effect.", "var _ ServerStreamingClient[string] = (*GenericClientStream[int, string])(nil)"⟩,
+  ⟨"google.golang.org/grpc._@stream_interfaces.go:170", "An interface check: a value converted to `ClientStreamingClient[int, string]`. No call, no panic, no effect.", "var _ ClientStreamingClient[int, string] = (*GenericClientStream[int, string])(nil)"⟩,
+  ⟨"google.golang.org/grpc._@stream_interfaces.go:171", "An interface check: a value converted to `BidiStreamingClient[int, string]`. No call, no panic, no effect.", "var _ BidiStreamingClient[int, string] = (*GenericClientStream[int, string])(nil)"⟩,
+  ⟨"google.golang.org/grpc._@stream_interfaces.go:211", "An interface check: a value converted to `ServerStreamingServer[string]`. No call, no panic, no effect.", "var _ ServerStreamingServer[string] = (*GenericServerStream[int, string])(nil)"⟩,
+  ⟨"google.golang.org/grpc._@stream_interfaces.go:212", "An interface check: a value converted to `ClientStreamingServer[int, string]`. No call, no panic, no effect.", "var _ ClientStreamingServer[int, string] = (*GenericServerStream[int, string])(nil)"⟩,
+  ⟨"google.golang.org/grpc._@stream_interfaces.go:213", "An interface check: a value converted to `BidiStreamingServer[int, string]`. No call, no panic, no effect.", "var _ BidiStreamingServer[int, string] = (*GenericServerStream[int, string])(nil)"⟩]
 
 noncomputable instance info' : PkgInfo pkg_id.google_golang_org.grpc where
-  pkgImportedPkgs := [pkg_id.time, pkg_id.google_golang_org.grpc.backoff, pkg_id.context, pkg_id.io, pkg_id.google_golang_org.grpc.codes, pkg_id.google_golang_org.grpc.status, pkg_id.errors, pkg_id.fmt, pkg_id.math, pkg_id.net.url, pkg_id.strings, pkg_id.sync, pkg_id.google_golang_org.grpc.connectivity, pkg_id.google_golang_org.grpc.internal, pkg_id.google_golang_org.grpc.keepalive, pkg_id.google_golang_org.grpc.resolver, pkg_id.google_golang_org.grpc.internal.resolver.passthrough, pkg_id.google_golang_org.grpc.internal.resolver.unix, pkg_id.google_golang_org.grpc.resolver.dns, pkg_id.google_golang_org.grpc.encoding, pkg_id.google_golang_org.grpc.encoding.proto, pkg_id.google_golang_org.grpc.mem, pkg_id.net, pkg_id.google_golang_org.grpc.channelz, pkg_id.google_golang_org.grpc.credentials, pkg_id.google_golang_org.grpc.credentials.insecure, pkg_id.google_golang_org.grpc.internal.backoff, pkg_id.google_golang_org.grpc.internal.binarylog, pkg_id.google_golang_org.grpc.stats, pkg_id.os, pkg_id.google_golang_org.grpc.internal.transport.networktype, pkg_id.google_golang_org.grpc.serviceconfig, pkg_id.encoding.base64, pkg_id.strconv, pkg_id.unicode.utf8, pkg_id.google_golang_org.grpc.metadata, pkg_id.encoding.binary, pkg_id.google_golang_org.grpc.internal.grpcutil, pkg_id.google_golang_org.grpc.internal.metadata, pkg_id.google_golang_org.grpc.internal.status, pkg_id.google_golang_org.grpc.peer, pkg_id.google_golang_org.protobuf.proto, pkg_id.compress.gzip, pkg_id.net.http, pkg_id.google_golang_org.grpc.grpclog, pkg_id.google_golang_org.grpc.internal.grpcsync, pkg_id.google_golang_org.grpc.internal.stats, pkg_id.google_golang_org.grpc.tap, pkg_id.google_golang_org.grpc.internal.serviceconfig, pkg_id.sync.atomic, pkg_id.bytes]
+  pkgImportedPkgs := [pkg_id.time, pkg_id.google_golang_org.grpc.backoff, pkg_id.context, pkg_id.io, pkg_id.google_golang_org.grpc.codes, pkg_id.google_golang_org.grpc.status, pkg_id.errors, pkg_id.fmt, pkg_id.math, pkg_id.net.url, pkg_id.strings, pkg_id.sync, pkg_id.google_golang_org.grpc.connectivity, pkg_id.google_golang_org.grpc.internal, pkg_id.google_golang_org.grpc.keepalive, pkg_id.google_golang_org.grpc.resolver, pkg_id.google_golang_org.grpc.internal.resolver.passthrough, pkg_id.google_golang_org.grpc.internal.resolver.unix, pkg_id.google_golang_org.grpc.resolver.dns, pkg_id.google_golang_org.grpc.encoding, pkg_id.google_golang_org.grpc.encoding.proto, pkg_id.google_golang_org.grpc.mem, pkg_id.net, pkg_id.google_golang_org.grpc.channelz, pkg_id.google_golang_org.grpc.credentials, pkg_id.google_golang_org.grpc.credentials.insecure, pkg_id.google_golang_org.grpc.internal.backoff, pkg_id.google_golang_org.grpc.internal.binarylog, pkg_id.google_golang_org.grpc.stats, pkg_id.os, pkg_id.google_golang_org.grpc.internal.transport.networktype, pkg_id.google_golang_org.grpc.serviceconfig, pkg_id.encoding.base64, pkg_id.strconv, pkg_id.unicode.utf8, pkg_id.google_golang_org.grpc.metadata, pkg_id.encoding.binary, pkg_id.google_golang_org.grpc.internal.grpcutil, pkg_id.google_golang_org.grpc.internal.metadata, pkg_id.google_golang_org.grpc.internal.status, pkg_id.google_golang_org.grpc.peer, pkg_id.google_golang_org.protobuf.proto, pkg_id.compress.gzip, pkg_id.google_golang_org.grpc.grpclog, pkg_id.google_golang_org.grpc.internal.grpcsync, pkg_id.google_golang_org.grpc.internal.stats, pkg_id.google_golang_org.grpc.tap, pkg_id.google_golang_org.grpc.internal.serviceconfig, pkg_id.sync.atomic, pkg_id.bytes]
 
 noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (App (Val (package.init pkg_id.google_golang_org.grpc)) (Lam BAnon
   (App (Val exceptionDo)
-  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -24546,12 +24520,9 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (Let "$r0" (Let "$a0" (Val #(go!"grpc: the credentials require transport level security (use grpc.WithTransportCredentials() to set)"))
   (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.errors.New []))) (Val #())) (Var "$a0")))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.PointerType ClientConn.ty) ClientConnInterface.ty))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType ClientConn.ty)))) (Val UntypedNil)))
   (Let "$r0" (Let "$a0" (Val #(go!"grpc: timed out when dialing"))
   (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.errors.New []))) (Val #())) (Var "$a0")))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (Convert codecV0Bridge.ty baseCodec.ty))) (App (Val (GoInstruction (CompositeLiteral codecV0Bridge.ty))) (LiteralValue [])))
-  (Let "$r0" (App (Val (GoInstruction (Convert codecV1Bridge.ty _root_.Perennial.google_golang_org.grpc.encoding.CodecV2.ty))) (App (Val (GoInstruction (CompositeLiteral codecV1Bridge.ty))) (LiteralValue [])))
   (Let "$r0" (Val #(go!"grpc-status-details-bin"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (Val #(go!"the stream is done"))
@@ -24647,17 +24618,10 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (Let "$r0" (Let "$a0" (Val #(go!"grpc: the server has been stopped"))
   (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.errors.New []))) (Val #())) (Var "$a0")))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.PointerType Server.ty) _root_.Perennial.net.http.Handler.ty))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType Server.ty)))) (Val UntypedNil)))
   (Let "$r0" (App (Val (GoInstruction (TypeAssert (go.GoType.FunctionType (go.signature.Signature [_root_.Perennial.context.Context.ty] false [_root_.Perennial.google_golang_org.grpc.metadata.MD.ty, (go.GoType.SliceType (go.GoType.SliceType go.string)), go.bool]))))) (App (Val (GoInstruction (GoLoad go.any))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.google_golang_org.grpc.internal.FromOutgoingContextRaw))) (Val #()))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (CompositeLiteral _root_.Perennial.google_golang_org.grpc.internal.serviceconfig.MethodConfig.ty))) (LiteralValue []))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.PointerType (GenericClientStream.ty go.int go.string)) (ServerStreamingClient.ty go.string)))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType (GenericClientStream.ty go.int go.string))))) (Val UntypedNil)))
-  (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.PointerType (GenericClientStream.ty go.int go.string)) (ClientStreamingClient.ty go.int go.string)))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType (GenericClientStream.ty go.int go.string))))) (Val UntypedNil)))
-  (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.PointerType (GenericClientStream.ty go.int go.string)) (BidiStreamingClient.ty go.int go.string)))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType (GenericClientStream.ty go.int go.string))))) (Val UntypedNil)))
-  (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.PointerType (GenericServerStream.ty go.int go.string)) (ServerStreamingServer.ty go.string)))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType (GenericServerStream.ty go.int go.string))))) (Val UntypedNil)))
-  (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.PointerType (GenericServerStream.ty go.int go.string)) (ClientStreamingServer.ty go.int go.string)))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType (GenericServerStream.ty go.int go.string))))) (Val UntypedNil)))
-  (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.PointerType (GenericServerStream.ty go.int go.string)) (BidiStreamingServer.ty go.int go.string)))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType (GenericServerStream.ty go.int go.string))))) (Val UntypedNil)))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
@@ -24665,11 +24629,11 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (App (Val (GoInstruction (FuncResolve init.«1» []))) (Val #())) (Val #()))))))
   (App (Val doExecute)
-  (App (App (Val (GoInstruction (FuncResolve init.«0» []))) (Val #())) (Val #()))))))))))))
+  (App (App (Val (GoInstruction (FuncResolve init.«0» []))) (Val #())) (Val #()))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore _root_.Perennial.google_golang_org.grpc.internal.serviceconfig.MethodConfig.ty))) (Pair (App (Val (GoInstruction (GlobalVarAddr emptyMethodConfig))) (Val #())) (Var "$r0"))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.FunctionType (go.signature.Signature [_root_.Perennial.context.Context.ty] false [_root_.Perennial.google_golang_org.grpc.metadata.MD.ty, (go.GoType.SliceType (go.GoType.SliceType go.string)), go.bool]))))) (Pair (App (Val (GoInstruction (GlobalVarAddr metadataFromOutgoingContextRaw))) (Val #())) (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoStore (go.GoType.FunctionType (go.signature.Signature [_root_.Perennial.context.Context.ty] false [_root_.Perennial.google_golang_org.grpc.metadata.MD.ty, (go.GoType.SliceType (go.GoType.SliceType go.string)), go.bool]))))) (Pair (App (Val (GoInstruction (GlobalVarAddr metadataFromOutgoingContextRaw))) (Val #())) (Var "$r0"))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (App (Val (GoInstruction (GlobalVarAddr ErrServerStopped))) (Val #())) (Var "$r0"))))))))
   (App (Val doExecute)
@@ -24699,9 +24663,9 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (App (Val (GoInstruction (GlobalVarAddr errStreamDone))) (Val #())) (Var "$r0"))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.string))) (Pair (App (Val (GoInstruction (GlobalVarAddr grpcStatusDetailsBinHeader))) (Val #())) (Var "$r0"))))))))))
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (App (Val (GoInstruction (GlobalVarAddr grpcStatusDetailsBinHeader))) (Val #())) (Var "$r0"))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.error))) (Pair (App (Val (GoInstruction (GlobalVarAddr ErrClientConnTimeout))) (Val #())) (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (App (Val (GoInstruction (GlobalVarAddr ErrClientConnTimeout))) (Val #())) (Var "$r0"))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (App (Val (GoInstruction (GlobalVarAddr errTransportCredentialsMissing))) (Val #())) (Var "$r0"))))))))
   (App (Val doExecute)
@@ -24812,8 +24776,6 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val _root_.Perennial.google_golang_org.protobuf.proto.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.compress.gzip.initialize') (Val #()))))))
-  (App (Val doExecute)
-  (App (Val _root_.Perennial.net.http.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.google_golang_org.grpc.grpclog.initialize') (Val #()))))))
   (App (Val doExecute)

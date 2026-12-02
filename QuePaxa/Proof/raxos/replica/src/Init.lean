@@ -29,7 +29,7 @@ public import Perennial.Proof.sync.Link
 public import Perennial.Proof.sync.atomic.Link
 public import Perennial.Proof.time.Link
 public import Proof.bufio.Init
-public import QuePaxa.Proof.google_golang_org.grpc.Init
+public import Proof.google_golang_org.grpc.Init
 public import Proof.google_golang_org.grpc.codes.Init
 public import Proof.google_golang_org.grpc.status.Init
 public import Proof.google_golang_org.protobuf.reflect.protoreflect.Init

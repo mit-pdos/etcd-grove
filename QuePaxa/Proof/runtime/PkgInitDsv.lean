@@ -13,7 +13,6 @@ public import Proof.runtime.PkgInitExt
 public import Code.encoding.gob
 public import Code.github_com.go_redis.redis.v8.chunk0
 public import Code.google_golang_org.protobuf.proto
-public import Net.Code.net.http.chunk0
 public import QuePaxa.Code.gopkg_in.yaml_v2
 
 @[expose] public section
@@ -35,8 +34,6 @@ theorem ExternalInit.google_golang_org_protobuf_proto [GooseExts] [GoGlobalConte
     ExternalInit pkg_id.google_golang_org.protobuf.proto _root_.Perennial.google_golang_org.protobuf.proto.initialize' := ⟨⟩
 theorem ExternalInit.gopkg_in_yaml_v2 [GooseExts] [GoGlobalContext] :
     ExternalInit pkg_id.gopkg_in.yaml_v2 _root_.Perennial.gopkg_in.yaml_v2.initialize' := ⟨⟩
-theorem ExternalInit.net_http [GooseExts] [GoGlobalContext] :
-    ExternalInit pkg_id.net.http _root_.Perennial.net.http.initialize' := ⟨⟩
 
 end EtcdGrove
 end Perennial

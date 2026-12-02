@@ -167,16 +167,6 @@ structure BootG (G : GoString → IProp GF) : Prop where
   e_google_golang_org_grpc_internal_metadata : G pkg_id.google_golang_org.grpc.internal.metadata = isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.internal.metadata
   e_google_golang_org_grpc_peer : G pkg_id.google_golang_org.grpc.peer = isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.peer
   e_compress_gzip : G pkg_id.compress.gzip = isPkgInit (PROP := IProp GF) pkg_id.compress.gzip
-  e_crypto_tls : G pkg_id.crypto.tls = isPkgInit (PROP := IProp GF) pkg_id.crypto.tls
-  e_net_http_internal_ascii : G pkg_id.net.http.internal.ascii = isPkgInit (PROP := IProp GF) pkg_id.net.http.internal.ascii
-  e_vendor_golang_org_x_net_http_httpguts : G pkg_id.vendor.golang_org.x.net.http.httpguts = isPkgInit (PROP := IProp GF) pkg_id.vendor.golang_org.x.net.http.httpguts
-  e_net_textproto : G pkg_id.net.textproto = isPkgInit (PROP := IProp GF) pkg_id.net.textproto
-  e_mime_multipart : G pkg_id.mime.multipart = isPkgInit (PROP := IProp GF) pkg_id.mime.multipart
-  e_path : G pkg_id.path = isPkgInit (PROP := IProp GF) pkg_id.path
-  e_internal_runtime_sys : G pkg_id.internal.runtime.sys = isPkgInit (PROP := IProp GF) pkg_id.internal.runtime.sys
-  e_internal_runtime_atomic : G pkg_id.internal.runtime.atomic = isPkgInit (PROP := IProp GF) pkg_id.internal.runtime.atomic
-  e_runtime : G pkg_id.runtime = isPkgInit (PROP := IProp GF) pkg_id.runtime
-  e_net_http : G pkg_id.net.http = isPkgInit (PROP := IProp GF) pkg_id.net.http
   e_google_golang_org_grpc_internal_grpcsync : G pkg_id.google_golang_org.grpc.internal.grpcsync = isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.internal.grpcsync
   e_google_golang_org_grpc_internal_stats : G pkg_id.google_golang_org.grpc.internal.stats = isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.internal.stats
   e_google_golang_org_grpc_tap : G pkg_id.google_golang_org.grpc.tap = isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.tap
@@ -572,46 +562,6 @@ theorem wf_compress_gzip {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.compress.gzip G :=
   And.intro h.e_compress_gzip ⟨wf_encoding_binary h, wf_errors h, True.intro⟩
 
-theorem wf_crypto_tls {G : GoString → IProp GF} (h : BootG G) :
-    GetIsPkgInitProp pkg_id.crypto.tls G :=
-  And.intro h.e_crypto_tls True.intro
-
-theorem wf_net_http_internal_ascii {G : GoString → IProp GF} (h : BootG G) :
-    GetIsPkgInitProp pkg_id.net.http.internal.ascii G :=
-  And.intro h.e_net_http_internal_ascii True.intro
-
-theorem wf_vendor_golang_org_x_net_http_httpguts {G : GoString → IProp GF} (h : BootG G) :
-    GetIsPkgInitProp pkg_id.vendor.golang_org.x.net.http.httpguts G :=
-  And.intro h.e_vendor_golang_org_x_net_http_httpguts True.intro
-
-theorem wf_net_textproto {G : GoString → IProp GF} (h : BootG G) :
-    GetIsPkgInitProp pkg_id.net.textproto G :=
-  And.intro h.e_net_textproto True.intro
-
-theorem wf_mime_multipart {G : GoString → IProp GF} (h : BootG G) :
-    GetIsPkgInitProp pkg_id.mime.multipart G :=
-  And.intro h.e_mime_multipart ⟨wf_net_textproto h, True.intro⟩
-
-theorem wf_path {G : GoString → IProp GF} (h : BootG G) :
-    GetIsPkgInitProp pkg_id.path G :=
-  And.intro h.e_path ⟨wf_errors h, wf_internal_bytealg h, True.intro⟩
-
-theorem wf_internal_runtime_sys {G : GoString → IProp GF} (h : BootG G) :
-    GetIsPkgInitProp pkg_id.internal.runtime.sys G :=
-  And.intro h.e_internal_runtime_sys True.intro
-
-theorem wf_internal_runtime_atomic {G : GoString → IProp GF} (h : BootG G) :
-    GetIsPkgInitProp pkg_id.internal.runtime.atomic G :=
-  And.intro h.e_internal_runtime_atomic True.intro
-
-theorem wf_runtime {G : GoString → IProp GF} (h : BootG G) :
-    GetIsPkgInitProp pkg_id.runtime G :=
-  And.intro h.e_runtime ⟨wf_internal_runtime_sys h, wf_internal_runtime_atomic h, wf_internal_gomodel h, True.intro⟩
-
-theorem wf_net_http {G : GoString → IProp GF} (h : BootG G) :
-    GetIsPkgInitProp pkg_id.net.http G :=
-  And.intro h.e_net_http ⟨wf_context h, wf_crypto_tls h, wf_errors h, wf_fmt h, wf_io h, wf_log h, wf_net_http_internal_ascii h, wf_net_url h, wf_slices h, wf_strings h, wf_sync h, wf_sync_atomic h, wf_time h, wf_vendor_golang_org_x_net_http_httpguts h, wf_net h, wf_mime_multipart h, wf_net_textproto h, wf_strconv h, wf_math h, wf_path h, wf_sort h, wf_bufio h, wf_runtime h, True.intro⟩
-
 theorem wf_google_golang_org_grpc_internal_grpcsync {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.google_golang_org.grpc.internal.grpcsync G :=
   And.intro h.e_google_golang_org_grpc_internal_grpcsync ⟨wf_sync_atomic h, True.intro⟩
@@ -630,7 +580,7 @@ theorem wf_google_golang_org_grpc_internal_serviceconfig {G : GoString → IProp
 
 theorem wf_google_golang_org_grpc {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.google_golang_org.grpc G :=
-  And.intro h.e_google_golang_org_grpc ⟨wf_time h, wf_google_golang_org_grpc_backoff h, wf_context h, wf_io h, wf_google_golang_org_grpc_codes h, wf_google_golang_org_grpc_status h, wf_errors h, wf_fmt h, wf_math h, wf_net_url h, wf_strings h, wf_sync h, wf_google_golang_org_grpc_connectivity h, wf_google_golang_org_grpc_internal h, wf_google_golang_org_grpc_keepalive h, wf_google_golang_org_grpc_resolver h, wf_google_golang_org_grpc_internal_resolver_passthrough h, wf_google_golang_org_grpc_internal_resolver_unix h, wf_google_golang_org_grpc_resolver_dns h, wf_google_golang_org_grpc_encoding h, wf_google_golang_org_grpc_encoding_proto h, wf_google_golang_org_grpc_mem h, wf_net h, wf_google_golang_org_grpc_channelz h, wf_google_golang_org_grpc_credentials h, wf_google_golang_org_grpc_credentials_insecure h, wf_google_golang_org_grpc_internal_backoff h, wf_google_golang_org_grpc_internal_binarylog h, wf_google_golang_org_grpc_stats h, wf_os h, wf_google_golang_org_grpc_internal_transport_networktype h, wf_google_golang_org_grpc_serviceconfig h, wf_encoding_base64 h, wf_strconv h, wf_unicode_utf8 h, wf_google_golang_org_grpc_metadata h, wf_encoding_binary h, wf_google_golang_org_grpc_internal_grpcutil h, wf_google_golang_org_grpc_internal_metadata h, wf_google_golang_org_grpc_internal_status h, wf_google_golang_org_grpc_peer h, wf_google_golang_org_protobuf_proto h, wf_compress_gzip h, wf_net_http h, wf_google_golang_org_grpc_grpclog h, wf_google_golang_org_grpc_internal_grpcsync h, wf_google_golang_org_grpc_internal_stats h, wf_google_golang_org_grpc_tap h, wf_google_golang_org_grpc_internal_serviceconfig h, wf_sync_atomic h, wf_bytes h, True.intro⟩
+  And.intro h.e_google_golang_org_grpc ⟨wf_time h, wf_google_golang_org_grpc_backoff h, wf_context h, wf_io h, wf_google_golang_org_grpc_codes h, wf_google_golang_org_grpc_status h, wf_errors h, wf_fmt h, wf_math h, wf_net_url h, wf_strings h, wf_sync h, wf_google_golang_org_grpc_connectivity h, wf_google_golang_org_grpc_internal h, wf_google_golang_org_grpc_keepalive h, wf_google_golang_org_grpc_resolver h, wf_google_golang_org_grpc_internal_resolver_passthrough h, wf_google_golang_org_grpc_internal_resolver_unix h, wf_google_golang_org_grpc_resolver_dns h, wf_google_golang_org_grpc_encoding h, wf_google_golang_org_grpc_encoding_proto h, wf_google_golang_org_grpc_mem h, wf_net h, wf_google_golang_org_grpc_channelz h, wf_google_golang_org_grpc_credentials h, wf_google_golang_org_grpc_credentials_insecure h, wf_google_golang_org_grpc_internal_backoff h, wf_google_golang_org_grpc_internal_binarylog h, wf_google_golang_org_grpc_stats h, wf_os h, wf_google_golang_org_grpc_internal_transport_networktype h, wf_google_golang_org_grpc_serviceconfig h, wf_encoding_base64 h, wf_strconv h, wf_unicode_utf8 h, wf_google_golang_org_grpc_metadata h, wf_encoding_binary h, wf_google_golang_org_grpc_internal_grpcutil h, wf_google_golang_org_grpc_internal_metadata h, wf_google_golang_org_grpc_internal_status h, wf_google_golang_org_grpc_peer h, wf_google_golang_org_protobuf_proto h, wf_compress_gzip h, wf_google_golang_org_grpc_grpclog h, wf_google_golang_org_grpc_internal_grpcsync h, wf_google_golang_org_grpc_internal_stats h, wf_google_golang_org_grpc_tap h, wf_google_golang_org_grpc_internal_serviceconfig h, wf_sync_atomic h, wf_bytes h, True.intro⟩
 
 theorem wf_github_com_go_redis_redis_v8 {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.github_com.go_redis.redis.v8 G :=
@@ -1132,56 +1082,6 @@ theorem wfO_compress_gzip {G : GoString → IProp GF} (h : BootG G) (S : List Go
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.compress.gzip ∉ ownedPkgs) (hS _ hm))).trans
     h.e_compress_gzip) ⟨wfO_encoding_binary h S hS, wfO_errors h S hS, True.intro⟩
 
-theorem wfO_crypto_tls {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
-    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.crypto.tls (gOff S G) :=
-  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.crypto.tls ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_crypto_tls) True.intro
-
-theorem wfO_net_http_internal_ascii {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
-    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.net.http.internal.ascii (gOff S G) :=
-  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.net.http.internal.ascii ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_net_http_internal_ascii) True.intro
-
-theorem wfO_vendor_golang_org_x_net_http_httpguts {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
-    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.vendor.golang_org.x.net.http.httpguts (gOff S G) :=
-  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.vendor.golang_org.x.net.http.httpguts ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_vendor_golang_org_x_net_http_httpguts) True.intro
-
-theorem wfO_net_textproto {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
-    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.net.textproto (gOff S G) :=
-  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.net.textproto ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_net_textproto) True.intro
-
-theorem wfO_mime_multipart {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
-    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.mime.multipart (gOff S G) :=
-  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.mime.multipart ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_mime_multipart) ⟨wfO_net_textproto h S hS, True.intro⟩
-
-theorem wfO_path {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
-    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.path (gOff S G) :=
-  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.path ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_path) ⟨wfO_errors h S hS, wfO_internal_bytealg h S hS, True.intro⟩
-
-theorem wfO_internal_runtime_sys {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
-    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.internal.runtime.sys (gOff S G) :=
-  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.internal.runtime.sys ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_internal_runtime_sys) True.intro
-
-theorem wfO_internal_runtime_atomic {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
-    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.internal.runtime.atomic (gOff S G) :=
-  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.internal.runtime.atomic ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_internal_runtime_atomic) True.intro
-
-theorem wfO_runtime {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
-    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.runtime (gOff S G) :=
-  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.runtime ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_runtime) ⟨wfO_internal_runtime_sys h S hS, wfO_internal_runtime_atomic h S hS, wfO_internal_gomodel h S hS, True.intro⟩
-
-theorem wfO_net_http {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
-    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.net.http (gOff S G) :=
-  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.net.http ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_net_http) ⟨wfO_context h S hS, wfO_crypto_tls h S hS, wfO_errors h S hS, wfO_fmt h S hS, wfO_io h S hS, wfO_log h S hS, wfO_net_http_internal_ascii h S hS, wfO_net_url h S hS, wfO_slices h S hS, wfO_strings h S hS, wfO_sync h S hS, wfO_sync_atomic h S hS, wfO_time h S hS, wfO_vendor_golang_org_x_net_http_httpguts h S hS, wfO_net h S hS, wfO_mime_multipart h S hS, wfO_net_textproto h S hS, wfO_strconv h S hS, wfO_math h S hS, wfO_path h S hS, wfO_sort h S hS, wfO_bufio h S hS, wfO_runtime h S hS, True.intro⟩
-
 theorem wfO_google_golang_org_grpc_internal_grpcsync {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.google_golang_org.grpc.internal.grpcsync (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.google_golang_org.grpc.internal.grpcsync ∉ ownedPkgs) (hS _ hm))).trans
@@ -1205,7 +1105,7 @@ theorem wfO_google_golang_org_grpc_internal_serviceconfig {G : GoString → IPro
 theorem wfO_google_golang_org_grpc {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.google_golang_org.grpc (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.google_golang_org.grpc ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_google_golang_org_grpc) ⟨wfO_time h S hS, wfO_google_golang_org_grpc_backoff h S hS, wfO_context h S hS, wfO_io h S hS, wfO_google_golang_org_grpc_codes h S hS, wfO_google_golang_org_grpc_status h S hS, wfO_errors h S hS, wfO_fmt h S hS, wfO_math h S hS, wfO_net_url h S hS, wfO_strings h S hS, wfO_sync h S hS, wfO_google_golang_org_grpc_connectivity h S hS, wfO_google_golang_org_grpc_internal h S hS, wfO_google_golang_org_grpc_keepalive h S hS, wfO_google_golang_org_grpc_resolver h S hS, wfO_google_golang_org_grpc_internal_resolver_passthrough h S hS, wfO_google_golang_org_grpc_internal_resolver_unix h S hS, wfO_google_golang_org_grpc_resolver_dns h S hS, wfO_google_golang_org_grpc_encoding h S hS, wfO_google_golang_org_grpc_encoding_proto h S hS, wfO_google_golang_org_grpc_mem h S hS, wfO_net h S hS, wfO_google_golang_org_grpc_channelz h S hS, wfO_google_golang_org_grpc_credentials h S hS, wfO_google_golang_org_grpc_credentials_insecure h S hS, wfO_google_golang_org_grpc_internal_backoff h S hS, wfO_google_golang_org_grpc_internal_binarylog h S hS, wfO_google_golang_org_grpc_stats h S hS, wfO_os h S hS, wfO_google_golang_org_grpc_internal_transport_networktype h S hS, wfO_google_golang_org_grpc_serviceconfig h S hS, wfO_encoding_base64 h S hS, wfO_strconv h S hS, wfO_unicode_utf8 h S hS, wfO_google_golang_org_grpc_metadata h S hS, wfO_encoding_binary h S hS, wfO_google_golang_org_grpc_internal_grpcutil h S hS, wfO_google_golang_org_grpc_internal_metadata h S hS, wfO_google_golang_org_grpc_internal_status h S hS, wfO_google_golang_org_grpc_peer h S hS, wfO_google_golang_org_protobuf_proto h S hS, wfO_compress_gzip h S hS, wfO_net_http h S hS, wfO_google_golang_org_grpc_grpclog h S hS, wfO_google_golang_org_grpc_internal_grpcsync h S hS, wfO_google_golang_org_grpc_internal_stats h S hS, wfO_google_golang_org_grpc_tap h S hS, wfO_google_golang_org_grpc_internal_serviceconfig h S hS, wfO_sync_atomic h S hS, wfO_bytes h S hS, True.intro⟩
+    h.e_google_golang_org_grpc) ⟨wfO_time h S hS, wfO_google_golang_org_grpc_backoff h S hS, wfO_context h S hS, wfO_io h S hS, wfO_google_golang_org_grpc_codes h S hS, wfO_google_golang_org_grpc_status h S hS, wfO_errors h S hS, wfO_fmt h S hS, wfO_math h S hS, wfO_net_url h S hS, wfO_strings h S hS, wfO_sync h S hS, wfO_google_golang_org_grpc_connectivity h S hS, wfO_google_golang_org_grpc_internal h S hS, wfO_google_golang_org_grpc_keepalive h S hS, wfO_google_golang_org_grpc_resolver h S hS, wfO_google_golang_org_grpc_internal_resolver_passthrough h S hS, wfO_google_golang_org_grpc_internal_resolver_unix h S hS, wfO_google_golang_org_grpc_resolver_dns h S hS, wfO_google_golang_org_grpc_encoding h S hS, wfO_google_golang_org_grpc_encoding_proto h S hS, wfO_google_golang_org_grpc_mem h S hS, wfO_net h S hS, wfO_google_golang_org_grpc_channelz h S hS, wfO_google_golang_org_grpc_credentials h S hS, wfO_google_golang_org_grpc_credentials_insecure h S hS, wfO_google_golang_org_grpc_internal_backoff h S hS, wfO_google_golang_org_grpc_internal_binarylog h S hS, wfO_google_golang_org_grpc_stats h S hS, wfO_os h S hS, wfO_google_golang_org_grpc_internal_transport_networktype h S hS, wfO_google_golang_org_grpc_serviceconfig h S hS, wfO_encoding_base64 h S hS, wfO_strconv h S hS, wfO_unicode_utf8 h S hS, wfO_google_golang_org_grpc_metadata h S hS, wfO_encoding_binary h S hS, wfO_google_golang_org_grpc_internal_grpcutil h S hS, wfO_google_golang_org_grpc_internal_metadata h S hS, wfO_google_golang_org_grpc_internal_status h S hS, wfO_google_golang_org_grpc_peer h S hS, wfO_google_golang_org_protobuf_proto h S hS, wfO_compress_gzip h S hS, wfO_google_golang_org_grpc_grpclog h S hS, wfO_google_golang_org_grpc_internal_grpcsync h S hS, wfO_google_golang_org_grpc_internal_stats h S hS, wfO_google_golang_org_grpc_tap h S hS, wfO_google_golang_org_grpc_internal_serviceconfig h S hS, wfO_sync_atomic h S hS, wfO_bytes h S hS, True.intro⟩
 
 theorem wfO_github_com_go_redis_redis_v8 {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.github_com.go_redis.redis.v8 (gOff S G) :=
