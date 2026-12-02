@@ -19,10 +19,11 @@ same commands in the same order: EPaxos's consistency guarantee (the protocol th
 says `epaxos` implements, a corrected EPaxos).
 
 **Impact:** any `-protocol epaxos` deployment (thrifty, which `epaxos.New` always sets, and execution
-on, the default), with any number of replicas: the schedule below needs only one replica whose
-PreAccept reply comes back more than two commit grace periods (2 × 10 s) after the proposal. The
-executor then recovers the replica's own instance itself. A random explorer finds the same outcome, and
-others like it, for 3, 5 and 7 replicas (Notes). Present at `master`.
+on, the default), at any replica count we tried: the same schedule shape breaks 3, 5, 7 and 9
+replicas. It needs only one replica whose PreAccept reply comes back more than about two commit grace
+periods (2 × 10 s) after the proposal; the executor then recovers the replica's own instance itself. A
+random explorer finds the same outcome, and others like it, for 3, 5 and 7 replicas (Notes). Present
+at `master`.
 
 **Reproduction:** `TestThreeReplicasOwnRecoveryLosesPut` and `TestFiveReplicasOwnRecoveryLosesPut` in
 [`issues/epaxos-own-instance-recovery-loses-put/ownrecovery_test.go`](epaxos-own-instance-recovery-loses-put/ownrecovery_test.go),
