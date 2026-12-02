@@ -23,7 +23,7 @@ func TestThreeReplicasStaleAcceptAfterLoweredPromise(t *testing.T) {
 	c := newCluster(t, 3)
 	c.propose(1, put(1, "d")) // 1.0: PreAccept 1->2 waits on its link
 	c.propose(2, put(1, "c")) // 2.0 at ballot 2: PreAccept 2->0
-	c.head(2, 0) // 0 pre-accepts 2.0 at 2; its reply waits (replica 2 stalls)
+	c.head(2, 0)              // 0 pre-accepts 2.0 at 2; its reply waits (replica 2 stalls)
 
 	// replica 2 recovers its own 2.0 at ballot 5: replica 0 reports its pre-accept at 2 (the
 	// leader responded: sub-case 5), Phase 1 at 5, replica 0 pre-accepts, slow path: replica 2
@@ -55,8 +55,8 @@ func TestThreeReplicasStaleAcceptAfterLoweredPromise(t *testing.T) {
 	c.head(0, 1) // replica 1 pre-accepts c at 6 with deps on 1.0, seq above d's
 	c.head(1, 0)
 	c.head(1, 0)
-	c.head(0, 2)      // replica 2 promises 6 (its reply is ignored)
-	c.head(2, 0)       // X at 5: replica 0 refuses it (promised 6)
+	c.head(0, 2) // replica 2 promises 6 (its reply is ignored)
+	c.head(2, 0) // X at 5: replica 0 refuses it (promised 6)
 	c.head(2, 0) // ignored
 
 	// replica 1 recovers 2.0 at 10 with replica 2 (ACCEPTED X at 5) and its own pre-accept at 6
@@ -74,7 +74,7 @@ func TestThreeReplicasStaleAcceptAfterLoweredPromise(t *testing.T) {
 	c.head(0, 1)
 	t.Logf("r1 after the Accept at 6: %s", instString(z))
 	c.head(1, 0) // replica 0 promises 10
-	c.head(1, 0)            // replica 1's AcceptReply at 6, if any: ignored, replica 0 promised 10
+	c.head(1, 0) // replica 1's AcceptReply at 6, if any: ignored, replica 0 promised 10
 	// replica 1's Accept at 10 (X's attributes) reaches replica 2, whose reply makes replica 1
 	// commit: its instance holds W
 	c.head(1, 2)

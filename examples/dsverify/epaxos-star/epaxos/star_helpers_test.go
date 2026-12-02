@@ -45,7 +45,6 @@ func (c *tcluster) remove(m *tmsg) {
 	}
 }
 
-
 // heal ends a schedule's faults among the replicas live: they all see each other alive, every
 // message among them is delivered, and each recovers, one at a time, every instance it has not
 // committed (up to the highest any of them knows), until all of them have committed every such

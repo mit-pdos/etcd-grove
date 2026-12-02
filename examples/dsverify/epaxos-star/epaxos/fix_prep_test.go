@@ -41,7 +41,7 @@ func TestRecoveryCommittedReplyWins(t *testing.T) {
 // pre-accepts. Replica 3 recovers 0.0 with {3, 4, 0}: the leader replied, so Phase 1 again at
 // 3's ballot b, reaching only 4, which pre-accepts deps[1] = -1 (it does not know 1.0). (EPaxos*:
 // the initial coordinator 0 is in the recovery quorum, so 3 accepts a no-op at b instead, Fig. 5
-// line 14, reaching only 4; the end checks are the same.) Replica
+// l. 56, reaching only 4; the end checks are the same.) Replica
 // 2 recovers 0.0 (its second try, ballot 12) with {2, 4, 1}: the highest vbal is b, not the default ballot, with one
 // pre-accepted reply: sub-case 5 (Phase 1). The parent counts every pre-accepted reply (2's own
 // at vbal 0 too: 2 >= floor(N/2)), compares only those at b (one), takes sub-case 3, accepts 4's

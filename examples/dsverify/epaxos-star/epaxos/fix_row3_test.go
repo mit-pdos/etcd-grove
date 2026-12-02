@@ -33,7 +33,7 @@ func TestLeaderMergesItsOwnRow(t *testing.T) {
 	c.run(kind("PrepareReply"), to(1))
 	c.run(kind("PreAccept"), from(1), toAny(3, 4))
 	c.drop(kind("PreAccept"))
-	// EPaxos*: 1's recovery of y validates with its whole quorum {1, 2, 3} (Fig. 5 line 19)
+	// EPaxos*: 1's recovery of y validates with its whole quorum {1, 2, 3} (Fig. 5 l. 61)
 	c.settle(instOf(0, 1), among(1, 2, 3), kind("Validate"))
 	c.settle(instOf(0, 1), among(1, 2, 3), kind("ValidateOK"))
 	c.settle(instOf(0, 1), among(1, 3, 4))

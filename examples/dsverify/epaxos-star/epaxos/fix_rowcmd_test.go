@@ -13,7 +13,7 @@ import (
 // handler of this code reaches it (every path that sets a status >= ACCEPTED also sets non-nil
 // commands), so this test documents the verification workaround, not a reachable failure.
 // EPaxos*: only the initial ballot sends PreAccepts, and a PreAccept needs bal[id] = 0 and phase
-// initial (Fig. 3 line 5): this one is ignored, with no panic and no write elsewhere.
+// initial (Fig. 3 l. 12): this one is ignored, with no panic and no write elsewhere.
 func TestPreAcceptStoresCommandsInItsInstance(t *testing.T) {
 	c := newCluster(t, 5)
 	r := c.r[2]

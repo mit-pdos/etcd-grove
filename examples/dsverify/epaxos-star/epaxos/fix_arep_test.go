@@ -3,7 +3,7 @@ package epaxos
 import "testing"
 
 // TestAcceptRejectionIsNotAVote: replica 3 recovers 0.0 (whose PreAccepts were lost) at ballot
-// b1: (EPaxos*: RecoverOKs of 3, 4, 1 all initial, Fig. 5 line 38) Accept(b1) of a no-op to 4
+// b1: (EPaxos*: RecoverOKs of 3, 4, 1 all initial, Fig. 5 l. 80) Accept(b1) of a no-op to 4
 // and 1; 4 accepts (its reply is lost), the Accept to 1 is delayed. 3 recovers again at b2 with {3, 4, 1}: accepted at b1,
 // sub-case 2, Accept(b2). The delayed Accept(b1) then reaches 1, which has promised b2 and
 // rejects it, answering with its ballot b2. A proposer counts only acceptances of its own Accept:

@@ -10,7 +10,7 @@ import "testing"
 // quorum without the leader intersects in floor(N/2) replicas; the parent fast-commits on
 // F + floor((F+1)/2) = 3 (two identical replies) and commits deps[3] = -1 at 0.
 // EPaxos*: this is the 2F configuration (fast quorum 4, e = 1): 4's recovery quorum has one
-// pre-accepted reply < |Q| - e = 2, so it accepts a Nop (Fig. 5 line 38).
+// pre-accepted reply < |Q| - e = 2, so it accepts a Nop (Fig. 5 l. 80).
 func TestFastPathNeedsRecoverableQuorum(t *testing.T) {
 	c := newCluster(t, 5)
 	for _, r := range c.r {
@@ -76,8 +76,8 @@ func TestSlowPathOnDisagreement(t *testing.T) {
 // quorum (3 of 5, e = 2): 0 fast-commits 0.0 (deps[3] = -1) with 1 and 2. 4 recovers 0.0 with
 // {4, 3, 2}: |R| = 1 = |Q| - e, Validate; 3 and 4 report 3.0 (PUT k1, not committed, initial
 // deps without 0.0) as potentially invalidating, its coordinator 3 is in Q: Waiting (Fig. 5
-// lines 23-26). 4 then recovers 3.0 (its initial coordinator 3 in Q: a Nop, line 14); once 3.0 is
-// committed as a Nop, 0.0's recovery accepts the fast path's value (line 30): the same as 0's.
+// l. 65-68). 4 then recovers 3.0 (its initial coordinator 3 in Q: a Nop, l. 56); once 3.0 is
+// committed as a Nop, 0.0's recovery accepts the fast path's value (l. 72): the same as 0's.
 func TestStarFastPathRecoverableWithOptimizedQuorum(t *testing.T) {
 	c := newCluster(t, 5)
 	c.propose(3, put(1, "z"))

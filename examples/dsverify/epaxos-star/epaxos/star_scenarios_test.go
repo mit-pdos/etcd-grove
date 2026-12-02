@@ -3,7 +3,8 @@ package epaxos
 // EPaxos*'s recovery on the schedules the paper uses (Ryabinin, Gotsman, Sutra, "Making Democracy
 // Work: Fixing and Simplifying Egalitarian Paxos", OPODIS'25, arXiv 2511.02743v3), each scheduled
 // message by message on the in-memory cluster (cluster_test.go). Replica pK is the paper's
-// p(K+1) where the paper numbers processes from 1. "Line N" is a line of the paper's Fig. 5.
+// p(K+1) where the paper numbers processes from 1. "l. N" is line N of the paper's Fig. 5
+// (numbered 43-87, after Fig. 3's 8-42).
 
 import (
 	"testing"
@@ -115,12 +116,12 @@ func figure4(t *testing.T, fastQuorum int) *tcluster {
 // recovers id” with Q = {p2, p1, p3}. The naive Fast-Paxos-like recovery would see p1 and p2
 // pre-accepting id” with its initial deps {id} (|R| = 2 >= |Q| - e) and recover id” without
 // id', breaking Invariant 2 (Visibility) with id'. EPaxos*: the initial coordinator p1 is in Q, so
-// id” did not take the fast path: Accept(Nop) (line 14).
+// id” did not take the fast path: Accept(Nop) (l. 56).
 func TestStarFigure4(t *testing.T) {
 	c := figure4(t, 4)
 	c.recoverWith(1, 0, 1, 0, 2)
 	if c.count(kind("Validate")) != 0 {
-		t.Fatalf("p2 validated instead of line 14")
+		t.Fatalf("p2 validated instead of l. 56")
 	}
 	c.settle(instOf(0, 1), among(0, 1, 2))
 	c.mustCommit(1, 0, 1, true)
@@ -130,8 +131,8 @@ func TestStarFigure4(t *testing.T) {
 // TestStarExample6Validation: Example 6 with the optimized fast quorum (e = 2, fast quorum 3)
 // and the initial coordinator outside the recovery quorum: p1 has crashed, p2 recovers id” with
 // Q = {p2, p3, p5}. |R| = 1 = |Q| - e: the naive recovery would recover id” with {id}. Validate
-// (line 18): p3 and p5 committed id' (PUT k1, conflicting) with deps {id}, without id”: id'
-// invalidates id” (Definition 7), so the recovery aborts with a Nop (line 24). id” could not
+// (l. 60): p3 and p5 committed id' (PUT k1, conflicting) with deps {id}, without id”: id'
+// invalidates id” (Definition 7), so the recovery aborts with a Nop (l. 66). id” could not
 // take the fast path: every fast quorum holds p3, p4 or p5, which knew id' first.
 func TestStarExample6Validation(t *testing.T) {
 	c := figure4(t, 3)
@@ -152,7 +153,7 @@ func TestStarExample6Validation(t *testing.T) {
 
 // TestStarValidationRecoversFastPath: c = 0.0 (PUT k1) takes the fast path with p2 and p3 (3 of
 // 5); only p1 learns it is committed, then p1 crashes. p4 recovers 0.0 with Q = {p4, p2, p5}:
-// |R| = 1 = |Q| - e, Validate, nothing invalidates it (I = {}, line 22): 0.0 is recovered with its
+// |R| = 1 = |Q| - e, Validate, nothing invalidates it (I = {}, l. 64): 0.0 is recovered with its
 // fast-path value. p1's commit and the recovered one agree (Invariant 1).
 func TestStarValidationRecoversFastPath(t *testing.T) {
 	c := newClusterQ(t, 5, 2, 0)
@@ -176,9 +177,9 @@ func TestStarValidationRecoversFastPath(t *testing.T) {
 // TestStarLemma11: c = 0.0 (PUT k1) by p1, pre-accepted by p2 only; c' = 4.0 (PUT k1) by p5,
 // pre-accepted by p3 and p4 only; p1 and p5 crash. p2 recovers 0.0 with Q = {p2, p3, p4}:
 // |R_max| = 1 = |Q| - e, and p3, p4 report 4.0 (not committed, initial deps without 0.0) whose
-// initial coordinator p5 is not in Q: Nop (line 23's second disjunct, Lemma 11). Then p3 recovers
+// initial coordinator p5 is not in Q: Nop (l. 65's second disjunct, Lemma 11). Then p3 recovers
 // 4.0 with {p3, p4, p2}: |R| = 2 > |Q| - e, I = {0.0} (committed as a Nop: not invalidating,
-// line 44), so it is accepted with its value.
+// l. 86), so it is accepted with its value.
 func TestStarLemma11(t *testing.T) {
 	c := newClusterQ(t, 5, 2, 0)
 	c.propose(0, put(1, "c"))
@@ -206,7 +207,7 @@ func TestStarLemma11(t *testing.T) {
 // waitSetup: c = 0.0 (PUT k1) by p1 pre-accepted by p3 (and p1); c' = 3.0 (PUT k1) by p4,
 // pre-accepted by p5. p5 recovers 0.0 with Q = {p5, p4, p3}: |R| = 1 = |Q| - e, Validate; p4 and
 // p5 report 3.0 (not committed, initial deps without 0.0), p4 (its coordinator) is in Q: Waiting
-// (line 26).
+// (l. 68).
 func waitSetup(t *testing.T) *tcluster {
 	c := newClusterQ(t, 5, 2, 0)
 	c.propose(3, put(1, "c'"))
@@ -230,7 +231,7 @@ func waitSetup(t *testing.T) *tcluster {
 
 // TestStarWaitInvalidatingCommit: from waitSetup, p4's 3.0 then takes the fast path with p5 and
 // p2 (neither knows 0.0) and its Commit reaches p5: 3.0 is committed, not a Nop, without 0.0 in
-// its deps: it invalidates 0.0, whose recovery accepts a Nop (line 28).
+// its deps: it invalidates 0.0, whose recovery accepts a Nop (l. 70).
 func TestStarWaitInvalidatingCommit(t *testing.T) {
 	c := waitSetup(t)
 	in := c.inst(3, 3, 0)
@@ -241,7 +242,7 @@ func TestStarWaitInvalidatingCommit(t *testing.T) {
 	c.mustCommit(3, 3, 0, false)
 	c.run(kind("Commit"), from(3), to(4))
 	if lb := c.inst(4, 0, 0).lb; lb.waiting || c.inst(4, 0, 0).Status != ACCEPTED || !isNop(c.inst(4, 0, 0).Cmds) {
-		t.Fatalf("p5 did not accept a Nop at line 28: %s", in2s(c.inst(4, 0, 0)))
+		t.Fatalf("p5 did not accept a Nop at l. 70: %s", in2s(c.inst(4, 0, 0)))
 	}
 	c.settle()
 	c.mustCommit(4, 0, 0, true)
@@ -249,14 +250,14 @@ func TestStarWaitInvalidatingCommit(t *testing.T) {
 }
 
 // TestStarWaitLateRecoverOKFromInitialCoordinator: from waitSetup, the RecoverOK of 0.0's initial
-// coordinator p1 (outside Q, never committed 0.0) reaches p5 late: line 34, Accept(Nop) (line 37).
+// coordinator p1 (outside Q, never committed 0.0) reaches p5 late: l. 76, Accept(Nop) (l. 79).
 func TestStarWaitLateRecoverOKFromInitialCoordinator(t *testing.T) {
 	c := waitSetup(t)
 	b := c.inst(4, 0, 0).lb.lastTriedBallot
 	c.r[0].handlePrepare(&Prepare{4, 0, 0, b})
 	c.run(kind("PrepareReply"), from(0), to(4))
 	if c.inst(4, 0, 0).lb.waiting || !isNop(c.inst(4, 0, 0).Cmds) {
-		t.Fatalf("p5 did not accept a Nop at line 37: %s", in2s(c.inst(4, 0, 0)))
+		t.Fatalf("p5 did not accept a Nop at l. 79: %s", in2s(c.inst(4, 0, 0)))
 	}
 	c.settle()
 	c.mustCommit(4, 0, 0, true)
@@ -265,7 +266,7 @@ func TestStarWaitLateRecoverOKFromInitialCoordinator(t *testing.T) {
 
 // TestStarWaitLateRecoverOKCommitted: as waitSetup, but 0.0 did take the fast path (p1 with p3
 // and p2; only p1 learns it). p5's recovery with {p5, p4, p3} waits on 3.0; p1's RecoverOK (outside
-// Q, committed) arrives late: line 35, Commit with p1's value.
+// Q, committed) arrives late: l. 77, Commit with p1's value.
 func TestStarWaitLateRecoverOKCommitted(t *testing.T) {
 	c := newClusterQ(t, 5, 2, 0)
 	c.propose(3, put(1, "c'"))
@@ -294,11 +295,11 @@ func TestStarWaitLateRecoverOKCommitted(t *testing.T) {
 
 // TestStarWaitingAbort (n = 7, f = 3, e = 2, |Q| = 4, n - f - e = 2): c = 0.0 (PUT k1) by p1
 // pre-accepted by p2, p3; c' = 6.0 (PUT k1) by p7 pre-accepted by p4, p5, p6; p1 crashes. p4
-// recovers 6.0 with {p4, p5, p6, p2}: |R'| = 3 > |Q| - e, I' = {0.0}: Waiting(6.0, 3) (line 26),
+// recovers 6.0 with {p4, p5, p6, p2}: |R'| = 3 > |Q| - e, I' = {0.0}: Waiting(6.0, 3) (l. 68),
 // and waits on 0.0. p2 recovers 0.0 with {p2, p3, p7, p4}: |R| = 2, I = {6.0} whose coordinator
 // p7 is in Q: Waiting(0.0, 2); 0.0 and 6.0 wait on each other. p2 has received Waiting(6.0, 3)
-// with 3 > n - f - e: 0.0 did not take the fast path (Lemma 12), Nop (line 32). Once 0.0 is
-// committed as a Nop, p4's wait ends at line 30: 6.0 is accepted with its value. Without line 32
+// with 3 > n - f - e: 0.0 did not take the fast path (Lemma 12), Nop (l. 74). Once 0.0 is
+// committed as a Nop, p4's wait ends at l. 72: 6.0 is accepted with its value. Without l. 74
 // both recoveries would wait forever (the paper's Sec. 3.3, item 4; Lemma 13).
 func TestStarWaitingAbort(t *testing.T) {
 	c := newClusterQ(t, 7, 3, 0)
@@ -323,13 +324,13 @@ func TestStarWaitingAbort(t *testing.T) {
 	c.recoverWith(1, 0, 0, 2, 6, 3)
 	c.validate(0, 0, 1, 2, 6, 3)
 	if c.inst(1, 0, 0).lb.waiting || !isNop(c.inst(1, 0, 0).Cmds) {
-		t.Fatalf("p2 did not accept a Nop at line 32: %s", in2s(c.inst(1, 0, 0)))
+		t.Fatalf("p2 did not accept a Nop at l. 74: %s", in2s(c.inst(1, 0, 0)))
 	}
 	c.drop(kind("Waiting"))
 	c.settle(not(toAny(0)), not(fromAny(0)))
 	c.mustCommit(1, 0, 0, true)
 	c.mustCommit(3, 0, 0, true)
-	c.mustCommit(3, 6, 0, false) // line 30, then the slow path at p4's ballot
+	c.mustCommit(3, 6, 0, false) // l. 72, then the slow path at p4's ballot
 	c.checkInvariants()
 }
 
@@ -340,7 +341,7 @@ func TestStarWaitingAbort(t *testing.T) {
 // pre-accept). p2 sends PreAccept(id', {}) to p5..p9; p5, p6, p7 pre-accept id' with {}, then
 // id with {id'}; p2 commits id' with {id} on the slow path with p3, p4, p8, p9. p1, p2, p3, p9
 // fail; p4 recovers id with {p4, p5, p6, p7, p8}. In EPaxos it never makes progress; in EPaxos*
-// only p8 pre-accepted id with its initial deps (|R| = 1 < |Q| - e = 2): Nop (line 38), id
+// only p8 pre-accepted id with its initial deps (|R| = 1 < |Q| - e = 2): Nop (l. 80), id
 // committed, consistent with id' (which depends on it).
 func TestStarAppendixE(t *testing.T) {
 	c := newClusterQ(t, 9, 4, 6)
@@ -395,7 +396,7 @@ func TestStarAppendixE(t *testing.T) {
 // by p5 and p1: committed at p4 (Commits lost). Recovery C: p3 at b3 with {p3, p2, p5}: p3 and p2
 // voted c at abal b1, p5 voted Nop at abal b2; all three joined b3, so with one ballot variable
 // all three votes would show b3 and c could be picked against the committed Nop. EPaxos* takes U
-// = {p5} (the highest abal, line 11): Nop.
+// = {p5} (the highest abal, l. 53): Nop.
 func TestStarTwoBallotVariables(t *testing.T) {
 	c := newClusterQ(t, 5, 2, 0)
 	c.propose(0, put(1, "c"))
@@ -436,7 +437,7 @@ func TestStarTwoBallotVariables(t *testing.T) {
 }
 
 // TestStarValidateStoresPayload: Validate stores the payload at the recovery quorum (Fig. 5
-// lines 41-43), so that "no invalidating command will appear in the future" once I = {} (line
+// l. 83-85), so that "no invalidating command will appear in the future" once I = {} (line
 // 22). 0.0 (PUT k1) by p1 reaches p2 only; p1 crashes. p2 recovers 0.0 with Q = {p2, p4, p5}: |R|
 // = 1 = |Q| - e, Validate, I = {}, Accept(c, {}) at b, delayed. p4 then proposes 3.0 (PUT k1),
 // fast-committed with p5 and p3: p4 and p5 stored c at Validate, so 3.0 depends on 0.0 (else 0.0,

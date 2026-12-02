@@ -81,7 +81,7 @@ type Commit struct {
 	Deps     []int32
 }
 
-// Validate is EPaxos*'s Validate(b, id, c, D) (OPODIS'25, arXiv 2511.02743, Fig. 5 line 18;
+// Validate is EPaxos*'s Validate(b, id, c, D) (OPODIS'25, arXiv 2511.02743, Fig. 5 l. 60;
 // TLA+ ValidateMsg): the recovering coordinator's proposal (Command, Seq, Deps) for an instance.
 type Validate struct {
 	LeaderId int32
@@ -93,7 +93,7 @@ type Validate struct {
 	Deps     []int32
 }
 
-// ValidateOK is ValidateOK(b, id, I) (Fig. 5 line 45; TLA+ ValidateOKMsg): I is the set of
+// ValidateOK is ValidateOK(b, id, I) (Fig. 5 l. 87; TLA+ ValidateOKMsg): I is the set of
 // (potentially) invalidating instances, entry k being instance IReplica[k].IInstance[k] with its
 // status IStatus[k] at the acceptor.
 type ValidateOK struct {
@@ -106,7 +106,7 @@ type ValidateOK struct {
 	IStatus    []int32
 }
 
-// Waiting is Waiting(id, k) (Fig. 5 line 26; TLA+ WaitingMsg): the recovery of an instance waits
+// Waiting is Waiting(id, k) (Fig. 5 l. 68; TLA+ WaitingMsg): the recovery of an instance waits
 // for its potentially invalidating instances, K being |R_max|.
 type Waiting struct {
 	Replica  int32
