@@ -1121,3 +1121,31 @@ the three open items (WAL area tie, the image's split, the stop token in the slo
     open). Close at the booted arm with `£ 1 ∗ token γb`; `Rg` then carries the rows instead of the slot.
 - P4's one `sorry` unchanged (`HNS : nsStepC true γl … c.γ d (memberIdD d i) .none (c.view false)`); sorries 3;
   no axiom/opaque. Full build 20261202-224710-1365271 (exit 0), TCB `--check` unchanged (370/0/89). No WIP beyond the commits (`/shared/tmp/p4/p420-wip.patch` empty).
+
+## P4-21 (2026-12-02, agent P4-21 of etcd-grove-03): the slot opened and `hboot` run; the per-arm allocation not started
+
+**START HERE.**
+- **Survey (the restart key):** derivable, no new ghost choice. The booted arm's `kr` is existential
+  (`memberGenSlot`), so the restart arm picks `kr := srvKeyR ρo γm D` (ρo from `hboot`'s restart arm, `γm` from
+  `srvCrashImage_splitK`, `D` the image's backend data of `srvCrashImageAt`), and `hkr := srvKeyR_at ρo γm D _`.
+  `memberGen_boot.law` unchanged.
+- **Done, commit `d2d738beb7`:** `wp_deploymentLit_lc` (`DeploymentLit.lean`: `∀ v, deploymentRepr v d -∗ £ 4 -∗ Φ #v`;
+  one credit at the step after `Workloads`, three before the struct's build), `wp_deploymentLit` its corollary.
+  P4 (`MemberCrashBoot.lean`): the credits ride in `Rg` (`… ∗ token γb ∗ £ 4`). **Form decided (reordering inside
+  the stage):** the slot is opened at `NewServer`'s step inside `HNS` (not in the literal's continuation):
+  `wp_notCrashed_acc`, `iinv`, booted arm by `token_exclusive γb`, crashed arm by `notCrashed_crashed`, the
+  unbooted arm's later by `lc_fupd_elim_later` (£ 1), then `hboot` at `⊤ \ ↑memberGenN`. So `Rg` needs no per-arm
+  rows: everything stays inside one update before `NewServer`. `bootMarshal` from proto's `isPkgInit` via
+  `bootMarshal_of_spec`: **`member_crash_boot` takes a new hypothesis `wp_MarshalBoot : ∀ L,
+  proto.MarshalBootConfChange.spec`** (no caller yet; the linking module passes the existing axiom
+  `proto.MarshalBootConfChange.wp_proof`).
+- **P4's one `sorry`** (`MemberCrashBoot.lean`, `-- P4's remaining goal (P4-21)`): context `Hb` (hboot's disjunction:
+  first start `∃ ρ E₀ Φs r, ⌜kvCongr⌝ ∗ memberBoot {C.γ with reg := r} … ∗ wal.bootRes cfg`, or restart `∃ ρo ρ E₀ Φs γ',
+  ⌜…⌝ ∗ memberRestartBoot γ' ρ E₀ Φs id ∗ srvCrashImage γ' ρo id dd`), `Hlc3 : £ 3`, `Hclose` (the slot's closing),
+  `Hnc`, `Htkb`, `Hlh Hls` (lessor), `Hpre` (nsStepC's pre), `HΦ'`; goal `|={⊤ \ ↑memberGenN, ⊤}=> notCrashed ∗
+  WP (NewServer #cfg) {{ Φ' }}`. Next: per arm, alloc the keep slot (£ 2: `srvKeepFirst_alloc` after destructuring
+  `memberBoot` as `MainLogger.lean`'s K=false step does; restart: unfold `srvCrashImage` → `srvCrashImage_splitK` →
+  `srvKeepRestart_alloc` with the key above), `Hclose` with `£ 1 ∗ token γb ∗ ∃ γd Sr kr γph γt, srvKeepInv … ∗ token γt`,
+  `imodintro`, `iframe Hnc`, then `hNS` (`NewServer.crashAware_dist.law`) at the arm, post via `isServerBuiltC_of_gapK`.
+  To keep ONE sorry while doing the arms, end each arm in the same `iassert`ed disjunction or prove both arms.
+- Goal dump: `/shared/tmp/p4/p421-goal.txt`. Sorries 3 (unchanged count); no axiom/opaque. Full build 20261202-230628-1628263 (exit 0), TCB `--check` unchanged (370/0/89). No WIP beyond the commits.
