@@ -814,7 +814,7 @@ theorem wInv_step {S S' : Sys C} (hR : Reachable S) (hI : WInv S) (hs : Step S S
       | validateOK vm => exact (hValidateOK_wb _ alive vm).toS
       | waiting w =>
         have hsent : (fr, to, Msg.waiting w) ∈ S.sent :=
-          (ballotInv_reachable S hR).net fr to _ (by rw [hnet]; exact List.mem_cons_self ..)
+          (ballotInv_reachable S hR).net fr to _ hnet.mem
         have hev := hI.msg fr to w hsent
         intro W _ hSW h
         exact h.hWaiting alive w (hSW _ _ ⟨fr, hev⟩)

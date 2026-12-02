@@ -3,11 +3,13 @@ The EPaxos* system (`Sys`) and its steps (`Step`): the replicas' `RState`s, the 
 the ghost history (every message sent, every event). M1 of notes/epaxos-optimized-quorum-plan.md
 (§10).
 
-**The network is the stream model** (§8.5 watch item 1): one FIFO stream per ordered pair of
-replicas (`net fr to`), as the driver's TCP connections; a delivery takes the head, a loss drops
-the head (a broken connection loses what it held; dropping heads one by one covers it, and more).
-There is no duplication and no resend: each message sent is delivered at most once, which is what
-the code's per-message reply counting (PreAcceptOKs, AcceptOKs) relies on.
+**The network is a bag per ordered pair of replicas** (`net fr to`, oldest first): a delivery or a
+loss takes any message of it (`Picked`). The driver's TCP connections are FIFO, but the replica hands
+each decoded message to its run loop from a goroutine of its own, through one channel per message
+type (`replica/replica.go`, `replicaListener`), so a peer's messages are handled in any order (helper
+h148's reorder scenarios, `epaxos/star_reorder_test.go`). There is no duplication and no resend: each
+message sent is delivered at most once, which is what the code's per-message reply counting
+(PreAcceptOKs, AcceptOKs) relies on.
 
 **Crashes** are crash-stop: a replica that stops takes no more steps, which the step relation
 allows (nothing forces a step). Its streams' contents may still be delivered or lost.
@@ -26,11 +28,15 @@ namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos.model
 
 variable {C : Type} [DecidableEq C] [EpCmd C] [EpN]
 
+/-- `rest` is the stream `l` with one occurrence of `m` taken out, anywhere in it. -/
+def Picked {α : Type} (l : List α) (m : α) (rest : List α) : Prop :=
+  ∃ l1 l2, l = l1 ++ m :: l2 ∧ rest = l1 ++ l2
+
 /-- The system: the replicas `0 .. n-1`, the streams, the ghost history. -/
 structure Sys (C : Type) where
   /-- replica `i`'s protocol state -/
   rs : Nat → RState C
-  /-- the stream from `fr` to `to`: messages sent, not yet delivered or lost, oldest first -/
+  /-- the messages from `fr` to `to` sent, not yet delivered or lost, oldest first -/
   net : Nat → Nat → List (Msg C)
   /-- ghost: every message ever sent, `(fr, to, m)` -/
   sent : List (Nat × Nat × Msg C)
@@ -70,14 +76,14 @@ inductive Step : Sys C → Sys C → Prop where
   | propose (S : Sys C) (i : Nat) (alive : Nat → Bool) (props : List (Proposal C)) :
       i < nR → props ≠ [] → (∀ p ∈ props, EpCmd.isNone p.cmd = false) →
       Step S (let r := hPropose (S.rs i) alive props; S.apply i r.1 r.2)
-  /-- replica `to` handles the head of the stream from `fr` -/
+  /-- replica `to` handles a message from `fr`, any of those in flight -/
   | deliver (S : Sys C) (fr to : Nat) (alive : Nat → Bool) (m : Msg C) (rest : List (Msg C)) :
-      to < nR → S.net fr to = m :: rest →
+      to < nR → Picked (S.net fr to) m rest →
       Step S (let S' := { S with net := upd S.net fr (upd (S.net fr) to rest) }
               let r := hMsg (S'.rs to) alive m; S'.apply to r.1 r.2)
-  /-- the head of the stream from `fr` to `to` is lost -/
+  /-- a message from `fr` to `to`, any of those in flight, is lost -/
   | lose (S : Sys C) (fr to : Nat) (m : Msg C) (rest : List (Msg C)) :
-      S.net fr to = m :: rest →
+      Picked (S.net fr to) m rest →
       Step S { S with net := upd S.net fr (upd (S.net fr) to rest) }
   /-- replica `i`'s executor asks for the recovery of `x` (`startRecoveryForInstance`), at any
   time, for any instance up to `crtInstance[x.q]` (`executeCommands` recovers only those: a

@@ -221,7 +221,7 @@ theorem fxi_step {S S' : Sys C} (hR : Reachable S) (hI : FXI S) (hs : Step S S')
       (hPropose_nf (S.rs i) alive props)
   | deliver fr to alive m rest hto hnet =>
     have hsent : (fr, to, m) ∈ S.sent :=
-      hBl.net fr to m (by rw [hnet]; exact List.mem_cons_self ..)
+      hBl.net fr to m hnet.mem
     have okb : ∀ {p : RState C × List (Out C)}, OKB (S.rs to) p → NF p.2 →
         FXI (({ S with net := upd S.net fr (upd (S.net fr) to rest) } : Sys C).apply to p.1 p.2) :=
       fun hk hnf => hI.apply_okb (T := { S with net := upd S.net fr (upd (S.net fr) to rest) })
