@@ -44,6 +44,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvImage
 public import Spec.go_etcd_io.raft.v3.Api
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BaseRestartStor
 public import Proof.go_etcd_io.etcd.server.v3.storage.WalRecsCrash
+public import Proof.go_etcd_io.etcd.server.v3.storage.SnapHeld
 
 @[expose] public section
 
@@ -927,9 +928,12 @@ def bootstrapRestartContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
     {{ (b : Loc) (err : GoInterface), RET (PairV #b #err);
         ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs i L D M b }}) ∗
   -- (R3-34, 2026-11-29, approved by coordinator-E on #50 7258317491) the `.snap.db` recovery, `bootstrapCrashContract`'s
-  -- second case verbatim: the WAL's snapshot (a revived dangling record) above the backend's index `i`
+  -- second case verbatim: the WAL's snapshot (a revived dangling record) above the backend's index `i`.
+  -- (AR-7, 2026-12-02, approved by coordinator-E on #50 7353993444) The snapshot's file is given sealed,
+  -- `storage.snapHeld` with the taker's `R'` (returned on success), so that only `OpenSnapshotBackend`'s
+  -- proof opens the token: a public opener with `ReleaseSnapDBs.wp_proof` refuted the seal
   (□ ∀ (σ : StorContents) (Hs : WalHist) (i : w64) (D : backend.Data) (j : w64) (Ls : List EntryModel)
-      (Ds : backend.Data) (M : GMap Loc MemStorNamesRec),
+      (Ds : backend.Data) (M : GMap Loc MemStorNamesRec) (R' : IProp GF),
     ⌜uint.nat i < σ.b ∧ uint.nat j = σ.b ∧
       backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName go_etcd_io.etcd.server.v3.storage.schema.ciKeyBytes = encMeta i ∧
       walReadFacts σ ∧ γ.cl.bootLen ≤ σ.commit ∧
@@ -952,10 +956,10 @@ def bootstrapRestartContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
         ⌜EtcdVerifyOff⌝ ∗
         bootCfgRO cfg U ∗ memStorRegAuth M ∗
         srvFilesCH cfg.DataDir' id σ Hs D ∗
-        backend.fileAt (snap.snapDBPath (config.snapDirOf cfg.DataDir') j) Ds }}
+        storage.snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') j) Ds R' }}
       (App (Val (@! bootstrap)) (Val #cfg))
     {{ (b : Loc) (err : GoInterface), RET (PairV #b #err);
-        ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs j Ls Ds M b }}))
+        ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs j Ls Ds M b ∗ R' }}))
 
 end boot
 

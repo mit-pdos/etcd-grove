@@ -1338,7 +1338,7 @@ theorem vInv_step {S S' : Sys C} (hN : NamesInv S) (hB : BallotInv S) (hSf : Sel
     (hN' : NamesInv S') (hO' : OwnInv S') (hSt' : StatusInv S') (hBl' : BalInv S')
     (hI : VInv S) (hs : Step S S') : VInv S' := by
   cases hs with
-  | propose i alive props hi _ =>
+  | propose i alive props hi _ _ =>
     exact hI.apply0 i _ _ (hPropose_dk (S.rs i) alive props)
       (fun o ho => ((hPropose_pk (S.rs i) alive props).2 o ho).2) (post_own hN' hO')
       (fun l a h => self_of hB hSf hO h) (post_abal hSt')

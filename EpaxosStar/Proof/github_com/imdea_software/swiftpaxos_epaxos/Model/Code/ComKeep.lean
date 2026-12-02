@@ -548,7 +548,7 @@ theorem step_ck {S S' : Sys C} (hR : Reachable S) (hs : Step S S') (p : Nat) :
     CK (S.rs p) (S'.rs p) := by
   have hN := namesInv_reachable S hR
   cases hs with
-  | propose i alive props hi _ =>
+  | propose i alive props hi _ _ =>
     simp only [Sys.apply_rs, upd_apply]
     split
     · rename_i he; subst he
