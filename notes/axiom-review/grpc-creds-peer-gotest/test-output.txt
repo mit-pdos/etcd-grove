@@ -1,0 +1,7 @@
+$ GOTOOLCHAIN=go1.27.3 go test -v .     (grpc-go v1.84.0; review r3, 2026-12-02)
+=== RUN   TestA
+    peercx_test.go:8: recovered: grpcWrotePeer: AuthInfo is myInfo
+=== RUN   TestB
+    peercx_test.go:8: recovered: AuthType
+ok  	peercx	0.012s
+(same output with `replace google.golang.org/grpc => .../models/grpc`, the model)

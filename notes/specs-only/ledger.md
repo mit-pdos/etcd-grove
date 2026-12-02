@@ -8,6 +8,33 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-02: `grpc.NewClient` covered a dial with any transport credentials (#81 review r3, helper cr)
+
+- **Spec.** `Spec/google_golang_org/grpc/NewClient.lean` (the axiom `grpc.NewClient.wp_proof`),
+  `Spec/google_golang_org/grpc/WithTransportCredentials.lean` (a theorem), the descriptor `GrpcDialOpt`
+  (`Proof/google_golang_org/grpc/InvDial.lean`: `.transportCreds`, `dialOptSets`, `credsSetOf`,
+  `dialInsecure`, new `dialCredsInsecure`), and the etcd client's `Client.dialSetupOpts.spec`,
+  `Client.dial.spec`, `Client.dialWithBalancer.spec`. (SpecPlan's `grpc/NewClient.lean` and
+  `WithTransportCredentials.lean` are the plan's own, over opaque predicates with no peer claim; unchanged.)
+- **Defect.** `WithTransportCredentials(c)`'s descriptor `.transportCreds` named no credentials and
+  `NewClient` accepted it with no premise, while `ClientConn.Invoke`'s axiom claims the peer grpc writes
+  is insecure credentials' (`grpcInvokerOk` → `grpcPeerBuf` → `grpcWrotePeer`): false for a dial with
+  other credentials, whose handshake chooses the `AuthInfo` (and may wrap the conn).
+- **Evidence.** Review r3 (`/shared/tmp/zeldovich-proving-3/grpc/r3/review.md`), recorded in
+  `notes/axiom-review/grpc-creds-peer.md`; its counterexample `peercx` (Go, panics with custom
+  credentials at grpc-go v1.84.0 and against the model), kept in
+  `notes/axiom-review/grpc-creds-peer-gotest/`.
+- **Change.** `.transportCreds (c : GoInterface)`, whose closure sets `copts.TransportCredentials` to `c`
+  (`dialOptSets`); `WithTransportCredentials(creds)`'s post `.transportCreds creds`; `credsSetOf :
+  GrpcDialOpt → Option (Option GoInterface)` (`dialInsecure`: last is `some none`); `NewClient.spec`'s
+  premise `⌜dialCredsInsecure ds⌝` (the last credentials option is `WithInsecure()`, or
+  `WithTransportCredentials(c)` with `insecureCredsIs c`). etcd's client: `dialSetupOpts`'s post names
+  the credentials (`creds`, or insecure if nil); `dial` and `dialWithBalancer` take `creds` nil or
+  insecure (`newClient` passes nil). No top-level statement changed; the closed results re-prove.
+- **Decision.** #81 7355829404 (coordinator-E on Upamanyu's behalf): the preferred form, with the premise on
+  the last credentials option (grpc's semantics) rather than every one, so that `grpc.Dial`/`DialContext`'s
+  premise `dialInsecure` gives it unchanged. Fresh independent review of the new text pending (the lead's).
+
 ## 2026-12-01: `grpc.Dial`'s credentials premise admitted nil credentials; `NewClient` widened for `DialContext` (quepaxa-dial, helper h61)
 
 - **Spec.** `Spec/google_golang_org/grpc/Dial.lean` (`grpc.Dial.spec`, until now the axiom of

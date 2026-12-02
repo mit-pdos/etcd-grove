@@ -43,12 +43,16 @@ the dial is `dialNoErr` (insecure credentials, no per-RPC credentials, a passthr
 non-empty endpoint); the connection's `dopts.block` field, read-only, `false` (no descriptor sets it,
 and only `NewClient` writes `dopts`); and the connection's facts are released by giving up the token
 `grpcConnFresh conn (dialNoErr ds target)`, which `ClientConn.exitIdleMode` takes before (so that it
-runs on a connection nothing else holds, which cannot have been closed). -/
+runs on a connection nothing else holds, which cannot have been closed). (2026-12-02,
+`notes/axiom-review/grpc-creds-peer.md`) Only with grpc's insecure transport credentials (`dialCredsInsecure`: the
+last option setting them is `WithInsecure()` or `WithTransportCredentials(c)` of
+`insecure.NewCredentials()`'s `c`): the peer `ClientConn.Invoke` writes (`grpcWrotePeer`) is theirs;
+until then a dial with any credentials was covered. -/
 abbrev grpc.NewClient.spec : Prop :=
   ∀ (target : GoString) (sl : GoSlice) (ds : List GrpcDialOpt) (rb : GoInterface)
     (scheme : GoString) (addrs : List GoString) (Ok : IProp GF → Prop) (Q : GrpcMd → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc ∗ dialOptsAt sl ds ∗
-      dialTargetOk ds target rb scheme addrs ∗
+      ⌜dialCredsInsecure ds⌝ ∗ dialTargetOk ds target rb scheme addrs ∗
       [∗list] pc ∈ credsOfDial ds, perRPCCredsOk pc Ok Q }}
     (App (App (Val (@! google_golang_org.grpc.NewClient)) (Val #target)) (Val #sl))
   {{ (conn : Loc) (err : GoInterface), RET (PairV #conn #err);
