@@ -247,14 +247,17 @@ public import Proof.encoding.binary.WriteUint8
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapNewWAL
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapRaft
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapRaftFromCluster
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapRaftFromWAL
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapStorage
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrappedBackend__Close
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrappedCluster__Finalize
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrappedCluster__databaseFileMissing
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrappedRaft__newRaftNode
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrappedServer__Close
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrappedStorage__Close
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrappedWAL__MemoryStorage
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrappedWAL__MemoryStorageFresh
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.buildConfStateFromV3store
 public import Proof.github_com.jonboulle.clockwork.NewRealClock
 public import Proof.github_com.jonboulle.clockwork.realClock__After
 public import Proof.github_com.jonboulle.clockwork.realClock__Now
@@ -407,6 +410,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftClus
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__Member
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__MemberByName
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__MemberIDs
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__MembersOwned
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__Recover
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__SetBackend
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__SetID
@@ -431,6 +435,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.store__HashStorage
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.newCorruptionChecker
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.newRaftNode
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.newSnapshotReaderCloser
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.newestSnapshotEntry
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.numConnectedSince
 public import Proof.os.Exit
 public import Proof.os.Rename
@@ -788,6 +793,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RnNewStorageLinked
 public import Proof.encoding.json.Results
 public import Net.Proof.models_lab.jsoncodec.Linked
 public import Proof.bytes.BufferLinked
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot__GetIndex
 public import Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir
 public import Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.FsyncS
 public import Proof.os.File__SyncS
@@ -1962,6 +1968,10 @@ theorem membership.RaftCluster.wp_MemberByName :
 theorem zap.wp_Uint :
     zap.Uint.spec (GF := GF) (hG := hG) :=
   zap.Uint.wp_proof
+
+theorem membership.RaftCluster.wp_MembersOwned :
+    membership.RaftCluster.Members.specOwned (GF := GF) (hG := hG) :=
+  membership.RaftCluster.Members.wp_proofOwned membership.Member.wp_Clone sort.wp_Sort membership.MembersByID.wp_Len membership.MembersByID.wp_Less membership.MembersByID.wp_Swap
 
 theorem proto.wp_MarshalRole :
     proto.MarshalRole.spec (GF := GF) (hG := hG) :=
@@ -3518,6 +3528,10 @@ theorem bootstrappedWAL.wp_MemoryStorageFresh :
     bootstrappedWAL.MemoryStorage.specFresh (GF := GF) (hG := hG) :=
   bootstrappedWAL.MemoryStorage.wp_proofFresh srvApi_wp_NewMemoryStorage
 
+theorem bootstrappedWAL.wp_MemoryStorage :
+    bootstrappedWAL.MemoryStorage.spec (GF := GF) (hG := hG) :=
+  bootstrappedWAL.MemoryStorage.wp_proof srvApi_wp_NewMemoryStorage MemoryStorage.wp_ApplySnapshot srvApi_wp_MemSetHardState srvApi_wp_MemAppend
+
 theorem bootstrappedBackend.wp_Close :
     bootstrappedBackend.Close.spec (GF := GF) (hG := hG) :=
   bootstrappedBackend.Close.wp_proof backend.backend.wp_Close
@@ -3529,6 +3543,10 @@ theorem schema.membershipBackend.wp_MustCreateBackendBucketsFresh :
 theorem membership.RaftCluster.wp_SetBackendFresh :
     membership.RaftCluster.SetBackend.specFresh (GF := GF) (hG := hG) :=
   membership.RaftCluster.SetBackend.wp_proofFresh schema.membershipBackend.wp_MustCreateBackendBucketsFresh
+
+theorem bootstrappedCluster.wp_databaseFileMissing :
+    bootstrappedCluster.databaseFileMissing.spec (GF := GF) (hG := hG) :=
+  bootstrappedCluster.databaseFileMissing.wp_proof semver.wp_New semver.Version.wp_LessThan
 
 theorem contention.wp_NewTimeoutDetector :
     contention.NewTimeoutDetector.spec (GF := GF) (hG := hG) :=
@@ -3550,9 +3568,9 @@ theorem bootstrappedServer.wp_Close :
     bootstrappedServer.Close.spec (GF := GF) (hG := hG) :=
   bootstrappedServer.Close.wp_proof bootstrappedStorage.wp_Close
 
-theorem bootstrappedWAL.wp_MemoryStorage :
-    bootstrappedWAL.MemoryStorage.spec (GF := GF) (hG := hG) :=
-  bootstrappedWAL.MemoryStorage.wp_proof srvApi_wp_NewMemoryStorage MemoryStorage.wp_ApplySnapshot srvApi_wp_MemSetHardState srvApi_wp_MemAppend
+theorem wp_buildConfStateFromV3store :
+    buildConfStateFromV3store.spec (GF := GF) (hG := hG) :=
+  buildConfStateFromV3store.wp_proof schema.wp_NewMembershipBackend schema.membershipBackend.wp_MustReadMembersFromBackend
 
 theorem clockwork.realClock.wp_Now :
     clockwork.realClock.Now.spec (GF := GF) (hG := hG) :=
@@ -3854,6 +3872,10 @@ theorem mvcc.store.wp_HashStorage :
     mvcc.store.HashStorage.spec (GF := GF) (hG := hG) :=
   mvcc.store.HashStorage.wp_proof
 
+theorem wp_newestSnapshotEntry :
+    newestSnapshotEntry.spec (GF := GF) (hG := hG) :=
+  newestSnapshotEntry.wp_proof go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetIndex.wp_proof
+
 theorem rafthttp.wp_reportCriticalError :
     rafthttp.reportCriticalError.spec (GF := GF) (hG := hG) :=
   rafthttp.reportCriticalError.wp_proof
@@ -3923,6 +3945,10 @@ theorem wp_bootstrapRaftFromCluster [MemStorReg GF] :
 theorem wp_bootstrapRaft [MemStorReg GF] :
     bootstrapRaft.spec (GF := GF) (hG := hG) :=
   bootstrapRaft.wp_proof h_membership_RaftCluster__MemberIDs_Mem (wp_bootstrapRaftFromCluster h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterRows h_etcdserver_bootFsTouchData h_etcdserver_bootFsTouchMember h_etcdserver_bootFsWalExist h_etcdserver_bootstrapBackendExistFree h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Member_Mem h_membership_RaftCluster__MemberByName_Mem h_membership_RaftCluster__MemberIDs_Mem h_wal_Create_Srv h_zap_Logger__Named)
+
+theorem wp_bootstrapRaftFromWAL :
+    bootstrapRaftFromWAL.spec (GF := GF) (hG := hG) :=
+  bootstrapRaftFromWAL.wp_proof bootstrappedWAL.wp_MemoryStorage (wp_raftConfig h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterRows h_etcdserver_bootFsTouchData h_etcdserver_bootFsTouchMember h_etcdserver_bootFsWalExist h_etcdserver_bootstrapBackendExistFree h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Member_Mem h_membership_RaftCluster__MemberByName_Mem h_membership_RaftCluster__MemberIDs_Mem h_wal_Create_Srv h_zap_Logger__Named)
 
 theorem wp_bootstrapStorage :
     bootstrapStorage.spec (GF := GF) (hG := hG) :=
