@@ -1,6 +1,6 @@
 /- Lean-first (no Rocq counterpart).
 
-`scw.decimal`'s spec: `s` as a canonical decimal numeral at most `mx` (etcd/dist's `decimalM`).
+`scw.Decimal`'s spec: `s` as a canonical decimal numeral at most `mx` (etcd/dist's `decimalM`).
 -/
 module
 
@@ -25,10 +25,10 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.scw.Assumpti
 open github_com.mit_pdos.etcd_grove.examples.lib.scw
 
 /-- See the file header. -/
-abbrev github_com.mit_pdos.etcd_grove.examples.lib.scw.decimal.spec : Prop :=
+abbrev github_com.mit_pdos.etcd_grove.examples.lib.scw.Decimal.spec : Prop :=
   ∀ (s : GoString) (mx : w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.scw }}
-    (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.scw.decimal)) (Val #s)) (Val #mx))
+    (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.scw.Decimal)) (Val #s)) (Val #mx))
   {{ (n : w64) (ok : Bool), RET (PairV #n #ok);
       ⌜(if ok then some (uint.nat n) else none) = EtcdGrove.etcd_dist.decimalM s (uint.nat mx)⌝ }}
 
