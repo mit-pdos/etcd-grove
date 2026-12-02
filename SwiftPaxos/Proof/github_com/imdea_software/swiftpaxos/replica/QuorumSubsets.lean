@@ -59,7 +59,7 @@ theorem replica.subsets.wp_proof (wp_copy : replica.Quorum.copy.spec) :
       N - i = n →
       {{ ids ↦*□ idsList N ∗ qOwn q (DFrac.own 1) cur ∗ qsOwn qs N L (DFrac.own 1) ∗
           treatOk treat ∗
-          ⌜N ≤ 30 ∧ i ≤ N ∧ (∀ x ∈ cur, x < i) ∧ cur.Nodup ∧ -(i : Int) ≤ sint.Z k ∧
+          ⌜N ≤ 34 ∧ i ≤ N ∧ (∀ x ∈ cur, x < i) ∧ cur.Nodup ∧ -(i : Int) ≤ sint.Z k ∧
             sint.Z k ≤ N ∧ ∀ l, (L l).length +
               ((emitL N (sint.Z k) i cur).filter (fun s => decide (l ∈ s))).length < 2 ^ 31⌝ }}
         (App (App (App (App (App (App (App (Val (@! replica.subsets)) (Val #ids))

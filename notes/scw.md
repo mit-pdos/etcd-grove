@@ -47,10 +47,15 @@ takes `scw.AddrOk.spec` as a callee, which its `Link.lean` passes as `EtcdGrove.
   `BootLinked.lean`, runs scw's initializer last, after `bufio`'s). It keeps its own `decimal`
   (`epaxosnet.decimal`, with its proof): its `port(addr)` reads the port with it, and scw exports
   only `AddrOk`.
+- rabia: `examples/dsverify/rabia/examples/rabianet` (part `Rabia/`; its boot is `rabianet`'s
+  generated `wp_initialize'`, which runs scw's as one of the closure's packages).
+- gryff: `examples/dsverify/gryff/examples/gryffnet` (part `Gryff/`; its generated boot,
+  `etc/gen-gryff-boot.py`, runs scw's initializer last of `gryffnet`'s imports, after `bufio`'s). gryffnet keeps its
+  own `decimal`, which its `port` calls (scw exports only `AddrOk`).
 
 (vr's own hand-written boot, `vsrnet/BootLinked.lean`, runs it last, after `jsoncodec`'s.)
 
-Until 2026-12-01 each (craq's too) had a byte-identical copy of `AddrOk`/`decimal` with its own copy of the
+Until 2026-12-01 each (craq's and rabia's too) had a byte-identical copy of `AddrOk`/`decimal` with its own copy of the
 proof (moved here from vr's; the others deleted). hraft's `hraftnet` keeps its copy until its
-conversion switches it; the other dsverify workloads (rabianet, epaxos's, gryff's, quepaxa's)
+conversion switches it; the other dsverify workloads (epaxos's, quepaxa's)
 switch in their conversions.

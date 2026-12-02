@@ -42,7 +42,7 @@ variable [swift.Assumptions] [replica.Assumptions] [github_com.orcaman.concurren
   [sync.Assumptions] [sync.atomic.Assumptions]
 
 /-- Go's `b % N` of a non-negative ballot is in `[0, N)`. -/
-theorem swift.srem_nonneg (b : w32) (N : Nat) (hN : 1 ≤ N ∧ N ≤ 30) (hb : 0 ≤ sint.Z b) :
+theorem swift.srem_nonneg (b : w32) (N : Nat) (hN : 1 ≤ N ∧ N ≤ 34) (hb : 0 ≤ sint.Z b) :
     0 ≤ sint.Z (BitVec.srem b (W32 (sint.Z (W64 (N : Int))))) ∧
       sint.Z (BitVec.srem b (W32 (sint.Z (W64 (N : Int))))) < N := by
   have hN' : sint.Z (W64 (N : Int)) = N := by word
@@ -50,7 +50,7 @@ theorem swift.srem_nonneg (b : w32) (N : Nat) (hN : 1 ≤ N ∧ N ≤ 30) (hb : 
   exact ⟨Int.emod_nonneg _ (by omega), Int.emod_lt_of_pos _ (by omega)⟩
 
 /-- The leader of ballot `-1` (`BallotAt(1)` without a quorum file): `-1`, or `0` for `N = 1`. -/
-theorem swift.srem_m1 (N : Nat) (h : 1 ≤ N ∧ N ≤ 30) :
+theorem swift.srem_m1 (N : Nat) (h : 1 ≤ N ∧ N ≤ 34) :
     BitVec.srem (W32 (-1)) (W32 (sint.Z (W64 (N : Int)))) = W32 (-1) ∨
       BitVec.srem (W32 (-1)) (W32 (sint.Z (W64 (N : Int)))) = W32 0 := by
   obtain ⟨h1, h2⟩ := h
@@ -65,7 +65,7 @@ theorem swift.srem_m1 (N : Nat) (h : 1 ≤ N ∧ N ≤ 30) :
       Int.emod_eq_of_lt (by omega) (by omega)]
 
 /-- `btlOk` of the answers. -/
-theorem swift.btlOk_of (N : Nat) (_hN : 1 ≤ N ∧ N ≤ 30) (ld nl : w32)
+theorem swift.btlOk_of (N : Nat) (_hN : 1 ≤ N ∧ N ≤ 34) (ld nl : w32)
     (hld : ld = W32 (-2) ∨ (1 ≤ sint.Z ld ∧ sint.Z ld < N))
     (hnl : nl = W32 (-2) ∨ nl = W32 (-1)) : sp.btlOk N ld nl := by
   unfold sp.btlOk

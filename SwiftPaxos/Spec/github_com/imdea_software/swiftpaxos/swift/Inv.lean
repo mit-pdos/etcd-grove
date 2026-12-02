@@ -176,7 +176,7 @@ def predTok (γ : Names) (n : PNode) : IProp netDistGF :=
 
 /-- Every predicted node of the deployment: the `nc` clients, the thirty replica slots
 (`MaxReplicas`; a configuration of `N` replicas uses the first `N`). -/
-def allPNodes : List PNode := (List.range SwCounts.nc).map PNode.cl ++ (List.range 30).map PNode.rep
+def allPNodes : List PNode := (List.range SwCounts.nc).map PNode.cl ++ (List.range 34).map PNode.rep
 
 /-- **L2: every predicted node of the configuration registered its prediction**: the `nc`
 clients and the configuration's `N` replicas (what the orchestrator gathers from the
@@ -609,7 +609,7 @@ def invBody (γ : Names) (γc γm γl : GName) : IProp netDistGF :=
     -- the protocol: nothing before the configuration and the membership (only invocations);
     -- then `PInv`, with each replica's state its node's, the history's snapshots (`HistOk`) and
     -- the decided results (`decOk`)
-    (⌜S.empty ∧ (∀ k, mN.lookup k = if k < 30 then some RState.init else none) ∧
+    (⌜S.empty ∧ (∀ k, mN.lookup k = if k < 34 then some RState.init else none) ∧
         (∀ N fr, HistOk N fr sh S) ∧ ∀ x, mD.lookup x = none⌝ ∨
       ∃ (N : Nat) (fr : Bool) (l : List GoString), cfg γc γm N fr l ∗
         ⌜S.PInv N fr ∧ (∀ r k, r < N → nodeOf l r = some k → mN.lookup k = some (S.rs r)) ∧
@@ -1077,8 +1077,8 @@ theorem monoList_halves {A : Type} [Pos.Countable A] (γh : GName) (l : List A) 
   conv => lhs; rw [← Qp.half_add_half 1]
   exact (monoListAuthOwn_fractional γh l).fractional _ _
 
-/-- Client node `c`'s id `c + 1` as an `int32`, for the at most 32 clients. -/
-theorem w32_succ_toInt {c : Nat} (h : c < 32) :
+/-- Client node `c`'s id `c + 1` as an `int32`, for the at most 130 clients. -/
+theorem w32_succ_toInt {c : Nat} (h : c < 130) :
     (W32 (((c : Nat) + 1 : Nat) : Int)).toInt = (c : Int) + 1 := by
   rw [show (((c : Nat) + 1 : Nat) : Int) = (c : Int) + 1 by omega]
   simp only [W32]; rw [BitVec.toInt_ofInt]
@@ -1120,7 +1120,7 @@ invariant until the client node claims it, `lin_claim`). -/
 theorem alloc (γc γm γl : GName) :
     ghostVar (A := List (GoString × GoString)) γl (1 : Qp).half [] ⊢
       |={⊤}=> ∃ γ : Names, inv γ γc γm γl ∗ clientsStart γ ∗
-        ([∗list] k ∈ List.range 30, replicaStart γ k) ∗ [∗list] n ∈ allPNodes, predTok γ n := by
+        ([∗list] k ∈ List.range 34, replicaStart γ k) ∗ [∗list] n ∈ allPNodes, predTok γ n := by
   iintro Hl
   imod ghost_map_alloc_empty (GF := netDistGF) (K := CmdId) (V := Cmd) with ⟨%gC, HC⟩
   imod ghost_map_alloc_empty (GF := netDistGF) (K := Nat × Nat × Nat) (V := CmdId) with ⟨%gL, HL⟩
@@ -1139,11 +1139,11 @@ theorem alloc (γc γm γl : GName) :
   icases (monoList_halves gH ([] : List Ev)).1 $$ HH with ⟨HH1, HH2⟩
   imod ghostMap_alloc_list (fun c : Nat => W32 (((c : Nat) + 1 : Nat) : Int)) (0 : Nat)
     (List.range SwCounts.nc) clientIds_nodup with ⟨%gQ, %mQ, HQ, %HmQ, HQs, Hcl⟩
-  imod ghostMap_alloc_list (fun k : Nat => k) RState.init (List.range 30)
+  imod ghostMap_alloc_list (fun k : Nat => k) RState.init (List.range 34)
     (by rw [List.map_id']; exact List.nodup_range)
     with ⟨%gN, %mN, HN, %HmN, HNs, Hrs⟩
   imod ghostMap_alloc_full (fun k : Nat => ((k, none) : Nat × Option (Nat × CmdId))) (W64 0)
-    (List.range 30) (List.nodup_range.map _ (fun a b h e => h (by simpa using e))) with ⟨%gNu, %mNu, HNu, %HmNu, HNus⟩
+    (List.range 34) (List.nodup_range.map _ (fun a b h e => h (by simpa using e))) with ⟨%gNu, %mNu, HNu, %HmNu, HNus⟩
   imod ghostMap_alloc_list (fun n : PNode => n) () allPNodes allPNodes_nodup
     with ⟨%gPr, %mPr, HPrA, %HmPr, HPrs, HPr⟩
   imod ghost_map_alloc_empty (GF := netDistGF) (K := PNode) (V := Unit) with ⟨%gRg, HRg⟩
@@ -1280,12 +1280,12 @@ which is linearizable (`lin_now`). -/
 theorem proto_invoke (S : PState) (mN : GMap Nat RState) (mD : GMap CmdId (List w8)) (sh : SHist)
     (x : CmdId) (c : Cmd) (hx : S.cmds x = none) (hnew : ∀ c' S', (Ev.inv x c', S') ∉ sh)
     (hpg : c.isPut = true ∨ c.isGet = true) :
-    (⌜S.empty ∧ (∀ k, mN.lookup k = if k < 30 then some RState.init else none) ∧
+    (⌜S.empty ∧ (∀ k, mN.lookup k = if k < 34 then some RState.init else none) ∧
         (∀ N fr, HistOk N fr sh S) ∧ ∀ x, mD.lookup x = none⌝ ∨
       ∃ (N : Nat) (fr : Bool) (l : List GoString), cfg γc γm N fr l ∗
         ⌜S.PInv N fr ∧ (∀ r k, r < N → nodeOf l r = some k → mN.lookup k = some (S.rs r)) ∧
           S.syncRows N ∧ HistOk N fr sh S ∧ decOk N S mD⌝ : IProp netDistGF) ⊢
-    (⌜(S.register x c).empty ∧ (∀ k, mN.lookup k = if k < 30 then some RState.init else none) ∧
+    (⌜(S.register x c).empty ∧ (∀ k, mN.lookup k = if k < 34 then some RState.init else none) ∧
         (∀ N fr, HistOk N fr (sh ++ [(Ev.inv x c, S)]) (S.register x c)) ∧
         ∀ x, mD.lookup x = none⌝ ∨
       ∃ (N : Nat) (fr : Bool) (l : List GoString), cfg γc γm N fr l ∗
@@ -1660,8 +1660,8 @@ theorem doneRes_agree (x : CmdId) (o1 o2 : List w8) :
   iapply ghostMapElem_agree $$ H1 H2
 
 /-- **The registered commands are fewer than `2 ^ 31`** (decision D13, GAP M-c of the swift
-group): from `invBody`'s client facts (ids `1 .. nc`, `nc ≤ 32`, sequence numbers below `MaxOps` = 1000), any
-list of distinct registered commands is shorter than `32 · 1000 < 2 ^ 31`. -/
+group): from `invBody`'s client facts (ids `1 .. nc`, `nc ≤ 130`, sequence numbers below `MaxOps` = 1000), any
+list of distinct registered commands is shorter than `130 · 1000 < 2 ^ 31`. -/
 theorem cmds_bound {S : PState} {mC : GMap CmdId Cmd} {mQ : GMap w32 Nat}
     (hrepr : ∀ x, mC.lookup x = S.cmds x)
     (hcl : ∀ x c, mC.lookup x = some c → (∃ n, mQ.lookup x.cl = some n ∧ x.seq.toNat < n) ∧
@@ -1669,7 +1669,7 @@ theorem cmds_bound {S : PState} {mC : GMap CmdId Cmd} {mQ : GMap w32 Nat}
       x.seq.toNat < 1000)
     (hdom : ∀ cl n, mQ.lookup cl = some n → 1 ≤ cl.toInt ∧ cl.toInt ≤ (SwCounts.nc : Int))
     (l : List CmdId) (hnd : l.Nodup) (hreg : ∀ x ∈ l, S.cmds x ≠ none) : l.length < 2 ^ 31 := by
-  have hb : ∀ x ∈ l, 1 ≤ x.cl.toInt ∧ x.cl.toInt ≤ 32 ∧ x.seq.toNat < 1000 := by
+  have hb : ∀ x ∈ l, 1 ≤ x.cl.toInt ∧ x.cl.toInt ≤ 130 ∧ x.seq.toNat < 1000 := by
     intro x hx
     obtain ⟨c, hc⟩ := Option.ne_none_iff_exists'.mp (hreg x hx)
     rw [← hrepr] at hc
@@ -1701,13 +1701,13 @@ theorem cmds_bound {S : PState} {mC : GMap CmdId Cmd} {mQ : GMap w32 Nat}
       have := hf y (hsub (List.mem_cons_of_mem _ hy)) a (hsub (List.mem_cons_self ..)) he
       subst this; exact hn'.1 hy
   have hnd' : (l.map f).Nodup := key l (fun _ h => h) hnd
-  have hsub : l.map f ⊆ List.range (32 * 1000) := by
+  have hsub : l.map f ⊆ List.range (130 * 1000) := by
     intro n hn
     obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hn
     obtain ⟨hx1, hx2, hx3⟩ := hb x hx
     rw [List.mem_range]
     simp only [f]
-    have : x.cl.toInt.toNat - 1 ≤ 31 := by omega
+    have : x.cl.toInt.toNat - 1 ≤ 129 := by omega
     have := Nat.mul_le_mul_right (1000) this
     omega
   have := (List.subperm_of_subset hnd' hsub).length_le

@@ -11,7 +11,7 @@ invariant's "put or get", D10) give the commands' kinds.
 
 The reports' total size `< 2^31` (GAP M-c, closed by D13): each report's entries are distinct
 registered commands (`sp.rep_ids_nodup`), so at most `8 · 2^10` (`sp.cmds_len`, the clients'
-bounds), and a majority of `N ≤ 30` replicas reports.
+bounds), and a majority of `N ≤ 34` replicas reports.
 -/
 module
 
@@ -105,8 +105,8 @@ theorem cmds_len [SwCfg] {S : PState} {mC : GMap CmdId Cmd} {mQ : GMap w32 Nat}
       (c.isPut ∨ c.isGet) ∧ x.cl.toInt ≥ 1 ∧ c.val.length < 2 ^ 16 ∧ 0 ≤ x.seq.toInt ∧
       x.seq.toNat < 1000)
     (hdom : ∀ cl n, mQ.lookup cl = some n → 1 ≤ cl.toInt ∧ cl.toInt ≤ (SwCounts.nc : Int))
-    (l : List CmdId) (hnd : l.Nodup) (hreg : ∀ x ∈ l, S.cmds x ≠ none) : l.length ≤ 32 * 1000 := by
-  have hb : ∀ x ∈ l, 1 ≤ x.cl.toInt ∧ x.cl.toInt ≤ 32 ∧ x.seq.toNat < 1000 := by
+    (l : List CmdId) (hnd : l.Nodup) (hreg : ∀ x ∈ l, S.cmds x ≠ none) : l.length ≤ 130 * 1000 := by
+  have hb : ∀ x ∈ l, 1 ≤ x.cl.toInt ∧ x.cl.toInt ≤ 130 ∧ x.seq.toNat < 1000 := by
     intro x hx
     obtain ⟨c, hc⟩ := Option.ne_none_iff_exists'.mp (hreg x hx)
     rw [← hrepr] at hc
@@ -138,13 +138,13 @@ theorem cmds_len [SwCfg] {S : PState} {mC : GMap CmdId Cmd} {mQ : GMap w32 Nat}
       have := hf y (hsub (List.mem_cons_of_mem _ hy)) a (hsub (List.mem_cons_self ..)) he
       subst this; exact hn'.1 hy
   have hnd' : (l.map f).Nodup := key l (fun _ h => h) hnd
-  have hsub : l.map f ⊆ List.range (32 * 1000) := by
+  have hsub : l.map f ⊆ List.range (130 * 1000) := by
     intro n hn
     obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hn
     obtain ⟨hx1, hx2, hx3⟩ := hb x hx
     rw [List.mem_range]
     simp only [f]
-    have : x.cl.toInt.toNat - 1 ≤ 31 := by omega
+    have : x.cl.toInt.toNat - 1 ≤ 129 := by omega
     have := Nat.mul_le_mul_right (1000) this
     omega
   have := (List.subperm_of_subset hnd' hsub).length_le
@@ -206,20 +206,20 @@ variable [GoGlobalContext] [G : GooseGlobalGS .hasLC netDistGF] [π : NetProtoGS
 variable {γ : sp.Names} {γc γm γl : GName}
 
 /-- The reports' commands are registered (round 18, sv-swc; for `swift.syncFits`): any list of
-distinct reported ids has at most `8 · 2^10` entries (D13, `sp.cmds_len`), and every reported
+distinct reported ids has at most `130 · 1000` entries (D13, `sp.cmds_len`), and every reported
 command's value is shorter than `2^16` (`Cmd.wf`, the registrations' fact behind `sp.cmdIs_wf`,
 C20). -/
 def RepsReg (reps : List (Nat × Report)) : Prop :=
   (∀ l : List CmdId, l.Nodup → (∀ x ∈ l, ∃ a ∈ reps, ∃ e ∈ a.2.entries, e.id = x) →
-    l.length ≤ 32 * 1000) ∧
+    l.length ≤ 130 * 1000) ∧
   (∀ a ∈ reps, ∀ e ∈ a.2.entries, e.cmd.val.length < 2 ^ 16)
 
 /-- **`RepsOk` from the reports' facts**: a majority's `reported` facts for ballot `b'`
-(an `int32`), the configuration (`N ≤ 30`), and the reports' total size (GAP (M-c)); and
+(an `int32`), the configuration (`N ≤ 34`), and the reports' total size (GAP (M-c)); and
 (round 18) `RepsReg`. -/
 theorem repsOk_inv2 (E : CoPset) (hE : ↑spN ⊆ E) (N : Nat) (fr : Bool) (l : List GoString)
     (b' : Nat) (reps : List (Nat × Report)) (hmaj : isMajority N (reps.map Prod.fst))
-    (hN : 1 ≤ N ∧ N ≤ 30) (hb : b' < 2 ^ 31) :
+    (hN : 1 ≤ N ∧ N ≤ 34) (hb : b' < 2 ^ 31) :
     sp.inv γ γc γm γl ∗ sp.cfg γc γm N fr l ∗ ([∗list] p ∈ reps, sp.reported γ p.1 b' p.2) ⊢
       |={E}=> ⌜swift.RepsOk N reps ∧ RepsReg reps⌝ := by
   unfold sp.inv
@@ -253,13 +253,13 @@ theorem repsOk_inv2 (E : CoPset) (hE : ↑spN ⊆ E) (N : Nat) (fr : Bool) (l : 
       exact (Hcl e.id e.cmd hc).2.1
     have hsize : (reps.flatMap (·.2.entries)).length < 2 ^ 31 := by
       have hlen := (swift.majority_facts hmaj hN.1).2.2.1
-      have h1 := sp.flatMap_len_le reps (·.2.entries) (32 * 1000) (fun a ha => by
+      have h1 := sp.flatMap_len_le reps (·.2.entries) (130 * 1000) (fun a ha => by
         have hro := HI.rep_ok a.1 b' a.2 (hrep a ha)
         have := sp.cmds_len Hrepr.cmds Hcl Hdom.2 _ (sp.rep_ids_nodup HI hro) (fun x hx => by
           obtain ⟨e, he, rfl⟩ := List.mem_map.mp hx
           rw [((sp.PState.repOk_parts hro).2.2.2.2.2.2.2.2 e he).1]; simp)
         simpa using this)
-      have : reps.length * (32 * 1000) ≤ 30 * (32 * 1000) := Nat.mul_le_mul_right _ (by omega)
+      have : reps.length * (130 * 1000) ≤ 34 * (130 * 1000) := Nat.mul_le_mul_right _ (by omega)
       omega
     have hreg : RepsReg reps := by
       refine ⟨fun l' hnd hl => sp.cmds_len Hrepr.cmds Hcl Hdom.2 l' hnd (fun x hx => ?_),
@@ -298,7 +298,7 @@ theorem repsOk_inv2 (E : CoPset) (hE : ↑spN ⊆ E) (N : Nat) (fr : Bool) (l : 
 /-- **`RepsOk` from the reports' facts** (`repsOk_inv2`'s first part). -/
 theorem repsOk_inv (E : CoPset) (hE : ↑spN ⊆ E) (N : Nat) (fr : Bool) (l : List GoString)
     (b' : Nat) (reps : List (Nat × Report)) (hmaj : isMajority N (reps.map Prod.fst))
-    (hN : 1 ≤ N ∧ N ≤ 30) (hb : b' < 2 ^ 31) :
+    (hN : 1 ≤ N ∧ N ≤ 34) (hb : b' < 2 ^ 31) :
     sp.inv γ γc γm γl ∗ sp.cfg γc γm N fr l ∗ ([∗list] p ∈ reps, sp.reported γ p.1 b' p.2) ⊢
       |={E}=> ⌜swift.RepsOk N reps⌝ :=
   (repsOk_inv2 E hE N fr l b' reps hmaj hN hb).trans

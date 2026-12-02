@@ -155,7 +155,7 @@ theorem swift.exRepOk_ldr (γ : sp.Names) (N r b : Nat) (e : swift.ExE) (hL : r 
   ipureintro; exact hs
 
 /-- `me` leads `bw` (the reply goroutine's test) in the model's terms. -/
-theorem swift.leader_of_srem (me bw : w32) (N : Nat) (hN : 1 ≤ N ∧ N ≤ 30) (hbw : 0 ≤ sint.Z bw)
+theorem swift.leader_of_srem (me bw : w32) (N : Nat) (hN : 1 ≤ N ∧ N ≤ 34) (hbw : 0 ≤ sint.Z bw)
     (hme : me = BitVec.srem bw (W32 (sint.Z (W64 (N : Int))))) :
     sp.rid me = sp.leaderOf N (sp.bal bw) := by
   have hv := replica.quorum.leader_val bw N (by omega) hbw
@@ -173,7 +173,7 @@ the leader, the hashes' paths give the leader's `MReply` witness at the reply ch
 theorem swift.replyOk_of (γ : sp.Names) (γc γm γl : GName) (N : Nat) (fr : Bool)
     (l : List GoString) (me bw : w32) (x : swift.CommandId) (D : List swift.CommandId)
     (Hs : List sp.Hash) (v : GoSlice) (hme : 0 ≤ sint.Z me) (hbw : 0 ≤ sint.Z bw)
-    (hN : 1 ≤ N ∧ N ≤ 30) :
+    (hN : 1 ≤ N ∧ N ≤ 34) :
     sp.inv γ γc γm γl ∗ sp.cfg γc γm N fr l ∗ swift.replyWitE γ N (sp.rid me) (sp.bal bw) x D v ∗
       (⌜sp.rid me ≠ sp.leaderOf N (sp.bal bw)⌝ ∨ ∃ Ps : List (List sp.CmdId), sp.pathHashes Ps Hs ∗
         (⌜Ps = []⌝ ∨ ∃ P, ⌜Ps = [P]⌝ ∗ sp.pathIs γ (sp.rid me) (sp.bal bw) (toCmdId x) P)) ⊢

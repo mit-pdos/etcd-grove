@@ -215,8 +215,13 @@ and their vocabulary are now fixed files ("Do not edit", refused by `comparator-
 "Given".
 
 A goal with a premise: the configuration's `premises` (CLAUDE.md's sentence; default "the statement takes
-no premise"). rabia's goal is `rabia_robust_of.spec`, `rabia_robust.spec` from go-redis's `InitHyp`
-(notes/rabia-plain-plan.md §7 Q1), defined in the statement's file.
+no premise"). rabia's goal was `rabia_robust_of.spec`, `rabia_robust.spec` from go-redis's `InitHyp`
+(notes/rabia-plain-plan.md §7 Q1), defined in the statement's file; since 2026-12-01 (#76 comment
+7326991675) it is `rabia_robust.spec` itself, whose one premise is the fips140 GODEBUG condition, go-redis's
+initializer an allowlisted axiom (`github_com.go_redis.redis.v8.wp_initialize'`, declared in the main tree's
+generated `Proof/github_com/go_redis/redis/v8/Init.lean`, which the stub and `Challenge.lean` import).
+Re-exported to `/mnt/rocq/dsv/challenges/rabia-plain` (helper h50; the earlier export, with the
+`InitHyp` premise, kept at `rabia-plain.old-premise`).
 
 ## swiftpaxos's roots (h41, 2026-12-01)
 
@@ -263,3 +268,18 @@ part environment line in CLAUDE.md); `gen-init --check`, `tier-check --check`, t
 stub's builds pass; `goal-check.sh` refuses the stub for `sorryAx` alone; with vr's real proof (`Vr/{Spec,
 Proof}`, 162 files) as the solution, `comparator-check.sh` PASSES (Lean's three axioms, both kernels) and
 `goal-check.sh` passes.
+
+## The agent's trees: the system's package only (rabia re-export, h50, 2026-12-01)
+
+zeldovich-coordinator (#76 comment 7327869792): rabia's challenge takes swiftpaxos's form, the challenger
+proves only the system's own package. `proof_roots` is the system's package path
+(`Rabia.Spec.rabia`, `Rabia.Proof.rabia`); the part's library modules (zerolog's and gogo's facts,
+initializers, proofs and allowlisted axioms with their vocabulary, `runtime/PkgInitDsv`) are outside the
+roots and ship as the environment (no longer "Given" or fixed files). The exporter: `owned_trees` is now
+the `proof_roots` as paths plus `Code/` and `GeneratedProof/` under the Go module path (for rabia the
+comparator's default four trees; vr's unchanged, its roots the whole part), and `part_env` names the part's
+trees outside them, which CLAUDE.md's "Do not edit" lists as "- anything under `X/` but `Y/`" and
+`goal-check.sh` now adds to its environment check (a solution that edits a shipped library proof fails
+"done"; the comparator already took nothing from outside the agent's trees). From swiftpaxos's branch,
+`6bf1d95b87` (the vocabulary of every allowlisted axiom's module, also outside the roots). Results:
+STATUS.md, the entry of this date.

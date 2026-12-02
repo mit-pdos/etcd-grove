@@ -45,9 +45,9 @@ instance Conf.countable : Pos.Countable Conf :=
     (by rintro ⟨a, b, c, d⟩ ⟨a', b', c', d'⟩ h; have h := Pos.encode_inj h; simp_all)
 
 /-- `decode`'s validity: the configurations `choose` picks (`N` = `len(d.Replicas)`, 1 to
-`MaxReplicas` = 30). -/
+`MaxReplicas` = 34). -/
 def Conf.valid (c : Conf) : Prop :=
-  (1 ≤ c.n ∧ c.n ≤ 30) ∧ c.fastRead ≤ 1 ∧ c.pool ≤ 2 ∧ (c.desc = 0 ∨ c.desc = 2 ∨ c.desc = 100)
+  (1 ≤ c.n ∧ c.n ≤ 34) ∧ c.fastRead ≤ 1 ∧ c.pool ≤ 2 ∧ (c.desc = 0 ∨ c.desc = 2 ∨ c.desc = 100)
 
 /-- A planned leader change as a client machine gets it (`swiftnet.go`'s `change` less its
 `Client`): once `after` of the machine's client's operations returned, the machine asks replica

@@ -212,6 +212,12 @@ if python3 etc/pb-init-check.py > "$tmp/pbinit.log" 2>&1; then
 else
   echo "pb-init: FAILED"; head -10 "$tmp/pbinit.log"; fail=1
 fi
+# gryff's machine boot (etc/gen-gryff-boot.py, from gryffnet's PkgTable; notes/gryff-plain-plan.md)
+if python3 etc/gen-gryff-boot.py --check > "$tmp/gryffboot.log" 2>&1; then
+  echo "gen-gryff-boot: ok"
+else
+  echo "gen-gryff-boot: FAILED"; tail -3 "$tmp/gryffboot.log"; fail=1
+fi
 # the library drivers' boot tables (etc/gen-driver-boottable.py, from each server command's PkgTable)
 if python3 etc/gen-driver-boottable.py --check > "$tmp/driverboot.log" 2>&1; then
   echo "$(tail -1 "$tmp/driverboot.log")"
@@ -365,10 +371,11 @@ if git grep -nE '\bJSONModel[A-Za-z]*' -- '*.go' ':!old/' ':!**/json_model_gen.g
 fi
 (cd models && GOWORK=off gotest -tags netmodel -run '^TestJSON' ./internal/jsonpkgtest/) >> "$tmp/nm.log" 2>&1 || nm=1
 python3 examples/models/jsonetcd/jsonmodel_forks.py >> "$tmp/nm.log" 2>&1 || nm=1
-# (swiftpaxos-plain, craq-plain, epaxos-plain, 2026-12-01) net/rpc codecs of the plain examples (the kits' are kitgen's `codecs`)
+# (swiftpaxos-plain, craq-plain, epaxos-plain, gryff-plain, 2026-12-01) net/rpc codecs of the plain examples (the kits' are kitgen's `codecs`)
 for x in "examples/dsverify/swiftpaxos/examples/swiftnet/rpc.toml:examples/dsverify/swiftpaxos/examples/swiftnet:swiftnet" \
          "examples/dsverify/craq/examples/craqnet/rpc.toml:examples/dsverify/craq/examples/craqnet:craqnet" \
-         "examples/dsverify/epaxos/examples/epaxosnet/rpc.toml:examples/dsverify/epaxos/examples/epaxosnet:epaxosnet"; do
+         "examples/dsverify/epaxos/examples/epaxosnet/rpc.toml:examples/dsverify/epaxos/examples/epaxosnet:epaxosnet" \
+         "examples/dsverify/gryff/examples/gryffnet/rpc.toml:examples/dsverify/gryff/examples/gryffnet:gryffnet"; do
   IFS=: read -r t o p <<< "$x"
   python3 models/net/rpc/rpcgen.py "$t" "$o" --pkg "$p" --check >> "$tmp/nm.log" 2>&1 || nm=1
 done

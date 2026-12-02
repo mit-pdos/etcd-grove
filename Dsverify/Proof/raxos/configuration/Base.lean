@@ -6,7 +6,7 @@ module
 public import Dsverify.GeneratedProof.raxos.configuration
 public import Net.Proof.net.Base
 public import Dsverify.Proof.gopkg_in.yaml_v2.Base
-public import Dsverify.Proof.io.ioutil.Base
+public import Proof.io.ioutil.Base
 public import Perennial.Proof.strconv.Base
 
 @[expose] public section

@@ -75,7 +75,7 @@ theorem foldl_take_succ {α β : Type} (f : β → α → β) (l : List α) (b :
 
 
 /-- `aq.Contains(rep)` for a replica `n < N`: membership in the model's `AQ`. -/
-theorem mem_aq_iff (N b : Nat) (hN : 1 ≤ N ∧ N ≤ 30) (rep : w32) (n : Nat) (hn : n < N)
+theorem mem_aq_iff (N b : Nat) (hN : 1 ≤ N ∧ N ≤ 34) (rep : w32) (n : Nat) (hn : n < N)
     (hr : sint.Z rep = n) :
     decide (rep ∈ (replica.quorum.aqOf N b).map replica.quorum.w32n) = decide (n ∈ sp.AQ N b) := by
   rw [replica.quorum.aqOf_eq_AQ]

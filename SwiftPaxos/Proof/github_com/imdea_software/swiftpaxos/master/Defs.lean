@@ -195,7 +195,7 @@ def master.isMaster (m : Loc) (γc γm : GName) (N : Nat) : IProp netDistGF :=
     "#Hlat" ∷ master.fld m go!"latencies" ↦□ latS ∗
     "#Hcfg" ∷ master.fld m go!"config" ↦□ cfgp ∗ "#Hplain" ∷ config.plain cfgp fr ∗
     "#Hconf" ∷ confIs γc c ∗
-    "%HN" ∷ ⌜c.n = N ∧ N ≤ 30⌝ ∗
+    "%HN" ∷ ⌜c.n = N ∧ N ≤ 34⌝ ∗
     "#Hmu" ∷ sync.isMutex lk (master.lockInv m γm N leaderS aliveS latS) ∗
     "#HisCond" ∷ sync.isCond cd (interface.mk (go.GoType.PointerType sync.Mutex.ty) #lk) ∗
     "#HpkgM" ∷ isPkgInit (PROP := IProp netDistGF) pkg_id.github_com.imdea_software.swiftpaxos.master)
