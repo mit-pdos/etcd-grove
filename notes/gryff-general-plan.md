@@ -635,6 +635,47 @@ they are; `WellFormed` at 3). `lake build Gryff` green at each commit.
   `Proto2P/Init`, `StartInit`/`Start` (remove `tracesAuth_three`, `predsSet_intro`). `H3/*` (Prepare,
   recovery) stays for G1 and keeps its transitional fixes.
 
+**Step 2 progress, item 3: H2, H2a, H2b, H2c, H2c2 (2026-12-02, helper h113, branch
+`gryff-s2e/2026-12-02`).** Same scope (`PureT`/`PureA`/`H3` left; `WellFormed` at 3). Every module of
+`H2`, `H2a`, `H2b`, `H2c`, `H2c2` has `[model.GrN]` and no `Fin 3`, no `nR_three`, no transitional fix;
+`lake build Gryff` green.
+- **`H2a/UpdAttr`:** the model's `updateAttributes` is `foldRows (uaG …) st0 nR` then `uaH`
+  (`foldRows g init n`: the row steps `g 0 … g (n-1)`, `forIn_range_rows` from Lean's `forIn` over
+  `List.range n`); the loop invariant holds `rowSt g init q` (the state after `q` rows), stepped by
+  `rowSt_step` and closed by `rowSt_of` (no more `forIn_three`/`stq`).
+- **`H2a/Merge`:** the fold over `List.range nR` (`mergeAttributes_eq`), the loop exit at `q = nR`.
+- **`H2b/Bcast`:** `bcast_eq'` is `pure.bcast_peersN` (the pending outs are
+  `(pure.peersN k).map (.send · M)`); `ppo_elem k j` (`j + 2 ≤ nR`): `PreferredPeerOrder[j]` is the
+  `j`-th of `peersN k`; the loop invariants `j + 2 ≤ nR` (PreAccept/Accept: `sent < N - 1`) and
+  `j + 1 ≤ nR` (Commit), the exits by `List.drop_eq_nil_of_le` (`peersN_length = nR - 1`);
+  `drop_cons_of_getElem?` replaces `fin3_add`; `sint_nR_sub1` reads `N - 1`. `bcFixed`'s and
+  `fastPathQuorum_wp`'s `N ↦□ W64 nR`.
+- **`H2b/Phase1`:** `depsInit_succ` for `j < 5`, `depsInit_nR : depsInit nR = initDeps`.
+- **`H2c2`:** the `if e.R.N > 3` (committed-deps merge) and `e.R.N <= 3` gates of
+  `handlePreAccept{OK,Reply}` by `nR_gt3_dec`/`nR_le3_dec` (`H2c2/Base`); `H2c/Helpers` takes
+  `H2a/Reply`'s generic `sendPeer_some` instead of `H3/Pure`'s.
+- **The connection layer (same helper, later commits):** `N/ConnDefs`' `slots γ k S P cs` is
+  `[∗list] j ∈ finRange nR, if P j then slotOwn … else True`, `slots_acc` by
+  `bigSepL_lookup_acc_impl`; generic helpers there: `finRange_getElem?_val`, `finRange_acc` (one
+  element out, back with a predicate equal elsewhere), `bigSepL_congr_len` (two big seps over lists
+  of one length, equal element by element), `bigSepL_exists_getD` (a per-element existential gathered
+  into a list of witnesses). `N/ConnSlots`: `tri P` is `[∗list] j ∈ finRange nR, P j` (`tri_acc`,
+  `tri_sep`, `tri_merge`), `peers_tri` by `bigSepL_filter_ite`, `slices_split`/`slices_join` for any N
+  (`bigSepL_len_finRange`, `getD_map'`). `N/WaitPeers`: `cnt` a `countP` over `finRange nR`
+  (`countP_lt_of_missing`, `countP_above` by `nR_decide`, `cnt_full`, `cnt_upd`), `cS ↦* (finRange
+  nR).map cs` (`set_cs`). `Replica2/Specs.connectRes`: `nodes.length = nR`, the four peer slices
+  `List.replicate nR`. `B/NewReplica`: `crt_alloc` allocates the `nR` crt authorities (`ρ.crt` the
+  function `gs.getD · 0`).
+- **Left, all tied to the deployment's replica count** (so with item 4, "the deployment supplies n"):
+  `B/Registry` (`addrOf_mem`, `portAddr_lis_ok`: `k < 3` over the deployment's three
+  `replicaAddrs`), `B/NewReplica` (the registry's `nodes.length = 3`, `hN : nN = W64 3`, the
+  PreferredPeerOrder loop at 3), `Server/Deploy` (the master registry's `k < 3`, `predsSet_intro`),
+  `StartInit` (`stores0`, `lbs0`, `invFacts 3`, `preds0`/`claims0`/`cur0` over keys 0..2: these become
+  `List.range nR` folds, `Proto2P/Init`'s `preds0_lookup`/`cur0_lookup` then over `Fin nR`), `Start`
+  (`tracesAuth_three`, `idSlotRes` at `[0, 1, 2]`), `Server`/`Rpc`/`Client`/`Cfg`,
+  `Replica2/Results` (44 `Fin 3`, the per-replica linking). `H3/*` keeps its transitional fixes for
+  G1 (EPaxos*).
+
 **Step 3: the N > 3 branch, for n ∈ {4, 5} (5-10 helper-weeks, 3-8k new lines, uncertain). Widens
 `WellFormed` to `2 <= N <= 5`, the code's maximum.**
 - **Model** (`Model/Step*`, about 0.5-1k lines; the Go model's proofs in `H*`/`X` follow, about

@@ -359,15 +359,15 @@ address) is `lisProto`; `addrProtoG` is `Net/`'s `addrProto` with Gryff's wire p
     IProp GF :=
   iprop(∃ (pal pS rS wS aS : GoSlice) (nodes : List GoString) (a0 : GoString) (ws : List w64),
     _gR.[src.genericsmr.Replica, go!"PeerAddrList"] ↦□ pal ∗ pal ↦*□ nodes ∗
-    ⌜nodes.length = 3 ∧ nodes[_k.val]? = some a0⌝ ∗
+    ⌜nodes.length = model.nR ∧ nodes[_k.val]? = some a0⌝ ∗
     ([∗list] i ↦ a ∈ nodes, portId _γ a (W32 i) ∗
       addrProto a (gryffWireP _γ a) (gryffWireQ _γ a) ∗ ⌜a ∈ replicaAddrs⌝) ∗
     ([∗list] i ↦ a ∈ nodes, ⌜i < _k.val⌝ -∗ peerRole _γ a (rid32 _k)) ∗
     lisProto (lisAddrOf a0) (gryffWireP _γ a0) (gryffWireQ _γ a0) ∗ □ protoInvs _γ ∗
-    _gR.[src.genericsmr.Replica, go!"Peers"] ↦□ pS ∗ pS ↦* List.replicate 3 interface.nil ∗
-    _gR.[src.genericsmr.Replica, go!"PeerReaders"] ↦□ rS ∗ rS ↦* List.replicate 3 null ∗
-    _gR.[src.genericsmr.Replica, go!"PeerWriters"] ↦□ wS ∗ wS ↦* List.replicate 3 null ∗
-    _gR.[src.genericsmr.Replica, go!"Alive"] ↦□ aS ∗ aS ↦* List.replicate 3 false ∗
+    _gR.[src.genericsmr.Replica, go!"Peers"] ↦□ pS ∗ pS ↦* List.replicate model.nR interface.nil ∗
+    _gR.[src.genericsmr.Replica, go!"PeerReaders"] ↦□ rS ∗ rS ↦* List.replicate model.nR null ∗
+    _gR.[src.genericsmr.Replica, go!"PeerWriters"] ↦□ wS ∗ wS ↦* List.replicate model.nR null ∗
+    _gR.[src.genericsmr.Replica, go!"Alive"] ↦□ aS ∗ aS ↦* List.replicate model.nR false ∗
     _gR.[src.genericsmr.Replica, go!"Listener"] ↦ interface.nil ∗
     ([∗list] q ∈ peers _k, rxCurTok _γ.proto q _k 0) ∗ rxCurTok _γ.proto _k _k 0 ∗
     predIdIs _γ.proto _k ws ∗

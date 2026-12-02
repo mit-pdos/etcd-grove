@@ -26,6 +26,8 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net proto
 open Perennial.gryff.model (RState Copy LB Proposal Msg Ev Out Cmd Deps)
 open Perennial.gryff.replica (XS rowOwn nSlots)
 
+variable [model.GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section
@@ -46,7 +48,7 @@ theorem msgAt_preAcceptReply (p : Loc) (mm : model.PreAcceptReplyM) :
 variable [pD : GryffPartiDeps (GF := GF)] in
 set_option maxHeartbeats 8000000 in
 /-- `handlePreAcceptReply(pareply)` with the step's obligations. -/
-theorem handlePreAcceptReply_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r h p : Loc)
+theorem handlePreAcceptReply_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h p : Loc)
     (m : model.PreAcceptReplyM) (t : List Ev) (s s' : RState) (outs : List Out)
     (hstep : model.stepR k s (.msg (.preAcceptReply m)) = .ok (s', outs)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ isReplica γ ρ k r ∗
@@ -66,10 +68,10 @@ theorem handlePreAcceptReply_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin
   subst Hg
   simp only [preAcceptReplyOf] at hbox hsi hcases
   have hbox' := hbox
-  simp only [model.nR_three_int, model.inBox] at hbox'
+  simp only [model.inBox] at hbox'
   have hbox' := of_decide_eq_true hbox'
   obtain ⟨hq0, hq3, hi0, hiS⟩ := hbox'
-  have _hn3 : ((model.nR : Nat) : Int) = 3 := rfl
+  have _hn3 := model.nR_le_three
   icases epaxosOwn_slot_open ρ h r xs s g.Replica' g.Instance' hbox $$ Hep with
     ⟨%ispS, %sq, %crtS, %isp, %ptrs, %ip, #HR, #HispS, #Hisp, %Hsl, Hrow, Hslot, %Hxsf, #HelS, #HcrtS,
       Hcrt, Hmono, Hrest, Hclose⟩
@@ -242,7 +244,8 @@ theorem handlePreAcceptReply_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin
     iframe
     ipureintro; rfl
   h2c_printf
-  dsimp only
+  rw [nR_le3_dec]
+  wp_auto
   rw [f3]
   generalize hE1 : (if bg then false else eq0) = e1
   wp_apply (wp_if_and lb.allEqual e1 equal_ptr) $$ [$equal] as equal
@@ -298,6 +301,8 @@ theorem handlePreAcceptReply_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin
   generalize ({ c with seq := seq, deps := deps, base := vtOf b } : Copy) = c2 at *
   rw [← hc2b, ← hccmd] at hcases
   rw [← hccmd]
+  rw [nR_gt3_dec]
+  wp_auto
   h2c_printf
   wp_apply (h2b.fastPathQuorum_wp r gR h) $$ [$HR' $HgR $HN $HThr]
   rw [f4]
@@ -748,7 +753,7 @@ theorem handlePreAcceptReply_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin
 
 variable [pD : GryffPartiDeps (GF := GF)] in
 /-- **`handlePreAcceptReply.wp`** (`Replica2/Specs.lean`), at its frozen statement. -/
-theorem handlePreAcceptReply_spec (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r h : Loc)
+theorem handlePreAcceptReply_spec (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h : Loc)
     (m : model.PreAcceptReplyM) :
     epHandlerSpec γ ρ k r h go!"handlePreAcceptReply" (.preAcceptReply m) := by
   intro p t s s' outs hstep

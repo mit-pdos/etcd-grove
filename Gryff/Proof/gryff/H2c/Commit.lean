@@ -24,6 +24,8 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net proto
 open Perennial.gryff.model (RState Copy LB Proposal Msg Ev Out Cmd Deps)
 open Perennial.gryff.replica (XS rowOwn nSlots)
 
+variable [model.GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section
@@ -59,7 +61,7 @@ theorem cmS1_len (s : RState) (m : model.ECommitM) :
   · rfl
 
 set_option maxHeartbeats 4000000 in
-theorem handleCommit_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r h p : Loc)
+theorem handleCommit_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h p : Loc)
     (m : model.ECommitM) (t : List Ev) (s s' : RState) (outs : List Out)
     (hstep : model.stepR k s (.msg (.commit m)) = .ok (s', outs)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ isReplica γ ρ k r ∗
@@ -78,10 +80,10 @@ theorem handleCommit_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r h
   clear hstep
   subst Hg
   have hbox' := hbox
-  simp only [model.nR_three_int, model.inBox, commitOf] at hbox'
+  simp only [model.inBox, commitOf] at hbox'
   have hbox' := of_decide_eq_true hbox'
   obtain ⟨hq0, hq3, hi0, hiS⟩ := hbox'
-  have _hn3 : ((model.nR : Nat) : Int) = 3 := rfl
+  have _hn3 := model.nR_le_three
   icases epaxosOwn_slot_open ρ h r xs s g.Replica g.Instance hbox $$ Hep with
     ⟨%ispS, %sq, %crtS, %isp, %ptrs, %ip, #HR, #HispS, #Hisp, %Hsl, Hrow, Hslot, %Hxsf, #HelS, #HcrtS,
       Hcrt, Hmono, Hrest, Hclose⟩
@@ -191,7 +193,7 @@ theorem handleCommit_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r h
     ihave %Hnn := typedPointsto_not_null _ _ _ $$ «$r0»
     icases Hclose with ⟨-, Hb, -⟩
     have hco : committedOrExecuted s (sint.Z g.Replica, sint.Z g.Instance) = false := by
-      simp only [model.nR_three_int, committedOrExecuted, model.committedCopy, BitVec.ofInt_toInt, hsi]
+      simp only [committedOrExecuted, model.committedCopy, BitVec.ofInt_toInt, hsi]
       split <;> rfl
     obtain ⟨hx1, hx2, hx3⟩ := Hxsf hco
     rw [hiw]
@@ -537,7 +539,7 @@ theorem handleCommit_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r h
     · ipureintro; rw [ho1, hp1]; exact Hid
 
 /-- **`handleCommit.wp`** (`Replica2/Specs.lean`), at its frozen statement. -/
-theorem handleCommit_spec (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r h : Loc)
+theorem handleCommit_spec (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h : Loc)
     (m : model.ECommitM) : epHandlerSpec γ ρ k r h go!"handleCommit" (.commit m) := by
   intro p t s s' outs hstep
   iintro %Φ ⟨#Hpkg, #Hrep, Hown, Hpend, Hh, Hmsg⟩ HΦ
