@@ -43,8 +43,9 @@ supply, as `ci_get_au`'s). Then:
   it, and when not, `γA.m0.1 = 0`);
 * **recovery** (below): the caller's wand gives `RecoverSnapshotBackend`'s recovery resources, with the new
   backend's creation step `snapOpenK cl γA π0 Pn` (the caller ran `snap_create` at the physical names `π0`,
-  whose `m0` is the snapshot's pair) and the halves `wp_ci_swap` takes; the protocol moves to the new
-  backend's names `γA.withPh (futPhys π0 γB)`, at `⟨k, π0.m0.1, 0, false⟩` (`k` loaded, `π0.m0.1`, when
+  whose `m0` is the snapshot's pair) and the halves the boot swap `wp_ci_swapBoot` takes (until 2026-12-02
+  the regular `wp_ci_swap`), with the old backend's batch-lock half out of `W0`; the protocol moves to the
+  new backend's names `γA.withPh (futPhys π0 γB)`, at `⟨k, π0.m0.1, 0, false⟩` (`k` loaded, `π0.m0.1`, when
   `beExist`, else `0`).
 
 The paths excluded, each by a premise: `RecoverSnapshotBackend`'s error (`Panic`) by `storage.snapOpensOk`
@@ -78,7 +79,7 @@ variable [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 /-- **The recovery's resources** (`recoverSnapshot.spec`'s wand's conclusion): `RecoverSnapshotBackend`'s
 (`rsbRecPre` at the snapshot metadata `md`, the new backend's creation step `snapOpenK cl γA π0 Pn`, its batch
 lock's resource at the announced names), the halves of `π0`'s stored-index mirror and write flag that
-`wp_ci_swap` takes, the supply of `π0`'s pair at the raft term `rt` (bootstrap restart S4-A, 2026-12-02:
+the boot swap `wp_ci_swapBoot` takes, the supply of `π0`'s pair at the raft term `rt` (bootstrap restart S4-A, 2026-12-02:
 given the boot index of `π0`'s opened index, which the recovery mints after its boot swap, `boot_mint`; until
 then the supply outright, which at `rt = 0` no caller could give), and a frame `Kr`. -/
 def recSnapPre (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo hk : Loc) (md : SnapshotMetadataM)

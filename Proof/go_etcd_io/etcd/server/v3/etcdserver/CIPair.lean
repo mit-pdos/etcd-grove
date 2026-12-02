@@ -110,14 +110,6 @@ theorem srvCIP_of_triple0 (cl : Cluster) (greg gdn : GName) (k t rt : w64) :
   iframe Hp
   ileft; ipureintro; exact Hrt
 
-/-- (S4-A) The pair predicate at a non-zero raft term is the certificate-free triple. -/
-theorem triple0_of_srvCIP (cl : Cluster) (greg gdn : GName) (k t rt : w64) (hrt : rt ≠ W64 0) :
-    srvCIP (GF := GF) cl greg gdn k t rt ⊢ srvCITriple0 cl k t rt := by
-  unfold srvCITriple0 srvCIP
-  iintro ⟨#Hp, -⟩
-  iframe Hp
-  ipureintro; exact hrt
-
 end defs
 
 section law

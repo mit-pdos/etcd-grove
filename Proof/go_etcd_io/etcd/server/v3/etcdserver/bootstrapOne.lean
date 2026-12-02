@@ -49,7 +49,21 @@ callees still open: `advertiseMatchesCluster`, `isMemberBootstrapped`, `MemberID
 under `clusterMem`, `zap.Logger.Named`, the WAL metadata's marshal, `wal.Create` in the fresh area, the
 cluster rows (`bootClusterRows`), the file-system laws, `bootstrapBackend`'s two laws, and
 `bootstrapSnapshot`'s link. The restriction to one member of one URL is what makes it true of Go where
-the unrestricted spec is not (the spec file's header). -/
+the unrestricted spec is not (the spec file's header).
+
+**The consistent index's rows** (bootstrap restart S4-A, 2026-12-02; reviewed by etcd-grove-03, #50
+7360750935). The post's index is at the pair predicate `srvCIP cl γA.reg γA.dn` (until then `srvCITriple0 cl`),
+which admits a pair at raft term `0` only when the index is a boot index, with the boot ended (`bootEnded γA`)
+and the protocol's names carrying the boot flag and dead count (`ApplyNames.bt`, `.dn`). Why it holds of Go:
+- every load of the index in `bootstrap` runs before `SetRaftTerm` (`bootstrap.go:273`, `:491`, `:629`), at
+  raft term `0`. Each reads the stored index of the backend `ci` names at the time, which is that backend's
+  opened index: the boot index.
+- a retired backend is closed before the swap that retires it (`recoverSnapshot`, `bootstrap.go:490`), and
+  `Close` waits for the backend's run loop (`backend.go:483-488`). No commit hook of a retired backend runs
+  after the swap, so the dead backends' mirrors are fixed.
+- after `bootstrap` returns, the only `SetBackend` is `applySnapshot`'s (`server.go:1083-1091`), which runs
+  after the boot has ended, and it is not a boot swap. The boot's end is the post's `bootEnded`.
+No statement changes beyond what `bootOk` and `bootOkR` carry. -/
 axiom bootstrap.wp_proofOne : bootstrap.specOne (GF := GF) (hG := hG)
 
 end proof

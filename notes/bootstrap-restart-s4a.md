@@ -71,8 +71,8 @@ unchanged.
 - before: `srvCITriple0 cl k t rt` (`□ srvCIPair cl k t ∗ ⌜rt ≠ 0⌝`)
 - after: `srvCIP cl greg gdn k t rt := srvCIPair cl k t ∗ (⌜rt ≠ 0⌝ ∨ bootIdx greg gdn k)`, with
   `bootIdx greg gdn k := ∃ L π, monoListLbOwn greg (L ++ [π]) ∗ monoNatLbOwn gdn L.length ∗ ⌜π.m0.1 = k⌝`
-  (`InvApply.lean`, persistent). `srvCIP_of_triple0` turns the old predicate into the new one, and
-  `triple0_of_srvCIP` gives the old one back at `rt ≠ 0`.
+  (`InvApply.lean`, persistent). `srvCIP_of_triple0` turns the old predicate into the new one (its
+  converse at `rt ≠ 0`, `triple0_of_srvCIP`, was unused and is removed, after review).
 
 **`isServerCI`** (`InvServer.lean`):
 - before: `srvCIAddr s ↦□ ciIface ci ∗ isCI ci γ.ci (srvCITriple0 cl) ∗ inv applyN (consInv γ Rw)`
@@ -215,5 +215,17 @@ gathering is not written yet.
 - before (`InvRestart.lean`): `"Hthr" ∷ applyThread γA ⟨γA.m0.1, γA.m0.1, W64 0, false⟩`
 - after (proposed): `"Hthr" ∷ ∃ k, applyThread γA ⟨k, γA.m0.1, W64 0, false⟩ ∗ ⌜k = γA.m0.1 ∨ k = W64 0⌝`, a
   `bootWinSt` state. In the `!beExist` recovery Go never reloads `ci` after `SetBackend`, so `k = 0`, as
-  `recoverSnapshot`'s post `⟨if beExist then π0.m0.1 else 0, π0.m0.1, 0, false⟩` says. `NewServer`'s restart
-  accepts either, because its first load reads `γA.m0.1`.
+  `recoverSnapshot`'s post `⟨if beExist then π0.m0.1 else 0, π0.m0.1, 0, false⟩` says.
+
+**Folding it in is blocked (2026-12-02, review item 1).** The consumer is `NewServerR.lean:2493`. It builds
+`applyBuiltR` from `Hthr`, and `applyBuiltR`'s `loopOk` (`InvApplier.lean:111`, keepfix) requires
+`stLoaded γ st = st`, that is `st.k = 0 → γ.m0.1 = 0`. At `k = 0` with `γA.m0.1 ≠ 0` this is false. That is
+exactly the `!beExist` recovery: the new backend holds the snapshot's index, and Go's cache is `0`. Nothing
+between `bootstrap` and the apply loop loads `ci` in Go: the first load is `applyEntries`'
+`ConsistentIndex()`, `server.go:1936`. So `NewServerR`'s proof cannot repair the state with a load. The
+earlier remark that `NewServer`'s restart accepts either state was wrong. The fix is to relax `loopOk`'s
+`stLoaded` conjunct so that an unloaded `0` is allowed when the apply thread holds the load's supply. Here the
+supply is `bootIdx γA.reg γA.dn γA.m0.1` (minted in the boot) with the stored pair's `srvCIPair`. Every apply
+proof that uses `stLoaded_self_k0` from `loopOk` (`applyEntryNormal`, `apply`, `snapshot`, `applyAll`) then
+supplies the right disjunct of `wp_ci_get`'s `st.k = 0 → …` instead. This touches keepfix's apply invariant
+across those proofs, so it waits for the coordinator's go-ahead. `bootOkR`'s `Hthr` is unchanged.
