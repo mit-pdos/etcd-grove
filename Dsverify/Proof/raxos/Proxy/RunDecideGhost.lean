@@ -49,7 +49,7 @@ theorem rd_reg_strOk (γ : QNames) (ids : List GoString) :
 
 theorem rd_decided_ok (γ : QNames) (E : CoPset) (hE : ↑consN ⊆ E) (i : Int) (ids : List GoString) :
     ⊢@{IProp GF} inv consN (consInv γ) -∗ decided γ i ids ={E}=∗
-      ⌜ids ≠ [] ∧ (∀ x ∈ ids, strOk x) ∧ 1 ≤ i ∧ i ≤ 600⌝ := by
+      ⌜ids ≠ [] ∧ (∀ x ∈ ids, strOk x) ∧ 1 ≤ i ∧ i < 1000000⌝ := by
   iintro #Hinv #Hd
   imod (decided_nonempty γ E hE i ids) $$ Hinv Hd with %Hne
   imod (decided_registered γ E hE i ids) $$ Hinv Hd with Hreg
@@ -66,7 +66,7 @@ theorem rd_init_in_log (γ : QNames) (E : CoPset) (hE : ↑consN ⊆ E) (k : Nat
     ⊢@{IProp GF} inv consN (consInv γ) -∗ evIn γ (.init idx k ids0 lead) -∗ initFront γ k (lp + 1) -∗
       ([∗map] i ↦ _u ∈ Pm, initTok γ k i) ={E}=∗
       initFront γ k (lp + 1) ∗ ([∗map] i ↦ _u ∈ Pm, initTok γ k i) ∗
-      ⌜1 ≤ idx ∧ idx ≤ 600 ∧ idx < n⌝ := by
+      ⌜1 ≤ idx ∧ idx < 1000000 ∧ idx < n⌝ := by
   iintro #Hinv #Hev Hfr Htoks
   imod (evIn_bound γ E hE (.init idx k ids0 lead)) $$ Hinv Hev with ⟨-, %Hb⟩
   imod (init_lt_front γ E hE k (lp + 1) idx ids0 lead) $$ Hinv Hev Hfr with ⟨Hfr, %Hlt⟩

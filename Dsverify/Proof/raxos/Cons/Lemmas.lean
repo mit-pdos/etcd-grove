@@ -37,17 +37,25 @@ theorem list_set_self {W : World} {k : Nat} {e : Ev} (hk : W[k]? = some e) : W.s
   · rename_i h; subst h; obtain ⟨h1, h2⟩ := List.getElem?_eq_some_iff.1 hk; simp [h1, h2]
   · rfl
 
-theorem spent_le600 {S : List Ticket} {Tix : GMap Ticket (Nat × Nat)} {Cr : GMap Ticket Unit}
+/-- **The ticket supply is below `10^6`** (`quepaxanet.MaxSlots`: a proxy keeps its timers in a slice
+of `10^6`, `replica/src/proxy.go:164`). The one fact of the workload's size the proof uses: every slot
+is below it (`spent_lt`, `evIn_bound`); the deployment's `len(Servers) * len(Clients) * K < MaxSlots`
+(`WellFormed`) is what will give it once `tickets` is the deployment's (plan step 6). -/
+theorem tickets_length_lt : tickets.length < 1000000 := by
+  have e : tickets.length = 600 := by simp [tickets, serverIds, List.length_flatMap]; rfl
+  omega
+
+theorem spent_lt {S : List Ticket} {Tix : GMap Ticket (Nat × Nat)} {Cr : GMap Ticket Unit}
     {Rd : GMap Nat Nat}
     (hTix : ∀ t, (Tix !! t).isSome → t ∈ tickets)
     (hCr : ∀ t, (Cr !! t).isSome → ∃ cid n, Tix !! t = some (cid, n) ∧ ∃ m, Rd !! cid = some m ∧ n < m)
-    (hNd : S.Nodup) (hS : ∀ t ∈ S, (Cr !! t).isSome) : S.length ≤ 600 := by
+    (hNd : S.Nodup) (hS : ∀ t ∈ S, (Cr !! t).isSome) : S.length < 1000000 := by
   have hsub : ∀ t ∈ S, t ∈ tickets := by
     intro t ht
     obtain ⟨cid, n, h1, -⟩ := hCr t (hS t ht)
     exact hTix t (by rw [h1]; rfl)
   have := (List.subperm_of_subset hNd hsub).length_le
-  have e : tickets.length = 600 := by simp [tickets, serverIds, List.length_flatMap]; rfl
+  have := tickets_length_lt
   omega
 
 theorem recState_snoc (W : World) (e : Ev) (r i : Int) :

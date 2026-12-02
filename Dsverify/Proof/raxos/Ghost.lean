@@ -16,9 +16,9 @@ by the twelve nodes; it is allocated by the run's `start` (package `kit`).
   proxy). Facts: `evIn γ e` (persistent: `e ∈ W`), `decided γ i ids := evIn γ (.decide i ids)`.
   **The slots' bound** (what `instanceTimeouts[proposeIndex]` and the recorders' slot slices
   need): every init token costs a credit, and a proxy mints one credit per frame of the client's
-  it reads, each frame carrying one of the workload's 600 tickets (one per replica and request),
-  each ticket carried by one frame (`tixAt`); so at most 600 credits are spent (`spentLb`), and
-  every slot is in `[1, 600]` (5 server nodes, 6 clients, 20 requests).
+  it reads, each frame carrying one of the workload's tickets (one per replica and request: 600 for
+  5 server nodes, 6 clients, 20 requests), each ticket carried by one frame (`tixAt`); so fewer than
+  `10^6` credits are spent (`spentLb`, `tickets_length_lt`), and every slot is in `[1, 10^6)`.
   Laws: one per kind of step (`cons_*`), each appending its event; `decided_agree`,
   `decided_nonempty` (from `pure.agreement`).
 * **SMR** (`smrInv`, namespace `smrN`): the batch registry (`batchReg γ x b`, persistent: the batch

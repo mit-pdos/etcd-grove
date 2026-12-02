@@ -84,7 +84,7 @@ def ownQ (γ : QNames) (c : QConf) (k : Nat) (pr : Loc) (γq : GName) : IProp GF
     pr.[Proxy, go!"replicatedLog"] ↦ rl ∗ rl ↦* slots ∗ ownSliceCap Slot rl (DFrac.own 1) ∗
     logP γ γs c slots L ∗ smrP γ pr bm ebm L ci D Bm ∗
     pr.[Proxy, go!"lastProposedIndex"] ↦ lp ∗ initFront γ k (sint.Z lp + 1) ∗
-    ⌜0 ≤ sint.Z lp ∧ sint.Z lp ≤ 600⌝ ∗
+    ⌜0 ≤ sint.Z lp ∧ sint.Z lp < 1000000⌝ ∗
     pr.[Proxy, go!"toBeProposed"] ↦ tb ∗ tb ↦* tbs ∗ ownSliceCap GoString tb (DFrac.own 1) ∗
     ([∗list] x ∈ tbs, idP γ γs x) ∗
     decState γ pr ∗ epochOwn pr ∗

@@ -142,7 +142,7 @@ theorem rd_smrP_set (γ : QNames) (pr bm ebm : Loc) (L : List (Option (List GoSt
   rw [List.getElem?_set_ne (Ne.symm hne)]; exact Hp.2.2.2 i hi
 
 theorem rd_smrP_snoc (γ : QNames) (pr bm ebm : Loc) (L : List (Option (List GoString))) (c : w64)
-    (D : List (List GoString)) (Bm : GMap GoString Batch) (h73 : L.length + 1 ≤ 601) :
+    (D : List (List GoString)) (Bm : GMap GoString Batch) (h73 : L.length + 1 ≤ 1000000) :
     ⊢@{IProp GF} smrP γ pr bm ebm L c D Bm -∗ smrP γ pr bm ebm (L ++ [none]) c D Bm := by
   iintro H
   iunfold smrP at H

@@ -32,7 +32,7 @@ variable [raxos.replica.src.Assumptions] [raxos.proto.client.Assumptions]
 attribute [local instance] HeapGS.goose_globalGS
 
 theorem rc_msWait_nonneg (p c : w64) (t r : Nat) (ht : t ≤ 40000) (hr : r ≤ 4)
-    (h1 : 0 ≤ sint.Z c) (h2 : sint.Z p ≤ 601) (h3 : sint.Z c < sint.Z p) :
+    (h1 : 0 ≤ sint.Z c) (h2 : sint.Z p ≤ 1000000) (h3 : sint.Z c < sint.Z p) :
     0 ≤ sint.Z (W64 ((t : Int) * (r : Int)) * (p - c)) := by
   have hpc : sint.Z (p - c) = sint.Z p - sint.Z c := by word
   have htr : (t : Int) * r ≤ 160000 := by
@@ -83,7 +83,7 @@ theorem rc_smrP_c_acc (γ : QNames) (pr bm ebm : Loc) (L : List (Option (List Go
     (D : List (List GoString)) (Bm : GMap GoString Batch) :
     ⊢@{IProp GF} smrP γ pr bm ebm L c D Bm -∗
       pr.[Proxy, go!"committedIndex"] ↦ c ∗
-      ⌜sint.Z c = D.length ∧ D.length < L.length ∧ L.length ≤ 601 ∧
+      ⌜sint.Z c = D.length ∧ D.length < L.length ∧ L.length ≤ 1000000 ∧
         ∀ i (h : i < D.length), L[i + 1]? = some (some D[i])⌝ ∗
       (pr.[Proxy, go!"committedIndex"] ↦ c -∗ smrP γ pr bm ebm L c D Bm) := by
   iintro Hsmr
@@ -159,7 +159,7 @@ theorem rc_log_len (γ : QNames) (γs : GName) (cf : QConf) (slots : List Slot)
 theorem rc_issue (γ : QNames) (k : Int) (n p : Int) (t : Ticket) (ids : List GoString) (hnp : n ≤ p) :
     ⊢@{IProp GF} inv consN (consInv γ) -∗ spentLb γ 0 -∗ initFront γ k n -∗ credit γ t -∗
       (⌜p = n⌝ ∨ decided γ (p - 1) ids) ={⊤}=∗
-      initFront γ k (p + 1) ∗ initTok γ k p ∗ ⌜1 ≤ p ∧ p ≤ 600⌝ := by
+      initFront γ k (p + 1) ∗ initTok γ k p ∗ ⌜1 ≤ p ∧ p < 1000000⌝ := by
   iintro #Hc #Hs Hf Hcr Hd
   iapply (issue_ghost γ ⊤ CoPset.subseteq_top k n p t ids hnp) $$ Hc Hs Hf Hcr Hd
 

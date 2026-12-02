@@ -39,7 +39,7 @@ def proposeSummary_spec : Prop :=
   ∀ (γ : QNames) (γs : GName) (cf : QConf) (k : Nat) (pr : Loc) (i : w64) (rl : GoSlice)
     (slots : List Slot) (L : List (Option (List GoString))),
   {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ sharedConsts cf k pr ∗
-      ⌜cf.ok ∧ 1 ≤ k ∧ k ≤ cf.n ∧ sumSlot cf.n cf.ep (sint.Z i) ∧ 1 ≤ sint.Z i ∧ sint.Z i ≤ 600 ∧
+      ⌜cf.ok ∧ 1 ≤ k ∧ k ≤ cf.n ∧ sumSlot cf.n cf.ep (sint.Z i) ∧ 1 ≤ sint.Z i ∧ sint.Z i < 1000000 ∧
         ¬ (sint.Z i < slots.length ∧ ∃ s, slots[sint.nat i]? = some s ∧ s.decided' = true)⌝ ∗
       inv consN (consInv γ) ∗ inv smrN (smrInv γ) ∗ confIs γ cf ∗
       chanField ProposeRequest.ty pr go!"proxyToProposerChan" (proposeReqP γ k) ∗
