@@ -446,6 +446,18 @@ theorem deploy_nodeId (δ : DeployNames) (γp : ProtoNames) (k : Nat) (hk : k < 
   rw [hid]
   iexact Hel
 
+/-- `predsSet` from the three predictions (`GrN.three`, until `Server` is over `nR`). -/
+theorem predsSet_intro (γ : ProtoNames) (ws0 ws1 ws2 : List w64) :
+    predIdIs (GF := GF) γ 0 ws0 ∗ predIdIs γ 1 ws1 ∗ predIdIs γ 2 ws2 ⊢ predsSet γ := by
+  unfold predsSet
+  iintro ⟨H0, H1, H2⟩
+  iexists (fun i : Fin model.nR => if i.val = 0 then ws0 else if i.val = 1 then ws1 else ws2)
+  have e : ([∗list] i ∈ List.finRange model.nR, predIdIs (GF := GF) γ i.val
+      ((fun i : Fin model.nR => if i.val = 0 then ws0 else if i.val = 1 then ws1 else ws2) i)) =
+      iprop(predIdIs γ 0 ws0 ∗ predIdIs γ 1 ws1 ∗ predIdIs γ 2 ws2 ∗ emp) := rfl
+  rw [e]
+  iframe H0 H1 H2
+
 /-- A `Ready` registration's predictions (D13): the registry is full, so the three replica ids'
 predictions are set (`predsSet`), and the caller's is its own recorded one (`regPred`). -/
 theorem deploy_ready (δ : DeployNames) (γp : ProtoNames) (k : Nat) (hk : k < 3) (id : w64)

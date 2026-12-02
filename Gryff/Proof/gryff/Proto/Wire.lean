@@ -149,7 +149,7 @@ def dialStream (γ : GryffNames GF) (a : GoString) (cid : Nat) (full : List w8) 
     IProp GF :=
   iprop(∃ (hs : w32) (body : List w8), ⌜full = u32Le hs ++ body⌝ ∗
     ((∃ (id dst : w32), ⌜hs = id ||| peerMark ∧ id < peerMark⌝ ∗ peerRole γ a id ∗
-        portId γ a dst ∗ peerStreamOk γ.proto (rid3 id) (rid3 dst) body) ∨
+        portId γ a dst ∗ peerStreamOk γ.proto (ridOfW id) (ridOfW dst) body) ∨
      (⌜hs < peerMark⌝ ∗ clientConnAt γ hs cid ∗ ∃ last, clientReqsOk γ hs last body)))
 
 /-- A whole stream the acceptor of `a` writes on connection `cid`. -/
@@ -157,7 +157,7 @@ def acceptStream (γ : GryffNames GF) (a : GoString) (cid : Nat) (full : List w8
     IProp GF :=
   iprop(∃ hs : w32, sentLb cid false (u32Le hs) ∗
     ((∃ (id dst : w32), ⌜hs = id ||| peerMark ∧ id < peerMark⌝ ∗ portId γ a dst ∗
-        peerStreamOk γ.proto (rid3 dst) (rid3 id) full) ∨
+        peerStreamOk γ.proto (ridOfW dst) (ridOfW id) full) ∨
      (⌜hs < peerMark⌝ ∗ msgsOk (clientReplyOk γ hs) full)))
 
 /-- Gryff's protocol for what dialers of a replica's port `a` write. Port: the empty stream is

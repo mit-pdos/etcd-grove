@@ -172,13 +172,12 @@ theorem replica_step (γ : ProtoNames) (k : Fin 3) (p : ProphId) (t : List Ev) (
   have hE1 : (↑gryffN : CoPset) ⊆ ⊤ := CoPset.subseteq_top
   iintro ⟨%hstep, #Hinv, #Hpreds, Htr, Hph, Htok, Hlc1, Hlc2⟩
   unfold predsSet
-  icases Hpreds with ⟨%ws0, %ws1, %ws2, #Hp0, #Hp1, #Hp2⟩
+  icases Hpreds with ⟨%ws, #Hps⟩
   unfold replicaProph
   icases Hph with ⟨%pvs, Hpr, #Hpk⟩
-  ihave #Hpk' := preds_get (GF := GF) γ ws0 ws1 ws2 k $$ [Hp0 Hp1 Hp2]
-  · iframe Hp0 Hp1 Hp2
+  ihave #Hpk' := preds_get (GF := GF) γ ws k $$ Hps
   ihave %hws := predIdIs_agree (GF := GF) γ k.val
-    (((t.map evCodec.enc).flatten ++ evCodec.enc e) ++ wordsOf pvs) (ws3 ws0 ws1 ws2 k)
+    (((t.map evCodec.enc).flatten ++ evCodec.enc e) ++ wordsOf pvs) (ws k)
     $$ [Hpk Hpk']
   · iframe Hpk Hpk'
   unfold gryffInv2
@@ -188,7 +187,7 @@ theorem replica_step (γ : ProtoNames) (k : Fin 3) (p : ProphId) (t : List Ev) (
   icases Hi with ⟨%S, Hreg, Htr3, Hhist, HP, HNP, Hids, HB, Hlin, Hops, Hturns,
     Hconns, Hplacers, HcR, Hcur, Hrx, Hreqs, >%Hf, Hres⟩
   imod Hreg; imod Htr3; imod Hhist; imod HP; imod Hlin; imod Hrx; imod Hreqs
-  ihave %hP := preds_lookup (GF := GF) γ S.P ws0 ws1 ws2 $$ HP Hp0 Hp1 Hp2
+  ihave %hP := preds_lookup (GF := GF) γ S.P ws $$ HP Hps
   imod tracesAuth_update (GF := GF) γ S.T k t e $$ [Htr3 Htr] with ⟨%hTk, Htr3, Htr, #Htlb⟩
   · iframe Htr3 Htr
   subst hTk

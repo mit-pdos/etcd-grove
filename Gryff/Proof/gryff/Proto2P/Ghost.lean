@@ -21,6 +21,8 @@ namespace Perennial.gryff
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode proto dsverify_lab.harness
 open model kahn pure p2
 
+variable [GrN]
+
 section
 variable [GooseExts] {GF : BundledGFunctors} [AllG GF] [InvGS_gen .hasLC GF]
 
@@ -47,9 +49,6 @@ theorem monoList_halves_update {A : Type} [Pos.Countable A] (γt : GName) (l l' 
   imodintro
   iframe H1 H2 Hlb
   ipureintro; rfl
-
-theorem fin3_cases (k : Fin 3) : k = 0 ∨ k = 1 ∨ k = 2 := by
-  revert k; decide
 
 theorem tracesAuth_update (γ : ProtoNames) (T : Fin nR → List Ev) (k : Fin nR) (t : List Ev) (e : Ev) :
     tracesAuth (GF := GF) γ T ∗ traceHalf γ k t ⊢ |==>
@@ -78,42 +77,47 @@ theorem tracesAuth_agree (γ : ProtoNames) (T : Fin nR → List Ev) (k : Fin nR)
 
 /-! ## Predictions -/
 
-/-- The three predictions as a function. -/
-def ws3 (ws0 ws1 ws2 : List w64) : Fin 3 → List w64 :=
-  fun i => if i.val = 0 then ws0 else if i.val = 1 then ws1 else ws2
+theorem preds_lookup_list (γ : ProtoNames) (P : GMap Nat (Option (List w64)))
+    (ws : Fin nR → List w64) : ∀ L : List (Fin nR),
+    ⊢ ghostMapAuth (GF := GF) γ.s2.pred 1 P -∗ ([∗list] i ∈ L, predIdIs γ i.val (ws i)) -∗
+      ⌜∀ i ∈ L, P.lookup i.val = some (some (ws i))⌝
+  | [] => by
+    iintro _ _
+    ipureintro
+    intro i hi
+    cases hi
+  | a :: L => by
+    iintro HP H
+    icases BigSepL.bigSepL_cons.1 $$ H with ⟨Ha, H⟩
+    ihave %hL := preds_lookup_list γ P ws L $$ HP H
+    unfold predIdIs
+    ihave %ha := ghost_map_lookup $$ HP Ha
+    ipureintro
+    intro i hi
+    rcases List.mem_cons.1 hi with rfl | hi
+    · exact ha
+    · exact hL i hi
 
-theorem preds_lookup (γ : ProtoNames) (P : GMap Nat (Option (List w64))) (ws0 ws1 ws2 : List w64) :
-    ⊢ ghostMapAuth (GF := GF) γ.s2.pred 1 P -∗ predIdIs γ 0 ws0 -∗ predIdIs γ 1 ws1 -∗
-        predIdIs γ 2 ws2 -∗
-      ⌜∀ i : Fin 3, P.lookup i.val = some (some (ws3 ws0 ws1 ws2 i))⌝ := by
-  unfold predIdIs
-  iintro HP H0 H1 H2
-  ihave %h0 := ghost_map_lookup $$ HP H0
-  ihave %h1 := ghost_map_lookup $$ HP H1
-  ihave %h2 := ghost_map_lookup $$ HP H2
+theorem preds_lookup (γ : ProtoNames) (P : GMap Nat (Option (List w64))) (ws : Fin nR → List w64) :
+    ⊢ ghostMapAuth (GF := GF) γ.s2.pred 1 P -∗
+        ([∗list] i ∈ List.finRange nR, predIdIs γ i.val (ws i)) -∗
+      ⌜∀ i : Fin nR, P.lookup i.val = some (some (ws i))⌝ := by
+  iintro HP H
+  ihave %h := preds_lookup_list γ P ws _ $$ HP H
   ipureintro
-  intro i
-  rcases fin3_cases i with rfl | rfl | rfl
-  · exact h0
-  · exact h1
-  · exact h2
+  exact fun i => h i (List.mem_finRange i)
 
-theorem preds_get (γ : ProtoNames) (ws0 ws1 ws2 : List w64) (k : Fin 3) :
-    predIdIs (GF := GF) γ 0 ws0 ∗ predIdIs γ 1 ws1 ∗ predIdIs γ 2 ws2 ⊢
-      predIdIs γ k.val (ws3 ws0 ws1 ws2 k) := by
-  rcases fin3_cases k with rfl | rfl | rfl
-  · show _ ⊢ predIdIs γ 0 ws0
-    iintro ⟨H0, -, -⟩; iexact H0
-  · show _ ⊢ predIdIs γ 1 ws1
-    iintro ⟨-, H1, -⟩; iexact H1
-  · show _ ⊢ predIdIs γ 2 ws2
-    iintro ⟨-, -, H2⟩; iexact H2
+theorem preds_get (γ : ProtoNames) (ws : Fin nR → List w64) (k : Fin nR) :
+    ([∗list] i ∈ List.finRange nR, predIdIs (GF := GF) γ i.val (ws i)) ⊢
+      predIdIs γ k.val (ws k) :=
+  BigSepL.bigSepL_mem (Φ := fun i : Fin nR => predIdIs (GF := GF) γ i.val (ws i))
+    (List.mem_finRange k)
 
 /-! ## Event tokens -/
 
-theorem evTok_cases (γ : ProtoNames) (k : Fin 3) (e : Ev) :
+theorem evTok_cases (γ : ProtoNames) (k : Fin nR) (e : Ev) :
     evTok (GF := GF) γ k e ⊢
-      (∃ (m : Msg) (k' : Fin 3) (n : Nat), ⌜e = .msg m⌝ ∗ rxTok γ k' k n m) ∨
+      (∃ (m : Msg) (k' : Fin nR) (n : Nat), ⌜e = .msg m⌝ ∗ rxTok γ k' k n m) ∨
       (∃ (cid rid : w32) (i : RegInput w64), ⌜e.clientReq = some (cid, rid, i)⌝ ∗
         reqTok γ k (sint.Z cid, sint.Z rid) i) ∨
       ⌜e.recv = none ∧ e.clientReq = none⌝ := by
@@ -154,7 +158,7 @@ theorem evTok_cases (γ : ProtoNames) (k : Fin 3) (e : Ev) :
     iintro -; iright; iright; ipureintro; exact ⟨rfl, rfl⟩
 
 /-- Consume the event's token from the invariant's maps. -/
-theorem evTok_consume (γ : ProtoNames) (S : Inv2St) (k : Fin 3) (e : Ev) :
+theorem evTok_consume (γ : ProtoNames) (S : Inv2St) (k : Fin nR) (e : Ev) :
     ghostMapAuth (GF := GF) γ.s2.rx 1 S.rx ∗ ghostMapAuth γ.s2.reqs 1 S.reqs ∗ evTok γ k e ⊢ |==>
       (∃ rx' reqs', ⌜tokStep S k e rx' reqs'⌝ ∗ ghostMapAuth γ.s2.rx 1 rx' ∗
         ghostMapAuth γ.s2.reqs 1 reqs') := by
@@ -306,25 +310,28 @@ namespace Perennial.gryff
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode proto dsverify_lab.harness
 open model kahn pure p2
 
+variable [GrN]
+
 section
 variable {PROP : Type _} [BI PROP] [BIAffine PROP]
 
-theorem ids_update (Φ : Option Nat → Nat → PROP) (M : GMap Nat Nat) (i n : Nat) (hi : i < 3) :
-    ([∗list] j ∈ List.range 3, Φ (M.lookup j) j) ∗ Φ (some n) i ⊢
-      [∗list] j ∈ List.range 3, Φ ((M.insert i n).lookup j) j := by
-  rcases (show i = 0 ∨ i = 1 ∨ i = 2 by omega) with rfl | rfl | rfl
-  · show (Φ (M.lookup 0) 0 ∗ Φ (M.lookup 1) 1 ∗ Φ (M.lookup 2) 2 ∗ emp) ∗ Φ (some n) 0 ⊢
-      Φ (some n) 0 ∗ Φ (M.lookup 1) 1 ∗ Φ (M.lookup 2) 2 ∗ emp
-    iintro ⟨⟨-, H1, H2, -⟩, Hn⟩
-    iframe Hn H1 H2
-  · show (Φ (M.lookup 0) 0 ∗ Φ (M.lookup 1) 1 ∗ Φ (M.lookup 2) 2 ∗ emp) ∗ Φ (some n) 1 ⊢
-      Φ (M.lookup 0) 0 ∗ Φ (some n) 1 ∗ Φ (M.lookup 2) 2 ∗ emp
-    iintro ⟨⟨H0, -, H2, -⟩, Hn⟩
-    iframe Hn H0 H2
-  · show (Φ (M.lookup 0) 0 ∗ Φ (M.lookup 1) 1 ∗ Φ (M.lookup 2) 2 ∗ emp) ∗ Φ (some n) 2 ⊢
-      Φ (M.lookup 0) 0 ∗ Φ (M.lookup 1) 1 ∗ Φ (some n) 2 ∗ emp
-    iintro ⟨⟨H0, H1, -, -⟩, Hn⟩
-    iframe Hn H0 H1
+theorem ids_update (Φ : Option Nat → Nat → PROP) (M : GMap Nat Nat) (i n : Nat) (hi : i < nR) :
+    ([∗list] j ∈ List.range nR, Φ (M.lookup j) j) ∗ Φ (some n) i ⊢
+      [∗list] j ∈ List.range nR, Φ ((M.insert i n).lookup j) j := by
+  have hk : (List.range nR)[i]? = some i := by simp [hi]
+  iintro ⟨H, Hn⟩
+  icases (BigSepL.bigSepL_lookup_acc_impl hk) $$ H with ⟨-, Hback⟩
+  iapply Hback $$ %(fun _ j => Φ ((M.insert i n).lookup j) j) [] [Hn]
+  · imodintro
+    iintro %k %j %hkj %hne Hj
+    have hj : j = k := by
+      obtain ⟨h, e⟩ := List.getElem?_eq_some_iff.1 hkj
+      rw [← e]; simp
+    subst hj
+    simp only [GMap.lookup_insert_ne M n (Ne.symm hne)]
+    iexact Hj
+  · simp only [GMap.lookup_insert]
+    iexact Hn
 
 end
 
@@ -335,10 +342,12 @@ namespace Perennial.gryff
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode proto dsverify_lab.harness
 open model kahn pure p2
 
+variable [GrN]
+
 section
 variable [GooseExts] {GF : BundledGFunctors} [AllG GF] [InvGS_gen .hasLC GF]
 
-theorem tracesAuth_agree' (γ : ProtoNames) (T : Fin 3 → List Ev) (k : Fin 3) (t : List Ev) :
+theorem tracesAuth_agree' (γ : ProtoNames) (T : Fin nR → List Ev) (k : Fin nR) (t : List Ev) :
     ⊢ tracesAuth (GF := GF) γ T -∗ traceHalf γ k t -∗ ⌜T k = t⌝ := by
   iintro H1 H2
   iapply tracesAuth_agree γ T k t
@@ -353,7 +362,7 @@ theorem tracesAuth_lb (γ : ProtoNames) (T : Fin nR → List Ev) (k : Fin nR) (t
   ipureintro; exact h.2
 
 /-- A client request's token names its replica and input. -/
-theorem evTok_req_lookup (γ : ProtoNames) (k : Fin 3) (e : Ev)
+theorem evTok_req_lookup (γ : ProtoNames) (k : Fin nR) (e : Ev)
     (R : GMap OpId (Nat × RegInput w64)) :
     ⊢ ghostMapAuth (GF := GF) γ.s2.reqs 1 R -∗ evTok γ k e -∗
       ⌜∀ cid rid i, e.clientReq = some (cid, rid, i) →
@@ -378,10 +387,12 @@ namespace Perennial.gryff
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode proto dsverify_lab.harness
 open model kahn pure p2
 
+variable [GrN]
+
 section
 variable [GooseExts] {GF : BundledGFunctors} [AllG GF] [InvGS_gen .hasLC GF]
 
-theorem connRep_lookup (γ : ProtoNames) (R : GMap Nat Nat) (conn : Nat) (k : Fin 3) (last : Int) :
+theorem connRep_lookup (γ : ProtoNames) (R : GMap Nat Nat) (conn : Nat) (k : Fin nR) (last : Int) :
     ⊢ ghostMapAuth (GF := GF) γ.s2.connRep 1 R -∗ (⌜last < 0⌝ ∨ connRepIs γ conn k) -∗
       ⌜last < 0 ∨ R.lookup conn = some k.val⌝ := by
   iintro HR (%hl | H)
@@ -390,7 +401,7 @@ theorem connRep_lookup (γ : ProtoNames) (R : GMap Nat Nat) (conn : Nat) (k : Fi
     ihave %h := ghost_map_lookup $$ HR H
     ipureintro; exact Or.inr h
 
-theorem connRep_update (γ : ProtoNames) (R : GMap Nat Nat) (conn : Nat) (k : Fin 3) (last : Int)
+theorem connRep_update (γ : ProtoNames) (R : GMap Nat Nat) (conn : Nat) (k : Fin nR) (last : Int)
     (hn : last < 0 → R.lookup conn = none) :
     ghostMapAuth (GF := GF) γ.s2.connRep 1 R ∗ (⌜last < 0⌝ ∨ connRepIs γ conn k) ⊢ |==>
       (ghostMapAuth γ.s2.connRep 1 (R.insert conn k.val) ∗ connRepIs γ conn k) := by

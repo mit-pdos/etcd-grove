@@ -27,12 +27,14 @@ namespace Perennial.gryff
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode proto
 open model kahn pure p2
 
+variable [GrN]
+
 section
 variable [GooseExts] {GF : BundledGFunctors} [AllG GF] [InvGS_gen .hasLC GF]
 
 /-! ## Witnesses -/
 
-theorem traceHalf_lb (γ : ProtoNames) (k : Fin 3) (t : List Ev) :
+theorem traceHalf_lb (γ : ProtoNames) (k : Fin nR) (t : List Ev) :
     traceHalf (GF := GF) γ k t ⊢ |==> traceHalf γ k t ∗ traceLb γ k t := by
   unfold traceHalf traceLb
   refine (persistent_entails_left (monoListLbOwn_get _ _ _)).trans ?_
@@ -41,7 +43,7 @@ theorem traceHalf_lb (γ : ProtoNames) (k : Fin 3) (t : List Ev) :
   imodintro
   iexact H
 
-theorem traceHalf_lb_prefix (γ : ProtoNames) (k : Fin 3) (t t' : List Ev) :
+theorem traceHalf_lb_prefix (γ : ProtoNames) (k : Fin nR) (t t' : List Ev) :
     traceHalf (GF := GF) γ k t ∗ traceLb γ k t' ⊢ ⌜t' <+: t⌝ := by
   unfold traceHalf traceLb
   iintro ⟨H1, H2⟩
@@ -62,18 +64,11 @@ theorem predIdIs_agree (γ : ProtoNames) (i : Nat) (ws ws' : List w64) :
   ihave %h := ghostMapElem_agree $$ H1 H2
   ipureintro; exact Option.some.inj h
 
-theorem predsSet_intro (γ : ProtoNames) (ws0 ws1 ws2 : List w64) :
-    predIdIs (GF := GF) γ 0 ws0 ∗ predIdIs γ 1 ws1 ∗ predIdIs γ 2 ws2 ⊢ predsSet γ := by
-  unfold predsSet
-  iintro ⟨H0, H1, H2⟩
-  iexists ws0, ws1, ws2
-  iframe H0 H1 H2
-
 /-- **The registration of a prediction** (D13; the master, under its lock, registering replica
 node `n` as replica id `i`, with the registry's `nodeIdIs`): replica id `i`'s slot takes node `n`'s
 recorded prediction. Sound because no replica steps before all three are set (`unset`), and a
 replica id's prediction is its node's (`predNode`). -/
-theorem pred_register (γ : ProtoNames) (n i : Nat) (ws : List w64) (hi : i < 3) (E : CoPset)
+theorem pred_register (γ : ProtoNames) (n i : Nat) (ws : List w64) (hi : i < nR) (E : CoPset)
     (hE : ↑gryffN ⊆ E) :
     gryffInv2 (GF := GF) γ ∗ predSlot γ i ∗ predIs γ n ws ∗ nodeIdIs γ n (W64 i) ⊢
       |={E}=> predIdIs γ i ws := by
@@ -110,7 +105,7 @@ theorem pred_register (γ : ProtoNames) (n i : Nat) (ws : List w64) (hi : i < 3)
   unfold predIdIs
   iexact Hel
 
-theorem streamLb_prefix (γ : ProtoNames) (k q : Fin 3) (ms ms' : List Msg) (h : ms' <+: ms) :
+theorem streamLb_prefix (γ : ProtoNames) (k q : Fin nR) (ms ms' : List Msg) (h : ms' <+: ms) :
     streamLb (GF := GF) γ k q ms ⊢ streamLb γ k q ms' := by
   unfold streamLb
   iintro ⟨%t, H, %hp⟩
@@ -119,7 +114,7 @@ theorem streamLb_prefix (γ : ProtoNames) (k q : Fin 3) (ms ms' : List Msg) (h :
   ipureintro; exact h.trans hp
 
 /-- The sender's own stream, from its trace's lower bound. -/
-theorem streamLb_intro (γ : ProtoNames) (k q : Fin 3) (t : List Ev) :
+theorem streamLb_intro (γ : ProtoNames) (k q : Fin nR) (t : List Ev) :
     traceLb (GF := GF) γ k t ⊢ streamLb γ k q (streamOf k q t) := by
   unfold streamLb
   iintro H
@@ -132,7 +127,7 @@ theorem streamLb_intro (γ : ProtoNames) (k q : Fin 3) (t : List Ev) :
 /-- **Receive** (a listener of `q` reading `k`'s `n`-th message; for `k = q`, replica `k`'s own
 send to itself, under its lock): with the cursor at `n` and the stream's first `n + 1` messages,
 the token of message `n`. -/
-theorem recv_msg (γ : ProtoNames) (k q : Fin 3) (n : Nat) (ms : List Msg) (m : Msg) (E : CoPset)
+theorem recv_msg (γ : ProtoNames) (k q : Fin nR) (n : Nat) (ms : List Msg) (m : Msg) (E : CoPset)
     (hE : ↑gryffN ⊆ E) (hn : ms.length = n) :
     gryffInv2 (GF := GF) γ ∗ rxCurTok γ k q n ∗ streamLb γ k q (ms ++ [m]) ⊢
       |={E}=> rxCurTok γ k q (n + 1) ∗ rxTok γ k q n m := by
@@ -172,7 +167,7 @@ theorem recv_msg (γ : ProtoNames) (k q : Fin 3) (n : Nat) (ms : List Msg) (m : 
 /-- A message whose receive token replica `k` holds is handled: its step is `.ok` (the pure
 layer's `total_msg`: the message is in flight in the real configuration). The handler refutes its
 dead branches with it. -/
-theorem step_ok_msg (γ : ProtoNames) (k k' : Fin 3) (t : List Ev) (n : Nat) (m : Msg) (E : CoPset)
+theorem step_ok_msg (γ : ProtoNames) (k k' : Fin nR) (t : List Ev) (n : Nat) (m : Msg) (E : CoPset)
     (hE : ↑gryffN ⊆ E) :
     gryffInv2 (GF := GF) γ ∗ traceHalf γ k t ∗ rxTok γ k' k n m ⊢
       |={E}=> traceHalf γ k t ∗ rxTok γ k' k n m ∗
@@ -208,7 +203,7 @@ client request's key is fresh at `k` (from its token: the key guard), and `k` ha
 than 1048576 client requests (the budget: D14, the invariant's `reqBudget`). The remaining guards (the
 recovery trigger's `i < crt q`, the execution's `execGuard`) are the handler's to show from the
 replica's state. -/
-theorem step_ok_free (γ : ProtoNames) (k : Fin 3) (t : List Ev) (e : Ev) (he : e.recv = none)
+theorem step_ok_free (γ : ProtoNames) (k : Fin nR) (t : List Ev) (e : Ev) (he : e.recv = none)
     (hp : e.Producible) (E : CoPset) (hE : ↑gryffN ⊆ E) :
     gryffInv2 (GF := GF) γ ∗ traceHalf γ k t ∗ evTok γ k e ⊢
       |={E}=> traceHalf γ k t ∗ evTok γ k e ∗
@@ -265,7 +260,7 @@ needs no law: `stepR_forceWrite` (`.ok (s, [])` in every state). -/
 
 /-- **A client request** (the run loop's `readChan` / `writeChan` / `rmwChan` cases): with its
 token and its shape (`reqChanP`'s `Ev.Producible`), its step is `.ok`. -/
-theorem step_ok_req (γ : ProtoNames) (k : Fin 3) (t : List Ev) (e : Ev) {cid rid : w32}
+theorem step_ok_req (γ : ProtoNames) (k : Fin nR) (t : List Ev) (e : Ev) {cid rid : w32}
     {i : dsverify_lab.harness.RegInput w64} (hr : e.clientReq = some (cid, rid, i))
     (hp : e.Producible) (E : CoPset) (hE : ↑gryffN ⊆ E) :
     gryffInv2 (GF := GF) γ ∗ traceHalf γ k t ∗ evTok γ k e ⊢
@@ -283,7 +278,7 @@ theorem step_ok_req (γ : ProtoNames) (k : Fin 3) (t : List Ev) (e : Ev) {cid ri
 /-- **The recovery trigger** `(q, i)` (the run loop's `instancesToRecover` case): with its guard
 (`recoverChanP`'s `rowOk q`, `0 ≤ i`, and `i < crtInstance[q]` from `epaxosOwn_crtLb_le`), its
 step is `.ok`. -/
-theorem step_ok_recover (γ : ProtoNames) (k : Fin 3) (t : List Ev) (q i : w32)
+theorem step_ok_recover (γ : ProtoNames) (k : Fin nR) (t : List Ev) (q i : w32)
     (hq : rowOk q = true) (h0 : 0 ≤ sint.Z i) (hc : sint.Z i < sint.Z ((stOf k t).crt q))
     (E : CoPset) (hE : ↑gryffN ⊆ E) :
     gryffInv2 (GF := GF) γ ∗ traceHalf γ k t ⊢
@@ -299,7 +294,7 @@ theorem step_ok_recover (γ : ProtoNames) (k : Fin 3) (t : List Ev) (q i : w32)
 
 /-- **The execution** of `(q, i)` (`strongconnect`'s loop over a popped component): with its guard
 (in the box, its copy committed, `execGuard` from the component: `sccStep`), its step is `.ok`. -/
-theorem step_ok_exec (γ : ProtoNames) (k : Fin 3) (t : List Ev) (q i : w32) (c : Copy)
+theorem step_ok_exec (γ : ProtoNames) (k : Fin nR) (t : List Ev) (q i : w32) (c : Copy)
     (hb : inBox q i = true) (hc : (stOf k t).inst q i = some c) (hs : c.status = St.COMMITTED)
     (hg : execGuard (stOf k t) (sint.Z q, sint.Z i)) (E : CoPset) (hE : ↑gryffN ⊆ E) :
     gryffInv2 (GF := GF) γ ∗ traceHalf γ k t ⊢
@@ -320,7 +315,7 @@ lock): a later trace `t'` (the current half) extends a lower bound `t`; every co
 copy at `t` is still one at `t'` with the same commands, `seq`, `deps` and base (a `Commit` to a
 committed copy carries the same attributes: agreement); an instance present at `t` is present at
 `t'`. -/
-theorem trace_stable (γ : ProtoNames) (k : Fin 3) (t t' : List Ev) (E : CoPset)
+theorem trace_stable (γ : ProtoNames) (k : Fin nR) (t t' : List Ev) (E : CoPset)
     (hE : ↑gryffN ⊆ E) :
     gryffInv2 (GF := GF) γ ∗ traceHalf γ k t' ∗ traceLb γ k t ⊢
       |={E}=> traceHalf γ k t' ∗ ⌜t <+: t' ∧
@@ -355,7 +350,7 @@ theorem trace_stable (γ : ProtoNames) (k : Fin 3) (t t' : List Ev) (E : CoPset)
 /-- **Committed copies in range** (H-X-3; the executor's indexing): every committed or executed
 copy of replica `k`'s state has its dependencies inside the instance space (`< SLOTS`) and CAS
 commands on key 0 (`cmdsOk`); `crtInstance` is at most `SLOTS`. -/
-theorem trace_depsOk (γ : ProtoNames) (k : Fin 3) (t : List Ev) (E : CoPset) (hE : ↑gryffN ⊆ E) :
+theorem trace_depsOk (γ : ProtoNames) (k : Fin nR) (t : List Ev) (E : CoPset) (hE : ↑gryffN ⊆ E) :
     gryffInv2 (GF := GF) γ ∗ traceHalf γ k t ⊢
       |={E}=> traceHalf γ k t ∗ ⌜(∀ n c, committedCopy (stOf k t) n = some c →
           (∀ j : Nat, j < 3 → sint.Z (c.deps.at j) < model.SLOTS) ∧ model.cmdsOk c.cmds = true) ∧

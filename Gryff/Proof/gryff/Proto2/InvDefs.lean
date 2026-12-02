@@ -315,10 +315,11 @@ registry's invariant, `deployInv`, which spends slot `i` at the `i`-th registrat
 def predSlot (γ : ProtoNames) (i : Nat) : IProp GF :=
   ghostMapElem γ.s2.pred i (DFrac.own 1) (none : Option (List w64))
 
-/-- All three replica ids' predictions are set (persistent): what a replica needs before its
-first step (D13: the registry's `Ready` answer gives it, before `NewReplica`). -/
+/-- Every replica id's prediction is set (persistent; `ws i` is replica id `i`'s): what a
+replica needs before its first step (D13: the registry's `Ready` answer gives it, before
+`NewReplica`). -/
 def predsSet (γ : ProtoNames) : IProp GF :=
-  iprop(∃ ws0 ws1 ws2, predIdIs γ 0 ws0 ∗ predIdIs γ 1 ws1 ∗ predIdIs γ 2 ws2)
+  iprop(∃ ws : Fin nR → List w64, [∗list] i ∈ List.finRange nR, predIdIs γ i.val (ws i))
 
 /-- Replica node `n` has not claimed its replica id's start resources from the registry
 (exclusive; the start gives it to node `n`'s boot; `deploy_claim`). -/
