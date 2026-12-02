@@ -68,6 +68,15 @@ noncomputable def randomConfChange [GooseExts] [GoGlobalContext] : GoString :=
 noncomputable def propose [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/raft/kvraft/kvsimple.propose"
 
+noncomputable def reconfigure [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/mit-pdos/etcd-grove/examples/raft/kvraft/kvsimple.reconfigure"
+
+noncomputable def put [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/mit-pdos/etcd-grove/examples/raft/kvraft/kvsimple.put"
+
+noncomputable def get [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/mit-pdos/etcd-grove/examples/raft/kvraft/kvsimple.get"
+
 noncomputable def Check [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/raft/kvraft/kvsimple.Check"
 
@@ -252,8 +261,8 @@ noncomputable def randomConfChange.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeV2.ty)))) (Var "$res0")))))
 
-/-- propose proposes the operation op (kvraft.EncodeOp) through raft's log and returns its answer,
-    retrying at random replicas until one answers. op is the same at every retry, so it takes
+/-- propose runs the operation op (kvraft.EncodeOp) through raft's log and returns its answer,
+    retrying at random replicas until one answers; op is the same at every retry, so it takes
     effect once (kvraft applies an operation's encoding once).
 
     go: kvsimple.go:105:6 -/
@@ -297,22 +306,13 @@ noncomputable def propose.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))))
   (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0"))))))
 
-/-- Check is the checker's machine: while a goroutine of its own proposes random configuration
-    changes forever, it writes "x" := "1", reads "x" back, and panics unless the read returns "1".
+/-- reconfigure proposes one random membership change at a random replica, ignoring the answer.
 
-    That one comparison is a linearizability check: the checker is the only client that writes,
-    and its Get starts after its Put has been answered, so a linearizable store returns "1".
-
-    go: kvsimple.go:118:6 -/
-noncomputable def Check.impl [GooseExts] [GoGlobalContext] : val :=
+    go: kvsimple.go:114:6 -/
+noncomputable def reconfigure.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Seq (App (Val exceptionDo)
   (Let "d" (App (Val (GoInstruction (GoAlloc Deployment.ty))) (Var "d"))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$go" (Lam BAnon
-  (Seq (App (Val exceptionDo)
-  (App (App (App (Val doFor) (Lam BAnon
-  (Val #true))) (Lam BAnon
   (App (Val doExecute)
   (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad Deployment.ty))) (Var "d"))
   (App (App (Val (GoInstruction (FuncResolve randomReplica []))) (Val #())) (Var "$a0")))
@@ -323,36 +323,90 @@ noncomputable def Check.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (FuncResolve randomConfChange []))) (Val #())) (Var "$a0"))))
   (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.PutConfChange []))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (App (App (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.Request []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3")))))))))
+  (Val #())))
+
+/-- put writes v at k (operation id 1: the checker's only Put).
+
+    go: kvsimple.go:119:6 -/
+noncomputable def put.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "d"
+  (Lam "k"
+  (Lam "v"
+  (Seq (App (Val exceptionDo)
+  (Let "v" (App (Val (GoInstruction (GoAlloc go.string))) (Var "v"))
+  (Let "k" (App (Val (GoInstruction (GoAlloc go.string))) (Var "k"))
+  (Let "d" (App (Val (GoInstruction (GoAlloc Deployment.ty))) (Var "d"))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad Deployment.ty))) (Var "d"))
+  (Let "$a1" (Let "$a0" (Val #(W64 1))
+  (Let "$a1" (Val #(W8 1))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad go.string))) (Var "k"))
+  (Let "$a3" (App (Val (GoInstruction (GoLoad go.string))) (Var "v"))
+  (App (App (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.EncodeOp []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3"))))))
+  (App (App (App (Val (GoInstruction (FuncResolve propose []))) (Val #())) (Var "$a0")) (Var "$a1")))))))))
+  (Val #())))))
+
+/-- get reads k through raft's log (operation id 2: the checker's only Get).
+
+    go: kvsimple.go:124:6 -/
+noncomputable def get.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "d"
+  (Lam "k"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "k" (App (Val (GoInstruction (GoAlloc go.string))) (Var "k"))
+  (Let "d" (App (Val (GoInstruction (GoAlloc Deployment.ty))) (Var "d"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad Deployment.ty))) (Var "d"))
+  (Let "$a1" (Let "$a0" (Val #(W64 2))
+  (Let "$a1" (Val #(W8 2))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad go.string))) (Var "k"))
+  (Let "$a3" (Val #(go!""))
+  (App (App (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.EncodeOp []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3"))))))
+  (App (App (App (Val (GoInstruction (FuncResolve propose []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0"))))))
+
+/-- Check is the checker's machine: while a goroutine of its own reconfigures the cluster forever,
+    it writes "x" := "1", reads "x" back, and panics unless the read returns "1".
+
+    That one comparison is a linearizability check: the checker is the only client that writes,
+    and its Get starts after its Put has been answered, so a linearizable store returns "1".
+
+    go: kvsimple.go:133:6 -/
+noncomputable def Check.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "d"
+  (Seq (App (Val exceptionDo)
+  (Let "d" (App (Val (GoInstruction (GoAlloc Deployment.ty))) (Var "d"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$go" (Lam BAnon
+  (Seq (App (Val exceptionDo)
+  (App (App (App (Val doFor) (Lam BAnon
+  (Val #true))) (Lam BAnon
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad Deployment.ty))) (Var "d"))
+  (App (App (Val (GoInstruction (FuncResolve reconfigure []))) (Val #())) (Var "$a0"))))))
   (Lam BAnon
   (Val #()))))
   (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad Deployment.ty))) (Var "d"))
-  (Let "$a1" (Let "$a0" (Val #(W64 2))
-  (Let "$a1" (Val #(W8 2))
-  (Let "$a2" (Val #(go!"x"))
-  (Let "$a3" (Val #(go!""))
-  (App (App (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.EncodeOp []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3"))))))
-  (App (App (App (Val (GoInstruction (FuncResolve propose []))) (Val #())) (Var "$a0")) (Var "$a1"))))
-  (Let "got" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "got")) (Val #(go!"1"))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad Deployment.ty))) (Var "d"))
+  (Let "$a1" (Val #(go!"x"))
+  (App (App (App (Val (GoInstruction (FuncResolve get []))) (Val #())) (Var "$a0")) (Var "$a1")))) (Val #(go!"1"))))))
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (Convert go.string (go.GoType.InterfaceType [])))) (Val #(go!"kvsimple: a Get did not return the value of the Put before it")))
   (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
   (App (Val doExecute)
   (Val #())))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "got") (Var "$r0")))))))))
-  (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (GoLoad Deployment.ty))) (Var "d"))
-  (Let "$a1" (Let "$a0" (Val #(W64 1))
-  (Let "$a1" (Val #(W8 1))
-  (Let "$a2" (Val #(go!"x"))
-  (Let "$a3" (Val #(go!"1"))
-  (App (App (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.EncodeOp []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3"))))))
-  (App (App (App (Val (GoInstruction (FuncResolve propose []))) (Val #())) (Var "$a0")) (Var "$a1"))))))))
+  (Let "$a1" (Val #(go!"x"))
+  (Let "$a2" (Val #(go!"1"))
+  (App (App (App (App (Val (GoInstruction (FuncResolve put []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))))))
   (App (Val doExecute)
   (Fork
   (App (Var "$go") (Val #()))))))))
@@ -438,6 +492,9 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   randomReplica_unfold : FuncUnfold randomReplica [] randomReplica.impl
   randomConfChange_unfold : FuncUnfold randomConfChange [] randomConfChange.impl
   propose_unfold : FuncUnfold propose [] propose.impl
+  reconfigure_unfold : FuncUnfold reconfigure [] reconfigure.impl
+  put_unfold : FuncUnfold put [] put.impl
+  get_unfold : FuncUnfold get [] get.impl
   Check_unfold : FuncUnfold Check [] Check.impl
   import_time_Assumption : _root_.Perennial.time.Assumptions
   import_primitive_Assumption : _root_.Perennial.github_com.goose_lang.primitive.Assumptions
@@ -451,6 +508,9 @@ attribute [instance] Assumptions.Deployment_instance
   Assumptions.randomReplica_unfold
   Assumptions.randomConfChange_unfold
   Assumptions.propose_unfold
+  Assumptions.reconfigure_unfold
+  Assumptions.put_unfold
+  Assumptions.get_unfold
   Assumptions.Check_unfold
   Assumptions.import_time_Assumption
   Assumptions.import_primitive_Assumption

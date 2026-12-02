@@ -62,8 +62,8 @@ func Replica(d Deployment, i uint64) {
 		stepDownOnRemoval, maxSizePerMsg, maxCommittedSizePerReady, maxInflightMsgs)
 }
 
-// opTimeout is how long the checker waits at one replica for an answer (kvraft.Request needs
-// one: a replica that is down or partitioned never answers).
+// opTimeout is how long a request (propose, reconfigure) waits at one replica for an answer:
+// kvraft.Request needs one, since a replica that is down or partitioned never answers.
 const opTimeout = 300 * time.Millisecond
 
 // below is a random number in [0, n) (0 if n is 0).
@@ -99,8 +99,8 @@ func randomConfChange(d Deployment) *pb.ConfChangeV2 {
 	return cc
 }
 
-// propose proposes the operation op (kvraft.EncodeOp) through raft's log and returns its answer,
-// retrying at random replicas until one answers. op is the same at every retry, so it takes
+// propose runs the operation op (kvraft.EncodeOp) through raft's log and returns its answer,
+// retrying at random replicas until one answers; op is the same at every retry, so it takes
 // effect once (kvraft applies an operation's encoding once).
 func propose(d Deployment, op []byte) string {
 	for {
@@ -110,8 +110,23 @@ func propose(d Deployment, op []byte) string {
 	}
 }
 
-// Check is the checker's machine: while a goroutine of its own proposes random configuration
-// changes forever, it writes "x" := "1", reads "x" back, and panics unless the read returns "1".
+// reconfigure proposes one random membership change at a random replica, ignoring the answer.
+func reconfigure(d Deployment) {
+	kvraft.Request(randomReplica(d), kvraft.ReqConf, opTimeout, kvraft.PutConfChange(nil, randomConfChange(d)))
+}
+
+// put writes v at k (operation id 1: the checker's only Put).
+func put(d Deployment, k, v string) {
+	propose(d, kvraft.EncodeOp(1, kvraft.OpPut, k, v))
+}
+
+// get reads k through raft's log (operation id 2: the checker's only Get).
+func get(d Deployment, k string) string {
+	return propose(d, kvraft.EncodeOp(2, kvraft.OpGet, k, ""))
+}
+
+// Check is the checker's machine: while a goroutine of its own reconfigures the cluster forever,
+// it writes "x" := "1", reads "x" back, and panics unless the read returns "1".
 //
 // That one comparison is a linearizability check: the checker is the only client that writes,
 // and its Get starts after its Put has been answered, so a linearizable store returns "1".
@@ -119,16 +134,13 @@ func Check(d Deployment) {
 	if !WellFormed(d) {
 		return
 	}
-	// reconfigure forever: a random change at a random replica, never waiting for it to be
-	// committed (a replica that is not the leader forwards it; one that is down drops it)
 	go func() {
 		for {
-			kvraft.Request(randomReplica(d), kvraft.ReqConf, opTimeout, kvraft.PutConfChange(nil, randomConfChange(d)))
+			reconfigure(d) // one random membership change, at a random replica
 		}
 	}()
-	propose(d, kvraft.EncodeOp(1, kvraft.OpPut, "x", "1"))
-	got := propose(d, kvraft.EncodeOp(2, kvraft.OpGet, "x", ""))
-	if got != "1" {
+	put(d, "x", "1")
+	if get(d, "x") != "1" {
 		panic("kvsimple: a Get did not return the value of the Put before it")
 	}
 }

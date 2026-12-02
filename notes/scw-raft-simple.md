@@ -9,14 +9,17 @@ Branch `scw-raft-simple/2026-12-02`. Go: `examples/raft/kvraft/kvsimple/` (`kvsi
 `kvsimple_test.go`). Statement draft (it elaborates; no proof yet):
 `KvRaft/Spec/github_com/mit_pdos/etcd_grove/examples/raft/kvraft/kvsimple/TopLevelRobustness.lean`.
 
-Revised twice the same day on Upamanyu's reviews ("just do a write, then a read, then an assertion,
+Revised three times the same day on Upamanyu's reviews ("just do a write, then a read, then an assertion,
 with a concurrent thread doing random reconfiguration. I don't see reconfig in this Check
 function"). The first version had a loop of four Puts, each followed by a Get and a Read of two
 keys, and separate reconfiguration machines (`Reconfigure`, `Deployment.Reconfigurers`). The
 second version moved the reconfiguration into a `go reconfigure(d)` with a random pause. On the
 second review ("I want to see the reconfigure calls more visible ... the loop that runs forever,
 with NO pauses because the SCW doesn't need to do any timing things, in the Check function"), the
-loop is written in `Check` itself, with no pause. This note describes that version.
+loop is written in `Check` itself, with no pause. On the third ("What is kvraft.ReqConf and
+opTimeout in kvraft.Request? I want something concise that abstracts away the irrelevancies in a
+helper function"), the requests went into three one-line helpers, `reconfigure`, `put` and `get`.
+This note describes that version.
 
 ## What the statement says
 
@@ -41,9 +44,10 @@ is no premise on `d`: every program checks `WellFormed(d)` first and returns if 
   (`RunNode.wp_proof`, crash-safe) and client request (`Request.spec`) are exactly the two pieces a
   simple workload needs. A sibling module with its own `go.mod` would need a project, a part and
   its own copies of kvraft's modules. A subpackage needs one line in `etc/goose.py`.
-- **`Check` is the whole story**: `go func() { for { kvraft.Request(<random replica>, ReqConf, …,
-  randomConfChange(d)) } }()`, then `propose` of the Put, then `propose` of the Get, then
-  `if got != "1" { panic }`. There is no porcupine, history, model or loop.
+- **`Check` is the whole story**: `go func() { for { reconfigure(d) } }()`, then `put(d, "x", "1")`,
+  then `if get(d, "x") != "1" { panic }`. The wire details are in helpers next to it:
+  `reconfigure` (one `ReqConf` of `randomConfChange(d)` at a random replica, answer ignored), and
+  `put`/`get` (`propose` of `EncodeOp` with ids 1 and 2). There is no porcupine, history, model or loop.
   `propose` retries at random replicas until one answers, with the same encoding each time
   (operation ids 1 and 2; kvraft applies an encoding once). Only the checker writes, and its Get
   starts after its Put is answered, so in any linearizable store the Get returns `"1"`. The doc
@@ -52,8 +56,8 @@ is no premise on `d`: every program checks `WellFormed(d)` first and returns if 
   committed write survives reconfigurations and crashes. The read index would add a second read
   path and a second comparison, and the request was one Get.
 - **The reconfiguration goroutine**, inline in `Check`, loops forever with no pause. Each
-  iteration proposes a random `ConfChangeV2` (`randomConfChange`) at a random replica, without
-  waiting for the commit. The loop has no timing of its own. The only timeout is `kvraft.Request`'s
+  iteration (`reconfigure`) proposes a random `ConfChangeV2` (`randomConfChange`) at a random
+  replica, without waiting for the commit. The loop has no timing of its own. The only timeout is `kvraft.Request`'s
   `opTimeout` (300 ms), which it needs to return from a replica that is down or partitioned. Each
   request waits for the replica's `ProposeConfChange` to return, so the loop runs at the speed of
   request round trips; against a replica that is down, the dial is refused at once and the loop
