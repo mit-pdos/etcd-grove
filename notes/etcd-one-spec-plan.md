@@ -206,7 +206,7 @@ Spec-tier and defs-tier drafts of steps 1 (scratch check) and 2; no existing spe
 ## CS-3 (2026-12-02, agent CS-3 of etcd-grove-03)
 
 CS-2's "Not done", with AR-6's caveats (`/shared/tmp/ar6/verdict.md`: both dist drafts SOUND WITH CAVEATS) folded
-in. Drafts only: no `axiom`/`sorry`/`opaque`, no existing spec, axiom or trusted text changed. Checked by `etc/lean-check.py -a` (0 errors, all three files); the module build (`/shared/tmp/t7/cs3-build.log`) was queued for a slot when CS-3 ended.
+in. Drafts only: no `axiom`/`sorry`/`opaque`, no existing spec, axiom or trusted text changed. Checked by `etc/lean-check.py -a` (0 errors, all three files); build 20261202-150946-1990777 green.
 - **Guards vs `k8s-crash-scope/2026-12-01`** (fetched, `19c56e5151`): the two guard expressions were already the
   branch's (`"%Haufit" ∷ ⌜on = true → authRecordsFit⌝`, `(Γ.auth = true → grpcRepliesFit)`); their comments (KC-8 with
   AR-4's C2; KC-9 with AR-5's C1-C3) are now copied verbatim into `NewServerDistCanonical.lean` and
