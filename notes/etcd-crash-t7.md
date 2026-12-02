@@ -1198,3 +1198,31 @@ the three open items (WAL area tie, the image's split, the stop token in the slo
   either arm), `Hlc3 : £ 3`, `Htkb`, `Hnc`, `Hclose`, the lessor half/slot: `WP NewServer(cfg) {{ Φ' }}` under
   `nsStepC true γl cv lg …`'s pre `Hpre` and continuation `HΦ'`.
 - Build 20261202-232712-1914655 (target MemberCrashBoot) green; TCB `--check` matches (370/0/89); sorries 3 as before; no axiom/opaque.
+
+## P4-24 (2026-12-02, agent P4-24 of etcd-grove-03): the boot's arms split, the first start's slot allocated; `hNS` not applied
+
+**START HERE.**
+- **Done** (`1842f6b12e`): in `member_crash_boot`, P4's goal split on `Hb`'s two arms. First start: P4-22's
+  allocation applied (`srvKeepFirst_alloc` at `{ (memberClD c d boot).γ with reg := r }`, key `srvKeyF ρ`, mask
+  `⊤ \ memberGenN`), `Hclose` closed at the booted arm (`iexists r, γd, RaftState.init, srvKeyF ρ, γph, γt`: no
+  `srvKeepInv_of_reg` needed since P4-23), `imodintro`, `Hnc` framed. Import `MemberSlotAlloc` (defs tier) added.
+- **Two `sorry`s in `member_crash_boot`** (each arm's goal stated in a comment beside it; the theorem's sorry count
+  is unchanged, one declaration):
+  1. first start (`-- P4's remaining goal (P4-24), first start`): `WP NewServer(cfg) {{ Φ' }}` from `Hpre`, `HΦ'`,
+     `memberBoot`'s rows (`Hnb Hsrl Hidc … Hreg`, `γd`, `Hsloc`), `Hwbk : wal.bootResK (memberCfgD d i)`, `Hva`,
+     `#Hkinv` (at `(memberCfgD d i).DataDir'`), `Hph`, the lessor `Hlh Hls`, `Hcf'`, `#Hpaf #Hown #Hat`, `#Hcfg`;
+  2. restart: the goal as in P4-23's "P4's remaining goal", from `Hb`'s restart arm.
+- **Next (first start), a gap found:** `specArmF_distK`'s pre needs `#Hboot : bootstrapContract cfg U γ id ctxs N
+  dir`. `MainLogger.wp_proof` gets it from `bootPremiseDist_of_specDist wp_bootstrap_dist (2^48-1) ps`
+  (`BootDist.lean:126`, needs `ThreadBoundLe 2^29`, `ReceiptBoundLe 2^60`); `member_crash_boot` has no
+  `bootstrap.specDist` hypothesis. Proposal (a decide-yourself extra premise per common-rules, member_crash_boot has
+  no caller yet): add `(wp_bootstrap_dist : ∀ L, ∀ [MemStorReg _], bootstrap.specDist (hG := ⟨G, atCtx L⟩))`.
+  The other pure premises: `storage.diskOk` = `Henv.disk`, `apply.backendUnderQuota` = `Henv.underQuota`,
+  `openMmapOk` = `storage.openMmapOk_of_quota_zero _ rfl`, auth fit vacuous (`on = false`), `#Hcci` by
+  `context.isClosedchanInit_of_init`, `#Hpeers` as `MainLogger.lean:165` from `Hpaf`. Then: `Pre` from
+  `⌜srvKeyF ρ = srvKeyF ρ⌝`, `Hwbk` (needs `wal.bootResK` transported: `memberCfg … .DataDir' =
+  memberDirCfg … .DataDir'` from `configRepr` (`cv = configOf d m _`, `memberDataDir` literal) and
+  `srvWalDirOf_lit`), `Hva`, `Hkinv` rewritten at that `DataDir'`, `Hph`; `Ok`/`Err` dropped; the post as
+  `MainLogger.lean:338-400` but `isServerBuiltC_of_gapK .off … rfl` with `srvStop.slot_intro … Hkeep` in place of
+  `isServerBuilt_of_gap`, into `memberBuiltLK true`; `srvNet { c.γ with reg := r } = srvNet c.γ` by `rfl` (check).
+- Build 20261202-233841-1994299 (target MemberCrashBoot, its only leaf) green; TCB `--check` 370/0/89 unchanged.
