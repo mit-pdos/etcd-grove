@@ -450,3 +450,13 @@ table per keep piece: source in today's proof, change needed). No Lean changed.
   (not in `wp_proofGAtA`'s context / not in `wal.bootOk`): they go with decision (B).
 - Next: item 3, `NewServer.wp_proofGAtA_keeps` (insertion points and the partial row `srvKeepRowP` in the plan's
   § CS-5), with `wp_proofGAtA` its corollary.
+
+## CS-6 (2026-12-02, agent CS-6 of etcd-grove-03): `wp_proofGAtA_keeps` proved
+
+**START HERE.** `notes/etcd-one-spec-plan.md` § "CS-6".
+- Done: `srvKeepRowP` (the partial keep row) with `srvKeepRowP_row` (to `srvKeepRow` given (B)'s facts) in
+  `DataDir.lean`; `NewServer.wp_proofGAtA_keeps` (post: `srvBuiltGK` ∗ `srvKeepRowP γ id cfg.DataDir'
+  cfg.DedicatedWALDir' γrn`), `wp_proofGAtA` its corollary. No axiom, sorry or opaque; `specGAtA` unchanged.
+- Build: leaves 20261202-154623-2303703, full 20261202-155441-2323276 (green); TCB `--check` matches (370 axioms, 0 sorries, 89 opaques).
+- Next: decision (B), then the fresh arm of `specCanon` from `_keeps`.
+

@@ -322,3 +322,31 @@ Item 3 (not started: the proof is 2.6k lines; the insertion points, for the next
 - provide it at `:2196` (after `isplitr · icases HM …`): `isplitl [Hkeep]`. Carry `Hkeep` (assembled once all
   pieces exist, after `:1280`) through the 900 lines in between; watch every `isplitr [..]`/`rotate_left` whose
   continuation is the left goal.
+
+## CS-6 (2026-12-02, agent CS-6 of etcd-grove-03): `NewServer.wp_proofGAtA_keeps` proved, `wp_proofGAtA` its corollary
+
+Done (internal, no trust change, no statement of a top-level result; `NewServer.specGAtA`'s text unchanged):
+- `srvKeepRowP γ id dd wd γrn` (`DataDir.lean`, defs tier, section `keepP`, free of the file system extension's
+  instances): `srvSnapKeep γ id dd ∗ ∃ νk h cid, ⌜γrn.node = γ ∧ γrn.id = id ∧ νk = γrn.walK ∧ h = γrn.wal.h ∧
+  h.dir = wd ∧ h.md = walMetaEnc id cid⌝ ∗ srvDurKeep γ id νk h ∗ srvWalKeep h`: `srvKeepRow` without the spine
+  and the root geometry, the WAL directory as the proof has it (`wd := cfg.DedicatedWALDir'`). The stop's token is
+  in it (`srvDurKeep`'s), so the post's built part is `srvBuiltGK`.
+- `srvKeepRowP_row`: `srvKeepRowP γ id dd (srvWalDirOf dd) γrn ∗ ⌜(dd, jd) ∈ h.R ∧ (h.r, h.jr) ∈ h.R ∧ h.r ≠ dd ∧
+  IsUnder h.r h.dir⌝ ∗ osSpineDur jd [member, snap] J ⊢ srvKeepRow γ id dd γrn` (at `h := γrn.wal.h`): what (B)
+  supplies, plus `cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir'` (`BootParts.lean:304`, sealed in `wal.bootRes`).
+  `srvKeepRowP_stop` (the stop's token out), `storage_walOpen_keep` (an open share's `walAreaOk` with
+  `walCrashTok` gives `srvWalKeep`, the share kept). The three `*_unkeep` lemmas moved into `keepP` (they never
+  used the extension's instances; `NewServer.lean` has none).
+- `NewServer.wp_proofGAtA_keeps` (`NewServer.lean`): the old proof, its conclusion an inline copy of `specGAtA` with
+  `srvBuiltGK` and `srvKeepRowP γ id cfg.DataDir' cfg.DedicatedWALDir' γrn` after the arm's pure conjunct. Changes:
+  `bootOk_startK`'s `walCrashTok` kept and `storage_walOpen_keep` applied to `Hwalo`; `Hwmeta` persistent;
+  `hNS`'s two crash tokens kept; the loop's share built as `rnWalTokLK` (the stop's token not spent there);
+  `snapDirKeep_handle`'s keep kept; `Hkeep` assembled right after it and framed at the post.
+- `NewServer.wp_proofGAtA` (same hypotheses, same statement): from `_keeps`, `srvKeepRowP_stop` then
+  `srvBuiltGK_unkeep`.
+
+Build: full 20261202-155441-2323276 green; TCB `--check` matches (370/0/89).
+
+Next: decision (B) (spine, root geometry, the WAL directory's equation from `bootstrap`'s contract), then
+`specCanon`'s fresh arm from `_keeps` with `srvKeepRowP_row`.
+
