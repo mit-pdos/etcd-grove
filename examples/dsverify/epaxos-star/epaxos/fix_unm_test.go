@@ -48,7 +48,7 @@ func TestUnmarshalReportsCommandError(t *testing.T) {
 		&PrepareReply{AcceptorId: 1, Replica: 0, Instance: 0, Command: []state.Command{cmd}},
 		&PreAccept{LeaderId: 0, Replica: 0, Instance: 0, Command: []state.Command{cmd}},
 		&Commit{LeaderId: 0, Replica: 0, Instance: 0, Command: []state.Command{cmd}},
-		&TryPreAccept{LeaderId: 0, Replica: 0, Instance: 0, Command: []state.Command{cmd}},
+		&Validate{LeaderId: 0, Replica: 0, Instance: 0, Command: []state.Command{cmd}},
 	}
 	for _, m := range msgs {
 		var b bytes.Buffer

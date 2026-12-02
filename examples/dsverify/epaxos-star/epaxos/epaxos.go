@@ -42,25 +42,27 @@ const HT_INIT_SIZE = 200000
 
 type Replica struct {
 	*replica.Replica
-	prepareChan           chan fastrpc.Serializable
-	preAcceptChan         chan fastrpc.Serializable
-	acceptChan            chan fastrpc.Serializable
-	commitChan            chan fastrpc.Serializable
-	prepareReplyChan      chan fastrpc.Serializable
-	preAcceptReplyChan    chan fastrpc.Serializable
-	preAcceptOKChan       chan fastrpc.Serializable
-	acceptReplyChan       chan fastrpc.Serializable
-	tryPreAcceptChan      chan fastrpc.Serializable
-	tryPreAcceptReplyChan chan fastrpc.Serializable
-	prepareRPC            uint8
-	prepareReplyRPC       uint8
-	preAcceptRPC          uint8
-	preAcceptReplyRPC     uint8
-	acceptRPC             uint8
-	acceptReplyRPC        uint8
-	commitRPC             uint8
-	tryPreAcceptRPC       uint8
-	tryPreAcceptReplyRPC  uint8
+	prepareChan        chan fastrpc.Serializable
+	preAcceptChan      chan fastrpc.Serializable
+	acceptChan         chan fastrpc.Serializable
+	commitChan         chan fastrpc.Serializable
+	prepareReplyChan   chan fastrpc.Serializable
+	preAcceptReplyChan chan fastrpc.Serializable
+	preAcceptOKChan    chan fastrpc.Serializable
+	acceptReplyChan    chan fastrpc.Serializable
+	validateChan       chan fastrpc.Serializable
+	validateOKChan     chan fastrpc.Serializable
+	waitingChan        chan fastrpc.Serializable
+	prepareRPC         uint8
+	prepareReplyRPC    uint8
+	preAcceptRPC       uint8
+	preAcceptReplyRPC  uint8
+	acceptRPC          uint8
+	acceptReplyRPC     uint8
+	commitRPC          uint8
+	validateRPC        uint8
+	validateOKRPC      uint8
+	waitingRPC         uint8
 	// the space of all instances (used and not yet used)
 	InstanceSpace [][]*Instance
 	// highest active instance numbers that this replica knows about
@@ -68,9 +70,9 @@ type Replica struct {
 	// highest committed instance per replica that this replica knows about
 	CommittedUpTo []int32
 	// instance up to which all commands have been executed (including iteslf)
-	ExecedUpTo       []int32
-	exec             *Exec
-	conflicts        []map[state.Key]*InstPair
+	ExecedUpTo []int32
+	exec       *Exec
+	conflicts  []map[state.Key]*InstPair
 	// per row, the last instance holding a SCAN and the last holding a PUT (fix S1: a SCAN
 	// interferes with a PUT of any key in its range, state.Conflict; a SCAN depends on every row's
 	// last PUT and a PUT on every row's last SCAN, a superset of the interfering ones)
@@ -104,6 +106,9 @@ type Replica struct {
 	// EPaxos*'s f (quorums of n - f) and e (fast quorums of n - e): configureQuorums
 	quorumF int
 	fastE   int
+	// EPaxos* recoveries of this replica waiting for their potentially invalidating instances
+	// (Fig. 5 line 27)
+	waitingRecoveries []*instanceId
 }
 
 type InstPair struct {
@@ -122,6 +127,14 @@ type Instance struct {
 	bfilter        any
 	proposeTime    int64
 	id             *instanceId
+	// EPaxos*'s initCmd and initDep (Fig. 3 lines 7-8, Fig. 5 lines 42-43): the payload and the
+	// dependencies (seq, deps) of the instance's PreAccept or of the last Validate received; nil
+	// initCmds is the paper's bottom
+	initCmds []state.Command
+	initSeq  int32
+	initDeps []int32
+	// the largest k of a Waiting(id, k) received for the instance (Fig. 5 line 32)
+	waitingK int32
 }
 
 type instanceId struct {
@@ -130,27 +143,35 @@ type instanceId struct {
 }
 
 type LeaderBookkeeping struct {
-	clientProposals   []*defs.GPropose
-	ballot            int32
-	allEqual          bool
-	preAcceptOKs      int
-	acceptOKs         int
-	nacks             int
-	originalDeps      []int32
-	committedDeps     []int32
-	prepareReplies    []*PrepareReply
-	preparing         bool
-	tryingToPreAccept bool
-	possibleQuorum    []bool
-	tpaReps           int
-	tpaAccepted       bool
-	lastTriedBallot   int32
-	cmds              []state.Command
-	status            int8
-	seq               int32
-	deps              []int32
-	leaderResponded   bool
-	preAcceptsSent    int
+	clientProposals []*defs.GPropose
+	ballot          int32
+	preAcceptOKs    int
+	// every PreAccept vote so far equals the initial dependencies (Fig. 3 line 15)
+	allEqual        bool
+	acceptOKs       int
+	committedDeps   []int32
+	prepareReplies  []*PrepareReply
+	lastTriedBallot int32
+	cmds            []state.Command
+	status          int8
+	seq             int32
+	deps            []int32
+	preAcceptsSent  int
+	// EPaxos* recovery (Fig. 5) at ballot lastTriedBallot: collecting RecoverOKs (preparing),
+	// collecting ValidateOKs (validating), or waiting at line 27 (waiting). The recovery quorum
+	// Q is prepareReplies[0:qSize]; later RecoverOKs follow it. rmax is |R_max|; inv* is the set
+	// I of (potentially) invalidating instances with their reported status; validateOKs[q]: q's
+	// ValidateOK is in.
+	preparing    bool
+	validating   bool
+	waiting      bool
+	qSize        int
+	rmax         int
+	validateOKs  []bool
+	nValidateOKs int
+	invReplica   []int32
+	invInstance  []int32
+	invStatus    []int32
 }
 
 func New(alias string, id int, peerAddrList []string, exec, beacon, durable bool, batchWait int, transconf bool, failures int, conf *config.Config, logger *dlog.Logger) *Replica {
@@ -166,7 +187,8 @@ func New(alias string, id int, peerAddrList []string, exec, beacon, durable bool
 		make(chan fastrpc.Serializable, defs.CHAN_BUFFER_SIZE*2),
 		make(chan fastrpc.Serializable, defs.CHAN_BUFFER_SIZE),
 		make(chan fastrpc.Serializable, defs.CHAN_BUFFER_SIZE),
-		0, 0, 0, 0, 0, 0, 0, 0, 0,
+		make(chan fastrpc.Serializable, defs.CHAN_BUFFER_SIZE),
+		0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
 		make([][]*Instance, len(peerAddrList)),
 		make([]int32, len(peerAddrList)),
 		make([]int32, len(peerAddrList)),
@@ -192,6 +214,7 @@ func New(alias string, id int, peerAddrList []string, exec, beacon, durable bool
 		0,
 		0,
 		0,
+		nil,
 	}
 
 	r.Beacon = beacon
@@ -224,10 +247,12 @@ func New(alias string, id int, peerAddrList []string, exec, beacon, durable bool
 	r.acceptRPC = r.RPC.Register(new(Accept), r.acceptChan)
 	r.acceptReplyRPC = r.RPC.Register(new(AcceptReply), r.acceptReplyChan)
 	r.commitRPC = r.RPC.Register(new(Commit), r.commitChan)
-	r.tryPreAcceptRPC = r.RPC.Register(new(TryPreAccept), r.tryPreAcceptChan)
-	r.tryPreAcceptReplyRPC = r.RPC.Register(new(TryPreAcceptReply), r.tryPreAcceptReplyChan)
+	r.validateRPC = r.RPC.Register(new(Validate), r.validateChan)
+	r.validateOKRPC = r.RPC.Register(new(ValidateOK), r.validateOKChan)
+	r.waitingRPC = r.RPC.Register(new(Waiting), r.waitingChan)
 
 	r.Stats.M["weird"], r.Stats.M["conflicted"], r.Stats.M["slow"], r.Stats.M["fast"], r.Stats.M["totalCommitTime"], r.Stats.M["totalBatching"], r.Stats.M["totalBatchingSize"] = 0, 0, 0, 0, 0, 0, 0
+	r.Stats.M["recoveries"], r.Stats.M["nops"] = 0, 0
 
 	go r.run()
 
@@ -401,17 +426,24 @@ func (r *Replica) run() {
 			r.lock.Unlock()
 			break
 
-		case tryPreAcceptS := <-r.tryPreAcceptChan:
-			tryPreAccept := tryPreAcceptS.(*TryPreAccept)
+		case validateS := <-r.validateChan:
+			validate := validateS.(*Validate)
 			r.lock.Lock()
-			r.handleTryPreAccept(tryPreAccept)
+			r.handleValidate(validate)
 			r.lock.Unlock()
 			break
 
-		case tryPreAcceptReplyS := <-r.tryPreAcceptReplyChan:
-			tryPreAcceptReply := tryPreAcceptReplyS.(*TryPreAcceptReply)
+		case validateOKS := <-r.validateOKChan:
+			validateOK := validateOKS.(*ValidateOK)
 			r.lock.Lock()
-			r.handleTryPreAcceptReply(tryPreAcceptReply)
+			r.handleValidateOK(validateOK)
+			r.lock.Unlock()
+			break
+
+		case waitingS := <-r.waitingChan:
+			waiting := waitingS.(*Waiting)
+			r.lock.Lock()
+			r.handleWaiting(waiting)
 			r.lock.Unlock()
 			break
 
@@ -553,10 +585,6 @@ func (r *Replica) replyAccept(replicaId int32, reply *AcceptReply) {
 	r.SendMsg(replicaId, r.acceptReplyRPC, reply)
 }
 
-func (r *Replica) replyTryPreAccept(replicaId int32, reply *TryPreAcceptReply) {
-	r.SendMsg(replicaId, r.tryPreAcceptReplyRPC, reply)
-}
-
 func (r *Replica) bcastPrepare(replica int32, instance int32) {
 	defer func() {
 		if err := recover(); err != nil {
@@ -588,15 +616,16 @@ func (r *Replica) bcastPreAccept(replica int32, instance int32) {
 			r.Println("PreAccept bcast failed:", err)
 		}
 	}()
-	lb := r.InstanceSpace[replica][instance].lb
+	inst := r.InstanceSpace[replica][instance]
+	lb := inst.lb
 	pa := new(PreAccept)
 	pa.LeaderId = r.Id
 	pa.Replica = replica
 	pa.Instance = instance
 	pa.Ballot = lb.lastTriedBallot
 	pa.Command = lb.cmds
-	pa.Seq = lb.seq
-	pa.Deps = lb.deps
+	pa.Seq = inst.initSeq
+	pa.Deps = inst.initDeps
 
 	n := r.N - 1
 	if r.Thrifty {
@@ -647,37 +676,26 @@ func (r *Replica) configureQuorums(failures int, fastQuorum int) {
 	r.fastE = fastFailuresFor(r.N, f, fastQuorum)
 }
 
-// fastQuorumReplies is the number of identical PreAcceptReplies the fast path needs, besides the
-// leader's own vote: n - e - 1 (2F - 1 with the default e = 1 at n = 2F+1).
-func (r *Replica) fastQuorumReplies() int {
-	return r.N - r.fastE - 1
+// slowQuorum is EPaxos*'s quorum size n - f: PreAcceptOKs before the slow path, AcceptOKs,
+// RecoverOKs (Fig. 3 lines 13 and 10, Fig. 5 line 9).
+func (r *Replica) slowQuorum() int {
+	return r.N - r.quorumF
 }
 
-func (r *Replica) bcastTryPreAccept(replica int32, instance int32) {
-	defer func() {
-		if err := recover(); err != nil {
-			r.Println("PreAccept bcast failed:", err)
-		}
-	}()
-	lb := r.InstanceSpace[replica][instance].lb
-	tpa := new(TryPreAccept)
-	tpa.LeaderId = r.Id
-	tpa.Replica = replica
-	tpa.Instance = instance
-	tpa.Ballot = lb.lastTriedBallot
-	tpa.Command = lb.cmds
-	tpa.Seq = lb.seq
-	tpa.Deps = lb.deps
+// slowQuorumReplies is slowQuorum less the coordinator's own vote.
+func (r *Replica) slowQuorumReplies() int {
+	return r.slowQuorum() - 1
+}
 
-	for q := int32(0); q < int32(r.N); q++ {
-		if q == r.Id {
-			continue
-		}
-		if !r.alive(q) {
-			continue
-		}
-		r.SendMsg(q, r.tryPreAcceptRPC, tpa)
-	}
+// fastFailures is EPaxos*'s e: the fast quorum is n - e replicas (Fig. 3 line 15).
+func (r *Replica) fastFailures() int {
+	return r.fastE
+}
+
+// fastQuorumReplies is the number of PreAcceptOKs equal to the initial dependencies the fast path
+// needs besides the coordinator's own: n - e - 1.
+func (r *Replica) fastQuorumReplies() int {
+	return r.N - r.fastFailures() - 1
 }
 
 func (r *Replica) bcastAccept(replica int32, instance int32) {
@@ -699,7 +717,7 @@ func (r *Replica) bcastAccept(replica int32, instance int32) {
 
 	n := r.N - 1
 	if r.Thrifty {
-		n = r.N / 2
+		n = r.slowQuorumReplies()
 	}
 
 	sent := 0
@@ -914,10 +932,13 @@ func (r *Replica) startPhase1(cmds []state.Command, replica int32, instance int3
 		comDeps[i] = -1
 	}
 
-	inst := r.newInstance(replica, instance, cmds, ballot, ballot, PREACCEPTED, seq, deps)
-	inst.lb = r.newLeaderBookkeeping(proposals, deps, comDeps, deps, ballot, cmds, PREACCEPTED, -1)
-	// Phase 1 proposes at this ballot: its prepare phase, if any, is over
-	inst.lb.preparing = false
+	// Fig. 3 line 3 and, for the coordinator's own vote, lines 6-10: its PreAccept(id, c, D)
+	// delivered to itself (dep = D: D holds every conflicting instance it knows)
+	inst := r.newInstance(replica, instance, cmds, ballot, ballot, PREACCEPTED, seq, copyDeps(deps))
+	inst.initCmds = cmds
+	inst.initSeq = seq
+	inst.initDeps = copyDeps(deps)
+	inst.lb = r.newLeaderBookkeeping(proposals, comDeps, copyDeps(deps), ballot, cmds, PREACCEPTED, seq)
 	r.InstanceSpace[replica][instance] = inst
 
 	r.updateConflicts(cmds, replica, instance, seq)
@@ -933,6 +954,65 @@ func (r *Replica) startPhase1(cmds []state.Command, replica int32, instance int3
 	r.bcastPreAccept(replica, instance)
 }
 
+// copyDeps returns a copy of deps (nil for nil): the dependency vectors an instance, its leader
+// bookkeeping and the messages hold are never shared, since mergeAttributes and updateAttributes
+// update theirs in place.
+func copyDeps(deps []int32) []int32 {
+	if deps == nil {
+		return nil
+	}
+	c := make([]int32, len(deps))
+	for i := 0; i < len(deps); i++ {
+		c[i] = deps[i]
+	}
+	return c
+}
+
+// sameDeps: deps1 and deps2 are the same dependency vector.
+func sameDeps(deps1 []int32, deps2 []int32) bool {
+	if len(deps1) != len(deps2) {
+		return false
+	}
+	return equal(deps1, deps2)
+}
+
+// inDeps: instance replica.instance belongs to the dependencies deps (deps[q] = d stands for
+// instances q.0 .. q.d, as the executor reads it); nil deps are the empty set.
+func inDeps(deps []int32, replica int32, instance int32) bool {
+	if deps == nil || int(replica) >= len(deps) {
+		return false
+	}
+	return instance <= deps[replica]
+}
+
+// isNop: cmds is the payload Nop (state.NOOP()).
+func isNop(cmds []state.Command) bool {
+	return len(cmds) == 1 && cmds[0].Op == state.NONE
+}
+
+// isPreAccepted: status is the preaccepted phase of EPaxos* (PREACCEPTED or PREACCEPTED_EQ).
+func isPreAccepted(status int8) bool {
+	return status == PREACCEPTED || status == PREACCEPTED_EQ
+}
+
+// abal is EPaxos*'s abal (the last ballot of an Accept or Commit) of a reported vbal: the initial
+// ballots (below N, and -1 for none) are all EPaxos*'s ballot 0.
+func (r *Replica) abal(vbal int32) int32 {
+	if vbal < int32(r.N) {
+		return 0
+	}
+	return vbal
+}
+
+// isInitial: ballot is EPaxos*'s ballot 0 (no recovery ballot joined: -1 or an initial ballot).
+func (r *Replica) isInitial(ballot int32) bool {
+	return ballot < int32(r.N)
+}
+
+// handlePreAccept is EPaxos*'s "when received PreAccept(id, c, D)" (Fig. 3 lines 4-11; TLA+
+// HandlePreAccept, ApplyPreAccept): pre bal[id] = 0 and phase[id] = initial; it records c as
+// cmd and initCmd, D as initDep, and its proposal D plus the conflicting instances it knows as
+// dep.
 func (r *Replica) handlePreAccept(preAccept *PreAccept) {
 	inst := r.InstanceSpace[preAccept.Replica][preAccept.Instance]
 
@@ -953,39 +1033,32 @@ func (r *Replica) handlePreAccept(preAccept *PreAccept) {
 		r.InstanceSpace[preAccept.Replica][preAccept.Instance] = inst
 	}
 
-	if inst != nil && preAccept.Ballot < inst.bal {
+	// pre: bal[id] = 0 (only the initial ballot sends PreAccepts) and phase[id] = initial
+	if !isInitialBallot(preAccept.Ballot, preAccept.Replica, preAccept.Instance) ||
+		!r.isInitial(inst.bal) || inst.Status != NONE {
 		return
 	}
 
-	inst.bal = preAccept.Ballot
-
-	if inst.Status >= ACCEPTED {
-		if inst.Cmds == nil {
-			inst.Cmds = preAccept.Command
-			r.updateConflicts(preAccept.Command, preAccept.Replica, preAccept.Instance, preAccept.Seq)
-			r.recordCommands(preAccept.Command)
-			r.sync()
-		}
-
-	} else {
-		seq, deps, changed := r.updateAttributes(preAccept.Command, preAccept.Seq, preAccept.Deps, preAccept.Replica, preAccept.Instance)
-		status := PREACCEPTED_EQ
-		if changed {
-			status = PREACCEPTED
-		}
-		inst.Cmds = preAccept.Command
-		inst.Seq = seq
-		inst.Deps = deps
-		inst.bal = preAccept.Ballot
-		inst.vbal = preAccept.Ballot
-		inst.Status = status
-
-		r.updateConflicts(preAccept.Command, preAccept.Replica, preAccept.Instance, preAccept.Seq)
-		r.recordInstanceMetadata(r.InstanceSpace[preAccept.Replica][preAccept.Instance])
-		r.recordCommands(preAccept.Command)
-		r.sync()
-
+	initDeps := copyDeps(preAccept.Deps)
+	seq, deps, _ := r.updateAttributes(preAccept.Command, preAccept.Seq, copyDeps(preAccept.Deps), preAccept.Replica, preAccept.Instance)
+	status := PREACCEPTED
+	if seq == preAccept.Seq && sameDeps(deps, initDeps) {
+		status = PREACCEPTED_EQ
 	}
+	inst.Cmds = preAccept.Command
+	inst.initCmds = preAccept.Command
+	inst.initSeq = preAccept.Seq
+	inst.initDeps = initDeps
+	inst.Seq = seq
+	inst.Deps = deps
+	inst.bal = preAccept.Ballot
+	inst.vbal = preAccept.Ballot
+	inst.Status = status
+
+	r.updateConflicts(preAccept.Command, preAccept.Replica, preAccept.Instance, preAccept.Seq)
+	r.recordInstanceMetadata(r.InstanceSpace[preAccept.Replica][preAccept.Instance])
+	r.recordCommands(preAccept.Command)
+	r.sync()
 
 	reply := &PreAcceptReply{
 		preAccept.Replica,
@@ -999,8 +1072,18 @@ func (r *Replica) handlePreAccept(preAccept *PreAccept) {
 	r.replyPreAccept(preAccept.LeaderId, reply)
 }
 
+// handlePreAcceptReply is EPaxos*'s "when received PreAcceptOK(id, D_q) from all q in Q" (Fig. 3
+// lines 12-18; TLA+ HandlePreAcceptOK): pre bal[id] = 0, phase[id] = preaccepted and |Q| >= n-f
+// (the leader's own vote, its initial dependencies, included). Fast path: n-e votes, every one
+// equal to the initial dependencies (the paper's line 15; the TLA+ spec's largestFastQuorum also
+// takes n-e equal votes among more that differ), committed with them. Slow path: the union of
+// the votes, through Accept, once a quorum has voted and either a vote differs or every
+// PreAccept sent has been answered.
 func (r *Replica) handlePreAcceptReply(pareply *PreAcceptReply) {
 	inst := r.InstanceSpace[pareply.Replica][pareply.Instance]
+	if inst == nil || inst.lb == nil {
+		return
+	}
 	lb := inst.lb
 
 	if pareply.Ballot > r.maxRecvBallot {
@@ -1012,23 +1095,17 @@ func (r *Replica) handlePreAcceptReply(pareply *PreAcceptReply) {
 		return
 	}
 
-	if inst.bal > lb.lastTriedBallot {
-		// promised a higher ballot: no longer the leader of this one
+	if !isInitialBallot(lb.lastTriedBallot, pareply.Replica, pareply.Instance) {
+		// not the instance's initial coordinator (a recovery bookkeeping)
 		return
 	}
 
-	if lb.lastTriedBallot > pareply.Ballot {
+	if inst.bal != lb.lastTriedBallot || !isPreAccepted(inst.Status) {
+		// bal[id] != 0: joined a recovery ballot, which disables the fast path
 		return
 	}
 
-	if lb.lastTriedBallot < pareply.Ballot {
-		lb.nacks++
-		if lb.nacks+1 > r.N>>1 {
-			if r.IsLeader {
-				r.makeBallot(pareply.Replica, pareply.Instance)
-				r.bcastPrepare(pareply.Replica, pareply.Instance)
-			}
-		}
+	if pareply.Ballot != lb.lastTriedBallot {
 		return
 	}
 
@@ -1038,26 +1115,16 @@ func (r *Replica) handlePreAcceptReply(pareply *PreAcceptReply) {
 
 	inst.lb.preAcceptOKs++
 
-	if pareply.VBallot > lb.ballot {
-		lb.ballot = pareply.VBallot
-		lb.seq = pareply.Seq
-		lb.deps = pareply.Deps
-		lb.status = pareply.Status
+	if pareply.Seq != inst.initSeq || !sameDeps(pareply.Deps, inst.initDeps) {
+		lb.allEqual = false
+		r.M.Lock()
+		r.Stats.M["conflicted"]++
+		r.M.Unlock()
 	}
 
-	isInitialBallot := isInitialBallot(lb.lastTriedBallot, pareply.Replica, pareply.Instance)
-
-	seq, deps, allEqual := r.mergeAttributes(lb.seq, lb.deps, pareply.Seq, pareply.Deps)
-	if r.N <= 3 && r.Thrifty {
-		// no need to check for equality
-	} else {
-		inst.lb.allEqual = inst.lb.allEqual && allEqual
-		if !allEqual {
-			r.M.Lock()
-			r.Stats.M["conflicted"]++
-			r.M.Unlock()
-		}
-	}
+	seq, deps, _ := r.mergeAttributes(lb.seq, lb.deps, pareply.Seq, pareply.Deps)
+	lb.seq = seq
+	lb.deps = deps
 
 	allCommitted := true
 	if r.N > 7 {
@@ -1074,31 +1141,27 @@ func (r *Replica) handlePreAcceptReply(pareply *PreAcceptReply) {
 		}
 	}
 
-	if lb.status <= PREACCEPTED_EQ {
-		lb.deps = deps
-		lb.seq = seq
-	}
+	// the fast path is still possible while every vote equals the initial dependencies and the
+	// PreAccepts not answered yet can make n-e votes
+	fastPossible := lb.allEqual && allCommitted && lb.preAcceptsSent >= r.fastQuorumReplies()
 
-	precondition := inst.lb.allEqual && allCommitted && isInitialBallot
-
-	// the slow path starts once a majority (the leader and N/2 replies) is in and the fast path
-	// is excluded (replies disagree, not the initial ballot) or no other reply can come (every
-	// PreAccept sent has been answered)
-	slowQuorum := inst.lb.preAcceptOKs >= r.N/2 &&
-		(!precondition || inst.lb.preAcceptOKs >= inst.lb.preAcceptsSent)
-
-	if inst.lb.preAcceptOKs >= r.fastQuorumReplies() && precondition {
+	if lb.allEqual && allCommitted && lb.preAcceptOKs >= r.fastQuorumReplies() {
+		// Fig. 3 line 16: Commit(0, id, cmd[id], D), D = the initial dependencies
 		lb.status = COMMITTED
+		lb.ballot = lb.lastTriedBallot
+		lb.seq = inst.initSeq
+		lb.deps = copyDeps(inst.initDeps)
 
-		inst.Status = lb.status
-		inst.bal = lb.ballot
+		inst.Status = COMMITTED
+		inst.vbal = lb.lastTriedBallot
 		inst.Cmds = lb.cmds
-		inst.Deps = lb.deps
+		inst.Deps = copyDeps(lb.deps)
 		inst.Seq = lb.seq
 		r.recordInstanceMetadata(inst)
 		r.sync()
 
-		r.updateCommitted(pareply.Replica)
+		r.committedHere(inst, pareply.Replica, pareply.Instance)
+		r.checkWaiting()
 		if inst.lb.clientProposals != nil && !r.Dreply {
 			for i := 0; i < len(inst.lb.clientProposals); i++ {
 				r.ReplyProposeTS(
@@ -1120,13 +1183,17 @@ func (r *Replica) handlePreAcceptReply(pareply *PreAcceptReply) {
 			r.Stats.M["totalCommitTime"] += int(time.Now().UnixNano() - inst.proposeTime)
 		}
 		r.M.Unlock()
-	} else if slowQuorum {
+	} else if inst.lb.preAcceptOKs >= r.slowQuorumReplies() &&
+		(!fastPossible || inst.lb.preAcceptOKs >= inst.lb.preAcceptsSent) {
+		// Fig. 3 line 18: Accept(0, id, cmd[id], D), D = the union of the votes
 		lb.status = ACCEPTED
+		lb.ballot = lb.lastTriedBallot
+		lb.acceptOKs = 0
 
-		inst.Status = lb.status
-		inst.bal = lb.ballot
+		inst.Status = ACCEPTED
+		inst.vbal = lb.lastTriedBallot
 		inst.Cmds = lb.cmds
-		inst.Deps = lb.deps
+		inst.Deps = copyDeps(lb.deps)
 		inst.Seq = lb.seq
 		r.recordInstanceMetadata(inst)
 		r.sync()
@@ -1142,6 +1209,9 @@ func (r *Replica) handlePreAcceptReply(pareply *PreAcceptReply) {
 	}
 }
 
+// handleAccept is EPaxos*'s "when received Accept(b, id, c, D)" (Fig. 3, Accept lines 1-8; TLA+
+// HandleAccept, ApplyAccept): pre bal[id] <= b; a committed instance is final here (it keeps its
+// value, which Agreement makes the accepted one, and answers with its ballot).
 func (r *Replica) handleAccept(accept *Accept) {
 	inst := r.InstanceSpace[accept.Replica][accept.Instance]
 
@@ -1172,6 +1242,8 @@ func (r *Replica) handleAccept(accept *Accept) {
 		inst.bal = accept.Ballot
 		inst.vbal = accept.Ballot
 		inst.Status = ACCEPTED
+		// cmd[id] <- c: later PreAccepts of conflicting commands depend on id
+		r.updateConflicts(accept.Command, accept.Replica, accept.Instance, accept.Seq)
 		r.recordInstanceMetadata(r.InstanceSpace[accept.Replica][accept.Instance])
 		r.recordCommands(accept.Command)
 		r.sync()
@@ -1182,8 +1254,14 @@ func (r *Replica) handleAccept(accept *Accept) {
 
 }
 
+// handleAcceptReply is EPaxos*'s "when received AcceptOK(b, id) from Q" (Fig. 3, Accept lines
+// 9-11; TLA+ HandleAcceptOK): pre bal[id] = b, phase[id] = accepted and |Q| >= n-f (the
+// coordinator's own vote included).
 func (r *Replica) handleAcceptReply(areply *AcceptReply) {
 	inst := r.InstanceSpace[areply.Replica][areply.Instance]
+	if inst == nil || inst.lb == nil {
+		return
+	}
 	lb := inst.lb
 
 	if areply.Ballot > r.maxRecvBallot {
@@ -1204,25 +1282,14 @@ func (r *Replica) handleAcceptReply(areply *AcceptReply) {
 		return
 	}
 
-	if areply.Ballot > lb.lastTriedBallot {
-		lb.nacks++
-		if lb.nacks+1 > r.N>>1 {
-			if r.IsLeader {
-				r.makeBallot(areply.Replica, areply.Instance)
-				r.bcastPrepare(areply.Replica, areply.Instance)
-			}
-		}
-		return
-	}
-
 	inst.lb.acceptOKs++
 
-	if inst.lb.acceptOKs+1 > r.N/2 {
+	if inst.lb.acceptOKs+1 >= r.slowQuorum() {
 		lb.status = COMMITTED
 		inst.Status = COMMITTED
-		r.updateCommitted(areply.Replica)
 		r.recordInstanceMetadata(inst)
 		r.sync()
+		r.committedHere(inst, areply.Replica, areply.Instance)
 
 		if inst.lb.clientProposals != nil && !r.Dreply {
 			for i := 0; i < len(inst.lb.clientProposals); i++ {
@@ -1243,9 +1310,13 @@ func (r *Replica) handleAcceptReply(areply *AcceptReply) {
 			r.Stats.M["totalCommitTime"] += int(time.Now().UnixNano() - inst.proposeTime)
 		}
 		r.M.Unlock()
+		r.checkWaiting()
 	}
 }
 
+// handleCommit is EPaxos*'s "when received Commit(b, id, c, D)" (Fig. 3, Commit lines 12-17;
+// TLA+ HandleCommit, ApplyCommit), with bal[id] <= b for its pre (a Commit carries the decided
+// value at any ballot, Invariant 1); a committed instance is final here.
 func (r *Replica) handleCommit(commit *Commit) {
 	inst := r.InstanceSpace[commit.Replica][commit.Instance]
 
@@ -1270,17 +1341,6 @@ func (r *Replica) handleCommit(commit *Commit) {
 		return
 	}
 
-	// FIXME timeout on client side?
-	if commit.Replica == r.Id {
-		if len(commit.Command) == 1 && commit.Command[0].Op == state.NONE && inst.lb.clientProposals != nil {
-			for _, p := range inst.lb.clientProposals {
-				r.Printf("In %d.%d, re-proposing %s \n", commit.Replica, commit.Instance, p.Command.String())
-				r.ProposeChan <- p
-			}
-			inst.lb.clientProposals = nil
-		}
-	}
-
 	inst.bal = commit.Ballot
 	inst.vbal = commit.Ballot
 	inst.Cmds = commit.Command
@@ -1289,15 +1349,29 @@ func (r *Replica) handleCommit(commit *Commit) {
 	inst.Status = COMMITTED
 
 	r.updateConflicts(commit.Command, commit.Replica, commit.Instance, commit.Seq)
-	r.updateCommitted(commit.Replica)
+	r.committedHere(inst, commit.Replica, commit.Instance)
 	r.recordInstanceMetadata(r.InstanceSpace[commit.Replica][commit.Instance])
 	r.recordCommands(commit.Command)
+	r.checkWaiting()
+}
 
+// committedHere is what follows an instance's commit at this replica, whatever the path: the
+// committed prefix of its row, and, at the instance's initial coordinator, the resubmission of
+// its client proposals if the instance was committed as a Nop (EPaxos*, Fig. 8 lines 4-5).
+func (r *Replica) committedHere(inst *Instance, replica int32, instance int32) {
+	r.updateCommitted(replica)
+	if replica == r.Id && isNop(inst.Cmds) && inst.lb != nil && inst.lb.clientProposals != nil {
+		for _, p := range inst.lb.clientProposals {
+			r.Printf("In %d.%d, re-proposing %s \n", replica, instance, p.Command.String())
+			r.ProposeChan <- p
+		}
+		inst.lb.clientProposals = nil
+	}
 }
 
 /**********************************************************************
 
-                     RECOVERY ACTIONS
+                     RECOVERY ACTIONS (EPaxos*, Fig. 5)
 
 ***********************************************************************/
 
@@ -1309,6 +1383,26 @@ func (r *Replica) BeTheLeader(args *defs.BeTheLeaderArgs, reply *defs.BeTheLeade
 	return nil
 }
 
+// recoverOK is this replica's RecoverOK(b, id, abal, cmd, dep, initDep, phase) for inst (Fig. 5
+// line 7; TLA+ RecoverOKMsg): VBallot is the abal (initial ballots standing for 0).
+func (r *Replica) recoverOK(inst *Instance, replica int32, instance int32) *PrepareReply {
+	return &PrepareReply{
+		r.Id,
+		replica,
+		instance,
+		inst.bal,
+		inst.vbal,
+		inst.Status,
+		inst.Cmds,
+		inst.Seq,
+		inst.Deps,
+		inst.initSeq,
+		inst.initDeps}
+}
+
+// startRecoveryForInstance is EPaxos*'s recover(id) (Fig. 5 lines 1-3; TLA+ StartRecover): a
+// ballot b owned by this replica above bal[id], Recover(b, id) to all, its own RecoverOK
+// delivered at once.
 func (r *Replica) startRecoveryForInstance(replica int32, instance int32) {
 	inst := r.InstanceSpace[replica][instance]
 	if inst == nil {
@@ -1324,7 +1418,6 @@ func (r *Replica) startRecoveryForInstance(replica int32, instance int32) {
 		return
 	}
 
-	// no TLA guidance here (some difference with the original implementation)
 	var proposals []*defs.GPropose = nil
 	if inst.lb != nil {
 		proposals = inst.lb.clientProposals
@@ -1332,36 +1425,23 @@ func (r *Replica) startRecoveryForInstance(replica int32, instance int32) {
 	inst.lb = r.newLeaderBookkeepingDefault()
 	lb := inst.lb
 	lb.clientProposals = proposals
-	lb.ballot = inst.vbal
-	lb.seq = inst.Seq
-	lb.cmds = inst.Cmds
-	lb.deps = inst.Deps
-	lb.status = inst.Status
 	r.makeBallot(replica, instance)
 
+	// the coordinator joins its ballot (Recover's pre, bal[id] < b, holds) and answers itself
 	inst.bal = lb.lastTriedBallot
-	preply := &PrepareReply{
-		r.Id,
-		replica,
-		instance,
-		inst.bal,
-		inst.vbal,
-		inst.Status,
-		inst.Cmds,
-		inst.Seq,
-		inst.Deps,
-		-1,
-		nil}
+	lb.prepareReplies = append(lb.prepareReplies, r.recoverOK(inst, replica, instance))
+	lb.preparing = true
 
-	lb.prepareReplies = append(lb.prepareReplies, preply)
-	lb.leaderResponded = r.Id == replica
-
+	r.M.Lock()
+	r.Stats.M["recoveries"]++
+	r.M.Unlock()
 	r.bcastPrepare(replica, instance)
 }
 
+// handlePrepare is EPaxos*'s "when received Recover(b, id)" (Fig. 5 lines 4-7; TLA+
+// HandleRecover, ApplyRecover): pre bal[id] < b; it joins b and answers RecoverOK.
 func (r *Replica) handlePrepare(prepare *Prepare) {
 	inst := r.InstanceSpace[prepare.Replica][prepare.Instance]
-	var preply *PrepareReply
 
 	if prepare.Ballot > r.maxRecvBallot {
 		r.maxRecvBallot = prepare.Ballot
@@ -1372,372 +1452,493 @@ func (r *Replica) handlePrepare(prepare *Prepare) {
 		inst = r.InstanceSpace[prepare.Replica][prepare.Instance]
 	}
 
-	if prepare.Ballot < inst.bal {
-		r.Printf("Joined higher ballot %d < %d", prepare.Ballot, inst.bal)
-	} else if inst.bal < prepare.Ballot {
-		r.Printf("Joining ballot %d ", prepare.Ballot)
-		inst.bal = prepare.Ballot
+	if prepare.Ballot <= inst.bal {
+		r.Printf("Joined higher ballot %d <= %d", prepare.Ballot, inst.bal)
+		return
 	}
+	inst.bal = prepare.Ballot
 
-	preply = &PrepareReply{
-		r.Id,
-		prepare.Replica,
-		prepare.Instance,
-		inst.bal,
-		inst.vbal,
-		inst.Status,
-		inst.Cmds,
-		inst.Seq,
-		inst.Deps,
-		-1,
-		nil}
-	r.replyPrepare(prepare.LeaderId, preply)
+	r.replyPrepare(prepare.LeaderId, r.recoverOK(inst, prepare.Replica, prepare.Instance))
 }
 
-func (r *Replica) handlePrepareReply(preply *PrepareReply) {
-	inst := r.InstanceSpace[preply.Replica][preply.Instance]
+// recoveryLB returns the instance's recovery bookkeeping if this replica coordinates a recovery
+// of it at ballot b that it may continue (it has promised no higher ballot, the instance is not
+// committed here), or nil.
+func (r *Replica) recoveryLB(replica int32, instance int32, b int32) *LeaderBookkeeping {
+	inst := r.InstanceSpace[replica][instance]
+	if inst == nil || inst.lb == nil {
+		return nil
+	}
 	lb := inst.lb
+	if lb.lastTriedBallot != b || isInitialBallot(b, replica, instance) {
+		return nil
+	}
+	if inst.bal > lb.lastTriedBallot || inst.Status >= COMMITTED {
+		// promised a higher ballot, or committed (maybe executed) here: final
+		lb.preparing = false
+		lb.validating = false
+		lb.waiting = false
+		return nil
+	}
+	return lb
+}
 
+// handlePrepareReply is EPaxos*'s "when received RecoverOK(b, id, ...) from all q in Q" (Fig. 5
+// lines 8-38; TLA+ HandleRecoverOK): Q is the first n-f distinct acceptors to answer. A RecoverOK
+// arriving later (from q not in Q) is kept for the wait's line-34 case.
+func (r *Replica) handlePrepareReply(preply *PrepareReply) {
 	if preply.Ballot > r.maxRecvBallot {
 		r.maxRecvBallot = preply.Ballot
 	}
 
-	if inst == nil || lb == nil || !lb.preparing {
+	lb := r.recoveryLB(preply.Replica, preply.Instance, preply.Ballot)
+	if lb == nil {
+		return
+	}
+	if !lb.preparing && !lb.validating && !lb.waiting {
 		return
 	}
 
-	if inst.Status >= COMMITTED {
-		// committed (maybe executed) here since the recovery started: final
-		lb.preparing = false
-		return
-	}
-
-	if inst.bal > lb.lastTriedBallot {
-		// promised a higher ballot since: no longer the leader of this one
-		lb.preparing = false
-		return
-	}
-
-	if preply.Ballot != lb.lastTriedBallot {
-		lb.nacks++
-		return
-	}
-
-	// a prepare quorum is a set of distinct acceptors: one acceptor may answer two Prepares
-	// with its current ballot
+	// a quorum is a set of distinct acceptors
 	for _, e := range lb.prepareReplies {
 		if e.AcceptorId == preply.AcceptorId {
 			return
 		}
 	}
-
 	lb.prepareReplies = append(lb.prepareReplies, preply)
-	if len(lb.prepareReplies) < r.Replica.SlowQuorumSize() {
+
+	if lb.waiting {
+		r.checkWaiting()
+		return
+	}
+	if !lb.preparing || len(lb.prepareReplies) < r.slowQuorum() {
+		return
+	}
+	lb.preparing = false
+	lb.qSize = len(lb.prepareReplies)
+	r.recoverFromQuorum(preply.Replica, preply.Instance)
+	r.checkWaiting()
+}
+
+// inQuorum: replica q answered the recovery's RecoverOK quorum Q.
+func (lb *LeaderBookkeeping) inQuorum(q int32) bool {
+	for i := 0; i < lb.qSize; i++ {
+		if lb.prepareReplies[i].AcceptorId == q {
+			return true
+		}
+	}
+	return false
+}
+
+// recoverFromQuorum is Fig. 5 lines 10-18 and 38 over the RecoverOK quorum Q.
+func (r *Replica) recoverFromQuorum(replica int32, instance int32) {
+	inst := r.InstanceSpace[replica][instance]
+	lb := inst.lb
+
+	// line 10: b_max, the highest abal in Q; line 11: U, the replies with abal = b_max
+	bmax := int32(0)
+	for i := 0; i < lb.qSize; i++ {
+		if a := r.abal(lb.prepareReplies[i].VBallot); a > bmax {
+			bmax = a
+		}
+	}
+	var committedRep *PrepareReply
+	var acceptedRep *PrepareReply
+	for i := 0; i < lb.qSize; i++ {
+		e := lb.prepareReplies[i]
+		if r.abal(e.VBallot) != bmax {
+			continue
+		}
+		if e.Status >= COMMITTED && committedRep == nil {
+			committedRep = e
+		}
+		if e.Status == ACCEPTED && acceptedRep == nil {
+			acceptedRep = e
+		}
+	}
+
+	if committedRep != nil {
+		// line 12: Commit(b, id, c_q, dep_q)
+		r.recoveryCommit(replica, instance, committedRep.Command, committedRep.Seq, committedRep.Deps)
+		return
+	}
+	if acceptedRep != nil {
+		// line 13: Accept(b, id, c_q, dep_q)
+		r.recoveryAccept(replica, instance, acceptedRep.Command, acceptedRep.Seq, acceptedRep.Deps)
+		return
+	}
+	if lb.inQuorum(replica) {
+		// line 14: the initial coordinator is in Q, so the instance did not take the fast path
+		r.recoveryAcceptNop(replica, instance)
 		return
 	}
 
-	lb.preparing = false
-
-	// The sub-cases of explicit prepare in the simplified EPaxos recovery (SOSP'13, Fig. 3,
-	// lines 27-37; TLA+ spec, PrepareFinalize), R being the replies with the highest vbal:
-	// 1 -> some reply has the instance committed/executed: commit it
-	// 2 -> R contains an accepted reply: Paxos-Accept it
-	// 3 -> R contains at least floor(N/2) identical pre-accepted replies for the default
-	//      ballot, none of them from the instance's leader (and the leader did not reply):
-	//      Paxos-Accept them
-	// 4 -> TryPreAccept (not used)
-	// 5 -> R contains a pre-accepted reply: Phase 1 for its command, avoiding the fast path
-	// 6 -> Phase 1 for a no-op, avoiding the fast path
-	subCase := 0
+	// line 15: R, the replies of Q pre-accepted with their initial dependencies
 	var chosen *PrepareReply
-	maxVbal := int32(-1)
-	for _, element := range lb.prepareReplies {
-		if element.AcceptorId == element.Replica {
-			lb.leaderResponded = true
-		}
-		if element.Status >= COMMITTED && subCase != 1 {
-			subCase = 1
-			chosen = element
-		}
-		if element.VBallot > maxVbal {
-			maxVbal = element.VBallot
-		}
-	}
-	if subCase == 0 {
-		for _, element := range lb.prepareReplies {
-			if element.VBallot == maxVbal && element.Status == ACCEPTED {
-				subCase = 2
-				chosen = element
-				break
+	rmax := 0
+	for i := 0; i < lb.qSize; i++ {
+		e := lb.prepareReplies[i]
+		if isPreAccepted(e.Status) && e.Seq == e.InitSeq && sameDeps(e.Deps, e.InitDeps) {
+			rmax++
+			if chosen == nil {
+				chosen = e
 			}
 		}
 	}
-	isPreAccepted := func(e *PrepareReply) bool {
-		return e.VBallot == maxVbal && (e.Status == PREACCEPTED || e.Status == PREACCEPTED_EQ)
+	if chosen == nil || rmax < lb.qSize-r.fastFailures() {
+		// line 38
+		r.recoveryAcceptNop(replica, instance)
+		return
 	}
-	if subCase == 0 && isInitialBallot(maxVbal, preply.Replica, preply.Instance) && !lb.leaderResponded {
-		for _, element := range lb.prepareReplies {
-			if !isPreAccepted(element) || element.AcceptorId == element.Replica {
+
+	// lines 16-19: |R_max|; Validate(b, id, c, D) to Q, this replica's own ValidateOK at once
+	lb.rmax = rmax
+	lb.cmds = chosen.Command
+	lb.seq = chosen.Seq
+	lb.deps = copyDeps(chosen.Deps)
+	lb.validating = true
+	lb.validateOKs = make([]bool, r.N)
+	lb.nValidateOKs = 0
+	lb.invReplica = nil
+	lb.invInstance = nil
+	lb.invStatus = nil
+
+	own := r.validateHere(inst, replica, instance, lb.lastTriedBallot, lb.cmds, lb.seq, lb.deps)
+	v := &Validate{r.Id, replica, instance, lb.lastTriedBallot, lb.cmds, lb.seq, lb.deps}
+	for i := 0; i < lb.qSize; i++ {
+		q := lb.prepareReplies[i].AcceptorId
+		if q != r.Id {
+			r.SendMsg(q, r.validateRPC, v)
+		}
+	}
+	r.handleValidateOK(own)
+}
+
+// validateHere is "when received Validate(b, id, c, D)" at this replica once its pre (bal[id] =
+// b) holds (Fig. 5 lines 41-44; TLA+ ApplyValidate, ComputeI): it stores c as cmd and initCmd and
+// D as initDep, and returns its ValidateOK(b, id, I).
+func (r *Replica) validateHere(inst *Instance, replica int32, instance int32, ballot int32, cmds []state.Command, seq int32, deps []int32) *ValidateOK {
+	reply := &ValidateOK{r.Id, replica, instance, ballot, make([]int32, 0), make([]int32, 0), make([]int32, 0)}
+	r.invalidating(reply, replica, instance, cmds, deps)
+
+	inst.Cmds = cmds
+	inst.initCmds = cmds
+	inst.initSeq = seq
+	inst.initDeps = copyDeps(deps)
+	if instance > r.crtInstance[replica] {
+		r.crtInstance[replica] = instance
+	}
+	// cmd[id] <- c: later PreAccepts of conflicting commands depend on id
+	r.updateConflicts(cmds, replica, instance, seq)
+	return reply
+}
+
+// invalidating adds to reply the set I of Fig. 5 line 44 (TLA+ ComputeI) for the recovery of
+// replica.instance with payload cmds and dependencies deps: every other instance id' not in deps
+// such that, if id' is committed here, its payload is not a Nop, conflicts with cmds and does not
+// depend on the instance, and otherwise its initial payload is known, conflicts with cmds, and
+// its initial dependencies do not hold the instance.
+func (r *Replica) invalidating(reply *ValidateOK, replica int32, instance int32, cmds []state.Command, deps []int32) {
+	for q := int32(0); q < int32(r.N); q++ {
+		from := int32(0)
+		if int(q) < len(deps) {
+			from = deps[q] + 1
+		}
+		for i := from; i <= r.crtInstance[q]; i++ {
+			if q == replica && i == instance {
 				continue
 			}
-			identical := 0
-			for _, other := range lb.prepareReplies {
-				if isPreAccepted(other) && other.AcceptorId != other.Replica &&
-					other.Seq == element.Seq && equal(other.Deps, element.Deps) {
-					identical++
-				}
+			other := r.InstanceSpace[q][i]
+			if other == nil {
+				continue
 			}
-			if identical >= r.N/2 {
-				subCase = 3
-				chosen = element
-				break
+			add := false
+			if other.Status >= COMMITTED {
+				add = other.Cmds != nil && !isNop(other.Cmds) && state.ConflictBatch(other.Cmds, cmds) &&
+					!inDeps(other.Deps, replica, instance)
+			} else {
+				add = other.initCmds != nil && state.ConflictBatch(other.initCmds, cmds) &&
+					!inDeps(other.initDeps, replica, instance)
 			}
-		}
-	}
-	if subCase == 0 {
-		for _, element := range lb.prepareReplies {
-			if isPreAccepted(element) {
-				subCase = 5
-				chosen = element
-				break
+			if add {
+				reply.IReplica = append(reply.IReplica, q)
+				reply.IInstance = append(reply.IInstance, i)
+				reply.IStatus = append(reply.IStatus, int32(other.Status))
 			}
 		}
-	}
-	if subCase == 0 {
-		subCase = 6
-	}
-	lb.ballot = maxVbal
-	if chosen != nil {
-		lb.cmds = chosen.Command
-		lb.seq = chosen.Seq
-		lb.deps = chosen.Deps
-		lb.status = chosen.Status
-	} else {
-		lb.cmds = state.NOOP()
-		lb.status = NONE
-	}
-
-	// if subCase != 5 {
-	// 	dlog.Printf("In %d.%d, sub-case %d\n", preply.Replica, preply.Instance, subCase)
-	// } else {
-	// 	dlog.Printf("In %d.%d, sub-case %d with (leaderResponded=%t, allEqual=%t, enough=%t)\n",
-	// 		preply.Replica, preply.Instance, subCase, lb.leaderResponded, allEqual, preAcceptCount < r.Replica.SlowQuorumSize()-1)
-	// }
-
-	inst.Cmds = lb.cmds
-	inst.bal = lb.lastTriedBallot
-	inst.vbal = lb.lastTriedBallot
-	inst.Seq = lb.seq
-	inst.Deps = lb.deps
-	inst.Status = lb.status
-
-	if subCase == 1 {
-		// committed elsewhere: committed here, to be executed by this replica
-		inst.Status = COMMITTED
-		lb.status = COMMITTED
-		r.updateCommitted(preply.Replica)
-	} else if subCase == 2 || subCase == 3 {
-		inst.Status = ACCEPTED
-		lb.status = ACCEPTED
-		r.bcastAccept(preply.Replica, preply.Instance)
-	} else if subCase == 4 {
-		lb.tryingToPreAccept = true
-		r.bcastTryPreAccept(preply.Replica, preply.Instance)
-	} else { // subCase 5 (lb.cmds: the pre-accepted command) and 6 (lb.cmds: a no-op)
-		r.startPhase1(lb.cmds, preply.Replica, preply.Instance, lb.lastTriedBallot, lb.clientProposals)
 	}
 }
 
-func (r *Replica) handleTryPreAccept(tpa *TryPreAccept) {
-	inst := r.InstanceSpace[tpa.Replica][tpa.Instance]
+// handleValidate is EPaxos*'s "when received Validate(b, id, c, D)" (Fig. 5 lines 39-45; TLA+
+// HandleValidate): pre bal[id] = b.
+func (r *Replica) handleValidate(v *Validate) {
+	inst := r.InstanceSpace[v.Replica][v.Instance]
+
+	if v.Ballot > r.maxRecvBallot {
+		r.maxRecvBallot = v.Ballot
+	}
 
 	if inst == nil {
-		r.InstanceSpace[tpa.Replica][tpa.Instance] = r.newInstanceDefault(tpa.Replica, tpa.Instance)
-		inst = r.InstanceSpace[tpa.Replica][tpa.Instance]
+		inst = r.newInstanceDefault(v.Replica, v.Instance)
+		r.InstanceSpace[v.Replica][v.Instance] = inst
 	}
 
-	if inst.bal > tpa.Ballot {
-		r.Printf("Smaller ballot %d < %d\n", tpa.Ballot, inst.bal)
+	if inst.bal != v.Ballot {
 		return
 	}
-	inst.bal = tpa.Ballot
 
-	confRep := int32(0)
-	confInst := int32(0)
-	confStatus := NONE
-	if inst.Status == NONE { // missing in TLA spec.
-		if conflict, cr, ci := r.findPreAcceptConflicts(tpa.Command, tpa.Replica, tpa.Instance, tpa.Seq, tpa.Deps); conflict {
-			confRep = cr
-			confInst = ci
-		} else {
-			if tpa.Instance > r.crtInstance[tpa.Replica] {
-				r.crtInstance[tpa.Replica] = tpa.Instance
-			}
-			inst.Cmds = tpa.Command
-			inst.Seq = tpa.Seq
-			inst.Deps = tpa.Deps
-			inst.Status = PREACCEPTED
-		}
-	}
-
-	rtpa := &TryPreAcceptReply{r.Id, tpa.Replica, tpa.Instance, inst.bal, inst.vbal, confRep, confInst, confStatus}
-
-	r.replyTryPreAccept(tpa.LeaderId, rtpa)
-
+	r.SendMsg(v.LeaderId, r.validateOKRPC, r.validateHere(inst, v.Replica, v.Instance, v.Ballot, v.Command, v.Seq, v.Deps))
 }
 
-func (r *Replica) findPreAcceptConflicts(cmds []state.Command, replica int32, instance int32, seq int32, deps []int32) (bool, int32, int32) {
-	inst := r.InstanceSpace[replica][instance]
-	if inst != nil && len(inst.Cmds) > 0 {
-		if inst.Status >= ACCEPTED {
-			// already ACCEPTED or COMMITTED
-			// we consider this a conflict because we shouldn't regress to PRE-ACCEPTED
-			return true, replica, instance
+// handleValidateOK is EPaxos*'s "wait until received ValidateOK(b, id, I_q) from all q in Q"
+// and what follows (Fig. 5 lines 19-26; TLA+ HandleValidateOK).
+func (r *Replica) handleValidateOK(vok *ValidateOK) {
+	if vok.Ballot > r.maxRecvBallot {
+		r.maxRecvBallot = vok.Ballot
+	}
+
+	lb := r.recoveryLB(vok.Replica, vok.Instance, vok.Ballot)
+	if lb == nil || !lb.validating {
+		return
+	}
+	if !lb.inQuorum(vok.AcceptorId) || lb.validateOKs[vok.AcceptorId] {
+		return
+	}
+	lb.validateOKs[vok.AcceptorId] = true
+	lb.nValidateOKs++
+
+	// line 20: I, the union of the I_q
+	for k := 0; k < len(vok.IReplica) && k < len(vok.IInstance) && k < len(vok.IStatus); k++ {
+		lb.addInvalidating(vok.IReplica[k], vok.IInstance[k], vok.IStatus[k])
+	}
+
+	if lb.nValidateOKs < lb.qSize {
+		return
+	}
+	lb.validating = false
+
+	if len(lb.invReplica) == 0 {
+		// line 22: no invalidating instance
+		r.recoveryAccept(vok.Replica, vok.Instance, lb.cmds, lb.seq, lb.deps)
+		return
+	}
+	anyCommitted := false
+	coordOutside := false
+	for k := 0; k < len(lb.invReplica); k++ {
+		if lb.invStatus[k] >= int32(COMMITTED) {
+			anyCommitted = true
 		}
-		if inst.Seq == seq && equal(inst.Deps, deps) {
-			// already PRE-ACCEPTED, no point looking for conflicts again
-			return false, replica, instance
+		if !lb.inQuorum(lb.invReplica[k]) {
+			coordOutside = true
 		}
+	}
+	if anyCommitted || (lb.rmax == lb.qSize-r.fastFailures() && coordOutside) {
+		// line 24: an invalidating instance, or (Lemma 11) |R_max| = |Q| - e and the initial
+		// coordinator of a potentially invalidating instance is not in Q
+		r.recoveryAcceptNop(vok.Replica, vok.Instance)
+		return
+	}
+
+	// lines 26-27: Waiting(id, |R_max|) to all, then wait; this replica receives its own at
+	// once (self-addressed messages are delivered immediately: its other recoveries may wait
+	// on this instance, line 32)
+	lb.waiting = true
+	w := &Waiting{vok.Replica, vok.Instance, int32(lb.rmax)}
+	if inst := r.InstanceSpace[vok.Replica][vok.Instance]; w.K > inst.waitingK {
+		inst.waitingK = w.K
 	}
 	for q := int32(0); q < int32(r.N); q++ {
-		for i := r.ExecedUpTo[q]; i <= r.crtInstance[q]; i++ { // FIXME this is not enough imho.
-			if i == -1 {
-				//do not check placeholder
-				continue
-			}
-			if replica == q && instance == i {
-				// no point checking past instance in replica's row, since replica would have
-				// set the dependencies correctly for anything started after instance
-				break
-			}
-			if i == deps[q] {
-				//the instance cannot be a dependency for itself
-				continue
-			}
-			inst := r.InstanceSpace[q][i]
-			if inst == nil || inst.Cmds == nil || len(inst.Cmds) == 0 {
-				continue
-			}
-			if inst.Deps[replica] >= instance {
-				// instance q.i depends on instance replica.instance, it is not a conflict
-				continue
-			}
-			if r.LRead || state.ConflictBatch(inst.Cmds, cmds) {
-				if i > deps[q] ||
-					(i < deps[q] && inst.Seq >= seq && (q != replica || inst.Status > PREACCEPTED_EQ)) {
-					// this is a conflict
-					return true, q, i
-				}
-			}
+		if q != r.Id {
+			r.SendMsg(q, r.waitingRPC, w)
 		}
 	}
-	return false, -1, -1
+	r.waitingRecoveries = append(r.waitingRecoveries, &instanceId{vok.Replica, vok.Instance})
+	r.checkWaiting()
 }
 
-func (r *Replica) handleTryPreAcceptReply(tpar *TryPreAcceptReply) {
-	inst := r.InstanceSpace[tpar.Replica][tpar.Instance]
-
-	if tpar.Ballot > r.maxRecvBallot {
-		r.maxRecvBallot = tpar.Ballot
-	}
-
-	if inst == nil {
-		r.InstanceSpace[tpar.Replica][tpar.Instance] = r.newInstanceDefault(tpar.Replica, tpar.Instance)
-		inst = r.InstanceSpace[tpar.Replica][tpar.Instance]
-	}
-
-	lb := inst.lb
-	if lb == nil || !lb.tryingToPreAccept {
-		return
-	}
-
-	if tpar.Ballot != lb.lastTriedBallot {
-		return
-	}
-
-	lb.tpaReps++
-
-	if tpar.VBallot == lb.lastTriedBallot {
-		lb.preAcceptOKs++
-		if lb.preAcceptOKs >= r.N/2 {
-			//it's safe to start Accept phase
-			lb.status = ACCEPTED
-			lb.tryingToPreAccept = false
-			lb.acceptOKs = 0
-
-			inst.Cmds = lb.cmds
-			inst.Seq = lb.seq
-			inst.Deps = lb.deps
-			inst.Status = lb.status
-			inst.vbal = lb.lastTriedBallot
-			inst.bal = lb.lastTriedBallot
-
-			r.bcastAccept(tpar.Replica, tpar.Instance)
+// addInvalidating adds instance q.i with the reported status to the recovery's set I (once,
+// with the highest status reported).
+func (lb *LeaderBookkeeping) addInvalidating(q int32, i int32, status int32) {
+	for k := 0; k < len(lb.invReplica); k++ {
+		if lb.invReplica[k] == q && lb.invInstance[k] == i {
+			if status > lb.invStatus[k] {
+				lb.invStatus[k] = status
+			}
 			return
 		}
-	} else {
-		lb.nacks++
-		lb.possibleQuorum[tpar.AcceptorId] = false
-		lb.possibleQuorum[tpar.ConflictReplica] = false
 	}
+	lb.invReplica = append(lb.invReplica, q)
+	lb.invInstance = append(lb.invInstance, i)
+	lb.invStatus = append(lb.invStatus, status)
+}
 
-	lb.tpaAccepted = lb.tpaAccepted || (tpar.ConflictStatus >= ACCEPTED) // TLA spec. (page 39)
-
-	if lb.tpaReps >= r.Replica.SlowQuorumSize()-1 && lb.tpaAccepted {
-		//abandon recovery, restart from phase 1
-		lb.tryingToPreAccept = false
-		r.startPhase1(lb.cmds, tpar.Replica, tpar.Instance, lb.lastTriedBallot, lb.clientProposals)
+// handleWaiting records that Waiting(id', k') was received (Fig. 5 line 32's premise): the
+// largest k' received for each instance.
+func (r *Replica) handleWaiting(w *Waiting) {
+	if w.Replica < 0 || int(w.Replica) >= r.N || w.Instance < 0 || int(w.Instance) >= len(r.InstanceSpace[w.Replica]) {
 		return
 	}
-
-	// the code below is not checked in TLA (liveness)
-	notInQuorum := 0
-	for q := 0; q < r.N; q++ {
-		if !lb.possibleQuorum[tpar.AcceptorId] {
-			notInQuorum++
-		}
+	inst := r.InstanceSpace[w.Replica][w.Instance]
+	if inst == nil {
+		inst = r.newInstanceDefault(w.Replica, w.Instance)
+		r.InstanceSpace[w.Replica][w.Instance] = inst
 	}
+	if w.K > inst.waitingK {
+		inst.waitingK = w.K
+	}
+	r.checkWaiting()
+}
 
-	if notInQuorum == r.N/2 {
-		//this is to prevent defer cycles
-		if present, dq, _ := deferredByInstance(tpar.Replica, tpar.Instance); present {
-			if lb.possibleQuorum[dq] {
-				//an instance whose leader must have been in this instance's quorum has been deferred for this instance => contradiction
-				//abandon recovery, restart from phase 1
-				lb.tryingToPreAccept = false
-				r.makeBallot(tpar.Replica, tpar.Instance)
-				r.startPhase1(lb.cmds, tpar.Replica, tpar.Instance, lb.lastTriedBallot, lb.clientProposals)
-				return
+// checkWaiting re-evaluates the wait of every recovery waiting at line 27 (Fig. 5 lines 27-37;
+// TLA+ HandlePostWaiting), until none can proceed.
+func (r *Replica) checkWaiting() {
+	for progress := true; progress; {
+		progress = false
+		var still []*instanceId
+		for _, iid := range r.waitingRecoveries {
+			lb := r.InstanceSpace[iid.replica][iid.instance].lb
+			if lb == nil || !lb.waiting {
+				progress = true
+				continue
 			}
+			if r.recoveryLB(iid.replica, iid.instance, lb.lastTriedBallot) == nil {
+				progress = true
+				continue
+			}
+			if r.endWait(iid.replica, iid.instance) {
+				lb.waiting = false
+				progress = true
+				continue
+			}
+			still = append(still, iid)
+		}
+		r.waitingRecoveries = still
+	}
+}
+
+// endWait decides the wait of the recovery of replica.instance if one of its cases holds, and
+// returns whether it did.
+func (r *Replica) endWait(replica int32, instance int32) bool {
+	lb := r.InstanceSpace[replica][instance].lb
+
+	// line 34: a RecoverOK of ballot b from q not in Q, committed, accepted, or from the
+	// initial coordinator
+	for j := lb.qSize; j < len(lb.prepareReplies); j++ {
+		e := lb.prepareReplies[j]
+		if e.Status >= COMMITTED {
+			r.recoveryCommit(replica, instance, e.Command, e.Seq, e.Deps)
+			return true
+		}
+		if e.Status == ACCEPTED {
+			r.recoveryAccept(replica, instance, e.Command, e.Seq, e.Deps)
+			return true
+		}
+		if e.AcceptorId == replica {
+			r.recoveryAcceptNop(replica, instance)
+			return true
 		}
 	}
 
-	if lb.tpaReps >= r.N/2 {
-		//defer recovery and update deferred information
-		updateDeferred(tpar.Replica, tpar.Instance, tpar.ConflictReplica, tpar.ConflictInstance)
-		lb.tryingToPreAccept = false
+	allResolved := true
+	for k := 0; k < len(lb.invReplica); k++ {
+		other := r.InstanceSpace[lb.invReplica[k]][lb.invInstance[k]]
+		if other == nil || other.Status < COMMITTED {
+			allResolved = false
+			continue
+		}
+		if !isNop(other.Cmds) && !inDeps(other.Deps, replica, instance) {
+			// line 28: an instance of I committed here, not a Nop, without the instance in its
+			// dependencies
+			r.recoveryAcceptNop(replica, instance)
+			return true
+		}
 	}
+	if allResolved {
+		// line 30: every instance of I committed here, as a Nop or depending on the instance
+		r.recoveryAccept(replica, instance, lb.cmds, lb.seq, lb.deps)
+		return true
+	}
+	for k := 0; k < len(lb.invReplica); k++ {
+		other := r.InstanceSpace[lb.invReplica[k]][lb.invInstance[k]]
+		if other != nil && int(other.waitingK) > r.slowQuorum()-r.fastFailures() {
+			// line 32: Waiting(id', k') received for an instance of I, k' > n-f-e (Lemma 12)
+			r.recoveryAcceptNop(replica, instance)
+			return true
+		}
+	}
+	return false
 }
 
-// helper functions and structures to prevent defer cycles while recovering
+// recoveryAccept is "send Accept(b, id, c, D) to all" of a recovery at ballot b: the coordinator
+// accepts at once (its own AcceptOK) and starts Fig. 3's slow path at b.
+func (r *Replica) recoveryAccept(replica int32, instance int32, cmds []state.Command, seq int32, deps []int32) {
+	inst := r.InstanceSpace[replica][instance]
+	lb := inst.lb
+	lb.preparing = false
+	lb.validating = false
+	lb.waiting = false
+	lb.cmds = cmds
+	lb.seq = seq
+	lb.deps = copyDeps(deps)
+	lb.status = ACCEPTED
+	lb.ballot = lb.lastTriedBallot
+	lb.acceptOKs = 0
 
-var deferMap = make(map[uint64]uint64)
+	inst.Cmds = cmds
+	inst.Seq = seq
+	inst.Deps = copyDeps(deps)
+	inst.bal = lb.lastTriedBallot
+	inst.vbal = lb.lastTriedBallot
+	inst.Status = ACCEPTED
+	if instance > r.crtInstance[replica] {
+		r.crtInstance[replica] = instance
+	}
+	r.updateConflicts(cmds, replica, instance, seq)
+	r.recordInstanceMetadata(inst)
+	r.recordCommands(cmds)
+	r.sync()
 
-func updateDeferred(dr int32, di int32, r int32, i int32) {
-	daux := (uint64(dr) << 32) | uint64(di)
-	aux := (uint64(r) << 32) | uint64(i)
-	deferMap[aux] = daux
+	r.bcastAccept(replica, instance)
 }
 
-func deferredByInstance(q int32, i int32) (bool, int32, int32) {
-	aux := (uint64(q) << 32) | uint64(i)
-	daux, present := deferMap[aux]
-	if !present {
-		return false, 0, 0
+// recoveryAcceptNop is "send Accept(b, id, Nop, {}) to all".
+func (r *Replica) recoveryAcceptNop(replica int32, instance int32) {
+	r.M.Lock()
+	r.Stats.M["nops"]++
+	r.M.Unlock()
+	r.recoveryAccept(replica, instance, state.NOOP(), 0, r.newNilDeps())
+}
+
+// recoveryCommit is "send Commit(b, id, c, D) to all" of a recovery at ballot b: the coordinator
+// commits at once.
+func (r *Replica) recoveryCommit(replica int32, instance int32, cmds []state.Command, seq int32, deps []int32) {
+	inst := r.InstanceSpace[replica][instance]
+	lb := inst.lb
+	lb.preparing = false
+	lb.validating = false
+	lb.waiting = false
+	lb.cmds = cmds
+	lb.seq = seq
+	lb.deps = copyDeps(deps)
+	lb.status = COMMITTED
+	lb.ballot = lb.lastTriedBallot
+
+	inst.Cmds = cmds
+	inst.Seq = seq
+	inst.Deps = copyDeps(deps)
+	inst.bal = lb.lastTriedBallot
+	inst.vbal = lb.lastTriedBallot
+	inst.Status = COMMITTED
+	if instance > r.crtInstance[replica] {
+		r.crtInstance[replica] = instance
 	}
-	dq := int32(daux >> 32)
-	di := int32(daux)
-	return true, dq, di
+	r.updateConflicts(cmds, replica, instance, seq)
+	r.committedHere(inst, replica, instance)
+	r.recordInstanceMetadata(inst)
+	r.recordCommands(cmds)
+	r.sync()
+
+	r.bcastCommit(replica, instance)
 }
 
 func (r *Replica) newInstanceDefault(replica int32, instance int32) *Instance {
@@ -1745,15 +1946,25 @@ func (r *Replica) newInstanceDefault(replica int32, instance int32) *Instance {
 }
 
 func (r *Replica) newInstance(replica int32, instance int32, cmds []state.Command, cballot int32, lballot int32, status int8, seq int32, deps []int32) *Instance {
-	return &Instance{cmds, cballot, lballot, status, seq, deps, nil, 0, 0, nil, time.Now().UnixNano(), &instanceId{replica, instance}}
+	return &Instance{cmds, cballot, lballot, status, seq, deps, nil, 0, 0, nil, time.Now().UnixNano(), &instanceId{replica, instance}, nil, -1, nil, 0}
 }
 
 func (r *Replica) newLeaderBookkeepingDefault() *LeaderBookkeeping {
-	return r.newLeaderBookkeeping(nil, r.newNilDeps(), r.newNilDeps(), r.newNilDeps(), 0, nil, NONE, -1)
+	return r.newLeaderBookkeeping(nil, r.newNilDeps(), r.newNilDeps(), 0, nil, NONE, -1)
 }
 
-func (r *Replica) newLeaderBookkeeping(p []*defs.GPropose, originalDeps []int32, committedDeps []int32, deps []int32, lastTriedBallot int32, cmds []state.Command, status int8, seq int32) *LeaderBookkeeping {
-	return &LeaderBookkeeping{p, -1, true, 0, 0, 0, originalDeps, committedDeps, nil, true, false, make([]bool, r.N), 0, false, lastTriedBallot, cmds, status, seq, deps, false, 0}
+func (r *Replica) newLeaderBookkeeping(p []*defs.GPropose, committedDeps []int32, deps []int32, lastTriedBallot int32, cmds []state.Command, status int8, seq int32) *LeaderBookkeeping {
+	return &LeaderBookkeeping{
+		clientProposals: p,
+		ballot:          -1,
+		allEqual:        true,
+		committedDeps:   committedDeps,
+		lastTriedBallot: lastTriedBallot,
+		cmds:            cmds,
+		status:          status,
+		seq:             seq,
+		deps:            deps,
+	}
 }
 
 func (r *Replica) newNilDeps() []int32 {

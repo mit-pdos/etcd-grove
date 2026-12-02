@@ -39,7 +39,9 @@ func TestRecoveryCommittedReplyWins(t *testing.T) {
 // TestRecoveryIdenticalPreAcceptsOnlyAtDefaultBallot: 1 commits 1.0 (PUT k1) with 2 and 0 (its
 // connections to 3 and 4 are down); 0 then proposes 0.0 (PUT k1, deps[1] = 0), which 2
 // pre-accepts. Replica 3 recovers 0.0 with {3, 4, 0}: the leader replied, so Phase 1 again at
-// 3's ballot b, reaching only 4, which pre-accepts deps[1] = -1 (it does not know 1.0). Replica
+// 3's ballot b, reaching only 4, which pre-accepts deps[1] = -1 (it does not know 1.0). (EPaxos*:
+// the initial coordinator 0 is in the recovery quorum, so 3 accepts a no-op at b instead, Fig. 5
+// line 14, reaching only 4; the end checks are the same.) Replica
 // 2 recovers 0.0 (its second try, ballot 12) with {2, 4, 1}: the highest vbal is b, not the default ballot, with one
 // pre-accepted reply: sub-case 5 (Phase 1). The parent counts every pre-accepted reply (2's own
 // at vbal 0 too: 2 >= floor(N/2)), compares only those at b (one), takes sub-case 3, accepts 4's
@@ -62,10 +64,10 @@ func TestRecoveryIdenticalPreAcceptsOnlyAtDefaultBallot(t *testing.T) {
 	c.run(kind("Prepare"), from(3), toAny(4, 0))
 	c.drop(kind("Prepare"))
 	c.run(kind("PrepareReply"), to(3))
-	c.run(kind("PreAccept"), from(3), to(4))
+	c.run(kind("Accept"), from(3), to(4))
 	c.drop(instOf(0, 0))
-	if s := c.inst(4, 0, 0).Status; s != PREACCEPTED && s != PREACCEPTED_EQ {
-		t.Fatalf("setup: 4 did not pre-accept 0.0: %s", instString(c.inst(4, 0, 0)))
+	if s := c.inst(4, 0, 0).Status; s != ACCEPTED {
+		t.Fatalf("setup: 4 did not accept 0.0: %s", instString(c.inst(4, 0, 0)))
 	}
 
 	c.recover(2, 0, 0) // ballot 7, below 4's promise: lost

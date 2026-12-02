@@ -44,10 +44,12 @@ func (m *tmsg) kind() string {
 		return "AcceptReply"
 	case *Commit:
 		return "Commit"
-	case *TryPreAccept:
-		return "TryPreAccept"
-	case *TryPreAcceptReply:
-		return "TryPreAcceptReply"
+	case *Validate:
+		return "Validate"
+	case *ValidateOK:
+		return "ValidateOK"
+	case *Waiting:
+		return "Waiting"
 	}
 	return "?"
 }
@@ -69,9 +71,11 @@ func (m *tmsg) inst() (int32, int32) {
 		return x.Replica, x.Instance
 	case *Commit:
 		return x.Replica, x.Instance
-	case *TryPreAccept:
+	case *Validate:
 		return x.Replica, x.Instance
-	case *TryPreAcceptReply:
+	case *ValidateOK:
+		return x.Replica, x.Instance
+	case *Waiting:
 		return x.Replica, x.Instance
 	}
 	return -1, -1
@@ -123,30 +127,31 @@ func newTestReplica(id int32, n, f int, out []*bytes.Buffer) *Replica {
 		}
 	}
 	r := &Replica{
-		Replica:               rr,
-		prepareChan:           make(chan fastrpc.Serializable, 100),
-		preAcceptChan:         make(chan fastrpc.Serializable, 100),
-		acceptChan:            make(chan fastrpc.Serializable, 100),
-		commitChan:            make(chan fastrpc.Serializable, 100),
-		prepareReplyChan:      make(chan fastrpc.Serializable, 100),
-		preAcceptReplyChan:    make(chan fastrpc.Serializable, 100),
-		preAcceptOKChan:       make(chan fastrpc.Serializable, 100),
-		acceptReplyChan:       make(chan fastrpc.Serializable, 100),
-		tryPreAcceptChan:      make(chan fastrpc.Serializable, 100),
-		tryPreAcceptReplyChan: make(chan fastrpc.Serializable, 100),
-		InstanceSpace:         make([][]*Instance, n),
-		crtInstance:           make([]int32, n),
-		CommittedUpTo:         make([]int32, n),
-		ExecedUpTo:            make([]int32, n),
-		conflicts:             make([]map[state.Key]*InstPair, n),
-		lastScan:              make([]int32, n),
-		lastPut:               make([]int32, n),
-		maxSeqPerKey:          make(map[state.Key]int32),
-		latestCPReplica:       0,
-		latestCPInstance:      -1,
-		clientMutex:           new(sync.Mutex),
-		instancesToRecover:    make(chan *instanceId, 100),
-		maxRecvBallot:         -1,
+		Replica:            rr,
+		prepareChan:        make(chan fastrpc.Serializable, 100),
+		preAcceptChan:      make(chan fastrpc.Serializable, 100),
+		acceptChan:         make(chan fastrpc.Serializable, 100),
+		commitChan:         make(chan fastrpc.Serializable, 100),
+		prepareReplyChan:   make(chan fastrpc.Serializable, 100),
+		preAcceptReplyChan: make(chan fastrpc.Serializable, 100),
+		preAcceptOKChan:    make(chan fastrpc.Serializable, 100),
+		acceptReplyChan:    make(chan fastrpc.Serializable, 100),
+		validateChan:       make(chan fastrpc.Serializable, 100),
+		validateOKChan:     make(chan fastrpc.Serializable, 100),
+		waitingChan:        make(chan fastrpc.Serializable, 100),
+		InstanceSpace:      make([][]*Instance, n),
+		crtInstance:        make([]int32, n),
+		CommittedUpTo:      make([]int32, n),
+		ExecedUpTo:         make([]int32, n),
+		conflicts:          make([]map[state.Key]*InstPair, n),
+		lastScan:           make([]int32, n),
+		lastPut:            make([]int32, n),
+		maxSeqPerKey:       make(map[state.Key]int32),
+		latestCPReplica:    0,
+		latestCPInstance:   -1,
+		clientMutex:        new(sync.Mutex),
+		instancesToRecover: make(chan *instanceId, 100),
+		maxRecvBallot:      -1,
 	}
 	for q := 0; q < n; q++ {
 		r.InstanceSpace[q] = make([]*Instance, testRowSize)
@@ -166,8 +171,9 @@ func newTestReplica(id int32, n, f int, out []*bytes.Buffer) *Replica {
 	r.acceptRPC = r.RPC.Register(new(Accept), r.acceptChan)
 	r.acceptReplyRPC = r.RPC.Register(new(AcceptReply), r.acceptReplyChan)
 	r.commitRPC = r.RPC.Register(new(Commit), r.commitChan)
-	r.tryPreAcceptRPC = r.RPC.Register(new(TryPreAccept), r.tryPreAcceptChan)
-	r.tryPreAcceptReplyRPC = r.RPC.Register(new(TryPreAcceptReply), r.tryPreAcceptReplyChan)
+	r.validateRPC = r.RPC.Register(new(Validate), r.validateChan)
+	r.validateOKRPC = r.RPC.Register(new(ValidateOK), r.validateOKChan)
+	r.waitingRPC = r.RPC.Register(new(Waiting), r.waitingChan)
 	return r
 }
 
@@ -228,10 +234,12 @@ func (c *tcluster) deliver(m *tmsg) {
 		r.handleAcceptReply(x)
 	case *Commit:
 		r.handleCommit(x)
-	case *TryPreAccept:
-		r.handleTryPreAccept(x)
-	case *TryPreAcceptReply:
-		r.handleTryPreAcceptReply(x)
+	case *Validate:
+		r.handleValidate(x)
+	case *ValidateOK:
+		r.handleValidateOK(x)
+	case *Waiting:
+		r.handleWaiting(x)
 	}
 	c.collect()
 }
