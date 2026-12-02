@@ -134,23 +134,6 @@ func portAlone(as []string, w string) bool {
 	return true
 }
 
-// decimal is the value of s as a canonical decimal numeral (digits, at least one, no leading
-// zero), at most max; false otherwise. (scw's decimal, copied for port; scw.Decimal, exported on
-// lean since, replaces it once this branch has it.)
-func decimal(s string, max uint64) (uint64, bool) {
-	if len(s) == 0 || len(s) > 5 || (len(s) > 1 && s[0] == '0') {
-		return 0, false
-	}
-	n := uint64(0)
-	for i := 0; i < len(s); i++ {
-		if s[i] < '0' || s[i] > '9' {
-			return 0, false
-		}
-		n = n*10 + uint64(s[i]-'0')
-	}
-	return n, n <= max
-}
-
 // ExampleDeployment is the deployment the system ran at before the deployment value: five
 // servers and six clients, every address on 127.0.0.1 (proxies 7607..7611, recorders 7627..7631,
 // the servers' configuration addresses 7647..7651; the clients' QuePaxa addresses 7601..7606,

@@ -46,6 +46,11 @@ An option a descriptor does not describe (`WithChainUnaryInterceptor`, `WithDefa
 ...) has no descriptor: a dial that holds one is not covered
 (`clientv3.New`'s premises exclude `Config.DialOptions`,
 `nonissues/etcd-client-dialoptions-unary-interceptor.md`).
+A future descriptor or spec for `WithStatsHandler`, `WithDefaultCallOptions`, `ForceCodec` or a global
+dial-option hook (`internal.AddGlobalDialOptions`) must exclude the replies a registration gives
+`recvOwn` (QuePaxa's `RecorderResponse`, `pbRecorderResponseT_repReg`): their ownership after `Invoke`
+returns holds only while grpc keeps no reference to the reply, which a stats handler or another codec
+breaks (the review of that registration, caveat 1; `notes/quepaxa-plain-plan.md` §8, option (b)).
 
 **The unary chain** (`unaryIcsOf ds`): grpc's `chainUnaryClientInterceptors` runs `dopts.unaryInt`
 (the last `WithUnaryInterceptor`'s) first, then `dopts.chainUnaryInts`, which no descriptor sets:

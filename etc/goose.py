@@ -1416,6 +1416,37 @@ PROJECTS = [
         owned=["rabia", os.path.join("github_com", "rs"), os.path.join("github_com", "gogo")],
     ),
     Project(
+        name="quepaxa",
+        # quepaxa (notes/quepaxa-plain-plan.md; etcd-grove#76): a key-value store replicated by
+        # QuePaxa, dsverify-lab's quepaxa-bump-1 fork (examples/quepaxa/fork/quepaxa at lab master
+        # 915f964, fork 77b5258, with the fix of plan §7 Q9) with our driver on examples/lib/remote
+        # (`examples/quepaxanet`: every machine's program, its entry point chosen by a deployment
+        # value), `examples/dsverify/quepaxa` (a Go module of its own, module path the fork's,
+        # `raxos`). Into the part `QuePaxa/`, with yaml.v2 (names only); remote, scw and `net` the
+        # part `Net/`'s; grpc (from its model, models/grpc, with its bodies), protobuf, go-redis
+        # (project goredis), io/ioutil and encoding/gob's names (project dist-std), lintest, porcupine,
+        # bufio and os the main tree's. Until 2026-12-02 the kit dsv-quepaxa (`etc/dsv/quepaxa.py`,
+        # into `Dsverify/`, with the driver's twelve `cmd` packages).
+        repo=None,
+        rev=None,
+        local=os.path.join("examples", "dsverify", "quepaxa"),
+        root="QuePaxa",
+        module_models={"google.golang.org/grpc": "models/grpc"},
+        expand_comment_tabs=True,
+        lean_roots=["raxos=QuePaxa", "gopkg.in/yaml.v2=QuePaxa",
+                    "github.com/go-redis/redis/v8=", "io/ioutil=",
+                    "encoding/gob=",
+                    "github.com/mit-pdos/etcd-grove/examples/lib/remote=Net",
+                    "github.com/mit-pdos/etcd-grove/examples/lib/scw=Net",
+                    "github.com/mit-pdos/etcd-grove=", "github.com/anishathalye/porcupine=",
+                    "google.golang.org=", "bufio=",
+                    "net=Net", "os=", "syscall=", "io/fs=", "internal/poll=", "internal/syscall="],
+        packages=["gopkg.in/yaml.v2",
+                  "./common", "./configuration", "./proto", "./proto/client", "./replica/src",
+                  "./examples/quepaxanet"],
+        owned=["raxos", os.path.join("gopkg_in", "yaml_v2")],
+    ),
+    Project(
         name="swiftpaxos",
         # swiftpaxos (notes/swiftpaxos-plain-plan.md; etcd-grove#76): dsverify-lab's fork of
         # imdea-software/swiftpaxos (examples/swiftpaxos/fork/swiftpaxos at lab master 915f964, fork
