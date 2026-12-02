@@ -620,15 +620,6 @@ attribute [instance] StreamServerInterceptor.TypeAssumptions.underlying
   StreamServerInterceptor.TypeAssumptions.method_set
   StreamServerInterceptor.TypeAssumptions.ptr_method_set
 
-class notModelled.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  underlying : go.UnderlyingDirectedEq notModelled.ty notModelled.underlying
-  method_set : go.MethodSetIs notModelled.ty [(go!"NotModelled", (some (go.signature.Signature [] false [])))]
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType notModelled.ty) [(go!"NotModelled", (some (go.signature.Signature [] false [])))]
-
-attribute [instance] notModelled.TypeAssumptions.underlying
-  notModelled.TypeAssumptions.method_set
-  notModelled.TypeAssumptions.ptr_method_set
-
 class addrHealth.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying addrHealth.underlying addrHealth
   underlying : go.UnderlyingDirectedEq addrHealth.ty addrHealth.underlying

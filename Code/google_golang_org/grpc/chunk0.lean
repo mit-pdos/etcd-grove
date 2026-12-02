@@ -176,11 +176,6 @@ noncomputable def StreamServerInterceptor.ty [GooseExts] [GoGlobalContext] : go.
 
 attribute [irreducible] StreamServerInterceptor.ty
 
-noncomputable def notModelled.ty [GooseExts] [GoGlobalContext] : go.GoType :=
-  (go.GoType.Named go!"google.golang.org/grpc.notModelled" [])
-
-attribute [irreducible] notModelled.ty
-
 noncomputable def modelPicks.ty [GooseExts] [GoGlobalContext] : go.GoType :=
   (go.GoType.Named go!"google.golang.org/grpc.modelPicks" [])
 
@@ -1071,6 +1066,9 @@ noncomputable def WithMaxCallAttempts [GooseExts] [GoGlobalContext] : GoString :
 
 noncomputable def withBufferPool [GooseExts] [GoGlobalContext] : GoString :=
   go!"google.golang.org/grpc.withBufferPool"
+
+noncomputable def stuck [GooseExts] [GoGlobalContext] : GoString :=
+  go!"google.golang.org/grpc.stuck"
 
 noncomputable def modelChoose [GooseExts] [GoGlobalContext] : GoString :=
   go!"google.golang.org/grpc.modelChoose"
@@ -3720,14 +3718,12 @@ noncomputable def NewServer.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (FuncResolve chainUnaryServerInterceptors []))) (Val #())) (Var "$a0")))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.google_golang_org.grpc.credentials.TransportCredentials.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.credentials.TransportCredentials.ty))) (App (Val (GoInstruction (StructFieldRef serverOptions.ty go!"creds"))) (Var "opts"))) (App (Val (GoInstruction (Convert go.untypedNil _root_.Perennial.google_golang_org.grpc.credentials.TransportCredentials.ty))) (Val UntypedNil))))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (StructFieldGet _root_.Perennial.google_golang_org.grpc.credentials.ProtocolInfo.ty go!"SecurityProtocol"))) (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.google_golang_org.grpc.credentials.TransportCredentials.ty go!"Info"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.credentials.TransportCredentials.ty))) (App (Val (GoInstruction (StructFieldRef serverOptions.ty go!"creds"))) (Var "opts")))) (Val #()))) (Val #(go!"insecure"))))) (Val #false)))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (Convert notModelled.ty (go.GoType.InterfaceType [])))) (Val #(go!"grpc: transport credentials other than insecure")))
-  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
+  (App (App (Val (GoInstruction (FuncResolve stuck []))) (Val #())) (Val #())))
   (App (Val doExecute)
   (Val #()))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals Compressor.ty))) (Pair (App (Val (GoInstruction (GoLoad Compressor.ty))) (App (Val (GoInstruction (StructFieldRef serverOptions.ty go!"cp"))) (Var "opts"))) (App (Val (GoInstruction (Convert go.untypedNil Compressor.ty))) (Val UntypedNil))))) (Val #true) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals Decompressor.ty))) (Pair (App (Val (GoInstruction (GoLoad Decompressor.ty))) (App (Val (GoInstruction (StructFieldRef serverOptions.ty go!"dc"))) (Var "opts"))) (App (Val (GoInstruction (Convert go.untypedNil Decompressor.ty))) (Val UntypedNil)))))))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (Convert notModelled.ty (go.GoType.InterfaceType [])))) (Val #(go!"grpc: compression")))
-  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
+  (App (App (Val (GoInstruction (FuncResolve stuck []))) (Val #())) (Val #())))
   (App (Val doExecute)
   (Val #()))))))
   (App (Val doExecute)
@@ -5217,11 +5213,6 @@ abbrev StreamServerInterceptor [GooseExts] : Type := GoFunc
 
 @[reducible] noncomputable def StreamServerInterceptor.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
   (go.GoType.FunctionType (go.signature.Signature [go.any, ServerStream.ty, (go.GoType.PointerType StreamServerInfo.ty), StreamHandler.ty] false [go.error]))
-
-abbrev notModelled [GooseExts] : Type := GoString
-
-@[reducible] noncomputable def notModelled.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
-  go.string
 
 structure addrHealth [GooseExts] where
   mk ::

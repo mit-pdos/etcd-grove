@@ -1,5 +1,8 @@
 /-
-The trust boundary: `(*membership.RaftCluster).Recover(onSet)` (names-only). Lean-first (no Rocq
+The trust boundary: `(*membership.RaftCluster).Recover(onSet)` (names-only until 2026-12-02; since
+bootstrap restart S4-A translated with its body, the proof pending: `Recover.specFolded`, whose callees
+`ClusterVersionFromBackend`, `DowngradeInfoFromBackend`, `MustDetectDowngrade` and `api.UpdateCapability`
+have no specs yet). Lean-first (no Rocq
 counterpart); D22 receiver epochs, S8d (2026-10-25, W6), an axiom: why the statement is true of the Go
 code is in its spec's docstring.
 -/
