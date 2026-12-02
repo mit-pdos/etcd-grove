@@ -1254,7 +1254,7 @@ before `fastSafe`/`chosenSafe` (the Lemma 11 case uses Visibility of the post-st
 | A-lb | count, wait, acc, commit, promise (`hRecover`) | per phase above; counts by the stream model (one reply per sender, removed from `net` when counted) |
 | A-net | deliver, lose, every send | FIFO; Accept/Commit at `β` follow the Validates at `β` on each stream |
 
-### 11.5 Progress (h108, h109, h112, h114, 2026-12-02; every file below builds, no `sorry`, no axiom)
+### 11.5 Progress (h108, h109, h112, h114, h115, 2026-12-02; every file below builds, no `sorry`, no axiom)
 
 Files in `EpaxosStar/Proof/github_com/imdea_software/swiftpaxos_epaxos/Model/Proof/`:
 
@@ -1273,6 +1273,9 @@ Files in `EpaxosStar/Proof/github_com/imdea_software/swiftpaxos_epaxos/Model/Pro
 | `Self.lean` (h114) | **`SelfInv`** (no self-sends): every message sent goes to another replica, and the sender a message names (`Msg.leader`: the `leaderId` of a Prepare/PreAccept/Accept/Commit/Validate, the `acceptorId` of a RecoverOK) is its sender; per replica `SelfSt` (`id < n`, the first `n - 1` of `peerOrder` exclude `id`); per handler `SO` (outputs only: the intermediate states through `Mono`, which keeps `id` and `peerOrder`), `hMsg_so` taking `LeadOther` (the request's sender is another replica, from the invariant at the delivered message); **`selfInv_reachable`**, **`no_self_sends`** |
 | `Prep.lean` (h114) | **`PrepInv`** (the stream order): (`st`) a `preparing` bookkeeping has status NONE; (`msg`) no replica holds a bookkeeping of `x` still `preparing` at a ballot `b` at which it has sent an Accept or Commit `(x, b)` ("once `l` sent an Accept/Commit `(x, b)`, `lb` at `b` is past l. 58"); (`net`) no stream `net l p` holds a Validate `(x, b)` behind an Accept or Commit `(x, b)` (`BadStream`, as a sublist `[ma, mv] <+ net l p`). Per handler `PK` (`PrepKeep`: every `preparing` bookkeeping was one before, same ballot and status; every Accept/Commit output leaves its instance not `preparing`, `AccOut`; no Validate, `NoVal`); `hRecover_fresh` (its one new `preparing` bookkeeping is above the instance's promise, so above every Accept/Commit it sent, A-bal); `RQ` for `recoverFromQuorum`/`hPrepareReply` (outputs `A ++ B`: `A` has no Accept/Commit and its Validates are at a bookkeeping `preparing` before the step, `B` has no Validate); **`prepInv_reachable`**, **`validate_before_accept`** |
 | `Reps.lean` (h114) | **`RepInv`** (`prepareReplies` provenance, A-lb's recovery item): for every bookkeeping `lb` of `x` at replica `i` (`RepOK`), each `e ∈ lb.prepareReplies` has `e.x = x`, `e.ballot = lb.lastTriedBallot`, and is `i`'s `selfReply` event with `e.acceptorId = i` or a RecoverOK `(e.acceptorId, i, e)` sent; the acceptors are distinct; the head is `i`'s `selfReply`; a bookkeeping at a recovery ballot holds at least one. Per handler `RKm mo` (new at the initial ballot with none, the same ballot and replies, or `hPrepareReply`'s `m` appended from a new acceptor at a recovery ballot), `hRecover_rk` (its fresh bookkeeping holds its own reply); a delivered RecoverOK's `acceptorId` is its sender by `no_self_sends`; **`repInv_reachable`** |
+| `Valid.lean` (h115) | **VU** and **A-rok 5**: **`VInv`** = `rok5` (a RecoverOK, sent or `selfReply`, with `abal vballot > 0` reports status ≥ ACCEPTED), `vc` (a `preparing` bookkeeping with `bal ≤ lastTriedBallot` and its instance decided has a decided head reply), `rk` (a replica that sent an undecided RecoverOK `(x, b)` and now holds `x` decided at promise `b` owns `b`, or an Accept/Commit `(x, b)` was sent to it), `vs` (a Validate `(x, b)` from `l` to `p` follows a RecoverOK `(x, b)` from `p` to `l`), `vm` (a pending Validate `(x, b)` to `p` meets `p`'s instance undecided if `p` is promised `b`). Per handler `DK W τ σ` (every decided instance is the replica's own decision, `bal` = its non-`preparing` bookkeeping's `lastTriedBallot`; or decided in `τ` at the same promise with a compatible bookkeeping, `LbC`; or a handler's exception `W`: `Wa` for `hAccept`/`hCommit`, `Wp` for `hPrepare`, `Wr` for `hRecover`), `NoRok` outputs; `hPrepareReply_validates` (every Validate goes to a quorum acceptor ≠ the coordinator whose reply is undecided: `q_undecided`, l. 53-55 not firing with A-rok 5). "One RecoverOK per `(p, x, b)`" was not needed (`rk` with A-bal replaces it). **`vInv_reachable`**, **`rok5_reachable`**, **`vu_member`**, **`vu_coord`** |
+| `Regs.lean` (h115) | **`RegInv`**: every pre-accept and validation event of a replica is registered in its conflicts map for every command of its payload (`updateConflicts` in the same atom, `regs` only grows by `Mono`); per block `NR` (no such event) or `RP` (`Mono` and the events registered in the final state). **`regCovers_reachable`** (the `Inv` conjunct) |
+| `Recorded.lean` (h115) | **`SRInv`**: an instance at ACCEPTED has its replica's `accepted x vbal (valOf r)` event, one at COMMITTED or above its `committed` event; per handler `SRK` (undecided, as before, or recorded by an output event), `SameDec`; `validateHere` takes VU (`hValidate_sd` from `vm`, `recoverFromQuorum_sr`/`hPrepareReply_sr` from `vc` and `rok5`). **`stateRecorded_reachable`** (the `Inv` conjunct), **`commitEv_reachable`** (A-commitEv) |
 
 **The proof pattern, for the next conjuncts** (`Ballots.lean` is the template): a system invariant
 `XInv` with (a) a per-replica part, (b) facts about every message sent and every event; a lemma
@@ -1302,6 +1305,13 @@ right-composition style of `Mono`/`LbKeep`, `KeepProv.seq/pre/of` for outputs); 
   to infer `have` declaration type"): state a tail lemma over a generic state (`rc_tail_so`,
   `wait_tail_pk`, `wK`) and `exact` it. Over an output list, the `Mono`-based composition (`SO`) is far
   cheaper than carrying an `OK`-style state relation: `Mono` is proved for every block already.
+- (h115) a lemma whose conclusion is `∀ o ∈ os, ∀ q a, o = … → P` cannot be `exact`ed against a goal
+  whose `P` mentions `q`/`a` (`P` is not a pattern): take `P : Nat → Accept C → Prop`, or state the
+  `≠` form (`noVal_ne`) and close with `absurd`. `rcases h with h | …` keeps the old `h` around
+  after a later `subst`, and the old one is the one found: name the new one differently. A
+  state-free output fact (`NR`, `NoRok`) composes over `++` alone; a state relation that admits
+  per-handler exceptions (`DK W`) is cheapest with the exception a predicate `W` closed under the
+  relation (`WClosed`), the building blocks proved once for `W = NoW`.
 
 **What is left** (everything else of §11.4): the remaining `Inv` conjuncts and the auxiliary ones,
 in roughly this order, each with a file like `Ballots.lean`:
@@ -1339,21 +1349,35 @@ in roughly this order, each with a file like `Ballots.lean`:
      Needed, as one stream invariant: in `net l p`, no Validate `(x, b)` behind an Accept or Commit
      `(x, b)`; and "once `l` sent an Accept/Commit `(x, b)`, `lb` at `b` is past l. 58" (A-lb).
    **Done (h114):** no self-sends (`Self.lean`) and the stream-order fact with its A-lb half
-   (`Prep.lean`), and `prepareReplies` provenance (`Reps.lean`). **Next:** A-rok 5 on replies (a
-   RecoverOK `m` sent, or a `selfReply`, with `abal m.vballot > 0` has `m.status ≥ ACCEPTED`: at
-   `recoverOK`'s read, `abalDecided` of the replica, `Status.lean`), "one RecoverOK per `(p, x, b)`"
-   (`hPrepare` answers only when `b > bal` and sets `bal := b`; `hRecover`'s own at a fresh
-   `b > bal`; A-bal: no later answer at `b`), then VU itself (the two call sites above, over
-   `Self`/`Prep`/`Reps`/`Own`/`Bal`), then `stateRecorded`/A-commitEv.
-   So VU follows from A-own and A-bal (done) with: no self-sends, A-lb's `prepareReplies` provenance
-   (each a `recReply` at `β` from its `acceptorId`, the first the `selfReply`, distinct acceptors),
-   A-rok 5, one RecoverOK per `(p, x, b)`, and the stream-order fact. Then `stateRecorded` and
-   A-commitEv are a `StatusInv`-style induction (`validateHere` keeps `valOf` only because VU puts
-   it at status < ACCEPTED, where the conjuncts say nothing);
+   (`Prep.lean`), and `prepareReplies` provenance (`Reps.lean`). **Done (h115):** A-rok 5 and VU
+   (`Valid.lean`), then `stateRecorded` and A-commitEv (`Recorded.lean`). Item 2 is complete;
 3. ~~A-own~~ (done, `Own.lean`), A-one, A-ack, A-lb (the bookkeeping per phase,
-   with the stream-model counting of replies), A-rok; ~~no self-sends and the stream order~~ (done,
-   `Self.lean`, `Prep.lean`);
-4. `keepsPayload`, `initUnique`, `regCovers`, A-payload, A-init, A-deps;
+   with the stream-model counting of replies), A-rok 1-4 (~~A-rok 5~~ done, `Valid.lean`); ~~no
+   self-sends and the stream order~~ (done, `Self.lean`, `Prep.lean`).
+   **A-one, the design (h115, not started):** reduce every `acceptIssued x b v` to an *own*
+   acceptance of `b`'s owner, then show the owner accepts at most once per `(x, b)`. Four facts, one
+   `reachable_induction`:
+   - (`msg`) an Accept `(l, q, accept a)` sent ⇒ `(l, accepted a.x a.ballot ⟨a.command, a.seq,
+     a.deps⟩) ∈ evs` (state-free output fact: `recoveryAccept` and the slow path log the event in
+     the same output list as their `bcastAcceptOf`; compose over `++`);
+   - (`src`) an `accepted x b v` event of `p` is `p`'s own (`ownB p b`: its bookkeeping's ballot,
+     `LbKeep`'s `AccProv` and `OwnInv`) or copies an Accept `(x, b, v)` sent to `p` (`hAccept`);
+   - (`fl`) a bookkeeping with a flag (`preparing`, `validating`, `waiting`) has status NONE
+     (extends `Prep.lean`'s `PSt`; flags are set only by `hRecover` (`lbDefault`), l. 58's
+     `validating := true` (after `preparing`) and l. 67's `waiting := true` (after `validating`),
+     and every status write either clears them or finds them clear, by `fl` itself);
+   - (`own`) an own `accepted x b v` of `l` ⇒ `l` holds `x` with a bookkeeping at
+     `lastTriedBallot ≥ b`, and at `= b` with status ≥ ACCEPTED (status only rises at a fixed
+     `lastTriedBallot`; `hRecover`'s new ballot is above `bal ≥ b`, A-bal).
+   Then the uniqueness of own acceptances: a new own acceptance at `(x, b)` (`recoveryAccept`,
+   reached only from a flagged bookkeeping, so status NONE by `fl`; or the slow path, from status
+   PREACCEPTED) finds its bookkeeping at `b` below ACCEPTED, which `own` forbids if an earlier one
+   exists; within one step, the per-handler relation must carry "at `(x, b)` the first acceptance
+   leaves the bookkeeping ≥ ACCEPTED" to the later blocks (as `DK` carries `LbC` in `Valid.lean`).
+   The per-handler work is one relation (`fl` with the status order per `lastTriedBallot`) plus the
+   output facts; `recoveryAccept`'s caller guarantee (a flag set before the step) is what
+   `Prep.lean`'s `RQ` and `Valid.lean`'s `rfq_validates` already thread through `hPrepareReply`;
+4. `keepsPayload`, `initUnique`, ~~`regCovers`~~ (done, `Regs.lean`), A-payload, A-init, A-deps;
 5. `chosenSafe`, A-chosen, `agreement`, `ackSound`;
 6. A-fastQ, `fastSeen`, `fastSafe`, `waitingExcludesFast`, `validateFinds`, `decidedOrigin`;
 7. `preAcceptsCover`, `visibility` (needs `LawfulEpCmd` and a lemma that `updateAttributes` raises
