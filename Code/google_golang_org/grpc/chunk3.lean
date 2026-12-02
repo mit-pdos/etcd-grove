@@ -16,6 +16,878 @@ noncomputable section
 
 namespace google_golang_org.grpc
 
+class ServerOption.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  underlying : go.UnderlyingDirectedEq ServerOption.ty ServerOption.underlying
+  method_set : go.MethodSetIs ServerOption.ty [(go!"google.golang.org/grpc.apply", (some (go.signature.Signature [(go.GoType.PointerType serverOptions.ty)] false [])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType ServerOption.ty) []
+
+attribute [instance] ServerOption.TypeAssumptions.underlying
+  ServerOption.TypeAssumptions.method_set
+  ServerOption.TypeAssumptions.ptr_method_set
+
+class EmptyServerOption.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : go.TypeReprUnderlying EmptyServerOption.underlying EmptyServerOption
+  underlying : go.UnderlyingDirectedEq EmptyServerOption.ty EmptyServerOption.underlying
+  method_set : go.MethodSetIs EmptyServerOption.ty [(go!"google.golang.org/grpc.apply", (some (go.signature.Signature [(go.GoType.PointerType serverOptions.ty)] false [])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType EmptyServerOption.ty) [(go!"google.golang.org/grpc.apply", (some (go.signature.Signature [(go.GoType.PointerType serverOptions.ty)] false [])))]
+  apply_unfold : MethodUnfold EmptyServerOption.ty go!"apply" EmptyServerOption.apply.impl
+  ptr_apply_unfold : MethodUnfold (go.GoType.PointerType EmptyServerOption.ty) go!"apply" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve EmptyServerOption.ty go!"apply"))) (App (Val (GoInstruction (GoLoad EmptyServerOption.ty))) (Var "$r"))))
+
+attribute [instance] EmptyServerOption.TypeAssumptions.type_repr
+  EmptyServerOption.TypeAssumptions.underlying
+  EmptyServerOption.TypeAssumptions.method_set
+  EmptyServerOption.TypeAssumptions.ptr_method_set
+  EmptyServerOption.TypeAssumptions.apply_unfold
+  EmptyServerOption.TypeAssumptions.ptr_apply_unfold
+
+class funcServerOption.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : go.TypeReprUnderlying funcServerOption.underlying funcServerOption
+  underlying : go.UnderlyingDirectedEq funcServerOption.ty funcServerOption.underlying
+  get_f : ∀ (x : funcServerOption), go.IsGoStepPureDetTagged under (StructFieldGet funcServerOption.underlying go!"f") #x (Val #(x.f'))
+  set_f : ∀ (x : funcServerOption) (y : GoFunc), go.IsGoStepPureDetTagged under (StructFieldSet funcServerOption.underlying go!"f") (PairV #x #y) (Val #(({ x with f' := y } : funcServerOption)))
+  method_set : go.MethodSetIs funcServerOption.ty []
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType funcServerOption.ty) [(go!"google.golang.org/grpc.apply", (some (go.signature.Signature [(go.GoType.PointerType serverOptions.ty)] false [])))]
+  ptr_apply_unfold : MethodUnfold (go.GoType.PointerType funcServerOption.ty) go!"apply" funcServerOption.apply.impl
+
+attribute [instance] funcServerOption.TypeAssumptions.type_repr
+  funcServerOption.TypeAssumptions.underlying
+  funcServerOption.TypeAssumptions.get_f
+  funcServerOption.TypeAssumptions.set_f
+  funcServerOption.TypeAssumptions.method_set
+  funcServerOption.TypeAssumptions.ptr_method_set
+  funcServerOption.TypeAssumptions.ptr_apply_unfold
+
+class joinServerOption.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : go.TypeReprUnderlying joinServerOption.underlying joinServerOption
+  underlying : go.UnderlyingDirectedEq joinServerOption.ty joinServerOption.underlying
+  get_opts : ∀ (x : joinServerOption), go.IsGoStepPureDetTagged under (StructFieldGet joinServerOption.underlying go!"opts") #x (Val #(x.opts'))
+  set_opts : ∀ (x : joinServerOption) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet joinServerOption.underlying go!"opts") (PairV #x #y) (Val #(({ x with opts' := y } : joinServerOption)))
+  method_set : go.MethodSetIs joinServerOption.ty []
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType joinServerOption.ty) [(go!"google.golang.org/grpc.apply", (some (go.signature.Signature [(go.GoType.PointerType serverOptions.ty)] false [])))]
+  ptr_apply_unfold : MethodUnfold (go.GoType.PointerType joinServerOption.ty) go!"apply" joinServerOption.apply.impl
+
+attribute [instance] joinServerOption.TypeAssumptions.type_repr
+  joinServerOption.TypeAssumptions.underlying
+  joinServerOption.TypeAssumptions.get_opts
+  joinServerOption.TypeAssumptions.set_opts
+  joinServerOption.TypeAssumptions.method_set
+  joinServerOption.TypeAssumptions.ptr_method_set
+  joinServerOption.TypeAssumptions.ptr_apply_unfold
+
+class MaxHeaderListSizeServerOption.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : go.TypeReprUnderlying MaxHeaderListSizeServerOption.underlying MaxHeaderListSizeServerOption
+  underlying : go.UnderlyingDirectedEq MaxHeaderListSizeServerOption.ty MaxHeaderListSizeServerOption.underlying
+  get_MaxHeaderListSize : ∀ (x : MaxHeaderListSizeServerOption), go.IsGoStepPureDetTagged under (StructFieldGet MaxHeaderListSizeServerOption.underlying go!"MaxHeaderListSize") #x (Val #(x.MaxHeaderListSize'))
+  set_MaxHeaderListSize : ∀ (x : MaxHeaderListSizeServerOption) (y : w32), go.IsGoStepPureDetTagged under (StructFieldSet MaxHeaderListSizeServerOption.underlying go!"MaxHeaderListSize") (PairV #x #y) (Val #(({ x with MaxHeaderListSize' := y } : MaxHeaderListSizeServerOption)))
+  method_set : go.MethodSetIs MaxHeaderListSizeServerOption.ty [(go!"google.golang.org/grpc.apply", (some (go.signature.Signature [(go.GoType.PointerType serverOptions.ty)] false [])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType MaxHeaderListSizeServerOption.ty) [(go!"google.golang.org/grpc.apply", (some (go.signature.Signature [(go.GoType.PointerType serverOptions.ty)] false [])))]
+  apply_unfold : MethodUnfold MaxHeaderListSizeServerOption.ty go!"apply" MaxHeaderListSizeServerOption.apply.impl
+  ptr_apply_unfold : MethodUnfold (go.GoType.PointerType MaxHeaderListSizeServerOption.ty) go!"apply" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve MaxHeaderListSizeServerOption.ty go!"apply"))) (App (Val (GoInstruction (GoLoad MaxHeaderListSizeServerOption.ty))) (Var "$r"))))
+
+attribute [instance] MaxHeaderListSizeServerOption.TypeAssumptions.type_repr
+  MaxHeaderListSizeServerOption.TypeAssumptions.underlying
+  MaxHeaderListSizeServerOption.TypeAssumptions.get_MaxHeaderListSize
+  MaxHeaderListSizeServerOption.TypeAssumptions.set_MaxHeaderListSize
+  MaxHeaderListSizeServerOption.TypeAssumptions.method_set
+  MaxHeaderListSizeServerOption.TypeAssumptions.ptr_method_set
+  MaxHeaderListSizeServerOption.TypeAssumptions.apply_unfold
+  MaxHeaderListSizeServerOption.TypeAssumptions.ptr_apply_unfold
+
+class ServiceRegistrar.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  underlying : go.UnderlyingDirectedEq ServiceRegistrar.ty ServiceRegistrar.underlying
+  method_set : go.MethodSetIs ServiceRegistrar.ty [(go!"RegisterService", (some (go.signature.Signature [(go.GoType.PointerType ServiceDesc.ty), go.any] false [])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType ServiceRegistrar.ty) []
+
+attribute [instance] ServiceRegistrar.TypeAssumptions.underlying
+  ServiceRegistrar.TypeAssumptions.method_set
+  ServiceRegistrar.TypeAssumptions.ptr_method_set
+
+class MethodInfo.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : go.TypeReprUnderlying MethodInfo.underlying MethodInfo
+  underlying : go.UnderlyingDirectedEq MethodInfo.ty MethodInfo.underlying
+  get_Name : ∀ (x : MethodInfo), go.IsGoStepPureDetTagged under (StructFieldGet MethodInfo.underlying go!"Name") #x (Val #(x.Name'))
+  set_Name : ∀ (x : MethodInfo) (y : GoString), go.IsGoStepPureDetTagged under (StructFieldSet MethodInfo.underlying go!"Name") (PairV #x #y) (Val #(({ x with Name' := y } : MethodInfo)))
+  get_IsClientStream : ∀ (x : MethodInfo), go.IsGoStepPureDetTagged under (StructFieldGet MethodInfo.underlying go!"IsClientStream") #x (Val #(x.IsClientStream'))
+  set_IsClientStream : ∀ (x : MethodInfo) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet MethodInfo.underlying go!"IsClientStream") (PairV #x #y) (Val #(({ x with IsClientStream' := y } : MethodInfo)))
+  get_IsServerStream : ∀ (x : MethodInfo), go.IsGoStepPureDetTagged under (StructFieldGet MethodInfo.underlying go!"IsServerStream") #x (Val #(x.IsServerStream'))
+  set_IsServerStream : ∀ (x : MethodInfo) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet MethodInfo.underlying go!"IsServerStream") (PairV #x #y) (Val #(({ x with IsServerStream' := y } : MethodInfo)))
+  method_set : go.MethodSetIs MethodInfo.ty []
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType MethodInfo.ty) []
+
+attribute [instance] MethodInfo.TypeAssumptions.type_repr
+  MethodInfo.TypeAssumptions.underlying
+  MethodInfo.TypeAssumptions.get_Name
+  MethodInfo.TypeAssumptions.set_Name
+  MethodInfo.TypeAssumptions.get_IsClientStream
+  MethodInfo.TypeAssumptions.set_IsClientStream
+  MethodInfo.TypeAssumptions.get_IsServerStream
+  MethodInfo.TypeAssumptions.set_IsServerStream
+  MethodInfo.TypeAssumptions.method_set
+  MethodInfo.TypeAssumptions.ptr_method_set
+
+class ServiceInfo.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : go.TypeReprUnderlying ServiceInfo.underlying ServiceInfo
+  underlying : go.UnderlyingDirectedEq ServiceInfo.ty ServiceInfo.underlying
+  get_Methods : ∀ (x : ServiceInfo), go.IsGoStepPureDetTagged under (StructFieldGet ServiceInfo.underlying go!"Methods") #x (Val #(x.Methods'))
+  set_Methods : ∀ (x : ServiceInfo) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet ServiceInfo.underlying go!"Methods") (PairV #x #y) (Val #(({ x with Methods' := y } : ServiceInfo)))
+  get_Metadata : ∀ (x : ServiceInfo), go.IsGoStepPureDetTagged under (StructFieldGet ServiceInfo.underlying go!"Metadata") #x (Val #(x.Metadata'))
+  set_Metadata : ∀ (x : ServiceInfo) (y : GoInterface), go.IsGoStepPureDetTagged under (StructFieldSet ServiceInfo.underlying go!"Metadata") (PairV #x #y) (Val #(({ x with Metadata' := y } : ServiceInfo)))
+  method_set : go.MethodSetIs ServiceInfo.ty []
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType ServiceInfo.ty) []
+
+attribute [instance] ServiceInfo.TypeAssumptions.type_repr
+  ServiceInfo.TypeAssumptions.underlying
+  ServiceInfo.TypeAssumptions.get_Methods
+  ServiceInfo.TypeAssumptions.set_Methods
+  ServiceInfo.TypeAssumptions.get_Metadata
+  ServiceInfo.TypeAssumptions.set_Metadata
+  ServiceInfo.TypeAssumptions.method_set
+  ServiceInfo.TypeAssumptions.ptr_method_set
+
+class streamKey.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : go.TypeReprUnderlying streamKey.underlying streamKey
+  underlying : go.UnderlyingDirectedEq streamKey.ty streamKey.underlying
+  method_set : go.MethodSetIs streamKey.ty []
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType streamKey.ty) []
+
+attribute [instance] streamKey.TypeAssumptions.type_repr
+  streamKey.TypeAssumptions.underlying
+  streamKey.TypeAssumptions.method_set
+  streamKey.TypeAssumptions.ptr_method_set
+
+class ServerTransportStream.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  underlying : go.UnderlyingDirectedEq ServerTransportStream.ty ServerTransportStream.underlying
+  method_set : go.MethodSetIs ServerTransportStream.ty [(go!"Method", (some (go.signature.Signature [] false [go.string]))), (go!"SendHeader", (some (go.signature.Signature [_root_.Perennial.google_golang_org.grpc.metadata.MD.ty] false [go.error]))), (go!"SetHeader", (some (go.signature.Signature [_root_.Perennial.google_golang_org.grpc.metadata.MD.ty] false [go.error]))), (go!"SetTrailer", (some (go.signature.Signature [_root_.Perennial.google_golang_org.grpc.metadata.MD.ty] false [go.error])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType ServerTransportStream.ty) []
+
+attribute [instance] ServerTransportStream.TypeAssumptions.underlying
+  ServerTransportStream.TypeAssumptions.method_set
+  ServerTransportStream.TypeAssumptions.ptr_method_set
+
+class serverKey.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : go.TypeReprUnderlying serverKey.underlying serverKey
+  underlying : go.UnderlyingDirectedEq serverKey.ty serverKey.underlying
+  method_set : go.MethodSetIs serverKey.ty []
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType serverKey.ty) []
+
+attribute [instance] serverKey.TypeAssumptions.type_repr
+  serverKey.TypeAssumptions.underlying
+  serverKey.TypeAssumptions.method_set
+  serverKey.TypeAssumptions.ptr_method_set
+
+class ServiceConfig.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : go.TypeReprUnderlying ServiceConfig.underlying ServiceConfig
+  underlying : go.UnderlyingDirectedEq ServiceConfig.ty ServiceConfig.underlying
+  get_Config : ∀ (x : ServiceConfig), go.IsGoStepPureDetTagged under (StructFieldGet ServiceConfig.underlying go!"Config") #x (Val #(x.Config'))
+  set_Config : ∀ (x : ServiceConfig) (y : _root_.Perennial.google_golang_org.grpc.serviceconfig.Config), go.IsGoStepPureDetTagged under (StructFieldSet ServiceConfig.underlying go!"Config") (PairV #x #y) (Val #(({ x with Config' := y } : ServiceConfig)))
+  get_lbConfig : ∀ (x : ServiceConfig), go.IsGoStepPureDetTagged under (StructFieldGet ServiceConfig.underlying go!"lbConfig") #x (Val #(x.lbConfig'))
+  set_lbConfig : ∀ (x : ServiceConfig) (y : _root_.Perennial.google_golang_org.grpc.serviceconfig.LoadBalancingConfig), go.IsGoStepPureDetTagged under (StructFieldSet ServiceConfig.underlying go!"lbConfig") (PairV #x #y) (Val #(({ x with lbConfig' := y } : ServiceConfig)))
+  get_Methods : ∀ (x : ServiceConfig), go.IsGoStepPureDetTagged under (StructFieldGet ServiceConfig.underlying go!"Methods") #x (Val #(x.Methods'))
+  set_Methods : ∀ (x : ServiceConfig) (y : GoMap), go.IsGoStepPureDetTagged under (StructFieldSet ServiceConfig.underlying go!"Methods") (PairV #x #y) (Val #(({ x with Methods' := y } : ServiceConfig)))
+  get_retryThrottling : ∀ (x : ServiceConfig), go.IsGoStepPureDetTagged under (StructFieldGet ServiceConfig.underlying go!"retryThrottling") #x (Val #(x.retryThrottling'))
+  set_retryThrottling : ∀ (x : ServiceConfig) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet ServiceConfig.underlying go!"retryThrottling") (PairV #x #y) (Val #(({ x with retryThrottling' := y } : ServiceConfig)))
+  get_healthCheckConfig : ∀ (x : ServiceConfig), go.IsGoStepPureDetTagged under (StructFieldGet ServiceConfig.underlying go!"healthCheckConfig") #x (Val #(x.healthCheckConfig'))
+  set_healthCheckConfig : ∀ (x : ServiceConfig) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet ServiceConfig.underlying go!"healthCheckConfig") (PairV #x #y) (Val #(({ x with healthCheckConfig' := y } : ServiceConfig)))
+  get_rawJSONString : ∀ (x : ServiceConfig), go.IsGoStepPureDetTagged under (StructFieldGet ServiceConfig.underlying go!"rawJSONString") #x (Val #(x.rawJSONString'))
+  set_rawJSONString : ∀ (x : ServiceConfig) (y : GoString), go.IsGoStepPureDetTagged under (StructFieldSet ServiceConfig.underlying go!"rawJSONString") (PairV #x #y) (Val #(({ x with rawJSONString' := y } : ServiceConfig)))
+  method_set : go.MethodSetIs ServiceConfig.ty [(go!"google.golang.org/grpc/serviceconfig.isServiceConfig", (some (go.signature.Signature [] false [])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType ServiceConfig.ty) [(go!"google.golang.org/grpc/serviceconfig.isServiceConfig", (some (go.signature.Signature [] false [])))]
+  isServiceConfig_unfold : MethodUnfold ServiceConfig.ty go!"isServiceConfig" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve _root_.Perennial.google_golang_org.grpc.serviceconfig.Config.ty go!"isServiceConfig"))) (App (Val (GoInstruction (StructFieldGet ServiceConfig.ty go!"Config"))) (Var "$r"))))
+  ptr_isServiceConfig_unfold : MethodUnfold (go.GoType.PointerType ServiceConfig.ty) go!"isServiceConfig" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve _root_.Perennial.google_golang_org.grpc.serviceconfig.Config.ty go!"isServiceConfig"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.serviceconfig.Config.ty))) (App (Val (GoInstruction (StructFieldRef ServiceConfig.ty go!"Config"))) (Var "$r")))))
+
+attribute [instance] ServiceConfig.TypeAssumptions.type_repr
+  ServiceConfig.TypeAssumptions.underlying
+  ServiceConfig.TypeAssumptions.get_Config
+  ServiceConfig.TypeAssumptions.set_Config
+  ServiceConfig.TypeAssumptions.get_lbConfig
+  ServiceConfig.TypeAssumptions.set_lbConfig
+  ServiceConfig.TypeAssumptions.get_Methods
+  ServiceConfig.TypeAssumptions.set_Methods
+  ServiceConfig.TypeAssumptions.get_retryThrottling
+  ServiceConfig.TypeAssumptions.set_retryThrottling
+  ServiceConfig.TypeAssumptions.get_healthCheckConfig
+  ServiceConfig.TypeAssumptions.set_healthCheckConfig
+  ServiceConfig.TypeAssumptions.get_rawJSONString
+  ServiceConfig.TypeAssumptions.set_rawJSONString
+  ServiceConfig.TypeAssumptions.method_set
+  ServiceConfig.TypeAssumptions.ptr_method_set
+  ServiceConfig.TypeAssumptions.isServiceConfig_unfold
+  ServiceConfig.TypeAssumptions.ptr_isServiceConfig_unfold
+
+class healthCheckConfig.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : go.TypeReprUnderlying healthCheckConfig.underlying healthCheckConfig
+  underlying : go.UnderlyingDirectedEq healthCheckConfig.ty healthCheckConfig.underlying
+  get_ServiceName : ∀ (x : healthCheckConfig), go.IsGoStepPureDetTagged under (StructFieldGet healthCheckConfig.underlying go!"ServiceName") #x (Val #(x.ServiceName'))
+  set_ServiceName : ∀ (x : healthCheckConfig) (y : GoString), go.IsGoStepPureDetTagged under (StructFieldSet healthCheckConfig.underlying go!"ServiceName") (PairV #x #y) (Val #(({ x with ServiceName' := y } : healthCheckConfig)))
+  method_set : go.MethodSetIs healthCheckConfig.ty []
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType healthCheckConfig.ty) []
+
+attribute [instance] healthCheckConfig.TypeAssumptions.type_repr
+  healthCheckConfig.TypeAssumptions.underlying
+  healthCheckConfig.TypeAssumptions.get_ServiceName
+  healthCheckConfig.TypeAssumptions.set_ServiceName
+  healthCheckConfig.TypeAssumptions.method_set
+  healthCheckConfig.TypeAssumptions.ptr_method_set
+
+class retryThrottlingPolicy.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : go.TypeReprUnderlying retryThrottlingPolicy.underlying retryThrottlingPolicy
+  underlying : go.UnderlyingDirectedEq retryThrottlingPolicy.ty retryThrottlingPolicy.underlying
+  get_MaxTokens : ∀ (x : retryThrottlingPolicy), go.IsGoStepPureDetTagged under (StructFieldGet retryThrottlingPolicy.underlying go!"MaxTokens") #x (Val #(x.MaxTokens'))
+  set_MaxTokens : ∀ (x : retryThrottlingPolicy) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet retryThrottlingPolicy.underlying go!"MaxTokens") (PairV #x #y) (Val #(({ x with MaxTokens' := y } : retryThrottlingPolicy)))
+  get_TokenRatio : ∀ (x : retryThrottlingPolicy), go.IsGoStepPureDetTagged under (StructFieldGet retryThrottlingPolicy.underlying go!"TokenRatio") #x (Val #(x.TokenRatio'))
+  set_TokenRatio : ∀ (x : retryThrottlingPolicy) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet retryThrottlingPolicy.underlying go!"TokenRatio") (PairV #x #y) (Val #(({ x with TokenRatio' := y } : retryThrottlingPolicy)))
+  method_set : go.MethodSetIs retryThrottlingPolicy.ty []
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType retryThrottlingPolicy.ty) []
+
+attribute [instance] retryThrottlingPolicy.TypeAssumptions.type_repr
+  retryThrottlingPolicy.TypeAssumptions.underlying
+  retryThrottlingPolicy.TypeAssumptions.get_MaxTokens
+  retryThrottlingPolicy.TypeAssumptions.set_MaxTokens
+  retryThrottlingPolicy.TypeAssumptions.get_TokenRatio
+  retryThrottlingPolicy.TypeAssumptions.set_TokenRatio
+  retryThrottlingPolicy.TypeAssumptions.method_set
+  retryThrottlingPolicy.TypeAssumptions.ptr_method_set
+
+class StreamHandler.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  underlying : go.UnderlyingDirectedEq StreamHandler.ty StreamHandler.underlying
+  method_set : go.MethodSetIs StreamHandler.ty []
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType StreamHandler.ty) []
+
+attribute [instance] StreamHandler.TypeAssumptions.underlying
+  StreamHandler.TypeAssumptions.method_set
+  StreamHandler.TypeAssumptions.ptr_method_set
+
+class StreamDesc.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : go.TypeReprUnderlying StreamDesc.underlying StreamDesc
+  underlying : go.UnderlyingDirectedEq StreamDesc.ty StreamDesc.underlying
+  get_StreamName : ∀ (x : StreamDesc), go.IsGoStepPureDetTagged under (StructFieldGet StreamDesc.underlying go!"StreamName") #x (Val #(x.StreamName'))
+  set_StreamName : ∀ (x : StreamDesc) (y : GoString), go.IsGoStepPureDetTagged under (StructFieldSet StreamDesc.underlying go!"StreamName") (PairV #x #y) (Val #(({ x with StreamName' := y } : StreamDesc)))
+  get_Handler : ∀ (x : StreamDesc), go.IsGoStepPureDetTagged under (StructFieldGet StreamDesc.underlying go!"Handler") #x (Val #(x.Handler'))
+  set_Handler : ∀ (x : StreamDesc) (y : StreamHandler), go.IsGoStepPureDetTagged under (StructFieldSet StreamDesc.underlying go!"Handler") (PairV #x #y) (Val #(({ x with Handler' := y } : StreamDesc)))
+  get_ServerStreams : ∀ (x : StreamDesc), go.IsGoStepPureDetTagged under (StructFieldGet StreamDesc.underlying go!"ServerStreams") #x (Val #(x.ServerStreams'))
+  set_ServerStreams : ∀ (x : StreamDesc) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet StreamDesc.underlying go!"ServerStreams") (PairV #x #y) (Val #(({ x with ServerStreams' := y } : StreamDesc)))
+  get_ClientStreams : ∀ (x : StreamDesc), go.IsGoStepPureDetTagged under (StructFieldGet StreamDesc.underlying go!"ClientStreams") #x (Val #(x.ClientStreams'))
+  set_ClientStreams : ∀ (x : StreamDesc) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet StreamDesc.underlying go!"ClientStreams") (PairV #x #y) (Val #(({ x with ClientStreams' := y } : StreamDesc)))
+  method_set : go.MethodSetIs StreamDesc.ty []
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType StreamDesc.ty) []
+
+attribute [instance] StreamDesc.TypeAssumptions.type_repr
+  StreamDesc.TypeAssumptions.underlying
+  StreamDesc.TypeAssumptions.get_StreamName
+  StreamDesc.TypeAssumptions.set_StreamName
+  StreamDesc.TypeAssumptions.get_Handler
+  StreamDesc.TypeAssumptions.set_Handler
+  StreamDesc.TypeAssumptions.get_ServerStreams
+  StreamDesc.TypeAssumptions.set_ServerStreams
+  StreamDesc.TypeAssumptions.get_ClientStreams
+  StreamDesc.TypeAssumptions.set_ClientStreams
+  StreamDesc.TypeAssumptions.method_set
+  StreamDesc.TypeAssumptions.ptr_method_set
+
+class Stream.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  underlying : go.UnderlyingDirectedEq Stream.ty Stream.underlying
+  method_set : go.MethodSetIs Stream.ty [(go!"Context", (some (go.signature.Signature [] false [_root_.Perennial.context.Context.ty]))), (go!"RecvMsg", (some (go.signature.Signature [go.any] false [go.error]))), (go!"SendMsg", (some (go.signature.Signature [go.any] false [go.error])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType Stream.ty) []
+
+attribute [instance] Stream.TypeAssumptions.underlying
+  Stream.TypeAssumptions.method_set
+  Stream.TypeAssumptions.ptr_method_set
+
+class ClientStream.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  underlying : go.UnderlyingDirectedEq ClientStream.ty ClientStream.underlying
+  method_set : go.MethodSetIs ClientStream.ty [(go!"CloseSend", (some (go.signature.Signature [] false [go.error]))), (go!"Context", (some (go.signature.Signature [] false [_root_.Perennial.context.Context.ty]))), (go!"Header", (some (go.signature.Signature [] false [_root_.Perennial.google_golang_org.grpc.metadata.MD.ty, go.error]))), (go!"RecvMsg", (some (go.signature.Signature [go.any] false [go.error]))), (go!"SendMsg", (some (go.signature.Signature [go.any] false [go.error]))), (go!"Trailer", (some (go.signature.Signature [] false [_root_.Perennial.google_golang_org.grpc.metadata.MD.ty])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType ClientStream.ty) []
+
+attribute [instance] ClientStream.TypeAssumptions.underlying
+  ClientStream.TypeAssumptions.method_set
+  ClientStream.TypeAssumptions.ptr_method_set
+
+class clientStreamWrapper.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : go.TypeReprUnderlying clientStreamWrapper.underlying clientStreamWrapper
+  underlying : go.UnderlyingDirectedEq clientStreamWrapper.ty clientStreamWrapper.underlying
+  get_ClientStream : ∀ (x : clientStreamWrapper), go.IsGoStepPureDetTagged under (StructFieldGet clientStreamWrapper.underlying go!"ClientStream") #x (Val #(x.ClientStream'))
+  set_ClientStream : ∀ (x : clientStreamWrapper) (y : ClientStream), go.IsGoStepPureDetTagged under (StructFieldSet clientStreamWrapper.underlying go!"ClientStream") (PairV #x #y) (Val #(({ x with ClientStream' := y } : clientStreamWrapper)))
+  get_desc : ∀ (x : clientStreamWrapper), go.IsGoStepPureDetTagged under (StructFieldGet clientStreamWrapper.underlying go!"desc") #x (Val #(x.desc'))
+  set_desc : ∀ (x : clientStreamWrapper) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet clientStreamWrapper.underlying go!"desc") (PairV #x #y) (Val #(({ x with desc' := y } : clientStreamWrapper)))
+  get_closeSendCalled : ∀ (x : clientStreamWrapper), go.IsGoStepPureDetTagged under (StructFieldGet clientStreamWrapper.underlying go!"closeSendCalled") #x (Val #(x.closeSendCalled'))
+  set_closeSendCalled : ∀ (x : clientStreamWrapper) (y : _root_.Perennial.sync.atomic.Bool'), go.IsGoStepPureDetTagged under (StructFieldSet clientStreamWrapper.underlying go!"closeSendCalled") (PairV #x #y) (Val #(({ x with closeSendCalled' := y } : clientStreamWrapper)))
+  method_set : go.MethodSetIs clientStreamWrapper.ty [(go!"Context", (some (go.signature.Signature [] false [_root_.Perennial.context.Context.ty]))), (go!"Header", (some (go.signature.Signature [] false [_root_.Perennial.google_golang_org.grpc.metadata.MD.ty, go.error]))), (go!"Trailer", (some (go.signature.Signature [] false [_root_.Perennial.google_golang_org.grpc.metadata.MD.ty])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType clientStreamWrapper.ty) [(go!"CloseSend", (some (go.signature.Signature [] false [go.error]))), (go!"Context", (some (go.signature.Signature [] false [_root_.Perennial.context.Context.ty]))), (go!"Header", (some (go.signature.Signature [] false [_root_.Perennial.google_golang_org.grpc.metadata.MD.ty, go.error]))), (go!"RecvMsg", (some (go.signature.Signature [go.any] false [go.error]))), (go!"SendMsg", (some (go.signature.Signature [go.any] false [go.error]))), (go!"Trailer", (some (go.signature.Signature [] false [_root_.Perennial.google_golang_org.grpc.metadata.MD.ty])))]
+  Context_unfold : MethodUnfold clientStreamWrapper.ty go!"Context" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve ClientStream.ty go!"Context"))) (App (Val (GoInstruction (StructFieldGet clientStreamWrapper.ty go!"ClientStream"))) (Var "$r"))))
+  Header_unfold : MethodUnfold clientStreamWrapper.ty go!"Header" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve ClientStream.ty go!"Header"))) (App (Val (GoInstruction (StructFieldGet clientStreamWrapper.ty go!"ClientStream"))) (Var "$r"))))
+  Trailer_unfold : MethodUnfold clientStreamWrapper.ty go!"Trailer" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve ClientStream.ty go!"Trailer"))) (App (Val (GoInstruction (StructFieldGet clientStreamWrapper.ty go!"ClientStream"))) (Var "$r"))))
+  ptr_CloseSend_unfold : MethodUnfold (go.GoType.PointerType clientStreamWrapper.ty) go!"CloseSend" clientStreamWrapper.CloseSend.impl
+  ptr_Context_unfold : MethodUnfold (go.GoType.PointerType clientStreamWrapper.ty) go!"Context" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve ClientStream.ty go!"Context"))) (App (Val (GoInstruction (GoLoad ClientStream.ty))) (App (Val (GoInstruction (StructFieldRef clientStreamWrapper.ty go!"ClientStream"))) (Var "$r")))))
+  ptr_Header_unfold : MethodUnfold (go.GoType.PointerType clientStreamWrapper.ty) go!"Header" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve ClientStream.ty go!"Header"))) (App (Val (GoInstruction (GoLoad ClientStream.ty))) (App (Val (GoInstruction (StructFieldRef clientStreamWrapper.ty go!"ClientStream"))) (Var "$r")))))
+  ptr_RecvMsg_unfold : MethodUnfold (go.GoType.PointerType clientStreamWrapper.ty) go!"RecvMsg" clientStreamWrapper.RecvMsg.impl
+  ptr_SendMsg_unfold : MethodUnfold (go.GoType.PointerType clientStreamWrapper.ty) go!"SendMsg" clientStreamWrapper.SendMsg.impl
+  ptr_Trailer_unfold : MethodUnfold (go.GoType.PointerType clientStreamWrapper.ty) go!"Trailer" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve ClientStream.ty go!"Trailer"))) (App (Val (GoInstruction (GoLoad ClientStream.ty))) (App (Val (GoInstruction (StructFieldRef clientStreamWrapper.ty go!"ClientStream"))) (Var "$r")))))
+
+attribute [instance] clientStreamWrapper.TypeAssumptions.type_repr
+  clientStreamWrapper.TypeAssumptions.underlying
+  clientStreamWrapper.TypeAssumptions.get_ClientStream
+  clientStreamWrapper.TypeAssumptions.set_ClientStream
+  clientStreamWrapper.TypeAssumptions.get_desc
+  clientStreamWrapper.TypeAssumptions.set_desc
+  clientStreamWrapper.TypeAssumptions.get_closeSendCalled
+  clientStreamWrapper.TypeAssumptions.set_closeSendCalled
+  clientStreamWrapper.TypeAssumptions.method_set
+  clientStreamWrapper.TypeAssumptions.ptr_method_set
+  clientStreamWrapper.TypeAssumptions.Context_unfold
+  clientStreamWrapper.TypeAssumptions.Header_unfold
+  clientStreamWrapper.TypeAssumptions.Trailer_unfold
+  clientStreamWrapper.TypeAssumptions.ptr_CloseSend_unfold
+  clientStreamWrapper.TypeAssumptions.ptr_Context_unfold
+  clientStreamWrapper.TypeAssumptions.ptr_Header_unfold
+  clientStreamWrapper.TypeAssumptions.ptr_RecvMsg_unfold
+  clientStreamWrapper.TypeAssumptions.ptr_SendMsg_unfold
+  clientStreamWrapper.TypeAssumptions.ptr_Trailer_unfold
+
+class clientStream.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : go.TypeReprUnderlying clientStream.underlying clientStream
+  underlying : go.UnderlyingDirectedEq clientStream.ty clientStream.underlying
+  get_callHdr : ∀ (x : clientStream), go.IsGoStepPureDetTagged under (StructFieldGet clientStream.underlying go!"callHdr") #x (Val #(x.callHdr'))
+  set_callHdr : ∀ (x : clientStream) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet clientStream.underlying go!"callHdr") (PairV #x #y) (Val #(({ x with callHdr' := y } : clientStream)))
+  get_opts : ∀ (x : clientStream), go.IsGoStepPureDetTagged under (StructFieldGet clientStream.underlying go!"opts") #x (Val #(x.opts'))
+  set_opts : ∀ (x : clientStream) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet clientStream.underlying go!"opts") (PairV #x #y) (Val #(({ x with opts' := y } : clientStream)))
+  get_callInfo : ∀ (x : clientStream), go.IsGoStepPureDetTagged under (StructFieldGet clientStream.underlying go!"callInfo") #x (Val #(x.callInfo'))
+  set_callInfo : ∀ (x : clientStream) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet clientStream.underlying go!"callInfo") (PairV #x #y) (Val #(({ x with callInfo' := y } : clientStream)))
+  get_cc : ∀ (x : clientStream), go.IsGoStepPureDetTagged under (StructFieldGet clientStream.underlying go!"cc") #x (Val #(x.cc'))
+  set_cc : ∀ (x : clientStream) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet clientStream.underlying go!"cc") (PairV #x #y) (Val #(({ x with cc' := y } : clientStream)))
+  get_desc : ∀ (x : clientStream), go.IsGoStepPureDetTagged under (StructFieldGet clientStream.underlying go!"desc") #x (Val #(x.desc'))
+  set_desc : ∀ (x : clientStream) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet clientStream.underlying go!"desc") (PairV #x #y) (Val #(({ x with desc' := y } : clientStream)))
+  get_codec : ∀ (x : clientStream), go.IsGoStepPureDetTagged under (StructFieldGet clientStream.underlying go!"codec") #x (Val #(x.codec'))
+  set_codec : ∀ (x : clientStream) (y : baseCodec), go.IsGoStepPureDetTagged under (StructFieldSet clientStream.underlying go!"codec") (PairV #x #y) (Val #(({ x with codec' := y } : clientStream)))
+  get_compressorV0 : ∀ (x : clientStream), go.IsGoStepPureDetTagged under (StructFieldGet clientStream.underlying go!"compressorV0") #x (Val #(x.compressorV0'))
+  set_compressorV0 : ∀ (x : clientStream) (y : Compressor), go.IsGoStepPureDetTagged under (StructFieldSet clientStream.underlying go!"compressorV0") (PairV #x #y) (Val #(({ x with compressorV0' := y } : clientStream)))
+  get_compressorV1 : ∀ (x : clientStream), go.IsGoStepPureDetTagged under (StructFieldGet clientStream.underlying go!"compressorV1") #x (Val #(x.compressorV1'))
+  set_compressorV1 : ∀ (x : clientStream) (y : _root_.Perennial.google_golang_org.grpc.encoding.Compressor), go.IsGoStepPureDetTagged under (StructFieldSet clientStream.underlying go!"compressorV1") (PairV #x #y) (Val #(({ x with compressorV1' := y } : clientStream)))
+  get_cancel : ∀ (x : clientStream), go.IsGoStepPureDetTagged under (StructFieldGet clientStream.underlying go!"cancel") #x (Val #(x.cancel'))
+  set_cancel : ∀ (x : clientStream) (y : _root_.Perennial.context.CancelFunc), go.IsGoStepPureDetTagged under (StructFieldSet clientStream.underlying go!"cancel") (PairV #x #y) (Val #(({ x with cancel' := y } : clientStream)))
+  get_sentLast : ∀ (x : clientStream), go.IsGoStepPureDetTagged under (StructFieldGet clientStream.underlying go!"sentLast") #x (Val #(x.sentLast'))
+  set_sentLast : ∀ (x : clientStream) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet clientStream.underlying go!"sentLast") (PairV #x #y) (Val #(({ x with sentLast' := y } : clientStream)))
+  get_receivedFirstMsg : ∀ (x : clientStream), go.IsGoStepPureDetTagged under (StructFieldGet clientStream.underlying go!"receivedFirstMsg") #x (Val #(x.receivedFirstMsg'))
+  set_receivedFirstMsg : ∀ (x : clientStream) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet clientStream.underlying go!"receivedFirstMsg") (PairV #x #y) (Val #(({ x with receivedFirstMsg' := y } : clientStream)))
+  get_methodConfig : ∀ (x : clientStream), go.IsGoStepPureDetTagged under (StructFieldGet clientStream.underlying go!"methodConfig") #x (Val #(x.methodConfig'))
+  set_methodConfig : ∀ (x : clientStream) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet clientStream.underlying go!"methodConfig") (PairV #x #y) (Val #(({ x with methodConfig' := y } : clientStream)))
+  get_ctx : ∀ (x : clientStream), go.IsGoStepPureDetTagged under (StructFieldGet clientStream.underlying go!"ctx") #x (Val #(x.ctx'))
+  set_ctx : ∀ (x : clientStream) (y : _root_.Perennial.context.Context), go.IsGoStepPureDetTagged under (StructFieldSet clientStream.underlying go!"ctx") (PairV #x #y) (Val #(({ x with ctx' := y } : clientStream)))
+  get_mu : ∀ (x : clientStream), go.IsGoStepPureDetTagged under (StructFieldGet clientStream.underlying go!"mu") #x (Val #(x.mu'))
+  set_mu : ∀ (x : clientStream) (y : _root_.Perennial.sync.Mutex), go.IsGoStepPureDetTagged under (StructFieldSet clientStream.underlying go!"mu") (PairV #x #y) (Val #(({ x with mu' := y } : clientStream)))
+  get_firstAttempt : ∀ (x : clientStream), go.IsGoStepPureDetTagged under (StructFieldGet clientStream.underlying go!"firstAttempt") #x (Val #(x.firstAttempt'))
+  set_firstAttempt : ∀ (x : clientStream) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet clientStream.underlying go!"firstAttempt") (PairV #x #y) (Val #(({ x with firstAttempt' := y } : clientStream)))
+  get_numRetries : ∀ (x : clientStream), go.IsGoStepPureDetTagged under (StructFieldGet clientStream.underlying go!"numRetries") #x (Val #(x.numRetries'))
+  set_numRetries : ∀ (x : clientStream) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet clientStream.underlying go!"numRetries") (PairV #x #y) (Val #(({ x with numRetries' := y } : clientStream)))
+  get_numRetriesSincePushback : ∀ (x : clientStream), go.IsGoStepPureDetTagged under (StructFieldGet clientStream.underlying go!"numRetriesSincePushback") #x (Val #(x.numRetriesSincePushback'))
+  set_numRetriesSincePushback : ∀ (x : clientStream) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet clientStream.underlying go!"numRetriesSincePushback") (PairV #x #y) (Val #(({ x with numRetriesSincePushback' := y } : clientStream)))
+  get_finished : ∀ (x : clientStream), go.IsGoStepPureDetTagged under (StructFieldGet clientStream.underlying go!"finished") #x (Val #(x.finished'))
+  set_finished : ∀ (x : clientStream) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet clientStream.underlying go!"finished") (PairV #x #y) (Val #(({ x with finished' := y } : clientStream)))
+  get_attempt : ∀ (x : clientStream), go.IsGoStepPureDetTagged under (StructFieldGet clientStream.underlying go!"attempt") #x (Val #(x.attempt'))
+  set_attempt : ∀ (x : clientStream) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet clientStream.underlying go!"attempt") (PairV #x #y) (Val #(({ x with attempt' := y } : clientStream)))
+  get_committed : ∀ (x : clientStream), go.IsGoStepPureDetTagged under (StructFieldGet clientStream.underlying go!"committed") #x (Val #(x.committed'))
+  set_committed : ∀ (x : clientStream) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet clientStream.underlying go!"committed") (PairV #x #y) (Val #(({ x with committed' := y } : clientStream)))
+  get_onCommit : ∀ (x : clientStream), go.IsGoStepPureDetTagged under (StructFieldGet clientStream.underlying go!"onCommit") #x (Val #(x.onCommit'))
+  set_onCommit : ∀ (x : clientStream) (y : GoFunc), go.IsGoStepPureDetTagged under (StructFieldSet clientStream.underlying go!"onCommit") (PairV #x #y) (Val #(({ x with onCommit' := y } : clientStream)))
+  get_replayBuffer : ∀ (x : clientStream), go.IsGoStepPureDetTagged under (StructFieldGet clientStream.underlying go!"replayBuffer") #x (Val #(x.replayBuffer'))
+  set_replayBuffer : ∀ (x : clientStream) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet clientStream.underlying go!"replayBuffer") (PairV #x #y) (Val #(({ x with replayBuffer' := y } : clientStream)))
+  get_replayBufferSize : ∀ (x : clientStream), go.IsGoStepPureDetTagged under (StructFieldGet clientStream.underlying go!"replayBufferSize") #x (Val #(x.replayBufferSize'))
+  set_replayBufferSize : ∀ (x : clientStream) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet clientStream.underlying go!"replayBufferSize") (PairV #x #y) (Val #(({ x with replayBufferSize' := y } : clientStream)))
+  get_nameResolutionDelay : ∀ (x : clientStream), go.IsGoStepPureDetTagged under (StructFieldGet clientStream.underlying go!"nameResolutionDelay") #x (Val #(x.nameResolutionDelay'))
+  set_nameResolutionDelay : ∀ (x : clientStream) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet clientStream.underlying go!"nameResolutionDelay") (PairV #x #y) (Val #(({ x with nameResolutionDelay' := y } : clientStream)))
+  method_set : go.MethodSetIs clientStream.ty []
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType clientStream.ty) [(go!"CloseSend", (some (go.signature.Signature [] false [go.error]))), (go!"Context", (some (go.signature.Signature [] false [_root_.Perennial.context.Context.ty]))), (go!"Header", (some (go.signature.Signature [] false [_root_.Perennial.google_golang_org.grpc.metadata.MD.ty, go.error]))), (go!"RecvMsg", (some (go.signature.Signature [go.any] false [go.error]))), (go!"SendMsg", (some (go.signature.Signature [go.any] false [go.error]))), (go!"Trailer", (some (go.signature.Signature [] false [_root_.Perennial.google_golang_org.grpc.metadata.MD.ty]))), (go!"google.golang.org/grpc.bufferForRetryLocked", (some (go.signature.Signature [go.int, (go.GoType.FunctionType (go.signature.Signature [(go.GoType.PointerType csAttempt.ty)] false [go.error])), (go.GoType.FunctionType (go.signature.Signature [] false []))] false []))), (go!"google.golang.org/grpc.commitAttempt", (some (go.signature.Signature [] false []))), (go!"google.golang.org/grpc.commitAttemptLocked", (some (go.signature.Signature [] false []))), (go!"google.golang.org/grpc.finish", (some (go.signature.Signature [go.error] false []))), (go!"google.golang.org/grpc.newAttemptLocked", (some (go.signature.Signature [go.bool] false [(go.GoType.PointerType csAttempt.ty), go.error]))), (go!"google.golang.org/grpc.replayBufferLocked", (some (go.signature.Signature [(go.GoType.PointerType csAttempt.ty)] false [go.error]))), (go!"google.golang.org/grpc.retryLocked", (some (go.signature.Signature [(go.GoType.PointerType csAttempt.ty), go.error] false [go.error]))), (go!"google.golang.org/grpc.withRetry", (some (go.signature.Signature [(go.GoType.FunctionType (go.signature.Signature [(go.GoType.PointerType csAttempt.ty)] false [go.error])), (go.GoType.FunctionType (go.signature.Signature [] false []))] false [go.error])))]
+  ptr_CloseSend_unfold : MethodUnfold (go.GoType.PointerType clientStream.ty) go!"CloseSend" clientStream.CloseSend.impl
+  ptr_Context_unfold : MethodUnfold (go.GoType.PointerType clientStream.ty) go!"Context" clientStream.Context.impl
+  ptr_Header_unfold : MethodUnfold (go.GoType.PointerType clientStream.ty) go!"Header" clientStream.Header.impl
+  ptr_RecvMsg_unfold : MethodUnfold (go.GoType.PointerType clientStream.ty) go!"RecvMsg" clientStream.RecvMsg.impl
+  ptr_SendMsg_unfold : MethodUnfold (go.GoType.PointerType clientStream.ty) go!"SendMsg" clientStream.SendMsg.impl
+  ptr_Trailer_unfold : MethodUnfold (go.GoType.PointerType clientStream.ty) go!"Trailer" clientStream.Trailer.impl
+  ptr_bufferForRetryLocked_unfold : MethodUnfold (go.GoType.PointerType clientStream.ty) go!"bufferForRetryLocked" clientStream.bufferForRetryLocked.impl
+  ptr_commitAttempt_unfold : MethodUnfold (go.GoType.PointerType clientStream.ty) go!"commitAttempt" clientStream.commitAttempt.impl
+  ptr_commitAttemptLocked_unfold : MethodUnfold (go.GoType.PointerType clientStream.ty) go!"commitAttemptLocked" clientStream.commitAttemptLocked.impl
+  ptr_finish_unfold : MethodUnfold (go.GoType.PointerType clientStream.ty) go!"finish" clientStream.finish.impl
+  ptr_newAttemptLocked_unfold : MethodUnfold (go.GoType.PointerType clientStream.ty) go!"newAttemptLocked" clientStream.newAttemptLocked.impl
+  ptr_replayBufferLocked_unfold : MethodUnfold (go.GoType.PointerType clientStream.ty) go!"replayBufferLocked" clientStream.replayBufferLocked.impl
+  ptr_retryLocked_unfold : MethodUnfold (go.GoType.PointerType clientStream.ty) go!"retryLocked" clientStream.retryLocked.impl
+  ptr_withRetry_unfold : MethodUnfold (go.GoType.PointerType clientStream.ty) go!"withRetry" clientStream.withRetry.impl
+
+attribute [instance] clientStream.TypeAssumptions.type_repr
+  clientStream.TypeAssumptions.underlying
+  clientStream.TypeAssumptions.get_callHdr
+  clientStream.TypeAssumptions.set_callHdr
+  clientStream.TypeAssumptions.get_opts
+  clientStream.TypeAssumptions.set_opts
+  clientStream.TypeAssumptions.get_callInfo
+  clientStream.TypeAssumptions.set_callInfo
+  clientStream.TypeAssumptions.get_cc
+  clientStream.TypeAssumptions.set_cc
+  clientStream.TypeAssumptions.get_desc
+  clientStream.TypeAssumptions.set_desc
+  clientStream.TypeAssumptions.get_codec
+  clientStream.TypeAssumptions.set_codec
+  clientStream.TypeAssumptions.get_compressorV0
+  clientStream.TypeAssumptions.set_compressorV0
+  clientStream.TypeAssumptions.get_compressorV1
+  clientStream.TypeAssumptions.set_compressorV1
+  clientStream.TypeAssumptions.get_cancel
+  clientStream.TypeAssumptions.set_cancel
+  clientStream.TypeAssumptions.get_sentLast
+  clientStream.TypeAssumptions.set_sentLast
+  clientStream.TypeAssumptions.get_receivedFirstMsg
+  clientStream.TypeAssumptions.set_receivedFirstMsg
+  clientStream.TypeAssumptions.get_methodConfig
+  clientStream.TypeAssumptions.set_methodConfig
+  clientStream.TypeAssumptions.get_ctx
+  clientStream.TypeAssumptions.set_ctx
+  clientStream.TypeAssumptions.get_mu
+  clientStream.TypeAssumptions.set_mu
+  clientStream.TypeAssumptions.get_firstAttempt
+  clientStream.TypeAssumptions.set_firstAttempt
+  clientStream.TypeAssumptions.get_numRetries
+  clientStream.TypeAssumptions.set_numRetries
+  clientStream.TypeAssumptions.get_numRetriesSincePushback
+  clientStream.TypeAssumptions.set_numRetriesSincePushback
+  clientStream.TypeAssumptions.get_finished
+  clientStream.TypeAssumptions.set_finished
+  clientStream.TypeAssumptions.get_attempt
+  clientStream.TypeAssumptions.set_attempt
+  clientStream.TypeAssumptions.get_committed
+  clientStream.TypeAssumptions.set_committed
+  clientStream.TypeAssumptions.get_onCommit
+  clientStream.TypeAssumptions.set_onCommit
+  clientStream.TypeAssumptions.get_replayBuffer
+  clientStream.TypeAssumptions.set_replayBuffer
+  clientStream.TypeAssumptions.get_replayBufferSize
+  clientStream.TypeAssumptions.set_replayBufferSize
+  clientStream.TypeAssumptions.get_nameResolutionDelay
+  clientStream.TypeAssumptions.set_nameResolutionDelay
+  clientStream.TypeAssumptions.method_set
+  clientStream.TypeAssumptions.ptr_method_set
+  clientStream.TypeAssumptions.ptr_CloseSend_unfold
+  clientStream.TypeAssumptions.ptr_Context_unfold
+  clientStream.TypeAssumptions.ptr_Header_unfold
+  clientStream.TypeAssumptions.ptr_RecvMsg_unfold
+  clientStream.TypeAssumptions.ptr_SendMsg_unfold
+  clientStream.TypeAssumptions.ptr_Trailer_unfold
+  clientStream.TypeAssumptions.ptr_bufferForRetryLocked_unfold
+  clientStream.TypeAssumptions.ptr_commitAttempt_unfold
+  clientStream.TypeAssumptions.ptr_commitAttemptLocked_unfold
+  clientStream.TypeAssumptions.ptr_finish_unfold
+  clientStream.TypeAssumptions.ptr_newAttemptLocked_unfold
+  clientStream.TypeAssumptions.ptr_replayBufferLocked_unfold
+  clientStream.TypeAssumptions.ptr_retryLocked_unfold
+  clientStream.TypeAssumptions.ptr_withRetry_unfold
+
+class replayOp.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : go.TypeReprUnderlying replayOp.underlying replayOp
+  underlying : go.UnderlyingDirectedEq replayOp.ty replayOp.underlying
+  get_op : ∀ (x : replayOp), go.IsGoStepPureDetTagged under (StructFieldGet replayOp.underlying go!"op") #x (Val #(x.op'))
+  set_op : ∀ (x : replayOp) (y : GoFunc), go.IsGoStepPureDetTagged under (StructFieldSet replayOp.underlying go!"op") (PairV #x #y) (Val #(({ x with op' := y } : replayOp)))
+  get_cleanup : ∀ (x : replayOp), go.IsGoStepPureDetTagged under (StructFieldGet replayOp.underlying go!"cleanup") #x (Val #(x.cleanup'))
+  set_cleanup : ∀ (x : replayOp) (y : GoFunc), go.IsGoStepPureDetTagged under (StructFieldSet replayOp.underlying go!"cleanup") (PairV #x #y) (Val #(({ x with cleanup' := y } : replayOp)))
+  method_set : go.MethodSetIs replayOp.ty []
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType replayOp.ty) []
+
+attribute [instance] replayOp.TypeAssumptions.type_repr
+  replayOp.TypeAssumptions.underlying
+  replayOp.TypeAssumptions.get_op
+  replayOp.TypeAssumptions.set_op
+  replayOp.TypeAssumptions.get_cleanup
+  replayOp.TypeAssumptions.set_cleanup
+  replayOp.TypeAssumptions.method_set
+  replayOp.TypeAssumptions.ptr_method_set
+
+class csAttempt.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : go.TypeReprUnderlying csAttempt.underlying csAttempt
+  underlying : go.UnderlyingDirectedEq csAttempt.ty csAttempt.underlying
+  get_ctx : ∀ (x : csAttempt), go.IsGoStepPureDetTagged under (StructFieldGet csAttempt.underlying go!"ctx") #x (Val #(x.ctx'))
+  set_ctx : ∀ (x : csAttempt) (y : _root_.Perennial.context.Context), go.IsGoStepPureDetTagged under (StructFieldSet csAttempt.underlying go!"ctx") (PairV #x #y) (Val #(({ x with ctx' := y } : csAttempt)))
+  get_cs : ∀ (x : csAttempt), go.IsGoStepPureDetTagged under (StructFieldGet csAttempt.underlying go!"cs") #x (Val #(x.cs'))
+  set_cs : ∀ (x : csAttempt) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet csAttempt.underlying go!"cs") (PairV #x #y) (Val #(({ x with cs' := y } : csAttempt)))
+  get_conn : ∀ (x : csAttempt), go.IsGoStepPureDetTagged under (StructFieldGet csAttempt.underlying go!"conn") #x (Val #(x.conn'))
+  set_conn : ∀ (x : csAttempt) (y : _root_.Perennial.net.Conn), go.IsGoStepPureDetTagged under (StructFieldSet csAttempt.underlying go!"conn") (PairV #x #y) (Val #(({ x with conn' := y } : csAttempt)))
+  get_authInfo : ∀ (x : csAttempt), go.IsGoStepPureDetTagged under (StructFieldGet csAttempt.underlying go!"authInfo") #x (Val #(x.authInfo'))
+  set_authInfo : ∀ (x : csAttempt) (y : _root_.Perennial.google_golang_org.grpc.credentials.AuthInfo), go.IsGoStepPureDetTagged under (StructFieldSet csAttempt.underlying go!"authInfo") (PairV #x #y) (Val #(({ x with authInfo' := y } : csAttempt)))
+  get_transportStream : ∀ (x : csAttempt), go.IsGoStepPureDetTagged under (StructFieldGet csAttempt.underlying go!"transportStream") #x (Val #(x.transportStream'))
+  set_transportStream : ∀ (x : csAttempt) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet csAttempt.underlying go!"transportStream") (PairV #x #y) (Val #(({ x with transportStream' := y } : csAttempt)))
+  get_parser : ∀ (x : csAttempt), go.IsGoStepPureDetTagged under (StructFieldGet csAttempt.underlying go!"parser") #x (Val #(x.parser'))
+  set_parser : ∀ (x : csAttempt) (y : parser), go.IsGoStepPureDetTagged under (StructFieldSet csAttempt.underlying go!"parser") (PairV #x #y) (Val #(({ x with parser' := y } : csAttempt)))
+  get_finished : ∀ (x : csAttempt), go.IsGoStepPureDetTagged under (StructFieldGet csAttempt.underlying go!"finished") #x (Val #(x.finished'))
+  set_finished : ∀ (x : csAttempt) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet csAttempt.underlying go!"finished") (PairV #x #y) (Val #(({ x with finished' := y } : csAttempt)))
+  get_decompressorV0 : ∀ (x : csAttempt), go.IsGoStepPureDetTagged under (StructFieldGet csAttempt.underlying go!"decompressorV0") #x (Val #(x.decompressorV0'))
+  set_decompressorV0 : ∀ (x : csAttempt) (y : Decompressor), go.IsGoStepPureDetTagged under (StructFieldSet csAttempt.underlying go!"decompressorV0") (PairV #x #y) (Val #(({ x with decompressorV0' := y } : csAttempt)))
+  get_decompressorV1 : ∀ (x : csAttempt), go.IsGoStepPureDetTagged under (StructFieldGet csAttempt.underlying go!"decompressorV1") #x (Val #(x.decompressorV1'))
+  set_decompressorV1 : ∀ (x : csAttempt) (y : _root_.Perennial.google_golang_org.grpc.encoding.Compressor), go.IsGoStepPureDetTagged under (StructFieldSet csAttempt.underlying go!"decompressorV1") (PairV #x #y) (Val #(({ x with decompressorV1' := y } : csAttempt)))
+  get_decompressorSet : ∀ (x : csAttempt), go.IsGoStepPureDetTagged under (StructFieldGet csAttempt.underlying go!"decompressorSet") #x (Val #(x.decompressorSet'))
+  set_decompressorSet : ∀ (x : csAttempt) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet csAttempt.underlying go!"decompressorSet") (PairV #x #y) (Val #(({ x with decompressorSet' := y } : csAttempt)))
+  get_mu : ∀ (x : csAttempt), go.IsGoStepPureDetTagged under (StructFieldGet csAttempt.underlying go!"mu") #x (Val #(x.mu'))
+  set_mu : ∀ (x : csAttempt) (y : _root_.Perennial.sync.Mutex), go.IsGoStepPureDetTagged under (StructFieldSet csAttempt.underlying go!"mu") (PairV #x #y) (Val #(({ x with mu' := y } : csAttempt)))
+  get_allowTransparentRetry : ∀ (x : csAttempt), go.IsGoStepPureDetTagged under (StructFieldGet csAttempt.underlying go!"allowTransparentRetry") #x (Val #(x.allowTransparentRetry'))
+  set_allowTransparentRetry : ∀ (x : csAttempt) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet csAttempt.underlying go!"allowTransparentRetry") (PairV #x #y) (Val #(({ x with allowTransparentRetry' := y } : csAttempt)))
+  get_drop : ∀ (x : csAttempt), go.IsGoStepPureDetTagged under (StructFieldGet csAttempt.underlying go!"drop") #x (Val #(x.drop'))
+  set_drop : ∀ (x : csAttempt) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet csAttempt.underlying go!"drop") (PairV #x #y) (Val #(({ x with drop' := y } : csAttempt)))
+  method_set : go.MethodSetIs csAttempt.ty []
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType csAttempt.ty) [(go!"google.golang.org/grpc.finish", (some (go.signature.Signature [go.error] false []))), (go!"google.golang.org/grpc.getTransport", (some (go.signature.Signature [] false [go.error]))), (go!"google.golang.org/grpc.newStream", (some (go.signature.Signature [] false [go.error]))), (go!"google.golang.org/grpc.recvMsg", (some (go.signature.Signature [go.any, (go.GoType.PointerType payloadInfo.ty)] false [go.error]))), (go!"google.golang.org/grpc.sendMsg", (some (go.signature.Signature [go.any, (go.GoType.SliceType go.byte), _root_.Perennial.google_golang_org.grpc.mem.BufferSlice.ty, go.int, go.int] false [go.error]))), (go!"google.golang.org/grpc.shouldRetry", (some (go.signature.Signature [go.error] false [go.bool, go.error])))]
+  ptr_finish_unfold : MethodUnfold (go.GoType.PointerType csAttempt.ty) go!"finish" csAttempt.finish.impl
+  ptr_getTransport_unfold : MethodUnfold (go.GoType.PointerType csAttempt.ty) go!"getTransport" csAttempt.getTransport.impl
+  ptr_newStream_unfold : MethodUnfold (go.GoType.PointerType csAttempt.ty) go!"newStream" csAttempt.newStream.impl
+  ptr_recvMsg_unfold : MethodUnfold (go.GoType.PointerType csAttempt.ty) go!"recvMsg" csAttempt.recvMsg.impl
+  ptr_sendMsg_unfold : MethodUnfold (go.GoType.PointerType csAttempt.ty) go!"sendMsg" csAttempt.sendMsg.impl
+  ptr_shouldRetry_unfold : MethodUnfold (go.GoType.PointerType csAttempt.ty) go!"shouldRetry" csAttempt.shouldRetry.impl
+
+attribute [instance] csAttempt.TypeAssumptions.type_repr
+  csAttempt.TypeAssumptions.underlying
+  csAttempt.TypeAssumptions.get_ctx
+  csAttempt.TypeAssumptions.set_ctx
+  csAttempt.TypeAssumptions.get_cs
+  csAttempt.TypeAssumptions.set_cs
+  csAttempt.TypeAssumptions.get_conn
+  csAttempt.TypeAssumptions.set_conn
+  csAttempt.TypeAssumptions.get_authInfo
+  csAttempt.TypeAssumptions.set_authInfo
+  csAttempt.TypeAssumptions.get_transportStream
+  csAttempt.TypeAssumptions.set_transportStream
+  csAttempt.TypeAssumptions.get_parser
+  csAttempt.TypeAssumptions.set_parser
+  csAttempt.TypeAssumptions.get_finished
+  csAttempt.TypeAssumptions.set_finished
+  csAttempt.TypeAssumptions.get_decompressorV0
+  csAttempt.TypeAssumptions.set_decompressorV0
+  csAttempt.TypeAssumptions.get_decompressorV1
+  csAttempt.TypeAssumptions.set_decompressorV1
+  csAttempt.TypeAssumptions.get_decompressorSet
+  csAttempt.TypeAssumptions.set_decompressorSet
+  csAttempt.TypeAssumptions.get_mu
+  csAttempt.TypeAssumptions.set_mu
+  csAttempt.TypeAssumptions.get_allowTransparentRetry
+  csAttempt.TypeAssumptions.set_allowTransparentRetry
+  csAttempt.TypeAssumptions.get_drop
+  csAttempt.TypeAssumptions.set_drop
+  csAttempt.TypeAssumptions.method_set
+  csAttempt.TypeAssumptions.ptr_method_set
+  csAttempt.TypeAssumptions.ptr_finish_unfold
+  csAttempt.TypeAssumptions.ptr_getTransport_unfold
+  csAttempt.TypeAssumptions.ptr_newStream_unfold
+  csAttempt.TypeAssumptions.ptr_recvMsg_unfold
+  csAttempt.TypeAssumptions.ptr_sendMsg_unfold
+  csAttempt.TypeAssumptions.ptr_shouldRetry_unfold
+
+class ServerStream.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  underlying : go.UnderlyingDirectedEq ServerStream.ty ServerStream.underlying
+  method_set : go.MethodSetIs ServerStream.ty [(go!"Context", (some (go.signature.Signature [] false [_root_.Perennial.context.Context.ty]))), (go!"RecvMsg", (some (go.signature.Signature [go.any] false [go.error]))), (go!"SendHeader", (some (go.signature.Signature [_root_.Perennial.google_golang_org.grpc.metadata.MD.ty] false [go.error]))), (go!"SendMsg", (some (go.signature.Signature [go.any] false [go.error]))), (go!"SetHeader", (some (go.signature.Signature [_root_.Perennial.google_golang_org.grpc.metadata.MD.ty] false [go.error]))), (go!"SetTrailer", (some (go.signature.Signature [_root_.Perennial.google_golang_org.grpc.metadata.MD.ty] false [])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType ServerStream.ty) []
+
+attribute [instance] ServerStream.TypeAssumptions.underlying
+  ServerStream.TypeAssumptions.method_set
+  ServerStream.TypeAssumptions.ptr_method_set
+
+class serverStream.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : go.TypeReprUnderlying serverStream.underlying serverStream
+  underlying : go.UnderlyingDirectedEq serverStream.ty serverStream.underlying
+  get_ctx : ∀ (x : serverStream), go.IsGoStepPureDetTagged under (StructFieldGet serverStream.underlying go!"ctx") #x (Val #(x.ctx'))
+  set_ctx : ∀ (x : serverStream) (y : _root_.Perennial.context.Context), go.IsGoStepPureDetTagged under (StructFieldSet serverStream.underlying go!"ctx") (PairV #x #y) (Val #(({ x with ctx' := y } : serverStream)))
+  get_s : ∀ (x : serverStream), go.IsGoStepPureDetTagged under (StructFieldGet serverStream.underlying go!"s") #x (Val #(x.s'))
+  set_s : ∀ (x : serverStream) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet serverStream.underlying go!"s") (PairV #x #y) (Val #(({ x with s' := y } : serverStream)))
+  get_p : ∀ (x : serverStream), go.IsGoStepPureDetTagged under (StructFieldGet serverStream.underlying go!"p") #x (Val #(x.p'))
+  set_p : ∀ (x : serverStream) (y : parser), go.IsGoStepPureDetTagged under (StructFieldSet serverStream.underlying go!"p") (PairV #x #y) (Val #(({ x with p' := y } : serverStream)))
+  get_codec : ∀ (x : serverStream), go.IsGoStepPureDetTagged under (StructFieldGet serverStream.underlying go!"codec") #x (Val #(x.codec'))
+  set_codec : ∀ (x : serverStream) (y : baseCodec), go.IsGoStepPureDetTagged under (StructFieldSet serverStream.underlying go!"codec") (PairV #x #y) (Val #(({ x with codec' := y } : serverStream)))
+  get_desc : ∀ (x : serverStream), go.IsGoStepPureDetTagged under (StructFieldGet serverStream.underlying go!"desc") #x (Val #(x.desc'))
+  set_desc : ∀ (x : serverStream) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet serverStream.underlying go!"desc") (PairV #x #y) (Val #(({ x with desc' := y } : serverStream)))
+  get_compressorV0 : ∀ (x : serverStream), go.IsGoStepPureDetTagged under (StructFieldGet serverStream.underlying go!"compressorV0") #x (Val #(x.compressorV0'))
+  set_compressorV0 : ∀ (x : serverStream) (y : Compressor), go.IsGoStepPureDetTagged under (StructFieldSet serverStream.underlying go!"compressorV0") (PairV #x #y) (Val #(({ x with compressorV0' := y } : serverStream)))
+  get_compressorV1 : ∀ (x : serverStream), go.IsGoStepPureDetTagged under (StructFieldGet serverStream.underlying go!"compressorV1") #x (Val #(x.compressorV1'))
+  set_compressorV1 : ∀ (x : serverStream) (y : _root_.Perennial.google_golang_org.grpc.encoding.Compressor), go.IsGoStepPureDetTagged under (StructFieldSet serverStream.underlying go!"compressorV1") (PairV #x #y) (Val #(({ x with compressorV1' := y } : serverStream)))
+  get_decompressorV0 : ∀ (x : serverStream), go.IsGoStepPureDetTagged under (StructFieldGet serverStream.underlying go!"decompressorV0") #x (Val #(x.decompressorV0'))
+  set_decompressorV0 : ∀ (x : serverStream) (y : Decompressor), go.IsGoStepPureDetTagged under (StructFieldSet serverStream.underlying go!"decompressorV0") (PairV #x #y) (Val #(({ x with decompressorV0' := y } : serverStream)))
+  get_decompressorV1 : ∀ (x : serverStream), go.IsGoStepPureDetTagged under (StructFieldGet serverStream.underlying go!"decompressorV1") #x (Val #(x.decompressorV1'))
+  set_decompressorV1 : ∀ (x : serverStream) (y : _root_.Perennial.google_golang_org.grpc.encoding.Compressor), go.IsGoStepPureDetTagged under (StructFieldSet serverStream.underlying go!"decompressorV1") (PairV #x #y) (Val #(({ x with decompressorV1' := y } : serverStream)))
+  get_sendCompressorName : ∀ (x : serverStream), go.IsGoStepPureDetTagged under (StructFieldGet serverStream.underlying go!"sendCompressorName") #x (Val #(x.sendCompressorName'))
+  set_sendCompressorName : ∀ (x : serverStream) (y : GoString), go.IsGoStepPureDetTagged under (StructFieldSet serverStream.underlying go!"sendCompressorName") (PairV #x #y) (Val #(({ x with sendCompressorName' := y } : serverStream)))
+  get_recvFirstMsg : ∀ (x : serverStream), go.IsGoStepPureDetTagged under (StructFieldGet serverStream.underlying go!"recvFirstMsg") #x (Val #(x.recvFirstMsg'))
+  set_recvFirstMsg : ∀ (x : serverStream) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet serverStream.underlying go!"recvFirstMsg") (PairV #x #y) (Val #(({ x with recvFirstMsg' := y } : serverStream)))
+  get_maxReceiveMessageSize : ∀ (x : serverStream), go.IsGoStepPureDetTagged under (StructFieldGet serverStream.underlying go!"maxReceiveMessageSize") #x (Val #(x.maxReceiveMessageSize'))
+  set_maxReceiveMessageSize : ∀ (x : serverStream) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet serverStream.underlying go!"maxReceiveMessageSize") (PairV #x #y) (Val #(({ x with maxReceiveMessageSize' := y } : serverStream)))
+  get_maxSendMessageSize : ∀ (x : serverStream), go.IsGoStepPureDetTagged under (StructFieldGet serverStream.underlying go!"maxSendMessageSize") #x (Val #(x.maxSendMessageSize'))
+  set_maxSendMessageSize : ∀ (x : serverStream) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet serverStream.underlying go!"maxSendMessageSize") (PairV #x #y) (Val #(({ x with maxSendMessageSize' := y } : serverStream)))
+  get_statsHandler : ∀ (x : serverStream), go.IsGoStepPureDetTagged under (StructFieldGet serverStream.underlying go!"statsHandler") #x (Val #(x.statsHandler'))
+  set_statsHandler : ∀ (x : serverStream) (y : _root_.Perennial.google_golang_org.grpc.stats.Handler), go.IsGoStepPureDetTagged under (StructFieldSet serverStream.underlying go!"statsHandler") (PairV #x #y) (Val #(({ x with statsHandler' := y } : serverStream)))
+  get_statusWritten : ∀ (x : serverStream), go.IsGoStepPureDetTagged under (StructFieldGet serverStream.underlying go!"statusWritten") #x (Val #(x.statusWritten'))
+  set_statusWritten : ∀ (x : serverStream) (y : _root_.Perennial.sync.atomic.Bool'), go.IsGoStepPureDetTagged under (StructFieldSet serverStream.underlying go!"statusWritten") (PairV #x #y) (Val #(({ x with statusWritten' := y } : serverStream)))
+  get_mu : ∀ (x : serverStream), go.IsGoStepPureDetTagged under (StructFieldGet serverStream.underlying go!"mu") #x (Val #(x.mu'))
+  set_mu : ∀ (x : serverStream) (y : _root_.Perennial.sync.Mutex), go.IsGoStepPureDetTagged under (StructFieldSet serverStream.underlying go!"mu") (PairV #x #y) (Val #(({ x with mu' := y } : serverStream)))
+  method_set : go.MethodSetIs serverStream.ty []
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType serverStream.ty) [(go!"Context", (some (go.signature.Signature [] false [_root_.Perennial.context.Context.ty]))), (go!"RecvMsg", (some (go.signature.Signature [go.any] false [go.error]))), (go!"SendHeader", (some (go.signature.Signature [_root_.Perennial.google_golang_org.grpc.metadata.MD.ty] false [go.error]))), (go!"SendMsg", (some (go.signature.Signature [go.any] false [go.error]))), (go!"SetHeader", (some (go.signature.Signature [_root_.Perennial.google_golang_org.grpc.metadata.MD.ty] false [go.error]))), (go!"SetTrailer", (some (go.signature.Signature [_root_.Perennial.google_golang_org.grpc.metadata.MD.ty] false []))), (go!"google.golang.org/grpc.writeStatus", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.status.Status.ty)] false [go.error])))]
+  ptr_Context_unfold : MethodUnfold (go.GoType.PointerType serverStream.ty) go!"Context" serverStream.Context.impl
+  ptr_RecvMsg_unfold : MethodUnfold (go.GoType.PointerType serverStream.ty) go!"RecvMsg" serverStream.RecvMsg.impl
+  ptr_SendHeader_unfold : MethodUnfold (go.GoType.PointerType serverStream.ty) go!"SendHeader" serverStream.SendHeader.impl
+  ptr_SendMsg_unfold : MethodUnfold (go.GoType.PointerType serverStream.ty) go!"SendMsg" serverStream.SendMsg.impl
+  ptr_SetHeader_unfold : MethodUnfold (go.GoType.PointerType serverStream.ty) go!"SetHeader" serverStream.SetHeader.impl
+  ptr_SetTrailer_unfold : MethodUnfold (go.GoType.PointerType serverStream.ty) go!"SetTrailer" serverStream.SetTrailer.impl
+  ptr_writeStatus_unfold : MethodUnfold (go.GoType.PointerType serverStream.ty) go!"writeStatus" serverStream.writeStatus.impl
+
+attribute [instance] serverStream.TypeAssumptions.type_repr
+  serverStream.TypeAssumptions.underlying
+  serverStream.TypeAssumptions.get_ctx
+  serverStream.TypeAssumptions.set_ctx
+  serverStream.TypeAssumptions.get_s
+  serverStream.TypeAssumptions.set_s
+  serverStream.TypeAssumptions.get_p
+  serverStream.TypeAssumptions.set_p
+  serverStream.TypeAssumptions.get_codec
+  serverStream.TypeAssumptions.set_codec
+  serverStream.TypeAssumptions.get_desc
+  serverStream.TypeAssumptions.set_desc
+  serverStream.TypeAssumptions.get_compressorV0
+  serverStream.TypeAssumptions.set_compressorV0
+  serverStream.TypeAssumptions.get_compressorV1
+  serverStream.TypeAssumptions.set_compressorV1
+  serverStream.TypeAssumptions.get_decompressorV0
+  serverStream.TypeAssumptions.set_decompressorV0
+  serverStream.TypeAssumptions.get_decompressorV1
+  serverStream.TypeAssumptions.set_decompressorV1
+  serverStream.TypeAssumptions.get_sendCompressorName
+  serverStream.TypeAssumptions.set_sendCompressorName
+  serverStream.TypeAssumptions.get_recvFirstMsg
+  serverStream.TypeAssumptions.set_recvFirstMsg
+  serverStream.TypeAssumptions.get_maxReceiveMessageSize
+  serverStream.TypeAssumptions.set_maxReceiveMessageSize
+  serverStream.TypeAssumptions.get_maxSendMessageSize
+  serverStream.TypeAssumptions.set_maxSendMessageSize
+  serverStream.TypeAssumptions.get_statsHandler
+  serverStream.TypeAssumptions.set_statsHandler
+  serverStream.TypeAssumptions.get_statusWritten
+  serverStream.TypeAssumptions.set_statusWritten
+  serverStream.TypeAssumptions.get_mu
+  serverStream.TypeAssumptions.set_mu
+  serverStream.TypeAssumptions.method_set
+  serverStream.TypeAssumptions.ptr_method_set
+  serverStream.TypeAssumptions.ptr_Context_unfold
+  serverStream.TypeAssumptions.ptr_RecvMsg_unfold
+  serverStream.TypeAssumptions.ptr_SendHeader_unfold
+  serverStream.TypeAssumptions.ptr_SendMsg_unfold
+  serverStream.TypeAssumptions.ptr_SetHeader_unfold
+  serverStream.TypeAssumptions.ptr_SetTrailer_unfold
+  serverStream.TypeAssumptions.ptr_writeStatus_unfold
+
+class ServerStreamingClient.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  underlying : ∀ (Res : go.GoType), go.UnderlyingDirectedEq (ServerStreamingClient.ty Res) (ServerStreamingClient.underlying Res)
+  method_set : ∀ (Res : go.GoType), go.MethodSetIs (ServerStreamingClient.ty Res) [(go!"CloseSend", (some (go.signature.Signature [] false [go.error]))), (go!"Context", (some (go.signature.Signature [] false [_root_.Perennial.context.Context.ty]))), (go!"Header", (some (go.signature.Signature [] false [_root_.Perennial.google_golang_org.grpc.metadata.MD.ty, go.error]))), (go!"Recv", (some (go.signature.Signature [] false [(go.GoType.PointerType Res), go.error]))), (go!"RecvMsg", (some (go.signature.Signature [go.any] false [go.error]))), (go!"SendMsg", (some (go.signature.Signature [go.any] false [go.error]))), (go!"Trailer", (some (go.signature.Signature [] false [_root_.Perennial.google_golang_org.grpc.metadata.MD.ty])))]
+  ptr_method_set : ∀ (Res : go.GoType), go.MethodSetIs (go.GoType.PointerType (ServerStreamingClient.ty Res)) []
+
+attribute [instance] ServerStreamingClient.TypeAssumptions.underlying
+  ServerStreamingClient.TypeAssumptions.method_set
+  ServerStreamingClient.TypeAssumptions.ptr_method_set
+
+class ServerStreamingServer.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  underlying : ∀ (Res : go.GoType), go.UnderlyingDirectedEq (ServerStreamingServer.ty Res) (ServerStreamingServer.underlying Res)
+  method_set : ∀ (Res : go.GoType), go.MethodSetIs (ServerStreamingServer.ty Res) [(go!"Context", (some (go.signature.Signature [] false [_root_.Perennial.context.Context.ty]))), (go!"RecvMsg", (some (go.signature.Signature [go.any] false [go.error]))), (go!"Send", (some (go.signature.Signature [(go.GoType.PointerType Res)] false [go.error]))), (go!"SendHeader", (some (go.signature.Signature [_root_.Perennial.google_golang_org.grpc.metadata.MD.ty] false [go.error]))), (go!"SendMsg", (some (go.signature.Signature [go.any] false [go.error]))), (go!"SetHeader", (some (go.signature.Signature [_root_.Perennial.google_golang_org.grpc.metadata.MD.ty] false [go.error]))), (go!"SetTrailer", (some (go.signature.Signature [_root_.Perennial.google_golang_org.grpc.metadata.MD.ty] false [])))]
+  ptr_method_set : ∀ (Res : go.GoType), go.MethodSetIs (go.GoType.PointerType (ServerStreamingServer.ty Res)) []
+
+attribute [instance] ServerStreamingServer.TypeAssumptions.underlying
+  ServerStreamingServer.TypeAssumptions.method_set
+  ServerStreamingServer.TypeAssumptions.ptr_method_set
+
+class ClientStreamingClient.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  underlying : ∀ (Req Res : go.GoType), go.UnderlyingDirectedEq (ClientStreamingClient.ty Req Res) (ClientStreamingClient.underlying Req Res)
+  method_set : ∀ (Req Res : go.GoType), go.MethodSetIs (ClientStreamingClient.ty Req Res) [(go!"CloseAndRecv", (some (go.signature.Signature [] false [(go.GoType.PointerType Res), go.error]))), (go!"CloseSend", (some (go.signature.Signature [] false [go.error]))), (go!"Context", (some (go.signature.Signature [] false [_root_.Perennial.context.Context.ty]))), (go!"Header", (some (go.signature.Signature [] false [_root_.Perennial.google_golang_org.grpc.metadata.MD.ty, go.error]))), (go!"RecvMsg", (some (go.signature.Signature [go.any] false [go.error]))), (go!"Send", (some (go.signature.Signature [(go.GoType.PointerType Req)] false [go.error]))), (go!"SendMsg", (some (go.signature.Signature [go.any] false [go.error]))), (go!"Trailer", (some (go.signature.Signature [] false [_root_.Perennial.google_golang_org.grpc.metadata.MD.ty])))]
+  ptr_method_set : ∀ (Req Res : go.GoType), go.MethodSetIs (go.GoType.PointerType (ClientStreamingClient.ty Req Res)) []
+
+attribute [instance] ClientStreamingClient.TypeAssumptions.underlying
+  ClientStreamingClient.TypeAssumptions.method_set
+  ClientStreamingClient.TypeAssumptions.ptr_method_set
+
+class ClientStreamingServer.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  underlying : ∀ (Req Res : go.GoType), go.UnderlyingDirectedEq (ClientStreamingServer.ty Req Res) (ClientStreamingServer.underlying Req Res)
+  method_set : ∀ (Req Res : go.GoType), go.MethodSetIs (ClientStreamingServer.ty Req Res) [(go!"Context", (some (go.signature.Signature [] false [_root_.Perennial.context.Context.ty]))), (go!"Recv", (some (go.signature.Signature [] false [(go.GoType.PointerType Req), go.error]))), (go!"RecvMsg", (some (go.signature.Signature [go.any] false [go.error]))), (go!"SendAndClose", (some (go.signature.Signature [(go.GoType.PointerType Res)] false [go.error]))), (go!"SendHeader", (some (go.signature.Signature [_root_.Perennial.google_golang_org.grpc.metadata.MD.ty] false [go.error]))), (go!"SendMsg", (some (go.signature.Signature [go.any] false [go.error]))), (go!"SetHeader", (some (go.signature.Signature [_root_.Perennial.google_golang_org.grpc.metadata.MD.ty] false [go.error]))), (go!"SetTrailer", (some (go.signature.Signature [_root_.Perennial.google_golang_org.grpc.metadata.MD.ty] false [])))]
+  ptr_method_set : ∀ (Req Res : go.GoType), go.MethodSetIs (go.GoType.PointerType (ClientStreamingServer.ty Req Res)) []
+
+attribute [instance] ClientStreamingServer.TypeAssumptions.underlying
+  ClientStreamingServer.TypeAssumptions.method_set
+  ClientStreamingServer.TypeAssumptions.ptr_method_set
+
+class BidiStreamingClient.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  underlying : ∀ (Req Res : go.GoType), go.UnderlyingDirectedEq (BidiStreamingClient.ty Req Res) (BidiStreamingClient.underlying Req Res)
+  method_set : ∀ (Req Res : go.GoType), go.MethodSetIs (BidiStreamingClient.ty Req Res) [(go!"CloseSend", (some (go.signature.Signature [] false [go.error]))), (go!"Context", (some (go.signature.Signature [] false [_root_.Perennial.context.Context.ty]))), (go!"Header", (some (go.signature.Signature [] false [_root_.Perennial.google_golang_org.grpc.metadata.MD.ty, go.error]))), (go!"Recv", (some (go.signature.Signature [] false [(go.GoType.PointerType Res), go.error]))), (go!"RecvMsg", (some (go.signature.Signature [go.any] false [go.error]))), (go!"Send", (some (go.signature.Signature [(go.GoType.PointerType Req)] false [go.error]))), (go!"SendMsg", (some (go.signature.Signature [go.any] false [go.error]))), (go!"Trailer", (some (go.signature.Signature [] false [_root_.Perennial.google_golang_org.grpc.metadata.MD.ty])))]
+  ptr_method_set : ∀ (Req Res : go.GoType), go.MethodSetIs (go.GoType.PointerType (BidiStreamingClient.ty Req Res)) []
+
+attribute [instance] BidiStreamingClient.TypeAssumptions.underlying
+  BidiStreamingClient.TypeAssumptions.method_set
+  BidiStreamingClient.TypeAssumptions.ptr_method_set
+
+class BidiStreamingServer.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  underlying : ∀ (Req Res : go.GoType), go.UnderlyingDirectedEq (BidiStreamingServer.ty Req Res) (BidiStreamingServer.underlying Req Res)
+  method_set : ∀ (Req Res : go.GoType), go.MethodSetIs (BidiStreamingServer.ty Req Res) [(go!"Context", (some (go.signature.Signature [] false [_root_.Perennial.context.Context.ty]))), (go!"Recv", (some (go.signature.Signature [] false [(go.GoType.PointerType Req), go.error]))), (go!"RecvMsg", (some (go.signature.Signature [go.any] false [go.error]))), (go!"Send", (some (go.signature.Signature [(go.GoType.PointerType Res)] false [go.error]))), (go!"SendHeader", (some (go.signature.Signature [_root_.Perennial.google_golang_org.grpc.metadata.MD.ty] false [go.error]))), (go!"SendMsg", (some (go.signature.Signature [go.any] false [go.error]))), (go!"SetHeader", (some (go.signature.Signature [_root_.Perennial.google_golang_org.grpc.metadata.MD.ty] false [go.error]))), (go!"SetTrailer", (some (go.signature.Signature [_root_.Perennial.google_golang_org.grpc.metadata.MD.ty] false [])))]
+  ptr_method_set : ∀ (Req Res : go.GoType), go.MethodSetIs (go.GoType.PointerType (BidiStreamingServer.ty Req Res)) []
+
+attribute [instance] BidiStreamingServer.TypeAssumptions.underlying
+  BidiStreamingServer.TypeAssumptions.method_set
+  BidiStreamingServer.TypeAssumptions.ptr_method_set
+
+class GenericClientStream.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : ∀ (Req Res : go.GoType) (Req' Res' : Type) [ZeroVal Req'] [TypeRepr Req Req'] [ZeroVal Res'] [TypeRepr Res Res'], go.TypeReprUnderlying (GenericClientStream.underlying Req Res) (GenericClientStream Req' Res')
+  underlying : ∀ (Req Res : go.GoType), go.UnderlyingDirectedEq (GenericClientStream.ty Req Res) (GenericClientStream.underlying Req Res)
+  get_ClientStream : ∀ (Req Res : go.GoType) (Req' Res' : Type) (x : (GenericClientStream Req' Res')), go.IsGoStepPureDetTagged under (StructFieldGet (GenericClientStream.underlying Req Res) go!"ClientStream") #x (Val #(x.ClientStream'))
+  set_ClientStream : ∀ (Req Res : go.GoType) (Req' Res' : Type) (x : (GenericClientStream Req' Res')) (y : ClientStream), go.IsGoStepPureDetTagged under (StructFieldSet (GenericClientStream.underlying Req Res) go!"ClientStream") (PairV #x #y) (Val #(({ x with ClientStream' := y } : (GenericClientStream Req' Res'))))
+  method_set : ∀ (Req Res : go.GoType), go.MethodSetIs (GenericClientStream.ty Req Res) [(go!"CloseSend", (some (go.signature.Signature [] false [go.error]))), (go!"Context", (some (go.signature.Signature [] false [_root_.Perennial.context.Context.ty]))), (go!"Header", (some (go.signature.Signature [] false [_root_.Perennial.google_golang_org.grpc.metadata.MD.ty, go.error]))), (go!"RecvMsg", (some (go.signature.Signature [go.any] false [go.error]))), (go!"SendMsg", (some (go.signature.Signature [go.any] false [go.error]))), (go!"Trailer", (some (go.signature.Signature [] false [_root_.Perennial.google_golang_org.grpc.metadata.MD.ty])))]
+  ptr_method_set : ∀ (Req Res : go.GoType), go.MethodSetIs (go.GoType.PointerType (GenericClientStream.ty Req Res)) [(go!"CloseAndRecv", (some (go.signature.Signature [] false [(go.GoType.PointerType Res), go.error]))), (go!"CloseSend", (some (go.signature.Signature [] false [go.error]))), (go!"Context", (some (go.signature.Signature [] false [_root_.Perennial.context.Context.ty]))), (go!"Header", (some (go.signature.Signature [] false [_root_.Perennial.google_golang_org.grpc.metadata.MD.ty, go.error]))), (go!"Recv", (some (go.signature.Signature [] false [(go.GoType.PointerType Res), go.error]))), (go!"RecvMsg", (some (go.signature.Signature [go.any] false [go.error]))), (go!"Send", (some (go.signature.Signature [(go.GoType.PointerType Req)] false [go.error]))), (go!"SendMsg", (some (go.signature.Signature [go.any] false [go.error]))), (go!"Trailer", (some (go.signature.Signature [] false [_root_.Perennial.google_golang_org.grpc.metadata.MD.ty])))]
+  CloseSend_unfold : ∀ (Req Res : go.GoType), MethodUnfold (GenericClientStream.ty Req Res) go!"CloseSend" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve ClientStream.ty go!"CloseSend"))) (App (Val (GoInstruction (StructFieldGet (GenericClientStream.ty Req Res) go!"ClientStream"))) (Var "$r"))))
+  Context_unfold : ∀ (Req Res : go.GoType), MethodUnfold (GenericClientStream.ty Req Res) go!"Context" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve ClientStream.ty go!"Context"))) (App (Val (GoInstruction (StructFieldGet (GenericClientStream.ty Req Res) go!"ClientStream"))) (Var "$r"))))
+  Header_unfold : ∀ (Req Res : go.GoType), MethodUnfold (GenericClientStream.ty Req Res) go!"Header" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve ClientStream.ty go!"Header"))) (App (Val (GoInstruction (StructFieldGet (GenericClientStream.ty Req Res) go!"ClientStream"))) (Var "$r"))))
+  RecvMsg_unfold : ∀ (Req Res : go.GoType), MethodUnfold (GenericClientStream.ty Req Res) go!"RecvMsg" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve ClientStream.ty go!"RecvMsg"))) (App (Val (GoInstruction (StructFieldGet (GenericClientStream.ty Req Res) go!"ClientStream"))) (Var "$r"))))
+  SendMsg_unfold : ∀ (Req Res : go.GoType), MethodUnfold (GenericClientStream.ty Req Res) go!"SendMsg" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve ClientStream.ty go!"SendMsg"))) (App (Val (GoInstruction (StructFieldGet (GenericClientStream.ty Req Res) go!"ClientStream"))) (Var "$r"))))
+  Trailer_unfold : ∀ (Req Res : go.GoType), MethodUnfold (GenericClientStream.ty Req Res) go!"Trailer" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve ClientStream.ty go!"Trailer"))) (App (Val (GoInstruction (StructFieldGet (GenericClientStream.ty Req Res) go!"ClientStream"))) (Var "$r"))))
+  ptr_CloseAndRecv_unfold : ∀ (Req Res : go.GoType), MethodUnfold (go.GoType.PointerType (GenericClientStream.ty Req Res)) go!"CloseAndRecv" (GenericClientStream.CloseAndRecv.impl Req Res)
+  ptr_CloseSend_unfold : ∀ (Req Res : go.GoType), MethodUnfold (go.GoType.PointerType (GenericClientStream.ty Req Res)) go!"CloseSend" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve ClientStream.ty go!"CloseSend"))) (App (Val (GoInstruction (GoLoad ClientStream.ty))) (App (Val (GoInstruction (StructFieldRef (GenericClientStream.ty Req Res) go!"ClientStream"))) (Var "$r")))))
+  ptr_Context_unfold : ∀ (Req Res : go.GoType), MethodUnfold (go.GoType.PointerType (GenericClientStream.ty Req Res)) go!"Context" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve ClientStream.ty go!"Context"))) (App (Val (GoInstruction (GoLoad ClientStream.ty))) (App (Val (GoInstruction (StructFieldRef (GenericClientStream.ty Req Res) go!"ClientStream"))) (Var "$r")))))
+  ptr_Header_unfold : ∀ (Req Res : go.GoType), MethodUnfold (go.GoType.PointerType (GenericClientStream.ty Req Res)) go!"Header" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve ClientStream.ty go!"Header"))) (App (Val (GoInstruction (GoLoad ClientStream.ty))) (App (Val (GoInstruction (StructFieldRef (GenericClientStream.ty Req Res) go!"ClientStream"))) (Var "$r")))))
+  ptr_Recv_unfold : ∀ (Req Res : go.GoType), MethodUnfold (go.GoType.PointerType (GenericClientStream.ty Req Res)) go!"Recv" (GenericClientStream.Recv.impl Req Res)
+  ptr_RecvMsg_unfold : ∀ (Req Res : go.GoType), MethodUnfold (go.GoType.PointerType (GenericClientStream.ty Req Res)) go!"RecvMsg" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve ClientStream.ty go!"RecvMsg"))) (App (Val (GoInstruction (GoLoad ClientStream.ty))) (App (Val (GoInstruction (StructFieldRef (GenericClientStream.ty Req Res) go!"ClientStream"))) (Var "$r")))))
+  ptr_Send_unfold : ∀ (Req Res : go.GoType), MethodUnfold (go.GoType.PointerType (GenericClientStream.ty Req Res)) go!"Send" (GenericClientStream.Send.impl Req Res)
+  ptr_SendMsg_unfold : ∀ (Req Res : go.GoType), MethodUnfold (go.GoType.PointerType (GenericClientStream.ty Req Res)) go!"SendMsg" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve ClientStream.ty go!"SendMsg"))) (App (Val (GoInstruction (GoLoad ClientStream.ty))) (App (Val (GoInstruction (StructFieldRef (GenericClientStream.ty Req Res) go!"ClientStream"))) (Var "$r")))))
+  ptr_Trailer_unfold : ∀ (Req Res : go.GoType), MethodUnfold (go.GoType.PointerType (GenericClientStream.ty Req Res)) go!"Trailer" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve ClientStream.ty go!"Trailer"))) (App (Val (GoInstruction (GoLoad ClientStream.ty))) (App (Val (GoInstruction (StructFieldRef (GenericClientStream.ty Req Res) go!"ClientStream"))) (Var "$r")))))
+
+attribute [instance] GenericClientStream.TypeAssumptions.type_repr
+  GenericClientStream.TypeAssumptions.underlying
+  GenericClientStream.TypeAssumptions.get_ClientStream
+  GenericClientStream.TypeAssumptions.set_ClientStream
+  GenericClientStream.TypeAssumptions.method_set
+  GenericClientStream.TypeAssumptions.ptr_method_set
+  GenericClientStream.TypeAssumptions.CloseSend_unfold
+  GenericClientStream.TypeAssumptions.Context_unfold
+  GenericClientStream.TypeAssumptions.Header_unfold
+  GenericClientStream.TypeAssumptions.RecvMsg_unfold
+  GenericClientStream.TypeAssumptions.SendMsg_unfold
+  GenericClientStream.TypeAssumptions.Trailer_unfold
+  GenericClientStream.TypeAssumptions.ptr_CloseAndRecv_unfold
+  GenericClientStream.TypeAssumptions.ptr_CloseSend_unfold
+  GenericClientStream.TypeAssumptions.ptr_Context_unfold
+  GenericClientStream.TypeAssumptions.ptr_Header_unfold
+  GenericClientStream.TypeAssumptions.ptr_Recv_unfold
+  GenericClientStream.TypeAssumptions.ptr_RecvMsg_unfold
+  GenericClientStream.TypeAssumptions.ptr_Send_unfold
+  GenericClientStream.TypeAssumptions.ptr_SendMsg_unfold
+  GenericClientStream.TypeAssumptions.ptr_Trailer_unfold
+
+class GenericServerStream.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : ∀ (Req Res : go.GoType) (Req' Res' : Type) [ZeroVal Req'] [TypeRepr Req Req'] [ZeroVal Res'] [TypeRepr Res Res'], go.TypeReprUnderlying (GenericServerStream.underlying Req Res) (GenericServerStream Req' Res')
+  underlying : ∀ (Req Res : go.GoType), go.UnderlyingDirectedEq (GenericServerStream.ty Req Res) (GenericServerStream.underlying Req Res)
+  get_ServerStream : ∀ (Req Res : go.GoType) (Req' Res' : Type) (x : (GenericServerStream Req' Res')), go.IsGoStepPureDetTagged under (StructFieldGet (GenericServerStream.underlying Req Res) go!"ServerStream") #x (Val #(x.ServerStream'))
+  set_ServerStream : ∀ (Req Res : go.GoType) (Req' Res' : Type) (x : (GenericServerStream Req' Res')) (y : ServerStream), go.IsGoStepPureDetTagged under (StructFieldSet (GenericServerStream.underlying Req Res) go!"ServerStream") (PairV #x #y) (Val #(({ x with ServerStream' := y } : (GenericServerStream Req' Res'))))
+  method_set : ∀ (Req Res : go.GoType), go.MethodSetIs (GenericServerStream.ty Req Res) [(go!"Context", (some (go.signature.Signature [] false [_root_.Perennial.context.Context.ty]))), (go!"RecvMsg", (some (go.signature.Signature [go.any] false [go.error]))), (go!"SendHeader", (some (go.signature.Signature [_root_.Perennial.google_golang_org.grpc.metadata.MD.ty] false [go.error]))), (go!"SendMsg", (some (go.signature.Signature [go.any] false [go.error]))), (go!"SetHeader", (some (go.signature.Signature [_root_.Perennial.google_golang_org.grpc.metadata.MD.ty] false [go.error]))), (go!"SetTrailer", (some (go.signature.Signature [_root_.Perennial.google_golang_org.grpc.metadata.MD.ty] false [])))]
+  ptr_method_set : ∀ (Req Res : go.GoType), go.MethodSetIs (go.GoType.PointerType (GenericServerStream.ty Req Res)) [(go!"Context", (some (go.signature.Signature [] false [_root_.Perennial.context.Context.ty]))), (go!"Recv", (some (go.signature.Signature [] false [(go.GoType.PointerType Req), go.error]))), (go!"RecvMsg", (some (go.signature.Signature [go.any] false [go.error]))), (go!"Send", (some (go.signature.Signature [(go.GoType.PointerType Res)] false [go.error]))), (go!"SendAndClose", (some (go.signature.Signature [(go.GoType.PointerType Res)] false [go.error]))), (go!"SendHeader", (some (go.signature.Signature [_root_.Perennial.google_golang_org.grpc.metadata.MD.ty] false [go.error]))), (go!"SendMsg", (some (go.signature.Signature [go.any] false [go.error]))), (go!"SetHeader", (some (go.signature.Signature [_root_.Perennial.google_golang_org.grpc.metadata.MD.ty] false [go.error]))), (go!"SetTrailer", (some (go.signature.Signature [_root_.Perennial.google_golang_org.grpc.metadata.MD.ty] false [])))]
+  Context_unfold : ∀ (Req Res : go.GoType), MethodUnfold (GenericServerStream.ty Req Res) go!"Context" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve ServerStream.ty go!"Context"))) (App (Val (GoInstruction (StructFieldGet (GenericServerStream.ty Req Res) go!"ServerStream"))) (Var "$r"))))
+  RecvMsg_unfold : ∀ (Req Res : go.GoType), MethodUnfold (GenericServerStream.ty Req Res) go!"RecvMsg" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve ServerStream.ty go!"RecvMsg"))) (App (Val (GoInstruction (StructFieldGet (GenericServerStream.ty Req Res) go!"ServerStream"))) (Var "$r"))))
+  SendHeader_unfold : ∀ (Req Res : go.GoType), MethodUnfold (GenericServerStream.ty Req Res) go!"SendHeader" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve ServerStream.ty go!"SendHeader"))) (App (Val (GoInstruction (StructFieldGet (GenericServerStream.ty Req Res) go!"ServerStream"))) (Var "$r"))))
+  SendMsg_unfold : ∀ (Req Res : go.GoType), MethodUnfold (GenericServerStream.ty Req Res) go!"SendMsg" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve ServerStream.ty go!"SendMsg"))) (App (Val (GoInstruction (StructFieldGet (GenericServerStream.ty Req Res) go!"ServerStream"))) (Var "$r"))))
+  SetHeader_unfold : ∀ (Req Res : go.GoType), MethodUnfold (GenericServerStream.ty Req Res) go!"SetHeader" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve ServerStream.ty go!"SetHeader"))) (App (Val (GoInstruction (StructFieldGet (GenericServerStream.ty Req Res) go!"ServerStream"))) (Var "$r"))))
+  SetTrailer_unfold : ∀ (Req Res : go.GoType), MethodUnfold (GenericServerStream.ty Req Res) go!"SetTrailer" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve ServerStream.ty go!"SetTrailer"))) (App (Val (GoInstruction (StructFieldGet (GenericServerStream.ty Req Res) go!"ServerStream"))) (Var "$r"))))
+  ptr_Context_unfold : ∀ (Req Res : go.GoType), MethodUnfold (go.GoType.PointerType (GenericServerStream.ty Req Res)) go!"Context" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve ServerStream.ty go!"Context"))) (App (Val (GoInstruction (GoLoad ServerStream.ty))) (App (Val (GoInstruction (StructFieldRef (GenericServerStream.ty Req Res) go!"ServerStream"))) (Var "$r")))))
+  ptr_Recv_unfold : ∀ (Req Res : go.GoType), MethodUnfold (go.GoType.PointerType (GenericServerStream.ty Req Res)) go!"Recv" (GenericServerStream.Recv.impl Req Res)
+  ptr_RecvMsg_unfold : ∀ (Req Res : go.GoType), MethodUnfold (go.GoType.PointerType (GenericServerStream.ty Req Res)) go!"RecvMsg" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve ServerStream.ty go!"RecvMsg"))) (App (Val (GoInstruction (GoLoad ServerStream.ty))) (App (Val (GoInstruction (StructFieldRef (GenericServerStream.ty Req Res) go!"ServerStream"))) (Var "$r")))))
+  ptr_Send_unfold : ∀ (Req Res : go.GoType), MethodUnfold (go.GoType.PointerType (GenericServerStream.ty Req Res)) go!"Send" (GenericServerStream.Send.impl Req Res)
+  ptr_SendAndClose_unfold : ∀ (Req Res : go.GoType), MethodUnfold (go.GoType.PointerType (GenericServerStream.ty Req Res)) go!"SendAndClose" (GenericServerStream.SendAndClose.impl Req Res)
+  ptr_SendHeader_unfold : ∀ (Req Res : go.GoType), MethodUnfold (go.GoType.PointerType (GenericServerStream.ty Req Res)) go!"SendHeader" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve ServerStream.ty go!"SendHeader"))) (App (Val (GoInstruction (GoLoad ServerStream.ty))) (App (Val (GoInstruction (StructFieldRef (GenericServerStream.ty Req Res) go!"ServerStream"))) (Var "$r")))))
+  ptr_SendMsg_unfold : ∀ (Req Res : go.GoType), MethodUnfold (go.GoType.PointerType (GenericServerStream.ty Req Res)) go!"SendMsg" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve ServerStream.ty go!"SendMsg"))) (App (Val (GoInstruction (GoLoad ServerStream.ty))) (App (Val (GoInstruction (StructFieldRef (GenericServerStream.ty Req Res) go!"ServerStream"))) (Var "$r")))))
+  ptr_SetHeader_unfold : ∀ (Req Res : go.GoType), MethodUnfold (go.GoType.PointerType (GenericServerStream.ty Req Res)) go!"SetHeader" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve ServerStream.ty go!"SetHeader"))) (App (Val (GoInstruction (GoLoad ServerStream.ty))) (App (Val (GoInstruction (StructFieldRef (GenericServerStream.ty Req Res) go!"ServerStream"))) (Var "$r")))))
+  ptr_SetTrailer_unfold : ∀ (Req Res : go.GoType), MethodUnfold (go.GoType.PointerType (GenericServerStream.ty Req Res)) go!"SetTrailer" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve ServerStream.ty go!"SetTrailer"))) (App (Val (GoInstruction (GoLoad ServerStream.ty))) (App (Val (GoInstruction (StructFieldRef (GenericServerStream.ty Req Res) go!"ServerStream"))) (Var "$r")))))
+
+attribute [instance] GenericServerStream.TypeAssumptions.type_repr
+  GenericServerStream.TypeAssumptions.underlying
+  GenericServerStream.TypeAssumptions.get_ServerStream
+  GenericServerStream.TypeAssumptions.set_ServerStream
+  GenericServerStream.TypeAssumptions.method_set
+  GenericServerStream.TypeAssumptions.ptr_method_set
+  GenericServerStream.TypeAssumptions.Context_unfold
+  GenericServerStream.TypeAssumptions.RecvMsg_unfold
+  GenericServerStream.TypeAssumptions.SendHeader_unfold
+  GenericServerStream.TypeAssumptions.SendMsg_unfold
+  GenericServerStream.TypeAssumptions.SetHeader_unfold
+  GenericServerStream.TypeAssumptions.SetTrailer_unfold
+  GenericServerStream.TypeAssumptions.ptr_Context_unfold
+  GenericServerStream.TypeAssumptions.ptr_Recv_unfold
+  GenericServerStream.TypeAssumptions.ptr_RecvMsg_unfold
+  GenericServerStream.TypeAssumptions.ptr_Send_unfold
+  GenericServerStream.TypeAssumptions.ptr_SendAndClose_unfold
+  GenericServerStream.TypeAssumptions.ptr_SendHeader_unfold
+  GenericServerStream.TypeAssumptions.ptr_SendMsg_unfold
+  GenericServerStream.TypeAssumptions.ptr_SetHeader_unfold
+  GenericServerStream.TypeAssumptions.ptr_SetTrailer_unfold
+
+class traceLog.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  underlying : go.UnderlyingDirectedEq traceLog.ty traceLog.underlying
+  method_set : go.MethodSetIs traceLog.ty [(go!"Finish", (some (go.signature.Signature [] false []))), (go!"LazyLog", (some (go.signature.Signature [_root_.Perennial.fmt.Stringer.ty, go.bool] false []))), (go!"LazyPrintf", (some (go.signature.Signature [go.string, (go.GoType.SliceType go.any)] true []))), (go!"SetError", (some (go.signature.Signature [] false []))), (go!"SetMaxEvents", (some (go.signature.Signature [go.int] false []))), (go!"SetRecycler", (some (go.signature.Signature [(go.GoType.FunctionType (go.signature.Signature [go.any] false []))] false []))), (go!"SetTraceInfo", (some (go.signature.Signature [go.uint64, go.uint64] false [])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType traceLog.ty) []
+
+attribute [instance] traceLog.TypeAssumptions.underlying
+  traceLog.TypeAssumptions.method_set
+  traceLog.TypeAssumptions.ptr_method_set
+
+class firstLine.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : go.TypeReprUnderlying firstLine.underlying firstLine
+  underlying : go.UnderlyingDirectedEq firstLine.ty firstLine.underlying
+  get_mu : ∀ (x : firstLine), go.IsGoStepPureDetTagged under (StructFieldGet firstLine.underlying go!"mu") #x (Val #(x.mu'))
+  set_mu : ∀ (x : firstLine) (y : _root_.Perennial.sync.Mutex), go.IsGoStepPureDetTagged under (StructFieldSet firstLine.underlying go!"mu") (PairV #x #y) (Val #(({ x with mu' := y } : firstLine)))
+  get_client : ∀ (x : firstLine), go.IsGoStepPureDetTagged under (StructFieldGet firstLine.underlying go!"client") #x (Val #(x.client'))
+  set_client : ∀ (x : firstLine) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet firstLine.underlying go!"client") (PairV #x #y) (Val #(({ x with client' := y } : firstLine)))
+  get_remoteAddr : ∀ (x : firstLine), go.IsGoStepPureDetTagged under (StructFieldGet firstLine.underlying go!"remoteAddr") #x (Val #(x.remoteAddr'))
+  set_remoteAddr : ∀ (x : firstLine) (y : _root_.Perennial.net.Addr), go.IsGoStepPureDetTagged under (StructFieldSet firstLine.underlying go!"remoteAddr") (PairV #x #y) (Val #(({ x with remoteAddr' := y } : firstLine)))
+  get_deadline : ∀ (x : firstLine), go.IsGoStepPureDetTagged under (StructFieldGet firstLine.underlying go!"deadline") #x (Val #(x.deadline'))
+  set_deadline : ∀ (x : firstLine) (y : _root_.Perennial.time.Duration), go.IsGoStepPureDetTagged under (StructFieldSet firstLine.underlying go!"deadline") (PairV #x #y) (Val #(({ x with deadline' := y } : firstLine)))
+  method_set : go.MethodSetIs firstLine.ty []
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType firstLine.ty) [(go!"SetRemoteAddr", (some (go.signature.Signature [_root_.Perennial.net.Addr.ty] false []))), (go!"String", (some (go.signature.Signature [] false [go.string])))]
+  ptr_SetRemoteAddr_unfold : MethodUnfold (go.GoType.PointerType firstLine.ty) go!"SetRemoteAddr" firstLine.SetRemoteAddr.impl
+  ptr_String_unfold : MethodUnfold (go.GoType.PointerType firstLine.ty) go!"String" firstLine.String.impl
+
+attribute [instance] firstLine.TypeAssumptions.type_repr
+  firstLine.TypeAssumptions.underlying
+  firstLine.TypeAssumptions.get_mu
+  firstLine.TypeAssumptions.set_mu
+  firstLine.TypeAssumptions.get_client
+  firstLine.TypeAssumptions.set_client
+  firstLine.TypeAssumptions.get_remoteAddr
+  firstLine.TypeAssumptions.set_remoteAddr
+  firstLine.TypeAssumptions.get_deadline
+  firstLine.TypeAssumptions.set_deadline
+  firstLine.TypeAssumptions.method_set
+  firstLine.TypeAssumptions.ptr_method_set
+  firstLine.TypeAssumptions.ptr_SetRemoteAddr_unfold
+  firstLine.TypeAssumptions.ptr_String_unfold
+
 class traceInfo.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying traceInfo.underlying traceInfo
   underlying : go.UnderlyingDirectedEq traceInfo.ty traceInfo.underlying
@@ -44,6 +916,9 @@ class payload.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [Go
   set_msg : ∀ (x : payload) (y : GoInterface), go.IsGoStepPureDetTagged under (StructFieldSet payload.underlying go!"msg") (PairV #x #y) (Val #(({ x with msg' := y } : payload)))
   method_set : go.MethodSetIs payload.ty [(go!"String", (some (go.signature.Signature [] false [go.string])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType payload.ty) [(go!"String", (some (go.signature.Signature [] false [go.string])))]
+  String_unfold : MethodUnfold payload.ty go!"String" payload.String.impl
+  ptr_String_unfold : MethodUnfold (go.GoType.PointerType payload.ty) go!"String" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve payload.ty go!"String"))) (App (Val (GoInstruction (GoLoad payload.ty))) (Var "$r"))))
 
 attribute [instance] payload.TypeAssumptions.type_repr
   payload.TypeAssumptions.underlying
@@ -53,6 +928,8 @@ attribute [instance] payload.TypeAssumptions.type_repr
   payload.TypeAssumptions.set_msg
   payload.TypeAssumptions.method_set
   payload.TypeAssumptions.ptr_method_set
+  payload.TypeAssumptions.String_unfold
+  payload.TypeAssumptions.ptr_String_unfold
 
 class fmtStringer.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying fmtStringer.underlying fmtStringer
@@ -63,6 +940,7 @@ class fmtStringer.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext]
   set_a : ∀ (x : fmtStringer) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet fmtStringer.underlying go!"a") (PairV #x #y) (Val #(({ x with a' := y } : fmtStringer)))
   method_set : go.MethodSetIs fmtStringer.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType fmtStringer.ty) [(go!"String", (some (go.signature.Signature [] false [go.string])))]
+  ptr_String_unfold : MethodUnfold (go.GoType.PointerType fmtStringer.ty) go!"String" fmtStringer.String.impl
 
 attribute [instance] fmtStringer.TypeAssumptions.type_repr
   fmtStringer.TypeAssumptions.underlying
@@ -72,15 +950,21 @@ attribute [instance] fmtStringer.TypeAssumptions.type_repr
   fmtStringer.TypeAssumptions.set_a
   fmtStringer.TypeAssumptions.method_set
   fmtStringer.TypeAssumptions.ptr_method_set
+  fmtStringer.TypeAssumptions.ptr_String_unfold
 
 class stringer.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   underlying : go.UnderlyingDirectedEq stringer.ty stringer.underlying
   method_set : go.MethodSetIs stringer.ty [(go!"String", (some (go.signature.Signature [] false [go.string])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType stringer.ty) [(go!"String", (some (go.signature.Signature [] false [go.string])))]
+  String_unfold : MethodUnfold stringer.ty go!"String" stringer.String.impl
+  ptr_String_unfold : MethodUnfold (go.GoType.PointerType stringer.ty) go!"String" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve stringer.ty go!"String"))) (App (Val (GoInstruction (GoLoad stringer.ty))) (Var "$r"))))
 
 attribute [instance] stringer.TypeAssumptions.underlying
   stringer.TypeAssumptions.method_set
   stringer.TypeAssumptions.ptr_method_set
+  stringer.TypeAssumptions.String_unfold
+  stringer.TypeAssumptions.ptr_String_unfold
 
 end google_golang_org.grpc
 

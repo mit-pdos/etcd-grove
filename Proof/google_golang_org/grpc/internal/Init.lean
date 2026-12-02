@@ -37,4 +37,28 @@ local macro "mem_tac" : tactic =>
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 
+section opaqueInits
+namespace google_golang_org.grpc.internal
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+
+/-- **The trust boundary: `google_golang_org.grpc.internal`'s untranslated variable initializers run.**
+Goose translates them names-only, so each `X.init` is an axiom of the translation; Go
+runs them at program start, and etcd starts, so each returns without panicking.
+Satisfiable whatever the semantics (the `X.init`s are uninterpreted constants). -/
+axiom opaqueInitsOk :
+    ∀ v ∈ ([KeepaliveMinPingTime.init,
+        KeepaliveMinServerPingTime.init,
+        GRPCResolverSchemeExtraMetadata.init,
+        UserSetDefaultScheme.init,
+        TimeAfterFunc.init,
+        NewStreamWaitingForResolver.init,
+        AsyncReporterCleanupDelegate.init] : List val),
+    {{ (True : IProp GF) }} (App (Val v) (Val #())) {{ RET #(); True }}
+
+end google_golang_org.grpc.internal
+end opaqueInits
+
 end Perennial

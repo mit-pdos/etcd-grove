@@ -72,6 +72,13 @@ theorem wp_initialize'_lb [HasExt reflectExt] (get_is_pkg_init : GoString → IP
   wp_apply (_root_.Perennial.google_golang_org.grpc.connectivity.wp_initialize'_lb _ Hinit.2.2.1) _ $$ Hown as ⟨Hown, #Hd2⟩
   wp_apply (EtcdGrove.initLb_of_spec pkg_id.context _root_.Perennial.context.initialize'
       EtcdGrove.ExternalInit.context _root_.Perennial.context.wp_initialize' _ Hinit.2.1) _ $$ Hown as ⟨Hown, #Hd1⟩
+  wp_apply (opaqueInitsOk KeepaliveMinPingTime.init (by mem_tac))
+  wp_apply (opaqueInitsOk KeepaliveMinServerPingTime.init (by mem_tac))
+  wp_apply (opaqueInitsOk GRPCResolverSchemeExtraMetadata.init (by mem_tac))
+  wp_apply (opaqueInitsOk UserSetDefaultScheme.init (by mem_tac))
+  wp_apply (opaqueInitsOk TimeAfterFunc.init (by mem_tac))
+  wp_apply (opaqueInitsOk NewStreamWaitingForResolver.init (by mem_tac))
+  wp_apply (opaqueInitsOk AsyncReporterCleanupDelegate.init (by mem_tac))
   imod (EtcdGrove.grpcInternal.hookCell_alloc (hG := hG) (V := GoInterface) ⊤ _ _) $$ HSetDefaultBufferPool with #CSetDefaultBufferPool
   imod (EtcdGrove.grpcInternal.hookCell_alloc (hG := hG) (V := GoInterface) ⊤ _ _) $$ HSetBufferPoolingThresholdForTesting with #CSetBufferPoolingThresholdForTesting
   imod (EtcdGrove.grpcInternal.hookCell_alloc (hG := hG) (V := GoInterface) ⊤ _ _) $$ HCanonicalString with #CCanonicalString

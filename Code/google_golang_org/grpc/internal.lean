@@ -76,6 +76,16 @@ noncomputable def RegisterClientHealthCheckListener [GooseExts] [GoGlobalContext
 noncomputable def BalancerUnregister [GooseExts] [GoGlobalContext] : GoString :=
   go!"google.golang.org/grpc/internal.BalancerUnregister"
 
+noncomputable def KeepaliveMinPingTime [GooseExts] [GoGlobalContext] : GoString :=
+  go!"google.golang.org/grpc/internal.KeepaliveMinPingTime"
+
+opaque KeepaliveMinPingTime.init [GooseExts] [GoGlobalContext] : val
+
+noncomputable def KeepaliveMinServerPingTime [GooseExts] [GoGlobalContext] : GoString :=
+  go!"google.golang.org/grpc/internal.KeepaliveMinServerPingTime"
+
+opaque KeepaliveMinServerPingTime.init [GooseExts] [GoGlobalContext] : val
+
 noncomputable def ParseServiceConfig [GooseExts] [GoGlobalContext] : GoString :=
   go!"google.golang.org/grpc/internal.ParseServiceConfig"
 
@@ -151,6 +161,11 @@ noncomputable def NewXDSResolverWithClientForTesting [GooseExts] [GoGlobalContex
 noncomputable def ORCAAllowAnyMinReportingInterval [GooseExts] [GoGlobalContext] : GoString :=
   go!"google.golang.org/grpc/internal.ORCAAllowAnyMinReportingInterval"
 
+noncomputable def GRPCResolverSchemeExtraMetadata [GooseExts] [GoGlobalContext] : GoString :=
+  go!"google.golang.org/grpc/internal.GRPCResolverSchemeExtraMetadata"
+
+opaque GRPCResolverSchemeExtraMetadata.init [GooseExts] [GoGlobalContext] : val
+
 noncomputable def EnterIdleModeForTesting [GooseExts] [GoGlobalContext] : GoString :=
   go!"google.golang.org/grpc/internal.EnterIdleModeForTesting"
 
@@ -166,49 +181,40 @@ noncomputable def TriggerXDSResourceNotFoundForTesting [GooseExts] [GoGlobalCont
 noncomputable def FromOutgoingContextRaw [GooseExts] [GoGlobalContext] : GoString :=
   go!"google.golang.org/grpc/internal.FromOutgoingContextRaw"
 
+noncomputable def UserSetDefaultScheme [GooseExts] [GoGlobalContext] : GoString :=
+  go!"google.golang.org/grpc/internal.UserSetDefaultScheme"
+
+opaque UserSetDefaultScheme.init [GooseExts] [GoGlobalContext] : val
+
 noncomputable def SnapshotMetricRegistryForTesting [GooseExts] [GoGlobalContext] : GoString :=
   go!"google.golang.org/grpc/internal.SnapshotMetricRegistryForTesting"
 
 noncomputable def SetBufferPoolingThresholdForTesting [GooseExts] [GoGlobalContext] : GoString :=
   go!"google.golang.org/grpc/internal.SetBufferPoolingThresholdForTesting"
 
+noncomputable def TimeAfterFunc [GooseExts] [GoGlobalContext] : GoString :=
+  go!"google.golang.org/grpc/internal.TimeAfterFunc"
+
+opaque TimeAfterFunc.init [GooseExts] [GoGlobalContext] : val
+
+noncomputable def NewStreamWaitingForResolver [GooseExts] [GoGlobalContext] : GoString :=
+  go!"google.golang.org/grpc/internal.NewStreamWaitingForResolver"
+
+opaque NewStreamWaitingForResolver.init [GooseExts] [GoGlobalContext] : val
+
 noncomputable def AddressToTelemetryLabels [GooseExts] [GoGlobalContext] : GoString :=
   go!"google.golang.org/grpc/internal.AddressToTelemetryLabels"
+
+noncomputable def AsyncReporterCleanupDelegate [GooseExts] [GoGlobalContext] : GoString :=
+  go!"google.golang.org/grpc/internal.AsyncReporterCleanupDelegate"
+
+opaque AsyncReporterCleanupDelegate.init [GooseExts] [GoGlobalContext] : val
 
 noncomputable def XDSFilterWrapperOption [GooseExts] [GoGlobalContext] : GoString :=
   go!"google.golang.org/grpc/internal.XDSFilterWrapperOption"
 
 noncomputable def NetDialerWithTCPKeepalive [GooseExts] [GoGlobalContext] : GoString :=
   go!"google.golang.org/grpc/internal.NetDialerWithTCPKeepalive"
-
-/-- The package variables goose does not translate (the `skip` entries of the package's
-goose config): no Lean name, allocation or initialization step, so no translated code names
-them. Trusted: not running each one's Go initializer is unobservable (it terminates, cannot
-panic, and has no effect beyond the variable), for the reason given.
-
-- `KeepaliveMinPingTime` (`var // KeepaliveMinPingTime is the minimum ping interval. This must be 10s by // default, but tests may wish to set it l … [sha256:70fbaa36ddacd93d]`): Literals: constants, constant expressions (`10 * time.Second`) and function literals (built, not
-called), with no call. Each terminates, cannot panic and has no effect beyond its variable.
-- `KeepaliveMinServerPingTime` (`var // KeepaliveMinServerPingTime is the minimum ping interval for servers. // This must be 1s by default, but tests may … [sha256:946ce659c970ae7e]`): Literals: constants, constant expressions (`10 * time.Second`) and function literals (built, not
-called), with no call. Each terminates, cannot panic and has no effect beyond its variable.
-- `GRPCResolverSchemeExtraMetadata` (`var // GRPCResolverSchemeExtraMetadata determines when gRPC will add extra // metadata to RPCs. GRPCResolverSchemeExtraM … [sha256:cdeb85217af4ff7c]`): Literals: constants, constant expressions (`10 * time.Second`) and function literals (built, not
-called), with no call. Each terminates, cannot panic and has no effect beyond its variable.
-- `UserSetDefaultScheme` (`var // UserSetDefaultScheme is set to true if the user has overridden the // default resolver scheme. UserSetDefaultSche … [sha256:e21aab9e542bff41]`): Literals: constants, constant expressions (`10 * time.Second`) and function literals (built, not
-called), with no call. Each terminates, cannot panic and has no effect beyond its variable.
-- `TimeAfterFunc` (`var // TimeAfterFunc is used to create timers. During tests the function is // replaced to track allocated timers and fa … [sha256:c2947929d71edff9]`): Literals: constants, constant expressions (`10 * time.Second`) and function literals (built, not
-called), with no call. Each terminates, cannot panic and has no effect beyond its variable.
-- `NewStreamWaitingForResolver` (`var // NewStreamWaitingForResolver is a test hook that is triggered when a // new stream blocks while waiting for name r … [sha256:6c6d903f7d73050b]`): Literals: constants, constant expressions (`10 * time.Second`) and function literals (built, not
-called), with no call. Each terminates, cannot panic and has no effect beyond its variable.
-- `AsyncReporterCleanupDelegate` (`var // AsyncReporterCleanupDelegate is initialized to a pass-through function by // default (production behavior), allow … [sha256:dddba13a0804cd8a]`): Literals: constants, constant expressions (`10 * time.Second`) and function literals (built, not
-called), with no call. Each terminates, cannot panic and has no effect beyond its variable.
--/
-noncomputable def skipped' : List go.SkippedVar := [
-  ⟨"google.golang.org/grpc/internal.KeepaliveMinPingTime", "Literals: constants, constant expressions (`10 * time.Second`) and function literals (built, not\ncalled), with no call. Each terminates, cannot panic and has no effect beyond its variable.", "var // KeepaliveMinPingTime is the minimum ping interval. This must be 10s by // default, but tests may wish to set it l … [sha256:70fbaa36ddacd93d]"⟩,
-  ⟨"google.golang.org/grpc/internal.KeepaliveMinServerPingTime", "Literals: constants, constant expressions (`10 * time.Second`) and function literals (built, not\ncalled), with no call. Each terminates, cannot panic and has no effect beyond its variable.", "var // KeepaliveMinServerPingTime is the minimum ping interval for servers. // This must be 1s by default, but tests may … [sha256:946ce659c970ae7e]"⟩,
-  ⟨"google.golang.org/grpc/internal.GRPCResolverSchemeExtraMetadata", "Literals: constants, constant expressions (`10 * time.Second`) and function literals (built, not\ncalled), with no call. Each terminates, cannot panic and has no effect beyond its variable.", "var // GRPCResolverSchemeExtraMetadata determines when gRPC will add extra // metadata to RPCs. GRPCResolverSchemeExtraM … [sha256:cdeb85217af4ff7c]"⟩,
-  ⟨"google.golang.org/grpc/internal.UserSetDefaultScheme", "Literals: constants, constant expressions (`10 * time.Second`) and function literals (built, not\ncalled), with no call. Each terminates, cannot panic and has no effect beyond its variable.", "var // UserSetDefaultScheme is set to true if the user has overridden the // default resolver scheme. UserSetDefaultSche … [sha256:e21aab9e542bff41]"⟩,
-  ⟨"google.golang.org/grpc/internal.TimeAfterFunc", "Literals: constants, constant expressions (`10 * time.Second`) and function literals (built, not\ncalled), with no call. Each terminates, cannot panic and has no effect beyond its variable.", "var // TimeAfterFunc is used to create timers. During tests the function is // replaced to track allocated timers and fa … [sha256:c2947929d71edff9]"⟩,
-  ⟨"google.golang.org/grpc/internal.NewStreamWaitingForResolver", "Literals: constants, constant expressions (`10 * time.Second`) and function literals (built, not\ncalled), with no call. Each terminates, cannot panic and has no effect beyond its variable.", "var // NewStreamWaitingForResolver is a test hook that is triggered when a // new stream blocks while waiting for name r … [sha256:6c6d903f7d73050b]"⟩,
-  ⟨"google.golang.org/grpc/internal.AsyncReporterCleanupDelegate", "Literals: constants, constant expressions (`10 * time.Second`) and function literals (built, not\ncalled), with no call. Each terminates, cannot panic and has no effect beyond its variable.", "var // AsyncReporterCleanupDelegate is initialized to a pass-through function by // default (production behavior), allow … [sha256:dddba13a0804cd8a]"⟩]
 
 noncomputable instance info' : PkgInfo pkg_id.google_golang_org.grpc.internal where
   pkgImportedPkgs := [pkg_id.context, pkg_id.google_golang_org.grpc.connectivity]
@@ -241,8 +247,29 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
-  (App (Val _root_.Perennial.context.initialize') (Val #())))))
+  (App (Val AsyncReporterCleanupDelegate.init) (Val #())))))
+  (App (Val doExecute)
+  (App (Val NewStreamWaitingForResolver.init) (Val #()))))))
+  (App (Val doExecute)
+  (App (Val TimeAfterFunc.init) (Val #()))))))
+  (App (Val doExecute)
+  (App (Val UserSetDefaultScheme.init) (Val #()))))))
+  (App (Val doExecute)
+  (App (Val GRPCResolverSchemeExtraMetadata.init) (Val #()))))))
+  (App (Val doExecute)
+  (App (Val KeepaliveMinServerPingTime.init) (Val #()))))))
+  (App (Val doExecute)
+  (App (Val KeepaliveMinPingTime.init) (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.context.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.google_golang_org.grpc.connectivity.initialize') (Val #()))))))
   (App (Val doExecute)

@@ -28,10 +28,3 @@ translate_types = true
 # --- skipped package variables (mit-pdos/etcd-grove#23) ---
 # Not translated: no Lean name, no initializer, no allocation (goose `[[skip]]`). goose refuses a
 # reference to one from translated code, so no verified code reads them.
-[[skip]]
-names = ["KeepaliveMinPingTime", "KeepaliveMinServerPingTime", "GRPCResolverSchemeExtraMetadata",
-  "UserSetDefaultScheme", "TimeAfterFunc", "NewStreamWaitingForResolver",
-  "AsyncReporterCleanupDelegate"]
-reason = """
-Literals: constants, constant expressions (`10 * time.Second`) and function literals (built, not
-called), with no call. Each terminates, cannot panic and has no effect beyond its variable."""
