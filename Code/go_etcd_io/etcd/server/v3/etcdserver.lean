@@ -90,6 +90,11 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   isPriorityRequest_unfold : FuncUnfold isPriorityRequest [] isPriorityRequest.impl
   numConnectedSince_unfold : FuncUnfold numConnectedSince [] numConnectedSince.impl
   getRequestType_unfold : FuncUnfold getRequestType [] getRequestType.impl
+  walMetaAppendVarint_unfold : FuncUnfold walMetaAppendVarint [] walMetaAppendVarint.impl
+  marshalWALMetadata_unfold : FuncUnfold marshalWALMetadata [] marshalWALMetadata.impl
+  walMetaReadVarint_unfold : FuncUnfold walMetaReadVarint [] walMetaReadVarint.impl
+  walMetaSkipFixed_unfold : FuncUnfold walMetaSkipFixed [] walMetaSkipFixed.impl
+  unmarshalWALMetadata_unfold : FuncUnfold unmarshalWALMetadata [] unmarshalWALMetadata.impl
   import_context_Assumption : _root_.Perennial.context.Assumptions
   import_semver_Assumption : _root_.Perennial.github_com.Masterminds.semver.v3.Assumptions
   import_etcdserverpb_Assumption : _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.Assumptions
@@ -109,7 +114,6 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_proto_Assumption : _root_.Perennial.google_golang_org.protobuf.proto.Assumptions
   import_fileutil_Assumption : _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.fileutil.Assumptions
   import_types_Assumption : _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.Assumptions
-  import_pbutil_Assumption : _root_.Perennial.go_etcd_io.etcd.pkg.v3.pbutil.Assumptions
   import_config_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.config.Assumptions
   import_api_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.Assumptions
   import_membership_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.membership.Assumptions
@@ -136,6 +140,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_featuregate_Assumption : _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.Assumptions
   import_idutil_Assumption : _root_.Perennial.go_etcd_io.etcd.pkg.v3.idutil.Assumptions
   import_notify_Assumption : _root_.Perennial.go_etcd_io.etcd.pkg.v3.notify.Assumptions
+  import_pbutil_Assumption : _root_.Perennial.go_etcd_io.etcd.pkg.v3.pbutil.Assumptions
   import_schedule_Assumption : _root_.Perennial.go_etcd_io.etcd.pkg.v3.schedule.Assumptions
   import_traceutil_Assumption : _root_.Perennial.go_etcd_io.etcd.pkg.v3.traceutil.Assumptions
   import_wait_Assumption : _root_.Perennial.go_etcd_io.etcd.pkg.v3.wait.Assumptions
@@ -227,6 +232,11 @@ attribute [instance] Assumptions.serverVersionAdapter_instance
   Assumptions.isPriorityRequest_unfold
   Assumptions.numConnectedSince_unfold
   Assumptions.getRequestType_unfold
+  Assumptions.walMetaAppendVarint_unfold
+  Assumptions.marshalWALMetadata_unfold
+  Assumptions.walMetaReadVarint_unfold
+  Assumptions.walMetaSkipFixed_unfold
+  Assumptions.unmarshalWALMetadata_unfold
   Assumptions.import_context_Assumption
   Assumptions.import_semver_Assumption
   Assumptions.import_etcdserverpb_Assumption
@@ -246,7 +256,6 @@ attribute [instance] Assumptions.serverVersionAdapter_instance
   Assumptions.import_proto_Assumption
   Assumptions.import_fileutil_Assumption
   Assumptions.import_types_Assumption
-  Assumptions.import_pbutil_Assumption
   Assumptions.import_config_Assumption
   Assumptions.import_api_Assumption
   Assumptions.import_membership_Assumption
@@ -273,6 +282,7 @@ attribute [instance] Assumptions.serverVersionAdapter_instance
   Assumptions.import_featuregate_Assumption
   Assumptions.import_idutil_Assumption
   Assumptions.import_notify_Assumption
+  Assumptions.import_pbutil_Assumption
   Assumptions.import_schedule_Assumption
   Assumptions.import_traceutil_Assumption
   Assumptions.import_wait_Assumption

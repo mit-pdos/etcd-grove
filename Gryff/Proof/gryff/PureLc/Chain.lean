@@ -20,7 +20,9 @@ namespace Perennial.gryff.pure
 
 open model kahn proto
 
-theorem mem_execSeq (r : Fin 3) {es : List Ev} {x : w32 × w32} {vt : ValTag} :
+variable [GrN]
+
+theorem mem_execSeq (r : Fin nR) {es : List Ev} {x : w32 × w32} {vt : ValTag} :
     (x, vt) ∈ execSeq r es ↔ ∃ j, es[j]? = some (.exec x.1 x.2) ∧ execRes (outsOf r es j) = some vt := by
   unfold execSeq
   rw [List.mem_filterMap]
@@ -36,7 +38,7 @@ theorem mem_execSeq (r : Fin 3) {es : List Ev} {x : w32 × w32} {vt : ValTag} :
     rw [hj]; simp [hv]
 
 section
-variable {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) (r : Fin 3)
+variable {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) (r : Fin nR)
 include h
 
 /-- Induction along a replica's projection. -/
@@ -59,8 +61,9 @@ theorem proj_ind (P : Nat → RState → Prop) (h0 : P 0 (stOf r []))
 /-- A replica's id and instance counters' length along its projection. -/
 theorem proj_id (j : Nat) (hj : j ≤ (projR l r).length) :
     (stOf r ((projR l r).take j)).id = rid32 r ∧
-      (stOf r ((projR l r).take j)).crtInstance.length = 3 := by
-  refine proj_ind h r (fun _ s => s.id = rid32 r ∧ s.crtInstance.length = 3) ⟨rfl, rfl⟩ ?_ j hj
+      (stOf r ((projR l r).take j)).crtInstance.length = nR := by
+  refine proj_ind h r (fun _ s => s.id = rid32 r ∧ s.crtInstance.length = nR)
+    ⟨rfl, by show (RState.init r.val).crtInstance.length = nR; simp [RState.init]⟩ ?_ j hj
   intro j e s' o _ hs ih
   exact ⟨(step_pc hs).1.trans ih.1, (step_crt_len hs).trans ih.2⟩
 
@@ -156,7 +159,7 @@ theorem crt_mono {j : Nat} (q : w32) :
 
 end
 
-theorem rid32_toNat (r : Fin 3) : (rid32 r).toNat = r.val := by revert r; decide
+theorem rid32_toNat (r : Fin nR) : (rid32 r).toNat = r.val := ridN_toNat r
 
 theorem pairwise_eq {α : Type} {R : α → α → Prop} {L : List α} (hL : L.Pairwise R) {a b : α}
     (ha : a ∈ L) (hb : b ∈ L) (h1 : ¬ R a b) (h2 : ¬ R b a) : a = b := by
@@ -170,7 +173,7 @@ theorem pairwise_eq {α : Type} {R : α → α → Prop} {L : List α} (hL : L.P
     · subst hb; exact absurd (hc a ha) h2
     · exact ih ha hb
 
-theorem proj_cons_drop (l : List Label) (r : Fin 3) {g : Nat} {e : Ev} (hg : l[g]? = some (r, e)) :
+theorem proj_cons_drop (l : List Label) (r : Fin nR) {g : Nat} {e : Ev} (hg : l[g]? = some (r, e)) :
     (projR l r)[(projR (l.take g) r).length]? = some e := by
   have hlt := (List.getElem?_eq_some_iff.1 hg).1
   have hl : l = l.take g ++ (r, e) :: l.drop (g + 1) := by

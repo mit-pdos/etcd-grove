@@ -24,12 +24,14 @@ namespace Perennial.gryff.pureA.AW
 
 open Perennial Perennial.gryff.model Perennial.gryff.pure Perennial.gryff.kahn Perennial.gryff.pureA
 
+variable [GrN]
+
 /-- A step never lowers the store (unit L's `step_tag_mono`). -/
 def TagMono : Prop :=
-  ∀ (r : Fin 3) (s s' : RState) (e : Ev) (o : List Out), stepR r s e = .ok (s', o) → TLe s.tag s'.tag
+  ∀ (r : Fin nR) (s s' : RState) (e : Ev) (o : List Out), stepR r s e = .ok (s', o) → TLe s.tag s'.tag
 
-theorem tag_mono_step (hT : TagMono) {c c1 : Cfg gNet} {a : Fin 3} {e : Ev} {x : List Ext}
-    (h : GStep c a e c1 x) (w : Fin 3) : TLe (c.st w).tag (c1.st w).tag := by
+theorem tag_mono_step (hT : TagMono) {c c1 : Cfg gNet} {a : Fin nR} {e : Ev} {x : List Ext}
+    (h : GStep c a e c1 x) (w : Fin nR) : TLe (c.st w).tag (c1.st w).tag := by
   obtain ⟨s', o, hs, -, -, hst, hinf⟩ := h
   have hp : Post c a e s' o c1 := ⟨hst, hinf⟩
   by_cases hw : w = a
@@ -38,21 +40,21 @@ theorem tag_mono_step (hT : TagMono) {c c1 : Cfg gNet} {a : Fin 3} {e : Ev} {x :
 
 /-- Each RMW label recorded the stores of its cut at its instance. -/
 def Link (l : List Label) (S : CSG) : Prop :=
-  ∀ n (r : Fin 3) rid cid (k : w64) (d : Dep) (oldV newV : w64),
+  ∀ n (r : Fin nR) rid cid (k : w64) (d : Dep) (oldV newV : w64),
     l[n]? = some (r, .rmw rid cid k d oldV newV) →
     S (rid32 r) ((cutSt l n r).crt (rid32 r)) = some (fun w => (cutSt l n w).tag)
 
-theorem cutSt_append {l l' : List Label} {n : Nat} (hn : n ≤ l.length) (r : Fin 3) :
+theorem cutSt_append {l l' : List Label} {n : Nat} (hn : n ≤ l.length) (r : Fin nR) :
     cutSt (l ++ l') n r = cutSt l n r := by
   unfold cutSt; rw [List.take_append_of_le_length hn]
 
-theorem cutSt_len {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) (r : Fin 3) :
+theorem cutSt_len {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) (r : Fin nR) :
     cutSt l l.length r = c.st r := by
   unfold cutSt; rw [List.take_length]
   obtain ⟨o, ho⟩ := kahn.grun_state h r
   exact stOf_of_runP ho
 
-theorem cutSt_take {l : List Label} {n g : Nat} (hg : g ≤ n) (r : Fin 3) :
+theorem cutSt_take {l : List Label} {n g : Nat} (hg : g ≤ n) (r : Fin nR) :
     cutSt (l.take n) g r = cutSt l g r := by
   unfold cutSt; rw [List.take_take, Nat.min_eq_left hg]
 
@@ -96,7 +98,7 @@ theorem wit_reach (hT : TagMono) {l : List Label} :
 
 /-! ## The owner's `crt` grows along a run -/
 
-theorem runP_own {r : Fin 3} {es : List Ev} {s : RState} {o : List Out}
+theorem runP_own {r : Fin nR} {es : List Ev} {s : RState} {o : List Out}
     (h : runP gNet r es = some (s, o)) {j k : Nat} (hjk : j ≤ k) (hk : k ≤ es.length) :
     (stOf r (es.take k)).id = (stOf r (es.take j)).id ∧
       sint.Z ((stOf r (es.take j)).crt (stOf r (es.take j)).id) ≤
@@ -120,25 +122,25 @@ theorem runP_own {r : Fin 3} {es : List Ev} {s : RState} {o : List Out}
     rw [i1] at k3
     exact Int.le_trans i2 k3
 
-theorem stOf_nil_id (r : Fin 3) : (stOf r []).id = rid32 r := by
+theorem stOf_nil_id (r : Fin nR) : (stOf r []).id = rid32 r := by
   have e : stOf r [] = RState.init r.val := stOf_of_runP (runP_nil r)
   rw [e]; rfl
 
-theorem projR_take_prefix (l : List Label) (n : Nat) (r : Fin 3) :
+theorem projR_take_prefix (l : List Label) (n : Nat) (r : Fin nR) :
     projR (l.take n) r = (projR l r).take (projR (l.take n) r).length := by
   have e := pure.proj_append (l.take n) (l.drop n) r
   rw [List.take_append_drop] at e
   rw [e]
   exact (List.take_left' rfl).symm
 
-theorem projR_take_len {l : List Label} {n m : Nat} (h : n ≤ m) (r : Fin 3) :
+theorem projR_take_len {l : List Label} {n m : Nat} (h : n ≤ m) (r : Fin nR) :
     (projR (l.take n) r).length ≤ (projR (l.take m) r).length := by
   have e : l.take n = (l.take m).take n := by rw [List.take_take, Nat.min_eq_left h]
   rw [e, projR_take_prefix (l.take m) n r, List.length_take]
   exact Nat.min_le_right _ _
 
 /-- The owner's `crt` of its row only grows along the cuts of a run. -/
-theorem cut_crt_mono {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) (r : Fin 3)
+theorem cut_crt_mono {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) (r : Fin nR)
     {n m : Nat} (hnm : n ≤ m) :
     sint.Z ((cutSt l n r).crt (rid32 r)) ≤ sint.Z ((cutSt l m r).crt (rid32 r)) := by
   obtain ⟨o, ho⟩ := kahn.grun_state h r
@@ -160,14 +162,14 @@ theorem cut_crt_mono {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l
 unfolded): a committed copy with commands of the instance created by the RMW label `g` of replica
 `r0` has a base at least two distinct replicas' stores at the cut `g`. -/
 theorem witness_cut (hT : TagMono) {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c)
-    {g : Nat} {r0 : Fin 3} {rid cid : w32} {k : w64} {d : Dep} {oldV newV : w64}
-    (hg : l[g]? = some (r0, .rmw rid cid k d oldV newV)) {n : Nat} {r : Fin 3} {cp : Copy}
+    {g : Nat} {r0 : Fin nR} {rid cid : w32} {k : w64} {d : Dep} {oldV newV : w64}
+    (hg : l[g]? = some (r0, .rmw rid cid k d oldV newV)) {n : Nat} {r : Fin nR} {cp : Copy}
     (hcp : (cutSt l n r).inst (rid32 r0) ((cutSt l g r0).crt (rid32 r0)) = some cp)
     (hst : isCommitted cp.status) (hc : cp.cmds ≠ []) :
-    ∃ w1 w2 : Fin 3, w1 ≠ w2 ∧ TLe (cutSt l g w1).tag cp.base.t ∧
+    ∃ w1 w2 : Fin nR, w1 ≠ w2 ∧ TLe (cutSt l g w1).tag cp.base.t ∧
       TLe (cutSt l g w2).tag cp.base.t := by
   obtain ⟨cn, hn, -, hst'⟩ := grun_cut h n
-  have ecn : ∀ r : Fin 3, cn.st r = cutSt l n r := fun r => by
+  have ecn : ∀ r : Fin nR, cn.st r = cutSt l n r := fun r => by
     obtain ⟨o, ho⟩ := hst' r; exact (stOf_of_runP ho).symm
   obtain ⟨G, S, -, W, L⟩ := wit_reach hT hn
   have hcp' : cpOf cn r (rid32 r0) ((cutSt l g r0).crt (rid32 r0)) = some cp := by
@@ -184,7 +186,7 @@ theorem witness_cut (hT : TagMono) {l : List Label} {c : Cfg gNet} (h : GRun (Cf
     have hL : S (rid32 r0) ((cutSt (l.take n) g r0).crt (rid32 r0)) =
         some (fun w => (cutSt (l.take n) g w).tag) := L g r0 rid cid k d oldV newV hg'
     rw [cutSt_take (Nat.le_of_lt hgn) r0, hf] at hL
-    have ef : ∀ w : Fin 3, f w = (cutSt l g w).tag := fun w => by
+    have ef : ∀ w : Fin nR, f w = (cutSt l g w).tag := fun w => by
       have := congrFun (Option.some.inj hL) w
       rw [this, cutSt_take (Nat.le_of_lt hgn)]
     obtain ⟨w1, w2, hne, h1, h2⟩ := k1 hs

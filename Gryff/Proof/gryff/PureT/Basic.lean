@@ -17,6 +17,8 @@ namespace Perennial.gryff.pure.tot
 
 open model kahn
 
+variable [GrN]
+
 /-! ## The `Ok` calculus -/
 
 /-- `x` is `.ok a` with `Q a`. -/
@@ -122,6 +124,9 @@ theorem Id.forIn_inv {α β : Type} (l : List α) (init : β) (f : α → β →
 /-! ## Maps -/
 
 namespace AMap
+
+variable [GrN]
+
 variable {n : Nat} {V : Type}
 
 theorem get?_put (m : AMap n V) (k k' : BitVec n) (v : V) :
@@ -206,46 +211,30 @@ end AMap
 
 /-! ## Words -/
 
-theorem rid32_toNat (r : Fin 3) : (rid32 r).toNat = r.val := by
-  have := r.isLt
-  simp [rid32]; omega
+theorem rid32_toNat (r : Fin nR) : (rid32 r).toNat = r.val := ridN_toNat r
 
-theorem rid32_toInt (r : Fin 3) : (rid32 r).toInt = r.val := by
-  revert r; decide
+theorem rid32_toInt (r : Fin nR) : (rid32 r).toInt = r.val := ridN_sint r
 
-theorem rid32_inj {r r' : Fin 3} (h : rid32 r = rid32 r') : r = r' := by
-  have := congrArg BitVec.toNat h
-  rw [rid32_toNat, rid32_toNat] at this
-  exact Fin.ext this
+theorem rid32_inj {r r' : Fin nR} (h : rid32 r = rid32 r') : r = r' := ridN_inj h
 
-theorem dstOf_rid (r : Fin 3) : dstOf (rid32 r) = some r := by
-  revert r; decide
+theorem dstOf_rid (r : Fin nR) : dstOf (rid32 r) = some r := dstOf_ridN r
 
-theorem sendTo_rid (r : Fin 3) (m : Msg) : sendTo (rid32 r) m = some (.send r m) := by
-  simp [sendTo, dstOf_rid]
+theorem sendTo_rid (r : Fin nR) (m : Msg) : sendTo (rid32 r) m = some (.send r m) :=
+  sendTo_ridN r m
 
-theorem sendPeer_rid {s : RState} {r r' : Fin 3} (hs : s.id = rid32 r) (hne : r' ≠ r) (m : Msg) :
-    sendPeer s (rid32 r') m = some (.send r' m) := by
-  have : rid32 r' ≠ s.id := by rw [hs]; exact fun h => hne (rid32_inj h)
-  simp [sendPeer, this, sendTo_rid]
+theorem sendPeer_rid {s : RState} {r r' : Fin nR} (hs : s.id = rid32 r) (hne : r' ≠ r) (m : Msg) :
+    sendPeer s (rid32 r') m = some (.send r' m) := sendPeer_ridN hs hne m
 
-/-- The two peers of replica `r`, in `PreferredPeerOrder`. -/
-def peers (r : Fin 3) : List (Fin 3) := [r + 1, r + 2]
+/-- The peers of replica `r`, in `PreferredPeerOrder` (`Pure/Run`'s `peersN`). -/
+abbrev peers (r : Fin nR) : List (Fin nR) := peersN r
 
-theorem peerOrder_eq {s : RState} {r : Fin 3} (hs : s.id = rid32 r) :
-    peerOrder s = (peers r).map rid32 := by
-  simp only [peerOrder, hs, peers]
-  clear hs; revert r; decide
+theorem peerOrder_eq {s : RState} {r : Fin nR} (hs : s.id = rid32 r) :
+    peerOrder s = (peers r).map rid32 := peerOrder_peersN hs
 
-theorem peers_ne {r q : Fin 3} (h : q ∈ peers r) : q ≠ r := by
-  revert q; revert r; decide
+theorem peers_ne {r q : Fin nR} (h : q ∈ peers r) : q ≠ r := mem_peersN.1 h
 
-theorem bcast_eq {s : RState} {r : Fin 3} (hs : s.id = rid32 r) (m : Msg) :
-    bcast s m = some ((peers r).map (fun q => .send q m)) := by
-  rw [bcast, peerOrder_eq hs]
-  have h1 := sendPeer_rid (m := m) hs (peers_ne (r := r) (q := r + 1) (by simp [peers]))
-  have h2 := sendPeer_rid (m := m) hs (peers_ne (r := r) (q := r + 2) (by simp [peers]))
-  simp [peers, List.mapM_cons, h1, h2]
+theorem bcast_eq {s : RState} {r : Fin nR} (hs : s.id = rid32 r) (m : Msg) :
+    bcast s m = some ((peers r).map (fun q => .send q m)) := bcast_peersN hs m
 
 /-- `slt` and `sle` on words whose values are small and nonnegative are the order of `toNat`. -/
 theorem toInt_small {x : w32} (h : x.toNat < 2 ^ 31) : x.toInt = x.toNat := by
@@ -255,6 +244,8 @@ end Perennial.gryff.pure.tot
 
 namespace Perennial.gryff.pure.tot
 open model
+
+variable [GrN]
 
 theorem never_bind {α β : Type} (f : α → Except Fail β) :
     ((never : Except Fail α) >>= f) = never := rfl
@@ -277,7 +268,6 @@ macro_rules
       Bool.not_false, never_bind, dead_bind, disabled_bind, pure_bind', map_never, map_dead,
       Bool.and_true, Bool.true_and, Bool.and_false, Bool.false_and, Bool.or_false, Bool.false_or,
       Bool.or_true, Bool.true_or, if_true, if_false,
-      -- the transition's n = 3 (`Model/GrN.lean`)
-      nR_three_int, replicaIds_three, peerOffsets_three, $xs,*] $[$loc]?)
+      $xs,*] $[$loc]?)
 
 end Perennial.gryff.pure.tot

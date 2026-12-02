@@ -45,6 +45,8 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net proto dsverify_lab.ha
 open model kahn pure p2
 open github_com.goose_lang.primitive (ProphId)
 
+variable [GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 /-- The words of a prophecy's values: its longest prefix of `u64` values (`#x`; Goose's `intoVal`
@@ -69,7 +71,7 @@ theorem wordsOf_cons (x : w64) (vs : List val) :
 
 /-- Replica id `k`'s prophecy `p` (the lock invariant's): its remaining values' words, after the
 words of the trace `t` and the words `ws` of the event being resolved, are its prediction's rest. -/
-def replicaProph (γ : ProtoNames) (k : Fin 3) (p : ProphId) (t : List Ev) (ws : List w64) :
+def replicaProph (γ : ProtoNames) (k : Fin nR) (p : ProphId) (t : List Ev) (ws : List w64) :
     IProp GF :=
   iprop(∃ pvs : List val, proph p pvs ∗
     predIdIs γ k (((t.map evCodec.enc).flatten ++ ws) ++ wordsOf pvs))
@@ -87,14 +89,14 @@ theorem pred_set (γ : ProtoNames) (n : Nat) (p : ProphId) (pvs : List val) (E :
   iinv Hinv with Hi Hclose
   all_goals try exact hE
   unfold gryffInv2Body
-  icases Hi with ⟨%S, Hreg, Ht0, Ht1, Ht2, Hhist, HP, HNP, Hids, HB, Hlin, Hops, Hturns,
+  icases Hi with ⟨%S, Hreg, Htr3, Hhist, HP, HNP, Hids, HB, Hlin, Hops, Hturns,
     Hconns, Hplacers, HcR, Hcur, Hrx, Hreqs, >%Hf, Hres⟩
   imod HNP
   unfold predTok
   ihave %hNP := ghost_map_lookup $$ HNP Htok
   imod ghost_map_update (some (wordsOf pvs)) $$ HNP Htok with ⟨HNP, Hel⟩
   imod ghostMapElem_persist $$ Hel with #Hel
-  imod Hclose $$ [Hreg Ht0 Ht1 Ht2 Hhist HP HNP Hids HB Hlin Hops Hturns Hconns Hplacers HcR
+  imod Hclose $$ [Hreg Htr3 Hhist HP HNP Hids HB Hlin Hops Hturns Hconns Hplacers HcR
     Hcur Hrx Hreqs Hres] with -
   · inext
     iexists { S with NP := S.NP.insert n (some (wordsOf pvs)) }
@@ -107,7 +109,7 @@ theorem pred_set (γ : ProtoNames) (n : Nat) (p : ProphId) (pvs : List val) (E :
 /-- **`NewReplica`'s prophecy** (replica id `k`, registered as node `n`'s id, D13): the node's
 recorded prediction is replica id `k`'s (the registry's answer: `predIdIs γ k ws` with node `n`'s
 `predIs γ n ws`), so the unresolved prophecy is the lock invariant's at the empty trace. -/
-theorem replicaProph_intro (γ : ProtoNames) (k : Fin 3) (n : Nat) (p : ProphId) (pvs : List val)
+theorem replicaProph_intro (γ : ProtoNames) (k : Fin nR) (n : Nat) (p : ProphId) (pvs : List val)
     (ws : List w64) :
     proph p pvs ∗ predIs γ n (wordsOf pvs) ∗ predIs γ n ws ∗ predIdIs γ k ws ⊢
       replicaProph γ k p [] [] := by
@@ -122,7 +124,7 @@ theorem replicaProph_intro (γ : ProtoNames) (k : Fin 3) (n : Nat) (p : ProphId)
   iexact H3
 
 /-- The prediction, from the lock invariant's prophecy. -/
-theorem replicaProph_predIs (γ : ProtoNames) (k : Fin 3) (p : ProphId) (t : List Ev)
+theorem replicaProph_predIs (γ : ProtoNames) (k : Fin nR) (p : ProphId) (t : List Ev)
     (ws : List w64) :
     replicaProph γ k p t ws ⊢ ∃ ws', predIdIs γ k ws' := by
   unfold replicaProph
@@ -132,7 +134,7 @@ theorem replicaProph_predIs (γ : ProtoNames) (k : Fin 3) (p : ProphId) (t : Lis
 
 /-- **One `ResolveU64(x)`** of a handler's event words: open the prophecy, resolve
 (`ProphId.wp_ResolveU64_ptr`: `pvs = #x :: pvs'`), close with `x` resolved. -/
-theorem replicaProph_resolve (γ : ProtoNames) (k : Fin 3) (p : ProphId) (t : List Ev)
+theorem replicaProph_resolve (γ : ProtoNames) (k : Fin nR) (p : ProphId) (t : List Ev)
     (ws : List w64) :
     replicaProph γ k p t ws ⊢
       ∃ pvs : List val, proph p pvs ∗ ∀ (x : w64) (pvs' : List val),
@@ -159,39 +161,36 @@ Returned: the trace's half and lower bound at `t ++ [e]`, the prophecy at `t ++ 
 messages appended to `k`'s streams (to send in order: `peerStream_send`; to itself: `recv_msg`),
 and the witness of each client reply's operation and output (to write to the client:
 `clientReplyOk_intro`). -/
-theorem replica_step (γ : ProtoNames) (k : Fin 3) (p : ProphId) (t : List Ev) (e : Ev)
+theorem replica_step (γ : ProtoNames) (k : Fin nR) (p : ProphId) (t : List Ev) (e : Ev)
     (s' : RState) (outs : List Out) (E : CoPset) (hE : E = ⊤) :
     ⌜stepR k (stOf k t) e = .ok (s', outs)⌝ ∗
         gryffInv2 γ ∗ predsSet γ ∗ traceHalf γ k t ∗ replicaProph γ k p t (evCodec.enc e) ∗
         evTok γ k e ∗ £ 2 ⊢
       |={E}=> traceHalf γ k (t ++ [e]) ∗ traceLb γ k (t ++ [e]) ∗
         replicaProph γ k p (t ++ [e]) [] ∗
-        ⌜∀ q : Fin 3, streamOf k q (t ++ [e]) = streamOf k q t ++ sentToR q outs⌝ ∗
+        ⌜∀ q : Fin nR, streamOf k q (t ++ [e]) = streamOf k q t ++ sentToR q outs⌝ ∗
         [∗list] x ∈ extsIn outs, opDone γ x.keyZ x.out := by
   subst hE
   have hE1 : (↑gryffN : CoPset) ⊆ ⊤ := CoPset.subseteq_top
   iintro ⟨%hstep, #Hinv, #Hpreds, Htr, Hph, Htok, Hlc1, Hlc2⟩
   unfold predsSet
-  icases Hpreds with ⟨%ws0, %ws1, %ws2, #Hp0, #Hp1, #Hp2⟩
+  icases Hpreds with ⟨%ws, #Hps⟩
   unfold replicaProph
   icases Hph with ⟨%pvs, Hpr, #Hpk⟩
-  ihave #Hpk' := preds_get (GF := GF) γ ws0 ws1 ws2 k $$ [Hp0 Hp1 Hp2]
-  · iframe Hp0 Hp1 Hp2
+  ihave #Hpk' := preds_get (GF := GF) γ ws k $$ Hps
   ihave %hws := predIdIs_agree (GF := GF) γ k.val
-    (((t.map evCodec.enc).flatten ++ evCodec.enc e) ++ wordsOf pvs) (ws3 ws0 ws1 ws2 k)
+    (((t.map evCodec.enc).flatten ++ evCodec.enc e) ++ wordsOf pvs) (ws k)
     $$ [Hpk Hpk']
   · iframe Hpk Hpk'
   unfold gryffInv2
   iinv Hinv with Hi Hclose
   all_goals try exact hE1
   unfold gryffInv2Body
-  icases Hi with ⟨%S, Hreg, Ht0, Ht1, Ht2, Hhist, HP, HNP, Hids, HB, Hlin, Hops, Hturns,
+  icases Hi with ⟨%S, Hreg, Htr3, Hhist, HP, HNP, Hids, HB, Hlin, Hops, Hturns,
     Hconns, Hplacers, HcR, Hcur, Hrx, Hreqs, >%Hf, Hres⟩
-  imod Hreg; imod Ht0; imod Ht1; imod Ht2; imod Hhist; imod HP; imod Hlin; imod Hrx; imod Hreqs
-  ihave %hP := preds_lookup (GF := GF) γ S.P ws0 ws1 ws2 $$ HP Hp0 Hp1 Hp2
-  ihave Htr3 : traces3 (GF := GF) γ S.T $$ [Ht0 Ht1 Ht2]
-  · unfold traces3; iframe Ht0 Ht1 Ht2
-  imod traces3_update (GF := GF) γ S.T k t e $$ [Htr3 Htr] with ⟨%hTk, Htr3, Htr, #Htlb⟩
+  imod Hreg; imod Htr3; imod Hhist; imod HP; imod Hlin; imod Hrx; imod Hreqs
+  ihave %hP := preds_lookup (GF := GF) γ S.P ws $$ HP Hps
+  imod tracesAuth_update (GF := GF) γ S.T k t e $$ [Htr3 Htr] with ⟨%hTk, Htr3, Htr, #Htlb⟩
   · iframe Htr3 Htr
   subst hTk
   imod evTok_consume (GF := GF) γ S k e $$ [Hrx Hreqs Htok] with
@@ -216,8 +215,6 @@ theorem replica_step (γ : ProtoNames) (k : Fin 3) (p : ProphId) (t : List Ev) (
     have hfacts := hout.facts
     rw [hT', hl1', hlin']
     rw [← hS'] at hfacts ⊢
-    iunfold traces3 at Htr3
-    icases Htr3 with ⟨H0, H1, H2⟩
     iframe
     ipureintro
     exact hfacts
@@ -246,7 +243,7 @@ theorem replica_step (γ : ProtoNames) (k : Fin 3) (p : ProphId) (t : List Ev) (
 a registered request `req` of client id `hs` on its bound connection `conn`, above the
 connection's counter `last`, gets its token at `k`; the connection's replica id is fixed at its
 first request (`last < 0`: `placeRight_intro`'s `-1`) and shown afterwards. -/
-theorem req_mint (γ : GryffNames GF) (k : Fin 3) (hs : w32) (conn : Nat) (last req : Int)
+theorem req_mint (γ : GryffNames GF) (k : Fin nR) (hs : w32) (conn : Nat) (last req : Int)
     (i : RegInput w64) (hlt : last < req) (h0 : 0 ≤ req) :
     □ protoInvs γ ∗ clientConnAt γ hs conn ∗ placeRight γ conn last ∗
         (⌜last < 0⌝ ∨ connRepIs γ.proto conn k) ∗ opReg γ.proto (sint.Z hs, req) i ⊢
@@ -258,7 +255,7 @@ theorem req_mint (γ : GryffNames GF) (k : Fin 3) (hs : w32) (conn : Nat) (last 
   iinv Hinv with Hi Hclose
   all_goals try exact (fun x _ => CoPset.subseteq_top x ‹_›)
   unfold gryffInv2Body
-  icases Hi with ⟨%S, Hreg', Ht0, Ht1, Ht2, Hhist, HP, HNP, Hids, HB, Hlin, Hops, Hturns,
+  icases Hi with ⟨%S, Hreg', Htr3, Hhist, HP, HNP, Hids, HB, Hlin, Hops, Hturns,
     Hconns, Hplacers, HcR, Hcur, Hrx, Hreqs, >%Hf, Hres⟩
   imod Hplacers; imod Hconns; imod HcR; imod Hreqs; imod Hops
   iinv HPinv with Hp HPclose
@@ -298,7 +295,7 @@ theorem req_mint (γ : GryffNames GF) (k : Fin 3) (hs : w32) (conn : Nat) (last 
       (show get? S.placers conn = some last from hpl)).1 $$ HPm with ⟨Hc, HPm⟩
     iapply (BigSepM.bigSepM_insert_delete (Φ := fun c (_ : Int) => connFresh (Gg := G) c true)).2
     iframe Hc HPm
-  imod Hclose $$ [Hreg' Ht0 Ht1 Ht2 Hhist HP HNP Hids HB Hlin Hops Hturns Hconns Hplacers HcR
+  imod Hclose $$ [Hreg' Htr3 Hhist HP HNP Hids HB Hlin Hops Hturns Hconns Hplacers HcR
     Hcur Hrx Hreqs Hres] with -
   · inext
     iexists { S with placers := S.placers.insert conn req, connRep := S.connRep.insert conn k.val, reqs := S.reqs.insert (sint.Z hs, req) (k.val, i) }

@@ -27,8 +27,10 @@ namespace Perennial.gryff.pureP
 
 open Perennial Perennial.gryff.model Perennial.gryff.pure Perennial.gryff.pureA Perennial.gryff.kahn
 
+variable [GrN]
+
 /-- **Stability along a replica's own run.** -/
-theorem stable_run {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) (k : Fin 3)
+theorem stable_run {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) (k : Fin nR)
     {t : List Ev} (hp : t <+: projR l k) :
     (∀ n cp, committedCopy (stOf k t) n = some cp → ∃ cp', committedCopy (stOf k (projR l k)) n = some cp' ∧
         cp'.cmds = cp.cmds ∧ cp'.seq = cp.seq ∧ cp'.deps = cp.deps ∧ cp'.base = cp.base) ∧
@@ -67,7 +69,7 @@ theorem toInt_le_toNat (x : w32) : x.toInt ≤ (x.toNat : Int) := by
   rw [BitVec.toInt_eq_toNat_cond]; split <;> omega
 
 /-- **Commands and `crtInstance` in range** (the parts of H-X-3 the totality invariant gives). -/
-theorem depsOk_cfg {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) (k : Fin 3) :
+theorem depsOk_cfg {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) (k : Fin nR) :
     (∀ n cp, committedCopy (c.st k) n = some cp → model.cmdsOk cp.cmds = true) ∧
       ∀ q : w32, sint.Z ((c.st k).crt q) ≤ model.SLOTS := by
   have I := (tot.inv_reach h).1
@@ -75,7 +77,7 @@ theorem depsOk_cfg {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c
   · obtain ⟨-, -, -, hi, -⟩ := pureA.AE.inst_of_cc hc
     exact ((I k).inst _ _ _ hi).2.1
   · have hb : ((c.st k).crt q).toNat ≤ 1048576 := by
-      by_cases hq : q.toNat < 3
+      by_cases hq : q.toNat < nR
       · have e : q = rid32 ⟨q.toNat, hq⟩ := by
           apply BitVec.eq_of_toNat_eq; simp [rid32]
         rw [e]
@@ -89,7 +91,7 @@ theorem depsOk_cfg {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c
 
 /-- **H-X-3's pure content**: committed copies' dependencies in the instance space, their
 commands of the system's shape, `crtInstance` at most `SLOTS`. -/
-theorem depsOk_cfg' {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) (k : Fin 3) :
+theorem depsOk_cfg' {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) (k : Fin nR) :
     (∀ n cp, committedCopy (c.st k) n = some cp →
         (∀ j : Nat, j < 3 → sint.Z (cp.deps.at j) < model.SLOTS) ∧ model.cmdsOk cp.cmds = true) ∧
       ∀ q : w32, sint.Z ((c.st k).crt q) ≤ model.SLOTS := by

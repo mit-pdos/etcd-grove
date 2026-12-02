@@ -16,6 +16,8 @@ namespace Perennial.gryff.p2
 
 open model kahn pure
 
+variable [GrN]
+
 theorem sintZ_inj {a b : w32} (h : sint.Z a = sint.Z b) : a = b := BitVec.toInt_inj.1 h
 
 /-- The operation created at label `g` of `l`, if any. -/
@@ -25,7 +27,8 @@ noncomputable def opAt (l : List Label) (g : Nat) : Option Op :=
       { g, r, j := (projR (l.take g) r).length, cid := x.1, rid := x.2.1, inp := x.2.2 }
   | none => none
 
-theorem ops_eq (l : List Label) : ops l = (List.range l.length).filterMap (opAt l) := rfl
+theorem ops_eq (l : List Label) : ops l = (List.range l.length).filterMap (opAt l) := by
+  unfold ops; congr 1
 
 theorem opAt_append (l l' : List Label) {g : Nat} (hg : g < l.length) :
     opAt (l ++ l') g = opAt l g := by
@@ -99,11 +102,11 @@ theorem ops_of_append {l l' : List Label} {o : Op} (h : o ∈ ops (l ++ l'))
   · exact absurd (hX2 o h) (by omega)
 
 /-- The operation a label creates. -/
-noncomputable def newOp (l : List Label) (k : Fin 3) (e : Ev) : Option Op :=
+noncomputable def newOp (l : List Label) (k : Fin nR) (e : Ev) : Option Op :=
   e.clientReq.map fun x =>
     { g := l.length, r := k, j := (projR l k).length, cid := x.1, rid := x.2.1, inp := x.2.2 }
 
-theorem ops_snoc (l : List Label) (k : Fin 3) (e : Ev) :
+theorem ops_snoc (l : List Label) (k : Fin nR) (e : Ev) :
     ops (l ++ [(k, e)]) = ops l ++ (newOp l k e).toList := by
   rw [ops_eq, ops_eq, List.length_append, List.length_singleton, List.range_succ,
     List.filterMap_append]
@@ -118,7 +121,7 @@ theorem ops_snoc (l : List Label) (k : Fin 3) (e : Ev) :
     rw [this]
     cases newOp l k e <;> rfl
 
-theorem mem_ops_snoc {l : List Label} {k : Fin 3} {e : Ev} {o : Op} :
+theorem mem_ops_snoc {l : List Label} {k : Fin nR} {e : Ev} {o : Op} :
     o ∈ ops (l ++ [(k, e)]) ↔ o ∈ ops l ∨ newOp l k e = some o := by
   rw [ops_snoc, List.mem_append]
   constructor
@@ -131,7 +134,7 @@ theorem mem_ops_snoc {l : List Label} {k : Fin 3} {e : Ev} {o : Op} :
     · exact Or.inl h
     · right; rw [h]; simp
 
-theorem newOp_spec {l : List Label} {k : Fin 3} {e : Ev} {o : Op} (h : newOp l k e = some o) :
+theorem newOp_spec {l : List Label} {k : Fin nR} {e : Ev} {o : Op} (h : newOp l k e = some o) :
     o.g = l.length ∧ o.r = k ∧ e.clientReq = some (o.cid, o.rid, o.inp) := by
   unfold newOp at h
   rcases hc : e.clientReq with _ | ⟨cid, rid, i⟩
@@ -139,13 +142,13 @@ theorem newOp_spec {l : List Label} {k : Fin 3} {e : Ev} {o : Op} (h : newOp l k
   · rw [hc] at h; simp only [Option.map_some, Option.some.injEq] at h; subst h
     exact ⟨rfl, rfl, rfl⟩
 
-theorem newOp_of_clientReq {l : List Label} {k : Fin 3} {e : Ev} {cid rid : w32}
+theorem newOp_of_clientReq {l : List Label} {k : Fin nR} {e : Ev} {cid rid : w32}
     {i : dsverify_lab.harness.RegInput w64} (h : e.clientReq = some (cid, rid, i)) :
     ∃ o, newOp l k e = some o ∧ o.cid = cid ∧ o.rid = rid ∧ o.inp = i ∧ o.g = l.length ∧ o.r = k := by
   unfold newOp; rw [h]
   exact ⟨_, rfl, rfl, rfl, rfl, rfl, rfl⟩
 
-theorem newOp_none {l : List Label} {k : Fin 3} {e : Ev} (h : e.clientReq = none) :
+theorem newOp_none {l : List Label} {k : Fin nR} {e : Ev} (h : e.clientReq = none) :
     newOp l k e = none := by
   unfold newOp; rw [h]; rfl
 
@@ -184,7 +187,7 @@ theorem RepliesTo_append {l : List Label} (l' : List Label) {n : Nat} {o : Op}
   · rw [extsAt_append l l' hn]; exact hx
 
 /-- The outputs of the last label of `l ++ [(k, e)]` are its step's. -/
-theorem outsAt_last (l : List Label) (k : Fin 3) (e : Ev) :
+theorem outsAt_last (l : List Label) (k : Fin nR) (e : Ev) :
     pure.outsAt (l ++ [(k, e)]) l.length =
       match stepR k (stOf k (projR l k)) e with
       | .ok (_, o) => o
@@ -197,7 +200,7 @@ theorem outsAt_last (l : List Label) (k : Fin 3) (e : Ev) :
 
 /-! ## Operations per replica -/
 
-theorem ops_filter_snoc (l : List Label) (k r : Fin 3) (e : Ev) :
+theorem ops_filter_snoc (l : List Label) (k r : Fin nR) (e : Ev) :
     ((ops (l ++ [(k, e)])).filter (fun o => decide (o.r = r))).length =
       ((ops l).filter (fun o => decide (o.r = r))).length +
         (if r = k ∧ e.clientReq.isSome then 1 else 0) := by
@@ -214,7 +217,7 @@ theorem ops_filter_snoc (l : List Label) (k r : Fin 3) (e : Ev) :
       simp [this, h]
 
 /-- The number of client requests replica `r` handled in `l` is the number of its operations. -/
-theorem ops_filter_length (r : Fin 3) :
+theorem ops_filter_length (r : Fin nR) :
     ∀ (n : Nat) (l : List Label), l.length = n →
       ((ops l).filter (fun o => decide (o.r = r))).length =
         ((projR l r).filter (fun e => e.clientReq.isSome)).length

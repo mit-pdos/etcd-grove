@@ -89,16 +89,13 @@ theorem rxCur_split (γ : ProtoNames) (i : Fin 3) :
   iintro ⟨H0, H1, H2⟩
   obtain ⟨i, hi⟩ := i
   rcases i with _ | _ | _ | i
-  · simp only [peers, List.finRange, List.ofFn, Fin.foldr, Fin.foldr.loop, List.filter,
-      decide_eq_true_eq]
+  · rw [show peers (⟨0, hi⟩ : Fin model.nR) = [1, 2] from by revert hi; decide]
     isimp [BigSepL.bigSepL_cons, BigSepL.bigSepL_nil]
     iframe
-  · simp only [peers, List.finRange, List.ofFn, Fin.foldr, Fin.foldr.loop, List.filter,
-      decide_eq_true_eq]
+  · rw [show peers (⟨1, hi⟩ : Fin model.nR) = [0, 2] from by revert hi; decide]
     isimp [BigSepL.bigSepL_cons, BigSepL.bigSepL_nil]
     iframe
-  · simp only [peers, List.finRange, List.ofFn, Fin.foldr, Fin.foldr.loop, List.filter,
-      decide_eq_true_eq]
+  · rw [show peers (⟨2, hi⟩ : Fin model.nR) = [0, 1] from by revert hi; decide]
     isimp [BigSepL.bigSepL_cons, BigSepL.bigSepL_nil]
     iframe
   · omega
@@ -107,13 +104,9 @@ theorem rxCur_split (γ : ProtoNames) (i : Fin 3) :
 theorem predsSet_at (γ : ProtoNames) (i : Fin 3) :
     predsSet (GF := GF) γ ⊢ ∃ ws, predIdIs γ i.val ws := by
   unfold predsSet
-  iintro ⟨%w0, %w1, %w2, H0, H1, H2⟩
-  obtain ⟨i, hi⟩ := i
-  rcases i with _ | _ | _ | i
-  · iexists w0; iexact H0
-  · iexists w1; iexact H1
-  · iexists w2; iexact H2
-  · omega
+  iintro ⟨%ws, H⟩
+  iexists ws i
+  iapply preds_get (GF := GF) γ ws i $$ H
 
 /-- `PreferredPeerOrder`'s entries for replica id `id < 3` of three (N-9's list). -/
 theorem ppo_list (id : w64) (hid : uint.nat id < 3) (ps : List w32) (hlen : ps.length = 3)

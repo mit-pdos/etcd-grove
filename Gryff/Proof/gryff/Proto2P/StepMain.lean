@@ -15,8 +15,10 @@ namespace Perennial.gryff.p2
 
 open model kahn pure dsverify_lab.harness
 
+variable [GrN]
+
 /-- What `replica_step`'s Iris proof needs of the new state. -/
-structure StepOut (S : Inv2St) (k : Fin 3) (e : Ev) (outs : List Out) (S' : Inv2St) : Prop where
+structure StepOut (S : Inv2St) (k : Fin nR) (e : Ev) (outs : List Out) (S' : Inv2St) : Prop where
   facts : Inv2Facts S'
   grow : ∃ new, S'.linL = S.linL ++ new ∧
     Perennial.gryff.replayOk S.σ (entriesI S.info new) S'.σ ∧
@@ -31,8 +33,8 @@ theorem linEntries_congr {l l' : List Label} {k : Nat} (hl : lin l k = lin l' k)
 
 
 /-- The invariant's facts after the step (given the closure's and the clients' parts). -/
-theorem step_facts {S : Inv2St} (hf : Inv2Facts S) {ws : Fin 3 → List w64}
-    (hP : ∀ i : Fin 3, S.P.lookup i.val = some (some (ws i))) {k : Fin 3} {e : Ev}
+theorem step_facts {S : Inv2St} (hf : Inv2Facts S) {ws : Fin nR → List w64}
+    (hP : ∀ i : Fin nR, S.P.lookup i.val = some (some (ws i))) {k : Fin nR} {e : Ev}
     {rest : List w64} (hws : ((S.T k).map evCodec.enc).flatten ++ evCodec.enc e ++ rest = ws k)
     {outs : List Out}
     (hstr : ∀ q, streamOf k q (S.T k ++ [e]) = streamOf k q (S.T k) ++ sentToR q outs)
@@ -40,7 +42,7 @@ theorem step_facts {S : Inv2St} (hf : Inv2Facts S) {ws : Fin 3 → List w64}
     (hrun1 : GRun (Cfg.init gNet) (S.l1 ++ [(k, e)]) c1)
     (hreach' : Reach (N := gNet) (decodeT ws) (fun r => (traceSnoc S.T k e r).length))
     {l2' : List Label} {c2' : Cfg gNet} (hR' : GRun (Cfg.init gNet) ((S.l1 ++ [(k, e)]) ++ l2') c2')
-    (hproj' : ∀ r : Fin 3, projR ((S.l1 ++ [(k, e)]) ++ l2') r =
+    (hproj' : ∀ r : Fin nR, projR ((S.l1 ++ [(k, e)]) ++ l2') r =
       (decodeT ws r).take (close (N := gNet) (decodeT ws) r))
     (hwb' : WB (S.l1 ++ [(k, e)]))
     (hreg' : ∀ o ∈ ops (S.l1 ++ [(k, e)]), ∃ n, S.info.lookup o.idZ = some n ∧ n.input = o.inp) :
@@ -49,7 +51,7 @@ theorem step_facts {S : Inv2St} (hf : Inv2Facts S) {ws : Fin 3 → List w64}
       (linEntries ((S.l1 ++ [(k, e)]) ++ l2') (S.l1 ++ [(k, e)]).length)) := by
   have hreqtok := tokStep_req htok
   have hsub := tokStep_reqs_sub htok
-  have hpre : ∀ k0 q : Fin 3, streamOf k0 q (S.T k0) <+: streamOf k0 q (traceSnoc S.T k e k0) := by
+  have hpre : ∀ k0 q : Fin nR, streamOf k0 q (S.T k0) <+: streamOf k0 q (traceSnoc S.T k e k0) := by
     intro k0 q
     by_cases h : k0 = k
     · subst h; rw [traceSnoc_self, hstr q]; exact List.prefix_append _ _
@@ -66,7 +68,7 @@ theorem step_facts {S : Inv2St} (hf : Inv2Facts S) {ws : Fin 3 → List w64}
       unfold Op.idZ at hid
       rw [hid] at h
       simp at h
-  have hws' : ∀ ws0 : Fin 3 → List w64, (∀ i : Fin 3, S.P.lookup i.val = some (some (ws0 i))) →
+  have hws' : ∀ ws0 : Fin nR → List w64, (∀ i : Fin nR, S.P.lookup i.val = some (some (ws0 i))) →
       ws0 = ws := by
     intro ws0 h0; funext i
     have := h0 i; rw [hP i] at this
@@ -166,8 +168,8 @@ theorem step_facts {S : Inv2St} (hf : Inv2Facts S) {ws : Fin 3 → List w64}
       · rw [traceSnoc_ne _ _ hq, hold, if_neg hq, Nat.add_zero] }
 
 /-- **`replica_step`'s pure part.** -/
-theorem step_pure {S : Inv2St} (hf : Inv2Facts S) {ws : Fin 3 → List w64}
-    (hP : ∀ i : Fin 3, S.P.lookup i.val = some (some (ws i))) {k : Fin 3} {e : Ev}
+theorem step_pure {S : Inv2St} (hf : Inv2Facts S) {ws : Fin nR → List w64}
+    (hP : ∀ i : Fin nR, S.P.lookup i.val = some (some (ws i))) {k : Fin nR} {e : Ev}
     {rest : List w64} (hws : ((S.T k).map evCodec.enc).flatten ++ evCodec.enc e ++ rest = ws k)
     {s' : RState} {outs : List Out} (hstep : stepR k (stOf k (S.T k)) e = .ok (s', outs))
     {rx' reqs'} (htok : tokStep S k e rx' reqs') :

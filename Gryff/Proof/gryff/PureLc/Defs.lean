@@ -19,9 +19,11 @@ namespace Perennial.gryff.pure
 
 open model kahn proto
 
+variable [GrN]
+
 /-- The result `(v, t)` of replica `r`'s first execution, with a command, of instance `x` in `es`
 (`execTag` with the value). -/
-noncomputable def execVT (r : Fin 3) (es : List Ev) (x : w32 × w32) : Option ValTag :=
+noncomputable def execVT (r : Fin nR) (es : List Ev) (x : w32 × w32) : Option ValTag :=
   (List.range es.length).findSome? fun j =>
     match es[j]? with
     | some (Ev.exec q i) => if (q, i) = x then execRes (outsOf r es j) else none
@@ -30,7 +32,7 @@ noncomputable def execVT (r : Fin 3) (es : List Ev) (x : w32 × w32) : Option Va
 /-- An RMW's execution result: at the first replica (in id order) that executed its instance with
 a command (`rmwPlace` with the value). -/
 noncomputable def rmwRes (l : List Label) (o : Op) : Option ValTag :=
-  (List.finRange 3).findSome? fun r => execVT r (projR l r) (rmwInst l o)
+  (List.finRange nR).findSome? fun r => execVT r (projR l r) (rmwInst l o)
 
 /-- An operation's place as a `PTag` (`tag0` if unplaced; `opLe`'s key). -/
 noncomputable def pl (l : List Label) (o : Op) : PTag := ((place l o).map model.Tag.toP).getD proto.tag0

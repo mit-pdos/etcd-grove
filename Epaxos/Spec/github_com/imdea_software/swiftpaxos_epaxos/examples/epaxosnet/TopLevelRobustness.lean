@@ -8,8 +8,8 @@ every machine's program as a Go value (`deploymentLit d`, below). Every program 
 (Go's `epaxosnet.WellFormed`: an odd number N of replicas from 5 to 7, 1 to 2^31 - 1 clients; every
 address valid, and each
 replica's net/rpc address, its port plus 1000, too; all of them distinct; and the master's port the
-port of no other address) and returns at once if the check fails, so the statement takes no premise
-on `d`: on a malformed deployment every machine stops after its check. The bounds: the proof of the
+port of no other address) and returns at once if the check fails, so the statement assumes nothing
+of `d`: on a malformed deployment every machine stops after its check. The bounds: the proof of the
 EPaxos replica is for N = 2F + 1 replicas tolerating F = 2 or 3 failures, N = 5 or 7 (one code path; the
 code runs every odd N up to 2^31 - 1, the proof's range for now). N must be odd: EPaxos's fast quorum
 (2F replicas, the leader and `2F - 1` replies) is a quorum of N = 2F + 1, and for an even N two fast
@@ -55,12 +55,12 @@ clients' own panics are excluded too.
 **The bounds** are the proof's. Steps: remote's clock (`remoteStepBound`). Threads: net/rpc's server
 and net/http's first initialization (`rpcThreadBound`, above).
 
-**Premises**: none. The deployment is checked by the programs (above). `Robust` itself requires every
+**The machines' initial state**: nothing beyond what `Robust` requires. The deployment is checked by the programs (above). `Robust` itself requires every
 machine to be a fresh Go process and the machines and the network to start in their extensions'
 initial states (no listener, no connection). The class is the translation's package assumption
 (`epaxosnet.Assumptions`); the extensions are the net extension, closed world (only the deployment's
 machines use the network), and reflect (`netExts`). gods' treemap, which `state` keeps its store in,
-is not a premise: its specs are proved of gods' own code. Trusted besides: the Goose translation of
+is not assumed: its specs are proved of gods' own code. Trusted besides: the Goose translation of
 the fork and the driver, gods' model (`models/gods`), the net/rpc and net/http models with the codec
 generated from `examples/epaxosnet/rpc.toml` (`models/net/rpc/rpcgen.py`), the encoding/json model;
 the axioms the proof rests on are listed in `etc/tcb-collections/epaxos.txt` (`context.WithCancel`'s

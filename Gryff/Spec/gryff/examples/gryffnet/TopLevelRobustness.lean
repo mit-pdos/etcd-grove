@@ -8,7 +8,7 @@ value (`deploymentLit d`, below). Every program first checks `d` (Go's `gryffnet
 3 replicas, 1 to `2 ^ 18` clients, every address and every replica's net/rpc address (its port plus
 1000) valid and distinct from the others, and the port of every address a server listens at on all
 local addresses (the master's, the replicas' and their net/rpc addresses) the port of no other
-address) and returns at once if the check fails, so the statement takes no premise on `d`: on a
+address) and returns at once if the check fails, so the statement assumes nothing of `d`: on a
 malformed deployment every machine stops after its check. The bounds are the proof's: its model of
 Gryff is for three replicas (the code runs 2 to 5: its read-modify-write handler's dependency arrays
 have a fixed size of 5, `epaxosrmwhandler.go:21` `DS = 5`, indexed by replica id, and six replicas
@@ -56,7 +56,7 @@ panics (an index out of range, a nil map) are excluded too.
 receipt per step and its counters must not wrap (`remoteStepBound`). Threads: Net's net/rpc server
 under net/http (`rpcThreadBound`, its `int32` wait-group counter and `DefaultServeMux`'s reader slots).
 
-**Premises**: none. The deployment is checked by the programs (above). `Robust` itself requires every
+**The machines' initial state**: nothing beyond what `Robust` requires. The deployment is checked by the programs (above). `Robust` itself requires every
 machine to be a fresh Go process and the machines and the network to start in their extensions'
 initial states (no listener, no connection). The class is the translation's package assumption
 (`gryffnet.Assumptions`); the extension is the net extension (`netExts`), closed world (only the
