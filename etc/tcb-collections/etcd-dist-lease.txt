@@ -27,10 +27,8 @@ axiom grpc.WithKeepaliveParams.wp_proof
 axiom grpcConn
 axiom grpcConn_persistent
 axiom grpcResolverAt
-axiom grpcWrotePeer
 axiom pbAuthenticateRequestT_reg
 axiom pbAuthenticateResponseT_reg
-axiom peer.Peer.String.wp_proof
 axiom promSrvMetrics
 axiom proto.EqualStatus.wp_proof
 axiom rand.Float64.wp_proof

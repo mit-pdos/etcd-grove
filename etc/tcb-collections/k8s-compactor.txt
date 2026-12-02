@@ -11,7 +11,6 @@ roots (k8s\.wp_Compact$|k8s\.compactor\.wp_|k8s\.wp_NewCompactor$)
 axiom grpc.ClientConn.Invoke.wp_proof
 axiom grpcConn
 axiom grpcConn_persistent
-axiom grpcWrotePeer
 axiom klog.Errorf.wp_proof
 axiom klog.Verbose.Infof.wp_proof
 axiom pbCompactionRequestT_reg
