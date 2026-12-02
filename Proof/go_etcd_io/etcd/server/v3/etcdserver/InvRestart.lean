@@ -136,6 +136,34 @@ def srvFilesCH (dd : GoString) (id : w64) (σ : StorContents) (Hs : WalHist) (D 
   iprop((∃ (a : WalA GF) (cid : w64), ⌜a.dir = srvWalDirOf dd⌝ ∗ walFilesC a id cid σ Hs true) ∗
     backend.fileHolds (config.backendPathOf dd) D)
 
+/-- (CS-19, packet §3 tie 7, decided by etcd-grove-03 2026-12-02) **`srvFilesCH` at a named WAL area `a`**, so
+that what a crash leaves at the area (`srvCrashRows`) can be tied to the files; `srvFilesCH` is `∃ a`
+of it (`srvFilesCH_A`). -/
+def srvFilesCHA (dd : GoString) (id : w64) (σ : StorContents) (Hs : WalHist) (D : backend.Data)
+    (a : WalA GF) : IProp GF :=
+  iprop((∃ cid : w64, ⌜a.dir = srvWalDirOf dd⌝ ∗ walFilesC a id cid σ Hs true) ∗
+    backend.fileHolds (config.backendPathOf dd) D)
+
+theorem srvFilesCH_A (dd : GoString) (id : w64) (σ : StorContents) (Hs : WalHist) (D : backend.Data) :
+    srvFilesCH (GF := GF) dd id σ Hs D ⊣⊢ ∃ a, srvFilesCHA dd id σ Hs D a := by
+  unfold srvFilesCH srvFilesCHA
+  constructor
+  · iintro ⟨⟨%a, %cid, Hd, Hw⟩, Hb⟩
+    iexists a; iframe Hb; iexists cid; iframe Hd Hw
+  · iintro ⟨%a, ⟨%cid, Hd, Hw⟩, Hb⟩
+    iframe Hb; iexists a, cid; iframe Hd Hw
+
+/-- (CS-19, tie 7) **What a crash leaves at the WAL area `a` beside its files** (the next generation's
+`walCrashTok`, `wal/Crash.lean`'s `walInv_crash`; the area's root geometry under the data directory `dd`; the
+data directory's durable spine `member/snap`), at the area's own instances: what a restart's keep row
+(`srvKeepRow`'s `srvWalKeep` and geometry, `srvKeepGeo`) takes, relayed through `bootstrap`'s crash contract
+(`bootOkR`'s `Kw`). -/
+def srvCrashRows (dd : GoString) (a : WalA GF) : IProp GF :=
+  letI := a.ext; letI := a.semOk; letI := a.has
+  iprop(WalFs.walCrashTok (W := a.W) ∗
+    ∃ (jd J : Fs.Ino), ⌜(dd, jd) ∈ a.R ∧ (a.r, a.jr) ∈ a.R ∧ a.r ≠ dd ∧ IsUnder a.r a.dir⌝ ∗
+      osSpineDur jd [go!"member", go!"snap"] J)
+
 /-- **The files of a member's data directory hold `σ` and `D`, as a crash or a stop leaves them**
 (`srvFiles` with the WAL's files `walFilesC`: without the WAL's synced mark at its whole history,
 which a crash keeps at the old mark (`walCrash`'s `m`); nothing on the restart path reads the mark).
@@ -604,7 +632,7 @@ wrapper's logger the configuration's, the backend file `bFile`, the registration
 def bootOkR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft) (id : w64)
     (N : Nat) (dir : w64 → List GoString) (σ : StorContents) (Hs : WalHist) (i : w64) (L : List EntryModel)
     (D : backend.Data) (M : GMap Loc MemStorNamesRec) (b : Loc)
-    (Rw : TRow GF := TRow.triv) : IProp GF :=
+    (Rw : TRow GF := TRow.triv) (Kw : WalA GF → IProp GF := fun _ => emp) : IProp GF :=
   iprop(∃ (bs : bootstrappedServer) (sto : bootstrappedStorage) (bk : bootstrappedBackend)
       (bw : bootstrappedWAL) (bc : bootstrappedCluster) (bv : bootstrappedRaft) (cv : Config)
       (lok : GoInterfaceOk) (γs : MemStorNames) (pv : List Peer) (ps : List w64)
@@ -627,7 +655,8 @@ def bootOkR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft)
     -- (2026-10-31), which gave no records, so no source for the durability at the restart's view
     -- (row 3, 2026-11-28, approved by coordinator-E on #50 with F1) at the files' history `Hs`, passed
     -- through (`ReadAll` does not change it), read by the reader (`walRead Hs = some σ`)
-    "Hwal" ∷ wal.restartOk cfg id cid bw.w' σ Hs ∗
+    -- (CS-19, tie 7) the crash contract's relay `Kw` at the opened WAL's area (`wal.restartOk`'s)
+    "Hwal" ∷ wal.restartOk cfg id cid bw.w' σ Hs Kw ∗
     -- (D22 S-i, 2026-10-19) the snapshotter (`bootstrapSnapshot`'s `snap.New(lg, cfg.SnapDir())`,
     -- its fields set once), which the transport's snapshot handler and `applySnapshot` use
     -- (restart S6a, approved by the user 2026-11-13 via etcd-grove-81) in the data directory's

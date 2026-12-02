@@ -910,7 +910,7 @@ configuration's WAL directory, read (`walReady`), its records exactly `σ`, size
 process's graceful stop). C6 replaces it by the crash model's (`ReadAll`'s post, `walCrashKeeps` and
 the server's history invariant) and re-proves the two laws. -/
 @[no_expose] def wal.restartOk (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id cid : w64)
-    (w : Loc) (σ : StorContents) (Hs : WalHist) : IProp GF :=
+    (w : Loc) (σ : StorContents) (Hs : WalHist) (Kw : WalA GF → IProp GF := fun _ => emp) : IProp GF :=
   -- (row 3, 2026-11-28, approved by coordinator-E on #50 with F1; `notes/axiom-review/row3-reader-packet.md`)
   -- the files' history `Hs` (the contract's pre, `srvFilesCH`), passed through: the reader's records
   -- (`walRead Hs = some σ`, what `ReadAll` computes; until then the eager fold `walOpenedH`'s), every
@@ -920,13 +920,16 @@ the server's history invariant) and re-proves the two laws. -/
   -- pending), synced; the read is `Hs`'s (`walRead_restartHist`)
   iprop((∃ (h : WalH GF), ⌜h.w = w⌝ ∗ storage.walOpen h 1 ∗ walHistH h (walRestartHist Hs) true ∗
       ⌜walRead Hs = some σ⌝ ∗ walMetaIs h id cid ∗ ⌜h.dir = cfg.DedicatedWALDir'⌝ ∗ walPurgeRight h ∗
-      (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc (walRestartHist Hs).length)) ∗
+      (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc (walRestartHist Hs).length) ∗
+      -- (CS-19, packet §3 tie 7) the caller's relay at the opened WAL's area (`bootstrap`'s crash contract:
+      -- the crashed area's rows, `srvCrashRows`, at `h.toWalA`; `emp` by default)
+      Kw h.toWalA) ∗
     ⌜walReadFacts σ⌝)
 
 /-- **The read's pure facts** (I1-I4; the slot kept). -/
 theorem wal.restartOk_facts (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id cid : w64)
-    (w : Loc) (σ : StorContents) (Hs : WalHist) :
-    wal.restartOk (GF := GF) cfg id cid w σ Hs ⊢ wal.restartOk cfg id cid w σ Hs ∗ ⌜walReadFacts σ⌝ := by
+    (w : Loc) (σ : StorContents) (Hs : WalHist) (Kw : WalA GF → IProp GF := fun _ => emp) :
+    wal.restartOk (GF := GF) cfg id cid w σ Hs Kw ⊢ wal.restartOk cfg id cid w σ Hs Kw ∗ ⌜walReadFacts σ⌝ := by
   unfold wal.restartOk
   iintro ⟨Hw, %Hf⟩
   iframe Hw
@@ -965,16 +968,18 @@ theorem wal.bootOk_startK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) 
 `walRead Hs = some σ`, no longer the eager fold, the index bound or the commit-le), the whole history
 synced, the read's facts, and what `NewStorage` and `Close` take. -/
 theorem wal.restartOk_startK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id cid : w64)
-    (w : Loc) (σ : StorContents) (Hs : WalHist) :
-    wal.restartOk (GF := GF) cfg id cid w σ Hs ⊢
+    (w : Loc) (σ : StorContents) (Hs : WalHist) (Kw : WalA GF → IProp GF := fun _ => emp) :
+    wal.restartOk (GF := GF) cfg id cid w σ Hs Kw ⊢
       ∃ h : WalH GF, ⌜h.w = w⌝ ∗ walHistH h (walRestartHist Hs) true ∗
         (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc (walRestartHist Hs).length) ∗
         ⌜walRead (walRestartHist Hs) = some σ ∧ walReadFacts σ⌝ ∗
-        storage.walOpen h 1 ∗ walMetaIs h id cid ∗ walPurgeRight h ∗ ⌜h.dir = cfg.DedicatedWALDir'⌝ := by
+        storage.walOpen h 1 ∗ walMetaIs h id cid ∗ walPurgeRight h ∗ ⌜h.dir = cfg.DedicatedWALDir'⌝ ∗
+        -- (CS-19, tie 7) the relay at the WAL's area
+        Kw h.toWalA := by
   unfold wal.restartOk
-  iintro ⟨⟨%h, %Hw, Ho, Hr, %Hrd, Hm, %Hd, Hp, #Hsy⟩, %Hf⟩
+  iintro ⟨⟨%h, %Hw, Ho, Hr, %Hrd, Hm, %Hd, Hp, #Hsy, HKw⟩, %Hf⟩
   iexists h
-  iframe Hr Hsy Ho Hm Hp
+  iframe Hr Hsy Ho Hm Hp HKw
   ipureintro; exact ⟨Hw, ⟨by rw [walRead_restartHist]; exact Hrd, Hf⟩, Hd⟩
 
 end defs

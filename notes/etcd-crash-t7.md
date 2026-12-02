@@ -725,3 +725,42 @@ Alternative without touching `restartOk`: a conjunct naming the WAL through `b`'
 recommended (fragile, and its truth needs `walOpen` to determine the handle, which it does not).
 
 (C) `wp_proofRAt_keeps` waits on (B). No Lean changed; TCB not re-run (no change).
+
+## CS-19 (2026-12-02, agent CS-19 of etcd-grove-03): tie 7 step 1 (the definitions, defaulted); the rest mapped (context stop)
+
+**START HERE.** Done (all existing uses unchanged, defaults): `InvRestart.lean`: `srvFilesCHA dd id σ Hs D a`
+(`srvFilesCH` at a named area; `srvFilesCH`'s text kept, `srvFilesCH_A : srvFilesCH ⊣⊢ ∃ a, srvFilesCHA … a`
+in place of a redefinition, so no destructuring site moved), `srvCrashRows dd a` (CS-18's item 1: `walCrashTok
+(W := a.W)` ∗ the geometry ∗ the spine, at `a`'s instances), `bootOkR … (Kw := fun _ => emp)` relayed to
+`wal.restartOk … Kw` (`WalApi.lean`: `Kw h.toWalA` last inside its `∃ h`); `wal.restartOk_facts`/`_startK`
+generic in `Kw` (`_startK` returns `Kw h.toWalA`; its one user, `InvWalCrashSteps.lean:794`, drops it).
+Not started: the law's text, `srvCrashImageAt`'s row, the producer, `wp_proofRAt_keeps`. TCB unchanged (no
+trusted text touched yet).
+
+What is left, in order, with what I found (no design step false, two gaps the decision leaves open):
+1. **The producer's spine is real work.** `memberGen_crash_law_holds` (`MemberCrash.lean:904`) has the token
+   (`memberWal_crash`, line 348, drops `walCrashTok (W := W')` as one of the `-` after `Hu`: return it) and the
+   geometry (`hk`'s `hdR hrR hrne hunder`, all about `R r dir`, kept by `{h.toWalA with W := W'}`), but no
+   spine at the NEW generation: the old one (`#Hsp`) is at `L`; `snapClaims_new` (line 559) consumes the new
+   generation's whole claims on `jd/member` and `jm/snap` (`own 1`, into `osPathS` → `snapDir_split` →
+   `snapDirOwn`/`hB1`). Plan: have `snapClaims_new` also return discarded fractions of the two claims (pass
+   `snapDir_split` a smaller fraction: it is parametric, `… 1 1`), and build `osSpineDur jd [member, snap] J`
+   by `osSpineDur_one` twice (`SrvSpine.lean:137`) with `osCommitLb_zero` (needs `h.next = 0`: the claims are
+   `namesOf V'`, whose `ents` are empty when `V'.2 = []`, check `crashRest_treeS'`'s `hV2`) and
+   `osSpineDur_append`. Then `crashImage_of` (line 945) and `BackendImage.lean`'s `crashImage_ofR` take
+   `srvCrashRows dd {k.h.toWalA with W := W'}` and put the row in.
+2. **The area must stay named down to `bootstrap`.** `srvCrashImageAt` → `srvCrashImageAt_disk`
+   (`InvRestart.lean` ~line 330) → `srvDiskImageAt` (files row `srvFilesCH`, area hidden) → `NewServerR`'s
+   `bootstrapAtR` (`NewServerRAt.lean:47`, unfolded at `NewServerR.lean:319`). The law's case 1 with pre
+   `srvFilesCHA … a ∗ srvCrashRows dd a` no longer gives today's `bootstrapAtR` (`bootstrapAtR_of_crash`,
+   line 140), which has no rows in its pre. Obvious filling (internal, no stop): `bootstrapAtR` gets
+   `(P : WalA GF → IProp GF := fun _ => emp) (Kw : WalA GF → WalA GF → IProp GF := fun _ _ => emp)`, case 1 pre
+   `srvFilesCHA … a ∗ P a` (∀ a), post `bootOkR … (Kw := Kw a)`; `_of_restart` at the defaults (via
+   `srvFilesCH_A`), `_of_crash` at `P := srvCrashRows dd`, `Kw a := fun a' => ⌜a' = a⌝ ∗ srvCrashRows dd a`;
+   `srvCrashImageAt_disk` returns `srvDiskImageAt` with the files row split out at the area (as it splits the
+   crash token for tie 6), and `NewServerR`'s proof generic in `P`/`Kw` (it only passes `bootOkR` on).
+3. The law (`InvCrashImage.lean:185`, case 1 only): `∀ … (a : WalA GF)`, pre `srvFilesCHA cfg.DataDir' id σ Hs
+   D a ∗ srvCrashRows cfg.DataDir' a`, post `bootOkR … (Kw := fun a' => ⌜a' = a⌝ ∗ srvCrashRows cfg.DataDir' a)`;
+   then `etc/tcb-report.py --check` (expect text-only), `--check --update`; packet §3 tie 7.
+4. `wp_proofRAt_keeps` per CS-15 (keep row's `srvWalKeep h`/geometry/spine from `wal.restartOk_startK`'s `Kw
+   h.toWalA` with `h.toWalA = a`; `walOpen` already there).
