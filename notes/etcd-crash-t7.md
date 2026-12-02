@@ -8,7 +8,7 @@ modules of `row3-reader/2026-11-28` (`8c61990f29`) onto `lean` (`dc0999fbb2`), t
 
 ## START HERE (handoff)
 
-**Current: § "TM-1" at the end (state), § "T1-1" (the work and what is next).** (The bullets below are MG-1's, superseded.)
+**Current: § "CS-1" at the end (the one-spec plan), § "TM-1" (state), § "T1-1" (the work and what is next).** (The bullets below are MG-1's, superseded.)
 
 - Committed, checked (`etc/lean-check.py -a`, 0 errors): `crash/MemberGen.lean` (ported unchanged) and
   `crash/ClusterStartC.lean` (new: `memberPcD` and its pieces, moved verbatim from `MemberCrashBoot.lean`, and the
@@ -382,3 +382,23 @@ command takes `--packages=/shared/tmp/manifest-9e7b.json`, `PERENNIAL_DIR=/share
 - `etc/tcb-report.py --check`: matches `etc/tcb-baseline.txt` (370 axioms, 0 sorries, 89 opaques), no text diff;
   `etc/tier-check.py --check` ok (204 known violations).
 - Next: as T1-1's "Next" (AR-4 re-review of `specG_distK`, then P4).
+
+## CS-1 (2026-12-02, agent CS-1 of etcd-grove-03)
+
+**START HERE.** `notes/etcd-one-spec-plan.md` (postable, for #50) is the plan Upamanyu asked for (via coordinator-E,
+08:42Z). It covers one `NewServer` spec and one `Serve` spec in place of the twins `specC_dist`, `specG_distK` and
+`Serve_distR`. Notes only: no Lean changed, no build.
+- **`NewServer.spec (ds : DataDir) on cmp`:** `ds` is `fresh` or `crash` (the image's witnesses). It has three
+  arm-dispatch rows (`dsBoot`, `dsPre`, `dsBuilt`) and one keep row common to both arms in the success post
+  (`specG_distK`'s with AR-3's ties and T1's token; the loop at keep-mode `LW`). The variants are instances
+  (`specGAtA`/`GAt`/`G` with the stop token recombined; `specR` through `srvDiskImageAt ⊢ srvCrashImageAt`) or are
+  deleted (`specRAt`, `specC`, the two proposals). One proof by cases: the two cores (first start, restart) become
+  lemmas, and `wp_proofC`'s `sorry` becomes a law gated on the crash arm, so no linked result gains a `sorry`.
+- **Dist:** ONE `NewServer` axiom (`NewServer_dist`, restated over the canonical text plus the listed network
+  deviations; the `pair` moves to `NewServer.spec`) and ONE `Serve` axiom (`Serve_dist` with `γl` free, its tie gated
+  on `Γ.auth = true ∨ lm ≠ .none`, Condition L). Two axioms before and after (four with the twins). Not zero: phase 7
+  S5 is needed.
+- **Estimate:** 5-7 sessions. Riskiest first: the fresh arm's keeps proved in process (1.5-2.5 sessions). Before the
+  answer we can do the drafts, the token-split scratch check and step 1.
+- **Finding for the k8s line:** `k8s-crash-scope/2026-12-01` changes `NewServerDist`'s `Haufit` without a
+  `dist-axiom-diff-allow.txt` deviation, so the gate's pair check should flag it (not run).

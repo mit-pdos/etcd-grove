@@ -1,0 +1,173 @@
+# One spec per function for `NewServer` and `Serve`: the plan (for #50)
+
+From etcd-grove-03 (agent CS-1), branch `etcd-crash-t7/2026-12-01` @ `511e011716`, 2026-12-02. This answers Upamanyu's
+ask (via coordinator-E, #50 08:42Z): one canonical spec each for `NewServer` and `Serve` instead of approving the twins
+`NewServer.specC_dist`, `NewServer.specG_distK` and `Serve_distR.spec` (`notes/etcd-restart-axioms-packet.md`). It is
+design and estimate only. No Lean changed. The pattern is bbolt's 2026-11-28 fold (G1, `notes/etcd-dist-d6.md` "G1"):
+one spec generic in the mode, the old texts kept as instances, and one restated axiom (`storage.OpenBackend`, its plain
+instance `OpenBackend.spec_plain` word for word).
+
+## 1. Inventory
+
+Spec paths are under `Spec/go_etcd_io/etcd/server/v3/etcdserver/` (in process) and `Spec/.../examples/etcd/dist/` (dist).
+
+| Spec | Written out? | Status | Parameters | Users |
+|---|---|---|---|---|
+| `specGAtA on cmp` | yes, ~100 lines | **proved**: `wp_proofGAtA`, the first-start core (`Proof/.../NewServer.lean`, ~2.6k lines) | fresh dir; auth `on`, `cmp`; the caller's `γl` and `γa`; `bootstrapContractF R` | `specAtA`; restartN's first boots (`newServerMode.specF`) |
+| `specGAt on cmp` | yes, a copy | proved: `wp_proofGAt`, from `GAtA` (`R = emp`, allocates `γa`) | as above, without `γa` | `specAt`, `MemberLessor` |
+| `specG on cmp` | yes, a copy | proved: `wp_proofG`, from `GAt` (allocates `γl`) | as above, without `γl` | `spec`, `specM`; the diff source of `NewServer_dist` (`etc/dist-axiom-diff-allow.txt`) |
+| `spec`, `specAt`, `specAtA` | no: `∀ cmp, specG* false cmp` | proved; each linked (`wp_NewServer{,At,AtA}`) | auth off | etcdstart's `newServerMode`, putget/k8s in process |
+| `specM on` | no: `specG on false` | proved (`wp_proofM`) | compactor off | auth, auth3, authN, `StartMemberAuth` |
+| `specR` / `specRAt` | yes (`NewServerR.lean`) | **proved**: `wp_proofRG`, the restart core (~2.9k lines); linked | graceful-stop image `srvDiskImageAt`; auth off, `cmp = false` | restartN, restart1 (`BuildServer.specRestart`) |
+| `specC` | yes (`NewServerCrash.lean`) | **`sorry`, not linked**: `wp_proofC`, over `specRAt`. The `sorry` covers the image windows `i < σ.b`, `i < bootLen`, `σ.commit < i` | crash image `srvCrashImageAt`; auth off, `cmp = false`; post adds `nodeCrashTok`, `srvSnapKeep` on every path | `MemberCrashBoot` (a hypothesis) |
+| `specG_dist on cmp` | yes, `specG` plus the diff | **axiom `NewServer_dist.wp_proof`** (approved) | as `specGAt` plus the network change | `BootDist`, `MemberNames`, `MainLogger` → `etcd-dist`, `putget-dist`, `k8s-dist` |
+| `specG_distK on cmp` | yes, proposed (D3-2/3) | spec-tier draft; AR-3 refuted it, fixed by T1 | `specG_dist` plus the first-start keeps, loop in keep mode (`srvBuiltGK`) | none yet (P4) |
+| `specC_dist` | yes, proposed (D3-1) | spec-tier draft; AR-1 SOUND WITH CAVEATS | `specC` plus the network change | none yet (P4) |
+| `etcdstart.Serve.spec` | — | **proved** (`Serve.wp_proof`), in process | one text for both auth modes, incarnation-agnostic (takes views) | every in-process `Main` |
+| `Serve_dist.spec` | — | **axiom `Serve_dist.wp_proof`** (approved) | `memberUp(On)L … (Γ.ls mid)`, so first incarnations only (Condition C) | putget/putgetk/server `Member` and adequacy (the same three collections) |
+| `Serve_distR.spec` | — | proposed; AR-2 SOUND WITH CAVEATS (Condition L) | auth off, `.none`, any `γl` | none yet (P4) |
+
+So there are four independent `NewServer` texts in process (`GAtA`, `GAt`, `G`, `R`/`RAt`) plus `C`. The other five
+are abbreviations. There are two independent proofs, the first-start core and the restart core, matching Go's two
+branches of `bootstrap` (`haveWAL`). The dist setting has one approved axiom per function, and the D3 line proposes
+two more (`NewServerC_dist`, `Serve_distR`) plus a restatement (`specG_distK`).
+
+## 2. The canonical `NewServer` spec
+
+**The data-directory state** (new, in a defs module beside `InvCrashImage`): the image's witnesses are today's
+binders of `specC`.
+```lean
+inductive DataDir (GF) | fresh
+  | crash (ρo : ReqNames) (S : RaftState) (σ : StorContents) (i : w64) (A : List EntryModel)
+          (D : backend.Data) (mb : Membership) (M : GMap Loc MemStorNamesRec)
+```
+**The statement** is `specGAtA`'s binders, pure premises and post. The arm-specific pieces are three dispatch
+definitions (rows of one spec: PRINCIPLES "one spec, a gated row") and one keep row:
+```lean
+abbrev NewServer.spec (ds : DataDir GF) (on cmp : Bool) : Prop :=
+  ∀ cfg U γ id ctxs ρ E₀ N Φs γn dir γd m γl γa R, <specGAtA's common pure premises> →
+  dsCfgOk ds cfg U γ ρ on cmp →           -- fresh: bootCfgFresh, the bootKV start, noSnap→catch-up≥2^48;
+                                          -- crash: on = false ∧ cmp = false, restartNames ρo ρ, ¬clusterNoSnap,
+                                          --   ¬ForceNewCluster, the dedicated WAL dir the default
+  {{ <common rows: Hpkg Htok Hfg Hlcp Hzlg Hvoff Hcfgro Hsrl Hidc … Hkvinv Hnet Hγn Haufit Hbuq Hdisk …> ∗
+     dsBoot ds cfg U γ id ctxs N dir R ∗   -- fresh: bootstrapContractF R; crash: bootstrapCrashContract
+     dsPre ds cfg γ id γd γl γa }}        -- fresh: wal.bootRes cfg (T1: walCrashTok inside walAreaFresh),
+                                          --   nodeBoot ∗ raftState init ∗ nodeVacant, γd's empty map, Hlslot, Hγa;
+                                          -- crash: srvCrashImageAt γ ρo id cfg.DataDir' S σ i A D mb M
+    NewServer cfg
+  {{ srv err, dsErrKeep ds γ id cfg ∗ R ∗  -- fresh: emp (B4 (ii) later: the areas back); crash: specC's tokens
+     ((⌜srv = null ∧ err ≠ nil⌝ ∗ threadTok) ∨ ⌜err = nil⌝ ∗ threadTok ∗ ∃ … γrn …,
+        dsBuilt ds … (rnWalTokLK γrn.wal (srvRAddr srv)) ∗   -- fresh: srvBuiltG on + srvBuildGap + leaseTTLRowR
+                                                            --   + lease.srvInv; crash: srvBuiltR + srvInvAt recs
+        <common post rows: srvServeStock … srvNetMember … srvStop.keep> ∗
+        -- the keeps, ONE row for both arms (the generation's next crash):
+        ∃ νk h cid jd J, ⌜γrn.node = γ ∧ γrn.id = id ∧ νk = γrn.walK ∧ h = γrn.wal.h ∧ <geometry>⌝ ∗
+          srvSnapKeep γ id cfg.DataDir' ∗ srvDurKeep γ id νk h ∗ srvWalKeep h ∗
+          osSpineDur jd [member, snap] J) }}
+```
+- **The keeps are always in the success post, in one text.** It is `specG_distK`'s row with AR-3's ties and T1's token:
+  `srvWalKeep h` holds `walCrashTok (W := h.W)`, which the fresh arm gets from `walAreaFresh` through `bootOk`, and
+  the crash arm from the image's crashed `walInv`. The token has one owner, as in the packet. The loop runs in keep
+  mode in both arms (`srvBuiltG`/`srvBuiltRC` at `LW := rnWalTokLK`, G2-3's parameter); the stop's token is in
+  `srvDurKeep`. **This strengthens the crash arm:** `specC` gives only `nodeCrashTok`/`srvSnapKeep`. The generation's
+  keep slot (`srvKeepAt … (.restart o)`, `SrvKeep.lean`) asks for all four pieces, so a restarted generation's next
+  crash needs them.
+- **The variants are instances, or are deleted** (corollaries by instantiation and weakening, `<fn>.spec_X`):
+  - `specGAtA on cmp` is `spec .fresh on cmp`. Its post's `srvBuiltG` comes from `srvBuiltGK` plus the stop's token,
+    split off `srvDurKeep` (a separate conjunct `token νk.ν.stop`; then `rnWalTokL_keep` backwards), and the rest of
+    the keep is dropped (affine).
+  - `specGAt` and `specG` follow as today (allocate `γa`, `γl`). `spec`, `specAt`, `specAtA` and `specM` stay
+    abbreviations.
+  - `specR` is `spec (.crash …) false false` through `srvDiskImageAt ⊢ srvCrashImageAt` (stated in `specC`'s header,
+    to be proved). `specRAt` is deleted (it becomes an internal lemma of the restart core).
+  - `specC` is the crash arm with the keep weakened; it is deleted (its one user, P4, moves to the dist spec).
+  - **Deleted with nothing in their place:** `specG_distK`, `specC_dist` (proposals only).
+  - Goal: one written-out text instead of five. The four abbreviations stay as names, or are inlined where they are used (about 70
+    code mentions of the variants' names and `wp_NewServer*`), whichever is cheaper.
+- **The one proof:** `NewServer.wp_proof (ds) (on cmp) (hC : ds.isCrash → crashWindow.law) : NewServer.spec ds on cmp`,
+  by cases on `ds`. These are Go's two `bootstrap` branches, the two cores becoming internal lemmas, not specs. The
+  fresh arm is `wp_proofGAtA` plus the keep exports AR-3 listed (`token νk.tk` from
+  `rnDurK_alloc_fresh`/`newRaftNode`, `nodeVacant_arm`, `osSpineDur` from `bootOk`). The crash arm is `wp_proofC`,
+  whose `sorry` becomes the gated law `crashWindow.law` (its exact statement: the image outside the graceful window).
+  A fresh-arm user discharges `hC` vacuously, so **no linked result gains a `sorry`**. `specR`'s corollary also needs
+  the law, so restartN keeps `wp_proofRG` as its proof until the window is proved (T10/T4). That is a schedule
+  constraint, not a second spec.
+- **The dist axiom: ONE**, `NewServer_dist.wp_proof : ∀ ds on cmp, NewServer.spec_dist ds on cmp`. It restates the
+  approved `NewServer_dist` as `NewServer.spec`'s text plus today's listed network deviations (`[π]`, `∃ γn` in the
+  post, `Hpeers` + `noProxyEnv` for `netHttpOk`). The `pair` line in `etc/dist-axiom-diff-allow.txt` moves to
+  `NewServer.spec`, so the gate checks that the axiom adds nothing but the network. It replaces `NewServer_dist`
+  and the proposed `NewServerC_dist`/`specG_distK`. **Not zero:** the in-process proof cannot cover the dist setting
+  until phase 7 S5 (rafthttp over the net extension), so the network rows stay a trust boundary. Its crash arm's
+  in-process pair still rests on `crashWindow.law` (AR-1's caveat (a), unchanged).
+- **Mode coverage:** the crash arm is `on = false ∧ cmp = false` (`dsCfgOk`), as `specC` and `etcd_safe`'s class
+  (`ClusterStartC.lean`: auth off, `.none`, no compaction). Widening it later is a premise deleted, not a new spec.
+
+## 3. The canonical `Serve` spec
+
+In process, `etcdstart.Serve.spec` is already one spec: proved, both auth modes, and incarnation-agnostic (it takes
+the member's views, and `srvLeaseRd` has the restart branch). No change.
+
+In the dist setting there is ONE axiom, `Serve_dist.wp_proof`, restated: `Serve_dist.spec` with the binder `γl` and the
+lessor tie **gated** where an axiom can read it:
+```lean
+  (Γ.auth = true ∨ Γ.kv.lm ≠ .none → γl = Γ.ls mid) →        -- lessor-name option (3)
+  {{ … ⌜… ∧ (Γ.auth = true → grpcRepliesFit) ∧ …⌝ ∗          -- k8s KC-9's guard (§4)
+     (if Γ.auth then memberUpOnL s ρ E₀ lg γn mid (Γ.au mid) Γ.kv.lm γl
+      else memberUpL s ρ E₀ lg γn mid Γ.kv.lm γl) ∗ etcdAddrAt a Γ mid }} Serve s a {{ True }}
+```
+- Today's `Serve_dist` is the instance `γl := Γ.ls mid`. `Serve_distR` is the instance at auth off and `.none`
+  (deleted). A first start other than the very first, and every restart, serves at its own `γl` (option (3), AR-2:
+  no refutation).
+- **Condition L** goes into the docstring verbatim: no axiom may read `Γ.ls`/`Γ.au` at auth off and `.none`. Any
+  change that would (a lease axiom at `.none`, mode-agnostic lease axioms, `kvCongr` dropping `lm`) re-reviews the
+  gate. **Condition C** stays: auth-on serving needs `memberUpOnL … (Γ.au mid)`, so restarted auth-on members remain
+  outside it (`authNamesFreshD` needs the history at `[bootState]`). That is a scope edge, stated in the docstring.
+- The graceful-stop route (`serve_dist`, `GracefulStop_dist`, the Go change) stays out (packet §4, route (c)).
+
+## 4. Effects
+
+- **P4 (`member_crash_boot`) and `clusterStartDCC`:** P4 takes two hypotheses instead of four: `NewServer.spec_dist`
+  at `.fresh` and at `.crash …` (memberGen's two cases select `ds`), and `Serve_dist.spec` with or without the tie.
+  The proof is the same; the instances are definitional. `clusterStartDCC`'s statement is unchanged. Its proof (P3 +
+  P4) waits on C-I1 as before.
+- **T1** (done, `f731c4ca70`): unchanged. Its `walAreaFresh`/`bootOk`/`Create.specSrv` texts become part of the fresh
+  arm's precondition and contract. Upamanyu reviews them once, in the restated `NewServer_dist`, instead of in
+  `specG_distK`.
+- **G2** (done, G2-1..G2-3): unchanged. The canonical post states the keep-mode `LW` in both arms; the
+  in-process users take `K = false` after recombining the token (above).
+- **k8s's premise changes** (`k8s-crash-scope/2026-12-01`, KC-8/KC-9): the canonical dist texts carry both,
+  `"%Haufit" ∷ ⌜on = true → authRecordsFit⌝` in `NewServer.spec_dist` and `Γ.auth = true → grpcRepliesFit` in
+  `Serve_dist`, with AR-4's/AR-5's caveats in the docstrings. **Observation:** on that branch `NewServerDist.lean`'s
+  `Haufit` changed but `etc/dist-axiom-diff-allow.txt` did not, while in-process `specG` keeps it unconditional. So
+  `etc/dist-axiom-diff.py --check` (in `etc/gates.sh`) should flag it. The fold needs either a listed deviation or the
+  same guard in process (only if the in-process proof does not use `authRecordsFit` at auth off; not checked).
+  Whichever lands second rebases onto the other; the edits are a few lines each.
+- **Trust base:** `NewServer_dist.wp_proof` and `Serve_dist.wp_proof` are restated (their names stay, and their texts
+  change: the user's approval). Two axioms before and after; with the twins it would have been four. `etc/tcb-baseline.txt`
+  and the three collections change only by text. One re-review (`axiom` skill) of the two restated texts replaces
+  AR-4 on `specG_distK` and the planned reviews of `NewServerC_dist`/`Serve_distR`.
+
+## 5. Estimate (agent sessions; riskiest first)
+
+1. **The fresh arm's keeps proved in process** (risk: the construction must hand out `srvDurKeep`/`osSpineDur`; AR-3's
+   internal exports; `wp_proofGAtA`'s post at keep-mode `LW`; the backend's crash record `dbCrashKeep` is **not** in
+   the keep and waits on C-I1, as today): **1.5-2.5**. A first scratch check that the token split
+   (`srvDurKeep ⊢ token νk.ν.stop ∗ …`, `rnWalTokL_keep` backwards) gives `specGAtA` from the new post: **0.25**.
+2. **The statement:** `DataDir`, `dsCfgOk`/`dsBoot`/`dsPre`/`dsBuilt`/`dsErrKeep` (defs), `NewServer.spec`,
+   `Serve_dist` restated, and the two axioms' texts and docstrings, as spec-tier drafts (as the D3 drafts): **0.5**.
+   The axiom review (one `axiom` skill run on both): **0.5**.
+3. **The crash arm in process:** `wp_proofC` over the canonical post (the stronger keep: `srvDurKeep`/`srvWalKeep`
+   from the image's crashed `walInv` and the loop at keep mode in `srvBuiltRC`), with the `sorry` turned into
+   `crashWindow.law`; `srvDiskImageAt ⊢ srvCrashImageAt`: **1-2**.
+4. **The fold:** `wp_proof` by cases; the variants as corollaries (`specGAtA`/`GAt`/`G` instances, `specR` once the
+   window law is proved, otherwise kept on `wp_proofRG`); the deletions; the Link and `etc/link-lean-first-server.txt`;
+   the `pair` line; the users: **1**.
+5. **The dist side:** the axioms restated; P4 over the two (with P3, after C-I1): **0.5** for the switch alone.
+
+Total: **5-7 sessions**, about the same as completing the twins route (G2 is already done, `specG_distK` would still
+need AR-4, and the crash arm's keep would still be owed), with one text left to maintain.
+
+**What can proceed before Upamanyu answers:** step 2 as drafts (spec-tier `abbrev`s, no axiom, as D3's), the 0.25
+scratch check of step 1, and step 1 itself (internal lemmas and a stronger internal post, no trust change). Steps 3
+and 4 change no trust either, but they delete approved names' users, so they wait for the decision. Step 5 is the
+restatement itself: his.
