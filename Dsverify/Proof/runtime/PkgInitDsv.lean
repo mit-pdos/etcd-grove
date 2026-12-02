@@ -14,7 +14,6 @@ public import Code.encoding.gob
 public import Code.github_com.go_redis.redis.v8.chunk0
 public import Dsverify.Code.google_golang_org.grpc
 public import Dsverify.Code.gopkg_in.yaml_v2
-public import Net.Code.net.http.chunk0
 public import Net.Code.net.rpc
 
 @[expose] public section
@@ -36,8 +35,6 @@ theorem ExternalInit.google_golang_org_grpc [GooseExts] [GoGlobalContext] :
     ExternalInit pkg_id.google_golang_org.grpc _root_.Perennial.google_golang_org.grpc.initialize' := ⟨⟩
 theorem ExternalInit.gopkg_in_yaml_v2 [GooseExts] [GoGlobalContext] :
     ExternalInit pkg_id.gopkg_in.yaml_v2 _root_.Perennial.gopkg_in.yaml_v2.initialize' := ⟨⟩
-theorem ExternalInit.net_http [GooseExts] [GoGlobalContext] :
-    ExternalInit pkg_id.net.http _root_.Perennial.net.http.initialize' := ⟨⟩
 theorem ExternalInit.net_rpc [GooseExts] [GoGlobalContext] :
     ExternalInit pkg_id.net.rpc _root_.Perennial.net.rpc.initialize' := ⟨⟩
 
