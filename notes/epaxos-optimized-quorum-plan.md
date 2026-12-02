@@ -969,6 +969,54 @@ N <= 4, e = 1 at N = 5 (`fastPathQuorum` = n - e, replacing Gryff's thrifty/non-
 test of §9.3's runs at e = 2 (run (ii) must not accept the stale base, run (i) must commit p1's value)
 to show why N = 5 takes e = 1: written once the copy exists, as the first failing test of Γ4.
 
+### 9.6 Upamanyu's choice, the independent review and upstream at N = 5 (2026-12-02)
+
+**Choice** (#76 7352274417): (a), e = 1 at N = 5 (fast quorum 4 of 5); N = 3, 4 keep n - 1. G0 proceeds per §9.5.
+
+**Independent review of §9.1-9.3** (helper h132, who did not write them; read the Gryff paper with App. B,
+the EPaxos TR's Theorem 7 and the EPaxos* paper first): **SOUND WITH CAVEATS**; none changes (a).
+- §9.3's indistinguishability holds: p2's state is the same in both runs, p4/p5 can hold the same Write2,
+  a carstamp says nothing about whether a write completed before the RMW's invocation; clients, timing,
+  randomized recovery and thrifty sending do not separate the runs; App. B's own rmw wait-freedom
+  assumptions force a decision from {p2, p4, p5}. Run (ii) is a real violation whatever carstamp `r`'s
+  result gets.
+- Gap in run (i): with crash-stop, contradicting a fast commit known only to the crashed p1, p3 is harmless
+  unless it leaked. A leak exists: p1 executes `r` and applies v2; a reader's first round is answered by
+  p1, p2, p3 (p2 unchanged); its write-back is acked by p1, p3 before they crash; the write-back copies to
+  the recovery quorum arrive after recovery decides; the read returned v2. Any decision but base t0 then
+  leaves a read of a value nobody wrote. With it, "any recovery" is airtight.
+- Scope: the argument fixes Gryff's register protocol, apply-on-commit, execution from the committed base,
+  and recoveries that decide from n - f replies. One more escape for §9.4: no replica applies an RMW until
+  its commit is stored at a majority (as costly as the slow path, so (a) still wins). §9.4 (b): the fast
+  RMW is already 2 round trips (Alg. 3 l. 19-21), so (b) makes it 3, not 2.
+- §9.1's (B) is worded too weakly (it misses a write that reached a majority, had not returned, and was
+  seen by a read that returned without a write-back): state it as App. B's Property B.1, for every
+  majority, base ≥ the minimum store at invocation; §9.2's proof already proves that form.
+- The TR's step 2.2.2 premise holds at N = 5 (step 7(a) finds F + 1 = 3 pre-acceptors, the leader
+  counted); Gryff's Lemma B.11 reads it as "the base bounds that majority's stores", true for a PreAccept
+  (which merges the store) and false for a TentativePreAccept, whose base handling B.2 leaves unspecified.
+  Accepting regardless of the store breaks B.11 at 1.3.2.2 → 2.3.2 in run (ii); refusing a newer store
+  (upstream's F7/F9) breaks the TR's Theorem 6 in run (i). So no instantiation of Gryff's Algorithms 1-6
+  gives both linearizability with f = 2 of 5 and rmw wait-freedom at the 3-of-5 fast quorum.
+- (a) is safe (3 + 3 > 5; n ≥ 2e + f + 1, so no waiting branch); §9.2's N = 2-4 design is sound. Code
+  obligations for G0: a pre-acceptor records its raised base as its dep (else l. 57's equality check
+  passes vacuously); the fast rule and the recovery rule are the same variant (non-thrifty l. 22/57 or
+  thrifty 57t).
+Full review: helper h132's `review.md` (i76 scratch).
+
+**Upstream `faea8bf` at N = 5, thrifty** (helper h131, `issues/gryff-epaxos-thrifty-two-crashes-stall`):
+neither run reaches §9.3's dilemma: recovery stalls in the Prepare phase in both, identically. Thrifty
+`bcastPrepare` (`epaxosrmwhandler.go:591-617`) targets the next N/2 replicas by id, a peer's `Alive` is
+never cleared (`genericsmr.go:281/319/361`), so with replicas 0 and 2 crashed each round gets one reply
+and `handlePrepareReply` returns at `:1885`; new RMWs stall too (one crash suffices for RMWs at replica 3).
+With the survivors' `Alive` cleared by hand (not upstream behaviour), recovery takes TryPreAccept (`:1905`)
+and then panics without fixes, or with F1-F3 panics at `:1991`, or with F1-F3, F7, F9 re-proposes the RMW
+as a new instance (1.0) committed with the old base, its CAS write dropped as stale and invisible to the
+client. So §9.3's run (i) prediction for upstream with F7/F9 is not what the code does (the nonissue
+notes it). The upstream answer to Upamanyu's question: the NSDI'20 thrifty N = 5 configuration is not
+live with two crashes, so the linearizability dilemma is not reached; by the review, any live
+instantiation would hit it.
+
 ## 10. M1: model and invariant (2026-12-02)
 
 *Helper h107 of i76, branch `epaxos-star-m1/2026-12-02` (off M0 at `ced566d9de`). Lean: the part
