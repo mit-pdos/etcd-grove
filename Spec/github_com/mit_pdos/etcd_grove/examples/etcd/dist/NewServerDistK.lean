@@ -6,27 +6,39 @@ restatement of the approved `NewServer_dist`** (`NewServerDist.lean`'s `NewServe
 Upamanyu approves, `NewServer.specG_dist` itself is restated to this text (and this file goes); until then a proof
 that needs the keeps takes `NewServer.specG_distK` as a hypothesis.
 
-**What changes from `NewServer.specG_dist`** (nothing else): the post gains, before the error disjunction, the crash
-keeps of a first start that the member's generation keeps for its next crash (`memberKeepR`,
-`dist/crash/MemberCrash.lean`): the snapshot directory's crash token `srvSnapKeep` (as `NewServer.specC`'s post), and
-`∃ νk h cid jd J`, the WAL names' geometry, `srvDurKeep γ id νk h` (T2's crash-aware invariant `rnDurInvK`, its token,
-raft's crash token `nodeCrashTok γ.cl id νk.x`, the stop's token), `srvWalKeep h` (the WAL area's invariant and crash
-token) and `osSpineDur jd [member, snap] J`; and the section gains the file extension's instances (for
-`osSpineDur`). Compiled from S0's draft (`notes/etcd-dist-restart-axioms.md` §3) with these changes: the keep pieces
-under their names since B4's move to `SrvKeep.lean` (`memberCrash.memberDurKeep` → `srvDurKeep`,
-`memberCrash.memberWalKeep` → `srvWalKeep`, `memberCrash.osSpineDur` → `osSpineDur`); and **S0's separate
-`(∃ x, nodeCrashTok γ.cl id x)` dropped**: `srvDurKeep` already holds raft's crash token (at `νk.x`), and a second one
-would claim the tokens of two arms where `NewServer` arms the vacancy once (two tokens give two vacancies after a
-crash: a defect of the draft, found while compiling it).
+**What changes from `NewServer.specG_dist`** (nothing else; fixed by D3-2 after AR-1's review,
+`/shared/tmp/ar1/verdict.md` §2, which REFUTED D3-1's text: its success arm held the stop's token `token γrn.wal.stop`
+twice, in `srvDurKeep` and in `srvBuiltG`'s `rnWalTokL`, so it was false of `NewServer`). **The fixed text needs a
+re-review.**
+- **The success arm** gains the crash keeps of a first start that the member's generation keeps for its next crash
+  (`memberKeepR`, `dist/crash/MemberCrash.lean`): the snapshot directory's crash token `srvSnapKeep` (as
+  `NewServer.specC`'s post), and `∃ νk h cid jd J`, the WAL names' geometry, `srvDurKeep γ id νk h` (T2's crash-aware
+  invariant `rnDurInvK`, its token, raft's crash token `nodeCrashTok γ.cl id νk.x`, the stop's token), `srvWalKeep h`
+  (the WAL area's invariant and crash token) and `osSpineDur jd [member, snap] J`.
+- **The keeps are the run's** (AR-1's C3): `νk = γrn.walK ∧ h = γrn.wal.h`.
+- **The raft loop in keep mode** (AR-1's fix (A), P5s's G2): `srvBuiltGK` (`ServerOnK.lean`), `srvBuiltG` with the
+  loop's WAL share `rnWalTokLK`, `rnWalTokL` without the stop's token; the token is the keep's. `srvBuiltGK` is a
+  weakening of `srvBuiltG` (`srvBuiltG_keep`, proved), so the construction meets it with the token set aside. Fix (B)
+  (the arm verbatim, the keep without the stop's token, a "live or taken" crash law) was not taken: in the taken state
+  raft's state and the records are the stopper's (`rnDurK_take`), gone with the process at a crash, so a "live or
+  taken" crash law needs the stop to leave them inside `rnDurInvK`, which is the keep mode anyway, and it would
+  restate T2's proved laws and re-prove P6's `memberDur_crash` (which refutes the taken branch with the keep's stop
+  token). (A) leaves `memberKeepR`, P6 and P5's `memberStop.law` as they are.
+- **The error arm claims no keep** (AR-1's C2): `bootstrap` can fail before `wal.Create`. "Keeps, or the fresh areas
+  given back" was not taken: it needs `bootstrapContract`'s error post (a bare `⌜err ≠ nil⌝`) to return the fresh
+  areas, the same mechanism as B4 (a crash inside the call), so it goes with B4.
+- **The section** gains the file extension's instances (for `osSpineDur`).
+
+Compiled from S0's draft (`notes/etcd-dist-restart-axioms.md` §3): the keep pieces under their `SrvKeep.lean` names;
+S0's separate `(∃ x, nodeCrashTok γ.cl id x)` dropped (`srvDurKeep` holds raft's crash token at `νk.x`; two would
+give two vacancies after a crash).
 
 Why (the axiom's docstring would gain): the keeps are ghost state and invariants the construction allocates
-(`newRaftNode`'s `rnDurInvK`, `wal.Create`'s `walInv`, `TouchDirAll`'s durable names); the construction does not
-depend on them; their soundness is T2's/T5's crash laws' (proved), not a new claim about Go. **Open for the review**
-(the packet): that a client cannot combine these keeps with `specG`'s in-process success arm (`srvBuiltG`, whose raft
-loop holds the in-process durability invariant `rnDurInv` and the WAL's records) to own raft's state or the WAL's
-records twice (P5s's G1, `notes/etcd-dist-p5s.md` §4); not covered by any post-only restatement: B4 (a crash inside
-the call), the backend's record `dbCrashKeep` (it must go into `NewServer`), the first start's lessor and auth slots
-(`memberNamesShare`).
+(`newRaftNode`'s `rnDurInvK`, `wal.Create`'s `walInv`, `TouchDirAll`'s durable names); their soundness is T2's/T5's
+crash laws' (proved), not a new claim about Go. **What it needs before P4 can use it:** the keep-mode specs of
+`newRaftNode`, `raftNode.start`, `run` and `Start` over `srvBuiltGK` (G2, `notes/etcd-dist-p5s.md` §6: the loop's
+`rnDoneEscK`, `onStop` leaving the records). Not covered by any post-only restatement: B4 (a crash inside the call,
+and the error arm's areas), the backend's record `dbCrashKeep` (it must go into `NewServer`).
 -/
 module
 
@@ -34,6 +46,7 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.NewServer
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.S5Interim
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MemberLessor
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvKeep
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ServerOnK
 
 @[expose] public section
 
@@ -270,20 +283,25 @@ abbrev NewServer.specG_distK [π : Net.NetProtoGS] (on cmp : Bool) : Prop :=
       "Hγa" ∷ (if on then authNamesFreshD γa else iprop(True)) }}
     (App (Val (@! NewServer)) (Val #cfg))
   {{ (srv : Loc) (err : GoInterface), RET (PairV #srv #err);
-      -- (restated, proposed) the snapshot directory's crash token (D-T7-2's, `specC`'s)
-      srvSnapKeep γ id cfg.DataDir' ∗
-      -- (restated, proposed; B5 of notes/etcd-dist-d6.md) the WAL's and raft's durability keeps a first start
-      -- allocates: T2's crash-aware invariant with its tokens (raft's crash token of the vacancy `NewServer`
-      -- arms among them) and the stop's token (`srvDurKeep`), the WAL area's invariant with its crash token
-      -- (`srvWalKeep`), and the durable spine `member/snap` (T8, D-T7-4)
-      (∃ (νk : WalNamesK GF) (h : WalH GF) (cid : w64) (jd J : Fs.Ino),
-        ⌜h.dir = srvWalDirOf cfg.DataDir' ∧ h.md = walMetaEnc id cid ∧ (cfg.DataDir', jd) ∈ h.R ∧
-          (h.r, h.jr) ∈ h.R ∧ h.r ≠ cfg.DataDir' ∧ IsUnder h.r h.dir⌝ ∗
-        srvDurKeep γ id νk h ∗ srvWalKeep h ∗ osSpineDur jd [go!"member", go!"snap"] J) ∗
+      -- (D3-2, AR-1's C2) the error arm claims no keep: `bootstrap` can fail before `wal.Create` (and before the
+      -- `TouchDirAll`s), where no WAL and no durable `member/snap` exist; what a failed first start leaves for the
+      -- generation's next crash is the open item B4's (the packet's §4)
       ((⌜srv = null ∧ err ≠ GoInterface.nil⌝ ∗ threadTok) ∨
       ⌜err = GoInterface.nil⌝ ∗ threadTok ∗
+        -- (restated, proposed) the snapshot directory's crash token (D-T7-2's, `specC`'s)
+        srvSnapKeep γ id cfg.DataDir' ∗
         ∃ (γn : NetNames GF) (γA : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
-          (γrn : RNNames GF) (b : GoInterface) (γk : GName) (τ : SrvTr GF),
+          (γrn : RNNames GF) (b : GoInterface) (γk : GName) (τ : SrvTr GF)
+          (νk : WalNamesK GF) (h : WalH GF) (cid : w64) (jd J : Fs.Ino),
+          -- (restated, proposed; B5 of notes/etcd-dist-d6.md) the WAL's and raft's durability keeps a first
+          -- start allocates: T2's crash-aware invariant with its tokens (raft's crash token of the vacancy
+          -- `NewServer` arms among them) and the stop's token (`srvDurKeep`), the WAL area's invariant with its
+          -- crash token (`srvWalKeep`), and the durable spine `member/snap` (T8, D-T7-4); (D3-2, AR-1's C3) at the
+          -- run's own WAL names (`νk = γrn.walK`, `h = γrn.wal.h`: the keep and the run describe one WAL)
+          ⌜νk = γrn.walK ∧ h = γrn.wal.h ∧
+            h.dir = srvWalDirOf cfg.DataDir' ∧ h.md = walMetaEnc id cid ∧ (cfg.DataDir', jd) ∈ h.R ∧
+            (h.r, h.jr) ∈ h.R ∧ h.r ≠ cfg.DataDir' ∧ IsUnder h.r h.dir⌝ ∗
+          srvDurKeep γ id νk h ∗ srvWalKeep h ∗ osSpineDur jd [go!"member", go!"snap"] J ∗
           -- (the auth plan's E3zb, 2026-10-28) with auth on, the mode `.on γa` (`Start.spec`'s at `.on γa`;
           -- F7, P-A1: at the caller's `γa`)
           -- (dist) the member's network names, with the in-process network's payload and directory
@@ -296,7 +314,9 @@ abbrev NewServer.specG_distK [π : Net.NetProtoGS] (on cmp : Bool) : Prop :=
           srvWatchBuilt srv E ∗
           -- (D22 J1b, 2026-11-01, the user's decision) the KV's closer and the backend file's
           -- directory entry are in the built part (`srvSnapBoot`'s `srvSnapRes`)
-          srvBuiltG on srv γA ci TM E ρ ρ.rd (srvErM on ρ E₀ (W64 0) (W64 0) (bootKVOf on) id (srvTrKey γn γk) (srvTrStopK γk))
+          -- (D3-2, AR-1's fix (A)) the built part in keep mode: `srvBuiltG`'s rows, the raft loop's WAL share
+          -- without the stop's token, which `srvDurKeep` holds (`srvBuiltGK`, `ServerOnK.lean`)
+          srvBuiltGK on srv γA ci TM E ρ ρ.rd (srvErM on ρ E₀ (W64 0) (W64 0) (bootKVOf on) id (srvTrKey γn γk) (srvTrStopK γk))
             γrn b (W64 0)
             (W64 0) (bootKVOf on) N ∗
           -- (D17d, 2026-10-18) `run`'s snapshot contract, from the storage's snapshot token

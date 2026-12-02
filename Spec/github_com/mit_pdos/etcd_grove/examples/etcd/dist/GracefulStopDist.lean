@@ -19,6 +19,13 @@ approved, each is stated at one opaque `G` (or `G` is defined from grpc's own pr
   proposed axiom's docstring, in the packet), `GracefulStop` returns with the store readers of the serving stocks
   (`srvStopReaders E`), what `HardStop`'s stop request takes (`srvStopReq`): so a member that served can be stopped,
   which `HardStop.spec`'s header (`EtcdServer__HardStop.lean:8-16`) says only a `GracefulStop` spec can allow.
+
+**Never `∀ G`** (AR-2's C6, C7, `/shared/tmp/ar2/verdict.md` §3; SOUND WITH CAVEATS at one `G`): at `G := fun _ _ =>
+True` this spec is false (readers from nothing; two calls and a `HardStop` close the backend twice). As a theorem's
+variable it is harmless, the closed theorem discharging `serve_dist` and this spec at one `G`. As axioms both are
+stated at one exclusive trusted `opaque G` with no law (not persistent, not duplicable, produced only by
+`serve_dist`/`serve_distR`), which enters `etc/tcb-baseline.txt`; and the axiom's docstring carries the 11-26 review's
+fixes F1, F4, F5 (`notes/axiom-review/gracefulstop-dist.md`: the auth-off argument, grpc-go's `handlersWG`, retirement).
 -/
 module
 

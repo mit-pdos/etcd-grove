@@ -18,6 +18,15 @@ axiom):
   `if Γ.auth then memberUpOnL … else memberUpL … Γ.kv.lm (Γ.ls mid)`.
 Everything else (the KV names' agreement with the view, `kvCongr`, the address fact `etcdAddrAt a Γ mid`, the post
 `True`) is `Serve_dist.spec`'s.
+
+**Condition L** (AR-2's C1, `/shared/tmp/ar2/verdict.md` §1; SOUND WITH CAVEATS; to be the axiom's docstring, as
+`Serve_dist` states Condition C): the free lessor name `γl` is sound only while no axiom that reads `Γ.ls` (or
+`Γ.au`) applies to an auth-off view at `lm = .none`. Today every lease axiom is gated on `.mono`/`.revocable`, every
+auth-on axiom on `Γ.auth = true`, and `kvCongr` pins `lm` for every member. If a future axiom reads them at this
+class (a lease axiom at `.none`, the mode-divergence cleanup making lease axioms mode-agnostic, a `kvCongr` that
+drops `lm`), this spec takes the tie `γl = Γ.ls mid` back or that axiom stays gated; each such change re-reviews
+it. The statement also covers a first incarnation at `.none` (harmless: no stronger than pre-F7 `Serve_dist`), on
+which the lessor-name option (3) relies (each later first start serves at a freshly allocated `γl`).
 -/
 module
 

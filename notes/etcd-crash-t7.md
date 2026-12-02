@@ -230,3 +230,21 @@ check is ok. Sorries are unchanged (3).
     This needs the coordinator's agreement, since coordinator-E said to try (2).
 - **Next:** coordinator-E posts the packet; the `axiom` reviews (a separate step); then P4 over the `.spec`s as
   hypotheses.
+
+## D3-2 (2026-12-02, agent D3-2 of etcd-grove-03)
+
+**START HERE.** The restart-axioms packet `notes/etcd-restart-axioms-packet.md` is final (128 lines, postable): §3
+holds both reviews (AR-1 `/shared/tmp/ar1/verdict.md`, AR-2 `/shared/tmp/ar2/verdict.md`), §4 the recommendation
+(route (c), lessor option (3)), §5 the open item B4. No axiom, opaque or sorry added.
+
+- **`specG_distK` fixed** (`NewServerDistK.lean`), AR-1's refutation (the stop's token twice) answered by **(A)**:
+  the success arm states `srvBuiltGK` (new defs module `Proof/.../etcdserver/ServerOnK.lean`: `srvBuiltG` with
+  `rnWalTokLK`, the loop's WAL share without `token γ.wal.stop`; `srvBuiltG_keep` proves it a weakening). (B) was
+  rejected: its "live or taken" crash law needs the stop to leave raft's state inside `rnDurInvK` (keep mode anyway),
+  and it would restate T2's laws and re-prove P6's `memberDur_crash`. The keeps moved into the success arm (AR-1's
+  C2) with `νk = γrn.walK ∧ h = γrn.wal.h` (C3). **Needs a re-review** before P4 uses it.
+- **Caveats applied** to the docstrings: Condition L (`ServeDistR`), concrete `f` and `serve_distR` (`ServeK`),
+  one opaque `G` never `∀ G` (`GracefulStopDist`), `wp_proofC` sorry / S5 / allow-list pair (`NewServerCDist`).
+- **P4 prerequisites now:** the re-review; G2's keep-mode specs of `newRaftNode`/`raftNode.start`/`run`/`Start`
+  over `srvBuiltGK` (`notes/etcd-dist-p5s.md` §6); a B4 decision (packet §5: recommended (ii), `bootstrapContract`'s
+  error post giving the fresh areas back, with (i) as B4's design).

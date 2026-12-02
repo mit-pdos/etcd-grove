@@ -21,6 +21,12 @@ the member's right to stop its etcd server (`srvStopRight s E ρ.rd.raft.raft ρ
 `Serve_dist` consumes with it; at auth on it gives nothing (`memberUpOnL` holds no `srvStopRight`; review F3 of
 `notes/axiom-review/gracefulstop-dist.md`). The stop's scope (`E.authOn = false ∧ E.cmp = E₀.cmp`) is
 `memberUp_stop`'s.
+
+**Scope** (AR-2's C4, C5, `/shared/tmp/ar2/verdict.md` §2; SOUND WITH CAVEATS): stated over `f` only while
+`server.serve` is untranslated. As an axiom it is stated only at the concrete translated `f := @! …dist.server.serve`,
+never `∀ f` (false: an `f` returning `(nil, nil)` would mint `G` for no server). Under the Go-change route the
+workload calls `serve` at every start, restarts included, which needs a **`serve_distR`** (this spec with
+`Serve_distR`'s changes: auth off, `.none`, free `γl`, under Condition L), unless only first incarnations stop.
 -/
 module
 

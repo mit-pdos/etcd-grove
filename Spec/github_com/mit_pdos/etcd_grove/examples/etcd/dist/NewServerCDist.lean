@@ -26,6 +26,13 @@ reads the view's lessor name (`Serve_distR`, `ServeDistR.lean`).
 `rnDurInvK`'s token and names, the WAL area's `walInv` and token, `dbCrashKeep`, the durable spine), and a crash
 *during* the call (B4): `specC` is a triple, so its exclusive precondition (the image, `Hids`, the fresh names) is
 the callee's until it returns. Whatever `specC` gains for these, this copy gains verbatim (the gate's `pair`).
+
+**Review** (AR-1, `/shared/tmp/ar1/verdict.md` §1: SOUND WITH CAVEATS; it adds nothing to `specC` but `specG_dist`'s
+network rows, checked by a diff of the bodies). Caveats, inherited: (a) `NewServer.wp_proofC` still has a `sorry`
+(`NewServerCrash.lean:81`), so "as sound as `specC`" is unproved for `specC` too; (b) a restarted incarnation's own
+peer listener and address are the same open S5 item as for `specG_dist`; (c) when this becomes the axiom
+`NewServerC_dist`, its `pair` line with `specC` goes into `etc/dist-axiom-diff-allow.txt` (`etc/dist-axiom-diff.py`
+checks only `axiom`s), so that later `specC` changes reach it.
 -/
 module
 
