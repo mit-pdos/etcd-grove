@@ -407,6 +407,7 @@ for x in "examples/dsverify/swiftpaxos/examples/swiftnet/rpc.toml:examples/dsver
          "examples/dsverify/epaxos/examples/epaxosnet/rpc.toml:examples/dsverify/epaxos/examples/epaxosnet:epaxosnet" \
          "examples/dsverify/epaxos-star/examples/epaxosnet/rpc.toml:examples/dsverify/epaxos-star/examples/epaxosnet:epaxosnet" \
          "examples/dsverify/gryff/examples/gryffnet/rpc.toml:examples/dsverify/gryff/examples/gryffnet:gryffnet" \
+         "examples/dsverify/gryff-star/examples/gryffnet/rpc.toml:examples/dsverify/gryff-star/examples/gryffnet:gryffnet" \
          "examples/dsverify/hraft/examples/hraftnet/rpc.toml:examples/dsverify/hraft/examples/hraftnet:hraftnet" \
          "examples/dsverify/hraft/examples/antithesis/rpc.toml:examples/dsverify/hraft/examples/antithesis:antithesis"; do
   IFS=: read -r t o p <<< "$x"
