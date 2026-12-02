@@ -91,10 +91,12 @@ theorem wp_nodesLitE {s : Stuckness} {E : CoPset} (ns : List GoString) (Ψ : val
   subst Hvs
   iapply H $$ Hsl
 
-/-- **The deployment's literal evaluates**: `deploymentLit d` evaluates, without panicking, to a Go
-value holding `d` (`deploymentRepr`, persistent). -/
-theorem wp_deploymentLit {s : Stuckness} {E : CoPset} (d : Deployment) (Φ : val → IProp GF) :
-    iprop(∀ v : deployment.Deployment, deploymentRepr v d -∗ Φ #v) ⊢
+/-- **The deployment's literal evaluates, with four later credits** (P4-21): `deploymentLit d` evaluates,
+without panicking, to a Go value holding `d` (`deploymentRepr`, persistent), and four of its pure steps give a
+later credit each (P4's generation slot: the boot strips `memberGen`'s later, allocates the keep slot and closes
+the slot with them). -/
+theorem wp_deploymentLit_lc {s : Stuckness} {E : CoPset} (d : Deployment) (Φ : val → IProp GF) :
+    iprop(∀ v : deployment.Deployment, deploymentRepr v d -∗ £ 4 -∗ Φ #v) ⊢
       WP (deploymentLit d) @ s; E {{ Φ }} := by
   iintro HΦ
   simp only [deploymentLit]
@@ -118,6 +120,7 @@ theorem wp_deploymentLit {s : Stuckness} {E : CoPset} (d : Deployment) (Φ : val
   ihave %Hwvs := bigSepL2_eq_map Workload.val d.workloads wvs $$ Hwvs
   subst Hwvs
   imod (ownSlice_persist _ _ _) $$ Hw with Hw
+  wp_pure_lc Hl4
   wp_pures
   -- `Nodes`
   wp_bind (App (Val (GoInstruction (CompositeLiteral
@@ -127,8 +130,15 @@ theorem wp_deploymentLit {s : Stuckness} {E : CoPset} (d : Deployment) (Φ : val
   iintro %nsl %ss Hn Hss
   imod (ownSlice_persist _ _ _) $$ Hn with Hn
   imod (bigSepL2_ownSlice_persist d.nodes ss) $$ Hss with Hss
+  wp_pure_lc Hl1
+  wp_pure_lc Hl2
+  wp_pure_lc Hl3
   wp_pures
-  iapply HΦ
+  ihave Hlc : £ 4 $$ [Hl1 Hl2 Hl3 Hl4]
+  · iapply (lc_split (n := 3) (m := 1)).2; iframe Hl4
+    iapply (lc_split (n := 2) (m := 1)).2; iframe Hl3
+    iapply (lc_split (n := 1) (m := 1)).2; iframe
+  iapply HΦ $$ [Hm Hw Hn Hss] Hlc
   iunfold deploymentRepr
   iframe Hm
   isplitr
@@ -138,6 +148,16 @@ theorem wp_deploymentLit {s : Stuckness} {E : CoPset} (d : Deployment) (Φ : val
   iframe Hw
   iexists ss
   iframe
+
+/-- **The deployment's literal evaluates**: `deploymentLit d` evaluates, without panicking, to a Go
+value holding `d` (`deploymentRepr`, persistent); `wp_deploymentLit_lc` without its credits. -/
+theorem wp_deploymentLit {s : Stuckness} {E : CoPset} (d : Deployment) (Φ : val → IProp GF) :
+    iprop(∀ v : deployment.Deployment, deploymentRepr v d -∗ Φ #v) ⊢
+      WP (deploymentLit d) @ s; E {{ Φ }} := by
+  iintro HΦ
+  iapply wp_deploymentLit_lc
+  iintro %v Hv -
+  iapply HΦ $$ Hv
 
 end lit
 
