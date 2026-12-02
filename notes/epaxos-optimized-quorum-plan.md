@@ -946,7 +946,7 @@ exact. Upstream Gryff runs this configuration (thrifty, 5 replicas, the NSDI'20 
 TryPreAccept refuses a newer base and restarts Phase 1 with a fresh base (§3.4's F7/F9), which avoids
 (ii)'s stale base and breaks (i)'s Agreement. That is why F7/F9 read as "unjustified with the fast path
 on" (§3.4): no rule is justified there. Recorded as
-`nonissues/gryff-epaxos-thrifty-five-replicas-base-unrecoverable.md`.
+`issues/gryff-epaxos-five-replicas-fast-quorum-rmw.md` (formerly the nonissue `gryff-epaxos-thrifty-five-replicas-base-unrecoverable`).
 
 ### 9.4 The options (for Upamanyu)
 
@@ -1004,7 +1004,7 @@ the EPaxos TR's Theorem 7 and the EPaxos* paper first): **SOUND WITH CAVEATS**; 
   thrifty 57t).
 Full review: helper h132's `review.md` (i76 scratch).
 
-**Upstream `faea8bf` at N = 5, thrifty** (helper h131, `issues/gryff-epaxos-thrifty-two-crashes-stall`):
+**Upstream `faea8bf` at N = 5, thrifty** (helper h131, `issues/gryff-epaxos-five-replicas-fast-quorum-rmw`):
 neither run reaches §9.3's dilemma: recovery stalls in the Prepare phase in both, identically. Thrifty
 `bcastPrepare` (`epaxosrmwhandler.go:591-617`) targets the next N/2 replicas by id, a peer's `Alive` is
 never cleared (`genericsmr.go:281/319/361`), so with replicas 0 and 2 crashed each round gets one reply
