@@ -1254,7 +1254,7 @@ before `fastSafe`/`chosenSafe` (the Lemma 11 case uses Visibility of the post-st
 | A-lb | count, wait, acc, commit, promise (`hRecover`) | per phase above; counts by the stream model (one reply per sender, removed from `net` when counted) |
 | A-net | deliver, lose, every send | FIFO; Accept/Commit at `β` follow the Validates at `β` on each stream |
 
-### 11.5 Progress (h108, h109, h112, h114, h115, h116, h117, h118, h119, h121, h122, h123, 2026-12-02; every file below builds, no `sorry`, no axiom)
+### 11.5 Progress (h108, h109, h112, h114, h115, h116, h117, h118, h119, h121, h122, h123, h125, 2026-12-02; every file below builds, no `sorry`, no axiom)
 
 Files in `EpaxosStar/Proof/github_com/imdea_software/swiftpaxos_epaxos/Model/Proof/`:
 
@@ -1286,6 +1286,9 @@ Files in `EpaxosStar/Proof/github_com/imdea_software/swiftpaxos_epaxos/Model/Pro
 | `LbPA.lean` (h122) | **A-lb, PA phase**. **`LbPA.PAInv`** = `msg` (every PreAcceptOK `(fr, to, a)` sent has `fr`'s `preAccepted a.x a.ballot c s d ⟨c, a.seq, a.deps⟩`), `one` (a stream holds at most one PreAcceptOK per instance, `countP (isPARx x) ≤ 1`), `st` (`PAOK`: a PREACCEPTED(_EQ) bookkeeping of `x` at `l` has `lastTriedBallot = x.q`, `x.q = l`, `l`'s own pre-accept `(c, s0, d0)` with `lb.cmds = some c`, and a list `L` of `preAcceptOKs` distinct `(replier, reply)`, each reply sent to `l` about `x` at `x.q` and delivered (no PreAcceptOK for `x` left in `net replier l`), `(lb.seq, lb.deps) = mergeAll s0 d0 L`, `allEqual ⇒` every reply is `(s0, d0)`). Per handler `PAKm mo τ σ` (every PREACCEPTED(_EQ) bookkeeping was one of `τ`'s with the same ballot, payload and counters, or `hPreAcceptReply`'s `m` counted, `PACount`), outputs `NoPAR`; `hPropose_pa` (the fresh bookkeeping with its event), `hPreAccept_pa` (its PreAcceptOK only at an instance held at NONE or not held, with its event); `recoverFromQuorum` takes `NP` (its bookkeeping not PREACCEPTED, from `PASt`: `hPrepareReply`'s `recoveryLB` ballot is not initial). Step lemma `PAInv.apply` from a system with shrunk streams (`PAInv.shrink`), `ParOK` outputs. **`paInv_reachable`**, **`lbPA_reachable`** (the §11.2 statement, repliers `≠ l`, each with its pre-accept reporting its reply). No record clause: `pa_triple` at the counting step gives `r.initSeq = s0`, `r.initDeps = some d0`. |
 | `Ack.lean` (h123) | **A-ack** and **`ackSound`**. `NA` (no AcceptOK among the outputs, state-free, composes over `++`; per block `*_na` as Regs.lean's `NR`) for every handler but `hAccept`; `hAccept_cases` (no output; at a committed instance the AcceptOK at its OLD promise `r.bal`; or the acceptance and the AcceptOK at `m.ballot`). **`AckInv`** (A-ack's history part): every AcceptOK `(x, b)` sent by `fr` has `fr`'s `accepted x b v`, or `fr`'s `committed x b' v` with `b' ≤ b` (committed case: `commitEv_reachable` + `promises_rise` at the pre-state). **`ackInv_reachable`**, **`ackWeak_reachable`**. `CommitDom S` (a commit at `b'` fixes every Accept at `b ≥ b'`), `AChosen S` (A-chosen as a hypothesis), `commitDom_of` (from `chosenSafe`, `fastSafe`, A-chosen), `ackSound_of` (`AckInv ∧ CommitDom ⇒ ackSound`), **`ackSound_of_safe`** (the `Inv` conjunct of a reachable `S` with `chosenSafe S`, `fastSafe S`, `AChosen S`). Axioms: propext, Classical.choice, Quot.sound |
 | `WaitK.lean` (h123) | **A-waitK**. `NW` (no Waiting sent) per block, `WOut` (every Waiting sent has its `waitingSent` among the outputs: `hValidateOK_wo`, `recoverFromQuorum_wo`, `hPrepareReply_wo`). State `WSt W σ` (every record with `waitingK > 0` has `W x k`, `k ≥ waitingK`), per block `WSt W τ → WSt W σ` (`setInst_le` for `{ r with … }` of the held record, `setInst_zero`, `setInst_W`); `WB` (given the block's own `waitingSent` events in `W`) for `hValidateOK` and its callers; `hWaiting` given its delivered message's event (`WBS`, `netSent`). **`WInv`** (`st`: `WSt (WE S)` per replica, `WE` = some replica's `waitingSent`; `msg`: every Waiting sent backed by its sender's `waitingSent`), **`wInv_reachable`**, **`waitK_reachable`** (A-waitK as §11.2 states it). Axioms: propext, Classical.choice, Quot.sound |
+| `Quorum.lean` (h125) | **Quorum counting**, generic: `inter_count` (two duplicate-free `List Nat` below `n` share at least `|A| + |B| - n` members: `A.length + B.length ≤ (A.filter (· ∈ B)).length + n`), `filter_len_split`, `filter_len_mono`. **`ActInv`** (every event's replica and every message's sender is `< n`: only replicas `< n` step), **`actInv_reachable`**, `ev_replica_lt`, `sender_lt`. For `chosenSafe` and `waitingExcludesFast` too |
+| `FastQ.lean` (h125) | **A-fastQ**. `NF` (no `fastCommit` among the outputs; per block `*_nf`, Ack.lean's `NA` blocks copied, `hAccept_nf` from `hAccept_cases`); `hPreAcceptReply_fast` (a `fastCommit x v` output ⇒ `FastCase`: `x = m.x`, the record and its PREACCEPTED(_EQ) bookkeeping, `m.ballot = lastTriedBallot`, `allEqual`, `m`'s attributes the record's `init*`, `fastQuorumReplies ≤ preAcceptOKs + 1`, `v = ⟨lb.cmds.getD [], r.initSeq, r.initDeps.getD []⟩`); `fast_new` (at the pre-state: `lbPA_reachable`'s list `L` plus the delivered replier, new by the stream facts; `pa_triple`, `initUnique` for the payloads). **`FQInv`** (`∀ x v, fastCommitted S x v → FastQ S x v`), `FastQ.mono` (reads `evs` only), **`fqInv_reachable`**, **`fastQ_reachable`**: `x.q` logged `preAccepted x x.q v.cmds v.seq v.deps v`, and a duplicate-free list `P` of `≥ n - e - 1` replicas `≠ x.q`, each logged `preAccepted x x.q v.cmds s d v` (ballots explicit: the initial one) |
+| `FastSeen.lean` (h125) | **`fastSeen`** (Inv. 7) with no induction, from A-fastQ, A-rok 3-5 and `initUnique` of the same state: `q_undec` (a recovery quorum with `decidedAtMax Q = false` has every reply `< ACCEPTED`: `foldl_max_facts`, A-rok 5), `rep_acceptor_lt` (a RecoverOK's acceptor is `< n`, RokInv's `RepAll` + `ActInv`); count by `inter_count` on `Q`'s acceptors and `x.q :: P` (`x.q ∉ Q`, l. 56); values by A-rok 4 + rset's filter + `initUnique`. **`fastSeen_reachable`** (the `Inv` conjunct). Axioms of `fastSeen_reachable`, `fastQ_reachable`, `inter_count`: propext, Classical.choice, Quot.sound |
 
 **The proof pattern, for the next conjuncts** (`Ballots.lean` is the template): a system invariant
 `XInv` with (a) a per-replica part, (b) facts about every message sent and every event; a lemma
@@ -1429,6 +1432,29 @@ final induction, prove `chosenSafe`/`fastSafe`/A-chosen of the post-state first,
 `ackSound_of_safe`. No cycle: §11.4's agreement case for `hAcceptReply` reads `ackSound` of the
 pre-state only (and needs only `AckInv` + `CommitDom` there).
 
+- (h125) No finding: A-fastQ and `fastSeen` hold as §11.2/§11.4 state them. `fastSeen` needed no
+  history argument beyond A-rok 3-5: the l. 57 quorum's replies are all undecided (h122's remark),
+  and A-rok 3 is unconditional in time (it already encodes "answered after pre-accepting").
+- (h125) `lbPA_reachable` is outside `namespace LbPA` (`open LbPA in`), `paInv_reachable` inside it.
+- (h125) In `fast_new`, `subst` the PA bookkeeping's `x.q = l` early (`l` is a variable): otherwise
+  every event fact mixes `to` and `a.x.q`.
+- (h125) `rw [Int.max_eq_right h] at h3` also rewrites the fold's start inside `h3`: close the goal by
+  `rw [h3, Int.max_eq_right h]` instead.
+- (h125) A deliver step with a per-message obligation: `refine hI.apply (T := { S with net := … }) rfl
+  to _ _ ?_` first, then `cases m` (giving `T` explicitly; an `exact hI.apply_nf rfl …` per case
+  infers `T := S` and fails).
+
+`waitingExcludesFast` (Lemma 12): not started, it needs A-lb past l. 57 (h124's LbQ). What it needs,
+as one fact: "a `waitingSent x' k` event (of any replica) ⇒ ∃ Q' b, `recQuorum S Q' x' b` ∧
+`reaches57 Q' x'` ∧ `k = (rset Q').length`" (from `rmax = |rset (take qSize prepareReplies)|` at
+`hValidateOK`'s l. 67-68). With it, the proof is pure counting at one state, like `fastSeen`:
+R = `rset Q'`'s acceptors each pre-accepted `x'` reporting the initial deps `d'` (A-rok 4, rset's
+filter, `initUnique`); A-fastQ's `x.q :: P` each pre-accepted `x` reporting `d`; a replica in both
+contradicts `preAcceptsCover` (`x' ∉ d`, `x ∉ d'`); `x'.q` pre-accepted `x'` reporting `d'` (its own),
+so `x'.q ∉ x.q :: P`, and `x'.q ∉ R` (reaches57). Three disjoint duplicate-free lists below `n`
+(`inter_count` twice, or one disjoint-union length bound): `|R| + 1 + (n - e) ≤ n`, so
+`k = |R| ≤ e - 1 ≤ n - f - e` (`n + 1 ≥ 2e + f`), against `k > n - f - e`.
+
 **What is left** (everything else of §11.4): the remaining `Inv` conjuncts and the auxiliary ones,
 in roughly this order, each with a file like `Ballots.lean`:
 1. ~~A-id, A-crt, A-named, A-evInst, `ownRowFresh`, `preAcceptOnce`~~ (done, `Names.lean`);
@@ -1522,7 +1548,7 @@ in roughly this order, each with a file like `Ballots.lean`:
    then `exact` it). Structure-valued invariants (`InitInv`) are not unfolded for `{ S with net := … }`:
    rebuild them, `⟨hI.st, hI.ev, hI.msg⟩`.
 5. `chosenSafe`, A-chosen, `agreement`, `ackSound`;
-6. A-fastQ, `fastSeen`, `fastSafe`, `waitingExcludesFast`, `validateFinds`, `decidedOrigin`;
+6. ~~A-fastQ, `fastSeen`~~ (done, `FastQ.lean`, `FastSeen.lean`, h125), `fastSafe`, `waitingExcludesFast` (design above, needs A-lb past l. 57), `validateFinds`, `decidedOrigin`;
 7. ~~`preAcceptsCover`~~ (done, `Cover.lean`, h121), `visibility` (after item 6; `ua_cover`/`cover_new` ready) (needs `LawfulEpCmd` and a lemma that `updateAttributes` raises
    `deps[x.q]` to `≥ x.i` for a conflicting registration);
 8. `Results.lean`: `epaxosStar_model_safe` (Agreement, Visibility; `#print axioms`), and
