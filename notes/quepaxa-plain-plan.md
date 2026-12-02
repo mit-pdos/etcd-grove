@@ -802,6 +802,84 @@ first: `quepaxa-qp-srv/2026-12-01` (steps 3-4) and `origin/lean` `c41bf61651` me
   Each fact is first added to the old route (the old stubs take the request bound, the old handlers give
   the reply bound), then the switch uses it.
 
+**Handoff (helper h72, 2026-12-02; branch head builds: full `lake build Dsverify` green, the TCB
+collection matched at the item-6 commit).** Done since h70, each a building commit: item 6 (the store,
+statement premise `MapHyp` gone); sizes F1-F3 (`inputOk`'s 64-byte value, `batchReg`'s `j < 20`,
+`MsgSize.lean`: `regId_len`, `regBatch_len`, `batchReg_short`, the encodings' building blocks
+`varint_len`, `fVarint_len`, `fBytes_len`, `fStr_len`, `fStrs_len`, `flatten_map_len`); the port's
+pieces, **unused, building**:
+- `Hyp.lean`: `hyp.GrpcSpecs GF` (the six main-tree specs; to build at the top from
+  `grpc.ClientConn.Invoke.wp_proof`, `grpc.Dial.wp_proof` over `DialContext`'s linked proof (see
+  `Proof/google_golang_org/grpc/Dial.lean`'s callees), `grpc.WithInsecure.wp_proof
+  insecure.NewCredentials.wp_proof`, `grpc.NewServer.wp_proof …`, `grpc.Server.RegisterService.wp_proof
+  (grpc.Server.register.wp_proof grpc.Server.printf.wp_proof grpc.Server.wrapUnaryHandler.wp_proof)`,
+  `grpc.Server.Serve.wp_proof`: the grpcdriver's `Link.lean:220-230` shows each application).
+- `ProtoGrpc.lean`: `recLisG γ r` (`∃ σ, grpcLisAt (recLis r) (consensusSvc γ r)`), `netProtosG` (Proto's
+  `netProtos` with the recorders' clause `[∗list] r ∈ [1..5], recLisG γ r`; at the switch delete
+  `Proto.lean`'s `recLisP`/`netProtos`/`world`/`consensusMS`/`espSpec…` and rename `netProtosG`),
+  `recConn γ r cc` (`grpcConn cc [recAddr r] [] [] anyRes` and the three `isGrpcRpcMd`), `espSpecH`/
+  `fetchSpecH`/`informSpecH` (**use these, not `*SpecT`, wherever a `GrpcSpecMd` at the registered models
+  is expected**: instance search does not unfold `pbProposerMessageT.M` to `PM`), `consensusSvc_esp/
+  _fetch/_inform`, `recLisG_rpcs` (needs `recAddr_ok`, `Replica/Serve.lean`).
+- `Proposer/EspGrpc.lean`: `wp_ESPg`, `wp_FetchBatchesg`, `wp_InformDecisiong` over `qp_Invoke` (a copy of
+  the grpcdriver's `plain_Invoke` at `gs.Invoke`). Preconditions: `recConn`, `ctxOk ctx cd`,
+  `metadata.outMD ctx none` (both from `ctxValueFrom backgroundCtxVal ctx`, which
+  `context.wp_WithTimeout_Background` gives as its third conjunct, which `Propose.lean:450` drops today:
+  `metadata.outgoingCtxOkC_bgFrom`, `metadata.outMD_bgFrom`, then `ctxOk_of_isContext`), the request's
+  `*Send` (`pmSend` = `⌜pmIn m⌝ ∗ isPkgInit ∗ repPM ml .discard m`), the size `⌜(enc* m).length <
+  grpcMsgMax⌝`, and the spec's facts **including `⌜pmOk m⌝`** (the old stub took `⌜pmOk m⌝ -∗ pmFacts`:
+  the caller must now prove `pmOk`; its strings are registered ids and decided-slot ids,
+  `decidedSlotsP` carries `strOk`, `batchesP` carries `batchFit`). Posts: the reply shared
+  (`repRR out .discard rr`): `Propose.lean`'s `repRR_persist` / `replyP` (line 55, `repRR r (own 1)`)
+  and `Fetch.lean:226`'s `repDResp_persist` become unnecessary.
+- `Replica/UnaryHandler.lean`: `unaryHandlerImplC`/`wp_unaryHandlerOwnMdC` (QuePaxa's generated handler
+  writes the full method name as a constant: etcd's lemma does not apply, its script does).
+- `Replica/HandlersGrpc.lean`: `esp/fetch/inform_handlerOkG` (`grpcHandlerOkMd` of the old
+  `wp_GRPCConnection_*`), `esp/fetch/inform_runOkG` (`grpcRunOkMd` of the generated handlers). It keeps a
+  `[qv : hyp.QpVocab GF]` section variable only because `Replica/Fetch.lean`'s theorems still take one;
+  it goes with `qv`.
+
+**Left, in order** (none can land green before the sizes, see above):
+1. **Sizes F4-F8** (the argument above). F8 needs `rrSend`/`dRespSend`/`emptySend`
+   (`PerTypeConsensusDefs.lean`) to gain `⌜(enc* m).length < grpcMsgMax⌝`; then `HandlersGrpc`'s
+   `isplitr` for `Rep.send` must prove it (ESP: from F5; fetch: `fetchSpecT` gains `ids.length ≤ 50`
+   and F3 through the store's `batchReg`; Empty: 0), and `grpcRepliesBounded (consensusSvc γ k)` is
+   immediate (the grpcdriver's `drvSvc_repliesBounded`, `ServerServesStream.lean:384`, as a model).
+2. **`grpcServes (consensusSvc γ k) [] [] (descRegs "Consensus" mds (connIface gc)) []`** from the
+   `*_runOkG` (the grpcdriver's `drv_serves`/`echo_servesEnt`, `ServerStart.lean:131`,
+   `ServerServes.lean`); `grpcFullName "Consensus" "ESP" = espName` by `decide`.
+   **Blocker found:** `RegisterService.spec` takes `grpcDescIs sd sn ht mds sds`, which needs
+   `ssl ↦*□ sds` of the descriptor's `Streams`; `srcState` (`replica/src/Base.lean`, proved by gen-init's
+   `SPECIAL['raxos.replica.src']` in `etc/dsv/quepaxa.py:96-118`) states only `sd.Streams'.len = 0`,
+   and also lacks the `Metadata` field's points-to. Strengthen `srcState` to `sd.Streams' ↦*□ []` (and
+   keep the rest), adjust the `SPECIAL` proof script, rerun `etc/gen-init.py`.
+3. The registration (`RegisterConsensusServer` over `gs.RegisterService`, `grpcImplements` with
+   `conn_isConsensusServer`) and the serve loop (`Replica/Serve.lean`'s `wp_serve`):
+   `gs.NewServer slice.nil [] []`, registration, `QpNetDeps.listen` with the atomic update from
+   `grpc_listen_lis_au` (from `recLisG`), `netListenerOpenOn_of_listen` for the token, then
+   `gs.Serve` with `grpcServeTok`'s right disjunct, `grpcServeTokOn gs lis (recLis k) (consensusSvc γ k)`
+   (`grpcSrvNodup` by `decide` on the three names).
+4. `setupgRPC` (`Replica/Server.lean:140`): `gs.WithInsecure` (`grpcDialOptIs o .insecure`), the slice
+   literal as `dialOptsAt sl [.insecure]`, `gs.Dial` with the target `recAddr r` (`127.0.0.1:…`: a leading
+   digit, `passthroughByteOk` bytes), giving `grpcConn conn [recAddr r] (unaryIcsOf [.insecure]) [] anyRes`
+   (`unaryIcsOf [.insecure] = []` by `rfl`/`simp`); with `recLisG_rpcs` from `netProtosG`, `recConn`.
+5. The switch, one commit: `netProtos := netProtosG`; `peersP`/`peersAcc`/`peerOk` over `recConn γ (j+1) cc`
+   (a `sed` of `qv.grpc.isClientConn cc (world γ) (recAddr (j + 1))`); `Esp.lean` replaced by `EspGrpc`'s
+   stubs; callers in `Proposer/Propose.lean` (3 ESP calls), `Proposer/Fetch.lean` (fetch, inform);
+   `Handlers.lean`/`Fetch.lean`'s `handlerOk`s and `Serve.lean`'s `descOk` deleted; `Start.lean`'s
+   `recLisP` allocation (`kit_start`, lines 92-112, over `GrpcWorldHyp.world_alloc`) becomes
+   `depSlots_alloc` (once, for `σ`) and `grpc_lis_set` per recorder wildcard; `qv` removed from every file
+   (`[qv : hyp.QpVocab GF]`, `omit … qv`, `[gh : hyp.grpc.GrpcHyp qv.grpc]` → `[gs : hyp.GrpcSpecs GF]`:
+   three `sed`s, tried, mechanical); `Hyp.lean`'s gRPC part, `QpVocab`, `GrpcWorldHyp` deleted;
+   kitgen's statement in `etc/dsv/quepaxa.py` loses `qv`, `hgrpc`, `hworld` (and its docstring lines);
+   `NonVacuityLinked.lean` deleted (only go-redis's `InitHyp` stays, whose instance is
+   `InitInstancesLinked`'s); `TopLevelRobustness` builds `hyp.GrpcSpecs` from the linked proofs;
+   `etc/iris-premise-baseline.txt` loses the `GrpcHyp` line; the collection gains the gRPC axioms
+   (`grpc.ClientConn.Invoke.wp_proof`, `grpc.Server.Serve.wp_proof`, `grpc.NewClient.wp_proof`,
+   `grpc.ClientConn.exitIdleMode.wp_proof`, …: take them from the report) and axioms 3-8.
+6. Item 7 (`MarshalPb`/`UnmarshalPb` of `ClientBatch`) is independent of 1-5 and can be done first in
+   green steps.
+
 Steps 1–4 are independent of each other (any order, in parallel). Q8 and Q9 can be decided any time
 before step 6; Q1 before step 5's size work.
 
