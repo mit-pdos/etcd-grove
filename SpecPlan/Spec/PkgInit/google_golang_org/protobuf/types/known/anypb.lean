@@ -4,6 +4,8 @@ module
 public import GeneratedProof.google_golang_org.protobuf.types.known.anypb
 public import SpecPlan.Spec.PkgInit.Base
 public import SpecPlan.Spec.PkgInit.google_golang_org.protobuf.runtime.protoimpl
+public import SpecPlan.Spec.PkgInit.models_lab.pbcodec
+public import Perennial.Proof.sync.atomic.Base
 
 @[expose] public section
 noncomputable section

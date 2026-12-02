@@ -997,15 +997,9 @@ theorem hPreAccept_count (τ : RState C) (m : PreAccept C) (q : Nat) (x : InstId
   · simp only [List.filterMap_cons, Out.sendTo, List.filterMap_nil]; split <;> simp
 
 theorem net_shrink_sub (S : Sys C) (fr to : Nat) (m : Msg C) (rest : List (Msg C))
-    (hnet : S.net fr to = m :: rest) (a b : Nat) :
-    List.Sublist (({ S with net := upd S.net fr (upd (S.net fr) to rest) } : Sys C).net a b) (S.net a b) := by
-  show List.Sublist (upd S.net fr (upd (S.net fr) to rest) a b) (S.net a b)
-  by_cases ha : a = fr
-  · subst ha
-    by_cases hb : b = to
-    · subst hb; simp only [upd_same]; rw [hnet]; exact List.sublist_cons_self _ _
-    · simp only [upd_same, upd_other _ _ _ _ hb]; exact List.Sublist.refl _
-  · simp only [upd_other _ _ _ _ ha]; exact List.Sublist.refl _
+    (hnet : Picked (S.net fr to) m rest) (a b : Nat) :
+    List.Sublist (({ S with net := upd S.net fr (upd (S.net fr) to rest) } : Sys C).net a b) (S.net a b) :=
+  hnet.net_sub a b
 
 theorem paInv_step {S S' : Sys C} (hR : Reachable S) (hI : PAInv S) (hs : Step S S') :
     PAInv S' := by
@@ -1014,7 +1008,7 @@ theorem paInv_step {S S' : Sys C} (hR : Reachable S) (hI : PAInv S) (hs : Step S
   have hSf := selfInv_reachable S hR
   have hself : ∀ fr to m, (fr, to, m) ∈ S.sent → fr ≠ to := fun fr to m h => (hSf.msg fr to m h).1
   cases hs with
-  | propose i alive props hi _ =>
+  | propose i alive props hi _ _ =>
     dsimp only
     obtain ⟨hp1, hp2⟩ := hPropose_pa (S.rs i) alive props
     refine hI.apply hB.net i _ _ (parOK_of hp2) (fun x r lb hr hl hs => ?_)
@@ -1030,7 +1024,7 @@ theorem paInv_step {S S' : Sys C} (hR : Reachable S) (hI : PAInv S) (hs : Step S
       exact Or.inr ⟨_, hev, rfl⟩
   | deliver fr to alive m rest hto hnet =>
     dsimp only
-    have hhead : m ∈ S.net fr to := by rw [hnet]; exact List.mem_cons_self ..
+    have hhead : m ∈ S.net fr to := hnet.mem
     have hsub := net_shrink_sub S fr to m rest hnet
     have hI1 := hI.shrink (S1 := { S with net := upd S.net fr (upd (S.net fr) to rest) }) rfl rfl
       rfl hsub
@@ -1051,7 +1045,7 @@ theorem paInv_step {S S' : Sys C} (hR : Reachable S) (hI : PAInv S) (hs : Step S
       have hpx : isPARx (C := C) x (Msg.preAcceptReply a) = true := by simp [isPARx, hax]
       have hrest : ∀ m' ∈ rest, isPARx x m' = false := by
         have h1' := hI.one fr to x
-        rw [hnet, List.countP_cons, if_pos hpx] at h1'
+        rw [hnet.countP, if_pos hpx] at h1'
         have h0 : rest.countP (isPARx x) = 0 := by omega
         intro m' hm'
         have := List.countP_eq_zero.mp h0 m' hm'

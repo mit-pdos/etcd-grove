@@ -89,5 +89,6 @@ def scanOk (c : WCmd) : Prop :=
 instance : LawfulEpCmd WCmd where
   conflict_symm c d := wConflict_symm c d
   conflict_cover c d h := wConflict_cover c d h
+  noop_isNone := rfl
 
 end Perennial.github_com.imdea_software.swiftpaxos_epaxos.model

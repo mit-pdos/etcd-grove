@@ -3,7 +3,7 @@
 
 usage: etc/copy-part.py [--part NAME]... [--check] [--list]
 
-  --part    only this part (RaftNoAx, KvRaft, Hraft or EpaxosStar; repeatable; default: all).
+  --part    only this part (RaftNoAx, KvRaft, Hraft, EpaxosStar or GryffStar; repeatable; default: all).
   --check   write nothing; exit 1 if a copy differs from what is checked in (or is missing, or a
             copy is stale), listing the files.
   --list    print the modules of the closure that the part has (copied or generated), with why
@@ -359,7 +359,12 @@ EPAXOS_STAR_COPY = [
     "wire.Results",
     # (§12.6 step 3) the E copies whose closure reaches neither the ghost bridge (`Interface.EpaxosGhost`,
     # through `Interface.Registry`) nor the top-level statement (through `EpCfg`): see §12 (h130)
-    "Interface.Net", "epaxos.Tarjan"]
+    "Interface.Net", "epaxos.Tarjan",
+    # (M3 B3, h145) the client side, over the part's own `EpCfg` (its record `Deploy`: no statement);
+    # the replica framework, the master and the master's net/rpc, over the part's own
+    # `Interface.EpaxosGhost` (its `epRepStart`, `inChan`)
+    "Interface.Client", "replica.Results", "master.Results", "NetRpc.Bindings", "NetRpc.Calls",
+    "NetRpc.Methods", "NetRpc.Specs"]
 # Not yet: the deployment's functions (`examples.epaxosnet.{WellFormed,Deployment__Addrs,RPCAddr,host,
 # port,portAlone,itoa}`, their specs, `AddrFacts`, `DeployRepr`): the `Deployment` type they are about is
 # the top-level statement's (`Spec/.../examples/epaxosnet/TopLevelRobustness.lean`, through `DeployDefs`),
@@ -386,8 +391,40 @@ def epaxosstar_gen_init_paths():
     return sorted(out + list(k.programs.values()) + ["Proof/runtime/PkgInitDsv.lean"])
 
 
+# (gryff-star G1.0, 2026-12-02) `GryffStar/` (notes/epaxos-optimized-quorum-plan.md §7.1, §14): gryff's fork
+# with EPaxos*'s recovery, translated under `Gryff/`'s Go paths (project gryff-star). Its source is `Gryff/`
+# (then the main tree); its roots the package facts (`Base.lean`) of its translated packages, which its
+# generated initializers import, and gryff's model (`Model.Step`, `Model.Codec`: G1.1 makes them the part's
+# own), read with the part's own files first. The rest of `Gryff/`'s pure layer (`Pure*`, `Proto2*`, ...)
+# reaches the model, so it is copied as G1.2-G1.6 take it over (a root added here); a copy that changes
+# becomes the part's own.
+GRYFF_STAR_PKGS = ["src." + p for p in ["fastrpc", "dlog", "state", "stats", "clientproto", "genericsmrproto",
+                                        "masterproto", "epaxosproto", "gryffproto", "bitvec", "bloomfilter",
+                                        "genericsmr", "gryffcommon", "gryff", "masterlib", "serverlib"]] + \
+    ["examples.gryffnet"]
+
+
+def gryffstar_roots(part):
+    return [f"Proof.gryff.{p}.Base" for p in GRYFF_STAR_PKGS] + \
+        ["Proof.gryff.Model.Step", "Proof.gryff.Model.Codec"]
+
+
+def gryffstar_gen_init_paths():
+    """The files etc/gen-init.py writes for the part (PLAIN_PARTS' entry gryff-star), as for EpaxosStar."""
+    gi = gen_init()
+    k = [x for x in gi.PLAIN_PARTS if x.name == "gryff-star"][0]
+    out = []
+    for p in k.pkgs:
+        d = "Proof/" + p.replace(".", "/")
+        out.append(f"{d}/Init.lean")
+        if os.path.exists(os.path.join(ROOT, "Gryff", d, "InitLinked.lean")):
+            out.append(f"{d}/InitLinked.lean")
+    return sorted(out + list(k.programs.values()) + ["Proof/runtime/PkgInitDsv.lean"])
+
+
 PARTS = {
     "EpaxosStar": Part("EpaxosStar", ["Epaxos", ""], epaxosstar_roots, True, {}, epaxosstar_gen_init_paths),
+    "GryffStar": Part("GryffStar", ["Gryff", ""], gryffstar_roots, True, {}, gryffstar_gen_init_paths),
     "RaftNoAx": Part("RaftNoAx", [""], raftnoax_roots, False, {}, raftnoax_gen_init_paths),
     "Hraft": Part("Hraft", ["WalTester", ""], hraft_roots, True, {}, hraft_gen_init_paths),
     "KvRaft": Part("KvRaft", ["Net", "WalTester", "RaftNoAx", ""], own_roots, True, {},

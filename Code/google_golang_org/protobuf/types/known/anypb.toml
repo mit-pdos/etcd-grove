@@ -2,8 +2,13 @@
 # `status.Status`'s field `Details`. (prove-statuserror, 2026-11-26) `Any`'s struct translated, so
 # that `status.statusAtRaw`'s read-only `Details` can name the fields `proto.Equal` reads
 # (`TypeUrl`, `Value`, `unknownFields`); no translated code reads them.
-translate = ["!*", "Any"]
-imports = ["!*", "google.golang.org/protobuf/runtime/protoimpl"]
+translate = ["!*", "Any",
+  # (#37 stage S3b, 2026-12-02) the protobuf model's same-package methods (`PbModel*`, pbmodel_gen.go:
+  # etc/goose.py's pbmodel_roots and overlay), with their bodies, and what they call
+  "*.PbModel*"]
+imports = ["!*", "google.golang.org/protobuf/runtime/protoimpl",
+  # (#37 stage S3b) what the PbModel* methods call
+  "models.lab/pbcodec", "sync/atomic"]
 
 # translate the definitions of all type declarations goose supports
 translate_types = true

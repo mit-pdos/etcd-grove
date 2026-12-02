@@ -795,7 +795,7 @@ theorem WInv.apply {S T : Sys C} (hI : WInv S) (hTs : T.sent = S.sent) (hTe : T.
 
 theorem wInv_step {S S' : Sys C} (hR : Reachable S) (hI : WInv S) (hs : Step S S') : WInv S' := by
   cases hs with
-  | propose i alive props _ _ =>
+  | propose i alive props _ _ _ =>
     exact hI.apply rfl rfl rfl i _ _ (WB.of_st (fun W h => h.hPropose alive props)).toS
       (WOut.of_nw (hPropose_nw _ alive props))
   | deliver fr to alive m rest _ hnet =>
@@ -814,7 +814,7 @@ theorem wInv_step {S S' : Sys C} (hR : Reachable S) (hI : WInv S) (hs : Step S S
       | validateOK vm => exact (hValidateOK_wb _ alive vm).toS
       | waiting w =>
         have hsent : (fr, to, Msg.waiting w) ∈ S.sent :=
-          (ballotInv_reachable S hR).net fr to _ (by rw [hnet]; exact List.mem_cons_self ..)
+          (ballotInv_reachable S hR).net fr to _ hnet.mem
         have hev := hI.msg fr to w hsent
         intro W _ hSW h
         exact h.hWaiting alive w (hSW _ _ ⟨fr, hev⟩)

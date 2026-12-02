@@ -17,6 +17,21 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
+### `make` with capacity 0 returns a non-nil slice, which `wp_slice_make3` does not say (2026-12-02, #37 S3c)
+
+- **Limitation.** `wp_slice_make3`'s post is `sl ↦* replicate len 0 ∗ ownSliceCap sl ∗ ⌜sl.cap = cap⌝`;
+  it does not say `sl ≠ slice.nil`, though its capacity-0 case allocates a non-null address
+  (`GoPrealloc`), as Go's `make([]T, 0, 0)` is not nil. `wp_slice_append`'s post does not say that
+  `append` of nothing keeps the pointer either. pbcodec's `CopyBytes` (`make([]byte, 0, len(v))` then
+  `append`) must return a non-nil copy of an empty `v` (a present proto2 `bytes` field).
+- **Workaround.** `Net/Proof/models_lab/pbcodec/CopyBytes.lean` steps `make3`'s body for an empty `v`
+  (`wp_func_call; wp_call; wp_apply wp_GoPrealloc`), then `append` by `wp_slice_append_fits` and
+  `wp_slice_copy_of_len_zero`, and builds the empty slice's points-to (`ownSlice_empty`, `array_empty`).
+- **Proposed change.** `wp_slice_make3` (and `make2`) add `⌜sl ≠ slice.nil⌝` to the post (true in both
+  cases: capacity 0 by `GoPrealloc`, positive by the allocation), and `wp_slice_append` adds
+  `⌜sl ≠ slice.nil → s' ≠ slice.nil⌝`.
+- **Status.** Open.
+
 ### A field load's `TypeRepr` through an axiomatized field's `sorry` (2026-12-02, quepaxa-recvown)
 
 - **Limitation.** `structFieldRef_step'` needs `TypeRepr t V` of the struct; instance search finds it as

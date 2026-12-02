@@ -38,6 +38,8 @@ public import Perennial.Proof.log
 public import RaftWitness.Proof.os.Init
 public import RaftWitness.Proof.google_golang_org.protobuf.reflect.protoreflect.Init
 public import RaftWitness.Proof.google_golang_org.protobuf.runtime.protoimpl.Init
+public import Proof.models_lab.pbcodec.Init
+public import Perennial.Proof.sync.atomic.Link
 
 @[expose] public section
 
@@ -112,8 +114,11 @@ theorem go_etcd_io.raft.v3.raftpb.wp_initialize' [HasExt reflectExt]
   wp_apply wp_GlobalAlloc (V := Loc) go_etcd_io.raft.v3.raftpb.EntryType_value _ as HEntryType_value
   wp_apply wp_GlobalAlloc (V := Loc) go_etcd_io.raft.v3.raftpb.EntryType_name _ as HEntryType_name
   repeat (first
-    | wp_apply google_golang_org.protobuf.runtime.protoimpl.wp_initialize' _ Hinit.2.2.2.2.2.2.2.1 $$ Hown as ⟨Hown, #H7⟩
-    | wp_apply google_golang_org.protobuf.reflect.protoreflect.wp_initialize' _ Hinit.2.2.2.2.2.2.1 $$ Hown as ⟨Hown, #H6⟩
+    | wp_apply google_golang_org.protobuf.runtime.protoimpl.wp_initialize' _ Hinit.2.2.2.2.2.2.2.2.2.1 $$ Hown as ⟨Hown, #H9⟩
+    | wp_apply google_golang_org.protobuf.reflect.protoreflect.wp_initialize' _ Hinit.2.2.2.2.2.2.2.2.1 $$ Hown as ⟨Hown, #H8⟩
+    -- (#37 stage S3b) `sync/atomic` and `models.lab/pbcodec`, which the `PbModel*` methods call
+    | wp_apply sync.atomic.wp_initialize' _ Hinit.2.2.2.2.2.2.2.1 $$ Hown as ⟨Hown, #H7⟩
+    | wp_apply models_lab.pbcodec.wp_initialize' _ Hinit.2.2.2.2.2.2.1 $$ Hown as ⟨Hown, #H6⟩
     | wp_apply slices.wp_initialize' _ Hinit.2.2.2.2.2.1 $$ Hown as ⟨Hown, #H5⟩
     | wp_apply google_golang_org.protobuf.proto.wp_initialize' _ Hinit.2.2.2.2.1 $$ Hown as ⟨Hown, #H4⟩
     | wp_apply strings.wp_initialize' _ Hinit.2.2.2.1 $$ Hown as ⟨Hown, #H3⟩

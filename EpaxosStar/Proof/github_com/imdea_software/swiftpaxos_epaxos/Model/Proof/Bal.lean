@@ -1025,7 +1025,7 @@ theorem BalInv.of_rs {S S' : Sys C} (hI : BalInv S) (hrs : ∀ j, (S'.rs j).inst
 theorem balInv_step {S S' : Sys C} (hN : NamesInv S) (hB : BallotInv S) (hI : BalInv S)
     (hs : Step S S') : BalInv S' := by
   cases hs with
-  | propose i alive props hi _ =>
+  | propose i alive props hi _ _ =>
     refine hI.apply i (hPropose_bk (hI.st i) alive props (hN.low i _) (fun n hn => ?_))
     rw [hN.id i] at hn ⊢
     cases hh : (S.rs i).inst ⟨i, n⟩ with
@@ -1034,7 +1034,7 @@ theorem balInv_step {S S' : Sys C} (hN : NamesInv S) (hB : BallotInv S) (hI : Ba
       have := (hN.st i).1 _ r hh
       simp only [okName, ownerCrt] at this; omega
   | deliver fr to alive m rest _ hnet =>
-    have hmem : (fr, to, m) ∈ S.sent := hB.net fr to m (by rw [hnet]; exact List.mem_cons_self ..)
+    have hmem : (fr, to, m) ∈ S.sent := hB.net fr to m hnet.mem
     have hI' : BalInv { S with net := upd S.net fr (upd (S.net fr) to rest) } :=
       hI.of_rs (fun _ => rfl) rfl rfl
     exact hI'.apply to (hMsg_bk (hI.st to) alive m (fun pm hpm => by

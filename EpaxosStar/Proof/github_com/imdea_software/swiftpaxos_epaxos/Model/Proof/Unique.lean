@@ -690,7 +690,7 @@ theorem initInv_step {S S' : Sys C} (hN : NamesInv S) (hB : BallotInv S) (hRp : 
   have hmo : ∀ x c s d, OwnInit S x c s d → OwnInit S' x c s d :=
     ownInit_mono (fun a h => hG.evs.subset h)
   cases hs with
-  | propose i alive props hi _ =>
+  | propose i alive props hi _ _ =>
     refine hI.apply i (hPropose_ik ((hI.st i).mono hmo) alive props ?_)
     intro x b c s d v ho
     obtain ⟨hx, hb⟩ := hPropose_pa (S.rs i) alive props x b c s d v ho
@@ -699,7 +699,7 @@ theorem initInv_step {S S' : Sys C} (hN : NamesInv S) (hB : BallotInv S) (hRp : 
     rw [hx, ← hb]
     exact mem_apply_evs.mpr (Or.inr ⟨rfl, ho⟩)
   | deliver fr to alive m rest _ hnet =>
-    have hmem : (fr, to, m) ∈ S.sent := hB.net fr to m (by rw [hnet]; exact List.mem_cons_self ..)
+    have hmem : (fr, to, m) ∈ S.sent := hB.net fr to m hnet.mem
     have hI0 : InitInv ({ S with net := upd S.net fr (upd (S.net fr) to rest) } : Sys C) :=
       ⟨hI.st, hI.ev, hI.msg⟩
     refine hI0.apply to ?_

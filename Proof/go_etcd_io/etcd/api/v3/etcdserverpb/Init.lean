@@ -18,11 +18,13 @@ module
 
 public import Proof.go_etcd_io.etcd.cache.v3.Base
 public import Perennial.Proof.context.Link
+public import Perennial.Proof.sync.atomic.Link
 public import Proof.go_etcd_io.etcd.api.v3.authpb.Init
 public import Proof.go_etcd_io.etcd.api.v3.membershippb.Init
 public import Proof.go_etcd_io.etcd.api.v3.mvccpb.Init
 public import Proof.google_golang_org.grpc.Init
 public import Proof.google_golang_org.protobuf.runtime.protoimpl.Init
+public import Proof.models_lab.pbcodec.Init
 
 @[expose] public section
 

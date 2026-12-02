@@ -11,8 +11,8 @@ same outputs, or leaves `core` unchanged (`CStep.core`: `Reach S.core S'.core`, 
 `CReachable S → Reachable S.core` and M2's theorems hold of `S.core`).
 * A handler's core step is taken at its start: its messages enter `core.net` and `outbox` together,
   and each `SendMsg` takes the outbox head (`hand`: written, or dropped when the peer's writer is
-  `nil`). A delivery, or a loss, takes the head of `core.net` only once it was handed over (it is not
-  in the outbox): `outbox` stays a suffix of `core.net`.
+  `nil`). A delivery, or a loss, takes any message of `core.net` (`Picked`, as M1) that was handed
+  over (it is not in the outbox): `outbox` stays a suffix of `core.net`.
 * **Executed** is "in `execLog`": the code's status EXECUTED is not a protocol status (every protocol
   test is `>= COMMITTED`); the Iris relation reads the code's status as 5 exactly there.
 * The executor's steps are per component start, per command and per instance end, as in `Epaxos/`
@@ -239,10 +239,12 @@ def propose (S : CSys) (i : Nat) (alive : Nat → Bool) (batch : List (Proposal 
   let S2 := if rowFull σ then S1 else { S1 with owner := upd S1.owner (newInst σ) (some batch) }
   S2.handle (S.core.apply i r.1 r.2) i r.2
 
-/-- The head of the stream `fr → to` was handed to `SendMsg` (it is not in the outbox). -/
-def handed (S : CSys) (fr to : Nat) : Prop := (S.outbox fr to).length < (S.core.net fr to).length
+/-- The message taken out of the stream `fr → to`, leaving `rest`, was handed to `SendMsg`: the
+outbox (what was not) is untouched, a suffix of `rest`. -/
+def handed (S : CSys) (fr to : Nat) (rest : List (Msg WCmd)) : Prop :=
+  ∃ W, rest = W ++ S.outbox fr to
 
-/-- Delivery of the head `m` of the stream `fr → to` (`rest` the others) to replica `to`. -/
+/-- Delivery of a message `m` of the stream `fr → to` (`rest` the others) to replica `to`. -/
 def deliver (S : CSys) (fr to : Nat) (alive : Nat → Bool) (m : Msg WCmd) (rest : List (Msg WCmd)) :
     CSys :=
   let S' := { S.core with net := upd S.core.net fr (upd (S.core.net fr) to rest) }
@@ -272,13 +274,13 @@ inductive CStep : CSys → CSys → Prop where
       (rowFull (S.core.rs i) → batch.length = 1) →
       (∀ p ∈ batch, EpCmd.isNone p.cmd = false) →
       CStep S (S.propose i alive batch)
-  /-- the run loop handles the head of the stream `fr → to`, handed over -/
+  /-- the run loop handles a message of the stream `fr → to`, handed over -/
   | deliver (S : CSys) (fr to : Nat) (alive : Nat → Bool) (m : Msg WCmd) (rest : List (Msg WCmd)) :
-      to < nR → S.idle to → S.core.net fr to = m :: rest → S.handed fr to →
+      to < nR → S.idle to → Picked (S.core.net fr to) m rest → S.handed fr to rest →
       CStep S (S.deliver fr to alive m rest)
-  /-- the head of the stream `fr → to`, handed over, is lost -/
+  /-- a message of the stream `fr → to`, handed over, is lost -/
   | lose (S : CSys) (fr to : Nat) (m : Msg WCmd) (rest : List (Msg WCmd)) :
-      S.core.net fr to = m :: rest → S.handed fr to →
+      Picked (S.core.net fr to) m rest → S.handed fr to rest →
       CStep S { S with core := { S.core with net := upd S.core.net fr (upd (S.core.net fr) to rest) } }
   /-- `SendMsg` takes the head of replica `i`'s outbox to `to` (writes it, or drops it) -/
   | hand (S : CSys) (i to : Nat) (m : Msg WCmd) (rest : List (Msg WCmd)) :
@@ -324,9 +326,9 @@ def CReachable (S : CSys) : Prop := ∃ thrifty, CReach (CSys.init thrifty) S
 "no proposed command is NONE", `hn`). -/
 theorem propose_core_step (S : Sys WCmd) (i : Nat) (alive : Nat → Bool)
     (batch : List (Proposal WCmd)) (hi : i < nR) (hb : batch ≠ [])
-    (_hn : ∀ p ∈ batch, EpCmd.isNone p.cmd = false) :
+    (hn : ∀ p ∈ batch, EpCmd.isNone p.cmd = false) :
     Step S (let r := hPropose (S.rs i) alive batch; S.apply i r.1 r.2) :=
-  Step.propose S i alive batch hi hb
+  Step.propose S i alive batch hi hb hn
 
 theorem reach_one {S S' : Sys WCmd} (h : Step S S') : Reach S S' :=
   Reach.step _ _ _ (Reach.refl _) h

@@ -10,6 +10,8 @@ etcd cache's `Base.lean`, and again in `Dsverify/`; `KvRaft/` keeps a copy of it
 module
 
 public import GeneratedProof.google_golang_org.protobuf.proto
+-- (#37 stage S3b) the message packages' `PbModel*` methods call pbcodec: its instance
+public import Net.Proof.models_lab.pbcodec.Base
 public import GeneratedProof.google_golang_org.protobuf.runtime.protoimpl
 public import Perennial.Proof.sync.Base
 public import Perennial.Proof.strconv.Base

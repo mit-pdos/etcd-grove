@@ -685,7 +685,7 @@ theorem rs_high_reachable : ∀ S : Sys C, Reachable S → ∀ q, nR ≤ q → (
   · intro t q _; rfl
   · intro S S' _ hI hs q hq
     cases hs with
-    | propose i _ _ hi _ =>
+    | propose i _ _ hi _ _ =>
       simp only [Sys.apply_rs, upd_other _ _ _ _ (show q ≠ i by omega)]; exact hI q hq
     | deliver fr to _ _ _ hto _ =>
       simp only [Sys.apply_rs, upd_other _ _ _ _ (show q ≠ to by omega)]; exact hI q hq
@@ -706,7 +706,7 @@ theorem statusInv_step {S S' : Sys C} (hN : NamesInv S) (hB : BallotInv S)
     (hH : ∀ q, nR ≤ q → (S.rs q).crtInstance q = -1) (hI : StatusInv S) (hs : Step S S') :
     StatusInv S' := by
   cases hs with
-  | propose i alive props hi _ =>
+  | propose i alive props hi _ _ =>
     refine hI.apply i (hPropose_sk (hI.abal i) alive props (by rw [hN.id i]; exact hi)
       (hN.low i _) (fun n hn => ?_))
     rw [hN.id i] at hn ⊢
@@ -717,7 +717,7 @@ theorem statusInv_step {S S' : Sys C} (hN : NamesInv S) (hB : BallotInv S)
       simp only [okName, ownerCrt] at this; omega
   | deliver fr to alive m rest _ hnet =>
     have hm : okName (ownerCrt S) m.inst :=
-      hN.msg fr to m (hB.net fr to m (by rw [hnet]; exact List.mem_cons_self ..))
+      hN.msg fr to m (hB.net fr to m hnet.mem)
     have hI' : StatusInv { S with net := upd S.net fr (upd (S.net fr) to rest) } :=
       hI.of_rs (fun _ => rfl) rfl
     cases m

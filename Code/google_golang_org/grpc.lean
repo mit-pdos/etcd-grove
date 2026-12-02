@@ -46,7 +46,6 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   UnaryServerInterceptor_instance : UnaryServerInterceptor.TypeAssumptions
   StreamServerInfo_instance : StreamServerInfo.TypeAssumptions
   StreamServerInterceptor_instance : StreamServerInterceptor.TypeAssumptions
-  notModelled_instance : notModelled.TypeAssumptions
   modelPicks_instance : modelPicks.TypeAssumptions
   addrHealth_instance : addrHealth.TypeAssumptions
   ccResolverWrapper_instance : ccResolverWrapper.TypeAssumptions
@@ -240,7 +239,6 @@ attribute [instance] Assumptions.BackoffConfig_instance
   Assumptions.UnaryServerInterceptor_instance
   Assumptions.StreamServerInfo_instance
   Assumptions.StreamServerInterceptor_instance
-  Assumptions.notModelled_instance
   Assumptions.modelPicks_instance
   Assumptions.addrHealth_instance
   Assumptions.ccResolverWrapper_instance

@@ -2,8 +2,13 @@
 # carries `StringValue` through grpc's default proto codec): the message `StringValue` (listed:
 # translate_types never translates a struct with a field of another package's alias type, as every
 # protobuf message has) and its constructor `String` (`&StringValue{Value: v}`), with its body.
-translate = ["!*", "StringValue", "String"]
-imports = ["!*", "google.golang.org/protobuf/runtime/protoimpl"]
+translate = ["!*", "StringValue", "String",
+  # (#37 stage S3b, 2026-12-02) the protobuf model's same-package methods (`PbModel*`, pbmodel_gen.go:
+  # etc/goose.py's pbmodel_roots and overlay), with their bodies, and what they call
+  "*.PbModel*"]
+imports = ["!*", "google.golang.org/protobuf/runtime/protoimpl",
+  # (#37 stage S3b) what the PbModel* methods call
+  "models.lab/pbcodec", "sync/atomic"]
 
 # translate the definitions of all type declarations goose supports
 translate_types = true

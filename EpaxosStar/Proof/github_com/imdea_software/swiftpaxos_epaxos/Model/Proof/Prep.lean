@@ -7,11 +7,8 @@ prerequisites):
   it has sent an Accept or a Commit for `x`. A bookkeeping becomes `preparing` only in `hRecover`, at
   a ballot above the instance's promise (so above every ballot the replica sent anything at,
   A-bal), and every Accept/Commit is sent with the bookkeeping of its instance not `preparing`.
-* **`PrepInv.net`** (the stream order): in a stream `net l p`, no Validate `(x, b)` is queued behind
-  an Accept or Commit `(x, b)`. Validates are sent only by `recoverFromQuorum`, from
-  `hPrepareReply` with the bookkeeping `preparing` at `b` before the step, so no Accept/Commit
-  `(x, b)` was sent before it (the first item), and in the step's outputs the Validates come before
-  every Accept/Commit.
+* **`RQ`**: a Validate `(x, b)` is sent only by `recoverFromQuorum`, from `hPrepareReply` with the
+  bookkeeping `preparing` at `b` before the step (`Cause.lean` builds the causality on it).
 
 Proved in the style of `Own.lean` (`PK`, outputs judged at the final state).
 -/
@@ -841,33 +838,11 @@ theorem hMsg_rq {τ : RState C} (hP : PSt τ) (alive : Nat → Bool) (m : Msg C)
 
 /-! ## The system invariant -/
 
-/-- A stream holding a Validate `(x, b)` behind an Accept or Commit `(x, b)`. -/
-def BadStream (l : List (Msg C)) : Prop :=
-  ∃ ma mv y b, Msg.accX ma = some (y, b) ∧ Msg.valX mv = some (y, b) ∧ [ma, mv] <+ l
-
-/-- The Validate phase and the streams: `preparing` bookkeepings have status NONE; no replica
-holds a bookkeeping of `x` `preparing` at a ballot `b` at which it sent an Accept or Commit for
-`x`; no stream holds a Validate `(x, b)` behind an Accept or Commit `(x, b)`. -/
+/-- The Validate phase: `preparing` bookkeepings have status NONE; no replica holds a bookkeeping
+of `x` `preparing` at a ballot `b` at which it sent an Accept or Commit for `x`. -/
 structure PrepInv (S : Sys C) : Prop where
   st : ∀ i, PSt (S.rs i)
   msg : ∀ i to m y b, (i, to, m) ∈ S.sent → Msg.accX m = some (y, b) → ∀ s, ¬ PrepAt (S.rs i) y b s
-  net : ∀ fr to, ¬ BadStream (S.net fr to)
-
-theorem pair_sub_append {α : Type} {a b : α} {l1 l2 : List α} (h : [a, b] <+ l1 ++ l2) :
-    [a, b] <+ l1 ∨ (a ∈ l1 ∧ b ∈ l2) ∨ [a, b] <+ l2 := by
-  obtain ⟨k1, k2, he, h1, h2⟩ := List.sublist_append_iff.mp h
-  match k1, he with
-  | [], he => simp only [List.nil_append] at he; subst he; exact Or.inr (Or.inr h2)
-  | [x], he =>
-    simp only [List.cons_append, List.nil_append, List.cons.injEq] at he
-    obtain ⟨rfl, rfl⟩ := he
-    exact Or.inr (Or.inl ⟨h1.subset (List.mem_singleton_self _),
-      h2.subset (List.mem_singleton_self _)⟩)
-  | [x, y], he =>
-    simp only [List.cons_append, List.nil_append, List.cons.injEq] at he
-    obtain ⟨rfl, rfl, rfl⟩ := he
-    exact Or.inl h1
-  | _ :: _ :: _ :: _, he => simp at he
 
 theorem mem_filterMap_sendTo {os : List (Out C)} {to : Nat} {m : Msg C}
     (h : m ∈ os.filterMap (Out.sendTo to)) : Out.send to m ∈ os := by
@@ -887,14 +862,9 @@ theorem accX_bal {m : Msg C} {y : InstId} {b : Int} (h : Msg.accX m = some (y, b
 
 theorem PrepInv.apply {S : Sys C} (hI : PrepInv S) (i : Nat)
     (hheld : ∀ to m y b, (i, to, m) ∈ S.sent → Msg.accX m = some (y, b) → heldAt (S.rs i) y b)
-    (hnet : ∀ to m, m ∈ S.net i to → (i, to, m) ∈ S.sent)
-    (σ : RState C) (os : List (Out C)) (hF : Fresh (S.rs i) σ) (hacc : ∀ o ∈ os, AccOut σ o)
-    (A B : List (Out C)) (he : os = A ++ B)
-    (hA1 : ∀ o ∈ A, ∀ q m, o = .send q m → Msg.accX m = none)
-    (hA2 : ∀ o ∈ A, ∀ q m y b, o = .send q m → Msg.valX m = some (y, b) →
-      ∃ s, PrepAt (S.rs i) y b s)
-    (hB : ∀ o ∈ B, NoVal o) : PrepInv (S.apply i σ os) := by
-  refine ⟨fun j => ?_, fun j to m y b h hm s hp => ?_, fun fr to hbad => ?_⟩
+    (σ : RState C) (os : List (Out C)) (hF : Fresh (S.rs i) σ) (hacc : ∀ o ∈ os, AccOut σ o) :
+    PrepInv (S.apply i σ os) := by
+  refine ⟨fun j => ?_, fun j to m y b h hm s hp => ?_⟩
   · simp only [Sys.apply_rs, upd_apply]; split
     · intro y b s hp
       rcases hF y b s hp with h | ⟨hs, _⟩
@@ -915,108 +885,54 @@ theorem PrepInv.apply {S : Sys C} (hI : PrepInv S) (i : Nat)
       obtain ⟨rfl, rfl, rfl⟩ := h
       simp only [ite_true] at hp
       exact hacc _ ho _ _ _ _ rfl hm b s hp
-  · obtain ⟨ma, mv, y, b, ha, hv, hsub⟩ := hbad
-    simp only [Sys.apply_net] at hsub
-    split at hsub
-    · rename_i hfi; subst hfi
-      rcases pair_sub_append hsub with h | ⟨h1, h2⟩ | h
-      · exact hI.net fr to ⟨ma, mv, y, b, ha, hv, h⟩
-      · have h2' := mem_filterMap_sendTo h2
-        rw [he] at h2'
-        rcases List.mem_append.mp h2' with h2' | h2'
-        · obtain ⟨s, hp⟩ := hA2 _ h2' _ _ y b rfl hv
-          exact hI.msg fr to ma y b (hnet to ma h1) ha s hp
-        · rw [hB _ h2' _ _ rfl] at hv; cases hv
-      · rw [he, List.filterMap_append] at h
-        rcases pair_sub_append h with h | ⟨h1, _⟩ | h
-        · have := mem_filterMap_sendTo (h.subset (List.mem_cons_self ..))
-          rw [hA1 _ this _ _ rfl] at ha; cases ha
-        · have := mem_filterMap_sendTo h1
-          rw [hA1 _ this _ _ rfl] at ha; cases ha
-        · have := mem_filterMap_sendTo (h.subset (List.mem_cons_of_mem _ (List.mem_cons_self ..)))
-          rw [hB _ this _ _ rfl] at hv; cases hv
-    · simp only [List.append_nil] at hsub
-      exact hI.net fr to ⟨ma, mv, y, b, ha, hv, hsub⟩
 
 theorem PrepInv.of_net {S S' : Sys C} (hI : PrepInv S)
-    (hrs : ∀ j, (S'.rs j).inst = (S.rs j).inst) (hsent : S'.sent = S.sent)
-    (hnet : ∀ fr to, S'.net fr to <+ S.net fr to) : PrepInv S' := by
-  refine ⟨fun j y b s hp => hI.st j y b s (hp.of_inst (hrs j)), fun j to m y b h hm s hp => ?_,
-    fun fr to ⟨ma, mv, y, b, ha, hv, hsub⟩ => hI.net fr to ⟨ma, mv, y, b, ha, hv,
-      hsub.trans (hnet fr to)⟩⟩
+    (hrs : ∀ j, (S'.rs j).inst = (S.rs j).inst) (hsent : S'.sent = S.sent) : PrepInv S' := by
+  refine ⟨fun j y b s hp => hI.st j y b s (hp.of_inst (hrs j)), fun j to m y b h hm s hp => ?_⟩
   rw [hsent] at h
   exact hI.msg j to m y b h hm s (hp.of_inst (hrs j))
 
-theorem prepInv_step {S S' : Sys C} (hB : BalInv S) (hN : BallotInv S) (hI : PrepInv S)
+theorem prepInv_step {S S' : Sys C} (hB : BalInv S) (hI : PrepInv S)
     (hs : Step S S') : PrepInv S' := by
   have hheld : ∀ i to m y b, (i, to, m) ∈ S.sent → Msg.accX m = some (y, b) →
       heldAt (S.rs i) y b := fun i to m y b h hm => hB.msg i to m y b h (accX_bal hm)
   cases hs with
-  | propose i alive props hi _ =>
+  | propose i alive props hi _ _ =>
     have hk := hPropose_pk (S.rs i) alive props
-    exact hI.apply i (hheld i) (fun to m h => hN.net i to m h) _ _ hk.1.fresh
-      (fun o ho => (hk.2 o ho).1) [] _ rfl (fun _ h => by cases h) (fun _ h => by cases h)
-      (fun o ho => (hk.2 o ho).2)
+    exact hI.apply i (hheld i) _ _ hk.1.fresh (fun o ho => (hk.2 o ho).1)
   | deliver fr to alive m rest _ hnet =>
-    have hI' : PrepInv { S with net := upd S.net fr (upd (S.net fr) to rest) } := by
-      refine hI.of_net (fun _ => rfl) rfl (fun a c => ?_)
-      by_cases ha : a = fr
-      · subst ha
-        by_cases hc : c = to
-        · subst hc; simp only [upd_same]; rw [hnet]; exact List.sublist_cons_self _ _
-        · simp [upd_other _ _ _ _ hc]
-      · simp [upd_other _ _ _ _ ha]
-    obtain ⟨hk, hacc, A, B, he, hA1, hA2, hBv⟩ := hMsg_rq (hI.st to) alive m
-    exact hI'.apply to (hheld to) (fun c m' h => by
-        refine hN.net to c m' ?_
-        by_cases ha : to = fr
-        · subst ha
-          by_cases hc : c = to
-          · subst hc; simp only [upd_same] at h; rw [hnet]; exact List.mem_cons_of_mem _ h
-          · simpa [upd_other _ _ _ _ hc] using h
-        · simpa [upd_other _ _ _ _ ha] using h)
-      _ _ hk.fresh hacc A B he hA1 hA2 hBv
-  | lose fr to m rest hnet =>
-    refine hI.of_net (fun _ => rfl) rfl (fun a c => ?_)
-    by_cases ha : a = fr
-    · subst ha
-      by_cases hc : c = to
-      · subst hc; simp only [upd_same]; rw [hnet]; exact List.sublist_cons_self _ _
-      · simp [upd_other _ _ _ _ hc]
-    · simp [upd_other _ _ _ _ ha]
+    have hI' : PrepInv { S with net := upd S.net fr (upd (S.net fr) to rest) } :=
+      hI.of_net (fun _ => rfl) rfl
+    obtain ⟨hk, hacc, -⟩ := hMsg_rq (hI.st to) alive m
+    exact hI'.apply to (hheld to) _ _ hk.fresh hacc
+  | lose fr to m rest hnet => exact hI.of_net (fun _ => rfl) rfl
   | recover i alive x hi _ _ =>
     have hk := hRecover_fresh (S.rs i) alive x
-    exact hI.apply i (hheld i) (fun to m h => hN.net i to m h) _ _ hk.1
-      (fun o ho => (hk.2 o ho).1) [] _ rfl (fun _ h => by cases h) (fun _ h => by cases h)
-      (fun o ho => (hk.2 o ho).2)
+    exact hI.apply i (hheld i) _ _ hk.1 (fun o ho => (hk.2 o ho).1)
   | beLeader i _ =>
-    refine hI.of_net (fun j => ?_) rfl (fun _ _ => List.Sublist.refl _)
+    refine hI.of_net (fun j => ?_) rfl
     by_cases h : j = i
     · subst h; simp
     · simp [upd_other _ _ _ _ h]
 
-theorem prepInv_init (t : Bool) : PrepInv (Sys.init (C := C) t) := by
-  refine ⟨fun i y b s ⟨r, _, h, _⟩ => by simp [Sys.init, RState.init] at h,
-    fun i to m y b h => by simp [Sys.init] at h, fun fr to ⟨_, _, _, _, _, _, h⟩ => ?_⟩
-  simp only [Sys.init] at h
-  exact absurd (List.eq_nil_of_sublist_nil h) (by simp)
+theorem prepInv_init (t : Bool) : PrepInv (Sys.init (C := C) t) :=
+  ⟨fun i y b s ⟨r, _, h, _⟩ => by simp [Sys.init, RState.init] at h,
+    fun i to m y b h => by simp [Sys.init] at h⟩
 
 /-- Every reachable system satisfies `PrepInv`. -/
 theorem prepInv_reachable : ∀ S : Sys C, Reachable S → PrepInv S :=
   reachable_induction _ prepInv_init (fun S _ hR hI hs =>
-    prepInv_step (balInv_reachable S hR) (ballotInv_reachable S hR) hI hs)
+    prepInv_step (balInv_reachable S hR) hI hs)
 
-/-- **The stream order** (plan §11.5 item 2): no stream holds a Validate `(x, b)` behind an
-Accept or Commit `(x, b)`; and no replica holds a bookkeeping of `x` still `preparing` (before
-l. 58) at a ballot `b` at which it has sent an Accept or a Commit for `x`. -/
+/-- No replica holds a bookkeeping of `x` still `preparing` (before l. 58) at a ballot `b` at which
+it has sent an Accept or a Commit for `x`. (Under FIFO streams, this file also proved that no
+stream holds a Validate `(x, b)` behind an Accept or Commit `(x, b)`; with streams delivered in any
+order that is `Cause.lean`'s causality instead.) -/
 theorem validate_before_accept (S : Sys C) (hR : Reachable S) :
-    (∀ fr to ma mv y b, Msg.accX ma = some (y, b) → Msg.valX mv = some (y, b) →
-      ¬ [ma, mv] <+ S.net fr to) ∧
-    (∀ i to m y b r lb, (i, to, m) ∈ S.sent → Msg.accX m = some (y, b) →
-      (S.rs i).inst y = some r → r.lb = some lb → lb.lastTriedBallot = b → lb.preparing = false) := by
+    ∀ i to m y b r lb, (i, to, m) ∈ S.sent → Msg.accX m = some (y, b) →
+      (S.rs i).inst y = some r → r.lb = some lb → lb.lastTriedBallot = b → lb.preparing = false := by
   have hI := prepInv_reachable S hR
-  refine ⟨fun fr to ma mv y b ha hv h => hI.net fr to ⟨ma, mv, y, b, ha, hv, h⟩,
-    fun i to m y b r lb h hm hr hl hb => ?_⟩
+  intro i to m y b r lb h hm hr hl hb
   cases hp : lb.preparing
   · rfl
   · exact absurd ⟨r, lb, hr, hl, hp, hb, rfl⟩ (hI.msg i to m y b h hm lb.status)

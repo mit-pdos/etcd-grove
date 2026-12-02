@@ -10,14 +10,17 @@ import (
 	"math/rand"
 	"os"
 	"reflect"
+	"runtime"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	authpb "go.etcd.io/etcd/api/v3/authpb"
 	etcdserverpb "go.etcd.io/etcd/api/v3/etcdserverpb"
 	membershippb "go.etcd.io/etcd/api/v3/membershippb"
 	mvccpb "go.etcd.io/etcd/api/v3/mvccpb"
+	leasepb "go.etcd.io/etcd/server/v3/lease/leasepb"
 	walpb "go.etcd.io/etcd/server/v3/storage/wal/walpb"
 	raftpb "go.etcd.io/raft/v3/raftpb"
 	"google.golang.org/protobuf/encoding/protowire"
@@ -37,6 +40,10 @@ const pbHasStrings = true
 // pbHasRequired: some codec message has a required field.
 const pbHasRequired = false
 
+// pbExact: the same-package methods' tests (the bytes and the message that come with
+// an error, unknown fields and size caches compared too).
+const pbExact = false
+
 // pbTypes: the codec's message types.
 func pbTypes() []pbType {
 	return []pbType{
@@ -45,6 +52,20 @@ func pbTypes() []pbType {
 				{"PermType", 1, protoreflect.EnumKind, false, false, string(authpb.Permission_Type(0).Descriptor().FullName()), pbTypeOf[authpb.Permission_Type](), false, false, true, "", "", nil},
 				{"Key", 2, protoreflect.BytesKind, false, false, "", pbTypeOf[[]byte](), false, false, true, "", "", nil},
 				{"RangeEnd", 3, protoreflect.BytesKind, false, false, "", pbTypeOf[[]byte](), false, false, true, "", "", nil},
+			},
+		},
+		{name: "authpb.Role", new: func() proto.Message { return &authpb.Role{} }, req: false, init: false,
+			fields: []pbField{
+				{"Name", 1, protoreflect.BytesKind, false, false, "", pbTypeOf[[]byte](), false, false, true, "", "", nil},
+				{"KeyPermission", 2, protoreflect.MessageKind, true, false, pbFullName(&authpb.Permission{}), pbTypeOf[[]*authpb.Permission](), false, false, true, "", "", nil},
+			},
+		},
+		{name: "authpb.User", new: func() proto.Message { return &authpb.User{} }, req: false, init: false,
+			fields: []pbField{
+				{"Name", 1, protoreflect.BytesKind, false, false, "", pbTypeOf[[]byte](), false, false, true, "", "", nil},
+				{"Password", 2, protoreflect.BytesKind, false, false, "", pbTypeOf[[]byte](), false, false, true, "", "", nil},
+				{"Roles", 3, protoreflect.StringKind, true, false, "", pbTypeOf[[]string](), false, false, true, "", "", nil},
+				{"Options", 4, protoreflect.MessageKind, false, false, pbFullName(&authpb.UserAddOptions{}), pbTypeOf[*authpb.UserAddOptions](), false, false, true, "", "", nil},
 			},
 		},
 		{name: "authpb.UserAddOptions", new: func() proto.Message { return &authpb.UserAddOptions{} }, req: false, init: false,
@@ -274,6 +295,12 @@ func pbTypes() []pbType {
 				{"Members", 2, protoreflect.MessageKind, true, false, pbFullName(&etcdserverpb.Member{}), pbTypeOf[[]*etcdserverpb.Member](), false, false, true, "", "", nil},
 			},
 		},
+		{name: "etcdserverpb.Metadata", new: func() proto.Message { return &etcdserverpb.Metadata{} }, req: false, init: false,
+			fields: []pbField{
+				{"NodeID", 1, protoreflect.Uint64Kind, false, false, "", pbTypeOf[*uint64](), true, false, true, "", "", nil},
+				{"ClusterID", 2, protoreflect.Uint64Kind, false, false, "", pbTypeOf[*uint64](), true, false, true, "", "", nil},
+			},
+		},
 		{name: "etcdserverpb.PutRequest", new: func() proto.Message { return &etcdserverpb.PutRequest{} }, req: false, init: false,
 			fields: []pbField{
 				{"Key", 1, protoreflect.BytesKind, false, false, "", pbTypeOf[[]byte](), false, false, true, "", "", nil},
@@ -412,6 +439,13 @@ func pbTypes() []pbType {
 				{"Events", 11, protoreflect.MessageKind, true, false, pbFullName(&mvccpb.Event{}), pbTypeOf[[]*mvccpb.Event](), false, false, true, "", "", nil},
 			},
 		},
+		{name: "leasepb.Lease", new: func() proto.Message { return &leasepb.Lease{} }, req: false, init: false,
+			fields: []pbField{
+				{"ID", 1, protoreflect.Int64Kind, false, false, "", pbTypeOf[int64](), false, false, true, "", "", nil},
+				{"TTL", 2, protoreflect.Int64Kind, false, false, "", pbTypeOf[int64](), false, false, true, "", "", nil},
+				{"RemainingTTL", 3, protoreflect.Int64Kind, false, false, "", pbTypeOf[int64](), false, false, true, "", "", nil},
+			},
+		},
 		{name: "membershippb.Attributes", new: func() proto.Message { return &membershippb.Attributes{} }, req: false, init: false,
 			fields: []pbField{
 				{"Name", 1, protoreflect.StringKind, false, false, "", pbTypeOf[string](), false, false, true, "", "", nil},
@@ -546,6 +580,84 @@ func pbTypes() []pbType {
 			},
 		},
 	}
+}
+
+// pbAllNew: every message type of the codec (all packages), by full name.
+var pbAllNew = pbAllNewOf()
+
+func pbAllNewOf() map[string]func() proto.Message {
+	m := map[string]func() proto.Message{}
+	m["authpb.Permission"] = func() proto.Message { return &authpb.Permission{} }
+	m["authpb.Role"] = func() proto.Message { return &authpb.Role{} }
+	m["authpb.User"] = func() proto.Message { return &authpb.User{} }
+	m["authpb.UserAddOptions"] = func() proto.Message { return &authpb.UserAddOptions{} }
+	m["etcdserverpb.AlarmRequest"] = func() proto.Message { return &etcdserverpb.AlarmRequest{} }
+	m["etcdserverpb.AuthDisableRequest"] = func() proto.Message { return &etcdserverpb.AuthDisableRequest{} }
+	m["etcdserverpb.AuthEnableRequest"] = func() proto.Message { return &etcdserverpb.AuthEnableRequest{} }
+	m["etcdserverpb.AuthRoleAddRequest"] = func() proto.Message { return &etcdserverpb.AuthRoleAddRequest{} }
+	m["etcdserverpb.AuthRoleDeleteRequest"] = func() proto.Message { return &etcdserverpb.AuthRoleDeleteRequest{} }
+	m["etcdserverpb.AuthRoleGetRequest"] = func() proto.Message { return &etcdserverpb.AuthRoleGetRequest{} }
+	m["etcdserverpb.AuthRoleGrantPermissionRequest"] = func() proto.Message { return &etcdserverpb.AuthRoleGrantPermissionRequest{} }
+	m["etcdserverpb.AuthRoleListRequest"] = func() proto.Message { return &etcdserverpb.AuthRoleListRequest{} }
+	m["etcdserverpb.AuthRoleRevokePermissionRequest"] = func() proto.Message { return &etcdserverpb.AuthRoleRevokePermissionRequest{} }
+	m["etcdserverpb.AuthStatusRequest"] = func() proto.Message { return &etcdserverpb.AuthStatusRequest{} }
+	m["etcdserverpb.AuthUserAddRequest"] = func() proto.Message { return &etcdserverpb.AuthUserAddRequest{} }
+	m["etcdserverpb.AuthUserChangePasswordRequest"] = func() proto.Message { return &etcdserverpb.AuthUserChangePasswordRequest{} }
+	m["etcdserverpb.AuthUserDeleteRequest"] = func() proto.Message { return &etcdserverpb.AuthUserDeleteRequest{} }
+	m["etcdserverpb.AuthUserGetRequest"] = func() proto.Message { return &etcdserverpb.AuthUserGetRequest{} }
+	m["etcdserverpb.AuthUserGrantRoleRequest"] = func() proto.Message { return &etcdserverpb.AuthUserGrantRoleRequest{} }
+	m["etcdserverpb.AuthUserListRequest"] = func() proto.Message { return &etcdserverpb.AuthUserListRequest{} }
+	m["etcdserverpb.AuthUserRevokeRoleRequest"] = func() proto.Message { return &etcdserverpb.AuthUserRevokeRoleRequest{} }
+	m["etcdserverpb.CompactionRequest"] = func() proto.Message { return &etcdserverpb.CompactionRequest{} }
+	m["etcdserverpb.Compare"] = func() proto.Message { return &etcdserverpb.Compare{} }
+	m["etcdserverpb.DeleteRangeRequest"] = func() proto.Message { return &etcdserverpb.DeleteRangeRequest{} }
+	m["etcdserverpb.DeleteRangeResponse"] = func() proto.Message { return &etcdserverpb.DeleteRangeResponse{} }
+	m["etcdserverpb.DowngradeVersionTestRequest"] = func() proto.Message { return &etcdserverpb.DowngradeVersionTestRequest{} }
+	m["etcdserverpb.InternalAuthenticateRequest"] = func() proto.Message { return &etcdserverpb.InternalAuthenticateRequest{} }
+	m["etcdserverpb.InternalRaftRequest"] = func() proto.Message { return &etcdserverpb.InternalRaftRequest{} }
+	m["etcdserverpb.LeaseCheckpoint"] = func() proto.Message { return &etcdserverpb.LeaseCheckpoint{} }
+	m["etcdserverpb.LeaseCheckpointRequest"] = func() proto.Message { return &etcdserverpb.LeaseCheckpointRequest{} }
+	m["etcdserverpb.LeaseGrantRequest"] = func() proto.Message { return &etcdserverpb.LeaseGrantRequest{} }
+	m["etcdserverpb.LeaseGrantResponse"] = func() proto.Message { return &etcdserverpb.LeaseGrantResponse{} }
+	m["etcdserverpb.LeaseRevokeRequest"] = func() proto.Message { return &etcdserverpb.LeaseRevokeRequest{} }
+	m["etcdserverpb.LeaseTimeToLiveResponse"] = func() proto.Message { return &etcdserverpb.LeaseTimeToLiveResponse{} }
+	m["etcdserverpb.Member"] = func() proto.Message { return &etcdserverpb.Member{} }
+	m["etcdserverpb.MemberListResponse"] = func() proto.Message { return &etcdserverpb.MemberListResponse{} }
+	m["etcdserverpb.Metadata"] = func() proto.Message { return &etcdserverpb.Metadata{} }
+	m["etcdserverpb.PutRequest"] = func() proto.Message { return &etcdserverpb.PutRequest{} }
+	m["etcdserverpb.PutResponse"] = func() proto.Message { return &etcdserverpb.PutResponse{} }
+	m["etcdserverpb.RangeRequest"] = func() proto.Message { return &etcdserverpb.RangeRequest{} }
+	m["etcdserverpb.RangeResponse"] = func() proto.Message { return &etcdserverpb.RangeResponse{} }
+	m["etcdserverpb.RequestHeader"] = func() proto.Message { return &etcdserverpb.RequestHeader{} }
+	m["etcdserverpb.RequestOp"] = func() proto.Message { return &etcdserverpb.RequestOp{} }
+	m["etcdserverpb.ResponseHeader"] = func() proto.Message { return &etcdserverpb.ResponseHeader{} }
+	m["etcdserverpb.ResponseOp"] = func() proto.Message { return &etcdserverpb.ResponseOp{} }
+	m["etcdserverpb.TxnRequest"] = func() proto.Message { return &etcdserverpb.TxnRequest{} }
+	m["etcdserverpb.TxnResponse"] = func() proto.Message { return &etcdserverpb.TxnResponse{} }
+	m["etcdserverpb.WatchCancelRequest"] = func() proto.Message { return &etcdserverpb.WatchCancelRequest{} }
+	m["etcdserverpb.WatchCreateRequest"] = func() proto.Message { return &etcdserverpb.WatchCreateRequest{} }
+	m["etcdserverpb.WatchProgressRequest"] = func() proto.Message { return &etcdserverpb.WatchProgressRequest{} }
+	m["etcdserverpb.WatchRequest"] = func() proto.Message { return &etcdserverpb.WatchRequest{} }
+	m["etcdserverpb.WatchResponse"] = func() proto.Message { return &etcdserverpb.WatchResponse{} }
+	m["leasepb.Lease"] = func() proto.Message { return &leasepb.Lease{} }
+	m["membershippb.Attributes"] = func() proto.Message { return &membershippb.Attributes{} }
+	m["membershippb.ClusterMemberAttrSetRequest"] = func() proto.Message { return &membershippb.ClusterMemberAttrSetRequest{} }
+	m["membershippb.ClusterVersionSetRequest"] = func() proto.Message { return &membershippb.ClusterVersionSetRequest{} }
+	m["membershippb.DowngradeInfoSetRequest"] = func() proto.Message { return &membershippb.DowngradeInfoSetRequest{} }
+	m["mvccpb.Event"] = func() proto.Message { return &mvccpb.Event{} }
+	m["mvccpb.KeyValue"] = func() proto.Message { return &mvccpb.KeyValue{} }
+	m["raftpb.ConfChange"] = func() proto.Message { return &raftpb.ConfChange{} }
+	m["raftpb.ConfChangeSingle"] = func() proto.Message { return &raftpb.ConfChangeSingle{} }
+	m["raftpb.ConfChangeV2"] = func() proto.Message { return &raftpb.ConfChangeV2{} }
+	m["raftpb.ConfState"] = func() proto.Message { return &raftpb.ConfState{} }
+	m["raftpb.Entry"] = func() proto.Message { return &raftpb.Entry{} }
+	m["raftpb.HardState"] = func() proto.Message { return &raftpb.HardState{} }
+	m["raftpb.Message"] = func() proto.Message { return &raftpb.Message{} }
+	m["raftpb.Snapshot"] = func() proto.Message { return &raftpb.Snapshot{} }
+	m["raftpb.SnapshotMetadata"] = func() proto.Message { return &raftpb.SnapshotMetadata{} }
+	m["walpb.Record"] = func() proto.Message { return &walpb.Record{} }
+	m["walpb.Snapshot"] = func() proto.Message { return &walpb.Snapshot{} }
+	return m
 }
 
 // pbOneofWrappers: each oneof holder's interface type, with its wrapper types.
@@ -887,6 +999,48 @@ func pbChain(tp pbType, d int) proto.Message {
 	return m
 }
 
+// pbUnknownEq: a and b (messages of one type) have the same unknown fields, at every level
+// (proto.Equal compares them as bytes, but not nil-ness or what pbEq checks; pbEq skips them).
+func pbUnknownEq(a, b proto.Message) bool {
+	return pbUnknownWalk(reflect.ValueOf(a), reflect.ValueOf(b))
+}
+
+func pbUnknownWalk(a, b reflect.Value) bool {
+	switch a.Kind() {
+	case reflect.Pointer:
+		if a.IsNil() || b.IsNil() {
+			return a.IsNil() == b.IsNil()
+		}
+		if am, ok := a.Interface().(proto.Message); ok {
+			if !bytes.Equal(am.ProtoReflect().GetUnknown(), b.Interface().(proto.Message).ProtoReflect().GetUnknown()) {
+				return false
+			}
+		}
+		return pbUnknownWalk(a.Elem(), b.Elem())
+	case reflect.Interface:
+		if a.IsNil() || b.IsNil() {
+			return a.IsNil() == b.IsNil()
+		}
+		return a.Elem().Type() == b.Elem().Type() && pbUnknownWalk(a.Elem(), b.Elem())
+	case reflect.Struct:
+		for i := 0; i < a.NumField(); i++ {
+			if a.Type().Field(i).IsExported() && !pbUnknownWalk(a.Field(i), b.Field(i)) {
+				return false
+			}
+		}
+	case reflect.Slice:
+		if a.Type().Elem().Kind() == reflect.Uint8 || a.Len() != b.Len() {
+			return a.Len() == b.Len()
+		}
+		for i := 0; i < a.Len(); i++ {
+			if !pbUnknownWalk(a.Index(i), b.Index(i)) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
 // pbEq: a and b are equal in their exported fields, strictly (nil and empty slices differ).
 func pbEq(a, b reflect.Value) bool {
 	switch a.Kind() {
@@ -925,12 +1079,31 @@ var pbStats struct {
 	marshalErrs, marshalOK int
 }
 
-// pbCheckMarshal: the codec's Marshal is real proto.Marshal: bytes, nil-or-not, error-or-not.
+// pbErrClass: the class of an error, from its text (the codec models no more than this): the
+// real messages (internal/impl's errInvalidUTF8, internal/errors' RequiredNotSet and
+// MismatchedSizeCalculation) and the codec's (pbcodec.Error's Msg) share these words.
+func pbErrClass(err error) string {
+	switch {
+	case err == nil:
+		return "nil"
+	case strings.Contains(err.Error(), "invalid UTF-8"):
+		return "utf8"
+	case strings.Contains(err.Error(), "required field"):
+		return "required"
+	case strings.Contains(err.Error(), "size mismatch"):
+		return "mismatch"
+	}
+	return "other"
+}
+
+// pbCheckMarshal: the codec's Marshal is real proto.Marshal: bytes, nil-or-not, error-or-not (with
+// pbExact, the same-package methods: also the error's class, and the bytes that come with it).
 func pbCheckMarshal(t *testing.T, m proto.Message) {
 	t.Helper()
 	want, werr := proto.Marshal(m)
 	got, gerr := pbMarshal(m)
-	if (werr != nil) != (gerr != nil) || (werr == nil && (!bytes.Equal(got, want) || (got == nil) != (want == nil))) {
+	if (werr != nil) != (gerr != nil) || ((werr == nil || pbExact) && (!bytes.Equal(got, want) || (got == nil) != (want == nil))) ||
+		(pbExact && pbErrClass(werr) != pbErrClass(gerr)) {
 		t.Fatalf("Marshal(%v):\n real  %x (nil %v) %v\n codec %x (nil %v) %v", m, want, want == nil, werr, got, got == nil, gerr)
 	}
 	if werr != nil {
@@ -1001,17 +1174,21 @@ func pbCheckUnmarshal(t *testing.T, r *rand.Rand, tp pbType, data []byte) bool {
 		}
 		werr = proto.Unmarshal(data, a)
 		gerr := pbUnmarshal(data, b)
-		if (werr != nil) != (gerr != nil) {
+		if (werr != nil) != (gerr != nil) || (pbExact && (pbErrClass(werr) == "required") != (pbErrClass(gerr) == "required")) {
 			t.Fatalf("Unmarshal(%x) into %s (pre-filled %v): real %v, codec %v", data, tp.name, fill, werr, gerr)
+		}
+		if werr != nil && !pbExact {
+			continue
+		}
+		// (with pbExact: what an error leaves in the message too, and the unknown fields)
+		if !pbEq(reflect.ValueOf(a), reflect.ValueOf(b)) || (pbExact && !pbUnknownEq(a, b)) {
+			t.Fatalf("Unmarshal(%x) into %s (pre-filled %v, error %v):\n real  %v\n codec %v", data, tp.name, fill, werr, a, b)
 		}
 		if werr != nil {
 			continue
 		}
-		if !pbEq(reflect.ValueOf(a), reflect.ValueOf(b)) {
-			t.Fatalf("Unmarshal(%x) into %s (pre-filled %v):\n real  %v\n codec %v", data, tp.name, fill, a, b)
-		}
-		d := tp.new() // the real one's value, without unknown fields
-		if err := (proto.UnmarshalOptions{DiscardUnknown: true}).Unmarshal(data, d); err != nil || !proto.Equal(d, b) {
+		d := tp.new() // the real one's value, without unknown fields (with pbExact: with them)
+		if err := (proto.UnmarshalOptions{DiscardUnknown: !pbExact}).Unmarshal(data, d); err != nil || !proto.Equal(d, b) {
 			t.Fatalf("Unmarshal(%x) into %s: not proto.Equal:\n real  %v\n codec %v", data, tp.name, a, b)
 		}
 	}
@@ -1027,7 +1204,7 @@ func pbCheckUnmarshalFresh(t *testing.T, tp pbType, data []byte) bool {
 	if (werr != nil) != (gerr != nil) {
 		t.Fatalf("Unmarshal(len %d) into %s: real %v, codec %v", len(data), tp.name, werr, gerr)
 	}
-	if werr == nil && !pbEq(reflect.ValueOf(a), reflect.ValueOf(b)) { // (a may have unknown fields)
+	if (werr == nil || pbExact) && (!pbEq(reflect.ValueOf(a), reflect.ValueOf(b)) || (pbExact && !pbUnknownEq(a, b))) {
 		t.Fatalf("Unmarshal(len %d) into %s: values differ", len(data), tp.name)
 	}
 	return werr == nil
@@ -1383,16 +1560,11 @@ func TestProtoFields(t *testing.T) {
 			if f.kind != protoreflect.MessageKind {
 				continue
 			}
-			var ft pbType
-			for _, u := range pbTypes() {
-				if pbFullName(u.new()) == f.ref {
-					ft = u
-				}
-			}
+			newf := pbAllNew[f.ref]
 			for k := 0; k < 40; k++ {
 				var data []byte
 				for j := 2 + r.Intn(2); j > 0; j-- {
-					m := ft.new()
+					m := newf()
 					pbRandFill(r, reflect.ValueOf(m).Elem(), 0)
 					e, err := proto.Marshal(m)
 					if err != nil {
@@ -1472,8 +1644,36 @@ func pbPanics(f func()) (p bool) {
 	return false
 }
 
-// TestProtoPanics: Unmarshal into a nil *T panics, as the real one does; the codec panics on a
-// value outside the codec types.
+// pbStuck runs f in a goroutine of its own and reports whether it blocked forever in an empty
+// select (a model's not-modelled point, models/README.md) rather than returning or panicking: that
+// goroutine's state in the runtime's goroutine dump. A stuck goroutine is never released.
+func pbStuck(f func()) bool {
+	ids := make(chan string, 1)
+	done := make(chan struct{})
+	go func() {
+		var b [64]byte
+		ids <- strings.Fields(string(b[:runtime.Stack(b[:], false)]))[1]
+		defer close(done)
+		defer func() { recover() }()
+		f()
+	}()
+	needle := "goroutine " + <-ids + " [select (no cases)"
+	for start := time.Now(); time.Since(start) < time.Minute; {
+		select {
+		case <-done:
+			return false
+		case <-time.After(time.Millisecond):
+		}
+		b := make([]byte, 1<<20)
+		if strings.Contains(string(b[:runtime.Stack(b, true)]), needle) {
+			return true
+		}
+	}
+	panic("pbStuck: f neither returned nor blocked in an empty select")
+}
+
+// TestProtoPanics: Unmarshal into a nil *T panics, as the real one does; outside the codec types
+// the codec blocks forever (not modelled; the methods' test helper pbModelOf panics instead).
 func TestProtoPanics(t *testing.T) {
 	for _, tp := range pbTypes() {
 		for _, data := range [][]byte{nil, {8, 1}} {
@@ -1486,8 +1686,18 @@ func TestProtoPanics(t *testing.T) {
 		}
 	}
 	for _, v := range []interface{}{nil, "x", 1, struct{}{}, &struct{}{}} {
-		if !pbPanics(func() { pbMarshal(v) }) || !pbPanics(func() { pbUnmarshal(nil, v) }) {
-			t.Fatalf("the codec does not panic on %#v", v)
+		if pbExact && v == nil { // the real Marshal of a nil interface: nil, nil (proto/encode.go:107)
+			if b, err := pbMarshal(v); b != nil || err != nil || !pbPanics(func() { pbUnmarshal(nil, v) }) {
+				t.Fatalf("the model on a nil interface: %v %v", b, err)
+			}
+			continue
+		}
+		if pbExact {
+			if !pbPanics(func() { pbMarshal(v) }) || !pbPanics(func() { pbUnmarshal(nil, v) }) {
+				t.Fatalf("pbModelOf does not panic on %#v", v)
+			}
+		} else if !pbStuck(func() { pbMarshal(v) }) || !pbStuck(func() { pbUnmarshal(nil, v) }) {
+			t.Fatalf("the codec does not block on %#v", v)
 		}
 	}
 }

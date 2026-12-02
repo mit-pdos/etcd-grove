@@ -27,12 +27,12 @@ namespace ExecOrd
 /-! ## The owners' payloads: a handler pre-accepts only payloads some owner had -/
 
 theorem ownInit_hMsg (S : Sys WCmd) (hR : Reachable S) {fr to : Nat} {m : Msg WCmd}
-    {rest : List (Msg WCmd)} (hnet : S.net fr to = m :: rest) (alive : Nat → Bool) :
+    {rest : List (Msg WCmd)} (hnet : Picked (S.net fr to) m rest) (alive : Nat → Bool) :
     IO (OwnInit S) (hMsg (S.rs to) alive m).2 := by
   have hI := initInv_reachable S hR
   have hRp := repInv_reachable S hR
   have hB := ballotInv_reachable S hR
-  have hmem : (fr, to, m) ∈ S.sent := hB.net fr to m (by rw [hnet]; exact List.mem_cons_self ..)
+  have hmem : (fr, to, m) ∈ S.sent := hB.net fr to m hnet.mem
   have hR' := hI.st to
   have hM := hI.msg fr to m hmem
   suffices h : IK (OwnInit S) (hMsg (S.rs to) alive m) from h.2
@@ -306,7 +306,7 @@ theorem invExec_handle {S : CSys} (hP : PHyp) (h0 : PH S) (hX : InvExec S) {S0 :
 
 theorem invExec_deliver {S : CSys} (hP : PHyp) (h0 : PH S) (hX : InvExec S) {fr to : Nat}
     {alive : Nat → Bool} {m : Msg WCmd} {rest : List (Msg WCmd)} (hto : to < nR)
-    (hnet : S.core.net fr to = m :: rest) (hh : S.handed fr to) :
+    (hnet : Picked (S.core.net fr to) m rest) (hh : S.handed fr to rest) :
     InvExec (S.deliver fr to alive m rest) := by
   unfold CSys.deliver
   refine invExec_handle hP h0 hX rfl rfl (reach_one (Step.deliver S.core fr to alive m rest hto hnet))
@@ -319,8 +319,7 @@ theorem invExec_deliver {S : CSys} (hP : PHyp) (h0 : PH S) (hX : InvExec S) {fr 
     by_cases ht : t = to
     · subst ht
       rw [upd_same, upd_same]
-      rw [hnet] at hW
-      exact suffix_tail hW (by rw [← hnet]; exact hh)
+      exact hh
     · rw [upd_same, upd_other _ _ _ _ ht]; exact ⟨W, hW⟩
   · rw [upd_other _ _ _ _ hf]; exact ⟨W, hW⟩
 

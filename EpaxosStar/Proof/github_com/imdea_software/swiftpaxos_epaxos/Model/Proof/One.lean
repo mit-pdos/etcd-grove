@@ -1121,7 +1121,7 @@ theorem oneInv_step {S S' : Sys C} (hR : Reachable S) (hI : OneInv S) (hs : Step
       ownB i lb.lastTriedBallot :=
     fun i x r lb hr hl => by have := (hO.st i x r lb hr hl).1; rw [hN.id i] at this; exact this
   cases hs with
-  | propose i alive props hi _ =>
+  | propose i alive props hi _ _ =>
     have hfresh : (S.rs i).inst ⟨(S.rs i).id, ((S.rs i).crtInstance (S.rs i).id + 1).toNat⟩ =
         none := by
       rw [hN.id i]
@@ -1132,7 +1132,7 @@ theorem oneInv_step {S S' : Sys C} (hR : Reachable S) (hI : OneInv S) (hs : Step
     have hI' : OneInv { S with net := upd S.net fr (upd (S.net fr) to rest) } :=
       ⟨hI.st, hI.msg, hI.src⟩
     have hsent : (fr, to, m) ∈ S.sent :=
-      hBl.net fr to m (by rw [hnet]; exact List.mem_cons_self ..)
+      hBl.net fr to m hnet.mem
     by_cases hm : ∃ a, m = .accept a
     · obtain ⟨a, rfl⟩ := hm
       have hob : ownB fr a.ballot := hO.msg fr to _ a.ballot hsent rfl

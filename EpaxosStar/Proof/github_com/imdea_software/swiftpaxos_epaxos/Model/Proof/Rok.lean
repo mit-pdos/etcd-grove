@@ -1292,7 +1292,7 @@ theorem rokInv_step {S S' : Sys C} (hR : Reachable S) (hI : RokInv S) (hs : Step
   have hB := ballotInv_reachable S hR
   have hBl := balInv_reachable S hR
   cases hs with
-  | propose i alive props hi _ =>
+  | propose i alive props hi _ _ =>
     refine hI.apply0 i (hPropose_qk (hI.st i) alive props (hN.low i _) (fun n hn => ?_))
     rw [hN.id i] at hn ⊢
     cases hh : (S.rs i).inst ⟨i, n⟩ with
@@ -1301,7 +1301,7 @@ theorem rokInv_step {S S' : Sys C} (hR : Reachable S) (hI : RokInv S) (hs : Step
       have := (hN.st i).1 _ r hh
       simp only [okName, ownerCrt] at this; omega
   | deliver fr to alive m rest _ hnet =>
-    have hmem : (fr, to, m) ∈ S.sent := hB.net fr to m (by rw [hnet]; exact List.mem_cons_self ..)
+    have hmem : (fr, to, m) ∈ S.sent := hB.net fr to m hnet.mem
     have hI0 : RokInv ({ S with net := upd S.net fr (upd (S.net fr) to rest) } : Sys C) :=
       ⟨hI.st, hI.dv, hI.rep⟩
     by_cases hp : ∃ pm, m = .prepare pm
