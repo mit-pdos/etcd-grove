@@ -470,10 +470,10 @@ theorem recoverSnapshot.wp_proof
     -- (bootstrap restart S4-A) a boot swap: the closed backend's batch-lock mirror half, out of its stopped
     -- view, makes the old names dead
     iunfold bStopView at Hsv
-    icases Hsv with ⟨HW0v, Hsv⟩
-    ihave Hsv : bStopView (GF := GF) γo P0 iprop(True) Pk0 D0 $$ [Hsv]
-    · iunfold bStopView; iframe Hsv
-    ihave ⟨%x, Hx⟩ := HW0 $$ HW0v
+    icases Hsv with ⟨HWv, HPk0v, Hsv⟩
+    ihave Hsv : bStopView (GF := GF) γo P0 W0 iprop(True) D0 $$ [HWv Hsv]
+    · iunfold bStopView; iframe HWv Hsv
+    ihave ⟨%x, Hx⟩ := HW0 $$ HPk0v
     wp_apply (wp_ci_swapBoot hSB γA cil s ⟨W64 0, π0.m0.1, W64 0, false⟩ (futPhys π0 γB) jf γcf
         (rsbBe bo) (rsbBe b) rt x rfl rfl hok hle')
       $$ [Hst Hown Hrt Hmt Hwr Htcf Htok Hx] as ⟨Hst, #Hreg', Hfs, Htok, Hown, Hrt⟩
