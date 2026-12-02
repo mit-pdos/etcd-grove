@@ -58,9 +58,16 @@ def Sys.apply (S : Sys C) (i : Nat) (σ : RState C) (outs : List (Out C)) : Sys 
 
 /-- The steps. -/
 inductive Step : Sys C → Sys C → Prop where
-  /-- replica `i` takes a batch of proposals (`handlePropose`) -/
+  /-- replica `i` takes a batch of proposals (`handlePropose`). No proposed command is a `NONE`
+  op: `handlePropose` accepts any op, but a batch that is one `NONE` command is `isNop`, and
+  `invalidating` skips a committed Nop, so a conflicting command can commit without it in its
+  deps and a later recovery of it commits `nopVal`, a value different from the one it was
+  fast-committed with: Agreement (and `fastSafe`) would be false of the model (the trace: helper
+  h134's design, §0, recorded in `nonissues/epaxos-star-none-op-proposal-breaks-agreement.md`).
+  The driver (`examples/epaxosnet`) proposes only GET, PUT and SCAN, which discharges the premise
+  (M3). -/
   | propose (S : Sys C) (i : Nat) (alive : Nat → Bool) (props : List (Proposal C)) :
-      i < nR → props ≠ [] →
+      i < nR → props ≠ [] → (∀ p ∈ props, EpCmd.isNone p.cmd = false) →
       Step S (let r := hPropose (S.rs i) alive props; S.apply i r.1 r.2)
   /-- replica `to` handles the head of the stream from `fr` -/
   | deliver (S : Sys C) (fr to : Nat) (alive : Nat → Bool) (m : Msg C) (rest : List (Msg C)) :

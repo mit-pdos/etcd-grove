@@ -690,7 +690,7 @@ theorem initInv_step {S S' : Sys C} (hN : NamesInv S) (hB : BallotInv S) (hRp : 
   have hmo : ∀ x c s d, OwnInit S x c s d → OwnInit S' x c s d :=
     ownInit_mono (fun a h => hG.evs.subset h)
   cases hs with
-  | propose i alive props hi _ =>
+  | propose i alive props hi _ _ =>
     refine hI.apply i (hPropose_ik ((hI.st i).mono hmo) alive props ?_)
     intro x b c s d v ho
     obtain ⟨hx, hb⟩ := hPropose_pa (S.rs i) alive props x b c s d v ho

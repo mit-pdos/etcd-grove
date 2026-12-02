@@ -1292,7 +1292,7 @@ theorem rokInv_step {S S' : Sys C} (hR : Reachable S) (hI : RokInv S) (hs : Step
   have hB := ballotInv_reachable S hR
   have hBl := balInv_reachable S hR
   cases hs with
-  | propose i alive props hi _ =>
+  | propose i alive props hi _ _ =>
     refine hI.apply0 i (hPropose_qk (hI.st i) alive props (hN.low i _) (fun n hn => ?_))
     rw [hN.id i] at hn ⊢
     cases hh : (S.rs i).inst ⟨i, n⟩ with
