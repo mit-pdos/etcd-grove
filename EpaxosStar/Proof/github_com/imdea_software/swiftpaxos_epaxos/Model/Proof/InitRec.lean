@@ -588,7 +588,7 @@ theorem aInit_step {S S' : Sys C} (hR : Reachable S) (hB : BallotInv S) (hRp : R
     exact hA.apply i (hPropose_a ((hA i).mono (fun e he => mem_apply_evs.mpr (Or.inl he))) alive
       props (fun e ho => mem_apply_evs.mpr (Or.inr ⟨rfl, ho⟩)))
   | deliver fr to alive m rest _ hnet =>
-    have hmem : (fr, to, m) ∈ S.sent := hB.net fr to m (by rw [hnet]; exact List.mem_cons_self ..)
+    have hmem : (fr, to, m) ∈ S.sent := hB.net fr to m hnet.mem
     have hA0 : AInit ({ S with net := upd S.net fr (upd (S.net fr) to rest) } : Sys C) := hA
     refine hA0.apply to ?_
     have hAt := (hA to).mono (E' := fun e => (to, e) ∈ (({ S with net := upd S.net fr (upd (S.net fr) to rest) } : Sys C).apply to (hMsg (S.rs to) alive m).1 (hMsg (S.rs to) alive m).2).evs)

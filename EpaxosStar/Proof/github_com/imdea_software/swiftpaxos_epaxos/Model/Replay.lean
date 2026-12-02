@@ -63,12 +63,12 @@ theorem exec1_step {S S' : Sys C} {a : Act C} (h : exec1 S a = some S') : Step S
     · simp only [hto, ↓reduceIte] at h
       cases hm : S.net fr to with
       | nil => rw [hm] at h; cases h
-      | cons m rest => rw [hm] at h; cases h; exact Step.deliver S fr to _ m rest hto hm
+      | cons m rest => rw [hm] at h; cases h; exact Step.deliver S fr to _ m rest hto ⟨[], rest, hm, rfl⟩
     · simp [hto] at h
   | lose fr to =>
     simp only [exec1] at h
     split at h
-    · rename_i m rest hm; cases h; exact Step.lose S fr to m rest hm
+    · rename_i m rest hm; cases h; exact Step.lose S fr to m rest ⟨[], rest, hm, rfl⟩
     · cases h
   | recover i al x =>
     simp only [exec1] at h
