@@ -438,3 +438,14 @@ from the client's counter, which stays below its address's call budget (`client.
 `3 <= ns` for the AppendEntries/vote/pre-vote reports' laws (`TracerAe`, `TracerApply`, `RxRep`: `hn`).
 So, by the decision's condition, `MinServers = 3` stays. Lowering it to 2 would need no proof change;
 dropping it needs the one-server case of those laws proved. For the lead.
+
+**Landing prep (2026-12-02, helper h69, branch `hraft-plain-m/2026-12-02`).** lean merged (the shared
+lists, `PLAIN_PARTS`, `DRIVERS`, goose's projects, lakefile, tier-linking, gates' codec list, CLAUDE.md:
+both sides kept; generated files regenerated). The workload's address check is the shared
+`examples/lib/scw`'s (notes/scw.md): `hraftnet.WellFormed` and `antithesis.WellFormed` (the
+collector's address) call `scw.AddrOk`; hraftnet's copy of `AddrOk`/`decimal` (byte-identical) and
+its specs and proofs deleted; the two `WellFormed` proofs take `scw.AddrOk.spec`, linked to
+`EtcdGrove.scw.wp_AddrOk` (`etc/hraftnet-link.py`'s `EXT`); `hraftnet/BootLinked` and
+`antithesis/ProgsLinked` run scw's initializer. The kit-named proof identifiers are renamed (`HK` ->
+`HCluster`, `kitQ`/`kitFC`/`kitSS`/... -> `clusterQ`/..., `*_of_kit` -> `*_of_cluster`, also in
+`etc/hraft-codec.py`); the module names `Kit*.lean` stay. No statement text changed.
