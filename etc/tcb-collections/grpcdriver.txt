@@ -25,7 +25,6 @@ axiom grpcProtoCodec
 axiom grpcResolverAt
 axiom grpcSrvAtLis
 axiom grpcStatsHandlerOk
-axiom grpcWrotePeer
 axiom metadata.AppendToOutgoingContext.wp_proof
 axiom metadata.FromIncomingContext.wp_proof
 axiom pbStringValueRT_repReg

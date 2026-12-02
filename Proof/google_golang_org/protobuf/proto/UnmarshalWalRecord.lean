@@ -1,14 +1,17 @@
 /-
-The proof of `Spec/google_golang_org/protobuf/proto/UnmarshalWalRecord.lean`: from
-`proto.UnmarshalPb.spec` at the registered `walpb.Record` (`pbRecordC`, `pbRecordC_reg`): a success
-is D1 (the bytes decode to the record, `recDecode`), the decoded object owned whole (`recOwnC`) is
-an `ownRec`; a failure means by D2 that the bytes are no record's encoding (the encoder's records
-have no unknown fields, so their contents are valid).
+The proof of `Spec/google_golang_org/protobuf/proto/UnmarshalWalRecord.lean`, over the protobuf model's
+code (#37 stage S3c2; until 2026-12-02 from the trust-boundary `proto.UnmarshalPb.spec` at the
+registered `walpb.Record`): `Unmarshal` calls `modelUnmarshal` with the default options
+(`proto.modelUnmarshalRecord`, through `modelOf` to `PbModelUnmarshal`). A success decodes the bytes
+to the record (`recDecodeC`, whose model is `recDecode`'s: `recDecodeRaw_eq`), the decoded object owned
+whole (`recOwnC`) is an `ownRec`; a failure means the bytes are no record's encoding: the encoder's
+records (`recOf`) have no unknown fields, so they decode back (`recEncC_ok`, their size below `2^63`
+as the input's length is).
 -/
 module
 
 public import Spec.google_golang_org.protobuf.proto.UnmarshalWalRecord
-public import Spec.google_golang_org.protobuf.proto.UnmarshalPb
+public import Spec.google_golang_org.protobuf.proto.modelUnmarshalRecord
 
 @[expose] public section
 
@@ -59,41 +62,53 @@ end lemmas
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
+variable [google_golang_org.protobuf.proto.Assumptions]
+variable [go_etcd_io.etcd.server.v3.storage.wal.walpb.Assumptions]
 
-theorem decC_ownRec (l : Loc) (c : (pbRecordC (GF := GF)).data.C) :
-    (pbRecordC (GF := GF)).data.decC l c ⊢ ownRec l ((pbRecordC (GF := GF)).data.modelOf c) :=
-  recOwnC_ownRec (hG := hG) l c
+/-- A failed decode: no WAL record encodes to `bs` (whose length is a slice's). -/
+theorem recDecodeC_none_uFail (bs : List w8) (hlen : bs.length < 2 ^ 63)
+    (h : recDecodeC bs = none) : UFail walCodec bs := by
+  intro r hr
+  have he : walCodec.encRec r = recEnc (recOf r) := rfl
+  rw [he] at hr
+  have hs : recSize (recOf r) < 2 ^ 63 := by rw [← recEnc_length, ← hr]; exact hlen
+  have hok := recEncC_ok (recOf r) (by rw [recOf_uf]; exact ufWire.nil) hs
+  rw [← hr] at hok
+  unfold recDecode at hok
+  rw [recDecodeRaw_eq, h] at hok
+  cases hok
 
-theorem proto.UnmarshalWalRecord.wp_proof (HPb : proto.UnmarshalPb.spec (GF := GF) (hG := hG)) :
+theorem proto.UnmarshalWalRecord.wp_proof
+    (wp_mu : proto.modelUnmarshalRecord.spec (GF := GF) (hG := hG)) :
     proto.UnmarshalWalRecord.spec (GF := GF) (hG := hG) := by
   intro b bs dq l
-  have H := HPb pbRecordC pbRecordC_reg b bs dq l
-  simp only [pbRecordC_ty] at H
-  iintro %Φ ⟨#Hinit, Hb, Hl⟩ HΦ
-  iapply H $$ [Hb Hl]
-  · iframe; iframe Hinit
-  iintro !> %err ⟨Hb, %Hok, Hdec⟩
-  by_cases he : err = GoInterface.nil
-  · subst he
-    ihave ⟨%c, Hm, %Hc⟩ := Hdec $$ %rfl
-    obtain ⟨hw, -, -, -⟩ := Hc
-    iapply HΦ
-    iframe Hb
-    ileft
-    iexists (pbRecordC (GF := GF)).data.modelOf c
-    isplitr
-    · ipureintro; exact ⟨rfl, hw⟩
-    iapply decC_ownRec l c
-    iexact Hm
-  · iapply HΦ
-    iframe Hb
+  simp only [pbRecordC_blank]
+  wp_start as ⟨Hb, Hl⟩
+  ihave %Hlen := ownSlice_len _ _ _ $$ Hb
+  wp_auto
+  wp_apply (wp_mu _ l _ b dq bs rfl rfl rfl rfl rfl (Or.inr rfl)) $$ [$Hl $Hb] as %err ⟨Hb, Hr⟩
+  iapply HΦ
+  iframe Hb
+  cases hc : recDecodeC bs with
+  | none =>
+    icases Hr with %Herr
     iright
     ipureintro
-    refine ⟨he, fun r hr => he (Hok ⟨recOf r, trivial, ?_, ?_⟩)⟩
-    · exact (pbRecordC_ufValid _).2 (by rw [recOf_uf]; exact ufWire.nil)
-    · rw [pbEncC_pbRecordC]; exact hr
+    refine ⟨Herr, recDecodeC_none_uFail bs ?_ hc⟩
+    have := Hlen.1; word
+  | some c =>
+    icases Hr with ⟨%Herr, Hm⟩
+    ileft
+    iexists c.model
+    isplitr
+    · ipureintro
+      refine ⟨Herr, ?_⟩
+      show recDecode bs = some c.model
+      unfold recDecode; rw [recDecodeRaw_eq, hc]; rfl
+    iapply recOwnC_ownRec l c
+    iexact Hm
 
 end proof
 

@@ -72,8 +72,6 @@ axiom grpc.WithKeepaliveParams.wp_proof
 axiom grpcConn
 axiom grpcConn_persistent
 axiom grpcResolverAt
-axiom grpcWrotePeer
-axiom grpclog.SetLoggerV2.wp_proof
 axiom http.Flush_ok
 axiom http.NewRequest_ok
 axiom http.ReadAll_resp_ok
@@ -123,7 +121,6 @@ axiom pbRangeResponseT_reg
 axiom pbTxnRequestT_reg
 axiom pbTxnResponseT_reg
 axiom pbutil.MustUnmarshalMessage.wp_proof
-axiom peer.Peer.String.wp_proof
 axiom promSrvMetrics
 axiom prometheus.CounterVec.WithLabelValues.wp_proof
 axiom prometheus.GaugeVec.With.wp_proof

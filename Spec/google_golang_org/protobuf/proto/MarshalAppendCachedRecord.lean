@@ -1,8 +1,11 @@
 /-
 `proto.MarshalOptions{UseCachedSize: true}.MarshalAppend` of a `walpb.Record` at its wire content
-(what the WAL's `encode` calls, `server/storage/wal/encoder.go:78-91`): the trust boundary (protobuf-go
-is names-only), at the registered pair of `walpb.Record` (`pbModelOf`, the part's `InvProto.lean`).
-Lean-first; **pending the user's review**.
+(what the WAL's `encode` calls, `server/storage/wal/encoder.go:78-91`), at the registered pair of
+`walpb.Record` (`pbModelOf`, the part's `InvProto.lean`). Until 2026-12-02 an axiom at the trust boundary;
+since #37 stage S3c2 a theorem over the protobuf model's code (`models/protobuf-go/proto`: `MarshalAppend`,
+`modelOf`, `modelMarshal`, `growcap`) and `walpb.Record`'s generated `PbModel*` methods
+(`Proof/google_golang_org/protobuf/proto/MarshalAppendCachedRecord.lean`), the model's agreement with
+protobuf-go being D1's one trusted step. Lean-first.
 -/
 module
 

@@ -126,15 +126,16 @@ structure BootG (G : GoString → IProp GF) : Prop where
   e_google_golang_org_protobuf_internal_pragma : G pkg_id.google_golang_org.protobuf.internal.pragma = isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.internal.pragma
   e_google_golang_org_protobuf_internal_impl : G pkg_id.google_golang_org.protobuf.internal.impl = isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.internal.impl
   e_google_golang_org_protobuf_runtime_protoimpl : G pkg_id.google_golang_org.protobuf.runtime.protoimpl = isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.runtime.protoimpl
+  e_google_golang_org_protobuf_encoding_protowire : G pkg_id.google_golang_org.protobuf.encoding.protowire = isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.encoding.protowire
   e_google_golang_org_protobuf_proto : G pkg_id.google_golang_org.protobuf.proto = isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto
   e_raxos_proto : G pkg_id.raxos.proto = isPkgInit (PROP := IProp GF) pkg_id.raxos.proto
+  e_models_lab_pbcodec : G pkg_id.models_lab.pbcodec = isPkgInit (PROP := IProp GF) pkg_id.models_lab.pbcodec
   e_raxos_proto_client : G pkg_id.raxos.proto.client = isPkgInit (PROP := IProp GF) pkg_id.raxos.proto.client
   e_google_golang_org_grpc_grpclog_internal : G pkg_id.google_golang_org.grpc.grpclog.internal = isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.grpclog.internal
   e_google_golang_org_grpc_grpclog : G pkg_id.google_golang_org.grpc.grpclog = isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.grpclog
   e_google_golang_org_grpc_connectivity : G pkg_id.google_golang_org.grpc.connectivity = isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.connectivity
   e_google_golang_org_grpc_internal : G pkg_id.google_golang_org.grpc.internal = isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.internal
   e_google_golang_org_grpc_codes : G pkg_id.google_golang_org.grpc.codes = isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.codes
-  e_models_lab_pbcodec : G pkg_id.models_lab.pbcodec = isPkgInit (PROP := IProp GF) pkg_id.models_lab.pbcodec
   e_google_golang_org_protobuf_types_known_anypb : G pkg_id.google_golang_org.protobuf.types.known.anypb = isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.types.known.anypb
   e_google_golang_org_genproto_googleapis_rpc_status : G pkg_id.google_golang_org.genproto.googleapis.rpc.status = isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.genproto.googleapis.rpc.status
   e_google_golang_org_grpc_internal_status : G pkg_id.google_golang_org.grpc.internal.status = isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.internal.status
@@ -383,17 +384,25 @@ theorem wf_google_golang_org_protobuf_runtime_protoimpl {G : GoString → IProp 
     GetIsPkgInitProp pkg_id.google_golang_org.protobuf.runtime.protoimpl G :=
   And.intro h.e_google_golang_org_protobuf_runtime_protoimpl ⟨wf_google_golang_org_protobuf_internal_impl h, True.intro⟩
 
+theorem wf_google_golang_org_protobuf_encoding_protowire {G : GoString → IProp GF} (h : BootG G) :
+    GetIsPkgInitProp pkg_id.google_golang_org.protobuf.encoding.protowire G :=
+  And.intro h.e_google_golang_org_protobuf_encoding_protowire True.intro
+
 theorem wf_google_golang_org_protobuf_proto {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.google_golang_org.protobuf.proto G :=
-  And.intro h.e_google_golang_org_protobuf_proto ⟨wf_google_golang_org_protobuf_reflect_protoreflect h, wf_google_golang_org_protobuf_internal_pragma h, True.intro⟩
+  And.intro h.e_google_golang_org_protobuf_proto ⟨wf_google_golang_org_protobuf_reflect_protoreflect h, wf_google_golang_org_protobuf_encoding_protowire h, wf_google_golang_org_protobuf_internal_pragma h, True.intro⟩
 
 theorem wf_raxos_proto {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.raxos.proto G :=
   And.intro h.e_raxos_proto ⟨wf_io h, True.intro⟩
 
+theorem wf_models_lab_pbcodec {G : GoString → IProp GF} (h : BootG G) :
+    GetIsPkgInitProp pkg_id.models_lab.pbcodec G :=
+  And.intro h.e_models_lab_pbcodec True.intro
+
 theorem wf_raxos_proto_client {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.raxos.proto.client G :=
-  And.intro h.e_raxos_proto_client ⟨wf_google_golang_org_protobuf_reflect_protoreflect h, wf_google_golang_org_protobuf_runtime_protoimpl h, wf_reflect h, wf_sync h, wf_encoding_binary h, wf_google_golang_org_protobuf_proto h, wf_io h, wf_raxos_proto h, True.intro⟩
+  And.intro h.e_raxos_proto_client ⟨wf_google_golang_org_protobuf_reflect_protoreflect h, wf_google_golang_org_protobuf_runtime_protoimpl h, wf_reflect h, wf_sync h, wf_encoding_binary h, wf_google_golang_org_protobuf_proto h, wf_io h, wf_raxos_proto h, wf_models_lab_pbcodec h, wf_sync_atomic h, True.intro⟩
 
 theorem wf_google_golang_org_grpc_grpclog_internal {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.google_golang_org.grpc.grpclog.internal G :=
@@ -414,10 +423,6 @@ theorem wf_google_golang_org_grpc_internal {G : GoString → IProp GF} (h : Boot
 theorem wf_google_golang_org_grpc_codes {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.google_golang_org.grpc.codes G :=
   And.intro h.e_google_golang_org_grpc_codes ⟨wf_strconv h, wf_google_golang_org_grpc_internal h, True.intro⟩
-
-theorem wf_models_lab_pbcodec {G : GoString → IProp GF} (h : BootG G) :
-    GetIsPkgInitProp pkg_id.models_lab.pbcodec G :=
-  And.intro h.e_models_lab_pbcodec True.intro
 
 theorem wf_google_golang_org_protobuf_types_known_anypb {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.google_golang_org.protobuf.types.known.anypb G :=
@@ -469,7 +474,7 @@ theorem wf_google_golang_org_grpc_credentials_insecure {G : GoString → IProp G
 
 theorem wf_google_golang_org_grpc_metadata {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.google_golang_org.grpc.metadata G :=
-  And.intro h.e_google_golang_org_grpc_metadata ⟨wf_context h, wf_strings h, wf_google_golang_org_grpc_internal h, True.intro⟩
+  And.intro h.e_google_golang_org_grpc_metadata ⟨wf_context h, wf_fmt h, wf_strings h, wf_google_golang_org_grpc_internal h, True.intro⟩
 
 theorem wf_google_golang_org_grpc_stats {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.google_golang_org.grpc.stats G :=
@@ -493,7 +498,7 @@ theorem wf_google_golang_org_grpc_internal_metadata {G : GoString → IProp GF} 
 
 theorem wf_google_golang_org_grpc_peer {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.google_golang_org.grpc.peer G :=
-  And.intro h.e_google_golang_org_grpc_peer ⟨wf_net h, wf_google_golang_org_grpc_credentials h, True.intro⟩
+  And.intro h.e_google_golang_org_grpc_peer ⟨wf_fmt h, wf_net h, wf_strings h, wf_google_golang_org_grpc_credentials h, True.intro⟩
 
 theorem wf_google_golang_org_grpc_internal_grpcsync {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.google_golang_org.grpc.internal.grpcsync G :=
@@ -802,20 +807,30 @@ theorem wfO_google_golang_org_protobuf_runtime_protoimpl {G : GoString → IProp
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.google_golang_org.protobuf.runtime.protoimpl ∉ ownedPkgs) (hS _ hm))).trans
     h.e_google_golang_org_protobuf_runtime_protoimpl) ⟨wfO_google_golang_org_protobuf_internal_impl h S hS, True.intro⟩
 
+theorem wfO_google_golang_org_protobuf_encoding_protowire {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
+    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.google_golang_org.protobuf.encoding.protowire (gOff S G) :=
+  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.google_golang_org.protobuf.encoding.protowire ∉ ownedPkgs) (hS _ hm))).trans
+    h.e_google_golang_org_protobuf_encoding_protowire) True.intro
+
 theorem wfO_google_golang_org_protobuf_proto {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.google_golang_org.protobuf.proto (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.google_golang_org.protobuf.proto ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_google_golang_org_protobuf_proto) ⟨wfO_google_golang_org_protobuf_reflect_protoreflect h S hS, wfO_google_golang_org_protobuf_internal_pragma h S hS, True.intro⟩
+    h.e_google_golang_org_protobuf_proto) ⟨wfO_google_golang_org_protobuf_reflect_protoreflect h S hS, wfO_google_golang_org_protobuf_encoding_protowire h S hS, wfO_google_golang_org_protobuf_internal_pragma h S hS, True.intro⟩
 
 theorem wfO_raxos_proto {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.raxos.proto (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.raxos.proto ∉ ownedPkgs) (hS _ hm))).trans
     h.e_raxos_proto) ⟨wfO_io h S hS, True.intro⟩
 
+theorem wfO_models_lab_pbcodec {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
+    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.models_lab.pbcodec (gOff S G) :=
+  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.models_lab.pbcodec ∉ ownedPkgs) (hS _ hm))).trans
+    h.e_models_lab_pbcodec) True.intro
+
 theorem wfO_raxos_proto_client {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.raxos.proto.client (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.raxos.proto.client ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_raxos_proto_client) ⟨wfO_google_golang_org_protobuf_reflect_protoreflect h S hS, wfO_google_golang_org_protobuf_runtime_protoimpl h S hS, wfO_reflect h S hS, wfO_sync h S hS, wfO_encoding_binary h S hS, wfO_google_golang_org_protobuf_proto h S hS, wfO_io h S hS, wfO_raxos_proto h S hS, True.intro⟩
+    h.e_raxos_proto_client) ⟨wfO_google_golang_org_protobuf_reflect_protoreflect h S hS, wfO_google_golang_org_protobuf_runtime_protoimpl h S hS, wfO_reflect h S hS, wfO_sync h S hS, wfO_encoding_binary h S hS, wfO_google_golang_org_protobuf_proto h S hS, wfO_io h S hS, wfO_raxos_proto h S hS, wfO_models_lab_pbcodec h S hS, wfO_sync_atomic h S hS, True.intro⟩
 
 theorem wfO_google_golang_org_grpc_grpclog_internal {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.google_golang_org.grpc.grpclog.internal (gOff S G) :=
@@ -841,11 +856,6 @@ theorem wfO_google_golang_org_grpc_codes {G : GoString → IProp GF} (h : BootG 
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.google_golang_org.grpc.codes (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.google_golang_org.grpc.codes ∉ ownedPkgs) (hS _ hm))).trans
     h.e_google_golang_org_grpc_codes) ⟨wfO_strconv h S hS, wfO_google_golang_org_grpc_internal h S hS, True.intro⟩
-
-theorem wfO_models_lab_pbcodec {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
-    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.models_lab.pbcodec (gOff S G) :=
-  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.models_lab.pbcodec ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_models_lab_pbcodec) True.intro
 
 theorem wfO_google_golang_org_protobuf_types_known_anypb {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.google_golang_org.protobuf.types.known.anypb (gOff S G) :=
@@ -910,7 +920,7 @@ theorem wfO_google_golang_org_grpc_credentials_insecure {G : GoString → IProp 
 theorem wfO_google_golang_org_grpc_metadata {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.google_golang_org.grpc.metadata (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.google_golang_org.grpc.metadata ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_google_golang_org_grpc_metadata) ⟨wfO_context h S hS, wfO_strings h S hS, wfO_google_golang_org_grpc_internal h S hS, True.intro⟩
+    h.e_google_golang_org_grpc_metadata) ⟨wfO_context h S hS, wfO_fmt h S hS, wfO_strings h S hS, wfO_google_golang_org_grpc_internal h S hS, True.intro⟩
 
 theorem wfO_google_golang_org_grpc_stats {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.google_golang_org.grpc.stats (gOff S G) :=
@@ -940,7 +950,7 @@ theorem wfO_google_golang_org_grpc_internal_metadata {G : GoString → IProp GF}
 theorem wfO_google_golang_org_grpc_peer {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.google_golang_org.grpc.peer (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.google_golang_org.grpc.peer ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_google_golang_org_grpc_peer) ⟨wfO_net h S hS, wfO_google_golang_org_grpc_credentials h S hS, True.intro⟩
+    h.e_google_golang_org_grpc_peer) ⟨wfO_fmt h S hS, wfO_net h S hS, wfO_strings h S hS, wfO_google_golang_org_grpc_credentials h S hS, True.intro⟩
 
 theorem wfO_google_golang_org_grpc_internal_grpcsync {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.google_golang_org.grpc.internal.grpcsync (gOff S G) :=

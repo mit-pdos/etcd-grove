@@ -8,9 +8,11 @@ public import GeneratedProof.google_golang_org.protobuf.proto
 public import GeneratedProof.google_golang_org.protobuf.reflect.protoreflect
 public import GeneratedProof.google_golang_org.protobuf.runtime.protoimpl
 public import Perennial.GeneratedProof.io
+public import Net.GeneratedProof.models_lab.pbcodec
 public import QuePaxa.GeneratedProof.raxos.proto
 public import Perennial.GeneratedProof.reflect
 public import Perennial.GeneratedProof.sync
+public import Perennial.GeneratedProof.sync.atomic
 public import Perennial.Golang.Theory
 public import QuePaxa.Code.raxos.proto.client
 

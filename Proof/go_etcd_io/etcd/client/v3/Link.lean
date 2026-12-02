@@ -179,6 +179,7 @@ public import Proof.google_golang_org.grpc.status.Errorf
 public import Proof.google_golang_org.grpc.status.FromError
 public import Proof.go_etcd_io.etcd.client.v3.streamKeyFromCtx
 public import Proof.strings.SplitN
+public import Proof.strings.ToLower
 public import Proof.time.Time__IsZero
 public import Proof.go_etcd_io.etcd.client.v3.toLeaseTimeToLiveRequest
 public import Proof.go_etcd_io.etcd.client.v3.txn__Commit
@@ -452,6 +453,10 @@ theorem v3.WatchResponse.wp_IsProgressNotify :
 theorem context.wp_TODO :
     EtcdGrove.context.TODO.spec (GF := GF) (hG := hG) :=
   EtcdGrove.context.TODO.wp_proof
+
+theorem strings.wp_ToLower :
+    EtcdGrove.strings.ToLower.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.strings.ToLower.wp_proof
 
 theorem time.Time.wp_IsZero :
     EtcdGrove.time.Time.IsZero.spec (GF := GF) (hG := hG) :=
@@ -1014,7 +1019,7 @@ theorem leaseClient.wp_LeaseTimeToLive :
 
 theorem metadata.wp_FromOutgoingContext :
     EtcdGrove.metadata.FromOutgoingContext.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.metadata.FromOutgoingContext.wp_proof
+  EtcdGrove.metadata.FromOutgoingContext.wp_proof strings.wp_ToLower
 
 theorem v3.wp_newBlockLogger [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions] :
     EtcdGrove.newBlockLogger.spec (GF := GF) (hG := hG) :=

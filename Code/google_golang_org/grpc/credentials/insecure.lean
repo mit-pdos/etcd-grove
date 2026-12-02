@@ -60,6 +60,22 @@ noncomputable def NewCredentials.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore _root_.Perennial.google_golang_org.grpc.credentials.TransportCredentials.ty))) (Pair (Var "$res0") (Var "$r0")))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.credentials.TransportCredentials.ty))) (Var "$res0")))))
 
+/-- AuthType returns the type of info as a string.
+
+    go: insecure.go:70:13 -/
+noncomputable def info.AuthType.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV BAnon
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "$r0" (Val #(go!"insecure"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0"))))))
+
 noncomputable instance info' : PkgInfo pkg_id.google_golang_org.grpc.credentials.insecure where
   pkgImportedPkgs := [pkg_id.google_golang_org.grpc.credentials]
 
@@ -129,6 +145,9 @@ class info.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSem
   set_CommonAuthInfo : ∀ (x : info) (y : _root_.Perennial.google_golang_org.grpc.credentials.CommonAuthInfo), go.IsGoStepPureDetTagged under (StructFieldSet info.underlying go!"CommonAuthInfo") (PairV #x #y) (Val #(({ x with CommonAuthInfo' := y } : info)))
   method_set : go.MethodSetIs info.ty [(go!"AuthType", (some (go.signature.Signature [] false [go.string]))), (go!"GetCommonAuthInfo", (some (go.signature.Signature [] false [_root_.Perennial.google_golang_org.grpc.credentials.CommonAuthInfo.ty]))), (go!"ValidateAuthority", (some (go.signature.Signature [go.string] false [go.error])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType info.ty) [(go!"AuthType", (some (go.signature.Signature [] false [go.string]))), (go!"GetCommonAuthInfo", (some (go.signature.Signature [] false [_root_.Perennial.google_golang_org.grpc.credentials.CommonAuthInfo.ty]))), (go!"ValidateAuthority", (some (go.signature.Signature [go.string] false [go.error])))]
+  AuthType_unfold : MethodUnfold info.ty go!"AuthType" info.AuthType.impl
+  ptr_AuthType_unfold : MethodUnfold (go.GoType.PointerType info.ty) go!"AuthType" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve info.ty go!"AuthType"))) (App (Val (GoInstruction (GoLoad info.ty))) (Var "$r"))))
 
 attribute [instance] info.TypeAssumptions.type_repr
   info.TypeAssumptions.underlying
@@ -136,6 +155,8 @@ attribute [instance] info.TypeAssumptions.type_repr
   info.TypeAssumptions.set_CommonAuthInfo
   info.TypeAssumptions.method_set
   info.TypeAssumptions.ptr_method_set
+  info.TypeAssumptions.AuthType_unfold
+  info.TypeAssumptions.ptr_AuthType_unfold
 
 structure insecureBundle [GooseExts] where
   mk ::

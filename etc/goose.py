@@ -590,10 +590,11 @@ PROJECTS = [
         # grpc-go v1.84.0 (etcd's go.mod) from its model, models/grpc (the same API; its transport
         # and connection management replaced: models/README.md, "The grpc model"), so that grpc's
         # specs can be proved over the model's bodies (notes/phase7-plan.md, S0)
-        # (#37 stage S3b, 2026-12-02: `proto` stays names-only; its entry points with the model's
-        # bodies, `"google.golang.org/protobuf": os.path.join("models", "protobuf-go")` here
-        # (ASSEMBLED_MODULE_MODELS), come with pbdesc's narrowing, branch pb37-pbdesc-narrow)
-        module_models={"google.golang.org/grpc": "models/grpc"},
+        # (#37 stage S3b, 2026-12-02) and protobuf-go v1.36.12 from its model, models/protobuf-go
+        # (assembled: ASSEMBLED_MODULE_MODELS), so that `proto`'s entry points are the model's, which
+        # dispatch to the message types' `PbModel*` methods (pbmodel_roots, below)
+        module_models={"google.golang.org/grpc": "models/grpc",
+                       "google.golang.org/protobuf": os.path.join("models", "protobuf-go")},
         # (prove-otel-encoderid, 2026-11-25, mit-pdos/etcd-grove#24 7167334725: a fork rewrite) otel
         # v1.47.0 (etcd's go.mod) from the fork zeldovich-agent/opentelemetry-go, branch
         # `goose-lean-encoderid` (8717f503c, on the tag v1.47.0): `attribute`'s `defaultEncoderID =
@@ -877,6 +878,8 @@ PROJECTS = [
             "google.golang.org/protobuf/runtime/protoimpl",
             "google.golang.org/protobuf/internal/impl",
             "google.golang.org/protobuf/internal/pragma",
+            # (#37 stage S3b) the proto model's Unmarshal reads protowire.DefaultRecursionLimit
+            "google.golang.org/protobuf/encoding/protowire",
             # types only: the message gRPC's robustness driver (examples/lib/grpcdriver) carries,
             # `StringValue`, and its constructor `String`, with its body
             "google.golang.org/protobuf/types/known/wrapperspb",
@@ -1620,12 +1623,12 @@ PROJECTS = [
         module_models={"google.golang.org/grpc": "models/grpc"},
         # (#37 stage S3b, 2026-12-02) the replica's messages with the protobuf model's same-package
         # methods (`PbModel*`; their gRPC registrations are claims about `proto`'s entry points with
-        # the model's bodies). Not the client's `ClientBatch` and `ClientStatus`: pbgen refuses them
-        # (protoc-gen-go messages with their own `Marshal`/`Unmarshal(io.Reader/Writer)`, which
-        # pbdesc takes for protobuf-go's legacy path; #82, the pbdesc narrowing for Upamanyu)
+        # the model's bodies), and the client's `ClientBatch` and `ClientStatus` (their own
+        # `Marshal(io.Writer)`/`Unmarshal(io.Reader)` are not protobuf-go's legacy codec methods:
+        # pbdesc's narrowing, #82, branch pb37-pbdesc-narrow)
         pbmodel_roots=["raxos/replica/src." + t for t in (
             "DecideRequest", "DecideResponse", "Decisions", "Empty", "ProposerMessage",
-            "RecorderResponse")],
+            "RecorderResponse")] + ["raxos/proto/client." + t for t in ("ClientBatch", "ClientStatus")],
         pbmodel_in_project=True,
         expand_comment_tabs=True,
         lean_roots=["raxos=QuePaxa", "gopkg.in/yaml.v2=QuePaxa", "models.lab=Net",
