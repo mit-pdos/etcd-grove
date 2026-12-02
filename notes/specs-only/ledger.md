@@ -13166,3 +13166,51 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   `grpcPeerBuf` from `grpc.Peer`'s option and the attempt, which can carry the fact. No top-level
   statement changes.
 - **Decision.** Upamanyu via coordinator-E, #81 7353359872 (D7).
+
+## 2026-12-02: `metadata.transportMDRaw` defined (#81 S1, D2)
+
+- **Spec.** `metadata.transportMDRaw` (`Proof/context/LibKeys.lean`), the leaf of `metadata.incomingHeld`
+  and `metadata.ctxInMD`, which `metadata.FromIncomingContext.spec` and the server's trust-boundary axioms
+  (`Serve`'s `srvRawStreamIs`) are stated over.
+- **Defect.** None in the statements: the opaque, trusted leaf (no law) is replaced by its definition, as
+  decided for the server's opaques (D2), so that `FromIncomingContext` can be proved over its body.
+- **Evidence.** Helper s1 of track grpc, branch `grpc-s1/2026-12-02`: `FromIncomingContext.wp_proof` is a
+  theorem over the definition and `strings.ToLower`'s spec, its spec text unchanged.
+- **Proposed change (made).** `transportMDRaw v f := □ ∃ mp ms, ⌜v = MD mp⌝ ∗ ownMap mp DFrac.discard ms ∗
+  ⌜dom ms = dom f⌝ ∗ [∗map] k ↦ sl ∈ ms, sl ↦*□ (f k).getD [] ∗ ⌜∀ k vs, f k = some vs → rawKeyLower k ∧
+  vs ≠ []⌝`. Its producers are still the model's posts (`Serve`'s axiom) until `operateHeaders` is proved;
+  then it must hold of what the model makes, which needs the lower-case keys (next entry).
+- **Decision.** D2 (#81 7353359872); a fresh axiom review of the definition's text is asked for.
+
+## 2026-12-02: `transportMDRaw`'s lower-case keys are not known of the client's head (#81 S1)
+
+- **Spec.** `metadata.transportMDRaw` (above), `callHeadIs`/`grpcCliP` (`InvGrpcCallLib.lean`).
+- **Defect.** The model's server (`operateHeaders`) keys the `MD` by the head's field names as read, and
+  `grpcCliP` says nothing of their case. So `operateHeaders` cannot prove `rawKeyLower` of the keys, which
+  `FromIncomingContext`'s post needs (it lower-cases each key; a key that changes would merge or move).
+  grpc-go's server cannot see an upper-case name (x/net/http2 refuses it: `validWireHeaderFieldName`), and
+  grpc-go's client lower-cases the metadata keys (`createHeaderFields`).
+- **Evidence.** Helper s1 of track grpc, reading `models/grpc/model_transport.go` and `InvGrpcCallLib.lean`.
+- **Proposed change.** Either `callHeadIs` (or `grpcCliP`'s head) carries `∀ f ∈ fs, rawKeyLower f.1`,
+  proved where `createHeaderFields` builds the head (its keys are literals and `ToLower`'s); or a `MODEL:`
+  edit has the model's reader refuse a head with an upper-case name, as x/net/http2 does (with a
+  `grpcdifftest` case).
+- **Decision.** Pending (the grpc lead).
+
+## 2026-12-02: `peer.transportPeer` cannot be defined as a pure proposition (#81 S1)
+
+- **Spec.** `peer.transportPeer : GoInterface → Prop` (`Proof/context/LibKeys.lean`), inside `peer.peerRes`
+  and `peer.peerCtxOk := context.valueAt ctx peerKeyAny peerRes` (and `context.libCtxOkC`'s `ctxValue …
+  peerRes`), which the specs of `logUnaryRequestStats` and `auth.authStore.AuthInfoFromTLS` (both axioms) take.
+- **Defect.** What the transport's peer is (a non-nil `*Peer` whose `Addr`, `LocalAddr` are non-nil
+  `*net.TCPAddr`, `AuthInfo` nil or insecure's) is a fact of the heap, which a `Prop` over the value cannot
+  state. A pure definition (any non-nil `*Peer`) would hold of a program's own `peer.NewContext(ctx,
+  &peer.Peer{})` (translated with its body since this branch), and the two axioms reading `Addr` would then
+  be refutable (a nil `Addr`'s `String` panics).
+- **Evidence.** Helper s1 of track grpc, branch `grpc-s1/2026-12-02` (not changed there).
+- **Proposed change.** As `metadata.ctxInMD` (perheap step 0): `peer.peerHeld v : IProp` (not a `*Peer`, or
+  `□ ∃ l pv, ⌜v = *Peer l⌝ ∗ l ↦□ pv ∗` the fields' facts), `peer.peerCtxOk ctx := ∃ v, context.valueAt
+  ctx peerKeyAny (· = v) ∗ peer.peerHeld v`, `libCtxOkC`'s peer part `∃ v, ctxValue ctx peerKeyAny (· = v)
+  ∗ peerHeld v`; the laws of `LibKeys`/`LibKeysChain` (`libCtxOk_of_libCtxOkC`, `libCtxOkC_from`, the
+  producers) follow. Spec texts unchanged; the two axioms' review sees the new `peerCtxOk`.
+- **Decision.** Pending (the grpc lead; touches trusted vocabulary).
