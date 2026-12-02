@@ -529,3 +529,32 @@ the three open items (WAL area tie, the image's split, the stop token in the slo
      [member, snap] J`), and `wal.bootOk` gains the spine at `h` (`h.toWalA = a`). Instances: `a.ext` vs `theFs`'s
      `c.S` equal by `HasExt.sem_eq` (as `FsCtx.eq`).
   Then step 5 (`srvKeepRowP_row` in `NewServer.wp_proofGAtA_keeps`), `specArmF`.
+
+## CS-11 (2026-12-02, agent CS-11 of etcd-grove-03): CS-10 verified; the spine not started (context stop)
+
+- **Step 0 done**: full build of `985a7bce9d` green (build 20261202-194122-2934409); `etc/tcb-report.py --check`
+  result in the commit message. No Lean changed.
+- **Not done**: steps 1-3 (the spine, `srvKeepRowP_row` in `wp_proofGAtA_keeps`, `specArmF`). Stopped at the
+  coordinator's context hard stop.
+- **Draft** (not in the tree): `/shared/tmp/t7/SrvSpine.lean.draft`, intended to become
+  `Proof/go_etcd_io/etcd/server/v3/etcdserver/SrvSpine.lean` (defs tier). It holds `osPathDur_root`,
+  `osSpineDur_snoc` and `osPathDur_child` copied verbatim from `MemberCrash.lean:179-250` (delete them there; they
+  resolve unqualified inside `memberCrash`), and `osSpineDur_inst`: the spine is the same at any instances of the
+  file-system extension (via `HasExt.sem_eq`, as `FsCtx.eq` does), for converting a spine at a WAL handle's
+  `h.ext`/`h.semOk`/`h.has` to `srvKeepRow`'s program instances. Not compiled yet.
+- **Planned route (the tail; designed while reading, not checked in Lean)**: give `bootFs.walPart` a persistent
+  conjunct, the spine at the area (`letI := a.ext; …; ∃ jd J, ⌜(DataDir, jd) ∈ a.R⌝ ∗ osSpineDur jd [member,
+  snap] J`). `bootstrapStorage.spec`/`bootstrapNewWAL.spec`'s text then stays the same and only `walPart`'s
+  meaning strengthens (record it in packet §3). After that:
+  - `BootFsLaws.lean`'s `walExist` proof frames the conjunct;
+  - `bootstrapNewWAL.lean:92` passes it into `wal.bootOk_intro` (`subst Hha` aligns the instances);
+  - `wal.bootOk`, `_intro` and `_startK` gain it at `h`;
+  - `wp_proofGAtA_keeps` converts it with `osSpineDur_inst` and calls `srvKeepRowP_row`. That call still needs
+    `h.dir = srvWalDirOf dd`, which `_startK`'s geometry gives.
+- **The head** (CS-10 findings 1-3) builds `walPart`'s spine in `bootstrap.lean:183-208`:
+  - `memberDir`'s `dirFreshAt` path at `own ½`, with the discarded half of the claim on `member`;
+  - the `touchMember` law's post strengthened to match (record it in the packet);
+  - `bootstrapSnapshot.spec` (a Link variable) restated to take the member directory's inode and return
+    `osSpineDur Jm [snap] J`, its proof (`bootstrapSnapshot.lean:87`) adapted;
+  - concatenation with `osSpineDur_cons`.
+  The tail cannot land green without the head: `bootstrap.lean` must produce the new `walPart`.
