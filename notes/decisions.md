@@ -42371,8 +42371,13 @@ under its own `StorageModel` instance).
   (cells owned, the unknown fields with their capacity); `recDecSt_freeze` makes it `recOwnC`, the
   decoded object `UnmarshalPb`'s instance already uses. On an error the specs claim only that some
   `recDecSt` remains (`PbModelDecode`) or nothing (`PbModelUnmarshal`).
-- **Not done here**: `PbModelClone`/`PbModelMergeFrom`; the `proto` entry points over these methods
-  (`UnmarshalWalRecord` stays an axiom until `proto`'s model bodies are translated, S3b/S3c).
+- **`PbModelMergeFrom`/`PbModelClone`**: `MergeFrom` merges a frozen source (`recRoC`, or a nil one, which
+  changes nothing) into a record being decoded: `WalEnc.recMergeC` (each set field overwrites, `Data`
+  copied by `append([]byte{}, ...)`, never nil, the unknown fields appended). `Clone` of a frozen record
+  is a fresh record owned whole holding exactly the same content (`recMergeC_empty`), of a nil one the
+  typed nil.
+- **Not done here**: the `proto` entry points over these methods (`UnmarshalWalRecord` stays an axiom
+  until `proto`'s model bodies are translated, S3b/S3c).
 
 ## encoding/json per-type dispatch (J3) and the model's bodies (J2) (2026-11-23 · proving session 2, #24 · branch `prove-ps2-jsonj2/2026-11-23`)
 

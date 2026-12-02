@@ -212,6 +212,18 @@ theorem known_rec (num wt : Nat) :
     Bool.and_eq_true, beq_iff_eq, List.contains_cons, List.contains_nil]
   constructor <;> intro h <;> omega
 
+/-! ## Merging a record into another (`PbModelMergeFrom`, `PbModelClone`) -/
+
+/-- **`src` merged into `c`** (protobuf-go's `mergePointer` for a `walpb.Record`): each field set in
+`src` overwrites `c`'s (`Data` copied, present even if empty), `src`'s unknown fields appended. -/
+def recMergeC (c src : RecC) : RecC :=
+  ⟨src.typ.or c.typ, src.crc.or c.crc, src.data.or c.data, c.uf ++ src.uf⟩
+
+/-- A clone (`src` merged into `Record{}`) holds exactly `src`. -/
+theorem recMergeC_empty (src : RecC) : recMergeC recEmpty src = src := by
+  rcases src with ⟨t, k, d, u⟩
+  simp [recMergeC, recEmpty, Option.or_none]
+
 /-! ## `recStep` field by field (`PbModelDecodeField`'s cases) -/
 
 theorem recStep_typ (c : RecC) (bs : List w8) :
