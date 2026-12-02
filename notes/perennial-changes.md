@@ -4710,6 +4710,41 @@ execution. Also local, for Perennial: `Exts.globalStart`'s projection at an exte
   model: a translated or hand-written `HashTrieMap`, or `sync.Map` as an opaque handle with a
   heap-cell points-to and specs of `Load`/`Store`/`Delete`/`Range` (the shapes of `MapHyp`).
   **Status.** Not proposed yet.
+- **Update 2026-12-01 (quepaxa-plain plan §9 axioms 11-17, branch `quepaxa-qp-srv/2026-12-01`; each
+  axiom needs Upamanyu's approval).** Still `sorry` at the pin `d76fe0fd5` and on Perennial
+  `origin/lean` (`603071c59`, `c8f01164b`), and Perennial still translates no `sync.Map` method. In
+  place of quepaxa's `MapHyp` premise, the main tree now states the gap as seven named interim axioms
+  over a fixed opaque `syncMapOwn` (namespace `Perennial.EtcdGrove`), shared by etcd and dsverify:
+  `syncMapHtm_tp` and `syncMapHtm_ivt` (Perennial's two `sorry` instances, word for word, at
+  `HashTrieMap[any, any]`, high-priority instances), `syncMapOwn_timeless`, `syncMap_own_zero`
+  (`Proof/sync/MapDefs.lean`, with `sync.Map`'s generated instances restated over the first two:
+  `syncMap.syncMap_typed_pointsto`, `syncMap_into_val_typed`, the field accesses), and
+  `sync.Map.{Load,Store,Delete}.wp_proof` (`Spec/sync/Map__*.lean`, `Proof/sync/Map__*.lean`: logically
+  atomic, string keys). Joint consistency: `Proof/sync/MapWitness.lean` (11-12 are Perennial's
+  statements; 13-14 hold of `own := True`; 15-17 have no in-logic model). Go evidence:
+  `examples/stdlib/syncmap` (`-race`). **Proposed**, to retire all seven: Perennial gives
+  `HashTrieMap` instances (or `sync.Map` a model) and specs of `Load`/`Store`/`Delete` (and `Range`,
+  `LoadOrStore`) over it.
+- **Update 2026-12-01 (h66, after h65's independent review; same branch).** `syncMapOwn` was not
+  indexed by the heap, so an ownership made in one process (a generation, a machine) could be carried
+  through an invariant to another whose map sits at the same location (a package-level `var M
+  sync.Map`, at the same `globalAddr` in every process): **refuted** (h65; Go witness
+  `notes/axiom-review/syncmap-crash/`, `notes/axiom-review/quepaxa-serve-wild-syncmap.md`). Fixed:
+  `syncMapOwn` takes `[hG : HeapGS hlc GF]`, so do `syncMapOwn_timeless`/`syncMap_own_zero` (through
+  it) and the Load/Store/Delete specs (`syncMapOwn (hG := hG)`); the `True` witness still holds at
+  every `hG`. **`syncMapHtm_tp` did not take `hG`** (`#check`ed on the VM: `[GooseExts] → {GF} →
+  TypedPointsto (HashTrieMap GoInterface GoInterface)`; `syncMapHtm_ivt` did, through its section
+  variables): `TypedPointsto` has no heap parameter and Lean drops a section variable the type does
+  not mention (`include hG in` too, on an `axiom`), so the whole `sync.Map` typed points-to (its other
+  field is `noCopy`'s `True`) was process-independent, and a kept generation-1 `globalAddr M ↦ zero`
+  would give generation 2 a second `syncMap_own_zero`. Fixed: `syncMapHtm_tp` has its own binder
+  `[hG : HeapGS hlc GF]` (now `[GooseExts] → [GooseInterp] → {hlc} → {GF} → [HeapGS hlc GF] →
+  TypedPointsto …`); Perennial's instance still inhabits it at every heap (`MapWitness.lean`).
+  **Perennial's own `sorry` instances have the same shape** (`HashTrieMap_typed_pointsto`, and every
+  `sorry -- axiomatized type` `TypedPointsto`: heap-independent, the `sorry` mentions no `hG`); harmless
+  while they are `sorry`, but their replacement (a model, #79) must be heap-indexed. Draft Perennial
+  issue (not filed): `notes/axiom-review/syncmap-perennial-issue-draft.md`. See also etcd-grove #79 (a
+  verified Go model of `sync.Map` in Perennial), which must give heap-indexed instances.
 ## 2026-11-23: `strings.LastIndex` and `log.Print` have no model (net/rpc server, branch `models-rpc-server`)
 
 - **Limitation.** Perennial's `strings.toml` translates or trusts neither `LastIndex` (names only: its Go body
