@@ -87,7 +87,9 @@ type configuration struct {
 	transition pb.ConfChangeTransition // automatic, joint left automatically, or joint left explicitly
 }
 
-// randomConfiguration is a random configuration change at a random replica.
+// randomConfiguration is a random configuration change at a random replica: zero to three
+// steps, each adding a voter or a learner or removing a replica (any replica id), at any replica,
+// with any transition (no steps with the automatic transition leaves a joint configuration).
 func randomConfiguration(d Deployment) configuration {
 	n := len(d.Replicas)
 	var c configuration
@@ -109,7 +111,7 @@ func randomConfiguration(d Deployment) configuration {
 }
 
 // reconfigure proposes c's change at c's replica, ignoring the answer.
-func reconfigure(d Deployment, c configuration) {
+func reconfigure(c configuration) {
 	cc := &pb.ConfChangeV2{Transition: c.transition.Enum(), Changes: c.steps}
 	kvraft.Request(c.to, kvraft.ReqConf, opTimeout, kvraft.PutConfChange(nil, cc))
 }
@@ -148,7 +150,7 @@ func Check(d Deployment) {
 	}
 	go func() {
 		for {
-			reconfigure(d, randomConfiguration(d))
+			reconfigure(randomConfiguration(d))
 		}
 	}()
 	put(d, "x", "1")

@@ -194,9 +194,11 @@ noncomputable def remove.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeSingle.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeSingle.ty)))) (Var "$res0")))))
 
-/-- randomConfiguration is a random configuration change at a random replica.
+/-- randomConfiguration is a random configuration change at a random replica: zero to three
+    steps, each adding a voter or a learner or removing a replica (any replica id), at any replica,
+    with any transition (no steps with the automatic transition leaves a joint configuration).
 
-    go: kvsimple.go:91:6 -/
+    go: kvsimple.go:93:6 -/
 noncomputable def randomConfiguration.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc configuration.ty))) (App (Val (GoInstruction (GoZeroVal configuration.ty))) (Val #())))
@@ -272,13 +274,11 @@ noncomputable def randomConfiguration.impl [GooseExts] [GoGlobalContext] : val :
 
 /-- reconfigure proposes c's change at c's replica, ignoring the answer.
 
-    go: kvsimple.go:112:6 -/
+    go: kvsimple.go:114:6 -/
 noncomputable def reconfigure.impl [GooseExts] [GoGlobalContext] : val :=
-  (LamV "d"
-  (Lam "c"
+  (LamV "c"
   (Seq (App (Val exceptionDo)
   (Let "c" (App (Val (GoInstruction (GoAlloc configuration.ty))) (Var "c"))
-  (Let "d" (App (Val (GoInstruction (GoAlloc Deployment.ty))) (Var "d"))
   (Let "$r0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeV2.ty))) (Let "$v0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeTransition.ty) go!"Enum"))) (App (Val (GoInstruction (StructFieldRef configuration.ty go!"transition"))) (Var "c"))) (Val #()))
   (Let "$v1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeSingle.ty))))) (App (Val (GoInstruction (StructFieldRef configuration.ty go!"steps"))) (Var "c")))
   (App (Val (GoInstruction (CompositeLiteral _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeV2.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Transition")) (ElementExpression (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeTransition.ty) (Var "$v0"))), (KeyedElement (some (KeyField go!"Changes")) (ElementExpression (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeSingle.ty)) (Var "$v1")))])))))
@@ -293,14 +293,14 @@ noncomputable def reconfigure.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.PutConfChange []))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (App (App (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.Request []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3")))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeV2.ty)))) (Pair (Var "cc") (Var "$r0"))))))))))
-  (Val #()))))
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeV2.ty)))) (Pair (Var "cc") (Var "$r0")))))))))
+  (Val #())))
 
 /-- propose runs the operation op (kvraft.EncodeOp) through raft's log and returns its answer,
     retrying at random replicas until one answers; op is the same at every retry, so it takes
     effect once (kvraft applies an operation's encoding once).
 
-    go: kvsimple.go:120:6 -/
+    go: kvsimple.go:122:6 -/
 noncomputable def propose.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Lam "op"
@@ -349,7 +349,7 @@ noncomputable def propose.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- put writes v at k, at random replicas until one answers (operation id 1: the checker's only Put).
 
-    go: kvsimple.go:130:6 -/
+    go: kvsimple.go:132:6 -/
 noncomputable def put.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Lam "k"
@@ -371,7 +371,7 @@ noncomputable def put.impl [GooseExts] [GoGlobalContext] : val :=
 /-- get reads k through raft's log, at random replicas until one answers (operation id 2: the
     checker's only Get).
 
-    go: kvsimple.go:136:6 -/
+    go: kvsimple.go:138:6 -/
 noncomputable def get.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Lam "k"
@@ -399,7 +399,7 @@ noncomputable def get.impl [GooseExts] [GoGlobalContext] : val :=
     That one comparison is a linearizability check: the checker is the only client that writes,
     and its Get starts after its Put has been answered, so a linearizable store returns "1".
 
-    go: kvsimple.go:145:6 -/
+    go: kvsimple.go:147:6 -/
 noncomputable def Check.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Seq (App (Val exceptionDo)
@@ -410,10 +410,9 @@ noncomputable def Check.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (App (Val doFor) (Lam BAnon
   (Val #true))) (Lam BAnon
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (GoLoad Deployment.ty))) (Var "d"))
-  (Let "$a1" (Let "$a0" (App (Val (GoInstruction (GoLoad Deployment.ty))) (Var "d"))
+  (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad Deployment.ty))) (Var "d"))
   (App (App (Val (GoInstruction (FuncResolve randomConfiguration []))) (Val #())) (Var "$a0")))
-  (App (App (App (Val (GoInstruction (FuncResolve reconfigure []))) (Val #())) (Var "$a0")) (Var "$a1")))))))
+  (App (App (Val (GoInstruction (FuncResolve reconfigure []))) (Val #())) (Var "$a0"))))))
   (Lam BAnon
   (Val #()))))
   (Val #())))

@@ -24,7 +24,10 @@ illustrate that writing an scw involves doing lots of non-deterministic things, 
 totally random reconfig"), the random choices moved into `Check` as plain `math/rand` calls, and
 the helpers keep only the plumbing. On the fifth, the goroutine became schematic,
 `for { reconfigure(d, randomConfiguration(d)) }`, with the random choices in
-`randomConfiguration`, one line each. This note describes that version.
+`randomConfiguration`, one line each. Upamanyu approved that version (2026-12-02) with two
+touch-ups: `reconfigure` takes only the configuration (`reconfigure(randomConfiguration(d))`),
+and the statement's header describes the change as the code makes it. This note describes the
+approved version.
 
 ## What the statement says
 
@@ -49,8 +52,8 @@ is no premise on `d`: every program checks `WellFormed(d)` first and returns if 
   (`RunNode.wp_proof`, crash-safe) and client request (`Request.spec`) are exactly the two pieces a
   simple workload needs. A sibling module with its own `go.mod` would need a project, a part and
   its own copies of kvraft's modules. A subpackage needs one line in `etc/goose.py`.
-- **`Check` is the whole story**: a goroutine that loops forever on `reconfigure(d,
-  randomConfiguration(d))`; then `put(d, "x", "1")`; then `if get(d, "x") != "1" { panic }`.
+- **`Check` is the whole story**: a goroutine that loops forever on
+  `reconfigure(randomConfiguration(d))`; then `put(d, "x", "1")`; then `if get(d, "x") != "1" { panic }`.
   `randomConfiguration` makes every random choice with `rand.Intn`, one line each: the replica
   to send to, zero to three steps (each a random kind, `addVoter`, `addLearner` or `remove`, of
   a random replica's id) and the transition. It returns them as one `configuration` value, which
@@ -76,9 +79,9 @@ is no premise on `d`: every program checks `WellFormed(d)` first and returns if 
   `opTimeout` (300 ms), which it needs to return from a replica that is down or partitioned. Each
   request waits for the replica's `ProposeConfChange` to return, so the loop runs at the speed of
   request round trips; against a replica that is down, the dial is refused at once and the loop
-  moves on. The change has one to three single changes (add a voter, add a learner, or remove a
-  node, each naming a random replica of `d`) with a random transition (automatic, joint implicit
-  or joint explicit), each choice uniform. Compared with kvcheck's distribution it drops
+  moves on. The change has zero to three steps, each adding a voter or a learner or removing a
+  replica (any replica id), at any replica, with any transition (automatic, joint left
+  automatically, joint left explicitly), each choice uniform. Compared with kvcheck's distribution it drops
   `UpdateNode`, the V1 `ConfChange` and the ids taken from the last reported configuration. kvraft's proof already
   handles every change kvcheck proposes. The goroutine outlives `Check`'s return: in Go the
   process then ends, and in the model it keeps running, which `Robust` allows. Leadership
