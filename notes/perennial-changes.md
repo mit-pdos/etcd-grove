@@ -5088,3 +5088,17 @@ the hypotheses `h_Cut`/`h_TrimLeft` are deleted.
 - **Proposed change.** `start_spsc_dep` (generic in `V`) in `Spsc.lean`, next to `start_spsc` (which it generalizes).
   Facts about the channel model only.
 - **Status.** Not yet proposed.
+
+## Two `syscall` translations in one program: `crypto/rand`'s `sysrand` overlay (2026-12-02, pin bump `82b1a1e51`)
+
+- **Limitation.** etcd-grove translates its own `syscall` (`Code/syscall.lean`, `TrustedCode/syscall.lean`: Errno,
+  constants and the `fsExt` stubs that our `os` calls), with the same Lean names as Perennial's. At `7904bb071`
+  Perennial's `crypto/internal/sysrand` overlay ended a failed read with `syscall.Exit(2)`, so `crypto/rand` (which
+  raft imports) pulled Perennial's `syscall` into every raft closure: "environment already contains
+  'Perennial.syscall.Exit.impl'".
+- **Change (landed, `82b1a1e51`).** The overlay's exit branch is an empty loop (`AngelicExit`'s executions: the
+  goroutine never returns, no deferred function, no recover; only the exit status unobserved), so `sysrand` imports no
+  `syscall`. Reviewed OK (review-trusted, twice); approved by coordinator-E for Upamanyu (#76 7331209209).
+- **Still open.** Any other Perennial package a program imports beside our `os` must not import Perennial's
+  `syscall`/`os`; a general fix would be one `syscall` translation shared by both (Perennial's, extended with the
+  file-system extension's stubs), not yet proposed.
