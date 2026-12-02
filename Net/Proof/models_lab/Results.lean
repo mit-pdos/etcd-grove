@@ -8,7 +8,9 @@ notes/dsverify-net-port-plan.md), restated, with `#print axioms` of each (none b
   `SkipSpace`, `Scan` (`JsonScan.scanF`) and `scanOk_scanF`, `Valid`, the decoding helpers `ValueEnd`,
   `At`, `Next`, `Empty`, `Str`, `Member`, `Digits`, `Uint`, `QuotedUint`, `String`, `Bool` (ours) (at valid input),
   `AppendQuotedUint`, `Nesting` and `AppendCompact` (linked in `jsoncodec/Linked.lean`);
-* `pbcodec`: `(*Error).Error`, its package initialization, and `Error_errAny`.
+* `pbcodec`: `(*Error).Error`, its package initialization, and `Error_errAny`; (#37 stage S3) the
+  encoder's `SizeVarint`, `AppendVarint`, `AppendTag`, `AppendBytes`, against `Wire.lean`'s varints
+  and records (what the protobuf model's generated methods call).
 
 The codec obligations (`pbcodec.PbCodec`, `marshalOk`, `unmarshalOk`; `jsoncodec.JsonCodec`,
 `jsonValid`, `marshalOk`, `unmarshalOk`, `scanOk`) are definitions, in `pbcodec/Codec.lean` and
@@ -24,6 +26,10 @@ public import Net.Proof.models_lab.jsoncodec.Linked
 public import Net.Proof.models_lab.jsoncodec.IsSpace
 public import Net.Proof.models_lab.jsoncodec.Error__Error
 public import Net.Proof.models_lab.pbcodec.Error__Error
+public import Net.Proof.models_lab.pbcodec.SizeVarint
+public import Net.Proof.models_lab.pbcodec.AppendVarint
+public import Net.Proof.models_lab.pbcodec.AppendTag
+public import Net.Proof.models_lab.pbcodec.AppendBytes
 
 @[expose] public section
 
@@ -54,6 +60,22 @@ theorem jsoncodec.Error.Error.wp [jsoncodec.Assumptions] :
 theorem pbcodec.Error.Error.wp [pbcodec.Assumptions] :
     pbcodec.Error.Error.spec (GF := GF) (hG := hG) :=
   pbcodec.Error.Error.wp_proof
+
+theorem pbcodec.SizeVarint.wp [pbcodec.Assumptions] :
+    pbcodec.SizeVarint.spec (GF := GF) (hG := hG) :=
+  pbcodec.SizeVarint.wp_proof
+
+theorem pbcodec.AppendVarint.wp [pbcodec.Assumptions] :
+    pbcodec.AppendVarint.spec (GF := GF) (hG := hG) :=
+  pbcodec.AppendVarint.wp_proof
+
+theorem pbcodec.AppendTag.wp [pbcodec.Assumptions] :
+    pbcodec.AppendTag.spec (GF := GF) (hG := hG) :=
+  pbcodec.AppendTag.wp_proof pbcodec.AppendVarint.wp_proof
+
+theorem pbcodec.AppendBytes.wp [pbcodec.Assumptions] :
+    pbcodec.AppendBytes.spec (GF := GF) (hG := hG) :=
+  pbcodec.AppendBytes.wp_proof pbcodec.AppendVarint.wp_proof
 
 /-- A kept `*jsoncodec.Error` is some error (`jsoncodec.Error_errAny`, linked). -/
 theorem jsoncodec.Error_errAny' [jsoncodec.Assumptions] (e : Loc) (v : jsoncodec.Error) :
@@ -120,3 +142,7 @@ end Perennial
 #print axioms Perennial.models_lab.jsoncodec.scanOk_scanF
 #print axioms Perennial.models_lab.jsoncodec.Nesting.wp
 #print axioms Perennial.models_lab.jsoncodec.AppendCompact.wp
+#print axioms Perennial.models_lab.pbcodec.SizeVarint.wp
+#print axioms Perennial.models_lab.pbcodec.AppendVarint.wp
+#print axioms Perennial.models_lab.pbcodec.AppendTag.wp
+#print axioms Perennial.models_lab.pbcodec.AppendBytes.wp

@@ -6,8 +6,14 @@
 // the generated codec compared with real protobuf-go by the regression test the generator
 // writes beside it (pb_gen_test.go: Marshal of random values byte for byte and nil-or-not;
 // Unmarshal of real encodings, of their mutations and of every field number with every wire type,
-// error-or-not and the value; the recursion limits; the panics). And schemas outside the subset,
-// one unsupported construct each, which the generator must refuse, naming message and field.
+// error-or-not and the value; the recursion limits; the panics). The same schemas in the
+// generator's pbmodel mode (#37 S3): the methods written into the schemas' own packages and the
+// tests generated beside them (pbmodel_gen_test.go: also the bytes and message that come with an
+// error, unknown fields, Size, Clone, interleavings of real and generated operations on shared
+// messages comparing every level's size cache; the concurrent test again under -race). And
+// schemas outside the subset, one unsupported construct each, which the generator must refuse,
+// naming message and field (TestRefusals; TestRefusalsPbModel for the pbmodel mode's own).
+// cache_test.go (tag pbmodel) keeps the size cache's named cases on pbdifftest's messages.
 //
 // Environment: PBGEN_RAND_SCHEMAS (schemas per run, default 24), PBGEN_RAND_SEED (default 1),
 // PBGEN_RAND_BATCH (schemas per compiled Go module, default 12), PBGEN_TEST_SCALE (the count of
@@ -521,6 +527,8 @@ func TestRandomSchemas(t *testing.T) {
 	r := rand.New(rand.NewSource(seed))
 	g := schemaGen{r, map[string]bool{}}
 	var types, fields, encs, encErrs, decs, decErrs int
+	var pmEncs, pmEncErrs, pmDecs, pmDecErrs, pmSizeClone, pmMergeReset int
+	pmOps := map[string]int{}
 	var cov coverage
 	for b0 := int64(0); b0 < n; b0 += batch {
 		dir := t.TempDir()
@@ -613,6 +621,53 @@ func TestRandomSchemas(t *testing.T) {
 			t.Fatalf("seed %d, schemas %d..: the generated codec differs from protobuf-go:\n%s\ntoml:\n%s\nschema:\n%s",
 				seed, b0, tail(out, 60), toml.String(), schema)
 		}
+		// the same-package methods (pbmodel mode), generated into the schemas' own packages and
+		// tested there against protobuf-go (and their concurrent test under -race)
+		out2, code := runCode(dir, nil, "python3", s.pbgen, tomlPath, dir, "--pbmodel")
+		if code != 0 {
+			t.Fatalf("seed %d, schemas %d..: pbgen --pbmodel refused or failed (exit %d) a schema of the subset:\n%s\n"+
+				"toml:\n%s\nschema:\n%s", seed, b0, code, out2, toml.String(), schema)
+		}
+		var pkgs []string
+		for _, f := range files {
+			if p := "./" + filepath.Dir(f.GetName()); !contains(pkgs, p) {
+				pkgs = append(pkgs, p)
+			}
+		}
+		out2, code = runCode(dir, goEnv("PBGEN_TEST_SCALE="+scale), "go", append([]string{"test", "-count=1", "-v",
+			"-tags", "pbmodel", "-timeout", "60m"}, pkgs...)...)
+		if code != 0 {
+			t.Fatalf("seed %d, schemas %d..: the generated methods differ from protobuf-go:\n%s\ntoml:\n%s\nschema:\n%s",
+				seed, b0, failures(out2), toml.String(), schema)
+		}
+		out3, code := runCode(dir, goEnv("PBGEN_TEST_SCALE="+scale), "go", append([]string{"test", "-count=1", "-race",
+			"-tags", "pbmodel", "-run", "TestPbModelConcurrent", "-timeout", "60m"}, pkgs...)...)
+		if code != 0 {
+			t.Fatalf("seed %d, schemas %d..: the methods' concurrent test under -race:\n%s", seed, b0, tail(out3, 60))
+		}
+		for _, m := range pbmLogRe.FindAllStringSubmatch(out2, -1) {
+			switch {
+			case m[1] != "":
+				a, _ := strconv.Atoi(m[1])
+				b, _ := strconv.Atoi(m[2])
+				pmEncs, pmEncErrs = pmEncs+a, pmEncErrs+b
+			case m[3] != "":
+				a, _ := strconv.Atoi(m[3])
+				b, _ := strconv.Atoi(m[4])
+				pmDecs, pmDecErrs = pmDecs+a, pmDecErrs+b
+			case m[5] != "":
+				a, _ := strconv.Atoi(m[5])
+				pmSizeClone += a
+			case m[7] != "":
+				a, _ := strconv.Atoi(m[7])
+				pmMergeReset += a
+			default:
+				for _, kv := range regexp.MustCompile(`([A-Za-z ]+):(\d+)`).FindAllStringSubmatch(m[6], -1) {
+					v, _ := strconv.Atoi(kv[2])
+					pmOps[strings.TrimSpace(kv[1])] += v
+				}
+			}
+		}
 		for _, m := range logRe.FindAllStringSubmatch(out, -1) {
 			if m[1] != "" {
 				a, _ := strconv.Atoi(m[1])
@@ -628,7 +683,23 @@ func TestRandomSchemas(t *testing.T) {
 	t.Logf("seed %d: %d schemas, %d message types, %d fields; Marshal: %d encodings equal, %d errors "+
 		"agreed; mutated encodings: %d decodes equal, %d errors agreed (plus the fixed field, depth "+
 		"and panic tests per type)", seed, n, types, fields, encs, encErrs, decs, decErrs)
+	t.Logf("seed %d: the same-package methods: Marshal: %d encodings equal, %d errors agreed (bytes and "+
+		"class); mutated encodings: %d decodes equal, %d errors agreed (with the message left, unknown "+
+		"fields included); %d Size and Clone comparisons; %d Merge, Reset and CheckInitialized "+
+		"comparisons; interleaved operations and changes: %v",
+		seed, pmEncs, pmEncErrs, pmDecs, pmDecErrs, pmSizeClone, pmMergeReset, pmOps)
 	t.Logf("the schemas' constructs (all declared, reached by the roots or not): %s", cov)
+}
+
+var pbmLogRe = regexp.MustCompile(`(\d+) encodings, (\d+) errors|(\d+) decoded, (\d+) errors|(\d+) Size and Clone comparisons|operations compared: map\[([^\]]*)\]|(\d+) Merge, Reset and CheckInitialized comparisons`)
+
+func contains(xs []string, x string) bool {
+	for _, y := range xs {
+		if y == x {
+			return true
+		}
+	}
+	return false
 }
 
 // coverage counts the constructs of the random schemas.
@@ -861,6 +932,69 @@ roots = ["p2.P2", "p2.G2", "p2.Ext", "ed.Ed", "p3.Opt", "p3.One", "p3.Mp", "p3.F
 		if strings.Contains(out, ok) {
 			t.Errorf("pbgen refuses %s, inside the subset:\n%s", ok, out)
 		}
+	}
+	t.Logf("refused as expected:\n%s", out)
+}
+
+// failures: the lines of go test's verbose output around each failure (or its tail).
+func failures(out string) string {
+	l := strings.Split(out, "\n")
+	var keep []string
+	for i, s := range l {
+		if strings.Contains(s, "--- FAIL") || strings.Contains(s, "panic:") || strings.Contains(s, "cannot use") ||
+			strings.Contains(s, ".go:") && strings.Contains(s, ": ") && !strings.Contains(s, "pbmodel_gen_test.go:") {
+			lo, hi := i-3, i+12
+			if lo < 0 {
+				lo = 0
+			}
+			if hi > len(l) {
+				hi = len(l)
+			}
+			keep = append(keep, l[lo:hi]...)
+			keep = append(keep, "...")
+		}
+	}
+	if len(keep) == 0 {
+		return tail(out, 60)
+	}
+	return strings.Join(keep, "\n")
+}
+
+// TestRefusalsPbModel: what only the pbmodel mode refuses (pbgen_core.py, Schema with pbmodel): a
+// message type with a method or field of the generated methods' prefix PbModel (here a
+// hand-written PbModelSize, and a field pb_model_x, Go name PbModelX); the codec mode accepts both.
+func TestRefusalsPbModel(t *testing.T) {
+	s := newSetup(t)
+	dir := t.TempDir()
+	s.newModule(t, dir)
+	f := refusedFile("pm", "proto3",
+		&descriptorpb.DescriptorProto{Name: proto.String("Hand"), Field: []*descriptorpb.FieldDescriptorProto{fld("x", 1, i32, opt)}},
+		&descriptorpb.DescriptorProto{Name: proto.String("Named"), Field: []*descriptorpb.FieldDescriptorProto{fld("pb_model_x", 1, i32, opt)}},
+		&descriptorpb.DescriptorProto{Name: proto.String("Fine"), Field: []*descriptorpb.FieldDescriptorProto{fld("y", 1, i32, opt)}})
+	s.protocGenGo(t, dir, []*descriptorpb.FileDescriptorProto{f}, "")
+	must(t, os.WriteFile(filepath.Join(dir, "pm", "hand.go"), []byte("package pm\n\n"+
+		"func (x *Hand) PbModelSize(cached bool) int { return 0 }\n"), 0o644))
+	toml := "[protobuf]\nimports = { pm = \"pbgenrand.tmp/pm\" }\nroots = [\"pm.Hand\", \"pm.Named\", \"pm.Fine\"]\n"
+	tomlPath := filepath.Join(dir, "protobuf.toml")
+	must(t, os.WriteFile(tomlPath, []byte(toml), 0o644))
+	out, code := runCode(dir, nil, "python3", s.pbgen, tomlPath, dir, "--pbmodel")
+	if code != 2 {
+		t.Fatalf("pbgen --pbmodel: exit %d, not 2 (refused):\n%s", code, out)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "pm", "pbmodel_gen.go")); err == nil {
+		t.Fatalf("pbgen --pbmodel wrote files for a refused schema")
+	}
+	for _, want := range []string{"message pm.Hand (pm/pm.proto): a method PbModelSize",
+		"message pm.Named (pm/pm.proto): Go field PbModelX"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("the refusal does not say %q:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "pm.Fine") {
+		t.Errorf("pm.Fine refused:\n%s", out)
+	}
+	if out, code := runCode(dir, nil, "python3", s.pbgen, tomlPath, filepath.Join(dir, "codec"), "--pkg", "codec"); code != 0 {
+		t.Fatalf("the codec mode refuses it:\n%s", out)
 	}
 	t.Logf("refused as expected:\n%s", out)
 }
