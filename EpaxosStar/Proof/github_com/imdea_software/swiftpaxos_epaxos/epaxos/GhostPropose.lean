@@ -135,11 +135,6 @@ theorem addOps_reach (i : Nat) (hi : i < nR) : ∀ (F : List (Proposal WCmd)) (S
     refine ⟨hf q (List.mem_cons_of_mem _ hq), fun h => hnd.1 ?_⟩
     rw [← h]; exact List.mem_map_of_mem hq
 
-theorem netOk_congr {S S' : CSys} (hn : S'.core.net = S.core.net) (ho : S'.outbox = S.outbox)
-    (fr to : Nat) (ws : List wmsg.Msg) (tags : List (Option Nat)) (dl : List Nat) :
-    netOk S' fr to ws tags dl ↔ netOk S fr to ws tags dl := by
-  unfold netOk; rw [hn, ho]
-
 section ghost
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS]

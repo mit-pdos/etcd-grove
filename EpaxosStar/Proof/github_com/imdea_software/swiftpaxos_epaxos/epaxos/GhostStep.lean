@@ -57,6 +57,11 @@ theorem netOk_handle_apply (S : CSys) (i : Nat) (σ' : RS) (outs : List (Out WCm
     netOk (S.handle (S.core.apply i σ' outs) i outs) fr to ws tags dl ↔ netOk S fr to ws tags dl :=
   netOk_handle (fun fr to => by rw [Sys.apply_net]) fr to ws tags dl
 
+theorem netOk_congr {S S' : CSys} (hn : S'.core.net = S.core.net) (ho : S'.outbox = S.outbox)
+    (fr to : Nat) (ws : List wmsg.Msg) (tags : List (Option Nat)) (dl : List Nat) :
+    netOk S' fr to ws tags dl ↔ netOk S fr to ws tags dl := by
+  unfold netOk; rw [hn, ho]
+
 section ghost
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS]
