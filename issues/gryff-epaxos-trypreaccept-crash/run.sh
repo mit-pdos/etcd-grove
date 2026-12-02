@@ -24,7 +24,7 @@ if [ "$mode" = upstream ]; then
       "$f" > "$tmp/$(basename "$f")"
   done
   extra=""
-  for f in "$here"/../gryff-epaxos-trypreaccept-{wrong-buffer,base-refusal,nil-instance,stale-attributes}/*_test.go; do
+  for f in "$here"/../gryff-epaxos-{trypreaccept-wrong-buffer,trypreaccept-base-refusal,trypreaccept-nil-instance,trypreaccept-stale-attributes,thrifty-two-crashes-stall}/*_test.go; do
     sed -e 's#"gryff/src/\([a-z]*\)"#"\1"#' "$f" > "$tmp/$(basename "$f")"
     extra="$extra, \"$upkg/zz_$(basename "$f")\": \"$tmp/$(basename "$f")\""
   done
@@ -43,7 +43,7 @@ if [ "$mode" = upstream ]; then
   exit $st
 fi
 repl="\"$pkg/zz_cluster_test.go\": \"$here/cluster_test.go\", \"$pkg/zz_recovery_test.go\": \"$here/recovery_test.go\", \"$pkg/zz_scan_test.go\": \"$here/../gryff-epaxos-trypreaccept-scan-below-row/scan_test.go\""
-for f in "$here"/../gryff-epaxos-trypreaccept-{wrong-buffer,base-refusal,nil-instance,stale-attributes}/*_test.go; do
+for f in "$here"/../gryff-epaxos-{trypreaccept-wrong-buffer,trypreaccept-base-refusal,trypreaccept-nil-instance,trypreaccept-stale-attributes,thrifty-two-crashes-stall}/*_test.go; do
   repl="$repl, \"$pkg/zz_$(basename "$f")\": \"$f\""
 done
 if [ "$mode" = fixed ]; then
