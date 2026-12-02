@@ -291,6 +291,10 @@ def others (d : Deployment) (σo σn : Nat → state) : List (Expr × state) :=
 
 end crashprog
 
+/-- A machine's Linux file system: the file extension's local state. The same definition as kvraft's and
+hraft's `fsOf` (their parts, `KvRaft/` and `Dsverify/`, are not importable from the main tree). -/
+abbrev fsOf (σ : state) : Fs.OsState := extLocal Fs.fsExt σ.world
+
 /-- **`k8s_safe`** (see the section's text above): every deployment of an etcd cluster whose members crash
 and restart, and of the two Kubernetes workloads over it, is robust. -/
 def k8s_robust.spec : Prop :=
@@ -302,10 +306,9 @@ def k8s_robust.spec : Prop :=
     (crypto.fips140.godebugFips140 = "" ∨ crypto.fips140.godebugFips140 = "off") →
     (etcdVerifyEnv = "" ∨ etcdVerifyEnv = "off") →
     (∀ (i : Nat) (m : etcd_dist.Member), d.cluster.members[i]? = some m →
-      (∃ j, (go!"/tmp/etcd-grove-data/" ++ m.name ++ go!".etcd", j) ∈ (extLocal Fs.fsExt (σs i).world).fs.roots ∧
-        ∀ b, (extLocal Fs.fsExt (σs i).world).fs.treeDur.entry j b = none) ∧
-      (∃ j, (go!"/tmp/etcd-grove-wal/" ++ m.name ++ go!".etcd", j) ∈ (extLocal Fs.fsExt (σs i).world).fs.roots ∧
-        ∀ b, (extLocal Fs.fsExt (σs i).world).fs.treeDur.entry j b = none)) →
+      ∀ p ∈ [go!"/tmp/etcd-grove-data/" ++ m.name ++ go!".etcd", go!"/tmp/etcd-grove-wal/" ++ m.name ++ go!".etcd"],
+        p ∈ (fsOf (σs i)).fs.roots.map (·.1) ∧                 -- p is an empty root
+        ∀ c, (fsOf (σs i)).lookup (joinPath p [c]) = none) →
     Robust (members d σs) (others d σo σn) g (threads := etcd_dist.etcdThreads) (bound := etcd_dist.etcdSteps)
 
 end k8s_dist

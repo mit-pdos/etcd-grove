@@ -45,10 +45,9 @@ def CrashConds [GooseExts] [ElemExt Fs.fsExt] (d : Deployment) (σs : Nat → st
   (crypto.fips140.godebugFips140 = "" ∨ crypto.fips140.godebugFips140 = "off") ∧
   (etcdVerifyEnv = "" ∨ etcdVerifyEnv = "off") ∧
   (∀ (i : Nat) (m : etcd_dist.Member), d.cluster.members[i]? = some m →
-    (∃ j, (go!"/tmp/etcd-grove-data/" ++ m.name ++ go!".etcd", j) ∈ (extLocal Fs.fsExt (σs i).world).fs.roots ∧
-      ∀ b, (extLocal Fs.fsExt (σs i).world).fs.treeDur.entry j b = none) ∧
-    (∃ j, (go!"/tmp/etcd-grove-wal/" ++ m.name ++ go!".etcd", j) ∈ (extLocal Fs.fsExt (σs i).world).fs.roots ∧
-      ∀ b, (extLocal Fs.fsExt (σs i).world).fs.treeDur.entry j b = none))
+    ∀ p ∈ [go!"/tmp/etcd-grove-data/" ++ m.name ++ go!".etcd", go!"/tmp/etcd-grove-wal/" ++ m.name ++ go!".etcd"],
+      p ∈ (extLocal Fs.fsExt (σs i).world).fs.roots.map (·.1) ∧
+      ∀ c, (extLocal Fs.fsExt (σs i).world).lookup (joinPath p [c]) = none)
 
 /-! ### The internal obligations (KC-4; none is an axiom, each a hypothesis of what discharges `K8sBootC`)
 
