@@ -212,6 +212,20 @@ theorem record_short (γ : QNames) (E : CoPset) (hE : ↑consN ⊆ E) (r i s : I
   iframe H1 H2
   ipureintro; exact ⟨h1, h2⟩
 
+/-- A decided slot's ids, as the proxy's log holds them (slot 0's are `"nil"`'s) (F4). -/
+theorem slotDec_short (γ : QNames) (E : CoPset) (hE : ↑consN ⊆ E) (i : Nat) (ids : List GoString) :
+    ⊢@{IProp GF} inv consN (consInv γ) -∗
+      (if i = 0 then iprop(⌜ids = [go!"nil"]⌝) else decided γ i ids) ={E}=∗ ⌜ids.length ≤ 50⌝ := by
+  by_cases hi : i = 0
+  · rw [if_pos hi]
+    iintro #Hinv %H
+    subst H
+    imodintro; ipureintro; simp
+  · rw [if_neg hi]
+    iintro #Hinv H
+    imod decided_short γ E hE _ _ $$ Hinv H with ⟨%h, -⟩
+    imodintro; ipureintro; exact h
+
 end short
 
 end Perennial.raxos

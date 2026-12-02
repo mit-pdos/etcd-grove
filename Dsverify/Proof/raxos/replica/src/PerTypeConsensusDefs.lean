@@ -272,13 +272,15 @@ def decsSend (l : Loc) (ds : List DSlot) : IProp GF :=
   iprop(⌜∀ d ∈ ds, dslotIn d⌝ ∗ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗
     repDecs l .discard ds)
 
-/-- A sender's `*RecorderResponse` holding `r` (`ESP`'s reply). -/
+/-- A sender's `*RecorderResponse` holding `r` (`ESP`'s reply), its encoding below `2 ^ 32` (gRPC's
+`grpcMsgMax`: what `grpcRepliesBounded` asks of a reply; plan §8 F8). -/
 def rrSend (l : Loc) (r : RR) : IProp GF :=
-  iprop(⌜rrIn r⌝ ∗ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ repRR l .discard r)
+  iprop(⌜rrIn r ∧ (encRR r).length < 2 ^ 32⌝ ∗ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ repRR l .discard r)
 
-/-- A sender's `*DecideResponse` holding `bs` (`FetchBatches`' reply). -/
+/-- A sender's `*DecideResponse` holding `bs` (`FetchBatches`' reply), its encoding below `2 ^ 32`
+(plan §8 F8). -/
 def dRespSend (l : Loc) (bs : List Batch) : IProp GF :=
-  iprop(⌜∀ b ∈ bs, batchIn b⌝ ∗ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗
+  iprop(⌜(∀ b ∈ bs, batchIn b) ∧ (encDResp bs).length < 2 ^ 32⌝ ∗ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗
     repDResp l .discard bs)
 
 /-- A sender's `*Empty` (`InformDecision`'s reply). -/
@@ -304,9 +306,16 @@ theorem pmSend_in (l : Loc) (m : PM) : pmSend (GF := GF) l m ⊢ ⌜pmIn m⌝ :=
 theorem decsSend_in (l : Loc) (ds : List DSlot) : decsSend (GF := GF) l ds ⊢ ⌜∀ d ∈ ds, dslotIn d⌝ := by
   unfold decsSend; iintro ⟨%H, -, -⟩; ipureintro; exact H
 theorem rrSend_in (l : Loc) (r : RR) : rrSend (GF := GF) l r ⊢ ⌜rrIn r⌝ := by
-  unfold rrSend; iintro ⟨%H, -, -⟩; ipureintro; exact H
+  unfold rrSend; iintro ⟨%H, -, -⟩; ipureintro; exact H.1
 theorem dRespSend_in (l : Loc) (bs : List Batch) : dRespSend (GF := GF) l bs ⊢ ⌜∀ b ∈ bs, batchIn b⌝ := by
-  unfold dRespSend; iintro ⟨%H, -, -⟩; ipureintro; exact H
+  unfold dRespSend; iintro ⟨%H, -, -⟩; ipureintro; exact H.1
+
+/-- A sender's reply fits gRPC's bound (`grpcRepliesBounded`). -/
+theorem rrSend_wire (l : Loc) (r : RR) : rrSend (GF := GF) l r ⊢ ⌜(encRR r).length < 2 ^ 32⌝ := by
+  unfold rrSend; iintro ⟨%H, -, -⟩; ipureintro; exact H.2
+theorem dRespSend_wire (l : Loc) (bs : List Batch) :
+    dRespSend (GF := GF) l bs ⊢ ⌜(encDResp bs).length < 2 ^ 32⌝ := by
+  unfold dRespSend; iintro ⟨%H, -, -⟩; ipureintro; exact H.2
 
 /-- A sender's message is not `null`. -/
 theorem pmSend_null (m : PM) : pmSend (GF := GF) null m ⊢ False := by

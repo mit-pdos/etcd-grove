@@ -9,8 +9,8 @@ say, over the messages' models instead of their encodings:
 * `/Consensus/ESP` (`espSpecT γ r`): a well-formed `ProposerMessage` whose proposal was sent at its
   step, whose client batches are registered and whose decided slots are decided (`pmFacts`); the reply
   is the recorder's state after its `record` event for it, or the not-found reply;
-* `/Consensus/FetchBatches` (`fetchSpecT γ`): any request of valid strings; the reply's batches are
-  registered;
+* `/Consensus/FetchBatches` (`fetchSpecT γ`): any request of valid strings, at most 50 (a decided
+  value's ids, plan §8 F4); the reply's batches are registered;
 * `/Consensus/InformDecision` (`informSpecT γ`): every slot of the request is decided; the reply is
   `Empty`.
 
@@ -99,7 +99,7 @@ def espSpecT (γ : QNames) (r : Int) :
 /-- `/Consensus/FetchBatches` (`Proto.lean`'s `fetchSpec` over the models). -/
 def fetchSpecT (γ : QNames) :
     GrpcMd → List GoString → (List Batch → IProp GF) → (GoString → IProp GF) → IProp GF :=
-  fun _ ids Φ _ => iprop(⌜∀ s ∈ ids, strOk s⌝ ∗
+  fun _ ids Φ _ => iprop(⌜∀ s ∈ ids, strOk s⌝ ∗ ⌜ids.length ≤ 50⌝ ∗
     ∀ bs : List Batch, ⌜∀ b ∈ bs, batchFit b⌝ ∗ ([∗list] b ∈ bs, batchReg γ b.id b) -∗ Φ bs)
 
 /-- `/Consensus/InformDecision` (`Proto.lean`'s `informSpec` over the models). -/

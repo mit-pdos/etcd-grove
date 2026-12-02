@@ -141,7 +141,7 @@ def espSpec (γ : QNames) (r : Int) : UnarySpec GF := fun req Φ =>
 
 /-- `/Consensus/FetchBatches`. -/
 def fetchSpec (γ : QNames) : UnarySpec GF := fun req Φ =>
-  iprop(∃ ids : List GoString, ⌜req = encDReq ids ∧ ∀ s ∈ ids, strOk s⌝ ∗
+  iprop(∃ ids : List GoString, ⌜req = encDReq ids ∧ ∀ s ∈ ids, strOk s⌝ ∗ ⌜ids.length ≤ 50⌝ ∗
     ∀ bs : List Batch, ⌜∀ b ∈ bs, batchFit b⌝ ∗ ([∗list] b ∈ bs, batchReg γ b.id b) -∗
       Φ (encDResp bs))
 

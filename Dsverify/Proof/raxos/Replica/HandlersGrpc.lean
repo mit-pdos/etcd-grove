@@ -16,6 +16,8 @@ module
 public import Dsverify.Proof.raxos.Replica.Serve
 public import Dsverify.Proof.raxos.ProtoGrpc
 public import Dsverify.Proof.raxos.Replica.UnaryHandler
+public import Dsverify.Proof.raxos.Replica.ReplySize
+public import Proof.google_golang_org.grpc.InvGrpcRun
 
 @[expose] public section
 
@@ -57,26 +59,33 @@ theorem esp_handlerOkG (γ : QNames) (k : Nat) (gc re : Loc) (S : IProp GF) :
   iunfold espSpecH at HSpec
   iunfold espSpecT at HSpec
   icases HSpec with ⟨%Hok, Hfacts, HΦ⟩
+  ihave #Hre' := Hre
+  iunfold isRecorder at Hre'
+  icases Hre' with ⟨%cb, %γs, %ch, %γc, %mu, -, -, -, -, -, -, -, #Hinv, -⟩
   ihave Hr' := (show (pbProposerMessageT (GF := GF)).recv r m ⊢ repPM r .discard m from .rfl) $$ Hr
+  iapply wp_fupd
   iapply wp_GRPCConnection_ESP γ k gc re r m (GoInterface.ok ci) $$ [$Hpkg $Hgc $Hre $Hr' $Hfacts]
   · ipureintro; exact Hok
   inext
   iintro %resp %err ⟨%Herr, %rr, #Hrr, Hrep⟩
   subst Herr
+  iunfold espReply at Hrep
+  icases Hrep with ⟨%Hrok, #Hcase⟩
+  imod espReply_wire γ ⊤ CoPset.subseteq_top k m rr $$ Hinv Hcase with %Hsz
+  imodintro
   iapply HΨ
   iframe HS
-  isplitl [Hrep HΦ]
+  isplitl [HΦ]
   · iintro -
-    iunfold espReply at Hrep
-    icases Hrep with ⟨%Hrok, Hcase⟩
     iexists rr
     isplitr
     · simp only [pbRecorderResponseT, rrSend]
       iframe #
-      ipureintro; exact rrIn_of_rrOk rr Hrok
+      ipureintro; exact ⟨rrIn_of_rrOk rr Hrok, Hsz⟩
     iapply HΦ
-    iframe
-    ipureintro; exact Hrok
+    isplitr
+    · ipureintro; exact Hrok
+    iexact Hcase
   isplitr
   · iapply handlerErrOut_nil
   · iapply go_etcd_io.etcd.cache.v3.srvErrOk_nil
@@ -95,12 +104,13 @@ theorem fetch_handlerOkG (γ : QNames) (k : Nat) (gc re : Loc) (S : IProp GF) :
   icases HSpec with ⟨%md, -, HSpec⟩
   iunfold fetchSpecH at HSpec
   iunfold fetchSpecT at HSpec
-  icases HSpec with ⟨%Hok, HΦ⟩
+  icases HSpec with ⟨%Hok, %Hidl, HΦ⟩
   ihave Hr' := (show (pbDecideRequestT (GF := GF)).recv r m ⊢ repDReq r .discard m from .rfl) $$ Hr
   iapply wp_GRPCConnection_FetchBatches γ k gc re r m (GoInterface.ok ci) $$ [$Hpkg $Hgc $Hre $Hr']
   inext
-  iintro %resp %err ⟨%Herr, %bs, #Hbs, %Hfit, #Hregs⟩
+  iintro %resp %err ⟨%Herr, %bs, #Hbs, %Hfit, %Hbl, #Hregs⟩
   subst Herr
+  ihave %Hsz := fetchReply_wire γ bs (by omega) $$ Hregs
   iapply HΨ
   iframe HS
   isplitl [HΦ]
@@ -109,7 +119,7 @@ theorem fetch_handlerOkG (γ : QNames) (k : Nat) (gc re : Loc) (S : IProp GF) :
     isplitr
     · simp only [pbDecideResponseT, dRespSend]
       iframe #
-      ipureintro; intro b hb; exact (Hfit b hb).1.1
+      ipureintro; exact ⟨fun b hb => (Hfit b hb).1.1, Hsz⟩
     iapply HΦ
     iframe #
     ipureintro; exact Hfit
@@ -152,6 +162,48 @@ theorem inform_handlerOkG (γ : QNames) (k : Nat) (gc re : Loc) (S : IProp GF) :
   isplitr
   · iapply handlerErrOut_nil
   · iapply go_etcd_io.etcd.cache.v3.srvErrOk_nil
+
+/-- **Every reply `Consensus`' table lets a handler send fits** (`grpcRepliesBounded`, what `Serve`'s
+token asks: plan §8 F8): the registered reply models' `send` carry the size (`rrSend_wire`,
+`dRespSend_wire`; `Empty` encodes to nothing). -/
+theorem consensusSvc_repliesBounded (γ : QNames) (r : Int) :
+    ⊢ grpcRepliesBounded (consensusSvc (G := hG.goose_globalGS) γ r) := by
+  unfold grpcRepliesBounded
+  iintro !> %name %ent %he
+  by_cases h1 : name = espName
+  · subst h1; rw [consensusSvc_esp] at he; cases he
+    iintro %Rep %hRt
+    obtain ⟨hR, hty⟩ := hRt
+    rw [hty] at hR
+    obtain rfl : Rep = pbRecorderResponseT (GF := GF) :=
+      (Option.some.inj ((pbRecorderResponseT_repReg (GF := GF)).symm.trans hR)).symm
+    iintro !> %l %m Hs
+    ihave %h := (show (pbRecorderResponseT (GF := GF)).send l m ⊢ ⌜(encRR m).length < 2 ^ 32⌝ from
+      rrSend_wire l m) $$ Hs
+    ipureintro; simpa [pbRecorderResponseT, grpcMsgMax] using h
+  by_cases h2 : name = fetchName
+  · subst h2; rw [consensusSvc_fetch] at he; cases he
+    iintro %Rep %hRt
+    obtain ⟨hR, hty⟩ := hRt
+    rw [hty] at hR
+    obtain rfl : Rep = pbDecideResponseT (GF := GF) :=
+      (Option.some.inj ((pbDecideResponseT_repReg (GF := GF)).symm.trans hR)).symm
+    iintro !> %l %m Hs
+    ihave %h := (show (pbDecideResponseT (GF := GF)).send l m ⊢ ⌜(encDResp m).length < 2 ^ 32⌝ from
+      dRespSend_wire l m) $$ Hs
+    ipureintro; simpa [pbDecideResponseT, grpcMsgMax] using h
+  by_cases h3 : name = informName
+  · subst h3; rw [consensusSvc_inform] at he; cases he
+    iintro %Rep %hRt
+    obtain ⟨hR, hty⟩ := hRt
+    rw [hty] at hR
+    obtain rfl : Rep = pbEmptyT (GF := GF) :=
+      (Option.some.inj ((pbEmptyT_repReg (GF := GF)).symm.trans hR)).symm
+    iintro !> %l %m -
+    ipureintro; simp [pbEmptyT, encEmpty, grpcMsgMax]
+  exfalso
+  unfold consensusSvc at he
+  simp [h1, h2, h3] at he
 
 /-- `*GRPCConnection` implements `ConsensusServer` (a method-set fact). -/
 theorem conn_isConsensusServer :

@@ -161,9 +161,9 @@ def proposeRespP (γ : QNames) (me : Int) (v : ProposeResponse) : IProp GF :=
 def decisionP (γ : QNames) (v : Decision) : IProp GF :=
   iprop(decidedSlotsP γ v.indexes' v.proposers' v.decisions' ∗ ⌜0 < sint.Z v.indexes'.len⌝)
 
-/-- A fetch request: its ids, valid strings (persistent). -/
+/-- A fetch request: its ids, valid strings, at most 50 (a decided value's, plan §8 F4) (persistent). -/
 def fetchReqP (v : FetchRequest) : IProp GF :=
-  iprop(∃ ids : List GoString, v.ids' ↦*□ ids ∗ ⌜∀ x ∈ ids, strOk x⌝)
+  iprop(∃ ids : List GoString, v.ids' ↦*□ ids ∗ ⌜∀ x ∈ ids, strOk x⌝ ∗ ⌜ids.length ≤ 50⌝)
 
 /-- A fetch response: registered batches (persistent). -/
 def fetchRespP (γ : QNames) (v : FetchResposne) : IProp GF :=

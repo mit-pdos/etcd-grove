@@ -173,14 +173,14 @@ theorem wp_FetchBatches (γ : QNames) (r : Nat) (l cc : Loc) (ctx : GoInterfaceO
         l ↦□ (consensusClient.mk
           (interface.mkOk (go.GoType.PointerType google_golang_org.grpc.ClientConn.ty) #cc)) ∗
         qv.grpc.isClientConn cc (world γ) (recAddr r) ∗
-        context.isContext ctx cd ∗ repDReq ml dq ids }}
+        context.isContext ctx cd ∗ repDReq ml dq ids ∗ ⌜ids.length ≤ 50⌝ }}
       (App (App (App (Val (l @!! go.GoType.PointerType consensusClient.ty @!! go!"FetchBatches"))
         (Val #(interface.ok ctx))) (Val #ml)) (Val #opts))
     {{ (out : Loc) (err : GoInterface), RET (PairV #out #err);
         (⌜err = interface.nil⌝ ∗ ∃ bs, repDResp out (DFrac.own 1) bs ∗ ⌜∀ b ∈ bs, batchFit b⌝ ∗
           [∗list] b ∈ bs, batchReg γ b.id b) ∨
         ⌜err ≠ interface.nil⌝ }} := by
-  wp_start as ⟨%Hr, #Hl, #Hcc, #Hctx, Hm⟩
+  wp_start as ⟨%Hr, #Hl, #Hcc, #Hctx, Hm, %Hidl⟩
   wp_auto
   iStructNamed Hl
   wp_auto
@@ -221,6 +221,8 @@ theorem wp_FetchBatches (γ : QNames) (r : Nat) (l cc : Loc) (ctx : GoInterfaceO
           iexists ids
           isplitr
           · ipureintro; exact ⟨rfl, Hok⟩
+          isplitr
+          · ipureintro; exact Hidl
           iintro %bs ⟨%Hbs, H⟩
           iexists bs
           iframe H

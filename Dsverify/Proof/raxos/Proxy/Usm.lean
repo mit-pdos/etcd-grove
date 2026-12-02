@@ -7,6 +7,7 @@ store (else it asks for the missing batches and stops); each slot's execution is
 module
 
 public import Dsverify.Proof.raxos.Proxy.SmrGhost
+public import Dsverify.Proof.raxos.Cons.Short
 
 @[expose] public section
 
@@ -43,6 +44,13 @@ def usmShared (γ : QNames) (γs : GName) (pr cb bm ebm : Loc) : IProp GF :=
 instance usmShared_persistent (γ : QNames) (γs : GName) (pr cb bm ebm : Loc) :
     Persistent (usmShared (GF := GF) γ γs pr cb bm ebm) := by
   unfold usmShared; infer_instance
+
+/-- `slotDec_short` at the heap's invariants. -/
+theorem usm_slotDec_short (γ : QNames) (i : Nat) (ids : List GoString) :
+    ⊢@{IProp GF} inv consN (consInv γ) -∗
+      (if i = 0 then iprop(⌜ids = [go!"nil"]⌝) else decided γ i ids) ={⊤}=∗ ⌜ids.length ≤ 50⌝ := by
+  iintro #Hinv H
+  iapply (slotDec_short γ ⊤ CoPset.subseteq_top i ids) $$ Hinv H
 
 theorem wp_updateStateMachine (γ : QNames) (γs : GName) (cf : QConf) (pr cb bm ebm : Loc) (sendResponse : Bool)
     (rl : GoSlice) (slots : List Slot) (L : List (Option (List GoString))) (c : w64)
@@ -117,6 +125,7 @@ theorem wp_updateStateMachine (γ : QNames) (γs : GName) (cf : QConf) (pr cb bm
       rw [Hdec]
       wp_auto
       icases Hslot with ⟨#Hids, %Hidsok, #Hdecided⟩
+      imod (usm_slotDec_short γ _ ids) $$ Hcons Hdecided with %Hidl
       have Hn0 : D'.length + 1 ≠ 0 := by omega
       simp only [Hn0, ↓reduceIte]
       ihave %Hidslen := ownSlice_len $$ Hids
@@ -163,7 +172,9 @@ theorem wp_updateStateMachine (γ : QNames) (γs : GName) (cf : QConf) (pr cb bm
             iexists ids
             dsimp only
             iframe Hids
-            ipureintro; exact Hidsok.2
+            isplitr
+            · ipureintro; exact Hidsok.2
+            ipureintro; exact Hidl
           wp_for_post
           wp_for_post
           ihave Hsl := Hsl $$ Hel

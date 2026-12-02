@@ -185,14 +185,15 @@ theorem wp_FetchBatchesg (γ : QNames) (r : Nat) (l cc : Loc) (ctx : GoInterface
         l ↦□ (consensusClient.mk
           (interface.mkOk (go.GoType.PointerType google_golang_org.grpc.ClientConn.ty) #cc)) ∗
         recConn γ r cc ∗ ctxOk ctx cd ∗ metadata.outMD ctx none ∗
-        dReqSend ml ids ∗ ⌜(encDReq ids).length < grpcMsgMax⌝ ∗ ⌜∀ s ∈ ids, strOk s⌝ }}
+        dReqSend ml ids ∗ ⌜(encDReq ids).length < grpcMsgMax⌝ ∗ ⌜∀ s ∈ ids, strOk s⌝ ∗
+        ⌜ids.length ≤ 50⌝ }}
       (App (App (App (Val (l @!! go.GoType.PointerType consensusClient.ty @!! go!"FetchBatches"))
         (Val #(interface.ok ctx))) (Val #ml)) (Val #slice.nil))
     {{ (out : Loc) (err : GoInterface), RET (PairV #out #err);
         (⌜err = interface.nil⌝ ∗ ∃ bs, repDResp out .discard bs ∗ ⌜∀ b ∈ bs, batchFit b⌝ ∗
           [∗list] b ∈ bs, batchReg γ b.id b) ∨
         ⌜err ≠ interface.nil⌝ }} := by
-  wp_start as ⟨#Hl, #Hcc, #Hctx, #Hom, #Hsend, %Hw, %Hok⟩
+  wp_start as ⟨#Hl, #Hcc, #Hctx, #Hom, #Hsend, %Hw, %Hok, %Hidl⟩
   iStructNamed Hl
   iunfold recConn at Hcc
   icases Hcc with ⟨#Hc, -, #He, -⟩
@@ -212,6 +213,8 @@ theorem wp_FetchBatchesg (γ : QNames) (r : Nat) (l cc : Loc) (ctx : GoInterface
     unfold fetchSpecH fetchSpecT
     isplitr
     · ipureintro; exact Hok
+    isplitr
+    · ipureintro; exact Hidl
     iintro %bs Hbs
     iexact Hbs
   wp_auto

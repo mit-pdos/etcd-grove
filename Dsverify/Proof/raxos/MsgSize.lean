@@ -189,6 +189,124 @@ theorem regBatch_len (x : GoString) (e : RegEntry)
     unfold cmdOf
     split <;> simp [hk, keyLen] <;> omega
 
+/-! ## F7, F8: the messages
+
+A value's ids are short (`idsShort`: at most 50, the proxy's batch size, of at most 32 bytes, F2) and
+a message carries fewer than `10 ^ 6` decided slots (the slots' bound, at most the tickets, which
+`WellFormed` keeps below `10 ^ 6`): then every `Consensus` message encodes below `2 ^ 32`
+(`grpcMsgMax`). The 32 is the fixed deployment's (F2, an epoch summary of at most 5 replicas); the
+slots' bound is the general one. -/
+
+/-- A value's ids: at most 50, each at most 32 bytes. -/
+def idsShort (ids : List GoString) : Prop := ids.length ≤ 50 ∧ ∀ x ∈ ids, x.length ≤ 32
+
+theorem fStrs_short (num : Nat) (ids : List GoString) (hn : num < 16) (h : idsShort ids) :
+    (fStrs num ids).length ≤ 2150 := by
+  have := fStrs_len num ids 32 hn (by omega) h.2
+  have : ids.length * (32 + 11) ≤ 50 * 43 := Nat.mul_le_mul_right _ h.1
+  omega
+
+theorem encDSlot_len (d : DSlot) (h : idsShort d.ids) : (encDSlot d).length ≤ 2172 := by
+  unfold encDSlot
+  simp only [List.length_append]
+  have := fVarint_len 1 d.index (by omega)
+  have := fVarint_len 3 d.proposer (by omega)
+  have := fStrs_short 2 d.ids (by omega) h
+  omega
+
+/-- Decided slots, fewer than `10 ^ 6`, of short values. -/
+theorem slots_enc_len (ds : List DSlot) (hl : ds.length < 10 ^ 6) (h : ∀ d ∈ ds, idsShort d.ids) :
+    ((ds.map (fun d => fBytes 5 (encDSlot d))).flatten).length ≤ ds.length * 2183 := by
+  refine flatten_map_len ds _ 2183 (fun d hd => ?_)
+  have h1 := encDSlot_len d (h d hd)
+  have := fBytes_len 5 (encDSlot d) (by omega) (by omega)
+  omega
+
+/-- A proposal of short ids and at most 50 batches of at most 192 bytes. -/
+def propShort (p : Prop') : Prop :=
+  idsShort p.ids ∧ p.batches.length ≤ 50 ∧ ∀ b ∈ p.batches, (encBatch b).length ≤ 192
+
+theorem encProp_len (p : Prop') (h : propShort p) : (encProp p).length ≤ 12333 := by
+  unfold encProp
+  simp only [List.length_append]
+  have := fVarint_len 1 p.prio (by omega)
+  have := fVarint_len 2 p.pid (by omega)
+  have := fVarint_len 3 p.tid (by omega)
+  have := fStrs_short 4 p.ids (by omega) h.1
+  have hb := flatten_map_len p.batches (fun b => fBytes 5 (encBatch b)) 203 (fun b hb => by
+    have := h.2.2 b hb
+    have := fBytes_len 5 (encBatch b) (by omega) (by omega)
+    omega)
+  have : p.batches.length * 203 ≤ 50 * 203 := Nat.mul_le_mul_right _ h.2.1
+  omega
+
+/-- **F7: an ESP request** encodes below `2 ^ 32`. -/
+theorem encPM_len (m : PM) (hp : ∀ p, m.p = some p → propShort p) (hl : m.slots.length < 10 ^ 6)
+    (hd : ∀ d ∈ m.slots, idsShort d.ids) : (encPM m).length < 2 ^ 32 := by
+  have := fVarint_len 1 m.sender (by omega)
+  have := fVarint_len 2 m.index (by omega)
+  have := fVarint_len 4 m.s (by omega)
+  have hs := slots_enc_len m.slots hl hd
+  have : m.slots.length * 2183 ≤ (10 ^ 6 - 1) * 2183 := Nat.mul_le_mul_right _ (by omega)
+  unfold encPM
+  rcases hq : m.p with _ | p
+  · simp only [List.length_append, List.length_nil]; omega
+  · have := encProp_len p (hp p hq)
+    have := fBytes_len 3 (encProp p) (by omega) (by omega)
+    simp only [List.length_append]; omega
+
+/-- **F7: an InformDecision request** encodes below `2 ^ 32`. -/
+theorem encDecs_len (ds : List DSlot) (hl : ds.length < 10 ^ 6) (h : ∀ d ∈ ds, idsShort d.ids) :
+    (encDecs ds).length < 2 ^ 32 := by
+  unfold encDecs
+  have := slots_enc_len ds hl h
+  have : ds.length * 2183 ≤ (10 ^ 6 - 1) * 2183 := Nat.mul_le_mul_right _ (by omega)
+  omega
+
+/-- **F7: a FetchBatches request** encodes below `2 ^ 32`. -/
+theorem encDReq_len (ids : List GoString) (h : idsShort ids) : (encDReq ids).length < 2 ^ 32 := by
+  unfold encDReq
+  have := fStrs_short 1 ids (by omega) h
+  omega
+
+/-- **F8: an ESP reply** whose proposals have short ids encodes below `2 ^ 32`. -/
+theorem encRR_len (r : RR) (hf : ∀ p, r.f = some p → idsShort p.ids)
+    (hm : ∀ p, r.m = some p → idsShort p.ids) : (encRR r).length < 2 ^ 32 := by
+  have hp : ∀ p : RRProp, idsShort p.ids → (fBytes 3 (encRRProp p)).length ≤ 2194 ∧
+      (fBytes 2 (encRRProp p)).length ≤ 2194 := by
+    intro p h
+    have : (encRRProp p).length ≤ 2183 := by
+      unfold encRRProp
+      simp only [List.length_append]
+      have := fVarint_len 1 p.prio (by omega)
+      have := fVarint_len 2 p.pid (by omega)
+      have := fVarint_len 3 p.tid (by omega)
+      have := fStrs_short 4 p.ids (by omega) h
+      omega
+    have := fBytes_len 3 (encRRProp p) (by omega) (by omega)
+    have := fBytes_len 2 (encRRProp p) (by omega) (by omega)
+    omega
+  have := fVarint_len 1 r.s (by omega)
+  have := fBool_len 4 r.notFound (by omega)
+  unfold encRR
+  rcases hq1 : r.f with _ | p1 <;> rcases hq2 : r.m with _ | p2
+  · simp only [List.length_append, List.length_nil]; omega
+  · have := (hp p2 (hm p2 hq2)).1; simp only [List.length_append, List.length_nil]; omega
+  · have := (hp p1 (hf p1 hq1)).2; simp only [List.length_append, List.length_nil]; omega
+  · have := (hp p2 (hm p2 hq2)).1; have := (hp p1 (hf p1 hq1)).2
+    simp only [List.length_append]; omega
+
+/-- **F8: a FetchBatches reply** of at most 50 batches of at most 192 bytes encodes below `2 ^ 32`. -/
+theorem encDResp_len (bs : List Batch) (hl : bs.length ≤ 50) (h : ∀ b ∈ bs, (encBatch b).length ≤ 192) :
+    (encDResp bs).length < 2 ^ 32 := by
+  unfold encDResp
+  have := flatten_map_len bs (fun b => fBytes 1 (encBatch b)) 203 (fun b hb => by
+    have := h b hb
+    have := fBytes_len 1 (encBatch b) (by omega) (by omega)
+    omega)
+  have : bs.length * 203 ≤ 50 * 203 := Nat.mul_le_mul_right _ hl
+  omega
+
 end Perennial.raxos.msg
 
 namespace Perennial.raxos

@@ -169,7 +169,7 @@ theorem wp_handleFetchRequest (γ : QNames) (cf : QConf) (k : Nat) (p : Loc) (ms
   iunfold proposerP at Hprop'
   icases Hprop' with ⟨%pv, %γ1, %γ2, %γ4, %γ5, %γ6, #Hp, %Hpv, #Hconf, -, -, -, -, -, -, #Hinv⟩
   iunfold fetchReqP at Hreq
-  icases Hreq with ⟨%ids, #Hids, %Hidsok⟩
+  icases Hreq with ⟨%ids, #Hids, %Hidsok, %Hidl⟩
   wp_auto
   wp_apply wp_slice_make2 (V := Loc) (W64 0) as %c0 ⟨Hc0, Hc0c⟩
   · ipureintro; decide
@@ -211,10 +211,12 @@ theorem wp_handleFetchRequest (γ : QNames) (cf : QConf) (k : Nat) (p : Loc) (ms
     · iframe #
       isplitr
       · ipureintro; exact Hr
-      unfold repDReq
-      iexists _
-      iframe #
-      ipureintro; rfl
+      isplitr
+      · unfold repDReq
+        iexists _
+        iframe #
+        ipureintro; rfl
+      ipureintro; exact Hidl
     wp_bind (If _ _ _)
     iapply wp_wand (Φ := fun v => iprop(⌜v = executeVal⌝ ∗ ∃ (f : Bool) (c : GoSlice)
         (cps : List Loc) (cbs : List Batch),
