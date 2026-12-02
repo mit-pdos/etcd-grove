@@ -31,7 +31,7 @@ theorem majority_facts {N : Nat} {reps : List (Nat × sp.Report)}
 
 /-- `RepsOk` from a majority's reports and the facts the model does not give yet. -/
 theorem repsOk_of {N : Nat} {reps : List (Nat × sp.Report)}
-    (h : sp.isMajority N (reps.map Prod.fst)) (hN : 1 ≤ N ∧ N ≤ 30)
+    (h : sp.isMajority N (reps.map Prod.fst)) (hN : 1 ≤ N ∧ N ≤ 34)
     (hcb : ∀ a ∈ reps, a.2.cbal < 2 ^ 31)
     (hents : ∀ a ∈ reps, ∀ e ∈ a.2.entries, e.phase.toNat ≤ 3 ∧ e.cmd.op ≠ swift.opSCAN ∧
       (e.phase.toNat = 1 → e.dep.Nodup))

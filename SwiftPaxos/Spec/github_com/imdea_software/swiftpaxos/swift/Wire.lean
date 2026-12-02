@@ -339,12 +339,14 @@ Each field is true of Go's `encoding/gob` (go1.2x, `encoder.go`, `decoder.go`), 
   64-bit platforms; `Encode` fails with `gob: encoder: message too big` otherwise, after
   writing the type definitions).
 * `fits_of`: a value whose size measure `m.cEnc` (the lab codec's encoding: 8 bytes per integer,
-  a byte for a map's presence) is below `2 ^ 31` bytes fits: gob writes each integer in at most
-  9 bytes plus a 1-byte field delta, a struct's end in 1 byte, a map's or slice's count in at most
-  9 bytes, so each item takes at most twice its measure (a `CommandId` 21 bytes against 16, a map
-  entry of a `Cmd` `52 + |val|` against `40 + |val|`, a dependency list `9 + 21 n` against
-  `8 + 16 n`), and the type id and the struct's end at most 10 bytes more: under
-  `2 ^ 32 + 10 < 2 ^ 33`.
+  a byte for a map's presence) is below `2 ^ 33 - 2 ^ 12` bytes fits: gob's value message is at
+  most the measure plus 13 bytes. Each item takes at most its measure (a `CommandId` 13 bytes
+  against 16: two fields of a 1-byte delta and a zig-zag `int32` of at most 5 bytes, and the
+  struct's end; a phase entry 22 against 24; a command entry `37 + |val|` against `40 + |val|`; a
+  dependency entry `22 + 13 n` against `24 + 16 n`; `Replica` and `Ballot` 6 each against 8), a
+  non-nil map's field delta and count at most 10 bytes against 9 (3 more for the three maps), and
+  the type id (at most 9 bytes) and the struct's end (1 byte) are not in the measure: under
+  `2 ^ 33 - 2 ^ 12 + 13 < 2 ^ 33` (`notes/axiom-review/gob-wirefits-2-33.md`).
 * `exists_bytes`: an `*MSync` holding `m` (distinct keys: a Go map's) that fits is encoded:
   `Encode` with no failing `Write` writes a stream of some listing of it. -/
 class GobFmt where
@@ -352,7 +354,7 @@ class GobFmt where
   peel : ∀ {a b : SyncWire} {ba bb x y : List w8}, bytes a ba → bytes b bb →
     ba ++ x = bb ++ y → a = b ∧ ba = bb
   fits : SyncWire → Prop
-  fits_of : ∀ m : SyncWire, m.cEnc.length < 2 ^ 31 → fits m
+  fits_of : ∀ m : SyncWire, m.cEnc.length < 2 ^ 33 - 2 ^ 12 → fits m
   exists_bytes : ∀ m : SyncWire, KitVal.wf (.msync m) → fits m →
     ∃ (m' : SyncWire) (bs : List w8), KitVal.equiv (.msync m) (.msync m') ∧ bytes m' bs
 

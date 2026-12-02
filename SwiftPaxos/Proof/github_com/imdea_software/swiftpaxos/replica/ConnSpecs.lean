@@ -112,7 +112,7 @@ abbrev replica.Replica.waitForPeerConnections.spec : Prop :=
       replica.fld r go!"PeerWriters" ↦□ pwsl ∗ replica.fld r go!"Alive" ↦□ alsl ∗
       replica.fld r go!"Listener" ↦ lv0 ∗ replica.fld r go!"pendingClients" ↦ pcsl0 ∗
       ⌜pcsl0 = slice.nil ∧ l[me.toInt.toNat]? = some a ∧ replicaAddrs.contains a ∧
-        ip ++ [W8 58] <+: a ∧ 0 ≤ me.toInt ∧ me.toInt < N ∧ N ≤ 30 ∧ l.length = N ∧
+        ip ++ [W8 58] <+: a ∧ 0 ≤ me.toInt ∧ me.toInt < N ∧ N ≤ 34 ∧ l.length = N ∧
         sint.Z pssl.len = N ∧ sint.Z prsl.len = N ∧ sint.Z pwsl.len = N ∧ sint.Z alsl.len = N⌝ ∗
       lisProto (replica.wildOf a) (sp.inP γ γc γm) (sp.outQ γ γc γm) ∗
       ([∗list] i ∈ List.range' (me.toInt.toNat + 1) (N - (me.toInt.toNat + 1)),
@@ -155,7 +155,7 @@ def replica.connPre (r : Loc) (γ : sp.Names) (γc γm γl : GName) (N : Nat) (m
     replica.fld r go!"M" ↦ Perennial.zero_val sync.Mutex ∗
     replica.fld r go!"Listener" ↦ interface.nil ∗ replica.fld r go!"pendingClients" ↦ slice.nil ∗
     ⌜l[me.toInt.toNat]? = some a ∧ replicaAddrs.contains a ∧ ip ++ [W8 58] <+: a ∧
-      0 ≤ me.toInt ∧ me.toInt < N ∧ N ≤ 30 ∧ l.length = N ∧ (∀ a' ∈ l, a' ∈ replicaAddrs) ∧
+      0 ≤ me.toInt ∧ me.toInt < N ∧ N ≤ 34 ∧ l.length = N ∧ (∀ a' ∈ l, a' ∈ replicaAddrs) ∧
       lats.length = N ∧ ews.length = N⌝ ∗
     lisProto (replica.wildOf a) (sp.inP γ γc γm) (sp.outQ γ γc γm) ∗
     [∗list] a' ∈ replicaAddrs, addrProto a' (sp.inP γ γc γm) (sp.outQ γ γc γm))

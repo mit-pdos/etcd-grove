@@ -10,15 +10,15 @@ own `rabianet.New`, and kitlibs-check refused the field (a triple about the syst
 -/
 module
 
-public import Dsverify.Proof.rabia.examples.rabianet.TopLevelDefs
-public import Dsverify.Proof.github_com.rs.zerolog.Init
-public import Dsverify.Proof.github_com.gogo.protobuf.proto.Init
-public import Dsverify.Proof.github_com.gogo.protobuf.gogoproto.Init
-public import Dsverify.Proof.github_com.go_redis.redis.v8.Init
+public import KitLibsCheckTest.rabiakit.TopLevelDefs
+public import Rabia.Proof.github_com.rs.zerolog.Init
+public import Rabia.Proof.github_com.gogo.protobuf.proto.Init
+public import Rabia.Proof.github_com.gogo.protobuf.gogoproto.Init
+public import Proof.github_com.go_redis.redis.v8.Init
 public import Proof.os.signal.Init
-public import Dsverify.Code.rabia.internal.message
-public import Dsverify.Proof.github_com.gogo.protobuf.proto.Base
-public import Dsverify.Proof.github_com.rs.zerolog.Base
+public import Rabia.Code.rabia.internal.message
+public import Rabia.Proof.github_com.gogo.protobuf.proto.Base
+public import Rabia.Proof.github_com.rs.zerolog.Base
 public import Proof.os.signal.Base
 public import Perennial.Golang.Theory.Chan.Idioms.Bag
 public import Proof.math.rand.Base

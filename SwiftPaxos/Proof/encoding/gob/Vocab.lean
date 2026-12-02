@@ -17,7 +17,8 @@ here and the specs are axioms over them (`NewEncoder.lean`, `NewDecoder.lean`,
   directly), opaque: real gob's.
 * `swiftLibsOf π`: SwiftPaxos's libraries' state (`SwiftNetPkgState`) at the net protocols' names `π`,
   over these.
-Review: `notes/axiom-review/dsv-fix4/encoding-gob.md`.
+Review: `notes/axiom-review/dsv-fix4/encoding-gob.md`; `wireFits_of`'s bound raised to `2 ^ 33 - 2 ^ 12`:
+`notes/axiom-review/gob-wirefits-2-33.md`.
 -/
 module
 
@@ -49,9 +50,11 @@ determines the value. -/
 axiom wireBytes_peel : ∀ {a b : SyncWire} {ba bb x y : List w8}, wireBytes a ba → wireBytes b bb →
     ba ++ x = bb ++ y → a = b ∧ ba = bb
 
-/-- **Trust-boundary axiom** (`GobFmt.fits_of`): a value whose lab-codec measure is under `2 ^ 31`
-bytes fits. -/
-axiom wireFits_of : ∀ m : SyncWire, m.cEnc.length < 2 ^ 31 → wireFits m
+/-- **Trust-boundary axiom** (`GobFmt.fits_of`): a value whose lab-codec measure is under
+`2 ^ 33 - 2 ^ 12` bytes fits: gob's value message is at most its measure plus 13 bytes, and the
+encoder refuses one of `tooBig` = `2 ^ 33` bytes or more (go1.27.3, `encoder.go:71`; review:
+`notes/axiom-review/gob-wirefits-2-33.md`). Until 2026-12-01 the bound was `2 ^ 31`. -/
+axiom wireFits_of : ∀ m : SyncWire, m.cEnc.length < 2 ^ 33 - 2 ^ 12 → wireFits m
 
 /-- **Trust-boundary axiom** (`GobFmt.exists_bytes`): an `*MSync` with distinct map keys that fits
 is encoded as a stream of some listing of its maps. -/

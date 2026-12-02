@@ -30,7 +30,7 @@ attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp
   GooseGlobalGS.gooseInvGS netShaExts_has netShaExts_hasSha256
 
 /-- (AcksCommon.lean's `swift.rid_leader`, restated here to keep `handleSync`'s imports light.) -/
-theorem swift.rid_leaderS (bw : w32) (N b : Nat) (hN : 1 ≤ N ∧ N ≤ 30) (hb : sp.bal bw = b)
+theorem swift.rid_leaderS (bw : w32) (N b : Nat) (hN : 1 ≤ N ∧ N ≤ 34) (hb : sp.bal bw = b)
     (hpos : 0 ≤ sint.Z bw) :
     sp.rid (BitVec.srem bw (W32 (sint.Z (W64 (N : Int))))) = sp.leaderOf N b := by
   have hv := replica.quorum.leader_val bw N (by omega) hpos
