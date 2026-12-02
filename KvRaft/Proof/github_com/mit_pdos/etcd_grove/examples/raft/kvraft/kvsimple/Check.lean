@@ -35,7 +35,48 @@ attribute [local instance] kdStorageModel
 
 theorem Check.wp_proof (wp_WellFormed : WellFormed.spec (GF := GF) (hG := hG)) (wp_reconfigure : reconfigure.spec (GF := GF) (hG := hG)) (wp_randomConfiguration : randomConfiguration.spec (GF := GF) (hG := hG)) (wp_put : put.spec (GF := GF) (hG := hG)) (wp_get : get.spec (GF := GF) (hG := hG)) :
     Check.spec (GF := GF) (hG := hG) := by
-  sorry
+  intro γ cf d ls Hcf
+  wp_start as ⟨#Hsl, #Hg, Hwf⟩
+  try wp_auto
+  wp_apply wp_WellFormed d DFrac.discard ls $$ [$Hsl] as -
+  cases hwf : wellFormed ls d.Voters' d.Dir'
+  · try wp_auto
+    iapply HΦ
+    itrivial
+  have Hls : 0 < ls.length ∧ ls.length < 2 ^ 32 := by
+    unfold wellFormed validAddrs at hwf
+    simp only [Bool.and_eq_true, decide_eq_true_eq] at hwf
+    obtain ⟨⟨-, -, h32, h1, hv⟩, -⟩ := hwf
+    omega
+  ihave Hwf := Hwf $$ []
+  · ipureintro; rfl
+  icases Hwf with ⟨#Hinv, Hx, Hopn, #Hap⟩
+  ihave #Hc : isClient (kvFacts γ cf) d.Replicas' ls $$ []
+  · iunfold isClient
+    iframe Hsl Hap Hg
+    ipureintro; exact Hls
+  ipersist d
+  try wp_auto
+  wp_apply wp_fork $$ []
+  · try wp_auto
+    wp_for
+    try wp_auto
+    wp_apply wp_randomConfiguration d ls Hls.1 $$ [$Hpkg $Hsl] as %c Hcfg
+    wp_apply wp_reconfigure (kvFacts γ cf) d.Replicas' ls c Hcf $$ [$Hpkg $Hc $Hcfg]
+    try wp_auto
+    wp_for_post
+    itrivial
+  try wp_auto
+  wp_apply wp_put γ cf d ls go!"x" go!"1" raft_kvreconf.kvEmpty (by decide) (by decide)
+    $$ [$Hpkg $Hc $Hinv $Hopn $Hx] as ⟨Hopn, Hx⟩
+  try wp_auto
+  wp_apply wp_get γ cf d ls go!"x" _ (by decide) $$ [$Hpkg $Hc $Hinv $Hopn $Hx] as %r ⟨%Hr, Hopn, Hx⟩
+  have Hr1 : r = go!"1" := by
+    rw [Hr]; decide
+  subst Hr1
+  try wp_auto
+  iapply HΦ
+  itrivial
 
 end proof
 
