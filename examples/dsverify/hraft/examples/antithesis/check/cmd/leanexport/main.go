@@ -1,7 +1,7 @@
 //go:build !goose
 
 // Command leanexport writes the differential test's fixtures for the Lean transcription of the
-// checker (Dsverify/Proof/github_com/hashicorp/raft/examples/antithesis/check/Tla/, run by
+// checker (Hraft/Proof/github_com/hashicorp/raft/examples/antithesis/check/Tla/, run by
 // check/testdata/LeanDiff.lean): for each line of the verdicts files given, one JSON object per
 // line with the configuration's constants, TLC's verdict, the Go checker's (check.Check) and the
 // stream as the Go reader parsed it (check.Event with its Has/Bad bit sets; a field, of the event

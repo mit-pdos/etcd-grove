@@ -10,7 +10,7 @@ import (
 	"github.com/hashicorp/raft/examples/hraftnet"
 )
 
-// Copies of hraftnet's unexported helpers (server.go, kit.go), unchanged but for the package
+// Copies of hraftnet's unexported helpers (server.go, hraftnet.go), unchanged but for the package
 // qualifiers of hraftnet's exported constants and functions.
 
 // rnd is a number below n, at random (in the theorem, any).

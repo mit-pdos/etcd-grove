@@ -1,7 +1,7 @@
 # The receivers the traced deployment registers with net/rpc: a server's raft RPCs (package
-# rpctransport's RaftRPC) and its API service (package service's API), as the kit's, and the
+# rpctransport's RaftRPC) and its API service (package service's API), as the driver's, and the
 # collector's report service (package collector's Collector). The codec (rpc_*gen.go) is generated
-# from this by models/net/rpc/rpcgen.py (etc/dsv/kitgen.py runs it):
+# from this by models/net/rpc/rpcgen.py (etc/gates.sh checks it):
 #   models/net/rpc/rpcgen.py examples/dsverify/hraft/examples/antithesis/rpc.toml examples/dsverify/hraft/examples/antithesis --pkg antithesis
 [rpc]
 imports = { rpctransport = "github.com/hashicorp/raft/examples/hraftnet/rpctransport", service = "github.com/hashicorp/raft/examples/hraftnet/service", collector = "github.com/hashicorp/raft/examples/antithesis/collector" }
