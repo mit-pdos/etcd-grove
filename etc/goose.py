@@ -1322,10 +1322,68 @@ PROJECTS = [
         repo=None,
         rev=None,
         local="models",
-        lean_roots=["encoding/gob=", "os/signal=", "os=", "syscall=", "io/fs=", "internal/poll=",
-                    "internal/syscall="],
-        packages=["encoding/gob", "os/signal"],
-        owned=[os.path.join("encoding", "gob"), os.path.join("os", "signal")],
+        # (rabia-plain, 2026-12-01) and `io/ioutil`, names only but `Discard` (rabia's zerolog and
+        # quepaxa's; its `wp_initialize'` proved; until then translated into `Dsverify/` by the kits)
+        lean_roots=["encoding/gob=", "os/signal=", "io/ioutil=", "os=", "syscall=", "io/fs=",
+                    "internal/poll=", "internal/syscall="],
+        packages=["encoding/gob", "os/signal", "io/ioutil"],
+        owned=[os.path.join("encoding", "gob"), os.path.join("os", "signal"),
+               os.path.join("io", "ioutil")],
+    ),
+    Project(
+        name="goredis",
+        # go-redis v8.11.5, names and types only (`Code/github_com/go_redis/**.toml`), into the main
+        # tree, for rabia's proxy (which imports it for two storage modes the deployment never uses)
+        # and quepaxa's replica: both Go modules pin v8.11.5 (notes/dsv-quepaxa.md, "go-redis").
+        # Its `wp_initialize'` is the class `InitHyp` (`Proof/github_com/go_redis/redis/v8/Init.lean`;
+        # etc/gen-init.py's `DSV_PREMISE_INITS`). Until 2026-12-01 translated into the part `Dsverify/`
+        # by the kit dsv-rabia (notes/rabia-plain-plan.md, §4: a common home, as gods). From rabia's
+        # Go module (any module requiring v8.11.5 resolves it).
+        repo=None,
+        rev=None,
+        local=os.path.join("examples", "dsverify", "rabia"),
+        expand_comment_tabs=True,
+        lean_roots=["github.com/go-redis/redis/v8=",
+                    "github.com/mit-pdos/etcd-grove=", "net=Net", "os=", "syscall=", "io/fs=",
+                    "internal/poll=", "internal/syscall=", "bufio=", "path="],
+        packages=["github.com/go-redis/redis/v8", "github.com/go-redis/redis/v8/internal/proto"],
+        owned=[os.path.join("github_com", "go_redis")],
+    ),
+    Project(
+        name="rabia",
+        # rabia (notes/rabia-plain-plan.md; etcd-grove#76): a key-value store replicated by Rabia's
+        # randomized consensus, dsverify-lab's Rabia fork (examples/rabia/fork/rabia at lab master
+        # 915f964, fork ef2a93b, run rabia-r1wake-1) with our driver on examples/lib/remote
+        # (`examples/rabianet`: every machine's program, its entry point chosen by a deployment
+        # value), `examples/dsverify/rabia` (module `rabia`). Into the part `Rabia/`, with zerolog
+        # (with its bodies) and gogo/protobuf (names only); remote and `net` the part `Net/`'s;
+        # go-redis (project goredis), os/signal and io/ioutil (project dist-std), lintest, porcupine,
+        # bufio, container/heap, path and encoding/json (its model's names) the main tree's. Until
+        # 2026-12-01 the kit dsv-rabia (`etc/dsv/rabia.py`, into `Dsverify/`, with the driver's twelve
+        # `cmd` packages).
+        repo=None,
+        rev=None,
+        local=os.path.join("examples", "dsverify", "rabia"),
+        root="Rabia",
+        expand_comment_tabs=True,
+        lean_roots=["rabia=Rabia", "github.com/rs/zerolog=Rabia",
+                    "github.com/gogo/protobuf=Rabia", "github.com/go-redis/redis/v8=",
+                    "os/signal=", "io/ioutil=",
+                    "encoding/json=", "path/filepath=", "internal/filepathlite=",
+                    "github.com/mit-pdos/etcd-grove/examples/lib/remote=Net",
+                    "github.com/mit-pdos/etcd-grove/examples/lib/scw=Net",
+                    "github.com/mit-pdos/etcd-grove=", "github.com/anishathalye/porcupine=",
+                    "net=Net", "os=", "syscall=", "io/fs=", "internal/poll=", "internal/syscall=",
+                    "bufio=", "container/heap=", "path="],
+        packages=["github.com/rs/zerolog", "github.com/rs/zerolog/internal/json",
+                  "github.com/gogo/protobuf/proto", "github.com/gogo/protobuf/gogoproto",
+                  "./internal/config", "./internal/message", "./internal/queue", "./internal/ledger",
+                  "./internal/tcp", "./internal/logger", "./internal/system",
+                  "./roles/server/layers/network", "./roles/server/layers/consensus",
+                  "./roles/server/layers/proxy", "./roles/server", "./examples/rabianet"],
+        # (dsv-retire-3) zerolog's `InterfaceMarshalFunc = json.Marshal`: encoding/json the model's names
+        std_models=["encoding/json"],
+        owned=["rabia", os.path.join("github_com", "rs"), os.path.join("github_com", "gogo")],
     ),
     Project(
         name="swiftpaxos",

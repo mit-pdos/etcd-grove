@@ -12,39 +12,38 @@ GOOSE = dict(
     # the part `Dsverify/` (modules `Dsverify.*`), with remote and `net` the part `Net/`'s;
     # protobuf, lintest, porcupine, bufio and os the main tree's; grpc (from its model,
     # models/grpc), grpc/codes, grpc/status types and names only into the part (the main tree's
-    # grpc imports the main tree's `net`); yaml.v2, go-redis and io/ioutil names
-    # only into the part, encoding/gob's names the main tree's (project dist-std, 2026-12-01) (the lab's cut-down model of go-redis is not brought over). go-redis's
-    # translation is project dsv-rabia's (v8.11.5, names and types only; it owns
-    # `github_com/go_redis`): both kits' go.mod pin v8.11.5 (dsv-goredis), so the translation is
-    # of the version that runs (notes/dsv-quepaxa.md, "go-redis").
+    # grpc imports the main tree's `net`); yaml.v2 names only into the part, encoding/gob's names
+    # and io/ioutil the main tree's (project dist-std, 2026-12-01), go-redis's names the main tree's
+    # (project goredis, 2026-12-01: until then project dsv-rabia's, into the part) (the lab's
+    # cut-down model of go-redis is not brought over): both Go modules pin v8.11.5 (dsv-goredis), so
+    # the translation is of the version that runs (notes/dsv-quepaxa.md, "go-redis").
     repo=None,
     rev=None,
     local=os.path.join("examples", "dsverify", "quepaxa"),
     root="Dsverify",
     module_models={"google.golang.org/grpc": "models/grpc"},
     lean_roots=["raxos=Dsverify", "gopkg.in/yaml.v2=Dsverify",
-                "github.com/go-redis/redis/v8=Dsverify", "io/ioutil=Dsverify",
+                "github.com/go-redis/redis/v8=", "io/ioutil=",
                 "encoding/gob=", "google.golang.org/grpc=Dsverify",
                 "github.com/mit-pdos/etcd-grove/examples/lib/remote=Net",
                 "github.com/mit-pdos/etcd-grove=", "github.com/anishathalye/porcupine=",
                 "google.golang.org=", "bufio=",
                 "net=Net", "os=", "syscall=", "io/fs=", "internal/poll=", "internal/syscall="],
-    packages=["gopkg.in/yaml.v2", "io/ioutil",
+    packages=["gopkg.in/yaml.v2",
               "google.golang.org/grpc", "google.golang.org/grpc/codes",
               "google.golang.org/grpc/status", "google.golang.org/grpc/internal",
               "./common", "./configuration", "./proto", "./proto/client", "./replica/src",
               "./examples/quepaxanet", "./examples/quepaxanet/cmd/orch"]
              + ["./examples/quepaxanet/cmd/client%d" % c for c in range(6)]
              + ["./examples/quepaxanet/cmd/server%d" % s for s in range(1, 6)],
-    owned=["raxos", os.path.join("gopkg_in", "yaml_v2"), os.path.join("io", "ioutil"),
-           os.path.join("google_golang_org", "grpc")],
+    owned=["raxos", os.path.join("gopkg_in", "yaml_v2"), os.path.join("google_golang_org", "grpc")],
     expand_comment_tabs=True,
 )
 
 # etc/gen-init.py: QuePaxa's packages, its kit's and its names-only libraries
 QP = 'raxos'
 QP_NODES = ['orch'] + [f'client{c}' for c in range(6)] + [f'server{s}' for s in range(1, 6)]
-PKGS = ['gopkg_in.yaml_v2', 'github_com.go_redis.redis.v8', 'io.ioutil',
+PKGS = ['gopkg_in.yaml_v2',
         'google_golang_org.grpc', 'google_golang_org.grpc.codes', 'google_golang_org.grpc.status',
         'google_golang_org.grpc.internal', f'{QP}.common', f'{QP}.configuration', f'{QP}.proto', f'{QP}.proto.client',
         f'{QP}.replica.src', f'{QP}.examples.quepaxanet'] + \
@@ -60,7 +59,11 @@ MAIN = ['bufio', 'google_golang_org.protobuf.proto',
         'google_golang_org.protobuf.internal.pragma',
         # (2026-12-01) encoding/gob's names, the main tree's (its `wp_initialize'` the main tree's
         # trust-boundary axiom, `Proof/encoding/gob/Init.lean`: `HYP_INITS`)
-        'encoding.gob']
+        'encoding.gob',
+        # (2026-12-01) go-redis's names (project goredis; its `wp_initialize'` the class `InitHyp`,
+        # `Proof/github_com/go_redis/redis/v8/Init.lean`: `HYP_INITS`) and io/ioutil (project
+        # dist-std; its `Init.lean` the main tree's, generated), the main tree's
+        'github_com.go_redis.redis.v8', 'io.ioutil']
 # the packages whose `wp_initialize'` is a trust-boundary axiom (`Dsverify/Proof/<pkg>/Init.lean`;
 # dsv-fix3, #8 2026-11-25T02:20:53Z: until then the class `InitHyp`, a premise of the statement; go-redis's
 # and grpc's still are, gen-init's `DSV_PREMISE_INITS`: their axiom reviews refuted them): the names-only libraries, whose variables' initializers are untranslated. Not
@@ -68,7 +71,8 @@ MAIN = ['bufio', 'google_golang_org.protobuf.proto',
 # (`Perennial.Proof.math.rand.Link`), external like Perennial's other packages, so neither here nor
 # in `MAIN`
 # Not io/ioutil (dsv-retire-1-inits, 2026-11-25): its `Discard` is translated, its `Init.lean`
-# generated with a proved `wp_initialize'`
+# generated with a proved `wp_initialize'` (the main tree's since 2026-12-01: `MAIN`, its
+# configuration in etc/gen-init.py)
 # Not grpc/codes (dsv-retire-2, 2026-11-25, mit-pdos/etcd-grove#49 step 2): translated as the main
 # tree's, with grpc's `internal` (`CanonicalString`, which its `init` sets), both `Init.lean` generated
 # with a proved `wp_initialize'` (`special` below)
@@ -83,16 +87,6 @@ OWN = {'google_golang_org.grpc', 'google_golang_org.grpc.codes', 'google_golang_
 def special(g):
     """Configurations of the kit's packages (`g`: etc/gen-init.py's globals)."""
     SPECIAL = {}
-    # (dsv-retire-1-inits) io/ioutil: `var Discard io.Writer = io.Discard`, its only initializer
-    SPECIAL['io.ioutil'] = dict(
-        doc='''Its fact (`Base.lean`): `Discard` holds some writer, read-only for good (dsv-retire-3,
-2026-11-26: zerolog's `New(nil)` reads it; until then `True`). Its initializer allocates `Discard`,
-initializes its import `io` and copies `io.Discard` (which io's fact holds, read-only) into `Discard`.''',
-        alloc_types={'Discard': 'GoInterface'},
-        before={'Discard': ['ihave #IO := _root_.Perennial.io.isInit_access $$ {Hd:io}',
-                            'icases IO with ⟨⟨%wd, #Hiod⟩, -⟩',
-                            'wp_auto']},
-        finish=['ipersist HDiscard'] + g.FIN_PRE[:6] + ['try imodintro', 'try iexists _', 'try iexact HDiscard'])
     # (dsv-retire-2, 2026-11-25) grpc's `internal` and `codes`, the part's own translations (`OWN`), as
     # the main tree's (etc/gen-init.py's `SPECIAL` for them) but over the part's one hook cell
     GI, GC = 'google_golang_org.grpc.internal', 'google_golang_org.grpc.codes'
@@ -232,7 +226,7 @@ encoding/gob, grpc/codes; their `wp_initialize'`); every axiom the result rests 
 `etc/tcb-collections/dsv-quepaxa.txt`. math/rand's initializer and package-level `Intn` are
 Perennial's proofs.
 Proved in `Dsverify/Proof/raxos/examples/quepaxanet/TopLevelRobustness.lean`.''',
-        import_list=['public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.Bounds', 'public import Dsverify.Proof.raxos.examples.quepaxanet.TopLevelDefs', 'public import Net.Statement.DistDeploy', 'public import Robustness.Statement', 'public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.counter.Shared', 'public import Dsverify.Proof.raxos.Hyp', 'public import Dsverify.Proof.github_com.go_redis.redis.v8.Init', 'public import Dsverify.Proof.google_golang_org.grpc.Init'],
+        import_list=['public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.Bounds', 'public import Dsverify.Proof.raxos.examples.quepaxanet.TopLevelDefs', 'public import Net.Statement.DistDeploy', 'public import Robustness.Statement', 'public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.counter.Shared', 'public import Dsverify.Proof.raxos.Hyp', 'public import Proof.github_com.go_redis.redis.v8.Init', 'public import Dsverify.Proof.google_golang_org.grpc.Init'],
         opens=['open github_com.mit_pdos.etcd_grove.examples.lib.remote.counter (remoteGF)'],
         heap_at='spec',
         heap_at_doc='''A machine's heap over `remoteGF` at the deployment's Go local context `lctx` (the heaps the

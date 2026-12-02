@@ -491,6 +491,11 @@ trunc Perennial.encoding.gob.wp_initialize'
 trunc Perennial.github_com.gogo.protobuf.gogoproto.wp_initialize'
 trunc Perennial.github_com.gogo.protobuf.proto.wp_initialize'
 trunc Perennial.gopkg_in.yaml_v2.wp_initialize'
+# (rabia-fips, 2026-12-01) go-redis's `wp_initialize'` (Proof/github_com/go_redis/redis/v8/Init.lean;
+# rabia's, under the fips140 condition: notes/axiom-review/go-redis-init-fips.md): as the ones above,
+# the walk stops at `ownInitializing`, given and returned with the same map; the post adds only the
+# package's persistent `isPkgInit` (fact `True`). No token or thread resource is produced.
+trunc Perennial.github_com.go_redis.redis.v8.wp_initialize'
 
 # dsv-fix4 (mit-pdos/etcd-grove#49 fix 4): swiftpaxos's gob axioms
 entry Perennial.encoding.gob.Decoder.Decode.wp_proof 3:E:produced1/consumed0  E is the reader's error predicate, `∃`-bound inside the consumed (persistent) `bufio.readsOk rd I`; it occurs produced only in the post of the reader's own `Read` contract (`io.readerOk ri Pre I E`), which `Decode` calls; the axiom's post holds no `E` (review notes/axiom-review/dsv-fix4/encoding-gob.md)
