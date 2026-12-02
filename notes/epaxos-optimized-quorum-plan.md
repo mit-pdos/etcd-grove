@@ -1855,3 +1855,70 @@ Probed each E root with `etc/copy-part.py --list` (what its closure adds): only 
 **Lead decision on h130's question** (restructure `Interface.Registry` and `EpCfg` so the replica framework
 and master come in as copies before B3/B4): deferred. §12.6's order stands: `CSys` (12.4), then B3, then
 E's copies; the restructuring is revisited only if B3 slips.
+
+### 12.9 CSys, the code-level system: first pieces (h140, 2026-12-02)
+
+Branch `epaxos-star-m3c/2026-12-02` (worktree /shared/etcd-grove-wt/epaxos-star-m3c, off `lean` 976a22d75a).
+Design: h140's `csys-design.md` (fields, steps, old → new map, estimate); its substance is below.
+All files in `EpaxosStar/Proof/github_com/imdea_software/swiftpaxos_epaxos/Model/Code/` (defs tier), no `sorry`,
+no axiom; `lake build EpaxosStar` green, `etc/tier-check.py --check` ok. Nothing of M1 changed.
+
+| file | lines | what |
+|---|---|---|
+| `Cmd.lean` | ≈90 | `EpCmd WCmd`: `isGet/isPut/isScan/isNone` = `op ==`, `sameKey` = `K ==`, `conflict` = `wConflict`, Go's `state.Conflict` statement by statement (`int64` range with wrapping add, `Uint64(V)` of the first 8 bytes), `noopCmd` = `{NONE, 0, NIL()}`; **`LawfulEpCmd WCmd`** proved (`wConflict_symm`, `wConflict_cover`) |
+| `CSys.lean` | ≈370 | `CSys` (`core : Sys WCmd` + `outbox`, `ops`, `proposeChan`, `owner`, `store`, `execedUpTo`, `execLog`, `execCur`, `execIdx`, `gexec`, `fired`), the executor's functions (ported from `Epaxos/`: `ready`, `depEdge` via `inDeps`, `sccReady`, `sccLe`/`sccSort` over `Int` seqs, `execOn`, `execStoreAt`, `slotsOn`, `lexec`, `fire`, `startSCC`, `execCmd`, `instDone`), `CStep` (11 steps), `CReach`, `CReachable`; **`CStep.core : CStep S S' → Reach S.core S'.core`**, **`CReachable.core : CReachable S → Reachable S.core`** |
+| `InvExec.lean` | ≈200 | `committedVal` (`∃ b, commitIssued`), `dEdge`, `sccOrd`, `eseq`, `propDead`; `InvExec` (27 conjuncts: `Epaxos/`'s `execClosed`, `execCursor`, `execPrefix`, `slots`, `clientOps`, `InvExec`, `ExecLo`, the executor's/proposals' parts of `Inv.wf`, and the new `outboxSuffix`); `CInv S := Inv S.core ∧ InvExec S`; `invExec_init` |
+| `ComKeep.lean` | ≈480 | **`reach_ck`**: along protocol runs from a reachable system, every record at ≥ COMMITTED stays ≥ COMMITTED with the same `cmds`/`seq`/`deps` (`CK`), per handler in `Status.lean`'s style; `hValidate` uses `VInv.vm` (a Validate at the promised ballot finds the record undecided), `hPropose` `ownRowFresh` |
+| `Facts.lean` | ≈50 | `commitIssued_mono`, `committedVal_mono`, `committedVal_unique` (from `agreement`), `committedVal_of_rec` (from `commitEv_reachable`), `CStep.ck` |
+
+**Design decisions (for B2/B3):**
+* **The core step at the handler's start, `outbox` + "handed over".** The code writes a handler's messages one
+  by one, flushed, under the instance lock, and a peer may handle one before the handler ends: the protocol
+  step must come first. Its messages enter `core.net` and `outbox` together; `SendMsg` takes the outbox head
+  (`CStep.hand`, whether it writes or drops it: writer `nil`). Deliveries and losses take only a handed-over
+  head (`CSys.handed`), so `outbox` stays a suffix of `core.net` (`InvExec.outboxSuffix`). A message the code
+  dropped, or a broken connection lost, stays in `core.net` until the Iris layer loses it (`CStep.lose`)
+  before the next delivery from that stream: no position bookkeeping (`delivered` is gone).
+* **EXECUTED is not a protocol status.** "Executed at r" is `x ∈ execLog r`; the Iris relation reads the code's
+  status as 5 exactly there. Every protocol test in `epaxos.go` is `>= COMMITTED` (grep), and the statuses in
+  messages (`PrepareReply`, `PreAcceptReply`, ValidateOK) are only tested `≥ COMMITTED`, `= ACCEPTED`,
+  `isPreAccepted`: B3's `absMsg` maps 5 to 4. So `instDone` leaves the core unchanged.
+* **Left out of CSys:** `pending` (no pending broadcast: a handler's outputs are taken at once), `delivered`,
+  `CommittedUpTo` (only for `committedDeps`, N > 7), `maxSeq`, beacons, client replies.
+* **`propose` states M2's new premise** (no NONE op in the batch) in `CStep.propose`; `Step.propose` is named
+  once, in `propose_core_step`, which takes that premise unused today: when M2 adds it, one line changes.
+
+**Finding (for B2 and M1's `alive`; not fixed).** Taking the core step at the handler's start needs the
+`alive` values the handler reads later: a prophecy (a prophecy patch, `NewProph`/`ResolveBool` at each
+`r.alive(q)`). But M1's step has **one** `alive : Nat → Bool`, while a handler may read `r.alive(q)` several
+times (several broadcasts in one step: `hPreAcceptReply`'s fast path runs `checkWaiting`, each `endWait` a
+`bcastAccept`/`bcastCommit`, then `bcastCommit`; `hAcceptReply`, `hCommit`, `hValidateOK`, `hWaiting`,
+`hPrepareReply` likewise), and `r.Alive[q]` can change between two reads (`replicaListener` writes it under
+`r.M`, which the handler does not hold). Under `thrifty` (`take need` after the `alive` filter) two reads that
+differ change which peer is sent to, so the code's sends are those of no single `alive`. Options: (a) M1:
+`alive` per broadcast (an index), (b) the Go: read `r.Alive` once per handler (a snapshot slice), (c) M1: a
+broadcast sends to any sublist of `bcastTo`'s (fewer sends never hurt safety, but `preAcceptsSent := to.length`
+is state). (b) is the smallest.
+
+**Old → new map, and what is left (≈ 4-4.5k lines, 9-12 helper-days):**
+
+| old (`Epaxos/.../Model/Proof/`) | new (`Model/Code/`) | status |
+|---|---|---|
+| `Sys.lean`/`State.lean` executor part | `CSys.lean` | done |
+| `InvDefs.lean` exec/client conjuncts, `Inv.lean` | `InvExec.lean` | done (statements, init) |
+| — (protocol side: committed records kept) | `ComKeep.lean`, `Facts.lean` | done |
+| `Kv.lean` (83) | `Kv.lean` | left: copy (pure `fire`/`kvScan`; names now `CSys.*`) |
+| `ExecList.lean` (364) | `ExecList.lean` | left: copy (pure list facts on `slotsOn`) |
+| `ExecCore.lean` (496) | `ExecCore.lean` | left: `transfer` from **Visibility** + Agreement instead of `depsCover`; needs `interfere → conflictBatch` for client commands (`OpCmdOk`: no NONE, no SCAN wrap) — a lemma on `wConflict` |
+| `ExecFrame.lean` (382) | `ExecFrame.lean` | left: frame over `Reach S.core S'.core` (`committedVal_mono`, `CStep.ck`); `outboxSuffix` per step |
+| `Exec.lean`, `ExecStep.lean`, `ExecDone.lean` (≈1.3k) | `ExecSteps.lean` | left: `instDone` simpler (no record write) |
+| `ExecHS.lean`, `ExecCommit.lean` (354) | `ExecHandle.lean` | left: re-proposals only from `committedHere` (reached from `hCommit`, `hPreAcceptReply`, `hAcceptReply`, `recoveryCommit`); `ownerLb`'s provenance (`startPhase1`, `hRecover` copies its own `lb`) |
+| `HPropose.lean` (InvExec part ≈300 of 1413), `ProposeChan.lean` (109) | `Propose.lean`, `ProposeChan.lean` | left |
+| `PM*.lean`, `Bcast.lean` (≈1.46k), `Crt.lean` (269) | — | gone (old `InvPM`, pending broadcasts; `crtInstance` monotone is M2's `Mono.crt`) |
+| `ExecWfInv.lean` (134) | B3 | after `ExecModel` |
+
+**Open (lead, 2026-12-02): h140's `alive` finding.** M1 gives a handler one `alive`, the code may read
+`r.Alive` several times in one handler while `replicaListener` writes it. Options: (a) an `alive` per
+broadcast in M1, (b) the Go reads `r.Alive` once per handler (a fork change beyond the listed patches:
+back to Upamanyu), (c) a broadcast may send to any sublist of the peers. Decided after M2 lands (each of
+(a) and (c) touches M2's handlers).
