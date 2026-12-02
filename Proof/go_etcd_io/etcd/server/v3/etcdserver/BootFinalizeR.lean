@@ -8,6 +8,8 @@ restart S4-B, 2026-12-02; GitHub #34's restart plan). Lean-first. A defs module:
   the backend). Not `Hmembers` (`srvMembersDir`) nor `Hisc` (`clusterApplyRest`): at a first start
   `Finalize` takes them from the law `bootClusterRows.spec`, over the boot members; a restart's needs its
   own law over the recovered members, which `bootstrap`'s restart (S5) applies to these rows;
+- `bootGo.withMemBkts_of_present`: `Finalize`'s data `bootGo.withMemBkts D` is `D` when its three
+  membership buckets are present (a restart's image);
 - `membership.rcVerSlot_recovered`: the lock's version slot of a version `Recover` loaded (nil, or a
   read-only version whose rendering parses), at a fresh counter.
 -/
@@ -25,6 +27,30 @@ namespace Perennial
 namespace EtcdGrove
 
 open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver
+
+/-- **Creating the membership's buckets changes nothing when they are present** (a restart's image):
+`MustCreateBackendBuckets` keeps a present bucket (`bootGo.withMemBkts`), so `Finalize`'s post over
+`bootGo.withMemBkts D` is over `D`. -/
+theorem bootGo.withMemBkts_of_present [GooseExts] (D : backend.Data)
+    (hc : D.lookup go!"cluster" ≠ none) (hr : D.lookup go!"members_removed" ≠ none)
+    (hm : D.lookup go!"members" ≠ none) : bootGo.withMemBkts D = D := by
+  apply GMap.ext
+  intro n
+  rw [bootGo.withMemBkts_lookup]
+  split
+  · rename_i h
+    unfold backend.bktOf
+    rcases h with rfl | rfl | rfl
+    · cases h' : D.lookup go!"cluster" with
+      | none => exact absurd h' hc
+      | some b => rfl
+    · cases h' : D.lookup go!"members_removed" with
+      | none => exact absurd h' hr
+      | some b => rfl
+    · cases h' : D.lookup go!"members" with
+      | none => exact absurd h' hm
+      | some b => rfl
+  · rfl
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
