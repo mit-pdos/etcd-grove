@@ -54,9 +54,9 @@ theorem storage.RecoverSnapshotBackend.wp_proof
     (hNew : snap.New.spec (GF := GF) (hG := hG))
     (hOSB : storage.OpenSnapshotBackend.spec (GF := GF) (hG := hG)) :
     storage.RecoverSnapshotBackend.spec (GF := GF) (hG := hG) := by
-  intro _ _ cfg bo sn mp hk dq dq' md o beExist c E View RT BL γo P0 W0 Pk0 X Y t P D W Pk K γd R' Kr hdd hmo
+  intro _ _ cfg bo sn mp hk dq dq' md o beExist c E View RT BL γo P0 W0 Pk0 X Y t P D W Pk K γd R' Kr Rh hdd hmo
   subst hmo
-  wp_start as ⟨#Hlg, Hmdp, Hsm, Hbe, Hwand⟩
+  wp_start as ⟨#Hlg, Hmdp, Hsm, Hbe, HRh, Hwand⟩
   ihave #Hrpb : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.raftpb $$ []
   · iPkgInit
   ihave #Hzpkg : isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap $$ []
@@ -141,7 +141,7 @@ theorem storage.RecoverSnapshotBackend.wp_proof
     iapply HΦ
     iframe Hmdp Hsm
     ileft
-    iframe HRTo
+    iframe HRTo HRh
     ipureintro
     exact ⟨Hif, rfl, rfl⟩
   · -- the recovery
@@ -161,7 +161,7 @@ theorem storage.RecoverSnapshotBackend.wp_proof
     wp_apply hInfo
     try (· iframe #)
     try wp_auto
-    ispecialize Hwand $$ %hlt HRTo
+    ispecialize Hwand $$ %hlt HRTo HRh
     icases Hwand with ⟨Hpre, HKr⟩
     iunfold rsbRecPre at Hpre
     icases Hpre with ⟨#HB, HSC, Hopen, HX, Hreq, Hheld, Hpath, Hopre⟩

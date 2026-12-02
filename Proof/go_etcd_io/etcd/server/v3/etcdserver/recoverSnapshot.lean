@@ -97,9 +97,9 @@ theorem recoverSnapshot.wp_proof
     (hSB : consistentIndex.SetBackend.spec (GF := GF) (hG := hG))
     (hCIg : consistentIndex.ConsistentIndex.spec (GF := GF) (hG := hG)) :
     recoverSnapshot.spec (GF := GF) (hG := hG) := by
-  intro _ _ _inj cfg bo hk cil beExist a id cid σ Hs qp CP γA s rt γo Po P0 W0 Pk0 X Y t cl π0 Pn D W γd R' Kr
+  intro _ _ _inj cfg bo hk cil beExist a id cid σ Hs qp CP γA s rt γo Po P0 W0 Pk0 X Y t cl π0 Pn D W γd R' Kr Rh
     hdd hdir hdne hia hca hpf hws hbe hsok hπ0
-  wp_start as ⟨#Hzlg, Hfiles, Harea, #HisCI, #Hinv, Hst, Hown, Hrt, Htok, #HW0, #Hsup, Hslot, Hwand⟩
+  wp_start as ⟨#Hzlg, Hfiles, Harea, #HisCI, #Hinv, Hst, Hown, Hrt, Htok, #HW0, #Hsup, Hslot, HRh, Hwand⟩
   -- the old backend's reader slot apart from its meta reads (persistent)
   ihave ⟨Hslot, #HbM⟩ : iprop((if beExist then metaSlot γo Po bo else iprop(True)) ∗
       □ (if beExist then bootMetaAt γA γo Po bo (rsbBe bo) else iprop(True))) $$ [Hslot]
@@ -143,7 +143,7 @@ theorem recoverSnapshot.wp_proof
     iapply HΦ
     iframe Harea Hfiles Htok
     ileft
-    iframe Hst Hown Hrt Hslot Hwand
+    iframe Hst Hown Hrt Hslot HRh Hwand
     ipureintro
     exact ⟨nofun, rfl, rfl⟩
   | nil =>
@@ -340,10 +340,10 @@ theorem recoverSnapshot.wp_proof
       (snapOpenK cl γA π0 Pn) γd R'
       iprop((ghostVar π0.mt (1 : Qp).half π0.m0.1 ∗ dghostVar π0.wr (DFrac.own 1) false ∗
           □ (bootIdx γA.reg γA.dn π0.m0.1 -∗ ⌜π0.m0.1 = W64 0⌝ ∨ □ CP π0.m0.1 π0.m0.2 rt) ∗ Kr) ∗
-        (if beExist then applyThread γA s else iprop(True))) hdd rfl)
-    $$ [sMeta Hsm HRpre Hwand] as %be' %err' ⟨sMeta, Hsm, Hr⟩
-  · iframe sMeta Hsm HRpre; iframe #
-    iintro %hlt HRT
+        (if beExist then applyThread γA s else iprop(True))) Rh hdd rfl)
+    $$ [sMeta Hsm HRpre HRh Hwand] as %be' %err' ⟨sMeta, Hsm, Hr⟩
+  · iframe sMeta Hsm HRpre HRh; iframe #
+    iintro %hlt HRT HRh
     ihave ⟨HsB, HstB⟩ : iprop((if beExist then metaSlot γo Po bo else iprop(True)) ∗
         (if beExist then applyThread γA s else iprop(True))) $$ [HRT]
     · cases beExist
@@ -352,7 +352,7 @@ theorem recoverSnapshot.wp_proof
         · itrivial
         · itrivial
       · simp only [↓reduceIte]; iexact HRT
-    ihave Hp := Hwand $$ %hlt HsB %(SnapMetaC.model (⟨co, some σ.base.index', some σ.base.term', []⟩ : SnapMetaC)) %rfl
+    ihave Hp := Hwand $$ %hlt HsB HRh %(SnapMetaC.model (⟨co, some σ.base.index', some σ.base.term', []⟩ : SnapMetaC)) %rfl
     iunfold recSnapPre at Hp
     icases Hp with ⟨Hrec, Hmt, Hwr, #Hsp, HKr⟩
     iframe Hrec Hmt Hwr HKr HstB Hsp
@@ -361,7 +361,7 @@ theorem recoverSnapshot.wp_proof
   · icases Hsup with (%h | #h)
     · ileft; ipureintro; intro _; exact h
     · iright; iexact h
-  icases Hr with (⟨%hsk, HRT⟩ | ⟨%hlt, HY, ⟨⟨Hmt, Hwr, #Hsp, HKr⟩, HstB⟩, ⟨%D0, Hsv, Hcl⟩, Hres⟩)
+  icases Hr with (⟨%hsk, HRT, HRh⟩ | ⟨%hlt, HY, ⟨⟨Hmt, Hwr, #Hsp, HKr⟩, HstB⟩, ⟨%D0, Hsv, Hcl⟩, Hres⟩)
   · -- the skip: the old backend kept
     obtain ⟨hle, rfl, rfl⟩ := hsk
     ihave ⟨Hslot, Hst⟩ : iprop((if beExist then metaSlot γo Po bo else iprop(True)) ∗ applyThread γA s)
@@ -395,7 +395,7 @@ theorem recoverSnapshot.wp_proof
         ipureintro; exact Hds'
       ileft
       rw [h0]
-      iframe Hst Hown Hrt Hslot
+      iframe Hst Hown Hrt Hslot HRh
       ipureintro
       rw [← h0]; exact ⟨hle, rfl⟩
     · -- `kvindex := ci.ConsistentIndex()`: the old backend's index, reloaded at its meta view
@@ -438,7 +438,7 @@ theorem recoverSnapshot.wp_proof
         simp only [bytesCC]
         ipureintro; exact Hds'
       ileft
-      iframe Hst Hown Hrt Hslot
+      iframe Hst Hown Hrt Hslot HRh
       ipureintro
       exact ⟨hle, rfl⟩
   · -- the recovery: the new backend over the snapshot's database

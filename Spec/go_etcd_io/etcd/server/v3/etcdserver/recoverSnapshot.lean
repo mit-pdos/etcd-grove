@@ -116,7 +116,11 @@ The post: the area's share and the files back, and either `ValidSnapshotEntries`
 everything else back), or the snapshot `sn` built at `basePair σ` (its conf state the record's, cloned) with the
 skip or the recovery. (2026-12-02, the coordinator's decision) The snapshot is owned at its wire content
 (`ownSnapCC`): no data, the metadata's index and term set, its conf state the clone's, whose unknown fields are
-the record's (`proto.CloneWalCs.spec`); until then `ownSnapM`, which admits none. -/
+the record's (`proto.CloneWalCs.spec`); until then `ownSnapM`, which admits none. (S4-A, 2026-12-02, the
+recovery wand's leak) A held resource `Rh` beside the wand, which the wand takes on the recovery and the error
+and skip posts return: what the caller lends the recovery (the boot backend's whole open token and stop
+resources, which `Close` takes) comes back where the recovery does not happen, for the deferred `Close` of an
+error and the kept backend of a skip. -/
 abbrev recoverSnapshot.spec : Prop :=
   ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)] [go.BasicIntoValInj]
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo hk cil : Loc) (beExist : Bool)
@@ -125,7 +129,7 @@ abbrev recoverSnapshot.spec : Prop :=
     (γo : BNames) (Po : BParams)
     (P0 : BParams) (W0 Pk0 X Y : IProp GF) (t : Option Fs.Ino)
     (cl : Cluster) (π0 : ApplyPhys) (Pn : BParams) (D : Data) (W : BNames → IProp GF) (γd : DBNames)
-    (R' Kr : IProp GF),
+    (R' Kr Rh : IProp GF),
   cfg.DataDir'.length < 2 ^ 60 →
   a.dir = cfg.DedicatedWALDir' → a.dir ≠ [] →
   WalFs.InArea a.r a.dir go!"wal" → cleanAbsPath a.r → Fs.PathFits a.dir →
@@ -138,9 +142,9 @@ abbrev recoverSnapshot.spec : Prop :=
       isCI cil γA.ci CP ∗ inv applyN (consInv γA) ∗ applyThread γA s ∗ ciOwner cil (rsbBe bo) ∗
       ciRaftTerm γA.ci rt ∗ bootTok γA ∗ □ (W0 -∗ ∃ x : w64, ghostVar γA.mt (1 : Qp).half x) ∗
       (⌜γA.m0.1 = W64 0⌝ ∨ □ CP γA.m0.1 γA.m0.2 rt) ∗
-      (if beExist then iprop(metaSlot γo Po bo ∗ bootMetaAt γA γo Po bo (rsbBe bo)) else iprop(True)) ∗
+      (if beExist then iprop(metaSlot γo Po bo ∗ bootMetaAt γA γo Po bo (rsbBe bo)) else iprop(True)) ∗ Rh ∗
       (⌜uint.Z γA.m0.1 < uint.Z σ.base.index'⌝ -∗
-        (if beExist then metaSlot γo Po bo else iprop(True)) -∗
+        (if beExist then metaSlot γo Po bo else iprop(True)) -∗ Rh -∗
         ∀ md : SnapshotMetadataM, ⌜md.Index' = σ.base.index'⌝ -∗
           recSnapPre cfg bo hk md γo P0 W0 Pk0 X Y t cl γA π0 Pn D W γd R' CP rt Kr) }}
     (App (App (App (App (App (Val (@! recoverSnapshot)) (Val #cfg)) (Val #(rsbBe bo))) (Val #beExist))
@@ -149,9 +153,9 @@ abbrev recoverSnapshot.spec : Prop :=
       walAreaHeld a qp ∗ walFilesR a id cid σ Hs ∗ bootTok γA ∗
       ((⌜err ≠ GoInterface.nil ∧ sn = null ∧ be = rsbBe bo⌝ ∗
           applyThread γA s ∗ ciOwner cil (rsbBe bo) ∗ ciRaftTerm γA.ci rt ∗
-          (if beExist then metaSlot γo Po bo else iprop(True)) ∗
+          (if beExist then metaSlot γo Po bo else iprop(True)) ∗ Rh ∗
           (⌜uint.Z γA.m0.1 < uint.Z σ.base.index'⌝ -∗
-            (if beExist then metaSlot γo Po bo else iprop(True)) -∗
+            (if beExist then metaSlot γo Po bo else iprop(True)) -∗ Rh -∗
             ∀ md : SnapshotMetadataM, ⌜md.Index' = σ.base.index'⌝ -∗
               recSnapPre cfg bo hk md γo P0 W0 Pk0 X Y t cl γA π0 Pn D W γd R' CP rt Kr)) ∨
        (⌜err = GoInterface.nil⌝ ∗
@@ -159,7 +163,7 @@ abbrev recoverSnapshot.spec : Prop :=
             ⟨none, some ⟨co, some σ.base.index', some σ.base.term', []⟩, []⟩) ∗
           ((⌜uint.Z σ.base.index' ≤ uint.Z γA.m0.1 ∧ be = rsbBe bo⌝ ∗
               applyThread γA { s with k := γA.m0.1 } ∗ ciOwner cil (rsbBe bo) ∗ ciRaftTerm γA.ci rt ∗
-              (if beExist then metaSlot γo Po bo else iprop(True))) ∨
+              (if beExist then metaSlot γo Po bo else iprop(True)) ∗ Rh) ∨
            (⌜uint.Z γA.m0.1 < uint.Z σ.base.index'⌝ ∗ Y ∗ Kr ∗
               (∃ D0 : Data, bStopView γo P0 iprop(True) Pk0 D0 ∗ bClosedM γo.db t D0) ∗
               ∃ (b : Loc) (γB : BNames), ⌜be = rsbBe b⌝ ∗

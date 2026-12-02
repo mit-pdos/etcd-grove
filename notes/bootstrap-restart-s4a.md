@@ -226,27 +226,13 @@ The fix is a held resource `Rh`, given separately and returned wherever the reco
 - `recoverSnapshot.spec`: the same `Rh`, returned on the error and skip paths, and passed to the wand on the
   recovery path.
 
-Both proofs are proved and short, and no new premise is needed. With `Rh := bOpen γo 1 ∗ isStopChansM … ∗ X`
+Done (2026-12-02, branch `s4a-canon`): both specs take `Rh` as above (`recoverSnapshot.spec`'s wand takes it
+after the meta slot; its error post returns `Rh` beside the unspent wand, its skip post `Rh`), and both proofs
+are proved. No new premise. With `Rh := bOpen γo 1 ∗ isStopChansM … ∗ X`
 (`commitReq_true`), the restart arm's error paths can close the backend, and its skip path keeps the token for
 `bootLeft`. `Validate`'s error path needs the open token gathered from `bootLeft`, `Finalize`'s share and the
 borrowed slot (`Validate.spec` gives back `rdTok` and `bOpen γ qo`), then `Close`. Each piece exists, but the
 gathering is not written yet.
 
-**`bootOkR`'s `Hthr` (`k = j`)** is not edited in this pass; the restart post states the true state:
-- before (`InvRestart.lean`): `"Hthr" ∷ applyThread γA ⟨γA.m0.1, γA.m0.1, W64 0, false⟩`
-- after (proposed): `"Hthr" ∷ ∃ k, applyThread γA ⟨k, γA.m0.1, W64 0, false⟩ ∗ ⌜k = γA.m0.1 ∨ k = W64 0⌝`, a
-  `bootWinSt` state. In the `!beExist` recovery Go never reloads `ci` after `SetBackend`, so `k = 0`, as
-  `recoverSnapshot`'s post `⟨if beExist then π0.m0.1 else 0, π0.m0.1, 0, false⟩` says.
-
-**Folding it in is blocked (2026-12-02, review item 1).** The consumer is `NewServerR.lean:2493`. It builds
-`applyBuiltR` from `Hthr`, and `applyBuiltR`'s `loopOk` (`InvApplier.lean:111`, keepfix) requires
-`stLoaded γ st = st`, that is `st.k = 0 → γ.m0.1 = 0`. At `k = 0` with `γA.m0.1 ≠ 0` this is false. That is
-exactly the `!beExist` recovery: the new backend holds the snapshot's index, and Go's cache is `0`. Nothing
-between `bootstrap` and the apply loop loads `ci` in Go: the first load is `applyEntries`'
-`ConsistentIndex()`, `server.go:1936`. So `NewServerR`'s proof cannot repair the state with a load. The
-earlier remark that `NewServer`'s restart accepts either state was wrong. The fix is to relax `loopOk`'s
-`stLoaded` conjunct so that an unloaded `0` is allowed when the apply thread holds the load's supply. Here the
-supply is `bootIdx γA.reg γA.dn γA.m0.1` (minted in the boot) with the stored pair's `srvCIPair`. Every apply
-proof that uses `stLoaded_self_k0` from `loopOk` (`applyEntryNormal`, `apply`, `snapshot`, `applyAll`) then
-supplies the right disjunct of `wp_ci_get`'s `st.k = 0 → …` instead. This touches keepfix's apply invariant
-across those proofs, so it waits for the coordinator's go-ahead. `bootOkR`'s `Hthr` is unchanged.
+**`bootOkR`'s `Hthr` (`k = j`)**: settled by AR-9 (the section above): `Hthr` now admits `k = 0` with the load's
+supply, and `loopOk` no longer requires `stLoaded`.
