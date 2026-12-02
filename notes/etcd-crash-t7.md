@@ -902,3 +902,29 @@ the three open items (WAL area tie, the image's split, the stop token in the slo
   + `hcrash`. Then `clusterStartDCC`.
 - Sorries unchanged (3: P4, A, `clusterStartDCC`); no axiom/opaque added.
 - Checked: full build 20261202-211353-4132783; `etc/tcb-report.py --check` matches (370/0/89); `etc/tier-check.py --check` ok. No WIP patch (nothing uncommitted).
+
+## P4-13 (2026-12-02, agent P4-13 of etcd-grove-03): tier listing done; STOPPED before P4's body (a design step false in Lean)
+
+**START HERE.**
+- **Done:** `MemberCrashBoot` listed in `etc/tier-linking.txt` (decided by etcd-grove-03; `etc/tier-check.py --check`
+  ok, the module linking with cone 0). No Lean changed.
+- **Stopped (design step false in Lean): the slot cannot exist when the crash handler is built.**
+  `Net.CrashBootWpGT` (`Net/Statement/DistCrashAdequacy.lean:515`) asks `P L ⊢ threadTok ={⊤}=∗ WP e ∗ (∀ L', crashed
+  -∗ … ={⊤}=∗ P L')`: the crash handler is produced at time 0, before any program step. P4-12's plan allocates the
+  slot (`srvKeepFirst_alloc`/`srvKeepRestart_alloc`) from `hboot`'s arms and hands its token `γt` to the handler. But
+  (a) `hboot` (`memberGen_boot.law`) needs `bootMarshal C.ps C.ctxs C.bl`, which only `bootMarshal_of_spec` gives,
+  from `isPkgInit proto`: available only after `server.initialize'` has run (as `MainLogger.lean:149-151`);
+  (b) the allocs need `£ 2`, and `CrashBootWpGT` gives no credit before the WP. So the slot is allocated inside the
+  WP (in `nsStepC`'s proof, at `NewServer`), and a crash before that point (package init, `MainDeployment`,
+  `serverConfig`, ...) finds only `memberGen` of `L`. No keep covers it: `memberKeepS` (hence `hcrash`) has no
+  pre-boot case (`KeepF` is `memberKeepFOf`: the slot at a `.preRaft` phase; `memberKeep` = `KeepF ∨ memberKeepR`).
+- **Proposed fix (needs etcd-grove-03: it changes P4's `hcrash` and P6's keep):** a generation-level slot allocated at
+  time 0, `inv N (memberGen C cfg id ∗ ownGoState-free rest ∨ booted γt)`, with a token the handler holds: unbooted
+  → the handler needs a crash law from the untouched `memberGen` of `L` to that of `L'` (new: memberFirst's fresh
+  area and memberRestart's image survive a crash with nothing written; B4-like); booted → `memberKeepS_of_srvKeepInv`
+  + `hcrash` as planned. In the WP, after `initialize'` (`bootMarshal`) and a step's `£ 2`, open it, `hboot`, alloc the
+  slot, close at `booted γt`. Equivalently: `memberKeepS` gains a disjunct `memberGen C cfg id` (at `L`, with `£ 1`)
+  and P6's `memberGenS_crash_law_holds` its case. Alternative: `hboot` without `bootMarshal` does not suffice (the
+  credits, (b)).
+- Sorries unchanged (3: P4, A, `clusterStartDCC`); no axiom/opaque. Build: not rerun (only `etc/tier-linking.txt`
+  changed, no Lean file); TCB unchanged (no Lean change since P4-12's 20261202-211353-4132783).

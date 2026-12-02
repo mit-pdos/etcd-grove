@@ -83,3 +83,4 @@ Hraft.Proof.github_com.hashicorp.raft.examples.antithesis.TracerAe  # the deploy
 Hraft.Proof.github_com.hashicorp.raft.examples.antithesis.TracerApply  # the deployment's applyLaw over TracerInv/TracerAe (antRV, matchJ_acks; linking by its imports)
 Hraft.Proof.github_com.hashicorp.raft.examples.antithesis.TracerLead  # the leader report's crash-state read over TracerInv (antCrN, roleW; linking by its import)
 Hraft.Proof.github_com.hashicorp.raft.examples.antithesis.Deploy  # the start of hraft_antithesis_robust_nocrash over Start/TracerInv (Proto.Link: lkC, the arm inside the σ link; linking by its name)
+Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.MemberCrashBoot  # member_crash_boot: composes linked member-run results for the crash boot, as AdequacyMember does for the non-crash boot
