@@ -813,6 +813,345 @@ theorem hMsg_pa (τ : RState C) (alive : Nat → Bool) (m : Msg C) (hpa : PASt �
       · exact (h.getOrDefault _).setInst_keep (Mono.getOrDefault_snd_eq _ _) _ rfl
       · exact h.getOrDefault _
 
+/-! ## The system invariant -/
+
+/-- A PreAcceptOK about `x`. -/
+def isPARx (x : InstId) : Msg C → Bool
+  | .preAcceptReply a => decide (a.x = x)
+  | _ => false
+
+/-- The counted replies merged onto the initial attributes (`mergeAttributes` in turn). -/
+def mergeAll (s0 : Int) (d0 : List Int) (L : List (Nat × PreAcceptReply)) : Int × List Int :=
+  L.foldl (fun sd pa => mergeAttributes sd.1 sd.2 pa.2.seq pa.2.deps) (s0, d0)
+
+/-- **A-lb, PA phase**, for a bookkeeping `lb` of `x` at replica `l`. -/
+def PAOK (S : Sys C) (l : Nat) (x : InstId) (lb : LbRec C) : Prop :=
+  isPreAccepted lb.status = true →
+    lb.lastTriedBallot = x.q ∧ x.q = l ∧
+    ∃ c s0 d0, (l, Ev.preAccepted x x.q c s0 d0 ⟨c, s0, d0⟩) ∈ S.evs ∧ lb.cmds = some c ∧
+    ∃ L : List (Nat × PreAcceptReply), L.length = lb.preAcceptOKs ∧ (L.map (·.1)).Nodup ∧
+      (∀ pa ∈ L, (pa.1, l, Msg.preAcceptReply pa.2) ∈ S.sent ∧ pa.2.x = x ∧ pa.2.ballot = x.q ∧
+        ∀ m ∈ S.net pa.1 l, isPARx x m = false) ∧
+      (lb.seq, lb.deps) = mergeAll s0 d0 L ∧
+      (lb.allEqual = true → ∀ pa ∈ L, pa.2.seq = s0 ∧ pa.2.deps = d0)
+
+/-- The PA-phase invariant: every PreAcceptOK goes with its sender's pre-accept, a stream holds at
+most one PreAcceptOK per instance, and every bookkeeping satisfies `PAOK`. -/
+structure PAInv (S : Sys C) : Prop where
+  msg : ∀ fr to a, (fr, to, Msg.preAcceptReply a) ∈ S.sent →
+    ∃ c s d, (fr, Ev.preAccepted a.x a.ballot c s d ⟨c, a.seq, a.deps⟩) ∈ S.evs
+  one : ∀ fr to x, (S.net fr to).countP (isPARx x) ≤ 1
+  st : ∀ l x r lb, (S.rs l).inst x = some r → r.lb = some lb → PAOK S l x lb
+
+theorem PAInv.pst {S : Sys C} (h : PAInv S) (l : Nat) : PASt (S.rs l) :=
+  fun x r lb hr hl hs => (h.st l x r lb hr hl hs).1
+
+theorem mem_sendTo {os : List (Out C)} {to : Nat} {m : Msg C}
+    (h : m ∈ os.filterMap (Out.sendTo to)) : Out.send to m ∈ os := by
+  simp only [List.mem_filterMap] at h
+  obtain ⟨o, ho, h⟩ := h
+  cases o with
+  | send t m' =>
+    by_cases ht : t = to
+    · subst ht; simp only [Out.sendTo, ite_true, Option.some.injEq] at h; subst h; exact ho
+    · simp [Out.sendTo, ht] at h
+  | _ => simp [Out.sendTo] at h
+
+/-- The PreAcceptOKs a step's outputs send: each with its pre-accept, none sent before for its
+instance, at most one per stream and instance. -/
+def ParOK (S : Sys C) (i : Nat) (os : List (Out C)) : Prop :=
+  (∀ q a, Out.send q (.preAcceptReply a) ∈ os →
+    (∃ c s d, Out.ev (.preAccepted a.x a.ballot c s d ⟨c, a.seq, a.deps⟩) ∈ os) ∧
+    ∀ to a', (i, to, Msg.preAcceptReply a') ∈ S.sent → a'.x ≠ a.x) ∧
+  ∀ q x, (os.filterMap (Out.sendTo q)).countP (isPARx x) ≤ 1
+
+theorem parOK_of {S : Sys C} {i : Nat} {os : List (Out C)} (h : ∀ o ∈ os, NoPAR o) :
+    ParOK S i os := by
+  refine ⟨fun q a ha => absurd rfl (h _ ha q a), fun q x => ?_⟩
+  rw [List.countP_eq_zero.mpr]
+  · exact Nat.zero_le _
+  · intro m hm
+    have := h _ (mem_sendTo hm) q
+    cases m <;> simp_all [isPARx]
+
+/-- A system with the same replicas and history, its streams shrunk. -/
+theorem PAInv.shrink {S S1 : Sys C} (hI : PAInv S) (hrs : S1.rs = S.rs) (hsent : S1.sent = S.sent)
+    (hevs : S1.evs = S.evs) (hnet : ∀ fr to, List.Sublist (S1.net fr to) (S.net fr to)) : PAInv S1 := by
+  refine ⟨fun fr to a h => ?_, fun fr to x => ?_, fun l x r lb hr hl hs => ?_⟩
+  · rw [hsent] at h; rw [hevs]; exact hI.msg fr to a h
+  · exact Nat.le_trans (hnet fr to).countP_le (hI.one fr to x)
+  · rw [hrs] at hr
+    obtain ⟨h1, h2, c, s0, d0, h3, h4, L, h5, h6, h7, h8, h9⟩ := hI.st l x r lb hr hl hs
+    refine ⟨h1, h2, c, s0, d0, hevs ▸ h3, h4, L, h5, h6, fun pa hpa => ?_, h8, h9⟩
+    obtain ⟨a1, a2, a3, a4⟩ := h7 pa hpa
+    exact ⟨hsent ▸ a1, a2, a3, fun m hm => a4 m ((hnet _ _).subset hm)⟩
+
+/-- A bookkeeping kept (or counted) over a step: its `PAOK` from the one before. -/
+theorem paok_keep {S S' : Sys C} {l : Nat} {x : InstId} {lb lb0 : LbRec C}
+    (h0 : PAOK S l x lb0) (hs0 : isPreAccepted lb0.status = true)
+    (hb : lb.lastTriedBallot = lb0.lastTriedBallot) (hc : lb.cmds = lb0.cmds) (hf : PAF lb lb0)
+    (hsent : ∀ a ∈ S.sent, a ∈ S'.sent) (hevs : ∀ a ∈ S.evs, a ∈ S'.evs)
+    (hnet : ∀ p m, (p, l, Msg.preAcceptReply m) ∈ S.sent → m.x = x →
+      (∀ m' ∈ S.net p l, isPARx x m' = false) → ∀ m' ∈ S'.net p l, isPARx x m' = false) :
+    PAOK S' l x lb := by
+  intro _
+  obtain ⟨h1, h2, c, s0, d0, h3, h4, L, h5, h6, h7, h8, h9⟩ := h0 hs0
+  obtain ⟨f1, f2, f3, f4⟩ := hf
+  refine ⟨hb.trans h1, h2, c, s0, d0, hevs _ h3, hc.trans h4, L, h5.trans f1.symm, h6,
+    fun pa hpa => ?_, by rw [f2, f3]; exact h8, fun he => h9 (f4 ▸ he)⟩
+  obtain ⟨a1, a2, a3, a4⟩ := h7 pa hpa
+  exact ⟨hsent _ a1, a2, a3, hnet _ _ a1 a2 a4⟩
+
+/-- **The step lemma**: from a system `S1` (the pre-state, its streams possibly shrunk), replica `i`
+applies `(σ, os)`. -/
+theorem PAInv.apply {S1 : Sys C} (hI : PAInv S1) (hns : netSent S1) (i : Nat) (σ : RState C)
+    (os : List (Out C)) (hpo : ParOK S1 i os)
+    (hst : ∀ x r lb, σ.inst x = some r → r.lb = some lb → PAOK (S1.apply i σ os) i x lb) :
+    PAInv (S1.apply i σ os) := by
+  have hsent : ∀ a ∈ S1.sent, a ∈ (S1.apply i σ os).sent := fun a h => by
+    simp only [Sys.apply_sent]; exact List.mem_append_left _ h
+  have hevs : ∀ a ∈ S1.evs, a ∈ (S1.apply i σ os).evs := fun a h => by
+    simp only [Sys.apply_evs]; exact List.mem_append_left _ h
+  refine ⟨fun fr to a h => ?_, fun fr to x => ?_, fun l x r lb hr hl => ?_⟩
+  · simp only [Sys.apply_sent, List.mem_append, List.mem_filterMap] at h
+    rcases h with h | ⟨o, ho, h⟩
+    · obtain ⟨c, s, d, he⟩ := hI.msg fr to a h
+      exact ⟨c, s, d, hevs _ he⟩
+    · cases o with
+      | send q m =>
+        simp only [Out.sendOf, Option.map_some, Option.some.injEq, Prod.mk.injEq] at h
+        obtain ⟨rfl, rfl, rfl⟩ := h
+        obtain ⟨⟨c, s, d, he⟩, -⟩ := hpo.1 _ _ ho
+        refine ⟨c, s, d, ?_⟩
+        simp only [Sys.apply_evs, List.mem_append, List.mem_filterMap]
+        exact Or.inr ⟨_, he, rfl⟩
+      | _ => simp [Out.sendOf] at h
+  · simp only [Sys.apply_net, List.countP_append]
+    split
+    · rename_i hfr; subst hfr
+      by_cases h0 : (os.filterMap (Out.sendTo to)).countP (isPARx x) = 0
+      · rw [h0]; exact hI.one fr to x
+      · obtain ⟨m, hm, hmx⟩ := List.countP_pos_iff.mp (Nat.pos_of_ne_zero h0)
+        cases m with
+        | preAcceptReply a =>
+          have hax : a.x = x := by simpa [isPARx] using hmx
+          have hnone := (hpo.1 _ _ (mem_sendTo hm)).2
+          rw [List.countP_eq_zero.mpr (fun m' hm' => ?_)]
+          · simpa using hpo.2 to x
+          · cases m' with
+            | preAcceptReply a' =>
+              simp only [isPARx, decide_eq_true_eq]
+              intro ha'
+              exact hnone to a' (hns _ _ _ hm') (ha'.trans hax.symm)
+            | _ => simp [isPARx]
+        | _ => simp [isPARx] at hmx
+    · simpa using hI.one fr to x
+  · simp only [Sys.apply_rs, upd_apply] at hr
+    split at hr
+    · rename_i hli; subst hli; exact hst x r lb hr hl
+    · intro hs
+      obtain ⟨h1, h2, c, s0, d0, h3, h4, L, h5, h6, h7, h8, h9⟩ := hI.st l x r lb hr hl hs
+      refine ⟨h1, h2, c, s0, d0, hevs _ h3, h4, L, h5, h6, fun pa hpa => ?_, h8, h9⟩
+      obtain ⟨a1, a2, a3, a4⟩ := h7 pa hpa
+      refine ⟨hsent _ a1, a2, a3, fun m hm => ?_⟩
+      simp only [Sys.apply_net, List.mem_append] at hm
+      rcases hm with hm | hm
+      · exact a4 m hm
+      · split at hm
+        · rename_i hpi; subst hpi
+          cases m with
+          | preAcceptReply a =>
+            simp only [isPARx, decide_eq_false_iff_not]
+            intro hax
+            exact (hpo.1 _ _ (mem_sendTo hm)).2 l pa.2 a1 (a2.trans hax.symm)
+          | _ => rfl
+        · cases hm
+
+/-- One of a step's own bookkeepings, kept: its `PAOK` from the pre-state's. -/
+theorem keep1 {S1 : Sys C} (hI : PAInv S1) (hself : ∀ fr to m, (fr, to, m) ∈ S1.sent → fr ≠ to)
+    (i : Nat) (σ : RState C) (os : List (Out C)) {x : InstId} {r0 : InstRec C} {lb0 lb : LbRec C}
+    (h1 : (S1.rs i).inst x = some r0) (h2 : r0.lb = some lb0)
+    (h3 : isPreAccepted lb0.status = true) (h4 : lb.lastTriedBallot = lb0.lastTriedBallot)
+    (h5 : lb.cmds = lb0.cmds) (hf : PAF lb lb0) : PAOK (S1.apply i σ os) i x lb := by
+  refine paok_keep (hI.st i x r0 lb0 h1 h2) h3 h4 h5 hf
+    (fun a h => by simp only [Sys.apply_sent]; exact List.mem_append_left _ h)
+    (fun a h => by simp only [Sys.apply_evs]; exact List.mem_append_left _ h)
+    (fun p m hp _ ha m' hm' => ?_)
+  simp only [Sys.apply_net, if_neg (hself p i _ hp), List.append_nil] at hm'
+  exact ha m' hm'
+
+/-- A step's own bookkeepings, kept by `PAK`. -/
+theorem stKeep {S1 : Sys C} (hI : PAInv S1) (hself : ∀ fr to m, (fr, to, m) ∈ S1.sent → fr ≠ to)
+    (i : Nat) (σ : RState C) (os : List (Out C)) (hk : PAK (S1.rs i) σ) :
+    ∀ x r lb, σ.inst x = some r → r.lb = some lb → PAOK (S1.apply i σ os) i x lb := by
+  intro x r lb hr hl hs
+  obtain ⟨r0, lb0, h1, h2, h3, h4, h5, hf | hc⟩ := hk x r lb hr hl hs
+  · exact keep1 hI hself i σ os h1 h2 h3 h4 h5 hf hs
+  · exact (noCount hc).elim
+
+theorem hPreAccept_count (τ : RState C) (m : PreAccept C) (q : Nat) (x : InstId) :
+    ((hPreAccept τ m).2.filterMap (Out.sendTo q)).countP (isPARx x) ≤ 1 := by
+  refine Nat.le_trans (List.countP_le_length) ?_
+  unfold hPreAccept; dsimp only; split
+  · simp
+  · simp only [List.filterMap_cons, Out.sendTo, List.filterMap_nil]; split <;> simp
+
+theorem net_shrink_sub (S : Sys C) (fr to : Nat) (m : Msg C) (rest : List (Msg C))
+    (hnet : S.net fr to = m :: rest) (a b : Nat) :
+    List.Sublist (({ S with net := upd S.net fr (upd (S.net fr) to rest) } : Sys C).net a b) (S.net a b) := by
+  show List.Sublist (upd S.net fr (upd (S.net fr) to rest) a b) (S.net a b)
+  by_cases ha : a = fr
+  · subst ha
+    by_cases hb : b = to
+    · subst hb; simp only [upd_same]; rw [hnet]; exact List.sublist_cons_self _ _
+    · simp only [upd_same, upd_other _ _ _ _ hb]; exact List.Sublist.refl _
+  · simp only [upd_other _ _ _ _ ha]; exact List.Sublist.refl _
+
+theorem paInv_step {S S' : Sys C} (hR : Reachable S) (hI : PAInv S) (hs : Step S S') :
+    PAInv S' := by
+  have hN := namesInv_reachable S hR
+  have hB := ballotInv_reachable S hR
+  have hSf := selfInv_reachable S hR
+  have hself : ∀ fr to m, (fr, to, m) ∈ S.sent → fr ≠ to := fun fr to m h => (hSf.msg fr to m h).1
+  cases hs with
+  | propose i alive props hi _ =>
+    dsimp only
+    obtain ⟨hp1, hp2⟩ := hPropose_pa (S.rs i) alive props
+    refine hI.apply hB.net i _ _ (parOK_of hp2) (fun x r lb hr hl hs => ?_)
+    rcases hp1 x r lb hr hl hs with ⟨r0, lb0, h1, h2, h3, h4, h5, h6⟩ | ⟨hq, hb, h0, -, c, hc, hev⟩
+    · exact keep1 hI hself i _ _ h1 h2 h3 h4 h5 h6 hs
+    · skip
+      have hid := hN.id i
+      rw [hid] at hq hb hev
+      refine ⟨by rw [hb, hq], hq, c, lb.seq, lb.deps, ?_, hc, [], h0.symm, List.nodup_nil,
+        (fun pa hpa => by cases hpa), rfl, (fun _ pa hpa => by cases hpa)⟩
+      rw [hq]
+      simp only [Sys.apply_evs, List.mem_append, List.mem_filterMap]
+      exact Or.inr ⟨_, hev, rfl⟩
+  | deliver fr to alive m rest hto hnet =>
+    dsimp only
+    have hhead : m ∈ S.net fr to := by rw [hnet]; exact List.mem_cons_self ..
+    have hsub := net_shrink_sub S fr to m rest hnet
+    have hI1 := hI.shrink (S1 := { S with net := upd S.net fr (upd (S.net fr) to rest) }) rfl rfl
+      rfl hsub
+    have hns1 : netSent ({ S with net := upd S.net fr (upd (S.net fr) to rest) } : Sys C) :=
+      fun a b m' hm' => hB.net a b m' ((hsub a b).subset hm')
+    cases m with
+    | preAcceptReply a =>
+      have hk := hPreAcceptReply_pa (S.rs to) alive a
+      refine hI1.apply hns1 to _ _ (parOK_of hk.2) (fun x r lb hr hl hs => ?_)
+      obtain ⟨r0, lb0, h1, h2, h3, h4, h5, hf | hc⟩ := hk.1 x r lb hr hl hs
+      · exact keep1 hI1 hself to _ _ h1 h2 h3 h4 h5 hf hs
+      obtain ⟨a', hma, hax, hab, hpa0, hk1, hk2, hk3⟩ := hc
+      cases hma
+      skip
+      obtain ⟨g1, g2, c, s0, d0, g3, g4, L, g5, g6, g7, g8, g9⟩ := hI.st to x r0 lb0 h1 h2 h3
+      have hsentA : (fr, to, Msg.preAcceptReply a) ∈ S.sent := hB.net fr to _ hhead
+      have hfrto : fr ≠ to := hself _ _ _ hsentA
+      have hpx : isPARx (C := C) x (Msg.preAcceptReply a) = true := by simp [isPARx, hax]
+      have hrest : ∀ m' ∈ rest, isPARx x m' = false := by
+        have h1' := hI.one fr to x
+        rw [hnet, List.countP_cons, if_pos hpx] at h1'
+        have h0 : rest.countP (isPARx x) = 0 := by omega
+        intro m' hm'
+        have := List.countP_eq_zero.mp h0 m' hm'
+        simpa using this
+      have hnew : fr ∉ L.map (·.1) := by
+        intro hm
+        obtain ⟨pa, hpa, hpe⟩ := List.mem_map.mp hm
+        have := (g7 pa hpa).2.2.2 _ (hpe ▸ hhead)
+        rw [hpx] at this; cases this
+      obtain ⟨-, hiS, hiD⟩ := pa_triple hR h1 hpa0 g3
+      refine ⟨h4.trans g1, g2, c, s0, d0, ?_, h5.trans g4, L ++ [(fr, a)], ?_, ?_, ?_, ?_, ?_⟩
+      · simp only [Sys.apply_evs]; exact List.mem_append_left _ g3
+      · simp [g5, hk1]
+      · rw [List.map_append]
+        exact (List.perm_append_singleton _ _).nodup_iff.mpr (List.nodup_cons.mpr ⟨hnew, g6⟩)
+      · intro pa hpa
+        rcases List.mem_append.mp hpa with hpa | hpa
+        · obtain ⟨a1, a2, a3, a4⟩ := g7 pa hpa
+          refine ⟨by simp only [Sys.apply_sent]; exact List.mem_append_left _ a1, a2, a3,
+            fun m' hm' => ?_⟩
+          simp only [Sys.apply_net, if_neg (hself _ _ _ a1), List.append_nil] at hm'
+          exact a4 m' ((hsub _ _).subset hm')
+        · simp only [List.mem_singleton] at hpa; subst hpa
+          refine ⟨by simp only [Sys.apply_sent]; exact List.mem_append_left _ hsentA, hax,
+            hab.trans g1, fun m' hm' => ?_⟩
+          simp only [Sys.apply_net, if_neg hfrto, List.append_nil, upd_same] at hm'
+          exact hrest m' hm'
+      · unfold mergeAll at g8 ⊢
+        rw [List.foldl_append, ← g8]
+        exact hk2
+      · intro he pa hpa
+        rw [hk3] at he
+        simp only [Bool.and_eq_true, beq_iff_eq, sameDeps] at he
+        obtain ⟨he0, hs1, hd1⟩ := he
+        rcases List.mem_append.mp hpa with hpa | hpa
+        · exact g9 he0 pa hpa
+        · simp only [List.mem_singleton] at hpa; subst hpa
+          refine ⟨hs1.trans hiS, ?_⟩
+          show a.deps = d0
+          rw [hd1, hiD]; rfl
+    | preAccept pm =>
+      have hk := hPreAccept_pa (S.rs to) pm
+      refine hI1.apply hns1 to _ _ ⟨fun q a ha => ?_, fun q x => hPreAccept_count _ _ q x⟩
+        (stKeep hI1 hself to _ _ hk.1)
+      obtain ⟨hax, hnone, ev⟩ := hk.2 q a ha
+      refine ⟨ev, fun to' a' hs' hx => ?_⟩
+      obtain ⟨c, s, d, he⟩ := hI.msg to to' a' hs'
+      obtain ⟨r, hr, hne⟩ := hN.evPA _ _ _ _ _ _ _ he
+      rw [hx, hax] at hr
+      exact hne (hnone r hr)
+    | _ =>
+      refine hI1.apply hns1 to _ _ (parOK_of (hMsg_pa (S.rs to) alive _ (hI.pst to) ?_ ?_).2)
+        (stKeep hI1 hself to _ _ (hMsg_pa (S.rs to) alive _ (hI.pst to) ?_ ?_).1)
+      all_goals (intro _ h; cases h)
+  | lose fr to m rest hnet =>
+    exact hI.shrink rfl rfl rfl (net_shrink_sub S fr to m rest hnet)
+  | recover i alive x0 hi _ _ =>
+    dsimp only
+    have hk := hRecover_pa (S.rs i) alive x0
+    exact hI.apply hB.net i _ _ (parOK_of hk.2) (stKeep hI hself i _ _ hk.1)
+  | beLeader i _ =>
+    refine ⟨hI.msg, hI.one, fun l x r lb hr hl => ?_⟩
+    by_cases h : l = i
+    · subst h; simp at hr; exact hI.st l x r lb hr hl
+    · simp [upd_other _ _ _ _ h] at hr; exact hI.st l x r lb hr hl
+
+theorem paInv_init (t : Bool) : PAInv (Sys.init (C := C) t) :=
+  ⟨fun _ _ _ h => by simp [Sys.init] at h, fun _ _ _ => by simp [Sys.init],
+    fun l x r lb h => by simp [Sys.init, RState.init] at h⟩
+
+/-- Every reachable system satisfies `PAInv`. -/
+theorem paInv_reachable : ∀ S : Sys C, Reachable S → PAInv S :=
+  reachable_induction _ paInv_init (fun _ _ hR hI hs => paInv_step hR hI hs)
+
 end LbPA
+
+open LbPA in
+/-- **A-lb, PA phase** (§11.2): a bookkeeping of `x` at `l` at status PREACCEPTED(_EQ) is `l`'s own
+instance at the initial ballot, with `l`'s own pre-accept `(c, s0, d0)` (payload `lb.cmds`), and a
+list of `lb.preAcceptOKs` distinct repliers, each another replica that sent `l` a PreAcceptOK for
+`x` at the initial ballot, delivered (none left in its stream to `l`), after pre-accepting `x`
+reporting that reply's attributes; the replies merge onto `(s0, d0)` to `(lb.seq, lb.deps)`, and
+`allEqual` means each reported `(s0, d0)`. -/
+theorem lbPA_reachable (S : Sys C) (hR : Reachable S) (l : Nat) (x : InstId) (r : InstRec C)
+    (lb : LbRec C) (hr : (S.rs l).inst x = some r) (hl : r.lb = some lb)
+    (hs : isPreAccepted lb.status = true) :
+    lb.lastTriedBallot = x.q ∧ x.q = l ∧
+    ∃ c s0 d0, (l, Ev.preAccepted x x.q c s0 d0 ⟨c, s0, d0⟩) ∈ S.evs ∧ lb.cmds = some c ∧
+    ∃ L : List (Nat × PreAcceptReply), L.length = lb.preAcceptOKs ∧ (L.map (·.1)).Nodup ∧
+      (∀ pa ∈ L, pa.1 ≠ l ∧ (pa.1, l, Msg.preAcceptReply pa.2) ∈ S.sent ∧ pa.2.x = x ∧
+        pa.2.ballot = x.q ∧ (∀ m ∈ S.net pa.1 l, isPARx x m = false) ∧
+        ∃ c' s d, (pa.1, Ev.preAccepted x x.q c' s d ⟨c', pa.2.seq, pa.2.deps⟩) ∈ S.evs) ∧
+      (lb.seq, lb.deps) = mergeAll s0 d0 L ∧
+      (lb.allEqual = true → ∀ pa ∈ L, pa.2.seq = s0 ∧ pa.2.deps = d0) := by
+  have hI := paInv_reachable S hR
+  obtain ⟨h1, h2, c, s0, d0, h3, h4, L, h5, h6, h7, h8, h9⟩ := hI.st l x r lb hr hl hs
+  refine ⟨h1, h2, c, s0, d0, h3, h4, L, h5, h6, fun pa hpa => ?_, h8, h9⟩
+  obtain ⟨a1, a2, a3, a4⟩ := h7 pa hpa
+  obtain ⟨c', s, d, he⟩ := hI.msg _ _ _ a1
+  rw [a2, a3] at he
+  exact ⟨(no_self_sends S hR _ _ _ a1).1, a1, a2, a3, a4, c', s, d, he⟩
 
 end Perennial.github_com.imdea_software.swiftpaxos_epaxos.model
