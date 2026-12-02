@@ -36,13 +36,13 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.syncDir.wp_proof
   wp_auto
   wp_apply wp_OpenDir p R j dq qc $$ [Hp Hperm] as %f %err ⟨Hp, Hperm, Hr⟩
   · iframe; (repeat' isplitl []) <;> (first | iassumption | iPkgInit)
-  icases Hr with (⟨%fd, %herr, Hf, Hfd⟩ | ⟨%herr, #Hfe⟩)
+  icases Hr with (⟨%fd, %herr, Hf, Hfd⟩ | ⟨%herr, #Hfe, -⟩)
   · subst herr
     wp_auto
     wp_apply wp_Fsync f fd p (DFrac.own 1) R j .idle n $$ [Hf Hfd] as %e ⟨Hf, Hfd, He⟩
     · iframe; isplitl [] <;> try iassumption
       isplitl [] <;> iassumption
-    icases He with (⟨%he, #Hfe⟩ | ⟨%he, #Hc⟩)
+    icases He with (⟨%he, #Hfe, #Hek⟩ | ⟨%he, #Hc⟩)
     · cases e with
       | nil => exact absurd rfl he.1
       | ok i =>
@@ -56,7 +56,7 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.syncDir.wp_proof
         ileft; ipureintro; exact he.1
     · subst he
       wp_auto
-      wp_apply os.File.Close.wp_dirS f fd p j .idle $$ [Hf Hfd] as %e' #Hfe'
+      wp_apply os.File.Close.wp_dirS f fd p j .idle $$ [Hf Hfd] as %e' ⟨#Hfe', -⟩
       · iframe; iassumption
       iapply HΦ
       isplitr

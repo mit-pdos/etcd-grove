@@ -1,0 +1,15 @@
+// Package raxospb holds only tests: the evidence for the Lean wire models of QuePaxa's protobuf
+// messages (notes/quepaxa-plain-plan.md §8 step 1, §9 axioms 1-8), checked against protobuf-go
+// (v1.36.12, raxos's go.mod) and grpc-go's proto codec (v1.84.0):
+//
+//   - clientbatch_test.go: client.ClientBatch, which QuePaxa's proxies and clients send with
+//     proto.Marshal/proto.Unmarshal (clientwrapper.go), against the Lean cbEnc, cbSchema and
+//     cbSingleSchema (Dsverify/Proof/raxos/proto/client/PbClientBatch.lean; axioms cbEncC_ok and
+//     pbClientBatchC_reg);
+//   - clientbatch_adv_test.go: the same with adversarial unknown fields at both levels;
+//   - consensus_test.go: the six messages of the Consensus gRPC service, against the Lean enc* of
+//     Dsverify/Proof/raxos/Msg.lean (each instance's wireLen in
+//     Dsverify/Proof/raxos/replica/src/PerTypeConsensus.lean; axioms pb*T_reqReg/pb*T_repReg).
+//
+// Nothing here is translated (goose's package list for the project does not name it).
+package raxospb

@@ -17,6 +17,7 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.HandlePend
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.CloseHandle
 public import Proof.syscall.Base
+public import Proof.errors.ErrKnown
 
 @[expose] public section
 
@@ -53,7 +54,7 @@ abbrev go_etcd_io.etcd.client.pkg.v3.fileutil.ZeroToEnd.specWalTail (Mr : WalMar
       (⌜err = GoInterface.nil⌝ ∗ ∃ sz' : Nat, ⌜o0 ≤ sz' ∧ sz' = sz⌝ ∗
         walTailP f fd name dir γ i H md cuts o0 sz' [] k false
           (fun m bs => TailMetaZ m bs ∧ ∀ b x, o0 ≤ b → bs[b]? = some x → x.1 = 0)) ∨
-      (⌜err ≠ GoInterface.nil⌝ ∗ walTailPE (W := W) Mr f fd name dir γ i H md cuts o0 k) }}
+      (⌜err ≠ GoInterface.nil⌝ ∗ osErrKnown err ∗ walTailPE (W := W) Mr f fd name dir γ i H md cuts o0 k) }}
 
 /-- **`fileutil.Fdatasync` of the zeroed pending tail** (`wal-tc18`'s pending form): the window closed
 and the zeros durable, the key back (`walLentRes_unpend` at its commit), the tail exact and synced

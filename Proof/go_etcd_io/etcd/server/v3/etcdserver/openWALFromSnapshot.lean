@@ -1,13 +1,12 @@
 /-
 Proof of `Spec/go_etcd_io/etcd/server/v3/etcdserver/openWALFromSnapshot.lean` (bootstrap restart S2, 2026-11-30).
-Over the WAL's specs at the area's instances (`Open`, `ReadAll.specTerm`, `Close`, `Repair`, `RecordSnapshotDrop`),
+Over the WAL's specs at the area's instances (`Open`, `ReadAll`, `Close`, `Repair`, `RecordSnapshotDrop`),
 each callee's atomic update committed at once on the WAL directory the restart holds (`au_own`, `au_ownP`), and
 the metadata's decoding (`unmarshalWALMetadata`, the WAL metadata codec of the etcd fork's `d60ae0595`). Lean-first.
 
-**Rests on an unproved callee spec:** `hReadAll : WAL.ReadAll.specTerm` (`WAL__ReadAllTerm.lean`, PROPOSED, not proved:
-`ReadAll`'s proved spec with `errIsTerm err` on its error arm). No axiom states it, and nothing links this proof
-until it is proved: `WAL.ReadAll.spec` is to be strengthened in the WAL's own proof and `specTerm` retired (#50
-7342748408).
+`hReadAll` is `WAL.ReadAll.spec`, proved (its error arm gives `errIsTerm err`, which `errors.Is(err,
+io.ErrUnexpectedEOF)` needs; the twin `specTerm` it once took is retired, #50 7342748408). Not linked yet: S5 links
+it with `bootstrapClusterWithWAL`.
 -/
 module
 
@@ -19,7 +18,7 @@ public import Spec.go_uber_org.zap.Error
 public import Spec.go_etcd_io.raft.v3.raftpb.SnapshotMetadata__GetIndex
 public import Spec.go_etcd_io.raft.v3.raftpb.SnapshotMetadata__GetTerm
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.Open
-public import Spec.go_etcd_io.etcd.server.v3.storage.wal.WAL__ReadAllTerm
+public import Spec.go_etcd_io.etcd.server.v3.storage.wal.WAL__ReadAll
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.WAL__Close
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.Repair
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.WAL__RecordSnapshotDrop
@@ -60,7 +59,7 @@ theorem openWALFromSnapshot.wp_proof
       [go.BasicIntoValInj], go_etcd_io.etcd.server.v3.storage.wal.Open.spec (GF := GF) walSrvMr)
     (hReadAll : ∀ [S : ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [W : WalFs.WalGS GF]
       [go.BasicIntoValInj],
-      go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.specTerm (GF := GF) walSrvP walSrvMr)
+      go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.spec (GF := GF) walSrvP walSrvMr)
     (hClose : ∀ [S : ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [W : WalFs.WalGS GF]
       [go.BasicIntoValInj] (Sio : Fs.IoSet) [Fs.FsStepSat (Fs.NoIoErr Sio)],
       go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.spec (GF := GF) (Sio := Sio) walSrvP walSrvMr)
@@ -221,10 +220,11 @@ theorem openWALFromSnapshot.wp_proof
   rw [hfo]
   ihave Hdisk : WalFs.walDiskAtI a.dir i d1 $$ [Hdisk]
   · iunfold WalFs.walDiskAtI; iexact Hdisk
-  ihave Hau := au_ownP (WalFs.walDiskAtI a.dir i) (fun d => some (snapPairOf so) =
-      walNewestPair (walValidSnaps (d.H.map WalOpG.toM) d.cut) ∧
-      walOpenPos (d.H.map WalOpG.toM) (snapPairOf so).1 ≤ d.unl ∧ walCommitMono (d.H.map WalOpG.toM))
-    d1 ⟨hro.1, Nat.le_max_right _ _, hro.2⟩ (fun x => x) WalFs.walAuMask $$ Hdisk
+  ihave Hau := au_ownPor (WalFs.walDiskAtI a.dir i)
+    (fun d => walOpenPos (d.H.map WalOpG.toM) (snapPairOf so).1 ≤ d.unl ∧ walCommitMono (d.H.map WalOpG.toM))
+    (fun d => some (snapPairOf so) = walNewestPair (walValidSnaps (d.H.map WalOpG.toM) d.cut))
+    (fun _ => WalFs.walTornI a.dir i)
+    d1 ⟨Nat.le_max_right _ _, hro.2⟩ hro.1 (fun x => x) WalFs.walAuMask $$ Hdisk
   wp_apply (hReadAll a.R a.jr a.r a.dir go!"wal" w (snapPairOf so) qp (Qp.half 1)
       (fun d => iprop(⌜d = d1⌝ ∗ WalFs.walDiskAtI a.dir i d1)) i hia hca)
     $$ [Hpath Hcp Hop Hau] as %mdp %hp %sl %err2 ⟨Hpath, Hcp, %d2, ⟨%hd2, Hdisk⟩, Hr⟩

@@ -177,6 +177,35 @@ theorem au_ownP {X : Type} (P : X → IProp GF) (φ : X → Prop) (x0 : X) (hφ 
     iframe Hp
     ipureintro; rfl
 
+/-- `au_ownP` with a disjunction `⌜ψ x⌝ ∨ T x` besides the pure fact, given by its left side (`WAL.ReadAll.spec`'s
+`⌜newest pair⌝ ∨ walTornI`). -/
+theorem au_ownPor {X : Type} (P : X → IProp GF) (φ ψ : X → Prop) (T : X → IProp GF) (x0 : X) (hφ : φ x0)
+    (hψ : ψ x0) (f : X → X) (E : CoPset) :
+    P x0 ⊢ AU <{ ∃∃ x : X, P x ∗ ⌜φ x⌝ ∗ (⌜ψ x⌝ ∨ T x) }> @ E, ∅
+      <{ P (f x), COMM ⌜x = x0⌝ ∗ P (f x0) }> := by
+  iintro Hp
+  iauintro
+  unfold atomic_acc
+  iapply fupd_mask_intro Iris.Std.LawfulSet.empty_subset
+  iintro Hclose
+  isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
+  iexists x0
+  isplitl [Hp]
+  · iframe Hp
+    isplitr
+    · ipureintro; exact hφ
+    ileft; ipureintro; exact hψ
+  isplit
+  · iintro ⟨Hp, -, -⟩
+    imod Hclose with -
+    imodintro
+    iexact Hp
+  · iintro Hp
+    imod Hclose with -
+    imodintro
+    iframe Hp
+    ipureintro; rfl
+
 section drop
 variable [ExtSemantics Fs.fsExt] [W : WalFs.WalGS GF]
 

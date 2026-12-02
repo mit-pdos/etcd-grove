@@ -61,7 +61,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.readWALNames.wp_proof
   · iapply isPkgInit_access $$ Hpkg
   ihave Hfnf := wal.walInit_ErrFileNotFound $$ Hi
   iunfold wal.errVar at Hfnf
-  icases Hfnf with ⟨%efnf, #Hfnf, #Hfok, #Hfterm⟩
+  icases Hfnf with ⟨%efnf, #Hfnf, #Hfok, #Hfterm, -⟩
   wp_auto
   wp_apply HRead d slice.nil [] [] (DFrac.own 1) R j dq qc N dqn h rfl $$ [Hp Hperm Hn]
     as %r %err ⟨Hp, Hperm, Hn, -, Hr⟩

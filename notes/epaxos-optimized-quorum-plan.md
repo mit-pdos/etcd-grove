@@ -530,7 +530,7 @@ thrifty. G18's fix is kept. The patches and what justifies each:
 - Γ2, the fast rule: `nonissues/gryff-epaxos-thrifty-fast-path-older-base` (`TestGThriftyFastPathOlderBase`;
   per §6, trace upstream's failure first and move it to `issues/`).
 - Γ3, the optimized quorum with thrifty sending: `TestGNoFastPath` under `GRYFF_THRIFTY=1`.
-- Γ4, **the base under Validate**: a design question, not a port (§5.1). What does a replica that has
+- Γ4, **the base under Validate** (answered in §9: safe at N <= 4, not at N = 5 with e = 2): a design question, not a port (§5.1). What does a replica that has
   seen a newer write report? Gryff's carstamp argument must also cover a recovered RMW whose base is
   older than a write that completed meanwhile. First a Go scenario test of exactly that, then the
   design. If no clean design is found, the fallback is EPaxos*'s *baseline* protocol (Theorem 10) with
@@ -594,7 +594,7 @@ pauses before `PureT`/`PureA` until G1. Step 3 (N > 3 on the TryPreAccept recove
 5. **Fallback for epaxos** if Lemmas 11-12 (the lines only the optimized protocol has) resist: the
    baseline EPaxos* (Theorem 10) with e = 1 (2F) at N ≥ 5. This gives a correct recovery at today's
    quorum, which is less than what was approved, so it goes back to Upamanyu first.
-6. **gryff's base** (G0's Γ4) may have no clean answer; the fallback is in §7.4.
+6. **gryff's base** (G0's Γ4) may have no clean answer; the fallback is in §7.4. *Settled 2026-12-02 (§9): at N = 5 it has none with e = 2; N = 3, 4 are safe.*
 7. **Estimates**: see §7.2.
 
 ### 7.7 Order and parallelism
@@ -859,6 +859,115 @@ everywhere.
    never lowered (`recoveryAccept`, `recoveryCommit` against `recoveryLB`'s `bal <= lastTried`).
 7. Liveness (M3): E5, or a statement that keeps a replica from stopping for good while others depend
    on its instances (caveat 2); l. 70-79 rest on scenarios.
+
+## 9. G0 stopped at Γ4: Gryff's base allows the optimized quorum only where it is n - 1 (2026-12-02)
+
+*Helper h103 of i76, branch `gryff-star-g0/2026-12-02`. Paper analysis only, as §7.4 asked for Γ4
+before any patch: no Go or Lean changed, no `examples/dsverify/gryff-star` made. The task said to stop
+and report if the only safe way is EPaxos\*'s e = 1 (fast quorum n - 1); at N = 5 it is, so this goes
+back to Upamanyu.*
+
+### 9.1 What the base must satisfy
+
+Gryff's RMW executes `CAS` on `vt = max(base, PrevValTag[k])` (`epaxos-exec.go`), where `PrevValTag` is
+the result of the RMW executed before it on the key (the same at every replica, by EPaxos's order) and
+`base` is the committed `(value, carstamp)` of the instance. Writes and reads do not go through EPaxos:
+a write (and a read's write-back) completes when a majority, `floor(n/2) + 1`, has a carstamp at least
+its own (`coordinator.go`, `HandleWrite1Reply`/`HandleWrite2Reply`), and a replica's carstamp for a key
+only grows (`participant.go`, `HandleOverwrite`). So, besides Agreement on the base (every replica
+executes from the same one), linearizability needs
+
+- **(B)** a committed RMW's base is at least the carstamp of every write (or read write-back) that
+  completed before the RMW was invoked.
+
+Gryff gets (B) from the attributes' merge: the leader's initial base is its own store's
+(`startPhase1`), each pre-acceptor raises it to its own if newer (`handlePreAccept`), and the leader
+keeps the largest (`handlePreAcceptReply`). A set of replicas whose stores were read after the
+invocation and which meets every majority gives (B).
+
+### 9.2 The design for N = 2, 3, 4: the base is part of D
+
+- **D = (seq, deps, base).** PreAccept carries the initial base (the leader's store), a pre-acceptor
+  replies with its raised one, `initDep` (Fig. 3 l. 15) records the leader's (seq, deps, base).
+- **Fast rule (l. 22):** every reply equal to the initial attributes, the base compared for equality
+  (so a reply with an older or a newer base is unequal: this also fixes
+  `nonissues/gryff-epaxos-thrifty-fast-path-older-base`).
+- **Slow path (l. 21):** the union, the base merged by max.
+- **Recovery:** R at l. 57 needs `dep_q = initDep_q` on the base too; Validate (l. 81-87) stores
+  (c, D) with its base and computes I over deps only (writes are not commands); no Phase 1 above
+  ballot 0 (so no recovery ever reads a store again).
+
+Agreement is EPaxos\*'s with D opaque (its App. D uses D's structure only for Visibility, through
+deps). (B), by induction over the values a ballot accepts:
+- ballot 0, slow path: the max over the n - f replies of l. 19 (the leader's included), a majority;
+- ballot 0, fast path: n - e >= n - f replies equal to the initial base, so it bounds a majority's stores;
+- a recovery's Commit or Accept of a reported value (l. 54, 55, 77, 78): (B) by induction;
+- a recovery's Accept of (c, D) (l. 64, 73): every q in R replied to the PreAccept with the initial
+  base, so its store was at most `initBase` after the invocation, and so was the leader's
+  (`initCoord(id)` is not in Q, else l. 56 aborts). `|R| + 1 >= n - f - e + 1` stores after the
+  invocation are at most `initBase`; this set meets every majority iff
+  `(n - f - e + 1) + (floor(n/2) + 1) > n`.
+- Nop executes nothing (and its clients are proposed again: the fork's G11).
+
+The condition holds for (n, f, e) = (2, 0, 0), (3, 1, 1), (4, 1, 1), (5, 2, 1), and fails at (5, 2, 2).
+At N = 3 and 4 the optimized quorum (Gryff's `F + (F+1)/2` with F = N/2, and EPaxos\*'s optimum) is
+n - 1, i.e. e = 1: **there the design is safe with the optimized quorum.** At N = 5 the optimum is
+e = 2 (fast quorum 3), and the condition fails. For n = 2f + 1 it holds only for e <= 1.
+
+### 9.3 At N = 5 with e = 2 no recovery is both safe and 2-resilient
+
+Not a gap in the proof above: two runs that the recovery cannot tell apart.
+n = 5, f = 2, e = 2, replicas p1..p5, one key, initial carstamp t0; RMW r = CAS(v0 -> v2) at p1.
+
+- **Run (i), the fast path.** A write w' is under way: its second phase reached p4 and p5 (carstamp
+  t1 > t0), not yet a majority. r is invoked; p1 pre-accepts with base (v0, t0) and its PreAccept
+  reaches p2 and p3 (thrifty sending, or the others' copies delayed), whose stores are at t0: both
+  reply equal, and p1 **commits on the fast path** (3 = n - e replies) and may execute. p1 and p3
+  crash. w', concurrent with r, is ordered after it by carstamp: linearizable.
+- **Run (ii), no fast path.** A write w completed **before r was invoked**, at p3, p4, p5 (carstamp t1,
+  a majority). r is invoked at p1, whose store is at t0; its PreAccept reaches p2 (reply equal) and
+  p3 (reply with base t1: unequal), so no fast path. p1 and p3 crash.
+
+In both, the recovery's quorum is Q = {p2, p4, p5}: p2 pre-accepted the initial attributes (base t0);
+p4 and p5 never saw r, and hold (v1, t1). Nothing in Q distinguishes the runs, and the replicas outside
+Q are the two crashed ones (f = 2), so a recovery that must end with n - f replies decides the same in
+both. EPaxos\* takes l. 57 (|R| = 1 = |Q| - e), Validate finds no invalidating command (there is no
+other RMW), and accepts (c, D) with base t0:
+- in (i), any other decision breaks Agreement with p1's fast commit;
+- in (ii), it breaks (B): r executes `CAS` on (v0, t0) though w (v1) completed before r was invoked,
+  succeeds, and its result carstamp is below t1, so no replica stores it: the client is told the CAS
+  succeeded, and later reads return v1.
+
+The argument does not use EPaxos\*'s rules: it holds for any recovery of Gryff's fast path with a
+leader-local initial base, majority writes, a fast quorum of 3 of 5, and recoveries that end with 3
+replies. In general a run (ii) exists iff the f + e - 1 replicas outside the leader and R can hold a
+majority, `f + e - 1 >= floor(n/2) + 1`: the converse of §9.2's condition, so §9.2's condition is
+exact. Upstream Gryff runs this configuration (thrifty, 5 replicas, the NSDI'20 experiments): its
+TryPreAccept refuses a newer base and restarts Phase 1 with a fresh base (§3.4's F7/F9), which avoids
+(ii)'s stale base and breaks (i)'s Agreement. That is why F7/F9 read as "unjustified with the fast path
+on" (§3.4): no rule is justified there. Recorded as
+`nonissues/gryff-epaxos-thrifty-five-replicas-base-unrecoverable.md`.
+
+### 9.4 The options (for Upamanyu)
+
+| | what | cost |
+|---|---|---|
+| **(a)** | **e = 1 at N = 5**: fast quorum 4 of 5 (EPaxos\*'s baseline, n >= 2e + f + 1 holds at 5). N = 3, 4 keep the optimized quorum (it is n - 1 there) | the fast path needs 4 of 5 replies instead of 3 at N = 5. The rest of G0 (§7.4) unchanged |
+| (b) | e = 2, with the RMW leader reading the key at a majority before its PreAccept (the initial base then satisfies (B) by itself) | one more round trip per RMW: Gryff's one-round RMW fast path becomes two, which is what the optimized quorum was for |
+| (c) | e = 2, with writes and read write-backs completing at f + e = 4 of 5 | every write and many reads wait for 4 of 5; changes Gryff's register protocol, not only EPaxos |
+| (d) | e = 2, with a recovery that does not decide when Q is ambiguous (waits for a reply from outside Q) | not 2-resilient: two crashes can block an instance, and every later RMW on its key, forever. Safety alone (what `gryff_robust` states) would hold |
+| (e) | e = 2, with writes visible to recovery (a write records the pending RMWs it overtook, and Validate waits on writes as on potentially invalidating commands) | a new protocol, no paper proof; the largest of the five |
+
+Recommendation: (a). It gives a correct recovery at every N of gryff's range (2..5, DS = 5), the
+optimized quorum wherever it is n - 1 (N = 3, 4), and the paper's simpler baseline protocol at N = 5;
+the waiting machinery (l. 65's second disjunct, l. 68-79) is still needed at N = 3 (n < 2e + f + 1).
+
+### 9.5 What G0 needs once a choice is made
+
+With (a), §7.4's patches stand, with Γ3's quorum `n - e` and e = `min(f, floor((n - f + 1)/2))` at
+N <= 4, e = 1 at N = 5 (`fastPathQuorum` = n - e, replacing Gryff's thrifty/non-thrifty formula), Γ4 as §9.2, and a scenario
+test of §9.3's runs at e = 2 (run (ii) must not accept the stale base, run (i) must commit p1's value)
+to show why N = 5 takes e = 1: written once the copy exists, as the first failing test of Γ4.
 
 ## 10. M1: model and invariant (2026-12-02)
 
