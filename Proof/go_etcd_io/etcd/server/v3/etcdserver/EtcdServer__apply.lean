@@ -266,7 +266,7 @@ theorem EtcdServer.apply.wp_proofOff
   iunfold batchCommittedIdx at Hbc
   ihave #Hsci' := Hsci
   iunfold isServerCI at Hsci'
-  icases Hsci' with ⟨#Hcif, #Hci, #Hinv⟩
+  icases Hsci' with ⟨#Hcif, #Hci, #Hinv, -⟩
   iunfold srvFieldsAt at Hfl
   icases Hfl with ⟨#Hlg, #Hlgnn, #Hw, #Hwok, %HE, %HEo, #Hhook, #Hls, #Hlok, #Hfc, #Hals,
     #Hcl, #Hrc, #Hq, #Hlgmu, #Hmid, #Hlead, #Het, #Htm, #Hnot, #Halm⟩
@@ -800,7 +800,7 @@ theorem EtcdServer.apply.wp_proofOff
             wp_apply_core (wp_ci_advance (Rw := TRow.triv) hSCI _ γ ci { stLoaded γ st' with p := m.index } m.index m.term rt
               hpre.1 (Int.le_refl _) hpre.2.2.2.1) $$ [Hst Hrtm] [Happ Hbe]
             · iframe Hcipkg Hci Hinv Hst Hrtm
-              iright; iexact HcpT
+              iright; imodintro; iapply srvCIP_of_triple0; iexact HcpT
             iintro Hst Hrtm
             iframe
             ipureintro; rfl
@@ -1303,7 +1303,7 @@ theorem EtcdServer.apply.wp_proofOn
   iunfold batchCommittedIdx at Hbc
   ihave #Hsci' := Hsci
   iunfold isServerCI at Hsci'
-  icases Hsci' with ⟨#Hcif, #Hci, #Hinv⟩
+  icases Hsci' with ⟨#Hcif, #Hci, #Hinv, -⟩
   iunfold srvFieldsAtM at Hfl
   icases Hfl with ⟨#Hlg, #Hlgnn, #Hw, #Hwok, %HE, %HEo, #Hhook, #Hls, #Hlok, #Hfc, #Hals,
     #Hcl, #Hrc, #Hq, #Hlgmu, #Hmid, #Hlead, #Het, #Htm, #Hnot, #Halm⟩
@@ -1898,7 +1898,7 @@ theorem EtcdServer.apply.wp_proofOn
             wp_apply_core (wp_ci_advance (Rw := TRow.triv) hSCI _ γ ci { stLoaded γ st' with p := m.index } m.index m.term rt
               hpre.1 (Int.le_refl _) hpre.2.2.2.1) $$ [Hst Hrtm] [Happ Hbe]
             · iframe Hcipkg Hci Hinv Hst Hrtm
-              iright; iexact HcpT
+              iright; imodintro; iapply srvCIP_of_triple0; iexact HcpT
             iintro Hst Hrtm
             iframe
             ipureintro; rfl

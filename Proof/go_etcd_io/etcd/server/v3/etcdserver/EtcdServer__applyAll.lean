@@ -141,7 +141,7 @@ theorem EtcdServer.applyAll.wp_proofBatch
   · iPkgInit
   ihave #HsciR := Hsci
   iunfold isServerCI at HsciR
-  icases HsciR with ⟨#HcifR, #HisCIR, -⟩
+  icases HsciR with ⟨#HcifR, #HisCIR, -, -⟩
   ihave %HeslR := ownSlice_len _ _ _ $$ Hesl
   ihave #HentsR := Hentsat
   iunfold entriesAt at HentsR

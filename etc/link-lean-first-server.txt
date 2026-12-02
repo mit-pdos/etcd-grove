@@ -266,6 +266,9 @@ Message__GetFrom: @
 Message__GetType: @
 Snapshot__GetMetadata: @
 SnapshotMetadata__GetIndex: @
+# (bootstrap restart S4-A, 2026-12-02) at the metadata's wire content (`smOptCC`), for `OpenSnapshotBackend`'s
+# and `RecoverSnapshotBackend`'s metadata, whose conf state may carry unknown fields
+SnapshotMetadata__GetIndex+CC:
 isHardStateEqual: @
 IsEmptyHardState: @
 IsEmptySnap: @
@@ -1077,13 +1080,13 @@ filepathlite_VolumeName: filepathlite_volumeNameLen filepathlite_FromSlash
 filepathlite_Dir: filepathlite_VolumeName filepathlite_IsPathSeparator filepathlite_Clean
 filepath_Dir: filepathlite_Dir
 storage_syncDir: =go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir.wp_proofNE =go_etcd_io.etcd.client.pkg.v3.fileutil.Fsync.wp_proofDirS~os.File.Sync.wp_proofDirS
-storage_OpenSnapshotBackend: SnapshotMetadata__GetIndex snap_Snapshotter__DBFilePath fmt_Errorf os_Rename config_ServerConfig__BackendPath filepath_Dir storage_syncDir storage_OpenBackend
+storage_OpenSnapshotBackend: SnapshotMetadata__GetIndex+CC snap_Snapshotter__DBFilePath fmt_Errorf os_Rename config_ServerConfig__BackendPath filepath_Dir storage_syncDir storage_OpenBackend
 # (bootstrap restart S4-A, 2026-12-02, #34) the restart's choice between the old backend and the
 # snapshot's (`RecoverSnapshotBackend`, backend.go, with its body), over the consistent index's read, the
 # backend's `Close`, the configuration's `SnapDir` (proved over `MemberDir` and `filepath.Join`), the
 # snapshotter's constructor and `OpenSnapshotBackend`
 config_ServerConfig__SnapDir: filepath_Join config_ServerConfig__MemberDir
-storage_RecoverSnapshotBackend: schema_ReadConsistentIndex SnapshotMetadata__GetIndex zap_Uint64 zap_Logger__Info backend__Close config_ServerConfig__SnapDir snap_New storage_OpenSnapshotBackend
+storage_RecoverSnapshotBackend: schema_ReadConsistentIndex SnapshotMetadata__GetIndex+CC zap_Uint64 zap_Logger__Info backend__Close config_ServerConfig__SnapDir snap_New storage_OpenSnapshotBackend
 # (D22 S-h, 2026-10-20) the merged snapshot's sender (snapshot_merge.go, server.go; InvSnapSend.lean,
 # SnapSendBranch.lean): `newSnapshotReaderCloser`, `createMergedSnapshotMessage`
 # and `sendMergedSnap` with their bodies; the trust boundary: `io.Pipe` and its writer's

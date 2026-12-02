@@ -12,7 +12,7 @@ public import Spec.go_etcd_io.etcd.server.v3.storage.schema.ReadConsistentIndex
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.backend__Close
 public import Spec.go_etcd_io.etcd.server.v3.config.ServerConfig__SnapDir
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.snap.New
-public import Spec.go_etcd_io.raft.v3.raftpb.SnapshotMetadata__GetIndex
+public import Spec.go_etcd_io.raft.v3.raftpb.SnapshotMetadata__GetIndexCC
 public import Spec.go_uber_org.zap.Uint64
 public import Spec.go_uber_org.zap.Logger__Info
 
@@ -46,7 +46,7 @@ instance (priority := high) rsb_serverConfig_typeRepr_u :
 
 theorem storage.RecoverSnapshotBackend.wp_proof
     (hRCI : schema.ReadConsistentIndex.spec (GF := GF) (hG := hG))
-    (hGetIndex : raftpb.SnapshotMetadata.GetIndex.spec (GF := GF) (hG := hG))
+    (hGetIndex : raftpb.SnapshotMetadata.GetIndex.specCC (GF := GF) (hG := hG))
     (hU64 : zap.Uint64.spec (GF := GF) (hG := hG))
     (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
     (hClose : backend.backend.Close.spec (GF := GF) (hG := hG))
@@ -54,7 +54,8 @@ theorem storage.RecoverSnapshotBackend.wp_proof
     (hNew : snap.New.spec (GF := GF) (hG := hG))
     (hOSB : storage.OpenSnapshotBackend.spec (GF := GF) (hG := hG)) :
     storage.RecoverSnapshotBackend.spec (GF := GF) (hG := hG) := by
-  intro _ _ cfg bo sn mp hk dq dq' md beExist c E View RT BL γo P0 W0 Pk0 X Y t P D W Pk K γd R' Kr hdd
+  intro _ _ cfg bo sn mp hk dq dq' md o beExist c E View RT BL γo P0 W0 Pk0 X Y t P D W Pk K γd R' Kr hdd hmo
+  subst hmo
   wp_start as ⟨#Hlg, Hmdp, Hsm, Hbe, Hwand⟩
   ihave #Hrpb : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.raftpb $$ []
   · iPkgInit
@@ -144,7 +145,7 @@ theorem storage.RecoverSnapshotBackend.wp_proof
     ipureintro
     exact ⟨Hif, rfl, rfl⟩
   · -- the recovery
-    have hlt : uint.Z c < uint.Z md.Index' := by word
+    have hlt : uint.Z c < uint.Z ((o.map SnapMetaC.model).getD metaZero).Index' := by word
     wp_apply hU64 as %f1 -
     try (· iframe #)
     try wp_auto
@@ -172,7 +173,7 @@ theorem storage.RecoverSnapshotBackend.wp_proof
     · iapply zapLoggerOk_orNil
       iexact Hlg
     try wp_auto
-    wp_apply (hOSB cfg ss sn mp hk dq dq' md P D W Pk K γd R' hdd)
+    wp_apply (hOSB cfg ss sn mp hk dq dq' _ o P D W Pk K γd R' hdd rfl)
       $$ [$Hpkg $Hss $Hmdp $Hsm $Hheld $Hpath $Hopre] as %be %err ⟨Hmdp, Hsm, Hres⟩
     try wp_auto
     iapply HΦ

@@ -175,6 +175,7 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest__GetRangeEn
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest__GetRevision
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.RequestOp__GetRequest
 public import Proof.go_etcd_io.etcd.server.v3.config.ServerConfig__ElectionTimeout
+public import Proof.go_etcd_io.raft.v3.raftpb.SnapshotMetadata__GetIndexCC
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.TxnRequest__GetCompare
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.TxnRequest__GetFailure
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.TxnRequest__GetSuccess
@@ -1361,6 +1362,10 @@ theorem schema.wp_UnsafeUpdateConsistentIndexRaftTerm :
 theorem consistentIndex.wp_UnsafeSave :
     consistentIndex.UnsafeSave.spec (GF := GF) (hG := hG) :=
   consistentIndex.UnsafeSave.wp_proof schema.wp_UnsafeUpdateConsistentIndex schema.wp_UnsafeUpdateConsistentIndexRaftTerm
+
+theorem raftpb.SnapshotMetadata.wp_GetIndexCC :
+    raftpb.SnapshotMetadata.GetIndex.specCC (GF := GF) (hG := hG) :=
+  raftpb.SnapshotMetadata.GetIndex.wp_proofCC
 
 theorem snap.Snapshotter.wp_DBFilePath :
     snap.Snapshotter.DBFilePath.spec (GF := GF) (hG := hG) :=
@@ -2883,7 +2888,7 @@ theorem storage.wp_OpenBackend :
 
 theorem storage.wp_OpenSnapshotBackend :
     storage.OpenSnapshotBackend.spec (GF := GF) (hG := hG) :=
-  storage.OpenSnapshotBackend.wp_proof raftpb.SnapshotMetadata.wp_GetIndex snap.Snapshotter.wp_DBFilePath fmt.wp_Errorf os.wp_Rename config.ServerConfig.wp_BackendPath filepath.wp_Dir storage.wp_syncDir storage.wp_OpenBackend
+  storage.OpenSnapshotBackend.wp_proof raftpb.SnapshotMetadata.wp_GetIndexCC snap.Snapshotter.wp_DBFilePath fmt.wp_Errorf os.wp_Rename config.ServerConfig.wp_BackendPath filepath.wp_Dir storage.wp_syncDir storage.wp_OpenBackend
 
 theorem heap.wp_Init_ :
     heap.Init_.spec (GF := GF) (hG := hG) :=
@@ -3895,7 +3900,7 @@ theorem rafthttp.wp_reportCriticalError :
 
 theorem storage.wp_RecoverSnapshotBackend :
     storage.RecoverSnapshotBackend.spec (GF := GF) (hG := hG) :=
-  storage.RecoverSnapshotBackend.wp_proof schema.wp_ReadConsistentIndex raftpb.SnapshotMetadata.wp_GetIndex zap.wp_Uint64 zap.Logger.wp_Info backend.backend.wp_Close config.ServerConfig.wp_SnapDir snap.wp_New storage.wp_OpenSnapshotBackend
+  storage.RecoverSnapshotBackend.wp_proof schema.wp_ReadConsistentIndex raftpb.SnapshotMetadata.wp_GetIndexCC zap.wp_Uint64 zap.Logger.wp_Info backend.backend.wp_Close config.ServerConfig.wp_SnapDir snap.wp_New storage.wp_OpenSnapshotBackend
 
 theorem wp_walMetaReadVarint :
     walMetaReadVarint.spec (GF := GF) (hG := hG) :=

@@ -226,7 +226,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
     iunfold isServer at HsrvG
     icases HsrvG with ⟨-, #HsciG, -⟩
     iunfold isServerCI at HsciG
-    icases HsciG with ⟨#HcifG, #HisCIG, -⟩
+    icases HsciG with ⟨#HcifG, #HisCIG, -, -⟩
     ihave #HrpkgG : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 $$ []
     · iPkgInit
     ihave #HcipkgG : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex $$ []
@@ -777,7 +777,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
   iunfold isServerM at HsrvG
   icases HsrvG with ⟨-, #HsciG, -⟩
   iunfold isServerCI at HsciG
-  icases HsciG with ⟨#HcifG, #HisCIG, -⟩
+  icases HsciG with ⟨#HcifG, #HisCIG, -, -⟩
   ihave #HrpkgG : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 $$ []
   · iPkgInit
   ihave #HcipkgG : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex $$ []

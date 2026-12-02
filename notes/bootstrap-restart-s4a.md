@@ -16,18 +16,15 @@ repository's specs, not bugs in etcd.
   planned) is therefore not enough: the not-torn premise is needed at the start, too.
 - `wal.ValidSnapshotEntries.specFilesR` is the form of VSE's spec that the proof takes. It is derived from the
   canonical spec (`specFilesR_of_spec`), so it adds no trust.
-- `proto.CloneWalCs.spec` (`Spec/google_golang_org/protobuf/proto/CloneWalCs.lean`) is **known too strong**:
-  a clone of a ConfState read from the WAL is stated as owning a ConfState with no unknown fields. That holds
-  only when the record carries none. raft's `csPts` forbids unknown fields, and `RecoverSnapshotBackend`'s
-  `smOpt` precondition requires `csOptA`'s `pbMsg []`, but a snapshot record written by a newer-version leader
-  can carry unknown fields. Fixing this needs raft's ConfState predicates to admit unknown fields (a predicate
-  decision, beyond S4-A's scope).
-- `raftpb.ConfState.String.spec` is PROPOSED (a log argument only: it reads the ConfState and returns some
-  string).
-- `proto.SizeSnapshot.spec` (`ownSnapAt`) is the same kind of spec: `proto.Size` reads the snapshot and
-  returns some number.
+- `proto.CloneWalCs.spec` (`Spec/google_golang_org/protobuf/proto/CloneWalCs.lean`), PROPOSED, is stated at
+  the wire content since 2026-12-02 (the coordinator's decision, #50; "The conf state at its wire content"
+  below): the clone is `csPtsCC p' 1 c.csc false`, the record's conf state with its unknown fields and
+  `AutoLeave` presence. Until then it owned a conf state with no unknown fields (`ownCSM`). That was false of
+  a record carrying unknown fields, which a snapshot record written by a newer-version leader can.
+- `raftpb.ConfState.String.spec` (over `csOptCC`) and `proto.SizeSnapshot.spec` (over `ownSnapCC`) are PROPOSED,
+  also at the wire content. Each only reads the message and returns some string or number, logged only.
 
-## Blocker for `bootstrapBackend`'s restart arm (the canonical spec)
+## Blocker for `bootstrapBackend`'s restart arm (the canonical spec): resolved by "The CI-pair change" below
 
 `bootOkR` and `NewConsistentIndex`'s `P` fix `isCI cil γA.ci (srvCITriple0 cl)`, where `ciPairInv` is
 `k = 0 ∨ □P k t rt`, and `srvCITriple0` needs `rt ≠ 0`. Every backend load of the consistent index during
@@ -57,4 +54,142 @@ backend, or the boot window has a load rule of its own. Neither is in S4-A's rem
 
 `ValidSnapshotEntries` and walpb's `GetTerm`/`GetIndex` are linked only in the WAL `Link`, not the server's,
 so `recoverSnapshot` is not linked in the server `Link` yet. This is the same situation as
-`openWALFromSnapshot`, which S5 links.
+`openWALFromSnapshot`, which S5 links. (2026-12-02) Its callees now include
+`raftpb.SnapshotMetadata.GetIndex.specCC`, linked in the server's `Link` (`SnapshotMetadata__GetIndex+CC`).
+
+## The CI-pair change (2026-12-02, the coordinator's decision (A), #50): before and after
+
+The loads at raft term `0` in the boot window, which the blocker above describes, are now provable. At `rt = 0`
+the consistent index's pair predicate admits an index that is the **boot index**: the opened index `π.m0.1` of
+a registered backend `π` whose earlier registered backends are all dead. The hook can save such an index only at
+the current names' stored index, so `metaTMR`'s raft-term row still holds. Booted states still require
+`rt ≠ 0`: `isServerCI` carries `bootEnded`. `hookSpec` and keepfix step 2 (`srvCITriple`, `srvRtCert`) are
+unchanged.
+
+**The pair predicate** (`CIPair.lean`). This is `NewConsistentIndex`'s and `isCI`'s `P`, so it is the `P` in
+`ciPairInv`'s `⌜k = 0⌝ ∨ □ P k t rt`:
+- before: `srvCITriple0 cl k t rt` (`□ srvCIPair cl k t ∗ ⌜rt ≠ 0⌝`)
+- after: `srvCIP cl greg gdn k t rt := srvCIPair cl k t ∗ (⌜rt ≠ 0⌝ ∨ bootIdx greg gdn k)`, with
+  `bootIdx greg gdn k := ∃ L π, monoListLbOwn greg (L ++ [π]) ∗ monoNatLbOwn gdn L.length ∗ ⌜π.m0.1 = k⌝`
+  (`InvApply.lean`, persistent). `srvCIP_of_triple0` turns the old predicate into the new one, and
+  `triple0_of_srvCIP` gives the old one back at `rt ≠ 0`.
+
+**`isServerCI`** (`InvServer.lean`):
+- before: `srvCIAddr s ↦□ ciIface ci ∗ isCI ci γ.ci (srvCITriple0 cl) ∗ inv applyN (consInv γ Rw)`
+- after: `srvCIAddr s ↦□ ciIface ci ∗ isCI ci γ.ci (srvCIP cl γ.reg γ.dn) ∗ inv applyN (consInv γ Rw) ∗
+  bootEnded γ`
+
+**The `HisCI` row of `bootOk`, `bootOkR` and `bootBackendRows`** (`InvBoot.lean`, `InvRestart.lean`, `BootParts.lean`):
+- before: `"#HisCI" ∷ isCI cil γA.ci (srvCITriple0 cl)`
+- after: `"#HisCI" ∷ isCI cil γA.ci (srvCIP cl γA.reg γA.dn) ∗ "#HbtEnd" ∷ bootEnded γA`
+
+**`ApplyNames`** has two new ghost names, both kept by `withPh`:
+- `bt`, the boot flag, a `dghostVar Bool`. The invariant holds one half; the booting thread holds the other as
+  `bootTok γ` (at `false`). `bootEnded γ` is the flag discarded at `true`.
+- `dn`, a `monoNat`: how many registered backends are known dead.
+
+**`retiredInv`** (each retired entry's mirror half):
+- before: `∃ mr, ghostVar π.mt ½ mr ∗ ⌜mr ≤ c⌝ ∗ dghostVar π.wr discard true`
+- after: `∃ mr, ghostVar π.mt ½ mr ∗ ⌜mr ≤ c ∧ π.m0.1 ≤ mr⌝ ∗ dghostVar π.wr discard true`. The new bound says
+  the mirror never goes below the opened index (`regd_mt_ge`).
+
+**`consRest`** gains a fourth conjunct, `bootRest γ l` over the retired list `l`:
+`⌜regSorted (l ++ [γ.ph])⌝ ∗ ∃ nd, monoNatAuthOwn γ.dn 1 nd ∗ ⌜nd ≤ l.length⌝ ∗ deadInv (l.take nd) ∗
+((dghostVar γ.bt ½ false ∗ ⌜nd = l.length⌝) ∨ dghostVar γ.bt discard true)`. Here
+`deadInv l := [∗list] π ∈ l, ∃ v, ghostVar π.mt ½ v` is the batch-lock half of each dead entry's mirror. The
+invariant holds it, so no one else does. `regSorted` says the registered opened indices do not decrease.
+
+**Swaps** (`SnapApplyOpen.lean`, `InvApply.lean`):
+- The running server's swaps (`applySnapshot`'s: `ci_swap_auR`, `ci_swap_au`, `wp_ci_swapR`, `wp_ci_swap`)
+  now also take `bootEnded γ`.
+- New boot swap (`ci_swap_bootR`, `wp_ci_swapBootR`, `wp_ci_swapBoot`). It takes `bootTok γ` and the retiring
+  names' batch-lock mirror half `ghostVar γ.mt ½ x`, which joins `deadInv`. The dead count moves to the whole
+  list, and `bootTok` comes back.
+- `boot_mint γ : inv ⊢ bootTok γ -∗ curOwn γ ={⊤}=∗ bootTok γ ∗ curOwn γ ∗ bootIdx γ.reg γ.dn γ.m0.1`.
+- `boot_end γ : inv ⊢ bootTok γ ={⊤}=∗ bootEnded γ`.
+
+**`consInv_allocR` and `consInv_alloc`**:
+- before: arguments `(γci) (m0) (bwb bopn bcls) (Ms) (rk0)`, from `□ IR -∗ ciIdx γci 0`. The result was
+  `⌜γ.ci = γci ∧ γ.m0 = m0 ∧ γ.rk0 = rk0⌝ ∗ inv ∗ applyThread γ ⟨0, m0.1, 0, false⟩ ∗ token γ.pend ∗ applyRegd γ`,
+  with the placeholder's mirror half dropped.
+- after: arguments `(γci) (greg gdn : GName) (m0) …`, also from `monoListAuthOwn greg 1 [] -∗ monoNatAuthOwn gdn 1 0`.
+  These are allocated before `NewConsistentIndex`, whose `P` names them. The result is
+  `⌜… ∧ γ.reg = greg ∧ γ.dn = gdn⌝ ∗ inv ∗ applyThread γ … ∗ ghostVar γ.mt ½ m0.1 ∗ token γ.pend ∗ applyRegd γ ∗
+  bootTok γ`.
+
+**The hook** (`CindexBackend.lean`). `metaTMR_after_save` now takes
+`(hb : k ≠ 0 → rtm = 0 → k = π.m0.1 ∧ mm.1 = k)`. `hook_pairP` derives this from `srvCIP` at `rt = 0`:
+- A boot index `k` is at most `γ.m0.1` (`regd_bootIdx`). The registry is sorted, and an earlier entry with a
+  larger index is dead: its half, the invariant's half and the hook's would make three.
+- The mirror is at least `γ.m0.1` (`regd_mt_ge`) and at most `k` (the save).
+- So all three are equal.
+
+**`recoverSnapshot.spec`**:
+- The pre adds `bootTok γA ∗ □ (W0 -∗ ∃ x, ghostVar γA.mt ½ x)`: the old backend's lock resource holds its
+  mirror half.
+- `recSnapPre`'s supply changes. Before: `(⌜π0.m0.1 = 0⌝ ∨ □ CP π0.m0.1 π0.m0.2 rt)`. After:
+  `□ (bootIdx γA.reg γA.dn π0.m0.1 -∗ ⌜π0.m0.1 = 0⌝ ∨ □ CP π0.m0.1 π0.m0.2 rt)`. The recovery mints the boot index
+  after its boot swap.
+- The post gives `bootTok γA` back. The recovery's stopped view is `bStopView γo P0 True Pk0 D0` (before:
+  `… W0 …`), because the boot swap took the half out of `W0`. The snapshot is at its wire content (next section).
+
+**`bootstrapBackend`** (first start) allocates `greg` and `gdn` and boot-swaps with the placeholder's half. It
+loads at `k = 0` and ends the boot (`boot_end`). Its post gives `bootEnded γA` through `bootBackendRows`.
+
+**How this deviates from (A) as decided.** (A) built dead at the boot swap from bStopView's closed-lock mirror
+half plus the retired entry's half, with a dead alternative in `retiredInv`. Two facts rule that out:
+- A discarded or persistent "dead" mark cannot refute an owned half.
+- `backend.Close` does not export a stopped fact.
+
+So deadness is the batch-lock half itself, moved into the invariant (`deadInv`), and it is not persistent. A
+persistent `bootIdx` cites it through two pieces:
+- The invariant counts the dead prefix in `dn`, a `monoNat` whose lower bound `bootIdx` holds.
+- The boot flag `bt` keeps every regular swap out of the boot (they take `bootEnded`), so the count covers
+  every retired entry while the boot lasts.
+
+`retiredInv` has no dead alternative. It gains the lower bound `π.m0.1 ≤ mr`.
+
+## The conf state at its wire content (2026-12-02, the coordinator's decision): before and after
+
+- `proto.CloneWalCs.spec`: post `ownCSM p' 1 c.model` → `csPtsCC p' 1 c.csc false` (`WalEnc.WalCsC.csc` is
+  new).
+- `proto.SizeSnapshot.spec`: `ownSnapAt p dq s ds pm uf` (`s : SnapshotM`; `ownSnapAt` is removed) →
+  `ownSnapCC p dq s` (`s : SnapC`).
+- `raftpb.ConfState.String.spec`: `csOptA p dq c` → `csOptCC p dq o`.
+- `recoverSnapshot.spec`'s snapshot: `∃ cs, ownSnapM sn 1 ⟨[], ⟨cs, idx, term⟩⟩` →
+  `∃ co, ownSnapCC sn 1 ⟨none, some ⟨co, some idx, some term, []⟩, []⟩`.
+
+The change reached two linked specs: `storage.OpenSnapshotBackend.spec` and
+`storage.RecoverSnapshotBackend.spec`. They now hold the metadata at a content `o` whose model is `md`, under
+the new premise `(o.map SnapMetaC.model).getD metaZero = md`: `smOpt mp dq' md` → `smOptCC mp dq' o`, in pre
+and post.
+- Their proofs read the index through a new second spec of the getter, `raftpb.SnapshotMetadata.GetIndex.specCC`
+  (`Spec/go_etcd_io/raft/v3/raftpb/SnapshotMetadata__GetIndexCC.lean`). It is proved from the code and linked in
+  the server's `Link` as `SnapshotMetadata__GetIndex+CC`.
+- `applySnapshot`'s caller (`SnapApplyWalk.lean`) converts its `smOpt` (`smOpt_smOptCC`).
+
+## Not done in this pass: the canonical `bootstrapBackend.spec`
+
+The canonical spec with both `haveWAL` arms (with `spec_fresh` and gap 4's deferred `Close`) is not stated yet.
+It needs the restart arm proved first; otherwise `bootstrap`'s first start would again rest on an unproved
+callee. Now that the restart arm's loads are provable, it needs:
+- the pre of a restart: the backend file holding the image `D`, which needs an `Exist` law on `fileHolds`
+  (`b = true`; on a free name `b = false`).
+- `OpenBackend` over `D` and `CreateMetaBucket` on an existing `Meta` bucket.
+- the image's stored pair as a `srvCIPair` fact, from the crash image (`bootOkR`'s `bkRestAt`).
+- the WAL's `walFilesR` and area for `recoverSnapshot`.
+- `W0`'s wand: the boot backend's `batchLockInv` gives its mirror half.
+- the load at "restore consistentIndex" (`:273`): after the boot swap, `boot_mint` gives the supply's `bootIdx`,
+  and the image's pair fact gives the `srvCIPair`.
+- `schema.Validate` (PROPOSED, `?`) and `be.Size`, `SizeInUse` and `humanize.Bytes`, which only log.
+- gap 4: on an error from `recoverSnapshot` or `Validate`, the deferred `be.Close()` needs the backend's open
+  token whole (`bOpen γB 1`). That means gathering back the boot's `bootLeft` share, `Finalize`'s share and the
+  meta reader's slot.
+- the post at `bootOkR`'s rows, with `bootEnded` after `boot_end`.
+
+**`bootOkR`'s `Hthr` (`k = j`)** is not edited in this pass; the restart post states the true state:
+- before (`InvRestart.lean`): `"Hthr" ∷ applyThread γA ⟨γA.m0.1, γA.m0.1, W64 0, false⟩`
+- after (proposed): `"Hthr" ∷ ∃ k, applyThread γA ⟨k, γA.m0.1, W64 0, false⟩ ∗ ⌜k = γA.m0.1 ∨ k = W64 0⌝`, a
+  `bootWinSt` state. In the `!beExist` recovery Go never reloads `ci` after `SetBackend`, so `k = 0`, as
+  `recoverSnapshot`'s post `⟨if beExist then π0.m0.1 else 0, π0.m0.1, 0, false⟩` says. `NewServer`'s restart
+  accepts either, because its first load reads `γA.m0.1`.

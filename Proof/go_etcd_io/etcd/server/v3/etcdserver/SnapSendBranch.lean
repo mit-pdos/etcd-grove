@@ -122,7 +122,7 @@ theorem commitReq_freeze
           #ci⟩ lgh ∗
       backend.isBackendNH γ P W (batchLockInv γA (metaTMR cl γA.ph γ P)) b (storage.hooksIface bh) ∗
       backend.isBackend γ P W (batchLockInv γA (metaTMR cl γA.ph γ P)) b ∗
-      isCI ci γA.ci (srvCITriple0 cl) ∗ srvTermPos cl ∗ inv applyN (consInv γA Rw) ⊢
+      isCI ci γA.ci (srvCIP cl γA.reg γA.dn) ∗ srvTermPos cl ∗ inv applyN (consInv γA Rw) ⊢
       backend.commitReq γ P (batchLockInv γA (metaTMR cl γA.ph γ P)) b (applyThread γA s)
         (freezeY γA s) := by
   iintro ⟨#Hspkg, #Hbpkg, #Hsch, #Hcpkg, #Hh, #Hnh, #Hb, #Hci, #Htp, #Hinv⟩
@@ -630,7 +630,7 @@ theorem mergedCreate_window_replay
   have hBB' : B' = B := srvBkTie_inj B' B (hBT'.symm.trans hBT)
   subst B γB
   iunfold isServerCI at HCI
-  icases HCI with ⟨-, #Hci, #Hinv⟩
+  icases HCI with ⟨-, #Hci, #Hinv, -⟩
   ihave #Hspkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage $$ []
   · iPkgInit
   ihave #Hbpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend $$ []

@@ -199,7 +199,10 @@ theorem bootstrapBackend.wp_proof
   -- `cindex.NewConsistentIndex(nil)`
   ihave #Hcipkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex $$ []
   · iPkgInit
-  wp_apply (hNCI GoInterface.nil (srvCITriple0 cl)) $$ [$Hcipkg] as %cil %γci ⟨#HisCI, Hidx, Happ, Hown, Hrt⟩
+  -- (bootstrap restart S4-A) the apply protocol's registry and dead count, named by the pair predicate
+  imod (mono_list_own_alloc (GF := GF) ([] : List ApplyPhys)) with ⟨%greg, Hreg0, -⟩
+  imod (mono_nat_own_alloc (GF := GF) 0) with ⟨%gdn, Hdn0, -⟩
+  wp_apply (hNCI GoInterface.nil (srvCIP cl greg gdn)) $$ [$Hcipkg] as %cil %γci ⟨#HisCI, Hidx, Happ, Hown, Hrt⟩
   -- `storage.NewBackendHooks(cfg.Logger, ci)`
   ihave #Hspkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage $$ []
   · iPkgInit
@@ -213,9 +216,9 @@ theorem bootstrapBackend.wp_proof
   icases ghostVar_halves γmt0 _ $$ Hmt0 with ⟨Hmt0a, Hmt0b⟩
   imod (dghostVar_alloc (GF := GF) false) with ⟨%γwr0, Hwr0⟩
   imod (token_alloc (GF := GF)) with ⟨%γpd0, Hpd0⟩
-  imod consInv_alloc (GF := GF) γci (W64 0, W64 0) γmt0 γmt0 γmt0 ⊤ $$ Hidx
-    with ⟨%γ0, %Hγ0, #Hinv, Hst, -, -, -⟩
-  obtain ⟨hγci, hγm0⟩ := Hγ0
+  imod consInv_alloc (GF := GF) γci greg gdn (W64 0, W64 0) γmt0 γmt0 γmt0 ⊤ $$ Hidx Hreg0 Hdn0
+    with ⟨%γ0, %Hγ0, #Hinv, Hst, HmtP, -, -, Hbtok⟩
+  obtain ⟨hγci, hγm0, -, hγreg, hγdn⟩ := Hγ0
   -- (keepfix (c)) a fresh backend: no raft-term key (`consInv_alloc`'s default `rk0 := none`)
   let π0 : ApplyPhys := ⟨γmt0, γwr0, γpd0, (W64 0, W64 0), γmt0, γmt0, γmt0, none⟩
   imod hWA with ⟨%gx, HwReg, HlateW⟩
@@ -230,8 +233,8 @@ theorem bootstrapBackend.wp_proof
   · ileft; ipureintro; rfl
   ihave Hcreate := snap_create (Rw := TRow.triv) cl γ0 π0 (bootP (storage.openLimit cfg)) ∅
     (mvcc.api.mvccW gx) hm0 hr0 hciK $$ HmS Hpr0 Hinv Hpd0 Hmt0a HlateW
-  ihave #HisCI0 : isCI cil γ0.ci (srvCITriple0 cl) $$ []
-  · rw [hγci]; iexact HisCI
+  ihave #HisCI0 : isCI cil γ0.ci (srvCIP cl γ0.reg γ0.dn) $$ []
+  · rw [hγci, hγreg, hγdn]; iexact HisCI
   ihave Hrt0 : ciRaftTerm (GF := GF) γ0.ci (W64 0) $$ [Hrt]
   · rw [hγci]; iexact Hrt
   ihave #Hbpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend $$ []
@@ -263,12 +266,14 @@ theorem bootstrapBackend.wp_proof
   icases HnK with ⟨HnCls, HmetaN, %jf, %γcf, Htcf, #Hidxf⟩
   -- `ci.SetBackend(be)`: the protocol moves to the boot backend's names
   let π' := futPhys π0 γB
-  wp_apply (wp_ci_swap hSB γ0 cil ⟨W64 0, W64 0, W64 0, false⟩ ⟨W64 0, W64 0, W64 0, false⟩ π' jf γcf
+  -- (bootstrap restart S4-A) a boot swap: the placeholder's batch-lock mirror half (it never had a lock)
+  -- makes it dead
+  wp_apply (wp_ci_swapBoot hSB γ0 cil ⟨W64 0, W64 0, W64 0, false⟩ ⟨W64 0, W64 0, W64 0, false⟩ π' jf γcf
       GoInterface.nil (interface.mkOk (go.GoType.PointerType
-        go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b) (W64 0) rfl rfl
+        go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b) (W64 0) (W64 0, W64 0).1 rfl rfl
       ⟨by simp [ciEff, π', π0], by simp [ciEff, π', π0]⟩ (by simp [ciEff, hγm0, π', π0]))
-    $$ [Hst Hown Hrt0 Hmt0b Hwr0 Htcf] as ⟨Hst, #Hreg', Hfs, Hown, Hrt0⟩
-  · iframe HisCI0 Hinv Hst Hown Hrt0 Hwr0 Htcf Hidxf
+    $$ [Hst Hown Hrt0 Hmt0b Hwr0 Htcf Hbtok HmtP] as ⟨Hst, #Hreg', Hfs, Hbtok, Hown, Hrt0⟩
+  · iframe HisCI0 Hinv Hst Hown Hrt0 Hwr0 Htcf Hidxf Hbtok HmtP
     iexact Hmt0b
   (try wp_auto)
   -- the boot backend's payment rights, back from the futures: `bootLeft N`, the session's
@@ -307,7 +312,7 @@ theorem bootstrapBackend.wp_proof
   ihave Hsl : metaSlot (GF := GF) γB (bootP (storage.openLimit cfg)) b $$ [HrdM HoM]
   · iunfold metaSlot; iframe HrdM HoM
   ihave HmB := HmetaN $$ HnB Hsl
-  wp_apply (wp_ci_getAt (Rw := TRow.triv) hCIg (srvCITriple0 cl) (γ0.withPh π') cil γB
+  wp_apply (wp_ci_getAt (Rw := TRow.triv) hCIg (srvCIP cl γ0.reg γ0.dn) (γ0.withPh π') cil γB
       (bootP (storage.openLimit cfg)) b _ (W64 0) ⟨W64 0, W64 0, W64 0, false⟩ rfl)
     $$ [Hst Hown HmB Hrt0] as ⟨Hst, Hown, HmB, Hrt⟩
   · iframe Hst Hown HmB Hrt0; isplitr; · iexact HisCI0
@@ -315,6 +320,10 @@ theorem bootstrapBackend.wp_proof
     · rw [show consInv (GF := GF) (γ0.withPh π') = consInv γ0 from rfl]; iexact Hinv
     -- (keepfix-d) the fresh backend's index is 0
     ileft; ipureintro; intro _; simp [π', π0]
+  -- (bootstrap restart S4-A) the boot ends
+  imod boot_end (Rw := TRow.triv) γ0 $$ Hinv Hbtok with #HbtEnd
+  ihave #HbtEnd : bootEnded (GF := GF) (γ0.withPh π') $$ []
+  · rw [show bootEnded (GF := GF) (γ0.withPh π') = bootEnded γ0 from rfl]; iexact HbtEnd
   ihave #Hzpkg : isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap $$ []
   · iPkgInit
   wp_apply hU64 as %f0 -
@@ -354,7 +363,7 @@ theorem bootstrapBackend.wp_proof
     refine ⟨rfl, ⟨rfl, rfl⟩, rfl, mvcc.keyView_of_dget hbr' (fun _ => rfl), fun _ _ => rfl, rfl⟩
   isplitl [Hst Happ Hown Hrt HwReg Hpath]
   · iunfold bootBackendRows
-    iframe Hst Happ Hown Hrt HwReg Hpath HisCI0 HhkAt Hbfile
+    iframe Hst Happ Hown Hrt HwReg Hpath HisCI0 HbtEnd HhkAt Hbfile
     isplitr
     · ipureintro; rfl
     isplitr

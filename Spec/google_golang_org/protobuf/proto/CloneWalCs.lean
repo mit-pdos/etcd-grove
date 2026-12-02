@@ -4,21 +4,20 @@
 `recoverSnapshot`'s proof (bootstrap restart S4-A, 2026-12-02), not proved here and not an axiom, pending
 review.
 
-**Known to be too strong** (`notes/bootstrap-restart-s4a.md`, "The conf state's unknown fields"): the clone
-holds the record's conf state `c` verbatim, its unknown fields `c.uf` included (protobuf-go v1.36.12,
-`proto/merge.go:105-106`), but raft's owned conf state `ownCSM` (`csPts`) holds none (`pbMsg … []`). The post
-is therefore true only of a record whose conf state has no unknown fields. The server writes the conf state
-raft gives it, which is decoded from a peer's message when it came with a snapshot, so a record of a member
-that received a snapshot from a newer-version leader may carry some. It stays a hypothesis until raft's
-predicates admit unknown fields in a snapshot's conf state (then the post is `csPts` at `c.uf`), or the WAL's
-`ValidSnapshotEntries.spec` exposes the records' contents (then the premise `c.uf = []` can be stated and
-checked). It should then become an instance of `proto.ClonePb.spec` (`walpb/PbSnapshot.lean`'s conf state
-is not a registered type yet). Lean-first.
+(bootstrap restart S4-A, 2026-12-02, the coordinator's decision) **At the wire content**: the clone holds
+the record's conf state `c` verbatim, its unknown fields `c.uf` included (protobuf-go v1.36.12,
+`proto/merge.go:105-106`), so the post is raft's content form `csPtsCC` (`PbContentOwn.lean`) at `c`'s content
+(`WalCsC.csc`), unknown fields and the `AutoLeave` presence kept, owned (the clone is fresh), its `AutoLeave`
+cell frozen. Until then the post was `ownCSM p' 1 c.model`, which holds no unknown fields (`csPts`'s
+`pbMsg … []`) and was therefore false of a record carrying some (a member's conf state decoded from a newer
+leader's snapshot message). It should become an instance of `proto.ClonePb.spec` once `walpb`'s conf state is a
+registered type (`walpb/PbSnapshot.lean`). Lean-first.
 -/
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.walpb.PbSnapshot
 public import Proof.go_etcd_io.raft.v3.InvPb
+public import Proof.go_etcd_io.raft.v3.PbContentOwn
 
 @[expose] public section
 
@@ -35,15 +34,20 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
+/-- **A WAL record's conf state content as raft's** (`CSC`): the same fields, the `AutoLeave` presence and
+the unknown fields. -/
+def WalEnc.WalCsC.csc (c : WalEnc.WalCsC) : CSC :=
+  ⟨c.voters, c.learners, c.votersOutgoing, c.learnersNext, c.autoLeave, c.uf⟩
+
 /-- See the file header: `proto.Clone(p)` of the frozen conf state `p` holding `c` returns a fresh conf state,
-owned, holding `c`'s model. -/
+owned, holding exactly `c`'s content. -/
 abbrev proto.CloneWalCs.spec : Prop :=
   ∀ (p : Loc) (c : WalEnc.WalCsC),
   {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto ∗ walCsRoC p c }}
     (App (Val (@! google_golang_org.protobuf.proto.Clone))
       (Val #(interface.mkOk (go.GoType.PointerType raftpb.ConfState.ty) #p)))
   {{ (p' : Loc), RET #(interface.mkOk (go.GoType.PointerType raftpb.ConfState.ty) #p');
-      ownCSM p' (DFrac.own 1) c.model }}
+      csPtsCC p' (DFrac.own 1) c.csc false }}
 
 end spec
 

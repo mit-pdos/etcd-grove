@@ -123,7 +123,7 @@ theorem EtcdServer.snapshot.wp_proof
   icases Hsrv with ⟨%Hrd, #Hsci, ⟨%sv, #Hfl'⟩, #Hat0, -, #Hrn⟩
   ihave #Hsci' := Hsci
   iunfold isServerCI at Hsci'
-  icases Hsci' with ⟨#Hcif, #Hcii, #Hcinv⟩
+  icases Hsci' with ⟨#Hcif, #Hcii, #Hcinv, -⟩
   iunfold srvFieldsAtM at Hfl'
   icases Hfl' with ⟨#Hlg, #Hlgnn, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hmid, -, -, -, -, -⟩
   ihave #Hsa' := Hsa

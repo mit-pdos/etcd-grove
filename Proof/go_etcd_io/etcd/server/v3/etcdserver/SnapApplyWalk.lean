@@ -310,7 +310,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   iunfold isServerM at HsrvCI
   icases HsrvCI with ⟨-, #HCI, -⟩
   iunfold isServerCI at HCI
-  icases HCI with ⟨#Hcif, #Hisci, #Hinv⟩
+  icases HCI with ⟨#Hcif, #Hisci, #Hinv, #Hend⟩
   ihave #Hcipkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex $$ []
   · iPkgInit
   -- `s.bemu.Lock()`: `bemu`'s whole lock invariant
@@ -350,9 +350,11 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   haveI : ThreadBoundLe GF (2 ^ 29) := ⟨by unfold backend.rdPoolN at Htb0; omega⟩
   -- (#30, 2026-11-22) and its receipt bound, `backend.New`'s
   haveI : ReceiptBoundLe GF (2 ^ 60) := ⟨hrbw⟩
-  wp_apply hOSB cfg ss sn smp hk DFrac.discard DFrac.discard sv.Metadata' d.P D
+  -- (bootstrap restart S4-A) the metadata at its wire content, `OpenSnapshotBackend`'s
+  ihave ⟨%smo, #Hsmo, %hsmo⟩ := smOpt_smOptCC smp DFrac.discard sv.Metadata' $$ Hsm
+  wp_apply hOSB cfg ss sn smp hk DFrac.discard DFrac.discard sv.Metadata' smo d.P D
       (fun _ => mvcc.api.mvccW gx') (fun γB => batchLockInv (γ.withPh (futPhys π0 γB)) (metaTMR γr.raft.raft.cl (futPhys π0 γB) γB d.P))
-      (snapOpenK γr.raft.raft.cl γ π0 d.P) d.γB.db (monoNatAuthOwn γt 1 nt) hdd $$ [Hfile Hpath Hcreate]
+      (snapOpenK γr.raft.raft.cl γ π0 d.P) d.γB.db (monoNatAuthOwn γt 1 nt) hdd hsmo.1 $$ [Hfile Hpath Hcreate]
     as %be %err ⟨-, -, Hres⟩
   · iframe #; iframe Hfile Hpath
     iunfold storage.openPre
@@ -755,6 +757,8 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   -- the post-lock hook of the new names, installed on the new backend
   ihave #HCI' : isServerCI (GF := GF) s (γ.withPh π') ci γr.raft.raft.cl $$ []
   · iunfold isServerCI; iframe Hcif Hisci
+    rw [show bootEnded (GF := GF) (γ.withPh π') = bootEnded γ from rfl]
+    iframe Hend
     rw [show consInv (GF := GF) (γ.withPh π') = consInv γ from rfl]
     iexact Hinv
   wp_apply hGTP s (γ.withPh π') ci γr.raft.raft.cl (metaTMR γr.raft.raft.cl π' d'.γB d.P) $$ [$HCI'] as %g ⟨%Hgnn, #HhkS⟩
@@ -782,10 +786,10 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
       iexact Hinv
     -- (keepfix (c) step 1, #50) the loaded pair, the image's, at the mirror
     iright; imodintro
-    iunfold srvCITriple0
+    iunfold srvCIP
     isplitl
     · iexact HcpI
-    ipureintro; exact hrt
+    ileft; ipureintro; exact hrt
   wp_apply hU64 as %fl5 -
   wp_apply wp_slice_literal (V := go_uber_org.zap.zapcore.Field) [fl5]
   isplitr

@@ -339,7 +339,7 @@ theorem bootstrap.wp_proof
     iframe Hvcn HclBe Hmem Hcl Hrc Hcid Hclg Hmembers Hisc
   isplitl [Hthr Happ Hown Hrt HmetaB Hlate Hpath]
   · iunfold bootBackendRows
-    iframe Hthr Happ Hown Hrt HmetaB Hlate Hpath HisCI Hcons Hbh HmetaSnap HhkAt Hbfile
+    iframe Hthr Happ Hown Hrt HmetaB Hlate Hpath HisCI HbtEnd Hcons Hbh HmetaSnap HhkAt Hbfile
     ipureintro; exact ⟨Hci, HγB, Hbe⟩
   · iunfold bootBackendNew
     iexact Hnew

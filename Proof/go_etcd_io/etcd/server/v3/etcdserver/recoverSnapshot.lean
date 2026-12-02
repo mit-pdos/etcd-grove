@@ -10,7 +10,7 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.newestSnapshotEntry
 public import Spec.go_etcd_io.etcd.server.v3.config.ServerConfig__WALDir
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.ReadAllCallees
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot__GetIndex
-public import Spec.go_etcd_io.raft.v3.raftpb.SnapshotMetadata__GetIndex
+public import Spec.go_etcd_io.raft.v3.raftpb.SnapshotMetadata__GetIndexCC
 public import Spec.go_etcd_io.raft.v3.raftpb.ConfState__String
 public import Spec.google_golang_org.protobuf.proto.CloneWalCs
 public import Spec.google_golang_org.protobuf.proto.SizeSnapshot
@@ -86,7 +86,7 @@ theorem recoverSnapshot.wp_proof
       go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetTerm.spec (GF := GF) (hG := hG))
     (hGI : go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetIndex.spec (GF := GF) (hG := hG))
     (hClone : proto.CloneWalCs.spec (GF := GF) (hG := hG))
-    (hMGI : raftpb.SnapshotMetadata.GetIndex.spec (GF := GF) (hG := hG))
+    (hMGI : raftpb.SnapshotMetadata.GetIndex.specCC (GF := GF) (hG := hG))
     (hSize : proto.SizeSnapshot.spec (GF := GF) (hG := hG))
     (hCSS : raftpb.ConfState.String.spec (GF := GF) (hG := hG))
     (hU64 : zap.Uint64.spec (GF := GF) (hG := hG))
@@ -99,7 +99,7 @@ theorem recoverSnapshot.wp_proof
     recoverSnapshot.spec (GF := GF) (hG := hG) := by
   intro _ _ _inj cfg bo hk cil beExist a id cid σ Hs qp CP γA s rt γo Po P0 W0 Pk0 X Y t cl π0 Pn D W γd R' Kr
     hdd hdir hdne hia hca hpf hws hbe hsok hπ0
-  wp_start as ⟨#Hzlg, Hfiles, Harea, #HisCI, #Hinv, Hst, Hown, Hrt, #Hsup, Hslot, Hwand⟩
+  wp_start as ⟨#Hzlg, Hfiles, Harea, #HisCI, #Hinv, Hst, Hown, Hrt, Htok, #HW0, #Hsup, Hslot, Hwand⟩
   -- the old backend's reader slot apart from its meta reads (persistent)
   ihave ⟨Hslot, #HbM⟩ : iprop((if beExist then metaSlot γo Po bo else iprop(True)) ∗
       □ (if beExist then bootMetaAt γA γo Po bo (rsbBe bo) else iprop(True))) $$ [Hslot]
@@ -141,7 +141,7 @@ theorem recoverSnapshot.wp_proof
     -- `ValidSnapshotEntries`' error: `nil, be, err`
     wp_auto
     iapply HΦ
-    iframe Harea Hfiles
+    iframe Harea Hfiles Htok
     ileft
     iframe Hst Hown Hrt Hslot Hwand
     ipureintro
@@ -221,15 +221,16 @@ theorem recoverSnapshot.wp_proof
   · iframe #; ipureintro; rw [hfs]; exact hy
   try wp_auto
   -- `if walSnaps[idx].ConfState != nil`: the clone, stored into the metadata
-  wp_join iprop(∃ (pcs : Loc) (cs : ConfStateM),
-      pm.[raftpb.SnapshotMetadata, go!"ConfState"] ↦ pcs ∗ csOptA pcs (DFrac.own 1) cs ∗
+  -- (bootstrap restart S4-A, 2026-12-02) at its wire content: the clone keeps the record's unknown fields
+  wp_join iprop(∃ (pcs : Loc) (co : Option CSC),
+      pm.[raftpb.SnapshotMetadata, go!"ConfState"] ↦ pcs ∗ csOptCC pcs (DFrac.own 1) co ∗
       walSnaps_ptr ↦ sl ∗ idx_ptr ↦ W64 (f : Int) ∗ snapshot_ptr ↦ sn ∗
       sn.[raftpb.Snapshot, go!"Metadata"] ↦ pm) with [mCS walSnaps idx snapshot sMeta]
-    as ⟨%pcs, %cs, mCS, Hcs, walSnaps, idx, snapshot, sMeta⟩
-  · iexists null, ConfStateM.mk [] [] [] [] false
+    as ⟨%pcs, %co, mCS, Hcs, walSnaps, idx, snapshot, sMeta⟩
+  · iexists null, none
     iframe
-    iunfold csOptA
-    ileft; ipureintro; exact ⟨rfl, rfl⟩
+    simp only [csOptCC]
+    try (ipureintro; trivial)
   · try wp_auto
     try simp only [hfb, _root_.and_self, ↓reduceIte]
     wp_apply (wp_load_slice_index (t := go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty)
@@ -247,27 +248,21 @@ theorem recoverSnapshot.wp_proof
     · iframe #
     try wp_auto
     wp_join_done
-    iexists p', cs0.model
+    iexists p', some cs0.csc
     iframe
-    iunfold csOptA
-    iright; ileft; iexact Hp'
+    simp only [csOptCC]
+    ileft; iexact Hp'
   -- the metadata and the snapshot made whole
   ihave Hnil1 : (slice.nil ↦* ([] : List w8) : IProp GF) $$ []
   · iapply ownSlice_nil
   imod pbMsg_alloc raftpb.SnapshotMetadata pm _ _ slice.nil [] ⊤ (ufWire_nil _)
     $$ [mstate msc muf Hnil1] with #Hpbm
   · iframe
-  ihave #HcI : cellRO (GF := GF) ptI σ.base.index' $$ []
-  · iunfold cellRO; iright; iexact HIc
-  ihave #HcT : cellRO (GF := GF) ptT σ.base.term' $$ []
-  · iunfold cellRO; iright; iexact HTc
-  ihave Hsm : smOpt (GF := GF) pm (DFrac.own 1) (SnapshotMetadataM.mk cs σ.base.index' σ.base.term')
-    $$ [mCS Hcs mIdx mTerm]
-  · iunfold smOpt; iright; iunfold smPts
-    iexists pcs, ptI, ptT, []
+  ihave Hsm : smOptCC (GF := GF) pm (DFrac.own 1) (some (⟨co, some σ.base.index', some σ.base.term', []⟩ : SnapMetaC)) $$ [mCS Hcs mIdx mTerm]
+  · simp only [smOptCC, smPtsCC, optCell]
+    iexists pcs, ptI, ptT
     isplitr
     · ipureintro; exact Hpmn
-    dsimp only
     iframe
     iframe #
   ihave Hnil2 : (slice.nil ↦* ([] : List w8) : IProp GF) $$ []
@@ -275,27 +270,23 @@ theorem recoverSnapshot.wp_proof
   imod pbMsg_alloc raftpb.Snapshot sn _ _ slice.nil [] ⊤ (ufWire_nil _)
     $$ [sstate ssc suf Hnil2] with #Hpbs
   · iframe
-  ihave Hnil3 : (slice.nil ↦* ([] : List w8) : IProp GF) $$ []
-  · iapply ownSlice_nil
   -- `cfg.Logger.Info("constructed a snapshot from WAL record", ...)`
   wp_apply hMGI $$ [$Hrpb $Hsm] as Hsm
   wp_apply hU64 as %f1 -
   try (· iframe #)
-  ihave Hsa : ownSnapAt (GF := GF) sn (DFrac.own 1)
-      (SnapshotM.mk [] (SnapshotMetadataM.mk cs σ.base.index' σ.base.term')) slice.nil pm []
-    $$ [sData Hnil3 sMeta Hsm]
-  · iunfold ownSnapAt; iframe; iframe #
+  ihave Hsa : ownSnapCC (GF := GF) sn (DFrac.own 1) (⟨none, some (⟨co, some σ.base.index', some σ.base.term', []⟩ : SnapMetaC), []⟩ : SnapC) $$ [sData sMeta Hsm]
+  · simp only [ownSnapCC, bytesCC, smOptCC]
+    iexists slice.nil, pm
+    isplitr
+    · ipureintro; exact Hsnn
+    iframe; iframe #
+    try (ipureintro; rfl)
   try wp_auto
   wp_apply hSize $$ [$Hppkg $Hsa] as %n Hsa
   wp_apply hInt as %f2 -
   try (· iframe #)
-  iunfold ownSnapAt at Hsa
-  icases Hsa with ⟨sData, Hnil3, sMeta, Hsm, -⟩
-  iunfold smOpt at Hsm
-  icases Hsm with (%Hz | Hsm)
-  · exact absurd Hz.1 Hpmn
-  iunfold smPts at Hsm
-  icases Hsm with ⟨%pc', %pi', %pt', %uf', %-, HC', Hc', HI', #cI', HT', #cT', #Hpb'⟩
+  isimp only [ownSnapCC, bytesCC, smOptCC, smPtsCC] at Hsa
+  icases Hsa with ⟨%ds', %pm', %-, sData, %Hds', sMeta, ⟨%pc', %pi', %pt', %Hpmn', HC', Hc', HI', #cI', HT', #cT', #Hpb'⟩, -⟩
   try wp_auto
   wp_apply hCSS $$ [$Hrpb $Hc'] as %str Hc'
   wp_apply hStr as %f3 -
@@ -315,15 +306,14 @@ theorem recoverSnapshot.wp_proof
   wp_if_destruct
   · exfalso; simp_all
   -- `RecoverSnapshotBackend(cfg, be, snapshot, beExist, beHooks)`
-  ihave Hsm : smOpt (GF := GF) pm (DFrac.own 1) (SnapshotMetadataM.mk cs σ.base.index' σ.base.term')
-    $$ [HC' Hc' HI' HT']
-  · iunfold smOpt; iright; iunfold smPts
-    iexists pc', pi', pt', uf'
+  ihave Hsm : smOptCC (GF := GF) pm' (DFrac.own 1) (some (⟨co, some σ.base.index', some σ.base.term', []⟩ : SnapMetaC)) $$ [HC' Hc' HI' HT']
+  · simp only [smOptCC, smPtsCC]
+    iexists pc', pi', pt'
     isplitr
-    · ipureintro; exact Hpmn
-    dsimp only at *
+    · ipureintro; exact Hpmn'
     iframe
     iframe #
+
   ihave #Hview := pureMeta_open_eq (GF := GF) γA.m0 (⊤ \ ↑applyN)
   ihave ⟨HRpre, HstF⟩ : iprop((if beExist then
         iprop(isMetaBackend (rsbBe bo) (⊤ \ ↑applyN) (pureMeta γA.m0)
@@ -341,16 +331,16 @@ theorem recoverSnapshot.wp_proof
     · simp only [↓reduceIte]
       ihave #Hg := bootMetaAt_gate γA γo Po bo (rsbBe bo) s hws $$ Hinv HbM
       iframe Hg Hslot Hst Hview
-  wp_apply (hRSB cfg bo sn pm hk (DFrac.own 1) (DFrac.own 1)
-      (SnapshotMetadataM.mk cs σ.base.index' σ.base.term') beExist γA.m0.1 (⊤ \ ↑applyN) (pureMeta γA.m0)
+  wp_apply (hRSB cfg bo sn pm' hk (DFrac.own 1) (DFrac.own 1)
+      (SnapMetaC.model (⟨co, some σ.base.index', some σ.base.term', []⟩ : SnapMetaC)) (some (⟨co, some σ.base.index', some σ.base.term', []⟩ : SnapMetaC)) beExist γA.m0.1 (⊤ \ ↑applyN) (pureMeta γA.m0)
       iprop(metaSlot γo Po bo ∗ applyThread γA s)
       iprop(iprop(token γA.pend ∗ metaSlot γo Po bo) ∗ applyThread γA s)
       γo P0 W0 Pk0 X Y t Pn D W
       (fun γB => batchLockInv (γA.withPh (futPhys π0 γB)) (metaTMR cl (futPhys π0 γB) γB Pn))
       (snapOpenK cl γA π0 Pn) γd R'
       iprop((ghostVar π0.mt (1 : Qp).half π0.m0.1 ∗ dghostVar π0.wr (DFrac.own 1) false ∗
-          (⌜π0.m0.1 = W64 0⌝ ∨ □ CP π0.m0.1 π0.m0.2 rt) ∗ Kr) ∗
-        (if beExist then applyThread γA s else iprop(True))) hdd)
+          □ (bootIdx γA.reg γA.dn π0.m0.1 -∗ ⌜π0.m0.1 = W64 0⌝ ∨ □ CP π0.m0.1 π0.m0.2 rt) ∗ Kr) ∗
+        (if beExist then applyThread γA s else iprop(True))) hdd rfl)
     $$ [sMeta Hsm HRpre Hwand] as %be' %err' ⟨sMeta, Hsm, Hr⟩
   · iframe sMeta Hsm HRpre; iframe #
     iintro %hlt HRT
@@ -362,7 +352,7 @@ theorem recoverSnapshot.wp_proof
         · itrivial
         · itrivial
       · simp only [↓reduceIte]; iexact HRT
-    ihave Hp := Hwand $$ %hlt HsB %(SnapshotMetadataM.mk cs σ.base.index' σ.base.term') %rfl
+    ihave Hp := Hwand $$ %hlt HsB %(SnapMetaC.model (⟨co, some σ.base.index', some σ.base.term', []⟩ : SnapMetaC)) %rfl
     iunfold recSnapPre at Hp
     icases Hp with ⟨Hrec, Hmt, Hwr, #Hsp, HKr⟩
     iframe Hrec Hmt Hwr HKr HstB Hsp
@@ -390,18 +380,19 @@ theorem recoverSnapshot.wp_proof
       have h0 : γA.m0.1 = W64 0 := hbe rfl
       try wp_auto
       iapply HΦ
-      iframe Harea Hfiles
+      iframe Harea Hfiles Htok
       iright
       isplitr
       · ipureintro; rfl
-      isplitl [sData Hnil3 sMeta Hsm]
-      · iexists cs
-        iunfold ownSnapM
-        iexists slice.nil, pm, []
+      isplitl [sData sMeta Hsm]
+      · iexists co
+        iunfold ownSnapCC
+        iexists ds', pm'
         isplitr
         · ipureintro; exact Hsnn
-        iframe
-        iframe #
+        iframe sData sMeta Hsm Hpbs
+        simp only [bytesCC]
+        ipureintro; exact Hds'
       ileft
       rw [h0]
       iframe Hst Hown Hrt Hslot
@@ -420,6 +411,7 @@ theorem recoverSnapshot.wp_proof
         · iright; iexact h
       try wp_auto
       wp_apply hMGI $$ [$Hrpb $Hsm] as Hsm
+      try rw [show ((Option.map SnapMetaC.model (some (⟨co, some σ.base.index', some σ.base.term', []⟩ : SnapMetaC))).getD metaZero).Index' = σ.base.index' from rfl]
       try wp_auto
       -- `kvindex < snapshot.Metadata.GetIndex()`: no, the backend's index is at least the snapshot's
       have hc : ¬ (uint.Z (ciEff γA (W64 0)) < uint.Z σ.base.index') := by
@@ -432,18 +424,19 @@ theorem recoverSnapshot.wp_proof
       iunfold applyMetaAt at Hat
       icases Hat with ⟨-, Hslot, -⟩
       iapply HΦ
-      iframe Harea Hfiles
+      iframe Harea Hfiles Htok
       iright
       isplitr
       · ipureintro; rfl
-      isplitl [sData Hnil3 sMeta Hsm]
-      · iexists cs
-        iunfold ownSnapM
-        iexists slice.nil, pm, []
+      isplitl [sData sMeta Hsm]
+      · iexists co
+        iunfold ownSnapCC
+        iexists ds', pm'
         isplitr
         · ipureintro; exact Hsnn
-        iframe
-        iframe #
+        iframe sData sMeta Hsm Hpbs
+        simp only [bytesCC]
+        ipureintro; exact Hds'
       ileft
       iframe Hst Hown Hrt Hslot
       ipureintro
@@ -474,10 +467,17 @@ theorem recoverSnapshot.wp_proof
       rw [bootWinSt_ciEff hws]
       show uint.Z γA.m0.1 ≤ uint.Z π0.m0.1
       rw [hπ0]; word
-    wp_apply (wp_ci_swap hSB γA cil s ⟨W64 0, π0.m0.1, W64 0, false⟩ (futPhys π0 γB) jf γcf
-        (rsbBe bo) (rsbBe b) rt rfl rfl hok hle')
-      $$ [Hst Hown Hrt Hmt Hwr Htcf] as ⟨Hst, #Hreg', Hfs, Hown, Hrt⟩
-    · iframe Hst Hown Hrt Hmt Hwr Htcf; iframe #
+    -- (bootstrap restart S4-A) a boot swap: the closed backend's batch-lock mirror half, out of its stopped
+    -- view, makes the old names dead
+    iunfold bStopView at Hsv
+    icases Hsv with ⟨HW0v, Hsv⟩
+    ihave Hsv : bStopView (GF := GF) γo P0 iprop(True) Pk0 D0 $$ [Hsv]
+    · iunfold bStopView; iframe Hsv
+    ihave ⟨%x, Hx⟩ := HW0 $$ HW0v
+    wp_apply (wp_ci_swapBoot hSB γA cil s ⟨W64 0, π0.m0.1, W64 0, false⟩ (futPhys π0 γB) jf γcf
+        (rsbBe bo) (rsbBe b) rt x rfl rfl hok hle')
+      $$ [Hst Hown Hrt Hmt Hwr Htcf Htok Hx] as ⟨Hst, #Hreg', Hfs, Htok, Hown, Hrt⟩
+    · iframe Hst Hown Hrt Hmt Hwr Htcf Htok Hx; iframe #
     -- the open token and the write-back tokens back from the futures; a reader slot borrowed for the meta reads
     iunfold futStash at Hfs
     icases Hfs with ⟨Hnwb, Hnop⟩
@@ -505,18 +505,19 @@ theorem recoverSnapshot.wp_proof
       · iframe Hoh Hop Hos
       simp only [Bool.false_eq_true, ↓reduceIte]
       iapply HΦ
-      iframe Harea Hfiles
+      iframe Harea Hfiles Htok
       iright
       isplitr
       · ipureintro; rfl
-      isplitl [sData Hnil3 sMeta Hsm]
-      · iexists cs
-        iunfold ownSnapM
-        iexists slice.nil, pm, []
+      isplitl [sData sMeta Hsm]
+      · iexists co
+        iunfold ownSnapCC
+        iexists ds', pm'
         isplitr
         · ipureintro; exact Hsnn
-        iframe
-        iframe #
+        iframe sData sMeta Hsm Hpbs
+        simp only [bytesCC]
+        ipureintro; exact Hds'
       iright
       iframe HY HKr
       isplitr
@@ -540,6 +541,19 @@ theorem recoverSnapshot.wp_proof
     · -- `kvindex := ci.ConsistentIndex()`: the new backend's index, the snapshot's
       simp only [↓reduceIte]
       try wp_auto
+      -- (bootstrap restart S4-A) the new names' opened index, minted as the boot's index: the supply
+      ihave #Hinv' : inv applyN (consInv (GF := GF) (γA.withPh (futPhys π0 γB))) $$ []
+      · rw [show consInv (GF := GF) (γA.withPh (futPhys π0 γB)) = consInv γA from rfl]; iexact Hinv
+      iunfold applyThread at Hst
+      icases Hst with ⟨Hst, Hcu⟩
+      rw [show bootTok (GF := GF) γA = bootTok (γA.withPh (futPhys π0 γB)) from rfl]
+      imod boot_mint (Rw := TRow.triv) (γA.withPh (futPhys π0 γB)) $$ Hinv' Htok Hcu
+        with ⟨Htok, Hcu, #Hbi⟩
+      ihave Hst : applyThread (GF := GF) (γA.withPh (futPhys π0 γB)) ⟨W64 0, π0.m0.1, W64 0, false⟩
+        $$ [Hst Hcu]
+      · iunfold applyThread; iframe Hst Hcu
+      ihave #Hsp' : iprop(⌜π0.m0.1 = W64 0⌝ ∨ □ CP π0.m0.1 π0.m0.2 rt) $$ []
+      · iapply Hsp; iexact Hbi
       wp_apply (wp_ci_getAt hCIg CP (γA.withPh (futPhys π0 γB)) cil γB Pn b (rsbBe b) rt
           ⟨W64 0, π0.m0.1, W64 0, false⟩ rfl)
         $$ [Hst Hown HmB Hrt] as ⟨Hst, Hown, HmB, Hrt⟩
@@ -547,12 +561,13 @@ theorem recoverSnapshot.wp_proof
         isplitr
         · iexact HisCI
         isplitr
-        · rw [show consInv (GF := GF) (γA.withPh (futPhys π0 γB)) = consInv γA from rfl]; iexact Hinv
-        icases Hsp with (%h | #h)
+        · iexact Hinv'
+        icases Hsp' with (%h | #h)
         · ileft; ipureintro; intro _; exact h
         · iright; iexact h
       try wp_auto
       wp_apply hMGI $$ [$Hrpb $Hsm] as Hsm
+      try rw [show ((Option.map SnapMetaC.model (some (⟨co, some σ.base.index', some σ.base.term', []⟩ : SnapMetaC))).getD metaZero).Index' = σ.base.index' from rfl]
       try wp_auto
       have hc : ¬ (uint.Z (ciEff (γA.withPh (futPhys π0 γB)) (W64 0)) < uint.Z σ.base.index') := by
         simp only [ciEff, ↓reduceIte]
@@ -575,18 +590,19 @@ theorem recoverSnapshot.wp_proof
       ihave Hnop1 := (backend.bOpen_one_pool γB).2 $$ [Hoh Hop Hos]
       · iframe Hoh Hop Hos
       iapply HΦ
-      iframe Harea Hfiles
+      iframe Harea Hfiles Htok
       iright
       isplitr
       · ipureintro; rfl
-      isplitl [sData Hnil3 sMeta Hsm]
-      · iexists cs
-        iunfold ownSnapM
-        iexists slice.nil, pm, []
+      isplitl [sData sMeta Hsm]
+      · iexists co
+        iunfold ownSnapCC
+        iexists ds', pm'
         isplitr
         · ipureintro; exact Hsnn
-        iframe
-        iframe #
+        iframe sData sMeta Hsm Hpbs
+        simp only [bytesCC]
+        ipureintro; exact Hds'
       iright
       iframe HY HKr
       isplitr
