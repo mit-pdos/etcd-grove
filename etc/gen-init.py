@@ -6969,8 +6969,8 @@ DSV_PREMISE_INITS = ['github_com.go_redis.redis.v8', 'google_golang_org.grpc']
 # theorem of the section takes it, first) and passes it on. `Dsverify/` (quepaxa, still a kit) keeps
 # the class `InitHyp`, its statement's premise, and calls the class's field.
 FIPS_INITS = ['github_com.go_redis.redis.v8']
-FIPS_COND = ('_root_.Perennial.crypto.fips140.godebugFips140 = "" ∨ '
-             '_root_.Perennial.crypto.fips140.godebugFips140 = "off"')
+FIPS_COND = ('_root_.Perennial.crypto.fips140.godebugFips140 = go!"" ∨ '
+             '_root_.Perennial.crypto.fips140.godebugFips140 = go!"off"')
 
 
 def part_hyp_fix(root, path, txt, need):
