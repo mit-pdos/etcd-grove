@@ -874,6 +874,7 @@ class bootstrappedCluster.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocal
   method_set : go.MethodSetIs bootstrappedCluster.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType bootstrappedCluster.ty) [(go!"Finalize", (some (go.signature.Signature [_root_.Perennial.go_etcd_io.etcd.server.v3.config.ServerConfig.ty, (go.GoType.PointerType bootstrappedStorage.ty)] false [go.error]))), (go!"go.etcd.io/etcd/server/v3/etcdserver.databaseFileMissing", (some (go.signature.Signature [(go.GoType.PointerType bootstrappedStorage.ty)] false [go.bool])))]
   ptr_Finalize_unfold : MethodUnfold (go.GoType.PointerType bootstrappedCluster.ty) go!"Finalize" bootstrappedCluster.Finalize.impl
+  ptr_databaseFileMissing_unfold : MethodUnfold (go.GoType.PointerType bootstrappedCluster.ty) go!"databaseFileMissing" bootstrappedCluster.databaseFileMissing.impl
 
 attribute [instance] bootstrappedCluster.TypeAssumptions.type_repr
   bootstrappedCluster.TypeAssumptions.underlying
@@ -886,6 +887,7 @@ attribute [instance] bootstrappedCluster.TypeAssumptions.type_repr
   bootstrappedCluster.TypeAssumptions.method_set
   bootstrappedCluster.TypeAssumptions.ptr_method_set
   bootstrappedCluster.TypeAssumptions.ptr_Finalize_unfold
+  bootstrappedCluster.TypeAssumptions.ptr_databaseFileMissing_unfold
 
 class bootstrappedRaft.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying bootstrappedRaft.underlying bootstrappedRaft
@@ -959,6 +961,7 @@ class bootstrappedWAL.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalCont
   method_set : go.MethodSetIs bootstrappedWAL.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType bootstrappedWAL.ty) [(go!"AppendAndCommitEntries", (some (go.signature.Signature [(go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))] false []))), (go!"CommitedEntries", (some (go.signature.Signature [] false [(go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))]))), (go!"MemoryStorage", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.MemoryStorage.ty)]))), (go!"NewConfigChangeEntries", (some (go.signature.Signature [] false [(go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))]))), (go!"go.etcd.io/etcd/server/v3/etcdserver.catchUpWithBackend", (some (go.signature.Signature [_root_.Perennial.go_etcd_io.etcd.server.v3.config.ServerConfig.ty, _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.Backend.ty] false [go.error])))]
   ptr_MemoryStorage_unfold : MethodUnfold (go.GoType.PointerType bootstrappedWAL.ty) go!"MemoryStorage" bootstrappedWAL.MemoryStorage.impl
+  ptr_catchUpWithBackend_unfold : MethodUnfold (go.GoType.PointerType bootstrappedWAL.ty) go!"catchUpWithBackend" bootstrappedWAL.catchUpWithBackend.impl
 
 attribute [instance] bootstrappedWAL.TypeAssumptions.type_repr
   bootstrappedWAL.TypeAssumptions.underlying
@@ -979,6 +982,7 @@ attribute [instance] bootstrappedWAL.TypeAssumptions.type_repr
   bootstrappedWAL.TypeAssumptions.method_set
   bootstrappedWAL.TypeAssumptions.ptr_method_set
   bootstrappedWAL.TypeAssumptions.ptr_MemoryStorage_unfold
+  bootstrappedWAL.TypeAssumptions.ptr_catchUpWithBackend_unfold
 
 class CorruptionChecker.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   underlying : go.UnderlyingDirectedEq CorruptionChecker.ty CorruptionChecker.underlying
