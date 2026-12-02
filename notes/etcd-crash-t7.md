@@ -1036,3 +1036,32 @@ the three open items (WAL area tie, the image's split, the stop token in the slo
   `srvCrashImage_splitK`, `hNS`, close at the booted arm with `£ 1 ∗ token γt`; `isServerBuiltC_of_gapK`). Then
   `clusterStartDCC`.
 - Sorries 3 (P4, A, `clusterStartDCC`), unchanged; no axiom/opaque. Checked: full build 20261202-215239-480235 (0 errors); `etc/tcb-report.py --check` matches (370/0/89); `etc/tier-check.py --check` ok. Stopped at the context limit (coordinator), nothing uncommitted.
+
+## P4-18 (2026-12-02, agent P4-18 of etcd-grove-03): `hML` reduced to the `NewServer` step `nsStepC`
+
+**START HERE.**
+- **Done (item (1), commit `b3c8da1266`):** inside `hML` (`MemberCrashBoot.lean`): the bounds (`ReceiptBoundLe 2^48`,
+  `ThreadBoundLe 2^28`, `srvLevels` from `h2`/`h3`), `Hdir` (`ids_getD`, `dirD_self`), `wp_start_folded`, a fresh
+  lessor name and slot (`lessorSlot_allocH`, a copy of `lease.lessorSlot_alloc` stated before `section crash`: inside
+  it the local instance `GooseGlobalGS.gooseInvGS` makes `lessorSlot_alloc`'s update "not a modality" for `imod`, and
+  so does an `inv_alloc` whose body names lease predicates), `httpAddrAt c.γ` (`peerFactAt c.γ c.γ rfl`), the `Serve`
+  step `serveStepC true γl … .none (c.view false)` from `hServe L` (tie vacuous: auth off, `c.γk.lm = .none`), then
+  `MainLogger.wp_runC … true γl cv lg d i m c.γ (memberIdD d i) .none (c.view false)` with the proved callees.
+  The raft names are `c.γ` (the cluster's, registry name unset): `srvNet { γ with reg := r } = srvNet γ` holds by `rfl`
+  (checked), so the boot's `{C.γ with reg := r}` gives `γn.N = srvNet c.γ`.
+- **Statement change (decide, etcd-grove-03):** `member_crash_boot` gained `(Hcok : memberClOk (memberClD c d boot))`.
+  `hboot` (`memberGen_boot.law`) takes `memberClOk C` and no hypothesis or resource of P4 gave it (`memberGen`,
+  `memberClusterFacts`, `memberDistFacts` carry no pure row); the serve step needs its `c.γk.lm = .none`.
+  `clusterStartDCC`'s proof chooses `c` (from `clusterStartDC`'s `ClusterOk`, whose rows are `memberBoot_of_slice`'s
+  hypotheses), so it should discharge it; if not, `memberClOk` moves into `memberGen` instead.
+- **P4's one `sorry` (the narrowest goal):** `HNS : MainLogger.nsStepC true γl cv lg (d.members.map peerOf) c.γ d
+  (memberIdD d i) .none (c.view false)` from `ghostMapAuth γl ½ ∅`, `lessorSlot γl`, `memberClusterFacts (memberClD c d
+  boot)`, `memberGenSlot … γh L` and the persistent context (`Hpkg`, `Hzlg`, `Hcfg`, `Hpaf`, `Hat`, `Hown`; Lean:
+  `hboot`, `hNS`, `Hcok`, `Hcls`, `Hbf`, `Henv`, bounds).
+- **Next (item (2), P4-15 (b)):** in that goal: `iintro` the step's pre (`MainLogger.lean`'s nsStep proof after
+  `iapply (MainLogger.wp_runC …)` is the `K = false` template); open `memberGenSlot` (after a program step, for `£ 2`;
+  the `memberGen` arm: the others are excluded by `token γh`? no: the slot is still `memberGen` at boot); `hboot` with
+  `bootMarshal_of_spec MarshalBootConfChange.wp_proof` and `Hcok`; per arm `srvKeepFirst_alloc` / `srvKeepRestart_alloc`
+  + `srvCrashImage_splitK`; `hNS L ds false false` at `memberKbOf`/`memberKbcOf`; close at the booted arm with `£ 1 ∗
+  token γt`; the post via `isServerBuiltC_of_gapK`. Then item (3) `clusterStartDCC`.
+- Sorries 3 (P4, A, `clusterStartDCC`); no axiom/opaque. Build and TCB: see the report of P4-18 (below if added).
