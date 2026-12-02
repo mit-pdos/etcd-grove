@@ -88,7 +88,7 @@ func init() {
 	// MODEL: grpc-go also sets internal.BinaryLogger = binaryLogger, internal.BufferPool =
 	// bufferPool and internal.MetricsRecorderForServer (a closure returning
 	// istats.NewMetricsRecorderList(srv.opts.statsHandlers)) here. Binary logging and a server
-	// buffer pool other than the default are not modelled (both options panic NotModelled), and
+	// buffer pool other than the default are not modelled (both options are stuck), and
 	// nothing in the model reads the three hooks (grpc-go's readers are its end-to-end tests,
 	// experimental.go and xds/server.go, not in the model; internal is not importable outside the
 	// module), so the stores are dropped: their values' types name internal/binarylog, mem,

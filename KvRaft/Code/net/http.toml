@@ -19,7 +19,6 @@
 # Trusted (Net/TrustedCode/net/http.lean): `stuck`, the model's not-modelled point
 # (textproto_model.go; models/README.md, "Not modelled: stuck"), whose model is Perennial's
 # `internal.gomodel.Stuck.impl`.
-trusted = ["stuck"]
 translate = ["!*", "modelReadLine", "modelReadMIMEHeader", "trimLine", "errMessageTooLarge",
              "modelChunked", "Method*", "Status*", "!StatusText",
              "ReadResponse", "modelParseRequestURI", "modelPathBytes",
@@ -58,8 +57,8 @@ translate = ["!*", "modelReadLine", "modelReadMIMEHeader", "trimLine", "errMessa
 # servemux121.go's `var httpmuxgo121 = godebug.New("httpmuxgo121")` and its `init` (gc's `init.1`;
 # `http2.go`'s is `init.0`): internal/godebug is not translated; modelled over the run's setting
 # `godebugHttpmuxgo121` (Net/TrustedCode/net/http.lean, premise `GodebugHttpmuxgo121Not1`; approved
-# #18 7141919917, reviewed 7144667642)
-trusted = ["httpmuxgo121", "init.1"]
+# #18 7141919917, reviewed 7144667642); and `stuck` (above)
+trusted = ["httpmuxgo121", "init.1", "stuck"]
 imports = ["!*", "errors", "fmt", "io", "bufio", "net", "net/url", "net/textproto", "strings",
            "strconv", "sync", "sync/atomic", "time", "context", "path", "runtime",
            "crypto/tls", "math", "sort", "vendor/golang.org/x/net/http/httpguts", "golang.org/x/net/http/httpguts",
