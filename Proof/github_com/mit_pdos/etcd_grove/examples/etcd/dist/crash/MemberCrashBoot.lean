@@ -31,6 +31,9 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.Memb
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MemberDefs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.ClusterStartC
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.DeploymentClass
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.MemberKeepSlot
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.NewServerDistCanonical
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.ServeDistCanonical
 
 @[expose] public section
 
@@ -51,7 +54,7 @@ open github_com.mit_pdos.etcd_grove.examples.etcd.dist
 section crash
 
 attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp etcdNetExts_hasIdIssue
-  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSem GooseGlobalGS.gooseInvGS etcdFsSemOk
+  etcdNetExts_hasReflect etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSem GooseGlobalGS.gooseInvGS etcdFsSemOk
 
 /-- **P3: the first generation from the start's share** (design §4.3, row "start → gen 1"): at the class's lease
 mode `.none`, member `i`'s share of the start (`memberShareD`), its machine's file start resources
@@ -74,42 +77,54 @@ abbrev memberFirst_of_share.law [GoGlobalContext] [lctx : GoLocalContext] [sem :
       ownGoState (hG := L.goose_go_stateGS) ∅ ={⊤}=∗
       memberPcD c d boot i L
 
-/-- **P4: member `i`'s machine's crash boot** (S0 stub, `sorry`; design §4.1-4.3): at `EtcdBootC`'s premises, for a
-deployment of the first class (auth off, lease mode `.none`, no compaction mode), member `i`'s boot program
-`serverProg d i` is safe in every generation (`Net.CrashBootWpGT` at `etcdFsSem`'s crash premise `etcdCQ`, the
-issue record's crash rest, the thread bound `etcdThreads`, every receipt bound up to `etcdSteps`) from
-`memberPcD`. Over named hypotheses only: P3's boot (`hboot`), P5's stop (`hstop`) and the crash law at the keep
-with the stopped case (`hcrash`: `memberGenS_crash_law_holds` at `etcdCQ`, whose `hA1` is `etcdCQ`'s
-own `bbolt.BoltCrashDb` since the port to `lean`), each at the generation's keep pieces `KeepF`, `KeepB`, `KeepBc` (T7's B4, T10's
-open and closed backend keeps). The proof follows `server.member_boot_dist` (P0-P2) per generation, with the keep
-slot `memberKeepInv` allocated at boot and filled from `NewServer`'s posts, and the stopper (P3′, after the Go
-change): `GracefulStop_dist`, then `hstop`. Its axioms: `NewServer_dist` (restated, pending: the notes file),
-`NewServerC_dist`, `Serve_dist`, `Serve_distR`, `serve_dist` (pending the Go change), `GracefulStop_dist`,
-`PeerServe_dist`, `NewPeerHandler_dist`, `bootstrap.wp_proof_dist`. -/
+/-- **P4: member `i`'s machine's crash boot** (`sorry`; design §4.1-4.3; restated P4-3, 2026-12-02, per
+`notes/etcd-crash-t7.md` § "P4-2"): at `EtcdBootC`'s premises, for a deployment of the first class (auth off, lease
+mode `.none`, no compaction mode), member `i`'s boot program `serverProg d i` is safe in every generation
+(`Net.CrashBootWpGT` at `etcdFsSem`'s crash premise `etcdCQ`, the issue record's crash rest, the thread bound
+`etcdThreads`, every receipt bound up to `etcdSteps`) from `memberPcD`. The keeps: T10's open and closed backend keeps
+`KeepB`, `KeepBc` (binders), the server's keep slot's backend keeps at the member `memberKbOf`/`memberKbcOf`, and the
+first generation's keep fixed, `memberKeepFOf` (the slot's `.first` phases), so that nothing here trivializes over a
+crash (P4-1's gap 2). Over named hypotheses only:
+* `hboot`: P3's boot (`memberGen_boot.law`);
+* `hcrash`: the crash law at the keep with the stopped case (P6, `memberGenS_crash_law_holds` at `etcdCQ`);
+* `hNS`: the crash-aware `NewServer` law (`NewServer.crashAware_dist.law`, CS-8; discharged by the crash-aware
+  canonical proof (A)) at the member's slot keeps;
+* `hServe`: the canonical dist `Serve` (`Serve_dist.specCanon`, the lessor name a binder: lessor option (3), at a
+  fresh `γl` from `lease.lessorSlot_alloc`).
+No stop law (route (c): the member never stops; `holdForever`). The plan: the boot allocates the slot `srvKeepInv`
+(at `.first false false false` from the fresh areas and raft's initial state, or `.restart false` from the image),
+runs `NewServer` by `hNS`, `Start` at `K = true` (`isServerBuiltC_of_gapK`), `Serve` by `hServe`, `holdForever`;
+the crash handler opens the slot (its `£ 2`), `memberKeepS_of_srvKeepAt`, then `hcrash`. The other callees by their
+proved specs (`server.member_boot_dist`'s). -/
 theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
     [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
     [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
     [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
+    [etcdstart_sem : github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions]
     [cache_sem : go_etcd_io.etcd.cache.v3.Assumptions]
     (d : Deployment) (Hd : d.WellFormed) (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ (cmpOf d).1 = false)
     (boot : List LogEntry) (Hbf : BootFacts d boot) (Henv : EtcdEnv d) (HEnv : EtcdVerifyOff)
     (Hfips : crypto.fips140.GodebugFips140Off)
     (c : ClusterNames) (i : Nat) (m : Member) (hm : d.members[i]? = some m)
     [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS]
-    (KeepF : GooseLocalGS etcdDistGF → IProp etcdDistGF)
     (KeepB KeepBc : GooseLocalGS etcdDistGF → SrvKN etcdDistGF → IProp etcdDistGF)
     (hboot : ∀ L : GooseLocalGS etcdDistGF, memberGen_boot.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
       (memberClD c d boot) (memberCfgD d i) (memberIdD d i))
-    (hstop : memberCrash.memberStop.law (memberClD c d boot) (memberCfgD d i) (memberIdD d i) KeepF KeepB KeepBc)
     (hcrash : memberGen_crash.law (memberClD c d boot) (memberCfgD d i) (memberIdD d i)
-      (memberCrash.memberKeepS (memberClD c d boot) (memberCfgD d i) (memberIdD d i) KeepF KeepB KeepBc)
-      etcdCQ) :
+      (memberCrash.memberKeepS (memberClD c d boot) (memberCfgD d i) (memberIdD d i)
+        (memberCrash.memberKeepFOf (memberClD c d boot) (memberCfgD d i) (memberIdD d i) KeepB KeepBc)
+        KeepB KeepBc)
+      etcdCQ)
+    (hNS : ∀ (L : GooseLocalGS etcdDistGF) (ds : DataDir) (on cmp : Bool),
+      NewServer.crashAware_dist.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) ds on cmp
+        (memberCrash.memberKbOf (memberIdD d i) KeepB) (memberCrash.memberKbcOf (memberIdD d i) KeepBc))
+    (hServe : ∀ L : GooseLocalGS etcdDistGF, Serve_dist.specCanon (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) :
     letI := etcdNetExtsCrashInterpD4b
     Net.CrashBootWpGT etcdCQ (etcdIdCrashRest idIssue_crash_interp) etcdThreads 0 etcdSteps (serverProg d i)
       (memberPcD (GF := etcdDistGF) c d boot i) := by
-  sorry -- S0 stub (P4): see the docstring
+  sorry -- P4 (P4-3): see the docstring
 
 /-- **`EtcdBootC` at the well-formed deployments of a class `P`** (as `EtcdBootNCAt`, `TopLevelRobustness.lean`):
 `EtcdBootC`'s body with `P d` one more hypothesis. -/

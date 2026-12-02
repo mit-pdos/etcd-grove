@@ -8,7 +8,7 @@ modules of `row3-reader/2026-11-28` (`8c61990f29`) onto `lean` (`dc0999fbb2`), t
 
 ## START HERE (handoff)
 
-**Current: § "P4-3" at the end (once written), § "P4-2" (gap 2 closed; P4's plan), § "CS-9" ((B') in Lean; STOPPED on `(h.r, h.jr) ∈ h.R`), § "CS-8" (the crash-aware law in Lean), § "CS-7", § "P4-1", § "CS-1" (the one-spec plan), § "TM-1" (state), § "T1-1".** (The bullets below are MG-1's, superseded.)
+**Current: § "P4-3" at the end (P4 restated; STOPPED: `srvKeepInv` has no crashed side), § "P4-2" (gap 2 closed; P4's plan), § "CS-9" ((B') in Lean; STOPPED on `(h.r, h.jr) ∈ h.R`), § "CS-8" (the crash-aware law in Lean), § "CS-7", § "P4-1", § "CS-1" (the one-spec plan), § "TM-1" (state), § "T1-1".** (The bullets below are MG-1's, superseded.)
 
 - Committed, checked (`etc/lean-check.py -a`, 0 errors): `crash/MemberGen.lean` (ported unchanged) and
   `crash/ClusterStartC.lean` (new: `memberPcD` and its pieces, moved verbatim from `MemberCrashBoot.lean`, and the
@@ -603,3 +603,41 @@ the three open items (WAL area tie, the image's split, the stop token in the slo
   its change leaves the count the same. WIP at stop: none (`/shared/tmp/t7/cs9-wip.patch` = the committed diff).
 - **Next:** on the decision, add the root row (`WalAreaFresh.lean`, `BootParts.lean`'s `walPart`, `WalApi.lean`'s
   `bootOk`, `WalAreas.lean`), then the spine (the `dirFresh` tie), then step (5).
+
+## P4-3 (2026-12-02, agent P4-3 of etcd-grove-03): P4 restated over the law; STOPPED (a design step false in Lean)
+
+**START HERE.**
+- **Merged** `etcd-crash-t7/2026-12-01` (`086dea33cf`: CS-5..CS-9) at `b6ef2a5e02`; one conflict (this note's START
+  HERE line and the P4-1/P4-2 vs CS-5..CS-9 sections: both kept). Crash targets built (20261202-191559-2775219).
+- **Law refactor (Forms decided; flag for review):** `NewServer.crashAware_dist.law ds on cmp KbL KbcL` takes the
+  backend keeps as parameters (`Kb := KbL L`), no longer `∀ Kb Kbc`. As CS-8 wrote it, the law quantified the keeps
+  universally, but the callee must put `Kb k` into the slot (`.first … true`, `.restart true`), so at `Kb = False` it
+  is false (P4-2's own remark): a hypothesis `∀ Kb` would have made P4 vacuous. No other user.
+- **P4 restated** (`crash/MemberCrashBoot.lean`, still `sorry`): binders `KeepB KeepBc`; `KeepF` fixed to
+  `memberKeepFOf C cfg id KeepB KeepBc`; `hstop` dropped (route (c)); `hcrash` at that keep; `hNS : ∀ L ds on cmp,
+  NewServer.crashAware_dist.law (hG := ⟨G, atCtx L⟩) ds on cmp (memberKbOf id KeepB) (memberKbcOf id KeepBc)`;
+  `hServe : ∀ L, Serve_dist.specCanon (hG := ⟨G, atCtx L⟩)` (a draft, asserted nowhere); one more instance binder
+  `[etcdstart.Assumptions]` (`Serve_dist.specCanon`'s), and `etcdNetExts_hasReflect` as a local instance.
+- **STOPPED: the crash handler cannot open `srvKeepInv`.** `CrashBootWpGT`'s handler ends at `={⊤}=∗ P L'`, so an
+  invariant it opens must be closed. `srvKeepInv`'s body (`£ 2 ∗ ∃ ph, srvKeepPh γph ½ ph ∗ srvKeepAt … ph`) has no
+  crashed side. The handler takes the content (exclusive: `raftState`, crash tokens, `walCrashTok`, `Kb k`) for
+  `memberKeepS_of_srvKeepAt`/`hcrash` and then has nothing to close it with. `memberKeepInv` has the same defect.
+  kvraft's pattern (`UdpBootDefs.lean:80`, `TopBoot.lean`) is `body ∨ (crashed ∗ token tk)`: the handler, which owns
+  `tk` exclusively (given at boot, beside the WP), closes on the crashed side, and code steps refute that side with
+  `notCrashed`. Options:
+  1. (recommended) `srvKeepInv … γph γt L` with body `(£ 2 ∗ ∃ ph, …) ∨ (crashed (L) ∗ token γt)`; the boot allocates
+     `γt` and gives `token γt` to the handler. The law's text changes only in `srvKeepInv`'s arguments. The (A)
+     callee opens the slot with `notCrashed` (as `walInv_open`). `srvKeepInv` has no other user.
+  2. Cancelable invariant (`cinv`) with the handler holding the whole token: code steps then need a share as well, so
+     the run and the handler would have to split it. Worse.
+- **Other gaps in the proof plan** (found while surveying; none decided):
+  (a) fresh boot: `wal.bootRes` → `wal.bootResK cfg ∗ ∃ h, ⌜h.dir = …⌝ ∗ srvWalKeep h`. Feasible: `walAreaOk` is
+  persistent and holds `walInv`/`osSharedInv`, so take `h := {toWalA := a, …}` with any `w γ md γh`. A law is needed
+  because `wal.bootRes` is sealed: `wal.bootRes_iff` plus a split lemma. Also `nodeVacant` → `nodeVacantA ∗
+  nodeCrashTok` (a raft API law, sealed). And `memberNamesShare` (`Hlslot`), which `memberFirst` lacks (P3's open note).
+  (b) restart boot: `srvCrashImage` → `srvCrashImageRest ∗` the `.restart false` content needs raft's `rnDurInvK`
+  allocated at boot from `raftState S`/`nodeVacant` and `snapRowB2` → `srvSnapKeepK` (CS-8 open item (b)).
+  (c) the run after `NewServer`: a crash-aware copy of `MainLogger.wp_proof`'s body (799 lines), where the slot's
+  phase half rides along and `Start` runs at `K = true`; `MainDeployment`/`MainDeploymentLogger` above it.
+- Sorries unchanged in count (3: P4, A, `clusterStartDCC`). No axiom or opaque added. `clusterStartDCC` not attempted.
+- Built: 20261202-194029-2933638 (green). WIP: none beyond the commit.

@@ -569,9 +569,15 @@ arm at the data directory's state `ds` with its keep-dependent rows in the slot 
   `srvKeyR ρo νk h γm D` and half of its phase at `.restart false`;
 - both: on success, half of the phase at `.restart true` and the keep row's facts (`srvKeepRowF`); on error, half
   of the phase at some phase.
-Today's arms (`specArmF_dist`, `specArmC_dist`) are the same text at the rows in the triple. -/
-abbrev NewServer.crashAware_dist.law [π : Net.NetProtoGS] (ds : DataDir) (on cmp : Bool) : Prop :=
-  ∀ (L : GooseLocalGS GF) (γph : GName) (kr : SrvKeepKey GF) (Kb Kbc : SrvKN GF → IProp GF),
+Today's arms (`specArmF_dist`, `specArmC_dist`) are the same text at the rows in the triple.
+(P4-3, 2026-12-02) The backend's keeps are parameters `KbL KbcL` (at the generation: `Kb := KbL L`), not universally
+quantified: the callee fills the slot's `.first … true`/`.restart true` content with `Kb k`, so the law holds only at
+keeps the backend's open can produce (at `Kb = False` it is false, P4-2's point); P4 takes it at `memberKbOf`/
+`memberKbcOf`. -/
+abbrev NewServer.crashAware_dist.law [π : Net.NetProtoGS] (ds : DataDir) (on cmp : Bool)
+    (KbL KbcL : GooseLocalGS GF → SrvKN GF → IProp GF) : Prop :=
+  ∀ (L : GooseLocalGS GF) (γph : GName) (kr : SrvKeepKey GF),
+  let Kb := KbL L; let Kbc := KbcL L
   match ds with
   | .fresh => NewServer.specArmF_distK (GF := GF) (hG := hG) on cmp
       (fun cfg γ id ρ γd => iprop(⌜kr = srvKeyF ρ⌝ ∗ wal.bootResK cfg ∗ (∃ x, nodeVacantA γ.cl id x) ∗
