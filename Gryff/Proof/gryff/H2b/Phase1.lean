@@ -139,7 +139,7 @@ theorem startPhase1_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR 
       instance_ptr ↦ islot ∗ replica_ptr ↦ replica ∗ e_ptr ↦ h)
     with [deps Hinst replica e] as ⟨deps, Hinst, replica, e⟩
   · have : sp1Deps0 s (rid32 k) islot = [-1, -1, -1, 0, 0] := by
-      simp only [sp1Deps0, hid]; rw [if_neg (by simp)]
+      simp only [sp1Deps0, hid]; rw [if_neg (by simp)]; rfl
     rw [this]
     iframe
   · rw [ite_eq_left (show 0 ≤ sint.Z (W64 (sint.Z replica)) ∧ sint.Z (W64 (sint.Z replica)) < 5 by
@@ -149,7 +149,7 @@ theorem startPhase1_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR 
     wp_join_done
     rw [hqn]
     have : sp1Deps0 s replica islot = model.Deps.setAt [-1, -1, -1, 0, 0] replica.toNat (islot - 1) := by
-      simp only [sp1Deps0, hid]; rw [if_pos (by simpa using Hif)]
+      simp only [sp1Deps0, hid]; rw [if_pos (by simpa using Hif)]; rfl
     rw [this]
     iframe
   -- `updateAttributes`

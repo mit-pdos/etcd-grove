@@ -18,8 +18,10 @@ namespace Perennial.gryff.pure.tot
 
 open model kahn
 
+variable [GrN]
+
 /-- **A message's step** from states satisfying the invariant. -/
-theorem msg_ok (st : Fin 3 → RState) (r : Fin 3) (hI : InvS st) (m : Msg)
+theorem msg_ok (st : Fin nR → RState) (r : Fin nR) (hI : InvS st) (m : Msg)
     (hm : MInv (Pf st) st r m) :
     Ok (stepR r (st r) (.msg m)) (Post st r) := by
   cases m with
@@ -59,7 +61,7 @@ theorem ReqShape.of_guard {k : w64} {d : Dep} {cid : w32}
 
 /-- A client request's step: `never` off the system's shape, `disabled` off the guard, else
 `.ok` (with the postcondition). -/
-theorem req_cases (st : Fin 3 → RState) (r : Fin 3) (hI : InvS st)
+theorem req_cases (st : Fin nR → RState) (r : Fin nR) (hI : InvS st)
     (hpq : (st r).proposeQ.length ≤ (st r).nReqs) (e : Ev) {rid cid : w32} {k : w64} {d : Dep}
     (he : e = .read rid cid k d ∨ (∃ v, e = .write rid cid k v d) ∨
       (∃ oldV newV, e = .rmw rid cid k d oldV newV)) :
@@ -106,13 +108,13 @@ theorem req_cases (st : Fin 3 → RState) (r : Fin 3) (hI : InvS st)
     · tsimp [stepR, stepClientWrite, hg]; rfl
     · tsimp [stepR, stepClientRMW, hg]; rfl
 
-theorem recover_cases (st : Fin 3 → RState) (r : Fin 3) (hI : InvS st) (q i : w32) :
+theorem recover_cases (st : Fin nR → RState) (r : Fin nR) (hI : InvS st) (q i : w32) :
     stepR r (st r) (.recover q i) = .error .disabled ∨ Ok (stepR r (st r) (.recover q i)) (Post st r) := by
   cases hg : (rowOk q && sle 0 i && slt i ((st r).crt q))
   · left; tsimp [stepR, stepRecover, hg]; rfl
   · right; exact stepRecover_ok st r hI q i hg
 
-theorem exec_cases (st : Fin 3 → RState) (r : Fin 3) (hI : InvS st) (q i : w32) :
+theorem exec_cases (st : Fin nR → RState) (r : Fin nR) (hI : InvS st) (q i : w32) :
     stepR r (st r) (.exec q i) = .error .disabled ∨ Ok (stepR r (st r) (.exec q i)) (Post st r) := by
   cases hb : inBox q i
   · left; tsimp [stepR, stepExec, hb]; rfl
@@ -126,7 +128,7 @@ theorem exec_cases (st : Fin 3 → RState) (r : Fin 3) (hI : InvS st) (q i : w32
       · left; tsimp [stepR, stepExec, hb, hc, hs]; rfl
 
 /-- Any step's postcondition, from the invariant. -/
-theorem step_post (st : Fin 3 → RState) (r : Fin 3) (hI : InvS st)
+theorem step_post (st : Fin nR → RState) (r : Fin nR) (hI : InvS st)
     (hpq : (st r).proposeQ.length ≤ (st r).nReqs) (e : Ev)
     (hm : ∀ m, e.recv = some m → MInv (Pf st) st r m) {res : RState × List Out}
     (h : stepR r (st r) e = .ok res) : Post st r res := by
@@ -160,7 +162,7 @@ theorem step_post (st : Fin 3 → RState) (r : Fin 3) (hI : InvS st)
     · rw [h'] at h; cases h
     · exact h'.post h
 
-theorem grun_snoc {c0 c2 : Cfg gNet} {l : List Label} {i : Fin 3} {e : Ev}
+theorem grun_snoc {c0 c2 : Cfg gNet} {l : List Label} {i : Fin nR} {e : Ev}
     (h : GRun c0 (l ++ [(i, e)]) c2) : ∃ c1 x, GRun c0 l c1 ∧ GStep c1 i e c2 x := by
   induction l generalizing c0 with
   | nil =>
@@ -172,7 +174,7 @@ theorem grun_snoc {c0 c2 : Cfg gNet} {l : List Label} {i : Fin 3} {e : Ev}
       obtain ⟨c1, x, h1, h2⟩ := ih hr
       exact ⟨c1, x, GRun.cons hs h1, h2⟩
 
-theorem grun_append {c0 c1 c2 : Cfg gNet} {l : List Label} {i : Fin 3} {e : Ev} {x : List Ext}
+theorem grun_append {c0 c1 c2 : Cfg gNet} {l : List Label} {i : Fin nR} {e : Ev} {x : List Ext}
     (h : GRun c0 l c1) (hs : GStep c1 i e c2 x) : GRun c0 (l ++ [(i, e)]) c2 := by
   induction h with
   | nil c => exact GRun.cons hs (GRun.nil _)
@@ -209,13 +211,13 @@ theorem inv_reach {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c)
 
 /-! ## Totality -/
 
-theorem total_msg' {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) (r : Fin 3)
+theorem total_msg' {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) (r : Fin nR)
     (m : Msg) (hm : m ∈ c.inflight r) : ∃ s' o, stepR r (c.st r) (.msg m) = .ok (s', o) := by
   have hI := inv_reach h
   obtain ⟨⟨s', o⟩, he, -⟩ := msg_ok c.st r hI.1 m (hI.2 r m hm)
   exact ⟨s', o, he⟩
 
-theorem total_free' {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) (r : Fin 3)
+theorem total_free' {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) (r : Fin nR)
     (e : Ev) (he : e.recv = none)
     (hp : ∀ rid cid k d, (e = .read rid cid k d ∨ (∃ v, e = .write rid cid k v d) ∨
       (∃ oldV newV, e = .rmw rid cid k d oldV newV)) → ReqShape k d cid) :
@@ -277,7 +279,7 @@ theorem startPhase1_ne_dis (S : RState) (q i b : w32) (ps : List Proposal) (cmds
   tsimp []
   nodis
 
-theorem stepReq_ne_disabled' (k : Fin 3) (s : RState) (e : Ev) {cid rid : w32}
+theorem stepReq_ne_disabled' (k : Fin nR) (s : RState) (e : Ev) {cid rid : w32}
     {i : dsverify_lab.harness.RegInput w64} (hr : e.clientReq = some (cid, rid, i))
     (hu : (cid, rid) ∉ s.used) (hb : s.nReqs < 1048576) : stepR k s e ≠ .error .disabled := by
   have hb' : ¬ (1048576 ≤ s.nReqs) := by omega
@@ -306,7 +308,7 @@ theorem stepReq_ne_disabled' (k : Fin 3) (s : RState) (e : Ev) {cid rid : w32}
       | (unfold handleProposeBody; exact startPhase1_ne_dis _ _ _ _ _ _)
   | _ => simp [Ev.clientReq] at hr
 
-theorem stepRecover_ne_disabled' (k : Fin 3) (s : RState) (q i : w32) (hq : rowOk q = true)
+theorem stepRecover_ne_disabled' (k : Fin nR) (s : RState) (q i : w32) (hq : rowOk q = true)
     (h0 : 0 ≤ sint.Z i) (hc : sint.Z i < sint.Z (s.crt q)) :
     stepR k s (.recover q i) ≠ .error .disabled := by
   have hg : (rowOk q && sle 0 i && slt i (s.crt q)) = true := by
@@ -314,7 +316,7 @@ theorem stepRecover_ne_disabled' (k : Fin 3) (s : RState) (q i : w32) (hq : rowO
   tsimp [stepR, stepRecover, hg]
   nodis
 
-theorem stepExec_ne_disabled' (k : Fin 3) (s : RState) (q i : w32) (c : Copy)
+theorem stepExec_ne_disabled' (k : Fin nR) (s : RState) (q i : w32) (c : Copy)
     (hb : inBox q i = true) (hc : s.inst q i = some c) (hs : c.status = St.COMMITTED)
     (hg : execGuard s (sint.Z q, sint.Z i)) :
     stepR k s (.exec q i) ≠ .error .disabled := by

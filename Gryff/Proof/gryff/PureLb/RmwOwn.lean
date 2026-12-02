@@ -17,6 +17,8 @@ namespace Perennial.gryff.pure
 
 open model kahn proto dsverify_lab.harness
 
+variable [GrN]
+
 /-! ## Which handlers output RMW replies -/
 
 def isMOut : Out → Bool
@@ -118,7 +120,7 @@ def Ev.mspecial : Ev → Bool
   | _ => false
 
 set_option maxHeartbeats 4000000 in
-theorem step_noM {r : Fin 3} {s s' : RState} {e : Ev} {o : List Out}
+theorem step_noM {r : Fin nR} {s s' : RState} {e : Ev} {o : List Out}
     (h : stepR r s e = .ok (s', o)) (he : Ev.mspecial e = false) : NoM o := by
   cases e with
   | read =>
@@ -126,7 +128,7 @@ theorem step_noM {r : Fin 3} {s s' : RState} {e : Ev} {o : List Out}
     intro x hx; obtain ⟨dd, rfl, -⟩ := ho x hx; rfl
   | write =>
     obtain ⟨-, -, -, -, -, m0, -, -, -, rfl⟩ := stepClientWrite_spec h
-    intro x hx; simp at hx; rcases hx with rfl | rfl | rfl <;> rfl
+    intro x hx; obtain ⟨j, -, rfl⟩ := List.mem_map.1 hx; rfl
   | rmw =>
     change stepClientRMW _ _ _ _ _ _ _ = _ at h
     unfold stepClientRMW at h; peel h; replace h := (handlePropose_ok h).2.2; unfold handleProposeBody at h
@@ -166,7 +168,7 @@ theorem step_noM {r : Fin 3} {s s' : RState} {e : Ev} {o : List Out}
 
 /-! ## The steps' proposals -/
 
-theorem step_pflow {r : Fin 3} {s s' : RState} {e : Ev} {o : List Out}
+theorem step_pflow {r : Fin nR} {s s' : RState} {e : Ev} {o : List Out}
     (h : stepR r s e = .ok (s', o)) :
     ∀ p, PropIn s' p → PropIn s p ∨ ∃ rid cid k d a b, e = .rmw rid cid k d a b ∧
       p.client = cid ∧ p.cmdId = rid := by
@@ -218,7 +220,7 @@ theorem pown_init : POwn [] (Cfg.init gNet) := by
   · cases hp
   · cases hc
 
-theorem pown_step {l : List Label} {c c' : Cfg gNet} {i : Fin 3} {e : Ev} {x : List Ext}
+theorem pown_step {l : List Label} {c c' : Cfg gNet} {i : Fin nR} {e : Ev} {x : List Ext}
     (h : GRun (Cfg.init gNet) l c) (hi : POwn l c) (hst : GStep c i e c' x) :
     POwn (l ++ [(i, e)]) c' := by
   obtain ⟨s', o, hs⟩ := StepAt.of h hst
@@ -258,7 +260,7 @@ theorem handleExecuted_rmw {s s' : RState} {m : ExecutedM} {o : List Out}
 
 /-- An RMW reply is output by `handleExecuted` (directly, or after an `ExecuteOverwrite`), from a
 proposal of the state. -/
-theorem rmwReply_prop {r : Fin 3} {s s' : RState} {e : Ev} {o : List Out}
+theorem rmwReply_prop {r : Fin nR} {s s' : RState} {e : Ev} {o : List Out}
     (h : stepR r s e = .ok (s', o)) {cid rid : w32} {f : w8}
     (hx : Out.ext (.rmwReply cid rid f) ∈ o) : ∃ p, PropIn s p ∧ p.client = cid ∧ p.cmdId = rid := by
   cases hm : Ev.mspecial e with

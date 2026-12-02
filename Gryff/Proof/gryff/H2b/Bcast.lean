@@ -181,7 +181,7 @@ theorem bcastPreAccept_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r 
       simp only [List.length_cons, List.length_nil, sint.nat, sint.Z] at h1 h2 ⊢; omega
     have hAll : sint.Z aS.len = 3 := by
       have h1 := HAll.1; have h2 := HAll.2
-      simp only [aliveList, List.length_cons, List.length_nil, sint.nat, sint.Z] at h1 h2 ⊢; omega
+      simp only [aliveList_length, model.nR_three, sint.nat, sint.Z] at h1 h2 ⊢; omega
     have hPALl : sint.Z alS.len = 3 := by
       have h1 := HPALl.1; have h2 := HPALl.2
       simp only [HPAl, sint.nat, sint.Z] at h1 h2 ⊢; omega
@@ -318,7 +318,7 @@ theorem bcastAccept_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR 
       simp only [List.length_cons, List.length_nil, sint.nat, sint.Z] at h1 h2 ⊢; omega
     have hAll : sint.Z aS.len = 3 := by
       have h1 := HAll.1; have h2 := HAll.2
-      simp only [aliveList, List.length_cons, List.length_nil, sint.nat, sint.Z] at h1 h2 ⊢; omega
+      simp only [aliveList_length, model.nR_three, sint.nat, sint.Z] at h1 h2 ⊢; omega
     have hqw : sint.Z (W64 (sint.Z (rid32 qf))) = (qf.val : Int) := by
       rw [hqv.2]; have := qf.isLt; word
     have hb1 : 0 ≤ (j : Int) ∧ (j : Int) < sint.Z pS.len := by omega
@@ -434,7 +434,7 @@ theorem bcastCommit_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR 
       simp only [List.length_cons, List.length_nil, sint.nat, sint.Z] at h1 h2 ⊢; omega
     have hAll : sint.Z aS.len = 3 := by
       have h1 := HAll.1; have h2 := HAll.2
-      simp only [aliveList, List.length_cons, List.length_nil, sint.nat, sint.Z] at h1 h2 ⊢; omega
+      simp only [aliveList_length, model.nR_three, sint.nat, sint.Z] at h1 h2 ⊢; omega
     have hPALl : sint.Z alS.len = 3 := by
       have h1 := HPALl.1; have h2 := HPALl.2
       simp only [HPAl, sint.nat, sint.Z] at h1 h2 ⊢; omega

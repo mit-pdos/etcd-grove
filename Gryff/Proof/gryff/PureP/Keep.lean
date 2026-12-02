@@ -18,6 +18,8 @@ namespace Perennial.gryff.pureP
 
 open Perennial Perennial.gryff.model Perennial.gryff.pure Perennial.gryff.pureA
 
+variable [GrN]
+
 /-- Instances are kept; committed copies stay committed. -/
 def CKeep (s s' : RState) : Prop :=
   ∀ q i cp, s.inst q i = some cp → ∃ cp', s'.inst q i = some cp' ∧
@@ -182,7 +184,7 @@ theorem stepExecuteOverwrite_ck {s s' : RState} {m : ExecuteOverwriteM} {o : Lis
   · cases h; exact hs
 
 /-- **Every step** keeps the instances and the committed copies. -/
-theorem step_ck {r : Fin 3} {s s' : RState} {e : Ev} {o : List Out}
+theorem step_ck {r : Fin nR} {s s' : RState} {e : Ev} {o : List Out}
     (h : stepR r s e = .ok (s', o)) : CKeep s s' := by
   cases e with
   | read => exact ck_frame (stepClientRead_frame h)
@@ -213,7 +215,7 @@ theorem step_ck {r : Fin 3} {s s' : RState} {e : Ev} {o : List Out}
     | executeOverwrite => exact stepExecuteOverwrite_ck h
 
 /-- Along a replica's run: from the state after a prefix to the state after the whole run. -/
-theorem runP_ckeep {r : Fin 3} {es : List Ev} {s : RState} {o : List Out}
+theorem runP_ckeep {r : Fin nR} {es : List Ev} {s : RState} {o : List Out}
     (h : kahn.runP gNet r es = some (s, o)) {j k : Nat} (hjk : j ≤ k) (hk : k ≤ es.length) :
     CKeep (stOf r (es.take j)) (stOf r (es.take k)) := by
   induction k with

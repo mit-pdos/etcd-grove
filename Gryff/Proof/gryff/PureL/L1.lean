@@ -22,6 +22,8 @@ namespace Perennial.gryff.pure
 
 open model kahn proto
 
+variable [GrN]
+
 theorem Op.rank_le (o : Op) : o.rank ≤ 1 := by
   unfold Op.rank; split <;> omega
 

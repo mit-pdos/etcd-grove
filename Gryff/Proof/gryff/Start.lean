@@ -347,12 +347,29 @@ section alloc
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS]
 
+/-- The invariant's trace halves from three named ones (`GrN.three`, until `Start` is over `nR`). -/
+theorem tracesAuth_three (γp : ProtoNames) (g0 g1 g2 : GName) (h0 : γp.s2.trace 0 = g0)
+    (h1 : γp.s2.trace 1 = g1) (h2 : γp.s2.trace 2 = g2) (T : Fin model.nR → List model.Ev) :
+    monoListAuthOwn (GF := GF) g0 (1 : Qp).half (T 0) ∗ monoListAuthOwn g1 (1 : Qp).half (T 1) ∗
+      monoListAuthOwn g2 (1 : Qp).half (T 2) ⊢ tracesAuth γp T := by
+  unfold tracesAuth
+  rw [show List.finRange model.nR = [0, 1, 2] from rfl]
+  iintro ⟨H0, H1, H2⟩
+  iapply BigSepL.bigSepL_cons.2
+  isplitl [H0]
+  · rw [show (((0 : Fin model.nR) : Nat)) = 0 from rfl, h0]; iexact H0
+  iapply BigSepL.bigSepL_cons.2
+  isplitl [H1]
+  · rw [show (((1 : Fin model.nR) : Nat)) = 1 from rfl, h1]; iexact H1
+  iapply BigSepL.bigSepL_cons.2
+  isplitl [H2]
+  · rw [show (((2 : Fin model.nR) : Nat)) = 2 from rfl, h2]; iexact H2
+  iapply BigSepL.bigSepL_nil.2; iempintro
+
 /-- Stage 2's ghost state at the start (D9, D13, D14): the authorities of `gryffInv2Body` at the
 initial state that stage 2 adds. -/
 def inv2Init (γp : ProtoNames) : IProp GF :=
-  iprop(monoListAuthOwn (γp.s2.trace 0) (1 : Qp).half ([] : List model.Ev) ∗
-    monoListAuthOwn (γp.s2.trace 1) (1 : Qp).half ([] : List model.Ev) ∗
-    monoListAuthOwn (γp.s2.trace 2) (1 : Qp).half ([] : List model.Ev) ∗
+  iprop(tracesAuth γp (fun _ => ([] : List model.Ev)) ∗
     monoListAuthOwn γp.s2.hist 1 ([] : List pure.Label) ∗
     ghostMapAuth γp.s2.pred 1 preds0 ∗ ghostMapAuth γp.s2.nodePred 1 preds0 ∗
     ghostMapAuth γp.s2.budget 1 budget0 ∗ ghostMapAuth γp.s2.rxCur 1 cur0 ∗
@@ -400,7 +417,7 @@ theorem proto2_alloc :
   icases (monoList_halves (GF := GF) g1 ([] : List model.Ev)).1 $$ H1 with ⟨H1, H1'⟩
   icases (monoList_halves (GF := GF) g2 ([] : List model.Ev)).1 $$ H2 with ⟨H2, H2'⟩
   imodintro
-  let tr : Fin 3 → GName := fun k => if k.val = 0 then g0 else if k.val = 1 then g1 else g2
+  let tr : Nat → GName := fun k => if k = 0 then g0 else if k = 1 then g1 else g2
   iexists ⟨gp, gn, gc, gb, tr, gh, gcur, grx, grq, gcr⟩
   iintro %γp %hγ
   have e0 : γp.s2.trace 0 = g0 := by rw [hγ]; rfl
@@ -429,9 +446,9 @@ theorem proto2_alloc :
   icases Hns with ⟨N0, N1, N2, -⟩
   icases Hcs with ⟨C0, C1, C2, -⟩
   icases Hcurs with ⟨R00, R01, R02, R10, R11, R12, R20, R21, R22, -⟩
-  have e0' : γp.s2.trace ⟨0, by decide⟩ = g0 := e0
-  have e1' : γp.s2.trace ⟨1, by decide⟩ = g1 := e1
-  have e2' : γp.s2.trace ⟨2, by decide⟩ = g2 := e2
+  have e0' : γp.s2.trace ((⟨0, by decide⟩ : Fin model.nR) : Nat) = g0 := e0
+  have e1' : γp.s2.trace ((⟨1, by decide⟩ : Fin model.nR) : Nat) = g1 := e1
+  have e2' : γp.s2.trace ((⟨2, by decide⟩ : Fin model.nR) : Nat) = g2 := e2
   isplitl [P0 P1 P2 H0' H1' H2' R00 R01 R02 R10 R11 R12 R20 R21 R22]
   · iapply BigSepL.bigSepL_cons.2
     isplitl [P0 H0' R00 R10 R20]
@@ -465,7 +482,9 @@ theorem proto2_alloc :
   · iexists List.range 1048576
     iframe Hbs
     ipureintro; exact List.length_range
-  rw [e0, e1, e2, ecur]
+  ihave HT := tracesAuth_three γp g0 g1 g2 e0 e1 e2 (fun _ => ([] : List model.Ev)) $$ [H0 H1 H2]
+  · iframe H0 H1 H2
+  rw [ecur]
   iframe
 
 /-- Stage 1's names that `gryffInv2` shares, at the start: the register's invariant half at `0`,
@@ -481,7 +500,7 @@ def inv1Init (γp : ProtoNames) : IProp GF :=
 
 /-- The ids' list of `gryffInv2Body` with no registered replica id. -/
 theorem ids_none (γp : ProtoNames) (M : GMap Nat Nat) (hM : ∀ i, M.lookup i = none) :
-    ⊢@{IProp GF} [∗list] i ∈ List.range 3,
+    ⊢@{IProp GF} [∗list] i ∈ List.range model.nR,
       gryffInv2Body.match_1 (fun _ => IProp GF) (M.lookup i)
         (fun n => nodeIdIs γp n (W64 i)) (fun _ => iprop(True)) := by
   refine BigSepL.bigSepL_intro (P := iprop(emp)) (fun k x _ => ?_)
@@ -596,15 +615,15 @@ theorem gryff_start :
   -- Gryff's invariant
   unfold inv1Init inv2Init
   icases Hi1 with ⟨HregI, Hlin, Hops, ⟨%mt, %mc, Htu, Hcn⟩, HpcI⟩
-  icases Hi2 with ⟨T0, T1, T2, Hh, HP, HNP, HB, Hcur, Hrx, Hrq, HcR, -⟩
+  icases Hi2 with ⟨HT, Hh, HP, HNP, HB, Hcur, Hrx, Hrq, HcR, -⟩
   ihave #Hids0 := ids_none (GF := GF) γp (p2.inv0 mt mc).idNode (fun _ => rfl)
-  imod inv_alloc gryffN ⊤ (gryffInv2Body γp) $$ [HregI Hlin Hops Htu Hcn HpcI T0 T1 T2 Hh HP HNP
+  imod inv_alloc gryffN ⊤ (gryffInv2Body γp) $$ [HregI Hlin Hops Htu Hcn HpcI HT Hh HP HNP
     HB Hcur Hrx Hrq HcR] with #Hginv
   · inext
     unfold gryffInv2Body
     iexists p2.inv0 mt mc
     simp only [p2.inv0]
-    iframe HregI Hlin Hops Htu Hcn HpcI T0 T1 T2 Hh HP HNP HB Hcur Hrx Hrq HcR Hids0
+    iframe HregI Hlin Hops Htu Hcn HpcI HT Hh HP HNP HB Hcur Hrx Hrq HcR Hids0
     isplitr
     · ipureintro; exact p2.facts_init mt mc
     iapply BigSepM.bigSepM_empty.2; iempintro

@@ -18,6 +18,8 @@ namespace Perennial.gryff.pure
 
 open model kahn proto dsverify_lab.harness
 
+variable [GrN]
+
 /-! ## Small lemmas -/
 
 theorem Tag.toP_inj {a b : model.Tag} (h : a.toP = b.toP) : a = b := by
@@ -36,12 +38,12 @@ theorem mem_lin {l : List Label} {k : Nat} {o : Op} : o ∈ lin l k ↔
 theorem front_zero (l : List Label) : front l 0 = proto.tag0 := by
   have hc : ∀ r, cutSt l 0 r = RState.init r.val := by
     intro r; show stOf r (projR (l.take 0) r) = _; rw [List.take_zero]; rfl
-  have e : (fun r : Fin 3 => (cutSt l 0 r).tag.toP) = fun _ => proto.tag0 := by
+  have e : (fun r : Fin nR => (cutSt l 0 r).tag.toP) = fun _ => proto.tag0 := by
     funext r
     simp only [hc, RState.init, model.tag0, model.Tag.toP]
     unfold sint.Z
     simp [proto.tag0]
-  unfold front; rw [e, frontier_const (by decide)]
+  unfold front; rw [e, frontier_const nR_pos]
 
 theorem front_ge0 {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) (k : Nat) :
     tagLe proto.tag0 (front l k) := by
@@ -57,7 +59,7 @@ theorem findSome?_map' {α β γ : Type} (f : α → Option β) (g : β → γ) 
   | nil => rfl
   | cons a L ih => simp only [List.findSome?_cons]; cases f a <;> simp [ih]
 
-theorem execTag_eq (r : Fin 3) (es : List Ev) (x : w32 × w32) :
+theorem execTag_eq (r : Fin nR) (es : List Ev) (x : w32 × w32) :
     execTag r es x = (execVT r es x).map ValTag.t := by
   unfold execTag execVT; rw [← findSome?_map']; congr 1; funext j
   split <;> (try split) <;> simp_all
@@ -270,28 +272,21 @@ theorem lin_replay_run {l1 l2 : List Label} {c : Cfg gNet} (h : GRun (Cfg.init g
   -- the frontier: a store's pair
   obtain ⟨r, hr⟩ : ∃ r, (cutSt l k r).tag.toP = front l k := by
     unfold front
-    rcases frontier3_mem (fun r => (cutSt l k r).tag.toP) with e | e | e
-    · exact ⟨0, e.symm⟩
-    · exact ⟨1, e.symm⟩
-    · exact ⟨2, e.symm⟩
+    obtain ⟨r, e⟩ := frontier_mem nR_pos (fun r => (cutSt l k r).tag.toP)
+    exact ⟨r, e.symm⟩
   have hFv : frontVal l k = val l k (front l k) := by
     have hs : ∀ r', (cutSt l k r').tag.toP = front l k → val l k (front l k) = (cutSt l k r').val :=
       fun r' e => by
         have := (val_prod h U (prod_store h k r') (by rw [e]; exact tagLe_refl _)).2
         rwa [e] at this
     unfold frontVal
-    split
-    · rename_i e; exact (hs 0 e).symm
-    · split
-      · rename_i e; exact (hs 1 e).symm
-      · -- the frontier is one of the three
-        rename_i e0 e1
-        have e2 : (cutSt l k 2).tag.toP = front l k := by
-          rcases frontier3_mem (fun r => (cutSt l k r).tag.toP) with e | e | e
-          · exact absurd e.symm e0
-          · exact absurd e.symm e1
-          · exact e.symm
-        exact (hs 2 e2).symm
+    obtain ⟨r', hr'⟩ : ∃ r', (List.finRange nR).find?
+        (fun r => decide ((cutSt l k r).tag.toP = front l k)) = some r' := by
+      cases hf : (List.finRange nR).find? (fun r => decide ((cutSt l k r).tag.toP = front l k)) with
+      | some r' => exact ⟨r', rfl⟩
+      | none => exact absurd (List.find?_eq_none.1 hf r (List.mem_finRange r)) (by simpa using hr)
+    have e := List.find?_some hr'
+    rw [hr']; exact (hs r' (by simpa using e)).symm
   rw [hFv]
   have hFP : pureLc.IsP (pl l) Op.rank (lin l k) (front l k) := by
     have := (val_prod h U (prod_store h k r) (by rw [hr]; exact tagLe_refl _)).1

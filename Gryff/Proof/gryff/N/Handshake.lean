@@ -28,9 +28,9 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalCon
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem : go.Semantics]
 
 
-theorem rid3_W32 (k : Fin 3) : rid3 (W32 (k.val : Int)) = k := by
+theorem ridOfW_W32 (k : Fin 3) : ridOfW (W32 (k.val : Int)) = k := by
   apply Fin.ext
-  simp only [rid3]
+  simp only [ridOfW]
   have : (W32 (k.val : Int)).toNat = k.val := by
     have := k.isLt; simp [BitVec.toNat_ofInt]; omega
   rw [this]; exact Nat.mod_eq_of_lt k.isLt
@@ -69,7 +69,7 @@ theorem dialer_bridge (γ : GryffNames GF) (k q : Fin 3) (a : GoString) (c : Nat
   isplitr
   · ipureintro; exact ⟨rfl, W32_lt_peerMark k⟩
   iframe Hrole Hport
-  rw [rid3_W32, rid3_W32]
+  rw [ridOfW_W32, ridOfW_W32]
   iexact Hps
 
 end

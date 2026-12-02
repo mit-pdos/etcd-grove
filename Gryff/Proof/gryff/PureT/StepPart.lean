@@ -16,6 +16,8 @@ namespace Perennial.gryff.pure.tot
 
 open model kahn
 
+variable [GrN]
+
 /-- `s'` has `s`'s EPaxos fields. -/
 structure EqE (s s' : RState) : Prop where
   id : s'.id = s.id
@@ -34,7 +36,7 @@ structure EqG (s s' : RState) : Prop where
   wops : s'.wops = s.wops
   rops : s'.rops = s.rops
 
-theorem SI.congr {P : Fin 3 → Nat} {r : Fin 3} {s s' : RState} (h : SI P r s) (he : EqE s s')
+theorem SI.congr {P : Fin nR → Nat} {r : Fin nR} {s s' : RState} (h : SI P r s) (he : EqE s s')
     (hg : EqG s s') : SI P r s' := by
   have hcrt : ∀ q, s'.crt q = s.crt q := fun q => by simp [RState.crt, he.crtInstance]
   have hcut : ∀ q, s'.cut q = s.cut q := fun q => by simp [RState.cut, he.committedUpTo]
@@ -56,7 +58,7 @@ theorem SI.congr {P : Fin 3 → Nat} {r : Fin 3} {s s' : RState} (h : SI P r s) 
     usedPos := by rw [hg.used]; exact h.usedPos
     coord := by rw [hg.ongoingReqs, hg.maxN, hg.wops, hg.rops, hg.used]; exact h.coord }
 
-theorem Mono.of_eq {r : Fin 3} {s s' : RState} (he : EqE s s') (hg : EqG s s') : Mono r s s' where
+theorem Mono.of_eq {r : Fin nR} {s s' : RState} (he : EqE s s') (hg : EqG s s') : Mono r s s' where
   id := he.id
   used := fun p h => by rw [hg.used]; exact h
   crt := by simp [RState.crt, he.crtInstance]
@@ -83,7 +85,7 @@ theorem overwrite_id (s : RState) (v : w64) (t : model.Tag) : (s.overwrite v t).
   (overwrite_eqE s v t).id
 
 /-- The postcondition of a step that keeps the replica's own `crtInstance[r]`. -/
-theorem Post.of {st : Fin 3 → RState} {r : Fin 3} {s' : RState} {o : List Out}
+theorem Post.of {st : Fin nR → RState} {r : Fin nR} {s' : RState} {o : List Out}
     (hM : Mono r (st r) s') (hc : s'.crt (rid32 r) = (st r).crt (rid32 r))
     (hSI : SI (Pf st) r s') (hO : ∀ x ∈ o, OutOk (Pf st) (upd st r s') x) :
     Post st r (s', o) := by
@@ -96,21 +98,21 @@ theorem Post.of {st : Fin 3 → RState} {r : Fin 3} {s' : RState} {o : List Out}
   · exact hO
 
 /-- A step that changes no field of the invariant. -/
-theorem Post.of_eq {st : Fin 3 → RState} {r : Fin 3} {s' : RState} {o : List Out}
+theorem Post.of_eq {st : Fin nR → RState} {r : Fin nR} {s' : RState} {o : List Out}
     (hI : SI (Pf st) r (st r)) (he : EqE (st r) s') (hg : EqG (st r) s')
     (hO : ∀ x ∈ o, OutOk (Pf st) (upd st r s') x) : Post st r (s', o) :=
   Post.of (Mono.of_eq he hg) (by simp [RState.crt, he.crtInstance]) (hI.congr he hg) hO
 
 /-- The configuration's invariant, as the step lemmas take it. -/
-def InvS (st : Fin 3 → RState) : Prop := ∀ q, SI (Pf st) q (st q)
+def InvS (st : Fin nR → RState) : Prop := ∀ q, SI (Pf st) q (st q)
 
 /-! ## The participant -/
 
-theorem stepForceWrite_ok (st : Fin 3 → RState) (r : Fin 3) (hI : InvS st) :
+theorem stepForceWrite_ok (st : Fin nR → RState) (r : Fin nR) (hI : InvS st) :
     Ok (stepForceWrite (st r)) (Post st r) :=
   Ok.ret (Post.of_eq (hI r) (EqE.refl _) (EqG.refl _) (by simp))
 
-theorem stepRead1_ok (st : Fin 3 → RState) (r : Fin 3) (hI : InvS st) (m : Read1ProxiedM)
+theorem stepRead1_ok (st : Fin nR → RState) (r : Fin nR) (hI : InvS st) (m : Read1ProxiedM)
     (hm : MInv (Pf st) st r (.read1 m)) : Ok (stepRead1 (st r) m) (Post st r) := by
   simp only [MInv] at hm
   obtain ⟨hk, hd, q, hq⟩ := hm
@@ -122,7 +124,7 @@ theorem stepRead1_ok (st : Fin 3 → RState) (r : Fin 3) (hI : InvS st) (m : Rea
   · exact (overwrite_eqG _ _ _).trans (overwrite_eqG _ _ _)
   · simp [OutOk, MInv]
 
-theorem stepWrite1_ok (st : Fin 3 → RState) (r : Fin 3) (hI : InvS st) (m : Write1ProxiedM)
+theorem stepWrite1_ok (st : Fin nR → RState) (r : Fin nR) (hI : InvS st) (m : Write1ProxiedM)
     (hm : MInv (Pf st) st r (.write1 m)) : Ok (stepWrite1 (st r) m) (Post st r) := by
   simp only [MInv] at hm
   obtain ⟨hk, hd, hf, q, hq⟩ := hm
@@ -136,7 +138,7 @@ theorem stepWrite1_ok (st : Fin 3 → RState) (r : Fin 3) (hI : InvS st) (m : Wr
     | exact Ok.ret (Post.of_eq (hI r) ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
         (by simp [OutOk, MInv]))
 
-theorem stepWrite2_ok (st : Fin 3 → RState) (r : Fin 3) (hI : InvS st) (m : Write2ProxiedM)
+theorem stepWrite2_ok (st : Fin nR → RState) (r : Fin nR) (hI : InvS st) (m : Write2ProxiedM)
     (hm : MInv (Pf st) st r (.write2 m)) : Ok (stepWrite2 (st r) m) (Post st r) := by
   simp only [MInv] at hm
   obtain ⟨hk, q, hq, hw⟩ := hm

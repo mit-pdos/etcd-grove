@@ -19,6 +19,8 @@ namespace Perennial.gryff.p2
 
 open model kahn pure dsverify_lab.harness
 
+variable [GrN]
+
 /-! ## Facts derived from the invariant's -/
 
 theorem lin_nil (l : List Label) : lin l 0 = [] := by
@@ -32,16 +34,16 @@ theorem lin_nil (l : List Label) : lin l 0 = [] := by
 theorem linL_registered {S : Inv2St} (hf : Inv2Facts S) :
     ∀ x ∈ S.linL, (S.info.lookup x.1).isSome := by
   intro x hx
-  by_cases hu : ∃ k : Fin 3, S.P.lookup k.val = some none
+  by_cases hu : ∃ k : Fin nR, S.P.lookup k.val = some none
   · rw [(hf.unset hu).2] at hx; exact absurd hx List.not_mem_nil
-  · have hset : ∀ k : Fin 3, ∃ ws, S.P.lookup k.val = some (some ws) := by
+  · have hset : ∀ k : Fin nR, ∃ ws, S.P.lookup k.val = some (some ws) := by
       intro k
       have h := hf.predKeys k
       rcases hk : S.P.lookup k.val with _ | (_ | ws)
       · rw [hk] at h; cases h
       · exact absurd ⟨k, hk⟩ hu
       · exact ⟨ws, rfl⟩
-    let ws : Fin 3 → List w64 := fun k => (hset k).choose
+    let ws : Fin nR → List w64 := fun k => (hset k).choose
     obtain ⟨-, l2, c, hR, -, hlin⟩ := hf.closure ws (fun k => (hset k).choose_spec)
     rw [hlin] at hx
     unfold linEntries at hx
@@ -53,17 +55,17 @@ theorem linL_registered {S : Inv2St} (hf : Inv2Facts S) :
 
 /-- The registered ids number at most 1048576 (and a fortiori a registration needs a free unit). -/
 theorem real_run {S : Inv2St} (hf : Inv2Facts S) :
-    ∃ c, GRun (Cfg.init gNet) S.l1 c ∧ ∀ k : Fin 3, runP gNet k (S.T k) = some (c.st k, outsP k (S.T k)) := by
+    ∃ c, GRun (Cfg.init gNet) S.l1 c ∧ ∀ k : Fin nR, runP gNet k (S.T k) = some (c.st k, outsP k (S.T k)) := by
   obtain ⟨c, hc⟩ := hf.run
   exact ⟨c, hc, real_runP hf hc⟩
 
 /-! ## A prediction's registration -/
 
 theorem facts_pred_register {S : Inv2St} (hf : Inv2Facts S) {i n : Nat} {ws : List w64}
-    (hi : i < 3) (hP : S.P.lookup i = some none) (hNP : S.NP.lookup n = some (some ws)) :
+    (hi : i < nR) (hP : S.P.lookup i = some none) (hNP : S.NP.lookup n = some (some ws)) :
     Inv2Facts { S with P := S.P.insert i (some ws), idNode := S.idNode.insert i n } := by
   have hu := hf.unset ⟨⟨i, hi⟩, hP⟩
-  have hT : ∀ k : Fin 3, S.T k = [] := by
+  have hT : ∀ k : Fin nR, S.T k = [] := by
     intro k; rw [← hf.proj k, hu.1]; rfl
   exact {
     run := hf.run
@@ -92,9 +94,9 @@ theorem facts_pred_register {S : Inv2St} (hf : Inv2Facts S) {i n : Nat} {ws : Li
     unset := fun _ => hu
     closure := by
       intro ws0 _
-      have hz : (fun r : Fin 3 => (S.T r).length) = (fun _ => 0) := by
+      have hz : (fun r : Fin nR => (S.T r).length) = (fun _ => 0) := by
         funext r; rw [hT r]; rfl
-      refine ⟨by show Reach (N := gNet) (decodeT ws0) (fun r : Fin 3 => (S.T r).length)
+      refine ⟨by show Reach (N := gNet) (decodeT ws0) (fun r : Fin nR => (S.T r).length)
                  rw [hz]; exact Reach.zero, ?_⟩
       have h0 : GRun (Cfg.init gNet) ([] : List Label) (Cfg.init gNet) := .nil _
       obtain ⟨l2, c2, h2, hp2⟩ := reach_extend (T := decodeT ws0) (p := fun _ => 0) h0
@@ -146,11 +148,13 @@ namespace Perennial.gryff.p2
 
 open model kahn pure dsverify_lab.harness
 
+variable [GrN]
+
 /-! ## A receive token -/
 
-theorem consumedTo_recv (T : Fin 3 → List Ev) (cur : GMap (Nat × Nat) Nat)
-    (rx : GMap (Nat × Nat × Nat) Msg) {k q : Fin 3} {n : Nat} {m : Msg}
-    (hcur : cur.lookup (k.val, q.val) = some n) (q0 : Fin 3) :
+theorem consumedTo_recv (T : Fin nR → List Ev) (cur : GMap (Nat × Nat) Nat)
+    (rx : GMap (Nat × Nat × Nat) Msg) {k q : Fin nR} {n : Nat} {m : Msg}
+    (hcur : cur.lookup (k.val, q.val) = some n) (q0 : Fin nR) :
     consumedTo T (cur.insert (k.val, q.val) (n + 1)) (rx.insert (k.val, q.val, n) m) q0 =
       consumedTo T cur rx q0 := by
   rw [consumedTo_eq, consumedTo_eq]
@@ -178,7 +182,7 @@ theorem consumedTo_recv (T : Fin 3 → List Ev) (cur : GMap (Nat × Nat) Nat)
       intro e; simp only [Prod.mk.injEq] at e; exact h1 (by rw [e.1, e.2.1])
     rw [GMap.lookup_insert_eq_iff, if_neg this]
 
-theorem facts_recv {S : Inv2St} (hf : Inv2Facts S) {k q : Fin 3} {n : Nat} {m : Msg}
+theorem facts_recv {S : Inv2St} (hf : Inv2Facts S) {k q : Fin nR} {n : Nat} {m : Msg}
     (hcur : S.cur.lookup (k.val, q.val) = some n)
     (hm : (streamOf k q (S.T k))[n]? = some m) :
     S.rx.lookup (k.val, q.val, n) = none ∧
@@ -206,7 +210,7 @@ theorem facts_recv {S : Inv2St} (hf : Inv2Facts S) {k q : Fin 3} {n : Nat} {m : 
     · rw [if_neg h]; exact hf.curOk k0 q0
   · intro k1 q1 n1 m1 h
     have h' : (S.rx.insert (k.val, q.val, n) m).lookup (k1, q1, n1) = some m1 := h
-    show ∃ (k' q' : Fin 3), k'.val = k1 ∧ q'.val = q1 ∧
+    show ∃ (k' q' : Fin nR), k'.val = k1 ∧ q'.val = q1 ∧
       n1 < ((S.cur.insert (k.val, q.val) (n + 1)).lookup (k1, q1)).getD 0 ∧
       (streamOf k' q' (S.T k'))[n1]? = some m1
     rw [GMap.lookup_insert_eq_iff] at h'
@@ -236,7 +240,7 @@ theorem facts_recv {S : Inv2St} (hf : Inv2Facts S) {k q : Fin 3} {n : Nat} {m : 
 
 /-! ## A request token -/
 
-theorem facts_req_mint {S : Inv2St} (hf : Inv2Facts S) {k : Fin 3} {hs : w32} {conn : Nat}
+theorem facts_req_mint {S : Inv2St} (hf : Inv2Facts S) {k : Fin nR} {hs : w32} {conn : Nat}
     {last req : Int} {i : RegInput w64} {nI : OpInfo}
     (hconn : S.conns.lookup hs = some (some conn)) (hpl : S.placers.lookup conn = some last)
     (hlt : last < req) (h0 : 0 ≤ req) (hrep : last < 0 ∨ S.connRep.lookup conn = some k.val)
@@ -358,6 +362,8 @@ end Perennial.gryff.p2
 namespace Perennial.gryff.p2
 
 open model kahn pure dsverify_lab.harness
+
+variable [GrN]
 
 /-! ## A registration (`op_begin`) and its claim (`op_end`) -/
 

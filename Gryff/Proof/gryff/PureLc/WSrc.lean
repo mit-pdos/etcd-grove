@@ -18,6 +18,8 @@ namespace Perennial.gryff.pure
 
 open model kahn proto
 
+variable [GrN]
+
 /-- The identity fields of a write record. -/
 abbrev WId (w w' : WriteOp) : Prop :=
   w'.requestId = w.requestId ∧ w'.clientId = w.clientId ∧ w'.writeValue = w.writeValue
@@ -63,7 +65,7 @@ theorem stepWrite2Reply_wid {s s' : RState} {m : Write2ReplyM} {o : List Out}
 
 /-- A step's effect on the write records: unchanged, or (client write) one new record, or
 (`Write1Reply`/`Write2Reply`) each record kept with its identity, `WriteTag` kept or set. -/
-theorem step_wrec {r : Fin 3} {s s' : RState} {e : Ev} {o : List Out}
+theorem step_wrec {r : Fin nR} {s s' : RState} {e : Ev} {o : List Out}
     (h : stepR r s e = .ok (s', o)) : ∀ K w', s'.wops.get? K = some w' →
       (∃ w, s.wops.get? K = some w ∧ WId w w' ∧ (w.writeTag.isSome → w'.writeTag.isSome)) ∨
       (∃ rid cid k v d, e = .write rid cid k v d ∧ K = shiftInts rid cid ∧ w'.requestId = rid ∧
@@ -101,7 +103,7 @@ theorem step_wrec {r : Fin 3} {s s' : RState} {e : Ev} {o : List Out}
   | _ => exact Or.inl (of_eq (step_fw_other h rfl).1.1)
 
 section
-variable {L : List Label} {cL : Cfg gNet} (hL : GRun (Cfg.init gNet) L cL) (r : Fin 3)
+variable {L : List Label} {cL : Cfg gNet} (hL : GRun (Cfg.init gNet) L cL) (r : Fin nR)
 include hL
 
 /-- **A record's fields come from the client write that created it.** -/

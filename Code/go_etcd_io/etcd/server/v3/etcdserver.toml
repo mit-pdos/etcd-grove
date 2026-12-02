@@ -122,6 +122,17 @@ translate = ["!*",
   # `Member`, `json.Marshal`, `MemoryStorage` and `NewRaftLoggerZap`
   "bootstrapStorage", "bootstrapNewWAL", "bootstrapRaft", "bootstrapRaftFromCluster", "raftConfig",
   "maxSizePerMsg", "maxInflightMsgs",
+  # (bootstrap restart S0, 2026-11-29, #34's plan) the restart branch (bootstrap.go): the WAL from the snapshot,
+  # the cluster and the raft record from the WAL, the snapshot's recovery and the backend's checks; until
+  # then names only, the restart's one trusted triple being `bootstrap.wp_proofRestart`
+  "bootstrapWALFromSnapshot", "openWALFromSnapshot", "bootstrappedWAL.catchUpWithBackend", "bootstrapClusterWithWAL",
+  "bootstrapRaftFromWAL", "recoverSnapshot", "newestSnapshotEntry", "buildConfStateFromV3store",
+  "bootstrappedCluster.databaseFileMissing", "removeBackendDurably", "maybeDefragBackend",
+  # (2026-12-01, #50 7294142029) the WAL metadata record's codec (walmetadata.go, the fork's d60ae0595), which
+  # `bootstrapNewWAL` calls in place of `pbutil.MustMarshalMessage` (and the restart's `openWALFromSnapshot`
+  # in place of `MustUnmarshalMessage`)
+  "walMetaMaxFieldNumber", "walMetaMaxGroupFieldNumber", "walMetaMaxGroupDepth", "walMetaAppendVarint",
+  "marshalWALMetadata", "walMetaReadVarint", "walMetaSkipFixed", "unmarshalWALMetadata",
   # the client lease (item 1, branch `lease-client`): v3_server.go's lease grant and revoke
   "EtcdServer.LeaseGrant", "EtcdServer.LeaseRevoke", "EtcdServer.requireAuthInfo",
   # the lease-keys plan's Part B (2026-10-31): the lease API's key checks (v3_server.go); their

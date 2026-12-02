@@ -31,6 +31,8 @@ class Metadata.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [G
   set_sizeCache : ∀ (x : Metadata) (y : w32), go.IsGoStepPureDetTagged under (StructFieldSet Metadata.underlying go!"sizeCache") (PairV #x #y) (Val #(({ x with sizeCache' := y } : Metadata)))
   method_set : go.MethodSetIs Metadata.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType Metadata.ty) [(go!"Descriptor", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.int)]))), (go!"GetClusterID", (some (go.signature.Signature [] false [go.uint64]))), (go!"GetNodeID", (some (go.signature.Signature [] false [go.uint64]))), (go!"ProtoMessage", (some (go.signature.Signature [] false []))), (go!"ProtoReflect", (some (go.signature.Signature [] false [(go.GoType.Named go!"google.golang.org/protobuf/reflect/protoreflect.Message" [])]))), (go!"Reset", (some (go.signature.Signature [] false []))), (go!"String", (some (go.signature.Signature [] false [go.string])))]
+  ptr_GetClusterID_unfold : MethodUnfold (go.GoType.PointerType Metadata.ty) go!"GetClusterID" Metadata.GetClusterID.impl
+  ptr_GetNodeID_unfold : MethodUnfold (go.GoType.PointerType Metadata.ty) go!"GetNodeID" Metadata.GetNodeID.impl
 
 attribute [instance] Metadata.TypeAssumptions.type_repr
   Metadata.TypeAssumptions.underlying
@@ -46,6 +48,8 @@ attribute [instance] Metadata.TypeAssumptions.type_repr
   Metadata.TypeAssumptions.set_sizeCache
   Metadata.TypeAssumptions.method_set
   Metadata.TypeAssumptions.ptr_method_set
+  Metadata.TypeAssumptions.ptr_GetClusterID_unfold
+  Metadata.TypeAssumptions.ptr_GetNodeID_unfold
 
 class RequestHeader.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying RequestHeader.underlying RequestHeader
