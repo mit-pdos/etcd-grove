@@ -990,6 +990,8 @@ bootstrappedWAL__catchUpWithBackend: schema_ReadConsistentIndex HardState__GetCo
 # (bootstrap restart S2, 2026-12-02) `openWALFromSnapshot` (proved) is not linked here either: its WAL callees
 # (`Open`, `ReadAll`, `Close`, `Repair`, `Repair.specHeld`, `RecordSnapshotDrop`) are proved at the
 # file-extension instances, in the WAL Link; S5 links it with `bootstrapClusterWithWAL`
+# (bootstrap restart S2, 2026-12-02) nor is `bootstrapWALFromSnapshot` (proved, over `openWALFromSnapshot.spec`,
+# `catchUpWithBackend`, the log line's callees, `GetTerm` and `SetRaftTerm`): S5 links it with `openWALFromSnapshot`
 zap_Logger__Named: ?
 raftConfig: zap_Logger__Named NewRaftLoggerZap
 membership_RaftCluster__MemberIDs+Mem: ?
