@@ -8,7 +8,7 @@ modules of `row3-reader/2026-11-28` (`8c61990f29`) onto `lean` (`dc0999fbb2`), t
 
 ## START HERE (handoff)
 
-**Current: § "P4-5" at the end (two-step restart phase; restart slot alloc), § "P4-4" (option 1 done; fresh boot slot; STOPPED at the restart slot), § "P4-3" (P4 restated), § "P4-2" (gap 2 closed; P4's plan), § "CS-9" ((B') in Lean; STOPPED on `(h.r, h.jr) ∈ h.R`), § "CS-8" (the crash-aware law in Lean), § "CS-7", § "P4-1", § "CS-1" (the one-spec plan), § "TM-1" (state), § "T1-1".** (The bullets below are MG-1's, superseded.)
+**Current: § "P4-6" at the end (decision applied; image split; STOPPED at the crash-aware `MainLogger` run), § "P4-5" (two-step restart phase; restart slot alloc), § "P4-4" (option 1 done; fresh boot slot; STOPPED at the restart slot), § "P4-3" (P4 restated), § "P4-2" (gap 2 closed; P4's plan), § "CS-9" ((B') in Lean; STOPPED on `(h.r, h.jr) ∈ h.R`), § "CS-8" (the crash-aware law in Lean), § "CS-7", § "P4-1", § "CS-1" (the one-spec plan), § "TM-1" (state), § "T1-1".** (The bullets below are MG-1's, superseded.)
 
 - Committed, checked (`etc/lean-check.py -a`, 0 errors): `crash/MemberGen.lean` (ported unchanged) and
   `crash/ClusterStartC.lean` (new: `memberPcD` and its pieces, moved verbatim from `MemberCrashBoot.lean`, and the
@@ -712,3 +712,40 @@ the three open items (WAL area tie, the image's split, the stop token in the slo
   keep: what the image gives directly; B4' then carries the rest. And B4's restart case needs the image's files
   back after a crash before `newRaftNode`: `NewServer`'s restart must keep them crash-recoverable (t7's side).
 - (3) P4's body: not started. Sorries unchanged (3: P4, A, `clusterStartDCC`); no axiom/opaque. Built: 20261202-195939-3215366 (green: `MemberCrashBoot`, `MemberSlotAlloc` and their cones).
+
+## P4-6 (2026-12-02, agent P4-6 of etcd-grove-03): the decision applied; the image split; STOPPED at P4's run
+
+**START HERE.**
+- **(1) Decision applied** (etcd-grove-03: backend keep and spine only from `node = true`), `SrvKeep.lean`:
+  `srvKeepAt`'s `.restart true o` is as before (`srvKNOk`, `srvDurKeep ∗ srvWalKeep`, snapshot keep, spine,
+  `Kb`/`Kbc`); `.restart false o` holds only what the image gives: `∃ ρo γm γd' Dn, ⌜γ.snapLoc id = some γd' ∧
+  srvKeyAt kr (.restart false o) ρo γm Dn⌝ ∗ raftState γ.cl id Sr ∗ (∃ x, nodeCrashTok γ.cl id x) ∗ snapDirKeep
+  (snapDirOf dd) γd' (srvImageM γ.authOn γ) (…γm…)`. **Forced form (decided myself):** no `∃ k : SrvKN` witness at
+  `.restart false _`: `SrvKN` contains a `WalH` (a `WalA` with `FsStepSat` proofs), which the restart boot cannot
+  inhabit; the key is instead stated of every witness with the image's names (`srvKeyAt kr ph ρo γm Dn := ∀ k,
+  k.ρo = ρo → k.γm = γm → k.Dn = Dn → kr ph k`; `srvKeyR_at` gives it for `srvKeyR`). `memberKeepS_of_srvKeepAt`,
+  T7 (`memberGen_crash_law_holds`), P6 and B4 re-checked unchanged (`.restart false _` still goes to `KeepF`).
+- **(2) Restart slot** (`MemberSlotAlloc.lean`): `srvCrashImage_splitK`: `srvCrashImageAt γ ρo id dd S …` ⊢ |={E}=>
+  `∃ γm γd' x, ⌜snapLoc⌝ ∗ srvCrashImageRest … γm ∗ nodeVacantA γ.cl id x ∗ raftState γ.cl id S ∗ nodeCrashTok … x ∗
+  snapDirKeep … γd' … γm` (`nodeVacant_arm`); `srvKeepRestart_alloc` takes exactly those (`£ 2`, `hsl`, `srvKeyAt`).
+  The boot then picks `kr := srvKeyR ρo γm D` (`srvKeyR_at`). **Law gap fixed (decided myself, obvious filling):**
+  the law's crash arm had no vacancy for the restarted node (`srvCrashImageRest` drops the image's `nodeVacant`, the
+  slot holds only its crash token): it now takes `(∃ x, nodeVacantA γ.cl id x)`, as the fresh arm does (weaker law).
+- **(3) P4's body: STOPPED (scope below).** The run after `NewServer` needs a crash-aware generalization of
+  `server/MainLogger.lean`'s `MainLogger.wp_proof` (799 lines): its spec takes the first generation's share
+  (`memberShareD`, `memberAreasFresh`), calls `NewServer.specG_dist` and `Serve_dist.spec`, and its after-`NewServer`
+  part (lines ~380-799: `memberBuiltL_split`, `wp_Start_builtL`, `Listen`, peer handler, `ReadyNotify`, `Serve_dist`,
+  `holdForever`) is over `specG_dist`'s post `memberBuiltL`. P4's generations run the same `serverProg d i`, so each
+  needs `MainLogger`'s body with: pre = `memberGen`'s two arms (first share, or `memberRestart`'s image) plus the slot
+  names (`γph γt kr`, `KbL/KbcL`); `NewServer` by `hNS` (`specArmF_distK`/`specArmC_distK`; slot by
+  `srvKeepFirst_alloc`/`srvKeepRestart_alloc` after `wal_bootRes_splitK`/`srvCrashImage_splitK`); `Start` at
+  `K = true` (`isServerBuiltC_of_gapK`); `Serve_dist.specCanon` at a fresh `γl` (`lessorSlot_alloc`).
+  **Proposed shape (no twin):** factor `MainLogger.wp_proof` into (a) the config/share prelude, (b) one
+  generalized spec `MainLogger.specC` whose `NewServer` step is the law's arm (the existing `MainLogger.spec` its
+  corollary at the fresh arm: `specG_dist` gives the law's fresh arm with the slot in the triple, as
+  `specArmF_dist` already is the same text), and (c) the after-`NewServer` run as a lemma over the built rows the
+  arms' posts share (`srvErM … ∗ isServerBuiltC`-form). Needs a spec decision (a new top spec of `MainLogger` that
+  replaces the current one): **hard stop "a twin spec" if done as a copy**; recommend (b)+(c) with the current
+  spec re-derived, reviewed before Lean.
+- Sorries unchanged (3: P4, A, `clusterStartDCC`); no axiom/opaque. Commits `363cb68be1`, `e32085d572`. Built:
+  20261202-200545-3469597 (green: `MemberCrashBoot`, `MemberSlotAlloc`, `MemberKeepSlot`, `MemberCrash` and cones).
