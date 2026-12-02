@@ -1,0 +1,239 @@
+/-
+The epaxos package's ghost interface over EPaxos*'s code-level system (the part `EpaxosStar/`'s own;
+notes/epaxos-optimized-quorum-plan.md §12.3 B3; design: h145's `b3-design.md`): the authoritative ghost
+copy of the code-level system `CSys` (`Model/Code/CSys.lean`: the protocol system `Sys WCmd` and what the
+code keeps besides, the outboxes, the proposals, the executor), its fragments (`repFrag`, `outboxFrag`,
+`curFrag`), the re-proposal tokens (`inChan`), `crtInstance`'s lower bounds (`crtLb`), the global
+protocol invariant `epInv γ` and its laws, and what a replica id gets at registration (`epRepStart`, part
+of `Registry.lean`'s `repStart`).
+
+As `Epaxos/`'s `Interface/EpaxosGhost.lean`, but over `CSys`: no pending broadcast (a handler's sends go
+straight to its outboxes, plan §12.9); the invariant holds `CReachable S` (the code-level system is
+reachable), from which `CInv S` follows by M2's theorem (`epInv_cinv`: `cInv_reachable`); the wire's
+messages are the model's through `absMsg` (`epaxos/GhostDefs.lean`), stream by stream (`netOk`).
+
+**The steps** (the laws the handlers' proofs use, each a `CStep` of the authoritative system) are not
+here yet: B3's second half (`b3-design.md` §4). `ep_deliver` is blocked: the code does not deliver a
+stream in order, the model does (`b3-design.md` §0).
+-/
+module
+
+public import EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.GhostBasic
+
+@[expose] public section
+
+noncomputable section
+
+set_option linter.unusedSectionVars false
+
+namespace Perennial.github_com.imdea_software.swiftpaxos_epaxos
+variable [Perennial.github_com.imdea_software.swiftpaxos_epaxos.model.EpN]
+
+open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net github_com.imdea_software.swiftpaxos_epaxos.kvs
+open model
+
+attribute [local instance] GooseGlobalGS.gooseInvGS
+
+/-- The namespace of the protocol invariant `epInv`. -/
+def protoN : Namespace := ndot epN "proto"
+
+theorem protoN_escrowN_disj : (↑protoN : CoPset) ## ↑escrowN := by
+  unfold protoN escrowN; exact ndot_ne_disjoint _ (by decide)
+
+theorem protoN_epEop : (↑protoN : CoPset) ⊆ epEop := by
+  unfold protoN epEop; exact nclose_subseteq _ _
+
+section ghost
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
+variable {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS]
+variable [EpCfg]
+
+/-! ## The protocol's ghost state (this layer's; bodies in `epaxos/GhostDefs.lean`) -/
+
+/-- The authority of the code-level system `S` (held by `epInv`). -/
+def sysAuth (γ : EpNames) (S : CSys) : IProp GF := sysAuthB γ S
+
+/-- Replica `i`'s fragment: its protocol state is `σ` (exclusive; held by replica `i`'s instance
+lock invariant). -/
+def repFrag (γ : EpNames) (i : Nat) (σ : RS) : IProp GF := repFragB γ i σ
+
+/-- Replica `i`'s `crtInstance[q]` is at least `n` (persistent; `crtInstance` only grows): what the
+executor's recovery request for `(q, k)`, `k ≤ n`, carries to the run loop. -/
+def crtLb (γ : EpNames) (i q : Nat) (n : Int) : IProp GF := crtLbB γ i q n
+
+instance crtLb_persistent (γ : EpNames) (i q : Nat) (n : Int) : Persistent (crtLb (GF := GF) γ i q n) := by
+  unfold crtLb; infer_instance
+
+/-- The re-proposal token of `p` at replica `i` (exclusive): `committedHere`'s re-proposal of a
+proposal whose slot was decided a no-op (`Out.repropose`) puts `p` back on `ProposeChan` with this
+token in place of the op token the framework's `proposal` carries (`Interface/Replica.lean`:
+`opTok γ cid ∨ inChan γ id ⟨cid, cmdOf inp⟩`). -/
+def inChan (γ : EpNames) (i : Nat) (p : Proposal WCmd) : IProp GF := inChanB γ i p
+
+/-- Replica `i`'s outbox to `to` is `ms` (exclusive): the messages its handlers decided to send and
+have not yet handed to `SendMsg` (empty whenever the instance lock is free). -/
+def outboxFrag (γ : EpNames) (i to : Nat) (ms : List (model.Msg WCmd)) : IProp GF :=
+  outboxFragB γ i to ms
+
+/-- Replica `i`'s executor is executing the component whose rest is `cur`, at command `idx` of its
+head (exclusive; `[]`, `0` whenever the instance lock is free). -/
+def curFrag (γ : EpNames) (i : Nat) (cur : List InstId) (idx : Nat) : IProp GF :=
+  curFragB γ i cur idx
+
+theorem repFrag_agree (γ : EpNames) (S : CSys) (i : Nat) (σ : RS) :
+    sysAuth (GF := GF) γ S -∗ repFrag γ i σ -∗ ⌜S.core.rs i = σ⌝ := by
+  unfold sysAuth repFrag
+  iintro Ha Hf
+  ihave %hi := repFragB_lt γ i σ $$ Hf
+  ihave ⟨Hi, -⟩ := sysAuthB_acc γ S i hi $$ Ha
+  iapply rep_agree γ S i σ $$ Hi Hf
+
+theorem repFrag_excl (γ : EpNames) (i : Nat) (σ σ' : RS) :
+    repFrag (GF := GF) γ i σ -∗ repFrag γ i σ' -∗ False := repFragB_excl γ i σ σ'
+
+/-- A step of replica `i`'s state: the authority and `i`'s fragment move together; the other
+replicas' states do not change; `crtInstance` does not decrease (what keeps `crtLb` sound); the
+outboxes and the executors' progress do not change and the channels only grow. -/
+theorem sys_update (γ : EpNames) (S S' : CSys) (i : Nat) (σ : RS)
+    (h : ∀ j, j ≠ i → S'.core.rs j = S.core.rs j)
+    (hcrt : ∀ q, (S.core.rs i).crtInstance q ≤ (S'.core.rs i).crtInstance q)
+    (hrest : S'.outbox = S.outbox ∧ S'.execCur = S.execCur ∧ S'.execIdx = S.execIdx ∧
+      ∀ j, (S.proposeChan j).Subperm (S'.proposeChan j)) :
+    sysAuth (GF := GF) γ S -∗ repFrag γ i σ ==∗ sysAuth γ S' ∗ repFrag γ i (S'.core.rs i) :=
+  sys_updateB γ S S' i σ h hcrt hrest
+
+/-- A step that changes no tracked field (the channels only grow). -/
+theorem sys_update_norep (γ : EpNames) (S S' : CSys) (h : S'.core.rs = S.core.rs)
+    (hrest : S'.outbox = S.outbox ∧ S'.execCur = S.execCur ∧ S'.execIdx = S.execIdx ∧
+      ∀ j, (S.proposeChan j).Subperm (S'.proposeChan j)) :
+    sysAuth (GF := GF) γ S ==∗ sysAuth γ S' := by
+  unfold sysAuth
+  iintro Ha
+  imodintro
+  iapply sysAuthB_chan_mono γ S S' h hrest.1 hrest.2.1 hrest.2.2.1 hrest.2.2.2 $$ Ha
+
+/-- A lower bound of `crtInstance[q]`, read off replica `i`'s fragment. -/
+theorem crtLb_get (γ : EpNames) (i q : Nat) (σ : RS) :
+    repFrag (GF := GF) γ i σ -∗ repFrag γ i σ ∗ crtLb γ i q (σ.crtInstance q) := crtLb_getB γ i q σ
+
+theorem crtLb_valid (γ : EpNames) (i q : Nat) (σ : RS) (n : Int) :
+    repFrag (GF := GF) γ i σ -∗ crtLb γ i q n -∗ ⌜n ≤ σ.crtInstance q⌝ := crtLb_validB γ i q σ n
+
+theorem crtLb_mono (γ : EpNames) (i q : Nat) (n n' : Int) (h : n' ≤ n) :
+    crtLb (GF := GF) γ i q n -∗ crtLb γ i q n' := crtLb_monoB γ i q n n' h
+
+/-- The re-proposal tokens are the model's channel content: those held are a sub-multiset of it. -/
+theorem inChan_sub (γ : EpNames) (S : CSys) (i : Nat) (ps : List (Proposal WCmd)) :
+    sysAuth (GF := GF) γ S -∗ ([∗list] p ∈ ps, inChan γ i p) -∗ ⌜ps.Subperm (S.proposeChan i)⌝ :=
+  inChan_subB γ S i ps
+
+theorem outbox_agree (γ : EpNames) (S : CSys) (i to : Nat) (ms : List (model.Msg WCmd)) :
+    sysAuth (GF := GF) γ S -∗ outboxFrag γ i to ms -∗ ⌜S.outbox i to = ms⌝ := outbox_agreeB γ S i to ms
+
+/-- The outbox fragments move with the authority (a step that sets replica `i`'s outbox to `to`; the
+other tracked fields unchanged, the channels only grow). -/
+theorem outbox_update (γ : EpNames) (S S' : CSys) (i to : Nat) (ms : List (model.Msg WCmd))
+    (h : ∀ j t, (j, t) ≠ (i, to) → S'.outbox j t = S.outbox j t)
+    (hrest : S'.core.rs = S.core.rs ∧ S'.execCur = S.execCur ∧
+      S'.execIdx = S.execIdx ∧ ∀ j, (S.proposeChan j).Subperm (S'.proposeChan j)) :
+    sysAuth (GF := GF) γ S -∗ outboxFrag γ i to ms ==∗ sysAuth γ S' ∗ outboxFrag γ i to (S'.outbox i to) :=
+  outbox_updateB γ S S' i to ms h hrest
+
+theorem cur_agree (γ : EpNames) (S : CSys) (i : Nat) (cur : List InstId) (idx : Nat) :
+    sysAuth (GF := GF) γ S -∗ curFrag γ i cur idx -∗ ⌜S.execCur i = cur ∧ S.execIdx i = idx⌝ :=
+  cur_agreeB γ S i cur idx
+
+/-- Replica `i` idle (what the instance lock's invariant holds besides the state): its outboxes
+empty, no component being executed. -/
+def repIdle (γ : EpNames) (i : Nat) : IProp GF :=
+  iprop(([∗list] to ∈ List.range nR, outboxFrag γ i to []) ∗ curFrag γ i [] 0)
+
+/-- The protocol's ghost state, fresh: names (`ProtoNames`), the authority of the initial system,
+each replica's initial fragment, idle. -/
+theorem sys_alloc :
+    ⊢ |==> ∃ pn : ProtoNames, ∀ γ : EpNames, ⌜γ.proto = pn⌝ -∗
+      sysAuth (GF := GF) γ csInit ∗
+      ([∗list] i ∈ List.range nR, repFrag γ i (rsInit i) ∗ repIdle γ i) := sys_allocB
+
+/-! ## The handlers' outputs, as resources -/
+
+/-- What a handler's output gives its replica `i` once the ghost step is taken (besides the
+outboxes, `outsOk`): a re-proposal's channel token. -/
+def outOk (γ : EpNames) (i : Nat) : Out WCmd → IProp GF
+  | .send _ _ => iprop(True)
+  | .repropose p => inChan γ i p
+  | .ev _ => iprop(True)
+
+/-- A handler's outputs as resources: its outboxes, now the sends of `outs` per destination (to hand
+to `SendMsg` one by one), the executor's idle progress, and each output's `outOk`. -/
+def outsOk (γ : EpNames) (i : Nat) (outs : List (Out WCmd)) : IProp GF :=
+  iprop(([∗list] to ∈ List.range nR, outboxFrag γ i to (outs.filterMap (Out.sendTo to))) ∗
+    curFrag γ i [] 0 ∗ [∗list] o ∈ outs, outOk γ i o)
+
+/-! ## The protocol invariant -/
+
+/-- The global protocol invariant (sealed): a reachable code-level system `S` (`CReachable`), whose
+abstract key-value state is the replicas' half of the client's state (`kvHalf`), whose fired outputs
+are the escrow's authority (`firedAuth`), whose streams are the wire layer's lists (the protocol
+layer's `sentHalf`, one per direction, related by `netOk`, with the delivered positions' consumed
+tokens), and each of whose client proposals is a registered client connection (its escrow,
+`clientConn`) with its `PROPOSE` token (the acceptor's `connFresh cid true`) consumed and the op's
+command. -/
+def epInvDef (γ : EpNames) : IProp GF := epInvB γ
+
+@[irreducible] def epInv (γ : EpNames) : IProp GF := epInvDef γ
+
+theorem epInv_unseal : epInv (GF := GF) = epInvDef := by
+  funext; with_unfolding_all rfl
+
+theorem repIdle_eq (γ : EpNames) (i : Nat) : repIdle (GF := GF) γ i = repIdleB γ i := rfl
+theorem outsOk_eq (γ : EpNames) (i : Nat) (outs : List (Out WCmd)) :
+    outsOk (GF := GF) γ i outs = outsOkB γ i outs := by
+  unfold outsOk outsOkB
+  have : ∀ o, outOk (GF := GF) γ i o = outOkB γ i o := fun o => by cases o <;> rfl
+  simp only [this]; rfl
+
+/-- The invariant at the start (the start allocates `inv protoN (epInv γ)` from it): the initial
+system's authority, the replicas' half of the initial abstract state, the empty fired map, the
+empty message lists. -/
+theorem epInv_init (γ : EpNames) :
+    sysAuth (GF := GF) γ csInit -∗ kvHalf γ (kvScan w8).init -∗ firedAuth γ ∅ -∗
+      ([∗list] fr ∈ List.range nR, [∗list] to ∈ List.range nR,
+        if fr = to then iprop(True) else sentHalf γ fr to []) -∗
+      epInv γ := by
+  rw [epInv_unseal]; exact epInv_initB γ
+
+/-- **The code-level invariant of the invariant's system**, from M2's invariant of reachable protocol
+systems (`cInv_reachable`; `hI` is M2's theorem): read with the authority (to combine with a
+fragment), which goes back unchanged. -/
+theorem epInv_cinv (hI : ∀ T : Sys WCmd, Reachable T → Inv T) (γ : EpNames) :
+    epInv (GF := GF) γ ⊢ ∃ S : CSys, ⌜CInv S⌝ ∗ sysAuth γ S ∗ (sysAuth γ S -∗ epInv γ) := by
+  rw [epInv_unseal]; unfold epInvDef epInvB sysAuth
+  iintro ⟨%S, Ha, %hR, Hrest⟩
+  iexists S
+  isplitr
+  · ipureintro; exact ExecOrd.cInv_reachable hI hR
+  iframe Ha
+  iintro Ha
+  iexists S
+  iframe Ha Hrest
+  ipureintro; exact hR
+
+end ghost
+
+/-! ## What a replica id gets at registration -/
+
+section start
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
+variable {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS]
+variable [EpCfg]
+
+/-- Replica `i`'s protocol start resources (for `Registry.lean`'s `repStart`, carried by the
+registration exchange, with the framework's `repFwStart γ i`): its initial fragment, idle, and the
+protocol invariant (persistent). -/
+def epRepStart (γ : EpNames) (i : Nat) : IProp GF :=
+  iprop(repFrag γ i (rsInit i) ∗ repIdle γ i ∗ inv protoN (epInv γ))
+
+end start
+
+end Perennial.github_com.imdea_software.swiftpaxos_epaxos
