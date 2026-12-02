@@ -17,6 +17,21 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
+### A field load's `TypeRepr` through an axiomatized field's `sorry` (2026-12-02, quepaxa-recvown)
+
+- **Limitation.** `structFieldRef_step'` needs `TypeRepr t V` of the struct; instance search finds it as
+  `IntoValTyped.type_repr` of `underlying_to_into_val_typed` over the struct's generated
+  `<S>_into_val_typed`, which is built from every field's `IntoValTyped`. When one field has a type Goose
+  does not translate (its instances `sorry -- axiomatized type`), a proof that only loads another field
+  depends on `sorryAx`. Seen in `grpc.DialContext.wp_proof` (`ClientConn.parsedTarget : resolver.Target`).
+- **Workaround.** `attribute [-instance] <S>.<S>_into_val_typed` in the proof's section: search then takes
+  the package's `<S>.type_repr` assumption (`go.type_repr_underlying`), which needs no field instance
+  (`Proof/google_golang_org/grpc/DialContext.lean`).
+- **Proposed change.** Generate a direct `TypeRepr` instance per struct (from the package's
+  `type_repr` assumption) with a priority above the `IntoValTyped` route, or give `type_repr` of
+  `underlying_to_into_val_typed` a lower priority, so a field load never goes through the field instances.
+- **Status.** Open.
+
 ### `wp_auto` on a whole struct points-to: a kernel blow-up under Lean v4.36.0 (2026-12-02, #78)
 
 - **Limitation.** Under Lean v4.36.0 (Perennial `b00b88f6a` and later), the proof term `wp_auto` builds

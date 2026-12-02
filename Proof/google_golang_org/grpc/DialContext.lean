@@ -30,6 +30,14 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : google_golang_org.grpc.Assumptions]
 
+/- Not this instance: `ClientConn`'s generated `IntoValTyped` is built from its fields', among them
+`resolver.Target`'s, a type Goose does not translate (`sorry -- axiomatized type`). The `cc.dopts.block`
+load needs only `TypeRepr ClientConn.ty ClientConn`, which instance search would otherwise take from
+`IntoValTyped.type_repr` of this instance (so the proof reached `sorryAx`); without it, it is the
+package's assumption `ClientConn.type_repr` (`go.type_repr_underlying`). No other use of the struct's
+typed points-to here (quepaxa-recvown, 2026-12-02). -/
+attribute [-instance] google_golang_org.grpc.ClientConn.ClientConn_into_val_typed
+
 set_option goose.wp.extras true in
 theorem grpc.DialContext.wp_proof
     (wp_withDefaultScheme : grpc.withDefaultScheme.spec (GF := GF) (hG := hG))

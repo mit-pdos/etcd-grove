@@ -1128,6 +1128,21 @@ old route; (2) the switch, one commit:
   instances (`ClientConn`'s struct, whose `parsedTarget` field has that type, is the likely path) and
   either avoid it or give `resolver.Target` a translation (`Code/google_golang_org/grpc.toml`), then
   `--check --update` the global baseline and the collection with the expected axioms only.
+- **Fixed (helper h89, 2026-12-02): the `sorry` came from instance search, not from the proof's
+  reasoning.** Bisected on the VM (copies of the proof cut after each step, `#print axioms`): the step is
+  the last `wp_auto` (after `exitIdleMode`), the `cc.dopts.block` load. Its `StructFieldRef ClientConn.ty`
+  step (`structFieldRef_step'`) needs `TypeRepr ClientConn.ty ClientConn`, and instance search took it as
+  `IntoValTyped.type_repr` of `underlying_to_into_val_typed` over the generated
+  `ClientConn_into_val_typed`, a structure built from every field's instance, `parsedTarget`'s
+  `Target_into_val_typed` (`sorry`) among them. With `ClientConn_into_val_typed` erased in the proof's
+  section (`attribute [-instance]`, with a comment), search takes the package assumption's
+  `ClientConn.type_repr` instead (`go.type_repr_underlying`) and the proof is unchanged and `sorry`-free
+  (`#print axioms`: only `grpcConn`, `grpcConn_persistent`, `grpcResolverAt`). Chosen over (ii),
+  translating `resolver.Target`: its field `URL url.URL` would pull `net/url` into grpc's closure (the
+  resolver package is types-only with `imports = ["!*", ...]`), a larger change for a type the proof never
+  reads. The general hazard (any field load off a struct with an axiomatized field type reaches `sorryAx`
+  through `type_repr`) is `notes/perennial-changes.md`, "A field load's `TypeRepr` through an axiomatized
+  field's `sorry`".
 
 **Item 7 done (helper h82, 2026-12-02; three building commits, full `lake build Dsverify` green).**
 `proto.Marshal`/`proto.Unmarshal` of `ClientBatch` are the main tree's `proto.MarshalPb.spec`/
