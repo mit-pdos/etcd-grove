@@ -45,9 +45,12 @@ with no custom dialer), excluded by `dialPassthrough`/`dialDefaultPassthrough` (
 bytes `url.Parse` keeps), and otherwise starts a resolver that reports the one address and returns
 `nil`. Called again, it returns `nil` (the model: not idle; grpc-go: the builder is rebuilt, `nil`
 again). In grpc-go with the proxy on (no `WithNoProxy`), `delegatingresolver.New` also reads the
-process environment's proxy variables (`proxyURLForTarget`, `HTTPS_PROXY`/`https_proxy`, `NO_PROXY`)
-and fails only if one does not parse as a URL; the model reads no proxy variable (as `NewClient`'s
-axiom, `.noProxy`), and a deployment whose environment sets a malformed one is outside this claim.
+process environment's proxy variables (`proxyURLForTarget`, `HTTPS_PROXY`/`https_proxy`, `NO_PROXY`),
+which never fails: go1.27.3's `golang.org/x/net/http/httpproxy` (`config.init`, vendored) drops a
+proxy value that does not parse (`if parsed, err := parseProxy(..); err == nil`), so `ProxyFunc`
+returns no error (h64 measured `Dial` with `HTTPS_PROXY` set to `"http://[bad"` and `"::"`: no error).
+The model reads no proxy variable (as `NewClient`'s axiom, `.noProxy`); a valid proxy variable still
+re-routes grpc-go's connections, which is about `grpcConn`'s addresses, not about this error.
 
 *Evidence.* `examples/dsverify/quepaxa/examples/raxospb/dial_test.go` (`TestDialExitIdle`), against
 grpc-go v1.84.0 and the model (`models/grpc/gomodel.py examples/dsverify/quepaxa test

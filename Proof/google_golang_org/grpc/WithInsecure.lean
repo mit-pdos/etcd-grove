@@ -53,7 +53,7 @@ theorem grpc.WithInsecure.wp_proof
   try wp_auto
   iapply HΨ $$ Hp
   ipureintro
-  simp [dialOptsKeep, dialOptSets, Hic]
+  simp [dialOptsKeep, dialOptsFrom, dialOptSets, Hic]
 
 end proof
 

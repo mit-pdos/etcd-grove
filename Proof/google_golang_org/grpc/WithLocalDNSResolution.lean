@@ -46,7 +46,7 @@ theorem grpc.WithLocalDNSResolution.wp_proof : grpc.WithLocalDNSResolution.spec 
   wp_auto
   iapply HΨ $$ Hp
   ipureintro
-  simp [dialOptsKeep, dialOptSets]
+  simp [dialOptsKeep, dialOptsFrom, dialOptSets]
 
 end proof
 

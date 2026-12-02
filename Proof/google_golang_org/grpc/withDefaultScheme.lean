@@ -48,7 +48,7 @@ theorem grpc.withDefaultScheme.wp_proof : grpc.withDefaultScheme.spec (GF := GF)
   wp_auto
   iapply HΨ $$ Hp
   ipureintro
-  simp [dialOptsKeep, dialOptSets]
+  simp [dialOptsKeep, dialOptsFrom, dialOptSets]
 
 end proof
 

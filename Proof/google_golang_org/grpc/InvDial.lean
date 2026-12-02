@@ -175,20 +175,35 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
-/-- The fields of grpc's `dialOptions` the descriptors are about (`GrpcDialOpt`) other than the one
-an option sets, unchanged. -/
+/-- **`o` with the fields of grpc's `dialOptions` a descriptor `d` may set taken from `o'`**: the one
+field its option's closure assigns in grpc-go v1.84.0 (`dialoptions.go`; `WithInsecure` and
+`WithTransportCredentials`: `copts.TransportCredentials`, `WithKeepaliveParams`:
+`copts.KeepaliveParams`, `WithNoProxy`: `useProxy`, `WithLocalDNSResolution`:
+`enableLocalDNSResolution`, ...); every other field is `o`'s. -/
+def dialOptsFrom (d : GrpcDialOpt) (o o' : google_golang_org.grpc.dialOptions) :
+    google_golang_org.grpc.dialOptions :=
+  match d with
+  | .unaryInterceptor _ => { o with unaryInt' := o'.unaryInt' }
+  | .streamInterceptor _ => { o with streamInt' := o'.streamInt' }
+  | .resolvers _ => { o with resolvers' := o'.resolvers' }
+  | .perRPCCreds _ =>
+    { o with copts' := { o.copts' with PerRPCCredentials' := o'.copts'.PerRPCCredentials' } }
+  | .transportCreds | .insecure =>
+    { o with copts' := { o.copts' with TransportCredentials' := o'.copts'.TransportCredentials' } }
+  | .keepalive =>
+    { o with copts' := { o.copts' with KeepaliveParams' := o'.copts'.KeepaliveParams' } }
+  | .noProxy => { o with useProxy' := o'.useProxy' }
+  | .defaultScheme _ => { o with defaultScheme' := o'.defaultScheme' }
+  | .localDNS => { o with enableLocalDNSResolution' := o'.enableLocalDNSResolution' }
+
+/-- **Every field of grpc's `dialOptions` other than the one a descriptor `d` may set is unchanged**
+(`dialOptsFrom`). It is total over the struct (and over `copts`), not a list of the fields the
+descriptors are about: `NewClient`'s spec claims no error and `block = false` from the descriptors
+alone, so an option closure that set any other field (`block`, `timeout`, `copts.CredsBundle`,
+`defaultServiceConfigRawJSON`, ...) must not be provable to do a descriptor (h64's review, caveat C1,
+`notes/axiom-review/grpc-dial-b.md`). -/
 def dialOptsKeep (d : GrpcDialOpt) (o o' : google_golang_org.grpc.dialOptions) : Prop :=
-  (match d with | .unaryInterceptor _ => True | _ => o'.unaryInt' = o.unaryInt') ∧
-  (match d with | .streamInterceptor _ => True | _ => o'.streamInt' = o.streamInt') ∧
-  (match d with | .resolvers _ => True | _ => o'.resolvers' = o.resolvers') ∧
-  (match d with
-    | .perRPCCreds _ => True
-    | _ => o'.copts'.PerRPCCredentials' = o.copts'.PerRPCCredentials') ∧
-  (match d with
-    | .transportCreds => True
-    | .insecure => True
-    | _ => o'.copts'.TransportCredentials' = o.copts'.TransportCredentials') ∧
-  (match d with | .defaultScheme _ => True | _ => o'.defaultScheme' = o.defaultScheme')
+  o' = dialOptsFrom d o o'
 
 /-- **`c` is grpc's insecure transport credentials** (pure; quepaxa-dial, 2026-12-01): a value of
 `credentials/insecure`'s type `insecureTC` (what `insecure.NewCredentials()` returns), whose `Info()`
@@ -215,8 +230,8 @@ def dialOptSets (d : GrpcDialOpt) (o' : google_golang_org.grpc.dialOptions) : Pr
 `p ↦ dopt'`, where `dopt'` sets what `d` sets (`.unaryInterceptor ic`: `unaryInt` is `ic`; likewise
 `.streamInterceptor`; `.resolvers rbs`: the resolvers, whose elements `us` and capacity it is given,
 are `us ++ rbs`; `.perRPCCreds pc`: the per-RPC credentials, likewise, `cs ++ [pc]`;
-`.transportCreds`, `.keepalive`: fields no descriptor is about) and keeps the others
-(`dialOptsKeep`). -/
+`.transportCreds`: the transport credentials, `.keepalive`: the keepalive parameters, to values no
+descriptor is about) and keeps every other field (`dialOptsKeep`). -/
 def dialOptFnOk (f : GoFunc) : GrpcDialOpt → IProp GF
   | .resolvers rbs => iprop(□ ∀ (p : Loc) (dopt : google_golang_org.grpc.dialOptions)
       (us : List GoInterface) (Φ : val → IProp GF),
