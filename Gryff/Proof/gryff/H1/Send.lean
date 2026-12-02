@@ -36,6 +36,7 @@ theorem sendTo_some (q : w32) (m : Msg) (o : Out) (hs : model.sendTo q m = some 
   unfold model.sendTo model.dstOf at hs
   split at hs
   · rename_i hb
+    have _hn3 : ((model.nR : Nat) : Int) = 3 := rfl
     simp only [Option.map_some, Option.some.injEq] at hs
     refine ⟨⟨(sint.Z q).toNat, by omega⟩, hs.symm, ?_⟩
     simp only [rid32]

@@ -19,6 +19,8 @@ set_option linter.unusedSectionVars false
 
 namespace Perennial.gryff.model
 
+variable [GrN]
+
 /-! ## Participant -/
 
 /-- `handleRead1Proxied` → `HandleRead1(K, &D, RequestId, ClientId, true, &Vt, ReplicaId)` →
@@ -171,7 +173,7 @@ def stepClientRead (s : RState) (rid cid : w32) (k : w64) (d : Dep) :
       s := { s with ongoingReqs := s.ongoingReqs.put wop.n
                                    { op with shortReads := op.shortReads ++ [n] } }
   -- replicas: every replica but this one (proxy), in increasing order; SendRead1
-  let replicas : List w32 := [0, 1, 2].filter (fun i => i ≠ s.id)
+  let replicas : List w32 := replicaIds.filter (fun i => i ≠ s.id)
   let m : Read1ProxiedM := { requestId := rid, clientId := cid, k := 0, d := dep0,
                              replicaId := s.id, vt := s.storeVT }
   let some outs := replicas.mapM (fun q => sendPeer s q (.read1 m))
@@ -204,8 +206,8 @@ def stepRead1Reply (s : RState) (m : Read1ReplyM) : StepRes := do
       let some rv := read.readValTag | dead -- dead: set just above
       return (s, [.ext (.readReply read.clientId read.requestId rv.v 1)])
     else if !read.sentRead2Round then
-      let replicas : List w32 := [0, 1, 2].filter (fun i => !(read.replicasWithMaxTag.contains i))
-      read := { read with numRead2Replies := 3 - BitVec.ofNat 64 replicas.length }
+      let replicas : List w32 := replicaIds.filter (fun i => !(read.replicasWithMaxTag.contains i))
+      read := { read with numRead2Replies := BitVec.ofNat 64 nR - BitVec.ofNat 64 replicas.length }
       let some rv := read.readValTag | dead -- dead: set just above
       let m2 : Read2ProxiedM := { requestId := read.requestId, clientId := read.clientId, k := 0,
                                   vt := rv, replicaId := s.id }
@@ -250,7 +252,7 @@ def stepClientWrite (s : RState) (rid cid : w32) (k v : w64) (d : Dep) :
   -- SendWrite1(w, c.allReplicas)
   let m : Write1ProxiedM := { requestId := rid, clientId := cid, forceWrite := 1, k := 0,
                               d := w.dep, replicaId := s.id }
-  let some outs := ([0, 1, 2] : List w32).mapM (fun q => sendTo q (.write1 m)) | dead -- dead: ids
+  let some outs := replicaIds.mapM (fun q => sendTo q (.write1 m)) | dead -- dead: ids
   return (s, outs)
 
 /-- `handleWrite1Reply` → `HandleWrite1Reply(ShiftInts(RequestId, ClientId), ClientId,
@@ -275,7 +277,7 @@ def stepWrite1Reply (s : RState) (m : Write1ReplyM) : StepRes := do
       -- SendWrite2(write, c.allReplicas)
       let m2 : Write2ProxiedM := { requestId := w.requestId, clientId := w.clientId, k := 0,
                                    vt := ⟨w.writeValue, wt⟩, replicaId := s.id }
-      let some outs := ([0, 1, 2] : List w32).mapM (fun q => sendTo q (.write2 m2))
+      let some outs := replicaIds.mapM (fun q => sendTo q (.write2 m2))
         | dead -- dead: replica ids
       w := { w with sentWrite2Round := true }
       return ({ s with wops := s.wops.put id w }, outs)

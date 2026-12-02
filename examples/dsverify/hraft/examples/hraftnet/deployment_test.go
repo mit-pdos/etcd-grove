@@ -34,8 +34,8 @@ func randomDeployment(n uint64, m uint64) Deployment {
 }
 
 // wideDeployment is a deployment of n servers and m clients whose addresses are distinct for any
-// sizes the bounds allow: server i at 10.1.(i/250).(i%250+1), client c at 10.2.0.(c+1), at random
-// ports (as randomDeployment's).
+// sizes the bounds allow: server i at 10.1.(i/250).(i%250+1), client c at 10.2.(c/250).(c%250+1), at
+// random ports (as randomDeployment's).
 func wideDeployment(n uint64, m uint64) Deployment {
 	d := randomDeployment(0, 0)
 	for i := uint64(0); i < n; i++ {
@@ -43,24 +43,24 @@ func wideDeployment(n uint64, m uint64) Deployment {
 		d.Servers = append(d.Servers, Member{RPC: h + ":7700", Conf: h + ":7701"})
 	}
 	for c := uint64(0); c < m; c++ {
-		d.Clients = append(d.Clients, fmt.Sprintf("10.2.0.%d:%d", c+1, 1024+rnd(32768-1024)))
+		d.Clients = append(d.Clients, fmt.Sprintf("10.2.%d.%d:%d", c/250, c%250+1, 1024+rnd(32768-1024)))
 	}
 	return d
 }
 
 // TestWellFormed: WellFormed accepts random deployments of every size within the bounds (1 to
-// MaxServers servers, 1 to MaxClients clients) and KitDeployment, and refuses each kind of
+// MaxServers servers, 1 to MaxClients clients) and ExampleDeployment, and refuses each kind of
 // malformed one (a size out of the bounds, a repeated address, an invalid one).
 func TestWellFormed(t *testing.T) {
-	if !WellFormed(KitDeployment()) {
-		t.Fatalf("KitDeployment is not well formed")
+	if !WellFormed(ExampleDeployment()) {
+		t.Fatalf("ExampleDeployment is not well formed")
 	}
 	for k := 0; k < 500; k++ {
-		n, m := 1+rnd(testHosts-MaxClients), 1+rnd(MaxClients)
+		n, m := 1+rnd(testHosts-runMaxClients), 1+rnd(runMaxClients)
 		if d := randomDeployment(n, m); !WellFormed(d) {
 			t.Fatalf("a random deployment is not well formed: %v", d)
 		}
-		if d := wideDeployment(1+rnd(MaxServers), m); !WellFormed(d) {
+		if d := wideDeployment(1+rnd(MaxServers), 1+rnd(MaxClients)); !WellFormed(d) {
 			t.Fatalf("a random deployment is not well formed: %v", d)
 		}
 	}

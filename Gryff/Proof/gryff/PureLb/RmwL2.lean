@@ -21,6 +21,8 @@ namespace Perennial.gryff.pure
 
 open model kahn proto dsverify_lab.harness
 
+variable [GrN]
+
 theorem rmwInst_append {l : List Label} {o : Op} (ho : o ∈ ops l) (l2 : List Label) :
     rmwInst (l ++ l2) o = rmwInst l o := by
   unfold rmwInst
@@ -45,7 +47,7 @@ theorem handleExecuted_head {s s' : RState} {m : ExecutedM} {o : List Out}
 
 /-- An RMW reply is the leader's `handleExecuted` on an instance of its row, from the head of the
 instance's bookkeeping. -/
-theorem rmwReply_hx {l : List Label} {cn : Cfg gNet} {R : Fin 3} {e : Ev} {s' : RState}
+theorem rmwReply_hx {l : List Label} {cn : Cfg gNet} {R : Fin nR} {e : Ev} {s' : RState}
     {outs : List Out} (hc : ReplyCtx l cn R e s' outs) {cid rid : w32} {f : w8}
     (hx : Out.ext (.rmwReply cid rid f) ∈ outs) :
     ∃ y p, HX e y ∧ y.1 = rid32 R ∧ HeadIn (stR cn R) y.1 y.2 p ∧ p.client = cid ∧
@@ -95,7 +97,7 @@ theorem rmw_repX {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) 
 
 /-- The configuration before label `n` and the step at `n`. -/
 theorem label_step {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) {n : Nat}
-    {R : Fin 3} {e : Ev} (hn : l[n]? = some (R, e)) :
+    {R : Fin nR} {e : Ev} (hn : l[n]? = some (R, e)) :
     ∃ cn c1 xx, GRun (Cfg.init gNet) (l.take n) cn ∧ GStep cn R e c1 xx ∧
       l.take (n + 1) = l.take n ++ [(R, e)] ∧ (l.take n).length = n := by
   obtain ⟨cn, h1, h2, -⟩ := grun_cut h n
@@ -134,7 +136,7 @@ theorem rmw_once {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) 
   · exact (key h2 h1 hlt).elim
 
 /-- The first execution's tag of an executed instance. -/
-theorem execTag_of_mem {r : Fin 3} {es : List Ev} {x : w32 × w32} {vt : ValTag}
+theorem execTag_of_mem {r : Fin nR} {es : List Ev} {x : w32 × w32} {vt : ValTag}
     (h : (x, vt) ∈ execSeq r es) :
     ∃ t, execTag r es x = some t ∧ ∃ vt', (x, vt') ∈ execSeq r es ∧ t = vt'.t := by
   obtain ⟨j, hj, hv⟩ := (mem_execSeq' r).1 h
@@ -185,7 +187,7 @@ theorem rmw_l2' {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) {
   have hpl : ∃ t, rmwPlace l o = some t ∧ t = vt1.t := by
     unfold rmwPlace
     rw [hX]
-    cases hf : (List.finRange 3).findSome? (fun r => execTag r (projR l r) (rid32 L, i)) with
+    cases hf : (List.finRange nR).findSome? (fun r => execTag r (projR l r) (rid32 L, i)) with
     | none =>
       exfalso
       have := List.findSome?_eq_none_iff.1 hf r1 (List.mem_finRange r1)

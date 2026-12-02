@@ -15,6 +15,8 @@ set_option linter.unusedSectionVars false
 
 namespace Perennial.gryff.model
 
+variable [GrN]
+
 /-- The recovery trigger `(q, i)` (`instancesToRecover` → `startRecoveryForInstance(q, i)`). Its
 guard: `q` a row, `0 ≤ i < crtInstance[q]` (the executor asks only for such instances; the run
 loop handles the request later, when `crtInstance[q]` can only be larger). -/

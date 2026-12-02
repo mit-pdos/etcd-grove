@@ -19,7 +19,9 @@ namespace Perennial.gryff.pure
 
 open model kahn proto dsverify_lab.harness
 
-theorem two_distinct' {α : Type} {L : List (Fin 3 × α)} (hn : (L.map Prod.fst).Nodup)
+variable [GrN]
+
+theorem two_distinct' {α : Type} {L : List (Fin nR × α)} (hn : (L.map Prod.fst).Nodup)
     (hl : 2 ≤ L.length) : ∃ p1 ∈ L, ∃ p2 ∈ L, p1.1 ≠ p2.1 := by
   match L, hl with
   | p1 :: p2 :: rest, _ =>
@@ -28,7 +30,7 @@ theorem two_distinct' {α : Type} {L : List (Fin 3 × α)} (hn : (L.map Prod.fst
     simp only [List.map_cons, List.nodup_cons, List.mem_cons] at hn
     exact hn.1 (Or.inl h)
 
-theorem not_ext_mem_send {x : Ext} {d : Fin 3} {m : Msg} : Out.ext x ∉ [Out.send d m] := by
+theorem not_ext_mem_send {x : Ext} {d : Fin nR} {m : Msg} : Out.ext x ∉ [Out.send d m] := by
   simp
 
 theorem noR_not_readReply {o : List Out} (h : NoR o) {cid rid : w32} {v : w64} {f : w8} :
@@ -36,7 +38,7 @@ theorem noR_not_readReply {o : List Out} (h : NoR o) {cid rid : w32} {v : w64} {
   have := h _ hx; simp [isROut] at this
 
 /-- The events whose outputs can contain a read reply. -/
-theorem readReply_src {r : Fin 3} {s s' : RState} {e : Ev} {outs : List Out} {cid rid : w32}
+theorem readReply_src {r : Fin nR} {s s' : RState} {e : Ev} {outs : List Out} {cid rid : w32}
     {v : w64} {f : w8} (h : stepR r s e = .ok (s', outs))
     (hx : Out.ext (.readReply cid rid v f) ∈ outs) :
     (∃ m, e = .msg (.read1Reply m)) ∨ (∃ m, e = .msg (.write1Reply m)) ∨
@@ -113,7 +115,7 @@ theorem read_reply_tag {l : List Label} {cn : Cfg gNet} (hrun : GRun (Cfg.init g
         stepWrite1Reply_some hk hwv hwa (hM o.r _ hm) hstep
       rcases hbr with ⟨-, -, rfl⟩ | ⟨_, _, _, _, _, _, _, _, _, rfl⟩
       · cases hx
-      · simp at hx
+      · simp [sendAll] at hx
   · -- a write's `Write2Reply` short-circuits the read
     cases hk : (stR cn o.r).wops.get? (shiftInts m.requestId m.clientId) with
     | none => obtain ⟨-, rfl⟩ := stepWrite2Reply_none hk hstep; cases hx

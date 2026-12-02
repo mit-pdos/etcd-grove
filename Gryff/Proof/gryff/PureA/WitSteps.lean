@@ -17,17 +17,19 @@ namespace Perennial.gryff.pureA.AW
 
 open Perennial Perennial.gryff.model Perennial.gryff.pure Perennial.gryff.kahn Perennial.gryff.pureA
 
+variable [GrN]
+
 /-- What a step of replica `a` from state `s` may use. -/
-structure Ctx (S : CSG) (s : RState) (a : Fin 3) : Prop where
+structure Ctx (S : CSG) (s : RState) (a : Fin nR) : Prop where
   id : s.id = rid32 a
   copies : ∀ q i cp, s.inst q i = some cp → CopyW S q i a cp
   store : ∀ q i f, S q i = some f → TLe (f a) s.tag
 
-variable {S : CSG} {s s' : RState} {a : Fin 3} {o : List Out}
+variable {S : CSG} {s s' : RState} {a : Fin nR} {o : List Out}
 
 /-! ## Helpers -/
 
-theorem S_fun {q i : w32} {f g : Fin 3 → model.Tag} (h1 : S q i = some f) (h2 : S q i = some g) :
+theorem S_fun {q i : w32} {f g : Fin nR → model.Tag} (h1 : S q i = some f) (h2 : S q i = some g) :
     f = g := by rw [h1] at h2; cases h2; rfl
 
 theorem copyW_withLb {q i : w32} {c : Copy} (h : CopyW S q i a c) (L : LB)
@@ -42,24 +44,24 @@ theorem copyW_lb {q i : w32} {c : Copy} {lb L : LB} (h : CopyW S q i a c) (hl : 
 theorem copyW_ballot {q i : w32} {c : Copy} (h : CopyW S q i a c) (b : w32) :
     CopyW S q i a { c with ballot := b } := ⟨h.val, h.cand⟩
 
-theorem sentR_send2 {d d' : Fin 3} {msg y : Msg} (h : y ∈ A1b.sentR d' [.send d msg]) :
+theorem sentR_send2 {d d' : Fin nR} {msg y : Msg} (h : y ∈ A1b.sentR d' [.send d msg]) :
     y = msg ∧ d = d' := by
   rw [A1b.sentR_single] at h; split at h
   · exact ⟨by simpa using h, by assumption⟩
   · cases h
 
-theorem sentR_send {d d' : Fin 3} {msg y : Msg} (h : y ∈ A1b.sentR d' [.send d msg]) : y = msg :=
+theorem sentR_send {d d' : Fin nR} {msg y : Msg} (h : y ∈ A1b.sentR d' [.send d msg]) : y = msg :=
   (sentR_send2 h).1
 
-theorem sentR_sendPeer {t : RState} {q : w32} {msg y : Msg} {x : Out} {d' : Fin 3}
+theorem sentR_sendPeer {t : RState} {q : w32} {msg y : Msg} {x : Out} {d' : Fin nR}
     (hx : sendPeer t q msg = some x) (h : y ∈ A1b.sentR d' [x]) : y = msg := by
   obtain ⟨d, rfl⟩ := sendPeer_send hx
   exact sentR_send h
 
-theorem sentR_bcast {t : RState} {msg y : Msg} {o : List Out} {d : Fin 3} (hb : bcast t msg = some o)
+theorem sentR_bcast {t : RState} {msg y : Msg} {o : List Out} {d : Fin nR} (hb : bcast t msg = some o)
     (h : y ∈ A1b.sentR d o) : y = msg := (A1b.bcast_sent' hb d y h).1
 
-theorem sentR_nil {d : Fin 3} {y : Msg} (h : y ∈ A1b.sentR d []) : False := by
+theorem sentR_nil {d : Fin nR} {y : Msg} (h : y ∈ A1b.sentR d []) : False := by
   simp [A1b.sentR] at h
 
 theorem localW_same {s : RState} : LocalW S s s a [] :=
@@ -419,7 +421,7 @@ theorem lw_prepareReply {m : PrepareReplyM} (C : Ctx S s a) (hm : WMsg S a (.pre
 
 /-- The creation's local obligations, with the ghost extended at the new instance by the current
 stores `F` (`F a` is `a`'s store). -/
-theorem lw_rmw {rid cid : w32} {k : w64} {d : Dep} {oldV newV : w64} {F : Fin 3 → model.Tag}
+theorem lw_rmw {rid cid : w32} {k : w64} {d : Dep} {oldV newV : w64} {F : Fin nR → model.Tag}
     (C : Ctx S s a) (hF : F a = s.tag) (hS : S (rid32 a) (s.crt (rid32 a)) = none)
     (h : stepClientRMW s rid cid k d oldV newV = .ok (s', o)) :
     LocalW (S.set (rid32 a) (s.crt (rid32 a)) F) s s' a o := by

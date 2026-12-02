@@ -44,6 +44,8 @@ namespace Perennial.gryff.pure
 
 open model kahn proto dsverify_lab.harness
 
+variable [GrN]
+
 /-! ## Operations -/
 
 /-- A client request's key and input: `(client id, request id, input)`. -/
@@ -58,7 +60,7 @@ structure Op where
   /-- its creation: the index of its request's label in the run -/
   g : Nat
   /-- its coordinator -/
-  r : Fin 3
+  r : Fin nR
   /-- its request's index in the coordinator's projection -/
   j : Nat
   cid : w32
@@ -128,7 +130,7 @@ noncomputable def rmwInst (l : List Label) (o : Op) : w32 × w32 :=
   (rid32 o.r, (stOf o.r ((projR l o.r).take o.j)).crt (rid32 o.r))
 
 /-- The result tag of replica `r`'s first execution, with a command, of instance `x` in `es`. -/
-noncomputable def execTag (r : Fin 3) (es : List Ev) (x : w32 × w32) : Option model.Tag :=
+noncomputable def execTag (r : Fin nR) (es : List Ev) (x : w32 × w32) : Option model.Tag :=
   (List.range es.length).findSome? fun j =>
     match es[j]? with
     | some (Ev.exec q i) => if (q, i) = x then (execRes (outsOf r es j)).map ValTag.t else none
@@ -137,7 +139,7 @@ noncomputable def execTag (r : Fin 3) (es : List Ev) (x : w32 × w32) : Option m
 /-- An RMW's place: its instance's execution result tag at the first replica (in id order) that
 executed it with a command. -/
 noncomputable def rmwPlace (l : List Label) (o : Op) : Option model.Tag :=
-  (List.finRange 3).findSome? fun r => execTag r (projR l r) (rmwInst l o)
+  (List.finRange nR).findSome? fun r => execTag r (projR l r) (rmwInst l o)
 
 /-- The tag a coordinator's step (from state `s`, on event `e`) returns a read's value with, the
 read's record key being `rkey`: a `Read1Reply` determines it (the new maximum) unless already
@@ -191,13 +193,13 @@ noncomputable def opOut (l : List Label) (o : Op) : RegOutput w64 :=
 /-- The frontier after the first `k` labels: the greatest tag a majority of the three stores
 reach. -/
 noncomputable def front (l : List Label) (k : Nat) : PTag :=
-  frontier 3 (fun r => (cutSt l k r).tag.toP)
+  frontier nR (fun r => (cutSt l k r).tag.toP)
 
-/-- The frontier's value: the value of a store whose tag is the frontier. -/
+/-- The frontier's value: the value of the first store (in id order) whose tag is the frontier
+(there is one: `frontier_mem`). -/
 noncomputable def frontVal (l : List Label) (k : Nat) : w64 :=
-  if (cutSt l k 0).tag.toP = front l k then (cutSt l k 0).val
-  else if (cutSt l k 1).tag.toP = front l k then (cutSt l k 1).val
-  else (cutSt l k 2).val
+  (((List.finRange nR).find? fun r => decide ((cutSt l k r).tag.toP = front l k)).map
+    fun r => (cutSt l k r).val).getD 0
 
 /-- `o`'s place is at most `f`. -/
 noncomputable def placeLe (l : List Label) (o : Op) (f : PTag) : Bool :=

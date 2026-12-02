@@ -16,6 +16,8 @@ namespace Perennial.gryff.pure
 
 open model kahn proto
 
+variable [GrN]
+
 /-- A read record as `StartRead` creates it. -/
 def freshRead (rid cid n : w32) : ReadOp :=
   { requestId := rid, clientId := cid, n, maxValTag := none, readValTag := none,
@@ -222,6 +224,8 @@ end Perennial.gryff.pure
 namespace Perennial.gryff.pure
 open model kahn proto
 
+variable [GrN]
+
 def w2bump (w : WriteOp) (a : w32) : WriteOp :=
   { w with numWrite2Replies := w.numWrite2Replies + 1,
            numWrite2Applies := if sgt a 0 then w.numWrite2Applies + 1 else w.numWrite2Applies }
@@ -276,7 +280,7 @@ theorem stepWrite1Reply_some {s s' : RState} {m : Write1ReplyM} {o : List Out} {
        (w.sentWrite2Round = false ∧ w'.sentWrite2Round = true ∧ ∃ wt, w'.writeTag = some wt ∧
         ∃ m2 : Write2ProxiedM, m2.requestId = w.requestId ∧ m2.clientId = w.clientId ∧
           m2.replicaId = s.id ∧ m2.vt.t = wt ∧
-          o = [.send 0 (.write2 m2), .send 1 (.write2 m2), .send 2 (.write2 m2)])) := by
+          o = sendAll (.write2 m2))) := by
   unfold stepWrite1Reply at h
   have e1 : sge (-1 : w64) 0 = false := by decide
   have e2 : sge (0 : w64) (NHALF + 1) = false := by decide
@@ -288,7 +292,7 @@ theorem stepWrite1Reply_some {s s' : RState} {m : Write1ReplyM} {o : List Out} {
     | (rename_i hsent _ hmo
        refine ⟨_, rfl, rfl, rfl, rfl, rfl, by assumption, rfl, Or.inr ⟨by simpa using hsent, rfl, _,
          rfl, ?_⟩⟩
-       simp [List.mapM_cons, sendTo, dstOf, sint.Z] at hmo
+       rw [mapM_sendTo_replicaIds, Option.some.injEq] at hmo
        subst hmo; exact ⟨_, rfl, rfl, rfl, rfl, rfl⟩))
 
 /-- A `Write1Reply` keeps the record's count of `Write2Reply`s. -/

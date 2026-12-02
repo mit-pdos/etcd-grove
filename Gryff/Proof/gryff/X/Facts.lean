@@ -54,7 +54,7 @@ theorem HeapOk_of (xs : XS) (s : RState) (M : GMap Node Loc)
     have e1 : sint.Z (BitVec.ofInt 32 n.1) = n.1 := sint_ofInt_of (by omega) (by omega)
     have e2 : sint.Z (BitVec.ofInt 32 n.2) = n.2 := sint_ofInt_of (by omega) (by omega)
     have hib : inBox (BitVec.ofInt 32 n.1) (BitVec.ofInt 32 n.2) = true := by
-      simp only [inBox, e1, e2, model.SLOTS, decide_eq_true_eq]; omega
+      simp only [model.nR_three_int, inBox, e1, e2, model.SLOTS, decide_eq_true_eq]; omega
     have := hbox _ _ hib
     rw [hi, e1, e2] at this
     exact Option.isSome_iff_exists.1 this.symm
@@ -79,9 +79,10 @@ theorem HeapOk_of (xs : XS) (s : RState) (M : GMap Node Loc)
       (by simp [sint.Z] at hl; omega)
     have e2 : sint.Z (BitVec.ofInt 32 n.2) = n.2 := sint_ofInt_of (by simp [sint.Z] at hs; omega)
       (by simp [sint.Z] at hs; omega)
-    simp only [inBox, e1, e2, decide_eq_true_eq] at hib
+    simp only [model.nR_three_int, inBox, e1, e2, decide_eq_true_eq] at hib
     have hcc : committedCopy s n = some c := by
       unfold committedCopy
+      simp only [model.nR_three_int]
       rw [if_pos hib, hc]
       simp only [hst.2 hn, or_true, ite_true]
     simp only [executedB, hcc, hst.2 hn, beq_self_eq_true]

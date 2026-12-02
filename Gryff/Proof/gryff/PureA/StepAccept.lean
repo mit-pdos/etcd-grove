@@ -22,6 +22,8 @@ namespace Perennial.gryff.pureA.A1d
 
 open Perennial Perennial.gryff.model Perennial.gryff.pure Perennial.gryff.kahn Perennial.gryff.pureA
 
+variable [GrN]
+
 theorem stepAccept_shape {s s' : RState} {m : EAcceptM} {o : List Out}
     (h : stepAccept s m = .ok (s', o)) :
     (∃ c, s.inst m.replica m.inst = some c ∧ isCommitted c.status ∧ s' = s ∧ o = []) ∨
@@ -55,7 +57,7 @@ theorem stepAccept_shape {s s' : RState} {m : EAcceptM} {o : List Out}
     rename_i hs _ _ _; rw [slt_iff] at hs; omega
 
 /-- **`handleAccept`** keeps `CInv`. -/
-theorem inv_accept_core {c c1 : Cfg gNet} {G : GG} {a : Fin 3} {m : EAcceptM} {s' : RState}
+theorem inv_accept_core {c c1 : Cfg gNet} {G : GG} {a : Fin nR} {m : EAcceptM} {s' : RState}
     {o : List Out} (I : CInv c G)
     (hst : c1.st = fun j => if j = a then s' else c.st j)
     (hinf : c1.inflight = fun j =>

@@ -19,6 +19,8 @@ namespace Perennial.gryff.pure
 
 open model kahn proto dsverify_lab.harness
 
+variable [GrN]
+
 /-! ## `firstFrom` -/
 
 theorem firstFrom_succ {α : Type} (a n : Nat) (f : Nat → Option α) :
@@ -51,7 +53,7 @@ theorem firstFrom_mono {α : Type} {a n : Nat} {f g : Nat → Option α} {t : α
 
 /-! ## `writePlace` along a run -/
 
-theorem writePlace_snoc (l : List Label) (i : Fin 3) (e : Ev) {ow : Op}
+theorem writePlace_snoc (l : List Label) (i : Fin nR) (e : Ev) {ow : Op}
     (hj : ow.j ≤ (projR l ow.r).length) :
     writePlace (l ++ [(i, e)]) ow = if i = ow.r then (writePlace l ow).or
       ((stOf ow.r (projR l ow.r ++ [e])).wops.get? ow.key >>= WriteOp.writeTag)
@@ -73,7 +75,7 @@ theorem writePlace_append {l l' : List Label} {o : Op} {t : model.Tag}
   exact firstFrom_mono (fun j hj => by rw [List.take_append_of_le_length (by omega)]) h _
 
 /-- The ops after a step: the old ones, or the step's new one. -/
-theorem mem_ops_snoc' {l : List Label} {i : Fin 3} {e : Ev} {o : Op} (h : o ∈ ops (l ++ [(i, e)])) :
+theorem mem_ops_snoc' {l : List Label} {i : Fin nR} {e : Ev} {o : Op} (h : o ∈ ops (l ++ [(i, e)])) :
     o ∈ ops l ∨ (o.g = l.length ∧ o.r = i ∧ o.j = (projR l i).length ∧
       e.clientReq = some (o.cid, o.rid, o.inp)) := by
   rw [ops_snoc, opAt_snoc_new, List.mem_append] at h
@@ -134,7 +136,7 @@ theorem wp_tr {l : List Label} {c : Cfg gNet} {ow : Op} {s' : RState} {e : Ev} {
   · rw [hf, ht]; exact ⟨rfl, fun _ => rfl⟩
 
 /-- The step. -/
-theorem wpinv_step {l : List Label} {c c' : Cfg gNet} {i : Fin 3} {e : Ev} {x : List Ext}
+theorem wpinv_step {l : List Label} {c c' : Cfg gNet} {i : Fin nR} {e : Ev} {x : List Ext}
     (h : GRun (Cfg.init gNet) l c) (hi : WPInv l c) (hst : GStep c i e c' x) :
     WPInv (l ++ [(i, e)]) c' := by
   obtain ⟨s', o, hs⟩ := StepAt.of h hst

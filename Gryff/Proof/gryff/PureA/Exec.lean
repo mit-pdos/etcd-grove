@@ -25,6 +25,8 @@ namespace Perennial.gryff.pureA
 
 open Perennial Perennial.gryff.model Perennial.gryff.pure
 
+variable [GrN]
+
 /-! Loop invariants (copied from unit L's `PureL/StoreSteps.lean`, which `Pure/Agree.lean` cannot
 import). -/
 
@@ -340,7 +342,7 @@ theorem stepExec_keep {s s' : RState} {q i : w32} {o : List Out}
 
 /-- The own row's shape: copies at or above `crt[id]` are bare NONE copies. -/
 def Loc (s : RState) : Prop :=
-  s.id.toNat < 3 ∧ s.crtInstance.length = 3 ∧
+  s.id.toNat < nR ∧ s.crtInstance.length = nR ∧
   ∀ j cp, s.inst s.id j = some cp → sint.Z (s.crt s.id) ≤ sint.Z j → cp.status = St.NONE ∧ cp.lb = none
 
 /-- A step's effect on the own row (from `s`): `crt[id]` grows, a changed own-row copy is below
@@ -414,7 +416,7 @@ theorem crt_bump {s : RState} {q j : w32} (hL : Loc s) (hb : ¬ (!inBox q j) = t
   have hz := zsucc (j := j) hb.2.2.1 hb.2.2.2
   have hq : q.toNat < s.crtInstance.length := by
     rw [hL.2.1]
-    have h1 : sint.Z q < 3 := hb.2.1
+    have h1 : sint.Z q < nR := hb.2.1
     have h0 : 0 ≤ sint.Z q := hb.1
     word
   refine ⟨⟨rfl, by simp [RState.setCrt], ?_, ?_⟩, ?_⟩
@@ -633,7 +635,7 @@ theorem frame_lk {s s' : RState} (h : Frame s s') : LStep s s' ∧ ExecKeep s s'
   ⟨lstep_frame (lstep_refl s) h.1 h.2.1 h.2.2, keep_inst (keep_refl s) h.2.1⟩
 
 /-- Every step keeps the own row's shape and keeps EXECUTED copies. -/
-theorem step_lk {r : Fin 3} {s s' : RState} {e : Ev} {o : List Out} (hL : Loc s)
+theorem step_lk {r : Fin nR} {s s' : RState} {e : Ev} {o : List Out} (hL : Loc s)
     (h : stepR r s e = .ok (s', o)) : LStep s s' ∧ ExecKeep s s' := by
   cases e with
   | read => exact frame_lk (stepClientRead_frame h)
@@ -663,12 +665,12 @@ theorem step_lk {r : Fin 3} {s s' : RState} {e : Ev} {o : List Out} (hL : Loc s)
     | executed => exact ⟨handleExecuted_lstep hL h, handleExecuted_keep h⟩
     | executeOverwrite => exact stepExecuteOverwrite_lk hL h
 
-theorem loc_init (r : Fin 3) : Loc (RState.init r.val) := by
-  refine ⟨?_, rfl, fun j cp h _ => by cases h⟩
-  show (BitVec.ofNat 32 r.val).toNat < 3
-  have := r.isLt; simp; omega
+theorem loc_init (r : Fin nR) : Loc (RState.init r.val) := by
+  refine ⟨?_, by simp [RState.init], fun j cp h _ => by cases h⟩
+  show (BitVec.ofNat 32 r.val).toNat < nR
+  have := r.isLt; have := nR_le_three; simp; omega
 
-theorem gstep_ok {r : Fin 3} {s s' : RState} {e : Ev} {o : List Out}
+theorem gstep_ok {r : Fin nR} {s s' : RState} {e : Ev} {o : List Out}
     (h : gNet.step r s e = some (s', o)) : stepR r s e = .ok (s', o) := by
   change gStep r s e = some (s', o) at h
   unfold gStep at h
@@ -677,7 +679,7 @@ theorem gstep_ok {r : Fin 3} {s s' : RState} {e : Ev} {o : List Out}
   | ok p => rw [hres] at h; cases h; rfl
 
 /-- Along one replica's run: `Loc` holds. -/
-theorem runP_loc {r : Fin 3} {es : List Ev} {s : RState} {o : List Out}
+theorem runP_loc {r : Fin nR} {es : List Ev} {s : RState} {o : List Out}
     (h : kahn.runP gNet r es = some (s, o)) : Loc s := by
   induction es using snoc_ind generalizing s o with
   | h0 => cases h; exact loc_init r
@@ -687,7 +689,7 @@ theorem runP_loc {r : Fin 3} {es : List Ev} {s : RState} {o : List Out}
     exact loc_of_lstep (ih h1) (step_lk (ih h1) (gstep_ok h2')).1
 
 open kahn in
-theorem runP_take {r : Fin 3} {es : List Ev} {s : RState} {o : List Out}
+theorem runP_take {r : Fin nR} {es : List Ev} {s : RState} {o : List Out}
     (h : runP gNet r es = some (s, o)) (j : Nat) : ∃ s1 o1, runP gNet r (es.take j) = some (s1, o1) := by
   rw [← List.take_append_drop j es] at h
   obtain ⟨s1, o1, -, h1, -, -⟩ := runFrom_append_inv h
@@ -696,7 +698,7 @@ theorem runP_take {r : Fin 3} {es : List Ev} {s : RState} {o : List Out}
 open kahn in
 /-- Event `j` of a replica's run steps from the state after the first `j` events to the state after
 the first `j + 1`. -/
-theorem runP_step {r : Fin 3} {es : List Ev} {s : RState} {o : List Out}
+theorem runP_step {r : Fin nR} {es : List Ev} {s : RState} {o : List Out}
     (h : runP gNet r es = some (s, o)) {j : Nat} {e : Ev} (hj : es[j]? = some e) :
     ∃ o', stepR r (stOf r (es.take j)) e = .ok (stOf r (es.take (j + 1)), o') := by
   obtain ⟨s2, o2, h2⟩ := runP_take h (j + 1)
@@ -710,7 +712,7 @@ theorem runP_step {r : Fin 3} {es : List Ev} {s : RState} {o : List Out}
     exact stOf_of_runP h2
   rw [e1, e2]; exact ⟨o', gstep_ok h3'⟩
 
-theorem runP_keep {r : Fin 3} {es : List Ev} {s : RState} {o : List Out}
+theorem runP_keep {r : Fin nR} {es : List Ev} {s : RState} {o : List Out}
     (h : kahn.runP gNet r es = some (s, o)) {j k : Nat} (hjk : j ≤ k) (hk : k ≤ es.length) :
     ExecKeep (stOf r (es.take j)) (stOf r (es.take k)) := by
   induction k with
@@ -736,7 +738,7 @@ theorem stepExec_facts {s s' : RState} {q i : w32} {o : List Out} (h : stepExec 
 
 /-- **A replica executes an instance at most once**: once event `j1` (an `exec (q, i)`) succeeded,
 a later `exec (q, i)` does not. -/
-theorem exec_twice {r : Fin 3} {es : List Ev} {s : RState} {o : List Out}
+theorem exec_twice {r : Fin nR} {es : List Ev} {s : RState} {o : List Out}
     (h : kahn.runP gNet r es = some (s, o)) {j1 j2 : Nat} {q i : w32} (hlt : j1 < j2)
     (e1 : es[j1]? = some (.exec q i)) (e2 : es[j2]? = some (.exec q i)) :
     ∀ x, stepR r (stOf r (es.take j2)) (.exec q i) ≠ .ok x := by

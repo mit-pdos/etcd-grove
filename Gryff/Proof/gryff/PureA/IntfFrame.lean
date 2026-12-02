@@ -20,10 +20,12 @@ namespace Perennial.gryff.pureA.AI
 open Perennial Perennial.gryff.model Perennial.gryff.pure Perennial.gryff.kahn Perennial.gryff.pureA
 open Perennial.gryff.pureA.AW
 
+variable [GrN]
+
 /-! ## The ghost's growth -/
 
 /-- Replica `a` records instance `ox` at time `κ` (if it had not). -/
-def addRec (rc : RecG) (a : Fin 3) (κ : Nat) : Option (w32 × w32) → RecG
+def addRec (rc : RecG) (a : Fin nR) (κ : Nat) : Option (w32 × w32) → RecG
   | none => rc
   | some (q, j) => fun w q' j' =>
     if w = a ∧ q' = q ∧ j' = j ∧ rc a q j = none then some κ else rc w q' j'
@@ -37,7 +39,7 @@ def DgLe (dg dg' : DepG) : Prop := ∀ q j D, dg q j = some D → dg' q j = some
 
 theorem DgLe.refl (dg : DepG) : DgLe dg dg := fun _ _ _ h => h
 
-theorem addRec_ext (rc : RecG) (a : Fin 3) (κ : Nat) (ox : Option (w32 × w32)) :
+theorem addRec_ext (rc : RecG) (a : Fin nR) (κ : Nat) (ox : Option (w32 × w32)) :
     RExt rc (addRec rc a κ ox) κ := by
   rcases ox with _ | ⟨q, j⟩
   · exact ⟨fun _ _ _ _ h => h, fun _ _ _ _ h _ => h⟩
@@ -50,7 +52,7 @@ theorem addRec_ext (rc : RecG) (a : Fin 3) (κ : Nat) (ox : Option (w32 × w32))
       · cases h; exact absurd ht (Nat.lt_irrefl _)
       · exact h
 
-theorem addRec_self {rc : RecG} {a : Fin 3} {κ : Nat} {q j : w32}
+theorem addRec_self {rc : RecG} {a : Fin nR} {κ : Nat} {q j : w32}
     (hcl : ∀ t, rc a q j = some t → t < κ) : ∃ t, addRec rc a κ (some (q, j)) a q j = some t ∧ t ≤ κ ∧
       (rc a q j = none → t = κ) := by
   simp only [addRec]
@@ -67,7 +69,7 @@ section mono
 variable {rc rc' : RecG} {κ κ' : Nat} (E : RExt rc rc' κ) (hk : κ ≤ κ')
 include E hk
 
-theorem cov_mono {q i : w32} {D : Deps} {w : Fin 3} {e : Option (Fin 3)} (h : Cov rc κ q i D w e) :
+theorem cov_mono {q i : w32} {D : Deps} {w : Fin nR} {e : Option (Fin nR)} (h : Cov rc κ q i D w e) :
     Cov rc' κ' q i D w e := by
   obtain ⟨τ, hτ, ⟨t, ht, htτ⟩, hc⟩ := h
   exact ⟨τ, Nat.le_trans hτ hk, ⟨t, E.keep _ _ _ _ ht, htτ⟩,
@@ -84,14 +86,14 @@ theorem valI_mono {q i : w32} {D : Deps} {st : w8} (h : ValI rc κ q i D st) :
 theorem candI_mono {q i : w32} {ri : Option RecoveryInstance} (h : CandI rc κ q i ri) :
     CandI rc' κ' q i ri := fun r hr hc => valI_mono E hk (h r hr hc)
 
-theorem copyI_mono {dg dg' : DepG} (hd : DgLe dg dg') {q i : w32} {a : Fin 3} {cp : Copy}
+theorem copyI_mono {dg dg' : DepG} (hd : DgLe dg dg') {q i : w32} {a : Fin nR} {cp : Copy}
     (h : CopyI rc κ dg q i a cp) : CopyI rc' κ' dg' q i a cp where
   val h1 h2 := let k := h.val h1 h2
     ⟨valI_mono E hk k.1, fun hs => let k2 := k.2 hs; ⟨cov_mono E hk k2.1, k2.2⟩⟩
   own0 h1 h2 h3 h4 := let ⟨D, hD, hl⟩ := h.own0 h1 h2 h3 h4; ⟨D, hd _ _ _ hD, hl⟩
   cand lb hl hn := candI_mono E hk (h.cand lb hl hn)
 
-theorem msgI_mono {dg dg' : DepG} (hd : DgLe dg dg') {d : Fin 3} {m : Msg}
+theorem msgI_mono {dg dg' : DepG} (hd : DgLe dg dg') {d : Fin nR} {m : Msg}
     (h : MsgI rc κ dg d m) : MsgI rc' κ' dg' d m := by
   cases m <;> simp only [MsgI] at h ⊢
   case preAccept m =>
@@ -117,14 +119,14 @@ end mono
 
 /-! ## Deps -/
 
-theorem cov_weaken {rc : RecG} {κ : Nat} {q i : w32} {D D' : Deps} {w : Fin 3}
-    {e e' : Option (Fin 3)} (he : ∀ r, e' ≠ some r → e ≠ some r)
-    (hD : ∀ r : Fin 3, e' ≠ some r → sint.Z (D.at r.val) ≤ sint.Z (D'.at r.val))
+theorem cov_weaken {rc : RecG} {κ : Nat} {q i : w32} {D D' : Deps} {w : Fin nR}
+    {e e' : Option (Fin nR)} (he : ∀ r, e' ≠ some r → e ≠ some r)
+    (hD : ∀ r : Fin nR, e' ≠ some r → sint.Z (D.at r.val) ≤ sint.Z (D'.at r.val))
     (h : Cov rc κ q i D w e) : Cov rc κ q i D' w e' := by
   obtain ⟨τ, hτ, k1, hc⟩ := h
   exact ⟨τ, hτ, k1, fun r j t h1 h2 h3 h4 => Int.le_trans (hc r j t h1 h2 h3 (he r h4)) (hD r h4)⟩
 
-theorem cov_dle {rc : RecG} {κ : Nat} {q i : w32} {D D' : Deps} {w : Fin 3} {e : Option (Fin 3)}
+theorem cov_dle {rc : RecG} {κ : Nat} {q i : w32} {D D' : Deps} {w : Fin nR} {e : Option (Fin nR)}
     (hD : DLe D D') (h : Cov rc κ q i D w e) : Cov rc κ q i D' w e :=
   cov_weaken (fun _ h => h) (fun r _ => hD r.val) h
 
@@ -140,11 +142,11 @@ theorem wp2_dle {rc : RecG} {κ : Nat} {q i : w32} {D D' : Deps} (hD : DLe D D')
 
 /-- Replica `a`, whose table (in the state before the step) is below `D` on the rows other than
 `q` and `e`, and which recorded `(q, i)` by now, covers `D` at the step's time `κ`. -/
-theorem cov_new {rc : RecG} {κ : Nat} {s : RState} {a : Fin 3} {q i : w32} {D : Deps}
-    {e : Option (Fin 3)} {ox : Option (w32 × w32)}
-    (tab : ∀ (r : Fin 3) j t, rc a (rid32 r) j = some t →
+theorem cov_new {rc : RecG} {κ : Nat} {s : RState} {a : Fin nR} {q i : w32} {D : Deps}
+    {e : Option (Fin nR)} {ox : Option (w32 × w32)}
+    (tab : ∀ (r : Fin nR) j t, rc a (rid32 r) j = some t →
       ∃ hi, s.confAt r.val = some hi ∧ sint.Z j ≤ sint.Z hi)
-    (hD : ∀ r : Fin 3, rid32 r ≠ q → e ≠ some r → ∀ hi, s.confAt r.val = some hi →
+    (hD : ∀ r : Fin nR, rid32 r ≠ q → e ≠ some r → ∀ hi, s.confAt r.val = some hi →
       sint.Z hi ≤ sint.Z (D.at r.val))
     (hrec : ∃ t, addRec rc a κ ox a q i = some t ∧ t ≤ κ) :
     Cov (addRec rc a κ ox) (κ + 1) q i D a e := by
@@ -156,20 +158,20 @@ theorem cov_new {rc : RecG} {κ : Nat} {s : RState} {a : Fin 3} {q i : w32} {D :
 /-! ## The frame -/
 
 /-- The local obligations of a step of `a` from `s` to `s'` sending `o`, w.r.t. the new ghosts. -/
-def LocalI (rc : RecG) (κ : Nat) (dg : DepG) (s s' : RState) (a : Fin 3) (o : List Out) : Prop :=
+def LocalI (rc : RecG) (κ : Nat) (dg : DepG) (s s' : RState) (a : Fin nR) (o : List Out) : Prop :=
   (∀ q i cp, s'.inst q i = some cp → s.inst q i = some cp ∨ CopyI rc κ dg q i a cp) ∧
   (∀ d m, m ∈ A1b.sentR d o → MsgI rc κ dg d m)
 
 /-- **The frame**: the invariant after a step. -/
-theorem intf_post {c c1 : Cfg gNet} {κ : Nat} {rc : RecG} {dg dg' : DepG} {a : Fin 3} {e : Ev}
+theorem intf_post {c c1 : Cfg gNet} {κ : Nat} {rc : RecG} {dg dg' : DepG} {a : Fin nR} {e : Ev}
     {s' : RState} {o : List Out} {ox : Option (w32 × w32)}
     (J : IInv c κ rc dg) (hp : Post c a e s' o c1) (hloc : Loc s') (hd : DgLe dg dg')
     (hdg : ∀ q j D, dg' q j = some D → dg q j = some D ∨
-      ∃ r : Fin 3, ∃ t, q = rid32 r ∧ addRec rc a κ ox r q j = some t)
+      ∃ r : Fin nR, ∃ t, q = rid32 r ∧ addRec rc a κ ox r q j = some t)
     (hconf : ConfLe (c.st a) s')
     (hox : ∀ q j, ox = some (q, j) →
       (∃ hi, s'.confAt q.toNat = some hi ∧ sint.Z j ≤ sint.Z hi) ∧
-      (∃ r : Fin 3, q = rid32 r ∧ sint.Z j < sint.Z ((c1.st r).crt (rid32 r))) ∧
+      (∃ r : Fin nR, q = rid32 r ∧ sint.Z j < sint.Z ((c1.st r).crt (rid32 r))) ∧
       (q = rid32 a ∨ ∃ w t, rc w q j = some t))
     (hcrt : ∀ r, sint.Z ((c.st r).crt (rid32 r)) ≤ sint.Z ((c1.st r).crt (rid32 r)))
     (hownRow : ∀ j, 0 ≤ sint.Z j → sint.Z j < sint.Z (s'.crt (rid32 a)) →

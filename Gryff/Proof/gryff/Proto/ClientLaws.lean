@@ -39,6 +39,8 @@ namespace Perennial.gryff
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode proto dsverify_lab.harness
 
+variable [model.GrN]
+
 section
 variable [GooseExts] {GF : BundledGFunctors} [AllG GF] [InvGS_gen .hasLC GF]
 
@@ -163,7 +165,7 @@ theorem op_begin (γ : ProtoNames) (cid r req : Int) (i : RegInput w64)
   iinv Hinv with Hi Hclose
   all_goals try exact hE
   unfold gryffInv2Body
-  icases Hi with ⟨%S, Hreg, Ht0, Ht1, Ht2, Hhist, HP, HNP, Hids, HB, Hlin, Hops, Hturns,
+  icases Hi with ⟨%S, Hreg, Htr3, Hhist, HP, HNP, Hids, HB, Hlin, Hops, Hturns,
     Hconns, Hplacers, HcR, Hcur, Hrx, Hreqs, >%Hf, Hres⟩
   imod Hops; imod Hturns; imod HB
   ihave %ht := ghost_map_lookup $$ Hturns Hturn
@@ -172,11 +174,11 @@ theorem op_begin (γ : ProtoNames) (cid r req : Int) (i : RegInput w64)
   imod ghost_map_insert_persist (cid, req) n hfresh $$ Hops with ⟨Hops, #Hn⟩
   imod ghost_map_update ((req + 1, true) : Int × Bool) $$ Hturns Hturn with ⟨Hturns, Hturn⟩
   imod ghost_map_delete $$ HB Hu with HB
-  imod Hclose $$ [Hreg Ht0 Ht1 Ht2 Hhist HP HNP Hids HB Hlin Hops Hturns Hconns Hplacers HcR
+  imod Hclose $$ [Hreg Htr3 Hhist HP HNP Hids HB Hlin Hops Hturns Hconns Hplacers HcR
     Hcur Hrx Hreqs Hres HAU] with -
   · inext
     iexists { S with info := S.info.insert (cid, req) n, turns := S.turns.insert cid (req + 1, true), B := S.B.delete u }
-    iframe Hreg Ht0 Ht1 Ht2 Hhist HP HNP Hids HB Hlin Hops Hturns Hconns Hplacers HcR Hcur Hrx Hreqs
+    iframe Hreg Htr3 Hhist HP HNP Hids HB Hlin Hops Hturns Hconns Hplacers HcR Hcur Hrx Hreqs
     isplitr
     · ipureintro; exact hf'
     iapply (BigSepM.bigSepM_insert (show get? S.info (cid, req) = none from hfresh)).2
@@ -213,7 +215,7 @@ theorem op_end (γ : ProtoNames) (cid req : Int) (i : RegInput w64) (o : RegOutp
   iinv Hinv with Hi Hclose
   all_goals try exact hE
   unfold gryffInv2Body
-  icases Hi with ⟨%S, Hreg, Ht0, Ht1, Ht2, Hhist, HP, HNP, Hids, HB, Hlin, Hops, Hturns,
+  icases Hi with ⟨%S, Hreg, Htr3, Hhist, HP, HNP, Hids, HB, Hlin, Hops, Hturns,
     Hconns, Hplacers, HcR, Hcur, Hrx, Hreqs, >%Hf, Hres⟩
   imod Hops; imod Hlin; imod Hturns; imod Hhist
   ihave %hni := ghost_map_lookup $$ Hops Hn
@@ -237,11 +239,11 @@ theorem op_end (γ : ProtoNames) (cid req : Int) (i : RegInput w64) (o : RegOutp
   icases BI.later_or.1 $$ Hr with (Hr | Hr)
   · imod ghost_map_update ((req + 1, false) : Int × Bool) $$ Hturns Hturn with ⟨Hturns, Hturn⟩
     have hf' := p2.facts_op_end Hf ht hrep'
-    imod Hclose $$ [Hreg Ht0 Ht1 Ht2 Hhist HP HNP Hids HB Hlin Hops Hturns Hconns Hplacers HcR
+    imod Hclose $$ [Hreg Htr3 Hhist HP HNP Hids HB Hlin Hops Hturns Hconns Hplacers HcR
       Hcur Hrx Hreqs Hrest Htok] with -
     · inext
       iexists { S with turns := S.turns.insert cid (req + 1, false) }
-      iframe Hreg Ht0 Ht1 Ht2 Hhist HP HNP Hids HB Hlin Hops Hturns Hconns Hplacers HcR Hcur Hrx Hreqs
+      iframe Hreg Htr3 Hhist HP HNP Hids HB Hlin Hops Hturns Hconns Hplacers HcR Hcur Hrx Hreqs
       isplitr
       · ipureintro; exact hf'
       iapply (BigSepM.bigSepM_delete (show get? S.info (cid, req) = some n from hni)).2

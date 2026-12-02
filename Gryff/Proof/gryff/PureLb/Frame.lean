@@ -18,6 +18,8 @@ namespace Perennial.gryff.pure
 
 open model kahn proto
 
+variable [GrN]
+
 /-- The messages of the read records' (and the `Write2`s') accounting. -/
 def isRMsg : Msg → Bool
   | .read1 _ => true
@@ -244,7 +246,7 @@ def Ev.rspecial : Ev → Bool
   | _ => false
 
 /-- Every other step keeps the read accounting. -/
-theorem step_fr_other {r : Fin 3} {s s' : RState} {e : Ev} {o : List Out}
+theorem step_fr_other {r : Fin nR} {s s' : RState} {e : Ev} {o : List Out}
     (h : stepR r s e = .ok (s', o)) (he : Ev.rspecial e = false) : FR s s' ∧ NoR o := by
   cases e with
   | read => cases he

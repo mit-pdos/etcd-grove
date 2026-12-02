@@ -19,6 +19,8 @@ namespace Perennial.gryff.pureA
 
 open Perennial Perennial.gryff.model Perennial.gryff.pure Perennial.gryff.kahn
 
+variable [GrN]
+
 /-! ## The step, restated -/
 
 theorem nb_true {b : Bool} (h : ¬ (!b) = true) : b = true := by cases b <;> simp_all
@@ -83,7 +85,7 @@ theorem addCre_eq (G : GG) (q n : w32) (v : Val) (x y : w32) :
 
 /-! ## The main case -/
 
-theorem crt1_eq {s : RState} {q x p : w32} (hl : s.crtInstance.length = 3) (hq : q.toNat < 3) :
+theorem crt1_eq {s : RState} {q x p : w32} (hl : s.crtInstance.length = nR) (hq : q.toNat < nR) :
     (s.setCrt q x).crt p = if p = q then x else s.crt p := by
   rw [crt_setCrt _ _ _ _ (by rw [hl]; exact hq)]
   by_cases h : p = q
@@ -91,7 +93,7 @@ theorem crt1_eq {s : RState} {q x p : w32} (hl : s.crtInstance.length = 3) (hq :
   · rw [if_neg (Ne.symm h), if_neg h]
 
 set_option maxHeartbeats 1000000 in
-theorem inv_rmw {c c1 : Cfg gNet} {G : GG} {a : Fin 3} {rid cid : w32} {k : w64} {d : Dep}
+theorem inv_rmw {c c1 : Cfg gNet} {G : GG} {a : Fin nR} {rid cid : w32} {k : w64} {d : Dep}
     {oldV newV : w64} {s' : RState} {o : List Out} (I : CInv c G)
     (hp : Post c a (.rmw rid cid k d oldV newV) s' o c1)
     (h : stepR a (c.st a) (.rmw rid cid k d oldV newV) = .ok (s', o)) : StepInv c c1 G := by
@@ -105,7 +107,7 @@ theorem inv_rmw {c c1 : Cfg gNet} {G : GG} {a : Fin 3} {rid cid : w32} {k : w64}
   have hbox' := hbox
   simp only [inBox, decide_eq_true_eq] at hbox'
   have hz : sint.Z (n + 1) = sint.Z n + 1 := zsucc hbox'.2.2.1 hbox'.2.2.2
-  have hqn : q.toNat < 3 := by rw [← hq]; have := a.isLt; simp [rid32]; omega
+  have hqn : q.toNat < nR := by rw [← hq, ridN_toNat]; exact a.isLt
   have hrow : rowOk q = true := by simp only [rowOk, decide_eq_true_eq]; exact ⟨hbox'.1, hbox'.2.1⟩
   -- the instance is fresh
   have nocp : ∀ x, cpOf c x q n = none := by
@@ -115,28 +117,28 @@ theorem inv_rmw {c c1 : Cfg gNet} {G : GG} {a : Fin 3} {rid cid : w32} {k : w64}
     | some cp =>
       have := (I.copyBelow x q n cp e).2.2
       rw [hqa, hn] at this; omega
-  have nomsg : ∀ (x : Fin 3) m, m ∈ c.inflight x → msgInst m ≠ some (q, n) := by
+  have nomsg : ∀ (x : Fin nR) m, m ∈ c.inflight x → msgInst m ≠ some (q, n) := by
     intro x m hm e
     have := (I.msgBelow x m q n hm e).2.2
     rw [hqa, hn] at this; omega
   -- the configuration after
   obtain ⟨v, hv⟩ : ∃ v : Val, v = c'.valA := ⟨_, rfl⟩
   obtain ⟨G', hG'⟩ : ∃ G' : GG, G' = addCre G q n v := ⟨_, rfl⟩
-  have hst1 : ∀ x : Fin 3, c1.st x = if x = a then s' else c.st x := fun x => by rw [hp.1]
-  have hcp1 : ∀ (x : Fin 3) q' j, cpOf c1 x q' j =
+  have hst1 : ∀ x : Fin nR, c1.st x = if x = a then s' else c.st x := fun x => by rw [hp.1]
+  have hcp1 : ∀ (x : Fin nR) q' j, cpOf c1 x q' j =
       if x = a ∧ q' = q ∧ j = n then some c' else cpOf c x q' j := fun x q' j => by
     show (c1.st x).inst q' j = _
     rw [hst1 x]
     by_cases hx : x = a
     · subst hx; simp [cpOf, hs3]
     · simp [hx, cpOf]
-  have hcrtI : ∀ x : Fin 3, (c1.st x).crtInstance =
+  have hcrtI : ∀ x : Fin nR, (c1.st x).crtInstance =
       if x = a then ((c.st a).setCrt q (n + 1)).crtInstance else (c.st x).crtInstance := fun x => by
     rw [hst1 x]
     by_cases hx : x = a
     · subst hx; simp [hs2, ← hn]
     · simp [hx]
-  have hcrt : ∀ (x : Fin 3) p, sint.Z ((c1.st x).crt p) =
+  have hcrt : ∀ (x : Fin nR) p, sint.Z ((c1.st x).crt p) =
       if x = a ∧ p = q then sint.Z n + 1 else sint.Z ((c.st x).crt p) := fun x p => by
     by_cases hx : x = a
     · subst hx
@@ -151,11 +153,11 @@ theorem inv_rmw {c c1 : Cfg gNet} {G : GG} {a : Fin 3} {rid cid : w32} {k : w64}
     · have e : (c1.st x).crtInstance = (c.st x).crtInstance := by rw [hcrtI x]; simp [hx]
       have e2 : (c1.st x).crt p = (c.st x).crt p := by simp only [RState.crt, e]
       rw [e2]; simp [hx]
-  have hcrtle : ∀ (x : Fin 3) p, sint.Z ((c.st x).crt p) ≤ sint.Z ((c1.st x).crt p) := by
+  have hcrtle : ∀ (x : Fin nR) p, sint.Z ((c.st x).crt p) ≤ sint.Z ((c1.st x).crt p) := by
     intro x p; rw [hcrt]; split
     · rename_i e; obtain ⟨rfl, rfl⟩ := e; rw [hn]; omega
     · exact Int.le_refl _
-  have hid1 : ∀ x : Fin 3, (c1.st x).id = (c.st x).id := fun x => by
+  have hid1 : ∀ x : Fin nR, (c1.st x).id = (c.st x).id := fun x => by
     rw [hst1 x]
     by_cases hx : x = a
     · subst hx; simp [hs1, hid, hq]
@@ -163,9 +165,9 @@ theorem inv_rmw {c c1 : Cfg gNet} {G : GG} {a : Fin 3} {rid cid : w32} {k : w64}
   let pa : PreAcceptM :=
     { leaderId := tX.id, replica := q, inst := n, ballot := 0,
       cmds := c'.cmds, seq := c'.seq, deps := c'.deps, base := c'.base }
-  have hsent : ∀ x : Fin 3, sentTo gNet x o = if x = a then [] else [Msg.preAccept pa] :=
+  have hsent : ∀ x : Fin nR, sentTo gNet x o = if x = a then [] else [Msg.preAccept pa] :=
     bcast_sentTo (by rw [htX]; exact hq.symm) hb
-  have hinf0 : ∀ x : Fin 3, c1.inflight x =
+  have hinf0 : ∀ x : Fin nR, c1.inflight x =
       c.inflight x ++ (if x = a then ([] : List gNet.M) else [Msg.preAccept pa]) := fun x => by
     rw [hp.2]
     show (if x = a then consume (gNet.recv (Ev.rmw rid cid k d oldV newV)) (c.inflight x)
@@ -173,10 +175,10 @@ theorem inv_rmw {c c1 : Cfg gNet} {G : GG} {a : Fin 3} {rid cid : w32} {k : w64}
     rw [hsent x]
     have : consume (gNet.recv (Ev.rmw rid cid k d oldV newV)) (c.inflight x) = c.inflight x := rfl
     rw [this, ite_self]; rfl
-  have hinf : ∀ x : Fin 3, c1.inflight x =
+  have hinf : ∀ x : Fin nR, c1.inflight x =
       @HAppend.hAppend (List Msg) (List Msg) (List Msg) _ (c.inflight x)
         (if x = a then [] else [Msg.preAccept pa]) := fun x => hinf0 x
-  have cntEq : ∀ (Y : Fin 3) (p : Msg → Bool), p (Msg.preAccept pa) = false →
+  have cntEq : ∀ (Y : Fin nR) (p : Msg → Bool), p (Msg.preAccept pa) = false →
       (c1.inflight Y).countP p = (c.inflight Y).countP p := by
     intro Y p hp0
     rw [hinf Y]; exact countP_app_ite hp0

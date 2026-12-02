@@ -38,15 +38,17 @@ namespace Perennial.gryff.pureA
 
 open Perennial Perennial.gryff.model Perennial.gryff.pure Perennial.gryff.kahn
 
-/-- The leader of row `q` as an acceptor (rows outside `0..2` have no instances: `0`). -/
-def rowOf (q : w32) : Fin 3 :=
-  if h : 0 ≤ sint.Z q ∧ sint.Z q < 3 then ⟨(sint.Z q).toNat, by omega⟩ else 0
+variable [GrN]
+
+/-- The leader of row `q` as an acceptor (rows outside `0..N-1` have no instances: `0`). -/
+def rowOf (q : w32) : Fin nR :=
+  if h : 0 ≤ sint.Z q ∧ sint.Z q < nR then ⟨(sint.Z q).toNat, by omega⟩ else 0
 
 /-- Replica `a`'s copy of instance `(q, i)`. -/
-def cpOf (c : Cfg gNet) (a : Fin 3) (q i : w32) : Option Copy := (c.st a).inst q i
+def cpOf (c : Cfg gNet) (a : Fin nR) (q i : w32) : Option Copy := (c.st a).inst q i
 
 /-- The acceptors' ballots for instance `(q, i)`. -/
-def balOf (c : Cfg gNet) (q i : w32) : Fin 3 → Option Int :=
+def balOf (c : Cfg gNet) (q i : w32) : Fin nR → Option Int :=
   fun a => (cpOf c a q i).map (fun cp => sint.Z cp.ballot)
 
 /-- The ghost history: one `Gh` per instance. -/
@@ -57,7 +59,7 @@ def Gh.empty : Gh Val := ⟨fun _ _ _ => False, fun _ _ => False, fun _ => False
   fun _ => False, fun _ => False⟩
 
 /-- Ballot `b` belongs to recoverer `R` (`makeUniqueBallot R _` with a round `≥ 1`). -/
-def Own (b : Int) (R : Fin 3) : Prop := ∃ k : Int, 1 ≤ k ∧ b = 16 * k + R.val
+def Own (b : Int) (R : Fin nR) : Prop := ∃ k : Int, 1 ≤ k ∧ b = 16 * k + R.val
 
 def isCommitted (st : w8) : Prop := st = St.COMMITTED ∨ st = St.EXECUTED
 def isPre (st : w8) : Prop := st = St.PREACCEPTED ∨ st = St.PREACCEPTED_EQ
@@ -70,7 +72,7 @@ section defs
 variable (c : Cfg gNet) (G : GG)
 
 /-- Facts about replica `a`'s copy `cp` of instance `(q, i)`. -/
-structure CopyOk (q i : w32) (a : Fin 3) (cp : Copy) : Prop where
+structure CopyOk (q i : w32) (a : Fin nR) (cp : Copy) : Prop where
   nonneg : 0 ≤ sint.Z cp.ballot
   ballotForm : cp.ballot = 0 ∨ ∃ R, Own (sint.Z cp.ballot) R
   vbalLe : sint.Z cp.vbal ≤ sint.Z cp.ballot
@@ -96,7 +98,7 @@ structure CopyOk (q i : w32) (a : Fin 3) (cp : Copy) : Prop where
       (cp.status = St.PREACCEPTED_EQ ∧ cp.vbal = 0) ∨ RstBelow (G q i) (sint.Z cp.ballot)
 
 /-- Facts about a message `m` in flight to replica `d`. -/
-def MsgOk (d : Fin 3) : Msg → Prop
+def MsgOk (d : Fin nR) : Msg → Prop
   | .preAccept m =>
     (m.ballot = 0 → d ≠ rowOf m.replica ∧ m.leaderId = rid32 (rowOf m.replica) ∧
       (G m.replica m.inst).cre (m.cmds, m.seq, m.deps, m.base) ∧
@@ -110,7 +112,7 @@ def MsgOk (d : Fin 3) : Msg → Prop
       (m.ok ≠ FALSE → CreAttrs (G m.replica m.inst) m.seq m.deps m.base →
         ∃ X, X ≠ rowOf m.replica ∧ (G m.replica m.inst).eq X) ∧
       (m.ok ≠ FALSE → ∃ v, (G m.replica m.inst).cre v ∧ m.deps.length = v.2.2.1.length ∧
-        (∀ k, (k = (rowOf m.replica).val ∨ 3 ≤ k) → m.deps.at k = v.2.2.1.at k) ∧
+        (∀ k, (k = (rowOf m.replica).val ∨ nR ≤ k) → m.deps.at k = v.2.2.1.at k) ∧
         (m.base.t.gt v.2.2.2.t = false → m.base = v.2.2.2))) ∧
     (m.ballot ≠ 0 → m.ok ≠ FALSE → Own (sint.Z m.ballot) d ∧ (G m.replica m.inst).rst (sint.Z m.ballot))
   | .preAcceptOK m => ∃ X, X ≠ d ∧ (G (rid32 d) m.inst).eq X
@@ -145,7 +147,7 @@ def isPrepareAt (q i b : w32) : Msg → Bool
   | _ => false
 
 /-- An OK PrepareReply for instance `(q, i)` at ballot `b` from replica `Y`. -/
-def isOKReplyAt (q i b : w32) (Y : Fin 3) : Msg → Bool
+def isOKReplyAt (q i b : w32) (Y : Fin nR) : Msg → Bool
   | .prepareReply m => m.replica == q && m.inst == i && m.ballot == b && m.ok == TRUE &&
       m.acceptorId == rid32 Y
   | _ => false
@@ -181,17 +183,17 @@ structure CInv : Prop where
   inst : ∀ q i, InstOk c G q i
   msgs : ∀ d m, m ∈ c.inflight d → MsgOk c G d m
   /-- Rows are created by their owner: a replica's `crt[q]` is at most `q`'s own. -/
-  crtOwn : ∀ a q : Fin 3, sint.Z ((c.st a).crt (rid32 q)) ≤ sint.Z ((c.st q).crt (rid32 q))
-  /-- ... every copy of row `q` is below `q`'s `crt[q]` (and rows outside `0..2` have no copies) -/
+  crtOwn : ∀ a q : Fin nR, sint.Z ((c.st a).crt (rid32 q)) ≤ sint.Z ((c.st q).crt (rid32 q))
+  /-- ... every copy of row `q` is below `q`'s `crt[q]` (and rows outside `0..N-1` have no copies) -/
   copyBelow : ∀ a q j cp, cpOf c a q j = some cp →
     rowOk q = true ∧ 0 ≤ sint.Z j ∧ sint.Z j < sint.Z ((c.st (rowOf q)).crt q)
   /-- ... and so is every instance a message names. -/
   msgBelow : ∀ d m q j, m ∈ c.inflight d → msgInst m = some (q, j) →
     rowOk q = true ∧ 0 ≤ sint.Z j ∧ sint.Z j < sint.Z ((c.st (rowOf q)).crt q)
-  /-- `crtInstance` has its three entries (A1a). -/
-  crtLen : ∀ a, (c.st a).crtInstance.length = 3
+  /-- `crtInstance` has its `N` entries (A1a). -/
+  crtLen : ∀ a, (c.st a).crtInstance.length = nR
   /-- The leader has a copy, not NONE, of each instance of its row below its `crt` (A1a). -/
-  leaderHas : ∀ (q : Fin 3) j, 0 ≤ sint.Z j → sint.Z j < sint.Z ((c.st q).crt (rid32 q)) →
+  leaderHas : ∀ (q : Fin nR) j, 0 ≤ sint.Z j → sint.Z j < sint.Z ((c.st q).crt (rid32 q)) →
     ∃ cp, cpOf c q (rid32 q) j = some cp ∧ cp.status ≠ St.NONE
   /-- Message multiplicities while recovering (`prepareOKs ≤ 1` between replies): per peer `Y` at
   most one Prepare or OK reply in flight at a preparing ballot `b`; once one OK was counted
@@ -199,7 +201,7 @@ structure CInv : Prop where
   leader's is gone. -/
   prepMult : ∀ R q i cp lb, cpOf c R q i = some cp → cp.lb = some lb → lb.preparing = true →
     ¬ isCommitted cp.status → Own (sint.Z cp.ballot) R →
-    (∀ Y : Fin 3, (c.inflight Y).countP (isPrepareAt q i cp.ballot) +
+    (∀ Y : Fin nR, (c.inflight Y).countP (isPrepareAt q i cp.ballot) +
       (c.inflight R).countP (isOKReplyAt q i cp.ballot Y) ≤ 1) ∧
     (sint.Z lb.prepareOKs = 1 → R ≠ rowOf q ∧
       (c.inflight (rowOf q)).countP (isPrepareAt q i cp.ballot) = 0 ∧
@@ -208,7 +210,7 @@ structure CInv : Prop where
 end defs
 
 /-- `leader0` for a copy whose bookkeeping changed but not its PreAccept-OK count (A1c). -/
-theorem leader0_lb {c : Cfg gNet} {G : GG} {q i : w32} {a : Fin 3} {cp : Copy} {lb lb' : LB}
+theorem leader0_lb {c : Cfg gNet} {G : GG} {q i : w32} {a : Fin nR} {cp : Copy} {lb lb' : LB}
     (h : CopyOk c G q i a cp) (hl : cp.lb = some lb) (e : lb'.preAcceptOKs = lb.preAcceptOKs) :
     a = rowOf q → cp.ballot = 0 → cp.status = St.PREACCEPTED →
       (G q i).cre cp.valA ∧ (∀ u, ¬ (G q i).prop 0 u) ∧ (∀ v, ¬ (G q i).fast v) ∧
@@ -219,16 +221,16 @@ theorem leader0_lb {c : Cfg gNet} {G : GG} {q i : w32} {a : Fin 3} {cp : Copy} {
 
 /-! ## Committed values are chosen -/
 
-theorem committed_copy_chosen {c : Cfg gNet} {G : GG} (I : CInv c G) {a : Fin 3} {q i : w32}
+theorem committed_copy_chosen {c : Cfg gNet} {G : GG} (I : CInv c G) {a : Fin nR} {q i : w32}
     {cp : Copy} (h : (c.st a).inst q i = some cp) (hs : isCommitted cp.status) :
     Chosen (G q i) cp.valA :=
   ((I.inst q i).copies a cp h).committed hs
 
-theorem committed_commit_chosen {c : Cfg gNet} {G : GG} (I : CInv c G) {d : Fin 3}
+theorem committed_commit_chosen {c : Cfg gNet} {G : GG} (I : CInv c G) {d : Fin nR}
     {m : ECommitM} (h : Msg.commit m ∈ c.inflight d) : Chosen (G m.replica m.inst) m.valA :=
   I.msgs d _ h
 
-theorem committed_reply_chosen {c : Cfg gNet} {G : GG} (I : CInv c G) {d : Fin 3}
+theorem committed_reply_chosen {c : Cfg gNet} {G : GG} (I : CInv c G) {d : Fin nR}
     {m : PrepareReplyM} (h : Msg.prepareReply m ∈ c.inflight d)
     (hs : isCommitted m.status) : Chosen (G m.replica m.inst) m.valA :=
   (I.msgs d _ h).1 hs
@@ -260,14 +262,13 @@ theorem inv_init : CInv (Cfg.init gNet) (fun _ _ => Gh.empty) where
   crtOwn _ _ := Int.le_refl _
   copyBelow _ _ _ _ h := by cases h
   msgBelow _ _ _ _ h := by cases h
-  crtLen _ := rfl
+  crtLen _ := by show (RState.init _).crtInstance.length = nR; simp [RState.init]
   leaderHas q j h0 h1 := by
     exfalso
     have : ((Cfg.init gNet).st q).crt (rid32 q) = 0 := by
       show (RState.init q.val).crtInstance.getD _ 0 = 0
-      simp only [RState.init]
-      have := q.isLt
-      rcases (rid32 q).toNat with _ | _ | _ | n <;> rfl
+      simp only [RState.init, List.getD_eq_getElem?_getD, List.getElem?_replicate]
+      split <;> rfl
     rw [this] at h1; simp at h1; omega
   prepMult _ _ _ _ _ h := by cases h
 

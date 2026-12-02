@@ -8,7 +8,7 @@ import (
 	"github.com/hashicorp/raft/examples/hraftnet/service"
 )
 
-// admin is the kit's admin restricted to what the model has and the stage's scope (design note
+// admin is the driver's admin restricted to what the model has and the stage's scope (design note
 // §4): forever, at most adminMs apart, a leadership transfer (to the server raft picks, or to a
 // random one), at a random server or the leader one names; a snapshot too with ScopeSnapshots (H4).
 // No membership change: the model's voter set is fixed. Every request waits for its answer
@@ -33,30 +33,30 @@ func admin(d hraftnet.Deployment, adminMs uint64) {
 
 // Orch is the orchestrator machine's program: it returns at once if d is not well formed
 // (WellFormed); otherwise it runs OrchRun with a random 1 to MaxOps operations per client and the
-// kit's admin pause.
+// driver's admin pause.
 func Orch(d Deployment) {
 	OrchRun(d, 1+hraftnet.Rnd(hraftnet.MaxOps), 0, hraftnet.AdminMs)
 }
 
 // OrchRun is the orchestrator (1 <= ops <= MaxOps): the restricted admin (a request at most
 // adminMs apart), alone for warmMs, then remote.Check of ops operations per client (it panics if
-// porcupine rejects the history: the kit's check). No configure step: every server bootstraps
+// porcupine rejects the history: the driver's check). No configure step: every server bootstraps
 // the whole cluster itself.
 func OrchRun(d Deployment, ops uint64, warmMs uint64, adminMs uint64) {
 	if !WellFormed(d) {
 		return
 	}
 	Register()
-	go admin(d.Kit, adminMs)
+	go admin(d.Cluster, adminMs)
 	time.Sleep(time.Duration(warmMs) * time.Millisecond)
-	hraftnet.RemoteCheck(d.Kit, ops)
+	hraftnet.RemoteCheck(d.Cluster, ops)
 }
 
 // Client is the program of the machine of d's client c: it returns at once if d is not well
-// formed (WellFormed); otherwise it is the kit's client (hraftnet.Client, unchanged).
+// formed (WellFormed); otherwise it is the driver's client (hraftnet.Client, unchanged).
 func Client(d Deployment, c uint64) {
 	if !WellFormed(d) {
 		return
 	}
-	hraftnet.Client(d.Kit, c)
+	hraftnet.Client(d.Cluster, c)
 }

@@ -33,6 +33,8 @@ namespace Perennial.gryff.pure
 
 open model kahn proto dsverify_lab.harness
 
+variable [GrN]
+
 /-! ## Sorted maps -/
 
 def KSorted {n : Nat} {V : Type} (m : model.AMap n V) : Prop :=
@@ -122,8 +124,8 @@ def w2rOf (o : Op) : Msg → Bool
 def w2rep (o : Op) (b : Bool) : Msg := .write2Reply ⟨o.rid, o.cid, if b then 1 else 0⟩
 
 /-- A message in flight to `j` is accounted for. -/
-def MOk (l : List Label) (c : Cfg gNet) (j : Fin 3) : Msg → Prop
-  | .read1 m => ∃ R : Fin 3, m.replicaId = rid32 R ∧ j ≠ R ∧
+def MOk (l : List Label) (c : Cfg gNet) (j : Fin nR) : Msg → Prop
+  | .read1 m => ∃ R : Fin nR, m.replicaId = rid32 R ∧ j ≠ R ∧
       (m.clientId, m.requestId) ∈ (stR c R).used ∧ 0 ≤ sint.Z m.clientId ∧
       ∀ o ∈ ops l, o.r = R → o.cid = m.clientId → o.rid = m.requestId →
         tagLe (cutSt l o.g R).tag.toP m.vt.t.toP
@@ -135,7 +137,7 @@ def MOk (l : List Label) (c : Cfg gNet) (j : Fin 3) : Msg → Prop
   | .read2 _ => False
   | .read2Reply _ => False
   | .write1Reply m => m.vt.v = -1
-  | .write2 m => ∃ R : Fin 3, m.replicaId = rid32 R ∧
+  | .write2 m => ∃ R : Fin nR, m.replicaId = rid32 R ∧
       (m.clientId, m.requestId) ∈ (stR c R).used ∧ 0 ≤ sint.Z m.clientId
   | .write2Reply m => (m.clientId, m.requestId) ∈ (stR c j).used ∧ 0 ≤ sint.Z m.clientId
   | _ => True
@@ -161,7 +163,7 @@ structure RRec (l : List Label) (c : Cfg gNet) : Prop where
   uniq : ∀ o ∈ ops l, ∀ o' ∈ ops l, o.r = o'.r → o.cid = o'.cid → o.rid = o'.rid → o = o'
 
 /-- Every read short-circuited by the write whose entry number is `n` was created before `g2`. -/
-def ShortOk (l : List Label) (R : Fin 3) (sent : Option (Nat × model.Tag)) (s : RState)
+def ShortOk (l : List Label) (R : Fin nR) (sent : Option (Nat × model.Tag)) (s : RState)
     (n : w32) : Prop :=
   ∀ e, s.ongoingReqs.get? n = some e → ∀ k ∈ e.shortReads, ∀ e',
     s.ongoingReqs.get? k = some e' → (s.rops.get? (shiftInts e'.requestId e'.clientId)).isSome →
@@ -169,7 +171,7 @@ def ShortOk (l : List Label) (R : Fin 3) (sent : Option (Nat × model.Tag)) (s :
     ∀ g2 wt, sent = some (g2, wt) → o.g < g2
 
 /-- Write `ow`'s record in state `s` (its coordinator's). -/
-def W2St (l : List Label) (ow : Op) (sent : Option (Nat × model.Tag)) (C : List (Fin 3 × Bool))
+def W2St (l : List Label) (ow : Op) (sent : Option (Nat × model.Tag)) (C : List (Fin nR × Bool))
     (s : RState) : Prop :=
   ∀ w, s.wops.get? ow.key = some w →
     (sent = none ↔ w.sentWrite2Round = false) ∧
@@ -179,7 +181,7 @@ def W2St (l : List Label) (ow : Op) (sent : Option (Nat × model.Tag)) (C : List
 
 /-- Write `ow`'s `Write2`s, `Write2Reply`s and record. -/
 def W2Rec (l : List Label) (c : Cfg gNet) (ow : Op) : Prop :=
-  ∃ (sent : Option (Nat × model.Tag)) (C I : List (Fin 3 × Bool)),
+  ∃ (sent : Option (Nat × model.Tag)) (C I : List (Fin nR × Bool)),
     ((C ++ I).map Prod.fst).Nodup ∧
     ((infR c ow.r).filter (w2rOf ow)).Perm (I.map fun p => w2rep ow p.2) ∧
     (∀ q, (infR c q).countP (w2of ow) ≤ 1 ∧
@@ -199,7 +201,7 @@ def RInv (l : List Label) (c : Cfg gNet) : Prop :=
 
 /-! ## Old messages stay accounted for -/
 
-theorem mok_mono {l l' : List Label} {c c' : Cfg gNet} {j : Fin 3} {m : Msg}
+theorem mok_mono {l l' : List Label} {c c' : Cfg gNet} {j : Fin nR} {m : Msg}
     (hU : ∀ R, (stR c R).used ⊆ (stR c' R).used)
     (hops : ∀ o ∈ ops l', o ∈ ops l ∨ (o.cid, o.rid) ∉ (stR c o.r).used)
     (hcut : ∀ o ∈ ops l, ∀ q, cutSt l' o.g q = cutSt l o.g q)

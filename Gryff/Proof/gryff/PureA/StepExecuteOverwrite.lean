@@ -16,6 +16,8 @@ namespace Perennial.gryff.pureA
 
 open Perennial Perennial.gryff.model Perennial.gryff.pure Perennial.gryff.kahn
 
+variable [GrN]
+
 theorem stepExecuteOverwrite_sim {s s' : RState} {m : ExecuteOverwriteM} {o : List Out}
     (h : stepExecuteOverwrite s m = .ok (s', o)) : SimFrame s s' ∧ QuietO o := by
   have hf := overwrite_frame s m.v m.t
@@ -25,7 +27,7 @@ theorem stepExecuteOverwrite_sim {s s' : RState} {m : ExecuteOverwriteM} {o : Li
   · cases h
     exact ⟨SimFrame.of_frame hf, quietO_single (sendPeer_send asm) rfl⟩
 
-theorem inv_executeOverwrite {c c1 : Cfg gNet} {G : GG} {a : Fin 3} {m : ExecuteOverwriteM}
+theorem inv_executeOverwrite {c c1 : Cfg gNet} {G : GG} {a : Fin nR} {m : ExecuteOverwriteM}
     {s' : RState} {o : List Out} (I : CInv c G)
     (hp : Post c a (.msg (.executeOverwrite m)) s' o c1)
     (_hm : Msg.executeOverwrite m ∈ c.inflight a)

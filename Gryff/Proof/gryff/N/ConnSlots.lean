@@ -139,19 +139,19 @@ theorem peers_tri (k : Fin 3) (Φ : Fin 3 → IProp GF) :
   obtain ⟨k, hk⟩ := k
   rcases k with _ | _ | _ | k
   · rw [show (⟨_, hk⟩ : Fin 3) = 0 from Fin.ext rfl]
-    rw [show (List.finRange 3).filter (fun x => decide (x ≠ (0 : Fin 3))) = [1, 2] from by decide]
+    rw [show (List.finRange model.nR).filter (fun x => decide (x ≠ (0 : Fin model.nR))) = [1, 2] from by decide]
     simp (config := {decide := true}) only [↓reduceIte, BigSepL.bigSepL_cons, BigSepL.bigSepL_nil]
     constructor
     · iintro ⟨H1, H2, -⟩; iframe
     · iintro ⟨-, H1, H2⟩; iframe; iapply BigSepL.bigSepL_nil.2; iempintro
   · rw [show (⟨_, hk⟩ : Fin 3) = 1 from Fin.ext rfl]
-    rw [show (List.finRange 3).filter (fun x => decide (x ≠ (1 : Fin 3))) = [0, 2] from by decide]
+    rw [show (List.finRange model.nR).filter (fun x => decide (x ≠ (1 : Fin model.nR))) = [0, 2] from by decide]
     simp (config := {decide := true}) only [↓reduceIte, BigSepL.bigSepL_cons, BigSepL.bigSepL_nil]
     constructor
     · iintro ⟨H0, H2, -⟩; iframe
     · iintro ⟨H0, -, H2⟩; iframe; iapply BigSepL.bigSepL_nil.2; iempintro
   · rw [show (⟨_, hk⟩ : Fin 3) = 2 from Fin.ext rfl]
-    rw [show (List.finRange 3).filter (fun x => decide (x ≠ (2 : Fin 3))) = [0, 1] from by decide]
+    rw [show (List.finRange model.nR).filter (fun x => decide (x ≠ (2 : Fin model.nR))) = [0, 1] from by decide]
     simp (config := {decide := true}) only [↓reduceIte, BigSepL.bigSepL_cons, BigSepL.bigSepL_nil]
     constructor
     · iintro ⟨H0, H1, -⟩; iframe
@@ -271,7 +271,8 @@ theorem slices_join (γ : GryffNames GF) (k : Fin 3) (S : PeerSlices)
     iapply BigSepL.bigSepL_cons.2; iframe
     iapply BigSepL.bigSepL_nil.2; iempintro
   isplitl [L0 L1 L2]
-  · unfold replica2.aliveList
+  · rw [show replica2.aliveList k = [decide ((0 : Fin model.nR) ≠ k), decide ((1 : Fin model.nR) ≠ k),
+        decide ((2 : Fin model.nR) ≠ k)] from rfl]
     iapply ownSlice_of_elems _ _ ha
     iapply BigSepL.bigSepL_cons.2; iframe
     iapply BigSepL.bigSepL_cons.2; iframe

@@ -16,9 +16,9 @@ Each driver is one entry of `DRIVERS` (`Driver`): the part `Net/`'s library driv
 `vsrnet` (the part `Vr/`, notes/vr-plain-plan.md), paxos's `paxosnet` (the part `Paxos/`,
 notes/paxos-plain-plan.md), swiftpaxos's `swiftnet` (the part `SwiftPaxos/`,
 notes/swiftpaxos-plain-plan.md), craq's `craqnet` (the part `Craq/`, notes/craq-plain-plan.md), epaxos's `epaxosnet` (the part
-`Epaxos/`, notes/epaxos-plain-plan.md), rabia's `rabianet` (the part `Rabia/`, notes/rabia-plain-plan.md)
-and quepaxa's `quepaxanet` (the part `QuePaxa/`, notes/quepaxa-plain-plan.md). A new
-example adds an entry.
+`Epaxos/`, notes/epaxos-plain-plan.md), rabia's `rabianet` (the part `Rabia/`, notes/rabia-plain-plan.md), hraft's `hraftnet` and
+`rserver` (the part `Hraft/`, notes/hraft-plain-plan.md) and quepaxa's `quepaxanet` (the part `QuePaxa/`,
+notes/quepaxa-plain-plan.md). A new example adds an entry.
 """
 import dataclasses, os, re, sys, textwrap
 W=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -77,6 +77,7 @@ VR='github_com.tangledbytes.go_vsr'
 SW='github_com.imdea_software.swiftpaxos'
 CRAQ='github_com.despreston.go_craq'
 EP='github_com.imdea_software.swiftpaxos_epaxos'
+HRAFT='github_com.hashicorp.raft'
 DRIVERS={
   'rpcdriver': net_driver('rpcdriver', ['net.rpc', 'net.http']),
   'httpdriver': net_driver('httpdriver', ['net.http']),
@@ -142,6 +143,25 @@ DRIVERS={
                    owned_doc="those whose first initialization the boot proves, `epaxosnet`, `master`:"
                    " `BootLinked.lean`; and net/rpc's and net/http's, `RpcFirstInit`",
                    g_off_le=True, wfx={'net.rpc': 'net/rpc', 'net.http': 'net/http'}),
+  # hashicorp raft (the part `Hraft/`, notes/hraft-plain-plan.md; until 2026-12-01 kitgen's `boot`/`boots` of
+  # the kit hraft): the no-crash machines' `hraftnet` and the restartable servers' `rserver`
+  'hraft': Driver(root='Hraft', pkg=f'{HRAFT}.examples.hraftnet',
+                  dir=f'{HRAFT.replace(".", "/")}/examples/hraftnet', table='PkgTable.lean',
+                  owned=['net.rpc'], name='hraftnet', title='hraft',
+                  source="`hraftnet`'s `PkgTable.lean`: every machine of the no-crash deployment runs"
+                  " `hraftnet`'s initialization, then its entry point",
+                  owned_doc="`hraftnet`, whose first initialization the boot proves, and net/rpc's,"
+                  " Net's first run",
+                  g_off_le=True),
+  'hraft-rserver': Driver(root='Hraft', pkg=f'{HRAFT}.examples.hraftnet.rserver',
+                          dir=f'{HRAFT.replace(".", "/")}/examples/hraftnet/rserver', table='PkgTable.lean',
+                          owned=[f'{HRAFT}.examples.hraftnet.rpctransport', 'net.rpc'], name='rserver',
+                          title='hraft (the restartable servers)',
+                          source="`rserver`'s `PkgTable.lean`: every server machine of `hraft_robust`"
+                          " runs `rserver`'s initialization, then its entry point",
+                          owned_doc="`rserver` and `rpctransport`, whose first initializations the boot"
+                          " proves, and net/rpc's, Net's first run",
+                          g_off_le=True),
 }
 
 

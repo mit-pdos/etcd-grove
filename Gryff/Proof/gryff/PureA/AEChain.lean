@@ -31,6 +31,8 @@ namespace Perennial.gryff.pureA.AE
 open Perennial Perennial.gryff.model Perennial.gryff.pure kahn
 open Perennial.gryff.replica (Node sccStep keyLt XClosed Reach boxList mem_boxList)
 
+variable [GrN]
+
 /-! ## Coordinates -/
 
 def toN (x : w32 × w32) : Node := (sint.Z x.1, sint.Z x.2)
@@ -55,7 +57,7 @@ theorem cc_of_inst {s : RState} {q i : w32} {c : Copy} (hb : inBox q i = true)
   simp only [e1, e2, hc, hs, if_true]
 
 theorem inst_of_cc {s : RState} {n : Node} {c : Copy} (h : committedCopy s n = some c) :
-    (0 ≤ n.1 ∧ n.1 < 3 ∧ 0 ≤ n.2 ∧ n.2 < SLOTS) ∧
+    (0 ≤ n.1 ∧ n.1 < nR ∧ 0 ≤ n.2 ∧ n.2 < SLOTS) ∧
     inBox (BitVec.ofInt 32 n.1) (BitVec.ofInt 32 n.2) = true ∧
     toN (BitVec.ofInt 32 n.1, BitVec.ofInt 32 n.2) = n ∧
     s.inst (BitVec.ofInt 32 n.1) (BitVec.ofInt 32 n.2) = some c ∧
@@ -63,7 +65,8 @@ theorem inst_of_cc {s : RState} {n : Node} {c : Copy} (h : committedCopy s n = s
   unfold committedCopy at h
   split at h
   · rename_i hb
-    have e1 := z_ofInt hb.1 (by unfold SLOTS; omega)
+    have := nR_le_three
+    have e1 := z_ofInt hb.1 (by have := nR_le_three; unfold SLOTS; omega)
     have e2 := z_ofInt hb.2.2.1 hb.2.2.2
     have hn : toN (BitVec.ofInt 32 n.1, BitVec.ofInt 32 n.2) = n := by
       simp only [toN, e1, e2]
@@ -96,7 +99,8 @@ theorem mem_executedList {s : RState} {n : Node} :
   refine ⟨fun h => h.2, fun h => ⟨?_, h⟩⟩
   obtain ⟨c, hc, -⟩ := executedB_iff.1 h
   obtain ⟨hb, -⟩ := inst_of_cc hc
-  exact mem_boxList ⟨hb.1, hb.2.1, hb.2.2.1, by have := hb.2.2.2; unfold SLOTS at this; omega⟩
+  exact mem_boxList ⟨hb.1, by have := hb.2.1; have := nR_le_three; omega, hb.2.2.1,
+    by have := hb.2.2.2; unfold SLOTS at this; omega⟩
 
 /-- `x`'s copy `c` depends on `y` (committed somewhere), in the model's words. -/
 theorem depR_of_le {s s' : RState} {x y : Node} {c c' : Copy} (hc : committedCopy s x = some c)
@@ -104,7 +108,7 @@ theorem depR_of_le {s s' : RState} {x y : Node} {c c' : Copy} (hc : committedCop
     (hle : sint.Z (BitVec.ofInt 32 y.2) ≤ sint.Z (c.deps.at (BitVec.ofInt 32 y.1).toNat)) :
     depR s x y := by
   obtain ⟨hb, -⟩ := inst_of_cc hc'
-  have e1 := z_ofInt hb.1 (by unfold SLOTS; omega)
+  have e1 := z_ofInt hb.1 (by have := nR_le_three; unfold SLOTS; omega)
   have e2 := z_ofInt hb.2.2.1 hb.2.2.2
   have e3 : (BitVec.ofInt 32 y.1).toNat = y.1.toNat := by
     have := BitVec.toInt_eq_toNat_cond (BitVec.ofInt 32 y.1)
@@ -115,7 +119,7 @@ theorem depR_of_le {s s' : RState} {x y : Node} {c c' : Copy} (hc : committedCop
   rw [e2, e3] at hle; exact hle
 
 /-- Global runs are deterministic. -/
-theorem gstep_det {c c1 c2 : Cfg gNet} {i : Fin 3} {e : Ev} {x1 x2 : List Ext}
+theorem gstep_det {c c1 c2 : Cfg gNet} {i : Fin nR} {e : Ev} {x1 x2 : List Ext}
     (h1 : GStep c i e c1 x1) (h2 : GStep c i e c2 x2) : c1 = c2 := by
   obtain ⟨s1, o1, hs1, -, -, hst1, hin1⟩ := h1
   obtain ⟨s2, o2, hs2, -, -, hst2, hin2⟩ := h2
@@ -147,7 +151,7 @@ def AgreeH : Prop := ∀ x cp cp', CutCom l x cp → CutCom l x cp' →
   cp.cmds = cp'.cmds ∧ cp.seq = cp'.seq ∧ cp.deps = cp'.deps ∧ cp.base = cp'.base
 
 /-- Interference at the end of the run, for instances committed with commands. -/
-def InterfH : Prop := ∀ (a a' : Fin 3) x y cp cp',
+def InterfH : Prop := ∀ (a a' : Fin nR) x y cp cp',
   committedCopy (cutSt l l.length a) x = some cp → committedCopy (cutSt l l.length a') y = some cp' →
   cp.cmds ≠ [] → cp'.cmds ≠ [] → x ≠ y →
   depR (cutSt l l.length a) x y ∨ depR (cutSt l l.length a') y x
@@ -160,7 +164,7 @@ def Com (x : Node) : Prop := ∃ cp, CutCom l x cp
 
 /-- The global dependency graph. -/
 def E (u w : Node) : Prop :=
-  Com l u ∧ 0 ≤ w.1 ∧ w.1 < 3 ∧ 0 ≤ w.2 ∧ w.2 ≤ sint.Z ((gcp l u).deps.at w.1.toNat)
+  Com l u ∧ 0 ≤ w.1 ∧ w.1 < nR ∧ 0 ≤ w.2 ∧ w.2 ≤ sint.Z ((gcp l u).deps.at w.1.toNat)
 
 /-- The global sort key. -/
 noncomputable def kG (u : Node) : Int × Int × Int := (sint.Z (gcp l u).seq, u.1, u.2)
@@ -177,31 +181,31 @@ theorem gcp_spec (hA : AgreeH l) {x : Node} {cp : Copy} (h : CutCom l x cp) :
   unfold gcp; rw [dif_pos h']
   exact hA _ _ _ h'.choose_spec h
 
-theorem depR_E (hA : AgreeH l) {k : Nat} {a : Fin 3} {u w : Node} (h : depR (cutSt l k a) u w) :
+theorem depR_E (hA : AgreeH l) {k : Nat} {a : Fin nR} {u w : Node} (h : depR (cutSt l k a) u w) :
     E l u w := by
   obtain ⟨c, hc, h1, h2, h3, h4⟩ := h
   have hcc : CutCom l u c := ⟨k, a, hc⟩
   refine ⟨⟨c, hcc⟩, h1, h2, h3, ?_⟩
   rw [(gcp_spec hA hcc).2.2.1]; exact h4
 
-theorem E_depR (hA : AgreeH l) {k : Nat} {a : Fin 3} {u w : Node} {c : Copy}
+theorem E_depR (hA : AgreeH l) {k : Nat} {a : Fin nR} {u w : Node} {c : Copy}
     (hc : committedCopy (cutSt l k a) u = some c) (h : E l u w) : depR (cutSt l k a) u w := by
   refine ⟨c, hc, h.2.1, h.2.2.1, h.2.2.2.1, ?_⟩
   rw [← (gcp_spec hA ⟨k, a, hc⟩).2.2.1]; exact h.2.2.2.2
 
-theorem reach_E (hA : AgreeH l) {k : Nat} {a : Fin 3} {u w : Node}
+theorem reach_E (hA : AgreeH l) {k : Nat} {a : Fin nR} {u w : Node}
     (h : Reach (depR (cutSt l k a)) u w) : Reach (E l) u w := by
   induction h with
   | refl => exact .refl _
   | step a' b c' hab _ ih => exact .step a' b c' (depR_E hA hab) ih
 
-theorem keyAt_eq (hA : AgreeH l) {k : Nat} {a : Fin 3} {u : Node} {c : Copy}
+theorem keyAt_eq (hA : AgreeH l) {k : Nat} {a : Fin nR} {u : Node} {c : Copy}
     (hI : Ids (cutSt l k a)) (hc : committedCopy (cutSt l k a) u = some c) :
     keyAt (cutSt l k a) u = kG l u := by
   obtain ⟨hb, -, -, hi, -⟩ := inst_of_cc hc
   obtain ⟨e1, e2⟩ := hI _ _ _ hi
   unfold keyAt kG; rw [hc]
-  simp only [e1, e2, (gcp_spec hA ⟨k, a, hc⟩).2.1, z_ofInt hb.1 (by unfold SLOTS; omega),
+  simp only [e1, e2, (gcp_spec hA ⟨k, a, hc⟩).2.1, z_ofInt hb.1 (by have := nR_le_three; unfold SLOTS; omega),
     z_ofInt hb.2.2.1 hb.2.2.2]
 
 theorem keyLt_irrefl (x : Int × Int × Int) : ¬ keyLt x x := by unfold keyLt; omega
@@ -253,7 +257,7 @@ end glob
 
 section rep
 
-variable {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) (r : Fin 3)
+variable {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) (r : Fin nR)
 
 /-- The result function of the chain. -/
 noncomputable def F (l : List Label) (p : Option ValTag) (x : w32 × w32) : ValTag :=
@@ -291,7 +295,7 @@ theorem rkeep {j k : Nat} (hjk : j ≤ k) (hk : k ≤ (projR l r).length) :
   exact runP_keep ho hjk hk
 
 /-- The replica's invariant along its events. -/
-structure RInv (l : List Label) (r : Fin 3) (j : Nat) : Prop where
+structure RInv (l : List Label) (r : Fin nR) (j : Nat) : Prop where
   ids : Ids (stOf r ((projR l r).take j))
   pvt : (stOf r ((projR l r).take j)).prevValTag =
     (execSeqA r ((projR l r).take j)).getLast?.map Prod.snd
@@ -423,7 +427,7 @@ theorem entry_iff (hA : AgreeH l) {j : Nat} {q i : w32} (he : (projR l r)[j]? = 
   · rw [hres, hcons]; simp
 
 /-- Replica `r`'s executed instances (with commands). -/
-noncomputable def Lr (l : List Label) (r : Fin 3) : List (w32 × w32) :=
+noncomputable def Lr (l : List Label) (r : Fin nR) : List (w32 × w32) :=
   (execSeqA r (projR l r)).map Prod.fst
 
 include h in
@@ -474,7 +478,7 @@ end all
 
 section guard
 
-variable {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) (r : Fin 3)
+variable {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) (r : Fin nR)
 
 include h in
 /-- **The guard at an execution**, in terms of the global graph. -/
@@ -603,10 +607,10 @@ end guard
 
 /-- **The chain**: any two replicas' executed sequences are prefix-comparable. -/
 theorem chain_agree {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c)
-    (hA : AgreeH l) (hI : InterfH l) (r r' : Fin 3) :
+    (hA : AgreeH l) (hI : InterfH l) (r r' : Fin nR) :
     execSeqA r (projR l r) <+: execSeqA r' (projR l r') ∨
       execSeqA r' (projR l r') <+: execSeqA r (projR l r) := by
-  have ch : ∀ a : Fin 3, execSeqA a (projR l a) = chainR (F l) none (Lr l a) := by
+  have ch : ∀ a : Fin nR, execSeqA a (projR l a) = chainR (F l) none (Lr l a) := by
     intro a
     have := (rinv_all h a hA _ (Nat.le_refl _)).chain
     rw [List.take_length] at this
@@ -623,12 +627,12 @@ theorem chain_agree {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l 
 
 /-- A replica's executed instances are distinct. -/
 theorem chain_nodup {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c)
-    (hA : AgreeH l) (hI : InterfH l) (r : Fin 3) : (Lr l r).Nodup :=
+    (hA : AgreeH l) (hI : InterfH l) (r : Fin nR) : (Lr l r).Nodup :=
   (Lr_sorted h r hA hI).imp fun hp e => by subst e; exact prec_irrefl _ hp
 
 /-- **Equal results**: an instance executed (with a command) at two replicas has one result. -/
 theorem chain_same {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c)
-    (hA : AgreeH l) (hI : InterfH l) (r r' : Fin 3) {x : w32 × w32} {vt vt' : ValTag}
+    (hA : AgreeH l) (hI : InterfH l) (r r' : Fin nR) {x : w32 × w32} {vt vt' : ValTag}
     (hx : (x, vt) ∈ execSeqA r (projR l r)) (hx' : (x, vt') ∈ execSeqA r' (projR l r')) :
     vt = vt' := by
   rcases chain_agree h hA hI r r' with hp | hp

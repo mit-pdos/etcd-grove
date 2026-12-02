@@ -76,9 +76,10 @@ theorem handlePreAccept_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (
   clear hstep
   subst Hg
   have hbox' := hbox
-  simp only [model.inBox, preAcceptOf] at hbox'
+  simp only [model.nR_three_int, model.inBox, preAcceptOf] at hbox'
   have hbox' := of_decide_eq_true hbox'
   obtain ⟨hq0, hq3, hi0, hiS⟩ := hbox'
+  have _hn3 : ((model.nR : Nat) : Int) = 3 := rfl
   wp_auto
   -- `inst := e.InstanceSpace[Replica][Instance]`
   have hqw : sint.Z (W64 (sint.Z g.Replica)) = sint.Z g.Replica := by word
@@ -250,7 +251,7 @@ theorem handlePreAccept_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (
       [Hcu Hcrt HM HMe Hrows Hinsts Hmono Hconfs Hms Hpm Hrest]
   · simp only [epaxosOwnAt]
     have hco : committedOrExecuted (paS1 s (preAcceptOf g)) = committedOrExecuted s := by
-      funext n; simp only [committedOrExecuted, model.committedCopy, paS1_inst]
+      funext n; simp only [model.nR_three_int, committedOrExecuted, model.committedCopy, paS1_inst]
     simp only [instsRep, paS1_inst, paS1_confAt, paS1_maxSeqK0]
     rw [hco]
     iframe # ∗
@@ -372,7 +373,7 @@ theorem handlePreAccept_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (
     have hpu : ∀ j : Nat, j < 3 → (paUnc (paS1 s (preAcceptOf g)) (depsOf deps') = true ↔
         ∃ j' : Nat, j' < 3 ∧ model.sgt ((depsOf deps').at j') (s.committedUpTo.at j') = true) := by
       intro _ _
-      simp only [paUnc, paS1_committedUpTo, List.any_eq_true, List.mem_cons, List.mem_nil_iff,
+      simp only [paUnc, model.replicaNats_three, paS1_committedUpTo, List.any_eq_true, List.mem_cons, List.mem_nil_iff,
         or_false]
       constructor
       · rintro ⟨x, hx, h⟩; exact ⟨x, by omega, h⟩

@@ -3,7 +3,7 @@ Ported from dsverify-lab examples/gryff/proof/GryffProof/Model/Types.lean (run g
 
 The pure model of one Gryff replica (stage 2, unit M): its data types and its state `RState`.
 
-Configuration (fixed): N = 3, not thrifty, Exec = true, Dreply = true, beacons off, not durable,
+Configuration (fixed): N = `nR` (2 or 3, `GrN`), not thrifty, Exec = true, Dreply = true, beacons off, not durable,
 proxy mode, regular = false, epaxosMode = false, noConflicts = false, broadcast optimization off,
 DO_CHECKPOINTING = false (a constant of `epaxosrmwhandler.go`). Every client command is a CAS on
 key 0 (`HandleRMW` builds `state.Command{CAS, K, NewValue, OldValue}`, the kit uses key 0).
@@ -15,12 +15,12 @@ refinement relation (unit I) is the lock invariant's statement that the heap pro
 
 Go maps are association lists sorted by key (`AMap`, canonical: the sorted list of the map's
 entries); the instance space (a Go array of arrays) is a function `(row, slot) ↦ Option Copy`,
-meaningful only inside the box (rows 0..2, slots 0..2^21-1; outside it the function is `none` and
+meaningful only inside the box (rows 0..N-1, slots 0..2^21-1; outside it the function is `none` and
 never read: every access checks `inBox` first, an access outside it being a Go index panic).
 -/
 module
 
-public import Perennial.Std.Word
+public import Gryff.Proof.gryff.Model.GrN
 
 @[expose] public section
 
@@ -315,11 +315,11 @@ structure RState where
   -- EPaxos (`epaxosrmwhandler.go`)
   /-- `e.InstanceSpace[q][i]` (`nil`: `none`) for `inBox q i`; `none` outside the box. -/
   inst : w32 → w32 → Option Copy
-  /-- `e.crtInstance` (3 entries). -/
+  /-- `e.crtInstance` (`N` entries). -/
   crtInstance : List w32
   /-- `e.CommittedUpTo` (5 entries). -/
   committedUpTo : Deps
-  /-- `e.conflicts1[q][0]` for each row `q` (3 entries): `none` if key 0 has no entry, else the
+  /-- `e.conflicts1[q][0]` for each row `q` (`N` entries): `none` if key 0 has no entry, else the
   common value of its `PUT`, `GET`, `CAS` entries (always set together: every command is a CAS,
   which conflicts with every operation, `state.OpTypesConflict`). -/
   conf : List (Option w32)
@@ -340,11 +340,11 @@ deriving Inhabited
 /-! ## Accessors -/
 
 /-- `(q, i)` is inside the instance space (else Go's index panics). -/
-def inBox (q i : w32) : Bool :=
-  decide (0 ≤ sint.Z q ∧ sint.Z q < 3 ∧ 0 ≤ sint.Z i ∧ sint.Z i < SLOTS)
+def inBox [GrN] (q i : w32) : Bool :=
+  decide (0 ≤ sint.Z q ∧ sint.Z q < nR ∧ 0 ≤ sint.Z i ∧ sint.Z i < SLOTS)
 
 /-- A valid row (replica id). -/
-def rowOk (q : w32) : Bool := decide (0 ≤ sint.Z q ∧ sint.Z q < 3)
+def rowOk [GrN] (q : w32) : Bool := decide (0 ≤ sint.Z q ∧ sint.Z q < nR)
 
 namespace RState
 variable (s : RState)
@@ -369,7 +369,7 @@ end RState
 
 /-- The initial state of replica `k` (`NewReplica`, `NewEPaxosRMWHandler`,
 `NewGryffParticipant`, `NewGryffCoordinator`). -/
-def RState.init (k : Nat) : RState where
+def RState.init [GrN] (k : Nat) : RState where
   id := BitVec.ofNat 32 k
   val := 0
   tag := tag0
@@ -379,9 +379,9 @@ def RState.init (k : Nat) : RState where
   wops := []
   ongoingReqs := []
   inst := fun _ _ => none
-  crtInstance := [0, 0, 0]
+  crtInstance := List.replicate nR 0
   committedUpTo := [-1, -1, -1, -1, -1]
-  conf := [none, none, none]
+  conf := List.replicate nR none
   maxSeqK0 := none
   prevValTag := none
   proposeQ := []

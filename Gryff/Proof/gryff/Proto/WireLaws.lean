@@ -81,13 +81,13 @@ theorem clientConnAt_intro (γ : GryffNames GF) (hs : w32) (cid : Nat) :
   iinv Hinv with Hi Hclose
   all_goals try exact (fun x _ => CoPset.subseteq_top x ‹_›)
   unfold gryffInv2Body
-  icases Hi with ⟨%S, Hreg, Ht0, Ht1, Ht2, Hhist, HP, HNP, Hids, HB, Hlin, Hops, Hturns,
+  icases Hi with ⟨%S, Hreg, Htr3, Hhist, HP, HNP, Hids, HB, Hlin, Hops, Hturns,
     Hconns, Hplacers, HcR, Hcur, Hrx, Hreqs, >%Hf, Hres⟩
   imod Hconns
   ihave %hn := ghost_map_lookup $$ Hconns Htok
   imod ghost_map_update (some cid) $$ Hconns Htok with ⟨Hconns, Htok⟩
   imod ghostMapElem_persist $$ Htok with #Htok
-  imod Hclose $$ [Hreg Ht0 Ht1 Ht2 Hhist HP HNP Hids HB Hlin Hops Hturns Hconns Hplacers HcR Hcur Hrx Hreqs Hres] with -
+  imod Hclose $$ [Hreg Htr3 Hhist HP HNP Hids HB Hlin Hops Hturns Hconns Hplacers HcR Hcur Hrx Hreqs Hres] with -
   · inext
     iexists { S with conns := S.conns.insert hs (some cid) }
     iframe
@@ -207,7 +207,7 @@ theorem placeRight_intro_core (γ : GryffNames GF) (cid : Nat) :
   iinv Hinv with Hi Hclose
   all_goals try exact (fun x _ => CoPset.subseteq_top x ‹_›)
   unfold gryffInv2Body
-  icases Hi with ⟨%S, Hreg, Ht0, Ht1, Ht2, Hhist, HP, HNP, Hids, HB, Hlin, Hops, Hturns,
+  icases Hi with ⟨%S, Hreg, Htr3, Hhist, HP, HNP, Hids, HB, Hlin, Hops, Hturns,
     Hconns, Hplacers, HcR, Hcur, Hrx, Hreqs, >%Hf, Hres⟩
   imod Hplacers
   iinv HPinv with Hp HPclose
@@ -253,7 +253,7 @@ theorem placeRight_intro_core (γ : GryffNames GF) (cid : Nat) :
       isplitl [Hfresh]
       · iexact Hfresh
       · iexact HPm
-    imod Hclose $$ [Hreg Ht0 Ht1 Ht2 Hhist HP HNP Hids HB Hlin Hops Hturns Hconns Hplacers HcR Hcur Hrx Hreqs Hres] with -
+    imod Hclose $$ [Hreg Htr3 Hhist HP HNP Hids HB Hlin Hops Hturns Hconns Hplacers HcR Hcur Hrx Hreqs Hres] with -
     · inext
       iexists { S with placers := S.placers.insert cid (-1) }
       iframe

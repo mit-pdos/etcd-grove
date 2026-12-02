@@ -10,7 +10,6 @@ translated by this repository (the part's own translations, or `Net/`'s). Genera
 module
 
 public import Proof.runtime.PkgInitExt
-public import Net.Code.net.rpc
 
 @[expose] public section
 
@@ -23,8 +22,7 @@ namespace EtcdGrove
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std
 
-theorem ExternalInit.net_rpc [GooseExts] [GoGlobalContext] :
-    ExternalInit pkg_id.net.rpc _root_.Perennial.net.rpc.initialize' := ⟨⟩
+
 
 end EtcdGrove
 end Perennial

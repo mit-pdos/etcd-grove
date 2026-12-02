@@ -17,6 +17,8 @@ namespace Perennial.gryff.pure
 
 open model kahn
 
+variable [GrN]
+
 theorem grun_append {c c'' : Cfg gNet} {l1 l2 : List Label} (h : GRun c (l1 ++ l2) c'') :
     ∃ c', GRun c l1 c' ∧ GRun c' l2 c'' := by
   induction l1 generalizing c with
@@ -27,13 +29,13 @@ theorem grun_append {c c'' : Cfg gNet} {l1 l2 : List Label} (h : GRun c (l1 ++ l
       obtain ⟨c', h1, h2⟩ := ih hr
       exact ⟨c', GRun.cons hs h1, h2⟩
 
-theorem grun_snoc {c c' c'' : Cfg gNet} {l : List Label} {i : Fin 3} {e : Ev} {x : List Ext}
+theorem grun_snoc {c c' c'' : Cfg gNet} {l : List Label} {i : Fin nR} {e : Ev} {x : List Ext}
     (h : GRun c l c') (hs : GStep c' i e c'' x) : GRun c (l ++ [(i, e)]) c'' := by
   induction h with
   | nil c => exact GRun.cons hs (GRun.nil _)
   | cons hs' _ ih => exact GRun.cons hs' (ih hs)
 
-theorem runFrom_snoc (i : Fin 3) (s : gNet.S) (es : List Ev) (e : Ev) :
+theorem runFrom_snoc (i : Fin nR) (s : gNet.S) (es : List Ev) (e : Ev) :
     runFrom gNet i s (es ++ [e]) =
       (runFrom gNet i s es).bind fun r =>
         (gNet.step i r.1 e).map fun r' => (r'.1, r.2 ++ r'.2) := by
@@ -51,15 +53,15 @@ theorem runFrom_snoc (i : Fin 3) (s : gNet.S) (es : List Ev) (e : Ev) :
       · rfl
       · simp only [Option.bind_some, Option.map_some]
         rcases gNet.step i s1 e with _ | ⟨s2, o2⟩ <;> simp
-theorem proj_append (l l' : List Label) (r : Fin 3) :
+theorem proj_append (l l' : List Label) (r : Fin nR) :
     projR (l ++ l') r = projR l r ++ projR l' r := by
   unfold projR proj
   exact (congrArg (List.map Prod.snd) (List.filter_append ..)).trans (List.map_append ..)
-theorem proj_single (i r : Fin 3) (e : Ev) :
+theorem proj_single (i r : Fin nR) (e : Ev) :
     projR [(i, e)] r = if i = r then [e] else [] := by
-  show List.map Prod.snd (List.filter (fun x : Fin 3 × Ev => decide (x.1 = r)) [(i, e)]) = _
+  show List.map Prod.snd (List.filter (fun x : Fin nR × Ev => decide (x.1 = r)) [(i, e)]) = _
   by_cases h : i = r <;> simp [h]
-theorem runP_snoc {r : Fin 3} {es : List Ev} {e : Ev} {s s' : RState} {o o' : List Out}
+theorem runP_snoc {r : Fin nR} {es : List Ev} {e : Ev} {s s' : RState} {o o' : List Out}
     (h0 : runP gNet r es = some (s, o)) (hs : gStep r s e = some (s', o')) :
     runP gNet r (es ++ [e]) = some (s', o ++ o') := by
   unfold runP at h0 ⊢
@@ -67,7 +69,7 @@ theorem runP_snoc {r : Fin 3} {es : List Ev} {e : Ev} {s s' : RState} {o o' : Li
   show Option.map (fun r' => (r'.1, o ++ r'.2)) (gStep r s e) = _
   rw [hs]; rfl
 
-theorem proj_snoc (l : List Label) (i r : Fin 3) (e : Ev) :
+theorem proj_snoc (l : List Label) (i r : Fin nR) (e : Ev) :
     projR (l ++ [(i, e)]) r = if i = r then projR l r ++ [e] else projR l r := by
   rw [proj_append, proj_single]; split <;> simp
 
@@ -79,15 +81,15 @@ theorem grun_cons_inv {c c' : Cfg gNet} {x : Label} {rest : List Label} (h : GRu
   cases h with
   | cons hs hr => exact ⟨_, _, hs, hr⟩
 
-theorem runP_nil (r : Fin 3) : runP gNet r (projR ([] : List Label) r) = some (gNet.init r, []) := rfl
+theorem runP_nil (r : Fin nR) : runP gNet r (projR ([] : List Label) r) = some (gNet.init r, []) := rfl
 
 /-- The configuration after the first `n` labels of a run holds the replicas' states `cutSt`. -/
 theorem grun_cut {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) (n : Nat) :
     ∃ cn, GRun (Cfg.init gNet) (l.take n) cn ∧ GRun cn (l.drop n) c ∧
-      ∀ r : Fin 3, ∃ o, runP gNet r (projR (l.take n) r) = some (cn.st r, o) := by
+      ∀ r : Fin nR, ∃ o, runP gNet r (projR (l.take n) r) = some (cn.st r, o) := by
   induction n with
   | zero =>
-    exact ⟨Cfg.init gNet, GRun.nil _, h, fun (r : Fin 3) => ⟨[], runP_nil r⟩⟩
+    exact ⟨Cfg.init gNet, GRun.nil _, h, fun (r : Fin nR) => ⟨[], runP_nil r⟩⟩
   | succ n ih =>
     obtain ⟨cn, h1, h2, h3⟩ := ih
     cases hd : l.drop n with
@@ -109,7 +111,7 @@ theorem grun_cut {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) 
         rw [List.take_add_one, hx]; rfl
       have ed : l.drop (n + 1) = rest := by
         rw [← List.drop_drop, hd]; rfl
-      refine ⟨c1, grun_of_eq et.symm (grun_snoc h1 hs), grun_of_eq ed.symm hr, fun (r : Fin 3) => ?_⟩
+      refine ⟨c1, grun_of_eq et.symm (grun_snoc h1 hs), grun_of_eq ed.symm hr, fun (r : Fin nR) => ?_⟩
       obtain ⟨s', o, hst, -, -, hst', -⟩ := hs
       change gStep i (cn.st i) e = some (s', o) at hst
       rw [et, proj_snoc]
@@ -125,14 +127,14 @@ theorem grun_cut {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) 
         have : c1.st r = cn.st r := by rw [hst']; exact if_neg (Ne.symm hir)
         rw [this]; exact h0
 
-theorem stOf_of_runP {r : Fin 3} {es : List Ev} {s : RState} {o : List Out}
+theorem stOf_of_runP {r : Fin nR} {es : List Ev} {s : RState} {o : List Out}
     (h : runP gNet r es = some (s, o)) : stOf r es = s := by
   simp [stOf, h]
 
 /-- **A run's label `n`**: replica `r`'s step from `cutSt l n r` is `.ok`, its result is the
 state at `n + 1`, its outputs are `outsAt l n`; the other replicas do not move. -/
 theorem grun_label {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) {n : Nat}
-    {r : Fin 3} {e : Ev} (hn : l[n]? = some (r, e)) :
+    {r : Fin nR} {e : Ev} (hn : l[n]? = some (r, e)) :
     ∃ s' o, stepR r (cutSt l n r) e = .ok (s', o) ∧ cutSt l (n + 1) r = s' ∧
       (∀ q, q ≠ r → cutSt l (n + 1) q = cutSt l n q) ∧ outsAt l n = o ∧
       (∀ m, e.recv = some m → ∃ cn : Cfg gNet, m ∈ cn.inflight r ∧
@@ -146,7 +148,7 @@ theorem grun_label {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c
     change gStep r (cn.st r) e = some (s', o) at hst
     change ∀ m, e.recv = some m → m ∈ cn.inflight r at hrecv
     change c1.st = fun j => if j = r then s' else cn.st j at hst' 
-    have hc : ∀ q : Fin 3, cutSt l n q = cn.st q := fun q => by
+    have hc : ∀ q : Fin nR, cutSt l n q = cn.st q := fun q => by
       obtain ⟨o', h'⟩ := h3 q; exact stOf_of_runP h'
     have et : l.take (n + 1) = l.take n ++ [(r, e)] := by
       rw [List.take_add_one, hn]; rfl
@@ -171,6 +173,8 @@ namespace Perennial.gryff.pure
 
 open model kahn
 
+variable [GrN]
+
 /-- Replica `r`'s `j`-th event in a run is some label `n` of it, with `r`'s first `j` events
 before it. -/
 theorem snoc_ind {α : Type} {P : List α → Prop} (h0 : P [])
@@ -181,7 +185,7 @@ theorem snoc_ind {α : Type} {P : List α → Prop} (h0 : P [])
   | nil => exact h0
   | cons x m ih => rw [List.reverse_cons]; exact hs _ _ ih
 
-theorem proj_index (l : List Label) (r : Fin 3) {j : Nat} {e : Ev} (hj : (projR l r)[j]? = some e) :
+theorem proj_index (l : List Label) (r : Fin nR) {j : Nat} {e : Ev} (hj : (projR l r)[j]? = some e) :
     ∃ n, l[n]? = some (r, e) ∧ projR (l.take n) r = (projR l r).take j := by
   revert j e
   refine snoc_ind (P := fun l => ∀ {j : Nat} {e : Ev}, (projR l r)[j]? = some e →

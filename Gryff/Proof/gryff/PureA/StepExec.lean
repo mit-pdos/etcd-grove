@@ -16,6 +16,8 @@ namespace Perennial.gryff.pureA
 
 open Perennial Perennial.gryff.model Perennial.gryff.pure Perennial.gryff.kahn
 
+variable [GrN]
+
 theorem simFrame_setInst' {s t : RState} {q i : w32} {cp cp' : Copy} (ht : SimFrame s t)
     (hst : t.inst = s.inst) (hc : s.inst q i = some cp) (hs : CopySim cp cp') :
     SimFrame s (t.setInst q i cp') := by
@@ -37,7 +39,7 @@ theorem stepExec_sim {s s' : RState} {q i : w32} {o : List Out} (h : stepExec s 
     | exact quietO_nil
     | exact quietO_single (sendTo_send asm) rfl)
 
-theorem inv_exec {c c1 : Cfg gNet} {G : GG} {a : Fin 3} {q0 i0 : w32} {s' : RState}
+theorem inv_exec {c c1 : Cfg gNet} {G : GG} {a : Fin nR} {q0 i0 : w32} {s' : RState}
     {o : List Out} (I : CInv c G) (hp : Post c a (.exec q0 i0) s' o c1)
     (h : stepR a (c.st a) (.exec q0 i0) = .ok (s', o)) : StepInv c c1 G :=
   inv_sim I hp (stepExec_sim h).1 (stepExec_sim h).2

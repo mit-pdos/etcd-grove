@@ -60,10 +60,10 @@ theorem coe_slot (s : RState) (q i : w32) (hb : model.inBox q i = true) :
       match s.inst q i with
       | some c => decide (c.status = model.St.COMMITTED ∨ c.status = model.St.EXECUTED)
       | none => false := by
-  simp only [model.inBox, decide_eq_true_eq] at hb
+  simp only [model.nR_three_int, model.inBox, decide_eq_true_eq] at hb
   have hq : BitVec.ofInt 32 (sint.Z q) = q := BitVec.ofInt_toInt
   have hi : BitVec.ofInt 32 (sint.Z i) = i := BitVec.ofInt_toInt
-  simp only [committedOrExecuted, model.committedCopy, hq, hi, if_pos hb]
+  simp only [model.nR_three_int, committedOrExecuted, model.committedCopy, hq, hi, if_pos hb]
   rcases s.inst q i with _ | c
   · rfl
   · by_cases h : c.status = model.St.COMMITTED ∨ c.status = model.St.EXECUTED <;> simp [h]

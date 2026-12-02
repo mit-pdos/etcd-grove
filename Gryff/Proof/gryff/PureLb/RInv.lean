@@ -15,8 +15,10 @@ namespace Perennial.gryff.pure
 
 open model kahn proto dsverify_lab.harness
 
+variable [GrN]
+
 /-- **`RInv` is kept by every step.** -/
-theorem rinv_step {l : List Label} {c c' : Cfg gNet} {i : Fin 3} {e : Ev} {x : List Ext}
+theorem rinv_step {l : List Label} {c c' : Cfg gNet} {i : Fin nR} {e : Ev} {x : List Ext}
     (h : GRun (Cfg.init gNet) l c) (hi : RInv l c) (hs : GStep c i e c' x) :
     RInv (l ++ [(i, e)]) c' := by
   obtain ⟨s', o, hst⟩ := StepAt.of h hs

@@ -238,7 +238,7 @@ theorem acc_dial (γ : GryffNames GF) (a : GoString) (c : Nat) (hs : w32) (Y : L
     protoPrefix (gryffWireP γ a) c (u32Le hs ++ Y) ⊢
       ∃ body, ⌜Y <+: body⌝ ∗
         ((∃ (id dst : w32), ⌜hs = id ||| peerMark ∧ id < peerMark⌝ ∗ □ peerRole γ a id ∗
-            □ portId γ a dst ∗ peerStreamOk γ.proto (rid3 id) (rid3 dst) body) ∨
+            □ portId γ a dst ∗ peerStreamOk γ.proto (ridOfW id) (ridOfW dst) body) ∨
          (⌜hs < peerMark⌝ ∗ clientConnAt γ hs c ∗ ∃ last, clientReqsOk γ hs last body)) := by
   iintro #Hp
   unfold protoPrefix
@@ -322,7 +322,7 @@ theorem acc_peer_reader (γ : GryffNames GF) (a : GoString) (ha : a ∈ replicaA
     subst Hd
     have heq := or_peerMark_inj _ _ (W32_lt_peerMark q) Hid.2 Hid.1
     subst heq
-    rw [rid3_W32, rid3_W32] at *
+    rw [ridOfW_W32, ridOfW_W32] at *
     imodintro
     iexists body
     iframe Hps
@@ -354,7 +354,7 @@ theorem acc_peer_writer (γ : GryffNames GF) (a : GoString) (ha : a ∈ replicaA
   isplitr
   · ipureintro; exact ⟨rfl, W32_lt_peerMark q⟩
   iframe Hk
-  rw [rid3_W32, rid3_W32]
+  rw [ridOfW_W32, ridOfW_W32]
   iexact Hps
 
 /-- The accepted client connection's reader bridge (`clientConnIn`'s peek). -/
@@ -477,7 +477,7 @@ theorem dial_reader (γ : GryffNames GF) (a : GoString) (ha : a ∈ replicaAddrs
     subst Hd
     have heq := or_peerMark_inj _ _ (W32_lt_peerMark k) Hid.2 Hid.1
     subst heq
-    rw [rid3_W32, rid3_W32]
+    rw [ridOfW_W32, ridOfW_W32]
     imodintro
     iexists full
     iframe Hps

@@ -8,7 +8,7 @@ import (
 )
 
 // tracedFSM is a raft.FSM and nothing more (W's): not a raft.BatchingFSM or a
-// raft.ConfigurationStore (the kit's service.Store is one: hidden here), so raft calls Apply once
+// raft.ConfigurationStore (the driver's service.Store is one: hidden here), so raft calls Apply once
 // per command entry, in order, and never passes it a configuration entry.
 type tracedFSM struct {
 	inner *service.Store
