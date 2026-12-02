@@ -54,7 +54,6 @@ public import SpecPlan.Spec.PkgInit.google_golang_org.grpc.tap
 public import SpecPlan.Spec.PkgInit.google_golang_org.grpc.internal.serviceconfig
 public import Perennial.Proof.sync.atomic.Base
 public import Perennial.Proof.bytes.Base
-public import SpecPlan.Spec.PkgInit.golang_org.x.net.trace
 
 @[expose] public section
 noncomputable section

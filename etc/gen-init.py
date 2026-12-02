@@ -5160,8 +5160,8 @@ trust-boundary axiom `opaqueInitsOk`).'''), ['ErrPreconditionViolated'])
 
 
 # (grpc-model, 2026-12-02, #81 G0) grpc's whole model package translated with its bodies, and the small
-# packages it imports translated with theirs: their initializers, proved (no axiom but `binarylog`'s and
-# `x/net/trace`'s, pending #81's decision)
+# packages it imports translated with theirs: their initializers, proved (no axiom but `binarylog`'s;
+# `x/net/trace` no longer imported, #81 D3)
 
 
 def status_error_steps(x):

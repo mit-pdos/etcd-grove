@@ -52,7 +52,6 @@ public import Code.google_golang_org.grpc.tap
 public import Code.google_golang_org.grpc.internal.serviceconfig
 public import Perennial.Code.sync.atomic
 public import Perennial.Code.bytes
-public import Code.golang_org.x.net.trace
 public import Perennial.Golang.Defn
 public import TrustedCode.google_golang_org.grpc
 
@@ -24381,7 +24380,7 @@ noncomputable def stringer.String.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0"))))))
 
-/-- go: trace_withtrace.go:29:6 -/
+/-- go: trace_withtrace.go:36:6 -/
 noncomputable def newTrace.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "family"
   (Lam "title"
@@ -24389,17 +24388,12 @@ noncomputable def newTrace.impl [GooseExts] [GoGlobalContext] : val :=
   (Seq (App (Val exceptionDo)
   (Let "title" (App (Val (GoInstruction (GoAlloc go.string))) (Var "title"))
   (Let "family" (App (Val (GoInstruction (GoAlloc go.string))) (Var "family"))
-  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "family"))
-  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "title"))
-  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.golang_org.x.net.trace.New []))) (Val #())) (Var "$a0")) (Var "$a1"))))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (Val doReturn)
-  (Val #()))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore traceLog.ty))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (Let "$a0" (App (Val (GoInstruction (Convert notModelled.ty (go.GoType.InterfaceType [])))) (Val #(go!"tracing (EnableTracing)")))
+  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0")))))))
   (App (Val (GoInstruction (GoLoad traceLog.ty))) (Var "$res0"))))))
 
-/-- go: trace_withtrace.go:33:6 -/
+/-- go: trace_withtrace.go:40:6 -/
 noncomputable def newTraceContext.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ctx"
   (Lam "tr"
@@ -24407,17 +24401,12 @@ noncomputable def newTraceContext.impl [GooseExts] [GoGlobalContext] : val :=
   (Seq (App (Val exceptionDo)
   (Let "tr" (App (Val (GoInstruction (GoAlloc traceLog.ty))) (Var "tr"))
   (Let "ctx" (App (Val (GoInstruction (GoAlloc _root_.Perennial.context.Context.ty))) (Var "ctx"))
-  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.context.Context.ty))) (Var "ctx"))
-  (Let "$a1" (App (Val (GoInstruction (GoLoad traceLog.ty))) (Var "tr"))
-  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.golang_org.x.net.trace.NewContext []))) (Val #())) (Var "$a0")) (Var "$a1"))))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (Val doReturn)
-  (Val #()))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore _root_.Perennial.context.Context.ty))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (Let "$a0" (App (Val (GoInstruction (Convert notModelled.ty (go.GoType.InterfaceType [])))) (Val #(go!"tracing (EnableTracing)")))
+  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0")))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.context.Context.ty))) (Var "$res0"))))))
 
-/-- go: trace_withtrace.go:37:6 -/
+/-- go: trace_withtrace.go:44:6 -/
 noncomputable def newTraceEventLog.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "family"
   (Lam "title"
@@ -24425,14 +24414,9 @@ noncomputable def newTraceEventLog.impl [GooseExts] [GoGlobalContext] : val :=
   (Seq (App (Val exceptionDo)
   (Let "title" (App (Val (GoInstruction (GoAlloc go.string))) (Var "title"))
   (Let "family" (App (Val (GoInstruction (GoAlloc go.string))) (Var "family"))
-  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "family"))
-  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "title"))
-  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.golang_org.x.net.trace.NewEventLog []))) (Val #())) (Var "$a0")) (Var "$a1"))))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (Val doReturn)
-  (Val #()))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore traceEventLog.ty))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (Let "$a0" (App (Val (GoInstruction (Convert notModelled.ty (go.GoType.InterfaceType [])))) (Val #(go!"tracing (EnableTracing)")))
+  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0")))))))
   (App (Val (GoInstruction (GoLoad traceEventLog.ty))) (Var "$res0"))))))
 
 /-- The package variables goose does not translate (the `skip` entries of the package's
@@ -24447,13 +24431,12 @@ noncomputable def skipped' : List go.SkippedVar := [
   ⟨"google.golang.org/grpc.modelChooseRandom", "Its initializer calls, besides literals of constants and other variables' values: `os.Getenv` reads\nthe environment. So it terminates, cannot panic and has no effect beyond its variable.", "var modelChooseRandom = os.Getenv(\"GRPC_MODEL_CHOOSE\") == \"random\""⟩]
 
 noncomputable instance info' : PkgInfo pkg_id.google_golang_org.grpc where
-  pkgImportedPkgs := [pkg_id.time, pkg_id.google_golang_org.grpc.backoff, pkg_id.context, pkg_id.io, pkg_id.google_golang_org.grpc.codes, pkg_id.google_golang_org.grpc.status, pkg_id.errors, pkg_id.fmt, pkg_id.math, pkg_id.net.url, pkg_id.strings, pkg_id.sync, pkg_id.google_golang_org.grpc.connectivity, pkg_id.google_golang_org.grpc.internal, pkg_id.google_golang_org.grpc.keepalive, pkg_id.google_golang_org.grpc.resolver, pkg_id.google_golang_org.grpc.internal.resolver.passthrough, pkg_id.google_golang_org.grpc.internal.resolver.unix, pkg_id.google_golang_org.grpc.resolver.dns, pkg_id.google_golang_org.grpc.encoding, pkg_id.google_golang_org.grpc.encoding.proto, pkg_id.google_golang_org.grpc.mem, pkg_id.net, pkg_id.google_golang_org.grpc.channelz, pkg_id.google_golang_org.grpc.credentials, pkg_id.google_golang_org.grpc.credentials.insecure, pkg_id.google_golang_org.grpc.internal.backoff, pkg_id.google_golang_org.grpc.internal.binarylog, pkg_id.google_golang_org.grpc.stats, pkg_id.os, pkg_id.google_golang_org.grpc.internal.transport.networktype, pkg_id.google_golang_org.grpc.serviceconfig, pkg_id.encoding.base64, pkg_id.strconv, pkg_id.unicode.utf8, pkg_id.google_golang_org.grpc.metadata, pkg_id.encoding.binary, pkg_id.google_golang_org.grpc.internal.grpcutil, pkg_id.google_golang_org.grpc.internal.metadata, pkg_id.google_golang_org.grpc.internal.status, pkg_id.google_golang_org.grpc.peer, pkg_id.google_golang_org.protobuf.proto, pkg_id.compress.gzip, pkg_id.net.http, pkg_id.google_golang_org.grpc.grpclog, pkg_id.google_golang_org.grpc.internal.grpcsync, pkg_id.google_golang_org.grpc.internal.stats, pkg_id.google_golang_org.grpc.tap, pkg_id.google_golang_org.grpc.internal.serviceconfig, pkg_id.sync.atomic, pkg_id.bytes, pkg_id.golang_org.x.net.trace]
+  pkgImportedPkgs := [pkg_id.time, pkg_id.google_golang_org.grpc.backoff, pkg_id.context, pkg_id.io, pkg_id.google_golang_org.grpc.codes, pkg_id.google_golang_org.grpc.status, pkg_id.errors, pkg_id.fmt, pkg_id.math, pkg_id.net.url, pkg_id.strings, pkg_id.sync, pkg_id.google_golang_org.grpc.connectivity, pkg_id.google_golang_org.grpc.internal, pkg_id.google_golang_org.grpc.keepalive, pkg_id.google_golang_org.grpc.resolver, pkg_id.google_golang_org.grpc.internal.resolver.passthrough, pkg_id.google_golang_org.grpc.internal.resolver.unix, pkg_id.google_golang_org.grpc.resolver.dns, pkg_id.google_golang_org.grpc.encoding, pkg_id.google_golang_org.grpc.encoding.proto, pkg_id.google_golang_org.grpc.mem, pkg_id.net, pkg_id.google_golang_org.grpc.channelz, pkg_id.google_golang_org.grpc.credentials, pkg_id.google_golang_org.grpc.credentials.insecure, pkg_id.google_golang_org.grpc.internal.backoff, pkg_id.google_golang_org.grpc.internal.binarylog, pkg_id.google_golang_org.grpc.stats, pkg_id.os, pkg_id.google_golang_org.grpc.internal.transport.networktype, pkg_id.google_golang_org.grpc.serviceconfig, pkg_id.encoding.base64, pkg_id.strconv, pkg_id.unicode.utf8, pkg_id.google_golang_org.grpc.metadata, pkg_id.encoding.binary, pkg_id.google_golang_org.grpc.internal.grpcutil, pkg_id.google_golang_org.grpc.internal.metadata, pkg_id.google_golang_org.grpc.internal.status, pkg_id.google_golang_org.grpc.peer, pkg_id.google_golang_org.protobuf.proto, pkg_id.compress.gzip, pkg_id.net.http, pkg_id.google_golang_org.grpc.grpclog, pkg_id.google_golang_org.grpc.internal.grpcsync, pkg_id.google_golang_org.grpc.internal.stats, pkg_id.google_golang_org.grpc.tap, pkg_id.google_golang_org.grpc.internal.serviceconfig, pkg_id.sync.atomic, pkg_id.bytes]
 
 noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (App (Val (package.init pkg_id.google_golang_org.grpc)) (Lam BAnon
   (App (Val exceptionDo)
-  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -24857,8 +24840,6 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val _root_.Perennial.sync.atomic.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.bytes.initialize') (Val #()))))))
-  (App (Val doExecute)
-  (App (Val _root_.Perennial.golang_org.x.net.trace.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val (go.GlobalAlloc DefaultBackoffConfig BackoffConfig.ty)) (Val #()))))))
   (App (Val doExecute)

@@ -146,7 +146,13 @@ program whose behavior depends on how many connections carry its calls is outsid
 (otelgrpc's `TagConn` returns its context and its `HandleConn` does nothing, v0.71.0
 `stats_handler.go:95-101`, so etcd's is not); no HTTP/2 framing, no server workers. `RegisterService` does not make
 grpc-go's reflection check of the handler's type (grpc-go exits when it fails; generated code cannot
-fail it).
+fail it). *Not imported* (2026-12-02, decision D3 of `notes/grpc-tcb-end-state.md`): grpc-go's
+`trace_withtrace.go` imports `golang.org/x/net/trace`; the model's does not (its `newTrace`,
+`newTraceContext`, `newTraceEventLog` panic `NotModelled`; grpc-go calls them only under
+`EnableTracing`, which is false for good: grpc's package fact `grpcInit`). The import's only effect a
+program could observe was x/net/trace's `init` registering the HTTP handlers `/debug/requests` and
+`/debug/events` on `http.DefaultServeMux`: the model does not register them, and the claim covers only
+programs that do not rely on those handlers.
 
 ## The third-party library models (`gods/`, `concurrent-map/`)
 

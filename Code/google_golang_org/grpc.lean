@@ -415,7 +415,6 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_internal_serviceconfig_Assumption : _root_.Perennial.google_golang_org.grpc.internal.serviceconfig.Assumptions
   import_atomic_Assumption : _root_.Perennial.sync.atomic.Assumptions
   import_bytes_Assumption : _root_.Perennial.bytes.Assumptions
-  import_trace_Assumption : _root_.Perennial.golang_org.x.net.trace.Assumptions
 
 attribute [instance] Assumptions.BackoffConfig_instance
   Assumptions.ConnectParams_instance
@@ -812,7 +811,6 @@ attribute [instance] Assumptions.BackoffConfig_instance
   Assumptions.import_internal_serviceconfig_Assumption
   Assumptions.import_atomic_Assumption
   Assumptions.import_bytes_Assumption
-  Assumptions.import_trace_Assumption
 
 end google_golang_org.grpc
 

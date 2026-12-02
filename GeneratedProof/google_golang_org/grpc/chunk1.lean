@@ -10,7 +10,6 @@ public import GeneratedProof.encoding.base64
 public import Perennial.GeneratedProof.encoding.binary
 public import Perennial.GeneratedProof.errors
 public import Perennial.GeneratedProof.fmt
-public import GeneratedProof.golang_org.x.net.trace
 public import GeneratedProof.google_golang_org.grpc.backoff
 public import GeneratedProof.google_golang_org.grpc.channelz
 public import GeneratedProof.google_golang_org.grpc.codes

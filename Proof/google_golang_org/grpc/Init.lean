@@ -55,7 +55,6 @@ public import Perennial.Proof.unicode.utf8.Link
 public import Proof.compress.gzip.Init
 public import Proof.encoding.base64.Init
 public import Proof.go_etcd_io.raft.v3.Init
-public import Proof.golang_org.x.net.trace.Init
 public import Proof.google_golang_org.grpc.backoff.Init
 public import Proof.google_golang_org.grpc.channelz.Init
 public import Proof.google_golang_org.grpc.codes.Init

@@ -551,11 +551,6 @@ instance compress_gzip_is_pkg_init_inst : IsPkgInit (IProp GF) pkg_id.compress.g
 instance compress_gzip_get_is_pkg_init_wf_inst :
     GetIsPkgInitWf (IProp GF) pkg_id.compress.gzip :=
   build_get_is_pkg_init_wf
-instance golang_org_x_net_trace_is_pkg_init_inst : IsPkgInit (IProp GF) pkg_id.golang_org.x.net.trace :=
-  define_is_pkg_init iprop(True)
-instance golang_org_x_net_trace_get_is_pkg_init_wf_inst :
-    GetIsPkgInitWf (IProp GF) pkg_id.golang_org.x.net.trace :=
-  build_get_is_pkg_init_wf
 namespace google_golang_org.grpc.backoff
 
 /-- **`backoff`'s package fact** (grpc-model, 2026-12-02, #81 G0): `DefaultConfig` holds its literal for

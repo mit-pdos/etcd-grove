@@ -23,7 +23,6 @@ public import Perennial.Proof.unicode.utf8.Link
 public import Proof.compress.gzip.Init
 public import Proof.encoding.base64.InitLinked
 public import Proof.go_etcd_io.raft.v3.Init
-public import Proof.golang_org.x.net.trace.Init
 public import Proof.google_golang_org.grpc.backoff.Init
 public import Proof.google_golang_org.grpc.channelz.Init
 public import Proof.google_golang_org.grpc.codes.InitLinked
@@ -136,7 +135,6 @@ theorem wp_initialize'_lb [HasExt reflectExt] (get_is_pkg_init : GoString → IP
   wp_apply wp_GlobalAlloc (V := GoInterface) ErrClientConnClosing _ as HErrClientConnClosing
   wp_apply wp_GlobalAlloc (V := Loc) unaryStreamDesc _ as HunaryStreamDesc
   wp_apply wp_GlobalAlloc (V := google_golang_org.grpc.BackoffConfig) DefaultBackoffConfig _ as HDefaultBackoffConfig
-  wp_apply (_root_.Perennial.golang_org.x.net.trace.wp_initialize'_lb _ Hinit.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd52⟩
   wp_apply (EtcdGrove.initLb_of_spec pkg_id.bytes _root_.Perennial.bytes.initialize'
       EtcdGrove.ExternalInit.bytes _root_.Perennial.bytes.wp_initialize' _ Hinit.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd51⟩
   wp_apply (EtcdGrove.initLb_of_spec pkg_id.sync.atomic _root_.Perennial.sync.atomic.initialize'
