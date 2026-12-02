@@ -352,8 +352,11 @@ EPAXOS_STAR_COPY = [
     "wire.State.KeyComparator", "wire.State.Nil", "wire.State.Noop", "wire.State.ScanPure",
     "wire.State.String",
     # (§12.6 step 2) the wire layer: the part's own hinges (`Model.Msg`, `Model.Bound`,
-    # `Interface.PeerWire`, `Interface.Marshal`) and what they need
-    "Model.Bound", "Model.Msg", "Interface.PeerWire", "Interface.Marshal"]
+    # `Interface.PeerWire`, `Interface.Marshal`), its own codec of the changed and new messages
+    # (`wire.Marshal.Epaxos{Fixed,PrepareReply{M,U},Validate{M,U},ValidateOK{M,U}}`, `wire.Results`),
+    # and the rest of the wire layer, copied
+    "Model.Bound", "Model.Msg", "Interface.PeerWire", "Interface.Marshal",
+    "wire.Results"]
 # Not yet: the deployment's functions (`examples.epaxosnet.{WellFormed,Deployment__Addrs,RPCAddr,host,
 # port,portAlone,itoa}`, their specs, `AddrFacts`, `DeployRepr`): the `Deployment` type they are about is
 # the top-level statement's (`Spec/.../examples/epaxosnet/TopLevelRobustness.lean`, through `DeployDefs`),
