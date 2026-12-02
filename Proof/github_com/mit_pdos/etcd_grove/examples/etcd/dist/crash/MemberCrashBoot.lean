@@ -94,7 +94,9 @@ crash (P4-1's gap 2). Over named hypotheses only:
 No stop law (route (c): the member never stops; `holdForever`). The plan: the boot allocates the slot `srvKeepInv`
 (at `.first false false false` from the fresh areas and raft's initial state, or `.restart false` from the image),
 runs `NewServer` by `hNS`, `Start` at `K = true` (`isServerBuiltC_of_gapK`), `Serve` by `hServe`, `holdForever`;
-the crash handler opens the slot (its `£ 2`), `memberKeepS_of_srvKeepAt`, then `hcrash`. The other callees by their
+the slot's crash token `token γt` (`srvKeepInv_alloc`) goes to the crash handler, which opens the slot with it and
+closes it on its crashed side (`memberKeepS_of_srvKeepInv`: its own `£ 1` strips the later, the slot's `£ 2` pays
+`memberKeepS` and `hcrash`), then `hcrash`. The other callees by their
 proved specs (`server.member_boot_dist`'s). -/
 theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]

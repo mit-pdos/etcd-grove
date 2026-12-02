@@ -237,11 +237,102 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 review D5 F-A1), read at the Go context `lctx` of the section's `go.Semantics`/`Assumptions` (as `MemberGen`'s `atCtx`:
 `L` itself when its context is `lctx`). (CS-8, 2026-12-02, etcd-grove-03's decision (2)) The body also holds two
 later credits `£ 2`, which the generation's crash handler takes with the content (P4-2's "two credits short":
-`memberGen_crash.law`'s `£ 1` and `memberKeepS`'s); a code step that opens the slot to move the phase puts them back. -/
+`memberGen_crash.law`'s `£ 1` and `memberKeepS`'s); a code step that opens the slot to move the phase puts them back.
+(P4-4, 2026-12-02, etcd-grove-03's option 1) The body is the content or the crashed side `crashed ∗ token γt` (kvraft's
+`udpBootBody` pattern): the generation's crash handler, which owns `token γt` (the boot gives it beside the run), takes
+the content and closes the slot on the crashed side; a code step refutes that side with `notCrashed` of `L`. -/
 def srvKeepInv (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName) (Kb Kbc : SrvKN GF → IProp GF)
+    (kr : SrvKeepKey GF) (γph γt : GName) (L : GooseLocalGS GF) : IProp GF :=
+  letI : HeapGS HasLC.hasLC GF := ⟨G, { L with goose_go_local_context := lctx }⟩
+  inv srvKeepN iprop((£ 2 ∗ ∃ ph, srvKeepPh γph (1 : Qp).half ph ∗ srvKeepAt γ id dd γd Kb Kbc kr ph) ∨
+    (crashed (hC := L.goose_crashGS) ∗ token γt))
+
+/-- The slot's content side (`srvKeepInv`'s left disjunct), at the generation `L`. -/
+def srvKeepBody (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName) (Kb Kbc : SrvKN GF → IProp GF)
     (kr : SrvKeepKey GF) (γph : GName) (L : GooseLocalGS GF) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, { L with goose_go_local_context := lctx }⟩
-  inv srvKeepN iprop(£ 2 ∗ ∃ ph, srvKeepPh γph (1 : Qp).half ph ∗ srvKeepAt γ id dd γd Kb Kbc kr ph)
+  iprop(£ 2 ∗ ∃ ph, srvKeepPh γph (1 : Qp).half ph ∗ srvKeepAt γ id dd γd Kb Kbc kr ph)
+
+theorem srvKeepInv_eq (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName) (Kb Kbc : SrvKN GF → IProp GF)
+    (kr : SrvKeepKey GF) (γph γt : GName) (L : GooseLocalGS GF) :
+    srvKeepInv (lctx := lctx) γ id dd γd Kb Kbc kr γph γt L =
+      inv srvKeepN iprop(srvKeepBody (lctx := lctx) γ id dd γd Kb Kbc kr γph L ∨
+        (crashed (hC := L.goose_crashGS) ∗ token γt)) := rfl
+
+instance srvKeepInv_persistent (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName)
+    (Kb Kbc : SrvKN GF → IProp GF) (kr : SrvKeepKey GF) (γph γt : GName) (L : GooseLocalGS GF) :
+    Persistent (srvKeepInv (lctx := lctx) γ id dd γd Kb Kbc kr γph γt L) := by
+  rw [srvKeepInv_eq]; infer_instance
+
+/-- **The slot allocated at a generation's boot** (P4-4): from its content, the slot, its crash token (for the
+generation's crash handler) and the other half of the phase. -/
+theorem srvKeepInv_alloc (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName) (Kb Kbc : SrvKN GF → IProp GF)
+    (kr : SrvKeepKey GF) (L : GooseLocalGS GF) (ph : SrvKeepPh) (E : CoPset) :
+    ⊢ £ 2 -∗ (letI : HeapGS HasLC.hasLC GF := ⟨G, { L with goose_go_local_context := lctx }⟩
+        srvKeepAt γ id dd γd Kb Kbc kr ph) ={E}=∗
+      ∃ γph γt, srvKeepInv (lctx := lctx) γ id dd γd Kb Kbc kr γph γt L ∗
+        srvKeepPh (hG := ⟨G, L⟩) γph (1 : Qp).half ph ∗ token (GF := GF) γt := by
+  iintro Hlc Hat
+  imod ghostVar_alloc (GF := GF) ph with ⟨%γph, Hw⟩
+  icases (ghostVar_split_half (GF := GF) γph 1 ph).1 $$ Hw with ⟨Hw1, Hw2⟩
+  imod token_alloc (GF := GF) with ⟨%γt, Htk⟩
+  imod inv_alloc srvKeepN E iprop(srvKeepBody (lctx := lctx) γ id dd γd Kb Kbc kr γph L ∨
+      (crashed (hC := L.goose_crashGS) ∗ token γt)) $$ [Hlc Hat Hw1] with #Hinv
+  · inext
+    ileft
+    unfold srvKeepBody srvKeepPh
+    iframe Hlc
+    iexists ph
+    iframe Hw1 Hat
+  imodintro
+  iexists γph, γt
+  rw [srvKeepInv_eq]
+  unfold srvKeepPh
+  iframe Hinv Hw2 Htk
+
+/-- **The slot at the generation's crash** (P4-4): with the slot's crash token and `crashed` of `L`, the content
+(its two credits out from under the later), the slot closed on its crashed side. -/
+theorem srvKeepInv_crash (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName) (Kb Kbc : SrvKN GF → IProp GF)
+    (kr : SrvKeepKey GF) (γph γt : GName) (L : GooseLocalGS GF) (E : CoPset) (hE : ↑srvKeepN ⊆ E) :
+    ⊢ srvKeepInv (lctx := lctx) γ id dd γd Kb Kbc kr γph γt L -∗ crashed (hC := L.goose_crashGS) -∗
+      token (GF := GF) γt ={E}=∗
+      £ 2 ∗ ▷ (letI : HeapGS HasLC.hasLC GF := ⟨G, { L with goose_go_local_context := lctx }⟩
+        iprop(∃ ph, srvKeepPh γph (1 : Qp).half ph ∗ srvKeepAt γ id dd γd Kb Kbc kr ph)) := by
+  iintro #Hinv #Hcr Htk
+  rw [srvKeepInv_eq]
+  imod inv_acc hE $$ Hinv with ⟨Hb, Hclose⟩
+  icases later_or.1 $$ Hb with (Hb | ⟨-, >Htk'⟩)
+  rotate_left
+  · iexfalso; iapply token_exclusive $$ Htk Htk'
+  unfold srvKeepBody
+  icases Hb with ⟨>Hlc, Hb⟩
+  imod Hclose $$ [Htk] with -
+  · inext
+    iright
+    iframe Hcr Htk
+  imodintro
+  iframe Hlc Hb
+
+/-- **The slot opened by a code step of the generation `L`** (P4-4): `notCrashed` of `L` refutes the crashed side;
+the step closes it with the content. -/
+theorem srvKeepInv_acc (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName) (Kb Kbc : SrvKN GF → IProp GF)
+    (kr : SrvKeepKey GF) (γph γt : GName) (L : GooseLocalGS GF) (E : CoPset) (hE : ↑srvKeepN ⊆ E) :
+    ⊢ srvKeepInv (lctx := lctx) γ id dd γd Kb Kbc kr γph γt L -∗ notCrashed (hC := L.goose_crashGS) ={E, E \ ↑srvKeepN}=∗
+      notCrashed (hC := L.goose_crashGS) ∗ ▷ srvKeepBody (lctx := lctx) γ id dd γd Kb Kbc kr γph L ∗
+      (▷ srvKeepBody (lctx := lctx) γ id dd γd Kb Kbc kr γph L ={E \ ↑srvKeepN, E}=∗ True) := by
+  iintro #Hinv Hnc
+  rw [srvKeepInv_eq]
+  imod inv_acc hE $$ Hinv with ⟨Hb, Hclose⟩
+  icases later_or.1 $$ Hb with (Hb | ⟨>Hcr, -⟩)
+  rotate_left
+  · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
+  imodintro
+  iframe Hnc Hb
+  iintro Hb
+  iapply Hclose
+  inext
+  ileft
+  iexact Hb
 
 end slot
 

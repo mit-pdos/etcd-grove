@@ -559,7 +559,7 @@ def srvKeepRowF (γ : SrvRaft) (id : w64) (dd : GoString) (γrn : RNNames GF) : 
     (γrn.wal.h.r, γrn.wal.h.jr) ∈ γrn.wal.h.R ∧ γrn.wal.h.r ≠ dd ∧ IsUnder γrn.wal.h.r γrn.wal.h.dir⌝)
 
 /-- **The crash-aware `NewServer` law on a member machine** (CS-8; P4-2's text): at the generation `L`, the phase
-variable `γph`, the slot's key `kr` and the backend's keeps `Kb`/`Kbc` (P4: `memberKbOf`/`memberKbcOf`), the dist
+variable `γph`, the slot's crash token's name `γt` (P4-4: the slot's crashed side), the slot's key `kr` and the backend's keeps `Kb`/`Kbc` (P4: `memberKbOf`/`memberKbcOf`), the dist
 arm at the data directory's state `ds` with its keep-dependent rows in the slot `srvKeepInv`:
 - fresh: before, the WAL's slot without the area's crash token (`wal.bootResK`), raft's vacancy without its crash
   token (`nodeVacantA`), the slot at the key `srvKeyF ρ` and half of its phase at `.first false false false`
@@ -576,12 +576,12 @@ keeps the backend's open can produce (at `Kb = False` it is false, P4-2's point)
 `memberKbcOf`. -/
 abbrev NewServer.crashAware_dist.law [π : Net.NetProtoGS] (ds : DataDir) (on cmp : Bool)
     (KbL KbcL : GooseLocalGS GF → SrvKN GF → IProp GF) : Prop :=
-  ∀ (L : GooseLocalGS GF) (γph : GName) (kr : SrvKeepKey GF),
+  ∀ (L : GooseLocalGS GF) (γph γt : GName) (kr : SrvKeepKey GF),
   let Kb := KbL L; let Kbc := KbcL L
   match ds with
   | .fresh => NewServer.specArmF_distK (GF := GF) (hG := hG) on cmp
       (fun cfg γ id ρ γd => iprop(⌜kr = srvKeyF ρ⌝ ∗ wal.bootResK cfg ∗ (∃ x, nodeVacantA γ.cl id x) ∗
-        srvKeepInv (lctx := hG.goose_localGS.goose_go_local_context) γ id cfg.DataDir' γd Kb Kbc kr γph L ∗ srvKeepPh γph (1 : Qp).half (.first false false false)))
+        srvKeepInv (lctx := hG.goose_localGS.goose_go_local_context) γ id cfg.DataDir' γd Kb Kbc kr γph γt L ∗ srvKeepPh γph (1 : Qp).half (.first false false false)))
       (fun cfg γ id γrn => iprop(srvKeepPh γph (1 : Qp).half (.restart true) ∗ srvKeepRowF γ id cfg.DataDir' γrn))
       (fun _ _ _ => iprop(∃ ph, srvKeepPh γph (1 : Qp).half ph))
   | .crash ρo S σ i A D mb M =>
@@ -589,7 +589,7 @@ abbrev NewServer.crashAware_dist.law [π : Net.NetProtoGS] (ds : DataDir) (on cm
         (fun cfg γ id => iprop(∃ (νk : WalNamesK GF) (h : WalH GF) (γm γd : GName),
           ⌜kr = srvKeyR ρo νk h γm D ∧ γ.snapLoc id = some γd⌝ ∗
           srvCrashImageRest γ ρo id cfg.DataDir' S σ i A D mb M γm ∗
-          srvKeepInv (lctx := hG.goose_localGS.goose_go_local_context) γ id cfg.DataDir' γd Kb Kbc kr γph L ∗ srvKeepPh γph (1 : Qp).half (.restart false)))
+          srvKeepInv (lctx := hG.goose_localGS.goose_go_local_context) γ id cfg.DataDir' γd Kb Kbc kr γph γt L ∗ srvKeepPh γph (1 : Qp).half (.restart false)))
         (fun cfg γ id γrn => iprop(srvKeepPh γph (1 : Qp).half (.restart true) ∗ srvKeepRowF γ id cfg.DataDir' γrn))
         (fun _ _ _ => iprop(∃ ph, srvKeepPh γph (1 : Qp).half ph))
 

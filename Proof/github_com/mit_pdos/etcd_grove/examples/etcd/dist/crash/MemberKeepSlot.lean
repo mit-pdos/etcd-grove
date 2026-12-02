@@ -121,6 +121,30 @@ theorem memberKeepS_of_srvKeepAt (C : etcd_dist.MemberCl) (cfg : go_etcd_io.etcd
     iframe Hrf Hdur Hwal Hsnap Hsp Hb
     ipureintro; exact hk
 
+/-- **The crash handler's step on the slot** (P4-4, option 1): with the handler's later credit, the slot's crash
+token and `crashed` of `L`, the slot opened (its content: `srvKeepInv_crash`, the later stripped by the handler's
+credit), closed on its crashed side, and the content turned into `memberKeepS` (`memberKeepS_of_srvKeepAt`, by
+one of the slot's two credits); the other credit is left for the crash law (`memberGen_crash.law`'s `£ 1`). -/
+theorem memberKeepS_of_srvKeepInv (C : etcd_dist.MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (id : w64) (γd : GName) (KeepB KeepBc : GooseLocalGS GF → SrvKN GF → IProp GF) (kr : SrvKeepKey GF)
+    (γph γt : GName) (L : GooseLocalGS GF) :
+    letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
+    memberClusterFacts C ∗ £ 1 ∗
+      srvKeepInv (lctx := lctx) C.γ id cfg.DataDir' γd (memberKbOf id KeepB L) (memberKbcOf id KeepBc L) kr γph γt L ∗
+      crashed (hC := L.goose_crashGS) ∗ token (GF := GF) γt ⊢ |={⊤}=>
+      £ 1 ∗ memberKeepS C cfg id (memberKeepFOf C cfg id KeepB KeepBc) KeepB KeepBc L := by
+  letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
+  iintro ⟨Hcf, Hlc, #Hinv, #Hcr, Htk⟩
+  imod srvKeepInv_crash (lctx := lctx) C.γ id cfg.DataDir' γd _ _ kr γph γt L ⊤ (fun _ _ => CoPset.mem_full)
+    $$ Hinv Hcr Htk with ⟨Hlc2, Hb⟩
+  imod lc_fupd_elim_later (E := ⊤) $$ Hlc Hb with Hb
+  icases Hb with ⟨%ph, -, Hat⟩
+  icases (lc_split (n := 1) (m := 1)).1 $$ Hlc2 with ⟨Hl1, Hl2⟩
+  imodintro
+  iframe Hl1
+  iapply memberKeepS_of_srvKeepAt C cfg id γd KeepB KeepBc kr L ph
+  iframe Hcf Hl2 Hat
+
 end defs
 
 end memberCrash
