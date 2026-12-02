@@ -394,6 +394,52 @@ theorem regs_strOk (γ : QNames) :
     · exact h1
     · exact h2 x hx
 
+/-- An input's command is ASCII (`inputOk`'s key and value are). -/
+theorem cmdOf_ascii (i : KIn) (h : inputOk i) : asciiOk (cmdOf i) := by
+  obtain ⟨-, -, -, hk, hv⟩ := h
+  intro b hb
+  unfold cmdOf at hb
+  split at hb
+  · simp only [List.mem_append] at hb
+    rcases hb with (hb | hb) | hb
+    · revert b hb; decide
+    · exact hk b hb
+    · exact hv b hb
+  · simp only [List.mem_append] at hb
+    rcases hb with hb | hb
+    · revert b hb; decide
+    · exact hk b hb
+
+/-- A registered batch is well formed: it marshals (item 7: `proto.MarshalPb.spec`'s premise). -/
+theorem regBatch_ok (x : GoString) (e : RegEntry)
+    (hnil : e = .nil → x = go!"nil")
+    (hsum : e = .sum → ∃ p : List Nat, x = summaryId p ∧ sumPerm p)
+    (hop : ∀ c j inp q t, e = .op c j inp q t → x = opId c j ∧ c < 6 ∧ j < 20 ∧ inputOk inp) :
+    batchOk (e.batch x) := by
+  have hx := regId_strOk x e hnil hsum hop
+  cases e with
+  | nil =>
+    refine ⟨by unfold i64Ok; simp [RegEntry.batch, nilBatch], ?_, by simp [RegEntry.batch, nilBatch]⟩
+    simp only [RegEntry.batch, nilBatch]; unfold strOk; decide
+  | sum =>
+    refine ⟨by unfold i64Ok; simp [RegEntry.batch], hx, ?_⟩
+    intro m hm; simp [RegEntry.batch] at hm; subst hm; exact hx
+  | op c j inp q t =>
+    obtain ⟨-, hc, -, hinp⟩ := hop c j inp q t rfl
+    refine ⟨by unfold i64Ok; simp [RegEntry.batch, clientName]; omega, hx, ?_⟩
+    intro m hm; simp [RegEntry.batch] at hm; subst hm
+    exact ascii_strOk' _ (cmdOf_ascii inp hinp)
+
+/-- **A registered batch marshals**: well formed, its encoding at most 192 bytes (F3). -/
+theorem batchReg_ok (γ : QNames) (x : GoString) (b : Batch) :
+    batchReg (GF := GF) γ x b ⊢ ⌜batchOk b ∧ (encBatch b).length ≤ 192⌝ := by
+  unfold batchReg
+  iintro ⟨%e, -, %h⟩
+  ipureintro
+  obtain ⟨hb, hnil, hsum, hop⟩ := h
+  subst hb
+  exact ⟨regBatch_ok x e hnil hsum hop, regBatch_len x e hnil hsum hop⟩
+
 /-- A proposer's message is well formed (`pmOk`) from its parts. -/
 theorem pmOk_of (sender index s prio pid tid : Int) (ids : List GoString) (bs : List Batch)
     (ds : List DSlot) (h1 : i64Ok sender) (h2 : i64Ok index) (h3 : i64Ok s) (h4 : i64Ok prio)

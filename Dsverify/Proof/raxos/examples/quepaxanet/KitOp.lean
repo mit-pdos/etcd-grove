@@ -235,41 +235,24 @@ theorem wp_Op (wp_Dial : net.Dial.spec (GF := GF) (hG := hG))
     simp only [show ¬ ((1 : Int) ≤ 0) from by decide, ite_false]
     wp_auto
     irename «$r0» => Hbp
-    ihave HCB : repCB «$r0_ptr» (DFrac.own 1) ⟨opId c n, clientName c, [cmdOf i.1]⟩ $$ [Hbp Hsl Hpm]
-    · unfold repCB repCBVal repList
-      iexists _
-      rw [ptCB_own]
-      iframe Hbp
-      isplitr
-      · ipureintro; exact stateOk_zero _
-      iexists [pm]
-      iframe Hsl
-      isplitr
-      · ipureintro; exact ⟨name_sender c hc, rfl, rfl⟩
-      isplitr
-      · ipureintro; rfl
-      iapply BigSepL.bigSepL_cons.2
+    ihave #Hcl : isPkgInit (PROP := IProp GF) pkg_id.raxos.proto.client $$ []
+    · iPkgInit
+    imod cbRoC_freeze ⊤ «$r0_ptr» _ [pm] ⟨opId c n, clientName c, [cmdOf i.1]⟩ (name_sender c hc)
+        rfl rfl (stateOk_zero _) $$ Hcl Hbp Hsl [Hpm] with #HCB
+    · iapply BigSepL2.bigSepL2_cons.2
       isplitl
-      · iexists cmdOf i.1
-        isplitr
-        · ipureintro; rfl
-        unfold repCSingle
-        iexists _
-        rw [ptCSingle_own]
-        iframe Hpm
-        ipureintro; exact ⟨stateOk_zero _, rfl, rfl⟩
-      · iapply BigSepL.bigSepL_nil.2; iempintro
+      · iexists _; iframe Hpm; ipureintro; exact ⟨rfl, rfl, stateOk_zero _⟩
+      · iapply BigSepL2.bigSepL2_nil.2; iempintro
     ihave %Hrl := ownSlice_len _ _ _ $$ Hrls
     rw [BigSepL.bigSepL_map] at *
     ihave HI : (∃ j : w64, "i" ∷ i_ptr ↦ j ∗ "r" ∷ (∃ rl : Loc, r_ptr ↦ rl) ∗
-        "HCB" ∷ repCB «$r0_ptr» (DFrac.own 1) ⟨opId c n, clientName c, [cmdOf i.1]⟩ ∗
         "Hts" ∷ ([∗list] k ∈ List.range' (sint.nat j + 1) (5 - sint.nat j),
           ticketTok γ (((k : Nat) : Int), c, n)) ∗
-        "%Hj" ∷ ⌜0 ≤ sint.Z j ∧ sint.Z j ≤ sint.Z rs.len⌝ : IProp GF) $$ [i r HCB Hts]
+        "%Hj" ∷ ⌜0 ≤ sint.Z j ∧ sint.Z j ≤ sint.Z rs.len⌝ : IProp GF) $$ [i r Hts]
     · iexists W64 0
       rw [show sint.nat (W64 0) = 0 from rfl,
         show List.range' (0 + 1) (5 - 0) = [1, 2, 3, 4, 5] from rfl]
-      iframe i HCB Hts
+      iframe i Hts
       isplitl [r]
       · iexists _; iexact r
       ipureintro; constructor <;> word
@@ -291,8 +274,8 @@ theorem wp_Op (wp_Dial : net.Dial.spec (GF := GF) (hG := hG))
       icases BigSepL.bigSepL_cons.1 $$ Hts with ⟨Ht, Hts⟩
       icases r with ⟨%rl0, r⟩
       wp_auto
-      wp_apply wp_send wp_Dial wp_Write wp_Close γ ((sint.Z j).toNat + 1) rl «$r0_ptr» (DFrac.own 1)
-        _ c n $$ [$Hrep $HCB $Hreg Ht] as HCB
+      wp_apply wp_send wp_Dial wp_Write wp_Close γ ((sint.Z j).toNat + 1) rl «$r0_ptr»
+        _ c n $$ [$Hrep $HCB $Hreg Ht]
       · rw [show (sint.Z j).toNat = sint.nat j from rfl]
         iframe Ht
         ipureintro; exact tix_mem _ _ _ ⟨by omega, by omega⟩ hc hn20
@@ -301,7 +284,7 @@ theorem wp_Op (wp_Dial : net.Dial.spec (GF := GF) (hG := hG))
       iapply to_named
       iexists j + W64 1
       rw [show sint.nat (j + W64 1) = sint.nat j + 1 by word]
-      iframe i HCB Hts
+      iframe i Hts
       isplitl [r]
       · iexists _; iexact r
       ipureintro; word

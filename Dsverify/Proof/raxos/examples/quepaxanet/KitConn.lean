@@ -16,7 +16,8 @@ code byte only, a prefix of the `nil` batch's frame (`frameBatch`): its ticket i
 the code byte is written, and the connection is dropped after.
 
 The library specs (`net`'s) are parameters; `bufio`'s and `proto`'s are the landed proofs and
-`cbMarshal_proof` (`KitWire.lean`).
+`cbMarshal_proof` (`KitWire.lean`), of the batch frozen (`cbRoC`) and registered (`batchReg_ok`: it
+marshals).
 -/
 module
 
@@ -538,13 +539,14 @@ theorem wp_reset (wp_Close : net.Conn.Close.spec (GF := GF) (hG := hG))
 theorem wp_send (wp_Dial : net.Dial.spec (GF := GF) (hG := hG))
     (wp_Write : net.Conn.Write.spec (GF := GF) (hG := hG))
     (wp_Close : net.Conn.Close.spec (GF := GF) (hG := hG))
-    (γ : QNames) (k : Nat) (r b : Loc) (dq : DFrac) (bv : Batch) (c j : Nat) :
-    {{ isPkgInit (PROP := IProp GF) kpkg ∗ isReplica γ c k r ∗ repCB b dq bv ∗
+    (γ : QNames) (k : Nat) (r b : Loc) (bv : Batch) (c j : Nat) :
+    {{ isPkgInit (PROP := IProp GF) kpkg ∗ isReplica γ c k r ∗ cbRoC b (cbOfBatch bv) ∗
         batchReg γ bv.id bv ∗ ticketTok γ ((k : Int), c, j) ∗ ⌜((k : Int), c, j) ∈ tickets⌝ }}
       (App (Val (r @!! go.GoType.PointerType raxos.examples.quepaxanet.replica.ty @!! go!"send"))
         (Val #b))
-    {{ RET #(); repCB b dq bv }} := by
-  wp_start as ⟨#Hr, HCB, #Hreg, Htk, %ht⟩
+    {{ RET #(); True }} := by
+  wp_start as ⟨#Hr, #HCB, #Hreg, Htk, %ht⟩
+  ihave %Hbok := batchReg_ok γ bv.id bv $$ Hreg
   unfold isReplica
   icases Hr with ⟨#Hf, #Hmu⟩
   ihave #Hf2 := Hf
@@ -644,8 +646,9 @@ theorem wp_send (wp_Dial : net.Dial.spec (GF := GF) (hG := hG))
       iframe HL Hreg Htix
   ihave #Hcl : isPkgInit (PROP := IProp GF) pkg_id.raxos.proto.client $$ []
   · iPkgInit
-  wp_apply cbMarshal_proof b dq bv w' (net.connIface t) _ _ _ 4096 s1 p1 GoInterface.nil $$
-    [$HCB $Hbw $HQ2 $Hcl] as %e2 ⟨HCB, %s2, %p2, %e2', %H2, Hbw⟩
+  wp_apply cbMarshal_proof b bv w' (net.connIface t) _ _ _ 4096 s1 p1 GoInterface.nil Hbok.1
+      (by have := Hbok.2; omega) $$
+    [$HCB $Hbw $HQ2 $Hcl] as %e2 ⟨%s2, %p2, %e2', %H2, Hbw⟩
   rcases e2 with ei | _
   · -- `Marshal` failed
     dsimp only

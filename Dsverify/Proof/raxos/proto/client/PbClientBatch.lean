@@ -430,6 +430,108 @@ theorem cbOwnC_repCB (l : Loc) (b : Batch) (h : i64Ok b.sender) :
   iintro %k %m %p %_ %_ H %_
   iapply cbSingleOwnC_repCSingle $$ H
 
+/-- **Freezing a fresh `*ClientBatch_SingleMessage`** (a literal: no unknown fields): its runtime
+fields go to an invariant, its `Message` is persisted. -/
+theorem cbSingle_freeze (E : CoPset) (p : Loc) (x : raxos.proto.client.ClientBatch_SingleMessage)
+    (hu : x.unknownFields' = slice.nil) (hst : stateOk (clientMI 2) x.state') :
+    typedPointsto (GF := GF) p x (DFrac.own 1) ⊢ |={E}=> cbSingleRoC p ⟨x.Message', []⟩ := by
+  iintro Hx
+  ihave %Hnn := typedPointsto_not_null $$ Hx
+  iStructNamed Hx
+  rw [hu]
+  ihave Hnil := ownSlice_nil (V := w8) (GF := GF) (DFrac.own 1)
+  imod inv_alloc pbRtN E (iprop(∃ (st : google_golang_org.protobuf.internal.impl.MessageState)
+      (sc : w32) (us : GoSlice),
+    p.[raxos.proto.client.ClientBatch_SingleMessage, go!"state"] ↦ st ∗
+      p.[raxos.proto.client.ClientBatch_SingleMessage, go!"sizeCache"] ↦ sc ∗
+      p.[raxos.proto.client.ClientBatch_SingleMessage, go!"unknownFields"] ↦ us ∗ us ↦* ([] : List w8) ∗
+      ⌜stateOk (clientMI 2) st⌝)) $$ [state sizeCache unknownFields Hnil] with #Hi
+  · inext
+    iexists x.state', x.sizeCache', slice.nil
+    iframe
+    isplitl [Hnil]
+    · iexact Hnil
+    ipureintro; exact hst
+  ipersist Message
+  imodintro
+  unfold cbSingleRoC cbSingleHidden
+  iframe #
+  ipureintro; exact Hnn
+
+/-- Freezing fresh single messages, one per command. -/
+theorem cbSingles_freeze (E : CoPset) : ∀ (ms : List GoString) (ps : List Loc),
+    ([∗list] m;p ∈ ms;ps, ∃ x : raxos.proto.client.ClientBatch_SingleMessage,
+        typedPointsto (GF := GF) p x (DFrac.own 1) ∗
+        ⌜x.Message' = m ∧ x.unknownFields' = slice.nil ∧ stateOk (clientMI 2) x.state'⌝) ⊢
+      |={E}=> [∗list] m;p ∈ ms;ps, cbSingleRoC (GF := GF) p ⟨m, []⟩
+  | [], [] => by iintro -; imodintro; iapply BigSepL2.bigSepL2_nil.2; iempintro
+  | [], _ :: _ => by
+    iintro H
+    ihave %Hl := BigSepL2.bigSepL2_length $$ H
+    simp at Hl
+  | _ :: _, [] => by
+    iintro H
+    ihave %Hl := BigSepL2.bigSepL2_length $$ H
+    simp at Hl
+  | m :: ms, p :: ps => by
+    iintro H
+    icases BigSepL2.bigSepL2_cons.1 $$ H with ⟨⟨%x, Hx, %Hxp⟩, Hs⟩
+    obtain ⟨rfl, hu, hst⟩ := Hxp
+    imod cbSingle_freeze E p x hu hst $$ Hx with #Hx
+    imod cbSingles_freeze E ms ps $$ Hs with Hs
+    imodintro
+    iapply BigSepL2.bigSepL2_cons.2
+    iframe Hx Hs
+
+/-- **Freezing a fresh `*ClientBatch`** (a literal: no unknown fields, at any level) holding the
+batch `b`: the frozen object `pbClientBatchC`'s `roC` asks (`proto.MarshalPb.spec`). -/
+theorem cbRoC_freeze (E : CoPset) (l : Loc) (v : raxos.proto.client.ClientBatch) (ps : List Loc)
+    (b : Batch) (hs : sint.Z v.Sender' = b.sender) (hid : v.Id' = b.id)
+    (hu : v.unknownFields' = slice.nil) (hst : stateOk (clientMI 0) v.state') :
+    ⊢@{IProp GF} isPkgInit pkg_id.raxos.proto.client -∗ typedPointsto l v (DFrac.own 1) -∗
+      v.Messages' ↦* ps -∗
+      ([∗list] m;p ∈ b.cmds;ps, ∃ x : raxos.proto.client.ClientBatch_SingleMessage,
+        typedPointsto p x (DFrac.own 1) ∗
+        ⌜x.Message' = m ∧ x.unknownFields' = slice.nil ∧ stateOk (clientMI 2) x.state'⌝) ={E}=∗
+      cbRoC l (cbOfBatch b) := by
+  iintro #Hpkg Hv Hms Hps
+  have hS : v.Sender' = W64 b.sender := by rw [← hs]; word
+  ihave %Hnn := typedPointsto_not_null $$ Hv
+  imod ownSlice_persist _ _ _ $$ Hms with #Hms
+  imod cbSingles_freeze E b.cmds ps $$ Hps with #Hps
+  iStructNamed Hv
+  rw [hu]
+  ihave Hnil := ownSlice_nil (V := w8) (GF := GF) (DFrac.own 1)
+  imod inv_alloc pbRtN E (iprop(∃ (st : google_golang_org.protobuf.internal.impl.MessageState)
+      (sc : w32) (us : GoSlice),
+    l.[raxos.proto.client.ClientBatch, go!"state"] ↦ st ∗
+      l.[raxos.proto.client.ClientBatch, go!"sizeCache"] ↦ sc ∗
+      l.[raxos.proto.client.ClientBatch, go!"unknownFields"] ↦ us ∗ us ↦* ([] : List w8) ∗
+      ⌜stateOk (clientMI 0) st⌝)) $$ [state sizeCache unknownFields Hnil] with #Hi
+  · inext
+    iexists v.state', v.sizeCache', slice.nil
+    iframe
+    isplitl [Hnil]
+    · iexact Hnil
+    ipureintro; exact hst
+  ipersist Sender; ipersist Messages; ipersist Id
+  imodintro
+  unfold cbRoC cbHidden
+  iexists v.Messages', ps
+  simp only [cbOfBatch]
+  rw [← hS, ← hid]
+  iframe #
+  isplitr
+  · ipureintro; exact Hnn
+  isplitl
+  · iapply (BigSepL2.bigSepL2_map_left (fun m => (⟨m, []⟩ : CbSingleC))
+      (Φ := fun _ s p => cbSingleRoC (GF := GF) p s) (l1 := b.cmds) (l2 := ps)).2
+    iexact Hps
+  ipureintro
+  intro p hp
+  simp only [CbC.levels, List.map_map, List.mem_cons, List.mem_map] at hp
+  rcases hp with rfl | ⟨s, -, rfl⟩ <;> exact ufWire_nil _
+
 end sat
 
 end Perennial.raxos.msg
