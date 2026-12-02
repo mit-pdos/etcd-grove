@@ -70,10 +70,20 @@ theorem leadEv_sum (γ : QNames) (c : QConf) (i me : Int) (p : List Nat)
   iintro Hd
   unfold leadEv
   iright
+  ileft
   iexists p
   iframe Hd
   ipureintro
   exact ⟨h, hp, hme⟩
+
+/-- The only replica, when there is one. -/
+theorem leadEv_one (γ : QNames) (c : QConf) (i me : Int) (h : c.n = 1) (hme : me = 1) :
+    ⊢@{IProp GF} leadEv γ c i me := by
+  unfold leadEv
+  iright
+  iright
+  ipureintro
+  exact ⟨h, hme⟩
 
 /-! ### Consensus laws -/
 

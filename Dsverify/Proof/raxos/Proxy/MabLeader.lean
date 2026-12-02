@@ -134,7 +134,7 @@ theorem split_intersperse (d : GoString) (ds : List GoString) (field : GoString)
     rw [show ([] : GoString).append (List.intersperse comma (d2 :: rest)).flatten =
       (List.intersperse comma (d2 :: rest)).flatten from rfl, this]
 
-theorem split_seqStr (p : List Nat) (hp : p ≠ []) (hs : ∀ x ∈ p, 1 ≤ x ∧ x ≤ 5) :
+theorem split_seqStr (p : List Nat) (hp : p ≠ []) :
     strings.split (seqStr p) go!"," = p.map decimal := by
   obtain ⟨d, ds, hd⟩ : ∃ d ds, p.map decimal = d :: ds := by
     cases p with
@@ -145,10 +145,10 @@ theorem split_seqStr (p : List Nat) (hp : p ≠ []) (hs : ∀ x ∈ p, 1 ≤ x �
   · rfl
   · intro x hx
     rw [← hd] at hx
-    obtain ⟨y, hy, rfl⟩ := List.mem_map.1 hx
-    exact (decimal_small y (hs y hy).1 (hs y hy).2).1
+    obtain ⟨y, -, rfl⟩ := List.mem_map.1 hx
+    exact decimal_noComma y
 
-theorem rotSeq_head_ne (n k : Nat) (hn : 3 ≤ n) (hk : 1 ≤ k ∧ k ≤ n) :
+theorem rotSeq_head_ne (n k : Nat) (hn : 2 ≤ n) (hk : 1 ≤ k ∧ k ≤ n) :
     (rotSeq n k).head? ≠ some k := by
   rcases Nat.lt_or_eq_of_le hk.2 with h | h
   · rw [rotSeq_head n k h]; simp
@@ -175,14 +175,14 @@ theorem mab_decided_summary (γ : QNames) (c : QConf) (j : Int) (a : List GoStri
 
 theorem wp_sequenceWithSelfLast (c : QConf) (k : Nat) (pr : Loc) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ sharedConsts c k pr ∗
-      ⌜c.ok ∧ 1 ≤ k ∧ k ≤ c.n⌝ }}
+      ⌜c.valid ∧ 1 ≤ k ∧ k ≤ c.n⌝ }}
     (App (Val (pr @!! go.GoType.PointerType Proxy.ty @!! go!"sequenceWithSelfLast")) (Val #()))
   {{ (sl : GoSlice), RET #sl; sl ↦* seqOf (rotSeq c.n k) }} := by
   wp_start as ⟨#Hc, %Hk⟩
   iunfold sharedConsts at Hc
   icases Hc with ⟨#Hname, -, -, -, -, -, -, #Hnr⟩
   have Hok := Hk.1
-  unfold QConf.ok at Hok
+  unfold QConf.valid at Hok
   wp_auto
   wp_apply (wp_slice_make2 (V := w64)) as %sl0 ⟨Hsl0, Hcap0⟩
   · ipureintro; word
@@ -259,7 +259,7 @@ theorem wp_isBeginningOfEpoch : isBeginningOfEpoch_spec (GF := GF) (hG := hG) :=
   iunfold sharedConsts at Hc
   icases Hc with ⟨#Hname, -, -, -, -, -, #Hep, #Hnr⟩
   have Hok := Hi.1
-  unfold QConf.ok at Hok
+  unfold QConf.valid at Hok
   wp_auto
   have Hep : sint.Z (W64 (c.ep : Int)) = c.ep := by word
   have Hn : sint.Z (W64 2 * W64 (c.n : Int)) = 2 * c.n := by word
@@ -280,7 +280,7 @@ theorem wp_isBeginningOfEpoch : isBeginningOfEpoch_spec (GF := GF) (hG := hG) :=
       have h2 : 0 ≤ q * c.ep := Int.mul_nonneg Hd0 (by omega)
       generalize BitVec.sdiv i (W64 (c.ep : Int)) = d at Hd ⊢
       generalize W64 (c.ep : Int) = e at Hep ⊢
-      have h3 : 0 ≤ sint.Z d * sint.Z e ∧ sint.Z d * sint.Z e ≤ 100000 := by
+      have h3 : 0 ≤ sint.Z d * sint.Z e ∧ sint.Z d * sint.Z e ≤ 10000000 := by
         rw [Hd, Hep]; omega
       rw [← Hd, ← Hep]
       word
@@ -301,14 +301,14 @@ theorem wp_getLeaderWait : getLeaderWait_spec (GF := GF) (hG := hG) := by
   iunfold sharedConsts at Hc
   icases Hc with ⟨#Hname, -, -, -, #Hmode, #Hto, -, -⟩
   have Hok := Hk.1
-  unfold QConf.ok at Hok
+  unfold QConf.valid at Hok
   wp_auto
   have Hkq : k ∈ q := (isPerm_mem c.n q Hk.2.2.2 k).2 ⟨Hk.2.1, Hk.2.2.1⟩
   have Hql := isPerm_length c.n q Hk.2.2.2
   have Hidx : q.idxOf k < q.length := List.idxOf_lt_length_of_mem Hkq
   have Hat : q[q.idxOf k]? = some k := by
     rw [List.getElem?_eq_getElem Hidx, List.getElem_idxOf Hidx]
-  have Hsmall : ∀ (m x : Nat), q[m]? = some x → x ≤ 5 := by
+  have Hsmall : ∀ (m x : Nat), q[m]? = some x → x ≤ 255 := by
     intro m x h
     have := (isPerm_mem c.n q Hk.2.2.2 x).1 (List.mem_of_getElem? h); omega
   ihave %Hlen := ownSlice_len $$ Hsl
@@ -361,7 +361,7 @@ theorem wp_getLeaderWait : getLeaderWait_spec (GF := GF) (hG := hG) := by
 theorem wp_convertToIntArray (c : QConf) (k : Nat) (pr : Loc)
     (p : List Nat) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ sharedConsts c k pr ∗
-      ⌜c.ok ∧ isPerm c.n p⌝ }}
+      ⌜c.valid ∧ isPerm c.n p⌝ }}
     (App (Val (pr @!! go.GoType.PointerType Proxy.ty @!! go!"convertToIntArray"))
       (Val #(summaryId p)))
   {{ (sl : GoSlice), RET #sl; sl ↦* seqOf p }} := by
@@ -369,9 +369,9 @@ theorem wp_convertToIntArray (c : QConf) (k : Nat) (pr : Loc)
   iunfold sharedConsts at Hc
   icases Hc with ⟨#Hname, -, -, -, -, -, -, #Hnr⟩
   have Hok := Hp.1
-  unfold QConf.ok at Hok
+  unfold QConf.valid at Hok
   have Hpl := isPerm_length c.n p Hp.2
-  have Hps : ∀ x ∈ p, 1 ≤ x ∧ x ≤ 5 := fun x hx => by
+  have Hps : ∀ x ∈ p, 1 ≤ x ∧ x ≤ 255 := fun x hx => by
     have := (isPerm_mem c.n p Hp.2 x).1 hx; omega
   have Hpne : p ≠ [] := by intro h; rw [h] at Hpl; simp at Hpl; omega
   ihave #Hstr : isPkgInit (PROP := IProp GF) pkg_id.strings $$ []
@@ -389,7 +389,7 @@ theorem wp_convertToIntArray (c : QConf) (k : Nat) (pr : Loc)
     simp
   repeat' (first | wp_auto | simp only [Hb, Hsub, _root_.and_self, ↓reduceIte])
   wp_apply (strings.wp_Split (seqStr p) go!"," (by simp)) as %ssl ⟨Hs, -⟩
-  rw [split_seqStr p Hpne Hps]
+  rw [split_seqStr p Hpne]
   wp_apply (wp_slice_make2 (V := w64)) as %ia ⟨Hia, -⟩
   · ipureintro; word
   ihave %Hslen := ownSlice_len $$ Hs
@@ -416,7 +416,7 @@ theorem wp_convertToIntArray (c : QConf) (k : Nat) (pr : Loc)
     wp_apply wp_load_slice_index ssl (sint.Z i) (p.map decimal) _ (decimal x) Hi.1 $$ [Hs] as Hs
     · iframe Hs; ipureintro
       rw [show (sint.Z i).toNat = sint.nat i by word, List.getElem?_map, Hx]; rfl
-    obtain ⟨-, Hsd, Hdv⟩ := decimal_small x Hxs.1 Hxs.2
+    obtain ⟨-, Hsd, Hdv⟩ := decimal_atoi x (by omega)
     wp_apply ha.Atoi (decimal x) Hsd
     rw [Hdv]
     ihave %Hial := ownSlice_len $$ Hia
@@ -462,12 +462,13 @@ theorem wp_getLeaderSequenceFromLastEpoch (γ : QNames) (γs : GName)
     (c : QConf) (k : Nat) (pr : Loc) (e : w64) (rl : GoSlice) (slots : List Slot)
     (L : List (Option (List GoString))) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ sharedConsts c k pr ∗
-      ⌜c.ok ∧ 1 ≤ k ∧ k ≤ c.n ∧ 2 * (c.n : Int) < sint.Z e ∧ sint.Z e ≤ 100000⌝ ∗
+      ⌜c.valid ∧ 1 ≤ k ∧ k ≤ c.n ∧ 2 * (c.n : Int) < sint.Z e ∧ sint.Z e ≤ 10000000⌝ ∗
       inv consN (consInv γ) ∗ confIs γ c ∗ logRd γ γs c pr rl slots L }}
     (App (Val (pr @!! go.GoType.PointerType Proxy.ty @!! go!"getLeaderSequenceFromLastEpoch"))
       (Val #e))
   {{ (sl : GoSlice) (q : List Nat), RET #sl; sl ↦* seqOf q ∗ ⌜isPerm c.n q⌝ ∗
-      (if decide (q.head? = some k) then decided γ ((sint.Z e - 1) * c.ep) [summaryId q]
+      (if decide (q.head? = some k) then
+          iprop(decided γ ((sint.Z e - 1) * c.ep) [summaryId q] ∨ ⌜c.n = 1⌝)
         else iprop(True)) ∗
       logRd γ γs c pr rl slots L }} := by
   wp_start as ⟨#Hc, %Hk, #Hcons, #Hconf, Hlog⟩
@@ -475,7 +476,7 @@ theorem wp_getLeaderSequenceFromLastEpoch (γ : QNames) (γs : GName)
   iunfold sharedConsts at Hc2
   icases Hc2 with ⟨#Hname, -, -, -, -, -, #Hep, #Hnr⟩
   have Hok := Hk.1
-  unfold QConf.ok at Hok
+  unfold QConf.valid at Hok
   iunfold logRd at Hlog
   icases Hlog with ⟨Hrl, Hsl, #Hlog⟩
   wp_auto
@@ -497,10 +498,14 @@ theorem wp_getLeaderSequenceFromLastEpoch (γ : QNames) (γs : GName)
     iframe Hsl'
     isplitr
     · ipureintro; exact rotSeq_perm _ _ Hk.2.2.1
-    rw [decide_eq_false (rotSeq_head_ne _ _ (by omega) ⟨Hk.2.1, Hk.2.2.1⟩)]
-    simp only [Bool.false_eq_true, ↓reduceIte]
     isplitr
-    · itrivial
+    · by_cases hh : (rotSeq c.n k).head? = some k
+      · have hn1 : c.n = 1 := by
+          apply Classical.byContradiction; intro hne
+          exact rotSeq_head_ne c.n k (by omega) ⟨Hk.2.1, Hk.2.2.1⟩ hh
+        rw [decide_eq_true hh]; simp only [↓reduceIte]
+        iright; ipureintro; exact hn1
+      · rw [decide_eq_false hh]; simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
     iunfold logRd; iframe Hrl Hsl Hlog
   ihave %Hrllen := ownSlice_len $$ Hsl
   have Hilt : sint.nat idx < slots.length := by word
@@ -520,10 +525,14 @@ theorem wp_getLeaderSequenceFromLastEpoch (γ : QNames) (γs : GName)
     iframe Hsl'
     isplitr
     · ipureintro; exact rotSeq_perm _ _ Hk.2.2.1
-    rw [decide_eq_false (rotSeq_head_ne _ _ (by omega) ⟨Hk.2.1, Hk.2.2.1⟩)]
-    simp only [Bool.false_eq_true, ↓reduceIte]
     isplitr
-    · itrivial
+    · by_cases hh : (rotSeq c.n k).head? = some k
+      · have hn1 : c.n = 1 := by
+          apply Classical.byContradiction; intro hne
+          exact rotSeq_head_ne c.n k (by omega) ⟨Hk.2.1, Hk.2.2.1⟩ hh
+        rw [decide_eq_true hh]; simp only [↓reduceIte]
+        iright; ipureintro; exact hn1
+      · rw [decide_eq_false hh]; simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
     iunfold logRd; iframe Hrl Hsl Hlog
   -- decided: the summary of the previous epoch's first slot
   iunfold logP at Hlog
@@ -563,7 +572,7 @@ theorem wp_getLeaderSequenceFromLastEpoch (γ : QNames) (γs : GName)
   · rw [← Hidx]
     cases decide (p.head? = some k)
     · simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
-    · simp only [↓reduceIte]; iexact Hdec
+    · simp only [↓reduceIte]; ileft; iexact Hdec
   iunfold logRd; iframe Hrl Hsl
   iunfold logP; iframe Hlog'; ipureintro; exact HlenL
 
@@ -585,7 +594,7 @@ theorem wp_getLeaderSequence :
   iunfold sharedConsts at Hc2
   icases Hc2 with ⟨#Hname, -, -, -, #Hmode, -, #Hep, #Hnr⟩
   have Hok := Hk.1
-  unfold QConf.ok at Hok
+  unfold QConf.valid at Hok
   wp_auto
   have Hep : sint.Z (W64 (c.ep : Int)) = c.ep := by word
   have Hnn : sint.Z (W64 (c.n : Int)) = c.n := by word
@@ -692,8 +701,11 @@ theorem wp_getLeaderSequence :
     by_cases hh : q'.head? = some k
     · rw [decide_eq_true hh]; simp only [↓reduceIte]
       have : q'.head? = some k := hh
-      iapply mab_leadEv_sum γ c (sint.Z i) k q' (by rw [Hq]; exact Hqgt) Hq' (by rw [this]; rfl)
-      rw [Hq, ← Hd]; iexact Hld
+      irevert Hld
+      iintro (Hld | %Hn1)
+      · iapply mab_leadEv_sum γ c (sint.Z i) k q' (by rw [Hq]; exact Hqgt) Hq' (by rw [this]; rfl)
+        rw [Hq, ← Hd]; iexact Hld
+      · iapply leadEv_one γ c (sint.Z i) k Hn1 (by omega)
     · rw [decide_eq_false hh]; simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
 
 end proofs

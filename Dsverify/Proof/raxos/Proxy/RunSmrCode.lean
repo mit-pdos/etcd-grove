@@ -178,7 +178,7 @@ theorem rd_wp_putBack (γ : QNames) (γs : GName) (cf : QConf) (k : Nat)
   icases Hc2 with ⟨-, -, -, -, #Hlm, -, -, -⟩
   wp_auto
   wp_apply (wp_isBeginningOfEpoch cf k pr i) $$ []
-  · iframe #; ipureintro; exact ⟨hc, hi⟩
+  · iframe #; ipureintro; exact ⟨hc.valid, hi.1, by omega⟩
   wp_if_destruct
   · iapply HΦ; iframe
   iunfold rd_tbP at Htbp

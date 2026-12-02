@@ -93,7 +93,7 @@ theorem wp_handleProposeResponse
     repeat' (first | wp_auto | simp only [Hb, _root_.and_self, ↓reduceIte])
     ihave Hsl := Hsl $$ Hel
     wp_apply (wp_uet cf k pr m.index' rl _) $$ [Hepo Hrl Hsl] as ⟨Hepo, Hrl, Hsl⟩
-    · iframe #; iframe; ipureintro; exact ⟨Hok0, by omega, by omega⟩
+    · iframe #; iframe; ipureintro; exact ⟨Hok0.valid, by omega, by omega⟩
     have HiN' : (slots.set (sint.Z m.index').toNat
         (Slot.mk s.proposedBatch' m.decisions' true s.committed' m.proposer' m.s'))[(sint.Z m.index').toNat]? =
         some (Slot.mk s.proposedBatch' m.decisions' true s.committed' m.proposer' m.s') :=

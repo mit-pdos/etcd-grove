@@ -314,11 +314,12 @@ def consInv [NetProtoGS] (γ : QNames) : IProp GF :=
 
 /-- Replica `me`'s evidence that it leads slot `i` in the configuration `c` (persistent): the
 round-robin leader of the first `2n` epochs, or the first replica of the summary decided in the
-previous epoch's first slot (`pure.leaderOk`). -/
+previous epoch's first slot, or replica 1 when it is the only one (`pure.leaderOk`). -/
 def leadEv (γ : QNames) (c : QConf) (i me : Int) : IProp GF :=
   iprop(⌜i.tdiv c.ep ≤ 2 * c.n ∧ me = rrLeader c.n c.ep i⌝ ∨
-    ∃ p : List Nat, decided γ ((i.tdiv c.ep - 1) * c.ep) [summaryId p] ∗
-      ⌜2 * (c.n : Int) < i.tdiv c.ep ∧ isPerm c.n p ∧ p.head?.map (fun k : Nat => (k : Int)) = some me⌝)
+    (∃ p : List Nat, decided γ ((i.tdiv c.ep - 1) * c.ep) [summaryId p] ∗
+      ⌜2 * (c.n : Int) < i.tdiv c.ep ∧ isPerm c.n p ∧ p.head?.map (fun k : Nat => (k : Int)) = some me⌝) ∨
+    ⌜c.n = 1 ∧ me = 1⌝)
 
 /-! ### SMR -/
 

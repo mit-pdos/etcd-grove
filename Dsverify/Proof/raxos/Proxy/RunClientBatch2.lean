@@ -186,11 +186,11 @@ theorem wp_handleClientBatch
       -- the leader's wait
       wp_apply (wp_gls γ γs cf k pr p rl slots L) $$ [Hrl Hsl Hlog]
         as %sl %q ⟨Hseq, %Hq, -, Hlogrd⟩
-      · iframe #; iunfold logRd; iframe; ipureintro; exact ⟨Hk.1, Hk.2.1, Hk.2.2, by word, by word⟩
+      · iframe #; iunfold logRd; iframe; ipureintro; exact ⟨Hk.1.valid, Hk.2.1, Hk.2.2, by word, by word⟩
       iunfold logRd at Hlogrd
       icases Hlogrd with ⟨Hrl, Hsl, Hlog⟩
       wp_apply (wp_glw cf k pr sl q) $$ [$Hseq]
-      · iframe #; ipureintro; exact ⟨Hk.1, Hk.2.1, Hk.2.2, Hq⟩
+      · iframe #; ipureintro; exact ⟨Hk.1.valid, Hk.2.1, Hk.2.2, Hq⟩
       iintro ⟨%Hqi, -⟩
       wp_auto
       wp_if_destruct

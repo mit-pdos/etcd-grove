@@ -135,12 +135,14 @@ theorem leadEv_ok (γ : QNames) (c : QConf) (W : World) (i me : Int) (lead : Boo
     simp only [ite_true]
     iintro Ha Hl
     unfold leadEv
-    icases Hl with (%h | ⟨%p, Hd, %hp⟩)
+    icases Hl with (%h | ⟨%p, Hd, %hp⟩ | %h)
     · ipureintro; intro _; exact Or.inl h
     · unfold decided
       ihave %hm := evIn_mem γ 1 W _ $$ Ha Hd
       ipureintro; intro _
-      exact Or.inr ⟨hp.1, p, hm, by simpa using hp.2.1, hp.2.2⟩
+      exact Or.inr (Or.inl ⟨hp.1, p, hm, by simpa using hp.2.1, hp.2.2⟩)
+    · ipureintro; intro _
+      exact Or.inr (Or.inr ⟨by have := h.1; omega, h.2⟩)
 
 /-- Every step of the empty history is an `init`. -/
 theorem step_nil {n e : Int} {ev : Ev} (h : Step n e [] ev) :

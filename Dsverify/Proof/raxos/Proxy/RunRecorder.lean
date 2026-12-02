@@ -176,7 +176,7 @@ theorem wp_handleRecorderResponse
       repeat' (first | wp_auto | simp only [HbS, _root_.and_self, ↓reduceIte])
       ihave Hsl := Hsl $$ Hel
       wp_apply (wp_uet cf k pr ix' rl' _) $$ [Hepo Hrl Hsl] as ⟨Hepo, Hrl, Hsl⟩
-      · iframe #; iframe; ipureintro; exact ⟨Hok0, by omega, by omega⟩
+      · iframe #; iframe; ipureintro; exact ⟨Hok0.valid, by omega, by omega⟩
       have HiN' : (slots2.set (sint.Z ix').toNat
           (Slot.mk s.proposedBatch' sl' true s.committed' p s.s'))[(sint.Z ix').toNat]? =
           some (Slot.mk s.proposedBatch' sl' true s.committed' p s.s') :=
