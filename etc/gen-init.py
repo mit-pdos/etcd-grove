@@ -766,6 +766,17 @@ _ALLOC_ANY = _AnyType()
 # `codec`, zero (the registry's mutex and its nil `*Codec`), left to the program: a deployment that
 # registers a codec takes `codecMu`'s mutex and `codecUnset` (half of `codec` at nil) from its boot,
 # as net/rpc's (`Proof/encoding/json/Registry.lean`).
+# (grpc-model, 2026-12-02, #81 G0, decision (i) of 7361614500) grpc's `internal/binarylog`, names only:
+# its two init axioms are INTERIM, retired by #80 (the environment primitive) and binarylog's (d): its
+# `init` proved on the path `GRPC_BINARY_LOG_FILTER` unset, `opaqueInitsOk` narrowed to the four
+# constant `regexp.MustCompile` patterns (R1)
+SPECIAL['google_golang_org.grpc.internal.binarylog'] = dict(
+    opaque_doc_extra=['INTERIM (#81 G0, decision 7361614500): retired by #80 and binarylog (d), which prove',
+                      'all but the four constant `regexp.MustCompile` patterns (`opaqueInitsOk` narrowed to them).'],
+    initfuncs_doc_extra=['INTERIM (#81 G0, decision 7361614500): retired by #80 and binarylog (d) (its `init` proved',
+                         'on the path where the environment does not set `GRPC_BINARY_LOG_FILTER`).'],
+)
+
 SPECIAL['encoding.json'] = dict(
     doc='''Its fact is `True`. Its initializer allocates the codec registry's variables (`codecMu`, `codec`:
 zero) and initializes its imports (`sync`, `io`); a program that registers a codec takes the
@@ -5970,7 +5981,12 @@ def _gen(p, cfg=None):
             A('here, so the model does not unfold them (`@! init.<k>`: the semantics\' `functions`, which')
             A('the package\'s `Assumptions` do not constrain for them). Go runs them at program start, and')
             A('etcd starts, so each returns without panicking. A fact about the Go code, as the axioms of')
-            A('other names-only functions (`EtcdGrove.prometheus.MustRegister.wp_proof`). -/')
+            ex = cfg.get('initfuncs_doc_extra', [])
+            A('other names-only functions (`EtcdGrove.prometheus.MustRegister.wp_proof`).' + ('' if ex else ' -/'))
+            for l in ex:
+                A(l)
+            if ex:
+                A('-/')
             A('axiom initFuncsOk :')
             A('    ∀ f ∈ ([' + ', '.join(opqf) + '] : List GoString),')
             A('    {{ (True : IProp GF) }} (App (Val (@! f)) (Val #())) {{ RET #(); True }}')
