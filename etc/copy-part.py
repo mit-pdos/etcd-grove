@@ -324,7 +324,10 @@ NOT_NOAX = {"Proof.go_etcd_io.raft.v3.raftpb.CCEnumName", "Proof.go_etcd_io.raft
             "Spec.go_etcd_io.raft.v3.raftpb.Snapshot__PbModelClone",
             "Spec.go_etcd_io.raft.v3.raftpb.ConfChange__PbModelIsNil",
             # (#37 stage S3d, helper pb37-h-s3d-enc2) `Entry.PbModelIsNil`, for `PbCodecOk` at `pbEntryC`
-            "Spec.go_etcd_io.raft.v3.raftpb.Entry__PbModelIsNil"}
+            "Spec.go_etcd_io.raft.v3.raftpb.Entry__PbModelIsNil",
+            "Proof.go_etcd_io.raft.v3.PbEncLoop",
+            "Spec.go_etcd_io.raft.v3.raftpb.ConfChangeV2__PbModelSize",
+            "Spec.go_etcd_io.raft.v3.raftpb.ConfChangeV2__PbModelAppend"}
 
 
 def raft_api_roots():
