@@ -16,7 +16,8 @@ The machines (`kvsimple_dist.crashing d σ`, `kvsimple_dist.stable d σ`):
   fixed (pre-vote, check-quorum, step-down on removal; 1 MiB messages and committed batches, 256
   messages in flight);
 * the checker (`σ n`, `n = d.replicas.length`), which never crashes: `kvsimple.Check(d)` starts a
-  goroutine that proposes, forever, random configuration changes: zero to three steps, each adding
+  goroutine that forks, forever, a thread per random configuration change, each proposing its
+  change (so the changes run concurrently with each other): zero to three steps, each adding
   a voter or a learner or removing a replica (any replica id), at any replica, with any transition
   (no steps with the automatic transition leaves a joint configuration); then it Puts `x = "1"` and
   Gets `x`, both through raft's log, each retried at random replicas until one answers, and

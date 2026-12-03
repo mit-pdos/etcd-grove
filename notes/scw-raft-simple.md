@@ -26,8 +26,11 @@ the helpers keep only the plumbing. On the fifth, the goroutine became schematic
 `for { reconfigure(d, randomConfiguration(d)) }`, with the random choices in
 `randomConfiguration`, one line each. Upamanyu approved that version (2026-12-02) with two
 touch-ups: `reconfigure` takes only the configuration (`reconfigure(randomConfiguration(d))`),
-and the statement's header describes the change as the code makes it. This note describes the
-approved version.
+and the statement's header describes the change as the code makes it. On 2026-12-03 Upamanyu asked
+for the reconfigurations to run concurrently ("forks threads that do reconfiguration, rather than
+doing sequential reconfigurations in that one goroutine. Just add `go` in front of `reconfigure`"):
+the loop is now `for { go reconfigure(randomConfiguration(d)) }` (branch `kvsimple-go/2026-12-03`).
+This note describes that version.
 
 ## What the statement says
 
@@ -53,12 +56,14 @@ is no premise on `d`: every program checks `WellFormed(d)` first and returns if 
   simple workload needs. A sibling module with its own `go.mod` would need a project, a part and
   its own copies of kvraft's modules. A subpackage needs one line in `etc/goose.py`.
 - **`Check` is the whole story**: a goroutine that loops forever on
-  `reconfigure(randomConfiguration(d))`; then `put(d, "x", "1")`; then `if get(d, "x") != "1" { panic }`.
+  `go reconfigure(randomConfiguration(d))`; then `put(d, "x", "1")`; then `if get(d, "x") != "1" { panic }`.
   `randomConfiguration` makes every random choice with `rand.Intn`, one line each: the replica
   to send to, zero to three steps (each a random kind, `addVoter`, `addLearner` or `remove`, of
   a random replica's id) and the transition. It returns them as one `configuration` value, which
-  `reconfigure` sends to the replica it names. The loop calls `reconfigure` directly rather than
-  spawning a goroutine per iteration, so the number of threads stays bounded. The helpers hold
+  `reconfigure` sends to the replica it names. The loop forks a thread per `reconfigure`, so the
+  changes run concurrently with each other (Upamanyu, 2026-12-03; until then it called `reconfigure`
+  directly, one change after another). The thread bound needs no change: each step forks at most one
+  thread, so `kvsimpleThreads = kvsimpleStepBound + 1` already covers a fork per iteration. The helpers hold
   only the plumbing: `kvraft.Request`, the request kinds (`ReqConf`, `ReqPropose`), the encoding
   (`ConfChangeSingle`/`ConfChangeV2`, `PutConfChange`, `EncodeOp` with ids 1 and 2) and the
   timeout. `put` and `get` retry at random replicas internally (`propose`); showing that loop in
@@ -71,15 +76,20 @@ is no premise on `d`: every program checks `WellFormed(d)` first and returns if 
   committed write survives reconfigurations and crashes. The read index would add a second read
   path and a second comparison, and the request was one Get.
 - **The reconfiguration goroutine**, inline in `Check`, loops forever with no pause. Each
-  iteration proposes its random `ConfChangeV2` at its random replica, without waiting for the
-  commit. Zero steps with the automatic transition is the leaving of a joint configuration; zero
+  iteration forks a thread that proposes its random `ConfChangeV2` at its random replica, without
+  waiting for the commit; the goroutine does not wait for the thread. Zero steps with the automatic transition is the leaving of a joint configuration; zero
   steps with a joint transition, and every change the current configuration cannot take, are
   rejected by kvraft's replica (`validConf`, before raft's `ApplyConfChange`), which its proof
   covers for any change a client sends. The loop has no timing of its own. The only timeout is `kvraft.Request`'s
   `opTimeout` (300 ms), which it needs to return from a replica that is down or partitioned. Each
-  request waits for the replica's `ProposeConfChange` to return, so the loop runs at the speed of
-  request round trips; against a replica that is down, the dial is refused at once and the loop
-  moves on. The change has zero to three steps, each adding a voter or a learner or removing a
+  thread's request waits for the replica's `ProposeConfChange` to return; the loop itself waits for
+  none of them, so it forks as fast as the process runs, each thread ending once its request is
+  answered, refused or timed out. Measured (2026-12-03, loopback, this machine): that flood starves
+  the checker's own Put. `TestDeployment`'s 3-replica, 3-voter run never returned (the test kills the
+  checker at 5 min; the sequential loop's whole test took 3.3s): the checker held ~9k open sockets and
+  the host 50-100k connections in TIME-WAIT, against 28k ephemeral ports per replica address. 1-1
+  passed. The safety theorem allows this (an operation never answered keeps the checker retrying);
+  the Go test's non-vacuity check does not. Open: how to keep the forks and let the Put through. The change has zero to three steps, each adding a voter or a learner or removing a
   replica (any replica id), at any replica, with any transition (automatic, joint left
   automatically, joint left explicitly), each choice uniform. Compared with kvcheck's distribution it drops
   `UpdateNode`, the V1 `ConfChange` and the ids taken from the last reported configuration. kvraft's proof already
