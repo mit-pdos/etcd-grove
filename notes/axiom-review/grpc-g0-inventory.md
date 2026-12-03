@@ -223,3 +223,10 @@ post claims something the extra outcomes break; each row says why.
 | `modelNoteDial` | `model_clientconn.go` (`getTransportConn`) | a no-op | (Go only: round-robin health) | none | no behavior |
 
 No other trusted body of the model is wider than its Go comment after M1.
+
+## Fresh review of `Invoke`'s error arm after M1's fix (2026-12-03)
+
+`grpc-g0-invoke-review.md` (an independent `axiom`-skill review) found it **sound with caveats**:
+- No path within the preconditions ends an attempt with a handler or refusal description the run did not produce.
+- **Latent hole (caveat 1).** A handler setting the trailer `grpc-status-details-bin` can replace the client's message, in grpc-go and in the model alike. It is unreachable today, because no spec lets a handler call `SetTrailer`/`SetHeader`/`SendHeader`. To do: state "the handler sets no `grpc-status-details-bin` trailer" in `grpcServesEnt`/`Server.Serve` when such a spec is added, and as a server invariant when `Invoke` is proved over the model.
+- **Caveat 2.** The variant `"transport: failed to write: "` is not text grpc-go makes. Real grpc-go gives `Internal` "stream terminated by RST_STREAM with error code: FRAME_SIZE_ERROR", or `Unavailable` "error reading from server: EOF". Keeping the variant is an over-approximation, harmless for the description claims. The audit table's "exact" for this site reads "wider, harmless".
