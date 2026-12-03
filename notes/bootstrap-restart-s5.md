@@ -163,6 +163,40 @@ Proof gaps (no statement change):
 
 (Before/after of each contract change: written as each lands.)
 
+### Sortedness: the crash law takes `γ.vs = bootGo.ps` (2026-12-03, sixth session; the coordinator's decision)
+
+- `bootstrapCrashContract.law` (`CrashInterim.lean`). Before: `… → γ.vs = ps → ps ≠ [] → ps.Nodup → …`. After: `… →
+  γ.vs = ps → γ.vs = bootGo.ps U cfg.InitialClusterToken' → ps ≠ [] → ps.Nodup → …` (alongside, as
+  `bootstrap.specRestart`; sorted by `BootParts`' `bootGo.ps_sorted`/`ps_lt`, with `ps.Nodup` strictly). No new
+  sortedness premise. The contract is unchanged.
+- **Consumer check:** nothing on this branch produces the law's premises (nothing calls `NewServer.specC`; the law is
+  used by nothing yet). A caller of `specC` gets `id = bootGo.id cfg U` (B3) from the same `bootstrap.spec` premise list
+  that has `γ.vs = bootGo.ps U token` (`bootstrap.specRestart`'s), so the source is the one B3 already threads.
+
+### `Finalize` leaves the tracked buckets idle (2026-12-03, sixth session; a proved spec, no trust change)
+
+- Found in the core's inventory: step 23 (`buildConfStateFromV3store`, after `Finalize`) needs the membership buckets
+  idle (`rbOwnIn d.γB memberBkts`), but `bootstrappedCluster.Finalize.spec`'s post gave only `backend.newPostK` (its
+  `rbOwn`: pending flags), although both arms of the proof hold `rbOwnIn` at the end.
+- Before: post `backend.newPostK d.γB d.P W Pk (bootLeft N) d.be (bootGo.withMemBkts D)`. After: `bootNewPostIn …`
+  (same arguments; `BootFinalizeR.lean`): `newPostKM … none`'s rows with `rbOwnIn γ (fun _ => True) (rbData P D)` for
+  `rbOwn`; `bootNewPostIn_newPostK` forgets it. `Finalize.spec_fresh` keeps `newPostK` (the first start unchanged).
+  Bounds: `bootNewPostIn` restates `newPostK`'s slots, a decl-scoped `stock` entry in `etc/bounds-allow.txt`.
+- Also: the first draft of the sortedness commit added `bootGo.ps_sorted` to `BootBuild.lean`, clashing with
+  `BootParts`' (caught when `bootstrapNewClusterNoWAL` imported both); removed.
+
+### The leaves (2026-12-03, sixth session): `BootRestartR.lean` (defs, built)
+
+- `walFilesRT_walFilesSnapT`: `walFilesRT a id cid σ Hs ⊢ walFilesSnapT a id cid σ Hs (basePair σ)` (cut 0).
+- `v3ConfStateIs_of_keys` (pure): from `membership.membersDecode bk`, the `members` bucket of `D` equal to `bk`'s, and
+  the read's `keys` (`k ∈ keys ↔ membersOfBk` has `k`, `keys.Nodup`), `v3ConfStateIs D (ConfStateM.mk (keys.filter
+  (!learnerOfBk bk ·)) (keys.filter (learnerOfBk bk)) [] [] false)`; via `membership.membersOf_decode` (existing axiom),
+  members listed by `Classical.choice` over the bucket's `toList`. `membersDecode_of_image`: an image's data decodes.
+- `csOwn_of_struct`: the alloc'd `ConfState{Voters, Learners}` with its slices ⊢ `ownCSM p (own 1) ⟨vs, ls, [], [], false⟩`.
+- `bootBackendRowsRAt` (= `bootBackendRowsR` at a raft term `t`; `bootBackendRowsR_at` at `0`), and
+  `bootOkR_of_parts`: the parts ⊢ `|==> bootOkR cfg γ id N dir σ Hs i L D M b`, the registration by
+  `memStorReg_register` under the key-freshness premise `M !! bv.storage' = none`.
+
 ### G6 (brief item 3): the snapshot argument at its wire content (2026-12-03, done)
 
 - `openWALFromSnapshot.spec`: `(so : Option SnapshotM)`, `snapOpt sp dq so`, `snapPairOf so` →
@@ -538,6 +572,21 @@ directories' rights (a row of `srvCrashImageAt`, not yet there) and the handle (
   slot, the pool only supplies one). Awaiting the coordinator's confirmation before changing it; then
   `buildConfStateFromV3store.spec` (proved, 99 lines) gets the same folded case and its proof, callers
   `EtcdServer__applyConfChange`, `InvRest`, the server Link.
+
+## Handoff (2026-12-03, sixth session)
+
+**Head**: the sortedness change, `Finalize`'s idle post, the leaves (`BootRestartR.lean`), all built and committed (see
+the Packet's three sixth-session entries). The core `bootstrapRestartBranch.lean` is not written; the law stands; the
+server Link is unchanged.
+
+**Next**: the core over the canonical specs (template: `bootstrap.lean`'s first start). Step 23's sequence: split
+`bootNewPostIn`'s `rbOwnIn ⊤` into `memberBkts` (`rbOwnIn_split_compl`), weaken the rest to `newPostK`
+(`rbOwnIn_part`), `newPostK_bootNewPool`, split `bootLeft`'s `bOpen 1` (`bOpen_one_pool`), `bkRPool_intro`,
+`buildConfStateFromV3store`, recombine (`bkRPool_shares`, `bOpen_one_pool.2`), then `csOwn_of_struct` and the store into
+the snapshot's metadata. Step 16: `walFilesRT_walFilesSnapT`. The end: `bootOkR_of_parts` with `M = ∅`. Link: `?`
+laws `∀ [instances], wal.Exist.spec …`/`wal.Unsaved.spec …` (as `openWALFromSnapshot.wp_proof`'s `hOpen`),
+`wal.Reopen.specSrv.law`, `bootClusterRowsR.spec`, and `?` entries for `bootstrapWALFromSnapshot`,
+`bootstrapWalDirWriteable`, `bootstrapSnapDirClean`; the core as `etcdserver_bootstrap+RestartBranch`.
 
 ## Handoff (2026-12-03, fifth session): B2 in; the core still blocked (new: the restart's cluster rows)
 
