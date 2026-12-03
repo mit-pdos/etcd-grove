@@ -9,8 +9,8 @@ numbers.
   conf state it holds (a fresh empty one if nil) by raft's `csDecodeInto` (the content as raft's `CSC`,
   `WalCsC.toCSC`/`ofCSC`), at depth `cd` (`none` at 0); the unknown fields appended as the decoder
   leaves them; `wsnapDecodeC bs` from the empty snapshot (`proto.Unmarshal`, the conf state at 9999).
-  (As `raftpb.HardState`'s, the registered instance's decoder `snapDecode` is still opaque, its round
-  trip the axiom `snapEncC_ok`: `wsnapDecodeC` is not related to it here.)
+  (The pure decoder is in `PbSnapshotDecCore.lean` since 2026-12-03, where the round trip
+  `wsnapDecodeC_snapEnc` is proved and over which the registered decoder `snapDecode` is defined.)
 - `wsnapDecStep cd c num wt bs`: one record's value (`PbModelDecodeField`), after its tag;
   `wsnapDecodeInto_step` the decoder's loop body over it.
 - `wsnapLen c`: the conf state's `csLen` (0 if none), the bound `ConfState.PbModelDecode` needs.
@@ -37,46 +37,6 @@ namespace EtcdGrove
 open Iris Iris.BI go_etcd_io.etcd.server.v3.storage.wal go_etcd_io.raft.v3 PbDec WalEnc
 
 section pure
-
-/-- A raft `CSC` as the WAL's conf state content. -/
-def WalEnc.WalCsC.ofCSC (c : CSC) : WalCsC :=
-  ⟨c.voters, c.learners, c.votersOutgoing, c.learnersNext, c.autoLeave, c.uf⟩
-
-/-- The WAL's conf state content as raft's `CSC`. -/
-def WalEnc.WalCsC.toCSC (c : WalCsC) : CSC :=
-  ⟨c.voters, c.learners, c.votersOutgoing, c.learnersNext, c.autoLeave, c.uf⟩
-
-@[simp] theorem WalEnc.WalCsC.toCSC_ofCSC (c : CSC) : (WalCsC.ofCSC c).toCSC = c := rfl
-
-/-- The snapshot's conf state as raft's `CSC`. -/
-def WalEnc.WalSnapC.csC (c : WalSnapC) : Option CSC := c.confState.map WalCsC.toCSC
-
-/-- A known record's value written into the metadata, its conf state decoded at depth `cd`
-(`PbModelDecodeField`'s known cases): `none` where the conf state does not decode. -/
-def wsnapApplyK (cd : Nat) (c : WalSnapC) (pr : Nat × Wire.FVal) : Option WalSnapC :=
-  if pr.1 = 3 then
-    match pr.2 with
-    | .len bs =>
-      if cd = 0 then none
-      else (csDecodeInto (c.csC.getD csEmpty) bs).map fun cs => { c with confState := some (WalCsC.ofCSC cs) }
-    | _ => some c
-  else
-    some { c with
-      index := ((Wire.lastVarint [pr] 1).map (BitVec.ofNat 64)).or c.index
-      term := ((Wire.lastVarint [pr] 2).map (BitVec.ofNat 64)).or c.term }
-
-/-- **`bs` decoded into a `walpb.Snapshot` holding `c`**, its conf state at depth `cd` (merging),
-or `none` where it errs. -/
-def wsnapDecodeInto (cd : Nat) (c : WalSnapC) (bs : List w8) : Option WalSnapC :=
-  (Wire.decode walSnapSchema bs).bind fun pr =>
-    (pr.1.foldlM (wsnapApplyK cd) c).map fun c' => { c' with uf := c.uf ++ pr.2 }
-
-/-- The empty `walpb.Snapshot`. -/
-def wsnapEmpty : WalSnapC := ⟨none, none, none, []⟩
-
-/-- **`proto.Unmarshal` into a `walpb.Snapshot`** (its conf state at 9999): what it then holds
-exactly, or `none` where it returns an error. -/
-def wsnapDecodeC (bs : List w8) : Option WalSnapC := wsnapDecodeInto 9999 wsnapEmpty bs
 
 /-- One record's value, after its tag numbered `num` of wire type `wt` (`PbModelDecodeField`, the
 conf state at depth `cd`). -/

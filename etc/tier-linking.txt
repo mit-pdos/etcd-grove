@@ -83,3 +83,8 @@ Hraft.Proof.github_com.hashicorp.raft.examples.antithesis.TracerAe  # the deploy
 Hraft.Proof.github_com.hashicorp.raft.examples.antithesis.TracerApply  # the deployment's applyLaw over TracerInv/TracerAe (antRV, matchJ_acks; linking by its imports)
 Hraft.Proof.github_com.hashicorp.raft.examples.antithesis.TracerLead  # the leader report's crash-state read over TracerInv (antCrN, roleW; linking by its import)
 Hraft.Proof.github_com.hashicorp.raft.examples.antithesis.Deploy  # the start of hraft_antithesis_robust_nocrash over Start/TracerInv (Proto.Link: lkC, the arm inside the σ link; linking by its name)
+Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.MemberCrashBoot  # member_crash_boot: composes linked member-run results for the crash boot, as AdequacyMember does for the non-crash boot
+Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.ClusterStartCC  # clusterStartDCC: composes clusterStartDC with member_crash_boot (a linking module) per member, over its named hypotheses
+Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.MemberFirstShare  # memberFirst_of_share_law_holds: proves P3's law, stated in the linking module MemberCrashBoot
+Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.MemberBootHolds  # memberGen_boot_law_holds: proves P3's law over mvcc's linked mvccApi_names_nonempty_law_holds
+Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.EtcdBootCOff  # etcdBootCOff_holds (A): applies the linking modules' clusterStartDCC, memberGen_boot_law_holds, memberFirst_of_share_law_holds

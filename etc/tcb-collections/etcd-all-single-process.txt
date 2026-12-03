@@ -120,7 +120,6 @@ axiom snap.NewMessage.wp_proof
 axiom snap.Snapshotter.DBFilePath.wp_proof
 axiom snap.Snapshotter.ReleaseSnapDBs.wp_proof
 axiom snap.Snapshotter.SaveDBFrom.wp_proof
-axiom snapEncC_ok
 axiom sort.SliceIsSorted.wp_proof
 axiom storage.NewBackendQuota.wp_proof
 axiom strings.ToLower.wp_proof
@@ -168,6 +167,5 @@ opaque mvcc.kvEncode
 opaque pbModelOf
 opaque prometheus.vecLabels
 opaque snap.dirReadOk
-opaque snapDecode
 opaque trace.otelSpan
 opaque v3rpc.ctxCauseOkRaw

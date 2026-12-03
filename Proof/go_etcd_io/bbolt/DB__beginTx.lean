@@ -43,17 +43,17 @@ variable [package_sem : go_etcd_io.bbolt.Assumptions]
 reader-token pair from the pool; the read update commits at the meta copy, at the committed data
 `treeData C` the reader sees; or an error (`beginErr`), the token and the update back. -/
 abbrev DB.beginTx.spec : Prop :=
-  ∀ (K : BC) (Q : Data → IProp GF),
+  ∀ (nc : Bool) (K : BC) (Q : Data → IProp GF),
   {{ K.full (GF := GF) ∗ threadTok ∗
-      AU <{ ∃∃ (q : Qp) (D : Data), boltStateDef K.B q D }> @ ⊤ \ ↑K.N, ∅
-        <{ boltStateDef K.B q D, COMM Q D }> }}
+      ncAUd nc (fun Q' => iprop(AU <{ ∃∃ (q : Qp) (D : Data), boltStateDef K.B q D }> @ ⊤ \ ↑K.N, ∅
+        <{ boltStateDef K.B q D, COMM Q' D }>)) Q }}
     (App (Val (K.db @!! go.GoType.PointerType DB.ty @!! go!"beginTx")) (Val #()))
   {{ (tx : Loc) (err : GoInterface), RET (PairV #tx #err);
       (⌜err = interface.nil⌝ ∗ ∃ (b : Loc) (C : CommitSt),
         rdTxK K tx PairSrc.loan 1 (TxView.ro (treeData C)) (View.ofC b C) ∗ Q (treeData C)) ∨
       (⌜tx = null⌝ ∗ beginErr err ∗ threadTok ∗
-        AU <{ ∃∃ (q : Qp) (D : Data), boltStateDef K.B q D }> @ ⊤ \ ↑K.N, ∅
-          <{ boltStateDef K.B q D, COMM Q D }>) }}
+        ncAUd nc (fun Q' => iprop(AU <{ ∃∃ (q : Qp) (D : Data), boltStateDef K.B q D }> @ ⊤ \ ↑K.N, ∅
+          <{ boltStateDef K.B q D, COMM Q' D }>)) Q) }}
 
 end spec
 
@@ -78,7 +78,7 @@ theorem DB.beginTx.wp_proof (wp_meta : DB.meta.spec (GF := GF) (hG := hG))
     (wp_Txid : internal.common.Meta.Txid.spec (GF := GF) (hG := hG))
     (wp_AddRO : internal.freelist.Interface.AddReadonlyTXID.spec (GF := GF) (hG := hG)) :
     DB.beginTx.spec (GF := GF) (hG := hG) := by
-  intro K Q
+  intro nc K Q
   wp_start as ⟨#Hfull, Htt, Hau⟩
   ihave #Hcore : K.core $$ []
   · unfold BC.full BC.core isBoltP; icases Hfull with ⟨$, -⟩
@@ -196,8 +196,12 @@ theorem DB.beginTx.wp_proof (wp_meta : DB.meta.spec (GF := GF) (hG := hG))
   ihave Hmt := (ghostVar_split_half K.B.mtok sync.rfrac ()).2 $$ [Hmt Hmt2]
   · iframe
   -- the linearization point: the read update commits at the copied state's data
-  imod au_read_fire K.B K.N (treeData C) C.txid Q $$ [Hst' Hau] with ⟨Hst', HQ⟩
+  iapply wp_ncfupd _ _ rfl
+  iintro Hnc
+  imod au_read_fire_nc nc K.B K.N (treeData C) C.txid Q $$ [Hst' Hau] Hnc with ⟨Hnc, Hst', HQ⟩
   · iframe
+  imodintro
+  iframe Hnc
   -- the reader's key, its txid in `metaR`, its view in the store
   have hC63 : C.txid < 2 ^ 63 := htree.2.2.2.2.2
   have hmvtx : (metaOf (C.slot C.txid)).txid'.toNat = C.txid := hok.2.2.2.2.2.2.1.1

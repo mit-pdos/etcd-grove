@@ -1,12 +1,14 @@
 /-
 `(*raftpb.ConfState).PbModelSize(cached)` (the protobuf model's size method, `pbmodel_gen.go`; #37 stage
 S3d) on a `*ConfState` at `dq` holding exactly `c` (`csPtsCC`), its size cache in its `protobuf` invariant
-(`pbMsg`, the cache mode `Any`): uncached, it returns `c`'s size (`csSize`, the length of its encoding
-`csEncC`: each list element a tag and a varint, `AutoLeave` a tag and a varint, the unknown fields) and
-stores the cache (size + 1, or 0 past `MaxInt32 - 1`) atomically; cached, it returns the cache minus one
-if the cache is above 0, else recomputes as uncached, so nothing is claimed of its result. The size is
-claimed only below `2^63` (the code sums in wrapping `int` arithmetic), as `ConfChange`'s. The message is
-given back. Lean-first.
+(`pbMsg`, with the size cache's flag, whose carrier is the conf state's frozen fields, `PbLevelCells.lean`):
+uncached, it returns `c`'s size (`csSize`, the length of its encoding `csEncC`: each list element a tag and
+a varint, `AutoLeave` a tag and a varint, the unknown fields) and stores the cache (size + 1, or 0 past
+`MaxInt32 - 1`) atomically, which makes a frozen conf state (`dq = □`) fresh for good (`csFresh`); cached,
+it returns the cache minus one if the cache is above 0, else recomputes as uncached, so its result is the
+size only for a caller holding the witness (`fr`). The size is claimed only below `2^63` (the code sums in
+wrapping `int` arithmetic). The message is given back. As `ConfChangeSingle`'s (until 2026-12-03 the cache
+mode `Any`, no witness: ledger 2026-12-03). Lean-first.
 -/
 module
 
@@ -31,10 +33,13 @@ variable [package_sem : go_etcd_io.raft.v3.Assumptions]
 
 /-- See the file header. -/
 abbrev raftpb.ConfState.PbModelSize.spec : Prop :=
-  ∀ (l : Loc) (dq : DFrac) (c : CSC) (al : Bool) (cached : Bool),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ csPtsCC (GF := GF) l dq c al }}
+  ∀ (l : Loc) (dq : DFrac) (c : CSC) (al : Bool) (cached fr : Bool),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ csPtsCC (GF := GF) l dq c al ∗
+      (if fr then csFresh l c else True) }}
     (App (Val (l @!! go.GoType.PointerType raftpb.ConfState.ty @!! go!"PbModelSize")) (Val #cached))
-  {{ (n : w64), RET #n; csPtsCC l dq c al ∗ ⌜cached = false → csSize c < 2 ^ 63 → sint.Z n = csSize c⌝ }}
+  {{ (n : w64), RET #n; csPtsCC l dq c al ∗
+      ⌜(cached = false ∨ fr = true) → csSize c < 2 ^ 63 → sint.Z n = csSize c⌝ ∗
+      (⌜cached = false ∧ dq = DFrac.discard ∧ csSize c < 2 ^ 63⌝ -∗ csFresh l c) }}
 
 end spec
 

@@ -4,11 +4,12 @@ responses (a response is a smaller content: `MsgC.sizeOf_resp`), each appended b
 field appends its part of `msgEncC` in field-number order (`msgEncParts`, `msgEncC_unfold`), each step
 joined (`wp_join`) into the bytes so far (`msgEncPart2`, `msgEncLoopStep`): a scalar its tag and varint, each
 entry (frozen, `entRoC`) its tag, its size `k` (`Entry.PbModelSize(cached)`) as a varint, its encoding
-(`Entry.PbModelAppend`) and the check that it has `k` bytes; the snapshot likewise by its own methods
-(its error returned as is), `Context` its tag and bytes, each response likewise by `Message.PbModelSize`
-and this method (the induction hypothesis; its error returned as is); then the unknown fields. Uncached
-every check passes (the size premise makes every `k` exact); cached a mismatch is the size-mismatch
-error. As `Snapshot`'s.
+(`Entry.PbModelAppend`) and the check that it has `k` bytes; the snapshot likewise by its own methods,
+`Context` its tag and bytes, each response likewise by `Message.PbModelSize` and this method (the induction
+hypothesis); then the unknown fields. Every nested call is at the same `cached`, with its witness out of the
+caller's when cached (`msgEntsFresh_at`, `msgSnapFresh_at`, `respsFresh_at`), so every check passes (the size
+premise and, cached, the witnesses make every `k` exact; until 2026-12-03 a cached mismatch was the
+size-mismatch error). As `Snapshot`'s.
 -/
 module
 
@@ -59,22 +60,25 @@ theorem raftpb.Message.PbModelAppend.wp_proof
     (wp_Size : raftpb.Message.PbModelSize.spec (GF := GF) (hG := hG)) :
     raftpb.Message.PbModelAppend.spec (GF := GF) (hG := hG) := by
   have key : ∀ (N : Nat) (c : MsgC), sizeOf c < N → ∀ (l : Loc) (dq dqe : DFrac) (cap : Bool)
-      (b : GoSlice) (bs : List w8) (cached : Bool), msgSize c < 2 ^ 63 →
-      {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ msgOwnCC (GF := GF) l dq dqe cap c ∗ b ↦* bs ∗
-          ownSliceCap w8 b (DFrac.own 1) }}
+      (b : GoSlice) (bs : List w8) (cached fr : Bool), (cached = true → fr = true) → msgSize c < 2 ^ 63 →
+      {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ msgOwnCC (GF := GF) l dq dqe cap c ∗
+          (if fr then msgFresh l c else True) ∗ b ↦* bs ∗ ownSliceCap w8 b (DFrac.own 1) }}
         (App (App (Val (l @!! go.GoType.PointerType raftpb.Message.ty @!! go!"PbModelAppend"))
           (Val #b)) (Val #cached))
       {{ (b' : GoSlice) (err : GoInterface), RET (PairV #b' #err);
-          msgOwnCC l dq dqe cap c ∗
-          ((⌜err = GoInterface.nil⌝ ∗ b' ↦* (bs ++ msgEncC c) ∗ ownSliceCap w8 b' (DFrac.own 1) ∗
-              sliceKeep w8 b b') ∨
-            ⌜cached = true ∧ err ≠ GoInterface.nil⌝) }} := by
+          msgOwnCC l dq dqe cap c ∗ ⌜err = GoInterface.nil⌝ ∗ b' ↦* (bs ++ msgEncC c) ∗
+            ownSliceCap w8 b' (DFrac.own 1) ∗ sliceKeep w8 b b' }} := by
     intro N
     induction N with
     | zero => intro c hc; omega
     | succ N IH =>
-    intro c hc l dq dqe cap b bs cached hsz
-    wp_start as ⟨Hm, Hb, Hbc⟩
+    intro c hc l dq dqe cap b bs cached fr hcf hsz
+    have hcf' : cached = false ∨ fr = true := by cases cached <;> simp_all
+    rw [msgFresh_unfold l c]
+    wp_start as ⟨Hm, Hfr, Hb, Hbc⟩
+    ihave ⟨-, Hfr⟩ := if_sep fr _ _ $$ Hfr
+    ihave ⟨#HfE, Hfr⟩ := if_sep fr _ _ $$ Hfr
+    ihave ⟨#HfS, #HfR⟩ := if_sep fr _ _ $$ Hfr
     ihave %Hwf := ownSlice_wf _ _ _ $$ Hb
     ihave Hk := sliceKeep_refl (V := w8) b Hwf
     ihave ⟨Hm, Hrs⟩ := (msgOwnCC_unfold l dq dqe cap c).1 $$ Hm
@@ -331,8 +335,8 @@ theorem raftpb.Message.PbModelAppend.wp_proof
       wp_apply (wp_load_slice_index (V := Loc) es (sint.Z (W64 (j : Int))) els dqe x h0) $$ [He] as He
       · iframe; ipureintro; rw [hsj]; exact hx
       try wp_auto
-      wp_apply (wp_SizeE x en _ false) $$ [$Hx] as %k ⟨%Hkk, -⟩
-      · simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
+      ihave ⟨HE, He, Hxw⟩ := msgEntsFresh_at l dq dqe es els c.f.entries j x en hx hen fr $$ HE He HfE
+      wp_apply (wp_SizeE x en _ fr) $$ [$Hx $Hxw] as %k ⟨%Hkk, -⟩
       try wp_auto
       wp_apply (wp_AppendTag _ _ _ _ (by word) (by word)) $$ [$Hb $Hbc] as %b1 ⟨Hb, Hbc, Hk1⟩
       ihave Hk := sliceKeep_trans b _ b1 Hwf.1 $$ [$Hk $Hk1]
@@ -365,28 +369,10 @@ theorem raftpb.Message.PbModelAppend.wp_proof
         refine ⟨hj, ?_⟩
         refine msgEncLoopStep c 6 7 _ rfl bs _ j _ (by simp [hen]) Hacc _ _ ?_
         refine msgEncSub 7 _ _ k _ ?_ ?_ huk <;> first | rfl | decide | simp
-      · -- a mismatch: only cached
-        simp only [hm, _root_.decide_false, Bool.not_false]
-        wp_auto
-        wp_alloc er as Her
-        wp_auto
-        wp_for_post
-        iapply HΦ
-        isplitl [HTy HTo HFr HTe HLt HIx HCo HVo HRj HRh HE He Hcap HS Hs HC HR Hr Hrs]
-        ·
-          iapply (msgOwnCC_unfold l dq dqe cap c).2
-          iframe Hrs
-          iapply (msgPtsCC_fold l dq dqe cap c _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Hl)
-            $$ HTy CTy HTo CTo HFr CFr HTe CTe HLt CLt HIx CIx HCo CCo HVo CVo HRj CRj HRh CRh HE He Hents Hcap
-              HS Hs HC Cc HR Hr Hpb
-        iright
-        ipureintro
-        refine ⟨?_, by simp [interface.mkOk]⟩
-        cases cached
-        · exfalso
-          have hk := Hkk (Or.inl rfl) (entrySize_lt c j en hen hsz)
-          exact hm (lenCheck_ne b3.len b2.len k _ hlb Hb2l.2 (by rw [entryEncC_length]; exact hk))
-        · rfl
+      · -- a mismatch: excluded (the size `k` is the entry's, uncached or under the witness)
+        exfalso
+        have hk := Hkk hcf' (entrySize_lt c j en hen hsz)
+        exact hm (lenCheck_ne b3.len b2.len k _ hlb Hb2l.2 (by rw [entryEncC_length]; exact hk))
     · have hc := rangeIdx_end j es.len Hel.2 (by omega) (by omega)
       simp only [decide_eq_false hc, Bool.false_eq_true, ↓reduceIte]
       have hft : (#false : val) ≠ #true := fun h => absurd (GoGlobalContext.intoVal_inj_bool h) (by decide)
@@ -452,7 +438,8 @@ theorem raftpb.Message.PbModelAppend.wp_proof
         simp only [decide_eq_false Hp, Bool.not_false]
         wp_auto
         have hss : snapSize s < 2 ^ 63 := snapSize_lt c s ho hsz
-        wp_apply (wp_SizeS ps dq s _) $$ [$Hs] as %k ⟨Hs, %Hkk⟩
+        ihave ⟨HS, #Hsw⟩ := msgSnapFresh_at l ps dq (some s) s rfl fr $$ HS HfS
+        wp_apply (wp_SizeS ps dq s cached fr hcf) $$ [$Hs $Hsw] as %k ⟨Hs, %Hkk, -⟩
         try wp_auto
         wp_apply (wp_AppendTag _ _ _ _ (by word) (by word)) $$ [$Hb $Hbc] as %b1 ⟨Hb, Hbc, Hk1⟩
         ihave Hk := sliceKeep_trans b _ b1 Hwf.1 $$ [$Hk $Hk1]
@@ -460,27 +447,10 @@ theorem raftpb.Message.PbModelAppend.wp_proof
         ihave Hk := sliceKeep_trans b _ b2 Hwf.1 $$ [$Hk $Hk1]
         ihave %Hb2l := ownSlice_len _ _ _ $$ Hb
         try wp_auto
-        wp_apply (wp_AppendS ps dq s b2 _ _ hss) $$ [$Hs $Hb $Hbc] as %b3 %err ⟨Hs, Hres⟩
+        wp_apply (wp_AppendS ps dq s b2 _ cached fr hcf hss) $$ [$Hs $Hsw $Hb $Hbc]
+          as %b3 %err ⟨Hs, %Herr, Hb, Hbc, Hk1⟩
         ihave Hs : snapOptCC ps dq c.f.snapshot $$ [Hs]
         · rw [ho]; iunfold snapOptCC; iexact Hs
-        icases Hres with (⟨%Herr, Hb, Hbc, Hk1⟩ | %Herr)
-        rotate_left
-        · -- the snapshot's own error (cached only), returned as is
-          obtain ⟨hcd, hne⟩ := Herr
-          cases err
-          all_goals try (exact absurd rfl hne)
-          simp only
-          wp_auto
-          iapply HΦ
-          isplitl [HTy HTo HFr HTe HLt HIx HCo HVo HRj HRh HE He Hcap HS Hs HC HR Hr Hrs]
-          ·
-            iapply (msgOwnCC_unfold l dq dqe cap c).2
-            iframe Hrs
-            iapply (msgPtsCC_fold l dq dqe cap c _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Hl)
-              $$ HTy CTy HTo CTo HFr CFr HTe CTe HLt CLt HIx CIx HCo CCo HVo CVo HRj CRj HRh CRh HE He Hents Hcap
-                HS Hs HC Cc HR Hr Hpb
-          iright
-          ipureintro; exact ⟨hcd, hne⟩
         subst Herr
         ihave Hk := sliceKeep_trans b _ b3 Hwf.1 $$ [$Hk $Hk1]
         ihave %Hb3l := ownSlice_len _ _ _ $$ Hb
@@ -494,27 +464,10 @@ theorem raftpb.Message.PbModelAppend.wp_proof
           omega
         by_cases hm : b3.len - b2.len = k
         rotate_left
-        · -- a mismatch: only cached
-          simp only [hm, _root_.decide_false, Bool.not_false]
-          wp_auto
-          wp_alloc er as Her
-          wp_auto
-          iapply HΦ
-          isplitl [HTy HTo HFr HTe HLt HIx HCo HVo HRj HRh HE He Hcap HS Hs HC HR Hr Hrs]
-          ·
-            iapply (msgOwnCC_unfold l dq dqe cap c).2
-            iframe Hrs
-            iapply (msgPtsCC_fold l dq dqe cap c _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Hl)
-              $$ HTy CTy HTo CTo HFr CFr HTe CTe HLt CLt HIx CIx HCo CCo HVo CVo HRj CRj HRh CRh HE He Hents Hcap
-                HS Hs HC Cc HR Hr Hpb
-          iright
-          ipureintro
-          refine ⟨?_, by simp [interface.mkOk]⟩
-          cases cached
-          · exfalso
-            have hk := Hkk rfl hss
-            exact hm (lenCheck_ne b3.len b2.len k _ hlb Hb2l.2 (by rw [snapEncC_length]; exact hk))
-          · rfl
+        · -- a mismatch: excluded
+          exfalso
+          have hk := Hkk hss
+          exact hm (lenCheck_ne b3.len b2.len k _ hlb Hb2l.2 (by rw [snapEncC_length]; exact hk))
         have huk := lenCheck b3.len b2.len k _ hlb Hb2l.2 hm
         simp only [hm, _root_.decide_true, Bool.not_true]
         wp_auto
@@ -699,7 +652,8 @@ theorem raftpb.Message.PbModelAppend.wp_proof
           wp_apply (wp_load_slice_index (V := Loc) rsl (sint.Z (W64 (j : Int))) _ dq p h0) $$ [Hr] as Hr
           · iframe; ipureintro; rw [hsj]; exact hx
           try wp_auto
-          wp_apply (wp_Size p dq dq false r _) $$ [$Hx] as %k ⟨Hx, %Hkk⟩
+          ihave #Hxw := respsFresh_at c.resps j p r hpr fr $$ HfR
+          wp_apply (wp_Size p dq dq false r cached fr hcf) $$ [$Hx $Hxw] as %k ⟨Hx, %Hkk, -⟩
           try wp_auto
           wp_apply (wp_AppendTag _ _ _ _ (by word) (by word)) $$ [$Hb $Hbc] as %b1 ⟨Hb, Hbc, Hk1⟩
           ihave Hk := sliceKeep_trans b _ b1 Hwf.1 $$ [$Hk $Hk1]
@@ -707,28 +661,9 @@ theorem raftpb.Message.PbModelAppend.wp_proof
           ihave Hk := sliceKeep_trans b _ b2 Hwf.1 $$ [$Hk $Hk1]
           ihave %Hb2l := ownSlice_len _ _ _ $$ Hb
           try wp_auto
-          wp_apply (IH r (by have := MsgC.sizeOf_resp' hpr; omega) p dq dq false b2 _ _ hrs) $$ [$Hx $Hb $Hbc]
-            as %b3 %err ⟨Hx, Hres⟩
+          wp_apply (IH r (by have := MsgC.sizeOf_resp' hpr; omega) p dq dq false b2 _ cached fr hcf hrs)
+            $$ [$Hx $Hxw $Hb $Hbc] as %b3 %err ⟨Hx, %Herr, Hb, Hbc, Hk1⟩
           ihave Hrs := Hback $$ Hx
-          icases Hres with (⟨%Herr, Hb, Hbc, Hk1⟩ | %Herr)
-          rotate_left
-          · -- the response's own error (cached only), returned as is
-            obtain ⟨hcd, hne⟩ := Herr
-            cases err
-            all_goals try (exact absurd rfl hne)
-            simp only
-            wp_auto
-            wp_for_post
-            iapply HΦ
-            isplitl [HTy HTo HFr HTe HLt HIx HCo HVo HRj HRh HE He Hcap HS Hs HC HR Hr Hrs]
-            ·
-              iapply (msgOwnCC_unfold l dq dqe cap c).2
-              iframe Hrs
-              iapply (msgPtsCC_fold l dq dqe cap c _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Hl)
-                $$ HTy CTy HTo CTo HFr CFr HTe CTe HLt CLt HIx CIx HCo CCo HVo CVo HRj CRj HRh CRh HE He Hents Hcap
-                  HS Hs HC Cc HR Hr Hpb
-            iright
-            ipureintro; exact ⟨hcd, hne⟩
           subst Herr
           ihave Hk := sliceKeep_trans b _ b3 Hwf.1 $$ [$Hk $Hk1]
           ihave %Hb3l := ownSlice_len _ _ _ $$ Hb
@@ -754,28 +689,10 @@ theorem raftpb.Message.PbModelAppend.wp_proof
             refine ⟨hj, ?_⟩
             refine msgEncLoopStep c 13 14 _ rfl bs _ j _ (by simp [hpr]) Hacc _ _ ?_
             refine msgEncSub 14 _ _ k _ ?_ ?_ huk <;> first | rfl | decide | simp
-          · -- a mismatch: only cached
-            simp only [hm, _root_.decide_false, Bool.not_false]
-            wp_auto
-            wp_alloc er as Her
-            wp_auto
-            wp_for_post
-            iapply HΦ
-            isplitl [HTy HTo HFr HTe HLt HIx HCo HVo HRj HRh HE He Hcap HS Hs HC HR Hr Hrs]
-            ·
-              iapply (msgOwnCC_unfold l dq dqe cap c).2
-              iframe Hrs
-              iapply (msgPtsCC_fold l dq dqe cap c _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Hl)
-                $$ HTy CTy HTo CTo HFr CFr HTe CTe HLt CLt HIx CIx HCo CCo HVo CVo HRj CRj HRh CRh HE He Hents Hcap
-                  HS Hs HC Cc HR Hr Hpb
-            iright
-            ipureintro
-            refine ⟨?_, by simp [interface.mkOk]⟩
-            cases cached
-            · exfalso
-              have hk := Hkk rfl hrs
-              exact hm (lenCheck_ne b3.len b2.len k _ hlb Hb2l.2 (by rw [msgEncC_length]; exact hk))
-            · rfl
+          · -- a mismatch: excluded
+            exfalso
+            have hk := Hkk hrs
+            exact hm (lenCheck_ne b3.len b2.len k _ hlb Hb2l.2 (by rw [msgEncC_length]; exact hk))
         · have hc := rangeIdx_end j rsl.len Hrl.2 (by simp at Hrl; omega) (by simp at Hrl; omega)
           simp only [decide_eq_false hc, Bool.false_eq_true, ↓reduceIte]
           have hft : (#false : val) ≠ #true := fun h => absurd (GoGlobalContext.intoVal_inj_bool h) (by decide)
@@ -796,13 +713,14 @@ theorem raftpb.Message.PbModelAppend.wp_proof
                 iapply (msgPtsCC_fold l dq dqe cap c _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Hl)
                   $$ HTy CTy HTo CTo HFr CFr HTe CTe HLt CLt HIx CIx HCo CCo HVo CVo HRj CRj HRh CRh HE He Hents Hcap
                     HS Hs HC Cc HR Hr Hpb
-              ileft
+              isplitr
+              · ipureintro; rfl
               rw [← msgEncAll c bs _ Hacc14]
               iframe
               try (ipureintro; rfl)
 
-  intro l dq dqe cap c b bs cached hsz
-  exact key _ c (Nat.lt_succ_self _) l dq dqe cap b bs cached hsz
+  intro l dq dqe cap c b bs cached fr hcf hsz
+  exact key _ c (Nat.lt_succ_self _) l dq dqe cap b bs cached fr hcf hsz
 
 end proof
 
