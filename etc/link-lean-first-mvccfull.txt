@@ -75,7 +75,22 @@ schema_MustUnsafePutLease: schema_leaseIDToBytes proto_MarshalLease
 binary_bigEndian__PutUint64:
 schema_leaseIDToBytes: binary_bigEndian__PutUint64
 schema_UnsafeDeleteLease: schema_leaseIDToBytes
-schema_MustUnsafeGetAllLeases:
+# (ax-codec, 2026-12-03) the lease's protobuf decoding over the model (proto.Unmarshal, pbgen's Lease)
+batchTxBuffered__UnsafeForEach: @
+pbcodec_ConsumeVarint:
+pbcodec_ConsumeFieldTag: pbcodec_ConsumeVarint
+pbcodec_ConsumeBytes: pbcodec_ConsumeVarint
+pbcodec_ConsumeTag: pbcodec_ConsumeVarint
+pbcodec_ConsumeFixed32:
+pbcodec_ConsumeFixed64:
+pbcodec_skipScalar: pbcodec_ConsumeVarint pbcodec_ConsumeFixed32 pbcodec_ConsumeFixed64 pbcodec_ConsumeBytes
+pbcodec_SkipField: pbcodec_ConsumeTag pbcodec_skipScalar
+leasepb_Lease__PbModelDecodeField: pbcodec_ConsumeVarint pbcodec_SkipField pbcodec_AppendTag
+leasepb_Lease__PbModelDecode: pbcodec_ConsumeFieldTag leasepb_Lease__PbModelDecodeField
+leasepb_Lease__PbModelUnmarshal: leasepb_Lease__PbModelDecode
+proto_modelUnmarshalLease: proto_modelOfLease leasepb_Lease__PbModelUnmarshal
+proto_UnmarshalLease: proto_modelUnmarshalLease
+schema_MustUnsafeGetAllLeases: batchTxBuffered__UnsafeForEach proto_UnmarshalLease
 schema_UnsafeCreateLeaseBucket:
 schema_bucket__ID:
 schema_bucket__Name:

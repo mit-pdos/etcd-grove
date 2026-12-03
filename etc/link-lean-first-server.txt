@@ -851,7 +851,22 @@ v3alarm_NewAlarmStore:
 # schema's `MustUnsafeGetAllLeases` (`UnsafeForEach` over the batch transaction and
 # `proto.Unmarshal`, a contract over the locked transaction's state); `UnsafeCreateLeaseBucket`
 # proved from its body (premise-style, over the caller's `UnsafeCreateBucket`).
-schema_MustUnsafeGetAllLeases:
+# (ax-codec, 2026-12-03) the lease's protobuf decoding over the model (proto.Unmarshal, pbgen's Lease)
+batchTxBuffered__UnsafeForEach: @
+pbcodec_ConsumeVarint:
+pbcodec_ConsumeFieldTag: pbcodec_ConsumeVarint
+pbcodec_ConsumeBytes: pbcodec_ConsumeVarint
+pbcodec_ConsumeTag: pbcodec_ConsumeVarint
+pbcodec_ConsumeFixed32:
+pbcodec_ConsumeFixed64:
+pbcodec_skipScalar: pbcodec_ConsumeVarint pbcodec_ConsumeFixed32 pbcodec_ConsumeFixed64 pbcodec_ConsumeBytes
+pbcodec_SkipField: pbcodec_ConsumeTag pbcodec_skipScalar
+leasepb_Lease__PbModelDecodeField: pbcodec_ConsumeVarint pbcodec_SkipField pbcodec_AppendTag
+leasepb_Lease__PbModelDecode: pbcodec_ConsumeFieldTag leasepb_Lease__PbModelDecodeField
+leasepb_Lease__PbModelUnmarshal: leasepb_Lease__PbModelDecode
+proto_modelUnmarshalLease: proto_modelOfLease leasepb_Lease__PbModelUnmarshal
+proto_UnmarshalLease: proto_modelUnmarshalLease
+schema_MustUnsafeGetAllLeases: batchTxBuffered__UnsafeForEach proto_UnmarshalLease
 schema_UnsafeCreateLeaseBucket:
 lease_lessor__initAndRecover: backend__BatchTx batchTxBuffered__LockOutsideApply batchTxBuffered__UnsafeCreateBucket schema_UnsafeCreateLeaseBucket schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket schema_MustUnsafeGetAllLeases batchTxBuffered__Unlock lease_LeaseQueue__Len lease_LeaseQueue__Less lease_LeaseQueue__Swap lease_LeaseQueue__Push heap_Init_ lease_LeaseExpiredNotifier__Init backend__ForceCommit
 lease_lessor__Recover: lease_lessor__initAndRecover

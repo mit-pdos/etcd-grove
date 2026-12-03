@@ -42,7 +42,14 @@ handoff.
   `proto.modelEmptyBytesLease` (← `PbModelIsNil`). Size and Append take `v.unknownFields' = slice.nil`
   (the spec's premise). Linked in `--server` and `--mvccfull` (both modes now read `Net/`'s specs too,
   for pbcodec). schema.toml translates `MustUnsafePutLease`, `MustUnsafeGetAllLeases`, `bytesToLeaseID`.
-- (in progress) `MustUnsafeGetAllLeases`: decoding proved (`proto.UnmarshalLease`: `LeaseDec.lean`,
-  `leasepb.Lease.PbModel{Unmarshal,Decode,DecodeField}`, `proto.modelUnmarshalLease`; HardState's pure
-  decoder reused, `hsDecodeC_leaseEnc`); left: the schema proof over `batchTxBuffered.UnsafeForEach.spec`
-  (template `schema.unsafeGetAllUsers`), its link and baseline.
+- **`MustUnsafeGetAllLeases`: retired** (milestone 2). Decoding: `proto.UnmarshalLease` ←
+  `proto.modelUnmarshalLease` ← `proto.modelOfLease`, `leasepb.Lease.PbModelUnmarshal` ← `PbModelDecode` ←
+  `PbModelDecodeField` (pbcodec's Consume*/SkipField/AppendTag). `LeaseDec.lean` reuses HardState's pure
+  decoder (`hsDecodeC` over `WalHsC`: Lease's schema is `hsSchema`) and proves the round trip
+  `hsDecodeC_leaseEnc`; it imports `PbHardStateDec`, which sits above `PbHardState.lean`'s axiom
+  `hsEncC_ok`, unused here (not in the results' axioms). The schema proof is over
+  `batchTxBuffered.UnsafeForEach.spec` (visitor: `txBytes_acc` on `ownWTxG`, `UnmarshalLease`, append;
+  the error branch dead).
+- `MustUnsafeSaveConfStateToBackend`: not started (see the triage: raft's `jsonmodel_roots` and schema's
+  imports, changing schema's `Assumptions`).
+- `pbutil.MustUnmarshalMessage`: skipped (the IRR case: `opaque apply.irrDecodeRest`).
