@@ -163,6 +163,26 @@ Proof gaps (no statement change):
 
 (Before/after of each contract change: written as each lands.)
 
+### `NewServer.specC` without `#HbootC`; the interim law deleted (2026-12-03, twelfth session; approved, coordinator-E #50 7370266248, etcd-grove-03 7370252236)
+
+- `NewServer.specC` (`Spec/.../etcdserver/NewServerCrash.lean`). Before: pre `… ∗ "#HbootC" ∷ bootstrapCrashContract cfg U
+  γ id N dir ∗ "#HbootG" ∷ bootstrapRestartContract cfg U γ id N dir ∗ …`, no premise on the deployment's names. After: no
+  `#HbootC`; nine pure premises more (after `(uint.nat i < σ.b → D ≠ ∅)`), the deleted law's at `ps := γ.vs`: `γ.vs =
+  bootGo.ps U cfg.InitialClusterToken' → γ.vs ≠ [] → γ.vs.Nodup → W64 0 ∉ γ.vs → id ∈ γ.vs → srvBootLogOk γ.vs γ.boot →
+  id = bootGo.id cfg U → bootGo.idRaftOk cfg U → (∀ f ∈ γ.vs, ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs =
+  some (dir f)) →`. `#HbootG` (the graceful contract, for the graceful-image case) unchanged. Imports `BootValues`.
+- `NewServer.wp_proofC` (`Proof/.../NewServerCrash.lean`): one hypothesis more, `hCC : ∀ [MemStorReg GF],
+  bootstrap.specCrashContract` (the server Link's `wp_bootstrapCrashContract`); it makes `#HbootC` from `#Hpkg` (with
+  `ReceiptBoundLe GF (2^60)` from `receiptBound GF ≤ 2^48`). The graceful case as before; the WIP `sorry` (the non-graceful
+  images) as before, now with `#HbootC` in its context.
+- **Not linked** (a deviation from the decision's "it rests on `h_tornObl` through its server Link entry"): `wp_proofC`
+  still has its WIP `sorry`, and no `Link` passes it (its docstring: no exported result reaches it). A Link entry
+  (`etcdserver_NewServer+C: … etcdserver_bootstrap+CrashContract`) would make the `sorry` reach an exported result (a
+  trust-base change: `etc/tcb-baseline.txt`'s `sorry` lines), so it is left to the coordinator.
+- `bootstrapCrashContract.law` (`CrashInterim.lean`) deleted (its docstring with it): no users (grep; in no
+  `etc/tcb-baseline.txt` or collection line: an `abbrev`). The file header says where the contract comes from now.
+- Ledger: `notes/specs-only/ledger.md`, 2026-12-03.
+
 ### G14 applied (2026-12-03, twelfth session; the coordinator's decision) and the contract assembled
 
 - `bootstrapCrashContract.recover` (`InvCrashImage.lean`), the second case only. Before: pure premise `⌜uint.nat i < σ.b ∧
@@ -781,6 +801,20 @@ directories' rights (a row of `srvCrashImageAt`, not yet there) and the handle (
   slot, the pool only supplies one). Awaiting the coordinator's confirmation before changing it; then
   `buildConfStateFromV3store.spec` (proved, 99 lines) gets the same folded case and its proof, callers
   `EtcdServer__applyConfChange`, `InvRest`, the server Link.
+
+## Handoff (2026-12-03, twelfth session)
+
+**Done** (Packet: G14 applied and the contract assembled; `NewServer.specC` without `#HbootC`): G14 in the crash
+contract's second case (`notes/axiom-review/g14-crash-recover-meta.md`); `bootstrapCrashContract.recover_of_core`,
+`bootstrapCrashContract_of_core`, `bootstrap.specCrashContract` / `bootstrap.wp_proofCrashContract`; the server Link's
+`wp_bootstrapCrashContract` (over `h_tornObl` and the Link's pending entries); `NewServer.specC` drops `#HbootC` and
+takes the deployment's names, `NewServer.wp_proofC` takes `bootstrap.specCrashContract`; `bootstrapCrashContract.law`
+deleted; ledger entry.
+
+**Open:** (1) linking `NewServer.specC` (`etcdserver_NewServer+C`): held back, it would expose `wp_proofC`'s WIP `sorry`
+to an exported result (the coordinator's call). (2) `bootstrapBackend.tornObl` ((W)/(S)'s): the one hypothesis the crash
+contract adds over the Link's other pending entries. (3) The axiom `bootstrap.wp_proofRestart` (the graceful contract)
+not yet retired by the core's `walFilesR` instances (`wp_bootstrapRestartBranch`, `wp_bootstrapRestartRecover`).
 
 ## Handoff (2026-12-03, eleventh session)
 

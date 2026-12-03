@@ -10,7 +10,8 @@ first case is its instance at `Fw := walFilesRT` with `bootstrapBackend.tornObl`
 `walFilesR`.
 
 The statement is the crash contract's first case, word for word, with `srvFilesRTA`'s files at `Fw`, its premises
-those of the interim law `bootstrapCrashContract.law` (`CrashInterim.lean`) on the raft names, stated from the
+those of the interim law `bootstrapCrashContract.law` (`CrashInterim.lean`, deleted 2026-12-03 once the contract was
+proved, `bootstrapCrashContract_of_core`) on the raft names, stated from the
 package's initialization (as `bootstrap.specRestart`), and `[ReceiptBoundLe GF (2 ^ 60)]` (`bootstrapBackend`'s;
 A3). (Tenth session) Renamed `bootstrap.specRestartBranchAt`; `bootstrap.specRestartBranch` is its instance at
 `walFilesR` (a `Prop`, for the server's link). One premise beyond the interim law's, **`0 < γ.cl.bootLen` (G13;
@@ -163,7 +164,7 @@ abbrev bootstrap.specRestartRecover : Prop := bootstrap.specRestartRecoverAt (GF
 abbrev bootstrap.specRestartRecoverT : Prop := bootstrap.specRestartRecoverAt (GF := GF) (hG := hG) walFilesRT
 
 /-- (bootstrap restart S5, 2026-12-03, eleventh session) **The crash contract's first case from the core** at the
-crash contract's files (`walFilesRT`): for the deployment's names (the interim law `bootstrapCrashContract.law`'s
+crash contract's files (`walFilesRT`): for the deployment's names (the former interim law `bootstrapCrashContract.law`'s
 premises), from the package's initialization (as `bootstrap.specRestart`) and `[ReceiptBoundLe GF (2 ^ 60)]` (A3).
 The contract's G13 conjunct (`0 < γ.cl.bootLen`) is the core's extra premise; `srvFilesRTA` unfolds to the core's
 files at `walFilesRT`. With the server link's `wp_bootstrapRestartBranchT` (over `bootstrapBackend.tornObl`), this is
@@ -218,7 +219,7 @@ theorem bootstrapCrashContract.recover_of_core [ReceiptBoundLe GF (2 ^ 60)]
   iexact Hc
 
 /-- (bootstrap restart S5, 2026-12-03, twelfth session) **The crash contract from the core**, both cases: for the
-deployment's names (the interim law `bootstrapCrashContract.law`'s premises), from the package's initialization and
+deployment's names (the former interim law `bootstrapCrashContract.law`'s premises), from the package's initialization and
 `[ReceiptBoundLe GF (2 ^ 60)]` (A3), over the core's two cases at the crash contract's files (`walFilesRT`). The
 server's link proves the two from `bootstrapBackend.tornObl` (`wp_bootstrapRestartBranchT`,
 `wp_bootstrapRestartRecoverT`) and links this as `wp_bootstrapCrashContract` (`bootstrap.specCrashContract`). -/
@@ -245,9 +246,10 @@ theorem bootstrapCrashContract_of_core [ReceiptBoundLe GF (2 ^ 60)]
 
 /-- (bootstrap restart S5, 2026-12-03, twelfth session) **The crash contract, as the server's link proves it**
 (`wp_bootstrapCrashContract`, from `bootstrap.wp_proofCrashContract` over the core's two cases at `walFilesRT`): for
-every deployment's names satisfying the interim law `bootstrapCrashContract.law`'s premises, `bootstrapCrashContract`
+every deployment's names satisfying the former interim law `bootstrapCrashContract.law`'s premises, `bootstrapCrashContract`
 from the package's initialization (the law's statement with `isPkgInit` in place of `emp`, and
-`[ReceiptBoundLe GF (2 ^ 60)]`). -/
+`[ReceiptBoundLe GF (2 ^ 60)]`). `NewServer.wp_proofC` takes it (in place of `NewServer.specC`'s former premise
+`#HbootC`). -/
 abbrev bootstrap.specCrashContract : Prop :=
   ∀ [ReceiptBoundLe GF (2 ^ 60)] (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
     (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) (ps : List w64),
