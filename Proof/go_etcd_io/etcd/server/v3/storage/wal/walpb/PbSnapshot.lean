@@ -198,7 +198,7 @@ theorem pbSchemaOf_walSnapshot : pbSchemaOf walpb.Snapshot.ty = walSnapSchema :=
   simp
 
 /-- **The hidden fields of a `*walpb.Snapshot`**: raft's `pbMsg walpb.Snapshot` (`state` and `sizeCache`
-in the protobuf invariant with the size cache's flag, never set at this type; the unknown fields frozen
+in the protobuf invariant with the size cache's flag, whose carrier is `pbLevelCells_walSnapshot`; the unknown fields frozen
 beside it, valid at `walSnapSchema`). Until 2026-12-03 an invariant of its own holding the unknown fields
 too, which no method could read (`notes/decisions.md`, "walpb's `snapHidden` as raft's `pbMsg`"; the
 no-writer check: `notes/axiom-review/walsnap-uf-frozen.md`). -/

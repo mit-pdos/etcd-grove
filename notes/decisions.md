@@ -43662,3 +43662,52 @@ slice load is not atomic): its generated `PbModelSize` (`len(m.unknownFields)`),
 - **Left.** `PbCodecOk` at `pbSnapC`: a real carrier at `walpb.Snapshot` and at raft's `ConfState` (a cached
   `PbModelSize` that reads 0 recomputes from the conf state's cache), with the cached-call restriction of "raft's
   `pbMsg` with a size-cache flag"; the decoded size bound `walSnapSize c ≤ 2 * bs.length` for `wsnapDecodeC`.
+
+## The protobuf boundary: real carriers at raft's `ConfState` and walpb's `Snapshot` (the first nested one), `PbCodecOk` at `pbSnapC` (2026-12-03 · #37 S5 · branch `pb37-snapcar/2026-12-03`, helper pb37-h-snapcar)
+
+Continues the two sections above (their "Left": `PbCodecOk` at `pbSnapC`, carriers for the types with message fields)
+and follows pb37-h-hscar's sketch for a carrier at a type with message fields.
+
+- **`ConfState`'s carrier** (`PbLevelCells.lean`): `cells l uf n := ∃ c : CSC, csFieldCells l c ∗ ⌜c.uf = uf ∧ csSize
+  c = n⌝`, `csFieldCells` the four lists' slices, `AutoLeave`'s cell and **the unknown fields** frozen. The unknown
+  fields are in the cells (they are also in `pbMsg`) so that a parent's carrier holding this one fixes the conf
+  state's whole size; two `csFieldCells` agree on the whole `CSC`. `CSC`, `csSize`, `repW64Size`, `optBoolSize` moved
+  from `PbContent.lean` (as `EntryC` was), names unchanged. A flat type: no restriction on its cached call. Its
+  `PbModelSize.spec` is `ConfChangeSingle`'s shape (at `dq`; the flag set only when frozen, `pbCacheSt_store` with
+  `csFieldsAt_agree`/`csFieldsAt_cells`); ledger 2026-12-03. Its four callers (raft's `SnapshotMetadata` Size/Append,
+  walpb's `Snapshot` Size/Append) pass `fr = false`, walpb's its own `fr`.
+- **`walpb.Snapshot`'s carrier** (`PbSnapshot.lean`): `cells l uf n := ∃ c : WalSnapC, snapFieldCells l c ∗ ⌜c.uf = uf
+  ∧ walSnapSize c = n⌝`, `snapFieldCells` = `Index`, `Term`, the `ConfState` pointer frozen and **the conf state's own
+  carrier `csFieldCells` held structurally** (`walCsOptCells`), not its witness: `pbFresh` hides its invariant's
+  name, so two child witnesses for one location cannot be related, while two `csFieldCells` agree (the sketch's
+  "design gap", avoided as it proposed). The carrier is timeless, so it cannot hold the child's `walCsRoC` (an `inv`).
+- **The witness** `snapFresh l c := pbFresh walpb.Snapshot l c.uf (walSnapSize c) ∗ snapCsFresh l c`, the second the
+  conf state's `csFresh` at the pointer the frozen `ConfState` field holds (`∃ pc, l.[ConfState] ↦□ pc ∗ csFresh pc
+  …`): the separate recursive witness of the sketch, one level deep.
+- **The restriction.** `Snapshot.PbModelSize.spec` takes `cached = true → fr = true`: a cached recompute (own cache
+  0) adds the conf state's *cached* size, which for a conf state sized and then written before it was frozen is
+  stale in real Go, and storing that sum after another thread's uncached pass set the snapshot's flag would break
+  the flag's claim. With the witness the child's cached call returns its size (its flag), so the recompute is exact
+  and may store (and set the flag). No code calls it cached without the witness: the protobuf model's cached size is
+  `PbFreshOk`'s. `Snapshot.PbModelAppend` needs no restriction (it never stores; a stale child cache only makes it
+  fail): it takes `fr` and the witness, and fails only `cached ∧ ¬fr`. Ledger 2026-12-03.
+- **`PbCodecOk` at `pbSnapC`** (`walpb/PbSnapshotCodecOk.lean`, closed over the WAL's `Link` in
+  `PbSnapshotCodecOkLinked.lean`; `#print axioms`: propext, Classical.choice, Quot.sound). **The witness is
+  `snapCodecFresh := snapFresh ∗ isPkgInit sync/atomic`**: `PbFreshOk`'s append conjunct gives no package's
+  initialization, and a nested type's cached append calls the child's `PbModelSize`, which loads its cache
+  atomically (`LoadInt32` needs `isPkgInit sync/atomic`); the uncached `PbModelSize(false)` conjunct that produces
+  the witness has it in its pre. So the witness carries it, and `PbCodecOk`'s text is unchanged. (A flat type's
+  append calls no `PbModelSize`, which is why `Entry`/`HardState`/`Record` never met this.) The decoded size bound
+  `wsnapDecodeC_size` (`PbSnapshotDecSize.lean`: `walSnapSize c ≤ 2 * bs.length`): generic facts first, what
+  `Wire.decode` reads re-encodes to at most its input (`decode_size`) and `varintSize (a + b) ≤ varintSize a +
+  varintSize b`; then each record adds at most twice its re-encoded length, the conf state's packed lists being the
+  reason for the 2 (one byte of tag per element), and a merged conf state's length prefix growing by at most the
+  record's own. The round trip is `wsnapDecodeC_snapEnc` with the conf state's encoding bounded by the input slice's
+  length (`< 2^63`); Clone freezes `wsnapDecSt` into `snapOwnC` (`wsnapDecSt_freeze`, under `wp_fupd`).
+- **Trust.** No axiom, `sorry`, opaque, `TrustedCode` or premise of a top-level statement added; `pbRegistryOk` and
+  `PbCodecOk` unchanged. Of the registered types, `Message`'s and QuePaxa's `ClientBatch`'s `PbCodecOk` remain
+  unproved (`PbRegistry.lean`'s header). A generic lemma of `Wire.lean`'s decoder (`decode_size`) and the varint
+  lemmas live in the walpb file, not in `Proof/google_golang_org/protobuf/proto/` (another helper was moving files
+  there); they are generic and could move.
+- **Left.** `Message`'s carrier (recursive: its cells over the content tree, the child cells structurally as here,
+  the witness recursive) and its specs; `SnapshotMetadata`/`Snapshot`/`ConfChangeV2` carriers (nested, as here).
