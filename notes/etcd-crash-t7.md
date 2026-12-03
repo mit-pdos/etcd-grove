@@ -1692,3 +1692,100 @@ concrete keeps, K-2's plan).
   NC forms; K-10 backend: `cmtInvKc` in `InvBackend.lean` (`BMode.crash` with `γt`), the 6 openers (4 via the NC
   updates, 2 via `wp_ncfupd`), `KeepB` naming `cmtInvKc`; K-11 `kbStep.law` with `CV` in `BMode` and the commit's
   spec threading.
+
+## K-7 (2026-12-03, agent K-7 of etcd-grove-03): design note: NC forms of bbolt's three updates, `CV`, the split
+
+**START HERE.** Notes only, no Lean. Decided by etcd-grove-03 (K-6's way out (a)): bbolt's `Tx.Commit`, `DB.Begin`,
+`DB.Close.specC` take the client's update as `notCrashed -∗ AU <{…}> … <{ …, COMM notCrashed ∗ Q }>`; the general fix
+is a Perennial proposal (`notes/perennial-changes.md`, "An atomic update that may use `notCrashed`"). Paths: `B/` =
+`Proof/go_etcd_io/bbolt/`, `bk/` = `Proof/go_etcd_io/etcd/server/v3/storage/backend/`.
+
+**1. The fire points.** Every one is reached from a WP-level `imod` before a step of a non-value expression, so
+`wp_ncfupd _ _ rfl` (Perennial `GooseLang/NotCrashed.lean:164`; the token lives in the state interpretation in
+every mode, plain included) supplies `notCrashed` there; the change is to make the continuation an `|NC={⊤}=>` and
+thread the token down to the lemma that opens the update. No path opens an update and aborts: every opener is
+`aupd_aacc` followed at once by the commit half.
+- `Tx.Commit`, plain mode, `FsNoErr`: `B/Commit/Step.lean:93` `cpFired_intro` (`|={⊤}=>`, calls
+  `B/Commit/Fire.lean:35` `au_commit_fire`, which opens and commits in one block, no abort branch), run from
+  `Step.lean:330` inside `Hstep` (`:323`), which the commit step's second update returns; that update is applied at
+  `B/Tx__writeMeta.lean:236` (`imod Hk1`, after `wp_take_receipt`, before `wp_apply hId`): WP level. OK.
+- `Tx.Commit`, crash mode: `Step.lean:145` `cp_fire_crash`, inside the crash invariant's opening at `⊤ \ ↑c.N`
+  (`bMeta_commit`'s `U`, `B/Inv/BFileCommit.lean:178`, called at `Step.lean:336-343`), again inside `Hstep`, so
+  again under `Tx__writeMeta.lean:236`. The token is taken at the WP level before `imod Hk1` and passed into
+  `Hstep`'s closure (it is a resource, not a mask matter: `⊤ \ c.N` is fine). OK.
+- `Tx.Commit`, the `¬FsNoErr` branch: only in plain mode (crash mode records `FsNoErr`: `bMode_some`'s `hcm.2.2`,
+  `Step.lean:319-322`); it fires at the landing, `cpFired_land` (`Step.lean:~115`), run from the landing
+  continuation `imod Hk` at `Tx__writeMeta.lean:287` (whole write) and `:380` (`j` either): WP level, after
+  `WriteAt` returned. OK. The `j = 0` path (`Step.lean:~355`) gives the carrier `A` back **unopened**: the client's
+  wand is returned unapplied, so `Tx.Commit`'s error post returns `notCrashed -∗ AU` as it came. OK.
+- `DB.Begin` (read, `w = false`): `B/DB__beginTx.lean:199` `imod au_read_fire` (`B/Txn/Begin.lean:55`: open, agree,
+  commit; no abort), after `meta_return`, before the next `wp_apply` (`:256`): WP level. The error returns before it
+  (`:125-160`, unlock and return) give the update back unopened. OK. (`DB.Begin_err` passes it through.)
+- `DB.Close.specC`: `B/DB__Close.lean:667` converts the update into `closeCommit` (`:158`, a `|={⊤, closeMask}=>`
+  accessor) at entry; it is opened at `:554` inside `ihave HQ : (|={⊤}=> Q)` (`:552`) and committed in the same block
+  (`bfile_out_dur`, `closeOut`). `closeCommit` gets the token as an argument (`notCrashed -∗ |={⊤,closeMask}=> …
+  ={closeMask,⊤}=∗ notCrashed ∗ Q`) and `HQ` becomes `|NC={⊤}=> Q`, run by `wp_ncfupd` where `HQ` is `imod`ed (check
+  in K-9 that this is before a step; if it is in the last postcondition, `wp_ncfupd_post`, `NotCrashed.lean:249`).
+  The `¬ FsNoErr` outcome returns before `:552` and drops the update unopened (post `⌜¬ FsNoErr⌝`). OK.
+- **No fire point lacks the token; no alternative needed.** The backend's four openers (`CommitK.cmtK_commitAU`,
+  `cmtK_stopAU`, `bk/backend__Snapshot.lean:179`, `bk/backend__Close.lean:101`) then receive `notCrashed` as the
+  wand's argument, refute `crashed ∗ token γt` with it, and return it in `COMM`.
+
+**2. One spec each, strengthened, not twins.** A spec taking only the NC form does not have the old as a corollary:
+the error posts return `notCrashed -∗ AU`, from which a caller cannot recover a plain `AU` (it would have to spend the
+token, which an `|NC=>` must give back), and a frame-generic form (`R -∗ AU … COMM R ∗ Q`, `∀ R`) is unprovable
+(bbolt cannot produce an arbitrary `R`). So: a flag `nc : Bool` in each spec, with bbolt's vocabulary
+`ncAU nc A := if nc then notCrashed -∗ A⁺ else A` (`A⁺` the same update with `COMM notCrashed ∗ Q`), in the pre and
+in the error posts. The old statement is the `nc = false` instance (`if_neg`, definitional): every plain caller
+(bbolt's own `DB.Update`/`View`, the backend's plain arms) instantiates `false` and changes nothing else; the
+backend's crash arms use `true`. bbolt's proofs take the token uniformly at the fire points and `cases nc` only
+inside the fire lemmas (`au_commit_fire`, `au_read_fire`, `closeCommit_au` gain `notCrashed ∗ ncAU nc …` and give
+`notCrashed` back). **Hard stop to flag:** `Tx.wp_Commit`, `DB.wp_Begin`, `DB.wp_CloseC` are exported
+(`B/Results.lean:29-36`): their statements change (stronger; the old is an instance). Before the edit, a ledger
+entry in `notes/specs-only/ledger.md` (CLAUDE.md "The spec plan and convergence"); `SpecPlan/Spec/go_etcd_io/
+bbolt/` has no crash token and can stay (its specs are the `false` instance).
+
+**3. `CV γ P W Pk S`, the batch lock's view.** Define `CV γ P W Pk S := obsIn γ P W Pk S` (`bk/InvBackend.lean:1702`:
+`W ∗ Pk ∗ viewAtD γ P (sData P S) X ∗ dlsOwn γ X ∗ hkOwn γ (hkData P S) ∗ rbOwn γ (rbData P S) ∗ fkdOwn γ (fkVals S)`),
+which is exactly the list `kbStep.law`'s docstring gives (`…/dist/crash/BackendImage.lean:92-103`), and is what a
+non-stop commit's frame already yields (`armStep_of_obsIn`'s `hF : F ⊢ |==> obsIn γ P W Pk S`,
+`bk/RegLemmas.lean:161`; `regs_arm`, `:78`).
+- **Non-stop commit:** `CV S` comes from `F`. `batchTx.commit`'s `armStep` premise (`Spec/…/backend/
+  batchTx__commit.lean:30`, abstract in `F`) does not expose it; replace it in crash mode by `armStepK KB`
+  (`∀ Dc Dl Dn, F ∗ ▷ cmtRegs Dc ∗ cntLb n ∗ KB Dl Dn ⊢ |={cmtMask}=> F ∗ ▷ cmtRegs S ∗ cntLb (n+1) ∗ KB (if S = Dn
+  then Dl else Dn) S`), proved where `armStep_of_obsIn` is used today (9 sites in `bk/`) from `regs_arm` plus
+  `kbStep.law KB (obsIn γ P W Pk)`. **Risk (check first in K-11):** `regs_arm` gives `F` back whole after using
+  `obsIn`; `kbStep.law` needs `CV S` *alongside* `KB` and returns it, so the construction needs `F ⊢ |==> obsIn S ∗
+  (obsIn S ==∗ F)` (true if `F` is `obsIn`-based, as the callers' `F`s are; to confirm).
+- **Stopping commit** (no `W` today: `batchTxBuffered__commit.lean:43` `if stop then emp else … W`; `batchTx.commit`'s
+  stop arm takes only `stopPay γ`, `:37`): in crash mode it still commits the pending writes (`S ≠ Dn` possible), so
+  `KB` must move and needs `CV S`. The holder has `W`: `CommitAndStop` takes the lock and hands `W ∗ Pk` out after
+  the stop (`bDBOutM`, `bk/InvBackend.lean:1968`; `batchTxBuffered__CommitAndStop.lean:36-39`). So lend `W` at the
+  stop too (`if stop then W else …`, returned in the stop post where `bDBOutM` takes it), and build `obsIn S` from it,
+  `Pk` (already lent) and `batchLockedW`'s shares at `st.S`. When `S = Dn` no `CV` is needed (the `if` keeps `KB`).
+- **Where the law lives:** `KB` is fixed in `BMode.crash` before `γ` exists (`New` allocates `γ`;
+  `bk/newBackend.lean:546`), but `CV` mentions `γ P W Pk`. Put `hKB : ∀ γ, kbStep.law KB (obsIn γ P W Pk)` in
+  `BMode.crash` with `P W Pk` as `BMode` parameters (they are `New`'s spec inputs), replacing `kbStepK`
+  (`InvBackend.lean:1912`). T10 must prove it for every `γ`: the server's image of `S` has to come from `W` and
+  `viewAtD γ …` for an arbitrary `γ`, which is the second thing K-11 checks first.
+
+**4. The split** (one agent each; estimates in Lean lines, new or changed).
+- **K-8** `Tx.Commit` NC (~250-400): ledger entry; `Spec/go_etcd_io/bbolt/{Tx__Commit,Api}.lean` (`ncAU`, flag `nc`);
+  `B/Commit/{Fire,Step}.lean` (token into `au_commit_fire`, `cpFired_intro`/`_land`, `cp_fire_crash`, `Hstep`),
+  `B/Tx__writeMeta.lean` (`commitStep`'s two updates `|NC=>`; `wp_ncfupd` at `:236`, `:287`, `:380`),
+  `B/Tx__Commit_err.lean`, `B/Tx__Commit.lean`, `commitAU`'s users (`Inv/State.lean:284`, `Commit/TailMeta.lean:149`),
+  the plain callers at `nc = false` (`bk/batchTx__commit.lean`, `bk/CrashLaws.lean`). Build bbolt + backend.
+- **K-9** `DB.Begin` and `DB.Close.specC` NC (~150-250): `Spec/go_etcd_io/bbolt/{DB__Begin,DB__Close}.lean`;
+  `B/Txn/Begin.lean` (`au_read_fire`), `B/DB__beginTx.lean:199`, `B/DB__Begin{,_err}.lean`; `B/DB__Close.lean`
+  (`closeCommit`, `closeCommit_au`, `HQ` at `:552`), `B/Inv/{AuMask,BFileCrash}.lean`, `B/Open/Commit.lean`;
+  callers at `false` (`bk/backend__Snapshot.lean`, `bk/FileDur.lean`).
+- **K-10** backend `cmtInvKc` (~200-300): `bk/InvBackend.lean` (`BMode.crash` with `γt`; `cmtInvKc`), the four NC
+  openers (`bk/CommitK.lean`, `bk/backend__Snapshot.lean:179`, `bk/backend__Close.lean:101`) at `nc = true`, the two
+  ghost openers via `wp_ncfupd` (`bk/batchTx__commit.lean:369`, `bk/backend__Snapshot.lean:334`), `NewAlloc`'s
+  allocation, `KeepB` naming `cmtInvKc` (`…/dist/crash/BackendKeep.lean`).
+- **K-11** `CV` and `kbStep.law` (~250-450): first the two risks of §3 (a half-day probe; stop if either fails);
+  then `BMode.crash`'s `hKB` over `obsIn`, `armStepK` in `Spec/…/backend/batchTx__commit.lean` and its 9 producers,
+  the stop's `W` through `batchTxBuffered.{commit,unsafeCommit,CommitAndStop}`, and T10's proof of
+  `kbStep.law srvKB (obsIn …)` (`…/dist/crash/BackendImage.lean`, `BackendKeep.lean`).
+- Order: K-8 and K-9 in parallel (both bbolt, disjoint files except `Api.lean`); K-11's probe can run beside them;
+  K-10 after K-8/K-9; K-11's threading after K-10. Total ~850-1400 lines.

@@ -5170,3 +5170,21 @@ the hypotheses `h_Cut`/`h_TrimLeft` are deleted.
 - **Still open.** Any other Perennial package a program imports beside our `os` must not import Perennial's
   `syscall`/`os`; a general fix would be one `syscall` translation shared by both (Perennial's, extended with the
   file-system extension's stubs), not yet proposed.
+
+## An atomic update that may use `notCrashed` (2026-12-03, etcd_safe K-7, `notes/etcd-crash-t7.md` § "K-7")
+
+- **What is missing.** Iris's `AU <{…}> @ Eo, Ei <{…, COMM Q}>` (Perennial's `atomic_update`) has a plain fancy
+  update for its accessor, so a client's update cannot use the generation's crash token `notCrashed`
+  (`GooseLang/CrashToken.lean`), which the state interpretation owns and `wp_notCrashed_acc`/`wp_ncfupd`
+  (`GooseLang/NotCrashed.lean`) lend only around a WP step. A client whose update opens an invariant shared with
+  later generations (`inv N (P ∨ crashed ∗ Q)`) therefore cannot refute the crashed side inside a library's atomic
+  update (the backend's crash commit invariant inside bbolt's `Tx.Commit`, `DB.Begin`, `DB.Close`). Perennial's
+  channel specs already solve this for their own updates (`sendAu`, `recvAu`, ... are `ncfupd`s, `NotCrashed.lean`'s
+  header), but not for `AU` in general.
+- **Local workaround.** bbolt's three specs (proved in this repository) take the update as `ncAU nc A` (`if nc then
+  notCrashed -∗ A⁺ else A`, `A⁺` committing `notCrashed ∗ Q`), and bbolt's proofs take the token with `wp_ncfupd` at
+  each fire point; no Perennial change, no axiom (K-8, K-9).
+- **Proposed general fix.** An `AU` variant whose accessor is an `ncfupd` (`|NC={Eo, Ei}=>`), with `aupd_aacc`/commit
+  lemmas and `wp_atomic_nc`-based introduction, so that any library's atomic update can be used by a crash-aware
+  client; `ncAU` would then be an instance. Not needed for the local workaround; to be designed and reviewed on its
+  own (CLAUDE.md, "Changes to Perennial").
