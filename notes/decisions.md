@@ -44025,3 +44025,26 @@ at `pbMessageC`).
   (`lenCheck_ne`). The witness is `cbCodecFresh := cbFresh ∗ isPkgInit sync/atomic` (`snapCodecFresh`'s reason).
 - **Trust.** One axiom (`cbEncC_ok`) and one opaque (`cbDecode`) removed; no axiom, `sorry`, opaque, `TrustedCode`
   or premise of a top-level statement added; no statement of a proved top-level result or of an axiom changed.
+
+## RaftWitness's conf-change proposals restricted to v1; its `proto.MarshalConfChangeV2` axiom deleted (2026-12-03 · #37 S5 · branch `pb37-rw/2026-12-03`, helper pb37-h-rw)
+
+Follows "`proto.MarshalConfChangeV2` proved, under the size premise ..." (its bullet "Left: RaftWitness"), option (b),
+decided by coordinator-E (#37 7388769097; context 7388654286); ledger 2026-12-03.
+
+- **Why not the main tree's premise.** RaftWitness's axiom, over `ownCCV2 p dq m` (`CCV2M`), was false as the main
+  tree's was (a `Changes` slice repeating one frozen pointer overflows the size), and its vocabulary cannot state the
+  fix: `ownCCV2` hides the message's and the changes' unknown fields, which the size depends on. Porting the main
+  tree's content form (`ccPtsCC`, `PbConfChangeV2Enc.lean`) to the experiment (option (a)) would be work for a
+  feature the experiment does not use.
+- **The restriction.** `raftpb.MarshalConfChange.spec` and `confChangeToMsg.spec` take `∀ cc, o = some cc →
+  cc.isV1`; `RawNode.ProposeConfChange.spec` and `node.ProposeConfChange.spec` take `o.isV1` (`CCMsg.isV1 : CCMsg →
+  Bool`, `RaftWitness/.../CCModel.lean`). Posts unchanged. `MarshalConfChange`'s proof closes the `v2` case from the
+  premise, so it no longer takes `proto.MarshalConfChangeV2.spec` nor `ConfChangeV2.AsV1`/`AsV2`'s specs (both stay
+  linked: `AsV2` for `ApplyConfChange` and `stepLeader`, `AsV1` as a result of its own). The axiom's spec and proof
+  files are deleted. Applying a `ConfChangeV2` (decoding one in `stepLeader`, `ApplyConfChange`) is not affected.
+- **Callers.** `confChangeToMsg` is called by the two `ProposeConfChange`s only (they pass `Option.some.inj h ▸ Hv1`);
+  `node.ProposeConfChange`'s one caller, kvwitness's `KV.RemoveMember`, proposes `.v1 (rmCC id)` (`rfl`). The
+  experiment's top-level statement (`raft_kvwitness_porcupine_safe`, `TopLevelRobustness`) is unchanged.
+- **Trust.** One axiom fewer (`proto.MarshalConfChangeV2.wp_proof`, gone from `etc/tcb-baseline.txt` with the
+  main tree's retired: RaftWitness held the name; and from `etc/tcb-collections/raft-witness.txt`); no axiom,
+  `sorry`, opaque, `TrustedCode` or top-level premise added.
