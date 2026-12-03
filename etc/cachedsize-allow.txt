@@ -494,6 +494,10 @@ spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/RangeRequest__PbModelSize.lean Ran
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/Compare__PbModelAppend.lean Compare.PbModelAppend.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/Compare__PbModelSize.lean Compare.PbModelSize.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/Compare__PbModelSize.lean Compare.PbModelSize.specOwned 1
+# WatchCancelRequest (flat: one int64; LeaseRevokeRequest's files renamed): batch A's flat argument, unchanged.
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/WatchCancelRequest__PbModelAppend.lean WatchCancelRequest.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/WatchCancelRequest__PbModelSize.lean WatchCancelRequest.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/WatchCancelRequest__PbModelSize.lean WatchCancelRequest.PbModelSize.specOwned 1
 # (#37 S5, branch pb37-cb) the specs of QuePaxa's client.ClientBatch and ClientBatch_SingleMessage generated
 # PbModelSize/PbModelAppend: specs of the methods (proved), no other caller but pbClientBatchC_codecOk and each other.
 # Both size specs refuse cached = true without the witness (`cached = true -> fr = true`), which covers the level's
