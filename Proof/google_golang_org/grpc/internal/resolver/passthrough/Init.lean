@@ -11,6 +11,7 @@ Its fact is `True`. Its initializer initializes its import (`resolver`) and runs
 module
 
 public import Proof.go_etcd_io.etcd.cache.v3.Base
+public import Perennial.Proof.errors.Link
 public import Proof.google_golang_org.grpc.resolver.Init
 public import Proof.google_golang_org.grpc.internal.Hooks
 

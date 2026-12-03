@@ -43534,3 +43534,47 @@ Continues "stage S3d, the rest of the encoder side" (its "Left: `Message`'s enco
   reshaped first (the unknown fields frozen outside, as `pbMsg`'s), a definition the WAL's specs use.
 - **Left:** `walpb.Snapshot`'s encoder methods (above); `Message`'s real carrier; `PbModelReset` (no
   caller).
+
+## The protobuf boundary: `raftpb.HardState`'s real size-cache carrier, `PbCodecOk` at `pbHsC` (2026-12-03 · #37 S5 · branch `pb37-hscar/2026-12-03`, helper pb37-h-hscar)
+
+Continues "raft's `pbMsg` with a size-cache flag" (its "Left: real carriers for `HardState`") and "`raftpb.HardState`'s
+registered decoder defined" (its "`PbCodecOk` at `HardState` is not attempted").
+
+- **The carrier** (`PbLevelCells.lean`): `pbLevelCells_hardState` is no longer `pbLevelCellsFalse`: `cells l uf n :=
+  ∃ t v c, hsFieldCells l t v c ∗ ⌜hsSizeR t v c uf = n⌝`, `hsFieldCells` the three optional scalars' cells frozen
+  (`↦□` and `optCell`, as `ccsCells`), `hsSizeR` their size (tag + minimal varint each, then the unknown fields).
+  `HardState`'s content `WalHsC` and size `hsSize` (the length of `hsEnc`) live in the WAL's `RaftModel/`, which raft
+  may not import, so the carrier is written over the fields' presence (the `ConfChangeSingle` pattern, not `Entry`'s
+  `EntryC`) and the WAL proves `hsSize_eq_R : hsSize c = hsSizeR c.term c.vote c.commit c.uf` and `hsRoC_cells`
+  (`PbHardStateEnc.lean`). The name `hsCells` was taken (the WAL's `hsCells l c`, with `l ≠ null`); the carrier's
+  is `hsFieldCells`. Moving `WalHsC` into raft (as `EntryC` was moved) was not needed: the presence form keeps the
+  WAL's definitions where they are (`WalHsC` is also the lease decoder's content) and adds nothing to the parts'
+  copies of `PbLevelCells` (RaftNoAx, KvRaft) but the carrier.
+- **The size spec** (ledger 2026-12-03, before the edit): `HardState.PbModelSize.spec` as `Entry`'s: `fr` and
+  `hsFresh l c` (`pbFresh` at `hsSize c`) in, the size premise `hsSize c < 2^63` moved into the post, the witness
+  out when uncached. The proof stores through `pbCacheSt_store_set` with the cells on both recomputing paths (the
+  uncached call, and a cached one reading 0): `HardState` has no message field, so its recompute is exact and may
+  set the flag (the cached-call restriction of a nested type does not arise). No other proved statement changed;
+  the spec's only users are the WAL's `Link` and `pbHsC_codecOk`.
+- **`PbCodecOk` at `pbHsC`** (`RaftModel/PbHardStateCodecOk.lean`; closed over the WAL's `Link`, which links
+  `HardState`'s `PbModel*` methods, in `PbHardStateCodecOkLinked.lean`; `#print axioms`: propext,
+  Classical.choice, Quot.sound): `fresh := hsFresh`; `HardState.PbModelIsNil` specified and proved (new); the
+  decoded size `hsDecodeC_size` (at most the bytes: three `uint64`s re-encoded minimally, the unknown fields as
+  read; `PbHardStateDecSize.lean`); the round trip `hsDecodeC_hsEnc`. The brief said "closed over raft's `Link`":
+  raft's `Link` does not link `HardState`'s methods (they are stated in the WAL's vocabulary), so the closing is
+  the WAL's, as `walpb.Record`'s `pbRecordC_codecOk_linked`.
+- **Trust.** No axiom, `sorry`, opaque or premise added or removed: `pbRegistryOk` still claims `PbCodecOk` of every
+  registered type; `HardState`'s is now proved, so of raft's registered types only `Message`'s is not (with
+  `walpb.Snapshot`'s and QuePaxa's `ClientBatch`'s). `PbRegistry.lean`'s header says so; `pbRegistryOk`'s text is
+  unchanged.
+- **Parts.** RaftTla: generated copies. RaftNoAx/KvRaft: their copied `PbLevelCells` gains the carrier (unused: their
+  `pbMsg` is their own); `etc/copy-part.py` excludes the new `HardState__PbModelIsNil` spec from RaftNoAx (its raftpb
+  has no `PbModel*` methods), as the other `HardState` method specs.
+- **Text fixes** (review-carrier F2/F3, comments only): `PbLevelCells.lean`'s header (of the `False`-carrier types
+  only `Message` is registered; the others have no `PbCodecOk` at all), `InvPbCore`'s `pbCacheSt` and `PbCache.lean`
+  (the flag is set by any recompute, a cached call reading 0 included; the ghost state came first at types without
+  message fields); the docstrings that still called `proto.MarshalBootConfChange` an axiom (`BootMarshal.lean`,
+  RaftTla's tracecheck `Defs`/`TopLevelWitness`/`TopLevelRobustness`, putget-dist's `TopLevelRobustness`,
+  `AdequacyMember`), with the history kept; in the two `TopLevelRobustness` statement files only the docstring.
+- **Left.** Carriers for the types with message fields (`Message`, recursive; `walpb.Snapshot`'s `snapHidden`; QuePaxa's
+  `cbHidden`), with the cached-call restriction of the section above.

@@ -8,6 +8,95 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-03: raftpb `HardState.PbModelSize` leaves the hard state fresh, a cached call of a fresh one returns the size, and its size premise moves into its post (#37 S5, helper pb37-h-hscar)
+
+- **Spec.** `Spec/go_etcd_io/raft/v3/raftpb/HardState__PbModelSize.lean` (a theorem, linked in the WAL's
+  `Link`, which links `raftpb.HardState`'s `PbModel*` methods). No SpecPlan counterpart.
+- **Defect.** In the cache mode `Any` (`HardState`'s carrier was `False`: the flag never set) a cached call
+  returned any value, and the size was claimed only under the premise `hsSize c < 2^63`, so `PbCodecOk`
+  (`PbFreshOk`'s cached size on a fresh hard state; the uncached size with no premise) could not be proved at
+  the registered `pbHsC`.
+- **Evidence.** `pbHsC_codecOk` (`RaftModel/PbHardStateCodecOk.lean`) over `PbCodecOk`.
+- **Change.** `HardState`'s carrier is real (`pbLevelCells_hardState`, `PbLevelCells.lean`: the three
+  optional scalars frozen, `hsFieldCells`, at size `hsSizeR`, which is `hsSize`, `hsSize_eq_R`).
+  `HardState.PbModelSize.spec` drops the premise `hsSize c < 2^63`, takes `fr : Bool` and, when `fr`,
+  `hsFresh l c` (`pbFresh`, the flag set to `hsSize c`); post `⌜(cached = false ∨ fr = true) → hsSize c <
+  2^63 → sint.Z n = hsSize c⌝ ∗ (⌜cached = false ∧ hsSize c < 2^63⌝ -∗ hsFresh l c)` (was `⌜cached = false →
+  sint.Z n = hsSize c⌝` under the premise), as `Entry.PbModelSize.spec` (entry below). With `fr = false` the
+  pre is the old one less a premise and the post stronger; it has no caller but the `Link` and
+  `pbHsC_codecOk`.
+- **Decision.** Brief of helper pb37-h-hscar (the pb37 lead): strengthening a method spec, no caller weakened.
+
+## 2026-12-03: `grpcConnOptsRaw`'s stream chain is forgeable from another connection's cells; `grpcConnCore` too weak for the remaining axioms (#81 group D, review r12, helper d5)
+
+- **Spec.** The definitions behind `grpc.NewClient.wp_proof`'s post and `grpc.ClientConn.{Invoke,NewStream,
+  Close,exitIdleMode}.wp_proof`'s pres (`Proof/google_golang_org/grpc/InvDial.lean`, stage 1 of #81 group D):
+  `streamChainIs` (in `grpcConnOptsRaw`), `connMuW`, `grpcConnCore`. A defect of this repository's own text.
+- **Defect.** (U1) `streamChainIs f (some si)` said only that some read-only cell holds `[si, default]`, not
+  that `f` (the connection's `dopts.streamInt`) is the closure over it: `grpcConnOpts conn1 d1 ∗ grpcConnOpts
+  conn2 d2 ⊢ grpcConnOpts conn1 {d1 with streamIc := d2.streamIc}`, and `NewStream`'s axiom then says
+  `conn1.NewStream` runs `conn2`'s interceptor. (Caveats 1, 3, 4) `getTransportConn` reads `cc.resolverWrapper`
+  under `cc.mu` alone and locks its mutex, but `ccrOk` was only in `cc.idleMu`'s invariant; nothing gave
+  `cc.ctx`/`cc.cancel` a contract; nothing stated the dial facts (insecure transport credentials, no bundle,
+  dialer, stats handler or compressor) `dialAddr` and `grpcWrotePeer` depend on. So the remaining axioms were
+  true only of connections `NewClient` built, not of every heap meeting the definitions.
+- **Evidence.** Review r12 (`notes/axiom-review/grpc-d3-conn-review.md`): a Go program
+  (`r12/streamforge/forge.go`) that panics under grpc-go v1.84.0 and the model, and the Lean core
+  (`r12/lean/StreamForge.lean`).
+- **Change.** `streamChainIs`'s `some` arm: `∃ il sl, ⌜f = chainStreamClientClosure il⌝ ∗ il ↦□ sl ∗ sl ↦*□
+  [si, default]`, `chainStreamClientClosure il` the translation's function literal of
+  `chainStreamClientInterceptors` (`chainStreamClientLam`, matched out of `.impl`; `chainStreamClientLam_isLam`
+  checks the match) with its captured `interceptors` substituted by `il`. `connMuW conn γ addrs` holds
+  `⌜rw = null⌝ ∨ ccrOk rw conn addrs` (and `connMuInv` takes `addrs`). `grpcConnCore` holds `connDialFactsOk d`
+  (pure) and `connCtxOk ctx cancel` (`isContext` of a no-value, no-deadline context, done only when canceled,
+  and `cancelSpec cancel γc True`: `wp_WithCancel_Background`'s post at `PDone' := True`). Caveats 2 (a retired
+  wrapper's `resolver` field after `Close`) and 5 (the reader-token stock any holder can drain) documented in
+  `grpcConnCore`'s docstring for group C. No statement text of any spec changes; nothing added to the trust base.
+- **Decision.** The lead's task to helper d5 (zeldovich-proving-3 grpc track, #81 7370816601). Applied (helper
+  d5, branch `grpc-d3/2026-12-03`); the forgery's re-run fails at `o1.streamInt' = chainStreamClientClosure p`.
+
+## 2026-12-03: `grpc.NewClient`'s release is a plain wand to persistent facts, which gives no exclusivity: `F ∗ (F -∗ G) ⊢ G ∗ F` (#81 group D, helper d4)
+
+- **Spec.** `Spec/google_golang_org/grpc/NewClient.lean` (the axiom `grpc.NewClient.wp_proof`): its success
+  post `grpcConnFresh conn n ∗ (grpcConnFresh conn n -∗ grpcConn … ∗ connCredsOk … ∗ grpcConnOpts …)`, with
+  `ClientConn.exitIdleMode.spec` (from `grpcConnFresh conn n`, `n → err = nil`) and `ClientConn.Close.spec`
+  (from `grpcConn`). A defect of this repository's own axiom text.
+- **Defect.** A persistent post behind a wand gives no exclusivity: with `G` persistent, `F ∗ (F -∗ G) ⊢ G ∗ F
+  ∗ (F -∗ G)` (wand elimination, then `persistent_entails_right`), for any `F`, persistent or not. So a
+  client can call `Close` (from `G`) and then `exitIdleMode` (from `F`), which the specs promise returns `nil`
+  on a passthrough dial, while the model returns `errConnClosing` (`model_clientconn.go:162-164`, its test
+  `model_exitidle_test.go:43-45`). The three axioms are jointly false, over any definition of
+  `grpcConnFresh`/`grpcConn` (the token's consumption cannot be recorded without an update).
+- **Evidence.** Lean accepts, against the then-current text (VM, 0 errors; axioms `grpcConn`,
+  `grpcConn_persistent` only): `theorem fresh_and_conn : (grpcConnFresh conn n ∗ (grpcConnFresh conn n -∗ G))
+  ⊢ G ∗ grpcConnFresh conn n ∗ (grpcConnFresh conn n -∗ G) := persistent_entails_right wand_elim_right`
+  (`/shared/tmp/zeldovich-proving-3/grpc/d4/FreshDup.lean`, STOP.md there).
+- **Change.** The release is an update: `grpcConnFresh conn n ={↑grpcConnN}=∗ grpcConn … ∗ connCredsOk … ∗
+  grpcConnOpts …`. `grpcConnFresh` is an exclusive pending token, turned into a persistent shot token that
+  `grpcConn` holds; the connection's invariant says closed ⇒ shot, so a holder of the pending token knows the
+  connection is not closed. Consumers (each inside a WP, `imod`): `DialContext`, etcd's `Client.dial`, the
+  grpc driver's `Client`. QuePaxa dials through `Dial`/`DialContext` only.
+- **Decision.** Approved (#81 7368216112). Applied (helper d4, branch `grpc-d3/2026-12-03`).
+
+## 2026-12-03: `dialTargetOk`'s resolver arm admits targets grpc resolves through the global `dns` resolver (#81 group D, helper d4)
+
+- **Spec.** `Spec/google_golang_org/grpc/NewClient.lean`'s premise `dialTargetOk` (`InvDial.lean`), its first
+  arm (the dial's own resolver `rb`, `grpcResolverAt rb scheme addrs`); through it `Client.dial.spec`'s proof
+  (etcd's target).
+- **Defect.** The arm asked only `dialOk ds rb ∧ (scheme ++ "://") <+: target`. When `url.Parse(target)`
+  fails, `initParsedTargetAndResolverBuilder` falls back to `dopts.defaultScheme + ":///" + target`
+  (`"dns"` by default, registered globally by `clientconn.go`'s import of `resolver/dns`), which usually
+  parses (the bad authority is now in the path): `NewClient` then returns no error with the dns resolver,
+  whose addresses are not `addrs`, against its post `grpcConn conn addrs …`.
+- **Evidence.** `/shared/tmp/zeldovich-proving-3/grpc/d4/dnsfb/fb_test.go`, identical against grpc-go v1.84.0
+  and the model (`models/grpc/gomodel.py`): `"etcd-endpoints://ho st/x"` and `"etcd-endpoints://h:port/x"`
+  dial with canonical target `dns:///…`; `"etcd-endpoints://0xc000/a"` keeps its scheme. etcd was safe (its
+  host is `0x` + hex: a parse failure then comes from the path, which the fallback repeats).
+- **Change.** Option (a): the arm requires `target = scheme ++ "://" ++ h ++ "/" ++ p` with `h` non-empty over
+  `[A-Za-z0-9._-]` (`grpcHostOk`): then `url.Parse` fails only on bytes of `p` (a control byte, a bad `%`
+  escape), which the fallback's path repeats, so the fallback fails too. etcd's `Client.dial` meets it
+  (`"%s://0x%x/%s"`: `h = "0x" ++` lowercase hex digits).
+- **Decision.** Approved (#81 7368209507). Applied (helper d4, branch `grpc-d3/2026-12-03`).
 ## 2026-12-03: raftpb `Entry.PbModelSize` and `ConfChangeSingle.PbModelSize` leave the level fresh, and a cached call of a fresh level returns the size (#37 S5, helper pb37-h-cacheghost2)
 
 - **Spec.** `Spec/go_etcd_io/raft/v3/raftpb/Entry__PbModelSize.lean` and

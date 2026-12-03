@@ -365,10 +365,6 @@ theorem errors.wp_Is :
     EtcdGrove.errors.Is.spec (GF := GF) (hG := hG) :=
   EtcdGrove.errors.Is.wp_proof
 
-theorem grpc.ClientConn.wp_Target :
-    EtcdGrove.grpc.ClientConn.Target.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.grpc.ClientConn.Target.wp_proof
-
 theorem zap.wp_String :
     EtcdGrove.zap.String.spec (GF := GF) (hG := hG) :=
   EtcdGrove.zap.String.wp_proof
@@ -599,6 +595,10 @@ theorem v3.wp_contextErrToGRPCErr :
 theorem v3.wp_waitRetryBackoff :
     EtcdGrove.waitRetryBackoff.spec (GF := GF) (hG := hG) :=
   EtcdGrove.waitRetryBackoff.wp_proof v3.wp_contextErrToGRPCErr
+
+theorem grpc.ClientConn.wp_Target :
+    EtcdGrove.grpc.ClientConn.Target.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.grpc.ClientConn.Target.wp_proof
 
 theorem peer.Peer.wp_String :
     EtcdGrove.peer.Peer.String.spec (GF := GF) (hG := hG) :=
