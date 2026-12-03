@@ -42,7 +42,7 @@ abbrev bootstrapBackend.specRestartAt (Fw : WalA GF → w64 → w64 → StorCont
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       zapLoggerOk cfg.Logger' ∗
       (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
-      ⌜EtcdVerifyOff⌝ ∗ srvTermPos cl ∗
+      ⌜EtcdVerifyOff (GF := GF)⌝ ∗ srvTermPos cl ∗
       ⌜a.dir = cfg.DedicatedWALDir' ∧ a.dir ≠ [] ∧ WalFs.InArea a.r a.dir go!"wal" ∧ cleanAbsPath a.r ∧
         Fs.PathFits a.dir ∧ (uint.Z m0.1 < uint.Z σ.base.index' → storage.snapOpensOk) ∧ metaIs D m0 ∧
         ms.1 = σ.base.index' ∧ (uint.Z m0.1 < uint.Z σ.base.index' → metaIs Ds ms)⌝ ∗

@@ -120,6 +120,108 @@ noncomputable def MD.Get.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "k") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "$res0"))))))
 
+/-- NewIncomingContext creates a new context with incoming md attached. md must
+    not be modified after calling this function.
+
+    go: metadata.go:235:6 -/
+noncomputable def NewIncomingContext.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "ctx"
+  (Lam "md"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.context.Context.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.context.Context.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "md" (App (Val (GoInstruction (GoAlloc MD.ty))) (Var "md"))
+  (Let "ctx" (App (Val (GoInstruction (GoAlloc _root_.Perennial.context.Context.ty))) (Var "ctx"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.context.Context.ty))) (Var "ctx"))
+  (Let "$a1" (App (Val (GoInstruction (Convert mdIncomingKey.ty go.any))) (App (Val (GoInstruction (CompositeLiteral mdIncomingKey.ty))) (LiteralValue [])))
+  (Let "$a2" (App (Val (GoInstruction (Convert MD.ty go.any))) (App (Val (GoInstruction (GoLoad MD.ty))) (Var "md")))
+  (App (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.context.WithValue []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.context.Context.ty))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoLoad _root_.Perennial.context.Context.ty))) (Var "$res0"))))))
+
+/-- FromIncomingContext returns the incoming metadata in ctx if it exists.
+
+    All keys in the returned MD are lowercase.
+
+    go: metadata.go:268:6 -/
+noncomputable def FromIncomingContext.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "ctx"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc MD.ty))) (App (Val (GoInstruction (GoZeroVal MD.ty))) (Val #())))
+  (Let "$res1" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "ctx" (App (Val (GoInstruction (GoAlloc _root_.Perennial.context.Context.ty))) (Var "ctx"))
+  (Let "__p" (App (Val (GoInstruction (TypeAssert2 MD.ty))) (Let "$a0" (App (Val (GoInstruction (Convert mdIncomingKey.ty go.any))) (App (Val (GoInstruction (CompositeLiteral mdIncomingKey.ty))) (LiteralValue [])))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.context.Context.ty go!"Value"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.context.Context.ty))) (Var "ctx"))) (Var "$a0"))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "ok" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Let "md" (App (Val (GoInstruction (GoAlloc MD.ty))) (App (Val (GoInstruction (GoZeroVal MD.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make2 [MD.ty]))) (Val #())) (Let "$a0" (App (Val (GoInstruction (GoLoad MD.ty))) (Var "md"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [MD.ty]))) (Val #())) (Var "$a0"))))
+  (Let "out" (App (Val (GoInstruction (GoAlloc MD.ty))) (App (Val (GoInstruction (GoZeroVal MD.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad MD.ty))) (Var "out"))
+  (Let "$r1" (Val #true)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore MD.ty))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (Let "$range" (App (Val (GoInstruction (GoLoad MD.ty))) (Var "md"))
+  (Let "v" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.string)))) (Val #())))
+  (Let "k" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (App (App (Val (map.forRange go.string (go.GoType.SliceType go.string))) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "k"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.strings.ToLower []))) (Val #())) (Var "$a0")))
+  (Let "key" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "v"))
+  (App (App (Val (GoInstruction (FuncResolve copyOf []))) (Val #())) (Var "$a0")))
+  (App (Val doExecute)
+  (App (App (App (Val (map.insert go.string)) (App (Val (GoInstruction (GoLoad MD.ty))) (Var "out"))) (App (Val (GoInstruction (GoLoad go.string))) (Var "key"))) (Var "$r0"))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "key") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "k") (Var "$key")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.string)))) (Pair (Var "v") (Var "$value"))))))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore MD.ty))) (Pair (Var "out") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok")))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil MD.ty))) (Val UntypedNil))
+  (Let "$r1" (Val #false)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore MD.ty))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "ok") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore MD.ty))) (Pair (Var "md") (Var "$r0"))))))))))))))
+  (Pair (App (Val (GoInstruction (GoLoad MD.ty))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res1")))))))
+
 /-- go: metadata.go:307:6 -/
 noncomputable def copyOf.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "v"
@@ -529,6 +631,8 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   mdOutgoingKey_instance : mdOutgoingKey.TypeAssumptions
   rawMD_instance : rawMD.TypeAssumptions
   «init.0_unfold» : FuncUnfold init.«0» [] init.«0».impl
+  NewIncomingContext_unfold : FuncUnfold NewIncomingContext [] NewIncomingContext.impl
+  FromIncomingContext_unfold : FuncUnfold FromIncomingContext [] FromIncomingContext.impl
   copyOf_unfold : FuncUnfold copyOf [] copyOf.impl
   fromOutgoingContextRaw_unfold : FuncUnfold fromOutgoingContextRaw [] fromOutgoingContextRaw.impl
   FromOutgoingContext_unfold : FuncUnfold FromOutgoingContext [] FromOutgoingContext.impl
@@ -542,6 +646,8 @@ attribute [instance] Assumptions.MD_instance
   Assumptions.mdOutgoingKey_instance
   Assumptions.rawMD_instance
   Assumptions.«init.0_unfold»
+  Assumptions.NewIncomingContext_unfold
+  Assumptions.FromIncomingContext_unfold
   Assumptions.copyOf_unfold
   Assumptions.fromOutgoingContextRaw_unfold
   Assumptions.FromOutgoingContext_unfold

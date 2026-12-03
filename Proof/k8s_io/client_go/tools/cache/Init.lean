@@ -14,7 +14,7 @@ variables (`informer_metrics.go`: `globalInformerMetricsProvider`, a
 other variables' untranslated initializers, which the trust-boundary axiom `opaqueInitsOk` says run
 without panicking, and the translated ones, and its translated `init` (`mutation_detector.go:35`),
 which stores in `mutationDetectionEnabled` whether `KUBE_CACHE_MUTATION_DETECTOR` parses as true
-(`os.Getenv`: the trust-boundary axiom `os.Getenv.wp_proof`; `strconv.ParseBool.wp_proof`). (Until
+(`os.Getenv`: its linked proof `os.Getenv.wp_linked`; `strconv.ParseBool.wp_proof`). (Until
 2026-11-24 the `init`, translated but in chunks, was the trust-boundary axiom `initFuncsOk`, and
 `mutationDetectionEnabled`'s initializer untranslated.)
 -/
@@ -66,6 +66,7 @@ public import Proof.k8s_io.utils.clock.Init
 public import Proof.k8s_io.utils.ptr.Init
 public import Proof.k8s_io.utils.trace.Init
 public import Proof.os.Init
+public import Proof.os.PkgInit
 
 @[expose] public section
 

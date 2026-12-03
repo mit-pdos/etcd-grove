@@ -28,14 +28,12 @@ opaque apply.irrDecodeRest
 opaque apply.semverAtMostServer
 opaque apply.semverValid
 opaque credsYieldRaw
-opaque etcdVerifyEnv
 opaque grpcCliPI
 opaque grpcConnClosedRaw
 opaque grpcConnOptsRaw
 opaque grpcRepModelOf
 opaque grpcReqModelOf
 opaque grpcSrvPI
-opaque metadata.transportMDRaw
 opaque mvcc.kvEncode
 opaque mvcc.viewFk
 opaque noRefusalAt

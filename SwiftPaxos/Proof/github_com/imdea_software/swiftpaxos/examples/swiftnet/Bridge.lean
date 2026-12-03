@@ -60,7 +60,7 @@ theorem nodeWp_of_distBootGT [lctx : GoLocalContext] [G : GooseGlobalGS .hasLC G
   unfold nodeWp
   iintro HP %L
   unfold nodeWpBody
-  iintro %hTb %hL Hls Hgs -
+  iintro %hTb %hL %_ Hls Hgs -
   rw [hf.2.1]
   imodintro
   iapply H ⟨G, L⟩ rfl (hL.trans hf.1) (by rw [hTb]; exact hT) $$ HP Hgs
@@ -136,7 +136,7 @@ theorem nodeWp_of_distBootGTT [lctx : GoLocalContext] [G : GooseGlobalGS .hasLC 
   unfold nodeWp
   iintro HP %L
   unfold nodeWpBody
-  iintro %hTb %hL Hls Hgs Htok
+  iintro %hTb %hL %_ Hls Hgs Htok
   rw [hf.2.1]
   imodintro
   iapply H ⟨G, L⟩ rfl (hL.trans hf.1) (by rw [hTb]; exact hT) $$ HP Hgs Htok

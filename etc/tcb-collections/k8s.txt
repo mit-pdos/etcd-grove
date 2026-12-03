@@ -15,14 +15,12 @@ axiom audit.GetAuditIDTruncated.wp_proof
 axiom conversion.EnforcePtr.wp_proof
 axiom encoding.json.Marshal.wp_proof
 axiom endpoint.RequiresCredentials.wp_proof
-axiom etcdResolver_grpc
 axiom grpc.ClientConn.Invoke.wp_proof
 axiom grpc.ClientConn.Target.wp_proof
 axiom grpc.NewClient.wp_proof
 axiom grpc.WithKeepaliveParams.wp_proof
 axiom grpcConn
 axiom grpcConn_persistent
-axiom grpcResolverAt
 axiom klog.Errorf.wp_proof
 axiom klog.Verbose.InfoS.wp_proof
 axiom klog.Verbose.Infof.wp_proof
@@ -66,7 +64,6 @@ opaque apply.irrDecodeRest
 opaque apply.semverAtMostServer
 opaque apply.semverValid
 opaque credsYieldRaw
-opaque etcdVerifyEnv
 opaque grpcCliPI
 opaque grpcConnClosedRaw
 opaque grpcConnFresh
@@ -76,12 +73,10 @@ opaque grpcReqModelOf
 opaque grpcSrvPI
 opaque k8sfeature.featureOffRaw
 opaque k8sfeature.featureOnRaw
-opaque metadata.transportMDRaw
 opaque metrics.latencyTrackerOk
 opaque mvcc.kvEncode
 opaque mvcc.viewFk
 opaque noRefusalAt
-opaque peer.transportPeer
 opaque reflectM.reflSliceV
 opaque reflectM.reflZero
 opaque streamRepModelOf

@@ -45,6 +45,8 @@ public import Proof.google_golang_org.protobuf.PkgInit
 -- (phase 7 S2 core) grpc imports `encoding/base64` (`encodeMetadataHeader`): its package fact
 public import Proof.encoding.base64.Base
 public import Proof.runtime.InitInv
+-- (#81 group D) `internal/endpoint` imports `path` (`translateEndpoint`'s unix branch)
+public import Proof.path.PkgInit
 
 @[expose] public section
 
@@ -582,6 +584,12 @@ instance compress_gzip_is_pkg_init_inst : IsPkgInit (IProp GF) pkg_id.compress.g
   define_is_pkg_init iprop(True)
 instance compress_gzip_get_is_pkg_init_wf_inst :
     GetIsPkgInitWf (IProp GF) pkg_id.compress.gzip :=
+  build_get_is_pkg_init_wf
+-- (env80, 2026-12-02) `regexp`, names only but its initializer (binarylog imports it)
+instance regexp_is_pkg_init_inst : IsPkgInit (IProp GF) pkg_id.regexp :=
+  define_is_pkg_init iprop(True)
+instance regexp_get_is_pkg_init_wf_inst :
+    GetIsPkgInitWf (IProp GF) pkg_id.regexp :=
   build_get_is_pkg_init_wf
 namespace google_golang_org.grpc.backoff
 
@@ -1604,6 +1612,13 @@ instance grpc_manual_get_is_pkg_init_wf_inst :
     GetIsPkgInitWf (IProp GF) pkg_id.google_golang_org.grpc.resolver.manual :=
   build_get_is_pkg_init_wf
 
+-- (#81 group D, 2026-12-03) `internal/endpoint` with `Interpret`'s bodies (it imports `strings`,
+-- `net/url`, `path`, `fmt`), before `internal/resolver`, which imports it since then
+instance clientv3_endpoint_is_pkg_init_inst : IsPkgInit (IProp GF) pkg_id.go_etcd_io.etcd.client.v3.internal.endpoint :=
+  define_is_pkg_init iprop(True)
+instance clientv3_endpoint_get_is_pkg_init_wf_inst :
+    GetIsPkgInitWf (IProp GF) pkg_id.go_etcd_io.etcd.client.v3.internal.endpoint :=
+  build_get_is_pkg_init_wf
 instance clientv3_resolver_is_pkg_init_inst : IsPkgInit (IProp GF) pkg_id.go_etcd_io.etcd.client.v3.internal.resolver :=
   define_is_pkg_init iprop(True)
 instance clientv3_resolver_get_is_pkg_init_wf_inst :
@@ -1616,11 +1631,6 @@ instance clientv3_resolver_get_is_pkg_init_wf_inst :
 -- `etcdserver/BaseApply.lean` (stage R8b), now that `clientv3` imports it. (`crypto/tls`'s:
 -- `Proof/crypto/tls/PkgInit.lean`, L1, 2026-11-24.)
 -- (grpc-insecure's instance: above, before grpc's, which imports it since grpc-model)
-instance clientv3_endpoint_is_pkg_init_inst : IsPkgInit (IProp GF) pkg_id.go_etcd_io.etcd.client.v3.internal.endpoint :=
-  define_is_pkg_init iprop(True)
-instance clientv3_endpoint_get_is_pkg_init_wf_inst :
-    GetIsPkgInitWf (IProp GF) pkg_id.go_etcd_io.etcd.client.v3.internal.endpoint :=
-  build_get_is_pkg_init_wf
 instance logutil_is_pkg_init_inst : IsPkgInit (IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.logutil :=
   define_is_pkg_init iprop(True)
 instance logutil_get_is_pkg_init_wf_inst :

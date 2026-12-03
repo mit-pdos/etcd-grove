@@ -92,7 +92,8 @@ def PutgetBoot : Prop :=
     (_Hbg : etcdstart.BootGo1 name peer client id ctxs boot) (_Hfips : crypto.fips140.GodebugFips140Off)
     (σm σc : state) (_Hm : MemberFiles σm) (_Hc : ClientFiles σc)
     (_Hlp : peer.length + 1 < 2 ^ 63) (_Hlc : client.length + 1 < 2 ^ 63)
-    (_HEnv : EtcdVerifyOff),
+    (_HEnv : σm.env go!"ETCD_VERIFY" = go!"")
+    (_Hbinlog : ∀ σ ∈ [σm, σc], σ.env go!"GRPC_BINARY_LOG_FILTER" = go!""),
     ∀ [GooseGlobalGS .hasLC putgetGF], receiptBound putgetGF ≤ putgetSteps →
       ⊢ ([∗list] a ∈ startAddrs peer client, Net.addrUnset a) ={⊤}=∗
         ∃ Ps : Nat → IProp putgetGF,
@@ -104,11 +105,11 @@ def PutgetBoot : Prop :=
 over `etcdNetExts` with `Robust`'s thread bound (`Net.robust_of_distBootIT`), with each machine's `FsInit` from the statement. -/
 theorem putget_safe_of_boot (HS : PutgetBoot) : putget_safe.spec := by
   intro _ _ _ _ peer client id ctxs boot Hbf Haf Hbuq Hrf Hdbo Hbg Hfips σm σc g
-    Hm Hc Hlp Hlc HEnv
+    Hm Hc Hlp Hlc HEnv Hbinlog
   refine Net.robust_of_distBootIT (GF := putgetGF) (startAddrs peer client) (system peer client σm σc) g
     putgetThreads putgetSteps ?_
     (fun hb => HS peer client id ctxs boot Hbf Haf Hbuq Hrf Hdbo Hbg Hfips σm σc Hm Hc
-      Hlp Hlc HEnv hb) (startAddrs_nodup peer client) (startAddrs_ok peer client)
+      Hlp Hlc HEnv Hbinlog hb) (startAddrs_nodup peer client) (startAddrs_ok peer client)
   refine etcdNetExts_initP g _ ?_
   intro m hm
   simp only [system, List.mem_cons, List.not_mem_nil, or_false] at hm
@@ -227,7 +228,7 @@ the client's `Put`/`Get` by the client's specs since stage B′). -/
 theorem putget_safe : putget_safe.spec := by
   refine putget_safe_of_boot ?_
   intro _ _ _ _ _ _ _ peer client id ctxs boot Hbf Haf Hbuq Hrf Hdbo Hbg Hfips σm σc
-    Hm Hc Hlp Hlc HEnv G hb
+    Hm Hc Hlp Hlc HEnv Hbinlog G hb
   iintro Hs
   imod netProto_alloc ⊤ with ⟨%π, #Hreg⟩
   imod putget_shares peer client id ctxs boot Hbf hb $$ Hreg Hs with ⟨%c, Hms, Hcs⟩
@@ -240,9 +241,10 @@ theorem putget_safe : putget_safe.spec := by
     match i, hm with
     | 0, hm =>
       simp only [system, List.getElem?_cons_zero, Option.some.injEq] at hm; subst hm
-      exact member_boot HEnv peer client Hlp Hlc id ctxs boot Hbf Haf Hbuq Hrf Hdbo Hbg Hfips σm Hm c
+      exact member_boot peer client Hlp Hlc id ctxs boot Hbf Haf Hbuq Hrf Hdbo Hbg Hfips σm Hm HEnv
+        (Hbinlog σm (by simp)) c
     | 1, hm => simp only [system, List.getElem?_cons_succ, List.getElem?_cons_zero,
-        Option.some.injEq] at hm; subst hm; exact client_boot Hfips client Hlc σc c.view id
+        Option.some.injEq] at hm; subst hm; exact client_boot Hfips client Hlc σc (Hbinlog σc (by simp)) c.view id
     | k + 2, hm => simp [system] at hm
   simp only [system, BigSepL.bigSepL_cons, BigSepL.bigSepL_nil]
   isplitl [Hms]

@@ -43,7 +43,7 @@ attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet
   GooseGlobalGS.gooseInvGS
 
 theorem grpcdriver_robust : grpcdriver_robust.spec := by
-  intro _ lctx sem srv_sem cli_sem _ σs σc g hd
+  intro _ lctx sem srv_sem cli_sem _ σs σc g hd Hbinlog
   refine robust_of_distBootIT (GF := netGF) grpcAddrs (system σs σc) g grpcThreads grpcSteps
     (fun hg hl => ⟨extsInitgP_of_init ⟨net_init_compat, reflect_init_compat, trivial⟩ hg,
       fun m hm => extsInitP_of_init ⟨net_init_compat, reflect_init_compat, trivial⟩ (hl m hm)⟩) ?_ hd.1 hd.2.1
@@ -67,9 +67,11 @@ theorem grpcdriver_robust : grpcdriver_robust.spec := by
   iexists fun i => if i = 0 then Pl else iprop(Pl ∗ ghostMapAuth (K := w64) (V := Unit) γid 1 ∅)
   isplitr
   · ipureintro
-    intro i m hm hG hGG hctx hrb' hT
+    intro i m hm hG hGG hctx henv hrb' hT
+    have hbl : hG.goose_localGS.goose_env go!"GRPC_BINARY_LOG_FILTER" = go!"" :=
+      (congrFun henv _).trans (Hbinlog m (List.mem_of_getElem? hm))
     obtain ⟨G', L⟩ := hG
-    dsimp only at hGG hctx
+    dsimp only at hGG hctx hbl
     subst hGG hctx
     letI hG : HeapGS .hasLC netGF := ⟨G', L⟩
     have hTb : threadBound netGF ≤ 2 ^ 31 := by unfold grpcThreads at hT; omega
@@ -83,7 +85,7 @@ theorem grpcdriver_robust : grpcdriver_robust.spec := by
       unfold boot_server boot
       ihave Hown := ownInitializing_of_empty
         (cmd.server.getIsPkgInit (GF := netGF)) $$ Hgs
-      wp_apply cmd.server.wp_initialize' _ cmd.server.getIsPkgInit_wf $$ Hown as ⟨-, #Hpkg⟩
+      wp_apply cmd.server.wp_initialize' hbl _ cmd.server.getIsPkgInit_wf $$ Hown as ⟨-, #Hpkg⟩
       try wp_auto
       ihave #Haddr' : grpcAddrAt (Gg := hG.goose_globalGS) (π := π) (σ := σ) drvAddr
           (drvSvc (GF := netGF) γid) $$ []
@@ -101,7 +103,7 @@ theorem grpcdriver_robust : grpcdriver_robust.spec := by
       unfold boot_client boot
       ihave Hown := ownInitializing_of_empty
         (cmd.client.getIsPkgInit (GF := netGF)) $$ Hgs
-      wp_apply cmd.client.wp_initialize' _ cmd.client.getIsPkgInit_wf $$ Hown as ⟨-, #Hpkg⟩
+      wp_apply cmd.client.wp_initialize' hbl _ cmd.client.getIsPkgInit_wf $$ Hown as ⟨-, #Hpkg⟩
       try wp_auto
       ihave #Haddr' : grpcAddrAt (Gg := hG.goose_globalGS) (π := π) (σ := σ) drvAddr
           (drvSvc (GF := netGF) γid) $$ []

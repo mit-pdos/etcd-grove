@@ -576,6 +576,12 @@ the attempt contract (`grpcInvokerOk`) is to read it with the auth refusals' ide
 server's error branches (`notes/auth-mode-merge-plan.md`, F-S2 part 2). -/
 opaque noOtherRefusalAt : GoString → Prop
 
+/-- **The namespace of a client connection's invariant** (#81 group D, decision (A+), 2026-12-03):
+where `grpcConn`'s ghost record of what the connection's per-RPC credentials returned lives; reading
+the credentials' contract back from an attempt's `credsYield` opens it (`connCredsOk`). No other namespace of this repository is it or below it (each is
+`nroot.@` another name, or below one), so it is disjoint from theirs (`ndot_ne_disjoint`). -/
+def grpcConnN : Namespace := nroot .@ "grpcConn"
+
 include hG in
 /-- **The per-RPC credentials of the connection `conn` returned the metadata `cm` to an attempt**
 (raw, opaque; in the end state a definition over `grpcConn`'s ghost record of the credentials'
@@ -879,11 +885,19 @@ instance perRPCCredsOk_persistent (pc : GoInterface) (Ok : IProp GF → Prop) (Q
 /-- **What the per-RPC credentials `pcs` of the connection `conn` returned to its attempts**
 (persistent; the auth plan's C1, 2026-10-28; `grpc.NewClient`'s post, from the credentials'
 contract at the dial, `perRPCCredsOk`): with no credentials, nothing (`none`); with one, metadata
-meeting `Q`; with more, nothing is stated. -/
+meeting `Q`, after an update opening the connection's invariant (`grpcConnN`) and a step; with more,
+nothing is stated. (#81 group D, decision (A+), 2026-12-03, ledger "`grpc.NewClient`'s `connCredsOk`
+is unprovable as a plain wand": the one-credential arm was the plain, later-free
+`□ ∀ cm, credsYield conn cm -∗ □ Q cm`, unprovable over any definition of `credsYield`: the dial's
+`Q` is carried from the connection's ghost state, a saved proposition, whose agreement is under `▷`,
+under a ghost name pinned to the connection only by opening its invariant. The no-credential arm
+stays a plain wand: `credsYield` there is pinned by the connection's read-only credentials slice, a
+points-to whose agreement needs neither, and a handler's pure precondition reads it (the grpc
+driver's `meta`, at no credentials).) -/
 def connCredsOk (conn : Loc) (pcs : List GoInterface) (Q : GrpcMd → IProp GF) : IProp GF :=
   match pcs with
   | [] => iprop(□ ∀ cm, credsYield conn cm -∗ ⌜cm = none⌝)
-  | [_] => iprop(□ ∀ cm, credsYield conn cm -∗ □ Q cm)
+  | [_] => iprop(□ ∀ cm, credsYield conn cm ={↑grpcConnN}=∗ ▷ □ Q cm)
   | _ => iprop(True)
 
 instance connCredsOk_persistent (conn : Loc) (pcs : List GoInterface) (Q : GrpcMd → IProp GF) :

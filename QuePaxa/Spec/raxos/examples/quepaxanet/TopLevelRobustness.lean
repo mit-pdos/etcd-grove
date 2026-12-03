@@ -183,6 +183,8 @@ def quepaxa_robust.spec : Prop :=
     [quepaxanet_sem : raxos.examples.quepaxanet.Assumptions]
     (d : quepaxa_dist.Deployment) (σ : Nat → state) (g : GlobalState) (threads : Nat),
     (crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off") →
+    -- initial-state assumption: on every machine, the environment does not set `GRPC_BINARY_LOG_FILTER` (gRPC's binary logging off)
+    (∀ m ∈ quepaxa_dist.machines d σ, m.2.env go!"GRPC_BINARY_LOG_FILTER" = go!"") →
     Robustness.Robust [] (quepaxa_dist.machines d σ) g threads remoteStepBound
 
 end raxos.examples.quepaxanet

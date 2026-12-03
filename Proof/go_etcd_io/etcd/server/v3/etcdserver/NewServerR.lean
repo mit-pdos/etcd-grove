@@ -324,7 +324,7 @@ theorem NewServer.wp_proofRG
   -- revived WAL snapshot's file, at its index `j = σ.b`, a longer committed log `A'`)
   ihave Hbc : iprop(∀ Φ, (zapLoggerOk cfg.Logger' ∗
         (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
-        ⌜EtcdVerifyOff⌝ ∗ bootCfgRO cfg U ∗ threadTok) -∗
+        ⌜EtcdVerifyOff (GF := GF)⌝ ∗ bootCfgRO cfg U ∗ threadTok) -∗
       ▷ (∀ (b : Loc) (err : GoInterface), threadTok ∗ (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗
         ∃ (i' : w64) (A' : List EntryModel) (D' : backend.Data) (mb' : Membership) (ct' : Nat) (u' : Bool),
           ⌜σ.b ≤ uint.nat i' ∧ uint.nat i' ≤ σ.commit ∧ γ.cl.bootLen ≤ uint.nat i' ∧

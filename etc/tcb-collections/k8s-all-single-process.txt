@@ -20,7 +20,6 @@ axiom NewRaftLoggerZap.wp_proof
 axiom Perennial.go_etcd_io.etcd.client.v3.initFuncsOk
 axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.initFuncsOk
 axiom Perennial.google_golang_org.grpc.grpclog.initFuncsOk
-axiom Perennial.google_golang_org.grpc.internal.binarylog.initFuncsOk
 axiom Perennial.google_golang_org.grpc.internal.binarylog.opaqueInitsOk
 axiom Perennial.k8s_io.apimachinery.pkg.apis.meta.v1.initFuncsOk
 axiom Perennial.k8s_io.apiserver.pkg.features.init_0_ok
@@ -55,7 +54,6 @@ axiom dataDirFresh
 axiom dataDirsApart
 axiom encoding.json.Marshal.wp_proof
 axiom endpoint.RequiresCredentials.wp_proof
-axiom etcdResolver_grpc
 axiom etcd_noRefusal
 axiom fmt.SscanfWalName.wp_proof
 axiom go_humanize.Bytes.wp_proof
@@ -69,7 +67,6 @@ axiom grpc.WithKeepaliveParams.wp_proof
 axiom grpcConn
 axiom grpcConn_persistent
 axiom grpcProtoCodec
-axiom grpcResolverAt
 axiom grpcSrvAtLis
 axiom grpcStatsHandlerOk
 axiom grpc_prometheus.NewServerMetrics.wp_proof
@@ -119,7 +116,6 @@ axiom membership.clusterImageOk_restModel.wp_proof
 axiom membership.membersOfBk_empty
 axiom membership.membersOf_decode
 axiom meta.SetList.wp_proof_objList
-axiom metadata.FromIncomingContext.wp_proof
 axiom metrics.NewEtcdMetricsTracker.wp_proof
 axiom metrics.OperationLatencyTracker.Record.wp_proof
 axiom metrics.RecordEtcdBookmark.wp_proof
@@ -127,7 +123,6 @@ axiom metrics.RecordEtcdEvent.wp_proof
 axiom metrics.RecordEtcdRequest.wp_proof
 axiom metrics.RecordListLatency.wp_proof
 axiom metrics.RecordStorageListMetrics.wp_proof
-axiom os.Getenv.wp_proof
 axiom os.Getpagesize.wp_proof
 axiom otelgrpc.NewServerHandler.wp_proof
 axiom pbAuthenticateRequestT_reg
@@ -246,7 +241,6 @@ opaque authRecordsFit
 opaque backend.readerStreams
 opaque backend.renameOk
 opaque credsYieldRaw
-opaque etcdVerifyEnv
 opaque grpcCliPI
 opaque grpcConnClosedRaw
 opaque grpcConnFresh
@@ -283,12 +277,10 @@ opaque lease.leasesNoExpiry
 opaque membership.memBucketsOk
 opaque membership.membersOf
 opaque membership.peerURLsOk
-opaque metadata.transportMDRaw
 opaque metrics.latencyTrackerOk
 opaque mvcc.kvEncode
 opaque noRefusalAt
 opaque pbModelOf
-opaque peer.transportPeer
 opaque promUnaryIc
 opaque prometheus.vecLabels
 opaque reflectM.reflSliceV

@@ -72,7 +72,7 @@ abbrev bootstrap.specRestartBranchAt (Fw : WalA GF → w64 → w64 → StorConte
     (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) -∗
     {{ zapLoggerOk cfg.Logger' ∗
         (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
-        ⌜EtcdVerifyOff⌝ ∗
+        ⌜EtcdVerifyOff (GF := GF)⌝ ∗
         bootCfgRO cfg U ∗ memStorRegAuth M ∗
         ((∃ cid : w64, ⌜a.dir = srvWalDirOf cfg.DataDir'⌝ ∗ Fw a id cid σ Hs) ∗
           backend.fileHolds (config.backendPathOf cfg.DataDir') D) ∗
@@ -139,7 +139,7 @@ abbrev bootstrap.specRestartRecoverAt (Fw : WalA GF → w64 → w64 → StorCont
     (⌜j = W64 0⌝ ∨ srvCIPair γ.cl j (metaTermOf Ds)) -∗
     {{ zapLoggerOk cfg.Logger' ∗
         (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
-        ⌜EtcdVerifyOff⌝ ∗
+        ⌜EtcdVerifyOff (GF := GF)⌝ ∗
         bootCfgRO cfg U ∗ memStorRegAuth M ∗
         ((∃ cid : w64, ⌜a.dir = srvWalDirOf cfg.DataDir'⌝ ∗ Fw a id cid σ Hs) ∗
           backend.fileHolds (config.backendPathOf cfg.DataDir') D) ∗

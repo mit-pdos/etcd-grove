@@ -178,39 +178,39 @@ variable [go_gctx : GoGlobalContext] {GF : BundledGFunctors} [hPre : GooseGpreS 
 variable [lctx : GoLocalContext] [sem : go.Semantics] [π : NetProtoGS]
 variable [package_sem : github_com.hashicorp.raft.Assumptions]
 variable [tsem : github_com.hashicorp.raft.examples.antithesis.tracer.Assumptions]
-variable (G : GooseGlobalGS .hasLC GF) (Lexts : Exts.LocalGS _ GooseInterp.interps GF)
+variable (G : GooseGlobalGS .hasLC GF) (Lexts : Exts.LocalGS _ GooseInterp.interps GF) (Lenv : GoString → GoString)
   (Lheap : NaHeapGS Loc val GF) (Lgs : GoStateGS GF) (Lthr : ThreadGS GF) (Lcr : CrashGS GF)
 
 set_option maxHeartbeats 4000000 in
 theorem antSrvShare_at (T : SrvT GF) (D : hraft_ant.Deployment) (j : Nat) :
     antSrvShare (hG := atStart lctx G) T D j ⊢
-      antSrvShare (hG := ⟨G, ⟨Lexts, lctx, Lheap, Lgs, Lthr, Lcr⟩⟩) T D j := by
+      antSrvShare (hG := ⟨G, ⟨Lexts, lctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩) T D j := by
   with_unfolding_all exact .rfl
 
 theorem antCliShare_at [ρ : RemoteGS] (K : HCluster GF) (c : Nat) :
     antCliShare (hG := atStart lctx G) K c ⊢
-      antCliShare (hG := ⟨G, ⟨Lexts, lctx, Lheap, Lgs, Lthr, Lcr⟩⟩) K c := by
+      antCliShare (hG := ⟨G, ⟨Lexts, lctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩) K c := by
   with_unfolding_all exact .rfl
 
 theorem collShare_at (P : EtcdGrove.HraftCollect.ReportProto GF) (W : net.rpc.RpcWorld GF)
     (D : hraft_ant.Deployment) :
     collShare (hG := atStart lctx G) P W D ⊢
-      collShare (hG := ⟨G, ⟨Lexts, lctx, Lheap, Lgs, Lthr, Lcr⟩⟩) P W D := by
+      collShare (hG := ⟨G, ⟨Lexts, lctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩) P W D := by
   with_unfolding_all exact .rfl
 
 theorem adminShare_at (K : HCluster GF) :
-    adminShare (hG := atStart lctx G) K ⊢ adminShare (hG := ⟨G, ⟨Lexts, lctx, Lheap, Lgs, Lthr, Lcr⟩⟩) K := by
+    adminShare (hG := atStart lctx G) K ⊢ adminShare (hG := ⟨G, ⟨Lexts, lctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩) K := by
   with_unfolding_all exact .rfl
 
 theorem orchShare_at [ρ : RemoteGS] (K : HCluster GF) (γp : PendNames) :
     orchShare (hG := atStart lctx G) K γp ⊢
-      orchShare (hG := ⟨G, ⟨Lexts, lctx, Lheap, Lgs, Lthr, Lcr⟩⟩) K γp := by
+      orchShare (hG := ⟨G, ⟨Lexts, lctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩) K γp := by
   iintro H
   unfold orchShare
   icases H with ⟨Had, #Hrem, #Hmap, #Hpend, Hlib, Hbud⟩
-  ihave Had' := adminShare_at G Lexts Lheap Lgs Lthr Lcr K $$ Had
-  ihave #Hpend' := hraftnet.pendCtx_at G Lexts Lheap Lgs Lthr Lcr K.g.st γp $$ Hpend
-  ihave Hlib' := hraftnet.pendLib_at G Lexts Lheap Lgs Lthr Lcr γp $$ Hlib
+  ihave Had' := adminShare_at G Lexts Lenv Lheap Lgs Lthr Lcr K $$ Had
+  ihave #Hpend' := hraftnet.pendCtx_at G Lexts Lenv Lheap Lgs Lthr Lcr K.g.st γp $$ Hpend
+  ihave Hlib' := hraftnet.pendLib_at G Lexts Lenv Lheap Lgs Lthr Lcr γp $$ Hlib
   isplitl [Had']; · iexact Had'
   isplitr; · iexact Hrem
   isplitr; · iexact Hmap
@@ -264,10 +264,10 @@ theorem hraft_antithesis_robust_nocrash_of (HL : antSrvLaws.law) : hraft_antithe
     isplitr
     · ipureintro
       intro i m hm hG hGG hctx hT
-      obtain ⟨G', ⟨Lexts, Llctx, Lheap, Lgs, Lthr, Lcr⟩⟩ := hG
+      obtain ⟨G', ⟨Lexts, Llctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩ := hG
       dsimp only at hGG hctx hT
       subst hGG hctx
-      letI hG : HeapGS .hasLC remoteGF := ⟨G', ⟨Lexts, Llctx, Lheap, Lgs, Lthr, Lcr⟩⟩
+      letI hG : HeapGS .hasLC remoteGF := ⟨G', ⟨Lexts, Llctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩
       haveI htb : ThreadBoundLe remoteGF (2 ^ 28) := ⟨hT⟩
       have hrb64 : receiptBound remoteGF ≤ 2 ^ 64 := by
         have := hRB.receiptBound_le; omega
@@ -282,7 +282,7 @@ theorem hraft_antithesis_robust_nocrash_of (HL : antSrvLaws.law) : hraft_antithe
         iintro %_
         iexists K, γp
         isplitr; · ipureintro; exact hKD.symm
-        iapply orchShare_at G' Lexts Lheap Lgs Lthr Lcr K γp $$ HP
+        iapply orchShare_at G' Lexts Lenv Lheap Lgs Lthr Lcr K γp $$ HP
       · -- client `c`
         simp only [antPs]
         rw [if_neg (by omega), if_pos (by simp only [hraft_dist.Deployment.nc]; omega),
@@ -290,7 +290,7 @@ theorem hraft_antithesis_robust_nocrash_of (HL : antSrvLaws.law) : hraft_antithe
         iintro HP Hgs -
         iapply (wp_clientProgA EtcdGrove.antithesis.wp_Client K d hKD.symm hD c (by rw [hKD]; exact hc)
           hrb64) $$ [HP] Hgs
-        iapply antCliShare_at G' Lexts Lheap Lgs Lthr Lcr K c $$ HP
+        iapply antCliShare_at G' Lexts Lenv Lheap Lgs Lthr Lcr K c $$ HP
       · -- server `k`
         simp only [antPs]
         simp only [hraft_dist.Deployment.nc, hraft_dist.Deployment.ns]
@@ -307,7 +307,7 @@ theorem hraft_antithesis_robust_nocrash_of (HL : antSrvLaws.law) : hraft_antithe
         iintro %_
         rw [hk']
         iexists T
-        iapply antSrvShare_at G' Lexts Lheap Lgs Lthr Lcr T d (k + 1) $$ HP
+        iapply antSrvShare_at G' Lexts Lenv Lheap Lgs Lthr Lcr T d (k + 1) $$ HP
       · -- the collector
         simp only [antPs]
         simp only [hraft_dist.Deployment.nc, hraft_dist.Deployment.ns]
@@ -316,7 +316,7 @@ theorem hraft_antithesis_robust_nocrash_of (HL : antSrvLaws.law) : hraft_antithe
         iapply (wp_collectorProgA EtcdGrove.antithesis.wp_Collector _ _ d
           (by have := htb.threadBound_le; omega)) $$ [HP] Hgs
         iintro %_
-        iapply collShare_at G' Lexts Lheap Lgs Lthr Lcr _ _ d $$ HP
+        iapply collShare_at G' Lexts Lenv Lheap Lgs Lthr Lcr _ _ d $$ HP
     · iapply antPs_split (hG := atStart lctx G) (ρ := ρ) K γp T d σ
       iframe Ho Hcs Hss Hcol
   · refine Net.robust_of_distProtoLisRBTT
@@ -331,10 +331,10 @@ theorem hraft_antithesis_robust_nocrash_of (HL : antSrvLaws.law) : hraft_antithe
     isplitr
     · ipureintro
       intro i m hm hG hGG hctx hT
-      obtain ⟨G', ⟨Lexts, Llctx, Lheap, Lgs, Lthr, Lcr⟩⟩ := hG
+      obtain ⟨G', ⟨Lexts, Llctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩ := hG
       dsimp only at hGG hctx hT
       subst hGG hctx
-      letI hG : HeapGS .hasLC remoteGF := ⟨G', ⟨Lexts, Llctx, Lheap, Lgs, Lthr, Lcr⟩⟩
+      letI hG : HeapGS .hasLC remoteGF := ⟨G', ⟨Lexts, Llctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩
       haveI htb : ThreadBoundLe remoteGF (2 ^ 28) := ⟨hT⟩
       have hb : receiptBound remoteGF ≤ 2 ^ 64 ∧ threadBound remoteGF ≤ 2 ^ 31 := by
         have := hRB.receiptBound_le; have := htb.threadBound_le; constructor <;> omega

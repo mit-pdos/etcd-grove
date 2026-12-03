@@ -52,7 +52,10 @@ deployments, refuses malformed ones, and the real path runs.
   contexts Go computes from the cluster;
 - *environment and workload*, `EtcdEnv d.cluster`: opaque propositions about the run (`backendUnderQuota`,
   `grpcRepliesFit`, ...); here their workload is the k8s workloads' writes and replies;
-- *`ETCD_VERIFY` off*, `EtcdVerifyOff`; *`GODEBUG` `fips140` unset or `off`*, `Hfips`, a condition on the
+- *initial-state assumptions* (plain conditions on each machine's initial state, written in the
+  statement): *`ETCD_VERIFY` unset or empty on every member*, `HEnv`, and gRPC's binary logging off on every machine,
+  `Hbinlog` (`GRPC_BINARY_LOG_FILTER` empty), each over the machine's environment `σ.env` (env80,
+  2026-12-02); *`GODEBUG` `fips140` unset or `off`*, `Hfips`, a condition on the
   machines' initial state, written plainly (Go reads it once, at `crypto/internal/fips140`'s `init`,
   which raft's `crypto/rand` import reaches; another value panics there or turns on FIPS 140-3 mode,
   which the models do not describe; and `crypto/sha1`, with which the deployment checks compute the
@@ -124,8 +127,10 @@ def k8s_robust_nocrash.spec : Prop :=
       ∀ p ∈ d.cluster.members.zip σs, etcd_dist.ServerStart p.1 p.2)
     (Hσo : σo.length = orchCount ∧ ∀ σ ∈ σo, etcd_dist.ClientStart σ)
     (Hσn : σn.length = d.nodeCount ∧ ∀ σ ∈ σn, etcd_dist.ClientStart σ)
-    -- `ETCD_VERIFY` off (the deployment's value of the variable enables no check)
-    (HEnv : EtcdVerifyOff)
+    -- initial-state assumption: `ETCD_VERIFY` unset or empty on every member (its value enables no check)
+    (HEnv : ∀ σ ∈ σs, σ.env go!"ETCD_VERIFY" = go!"")
+    -- initial-state assumption: on every machine, the environment does not set `GRPC_BINARY_LOG_FILTER` (gRPC's binary logging off)
+    (Hbinlog : ∀ σ ∈ σs ++ σo ++ σn, σ.env go!"GRPC_BINARY_LOG_FILTER" = go!"")
     -- the run's `fips140` GODEBUG setting unset or off (raft's `crypto/rand` initializer; `crypto/sha1`, with which the programs' checks of the
     -- deployment compute the member ids, panics in `fips140=only`)
     (Hfips : crypto.fips140.godebugFips140 = go!"" ∨

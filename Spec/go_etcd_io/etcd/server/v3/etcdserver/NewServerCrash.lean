@@ -112,7 +112,7 @@ abbrev NewServer.specC : Prop :=
       -- session) The crash contract is no longer a premise (`#HbootC`): the proof has it from `#Hpkg`.
       "#HbootG" ∷ bootstrapRestartContract cfg U γ id N dir ∗
       "#Hzlg" ∷ zapLoggerOk cfg.Logger' ∗
-      "#Hvoff" ∷ ⌜EtcdVerifyOff⌝ ∗
+      "#Hvoff" ∷ ⌜EtcdVerifyOff (GF := GF)⌝ ∗
       "#Hcfgro" ∷ bootCfgRO cfg U ∗
       -- the image the crash left, in the configuration's data directory
       "Himg" ∷ srvCrashImageAt γ ρo id cfg.DataDir' S σ i A D mb M ∗

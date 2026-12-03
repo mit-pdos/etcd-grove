@@ -11,7 +11,6 @@ roots ^clockwork\.
 roots ^EtcdServer\.wp_Compact$
 axiom context.WithValue.wp_proof
 axiom go_humanize.Bytes.wp_proof
-axiom os.Getenv.wp_proof
 axiom prometheus.HistogramVec.WithLabelValues.wp_proof
 axiom proto.Marshal.wp_proof
 axiom proto.MarshalIRR.wp_proof
@@ -25,12 +24,9 @@ axiom zap.Stack.wp_proof
 opaque apply.irrDecodeRest
 opaque apply.semverAtMostServer
 opaque apply.semverValid
-opaque etcdVerifyEnv
 opaque lease.leaseEnc
-opaque metadata.transportMDRaw
 opaque mvcc.kvEncode
 opaque mvcc.viewFk
-opaque peer.transportPeer
 opaque prometheus.vecLabels
 opaque trace.otelSpan
 opaque v3rpc.ctxCauseOkRaw

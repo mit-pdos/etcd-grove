@@ -6,6 +6,7 @@ public import SpecPlan.Spec.PkgInit.Base
 public import SpecPlan.Spec.PkgInit.google_golang_org.grpc.resolver
 public import SpecPlan.Spec.PkgInit.google_golang_org.grpc.resolver.manual
 public import SpecPlan.Spec.PkgInit.google_golang_org.grpc.serviceconfig
+public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.client.v3.internal.endpoint
 
 @[expose] public section
 noncomputable section

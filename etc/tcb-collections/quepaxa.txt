@@ -34,7 +34,6 @@ roots ^QuePaxa/Proof/raxos/
 axiom Perennial.encoding.gob.wp_initialize'
 axiom Perennial.github_com.go_redis.redis.v8.wp_initialize'
 axiom Perennial.google_golang_org.grpc.grpclog.initFuncsOk
-axiom Perennial.google_golang_org.grpc.internal.binarylog.initFuncsOk
 axiom Perennial.google_golang_org.grpc.internal.binarylog.opaqueInitsOk
 axiom Perennial.gopkg_in.yaml_v2.wp_initialize'
 axiom Perennial.math.rand.Seed.wp_proof
@@ -54,7 +53,6 @@ axiom grpc.Server.Serve.wp_proof
 axiom grpcConn
 axiom grpcConn_persistent
 axiom grpcProtoCodec
-axiom grpcResolverAt
 axiom grpcSrvAtLis
 axiom grpcStatsHandlerOk
 axiom proto.EqualStatus.wp_proof
@@ -80,10 +78,8 @@ opaque grpcRepModelOf
 opaque grpcRepliesFit
 opaque grpcReqModelOf
 opaque grpcSrvPI
-opaque metadata.transportMDRaw
 opaque noRefusalAt
 opaque pbModelOf
-opaque peer.transportPeer
 opaque streamRepModelOf
 opaque streamReqModelOf
 opaque syncMapOwn

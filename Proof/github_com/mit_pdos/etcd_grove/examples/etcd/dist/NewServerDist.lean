@@ -47,7 +47,7 @@ those of one in-process network (`allocN`'s `γn.N = srvNet γ`), with the clust
 The proxy: Go's transport (etcd's `transport.NewTimeoutTransport`, `Proxy: http.ProxyFromEnvironment`) would send
 every peer request to an HTTP proxy named by `HTTP_PROXY`/`http_proxy` (`HTTPS_PROXY`/`https_proxy` for `https`
 URLs), which may answer anything (raft messages that make the member panic, `commitTo` past its last index);
-`noProxyEnv` excludes it: the variables are unset or empty for the run (`os.Getenv.specEnv`), so
+`noProxyEnv` excludes it: the variables are unset or empty in the process's environment (`goEnv`), so
 `ProxyFromEnvironment` proxies no request.
 
 A connection the transport makes reaches a listener at `a` that may be another program's (`httpAddrAt`'s

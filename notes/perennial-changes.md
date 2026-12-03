@@ -60,6 +60,27 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
   `type_repr` assumption) with a priority above the `IntoValTyped` route, or give `type_repr` of
   `underlying_to_into_val_typed` a lower priority, so a field load never goes through the field instances.
 - **Status.** Open.
+### goose passes a non-`int` slice bound unconverted, which makes the slice expression stuck (2026-12-02, grpc-c1, #81)
+
+- **Limitation.** Go accepts slice bounds of any integer type (`p[4:4+n]`, `n` a `uint32`). goose's
+  `sliceExpr` (`goose/goose.go:861`) passes `ctx.expr(e.Low)`/`ctx.expr(e.High)` (and `e.Max`) as they are,
+  where its index expressions are converted (`Convert go.uint32 go.int`, e.g. `http2ErrConvTab[errCode]`).
+  `slice_slice_step_pure` (`Golang/Defn/Slice.lean:88`) is stated for w64 bounds only, so a w32 bound is
+  stuck: a correct Go program has no proof. The same for `make` sizes (the kvraft-udp entry below).
+- **Who.** The grpc model (`models/grpc/model_wire.go`, translated whole on `grpc-model/2026-12-02`):
+  `cutString`'s `p[4:4+n]` and `p[4+n:]` (`n uint32`), and, of the `make` gap, `readHeaderBlock`'s and
+  `readData`'s `make([]byte, n)` (`n uint32`). These are the client's and the server's readers of every
+  header block and data frame: in the Lean semantics every call of the translated model is stuck at its
+  first header field or data message, so the `Invoke`/`NewStream`/`Serve` axioms, read over the
+  translated bodies, state WPs of stuck code. A scan of every `Code/**` translation for a non-64-bit
+  `make` size or slice bound finds these four, k8s `client-go/tools/pager`'s `make2` of an `int32` and
+  Gryff's `bitvec` `make2` of a `uint32`.
+- **Workaround here.** None yet. A `MODEL:` edit of the grpc model (`int(n)` at the three places, the same
+  behaviour: the bounds are checked against `len(p)` first) would do, at the cost of a grpc
+  re-translation (10.7k importers).
+- **Proposed change.** goose converts each slice-expression bound and `make` size of a typed integer
+  type other than `int` to `int` (`Convert t go.int`), as it does index expressions.
+- **Status.** Open (found by grpc-c1, branch `grpc-c1-transport/2026-12-02`; not started).
 
 ### `wp_auto` on a whole struct points-to: a kernel blow-up under Lean v4.36.0 (2026-12-02, #78)
 
@@ -2556,6 +2577,22 @@ non-empty separator that is no infix of a field and does not overlap them) in Pe
 - **Status.** Recorded only.
 
 ## Landed
+
+### The process environment: `state.env`, `GetEnv`, `Crash.env`, `os.Getenv` over it (landed `3d7ac3016`, pin env80 2026-12-02; #80, #81 decision 7361614500)
+
+- **Was missing.** No process environment in the semantics: `os.Getenv` was names-only, its spec the axiom
+  `os.Getenv.wp_proof` (the `ETCD_VERIFY` clause over the opaque `etcdVerifyEnv`) and the second axiom
+  `os.Getenv.wp_proofEnv` (`osEnvIs`, over the opaque `osEnvRaw`); grpc's `internal/binarylog` `init` (it reads
+  `GRPC_BINARY_LOG_FILTER`) the trust-boundary axiom `initFuncsOk`.
+- **Landed.** Perennial `3d7ac3016`: `state.env`, the step `GetEnv`, `Crash.env` (a restart keeps the
+  environment), `goEnv`, `wp_GetEnv`, every adequacy theorem handing `goose_env = σ.env`. Here (pin bump
+  env80): this repository's `syscall` mirrors Perennial's (`envGet` stub, `TrustedCode/syscall.lean`; `Getenv`'s Go
+  model, `models/syscall/model.go`), `os.Getenv` translated from its body and proved (`Spec/os/Getenv.lean`:
+  `goEnv key`); `EtcdVerifyOff` over `goEnv`; binarylog's `init` proved on the empty-filter path; the axioms and
+  opaques above deleted. The statements state the environment per machine (`σ.env go!"ETCD_VERIFY" = go!""`,
+  `σ.env go!"GRPC_BINARY_LOG_FILTER" = go!""`).
+- **Left.** `GODEBUG` (`godebugFips140`, `internal/godebug`) still a global opaque (#81 Q3: to propose separately);
+  `runtime_envs` (`Environ`) unrelated to `state.env` (sound, less precise).
 
 ### `context.WithValue` translated with its body; `reflectlite.rtype.Comparable` modelled (2026-12-02, #81; #24 option A)
 
