@@ -53,6 +53,23 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
+/-- (bootstrap restart S5, 2026-12-03, G1/G2 for the crash contract: `notes/bootstrap-restart-s5.md`, Packet)
+**The files of a crashed member's data directory at the named WAL area `a`, nothing purged, maybe torn**:
+`srvFilesCHA` (etcd-grove-03's, `InvRestart.lean`) with `walFilesRT` in place of `walFilesC` (`d.cut = 0`: nothing
+purges a WAL file while `MaxWALFiles = 0`; a crash mid-`Save` may have torn the last record), what
+`bootstrapCrashContract` takes. The graceful restart's `srvFilesRA` is an instance (`srvFilesRA_RTA`). -/
+def srvFilesRTA (dd : GoString) (id : w64) (σ : StorContents) (Hs : WalHist) (D : backend.Data)
+    (a : WalA GF) : IProp GF :=
+  iprop((∃ cid : w64, ⌜a.dir = srvWalDirOf dd⌝ ∗ walFilesRT a id cid σ Hs) ∗
+    backend.fileHolds (config.backendPathOf dd) D)
+
+theorem srvFilesRA_RTA (dd : GoString) (id : w64) (σ : StorContents) (Hs : WalHist) (D : backend.Data)
+    (a : WalA GF) : srvFilesRA (GF := GF) dd id σ Hs D a ⊢ srvFilesRTA dd id σ Hs D a := by
+  unfold srvFilesRA srvFilesRTA
+  iintro ⟨⟨%cid, Hd, Hw⟩, Hb⟩
+  iframe Hb; iexists cid; iframe Hd
+  iapply walFilesR_RT $$ Hw
+
 /-- **The WAL's slot of a crash image** (D6; `wal.stopImage` without `σ.b ≤ i ≤ σ.commit`, with the
 WAL's read facts): the records `σ` hold the durable state `S` (`StorageHoldsHF`), they meet the WAL
 interface's I1-I4 (`walReadFacts`), the records' snapshot certificate, and a committed log reaching
@@ -172,15 +189,27 @@ next restart panics. Outside etcd's usage.) The crash image's producer must give
 (AR-10, bootstrap restart S5, 2026-12-03, the coordinator's decision) Both cases take the storage registry
 empty (`M = ∅`): `bootOkR` registers the new storage at a key absent from `M`, and after a crash the heap is
 new, so a key of an older registry could be the new storage's address (the claim false, not only
-unprovable). The crash image's producer (etcd-grove-03's `crashImage_of`) allocates a fresh registry. -/
+unprovable). The crash image's producer (etcd-grove-03's `crashImage_of`) allocates a fresh registry.
+
+(G1/G2/G4/G5/AR-11, bootstrap restart S5, 2026-12-03; `notes/bootstrap-restart-s5.md`, Packet) Both cases take the
+files at a named WAL area `a`, the last binder (etcd-grove-03's ties 7/7b shape), as `srvFilesRTA` (the WAL's files
+nothing purged, `d.cut = 0`: nothing purges while `MaxWALFiles = 0`; maybe torn: a crash mid-`Save`), the area's share
+(`walAreaHeld a qp`: what `wal.Exist`, `Unsaved`, `IsDirWriteable` and `openWALFromSnapshot` take), and `srvTermPos
+γ.cl` (`bootstrapBackend`'s; the caller has it from the cluster, `srvTermPos_of_cluster.law`); the second case also
+`storage.snapOpensOk` (its recovery's open). The first case takes the bootstrap log applied (`bootLen ≤ i`, AR-11:
+below it the backend's `members` bucket holds only a prefix of the members, which `bootOkR`'s `Hmembers` would
+contradict). The crash image's producer must give the files in this form and the share (etcd-grove-03's rows). -/
 def bootstrapCrashContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
     (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) : IProp GF :=
   iprop((□ ∀ (σ : StorContents) (Hs : WalHist) (i : w64) (L : List EntryModel) (D : backend.Data)
-      (M : GMap Loc MemStorNamesRec),
+      (M : GMap Loc MemStorNamesRec) (a : WalA GF),
     -- (row 3's F2, 2026-11-28) the backend's index at or below the WAL's commit: above it, the fork's
     -- `catchUpWithBackend` writes a `Save` (or a `SaveSnapshot` and a `Save`) during `bootstrap`, so the
     -- history would not pass through to `bootOkR`'s `wal.restartOk`
     ⌜σ.b ≤ uint.nat i ∧ uint.nat i ≤ σ.commit ∧ walReadFacts σ ∧ γ.cl.bootLen ≤ σ.commit ∧
+      -- (AR-11, bootstrap restart S5, 2026-12-03, #50 7363636702/7363659020; etcd-grove-03's fix on lean) the
+      -- bootstrap log applied: below it Go's `Members()` returns only the backend's prefix of the members
+      γ.cl.bootLen ≤ uint.nat i ∧
       bootCfgOk cfg ∧ cfg.ForceNewCluster' = false ∧ cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' ∧
       storage.dbOpensOk ∧
       N + 7 + bootWB ≤ backend.wbInit ∧
@@ -201,17 +230,21 @@ def bootstrapCrashContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
         (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
         ⌜EtcdVerifyOff⌝ ∗
         bootCfgRO cfg U ∗ memStorRegAuth M ∗
-        srvFilesCH cfg.DataDir' id σ Hs D }}
+        -- (G1/G2/G4, bootstrap restart S5, 2026-12-03) the files at the named area `a`, nothing purged, maybe
+        -- torn (`srvFilesRTA`), the area's share, and the cluster's positive committed terms
+        srvFilesRTA cfg.DataDir' id σ Hs D a ∗ (∃ qp, walAreaHeld a qp) ∗ srvTermPos γ.cl }}
       (App (Val (@! bootstrap)) (Val #cfg))
     {{ (b : Loc) (err : GoInterface), RET (PairV #b #err);
         ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs i L D M b }}) ∗
   (□ ∀ (σ : StorContents) (Hs : WalHist) (i : w64) (D : backend.Data) (j : w64) (Ls : List EntryModel)
-      (Ds : backend.Data) (M : GMap Loc MemStorNamesRec) (R' : IProp GF),
+      (Ds : backend.Data) (M : GMap Loc MemStorNamesRec) (R' : IProp GF) (a : WalA GF),
     ⌜uint.nat i < σ.b ∧ uint.nat j = σ.b ∧
       backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName go_etcd_io.etcd.server.v3.storage.schema.ciKeyBytes = encMeta i ∧
       walReadFacts σ ∧ γ.cl.bootLen ≤ σ.commit ∧
       bootCfgOk cfg ∧ cfg.ForceNewCluster' = false ∧ cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' ∧
       storage.dbOpensOk ∧
+      -- (G5, bootstrap restart S5, 2026-12-03) the recovery's open and rename succeed (`recoverSnapshot`'s)
+      storage.snapOpensOk ∧
       N + 7 + bootWB ≤ backend.wbInit ∧
       (∀ f, ((restModel (W64 0) γ.boot Ls).mem.lookup f).map apply.MemberM.peerURLs =
         ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs) ∧
@@ -235,7 +268,7 @@ def bootstrapCrashContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
         (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
         ⌜EtcdVerifyOff⌝ ∗
         bootCfgRO cfg U ∗ memStorRegAuth M ∗
-        srvFilesCH cfg.DataDir' id σ Hs D ∗
+        srvFilesRTA cfg.DataDir' id σ Hs D a ∗ (∃ qp, walAreaHeld a qp) ∗ srvTermPos γ.cl ∗
         storage.snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') j) Ds R' }}
       (App (Val (@! bootstrap)) (Val #cfg))
     {{ (b : Loc) (err : GoInterface), RET (PairV #b #err);
