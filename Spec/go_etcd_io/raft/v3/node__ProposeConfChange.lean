@@ -47,7 +47,8 @@ abbrev node.ProposeConfChange.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗ isNode n γ N id ∗ nodeCtx ctx cd ∗
       -- (raft-entsize §3, [r3e]) the conf change at its content `cc` (its unknown fields pinned),
       -- of model `o`, its size within the cluster's bound on proposed data, if any
-      ccPtsCC c dq cc ∗ ⌜cc.model = o ∧ ∀ b, γ.maxData = some b → ccSize cc + 64 ≤ b⌝ ∗
+      -- (#37 S5, 2026-12-03, ledger) and below `2^48` if none (`proto.MarshalConfChangeV2`'s premise)
+      ccPtsCC c dq cc ∗ ⌜cc.model = o ∧ ccSize cc + 64 ≤ γ.maxData.getD (2 ^ 48)⌝ ∗
       □?γ.dup (AU <{ ∃∃ (ops : List LogEntry), ownCommittedOps γ ops }> @ ⊤ \ ↑N, ∅
          <{ ∀∀ (t : w64) (bs : List w8), ⌜MarshalsConfChange (some o) bs⌝ ∗
               ownCommittedOps γ (ops ++ opsOf [⟨t, confChangeEntryType (some o), bs⟩]),

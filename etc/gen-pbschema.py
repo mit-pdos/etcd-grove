@@ -21,9 +21,12 @@ listed too (else `pbSchemaOf` would give it `[]`): the script refuses a dump whe
 
     etc/gen-pbschema.py            rewrite the region (runs `go run` in examples/, GOWORK=off)
     etc/gen-pbschema.py --check    write nothing; exit 1 if the region differs
-    etc/gen-pbschema.py --dump F   read a saved pbdesc dump (JSON) instead of running Go (for both
-                                   targets: only with one target's types in it)
-    etc/gen-pbschema.py --print-dump
+    etc/gen-pbschema.py --target raft|etcd   only that target (`PbSchema.lean` or `PbSchemaEtcd.lean`)
+    etc/gen-pbschema.py --print-dump        print the dumps instead: one JSON object, a target's name
+                                            to its pbdesc dump (`--target`: that one only)
+    etc/gen-pbschema.py --dump F   read saved dumps instead of running Go: `--print-dump`'s object (each
+                                   target selected reads its own entry), or one raw pbdesc dump (JSON)
+                                   with `--target` naming the one target it is for
 
 The dump runs in the examples' Go module (`examples/go.mod`: the etcd and raft pins, `models.lab`
 by a `replace`), with Go `etc/goose.py`'s `GO_TOOLCHAIN` (`$GOTOOLCHAIN` overrides). The RaftNoAx
@@ -72,7 +75,21 @@ TYPES_ETCD = [
     ("etcdserverpb.PutRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.PutRequest", "EtcdPb.putReqSchema"),
     ("etcdserverpb.PutResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.PutResponse", "EtcdPb.putRespSchema"),
     ("mvccpb.KeyValue", "go.etcd.io/etcd/api/v3/mvccpb.KeyValue", "EtcdPb.kvSchema"),
+    # (#37 S4.3 batch A)
+    ("etcdserverpb.CompactionRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.CompactionRequest", "EtcdPb.compactReqSchema"),
+    ("etcdserverpb.CompactionResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.CompactionResponse", "EtcdPb.compactRespSchema"),
+    ("etcdserverpb.LeaseGrantRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.LeaseGrantRequest", "EtcdPb.leaseGrantReqSchema"),
+    ("etcdserverpb.LeaseGrantResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.LeaseGrantResponse", "EtcdPb.leaseGrantRespSchema"),
+    ("etcdserverpb.LeaseRevokeRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.LeaseRevokeRequest", "EtcdPb.leaseRevokeReqSchema"),
+    ("etcdserverpb.LeaseRevokeResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.LeaseRevokeResponse", "EtcdPb.leaseRevokeRespSchema"),
+    ("etcdserverpb.DeleteRangeRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.DeleteRangeRequest", "EtcdPb.delRangeReqSchema"),
+    ("etcdserverpb.RangeRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.RangeRequest", "EtcdPb.rangeReqSchema"),
+    ("etcdserverpb.DeleteRangeResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.DeleteRangeResponse", "EtcdPb.delRangeRespSchema"),
+    ("etcdserverpb.RangeResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.RangeResponse", "EtcdPb.rangeRespSchema"),
 ]
+
+# The targets: name -> (file, types, whether it writes `pbSchemaOf`).
+TARGETS = {"raft": (TARGET, TYPES, True), "etcd": (TARGET_ETCD, TYPES_ETCD, False)}
 
 VARINT = {"bool", "enum", "int32", "sint32", "uint32", "int64", "sint64", "uint64"}
 FIXED64 = {"fixed64", "sfixed64", "double"}
@@ -255,17 +272,32 @@ def main():
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--dump")
     ap.add_argument("--print-dump", action="store_true")
+    ap.add_argument("--target", choices=sorted(TARGETS))
     a = ap.parse_args()
+    names = [a.target] if a.target else list(TARGETS)
+    saved = None
+    if a.dump:
+        saved = json.load(open(a.dump))
+        if not (isinstance(saved, dict) and "messages" not in saved and set(saved) <= set(TARGETS)):
+            # one raw pbdesc dump: for one target only (the other's types are not in it)
+            if not a.target:
+                print("gen-pbschema: FAILED: --dump of one raw pbdesc dump needs --target (or give "
+                      "--print-dump's object, one dump per target)", file=sys.stderr)
+                return 1
+            saved = {a.target: saved}
     rc = 0
-    for target, types, dispatch in ((TARGET, TYPES, True), (TARGET_ETCD, TYPES_ETCD, False)):
+    printed = {}
+    for name in names:
+        target, types, dispatch = TARGETS[name]
         try:
-            if a.dump:
-                dump = json.load(open(a.dump))
+            if saved is not None:
+                if name not in saved:
+                    raise GenError(f"--dump {a.dump}: no dump for target {name}")
+                dump = saved[name]
             else:
                 dump = derive(types)
             if a.print_dump:
-                json.dump(dump, sys.stdout, indent=1)
-                print()
+                printed[name] = dump
                 continue
             region = render(dump, types, dispatch)
             path = os.path.join(ROOT, target)
@@ -285,6 +317,9 @@ def main():
         with open(path, "w", encoding="utf-8") as fh:
             fh.write(new)
         print(f"gen-pbschema: wrote {target}")
+    if a.print_dump and rc == 0:
+        json.dump(printed, sys.stdout, indent=1)
+        print()
     return rc
 
 

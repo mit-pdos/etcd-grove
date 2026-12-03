@@ -2,8 +2,8 @@
 The proof of `Spec/go_etcd_io/raft/v3/raftpb/SnapshotMetadata__PbModelAppend.lean`: the conf state, if set,
 as its size `k` (`ConfState.PbModelSize(cached)`), its tag, `k` as a varint, its encoding
 (`ConfState.PbModelAppend`) and the check that the encoding has `k` bytes (uncached it passes, `k` the conf
-state's size below `2^63` by the premise; cached a mismatch is the size-mismatch error, else the check has
-shown `k` the encoding's length); then `Index`, `Term` as tags and varints and the unknown fields:
+state's size below `2^63` by the premise; cached, with the conf state's witness from the metadata's, the same:
+a mismatch is excluded); then `Index`, `Term` as tags and varints and the unknown fields:
 `metaEncC` (`metaEncC_unfold`). As `ConfChangeV2`'s.
 -/
 module
@@ -41,9 +41,12 @@ theorem raftpb.SnapshotMetadata.PbModelAppend.wp_proof
     (wp_SizeCS : raftpb.ConfState.PbModelSize.spec (GF := GF) (hG := hG))
     (wp_AppendCS : raftpb.ConfState.PbModelAppend.spec (GF := GF) (hG := hG)) :
     raftpb.SnapshotMetadata.PbModelAppend.spec (GF := GF) (hG := hG) := by
-  intro l dq m b bs cached hsz
+  intro l dq m b bs cached fr hcf hsz
+  have hcf' : cached = false ∨ fr = true := by cases cached <;> simp_all
   rcases m with ⟨cs, ix, tm, u⟩
-  wp_start as ⟨Hm, Hb, Hcap⟩
+  wp_start as ⟨Hm, Hfr, Hb, Hcap⟩
+  iunfold smFresh at Hfr
+  ihave ⟨-, Hfr2⟩ := if_sep fr _ _ $$ Hfr
   ihave %Hwf := ownSlice_wf _ _ _ $$ Hb
   ihave Hk := sliceKeep_refl (V := w8) b Hwf
   iunfold smPtsCC at Hm
@@ -65,7 +68,8 @@ theorem raftpb.SnapshotMetadata.PbModelAppend.wp_proof
     ihave %Hpc := csPtsCC_ne_null _ _ _ _ $$ Hc
     simp only [decide_eq_false Hpc, Bool.not_false]
     wp_auto
-    wp_apply (wp_SizeCS pc _ c _ _) $$ [$Hc] as %k ⟨Hc, %Hkk⟩
+    ihave ⟨HC, Hcw⟩ := smCsFresh_at l pc dq ⟨some c, _, _, u⟩ c rfl fr $$ HC Hfr2
+    wp_apply (wp_SizeCS pc _ c _ _ fr) $$ [$Hc $Hcw] as %k ⟨Hc, %Hkk, -⟩
     try wp_auto
     wp_apply (wp_AppendTag _ _ _ _ (by word) (by word)) $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap, Hk1⟩
     ihave Hk := sliceKeep_trans b _ b1 Hwf.1 $$ [$Hk $Hk1]
@@ -86,24 +90,10 @@ theorem raftpb.SnapshotMetadata.PbModelAppend.wp_proof
       omega
     by_cases hm : b3.len - b2.len = k
     rotate_left
-    · -- a mismatch: only cached
-      simp only [hm, _root_.decide_false, Bool.not_false]
-      wp_auto
-      wp_alloc er as Her
-      wp_auto
-      iapply HΦ
-      isplitl [HC Hc HI HT]
-      · iapply (smPtsCC_fold l dq ⟨some c, _, _, u⟩ _ _ _ Hl) $$ HC [Hc] HI HIc HT HTc Hpb
-        iunfold csOptCC
-        first | (ileft; iexact Hc) | (iright; iexact Hc)
-      iright
-      ipureintro
-      refine ⟨?_, by simp [interface.mkOk]⟩
-      cases cached
-      · exfalso
-        have hk := Hkk rfl (by simp only [metaSize, lenSize] at hsz; omega)
-        exact hm (lenCheck_ne b3.len b2.len k _ hlb Hb2l.2 (by rw [csEncC_length]; exact hk))
-      · rfl
+    · -- a mismatch: excluded (the size `k` is the conf state's, uncached or under the witness)
+      exfalso
+      have hk := Hkk hcf' (by simp only [metaSize, lenSize] at hsz; omega)
+      exact hm (lenCheck_ne b3.len b2.len k _ hlb Hb2l.2 (by rw [csEncC_length]; exact hk))
     have huk := lenCheck b3.len b2.len k _ hlb Hb2l.2 hm
     simp only [hm, _root_.decide_true, Bool.not_true]
     wp_auto
@@ -145,7 +135,8 @@ theorem raftpb.SnapshotMetadata.PbModelAppend.wp_proof
         | (iapply (smPtsCC_fold l dq ⟨some c, _, _, u⟩ _ _ _ Hl) $$ HC [Hc] HI HIc HT HTc Hpb
            iunfold csOptCC
            first | (ileft; iexact Hc) | (iright; iexact Hc))
-    ileft
+    isplitr
+    · ipureintro; rfl
     rw [metaEncC_unfold]
     simp only [Wire.tag, List.append_assoc, List.append_nil]
     iframe

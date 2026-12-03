@@ -51,13 +51,13 @@ variable [package_sem : go_etcd_io.bbolt.Assumptions]
 /-- (internal) `tx.commitFreelist()`: the freelist page written, or an error and the transaction
 rolled back. -/
 def Tx.commitFreelist.spec : Prop :=
-  ∀ [HasExt osFsExt] (tx : Loc) (γ : BoltName) (T : TxView)
+  ∀ [HasExt osFsExt] (nc : Bool) (tx : Loc) (γ : BoltName) (T : TxView)
     (S : Bool → Bool → Bool → Bool → IProp GF),
-  {{ wtxAt (GF := GF) tx γ T CommitStage.spilled ∗ commitAU γ T.base T.cur T.noSync S }}
+  {{ wtxAt (GF := GF) tx γ T CommitStage.spilled ∗ commitAU nc γ T.base T.cur T.noSync S }}
     (App (Val (tx @!! go.GoType.PointerType Tx.ty @!! go!"commitFreelist")) (Val #()))
   {{ (err : GoInterface), RET #err;
       (⌜err = GoInterface.nil⌝ ∗ wtxAt tx γ T CommitStage.spilled ∗
-        commitAU γ T.base T.cur T.noSync S) ∨
+        commitAU nc γ T.base T.cur T.noSync S) ∨
       (⌜err ≠ GoInterface.nil⌝ ∗ txDone tx ∗ ∃ ok synced failed brk : Bool, S ok synced failed brk) }}
 
 end spec

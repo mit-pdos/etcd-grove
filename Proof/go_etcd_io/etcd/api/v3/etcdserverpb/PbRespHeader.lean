@@ -117,6 +117,18 @@ variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
+/-- **The store of a `ResponseHeader`** (`Store.lean`; a sub-message's, inside its parent's `tree`). -/
+def hdrTree (h : HdrC) : VTree :=
+  .strct etcdserverpb.ResponseHeader.ty
+    [(go!"ClusterId", go.uint64), (go!"MemberId", go.uint64), (go!"Revision", go.int64),
+     (go!"RaftTerm", go.uint64), (go!"LeaderId", go.uint64)]
+    [.leaf #h.clusterId, .leaf #h.memberId, .leaf #h.revision, .leaf #h.raftTerm, .leaf #h.leaderId]
+
+/-- An optional `ResponseHeader` field's store: a pointer to the sub-message's store, or nil. -/
+def optHdrTree : Option HdrC → VTree
+  | none => .leaf #(null : Loc)
+  | some h => .ptr etcdserverpb.ResponseHeader.ty (hdrTree h)
+
 /-- **A frozen `*ResponseHeader` holding exactly `c`.** -/
 def hdrRoC (l : Loc) (c : HdrC) : IProp GF :=
   iprop(⌜l ≠ null⌝ ∗ hdrCells l c ∗ pbMsg etcdserverpb.ResponseHeader l c.uf ∗

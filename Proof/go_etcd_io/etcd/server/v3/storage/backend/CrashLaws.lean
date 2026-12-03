@@ -13,8 +13,8 @@ loss, the inode holds `Dl` or `Dn`, every byte durable and its crash bookkeeping
 `bbolt.fileHoldsMDurC`, what the crash-mode `Open` takes); also `fileHoldsMDurC_crash` (a settled file
 not yet taken, settled again at the new generation).
 
-**The one remaining premise**: `BoltCrashDb` (C★, 2026-11-29; `dbCrash`'s `hQ`, the run's crash premise
-`etcdCQ`; `Spec/go_etcd_io/bbolt/CrashPremise.lean`: for the files the crash's tree names `db`, a torn meta page
+**The one remaining premise**: `BoltCrashDb` (C★, 2026-11-29; `dbCrash`'s `hQ`, the first conjunct of the run's crash
+premise `etcdCQ`; `Spec/go_etcd_io/bbolt/CrashPremise.lean`: for the files the crash's tree names `db`, a torn meta page
 that validates is one change's, FNV-64a collision aside; `dbCrash`'s file is named `db`, `hN`), never vacuous at a
 crash (`boltCrashDb_exists`). `dbOpts` comes from the axiom `storage.OpenBackend` (`DbOpts.lean`). A record
 exists only for a database past `Open` (`issues/bbolt-init-not-crash-safe.md`).
@@ -64,6 +64,12 @@ no name (`notes/axiom-review/c-i1-nopath.md`). bbolt's `boltCrashRec` at the pro
 instances. -/
 def dbCrashKeep [hG : HeapGS hlc GF] [sem : go.Semantics] (γ : DBNames) (i0 : Fs.Ino) (Dl Dn : Data) : IProp GF :=
   onFs (GF := GF) iprop(bbolt.boltCrashRec γ i0 Dl Dn)
+
+/-- (K-20) **The closed crash-mode database's file `i0`, durable at `D`** (bbolt's `fileHoldsMDurC`, what the
+crash-mode `DB.Close` leaves, W5) at the program's file-extension instances: the commit invariant's stopped side
+keeps it after `Close` (`cmtBodyK`), so that a crash after `Close` finds it there. -/
+def dbFileDurC [hG : HeapGS hlc GF] [sem : go.Semantics] (i0 : Fs.Ino) (D : Data) : IProp GF :=
+  onFs (GF := GF) iprop(bbolt.fileHoldsMDurC i0 D)
 
 /-- (C-I1) **The record with its half lent at version `ν`** (`dbCrashKeep_take`), for one update of
 `Tx.Commit`: bbolt's `boltCrashHole`. -/

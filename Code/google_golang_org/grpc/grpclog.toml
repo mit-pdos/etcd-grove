@@ -5,7 +5,11 @@
 # stored there): the loggers of grpc, `credentials`, `health` and `connectivity` call it at init.
 # (#81 D6, 2026-12-02) `SetLoggerV2` with its body (a type assertion, then stores in `grpclog/internal`'s
 # `LoggerV2Impl` and `DepthLoggerV2Impl`; until then an axiom).
-translate = ["!*", "cache", "Component", "SetLoggerV2"]
+# (#81, 2026-12-03, coordinator-E for Upamanyu, 7389882852) the non-fatal methods of `componentData`
+# with their bodies: the grpc model makes them no-ops (`MODEL:`, `grpclog/component.go`), a known
+# limitation (models/README.md); `NewClient` calls `logger.Infof`.
+translate = ["!*", "cache", "Component", "SetLoggerV2",
+  "componentData.Info", "componentData.Infof", "componentData.Infoln", "componentData.InfoDepth", "componentData.Warning", "componentData.Warningf", "componentData.Warningln", "componentData.WarningDepth", "componentData.Error", "componentData.Errorf", "componentData.Errorln", "componentData.ErrorDepth"]
 # (prove-k8s3, 2026-11-21) `grpclog/internal` (types only): the target of `LoggerV2`
 imports = ["!*", "google.golang.org/grpc/grpclog/internal"]
 

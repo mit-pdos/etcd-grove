@@ -187,8 +187,13 @@ def bootstrapCrashContract.kept (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
       -- (G13, bootstrap restart S5, 2026-12-03, the coordinator's decision) the bootstrap log not empty (see the
       -- docstring): `wal.Exist`/`wal.Unsaved` answer as a restart needs only on files whose commit is above `0`
       0 < γ.cl.bootLen ∧
+      -- (G12c, S6, 2026-12-03, provisional, asked on #50) the cluster's bootstrap log the server's (see the docstring)
+      γ.cl.bootLen = γ.boot.length ∧
       bootCfgOk cfg ∧ cfg.ForceNewCluster' = false ∧ cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' ∧
       storage.dbOpensOk ∧
+      -- (S6, P5(d), 2026-12-03, `notes/bootstrap-restart-s6.md`) the snapshot directory's reads, the rename and the old
+      -- database's close succeed: a torn restart may recover from a `.snap.db` (the revival), in case 1 too
+      storage.snapOpensOk ∧
       N + 7 + bootWB ≤ backend.wbInit ∧
       (∀ f, ((restModel (W64 0) γ.boot L).mem.lookup f).map apply.MemberM.peerURLs =
         ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs) ∧
@@ -216,8 +221,14 @@ def bootstrapCrashContract.kept (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
         -- (bootstrap restart S5, 2026-12-03, the coordinator's decision) the data and member directories, their
         -- `.touch` in any state, and the snapshot directory's invariant (its handle)
         srvRestartDirs cfg.DataDir' ∗
-        (∃ (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF),
-          snapDirInvH (config.snapDirOf cfg.DataDir') γd img Rm) ∗
+        -- (S6, P5(b) with F1, 2026-12-03, `notes/bootstrap-restart-s6.md`) the handle at the member's directory
+        -- names, its images (`srvImageM`) and its removal counter `γm`, with the counter's authority at most the
+        -- backend's index plus one (`snapRowB2`'s first case): what a torn restart's revival takes a `.snap.db` with
+        -- (`snapDir_take`, `snapRmM_take`)
+        (∃ (γd γm : GName) (c : Nat), ⌜γ.snapLoc id = some γd ∧ c ≤ uint.nat i + 1⌝ ∗
+          snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ)
+            (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗
+          monoNatAuthOwn γm 1 c) ∗
         -- (B2, bootstrap restart S5, 2026-12-03) the boot thread's token, lent and given back
         threadTok ∗ Kw a }}
       (App (Val (@! bootstrap)) (Val #cfg))
@@ -236,6 +247,11 @@ def bootstrapCrashContract.recover (cfg : go_etcd_io.etcd.server.v3.config.Serve
       -- term (see the docstring): `bootstrapBackend` opens it, and reads its pair, before the recovery replaces it
       metaIs D (i, metaTermOf D) ∧
       walReadFacts σ ∧ γ.cl.bootLen ≤ σ.commit ∧
+      -- (G12c, S6, 2026-12-03, provisional, asked on #50) as case 1's
+      γ.cl.bootLen = γ.boot.length ∧
+      -- (G12b, S6, 2026-12-03, approved, coordinator-E #50 17:25) the bootstrap log inside the snapshot (see the
+      -- docstring): the image tie `bootClusterImageR` holds only at an image past the bootstrap log
+      γ.cl.bootLen ≤ σ.b ∧
       -- (B4, bootstrap restart S5, 2026-12-03) as case 1's
       (σ.b = 0 → σ.base.term' = W64 0) ∧
       bootCfgOk cfg ∧ cfg.ForceNewCluster' = false ∧ cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' ∧
@@ -272,8 +288,16 @@ def bootstrapCrashContract.recover (cfg : go_etcd_io.etcd.server.v3.config.Serve
         srvFilesRTA cfg.DataDir' id σ Hs D a ∗ (∃ qp, walAreaHeld a qp) ∗ srvTermPos γ.cl ∗
         storage.snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') j) Ds R' ∗
         srvRestartDirs cfg.DataDir' ∗
-        (∃ (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF),
-          snapDirInvH (config.snapDirOf cfg.DataDir') γd img Rm) ∗
+        -- (S6, F2, 2026-12-03, `notes/bootstrap-restart-s6.md`) the handle at the member's directory names, its images
+        -- (`srvImageM`) and its removal counter `γm`, with `snapRowB2`'s second case whole: the snapshot of index `j`
+        -- saved, and the counter at most `σ.b`, or `σ.b + 1` with `<j>.snap.db` outside the directory (`fileAt`, at
+        -- an image): what a torn restart's revival takes a `.snap.db` with (`snapDir_take`, `snapRmM_take`)
+        (∃ (γd γm : GName) (c : Nat), ⌜γ.snapLoc id = some γd⌝ ∗
+          snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ)
+            (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗
+          monoNatAuthOwn γm 1 c ∗ snapSaved γd j ∗
+          (⌜c ≤ σ.b⌝ ∨ ⌜c = σ.b + 1⌝ ∗ ∃ Ds' : backend.Data,
+            backend.fileAt (snap.snapDBPath (config.snapDirOf cfg.DataDir') j) Ds' ∗ □ srvImageM γ.authOn γ j Ds')) ∗
         -- (B2, bootstrap restart S5, 2026-12-03) the boot thread's token, lent and given back
         threadTok ∗ Kw a }}
       (App (Val (@! bootstrap)) (Val #cfg))
@@ -356,6 +380,19 @@ non-empty (`0 < γ.cl.bootLen`): with `bootLen ≤ σ.commit` it makes the files
 `false`: `walFilesFactsC_not_blank`). True of every reachable state: each cluster boots with at least one member, and
 `srvRaftLogInv_bootLen_pos` derives it from the server's raft invariant, which the crash image's producer holds. (The
 second case needs no such conjunct: `i < σ.b ≤ σ.commit` makes the commit positive.)
+
+(G12c, S6, 2026-12-03, provisional: coordinator-E, asked on #50; `notes/bootstrap-restart-s6.md`, Packet) Both cases
+take the cluster's bootstrap log to be the server's (`γ.cl.bootLen = γ.boot.length`): the contract states its
+bootstrap-log bounds over the cluster (`γ.cl.bootLen`, sealed) and the image tie `bootClusterImageR` over the server's
+log (`γ.boot`), and nothing else in the contract relates them. True of every reachable state: the crash image's
+producer has it from `srvClusterOk`'s J8b conjunct (`SrvRaftLog.lean`, `⌜γ.raft.cl.bootLen = γ.raft.boot.length⌝`),
+as G13's `0 < bootLen` from `srvRaftLogInv_bootLen_pos`.
+
+(G12b, S6, 2026-12-03, approved by coordinator-E on #50, 17:25; `notes/axiom-review/g12b-clusterimage-bootlen.md`)
+The second case takes the bootstrap log at or below the WAL's snapshot (`γ.cl.bootLen ≤ σ.b`): its restart builds the
+cluster from the snapshot database's image at `j = σ.b`, and the image tie (`bootClusterImageR`, false at a prefix
+image) holds only past the bootstrap log, as the first case's AR-11 (`bootLen ≤ i`). A snapshot inside the bootstrap
+batch (`σ.b < bootLen`) is not covered (on S6's list of later cases).
 
 (G14, bootstrap restart S5, 2026-12-03, the coordinator's decision; until then the second case was false of Go) The
 second case takes the old backend's meta keys at its stored term (`metaIs D (i, metaTermOf D)`, in place of the

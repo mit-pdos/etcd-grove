@@ -32,6 +32,7 @@ public import Perennial.Proof.io
 -- (phase 7 S2 core) grpc imports `encoding/binary` (the model's frame writers): its package fact
 public import Perennial.Proof.encoding.binary.Base
 public import Perennial.Proof.strings.Base
+public import Perennial.Proof.maps.Base
 public import Perennial.Proof.strconv.Base
 public import Proof.k8s_io.utils.third_party.forked.golang.btree.Init
 public import Spec.fmt.ErrorfWrap
@@ -315,10 +316,14 @@ def fromOutRawInv (γI γS : GName) : IProp GF :=
 /-- **`internal`'s package fact**: the invariants of its write-only hook cells, which only package
 initializers write and no translated code reads (their readers, grpc-go's tests, xds,
 stats/opentelemetry, orca and `experimental`, are outside the model;
-`Code/google_golang_org/grpc/internal.toml`), and `FromOutgoingContextRaw`'s, at some ghost names. -/
+`Code/google_golang_org/grpc/internal.toml`), and `FromOutgoingContextRaw`'s, at some ghost names; and
+(#81 group D stage 3, 2026-12-03) `UserSetDefaultScheme` holds `false`, read-only for good (its initializer;
+its only writer is `resolver.SetDefaultScheme`, which no verified code calls: calling it would need the cell,
+persisted here), which `grpc.NewClient` reads when it falls back to the dial's default scheme. -/
 def internalInit : IProp GF :=
   iprop(hookCells GoInterface hooksAny ∗ hookCells GoFunc hooksFunc ∗
-    ∃ γI γS : GName, inv fromOutRawN (fromOutRawInv γI γS))
+    (∃ γI γS : GName, inv fromOutRawN (fromOutRawInv γI γS)) ∗
+    globalAddr _root_.Perennial.google_golang_org.grpc.internal.UserSetDefaultScheme ↦□ false)
 
 instance internalInit_persistent : Persistent (internalInit (GF := GF)) := by
   unfold internalInit; infer_instance
@@ -391,7 +396,7 @@ instance grpc_experimental_stats_get_is_pkg_init_wf_inst :
     GetIsPkgInitWf (IProp GF) pkg_id.google_golang_org.grpc.experimental.stats :=
   build_get_is_pkg_init_wf
 
--- grpc's `serviceconfig`, `attributes` and `resolver` (types and names only; moved here, before
+-- grpc's `serviceconfig`, `attributes` (which imports `maps` and `iter` since #81 group D stage 2) and `resolver` (types and names only; moved here, before
 -- `grpc`, which imports `resolver` since phase 7 S1's dial side, 2026-11-22: `dialOptions.resolvers`)
 instance grpc_serviceconfig_is_pkg_init_inst : IsPkgInit (IProp GF) pkg_id.google_golang_org.grpc.serviceconfig :=
   define_is_pkg_init iprop(True)
@@ -408,18 +413,73 @@ namespace google_golang_org.grpc.resolver
 /-- The namespace of the resolver registry's invariant. -/
 def mapN : Namespace := nroot.@"grpcResolverMap"
 
+/-- **grpc's `passthrough` builder** (pure; #81 grpc registry, 2026-12-03): the `&passthroughBuilder{}`
+`internal/resolver/passthrough`'s `init` registers, a `*passthroughBuilder` (the type `grpcConnFresh`
+names). -/
+def isPtBuilder (v : GoInterface) : Prop :=
+  ∃ p : Loc, v = interface.mkOk (go.GoType.PointerType
+    _root_.Perennial.google_golang_org.grpc.internal.resolver.passthrough.passthroughBuilder.ty) #p
+
+/-- **What every registration keeps of the registry `M`** (pure; #81 grpc registry, 2026-12-03): no
+builder at the empty scheme, and grpc's `passthrough` builder, if any, at `"passthrough"`. -/
+def regKeysOk (M : GMap GoString GoInterface) : Prop :=
+  M !! ([] : GoString) = none ∧ ∀ v, M !! go!"passthrough" = some v → isPtBuilder v
+
+/-- **The registry once every registration is made** (pure; #81 grpc registry, 2026-12-03): grpc's
+`passthrough` builder at `"passthrough"` and no builder at the empty scheme, the one a digit-first
+target parses to (`url.Parse` takes a scheme only from a letter; `dialDefaultPassthrough`), so `NewClient`
+resolves `passthrough:///a` and the default-scheme targets through the `passthrough` builder. -/
+def regFrozen (M : GMap GoString GoInterface) : Prop :=
+  M !! ([] : GoString) = none ∧ ∃ v, M !! go!"passthrough" = some v ∧ isPtBuilder v
+
+/-- **The registry's init-time resource** (#81 grpc registry, 2026-12-03): either open, the map whole
+(`mp ↦$ M`) for the registrations (`regKeysOk`), and `γW` whole and `false` until `passthrough`'s
+registration, discarded at `true` after it (`passthrough`'s fact keeps the discarded half, so whoever
+holds it finds the builder registered); or frozen by grpc's initializer, after `passthrough`'s and
+`unix`'s (the only `Register` callers): the map read-only (`regFrozen`), with lower bounds of both
+packages initialized, which refute a later registration (a registering initializer runs knowing its
+own package is not initialized, `wp_package_init_lb_self`). -/
+def regR (mp : Loc) (γW : GName) : IProp GF :=
+  iprop((∃ M : GMap GoString GoInterface, mp ↦$ M ∗ ⌜regKeysOk M⌝ ∗
+      (dghostVar γW (DFrac.own 1) false ∨
+        (dghostVar γW DFrac.discard true ∗ ⌜∃ v, M !! go!"passthrough" = some v⌝))) ∨
+    (ownGoStateLb (GMap.singleton pkg_id.google_golang_org.grpc.internal.resolver.passthrough true) ∗
+      ownGoStateLb (GMap.singleton pkg_id.google_golang_org.grpc.internal.resolver.unix true) ∗
+      ∃ M : GMap GoString GoInterface, mp ↦$□ M ∗ ⌜regFrozen M⌝))
+
 /-- **`resolver`'s package fact** (grpc-model, 2026-12-02, #81 G0; until then `True`): `m`, the registry of
 resolver builders, holds a map for good, whose contents (a scheme to its builder) are in an init-time
 invariant (`initInv`): `Register`, which writes it, is called by package initializers (the `init`s of
 `internal/resolver/passthrough` and `unix`; `resolver.go:54`, "must only be called during initialization
-time"). -/
+time"). (#81 grpc registry, 2026-12-03) The invariant's resource is `regR`: what the registrations keep,
+and the frozen state grpc's initializer leaves it in (`resolverRegistry`). -/
 def resolverInit : IProp GF :=
-  iprop(∃ (mp : Loc) (γI : GName),
+  iprop(∃ (mp : Loc) (γI γW : GName),
     globalAddr _root_.Perennial.google_golang_org.grpc.resolver.m ↦□ mp ∗
-    inv mapN (initInv (∃ M : GMap GoString GoInterface, mp ↦$ M) γI))
+    inv mapN (initInv (regR mp γW) γI))
 
 instance resolverInit_persistent : Persistent (resolverInit (GF := GF)) := by
   unfold resolverInit; infer_instance
+
+/-- **`passthrough`'s package fact** (#81 grpc registry, 2026-12-03; until then `True`): its builder is
+registered: the discarded `γW` of a registry invariant of `m`'s map (`regR`). -/
+def passthroughInit : IProp GF :=
+  iprop(∃ (mp : Loc) (γI γW : GName),
+    globalAddr _root_.Perennial.google_golang_org.grpc.resolver.m ↦□ mp ∗
+    inv mapN (initInv (regR mp γW) γI) ∗ dghostVar γW DFrac.discard true)
+
+instance passthroughInit_persistent : Persistent (passthroughInit (GF := GF)) := by
+  unfold passthroughInit; infer_instance
+
+/-- **The registry `M`, read-only** (persistent; #81 grpc registry, 2026-12-03): `m` holds a map whose
+contents are `M` for good. grpc's initializer freezes it (grpc's fact, with `regFrozen M`);
+`resolver.Get`'s spec reads it. -/
+def resolverRegistry (M : GMap GoString GoInterface) : IProp GF :=
+  iprop(∃ mp : Loc, globalAddr _root_.Perennial.google_golang_org.grpc.resolver.m ↦□ mp ∗ mp ↦$□ M)
+
+instance resolverRegistry_persistent (M : GMap GoString GoInterface) :
+    Persistent (resolverRegistry (GF := GF) M) := by
+  unfold resolverRegistry; infer_instance
 
 end google_golang_org.grpc.resolver
 
@@ -684,7 +744,7 @@ instance grpc_internal_binarylog_get_is_pkg_init_wf_inst :
     GetIsPkgInitWf (IProp GF) pkg_id.google_golang_org.grpc.internal.binarylog :=
   build_get_is_pkg_init_wf
 instance grpc_internal_resolver_passthrough_is_pkg_init_inst : IsPkgInit (IProp GF) pkg_id.google_golang_org.grpc.internal.resolver.passthrough :=
-  define_is_pkg_init iprop(True)
+  define_is_pkg_init google_golang_org.grpc.resolver.passthroughInit
 instance grpc_internal_resolver_passthrough_get_is_pkg_init_wf_inst :
     GetIsPkgInitWf (IProp GF) pkg_id.google_golang_org.grpc.internal.resolver.passthrough :=
   build_get_is_pkg_init_wf
@@ -730,12 +790,39 @@ write-only hooks `AddGlobalServerOptions`/`ClearGlobalServerOptions`, which no t
 calling one would need the cell, persisted here); `defaultServerOptions` holds its literal
 (`server.go:192`), which sets no credentials, codec, compressor, interceptor, stats handler,
 unknown-stream handler or stream wrapper (`grpcDefaultSrvOpts`); the last two are what `NewServer`
-reads. -/
+reads. (#81 group D stage 3, 2026-12-03) Likewise `globalDialOptions` and `globalPerTargetDialOptions`
+hold the nil slice (no initializers; their only writers are the closures grpc's `init` stores in the
+write-only hooks `AddGlobalDialOptions`, `ClearGlobalDialOptions`, `AddGlobalPerTargetDialOptions`,
+`ClearGlobalPerTargetDialOptions`), which `NewClient` reads; and the four credential errors
+`validateTransportCredentials` returns (`errNoTransportSecurity`, `errTransportCredsAndBundle`,
+`errNoTransportCredsInBundle`, `errTransportCredentialsMissing`: `errors.New` of constants, never written)
+hold their (non-nil) `*errorString`s. (#81 grpc registry, 2026-12-03) And `resolver`'s registry, frozen by
+grpc's initializer after the registrations of its imports `internal/resolver/passthrough` and `unix`
+(`resolverRegistry`, with `regFrozen`: grpc's `passthrough` builder at `"passthrough"`, none at the empty
+scheme), which `NewClient` reads (`resolver.Get`). (#81 nc, 2026-12-03) And `logger` holds a
+`*componentData` (`grpclog.Component("core")`, its initializer; no translated code writes it), which
+`NewClient` reads (`logger.Infof`, a no-op in the grpc model, `models/grpc/grpclog/component.go`: a known
+limitation, `models/README.md`). -/
 abbrev grpcInit : IProp GF :=
   iprop(globalAddr google_golang_org.grpc.EnableTracing ↦□ false ∗
     globalAddr google_golang_org.grpc.metadataFromOutgoingContextRaw ↦□
       (functions google_golang_org.grpc.metadata.fromOutgoingContextRaw [] : GoFunc) ∗
     globalAddr google_golang_org.grpc.globalServerOptions ↦□ (zero_val GoSlice) ∗
+    globalAddr google_golang_org.grpc.globalDialOptions ↦□ (zero_val GoSlice) ∗
+    globalAddr google_golang_org.grpc.globalPerTargetDialOptions ↦□ (zero_val GoSlice) ∗
+    (∃ M : GMap GoString GoInterface, google_golang_org.grpc.resolver.resolverRegistry M ∗
+      ⌜google_golang_org.grpc.resolver.regFrozen M⌝) ∗
+    (∃ c : Loc, globalAddr google_golang_org.grpc.logger ↦□
+      interface.mkOk (go.GoType.PointerType google_golang_org.grpc.grpclog.componentData.ty) #c) ∗
+    (∃ e1 e2 e3 e4 : Loc,
+      globalAddr google_golang_org.grpc.errNoTransportSecurity ↦□
+        interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #e1 ∗
+      globalAddr google_golang_org.grpc.errTransportCredsAndBundle ↦□
+        interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #e2 ∗
+      globalAddr google_golang_org.grpc.errNoTransportCredsInBundle ↦□
+        interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #e3 ∗
+      globalAddr google_golang_org.grpc.errTransportCredentialsMissing ↦□
+        interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #e4) ∗
     ∃ dso : google_golang_org.grpc.serverOptions,
       globalAddr google_golang_org.grpc.defaultServerOptions ↦□ dso ∗ ⌜grpcDefaultSrvOpts dso⌝)
 

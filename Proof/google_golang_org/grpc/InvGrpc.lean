@@ -907,25 +907,25 @@ handler's, but grpc-go v1.84 returns a credentials error that carries a status, 
 type: neither a leaf nor of `clientErrTys`, so `grpcInvokerOk`/`cliStreamErr` overclaimed under such
 credentials; etcd's `perRPCCredential` returns `nil`), and, a map whose metadata `cm` has `□ Q cm` (what grpc sends with an attempt, `connCredsOk`) and no pseudo-header key (`credKeysOk`); and
 `pc.RequireTransportSecurity()` can be called (grpc calls it at the dial to refuse credentials that
-need a secure transport on an insecure one; C1's review, F4). Since 2026-11-23 (#24's S2
+need a secure transport on an insecure one; C1's review, F4). Both are stated over the method the interface call resolves
+to (`pc` is `ok i`, and the call is of `#(methods i.ty m i.v)`: what a caller's `wp_auto` leaves after
+`MethodResolve`'s step), as bbolt's `ifaceCall` (2026-12-03, ledger "`perRPCCredsOk` is stated over the
+unresolved interface call": over `MethodResolve` applied to `pc`, no caller could apply it). Since 2026-11-23 (#24's S2
 signatures) `GetRequestMetadata` is called with a resource `R` of the family `Ok` fixed at the dial,
 which it gives back (a reader slot of the credentials' lock, for etcd's): grpc calls it only from a
 call on the connection, on that call's goroutine, while the call's caller holds such an `R`
 (`grpcInvokerOk`, `cliStreamIs`); `RequireTransportSecurity` takes none (grpc-go v1.84 calls it at the
 dial and at every transport creation, `http2_client.go:300`; its triple is `{{ True }}`). -/
 def perRPCCredsOk (pc : GoInterface) (Ok : IProp GF → Prop) (Q : GrpcMd → IProp GF) : IProp GF :=
-  iprop((□ ∀ (ctx : GoInterface) (sl : GoSlice) (R : IProp GF),
+  iprop(∃ i : GoInterfaceOk, ⌜pc = GoInterface.ok i⌝ ∗
+    (□ ∀ (ctx : GoInterface) (sl : GoSlice) (R : IProp GF),
     {{ ⌜Ok R⌝ ∗ R }}
-      (App (App (App (Val (GoInstruction (MethodResolve
-          google_golang_org.grpc.credentials.PerRPCCredentials.ty go!"GetRequestMetadata")))
-        (Val #pc)) (Val #ctx)) (Val #sl))
+      (App (App (Val #(methods i.ty go!"GetRequestMetadata" i.v)) (Val #ctx)) (Val #sl))
     {{ (mp : Loc) (err : GoInterface), RET (PairV #mp #err); R ∗
         ⌜err = GoInterface.nil⌝ ∗
         (⌜err = GoInterface.nil⌝ -∗ ∃ cm, credsMapIs mp cm ∗ ⌜credKeysOk cm⌝ ∗ □ Q cm) }}) ∗
     □ {{ True }}
-      (App (App (Val (GoInstruction (MethodResolve
-          google_golang_org.grpc.credentials.PerRPCCredentials.ty go!"RequireTransportSecurity")))
-        (Val #pc)) (Val #()))
+      (App (Val #(methods i.ty go!"RequireTransportSecurity" i.v)) (Val #()))
     {{ (b : Bool), RET #b; True }})
 
 instance perRPCCredsOk_persistent (pc : GoInterface) (Ok : IProp GF → Prop) (Q : GrpcMd → IProp GF) :

@@ -296,7 +296,9 @@ builder; until then an axiomatized predicate): for some state `S` of the builder
   resolvers by it;
 * `rb.Build(target, ccv, opts)`, given `S` and a resolver wrapper `ccv` that accepts states of
   addresses among `addrs` (`grpcResolverCCOk`), returns a built resolver that gives `S` back when
-  closed (`grpcResolverBuilt`), or an error and `S`; persistent: grpc builds the resolver again each
+  closed (`grpcResolverBuilt`), or an error whose `Error()` returns (`fmt.stringMethodSpec e "Error"`: `exitIdleMode`
+  returns `"failed to start resolver: " + err.Error()`; #81 group D stage 2, 2026-12-03, until then
+  nothing about the error) and `S`; persistent: grpc builds the resolver again each
   time the connection leaves idleness (`exitIdleMode`, after an `enterIdleMode` closed it: the model
   may enter idleness after any call), each `Build` after the previous resolver's `Close`, both under
   the connection's `idleMu`.
@@ -311,7 +313,57 @@ def grpcResolverAt (rb : GoInterface) (scheme : GoString) (addrs : List GoString
       {{ S ∗ grpcResolverCCOk ccv addrs }}
         (App (App (App (Val #(methods ii.ty go!"Build" ii.v)) (Val #tgt)) (Val #ccv)) (Val #opts))
       {{ (res err : GoInterface), RET (PairV #res #err);
-          (⌜err = GoInterface.nil⌝ ∗ grpcResolverBuilt res S) ∨ (⌜err ≠ GoInterface.nil⌝ ∗ S) }}))
+          (⌜err = GoInterface.nil⌝ ∗ grpcResolverBuilt res S) ∨
+          (∃ e : GoInterfaceOk, ⌜err = GoInterface.ok e⌝ ∗ fmt.stringMethodSpec e go!"Error" ∗ S) }}))
+
+/-- **The fields of grpc's `defaultDialOptions()` that `NewClient` reads** (pure; #81 group D stage 3,
+2026-12-03; `dialoptions.go:727-741`): no interceptor, no chained interceptors, no (de)compressor, not
+blocking, no authority, no call options, no default service config, no resolvers, the default scheme
+`"dns"`; in `copts`, no transport credentials, credentials bundle, dialer, stats handlers or per-RPC
+credentials. -/
+def dialOptsDefault (d : google_golang_org.grpc.dialOptions) : Prop :=
+  d.unaryInt' = zero_val GoFunc ∧ d.streamInt' = zero_val GoFunc ∧ d.chainUnaryInts' = slice.nil ∧
+    d.chainStreamInts' = slice.nil ∧ d.compressorV0' = GoInterface.nil ∧ d.dc' = GoInterface.nil ∧
+    d.block' = false ∧ d.authority' = [] ∧ d.callOptions' = slice.nil ∧
+    d.defaultServiceConfigRawJSON' = null ∧ d.resolvers' = slice.nil ∧ d.defaultScheme' = go!"dns" ∧
+    d.copts'.TransportCredentials' = GoInterface.nil ∧ d.copts'.CredsBundle' = GoInterface.nil ∧
+    d.copts'.Dialer' = zero_val GoFunc ∧ d.copts'.StatsHandlers' = slice.nil ∧
+    d.copts'.PerRPCCredentials' = slice.nil
+
+/-- **The per-RPC credentials `pc`'s `RequireTransportSecurity()` returns** (persistent; #81 group D stage 3,
+2026-12-03): `pc` is not `nil`, and the call of its dynamic type's method returns. Stated over the method
+the interface call resolves to (`#(methods i.ty "RequireTransportSecurity" i.v)`, what a caller's
+`wp_auto` leaves after `MethodResolve`'s step), as bbolt's `ifaceCall`, as is `perRPCCredsOk`'s second part
+since 2026-12-03 (ledger, "`perRPCCredsOk` is stated over the unresolved interface call"), which gives it
+(`perRPCCredsOk_pcRtsOk`). -/
+def pcRtsOk (pc : GoInterface) : IProp GF :=
+  iprop(∃ i : GoInterfaceOk, ⌜pc = GoInterface.ok i⌝ ∗
+    □ ∀ Ψ : val → IProp GF, ▷ (∀ b : Bool, Ψ #b) -∗
+      WP (App (Val #(methods i.ty go!"RequireTransportSecurity" i.v)) (Val #())) {{ Ψ }})
+
+instance pcRtsOk_persistent (pc : GoInterface) : Persistent (pcRtsOk (GF := GF) pc) := by
+  unfold pcRtsOk; infer_instance
+
+/-- The per-RPC credentials' contract at the dial gives `pcRtsOk` (both are stated over the resolved
+method). -/
+theorem perRPCCredsOk_pcRtsOk (pc : GoInterface) (Ok : IProp GF → Prop) (Q : GrpcMd → IProp GF) :
+    perRPCCredsOk pc Ok Q ⊢ pcRtsOk pc := by
+  unfold perRPCCredsOk pcRtsOk
+  iintro ⟨%i, %Hpc, -, #Hrts⟩
+  iexists i
+  isplitr
+  · ipureintro; exact Hpc
+  iintro !> %Ψ HΨ
+  iapply Hrts
+  · ipureintro; trivial
+  · inext
+    iintro %b -
+    iapply HΨ
+
+/-- **The resolver builder `ii`'s `Scheme()` returns `sch`**, given its state `S` and giving it back
+(`grpcResolverAt`'s first contract, at the dynamic type's method). -/
+def builderSchemeOk (ii : GoInterfaceOk) (sch : GoString) (S : IProp GF) : IProp GF :=
+  iprop({{ S }} (App (Val #(methods ii.ty go!"Scheme" ii.v)) (Val #())) {{ RET #sch; S }})
 
 /-- **`o` with the fields of grpc's `dialOptions` a descriptor `d` may set taken from `o'`**: the one
 field its option's closure assigns in grpc-go v1.84.0 (`dialoptions.go`; `WithInsecure` and
@@ -345,9 +397,12 @@ def dialOptsKeep (d : GrpcDialOpt) (o o' : google_golang_org.grpc.dialOptions) :
 
 /-- **`c` is grpc's insecure transport credentials** (pure; quepaxa-dial, 2026-12-01): a value of
 `credentials/insecure`'s type `insecureTC` (what `insecure.NewCredentials()` returns), whose `Info()`
-is `{SecurityProtocol: "insecure"}` (no server name) and whose handshakes do nothing. -/
+is `{SecurityProtocol: "insecure"}` (no server name) and whose handshakes do nothing. The payload is a
+value, not a panic (#81 group D stage 3, 2026-12-03, ledger: a call of its `Info()` steps only on one;
+`insecure.NewCredentials()`'s `insecureTC{}` is). -/
 def insecureCredsIs (c : GoInterface) : Prop :=
-  ∃ v : val, c = interface.mkOk google_golang_org.grpc.credentials.insecure.insecureTC.ty v
+  ∃ v : val, v.isPanic = false ∧
+    c = interface.mkOk google_golang_org.grpc.credentials.insecure.insecureTC.ty v
 
 /-- What an interceptor option sets (`unaryInt`, `streamInt`), what `WithNoProxy` sets (`useProxy`
 false), what `WithInsecure` sets (the transport credentials, grpc's insecure ones), what
@@ -649,11 +704,16 @@ with no stream interceptor `streamInt` is it; with one, `si`, `streamInt` is the
 (`chainStreamClientClosure p`) over its own captured cell `p`, which holds, read-only, the slice
 `[si, defaultStreamInterceptor]`. (#81 group D, 2026-12-03, r12's U1: the closure's identity ties the
 cell to `f`, the connection's own `dopts.streamInt`; without it the cells of another connection's
-chain could be substituted, `notes/axiom-review/grpc-d3-conn-review.md`.) -/
+chain could be substituted, `notes/axiom-review/grpc-d3-conn-review.md`.) A `nil` interceptor
+(`WithStreamInterceptor(nil)`, `some nil`) is no interceptor: `chainStreamClientInterceptors` tests
+`dopts.streamInt != nil`, so `streamInt` is `defaultStreamInterceptor` (#81 group D stage 3, 2026-12-03,
+r13's N1, ledger; until then `some nil` claimed the chaining closure, false of the heap). -/
 def streamChainIs (f : GoFunc) : Option GoFunc → IProp GF
   | none => iprop(⌜f = (functions google_golang_org.grpc.defaultStreamInterceptor [] : GoFunc)⌝)
-  | some si => iprop(∃ (p : Loc) (sl : GoSlice), ⌜f = chainStreamClientClosure p⌝ ∗ p ↦□ sl ∗
-      sl ↦*□ [si, (functions google_golang_org.grpc.defaultStreamInterceptor [] : GoFunc)])
+  | some si => iprop((⌜si = zero_val GoFunc⌝ ∗
+        ⌜f = (functions google_golang_org.grpc.defaultStreamInterceptor [] : GoFunc)⌝) ∨
+      (⌜si ≠ zero_val GoFunc⌝ ∗ ∃ (p : Loc) (sl : GoSlice), ⌜f = chainStreamClientClosure p⌝ ∗ p ↦□ sl ∗
+        sl ↦*□ [si, (functions google_golang_org.grpc.defaultStreamInterceptor [] : GoFunc)]))
 
 /-- The raw fact behind `grpcConnOpts` (#81 group D, 2026-12-03, a definition; until then an opaque
 made only by `grpc.NewClient`'s axiom): the connection's options (`conn.dopts`, read-only from
@@ -694,7 +754,8 @@ def connBuilderOk (rb : GoInterface) (pt : Target) (addrs : List GoString) (S : 
       {{ S ∗ grpcResolverCCOk ccv addrs }}
         (App (App (App (Val #(methods ii.ty go!"Build" ii.v)) (Val #pt)) (Val #ccv)) (Val #opts))
       {{ (res err : GoInterface), RET (PairV #res #err);
-          (⌜err = GoInterface.nil⌝ ∗ grpcResolverBuilt res S) ∨ (⌜err ≠ GoInterface.nil⌝ ∗ S) }})
+          (⌜err = GoInterface.nil⌝ ∗ grpcResolverBuilt res S) ∨
+          (∃ e : GoInterfaceOk, ⌜err = GoInterface.ok e⌝ ∗ fmt.stringMethodSpec e go!"Error" ∗ S) }})
 
 /-- **The connectivity state manager `csm`** (persistent): its mutex guards its state and its
 notification channel, `nil` or a broadcast channel not closed yet (`updateState` closes it on a change;
@@ -820,8 +881,10 @@ per-RPC credentials (`pcs`: with one, `pc`, its contract `Q` for `Ok`, saved at 
 predicate of the credentials' code, `credsYieldRaw`); the pin (`grpcConnPin`); the builder's contract
 at the parsed target with its state `S` (`connBuilderOk`); the state manager (`csMgrOk`); `cc.idleMu`
 (`connIdleInv`), `cc.mu` (`connMuInv`) and `cc.lceMu` (the last connection error); the dial facts
-(`connDialFactsOk`: insecure transport credentials, no bundle, dialer, stats handler or compressor)
-and the context with its cancel function (`connCtxOk`).
+(`connDialFactsOk`: insecure transport credentials, no bundle, dialer, stats handler or compressor),
+the context with its cancel function (`connCtxOk`), and grpc's package initialization (`isPkgInit`, which
+`NewClient` takes: the connection's methods call the package's functions and `sync`'s; #81 group D stage 2,
+2026-12-03, ledger).
 
 Known limits (#81 group D, 2026-12-03, r12's caveats 2 and 5, for group C's proofs): (2) a resolver
 wrapper's `resolver` field is held only by `cc.idleMu`'s invariant and only for the current wrapper
@@ -858,7 +921,7 @@ def grpcConnCore (conn : Loc) (γ : GrpcConnNames) (addrs : List GoString) (ics 
     connMuInv conn γ addrs ∗
     sync.isMutex (structFieldRef ClientConn go!"lceMu" conn)
       iprop(∃ e : GoInterface, structFieldRef ClientConn go!"lastConnectionError" conn ↦ e) ∗
-    connCtxOk ctx cancel)
+    connCtxOk ctx cancel ∗ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc)
 
 instance grpcConnPin_persistent (conn : Loc) (γ : GrpcConnNames) :
     Persistent (grpcConnPin (GF := GF) conn γ) := by
@@ -871,6 +934,10 @@ instance connBuilderOk_persistent (rb : GoInterface) (pt : Target) (addrs : List
 instance csMgrOk_persistent (csm : Loc) : Persistent (csMgrOk (GF := GF) csm) := by
   unfold csMgrOk; infer_instance
 
+instance ccrOk_persistent (ccr conn : Loc) (addrs : List GoString) :
+    Persistent (ccrOk (GF := GF) ccr conn addrs) := by
+  unfold ccrOk; infer_instance
+
 instance connMuInv_persistent (conn : Loc) (γ : GrpcConnNames) (addrs : List GoString) :
     Persistent (connMuInv (GF := GF) conn γ addrs) := by
   unfold connMuInv; infer_instance
@@ -881,7 +948,7 @@ instance grpcConnCore_persistent (conn : Loc) (γ : GrpcConnNames) (addrs : List
   unfold grpcConnCore
   constructor
   iintro ⟨%t, %pt, %au, %d, %rb, %ctx, %cancel, %csm, %kp, %pcs, %S, #H1, #H2, #H3, #H4, #H5, #H6,
-    #H7, #H8, #H9, %Hi, #H10, #H11, #H12, #H13, #H14, #H15, #H16, #H17, #H18, #H19⟩
+    #H7, #H8, #H9, %Hi, #H10, #H11, #H12, #H13, #H14, #H15, #H16, #H17, #H18, #H19, #H20⟩
   imodintro
   iexists t, pt, au, d, rb, ctx, cancel, csm, kp, pcs, S
   iframe #
@@ -910,8 +977,9 @@ def targetEndpoint (pt : Target) : GoString :=
 2026-12-03, a definition; until then an opaque): the connection at some names (`grpcConnCore`) with
 `NewClient`'s token whole (`γ.fresh` at `own 1`), which `cc.mu`'s closed state excludes (it holds the
 token discarded), so the connection is open; and, if `noErr`, its resolver builder is grpc's
-`passthrough` builder (a `*passthroughBuilder`) and its parsed target's endpoint is not empty, so that
-`exitIdleMode`'s `Build` returns no error. Not persistent: `NewClient`'s release turns the token into
+`passthrough` builder (a `*passthroughBuilder`) and its parsed target's endpoint is not empty and among
+`addrs` (#81 group D stage 2, ledger: the passthrough resolver reports it to the wrapper, whose addresses are
+`addrs`'), so that `exitIdleMode`'s `Build` returns no error. Not persistent: `NewClient`'s release turns the token into
 the discarded one `grpcConn` holds (an update, #81 7368216112: as a plain wand to persistent facts the
 release gave no exclusivity). -/
 def grpcConnFresh (conn : Loc) (noErr : Prop) : IProp GF :=
@@ -922,7 +990,8 @@ def grpcConnFresh (conn : Loc) (noErr : Prop) : IProp GF :=
       structFieldRef ClientConn go!"resolverBuilder" conn ↦□
         interface.mkOk (go.GoType.PointerType
           google_golang_org.grpc.internal.resolver.passthrough.passthroughBuilder.ty) #p ∗
-      structFieldRef ClientConn go!"parsedTarget" conn ↦□ pt ∗ ⌜targetEndpoint pt ≠ []⌝))
+      structFieldRef ClientConn go!"parsedTarget" conn ↦□ pt ∗ ⌜targetEndpoint pt ≠ []⌝ ∗
+      ⌜targetEndpoint pt ∈ addrs⌝))
 
 /-- No-proxy options set no resolver: a dial with them is `NewClient`'s if the dial without them is. -/
 theorem dialOk_noProxy (ds : List GrpcDialOpt) (rb : GoInterface) (n : Nat) :

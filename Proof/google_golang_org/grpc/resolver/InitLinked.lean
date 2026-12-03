@@ -73,8 +73,9 @@ theorem wp_initialize'_lb [HasExt reflectExt] (get_is_pkg_init : GoString → IP
   -- translated initializer of defaultScheme))
   try wp_auto
   ipersist Hm
-  imod (EtcdGrove.grpcInternal.initInv_alloc (hG := hG) _root_.Perennial.go_etcd_io.etcd.cache.v3.google_golang_org.grpc.resolver.mapN ⊤ iprop(∃ M : GMap GoString GoInterface, (mb ↦$ M : IProp GF))) $$ [Hmb] with ⟨%γR, #HR⟩
-  · inext; iexists _; iexact Hmb
+  imod (EtcdGrove.grpcResolver.regR_alloc mb) $$ Hmb with ⟨%γW, HRr⟩
+  imod (EtcdGrove.grpcInternal.initInv_alloc (hG := hG) _root_.Perennial.go_etcd_io.etcd.cache.v3.google_golang_org.grpc.resolver.mapN ⊤ (_root_.Perennial.go_etcd_io.etcd.cache.v3.google_golang_org.grpc.resolver.regR mb γW)) $$ [HRr] with ⟨%γR, #HR⟩
+  · inext; iexact HRr
   iframe Hown
   imodintro
   isplitr
@@ -83,7 +84,7 @@ theorem wp_initialize'_lb [HasExt reflectExt] (get_is_pkg_init : GoString → IP
   is_pkg_init_finish
   try imodintro
   unfold _root_.Perennial.go_etcd_io.etcd.cache.v3.google_golang_org.grpc.resolver.resolverInit
-  iexists mb, γR
+  iexists mb, γR, γW
   iframe #
 
 /-- Perennial's form, from `wp_initialize'_lb`. -/

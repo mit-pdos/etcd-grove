@@ -342,6 +342,11 @@ importable Proof.go_etcd_io.raft.v3.PbSnapDec
 # (#37 stage S3d) the encoder side's vocabulary of `ConfChangeSingle`'s and `ConfChange`'s `PbModel*` specs
 # (`ccsPtsC`, `cc1PtsC`, `ccsEncC`, `cc1EncC`, `ccsMergeC`, `cc1MergeC`, the fold lemmas)
 importable Proof.go_etcd_io.raft.v3.PbConfChangeEnc
+# (#37 S5, 2026-12-03, helper pb37-h-cc2) `ConfChangeV2`'s encoder vocabulary beyond it (`cc2PtsCF`, the changes'
+# witnesses that `ConfChangeV2.PbModelSize`/`PbModelAppend`'s specs name; the bridge `ccPtsCC_cc2PtsC`, `cc2EncC_le`)
+# for `proto.MarshalConfChangeV2`'s proof, and the round trip it imports (`ccDecodeV2_encC`)
+importable Proof.go_etcd_io.raft.v3.PbConfChangeV2Enc
+importable Proof.go_etcd_io.raft.v3.PbConfChangeV2Wire
 # (#37 stage S3d) the merge and clone vocabulary of `ConfState`'s, `SnapshotMetadata`'s and `Snapshot`'s
 # `PbModel*` specs (`csMergeC`, `smMergeC`, `snapMergeC`, the fold lemmas)
 importable Proof.go_etcd_io.raft.v3.PbSnapEnc
@@ -357,6 +362,15 @@ importable Proof.go_etcd_io.raft.v3.PbMsgEnc
 # (#37 stage S3d) the S3d decoders against S1's (`csDecodeD_eq` ... `msgDecodeRaw_eq`, `msgDecOk_of_decodeC`:
 # a message `PbModelUnmarshal` decodes has `msgDecode`'s wire content)
 importable Proof.go_etcd_io.raft.v3.PbDecRaw
+# (#37 S5, 2026-12-03, helper pb37-h-msgdec) the content-level round trips and decoded-size bounds of the
+# decoders, for `PbCodecOk`'s `PbModelUnmarshal` conjunct at rafthttp's `pbMessageC` (`msgDecodeC_msgEncC`,
+# `msgDecodeC_size`) and at walpb's `Snapshot` (the conf state's, `csDecodeInto_csEncC`, `csDecodeInto_size`,
+# moved from the WAL), and `Entry`'s (`entDecodeC_enc`, `entDecodeC_size`), which they publicly import
+importable Proof.go_etcd_io.raft.v3.PbEntryDecSize
+importable Proof.go_etcd_io.raft.v3.PbConfStateRt
+importable Proof.go_etcd_io.raft.v3.PbConfStateDecSize
+importable Proof.go_etcd_io.raft.v3.PbMsgDecRt
+importable Proof.go_etcd_io.raft.v3.PbMsgDecSize
 # (2026-11-23, protobuf stage S1, #37) the pure wire codecs of `Entry` and `ConfChangeV2` that
 # `entryEncC`/`entDecode` (`PbEntryTypeCore`) and `ccDecodeV2` (`CCModel`) are
 importable Proof.go_etcd_io.raft.v3.PbWireRaft

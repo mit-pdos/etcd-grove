@@ -42,6 +42,8 @@ abbrev node.ProposeConfChange.spec : Prop :=
     (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)),
   -- (2026-10-15, stage N) a change the cluster admits
   CCAllowed γ.raft o →
+  -- (2026-12-03, #37) a legacy `ConfChange`: `ConfChangeV2` is out of this part's scope
+  o.isV1 →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗ isNode γ id n ∗
       nodeCtx ctx cd ∗
       ownCCI c dq (some o) }}

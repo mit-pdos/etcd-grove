@@ -17,22 +17,6 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
-### No `^` (bitwise complement) on an untyped integer constant (2026-12-03, grpc-mem, helper mb)
-
-- **Limitation.** Goose translates `^c` on an untyped constant as `GoUnOp GoComplement go.untypedInt #c`, and
-  `PredeclaredSemantics` (`Golang/Defn/Predeclared.lean`) has `neg_untyped_int` and `pos_untyped_int` but no
-  complement rule for `untypedInt`: the WP is stuck. grpc's `internal/mem.SimpleBufferPool.Get` rounds an
-  allocation up to a page, `(size + goPageSize - 1) & ^(goPageSize - 1)`, so its allocation path (every `Get`
-  that finds no pooled buffer large enough) cannot be proved, nor, through it, the default buffer pool's `Get`
-  of `0` or of more than 1 MiB.
-- **Workaround.** None in the semantics. `SimpleBufferPool__Get.spec` is stated and not proved; the specs that
-  need it take it as a premise: `internal/mem.NewBinaryTieredBufferPool.spec` and `mem.NewBinaryTieredBufferPool.spec`
-  (`fm ≤ -1 ∨ (fm ≤ fallbackMax ∧ SimpleBufferPool__Get.spec)`: the fallback serves no `Get` until it is proved;
-  `mem`'s initializer uses `fm = -1`). No axiom.
-- **Proposed change.** `complement_untyped_int (v : Int) : ⟦GoUnOp GoComplement go.untypedInt, #v⟧ ⤳ #(-v-1)`
-  (Go's `^x` on an untyped constant is `-x-1`), beside `neg_untyped_int`.
-- **Status.** Open; the grpc lead takes it to Perennial (2026-12-03).
-
 ### `math/bits.Len`'s spec leaves `Len(0)` free (2026-12-03, grpc-mem, helper mb)
 
 - **Limitation.** `math.bits.Len.spec`/`Len64.spec` say `uint.Z x < 2^l ∧ (x = 0 ∨ 2^l ≤ 2x)` (and `l ≤ 64`), so
@@ -2603,6 +2587,28 @@ non-empty separator that is no infix of a field and does not overlap them) in Pe
 - **Status.** Recorded only.
 
 ## Landed
+
+### No `^` (bitwise complement) on an untyped integer constant (landed `547c21084`, pin `grpc-pin-ucomp/2026-12-03`; found 2026-12-03, grpc-mem, helper mb)
+
+- **Limitation.** Goose translates `^c` on an untyped constant as `GoUnOp GoComplement go.untypedInt #c`, and
+  `PredeclaredSemantics` (`Golang/Defn/Predeclared.lean`) has `neg_untyped_int` and `pos_untyped_int` but no
+  complement rule for `untypedInt`: the WP is stuck. grpc's `internal/mem.SimpleBufferPool.Get` rounds an
+  allocation up to a page, `(size + goPageSize - 1) & ^(goPageSize - 1)`, so its allocation path (every `Get`
+  that finds no pooled buffer large enough) cannot be proved, nor, through it, the default buffer pool's `Get`
+  of `0` or of more than 1 MiB.
+- **Workaround.** None in the semantics. `SimpleBufferPool__Get.spec` is stated and not proved; the specs that
+  need it take it as a premise: `internal/mem.NewBinaryTieredBufferPool.spec` and `mem.NewBinaryTieredBufferPool.spec`
+  (`fm ≤ -1 ∨ (fm ≤ fallbackMax ∧ SimpleBufferPool__Get.spec)`: the fallback serves no `Get` until it is proved;
+  `mem`'s initializer uses `fm = -1`). No axiom.
+- **Proposed change.** `complement_untyped_int (v : Int) : ⟦GoUnOp GoComplement go.untypedInt, #v⟧ ⤳ #(-v-1)`
+  (Go's `^x` on an untyped constant is `-x-1`), beside `neg_untyped_int`.
+- **Landed.** Perennial `547c21084` (`UntypedIntSemantics.complement_untyped_int`, exactly the proposed rule).
+  Here (branch `grpc-memget/2026-12-03`, over the pin bump): `SimpleBufferPool.Get` proved
+  (`Proof/google_golang_org/grpc/internal/mem/SimpleBufferPool__Get.lean`; the page mask `x & ^4095` is
+  `x >>> 12 <<< 12`, a lemma by bits, no `bv_decide`), and `mem`'s initializer (`etc/gen-init.py`, its generated
+  `InitLinked`) now applies `NewBinaryTieredBufferPool` at `fm = fallbackMax` with it, so the default pool it builds
+  is a full `grpc.mem.isBufferPool` (the specs' premise `fm ≤ -1 ∨ ...` stays, statements unchanged). The
+  initializer still drops that fact: `mem`'s package fact (`memInit`) says nothing of `defaultBufferPool` yet.
 
 ### fmt: `%02X` (width, upper-case hex) and a write spec for `*strings.Builder` (landed `a8bbc4845`, pin `grpc-pin-fmt/2026-12-03`; found grpc-s3)
 
@@ -5332,6 +5338,31 @@ the hypotheses `h_Cut`/`h_TrimLeft` are deleted.
   `syscall`/`os`; a general fix would be one `syscall` translation shared by both (Perennial's, extended with the
   file-system extension's stubs), not yet proposed.
 
+## An atomic update that may use `notCrashed` (2026-12-03, etcd_safe K-7, `notes/etcd-crash-t7.md` § "K-7")
+
+- **What is missing.** Iris's `AU <{…}> @ Eo, Ei <{…, COMM Q}>` (Perennial's `atomic_update`) has a plain fancy
+  update for its accessor, so a client's update cannot use the generation's crash token `notCrashed`
+  (`GooseLang/CrashToken.lean`), which the state interpretation owns and `wp_notCrashed_acc`/`wp_ncfupd`
+  (`GooseLang/NotCrashed.lean`) lend only around a WP step. A client whose update opens an invariant shared with
+  later generations (`inv N (P ∨ crashed ∗ Q)`) therefore cannot refute the crashed side inside a library's atomic
+  update (the backend's crash commit invariant inside bbolt's `Tx.Commit`, `DB.Begin`, `DB.Close`). Perennial's
+  channel specs already solve this for their own updates (`sendAu`, `recvAu`, ... are `ncfupd`s, `NotCrashed.lean`'s
+  header), but not for `AU` in general.
+- **Local workaround.** bbolt's three specs (proved in this repository) take the update as `ncAU nc A` (`if nc then
+  notCrashed -∗ A⁺ else A`, `A⁺` committing `notCrashed ∗ Q`), and bbolt's proofs take the token with `wp_ncfupd` at
+  each fire point; no Perennial change, no axiom (K-8, K-9).
+- **Proposed general fix.** An `AU` variant whose accessor is an `ncfupd` (`|NC={Eo, Ei}=>`), with `aupd_aacc`/commit
+  lemmas and `wp_atomic_nc`-based introduction, so that any library's atomic update can be used by a crash-aware
+  client; `ncAU` would then be an instance. Not needed for the local workaround; to be designed and reviewed on its
+  own (CLAUDE.md, "Changes to Perennial").
+
+## `wp_step_ncfupd` (2026-12-03, K-8b, etcd-crash)
+
+`wp_step_fupd` whose closing update (after the step) is a crash-token update `|NC={E2,E1}=>`: the state
+interpretation the step holds owns `notCrashed`, as `wp_atomic_nc` uses before an atomic step. Needed by bbolt's
+page-pool lock (`Proof/go_etcd_io/bbolt/Open/PoolNew.lean`, `dp_lock`: leases under the invariant's later are refuted
+after the step, with the token), whose step is not atomic. Proved locally there (unfolds `wp.pre` once); belongs in
+Perennial's `GooseLang/NotCrashed.lean` beside `wp_atomic_nc`.
 ### goose: names-only generic function signatures name their type parameters (2026-12-02, grpc-model)
 
 - **What.** Goose translating `math/rand/v2` names-only emits the package's function table with
@@ -5341,3 +5372,32 @@ the hypotheses `h_Cut`/`h_TrimLeft` are deleted.
   `grpc.toml` excludes the import (`"!math/rand/v2"`).
 - **Proposed change (Perennial, goose):** a names-only generic function's signature uses its
   constraint or `go.any` for type parameters, or the function is left out of the table.
+### goose: an alias of an imported alias is spelled out, not named (2026-12-03, pb37-h-pbfix)
+
+- **What.** `protoadapt.MessageV2 = proto.Message` (itself `= protoreflect.ProtoMessage`) translates to
+  `MessageV2.ty := go.GoType.Named go!"google.golang.org/protobuf/reflect/protoreflect.ProtoMessage" []`, while
+  `proto.Message.ty := protoreflect.ProtoMessage.ty` (irreducible). The two are equal, but the instances
+  (`TypeAssumptions`, the allocation's) are keyed on `ProtoMessage.ty`, so `wp_auto` makes no progress on
+  `GoAlloc MessageV2.ty`.
+- **Workaround here:** `protoadapt.MessageV2Of.wp_proof` rewrites `MessageV2.ty = proto.Message.ty` (proved by
+  unfolding) before stepping.
+- **Proposed change (Perennial, goose):** an alias whose target is a named type of another package translates to
+  that package's `<T>.ty` (as `proto.Message`'s does), whatever chain of aliases leads there.
+
+### Package init: no run-time read of a cell an initializer wrote through an init-time invariant (2026-12-03, #81 group D stage 3)
+
+- **What.** `resolver`'s registry map and `grpclog/internal`'s logger cells live in init-time invariants
+  (`Proof/runtime/InitInv.lean`), which only a holder of `ownGoState` (a package initializer) can open. Run-time
+  code reads them:
+  - `grpc.NewClient` → `getResolver` → `resolver.Get` reads the registry;
+  - `logger.Infof` → `grpclog.InfoDepth` reads the logger cells.
+  Freezing the cells into persistent points-tos would make an inserter (`passthrough`'s and `unix`'s `init`) refute a
+  "frozen" state. That needs "my package is not initialized yet", and the init lemmas carry only lower bounds
+  (`ownInitLb`, `wp_package_init_lb`).
+- **Workaround here:** none. `grpc.NewClient` stays an axiom.
+  `/shared/tmp/zeldovich-proving-3/grpc/d7/REGISTRY.md` has the options.
+- **Proposed change (Perennial `Golang/Theory/Pkg.lean`, or this repository's `PkgInit.lean` plus `etc/gen-init.py`):**
+  - an init body learns `σ !! self = some false`;
+  - an import's `wp_initialize'_lb` preserves the entries of the packages it does not reach, and returns its own
+    entry `true`.
+  Then an importer's initializer (grpc's) can freeze a registry its imports filled.

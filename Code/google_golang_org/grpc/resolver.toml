@@ -6,7 +6,9 @@
 # `defaultScheme` with their initializers (the package is now in the closure).
 # (#81 group D, 2026-12-03) `Get`, `GetDefaultScheme` (`NewClient`'s resolver lookup) and
 # `Target.Endpoint` (the passthrough resolver's address) with their bodies.
-translate = ["!*", "m", "defaultScheme", "Register", "Get", "GetDefaultScheme", "Target.Endpoint"]
+translate = ["!*", "m", "defaultScheme", "Register", "Get", "GetDefaultScheme", "Target.Endpoint",
+  # (#81 group D stage 2, 2026-12-03) the resolver wrapper's dedup (`ccResolverWrapper.update`)
+  "Address.Equal"]
 imports = ["!*", "google.golang.org/grpc/serviceconfig", "google.golang.org/grpc/attributes",
   # (grpc-model, 2026-12-02) `Target.URL`'s type, so that `Target` is translated, not axiomatized
   "net/url",

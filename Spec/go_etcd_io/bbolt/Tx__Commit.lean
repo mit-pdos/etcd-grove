@@ -54,18 +54,22 @@ branches, sorted keys, no shared page, page types) are why it finds nothing (rou
 during the spill rest on `splitThresholdOk` (D17). The error post's "took effect or not" rests on
 D22 (round 11): a meta write is one aligned OS page (`boltPageSize_eq_osPageSize`), which OsFs
 writes all-or-nothing in-process, so after a failed `writeMeta` the page holds the old meta or the
-whole new one, never a mix; the fork's `rollback` keeps the new one if it became current. -/
+whole new one, never a mix; the fork's `rollback` keeps the new one if it became current.
+**Crash-aware updates** (K-8c, `ncAU`): with `nc = true` the update opens only given the
+generation's `notCrashed` (a caller over a crash-aware invariant), which `Commit` holds at its
+commit point; `nc = false` is the plain update. -/
 abbrev Tx.Commit.spec : Prop :=
-  ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (tx : Loc) (γ : BoltName) (T : TxView) (Q : IProp GF),
+  ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (nc : Bool) (tx : Loc) (γ : BoltName) (T : TxView)
+    (Q : IProp GF),
   {{ boltTx (GF := GF) tx γ 1 T ∗ ⌜T.rw = true⌝ ∗
-      AU <{ ∃∃ (D' : Data) (ν : Nat), boltStateV γ 1 D' ν }> @ ⊤ \ ↑γ.ns, ∅
-        <{ ⌜D' = T.base⌝ ∗ boltStateV γ 1 T.cur (ν + 1), COMM Q }> }}
+      ncAU nc (fun Q' => iprop(AU <{ ∃∃ (D' : Data) (ν : Nat), boltStateV γ 1 D' ν }> @ ⊤ \ ↑γ.ns, ∅
+        <{ ⌜D' = T.base⌝ ∗ boltStateV γ 1 T.cur (ν + 1), COMM Q' }>)) Q }}
     (App (Val (tx @!! go.GoType.PointerType Tx.ty @!! go!"Commit")) (Val #()))
   {{ (err : GoInterface), RET #err; txDone tx ∗
       ((⌜err = GoInterface.nil⌝ ∗ Q) ∨
        (⌜err ≠ GoInterface.nil⌝ ∗
-         (Q ∨ AU <{ ∃∃ (D' : Data) (ν : Nat), boltStateV γ 1 D' ν }> @ ⊤ \ ↑γ.ns, ∅
-                <{ ⌜D' = T.base⌝ ∗ boltStateV γ 1 T.cur (ν + 1), COMM Q }>))) }}
+         (Q ∨ ncAU nc (fun Q' => iprop(AU <{ ∃∃ (D' : Data) (ν : Nat), boltStateV γ 1 D' ν }> @ ⊤ \ ↑γ.ns, ∅
+                <{ ⌜D' = T.base⌝ ∗ boltStateV γ 1 T.cur (ν + 1), COMM Q' }>)) Q))) }}
 
 end spec
 

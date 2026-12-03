@@ -12,6 +12,7 @@ public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Main
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MainLogger
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.ConfigOf
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.WellFormed
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MainDeploymentRun
 
 @[expose] public section
 
@@ -45,53 +46,17 @@ theorem MainDeploymentLogger.wp_proof
     (wp_MainLogger : MainLogger.spec (GF := GF) (hG := hG)) :
     MainDeploymentLogger.spec (GF := GF) (hG := hG) := by
   intro CS π TB RB v d i m lg ps ctxs boot lm Hm Hauth Hfips Hbf Hbgo Hrun HLv Haf Hbuq Hrf Hdbo Hms
-  wp_start as ⟨#Hzlg, Htok, #Hrepr, #Hvoff, Hwa, Hshare⟩
-  ihave #Pdep : isPkgInit (PROP := IProp GF)
-      pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment $$ []
-  · iPkgInit
-  (try wp_auto)
-  wp_apply (wp_WellFormed v d Hfips) $$ [] as %err %Herr
-  · iframe #
-  cases err with
-  | ok ei =>
-    -- the check failed: return
-    repeat' (first
-      | wp_if_destruct
-      | wp_auto)
-    iapply HΦ; itrivial
-  | nil =>
-  have Hd : d.WellFormed := Herr rfl
-  obtain ⟨-, -, -, hlen, -⟩ := Hd.members
-  have hi : i < d.members.length := (List.getElem?_eq_some_iff.1 Hm).1
-  have hlen64 : d.members.length ≤ typed.maxMembers := hlen
-  have hlen1000 : d.members.length ≤ 1000 := by unfold typed.maxMembers at hlen; exact hlen
-  iunfold deploymentRepr at Hrepr
-  icases Hrepr with ⟨#Hmem, %Htok', %Hcfg, #Hwl, %ss, #Hnd, #Hns⟩
-  ihave %Hsl := ownSlice_len $$ Hmem
-  have hsl := Hsl.1
-  rw [List.length_map] at hsl
-  repeat' (first
-    | wp_if_destruct
-    | wp_auto)
-  -- `i < 0` and `i >= len(d.Members)` are false: `i` is a member's index, below `typed.maxMembers`
-  · exfalso; word
-  · exfalso; word
-  -- `MainLogger(ConfigOf(d, i), lg)`
-  wp_apply (wp_ConfigOf v d i m Hm hlen64) $$ [] as %cv #Hcv
-  · iunfold deploymentRepr
-    isplitr; · iexact Hmem
-    isplitr; · ipureintro; exact Htok'
-    isplitr; · ipureintro; exact Hcfg
-    isplitr; · iexact Hwl
-    iexists ss
-    isplitr; · iexact Hnd
-    iexact Hns
-  (try wp_auto)
-  ihave Hsh := Hshare $$ %Hd
-  wp_apply (wp_MainLogger cv lg d i m ps ctxs boot lm Hd Hm Hauth Hfips Hbf Hbgo Hrun HLv Haf Hbuq Hrf Hdbo Hms)
-    $$ [Htok Hwa Hsh]
+  wp_start_folded as ⟨#Hzlg, Htok, #Hrepr, #Hvoff, Hwa, Hshare⟩
+  -- `MainDeploymentLogger.wp_runR` at the start's share
+  wp_apply (MainDeploymentLogger.wp_runR wp_WellFormed wp_ConfigOf
+      iprop(⌜EtcdVerifyOff⌝ ∗ memberAreasFresh (GF := GF) (memberDataDir m.name) ∗
+        ∃ c : ClusterNames, memberShareD (G := hG.goose_globalGS) c lm d ps ctxs boot i)
+      v d i m lg Hm Hfips
+      (fun cv Hd => wp_MainLogger cv lg d i m ps ctxs boot lm Hd Hm Hauth Hfips Hbf Hbgo Hrun HLv Haf Hbuq Hrf
+        Hdbo Hms)) $$ [Htok Hwa Hshare]
   · iframe; iframe #
-  (try wp_auto)
+    iintro %Hd
+    iapply Hshare $$ %Hd
   iapply HΦ; itrivial
 
 end proof

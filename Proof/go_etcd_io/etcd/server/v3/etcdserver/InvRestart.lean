@@ -370,6 +370,9 @@ def srvDiskImageAt (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) (S 
     -- and the records' snapshot certificate (Q14 (a); its margin, a static cluster, in its docstring)
     wal.stopImage γ.cl S σ i ∗
     (letI : MemStorReg GF := ⟨γ.reg⟩; memStorRegAuth M) ∗
+    -- (AR-10 graceful, 2026-12-03) the registered storages' cells, the witness that a restart's fresh
+    -- storage is not in `M` (`memStorCells_fresh`): what the stop kept beside the registry
+    memStorCells M ∗
     -- (item 3, 2026-11-28, approved by coordinator-E on #50 22:57:17Z) the files at their history `Hs`,
     -- and its dangling snapshot records valid snapshots of the cluster (`walDanglingValid`)
     -- (CS-21, packet §3 tie 7, decided by etcd-grove-03 2026-12-02) at a named WAL area `a` (`srvFilesCHA`),

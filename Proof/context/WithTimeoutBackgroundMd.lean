@@ -32,7 +32,7 @@ theorem context.WithTimeoutBackgroundMd.wp_proof :
   intro d
   iintro %Φ ⟨#Hpkg, -⟩ HΦ
   wp_apply (_root_.Perennial.context.wp_WithTimeout_Background d) $$ []
-    as %ctx' %γ' %cancel %dl ⟨#Hcancel, #Hctx, #Hfrom⟩
+    as %ctx' %γ' %cancel %dl ⟨#Hcancel, #Hctx, #Hfrom, #Hinner⟩
   ihave #Hmd := metadata.outMD_bgFrom ctx' $$ Hfrom
   ihave #Hlib := context.libCtxOk_bgFrom ctx' $$ [Hpkg Hfrom]
   · iframe #

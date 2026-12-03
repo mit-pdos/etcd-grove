@@ -905,6 +905,17 @@ theorem srvRaftLogInv_bootLen_pos (γ : ServerRaftNames) :
   ipureintro
   rw [Hbl, Hvs.2.2.1.1]; exact List.length_pos_iff.mpr Hvs.1
 
+/-- (T7-M4, 2026-12-03; S6's G12c) **The server's cluster's bootstrap log is the server's** (`srvClusterOk`'s J8b
+conjunct): what the crash contract's `γ.cl.bootLen = γ.boot.length` takes. -/
+theorem srvRaftLogInv_bootLen_eq (γ : ServerRaftNames) :
+    srvRaftLogInv (GF := GF) γ ⊢ ⌜γ.raft.cl.bootLen = γ.raft.boot.length⌝ := by
+  iintro #H
+  iunfold srvRaftLogInv at H
+  icases H with ⟨-, #Hcl, -, -, -, -, -⟩
+  iunfold srvClusterOk at Hcl
+  icases Hcl with ⟨-, -, -, -, -, -, -, -, %Hbl, -⟩
+  ipureintro; exact Hbl
+
 /-- (J8b, 2026-11-01) **A snapshot `Ready` is past the boot log**: its index is at least the boot
 log's length. True of raft: a node restores a snapshot only above its committed index
 (`raft.restore`), which is at least the boot log's length, so every snapshot a `Ready` hands out is

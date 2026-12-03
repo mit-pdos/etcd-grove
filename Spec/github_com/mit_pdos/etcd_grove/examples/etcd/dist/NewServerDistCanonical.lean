@@ -534,8 +534,9 @@ def wal.bootResK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : IProp G
     dataAreaFresh cfg.DataDir')
 
 /-- **A crash image over the keep slot**: `srvCrashImageAt`'s rows but the exclusive durable ones the slot holds
-at `.restart false` in its own form (raft's durable state and vacancy, in `srvDurKeep`'s crash-aware invariant;
-the snapshot directory's `snapDirKeep`, `srvSnapKeepK`), at the removal counter `γm` of the restart's key. -/
+at `.restart false false` in its own form (raft's durable state `raftState … S` and the vacancy's crash token, until
+`newRaftNode` moves them into `srvDurKeep`'s crash-aware invariant; the snapshot directory's `snapDirKeep`,
+`srvSnapKeepK`), at the removal counter `γm` of the restart's key. -/
 def srvCrashImageRest (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) (S : RaftState)
     (σ : StorContents) (i : w64) (A : List EntryModel) (D : backend.Data) (m : Membership)
     (M : GMap Loc MemStorNamesRec) (γm : GName) : IProp GF :=
@@ -559,32 +560,42 @@ def srvKeepRowF (γ : SrvRaft) (id : w64) (dd : GoString) (γrn : RNNames GF) : 
     (γrn.wal.h.r, γrn.wal.h.jr) ∈ γrn.wal.h.R ∧ γrn.wal.h.r ≠ dd ∧ IsUnder γrn.wal.h.r γrn.wal.h.dir⌝)
 
 /-- **The crash-aware `NewServer` law on a member machine** (CS-8; P4-2's text): at the generation `L`, the phase
-variable `γph`, the slot's key `kr` and the backend's keeps `Kb`/`Kbc` (P4: `memberKbOf`/`memberKbcOf`), the dist
+variable `γph`, the slot's crash token's name `γt` (P4-4: the slot's crashed side), the slot's key `kr` and the backend's keeps `Kb`/`Kbc` (P4: `memberKbOf`/`memberKbcOf`), the dist
 arm at the data directory's state `ds` with its keep-dependent rows in the slot `srvKeepInv`:
 - fresh: before, the WAL's slot without the area's crash token (`wal.bootResK`), raft's vacancy without its crash
   token (`nodeVacantA`), the slot at the key `srvKeyF ρ` and half of its phase at `.first false false false`
   (whose content is raft's state at `RaftState.init` with the vacancy's crash token, the WAL area's keep and the
   snapshot map's authority);
-- crash: before, the image without the slot's rows (`srvCrashImageRest`), the slot at a restart key
-  `srvKeyR ρo νk h γm D` and half of its phase at `.restart false`;
-- both: on success, half of the phase at `.restart true` and the keep row's facts (`srvKeepRowF`); on error, half
-  of the phase at some phase.
-Today's arms (`specArmF_dist`, `specArmC_dist`) are the same text at the rows in the triple. -/
-abbrev NewServer.crashAware_dist.law [π : Net.NetProtoGS] (ds : DataDir) (on cmp : Bool) : Prop :=
-  ∀ (L : GooseLocalGS GF) (γph : GName) (kr : SrvKeepKey GF) (Kb Kbc : SrvKN GF → IProp GF),
+- crash: before, the image without the slot's rows (`srvCrashImageRest`), raft's vacancy without its crash token
+  (`nodeVacantA`, P4-6: the image's `nodeVacant` armed, as the fresh arm's), the slot at a restart key
+  `srvKeyR ρo γm D` and the image's raft state `S`, and half of its phase at `.restart false false` (whose content
+  is what the image gives directly: raft's state `S` with the vacancy's crash token and the snapshot directory's
+  keep; P4-5/P4-6: raft's crash-aware durability, the WAL area's keep, the spine and the backend's keep move in
+  only once `NewServer` opened the WAL, at `.restart true _`);
+- both: on success, half of the phase at `.restart true true` and the keep row's facts (`srvKeepRowF`); on error,
+  half of the phase at some phase.
+Today's arms (`specArmF_dist`, `specArmC_dist`) are the same text at the rows in the triple.
+(P4-3, 2026-12-02) The backend's keeps are parameters `KbL KbcL` (at the generation: `Kb := KbL L`), not universally
+quantified: the callee fills the slot's `.first … true`/`.restart true` content with `Kb k`, so the law holds only at
+keeps the backend's open can produce (at `Kb = False` it is false, P4-2's point); P4 takes it at `memberKbOf`/
+`memberKbcOf`. -/
+abbrev NewServer.crashAware_dist.law [π : Net.NetProtoGS] (ds : DataDir) (on cmp : Bool)
+    (KbL KbcL : GooseLocalGS GF → SrvKN GF → IProp GF) : Prop :=
+  ∀ (L : GooseLocalGS GF) (γph γt : GName) (kr : SrvKeepKey GF),
+  let Kb := KbL L; let Kbc := KbcL L
   match ds with
   | .fresh => NewServer.specArmF_distK (GF := GF) (hG := hG) on cmp
       (fun cfg γ id ρ γd => iprop(⌜kr = srvKeyF ρ⌝ ∗ wal.bootResK cfg ∗ (∃ x, nodeVacantA γ.cl id x) ∗
-        srvKeepInv (lctx := hG.goose_localGS.goose_go_local_context) γ id cfg.DataDir' γd Kb Kbc kr γph L ∗ srvKeepPh γph (1 : Qp).half (.first false false false)))
-      (fun cfg γ id γrn => iprop(srvKeepPh γph (1 : Qp).half (.restart true) ∗ srvKeepRowF γ id cfg.DataDir' γrn))
+        srvKeepInv (lctx := hG.goose_localGS.goose_go_local_context) γ id cfg.DataDir' γd RaftState.init Kb Kbc kr γph γt L ∗ srvKeepPh γph (1 : Qp).half (.first false false false)))
+      (fun cfg γ id γrn => iprop(srvKeepPh γph (1 : Qp).half (.restart true true) ∗ srvKeepRowF γ id cfg.DataDir' γrn))
       (fun _ _ _ => iprop(∃ ph, srvKeepPh γph (1 : Qp).half ph))
   | .crash ρo S σ i A D mb M =>
       on = false → cmp = false → NewServer.specArmC_distK (GF := GF) (hG := hG) ρo S σ i A D mb M
-        (fun cfg γ id => iprop(∃ (νk : WalNamesK GF) (h : WalH GF) (γm γd : GName),
-          ⌜kr = srvKeyR ρo νk h γm D ∧ γ.snapLoc id = some γd⌝ ∗
-          srvCrashImageRest γ ρo id cfg.DataDir' S σ i A D mb M γm ∗
-          srvKeepInv (lctx := hG.goose_localGS.goose_go_local_context) γ id cfg.DataDir' γd Kb Kbc kr γph L ∗ srvKeepPh γph (1 : Qp).half (.restart false)))
-        (fun cfg γ id γrn => iprop(srvKeepPh γph (1 : Qp).half (.restart true) ∗ srvKeepRowF γ id cfg.DataDir' γrn))
+        (fun cfg γ id => iprop(∃ (γm γd : GName),
+          ⌜kr = srvKeyR ρo γm D ∧ γ.snapLoc id = some γd⌝ ∗
+          srvCrashImageRest γ ρo id cfg.DataDir' S σ i A D mb M γm ∗ (∃ x, nodeVacantA γ.cl id x) ∗
+          srvKeepInv (lctx := hG.goose_localGS.goose_go_local_context) γ id cfg.DataDir' γd S Kb Kbc kr γph γt L ∗ srvKeepPh γph (1 : Qp).half (.restart false false)))
+        (fun cfg γ id γrn => iprop(srvKeepPh γph (1 : Qp).half (.restart true true) ∗ srvKeepRowF γ id cfg.DataDir' γrn))
         (fun _ _ _ => iprop(∃ ph, srvKeepPh γph (1 : Qp).half ph))
 
 end spec

@@ -104,8 +104,8 @@ theorem NewServer.wp_proofArmC (hRAtK : NewServer.specRAtK (GF := GF) (hG := hG)
   letI : MemStorReg GF := ⟨γ.reg⟩
   iintro %Φ Hpre HΦ
   iNamed Hpre
-  imod srvCrashImageAt_disk γ ρo id cfg.DataDir' S σ i A D mb M ⊤ (by simp) (by simp) $$ [Himg] with
-    (⟨Himg, %Hw, HsK⟩ | ⟨Himg, %hng⟩)
+  imod srvCrashImageAt_disk γ ρo id cfg.DataDir' S σ i A D mb M ⊤ (by simp) (by simp) HM0 $$ [Himg] with
+    (⟨Himg, %Hw, %Hbli, HsK⟩ | ⟨Himg, %hng⟩)
   · isplitr
     · rw [← HρRaft]; iexact Hsrl
     iexact Himg
@@ -118,6 +118,9 @@ theorem NewServer.wp_proofArmC (hRAtK : NewServer.specRAtK (GF := GF) (hG := hG)
     -- § T7-M2)
     icases srvRaftLogInv_bootLen_pos _ $$ Hsrl with %Hbp
     have hpos : 0 < γ.cl.bootLen := by rw [HρRaft] at Hbp; exact Hbp
+    -- (T7-M4, S6's G12c) the cluster's bootstrap log the server's, from the same invariant
+    icases srvRaftLogInv_bootLen_eq _ $$ Hsrl with %Hbe
+    have hBootLenEq : γ.cl.bootLen = γ.boot.length := by rw [HρRaft] at Hbe; exact Hbe
     have hB4 : σ.b = 0 → σ.base.term' = W64 0 := by
       sorry -- WIP (T7-M2): B4, the crash image's base at index 0 has term 0 (`Create`'s snapshot record)
     have hmeta : uint.nat i < σ.b → metaIs D (i, metaTermOf D) := by
@@ -126,7 +129,7 @@ theorem NewServer.wp_proofArmC (hRAtK : NewServer.specRAtK (GF := GF) (hG := hG)
       sorry -- WIP (T7-M2): G5, the recovery's open and rename (a world premise `specC` does not carry)
     ihave #HpairC : (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) $$ []
     · sorry -- WIP (T7-M2): the image's pair row (`srvDiskImageAt`'s), not yet split off the image
-    ihave #HbootR := bootstrapAtR_of_crash cfg U γ id N dir σ i A D M hB4 hpos HM0 hmeta HD0 hso $$ [HbootC HpairC]
+    ihave #HbootR := bootstrapAtR_of_crash cfg U γ id N dir σ i A D M hB4 hpos HM0 hBootLenEq Hbli hmeta HD0 hso $$ [HbootC HpairC]
     · iframe HbootC HpairC
     iapply h' $$ [-HΦ HsK]
     · iframe

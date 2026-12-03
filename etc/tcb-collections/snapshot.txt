@@ -51,7 +51,6 @@ axiom proto.CloneConfState.wp_proof
 axiom proto.CloneEntry.wp_proof
 axiom proto.CloneSnapshot.wp_proof
 axiom proto.Marshal.wp_proof
-axiom proto.MarshalConfChangeV2.wp_proof
 axiom proto.Size.wp_proof
 axiom proto.SizeEntry.wp_proof
 axiom proto.Unmarshal.wp_proof

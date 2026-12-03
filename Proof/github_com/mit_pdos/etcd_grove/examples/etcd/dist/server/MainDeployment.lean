@@ -9,6 +9,7 @@ module
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MainDeployment
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MainDeploymentLogger
 public import Spec.go_uber_org.zap.NewNop
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MainDeploymentRun
 
 @[expose] public section
 
@@ -41,16 +42,15 @@ theorem MainDeployment.wp_proof
     (wp_MainDeploymentLogger : MainDeploymentLogger.spec (GF := GF) (hG := hG)) :
     MainDeployment.spec (GF := GF) (hG := hG) := by
   intro CS π TB RB v d i m ps ctxs boot lm Hm Hauth Hfips Hbf Hbgo Hrun HLv Haf Hbuq Hrf Hdbo Hms
-  wp_start as ⟨Htok, #Hrepr, #Hvoff, Hwa, Hshare⟩
-  ihave #Pzap : isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap $$ []
-  · iPkgInit
-  (try wp_auto)
-  wp_apply wp_NewNop as %lg #Hlgz
-  (try wp_auto)
-  wp_apply (wp_MainDeploymentLogger v d i m lg ps ctxs boot lm Hm Hauth Hfips Hbf Hbgo Hrun HLv Haf Hbuq Hrf
-      Hdbo Hms) $$ [Htok Hwa Hshare]
+  wp_start_folded as ⟨Htok, #Hrepr, #Hvoff, Hwa, Hshare⟩
+  -- `MainDeployment.wp_runR` at the start's resources
+  wp_apply (MainDeployment.wp_runR wp_NewNop
+      iprop(⌜EtcdVerifyOff⌝ ∗ memberAreasFresh (GF := GF) (memberDataDir m.name) ∗
+        (⌜d.WellFormed⌝ -∗ ∃ c : ClusterNames, memberShareD (G := hG.goose_globalGS) c lm d ps ctxs boot i))
+      v d i
+      (fun lg => wp_MainDeploymentLogger v d i m lg ps ctxs boot lm Hm Hauth Hfips Hbf Hbgo Hrun HLv Haf Hbuq Hrf
+        Hdbo Hms)) $$ [Htok Hwa Hshare]
   · iframe; iframe #
-  (try wp_auto)
   iapply HΦ; itrivial
 
 end proof

@@ -139,7 +139,7 @@ theorem mvccpb.KeyValue.PbModelSize.wp_proof
         · intro h; subst h; simp at Hvl; word
         · intro h; apply List.eq_nil_of_length_eq_zero; word
       have hw0 : (W64 0 : w64) = 0 := rfl
-      simp only [kvSize, varSize, lenSize, hkz, hvz] at hsz ⊢
+      simp only [kvSize, varSize, EtcdPb.lenSize, hkz, hvz] at hsz ⊢
       try simp only [hw0] at *
       try simp only [ite_true, ite_false, ↓reduceIte] at hsz ⊢
       all_goals first

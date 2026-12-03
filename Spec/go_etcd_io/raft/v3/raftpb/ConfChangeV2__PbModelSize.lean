@@ -6,11 +6,14 @@ size (`cc2Size`, the length of its encoding), each change's by its own `PbModelS
 `MaxInt32 - 1`) atomically; cached, it returns the cache minus one if the cache is above 0, else
 recomputes as uncached, so nothing is claimed of its result. The size is claimed only below `2^63` (the
 code sums in wrapping `int` arithmetic), as `ConfChange`'s. The message is given back.
-Lean-first.
+(#37 S5, 2026-12-03, ledger) Uncached and below `2^63`, it is given back with each change's size cache
+fresh (`cc2PtsCF … true`, `PbConfChangeV2Enc.lean`): each change is frozen, so its own uncached size sets
+its flag (`ConfChangeSingle.PbModelSize`); what lets a cached `PbModelAppend` after it succeed
+(`proto.Marshal`). Lean-first.
 -/
 module
 
-public import Proof.go_etcd_io.raft.v3.PbConfChangeEnc
+public import Proof.go_etcd_io.raft.v3.PbConfChangeV2Enc
 
 @[expose] public section
 
@@ -33,7 +36,8 @@ abbrev raftpb.ConfChangeV2.PbModelSize.spec : Prop :=
   ∀ (l : Loc) (dq : DFrac) (c : CC2C) (cached : Bool),
   {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ cc2PtsC (GF := GF) l dq c }}
     (App (Val (l @!! go.GoType.PointerType raftpb.ConfChangeV2.ty @!! go!"PbModelSize")) (Val #cached))
-  {{ (n : w64), RET #n; cc2PtsC l dq c ∗ ⌜cached = false → cc2Size c < 2 ^ 63 → sint.Z n = cc2Size c⌝ }}
+  {{ (n : w64), RET #n; cc2PtsCF l dq c (decide (cached = false ∧ cc2Size c < 2 ^ 63)) ∗
+      ⌜cached = false → cc2Size c < 2 ^ 63 → sint.Z n = cc2Size c⌝ }}
 
 end spec
 

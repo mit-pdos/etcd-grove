@@ -222,6 +222,31 @@ noncomputable def GetDefaultScheme.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0")))))))
   (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0")))))
 
+/-- Equal returns whether a and o are identical.  Metadata is compared directly,
+    not with any recursive introspection.
+
+    This method compares all fields of the address. When used to tell apart
+    addresses during subchannel creation or connection establishment, it might be
+    more appropriate for the caller to implement custom equality logic.
+
+    go: resolver.go:130:18 -/
+noncomputable def Address.Equal.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "a"
+  (Lam "o"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "a" (App (Val (GoInstruction (GoAlloc Address.ty))) (Var "a"))
+  (Let "o" (App (Val (GoInstruction (GoAlloc Address.ty))) (Var "o"))
+  (Let "$r0" (If (If (If (If (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef Address.ty go!"Addr"))) (Var "a"))) (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef Address.ty go!"Addr"))) (Var "o"))))) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef Address.ty go!"ServerName"))) (Var "a"))) (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef Address.ty go!"ServerName"))) (Var "o"))))) (Val #false)) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.attributes.Attributes.ty)))) (App (Val (GoInstruction (StructFieldRef Address.ty go!"Attributes"))) (Var "o")))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.attributes.Attributes.ty) go!"Equal"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.attributes.Attributes.ty)))) (App (Val (GoInstruction (StructFieldRef Address.ty go!"Attributes"))) (Var "a")))) (Var "$a0"))) (Val #false)) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.attributes.Attributes.ty)))) (App (Val (GoInstruction (StructFieldRef Address.ty go!"BalancerAttributes"))) (Var "o")))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.attributes.Attributes.ty) go!"Equal"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.attributes.Attributes.ty)))) (App (Val (GoInstruction (StructFieldRef Address.ty go!"BalancerAttributes"))) (Var "a")))) (Var "$a0"))) (Val #false)) (App (Val (GoInstruction (GoOp GoEquals go.any))) (Pair (App (Val (GoInstruction (GoLoad go.any))) (App (Val (GoInstruction (StructFieldRef Address.ty go!"Metadata"))) (Var "a"))) (App (Val (GoInstruction (GoLoad go.any))) (App (Val (GoInstruction (StructFieldRef Address.ty go!"Metadata"))) (Var "o"))))) (Val #false))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
+
 /-- Endpoint retrieves endpoint without leading "/" from either `URL.Path`
     or `URL.Opaque`. The latter is used when the former is empty.
 
@@ -344,6 +369,9 @@ class Address.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [Go
   set_Metadata : ∀ (x : Address) (y : GoInterface), go.IsGoStepPureDetTagged under (StructFieldSet Address.underlying go!"Metadata") (PairV #x #y) (Val #(({ x with Metadata' := y } : Address)))
   method_set : go.MethodSetIs Address.ty [(go!"Equal", (some (go.signature.Signature [Address.ty] false [go.bool]))), (go!"String", (some (go.signature.Signature [] false [go.string])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType Address.ty) [(go!"Equal", (some (go.signature.Signature [Address.ty] false [go.bool]))), (go!"String", (some (go.signature.Signature [] false [go.string])))]
+  Equal_unfold : MethodUnfold Address.ty go!"Equal" Address.Equal.impl
+  ptr_Equal_unfold : MethodUnfold (go.GoType.PointerType Address.ty) go!"Equal" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve Address.ty go!"Equal"))) (App (Val (GoInstruction (GoLoad Address.ty))) (Var "$r"))))
 
 attribute [instance] Address.TypeAssumptions.type_repr
   Address.TypeAssumptions.underlying
@@ -359,6 +387,8 @@ attribute [instance] Address.TypeAssumptions.type_repr
   Address.TypeAssumptions.set_Metadata
   Address.TypeAssumptions.method_set
   Address.TypeAssumptions.ptr_method_set
+  Address.TypeAssumptions.Equal_unfold
+  Address.TypeAssumptions.ptr_Equal_unfold
 
 structure addressMapEntry [GooseExts] (T : Type) where
   mk ::

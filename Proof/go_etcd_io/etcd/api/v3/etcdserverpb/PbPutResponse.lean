@@ -258,12 +258,9 @@ instance putRespSubFresh_persistent (ph pk : Loc) (c : PutRespC) :
   rcases c with ⟨_ | _, _ | _, _⟩ <;> simp only <;> infer_instance
 
 /-- **The size caches of the frozen message and its sub-messages fresh, for good** (`pbPutRespC`'s
-`PbCodecOk` witness). It carries `sync/atomic`'s initialization (persistent, true once the program
-runs): the nested `PbModelAppend(b, true)` sizes its sub-messages (`LoadInt32`), and `PbFreshOk`'s append
-contract has no `isPkgInit` of its own. -/
+`PbCodecOk` witness). -/
 def putRespFresh (l : Loc) (c : PutRespC) : IProp GF :=
-  iprop(isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗
-    pbFresh etcdserverpb.PutResponse l c.uf (putRespSize c) ∗
+  iprop(pbFresh etcdserverpb.PutResponse l c.uf (putRespSize c) ∗
     ∃ ph pk : Loc, l.[etcdserverpb.PutResponse, go!"Header"] ↦□ ph ∗
       l.[etcdserverpb.PutResponse, go!"PrevKv"] ↦□ pk ∗ putRespSubFresh ph pk c)
 
@@ -296,11 +293,9 @@ def putRespOwnP (l : Loc) (c : PutRespC) (sc : w32) (ph pk : Loc) : IProp GF :=
 def putRespOwnC (l : Loc) (c : PutRespC) : IProp GF :=
   iprop(∃ (sc : w32) (ph pk : Loc), putRespOwnP l c sc ph pk)
 
-/-- An owned `*PutResponse` holding `c`, fresh (`PbOwned`'s `ownCFresh`; with `sync/atomic`'s
-initialization, as `putRespFresh`). -/
+/-- An owned `*PutResponse` holding `c`, fresh (`PbOwned`'s `ownCFresh`). -/
 def putRespOwnFresh (l : Loc) (c : PutRespC) : IProp GF :=
-  iprop(isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗
-    ∃ ph pk : Loc, putRespOwnP l c (cacheStore (putRespSize c)) ph pk ∗ putRespSubFresh ph pk c)
+  iprop(∃ ph pk : Loc, putRespOwnP l c (cacheStore (putRespSize c)) ph pk ∗ putRespSubFresh ph pk c)
 
 /-- Any owned `*PutResponse`. -/
 def putRespAny (l : Loc) : IProp GF := iprop(∃ v : etcdserverpb.PutResponse, l ↦ v)
@@ -370,12 +365,14 @@ theorem putRespMergeC_empty (src : PutRespC) : putRespMergeC putRespEmpty src = 
   rcases src with ⟨_ | h, _ | k, u⟩ <;>
     simp [putRespMergeC, putRespEmpty, hdrMergeC_empty, kvMergeC_empty]
 
-/-- **The store of a `PutResponse`** (`Store.lean`): each sub-message a pointer to its store, or nil. -/
-def putRespTree (_m : PutRespC) : VTree :=
+/-- **The store of a `PutResponse`** (`Store.lean`): each present sub-message a pointer to its own
+store (`hdrTree`, `kvTree`), an absent one nil. The unknown fields are not stored (a program's literal
+cannot set them). -/
+def putRespTree (m : PutRespC) : VTree :=
   .strct etcdserverpb.PutResponse.ty
     [(go!"Header", go.GoType.PointerType etcdserverpb.ResponseHeader.ty),
      (go!"PrevKv", go.GoType.PointerType mvccpb.KeyValue.ty)]
-    [.leaf #(null : Loc), .leaf #(null : Loc)]
+    [optHdrTree m.header, optKvTree m.prevKv]
 
 /-- The levels of a `PutResponse`: its own, and each present sub-message's. -/
 def putRespLevels (c : PutRespC) : List (FieldSchema × List w8) :=
