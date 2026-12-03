@@ -249,9 +249,11 @@ public import Proof.go_etcd_io.raft.v3.raftpb.ConfChangeV2__GetContext
 public import Proof.go_etcd_io.raft.v3.raftpb.ConfChangeV2__GetTransition
 public import Proof.go_etcd_io.raft.v3.raftpb.ConfChangeV2__LeaveJoint
 public import Proof.go_etcd_io.raft.v3.raftpb.ConfChangeV2__PbModelAppend
+public import Proof.go_etcd_io.raft.v3.raftpb.ConfChangeV2__PbModelClone
 public import Proof.go_etcd_io.raft.v3.raftpb.ConfChangeV2__PbModelDecode
 public import Proof.go_etcd_io.raft.v3.raftpb.ConfChangeV2__PbModelDecodeField
 public import Proof.go_etcd_io.raft.v3.raftpb.ConfChangeV2__PbModelIsInit
+public import Proof.go_etcd_io.raft.v3.raftpb.ConfChangeV2__PbModelMergeFrom
 public import Proof.go_etcd_io.raft.v3.raftpb.ConfChangeV2__PbModelSize
 public import Proof.go_etcd_io.raft.v3.raftpb.ConfChangeV2__PbModelUnmarshal
 public import Proof.go_etcd_io.raft.v3.raftpb.ConfChange__AsV1
@@ -1614,6 +1616,14 @@ theorem raftpb.ConfChangeV2.wp_GetContext :
 theorem raftpb.ConfChangeV2.wp_PbModelAppend :
     raftpb.ConfChangeV2.PbModelAppend.spec (GF := GF) (hG := hG) :=
   raftpb.ConfChangeV2.PbModelAppend.wp_proof models_lab.pbcodec.wp_AppendTag models_lab.pbcodec.wp_AppendVarint models_lab.pbcodec.wp_AppendBytes raftpb.ConfChangeSingle.wp_PbModelSize raftpb.ConfChangeSingle.wp_PbModelAppend
+
+theorem raftpb.ConfChangeV2.wp_PbModelMergeFrom :
+    raftpb.ConfChangeV2.PbModelMergeFrom.spec (GF := GF) (hG := hG) :=
+  raftpb.ConfChangeV2.PbModelMergeFrom.wp_proof raftpb.ConfChangeSingle.wp_PbModelMergeFrom
+
+theorem raftpb.ConfChangeV2.wp_PbModelClone :
+    raftpb.ConfChangeV2.PbModelClone.spec (GF := GF) (hG := hG) :=
+  raftpb.ConfChangeV2.PbModelClone.wp_proof raftpb.ConfChangeV2.wp_PbModelMergeFrom
 
 theorem raftpb.ConfChangeV2.wp_PbModelIsInit :
     raftpb.ConfChangeV2.PbModelIsInit.spec (GF := GF) (hG := hG) :=
