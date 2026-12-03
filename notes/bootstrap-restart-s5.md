@@ -1,0 +1,164 @@
+# Bootstrap restart S5: `bootstrap`'s `haveWAL` branch (2026-12-03, #34)
+
+Goal: prove `bootstrapCrashContract` (`InvCrashImage.lean`, both cases) and `bootstrapRestartContract`
+(`InvRestart.lean`) from `bootstrap`'s code over the canonical callee specs, retiring the interim law
+`bootstrapCrashContract.law` (`CrashInterim.lean`; used by nothing) and the axiom `bootstrap.wp_proofRestart`
+(`Proof/.../etcdserver/bootstrapRestart.lean`; used by `examples/etcd/all/Adequacy.lean` and, through
+`bootstrap.specRestart`, by `etcdstart`'s `BootRestart`, restart1, restartN).
+
+This file is the plan written before the proof (the brief's "first"): the Go, step by step against the specs,
+what each step needs and gives, the gaps, the order of work. The Go is the etcd pin `d60ae0595`
+(`server/etcdserver/bootstrap.go:53-160`), checked against the translation (`Code/.../etcdserver/chunk0.lean`,
+`bootstrap.impl`, line 645).
+
+## The Go of the restart branch
+
+```
+ 1  if cfg.MaxRequestBytes > ... { cfg.Logger.Warn(...) }              -- no effect (first start's proof)
+ 2  TouchDirAll(cfg.Logger, cfg.DataDir)                               -- error: return
+ 3  TouchDirAll(cfg.Logger, cfg.MemberDir())                           -- error: return
+ 4  ss := bootstrapSnapshot(cfg)
+ 5  prt, err := rafthttp.NewRoundTripper(...)                          -- error: return
+ 6  haveWAL := wal.Exist(cfg.WALDir())                                 -- true on the restart
+ 7  if haveWAL {
+ 8    unsaved, uerr := wal.Unsaved(cfg.Logger, cfg.WALDir())
+ 9    if uerr != nil { Warn }                                          -- keep the WAL: restart
+10    else if unsaved { removeBackendDurably; wal.Discard; haveWAL = false }  -- excluded: bootLen <= commit
+11  }
+12  backend, err := bootstrapBackend(cfg, haveWAL)                     -- error: return
+13  if haveWAL {
+14    IsDirWriteable(cfg.WALDir())                                     -- error: return (backend NOT closed)
+15    Info
+16    bwal, err = bootstrapWALFromSnapshot(cfg, backend)               -- error: backend.Close(); return
+17  }
+18  Info; cluster, err := bootstrapCluster(cfg, bwal, prt)             -- error: backend.Close(); return
+19  Info; s := bootstrapStorage(cfg, backend, bwal, cluster)
+20  if err = cluster.Finalize(cfg, s); err != nil { backend.Close(); return }
+21  if haveWAL {
+22    sn := s.wal.snapshot; if sn == nil { sn = &raftpb.Snapshot{} }
+23    cs := buildConfStateFromV3store(cfg.Logger, backend.be)
+24    sn.Metadata.ConfState = &cs; s.wal.snapshot = sn
+25    Info(GetIndex, GetTerm, ConfState.String)                         -- logging only
+26  }
+27  Info; raft := bootstrapRaft(cfg, cluster, s.wal)
+28  return &bootstrappedServer{prt, ss, s, cluster, raft}, nil
+```
+
+## Step by step against the specs
+
+| Go | spec | needs (beyond what the previous steps give) | gives |
+|---|---|---|---|
+| 1 | as the first start | `zapLoggerOk` | -- |
+| 2 | `fileutil.TouchDirAll.specExisting` (the data dir exists) | the data directory's spine, call permission and `.touch` claim (`osPathS`, `osCallPerm`, `osNames (.only [".touch"])`), `osInv`, `osSharedInv`, `osAboveInv` | the same back on success |
+| 3 | `TouchDirAll.specExisting` on `member` | the same for `DataDir/member` | the same back |
+| 4 | `bootstrapSnapshot.spec` | **first start only**: `bootFs.dirFresh member` (the snapshot dir absent). A restart finds `member/snap` with the backend file and the `.snap`/`.snap.db` files | `isSnapshotter` (bootOkR's `#Hss`) |
+| 5 | `rafthttp.NewRoundTripper.spec` | -- | `prt` a `*Transport` (`%Hprt`) |
+| 6 | `wal.Exist.spec` (or a law over it, as `bootFs.walExist.law` at a first start) | the WAL area's `walAreaOk`, root `osPathS`, `walAreaRes`, the root's **whole** call permission, `walUnlockedTok`, and an AU on `walDirIsI dir i`: the area's resources, and `walFilesC`'s `walDiskAtI`/`walNamed` | `true` (`ExistFalseOk` excludes a named WAL) |
+| 8-10 | `wal.Unsaved.spec` | the same as 6 | `true` only on a blank history (`walBlank`), excluded by `bootLen ≤ σ.commit` (needs a pure lemma `walRead Hs = some σ → bootLen ≤ σ.commit → 0 < bootLen → ¬ walBlank`) |
+| 12 | `bootstrapBackend.spec`, `haveWAL = true`, `rp = some …` | `srvTermPos cl`; `walFilesR a id cid σ Hs` (the files **with** `d.cut = 0` and not torn); `walAreaHeld a qp`; `storage.snapOpensOk`; `fileHolds backendPath D` with `metaIs D m0` and `m0`'s pair fact (the contract's `⌜i = 0⌝ ∨ srvCIPair`); case 2: `snapHeld … Ds R'`, `metaIs Ds ms`, its pair fact | error (backend closed), or the record, `bootBackendRowsR`, `bootBackendNew`, `walFilesR` and the area back, the snapshot at `ownSnapCC … ⟨none, some ⟨co, base idx, base term, []⟩, []⟩`, skip or recovery |
+| 14 | `IsDirWriteable.spec` on the **WAL** directory | `osPathS`/`osCallPerm`/`osNames (.only [".touch"])` of the WAL directory, which the WAL area's ghost state owns (`walAreaRes`/`walDiskAtI`) | the same back. On an error Go returns **without closing the backend** (no `Close` call: a leak in Go, not a bug the proof must exclude; the post is just `err ≠ nil`) |
+| 16 | `bootstrapWALFromSnapshot.spec` | `snapOpt bb.snapshot' sdq so` (the `SnapshotM` form: its conf state with **no unknown fields**), `walFilesSnapT … (snapPairOf so)`, `walAreaHeld`, `isMetaBackend` with the view's index ≤ commit, `isCI`, `ciRaftTerm`, `P` monotone in the raft term | the WAL record `bw`, `walReopened`, the hard state, the metadata `id cid`, `ciRaftTerm (rtMax rt σ.hs.Term')`. Never an error under `i ≤ σ.commit` (catch-up returns at once): the spec's post has `err = nil` only |
+| 18 | `bootstrapCluster.spec`, `w ≠ null` | `bootFs.memberProbe (DataDir/member)` (the `.touch` claim of the member dir: the same resource step 3 gives back), `cfg.DedicatedWALDir' ≠ []` | `clusterBuiltR bc.cl' cfg id cid`, `nodeID' = id` |
+| 19 | `bootstrapStorage.spec`, `wl ≠ null` | -- | `s ↦ mk bkl wl` |
+| 20 | `Finalize.spec`, `haveWAL` arm | **`bk.beExist' = true`** and `clusterImageOk bc.cl' (withMemBkts (rbData d.P Dn)) mem'` (from `imageRestAt`, `clusterImageOk_of_bkRestAt`) | `bootClusterDoneR`: `Hmem` etc.; error: Go closes the backend |
+| 22-25 | `buildConfStateFromV3store.spec`, `GetIndex`/`GetTerm` (`specCC`), `ConfState.String.spec` (over `csOptCC`), zap | the backend's meta/members reader | a fresh `cs` (no unknown fields) with `v3ConfStateIs Dn cs` (bootOkR's `Hrest`); the snapshot becomes `ownSnapM … (walSnapCS σ cs)` with the old conf state pointer dropped |
+| 27 | `bootstrapRaft.spec`, `haveWAL` arm | `ElectionTicks > 1`, `id ∉ {0, 2^64-1, 2^64-2}`, `σ`'s entries consecutive, `σ.last < 2^61`, `σ.b = 0 → base.term = 0` (all `walReadFacts σ` / `idRaftOk`), `snapArg`, `hsOpt`, `entsPtsZ` | `bootRaftBuiltR`: `Hraft`'s configuration part, `Hc`, `Hlok`, `Hmlock`, `Hγsz`, `Hrest`, `Hpeers` |
+| 28 | the record | registration: `memStorRegAuth M` to `insert bv.storage' γs M` with **`M !! bv.storage' = none`** (bootOkR's `%HMn`), `Hreg` | bootOkR |
+
+## Gaps
+
+Statement gaps (the contracts' precondition lacks what the callees take). Each would be a separate conjunct of
+both contracts' preconditions (a strengthening), produced by `NewServer.specR`'s and `specC`'s callers from the
+image (graceful: `StopShutdown`, `srvDiskImageAt`; crash: etcd-grove-03's `srvCrashImageAt`/`srvCrashRows`):
+
+- **G1, the WAL area.** The contracts give only `srvFilesCH` (`walFilesC` + the backend file's claim): no
+  `walAreaOk`, root `osPathS`, `walAreaRes`, root call permission, `walUnlockedTok` beyond `walFilesC`'s. Steps
+  6, 8, 12, 14, 16 need them **at the same `a`** as `srvFilesCH`'s existential. So either `srvFilesCH` is
+  replaced by a form naming the area's share (`∃ a cid qp, ⌜a.dir = srvWalDirOf dd⌝ ∗ walFilesR a … ∗
+  walAreaHeld a qp` ∗ fileHolds), or the contract quantifies `a` (etcd-grove-03's ties 7/7b do the latter for
+  the crash contract: "both cases quantify an area `a`, pre gains `srvCrashRows … a`"). A binder change of
+  `bootstrapCrashContract`: to be agreed with etcd-grove-03 (the coordinator asked to be told).
+- **G2 (brief item 2), `d.cut = 0` and not torn.** Inside `walFilesC`'s existential incarnation `i` and state
+  `d`, so not expressible as a conjunct beside `srvFilesCH` without naming `i`/`d`: the WAL premise becomes
+  `walFilesR` (as G1's replacement form). Producers: the graceful stop (`StopShutdown`: `walFilesAt` at `Close`;
+  `d.cut = 0` from `MaxWALFiles = 0`, not torn from no crash: neither is tracked today) and the crash invariant
+  (etcd-grove-03).
+- **G3, the data, member and snapshot directories' file-system rights.** Steps 2, 3 (`TouchDirAll.specExisting`),
+  4 (a restart arm of `bootstrapSnapshot.spec`, which has none: its pre is the first start's
+  `bootFs.dirFresh member`) and 18 (`bootFs.memberProbe`, which `BootRestartParts.lean` already says "S5 must
+  add"). The contract holds nothing of these directories (`bootCfgRO` is read-only configuration). Needs a
+  restart analogue of `wal.bootRes`/`memberAreasFresh` (`memberAreasR dd`: the spines, call permissions,
+  `.touch` claims, and the snapshot directory's state `bootstrapSnapshot` needs), and a restart arm of
+  `bootstrapSnapshot.spec` (`TouchDirAll` on the existing `member/snap`, `snap.New`; its proof re-done).
+- **G4, `srvTermPos γ.cl`.** `bootstrapBackend.spec` takes it in both arms; the first-start contract carries it
+  (keepfix (c)), the restart contracts do not. A persistent conjunct; the callers have it from raft's
+  `isCommittedLogLb_term_pos` as the first start's callers do.
+- **G5 (brief item 1), `storage.snapOpensOk`** in case 2: and also in **case 1**, because `bootstrapBackend`'s
+  restart arm takes it unconditionally (`recoverSnapshot.spec`'s premise covers the recovery branch, which a
+  torn or purged WAL could reach). With G2 (not torn, nothing purged) case 1 never takes the recovery
+  branch, so `bootstrapBackend.spec` could take `snapOpensOk` only under `m0.1 < base` (a weakening of its
+  pre, re-proof of `bootstrapBackend`'s restart arm). Proposed: that weakening, so case 1 needs no new
+  premise; else case 1 gains the conjunct too.
+- **G6 (brief item 3), the snapshot's conf state's unknown fields.** `bootstrapWALFromSnapshot.spec` and
+  `openWALFromSnapshot.spec` take the snapshot as `snapOpt … (so : Option SnapshotM)` (`ownSnapM`, whose
+  conf state is `csPts … uf = []`), but `bootstrapBackend` returns it at its content (`ownSnapCC`, conf state
+  `co` cloned from the WAL record with its unknown fields). `walReadFacts`/`wal.bootOk` give no `uf = []`.
+  But neither function reads the conf state (`openWALFromSnapshot` reads `GetIndex`/`GetTerm`; catch-up's
+  read is excluded by `i ≤ commit`), and step 24 replaces it with a fresh one. Proposed: restate both specs
+  over the content form (`snapOptCC`, a weakening of their pres; their proofs re-done), so **no premise is
+  needed**.
+- **G7, the `!beExist` recovery (case 2 with no backend file, `D = ∅`, `i = 0`).** `Finalize.spec`'s restart
+  arm requires `bk.beExist' = true`. Go: `databaseFileMissing` is true when the recovered cluster version is
+  ≥ 3.0 and `!beExist`, and `Finalize` then `os.RemoveAll`s the backend path and returns an error (an
+  allowed post); otherwise it continues. `Finalize.spec` needs an arm for `beExist = false` (error, or the
+  version < 3.0 / nil case continues: then the restart succeeds over the snapshot's backend). Or case 2 gains
+  `D ≠ ∅` (Go-wise a restriction of the theorem). To decide.
+- **G8, registration freshness: a statement defect.** `bootOkR`'s `%HMn : M !! bv.storage' = none` for the
+  caller's arbitrary `M`. `memStorRegAuth M` is a bare `ghostMapAuth` (`MemstorageInstance.lean:64`): it says
+  nothing about which locations its keys are, so a fresh `MemoryStorage` location may be a key of `M`, and the
+  post is unprovable for an arbitrary `M`. Needs a premise on `M` in both contracts: `M = ∅` (what the crash
+  contract's docstring says happens in practice: a fresh registry name) or every key of `M` an allocated
+  location (`[∗ map] l ↦ _ ∈ M, ∃ v, l ↦□ v`, or the registry carrying it). To decide; the graceful restart's
+  callers (restart1/restartN) reuse the stopped generation's registry, so `M = ∅` would not fit them.
+- **G9, step 14's resources.** `IsDirWriteable(cfg.WALDir())` writes and removes `.touch` in the WAL
+  directory, whose names the WAL extension's ghost state owns. Needs a WAL-level law or spec (an
+  `IsDirWriteable` of the WAL directory under `walAreaRes`/`walDiskAtI`), proved in the WAL proofs.
+
+Proof gaps (no statement change):
+
+- **L1, linking.** `openWALFromSnapshot`, `bootstrapWALFromSnapshot`, `recoverSnapshot`, and `wal.Exist` /
+  `Unsaved` are proved over WAL specs at a `WalA`'s instances (`a.ext`, `a.W`); the WAL Link's results are
+  stated under `[WalGS GF] [os.Assumptions] …` (`Proof/.../storage/wal/Link.lean:300-309`), which the server
+  Link's context lacks (the same reason `bootFs.walExist.law` is `?` there). The server Link can only take them
+  as `?` hypotheses until the server-level specs are restated to take the WAL callees at every `a` and the
+  server Link gains the WAL Link's assumptions (or a linking module composes the two Links). To design.
+- **L2,** the pure facts: not unsaved from `bootLen ≤ σ.commit`; `bootstrapRaft`'s `σ` premises from
+  `walReadFacts σ`; `rtMax` and the raft term row (`Hrt : ciRaftTerm γA.ci σ.hs.Term'`, from `ciRaftTerm 0` and
+  `rtMax 0 t = t`); `id` the WAL metadata's (`walFilesC`'s `walMetaEnc id cid`, `walReopened`'s `mp ↦ mk id cid`).
+- **L3,** `Hmembers`/`Hrmsi`/`dir` from `bootClusterDoneR` and the contract's static-membership premise.
+
+## Brief items
+
+1. `snapOpensOk` in case 2: G5 (and case 1 unless `bootstrapBackend.spec` is weakened).
+2. `d.cut = 0`, not torn: G2; needs G1's replacement of `srvFilesCH` (not a separable conjunct).
+3. `c.uf = []`: G6; not given by `walReadFacts`/`wal.bootOk`; avoidable by restating two proved specs.
+4. CS-18 `Kw`: not implemented; `wal.restartOk`'s shape untouched. The WAL handle's area: `walReopened` keeps
+   `a` (step 16), so etcd-grove-03's "`wal.Open` on the crashed area returns that area" stays a local addition.
+
+## Order of work (proposed, pending the decisions above)
+
+1. Restate `openWALFromSnapshot.spec`/`bootstrapWALFromSnapshot.spec` over the content form (G6) and weaken
+   `bootstrapBackend.spec`'s `snapOpensOk` to the recovery (G5); re-prove the three.
+2. The restart's resource predicate (`memberAreasR`, G3) and the files-with-area predicate (G1/G2); restate both
+   contracts (each change its own conjunct, before/after recorded in "Packet (S5)" below); carry `NewServerRAt`'s
+   `bootstrapAtR` and its two instance lemmas.
+3. The leaves: `bootstrapSnapshot`'s restart arm, the WAL laws for `Exist`/`Unsaved`/`IsDirWriteable` on the
+   restart's area (G9), `Finalize`'s `beExist = false` arm (G7), the registration lemma (G8).
+4. `bootstrap.wp_proofRestart` as a theorem (both contracts' cases), in a new proof module
+   `Proof/.../etcdserver/bootstrapRestartBranch.lean` (or `bootstrap.lean` extended), and
+   `bootstrapCrashContract.law` proved; the server Link with the `?` laws of L1.
+5. Retire the axiom and the law (tcb baselines and collections), the Adequacy's use moved to the linked result.
+
+## Packet (S5)
+
+(Before/after of each contract change: written as each lands.)
