@@ -163,6 +163,10 @@ theorem Client.wp_proof
     isplitr
     · ipureintro; exact dialCredsInsecure_of_last _ cr rfl Hcr
     isplitr
+    · ipureintro
+      intro s hs
+      simp at hs
+    isplitr
     · iunfold dialTargetOk
       iright; ileft
       ipureintro; exact drvAddr_passthrough cr
