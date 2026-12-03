@@ -8,6 +8,21 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-03: `walpb.Record.PbModelSize.spec`'s size bound moved from the call to the post (#37 S3c-generic)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/storage/wal/walpb/Record__PbModelSize.lean` (a theorem; the
+  generated `PbModelSize` method). No SpecPlan counterpart.
+- **Defect.** The spec took `recSize c < 2^63` as a premise of the call, though the Go method never fails
+  for any size (it sums `int`s and stores the cache); the generic `proto.SizePb.spec` (whose statement is
+  fixed for #81's K-a) takes no bound, so its proof over `PbCodecOk` could not call it.
+- **Evidence.** The proof of `proto.SizePb` from `pbRegistryOk` (branch `pb37-s3cgen/2026-12-03`, helper
+  pb37-h-s3cgen), and `PbCodecOk`'s size conjunct, `size c < 2^63 → sint.Z n = size c`.
+- **Change.** The bound moves into the post: `cached = false → recSize c < 2^63 → sint.Z n = recSize c`.
+  A strengthening of the spec (callable at every size); its callers (`proto.modelMarshalCachedRecord`,
+  `PbRecordCodecOk`) re-proved.
+- **Decision.** Made by the pb37 lead with the stage (no statement of a proved result's public API moves;
+  the post is the same when the bound holds).
+
 ## 2026-12-02: `grpc.NewClient` covered a dial with any transport credentials (#81 review r3, helper cr)
 
 - **Spec.** `Spec/google_golang_org/grpc/NewClient.lean` (the axiom `grpc.NewClient.wp_proof`),
