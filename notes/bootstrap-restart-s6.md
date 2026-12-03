@@ -41,7 +41,7 @@ so it is blocked by the same law. `?h_tornObl` still feeds `+RestartBranchT` and
 - **P5(b)** with F1, `kept`'s pre. Before: `(∃ γd img Rm, snapDirInvH (config.snapDirOf cfg.DataDir') γd img Rm)`.
   After: `(∃ γd γm c, ⌜γ.snapLoc id = some γd ∧ c ≤ uint.nat i + 1⌝ ∗ snapDirInvH (config.snapDirOf cfg.DataDir') γd
   (srvImageM γ.authOn γ) (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗ monoNatAuthOwn γm 1 c)`.
-- **G9b** (provisional, coordinator's shape pending coordinator-E/03 on #50; its own commit, revertible alone),
+- **G9b** (approved, coordinator-E 7385491003 on #50; its own commit `493e0d0ef2`; ledger entry),
   `bootstrapWalDirWriteable.spec` (the `?` law of step 14). Before: `∀ a id cid σ Hs qp, {{ isPkgInit fileutil ∗
   walFilesRT a id cid σ Hs ∗ walAreaHeld a qp }} IsDirWriteable a.dir {{ err, fmtErrorOkOrNil err ∗ walFilesRT a id
   cid σ Hs ∗ walAreaHeld a qp }}`. After: `∀ a i d qp, {{ isPkgInit fileutil ∗ (walDiskAtI a.dir i d ∗ walNamed a.dir i

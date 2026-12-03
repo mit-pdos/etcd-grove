@@ -8,6 +8,22 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-03: `bootstrapWalDirWriteable.spec` lost the torn files' incarnation (#34 bootstrap restart S6, G9b)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapWalDirWriteable.lean` (the `?` law of `bootstrap`'s
+  step 14, `fileutil.IsDirWriteable(cfg.WALDir())` at a restart). No SpecPlan counterpart.
+- **Defect.** It took and gave back `walFilesRT` (∃ incarnation, `d.cut = 0`). Step 16's torn branch
+  (`bootstrapWALFromSnapshot.specTorn`) needs the incarnation and its `walTornI`, which `walFilesTorn` holds but
+  `walFilesRT` does not (and `walFilesTorn` has no `cut = 0`), so the core could not cross step 14 on torn files.
+- **Evidence.** The core's torn branch (`Proof/.../bootstrapRestartBranch.lean`, branch `s6-torn/2026-12-03`).
+- **Change.** Before: `∀ a id cid σ Hs qp, {{ isPkgInit fileutil ∗ walFilesRT a id cid σ Hs ∗ walAreaHeld a qp }}
+  IsDirWriteable a.dir {{ err, fmtErrorOkOrNil err ∗ walFilesRT a id cid σ Hs ∗ walAreaHeld a qp }}`. After:
+  `∀ a i d qp, {{ isPkgInit fileutil ∗ (walDiskAtI a.dir i d ∗ walNamed a.dir i ∗ walUnlockedTok ∗ osCallPerm
+  (callKey a.R a.dir) ½) ∗ walAreaHeld a qp }} IsDirWriteable a.dir {{ err, fmtErrorOkOrNil err ∗ (the same pieces)
+  ∗ walAreaHeld a qp }}`, with `specAt Fw` (the old text at a form) proved at `walFilesRT` (`specAt_RT`, the old law)
+  and `walFilesTorn` (`specAt_Torn`). Commit `493e0d0ef2`; Packet (S6) in `notes/bootstrap-restart-s6.md`.
+- **Decision.** Approved, coordinator-E 7385491003 (#50).
+
 ## 2026-12-03: raftpb `Entry.PbModelSize`'s size premise moved into its post (#37 S3d, helper pb37-h-s3d-enc2)
 
 - **Spec.** `Spec/go_etcd_io/raft/v3/raftpb/Entry__PbModelSize.lean` (a theorem, landed with S3d's encoder
