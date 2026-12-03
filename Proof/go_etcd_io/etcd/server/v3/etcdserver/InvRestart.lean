@@ -45,6 +45,7 @@ public import Spec.go_etcd_io.raft.v3.Api
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BaseRestartStor
 public import Proof.go_etcd_io.etcd.server.v3.storage.WalRecsCrash
 public import Proof.go_etcd_io.etcd.server.v3.storage.SnapHeld
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.OpenWalDefs
 
 @[expose] public section
 
@@ -136,6 +137,41 @@ contract passes through to its post (`bootOkR`'s `wal.restartOk`). -/
 def srvFilesCH (dd : GoString) (id : w64) (σ : StorContents) (Hs : WalHist) (D : backend.Data) : IProp GF :=
   iprop((∃ (a : WalA GF) (cid : w64), ⌜a.dir = srvWalDirOf dd⌝ ∗ walFilesC a id cid σ Hs true) ∗
     backend.fileHolds (config.backendPathOf dd) D)
+
+/-- (CS-19, packet §3 tie 7, decided by etcd-grove-03 2026-12-02) **`srvFilesCH` at a named WAL area `a`**, so
+that what a crash leaves at the area (`srvCrashRows`) can be tied to the files; `srvFilesCH` is `∃ a`
+of it (`srvFilesCH_A`). -/
+def srvFilesCHA (dd : GoString) (id : w64) (σ : StorContents) (Hs : WalHist) (D : backend.Data)
+    (a : WalA GF) : IProp GF :=
+  iprop((∃ cid : w64, ⌜a.dir = srvWalDirOf dd⌝ ∗ walFilesC a id cid σ Hs true) ∗
+    backend.fileHolds (config.backendPathOf dd) D)
+
+theorem srvFilesCH_A (dd : GoString) (id : w64) (σ : StorContents) (Hs : WalHist) (D : backend.Data) :
+    srvFilesCH (GF := GF) dd id σ Hs D ⊣⊢ ∃ a, srvFilesCHA dd id σ Hs D a := by
+  unfold srvFilesCH srvFilesCHA
+  constructor
+  · iintro ⟨⟨%a, %cid, Hd, Hw⟩, Hb⟩
+    iexists a; iframe Hb; iexists cid; iframe Hd Hw
+  · iintro ⟨%a, ⟨%cid, Hd, Hw⟩, Hb⟩
+    iframe Hb; iexists a, cid; iframe Hd Hw
+
+/-- (bootstrap restart S5, 2026-12-03, G1/G2: `notes/bootstrap-restart-s5.md`) **`srvFilesCHA` with the restart's
+files nothing purged and not torn** (`walFilesR`, `OpenWalDefs.lean`: `d.cut = 0` and `□ (walTornI a.dir i -∗ False)`
+of `walFilesC`'s own incarnation `i` and durable state `d`). Those two facts are about `walFilesC`'s existential
+witnesses, so they cannot be a conjunct beside `srvFilesCHA`: the restart contracts take the files in this form,
+which gives `srvFilesCHA` (`srvFilesRA_CHA`). Needed by `recoverSnapshot` (`ValidSnapshotEntries` on a torn
+incarnation returns any list; a purged WAL's newest valid record need not be the base). -/
+def srvFilesRA (dd : GoString) (id : w64) (σ : StorContents) (Hs : WalHist) (D : backend.Data)
+    (a : WalA GF) : IProp GF :=
+  iprop((∃ cid : w64, ⌜a.dir = srvWalDirOf dd⌝ ∗ walFilesR a id cid σ Hs) ∗
+    backend.fileHolds (config.backendPathOf dd) D)
+
+theorem srvFilesRA_CHA (dd : GoString) (id : w64) (σ : StorContents) (Hs : WalHist) (D : backend.Data)
+    (a : WalA GF) : srvFilesRA (GF := GF) dd id σ Hs D a ⊢ srvFilesCHA dd id σ Hs D a := by
+  unfold srvFilesRA srvFilesCHA
+  iintro ⟨⟨%cid, Hd, Hw⟩, Hb⟩
+  iframe Hb; iexists cid; iframe Hd
+  iapply walFilesR_walFilesC $$ Hw
 
 /-- **The files of a member's data directory hold `σ` and `D`, as a crash or a stop leaves them**
 (`srvFiles` with the WAL's files `walFilesC`: without the WAL's synced mark at its whole history,

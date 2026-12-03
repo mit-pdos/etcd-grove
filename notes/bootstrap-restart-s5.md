@@ -181,3 +181,50 @@ Proof gaps (no statement change):
   storage.snapOpensOk`.
 - So case 1 of the contracts (`σ.b ≤ i`, with the files not torn and nothing purged: base = newest) needs no
   `snapOpensOk`; case 2 (`i < σ.b`) gains `storage.snapOpensOk` as a conjunct of its pure premise.
+
+### G1/G2: the files at a named area (2026-12-03, definitions in; contracts not yet restated)
+
+- `srvFilesCHA dd id σ Hs D a` and `srvFilesCH_A` copied verbatim from etcd-grove-03's `etcd-crash-t7/2026-12-01`
+  @ `47e5f64af9` into `InvRestart.lean` (their merge is then trivial). The binder is theirs: `(a : WalA GF)` last
+  in each case's `∀`.
+- `walFilesR`'s two facts (`d.cut = 0`, not torn) are about `walFilesC`'s existential incarnation and durable
+  state, so they cannot be a conjunct beside `srvFilesCHA` (a separate persistent conjunct would be a wand over
+  the WAL's exclusive disk state, which no producer can prove once it has handed the files over). So the
+  contracts take `srvFilesRA dd id σ Hs D a` (new: `srvFilesCHA` with `walFilesR` in place of `walFilesC`,
+  `srvFilesRA_CHA : srvFilesRA ⊢ srvFilesCHA`), and the area's share as its own conjunct `∃ qp, walAreaHeld a qp`
+  (`walAreaOk`, the root's `osPathS` at `qp`, `walAreaRes`, half the root's call permission: the other half is
+  `walFilesC`'s, `callKey` being the root's). For etcd-grove-03: their `srvFilesCHA … a ∗ srvCrashRows … a`
+  becomes `srvFilesRA … a ∗ (∃ qp, walAreaHeld a qp) ∗ srvCrashRows … a`; their crash image must produce
+  `walFilesR` (cut `0`: no purge while `MaxWALFiles = 0`; not torn: from the crash's torn authority, W1) and the
+  area's share.
+- `walFilesR` and `walFilesR_walFilesC` moved from `RestartSnaps.lean` to `OpenWalDefs.lean` (names and
+  statements unchanged), so that `InvRestart.lean` can name them.
+
+### G3: what the snapshot directory needs (found 2026-12-03; design open)
+
+`bootstrapSnapshot` at a restart (`bootstrap.go:243-286`): `TouchDirAll(SnapDir)` (existing: its `.touch`
+claim; a failure is `Fatal`, safe), then three `RemoveMatchFile(SnapDir, pred)` (`tmp*`, `db.tmp*`, `*.snap`;
+errors only logged), then `snap.New`. `RemoveMatchFile.spec` covers only an **empty** directory (`∀ b, h.cur !! b
+= none`, the names `.except []` at `dqn`). A restart's snapshot directory holds `db` (the backend file, claimed by
+`srvFilesCH`'s `fileHolds`) and the `<j>.snap.db` files (claimed by `snapHeld`, and in the image by the snapshot
+directory's invariant `snapDirKeep`). So the restart arm needs a `RemoveMatchFile` spec over a directory whose
+other names are claimed elsewhere (a read of the directory, deletions only of matching names, none of which a
+restart's directory holds: or the matching names' claims), and the restart-area predicate must say how the
+snapshot directory's names split between `bootstrapSnapshot`, `fileHolds`, `snapHeld` and `snapDirKeep`. The
+data and member directories' part is simple (`TouchDirAll.specExisting`'s spine, call permission, `.touch`
+claim and `osAboveInv`; the member directory's `.touch` claim is `bootstrapCluster`'s `memberProbe`).
+
+### G8 (AR-10, soundness): the registry's fresh key (analysis 2026-12-03; fix not yet chosen)
+
+`bootOkR`'s `%HMn : M !! bv.storage' = none` for the caller's `M`: `memStorRegAuth M` is a bare `ghostMapAuth`, so
+nothing excludes the fresh storage's location from `M`'s domain: the contracts' post is unprovable as stated.
+The producers: the graceful restarts (restart1, restartN, etcdstart) pass the stopped generation's registry
+(its old storage's location still allocated in the same heap); the crash restart a fresh registry (`∅`). So
+`M = ∅` does not fit the graceful producers. A sound premise must make every key of `M` an allocated location
+the new allocation cannot return: the registry's entries carry `memStorLock l γs` (persistent: a mutex
+invariant over the storage's fields), which gives no exclusive cell to compare against. Candidates: (a) the
+contracts take `[∗ map] l ↦ _ ∈ M, l.[MemoryStorage, f] ↦□ v` for a field `f` the new storage owns
+exclusively after `bootstrappedWAL.MemoryStorage` (to check: which field, if any, is outside the mutex
+invariant), producers keeping such a fragment at registration; (b) the registry's authority itself carries the
+fragment (a change of raft's `memStorRegAuth`, wider); (c) a fresh registry name per generation (`M = ∅`) with
+the graceful producers moved to it.

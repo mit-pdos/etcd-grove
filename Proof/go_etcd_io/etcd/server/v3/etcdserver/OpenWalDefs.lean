@@ -168,6 +168,35 @@ def walAreaHeld (a : WalA GF) (qp : Qp) : IProp GF :=
   iprop(WalFs.walAreaOk walCodec walSrvMr a.R a.jr a.r ∗ Fs.osPathS a.R a.r (DFrac.own qp) a.jr ∗
     WalFs.walAreaRes a.jr ∗ Fs.osCallPerm (Fs.callKey a.R a.r) (1 : Qp).half)
 
+/-- (bootstrap restart S4-A, 2026-12-02; moved here from `RestartSnaps.lean` by S5, 2026-12-03) **A restart's files, nothing purged and not torn** (exclusive):
+`walFilesC`'s parts at the incarnation `i` and durable state `d`, with two premises `walFilesC` does not give, each
+pending a decision to add it there (and to the restart contracts), named here so that `recoverSnapshot.spec` takes
+them visibly:
+* **nothing purged** (`d.cut = 0`): the files are read from the first record, so the newest valid snapshot record
+  is `σ`'s base (`walFilesFacts_base_cut0`). True of every deployment: nothing purges a WAL file while
+  `MaxWALFiles = 0` (`walFilesC`'s docstring);
+* **not torn** (`□ (walTornI a.dir i -∗ False)`): `ValidSnapshotEntries` returns the files' valid pairs. On a torn
+  incarnation its list is any list (`wal.ValidSnapshotEntries.spec`'s torn disjunct), whose newest pair may lie
+  above the backend's index with no `.snap.db` the caller holds for it, and `recoverSnapshot` would then take
+  `RecoverSnapshotBackend`'s recovery branch and `Panic` on its error (before `openWALFromSnapshot`'s `Fatal`,
+  which handles the torn case later). Not provable from `walFilesC`: a crash may tear a frame past the history. -/
+def walFilesR (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist) : IProp GF :=
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  iprop(∃ (i : Nat) (d : WalDur), WalFs.walDiskAtI a.dir i d ∗ WalFs.walNamed a.dir i ∗
+    WalFs.walUnlockedTok ∗ Fs.osCallPerm (Fs.callKey a.R a.dir) (1 : Qp).half ∗
+    ⌜walFilesFactsC id cid σ Hs d ∧ d.cut = 0⌝ ∗ □ (WalFs.walTornI a.dir i -∗ False))
+
+/-- **Nothing purged and not torn: the files** (`walFilesC`; moved here with `walFilesR`, S5, 2026-12-03). -/
+theorem walFilesR_walFilesC (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist) :
+    walFilesR a id cid σ Hs ⊢ walFilesC a id cid σ Hs true := by
+  unfold walFilesR walFilesC
+  iintro ⟨%i, %d, Hd, Hn, Hu, Hc, %hf, -⟩
+  iexists i, d
+  iframe Hd Hn Hu Hc
+  ipureintro
+  obtain ⟨⟨h1, h2, h3, h4, h5, h6, h7, h8⟩, -⟩ := hf
+  exact ⟨h1, h2, h3, h4, h5, h6, h7, fun _ => h8⟩
+
 section reopened
 variable [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 
