@@ -214,6 +214,30 @@ snapshot directory's names split between `bootstrapSnapshot`, `fileHolds`, `snap
 data and member directories' part is simple (`TouchDirAll.specExisting`'s spine, call permission, `.touch`
 claim and `osAboveInv`; the member directory's `.touch` claim is `bootstrapCluster`'s `memberProbe`).
 
+**Check of the three patterns, 2026-12-03 (the coordinator's ask): no pattern matches a name claimed by the
+files, but every matching name is already claimed, by the snapshot directory's invariant.** Go
+(`server/etcdserver/bootstrap.go:252-283` at the pin): `fileutil.RemoveMatchFile(lg, cfg.SnapDir(), p)` with
+`p` = `strings.HasPrefix(fileName, "tmp")`, `strings.HasPrefix(strings.ToLower(fileName), "db.tmp")`,
+`strings.HasSuffix(strings.ToLower(fileName), ".snap")`. The files' names: `db` (`backend.fileHolds`, the
+backend's path `member/snap/db`) and `snapDBName i = hex16 i ++ ".snap.db"` (`snap/Defs.lean:57`): `db` has no
+`tmp`/`db.tmp` prefix and no `.snap` suffix; `<16 hex>.snap.db` starts with a hex digit and ends in `.db`. So
+none of the three matches `snapDirNames` (`db` and every index's canonical name). But the restart's image
+holds the directory's invariant (`srvDiskImage`'s `snapDirInvH (config.snapDirOf dd) …`,
+`InvRestart.lean:365`; the crash frame's `snapDirKeep`), whose `snapDirInvK` keeps `snap.snapDirOwn`
+(`snap/Defs.lean:185`): `osNames J (.except snapDirNames) (DFrac.own 1) h`, the claim on **every other name of
+the directory, held there for good**, precisely so that no one else creates a `tmp*` or non-canonical file there
+(its docstring). So there is no name of `member/snap` that is not claimed elsewhere: a restart-area predicate
+owning the unclaimed names would own nothing, and every name `RemoveMatchFile` may remove (`tmp*`, `db.tmp*`,
+`*.snap`) is under the invariant's claim. `RemoveMatchFile` (Exist, `ReadDir`: Open/Readdirnames/Close, then a
+loop of `os.Remove`) is not one atomic step, and the claim is whole (`own 1`), so it cannot be lent out of the
+invariant for the call. Options (not taken; the coordinator's decision): (i) a `RemoveMatchFile` law over the
+invariant handle (as the snapshot axioms `SaveDBFrom`/`ReleaseSnapDBs` take `snapDirInvH` whole), proved in the
+directory's package (it seals `snapDirInvK`) with atomic forms of `Readdirnames`/`Remove` opened around each
+step, or stated as a `?` law; (ii) the restart's image hands the directory's claim and body out of the
+invariant (as the first start's `bootSnap.snapDir_carve`), and `bootstrap`'s restart puts them in with
+`snapDir_init` after `bootstrapSnapshot`: a change of the crash law's and `srvCrashImageAt`'s `snapDirKeep`
+(etcd-grove-03's rows).
+
 ### G8 (AR-10, soundness): the registry's fresh key (analysis 2026-12-03; fix not yet chosen)
 
 `bootOkR`'s `%HMn : M !! bv.storage' = none` for the caller's `M`: `memStorRegAuth M` is a bare `ghostMapAuth`, so
@@ -228,3 +252,26 @@ exclusively after `bootstrappedWAL.MemoryStorage` (to check: which field, if any
 invariant), producers keeping such a fragment at registration; (b) the registry's authority itself carries the
 fragment (a change of raft's `memStorRegAuth`, wider); (c) a fresh registry name per generation (`M = ∅`) with
 the graceful producers moved to it.
+
+**Check of (a), 2026-12-03 (the coordinator's ask): no field qualifies; reported before (b).** The fields of
+`MemoryStorage` and who owns them once a storage is registered (`InvMemstorage.lean`, `MemstorageInstance.lean`,
+`BaseRestartStor.lean`):
+- `Mutex`: only inside `sync.isMutex` (`memStorLock`, persistent), whose `isLock` is Perennial's sealed
+  invariant; opening an old storage's lock invariant and the new one's to compare their `mu` cells is two
+  invariants of the same namespace at once, and leans on `isLock`'s internals.
+- `hardState` (halves), `ents`, `callStats.{firstIndex,lastIndex,...}`: `memstorageFields`, inside the lock's
+  invariant `memstorageInv`, or with the lock's holder.
+- `snapshot`: `memSnapHome`, in the justification invariant `memJustInv` (`memStorInvP`) or with the lock's
+  key's holder (`memKey γs.lk`), or in the detached `memStorFresh` before attachment.
+- `callStats.initialState`: `memStorMeta`, owned (`↦`, not `↦□`), consumed by the node (`InitialState` writes
+  it: `callStats.initialState++`), so it cannot be discarded to `↦□` either.
+No raft predicate holds a persistent points-to (`↦□`) of a storage field (the only `DFrac.discard`s are the
+log's ghost fragments), and the registry's entries (`memStorReg ms γs`, a persistent ghost-map fragment) and
+`memStorLock` imply no allocation fact a fresh `↦` excludes. The fresh storage itself does own
+`snapshot ↦` (`memStorFresh`) and `callStats.initialState ↦` (`memStorMeta`) exclusively
+(`bootRaftBuiltR`'s `memStorRestarted`), so `l ↦□ _ ∗ l'.[f] ↦ _ ⊢ ⌜l ≠ l'⌝` would work for either field if
+the old keys had the `↦□`: they do not. So (a) is not available without a change to raft: (b) (the registry
+keeps, per key, a fragment proving allocation, e.g. `memStorReg_register` taking and keeping a discarded
+fraction of a field Go never writes after `NewMemoryStorage`; there is none: every field is written later, so
+(b) would need a ghost allocation witness Perennial's heap provides, if any) or (c). Stopped here, per the
+coordinator's instruction.
