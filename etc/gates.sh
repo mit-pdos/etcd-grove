@@ -572,6 +572,13 @@ for c in etc/api/*.txt; do
   fi
 done
 echo "api: $api"; [ "$api" = ok ] || fail=1
+# the recursive groups' proof modules (etc/recursive-groups.txt: one module proves a mutually recursive
+# group's members; CLAUDE.md, "Layout"): each declares exactly its members' `wp_proof`s
+if python3 etc/recursive_groups.py --check > "$tmp/rg.log" 2>&1; then
+  echo "$(tail -1 "$tmp/rg.log")"
+else
+  echo "recursive-groups: FAILED"; head -20 "$tmp/rg.log"; fail=1
+fi
 if python3 etc/import-all-check.py --check > "$tmp/ia.log" 2>&1; then
   echo "$(tail -1 "$tmp/ia.log")"
 else

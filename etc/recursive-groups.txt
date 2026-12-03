@@ -1,0 +1,10 @@
+# Mutually recursive functions proved in one module per recursive group (`etc/recursive_groups.py`;
+# `notes/decisions.md`, "Mutually recursive functions: one proof module per recursive group"; CLAUDE.md,
+# "Layout"). One group per line:
+#
+#     <the group's proof file>: <the other members>
+#
+# The proof file is the first member's (`Proof/<pkg>/<F1>.lean`); it declares every member's `wp_proof`
+# (each taking the group's callees outside it); the other members, named by their files' stems in the
+# same package, keep their spec files and have no proof file. Add a group only for functions that call
+# each other (a cycle of the call graph), never to put unrelated proofs together.

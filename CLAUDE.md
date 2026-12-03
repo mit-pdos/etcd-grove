@@ -78,7 +78,11 @@ names follow the paths, e.g. `Spec.go_etcd_io.raft.v3.tracker.NewInflights`):
   `Spec/strings/Join.lean`);
 - `Proof/<pkg>/<fn>.lean`: `theorem <fn>.wp_proof (callee specs …) : <fn>.spec`
   (an `axiom` at the trust boundary, `sorry` if unfinished); it imports only the
-  `Spec` files of its callees;
+  `Spec` files of its callees. The one exception: functions that call each other (a mutually
+  recursive group, `RequestOp.PbModelSize` and `TxnRequest.PbModelSize`) are proved together in
+  their first member's proof file, which declares every member's `wp_proof`, each group listed in
+  `etc/recursive-groups.txt` (`etc/recursive_groups.py --check`; `notes/decisions.md`, "Mutually
+  recursive functions: one proof module per recursive group");
 - `Proof/go_etcd_io/raft/v3/` also holds what mirrors the rest of the Rocq directory
   `new/proof/go_etcd_io/raft/election_proof/`: the shared definitions (`Protocol`,
   `Defs`, `Inv*`, `StepLemmas`), outside the spec/proof discipline (predicates, pure
