@@ -64,6 +64,95 @@ variable [MemStorReg GF]
 def memStorRegAuth (M : GMap Loc MemStorNamesRec) : IProp GF :=
   ghostMapAuth (MemStorReg.memStorRegName (GF := GF)) 1 M
 
+/-- **A storage's own cell** (AR-10 graceful, 2026-12-03): its `callStats.initialState` counter, which
+`InitialState` increments without the lock and which `memStorMeta` owns wholly. Owning it, a storage is
+told apart from every other storage whose cell one owns (`memStorCell_excl`). -/
+def memStorCell (ms : Loc) (n : w64) : IProp GF :=
+  iprop((ms.[MemoryStorage, go!"callStats"]).[inMemStorageCallStats, go!"initialState"] ↦ n)
+
+/-- **The cells of the storages `M` registers** (AR-10 graceful, 2026-12-03): the witness that a fresh
+storage is not one of them (`memStorCells_fresh`), which the server's stop keeps beside the registry's
+authority and the graceful image carries (`notes/bootstrap-restart-s5.md`, "AR-10 graceful"). -/
+def memStorCells (M : GMap Loc MemStorNamesRec) : IProp GF :=
+  iprop([∗map] l ↦ _x ∈ M, ∃ n : w64, memStorCell l n)
+
+/-- Two whole ownerships of a non-empty byte range at one location: impossible (its first byte's). -/
+theorem memStor_bytes_excl (l : Loc) (b1 b2 : w8) (r1 r2 : List w8) :
+    bytesPointsto (GF := GF) l (DFrac.own 1) (b1 :: r1) ⊢
+      bytesPointsto l (DFrac.own 1) (b2 :: r2) -∗ False := by
+  unfold bytesPointsto
+  iintro ⟨H1, -⟩ ⟨H2, -⟩
+  icombine H1 H2 gives %H
+  exfalso
+  have := DFrac.valid_own_op H.1
+  have h1 : (1 : Qp).val = 1 := rfl
+  grind
+
+/-- Two whole ownerships of a `w64` cell: impossible. -/
+theorem memStor_w64_excl (l : Loc) (n1 n2 : w64) :
+    typedPointstoDef (GF := GF) l n1 (DFrac.own 1) ⊢
+      typedPointstoDef l n2 (DFrac.own 1) -∗ False := by
+  rw [typedPointstoDef_w64, typedPointstoDef_w64]
+  have h1 := natBytes_length 8 n1.toNat
+  have h2 := natBytes_length 8 n2.toNat
+  cases e1 : natBytes 8 n1.toNat with
+  | nil => rw [e1] at h1; simp at h1
+  | cons b1 r1 =>
+    cases e2 : natBytes 8 n2.toNat with
+    | nil => rw [e2] at h2; simp at h2
+    | cons b2 r2 => exact memStor_bytes_excl l b1 b2 r1 r2
+
+/-- Two wholly owned cells are at different storages. -/
+theorem memStorCell_excl (l : Loc) (n1 n2 : w64) :
+    memStorCell (GF := GF) l n1 ⊢ memStorCell l n2 -∗ False := by
+  unfold memStorCell
+  iintro H1 H2
+  ihave H1 := typedPointsto_split _ _ _ $$ H1
+  ihave H2 := typedPointsto_split _ _ _ $$ H2
+  iapply memStor_w64_excl _ n1 n2 $$ H1 H2
+
+theorem memStorCells_empty : ⊢ memStorCells (GF := GF) ∅ := by
+  unfold memStorCells
+  iapply (BigSepM.bigSepM_empty (Φ := fun (l : Loc) (_ : MemStorNamesRec) =>
+    iprop(∃ n : w64, memStorCell (GF := GF) l n))).2
+  itrivial
+
+/-- A storage absent from `M` joins the cells with its own. -/
+theorem memStorCells_insert (M : GMap Loc MemStorNamesRec) (l : Loc) (x : MemStorNamesRec) (n : w64)
+    (h : M.lookup l = none) :
+    memStorCells (GF := GF) M ∗ memStorCell l n ⊢ memStorCells (M.insert l x) := by
+  unfold memStorCells
+  iintro ⟨HM, Hl⟩
+  iapply (BigSepM.bigSepM_insert (Φ := fun (l : Loc) (_ : MemStorNamesRec) =>
+    iprop(∃ n : w64, memStorCell (GF := GF) l n)) h).2
+  iframe HM
+  iexists n
+  iexact Hl
+
+/-- **A storage whose cell one owns is not in `M`** (the graceful restart's freshness). -/
+theorem memStorCells_fresh (M : GMap Loc MemStorNamesRec) (l : Loc) (n : w64) :
+    memStorCells (GF := GF) M ⊢ memStorCell l n -∗ ⌜M.lookup l = none⌝ ∗ memStorCells M ∗
+      memStorCell l n := by
+  iintro HM Hl
+  cases hl : M.lookup l with
+  | none => iframe HM Hl; ipureintro; rfl
+  | some x =>
+    unfold memStorCells
+    icases (BigSepM.bigSepM_delete (Φ := fun (l : Loc) (_ : MemStorNamesRec) =>
+      iprop(∃ n : w64, memStorCell (GF := GF) l n)) hl).1 $$ HM with ⟨⟨%n', Hl'⟩, -⟩
+    iexfalso
+    iapply memStorCell_excl l n' n $$ Hl' Hl
+
+/-- The cell out of a storage's `memStorMeta`. -/
+theorem memStorMeta_cell (ms : Loc) (γs : MemStorNames) (hs : HardStateM) :
+    memStorMeta (GF := GF) ms γs hs ⊢ ∃ n : w64, memStorCell ms n := by
+  unfold memStorMeta memStorCell
+  iintro H
+  icases H with ⟨%n, %hp, H⟩
+  iNamed H
+  iexists n
+  iexact Hcs_initialState
+
 /-- The `MemoryStorage` `ms` has the names `γs` (persistent). -/
 def memStorReg (ms : Loc) (γs : MemStorNames) : IProp GF :=
   ms ↪[MemStorReg.memStorRegName (GF := GF)]□ γs.tuple

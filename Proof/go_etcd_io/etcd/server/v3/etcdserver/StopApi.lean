@@ -65,12 +65,14 @@ merge, 2026-11-06: reader tokens of mvcc's API, `mvccReaders`, in place of mvcc'
       ((⌜cp = GoInterface.nil⌝ ∗ mvcc.api.mvccReaders E.γ 1) ∨
         ⌜cp ≠ GoInterface.nil ∧ E.cmp = true⌝)))
 
-/-- The image's part (sealed): the storage registry's authority, the configuration's data and WAL
+/-- The image's part (sealed): the storage registry's authority with its storages' cells (AR-10
+graceful, 2026-12-03: `memStorCells`, the witness of a restart's fresh storage), the configuration's data and WAL
 directories, read-only, and the raft wrapper's storage, its WAL (`γrn.wal.h`, wal-link L3: until then
 `walDirOf (storage.walOf st)`) the configuration's WAL directory (wal-link P2: the dedicated one). -/
 @[no_expose] def srvStop.imagePart (s : Loc) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (γrn : RNNames GF) : IProp GF :=
-  iprop((letI : MemStorReg GF := ⟨γrn.node.reg⟩; ∃ M : GMap Loc MemStorNamesRec, memStorRegAuth M) ∗
+  iprop((letI : MemStorReg GF := ⟨γrn.node.reg⟩; ∃ M : GMap Loc MemStorNamesRec, memStorRegAuth M ∗
+        memStorCells M) ∗
     srvCfgFieldAddr s go!"DataDir" ↦□ cfg.DataDir' ∗
     srvCfgFieldAddr s go!"DedicatedWALDir" ↦□ cfg.DedicatedWALDir' ∗
     (∃ st : GoInterface, rnStorageAddr (srvRAddr s) ↦□ st ∗
@@ -92,7 +94,8 @@ theorem srvStop.keep_intro (s : Loc) (cfg : go_etcd_io.etcd.server.v3.config.Ser
       (∃ cp : GoInterface, srvCompactorAddr s ↦□ cp ∗
         ((⌜cp = GoInterface.nil⌝ ∗ mvcc.api.mvccReaders E.γ 1) ∨
           ⌜cp ≠ GoInterface.nil ∧ E.cmp = true⌝)) ∗
-      (letI : MemStorReg GF := ⟨γrn.node.reg⟩; ∃ M : GMap Loc MemStorNamesRec, memStorRegAuth M) ∗
+      (letI : MemStorReg GF := ⟨γrn.node.reg⟩; ∃ M : GMap Loc MemStorNamesRec, memStorRegAuth M ∗
+        memStorCells M) ∗
       srvCfgFieldAddr s go!"DataDir" ↦□ cfg.DataDir' ∗
       srvCfgFieldAddr s go!"DedicatedWALDir" ↦□ cfg.DedicatedWALDir' ∗
       (∃ st : GoInterface, rnStorageAddr (srvRAddr s) ↦□ st ∗
@@ -164,7 +167,8 @@ theorem srvStop.census_readers (hRS : mvcc.api.mvccReaders_split.law (GF := GF))
 theorem srvStop.image_inputs (s : Loc) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (γrn : RNNames GF) (dd : GoString) :
     srvStop.imagePart (GF := GF) s cfg γrn ∗ srvDataDir s dd ⊢
-      (letI : MemStorReg GF := ⟨γrn.node.reg⟩; ∃ M : GMap Loc MemStorNamesRec, memStorRegAuth M) ∗
+      (letI : MemStorReg GF := ⟨γrn.node.reg⟩; ∃ M : GMap Loc MemStorNamesRec, memStorRegAuth M ∗
+        memStorCells M) ∗
       ∃ st : GoInterface, rnStorageAddr (srvRAddr s) ↦□ st ∗
         ⌜γrn.wal.h.dir = srvWalDirOf dd⌝ := by
   unfold srvStop.imagePart
