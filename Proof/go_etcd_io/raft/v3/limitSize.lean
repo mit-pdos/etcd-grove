@@ -6,6 +6,7 @@ public import Spec.google_golang_org.protobuf.proto.SizePb
 public import Proof.go_etcd_io.raft.v3.PbEntryType
 public import Proof.go_etcd_io.raft.v3.MsgOut
 public import Proof.go_etcd_io.raft.v3.LimitSizeLemmas
+public import Proof.google_golang_org.protobuf.proto.PbCodecOk
 
 @[expose] public section
 
@@ -35,7 +36,8 @@ loop invariant tracks, when the entries are sized and `maxSize ≤ entsCutMax`, 
 of the sizes of `ents[:limit]` and that it is within `maxSize` unless `limit = 1`: each size is below
 `2^33` (`entrySize_lt_of_ok`), so the running sum never wraps. -/
 theorem limitSize.wp_proof
-    (wp_SizePb : proto.SizePb.spec (GF := GF) (hG := hG)) :
+    (wp_SizePb : proto.SizePb.spec (GF := GF) (hG := hG))
+    (hEnt : PbCodecOk (pbEntryC (GF := GF))) :
     limitSize.spec (GF := GF) (hG := hG) := by
   intro sz s cs dq maxSize
   wp_start as H
@@ -63,7 +65,7 @@ theorem limitSize.wp_proof
   rw [ite_eq_left ⟨by word, by word⟩]
   wp_apply wp_load_slice_index s (sint.Z (W64 0)) ls dq l0 (by word) $$ [Hs] as Hs
   · iframe; ipureintro; exact Hl0
-  have wpS0 := wp_SizePb pbEntryC pbEntryC_reg l0 c0
+  have wpS0 := wp_SizePb pbEntryC hEnt l0 c0
   simp only [pbEntryC_ty, pbEntryC_roC, pbEntryC_size] at wpS0
   wp_apply wpS0 $$ [$Hl0] as %n0 %Hn0
   have Hsz0 : sz = true → uint.nat maxSize ≤ entsCutMax → uint.nat n0 = entrySize c0 := by
@@ -93,7 +95,7 @@ theorem limitSize.wp_proof
     rw [ite_eq_left ⟨by word, by word⟩]
     wp_apply wp_load_slice_index s (sint.Z lim) ls dq l (by word) $$ [Hs] as Hs
     · iframe; ipureintro; exact Hl
-    have wpS := wp_SizePb pbEntryC pbEntryC_reg l c
+    have wpS := wp_SizePb pbEntryC hEnt l c
     simp only [pbEntryC_ty, pbEntryC_roC, pbEntryC_size] at wpS
     wp_apply wpS $$ [$Hl] as %ni %Hni
     -- the new sum, exact when sized and `maxSize ≤ entsCutMax`

@@ -43177,8 +43177,9 @@ the statement file holding the trusted definitions (vr's); older examples conver
 - **The type-set facts hold at every registered type** (`Entry`, `HardState`, `Message`, `walpb.Snapshot`,
   `walpb.Record`, QuePaxa's `ClientBatch`: checked by `go_type_set` in a scratch file, 2026-12-03), so the
   first two conjuncts do not make the axiom false in Lean.
-- **Retirement (S5)**: per registered type, `PbCodecOk` proved (as `walpb.Record`'s); then `pbModelOf` a
-  definition over the proved instances and `pbRegistryOk` a theorem by cases.
+- *Superseded (2026-12-03, "The protobuf registry retired (#37 S5)"): `pbModelOf` is deleted, not defined; the
+  specs take `PbCodecOk I` itself.* **Retirement (S5)**: per registered type, `PbCodecOk` proved (as
+  `walpb.Record`'s); then `pbModelOf` a definition over the proved instances and `pbRegistryOk` a theorem by cases.
 
 - **Review (2026-12-03, fresh `axiom` review, `/shared/tmp/zeldovich-proving-3/pb37/review-pbreg/review.md`).**
   Sound at the six registered types, no counterexample (Go tests against protobuf-go v1.36.12 and the raft fork:
@@ -43982,6 +43983,66 @@ caller map 7374827898); ledger 2026-12-03.
 - **Trust.** One axiom fewer (`proto.MarshalConfChangeV2.wp_proof`: the baseline and the collections naming it);
   no axiom, `sorry`, opaque, `TrustedCode` or top-level premise added.
 
+## The protobuf boundary's stage S4.3 batch B: `RangeResponse`, `LeaseGrantResponse`, `RangeRequest` by S4.1's recipe, the scalars joined (2026-12-03 · #37 S4.3 · branch `pb37-s43b/2026-12-03`, helper pb37-h-s43b)
+
+Continues batch A (above). `PbCodecOk` and `PbOwnedOk` proved and closed over the methods' proofs
+(`Pb<T>CodecOkLinked.lean`, `#print axioms`: Lean's only) at `RangeResponse` (`pbRangeRespC`, `pbRangeRespO`),
+`LeaseGrantResponse` (`pbLeaseGrantRespC`, `pbLeaseGrantRespO`) and `RangeRequest` (`pbRangeReqC`, `pbRangeReqO`). None registered in `pbModelOf`; nothing of
+grpc's touched; `PbCodecOk`/`pbRegistryOk`/`PbModelC`/`PbOwned`/`PbOwnedOk` text unchanged.
+
+- **The scalars after a loop, and many scalars, joined (`wp_join`, as `raftpb.Message`'s encoder proofs)**: the size
+  proof claims, after each field's `if`, the running sum so far under the size bound (`R_k := ∃ nv, n ↦ nv ∗ m ↦ l ∗
+  ⌜size < 2^63 → sint.Z nv = S_k⌝`), so the code after it is proved once: `RangeResponse.PbModelSize` checks in
+  about 15 s (it ran for over 40 minutes unfinished with batch A's per-path tails, `More` × `Count` × the cache's
+  two arms after the loop). `RangeRequest`'s 13 fields (2^13 paths
+  per method in batch A's recipe) are joined the same way in its `PbModelSize` (frozen and owned, about 30 s),
+  `PbModelAppend` (the buffer holding the encoding so far, `bs ++ E_1 ++ … ++ E_k`, with each field's `if` left in
+  `E_j` and resolved in its case) and `PbModelMergeFrom` (the struct merged so far: the bytes fields' and unknown
+  fields' ownership and the scalars' values, merged up to field `k`, as of the destination after).
+- **`RangeRequest`'s files are generated** by the helper's scratch `genrr.py` (batch A's `genflat.py` plus a
+  `genrr_over.py` of overrides: substitution, as batch A's, nothing checked in): its wire proofs are linear in the
+  field list (per-field `encFields`/`foldl` lemmas composed, `congr 1` field by field) where batch A's templates
+  case-split every field's zero-ness; its `known_rangeReq` (a 13-field disjunction for `omega`) takes a raised
+  heartbeat budget. **`int32` enums** (`SortOrder`, `SortTarget`) as raft's `Entry.Type`: written sign-extended
+  (`varF n (uint.nat (W64 (sint.Z t)))`, the generated `uint64(int64(m.SortOrder))`), read truncated
+  (`BitVec.ofNat 32 n`, `int32(v)`), round trip `rangeReq_ofNat_sext`, `W64 (sint.Z t) = 0 ↔ t = 0`
+  (`rangeReq_sext_eq_zero`), proved by `omega` over `toInt`, not `bv_decide` (whose `Lean.ofReduceBool` and
+  `_native` axioms would join the trust base; raft's `ofNat_enumVarint` uses it). An enum re-encodes in up to twice
+  the bytes it was read from (a 5-byte varint at or above `2^31` re-encodes in 10: `rangeReq_sextSize_le`, raft's
+  `enumSize_le`), so the decoded size bound is `rangeReqSize c ≤ 2 * bs.length` (what `PbCodecOk` asks), the step
+  bound `size c1 + 2·rest ≤ size c + 2·(tag + consumed)`.
+- **Close each join case with its own lemma, never `first | exact A | exact B`**: `wp_join`'s cases come
+  else-branch first, and a step lemma whose `w64` sum does not match the case's (`nv + W64 1 + W64 (varintSize 1)`
+  against `nv`, or `uint.nat ?e` against `1`) is not a cheap failure: the unifier unfolds BitVec arithmetic for
+  minutes (the parked proof's `simp [*]` fallback ran to its 4·10⁸-heartbeat budget). Each case is closed by the
+  lemma of its branch, guarded where needed by a cheap check (`rc.more = true` by `rfl`); a case in which
+  `wp_if_destruct` substituted the field (`more := false`, `id := W64 0`) must not name the variable.
+- **The first proto3 string (`LeaseGrantResponse.error`)**: the content holds its bytes; the encoder writes it as a
+  `bytes` record; protobuf-go checks UTF-8 on both sides, so the model's `marshals m := utf8Valid m.error = true`
+  (`pbLeaseGrantRespC_marshals`), the decoder's known case is `none` on an invalid string (`leaseGrantRespApplyK`),
+  the round trip `leaseGrantRespDecodeC_enc` takes the validity, and the decoded content has it
+  (`leaseGrantRespDecodeC_valid`). The methods use pbcodec's proved `AppendString`/`ValidString` (the append's check
+  passes under the `marshals` premise of the append contracts) and `ValidUTF8` with `bytes_to_string`
+  (`DecodeField`, as QuePaxa's `ClientBatch_SingleMessage`); `MergeFrom` tests `len(src.Error) > 0` with
+  `strings.wp_string_len`. A Go string field is a value: frozen `↦□`, owned `↦`, no slice ownership.
+- **`RangeResponse`'s parked proofs** (batch A's helper's scratch) were written against an earlier field order
+  (`DeleteRangeResponse`'s `Header`, `Deleted`, `PrevKvs`): the content patterns and the frozen-fields pattern are
+  now `RangeResponse`'s; otherwise as parked.
+- **After pb37-pbfix** (merged from `lean`): the new witnesses carry no `isPkgInit sync/atomic` (the append contracts
+  take it), as the other etcd types'.
+- **Five more, by renaming**: `LeaseTimeToLiveRequest` (`pbLeaseTTLReqC`; `CompactionRequest`'s files: `int64 ID`, `bool
+  Keys`), `LeaseKeepAliveRequest` (`pbLeaseKeepAliveReqC`; `LeaseRevokeRequest`'s), `AuthUserAddResponse` and
+  `AuthRoleAddResponse` (`pbAuthUserAddRespC`, `pbAuthRoleAddRespC`; `CompactionResponse`'s), `LeaseKeepAliveResponse`
+  (`pbLeaseKeepAliveRespC`; `LeaseGrantResponse`'s without the string), with their schemas generated (`TYPES_ETCD`);
+  `PbCodecOk` and `PbOwnedOk` closed at each (Lean's axioms only).
+- **Not done** (the batch's list): `LeaseTimeToLiveResponse` (a `repeated bytes` field, `keys`: a shape the recipe lacks,
+  a slice of byte slices each owned), `LeaseLeasesRequest` (no field: the templates assume one), `LeaseLeasesResponse`
+  (a repeated `LeaseStatus`, whose own wire model comes first), `AuthenticateRequest`, `AuthenticateResponse`,
+  `AuthUserAddRequest`, `AuthRoleAddRequest` (proto3 strings in flat types or beside the header: `LeaseGrantResponse`'s
+  string shape, not yet templated; `AuthUserAddRequest` also has a sub-message, `UserAddOptions`), and the shapes the
+  brief excludes (oneofs, maps, recursion: `TxnRequest`, `RequestOp`, `ResponseOp`, `Compare`, `WatchRequest`).
+- **The size-cache argument** (`etc/cachedsize-allow.txt`): batch A's, unchanged; the new specs listed with it.
+
 ## The protobuf boundary: `PbCodecOk` at QuePaxa's `ClientBatch` (2026-12-03 · #37 S5 · branch `pb37-cb/2026-12-03`, helper pb37-h-cb)
 
 The last registered type `pbRegistryOk` claimed `PbCodecOk` of without a proof: QuePaxa's `client.ClientBatch`
@@ -44080,3 +44141,66 @@ decided by coordinator-E (#37 7388769097; context 7388654286); ledger 2026-12-03
 - **Trust.** One axiom fewer (`proto.MarshalConfChangeV2.wp_proof`, gone from `etc/tcb-baseline.txt` with the
   main tree's retired: RaftWitness held the name; and from `etc/tcb-collections/raft-witness.txt`); no axiom,
   `sorry`, opaque, `TrustedCode` or top-level premise added.
+
+## The protobuf registry retired (#37 S5): the specs take `PbCodecOk I`, `pbModelOf` deleted (2026-12-03 · #37 · branch `pb37-s5/2026-12-03`, helper pb37-h-s5; approved by coordinator-E, #37 7390178391)
+
+Supersedes the "Retirement (S5)" bullet of "stage S3c-generic" (and `PbRegistry.lean`'s header plan): `pbModelOf`
+does not become a definition. Design note `/shared/tmp/zeldovich-proving-3/pb37/pb37-h-s5design/S5-DESIGN.md`.
+
+- **Why not a definition.** The instances live above `proto` (raft's `pbEntryC`, the WAL's `pbRecordC`, rafthttp's
+  `pbMessageC`, QuePaxa's `pbClientBatchC`), and every spec naming `pbModelOf` is in `proto`'s cone: a `match` on the
+  Go type in `InvProto` would import all of them below `proto` (a cycle), and the instances exist only at
+  `HasLC.hasLC` (ClientBatch's under `HasExt Net.netExt`) where `pbModelOf` takes any `hlc`. A registry class
+  fixed per program (option C) threads a parameter through every message spec for a uniqueness nothing needs;
+  `pbRegistryOk` over an opaque `pbModelOf` is unprovable (it says nothing at unregistered keys).
+- **The premise is the contract.** The 10 generic specs (`proto.{SizePb,MarshalPb,UnmarshalPb,ClonePb,
+  MarshalAppendPb,SizePbFresh,MarshalAppendCachedPb,MarshalCachedPb}`, `pbutil.{MustMarshalMessage,
+  MustUnmarshalMessagePb}`) take `PbCodecOk I` (what every proof derived from the registration through
+  `pbRegistryOk`), as `proto.SizePbOwned` already did. `proto.MarshalAppendCachedRecord` is stated at `pbRecordC`
+  (it alone used the registration's uniqueness). Ledger entry of 2026-12-03 (`notes/specs-only/ledger.md`).
+- **Uniqueness was not needed.** Every other site names its instance directly; two proved instances at one Go type
+  are both true contracts of the same translated methods. (grpc's `grpcReqModelOf`/`grpcRepModelOf` do rely on
+  uniqueness and are untouched.)
+- **Steps.** (1) the premise swap, callers passing `pbRegistryOk _ X_reg` (trust unchanged); then per type, callers
+  take the law `PbCodecOk X` as a hypothesis, which the `Link` passes (`…_codecOk_linked`, or inline), retiring
+  `X_reg`; finally `pbRegistryOk`, `PbRegistry.lean` and `pbModelOf` deleted.
+- **How each caller gets `PbCodecOk X`** (the design note's law, adapted to each Link's generator):
+  - list-generated Links (`etc/gen-link.py`): the proof takes `(hX : PbCodecOk (x (GF := GF)))` as its last
+    binder and the list passes a term: raft's `limitSize`, `entsSize`, `raft.appendEntry` get
+    `=(pbEntryC_codecOk raftpb.Entry.wp_PbModel* …)` inline (raft's `Link` links Entry's methods; the
+    `…CodecOkLinked` module imports that `Link`); rafthttp's codecs (server list) and the Antithesis harness get
+    `=pbEntryC_codecOk_linked`/`=pbMessageC_codecOk_linked`; rafthttp's initializer the same (`etc/gen-init.py`).
+  - the WAL's binder-generated `Link` (`etc/link_walfs.py`) links only specs, so its proofs (`encoder.encode`,
+    `segmentContainsSnapshot`, pbutil's WalSnap pair, `proto.CloneWalSnap`) take the type's six `PbModel*` method
+    specs and apply `X_codecOk` (a defs theorem) themselves; the generator passes the methods' results as for any
+    callee. No generator change.
+  - defs lemmas (the WAL's raftpb laws `LawsHs*`, `LawsEnt`, `Srv`, `Laws`; Antithesis's `cloneMsg_law_of`) take
+    `PbCodecOk X`; their linking callers pass `…_codecOk_linked`. `pbHsC_codecOk_linked` is linked by hand outside
+    the WAL `Link`'s section: that section's `WalGS` and file-extension instances are binders of every WAL result,
+    and the WAL tester's `Adequacy` has no `WalGS`.
+  - QuePaxa: the instance class `hyp.PbSpecs` gains `cbOk : PbCodecOk pbClientBatchC`, built by the top-level
+    proof from `pbClientBatchC_codecOk_linked` (no linked result's statement changes).
+  - RaftTla (generated copies of raft's proofs): its raft link list links `raftpb.Entry`'s and `raftpb.Message`'s
+    methods too (lines copied from the main list), so it passes the same terms, and its trace check's `Results`
+    the part's generated copy of `pbMessageC_codecOk_linked`; no interim axiom was needed (the design's fallback).
+- **The checks, re-keyed or retired** (coordinator-E's condition):
+  - `etc/pbschema-check.py`/`etc/PbSchemaDump.lean` (the descriptor check of `pbSchemaOf`): **re-keyed**. The roots
+    are the Go types (`I_ty`) of the instances with a theorem `X_codecOk : PbCodecOk I`, when a key of
+    `pbSchemaOf`'s table (the etcdserverpb instances' types are not); the root set is unchanged (`raftpb.Entry`,
+    `HardState`, `Message`, `walpb.Record`, `Snapshot`), and the Go tests and negative tests run as before. Not
+    redundant: the proofs check the Lean schemas against the generated methods, not against protobuf-go's
+    descriptors (the generator `pbgen` is trusted; this check is independent evidence for it).
+  - `etc/model-param-check.py` rule 7 (`PbModelC.Sat` per `pbModelOf` registration): **retired for protobuf
+    instances** (`MIN_REGS` 50 -> 44 with the six registrations; `pbModelOf` out of `REGISTRIES`). Redundant: rule
+    7 guards the satisfiability of *trusted* model text (a registered model that no real store reaches would let
+    a trusted statement say anything); after S5 nothing of a protobuf instance is trusted (its `PbCodecOk` is a
+    theorem over the translated methods), so an unsatisfiable instance could only make the specs over it
+    unusable, never unsound. The `…M_sat` theorems stay as lemmas. Rules 1-7 for grpc's registries are unchanged.
+  - `etc/gen-init.py`'s registration use (rafthttp's heartbeat `proto.Size`): passes `pbMessageC_codecOk_linked`.
+  - `etc/joint-landing-check.py`: names `pbEntryC_reg` only in its selftest's synthetic baselines; unchanged.
+  - `etc/axiom-tok-allow.txt`: `pbRegistryOk`'s entries deleted with the axiom.
+- **Trust.** Seven axioms (`pbRegistryOk`, `pbEntryC_reg`, `pbHsC_reg`, `pbMessageC_reg`, `pbRecordC_reg`,
+  `pbSnapC_reg`, `raxos.msg.pbClientBatchC_reg`) and the opaque `pbModelOf` gone (RaftTla's copies with them); no
+  axiom, `sorry`, opaque or `TrustedCode` added; no top-level statement changed (two top-level docstrings, the
+  Antithesis `TopLevelRobustness`'s "Trust" paragraph and etcdserver `Results.lean`'s `new_storage_contract`, lost
+  the registration names).

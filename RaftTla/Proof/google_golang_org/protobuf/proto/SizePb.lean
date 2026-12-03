@@ -2,13 +2,12 @@
 /-
 The proof of `Spec/google_golang_org/protobuf/proto/SizePb.lean` (#37 S3c-generic, 2026-12-03; until then
 the trust-boundary axiom): `Size(m)` is `MarshalOptions{}.Size(m)`, which dispatches through `modelOf` to
-the type's `PbModelSize(false)` (`models/protobuf-go/proto/size.go`), whose contract at a registered
-type is `PbCodecOk`'s (`pbRegistryOk`, `PbRegistry.lean`).
+the type's `PbModelSize(false)` (`models/protobuf-go/proto/size.go`), whose contract at the
+type is `PbCodecOk`'s (the premise `PbCodecOk I`).
 -/
 module
 
 public import RaftTla.Spec.google_golang_org.protobuf.proto.SizePb
-public import RaftTla.Proof.google_golang_org.protobuf.proto.PbRegistry
 public import RaftTla.Proof.google_golang_org.protobuf.proto.PbCodecOkWp
 
 @[expose] public section
@@ -31,7 +30,7 @@ set_option goose.wp.extras true
 
 theorem proto.SizePb.wp_proof : proto.SizePb.spec (GF := GF) (hG := hG) := by
   intro I hI l c
-  obtain ⟨hty, -, fresh, -, wp_Size, -⟩ := pbRegistryOk I hI
+  obtain ⟨hty, -, fresh, -, wp_Size, -⟩ := hI
   wp_start as #Hro
   ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
   · iPkgInit

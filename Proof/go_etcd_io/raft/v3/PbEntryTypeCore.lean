@@ -2,7 +2,7 @@
 The declarations `entDecode`, `EntWireOk`, `entryEncC`, `entryEncC_ok`, `entryTree`, `pbEntryM`,
 `pbEntryC`, `pbEncC_pbEntryC`, `pbEntryC_ty`, `pbEntryC_roC`, `pbEntryC_C`, `pbEntryC_modelOf`,
 `pbEntryC_size`, `pbEntryC_marshals`, `pbEntryC_wire`, `pbEntryC_decOk`, `pbEntryC_ufValid`,
-`pbEntryC_blank`, `pbEntryC_dec`, `pbEntryC_decC`, `entPtsCC_freeze`, `pbEntryC_reg` and its `Sat`
+`pbEntryC_blank`, `pbEntryC_dec`, `pbEntryC_decC`, `entPtsCC_freeze`, (until #37 S5 the registration `pbEntryC_reg`) and its `Sat`
 theorem `pbEntryC_sat` (with `optCell_freeze`, `bytesC_freeze`, `treeWp_entryTree`: the model-param
 gate's rule 7 wants it in the registration's module) of
 `Proof/go_etcd_io/raft/v3/PbEntryType.lean`, split from it so that the WAL
@@ -178,10 +178,9 @@ theorem entPtsCC_freeze (l : Loc) (dq : DFrac) (c : EntryC) :
 
 end extract
 
-/-- **The registration** of `pbEntryC` (exact shape). -/
-axiom pbEntryC_reg [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
-    {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [go.Semantics] :
-    pbModelOf GF raftpb.Entry.ty = some (pbEntryC (GF := GF))
+/-! (#37 S5, 2026-12-03) Until then the registration axiom `pbEntryC_reg` (`pbModelOf GF raftpb.Entry.ty = some
+pbEntryC`) stood here; the generic `proto` specs now take `PbCodecOk pbEntryC`, proved from the type's methods
+(`PbEntryCodecOk.lean`, `pbEntryC_codecOk`). -/
 
 /-! ## `Sat` -/
 

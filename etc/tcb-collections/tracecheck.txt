@@ -26,7 +26,3 @@
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^RaftTla/Proof/github_com/mit_pdos/etcd_grove/examples/raft/tracecheck/Results\.lean$
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/raft/tracecheck/etcdraft/Link\.lean$
-axiom pbEntryC_reg
-axiom pbMessageC_reg
-axiom pbRegistryOk
-opaque pbModelOf

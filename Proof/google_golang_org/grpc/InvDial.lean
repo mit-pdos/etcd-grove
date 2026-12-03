@@ -800,10 +800,16 @@ def connIdleInv (conn : Loc) (γ : GrpcConnNames) (addrs : List GoString) (S : I
         ((⌜r = GoInterface.nil⌝ ∗ S) ∨ grpcResolverBuilt r S))))
 
 /-- **An attempt's open stream `k` can be closed** (persistent): `k.closeStream(err, false, st, nil)`
-returns, for any error and status (what `ClientConn.Close` does to each open stream). -/
+returns, for an error `err` that is `st.Err()` of a read-only status `st` of a code other than `OK`
+(`status.grpcStatusIs`: `&Error{s: st}`, what `(*Status).Err()` returns for such a status). What
+`ClientConn.Close` does to each open stream: `st := transportFailure(errConnClosing.Error())`, a code of
+`transportFailureCodes` (none is `OK`), and `err := st.Err()` (`models/grpc/clientconn.go:653-656`).
+(#81 group C, C-F2, 2026-12-03; ledger: until then for any error and status, `io.EOF` and `OK`
+included, so that the stream's end could carry no fact.) -/
 def streamCloseOk (k : Loc) : IProp GF :=
   iprop(□ ∀ (e : GoInterface) (st : Loc),
-    {{ True }}
+    {{ ∃ (ee : GoInterfaceOk) (c : w32) (m : GoString), ⌜e = GoInterface.ok ee⌝ ∗
+        status.grpcStatusIs ee st c m ∗ ⌜(#c : val) ≠ google_golang_org.grpc.codes.OK⌝ }}
       (App (App (App (App (Val (k @!! go.GoType.PointerType clientTransportStream.ty @!!
         go!"closeStream")) (Val #e)) (Val #false)) (Val #st)) (Val #(zero_val GoMap)))
     {{ RET #(); True }})

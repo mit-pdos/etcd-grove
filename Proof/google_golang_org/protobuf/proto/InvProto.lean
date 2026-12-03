@@ -42,20 +42,20 @@ at their wire content:
   `roC`, `modelOf`, `levels`, `size`, `tree`, `decC` and the proved `ro_iff`, `roC_ufValid`,
   `decC_dec`), a constant
   that mentions no axiom; `PbEncC T` its encoder part, the encoding `enc` and its one trusted fact
-  `enc_ok`, a Prop field that each registered instance fills with its own axiom; `PbTypeC` the
-  pair (`data`, `encd`), what the registry holds. `Sat` is stated over the data part, so a `Sat`
+  `enc_ok`, a Prop field that each instance fills (a theorem at every instance today); `PbTypeC` the
+  pair (`data`, `encd`), what the generic `proto` specs quantify over. `Sat` is stated over the data part, so a `Sat`
   theorem's axioms never include the instance's encoder axiom. `pbEncC T c` and `pbEncC_ok` are
   generic, a definition and a theorem: no generic trusted fact grows with the registrations.
-- **The registry** `pbModelOf`, keyed on the Go type and taking the heap's instances (`hG`), so that
-  a registration does not equate models across ghost heaps; one registration axiom per instance,
-  of the exact shape `pbModelOf GF X.ty = some x`. **A registered instance's `roC` freezes every level** (every object
-  reachable through message fields, its fields and slices `↦□`: nothing can change what `Marshal` reads
-  there), reviewed with the registration: the size-cache freshness witness `pbRegistryOk` claims
-  (`PbCodecOk`'s `PbFreshOk`, through which `proto.SizePbFresh`, `proto.MarshalAppendCachedPb` and
-  `proto.MarshalCachedPb` are proved; `PbCacheFresh.lean`) is false at a type whose `roC` leaves a level
-  writable. The specs at a registered type
-  (`proto.UnmarshalPb.spec`, ...) quantify the registered pair only under the registration premise
-  (`∀ I, pbModelOf GF I.data.ty = some I → …`): a caller never passes a model of its own.
+- **No registry** (#37 S5, 2026-12-03; `notes/decisions.md`, "The protobuf registry retired"): the generic
+  specs (`proto.UnmarshalPb.spec`, ...) quantify over an instance `I` under its proved contract `PbCodecOk I`
+  (`PbCodecOk.lean`: the type's generated `PbModel*` methods meet the instance), which each caller gets from
+  the type's `X_codecOk` theorem. Until then the opaque registry `pbModelOf` (keyed on the Go type, one
+  registration axiom per instance) and the axiom `pbRegistryOk` (`PbRegistry.lean`) turned a registration
+  into that contract. **An instance's `roC` freezes every level** (every object reachable through message
+  fields, its fields and slices `↦□`: nothing can change what `Marshal` reads there): `PbCodecOk`'s
+  size-cache freshness witness (`PbFreshOk`, through which `proto.SizePbFresh`, `proto.MarshalAppendCachedPb`
+  and `proto.MarshalCachedPb` are proved; `PbCacheFresh.lean`) is not provable at a type whose `roC` leaves a
+  level writable.
 - **`PbModelC.Sat`**: the decoded model `dec` is satisfiable by the generic store (`Store.lean`) of
   `T.tree m`, from a `blank` that is the zero struct (`BlankZero`).
 -/
@@ -160,15 +160,10 @@ structure PbEncC (T : PbModelC GF) where
   enc_ok : ∀ c, T.marshals (T.modelOf c) → T.ufValid c → T.size c < 2 ^ 63 →
     T.wire (T.modelOf c) (enc c) ∧ (enc c).length = T.size c
 
-/-- **A registered protobuf message type**: its data and its encoder. -/
+/-- **A protobuf message type at its wire content**: its data and its encoder. -/
 structure PbTypeC (GF : BundledGFunctors) where
   data : PbModelC GF
   encd : PbEncC data
-
-/-- **The registry of message types at their wire content** (`[v4]` R): one model per Go type,
-per heap. Opaque: only the registration axioms say anything of it. -/
-opaque pbModelOf {hlc : HasLC} (GF : BundledGFunctors) [GooseExts] [GooseSemantics] [GooseInterp]
-    [GoGlobalContext] [hG : HeapGS hlc GF] [go.Semantics] : go.GoType → Option (PbTypeC GF)
 
 /-- **The encoding of a wire content** (generic: the instance's encoder). -/
 def pbEncC (T : PbTypeC GF) (c : T.data.C) : List w8 := T.encd.enc c

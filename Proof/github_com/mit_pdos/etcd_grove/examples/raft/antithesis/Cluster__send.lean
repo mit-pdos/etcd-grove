@@ -135,7 +135,8 @@ theorem Cluster.send.wp_proofB2
     (wp_Add : sync.WaitGroup.Add.spec (GF := GF) (hG := hG))
     (wp_Done : sync.WaitGroup.Done.spec (GF := GF) (hG := hG))
     (wp_Clone : proto.ClonePb.spec (GF := GF) (hG := hG))
-    (h_tlb : rnTermLB_persistent.law (GF := GF)) :
+    (h_tlb : rnTermLB_persistent.law (GF := GF))
+    (hMsg : PbCodecOk (pbMessageC (GF := GF))) :
     Cluster.send.specB2 (GF := GF) (hG := hG) := by
   intro _ c γ ml st q
   haveI := h_tlb
@@ -207,7 +208,7 @@ theorem Cluster.send.wp_proofB2
         · iexists _; iframe
         wp_for IH
         wp_if_destruct
-        · wp_apply (cloneMsg_law_of wp_Clone) ml cm hcr $$ [$Hproto $Hm] as %l' Hl'
+        · wp_apply (cloneMsg_law_of wp_Clone hMsg) ml cm hcr $$ [$Hproto $Hm] as %l' Hl'
           try wp_auto
           imod inputOk_of_clone h_tlb γ.toAntNames jd st cm
             ({ kind' := W64 0, msg' := l', data' := slice.nil, to' := 0, ok' := false } : H.input)

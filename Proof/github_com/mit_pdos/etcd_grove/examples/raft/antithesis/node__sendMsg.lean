@@ -66,7 +66,8 @@ variable [check_sem : github_com.mit_pdos.etcd_grove.examples.raft.antithesis.ch
 /-- **Under B2**: dead, nothing sent; alive, B1's (the sendable facts from the premise's second arm). -/
 theorem node.sendMsg.wp_proofB2
     (wp_send : Cluster.send.specB2 (GF := GF) (hG := hG))
-    (wp_Clone : proto.ClonePb.spec (GF := GF) (hG := hG)) :
+    (wp_Clone : proto.ClonePb.spec (GF := GF) (hG := hG))
+    (hMsg : PbCodecOk (pbMessageC (GF := GF))) :
     node.sendMsg.specB2 (GF := GF) (hG := hG) := by
   intro _ c γ n j ml cap st q dead fuse
   wp_start as ⟨Hc, Hn, Hk, Had, Htok, Hm, Hf, %Hss, %Hres⟩
@@ -84,7 +85,7 @@ theorem node.sendMsg.wp_proofB2
     icases msgPtsCC_ro_split ml cap cm $$ Hm with ⟨#Hro, Hm⟩
     have hcr : cm.resps = [] := by simpa [MsgC.model] using Hres
     wp_auto
-    wp_apply (cloneMsg_law_of wp_Clone) ml cm hcr $$ [$Hproto $Hro] as %l' Hl'
+    wp_apply (cloneMsg_law_of wp_Clone hMsg) ml cm hcr $$ [$Hproto $Hro] as %l' Hl'
     try wp_auto
     imod msgPtsCC_clone_net l' (needsCap cm.model.msg) cm $$ Hl' with Hl'
     wp_apply wp_send c γ l' cm.model q $$ [$Hpkg $Hc $Had $Htok Hl' Hf] as ⟨Had, Htok⟩
