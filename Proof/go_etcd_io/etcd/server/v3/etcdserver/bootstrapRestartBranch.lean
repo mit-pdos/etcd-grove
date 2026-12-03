@@ -340,7 +340,7 @@ theorem bootstrap.wp_proofRestartBranchAt (Fw : WalA GF → w64 → w64 → Stor
   ihave Hfw := walFilesOpens_RT hFw a id cid σ Hs $$ Hfw
   wp_apply (hWALDir cfg_ptr DFrac.discard cfg.DedicatedWALDir' Hwne) as #HWD4
   · iframe DedicatedWALDirF
-  have hWDT := hWD a id cid σ Hs qp
+  have hWDT := bootstrapWalDirWriteable.specAt_RT hWD a id cid σ Hs qp
   rw [Hadir'] at hWDT
   wp_apply hWDT $$ [Hfw Harea] as %werr ⟨#Hwe, Hfw, Harea⟩
   · iframe Hfw Harea; try iframe #
@@ -818,7 +818,7 @@ theorem bootstrap.wp_proofRestartRecoverAt (Fw : WalA GF → w64 → w64 → Sto
   ihave Hfw := walFilesOpens_RT hFw a id cid σ Hs $$ Hfw
   wp_apply (hWALDir cfg_ptr DFrac.discard cfg.DedicatedWALDir' Hwne) as #HWD4
   · iframe DedicatedWALDirF
-  have hWDT := hWD a id cid σ Hs qp
+  have hWDT := bootstrapWalDirWriteable.specAt_RT hWD a id cid σ Hs qp
   rw [Hadir'] at hWDT
   wp_apply hWDT $$ [Hfw Harea] as %werr ⟨#Hwe, Hfw, Harea⟩
   · iframe Hfw Harea; try iframe #

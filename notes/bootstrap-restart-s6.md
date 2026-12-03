@@ -41,6 +41,16 @@ so it is blocked by the same law. `?h_tornObl` still feeds `+RestartBranchT` and
 - **P5(b)** with F1, `kept`'s pre. Before: `(∃ γd img Rm, snapDirInvH (config.snapDirOf cfg.DataDir') γd img Rm)`.
   After: `(∃ γd γm c, ⌜γ.snapLoc id = some γd ∧ c ≤ uint.nat i + 1⌝ ∗ snapDirInvH (config.snapDirOf cfg.DataDir') γd
   (srvImageM γ.authOn γ) (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗ monoNatAuthOwn γm 1 c)`.
+- **G9b** (provisional, coordinator's shape pending coordinator-E/03 on #50; its own commit, revertible alone),
+  `bootstrapWalDirWriteable.spec` (the `?` law of step 14). Before: `∀ a id cid σ Hs qp, {{ isPkgInit fileutil ∗
+  walFilesRT a id cid σ Hs ∗ walAreaHeld a qp }} IsDirWriteable a.dir {{ err, fmtErrorOkOrNil err ∗ walFilesRT a id
+  cid σ Hs ∗ walAreaHeld a qp }}`. After: `∀ a i d qp, {{ isPkgInit fileutil ∗ (walDiskAtI a.dir i d ∗ walNamed a.dir i
+  ∗ walUnlockedTok ∗ osCallPerm (callKey a.R a.dir) ½) ∗ walAreaHeld a qp }} IsDirWriteable a.dir {{ err,
+  fmtErrorOkOrNil err ∗ (the same pieces) ∗ walAreaHeld a qp }}`: the WAL's pieces at one incarnation, given back.
+  `walFilesOpens` did not fit (it requires `d.cut = 0`, which `walFilesTorn` lacks). Derived (proved, Spec file):
+  `bootstrapWalDirWriteable.specAt Fw` (the old text at a form `Fw`), `specAt_RT : specAt walFilesRT` (the old law,
+  same statement: what the core uses) and `specAt_Torn : specAt walFilesTorn` (incarnation and `walTornI` kept). Why
+  true of Go: unchanged (the law's header); the pure facts and `cut = 0` the old text carried play no part in it.
 - **The fold**, `bootstrapBackend.specRestartAt`. Before: `specRestartAt Fw`. After: `specRestartAt nt Fw Ph Tk` (above);
   `tornObl` before `specRestartAt walFilesRT`, after `specRestartAt true walFilesRT (fun _ => True) (fun _ => False)`.
 
