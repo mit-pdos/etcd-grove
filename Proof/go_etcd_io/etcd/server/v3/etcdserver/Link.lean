@@ -302,7 +302,6 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NewServerR
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrap
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapRestartBranch
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapBackend
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapBackendRestartT
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapCluster
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapNewClusterNoWAL
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.isConnectedSince

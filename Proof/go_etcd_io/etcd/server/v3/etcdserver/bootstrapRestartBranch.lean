@@ -96,7 +96,8 @@ theorem bootstrap.wp_proofRestartBranchAt (Fw : WalA GF → w64 → w64 → Stor
       wal.Exist.spec (GF := GF) walCodec walSrvMr)
     (hUn : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF] [go.BasicIntoValInj],
       wal.Unsaved.spec (GF := GF) walSrvMr)
-    (hBack : bootstrapBackend.specRestartAt (GF := GF) (hG := hG) Fw)
+    (hBack : bootstrapBackend.specRestartAt (GF := GF) (hG := hG) true Fw (fun _ => iprop(True))
+      (fun _ => iprop(False)))
     (hWD : bootstrapWalDirWriteable.spec (GF := GF) (hG := hG))
     (hBW : bootstrapWALFromSnapshot.spec (GF := GF) (hG := hG))
     (hClus : bootstrapCluster.spec (GF := GF) (hG := hG))
@@ -294,7 +295,7 @@ theorem bootstrap.wp_proofRestartBranchAt (Fw : WalA GF → w64 → w64 → Stor
     simp only [uint.nat] at this Hbi
     word
   wp_apply (hBack cfg N γ.cl a id cid σ Hs qp D (i, metaTermOf D) D (σ.base.index', W64 0) iprop(True)
-      Hlen Hcok Hwb Hdb) $$ [Hfg Hvoff Hbf Hfw Harea] as %bkl %berr Hb
+      Hlen Hcok Hwb Hdb (fun h => nomatch h)) $$ [Hfg Hvoff Hbf Hfw Harea] as %bkl %berr Hb
   · iframe Hfg Hvoff Hbf Hfw Harea; try iframe #
     isplitr
     · ipureintro
@@ -306,19 +307,27 @@ theorem bootstrap.wp_proofRestartBranchAt (Fw : WalA GF → w64 → w64 → Stor
       · iright; iexact Hp
     isplitr
     · iintro %h; iexfalso; ipureintro; simp only at h; word
+    isplitr
     · imodintro; iintro %h; iexfalso; ipureintro; simp only at h; word
-  icases Hb with (%Hne | ⟨%Heq, Harea, Hfw, %bk, %γA, %cil, %d, %Dn, Hbk, %Hbk0, ⟨%co, Hsnap⟩, Hrows, Hnew, Hwbt,
-    Hbr⟩)
+    -- (S6) the torn input and the revival's take: trivial at `nt`
+    try (isplitr; (· try dsimp only; iintro !>; itrivial))
+    iintro %j %hj Hf; iexfalso; iexact Hf
+  icases Hb with (%Hne | Hb | Hto)
+  rotate_right
+  · -- (S6) the torn outcome: refuted by `nt`
+    icases Hto with ⟨%Hto, -⟩
+    all_goals first | exact Hto.elim | exact absurd Hto.2 (by decide) | simp at Hto
   · obtain ⟨bi, rfl⟩ : ∃ bi, berr = GoInterface.ok bi := by
       cases berr with
       | nil => exact absurd rfl Hne
       | ok bi => exact ⟨bi, rfl⟩
     wp_auto
     iapply HΦ; iframe Htok; ileft; ipureintro; exact Hne
+  icases Hb with ⟨%Heq, Harea, Hfw, %bk, %γA, %cil, %d, %Dn, Hbk, %Hbk0, ⟨%co, Hsnap⟩, Hrows, Hnew, Hwbt, Hbr⟩
   subst Heq
   icases Hbr with (⟨%Hskip, -⟩ | ⟨%Hrec, -, -⟩)
   rotate_left
-  · exfalso; simp only at Hrec; word
+  · exfalso; (try simp only at Hrec); word
   obtain ⟨-, hDn, Hm0eq⟩ := Hskip
   subst Dn
   obtain ⟨HbeEx, HbD⟩ := Hbk0
@@ -558,7 +567,8 @@ theorem bootstrap.wp_proofRestartRecoverAt (Fw : WalA GF → w64 → w64 → Sto
       wal.Exist.spec (GF := GF) walCodec walSrvMr)
     (hUn : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF] [go.BasicIntoValInj],
       wal.Unsaved.spec (GF := GF) walSrvMr)
-    (hBack : bootstrapBackend.specRestartAt (GF := GF) (hG := hG) Fw)
+    (hBack : bootstrapBackend.specRestartAt (GF := GF) (hG := hG) true Fw (fun _ => iprop(True))
+      (fun _ => iprop(False)))
     (hWD : bootstrapWalDirWriteable.spec (GF := GF) (hG := hG))
     (hBW : bootstrapWALFromSnapshot.spec (GF := GF) (hG := hG))
     (hClus : bootstrapCluster.spec (GF := GF) (hG := hG))
@@ -762,7 +772,7 @@ theorem bootstrap.wp_proofRestartRecoverAt (Fw : WalA GF → w64 → w64 → Sto
   -- (12) `bootstrapBackend(cfg, true)`: the recovery arm (the backend behind the WAL's base)
   have Hms : metaIs Ds (σ.base.index', metaTermOf Ds) := imageRestAt_metaIs HI
   wp_apply (hBack cfg N γ.cl a id cid σ Hs qp D (i, metaTermOf D) Ds (σ.base.index', metaTermOf Ds) R'
-      Hlen Hcok Hwb Hdb) $$ [Hfg Hvoff Hbf Hfw Harea Hsh] as %bkl %berr Hb
+      Hlen Hcok Hwb Hdb (fun h => nomatch h)) $$ [Hfg Hvoff Hbf Hfw Harea Hsh] as %bkl %berr Hb
   · iframe Hfg Hvoff Hbf Hfw Harea; try iframe #
     isplitr
     · ipureintro
@@ -773,21 +783,29 @@ theorem bootstrap.wp_proofRestartRecoverAt (Fw : WalA GF → w64 → w64 → Sto
       · iright; iexact Hp
     isplitl [Hsh]
     · iintro %_; iexact Hsh
+    isplitr
     · imodintro; iintro %_
       icases Hpair with (%H0 | #Hp)
       · ileft; ipureintro; exact H0
       · iright; iexact Hp
-  icases Hb with (%Hne | ⟨%Heq, Harea, Hfw, %bk, %γA, %cil, %d, %Dn, Hbk, %Hbk0, ⟨%co, Hsnap⟩, Hrows, Hnew, Hwbt,
-    Hbr⟩)
+    -- (S6) the torn input and the revival's take: trivial at `nt`
+    try (isplitr; (· try dsimp only; iintro !>; itrivial))
+    iintro %j %hj Hf; iexfalso; iexact Hf
+  icases Hb with (%Hne | Hb | Hto)
+  rotate_right
+  · -- (S6) the torn outcome: refuted by `nt`
+    icases Hto with ⟨%Hto, -⟩
+    all_goals first | exact Hto.elim | exact absurd Hto.2 (by decide) | simp at Hto
   · obtain ⟨bi, rfl⟩ : ∃ bi, berr = GoInterface.ok bi := by
       cases berr with
       | nil => exact absurd rfl Hne
       | ok bi => exact ⟨bi, rfl⟩
     wp_auto
     iapply HΦ; iframe Htok; ileft; ipureintro; exact Hne
+  icases Hb with ⟨%Heq, Harea, Hfw, %bk, %γA, %cil, %d, %Dn, Hbk, %Hbk0, ⟨%co, Hsnap⟩, Hrows, Hnew, Hwbt, Hbr⟩
   subst Heq
   icases Hbr with (⟨%Hskip, -⟩ | ⟨%Hrec, HR', -⟩)
-  · exfalso; obtain ⟨h, -, -⟩ := Hskip; simp only at h; word
+  · exfalso; obtain ⟨h, -, -⟩ := Hskip; (try simp only at h); word
   obtain ⟨-, hDn, Hm0eq⟩ := Hrec
   subst Dn
   obtain ⟨HbeEx, HbD⟩ := Hbk0
