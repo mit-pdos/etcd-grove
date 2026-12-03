@@ -228,13 +228,11 @@ opaque leasePeersOk
 opaque membership.memBucketsOk
 opaque membership.membersOf
 opaque membership.peerURLsOk
-opaque metadata.transportMDRaw
 opaque metrics.latencyTrackerOk
 opaque mvcc.kvEncode
 opaque mvcc.viewFk
 opaque noRefusalAt
 opaque pbModelOf
-opaque peer.transportPeer
 opaque prometheus.vecLabels
 opaque reflectM.reflSliceV
 opaque reflectM.reflZero

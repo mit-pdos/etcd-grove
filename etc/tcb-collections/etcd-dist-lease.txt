@@ -43,11 +43,9 @@ opaque grpcConnOptsRaw
 opaque grpcRepModelOf
 opaque grpcReqModelOf
 opaque grpcSrvPI
-opaque metadata.transportMDRaw
 opaque mvcc.kvEncode
 opaque mvcc.viewFk
 opaque noRefusalAt
-opaque peer.transportPeer
 opaque prometheus.vecLabels
 opaque streamRepModelOf
 opaque streamReqModelOf
