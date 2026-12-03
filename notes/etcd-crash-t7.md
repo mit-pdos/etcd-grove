@@ -2153,3 +2153,36 @@ it to K-11's split. Only the window path (and any spec whose caller must name `I
 - (ii) `isBackend` indexed by the mode (retire the `∃ md`): an API change of every backend spec (large).
 - (iii) Step law taking `▷ □ IC S` (kbStepI's text changes; the server's law then strips it): avoids nothing on the
   producer side (the agreement is still needed), so no.
+
+## K-14 (2026-12-03, agent K-14 of etcd-grove-03): no Lean; the three items are one change (context stop)
+
+**START HERE.** No Lean changed. `bk/` = `Proof/go_etcd_io/etcd/server/v3/storage/backend/`.
+**Finding (order, not design).** A, the ordinary route and the window path under (i) cannot be built as separate green
+commits: the single crash-mode consumer of the step law is `cmtK_commitAU` (`bk/CommitK.lean:114`, and `cmtK_stopAU`'s
+twin at `:263`, both `imod (hKB Dl D S)`), reached from `kvGlue_Tx__Commit_kvM`'s crash case (`bk/batchTx__commit.lean:303-345`)
+for *both* producers: `batchTxBuffered__unsafeCommit.lean:243-260` builds `hA` for the ordinary commit
+(`armStep_of_obsIn`) and for a window (`armStep_win`) and calls the same `batchTx.commit`. Once `hKB : kbStepK KB` becomes
+`kbStepI KB IC` (needs `□ IC S`), the consumer needs a certificate on both paths, so A builds only with both routes.
+Reordering (mine to decide): do the three as one Lean change, then build, TCB, commit once. Design step not refuted.
+**Concrete forms (decided-design filling, for the next agent):**
+- `bk/InvBackend.lean`: `kbStepI KB IC := iprop(□ ∀ Dl Dn S, KB Dl Dn -∗ □ IC S ==∗ KB (if S = Dn then Dl else Dn) S)`;
+  `BMode.crash i0 KB IC gic γt hlc_eq hKBt` (drop `hKB`, `kbStepK`); `cmtInvKc … IC γt := □ kbStepI KB IC ∗
+  □ (∀ S, obsIn γ P W Pk S ==∗ obsIn … S ∗ □ IC S) ∗ savedPredOwn gic DFrac.discard IC ∗ inv cmtN …` (laws outside the
+  `inv`: no later); keep `cmtInvKc_persistent`.
+- (i)'s agreement: the tag's value already carries a name, `dghostVar gt DFrac.discard (t, gk)` (`bModeTag`, `:1769`;
+  `recTok`; `bk/NewAlloc.lean:674-676` allocates it): widen to `(t, gk, gic)` (`gic` = `none`-mode dummy in plain), and
+  allocate `savedPredOwn gic DFrac.discard IC` there (Perennial `Ghost/SavedProp.lean`: `saved_pred_alloc*`; `RegSnap.lean`
+  already uses `savedPredOwn` over `Data`). `bModeTag_agree` then yields `gic = gic'` too.
+- Consumer: `cmtK_commitAU`/`cmtK_stopAU` take `□ IC S` (stop: `IC` of the stopping data, or the stop step keeps `KB`? check
+  `:263`, it steps `KB` too). `kvGlue_Tx__Commit_kvM` gets the certificate from a mode input `cmtCert md F S`:
+  plain `True`; crash: `(F ⊢ obsIn S ∗ (obsIn S -∗ F))` as a Lean premise (ordinary: apply the client law in
+  `cmtInvKc`, K-11's exact split, a keep-variant of `rbSide_rbOwn`, `RegLemmas.lean:126`) or `□ IC S` (window).
+- `batchTx.commit.spec` binds `md`, takes `cmtInvM … md ∗ bModeTag γ md.tagOf` from the producer (who opened `isBackend`).
+- Window: `rtCm` gains `∃ gic IC', (tag naming gic) ∗ savedPredOwn gic DFrac.discard IC' ∗ □ IC' (sData P L')`;
+  `Unlock`'s crash pre takes `savedPredOwn gic … IC ∗ □ IC (sData P L')` (the server holds `md` from `newOutM`); the
+  producer strips `savedPred_agree`'s `▷` with a program step of its own before `commit`.
+- Fresh-names update (ordinary route's client law): `openPre … md` and `New.spec`'s update gain `∗ kbIcM md γ` (plain
+  `emp`); 19 `openPre` files (`grep -rlw openPre`), `OpenBackend.lean` (theorem) passes it through.
+- Sizes: `cmtInvKc` 10 files, `newFileM` 8, `newOutM` 7, `kbStepK` 4, `armStep` 6, `obsIn` 4.
+**Next:** one agent with a fresh context does the whole change (InvBackend, NewAlloc, CommitK, batchTx__commit, RegLemmas,
+RegWindow, unsafeCommit, Unlock, InvNew/InvOpen/openPre users, BackendKeep/MemberCrash), then build + TCB (351/0/82).
