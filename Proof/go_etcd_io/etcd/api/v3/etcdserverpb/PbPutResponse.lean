@@ -258,9 +258,12 @@ instance putRespSubFresh_persistent (ph pk : Loc) (c : PutRespC) :
   rcases c with ⟨_ | _, _ | _, _⟩ <;> simp only <;> infer_instance
 
 /-- **The size caches of the frozen message and its sub-messages fresh, for good** (`pbPutRespC`'s
-`PbCodecOk` witness). -/
+`PbCodecOk` witness). It carries `sync/atomic`'s initialization (persistent, true once the program
+runs): the nested `PbModelAppend(b, true)` sizes its sub-messages (`LoadInt32`), and `PbFreshOk`'s append
+contract has no `isPkgInit` of its own. -/
 def putRespFresh (l : Loc) (c : PutRespC) : IProp GF :=
-  iprop(pbFresh etcdserverpb.PutResponse l c.uf (putRespSize c) ∗
+  iprop(isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗
+    pbFresh etcdserverpb.PutResponse l c.uf (putRespSize c) ∗
     ∃ ph pk : Loc, l.[etcdserverpb.PutResponse, go!"Header"] ↦□ ph ∗
       l.[etcdserverpb.PutResponse, go!"PrevKv"] ↦□ pk ∗ putRespSubFresh ph pk c)
 
@@ -293,9 +296,11 @@ def putRespOwnP (l : Loc) (c : PutRespC) (sc : w32) (ph pk : Loc) : IProp GF :=
 def putRespOwnC (l : Loc) (c : PutRespC) : IProp GF :=
   iprop(∃ (sc : w32) (ph pk : Loc), putRespOwnP l c sc ph pk)
 
-/-- An owned `*PutResponse` holding `c`, fresh (`PbOwned`'s `ownCFresh`). -/
+/-- An owned `*PutResponse` holding `c`, fresh (`PbOwned`'s `ownCFresh`; with `sync/atomic`'s
+initialization, as `putRespFresh`). -/
 def putRespOwnFresh (l : Loc) (c : PutRespC) : IProp GF :=
-  iprop(∃ ph pk : Loc, putRespOwnP l c (cacheStore (putRespSize c)) ph pk ∗ putRespSubFresh ph pk c)
+  iprop(isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗
+    ∃ ph pk : Loc, putRespOwnP l c (cacheStore (putRespSize c)) ph pk ∗ putRespSubFresh ph pk c)
 
 /-- Any owned `*PutResponse`. -/
 def putRespAny (l : Loc) : IProp GF := iprop(∃ v : etcdserverpb.PutResponse, l ↦ v)
