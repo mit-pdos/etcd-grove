@@ -409,3 +409,20 @@ spec Spec/go_etcd_io/raft/v3/raftpb/Message__PbModelSize.lean raftpb.Message.PbM
 # the size, resp. the encoding; without the witness the cached append claims only the encoding or a non-nil error)
 spec Spec/go_etcd_io/etcd/server/v3/storage/wal/walpb/Snapshot__PbModelAppend.lean go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelAppend.spec 1
 spec Spec/go_etcd_io/etcd/server/v3/storage/wal/walpb/Snapshot__PbModelSize.lean go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelSize.spec 1
+# (#37 S4.1, branch pb37-s41) the specs of the generated PbModelSize/PbModelAppend of etcdserverpb's PutRequest,
+# PutResponse, ResponseHeader and mvccpb.KeyValue: specs of the methods (proved), no other caller but their
+# PbCodecOk/PbOwnedOk proofs. A cached call reads a frozen level's cache only under its witness (the flat
+# types' frozen Size claims nothing of a cached result without it, and a flat recompute stores the exact size;
+# PutResponse.PbModelSize.spec refuses cached = true without the witness, whose sub-message witnesses cover
+# every cache it reads); specOwned's cached calls read owned levels (levels of no frozen root) and frozen
+# sub-messages under their witnesses.
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/PutRequest__PbModelAppend.lean PutRequest.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/PutRequest__PbModelSize.lean PutRequest.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/PutRequest__PbModelSize.lean PutRequest.PbModelSize.specOwned 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/PutResponse__PbModelAppend.lean PutResponse.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/PutResponse__PbModelSize.lean PutResponse.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/PutResponse__PbModelSize.lean PutResponse.PbModelSize.specOwned 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/ResponseHeader__PbModelAppend.lean ResponseHeader.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/ResponseHeader__PbModelSize.lean ResponseHeader.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/mvccpb/KeyValue__PbModelAppend.lean mvccpb.KeyValue.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/mvccpb/KeyValue__PbModelSize.lean mvccpb.KeyValue.PbModelSize.spec 1
