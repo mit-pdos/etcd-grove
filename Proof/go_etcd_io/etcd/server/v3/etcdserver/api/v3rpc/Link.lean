@@ -767,7 +767,7 @@ theorem wp_isRPCSupportedForLearner :
 
 theorem metadata.wp_FromIncomingContext :
     EtcdGrove.metadata.FromIncomingContext.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.metadata.FromIncomingContext.wp_proof
+  EtcdGrove.metadata.FromIncomingContext.wp_proof strings.wp_ToLower
 
 theorem wp_newUnaryInterceptor :
     EtcdGrove.v3rpc.newUnaryInterceptor.spec (GF := GF) (hG := hG) :=

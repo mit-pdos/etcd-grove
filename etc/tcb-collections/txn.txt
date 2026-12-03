@@ -17,9 +17,7 @@ axiom reflect.DeepEqual.wp_proof_pgidSet
 axiom sort.SliceIsSorted.wp_proof
 axiom strings.ToLower.wp_proof
 axiom zap.Stack.wp_proof
-opaque metadata.transportMDRaw
 opaque mvcc.kvEncode
 opaque mvcc.viewFk
-opaque peer.transportPeer
 opaque prometheus.vecLabels
 opaque trace.otelSpan

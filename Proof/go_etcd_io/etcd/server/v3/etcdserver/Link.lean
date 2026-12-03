@@ -3464,7 +3464,7 @@ theorem auth.authStore.wp_AuthEnable :
 
 theorem metadata.wp_FromIncomingContext :
     metadata.FromIncomingContext.spec (GF := GF) (hG := hG) :=
-  metadata.FromIncomingContext.wp_proof
+  metadata.FromIncomingContext.wp_proof strings.wp_ToLower
 
 theorem auth.authStore.wp_AuthInfoFromCtx :
     auth.authStore.AuthInfoFromCtx.spec (GF := GF) (hG := hG) :=

@@ -9,6 +9,7 @@ public import Spec.go_etcd_io.etcd.client.v3.Client__Endpoints
 public import Spec.go_etcd_io.etcd.client.v3.Client__credentialsForEndpoint
 public import Spec.go_etcd_io.etcd.client.v3.Client__dial
 public import Spec.google_golang_org.grpc.WithResolvers
+public import Proof.go_etcd_io.etcd.client.v3.internal.resolver.ResolverAt
 
 @[expose] public section
 
@@ -32,7 +33,8 @@ theorem Client.dialWithBalancer.wp_proof
     (wp_Endpoints : Client.Endpoints.spec (GF := GF) (hG := hG))
     (wp_credentialsForEndpoint : Client.credentialsForEndpoint.spec (GF := GF) (hG := hG))
     (wp_WithResolvers : grpc.WithResolvers.spec (GF := GF) (hG := hG))
-    (wp_dial : Client.dial.spec (GF := GF) (hG := hG)) :
+    (wp_dial : Client.dial.spec (GF := GF) (hG := hG))
+    (wp_Build : resolver.EtcdManualResolver.Build.spec (GF := GF) (hG := hG)) :
     Client.dialWithBalancer.spec (GF := GF) (hG := hG) := by
   intro c cfg cr r esl eps atb P n
   wp_start as ⟨Hlt, #Hc, #Hcfg, #Hdo, #Hatb, #Htb, #Hcr, #Heps, #Hesl, %Hplain, #Hr, Hro, %Hcr0⟩
@@ -72,7 +74,9 @@ theorem Client.dialWithBalancer.wp_proof
     as %o2 ⟨Ho2, -, -⟩
   ipersist Ho2
   (try wp_auto)
-  ihave Hrb := etcdResolver_grpc (GF := GF) r (ep :: rest) Hplain $$ Hro
+  ihave #Hrp : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.internal.resolver $$ []
+  · iPkgInit
+  ihave Hrb := etcdResolver_grpc (GF := GF) wp_Build r (ep :: rest) Hplain $$ [$Hrp $Hro]
   wp_apply wp_dial c cfg cr o2 (resolverIface r) esl (ep :: rest) atb P n
     $$ [$Hlt $Hc $Hcfg $Hdo $Hatb $Htb $Heps $Hesl $Hrb]
     as %conn %err Hres

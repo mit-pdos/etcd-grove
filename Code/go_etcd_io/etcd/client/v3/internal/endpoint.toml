@@ -1,7 +1,10 @@
 # Names only, with the credentials requirement's type and constants (item 5, client
 # construction): `clientv3`'s `credentialsForEndpoint` switches on `RequiresCredentials`'s result.
-translate = ["!*", "CredsRequirement", "CredsRequire", "CredsDrop", "CredsOptional"]
-imports = ["!*"]
+# (#81 group D, 2026-12-03) With bodies: `Interpret`, what etcd's resolver's `state` calls on each
+# endpoint, and what it runs (`translateEndpoint`, `schemeToCredsRequirement`, `mustSplit2`).
+translate = ["!*", "CredsRequirement", "CredsRequire", "CredsDrop", "CredsOptional", "Interpret",
+             "translateEndpoint", "schemeToCredsRequirement", "mustSplit2"]
+imports = ["!*", "strings", "net/url", "path", "fmt"]
 
 # translate the definitions of all type declarations goose supports
 translate_types = true

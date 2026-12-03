@@ -33,8 +33,10 @@ axiomatized): the client's `*EtcdManualResolver` `r` (`internal/resolver`, `New`
 translated with grpc's `resolver/manual`), not yet dialed, with the endpoints `eps`; `resolver.New`
 makes it (and `etcdResolverCloser r`, what `Close` needs), `SetEndpoints` sets them (proved), and dialed with plain
 endpoints it is grpc's resolver of the scheme `etcd-endpoints` to those addresses
-(`etcdResolver_grpc`, an axiom: `Build`'s initial state is `state()`'s, one `resolver.Endpoint` per
-endpoint at `endpoint.Interpret(ep)`, which is `ep` for a plain endpoint).
+(`etcdResolver_grpc`, `internal/resolver/ResolverAt.lean`, a theorem since #81 group D, 2026-12-03, an
+axiom until then: `Build`'s initial state is `state()`'s, one `resolver.Endpoint` per endpoint at
+`endpoint.Interpret(ep)`, which is `ep` for a plain endpoint; between builds the resolver is
+`etcdResolverSt`).
 
 **What `New` gives** (`isNewClient cl ep V`): the `*Client` `cl` with its connection to the server
 at `ep`, the client's (`clientKVAt`: `isEtcdConn`, the retry interceptor installed), its `KV` a
@@ -99,37 +101,87 @@ open go_etcd_io.etcd.client.v3.internal.resolver (EtcdManualResolver)
 open google_golang_org.grpc.resolver.manual (Resolver)
 
 /-- **The lock invariant of the manual resolver `mr`'s mutex** (prove-grpc3, 2026-11-21): half of its
-`cc` field (the other half is `etcdResolverOwn`'s while the resolver is not dialed) and its
-`lastSeenState`, the fields grpc's `manual.Resolver` reads and writes under `mu` (`Build`,
-`UpdateState`, `CC`; grpc v1.84.0 `resolver/manual/manual.go:60-66`). -/
+`cc` field (the other half is the resolver's state's, `etcdResolverSt`), the field grpc's
+`manual.Resolver` writes under `mu` (`Build`; grpc v1.84.0 `resolver/manual/manual.go:78-92`) and reads
+(`CC`, `UpdateState`). (#81 group D, 2026-12-03) Its `lastSeenState` moved to the resolver's state:
+etcd's `Build` writes it without `mu` (`InitialState`), and nothing else touches it once grpc holds
+the resolver. -/
 def manualResolverLockInv (mr : Loc) : IProp GF :=
-  iprop(∃ (cc : GoInterface) (ls : Loc),
-    mr.[Resolver, go!"cc"] ↦{DFrac.own (Qp.half 1)} cc ∗ mr.[Resolver, go!"lastSeenState"] ↦ ls)
+  iprop(∃ cc : GoInterface, mr.[Resolver, go!"cc"] ↦{DFrac.own (Qp.half 1)} cc)
+
+/-- **The fixed part of the manual resolver `mr`** (persistent; #81 group D, 2026-12-03): its mutex
+with the lock invariant, its scheme (`etcdScheme`) and its four callbacks, read-only (never written
+after `NewBuilderWithScheme`, `manual.go:30-55`: "Must not be changed after the resolver may be
+built"), each a function that returns (`NewBuilderWithScheme`'s, `manual.go:36-39`, are empty). -/
+def manualResolverFix (mr : Loc) : IProp GF :=
+  iprop(sync.isMutex mr.[Resolver, go!"mu"] (manualResolverLockInv mr) ∗
+    mr.[Resolver, go!"scheme"] ↦□ etcdScheme ∗
+    (∃ f : GoFunc, mr.[Resolver, go!"BuildCallback"] ↦□ f ∗
+      □ ∀ (t : google_golang_org.grpc.resolver.Target) (c : GoInterface)
+        (o : google_golang_org.grpc.resolver.BuildOptions) (Φ : val → IProp GF),
+        ▷ Φ #() -∗ WP (App (App (App (Val #f) (Val #t)) (Val #c)) (Val #o)) {{ Φ }}) ∗
+    (∃ f : GoFunc, mr.[Resolver, go!"UpdateStateCallback"] ↦□ f ∗
+      □ ∀ (e : GoInterface) (Φ : val → IProp GF), ▷ Φ #() -∗ WP (App (Val #f) (Val #e)) {{ Φ }}) ∗
+    (∃ f : GoFunc, mr.[Resolver, go!"ResolveNowCallback"] ↦□ f ∗
+      □ ∀ (o : google_golang_org.grpc.resolver.ResolveNowOptions) (Φ : val → IProp GF),
+        ▷ Φ #() -∗ WP (App (Val #f) (Val #o)) {{ Φ }}) ∗
+    (∃ f : GoFunc, mr.[Resolver, go!"CloseCallback"] ↦□ f ∗
+      □ ∀ Φ : val → IProp GF, ▷ Φ #() -∗ WP (App (Val #f) (Val #())) {{ Φ }}))
+
+instance manualResolverFix_persistent (mr : Loc) : Persistent (manualResolverFix (GF := GF) mr) := by
+  unfold manualResolverFix; infer_instance
+
+/-- **etcd's resolver `r` with the endpoints `eps`, built by grpc or not** (exclusive; #81 group D,
+2026-12-03): what grpc's builder contract holds of it between builds (`grpcResolverAt`'s state, through
+`etcdResolver_grpc`): half of its `Resolver` field (the other half is `etcdResolverCloser`'s), its
+`endpoints` (a slice of `eps`, read-only), its `serviceConfig` (`nil`, or grpc's parse,
+`grpcScOk`: `Build` sets it), the manual resolver's fixed part, half of its `cc` (any: the connection's
+wrapper of the last build) and its `lastSeenState` (`Build` sets it, `InitialState`). -/
+def etcdResolverSt (r : Loc) (eps : List GoString) : IProp GF :=
+  iprop(∃ (mr : Loc) (sl : GoSlice) (sc : Loc) (cc : GoInterface) (ls : Loc), ⌜r ≠ null⌝ ∗
+    r.[EtcdManualResolver, go!"Resolver"] ↦{DFrac.own (Qp.half 1)} mr ∗
+    r.[EtcdManualResolver, go!"endpoints"] ↦ sl ∗ sl ↦*□ eps ∗
+    r.[EtcdManualResolver, go!"serviceConfig"] ↦ sc ∗ grpcScOk sc ∗
+    manualResolverFix mr ∗ mr.[Resolver, go!"cc"] ↦{DFrac.own (Qp.half 1)} cc ∗
+    mr.[Resolver, go!"lastSeenState"] ↦ ls)
 
 /-- **etcd's resolver `r`, not yet dialed, with the endpoints `eps`** (exclusive; prove-grpc3,
 2026-11-21: until then an axiomatized predicate): the `*EtcdManualResolver` `New` builds (grpc's
-`manual.Resolver` `mr` embedded, `client/v3/internal/resolver/resolver.go:31-41`): half of its
-`Resolver` field (the other half is `etcdResolverCloser`'s), its `endpoints` (a slice of `eps`,
-read-only) and its `serviceConfig` (`nil` until `Build`), the mutex of `mr` with its lock invariant,
-and half of `mr.cc`, `nil`: not yet built by grpc (`CC()` panics, which `getCC` recovers, so
-`SetEndpoints` sends grpc no state). -/
+`manual.Resolver` `mr` embedded, `client/v3/internal/resolver/resolver.go:31-41`): its state
+(`etcdResolverSt`) with half of `mr.cc` `nil`: not yet built by grpc (`CC()` panics, which `getCC`
+recovers, so `SetEndpoints` sends grpc no state). (#81 group D, 2026-12-03) Widened by what `Build`
+uses: the manual resolver's callbacks and scheme (`manualResolverFix`) and its `lastSeenState`, out
+of the lock invariant (etcd's `Build` writes it unlocked); its `serviceConfig` any parse (`New`'s is
+`nil`). -/
 def etcdResolverOwn (r : Loc) (eps : List GoString) : IProp GF :=
-  iprop(∃ (mr : Loc) (sl : GoSlice), ⌜r ≠ null⌝ ∗
+  iprop(∃ (mr : Loc) (sl : GoSlice) (sc : Loc) (ls : Loc), ⌜r ≠ null⌝ ∗
     r.[EtcdManualResolver, go!"Resolver"] ↦{DFrac.own (Qp.half 1)} mr ∗
     r.[EtcdManualResolver, go!"endpoints"] ↦ sl ∗ sl ↦*□ eps ∗
-    r.[EtcdManualResolver, go!"serviceConfig"] ↦ (null : Loc) ∗
-    sync.isMutex mr.[Resolver, go!"mu"] (manualResolverLockInv mr) ∗
-    mr.[Resolver, go!"cc"] ↦{DFrac.own (Qp.half 1)} GoInterface.nil)
+    r.[EtcdManualResolver, go!"serviceConfig"] ↦ sc ∗ grpcScOk sc ∗
+    manualResolverFix mr ∗ mr.[Resolver, go!"cc"] ↦{DFrac.own (Qp.half 1)} GoInterface.nil ∗
+    mr.[Resolver, go!"lastSeenState"] ↦ ls)
+
+/-- An undialed resolver's state. -/
+theorem etcdResolverSt_of_own (r : Loc) (eps : List GoString) :
+    etcdResolverOwn (GF := GF) r eps ⊢ etcdResolverSt r eps := by
+  iintro H
+  iunfold etcdResolverOwn at H
+  icases H with ⟨%mr, %sl, %sc, %ls, %Hr, HR, He, #Hsl, Hsc, #Hok, #Hfix, Hcc, Hls⟩
+  iunfold etcdResolverSt
+  iexists mr, sl, sc, GoInterface.nil, ls
+  iframe HR He Hsc Hcc Hls Hsl Hok Hfix
+  ipureintro; exact Hr
 
 /-- **The right to close etcd's resolver `r`** (exclusive; prove-grpc3, 2026-11-21): the other half
 of its `Resolver` field and that manual resolver's `CloseCallback`, never written after
 `NewBuilderWithScheme` (grpc v1.84.0 `manual.go:53-55`: "Must not be changed after the resolver may
 be built"), a function that returns (`func() {}`, `manual.go:37`). What `r.Close()` (promoted from
-`*manual.Resolver`, `manual.go:103-105`) needs; `New` gives it. -/
+`*manual.Resolver`, `manual.go:103-105`) needs; `New` gives it. (#81 group D, 2026-12-03) The
+callback read-only: grpc's `Close` of the built resolver reads it too. -/
 def etcdResolverCloser (r : Loc) : IProp GF :=
   iprop(∃ (mr : Loc) (f : GoFunc),
     r.[EtcdManualResolver, go!"Resolver"] ↦{DFrac.own (Qp.half 1)} mr ∗
-    mr.[Resolver, go!"CloseCallback"] ↦ f ∗
+    mr.[Resolver, go!"CloseCallback"] ↦□ f ∗
     □ (∀ Φ : val → IProp GF, ▷ Φ #() -∗ WP (App (Val #f) (Val #())) {{ Φ }}))
 
 end resolverOwn
@@ -147,18 +199,6 @@ abbrev clientF (cl : Loc) (f : GoString) : Loc :=
   structFieldRef go_etcd_io.etcd.client.v3.Client f cl
 
 end addrs
-
-/-- **etcd's resolver, dialed with plain endpoints, resolves to them** (an axiom; see the file
-header): `EtcdManualResolver.Build` sets the manual resolver's initial state to `state()`, one
-endpoint per endpoint at `endpoint.Interpret(ep)` (`translateEndpoint`'s address: `ep` itself for
-a plain one), with the round-robin service config (each attempt to one of them; no retry policy,
-which `grpcResolverAt` claims since k8s 7e-1); its scheme is
-`Schema`. One plain endpoint until 2026-10-21 (`notes/decisions.md` D27). -/
-axiom etcdResolver_grpc [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
-    {GF : BundledGFunctors} [HeapGS HasLC.hasLC GF] [go.Semantics]
-    (r : Loc) (eps : List GoString) :
-  plainEndpoints eps →
-    (etcdResolverOwn (GF := GF) r eps ⊢ grpcResolverAt (resolverIface r) etcdScheme eps)
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]

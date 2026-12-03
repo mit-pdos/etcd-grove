@@ -61,7 +61,6 @@ allowed_axioms = [
   { name = "Perennial.EtcdGrove.grpcConn", why = "axiomatized predicate: the client connection reaches the servers at addrs with the unary interceptors and default call options grpc's NewClient composes (a fact about grpc's *ClientConn; InvGrpcBase)" },
   { name = "Perennial.EtcdGrove.grpcConn_persistent", why = "the axiomatized predicate grpcConn is persistent (a fact about a dialed *ClientConn, which nothing undoes; InvGrpcBase)" },
   { name = "Perennial.EtcdGrove.grpcProtoCodec", why = "axiomatized property: a grpc.Codec whose Marshal/Unmarshal are protobuf's, as grpc's default codec, which the wire models presume (InvGrpcServer)" },
-  { name = "Perennial.EtcdGrove.grpcResolverAt", why = "axiomatized predicate: the resolver builder rb resolves scheme to the addresses addrs (exclusive; InvDial)" },
   { name = "Perennial.EtcdGrove.grpcSrvAtLis", why = "axiomatized predicate: the server being built, bound to the listener lis at addr (exclusive), consumed only by grpc.startBound inside grpcServeTok (InvGrpcServer; review notes/axiom-review/phase7-switch.md)" },
   { name = "Perennial.EtcdGrove.grpcStatsHandlerOk", why = "axiomatized property: a stats.Handler adds no value under etcd's context keys and lets every call run (InvGrpcStats)" },
   { name = "Perennial.EtcdGrove.proto.MarshalPb.wp_proof", why = "protobuf-go v1.36.12's proto.Marshal of a frozen *T of a registered type holding wire content c, below 2^48 bytes, returns a fresh slice of its encoding and nil (proto/encode.go; names-only, the main tree's trust boundary)" },
