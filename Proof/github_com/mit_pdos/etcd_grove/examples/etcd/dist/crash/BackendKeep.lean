@@ -92,10 +92,12 @@ def srvKB [HeapGS HasLC.hasLC GF] (k : SrvKN GF) (Dl Dn : Data) : IProp GF :=
       ⌜f ≤ uint.nat (metaIdxOf Dl) ∧ f ≤ uint.nat (metaIdxOf Dn)⌝))
 
 /-- **The name `db` of the snapshot directory `k.J` names the backend file `k.i0`, across a crash**: the name's
-claim and its crash promise at the claim's history (`fileAtCrashF`'s rows at `durNamed`). -/
+claim and its crash promise at the claim's history (`fileAtCrashF`'s rows at `durNamed`), with the shared mode's
+invariant on the run's roots (`nameCrash_crash` opens it; K-5) and the program's file-system instances (`srvKNOk`'s
+`theFs` fact: the new generation's `fileHolds` is at them; K-5). -/
 def srvDbName [HeapGS HasLC.hasLC GF] (k : SrvKN GF) : IProp GF :=
-  iprop(∃ h : NamesH, osNames k.J (.only [go!"db"]) (DFrac.own 1) h ∗
-    nameCrash h k.J go!"db" (durNamed k.i0))
+  iprop(⌜∃ c, theFs GF = some c⌝ ∗ osSharedInv k.h.R ∗
+    ∃ h : NamesH, osNames k.J (.only [go!"db"]) (DFrac.own 1) h ∗ nameCrash h k.J go!"db" (durNamed k.i0))
 
 /-- **The closed backend keep** at generation `L`: the durable file at `k.Dn`, the payload at `(k.Dn, k.Dn)`, the
 name `db`. -/

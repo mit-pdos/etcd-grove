@@ -326,7 +326,8 @@ theorem memberKeepR_crash_law_holds (C : etcd_dist.MemberCl)
     $$ Hdur Hcl Hlc Hcr [HwC Hcw2] with ⟨%S, %σ, %l, %Hc, Hwf, Hdg, Hdo⟩
   · iunfold memberWalCrash; iframe HwC Hcw2
   -- the backend's image (T10's second phase)
-  ispecialize Hcont $$ %S %σ %l %(q'.half) %(qc'.half) Hdo Hpb Hcb Hdbn
+  ispecialize Hcont $$ %S %σ %l %(q'.half) %(qc'.half) Hdo Hpb Hcb Hdbn Hosi Hsh1
+    %(bkImage.pathFits_backendPathOf_of_snapDB hfit)
   imod Hcont with ⟨%i, %A, %D, %m, Hdo, Himg⟩
   -- the fresh registry (Q4) and the prefix generators' invariant (B6)
   imod ghost_map_alloc_empty (GF := GF) (K := Loc) (V := MemStorNamesRec) with ⟨%r', Hreg⟩
