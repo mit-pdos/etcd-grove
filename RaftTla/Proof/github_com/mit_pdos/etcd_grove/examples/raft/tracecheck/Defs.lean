@@ -19,9 +19,11 @@ decision, 2026-11-11; `notes/trace-check-design.md` §1.1), modelled on `etcd_pu
 
 The closed theorem took both as premises (Q32: "follow the etcd examples"); from 2026-11-24 only the
 Iris premise, at `bootLog n` for every `n` `Main` can draw; since 2026-11-28 neither: `premises_of_spec`
-below derives the Iris premise from `proto.Marshal`'s trust-boundary spec, as the main tree's etcd
-examples do (premises to axioms, item B), and `Main`'s proof takes that spec as a callee, linked to the
-main tree's axiom `proto.MarshalBootConfChange.wp_proof` (copied into RaftTla by `etc/gen-raft-tla.py`).
+below derives the Iris premise from `proto.Marshal`'s spec, as the main tree's etcd examples do
+(premises to axioms, item B), and `Main`'s proof takes that spec as a callee, linked to
+`proto.wp_MarshalBootConfChange` (`MarshalBootConfChangeLinked.lean`, copied into RaftTla by
+`etc/gen-raft-tla.py`: the spec proved over the protobuf model since 2026-12-03, #37 S3d; until then the
+main tree's trust-boundary axiom `proto.MarshalBootConfChange.wp_proof`).
 
 **Non-vacuity** (2026-11-24): until then `bootMarshal` began with `⌜∀ c ∈ ctxs, c ≠ []⌝`, false at
 this harness's contexts `[[], [], []]`, so the premise was `⌜False⌝ ∗ …` and `raft_tracecheck_safe`
@@ -133,8 +135,9 @@ theorem premises_of_marshal (n : Nat) (boot : List LogEntry) :
   exact .rfl
 
 /-- **The premise holds** (2026-11-28, until then a premise of the closed theorem): from `proto.Marshal`'s
-trust-boundary spec (`proto.MarshalBootConfChange.spec`, the main tree's axiom
-`proto.MarshalBootConfChange.wp_proof`, copied into RaftTla) and `proto`'s initialization, through
+spec (`proto.MarshalBootConfChange.spec`, proved since 2026-12-03, `proto.wp_MarshalBootConfChange`, copied
+into RaftTla; until then the main tree's trust-boundary axiom `proto.MarshalBootConfChange.wp_proof`) and
+`proto`'s initialization, through
 `bootMarshal_of_spec` at `bootLog n`'s bytes (`bootWire_bootLog`). -/
 theorem premises_of_spec (wpM : proto.MarshalBootConfChange.spec (GF := GF) (hG := hG)) (n : Nat) :
     isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto ⊢

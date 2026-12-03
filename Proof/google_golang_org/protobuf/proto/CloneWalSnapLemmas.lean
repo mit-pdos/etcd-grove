@@ -45,21 +45,15 @@ theorem walCsOwnC_freeze (p : Loc) (o : Option WalCsC) :
     ipersist Hle
     ipersist Hvo
     ipersist Hln
-    imod inv_alloc (nroot.@"protobuf") ⊤ (iprop(∃ (st : google_golang_org.protobuf.internal.impl.MessageState)
-        (sc : w32),
-      p.[raftpb.ConfState, go!"state"] ↦ st ∗ p.[raftpb.ConfState, go!"sizeCache"] ↦ sc)) $$ [state sizeCache]
-      with #Hinv
-    · inext
-      iexists v.state', v.sizeCache'
-      iframe
-    ipersist unknownFields
-    imod ownSlice_persist _ _ _ $$ Huf with #Huf
+    imod pbMsg_alloc raftpb.ConfState p v.state' v.sizeCache' v.unknownFields' c.uf ⊤
+        (by rw [show PbGoType.goTy raftpb.ConfState = raftpb.ConfState.ty from rfl,
+          pbSchemaOf_confState]; exact Hu) $$ [state sizeCache unknownFields Huf] with #Hpb
+    · iframe
     imodintro
     iexists v.Voters', v.Learners', v.VotersOutgoing', v.LearnersNext', v.AutoLeave'
     isplitr
     · ipureintro; exact Hn
     iframe #
-    ipureintro; exact Hu
 
 /-- **A decoded `*walpb.Snapshot`, frozen** (`snapOwnC` to `walSnapRoC`: the field cells already
 persistent, the conf state frozen, both levels' hidden fields into the protobuf invariant). -/
@@ -73,19 +67,12 @@ theorem snapOwnC_freeze (l : Loc) (c : WalSnapC) :
   ipersist Term
   ipersist ConfState
   imod walCsOwnC_freeze v.ConfState' c.confState $$ Hc with #Hc
-  imod inv_alloc (nroot.@"protobuf") ⊤ (iprop(∃ (st : google_golang_org.protobuf.internal.impl.MessageState)
-      (sc : w32) (us : GoSlice),
-    l.[walpb.Snapshot, go!"state"] ↦ st ∗ l.[walpb.Snapshot, go!"sizeCache"] ↦ sc ∗
-      l.[walpb.Snapshot, go!"unknownFields"] ↦ us ∗ us ↦* c.uf)) $$ [state sizeCache unknownFields Huf]
-    with #Hinv
-  · inext
-    iexists v.state', v.sizeCache', v.unknownFields'
-    iframe
+  imod snapHidden_alloc l v.state' v.sizeCache' v.unknownFields' c.uf ⊤ Hu
+      $$ state sizeCache unknownFields Huf with #Hinv
   imodintro
   iexists v.Index', v.Term', v.ConfState'
   isplitr
   · ipureintro; exact Hn
-  unfold snapHidden
   isplitl []
   · iexact Index
   isplitl []
@@ -98,9 +85,7 @@ theorem snapOwnC_freeze (l : Loc) (c : WalSnapC) :
   · iexact ConfState
   isplitl []
   · iexact Hc
-  isplitl []
-  · iexact Hinv
-  ipureintro; exact Hu
+  iexact Hinv
 
 end freeze
 section proof

@@ -36,6 +36,7 @@ axiom auth.NewAuthStore.wp_proof
 axiom auth.authStore.AuthInfoFromTLS.wp_proof
 axiom auth.newTokenProviderJWT.wp_proof
 axiom auth.redactToken.wp_proof
+axiom backend.newBoltLoggerZap.wp_proof
 axiom bcrypt.CompareHashAndPassword.wp_proof
 axiom bcrypt.GenerateFromPassword.wp_proof
 axiom binary.WriteUint8.wp_proof
@@ -44,7 +45,6 @@ axiom context.WithValue.wp_proof
 axiom context.madeCancelCtx_of_isCancelCtx
 axiom fmt.SscanfWalName.wp_proof
 axiom go_humanize.Bytes.wp_proof
-axiom hsEncC_ok
 axiom http.CloseIdleConnections_ok
 axiom http.Error_ok
 axiom http.Flush_ok
@@ -98,7 +98,6 @@ axiom proto.MarshalIRR.wp_proof
 axiom proto.MarshalRole.wp_proof
 axiom proto.MarshalUser.wp_proof
 axiom proto.Size.wp_proof
-axiom proto.SizeMessage.wp_proof
 axiom proto.Unmarshal.wp_proof
 axiom proto.UnmarshalRole.wp_proof
 axiom proto.UnmarshalUser.wp_proof
@@ -106,7 +105,6 @@ axiom rafthttp.addPeerToProber.wp_proof
 axiom rafthttp.netErrNotRemoved_ok
 axiom rand.Int31.wp_proof
 axiom reflect.DeepEqual.wp_proof_pgidSet
-axiom schema.MustUnsafeSaveConfStateToBackend.wp_proof
 axiom schema.membershipBackend.MustReadMembersFromBackend.wp_proof
 axiom schema.membershipBackend.MustSaveMemberToBackend.wp_proof
 axiom semver.NewVersion.wp_proof
@@ -115,7 +113,6 @@ axiom snap.NewMessage.wp_proof
 axiom snap.Snapshotter.DBFilePath.wp_proof
 axiom snap.Snapshotter.ReleaseSnapDBs.wp_proof
 axiom snap.Snapshotter.SaveDBFrom.wp_proof
-axiom snapEncC_ok
 axiom sort.SliceIsSorted.wp_proof
 axiom storage.NewBackendQuota.wp_proof
 axiom strings.ToLower.wp_proof
@@ -139,7 +136,6 @@ opaque auth.userEncode
 opaque authRecordsFit
 opaque backend.readerStreams
 opaque context.madeCancelCtxRaw
-opaque hsDecode
 opaque http.bodyReader
 opaque http.bodyStreamRaw
 opaque http.httpProtoAtRaw
@@ -166,7 +162,5 @@ opaque mvcc.viewFk
 opaque pbModelOf
 opaque prometheus.vecLabels
 opaque snap.dirReadOk
-opaque snapDecode
 opaque trace.otelSpan
 opaque v3rpc.ctxCauseOkRaw
-axiom backend.newBoltLoggerZap.wp_proof

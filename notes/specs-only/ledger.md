@@ -24,6 +24,311 @@ One entry per defect, newest first, in this format:
   and `walFilesTorn` (`specAt_Torn`). Commit `493e0d0ef2`; Packet (S6) in `notes/bootstrap-restart-s6.md`.
 - **Decision.** Approved, coordinator-E 7385491003 (#50).
 
+## 2026-12-03: raftpb `SnapshotMetadata`, `Snapshot` and `Message` `PbModelSize` leave a frozen level fresh and refuse a cached call without the witness; their `PbModelAppend`s take the witness when cached and always succeed (#37 S5, helper pb37-h-msgcar)
+
+- **Spec.** `Spec/go_etcd_io/raft/v3/raftpb/{SnapshotMetadata,Snapshot,Message}__PbModelSize.lean` and
+  `…__PbModelAppend.lean` (theorems, linked in raft's `Link`). Proved callers: each other (`Snapshot`'s methods
+  call `SnapshotMetadata`'s, `Message`'s call `Snapshot`'s and their own on the responses) and
+  `proto.SizeMessage` (an uncached `Message.PbModelSize`). No SpecPlan counterpart.
+- **Defect.** The three carriers were `False` (the size cache's flag never set), so a cached `PbModelSize` returned
+  any value and a cached `PbModelAppend` could fail: `PbCodecOk` at the registered `pbMessageC` (`PbFreshOk`) could
+  not be proved. A real carrier at a type with message fields cannot keep the old cached `PbModelSize` spec (the
+  interleaving of walpb `Snapshot`'s entry below, one level deeper: a cached recompute adds the nested levels'
+  *cached* sizes, which may be stale, and storing that sum after another thread's uncached pass set the level's
+  flag breaks the flag's claim). A cached `PbModelAppend` calls the nested levels' cached `PbModelSize` for its
+  length prefixes, so it inherits the restriction.
+- **Evidence.** `pbMessageC_codecOk` over `PbCodecOk`; the interleaving above.
+- **Change.** Real carriers (`PbLevelCells.lean`): `SnapshotMetadata`'s (`metaFieldCells`: the conf state pointer
+  with the conf state's `csFieldCells` held structurally, `Index`, `Term`, its unknown fields; at `metaSize`),
+  `Snapshot`'s (`snapCCells`: `Data`, the metadata's `metaFieldCells`, its unknown fields; at `snapSize`) and
+  `Message`'s (`msgCells`, by structural recursion on the content: every own field, each entry's `entCells` with its
+  unknown fields, the snapshot's `snapCCells`, the responses' pointers and each response's `msgCells`, its unknown
+  fields; at `msgSize`). Witnesses (`PbSnapEnc.lean`, `PbMsgEnc.lean`): `smFresh l m` (the metadata's `pbFresh` and
+  its conf state's `csFresh` at the frozen pointer), `rsnapFresh l s` (the snapshot's and its metadata's `smFresh`),
+  `msgFresh l c` (the message's, each entry's `entFresh`, the snapshot's `rsnapFresh`, each response's `msgFresh`,
+  recursively). Each `PbModelSize.spec` takes `fr` and, when `fr`, the witness, **and the premise `cached = true → fr
+  = true`**; its post claims the size (below `2^63`) for every allowed call (was: only uncached) and gives the
+  witness when uncached on a frozen level (`dq = DFrac.discard`, and for `Message` also `dqe`). Each
+  `PbModelAppend.spec` takes `fr`, the witness when `fr`, and the same premise; its post is the encoding and `nil`
+  (the error disjunct `⌜cached = true ∧ err ≠ nil⌝` is gone: with the witness every nested length prefix is exact).
+  With `cached = false` and `fr = false` the pres are the old ones and the posts stronger. The cached calls without
+  the witness are no longer specified: no proved code makes one (the protobuf model calls a cached `PbModelSize` or
+  `PbModelAppend` only through `PbFreshOk`, with the witness; the uncached methods pass `cached = false` down).
+- **Decision.** Brief of helper pb37-h-msgcar (the pb37 lead): strengthening method specs and restricting the cached
+  calls, which no proved code makes without the witness; no other statement changed.
+
+## 2026-12-03: walpb `Snapshot.PbModelSize` leaves the snapshot fresh and refuses a cached call without the witness; `Snapshot.PbModelAppend` succeeds cached with it (#37 S5, helper pb37-h-snapcar)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/storage/wal/walpb/Snapshot__PbModelSize.lean` and
+  `Snapshot__PbModelAppend.lean` (theorems, linked in the WAL's `Link`; no proved caller but the `Link` and
+  `pbSnapC_codecOk`). No SpecPlan counterpart.
+- **Defect.** `walpb.Snapshot`'s carrier was `False` (the size cache's flag never set), so a cached `PbModelSize`
+  returned any value and a cached `PbModelAppend` could fail: `PbCodecOk` at the registered `pbSnapC` (`PbFreshOk`)
+  could not be proved. A real carrier at a type with a message field cannot keep the old cached `PbModelSize` spec:
+  a cached recompute (the snapshot's cache read 0) adds the conf state's *cached* size, which, for a conf state
+  sized and then written before it was frozen, is stale (real Go; in the logic `pbCacheSt _ none` allows any
+  cache): one thread's cached recompute storing that wrong sum after another's uncached pass set the snapshot's
+  flag would break the flag's claim (`notes/decisions.md`, "raft's `pbMsg` with a size-cache flag"; helper
+  pb37-h-hscar's sketch).
+- **Evidence.** `pbSnapC_codecOk` (`walpb/PbSnapshotCodecOk.lean`) over `PbCodecOk`; the interleaving above.
+- **Change.** `walpb.Snapshot`'s carrier is real (`pbLevelCells_walSnapshot`, `PbSnapshot.lean`: `Index`, `Term`
+  and the conf state pointer frozen, and the conf state's own carrier `csFieldCells` held structurally, not its
+  witness, `snapFieldCells`, at size `walSnapSize`). The witness `snapFresh l c` (`PbSnapshotEnc.lean`) is the
+  snapshot's `pbFresh` and, if it has a conf state, the conf state's `csFresh`. `Snapshot.PbModelSize.spec` takes `fr`
+  and, when `fr`, `snapFresh l c`, **and the premise `cached = true → fr = true`** (the restriction); post
+  `⌜walSnapSize c < 2^63 → sint.Z n = walSnapSize c⌝ ∗ (⌜cached = false ∧ walSnapSize c < 2^63⌝ -∗ snapFresh l c)`
+  (was `⌜cached = false → walSnapSize c < 2^63 → sint.Z n = walSnapSize c⌝`, no witness, any `cached`).
+  `Snapshot.PbModelAppend.spec` takes `fr` and, when `fr`, `snapFresh l c`; its error disjunct is `⌜cached = true ∧
+  fr = false ∧ err ≠ nil⌝` (was `⌜cached = true ∧ err ≠ nil⌝`): with `fr = false` its pre is the old one and its post
+  the same. The size spec's cached call without the witness is no longer specified: it has no caller (the
+  protobuf model calls a cached `PbModelSize` only through `PbFreshOk`, with the witness).
+- **Decision.** Brief of helper pb37-h-snapcar (the pb37 lead): strengthening method specs and restricting the
+  cached size call, which no proved code calls; no other statement changed.
+
+## 2026-12-03: raftpb `ConfState.PbModelSize` leaves a frozen conf state fresh, and a cached call of a fresh one returns the size (#37 S5, helper pb37-h-snapcar)
+
+- **Spec.** `Spec/go_etcd_io/raft/v3/raftpb/ConfState__PbModelSize.lean` (a theorem, linked in raft's and the WAL's
+  `Link`; called by raft's `SnapshotMetadata.PbModelSize`/`PbModelAppend` and walpb's `Snapshot.PbModelSize`/
+  `PbModelAppend`). No SpecPlan counterpart.
+- **Defect.** `ConfState`'s carrier was `False` (the size cache's flag never set: the cache mode `Any`), so a cached call
+  returned any value: `PbCodecOk` at walpb's registered `pbSnapC` (`PbFreshOk`'s cached size and append of a fresh
+  snapshot, which read the nested conf state's cache when the snapshot's own reads 0) could not be proved.
+- **Evidence.** `pbSnapC_codecOk` (`walpb/PbSnapshotCodecOk.lean`) over `PbCodecOk`.
+- **Change.** `ConfState`'s carrier is real (`pbLevelCells_confState`, `PbLevelCells.lean`: its four lists,
+  `AutoLeave`'s presence and its unknown fields frozen, `csFieldCells`, at size `csSize`; `CSC`, `csSize`,
+  `repW64Size`, `optBoolSize` moved there from `PbContent.lean`, names unchanged). A flat type: no restriction on the
+  cached call. `ConfState.PbModelSize.spec` takes `fr : Bool` and, when `fr`, `csFresh l c` (`pbFresh`, the flag set to
+  `csSize c`); post `csPtsCC l dq c al ∗ ⌜(cached = false ∨ fr = true) → csSize c < 2^63 → sint.Z n = csSize c⌝ ∗
+  (⌜cached = false ∧ dq = DFrac.discard ∧ csSize c < 2^63⌝ -∗ csFresh l c)` (was `csPtsCC l dq c al ∗ ⌜cached = false →
+  csSize c < 2^63 → sint.Z n = csSize c⌝`), as `ConfChangeSingle.PbModelSize.spec`. With `fr = false` the pre is the
+  old one and the post stronger; its four callers pass `fr = false` (walpb's `Snapshot` methods `fr` of their own
+  witness, entry above).
+- **Decision.** Brief of helper pb37-h-snapcar (the pb37 lead): strengthening a method spec, no caller weakened.
+
+## 2026-12-03: walpb's `snapHidden` becomes raft's `pbMsg walpb.Snapshot` (the unknown fields frozen beside the invariant), so `walpb.Snapshot`'s encoder methods can be specified (#37 S3d, helper pb37-h-snaphid)
+
+- **Spec.** `Proof/go_etcd_io/etcd/server/v3/storage/wal/walpb/PbSnapshot.lean` (`snapHidden`, inside `walSnapRoC`,
+  hence `walSnapAt`, `walSnapIdTerm`, `walSnapsAt` and the registered `pbSnapC`'s `roC`: the vocabulary of the WAL's
+  snapshot specs, `SaveSnapshot`, `ValidSnapshotEntries`, `openAtIndex`, `proto.CloneWalSnap`,
+  `pbutil.MustMarshalMessage.specWalSnap`, ...). No SpecPlan counterpart.
+- **Defect.** `snapHidden l uf` kept the unknown fields inside its invariant at full ownership (`unknownFields ↦ us
+  ∗ us ↦* uf`), so no method could read them (a slice load is not atomic): the generated `PbModelSize`
+  (`len(m.unknownFields)`), `PbModelAppend` (`append(b, m.unknownFields...)`) and `PbModelMergeFrom` of a frozen
+  `walpb.Snapshot` were unprovable (helper pb37-h-msgenc's notes).
+- **Evidence.** The no-writer check `notes/axiom-review/walsnap-uf-frozen.md` (no Go code writes a handed-out
+  `walpb.Snapshot`'s unknown fields; the claim it supports is that of raft's `pbMsg`, reviewed in
+  `notes/axiom-review/pbmsg-uf-frozen.md`); the five methods' proofs over the new form.
+- **Change.** `snapHidden := pbMsg walpb.Snapshot` (new instances `PbGoType walpb.Snapshot` and
+  `pbLevelCells_walSnapshot := pbLevelCellsFalse _`: the size cache's flag never set, as raft's `ConfState`'s;
+  `pbSchemaOf_walSnapshot`), with `snapHidden_uf`/`snapHidden_alloc` for its users. Every statement written over it
+  keeps its text; the six proofs that froze a snapshot (`snapOwnC_freeze`, `walSnapAt_lit`, `walSnapAt_storageLit`,
+  `walSnapIdTerm_litO`/`_litF`, the WAL tester's `SnapAu`/`RestartAu` literals) allocate it by `snapHidden_alloc`.
+  New specs: `walpb.Snapshot.PbModelSize`/`PbModelAppend`/`PbModelMergeFrom`/`PbModelClone`/`PbModelIsNil`
+  (`Spec/go_etcd_io/etcd/server/v3/storage/wal/walpb/`, over `PbSnapshotEnc.lean`). Also (no spec text changed):
+  the registered decoder `snapDecode` is defined over the proved `wsnapDecodeC` (was `opaque`) and `snapEncC_ok`
+  is a theorem with its statement unchanged (was an axiom), as `raftpb.HardState`'s `hsDecode`/`hsEncC_ok`.
+- **Decision.** Brief of helper pb37-h-snaphid (the pb37 lead; coordinator-E's condition for the change of raft's
+  `pbMsg`, a no-writer check recorded in a review note, applied here): a definition change, no statement's text
+  changed, no axiom's text changed.
+## 2026-12-03: grpc `mem`'s pool constructors return the pool's contract, not `True` (#81 K-a prerequisite, helper mb)
+
+- **Spec.** `Spec/google_golang_org/grpc/mem/NewBinaryTieredBufferPool.lean` and, under it, `internal/mem`'s
+  `NewBinaryTieredBufferPool`, `newBinaryTiered` and `newSizedBufferPool` (all proved, landed 2026-11-26 for `mem`'s
+  initializer). No SpecPlan counterpart.
+- **Defect.** Their posts were `True`: enough for `mem`'s `init` to run without panicking, not for anything that uses
+  the default pool. grpc's codec path (`codecV2.Marshal`, `MaterializeToBuffer`) calls `DefaultBufferPool().Get`/`Put`,
+  whose safety needs what the constructors built: the exponent maps' invariant (an entry of the next-largest map at
+  `bits.Len(n-1)` is a valid index of a tier of size `≥ n` when `n` is at most the largest tier; otherwise
+  `sizedPools[-1]` or `make([]byte, n, size)` with `n > size` panics) and each sized pool's `sync.Pool` of buffers of
+  capacity at least its size.
+- **Evidence.** The design of `mem`'s specs (`/shared/tmp/zeldovich-proving-3/grpc/mm/MEM-SPECS.md`, §6.3, posted to
+  #37), and the proofs of `BinaryTieredBufferPool.Get`/`Put` over the translated bodies (branch `grpc-mem/2026-12-03`).
+- **Change.** `newSizedBufferPool(size, zero)`: pre `isPkgInit sync` (was `True`), post `isSizedPool l size` (its
+  fields read-only and its `sync.Pool`'s `isPool`). `newBinaryTiered(f, fb, exps)`: the factory's calls at `n ≥ 0`
+  return `isTier i n` (a pool serving sizes up to `n`, was `True`), the pre adds `isTier fb fm` for a new parameter
+  `fm` (what the fallback serves), the post is `isBinaryTiered l fm` (fields, the exponent maps and sized pools
+  read-only, `tieredMapsOk`). `internal/mem` and `mem`'s `NewBinaryTieredBufferPool` take `fm` with the premise
+  `fm ≤ -1 ∨ (fm ≤ fallbackMax ∧ SimpleBufferPool__Get.spec)` and return `isBinaryTiered l fm`, resp.
+  `isPoolUpTo (*BinaryTieredBufferPool l) fm` (`grpc.mem.isBufferPool` at `fm = fallbackMax`). The premise stands
+  for `SimpleBufferPool.Get`'s proof, blocked by Perennial's semantics (no `^` on an untyped constant,
+  `notes/perennial-changes.md`); `mem`'s initializer uses `fm = -1` meanwhile. The one caller of the chain (`mem`'s
+  generated `InitLinked`) is unaffected but for those arguments.
+- **Decision.** grpc track lead (zeldovich-proving-3), design approved in principle on #37 (2026-12-03).
+
+## 2026-12-03: raftpb `HardState.PbModelSize` leaves the hard state fresh, a cached call of a fresh one returns the size, and its size premise moves into its post (#37 S5, helper pb37-h-hscar)
+
+- **Spec.** `Spec/go_etcd_io/raft/v3/raftpb/HardState__PbModelSize.lean` (a theorem, linked in the WAL's
+  `Link`, which links `raftpb.HardState`'s `PbModel*` methods). No SpecPlan counterpart.
+- **Defect.** In the cache mode `Any` (`HardState`'s carrier was `False`: the flag never set) a cached call
+  returned any value, and the size was claimed only under the premise `hsSize c < 2^63`, so `PbCodecOk`
+  (`PbFreshOk`'s cached size on a fresh hard state; the uncached size with no premise) could not be proved at
+  the registered `pbHsC`.
+- **Evidence.** `pbHsC_codecOk` (`RaftModel/PbHardStateCodecOk.lean`) over `PbCodecOk`.
+- **Change.** `HardState`'s carrier is real (`pbLevelCells_hardState`, `PbLevelCells.lean`: the three
+  optional scalars frozen, `hsFieldCells`, at size `hsSizeR`, which is `hsSize`, `hsSize_eq_R`).
+  `HardState.PbModelSize.spec` drops the premise `hsSize c < 2^63`, takes `fr : Bool` and, when `fr`,
+  `hsFresh l c` (`pbFresh`, the flag set to `hsSize c`); post `⌜(cached = false ∨ fr = true) → hsSize c <
+  2^63 → sint.Z n = hsSize c⌝ ∗ (⌜cached = false ∧ hsSize c < 2^63⌝ -∗ hsFresh l c)` (was `⌜cached = false →
+  sint.Z n = hsSize c⌝` under the premise), as `Entry.PbModelSize.spec` (entry below). With `fr = false` the
+  pre is the old one less a premise and the post stronger; it has no caller but the `Link` and
+  `pbHsC_codecOk`.
+- **Decision.** Brief of helper pb37-h-hscar (the pb37 lead): strengthening a method spec, no caller weakened.
+
+## 2026-12-03: `grpcConnOptsRaw`'s stream chain is forgeable from another connection's cells; `grpcConnCore` too weak for the remaining axioms (#81 group D, review r12, helper d5)
+
+- **Spec.** The definitions behind `grpc.NewClient.wp_proof`'s post and `grpc.ClientConn.{Invoke,NewStream,
+  Close,exitIdleMode}.wp_proof`'s pres (`Proof/google_golang_org/grpc/InvDial.lean`, stage 1 of #81 group D):
+  `streamChainIs` (in `grpcConnOptsRaw`), `connMuW`, `grpcConnCore`. A defect of this repository's own text.
+- **Defect.** (U1) `streamChainIs f (some si)` said only that some read-only cell holds `[si, default]`, not
+  that `f` (the connection's `dopts.streamInt`) is the closure over it: `grpcConnOpts conn1 d1 ∗ grpcConnOpts
+  conn2 d2 ⊢ grpcConnOpts conn1 {d1 with streamIc := d2.streamIc}`, and `NewStream`'s axiom then says
+  `conn1.NewStream` runs `conn2`'s interceptor. (Caveats 1, 3, 4) `getTransportConn` reads `cc.resolverWrapper`
+  under `cc.mu` alone and locks its mutex, but `ccrOk` was only in `cc.idleMu`'s invariant; nothing gave
+  `cc.ctx`/`cc.cancel` a contract; nothing stated the dial facts (insecure transport credentials, no bundle,
+  dialer, stats handler or compressor) `dialAddr` and `grpcWrotePeer` depend on. So the remaining axioms were
+  true only of connections `NewClient` built, not of every heap meeting the definitions.
+- **Evidence.** Review r12 (`notes/axiom-review/grpc-d3-conn-review.md`): a Go program
+  (`r12/streamforge/forge.go`) that panics under grpc-go v1.84.0 and the model, and the Lean core
+  (`r12/lean/StreamForge.lean`).
+- **Change.** `streamChainIs`'s `some` arm: `∃ il sl, ⌜f = chainStreamClientClosure il⌝ ∗ il ↦□ sl ∗ sl ↦*□
+  [si, default]`, `chainStreamClientClosure il` the translation's function literal of
+  `chainStreamClientInterceptors` (`chainStreamClientLam`, matched out of `.impl`; `chainStreamClientLam_isLam`
+  checks the match) with its captured `interceptors` substituted by `il`. `connMuW conn γ addrs` holds
+  `⌜rw = null⌝ ∨ ccrOk rw conn addrs` (and `connMuInv` takes `addrs`). `grpcConnCore` holds `connDialFactsOk d`
+  (pure) and `connCtxOk ctx cancel` (`isContext` of a no-value, no-deadline context, done only when canceled,
+  and `cancelSpec cancel γc True`: `wp_WithCancel_Background`'s post at `PDone' := True`). Caveats 2 (a retired
+  wrapper's `resolver` field after `Close`) and 5 (the reader-token stock any holder can drain) documented in
+  `grpcConnCore`'s docstring for group C. No statement text of any spec changes; nothing added to the trust base.
+- **Decision.** The lead's task to helper d5 (zeldovich-proving-3 grpc track, #81 7370816601). Applied (helper
+  d5, branch `grpc-d3/2026-12-03`); the forgery's re-run fails at `o1.streamInt' = chainStreamClientClosure p`.
+
+## 2026-12-03: `grpc.NewClient`'s release is a plain wand to persistent facts, which gives no exclusivity: `F ∗ (F -∗ G) ⊢ G ∗ F` (#81 group D, helper d4)
+
+- **Spec.** `Spec/google_golang_org/grpc/NewClient.lean` (the axiom `grpc.NewClient.wp_proof`): its success
+  post `grpcConnFresh conn n ∗ (grpcConnFresh conn n -∗ grpcConn … ∗ connCredsOk … ∗ grpcConnOpts …)`, with
+  `ClientConn.exitIdleMode.spec` (from `grpcConnFresh conn n`, `n → err = nil`) and `ClientConn.Close.spec`
+  (from `grpcConn`). A defect of this repository's own axiom text.
+- **Defect.** A persistent post behind a wand gives no exclusivity: with `G` persistent, `F ∗ (F -∗ G) ⊢ G ∗ F
+  ∗ (F -∗ G)` (wand elimination, then `persistent_entails_right`), for any `F`, persistent or not. So a
+  client can call `Close` (from `G`) and then `exitIdleMode` (from `F`), which the specs promise returns `nil`
+  on a passthrough dial, while the model returns `errConnClosing` (`model_clientconn.go:162-164`, its test
+  `model_exitidle_test.go:43-45`). The three axioms are jointly false, over any definition of
+  `grpcConnFresh`/`grpcConn` (the token's consumption cannot be recorded without an update).
+- **Evidence.** Lean accepts, against the then-current text (VM, 0 errors; axioms `grpcConn`,
+  `grpcConn_persistent` only): `theorem fresh_and_conn : (grpcConnFresh conn n ∗ (grpcConnFresh conn n -∗ G))
+  ⊢ G ∗ grpcConnFresh conn n ∗ (grpcConnFresh conn n -∗ G) := persistent_entails_right wand_elim_right`
+  (`/shared/tmp/zeldovich-proving-3/grpc/d4/FreshDup.lean`, STOP.md there).
+- **Change.** The release is an update: `grpcConnFresh conn n ={↑grpcConnN}=∗ grpcConn … ∗ connCredsOk … ∗
+  grpcConnOpts …`. `grpcConnFresh` is an exclusive pending token, turned into a persistent shot token that
+  `grpcConn` holds; the connection's invariant says closed ⇒ shot, so a holder of the pending token knows the
+  connection is not closed. Consumers (each inside a WP, `imod`): `DialContext`, etcd's `Client.dial`, the
+  grpc driver's `Client`. QuePaxa dials through `Dial`/`DialContext` only.
+- **Decision.** Approved (#81 7368216112). Applied (helper d4, branch `grpc-d3/2026-12-03`).
+
+## 2026-12-03: `dialTargetOk`'s resolver arm admits targets grpc resolves through the global `dns` resolver (#81 group D, helper d4)
+
+- **Spec.** `Spec/google_golang_org/grpc/NewClient.lean`'s premise `dialTargetOk` (`InvDial.lean`), its first
+  arm (the dial's own resolver `rb`, `grpcResolverAt rb scheme addrs`); through it `Client.dial.spec`'s proof
+  (etcd's target).
+- **Defect.** The arm asked only `dialOk ds rb ∧ (scheme ++ "://") <+: target`. When `url.Parse(target)`
+  fails, `initParsedTargetAndResolverBuilder` falls back to `dopts.defaultScheme + ":///" + target`
+  (`"dns"` by default, registered globally by `clientconn.go`'s import of `resolver/dns`), which usually
+  parses (the bad authority is now in the path): `NewClient` then returns no error with the dns resolver,
+  whose addresses are not `addrs`, against its post `grpcConn conn addrs …`.
+- **Evidence.** `/shared/tmp/zeldovich-proving-3/grpc/d4/dnsfb/fb_test.go`, identical against grpc-go v1.84.0
+  and the model (`models/grpc/gomodel.py`): `"etcd-endpoints://ho st/x"` and `"etcd-endpoints://h:port/x"`
+  dial with canonical target `dns:///…`; `"etcd-endpoints://0xc000/a"` keeps its scheme. etcd was safe (its
+  host is `0x` + hex: a parse failure then comes from the path, which the fallback repeats).
+- **Change.** Option (a): the arm requires `target = scheme ++ "://" ++ h ++ "/" ++ p` with `h` non-empty over
+  `[A-Za-z0-9._-]` (`grpcHostOk`): then `url.Parse` fails only on bytes of `p` (a control byte, a bad `%`
+  escape), which the fallback's path repeats, so the fallback fails too. etcd's `Client.dial` meets it
+  (`"%s://0x%x/%s"`: `h = "0x" ++` lowercase hex digits).
+- **Decision.** Approved (#81 7368209507). Applied (helper d4, branch `grpc-d3/2026-12-03`).
+## 2026-12-03: raftpb `Entry.PbModelSize` and `ConfChangeSingle.PbModelSize` leave the level fresh, and a cached call of a fresh level returns the size (#37 S5, helper pb37-h-cacheghost2)
+
+- **Spec.** `Spec/go_etcd_io/raft/v3/raftpb/Entry__PbModelSize.lean` and
+  `Spec/go_etcd_io/raft/v3/raftpb/ConfChangeSingle__PbModelSize.lean` (theorems, linked in raft's `Link`). No
+  SpecPlan counterpart.
+- **Defect.** In the cache mode `Any` (raft's `pbMsg` invariant said nothing of the cache) a cached call returned
+  any value, so `PbCodecOk`'s cached-size contract (`PbFreshOk`, entry of helper pb37-h-cacheghost below) could
+  not be proved at `raftpb.Entry` (`pbEntryC_codecOk`'s witness `True` no longer met it), nor could a
+  `ConfChangeV2`'s cached append read its changes' sizes (`proto.MarshalConfChangeV2`).
+- **Evidence.** `pbEntryC_codecOk` (`PbEntryCodecOk.lean`) over the new `PbCodecOk`.
+- **Change.** `pbMsg`'s invariant gains a monotone flag (`pbCacheSt`, `InvPbCore.lean`) whose carrier is a
+  per-type class (`PbLevelCells`, `PbLevelCells.lean`: real at `Entry` and `ConfChangeSingle`, `False`
+  elsewhere for now); definitions only, `pbMsg_alloc`'s statement unchanged but for the instance argument.
+  `Entry.PbModelSize.spec` takes `fr : Bool` and, when `fr`, `entFresh l c` (`pbFresh`, the flag set to
+  `entrySize c`); post `⌜(cached = false ∨ fr = true) → entrySize c < 2^63 → sint.Z n = entrySize c⌝ ∗
+  (⌜cached = false ∧ entrySize c < 2^63⌝ -∗ entFresh l c)` (was `⌜cached = false → … ⌝`).
+  `ConfChangeSingle.PbModelSize.spec` likewise (`ccsFresh`), the witness given only when the change is frozen
+  (`⌜cached = false ∧ dq = DFrac.discard ∧ ccsSize c < 2^63⌝ -∗ ccsFresh l c`). With `fr = false` each pre is
+  the old one and each post stronger; the callers (`pbEntryC_codecOk`; `ConfChangeV2`'s `PbModelSize` and
+  `PbModelAppend`) pass `fr`.
+- **Decision.** Brief of helper pb37-h-cacheghost2 (the pb37 lead): strengthening a method spec, no caller
+  weakened. `PbCodecOk` itself is unchanged.
+
+## 2026-12-03: `PbCodecOk`'s freshness witness is persistent and has a cached-size contract; `pbCacheFresh` defined over it (#37 S3/S5, helper pb37-h-cacheghost)
+
+- **Spec.** `Proof/google_golang_org/protobuf/proto/PbCodecOk.lean` (`PbCodecOk`, the content of the interim
+  axiom `pbRegistryOk`; proved at `walpb.Record`, `pbRecordC_codecOk`) and `PbCacheFresh.lean` (`pbCacheFresh`,
+  the vocabulary of `proto.SizePbFresh`, `proto.MarshalAppendCachedPb`, `proto.MarshalCachedPb`). No SpecPlan
+  counterpart. The statements of the five proved `proto` theorems over `PbCodecOk` and of the three cached
+  specs are unchanged.
+- **Defect.** The three cached specs were axioms over an `opaque` witness that nothing in Lean defined, so they
+  could not be proved; `PbCodecOk`'s own witness (`∃ fresh`) was not persistent and had no contract for a cached
+  `PbModelSize(true)`, which the model's `UseCachedSize` marshal runs first (`modelMarshal`: the buffer's
+  size), so the cached specs could not be derived from it either.
+- **Evidence.** The proofs of the three cached specs over the model (branch `pb37-cacheghost/2026-12-03`):
+  `wp_modelMarshalCached_pb` (`PbCodecOkWp.lean`) needs the cached size to be the size (a larger value regrows a
+  buffer that fits, contradicting `MarshalAppendCachedPb`'s in-place clause).
+- **Change.** `PbFreshOk I fresh` (new): `fresh` persistent, a cached `PbModelSize(true)` on `roC ∗ fresh` returns
+  the size (below `2^63`), and the cached `PbModelAppend(b, true)` conjunct as before. `PbCodecOk I` := the two
+  type-set facts ∧ `∃ fresh, PbFreshOk I fresh ∧ PbModelSize(false) … ∧ IsInit ∧ IsNil ∧ Unmarshal ∧ Clone`;
+  `PbModelSize(false)`'s post gives the witness under the size bound (`⌜size c < 2^63⌝ -∗ fresh l c`; was
+  unconditional, a `size c ≥ 2^63` message having no fresh cache to give). `pbCacheFresh I l c :=
+  <pers> ∃ fresh, ⌜PbFreshOk I fresh⌝ ∗ fresh l c` (was `<pers> pbCacheFreshRaw`, `opaque`). `pbRegistryOk`
+  claims more (a persistent witness, the cached size); the three axioms it absorbs claimed exactly that.
+- **Decision.** Brief of helper pb37-h-cacheghost (the pb37 lead, on coordinator-E's approval #37 7370794823 of
+  the design #37 7370779391): retire the three cached axioms over `PbCodecOk`. An `opaque` replaced by a
+  definition: a trust change, listed in the helper's report.
+
+## 2026-12-03: `walpb.Record.PbModelSize.spec` leaves the record fresh, and a cached call of a fresh record returns the size (#37 S3/S5, helper pb37-h-cacheghost)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/storage/wal/walpb/Record__PbModelSize.lean` (a theorem). No SpecPlan
+  counterpart.
+- **Defect.** In the cache mode `Any` (`recHidden`'s invariant said nothing of the cache) a cached call returned
+  any value, so `PbCodecOk`'s new cached-size contract (entry above) could not be proved at `walpb.Record`.
+- **Evidence.** `pbRecordC_codecOk` (`PbRecordCodecOk.lean`) over the new `PbCodecOk`.
+- **Change.** `recHidden`'s invariant gains a monotone flag (`recCacheSt`, `PbRecord.lean`: unset, or set to a
+  size `n` with the cache `cacheStore n` and the visible fields frozen at a content of size `n`). The spec takes
+  `fr : Bool` and, when `fr`, `recFresh l c` (the flag set to `recSize c`); the post: `⌜(cached = false ∨ fr =
+  true) → recSize c < 2^63 → sint.Z n = recSize c⌝ ∗ (⌜cached = false ∧ recSize c < 2^63⌝ -∗ recFresh l c)` (was
+  `⌜cached = false → recSize c < 2^63 → sint.Z n = recSize c⌝`). With `fr = false` the pre is the old one and
+  the post stronger; its two callers (`pbRecordC_codecOk`, `proto.modelMarshalCachedRecord`) pass `fr`.
+- **Decision.** Same brief (a strengthening of a method spec; no caller weakened).
+
+## 2026-12-03: `grpc.Server.Serve.wp_proof` false of the translated model: a data race in `operateHeaders`' deadline timer (#81, S3.2 design F1, helper m1)
+
+- **Spec.** The trust-boundary axiom `grpc.Server.Serve.wp_proof` (`Proof/google_golang_org/grpc/Server__Serve.lean`,
+  over `Spec/google_golang_org/grpc/Server__Serve.lean`), whose claim is about the model's `Serve`
+  (`models/grpc`, translated). No spec text changes.
+- **Defect.** The model's `operateHeaders` (`models/grpc/model_transport.go`) set `t.stream = s`, released
+  `t.mu`, then armed the `grpc-timeout` timer (`time.AfterFunc`) and only then stored `s.cancel`. The timer's
+  callback (`closeStream`) and `Close` (through `t.stream`) load `s.cancel` with nothing ordering them after
+  that store: a data race. In GooseLang a load racing a non-atomic store is stuck, so the axiom's post (no
+  thread stuck) is false of the translated model for any client that sends `grpc-timeout`. Not an etcd or
+  grpc-go bug: grpc-go v1.84.0 arms the timer under `t.mu`, its callback waiting on `cancelUpdated`
+  (`internal/transport/http2_server.go:602-617`).
+- **Evidence.** `models/grpc/model_deadline_race_test.go` (`go test -race -run TestDeadlineTimerRace`):
+  on the old model the race detector reports the read in `closeStream` (`model_transport.go:1196`, from the
+  timer's callback) against the write in `operateHeaders` (`:1120`); passes on the fixed model. The
+  design study `/shared/tmp/zeldovich-proving-3/grpc/s6/S32-DESIGN.md` §1 F1, §4.1 E1.
+- **Change.** A model fix (no Lean text): the timer armed under `t.mu` with grpc-go's `cancelUpdated`
+  (`MODEL:` note); with it, F2's: `serverTransport.write` closes the connection under `wmu` after a failed
+  write. The proved laws `endClosedLb`, `close_closed_au`, `write_acc_closed` (`GooseLang/Ext/Net/Proto.lean`)
+  for the latter. Recorded in `notes/axiom-review/grpc-serve-timer-race.md` with the results that rest on
+  the axiom.
+- **Decision.** coordinator-E approved the fix (#81 7370745960). Applied.
 ## 2026-12-03: raftpb `Entry.PbModelSize`'s size premise moved into its post (#37 S3d, helper pb37-h-s3d-enc2)
 
 - **Spec.** `Spec/go_etcd_io/raft/v3/raftpb/Entry__PbModelSize.lean` (a theorem, landed with S3d's encoder

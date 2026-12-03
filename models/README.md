@@ -141,6 +141,15 @@ marked `MODEL:`, and its difference from grpc-go is computed, never stored: `dif
   (goose translates no reflection; the descriptor has exactly those values, no aliases). Evidence:
   `TestServingStatusString`, and `examples/premisefix/enumstring/healthstatus_test.go` (grpc-go's
   method against the switch, and the descriptor's values).
+- **Fixed to be grpc-go's again** (2026-12-03, #81, design study S3.2's F1/F2; each a `MODEL:` note in
+  `model_transport.go`): `operateHeaders` arms the `grpc-timeout` timer under `t.mu`, its callback
+  waiting on `cancelUpdated` until `s.cancel` is updated (grpc-go's `http2_server.go:602-617`); the
+  model armed it after `t.mu.Unlock()` and stored `s.cancel` after that, a data race with the
+  callback's and `Close`'s loads of `s.cancel` (a stuck state in GooseLang, so `Server.Serve`'s axiom
+  was false of the translated model: `notes/axiom-review/grpc-serve-timer-race.md`). And
+  `serverTransport.write` closes the connection under `wmu` after a failed write, so nothing is
+  written after it (grpc-go's `bufWriter` keeps its first error). Evidence: `model_deadline_race_test.go`
+  (`go test -race`: fails on the old model with the race, passes on the new), `grpcdifftest`.
 
 **The trusted claim:** every behavior of grpc-go v1.84.0 over Linux TCP, as the program observes it
 (what handlers run with which requests, metadata, deadlines and contexts; what calls and streams

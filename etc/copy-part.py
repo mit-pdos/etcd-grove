@@ -243,6 +243,11 @@ def strip(mod, src):
 # (`ccTypeNames`, `ccTransitionNames`) nor the main raftpb's message decoding (`msgDecodeRaw`), so
 # these do not build in RaftNoAx (VM build, 2026-11-24); KvRaft uses none of them.
 NOT_NOAX = {"Proof.go_etcd_io.raft.v3.raftpb.CCEnumName", "Proof.go_etcd_io.raft.v3.PbMessage",
+            # (ax-codec item 3, 2026-12-03) `ConfState`'s jsongen methods' specs: only the main project
+            # raft has `jsonmodel_roots` (etc/goose.py), the part's raftpb no `JSONModel*`/`jenc*`
+            "Spec.go_etcd_io.raft.v3.raftpb.jenc_S_uint64", "Spec.go_etcd_io.raft.v3.raftpb.jenc_P_bool",
+            "Spec.go_etcd_io.raft.v3.raftpb.jencA_ConfState",
+            "Spec.go_etcd_io.raft.v3.raftpb.ConfState__JSONModelMarshalPtr",
             "Spec.go_etcd_io.raft.v3.raftpb.ConfChangeType__String",
             "Spec.go_etcd_io.raft.v3.raftpb.ConfChangeTransition__String",
             # (2026-11-25) `bootMarshal` from `proto.Marshal`'s boot axiom: the noax raft's `Bootstrap`
@@ -261,6 +266,8 @@ NOT_NOAX = {"Proof.go_etcd_io.raft.v3.raftpb.CCEnumName", "Proof.go_etcd_io.raft
             "Spec.go_etcd_io.raft.v3.raftpb.HardState__PbModelDecodeField",
             "Spec.go_etcd_io.raft.v3.raftpb.HardState__PbModelIsInit",
             "Spec.go_etcd_io.raft.v3.raftpb.HardState__PbModelUnmarshal",
+            # (pb37-hscar, 2026-12-03) `HardState`'s `PbModelIsNil` (for `pbHsC_codecOk`), the same reason
+            "Spec.go_etcd_io.raft.v3.raftpb.HardState__PbModelIsNil",
             # (pb37-pbmsg, 2026-12-03) the encoder side, the same reason
             "Proof.go_etcd_io.raft.v3.PbEntryEnc",
             "Spec.go_etcd_io.raft.v3.raftpb.Entry__PbModelSize",
@@ -278,6 +285,13 @@ NOT_NOAX = {"Proof.go_etcd_io.raft.v3.raftpb.CCEnumName", "Proof.go_etcd_io.raft
             "Proof.go_etcd_io.raft.v3.PbMsgDec",
             "Proof.go_etcd_io.raft.v3.PbMsgDecCore",
             "Proof.go_etcd_io.raft.v3.PbDecRaw",
+            # (#37 S5, helper pb37-h-msgdec, 2026-12-03) the decoders' round trips and size bounds (the same
+            # reason: over `PbEntryDec`, `PbConfStateDec`, `PbMsgDec`)
+            "Proof.go_etcd_io.raft.v3.PbEntryDecSize",
+            "Proof.go_etcd_io.raft.v3.PbConfStateRt",
+            "Proof.go_etcd_io.raft.v3.PbConfStateDecSize",
+            "Proof.go_etcd_io.raft.v3.PbMsgDecRt",
+            "Proof.go_etcd_io.raft.v3.PbMsgDecSize",
             "Spec.go_etcd_io.raft.v3.raftpb.Message__PbModelDecode",
             "Spec.go_etcd_io.raft.v3.raftpb.Message__PbModelDecodeField",
             "Spec.go_etcd_io.raft.v3.raftpb.Message__PbModelUnmarshal",
@@ -335,7 +349,14 @@ NOT_NOAX = {"Proof.go_etcd_io.raft.v3.raftpb.CCEnumName", "Proof.go_etcd_io.raft
             "Spec.go_etcd_io.raft.v3.raftpb.SnapshotMetadata__PbModelSize",
             "Spec.go_etcd_io.raft.v3.raftpb.SnapshotMetadata__PbModelAppend",
             "Spec.go_etcd_io.raft.v3.raftpb.Snapshot__PbModelSize",
-            "Spec.go_etcd_io.raft.v3.raftpb.Snapshot__PbModelAppend"}
+            "Spec.go_etcd_io.raft.v3.raftpb.Snapshot__PbModelAppend",
+            # (#37 stage S3d, helper pb37-h-msgenc) `Message`'s encoder methods (`PbMsgEnc.lean`)
+            "Proof.go_etcd_io.raft.v3.PbMsgEnc",
+            "Spec.go_etcd_io.raft.v3.raftpb.Message__PbModelSize",
+            "Spec.go_etcd_io.raft.v3.raftpb.Message__PbModelAppend",
+            "Spec.go_etcd_io.raft.v3.raftpb.Message__PbModelIsNil",
+            "Spec.go_etcd_io.raft.v3.raftpb.Message__PbModelMergeFrom",
+            "Spec.go_etcd_io.raft.v3.raftpb.Message__PbModelClone"}
 
 
 def raft_api_roots():

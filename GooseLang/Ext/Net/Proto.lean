@@ -503,6 +503,18 @@ instance readDead_persistent cn s : Persistent (readDead (Gg := Gg) cn s) := by
 instance readDead_timeless cn s : Timeless (readDead (Gg := Gg) cn s) := by
   unfold readDead; infer_instance
 
+/-- The end `s` of `cn` is closed (persistent): a `Close` of it returned (`close_closed_au`), and no
+step reopens an end. Every later `Write` at `s` writes nothing, so it needs no protocol fact
+(`write_acc_closed`): what lets a writer that closes its end after a failed, possibly partial,
+`Write` (grpc's `serverTransport.write`) leave the end to other writers whatever it holds. -/
+def endClosedLb (cn : Nat) (s : Bool) : IProp GF :=
+  iprop(∃ γ, connElem cn γ ∗ monoNatLbOwn (γ.c s) 1)
+
+instance endClosedLb_persistent cn s : Persistent (endClosedLb (Gg := Gg) cn s) := by
+  unfold endClosedLb; infer_instance
+instance endClosedLb_timeless cn s : Timeless (endClosedLb (Gg := Gg) cn s) := by
+  unfold endClosedLb; infer_instance
+
 end defs
 
 
@@ -2092,6 +2104,72 @@ theorem closeWrite_au (cn : Nat) (s : Bool) :
   · ipureintro; exact ⟨dirOk_closeWrite Hok Hc, rfl, fun hd => closeWriteOutcome_dead hd Hc, id⟩
   imodintro
   ipureintro; exact ⟨d, Hc⟩
+
+/-- `close_au`, which also gives that the end is closed (`endClosedLb`). -/
+theorem close_closed_au (cn : Nat) (s : Bool) :
+    connIs (Gg := Gg) cn ⊢
+      |={⊤,∅}=> ∃ st d, netEnd NG cn s st ∗ netDir NG cn s d ∗
+        ∀ res st' d', ⌜CloseOutcome st d res st' d'⌝ -∗ netEnd NG cn s st' -∗
+          netDir NG cn s d' ={∅,⊤}=∗ ⌜∃ st d, CloseOutcome st d res st' d'⌝ ∗ endClosedLb cn s := by
+  unfold connIs
+  iintro ⟨%γ, #He, #Hreg⟩
+  imod reg_open_full cn γ s s $$ Hreg He
+    with ⟨%st, %d, %W, %R, %x, %c, Hend, Hdir, HwQ, Hr, Hrd, Hx, Hcc, %Hok, Hcl⟩
+  iapply fupd_mask_intro Std.LawfulSet.empty_subset
+  iintro Hmask
+  iexists st, d
+  iframe Hend Hdir
+  iintro %res %st' %d' %Hc Hend Hdir
+  imod Hmask
+  imod mono_nat_own_update (GF := GF) (max c 1) (Nat.le_max_left _ _) $$ Hcc with ⟨Hcc, #Hclb⟩
+  have hp : DirOk d' W R ∧ (1 ≤ x → d'.dead) ∧ (1 ≤ max c 1 → st'.closed = true) :=
+    ⟨dirOk_close Hok.1 Hc, fun hx => closeOutcome_dead (Hok.2.1 hx) Hc,
+      fun _ => closeOutcome_closed Hc⟩
+  rw [← closeOutcome_rdl Hc]
+  imod Hcl $$ Hend Hdir HwQ Hr Hrd Hx Hcc %hp with -
+  imodintro
+  isplitr
+  · ipureintro; exact ⟨st, d, Hc⟩
+  · unfold endClosedLb
+    iexists γ
+    iframe He
+    iapply monoNatLbOwn_le 1 (Nat.le_max_right _ _) $$ Hclb
+
+/-- `write_acc` at a closed end (`endClosedLb`), with no protocol fact: every step of the `Write`
+counts no byte (`WriteOutcome` at a closed end), so the writer's `sendTok` stays what it was,
+whatever it holds (a partial frame of a failed `Write` before the close). -/
+theorem write_acc_closed (cn : Nat) (s : Bool) (P : Proto GF) (W0 bs : List w8) :
+    endClosedLb cn s ⊢
+      □ (∀ (w rs : List w8), ⌜w ++ rs = bs⌝ -∗ writeP (Gg := Gg) cn s P W0 w none -∗
+        |={⊤,∅}=> ∃ st0 d, netEnd NG cn s st0 ∗ netDir NG cn s d ∗
+          ∀ k res d', ⌜WriteOutcome st0 d rs k res d'⌝ -∗ netEnd NG cn s st0 -∗
+            netDir NG cn s d' ={∅,⊤}=∗ writeP cn s P W0 (w ++ rs.take k) res) := by
+  unfold endClosedLb
+  iintro ⟨%γ', #He', #Hclb⟩
+  imodintro
+  iintro %w %rs %_hw Htok
+  unfold writeP sendTok connH
+  icases Htok with ⟨%γ, %Pd, %Pa, ⟨#He, #Hreg, #Hai, #Hm⟩, %hP, Hw⟩
+  icases connElem_agree cn γ γ' $$ He He' with %hγ
+  subst hγ
+  imod reg_open_full cn γ s s $$ Hreg He
+    with ⟨%st, %d, %W, %R, %x, %c, Hend, Hdir, HwQ, Hr, Hrd, Hx, Hcc, %Hok, Hcl⟩
+  icases monoNatLbOwn_valid (γ.c s) 1 c 1 $$ Hcc Hclb with %hv
+  have hcl : st.closed = true := Hok.2.2 hv.2
+  iapply fupd_mask_intro Std.LawfulSet.empty_subset
+  iintro Hmask
+  iexists st, d
+  iframe Hend Hdir
+  iintro %k %res %d' %Hwo Hend Hdir
+  imod Hmask
+  obtain ⟨rfl, -, rfl⟩ : k = 0 ∧ res = some .closed ∧ d' = d := by
+    simpa only [WriteOutcome, hcl, ↓reduceIte] using Hwo
+  imod Hcl $$ Hend Hdir HwQ Hr Hrd Hx Hcc %Hok with -
+  imodintro
+  iexists γ, Pd, Pa
+  rw [List.take_zero, List.append_nil]
+  iframe He Hreg Hai Hm Hw
+  ipureintro; exact hP
 
 /-- The update `net.Conn.SetDeadline.spec` takes (and the read and write deadlines': kind `k`), from
 the end's `rdlTok` (whoever sets the end's read deadline holds it), which it gives back with the

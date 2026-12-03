@@ -54,7 +54,7 @@ theorem raftpb.ConfChangeV2.PbModelSize.wp_proof
   icases Hm with ⟨%pt, %sc, %ls, %cs, %Hl, HT, #HTc, HS, Hs, #Hch, HC, #HCc, #Hpb⟩
   ihave #Hpb0 := Hpb
   iunfold pbMsg at Hpb0
-  icases Hpb0 with ⟨#Hinv, ⟨%us, #HU, #HUs⟩, %Huf⟩
+  icases Hpb0 with ⟨⟨%γ, #Hinv⟩, ⟨%us, #HU, #HUs⟩, %Huf⟩
   ihave %Hll := BigSepL2.bigSepL2_length $$ Hch
   wp_auto
   simp only [decide_eq_false Hl]
@@ -64,7 +64,7 @@ theorem raftpb.ConfChangeV2.PbModelSize.wp_proof
   all_goals try (
     wp_apply (wp_LoadInt32 _ (DFrac.own 1))
     iinv Hinv with >Hi Hclose
-    icases Hi with ⟨%st, %sc0, Hst, Hsc⟩
+    icases Hi with ⟨%st, %sc0, %o, Hst, Hsc, Ho⟩
     iapply fupd_mask_intro (show (∅ : CoPset) ⊆ ⊤ \ ↑pbN from Std.LawfulSet.empty_subset)
     iintro Hclose2
     inext
@@ -72,8 +72,8 @@ theorem raftpb.ConfChangeV2.PbModelSize.wp_proof
     iframe Hsc
     iintro Hsc
     imod Hclose2 with -
-    imod Hclose $$ [Hst Hsc] with -
-    · inext; iexists st, sc0; iframe
+    imod Hclose $$ [Hst Hsc Ho] with -
+    · inext; iexists st, sc0, o; iframe
     imodintro
     wp_auto
     wp_if_destruct
@@ -126,7 +126,8 @@ theorem raftpb.ConfChangeV2.PbModelSize.wp_proof
       wp_apply (wp_load_slice_index (V := Loc) sc (sint.Z (W64 (j : Int))) ls dq x h0) $$ [Hs] as Hs
       · iframe; ipureintro; rw [hsj]; exact hx
       try wp_auto
-      wp_apply (wp_SizeS x DFrac.discard ch _) $$ [$Hx] as %k ⟨-, %Hk⟩
+      wp_apply (wp_SizeS x DFrac.discard ch _ false) $$ [$Hx] as %k ⟨-, %Hk, -⟩
+      · simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
       try wp_auto
       wp_apply wp_SizeVarint
       try wp_auto
@@ -143,7 +144,7 @@ theorem raftpb.ConfChangeV2.PbModelSize.wp_proof
       have hbs : cc2Size ⟨tr, chs, ctx, u⟩ = optVarintSize (tr.map enumVarint) + cc2ChSize chs +
           optLenSize ctx + u.length := rfl
       have hn := Hn hq hb
-      have hk := Hk (by subst hQ; exact hq) (by omega)
+      have hk := Hk (Or.inl (by subst hQ; exact hq)) (by omega)
       have hn' : sint.Z nv =
           ((optVarintSize (tr.map enumVarint) + cc2ChSize (chs.take j) : Nat) : Int) := by
         rw [hn]; push_cast; rfl
@@ -175,7 +176,7 @@ theorem raftpb.ConfChangeV2.PbModelSize.wp_proof
         wp_apply (wp_StoreInt32 _ _)
         iinv Hinv with >Hi Hclose
         try (exact CoPset.subseteq_top)
-        icases Hi with ⟨%st, %sc1, Hst, Hsc⟩
+        icases Hi with ⟨%st, %sc1, %o, Hst, Hsc, Ho⟩
         iapply fupd_mask_intro (show (∅ : CoPset) ⊆ ⊤ \ ↑pbN from Std.LawfulSet.empty_subset)
         iintro Hclose2
         inext
@@ -183,8 +184,9 @@ theorem raftpb.ConfChangeV2.PbModelSize.wp_proof
         iframe Hsc
         iintro Hsc
         imod Hclose2 with -
-        imod Hclose $$ [Hst Hsc] with -
-        · inext; iexists st, _; iframe
+        imod Hclose $$ [Hst Hsc Ho] with -
+        · inext; iexists st, _, o; iframe Hst Hsc
+          iapply pbCacheSt_false_any _ (fun _ _ _ => .rfl); iexact Ho
         imodintro
         wp_auto
         iapply HΦ

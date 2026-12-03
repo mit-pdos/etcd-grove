@@ -30,7 +30,7 @@ set_option goose.wp.extras true
 
 theorem proto.SizePb.wp_proof : proto.SizePb.spec (GF := GF) (hG := hG) := by
   intro I hI l c
-  obtain ⟨hty, -, fresh, wp_Size, -⟩ := pbRegistryOk I hI
+  obtain ⟨hty, -, fresh, -, wp_Size, -⟩ := pbRegistryOk I hI
   wp_start as #Hro
   ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
   · iPkgInit

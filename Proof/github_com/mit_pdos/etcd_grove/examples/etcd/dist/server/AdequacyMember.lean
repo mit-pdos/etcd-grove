@@ -12,8 +12,9 @@ deployment's literal (`wp_deploymentLit`), then `MainDeployment.wp_proof` with e
 proved ones (`MainDeploymentLogger`, `ConfigOf`, `MainLogger` and its leaves, `deployment`'s `wp_WellFormed`,
 `EtcdServer.wp_Start`, `ReadyNotify`, `net.Listen.wp_proofProto` over Net's `Listen`, `holdForever` over
 `time.Sleep`, `zap.NewNop`) and the interim trust-boundary axioms `NewServer_dist.wp_proof`,
-`NewPeerHandler_dist.wp_proof`, `PeerServe_dist.wp_proof`, `Serve_dist.wp_proof`, `bootstrap.wp_proof_dist` and
-(and `proto.wp_MarshalBootConfChange`, as putgetK's; `os.Getenv.wp_proofEnv` until env80). Each interim axiom enters
+`NewPeerHandler_dist.wp_proof`, `PeerServe_dist.wp_proof`, `Serve_dist.wp_proof`, `bootstrap.wp_proof_dist`
+(and `os.Getenv.wp_proofEnv` until env80; `proto.wp_MarshalBootConfChange`, as putgetK's, is passed too, an
+axiom until 2026-12-03 and since a theorem over the protobuf model, #37 S3d). Each interim axiom enters
 here only, as its spec is a hypothesis of the proof that uses it.
 
 Its one hypothesis beyond `EtcdBootNC`'s premises: the scope `Hauth : d.cfg.auth = true → lm = .revocable →

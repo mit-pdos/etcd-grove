@@ -105,8 +105,7 @@ theorem optCell_recCell {V : Type} [ZeroVal V] [TypedPointsto (GF := GF) V] (p :
 
 theorem pbMsg_walCsHidden (p : Loc) (uf : List w8) :
     pbMsg (GF := GF) raftpb.ConfState p uf ⊢ walCsHidden p uf := by
-  unfold pbMsg walCsHidden
-  simp only [pbN, PbGoType.goTy, pbSchemaOf_confState]
+  unfold walCsHidden
   exact .rfl
 
 /-- **A frozen raft conf state is the WAL's** (the same fields; raft's `pbMsg` at the conf state's schema is
@@ -154,26 +153,19 @@ theorem walSnapAt_storageLit (Mr : WalMarshal) (m : SnapMetaC) (l pi pt pc : Loc
   ipersist Index
   ipersist Term
   ipersist ConfState
-  imod inv_alloc (nroot.@"protobuf") ⊤ (iprop(∃ (st : google_golang_org.protobuf.internal.impl.MessageState)
-      (sc : w32) (us : GoSlice),
-    l.[walpb.Snapshot, go!"state"] ↦ st ∗ l.[walpb.Snapshot, go!"sizeCache"] ↦ sc ∗
-      l.[walpb.Snapshot, go!"unknownFields"] ↦ us ∗ us ↦* ([] : List w8))) $$ [state sizeCache unknownFields]
+  ihave Hnil := ownSlice_nil (V := w8) (GF := GF) (DFrac.own 1)
+  imod snapHidden_alloc l st sc slice.nil [] ⊤ (ufWire_nil _) $$ state sizeCache unknownFields Hnil
     with #Hinv
-  · inext
-    iexists st, sc, slice.nil
-    iframe
-    iapply ownSlice_nil
   imodintro
   iunfold walSnapAt
   iexists metaWalC m
   isplitl
   · iunfold walSnapRoC
     iexists pi, pt, pc
-    simp only [metaWalC, hi, ht, recCell, snapHidden]
+    simp only [metaWalC, hi, ht, recCell]
     isplitr
     · ipureintro; exact Hln
     iframe #
-    ipureintro; exact ufWire_nil _
   ipureintro
   refine ⟨metaWalC_model m, ?_, ?_, ?_, henc⟩
   · simp only [metaWalC, hi, SnapMetaC.model, Option.getD_some]
