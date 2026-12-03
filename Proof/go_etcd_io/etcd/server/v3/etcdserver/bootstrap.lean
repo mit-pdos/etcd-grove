@@ -213,7 +213,7 @@ theorem bootstrap.wp_proof
   wp_apply (hExist cfg) $$ [Hwa] as Hwp
   · iframe #; iunfold bootFs.walPart; iframe Hwa; ipureintro; exact Hwd
   -- `bootstrapBackend(cfg, false)`
-  wp_apply (hBack cfg N γ.cl Hlen Hcok Hwb Hdb) $$ [Hfg Hvoff Hff] as %bkl %berr
+  wp_apply (bootstrapBackend.spec_fresh hBack cfg N γ.cl Hlen Hcok Hwb Hdb) $$ [Hfg Hvoff Hff] as %bkl %berr
     ⟨%Hberr, %bk, %γA, %cil, %d, %D, Hbk, %Hbk0, Hrows, Hnew, Hwbt⟩
   · iframe Hfg Hvoff Hff Htp; iframe #
   subst Hberr
@@ -339,7 +339,7 @@ theorem bootstrap.wp_proof
     iframe Hvcn HclBe Hmem Hcl Hrc Hcid Hclg Hmembers Hisc
   isplitl [Hthr Happ Hown Hrt HmetaB Hlate Hpath]
   · iunfold bootBackendRows
-    iframe Hthr Happ Hown Hrt HmetaB Hlate Hpath HisCI Hcons Hbh HmetaSnap HhkAt Hbfile
+    iframe Hthr Happ Hown Hrt HmetaB Hlate Hpath HisCI HbtEnd Hcons Hbh HmetaSnap HhkAt Hbfile
     ipureintro; exact ⟨Hci, HγB, Hbe⟩
   · iunfold bootBackendNew
     iexact Hnew
