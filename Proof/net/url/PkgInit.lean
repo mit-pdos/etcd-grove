@@ -11,6 +11,7 @@ module
 public import GeneratedProof.net.url
 public import Perennial.Proof.ProofPrelude
 public import Perennial.Proof.strings.Base
+public import Perennial.Proof.fmt.Base
 public import Proof.net.url.Escape
 
 @[expose] public section

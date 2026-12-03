@@ -1,0 +1,5 @@
+# Names only (mit-pdos/etcd-grove#81 D5, 2026-12-02): what `net/url.parseHost`'s body names, on the
+# branches `url.Parse.spec`'s premise excludes (`Proof/net/url/Defs.lean`, `parseOk`). No package
+# translated here imports this one, so its initializer never runs.
+translate = ["!*"]
+imports = ["!*"]
