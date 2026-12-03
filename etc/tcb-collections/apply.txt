@@ -29,7 +29,6 @@ opaque apply.semverAtMostServer
 opaque apply.semverIsCore
 opaque apply.semverNorm
 opaque apply.semverValid
-opaque lease.leaseEnc
 opaque mvcc.kvEncode
 opaque mvcc.viewFk
 opaque prometheus.vecLabels

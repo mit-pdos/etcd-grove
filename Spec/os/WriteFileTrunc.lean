@@ -7,7 +7,8 @@ its remove). `OpenFile(d/b, O_WRONLY|O_CREATE|O_TRUNC, perm)` of the existing fi
 `trFile`), the empty `Write` (no effect), `Close`.
 
 * `os.WriteFile.specTruncS`: a fraction of a claim on names containing `b`, the file held whole
-  (`trFile i False`, what a truncation keeps); no claim changes, the file still held whole.
+  (`trFile i False`, what a truncation keeps); no claim changes, the file still held whole; (bootstrap restart
+  S5, 2026-12-03) the error one `fmt` formats (`fmtErrorOkOrNil`, as `specEmptyS`'s), for `TouchDirAll`'s `%w`.
 
 Proved in `Proof/os/WriteFileTrunc.lean`. Lean-first.
 -/
@@ -41,8 +42,8 @@ abbrev os.WriteFile.specTruncS : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.os ∗ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗ osNames j N dqn h ∗
       trFile i False ∗ sl ↦*{dqs} ([] : List w8) }}
     (App (App (App (Val (@! os.WriteFile)) (Val #(child d b))) (Val #sl)) (Val #perm))
-  {{ (err : GoInterface), RET #err; osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗ osNames j N dqn h ∗
-      trFile i False ∗ sl ↦*{dqs} ([] : List w8) }}
+  {{ (err : GoInterface), RET #err; fmtErrorOkOrNil err ∗ osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗
+      osNames j N dqn h ∗ trFile i False ∗ sl ↦*{dqs} ([] : List w8) }}
 
 end spec
 

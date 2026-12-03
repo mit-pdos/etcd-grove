@@ -439,6 +439,36 @@ theorem optsAtS_bolt (l : Loc) (dq : DFrac) (o : OptsM) (hok : o.ok) (hne : o.no
   iexists v'; iframe Hv'; ipureintro
   exact ⟨f, hf, hb', by rw [n1', hne.1], by rw [n2', hne.2.1], rfl⟩
 
+/-- (KC-15) **The options with both sync fields `u`, as bbolt's** `optsAtNoErrS` at the sync index `!u`
+(`Open.spec`'s: when `u` is `false` the database syncs). -/
+theorem optsAtS_boltS (l : Loc) (dq : DFrac) (o : OptsM) (u : Bool) (hok : o.ok) (hne : o.noErr) :
+    optsAtS (GF := GF) l dq o u u ⊢ ∃ f : w64, ⌜(o.toBolt false f).ok⌝ ∗
+      bbolt.optsAtNoErrS l dq (o.toBolt false f) (!u) ∗
+      (bbolt.optsAtNoErrS l dq (o.toBolt false f) (!u) -∗
+        ∃ x : w64, optsAt l dq { o with initialMmapSize := x }) := by
+  unfold optsAtS bbolt.optsAtNoErrS
+  iintro ⟨%v, Hv, %hv⟩
+  obtain ⟨⟨f, hf, hb, h1, h2, h3⟩, hns, hngs⟩ := hv
+  iexists f
+  isplitr
+  · ipureintro
+    obtain ⟨k1, k2, k3, k4⟩ := hok
+    exact ⟨k1, k2, k3, rfl, hf, k4⟩
+  isplitl [Hv]
+  · iexists v; iframe Hv; ipureintro
+    obtain ⟨n1, n2, n3⟩ := hne
+    refine ⟨hb, ⟨?_, ?_, ?_⟩, fun hu => ?_⟩
+    · rw [h1]; exact n1
+    · rw [h2]; exact n2
+    · rw [h3]; exact n3
+    · cases u <;> simp_all
+  iintro ⟨%v', Hv', %hv'⟩
+  obtain ⟨hb', ⟨n1', n2', -⟩, -⟩ := hv'
+  iexists v'.InitialMmapSize'
+  unfold optsAt
+  iexists v'; iframe Hv'; ipureintro
+  exact ⟨f, hf, hb', by rw [n1', hne.1], by rw [n2', hne.2.1], rfl⟩
+
 end preds
 
 

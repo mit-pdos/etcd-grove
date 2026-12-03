@@ -70,6 +70,30 @@ def bootClusterDoneR (c be : Loc) (cid : w64) (mem : GMap w64 apply.MemberM) : I
     "HclBe" ∷ clusterBeOn c be ∗
     "Hmem" ∷ membership.clusterMem c mem)
 
+/-- (bootstrap restart S5, 2026-12-03, sixth session) **The constructor's post with the tracked buckets idle**
+(`backend.newPostK` with `rbOwnIn` of every bucket in place of `rbOwn`): what `Finalize` leaves (its `SetBackend`
+and `Recover` hand the idle part back), so that a restart's `bootstrap` can read the membership buckets after it
+(`buildConfStateFromV3store`, whose read takes them idle). `bootNewPostIn_newPostK` forgets the idleness. -/
+def bootNewPostIn (γ : backend.BNames) (P : backend.BParams) (W Pk K : backend.BNames → IProp GF) (b : Loc)
+    (D : backend.Data) : IProp GF :=
+  iprop(backend.isBackend γ P (W γ) (Pk γ) b ∗ backend.isStopChansM γ P (W γ) (Pk γ) b none ∗ K γ ∗
+    backend.bViewC γ 1 (backend.vData P (D, ⟨∅, W64 0⟩)) true ∗ backend.plHook γ func.nil ∗
+    backend.rbOwnIn γ (fun _ => True) (backend.rbData P D) ∗
+    ([∗list] _x ∈ List.replicate backend.rdSlotsN (), backend.rdTok γ P b) ∗
+    backend.dlInit γ ∗ backend.fkCl γ P D ∗ backend.srSlot b ∗ backend.rbClaimToks γ P (fun _ => True))
+
+theorem bootNewPostIn_newPostK (γ : backend.BNames) (P : backend.BParams) (W Pk K : backend.BNames → IProp GF)
+    (b : Loc) (D : backend.Data) :
+    bootNewPostIn (GF := GF) γ P W Pk K b D ⊢ backend.newPostK γ P W Pk K b D := by
+  iunfold bootNewPostIn
+  iunfold backend.newPostK
+  iunfold backend.newPostKM
+  iintro ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11⟩
+  iframe H1 H2 H3 H4 H5 H7 H8 H9 H10 H11
+  iunfold backend.rbOwn
+  iapply backend.rbOwnIn_part
+  iexact H6
+
 /-- **The version slot of a loaded version**: `c.version` nil (the ghost variable at `false`) or a
 read-only version whose rendering parses (at `true`), at a fresh ghost variable; (AR-8) with the apply
 thread's half of it at the same value. -/

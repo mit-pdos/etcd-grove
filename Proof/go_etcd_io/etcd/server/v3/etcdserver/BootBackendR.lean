@@ -49,6 +49,9 @@ def bootBackendRowsR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bk :
     "Happ" ∷ ciApplying cil (W64 0) (W64 0) ∗ "Hown" ∷ ciOwner cil bk.be' ∗
     "Hrt" ∷ ciRaftTerm γA.ci (W64 0) ∗
     "HmetaB" ∷ (metaSlot d.γB d.P d.be -∗ applyMeta γA bk.be') ∗
+    -- (bootstrap restart S5, 2026-12-03, seventh session) the persistent part of the meta reads at the backend's
+    -- names, for the restart's `bootstrapWALFromSnapshot` (its reads at the pure view, `bootMetaAt_gate`)
+    "#HbootM" ∷ bootMetaAt γA d.γB d.P d.be bk.be' ∗
     "%HγB" ∷ ⌜γA.ph.bopn = d.γB.opn ∧ γA.ph.bcls = d.γB.cls⌝ ∗
     "#HmetaSnap" ∷ □ (∀ (π : ApplyPhys) (γB : backend.BNames) (P : backend.BParams) (D : backend.Data),
         ⌜ciKeys P ∧ metaIs D π.m0 ∧ metaRaftTermOf D = π.rk0 ∧ π.bwb = γB.wb ∧ π.bopn = γB.opn⌝ -∗

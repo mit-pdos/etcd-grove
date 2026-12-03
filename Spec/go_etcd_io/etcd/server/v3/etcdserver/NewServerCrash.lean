@@ -5,7 +5,10 @@ phase, 2026-11-24; `notes/etcd-dist-d6.md` §2). A third spec of `NewServer` (`e
 **What it is.** `NewServer.specR` (the graceful restart) with the stopped image `srvDiskImageAt`
 replaced by the crash image `srvCrashImageAt` (`InvCrashImage.lean`: the backend's index may be above
 the WAL's commit, the WAL's read facts carried, the id's vacancy unarmed, any storage registry) and
-`bootstrapRestartContract` by `bootstrapCrashContract` (its generalization to such images). The post
+`bootstrapRestartContract` by `bootstrapCrashContract` (its generalization to such images). (Bootstrap restart S5,
+2026-12-03, twelfth session; approved, coordinator-E #50 7370266248) The crash contract is not a premise: it is proved
+from `bootstrap`'s code (`bootstrap.specCrashContract`, the server Link's `wp_bootstrapCrashContract`), which the proof
+takes, so the spec takes the deployment's names it is stated for (`γ.vs` the sorted boot peers, `id`'s, `dir`). The post
 is `specR`'s word for word, beside raft's crash token of the vacancy `NewServer` arms (`nodeCrashTok`,
 T4: the generation keeps it for its next crash, `nodeCrash`) and the snapshot directory's crash token
 (`srvSnapKeep`, D-T7-2): the restarted incarnation's built part `srvBuiltR` at the restart's apply
@@ -24,6 +27,7 @@ module
 
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.NewServer
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvCrashImage
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootValues
 
 @[expose] public section
 
@@ -84,13 +88,29 @@ abbrev NewServer.specC : Prop :=
   -- dedicated WAL directory (wal-link P2)
   bootCfgOk cfg → cfg.ForceNewCluster' = false → cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' →
   N + 7 + bootWB ≤ backend.wbInit →
+  -- (AR-10, bootstrap restart S5, 2026-12-03) the image's storage registry empty (fresh after a crash;
+  -- `bootstrapCrashContract`'s premise)
+  M = ∅ →
+  -- (G7, bootstrap restart S5, 2026-12-03) the backend file exists when the image is in the `.snap.db`
+  -- recovery's window (`bootstrapCrashContract`'s second case)
+  (uint.nat i < σ.b → D ≠ ∅) →
+  -- (bootstrap restart S5, 2026-12-03, twelfth session; approved, coordinator-E #50 7370266248) the deployment's names
+  -- as `bootstrap.specCrashContract` takes them (at `ps := γ.vs`): `bootstrap`'s crash contract is proved from its code
+  -- (`bootstrapCrashContract_of_core`), so the proof gets it from `#Hpkg` in place of a premise `#HbootC`
+  γ.vs = bootGo.ps U cfg.InitialClusterToken' →
+  γ.vs ≠ [] → γ.vs.Nodup → W64 0 ∉ γ.vs → id ∈ γ.vs → srvBootLogOk γ.vs γ.boot →
+  id = bootGo.id cfg U → bootGo.idRaftOk cfg U →
+  (∀ f ∈ γ.vs, ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs = some (dir f)) →
   letI : MemStorReg GF := ⟨γ.reg⟩
   {{ "#Hpkg" ∷ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       "Htok" ∷ threadTok ∗
       "#Hfg" ∷ isFeatureGate cfg.ServerFeatureGate' ∗
       "#Hlcp" ∷ featureIs cfg.ServerFeatureGate' go!"LeaseCheckpoint" false ∗
-      -- `bootstrap`'s contract on a data directory a crash (or a stop) left
-      "#HbootC" ∷ bootstrapCrashContract cfg U γ id N dir ∗
+      -- (bootstrap restart S5, 2026-12-03) `bootstrap`'s graceful contract, on a data directory a stop left: a crash
+      -- image that is a graceful one carries the graceful files (`srvFilesCH`), not the crash contract's (`srvFilesRTA`
+      -- at a named area with its share), so that case restarts through this one (`NewServer.wp_proofC`). (Twelfth
+      -- session) The crash contract is no longer a premise (`#HbootC`): the proof has it from `#Hpkg`.
+      "#HbootG" ∷ bootstrapRestartContract cfg U γ id N dir ∗
       "#Hzlg" ∷ zapLoggerOk cfg.Logger' ∗
       "#Hvoff" ∷ ⌜EtcdVerifyOff (GF := GF)⌝ ∗
       "#Hcfgro" ∷ bootCfgRO cfg U ∗

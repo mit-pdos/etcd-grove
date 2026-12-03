@@ -31,6 +31,23 @@ One entry per defect, newest first, in this format:
   the axiom.
 - **Decision.** coordinator-E approved the fix (#81 7370745960). Applied.
 
+## 2026-12-03: `NewServer.specC` took the crash contract as a premise its caller cannot discharge (#34 bootstrap restart S5)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/NewServerCrash.lean` (`NewServer.specC`, proved WIP by
+  `NewServer.wp_proofC`, unlinked); the interim law `bootstrapCrashContract.law` (`CrashInterim.lean`). (SpecPlan has
+  no counterpart of the crash contract.)
+- **Defect.** `specC` took `#HbootC ∷ bootstrapCrashContract cfg U γ id N dir`, a statement about `bootstrap`'s code
+  that its caller (the crash image's producer, etcd-grove-03) could only take from the interim law, not from anything
+  it holds; since the twelfth S5 session the contract is proved from `bootstrap`'s code
+  (`bootstrapCrashContract_of_core`, the server Link's `wp_bootstrapCrashContract`), so the premise is a proof
+  obligation `specC`'s proof can meet itself.
+- **Evidence.** `notes/bootstrap-restart-s5.md`, Packet (S5), "`NewServer.specC` without `#HbootC`" (before/after).
+- **Change.** `specC` drops `#HbootC`; it takes instead the law's premises on the deployment's names at `ps := γ.vs`
+  (`γ.vs = bootGo.ps U cfg.InitialClusterToken'`, `γ.vs ≠ []`, `γ.vs.Nodup`, `W64 0 ∉ γ.vs`, `id ∈ γ.vs`,
+  `srvBootLogOk γ.vs γ.boot`, `id = bootGo.id cfg U`, `bootGo.idRaftOk cfg U`, the peer URLs `dir`); `wp_proofC` takes
+  `∀ [MemStorReg GF], bootstrap.specCrashContract` (the Link's `wp_bootstrapCrashContract`) and gets the contract from
+  `#Hpkg`. `bootstrapCrashContract.law` deleted (no users). `#HbootG` (the graceful contract) unchanged.
+- **Decision.** Approved, coordinator-E 7370266248 (etcd-grove-03 agreed, #50 7370252236).
 ## 2026-12-03: raftpb `ConfChange`'s and `ConfChangeV2`'s `PbModelUnmarshal` failure post gives the message back (#37 S3d, helper pb37-h-s3d-enc)
 
 - **Spec.** `Spec/go_etcd_io/raft/v3/raftpb/ConfChange__PbModelUnmarshal.lean`,
@@ -13511,3 +13528,23 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   `nil` or `insecure`'s `info{CommonAuthInfo{1}}`. Two additions to the text above, for the axiom review:
   `nil` addresses (a weaker claim), and `HasExt netExt` (the net model's `TCPAddr.String` is an operation
   of the net extension; carried in the definition so that no linked theorem gains the instance).
+## 2026-12-02: `storage.openMmapOk` gains `cfg.MemoryMlock' = false`; bbolt's `Open.spec` and `backend.New`'s posts give `boltSyncs`/`dbOpts` (KC-15)
+
+- **Spec.** `Proof/go_etcd_io/etcd/server/v3/storage/InvOpen.lean` (`openMmapOk`, a conjunct of `openPre`, hence of
+  `storage.OpenBackend.spec`'s and `OpenSnapshotBackend.spec`'s pre, and of `bootCfgOk`); `Spec/go_etcd_io/bbolt/Open.lean`
+  (`Open.spec`); `Spec/.../storage/backend/{New,newBackend}.lean` (`newOutM`).
+- **Defect.** (1) `newBackend` sets `bcfg.Mlock = cfg.MemoryMlock`, and `backend.New.spec` (over bbolt's proved `Open`,
+  which does not model `mlock`) needs it false; `openPre` left `MemoryMlock` to the opaque `dbOpensOk`, which no proof
+  can use, so `OpenBackend` was unprovable with its body (KC-14). (2) `OpenBackend`'s plain post gives `dbOpts` (the
+  `DB`'s `NoSync`/`NoGrowSync` false), which neither bbolt's `Open.spec` nor `New`'s post gave.
+- **Evidence.** `notes/k8s-crash-scope.md` § KC-14.
+- **Change.** (1) `openMmapOk cfg` gains `∧ cfg.MemoryMlock' = false` (`openMmapOk_of_quota_zero` and
+  `etcdstart.bootCfgOk_of` take it; every caller discharges it by `rfl` from the workloads' fixed configuration literal,
+  etcd's default; no top-level statement's text changes). (2) bbolt's `Open.spec` takes the options' sync fields
+  (`optsAtNoErrS … sy`: when `sy`, `NoSync` and `NoGrowSync` are off) and its success arm gains
+  `⌜sy = true⌝ -∗ boltSyncs γ` (OptsM records neither field, so the brief's `o.noSync` became the index `sy`);
+  `newOutM` takes `noFsync` and its plain arm is `⌜noFsync = false⌝ -∗ dbOpts γ.db` (stronger posts of `newBackend`
+  and `New`). (3) `openPre`'s pure part gains `cfg.DataDir'.length < 2 ^ 60`, the premise of `cfg.BackendPath()`'s
+  spec (`filepath.Join`'s), which `OpenBackend`'s body calls; both callers (`bootstrapBackend`, `applySnapshot`'s
+  walk) already hold it. Then `storage.OpenBackend` is proved with its body and its axiom deleted.
+- **Decision.** etcd-grove-03, 2026-12-02 (#50). Untrusted; no axiom or `sorry`.
