@@ -7,7 +7,7 @@
 premises that hold together with `Robust`'s antecedents (one fresh machine, its extension `idIssueExt`
 in any state). It has no premise of its own (2026-11-28: the Iris premise `Hprem`, `proto.Marshal`'s
 contract at the bootstrap log's conf changes, is now the trust-boundary axiom
-`proto.MarshalBootConfChange.wp_proof`; the bootstrap log's pure facts, a premise until 2026-11-24, are
+`proto.wp_MarshalBootConfChange`; the bootstrap log's pure facts, a premise until 2026-11-24, are
 proved, `tracecheck.bootLogFacts_bootLog`). Checked by `etc/premise-witness.py`.
 
 The `fips140` premise (an opaque fact about the run's environment, `crypto.fips140.godebugFips140`)

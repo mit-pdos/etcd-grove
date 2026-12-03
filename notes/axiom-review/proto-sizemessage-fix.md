@@ -44,3 +44,10 @@ The responses are excluded because `msgPtsCC` holds only their pointers.
   `netRecv`'s `N.Sz → … → msgSizeOk c` is unchanged (discharged unconditionally).
 
 The trust base's count does not change (one axiom's text).
+
+## 2026-12-03: form 1 without responses (#37 S3d)
+
+Form 1 (over `msgPtsC`) took any `ms`, but `proto.Size` reads every response's fields and `msgPtsC`
+holds only their pointers: a racy read admitted (ledger 2026-12-03, approved #37 7369582580). It now
+takes `ms.resps = []`, as form 2 takes `c.resps = []`. Its callers: `Process` (from `netRecv`'s
+`c.model`, no responses) and `Transport.Send` (from `sendMsg`'s `st.resps = []`).

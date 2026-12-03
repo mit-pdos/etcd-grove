@@ -90,10 +90,8 @@ theorem set3 (pre rest : List w8) (n : Nat) (hn : pre.length = n) (c0 c1 c2 : w8
   match rest, h with
   | [r0, r1, r2], _ => simp [List.set_append_right]
 
-/-- `NewEncoding`'s `decodeMap` after `i` rounds of its loop over the alphabet `s`: the inverse
-of `s`'s first `i` symbols, `0xff` elsewhere. -/
-def dmAfter (s : List w8) (i : Nat) : List w8 :=
-  (List.range i).foldl (fun m j => m.set (s.getD j 0).toNat (W8 (j : Int))) (List.replicate 256 (W8 255))
+-- `dmAfter`, `NewEncoding`'s `decodeMap`, is in `Base.lean` (#81 group S, 2026-12-03: the decoded
+-- bytes, `b64Dec`, are written in it).
 
 theorem dmAfter_succ (s : List w8) (i : Nat) :
     dmAfter s (i + 1) = (dmAfter s i).set (s.getD i 0).toNat (W8 (i : Int)) := by

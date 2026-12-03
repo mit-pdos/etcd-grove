@@ -359,11 +359,13 @@ LEAN_FIRST = {
     # raft's `with_tla` build (the parallel tree RaftTla/, project raft-tla of etc/goose.py): the
     # same proofs as `--raft`'s, compiled against that build (etc/gen-raft-tla.py), with the trace
     # hooks' own proofs and their helpers' (`traceEvent`, `traceNodeEvent`, ...), which exist in
-    # that build only. A module of the part is linked in place of the main tree's.
+    # that build only. A module of the part is linked in place of the main tree's. (#37 stage S3d,
+    # 2026-12-03) And `Net/`'s specs, as `--raft`: the `proto` theorems at raftpb's types call
+    # raftpb's generated `PbModel*` methods, which call `models.lab/pbcodec`.
     "--raft-tla": ("link-lean-first-raft-tla.txt", "go_etcd_io.raft.v3",
                    "go_etcd_io.raft.v3.Assumptions",
                    "The Raft proof in raft's `with_tla` build (`RaftTla/`: the trace hooks with their "
-                   "bodies, for the trace check)", ["", "RaftTla"]),
+                   "bodies, for the trace check)", ["", "RaftTla", "Net"]),
     "--kvwitness": ("link-lean-first-kvwitness.txt",
                     "github_com.mit_pdos.etcd_grove.examples.raft.kvwitness go_etcd_io.raft.v3 "
                     "github_com.mit_pdos.etcd_grove.examples.lib.lintest github_com.anishathalye.porcupine",
@@ -754,9 +756,9 @@ EXTRA_IMPORTS = {"--consistency": ["Perennial.Proof.strings.Link"],
 for _m in ["--cachekv", "--watchkv", "--linkvtxn", "--linkvtxn-main", "--k8setcd3", "--cluster3", "--authkv", "--authkv-main"]:
     EXTRA_IMPORTS.setdefault(_m, []).append("Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ApiResults")
 # (premises to axioms, 2026-11-24) the examples' bootstrap logs' `bootMarshal` from `proto.Marshal`'s
-# trust-boundary axiom at a boot conf change (`=_root_.Perennial.EtcdGrove.proto.MarshalBootConfChange.wp_proof`)
+# trust-boundary axiom at a boot conf change (`=_root_.Perennial.EtcdGrove.proto.wp_MarshalBootConfChange`)
 for _m in ["--cachekv", "--watchkv", "--linkvtxn", "--linkvtxn-main", "--k8setcd3", "--cluster3", "--authkv", "--authkv-main"]:
-    EXTRA_IMPORTS[_m].append("Proof.google_golang_org.protobuf.proto.MarshalBootConfChange")
+    EXTRA_IMPORTS[_m].append("Proof.google_golang_org.protobuf.proto.MarshalBootConfChangeLinked")
 # (the import tiers, 2026-11-18) the laws of the client's linked calls the call proofs take
 # (`=client.*_law_holds`, `=*_law_holds` of `CallsLinked.lean`)
 EXTRA_IMPORTS["--linkvtxn"] += ["Proof.go_etcd_io.etcd.client.v3.ClientPutGet",

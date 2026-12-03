@@ -107,14 +107,16 @@ raftpb_SnapshotMetadata__GetIndex:
 raftpb_SnapshotMetadata__GetTerm:
 raftpb_Snapshot__GetData:
 raftpb_Snapshot__GetMetadata:
-proto_CloneConfState:
+proto_modelOfTyped:
+proto_CloneConfState: proto_modelOfTyped raftpb_ConfState__PbModelClone
 proto_ClonePb:
-proto_CloneSnapshot:
-proto_MarshalConfChange:
+proto_CloneSnapshot: proto_modelOfTyped raftpb_Snapshot__PbModelClone
+proto_growcap:
+proto_MarshalConfChange: proto_modelOfTyped proto_growcap raftpb_ConfChange__PbModelSize raftpb_ConfChange__PbModelAppend raftpb_ConfChange__PbModelIsInit raftpb_ConfChange__PbModelIsNil
 proto_MarshalConfChangeV2:
 proto_SizePb:
-proto_UnmarshalConfChange:
-proto_UnmarshalConfChangeV2:
+proto_UnmarshalConfChange: proto_modelOfTyped raftpb_ConfChange__PbModelUnmarshal
+proto_UnmarshalConfChangeV2: proto_modelOfTyped raftpb_ConfChangeV2__PbModelUnmarshal
 
 # Stage R2: confchange (the old proof's 22 functions, `ccs ...*pb.ConfChangeSingle` read through
 # the getters, `toConfChangeSingle`/`Restore` on a `*pb.ConfState`), with etcd-grove's
@@ -438,5 +440,24 @@ raftpb_Snapshot__PbModelUnmarshal: raftpb_Snapshot__PbModelDecode
 # `PbModelDecode`'s proof is a Löb induction over `PbModelDecodeField`'s branches (`PbMsgDecCore.lean`)
 # and takes `PbModelDecodeField`'s callees; `PbModelDecodeField`'s takes `PbModelDecode`'s spec
 raftpb_Message__PbModelDecode: pbcodec_ConsumeFieldTag pbcodec_ConsumeVarint pbcodec_ConsumeBytes pbcodec_CopyBytes raftpb_Entry__PbModelDecode raftpb_Snapshot__PbModelDecode pbcodec_SkipField pbcodec_AppendTag
+# (#37 stage S3d, helper pb37-h-s3d-enc) the encoder side of `ConfChangeSingle` and `ConfChange`
+# (`PbConfChangeEnc.lean`: the content at a fraction with presence, `ccsPtsC`/`cc1PtsC`), and the
+# merge and clone of `ConfState`, `SnapshotMetadata` and `Snapshot` (`PbSnapEnc.lean`; a nested
+# message merged by its own `PbModelMergeFrom`)
+raftpb_ConfChangeSingle__PbModelSize: pbcodec_SizeVarint =_root_.Perennial.sync.atomic.wp_LoadInt32 =_root_.Perennial.sync.atomic.wp_StoreInt32
+raftpb_ConfChangeSingle__PbModelAppend: pbcodec_AppendTag pbcodec_AppendVarint
+raftpb_ConfChangeSingle__PbModelMergeFrom:
+raftpb_ConfChangeSingle__PbModelClone: raftpb_ConfChangeSingle__PbModelMergeFrom
+raftpb_ConfChange__PbModelSize: pbcodec_SizeVarint =_root_.Perennial.sync.atomic.wp_LoadInt32 =_root_.Perennial.sync.atomic.wp_StoreInt32
+raftpb_ConfChange__PbModelAppend: pbcodec_AppendTag pbcodec_AppendVarint pbcodec_AppendBytes
+raftpb_ConfChange__PbModelMergeFrom:
+raftpb_ConfChange__PbModelClone: raftpb_ConfChange__PbModelMergeFrom
+raftpb_ConfChange__PbModelIsNil:
+raftpb_ConfState__PbModelMergeFrom:
+raftpb_ConfState__PbModelClone: raftpb_ConfState__PbModelMergeFrom
+raftpb_SnapshotMetadata__PbModelMergeFrom: raftpb_ConfState__PbModelMergeFrom
+raftpb_SnapshotMetadata__PbModelClone: raftpb_SnapshotMetadata__PbModelMergeFrom
+raftpb_Snapshot__PbModelMergeFrom: raftpb_SnapshotMetadata__PbModelMergeFrom
+raftpb_Snapshot__PbModelClone: raftpb_Snapshot__PbModelMergeFrom
 raftpb_Message__PbModelDecodeField: pbcodec_ConsumeVarint pbcodec_ConsumeBytes pbcodec_CopyBytes raftpb_Entry__PbModelDecode raftpb_Snapshot__PbModelDecode raftpb_Message__PbModelDecode pbcodec_SkipField pbcodec_AppendTag
 raftpb_Message__PbModelUnmarshal: raftpb_Message__PbModelDecode
