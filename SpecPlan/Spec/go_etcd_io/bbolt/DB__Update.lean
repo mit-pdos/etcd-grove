@@ -59,7 +59,7 @@ def DB.Update.spec : Prop :=
         ▷ (∀ (err : GoInterface) (T : TxView),
             ⌜T.rw = true ∧ T.managed = true ∧ T.noSync = ns⌝ -∗ boltTx tx γ 1 T -∗ txLive tx 1 -∗
             ((⌜err ≠ GoInterface.nil⌝ ∗ R err) ∨
-             (⌜err = GoInterface.nil⌝ ∗ commitAU γ T.base T.cur ns S)) -∗ Φ #err) -∗
+             (⌜err = GoInterface.nil⌝ ∗ commitAU false γ T.base T.cur ns S)) -∗ Φ #err) -∗
         WP (App (Val #fn) (Val #tx)) {{ Φ }}) }}
     (App (Val (db @!! go.GoType.PointerType DB.ty @!! go!"Update")) (Val #fn))
   {{ (err : GoInterface), RET #err;
@@ -72,7 +72,7 @@ def DB.Update.spec : Prop :=
         ▷ (∀ (err : GoInterface) (T : TxView),
             ⌜T.rw = true ∧ T.managed = true ∧ T.noSync = ns⌝ -∗ boltTx tx γ 1 T -∗ txLive tx 1 -∗
             ((⌜err ≠ GoInterface.nil⌝ ∗ R err) ∨
-             (⌜err = GoInterface.nil⌝ ∗ commitAU γ T.base T.cur ns S)) -∗ Φ #err) -∗
+             (⌜err = GoInterface.nil⌝ ∗ commitAU false γ T.base T.cur ns S)) -∗ Φ #err) -∗
         WP (App (Val #fn) (Val #tx)) {{ Φ }})))) }}
 
 end spec
