@@ -1947,3 +1947,49 @@ Forms decided: `γt` a field of `BMode.crash` (not allocated by `New`: the keep 
 `New` closes the invariant on its content side, needing no token); `cmtInvK` removed rather than kept unused.
 **Next:** K-11 (`CV`/`kbStep.law`, K-7 §3: probe its two risks first). Whoever builds `BMode.crash` at `srvKB`
 (`hNS`) allocates `token γt` and keeps it in `KeepB`.
+
+## K-11 (2026-12-03, agent K-11 of etcd-grove-03): STOPPED after the probe: both risks fail as stated
+
+**START HERE.** Probe only, no Lean changed. `bk/` = `Proof/go_etcd_io/etcd/server/v3/storage/backend/`.
+**Producers of `armStep`: 2, not 9** (consumers 4: `batchTx__commit.lean:121,266,320,369` via `CommitK`'s two):
+`batchTxBuffered__unsafeCommit.lean:243-260`, one `cases win` with the ordinary commit (`armStep_of_obsIn` over
+`obsIn_of_lock`) and the `Unlock` window's commit (`RegWindow.armStep_win`). The proof is mode-generic, so both run
+in crash mode, and a window commit writes the buffered data (`S ≠ Dn` possible: `KB` must move).
+
+**(a) "using `F` twice": holds for the ordinary commit, FAILS for the window commit.**
+- Ordinary: `F = W ∗ rtCm ∗ cacheInv ∗ Pk ∗ viewQ ¼ (vData…) Lb ∗ thinV ∗ trkSide ∗ fkHalf`. `obsIn_of_lock` is
+  lossy (drops a component of `trkSide`/`fkHalf`, hides `Lb` and `X` under `obsIn`'s `∃`), but `F ⊢ obsIn S ∗
+  (obsIn S -∗ F)` should be provable with the dropped parts kept aside: the returned `obsIn`'s `ghostVar γ.view ¼ L''`
+  agrees with `rtCm`'s readers' quarter, which also fixes `Lb` (frac agreement), and `X` by `dlVd`. Not built (~60
+  lines; check `rbSide_rbOwn` is invertible).
+- Window: `W` exists only as the `Unlock` caller's wand `bView γ 1 L' -∗ W ∗ Qw`, the clients' half being deposited
+  in `cacheInv` at the window's view `vd0 ≠ L'`. `obsIn_win` builds `obsIn` by `view_upd3` (three fractions to `L'`)
+  and applying that wand, a *hypothetical* update (`RegWindow.lean` header): its effects are dropped because
+  `regs_arm`'s conclusion is pure (`entry_arm` → `obsWand_apply_later`: `⌜obsAt⌝`). After it the clients' half is
+  consumed by the wand and the deposit moved, so no `obsIn S ==∗ F` exists. `kbStep.law` returns `KB …` (non-pure):
+  the hypothetical trick cannot carry it, and `srvKB`'s needs at `S` (`□ bkImgAny S`: `srvRLogLb`, `confAt`,
+  `confRowW`, persistent but not pure; the counter/floor bounds against `metaIdxOf S`) are not pure either.
+
+**(b) "every `γ`": FAILS.** The server opens its backend with `W := fun _ => mvcc.api.mvccW gx` (constant in `γ`;
+`etcdserver/bootstrapBackend.lean:247`, `mvccW gx = lateW gx`, a late registration made by the store over the real
+`γB`) and `Pk := fun γB => batchLockInv (γ0.withPh (futPhys π0 γB)) (metaTMR cl (futPhys π0 γB) γB P)`. For an
+arbitrary `γ`, `Pk γ ∗ obsIn γ … S` gives only the meta rows (`metaTMR`'s `hkOwn γ (hkData P S')` agrees with
+`obsIn`'s: stored index, term, `srvCIPair`); the `Key` bucket's `mvccImage` of `kvModel … A`, `srvRLogLb`, `confAt`,
+`confRowW`, `imageRestAt` would have to come from `W`, which says nothing about `γ`'s view. So `∀ γ, kbStep.law srvKB
+(obsIn γ P (W γ) (Pk γ))` is false-in-Lean as designed (no agreement between `γ` and the store's `γB`). Even at the
+real `γB` it needs a law that does not exist: mvcc's `mvccImage_commit.law` (proposed, sealed API; `lateW`'s content
+↔ the lock's view's `Key` bucket) and the apply side's link of mvcc's state to the committed prefix `A`.
+
+**Proposed alternative (for etcd-grove-03).**
+1. *The law as a resource made at `γ`'s allocation*, not a meta-level `∀ γ`: `BMode.crash` carries `KB` and `New`'s crash
+   pre extends the fresh-names update (`Spec/…/backend/New.lean:53`, `∀ γ, hkOwn ∗ bFresh ={⊤}=∗ W γ ∗ Pk γ ∗ K γ`)
+   with `∗ □ kbStepI γ` (an Iris form of `kbStep.law KB (CV γ)`), kept in `cmtInvKc`. The server proves it where it
+   knows `γ = γB`, after the store's registration exists (or with `W γ` changed to name `γ`).
+2. *A persistent certificate instead of `CV`*: `kbStep.law KB IC := ∀ Dl Dn S, ⊢ KB Dl Dn -∗ □ IC S ==∗ KB (if S = Dn
+   then Dl else Dn) S` with `IC S` persistent (the server's `bkImgAny S` plus the meta index). The ordinary commit gets
+   `□ IC S` from `F` (by (a)'s exact split, or by a client law `obsIn γ … S ==∗ obsIn γ … S ∗ □ IC S`); the window
+   commit cannot, so the `Unlock` caller deposits `□ IC (sData P L')` when it opens the window (it holds `W` and the
+   clients' half at `L'` for real then), carried in `rtCm`'s window state to the commit point. Cost: `Unlock`'s
+   crash-mode pre and `cacheInv`'s window (the window protocol changes; today it is untouched by design).
+   Recommended: 1 + 2 together (2 removes the window obstacle, 1 the `∀ γ` one); both need mvcc's image law for T10.
+Hard stop reached: a design step false in Lean (K-7 §3's `∀ γ` law over `obsIn`, and `armStepK` at the window).
