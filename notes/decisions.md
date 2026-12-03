@@ -43684,7 +43684,7 @@ registered decoder defined" (its "`PbCodecOk` at `HardState` is not attempted").
 
 ## The protobuf boundary's stage S4.3 batch A: more etcd gRPC message types by S4.1's recipe (2026-12-03 · #37 S4.3 · branch `pb37-s43a/2026-12-03`, helper pb37-h-s43a)
 
-Continues stage S4.1 (above). Six more types get `PbTypeC`/`PbOwned` instances with `PbCodecOk` and `PbOwnedOk`
+Continues stage S4.1 (above). Six more types (seven with `DeleteRangeResponse`, below) get `PbTypeC`/`PbOwned` instances with `PbCodecOk` and `PbOwnedOk`
 proved and closed over their methods' proofs (`Pb<T>CodecOkLinked.lean`, `#print axioms`: Lean's only): the flat
 `CompactionRequest` (`pbCompactReqC`), `LeaseGrantRequest` (`pbLeaseGrantReqC`), `LeaseRevokeRequest`
 (`pbLeaseRevokeReqC`), `DeleteRangeRequest` (`pbDelRangeReqC`), and the one-sub-message `CompactionResponse`
