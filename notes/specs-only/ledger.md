@@ -23,7 +23,8 @@ One entry per defect, newest first, in this format:
   premise of its spec or of `WithTimeoutBackgroundMd`'s post gives `innerCancelCtx`; Perennial `8ca9f0245`
   (`context-deadline-inner`) now gives it in `wp_WithTimeout_Background`'s post (`innerCancelCtx_timer`).
 - **Change.** The post gains `context.innerCancelCtx ctx' cd` (persistent), passed on from Perennial's post;
-  `client.wp_WithTimeout_bgMd`'s post passes it on. Pre unchanged; a strengthened post of a proved spec. It serves
+  a new wrapper `client.wp_WithTimeout_bgMdI` passes it on (`client.wp_WithTimeout_bgMd`'s post unchanged: its ~25
+  call sites need none of it; approved by the grpc lead). Pre unchanged; a strengthened post of a proved spec. It serves
   both `metadata.AppendToOutgoingContext` (whose pre will take `innerCancelCtx ctx cd`, the next entry) and etcd's
   `context.WithValue` (Upamanyu's worker).
 - **Decision.** grpc track lead under #81's standing rule 7357657342.
