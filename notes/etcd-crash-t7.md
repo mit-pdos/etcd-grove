@@ -8,7 +8,7 @@ modules of `row3-reader/2026-11-28` (`8c61990f29`) onto `lean` (`dc0999fbb2`), t
 
 ## START HERE (handoff)
 
-**Current: § "P4-6" at the end (decision applied; image split; STOPPED at the crash-aware `MainLogger` run), § "P4-5" (two-step restart phase; restart slot alloc), § "P4-4" (option 1 done; fresh boot slot; STOPPED at the restart slot), § "P4-3" (P4 restated), § "P4-2" (gap 2 closed; P4's plan), § "CS-9" ((B') in Lean; STOPPED on `(h.r, h.jr) ∈ h.R`), § "CS-8" (the crash-aware law in Lean), § "CS-7", § "P4-1", § "CS-1" (the one-spec plan), § "TM-1" (state), § "T1-1".** (The bullets below are MG-1's, superseded.)
+**Current: § "P3-2" at the end (`memberGen_boot.law` proved); older: § "P4-6" at the end (decision applied; image split; STOPPED at the crash-aware `MainLogger` run), § "P4-5" (two-step restart phase; restart slot alloc), § "P4-4" (option 1 done; fresh boot slot; STOPPED at the restart slot), § "P4-3" (P4 restated), § "P4-2" (gap 2 closed; P4's plan), § "CS-9" ((B') in Lean; STOPPED on `(h.r, h.jr) ∈ h.R`), § "CS-8" (the crash-aware law in Lean), § "CS-7", § "P4-1", § "CS-1" (the one-spec plan), § "TM-1" (state), § "T1-1".** (The bullets below are MG-1's, superseded.)
 
 - Committed, checked (`etc/lean-check.py -a`, 0 errors): `crash/MemberGen.lean` (ported unchanged) and
   `crash/ClusterStartC.lean` (new: `memberPcD` and its pieces, moved verbatim from `MemberCrashBoot.lean`, and the
@@ -1442,3 +1442,31 @@ laws) was possible with less change). Nothing uses it yet; nothing added to the 
     the change: ~60 lines for the arm, plus the crash law's side (P6/T7, unsized).
 - Checked: full build `20261203-035251-4168466` green; `etc/tcb-report.py --check` (370/0/89); `etc/tier-check.py
   --check` ok. No WIP.
+
+## P3-2 (2026-12-03, agent P3-2 of etcd-grove-03): `memberGen_boot.law` proved
+
+**START HERE.**
+- **Proved:** `memberGen_boot_law_holds (C cfg id) : memberGen_boot.law C cfg id` (new linking module
+  `crash/MemberBootHolds.lean`, listed in `etc/tier-linking.txt`: it uses mvcc's linked
+  `mvccApi_names_nonempty_law_holds`), no hypotheses. P4's `hboot` is `fun L => memberGen_boot_law_holds (hG := ⟨G,
+  atCtx L⟩) _ _ _` (not wired into `clusterStartDCC` yet: next). First start: `memberBoot_of_slice` at the law's mask,
+  `Φs := fun _ => srvFloorFacts γs.slog`, `.none`/`runCfg_none`, `cmp = false`. Restart: `memberRestartFacts_alloc` at
+  the law's mask (`idClusterN_sub_bootMask`), `kvCongr ρ.rd.kv C.γk` by `kvCongr_trans` (new, `MemberGen.lean`).
+- **Definition changes (decided by etcd-grove-03, items (1), (2)):**
+  - `memberFirst` gains `⌜x = γs.slog⌝`; `memberFirst_of_share_law_holds` gives it by `xsOf_at` (the id in `d.ids`,
+    `idPfxsOf_ok` from `Hd.idsLow`). B4's text (`MemberCrash.lean:820`) unchanged (it names `memberFirst`).
+  - `memberRestart`'s pure row is `⌜(∃ r, γ' = { C.γ with reg := r }) ∧ kvCongr ρo.rd.kv C.γk⌝`.
+  - Its source: `memberKeepR` and `memberKeepRc`'s pure row is `⌜srvKNOk … k ∧ kvCongr k.ρo.rd.kv C.γk⌝`; the two
+    crash-law proofs that build `memberRestart` (`MemberCrash.lean` ~1150, `MemberBoot.lean` ~385, both with `ρ' :=
+    { ρo with rd := { ρo.rd with raft := … } }`) pass it on.
+  - The keep records it through the slot's key: new `memberKrOk γk kr := ∀ ph k, kr ph k → kvCongr k.ρo.rd.kv γk`
+    (`MemberKeepSlot.lean`, with `memberKrOk_keyF`/`memberKrOk_keyR`); `memberGenSlot`'s booted arm gains
+    `⌜memberKrOk C.γk kr⌝`; `memberKeepS_of_srvKeepAt`/`_of_srvKeepInv` take `hkr : memberKrOk C.γk kr`. P4
+    (`MemberCrashBoot.lean`: the slot's `inv_alloc` body and its two booted-arm closings) supplies it from P3's
+    `kvCongr` (first start: `srvKeyF ρ`; restart: `srvKeyR ρo γm D` with `kvCongr_trans Hrno.2.1 Hkc`).
+  - **Law texts:** none changed. `memberGen_crash.law` and B4 (`memberFirstCrash.law`) name `memberRestart`, so their
+    restart case now owes `kvCongr ρo.rd.kv C.γk` too: `memberGen_crash.law` gets it from the keeps (above); B4's
+    restart-before-`newRaftNode` case (`memberKeepFOf` at `.restart false _`) has no `memberRestartFacts` in the keep
+    either (already so before P3-2), so its prover must find both in the same place (unproved, B4's open question).
+- No `sorry`, axiom or opaque added. Checked: full build `20261203-040708-106619` green; `etc/tcb-report.py --check`
+  (370/0/89); `etc/tier-check.py --check` ok. Next: wire `hboot` into `clusterStartDCC` (ClusterStartCC.lean).
