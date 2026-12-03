@@ -8,6 +8,7 @@ module
 public import Proof.go_etcd_io.bbolt.Inv.State
 public import Proof.go_etcd_io.bbolt.PkgInit
 public import Spec.fmt.ErrorOk
+public import Spec.go_etcd_io.bbolt.Api
 public import Proof.go_etcd_io.bbolt.Mmap.Infra
 
 @[expose] public section
@@ -72,6 +73,25 @@ theorem au_read_fire (B : BNs) (N : Namespace) (D : Data) (ν : Nat) (Q : Data �
   imod Hcommit $$ Hx with HQ
   imodintro
   iframe
+
+/-- **`au_read_fire` for a crash-aware update** (K-9, `ncAUd`): with `nc = true` the update opens
+given the generation's `notCrashed`, which its commit gives back, so the fire is a crash-token
+update. -/
+theorem au_read_fire_nc (nc : Bool) (B : BNs) (N : Namespace) (D : Data) (ν : Nat) (Q : Data → IProp GF) :
+    ghostVar B.st (1 : Qp).half.half (D, ν) ∗
+      ncAUd nc (fun Q' => iprop(AU <{ ∃∃ (q : Qp) (D' : Data), boltStateDef B q D' }> @ ⊤ \ ↑N, ∅
+        <{ boltStateDef B q D', COMM Q' D' }>)) Q ⊢
+    |NC={⊤}=> ghostVar B.st (1 : Qp).half.half (D, ν) ∗ Q D := by
+  cases nc
+  · iintro H
+    iapply ncfupd_of_fupd
+    iapply au_read_fire B N D ν Q $$ H
+  · iintro ⟨Hst, Hau⟩ Hnc
+    ihave Hau := Hau $$ Hnc
+    imod au_read_fire B N D ν (fun a => iprop(notCrashed ∗ Q a)) $$ [Hst Hau] with ⟨Hst, Hnc, HQ⟩
+    · iframe
+    imodintro
+    iframe
 
 end begin
 

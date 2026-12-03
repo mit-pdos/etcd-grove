@@ -1825,6 +1825,32 @@ def rnWalTokL (γ : RNNames GF) (r : Loc) : IProp GF :=
     ∃ (st : GoInterface) (cid : w64), rnStorageAddr r ↦□ st ∗
       walMetaIs γ.wal.h γ.id cid ∗ walPurgeRight γ.wal.h ∗ walStorRd st γ.wal.h)
 
+/-- (G2 route (b), 2026-12-02; until then in `ServerOnK.lean`) **The loop's share of the WAL without the stop's
+claim**: `rnWalTokL` without `token γ.wal.stop`, which the stop brings on `stopped` (`rnStopBag`): what
+`raftNode.start` takes. -/
+def rnWalTokLK (γ : RNNames GF) (r : Loc) : IProp GF :=
+  iprop(rnWalTok γ r (1 : Qp).half ∗
+    ∃ (st : GoInterface) (cid : w64), rnStorageAddr r ↦□ st ∗
+      walMetaIs γ.wal.h γ.id cid ∗ walPurgeRight γ.wal.h ∗ walStorRd st γ.wal.h)
+
+theorem rnWalTokL_keep (γ : RNNames GF) (r : Loc) :
+    rnWalTokL γ r ⊢ token γ.wal.stop ∗ rnWalTokLK γ r := by
+  unfold rnWalTokL rnWalTokLK
+  iintro ⟨H1, Hs, H2⟩
+  iframe Hs H1 H2
+
+/-- (G2 route (b) keep mode, 2026-12-02) **The loop's share at mode `K`**: in keep mode (`K = true`) without the
+stop's claim (`rnWalTokLK`: the stop request brings it, `srvStopReqK`), else `rnWalTokL`. -/
+def rnWalTokLM (K : Bool) (γ : RNNames GF) (r : Loc) : IProp GF :=
+  bif K then rnWalTokLK γ r else rnWalTokL γ r
+
+/-- What `run` keeps of its share at mode `K` before `raftNode.start`: the stop's claim, except in keep mode. -/
+theorem rnWalTokLM_split (K : Bool) (γ : RNNames GF) (r : Loc) :
+    rnWalTokLM K γ r ⊢ iprop((bif K then emp else token γ.wal.stop) ∗ rnWalTokLK γ r) := by
+  cases K
+  · simp only [rnWalTokLM, cond_false]; exact rnWalTokL_keep γ r
+  · simp only [rnWalTokLM, cond_true]; exact emp_sep.2
+
 /-- **The transport `tr`** (`rafthttp.Transporter`): `Send` takes the slice of messages, each one
 raft may send, borrowing `E.S` (2026-10-24); `Stop` returns, taking `E.ST` (D43 M5c). -/
 def isRNTransport (E : RNEnv GF) (tr : GoInterface) : IProp GF :=
@@ -1958,8 +1984,10 @@ the loop's makes the whole `Close` takes (etcd closes the WAL only once the appl
 def rnStopBag (E : RNEnv GF) (γ : RNNames GF) (c : Loc) : IProp GF :=
   iprop(∃ γc : ChanNames, isChanBag γc c (V := Unit) (fun _ => iprop(E.ST ∗ (letI := srvStor (GF := GF) γ.node; nodeRunning γ.nl γ.node.cl srvClusterN (1 : Qp).half) ∗
     storage.walOpen γ.wal.h (1 : Qp).half ∗
-    -- (2026-11-03, R2b-1 stage 6; review M3) the apply thread's WAL token, with its half
-    token γ.wal.app)))
+    -- (2026-11-03, R2b-1 stage 6; review M3) the apply thread's WAL token, with its half; (G2 route (b),
+    -- 2026-12-02) and the stop's claim `token γ.wal.stop`, which the stopper brings (in keep mode the
+    -- member's stop request carries it; in process `run` keeps it from the loop's share, `rnWalTokL_keep`)
+    (token γ.wal.app ∗ token γ.wal.stop))))
 
 instance rnStopBag_persistent (E : RNEnv GF) (γ : RNNames GF) (c : Loc) :
     Persistent (rnStopBag E γ c) := by

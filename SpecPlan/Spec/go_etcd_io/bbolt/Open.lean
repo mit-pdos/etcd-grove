@@ -41,7 +41,7 @@ the contract's `R` would have no source).
 data, to write a freelist page into a file that has none (`db.go:338-350` at `ea4cab5`: any file last written
 with `NoFreelistSync`, e.g. etcd's, opened by a tool with the default): a real commit (a new meta
 at `txid + 1`, unsynced under `NoSync`; a failed sync marks pages lost), so the client supplies its
-updates (`commitAU γ D D o.noSync Sf`, at whatever data `D` the file holds: bbolt instantiates it
+updates (`commitAU false γ D D o.noSync Sf`, at whatever data `D` the file holds: bbolt instantiates it
 from the crash invariant's half of `σ`). The post gives the outcome (`Sf …`) when the commit ran,
 or the update back when the file already had a synced freelist (`hasSyncedFreelist`). Without it,
 `boltCrash` (a `NoSync` crash leaving the new meta over a lost freelist page) and `boltRelease`
@@ -113,28 +113,28 @@ def Open.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ osInv ∗ boltFile γ ∗ boltClosed γ ∗
       optsArg opts dq o ∗ ⌜o.ok⌝ ∗ boltLogger o.logger ∗
       (⌜o.openFile = func.nil⌝ ∨ (⌜o.openFile ≠ func.nil⌝ ∗ openFileOk o.openFile γ.path R)) ∗
-      (if o.noSync then (if o.noFreelistSync then iprop(emp) else iprop(∀ D : Data, commitAU γ D D o.noSync Sf))
+      (if o.noSync then (if o.noFreelistSync then iprop(emp) else iprop(∀ D : Data, commitAU false γ D D o.noSync Sf))
        else iprop(AU <{ ∃∃ (σ : BoltSt), boltState γ 1 σ }> @ ⊤ \ ↑γ.ns, ∅
           <{ ∀∀ (ok : Bool), boltState γ 1 (σ.sync ok),
-             COMM Ss ok ∗ (if o.noFreelistSync then iprop(emp) else iprop(∀ D : Data, commitAU γ D D o.noSync Sf)) }>)) }}
+             COMM Ss ok ∗ (if o.noFreelistSync then iprop(emp) else iprop(∀ D : Data, commitAU false γ D D o.noSync Sf)) }>)) }}
     (App (App (App (Val (@! go_etcd_io.bbolt.Open)) (Val #γ.path)) (Val #mode)) (Val #opts))
   {{ (db : Loc) (err : GoInterface), RET (PairV #db #err); optsArg opts dq o ∗
       ((⌜err = GoInterface.nil⌝ ∗ isBolt db γ o.noSync ∗ boltOpened db γ 1 ∗
          (if o.noSync then iprop(emp) else Ss true) ∗
          (if o.noFreelistSync then iprop(emp) else
-            iprop(Sf true (!o.noSync) false false ∨ ∀ D : Data, commitAU γ D D o.noSync Sf))) ∨
+            iprop(Sf true (!o.noSync) false false ∨ ∀ D : Data, commitAU false γ D D o.noSync Sf))) ∨
        (⌜err ≠ GoInterface.nil⌝ ∗ boltClosed γ ∗ (⌜o.openFile = func.nil⌝ ∨ R) ∗
          (if o.noSync then
             (if o.noFreelistSync then iprop(emp) else
               iprop((∃ ok synced failed brk : Bool, Sf ok synced failed brk) ∨
-                ∀ D : Data, commitAU γ D D o.noSync Sf))
+                ∀ D : Data, commitAU false γ D D o.noSync Sf))
           else iprop((∃ ok : Bool, Ss ok ∗
               (if o.noFreelistSync then iprop(emp) else
                 iprop((∃ ok' synced failed brk : Bool, Sf ok' synced failed brk) ∨
-                  ∀ D : Data, commitAU γ D D o.noSync Sf))) ∨
+                  ∀ D : Data, commitAU false γ D D o.noSync Sf))) ∨
             AU <{ ∃∃ (σ : BoltSt), boltState γ 1 σ }> @ ⊤ \ ↑γ.ns, ∅
               <{ ∀∀ (ok : Bool), boltState γ 1 (σ.sync ok),
-                 COMM Ss ok ∗ (if o.noFreelistSync then iprop(emp) else iprop(∀ D : Data, commitAU γ D D o.noSync Sf)) }>)))) }}
+                 COMM Ss ok ∗ (if o.noFreelistSync then iprop(emp) else iprop(∀ D : Data, commitAU false γ D D o.noSync Sf)) }>)))) }}
 
 end spec
 

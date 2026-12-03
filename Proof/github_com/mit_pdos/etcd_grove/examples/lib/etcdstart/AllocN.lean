@@ -359,7 +359,8 @@ variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions
 
 /-- **A member's `memberBoot` from the cluster's facts and its slice** (D7: a member's boot, on its own
 machine; `memberBoot_of` over `clusterFacts` and `memberSlice`): with `proto.Marshal`'s contract at its
-heap (`nodeBoot_of_G`), its prefix's facts' invariant allocated here (`idPfxInv_alloc`). -/
+heap (`nodeBoot_of_G`), its prefix's facts' invariant allocated here (`idPfxInv_alloc`). At any mask `E`
+(P4-20): it only allocates. -/
 theorem memberBoot_of_slice (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) (bl : List EntryM)
     (reg : GName) (issued cnt wn fs gen : GName) (γk : KVNames)
     (Φs : w64 → w64 → List w8 → GName → IProp GF)
@@ -373,9 +374,9 @@ theorem memberBoot_of_slice (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8
     (Hklg : γk.lm = lm) (hpfx : lm = .revocable → idPfxOf (W16 (uint.Z id)) ∈ γk.gps)
     (hpo : kvPfxOk γk)
     (HΦ : Φs (idPfxOf (W16 (uint.Z id))) = srvFloorFacts (GF := GF) γs.slog)
-    (Hns : ¬ clusterNoSnap γ.cl) :
+    (Hns : ¬ clusterNoSnap γ.cl) (E : CoPset := ⊤) :
     ⊢ bootMarshal ps ctxs bl -∗ clusterFacts γ γk issued cnt wn fs gen -∗
-      memberSlice γ ps ctxs bl cnt wn fs gen x γs cok rev reg id ={⊤}=∗
+      memberSlice γ ps ctxs bl cnt wn fs gen x γs cok rev reg id ={E}=∗
       ∃ ρ : ReqNames, ⌜ρ.rd.kv.st = γk.st ∧ ρ.rd.kv.c0 = γk.c0 ∧ ρ.rd.kv.ch0 = γk.ch0 ∧
         ρ.rd.kv.log0 = γk.log0 ∧ kvSame ρ.rd.kv γk ∧ kvCongr ρ.rd.kv γk⌝ ∗
         memberBoot { γ with reg := reg } ctxs ρ (env₀ γm γs rev (srvApi.kvNx ρ.rd false) cmp) Φs id cmp
@@ -386,7 +387,7 @@ theorem memberBoot_of_slice (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8
   icases Hf with ⟨#Hsrl, #Hcl, #H0, #Hpm, #Hrc, #Hkv⟩
   iunfold memberSlice at Hs
   icases Hs with ⟨⟨Hp, Hkf, ⟨Hnb, Hrs⟩, Hsd⟩, Hw, ⟨Hi, Hc, Hr, Hg⟩, Ht⟩
-  imod (idPfxInv_alloc gen (idPfxOf (W16 (uint.Z id))) ⊤) $$ Ht with #Hpi
+  imod (idPfxInv_alloc gen (idPfxOf (W16 (uint.Z id))) E) $$ Ht with #Hpi
   ihave Hnb' : nodeBoot γ.cl srvClusterN ps ctxs id $$ [Hnb]
   · iapply (nodeBoot_of_G γ.cl srvClusterN ps ctxs id bl)
     iframe Hnb Hm

@@ -43681,3 +43681,302 @@ registered decoder defined" (its "`PbCodecOk` at `HardState` is not attempted").
   `AdequacyMember`), with the history kept; in the two `TopLevelRobustness` statement files only the docstring.
 - **Left.** Carriers for the types with message fields (`Message`, recursive; `walpb.Snapshot`'s `snapHidden`; QuePaxa's
   `cbHidden`), with the cached-call restriction of the section above.
+
+## The protobuf boundary's stage S4.3 batch A: more etcd gRPC message types by S4.1's recipe (2026-12-03 · #37 S4.3 · branch `pb37-s43a/2026-12-03`, helper pb37-h-s43a)
+
+Continues stage S4.1 (above). Six more types (seven with `DeleteRangeResponse`, below) get `PbTypeC`/`PbOwned` instances with `PbCodecOk` and `PbOwnedOk`
+proved and closed over their methods' proofs (`Pb<T>CodecOkLinked.lean`, `#print axioms`: Lean's only): the flat
+`CompactionRequest` (`pbCompactReqC`), `LeaseGrantRequest` (`pbLeaseGrantReqC`), `LeaseRevokeRequest`
+(`pbLeaseRevokeReqC`), `DeleteRangeRequest` (`pbDelRangeReqC`), and the one-sub-message `CompactionResponse`
+(`pbCompactRespC`), `LeaseRevokeResponse` (`pbLeaseRevokeRespC`). None registered in `pbModelOf`; nothing of
+grpc's touched. The schemas of the batch's ten types are generated (`TYPES_ETCD`, `PbSchemaEtcd.lean`).
+
+- **Review F1 of S4.1 fixed**: `putRespTree` ignored its argument (every model stored as `Header = PrevKv = nil`),
+  so `PbModelC.Sat` at `pbPutRespM` was false at any model with a sub-message, and a grpc wire type built from it
+  would have said that the bytes encode the empty response. Now each present sub-message is a pointer to its own
+  store (`hdrTree`, `optHdrTree` beside `ResponseHeader`'s carrier, `kvTree`, `optKvTree` beside `KeyValue`'s);
+  the new types' trees are the same shape. A tree stores no unknown fields (a literal cannot set them), so `Sat`
+  at a model with unknown fields stays false (the model is the content, uf included, as `PutResponse`'s): the
+  registration step (S5) decides whether `Sat` must hold there.
+- **Review F2 fixed**: `etc/gen-pbschema.py --print-dump` prints one JSON object (target name to its pbdesc dump),
+  which `--dump` reads back; `--dump` of one raw dump needs `--target raft|etcd`; `--target` selects one target.
+- **Model = content** for the new flat types too (as `PutResponse`'s, not `PutRequest`'s separate getter model):
+  `wire m bs := <t>DecodeC bs = some m`, `modelOf := id`. A client that wants the getter view projects.
+- **The flat types are generated** from `PutRequest`'s files by a field-list templater (the helper's scratch
+  `genflat.py`; field kinds `bytes`, `int64`/`uint64`, `bool`): the wire file (content, records, encoder, size,
+  decoder, round trip, size bound, merge), the objects (carrier, frozen, owned, decoded), the ten method specs and
+  proofs, `CodecOk`, `Linked`. What needed fixing in the templates beyond `PutRequest`'s text: a single field
+  (no `++` to simplify, one-element patterns), several `int64` fields (the encoding length's case split per field;
+  a zero field's `if` already rewritten by an earlier field's simp), and pure goals `iframe` already closes.
+  The per-schema lemmas (`lenF_ok`, ...) are generated per type (`<t>LenF_ok`), the schema-free ones (`lenF`,
+  `lenSize`, `uint_nat_eq_zero`) shared from `PbPutRequestWire.lean`.
+- **The one-sub-message responses** are `PutResponse`'s files with `PrevKv` removed (`CompactionResponse`), then
+  renamed (`LeaseRevokeResponse`): owned/fresh objects take one sub-message pointer (`ph`), the sub-witness is
+  `hdrFresh` alone. `PutResponse`'s schema-free helpers (`optHdr`, `hdrFz`, `optHdrFz`, `optHdrDec`, `optLenSize`,
+  `varintSize_add_le`, `optLenSize_le`, ...) are imported, not copied, and `ResponseHeader`'s linked method
+  proofs are reused from `PbPutResponseCodecOkLinked.lean` (a linking module importing a linking module).
+- **The size-cache argument** (`etc/cachedsize-allow.txt`): S4.1's, unchanged; the new specs listed with it.
+- **Skipped**: `LeaseGrantResponse` (its `error` is a proto3 `string`: protobuf-go validates UTF-8 on marshal and
+  unmarshal, so `marshals` is not `True` and the decoder fails on invalid UTF-8; `pbcodec`'s `AppendString`,
+  `ValidString`, `ValidUTF8` have no specs, and `ValidUTF8` reaches `unicode/utf8.Valid`: a new shape).
+- **Skipped**: `RangeRequest` (13 fields: the recipe's per-field case splits, in the size and append proofs and
+  the wire lemmas, are exponential, 2^13 paths; it needs the joined-branch shape of `raftpb.Message`'s encoder
+  proofs (`wp_join`, a size part per field), and its two `int32` enums are a scalar kind the templater lacks:
+  sign-extended to 64-bit varints on the wire, truncated to 32 bits by the decoder).
+- **Repeated message fields: `DeleteRangeResponse` closed** (`pbDelRangeRespC`, `pbDelRangeRespO`; `PbCodecOk` and
+  `PbOwnedOk` proved, `PbDeleteRangeResponseCodecOkLinked.lean`). The content holds the elements' contents in order
+  (`prevKvs : List KvC`); the encoder writes one record per element (`kvRepF`, `kvRec`, `kvRepSize`, shared from
+  `PbDeleteRangeResponseWire.lean`), the decoder appends a fresh element per record (`consumeMessageSliceInfo`: an
+  element decoded from its record alone, unlike a singular field's merge). Frozen and owned messages hold the slice's
+  element pointers `↦□`/at a fraction and every element frozen (`[∗list] p;k ∈ ps;ks, kvRoC p k`); the carrier
+  holds their frozen fields (`kvFz`, timeless; `kvsFz_agree`); the decoded message owns the slice with its capacity
+  and every element whole (`kvDecSt`), frozen element by element (`kvsDec_freeze`). The witness collects every
+  element's (`delRangeRespSubFresh`). `Size`/`Append` loop over the elements as `raftpb.ConfChangeV2`'s
+  (`PbEncLoop.lean`: `rangeIdx_lt`, `sizeStep`); `Append`'s per-element size check passes because the element's size
+  is exact (uncached, or under its witness). Two Lean notes: `PbEncLoop.lean` brings raft's `optLenSize` into scope
+  (write `EtcdPb.optLenSize`, as `EtcdPb.lenSize` after pb37-msgcar); a loop invariant's `wp_for` after
+  `iStructNamed` needs the struct's `"_" ∷ True` hypothesis cleared first (`irename`/`iclear`, as grpc's
+  `createHeaderFields`).
+- **`RangeResponse` not closed**: its wire model (round trip, size bound) and objects are in (`PbRangeResponseWire.lean`,
+  `PbRangeResponse.lean`, built); its method proofs, adapted from `DeleteRangeResponse`'s (the loop before two scalars
+  instead of after one), are parked in the helper's scratch (`pb37-h-s43a/rangeresp-wip/`): the `PbModelSize` proof
+  ran over 15 minutes without finishing (two theorems of 32 tail branches each, after the loop), so it needs
+  `wp_join` on the scalars (as `raftpb.Message`'s) before it is worth building.
+
+## walpb's `snapHidden` as raft's `pbMsg`; `walpb.Snapshot`'s encoder methods; its registered decoder defined, `snapEncC_ok` a theorem (2026-12-03 · #37 S3d · branch `pb37-snaphid/2026-12-03`, helper pb37-h-snaphid)
+
+**2026-12-03 · accepted** (the pb37 lead's brief; coordinator-E's condition for reshaping raft's `pbMsg`, #37
+7365093280 item 3, a no-writer check recorded in a review note, applied here: `notes/axiom-review/walsnap-uf-frozen.md`)
+
+`snapHidden l uf` (`walpb/PbSnapshot.lean`, inside `walSnapRoC`) was an invariant of its own owning all three hidden
+fields, the unknown fields at fraction 1 included, so no method of a frozen `walpb.Snapshot` could read them (a
+slice load is not atomic): its generated `PbModelSize` (`len(m.unknownFields)`), `PbModelAppend` and
+`PbModelMergeFrom` were unprovable (pb37-h-msgenc's notes).
+
+- **The shape.** `snapHidden := pbMsg walpb.Snapshot`: raft's generic `pbMsg` (state and size cache in `pbN`'s
+  invariant with the size cache's flag, the unknown fields frozen beside it, `ufWire` at the type's schema), with
+  `PbGoType walpb.Snapshot` and the carrier `pbLevelCellsFalse` (the flag never set, as at raft's `ConfState`,
+  `SnapshotMetadata`, `Snapshot`, `Message`). Not a copy of `pbMsg`'s text (as `recHidden` is): the conf state is
+  already `pbMsg raftpb.ConfState` (`walCsHidden`), and a real carrier later is one instance, not a new invariant.
+  The instances live in `PbSnapshot.lean`, not in `PbSchema.lean` beside raft's, so that no part copy of
+  `PbSchema` changes. `snapHidden_alloc` freezes (the six proofs that built the old invariant by hand call it).
+- **The claim it adds** (the no-writer check): a frozen `walpb.Snapshot`'s unknown fields are never written. No
+  Go code writes them after the object is handed out; the stronger claims are `pbRegistryOk`'s at `pbSnapC`
+  (text unchanged) and nothing else (`pbutil.MustUnmarshalMessage` returns an owned object).
+- **The methods** (`PbSnapshotEnc.lean` and five spec/proof pairs): over raft's `ConfState` methods, the WAL's
+  frozen conf state (`walCsRoC`) read as raft's `csPtsCC` at `DFrac.discard` (`walCsRoC_csPtsCC`: `recCell` and
+  `optCell` are the same text) and its encoding `csEnc` as raft's `csEncC` (`csEnc_toCSC`). The shapes are raft's
+  `SnapshotMetadata`'s, but over the frozen `walSnapRoC` (persistent, so not given back): Size claims the size only
+  uncached; Append takes the size bound and gives the encoding or (cached) a non-nil error; MergeFrom into
+  `wsnapDecSt`, with `wsnapMergeC`; Clone gives `wsnapDecSt l' c`, exactly `c` (`wsnapMergeC_empty`).
+- **The decoder** (the `hsenc` step, `raftpb.HardState`'s, done here too): the pure decoder moved from
+  `PbSnapshotDec.lean` to `PbSnapshotDecCore.lean` (imported by `PbSnapshot.lean`, names unchanged), with the
+  round trips `csDecodeInto_csEnc` and `wsnapDecodeC_snapEnc` (`Wire.decode_encode`; the conf state's records
+  folded by `csApplyK`); `snapDecode bs := (wsnapDecodeC bs).map WalSnapC.model` (was `opaque`) and `snapEncC_ok`
+  a theorem, its statement unchanged (the size premise bounds the conf state's encoding, `Wire.RecOk`'s `Fits`).
+  `examples/stdlib/walpb`'s tests still check `snapEnc`/`walSnapSize` against protobuf-go: the evidence that the
+  registered instance's encoder is protobuf-go's, which `pbRegistryOk` at `pbSnapC` relies on.
+- **Left.** `PbCodecOk` at `pbSnapC`: a real carrier at `walpb.Snapshot` and at raft's `ConfState` (a cached
+  `PbModelSize` that reads 0 recomputes from the conf state's cache), with the cached-call restriction of "raft's
+  `pbMsg` with a size-cache flag"; the decoded size bound `walSnapSize c ≤ 2 * bs.length` for `wsnapDecodeC`.
+
+## The protobuf boundary: real carriers at raft's `ConfState` and walpb's `Snapshot` (the first nested one), `PbCodecOk` at `pbSnapC` (2026-12-03 · #37 S5 · branch `pb37-snapcar/2026-12-03`, helper pb37-h-snapcar)
+
+Continues the two sections above (their "Left": `PbCodecOk` at `pbSnapC`, carriers for the types with message fields)
+and follows pb37-h-hscar's sketch for a carrier at a type with message fields.
+
+- **`ConfState`'s carrier** (`PbLevelCells.lean`): `cells l uf n := ∃ c : CSC, csFieldCells l c ∗ ⌜c.uf = uf ∧ csSize
+  c = n⌝`, `csFieldCells` the four lists' slices, `AutoLeave`'s cell and **the unknown fields** frozen. The unknown
+  fields are in the cells (they are also in `pbMsg`) so that a parent's carrier holding this one fixes the conf
+  state's whole size; two `csFieldCells` agree on the whole `CSC`. `CSC`, `csSize`, `repW64Size`, `optBoolSize` moved
+  from `PbContent.lean` (as `EntryC` was), names unchanged. A flat type: no restriction on its cached call. Its
+  `PbModelSize.spec` is `ConfChangeSingle`'s shape (at `dq`; the flag set only when frozen, `pbCacheSt_store` with
+  `csFieldsAt_agree`/`csFieldsAt_cells`); ledger 2026-12-03. Its four callers (raft's `SnapshotMetadata` Size/Append,
+  walpb's `Snapshot` Size/Append) pass `fr = false`, walpb's its own `fr`.
+- **`walpb.Snapshot`'s carrier** (`PbSnapshot.lean`): `cells l uf n := ∃ c : WalSnapC, snapFieldCells l c ∗ ⌜c.uf = uf
+  ∧ walSnapSize c = n⌝`, `snapFieldCells` = `Index`, `Term`, the `ConfState` pointer frozen and **the conf state's own
+  carrier `csFieldCells` held structurally** (`walCsOptCells`), not its witness: `pbFresh` hides its invariant's
+  name, so two child witnesses for one location cannot be related, while two `csFieldCells` agree (the sketch's
+  "design gap", avoided as it proposed). The carrier is timeless, so it cannot hold the child's `walCsRoC` (an `inv`).
+- **The witness** `snapFresh l c := pbFresh walpb.Snapshot l c.uf (walSnapSize c) ∗ snapCsFresh l c`, the second the
+  conf state's `csFresh` at the pointer the frozen `ConfState` field holds (`∃ pc, l.[ConfState] ↦□ pc ∗ csFresh pc
+  …`): the separate recursive witness of the sketch, one level deep.
+- **The restriction.** `Snapshot.PbModelSize.spec` takes `cached = true → fr = true`: a cached recompute (own cache
+  0) adds the conf state's *cached* size, which for a conf state sized and then written before it was frozen is
+  stale in real Go, and storing that sum after another thread's uncached pass set the snapshot's flag would break
+  the flag's claim. With the witness the child's cached call returns its size (its flag), so the recompute is exact
+  and may store (and set the flag). No code calls it cached without the witness: the protobuf model's cached size is
+  `PbFreshOk`'s. `Snapshot.PbModelAppend` needs no restriction (it never stores; a stale child cache only makes it
+  fail): it takes `fr` and the witness, and fails only `cached ∧ ¬fr`. Ledger 2026-12-03.
+- **`PbCodecOk` at `pbSnapC`** (`walpb/PbSnapshotCodecOk.lean`, closed over the WAL's `Link` in
+  `PbSnapshotCodecOkLinked.lean`; `#print axioms`: propext, Classical.choice, Quot.sound). **The witness is
+  `snapCodecFresh := snapFresh ∗ isPkgInit sync/atomic`**: `PbFreshOk`'s append conjunct gives no package's
+  initialization, and a nested type's cached append calls the child's `PbModelSize`, which loads its cache
+  atomically (`LoadInt32` needs `isPkgInit sync/atomic`); the uncached `PbModelSize(false)` conjunct that produces
+  the witness has it in its pre. So the witness carries it, and `PbCodecOk`'s text is unchanged. (A flat type's
+  append calls no `PbModelSize`, which is why `Entry`/`HardState`/`Record` never met this.) The decoded size bound
+  `wsnapDecodeC_size` (`PbSnapshotDecSize.lean`: `walSnapSize c ≤ 2 * bs.length`): generic facts first, what
+  `Wire.decode` reads re-encodes to at most its input (`decode_size`) and `varintSize (a + b) ≤ varintSize a +
+  varintSize b`; then each record adds at most twice its re-encoded length, the conf state's packed lists being the
+  reason for the 2 (one byte of tag per element), and a merged conf state's length prefix growing by at most the
+  record's own. The round trip is `wsnapDecodeC_snapEnc` with the conf state's encoding bounded by the input slice's
+  length (`< 2^63`); Clone freezes `wsnapDecSt` into `snapOwnC` (`wsnapDecSt_freeze`, under `wp_fupd`).
+- **Trust.** No axiom, `sorry`, opaque, `TrustedCode` or premise of a top-level statement added; `pbRegistryOk` and
+  `PbCodecOk` unchanged. Of the registered types, `Message`'s and QuePaxa's `ClientBatch`'s `PbCodecOk` remain
+  unproved (`PbRegistry.lean`'s header). A generic lemma of `Wire.lean`'s decoder (`decode_size`) and the varint
+  lemmas live in the walpb file, not in `Proof/google_golang_org/protobuf/proto/` (another helper was moving files
+  there); they are generic and could move.
+- **Left.** `Message`'s carrier (recursive: its cells over the content tree, the child cells structurally as here,
+  the witness recursive) and its specs; `SnapshotMetadata`/`Snapshot`/`ConfChangeV2` carriers (nested, as here).
+
+## The protobuf boundary: real carriers at raft's nested types and `Message` (recursive), `PbCodecOk` at `pbMessageC` but for its decoder (2026-12-03 · #37 S5 · branch `pb37-msgcar/2026-12-03`, helper pb37-h-msgcar)
+
+Continues "real carriers at raft's `ConfState` and walpb's `Snapshot`" (its "Left": `Message`'s carrier, the
+`SnapshotMetadata`/`Snapshot` carriers), on the same pattern.
+
+- **The contents moved down.** A carrier is an instance of `PbLevelCells` at the Go type, which `pbMsg` (inside the
+  content forms) needs, so it is written over pure contents defined below `InvPbCore`: `SnapMetaC`, `SnapC`, `MsgFC`,
+  `MsgC` (with `MsgC.f`, `MsgC.resps`) and their sizes (`lenSize`, `optBytesSize`, `optW64Size`, `metaSize`,
+  `snapSize`, `MsgFC.size`, `msgSize`/`respsSize`) moved from `PbContent.lean` to `PbLevelCells.lean`, names and
+  texts unchanged (the part copies regenerated).
+- **The carriers hold their children's carriers structurally**, never their witnesses (two witnesses of one location
+  cannot be related: `pbFresh` hides its invariant's name), and each level's unknown fields (also frozen in
+  `pbMsg`), so that a parent's carrier fixes the whole size: `metaFieldCells` (the conf state pointer with
+  `csOptCells`, `Index`, `Term`), `snapCCells` (`Data`, the metadata pointer with `metaOptCells`), and `msgCells`, by
+  structural recursion on the content (mutual over the nested inductive, as `msgRoC`): every own field, the entries'
+  `entCellsU` (`entCells` with the entry's unknown fields), the snapshot's `snapOptCells`, the responses' pointers and
+  each response's `msgCells`. Agreement is equality of contents (`metaFieldCells_agree`, `snapCCells_agree`,
+  `msgCells_agree`). Against the methods' forms at a fraction: `smPtsCC_agree`, `ownSnapCC_agree`, `msgOwnCC_agree`
+  (`pbCacheSt_store`'s `hag`: the fields at `dq`, nested levels included, agree with every carrier) and
+  `smPtsCC_pbCells`, `ownSnapCC_pbCells`, `msgOwnCC_pbCells` (`hset`: frozen fields are a carrier; for `Message`
+  `dq = dqe = □`, the entries slice too).
+- **The witnesses are recursive and separate**: `smFresh` (the metadata's `pbFresh` and its conf state's `csFresh` at
+  the pointer its frozen field holds), `rsnapFresh` (the snapshot's and its metadata's `smFresh`), `msgFresh` (the
+  message's, each entry's `entFresh` at the frozen `Entries` slice's pointers, the snapshot's `rsnapFresh`, each
+  response's `msgFresh`). A witness names a child by a persistent copy of the parent's field (`ptsTo_discard_dup`,
+  `ownSlice_discard_dup`: available exactly when the level is frozen, which is when the witness is produced).
+- **The restriction**, as walpb `Snapshot`'s: each `PbModelSize.spec` of the three types takes `cached = true → fr =
+  true` (a cached recompute reads the nested levels' caches; without their flags a stale one could be stored after
+  another thread's uncached pass set the level's flag); with it the size is claimed for every allowed call. Each
+  `PbModelAppend.spec` takes the same premise (a cached append calls the nested `PbModelSize` cached) and always
+  succeeds (the old error disjunct `cached = true ∧ err ≠ nil` is gone: under the witness every length prefix is
+  exact). The proofs pass the caller's `fr` down with the child's witness (`smCsFresh_at`, `rsnapMetaFresh_at`,
+  `msgEntsFresh_at`, `msgSnapFresh_at`, `respsFresh_at`) and collect the children's witness wands through the loops
+  (`entsFresh_snoc`, `respsFresh_snoc`). No proved caller makes a cached call without the witness; the uncached
+  `proto.SizeMessage` proof passes `fr = false`. Ledger 2026-12-03.
+- **`PbCodecOk` at `pbMessageC`, but for the decoder** (rafthttp's `PbMessageCodecOk.lean`, where `pbMessageC` is):
+  `pbMessageC_codecOk_of` proves it from the five method specs and `pbMessageC_unmarshalOk` (the `PbModelUnmarshal`
+  conjunct, stated as a `Prop`); closed over raft's `Link` in `PbMessageCodecOkLinked.lean` (`#print axioms`:
+  propext, Classical.choice, Quot.sound). The witness is `msgCodecFresh := msgFresh ∗ isPkgInit sync/atomic` (the
+  `snapCodecFresh` workaround). `msgRoC_msgOwnCC` bridges the registered `roC` to the methods' form at `□`. Clone: the
+  message merged into the empty one is itself (`msgFMerge_empty`); `msgDecSt_freeze` gives the clone's content with
+  its responses as pointers only, so the decoded content is taken with blank responses (`msgPtsCC_congr`: `msgPtsCC`
+  reads only the own fields and the responses' pointers), whose levels are valid (`clone_pure`).
+- **Left: `pbMessageC_unmarshalOk`.** *(Superseded 2026-12-03: proved, see "`PbCodecOk` at `pbMessageC` closed: the
+  decoder's round trip and size bound" below.)* It needs (1) the content-level round trip `msgDecodeC (msgEncC c₀) = some
+  ⟨c₀.f, []⟩` for a message that marshals (none exists: `msgDecodeD_enc` is at the getters' level, which loses
+  presence), through raftpb `Snapshot`'s, `SnapshotMetadata`'s and `ConfState`'s content-level decoders (walpb has
+  the conf state's, `csDecodeInto_csEnc`, in the WAL, which raft may not import: it would move down), and (2) the
+  decoded size bound `msgSize ≤ 2 * bs.length` (the walpb pattern, `decode_size` and the varint lemmas moved out of
+  `PbSnapshotDecSize.lean`; a response, blank in the decoded content, counts 2 bytes, at most its record). Until then
+  `pbRegistryOk` keeps claiming `PbCodecOk pbMessageC`, text unchanged.
+- **Trusted claims re-read** (the brief's item 4): no `proto` axiom or spec states a cached size of a raftpb
+  `Message`/`Snapshot`/`SnapshotMetadata` without a witness. `proto.Clone` (an axiom) covers only a nil
+  `*raftpb.Snapshot`; `proto.SizeSnapshot` (a proposed hypothesis, not an axiom) is an uncached size, provable over
+  the new spec; `etc/cachedsize-allow.txt`'s raftpb entries are the generated bodies and the methods' specs, their
+  comments updated. No axiom's text changes.
+- **Trust.** No axiom, `sorry`, opaque, `TrustedCode` or premise of a top-level statement added or removed.
+
+## The protobuf boundary: `PbCodecOk` at `pbMessageC` closed: the decoder's round trip and size bound (2026-12-03 · #37 S5 · branch `pb37-msgdec/2026-12-03`, helper pb37-h-msgdec)
+
+Finishes the previous entry's "Left": `pbMessageC_unmarshalOk` is proved (`pbMessageC_unmarshalOk_of`, from
+`Message.PbModelUnmarshal`'s spec), so `PbCodecOk pbMessageC` holds from the six method specs
+(`pbMessageC_codecOk`), closed over raft's `Link` (`pbMessageC_codecOk_linked`, `PbMessageCodecOkLinked.lean`;
+`#print axioms`: propext, Classical.choice, Quot.sound). Every raft type `pbRegistryOk` claims now has its
+`PbCodecOk` proved; the axiom's text is unchanged.
+
+- **What moved down, names unchanged.** The generic decoded-size facts (`varintSize_lt_pow`,
+  `varintSize_le_of_lt128`, `varintSize_add_le`, `varintSize_ofNat_le`, `tag_length_pos`, `readKnown_size`,
+  `decodeLoop_size`, `decode_size`) from walpb's `PbSnapshotDecSize.lean` to `proto/WireSize.lean`; the conf state's
+  (`repW64Size_append`, `packedVarints_size`, `csRep_size`, `optBoolSize_le`, `csApplyK_size`,
+  `foldlM_csApplyK_size`, `csDecodeInto_size`) and a nested level's (`lvSize`, `optW64Size_or`, `lenSize_grow`,
+  `lenSize_new`) to raft's new `PbConfStateDecSize.lean`; the folds of a conf state's records
+  (`foldlM_csApplyK_voters`/`_learners`/`_votersOutgoing`/`_learnersNext`/`_csRecs`) from walpb's
+  `PbSnapshotDecCore.lean` to raft's new `PbConfStateRt.lean`, with `csDecodeInto_csEncC` (raft's `CSC`, `csEncC`);
+  the WAL's `csDecodeInto_csEnc` is now that one through `csEnc_wire` (statement unchanged). The generic lemmas lost
+  an unused `[GooseExts]` argument (WireSize's section has none); callers are unaffected. Two raft modules, not one,
+  so that the WAL imports only the conf state's.
+- **The round trip** (`PbMsgDecRt.lean`): `smDecodeInto_metaEncC`, `snapDecodeInto_snapEncC`,
+  `msgDecodeInto_msgEncC` decode each level's encoding back to exactly its content (`Wire.decode_encode` with the
+  records' `RecOk`, `msgRecs_ok` etc. of `PbWireRaft.lean`) at a depth reaching the conf state (2 for a snapshot, 3
+  for a message). The message's own fields go through `PbDecRaw.lean`'s fold lemmas (`foldlM_msgApplyKW_eq`,
+  `foldl_msgScal`) and the `fvals` simp set, as `msgDecodeD_enc` does at the getters' level, instead of a case split
+  on the twelve optional fields; entries by `entDecodeC_enc`. Stated for a message without responses (`.mk f []`),
+  the only ones `PbCodecOk`'s round trip is claimed of (`MsgMarshals`).
+- **The size bound** (`PbMsgDecSize.lean`): `msgDecodeC_size`: `t.f.size + 2 * t.resps.length ≤ 2 * bs.length`.
+  Each record adds at most twice its own length: a scalar or `Context` record changes at most one field
+  (`scal_sum_le`, a case per field number; a single record's `lastVarint`/`lastLen` is the record's value at its
+  number, `lvSize_lastVarint_single`), the enum `Type` at most twice its varint (`enumSize_le`); an entry by
+  `entDecodeC_size` and `lenSize_new`; the snapshot merged (`snapDecodeInto_size` over `smDecodeInto_size` over
+  `csDecodeInto_size`, the length prefix by `lenSize_grow`); a response counts 2 whatever its content (its record is
+  at least a tag and a length byte). The registered decoded content has blank responses (`MsgC.blank`, size 0, 2 with
+  its prefix: `msgSize_blankResps`), so its `msgSize` is that sum.
+- **The conjunct** (`PbMessageCodecOk.lean`): the spec's decoded content `c` (`c.f = t.f`, as many responses) is taken
+  with blank responses, as Clone's (`msgPtsCC_congr`); its wire content is `msgDecode`'s (`msgDecOk_of_decodeC`), its
+  levels `ufWire` (`msgDecodeC_ufOk`, `msgUfOk_levels`, `blank_levels_ok`); an encoding of a content that marshals
+  with valid levels decodes to `.mk c₀.f []` (`msgDecodeC_enc_of`; the slice's length below `2^63` bounds the
+  sizes), hence succeeds, and the decoded content is `c₀` (`c.resps.length = 0`).
+- **F3 of review-msgcar (`go_etcd_io.raft.v3.Assumptions`).** `pbMessageC_codecOk` takes raft's generated package
+  `Assumptions` (the method tables of the package's types, an instance the program's adequacy provides), and
+  `pbMessageC` lives at `HasLC.hasLC`; `pbRegistryOk` takes neither. This does not block retiring the claim at
+  `Message` more than at the other proved types: `pbEntryC_codecOk` takes the same instance, `pbHsC_codecOk`
+  raftpb's and `proto`'s, `pbRecordC_codecOk` walpb's and `proto`'s. When `pbRegistryOk` becomes a theorem by cases
+  (S5's retirement), its statement must take the registered packages' `Assumptions` (or the registry's users must
+  supply them); that is one change for every type, not a gap at `Message`.
+- **Trust.** No axiom, `sorry`, opaque, `TrustedCode` or premise of a top-level statement added or removed; no
+  statement of a proved result or axiom changed.
+
+## The protobuf boundary: `PbCodecOk` at QuePaxa's `ClientBatch` (2026-12-03 · #37 S5 · branch `pb37-cb/2026-12-03`, helper pb37-h-cb)
+
+The last registered type `pbRegistryOk` claimed `PbCodecOk` of without a proof: QuePaxa's `client.ClientBatch`
+(`pbClientBatchC`). Now proved (`pbClientBatchC_codecOk`, `QuePaxa/Proof/raxos/proto/client/PbClientBatchCodecOk.lean`)
+and closed over its callees' proofs (`pbClientBatchC_codecOk_linked`, `PbClientBatchCodecOkLinked.lean`; `#print axioms`:
+propext, Classical.choice, Quot.sound). `pbRegistryOk`'s text is unchanged; every type it claims now has its
+`PbCodecOk` proved (its retirement, S5's, still needs the packages' generated `Assumptions` in its statement, as noted
+at `pbMessageC`).
+
+- **`cbHidden` reshaped** (after the no-writer check `notes/axiom-review/cb-uf-frozen.md`, coordinator-E's condition
+  of #37 7365093280 item 3): `cbHidden := pbMsg ClientBatch`, `cbSingleHidden := pbMsg ClientBatch_SingleMessage`
+  (new `PbGoType` instances), with real carriers (`PbLevelCells`): a message's frozen `Message` and unknown fields
+  (`cbSingleFz`); a batch's frozen `Sender`, `Id`, unknown fields and its `Messages` slice with each message's
+  carrier, held structurally (`cbFz`; `cbFz_agree` by `cbSinglesFz_agree`), as raft's `Message` holds its entries'.
+  `pbSchemaOf` is the generated `[]` at QuePaxa's types (they are not in `etc/gen-pbschema.py`, and adding them would
+  make the main tree's `PbSchema` import QuePaxa's translation); `pbMsg`'s own `ufWire [] uf` is then weaker, and
+  `cbRoC` keeps its `∀ p ∈ c.levels, ufWire p.1 p.2` at the real schemas, so nothing a client reads changes. The
+  invariant no longer says `stateOk` of `state` (no method of the protobuf model reads `state`); the decoded `cbOwnC`
+  and `Msg.lean`'s representations keep it. `cbRoC`'s other text, `cbRoC_freeze` (now `pbMsg_alloc`), `cbRoC_sender`,
+  `cbRoC_uf`, `cbOwnC_repCB` are unchanged, and QuePaxa's proofs built without edits.
+- **The pure codec** (`PbClientBatchWire.lean`, imported by `PbClientBatch.lean`, names unchanged): `cbEnc` is
+  `Wire.lean`'s encoding (`cbEnc_wire`: `Msg.lean`'s `varint`/`tag` are `Wire.lean`'s, `varint_eq_varintEnc`), the
+  decoder `cbDecodeC` is `Wire.decode` with each record merged (`cbApplyK`: the sender's varint; a `messages` record
+  decoded into a new message, `cbSingleDecodeInto`, and appended; the id; a string that is not valid UTF-8 an error,
+  as the generated decoder's `ValidUTF8` check), the opaque `cbDecode` is `(cbDecodeC bs).map CbC.model`, and the
+  axiom `cbEncC_ok` a theorem with its statement unchanged (`cbDecodeC_enc`, the strings' validity from `batchOk`
+  through `strOk_iff`: `Msg.lean`'s `validUtf8` is `pbcodec`'s `utf8Valid`, `validUtf8_eq_utf8Valid`). The decoded
+  size bound `cbDecodeC_size` is `cbSize c ≤ bs.length` (a `messages` record's element costs at most the record).
+  The evidence that `cbEnc` is protobuf-go's encoding is unchanged (`examples/dsverify/quepaxa/examples/raxospb/`).
+- **`pbcodec`'s strings** (`Net/{Spec,Proof}/models_lab/pbcodec/{AppendString,ValidString,ValidUTF8,cont}.lean`;
+  `Utf8Defs.lean`, `utf8Valid`): the first proto3 strings of a proved type. `ValidUTF8`'s index loop is proved
+  against the structural `utf8Valid` one lead byte at a time (`utf8Valid_drop_*`); the proof's arithmetic runs `word`
+  with the byte indices' bound proofs cleared (`wd`/`wg`: a goal whose context holds `bs[i]'h` makes `word`'s
+  preprocessing build a term the kernel refuses, as noted for `PbEncLoop.lean`).
+- **The methods** (`QuePaxa/{Spec,Proof}/raxos/proto/client/ClientBatch{,_SingleMessage}__PbModel*.lean`, fourteen
+  pairs): over the frozen `cbRoC`/`cbSingleRoC` (Size, Append, Clone's source, MergeFrom's source) and the decoding
+  states `cbDecSt`/`cbSingleDecSt` (owned, with the slices' capacities). `ClientBatch.PbModelSize.spec` and
+  `PbModelAppend.spec` take walpb `Snapshot`'s restriction `cached = true → fr = true` (a cached recompute adds the
+  messages' cached sizes); the single message's size spec takes it too (its stale cache is possible before freezing).
+  The size proof's loop collects the messages' witnesses (`cbFresh_snoc`): uncached, each message's own; cached,
+  the caller's (`cbFresh_lookup`). The append's per-message length check passes because the prefix is the exact size
+  (`lenCheck_ne`). The witness is `cbCodecFresh := cbFresh ∗ isPkgInit sync/atomic` (`snapCodecFresh`'s reason).
+- **Trust.** One axiom (`cbEncC_ok`) and one opaque (`cbDecode`) removed; no axiom, `sorry`, opaque, `TrustedCode`
+  or premise of a top-level statement added; no statement of a proved top-level result or of an axiom changed.

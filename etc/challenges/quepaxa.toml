@@ -38,7 +38,7 @@ premises = "the goal `quepaxa_robust.spec` takes one premise, on the machines' i
 # the trust-base baseline of the example's own proof
 tcb_collection = "etc/tcb-collections/quepaxa.txt"
 
-# the trust-boundary axioms quepaxa_robust rests on: exactly the 35 `axiom` lines of
+# the trust-boundary axioms quepaxa_robust rests on: exactly the 34 `axiom` lines of
 # etc/tcb-collections/quepaxa.txt (2026-12-02; no KitLibs: every library axiom is here), at their full
 # names (the collection drops `Perennial.EtcdGrove.`; notes/quepaxa-plain-plan.md §9 numbers them). Their
 # declaring modules: QuePaxa's own message registrations under the roots (`proto/client/PbClientBatch`,
@@ -46,7 +46,6 @@ tcb_collection = "etc/tcb-collections/quepaxa.txt"
 # part's `fmt/Println`, `gopkg_in/yaml_v2/Init`; the main tree's gRPC, protobuf, `sync.Map`, `math/rand`,
 # gob's and go-redis's initializers).
 allowed_axioms = [
-  { name = "Perennial.raxos.msg.cbEncC_ok", why = "QuePaxa's ClientBatch encoding: with both levels' unknown fields valid at their schemas and every string valid UTF-8, protobuf-go decodes cbEnc c back to c's model (walpb's snapEncC_ok pattern; plan §9 axiom 1, Go test against protobuf-go)" },
   { name = "Perennial.raxos.msg.pbClientBatchC_reg", why = "the registration of client.ClientBatch: pbModelOf of its Go type is pbClientBatchC, its one model at its wire content (plan §9 axiom 2, Go test against protobuf-go)" },
   { name = "Perennial.raxos.msg.pbProposerMessageT_reqReg", why = "ProposerMessage registered as a unary gRPC method's request model (grpcReqModelOf; wireLen against proto.Size, consensus_test.go; plan §9 axiom 3)" },
   { name = "Perennial.raxos.msg.pbDecideRequestT_reqReg", why = "DecideRequest registered as a unary gRPC method's request model (grpcReqModelOf; plan §9 axiom 4, Go test against protobuf-go)" },

@@ -717,7 +717,420 @@ theorem msgPtsCC_fold (l : Loc) (dq dqe : DFrac) (cap : Bool) (c : MsgC)
   iframe
   ipureintro; exact hl
 
+
 end defs
+
+/-! ## The recursive carrier (2026-12-03): agreement, freezing, and the witness -/
+
+section carrier
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.raft.v3.Assumptions]
+
+open Iris.ProofMode in
+/-- A frozen entry's fields, its unknown fields included, are a frozen view of it. -/
+theorem entRoC_cellsU (l : Loc) (c : EntryC) : entRoC (GF := GF) l c ⊢ entCellsU l c := by
+  unfold entRoC entCellsU entCells
+  iintro ⟨%pt, %pi, %pty, %ds, -, #HT, #HTc, #HI, #HIc, #HY, #HYc, #HD, #HDc, #Hpb⟩
+  iunfold pbMsg at Hpb
+  icases Hpb with ⟨-, ⟨%us, #HU, #Hu⟩, -⟩
+  isplitl
+  · iexists pt, pi, pty, ds
+    iframe #
+  · iexists us
+    iframe HU Hu
+
+theorem entsRoC_cellsU (els : List Loc) (es : List EntryC) :
+    ([∗list] p;e ∈ els;es, entRoC (GF := GF) p e) ⊢ [∗list] p;e ∈ els;es, entCellsU (GF := GF) p e :=
+  BigSepL2.bigSepL2_mono_of_forall (fun {_ p e} => entRoC_cellsU p e)
+
+open Iris.ProofMode in
+theorem snapOptCC_fcAgree (p : Loc) (dq : DFrac) : ∀ o o' : Option SnapC,
+    snapOptCC (GF := GF) p dq o ⊢ snapOptCells p o' -∗ ⌜o' = o⌝ ∗ snapOptCC p dq o
+  | none, none => by
+    simp only [snapOptCC, snapOptCells]; iintro %h _; ipureintro; exact ⟨trivial, h⟩
+  | none, some _ => by
+    simp only [snapOptCC, snapOptCells]; iintro %h ⟨%h', -⟩; exact absurd h h'
+  | some c, none => by
+    simp only [snapOptCC, snapOptCells]
+    iintro H %h
+    ihave %hn := ownSnapCC_ne_null' _ _ _ $$ H
+    exact absurd h hn
+  | some c, some c' => by
+    simp only [snapOptCC, snapOptCells]
+    iintro H ⟨-, #Hc⟩
+    ihave ⟨%e, H⟩ := ownSnapCC_fcAgree p dq c c' $$ H Hc
+    iframe; ipureintro; rw [e]
+
+open Iris.ProofMode in
+theorem snapOptCC_cells (p : Loc) : ∀ o : Option SnapC,
+    snapOptCC (GF := GF) p DFrac.discard o ⊢ snapOptCells p o
+  | none => by simp only [snapOptCC, snapOptCells]; exact .rfl
+  | some s => by
+    simp only [snapOptCC, snapOptCells]
+    iintro #H
+    ihave %hn := ownSnapCC_ne_null' _ _ _ $$ H
+    isplitr
+    · ipureintro; exact hn
+    iapply ownSnapCC_cells; iexact H
+
+open Iris.ProofMode in
+/-- **A message's own fields at `dq` agree with every frozen view of them.** -/
+theorem msgPtsCC_fcAgree (l : Loc) (dq dqe : DFrac) (cap : Bool) (c : MsgC) (f : MsgFC) (rps : List Loc) :
+    msgPtsCC (GF := GF) l dq dqe cap c ⊢ msgFCells l f rps -∗
+      ⌜f = c.f ∧ rps = c.resps.map Prod.fst⌝ ∗ msgPtsCC l dq dqe cap c := by
+  unfold msgPtsCC msgFCells
+  iintro ⟨%pty, %pto, %pfr, %pte, %plt, %pix, %pco, %pvo, %prj, %prh, %es, %els, %ps, %cs, %rs,
+      %Hl, HTy, #CTy, HTo, #CTo, HFr, #CFr, HTe, #CTe, HLt, #CLt, HIx, #CIx, HCo, #CCo, HVo, #CVo,
+      HRj, #CRj, HRh, #CRh, HE, He, #Hents, Hcap, HS, Hs, HC, #Cc, HR, Hr, #Hpb⟩
+    ⟨%pty', %pto', %pfr', %pte', %plt', %pix', %pco', %pvo', %prj', %prh', %es', %els', %ps', %cs', %rs',
+      %us', #HTy', #CTy', #HTo', #CTo', #HFr', #CFr', #HTe', #CTe', #HLt', #CLt', #HIx', #CIx', #HCo', #CCo',
+      #HVo', #CVo', #HRj', #CRj', #HRh', #CRh', #HE', #He', #Hents', #HS', #Hs', #HC', #Cc', #HR', #Hr',
+      #HU', #Hu'⟩
+  ihave #Hpb0 := Hpb
+  iunfold pbMsg at Hpb0
+  icases Hpb0 with ⟨-, ⟨%us, #HU, #Hu⟩, -⟩
+  icombine HTy' HTy gives %a1
+  icombine HTo' HTo gives %a2
+  icombine HFr' HFr gives %a3
+  icombine HTe' HTe gives %a4
+  icombine HLt' HLt gives %a5
+  icombine HIx' HIx gives %a6
+  icombine HCo' HCo gives %a7
+  icombine HVo' HVo gives %a8
+  icombine HRj' HRj gives %a9
+  icombine HRh' HRh gives %a10
+  icombine HE' HE gives %a11
+  icombine HS' HS gives %a12
+  icombine HC' HC gives %a13
+  icombine HR' HR gives %a14
+  ihave %a15 := typedPointsto_agree_wand _ _ _ _ _ $$ HU' HU
+  subst a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15
+  ihave %b1 := optCell_agree _ _ _ $$ CTy' CTy
+  ihave %b2 := optCell_agree _ _ _ $$ CTo' CTo
+  ihave %b3 := optCell_agree _ _ _ $$ CFr' CFr
+  ihave %b4 := optCell_agree _ _ _ $$ CTe' CTe
+  ihave %b5 := optCell_agree _ _ _ $$ CLt' CLt
+  ihave %b6 := optCell_agree _ _ _ $$ CIx' CIx
+  ihave %b7 := optCell_agree _ _ _ $$ CCo' CCo
+  ihave %b8 := optCell_agree _ _ _ $$ CVo' CVo
+  ihave %b9 := optCell_agree _ _ _ $$ CRj' CRj
+  ihave %b10 := optCell_agree _ _ _ $$ CRh' CRh
+  icombine He' He gives %b11
+  subst b11
+  ihave #Hents2 := entsRoC_cellsU _ _ $$ Hents
+  ihave %b12 := entsCellsU_agree _ _ _ $$ Hents' Hents2
+  ihave ⟨%b13, Hs⟩ := snapOptCC_fcAgree ps' dq _ _ $$ Hs Hs'
+  ihave %b14 := bytesC_agree _ _ _ $$ Cc' Cc
+  icombine Hr' Hr gives %b15
+  ihave %b16 := ownSlice_agree _ _ _ _ _ $$ Hu' Hu
+  isplitr
+  · ipureintro
+    refine ⟨?_, b15⟩
+    rcases c with ⟨⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _⟩, _⟩
+    rcases f with ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _⟩
+    simp only [MsgC.f] at b1 b2 b3 b4 b5 b6 b7 b8 b9 b10 b12 b13 b14 b16 ⊢
+    subst b1 b2 b3 b4 b5 b6 b7 b8 b9 b10 b12 b13 b14 b16
+    rfl
+  iexists pty', pto', pfr', pte', plt', pix', pco', pvo', prj', prh', es', els', ps', cs', rs'
+  iframe
+  iframe #
+  ipureintro; exact Hl
+
+open Iris.ProofMode in
+/-- A frozen message's own fields are a frozen view of them (the slice's capacity, if held, given back). -/
+theorem msgPtsCC_fcells (l : Loc) (cap : Bool) (c : MsgC) :
+    msgPtsCC (GF := GF) l DFrac.discard DFrac.discard cap c ⊢
+      msgFCells l c.f (c.resps.map Prod.fst) ∗ msgPtsCC l DFrac.discard DFrac.discard cap c := by
+  unfold msgPtsCC
+  iintro ⟨%pty, %pto, %pfr, %pte, %plt, %pix, %pco, %pvo, %prj, %prh, %es, %els, %ps, %cs, %rs,
+      %Hl, #HTy, #CTy, #HTo, #CTo, #HFr, #CFr, #HTe, #CTe, #HLt, #CLt, #HIx, #CIx, #HCo, #CCo, #HVo, #CVo,
+      #HRj, #CRj, #HRh, #CRh, #HE, #He, #Hents, Hcap, #HS, #Hs, #HC, #Cc, #HR, #Hr, #Hpb⟩
+  ihave #Hpb0 := Hpb
+  iunfold pbMsg at Hpb0
+  icases Hpb0 with ⟨-, ⟨%us, #HU, #Hu⟩, -⟩
+  ihave #Hents2 := entsRoC_cellsU _ _ $$ Hents
+  ihave #Hs2 := snapOptCC_cells _ _ $$ Hs
+  isplitr [Hcap]
+  · unfold msgFCells
+    iexists pty, pto, pfr, pte, plt, pix, pco, pvo, prj, prh, es, els, ps, cs, rs, us
+    iframe #
+  · iexists pty, pto, pfr, pte, plt, pix, pco, pvo, prj, prh, es, els, ps, cs, rs
+    iframe
+    iframe #
+    ipureintro; exact Hl
+
+open Iris.ProofMode in
+mutual
+/-- **A message at `dq`, its responses owned too, agrees with every frozen view of it.** -/
+theorem msgOwnCC_fcAgree : ∀ (l : Loc) (dq dqe : DFrac) (cap : Bool) (c c' : MsgC),
+    msgOwnCC (GF := GF) l dq dqe cap c ⊢ msgCells l c' -∗ ⌜c' = c⌝ ∗ msgOwnCC l dq dqe cap c
+  | l, dq, dqe, cap, .mk f rs, .mk f' rs' => by
+    simp only [msgOwnCC, msgCells]
+    iintro ⟨H, Hrs⟩ ⟨#Hc, #Hrc⟩
+    ihave ⟨%h, H⟩ := msgPtsCC_fcAgree l dq dqe cap (.mk f rs) f' _ $$ H Hc
+    obtain ⟨hf, hr⟩ := h
+    simp only [MsgC.f, MsgC.resps] at hf hr
+    subst hf
+    ihave ⟨%e, Hrs⟩ := respsOwnCC_fcAgree dq rs rs' hr $$ Hrs Hrc
+    iframe H Hrs
+    ipureintro; rw [e]
+theorem respsOwnCC_fcAgree : ∀ (dq : DFrac) (rs rs' : List (Loc × MsgC)), rs'.map Prod.fst = rs.map Prod.fst →
+    respsOwnCC (GF := GF) dq rs ⊢ respsCells rs' -∗ ⌜rs' = rs⌝ ∗ respsOwnCC dq rs
+  | _, [], [], _ => by
+    simp only [respsOwnCC, respsCells]; iintro _ _; isplitl <;> first | (ipureintro; trivial) | itrivial
+  | _, [], _ :: _, h => by simp at h
+  | _, _ :: _, [], h => by simp at h
+  | dq, (p, c) :: rs, (p', c') :: rs', h => by
+    simp only [List.map_cons, List.cons.injEq] at h
+    obtain ⟨hp, hrs⟩ := h
+    subst hp
+    simp only [respsOwnCC, respsCells]
+    iintro ⟨H, Hrs⟩ ⟨#Hc, #Hrc⟩
+    ihave ⟨%e1, H⟩ := msgOwnCC_fcAgree p' dq dq false c c' $$ H Hc
+    ihave ⟨%e2, Hrs⟩ := respsOwnCC_fcAgree dq rs rs' hrs $$ Hrs Hrc
+    iframe H Hrs
+    ipureintro; rw [e1, e2]
+end
+
+open Iris.ProofMode in
+mutual
+/-- **A frozen message, its responses frozen too, is a frozen view of it.** -/
+theorem msgOwnCC_cells : ∀ (l : Loc) (cap : Bool) (c : MsgC),
+    msgOwnCC (GF := GF) l DFrac.discard DFrac.discard cap c ⊢
+      msgCells l c ∗ msgOwnCC l DFrac.discard DFrac.discard cap c
+  | l, cap, .mk f rs => by
+    simp only [msgOwnCC, msgCells]
+    iintro ⟨H, Hrs⟩
+    ihave ⟨#Hc, H⟩ := msgPtsCC_fcells l cap (.mk f rs) $$ H
+    ihave ⟨#Hrc, Hrs⟩ := respsOwnCC_cells rs $$ Hrs
+    simp only [MsgC.f, MsgC.resps]
+    iframe H Hrs Hc Hrc
+theorem respsOwnCC_cells : ∀ (rs : List (Loc × MsgC)),
+    respsOwnCC (GF := GF) DFrac.discard rs ⊢ respsCells rs ∗ respsOwnCC DFrac.discard rs
+  | [] => by simp only [respsOwnCC, respsCells]; iintro _; isplitl <;> itrivial
+  | (p, c) :: rs => by
+    simp only [respsOwnCC, respsCells]
+    iintro ⟨H, Hrs⟩
+    ihave ⟨#Hc, H⟩ := msgOwnCC_cells p false c $$ H
+    ihave ⟨#Hrc, Hrs⟩ := respsOwnCC_cells rs $$ Hrs
+    iframe H Hrs Hc Hrc
+end
+
+open Iris.ProofMode in
+/-- **The message's fields at any fraction agree with every carrier of it** (`pbCacheSt_store`'s `hag`). -/
+theorem msgOwnCC_agree (l : Loc) (dq dqe : DFrac) (cap : Bool) (c : MsgC) :
+    msgOwnCC (GF := GF) l dq dqe cap c ⊢
+      ∀ n, pbCells raftpb.Message l c.f.uf n -∗ ⌜n = msgSize c⌝ ∗ msgOwnCC l dq dqe cap c := by
+  simp only [pbCells_message]
+  iintro H %n ⟨%c', #Hc, %Hm⟩
+  ihave ⟨%e, H⟩ := msgOwnCC_fcAgree l dq dqe cap c c' $$ H Hc
+  iframe H
+  ipureintro; rw [← Hm.2, e]
+
+open Iris.ProofMode in
+/-- **A frozen message is a carrier of it** (`pbCacheSt_store`'s `hset`). -/
+theorem msgOwnCC_pbCells (l : Loc) (cap : Bool) (c : MsgC) :
+    msgOwnCC (GF := GF) l DFrac.discard DFrac.discard cap c ⊢
+      pbCells raftpb.Message l c.f.uf (msgSize c) ∗ msgOwnCC l DFrac.discard DFrac.discard cap c := by
+  simp only [pbCells_message]
+  iintro H
+  ihave ⟨#Hc, H⟩ := msgOwnCC_cells l cap c $$ H
+  iframe H
+  iexists c
+  iframe Hc
+  ipureintro; exact ⟨rfl, rfl⟩
+
+/-- **The entries' witnesses**, at the pointers the frozen `Entries` slice holds. -/
+def msgEntsFresh (l : Loc) (es : List EntryC) : IProp GF :=
+  iprop(∃ (s : GoSlice) (els : List Loc), l.[raftpb.Message, go!"Entries"] ↦□ s ∗ s ↦*□ els ∗
+    [∗list] p;e ∈ els;es, entFresh p e)
+
+instance msgEntsFresh_persistent (l : Loc) (es : List EntryC) :
+    Persistent (msgEntsFresh (GF := GF) l es) := by
+  unfold msgEntsFresh; infer_instance
+
+/-- **The snapshot's witness**, at the pointer the frozen `Snapshot` field holds. -/
+def msgSnapFresh (l : Loc) : Option SnapC → IProp GF
+  | none => iprop(True)
+  | some s => iprop(∃ ps : Loc, l.[raftpb.Message, go!"Snapshot"] ↦□ ps ∗ rsnapFresh ps s)
+
+instance msgSnapFresh_persistent (l : Loc) (o : Option SnapC) :
+    Persistent (msgSnapFresh (GF := GF) l o) := by
+  cases o <;> unfold msgSnapFresh <;> infer_instance
+
+mutual
+/-- **A message's size caches are fresh, for good** (persistent): its own flag set to its size (`pbFresh`),
+each entry's (`entFresh`), its snapshot's (`rsnapFresh`, with its metadata's and conf state's), and each
+response's, recursively. Left by an uncached `PbModelSize` of the frozen message (2026-12-03); what a cached
+one needs (a cached recompute reads every nested level's cache). -/
+def msgFresh : Loc → MsgC → IProp GF
+  | l, .mk f rs => iprop(pbFresh raftpb.Message l f.uf (msgSize (.mk f rs)) ∗ msgEntsFresh l f.entries ∗
+      msgSnapFresh l f.snapshot ∗ respsFresh rs)
+/-- The responses' witnesses. -/
+def respsFresh : List (Loc × MsgC) → IProp GF
+  | [] => iprop(emp)
+  | (p, c) :: rs => iprop(msgFresh p c ∗ respsFresh rs)
+end
+
+mutual
+theorem msgFresh_persistent : ∀ (l : Loc) (c : MsgC), Persistent (msgFresh (GF := GF) l c)
+  | l, .mk f rs => by
+    have := respsFresh_persistent rs
+    simp only [msgFresh]; infer_instance
+theorem respsFresh_persistent : ∀ rs : List (Loc × MsgC), Persistent (respsFresh (GF := GF) rs)
+  | [] => by simp only [respsFresh]; infer_instance
+  | (p, c) :: rs => by
+    have := msgFresh_persistent p c
+    have := respsFresh_persistent rs
+    simp only [respsFresh]; infer_instance
+end
+
+instance msgFresh_persistent' (l : Loc) (c : MsgC) : Persistent (msgFresh (GF := GF) l c) :=
+  msgFresh_persistent l c
+
+instance respsFresh_persistent' (rs : List (Loc × MsgC)) : Persistent (respsFresh (GF := GF) rs) :=
+  respsFresh_persistent rs
+
+theorem msgFresh_unfold (l : Loc) (c : MsgC) :
+    msgFresh (GF := GF) l c = iprop(pbFresh raftpb.Message l c.f.uf (msgSize c) ∗
+      msgEntsFresh l c.f.entries ∗ msgSnapFresh l c.f.snapshot ∗ respsFresh c.resps) := by
+  rcases c with ⟨f, rs⟩; rfl
+
+open Iris.ProofMode in
+/-- One response's witness, out of the responses'. -/
+theorem respsFresh_lookup (rs : List (Loc × MsgC)) (j : Nat) (p : Loc) (c : MsgC) (h : rs[j]? = some (p, c)) :
+    respsFresh (GF := GF) rs ⊢ msgFresh p c := by
+  induction rs generalizing j with
+  | nil => simp at h
+  | cons r rs ih =>
+    rcases r with ⟨p0, c0⟩
+    simp only [respsFresh]
+    cases j with
+    | zero =>
+      simp only [List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at h
+      obtain ⟨rfl, rfl⟩ := h
+      iintro ⟨H, -⟩; iexact H
+    | succ j =>
+      simp only [List.getElem?_cons_succ] at h
+      iintro ⟨-, H⟩
+      iapply ih j h $$ H
+
+
+
+open Iris.ProofMode in
+/-- An entry's witness, out of the message's, at the pointer the `Entries` slice (at `dqe`) holds. -/
+theorem msgEntsFresh_at (l : Loc) (dq dqe : DFrac) (es : GoSlice) (els : List Loc) (ents : List EntryC)
+    (j : Nat) (x : Loc) (en : EntryC) (hx : els[j]? = some x) (hen : ents[j]? = some en) (fr : Bool) :
+    (l.[raftpb.Message, go!"Entries"] ↦{dq} es : IProp GF) -∗ es ↦*{dqe} els -∗
+      (if fr then msgEntsFresh l ents else iprop(True)) -∗
+      l.[raftpb.Message, go!"Entries"] ↦{dq} es ∗ es ↦*{dqe} els ∗ (if fr then entFresh x en else iprop(True)) := by
+  cases fr
+  · simp only [Bool.false_eq_true, ↓reduceIte]
+    iintro HE He _
+    iframe HE He
+  · simp only [↓reduceIte]
+    unfold msgEntsFresh
+    iintro HE He ⟨%s, %els', #Hs, #Hels, #Hb⟩
+    icombine Hs HE gives %e1
+    subst e1
+    icombine Hels He gives %e2
+    subst e2
+    iframe HE He
+    iapply (BigSepL2.bigSepL2_lookup (Φ := fun _ a b => entFresh (GF := GF) a b) hx hen) $$ Hb
+
+theorem take_succ_of_getElem? {α : Type} (xs : List α) (j : Nat) (x : α) (h : xs[j]? = some x) :
+    xs.take (j + 1) = xs.take j ++ [x] := by
+  rw [List.take_succ, h]; rfl
+
+open Iris.ProofMode in
+/-- The entries' witnesses collected through `PbModelSize`'s loop, one more. -/
+theorem entsFresh_snoc (P Pc : Prop) (hP : P → Pc) (els : List Loc) (ents : List EntryC) (j : Nat) (x : Loc)
+    (en : EntryC) (hx : els[j]? = some x) (hen : ents[j]? = some en) :
+    (⌜P⌝ -∗ [∗list] p;e ∈ els.take j;ents.take j, entFresh (GF := GF) p e) ⊢
+      (⌜Pc⌝ -∗ entFresh x en) -∗
+      (⌜P⌝ -∗ [∗list] p;e ∈ els.take (j + 1);ents.take (j + 1), entFresh (GF := GF) p e) := by
+  rw [take_succ_of_getElem? els j x hx, take_succ_of_getElem? ents j en hen]
+  iintro H1 H2 %hp
+  iapply (BigSepL2.bigSepL2_snoc (Φ := fun _ a b => entFresh (GF := GF) a b)).2
+  isplitl [H1]
+  · iapply H1; ipureintro; exact hp
+  · iapply H2; ipureintro; exact hP hp
+
+open Iris.ProofMode in
+theorem respsFresh_append (a b : List (Loc × MsgC)) :
+    respsFresh (GF := GF) (a ++ b) ⊣⊢ respsFresh a ∗ respsFresh b := by
+  induction a with
+  | nil => simp only [List.nil_append, respsFresh]; exact emp_sep.symm
+  | cons r a ih =>
+    rcases r with ⟨p, c⟩
+    simp only [List.cons_append, respsFresh]
+    exact (BI.sep_congr .rfl ih).trans BI.sep_assoc.symm
+
+open Iris.ProofMode in
+/-- The responses' witnesses collected through `PbModelSize`'s loop, one more. -/
+theorem respsFresh_snoc (P Pc : Prop) (hP : P → Pc) (rs : List (Loc × MsgC)) (j : Nat) (p : Loc) (r : MsgC)
+    (h : rs[j]? = some (p, r)) :
+    (⌜P⌝ -∗ respsFresh (GF := GF) (rs.take j)) ⊢ (⌜Pc⌝ -∗ msgFresh p r) -∗
+      (⌜P⌝ -∗ respsFresh (GF := GF) (rs.take (j + 1))) := by
+  rw [take_succ_of_getElem? rs j (p, r) h]
+  iintro H1 H2 %hp
+  iapply (respsFresh_append _ _).2
+  isplitl [H1]
+  · iapply H1; ipureintro; exact hp
+  · simp only [respsFresh]
+    isplitl
+    · iapply H2; ipureintro; exact hP hp
+    · itrivial
+
+open Iris.ProofMode in
+/-- A response's witness, out of the message's. -/
+theorem respsFresh_at (rs : List (Loc × MsgC)) (j : Nat) (p : Loc) (r : MsgC) (h : rs[j]? = some (p, r))
+    (fr : Bool) :
+    (if fr then respsFresh (GF := GF) rs else iprop(True)) ⊢ (if fr then msgFresh p r else iprop(True)) := by
+  cases fr
+  · simp only [Bool.false_eq_true, ↓reduceIte]; iintro _; itrivial
+  · simp only [↓reduceIte]; exact respsFresh_lookup rs j p r h
+
+open Iris.ProofMode in
+/-- The snapshot's witness, at the pointer a message's `Snapshot` field (at `dq`) holds. -/
+theorem msgSnapFresh_at (l ps : Loc) (dq : DFrac) (o : Option SnapC) (s : SnapC) (ho : o = some s) (fr : Bool) :
+    (l.[raftpb.Message, go!"Snapshot"] ↦{dq} ps : IProp GF) ⊢
+      (if fr then msgSnapFresh l o else iprop(True)) -∗
+      l.[raftpb.Message, go!"Snapshot"] ↦{dq} ps ∗ (if fr then rsnapFresh ps s else iprop(True)) := by
+  subst ho
+  cases fr
+  · simp only [Bool.false_eq_true, ↓reduceIte]
+    iintro H _
+    iframe H
+  · simp only [↓reduceIte, msgSnapFresh]
+    iintro H ⟨%ps', #H', #Hf⟩
+    icombine H' H gives %e
+    subst e
+    iframe H Hf
+
+open Iris.ProofMode in
+theorem msgSnapFresh_mk (l ps : Loc) (dq : DFrac) (o : Option SnapC) (s : SnapC) (ho : o = some s)
+    (P Ps : Prop) (hP : P → dq = DFrac.discard ∧ Ps) :
+    (⌜dq = DFrac.discard⌝ -∗ l.[raftpb.Message, go!"Snapshot"] ↦□ ps : IProp GF) ⊢
+      (⌜Ps⌝ -∗ rsnapFresh ps s) -∗ (⌜P⌝ -∗ msgSnapFresh l o) := by
+  subst ho
+  iintro Hp Hw %h
+  obtain ⟨h1, h2⟩ := hP h
+  simp only [msgSnapFresh]
+  iexists ps
+  isplitl [Hp]
+  · iapply Hp; ipureintro; exact h1
+  · iapply Hw; ipureintro; exact h2
+
+theorem msgSnapFresh_none (l : Loc) (o : Option SnapC) (ho : o = none) :
+    (⊢ msgSnapFresh (GF := GF) l o) := by
+  subst ho; simp only [msgSnapFresh]; exact BI.true_intro
+
+
+end carrier
 
 end EtcdGrove
 end Perennial

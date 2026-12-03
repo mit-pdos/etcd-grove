@@ -24,11 +24,19 @@ At a registered type whose `PbCodecOk` is proved, the witness is the type's own 
 `walpb.Record`'s `recFresh` (`walpb/PbRecord.lean`: the record's level `refreshed`, a monotone flag
 in its hidden-field invariant `recHidden`, which ties the cache to the frozen fields' size once a
 recomputing `PbModelSize` has set it), and `raftpb.Entry`'s `entFresh` (the same flag in raft's `pbMsg`,
-`InvPbCore.lean`, with `Entry`'s carrier, `PbLevelCells.lean`). At the other registered types it is
-what `pbRegistryOk` claims exists, true of Go by the argument below; carriers for `HardState` and
-`Message` in raft's `pbMsg` (theirs are `False` for now) and flags in `snapHidden` and QuePaxa's
-`cbHidden` make it provable there (`notes/decisions.md`, "raft's `pbMsg` with a size-cache flag": the
-design and what is left).
+`InvPbCore.lean`, with `Entry`'s carrier, `PbLevelCells.lean`), `raftpb.HardState`'s `hsFresh` (the
+same, with `HardState`'s carrier) and `walpb.Snapshot`'s `snapCodecFresh` (`walpb/PbSnapshotEnc.lean`:
+`snapFresh`, the flag of `snapHidden = pbMsg walpb.Snapshot` with its nested carrier, which holds its
+`ConfState`'s carrier, and the conf state's `csFresh`). At `raftpb.Message` (since 2026-12-03,
+pb37-h-msgcar) it is defined too, `msgCodecFresh` (rafthttp's `PbMessageCodecOk.lean`: `msgFresh`, the flag of
+the message's `pbMsg` with its recursive carrier and every nested level's, entries, snapshot, metadata, conf
+state and responses, `PbMsgEnc.lean`), and meets `PbFreshOk` there (`pbMessageC_codecOk_of`; `Message`'s
+`PbCodecOk` is proved, `pbMessageC_codecOk`, its decoder conjunct too since 2026-12-03, pb37-h-msgdec). At
+QuePaxa's `ClientBatch` (since 2026-12-03, pb37-h-cb) it is `cbCodecFresh` (`QuePaxa/Proof/raxos/proto/client/
+PbClientBatch.lean`: the flag of `cbHidden = pbMsg ClientBatch` with its nested carrier, which holds its messages',
+and each message's), and meets `PbFreshOk` there (`pbClientBatchC_codecOk`). So every registered type's witness is
+defined; `pbRegistryOk` still claims them, until S5's retirement (`notes/decisions.md`, "raft's `pbMsg` with a
+size-cache flag": the design).
 
 **Why freshness, once reached, is forever (the global argument).** Fix a frozen message and one of its
 levels `L` (any object reachable from it through message fields, possibly shared with other messages).
@@ -100,7 +108,7 @@ written after `Size` would make a later cached marshal fail. True of every regis
 (2026-12-02): `raftpb.Entry` (`entRoC`), `raftpb.HardState` (`hsRoC`) and `walpb.Record` (`recRoC`) have
 no message field; `walpb.Snapshot` (`walSnapRoC`: its `ConfState` by `walCsRoC`), `raftpb.Message`
 (`msgRoC`: its entries, snapshot, `ConfState` and responses each frozen) and QuePaxa's `ClientBatch`
-(`cbRoC`: each `SingleMessage` frozen, `↦□`) freeze every level. A new instance whose `roC` holds a level
+(`cbRoC`: each `SingleMessage` frozen, `↦□`, its unknown fields too since 2026-12-03) freeze every level. A new instance whose `roC` holds a level
 writable (the cache mode `any` for a "fractionally shared message that is not frozen", `PbCache.lean`)
 would make both axioms false at its type: it must not be registered so.
 

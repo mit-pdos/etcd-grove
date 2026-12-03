@@ -55,13 +55,15 @@ variable [package_sem : go_etcd_io.bbolt.Assumptions]
   buckets, none looked up yet (`bktOwn … none 1` for `D.bktPaths`).
 - **Error** only if the database was closed (`dbClosed`: excluded by the close right,
   `boltOpened_closed`) or a failed commit lost its mapping (`dbBroken`: the client's state then
-  says `broken`, `dbBroken_state`); no transaction; the token and the update come back. -/
+  says `broken`, `dbBroken_state`); no transaction; the token and the update come back.
+With `nc = true` the read update is crash-aware (`ncAUd`: it opens given the generation's
+`notCrashed`, ledger 2026-12-03). -/
 def DB.Begin.spec : Prop :=
-  ∀ [HasExt osFsExt] (db : Loc) (γ : BoltName) (ns w : Bool) (Q : Data → IProp GF),
+  ∀ [HasExt osFsExt] (nc : Bool) (db : Loc) (γ : BoltName) (ns w : Bool) (Q : Data → IProp GF),
   {{ isBolt (GF := GF) db γ ns ∗
       (if w then emp else iprop(threadTok ∗
-        AU <{ ∃∃ (q : Qp) (σ : BoltSt), boltState γ q σ }> @ ⊤ \ ↑γ.ns, ∅
-          <{ boltState γ q σ, COMM Q σ.data }>)) }}
+        ncAUd nc (fun Q' => iprop(AU <{ ∃∃ (q : Qp) (σ : BoltSt), boltState γ q σ }> @ ⊤ \ ↑γ.ns, ∅
+          <{ boltState γ q σ, COMM Q' σ.data }>)) Q)) }}
     (App (Val (db @!! go.GoType.PointerType DB.ty @!! go!"Begin")) (Val #w))
   {{ (tx : Loc) (err : GoInterface), RET (PairV #tx #err);
       (⌜err = GoInterface.nil⌝ ∗ txDB tx db ∗ txLive tx 1 ∗ ∃ D : Data,
@@ -69,8 +71,8 @@ def DB.Begin.spec : Prop :=
          else iprop(boltTx tx γ 1 (TxView.ro D false ns) ∗ Q D))) ∨
       (⌜err ≠ GoInterface.nil⌝ ∗ (dbClosed db ∨ dbBroken γ) ∗
         (if w then emp else iprop(threadTok ∗
-          AU <{ ∃∃ (q : Qp) (σ : BoltSt), boltState γ q σ }> @ ⊤ \ ↑γ.ns, ∅
-            <{ boltState γ q σ, COMM Q σ.data }>))) }}
+          ncAUd nc (fun Q' => iprop(AU <{ ∃∃ (q : Qp) (σ : BoltSt), boltState γ q σ }> @ ⊤ \ ↑γ.ns, ∅
+            <{ boltState γ q σ, COMM Q' σ.data }>)) Q))) }}
 
 end spec
 

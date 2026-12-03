@@ -40,7 +40,7 @@ abbrev backend.batchTxBuffered.commit.spec : Prop :=
       ⌜Sc.Nodup ∧ (c = false ∨ ∀ n, st.cw n = true → n ∈ Sc)⌝ ∗ Rr ∗
       rbAcc γ Sc (fun n _ v => v = bktOf st.S n) Rr E ∗
       -- (backend-snapshot B2) `unsafeCommit`'s: a lower bound of the commit counter, and `W` lent
-      cntLb γ n ∗ (if stop then emp else if win then iprop(bView γ 1 L' -∗ W ∗ Qw) else W) }}
+      cntLb γ n ∗ (if win then iprop(bView γ 1 L' -∗ W ∗ Qw) else W) }}
     (App (Val (t @!! go.GoType.PointerType batchTxBuffered.ty @!! go!"commit")) (Val #stop))
   {{ RET #(); Y ∗ Rr ∗ Pk ∗ payOut γ stop m ∗
       (if stop then iprop(sync.ownMutex (muOf t) ∗ pendOf t ↦ W64 0 ∗ bStopped γ ∗ (∃ tg, bModeTag γ tg ∗ bDBOutGM γ P tg) ∗
@@ -52,7 +52,7 @@ abbrev backend.batchTxBuffered.commit.spec : Prop :=
          ⌜freeOk P st' ∧ vData P (st'.C, st'.R) = sData P st.S ∧ st'.pend = W64 0 ∧
            rbData P st'.S = rbData P st.S⌝ ∗
          (if win then bView γ 1 L' else iprop(True)))) ∗
-      (if stop then emp else iprop(cntLb γ (n + 1) ∗
+      (if stop then (if win then iprop(bView γ 1 L' -∗ W ∗ Qw) else W) else iprop(cntLb γ (n + 1) ∗
         (if win then iprop(bView γ 1 L' -∗ W ∗ Qw) else W))) }}
 
 end spec
