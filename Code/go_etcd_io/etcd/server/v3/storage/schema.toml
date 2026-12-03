@@ -63,7 +63,11 @@ translate = ["!*", "UnsafeReadConsistentIndex", "ReadConsistentIndex", "UnsafeUp
   "MustUnsafePutLease", "MustUnsafeGetAllLeases", "bytesToLeaseID",
   # (recover-proof, 2026-12-03, notes/recover-proof.md R-B4) the cluster's version and downgrade record
   # read back by `RaftCluster.UnsafeLoad`, with their bodies
-  "membershipBackend.ClusterVersionFromBackend", "membershipBackend.DowngradeInfoFromBackend"]
+  "membershipBackend.ClusterVersionFromBackend", "membershipBackend.DowngradeInfoFromBackend",
+  # (ax-codec item 3, 2026-12-03) the conf state's save (confstate.go), with its body: proved over the
+  # encoding/json model's `Marshal` (dispatching to raftpb's generated `ConfState.JSONModelMarshalPtr`)
+  # instead of a trust-boundary axiom (notes/ax-codec.md)
+  "MustUnsafeSaveConfStateToBackend"]
 # (etcd-grove#32, 2026-11-23) the `init` function trusted: a model that does nothing
 # (TrustedCode/go_etcd_io/etcd/server/v3/storage/schema.lean; until then names-only, the axiom `initFuncsOk`)
 trusted = ["init.0"]
@@ -73,7 +77,9 @@ imports = ["!*", "github.com/Masterminds/semver/v3", "go.etcd.io/etcd/api/v3/ver
   # (bootstrap restart S4-A) `UnsafeDetectSchemaVersion`'s error
   "fmt",
   # (recover-proof, R-B4) `DowngradeInfoFromBackend`'s decoding of the record
-  "encoding/json", "go.etcd.io/etcd/server/v3/etcdserver/version"]
+  "encoding/json", "go.etcd.io/etcd/server/v3/etcdserver/version",
+  # (ax-codec item 3) `MustUnsafeSaveConfStateToBackend`'s argument
+  "go.etcd.io/raft/v3/raftpb"]
 
 # translate the definitions of all type declarations goose supports
 translate_types = true

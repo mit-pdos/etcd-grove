@@ -14,6 +14,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3alarm.AlarmStore_
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.CompactionRequest__GetPhysical
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.CompactionRequest__GetRevision
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.Compare__GetKey
+public import Proof.go_etcd_io.raft.v3.raftpb.ConfState__JSONModelMarshalPtr
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.ConfigChangeContext__JSONModelMarshal
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.ConfigChangeContext__JSONModelUnmarshal
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeRequest__GetKey
@@ -345,6 +346,7 @@ public import Proof.io.Pipe
 public import Proof.io.PipeWriter__CloseWithError
 public import Proof.go_etcd_io.etcd.pkg.v3.ioutil.NewLimitedBufferReader
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.isPriorityRequest
+public import Proof.encoding.json.MarshalConfStatePtr
 public import Proof.encoding.json.MarshalConfigChangeContext
 public import Proof.encoding.json.MarshalMember
 public import Proof.encoding.json.MarshalMemberPtr
@@ -593,6 +595,9 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.streamWrit
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.urlPicker__pick
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.urlPicker__unreachable
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.waitSchedule
+public import Proof.go_etcd_io.raft.v3.raftpb.jencA_ConfState
+public import Proof.go_etcd_io.raft.v3.raftpb.jenc_P_bool
+public import Proof.go_etcd_io.raft.v3.raftpb.jenc_S_uint64
 public import Proof.math.rand.Int31
 public import Proof.golang_org.x.time.rate.Every
 public import Proof.golang_org.x.time.rate.Limit__durationFromTokens
@@ -882,6 +887,22 @@ theorem CompactionRequest.wp_GetRevision :
 theorem Compare.wp_GetKey :
     Compare.GetKey.spec (GF := GF) (hG := hG) :=
   Compare.GetKey.wp_proof
+
+theorem raftpb.wp_jenc_S_uint64 :
+    raftpb.jenc_S_uint64.spec (GF := GF) (hG := hG) :=
+  raftpb.jenc_S_uint64.wp_proof _root_.Perennial.models_lab.jsoncodec.AppendUint.wp _root_.Perennial.models_lab.jsoncodec.AppendRaw.wp
+
+theorem raftpb.wp_jenc_P_bool :
+    raftpb.jenc_P_bool.spec (GF := GF) (hG := hG) :=
+  raftpb.jenc_P_bool.wp_proof _root_.Perennial.models_lab.jsoncodec.AppendBool.wp _root_.Perennial.models_lab.jsoncodec.AppendRaw.wp
+
+theorem raftpb.wp_jencA_ConfState :
+    raftpb.jencA_ConfState.spec (GF := GF) (hG := hG) :=
+  raftpb.jencA_ConfState.wp_proof raftpb.wp_jenc_S_uint64 raftpb.wp_jenc_P_bool _root_.Perennial.models_lab.jsoncodec.AppendRaw.wp
+
+theorem raftpb.ConfState.wp_JSONModelMarshalPtr :
+    raftpb.ConfState.JSONModelMarshalPtr.spec (GF := GF) (hG := hG) :=
+  raftpb.ConfState.JSONModelMarshalPtr.wp_proof raftpb.wp_jencA_ConfState _root_.Perennial.models_lab.jsoncodec.AppendRaw.wp
 
 theorem membership.wp_jenc_S_string :
     membership.jenc_S_string.spec (GF := GF) (hG := hG) :=
@@ -1358,14 +1379,6 @@ theorem RangeRequest.wp_String :
 theorem proto.wp_Size :
     proto.Size.spec (GF := GF) (hG := hG) :=
   proto.Size.wp_proof
-
-theorem schema.wp_MustUnsafeSaveConfStateToBackend :
-    schema.MustUnsafeSaveConfStateToBackend.spec (GF := GF) (hG := hG) :=
-  schema.MustUnsafeSaveConfStateToBackend.wp_proof
-
-theorem storage.BackendHooks.wp_OnPreCommitUnsafe :
-    storage.BackendHooks.OnPreCommitUnsafe.spec (GF := GF) (hG := hG) :=
-  storage.BackendHooks.OnPreCommitUnsafe.wp_proof schema.wp_MustUnsafeSaveConfStateToBackend backend.batchTxBuffered.wp_UnsafePut schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket
 
 theorem schema.wp_UnsafeReadConsistentIndex :
     schema.UnsafeReadConsistentIndex.spec (GF := GF) (hG := hG) :=
@@ -2961,6 +2974,18 @@ theorem prometheus.GaugeVec.wp_With :
 theorem raftNode.wp_stop :
     raftNode.stop.spec (GF := GF) (hG := hG) :=
   raftNode.stop.wp_proof
+
+theorem encoding.json.wp_MarshalConfStatePtr :
+    encoding.json.MarshalConfStatePtr.spec (GF := GF) (hG := hG) :=
+  encoding.json.MarshalConfStatePtr.wp_proof _root_.Perennial.encoding.json.Marshal.wp raftpb.ConfState.wp_JSONModelMarshalPtr
+
+theorem schema.wp_MustUnsafeSaveConfStateToBackend :
+    schema.MustUnsafeSaveConfStateToBackend.spec (GF := GF) (hG := hG) :=
+  schema.MustUnsafeSaveConfStateToBackend.wp_proof encoding.json.wp_MarshalConfStatePtr
+
+theorem storage.BackendHooks.wp_OnPreCommitUnsafe :
+    storage.BackendHooks.OnPreCommitUnsafe.spec (GF := GF) (hG := hG) :=
+  storage.BackendHooks.OnPreCommitUnsafe.wp_proof schema.wp_MustUnsafeSaveConfStateToBackend backend.batchTxBuffered.wp_UnsafePut schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket
 
 theorem storage.wp_newBackend :
     storage.newBackend.spec (GF := GF) (hG := hG) :=

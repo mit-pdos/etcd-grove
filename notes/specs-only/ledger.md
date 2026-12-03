@@ -78,6 +78,105 @@ One entry per defect, newest first, in this format:
   escape), which the fallback's path repeats, so the fallback fails too. etcd's `Client.dial` meets it
   (`"%s://0x%x/%s"`: `h = "0x" ++` lowercase hex digits).
 - **Decision.** Approved (#81 7368209507). Applied (helper d4, branch `grpc-d3/2026-12-03`).
+## 2026-12-03: raftpb `Entry.PbModelSize` and `ConfChangeSingle.PbModelSize` leave the level fresh, and a cached call of a fresh level returns the size (#37 S5, helper pb37-h-cacheghost2)
+
+- **Spec.** `Spec/go_etcd_io/raft/v3/raftpb/Entry__PbModelSize.lean` and
+  `Spec/go_etcd_io/raft/v3/raftpb/ConfChangeSingle__PbModelSize.lean` (theorems, linked in raft's `Link`). No
+  SpecPlan counterpart.
+- **Defect.** In the cache mode `Any` (raft's `pbMsg` invariant said nothing of the cache) a cached call returned
+  any value, so `PbCodecOk`'s cached-size contract (`PbFreshOk`, entry of helper pb37-h-cacheghost below) could
+  not be proved at `raftpb.Entry` (`pbEntryC_codecOk`'s witness `True` no longer met it), nor could a
+  `ConfChangeV2`'s cached append read its changes' sizes (`proto.MarshalConfChangeV2`).
+- **Evidence.** `pbEntryC_codecOk` (`PbEntryCodecOk.lean`) over the new `PbCodecOk`.
+- **Change.** `pbMsg`'s invariant gains a monotone flag (`pbCacheSt`, `InvPbCore.lean`) whose carrier is a
+  per-type class (`PbLevelCells`, `PbLevelCells.lean`: real at `Entry` and `ConfChangeSingle`, `False`
+  elsewhere for now); definitions only, `pbMsg_alloc`'s statement unchanged but for the instance argument.
+  `Entry.PbModelSize.spec` takes `fr : Bool` and, when `fr`, `entFresh l c` (`pbFresh`, the flag set to
+  `entrySize c`); post `⌜(cached = false ∨ fr = true) → entrySize c < 2^63 → sint.Z n = entrySize c⌝ ∗
+  (⌜cached = false ∧ entrySize c < 2^63⌝ -∗ entFresh l c)` (was `⌜cached = false → … ⌝`).
+  `ConfChangeSingle.PbModelSize.spec` likewise (`ccsFresh`), the witness given only when the change is frozen
+  (`⌜cached = false ∧ dq = DFrac.discard ∧ ccsSize c < 2^63⌝ -∗ ccsFresh l c`). With `fr = false` each pre is
+  the old one and each post stronger; the callers (`pbEntryC_codecOk`; `ConfChangeV2`'s `PbModelSize` and
+  `PbModelAppend`) pass `fr`.
+- **Decision.** Brief of helper pb37-h-cacheghost2 (the pb37 lead): strengthening a method spec, no caller
+  weakened. `PbCodecOk` itself is unchanged.
+
+## 2026-12-03: `PbCodecOk`'s freshness witness is persistent and has a cached-size contract; `pbCacheFresh` defined over it (#37 S3/S5, helper pb37-h-cacheghost)
+
+- **Spec.** `Proof/google_golang_org/protobuf/proto/PbCodecOk.lean` (`PbCodecOk`, the content of the interim
+  axiom `pbRegistryOk`; proved at `walpb.Record`, `pbRecordC_codecOk`) and `PbCacheFresh.lean` (`pbCacheFresh`,
+  the vocabulary of `proto.SizePbFresh`, `proto.MarshalAppendCachedPb`, `proto.MarshalCachedPb`). No SpecPlan
+  counterpart. The statements of the five proved `proto` theorems over `PbCodecOk` and of the three cached
+  specs are unchanged.
+- **Defect.** The three cached specs were axioms over an `opaque` witness that nothing in Lean defined, so they
+  could not be proved; `PbCodecOk`'s own witness (`∃ fresh`) was not persistent and had no contract for a cached
+  `PbModelSize(true)`, which the model's `UseCachedSize` marshal runs first (`modelMarshal`: the buffer's
+  size), so the cached specs could not be derived from it either.
+- **Evidence.** The proofs of the three cached specs over the model (branch `pb37-cacheghost/2026-12-03`):
+  `wp_modelMarshalCached_pb` (`PbCodecOkWp.lean`) needs the cached size to be the size (a larger value regrows a
+  buffer that fits, contradicting `MarshalAppendCachedPb`'s in-place clause).
+- **Change.** `PbFreshOk I fresh` (new): `fresh` persistent, a cached `PbModelSize(true)` on `roC ∗ fresh` returns
+  the size (below `2^63`), and the cached `PbModelAppend(b, true)` conjunct as before. `PbCodecOk I` := the two
+  type-set facts ∧ `∃ fresh, PbFreshOk I fresh ∧ PbModelSize(false) … ∧ IsInit ∧ IsNil ∧ Unmarshal ∧ Clone`;
+  `PbModelSize(false)`'s post gives the witness under the size bound (`⌜size c < 2^63⌝ -∗ fresh l c`; was
+  unconditional, a `size c ≥ 2^63` message having no fresh cache to give). `pbCacheFresh I l c :=
+  <pers> ∃ fresh, ⌜PbFreshOk I fresh⌝ ∗ fresh l c` (was `<pers> pbCacheFreshRaw`, `opaque`). `pbRegistryOk`
+  claims more (a persistent witness, the cached size); the three axioms it absorbs claimed exactly that.
+- **Decision.** Brief of helper pb37-h-cacheghost (the pb37 lead, on coordinator-E's approval #37 7370794823 of
+  the design #37 7370779391): retire the three cached axioms over `PbCodecOk`. An `opaque` replaced by a
+  definition: a trust change, listed in the helper's report.
+
+## 2026-12-03: `walpb.Record.PbModelSize.spec` leaves the record fresh, and a cached call of a fresh record returns the size (#37 S3/S5, helper pb37-h-cacheghost)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/storage/wal/walpb/Record__PbModelSize.lean` (a theorem). No SpecPlan
+  counterpart.
+- **Defect.** In the cache mode `Any` (`recHidden`'s invariant said nothing of the cache) a cached call returned
+  any value, so `PbCodecOk`'s new cached-size contract (entry above) could not be proved at `walpb.Record`.
+- **Evidence.** `pbRecordC_codecOk` (`PbRecordCodecOk.lean`) over the new `PbCodecOk`.
+- **Change.** `recHidden`'s invariant gains a monotone flag (`recCacheSt`, `PbRecord.lean`: unset, or set to a
+  size `n` with the cache `cacheStore n` and the visible fields frozen at a content of size `n`). The spec takes
+  `fr : Bool` and, when `fr`, `recFresh l c` (the flag set to `recSize c`); the post: `⌜(cached = false ∨ fr =
+  true) → recSize c < 2^63 → sint.Z n = recSize c⌝ ∗ (⌜cached = false ∧ recSize c < 2^63⌝ -∗ recFresh l c)` (was
+  `⌜cached = false → recSize c < 2^63 → sint.Z n = recSize c⌝`). With `fr = false` the pre is the old one and
+  the post stronger; its two callers (`pbRecordC_codecOk`, `proto.modelMarshalCachedRecord`) pass `fr`.
+- **Decision.** Same brief (a strengthening of a method spec; no caller weakened).
+
+## 2026-12-03: `grpc.Server.Serve.wp_proof` false of the translated model: a data race in `operateHeaders`' deadline timer (#81, S3.2 design F1, helper m1)
+
+- **Spec.** The trust-boundary axiom `grpc.Server.Serve.wp_proof` (`Proof/google_golang_org/grpc/Server__Serve.lean`,
+  over `Spec/google_golang_org/grpc/Server__Serve.lean`), whose claim is about the model's `Serve`
+  (`models/grpc`, translated). No spec text changes.
+- **Defect.** The model's `operateHeaders` (`models/grpc/model_transport.go`) set `t.stream = s`, released
+  `t.mu`, then armed the `grpc-timeout` timer (`time.AfterFunc`) and only then stored `s.cancel`. The timer's
+  callback (`closeStream`) and `Close` (through `t.stream`) load `s.cancel` with nothing ordering them after
+  that store: a data race. In GooseLang a load racing a non-atomic store is stuck, so the axiom's post (no
+  thread stuck) is false of the translated model for any client that sends `grpc-timeout`. Not an etcd or
+  grpc-go bug: grpc-go v1.84.0 arms the timer under `t.mu`, its callback waiting on `cancelUpdated`
+  (`internal/transport/http2_server.go:602-617`).
+- **Evidence.** `models/grpc/model_deadline_race_test.go` (`go test -race -run TestDeadlineTimerRace`):
+  on the old model the race detector reports the read in `closeStream` (`model_transport.go:1196`, from the
+  timer's callback) against the write in `operateHeaders` (`:1120`); passes on the fixed model. The
+  design study `/shared/tmp/zeldovich-proving-3/grpc/s6/S32-DESIGN.md` §1 F1, §4.1 E1.
+- **Change.** A model fix (no Lean text): the timer armed under `t.mu` with grpc-go's `cancelUpdated`
+  (`MODEL:` note); with it, F2's: `serverTransport.write` closes the connection under `wmu` after a failed
+  write. The proved laws `endClosedLb`, `close_closed_au`, `write_acc_closed` (`GooseLang/Ext/Net/Proto.lean`)
+  for the latter. Recorded in `notes/axiom-review/grpc-serve-timer-race.md` with the results that rest on
+  the axiom.
+- **Decision.** coordinator-E approved the fix (#81 7370745960). Applied.
+## 2026-12-03: raftpb `Entry.PbModelSize`'s size premise moved into its post (#37 S3d, helper pb37-h-s3d-enc2)
+
+- **Spec.** `Spec/go_etcd_io/raft/v3/raftpb/Entry__PbModelSize.lean` (a theorem, landed with S3d's encoder
+  side). No SpecPlan counterpart.
+- **Defect.** It took `entrySize c < 2^63` as a premise of the call. `PbCodecOk`'s `PbModelSize(false)` conjunct
+  (`Proof/google_golang_org/protobuf/proto/PbCodecOk.lean`) takes no bound: the generic `proto.SizePb` sizes any
+  registered message, so a premise of the call cannot be discharged there, and `PbCodecOk pbEntryC` could not be
+  proved from the method's spec. `walpb.Record`'s spec had the same premise and moved it the same way (S3c-generic).
+- **Evidence.** The proof of `pbEntryC_codecOk` (`Proof/go_etcd_io/raft/v3/PbEntryCodecOk.lean`, branch
+  `pb37-s3d-enc2/2026-12-03`).
+- **Change.** `∀ l c cached, {{ … }} … {{ n, RET n; ⌜cached = false → entrySize c < 2^63 → sint.Z n = entrySize c⌝ }}`:
+  the bound an implication of the post. The proof is unchanged but for where the bound is introduced (the code
+  never needs it: it sums in wrapping `int` arithmetic). Its only user is raft's `Link`.
+- **Decision.** Made by the pb37 lead with the stage (the brief's step 1; the precedent of `walpb.Record`'s).
 
 ## 2026-12-03: `NewServer.specC` took the crash contract as a premise its caller cannot discharge (#34 bootstrap restart S5)
 

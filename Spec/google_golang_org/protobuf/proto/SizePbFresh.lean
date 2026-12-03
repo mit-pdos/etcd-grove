@@ -1,9 +1,9 @@
 /-
 `proto.Size` of a registered message type at its wire content, giving the persistent size-cache
-freshness witness (#37 S3; DRAFT for review, branch `pb37-cached`, design (B)): the trust boundary
-(protobuf-go is names-only), over a registered pair (`pbModelOf`, `InvProto.lean`) and the generic,
-opaque witness of `PbCacheFresh.lean`, which only this spec introduces. A variant of `proto.SizePb.spec`, whose statement is
-unchanged. Lean-first.
+freshness witness (#37 S3, design (B); a theorem since 2026-12-03, over the protobuf model and
+`pbRegistryOk`: `Proof/.../proto/SizePbFresh.lean`), over a registered pair (`pbModelOf`, `InvProto.lean`)
+and the generic witness of `PbCacheFresh.lean` (some witness meeting `PbFreshOk`). A variant of
+`proto.SizePb.spec`, whose statement is unchanged. Lean-first.
 -/
 module
 

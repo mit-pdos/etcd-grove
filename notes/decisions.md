@@ -43151,7 +43151,8 @@ the statement file holding the trusted definitions (vr's); older examples conver
   leaves (`∃ fresh`, `True` at `walpb.Record`); true at every registered type by `PbCacheFresh.lean`'s
   global argument (a `PbModelSize(false)` refreshes every level, which stays fresh). The opaque
   `pbCacheFresh` could not serve: no instance theorem can produce it.
-- **The cached axioms stay.** `proto.SizePbFresh`, `MarshalAppendCachedPb` and `MarshalCachedPb` are stated
+- *Superseded (2026-12-03, "protobuf-go's size cache: `pbCacheFresh` defined"): the three are theorems.*
+  **The cached axioms stay.** `proto.SizePbFresh`, `MarshalAppendCachedPb` and `MarshalCachedPb` are stated
   over the opaque `pbCacheFresh`, which only `SizePbFresh`'s post introduces: `PbCodecOk` at a type cannot
   produce it (so `SizePbFresh` is not derivable), and a `PbModelSize(true)` conjunct taking it could not be
   proved at `walpb.Record` (its cache is in an invariant that says nothing of it). Left as they were; S3d/S5
@@ -43210,7 +43211,8 @@ no instance defines it and no proof can make it; only `SizePbFresh` introduces i
   reads only refreshed levels (the global argument, `PbCacheFresh.lean`'s header). An exclusive token
   would also forbid what is sound and what etcd does: watch responses on different streams share
   `*mvccpb.KeyValue`s.
-- **Why opaque, not a per-instance field** (design (B)'s first version, `33ca45a02b`; the first axiom
+- *Superseded (2026-12-03, "protobuf-go's size cache: `pbCacheFresh` defined": an existential over a witness
+  carrying its contract, `PbFreshOk`).* **Why opaque, not a per-instance field** (design (B)'s first version, `33ca45a02b`; the first axiom
   review, `/shared/tmp/zeldovich-proving-3/pb37/review-cached/review.md`): any witness an instance could
   define over today's `roC` is implied by `roC` (the cached marshal then runs on `roC` alone: a Go
   counterexample at `raftpb.Message`) or owns the cache cells `roC`'s invariants already hold (the post is
@@ -43278,6 +43280,59 @@ no instance defines it and no proof can make it; only `SizePbFresh` introduces i
   "the encoding or an error"), `ConfState`'s, `SnapshotMetadata`'s and `Snapshot`'s `PbModelSize`/`PbModelAppend`,
   `Message`'s four, `walpb.Snapshot`'s.
 
+## The protobuf boundary's stage S3d, the rest of the encoder side: `PbCodecOk` at `raftpb.Entry`, `ConfChangeV2`, `ConfState`, `SnapshotMetadata`, `Snapshot` (2026-12-03 · #37 · branch `pb37-s3d-enc2/2026-12-03`, helper pb37-h-s3d-enc2)
+
+- **`PbCodecOk` at `pbEntryC`, proved** (`Proof/go_etcd_io/raft/v3/PbEntryCodecOk.lean`, closed over raft's
+  `Link` in `PbEntryCodecOkLinked.lean`; `#print axioms`: propext, Classical.choice, Quot.sound), as
+  `walpb.Record`'s: `Entry.PbModelSize`'s bound `entrySize c < 2^63` moved from a premise of the call into
+  its post (ledger 2026-12-03; the generic `SizePb` takes no bound), `Entry.PbModelIsNil` specified and
+  proved, the round trip `entDecodeC_enc` and the decoded size `entDecodeC_size` (`PbEntryDecSize.lean`).
+  The bound is `entrySize c ≤ 2 * bs.length`, not `walpb.Record`'s `≤ bs.length`: `Type` is an `int32`
+  enum re-encoded sign-extended to 64 bits, so a varint whose low 32 bits are at least `2^31` (at least 5
+  bytes read) re-encodes in 10 (`enumSize_le`); `PbCodecOk`'s `2 * bs.length` covers it. The generic varint
+  facts (`varintSize_val_le`, `varintSize_mono`, `readVarint_size`) moved from walpb's `PbRecordDecSize` to
+  `Proof/google_golang_org/protobuf/proto/WireSize.lean`, which both import (raft may not import the WAL).
+- **`HardState`: not done.** `pbHsC`'s `wire` is `hsDecode bs = some m` with `hsDecode` opaque (its round
+  trip the axiom `hsEncC_ok`), and the proved decoder `hsDecodeC` is not related to it, so `PbCodecOk`'s
+  `PbModelUnmarshal` conjunct (`wire (modelOf c) bs` for the decoded `c`) cannot be shown. It needs S2's
+  step for `HardState`: `hsDecode` defined over `hsDecodeC` (moving the pure decoder below
+  `PbHardState.lean`) and `hsEncC_ok` proved from `Wire.decode_encode` (`hsEnc` is `Wire.encode` of its
+  records), which would also retire that axiom.
+- **`ConfChangeV2`'s four methods** (the previous helper's parked specs; `PbModelSize`'s bound moved into
+  its post as `ConfChange`'s). Size and Append loop over the frozen changes calling `ConfChangeSingle`'s
+  own methods at the same `cached`; Append's cached mode claims only the encoding or a non-nil error (the
+  size-mismatch check against each change's cached size; no cache ghost state, per the brief and the lead).
+  A success shows the prefix right even cached: the check `len(b2) - before == k` makes `k` the
+  encoding's length (`lenCheck`). MergeFrom's loop allocates a fresh `ConfChangeSingle{}` per source
+  change (`ccsDecSt_zero`), merges into it and appends it; Clone as `ConfChange`'s.
+- **`ConfState`, `SnapshotMetadata`, `Snapshot`: `PbModelSize` and `PbModelAppend`.** New encoders at the
+  content (`csEncC`, `metaEncC`, `snapEncC`: S1's `csEncRaw`/`metaEncRaw`/`snapEncRaw` with the nested
+  levels encoded by their own), with `…_unfold` (as the generated append writes them) and `…_length` (the
+  `PbContent.lean` sizes `csSize`/`metaSize`/`snapSize`). `csEncC`, `metaEncC`, `snapEncC` and their length
+  lemmas were rafthttp's (`PerTypeMessage.lean`, S2's message encoder): moved down into raft, unchanged,
+  which rafthttp now imports. `ConfState` has four range loops (unpacked
+  repeated `uint64`s) and a `bool` through `pbcodec.EncodeBool` (new spec and proof in `Net/`). The nested
+  conf state is `csOptCC`'s disjunction (at `dq` with `AutoLeave` unknown, or frozen with it set): each
+  method's spec is over `csPtsCC` at any fraction, so both arms run the same calls. `Snapshot.PbModelAppend`
+  returns the metadata's own error as is (cached only, by the metadata's spec). As `ConfChangeV2`'s, the
+  appends take the size bound (`metaSize`, `snapSize`, `cc2Size` below `2^63`) and the sizes claim it.
+- **The loop facts apart, and a second kernel quirk.** `PbEncLoop.lean` (a defs module, importable since
+  `ConfState`'s specs name `csEncC`) holds the range-loop index facts (`rangeIdx_lt`, `rangeIdx_end`,
+  `rangeIdx_eq`), the running sums (`sizeStep`, `sizeStep1`, `sizeAdd`, `sizeStepBool`) and the length
+  check, each proved outside the long proofs: a `word`/`omega` inside them (the loop index's bound, the
+  final sum, `hms : metaSize mm < 2^63`) again left an auxiliary lemma the kernel refused ("application
+  type mismatch" on `wp_proof._proof_…`), the quirk of "stage S3d, continued"; a standalone lemma avoids it.
+- **The cached-path invariant.** The size proofs generalize `cached = false` into a proposition `Q` before
+  `wp_if_destruct` substitutes `cached`, so the cached and uncached continuations share one proof text
+  whose invariant claims the running sum under `Q`. The size cache is touched in two places per method
+  (the load, the store), each through the `pbMsg` invariant at `pbN`, as the earlier methods; the per-level
+  cache ghost state (pb37-h-cacheghost) will change those two blocks only.
+- **Linking and parts.** All linked in raft's `Link` (`etc/link-lean-first-raft.txt`); the new specs and
+  `PbEncLoop` in `etc/copy-part.py`'s `NOT_NOAX` (RaftNoAx's raftpb has no `PbModel*` methods); the
+  specs naming `PbModelSize`/`PbModelAppend` in `etc/cachedsize-allow.txt` (specs of the methods, no other
+  caller). No `proto` axiom became provable as stated: `MarshalConfChangeV2` still needs the cached append
+  claimed on a fresh level, `SizeMessage`'s and the `Message`/`Snapshot` cached ones the cache ghost state.
+- **Left:** `walpb.Snapshot`'s and `Message`'s encoder methods; `PbCodecOk` at `HardState` (above).
 ## `proto.SizeMessage` without responses (2026-12-03 · #37 · branch `pb37-sizemsg/2026-12-03`, helper pb37-h-sizemsg)
 
 `proto.SizeMessage.spec`'s first form (over `msgPtsC`, nothing said of the result) took any `ms`. It
@@ -43296,3 +43351,144 @@ they are. `EtcdServer.Process` sizes a received `MsgApp`, a copy decoded from th
 `MsgApp` (`sendMsg`: `st.resps = []`). The frozen-responses form would be the general one; no caller
 needs it, and with it a proof of the axiom would need `Message.PbModelSize` over frozen responses as
 well. No other statement changes; the axiom keeps its name.
+
+## protobuf-go's size cache: `pbCacheFresh` defined, the three cached axioms proved, `walpb.Record`'s cache flag; why raft's `pbMsg` needs a per-type carrier (2026-12-03 · #37 S3/S5 · branch `pb37-cacheghost/2026-12-03`, helper pb37-h-cacheghost; the design approved by coordinator-E, #37 7370794823, on #37 7370779391)
+
+Supersedes in part "protobuf-go's size cache under `UseCachedSize`: a persistent freshness witness" (its "Why
+opaque" bullet: the witness is now a definition) and "stage S3c-generic" (its "The cached axioms stay" bullet).
+
+- **The approved design**: a monotone flag `γ` per level in the hidden-field invariant, `inv (∃ st sc b, state ↦ st
+  ∗ sizeCache ↦ sc ∗ flag γ b ∗ ⌜b = true → sc = cacheStore (size c)⌝)`, `refreshed γ` persistent, `γ`
+  existential inside the predicate; `fresh l c` the levels' `refreshed`.
+- **What it misses, found building it**: the invariant names `size c`, but the hidden-field predicates take no
+  content (`pbMsg T l uf`, `recHidden l uf`; `pbMsg_alloc`'s statement takes none, and must not change), and the
+  invariant cannot pick one: the Go code stores on every recomputation (`PbModelSize(false)`, and a cached call
+  that read 0), so every storer, holding its own frozen content `c'`, must show that the value it stores keeps
+  the flag's claim, i.e. that its `size c'` is the size the flag was set to. Two holders of one frozen level
+  agree on its content only through the frozen cells themselves (`↦□` agreement). So the flag carries a
+  **carrier**: when set to `n`, the invariant also holds the level's frozen visible cells at a content of size
+  `n` (persistent), and each storer proves its cells agree (`recFieldsRO_agree`). Since `γ` is existential
+  (two unpackings of one predicate need not agree on it), the witness carries its own invariant: `fresh l c :=
+  ∃ γ, cacheInv l c.uf γ ∗ refreshed γ (size c)`, and a cached read opens that invariant.
+- **The definitions, at `walpb.Record`** (`Proof/go_etcd_io/etcd/server/v3/storage/wal/walpb/PbRecord.lean`):
+  `recFieldsRO l c` (`Type`, `Crc`, `Data` frozen at `c`'s), `recCacheSt l uf γ sc : Option Nat → IProp`
+  (`none`: `dghostVar γ (own 1) none`; `some n`: `dghostVar γ □ (some n) ∗ ⌜sc = cacheStore n⌝ ∗ ∃ c,
+  recFieldsRO l c ∗ ⌜c.uf = uf ∧ recSize c = n ∧ n < 2^63⌝`), `recCacheInv l uf γ := inv pbN (∃ st sc o, state
+  ↦ st ∗ sizeCache ↦ sc ∗ recCacheSt l uf γ sc o)`, `recHidden l uf := (∃ γ, recCacheInv l uf γ) ∗ (frozen uf)
+  ∗ ⌜ufWire⌝`, `recFresh l c := ∃ γ, recCacheInv l c.uf γ ∗ dghostVar γ □ (some (recSize c))`. The flag is
+  Perennial's `dghostVar` at `Option Nat` (under `HeapGS`'s `AllG`, so no new ghost-state class). Lemmas:
+  `recCacheInv_alloc` (at freezing: the WAL's `encoder.encode`), `recFieldsRO_agree`, `recCacheSt_store` (a
+  store keeps the claim; sets the flag when unset and the size fits), `recCacheSt_opt`, `recFresh_opt`,
+  `cacheStore_of_sum` (the generated method's store is `cacheStore` of its `int` sum).
+  `Record.PbModelSize.spec` takes `fr` (the caller holds `recFresh`) and gives `recFresh` after an uncached call
+  (ledger, 2026-12-03).
+- **Generic: `PbFreshOk` and `pbCacheFresh`** (`PbCodecOk.lean`, `PbCacheFresh.lean`). `PbFreshOk I fresh`: `fresh`
+  persistent, a cached `PbModelSize(true)` on `roC ∗ fresh` returns the size (the model's `UseCachedSize`
+  marshal sizes its buffer with it: a larger value regrows a buffer the result fits, against
+  `MarshalAppendCachedPb`'s in-place clause), and the cached append. `PbCodecOk`'s witness meets it.
+  `pbCacheFresh I l c := <pers> ∃ fresh, ⌜PbFreshOk I fresh⌝ ∗ fresh l c`: not forgeable, since a predicate is a
+  witness only with its contract, the very property a consumer uses (the first review's objection to an
+  instance-defined witness, that `roC` might imply it, does not apply: then the contract holds on `roC`).
+  `proto.SizePbFresh`, `proto.MarshalAppendCachedPb`, `proto.MarshalCachedPb` are theorems over the model and
+  `pbRegistryOk` (`wp_modelMarshalCached_pb`), statements unchanged. **Trust**: an `opaque` (`pbCacheFreshRaw`)
+  became a definition and three axioms became theorems; `pbRegistryOk` claims more (the persistent witness and
+  its cached size), which is what those axioms claimed. The three were linked nowhere, so neither
+  `etc/tcb-baseline.txt` nor a collection changes.
+- **Effect on the other registered types**: `PbCodecOk` at a type now needs the cached `PbModelSize(true)` exact
+  under the witness, which reads the top level's cache even at a type without message fields: `raftpb.Entry`'s
+  and `HardState`'s `PbCodecOk` (helper pb37-h-s3d-enc2) need the flag in `pbMsg` too, not `True`.
+- **Left: raft's `pbMsg`, walpb's `snapHidden`, QuePaxa's `cbHidden`.** `pbMsg` is generic over the Go type `T`,
+  defined before the content forms (`entRoC`, `msgRoC`, ...) that would be its carrier. The recipe: a class
+  `PbLevelCells T` (persistent, timeless `cells : Loc → List w8 → Nat → IProp GF`, the level's frozen visible
+  cells at a content of size `n`, with an agreement law against each content form at any fraction) referenced by
+  `pbMsg`'s invariant (statement of `pbMsg_alloc` textually unchanged, an instance argument added); an instance
+  per raftpb type defined from a cells-only form split out of its content form (for `Message`, recursive over
+  `MsgC`, nested levels' cells included, no `pbMsg`); each existing `PbModelSize` proof (`Entry`, `HardState`,
+  `ConfChangeSingle`, `ConfChange`, at frozen and fractional forms) adapted as `Record`'s (`w64_name_lt`,
+  `cacheStore_of_sum`, the store lemma). Then `MarshalConfChangeV2` (its cached append reads each change's
+  cache) and `PbCodecOk` at the types with message fields. Not started on this branch.
+
+## raft's `pbMsg` with a size-cache flag: the carrier class `PbLevelCells`, `PbCodecOk` at `raftpb.Entry` under `PbFreshOk` (2026-12-03 · #37 S5 · branch `pb37-cacheghost/2026-12-03`, helper pb37-h-cacheghost2)
+
+Continues "protobuf-go's size cache: `pbCacheFresh` defined" (its recipe for raft's `pbMsg`), and supersedes its
+"Left: raft's `pbMsg`" bullet in part.
+
+- **The flag, generic** (`Proof/go_etcd_io/raft/v3/InvPbCore.lean`): walpb's `recCacheSt` made generic over the
+  Go type. `pbCacheSt T l uf γ sc : Option Nat → IProp` (`none`: `dghostVar γ 1 none`; `some n`: the flag
+  persistent, `sc = cacheStore n ∧ n < 2^63`, and `pbCells T l uf n`), `pbCacheInv T l uf γ := inv pbN (∃ st sc o,
+  state ↦ st ∗ sizeCache ↦ sc ∗ pbCacheSt …)`, `pbMsg T l uf := (∃ γ, pbCacheInv T l uf γ) ∗ (unknown fields
+  frozen) ∗ ⌜ufWire …⌝` (the same three parts as before, the first now with the flag), `pbFresh T l uf n := ∃ γ,
+  pbCacheInv T l uf γ ∗ dghostVar γ □ (some n)` (the witness carries its invariant: `γ` is existential in `pbMsg`).
+  Lemmas: `pbCacheInv_alloc`, `pbMsg_alloc` (statement unchanged but for the instance argument `[PbLevelCells GF
+  T]`), `pbFresh_opt` (the invariant a size call uses: the witness's, or the level's own), `pbCacheSt_opt` (a load
+  under the witness reads `cacheStore` of the size), `pbCacheSt_store_set` (a store by a holder of the cells keeps
+  the claim and sets the flag), `pbCacheSt_store` (a store by a holder of the fields at any fraction, `R`, with
+  `hag : R ⊢ ∀ n, cells n -∗ ⌜n = s⌝ ∗ R`, keeps the claim, and sets the flag when the level is frozen),
+  `pbCacheSt_false_any` (at a `False` carrier any store keeps it). `cacheStore_of_sum`, `w64_name_lt/nlt` moved from
+  walpb's `PbRecord.lean` to `proto/PbCache.lean` (raft may not import the WAL).
+- **The carrier class** (`Proof/go_etcd_io/raft/v3/PbLevelCells.lean`, new, below `InvPbCore`): `class
+  PbLevelCells GF T` with `cells : Loc → List w8 → Nat → IProp GF` (persistent, timeless) and `cells_agree` (two
+  carriers of a level agree on `n`). The agreement with each content form at a fraction is per type, outside the
+  class (the forms contain `pbMsg`). To write the carriers over the contents, `EntryC`, `EntryC.model`,
+  `optVarintSize`, `entrySize`, `optCell`, `bytesC` moved here from `PbContentCore.lean` (names unchanged).
+  Instances: **`Entry`** (`entCells`, at an `EntryC`), **`ConfChangeSingle`** (`ccsCells`, its two optional
+  scalars; size `ccsSizeR`, `ccsSize c = ccsSizeR c.type c.nodeId c.uf` by `rfl`); **`False`**
+  (`pbLevelCellsFalse`: the flag is never set) at `HardState`, `ConfChange`, `ConfChangeV2`, `ConfState`,
+  `SnapshotMetadata`, `Snapshot`, `Message`. Why `False` there for now: nothing needs their witness yet
+  (`HardState`'s `PbCodecOk` is blocked by its opaque `hsDecode`; `Message`'s methods are unproved; the others are
+  not registered), and for a type with message fields a real carrier has a cost found here: **a cached
+  `PbModelSize` without the witness must then be excluded** — its recompute (cache 0) reads the children's caches,
+  which may be stale, while another thread's uncached pass sets the parent's flag; the stale value stored after
+  it would break the flag's claim. This is a real Go interleaving (a stale-cached size racing a size pass), so
+  such a spec would need `cached = true → fr = true`. With a `False` carrier the parent's flag is never set and
+  the existing specs (cached calls without a witness) stay true.
+- **Proofs adapted.** Every raftpb `PbModelSize` proof's load/store (`Entry`, `ConfChangeSingle` real;
+  `HardState`, `ConfChange`, `ConfChangeV2`, `ConfState`, `SnapshotMetadata`, `Snapshot` through
+  `pbCacheSt_false_any`). `Entry.PbModelSize.spec` and `ConfChangeSingle.PbModelSize.spec` take `fr` and give
+  the witness (`entFresh` in `PbEntryEnc.lean`, `ccsFresh` in `PbConfChangeEnc.lean`; ledger 2026-12-03);
+  `pbEntryC_codecOk` re-proved with `fresh := entFresh`. Places that wrote `pbMsg`'s old text out: raft's
+  `isInitialized` (`Base.lean`, `emptyState`) now names `pbMsg raftpb.HardState es []` (Base imports `InvPbCore`),
+  `Init.lean` (both trees) allocates it with `pbMsg_alloc`; walpb's `walCsHidden` (the WAL's view of a
+  `raftpb.ConfState`'s hidden fields) is now `pbMsg raftpb.ConfState` itself (`PbSnapshot.lean` imports
+  `InvPbCore`; `walCsHidden_uf`), allocated with `pbMsg_alloc` in `CloneWalSnapLemmas` and WalTester's `SnapAu`.
+- **Parts.** RaftTla: generated copies. RaftNoAx and KvRaft keep their own `pbMsg` (hidden fields frozen, no
+  invariant): `PbContentCore`'s copies now import the copied `PbLevelCells` (its class unused there); `entFresh`
+  and `entRoC_cells` live in `PbEntryEnc.lean`, which the parts do not copy. RaftWitness: its own `pbMsg`, no
+  `PbModel*` proofs: unchanged.
+- **Trust.** Definitions only; no axiom, `sorry`, opaque or premise added or removed. `pbRegistryOk` still claims
+  `PbCodecOk` at `Entry`, now proved; the review findings F1/F2 of `review-cacheghost` applied to the
+  `PbRegistry.lean`/`PbCacheFresh.lean` headers.
+- **`proto.MarshalConfChangeV2` is not provable as stated** (STOP per the brief: a top-level statement would change).
+  With `ConfChangeSingle`'s carrier the cache side is solvable (a `ConfChangeV2`'s uncached `PbModelSize` leaves each
+  frozen change fresh, so the cached append's length prefixes are exact), and the round trip is proved
+  (`ccDecodeV2_encC`, `PbConfChangeV2Wire.lean`: `Wire.decode_encode` at the message and at each change, given only
+  that each length-delimited record fits a varint). What fails is the size: the spec claims a `nil` error and the
+  bytes for every content, with no size premise (the generic `proto.MarshalPb` takes `size c < 2^48`). In the
+  logic a `ConfChangeV2` can be larger than `2^63`: its changes are frozen (`ccsRO`, persistent), so the `Changes`
+  slice may repeat one pointer, e.g. 2^62 times, each repeat adding at least 2 bytes to the encoding; the model's
+  `PbModelSize` then wraps and its appends (`append` past `MaxInt`) panic. Such a message needs 2^65 bytes of
+  pointers, so it does not exist in Go: the axiom is true of real programs only through the finiteness of memory,
+  which the logic does not know. Proposed (for the lead): add `ccSize (.v2 t chs ctx uf) < 2^48` (as `MarshalPb`)
+  to the spec, discharged at its callers (raft's node path: `Propose`/`ProposeConfChange`, `ApplyConfChange`'s
+  callers) from a bound they would have to carry; then the plumbing: `ConfChangeV2.PbModelSize`/`PbModelAppend`
+  specs carrying the changes' `ccsFresh` (keyed on the changes' locations, which `cc2PtsC` hides: a variant
+  `cc2PtsCF … k` with the kids' witnesses), `ConfChangeV2.PbModelIsNil`, the bridge `ccPtsCC (.v2 …)` ↔
+  `cc2PtsC`, `cc2EncC_le` (`ccLenMax`), and the marshal lemma as `proto.wp_MarshalCC1`.
+- **Left.** Real carriers for `HardState` (with `hsDecode` defined) and for the nested types (recursive for
+  `Message`, with the cached-call restriction above); `snapHidden`, `cbHidden`.
+
+## The protobuf boundary: `raftpb.HardState`'s registered decoder defined, `hsEncC_ok` a theorem (2026-12-03 · #37 · branch `pb37-hsenc/2026-12-03`)
+
+As S2 did for `Entry`/`Message`/`Record`: the registered instance `pbHsC`'s `wire` was the opaque
+`hsDecode`, its round trip the axiom `hsEncC_ok`; S3d had proved the decoder `hsDecodeC`
+(`Wire.decode hsSchema` merged into the empty hard state) without relating them. Now `hsDecode bs :=
+(hsDecodeC bs).map WalHsC.model` (`RaftModel/PbHardState.lean`; the pure decoder `hsApplyK`, `hsMerge`,
+`hsDecodeInto`, `hsEmpty`, `hsDecodeC` moved there from `PbHardStateDec.lean`, unchanged, so that the
+registration's module can name it), and `hsEncC_ok` is a theorem with its statement unchanged (the size
+premise is unused): `hsEnc c = Wire.encode (hsRecs c) c.uf` (`hsEnc_wire`), and `hsDecodeC (hsEnc c) =
+some c` at `ufWire`-valid unknown fields (`hsDecodeC_hsEnc`, from `Wire.decode_encode`). Trust: one axiom
+and one opaque fewer (`hsEncC_ok`, `hsDecode`; the baseline and the collections server, wal-safe,
+putget-dist, etcd-all-single-process, k8s-all-single-process); what remains trusted of `HardState` is
+`hsSchema`, the registration `pbHsC_reg` and, as for every type, `Wire.lean`'s decoder being protobuf-go's
+(`examples/stdlib/walpb/hardstate_test.go` keeps checking `hsEnc` and the decoder against protobuf-go).
+`PbCodecOk` at `HardState` is not attempted: it waits for `PbCodecOk`'s new shape (the size-cache carrier).

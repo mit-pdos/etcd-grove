@@ -338,6 +338,10 @@ theorem w64_sub_zero (x : w64) : x - W64 0 = x := by
 theorem zero_val_arr_w8 (n : Int) :
     zero_val (GoArray w8 n) = array.mk n (List.replicate n.toNat (zero_val w8)) := rfl
 
+/-- An index bound of a load or store (`0 ≤ i ∧ i < n`): its literals decided by evaluation, else
+`word`. (`word` alone took ~0.35s per access, its `word_fast` failing first.) -/
+macro "u1_bound" : tactic => `(tactic| first | decide | word)
+
 /-- The buffer's list of stores normalized to a list literal. -/
 macro "u1_buf_norm" : tactic => `(tactic| ((try word_lit_simp); simp only [zero_arr_w8, zero_val_arr_w8,
   Int.toNat_zero, Int.reduceToNat, List.replicate_succ, List.replicate_zero, List.set_cons_zero,
@@ -346,14 +350,14 @@ macro "u1_buf_norm" : tactic => `(tactic| ((try word_lit_simp); simp only [zero_
 set_option hygiene false in
 /-- One load of a byte from the buffer `Hb`. -/
 macro "u1_wload" : tactic =>
-  `(tactic| (wp_apply wp_load_byte $$ [Hb] as Hb; (iframe; ipureintro; try word); try wp_auto))
+  `(tactic| (wp_apply wp_load_byte $$ [Hb] as Hb; (iframe; ipureintro; try u1_bound); try wp_auto))
 
 set_option hygiene false in
 /-- One store into an element of the `[5]int32` field `Deps`. -/
 macro "u1_wstore_deps" : tactic => `(tactic| first
-  | (wp_apply wp_store_arr32 $$ [Deps] as Deps; (iframe; ipureintro; try word); try wp_auto)
+  | (wp_apply wp_store_arr32 $$ [Deps] as Deps; (iframe; ipureintro; try u1_bound); try wp_auto)
   | (wp_apply wp_store_arr32 $$ [CommittedDeps] as CommittedDeps
-     (iframe; ipureintro; try word)
+     (iframe; ipureintro; try u1_bound)
      try wp_auto))
 
 set_option hygiene false in
@@ -362,13 +366,13 @@ macro "u1_wstore_b" : tactic =>
   `(tactic| (
     (try simp only [sint_Z_W64_0, go.arrayIndexRef_0, w64_sub_zero, zero_val_arr_w8])
     wp_apply wp_store_byte_arr $$ [b] as b
-    (iframe; ipureintro; try word)
+    (iframe; ipureintro; try u1_bound)
     try wp_auto))
 
 set_option hygiene false in
 /-- One store of a byte into the buffer `Hb`. -/
 macro "u1_wstore" : tactic =>
-  `(tactic| (wp_apply wp_store_byte $$ [Hb] as Hb; (iframe; ipureintro; try word); try wp_auto))
+  `(tactic| (wp_apply wp_store_byte $$ [Hb] as Hb; (iframe; ipureintro; try u1_bound); try wp_auto))
 
 /-! ## The writer
 
@@ -1028,9 +1032,9 @@ macro "u1_mnest" : tactic => `(tactic| first
 set_option hygiene false in
 /-- A load of an element of a `[5]int32` field (`Deps`, `CommittedDeps`). -/
 macro "u1_wload_deps" : tactic => `(tactic| first
-  | (wp_apply wp_load_arr32 $$ [Deps] as Deps; (iframe; ipureintro; try word); try wp_auto)
+  | (wp_apply wp_load_arr32 $$ [Deps] as Deps; (iframe; ipureintro; try u1_bound); try wp_auto)
   | (wp_apply wp_load_arr32 $$ [CommittedDeps] as CommittedDeps
-     (iframe; ipureintro; try word)
+     (iframe; ipureintro; try u1_bound)
      try wp_auto))
 
 set_option hygiene false in
@@ -1088,7 +1092,7 @@ set_option hygiene false in
 macro "u1_wload_b" : tactic => `(tactic| (
   (try simp only [sint_Z_W64_0, go.arrayIndexRef_0, w64_sub_zero])
   wp_apply wp_load_byte_arr $$ [b] as b
-  (iframe b; ipureintro; try word)
+  (iframe b; ipureintro; try u1_bound)
   (try simp only [List.getD_cons_zero, List.getD_cons_succ, Int.reduceToNat])
   try wp_auto))
 

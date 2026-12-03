@@ -50,7 +50,9 @@ theorem proto.modelMarshalCachedRecord.wp_proof
   ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
   · iPkgInit
   wp_auto
-  wp_apply (wp_Size l c true) $$ [$Hat $Hro] as %n %-
+  wp_apply (wp_Size l c true false) $$ [$Hat $Hro] as %n ⟨-, -⟩
+  · simp only [Bool.false_eq_true, ↓reduceIte]
+    itrivial
   by_cases hg : sint.Z b.cap < sint.Z (b.len + n)
   · rw [decide_eq_true hg]
     wp_auto

@@ -10572,6 +10572,7 @@ noncomputable def serverTransport.write.impl [GooseExts] [GoGlobalContext] : val
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
@@ -10579,7 +10580,6 @@ noncomputable def serverTransport.write.impl [GooseExts] [GoGlobalContext] : val
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
-  (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (Convert connectionError.ty go.error))) (Let "$v0" (Let "$a0" (Val #(go!"transport: %v"))
   (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert go.error go.any))) (App (Val (GoInstruction (GoLoad go.error))) (Var "err")))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0")))])))
@@ -10589,13 +10589,16 @@ noncomputable def serverTransport.write.impl [GooseExts] [GoGlobalContext] : val
   (App (Val doReturn)
   (Val #()))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
-  (App (Val doExecute)
-  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Conn.ty go!"Close"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Conn.ty))) (App (Val (GoInstruction (StructFieldRef serverTransport.ty go!"conn"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType serverTransport.ty)))) (Var "t"))))) (Val #()))))
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))
   (App (Val doExecute)
   (Val #()))))))
   (App (Val doExecute)
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (StructFieldRef serverTransport.ty go!"wmu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType serverTransport.ty)))) (Var "t")))) (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Conn.ty go!"Close"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Conn.ty))) (App (Val (GoInstruction (StructFieldRef serverTransport.ty go!"conn"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType serverTransport.ty)))) (Var "t"))))) (Val #())))
+  (App (Val doExecute)
+  (Val #()))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
   (App (Val doExecute)
@@ -10607,7 +10610,7 @@ noncomputable def serverTransport.write.impl [GooseExts] [GoGlobalContext] : val
 /-- drainReads reads and drops what the client still sends, until it closes the connection (so
     that what the server wrote last is not lost to a reset when the server closes with unread data).
 
-    go: model_transport.go:889:27 -/
+    go: model_transport.go:895:27 -/
 noncomputable def serverTransport.drainReads.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam BAnon
@@ -10645,7 +10648,7 @@ noncomputable def serverTransport.drainReads.impl [GooseExts] [GoGlobalContext] 
     or dispatches it at most once, calling handle; then it reads the stream's messages, its end and
     its cancellation until the connection ends.
 
-    go: model_transport.go:903:27 -/
+    go: model_transport.go:909:27 -/
 noncomputable def serverTransport.HandleStreams.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam "ctx"
@@ -10849,7 +10852,7 @@ noncomputable def serverTransport.HandleStreams.impl [GooseExts] [GoGlobalContex
 /-- operateHeaders is http2Server.operateHeaders on the stream's head: the stream, dispatched (true),
     or refused or answered at once (false: an early abort, written here).
 
-    go: model_transport.go:963:27 -/
+    go: model_transport.go:969:27 -/
 noncomputable def serverTransport.operateHeaders.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam "ctx"
@@ -10900,8 +10903,8 @@ noncomputable def serverTransport.operateHeaders.impl [GooseExts] [GoGlobalConte
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType serverTransportStream.ty)))) (Var "s"))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType serverTransportStream.ty)))) (Var "s"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType serverTransportStream.ty)))) (Var "s"))
@@ -10914,10 +10917,18 @@ noncomputable def serverTransport.operateHeaders.impl [GooseExts] [GoGlobalConte
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res1") (Var "$r1")))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType serverTransportStream.ty)))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (StructFieldRef serverTransport.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType serverTransport.ty)))) (Var "t")))) (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType serverTransportStream.ty)))) (Pair (App (Val (GoInstruction (StructFieldRef serverTransport.ty go!"stream"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType serverTransport.ty)))) (Var "t"))) (Var "$r0"))))))))
   (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "timeoutSet"))
+  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make1 [(go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType []))]))) (Val #())) (Val #()))
+  (Let "cancelUpdated" (App (Val (GoInstruction (GoAlloc (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType []))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType []))))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "timeout"))
   (Let "$a1" (Lam BAnon
   (Seq (App (Val exceptionDo)
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
   (Let "$a0" (Let "$a0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.SliceType go.byte)))) (Val UntypedNil))
@@ -10927,7 +10938,9 @@ noncomputable def serverTransport.operateHeaders.impl [GooseExts] [GoGlobalConte
   (App (Val doExecute)
   (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.context.DeadlineExceeded))) (Val #())))
   (App (App (Val (GoInstruction (FuncResolve contextErr []))) (Val #())) (Var "$a0")))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType serverTransportStream.ty) go!"closeStream"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType serverTransportStream.ty)))) (Var "s"))) (Var "$a0"))))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType serverTransportStream.ty) go!"closeStream"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType serverTransportStream.ty)))) (Var "s"))) (Var "$a0")))))))
+  (App (Val doExecute)
+  (Fst (App (Val (chan.receive (go.GoType.StructType []))) (App (Val (GoInstruction (GoLoad (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType []))))) (Var "cancelUpdated")))))))
   (Val #())))
   (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.time.AfterFunc []))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (Let "timer" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.time.Timer.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.time.Timer.ty)))) (Val #())))
@@ -10943,18 +10956,20 @@ noncomputable def serverTransport.operateHeaders.impl [GooseExts] [GoGlobalConte
   (App (Val doExecute)
   (App (App (Val (GoInstruction (GoLoad _root_.Perennial.context.CancelFunc.ty))) (Var "cancel")) (Val #())))))
   (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore _root_.Perennial.context.CancelFunc.ty))) (Pair (App (Val (GoInstruction (StructFieldRef serverTransportStream.ty go!"cancel"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType serverTransportStream.ty)))) (Var "s"))) (Var "$r0")))))))
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType []))))) (Var "cancelUpdated"))
+  (App (App (Val (GoInstruction (FuncResolve go.close [(go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType []))]))) (Val #())) (Var "$a0"))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.context.CancelFunc.ty))) (Pair (App (Val (GoInstruction (StructFieldRef serverTransportStream.ty go!"cancel"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType serverTransportStream.ty)))) (Var "s"))) (Var "$r0"))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore _root_.Perennial.context.CancelFunc.ty))) (Pair (Var "cancel") (Var "$r0")))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.time.Timer.ty)))) (Pair (Var "timer") (Var "$r0")))))))
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.time.Timer.ty)))) (Pair (Var "timer") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType []))))) (Pair (Var "cancelUpdated") (Var "$r0")))))))
   (App (Val doExecute)
   (Val #()))))))
-  (App (Val doExecute)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (StructFieldRef serverTransport.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType serverTransport.ty)))) (Var "t")))) (Val #()))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.PointerType serverTransportStream.ty)))) (Pair (App (Val (GoInstruction (StructFieldRef serverTransport.ty go!"stream"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType serverTransport.ty)))) (Var "t"))) (Var "$r0"))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.context.Context.ty go!"Err"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.context.Context.ty))) (App (Val (GoInstruction (StructFieldRef serverTransportStream.ty go!"ctx"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType serverTransportStream.ty)))) (Var "s"))))) (Val #())) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (Val #(W32 4))
@@ -11447,7 +11462,7 @@ noncomputable def serverTransport.operateHeaders.impl [GooseExts] [GoGlobalConte
 /-- writeEarlyAbort is http2Server.writeEarlyAbort: a trailers-only response for a stream that is
     not dispatched.
 
-    go: model_transport.go:1130:27 -/
+    go: model_transport.go:1143:27 -/
 noncomputable def serverTransport.writeEarlyAbort.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam "contentSubtype"
@@ -11522,7 +11537,7 @@ noncomputable def serverTransport.writeEarlyAbort.impl [GooseExts] [GoGlobalCont
     the client's limit. MODEL: (model_wire.go, F1) grpc-go's server sends such a list, which its
     client refuses; the model's reader refuses the marker in the same ways (headerListTooLarge).
 
-    go: model_transport.go:1149:27 -/
+    go: model_transport.go:1162:27 -/
 noncomputable def serverTransport.writeHeaderBlock.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam "kind"
@@ -11561,7 +11576,7 @@ noncomputable def serverTransport.writeHeaderBlock.impl [GooseExts] [GoGlobalCon
 /-- closeStream ends the stream (http2Server.closeStream): its context is canceled, and readers see
     err after what is queued.
 
-    go: model_transport.go:1187:33 -/
+    go: model_transport.go:1200:33 -/
 noncomputable def serverTransportStream.closeStream.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "err"
@@ -11596,7 +11611,7 @@ noncomputable def serverTransportStream.closeStream.impl [GooseExts] [GoGlobalCo
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef serverTransportStream.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType serverTransportStream.ty)))) (Var "s")))) (Val #())))))))
   (Val #()))))
 
-/-- go: model_transport.go:1199:33 -/
+/-- go: model_transport.go:1212:33 -/
 noncomputable def serverTransportStream.getState.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam BAnon
@@ -11624,7 +11639,7 @@ noncomputable def serverTransportStream.getState.impl [GooseExts] [GoGlobalConte
 
 /-- streamContextErr is http2Server.streamContextErr.
 
-    go: model_transport.go:1206:33 -/
+    go: model_transport.go:1219:33 -/
 noncomputable def serverTransportStream.streamContextErr.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam BAnon
@@ -11652,7 +11667,7 @@ noncomputable def serverTransportStream.streamContextErr.impl [GooseExts] [GoGlo
 
 /-- Method is ServerStream.Method.
 
-    go: model_transport.go:1216:33 -/
+    go: model_transport.go:1229:33 -/
 noncomputable def serverTransportStream.Method.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam BAnon
@@ -11669,7 +11684,7 @@ noncomputable def serverTransportStream.Method.impl [GooseExts] [GoGlobalContext
 
 /-- Context is Stream.Context.
 
-    go: model_transport.go:1221:33 -/
+    go: model_transport.go:1234:33 -/
 noncomputable def serverTransportStream.Context.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam BAnon
@@ -11686,7 +11701,7 @@ noncomputable def serverTransportStream.Context.impl [GooseExts] [GoGlobalContex
 
 /-- SetContext is ServerStream.SetContext.
 
-    go: model_transport.go:1226:33 -/
+    go: model_transport.go:1239:33 -/
 noncomputable def serverTransportStream.SetContext.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "ctx"
@@ -11701,7 +11716,7 @@ noncomputable def serverTransportStream.SetContext.impl [GooseExts] [GoGlobalCon
 /-- HeaderWireLength is ServerStream.HeaderWireLength: the header block's wire length, the model's
     choice (headerWireLength).
 
-    go: model_transport.go:1232:33 -/
+    go: model_transport.go:1245:33 -/
 noncomputable def serverTransportStream.HeaderWireLength.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam BAnon
@@ -11718,7 +11733,7 @@ noncomputable def serverTransportStream.HeaderWireLength.impl [GooseExts] [GoGlo
 
 /-- RecvCompress is ServerStream.RecvCompress.
 
-    go: model_transport.go:1237:33 -/
+    go: model_transport.go:1250:33 -/
 noncomputable def serverTransportStream.RecvCompress.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam BAnon
@@ -11735,7 +11750,7 @@ noncomputable def serverTransportStream.RecvCompress.impl [GooseExts] [GoGlobalC
 
 /-- SendCompress is ServerStream.SendCompress.
 
-    go: model_transport.go:1242:33 -/
+    go: model_transport.go:1255:33 -/
 noncomputable def serverTransportStream.SendCompress.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam BAnon
@@ -11752,7 +11767,7 @@ noncomputable def serverTransportStream.SendCompress.impl [GooseExts] [GoGlobalC
 
 /-- ContentSubtype is ServerStream.ContentSubtype.
 
-    go: model_transport.go:1247:33 -/
+    go: model_transport.go:1260:33 -/
 noncomputable def serverTransportStream.ContentSubtype.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam BAnon
@@ -11769,7 +11784,7 @@ noncomputable def serverTransportStream.ContentSubtype.impl [GooseExts] [GoGloba
 
 /-- SetSendCompress is ServerStream.SetSendCompress.
 
-    go: model_transport.go:1252:33 -/
+    go: model_transport.go:1265:33 -/
 noncomputable def serverTransportStream.SetSendCompress.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "name"
@@ -11813,7 +11828,7 @@ noncomputable def serverTransportStream.SetSendCompress.impl [GooseExts] [GoGlob
 
 /-- ClientAdvertisedCompressors is ServerStream.ClientAdvertisedCompressors.
 
-    go: model_transport.go:1264:33 -/
+    go: model_transport.go:1277:33 -/
 noncomputable def serverTransportStream.ClientAdvertisedCompressors.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam BAnon
@@ -11854,7 +11869,7 @@ noncomputable def serverTransportStream.ClientAdvertisedCompressors.impl [GooseE
 
 /-- Header is ServerStream.Header.
 
-    go: model_transport.go:1273:33 -/
+    go: model_transport.go:1286:33 -/
 noncomputable def serverTransportStream.Header.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam BAnon
@@ -11887,7 +11902,7 @@ noncomputable def serverTransportStream.Header.impl [GooseExts] [GoGlobalContext
 
 /-- SetHeader is ServerStream.SetHeader.
 
-    go: model_transport.go:1280:33 -/
+    go: model_transport.go:1293:33 -/
 noncomputable def serverTransportStream.SetHeader.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "md"
@@ -11943,7 +11958,7 @@ noncomputable def serverTransportStream.SetHeader.impl [GooseExts] [GoGlobalCont
 
 /-- SetTrailer is ServerStream.SetTrailer.
 
-    go: model_transport.go:1294:33 -/
+    go: model_transport.go:1307:33 -/
 noncomputable def serverTransportStream.SetTrailer.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "md"
@@ -11994,7 +12009,7 @@ noncomputable def serverTransportStream.SetTrailer.impl [GooseExts] [GoGlobalCon
 
 /-- SendHeader is ServerStream.SendHeader (http2Server.writeHeader).
 
-    go: model_transport.go:1308:33 -/
+    go: model_transport.go:1321:33 -/
 noncomputable def serverTransportStream.SendHeader.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "md"
@@ -12091,7 +12106,7 @@ noncomputable def serverTransportStream.SendHeader.impl [GooseExts] [GoGlobalCon
 
 /-- writeHeaderLocked is http2Server.writeHeaderLocked.
 
-    go: model_transport.go:1337:33 -/
+    go: model_transport.go:1350:33 -/
 noncomputable def serverTransportStream.writeHeaderLocked.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam BAnon
@@ -12182,7 +12197,7 @@ noncomputable def serverTransportStream.writeHeaderLocked.impl [GooseExts] [GoGl
 /-- WriteStatus is ServerStream.WriteStatus (http2Server.writeStatus): the trailer, after the header
     if it was not sent; the stream is then done (and its context canceled).
 
-    go: model_transport.go:1362:33 -/
+    go: model_transport.go:1375:33 -/
 noncomputable def serverTransportStream.WriteStatus.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "st"
@@ -12357,7 +12372,7 @@ noncomputable def serverTransportStream.WriteStatus.impl [GooseExts] [GoGlobalCo
 
 /-- Write is ServerStream.Write (http2Server.write): the header first if it was not sent.
 
-    go: model_transport.go:1410:33 -/
+    go: model_transport.go:1423:33 -/
 noncomputable def serverTransportStream.Write.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "hdr"
@@ -12447,7 +12462,7 @@ noncomputable def serverTransportStream.Write.impl [GooseExts] [GoGlobalContext]
 /-- ReadMessageHeader reads the next message's 5-byte header (recvBufferReader.readMessageHeader for
     the server: a done context's error at once).
 
-    go: model_transport.go:1435:33 -/
+    go: model_transport.go:1448:33 -/
 noncomputable def serverTransportStream.ReadMessageHeader.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "header"
@@ -12529,7 +12544,7 @@ noncomputable def serverTransportStream.ReadMessageHeader.impl [GooseExts] [GoGl
 
 /-- Read returns the payload of the message whose header ReadMessageHeader read.
 
-    go: model_transport.go:1456:33 -/
+    go: model_transport.go:1469:33 -/
 noncomputable def serverTransportStream.Read.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "n"

@@ -42,6 +42,7 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.walpb.PbRecord
 public import Proof.go_etcd_io.etcd.server.v3.storage.WalEncRecs
 public import Proof.go_etcd_io.etcd.server.v3.storage.WalPbSnapWire
+public import Proof.go_etcd_io.raft.v3.InvPbCore
 
 @[expose] public section
 
@@ -90,19 +91,22 @@ def snapHidden (l : Loc) (uf : List w8) : IProp GF :=
     l.[walpb.Snapshot, go!"state"] ↦ st ∗ l.[walpb.Snapshot, go!"sizeCache"] ↦ sc ∗
       l.[walpb.Snapshot, go!"unknownFields"] ↦ us ∗ us ↦* uf) ∗ ⌜ufWire walSnapSchema uf⌝)
 
-/-- **The hidden fields of a `*raftpb.ConfState`** (raft's `pbMsg raftpb.ConfState` word for word,
-at `csSchema`; see the file header). -/
-def walCsHidden (l : Loc) (uf : List w8) : IProp GF :=
-  iprop(inv (nroot.@"protobuf") iprop(∃ (st : google_golang_org.protobuf.internal.impl.MessageState)
-      (sc : w32),
-    l.[raftpb.ConfState, go!"state"] ↦ st ∗ l.[raftpb.ConfState, go!"sizeCache"] ↦ sc) ∗
-    (∃ us : GoSlice, l.[raftpb.ConfState, go!"unknownFields"] ↦□ us ∗ us ↦*□ uf) ∗
-    ⌜ufWire csSchema uf⌝)
+/-- **The hidden fields of a `*raftpb.ConfState`**: raft's `pbMsg raftpb.ConfState` (since 2026-12-03, when
+`pbMsg` gained the size cache's flag; until then its text word for word, at `csSchema`; see the file
+header). -/
+def walCsHidden (l : Loc) (uf : List w8) : IProp GF := pbMsg raftpb.ConfState l uf
 
 instance snapHidden_persistent (l : Loc) (uf : List w8) :
     Persistent (snapHidden (GF := GF) l uf) := by unfold snapHidden; infer_instance
 instance walCsHidden_persistent (l : Loc) (uf : List w8) :
     Persistent (walCsHidden (GF := GF) l uf) := by unfold walCsHidden; infer_instance
+
+/-- A frozen conf state's unknown fields are valid at `csSchema`. -/
+theorem walCsHidden_uf (l : Loc) (uf : List w8) :
+    walCsHidden (GF := GF) l uf ⊢ ⌜ufWire csSchema uf⌝ := by
+  unfold walCsHidden
+  have h := pbMsg_ufWire (GF := GF) raftpb.ConfState l uf
+  rwa [show PbGoType.goTy raftpb.ConfState = raftpb.ConfState.ty from rfl, pbSchemaOf_confState] at h
 
 /-- **A frozen `*raftpb.ConfState` holding exactly `c`.** -/
 def walCsRoC (p : Loc) (c : WalCsC) : IProp GF :=
@@ -177,8 +181,8 @@ theorem snapRoC_uf (l : Loc) (c : WalSnapC) :
     subst hp; exact Hu
   · iunfold walCsOptRoC at Hc
     iunfold walCsRoC at Hc
-    iunfold walCsHidden at Hc
-    icases Hc with ⟨%sv, %sl, %so, %sn, %pa, -, -, -, -, -, -, -, -, -, -, -, -, -, %Hcu⟩
+    icases Hc with ⟨%sv, %sl, %so, %sn, %pa, -, -, -, -, -, -, -, -, -, -, -, Hh⟩
+    ihave %Hcu := walCsHidden_uf _ _ $$ Hh
     ipureintro
     intro p hp
     simp only [WalSnapC.levels, hc, List.mem_cons, List.mem_singleton, List.not_mem_nil,
