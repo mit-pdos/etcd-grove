@@ -8,6 +8,32 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-03: `metadata.rawMDAt` gives no bound on a `rawMD`'s rows, so `AppendToOutgoingContext`'s `len(md.added)+1` cannot be shown not to overflow (#81, helper ao of the grpc lead)
+
+- **Spec.** `metadata.rawMDAt` (`Proof/context/LibKeys.lean`), the contents of `metadata.builtRawMDRaw`, through it of
+  `metadata.outgoingHeld`, `outMD`, `outgoingCtxOk(C)`. Producers of a fresh `rawMD` (trust-boundary axioms):
+  `withVersion.spec`, `WithRequireLeader.spec` (both through grpc's `NewOutgoingContext`); `context.WithCancelValCtx.spec`
+  passes on the parent's value (the same `rawMD`). The proved producer: `metadata.AppendToOutgoingContext` (the
+  previous entry). Consumers: `FromOutgoingContext`'s proof, `InvHeader.outRawIs_of_outMD`.
+- **Defect.** grpc's `AppendToOutgoingContext` (`metadata/metadata.go:255`, v1.84.0) computes
+  `make([][]string, len(md.added)+1)`; at `len(md.added) = 2^63 - 1` the sum wraps negative and `make` panics (in Go
+  and in the model). `rawMDAt` holds the rows slice read-only (`↦*□`) with no length bound, and a persistent slice
+  points-to gives none (Perennial `SliceBounds.lean`'s header: `arrayIndexRef` may alias), so the proof cannot exclude
+  the panic. A fixed bound (`< 2^62`) does not propagate: each append adds a row.
+- **Evidence.** The proof of `metadata.AppendToOutgoingContext.wp_proof` (helper ao, 2026-12-03), stopped at the `+1`.
+- **Change.** `rawMDAt v M rows` gains `⌜(rows.length : Int) < maxAddr⌝` (`maxAddr = 2^47`). `AppendToOutgoingContext`
+  keeps it: the old rows are below `maxAddr`, so `len+1` does not overflow, and the new `added` slice is fully owned
+  when `make` returns it, so `ownSlice_length_lt_maxAddr_of_cells` bounds it before it is frozen. The trusted
+  producers now also claim the bound; each makes a `rawMD` with no rows (`added` nil):
+  `withVersion` (etcd `client/v3/ctx.go:41-51`, `d60ae0595`: both branches return
+  `metadata.NewOutgoingContext(ctx, md)`) and `WithRequireLeader` (`client/v3/ctx.go:28-38`: the same), where grpc's
+  `NewOutgoingContext` is `context.WithValue(ctx, mdOutgoingKey{}, rawMD{md: md})` (`metadata/metadata.go:243-245`,
+  v1.84.0: `added` is nil, `rows = []`). `context.WithCancelValCtx.spec` claims the bound of the value its parent
+  holds (its post's `outMD ctx' md` is its pre's `outMD inctx md`, the same value at the key). `FromOutgoingContext`
+  and `InvHeader` only read it.
+- **Decision.** grpc track lead under #81's standing rule 7357657342 (approval 2026-12-03; a fresh axiom review of the
+  producers is to be commissioned by the lead before queueing).
+
 ## 2026-12-03: `metadata.AppendToOutgoingContext`'s spec cannot be proved: its pre does not give the context's innermost `*cancelCtx` (#81, helper ao of the grpc lead)
 
 - **Spec.** `Spec/google_golang_org/grpc/metadata/AppendToOutgoingContext.lean` (a trust-boundary axiom until this
