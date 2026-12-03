@@ -2,8 +2,9 @@
 The package facts of protobuf-go's packages this repository translates names only (`internal/pragma`,
 `internal/impl`, `runtime/protoimpl`, `reflect/protoreflect`, `encoding/protowire`, `proto`): `True`
 (`proto` is translated from its model since #37's stage S3b, 2026-12-02: its entry points' bodies
-read no variable a proof needs to own: `emptyBuf` is a `[0]byte` they slice, `errRequiredNotSet` is
-left unallocated by its trusted no-op initializer). Raft v3.7's `raftpb` is
+read no variable a proof needs to own: `emptyBuf` is a `[0]byte` they slice, whose address is not
+`nil` (`proto`'s one fact, since #37 S3c-generic), `errRequiredNotSet` is left unallocated by its
+trusted no-op initializer). Raft v3.7's `raftpb` is
 protobuf-go v2 (its messages hold `protoimpl`'s state; `raft` and `raftpb` call `proto.Clone`/`Marshal`/
 `Unmarshal`/`Size`/`Equal`), etcd's generated messages import them, and so do `Dsverify/`'s QuePaxa
 messages. Shared by every tree that imports them (L1, 2026-11-24: until then declared in raft's and
@@ -72,12 +73,23 @@ instance encoding_protowire_get_is_pkg_init_wf_inst :
     GetIsPkgInitWf (IProp GF) pkg_id.google_golang_org.protobuf.encoding.protowire :=
   build_get_is_pkg_init_wf
 
+/-- `proto`'s fact (#37 S3c-generic, 2026-12-03): `emptyBuf`'s address is not `nil`, so that the
+non-nil `emptyBuf[:]` the model's `Marshal` returns for an empty encoding of a valid message
+(`modelEmptyBytes`) is a non-nil slice (`proto.MarshalPb.spec`'s `l ≠ null → d ≠ slice.nil`); from
+its allocation's points-to (`typedPointsto_not_null`), raft's `Init.lean`. -/
 instance proto_is_pkg_init_inst :
     IsPkgInit (IProp GF) pkg_id.google_golang_org.protobuf.proto :=
-  define_is_pkg_init iprop(True)
+  define_is_pkg_init iprop(⌜globalAddr google_golang_org.protobuf.proto.emptyBuf ≠ null⌝)
 instance proto_get_is_pkg_init_wf_inst :
     GetIsPkgInitWf (IProp GF) pkg_id.google_golang_org.protobuf.proto :=
   build_get_is_pkg_init_wf
+
+/-- `proto.emptyBuf`'s address is not `nil` (`proto`'s fact). -/
+theorem proto_emptyBuf_of_pkgInit : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto ⊢
+    ⌜globalAddr google_golang_org.protobuf.proto.emptyBuf ≠ null⌝ := by
+  refine (isPkgInit_access (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto).trans ?_
+  show iprop(⌜globalAddr google_golang_org.protobuf.proto.emptyBuf ≠ null⌝) ⊢ _
+  exact .rfl
 
 end def_
 

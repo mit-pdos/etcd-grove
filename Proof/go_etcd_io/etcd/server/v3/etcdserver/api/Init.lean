@@ -6,7 +6,9 @@ functions' proofs, so it is a linking module, CLAUDE.md "Import tiers").
 
 Its fact (`capInit`, `CapPool.lean`; prove-ps2-cap, 2026-11-23, until then `True`):
 `enableMapMu`'s guard and its reader slots, pooled at level 0, over `enabledMap` holding `nil` or a
-read-only map. Its initializer initializes its imports, allocates its variables and runs the
+read-only map and `curVersion` `nil` or a read-only version, and the capability table `capabilityMaps`
+read-only with its inner maps (recover-proof, 2026-12-03, for `UpdateCapability`). Its initializer
+initializes its imports, allocates its variables and runs the
 translated initializer of `capabilityMaps` (a map literal of map literals) and its translated `init`
 function, which sets `enabledMap` to a map literal (prove-smallinits, 2026-11-20; until then the
 trust-boundary axioms `opaqueInitsOk` and `initFuncsOk`), and makes the fact from the map, made
@@ -16,8 +18,11 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.Base
 public import Proof.github_com.Masterminds.semver.v3.Init
+public import Proof.go_etcd_io.etcd.api.v3.version.Init
 public import Proof.go_etcd_io.etcd.client.pkg.v3.types.Init
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.Init
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.version.Init
+public import Proof.go_uber_org.zap.Init
 public import Proof.github_com.prometheus.client_golang.prometheus.Registry
 public import Proof.runtime.PkgInitRes
 

@@ -1909,7 +1909,9 @@ translated with their bodies since 2026-11-20, prove-b64clock; until then the tr
 `StdEncoding_init`, `RawURLEncoding_init` and `opaqueInitsOk`): `NewEncoding` of the two alphabets
 (`NewEncoding.wp_proof`; valid alphabets, `stdAlphabet_ok`, `urlAlphabet_ok`), and `WithPadding(NoPadding)`
 of each (`Encoding.WithPadding.wp_proof`); the fact's parts from `EncodeToString`'s spec
-(`stdEncInit_intro`, `rawUrlEncInit_intro`, `rawStdEncInit_intro`).''',
+(`stdEncInit_intro`, `rawUrlEncInit_intro`, `rawStdEncInit_intro`), and (#81 group S, 2026-12-03) the
+two decoders' parts with their bytes from `DecodeString`'s `spec_dec` (`stdDecBInit_intro`,
+`rawStdDecInit_intro`).''',
     imports=['Proof.encoding.base64.NewEncoding', 'Proof.encoding.base64.Encoding__WithPadding',
              'Proof.encoding.base64.Encoding__EncodeToString', 'Proof.encoding.base64.Encoding__EncodedLen',
              'Proof.encoding.base64.Encoding__Encode', 'Proof.encoding.base64.InitFacts',
@@ -1917,7 +1919,9 @@ of each (`Encoding.WithPadding.wp_proof`); the fact's parts from `EncodeToString
              'Proof.encoding.base64.decodedLen', 'Proof.encoding.base64.Encoding__Decode',
              'Proof.encoding.base64.Encoding__decodeQuantum', 'Proof.encoding.base64.assemble32',
              'Proof.encoding.base64.assemble64', 'Proof.internal.byteorder.BEPutUint32',
-             'Proof.internal.byteorder.BEPutUint64', 'Perennial.Proof.internal.byteorder.Link'],
+             'Proof.internal.byteorder.BEPutUint64', 'Perennial.Proof.internal.byteorder.Link',
+             'Proof.encoding.base64.Encoding__DecodeString_dec', 'Proof.encoding.base64.Encoding__Decode_dec',
+             'Proof.encoding.base64.Encoding__decodeQuantum_dec'],
     alloc_types={'StdEncoding': 'Loc', 'URLEncoding': 'Loc', 'RawStdEncoding': 'Loc', 'RawURLEncoding': 'Loc'},
     before={'$end': [
         'try wp_auto',
@@ -1954,9 +1958,24 @@ of each (`Encoding.WithPadding.wp_proof`); the fact's parts from `EncodeToString
             '        (EtcdGrove.byteorder.BEPutUint64.wp_proof _root_.Perennial.internal.byteorder.wp_BEPutUint64)))',
             '    eS encS hS.1 hS.2.1 (by rw [hS.1]; exact hS.2.2.1) hS.2.2.2) $$ HStdEncoding HeS',
             # (phase 7 S2 core, 2026-11-23) `RawStdEncoding`'s part, for grpc's `encodeBinHeader`
-            'iapply (EtcdGrove.base64.rawStdEncInit_intro (EtcdGrove.base64.Encoding.EncodeToString.wp_proof',
+            'isplitl',
+            '· iapply (EtcdGrove.base64.rawStdEncInit_intro (EtcdGrove.base64.Encoding.EncodeToString.wp_proof',
             '      EtcdGrove.base64.Encoding.EncodedLen.wp_proof EtcdGrove.base64.Encoding.Encode.wp_proof)',
-            '    eRS { encS with padChar\' := W32 (-1) } hS.1 rfl) $$ HRawStdEncoding HeRS'],
+            '    eRS { encS with padChar\' := W32 (-1) } hS.1 rfl) $$ HRawStdEncoding HeRS',
+            # (#81 group S, 2026-12-03) the two decoders with their bytes, for grpc's `decodeBinHeader`
+            'isplitl',
+            '· iapply (EtcdGrove.base64.stdDecBInit_intro (EtcdGrove.base64.Encoding.DecodeString.wp_proof_dec',
+            '      (EtcdGrove.base64.Encoding.DecodedLen.wp_proof EtcdGrove.base64.decodedLen.wp_proof)',
+            '      (EtcdGrove.base64.Encoding.Decode.wp_proof_dec (EtcdGrove.base64.Encoding.decodeQuantum.wp_proof_dec)',
+            '        EtcdGrove.base64.assemble32.wp_proof_val EtcdGrove.base64.assemble64.wp_proof_val',
+            '        _root_.Perennial.internal.byteorder.wp_BEPutUint32 _root_.Perennial.internal.byteorder.wp_BEPutUint64))',
+            '    eS encS hS.1 hS.2.1 (by rw [hS.1]; exact hS.2.2.1) hS.2.2.2) $$ HStdEncoding HeS',
+            'iapply (EtcdGrove.base64.rawStdDecInit_intro (EtcdGrove.base64.Encoding.DecodeString.wp_proof_dec',
+            '      (EtcdGrove.base64.Encoding.DecodedLen.wp_proof EtcdGrove.base64.decodedLen.wp_proof)',
+            '      (EtcdGrove.base64.Encoding.Decode.wp_proof_dec (EtcdGrove.base64.Encoding.decodeQuantum.wp_proof_dec)',
+            '        EtcdGrove.base64.assemble32.wp_proof_val EtcdGrove.base64.assemble64.wp_proof_val',
+            '        _root_.Perennial.internal.byteorder.wp_BEPutUint32 _root_.Perennial.internal.byteorder.wp_BEPutUint64))',
+            '    eRS { encS with padChar\' := W32 (-1) } hS.1 rfl (by rw [hS.1]; exact hS.2.2.1) hS.2.2.2) $$ HRawStdEncoding HeRS'],
 )
 
 # (prove-authcrypto, 2026-11-21) bcrypt's variables translated (until then `opaqueInitsOk`):
@@ -5015,14 +5034,18 @@ _API = 'go_etcd_io.etcd.server.v3.etcdserver.api'
 SPECIAL[_API] = dict(
     doc='''Its fact (`capInit`, `CapPool.lean`; prove-ps2-cap, 2026-11-23, until then `True`):
 `enableMapMu`'s guard and its reader slots, pooled at level 0, over `enabledMap` holding `nil` or a
-read-only map. Its initializer initializes its imports, allocates its variables and runs the
+read-only map and `curVersion` `nil` or a read-only version, and the capability table `capabilityMaps`
+read-only with its inner maps (recover-proof, 2026-12-03, for `UpdateCapability`). Its initializer
+initializes its imports, allocates its variables and runs the
 translated initializer of `capabilityMaps` (a map literal of map literals) and its translated `init`
 function, which sets `enabledMap` to a map literal (prove-smallinits, 2026-11-20; until then the
 trust-boundary axioms `opaqueInitsOk` and `initFuncsOk`), and makes the fact from the map, made
 read-only, and the fresh lock (`capInit_alloc`).''',
     alloc_types={'capabilityMaps': 'Loc', 'enabledMap': 'Loc',
                  # (prove-ps2-cap, 2026-11-23) the lock `IsCapabilityEnabled` read-locks
-                 'enableMapMu': '_root_.Perennial.sync.RWMutex'},
+                 'enableMapMu': '_root_.Perennial.sync.RWMutex',
+                 # (recover-proof, 2026-12-03) `UpdateCapability`'s current version (nil at first)
+                 'curVersion': 'Loc'},
     before={'capabilityMaps': ['try wp_auto',
         f'wp_apply (wp_map_make1 (K := GoString) (V := Loc) go.string (go.GoType.MapType {_API}.Capability.ty go.bool)) as %mcm Hcm',
         'try wp_auto'] + [l for k in range(9) for l in
@@ -5033,10 +5056,16 @@ read-only, and the fresh lock (`capInit_alloc`).''',
     after={'init.«0»': [f'wp_apply (wp_map_make1 (K := GoString) (V := Bool) {_API}.Capability.ty go.bool) as %me He',
         'try wp_auto'] + [f'wp_apply (wp_mapInsert (K := GoString) (V := Bool) {_API}.Capability.ty) $$ He as He', 'try wp_auto'] * 2},
     # (prove-ps2-cap, 2026-11-23) the fact `capInit`: `init()`'s map read-only, `enableMapMu`'s guard
-    # and its reader slots pooled (`capInit_alloc`)
-    finish=['ipersist He',
-            f'imod ({_API}.capInit_alloc ⊤ _ _) $$ [HenabledMap HenableMapMu] with #HCI',
-            '· iframe HenabledMap HenableMapMu; iexact He'] + FIN_PRE[:6],
+    # and its reader slots pooled (`capInit_alloc`); (recover-proof, 2026-12-03) with `curVersion` at
+    # `nil` and the capability table read-only, its nine inner maps too (`capMapsAcc`, built from the
+    # last insert back)
+    finish=['ipersist He', 'ipersist Hcm'] + [f'ipersist Hc{k}' for k in range(9)] +
+           [f'imod ({_API}.capInit_alloc ⊤ _ _ _ _) $$ [HenabledMap HenableMapMu HcurVersion HcapabilityMaps] with #HCI',
+            '· iframe HenabledMap HenableMapMu HcurVersion HcapabilityMaps',
+            '  isplitr', '  · iexact He', '  isplitr', '  · iexact Hcm'] +
+           [l for k in reversed(range(9)) for l in
+            [f'  iapply {_API}.capMapsAcc_ins', '  isplitr', f'  · iexact Hc{k}']] +
+           [f'  iapply {_API}.capMapsAcc_empty'] + FIN_PRE[:6],
 )
 
 # (prove-smallinits, 2026-11-20) k8s's single-item lists: a func literal, an `errors.New` call, empty

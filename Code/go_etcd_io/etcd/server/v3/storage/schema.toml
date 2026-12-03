@@ -55,7 +55,10 @@ translate = ["!*", "UnsafeReadConsistentIndex", "ReadConsistentIndex", "UnsafeUp
   # binary's version and the migration plan it builds (migration.go's `newPlan`, `trimToMinor`,
   # `newMigrationStep`, schema.go's `schemaChangesForVersion`)
   "Validate", "unsafeValidate", "UnsafeDetectSchemaVersion", "UnsafeReadStorageVersion",
-  "localBinaryVersion", "newPlan", "trimToMinor", "newMigrationStep", "schemaChangesForVersion"]
+  "localBinaryVersion", "newPlan", "trimToMinor", "newMigrationStep", "schemaChangesForVersion",
+  # (recover-proof, 2026-12-03, notes/recover-proof.md R-B4) the cluster's version and downgrade record
+  # read back by `RaftCluster.UnsafeLoad`, with their bodies
+  "membershipBackend.ClusterVersionFromBackend", "membershipBackend.DowngradeInfoFromBackend"]
 # (etcd-grove#32, 2026-11-23) the `init` function trusted: a model that does nothing
 # (TrustedCode/go_etcd_io/etcd/server/v3/storage/schema.lean; until then names-only, the axiom `initFuncsOk`)
 trusted = ["init.0"]
@@ -63,7 +66,9 @@ imports = ["!*", "github.com/Masterminds/semver/v3", "go.etcd.io/etcd/api/v3/ver
   "go.uber.org/zap", "go.etcd.io/etcd/server/v3/auth", "go.etcd.io/etcd/api/v3/etcdserverpb",
   "go.etcd.io/etcd/server/v3/lease/leasepb", "go.etcd.io/etcd/client/pkg/v3/types",
   # (bootstrap restart S4-A) `UnsafeDetectSchemaVersion`'s error
-  "fmt"]
+  "fmt",
+  # (recover-proof, R-B4) `DowngradeInfoFromBackend`'s decoding of the record
+  "encoding/json", "go.etcd.io/etcd/server/v3/etcdserver/version"]
 
 # translate the definitions of all type declarations goose supports
 translate_types = true

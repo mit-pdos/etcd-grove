@@ -66,12 +66,10 @@ opaque grpcReqModelOf
 opaque grpcSrvPI
 opaque k8sfeature.featureOffRaw
 opaque k8sfeature.featureOnRaw
-opaque metadata.transportMDRaw
 opaque metrics.latencyTrackerOk
 opaque mvcc.kvEncode
 opaque mvcc.viewFk
 opaque noRefusalAt
-opaque peer.transportPeer
 opaque reflectM.reflSliceV
 opaque reflectM.reflZero
 opaque streamRepModelOf

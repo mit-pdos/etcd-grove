@@ -12,7 +12,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.txnlin.Check
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.txnlin.Main
 public import Proof.go_uber_org.zap.NewNop
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ApiResults
-public import Proof.google_golang_org.protobuf.proto.MarshalBootConfChange
+public import Proof.google_golang_org.protobuf.proto.MarshalBootConfChangeLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Link
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.lintest.Link
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Link
@@ -57,7 +57,7 @@ theorem wp_Check [HasExt reflectExt] :
 
 theorem wp_Main [HasExt reflectExt] :
     EtcdGrove.etcd_txnlin.Main.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.etcd_txnlin.Main.wp_proof zap.wp_NewNop etcdstart.wp_StartServer etcdstart.wp_Serve etcdstart.wp_NewClient wp_Check mvcc.api.mvccApi_names_nonempty_law_holds _root_.Perennial.EtcdGrove.proto.MarshalBootConfChange.wp_proof
+  EtcdGrove.etcd_txnlin.Main.wp_proof zap.wp_NewNop etcdstart.wp_StartServer etcdstart.wp_Serve etcdstart.wp_NewClient wp_Check mvcc.api.mvccApi_names_nonempty_law_holds _root_.Perennial.EtcdGrove.proto.wp_MarshalBootConfChange
 
 end links_hasLC
 

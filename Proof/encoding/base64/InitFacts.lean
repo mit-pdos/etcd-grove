@@ -132,6 +132,60 @@ theorem stdDecInit_intro (wp_DecodeString : base64.Encoding.DecodeString.spec (G
   rw [← h1]
   exact Herr hok
 
+/-- `decOkG` of `NewEncoding`'s standard encoding, with the padding `pc`. -/
+theorem decOkG_std (enc : _root_.Perennial.encoding.base64.Encoding)
+    (h1 : enc.encode'.arr = _root_.Perennial.encoding.base64.stdAlphabet)
+    (h2 : enc.padChar' = W32 61 ∨ enc.padChar' = W32 (-1))
+    (h3 : enc.decodeMap'.arr = base64.dmAfter enc.encode'.arr 64) (h4 : enc.strict' = false) :
+    base64.decOkG enc :=
+  ⟨by rw [h1]; decide, by rw [h1]; decide, h3, h2, h4, by rw [h1]; decide, by rw [h1]; decide⟩
+
+/-- `StdEncoding`'s decoder part with its bytes (#81 group S, 2026-12-03), from the encoding it holds
+(`NewEncoding`'s). -/
+theorem stdDecBInit_intro (wp_DecodeString : base64.Encoding.DecodeString.spec_dec (GF := GF) (hG := hG))
+    (e : Loc) (enc : _root_.Perennial.encoding.base64.Encoding)
+    (h1 : enc.encode'.arr = _root_.Perennial.encoding.base64.stdAlphabet) (h2 : enc.padChar' = W32 61)
+    (h3 : enc.decodeMap'.arr = base64.dmAfter enc.encode'.arr 64) (h4 : enc.strict' = false) :
+    globalAddr _root_.Perennial.encoding.base64.StdEncoding ↦□ e -∗ e ↦□ enc -∗
+      _root_.Perennial.encoding.base64.stdDecBInit (GF := GF) := by
+  iintro #Hg #He
+  iexists e
+  iframe Hg
+  imodintro
+  iintro %s %Φ HΦ
+  iapply (wp_DecodeString e enc DFrac.discard s (decOkG_std enc h1 (.inl h2) h3 h4)) $$ [He]
+  · iexact He
+  inext
+  iintro %b %err ⟨%bs, -, Hb, %Herr⟩
+  have hp : base64.padded enc = true := by unfold base64.padded; rw [h2]; decide
+  rw [hp, h1] at Herr
+  iapply HΦ $$ Hb
+  ipureintro
+  exact Herr
+
+/-- `RawStdEncoding`'s decoder part (#81 group S, 2026-12-03), from the encoding it holds
+(`StdEncoding.WithPadding(NoPadding)`). -/
+theorem rawStdDecInit_intro (wp_DecodeString : base64.Encoding.DecodeString.spec_dec (GF := GF) (hG := hG))
+    (e : Loc) (enc : _root_.Perennial.encoding.base64.Encoding)
+    (h1 : enc.encode'.arr = _root_.Perennial.encoding.base64.stdAlphabet) (h2 : enc.padChar' = W32 (-1))
+    (h3 : enc.decodeMap'.arr = base64.dmAfter enc.encode'.arr 64) (h4 : enc.strict' = false) :
+    globalAddr _root_.Perennial.encoding.base64.RawStdEncoding ↦□ e -∗ e ↦□ enc -∗
+      _root_.Perennial.encoding.base64.rawStdDecInit (GF := GF) := by
+  iintro #Hg #He
+  iexists e
+  iframe Hg
+  imodintro
+  iintro %s %Φ HΦ
+  iapply (wp_DecodeString e enc DFrac.discard s (decOkG_std enc h1 (.inr h2) h3 h4)) $$ [He]
+  · iexact He
+  inext
+  iintro %b %err ⟨%bs, -, Hb, %Herr⟩
+  have hp : base64.padded enc = false := by unfold base64.padded; rw [h2]; decide
+  rw [hp, h1] at Herr
+  iapply HΦ $$ Hb
+  ipureintro
+  exact Herr
+
 end facts
 
 end base64

@@ -3,8 +3,11 @@ module
 
 public import Perennial.Proof.ProofPrelude
 public import GeneratedProof.github_com.Masterminds.semver.v3
+public import GeneratedProof.go_etcd_io.etcd.api.v3.version
 public import GeneratedProof.go_etcd_io.etcd.client.pkg.v3.types
 public import GeneratedProof.go_etcd_io.etcd.server.v3.etcdserver.api.membership
+public import GeneratedProof.go_etcd_io.etcd.server.v3.etcdserver.version
+public import GeneratedProof.go_uber_org.zap
 public import Perennial.Golang.Theory
 public import Code.go_etcd_io.etcd.server.v3.etcdserver.api
 
