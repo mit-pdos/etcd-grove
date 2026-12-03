@@ -322,6 +322,17 @@ def bootFs.dirFresh (d : GoString) : IProp GF :=
     Fs.osPathS R d (DFrac.own 1) j ∗ Fs.osCallPerm (Fs.callKey R d) 1 ∗
     Fs.osNames j (.except []) (DFrac.own 1) h)
 
+/-- (AR-10 graceful rows, 2026-12-03; coordinator-E #50 7394149881) **What the first start keeps of its data
+directory `d` after `TouchDirAll(cfg.MemberDir())`**, at the program's file-extension instances: `d` a clean absolute
+path shorter than `2^60` bytes, the shared invariant at some roots `R`, a spine to `d` at some fraction, and the claim on
+its probe name `.touch` whole, naming nothing (`TouchDirAll(cfg.DataDir)`'s `IsDirWriteable` removed it). No call
+permission: the member directory's key is the data directory's (one root), and `bootFs.dirFresh`'s holds it whole
+until `bootstrapSnapshot` gives a share back, which with this makes the data directory's `bootFs.restartDir`. -/
+def bootFs.dataLeft (d : GoString) : IProp GF :=
+  backend.onFs iprop(∃ (R : Fs.Roots) (J : Fs.Ino) (dq : DFrac) (hJ : Fs.NamesH),
+    ⌜cleanAbsPath d ∧ d.length < 2 ^ 60 ∧ hJ.cur !! go!".touch" = none⌝ ∗ Fs.osSharedInv R ∗
+    Fs.osPathS R d dq J ∗ Fs.osNames J (.only [go!".touch"]) (DFrac.own 1) hJ)
+
 /-- **The state after `TouchDirAll(cfg.MemberDir())`** (`bootstrap.go:68`; see the file header): the
 WAL's part, the member directory `DataDir/member` fresh (`MemberDir()` is
 `filepath.Join(DataDir, "member")`, `config.go:300`). (Until 2026-11-23 also the snapshot directory's
@@ -344,7 +355,12 @@ abbrev bootFs.touchData.law : Prop :=
 
 /-- **`TouchDirAll(lg, cfg.MemberDir())` on the start** (`bootstrap.go:68`; a law, see the file
 header): an error, or the member state. True of Go: `member` is absent in the fresh data directory, so
-`TouchDirAll` makes it (`MkdirAll`, the parent synced, `IsDirWriteable`), empty. -/
+`TouchDirAll` makes it (`MkdirAll`, the parent synced, `IsDirWriteable`), empty. (AR-10 graceful rows, 2026-12-03,
+coordinator-E #50 7394149881, a `?` law's post strengthened) And what is left of the data directory
+(`bootFs.dataLeft`): a fraction of its spine (the rest the member directory's, `osPathS_child`) and the claim on its
+`.touch`, which `TouchDirAll(cfg.DataDir)` left naming nothing and this call does not touch (it probes
+`member/.touch`), split off the data directory's names (`osNames_split`); the call permission stays whole with the
+member directory (`bootFs.dirFresh`), as `TouchDirAll.spec` and `bootstrapSnapshot` need it. -/
 abbrev bootFs.touchMember.law : Prop :=
   ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (lg : Loc),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ zapLoggerOk lg ∗
@@ -352,7 +368,8 @@ abbrev bootFs.touchMember.law : Prop :=
     (App (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.TouchDirAll)) (Val #lg))
       (Val #(path.joinModel [cfg.DataDir', go!"member"])))
   {{ (err : GoInterface), RET #err;
-      ⌜err ≠ interface.nil⌝ ∗ fmtErrorOk err ∨ ⌜err = interface.nil⌝ ∗ bootFs.memberDir cfg }}
+      ⌜err ≠ interface.nil⌝ ∗ fmtErrorOk err ∨
+      ⌜err = interface.nil⌝ ∗ bootFs.memberDir cfg ∗ bootFs.dataLeft cfg.DataDir' }}
 
 /-- **`wal.Exist(cfg.WALDir())` of the fresh WAL area answers `false`** (`bootstrap.go:77`; a law, see
 the file header). True of Go: the area holds no WAL directory (`walAbsent`), so `fileutil.ReadDir`
@@ -602,12 +619,14 @@ theorem bootOk_of_parts (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U
       snap.snapDirOwn (snap.snapDBPath (config.snapDirOf cfg.DataDir')) ∗
       snapFreeAll (snap.snapDBPath (config.snapDirOf cfg.DataDir')) ∗
       bootRaftBuilt cfg U bv ∗ bootClusterDone U cfg bc.cl' d.be ∗
-      bootBackendRows cfg bk γA cil d γ.cl ∗ bootBackendNew γ.cl N γA d (bootGo.withMemBkts D) ⊢
+      bootBackendRows cfg bk γA cil d γ.cl ∗ bootBackendNew γ.cl N γA d (bootGo.withMemBkts D) ∗
+      -- (AR-10 graceful rows, 2026-12-03) the data and member directories (`bootOk`'s `HrDirs`)
+      srvRestartDirs cfg.DataDir' ⊢
     bootOk cfg γ (bootGo.id cfg U) (bootGo.ctxs U cfg.InitialClusterToken') N
       (bootGo.dir U cfg.InitialClusterToken') b := by
   obtain ⟨hm0, hrk0, hkv, hdr, hme⟩ := bootBackendData_withMemBkts γA d D hD
   obtain ⟨-, hnd, hnz, hin⟩ := hok
-  iintro ⟨Hb, Hsto, Hbk, Hbw, Hbc, Hbv, %Hprt, Hwal, #Hss, Hsdo, Hsfree, Hr, Hcl, Hbe, Hnew⟩
+  iintro ⟨Hb, Hsto, Hbk, Hbw, Hbc, Hbv, %Hprt, Hwal, #Hss, Hsdo, Hsfree, Hr, Hcl, Hbe, Hnew, HrDirs⟩
   iunfold bootRaftBuilt at Hr
   iNamed Hr
   iunfold bootClusterDone at Hcl
@@ -624,7 +643,7 @@ theorem bootOk_of_parts (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U
   iunfold srvMembersDir at Hmembers
   iframe Hb Hsto Hbk Hbw Hbc Hbv Hwal Hss Hsdo Hsfree Hc Hlok Hreg Hrauth Hmlock Hlog0 Hend Hsnone
     Hfresh Hpeers Hctx Hcl Hrc Hcid Hclg Hvcn Hrms Hmembers Hisc HclBe Hmem HisCI HbtEnd
-    Hcons Hbh Hthr Happ Hown Hrt HmetaB HmetaSnap HhkAt Hnew Hlate Hpath Hbfile Hsmeta
+    Hcons Hbh Hthr Happ Hown Hrt HmetaB HmetaSnap HhkAt Hnew Hlate Hpath Hbfile Hsmeta HrDirs
   obtain ⟨hcfg, hhb, hlg, hcid⟩ := Hraft
   isplitr
   · ipureintro; exact Hprt
