@@ -130,8 +130,69 @@ extension-level lemma whose state argument is not yet written anywhere, plus abo
 os/fileutil copies), with many VM build rounds. That is more than one session, with no new axiom and no
 spec change. **Not started on this branch**: (4a) is the step to do first, as it carries the risk.
 
+## The coordinator's rulings (2026-12-03) and what they hit
+
+The rulings: go ahead with `NewMessage`, strengthening its precondition with the content bound
+(`msgSize c < 2^62`) and recording that in the ledger first. Then go ahead with `DBFilePath`, with the
+no-error `ReadDir` case folded into `fileutil.ReadDir`'s canonical spec. `NewBackendQuota` is parked.
+Before changing any spec, I checked each chain to its leaves. Both stop at a need the batch's rules
+forbid me to meet alone, so **no spec was changed and no ledger entry was written**.
+
+### `snap.NewMessage`: needs a new axiom (an exact-size reader's stream law)
+
+The size bound is easy. The caller already holds the merged message at its content
+(`msgPtsCC ml DFrac.discard DFrac.discard false c`, `c.resps = []`, `c.csUfNil`, `msgSize c < 2^47`
+by `msgSize_lt_of_ok`, in `EtcdServer__createMergedSnapshotMessage.lean`). The strengthened pre would
+add `∃ c, msgPtsCC ml DFrac.discard DFrac.discard false c ∗ ⌜c.resps = [] ∧ msgSize c < 2 ^ 62⌝`, and
+`proto.SizeMessage.spec`'s form 2 would then give `TotalSize ≥ 0`.
+
+**The blocker** is another conjunct of the post's `msgRO` (`snap/Defs.lean`):
+`□ (∀ Φ, backend.readerStreams rc Φ -∗ backend.readerStreams rd Φ)`, where `rd` is
+`ioutil.NewExactReadCloser(rc, rcSize)`. `backend.readerStreams` is a trusted **opaque**
+(`InvSnapshot.lean:96`, `opaque backend.readerStreams` in `etc/tcb-baseline.txt`). Every reader's
+stream fact is an axiom over it: `io.Pipe` (`Spec/io/Pipe.lean`) and `io.MultiReader`
+(`axiom io.MultiReader.wp_proof`). So no proof of `exactReadCloser`'s body can produce
+`readerStreams rd Φ`.
+
+Retiring `NewMessage` therefore needs **one new axiom** in `MultiReader`'s pattern, for example
+`ioutil.NewExactReadCloser.wp_proof`: `NewExactReadCloser(rc, n)` returns an `io.ReadCloser` `rd`
+with `□ (∀ Φ, readerStreams rc Φ -∗ readerStreams rd Φ)`. The wrapper's complete streams, those
+ending in `EOF`, are `rc`'s complete streams of exactly `n` bytes; the others end in
+`ErrShortRead`/`ErrExpectEOF`, which are not complete. That would trade one axiom for a smaller one,
+and the rest of `NewMessage` (the bound, `Close` returning, the fields, `closeC`) would be proved.
+Alternatively, `readerStreams` could be defined, which is a much larger change.
+**Stopped: needs the coordinator's approval of that axiom.**
+
+### `snap.Snapshotter.DBFilePath`: needs a new invariant of the file extension's semantics
+
+Step (4a), the `DirReadNext` no-error lemma, was to be the first one. Going into it: `NoIoErr`
+(`Premises.lean:239`) forces errno 0 (or `ENOENT`) only **when the state has a successful outcome**.
+Otherwise it allows any errno (`PathErrno` is `True` for `DirReadNext`). A `DirReadNext` succeeds
+(`Impl.lean:1107`) by returning a seen, unreturned name (`s b ∧ ¬ r b`) or by ending
+(`∀ b, u b → present b → r b`). When neither holds, some name `b` is untouched since the read began
+(`u b`), present, and never seen (`¬ s b`). Excluding that needs the invariant
+**`u b ∧ present st j b → s b`** for every directory fd's read. `OsDirFd.note` (`Impl.lean:683`) looks
+like it keeps that invariant: an operation that adds `b` also touches it. But no invariant records it.
+`FsTreeWf` (`Ghost.lean:441`) says nothing about reads, and `wp_osDirReadNextGenS'`'s `hstart` knows
+`u`/`s` only on the names of the caller's claim `N` (`DBFilePath`'s is `.only [b]`).
+
+Retiring the axiom needs, in order:
+- that invariant added to the extension's well-formedness, and proved preserved by every step of the
+  semantics, including the crash, `metaDo` and `note`. This touches the extension's core lemma files
+  (`Ghost.lean`, `TreeStepLemmas.lean`, `TreeShared*.lean`), which every `os` proof sits on;
+- the step lemma (4a) through `wp_ext_postS`;
+- then (4b)–(6) as triaged above.
+
+There is no new axiom and no spec change, but it is an extension-level refactor, not a leaf proof.
+`ReadDir`'s fold is possible. Its error branch would gain `⌜¬ FsNoErrOn (· = d)⌝`, which is what
+`os.Stat.wp_dirSW` does, and its callers' `icases` patterns (`readWALNames`, `wal.Exist`, ...) would
+need an extra `-`. But the fold only follows from (4a). **Stopped before starting the refactor:** it
+touches shared extension files that every `os` proof depends on, which needs the coordinator's
+go-ahead, and it is likely more than one session.
+
 ## State
 
 - Nothing translated, no spec or proof changed, no baseline line removed.
-- Next session: (4a), then 4b, 4c, 2, 3, 5, 1, 6. In parallel, decisions from the coordinator on
-  `backendUnderQuota` (a or b above) and on `NewMessage`'s size premise.
+- Waiting on the coordinator: approval of the exact-reader stream axiom (`NewMessage`); a go-ahead for
+  the extension's directory-read invariant (`DBFilePath`); the `backendUnderQuota` decision
+  (`NewBackendQuota`, parked).
