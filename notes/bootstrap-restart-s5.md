@@ -344,3 +344,81 @@ the arm continues (needs `clusterImageOk` of `withMemBkts ∅`, members `∅`, v
 `RemoveAll`s the open database's file and returns an error, and `bootstrap` then closes the backend: the arm
 needs `RemoveAll` of the backend's name (its claim, `bPath`, is the caller's) while bbolt holds the inode, and
 bbolt's `Close` after the unlink (its spec gives `fileHolds path D` back, false once the name is gone).
+
+### G3 (2026-12-03): a named `?` law, F1 deferred
+
+`bootstrapSnapDirClean.spec` (`Spec/.../etcdserver/bootstrapSnapDirClean.lean`, new, `?` in the server's link):
+`RemoveMatchFile(lg, sd, mf)` with `snapDirInvH sd γd img Rm` and `mf` deciding a pure `p` that rejects every
+name of `snap.snapDirNames` returns some error (post `True`: nothing the invariant's holders see changes). The
+docstring gives why it is true of Go and what discharges it: **F1**, a shared-mode `os.Remove` spec with the whole
+claim in the atomic update for every entry kind (500-800 lines in `Proof/os` over `UnlinkN`), then the law over it
+(300-400 lines: `ReadDir` at `.only []` split off with `osNames_split` at `[]`, the loop, the closures).
+
+### G7 (2026-12-03): case 2 takes `D ≠ ∅`; case 1's arm still to prove
+
+- `bootstrapCrashContract` case 2. Before: `⌜… ∧ (uint.nat j = 0 ∨ σ.hs.Term' ≠ W64 0) ∧ M = ∅⌝`. After:
+  `⌜… ∧ (uint.nat j = 0 ∨ σ.hs.Term' ≠ W64 0) ∧ D ≠ ∅ ∧ M = ∅⌝`. Justification (docstring): an invariant of
+  reachable images (the first start opens the backend, creating `db`, before the WAL; the only Go path removing
+  `db` is `Finalize`'s `databaseFileMissing` → `RemoveAll`, which runs only when `db` is already absent). A `db`
+  deleted externally with a WAL snapshot left wedges the member (its next restart panics): outside etcd's usage,
+  no `issues/` entry.
+- `bootstrapAtR_of_crash` takes `(hD : uint.nat i < σ.b → D ≠ ∅)`; `NewServer.specC` gains the premise
+  `(uint.nat i < σ.b → D ≠ ∅) →` after `M = ∅ →`. **etcd-grove-03's crash image must produce it** (with `M = ∅`).
+- Case 1 (skip, `D = ∅` allowed, `beExist` false): `Finalize.spec`'s restart arm needs an arm for
+  `bk.beExist' = false` with the data `∅` (`withMemBkts ∅`: no members, no version, so `databaseFileMissing` is
+  false and `Finalize` continues). Not done.
+
+## Handoff (2026-12-03, end of this session's S5 work)
+
+**Head** `s5-bootstrap/2026-12-02` (see `git log`; last commit names "G3 ? law, G7 (b)"). Stacked on the S4-A stack;
+`s4a-canon/2026-12-02` merged at `02b18b41fd`. Builds: every milestone VM-built exit 0 (logs `m0`..`m3`); tier-check
+ok (204 known), bounds-check ok (383/383).
+
+**Proved so far in S5**: G5, G6 (callee specs re-proved: `recoverSnapshot`, `bootstrapBackend`,
+`openWALFromSnapshot`, `bootstrapWALFromSnapshot`, `GetTerm.specCC`). Neither contract is proved yet:
+`bootstrap.wp_proofRestart` (axiom) and `bootstrapCrashContract.law` (interim law) stand; no TCB line retired; the
+server Link unchanged (the new `?` laws are not yet in `etc/link-lean-first-server.txt`: add them when the
+`haveWAL` proof uses them).
+
+**Named `?` laws added** (for the server's link): `bootstrapWalDirWriteable.spec` (G9), `bootstrapSnapDirClean.spec`
+(G3). Planned: `?` entries for `openWALFromSnapshot`/`recoverSnapshot` (L1: the WAL Link's results need `WalGS`
+and `os.Assumptions`, absent from the server Link's context).
+
+**Contract changes so far** (all on `bootstrapCrashContract`; `bootstrapRestartContract` unchanged): `M = ∅` in
+both cases (AR-10), `D ≠ ∅` in case 2 (G7); `bootstrapAtR_of_crash`'s `hM`, `hD`; `NewServer.specC`'s two premises.
+Definitions added, not yet in a contract: `srvFilesCHA` (etcd-grove-03's, verbatim), `srvFilesRA`, `walFilesRT`.
+
+**What's left, in order** (the coordinator's order):
+1. G7 case 1: `Finalize.spec`'s `beExist = false` arm at data `∅` (fold into the canonical spec; re-prove).
+2. Restate both contracts and thread them (`bootstrapAtR`, its two lemmas, `NewServerR`, `NewServerCrash`):
+   the files `srvFilesRA … a` (graceful) / the crash contract's with `walFilesRT` (an `srvFilesRTA`, to define),
+   the area share `∃ qp, walAreaHeld a qp`, `a` the last binder of each case (etcd-grove-03's shape @47e5f64af9),
+   `srvTermPos γ.cl` by `srvTermPos_of_cluster.law` (a `?`-callee in `NewServerR`), `snapOpensOk` in case 2.
+   The S4-A callees (`bootstrapBackend`, `recoverSnapshot`) take `walFilesR`: weaken them to `walFilesRT` for the
+   crash contract (their proofs use not-torn only through VSE's post; see (W)). Producers: the images carry only
+   `srvFilesCH` (`walFilesC`): `StopShutdown` must give `walFilesR` (cut 0, not torn) and the area share; record
+   what etcd-grove-03's crash image must give (`walFilesRT`, the share, `M = ∅`, `D ≠ ∅` in the window).
+3. The non-torn `haveWAL` proof of `bootstrap` (both crash cases), over the canonical specs, the freshness of the
+   new storage key taken as a premise (from `M = ∅` here; from the deferred `memStorMeta` witness for the graceful
+   contract later). Then retire `bootstrapCrashContract.law` (tcb-baseline, collections) and link.
+4. (W) cleared by the WAL owner (#15 7363537826; nobody else edits ValidSnapshotEntries/the read path): strengthen
+   VSE's canonical torn post: the list consists of snapshot records of the synced history. Their checks: (a) use
+   W1's `Typ89` invariant (bytes 8-9 a writer's type or zero), not CRC alone, so a torn region never decodes as a
+   type-4 record; (b) after `Repair` truncates the list is unchanged (snapshot records sit before the cut): the post
+   must hold for both reads of `openWALFromSnapshot`'s retry.
+5. (S): the crash contract's pre takes the snapshot directory's handle and `walDanglingValid` (separate conjuncts);
+   the dangling-snapshot arm folds into `recoverSnapshot`'s/`bootstrapBackend`'s canonical specs, ending at
+   `openWALFromSnapshot`'s `Fatal` via `walFilesSnapT`'s torn disjunct.
+6. F1 (discharges G3's `?`), when scheduled.
+7. AR-10 graceful (the `memStorMeta`-return route), then `bootstrap.wp_proofRestart` from the same core proof.
+
+**etcd-grove-03's third case** (backend ahead of the WAL's commit, `catchUpWithBackend`; not started, awaiting the
+coordinator): `catchUpWithBackend` (`bootstrap.go:760-822`) is proved only in its no-write case
+(`bootstrappedWAL__catchUpWithBackend.lean`, 126 lines). The third case needs its two writing branches proved
+(`ReadConsistentIndexRaftTerm`, the `inLog` read of `ents`, `Save`+`Sync` on the handle `openWALFromSnapshot`
+returns; or `buildConfStateFromV3store`, `SaveSnapshot`+`Save`+`Sync`+`Close` and a second `openWALFromSnapshot` at
+the new snapshot), the WAL handle's write specs at the reopened handle, `wal.restartOk` at the boot fix's records
+`σ'` (sealed; producible after writes: `notes/keepguard-optD/t10-t4-impact.md` §3 item 7), and the raft ghost move
+`raftState S → S'` at the durable point (a new raft law, §3 item 4, an API change), with the image's term row
+(§3 item 3). Estimate: the largest single piece of S5 (roughly the non-torn `haveWAL` proof again, plus a raft API
+law); it fits after item 3 (it reuses that proof's state at `catchUpWithBackend`) and before (W)/(S).

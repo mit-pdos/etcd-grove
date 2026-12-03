@@ -87,6 +87,9 @@ abbrev NewServer.specC : Prop :=
   -- (AR-10, bootstrap restart S5, 2026-12-03) the image's storage registry empty (fresh after a crash;
   -- `bootstrapCrashContract`'s premise)
   M = ∅ →
+  -- (G7, bootstrap restart S5, 2026-12-03) the backend file exists when the image is in the `.snap.db`
+  -- recovery's window (`bootstrapCrashContract`'s second case)
+  (uint.nat i < σ.b → D ≠ ∅) →
   letI : MemStorReg GF := ⟨γ.reg⟩
   {{ "#Hpkg" ∷ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       "Htok" ∷ threadTok ∗

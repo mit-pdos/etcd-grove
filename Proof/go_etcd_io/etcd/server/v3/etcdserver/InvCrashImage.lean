@@ -161,6 +161,14 @@ has it; a crash image with the backend ahead is returned with its reason, `NewSe
 case needs no premise: its backend is the snapshot's file at `j = σ.b ≤ σ.commit` (`walReadFacts`), so
 `catchUpWithBackend` returns at once.
 
+(G7, bootstrap restart S5, 2026-12-03, the coordinator's decision (b)) The second case takes the backend's file
+existing (`D ≠ ∅`; `fileHolds` admits no file only at `D = ∅`): with no file `beExist` is false, and once the
+recovery has renamed the snapshot's database onto the backend's path `Finalize` finds a cluster version ≥ 3.0
+(`databaseFileMissing`), `RemoveAll`s it and fails. An invariant of reachable images: the first start opens the
+backend (creating `db`) before it creates the WAL, and the only Go path removing `db` is that `RemoveAll`, which
+runs only when `db` is already absent. (A `db` deleted from outside with a WAL snapshot left wedges the member: its
+next restart panics. Outside etcd's usage.) The crash image's producer must give it.
+
 (AR-10, bootstrap restart S5, 2026-12-03, the coordinator's decision) Both cases take the storage registry
 empty (`M = ∅`): `bootOkR` registers the new storage at a key absent from `M`, and after a crash the heap is
 new, so a key of an older registry could be the new storage's address (the claim false, not only
@@ -210,6 +218,10 @@ def bootstrapCrashContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
       clusterVerLogOk Ls ∧
       -- (A-1, 2026-11-28) as case 1's, at the snapshot file's index `j` (`bootOkR`'s)
       (uint.nat j = 0 ∨ σ.hs.Term' ≠ W64 0) ∧
+      -- (G7, bootstrap restart S5, 2026-12-03, the coordinator's decision (b)) the backend file exists (`D ≠ ∅`):
+      -- with none (`beExist` false) `Finalize` would `RemoveAll` the recovered snapshot database
+      -- (`databaseFileMissing`); an invariant of reachable images (see the docstring)
+      D ≠ ∅ ∧
       -- (AR-10, S5, 2026-12-03) a fresh storage registry: after a crash the heap is new, so an old
       -- registry's keys could be the new storage's address (`notes/bootstrap-restart-s5.md`, AR-10)
       M = ∅⌝ -∗

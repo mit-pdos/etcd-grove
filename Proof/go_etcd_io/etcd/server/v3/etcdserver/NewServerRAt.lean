@@ -141,7 +141,7 @@ theorem bootstrapAtR_of_restart (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
 theorem bootstrapAtR_of_crash (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
     (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) (σ : StorContents) (i : w64)
     (L : List EntryModel) (D : backend.Data) (M : GMap Loc MemStorNamesRec) (hw : walReadFacts σ)
-    (hM : M = ∅) :
+    (hM : M = ∅) (hD : uint.nat i < σ.b → D ≠ ∅) :
     bootstrapCrashContract (GF := GF) cfg U γ id N dir ⊢ bootstrapAtR cfg U γ id N dir σ i L D M := by
   unfold bootstrapCrashContract bootstrapAtR
   iintro ⟨#H, #H2⟩
@@ -159,7 +159,7 @@ theorem bootstrapAtR_of_crash (cfg : go_etcd_io.etcd.server.v3.config.ServerConf
     ihave Hc := H2 $$ %σ %Hs %i %D %j %Ls %Ds %M %R' [] [Hst]
     · ipureintro; exact ⟨Hp.1, Hp.2.1, Hp.2.2.1, Hp.2.2.2.1, Hp.2.2.2.2.1, Hp.2.2.2.2.2.1, Hp.2.2.2.2.2.2.1,
         Hp.2.2.2.2.2.2.2.1, Hp.2.2.2.2.2.2.2.2.1, Hp.2.2.2.2.2.2.2.2.2.1, Hp.2.2.2.2.2.2.2.2.2.2.1,
-        Hp.2.2.2.2.2.2.2.2.2.2.2.1, Hp.2.2.2.2.2.2.2.2.2.2.2.2, hM⟩
+        Hp.2.2.2.2.2.2.2.2.2.2.2.1, Hp.2.2.2.2.2.2.2.2.2.2.2.2, hD Hp.1, hM⟩
     · iexact Hst
     iapply Hc $$ Hpr
 
