@@ -24,8 +24,9 @@ that a restart relaunches the machine's program with the environment it was laun
 statements' environment premises (`ETCD_VERIFY`, `GRPC_BINARY_LOG_FILTER` empty) are on the machines' initial
 states and hold of every generation by it. The harness passes the same `r.cmd.Env` to every start
 (`examples/lib/robust/run.go:153`), and `Machine.Start` (`proc.go`) appends it to the harness's own environment
-as read once, when the package is initialized (`runEnv`; `RerunInUserns` the same), never `os.Environ()` at the
-time of the start: so `Crash.env` holds by construction for a caller that passes the same variables at every
+as read once, at the first start (`runEnv`; `RerunInUserns` the same: after the drivers' `TestMain` has
+cleared `ETCD_VERIFY`, `GRPC_BINARY_LOG_FILTER` and the proxy variables, which a snapshot at package init,
+env80's first version, missed: review r8's C1), never `os.Environ()` at the time of each later start: so `Crash.env` holds by construction for a caller that passes the same variables at every
 start, whatever changes the harness's own environment during the run (env80, 2026-12-02; until then
 `os.Environ()` was read again at each start).
 

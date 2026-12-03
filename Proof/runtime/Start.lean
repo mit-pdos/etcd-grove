@@ -229,11 +229,14 @@ environment (`state.env`): the satisfiability argument is unchanged (rights read
 `goose_adequacy_below`). Why the hypothesis is the real one: `σ.env` is the environment the kernel gives
 the process at `execve` (its `envp`, which Go's `os.Getenv` reads through `syscall.Getenv`, modelled by
 the step `GetEnv` on `state.env`), and the ghost `goose_env` the WP proof receives is that same map, fixed
-for the process's life (Go's runtime copies `envp` once at start; the setters `os.Setenv`, ... are not
+for the process's life (Go's runtime keeps `envp` as `envs`, which `syscall` copies once, at its first
+read; the setters `os.Setenv`, ... are not
 translated, `models/syscall/model.go`, so no verified program changes it);
 a restart relaunches with the environment of the first launch (Perennial's `Crash.env`), which the
-harness makes hold by construction: it reads its own environment once per run
-(`examples/lib/robust/proc.go`, `runEnv`). -/
+harness makes hold by construction: it reads its own environment once per run, at its first start
+(`examples/lib/robust/proc.go`, `runEnv`). That is all the harness establishes: the premises on the
+environment's values (`ETCD_VERIFY`, `GRPC_BINARY_LOG_FILTER` empty) are the deployment's, which the
+drivers' `TestMain` meet by clearing those variables before the first start. -/
 axiom goose_adequacy_start [hPre : GooseGpreS GF] (N T : Nat)
     (e : Expr) (σ : state) (g : GlobalState) (φ : val → Prop) (hφ : ∀ p, ¬ φ (PanicV p))
     (Hinitg : extsInitgP g.globalWorld) (Hinit : extsInitP σ.world g.globalWorld)
