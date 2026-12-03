@@ -463,6 +463,87 @@ srvTermPos γ.cl (∗ storage.snapHeld … in case 2) }}`. After: the same `∗ 
 snapDirInvH (config.snapDirOf cfg.DataDir') γd img Rm)`. Producer (etcd-grove-03's crash image): the data and member
 directories' rights (a row of `srvCrashImageAt`, not yet there) and the handle (the image's `snapDirKeep` gives it).
 
+## Handoff (2026-12-03, fourth session): the core proof's inventory; stopped on four decisions
+
+**Head** unchanged in Lean (this session adds only this section). The core `haveWAL` proof was not started: going
+through Go's steps against the callee specs and the existing lemmas found obligations that need a new `?` law, a
+callee spec change or a premise of the law, none of them on the decided list, so (per the rules) they are reported
+here before anything is added. `bootstrapCrashContract.law` stands (interim, used by nothing; not in
+`etc/tcb-baseline.txt` or any collection, so retiring it is deleting the `abbrev`). Server Link unchanged.
+
+**Blockers (each needs the coordinator's decision before the core proof can close).**
+- **B1. `walReopened` to `wal.restartOk` (step 16 to `bootOkR`'s `Hwal`).** `bootstrapWALFromSnapshot.spec`'s post
+  gives the reopened WAL at the area (`walReopened a inj id cid w σ Hs (snapPairOf …) σr`, `walOpenWFI` at the
+  incarnation, the area's share back); `bootOkR` takes `wal.restartOk cfg id cid w σ Hs` (`WalApi.lean:888`, sealed),
+  an open WAL at a `WalH` (`storage.walOpen h 1`: the shared handle `walOpenWS h.Sio …`, `walHistH h (walRestartHist
+  Hs) true`, `walSyncedLb`, `walPurgeRight`, `walMetaIs`). No lemma bridges them, and `OpenWalDefs.lean`'s header
+  already records why: (1) `walOpenWS_alloc` takes `walHdl Sio …`, which under `walCov Sio` (every `WalA` has it,
+  `a.cov`) is `walOpenWFR … walFreshRoom i` (the handle's tail offset at most `2^43`), and no spec of `ReadAll` or
+  `RecordSnapshotDrop` gives that room (the first start's analogue is the `?` law `wal.Create.specSrv`, STATUS
+  "Hypotheses left"); (2) the history: `walHistH h (walRestartHist Hs)` from `walDiskAtI a.dir i d'` with `d'.H = d.H
+  ++ walDropOps (walPendDrop …)` (`walReopened_hist`, `walDropOps_pendDrop` help) and a fresh `monoListAuthOwn h.γh`.
+  Options: (a) a named `?` law at the server level, e.g. `bootstrapWalRestartOk.law : ∀ cfg a inj id cid w σ Hs s σr
+  qp, a.dir = cfg.DedicatedWALDir' → walReopened a inj id cid w σ Hs s σr ∗ (the area's share
+  `bootstrapWALFromSnapshot` returns) ⊢ |==> wal.restartOk cfg id cid w σ Hs` (stated in a defs module beside
+  `WalApi`; discharged later by the WAL's room fact); (b) the room in `ReadAll`'s/`RecordSnapshotDrop`'s posts (WAL
+  layer-1 work, `notes/wal-link-handoff.md` "nothing produces `walOpenWFR` yet"), then the bridge proved in `WalApi`.
+- **B2. Step 23 (`buildConfStateFromV3store`) takes `backend.bkRPool ∗ threadTok`; `bootstrap` has neither.** The
+  crash contract's pre holds no thread token (`NewServer.specC` has one, `"Htok"`, but does not lend it to
+  `bootstrap`), and `bootOkR`'s `Hnew` (`newPostK … (bootLeft N)`) wants the constructor's `rdSlotsN` reader slots
+  back, so no pool can be built and kept. `Finalize`'s restart arm met the same need with `Recover.specFolded`'s
+  owned case (`rdTok ∗ bOpen qo`, borrowed from `newPostK`'s slots and `bootLeft`'s open token, given back). Options:
+  (a) fold an owned-slot case into `buildConfStateFromV3store.spec` and `schema.membershipBackend
+  .MustReadMembersFromBackend.spec` (both proved: `buildConfStateFromV3store.lean`, linked
+  `buildConfStateFromV3store: schema_NewMembershipBackend schema_membershipBackend__MustReadMembersFromBackend`), a
+  weakening of their pres, proofs re-done (the read transaction over a borrowed slot, as `bootstrapBackend`'s
+  `ReadTx`/`Validate` and `Finalize` do); (b) the crash contract takes `threadTok` (and gives it back), `specC`
+  lending its `Htok`: a contract change, and a pool would still have to be built from slots `Hnew` needs back.
+  Proposed: (a).
+- **B3. Step 27 (`bootstrapRaft`'s WAL arm) takes `mt.nodeID' ≠ 2^64-1 ∧ mt.nodeID' ≠ 2^64-2`** (raft's local
+  message targets; the first start's `bootstrap.spec` takes `bootGo.idRaftOk` for it). `mt.nodeID'` is the WAL
+  metadata's `id`. Nothing gives it: not the contract's pure premise, not `CrashInterim`'s law premises (`γ.vs = ps`,
+  `ps ≠ []`, `ps.Nodup`, `W64 0 ∉ ps`, `id ∈ ps`, `srvBootLogOk ps γ.boot`, `dir`), not `srvBootLogOk` (it constrains
+  the entries, not the ids' values). Proposed: a premise of the law beside `W64 0 ∉ ps`: `∀ p ∈ ps, p ≠
+  W64 18446744073709551615 ∧ p ≠ W64 18446744073709551614` (or of `id` only), which the deployments' `ps` meet by
+  `decide`. (A premise of the interim law, not of a top-level statement; but a change of the statement to prove.)
+- **B4 (to check). Step 27's `σ.b = 0 → σ.base.term' = W64 0`.** `walReadFacts σ`'s I4 gives `σ.base = (m.Term',
+  m.Index')` for the snapshot record `m`, not `m.Term' = 0` when `m.Index' = 0`; `walFilesFactsC` gives `walRead Hs = some
+  σ` and the commit facts, nothing on a snapshot record's term at index 0. If `walRead`'s fold does not imply it, the
+  contract needs it (a conjunct of the pure premise, as `walReadFacts`; raft's WALs have it: the first record is
+  `walpb.Snapshot{}`).
+
+**Solvable with existing lemmas (no decision; checked while inventorying).**
+- Step 16's meta view: borrow a `metaSlot` (`rdTok` from `newPostK`'s slots, `bOpen rdOpen` from `bootLeft`'s), apply
+  `HmetaB` to get `applyMeta γA be`, keep its persistent `bootMetaAt` and use `bootMetaAt_gate` (`BootMetaView.lean`,
+  at the window state of `Hthr`, `bootWinSt`) for `bootstrapWALFromSnapshot`'s `isMetaBackend` and the opener
+  (`pureMeta_open_le`, `i ≤ σ.commit`); afterwards rebuild `HmetaB` from `bootMetaAt` (`applyMetaAt_of_boot`) and
+  give the slot back. `γA.ph`/`d.γB` names by `HγB`.
+- Step 16's raft term: `Hrt : ciRaftTerm γA.ci (W64 0)` (`bootBackendRowsR`) to `ciRaftTerm γA.ci (rtMax 0
+  σ.hs.Term')` = `σ.hs.Term'` (`bootOkR`'s `Hrt`); the `P` monotonicity premise from `srvCIP`'s shape (to write).
+- Steps 6/8: `wal.Exist`/`wal.Unsaved` at `a`'s instances, the AU by `au_own` on `walDiskAtI a.dir i d`; the whole call
+  permission from `walAreaHeld`'s half and `walFilesRT`'s half (both `callKey a.R _`, the root's); `Unsaved = true`
+  excluded by a pure lemma (L2: `walBlank (d.H.map toM)` and `walSrvHist d.H = Hs`, `walRead Hs = some σ` give
+  `σ.commit = 0`, against `0 < bootLen ≤ σ.commit`), to write.
+- Step 20: `beExist` by `imageRestAt_ne_empty` (case 1) / `D ≠ ∅` (case 2); `clusterImageOk` by
+  `clusterImageOk_of_bkRestAt` (`SnapRecvFacts.lean`); `bootGo.withMemBkts_of_present` for `Finalize`'s data.
+- Step 28: registration by `memStorReg_register` with `M = ∅` (the freshness premise of the core lemma, so the
+  graceful contract can reuse it with AR-10's witness).
+- Steps 22-24 (the snapshot's conf state written through `sn.Metadata.ConfState = &cs`): a lemma from `ownSnapCC
+  bk.snapshot' … ⟨none, some ⟨co, base⟩, []⟩` and the fresh `cs` to `snapArg bw.snapshot' (DFrac.own 1) (walSnapCS σ
+  cs)`, plus `v3ConfStateIs Dn cs` from `buildConfStateFromV3store`'s keys (`membersOfBk`): both to write, sized ~100-200
+  lines each (no existing lemma; `ownSnapCC_of_struct`, `InvSnapSend.lean:154`, goes the other way).
+- `Hmembers`/`Hrmsi`/`ps` (L3): from `bootClusterDoneR` (`isRaftCluster`, `clusterMem` at `(restModel 0 γ.boot L).mem`),
+  `RaftCluster.Members`' spec under the lock and the static-membership premise: a lemma to write (bootOkR's
+  `Hmembers` is a WP, so the lemma takes the `Members` spec as a hypothesis).
+
+**What's left, in order** (replaces the third session's item 1; its items 2-4 stand):
+1. The decisions B1-B4. Then the leaves: L2 (not unsaved), the snapshot conf-state lemma, `v3ConfStateIs` from the
+   keys, L3 (`Hmembers`), `bootOkR_of_parts` (inputs: the records, `%Hprt`, `wal.restartOk`, `#Hss`, `bootRaftBuiltR … cs
+   bv` with `⌜v3ConfStateIs D cs⌝`, `memStorRegAuth M` with `⌜M !! bv.storage' = none⌝`, `bootClusterDoneR`, the ids'
+   facts, `bootBackendRowsR`'s rows with `Hrt` at `σ.hs.Term'`, `bootBackendNew`; output `|==> bootOkR`).
+2. The core (`bootstrapRestartBranch.lean`), case 1 over `walFilesR`, case 2, the assembly with the torn arm explicit;
+   the `?` entries and `python3 etc/gen-link.py --server`.
+
 ## Handoff (2026-12-03, third session, end)
 
 **Head** `s5-bootstrap/2026-12-02` (`git log`; last commit "crash contract: srvRestartDirs and the snapshot
