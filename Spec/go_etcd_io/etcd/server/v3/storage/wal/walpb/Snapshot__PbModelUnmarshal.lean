@@ -6,8 +6,8 @@ exactly `c`, as the registered instance's decoded object (`pbSnapC`'s `decC`, `s
 cells persisted, the conf state owned at its content (`walCsOwnC`), the unknown fields of both levels as
 the decoder leaves them, `ufWire`); otherwise it returns a fresh `*pbcodec.Error` (`&pbcodec.Error{Msg:
 "cannot parse invalid wire-format data"}`, owned, as `walpb.Record`'s) and the snapshot is left in some
-state, of which nothing is claimed. `b` is only read. (`wsnapDecodeC` is not related to the registered
-decoder `snapDecode`, still opaque: `PbSnapshotDec.lean`.) Lean-first.
+state, of which nothing is claimed. `b` is only read. (The registered decoder `snapDecode` is defined
+as `wsnapDecodeC`'s model since 2026-12-03, `PbSnapshot.lean`.) Lean-first.
 -/
 module
 

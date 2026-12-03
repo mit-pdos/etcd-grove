@@ -43578,3 +43578,40 @@ registered decoder defined" (its "`PbCodecOk` at `HardState` is not attempted").
   `AdequacyMember`), with the history kept; in the two `TopLevelRobustness` statement files only the docstring.
 - **Left.** Carriers for the types with message fields (`Message`, recursive; `walpb.Snapshot`'s `snapHidden`; QuePaxa's
   `cbHidden`), with the cached-call restriction of the section above.
+
+## walpb's `snapHidden` as raft's `pbMsg`; `walpb.Snapshot`'s encoder methods; its registered decoder defined, `snapEncC_ok` a theorem (2026-12-03 · #37 S3d · branch `pb37-snaphid/2026-12-03`, helper pb37-h-snaphid)
+
+**2026-12-03 · accepted** (the pb37 lead's brief; coordinator-E's condition for reshaping raft's `pbMsg`, #37
+7365093280 item 3, a no-writer check recorded in a review note, applied here: `notes/axiom-review/walsnap-uf-frozen.md`)
+
+`snapHidden l uf` (`walpb/PbSnapshot.lean`, inside `walSnapRoC`) was an invariant of its own owning all three hidden
+fields, the unknown fields at fraction 1 included, so no method of a frozen `walpb.Snapshot` could read them (a
+slice load is not atomic): its generated `PbModelSize` (`len(m.unknownFields)`), `PbModelAppend` and
+`PbModelMergeFrom` were unprovable (pb37-h-msgenc's notes).
+
+- **The shape.** `snapHidden := pbMsg walpb.Snapshot`: raft's generic `pbMsg` (state and size cache in `pbN`'s
+  invariant with the size cache's flag, the unknown fields frozen beside it, `ufWire` at the type's schema), with
+  `PbGoType walpb.Snapshot` and the carrier `pbLevelCellsFalse` (the flag never set, as at raft's `ConfState`,
+  `SnapshotMetadata`, `Snapshot`, `Message`). Not a copy of `pbMsg`'s text (as `recHidden` is): the conf state is
+  already `pbMsg raftpb.ConfState` (`walCsHidden`), and a real carrier later is one instance, not a new invariant.
+  The instances live in `PbSnapshot.lean`, not in `PbSchema.lean` beside raft's, so that no part copy of
+  `PbSchema` changes. `snapHidden_alloc` freezes (the six proofs that built the old invariant by hand call it).
+- **The claim it adds** (the no-writer check): a frozen `walpb.Snapshot`'s unknown fields are never written. No
+  Go code writes them after the object is handed out; the stronger claims are `pbRegistryOk`'s at `pbSnapC`
+  (text unchanged) and nothing else (`pbutil.MustUnmarshalMessage` returns an owned object).
+- **The methods** (`PbSnapshotEnc.lean` and five spec/proof pairs): over raft's `ConfState` methods, the WAL's
+  frozen conf state (`walCsRoC`) read as raft's `csPtsCC` at `DFrac.discard` (`walCsRoC_csPtsCC`: `recCell` and
+  `optCell` are the same text) and its encoding `csEnc` as raft's `csEncC` (`csEnc_toCSC`). The shapes are raft's
+  `SnapshotMetadata`'s, but over the frozen `walSnapRoC` (persistent, so not given back): Size claims the size only
+  uncached; Append takes the size bound and gives the encoding or (cached) a non-nil error; MergeFrom into
+  `wsnapDecSt`, with `wsnapMergeC`; Clone gives `wsnapDecSt l' c`, exactly `c` (`wsnapMergeC_empty`).
+- **The decoder** (the `hsenc` step, `raftpb.HardState`'s, done here too): the pure decoder moved from
+  `PbSnapshotDec.lean` to `PbSnapshotDecCore.lean` (imported by `PbSnapshot.lean`, names unchanged), with the
+  round trips `csDecodeInto_csEnc` and `wsnapDecodeC_snapEnc` (`Wire.decode_encode`; the conf state's records
+  folded by `csApplyK`); `snapDecode bs := (wsnapDecodeC bs).map WalSnapC.model` (was `opaque`) and `snapEncC_ok`
+  a theorem, its statement unchanged (the size premise bounds the conf state's encoding, `Wire.RecOk`'s `Fits`).
+  `examples/stdlib/walpb`'s tests still check `snapEnc`/`walSnapSize` against protobuf-go: the evidence that the
+  registered instance's encoder is protobuf-go's, which `pbRegistryOk` at `pbSnapC` relies on.
+- **Left.** `PbCodecOk` at `pbSnapC`: a real carrier at `walpb.Snapshot` and at raft's `ConfState` (a cached
+  `PbModelSize` that reads 0 recomputes from the conf state's cache), with the cached-call restriction of "raft's
+  `pbMsg` with a size-cache flag"; the decoded size bound `walSnapSize c ≤ 2 * bs.length` for `wsnapDecodeC`.

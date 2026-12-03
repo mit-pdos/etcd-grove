@@ -4,8 +4,8 @@
 (`WalEnc.WalSnapC`, `walSnapRoC`, `wsnapDecSt`), over raft's `ConfState` methods for the nested conf
 state (the content as raft's `CSC`, `WalCsC.toCSC`).
 
-- `csEnc_toCSC`: the WAL's conf state encoding `csEnc` is raft's `csEncC` of the same content, so
-  `ConfState.PbModelSize`/`PbModelAppend` compute it; `snapEnc_unfold`, `walSnapSize_eq`: the snapshot's
+- `csEnc_length` (over `csEnc_toCSC`, `PbSnapshotDecCore.lean`): the WAL's conf state encoding has raft's
+  `csSize`, what `ConfState.PbModelSize` computes; `snapEnc_unfold`, `walSnapSize_eq`: the snapshot's
   encoding and size field by field, as `PbModelAppend` writes it and `PbModelSize` sums it.
 - `wsnapMergeC c src`: a snapshot holding `src` merged into one holding `c` (`proto.Merge`): `Index` and
   `Term` overwritten if set, a set conf state merged into `c`'s (empty if none, raft's `csMergeC`), the
@@ -32,26 +32,6 @@ open Iris Iris.BI go_etcd_io.etcd.server.v3.storage.wal go_etcd_io.raft.v3 WalEn
 
 section pure
 variable [GooseExts]
-
-theorem WalEnc.WalCsC.ofCSC_toCSC (c : WalCsC) : WalCsC.ofCSC c.toCSC = c := rfl
-
-theorem WalEnc.repVarintField_eq (k : Nat) (vs : List w64) :
-    repVarintField k vs = repW64Enc k vs := by
-  induction vs with
-  | nil => rfl
-  | cons v vs ih =>
-    simp only [repVarintField, List.flatMap_cons, repW64Enc, List.map_cons, List.flatten_cons] at ih ⊢
-    rw [ih]
-    simp [Wire.tag, uint.nat]
-
-/-- **The WAL's conf state encoding is raft's** (`csEncC`, what `ConfState.PbModelAppend` writes). -/
-theorem WalEnc.csEnc_toCSC (c : WalCsC) : csEnc c = csEncC c.toCSC := by
-  rw [csEncC_unfold]
-  rcases c with ⟨v, l, vo, ln, al, uf⟩
-  simp only [csEnc, WalCsC.toCSC, repVarintField_eq, List.append_assoc]
-  cases al with
-  | none => simp [optVarintField]
-  | some b => cases b <;> simp [optVarintField, Wire.tag, boolVarint]
 
 theorem WalEnc.csEnc_length (c : WalCsC) : (csEnc c).length = csSize c.toCSC := by
   rw [csEnc_toCSC, csEncC_length]

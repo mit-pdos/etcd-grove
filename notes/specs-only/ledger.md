@@ -27,7 +27,9 @@ One entry per defect, newest first, in this format:
   keeps its text; the six proofs that froze a snapshot (`snapOwnC_freeze`, `walSnapAt_lit`, `walSnapAt_storageLit`,
   `walSnapIdTerm_litO`/`_litF`, the WAL tester's `SnapAu`/`RestartAu` literals) allocate it by `snapHidden_alloc`.
   New specs: `walpb.Snapshot.PbModelSize`/`PbModelAppend`/`PbModelMergeFrom`/`PbModelClone`/`PbModelIsNil`
-  (`Spec/go_etcd_io/etcd/server/v3/storage/wal/walpb/`, over `PbSnapshotEnc.lean`).
+  (`Spec/go_etcd_io/etcd/server/v3/storage/wal/walpb/`, over `PbSnapshotEnc.lean`). Also (no spec text changed):
+  the registered decoder `snapDecode` is defined over the proved `wsnapDecodeC` (was `opaque`) and `snapEncC_ok`
+  is a theorem with its statement unchanged (was an axiom), as `raftpb.HardState`'s `hsDecode`/`hsEncC_ok`.
 - **Decision.** Brief of helper pb37-h-snaphid (the pb37 lead; coordinator-E's condition for the change of raft's
   `pbMsg`, a no-writer check recorded in a review note, applied here): a definition change, no statement's text
   changed, no axiom's text changed.

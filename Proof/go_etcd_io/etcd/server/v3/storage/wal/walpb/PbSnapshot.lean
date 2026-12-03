@@ -15,17 +15,16 @@ model; the pattern of `PbRecord.lean`).
   2026-12-03 `snapHidden` was an invariant of its own holding the unknown fields too
   (`notes/axiom-review/walsnap-uf-frozen.md`).
 - `snapOwnC l c`: the decoded object, owned whole (as `recOwnC`): what `proto.Unmarshal` leaves.
-- **The encoder is a transparent Lean function** (`WalEnc.snapEnc`), the decoder `snapDecode` opaque.
+- **The encoder is a transparent Lean function** (`WalEnc.snapEnc`), and so is the decoder `snapDecode`:
+  the model of `wsnapDecodeC` (`PbSnapshotDecCore.lean`, `Wire.lean`'s decoder, which the generated
+  `PbModelUnmarshal` is proved to run). `snapEncC_ok`, the round trip (protobuf-go decodes `snapEnc c` back
+  to `c`'s model when both levels' unknown fields are valid at their schemas), is a theorem
+  (`wsnapDecodeC_snapEnc`, from `Wire.decode_encode`); until 2026-12-03 `snapDecode` was opaque and
+  `snapEncC_ok` an axiom, measured by `examples/stdlib/walpb/snapshot_test.go` (`TestSnapshotEncoder`,
+  `TestSnapshotSchema`) and `snapshot_adv_test.go` (axiom review 2026-11-21,
+  `notes/axiom-review/wal-pb-fmt.md`), which still check `snapEnc`/`walSnapSize` against protobuf-go.
 
-**Trusted, pending the user's review** (two axioms, as for every registered type):
-- `snapEncC_ok`: protobuf-go decodes `snapEnc c` back to `c`'s model when both levels' unknown
-  fields are valid at their schemas. Measured: `examples/stdlib/walpb/snapshot_test.go`
-  (`TestSnapshotEncoder`: 200,000 random contents, `proto.Marshal`/`proto.Size` against
-  `snapEnc`/`walSnapSize`, `proto.Unmarshal(snapEnc c)` giving back exactly `c` at both levels;
-  `TestSnapshotSchema`: the descriptors against `walSnapSchema`/`csSchema`); the premise in full, at
-  both levels: `snapshot_adv_test.go` (unknown fields with groups, depth-10001 groups, large and
-  reserved numbers, non-minimal values; the generic specs the registration enrolls the type in;
-  axiom review 2026-11-21, `notes/axiom-review/wal-pb-fmt.md`).
+**Trusted, pending the user's review** (one axiom, as for every registered type):
 - `pbSnapC_reg`: the registration, of the exact shape `pbModelOf GF walpb.Snapshot.ty = some …`.
 
 **The WAL's snapshot predicates** (the part's, in place of the main tree's `WalDisk.lean` ones, which
@@ -43,6 +42,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.wal.walpb.PbRecord
 public import Proof.go_etcd_io.etcd.server.v3.storage.WalEncRecs
 public import Proof.go_etcd_io.etcd.server.v3.storage.WalPbSnapWire
 public import Proof.go_etcd_io.raft.v3.InvPbCore
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.walpb.PbSnapshotDecCore
 
 @[expose] public section
 
@@ -68,13 +68,27 @@ def WalEnc.WalCsC.model (c : WalCsC) : ConfStateM :=
 def WalEnc.WalSnapC.model (s : WalSnapC) : SnapshotMetadataM :=
   ⟨(s.confState.map WalCsC.model).getD walCsZero, s.index.getD (W64 0), s.term.getD (W64 0)⟩
 
-/-- **Decoding a `walpb.Snapshot`'s bytes** (opaque: `proto.Unmarshal`): the model, or `none`. -/
-opaque snapDecode (bs : List w8) : Option SnapshotMetadataM
+/-- **Decoding a `walpb.Snapshot`'s bytes** (`proto.Unmarshal`): the model (what the getters read) of
+`wsnapDecodeC bs` (`PbSnapshotDecCore.lean`, the decoder `PbModelUnmarshal` is proved to run), or `none`.
+(Until 2026-12-03 opaque, its round trip the axiom `snapEncC_ok`.) -/
+def snapDecode (bs : List w8) : Option SnapshotMetadataM := (wsnapDecodeC bs).map WalSnapC.model
 
-/-- **The trust boundary: `walpb.Snapshot`'s encoding** (pending the user's review; see the file
-header). -/
-axiom snapEncC_ok (c : WalSnapC) : (∀ p ∈ c.levels, ufWire p.1 p.2) → walSnapSize c < 2 ^ 63 →
-    snapDecode (snapEnc c) = some c.model
+/-- **`walpb.Snapshot`'s encoding round-trips** (until 2026-12-03 the axiom at the trust boundary; now a
+theorem, from `wsnapDecodeC_snapEnc`; statement unchanged, the size premise bounding the conf state's
+encoding). -/
+theorem snapEncC_ok (c : WalSnapC) : (∀ p ∈ c.levels, ufWire p.1 p.2) → walSnapSize c < 2 ^ 63 →
+    snapDecode (snapEnc c) = some c.model := by
+  intro hu hs
+  have hl : ∀ w ∈ c.confState, (csEnc w).length < 2 ^ 64 := by
+    intro w hw
+    have : (csEnc w).length ≤ walSnapSize c := by
+      rcases c with ⟨ix, tm, cs, uf⟩
+      simp only [Option.mem_def] at hw
+      subst hw
+      simp [walSnapSize, snapEnc, optBytesField]
+      omega
+    omega
+  simp only [snapDecode, wsnapDecodeC_snapEnc c hu hl, Option.map_some]
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
