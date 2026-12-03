@@ -33,15 +33,19 @@ variable [package_sem : go_etcd_io.raft.v3.Assumptions]
 def pbN : Namespace := nroot.@"protobuf"
 
 /-- **The hidden fields** of the protobuf object at `l` of Go type `T` (the Lean struct of a
-generated message), its unknown fields' bytes `uf`: an invariant only the `proto.*` axioms take
-(see the file header), and `uf` as protobuf-go's decoder leaves it at the type's schema
-(`ufWire (pbSchemaOf (PbGoType.goTy T)) uf`, `PbSchema.lean`; `[v6a]` 3): what a frozen message's
-wire content reads its unknown fields' validity from. -/
+generated message), its unknown fields' bytes `uf`: `state` and `sizeCache` in an invariant (protobuf-go's
+runtime writes them: the message-info cache and the size cache), the unknown fields frozen beside it
+(nothing writes a handed-out message's unknown fields: `notes/axiom-review/pbmsg-uf-frozen.md`; as
+walpb's `recHidden`, so that a method reads them by a non-atomic load), and `uf` as protobuf-go's decoder
+leaves it at the type's schema (`ufWire (pbSchemaOf (PbGoType.goTy T)) uf`, `PbSchema.lean`; `[v6a]` 3):
+what a frozen message's wire content reads its unknown fields' validity from. (Until 2026-12-03 the
+unknown fields were in the invariant too: `notes/decisions.md`, "stage S3d: raft's `pbMsg` with frozen
+unknown fields".) -/
 def pbMsg (T : Type) [PbGoType T] (l : Loc) (uf : List w8) : IProp GF :=
-  iprop(inv pbN iprop(∃ (st : google_golang_org.protobuf.internal.impl.MessageState) (sc : w32)
-      (us : GoSlice),
-    l.[T, go!"state"] ↦ st ∗ l.[T, go!"sizeCache"] ↦ sc ∗ l.[T, go!"unknownFields"] ↦ us ∗
-      us ↦* uf) ∗ ⌜ufWire (pbSchemaOf (PbGoType.goTy T)) uf⌝)
+  iprop(inv pbN iprop(∃ (st : google_golang_org.protobuf.internal.impl.MessageState) (sc : w32),
+      l.[T, go!"state"] ↦ st ∗ l.[T, go!"sizeCache"] ↦ sc) ∗
+    (∃ us : GoSlice, l.[T, go!"unknownFields"] ↦□ us ∗ us ↦*□ uf) ∗
+    ⌜ufWire (pbSchemaOf (PbGoType.goTy T)) uf⌝)
 
 instance pbMsg_persistent (T : Type) [PbGoType T] (l : Loc) (uf : List w8) :
     Persistent (pbMsg (GF := GF) T l uf) := by
@@ -52,10 +56,10 @@ omit package_sem in
 theorem pbMsg_ufWire (T : Type) [PbGoType T] (l : Loc) (uf : List w8) :
     pbMsg (GF := GF) T l uf ⊢ ⌜ufWire (pbSchemaOf (PbGoType.goTy T)) uf⌝ := by
   unfold pbMsg
-  iintro ⟨-, %H⟩
+  iintro ⟨-, -, %H⟩
   ipureintro; exact H
 
-/-- The hidden fields of a protobuf object made into its invariant (once, at allocation). -/
+/-- The hidden fields of a protobuf object made into its invariant and frozen (once, at allocation). -/
 theorem pbMsg_alloc (T : Type) [PbGoType T] (l : Loc)
     (st : google_golang_org.protobuf.internal.impl.MessageState)
     (sc : w32) (us : GoSlice) (uf : List w8) (E : CoPset)
@@ -65,17 +69,20 @@ theorem pbMsg_alloc (T : Type) [PbGoType T] (l : Loc)
   iintro ⟨H1, H2, H3, H4⟩
   unfold pbMsg
   ihave Hi : |={E}=> inv pbN iprop(∃ (st : google_golang_org.protobuf.internal.impl.MessageState)
-      (sc : w32) (us : GoSlice),
-    l.[T, go!"state"] ↦ st ∗ l.[T, go!"sizeCache"] ↦ sc ∗ l.[T, go!"unknownFields"] ↦ us ∗
-      us ↦* uf) $$ [H1 H2 H3 H4]
+      (sc : w32), l.[T, go!"state"] ↦ st ∗ l.[T, go!"sizeCache"] ↦ sc) $$ [H1 H2]
   · iapply inv_alloc
     inext
-    iexists st, sc, us
+    iexists st, sc
     iframe
   imod Hi with #Hi
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ H3 with #H3
+  imod ownSlice_persist _ _ _ $$ H4 with #H4
   imodintro
   iframe Hi
-  ipureintro; exact huf
+  isplitl
+  · iexists us
+    iframe H3 H4
+  · ipureintro; exact huf
 
 end extract
 

@@ -42448,7 +42448,8 @@ under its own `StorageModel` instance).
   `hsDecSt` (owned whole: cells owned, the unknown fields with their capacity); `PbModelUnmarshal`'s post is
   `entPtsCC l (DFrac.own 1) c` (`entDecSt_freeze`: cells and `Data` persisted, the hidden fields put into a new
   `pbMsg` invariant, `pbMsg_alloc`) and `hsDecC l c` (`hsDecSt_freeze`: cells persisted, hidden fields owned).
-- **Why `PbModelSize`, `PbModelAppend`, `PbModelMergeFrom` and `PbModelClone` are not proved.** Each reads a
+- **Why `PbModelSize`, `PbModelAppend`, `PbModelMergeFrom` and `PbModelClone` are not proved.** (Superseded
+  2026-12-03: the change below was made and the four proved, "stage S3d: raft's `pbMsg` with frozen unknown fields".) Each reads a
   frozen message's `unknownFields` (`len(m.unknownFields)`, `append(b, m.unknownFields...)`, the source's in
   `MergeFrom`/`Clone`) by a non-atomic load (`StartRead`/`FinishRead`). The registered instances' `roC`
   (`entRoC`, `hsRoC`) hold the unknown fields only inside raft's `pbMsg` invariant (`l.[T, unknownFields] ↦ us ∗
@@ -42517,6 +42518,35 @@ under its own `StorageModel` instance).
   registered `pbMessageC`'s `msgPtsCC`, which freezes the entries, `entDecSt_freeze`, and pins the responses as
   pointers only).
 
+## The protobuf boundary's stage S3d: raft's `pbMsg` with frozen unknown fields, and `Entry`'s and `HardState`'s encoder-side methods (2026-12-03 · #37 · branch `pb37-pbmsg/2026-12-03`, helper pb37-h-pbmsg)
+
+- **The change** (approved by coordinator-E, #37 7365093280 item 3, on the condition below):
+  `pbMsg T l uf := inv pbN (∃ st sc, state ↦ st ∗ sizeCache ↦ sc) ∗ (∃ us, unknownFields ↦□ us ∗
+  us ↦*□ uf) ∗ ⌜ufWire …⌝` (`InvPbCore.lean`), as walpb's `recHidden`: the invariant keeps what
+  protobuf-go's runtime writes (the message-info cache, the size cache), the unknown fields are frozen
+  beside it, so a method reads them by a non-atomic load. `pbMsg_alloc` keeps its statement and persists
+  the two points-to. The shapes written out elsewhere follow, forced: raft's `isInitialized`'s
+  `emptyState` (`Base.lean`, `Init.lean`; RaftTla's `Init` by hand, its `Base` generated), the WAL's
+  `walCsHidden` (raft's `pbMsg raftpb.ConfState` word for word: `walCsOwnC_freeze`, WalTester's
+  `SnapAu`), and RaftWitness's own `pbMsg` (its `pbUnknownOk` kept) with its `Base`/`Init`. RaftNoAx's
+  `pbMsg` was already wholly frozen.
+- **The condition: no writer.** No translated code path writes a handed-out raftpb message's unknown
+  fields (`notes/axiom-review/pbmsg-uf-frozen.md`: every unmarshal, merge, reset and whole-struct store
+  at a raftpb type in raft, raft-witness, raft-noax, etcd's server/WAL/rafthttp and the examples is into
+  a fresh or owned destination; no axiom decodes or merges into a frozen object). What gets stronger is
+  the claim of the axioms that return a fresh frozen object (`proto.UnmarshalPb`/`ClonePb` at `Entry` and
+  `Message`, `UnmarshalConfChange(V2)`, `CloneConfState`, `CloneSnapshot`, RaftWitness's `CloneEntry`);
+  `HardState`'s `decC` is owned (`hsDecC`) and unchanged.
+- **The methods**, proved as `walpb.Record`'s: `Entry`'s `PbModelSize` (`entrySize`, the size cache through
+  the invariant at `pbN`), `PbModelAppend` (`entryEncC`, through `entryEncC_unfold`), `PbModelMergeFrom`
+  (`entMergeC`), `PbModelClone` (the registered `decC`, `entPtsCC l' (own 1) c`, by `entDecSt_freeze`):
+  vocabulary `PbEntryEnc.lean` (importable, `etc/api/raft.txt`), linked in raft's `Link` (Perennial's
+  `sync/atomic` an import of the mode). `HardState`'s the same over the WAL's vocabulary (`hsSize`,
+  `hsEnc`, `hsMergeC` in `RaftModel/PbHardStateEnc.lean`, `hsDecC`), linked in the WAL's `Link`. All
+  excluded from RaftNoAx's copies (`NOT_NOAX`, as the decoders). `#print axioms` of each: propext,
+  Classical.choice, Quot.sound.
+- **Left:** relating them to the `proto.*` axioms they retire (the S3d plan's next step: the axioms at
+  `Entry`/`Message`/`HardState` proved over the model's code, as walpb's `UnmarshalWalRecord`).
 ## The protobuf boundary's stage S3d, completed: the decoders of `SnapshotMetadata`, `Snapshot`, `walpb.Snapshot` and `Message` (2026-12-03 · #37 · branch `pb37-s3d-snap/2026-12-03`, helper pb37-h-s3d-snap)
 
 - **A nested message merged into, at depth − 1.** `SnapshotMetadata.conf_state`, `Snapshot.metadata` and
@@ -42568,12 +42598,19 @@ under its own `StorageModel` instance).
   pointers kept with contents `MsgC.blank` and their objects dropped: `msgPtsCC` pins responses as
   pointers only, so the post says nothing of them but their number). The unknown fields of every kept
   level are `ufWire` (`msgDecodeC_ufOk`).
-- **Not related to S1's codec** (yet): `metaDecodeD`/`snapDecodeD`/`msgDecodeD` (`PbWireRaft.lean`) decode a
-  field's occurrences merged (`decodeMerged`), and `ConfState`'s `csDecodeD` is not related to
-  `csDecodeInto` either. The relation (a fold of `csApplyK` against `repW64`, merges against
-  `decodeMerged`, `Message`'s fold against `allLen`'s `mapM`s, by induction on the depth for the
-  responses) is left: with it, `Message.PbModelUnmarshal`'s post would give `MsgDecOk c.model bs`
-  (`pbMessageM`'s `wire`), as `entDecode_eq` does for `Entry`.
+- **Related to S1's codec** (`PbDecRaw.lean`): read through the getters, `csDecodeInto`, `smDecodeInto`,
+  `snapDecodeInto` and `msgDecodeInto` are S1's `csDecodeD`, `metaDecodeD`, `snapDecodeD`, `msgDecodeD`
+  (`…_eq`; `msgDecodeRaw_eq` for `proto.Unmarshal`). Each level's fold of records is S1's reading of its
+  fields: `foldlM_csApplyK_eq` (`repW64`'s lists, `auto_leave`'s last varint), `foldlM_smApplyK_eq` and
+  `foldlM_snapApplyK_eq` (a merged sub-message's occurrences, `subFold`), `foldlM_msgApplyKW_eq` (the
+  fresh entries' and responses' occurrences, `allLen`'s `mapM`; `foldl_msgScal` the scalars' last
+  records); decoding a merged field's occurrences one after the other is decoding them merged
+  (`foldlM_csDecodeInto`, `foldlM_smDecodeInto`, `foldlM_snapDecodeInto` against `Wire.decodeMerged`); the
+  responses by induction on the depth (`msgDecodeD_step`). Hence `msgDecOk_of_decodeC`: the content
+  `Message.PbModelUnmarshal`'s post names has `msgDecode`'s wire content, `MsgDecOk c.model bs`
+  (`pbMessageM`'s `wire`), as `entDecode_eq` gives `Entry`'s. (`walpb.Snapshot`'s and `HardState`'s
+  registered decoders, `snapDecode` and `hsDecode`, are still opaque, so `wsnapDecodeC`/`hsDecodeC` are not
+  related to them: S2's work.)
 - **Generated proofs.** The four `PbModelDecodeField` proofs (`Message`'s: `msgDecodeField_core`, 2000
   lines, `maxHeartbeats` 4000000) were written by a generator over the field table (the helper's, not
   kept), the nested, fresh and recursive fields' branches new; `PbModelDecode`'s and `PbModelUnmarshal`'s
