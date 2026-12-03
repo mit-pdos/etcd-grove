@@ -8,6 +8,48 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-03: `grpc.NewClient.spec` is unprovable for a dial resolver's target that `url.Parse` rejects and a default scheme `url.Parse`'s model excludes (#81, helper nc of the grpc lead)
+
+- **Spec.** `Spec/google_golang_org/grpc/NewClient.lean` (the axiom `grpc.NewClient.wp_proof`), its resolver arm
+  (`dialTargetOk`'s first disjunct: `dialOk ds rb ∧ grpcTargetHostOk scheme target`), which says nothing of the dial's
+  default scheme (`.defaultScheme s`, `withDefaultScheme(s)`'s descriptor, any `s`). A defect of this repository's own
+  text (a missing premise), found by the proof; true of grpc-go, false of the translated model.
+- **Defect.** `grpcTargetHostOk` admits `scheme://h/p` with any `p`, and `url.Parse` fails on some (`p = "%zz"`: a bad
+  escape in the path). `initParsedTargetAndResolverBuilder` then parses `defaultScheme + ":///" + target`; for a default
+  scheme such as `http://[` that string's authority is `[:` and `url.Parse` reaches the IP-literal branch, which the
+  model leaves untranslated (`net/netip` names only: `parseURL` is `excluded`, `url.Parse.spec`'s premise `parseOk`
+  fails), so the call is stuck in the translation and the axiom's triple (a return) is false of it. grpc-go returns an
+  error there (`missing ']' in host`). Only `withDefaultScheme`, unexported, makes the descriptor, and grpc's only
+  caller passes `"passthrough"` (`DialContext`), so no Go program reaches it; but `NewClient.spec` quantifies over
+  every `ds`.
+- **Evidence.** The proof of `initParsedTargetAndResolverBuilder` (helper nc, 2026-12-03):
+  `Proof/google_golang_org/grpc/ParseTargetDial.lean`'s `parseURL_hostTarget` shows that for a lower-case default
+  scheme (`grpcSchemeOk`) the fallback is `parseOk` and fails exactly when the target does, which is what the resolver
+  arm needs; without it, `parseOk` of the fallback is false for the scheme above.
+- **Change (proposed).** `NewClient.spec`'s pre gains `⌜∀ s, GrpcDialOpt.defaultScheme s ∈ ds → grpcSchemeOk s⌝`
+  (every default scheme the dial sets is a lower-case scheme). Weaker spec (a premise added). Its callers discharge it
+  at once: `DialContext`'s proof (its prefix sets `"passthrough"`, `grpcSchemeOk_passthrough`), `clientv3`'s
+  `Client.dial`, grpcdriver's client and QuePaxa's (no `.defaultScheme` descriptor). The spec of
+  `initParsedTargetAndResolverBuilder` (new, `Spec/google_golang_org/grpc/ClientConn__initParsedTargetAndResolverBuilder.lean`)
+  already takes `grpcSchemeOk d.defaultScheme'` in its resolver arm.
+- **Decision.** Pending (helper nc, branch `grpc-registry/2026-12-03`; not applied: the brief kept `NewClient`'s spec
+  text unchanged).
+
+## 2026-12-03: `grpcInit` does not say what grpc's `logger` holds, which `NewClient` reads (#81, helper nc of the grpc lead)
+
+- **Spec.** grpc's package fact `grpcInit` (`Proof/go_etcd_io/etcd/cache/v3/Base.lean`), read by every spec with
+  `isPkgInit` of grpc. A defect of this repository's own text (a missing fact).
+- **Defect.** `initParsedTargetAndResolverBuilder` (so `NewClient`) calls `logger.Infof(...)` through grpc's package
+  variable `logger`, whose value no fact gave.
+- **Evidence.** The proof of `initParsedTargetAndResolverBuilder` (helper nc, 2026-12-03).
+- **Change.** `grpcInit` gains `∃ c, globalAddr grpc.logger ↦□ interface.mkOk (*grpclog.componentData) #c` (its
+  initializer, `grpclog.Component("core")`, whose spec gives the type; nothing writes `logger` after it), proved by
+  grpc's generated initializer (`etc/gen-init.py`). Stronger; no spec's text changes (two proofs' patterns of
+  `grpcInit`'s conjuncts shifted: `NewServer`, `validateTransportCredentials`). With the grpc model's no-op
+  `componentData.Infof` (`models/README.md`, "Known limitation: logging"), the call returns.
+- **Decision.** Applied under the brief (coordinator-E for Upamanyu, #81 7389882852: logging entry points made
+  no-ops; the logger's cell is what the call needs to reach them).
+
 ## 2026-12-03: `resolver`'s registry cannot be read at run time; grpc's initializer freezes it (#81 grpc registry, helper rg)
 
 - **Spec.** The package facts `resolverInit` (`resolver`), `passthrough`'s (`True`) and `grpcInit` (grpc), in
