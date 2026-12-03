@@ -260,7 +260,24 @@ NOT_NOAX = {"Proof.go_etcd_io.raft.v3.raftpb.CCEnumName", "Proof.go_etcd_io.raft
             "Spec.go_etcd_io.raft.v3.raftpb.HardState__PbModelDecode",
             "Spec.go_etcd_io.raft.v3.raftpb.HardState__PbModelDecodeField",
             "Spec.go_etcd_io.raft.v3.raftpb.HardState__PbModelIsInit",
-            "Spec.go_etcd_io.raft.v3.raftpb.HardState__PbModelUnmarshal"}
+            "Spec.go_etcd_io.raft.v3.raftpb.HardState__PbModelUnmarshal",
+            # (#37 stage S3d, helper pb37-h-s3d-msg) the other types' decoder methods (the same reason)
+            "Proof.go_etcd_io.raft.v3.PbConfChangeDec",
+            "Spec.go_etcd_io.raft.v3.raftpb.ConfChange__PbModelDecode",
+            "Spec.go_etcd_io.raft.v3.raftpb.ConfChange__PbModelDecodeField",
+            "Spec.go_etcd_io.raft.v3.raftpb.ConfChange__PbModelUnmarshal",
+            "Spec.go_etcd_io.raft.v3.raftpb.ConfChangeSingle__PbModelDecode",
+            "Spec.go_etcd_io.raft.v3.raftpb.ConfChangeSingle__PbModelDecodeField",
+            "Spec.go_etcd_io.raft.v3.raftpb.ConfChangeSingle__PbModelUnmarshal",
+            "Spec.go_etcd_io.raft.v3.raftpb.ConfChangeV2__PbModelDecode",
+            "Spec.go_etcd_io.raft.v3.raftpb.ConfChangeV2__PbModelDecodeField",
+            "Spec.go_etcd_io.raft.v3.raftpb.ConfChangeV2__PbModelUnmarshal",
+            "Spec.go_etcd_io.raft.v3.raftpb.Message__PbModelIsInit",
+            "Spec.go_etcd_io.raft.v3.raftpb.Snapshot__PbModelIsInit",
+            "Spec.go_etcd_io.raft.v3.raftpb.SnapshotMetadata__PbModelIsInit",
+            "Spec.go_etcd_io.raft.v3.raftpb.ConfState__PbModelIsInit",
+            "Spec.go_etcd_io.raft.v3.raftpb.ConfChange__PbModelIsInit",
+            "Spec.go_etcd_io.raft.v3.raftpb.ConfChangeV2__PbModelIsInit"}
 
 
 def raft_api_roots():
