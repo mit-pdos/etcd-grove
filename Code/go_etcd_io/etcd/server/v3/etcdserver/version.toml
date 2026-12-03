@@ -4,7 +4,10 @@
 # `monitorDowngrade` calls it), and the imports its types name, so that `Server` (an interface) and
 # `Monitor` are translated (until then opaque: the etcdserver's `var _ Server = ...` did not step)
 translate = ["!*", "ErrInvalidDowngradeTargetVersion", "ErrDowngradeInProcess",
-  "ErrNoInflightDowngrade", "NewMonitor"]
+  "ErrNoInflightDowngrade", "NewMonitor",
+  # (recover-proof, 2026-12-03, notes/recover-proof.md R-B4) `RaftCluster.Recover`'s downgrade check and
+  # `api.UpdateCapability`'s version-change check, with their bodies
+  "MustDetectDowngrade", "IsValidClusterVersionChange", "isValidDowngrade", "allowedDowngradeVersion"]
 imports = ["!*", "errors", "context", "github.com/Masterminds/semver/v3", "go.uber.org/zap",
   "go.etcd.io/etcd/api/v3/version"]
 
