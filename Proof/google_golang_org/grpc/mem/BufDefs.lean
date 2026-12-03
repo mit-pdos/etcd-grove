@@ -281,6 +281,28 @@ theorem grpc.mem.memShare_fracA_split (γa : GName) (l : Loc) (sl : GoSlice) (bs
   rw [← grpc.mem.fracA_add]
   exact grpc.mem.memShare_split γa l sl bs _ _
 
+/-- A fresh buffer's whole share: the invariant's (one reference) and the reference's. -/
+theorem grpc.mem.memShare_init (γa : GName) (l : Loc) (sl : GoSlice) (bs : List w8) :
+    grpc.mem.memShare (GF := GF) γa l sl bs 1 ⊢
+      grpc.mem.memShare γa l sl bs (grpc.mem.fracA (2 ^ 32 - 1 - 1)) ∗
+        grpc.mem.memShare γa l sl bs (grpc.mem.fracA 0) := by
+  rw [← grpc.mem.fracA_full]
+  exact (grpc.mem.memShare_fracA_split γa l sl bs (2 ^ 32 - 1 - 1) 0 (2 ^ 32 - 1) (by decide)).1
+
+/-- A fresh buffer's credits: the invariant's `D = 2` and the reference's `memRefMax`. -/
+theorem grpc.mem.credit_init (γc : GName) :
+    ghostVar (GF := GF) γc 1 () ⊢
+      ghostVar γc (grpc.mem.fracC (2 - 1)) () ∗ grpc.mem.creditTok γc grpc.mem.memRefMax := by
+  rw [show grpc.mem.memRefMax = (2 ^ 31 - 3) + 1 from rfl]
+  simp only [grpc.mem.creditTok]
+  have e : (1 : Qp) = grpc.mem.fracC (2 - 1) + grpc.mem.fracC (2 ^ 31 - 3) := by
+    rw [grpc.mem.fracC_add, show 2 - 1 + (2 ^ 31 - 3) + 1 = 2 ^ 31 - 1 from rfl]
+    exact (grpc.mem.fracN_full _ _).symm
+  rw [e]
+  iintro H
+  icases ghostVar_split γc () _ _ $$ H with ⟨H1, H2⟩
+  iframe
+
 end defs
 
 end EtcdGrove
