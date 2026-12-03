@@ -37,7 +37,10 @@ imports = ["fmt", "slices", "strconv", "strings", "google.golang.org/protobuf/pr
   "google.golang.org/protobuf/reflect/protoreflect",
   # (#37 stage S3b, 2026-12-02) what the protobuf model's same-package methods (`PbModel*`,
   # pbmodel_gen.go: etc/goose.py's pbmodel_roots and overlay; translated by "*") call
-  "models.lab/pbcodec", "sync/atomic"]
+  "models.lab/pbcodec", "sync/atomic",
+  # (ax-codec item 3, 2026-12-03) what jsongen's same-package methods of `ConfState`
+  # (json_model_gen.go: etc/goose.py's jsonmodel_roots) call
+  "models.lab/jsoncodec"]
 
 trust_proofgen = true
 

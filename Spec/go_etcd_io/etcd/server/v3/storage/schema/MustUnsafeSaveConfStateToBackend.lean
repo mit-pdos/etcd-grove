@@ -1,7 +1,8 @@
 /-
 `schema.MustUnsafeSaveConfStateToBackend(lg, tx, confState)` (`server/storage/schema/
-confstate.go`, translated names-only). The trust boundary. Lean-first (no Rocq counterpart); see
-`Proof/go_etcd_io/etcd/server/v3/storage/InvHooks.lean`.
+confstate.go`, translated with its body). Proved (ax-codec item 3, 2026-12-03; until then the trust
+boundary) over the encoding/json model's `Marshal` (`encoding.json.MarshalConfStatePtr`). Lean-first
+(no Rocq counterpart); see `Proof/go_etcd_io/etcd/server/v3/storage/InvHooks.lean`.
 -/
 module
 

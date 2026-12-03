@@ -7,6 +7,7 @@ public import Perennial.GeneratedProof.fmt
 public import GeneratedProof.google_golang_org.protobuf.proto
 public import GeneratedProof.google_golang_org.protobuf.reflect.protoreflect
 public import GeneratedProof.google_golang_org.protobuf.runtime.protoimpl
+public import Net.GeneratedProof.models_lab.jsoncodec
 public import Net.GeneratedProof.models_lab.pbcodec
 public import Perennial.GeneratedProof.slices
 public import Perennial.GeneratedProof.strconv
