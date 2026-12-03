@@ -2442,3 +2442,37 @@ No Lean fix needed. The approved trusted change (`etcdCQ`'s W1 in `FsExts.lean`,
 `etc/gen-init.py --check`, every `etc/gen-link.py` mode and the btree link equal; full build 20261203-131501-2759898
 green (66017 jobs); `etc/tcb-report.py --check`, `etc/tier-check.py --check`; `etc/gates.sh` (see the commit /
 the queue summary `/shared/tmp/coord-03/p4-queue-summary.md`). Next: queue the branch; then B4, `hNS`, `hServe`.
+
+## L-2 (2026-12-03, agent L-2 of etcd-grove-03): gates down to 2 failures, both baseline counts (committed with L-3)
+
+START HERE. The edits are uncommitted in the worktree (the coordinator said to commit only on all-green gates); a copy
+of the diff is `/shared/tmp/p4l2/l2-uncommitted.patch`. Gates log `/shared/tmp/p4l2/gates.log`: axiom-tok and its
+selftest ok, api ok, every other check ok; **bounds and mode FAIL, only on their counts**.
+- axiom-tok (`etc/axiom-tok-allow.txt`, a section at the end): 13 axioms (the 12 + capped `NewServer_dist`) get
+  `7:Qw:IPropGF` and `bootstrap.wp_proofRestart` also `7:Φ:GoString×GoString→IPropGF`. I checked the binder is neutral:
+  `∃ Qw` sits inside `obsInW` with the `Unlock` caller's wand `bView γ 1 L' -∗ W ∗ Qw`, which is its only use.
+  `obsInW` occurs only in `kbIcLaw`'s premise and in `certK`'s pure entailment, and the law gives back only `□ IC S`.
+  `Φ` is `dlIs`'s (`dlReg`'s saved predicate), reached again through `obsInW` > `thinV`.
+- api (`etc/api/mvcc.txt`): `ApiResults` is marked `exempt` (a linking file), not `importable`. As importable it failed,
+  because it publicly imports the internal `Api/*` modules. MemberBootHolds now gets a warning only.
+- bounds (`etc/bounds-allow.txt`): allow lines for the draft copies NewServerCanonical, NewServerCDist,
+  NewServerDistK, NewServerDistCanonical and MemberBuiltK. One row is left (etcdserver stock 34 > 33),
+  `Proof/.../etcdserver/NewServer.lean:487`: `NewServer.wp_proofGAtA_keeps`'s post restates `specGAtA`'s httpProcSlots stock.
+  A `decl=` allow for that theorem would also hide two of lean's baselined rows, which moved into it with the proof body.
+- mode (`etc/mode-allow.txt`): the 9 literals are classified `unmoved` (draft copies of `specC`'s row). The mode
+  check still counts classified rows against the baseline, so it needs +9 (dist 0→6, etcdserver 274→277). Lean's
+  precedent for specC is 6a8d74e095/60eb1a172b: classified, then the baseline raised with a reason.
+- Needs deciding (etcd-grove-03): raise the baselines (bounds +1, mode +9) with reasons, or change the drafts.
+  Then commit the patch.
+
+## L-3 (2026-12-03, agent L-3 of etcd-grove-03): baselines raised, all gates pass, L-2 + L-3 committed
+
+START HERE. Decided by etcd-grove-03: L-2's `exempt` form for mvcc's `ApiResults` (`etc/api/mvcc.txt`) stands; the two
+ratchets are raised with their reasons inline, as lean's 6a8d74e095 did:
+- `etc/bounds-baseline.txt`: `stock go_etcd_io/etcd/server/v3/etcdserver` 33 -> 34, `NewServer.lean:487`
+  (`NewServer.wp_proofGAtA_keeps`'s post restating `specGAtA`'s HTTP-server stock; CS-6, the etcd one-spec plan's drafts).
+- `etc/mode-baseline.txt`: `lit-mode .../examples/etcd/dist` 0 -> 6 (`specC_dist`, `specArmC_distK`, 3 each) and
+  `lit-mode .../etcdserver` 274 -> 277 (`specArmCK`): draft copies of `NewServer.specC`'s auth-off row, `unmoved` in
+  `etc/mode-allow.txt`; they go when the drafts replace specC.
+`etc/gates.sh` (manifest-a8bb, PERENNIAL a8bbc4845): all passed (log `/shared/tmp/p4l3/gates.log`; TCB matches the
+baseline, 345 axioms, 0 sorries, 77 opaques). `examples/go.sum` drift reverted. Not pushed, not landed.
