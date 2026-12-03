@@ -146,11 +146,12 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.bbolt backend Fs in
 quarter is given to bbolt's read update (unversioned) and a quarter kept, whose agreement recovers the version when
 the quarter comes back, so that the record is put back whole (`_putSame`). -/
 private theorem bbolt.snapGlue_DBBeginK (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
-, bbolt.DB.Begin.spec (GF := GF) (hG := hG)) (i0 : Fs.Ino) (KB : Data → Data → IProp GF) (γt : GName) :
+, bbolt.DB.Begin.spec (GF := GF) (hG := hG)) (i0 : Fs.Ino) (KB : Data → Data → IProp GF)
+    (IC : Data → IProp GF) (gic : GName) (γt : GName) :
   ∀ (db : Loc) (γ : BNames) (P : BParams) (W Pk : IProp GF) (path : GoString) (qo : Qp) (i n : Nat)
     (R : IProp GF) (Q : ObsQ),
   γ.db.ns = dbNs path →
-  {{ isDB db γ.db ∗ threadTok ∗ cmtInvKc γ P W Pk i0 KB γt ∗ bOpen γ qo ∗ regTok γ P i n R Q ∗
+  {{ isDB db γ.db ∗ threadTok ∗ cmtInvKc γ P W Pk i0 KB IC gic γt ∗ bOpen γ qo ∗ regTok γ P i n R Q ∗
       cntLb γ (n + 1) ∗ £ 1 ∗ £ 1 }}
     (App (Val (db @!! go.GoType.PointerType go_etcd_io.bbolt.DB.ty @!! go!"Begin")) (Val #false))
   {{ (tx : Loc) (err : GoInterface), RET (PairV #tx #err);
@@ -178,6 +179,7 @@ private theorem bbolt.snapGlue_DBBeginK (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsS
       iauintro
       unfold atomic_acc
       iunfold cmtInvKc at Hinv
+      icases Hinv with ⟨-, -, -, -, #Hinv⟩
       iinv Hinv with Hb Hclose
       try exact hE
       imod notCrashed_or_crashed $$ [$Hnc $Hb] with ⟨Hnc, Hb⟩
@@ -273,7 +275,7 @@ private theorem bbolt.snapGlue_DBBeginM (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsS
       ⌜err ≠ GoInterface.nil⌝ }} := by
   cases md with
   | plain => simp only [cmtInvM]; exact bbolt.snapGlue_DBBegin h
-  | crash i0 KB γt _ _ _ => simp only [cmtInvM]; exact bbolt.snapGlue_DBBeginK h i0 KB γt
+  | crash i0 KB IC gic γt _ _ => simp only [cmtInvM]; exact bbolt.snapGlue_DBBeginK h i0 KB IC gic γt
 
 open Iris Iris.BI Iris.ProofMode go_etcd_io.bbolt backend Fs in
 /-- bbolt's `Tx.Size` of a read transaction in the backend's vocabulary, at `theFs`

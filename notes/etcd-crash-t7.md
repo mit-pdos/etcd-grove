@@ -8,7 +8,7 @@ modules of `row3-reader/2026-11-28` (`8c61990f29`) onto `lean` (`dc0999fbb2`), t
 
 ## START HERE (handoff)
 
-**Current: § "K-3" at the end (STOPPED: `hBc` at `KeepBc` unprovable from the law's inputs; two missing sources); before it § "K-2" (the open record out of the keep slot; `KeepB`/`KeepBc` defined); § "P3-2" (`memberGen_boot.law` proved); older: § "P4-6" at the end (decision applied; image split; STOPPED at the crash-aware `MainLogger` run), § "P4-5" (two-step restart phase; restart slot alloc), § "P4-4" (option 1 done; fresh boot slot; STOPPED at the restart slot), § "P4-3" (P4 restated), § "P4-2" (gap 2 closed; P4's plan), § "CS-9" ((B') in Lean; STOPPED on `(h.r, h.jr) ∈ h.R`), § "CS-8" (the crash-aware law in Lean), § "CS-7", § "P4-1", § "CS-1" (the one-spec plan), § "TM-1" (state), § "T1-1".** (The bullets below are MG-1's, superseded.)
+**Current: § "K-18" at the end (the backend step-law change K-15..K-18 done and committed); older: § "K-3" (STOPPED: `hBc` at `KeepBc` unprovable from the law's inputs; two missing sources); before it § "K-2" (the open record out of the keep slot; `KeepB`/`KeepBc` defined); § "P3-2" (`memberGen_boot.law` proved); older: § "P4-6" at the end (decision applied; image split; STOPPED at the crash-aware `MainLogger` run), § "P4-5" (two-step restart phase; restart slot alloc), § "P4-4" (option 1 done; fresh boot slot; STOPPED at the restart slot), § "P4-3" (P4 restated), § "P4-2" (gap 2 closed; P4's plan), § "CS-9" ((B') in Lean; STOPPED on `(h.r, h.jr) ∈ h.R`), § "CS-8" (the crash-aware law in Lean), § "CS-7", § "P4-1", § "CS-1" (the one-spec plan), § "TM-1" (state), § "T1-1".** (The bullets below are MG-1's, superseded.)
 
 - Committed, checked (`etc/lean-check.py -a`, 0 errors): `crash/MemberGen.lean` (ported unchanged) and
   `crash/ClusterStartC.lean` (new: `memberPcD` and its pieces, moved verbatim from `MemberCrashBoot.lean`, and the
@@ -2225,3 +2225,88 @@ the stop commit takes and returns `F` (it steps `KB` too, so it needs a certific
 saved predicate passed in `newFileM` (like `γt`), not allocated in `NewAlloc` (the mode, hence `gic`, is fixed before).
 **Pitfall:** `imod Hl $$ %S Ho` on a boxed `□ ∀ …` (after `iunfold`) fails with "not a modality": `icases Hl with #Hl`, then
 `ihave Hu := Hl $$ %S Ho; imod Hu`.
+
+## K-16 (2026-12-03, agent K-16 of etcd-grove-03): steps 1-3 done; STOPPED at step 4: the exact split is false in Lean
+
+**START HERE.** Lean WIP NOT committed; the whole diff against 19a470fb9a is `/shared/tmp/p4/k-16-wip.patch` (K-15's
+included). `bk/` = `Proof/go_etcd_io/etcd/server/v3/storage/backend/`. No full build.
+**Done (each `lean-check --fast -a`, 0 errors):** (1) the fresh-names update yields `∗ kbIcM P W Pk md γ` (`New`,
+`backend.newBackend` specs; `bk/newBackend.lean` `wp_core`; `bk/NewAlloc.lean` `backend_initG`); `storage.openPre … K md`
+(`InvOpen`; `openPre_keep` at `.plain`; new `storage.freshK_plain`: a mode-free update gives the plain one); `md` passed by
+`storage.newBackend`/`OpenBackend` specs, `.plain` by `OpenSnapshotBackend`/`RecoverSnapshotBackend` specs and
+`OpenBackendPlain`; `NewPlain`, `storage/newBackend`, `storage/OpenBackend`, `OpenBackendPlain` checked;
+`bootstrapBackend`/`SnapApplyWalk` use `freshK_plain` (`SnapApplyWalk` checked; `bootstrapBackend.lean:581` given `.plain` after its check failed there, NOT rechecked). (2) `BMode.gicOr`
+(`InvBackend`); `backend_initG` allocates the tag at `(md.tagOf, gkt, md.gicOr gkt)`, makes `bModeGic γ (md.gicOr gkt)`;
+`hmk : ∀ γ g, γ.db = γd → Cs ∗ cmtFresh ∗ kbIcM P W Pk md γ ∗ bModeGic γ (md.gicOr g) ⊢ |={⊤}=> cmtInvM …`;
+`cmt_alloc_crash … IC gic γt hKBt gh` takes `(kbStepI ∗ savedPredOwn gic □ IC) ∗ kbIcLaw ∗ bModeGic`. (3)
+`kvGlue_OpenC` has no `hKB`, takes a frame `Z` (pre `KB D D ∗ Z`, post `((∃ gh, recInv ∗ ghostVar gh 1 ()) ∗ Z)`);
+`newBackend.wp_proof`'s crash branch passes `Z := kbStepI KB IC ∗ savedPredOwn gic □ IC` into `Cs`.
+**Not done:** step 4 (producer `bk/batchTxBuffered__unsafeCommit.lean`: does not compile against the new
+`batchTx.commit.spec`), step 5's `BackendKeep.lean:112` (`cmtInvKc` gains `IC gic`), full build, TCB, tier.
+**The stop (design step false in Lean).** `certK`'s left disjunct needs, for the ordinary commit's frame
+`F = W ∗ rtCm ∗ cacheInv ∗ Pk ∗ viewQ ¼ (vData P (C,R)) Lb ∗ thinV ∗ trkSide γ P st' ∗ fkHalf γ P st'`,
+`F ⊢ obsIn γ P W Pk st'.S ∗ (obsIn γ P W Pk st'.S -∗ F)`. The wand must rebuild `fkHalf`'s `dlsOwn γ (dlR P st'.dl)`
+(half of `γ.dls`) from `obsIn`'s `∃ X, viewAtD γ P (sData P S) X ∗ dlsOwn γ X`; `viewAtD`'s `dlVd P vd L X` fixes
+only X's *domain*, and the other half of `γ.dls` is the client's (`fkOwn`), not in `F`. An `obsIn` with another X of the
+same domain is a valid counter-model. (The view's `L` is pinnable through `rtCm`'s quarter, the flags through
+`rbSide`'s authority; X is not.) So no producer can use `kbIcLaw := □ ∀ S, obsIn S ==∗ obsIn S ∗ □ IC S`: the law may
+hand back other witnesses, whatever `F` is chosen (the batch lock needs `dlsOwn` at `dlR P st'.dl` after the commit).
+**Options for etcd-grove-03 (recommendation A).** A. `kbIcLaw := □ ∀ S, obsIn S -∗ □ IC S` (no update) and `certK`'s left
+disjunct `⌜F ⊢ obsIn S⌝`: `certK_get` by `F ⊢ F ∧ □ IC S ⊢ F ∗ □ IC S`; the producer uses `obsIn_of_lock` (lossy, as
+today); no split. Cost: the client must get its certificate from `obsIn S` without an update (persistent pieces of
+`W γ`/`Pk γ` and agreements). B. A witness-preserving law over `obsIn` with `X` (and `L`) as parameters, the split at the
+frame's own witnesses; more text, the client's law stronger to state. Window path (step 4) unchanged by either.
+
+## K-17 (2026-12-03, agent K-17 of etcd-grove-03): option A applied, producer done but the window certificate; STOPPED (design)
+
+**START HERE.** Lean WIP NOT committed (one `sorry`, so no build/commit); the whole diff against 19a470fb9a (K-15 + K-16 +
+K-17) is `/shared/tmp/p4/k-17-wip.patch`. `bk/` = `Proof/go_etcd_io/etcd/server/v3/storage/backend/`. K-15/K-16 in brief:
+tag value `(t, gk, gic)`, `bModeGic`, `kbStepI KB IC`, `BMode.crash i0 KB IC gic γt hlc_eq hKBt`, `cmtInvKc … IC gic γt`,
+`certK`/`cmtCert`/`kbIcM`, the commit points take `certK`, `batchTx.commit.spec` binds `md` and takes `cmtInvM ∗
+bModeTag ∗ cmtCert`, the fresh-names update gives `kbIcM`, `BMode.gicOr`, `kvGlue_OpenC` frame `Z`, `freshK_plain`.
+**Done (each `lean-check --fast -a`, 0 errors):** (1) option A (decided by etcd-grove-03): `kbIcLaw := □ ∀ S, obsIn S -∗
+□ IC S`; `certK`'s left disjunct `⌜F ⊢ obsIn S⌝`; `certK_get` by `persistent_entails_left` (`InvBackend`); `CommitK`,
+`batchTx__commit` unchanged and green. (2) `bootstrapBackend` (K-16's `.plain` at :581) and `newBackend` green. (3) Producer
+`bk/batchTxBuffered__unsafeCommit.lean`: the mode `md`, the frame `F` (one `obtain ⟨F, hFdef⟩`), `hFo : win = false → F ⊢
+obsIn st'.S` (`obsIn_of_lock`, lossy), `hA` and `Hcert : cmtCert … F st'.S md` built once before `cases stop`, both
+commits call `hBC … F md hA`. The stop now lends `W`: `unsafeCommit.spec`/`batchTxBuffered.commit.spec` pre's last item
+`(if win then wand else W)` (was `if stop then emp else …`), post at a stop gives it back; `CommitAndStop` passes `HWv` and
+takes it back (green); `commit`, `Commit`, `run`, `Unlock` green. (4) `BackendKeep.KeepB`: `∃ … (IC) (gic γt)` (no server
+certificate yet), green. **Remaining sorry:** `unsafeCommit.lean` `Hcert`, crash mode with `win = true`.
+**The stop (design, not refuted).** The window's certificate cannot come from the commit point: `armStep_win` reaches
+`obsIn` only through `obsIn_win`'s *hypothetical* `view_upd3` (`F ⊢ |==> obsIn`), and `□ IC S` is not plain, so it cannot
+leave a hypothetical update. K-14's "Unlock's crash pre (the server holds `md`)" is not where the window is: `Unlock`'s
+window disjunct (`∃ vd, sbKept ∗ bView 1 vd ∗ Pk ∗ (bView 1 (relog vd st) -∗ W ∗ Q)`) is used by mvcc's `BackendBridge.
+bt_unlock`/`bt_unlockD` (mvcc's generic batch interface, every mvcc writer; plus `UnlockBare`, `LessorApplyReal`), which
+knows no mode. (K-14's `□ IC' (sData P L')` is also ill-typed: `IC : Data → IProp`; the hook may change `st'.S` in hidden
+buckets, only `sData P st'.S = sData P st.S` holds, so the window certificate must be `□ ∀ S', ⌜sData P S' = sData P st.S⌝ →
+IC S'`.) Options: **W1** `Unlock`'s window disjunct and `unsafeCommit`/`commit` (`if win`) take `winCert γ P st.S :=
+bModeTag γ none ∨ ∃ gic IC, bModeGic γ gic ∗ savedPredOwn gic □ IC ∗ □ ∀ S', ⌜sData P S' = sData P st.S⌝ → IC S'`, the
+producer strips `bModeGic_savedPred_agree`'s `▷` with a program step; cost: mvcc's batch interface gains the mode
+(statement changes in mvcc). **W2** widen the client law to the window's inputs: `kbIcLaw := □ ∀ S, (obsIn S ∨ obsInW S) -∗
+□ IC S` with `obsInW` the window frame's pieces (the wand `bView 1 L' -∗ W ∗ Qw` instead of `W`), `certK` left `⌜F ⊢ obsIn S ∨
+obsInW S⌝`: backend-internal, no propagation now (nothing instantiates the crash mode with an `IC` yet), but the future
+server must certify a window commit without `W`. Recommendation: W2 if the server's `IC` follows from `Pk` and persistent
+facts, else W1.
+
+## K-18 (2026-12-03, agent K-18 of etcd-grove-03): option W2 applied, the window certificate proved; K-15..K-18 committed
+
+**START HERE.** The backend's step-law change (K-15..K-18) is complete and committed, no `sorry`. `bk/` =
+`Proof/go_etcd_io/etcd/server/v3/storage/backend/`. In brief:
+- **K-15/K-16** (tag value `(t, gk, gic)`): `bModeGic`, `kbStepI KB IC` (the step law takes an explicit certificate
+  `□ IC S`), `BMode.crash i0 KB IC gic γt hlc_eq hKBt`, `cmtInvKc … IC gic γt`; `certK`/`cmtCert`/`kbIcM`; the commit
+  points take `certK`; `batchTx.commit.spec` binds `md` and takes `cmtInvM ∗ bModeTag ∗ cmtCert`; the opener's
+  fresh-names update gives `kbIcM` (the client law); `BMode.gicOr`, `kvGlue_OpenC`'s frame `Z`, `freshK_plain`.
+- **K-17** (option A): `certK_get` derives `□ IC S` from the law and a frame `F` that entails the inputs, keeping `F`
+  (`persistent_entails_left`); the producer builds `F`, `hA` and `Hcert` once before `cases stop`; a stop lends `W`
+  (`unsafeCommit.spec`/`batchTxBuffered.commit.spec`'s last pre item `if win then wand else W`, given back at a stop);
+  `BackendKeep.KeepB` carries `∃ IC gic γt`.
+- **K-18** (option W2, decided by etcd-grove-03): `InvBackend.obsInW γ P W Pk S`, the window's inputs at `S` (`obsIn_win`'s
+  inputs with the clients' half as the deposit in `cacheInv` behind `γ.cur`'s window half: `∃ st Qw k La Lb L', ⌜st.S = S
+  ∧ dlsOk P st L'⌝ ∗ (bView γ 1 L' -∗ W ∗ Qw) ∗ ghostVar γ.cur ½ (k, true) ∗ cacheInv γ ∗ Pk ∗ two view quarters ∗ thinV ∗
+  trkSide ∗ fkHalf`); `kbIcLaw := □ ∀ S, (obsIn S ∨ obsInW S) -∗ □ IC S`; `certK`'s left `⌜F ⊢ obsIn S ∨ obsInW S⌝`. The
+  producer's window case: `hFw : win = true → F ⊢ obsInW st'.S` (from `F`'s pieces, `rtCm`'s `γ.cur` half). The commit
+  point's `S` is exactly `st'.S`, so no `sData`-closure over `S'` was needed. No caller outside the backend changed.
+- **Next:** the server's `IC` and its proof of `kbIcLaw` (it must certify a window commit from `obsInW`: `Pk` and
+  persistent facts, without `W`, as the K-17 recommendation required for W2); nothing instantiates the crash mode
+  with an `IC` yet.

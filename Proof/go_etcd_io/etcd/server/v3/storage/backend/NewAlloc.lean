@@ -560,11 +560,12 @@ instance recInv_persistent (γd : DBNames) (i0 : Fs.Ino) (D : Data) (KB : Data �
 parts, in one ghost step: the record and the payload move from `recInv` (the token in their place) into
 `cmtInvKc`'s running branch, at the committed data `D` with the fallback `D`. -/
 theorem cmt_alloc_crash (γ : BNames) (P : BParams) (W Pk : IProp GF) (D : Data) (i0 : Fs.Ino)
-    (KB : Data → Data → IProp GF) (γt : GName) (hKBt : ∀ Dl Dn, Timeless (KB Dl Dn)) (hKB : kbStepK KB)
-    (gh : GName) :
-    (recInv γ.db i0 D KB gh ∗ ghostVar gh 1 ()) ∗ cmtFresh γ P D ⊢
-      |={⊤}=> cmtInvM γ P W Pk (BMode.crash i0 KB γt rfl hKBt hKB : BMode HasLC.hasLC GF) := by
-  iintro ⟨⟨#Hri, Htok⟩, Hf⟩
+    (KB : Data → Data → IProp GF) (IC : Data → IProp GF) (gic γt : GName)
+    (hKBt : ∀ Dl Dn, Timeless (KB Dl Dn)) (gh : GName) :
+    (recInv γ.db i0 D KB gh ∗ ghostVar gh 1 ()) ∗ (kbStepI KB IC ∗ savedPredOwn gic DFrac.discard IC) ∗
+      kbIcLaw γ P W Pk IC ∗ bModeGic γ gic ∗ cmtFresh γ P D ⊢
+      |={⊤}=> cmtInvM γ P W Pk (BMode.crash i0 KB IC gic γt rfl hKBt : BMode HasLC.hasLC GF) := by
+  iintro ⟨⟨#Hri, Htok⟩, ⟨#Hks, #Hsp⟩, #Hl, #Hg, Hf⟩
   iunfold cmtFresh at Hf
   icases Hf with ⟨%gm, %gc, #Hn, Hregm, Hregc, #Hfkr, Hrt⟩
   iunfold recInv at Hri
@@ -579,7 +580,12 @@ theorem cmt_alloc_crash (γ : BNames) (P : BParams) (W Pk : IProp GF) (D : Data)
   imod Hclose $$ [Htok] with -
   · inext; iright; iexact Htok
   unfold cmtInvM cmtInvKc
-  iapply inv_alloc cmtN ⊤ iprop(cmtBodyK γ P W Pk i0 KB ∨ (crashed ∗ token γt))
+  imod inv_alloc cmtN ⊤ iprop(cmtBodyK γ P W Pk i0 KB ∨ (crashed ∗ token γt)) $$ [Hb Hregm Hregc Hrt]
+    with #Hinv
+  rotate_left
+  · dsimp only
+    imodintro
+    iframe Hks Hl Hg Hsp Hinv
   inext
   icases Hb with ⟨Hrec, HK⟩
   ileft
@@ -614,8 +620,10 @@ theorem backend_initG (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterf
     (hP : P.Wf) (hrb : receiptBound GF ≤ 2 ^ 60)
     -- (G1 (β)) the backend's mode, and its commit invariant from `Cs` and the fresh parts
     (md : BMode HasLC.hasLC GF) (Cs : IProp GF)
-    (hmk : ∀ γ : BNames, γ.db = γd → Cs ∗ cmtFresh γ P D ⊢ |={⊤}=> cmtInvM γ P (W γ) (Pk γ) md) :
-    tagIno γd md.tagOf ∗ ⌜EtcdVerifyOff (GF := GF)⌝ ∗ hooksOk P W Pk h ∗ (∀ γ : BNames, hkOwn γ (hkData P D) ∗ bFresh γ ={⊤}=∗ W γ ∗ Pk γ ∗ K γ) ∗
+    -- (K-16) with the client law of the certificate (crash mode) and the certificate predicate's name
+    (hmk : ∀ (γ : BNames) (g : GName), γ.db = γd →
+      Cs ∗ cmtFresh γ P D ∗ kbIcM P W Pk md γ ∗ bModeGic γ (md.gicOr g) ⊢ |={⊤}=> cmtInvM γ P (W γ) (Pk γ) md) :
+    tagIno γd md.tagOf ∗ ⌜EtcdVerifyOff (GF := GF)⌝ ∗ hooksOk P W Pk h ∗ (∀ γ : BNames, hkOwn γ (hkData P D) ∗ bFresh γ ={⊤}=∗ W γ ∗ Pk γ ∗ K γ ∗ kbIcM P W Pk md γ) ∗
     bF go!"batchTx" b ↦□ t ∗ bF go!"readTx" b ↦□ rt ∗ bF go!"batchLimit" b ↦□ P.limit ∗
     bF go!"lg" b ↦□ lg ∗ zapLoggerOk lg ∗ bF go!"hooks" b ↦□ h ∗ beOf t ↦□ b ∗ rtmuOf (baseOf rt) ↦□ tm ∗
     bF go!"stopc" b ↦□ sc ∗ bF go!"donec" b ↦□ dc ∗ metricsInv b ∗
@@ -672,8 +680,9 @@ theorem backend_initG (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterf
   imod mono_nat_own_alloc (GF := GF) 0 with ⟨%gregc, Hregc, -⟩
   -- (G1 (β)) the mode tag, with the crash record's token's name
   imod ghostVar_alloc (GF := GF) () with ⟨%gkt, Hgkt⟩
-  imod dghostVar_alloc ((md.tagOf, gkt) : Option Fs.Ino × GName) with ⟨%gtag, Hgtag⟩
-  imod dghostVar_persist gtag 1 ((md.tagOf, gkt) : Option Fs.Ino × GName) $$ Hgtag with #Hgtag
+  imod dghostVar_alloc ((md.tagOf, gkt, md.gicOr gkt) : Option Fs.Ino × GName × GName) with ⟨%gtag, Hgtag⟩
+  imod dghostVar_persist gtag 1 ((md.tagOf, gkt, md.gicOr gkt) : Option Fs.Ino × GName × GName) $$ Hgtag
+    with #Hgtag
   imod dghostVar_alloc ((gregm, gregc, gtag) : GName × GName × GName) with ⟨%gtxb, Hgtxb⟩
   imod dghostVar_persist gtxb 1 ((gregm, gregc, gtag) : GName × GName × GName) $$ Hgtxb with #Hgtxb
   imod ghostVar_alloc ((rv0 D, false) : RView × Bool) with ⟨%grvs, Hrvs⟩
@@ -718,8 +727,12 @@ theorem backend_initG (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterf
   icases gv_halves gdls _ $$ Hdls with ⟨Hdlsb, Hdlsc⟩
   ihave #HbT : bModeTag γ md.tagOf $$ []
   · unfold bModeTag
-    iexists gregm, gregc, gtag, gkt
+    iexists gregm, gregc, gtag, gkt, md.gicOr gkt
     iframe Hgtxb Hgtag Hti
+  ihave #HbG : bModeGic γ (md.gicOr gkt) $$ []
+  · unfold bModeGic
+    iexists gregm, gregc, gtag, md.tagOf, gkt
+    iframe Hgtxb Hgtag
   ihave #Hdbat : bDBAt γ db path $$ []
   · unfold bDBAt; iexact Hdbf
   ihave #Hbdb : bDB γ db $$ []
@@ -864,7 +877,7 @@ theorem backend_initG (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterf
   ihave Hfr : bFresh γ $$ [Hwbt Hopnc Hcls]
   · unfold bFresh bOpen; iframe Hwbt Hopnc Hcls
   ispecialize Hmk $$ %γ [$Hko $Hfr]
-  imod Hmk with ⟨HW, HPk, HK⟩
+  imod Hmk with ⟨HW, HPk, HK, HIc⟩
   imod sync.init_Mutex (batchFree γ P (W γ) (Pk γ) b t) ⊤ (muOf t) $$ [Hmx]
     [Htxf Hpend Hdel Hwb Hphk Hhookb Hown Hwtx Hmus Hviewb Hrvsb Hwba Hwbc Husedb Hopnb Hhkdb Hrbkb
       Hrbra Hrbrb Hfkb HW HPk]
@@ -885,8 +898,8 @@ theorem backend_initG (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterf
   icases rep_guard _ hn (rmuOf (baseOf rt)) (rtRes γ P rt) $$ Hrmus with ⟨Hrmus, #Hrg⟩
   icases rep_guard _ hn tm (fun q => tmTok γ q) $$ Htms with ⟨Htms, #Htg⟩
   -- (backend-snapshot B1; G1 (β)) the commit invariant in the mode `md`, from `Cs` and the fresh parts
-  imod (hmk γ rfl) $$ [Hcs Hregm Hregc Hgkt] with #Hcmt
-  · iframe Hcs
+  imod (hmk γ gkt rfl) $$ [Hcs Hregm Hregc Hgkt HIc] with #Hcmt
+  · iframe Hcs HIc HbG
     unfold cmtFresh
     iexists gregm, gregc
     iframe Hregm Hregc
@@ -895,7 +908,7 @@ theorem backend_initG (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterf
     isplitr
     · iexact Hfkr
     unfold recTok
-    iexists gregm, gregc, gtag, md.tagOf, gkt
+    iexists gregm, gregc, gtag, md.tagOf, gkt, md.gicOr gkt
     iframe Hgtxb Hgtag Hgkt
   -- the backend
   ihave #Hnh : isBackendNH γ P (W γ) (Pk γ) b h $$ []

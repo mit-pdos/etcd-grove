@@ -105,11 +105,12 @@ def KeepBc (L : GooseLocalGS GF) (k : SrvKN GF) : IProp GF :=
 
 /-- **The open backend keep** at generation `L` (K-10: by name): the backend's own crash-mode commit invariant
 `cmtInvKc` at the server's payload (the one a backend run in crash mode `.crash k.i0 (srvKB k) γt` keeps), the
-token `γt` of its crashed side held here, and the name `db`. -/
+token `γt` of its crashed side held here, and the name `db`. (K-17: the mode's certificate predicate `IC` and its
+name `gic` existential, as `γ`, `P`, `W`, `Pk`: no server certificate is defined yet.) -/
 def KeepB (L : GooseLocalGS GF) (k : SrvKN GF) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
-  iprop(∃ (γ : BNames) (P : BParams) (W Pk : IProp GF) (γt : GName), ⌜γ.db = k.γb⌝ ∗
-    cmtInvKc γ P W Pk k.i0 (srvKB k) γt ∗ token γt ∗ srvDbName k)
+  iprop(∃ (γ : BNames) (P : BParams) (W Pk : IProp GF) (IC : Data → IProp GF) (gic γt : GName), ⌜γ.db = k.γb⌝ ∗
+    cmtInvKc γ P W Pk k.i0 (srvKB k) IC gic γt ∗ token γt ∗ srvDbName k)
 
 end keeps
 
