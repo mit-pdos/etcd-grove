@@ -273,13 +273,15 @@ def hooksAny : List GoString :=
    _root_.Perennial.google_golang_org.grpc.internal.RegisterClientHealthCheckListener]
 
 /-- The hook variables of function type the translated `init`s set: grpc's `func()`s, `health`'s
-`HealthCheckFunc` (an `internal.HealthChecker`) and `balancer`'s `BalancerUnregister` (a `func(string)`). -/
+`HealthCheckFunc` (an `internal.HealthChecker`), `balancer`'s `BalancerUnregister` (a `func(string)`) and
+`experimental/stats`' `SnapshotMetricRegistryForTesting` (a `func() func()`; grpc-model M2, 2026-12-02). -/
 def hooksFunc : List GoString :=
   [_root_.Perennial.google_golang_org.grpc.internal.ClearGlobalDialOptions,
    _root_.Perennial.google_golang_org.grpc.internal.ClearGlobalPerTargetDialOptions,
    _root_.Perennial.google_golang_org.grpc.internal.ClearGlobalServerOptions,
    _root_.Perennial.google_golang_org.grpc.internal.HealthCheckFunc,
-   _root_.Perennial.google_golang_org.grpc.internal.BalancerUnregister]
+   _root_.Perennial.google_golang_org.grpc.internal.BalancerUnregister,
+   _root_.Perennial.google_golang_org.grpc.internal.SnapshotMetricRegistryForTesting]
 
 /-- The namespace of `FromOutgoingContextRaw`'s invariant. -/
 def fromOutRawN : Namespace := nroot.@"grpcInternalFromOutgoingContextRaw"
@@ -366,6 +368,27 @@ instance grpc_peer_get_is_pkg_init_wf_inst :
     GetIsPkgInitWf (IProp GF) pkg_id.google_golang_org.grpc.peer :=
   build_get_is_pkg_init_wf
 
+-- grpc's `stats` (types and names only), before `grpc`, which imports it since phase 7 S1 (2026-11-21:
+-- the types of the model's `serverOptions` fields; moved here from the apply package's `Base.lean`), and
+-- before `experimental/stats`, which imports it (grpc-model M2, 2026-12-02: moved before `resolver`)
+namespace google_golang_org.grpc.stats
+
+instance isPkgInit_inst : IsPkgInit (IProp GF) pkg_id.google_golang_org.grpc.stats :=
+  define_is_pkg_init iprop(True)
+instance get_isPkgInit_wf_inst : GetIsPkgInitWf (IProp GF) pkg_id.google_golang_org.grpc.stats :=
+  build_get_is_pkg_init_wf
+
+end google_golang_org.grpc.stats
+
+-- (grpc-model M2, 2026-12-02) grpc's `experimental/stats` (types only but its `logger` and `init`):
+-- `MetricsRecorder`, the type of `resolver.BuildOptions`' last field; before `resolver`, which imports it
+instance grpc_experimental_stats_is_pkg_init_inst :
+    IsPkgInit (IProp GF) pkg_id.google_golang_org.grpc.experimental.stats :=
+  define_is_pkg_init iprop(True)
+instance grpc_experimental_stats_get_is_pkg_init_wf_inst :
+    GetIsPkgInitWf (IProp GF) pkg_id.google_golang_org.grpc.experimental.stats :=
+  build_get_is_pkg_init_wf
+
 -- grpc's `serviceconfig`, `attributes` and `resolver` (types and names only; moved here, before
 -- `grpc`, which imports `resolver` since phase 7 S1's dial side, 2026-11-22: `dialOptions.resolvers`)
 instance grpc_serviceconfig_is_pkg_init_inst : IsPkgInit (IProp GF) pkg_id.google_golang_org.grpc.serviceconfig :=
@@ -404,22 +427,13 @@ instance grpc_resolver_get_is_pkg_init_wf_inst :
     GetIsPkgInitWf (IProp GF) pkg_id.google_golang_org.grpc.resolver :=
   build_get_is_pkg_init_wf
 
--- grpc's `keepalive` and `stats` (types and names only), before `grpc`, which imports them since
--- phase 7 S1 (2026-11-21: the types of the model's `serverOptions` fields; `stats` moved here from
--- the apply package's `Base.lean`)
+-- grpc's `keepalive` (types and names only), before `grpc`, which imports it since phase 7 S1
+-- (2026-11-21: the types of the model's `serverOptions` fields; `stats` is before `resolver`)
 instance grpc_keepalive_is_pkg_init_inst : IsPkgInit (IProp GF) pkg_id.google_golang_org.grpc.keepalive :=
   define_is_pkg_init iprop(True)
 instance grpc_keepalive_get_is_pkg_init_wf_inst :
     GetIsPkgInitWf (IProp GF) pkg_id.google_golang_org.grpc.keepalive :=
   build_get_is_pkg_init_wf
-namespace google_golang_org.grpc.stats
-
-instance isPkgInit_inst : IsPkgInit (IProp GF) pkg_id.google_golang_org.grpc.stats :=
-  define_is_pkg_init iprop(True)
-instance get_isPkgInit_wf_inst : GetIsPkgInitWf (IProp GF) pkg_id.google_golang_org.grpc.stats :=
-  build_get_is_pkg_init_wf
-
-end google_golang_org.grpc.stats
 
 -- (phase7-s2a, 2026-11-25; first phase 7 S2, 2026-11-22) `grpc/internal/grpcsync` (types only:
 -- `Event`, the type of `Server`'s `quit`/`done`), before grpc's, which imports it

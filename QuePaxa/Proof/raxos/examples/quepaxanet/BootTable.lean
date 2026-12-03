@@ -144,6 +144,10 @@ structure BootG (G : GoString → IProp GF) : Prop where
   e_net_url : G pkg_id.net.url = isPkgInit (PROP := IProp GF) pkg_id.net.url
   e_google_golang_org_grpc_keepalive : G pkg_id.google_golang_org.grpc.keepalive = isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.keepalive
   e_google_golang_org_grpc_attributes : G pkg_id.google_golang_org.grpc.attributes = isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.attributes
+  e_google_golang_org_grpc_credentials : G pkg_id.google_golang_org.grpc.credentials = isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.credentials
+  e_google_golang_org_grpc_metadata : G pkg_id.google_golang_org.grpc.metadata = isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.metadata
+  e_google_golang_org_grpc_stats : G pkg_id.google_golang_org.grpc.stats = isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.stats
+  e_google_golang_org_grpc_experimental_stats : G pkg_id.google_golang_org.grpc.experimental.stats = isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.experimental.stats
   e_google_golang_org_grpc_serviceconfig : G pkg_id.google_golang_org.grpc.serviceconfig = isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.serviceconfig
   e_google_golang_org_grpc_resolver : G pkg_id.google_golang_org.grpc.resolver = isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.resolver
   e_google_golang_org_grpc_internal_resolver_passthrough : G pkg_id.google_golang_org.grpc.internal.resolver.passthrough = isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.internal.resolver.passthrough
@@ -156,12 +160,9 @@ structure BootG (G : GoString → IProp GF) : Prop where
   e_google_golang_org_grpc_encoding : G pkg_id.google_golang_org.grpc.encoding = isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.encoding
   e_google_golang_org_grpc_encoding_proto : G pkg_id.google_golang_org.grpc.encoding.proto = isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.encoding.proto
   e_google_golang_org_grpc_channelz : G pkg_id.google_golang_org.grpc.channelz = isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.channelz
-  e_google_golang_org_grpc_credentials : G pkg_id.google_golang_org.grpc.credentials = isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.credentials
   e_google_golang_org_grpc_credentials_insecure : G pkg_id.google_golang_org.grpc.credentials.insecure = isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.credentials.insecure
   e_google_golang_org_grpc_internal_backoff : G pkg_id.google_golang_org.grpc.internal.backoff = isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.internal.backoff
   e_google_golang_org_grpc_internal_binarylog : G pkg_id.google_golang_org.grpc.internal.binarylog = isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.internal.binarylog
-  e_google_golang_org_grpc_metadata : G pkg_id.google_golang_org.grpc.metadata = isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.metadata
-  e_google_golang_org_grpc_stats : G pkg_id.google_golang_org.grpc.stats = isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.stats
   e_google_golang_org_grpc_internal_transport_networktype : G pkg_id.google_golang_org.grpc.internal.transport.networktype = isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.internal.transport.networktype
   e_internal_byteorder : G pkg_id.internal.byteorder = isPkgInit (PROP := IProp GF) pkg_id.internal.byteorder
   e_encoding_base64 : G pkg_id.encoding.base64 = isPkgInit (PROP := IProp GF) pkg_id.encoding.base64
@@ -461,7 +462,7 @@ theorem wf_google_golang_org_grpc_status {G : GoString → IProp GF} (h : BootG 
 
 theorem wf_net_url {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.net.url G :=
-  And.intro h.e_net_url ⟨wf_strings h, True.intro⟩
+  And.intro h.e_net_url ⟨wf_errors h, wf_fmt h, wf_strings h, True.intro⟩
 
 theorem wf_google_golang_org_grpc_keepalive {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.google_golang_org.grpc.keepalive G :=
@@ -471,13 +472,29 @@ theorem wf_google_golang_org_grpc_attributes {G : GoString → IProp GF} (h : Bo
     GetIsPkgInitProp pkg_id.google_golang_org.grpc.attributes G :=
   And.intro h.e_google_golang_org_grpc_attributes True.intro
 
+theorem wf_google_golang_org_grpc_credentials {G : GoString → IProp GF} (h : BootG G) :
+    GetIsPkgInitProp pkg_id.google_golang_org.grpc.credentials G :=
+  And.intro h.e_google_golang_org_grpc_credentials ⟨wf_context h, wf_net h, wf_google_golang_org_grpc_grpclog h, True.intro⟩
+
+theorem wf_google_golang_org_grpc_metadata {G : GoString → IProp GF} (h : BootG G) :
+    GetIsPkgInitProp pkg_id.google_golang_org.grpc.metadata G :=
+  And.intro h.e_google_golang_org_grpc_metadata ⟨wf_context h, wf_fmt h, wf_strings h, wf_google_golang_org_grpc_internal h, True.intro⟩
+
+theorem wf_google_golang_org_grpc_stats {G : GoString → IProp GF} (h : BootG G) :
+    GetIsPkgInitProp pkg_id.google_golang_org.grpc.stats G :=
+  And.intro h.e_google_golang_org_grpc_stats ⟨wf_context h, wf_net h, wf_time h, wf_google_golang_org_grpc_metadata h, True.intro⟩
+
+theorem wf_google_golang_org_grpc_experimental_stats {G : GoString → IProp GF} (h : BootG G) :
+    GetIsPkgInitProp pkg_id.google_golang_org.grpc.experimental.stats G :=
+  And.intro h.e_google_golang_org_grpc_experimental_stats ⟨wf_google_golang_org_grpc_grpclog h, wf_google_golang_org_grpc_internal h, wf_google_golang_org_grpc_stats h, True.intro⟩
+
 theorem wf_google_golang_org_grpc_serviceconfig {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.google_golang_org.grpc.serviceconfig G :=
   And.intro h.e_google_golang_org_grpc_serviceconfig True.intro
 
 theorem wf_google_golang_org_grpc_resolver {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.google_golang_org.grpc.resolver G :=
-  And.intro h.e_google_golang_org_grpc_resolver ⟨wf_net_url h, wf_google_golang_org_grpc_attributes h, wf_google_golang_org_grpc_serviceconfig h, True.intro⟩
+  And.intro h.e_google_golang_org_grpc_resolver ⟨wf_context h, wf_net h, wf_net_url h, wf_google_golang_org_grpc_attributes h, wf_google_golang_org_grpc_credentials h, wf_google_golang_org_grpc_experimental_stats h, wf_google_golang_org_grpc_serviceconfig h, True.intro⟩
 
 theorem wf_google_golang_org_grpc_internal_resolver_passthrough {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.google_golang_org.grpc.internal.resolver.passthrough G :=
@@ -519,10 +536,6 @@ theorem wf_google_golang_org_grpc_channelz {G : GoString → IProp GF} (h : Boot
     GetIsPkgInitProp pkg_id.google_golang_org.grpc.channelz G :=
   And.intro h.e_google_golang_org_grpc_channelz True.intro
 
-theorem wf_google_golang_org_grpc_credentials {G : GoString → IProp GF} (h : BootG G) :
-    GetIsPkgInitProp pkg_id.google_golang_org.grpc.credentials G :=
-  And.intro h.e_google_golang_org_grpc_credentials ⟨wf_context h, wf_net h, wf_google_golang_org_grpc_grpclog h, True.intro⟩
-
 theorem wf_google_golang_org_grpc_credentials_insecure {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.google_golang_org.grpc.credentials.insecure G :=
   And.intro h.e_google_golang_org_grpc_credentials_insecure ⟨wf_google_golang_org_grpc_credentials h, True.intro⟩
@@ -534,14 +547,6 @@ theorem wf_google_golang_org_grpc_internal_backoff {G : GoString → IProp GF} (
 theorem wf_google_golang_org_grpc_internal_binarylog {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.google_golang_org.grpc.internal.binarylog G :=
   And.intro h.e_google_golang_org_grpc_internal_binarylog True.intro
-
-theorem wf_google_golang_org_grpc_metadata {G : GoString → IProp GF} (h : BootG G) :
-    GetIsPkgInitProp pkg_id.google_golang_org.grpc.metadata G :=
-  And.intro h.e_google_golang_org_grpc_metadata ⟨wf_context h, wf_fmt h, wf_strings h, wf_google_golang_org_grpc_internal h, True.intro⟩
-
-theorem wf_google_golang_org_grpc_stats {G : GoString → IProp GF} (h : BootG G) :
-    GetIsPkgInitProp pkg_id.google_golang_org.grpc.stats G :=
-  And.intro h.e_google_golang_org_grpc_stats ⟨wf_context h, wf_net h, wf_time h, wf_google_golang_org_grpc_metadata h, True.intro⟩
 
 theorem wf_google_golang_org_grpc_internal_transport_networktype {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.google_golang_org.grpc.internal.transport.networktype G :=
@@ -960,7 +965,7 @@ theorem wfO_google_golang_org_grpc_status {G : GoString → IProp GF} (h : BootG
 theorem wfO_net_url {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.net.url (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.net.url ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_net_url) ⟨wfO_strings h S hS, True.intro⟩
+    h.e_net_url) ⟨wfO_errors h S hS, wfO_fmt h S hS, wfO_strings h S hS, True.intro⟩
 
 theorem wfO_google_golang_org_grpc_keepalive {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.google_golang_org.grpc.keepalive (gOff S G) :=
@@ -972,6 +977,26 @@ theorem wfO_google_golang_org_grpc_attributes {G : GoString → IProp GF} (h : B
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.google_golang_org.grpc.attributes ∉ ownedPkgs) (hS _ hm))).trans
     h.e_google_golang_org_grpc_attributes) True.intro
 
+theorem wfO_google_golang_org_grpc_credentials {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
+    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.google_golang_org.grpc.credentials (gOff S G) :=
+  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.google_golang_org.grpc.credentials ∉ ownedPkgs) (hS _ hm))).trans
+    h.e_google_golang_org_grpc_credentials) ⟨wfO_context h S hS, wfO_net h S hS, wfO_google_golang_org_grpc_grpclog h S hS, True.intro⟩
+
+theorem wfO_google_golang_org_grpc_metadata {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
+    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.google_golang_org.grpc.metadata (gOff S G) :=
+  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.google_golang_org.grpc.metadata ∉ ownedPkgs) (hS _ hm))).trans
+    h.e_google_golang_org_grpc_metadata) ⟨wfO_context h S hS, wfO_fmt h S hS, wfO_strings h S hS, wfO_google_golang_org_grpc_internal h S hS, True.intro⟩
+
+theorem wfO_google_golang_org_grpc_stats {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
+    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.google_golang_org.grpc.stats (gOff S G) :=
+  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.google_golang_org.grpc.stats ∉ ownedPkgs) (hS _ hm))).trans
+    h.e_google_golang_org_grpc_stats) ⟨wfO_context h S hS, wfO_net h S hS, wfO_time h S hS, wfO_google_golang_org_grpc_metadata h S hS, True.intro⟩
+
+theorem wfO_google_golang_org_grpc_experimental_stats {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
+    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.google_golang_org.grpc.experimental.stats (gOff S G) :=
+  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.google_golang_org.grpc.experimental.stats ∉ ownedPkgs) (hS _ hm))).trans
+    h.e_google_golang_org_grpc_experimental_stats) ⟨wfO_google_golang_org_grpc_grpclog h S hS, wfO_google_golang_org_grpc_internal h S hS, wfO_google_golang_org_grpc_stats h S hS, True.intro⟩
+
 theorem wfO_google_golang_org_grpc_serviceconfig {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.google_golang_org.grpc.serviceconfig (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.google_golang_org.grpc.serviceconfig ∉ ownedPkgs) (hS _ hm))).trans
@@ -980,7 +1005,7 @@ theorem wfO_google_golang_org_grpc_serviceconfig {G : GoString → IProp GF} (h 
 theorem wfO_google_golang_org_grpc_resolver {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.google_golang_org.grpc.resolver (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.google_golang_org.grpc.resolver ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_google_golang_org_grpc_resolver) ⟨wfO_net_url h S hS, wfO_google_golang_org_grpc_attributes h S hS, wfO_google_golang_org_grpc_serviceconfig h S hS, True.intro⟩
+    h.e_google_golang_org_grpc_resolver) ⟨wfO_context h S hS, wfO_net h S hS, wfO_net_url h S hS, wfO_google_golang_org_grpc_attributes h S hS, wfO_google_golang_org_grpc_credentials h S hS, wfO_google_golang_org_grpc_experimental_stats h S hS, wfO_google_golang_org_grpc_serviceconfig h S hS, True.intro⟩
 
 theorem wfO_google_golang_org_grpc_internal_resolver_passthrough {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.google_golang_org.grpc.internal.resolver.passthrough (gOff S G) :=
@@ -1032,11 +1057,6 @@ theorem wfO_google_golang_org_grpc_channelz {G : GoString → IProp GF} (h : Boo
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.google_golang_org.grpc.channelz ∉ ownedPkgs) (hS _ hm))).trans
     h.e_google_golang_org_grpc_channelz) True.intro
 
-theorem wfO_google_golang_org_grpc_credentials {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
-    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.google_golang_org.grpc.credentials (gOff S G) :=
-  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.google_golang_org.grpc.credentials ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_google_golang_org_grpc_credentials) ⟨wfO_context h S hS, wfO_net h S hS, wfO_google_golang_org_grpc_grpclog h S hS, True.intro⟩
-
 theorem wfO_google_golang_org_grpc_credentials_insecure {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.google_golang_org.grpc.credentials.insecure (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.google_golang_org.grpc.credentials.insecure ∉ ownedPkgs) (hS _ hm))).trans
@@ -1051,16 +1071,6 @@ theorem wfO_google_golang_org_grpc_internal_binarylog {G : GoString → IProp GF
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.google_golang_org.grpc.internal.binarylog (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.google_golang_org.grpc.internal.binarylog ∉ ownedPkgs) (hS _ hm))).trans
     h.e_google_golang_org_grpc_internal_binarylog) True.intro
-
-theorem wfO_google_golang_org_grpc_metadata {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
-    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.google_golang_org.grpc.metadata (gOff S G) :=
-  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.google_golang_org.grpc.metadata ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_google_golang_org_grpc_metadata) ⟨wfO_context h S hS, wfO_fmt h S hS, wfO_strings h S hS, wfO_google_golang_org_grpc_internal h S hS, True.intro⟩
-
-theorem wfO_google_golang_org_grpc_stats {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
-    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.google_golang_org.grpc.stats (gOff S G) :=
-  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.google_golang_org.grpc.stats ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_google_golang_org_grpc_stats) ⟨wfO_context h S hS, wfO_net h S hS, wfO_time h S hS, wfO_google_golang_org_grpc_metadata h S hS, True.intro⟩
 
 theorem wfO_google_golang_org_grpc_internal_transport_networktype {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.google_golang_org.grpc.internal.transport.networktype (gOff S G) :=

@@ -12,7 +12,7 @@ with `GRPC_MODEL_CHOOSE=random`) are among these behaviors.
 func modelChoose() bool                                   // any boolean
 func modelChooseN(n int) int                              // any index below n (n > 0); 0 if n <= 0
 func modelChooseLength(n int) int                         // any non-negative int
-func modelChooseMessage(def string, variants ...string) string  // any string
+func modelChooseMessage(def string, variants ...string) string  // def or one of variants
 func modelChooseAddr(p *modelPicks, addrs []resolver.Address) int // any index below len(addrs)
 func modelNoteDial(p *modelPicks, addr string) func(ok bool)      // records nothing: returns a no-op
 ```
@@ -26,7 +26,6 @@ body (round-robin health), which the model's `modelChooseAddr` ignores.
 module
 
 public import Perennial.Golang.Defn
-public import Perennial.TrustedCode.arbitraryString
 public import Perennial.TrustedCode.internal.gomodel
 public import Code.google_golang_org.grpc.resolver
 
@@ -60,9 +59,26 @@ noncomputable def modelChooseLength.impl : val :=
     let: "i" := ArbitraryInt in
     if: #(W64 0) ≤⟨go.int⟩ "i" then "i" else (rec: "diverge" <> := "diverge" #()) #()
 
-/-- `modelChooseMessage(def, variants...)`: any string (`fmt.arbitraryString`). -/
+/-- `modelChooseMessage(def, variants...)`: `def` or one element of `variants` (an arbitrary index
+`i ≤ len(variants)`: `def` at `0`, `variants[i-1]` above; it diverges out of range). Narrowed on
+2026-12-02 (#81 7362838555, M1 of `notes/axiom-review/grpc-g0-inventory.md`) from any string
+(`fmt.arbitraryString`), which let a transport failure carry a handler's or a refusal's description:
+grpc-go reports only the texts its one call site lists (`model_transport.go`, a head over the server's
+limit: EOF, a reset or a broken pipe; grpcdifftest `headerlimit_test.go`'s `headRefused`). -/
 noncomputable def modelChooseMessage.impl : val :=
-  λ: "def" "variants", App (Val fmt.arbitraryString) (Val #())
+  λ: "def" "variants",
+    let: "n" := App (App (Val (GoInstruction (FuncResolve go.len
+      [(go.GoType.SliceType go.string)]))) (Val #())) (Var "variants") in
+    let: "i" := ArbitraryInt in
+    if: #(W64 0) ≤⟨go.int⟩ "i" then
+      (if: "i" ≤⟨go.int⟩ "n" then
+        (if: "i" ≤⟨go.int⟩ #(W64 0) then "def"
+         else App (Val (GoInstruction (GoLoad go.string)))
+           (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.string))))
+             (Pair (Var "variants") (App (Val (GoInstruction (GoOp GoSub go.int)))
+               (Pair (Var "i") (Val #(W64 1)))))))
+       else (rec: "diverge" <> := "diverge" #()) #())
+    else (rec: "diverge" <> := "diverge" #()) #()
 
 /-- `modelChooseAddr(p, addrs)`: any index below `len(addrs)`. -/
 noncomputable def modelChooseAddr.impl : val :=

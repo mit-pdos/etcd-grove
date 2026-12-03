@@ -54,6 +54,7 @@ theorem wp_initialize'_lb [HasExt reflectExt] (get_is_pkg_init : GoString → IP
   wp_apply wp_GlobalAlloc (V := GoFunc) NewStreamWaitingForResolver _ as HNewStreamWaitingForResolver
   wp_apply wp_GlobalAlloc (V := GoFunc) TimeAfterFunc _ as HTimeAfterFunc
   wp_apply wp_GlobalAlloc (V := GoInterface) SetBufferPoolingThresholdForTesting _ as HSetBufferPoolingThresholdForTesting
+  wp_apply wp_GlobalAlloc (V := GoFunc) SnapshotMetricRegistryForTesting _ as HSnapshotMetricRegistryForTesting
   wp_apply wp_GlobalAlloc (V := Bool) UserSetDefaultScheme _ as HUserSetDefaultScheme
   wp_apply wp_GlobalAlloc (V := GoInterface) FromOutgoingContextRaw _ as HFromOutgoingContextRaw
   wp_apply wp_GlobalAlloc (V := GoString) GRPCResolverSchemeExtraMetadata _ as HGRPCResolverSchemeExtraMetadata
@@ -118,6 +119,7 @@ theorem wp_initialize'_lb [HasExt reflectExt] (get_is_pkg_init : GoString → IP
   imod (EtcdGrove.grpcInternal.hookCell_alloc (hG := hG) (V := GoFunc) ⊤ _ _) $$ HClearGlobalServerOptions with #CClearGlobalServerOptions
   imod (EtcdGrove.grpcInternal.hookCell_alloc (hG := hG) (V := GoFunc) ⊤ _ _) $$ HHealthCheckFunc with #CHealthCheckFunc
   imod (EtcdGrove.grpcInternal.hookCell_alloc (hG := hG) (V := GoFunc) ⊤ _ _) $$ HBalancerUnregister with #CBalancerUnregister
+  imod (EtcdGrove.grpcInternal.hookCell_alloc (hG := hG) (V := GoFunc) ⊤ _ _) $$ HSnapshotMetricRegistryForTesting with #CSnapshotMetricRegistryForTesting
   imod (EtcdGrove.grpcInternal.fromOutRaw_alloc (hG := hG) _) $$ HFromOutgoingContextRaw with #CFromOutRaw
   iframe Hown
   imodintro

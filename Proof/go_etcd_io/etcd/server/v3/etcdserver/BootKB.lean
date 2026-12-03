@@ -1,0 +1,142 @@
+/-
+**The boot backend's parameters** (`bootKB`, `bootP`, their facts `bootKB_P`) and the first start's file fact
+(`fileHolds_of_fileFree`): the vocabulary of `bootstrapBackend`'s proof (`bootstrapBackend.lean`), moved out of
+it (2026-12-02; names and statements unchanged).
+-/
+module
+
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapApplyDefs
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootBackendLaws
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BuildLemmas
+
+@[expose] public section
+
+set_option linter.unusedSectionVars false
+set_option synthInstance.maxSize 4096
+set_option synthInstance.maxHeartbeats 400000
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+
+open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver
+
+/-! ### The boot backend's parameters -/
+
+section params
+variable [GooseExts]
+
+/-- **The server's bucket table** (`schema`'s buckets, by name and id): `Key`, `Meta`, `Lease`,
+`Alarm`, `Auth`, `AuthUsers`, `AuthRoles`, `Members`, `MembersRemoved`, `Cluster`
+(`server/storage/schema/bucket.go`). -/
+def bootBT : GMap GoString w64 :=
+  ((((((((((∅ : GMap GoString w64).insert mvcc.keyBI.name mvcc.keyBI.id).insert
+    mvcc.metaBI.name mvcc.metaBI.id).insert mvcc.leaseBI.name mvcc.leaseBI.id).insert
+    mvcc.alarmBI.name mvcc.alarmBI.id).insert mvcc.authBI.name mvcc.authBI.id).insert
+    mvcc.authUsersBI.name mvcc.authUsersBI.id).insert mvcc.authRolesBI.name mvcc.authRolesBI.id).insert
+    mvcc.membersBI.name mvcc.membersBI.id).insert mvcc.membersRemovedBI.name
+    mvcc.membersRemovedBI.id).insert mvcc.clusterBI.name mvcc.clusterBI.id
+
+/-- **The boot backend's instance** (`OpenBackend`'s names `γB`, its `*backend`, the store's
+registration name `gx`), at the configuration's batch limit `lim`: the server's table, room for the
+hook's four puts (the consistent index's three, keepfix (c), and the `confState`), not compacting. -/
+abbrev bootKB (γB : backend.BNames) (be : Loc) (gx : GName) (lim : w64) : mvcc.KBReal :=
+  ⟨γB, bootBT, 4, lim, be, gx, false⟩
+
+/-- **The boot backend's parameters** (`bootKB`'s, whatever its names). -/
+def bootP (lim : w64) : backend.BParams :=
+  { BT := bootBT, HB := fun n => decide (n ≠ mvcc.keyName), SB := fun n => decide (n = mvcc.keyName),
+    HK := fun n k => decide (n = go_etcd_io.etcd.server.v3.storage.schema.metaName ∧
+      (k = go_etcd_io.etcd.server.v3.storage.schema.ciKeyBytes ∨
+        k = go_etcd_io.etcd.server.v3.storage.schema.termKeyBytes ∨
+        k = go_etcd_io.etcd.server.v3.storage.schema.raftTermKeyBytes)),
+    RB := fun n => decide (n ∈ mvcc.restBuckets), hookMax := 4, limit := lim,
+    FV := mvcc.metaRevVal }
+
+theorem bootKB_P_eq (γB : backend.BNames) (be : Loc) (gx : GName) (lim : w64) :
+    (bootKB γB be gx lim).P = bootP lim := rfl
+
+theorem bootBT_lookup (n : GoString) (i : w64) (h : bootBT.lookup n = some i) :
+    (n = mvcc.keyBI.name ∧ i = mvcc.keyBI.id) ∨ (n = mvcc.metaBI.name ∧ i = mvcc.metaBI.id) ∨
+    (n = mvcc.leaseBI.name ∧ i = mvcc.leaseBI.id) ∨ (n = mvcc.alarmBI.name ∧ i = mvcc.alarmBI.id) ∨
+    (n = mvcc.authBI.name ∧ i = mvcc.authBI.id) ∨
+    (n = mvcc.authUsersBI.name ∧ i = mvcc.authUsersBI.id) ∨
+    (n = mvcc.authRolesBI.name ∧ i = mvcc.authRolesBI.id) ∨
+    (n = mvcc.membersBI.name ∧ i = mvcc.membersBI.id) ∨
+    (n = mvcc.membersRemovedBI.name ∧ i = mvcc.membersRemovedBI.id) ∨
+    (n = mvcc.clusterBI.name ∧ i = mvcc.clusterBI.id) := by
+  simp only [bootBT, GMap.lookup_insert_eq_iff, GMap.lookup_empty] at h
+  repeat' split at h
+  all_goals (cases h <;> (subst_vars; try simp))
+
+/-- The boot backend's parameters' facts of concrete buckets (no free variable left). -/
+local macro "kbdec" : tactic =>
+  `(tactic| (simp only [bootKB, mvcc.KBReal.P, backend.BParams.has, backend.BParams.hk]; decide))
+
+variable {GF : BundledGFunctors} in
+/-- **The boot backend's parameters** (`bootOk`'s `%Hbe`, `OpenBackend`'s `openPre`): sane at a
+limit in range, mvcc's layout, the consistent index's keys, the hooks', the lessor's, and the
+server's other buckets in the table. -/
+theorem bootKB_P (γB : backend.BNames) (be : Loc) (gx : GName) (lim : w64)
+    (h0 : 0 < sint.Z lim) (h1 : sint.Z lim ≤ 2 ^ 57) :
+    mvcc.bridgeParams (bootKB γB be gx lim).P ∧ ciKeys (bootKB γB be gx lim).P ∧
+      storage.hooksParams (bootKB γB be gx lim).P ∧ (bootKB γB be gx lim).P.Wf ∧
+      (bootKB γB be gx lim).P.limit = lim ∧ mvcc.leaseParams (bootKB γB be gx lim).P ∧
+      (bootKB γB be gx lim).P.has mvcc.alarmBI ∧ (bootKB γB be gx lim).P.has mvcc.authBI ∧
+      (bootKB γB be gx lim).P.has mvcc.authUsersBI ∧ (bootKB γB be gx lim).P.has mvcc.authRolesBI ∧
+      (bootKB γB be gx lim).P.has mvcc.membersBI ∧
+      (bootKB γB be gx lim).P.has mvcc.membersRemovedBI ∧
+      (bootKB γB be gx lim).P.has mvcc.clusterBI := by
+  refine ⟨⟨by kbdec, by kbdec, fun _ => rfl, fun _ => rfl, by kbdec, by kbdec⟩,
+    ⟨by kbdec, by kbdec, by kbdec, by kbdec, by kbdec, by kbdec, by kbdec⟩,
+    ⟨by kbdec, by kbdec, by kbdec, by kbdec, by kbdec⟩, ⟨?_, h0, h1, by kbdec, ?_⟩, rfl,
+    ⟨by kbdec, by kbdec, fun k => ?_⟩, by kbdec, by kbdec, by kbdec, by kbdec, by kbdec,
+    by kbdec, by kbdec⟩
+  · intro n1 n2 i e1 e2
+    have l1 := bootBT_lookup n1 i e1
+    have l2 := bootBT_lookup n2 i e2
+    rcases l1 with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ |
+      ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;>
+    rcases l2 with ⟨rfl, h⟩ | ⟨rfl, h⟩ | ⟨rfl, h⟩ | ⟨rfl, h⟩ | ⟨rfl, h⟩ | ⟨rfl, h⟩ |
+      ⟨rfl, h⟩ | ⟨rfl, h⟩ | ⟨rfl, h⟩ | ⟨rfl, h⟩ <;>
+    first | rfl | (exfalso; revert h; decide)
+  · intro n h
+    simp only [mvcc.KBReal.P, decide_eq_true_eq] at h ⊢
+    simp [h]
+  · have hne : ¬ (mvcc.leaseName = go_etcd_io.etcd.server.v3.storage.schema.metaName) := by
+      decide
+    simp only [mvcc.KBReal.P, backend.BParams.hk, hne, false_and, decide_false,
+      Bool.and_false]
+
+end params
+
+section files
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+
+/-- **A free name holds the empty database** (bbolt's `nameHolds`' second case: `Open` creates the
+file, `O_CREATE`). -/
+theorem fileHolds_of_fileFree (p : GoString) :
+    backend.fileFree (GF := GF) p ⊢ backend.fileHolds p ∅ := by
+  rcases hfs : backend.theFs GF with _ | ⟨S, ok, has, ne⟩
+  · simp only [backend.fileFree, backend.onFs_none hfs]
+    iintro H; iexfalso; iexact H
+  · simp only [backend.fileFree, backend.fileHolds, backend.onFs_some hfs]
+    unfold backend.fileFreeF backend.fileHoldsF
+    iintro ⟨%R, %d, %b, %dq, %j, %qc, %h, %hp, #Hinv, #Hsh, Hp, Hcp, Hnm⟩
+    obtain ⟨hp, hb, hi, hf⟩ := hp
+    iexists R, d, b, dq, j, qc, h
+    iframe Hinv Hsh Hp Hcp Hnm
+    isplitr
+    · ipureintro; exact ⟨hp, hb, hf⟩
+    unfold bbolt.nameHolds
+    iright
+    ipureintro; exact ⟨hi, rfl⟩
+
+end files
+
+end EtcdGrove
+end Perennial

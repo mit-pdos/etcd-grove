@@ -243,6 +243,7 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoOp GoMul _root_.Perennial.time.Duration.ty))) (Pair (Val #(W64 10)) (Val #(W64 1000000000))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Val #(W64 1000000000))
@@ -350,6 +351,8 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val (go.GlobalAlloc FromOutgoingContextRaw go.any)) (Val #()))))))
   (App (Val doExecute)
   (App (Val (go.GlobalAlloc UserSetDefaultScheme go.bool)) (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (go.GlobalAlloc SnapshotMetricRegistryForTesting (go.GoType.FunctionType (go.signature.Signature [] false [(go.GoType.FunctionType (go.signature.Signature [] false []))])))) (Val #()))))))
   (App (Val doExecute)
   (App (Val (go.GlobalAlloc SetBufferPoolingThresholdForTesting go.any)) (Val #()))))))
   (App (Val doExecute)

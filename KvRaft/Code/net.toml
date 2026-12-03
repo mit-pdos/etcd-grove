@@ -34,6 +34,10 @@ translate = ["!*", "Conn", "Listener", "Addr", "Error",
   "TCPConn.SetLinger",
   "TCPListener", "TCPListener.ok", "TCPListener.Accept", "TCPListener.Close", "TCPListener.Addr",
   "netFD", "ListenConfig", "KeepAliveConfig", "mptcpStatusListen",
+  # (grpc-model M2, 2026-12-02) the type `Dialer` (not its methods: `DialContext` stays names only),
+  # which grpc's dial path builds (`(&net.Dialer{}).DialContext`, `models/grpc/model_clientconn.go`
+  # `dialAddr`), so that it is translated, not axiomatized (G0's gate, notes/grpc-model-proof-plan.md §8)
+  "Dialer", "mptcpStatusDial",
   "IP.To4", "isZeros",
   # UDP (etcd-grove#58, notes/net-udp.md): Go's `UDPConn` (`struct{ conn }`) and its calls down to
   # the model's `sysListener.listenUDP`, `UDPConn.readFrom`, `UDPConn.writeTo` ([model] below), over

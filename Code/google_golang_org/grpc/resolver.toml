@@ -7,7 +7,11 @@
 translate = ["!*", "m", "defaultScheme", "Register"]
 imports = ["!*", "google.golang.org/grpc/serviceconfig", "google.golang.org/grpc/attributes",
   # (grpc-model, 2026-12-02) `Target.URL`'s type, so that `Target` is translated, not axiomatized
-  "net/url"]
+  "net/url",
+  # (grpc-model M2, 2026-12-02) the types of `BuildOptions`' fields (`DialCreds`, `CredsBundle`, `Dialer`,
+  # `MetricsRecorder`), so that `BuildOptions`, which the dial path builds (`exitIdleMode`), is translated,
+  # not axiomatized
+  "context", "net", "google.golang.org/grpc/credentials", "google.golang.org/grpc/experimental/stats"]
 
 # translate the definitions of all type declarations goose supports
 translate_types = true
