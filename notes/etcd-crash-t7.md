@@ -1621,3 +1621,28 @@ base moved; build `20261203-045449-357699`, TCB check below).
   `kbStep.law` keeps `c ≤ idx + 1` (index monotone at a commit, from `CV S`) and the apply thread's counter step
   (`Release`, install) opens the backend's invariant for the authority instead of `srvSnapOwn` owning it, with
   `StopShutdown.lean:765-790` re-derived (~200-400).
+
+## K-5 (2026-12-03, agent K-5 of etcd-grove-03): `hBc` proved (`memberBackend_law_KeepBc`)
+
+**START HERE.** Two commits. `memberBackend.law` at the closed keep is proved, no `sorry`, no axiom:
+`bkImage.memberBackend_law_KeepBc cfg id : memberBackend.law cfg id KeepBc` (`crash/BackendKeep.lean`, defs tier;
+nothing imports the module yet, so P6's `hBc` is not yet passed: wiring it is the restatement of A at the
+concrete keeps, K-2's plan).
+- **Law text change (decided by etcd-grove-03, item (1); our own law, P6's hypothesis)**: the second phase of
+  `memberBackend.law` (`crash/BackendImage.lean`) takes, after the `db` claim, `osInv (L := atCtx L') -∗
+  osSharedInv (L := atCtx L') k.h.R -∗ ⌜PathFits (config.backendPathOf cfg.DataDir')⌝`. **Forms decided** (beyond
+  the decision): the pure fit premise, since `fileHoldsF` needs `PathFits` of the backend's path and nothing in
+  the law or `KeepBc` gave it; the user `memberKeepR_crash_law_holds` (`MemberBoot.lean`) discharges all three
+  (`Hosi`, `Hsh1`, and the new `bkImage.pathFits_backendPathOf_of_snapDB hfit` from `srvKNOk`'s last fact).
+- **`srvDbName` (item (2), internal)**: gains `osSharedInv k.h.R` (at the keep's generation, for `nameCrash_crash`)
+  and, **Forms decided**, `⌜∃ c, theFs GF = some c⌝` (`srvKNOk`'s fact: the new generation's `fileHolds` is at
+  `theFs`'s instances; without it `onFs` may be `False`). Producers have both from `srvKNOk` and the keep's
+  `srvWalKeep` (its `osSharedInv h.R`).
+- **The proof** (~110 lines), K-4's outline: phase 1 `nameCrash_crash` + `fileHoldsMDur_crash`; phase 2 the
+  image from `□ bkImgAny k.Dn` (moved to `L'` by `.rfl`/`mvccImage_gen`), `metaIdxOf k.Dn = i`, `snapRowB2` from
+  `walReadFacts`' snapshot disjunct and `walSnapDur` at `srvSnapSd` (floor lb: `monoNatLbOwn_valid`; saved:
+  case on `σ.b ≤ i`), `fileHolds` from the claim and `fileHoldsMDur_holds`.
+- Builds: (1)+(2) `20261203-050433-416244` (commit `fde619af8d`), (3) `20261203-051131-439863`; TCB `--check` 370/0/89 unchanged after each.
+- **Next**: the producers' obligations (K-4's list: `νk.sd := srvSnapSd`, the floor's lb at the own-snapshot
+  site, the counter bound at `kbStep`/the apply thread), and the open keep's law `hB` (`KeepB`, through
+  `cmtInvKc`); then A at the concrete keeps, passing `memberBackend_law_KeepBc`.

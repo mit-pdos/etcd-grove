@@ -115,6 +115,131 @@ def KeepB (L : GooseLocalGS GF) (k : SrvKN GF) : IProp GF :=
 
 end keeps
 
+section keepBc
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext] [lctx : GoLocalContext]
+variable [Sf : ExtSemantics fsExt] [Of : FsSemOk] [Hf : HasExt fsExt]
+variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+
+open go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver
+
+/-- **T10's law at the closed backend keep** (K-5, 2026-12-03; P6's `hBc`, `notes/etcd-crash-t7.md` § "K-4", the
+outline). First phase: the name `db`'s crash promise (`nameCrash_crash`) gives the crashed tree's entry, and the
+durable file moves to the new generation (`fileHoldsMDur_crash`). Second phase: the file under its claim is
+`fileHolds` at the new generation's invariants; the image is the payload's at `k.Dn`, whose stored index is the
+image's `i`; the snapshot row from the WAL's snapshot hook (`srvSnapSd`: saved, or at most the floor `f ≤ i`) and
+the counter's bound `c ≤ i + 1`. -/
+theorem memberBackend_law_KeepBc (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64) :
+    memberBackend.law cfg id (KeepBc (G := G)) := by
+  intro L L' V' k Q _hQ
+  iintro Hk #Hcr Hrest
+  iunfold KeepBc at Hk
+  icases Hk with ⟨Hf, HKB, Hdn⟩
+  iunfold srvDbName at Hdn
+  icases Hdn with ⟨%hfs, #Hsh, %h, Hn, #Hnc⟩
+  -- first phase: the crashed tree's entry, the file taken
+  imod nameCrash_crash Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') [] false V' k.h.R k.J go!"db" (DFrac.own 1) h
+      (durNamed k.i0) ⊤ (by simp) $$ Hsh Hrest Hn Hnc with ⟨%hdb, Hrest, -⟩
+  unfold durNamed at hdb
+  icases fileHoldsMDur_crash Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') [] false V' k.i0 (by simp)
+      ⟨k.J, go!"db", hdb⟩ k.Dn $$ Hrest Hf with ⟨Hf, Hrest⟩
+  imodintro
+  iexists k.i0
+  isplitr; · ipureintro; exact hdb
+  isplitl [Hrest]; · iexact Hrest
+  -- second phase
+  iintro %S %σ %l %q %qc Hdo Hp Hc Hnm #Hosi #Hsh' %hfit
+  iunfold srvKB at HKB
+  icases HKB with ⟨HP, ⟨%c, Hauth, %hc⟩, ⟨%γf, %f, %hsd, Hfa, %hf⟩⟩
+  iunfold bkPayload at HP
+  icases HP with ⟨-, #Himg⟩
+  iunfold bkImgAny at Himg
+  icases Himg with ⟨%i, %A, %m, #Hi⟩
+  iunfold bkImg at Hi
+  icases Hi with ⟨#Hlb, %hp, #Hmv, #Hconf, #Hrow⟩
+  have hidx : metaIdxOf k.Dn = i := metaIdxOf_encMeta hp.2.1.1
+  rw [hidx] at hc hf
+  iunfold memberCrash.memberDurOut at Hdo
+  icases Hdo with ⟨Hrs, Hnv, %hdo, Hcert, #Hsd, Hcl⟩
+  -- the snapshot row (`snapRowB2`)
+  ihave Hrow2 : iprop(monoNatAuthOwn (GF := GF) γf 1 f -∗
+      snapRowB2 (hG := ⟨G, etcd_dist.atCtx L'⟩) k.γ cfg.DataDir' σ i k.γd c) $$ []
+  · iintro Hfa
+    iunfold snapRowB2
+    rcases hdo.2.2.2.2.2.2.2 with ⟨-, hb0⟩ | ⟨ms, hsn, hb⟩
+    · ileft; ipureintro
+      have : σ.b = 0 := by simp [StorContents.b, hb0]
+      omega
+    · have hbm : σ.b = uint.nat ms.Index' := by simp [StorContents.b, hb]
+      iunfold walSnapDur at Hsd
+      icases Hsd with (%hn | ⟨%m', %hm', #Hj⟩)
+      · rw [hsn] at hn; cases hn
+      rw [hsn] at hm'
+      cases hm'
+      rw [hsd]
+      iunfold srvSnapSd at Hj
+      icases Hj with (#Hsv | #Hlbf)
+      · by_cases hbi : σ.b ≤ uint.nat i
+        · ileft; ipureintro; omega
+        · iright
+          iexists ms.Index'
+          isplitr; · ipureintro; omega
+          isplitr
+          · iapply (show snapSaved (hG := ⟨G, etcd_dist.atCtx L⟩) k.γd ms.Index' ⊢
+              snapSaved (hG := ⟨G, etcd_dist.atCtx L'⟩) k.γd ms.Index' from .rfl)
+            iexact Hsv
+          ileft; ipureintro; omega
+      · ihave %hle := monoNatLbOwn_valid γf 1 f (uint.nat ms.Index') $$ Hfa Hlbf
+        have hle := hle.2
+        ileft; ipureintro; omega
+  ispecialize Hrow2 $$ Hfa
+  -- the file at the new generation
+  obtain ⟨⟨Sc, okc, hasc, nec⟩, hfc⟩ := hfs
+  have hSc : Sf = Sc := Hf.sem_eq.symm.trans hasc.sem_eq
+  subst hSc
+  have hfs' := backend.theFs_eq GF (S := Sf) (ok := Of) (has := Hf) (ne := nec)
+  ihave Hfh : backend.fileHolds (hG := ⟨G, etcd_dist.atCtx L'⟩) (config.backendPathOf cfg.DataDir') k.Dn
+      $$ [Hf Hp Hc Hnm]
+  · unfold backend.fileHolds
+    rw [backend.onFs_some hfs']
+    unfold backend.fileHoldsF
+    iexists k.h.R, config.snapDirOf cfg.DataDir', go!"db", DFrac.own q, k.J, qc, namesOf V' k.J (.only [go!"db"])
+    isplitr; · ipureintro; exact ⟨bootSnap.backendPathOf_child _, bootSnap.nameOk_db, hfit⟩
+    iframe Hosi Hsh' Hp Hc Hnm
+    unfold bbolt.nameHolds
+    ileft
+    iexists k.i0
+    ihave Hm := fileHoldsMDur_holds (hG := ⟨G, etcd_dist.atCtx L'⟩) k.i0 k.Dn $$ Hf
+    iframe Hm
+    ipureintro
+    rw [memberCrash.namesOf_only_cur]; exact hdb
+  imodintro
+  iexists i, A, k.Dn, m
+  isplitl [Hrs Hnv Hcert Hcl]
+  · iunfold memberCrash.memberDurOut
+    iframe Hrs Hnv Hcert Hsd Hcl
+    ipureintro; exact hdo
+  iunfold memberImageRowsR
+  isplitr [Hfh Hrow2 Hauth]
+  · iunfold bkImg
+    iframe Hlb Hconf
+    isplitr; · ipureintro; exact hp
+    isplitr
+    · icases Hmv with ⟨%u, #Hu⟩
+      iexists u
+      iapply (mvcc.api.mvccImage_gen G L L' k.Dn _ _ u).1
+      iexact Hu
+    iapply (show confRowW (hG := ⟨G, etcd_dist.atCtx L⟩) k.γ.cl i k.Dn m ⊢
+      confRowW (hG := ⟨G, etcd_dist.atCtx L'⟩) k.γ.cl i k.Dn m from .rfl)
+    iexact Hrow
+  iframe Hfh
+  iexists c
+  iframe Hrow2 Hauth
+
+end keepBc
+
 end bkImage
 end EtcdGrove
 end Perennial
