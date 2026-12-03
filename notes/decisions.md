@@ -43179,6 +43179,19 @@ the statement file holding the trusted definitions (vr's); older examples conver
 - **Retirement (S5)**: per registered type, `PbCodecOk` proved (as `walpb.Record`'s); then `pbModelOf` a
   definition over the proved instances and `pbRegistryOk` a theorem by cases.
 
+- **Review (2026-12-03, fresh `axiom` review, `/shared/tmp/zeldovich-proving-3/pb37/review-pbreg/review.md`).**
+  Sound at the six registered types, no counterexample (Go tests against protobuf-go v1.36.12 and the raft fork:
+  stale nested caches, 3000×8 concurrent size/marshal rounds sharing levels, enum round trips, the `2 * len`
+  decode bound, worst 1.967). Three changes made: (F1) `fresh` cannot be defined over today's `roC` (the
+  hidden-field invariants leave `sizeCache` unconstrained), so the law holds of the programs whose only cache
+  stores are the generated `PbModelSize`'s through the listed shapes, not of arbitrary GooseLang; the axiom's
+  docstring says so, and S5 needs per-level cache ghost state before `PbCodecOk` is a theorem at `Message`,
+  `walpb.Snapshot`, `ClientBatch`; (F2) `PbCacheFresh.lean`'s list names `PbCodecOk`'s cached append;
+  (F3) `etc/cachedsize-check.py` also lists every direct use of `PbModelSize`/`PbModelAppend` (all generated
+  bodies, method sets, or specs of the methods today). Target 2 (the `pbMsg` frozen unknown fields of the
+  returning axioms) sound, as `notes/axiom-review/pbmsg-uf-frozen.md`; `pbHsC_reg`'s docstring records why
+  `HardState`'s `decC` must stay owned.
+
 ## protobuf-go's size cache under `UseCachedSize`: a persistent freshness witness (2026-12-02 · #37 S3, coordinator-E's choice of design (B), #37 7361624251 · branch `pb37-cached/2026-12-02`)
 
 grpc's `codecV2.Marshal` (#81 K-a) runs `proto.Size(m)`, then a `UseCachedSize` `Marshal` (below 1 KiB) or
