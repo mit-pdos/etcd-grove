@@ -266,6 +266,8 @@ NOT_NOAX = {"Proof.go_etcd_io.raft.v3.raftpb.CCEnumName", "Proof.go_etcd_io.raft
             "Spec.go_etcd_io.raft.v3.raftpb.HardState__PbModelDecodeField",
             "Spec.go_etcd_io.raft.v3.raftpb.HardState__PbModelIsInit",
             "Spec.go_etcd_io.raft.v3.raftpb.HardState__PbModelUnmarshal",
+            # (pb37-hscar, 2026-12-03) `HardState`'s `PbModelIsNil` (for `pbHsC_codecOk`), the same reason
+            "Spec.go_etcd_io.raft.v3.raftpb.HardState__PbModelIsNil",
             # (pb37-pbmsg, 2026-12-03) the encoder side, the same reason
             "Proof.go_etcd_io.raft.v3.PbEntryEnc",
             "Spec.go_etcd_io.raft.v3.raftpb.Entry__PbModelSize",
@@ -340,7 +342,14 @@ NOT_NOAX = {"Proof.go_etcd_io.raft.v3.raftpb.CCEnumName", "Proof.go_etcd_io.raft
             "Spec.go_etcd_io.raft.v3.raftpb.SnapshotMetadata__PbModelSize",
             "Spec.go_etcd_io.raft.v3.raftpb.SnapshotMetadata__PbModelAppend",
             "Spec.go_etcd_io.raft.v3.raftpb.Snapshot__PbModelSize",
-            "Spec.go_etcd_io.raft.v3.raftpb.Snapshot__PbModelAppend"}
+            "Spec.go_etcd_io.raft.v3.raftpb.Snapshot__PbModelAppend",
+            # (#37 stage S3d, helper pb37-h-msgenc) `Message`'s encoder methods (`PbMsgEnc.lean`)
+            "Proof.go_etcd_io.raft.v3.PbMsgEnc",
+            "Spec.go_etcd_io.raft.v3.raftpb.Message__PbModelSize",
+            "Spec.go_etcd_io.raft.v3.raftpb.Message__PbModelAppend",
+            "Spec.go_etcd_io.raft.v3.raftpb.Message__PbModelIsNil",
+            "Spec.go_etcd_io.raft.v3.raftpb.Message__PbModelMergeFrom",
+            "Spec.go_etcd_io.raft.v3.raftpb.Message__PbModelClone"}
 
 
 def raft_api_roots():

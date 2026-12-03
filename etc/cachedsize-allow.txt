@@ -397,3 +397,10 @@ spec Spec/go_etcd_io/raft/v3/raftpb/SnapshotMetadata__PbModelAppend.lean raftpb.
 spec Spec/go_etcd_io/raft/v3/raftpb/SnapshotMetadata__PbModelSize.lean raftpb.SnapshotMetadata.PbModelSize.spec 1
 spec Spec/go_etcd_io/raft/v3/raftpb/Snapshot__PbModelAppend.lean raftpb.Snapshot.PbModelAppend.spec 1
 spec Spec/go_etcd_io/raft/v3/raftpb/Snapshot__PbModelSize.lean raftpb.Snapshot.PbModelSize.spec 1
+# (#37 S3d, branch pb37-msgenc) the specs of raftpb Message's own PbModelSize/PbModelAppend, and their proofs, which
+# restate the method's triple for the induction over the responses (a response is sized and appended by the method
+# itself): specs of the methods, no other caller (the cached append claims only the encoding or a non-nil error)
+spec Proof/go_etcd_io/raft/v3/raftpb/Message__PbModelAppend.lean raftpb.Message.PbModelAppend.wp_proof 1
+spec Proof/go_etcd_io/raft/v3/raftpb/Message__PbModelSize.lean raftpb.Message.PbModelSize.wp_proof 1
+spec Spec/go_etcd_io/raft/v3/raftpb/Message__PbModelAppend.lean raftpb.Message.PbModelAppend.spec 1
+spec Spec/go_etcd_io/raft/v3/raftpb/Message__PbModelSize.lean raftpb.Message.PbModelSize.spec 1

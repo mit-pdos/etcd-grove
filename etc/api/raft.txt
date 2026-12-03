@@ -351,6 +351,9 @@ importable Proof.go_etcd_io.raft.v3.PbEncLoop
 # (#37 stage S3d) the decoder's vocabulary of `Message`'s `PbModel*` specs (`MsgT`, `msgDecodeC`,
 # `msgDecSt`, `msgLen`, `msgDecSt_freeze`)
 importable Proof.go_etcd_io.raft.v3.PbMsgDec
+# (#37 stage S3d, helper pb37-h-msgenc) the encoder side's vocabulary of `Message`'s `PbModel*` specs
+# (`msgEncC`, moved from rafthttp; `msgOwnCC`, `msgSizeParts`, `msgEncParts`, `msgMergeC`, the step lemmas)
+importable Proof.go_etcd_io.raft.v3.PbMsgEnc
 # (#37 stage S3d) the S3d decoders against S1's (`csDecodeD_eq` ... `msgDecodeRaw_eq`, `msgDecOk_of_decodeC`:
 # a message `PbModelUnmarshal` decodes has `msgDecode`'s wire content)
 importable Proof.go_etcd_io.raft.v3.PbDecRaw

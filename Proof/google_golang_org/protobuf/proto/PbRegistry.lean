@@ -25,12 +25,13 @@ that the instance's encoder is protobuf-go's is the instance's (`enc_ok`, its ve
 witness `fresh` (with its contract `PbFreshOk`: persistent, the cached `PbModelSize(true)` the size, the
 cached append the encoding) is restated from the three cached axioms it replaced (`proto.SizePbFresh`,
 `MarshalAppendCachedPb`, `MarshalCachedPb`, theorems since 2026-12-03). At `walpb.Record` it is defined
-(`recFresh`, a flag in `recHidden`'s invariant), and at `raftpb.Entry` (`entFresh`, the flag in raft's
-`pbMsg`, whose carrier `Entry` has: `PbLevelCells.lean`). **It cannot be defined at the other registered
-types yet**: `raftpb.HardState` and `raftpb.Message` (their `pbMsg` carrier is `False`: the flag is never
-set), `walpb.Snapshot` (`snapHidden`) and QuePaxa's `ClientBatch` (`cbHidden`), whose invariants leave
-the `sizeCache` unconstrained. The cached `PbModelSize(true)` reads the top level's own cache, so even
-`HardState`, which has no message field, is in this set: a GooseLang term that opened its invariant and
+(`recFresh`, a flag in `recHidden`'s invariant), and at `raftpb.Entry` and `raftpb.HardState` (`entFresh`,
+`hsFresh`: the flag in raft's `pbMsg`, whose carrier these types have, `PbLevelCells.lean`; `HardState`'s
+since 2026-12-03). **It cannot be defined at the other registered types yet**: `raftpb.Message` (its
+`pbMsg` carrier is `False`: the flag is never set), `walpb.Snapshot` (`snapHidden`) and QuePaxa's
+`ClientBatch` (`cbHidden`), whose invariants leave the `sizeCache` unconstrained. The cached
+`PbModelSize(true)` reads the top level's own cache, so even a type with no message field was in this set
+until it had a carrier (`HardState`, until 2026-12-03): a GooseLang term that opened its invariant and
 stored a wrong cache would refute the cached size (and, at `Message`, the cached append's `err = nil`).
 The conjunct is true of every program whose only stores to a
 `sizeCache` are the generated `PbModelSize`'s, reached through the shapes `PbCacheFresh.lean` lists
@@ -39,9 +40,10 @@ stays fresh), kept by `etc/cachedsize-check.py`: `sizeCache` is unexported, and 
 only the generated methods store it. It is not valid against arbitrary GooseLang code that opens the
 hidden-field invariant (review of 2026-12-03, F1: `/shared/tmp/zeldovich-proving-3/pb37/review-pbreg/review.md`).
 
-**Checked at two types.** `pbRecordC_codecOk` (`wal/walpb/PbRecordCodecOk.lean`) and `pbEntryC_codecOk`
-(`raft/v3/PbEntryCodecOk.lean`) prove `PbCodecOk` at `walpb.Record`'s and `raftpb.Entry`'s registered
-instances from their methods' proved specs, without this axiom.
+**Checked at three types.** `pbRecordC_codecOk` (`wal/walpb/PbRecordCodecOk.lean`), `pbHsC_codecOk`
+(`wal/RaftModel/PbHardStateCodecOk.lean`, since 2026-12-03) and `pbEntryC_codecOk`
+(`raft/v3/PbEntryCodecOk.lean`) prove `PbCodecOk` at `walpb.Record`'s, `raftpb.HardState`'s and
+`raftpb.Entry`'s registered instances from their methods' proved specs, without this axiom.
 
 **Retirement (S5).** Once every registered type's `PbCodecOk` is proved (S3d: one theorem per type,
 from its methods' proofs, as `walpb.Record`'s; at every other type only after its `roC`'s invariant gains

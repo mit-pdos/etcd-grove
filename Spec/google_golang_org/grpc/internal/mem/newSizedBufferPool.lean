@@ -1,9 +1,10 @@
 /-
-`internal/mem.newSizedBufferPool(size, zero)` (grpc-mem, 2026-11-26): a struct literal, allocated.
+`internal/mem.newSizedBufferPool(size, zero)` (grpc-mem, 2026-11-26; its pool's contract 2026-12-03): a
+struct literal, allocated.
 -/
 module
 
-public import GeneratedProof.google_golang_org.grpc.internal.mem
+public import Proof.google_golang_org.grpc.internal.mem.PoolDefs
 
 @[expose] public section
 
@@ -22,13 +23,14 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
-/-- `newSizedBufferPool(size, zero)` returns a new `*sizedBufferPool` (no ownership is kept: nothing
-reads the pools during initialization). -/
+/-- `newSizedBufferPool(size, zero)` returns a new `*sizedBufferPool` of size `size` (strengthened
+2026-12-03 from `True`: `notes/specs-only/ledger.md`): its fields read-only and its `sync.Pool` empty,
+of `New` `nil`. -/
 abbrev grpc.internal.mem.newSizedBufferPool.spec : Prop :=
   ∀ (size : w64) (zero : Bool),
-  {{ (True : IProp GF) }}
+  {{ isPkgInit (PROP := IProp GF) pkg_id.sync }}
     (App (App (Val (@! google_golang_org.grpc.internal.mem.newSizedBufferPool)) (Val #size)) (Val #zero))
-  {{ (l : Loc), RET #l; True }}
+  {{ (l : Loc), RET #l; grpc.internal.mem.isSizedPool l size }}
 
 end spec
 

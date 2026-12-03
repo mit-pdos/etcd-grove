@@ -36,6 +36,7 @@ axiom auth.NewAuthStore.wp_proof
 axiom auth.authStore.AuthInfoFromTLS.wp_proof
 axiom auth.newTokenProviderJWT.wp_proof
 axiom auth.redactToken.wp_proof
+axiom backend.newBoltLoggerZap.wp_proof
 axiom bcrypt.CompareHashAndPassword.wp_proof
 axiom bcrypt.GenerateFromPassword.wp_proof
 axiom binary.WriteUint8.wp_proof
@@ -97,7 +98,6 @@ axiom proto.MarshalIRR.wp_proof
 axiom proto.MarshalRole.wp_proof
 axiom proto.MarshalUser.wp_proof
 axiom proto.Size.wp_proof
-axiom proto.SizeMessage.wp_proof
 axiom proto.Unmarshal.wp_proof
 axiom proto.UnmarshalRole.wp_proof
 axiom proto.UnmarshalUser.wp_proof
@@ -166,4 +166,3 @@ opaque snap.dirReadOk
 opaque snapDecode
 opaque trace.otelSpan
 opaque v3rpc.ctxCauseOkRaw
-axiom backend.newBoltLoggerZap.wp_proof

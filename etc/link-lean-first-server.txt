@@ -891,7 +891,7 @@ apply_NewUberApplier: @
 # the cluster's `IsIDRemoved` with its body; the trust boundary (D21h (A)): the stats'
 # `RecvAppendReq` and `proto.Size` of a raft message.
 v2stats_ServerStats__RecvAppendReq: =_root_.Perennial.time.wp_Now v2stats_statsQueue__Insert
-proto_SizeMessage:
+proto_SizeMessage: @
 RaftCluster__IsIDRemoved:
 EtcdServer__Process: EtcdServer__Logger RaftCluster__IsIDRemoved EtcdServer__MemberID Message__GetFrom raftpb_Message__GetTo Message__GetType types_ID__String proto_SizeMessage v2stats_ServerStats__RecvAppendReq
 EtcdServer__IsIDRemoved: RaftCluster__IsIDRemoved
