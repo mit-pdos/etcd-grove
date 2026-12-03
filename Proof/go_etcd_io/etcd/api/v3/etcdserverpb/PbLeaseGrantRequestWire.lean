@@ -375,7 +375,7 @@ theorem leaseGrantReqDecodeInto_size : ∀ (n : Nat) (bs : List w8) (c c' : Leas
 theorem leaseGrantReqDecodeC_size {bs : List w8} {c : LeaseGrantReqC} (h : leaseGrantReqDecodeC bs = some c) :
     leaseGrantReqSize c ≤ bs.length := by
   have := leaseGrantReqDecodeInto_size bs.length bs leaseGrantReqEmpty c (Nat.le_refl _) h
-  simpa [leaseGrantReqSize, leaseGrantReqEmpty, lenSize] using this
+  simpa [leaseGrantReqSize, leaseGrantReqEmpty, EtcdPb.lenSize] using this
 
 /-! ## Merging (`PbModelMergeFrom`, `PbModelClone`) -/
 

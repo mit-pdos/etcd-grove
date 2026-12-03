@@ -114,7 +114,7 @@ theorem LeaseRevokeRequest.PbModelSize.wp_proof
       try clear Hif
       have h00 : sint.Z (W64 0) = 0 := rfl
       have hw0 : (W64 0 : w64) = 0 := rfl
-      simp only [leaseRevokeReqSize, lenSize, hw0, Bool.false_eq_true, ite_true, ite_false] at hsz ⊢
+      simp only [leaseRevokeReqSize, EtcdPb.lenSize, hw0, Bool.false_eq_true, ite_true, ite_false] at hsz ⊢
       have hb1' : varintSize 1 = 1 := by simp [varintSize, Wire.varintEnc_lt128]
       try simp only [hb1'] at hsz ⊢
       try simp only [hw0] at *
@@ -241,7 +241,7 @@ theorem LeaseRevokeRequest.PbModelSize.wp_proofOwned
       try clear Hif
       have h00 : sint.Z (W64 0) = 0 := rfl
       have hw0 : (W64 0 : w64) = 0 := rfl
-      simp only [leaseRevokeReqSize, lenSize, hw0, Bool.false_eq_true, ite_true, ite_false] at hsz ⊢
+      simp only [leaseRevokeReqSize, EtcdPb.lenSize, hw0, Bool.false_eq_true, ite_true, ite_false] at hsz ⊢
       have hb1' : varintSize 1 = 1 := by simp [varintSize, Wire.varintEnc_lt128]
       try simp only [hb1'] at hsz ⊢
       try simp only [hw0] at *

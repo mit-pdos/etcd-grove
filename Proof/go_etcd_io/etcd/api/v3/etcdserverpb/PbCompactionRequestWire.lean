@@ -362,7 +362,7 @@ theorem compactReqDecodeInto_size : ∀ (n : Nat) (bs : List w8) (c c' : Compact
 theorem compactReqDecodeC_size {bs : List w8} {c : CompactReqC} (h : compactReqDecodeC bs = some c) :
     compactReqSize c ≤ bs.length := by
   have := compactReqDecodeInto_size bs.length bs compactReqEmpty c (Nat.le_refl _) h
-  simpa [compactReqSize, compactReqEmpty, lenSize] using this
+  simpa [compactReqSize, compactReqEmpty, EtcdPb.lenSize] using this
 
 /-! ## Merging (`PbModelMergeFrom`, `PbModelClone`) -/
 

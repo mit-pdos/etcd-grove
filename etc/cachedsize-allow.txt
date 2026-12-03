@@ -447,3 +447,11 @@ spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseRevokeRequest__PbModelSize.le
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseRevokeResponse__PbModelAppend.lean LeaseRevokeResponse.PbModelAppend.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseRevokeResponse__PbModelSize.lean LeaseRevokeResponse.PbModelSize.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseRevokeResponse__PbModelSize.lean LeaseRevokeResponse.PbModelSize.specOwned 1
+# (#37 S4.3 batch A) DeleteRangeResponse (a repeated message field, PrevKvs): S4.1's nested argument, per
+# element: the frozen Size.spec refuses cached = true without the witness, which covers Header's cache and every
+# element's (delRangeRespSubFresh); a recompute stores the exact size computed from the frozen fields and
+# elements' carriers; specOwned's cached calls read the owned level and the frozen sub-messages under their
+# witnesses.
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/DeleteRangeResponse__PbModelAppend.lean DeleteRangeResponse.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/DeleteRangeResponse__PbModelSize.lean DeleteRangeResponse.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/DeleteRangeResponse__PbModelSize.lean DeleteRangeResponse.PbModelSize.specOwned 1

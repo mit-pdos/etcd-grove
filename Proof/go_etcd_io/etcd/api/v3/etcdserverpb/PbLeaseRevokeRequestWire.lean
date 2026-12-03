@@ -353,7 +353,7 @@ theorem leaseRevokeReqDecodeInto_size : ∀ (n : Nat) (bs : List w8) (c c' : Lea
 theorem leaseRevokeReqDecodeC_size {bs : List w8} {c : LeaseRevokeReqC} (h : leaseRevokeReqDecodeC bs = some c) :
     leaseRevokeReqSize c ≤ bs.length := by
   have := leaseRevokeReqDecodeInto_size bs.length bs leaseRevokeReqEmpty c (Nat.le_refl _) h
-  simpa [leaseRevokeReqSize, leaseRevokeReqEmpty, lenSize] using this
+  simpa [leaseRevokeReqSize, leaseRevokeReqEmpty, EtcdPb.lenSize] using this
 
 /-! ## Merging (`PbModelMergeFrom`, `PbModelClone`) -/
 

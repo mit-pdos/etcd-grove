@@ -500,7 +500,7 @@ theorem delRangeRespStep_size {c c1 : DelRangeRespC} {num wt : Nat} {r r1 : List
             obtain ⟨rfl, rfl⟩ := h
             have h1 := kvDecodeInto_size' hd
             rw [hbl] at h1
-            have hE : kvSize kvEmpty = 0 := by simp [kvSize, kvEmpty, varSize, lenSize]
+            have hE : kvSize kvEmpty = 0 := by simp [kvSize, kvEmpty, varSize, EtcdPb.lenSize]
             rw [hE] at h1
             have h2 := varintSize_mono m (kvSize k') (by omega)
             simp only [delRangeRespSize, kvRepSize_append, kvRecSize, List.length_drop]

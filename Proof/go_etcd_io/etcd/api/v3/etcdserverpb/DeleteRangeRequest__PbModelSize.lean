@@ -136,7 +136,7 @@ theorem DeleteRangeRequest.PbModelSize.wp_proof
         · intro h; subst h; simp at HBl2; word
         · intro h; apply List.eq_nil_of_length_eq_zero; word
       have hw0 : (W64 0 : w64) = 0 := rfl
-      simp only [delRangeReqSize, lenSize, hz1, hz2, hw0, Bool.false_eq_true, ite_true, ite_false] at hsz ⊢
+      simp only [delRangeReqSize, EtcdPb.lenSize, hz1, hz2, hw0, Bool.false_eq_true, ite_true, ite_false] at hsz ⊢
       have hb1' : varintSize 1 = 1 := by simp [varintSize, Wire.varintEnc_lt128]
       try simp only [hb1, hb1'] at hsz ⊢
       try simp only [hw0] at *
@@ -292,7 +292,7 @@ theorem DeleteRangeRequest.PbModelSize.wp_proofOwned
         · intro h; subst h; simp at HBl2; word
         · intro h; apply List.eq_nil_of_length_eq_zero; word
       have hw0 : (W64 0 : w64) = 0 := rfl
-      simp only [delRangeReqSize, lenSize, hz1, hz2, hw0, Bool.false_eq_true, ite_true, ite_false] at hsz ⊢
+      simp only [delRangeReqSize, EtcdPb.lenSize, hz1, hz2, hw0, Bool.false_eq_true, ite_true, ite_false] at hsz ⊢
       have hb1' : varintSize 1 = 1 := by simp [varintSize, Wire.varintEnc_lt128]
       try simp only [hb1, hb1'] at hsz ⊢
       try simp only [hw0] at *

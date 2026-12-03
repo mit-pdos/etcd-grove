@@ -45,7 +45,7 @@ def delRangeReqEnc (c : DelRangeReqC) : List w8 := Wire.encode (delRangeReqRecs 
 
 /-- **protobuf's size of a `DeleteRangeRequest`** (`proto.Size`, the generated `PbModelSize`'s sum). -/
 def delRangeReqSize (c : DelRangeReqC) : Nat :=
-  lenSize c.key + lenSize c.rangeEnd + (if c.prevKv then 2 else 0) + c.uf.length
+  EtcdPb.lenSize c.key + EtcdPb.lenSize c.rangeEnd + (if c.prevKv then 2 else 0) + c.uf.length
 
 /-! ## The encoding's length -/
 
@@ -385,7 +385,7 @@ theorem delRangeReqDecodeInto_size : ∀ (n : Nat) (bs : List w8) (c c' : DelRan
 theorem delRangeReqDecodeC_size {bs : List w8} {c : DelRangeReqC} (h : delRangeReqDecodeC bs = some c) :
     delRangeReqSize c ≤ bs.length := by
   have := delRangeReqDecodeInto_size bs.length bs delRangeReqEmpty c (Nat.le_refl _) h
-  simpa [delRangeReqSize, delRangeReqEmpty, lenSize] using this
+  simpa [delRangeReqSize, delRangeReqEmpty, EtcdPb.lenSize] using this
 
 /-! ## Merging (`PbModelMergeFrom`, `PbModelClone`) -/
 
