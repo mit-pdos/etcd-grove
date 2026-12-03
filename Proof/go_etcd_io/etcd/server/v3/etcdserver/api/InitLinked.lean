@@ -8,8 +8,11 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.Init
 public import Proof.github_com.Masterminds.semver.v3.Init
+public import Proof.go_etcd_io.etcd.api.v3.version.InitLinked
 public import Proof.go_etcd_io.etcd.client.pkg.v3.types.Init
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.InitLinked
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.version.InitLinked
+public import Proof.go_uber_org.zap.InitLinked
 public import Proof.runtime.PkgInitExt
 
 @[expose] public section
@@ -52,15 +55,22 @@ theorem wp_initialize'_res [HasExt reflectExt]
   iintro Hown
   wp_auto
   iapply wp_fupd
+  wp_apply wp_GlobalAlloc (V := Loc) curVersion _ as HcurVersion
   wp_apply wp_GlobalAlloc (V := Loc) enabledMap _ as HenabledMap
   wp_apply wp_GlobalAlloc (V := _root_.Perennial.sync.RWMutex) enableMapMu _ as HenableMapMu
   wp_apply wp_GlobalAlloc (V := Loc) capabilityMaps _ as HcapabilityMaps
   wp_apply (EtcdGrove.initResL_sub _ (EtcdGrove.regResL (GF := GF) regQs)
       (EtcdGrove.regResL (GF := GF) _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.membership.regQs)
       (List.Sublist.map _ (List.Sublist.cons₂ _ (List.Sublist.slnil)))
-      _ _ (_root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.membership.wp_initialize'_res hfips _ Hinit.2.2.2.1))
+      _ _ (_root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.membership.wp_initialize'_res hfips _ Hinit.2.2.2.2.2.2.1))
+    $$ Hown as ⟨Hown, #Hd6⟩
+  wp_apply (EtcdGrove.initResL_carry _ _ _ _ (_root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.wp_initialize'_lb _ Hinit.2.2.2.2.2.1))
+    $$ Hown as ⟨Hown, #Hd5⟩
+  wp_apply (EtcdGrove.initResL_carry _ _ _ _ (_root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.version.wp_initialize'_lb _ Hinit.2.2.2.2.1))
+    $$ Hown as ⟨Hown, #Hd4⟩
+  wp_apply (EtcdGrove.initResL_carry _ _ _ _ (_root_.Perennial.go_etcd_io.etcd.api.v3.version.wp_initialize'_lb _ Hinit.2.2.2.1))
     $$ Hown as ⟨Hown, #Hd3⟩
-  wp_apply (EtcdGrove.initResL_carry _ _ _ _ (_root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.wp_initialize'_lb _ Hinit.2.2.1))
+  wp_apply (EtcdGrove.initResL_carry _ _ _ _ (_root_.Perennial.go_uber_org.zap.wp_initialize'_lb _ Hinit.2.2.1))
     $$ Hown as ⟨Hown, #Hd2⟩
   wp_apply (EtcdGrove.initResL_carry _ _ _ _ (_root_.Perennial.github_com.Masterminds.semver.v3.wp_initialize'_lb _ Hinit.2.1))
     $$ Hown as ⟨Hown, #Hd1⟩
@@ -151,8 +161,50 @@ theorem wp_initialize'_res [HasExt reflectExt]
   wp_apply (wp_mapInsert (K := GoString) (V := Bool) go_etcd_io.etcd.server.v3.etcdserver.api.Capability.ty) $$ He as He
   try wp_auto
   ipersist He
-  imod (go_etcd_io.etcd.server.v3.etcdserver.api.capInit_alloc ⊤ _ _) $$ [HenabledMap HenableMapMu] with #HCI
-  · iframe HenabledMap HenableMapMu; iexact He
+  ipersist Hcm
+  ipersist Hc0
+  ipersist Hc1
+  ipersist Hc2
+  ipersist Hc3
+  ipersist Hc4
+  ipersist Hc5
+  ipersist Hc6
+  ipersist Hc7
+  ipersist Hc8
+  imod (go_etcd_io.etcd.server.v3.etcdserver.api.capInit_alloc ⊤ _ _ _ _) $$ [HenabledMap HenableMapMu HcurVersion HcapabilityMaps] with #HCI
+  · iframe HenabledMap HenableMapMu HcurVersion HcapabilityMaps
+    isplitr
+    · iexact He
+    isplitr
+    · iexact Hcm
+    iapply go_etcd_io.etcd.server.v3.etcdserver.api.capMapsAcc_ins
+    isplitr
+    · iexact Hc8
+    iapply go_etcd_io.etcd.server.v3.etcdserver.api.capMapsAcc_ins
+    isplitr
+    · iexact Hc7
+    iapply go_etcd_io.etcd.server.v3.etcdserver.api.capMapsAcc_ins
+    isplitr
+    · iexact Hc6
+    iapply go_etcd_io.etcd.server.v3.etcdserver.api.capMapsAcc_ins
+    isplitr
+    · iexact Hc5
+    iapply go_etcd_io.etcd.server.v3.etcdserver.api.capMapsAcc_ins
+    isplitr
+    · iexact Hc4
+    iapply go_etcd_io.etcd.server.v3.etcdserver.api.capMapsAcc_ins
+    isplitr
+    · iexact Hc3
+    iapply go_etcd_io.etcd.server.v3.etcdserver.api.capMapsAcc_ins
+    isplitr
+    · iexact Hc2
+    iapply go_etcd_io.etcd.server.v3.etcdserver.api.capMapsAcc_ins
+    isplitr
+    · iexact Hc1
+    iapply go_etcd_io.etcd.server.v3.etcdserver.api.capMapsAcc_ins
+    isplitr
+    · iexact Hc0
+    iapply go_etcd_io.etcd.server.v3.etcdserver.api.capMapsAcc_empty
   iframe Hown
   imodintro
   isplitr
