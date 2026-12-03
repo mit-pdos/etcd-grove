@@ -127,16 +127,10 @@ axiom pbCompactionRequestT_reg
 axiom pbCompactionResponseT_reg
 axiom pbDeleteRangeRequestT_reg
 axiom pbDeleteRangeResponseT_reg
-axiom pbEntryC_reg
-axiom pbHsC_reg
-axiom pbMessageC_reg
 axiom pbPutRequestT_reg
 axiom pbPutResponseT_reg
 axiom pbRangeRequestT_reg
 axiom pbRangeResponseT_reg
-axiom pbRecordC_reg
-axiom pbRegistryOk
-axiom pbSnapC_reg
 axiom pbTxnRequestT_reg
 axiom pbTxnResponseT_reg
 axiom pbutil.MustUnmarshalMessage.wp_proof
@@ -251,7 +245,6 @@ opaque membership.peerURLsOk
 opaque metrics.latencyTrackerOk
 opaque mvcc.kvEncode
 opaque noRefusalAt
-opaque pbModelOf
 opaque promUnaryIc
 opaque prometheus.vecLabels
 opaque reflectM.reflSliceV

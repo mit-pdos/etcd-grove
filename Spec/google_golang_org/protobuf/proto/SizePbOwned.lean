@@ -38,9 +38,9 @@ encode.go:52`, `:63-129`) and stores its size + 1 (`cacheStore`); the model's `P
 (`models/protobuf-go/proto/size.go`), whose contract on an owned message is `PbOwnedOk`'s.
 
 **Premises**: `PbCodecOk I` (only its first conjunct is used: `*T` has the generated methods, the
-model's `modelOf`), not the registration `pbModelOf GF I.data.ty = some I`: these specs are theorems
-over premises proved per type, so they take no axiom (not `pbRegistryOk`) and apply to a type before its
-registration (S5); at a registered type `pbRegistryOk` gives `PbCodecOk`. `PbOwnedOk I O`: the owned
+model's `modelOf`), as every generic `proto` spec now takes `PbCodecOk I` (#37 S5;
+until then a registration `pbModelOf GF I.data.ty = some I`, through the axiom `pbRegistryOk`): these specs are
+theorems over premises proved per type. `PbOwnedOk I O`: the owned
 predicates' laws and contracts (never asserted; raft's types have none). The size bound is
 `proto.SizePbFresh.spec`'s. -/
 abbrev proto.SizePbOwned.spec : Prop :=

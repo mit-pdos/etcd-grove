@@ -49,6 +49,7 @@ public import Proof.context.WithTimeoutBackground
 public import RaftTla.Proof.google_golang_org.protobuf.proto.ClonePb
 public import RaftTla.Proof.google_golang_org.protobuf.proto.MarshalBootConfChangeLinked
 public import Perennial.Proof.sync.Link
+public import RaftTla.Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.PbMessageCodecOkLinked
 public import Robustness.Statement
 
 @[expose] public section
@@ -141,6 +142,7 @@ theorem tc_wp_RunConcurrent (h : HarnessOpen) : RunConcurrent.spec (GF := GF) (h
         raftpb.Message.wp_GetType raftpb.Message.wp_GetFrom context.WithTimeoutBackground.wp_proof
         RaftLink.node.wp_Step RaftLink.node.wp_ReportUnreachable)
       below.wp_proof proto.ClonePb.wp_proof RaftLink.node.wp_Ready RaftLink.node.wp_Tick
+      pbMessageC_codecOk_linked
   letI : MemStorReg GF := ⟨default⟩
   letI : StorageModel GF := memStorageModel
   intro _

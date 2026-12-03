@@ -1,12 +1,12 @@
 /-
-`proto.Marshal` of a registered message type at its wire content (per-type models, stage A; the
-stage A prototype's `pbutil/PerTypeMarshal.lean`, made the trust boundary in CP2): over a registered
-pair (`pbModelOf`, `InvProto.lean`). Next to today's `proto.MarshalPb.spec` (CP3 rewires the
+`proto.Marshal` of a message type at its wire content (per-type models, stage A; the
+stage A prototype's `pbutil/PerTypeMarshal.lean`, made the trust boundary in CP2): over a message
+type meeting `PbCodecOk` (`PbCodecOk.lean`; until #37 S5 a registered pair, `pbModelOf`). Next to today's `proto.MarshalPb.spec` (CP3 rewires the
 users). Lean-first.
 -/
 module
 
-public import Proof.google_golang_org.protobuf.proto.InvProto
+public import Proof.google_golang_org.protobuf.proto.PbCodecOk
 
 @[expose] public section
 
@@ -23,7 +23,7 @@ variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
-/-- **`proto.Marshal(m)` of a frozen `*T` of a registered type holding the wire content `c`**, which
+/-- **`proto.Marshal(m)` of a frozen `*T` of a `PbCodecOk` type holding the wire content `c`**, which
 marshals and whose size is below `2^48` (Go's `maxAlloc`): a fresh slice of its encoding
 `pbEncC I c`, and `nil`. What the encoding is comes from the generic `pbEncC_ok` (a theorem from
 the instance's encoder axiom), not from this spec.
@@ -47,7 +47,7 @@ premise excludes. The result is not `nil` for a non-nil `*T` (`l ≠ null`): an 
 `emptyBytesForMessage(m)` (`proto/encode.go:119-146`), the non-nil `emptyBuf[:]` for a valid message;
 a nil `*T` is an invalid message, for which it is `nil`. -/
 abbrev proto.MarshalPb.spec : Prop :=
-  ∀ (I : PbTypeC GF), pbModelOf GF I.data.ty = some I →
+  ∀ (I : PbTypeC GF), PbCodecOk I →
   ∀ (l : Loc) (c : I.data.C), I.data.marshals (I.data.modelOf c) → I.data.size c < 2 ^ 48 →
   {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto ∗ I.data.roC l c }}
     (App (Val (@! google_golang_org.protobuf.proto.Marshal))

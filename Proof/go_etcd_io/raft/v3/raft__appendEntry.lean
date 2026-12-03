@@ -25,6 +25,7 @@ public import Proof.go_etcd_io.raft.v3.PbEntryType
 public import Proof.go_etcd_io.raft.v3.LemmasSendRB
 public import Proof.ReceiptTactics
 public import Proof.go_etcd_io.raft.v3.TracedSend
+public import Proof.google_golang_org.protobuf.proto.PbCodecOk
 
 @[expose] public section
 
@@ -118,7 +119,8 @@ theorem raft.appendEntry.wp_proof
     (wp_raftLog_append : raftLog.append.spec (GF := GF) (hG := hG))
     (wp_raft_send : raft.send.spec (GF := GF) (hG := hG))
     (wp_ClonePb : proto.ClonePb.spec (GF := GF) (hG := hG))
-    (wp_MessageType_Enum : raftpb.MessageType.Enum.spec (GF := GF) (hG := hG)) :
+    (wp_MessageType_Enum : raftpb.MessageType.Enum.spec (GF := GF) (hG := hG))
+    (hEnt : PbCodecOk (pbEntryC (GF := GF))) :
     raft.appendEntry.spec (GF := GF) (hG := hG) := by
   intro c r id s es ents dq m G G1 G2 Hsmall Hnz
   -- (Q8 stage 1, slice 6) the self-acknowledgement's type as the message literal's
@@ -191,7 +193,7 @@ theorem raft.appendEntry.wp_proof
     -- (2026-10-18, D19b stage 5) the receipt of this entry: `proto.Clone`'s resolution
     wp_raise_receipt Hrc
     try wp_auto
-    have wpC := wp_ClonePb pbEntryC pbEntryC_reg le c0
+    have wpC := wp_ClonePb pbEntryC hEnt le c0
     simp only [pbEntryC_ty, pbEntryC_roC, pbEntryC_decC, pbEntryC_C, pbEntryC_modelOf,
       pbEntryC_marshals] at wpC
     wp_apply wpC $$ [$Hc0] as %l' ⟨%c', Hl', %Hc'⟩

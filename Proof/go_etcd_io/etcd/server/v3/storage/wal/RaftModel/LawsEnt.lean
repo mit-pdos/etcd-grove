@@ -14,6 +14,7 @@ public import Spec.google_golang_org.protobuf.proto.MarshalPb
 public import Spec.google_golang_org.protobuf.proto.UnmarshalPb
 public import Spec.google_golang_org.protobuf.proto.SizePb
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.WAL__Save
+public import Proof.google_golang_org.protobuf.proto.PbCodecOk
 
 @[expose] public section
 
@@ -69,7 +70,8 @@ theorem walRaftP_getTerm : WalPbIn.GetTermLaw (walRaftP (GF := GF)) := by
   iapply HΦ; ipureintro; trivial
 
 /-- **`MarshalEntLaw`**, over `proto.Marshal`'s trust-boundary spec at the registered `raftpb.Entry`. -/
-theorem walRaftP_marshalEnt (wp_Marshal : proto.MarshalPb.spec (GF := GF) (hG := hG)) :
+theorem walRaftP_marshalEnt (hEnt : PbCodecOk (pbEntryC (GF := GF)))
+    (wp_Marshal : proto.MarshalPb.spec (GF := GF) (hG := hG)) :
     WalPbIn.MarshalEntLaw (walRaftP (GF := GF)) walRaftMr := by
   intro l e
   simp only [walRaftP]
@@ -78,7 +80,7 @@ theorem walRaftP_marshalEnt (wp_Marshal : proto.MarshalPb.spec (GF := GF) (hG :=
   icases He with ⟨#Hro, %Hs⟩
   obtain ⟨henc, -, hlen⟩ := walEncEnt_small Hs
   wp_auto
-  have wpM := wp_Marshal pbEntryC pbEntryC_reg l (walEntCanon e) trivial Hs
+  have wpM := wp_Marshal pbEntryC hEnt l (walEntCanon e) trivial Hs
   simp only [pbEntryC_ty, pbEntryC_roC, pbEncC_pbEntryC] at wpM
   wp_apply wpM $$ [] as %d ⟨Hd, Hcap, -⟩
   · iframe #
@@ -96,7 +98,8 @@ theorem walRaftP_marshalEnt (wp_Marshal : proto.MarshalPb.spec (GF := GF) (hG :=
 
 /-- **`SizeLaw`** (`Save`'s pre-lock check, fix 0009), over `proto.Size`'s trust-boundary spec at the
 registered `raftpb.Entry`. -/
-theorem walRaftP_size (wp_Size : proto.SizePb.spec (GF := GF) (hG := hG)) :
+theorem walRaftP_size (hEnt : PbCodecOk (pbEntryC (GF := GF)))
+    (wp_Size : proto.SizePb.spec (GF := GF) (hG := hG)) :
     WalPbIn.SizeLaw (walRaftP (GF := GF)) walRaftMr := by
   intro l e
   rw [show (walRaftP (GF := GF)).entIn = walEntIn from rfl]
@@ -104,7 +107,7 @@ theorem walRaftP_size (wp_Size : proto.SizePb.spec (GF := GF) (hG := hG)) :
   iunfold walEntIn at He
   icases He with ⟨#Hro, %Hs⟩
   obtain ⟨henc, -, hlen⟩ := walEncEnt_small Hs
-  have wpS := wp_Size pbEntryC pbEntryC_reg l (walEntCanon e)
+  have wpS := wp_Size pbEntryC hEnt l (walEntCanon e)
   simp only [pbEntryC_ty, pbEntryC_roC, pbEntryC_size] at wpS
   wp_apply wpS $$ [] as %n %Hn
   · iframe #
@@ -116,7 +119,8 @@ theorem walRaftP_size (wp_Size : proto.SizePb.spec (GF := GF) (hG := hG)) :
 
 /-- **`pbutil.MustUnmarshalMessage(e, d)` into a fresh `raftpb.Entry`, of a canonical entry's bytes**:
 the entry holds it, owned. -/
-theorem wp_MustUnmarshalMessage_ent (wp_Unmarshal : proto.UnmarshalPb.spec (GF := GF) (hG := hG))
+theorem wp_MustUnmarshalMessage_ent (hEnt : PbCodecOk (pbEntryC (GF := GF)))
+    (wp_Unmarshal : proto.UnmarshalPb.spec (GF := GF) (hG := hG))
     (l : Loc) (d : GoSlice) (dq : DFrac) (e : EntryM) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.pbutil ∗
         (l ↦ (zero_val go_etcd_io.raft.v3.raftpb.Entry) : IProp GF) ∗
@@ -127,7 +131,7 @@ theorem wp_MustUnmarshalMessage_ent (wp_Unmarshal : proto.UnmarshalPb.spec (GF :
     {{ RET #(); d ↦*{dq} entryEncC (walEntCanon e) ∗ entPtsCC l (DFrac.own 1) (walEntCanon e) }} := by
   wp_start as ⟨Hb, Hd⟩
   wp_auto
-  have wpU := wp_Unmarshal pbEntryC pbEntryC_reg d (entryEncC (walEntCanon e)) dq l
+  have wpU := wp_Unmarshal pbEntryC hEnt d (entryEncC (walEntCanon e)) dq l
   simp only [pbEntryC_ty] at wpU
   wp_apply wpU $$ [Hd Hb] as %err ⟨Hd, %Hok, Hdec⟩
   · iframe; simp only [pbEntryC, pbEntryM]; iexact Hb
@@ -149,7 +153,8 @@ theorem wp_MustUnmarshalMessage_ent (wp_Unmarshal : proto.UnmarshalPb.spec (GF :
 
 /-- **`UnmarshalEntLaw`**, over `proto.Unmarshal`'s trust-boundary spec at the registered
 `raftpb.Entry`. -/
-theorem walRaftP_unmarshalEnt (wp_Unmarshal : proto.UnmarshalPb.spec (GF := GF) (hG := hG)) :
+theorem walRaftP_unmarshalEnt (hEnt : PbCodecOk (pbEntryC (GF := GF)))
+    (wp_Unmarshal : proto.UnmarshalPb.spec (GF := GF) (hG := hG)) :
     WalPbIn.UnmarshalEntLaw (walRaftP (GF := GF)) walRaftU := by
   intro d dq bs e hdec
   simp only [walRaftP]
@@ -159,7 +164,7 @@ theorem walRaftP_unmarshalEnt (wp_Unmarshal : proto.UnmarshalPb.spec (GF := GF) 
   subst hbs
   iapply wp_fupd
   wp_auto
-  wp_apply (wp_MustUnmarshalMessage_ent wp_Unmarshal _ d dq e) $$ [Hd e] as ⟨Hd, He⟩
+  wp_apply (wp_MustUnmarshalMessage_ent hEnt wp_Unmarshal _ d dq e) $$ [Hd e] as ⟨Hd, He⟩
   · iframe
   imod entPtsCC_freeze _ _ _ $$ He with #He
   imodintro

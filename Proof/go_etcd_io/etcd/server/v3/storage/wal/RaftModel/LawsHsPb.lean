@@ -26,6 +26,7 @@ public import Spec.go_etcd_io.etcd.server.v3.storage.wal.ReadAllCallees
 public import Spec.google_golang_org.protobuf.proto.ClonePb
 public import Spec.google_golang_org.protobuf.proto.UnmarshalPb
 public import Perennial.Spec.bytes.HasPrefix
+public import Proof.google_golang_org.protobuf.proto.PbCodecOk
 
 @[expose] public section
 
@@ -86,7 +87,8 @@ theorem hsOwnC_freeze (l : Loc) (c : WalHsC) (E : CoPset) (hu : ufWire hsSchema 
   ipureintro; exact Hn
 
 /-- **`CloneHsLaw`**, over `proto.Clone`'s trust-boundary spec at the registered `raftpb.HardState`. -/
-theorem walRaftP_cloneHs (wp_Clone : proto.ClonePb.spec (GF := GF) (hG := hG)) :
+theorem walRaftP_cloneHs (hHs : PbCodecOk (pbHsC (GF := GF)))
+    (wp_Clone : proto.ClonePb.spec (GF := GF) (hG := hG)) :
     WalPbIn.CloneHsLaw (walRaftP (GF := GF)) := by
   intro p h hp
   rw [show (walRaftP (GF := GF)).hsIn = walHsIn from rfl]
@@ -94,7 +96,7 @@ theorem walRaftP_cloneHs (wp_Clone : proto.ClonePb.spec (GF := GF) (hG := hG)) :
   iunfold walHsIn at Hh
   icases Hh with (%Hn | ⟨%c, #Hro, %Hc⟩)
   · exact absurd Hn.1 hp
-  have hC := wp_Clone pbHsC pbHsC_reg p c
+  have hC := wp_Clone pbHsC hHs p c
   simp only [pbHsC_ty, pbHsC_roC] at hC
   iapply wp_fupd
   wp_apply hC $$ [Hro] as %l' ⟨%c', Hd, %Hp⟩
@@ -118,7 +120,8 @@ theorem walRaftP_cloneHs (wp_Clone : proto.ClonePb.spec (GF := GF) (hG := hG)) :
 
 /-- **`pbutil.MustUnmarshalMessage(&s, d)` into a fresh `raftpb.HardState`, of a canonical hard state's
 bytes**: the hard state holds it, owned. -/
-theorem wp_MustUnmarshalMessage_hs (wp_Unmarshal : proto.UnmarshalPb.spec (GF := GF) (hG := hG))
+theorem wp_MustUnmarshalMessage_hs (hHs : PbCodecOk (pbHsC (GF := GF)))
+    (wp_Unmarshal : proto.UnmarshalPb.spec (GF := GF) (hG := hG))
     (l : Loc) (d : GoSlice) (dq : DFrac) (h : HardStateM) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.pbutil ∗
         (l ↦ (zero_val go_etcd_io.raft.v3.raftpb.HardState) : IProp GF) ∗
@@ -129,7 +132,7 @@ theorem wp_MustUnmarshalMessage_hs (wp_Unmarshal : proto.UnmarshalPb.spec (GF :=
     {{ RET #(); d ↦*{dq} hsEnc (walHsCanon h) ∗ walRaftHsO l h }} := by
   wp_start as ⟨Hb, Hd⟩
   wp_auto
-  have wpU := wp_Unmarshal pbHsC pbHsC_reg d (hsEnc (walHsCanon h)) dq l
+  have wpU := wp_Unmarshal pbHsC hHs d (hsEnc (walHsCanon h)) dq l
   simp only [pbHsC_ty] at wpU
   wp_apply wpU $$ [Hd Hb] as %err ⟨Hd, %Hok, Hdec⟩
   · iframe; simp only [pbHsC, pbHsM]; iexact Hb
@@ -156,7 +159,8 @@ theorem wp_MustUnmarshalMessage_hs (wp_Unmarshal : proto.UnmarshalPb.spec (GF :=
 
 /-- **`WalHsOwn.unmarshal`** of `walRaftHsO`, over `proto.Unmarshal`'s trust-boundary spec at the
 registered `raftpb.HardState` and `MustUnmarshalState`'s body. -/
-theorem walRaftHsO_unmarshal (wp_Unmarshal : proto.UnmarshalPb.spec (GF := GF) (hG := hG)) :
+theorem walRaftHsO_unmarshal (hHs : PbCodecOk (pbHsC (GF := GF)))
+    (wp_Unmarshal : proto.UnmarshalPb.spec (GF := GF) (hG := hG)) :
     ∀ (d : GoSlice) (dq : DFrac) (bs : List w8) (h : HardStateM), walRaftU.decState bs = some h →
       {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ d ↦*{dq} bs }}
         (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.MustUnmarshalState)) (Val #d))
@@ -166,7 +170,7 @@ theorem walRaftHsO_unmarshal (wp_Unmarshal : proto.UnmarshalPb.spec (GF := GF) (
   subst hbs
   wp_start as Hd
   wp_auto
-  wp_apply (wp_MustUnmarshalMessage_hs wp_Unmarshal _ d dq h) $$ [Hd s] as ⟨Hd, Hs⟩
+  wp_apply (wp_MustUnmarshalMessage_hs hHs wp_Unmarshal _ d dq h) $$ [Hd s] as ⟨Hd, Hs⟩
   · iframe
   iapply HΦ
   iframe
@@ -175,7 +179,8 @@ theorem walRaftHsO_unmarshal (wp_Unmarshal : proto.UnmarshalPb.spec (GF := GF) (
 the fork's `fc5c79be4`), `bytes.HasPrefix`'s spec (Perennial's `bytes.wp_HasPrefix`, passed by the linking module) and
 `proto.Unmarshal`'s trust-boundary spec at the registered `raftpb.HardState`: the bytes `walDecDrop` accepts
 start with the magic, and the rest is a canonical hard state's encoding. -/
-theorem walRaftHsO_unmarshalDrop (wp_Unmarshal : proto.UnmarshalPb.spec (GF := GF) (hG := hG))
+theorem walRaftHsO_unmarshalDrop (hHs : PbCodecOk (pbHsC (GF := GF)))
+    (wp_Unmarshal : proto.UnmarshalPb.spec (GF := GF) (hG := hG))
     (wp_HasPrefix : bytes.HasPrefix.spec (GF := GF) (hG := hG)) :
     ∀ (d : GoSlice) (dq : DFrac) (bs : List w8) (h : HardStateM), walRaftU.decDrop bs = some h →
       {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ d ↦*{dq} bs }}
@@ -210,7 +215,7 @@ theorem walRaftHsO_unmarshalDrop (wp_Unmarshal : proto.UnmarshalPb.spec (GF := G
     rw [List.take_of_length_le (by simp; omega), List.drop_left]
   rw [hsub]
   wp_auto
-  have wpU := wp_Unmarshal pbHsC pbHsC_reg (slice.slice d w8 (W64 14) d.len) (hsEnc (walHsCanon h)) dq s_ptr
+  have wpU := wp_Unmarshal pbHsC hHs (slice.slice d w8 (W64 14) d.len) (hsEnc (walHsCanon h)) dq s_ptr
   simp only [pbHsC_ty] at wpU
   wp_apply wpU $$ [H1 s] as %err ⟨H1, %Hok, Hdec⟩
   · iframe; simp only [pbHsC, pbHsM]; iexact s

@@ -74,7 +74,7 @@ theorem cbMarshal_proof : cbMarshal.spec (GF := GF) (hG := hG) := by
   ihave #Hpb : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto $$ []
   · iPkgInit
   wp_auto
-  have Hm := ps.MarshalPb pbClientBatchC pbClientBatchC_reg t (cbOfBatch b)
+  have Hm := ps.MarshalPb pbClientBatchC ps.cbOk t (cbOfBatch b)
     (by show batchOk (cbOfBatch b).model.batch; rw [cbOfBatch_batch b Hbok.1]; exact Hbok)
     (by show (cbEnc (cbOfBatch b)).length < 2 ^ 48; rw [cbEnc_cbOfBatch b Hbok.1]; exact Hsz)
   rw [pbClientBatchC_ty, pbEncC_pbClientBatchC, cbEnc_cbOfBatch b Hbok.1] at Hm

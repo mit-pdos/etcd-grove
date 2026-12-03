@@ -1,8 +1,8 @@
 /-
-`proto.MarshalOptions{UseCachedSize: true}.MarshalAppend` of a registered message type at its wire
+`proto.MarshalOptions{UseCachedSize: true}.MarshalAppend` of a message type at its wire
 content, every level of the message fresh for good (#37 S3, design (B), 2026-12-02; a theorem since
-2026-12-03, over the protobuf model and `pbRegistryOk`), over a registered pair (`pbModelOf`,
-`InvProto.lean`) and the generic, persistent freshness witness of `PbCacheFresh.lean` (as
+2026-12-03, over the protobuf model and the type's `PbCodecOk`), over a message type meeting `PbCodecOk`
+(`PbCodecOk.lean`; until #37 S5 a registered pair, `pbModelOf`) and the generic, persistent freshness witness of `PbCacheFresh.lean` (as
 `proto.SizePbFresh` gives it).
 The generic form of `proto.MarshalAppendCachedRecord.spec` (at `walpb.Record` only, on `roC` alone).
 For grpc's `codecV2.Marshal` (#81 K-a: `proto.Size`, then this at 1 KiB or more, into a pooled buffer of
@@ -33,7 +33,7 @@ variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
-/-- **`o.MarshalAppend(b, m)`, `o` holding `{UseCachedSize: true}`, of a frozen `*T` of a registered
+/-- **`o.MarshalAppend(b, m)`, `o` holding `{UseCachedSize: true}`, of a frozen `*T` of a `PbCodecOk`
 type holding the wire content `c`**, which marshals, every level of it fresh for good (`pbCacheFresh`,
 persistent, as `proto.SizePbFresh` gives it), with the result's length below `2^47`: appends `c`'s
 encoding (`pbEncC I c`) to `b` and returns the result and `nil`. If the result fits `b`'s capacity it is
@@ -64,13 +64,13 @@ unrefreshed levels, which could store a stale-derived parent after another threa
 breaking every other holder's witness (`TestCachedSizeConcurrentStaleExcluded`). With the witness, the
 call reads only refreshed levels: the global argument of `PbCacheFresh.lean`, which lists every spec
 that runs a `UseCachedSize` size or marshal (specs, translated code and trusted models: grpc's
-`codecV2`) and why each is consistent with it, and the condition on registered types (`roC` freezes
-every level; true of every instance today). Measured:
+`codecV2`) and why each is consistent with it, and the condition on the types (`roC` freezes
+every level; true of every instance today, which their `PbCodecOk` proofs need). Measured:
 `TestCachedSizeFreshWitness` (two roots sharing a sub-message, each sized, then marshalled with
 `UseCachedSize` concurrently and repeatedly, against concurrent field readers, `Size` and default
 `Marshal`). The size bound is `proto.MarshalAppendPb.spec`'s (the grown allocation below `maxAlloc`). -/
 abbrev proto.MarshalAppendCachedPb.spec : Prop :=
-  ∀ (I : PbTypeC GF), pbModelOf GF I.data.ty = some I →
+  ∀ (I : PbTypeC GF), PbCodecOk I →
   ∀ (o : Loc) (dq : DFrac) (l : Loc) (c : I.data.C) (b : GoSlice) (xs : List w8),
   I.data.marshals (I.data.modelOf c) → xs.length + I.data.size c < 2 ^ 47 →
   {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto ∗

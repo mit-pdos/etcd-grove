@@ -14,8 +14,4 @@
 roots ^Proof/go_etcd_io/etcd/server/v3/storage/wal/Link\.lean
 axiom fmt.ErrorfStrs.wp_proof
 axiom fmt.SscanfWalName.wp_proof
-axiom pbRecordC_reg
-axiom pbRegistryOk
-axiom pbSnapC_reg
 axiom time.Time.Format.wp_proofBroken
-opaque pbModelOf
