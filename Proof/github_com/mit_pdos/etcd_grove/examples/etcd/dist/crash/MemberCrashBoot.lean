@@ -212,6 +212,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
   imod token_alloc (GF := etcdDistGF) with ⟨%γb, Htkb⟩
   imod inv_alloc memberCrash.memberGenN ⊤ (iprop(memberGen (memberClD c d boot) (memberCfgD d i) (memberIdD d i) ∨
     (£ 1 ∗ token (GF := etcdDistGF) γb ∗ ∃ (r γd : GName) (Sr : RaftState) (kr : SrvKeepKey etcdDistGF) (γph γt : GName),
+      ⌜memberCrash.memberKrOk (memberClD c d boot).γk kr⌝ ∗
       srvKeepInv (lctx := lctx) { (memberClD c d boot).γ with reg := r } (memberIdD d i) (memberCfgD d i).DataDir' γd Sr
         (memberCrash.memberKbOf (memberIdD d i) KeepB ⟨fl, lctx, nh, gs, th, cr⟩)
         (memberCrash.memberKbcOf (memberIdD d i) KeepBc ⟨fl, lctx, nh, gs, th, cr⟩) kr γph γt
@@ -333,6 +334,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
               iframe Hl1 Htkb
               iexists r, γd, RaftState.init, srvKeyF ρ, γph, γt
               iframe Hkinv Htkt
+              ipureintro; exact memberCrash.memberKrOk_keyF Hkc
             imodintro
             iframe Hnc
             -- a fresh lessor name and its slot (lessor option (3); P4-33: in the first start's arm only)
@@ -687,6 +689,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
               iframe Hl1 Htkb
               iexists r, γd', S, srvKeyR ρo γm D, γph, γt
               iframe Hkinv Htkt
+              ipureintro; exact memberCrash.memberKrOk_keyR γm D (kvCongr_trans Hrno.2.1 Hkc)
             imodintro
             iframe Hnc
             -- (P4-33) `bootstrap`'s crash contract at the ambient instance (P4-31's lesson)

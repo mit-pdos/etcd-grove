@@ -77,9 +77,10 @@ initialization gives it) and the generation's `memberGen`, an update to `NewServ
   incarnation `ρo` that wrote the files, and the image the crash left (`srvCrashImage`);
 in both, the KV names agree with the cluster's (`kvCongr`).
 To be proved from `memberBoot_of_slice` (`etcdstart/AllocN.lean:360`) and `memberRestartFacts_alloc`
-(`etcdstart/Restart.lean:226`). **Note for P3:** the restart case's `kvCongr ρ.rd.kv C.γk` needs `memberRestart`
-to carry `⌜kvCongr ρo.rd.kv C.γk⌝` (a pure row; `restartNames` keeps it), which T7's crash law then gives from
-`memberKeepR`'s names (`k.ρo`); today neither carries it.
+(`etcdstart/Restart.lean:226`); proved as `memberGen_boot_law_holds` (`MemberBootHolds.lean`, P3-2). The restart
+case's `kvCongr ρ.rd.kv C.γk` comes from `memberRestart`'s `⌜kvCongr ρo.rd.kv C.γk⌝` (`restartNames` keeps it),
+which the crash laws give from the keeps' `kvCongr k.ρo.rd.kv C.γk` (`memberKeepR`/`memberKeepRc`), which the keep
+slot's key gives (`memberKrOk`, recorded by the boot in the generation slot).
 **Its mask** (P4-20, decided by etcd-grove-03): `⊤ \ ↑memberCrash.memberGenN`, so that the run updates with the
 generation slot open (the slot holds `memberGen` until the keep slot is allocated, for a crash in between). Not
 any mask: the restart's names open the identifier cluster's invariant (`memberRestartFacts_alloc`, at a mask
@@ -129,7 +130,7 @@ plans, `memberKeepRc C cfg id KeepBc` is `memberKeepR C cfg id KeepBc` and this 
 def memberKeepRc (C : etcd_dist.MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64)
     (KeepBc : SrvKN GF → IProp GF) : IProp GF :=
   iprop(∃ k : SrvKN GF,
-    ⌜srvKNOk C.γ id cfg.DataDir' k⌝ ∗
+    ⌜srvKNOk C.γ id cfg.DataDir' k ∧ kvCongr k.ρo.rd.kv C.γk⌝ ∗
     etcdstart.memberRestartFacts k.γ k.ρo id ∗ srvDurKeep k.γ id k.νk k.h ∗ srvWalKeep k.h ∗
     srvSnapKeepK k cfg.DataDir' ∗ osSpineDur k.jd [go!"member", go!"snap"] k.J ∗ KeepBc k)
 
@@ -245,7 +246,7 @@ theorem memberGenS_crash_law_holds (C : etcd_dist.MemberCl)
   -- the stopped case: T7's restart case with T10's two phases in place of `memberDbNamed.law`, `dbCrash` and
   -- `memberImage.law`
   iunfold memberKeepRc at HR
-  icases HR with ⟨%k, %hk, #Hrf, Hdur, Hwal, Hsnap, #Hsp, HKB⟩
+  icases HR with ⟨%k, ⟨%hk, %hkc⟩, #Hrf, Hdur, Hwal, Hsnap, #Hsp, HKB⟩
   obtain ⟨γ, ρo, ⟨⟨ext, semOk, has, W, Sio, sat, satL, cov, R, jr, r, dir, fits, covP⟩, inj, w, γw, md, γh⟩,
     νk, cid, γb, ki0, Dl, Dn, J, γd, γm, jd⟩ := k
   obtain ⟨⟨rr, hγ⟩, hdir, hmd, hsl, ⟨c, hfs⟩, hdR, hrR, hrne, hunder, hsd, hfit⟩ := hk
@@ -384,7 +385,7 @@ theorem memberGenS_crash_law_holds (C : etcd_dist.MemberCl)
   iunfold etcd_dist.memberRestart
   iexists { ρo with rd := { ρo.rd with raft := ⟨{ γ with reg := r' }, [], W64 0⟩ } }, { γ with reg := r' }
   isplitr
-  · ipureintro; exact ⟨r', by subst hγ; rfl⟩
+  · ipureintro; exact ⟨⟨r', by subst hγ; rfl⟩, hkc⟩
   isplitl [Hrf'']
   · iexact Hrf''
   iunfold srvCrashImage

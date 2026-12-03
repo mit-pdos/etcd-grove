@@ -31,13 +31,6 @@ namespace etcd_dist
 
 open Iris Iris.BI Iris.ProofMode go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver etcdstart
 
-/-- `kvCongr` is transitive. -/
-theorem kvCongr_trans {a b c : KVNames} (h : kvCongr a b) (h' : kvCongr b c) : kvCongr a c := by
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12⟩ := h
-  obtain ⟨g1, g2, g3, g4, g5, g6, g7, g8, g9, g10, g11, g12⟩ := h'
-  exact ⟨h1.trans g1, h2.trans g2, h3.trans g3, h4.trans g4, h5.trans g5, h6.trans g6, h7.trans g7,
-    h8.trans g8, h9.trans g9, h10.trans g10, h11.trans g11, h12.trans g12⟩
-
 /-- The identifier cluster's namespace is inside the boot law's mask. -/
 theorem idClusterN_sub_bootMask :
     (↑idClusterN : CoPset) ⊆ ⊤ \ ↑memberCrash.memberGenN := by
@@ -77,8 +70,17 @@ theorem memberGen_boot_law_holds (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3
     isplitr [Hmb Hwal]
     · ipureintro; exact Hρ.2.2.2.2.2
     iframe Hmb Hwal
-  · -- a restart
-    sorry
+  · -- a restart: the new incarnation's names, `kvCongr` to the cluster's through the writer's
+    iunfold memberRestart at Hrest
+    icases Hrest with ⟨%ρo, %γ', ⟨%Hγ', %Hkc⟩, #Hrf, Himg⟩
+    imod (memberRestartFacts_alloc mvcc.api.mvccApi_names_nonempty_law_holds γ' ρo id
+        (⊤ \ ↑memberCrash.memberGenN) idClusterN_sub_bootMask) $$ Hrf with ⟨%ρ, %E₀, %Φs, %Hrn, Hrb⟩
+    imodintro
+    iright
+    iexists ρo, ρ, E₀, Φs, γ'
+    isplitr [Hrb Himg]
+    · ipureintro; exact ⟨Hγ', Hrn, kvCongr_trans Hrn.2.1.symm Hkc⟩
+    iframe Hrb Himg
 
 end boot
 

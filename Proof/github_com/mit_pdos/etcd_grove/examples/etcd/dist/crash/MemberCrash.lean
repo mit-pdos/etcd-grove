@@ -747,7 +747,7 @@ directory below it, `snapDirOf dd` the path `dd/member/snap`, and its index file
 def memberKeepR (C : etcd_dist.MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64)
     (KeepB : SrvKN GF → IProp GF) : IProp GF :=
   iprop(∃ k : SrvKN GF,
-    ⌜srvKNOk C.γ id cfg.DataDir' k⌝ ∗
+    ⌜srvKNOk C.γ id cfg.DataDir' k ∧ kvCongr k.ρo.rd.kv C.γk⌝ ∗
     etcdstart.memberRestartFacts k.γ k.ρo id ∗ srvDurKeep k.γ id k.νk k.h ∗ srvWalKeep k.h ∗
     backend.dbCrashKeep k.γb k.i0 k.Dl k.Dn ∗
     srvSnapKeepK k cfg.DataDir' ∗ osSpineDur k.jd [go!"member", go!"snap"] k.J ∗ KeepB k)
@@ -1008,7 +1008,7 @@ theorem memberGen_crash_law_holds (C : etcd_dist.MemberCl)
     iexact Hm
   -- the restart case
   iunfold memberKeepR at HR
-  icases HR with ⟨%k, %hk, #Hrf, Hdur, Hwal, Hdb, Hsnap, #Hsp, HKB⟩
+  icases HR with ⟨%k, ⟨%hk, %hkc⟩, #Hrf, Hdur, Hwal, Hdb, Hsnap, #Hsp, HKB⟩
   obtain ⟨γ, ρo, ⟨⟨ext, semOk, has, W, Sio, sat, satL, cov, R, jr, r, dir, fits, covP⟩, inj, w, γw, md, γh⟩,
     νk, cid, γb, i0, Dl, Dn, J, γd, γm, jd⟩ := k
   obtain ⟨⟨rr, hγ⟩, hdir, hmd, hsl, ⟨c, hfs⟩, hdR, hrR, hrne, hunder, hsd, hfit⟩ := hk
@@ -1150,7 +1150,7 @@ theorem memberGen_crash_law_holds (C : etcd_dist.MemberCl)
   iunfold etcd_dist.memberRestart
   iexists { ρo with rd := { ρo.rd with raft := ⟨{ γ with reg := r' }, [], W64 0⟩ } }, { γ with reg := r' }
   isplitr
-  · ipureintro; exact ⟨r', by subst hγ; rfl⟩
+  · ipureintro; exact ⟨⟨r', by subst hγ; rfl⟩, hkc⟩
   isplitl [Hrf'']
   · iexact Hrf''
   iunfold srvCrashImage

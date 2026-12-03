@@ -68,6 +68,20 @@ def memberKeepFOf (C : etcd_dist.MemberCl) (cfg : go_etcd_io.etcd.server.v3.conf
     srvKeepAt { C.γ with reg := r } id cfg.DataDir' γd Sr (memberKbOf id KeepB L) (memberKbcOf id KeepBc L) kr ph) ∨
     ▷ etcd_dist.memberGen C cfg id)
 
+/-- **The keep slot's key names KV names `kvCongr` to the cluster's `γk`** (P3-2): every witness the key holds of
+was written by names `kvCongr` to `γk`. The boot records it in the generation slot (a first start's key `srvKeyF ρ`
+and a restart's `srvKeyR ρo γm D`, at `memberGen_boot.law`'s `kvCongr`), and the keep passes it to `memberRestart`. -/
+def memberKrOk (γk : KVNames) (kr : SrvKeepKey GF) : Prop :=
+  ∀ ph (k : SrvKN GF), kr ph k → kvCongr k.ρo.rd.kv γk
+
+theorem memberKrOk_keyF {γk : KVNames} {ρ : ReqNames} (h : kvCongr ρ.rd.kv γk) :
+    memberKrOk (GF := GF) γk (srvKeyF ρ) := by
+  intro _ k hk; unfold srvKeyF at hk; rw [hk]; exact h
+
+theorem memberKrOk_keyR {γk : KVNames} {ρo : ReqNames} (γm : GName) (D : backend.Data)
+    (h : kvCongr ρo.rd.kv γk) : memberKrOk (GF := GF) γk (srvKeyR ρo γm D) := by
+  intro _ k hk; unfold srvKeyR at hk; rw [hk.1]; exact h
+
 /-- `srvKNOk` reads the registry name only through its own `∃ r`: a witness of the names with any registry is
 one of the names (P4-23). -/
 theorem srvKNOk_reg {γ : SrvRaft} {r : GName} {id : w64} {dd : GoString} {k : SrvKN GF}
@@ -80,7 +94,7 @@ theorem srvKNOk_reg {γ : SrvRaft} {r : GName} {id : w64} {dd : GoString} {k : S
 `memberKeepRc` (closed backend). -/
 theorem memberKeepS_of_srvKeepAt (C : etcd_dist.MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (id : w64) (r γd : GName) (Sr : RaftState) (KeepB KeepBc : GooseLocalGS GF → SrvKN GF → IProp GF)
-    (kr : SrvKeepKey GF) (L : GooseLocalGS GF) (ph : SrvKeepPh) :
+    (kr : SrvKeepKey GF) (L : GooseLocalGS GF) (ph : SrvKeepPh) (hkr : memberKrOk C.γk kr) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
     memberClusterFacts C ∗ £ 1 ∗
       srvKeepAt { C.γ with reg := r } id cfg.DataDir' γd Sr (memberKbOf id KeepB L) (memberKbcOf id KeepBc L) kr ph ⊢
@@ -119,37 +133,37 @@ theorem memberKeepS_of_srvKeepAt (C : etcd_dist.MemberCl) (cfg : go_etcd_io.etcd
       iframe Hcf Hlc
       iright
       simp only [srvKeepAt, ite_true]
-      icases Hk with ⟨%k, ⟨%hk, -⟩, ⟨Hdur, Hwal⟩, Hsnap, Hsp, Hkb⟩
+      icases Hk with ⟨%k, ⟨%hk, %hkk⟩, ⟨Hdur, Hwal⟩, Hsnap, Hsp, Hkb⟩
       iunfold memberKbOf at Hkb
       icases Hkb with ⟨Hrf, Hdb, Hb⟩
       iunfold memberKeepR
       iexists k
       iframe Hrf Hdur Hwal Hdb Hsnap Hsp Hb
-      ipureintro; exact srvKNOk_reg hk
+      ipureintro; exact ⟨srvKNOk_reg hk, hkr _ _ hkk⟩
     | false =>
       iright
       ileft
       iframe Hcf Hlc
       simp only [srvKeepAt, Bool.false_eq_true, ite_false, ite_true]
-      icases Hk with ⟨%k, ⟨%hk, -⟩, ⟨Hdur, Hwal⟩, Hsnap, Hsp, Hkb⟩
+      icases Hk with ⟨%k, ⟨%hk, %hkk⟩, ⟨Hdur, Hwal⟩, Hsnap, Hsp, Hkb⟩
       iunfold memberKbcOf at Hkb
       icases Hkb with ⟨Hrf, Hb⟩
       iunfold memberKeepRc
       iexists k
       iframe Hrf Hdur Hwal Hsnap Hsp Hb
-      ipureintro; exact srvKNOk_reg hk
+      ipureintro; exact ⟨srvKNOk_reg hk, hkr _ _ hkk⟩
   | stopped =>
     iright
     ileft
     iframe Hcf Hlc
     simp only [srvKeepAt]
-    icases Hk with ⟨%k, ⟨%hk, -⟩, Hdur, Hwal, Hsnap, Hsp, Hkb⟩
+    icases Hk with ⟨%k, ⟨%hk, %hkk⟩, Hdur, Hwal, Hsnap, Hsp, Hkb⟩
     iunfold memberKbcOf at Hkb
     icases Hkb with ⟨Hrf, Hb⟩
     iunfold memberKeepRc
     iexists k
     iframe Hrf Hdur Hwal Hsnap Hsp Hb
-    ipureintro; exact srvKNOk_reg hk
+    ipureintro; exact ⟨srvKNOk_reg hk, hkr _ _ hkk⟩
 
 /-- **The crash handler's step on the slot** (P4-4, option 1): with the handler's later credit, the slot's crash
 token and `crashed` of `L`, the slot opened (its content: `srvKeepInv_crash`, the later stripped by the handler's
@@ -157,7 +171,7 @@ credit), closed on its crashed side, and the content turned into `memberKeepS` (
 one of the slot's two credits); the other credit is left for the crash law (`memberGen_crash.law`'s `£ 1`). -/
 theorem memberKeepS_of_srvKeepInv (C : etcd_dist.MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (id : w64) (r γd : GName) (Sr : RaftState) (KeepB KeepBc : GooseLocalGS GF → SrvKN GF → IProp GF)
-    (kr : SrvKeepKey GF) (γph γt : GName) (L : GooseLocalGS GF) :
+    (kr : SrvKeepKey GF) (γph γt : GName) (L : GooseLocalGS GF) (hkr : memberKrOk C.γk kr) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
     memberClusterFacts C ∗ £ 1 ∗
       srvKeepInv (lctx := lctx) { C.γ with reg := r } id cfg.DataDir' γd Sr (memberKbOf id KeepB L) (memberKbcOf id KeepBc L) kr
@@ -173,7 +187,7 @@ theorem memberKeepS_of_srvKeepInv (C : etcd_dist.MemberCl) (cfg : go_etcd_io.etc
   icases (lc_split (n := 1) (m := 1)).1 $$ Hlc2 with ⟨Hl1, Hl2⟩
   imodintro
   iframe Hl1
-  iapply memberKeepS_of_srvKeepAt C cfg id r γd Sr KeepB KeepBc kr L ph
+  iapply memberKeepS_of_srvKeepAt C cfg id r γd Sr KeepB KeepBc kr L ph hkr
   iframe Hcf Hl2 Hat
 
 /-- **The generation slot** (P4-16; decided by etcd-grove-03, `notes/etcd-crash-t7.md` § "P4-15"): allocated at
@@ -188,7 +202,7 @@ def memberGenSlot (C : etcd_dist.MemberCl) (cfg : go_etcd_io.etcd.server.v3.conf
   letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
   inv memberGenN iprop(etcd_dist.memberGen C cfg id ∨
     (£ 1 ∗ token (GF := GF) γb ∗ ∃ (r γd : GName) (Sr : RaftState) (kr : SrvKeepKey GF) (γph γt : GName),
-      srvKeepInv (lctx := lctx) { C.γ with reg := r } id cfg.DataDir' γd Sr (memberKbOf id KeepB L) (memberKbcOf id KeepBc L) kr
+      ⌜memberKrOk C.γk kr⌝ ∗ srvKeepInv (lctx := lctx) { C.γ with reg := r } id cfg.DataDir' γd Sr (memberKbOf id KeepB L) (memberKbcOf id KeepBc L) kr
         γph γt L ∗ token (GF := GF) γt) ∨
     (crashed (hC := L.goose_crashGS) ∗ token (GF := GF) γh))
 
@@ -221,10 +235,10 @@ theorem memberKeepS_of_genSlot (C : etcd_dist.MemberCl) (cfg : go_etcd_io.etcd.s
   · -- booted: the slot's credit strips the later
     imod Hl1 with Hl1
     imod lc_fupd_elim_later (E := ⊤ \ ↑memberGenN) $$ Hl1 Hb with Hb
-    icases Hb with ⟨%r, %γd, %Sr, %kr, %γph, %γt, #Hk, Ht⟩
+    icases Hb with ⟨%r, %γd, %Sr, %kr, %γph, %γt, %hkr, #Hk, Ht⟩
     imod Hclose $$ [Htk] with -
     · inext; iright; iright; iframe Hcr Htk
-    iapply memberKeepS_of_srvKeepInv C cfg id r γd Sr KeepB KeepBc kr γph γt L
+    iapply memberKeepS_of_srvKeepInv C cfg id r γd Sr KeepB KeepBc kr γph γt L hkr
     iframe Hcf Hlc Hk Hcr Ht
   · -- the handler's own token: impossible
     icases Htk2 with ⟨-, Htk2⟩
