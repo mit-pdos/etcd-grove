@@ -8,6 +8,7 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.messageEnco
 public import Spec.google_golang_org.protobuf.proto.SizePb
 public import Spec.encoding.binary.WriteUint64
 public import Spec.go_etcd_io.etcd.pkg.v3.pbutil.MustMarshalMessage
+public import Proof.google_golang_org.protobuf.proto.PbRegistry
 
 @[expose] public section
 
@@ -36,7 +37,7 @@ theorem rafthttp.messageEncoder.encode.wp_proof
   icases Hb with ⟨%c, #Hc, %Hcb⟩
   obtain ⟨hcm, hcu, hcs, hcsz⟩ := Hcb
   have hm' : MsgMarshals c.model := hcm ▸ hm
-  have wpS := wp_Size pbMessageC pbMessageC_reg ml c
+  have wpS := wp_Size pbMessageC (pbRegistryOk _ pbMessageC_reg) ml c
   simp only [pbMessageC_ty, pbMessageC_roC, pbMessageC_size] at wpS
   ihave %Hp := msgRoC_enc ml c $$ Hc
   obtain ⟨Hw0, hlenc, Hu⟩ := Hp hm' (by omega)
@@ -91,7 +92,7 @@ theorem rafthttp.messageEncoder.encode.wp_proof
     wp_auto
     subst hk
     rw [List.take_of_length_le (by simp [u64Be_length])] at *
-    have wpM := wp_MustMarshalMessage pbMessageC pbMessageC_reg ml c hm' (by simp; omega)
+    have wpM := wp_MustMarshalMessage pbMessageC (pbRegistryOk _ pbMessageC_reg) ml c hm' (by simp; omega)
     simp only [pbMessageC_ty, pbMessageC_roC, pbEncC_pbMessageC] at wpM
     wp_apply wpM $$ [$Hc] as %d ⟨Hd, Hcap, -⟩
     (try wp_auto)

@@ -14,6 +14,7 @@ module
 
 public import QuePaxa.Proof.raxos.Proxy.NetFrames
 public import QuePaxa.Proof.raxos.proto.client.PbClientBatch
+public import Proof.google_golang_org.protobuf.proto.PbRegistry
 
 @[expose] public section
 
@@ -167,7 +168,7 @@ theorem unmarshal_bounded : unmarshalB.spec (GF := GF) (hG := hG) := by
   rw [ite_eq_left_of_eq_true _ _ (eq_true Hsb)]
   ihave Hdsl := (ownSlice_trivial_slice dsl (DFrac.own 1) d2).1 $$ Hdsl
   wp_auto
-  have Hum := ps.UnmarshalPb pbClientBatchC pbClientBatchC_reg (slice.slice dsl w8 (W64 0) dsl.len) d2
+  have Hum := ps.UnmarshalPb pbClientBatchC (_root_.Perennial.EtcdGrove.pbRegistryOk _ pbClientBatchC_reg) (slice.slice dsl w8 (W64 0) dsl.len) d2
     (DFrac.own 1) t
   rw [pbClientBatchC_ty] at Hum
   wp_apply Hum $$ [Hdsl Ht]

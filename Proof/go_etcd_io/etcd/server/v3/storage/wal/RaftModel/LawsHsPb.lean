@@ -26,6 +26,7 @@ public import Spec.go_etcd_io.etcd.server.v3.storage.wal.ReadAllCallees
 public import Spec.google_golang_org.protobuf.proto.ClonePb
 public import Spec.google_golang_org.protobuf.proto.UnmarshalPb
 public import Perennial.Spec.bytes.HasPrefix
+public import Proof.google_golang_org.protobuf.proto.PbRegistry
 
 @[expose] public section
 
@@ -94,7 +95,7 @@ theorem walRaftP_cloneHs (wp_Clone : proto.ClonePb.spec (GF := GF) (hG := hG)) :
   iunfold walHsIn at Hh
   icases Hh with (%Hn | ⟨%c, #Hro, %Hc⟩)
   · exact absurd Hn.1 hp
-  have hC := wp_Clone pbHsC pbHsC_reg p c
+  have hC := wp_Clone pbHsC (pbRegistryOk _ pbHsC_reg) p c
   simp only [pbHsC_ty, pbHsC_roC] at hC
   iapply wp_fupd
   wp_apply hC $$ [Hro] as %l' ⟨%c', Hd, %Hp⟩
@@ -129,7 +130,7 @@ theorem wp_MustUnmarshalMessage_hs (wp_Unmarshal : proto.UnmarshalPb.spec (GF :=
     {{ RET #(); d ↦*{dq} hsEnc (walHsCanon h) ∗ walRaftHsO l h }} := by
   wp_start as ⟨Hb, Hd⟩
   wp_auto
-  have wpU := wp_Unmarshal pbHsC pbHsC_reg d (hsEnc (walHsCanon h)) dq l
+  have wpU := wp_Unmarshal pbHsC (pbRegistryOk _ pbHsC_reg) d (hsEnc (walHsCanon h)) dq l
   simp only [pbHsC_ty] at wpU
   wp_apply wpU $$ [Hd Hb] as %err ⟨Hd, %Hok, Hdec⟩
   · iframe; simp only [pbHsC, pbHsM]; iexact Hb
@@ -210,7 +211,7 @@ theorem walRaftHsO_unmarshalDrop (wp_Unmarshal : proto.UnmarshalPb.spec (GF := G
     rw [List.take_of_length_le (by simp; omega), List.drop_left]
   rw [hsub]
   wp_auto
-  have wpU := wp_Unmarshal pbHsC pbHsC_reg (slice.slice d w8 (W64 14) d.len) (hsEnc (walHsCanon h)) dq s_ptr
+  have wpU := wp_Unmarshal pbHsC (pbRegistryOk _ pbHsC_reg) (slice.slice d w8 (W64 14) d.len) (hsEnc (walHsCanon h)) dq s_ptr
   simp only [pbHsC_ty] at wpU
   wp_apply wpU $$ [H1 s] as %err ⟨H1, %Hok, Hdec⟩
   · iframe; simp only [pbHsC, pbHsM]; iexact s

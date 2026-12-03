@@ -18,6 +18,7 @@ module
 public import QuePaxa.Proof.raxos.Proxy.NetReader
 public import QuePaxa.Proof.raxos.Proxy.MsgBuf
 public import QuePaxa.Proof.raxos.proto.client.PbClientBatch
+public import Proof.google_golang_org.protobuf.proto.PbRegistry
 
 @[expose] public section
 
@@ -74,7 +75,7 @@ theorem cbMarshal_proof : cbMarshal.spec (GF := GF) (hG := hG) := by
   ihave #Hpb : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto $$ []
   · iPkgInit
   wp_auto
-  have Hm := ps.MarshalPb pbClientBatchC pbClientBatchC_reg t (cbOfBatch b)
+  have Hm := ps.MarshalPb pbClientBatchC (_root_.Perennial.EtcdGrove.pbRegistryOk _ pbClientBatchC_reg) t (cbOfBatch b)
     (by show batchOk (cbOfBatch b).model.batch; rw [cbOfBatch_batch b Hbok.1]; exact Hbok)
     (by show (cbEnc (cbOfBatch b)).length < 2 ^ 48; rw [cbEnc_cbOfBatch b Hbok.1]; exact Hsz)
   rw [pbClientBatchC_ty, pbEncC_pbClientBatchC, cbEnc_cbOfBatch b Hbok.1] at Hm

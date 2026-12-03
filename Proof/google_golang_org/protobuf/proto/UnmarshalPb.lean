@@ -2,13 +2,12 @@
 The proof of `Spec/google_golang_org/protobuf/proto/UnmarshalPb.lean` (#37 S3c-generic, 2026-12-03; until
 then the trust-boundary axiom): `Unmarshal(b, m)` is `UnmarshalOptions{RecursionLimit:
 DefaultRecursionLimit}.modelUnmarshal(b, m)`, the default options, so `modelOf(m).PbModelUnmarshal(b)`
-(`models/protobuf-go/proto/model.go`), whose contract at a registered type is `PbCodecOk`'s
-(`pbRegistryOk`, `PbRegistry.lean`).
+(`models/protobuf-go/proto/model.go`), whose contract at the type is `PbCodecOk`'s
+(the premise `PbCodecOk I`).
 -/
 module
 
 public import Spec.google_golang_org.protobuf.proto.UnmarshalPb
-public import Proof.google_golang_org.protobuf.proto.PbRegistry
 public import Proof.google_golang_org.protobuf.proto.PbCodecOkWp
 
 @[expose] public section
@@ -31,7 +30,7 @@ set_option goose.wp.extras true
 
 theorem proto.UnmarshalPb.wp_proof : proto.UnmarshalPb.spec (GF := GF) (hG := hG) := by
   intro I hI b bs dq l
-  obtain ⟨hty, -, fresh, -, -, -, -, wp_Unmarshal, -⟩ := pbRegistryOk I hI
+  obtain ⟨hty, -, fresh, -, -, -, -, wp_Unmarshal, -⟩ := hI
   wp_start as ⟨Hb, Hl⟩
   wp_auto
   wp_method_call

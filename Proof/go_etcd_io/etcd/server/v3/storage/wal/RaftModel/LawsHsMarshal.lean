@@ -11,6 +11,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.wal.RaftModel.PbHardState
 public import Spec.google_golang_org.protobuf.proto.MarshalPb
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.RaftModel.LawsHs
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.RaftModel.LawsHsPb
+public import Proof.google_golang_org.protobuf.proto.PbRegistry
 
 @[expose] public section
 
@@ -55,7 +56,7 @@ theorem walRaftP_marshalHs (wp_Marshal : proto.MarshalPb.spec (GF := GF) (hG := 
   have hlen := walHsCanon_enc_len hs
   have hpos := walHsCanon_enc_pos hs hne
   wp_auto
-  have wpM := wp_Marshal pbHsC pbHsC_reg hp (walHsCanon hs) trivial
+  have wpM := wp_Marshal pbHsC (pbRegistryOk _ pbHsC_reg) hp (walHsCanon hs) trivial
     (by simp only [pbHsC_size, hsSize]; omega)
   simp only [pbHsC_ty, pbHsC_roC, pbEncC_pbHsC] at wpM
   wp_apply wpM $$ [] as %d ⟨Hd, Hcap, -⟩
@@ -87,7 +88,7 @@ theorem walRaftP_marshSt (wp_Marshal : proto.MarshalPb.spec (GF := GF) (hG := hG
   have hlen := walHsCanon_enc_len hs
   wp_func_call
   wp_auto
-  have wpM := wp_Marshal pbHsC pbHsC_reg hp (walHsCanon hs) trivial
+  have wpM := wp_Marshal pbHsC (pbRegistryOk _ pbHsC_reg) hp (walHsCanon hs) trivial
     (by simp only [pbHsC_size, hsSize]; omega)
   simp only [pbHsC_ty, pbHsC_roC, pbEncC_pbHsC] at wpM
   wp_apply wpM $$ [] as %d ⟨Hd, -, %Hdn⟩
@@ -139,7 +140,7 @@ theorem walRaftP_cloneRo (wp_Clone : proto.ClonePb.spec (GF := GF) (hG := hG))
   · imodintro
     iintro %Φ #Hpkg HΦ
     rw [show (walRaftP (GF := GF)).hsIn = walHsIn from rfl]
-    have hC := wp_Clone pbHsC pbHsC_reg p (walHsCanon h)
+    have hC := wp_Clone pbHsC (pbRegistryOk _ pbHsC_reg) p (walHsCanon h)
     simp only [pbHsC_ty, pbHsC_roC] at hC
     iapply wp_fupd
     wp_apply hC $$ [] as %l' ⟨%c', Hd, %Hp⟩
@@ -179,7 +180,7 @@ theorem walRaftP_cloneSt (wp_Clone : proto.ClonePb.spec (GF := GF) (hG := hG))
   imod hsOwnC_freeze p (walHsCanon h) ⊤ hu $$ Hh with #Hro
   ihave #Hre := walRaftP_cloneRo wp_Clone wp_Marshal p h $$ Hro
   rw [show (walRaftP (GF := GF)).hsIn = walHsIn from rfl]
-  have hC := wp_Clone pbHsC pbHsC_reg p (walHsCanon h)
+  have hC := wp_Clone pbHsC (pbRegistryOk _ pbHsC_reg) p (walHsCanon h)
   simp only [pbHsC_ty, pbHsC_roC] at hC
   iapply wp_fupd
   wp_apply hC $$ [] as %l' ⟨%c', Hd, %Hp⟩

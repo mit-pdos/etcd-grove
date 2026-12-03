@@ -1,14 +1,13 @@
 /-
 The proof of `Spec/google_golang_org/protobuf/proto/MarshalPb.lean` (#37 S3c-generic, 2026-12-03; until then
 the trust-boundary axiom): `Marshal(m)` of a non-nil interface is `MarshalOptions{}.modelMarshal(nil,
-modelOf(m))` (`models/protobuf-go/proto/encode.go`, `model.go`: `wp_modelMarshal_pb`, over `PbCodecOk`,
-`pbRegistryOk`), then, for an empty result, `modelEmptyBytes`: `nil` for a nil `*T` (`PbModelIsNil`), else
+modelOf(m))` (`models/protobuf-go/proto/encode.go`, `model.go`: `wp_modelMarshal_pb`, over the premise
+`PbCodecOk I`), then, for an empty result, `modelEmptyBytes`: `nil` for a nil `*T` (`PbModelIsNil`), else
 `emptyBuf[:]`, non-nil since `emptyBuf`'s address is not (`proto`'s package fact).
 -/
 module
 
 public import Spec.google_golang_org.protobuf.proto.MarshalPb
-public import Proof.google_golang_org.protobuf.proto.PbRegistry
 public import Proof.google_golang_org.protobuf.proto.PbCodecOkWp
 
 @[expose] public section
@@ -31,7 +30,7 @@ set_option goose.wp.extras true
 
 theorem proto.MarshalPb.wp_proof : proto.MarshalPb.spec (GF := GF) (hG := hG) := by
   intro I hI l c hm hs
-  have hok := pbRegistryOk I hI
+  have hok := hI
   obtain ⟨hty, -, fresh, -, -, -, wp_IsNil, -, -⟩ := id hok
   wp_start as #Hro
   ihave %Hnn := google_golang_org.protobuf.proto_emptyBuf_of_pkgInit $$ Hpkg

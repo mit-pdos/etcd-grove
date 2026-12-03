@@ -13,6 +13,7 @@ module
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.ReadAllCallees
 public import Spec.google_golang_org.protobuf.proto.UnmarshalPb
 public import Proof.google_golang_org.protobuf.proto.CloneWalSnapLemmas
+public import Proof.google_golang_org.protobuf.proto.PbRegistry
 
 @[expose] public section
 
@@ -40,7 +41,7 @@ theorem go_etcd_io.etcd.pkg.v3.pbutil.MustUnmarshalMessage.wp_proofWalSnap (U : 
   wp_start as ⟨Hb, Hd⟩
   iapply wp_fupd
   wp_auto
-  have wpU := wp_Unmarshal pbSnapC pbSnapC_reg d bs dq sp
+  have wpU := wp_Unmarshal pbSnapC (pbRegistryOk _ pbSnapC_reg) d bs dq sp
   simp only [pbSnapC_ty] at wpU
   wp_apply wpU $$ [Hd Hb] as %err ⟨Hd, %Hok, Hdec⟩
   · iframe; simp only [pbSnapC, pbSnapM]; iexact Hb

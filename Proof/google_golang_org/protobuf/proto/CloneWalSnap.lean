@@ -13,6 +13,7 @@ module
 public import Spec.google_golang_org.protobuf.proto.CloneWalSnap
 public import Spec.google_golang_org.protobuf.proto.ClonePb
 public import Proof.google_golang_org.protobuf.proto.CloneWalSnapLemmas
+public import Proof.google_golang_org.protobuf.proto.PbRegistry
 
 @[expose] public section
 
@@ -36,7 +37,7 @@ theorem proto.CloneWalSnap.wp_proof (wp_Clone : proto.ClonePb.spec (GF := GF) (h
   unfold walSnapIdTerm
   iintro %Φ ⟨#Hpkg, Hpre⟩ HΦ
   icases Hpre with ⟨%c, Hro, %hs⟩
-  have hC := wp_Clone pbSnapC pbSnapC_reg sp c
+  have hC := wp_Clone pbSnapC (pbRegistryOk _ pbSnapC_reg) sp c
   simp only [pbSnapC_ty, pbSnapC_roC] at hC
   iapply wp_fupd
   wp_apply hC $$ [Hro] as %l' ⟨%c', Hd, %Hp⟩

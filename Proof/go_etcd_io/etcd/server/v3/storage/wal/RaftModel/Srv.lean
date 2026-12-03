@@ -21,6 +21,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.RaftModel.Laws
 public import Proof.go_etcd_io.raft.v3.InvPbLog
+public import Proof.google_golang_org.protobuf.proto.PbRegistry
 
 @[expose] public section
 
@@ -280,7 +281,7 @@ theorem walSrvP_marshalEnt (wp_Marshal : proto.MarshalPb.spec (GF := GF) (hG := 
   have henc := walEncEntW_W hu hpos hs
   have hlen := (walEntW_enc hu hs).2
   wp_auto
-  have wpM := wp_Marshal pbEntryC pbEntryC_reg l c trivial hs
+  have wpM := wp_Marshal pbEntryC (pbRegistryOk _ pbEntryC_reg) l c trivial hs
   simp only [pbEntryC_ty, pbEntryC_roC, pbEncC_pbEntryC] at wpM
   wp_apply wpM $$ [] as %d ⟨Hd, Hcap, -⟩
   · iframe #
@@ -307,7 +308,7 @@ theorem walSrvP_size (wp_Size : proto.SizePb.spec (GF := GF) (hG := hG)) :
   obtain ⟨rfl, hu, hpos, hs⟩ := Hce
   have henc := walEncEntW_W hu hpos hs
   have hlen := (walEntW_enc hu hs).2
-  have wpS := wp_Size pbEntryC pbEntryC_reg l c
+  have wpS := wp_Size pbEntryC (pbRegistryOk _ pbEntryC_reg) l c
   simp only [pbEntryC_ty, pbEntryC_roC, pbEntryC_size] at wpS
   wp_apply wpS $$ [] as %n %Hn
   · iframe #
@@ -331,7 +332,7 @@ theorem wp_MustUnmarshalMessage_entC (wp_Unmarshal : proto.UnmarshalPb.spec (GF 
     {{ RET #(); d ↦*{dq} entryEncC c ∗ entPtsCC l (DFrac.own 1) c }} := by
   wp_start as ⟨Hb, Hd⟩
   wp_auto
-  have wpU := wp_Unmarshal pbEntryC pbEntryC_reg d (entryEncC c) dq l
+  have wpU := wp_Unmarshal pbEntryC (pbRegistryOk _ pbEntryC_reg) d (entryEncC c) dq l
   simp only [pbEntryC_ty] at wpU
   wp_apply wpU $$ [Hd Hb] as %err ⟨Hd, %Hok, Hdec⟩
   · iframe; simp only [pbEntryC, pbEntryM]; iexact Hb

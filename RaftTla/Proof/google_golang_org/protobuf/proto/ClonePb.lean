@@ -2,13 +2,12 @@
 /-
 The proof of `Spec/google_golang_org/protobuf/proto/ClonePb.lean` (#37 S3c-generic, 2026-12-03; until then
 the trust-boundary axiom): `Clone(m)` of a non-nil interface is `modelOf(m).PbModelClone().(Message)`
-(`models/protobuf-go/proto/merge.go`): the type's `PbModelClone`, whose contract at a registered type is
-`PbCodecOk`'s (`pbRegistryOk`, `PbRegistry.lean`), and the assertion to `Message`, which `*T` implements.
+(`models/protobuf-go/proto/merge.go`): the type's `PbModelClone`, whose contract at the type is
+`PbCodecOk`'s (the premise `PbCodecOk I`), and the assertion to `Message`, which `*T` implements.
 -/
 module
 
 public import RaftTla.Spec.google_golang_org.protobuf.proto.ClonePb
-public import RaftTla.Proof.google_golang_org.protobuf.proto.PbRegistry
 public import RaftTla.Proof.google_golang_org.protobuf.proto.PbCodecOkWp
 
 @[expose] public section
@@ -31,7 +30,7 @@ set_option goose.wp.extras true
 
 theorem proto.ClonePb.wp_proof : proto.ClonePb.spec (GF := GF) (hG := hG) := by
   intro I hI l c
-  obtain ⟨hty, htyM, fresh, -, -, -, -, -, wp_Clone⟩ := pbRegistryOk I hI
+  obtain ⟨hty, htyM, fresh, -, -, -, -, -, wp_Clone⟩ := hI
   wp_start as #Hro
   wp_auto
   wp_apply (wp_modelOf_pb I hty l)

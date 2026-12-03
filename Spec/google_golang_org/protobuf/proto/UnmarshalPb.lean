@@ -1,10 +1,10 @@
 /-
-`proto.Unmarshal` into a registered message type at its wire content (per-type models, stage A; the Scope's `[v6]` §3, D1 and D2): the trust boundary (`google.golang.org/protobuf` is
-names-only), stated over a registered pair (`pbModelOf`, `InvProto.lean`). Lean-first.
+`proto.Unmarshal` into a message type at its wire content (per-type models, stage A; the Scope's `[v6]` §3, D1 and D2): the trust boundary (`google.golang.org/protobuf` is
+names-only), stated over a message type meeting `PbCodecOk` (`PbCodecOk.lean`; until #37 S5 a registered pair, `pbModelOf`). Lean-first.
 -/
 module
 
-public import Proof.google_golang_org.protobuf.proto.InvProto
+public import Proof.google_golang_org.protobuf.proto.PbCodecOk
 
 @[expose] public section
 
@@ -21,8 +21,8 @@ variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
-/-- **`proto.Unmarshal(b, m)` into a zero `*T` of a registered type** (`I`, under its registration:
-the pair is never the caller's). It returns an error, or `nil` and some wire content `c` of the
+/-- **`proto.Unmarshal(b, m)` into a zero `*T` of a `PbCodecOk` type** (`I`, its generated methods' proved
+contract `PbCodecOk I` the premise). It returns an error, or `nil` and some wire content `c` of the
 decoded message, the `*T` owned holding exactly `c` (the instance's `decC l c`), such that:
 - **D1** (what any successful decode is): `b`'s bytes are an encoding of `c`'s model, `c`'s size is
   at most twice the bytes' length, and `c`'s unknown fields are as the decoder leaves them at every
@@ -55,7 +55,7 @@ are pure. The object is fresh, sharing nothing with `b` (out_size C3: at `Entry`
 is owned since then): overwriting every byte of the input after the decode leaves the decoded
 content unchanged, at `Entry` and `Message` (`TestC3DecodedFresh`, gated). -/
 abbrev proto.UnmarshalPb.spec : Prop :=
-  ∀ (I : PbTypeC GF), pbModelOf GF I.data.ty = some I →
+  ∀ (I : PbTypeC GF), PbCodecOk I →
   ∀ (b : GoSlice) (bs : List w8) (dq : DFrac) (l : Loc),
   {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto ∗ b ↦*{dq} bs ∗
       I.data.blank l }}

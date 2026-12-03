@@ -25,6 +25,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.wal.ReadAllInv
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.ReadAllExit
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.CloseOpeningFiles
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.VseAttemptLemmas
+public import Proof.google_golang_org.protobuf.proto.PbRegistry
 
 @[expose] public section
 
@@ -242,7 +243,7 @@ theorem wal.segmentContainsSnapshot.wp_proof
         unfold ownRec
         icases Hr with ⟨%v, Hl, Ht, Hc, Hd⟩
         (try wp_auto)
-        have wpU := wp_Unmarshal pbSnapC pbSnapC_reg v.Data' r.data (DFrac.own 1) snap_ptr
+        have wpU := wp_Unmarshal pbSnapC (pbRegistryOk _ pbSnapC_reg) v.Data' r.data (DFrac.own 1) snap_ptr
         simp only [pbSnapC_ty] at wpU
         wp_apply wpU $$ [Hd snap] as %errU ⟨Hd, %Hok, Hdecoded⟩
         · iframe Hd; simp only [pbSnapC, pbSnapM]; iexact snap

@@ -8,6 +8,7 @@ module
 
 public import Spec.go_etcd_io.etcd.pkg.v3.pbutil.MustMarshalMessageWalSnap
 public import Spec.google_golang_org.protobuf.proto.MarshalPb
+public import Proof.google_golang_org.protobuf.proto.PbRegistry
 
 @[expose] public section
 
@@ -37,7 +38,7 @@ theorem go_etcd_io.etcd.pkg.v3.pbutil.MustMarshalMessage.wp_proofWalSnap (Mr : W
   have hs : walSnapSize c < 2 ^ 48 := by unfold walSnapSize; rw [he]; exact hsz
   have hne : snapEnc c ≠ [] := snapEnc_ne_of_index c (by simp [hi])
   wp_auto
-  have wpM := wp_Marshal pbSnapC pbSnapC_reg sp c trivial hs
+  have wpM := wp_Marshal pbSnapC (pbRegistryOk _ pbSnapC_reg) sp c trivial hs
   simp only [pbSnapC_ty, pbSnapC_roC, pbEncC_pbSnapC, he] at wpM
   wp_apply wpM $$ [] as %d ⟨Hd, Hcap, -⟩
   · iframe #

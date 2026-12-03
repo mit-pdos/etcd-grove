@@ -1,7 +1,7 @@
 /-
 The proof of `Spec/google_golang_org/protobuf/proto/MarshalAppendCachedRecord.lean`, over the protobuf
-model's code (#37 stage S3c2; until 2026-12-02 an axiom at the trust boundary): the registration
-`pbRecordC_reg` makes the registered pair `pbRecordC`; `MarshalAppend` of a non-nil message is
+model's code (#37 stage S3c2; until 2026-12-02 an axiom at the trust boundary), at `pbRecordC` (until #37
+S5 the registration `pbRecordC_reg` made the registered pair `pbRecordC`); `MarshalAppend` of a non-nil message is
 `o.modelMarshal(b, modelOf(m))` (`proto.modelOfRecord`, `proto.modelMarshalCachedRecord`).
 -/
 module
@@ -35,9 +35,7 @@ theorem proto.MarshalAppendCachedRecord.wp_proof
     (wp_modelOf : proto.modelOfRecord.spec (GF := GF) (hG := hG))
     (wp_modelMarshal : proto.modelMarshalCachedRecord.spec (GF := GF) (hG := hG)) :
     proto.MarshalAppendCachedRecord.spec (GF := GF) (hG := hG) := by
-  intro I hI hty o dq l c b xs _ hs
-  rw [hty, pbRecordC_reg] at hI
-  cases hI
+  intro o dq l c b xs _ hs
   simp only [pbRecordC_ty, pbRecordC_roC, pbRecordC_size] at hs ⊢
   wp_start as ⟨Ho, Hro, Hb, Hcap⟩
   wp_auto

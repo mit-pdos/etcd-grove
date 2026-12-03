@@ -26,6 +26,7 @@ public import RaftTla.Proof.go_etcd_io.raft.v3.PbEntryType
 public import RaftTla.Proof.go_etcd_io.raft.v3.LemmasSendRB
 public import Proof.ReceiptTactics
 public import RaftTla.Proof.go_etcd_io.raft.v3.TracedSend
+public import RaftTla.Proof.google_golang_org.protobuf.proto.PbRegistry
 
 @[expose] public section
 
@@ -192,7 +193,7 @@ theorem raft.appendEntry.wp_proof
     -- (2026-10-18, D19b stage 5) the receipt of this entry: `proto.Clone`'s resolution
     wp_raise_receipt Hrc
     try wp_auto
-    have wpC := wp_ClonePb pbEntryC pbEntryC_reg le c0
+    have wpC := wp_ClonePb pbEntryC (pbRegistryOk _ pbEntryC_reg) le c0
     simp only [pbEntryC_ty, pbEntryC_roC, pbEntryC_decC, pbEntryC_C, pbEntryC_modelOf,
       pbEntryC_marshals] at wpC
     wp_apply wpC $$ [$Hc0] as %l' ⟨%c', Hl', %Hc'⟩

@@ -53,6 +53,7 @@ public import RaftTla.Proof.go_etcd_io.raft.v3.TracedNodeApi
 public import RaftTla.Proof.go_etcd_io.raft.v3.ConfchangeApi
 public import RaftTla.Proof.go_etcd_io.raft.v3.InvTraceLogger
 public import RaftTla.Proof.github_com.mit_pdos.etcd_grove.examples.raft.tracecheck.Defs
+public import RaftTla.Proof.google_golang_org.protobuf.proto.PbRegistry
 
 @[expose] public section
 
@@ -475,7 +476,7 @@ theorem wp_Clone_msg (wp_Clone : proto.ClonePb.spec (GF := GF) (hG := hG))
           ⌜wireOf st = wireOf st' ∧ (st.resps = [] → st'.resps = [])⌝ }} := by
   iintro %Φ ⟨#Hpi, #Hro⟩ HΦ
   ihave ⟨%c, #Hc, %Hcm⟩ := msgOwn_msgRoC l st hr $$ Hro
-  have Hcl := wp_Clone pbMessageC pbMessageC_reg l c
+  have Hcl := wp_Clone pbMessageC (pbRegistryOk _ pbMessageC_reg) l c
   simp only [pbMessageC_ty, pbMessageC_roC, pbMessageC_decC, pbMessageC_eqv, pbMessageC_modelOf,
     pbMessageC_C, pbMessageC_marshals, pbMessageC_ufValid] at Hcl
   iapply Hcl $$ [] [HΦ]

@@ -43177,8 +43177,9 @@ the statement file holding the trusted definitions (vr's); older examples conver
 - **The type-set facts hold at every registered type** (`Entry`, `HardState`, `Message`, `walpb.Snapshot`,
   `walpb.Record`, QuePaxa's `ClientBatch`: checked by `go_type_set` in a scratch file, 2026-12-03), so the
   first two conjuncts do not make the axiom false in Lean.
-- **Retirement (S5)**: per registered type, `PbCodecOk` proved (as `walpb.Record`'s); then `pbModelOf` a
-  definition over the proved instances and `pbRegistryOk` a theorem by cases.
+- *Superseded (2026-12-03, "The protobuf registry retired (#37 S5)"): `pbModelOf` is deleted, not defined; the
+  specs take `PbCodecOk I` itself.* **Retirement (S5)**: per registered type, `PbCodecOk` proved (as
+  `walpb.Record`'s); then `pbModelOf` a definition over the proved instances and `pbRegistryOk` a theorem by cases.
 
 - **Review (2026-12-03, fresh `axiom` review, `/shared/tmp/zeldovich-proving-3/pb37/review-pbreg/review.md`).**
   Sound at the six registered types, no counterexample (Go tests against protobuf-go v1.36.12 and the raft fork:
@@ -44080,3 +44081,26 @@ decided by coordinator-E (#37 7388769097; context 7388654286); ledger 2026-12-03
 - **Trust.** One axiom fewer (`proto.MarshalConfChangeV2.wp_proof`, gone from `etc/tcb-baseline.txt` with the
   main tree's retired: RaftWitness held the name; and from `etc/tcb-collections/raft-witness.txt`); no axiom,
   `sorry`, opaque, `TrustedCode` or top-level premise added.
+
+## The protobuf registry retired (#37 S5): the specs take `PbCodecOk I`, `pbModelOf` deleted (2026-12-03 · #37 · branch `pb37-s5/2026-12-03`, helper pb37-h-s5; approved by coordinator-E, #37 7390178391)
+
+Supersedes the "Retirement (S5)" bullet of "stage S3c-generic" (and `PbRegistry.lean`'s header plan): `pbModelOf`
+does not become a definition. Design note `/shared/tmp/zeldovich-proving-3/pb37/pb37-h-s5design/S5-DESIGN.md`.
+
+- **Why not a definition.** The instances live above `proto` (raft's `pbEntryC`, the WAL's `pbRecordC`, rafthttp's
+  `pbMessageC`, QuePaxa's `pbClientBatchC`), and every spec naming `pbModelOf` is in `proto`'s cone: a `match` on the
+  Go type in `InvProto` would import all of them below `proto` (a cycle), and the instances exist only at
+  `HasLC.hasLC` (ClientBatch's under `HasExt Net.netExt`) where `pbModelOf` takes any `hlc`. A registry class
+  fixed per program (option C) threads a parameter through every message spec for a uniqueness nothing needs;
+  `pbRegistryOk` over an opaque `pbModelOf` is unprovable (it says nothing at unregistered keys).
+- **The premise is the contract.** The 10 generic specs (`proto.{SizePb,MarshalPb,UnmarshalPb,ClonePb,
+  MarshalAppendPb,SizePbFresh,MarshalAppendCachedPb,MarshalCachedPb}`, `pbutil.{MustMarshalMessage,
+  MustUnmarshalMessagePb}`) take `PbCodecOk I` (what every proof derived from the registration through
+  `pbRegistryOk`), as `proto.SizePbOwned` already did. `proto.MarshalAppendCachedRecord` is stated at `pbRecordC`
+  (it alone used the registration's uniqueness). Ledger entry of 2026-12-03 (`notes/specs-only/ledger.md`).
+- **Uniqueness was not needed.** Every other site names its instance directly; two proved instances at one Go type
+  are both true contracts of the same translated methods. (grpc's `grpcReqModelOf`/`grpcRepModelOf` do rely on
+  uniqueness and are untouched.)
+- **Steps.** (1) the premise swap, callers passing `pbRegistryOk _ X_reg` (trust unchanged); then per type, callers
+  take the law `PbCodecOk X` as a hypothesis, which the `Link` passes (`…_codecOk_linked`, or inline), retiring
+  `X_reg`; finally `pbRegistryOk`, `PbRegistry.lean` and `pbModelOf` deleted.

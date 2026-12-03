@@ -14,6 +14,7 @@ public import Spec.google_golang_org.protobuf.proto.MarshalPb
 public import Spec.google_golang_org.protobuf.proto.UnmarshalPb
 public import Spec.google_golang_org.protobuf.proto.SizePb
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.WAL__Save
+public import Proof.google_golang_org.protobuf.proto.PbRegistry
 
 @[expose] public section
 
@@ -78,7 +79,7 @@ theorem walRaftP_marshalEnt (wp_Marshal : proto.MarshalPb.spec (GF := GF) (hG :=
   icases He with ⟨#Hro, %Hs⟩
   obtain ⟨henc, -, hlen⟩ := walEncEnt_small Hs
   wp_auto
-  have wpM := wp_Marshal pbEntryC pbEntryC_reg l (walEntCanon e) trivial Hs
+  have wpM := wp_Marshal pbEntryC (pbRegistryOk _ pbEntryC_reg) l (walEntCanon e) trivial Hs
   simp only [pbEntryC_ty, pbEntryC_roC, pbEncC_pbEntryC] at wpM
   wp_apply wpM $$ [] as %d ⟨Hd, Hcap, -⟩
   · iframe #
@@ -104,7 +105,7 @@ theorem walRaftP_size (wp_Size : proto.SizePb.spec (GF := GF) (hG := hG)) :
   iunfold walEntIn at He
   icases He with ⟨#Hro, %Hs⟩
   obtain ⟨henc, -, hlen⟩ := walEncEnt_small Hs
-  have wpS := wp_Size pbEntryC pbEntryC_reg l (walEntCanon e)
+  have wpS := wp_Size pbEntryC (pbRegistryOk _ pbEntryC_reg) l (walEntCanon e)
   simp only [pbEntryC_ty, pbEntryC_roC, pbEntryC_size] at wpS
   wp_apply wpS $$ [] as %n %Hn
   · iframe #
@@ -127,7 +128,7 @@ theorem wp_MustUnmarshalMessage_ent (wp_Unmarshal : proto.UnmarshalPb.spec (GF :
     {{ RET #(); d ↦*{dq} entryEncC (walEntCanon e) ∗ entPtsCC l (DFrac.own 1) (walEntCanon e) }} := by
   wp_start as ⟨Hb, Hd⟩
   wp_auto
-  have wpU := wp_Unmarshal pbEntryC pbEntryC_reg d (entryEncC (walEntCanon e)) dq l
+  have wpU := wp_Unmarshal pbEntryC (pbRegistryOk _ pbEntryC_reg) d (entryEncC (walEntCanon e)) dq l
   simp only [pbEntryC_ty] at wpU
   wp_apply wpU $$ [Hd Hb] as %err ⟨Hd, %Hok, Hdec⟩
   · iframe; simp only [pbEntryC, pbEntryM]; iexact Hb

@@ -16,6 +16,7 @@ public import Spec.google_golang_org.protobuf.proto.MarshalPb
 public import Spec.google_golang_org.protobuf.proto.MarshalAppendCachedRecord
 public import Perennial.Spec.sync.Mutex__Lock
 public import Perennial.Spec.sync.Mutex__Unlock
+public import Proof.google_golang_org.protobuf.proto.PbRegistry
 
 @[expose] public section
 
@@ -110,7 +111,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.encoder.encode.wp_proofGNE
     ipureintro
     exact ufWire_nil _
   try wp_auto
-  have wpS := wp_Size pbRecordC pbRecordC_reg rp (recOf ⟨t, hash.crc32.crc32c c d, d⟩)
+  have wpS := wp_Size pbRecordC (pbRegistryOk _ pbRecordC_reg) rp (recOf ⟨t, hash.crc32.crc32c c d, d⟩)
   simp only [pbRecordC_ty, pbRecordC_roC, pbRecordC_size] at wpS
   wp_apply wpS $$ [] as %n %hn
   · iframe #
@@ -120,7 +121,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.encoder.encode.wp_proofGNE
     rw [recEnc_length]; exact hsz
   wp_if_destruct
   · -- larger than the buffer: `proto.Marshal`
-    have wpM := wp_Marshal pbRecordC pbRecordC_reg rp (recOf ⟨t, hash.crc32.crc32c c d, d⟩)
+    have wpM := wp_Marshal pbRecordC (pbRegistryOk _ pbRecordC_reg) rp (recOf ⟨t, hash.crc32.crc32c c d, d⟩)
       trivial (by simp only [pbRecordC_size]; omega)
     simp only [pbRecordC_ty, pbRecordC_roC, pbEncC_pbRecordC] at wpM
     wp_apply wpM $$ [] as %dat ⟨Hdat, Hcap, -⟩
@@ -193,7 +194,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.encoder.encode.wp_proofGNE
     icases ownSlice_slice_with_cap (W64 0) (W64 0) b bs ⟨by rw [h0]; exact Int.le_refl 0,
       by rw [h0]; exact Int.le_refl 0, by rw [h0, hbl]; unfold encBufBytes; omega⟩ $$ [Hbs Hbc] with ⟨-, Hb0, Hc0⟩
     · iframe
-    have wpA := wp_MarshalAppend pbRecordC pbRecordC_reg rfl opts_ptr (DFrac.own 1) rp
+    have wpA := wp_MarshalAppend opts_ptr (DFrac.own 1) rp
       (recOf ⟨t, hash.crc32.crc32c c d, d⟩) (slice.slice b w8 (W64 0) (W64 0))
       (subslice (sint.nat (W64 0)) (sint.nat (W64 0)) bs) trivial
       (by simp only [pbRecordC_size, subslice, sint.nat, h0]; simp; omega)

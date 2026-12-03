@@ -6,6 +6,7 @@ public import Spec.google_golang_org.protobuf.proto.SizePb
 public import Proof.go_etcd_io.raft.v3.PbEntryType
 public import Proof.go_etcd_io.raft.v3.MsgOut
 public import Proof.go_etcd_io.raft.v3.LimitSizeLemmas
+public import Proof.google_golang_org.protobuf.proto.PbRegistry
 
 @[expose] public section
 
@@ -63,7 +64,7 @@ theorem limitSize.wp_proof
   rw [ite_eq_left ⟨by word, by word⟩]
   wp_apply wp_load_slice_index s (sint.Z (W64 0)) ls dq l0 (by word) $$ [Hs] as Hs
   · iframe; ipureintro; exact Hl0
-  have wpS0 := wp_SizePb pbEntryC pbEntryC_reg l0 c0
+  have wpS0 := wp_SizePb pbEntryC (pbRegistryOk _ pbEntryC_reg) l0 c0
   simp only [pbEntryC_ty, pbEntryC_roC, pbEntryC_size] at wpS0
   wp_apply wpS0 $$ [$Hl0] as %n0 %Hn0
   have Hsz0 : sz = true → uint.nat maxSize ≤ entsCutMax → uint.nat n0 = entrySize c0 := by
@@ -93,7 +94,7 @@ theorem limitSize.wp_proof
     rw [ite_eq_left ⟨by word, by word⟩]
     wp_apply wp_load_slice_index s (sint.Z lim) ls dq l (by word) $$ [Hs] as Hs
     · iframe; ipureintro; exact Hl
-    have wpS := wp_SizePb pbEntryC pbEntryC_reg l c
+    have wpS := wp_SizePb pbEntryC (pbRegistryOk _ pbEntryC_reg) l c
     simp only [pbEntryC_ty, pbEntryC_roC, pbEntryC_size] at wpS
     wp_apply wpS $$ [$Hl] as %ni %Hni
     -- the new sum, exact when sized and `maxSize ≤ entsCutMax`

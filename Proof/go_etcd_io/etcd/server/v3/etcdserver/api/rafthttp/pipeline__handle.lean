@@ -19,6 +19,7 @@ public import Spec.github_com.prometheus.client_golang.prometheus.CounterVec__Wi
 public import Perennial.Spec.time.Now
 public import Perennial.Proof.time.PtrMethods
 public import Perennial.Spec.sync.WaitGroup__Done
+public import Proof.google_golang_org.protobuf.proto.PbRegistry
 
 @[expose] public section
 
@@ -110,7 +111,7 @@ theorem rafthttp.pipeline.handle.wp_proof
     (try wp_auto)
     wp_apply wp_Now as %t0 -
     (try wp_auto)
-    have wpM := hMarshal pbMessageC pbMessageC_reg ml c hm' (by simp; omega)
+    have wpM := hMarshal pbMessageC (pbRegistryOk _ pbMessageC_reg) ml c hm' (by simp; omega)
     simp only [pbMessageC_ty, pbMessageC_roC, pbEncC_pbMessageC] at wpM
     wp_apply wpM $$ [$Hc] as %d ⟨Hd, -, -⟩
     (try wp_auto)
@@ -186,7 +187,7 @@ theorem rafthttp.pipeline.handle.wp_proof
         wp_apply hIsSnap ml st $$ [$Hm]
         rw [decide_eq_false Hst.2.2.1]
         (try wp_auto)
-        have wpS := hSize pbMessageC pbMessageC_reg ml c
+        have wpS := hSize pbMessageC (pbRegistryOk _ pbMessageC_reg) ml c
         simp only [pbMessageC_ty, pbMessageC_roC, pbMessageC_size] at wpS
         wp_apply wpS $$ [$Hc] as %n %Hn
         have Hn := Hn (by omega)

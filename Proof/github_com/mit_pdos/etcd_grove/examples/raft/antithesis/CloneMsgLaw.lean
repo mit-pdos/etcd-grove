@@ -21,6 +21,7 @@ public import Proof.go_etcd_io.raft.v3.MsgRead
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.PerTypeMessage
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Net
 public import Spec.google_golang_org.protobuf.proto.ClonePb
+public import Proof.google_golang_org.protobuf.proto.PbRegistry
 
 @[expose] public section
 
@@ -57,7 +58,7 @@ theorem cloneMsg_law_of (wp_Clone : proto.ClonePb.spec (GF := GF) (hG := hG)) :
     cloneMsg.law (GF := GF) (hG := hG) := by
   intro l c hr
   iintro %Φ ⟨#Hpkg, #Hl⟩ HΦ
-  have wpC := wp_Clone pbMessageC pbMessageC_reg l c
+  have wpC := wp_Clone pbMessageC (pbRegistryOk _ pbMessageC_reg) l c
   simp only [pbMessageC_ty, pbMessageC_roC, pbMessageC_decC, pbMessageC_eqv, pbMessageC_modelOf,
     pbMessageC_C, pbMessageC_marshals] at wpC
   ihave #Hro := msgPtsCC_msgRoC l c hr $$ Hl
