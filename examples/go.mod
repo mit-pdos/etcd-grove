@@ -17,7 +17,8 @@ replace (
 )
 
 // The driver (a module of its own, which kvwitness shares), Remote (examples/lib/remote, a module
-// of its own: etcd-dist's clients on machines of their own), the library models (models/:
+// of its own: etcd-dist's clients on machines of their own), scw (examples/lib/scw, a module of its
+// own: the workloads' shared deployment checks), the library models (models/:
 // examples/models tests models/protobuf/pbgen.py on etcd's messages), the vendored porcupine
 // (third_party/porcupine/UPSTREAM.md) and etcd's test bridge (third_party/bridge/UPSTREAM.md),
 // as translated.
@@ -25,6 +26,7 @@ replace (
 	github.com/anishathalye/porcupine => ../third_party/porcupine
 	github.com/mit-pdos/etcd-grove/examples/lib/lintest => ./lib/lintest
 	github.com/mit-pdos/etcd-grove/examples/lib/remote => ./lib/remote
+	github.com/mit-pdos/etcd-grove/examples/lib/scw => ./lib/scw
 	github.com/mit-pdos/etcd-grove/third_party/bridge => ../third_party/bridge
 	models.lab => ../models
 )
@@ -36,6 +38,7 @@ require (
 	github.com/grpc-ecosystem/go-grpc-middleware/providers/prometheus v1.1.0
 	github.com/mit-pdos/etcd-grove/examples/lib/lintest v0.0.0-00010101000000-000000000000
 	github.com/mit-pdos/etcd-grove/examples/lib/remote v0.0.0-00010101000000-000000000000
+	github.com/mit-pdos/etcd-grove/examples/lib/scw v0.0.0-00010101000000-000000000000
 	github.com/mit-pdos/etcd-grove/third_party/bridge v0.0.0-00010101000000-000000000000
 	github.com/mit-pdos/gokv v0.1.1
 	github.com/prometheus/client_golang v1.24.1
