@@ -393,13 +393,16 @@ spec Spec/go_etcd_io/raft/v3/raftpb/ConfChangeV2__PbModelAppend.lean raftpb.Conf
 spec Spec/go_etcd_io/raft/v3/raftpb/ConfChangeV2__PbModelSize.lean raftpb.ConfChangeV2.PbModelSize.spec 1
 spec Spec/go_etcd_io/raft/v3/raftpb/ConfState__PbModelAppend.lean raftpb.ConfState.PbModelAppend.spec 1
 spec Spec/go_etcd_io/raft/v3/raftpb/ConfState__PbModelSize.lean raftpb.ConfState.PbModelSize.spec 1
+# (#37 S5, pb37-msgcar) since 2026-12-03 SnapshotMetadata's, Snapshot's and Message's carriers are real: a cached call
+# of their PbModelSize/PbModelAppend needs the witness (smFresh, rsnapFresh, msgFresh: `cached = true -> fr = true`) and
+# then claims the size, resp. the encoding (a cached recompute reads every nested level's cache, which the witness pins)
 spec Spec/go_etcd_io/raft/v3/raftpb/SnapshotMetadata__PbModelAppend.lean raftpb.SnapshotMetadata.PbModelAppend.spec 1
 spec Spec/go_etcd_io/raft/v3/raftpb/SnapshotMetadata__PbModelSize.lean raftpb.SnapshotMetadata.PbModelSize.spec 1
 spec Spec/go_etcd_io/raft/v3/raftpb/Snapshot__PbModelAppend.lean raftpb.Snapshot.PbModelAppend.spec 1
 spec Spec/go_etcd_io/raft/v3/raftpb/Snapshot__PbModelSize.lean raftpb.Snapshot.PbModelSize.spec 1
 # (#37 S3d, branch pb37-msgenc) the specs of raftpb Message's own PbModelSize/PbModelAppend, and their proofs, which
 # restate the method's triple for the induction over the responses (a response is sized and appended by the method
-# itself): specs of the methods, no other caller (the cached append claims only the encoding or a non-nil error)
+# itself): specs of the methods, no other caller (since 2026-12-03, pb37-msgcar: a cached call needs the witness msgFresh)
 spec Proof/go_etcd_io/raft/v3/raftpb/Message__PbModelAppend.lean raftpb.Message.PbModelAppend.wp_proof 1
 spec Proof/go_etcd_io/raft/v3/raftpb/Message__PbModelSize.lean raftpb.Message.PbModelSize.wp_proof 1
 spec Spec/go_etcd_io/raft/v3/raftpb/Message__PbModelAppend.lean raftpb.Message.PbModelAppend.spec 1
