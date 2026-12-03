@@ -1,11 +1,15 @@
 /-
 Proof of `Spec/go_etcd_io/etcd/server/v3/etcdserver/recoverSnapshot.lean` (bootstrap restart S4-A, claim #34,
 2026-12-02): `recoverSnapshot` over its callees' specs, three of them PROPOSED (`proto.CloneWalCs.spec`,
-`proto.SizeSnapshot.spec`, `raftpb.ConfState.String.spec`). Lean-first.
+`proto.SizeSnapshot.spec`, `raftpb.ConfState.String.spec`). Lean-first. (Bootstrap restart S6, 2026-12-03, P2) One proof
+for every files form (`recoverSnapshot.wp_proofAt`, over `wal.ValidSnapshotEntries.specFilesAt`): the canonical spec
+at the files not torn (`recoverSnapshot.wp_proof`, over `specFilesR`) and the crash contract's files maybe torn
+(`recoverSnapshot.wp_proofT`, over the server's `?` law `wal.ValidSnapshotEntries.tornLaw`).
 -/
 module
 
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.recoverSnapshot
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.ValidSnapshotEntriesTorn
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.newestSnapshotEntry
 public import Spec.go_etcd_io.etcd.server.v3.config.ServerConfig__WALDir
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.ReadAllCallees
@@ -77,10 +81,74 @@ private theorem rs_wp_ci_reset (hSB : consistentIndex.SetBackend.spec (GF := GF)
   iapply HΦ
   iframe
 
+/-- (S6, P2) **The files not torn: `specFilesR`'s instance of `specFilesAt`** (the torn case never given). -/
+theorem wal.ValidSnapshotEntries.specFilesAt_R (h : wal.ValidSnapshotEntries.specFilesR (GF := GF) (hG := hG)) :
+    wal.ValidSnapshotEntries.specFilesAt (GF := GF) (hG := hG) true walFilesR (fun _ => iprop(True))
+      (fun _ => iprop(False)) := by
+  intro _inj lg a id cid σ Hs qp dd beExist γA γB P bl be _ hia hca hpf
+  iintro %Φ ⟨#Hpkg, Hzap, Hfiles, Harea, -, -⟩ HΦ
+  wp_apply (h lg a id cid σ Hs qp hia hca hpf) $$ [$Hpkg $Hzap $Hfiles $Harea]
+    as %sl %err ⟨Harea, Hfiles, Hr⟩
+  iapply HΦ
+  iframe Harea
+  icases Hr with (%hne | ⟨%ps, %snaps, #Hsl, #Hsn, %hs⟩)
+  · ileft; iframe Hfiles; ipureintro; exact hne
+  · iright
+    iexists ps, snaps
+    iframe Hsl Hsn
+    isplitr
+    · ipureintro; exact hs.1
+    ileft
+    iframe Hfiles
+    ipureintro; exact hs.2
+
+/-- (S6, P2) **The torn law's instance of `specFilesAt`**: the files maybe torn, the member's snapshot directory's
+handle, the revival's token `snapSaved γd` (`wal.ValidSnapshotEntries.tornLaw`, the server's `?` law). -/
+theorem wal.ValidSnapshotEntries.specFilesAt_T (hT : wal.ValidSnapshotEntries.tornLaw (GF := GF) (hG := hG))
+    (γd : GName) (img : w64 → Data → IProp GF) (Rm : w64 → IProp GF) :
+    wal.ValidSnapshotEntries.specFilesAt (GF := GF) (hG := hG) false walFilesRT
+      (fun dd => snapDirInvH (config.snapDirOf dd) γd img Rm) (snapSaved γd) := by
+  intro _inj lg a id cid σ Hs qp dd beExist γA γB P bl be hnt hia hca hpf
+  obtain ⟨rfl, hdir⟩ := hnt rfl
+  simp only [↓reduceIte]
+  iintro %Φ ⟨#Hpkg, Hzap, Hfiles, Harea, #Hph, #Hbm⟩ HΦ
+  wp_apply (hT lg a id cid σ Hs qp dd γA γB P bl be γd img Rm hdir hia hca hpf)
+    $$ [$Hpkg $Hzap $Hfiles $Harea $Hbm $Hph] as %sl %err ⟨Harea, Hr⟩
+  iapply HΦ
+  iframe Harea
+  icases Hr with (⟨%hne, Hf⟩ | ⟨%ps, %snaps, #Hsl, #Hsn, %hsne, Hr⟩)
+  · ileft
+    isplitr
+    · ipureintro; exact hne
+    iexact Hf
+  iright
+  iexists ps, snaps
+  iframe Hsl Hsn
+  isplitr
+  · ipureintro; exact hsne
+  icases Hr with (⟨%hb, Hf⟩ | ⟨%s, %hs, Hf, Ht⟩)
+  · ileft
+    isplitr
+    · ipureintro; exact hb
+    iexact Hf
+  · iright
+    iexists s
+    isplitr
+    · ipureintro; exact ⟨by trivial, hs.1, hs.2⟩
+    iframe Hf Ht
+
+set_option maxHeartbeats 1600000 in
 set_option maxRecDepth 100000 in
-theorem recoverSnapshot.wp_proof
+/-- (S6, P2) **`recoverSnapshot` at every files form** (`recoverSnapshot.specAt nt Fw Ph Tk`), over
+`ValidSnapshotEntries` at that form (`specFilesAt`): the newest pair `p` is the files' base pair (the files back, the
+caller's recovery names) or, the files torn, a pair above the base; in the latter case, when `p.1` is above the old
+backend's index, the caller's revival wand makes the recovery's names before `RecoverSnapshotBackend` (with the crash
+token, `wp_ncfupd`, and a later credit). -/
+theorem recoverSnapshot.wp_proofAt (nt : Bool)
+    (Fw : WalA GF → w64 → w64 → StorContents → WalHist → IProp GF) (Ph : GoString → IProp GF)
+    (Tk : w64 → IProp GF)
     (hWALDir : config.ServerConfig.WALDir.spec (GF := GF) (hG := hG))
-    (hVSE : wal.ValidSnapshotEntries.specFilesR (GF := GF) (hG := hG))
+    (hVSE : wal.ValidSnapshotEntries.specFilesAt (GF := GF) (hG := hG) nt Fw Ph Tk)
     (hNSE : newestSnapshotEntry.spec (GF := GF) (hG := hG))
     (hGT : ∀ [go.BasicIntoValInj],
       go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetTerm.spec (GF := GF) (hG := hG))
@@ -96,10 +164,11 @@ theorem recoverSnapshot.wp_proof
     (hRSB : storage.RecoverSnapshotBackend.spec (GF := GF) (hG := hG))
     (hSB : consistentIndex.SetBackend.spec (GF := GF) (hG := hG))
     (hCIg : consistentIndex.ConsistentIndex.spec (GF := GF) (hG := hG)) :
-    recoverSnapshot.spec (GF := GF) (hG := hG) := by
+    recoverSnapshot.specAt (GF := GF) (hG := hG) nt Fw Ph Tk := by
   intro _ _ _inj cfg bo hk cil beExist a id cid σ Hs qp CP γA s rt γo Po P0 W0 Pk0 X Y t cl π0 Pn D W γd R' Kr Rh
-    hdd hdir hdne hia hca hpf hws hbe hsok hπ0
-  wp_start as ⟨#Hzlg, Hfiles, Harea, #HisCI, #Hinv, Hst, Hown, Hrt, Htok, #HW0, #Hsup, Hslot, HRh, Hwand⟩
+    hdd hdir hdne hia hca hpf hws hbe hsok hntb hπ0
+  wp_start as ⟨#Hzlg, Hfiles, Harea, #HisCI, #Hinv, Hst, Hown, Hrt, Htok, #HW0, #Hsup, Hslot, HRh, Hwand, #HPh,
+    Hrev⟩
   -- the old backend's reader slot apart from its meta reads (persistent)
   ihave ⟨Hslot, #HbM⟩ : iprop((if beExist then metaSlot γo Po bo else iprop(True)) ∗
       □ (if beExist then bootMetaAt γA γo Po bo (rsbBe bo) else iprop(True))) $$ [Hslot]
@@ -126,7 +195,8 @@ theorem recoverSnapshot.wp_proof
   · iPkgInit
   ihave #Hcipkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex $$ []
   · iPkgInit
-  wp_auto
+  -- (S6) a later credit, for the revival's take
+  wp_auto_lc 1
   ipersist cfg
   ihave #Hcf := cfg
   iStructNamedSuffix Hcf "F"
@@ -134,22 +204,53 @@ theorem recoverSnapshot.wp_proof
   wp_apply (hWALDir cfg_ptr DFrac.discard cfg.DedicatedWALDir' (by rw [← hdir]; exact hdne))
     $$ [$Hcfgpkg $DedicatedWALDirF] as -
   rw [← hdir]
-  wp_apply (hVSE cfg.Logger' a id cid σ Hs qp hia hca hpf) $$ [$Hwpkg $Hzlg $Hfiles $Harea]
-    as %sl %err ⟨Harea, Hfiles, Hr⟩
+  wp_apply (hVSE cfg.Logger' a id cid σ Hs qp cfg.DataDir' beExist γA γo Po bo (rsbBe bo)
+      (fun h => ⟨(hntb h).1, (hntb h).2.1⟩) hia hca hpf) $$ [Hfiles Harea]
+    as %sl %err ⟨Harea, Hr⟩
+  · iframe Hfiles Harea
+    iframe #
   cases err with
   | ok ti =>
     -- `ValidSnapshotEntries`' error: `nil, be, err`
     wp_auto
+    ihave Hfe : iprop(Fw a id cid σ Hs ∨ ⌜nt = false⌝ ∗ walFilesTorn a id cid σ Hs) $$ [Hr]
+    · icases Hr with (⟨-, Hf⟩ | ⟨%ps, %snaps, -, -, -, Hr⟩)
+      · ileft; iexact Hf
+      icases Hr with (⟨-, Hf⟩ | ⟨%p, %hp, Hf, -⟩)
+      · ileft; iexact Hf
+      · iright
+        isplitr
+        · ipureintro; exact hp.1
+        iexact Hf
     iapply HΦ
-    iframe Harea Hfiles Htok
+    iframe Harea Htok
     ileft
-    iframe Hst Hown Hrt Hslot HRh Hwand
+    iframe Hfe Hst Hown Hrt Hslot HRh Hwand
     ipureintro
     exact ⟨nofun, rfl, rfl⟩
   | nil =>
-  icases Hr with (%hne | ⟨%ps, %snaps, #Hsl, #Hsn, %hsn⟩)
+  icases Hr with (⟨%hne, -⟩ | ⟨%ps, %snaps, #Hsl, #Hsn, %hsne, Hr⟩)
   · exact absurd rfl hne
-  obtain ⟨hsne, hsnp⟩ := hsn
+  -- (S6) the newest pair `p`: the files' base pair with the files back, or (the files torn) above the base
+  ihave ⟨%p, %hsnp, Hfin⟩ : iprop(∃ p : w64 × w64, ⌜walNewestPair snaps = some p⌝ ∗
+      ((⌜p = basePair σ⌝ ∗ Fw a id cid σ Hs) ∨
+       (⌜nt = false ∧ uint.Z σ.base.index' < uint.Z p.1⌝ ∗ walFilesTorn a id cid σ Hs ∗
+         (Tk p.1 ∨ ⌜uint.Z p.1 ≤ uint.Z γA.m0.1⌝)))) $$ [Hr]
+  · icases Hr with (⟨%hb, Hf⟩ | ⟨%p, %hp, Hf, HT⟩)
+    · iexists basePair σ
+      isplitr
+      · ipureintro; exact hb
+      ileft
+      isplitr
+      · ipureintro; rfl
+      iexact Hf
+    · iexists p
+      isplitr
+      · ipureintro; exact hp.2.1
+      iright
+      isplitr
+      · ipureintro; exact ⟨hp.1, hp.2.2⟩
+      iframe Hf HT
   ihave %hl : ⌜ps.length = snaps.length⌝ $$ []
   · unfold walSnapsAt; iapply BigSepL2.bigSepL2_length $$ Hsn
   ihave %Hsll := ownSlice_len $$ Hsl
@@ -161,7 +262,7 @@ theorem recoverSnapshot.wp_proof
   wp_apply (hNSE sl ps snaps) $$ [Hsl Hsn]
   · iframe #
   try wp_auto
-  -- the newest record, at the files' base pair
+  -- the newest record, at the pair `p`
   have hmx := newestSnapIdx_max snaps hsne
   have hpair := newestSnapIdx_pair snaps hsne
   rw [hsnp] at hpair
@@ -169,7 +270,7 @@ theorem recoverSnapshot.wp_proof
   generalize hf : newestSnapIdx snaps = f at hmx hpair ⊢
   have hfl : f < ps.length := by omega
   obtain ⟨y, hy⟩ : ∃ y, ps[f]? = some y := ⟨_, List.getElem?_eq_getElem hfl⟩
-  ihave #Hy : walSnapIdTerm (GF := GF) y (basePair σ) $$ []
+  ihave #Hy : walSnapIdTerm (GF := GF) y p $$ []
   · rw [hpair]; iapply rs_walSnapsAt_lookup ps snaps f y hy $$ Hsn
   have hf0 : 0 ≤ sint.Z (W64 (f : Int)) := by word
   have hfs : (sint.Z (W64 (f : Int))).toNat = f := by word
@@ -179,7 +280,7 @@ theorem recoverSnapshot.wp_proof
   wp_apply (wp_load_slice_index (t := go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty)
     sl (sint.Z (W64 (f : Int))) ps DFrac.discard y hf0) $$ [Hsl] as -
   · iframe #; ipureintro; rw [hfs]; exact hy
-  wp_apply (hGT y (basePair σ)) $$ [Hy]
+  wp_apply (hGT y p) $$ [Hy]
   · iexact Hy
   try wp_auto
   irename «$v0» => HTc
@@ -188,7 +289,7 @@ theorem recoverSnapshot.wp_proof
   wp_apply (wp_load_slice_index (t := go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty)
     sl (sint.Z (W64 (f : Int))) ps DFrac.discard y hf0) $$ [Hsl] as -
   · iframe #; ipureintro; rw [hfs]; exact hy
-  wp_apply (hGI y (basePair σ)) $$ [Hy]
+  wp_apply (hGI y p) $$ [Hy]
   · iexact Hy
   try wp_auto
   irename «$v1» => HIc
@@ -258,7 +359,7 @@ theorem recoverSnapshot.wp_proof
   imod pbMsg_alloc raftpb.SnapshotMetadata pm _ _ slice.nil [] ⊤ (ufWire_nil _)
     $$ [mstate msc muf Hnil1] with #Hpbm
   · iframe
-  ihave Hsm : smOptCC (GF := GF) pm (DFrac.own 1) (some (⟨co, some σ.base.index', some σ.base.term', []⟩ : SnapMetaC)) $$ [mCS Hcs mIdx mTerm]
+  ihave Hsm : smOptCC (GF := GF) pm (DFrac.own 1) (some (⟨co, some p.1, some p.2, []⟩ : SnapMetaC)) $$ [mCS Hcs mIdx mTerm]
   · simp only [smOptCC, smPtsCC, optCell]
     iexists pcs, ptI, ptT
     isplitr
@@ -274,7 +375,7 @@ theorem recoverSnapshot.wp_proof
   wp_apply hMGI $$ [$Hrpb $Hsm] as Hsm
   wp_apply hU64 as %f1 -
   try (· iframe #)
-  ihave Hsa : ownSnapCC (GF := GF) sn (DFrac.own 1) (⟨none, some (⟨co, some σ.base.index', some σ.base.term', []⟩ : SnapMetaC), []⟩ : SnapC) $$ [sData sMeta Hsm]
+  ihave Hsa : ownSnapCC (GF := GF) sn (DFrac.own 1) (⟨none, some (⟨co, some p.1, some p.2, []⟩ : SnapMetaC), []⟩ : SnapC) $$ [sData sMeta Hsm]
   · simp only [ownSnapCC, bytesCC, smOptCC]
     iexists slice.nil, pm
     isplitr
@@ -306,7 +407,7 @@ theorem recoverSnapshot.wp_proof
   wp_if_destruct
   · exfalso; simp_all
   -- `RecoverSnapshotBackend(cfg, be, snapshot, beExist, beHooks)`
-  ihave Hsm : smOptCC (GF := GF) pm' (DFrac.own 1) (some (⟨co, some σ.base.index', some σ.base.term', []⟩ : SnapMetaC)) $$ [HC' Hc' HI' HT']
+  ihave Hsm : smOptCC (GF := GF) pm' (DFrac.own 1) (some (⟨co, some p.1, some p.2, []⟩ : SnapMetaC)) $$ [HC' Hc' HI' HT']
   · simp only [smOptCC, smPtsCC]
     iexists pc', pi', pt'
     isplitr
@@ -331,18 +432,94 @@ theorem recoverSnapshot.wp_proof
     · simp only [↓reduceIte]
       ihave #Hg := bootMetaAt_gate γA γo Po bo (rsbBe bo) s hws $$ Hinv HbM
       iframe Hg Hslot Hst Hview
+  -- (S6) the recovery's names and resources: the caller's (the files' base pair), or, the files torn, the
+  -- revival's (above the old backend's index: its update, with the crash token, made here), or none needed (at or
+  -- below it: the skip)
+  ihave Hrd : iprop(|NC={⊤}=> ∃ (π1 : ApplyPhys) (D1 : Data) (W1 : BNames → IProp GF)
+      (γd1 : DBNames) (R1 K1 Rh1 : IProp GF),
+      ⌜(uint.Z γA.m0.1 < uint.Z p.1 → π1.m0.1 = p.1) ∧ (p = basePair σ ∨ nt = false)⌝ ∗
+      ((⌜p = basePair σ ∧ π1 = π0 ∧ D1 = D ∧ W1 = W ∧ γd1 = γd ∧ R1 = R' ∧ K1 = Kr ∧ Rh1 = Rh⌝ ∗
+          Fw a id cid σ Hs) ∨
+        (⌜nt = false ∧ uint.Z σ.base.index' < uint.Z p.1 ∧ (uint.Z p.1 ≤ uint.Z γA.m0.1 → Rh1 = Rh)⌝ ∗
+          walFilesTorn a id cid σ Hs)) ∗
+      Rh1 ∗
+      (⌜uint.Z γA.m0.1 < uint.Z p.1⌝ -∗ (if beExist then metaSlot γo Po bo else iprop(True)) -∗ Rh1 -∗
+        recSnapPre cfg bo hk (SnapMetaC.model (⟨co, some p.1, some p.2, []⟩ : SnapMetaC)) γo P0 W0 Pk0 X Y t
+          cl γA π1 Pn D1 W1 γd1 R1 CP rt K1)) $$ [Hfin HRh Hwand Hrev Hlc1]
+  · icases Hfin with (⟨%hp, Hf⟩ | ⟨%hp, Hf, HT⟩)
+    · subst hp
+      iintro Hnc
+      imodintro
+      iframe Hnc
+      iexists π0, D, W, γd, R', Kr, Rh
+      isplitr
+      · ipureintro
+        exact ⟨fun _ => hπ0, Or.inl rfl⟩
+      isplitl [Hf]
+      · ileft
+        isplitr
+        · ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+        iexact Hf
+      isplitl [HRh]
+      · iexact HRh
+      iintro %hlt Hsl HRh
+      ihave Hp := Hwand $$ %hlt Hsl HRh
+        %(SnapMetaC.model (⟨co, some (basePair σ).1, some (basePair σ).2, []⟩ : SnapMetaC)) %rfl
+      iexact Hp
+    · by_cases hltp : uint.Z γA.m0.1 < uint.Z p.1
+      · icases HT with (HT | %hle)
+        rotate_left
+        · exfalso; omega
+        have hmdI : (SnapMetaC.model (⟨co, some p.1, some p.2, []⟩ : SnapMetaC)).Index' = p.1 := rfl
+        iintro Hnc
+        imod Hrev $$ %p %(SnapMetaC.model (⟨co, some p.1, some p.2, []⟩ : SnapMetaC)) %(⟨hmdI, hltp, hp.2⟩ : _ ∧ _ ∧ _)
+          HT HRh Hlc1 Hnc with ⟨Hnc, %π1, %D1, %W1, %γd1, %R1, %K1, %hπ1, HW⟩
+        imodintro
+        iframe Hnc
+        iexists π1, D1, W1, γd1, R1, K1, iprop(True)
+        isplitr
+        · ipureintro; exact ⟨fun _ => hπ1, Or.inr hp.1⟩
+        isplitl [Hf]
+        · iright
+          isplitr
+          · ipureintro; exact ⟨hp.1, hp.2, fun h => absurd h (by omega)⟩
+          iexact Hf
+        isplitr
+        · itrivial
+        iintro %hlt' Hsl -
+        iapply HW $$ Hsl
+      · iintro Hnc
+        imodintro
+        iframe Hnc
+        iexists π0, D, W, γd, R', Kr, Rh
+        isplitr
+        · ipureintro; exact ⟨fun h => absurd h hltp, Or.inr hp.1⟩
+        isplitl [Hf]
+        · iright
+          isplitr
+          · ipureintro; exact ⟨hp.1, hp.2, fun _ => rfl⟩
+          iexact Hf
+        isplitl [HRh]
+        · iexact HRh
+        iintro %h
+        exfalso; exact hltp h
+  iapply (wp_ncfupd _ _ rfl)
+  iintro Hnc
+  imod Hrd $$ Hnc with ⟨Hnc, %π1, %D1, %W1, %γd1, %R1, %K1, %Rh1, %hπ1i, Hfs, HRh1, Hwand1⟩
+  imodintro
+  iframe Hnc
   wp_apply (hRSB cfg bo sn pm' hk (DFrac.own 1) (DFrac.own 1)
-      (SnapMetaC.model (⟨co, some σ.base.index', some σ.base.term', []⟩ : SnapMetaC)) (some (⟨co, some σ.base.index', some σ.base.term', []⟩ : SnapMetaC)) beExist γA.m0.1 (⊤ \ ↑applyN) (pureMeta γA.m0)
+      (SnapMetaC.model (⟨co, some p.1, some p.2, []⟩ : SnapMetaC)) (some (⟨co, some p.1, some p.2, []⟩ : SnapMetaC)) beExist γA.m0.1 (⊤ \ ↑applyN) (pureMeta γA.m0)
       iprop(metaSlot γo Po bo ∗ applyThread γA s)
       iprop(iprop(token γA.pend ∗ metaSlot γo Po bo) ∗ applyThread γA s)
-      γo P0 W0 Pk0 X Y t Pn D W
-      (fun γB => batchLockInv (γA.withPh (futPhys π0 γB)) (metaTMR cl (futPhys π0 γB) γB Pn))
-      (snapOpenK cl γA π0 Pn) γd R'
-      iprop((ghostVar π0.mt (1 : Qp).half π0.m0.1 ∗ dghostVar π0.wr (DFrac.own 1) false ∗
-          □ (bootIdx γA.reg γA.dn π0.m0.1 -∗ ⌜π0.m0.1 = W64 0⌝ ∨ □ CP π0.m0.1 π0.m0.2 rt) ∗ Kr) ∗
-        (if beExist then applyThread γA s else iprop(True))) Rh hdd rfl)
-    $$ [sMeta Hsm HRpre HRh Hwand] as %be' %err' ⟨sMeta, Hsm, Hr⟩
-  · iframe sMeta Hsm HRpre HRh; iframe #
+      γo P0 W0 Pk0 X Y t Pn D1 W1
+      (fun γB => batchLockInv (γA.withPh (futPhys π1 γB)) (metaTMR cl (futPhys π1 γB) γB Pn))
+      (snapOpenK cl γA π1 Pn) γd1 R1
+      iprop((ghostVar π1.mt (1 : Qp).half π1.m0.1 ∗ dghostVar π1.wr (DFrac.own 1) false ∗
+          □ (bootIdx γA.reg γA.dn π1.m0.1 -∗ ⌜π1.m0.1 = W64 0⌝ ∨ □ CP π1.m0.1 π1.m0.2 rt) ∗ K1) ∗
+        (if beExist then applyThread γA s else iprop(True))) Rh1 hdd rfl)
+    $$ [sMeta Hsm HRpre HRh1 Hwand1] as %be' %err' ⟨sMeta, Hsm, Hr⟩
+  · iframe sMeta Hsm HRpre HRh1; iframe #
     iintro %hlt HRT HRh
     ihave ⟨HsB, HstB⟩ : iprop((if beExist then metaSlot γo Po bo else iprop(True)) ∗
         (if beExist then applyThread γA s else iprop(True))) $$ [HRT]
@@ -352,7 +529,7 @@ theorem recoverSnapshot.wp_proof
         · itrivial
         · itrivial
       · simp only [↓reduceIte]; iexact HRT
-    ihave Hp := Hwand $$ %hlt HsB HRh %(SnapMetaC.model (⟨co, some σ.base.index', some σ.base.term', []⟩ : SnapMetaC)) %rfl
+    ihave Hp := Hwand1 $$ %hlt HsB HRh
     iunfold recSnapPre at Hp
     icases Hp with ⟨Hrec, Hmt, Hwr, #Hsp, HKr⟩
     iframe Hrec Hmt Hwr HKr HstB Hsp
@@ -361,9 +538,10 @@ theorem recoverSnapshot.wp_proof
   · icases Hsup with (%h | #h)
     · ileft; ipureintro; intro _; exact h
     · iright; iexact h
-  icases Hr with (⟨%hsk, HRT, HRh⟩ | ⟨%hlt, HY, ⟨⟨Hmt, Hwr, #Hsp, HKr⟩, HstB⟩, ⟨%D0, Hsv, Hcl⟩, Hres⟩)
+  icases Hr with (⟨%hsk, HRT, HRh1⟩ | ⟨%hlt, HY, ⟨⟨Hmt, Hwr, #Hsp, HK1⟩, HstB⟩, ⟨%D0, Hsv, Hcl⟩, Hres⟩)
   · -- the skip: the old backend kept
     obtain ⟨hle, rfl, rfl⟩ := hsk
+    have hlep : uint.Z p.1 ≤ uint.Z γA.m0.1 := by simpa [SnapMetaC.model] using hle
     ihave ⟨Hslot, Hst⟩ : iprop((if beExist then metaSlot γo Po bo else iprop(True)) ∗ applyThread γA s)
       $$ [HRT HstF]
     · cases beExist
@@ -379,12 +557,8 @@ theorem recoverSnapshot.wp_proof
     · -- no backend file: no load; the index the backend was opened with is `0`
       have h0 : γA.m0.1 = W64 0 := hbe rfl
       try wp_auto
-      iapply HΦ
-      iframe Harea Hfiles Htok
-      iright
-      isplitr
-      · ipureintro; rfl
-      isplitl [sData sMeta Hsm]
+      ihave Hsnap : iprop(∃ co' : Option CSC, ownSnapCC sn (DFrac.own 1)
+          ⟨none, some ⟨co', some p.1, some p.2, []⟩, []⟩) $$ [sData sMeta Hsm]
       · iexists co
         iunfold ownSnapCC
         iexists ds', pm'
@@ -393,9 +567,21 @@ theorem recoverSnapshot.wp_proof
         iframe sData sMeta Hsm Hpbs
         simp only [bytesCC]
         ipureintro; exact Hds'
+      icases Hfs with (⟨%heq, Hfiles⟩ | ⟨%hnt, -⟩)
+      rotate_left
+      · cases (hntb hnt.1).1
+      obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := heq
+      iapply HΦ
+      iframe Harea Htok
+      iright; ileft
+      isplitr
+      · ipureintro; rfl
+      iframe Hfiles
+      isplitl [Hsnap]
+      · iexact Hsnap
       ileft
       rw [h0]
-      iframe Hst Hown Hrt Hslot HRh
+      iframe Hst Hown Hrt Hslot HRh1
       ipureintro
       rw [← h0]; exact ⟨hle, rfl⟩
     · -- `kvindex := ci.ConsistentIndex()`: the old backend's index, reloaded at its meta view
@@ -411,24 +597,20 @@ theorem recoverSnapshot.wp_proof
         · iright; iexact h
       try wp_auto
       wp_apply hMGI $$ [$Hrpb $Hsm] as Hsm
-      try rw [show ((Option.map SnapMetaC.model (some (⟨co, some σ.base.index', some σ.base.term', []⟩ : SnapMetaC))).getD metaZero).Index' = σ.base.index' from rfl]
+      try rw [show ((Option.map SnapMetaC.model (some (⟨co, some p.1, some p.2, []⟩ : SnapMetaC))).getD metaZero).Index' = p.1 from rfl]
       try wp_auto
       -- `kvindex < snapshot.Metadata.GetIndex()`: no, the backend's index is at least the snapshot's
-      have hc : ¬ (uint.Z (ciEff γA (W64 0)) < uint.Z σ.base.index') := by
+      have hc : ¬ (uint.Z (ciEff γA (W64 0)) < uint.Z p.1) := by
         simp only [ciEff, ↓reduceIte]; word
-      rw [show decide (uint.Z (ciEff γA (W64 0)) < uint.Z σ.base.index') = false from decide_eq_false hc]
+      rw [show decide (uint.Z (ciEff γA (W64 0)) < uint.Z p.1) = false from decide_eq_false hc]
       try wp_auto
       have hsl : stLoaded γA { k := W64 0, p := s.p, eff := s.eff, pending := s.pending } =
           { s with k := γA.m0.1 } := by simp [stLoaded]
       rw [hsl]
       iunfold applyMetaAt at Hat
       icases Hat with ⟨-, Hslot, -⟩
-      iapply HΦ
-      iframe Harea Hfiles Htok
-      iright
-      isplitr
-      · ipureintro; rfl
-      isplitl [sData sMeta Hsm]
+      ihave Hsnap : iprop(∃ co' : Option CSC, ownSnapCC sn (DFrac.own 1)
+          ⟨none, some ⟨co', some p.1, some p.2, []⟩, []⟩) $$ [sData sMeta Hsm]
       · iexists co
         iunfold ownSnapCC
         iexists ds', pm'
@@ -437,23 +619,54 @@ theorem recoverSnapshot.wp_proof
         iframe sData sMeta Hsm Hpbs
         simp only [bytesCC]
         ipureintro; exact Hds'
-      ileft
-      iframe Hst Hown Hrt Hslot HRh
-      ipureintro
-      exact ⟨hle, rfl⟩
+      icases Hfs with (⟨%heq, Hfiles⟩ | ⟨%hnt, Hft⟩)
+      · obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := heq
+        iapply HΦ
+        iframe Harea Htok
+        iright; ileft
+        isplitr
+        · ipureintro; rfl
+        iframe Hfiles
+        isplitl [Hsnap]
+        · iexact Hsnap
+        ileft
+        iframe Hst Hown Hrt Hslot HRh1
+        ipureintro
+        exact ⟨hle, rfl⟩
+      · obtain rfl := hnt.2.2 hlep
+        iapply HΦ
+        iframe Harea Htok
+        iright; iright
+        isplitr
+        · ipureintro; exact ⟨rfl, hnt.1⟩
+        iframe Hft
+        iexists p
+        isplitr
+        · ipureintro; exact hnt.2.1
+        isplitl [Hsnap]
+        · iexact Hsnap
+        ileft
+        iframe Hst Hown Hrt Hslot HRh1
+        ipureintro
+        exact ⟨hlep, rfl⟩
   · -- the recovery: the new backend over the snapshot's database
-    have hsok := hsok (by simpa [SnapMetaC.model] using hlt)
+    have hltp : uint.Z γA.m0.1 < uint.Z p.1 := by simpa [SnapMetaC.model] using hlt
+    have hπ1 : π1.m0.1 = p.1 := hπ1i.1 hltp
+    have hsok' : storage.snapOpensOk := by
+      rcases hπ1i.2 with h | h
+      · subst h; exact hsok hltp
+      · exact (hntb h).2.2
     ihave Hst : applyThread γA s $$ [HstB HstF]
     · cases beExist
       · simp only [Bool.false_eq_true, ↓reduceIte]; iexact HstF
       · simp only [↓reduceIte]; iexact HstB
     icases Hcl with (Hcl | %hcl)
     rotate_left
-    · exact absurd hsok.2.2 hcl
+    · exact absurd hsok'.2.2 hcl
     icases Hres with (⟨%herr, %b, %γB, %hbe', Hnew, #HhkAt, Hpath, HR', #Hbfile, Hren⟩ | ⟨%herr, -, -⟩)
     rotate_left
     · obtain ⟨-, -, ss, hss⟩ := herr
-      exact absurd ⟨hsok.1 ss, hsok.2.1 _ _⟩ hss
+      exact absurd ⟨hsok'.1 ss, hsok'.2.1 _ _⟩ hss
     subst herr hbe'
     try wp_auto
     iunfold newPostK at Hnew
@@ -462,12 +675,12 @@ theorem recoverSnapshot.wp_proof
     iunfold snapOpenK at HnK
     icases HnK with ⟨HnCls, HmetaN, %jf, %γcf, Htcf, #Hidxf⟩
     -- `ci.SetBackend(be)`: the protocol moves to the new backend's names
-    have hok : stOk (γA.withPh (futPhys π0 γB)) ⟨W64 0, π0.m0.1, W64 0, false⟩ := by
+    have hok : stOk (γA.withPh (futPhys π1 γB)) ⟨W64 0, π1.m0.1, W64 0, false⟩ := by
       refine ⟨?_, ?_⟩ <;> simp only [ciEff, ↓reduceIte] <;> word
-    have hle' : uint.Z (ciEff γA s.k) ≤ uint.Z (futPhys π0 γB).m0.1 := by
+    have hle' : uint.Z (ciEff γA s.k) ≤ uint.Z (futPhys π1 γB).m0.1 := by
       rw [bootWinSt_ciEff hws]
-      show uint.Z γA.m0.1 ≤ uint.Z π0.m0.1
-      rw [hπ0]; word
+      show uint.Z γA.m0.1 ≤ uint.Z π1.m0.1
+      rw [hπ1]; word
     -- (bootstrap restart S4-A) a boot swap: the closed backend's batch-lock mirror half, out of its stopped
     -- view, makes the old names dead
     iunfold bStopView at Hsv
@@ -475,13 +688,13 @@ theorem recoverSnapshot.wp_proof
     ihave Hsv : bStopView (GF := GF) γo P0 W0 iprop(True) D0 $$ [HWv Hsv]
     · iunfold bStopView; iframe HWv Hsv
     ihave ⟨%x, Hx⟩ := HW0 $$ HPk0v
-    wp_apply (wp_ci_swapBoot hSB γA cil s ⟨W64 0, π0.m0.1, W64 0, false⟩ (futPhys π0 γB) jf γcf
+    wp_apply (wp_ci_swapBoot hSB γA cil s ⟨W64 0, π1.m0.1, W64 0, false⟩ (futPhys π1 γB) jf γcf
         (rsbBe bo) (rsbBe b) rt x rfl rfl hok hle')
-      $$ [Hst Hown Hrt Hmt Hwr Htcf Htok Hx] as ⟨Hst, #Hreg', Hfs, Htok, Hown, Hrt⟩
+      $$ [Hst Hown Hrt Hmt Hwr Htcf Htok Hx] as ⟨Hst, #Hreg', Hfs', Htok, Hown, Hrt⟩
     · iframe Hst Hown Hrt Hmt Hwr Htcf Htok Hx; iframe #
     -- the open token and the write-back tokens back from the futures; a reader slot borrowed for the meta reads
-    iunfold futStash at Hfs
-    icases Hfs with ⟨Hnwb, Hnop⟩
+    iunfold futStash at Hfs'
+    icases Hfs' with ⟨Hnwb, Hnop⟩
     ihave Hnop1 : backend.bOpen (GF := GF) γB 1 $$ [Hnop HnCls]
     · iunfold backend.bOpen; iframe Hnop HnCls
     icases (backend.bOpen_one_pool γB).1 $$ Hnop1 with ⟨Hoh, Hop, Hos⟩
@@ -494,6 +707,16 @@ theorem recoverSnapshot.wp_proof
     cases beExist
     · -- no backend file: no load
       try wp_auto
+      ihave Hsnap : iprop(∃ co' : Option CSC, ownSnapCC sn (DFrac.own 1)
+          ⟨none, some ⟨co', some p.1, some p.2, []⟩, []⟩) $$ [sData sMeta Hsm]
+      · iexists co
+        iunfold ownSnapCC
+        iexists ds', pm'
+        isplitr
+        · ipureintro; exact Hsnn
+        iframe sData sMeta Hsm Hpbs
+        simp only [bytesCC]
+        ipureintro; exact Hds'
       iunfold applyMetaAt at HmB
       icases HmB with ⟨%Hbq, Hsl, #Hmeta⟩
       iunfold metaSlot at Hsl
@@ -504,23 +727,21 @@ theorem recoverSnapshot.wp_proof
       · iframe Hos HoM
       ihave Hnop1 := (backend.bOpen_one_pool γB).2 $$ [Hoh Hop Hos]
       · iframe Hoh Hop Hos
+      icases Hfs with (⟨%heq, Hfiles⟩ | ⟨%hnt, -⟩)
+      rotate_left
+      · cases (hntb hnt.1).1
+      obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := heq
       simp only [Bool.false_eq_true, ↓reduceIte]
       iapply HΦ
-      iframe Harea Hfiles Htok
-      iright
+      iframe Harea Htok
+      iright; ileft
       isplitr
       · ipureintro; rfl
-      isplitl [sData sMeta Hsm]
-      · iexists co
-        iunfold ownSnapCC
-        iexists ds', pm'
-        isplitr
-        · ipureintro; exact Hsnn
-        iframe sData sMeta Hsm Hpbs
-        simp only [bytesCC]
-        ipureintro; exact Hds'
+      iframe Hfiles
+      isplitl [Hsnap]
+      · iexact Hsnap
       iright
-      iframe HY HKr
+      iframe HY HK1
       isplitr
       · ipureintro; exact hlt
       isplitl [Hsv Hcl]
@@ -543,20 +764,20 @@ theorem recoverSnapshot.wp_proof
       simp only [↓reduceIte]
       try wp_auto
       -- (bootstrap restart S4-A) the new names' opened index, minted as the boot's index: the supply
-      ihave #Hinv' : inv applyN (consInv (GF := GF) (γA.withPh (futPhys π0 γB))) $$ []
-      · rw [show consInv (GF := GF) (γA.withPh (futPhys π0 γB)) = consInv γA from rfl]; iexact Hinv
+      ihave #Hinv' : inv applyN (consInv (GF := GF) (γA.withPh (futPhys π1 γB))) $$ []
+      · rw [show consInv (GF := GF) (γA.withPh (futPhys π1 γB)) = consInv γA from rfl]; iexact Hinv
       iunfold applyThread at Hst
       icases Hst with ⟨Hst, Hcu⟩
-      rw [show bootTok (GF := GF) γA = bootTok (γA.withPh (futPhys π0 γB)) from rfl]
-      imod boot_mint (Rw := TRow.triv) (γA.withPh (futPhys π0 γB)) $$ Hinv' Htok Hcu
+      rw [show bootTok (GF := GF) γA = bootTok (γA.withPh (futPhys π1 γB)) from rfl]
+      imod boot_mint (Rw := TRow.triv) (γA.withPh (futPhys π1 γB)) $$ Hinv' Htok Hcu
         with ⟨Htok, Hcu, #Hbi⟩
-      ihave Hst : applyThread (GF := GF) (γA.withPh (futPhys π0 γB)) ⟨W64 0, π0.m0.1, W64 0, false⟩
+      ihave Hst : applyThread (GF := GF) (γA.withPh (futPhys π1 γB)) ⟨W64 0, π1.m0.1, W64 0, false⟩
         $$ [Hst Hcu]
       · iunfold applyThread; iframe Hst Hcu
-      ihave #Hsp' : iprop(⌜π0.m0.1 = W64 0⌝ ∨ □ CP π0.m0.1 π0.m0.2 rt) $$ []
+      ihave #Hsp' : iprop(⌜π1.m0.1 = W64 0⌝ ∨ □ CP π1.m0.1 π1.m0.2 rt) $$ []
       · iapply Hsp; iexact Hbi
-      wp_apply (wp_ci_getAt hCIg CP (γA.withPh (futPhys π0 γB)) cil γB Pn b (rsbBe b) rt
-          ⟨W64 0, π0.m0.1, W64 0, false⟩ rfl)
+      wp_apply (wp_ci_getAt hCIg CP (γA.withPh (futPhys π1 γB)) cil γB Pn b (rsbBe b) rt
+          ⟨W64 0, π1.m0.1, W64 0, false⟩ rfl)
         $$ [Hst Hown HmB Hrt] as ⟨Hst, Hown, HmB, Hrt⟩
       · iframe Hst Hown HmB Hrt
         isplitr
@@ -568,17 +789,17 @@ theorem recoverSnapshot.wp_proof
         · iright; iexact h
       try wp_auto
       wp_apply hMGI $$ [$Hrpb $Hsm] as Hsm
-      try rw [show ((Option.map SnapMetaC.model (some (⟨co, some σ.base.index', some σ.base.term', []⟩ : SnapMetaC))).getD metaZero).Index' = σ.base.index' from rfl]
+      try rw [show ((Option.map SnapMetaC.model (some (⟨co, some p.1, some p.2, []⟩ : SnapMetaC))).getD metaZero).Index' = p.1 from rfl]
       try wp_auto
-      have hc : ¬ (uint.Z (ciEff (γA.withPh (futPhys π0 γB)) (W64 0)) < uint.Z σ.base.index') := by
+      have hc : ¬ (uint.Z (ciEff (γA.withPh (futPhys π1 γB)) (W64 0)) < uint.Z p.1) := by
         simp only [ciEff, ↓reduceIte]
-        show ¬ (uint.Z π0.m0.1 < uint.Z σ.base.index')
-        rw [hπ0]; word
-      rw [show decide (uint.Z (ciEff (γA.withPh (futPhys π0 γB)) (W64 0)) < uint.Z σ.base.index') = false
+        show ¬ (uint.Z π1.m0.1 < uint.Z p.1)
+        rw [hπ1]; word
+      rw [show decide (uint.Z (ciEff (γA.withPh (futPhys π1 γB)) (W64 0)) < uint.Z p.1) = false
         from decide_eq_false hc]
       try wp_auto
-      have hsl : stLoaded (γA.withPh (futPhys π0 γB)) ⟨W64 0, π0.m0.1, W64 0, false⟩ =
-          ⟨π0.m0.1, π0.m0.1, W64 0, false⟩ := by simp [stLoaded]
+      have hsl : stLoaded (γA.withPh (futPhys π1 γB)) ⟨W64 0, π1.m0.1, W64 0, false⟩ =
+          ⟨π1.m0.1, π1.m0.1, W64 0, false⟩ := by simp [stLoaded]
       rw [hsl]
       iunfold applyMetaAt at HmB
       icases HmB with ⟨%Hbq, Hsl, #Hmeta⟩
@@ -590,40 +811,133 @@ theorem recoverSnapshot.wp_proof
       · iframe Hos HoM
       ihave Hnop1 := (backend.bOpen_one_pool γB).2 $$ [Hoh Hop Hos]
       · iframe Hoh Hop Hos
-      iapply HΦ
-      iframe Harea Hfiles Htok
-      iright
-      isplitr
-      · ipureintro; rfl
-      isplitl [sData sMeta Hsm]
-      · iexists co
-        iunfold ownSnapCC
-        iexists ds', pm'
+      icases Hfs with (⟨%heq, Hfiles⟩ | ⟨%hnt, Hft⟩)
+      · obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := heq
+        iapply HΦ
+        iframe Harea Htok
+        iright; ileft
         isplitr
-        · ipureintro; exact Hsnn
-        iframe sData sMeta Hsm Hpbs
-        simp only [bytesCC]
-        ipureintro; exact Hds'
-      iright
-      iframe HY HKr
-      isplitr
-      · ipureintro; exact hlt
-      isplitl [Hsv Hcl]
-      · iexists D0; iframe Hsv Hcl
-      iexists b, γB
-      isplitr
-      · ipureintro; rfl
-      iframe Hst Hreg' Hown Hrt HhkAt Hpath HR' Hbfile Hren
-      iunfold recSnapNew
-      isplitl [HnV HnH HnRB HnRd HnDl HnFk HnSr HnTok Hnop1 Hnwb]
-      · iunfold newPostK
-        iunfold newPostKM
-        dsimp only
-        iframe HnB HnSC HnV HnH HnRB HnRd HnDl HnFk HnSr HnTok Hnop1 Hnwb
-      iunfold bootMetaAt
-      isplitr
-      · ipureintro; exact Hbq
-      iexact Hmeta
+        · ipureintro; rfl
+        iframe Hfiles
+        isplitl [sData sMeta Hsm]
+        · iexists co
+          iunfold ownSnapCC
+          iexists ds', pm'
+          isplitr
+          · ipureintro; exact Hsnn
+          iframe sData sMeta Hsm Hpbs
+          simp only [bytesCC]
+          ipureintro; exact Hds'
+        iright
+        iframe HY HK1
+        isplitr
+        · ipureintro; exact hlt
+        isplitl [Hsv Hcl]
+        · iexists D0; iframe Hsv Hcl
+        iexists b, γB
+        isplitr
+        · ipureintro; rfl
+        iframe Hst Hreg' Hown Hrt HhkAt Hpath HR' Hbfile Hren
+        iunfold recSnapNew
+        isplitl [HnV HnH HnRB HnRd HnDl HnFk HnSr HnTok Hnop1 Hnwb]
+        · iunfold newPostK
+          iunfold newPostKM
+          dsimp only
+          iframe HnB HnSC HnV HnH HnRB HnRd HnDl HnFk HnSr HnTok Hnop1 Hnwb
+        iunfold bootMetaAt
+        isplitr
+        · ipureintro; exact Hbq
+        iexact Hmeta
+      · iapply HΦ
+        iframe Harea Htok
+        iright; iright
+        isplitr
+        · ipureintro; exact ⟨rfl, hnt.1⟩
+        iframe Hft
+        iexists p
+        isplitr
+        · ipureintro; exact hnt.2.1
+        isplitl [sData sMeta Hsm]
+        · iexists co
+          iunfold ownSnapCC
+          iexists ds', pm'
+          isplitr
+          · ipureintro; exact Hsnn
+          iframe sData sMeta Hsm Hpbs
+          simp only [bytesCC]
+          ipureintro; exact Hds'
+        iright
+        isplitr
+        · ipureintro; exact hltp
+        iexists π1, D1, W1, γd1, R1, K1
+        isplitr
+        · ipureintro; exact hπ1
+        iframe HY HK1
+        isplitl [Hsv Hcl]
+        · iexists D0; iframe Hsv Hcl
+        iexists b, γB
+        isplitr
+        · ipureintro; rfl
+        iframe Hst Hreg' Hown Hrt HhkAt Hpath HR' Hbfile Hren
+        iunfold recSnapNew
+        isplitl [HnV HnH HnRB HnRd HnDl HnFk HnSr HnTok Hnop1 Hnwb]
+        · iunfold newPostK
+          iunfold newPostKM
+          dsimp only
+          iframe HnB HnSC HnV HnH HnRB HnRd HnDl HnFk HnSr HnTok Hnop1 Hnwb
+        iunfold bootMetaAt
+        isplitr
+        · ipureintro; exact Hbq
+        iexact Hmeta
+
+/-- **`recoverSnapshot` at the files not torn** (the canonical spec): `wp_proofAt`'s instance, over `specFilesR`. -/
+theorem recoverSnapshot.wp_proof
+    (hWALDir : config.ServerConfig.WALDir.spec (GF := GF) (hG := hG))
+    (hVSE : wal.ValidSnapshotEntries.specFilesR (GF := GF) (hG := hG))
+    (hNSE : newestSnapshotEntry.spec (GF := GF) (hG := hG))
+    (hGT : ∀ [go.BasicIntoValInj],
+      go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetTerm.spec (GF := GF) (hG := hG))
+    (hGI : go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetIndex.spec (GF := GF) (hG := hG))
+    (hClone : proto.CloneWalCs.spec (GF := GF) (hG := hG))
+    (hMGI : raftpb.SnapshotMetadata.GetIndex.specCC (GF := GF) (hG := hG))
+    (hSize : proto.SizeSnapshot.spec (GF := GF) (hG := hG))
+    (hCSS : raftpb.ConfState.String.spec (GF := GF) (hG := hG))
+    (hU64 : zap.Uint64.spec (GF := GF) (hG := hG))
+    (hInt : zap.Int'.spec (GF := GF) (hG := hG))
+    (hStr : zap.String.spec (GF := GF) (hG := hG))
+    (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
+    (hRSB : storage.RecoverSnapshotBackend.spec (GF := GF) (hG := hG))
+    (hSB : consistentIndex.SetBackend.spec (GF := GF) (hG := hG))
+    (hCIg : consistentIndex.ConsistentIndex.spec (GF := GF) (hG := hG)) :
+    recoverSnapshot.spec (GF := GF) (hG := hG) :=
+  recoverSnapshot.wp_proofAt true walFilesR (fun _ => iprop(True)) (fun _ => iprop(False)) hWALDir (wal.ValidSnapshotEntries.specFilesAt_R hVSE) hNSE hGT hGI
+    hClone hMGI hSize hCSS hU64 hInt hStr hInfo hRSB hSB hCIg
+
+/-- (S6, P2) **`recoverSnapshot` at the crash contract's files, maybe torn**: `wp_proofAt`'s instance, over the
+server's `?` law `wal.ValidSnapshotEntries.tornLaw` (`specFilesAt_T`). -/
+theorem recoverSnapshot.wp_proofT
+    (hWALDir : config.ServerConfig.WALDir.spec (GF := GF) (hG := hG))
+    (hT : wal.ValidSnapshotEntries.tornLaw (GF := GF) (hG := hG))
+    (hNSE : newestSnapshotEntry.spec (GF := GF) (hG := hG))
+    (hGT : ∀ [go.BasicIntoValInj],
+      go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetTerm.spec (GF := GF) (hG := hG))
+    (hGI : go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetIndex.spec (GF := GF) (hG := hG))
+    (hClone : proto.CloneWalCs.spec (GF := GF) (hG := hG))
+    (hMGI : raftpb.SnapshotMetadata.GetIndex.specCC (GF := GF) (hG := hG))
+    (hSize : proto.SizeSnapshot.spec (GF := GF) (hG := hG))
+    (hCSS : raftpb.ConfState.String.spec (GF := GF) (hG := hG))
+    (hU64 : zap.Uint64.spec (GF := GF) (hG := hG))
+    (hInt : zap.Int'.spec (GF := GF) (hG := hG))
+    (hStr : zap.String.spec (GF := GF) (hG := hG))
+    (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
+    (hRSB : storage.RecoverSnapshotBackend.spec (GF := GF) (hG := hG))
+    (hSB : consistentIndex.SetBackend.spec (GF := GF) (hG := hG))
+    (hCIg : consistentIndex.ConsistentIndex.spec (GF := GF) (hG := hG)) :
+    recoverSnapshot.specT (GF := GF) (hG := hG) := fun γd img Rm =>
+  recoverSnapshot.wp_proofAt false walFilesRT
+    (fun dd => snapDirInvH (config.snapDirOf dd) γd img Rm) (snapSaved γd) hWALDir (wal.ValidSnapshotEntries.specFilesAt_T hT γd img Rm) hNSE
+    hGT hGI hClone hMGI hSize hCSS hU64 hInt hStr hInfo hRSB hSB hCIg
+
 end proof
 
 end EtcdGrove

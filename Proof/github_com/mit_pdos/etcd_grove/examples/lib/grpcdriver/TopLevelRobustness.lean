@@ -74,7 +74,8 @@ theorem grpcdriver_robust : grpcdriver_robust.spec := by
     dsimp only at hGG hctx hbl
     subst hGG hctx
     letI hG : HeapGS .hasLC netGF := ⟨G', L⟩
-    have hTb : threadBound netGF ≤ 2 ^ 31 := by unfold grpcThreads at hT; omega
+    have hTb : threadBound netGF ≤ 2 ^ 30 := by unfold grpcThreads at hT; omega
+    haveI : ThreadBoundLe netGF (2 ^ 30) := ⟨hTb⟩
     match i, hm with
     | 0, hm =>
       cases hm
@@ -111,7 +112,7 @@ theorem grpcdriver_robust : grpcdriver_robust.spec := by
       wp_apply (cmd.client.wp_main grpcdriver.wp_Client π σ γid) $$ [Hth Hids] as -
       · iframe #
         iframe
-        ipureintro; exact hTb
+        ipureintro; exact Nat.le_trans hTb (by decide)
       try wp_auto
       itrivial
   · simp only [system]

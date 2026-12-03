@@ -52,7 +52,9 @@ meaningfully, which is the model's claim "both ends run the model" (`models/READ
 `grpcRepliesFit`, or (grpc-trusted-T, T9, 2026-11-24; retired by decision B's W3) with every reply a
 handler of `Svc` can send bounded by its registered model (`grpcRepliesBounded Svc`: a reply a handler
 sends is one its reply model's `send` holds of, `grpcServes`, `grpcRunOkMd`, the stream run's `SendMsg`;
-below `grpcReplyMax` it marshals). -/
+below `grpcReplyMax` it marshals). On a machine of at most `2 ^ 30` threads (the spec's
+`ThreadBoundLe GF (2 ^ 30)`, 2026-12-03, review r14: the model's `serveWG`/`handlersWG` counters stay
+below `2 ^ 31`; `notes/specs-only/ledger.md`). -/
 axiom grpc.Server.Serve.wp_proof : grpc.Server.Serve.spec (GF := GF) (hG := hG)
 
 end proof

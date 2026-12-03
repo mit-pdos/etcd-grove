@@ -2,7 +2,12 @@
 
 # W1: no CRC32-C collision on a torn WAL frame (`notes/wal-fsext-plan.md`, §2.5, §6 Q2)
 
-**A new world premise, pending the user's review [user].** It is stated as minibolt's P1
+**A world premise of etcd's crash theorem** (in `etcdCQ`, `examples/lib/etcdstart/FsExts.lean`).
+**Decision (2026-12-03):** Frans approved W1 as written for `etcdCQ`, and Upamanyu ruled (#50, 7385186410)
+that this approval stands and supersedes the condition of his T1 approval (#50, 7247025472: one short
+definition saying exactly "no accidental CRC-32C collision on a torn WAL frame"). W1 is broader than
+that sentence ("What W1 excludes beyond collisions", below). A CRC-only restatement remains the later
+tightening (`notes/axiom-review/w1-etcdfssem.md`). It is stated as minibolt's P1
 (`Proof/github_com/mit_pdos/etcd_grove/examples/osfs/bboltfs/BootP1.lean`): a filter on the
 extension's crashes (`fsExtsSemanticsWithS AnyStep (fun st st' => W1 C st st')`), stated of the
 semantic state's crash candidates, never an axiom.

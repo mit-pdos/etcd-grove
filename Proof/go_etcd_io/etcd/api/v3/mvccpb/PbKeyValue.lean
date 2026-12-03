@@ -113,6 +113,20 @@ variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
+/-- **The store of a `KeyValue`** (`Store.lean`): each `bytes` field `nil` if empty. -/
+def kvTree (k : KvC) : VTree :=
+  .strct mvccpb.KeyValue.ty
+    [(go!"Key", go.GoType.SliceType go.byte), (go!"CreateRevision", go.int64),
+     (go!"ModRevision", go.int64), (go!"Version", go.int64),
+     (go!"Value", go.GoType.SliceType go.byte), (go!"Lease", go.int64)]
+    [bytesTree go.byte k.key, .leaf #k.createRevision, .leaf #k.modRevision, .leaf #k.version,
+     bytesTree go.byte k.value, .leaf #k.lease]
+
+/-- An optional `KeyValue` field's store: a pointer to the sub-message's store, or nil. -/
+def optKvTree : Option KvC → VTree
+  | none => .leaf #(null : Loc)
+  | some k => .ptr mvccpb.KeyValue.ty (kvTree k)
+
 /-- **A frozen `*KeyValue` holding exactly `c`.** -/
 def kvRoC (l : Loc) (c : KvC) : IProp GF :=
   iprop(⌜l ≠ null⌝ ∗ kvCells l c ∗ pbMsg mvccpb.KeyValue l c.uf ∗

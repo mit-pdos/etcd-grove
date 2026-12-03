@@ -14,7 +14,8 @@ notes/dsverify-net-port-plan.md), restated, with `#print axioms` of each (none b
   `ConsumeVarint`, `ConsumeTag`, `ConsumeFieldTag`, `ConsumeBytes`, `ConsumeFixed32`,
   `ConsumeFixed64`, `skipScalar`, `SkipField` (groups) and `CopyBytes`, against `Wire.lean`'s reader
   (`readVarint`, `readTag`, `readLen`, `readFixed`, `skip`); (#37 S4.1) `CopyBytesOrNil` (a proto3
-  `bytes` field's copy) and `EncodeBool`.
+  `bytes` field's copy) and `EncodeBool`; (#37 S5, QuePaxa's `ClientBatch`) the proto3 strings'
+  `AppendString` and their UTF-8 check `ValidString`, `ValidUTF8`, `cont` (`utf8Valid`, `Utf8Defs.lean`).
 
 The codec obligations (`pbcodec.PbCodec`, `marshalOk`, `unmarshalOk`; `jsoncodec.JsonCodec`,
 `jsonValid`, `marshalOk`, `unmarshalOk`, `scanOk`) are definitions, in `pbcodec/Codec.lean` and
@@ -45,6 +46,10 @@ public import Net.Proof.models_lab.pbcodec.SkipField
 public import Net.Proof.models_lab.pbcodec.CopyBytes
 public import Net.Proof.models_lab.pbcodec.CopyBytesOrNil
 public import Net.Proof.models_lab.pbcodec.EncodeBool
+public import Net.Proof.models_lab.pbcodec.cont
+public import Net.Proof.models_lab.pbcodec.ValidUTF8
+public import Net.Proof.models_lab.pbcodec.ValidString
+public import Net.Proof.models_lab.pbcodec.AppendString
 
 @[expose] public section
 
@@ -137,6 +142,22 @@ theorem pbcodec.EncodeBool.wp [pbcodec.Assumptions] :
     pbcodec.EncodeBool.spec (GF := GF) (hG := hG) :=
   pbcodec.EncodeBool.wp_proof
 
+theorem pbcodec.cont.wp [pbcodec.Assumptions] :
+    pbcodec.cont.spec (GF := GF) (hG := hG) :=
+  pbcodec.cont.wp_proof
+
+theorem pbcodec.ValidUTF8.wp [pbcodec.Assumptions] :
+    pbcodec.ValidUTF8.spec (GF := GF) (hG := hG) :=
+  pbcodec.ValidUTF8.wp_proof pbcodec.cont.wp_proof
+
+theorem pbcodec.ValidString.wp [pbcodec.Assumptions] :
+    pbcodec.ValidString.spec (GF := GF) (hG := hG) :=
+  pbcodec.ValidString.wp_proof pbcodec.ValidUTF8.wp
+
+theorem pbcodec.AppendString.wp [pbcodec.Assumptions] :
+    pbcodec.AppendString.spec (GF := GF) (hG := hG) :=
+  pbcodec.AppendString.wp_proof pbcodec.AppendVarint.wp_proof
+
 /-- A kept `*jsoncodec.Error` is some error (`jsoncodec.Error_errAny`, linked). -/
 theorem jsoncodec.Error_errAny' [jsoncodec.Assumptions] (e : Loc) (v : jsoncodec.Error) :
     (e ↦□ v : IProp GF) ⊢
@@ -217,3 +238,7 @@ end Perennial
 #print axioms Perennial.models_lab.pbcodec.CopyBytes.wp
 #print axioms Perennial.models_lab.pbcodec.CopyBytesOrNil.wp
 #print axioms Perennial.models_lab.pbcodec.EncodeBool.wp
+#print axioms Perennial.models_lab.pbcodec.cont.wp
+#print axioms Perennial.models_lab.pbcodec.ValidUTF8.wp
+#print axioms Perennial.models_lab.pbcodec.ValidString.wp
+#print axioms Perennial.models_lab.pbcodec.AppendString.wp
