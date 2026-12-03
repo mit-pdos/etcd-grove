@@ -303,6 +303,28 @@ supports, are recorded here and proceed).**
 (a proved spec there, `bootstrap.specCrashContract`); reaches this branch with the merge, which T7-M stopped on (handoff
 § T7-M). Not used by any proof here before (the proved case already had `bootLen ≤ i`).
 
+**T7-M2 relay, 2026-12-03 (agent T7-M2; a Link-hypothesis strengthening by a ghost choice the code supports: standing
+approval, no post).** The interim Link law `wal.Reopen.specSrv.law` (`WalReopenLaw.lean`) takes a relay `Kw`. Before:
+`∀ … (s : w64 × w64) (qp : Qp), a.dir = cfg.DedicatedWALDir' → walReadFacts σ → walReopened a inj id cid w σ Hs s σr ∗
+(… osPathS a.R a.r (DFrac.own qp) a.jr ∗ walAreaRes a.jr) ⊢ |={⊤}=> wal.restartOk cfg id cid w σ Hs`. After:
+`∀ … (s : w64 × w64) (qp : Qp) (Kw : WalA GF → IProp GF), … walReopened a inj id cid w σ Hs s σr ∗ (… share …) ∗ Kw a ⊢
+|={⊤}=> wal.restartOk cfg id cid w σ Hs Kw` (`Kw` at `wal.restartOk`'s opened area `h.toWalA`: the added claim is that
+the reopened WAL is at `a`, true of `walReopened`; `Kw := fun _ => emp` is the law before). Threaded through S5's core
+(`bootstrap.specRestartBranchAt`/`specRestartRecoverAt`: binder `Kw` after `a`, pre `… ∗ threadTok ∗ Kw a`, post
+`bootOkR … (Kw := Kw)`; `bootRestart.okR`, `bootOkR_of_parts`) and so into `bootstrapCrashContract.kept`/`.recover`
+(the same binder, pre and post: a strengthening of the proved contract, `Kw := emp` the contract before). Our crash arm
+instantiates it at `Kw := fun a' => ⌜a' = a⌝ ∗ srvCrashRows dd a` (`bootstrapAtR_of_crash`, `NewServerRAt.lean`).
+
+**T7-M2, `bootClusterImageR.spec` premise `boot.length ≤ uint.nat i`: NOT applied (2026-12-03).** T7-M's weakening is
+right about Go (at `i < bootLen` the buckets hold a prefix of the members), but S5's core uses the law in **both** cases:
+the first (`bootstrapRestartBranch.lean` l. 408, at `i`, where `.kept` has AR-11's `bootLen ≤ i`) and the `.snap.db`
+recovery (l. 877, at `j = σ.base.index'`), where `.recover` carries only `bootLen ≤ σ.commit`, not `bootLen ≤ σ.b`
+(CS-26's third gap). With the premise, the recovery case needs `γ.boot.length ≤ σ.b`, a new premise of
+`bootstrapCrashContract.recover` (a statement change of the proved contract: for etcd-grove-03 / S5's owner). Proposed
+text when decided: `bootClusterImageR.spec`'s `γk.c0 = W64 0 → imageRestAt γk boot i L D →` followed by
+`boot.length ≤ uint.nat i →`; `.recover`'s pure premise gains `γ.cl.bootLen ≤ σ.b`; the core passes `Hbi'` (case 1)
+and the new conjunct (case 2), after `γ.cl.bootLen = γ.boot.length`.
+
 ## 4. Recommendation
 
 **Route (c): no Go change now.** P4 (`member_crash_boot`) is proved over today's program from `specG_distK` (fixed, at

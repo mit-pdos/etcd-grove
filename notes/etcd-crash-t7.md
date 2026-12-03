@@ -8,7 +8,7 @@ modules of `row3-reader/2026-11-28` (`8c61990f29`) onto `lean` (`dc0999fbb2`), t
 
 ## START HERE (handoff)
 
-**Current: § "T7-M" at the end (the lean merge STOPPED on a design conflict; options there), then § "CS-26". Older: § "CS-9" ((B') in Lean; STOPPED on `(h.r, h.jr) ∈ h.R`), § "CS-8" (the crash-aware law in Lean), § "CS-7" (STOPPED: (B) needs (B')), § "CS-1" (the one-spec plan), § "TM-1" (state), § "T1-1" (the work and what is next).** (The bullets below are MG-1's, superseded.)
+**Current: § "T7-M2" at the end (the lean merge done, route (B); builds: see there), then § "T7-M" (the lean merge STOPPED on a design conflict; options there), then § "CS-26". Older: § "CS-9" ((B') in Lean; STOPPED on `(h.r, h.jr) ∈ h.R`), § "CS-8" (the crash-aware law in Lean), § "CS-7" (STOPPED: (B) needs (B')), § "CS-1" (the one-spec plan), § "TM-1" (state), § "T1-1" (the work and what is next).** (The bullets below are MG-1's, superseded.)
 
 - Committed, checked (`etc/lean-check.py -a`, 0 errors): `crash/MemberGen.lean` (ported unchanged) and
   `crash/ClusterStartC.lean` (new: `memberPcD` and its pieces, moved verbatim from `MemberCrashBoot.lean`, and the
@@ -1058,3 +1058,30 @@ with `NewServer`'s first-start construction (`specGAtA`) at the discarded direct
 Go claim in the WAL laws (`h_walUnsavedFiles` is a `?` law), plus `specGAtA`'s pre at a data directory that is not
 fresh (the backend file may exist: `bootstrapBackend` at a first start takes `fileFree`). Estimate 2-4 sessions after
 the decision; B4 (packet §5) decides the producer.
+
+## T7-M2 (2026-12-03, agent T7-M2 of etcd-grove-03): lean merged (route B), the relay on S5's contract; build state below
+
+**START HERE.**
+- **Merge commit `0e9ad61021`** (lean `56a0d63b3a`; T7-M's 5 resolutions reused). Spine check done first: `srvCrashRows`'
+  `osSpineDur jd [member, snap]` (names `member`/`snap`, discarded) and `srvRestartDirs` (`.touch` whole, `osPathS` at
+  some `dq`) claim different names; the shared path name `member` is discard + a fraction: compatible. No hard stop.
+- **Relay** (packet §3 "T7-M2 relay"): `wal.Reopen.specSrv.law` gets `Kw`; threaded through `bootOkR_of_parts`,
+  `bootRestart.okR`, `bootstrap.specRestartBranchAt`/`RecoverAt` (binder after `a`, pre `threadTok ∗ Kw a`), the
+  `wp_proof…At` proofs (`HKw` framed into `okR`), `bootstrapCrashContract.kept`/`.recover` and `_of_core`.
+- **`bootstrapAtR`** merged: lean's `threadTok`/`R'` plus our `a`/`P`/`Kw`. `bootstrapAtR_of_crash` re-derived over S5's
+  contract (hyps B4, G13, AR-10, G14, G7, G5 and the old pair). `NewServer.specArmCK` gains `specC`'s `M = ∅` and G7
+  (keeps `#HbootC`); `NewServer.specCanon_C` takes `hCC : bootstrap.specCrashContract` and builds `#HbootC` from `#Hpkg`
+  (so `NewServer.wp_proofC hRAtK hCC := specCanon_C hCC (wp_proofArmC …)`; lean's own `wp_proofC` body is replaced).
+- **Sorries (new, all WIP, unlinked: `NewServerRAt.lean`/`NewServerCrash.lean`)**: `srvCrashRows_filesRT` (files as
+  `walFilesRT`, nothing purged), `srvCrashRows_areaHeld`, `srvCrashRows_termPos` (from `srvTermPos_of_cluster.law`),
+  `srvCrashRows_restartDirs`, `srvCrashRows_snapDirInvH`; in `wp_proofArmC`: `hB4`, `hmeta` (derivable:
+  `imageRestAt_metaIs` of the image row), `hso` (G5 world premise `specC` lacks), `HpairC` (the image's pair row).
+  Old: `wp_proofArmC`'s last bullet (`σ.commit < i ∨ i < bootLen`). G13 derived (`srvRaftLogInv_bootLen_pos`).
+- **Step 4 NOT applied** (`bootClusterImageR.spec` premise): the core also uses the law in the `.snap.db` case at
+  `j = σ.b`, where `.recover` has no `bootLen ≤ σ.b` (CS-26's third gap): the weakening needs a new `.recover` premise, a
+  statement change of the proved contract (decision for etcd-grove-03 / S5's owner). Packet §3 has the text.
+- **Build**: targeted remote build (`NewServerCrash`, server `Link`) was started on fk-lean1 at the merge commit; result
+  not yet read when this was written (context stop): `/shared/tmp/remote-build.sh --status etcd-crash-t7/2026-12-01`.
+  Expect first-try errors in `bootstrapAtR_of_crash` (the relay's `⌜a = a⌝` after `iframe`), `specCanon_C`'s new framing,
+  `NewServerR`'s merged hunks. Then: full build, `etc/tcb-report.py --check` (new sorries: `--check --update` once
+  intended), `etc/tier-check.py --check`, STATUS.md line. STATUS.md not yet updated by T7-M2.
