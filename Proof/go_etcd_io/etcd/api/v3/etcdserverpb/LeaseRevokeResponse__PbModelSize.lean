@@ -49,7 +49,7 @@ theorem leaseRevokeRespFresh_split (l : Loc) (c : LeaseRevokeRespC) (ph : Loc) (
     isplitl <;> itrivial
   · simp only [↓reduceIte]
     unfold leaseRevokeRespFresh
-    iintro #HH ⟨-, #Hpf, %ph', #HH', #Hsf⟩
+    iintro #HH ⟨#Hpf, %ph', #HH', #Hsf⟩
     ihave %e1 := typedPointsto_agree_wand _ _ _ _ _ $$ HH HH'
     subst e1
     iframe Hpf Hsf
@@ -191,8 +191,6 @@ theorem LeaseRevokeResponse.PbModelSize.wp_proof
       all_goals (try (exfalso; revert Hc; simp; done))
       all_goals
         unfold leaseRevokeRespFresh
-        isplitr
-        · iexact Hpkg
         isplitl [Hrf]
         · unfold pbFresh pbCacheInv
           iexists γ

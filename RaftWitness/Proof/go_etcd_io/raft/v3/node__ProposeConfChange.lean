@@ -29,10 +29,10 @@ theorem node.ProposeConfChange.wp_proof
     (wp_confChangeToMsg : confChangeToMsg.spec (GF := GF) (hG := hG))
     (wp_node_Step : node.Step.spec (GF := GF) (hG := hG)) :
     node.ProposeConfChange.spec (GF := GF) (hG := hG) := by
-  intro γ id n c o dq ctx cd Hok
+  intro γ id n c o dq ctx cd Hok Hv1
   wp_start as ⟨#Hnode, #Hctx, Hc⟩
   wp_auto
-  wp_apply wp_confChangeToMsg c (some o) dq $$ [$Hc] as %ml %bs ⟨Hc, Hm, %Hbs⟩
+  wp_apply wp_confChangeToMsg c (some o) dq (fun _ h => Option.some.inj h ▸ Hv1) $$ [$Hc] as %ml %bs ⟨Hc, Hm, %Hbs⟩
   ihave #Hent := entData_cc γ.raft o bs Hbs (Hok bs Hbs)
   wp_apply wp_node_Step γ id n ml ctx cd $$ [$Hnode $Hctx Hm]
   · unfold stepP
