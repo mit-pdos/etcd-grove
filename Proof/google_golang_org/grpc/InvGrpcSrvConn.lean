@@ -242,6 +242,91 @@ def srvWriteErr (err : GoInterface) : Prop :=
   ∃ d : GoString, err = interface.mkOk google_golang_org.grpc.connectionError.ty
     #(google_golang_org.grpc.connectionError.mk d)
 
+/-- **The writer's step under `t.wmu`** (`serverTransport.write`): from the lock's contents and the
+caller's update for the frame `f`, the update's `Q`, the writer's token, the accessor the `Write` takes
+(`write_acc` while the frames carry their facts, `write_acc_closed` once the end is closed), and the
+way back to the lock invariant: after a `Write` that wrote all of `f`, or once the end is closed. -/
+theorem srvWire_acc (Svc : GrpcSvc GF) (Ps : Proto GF) (cn : Nat) (γ : SrvConnNames) (W : List w8)
+    (dn : Nat) (f : SrvFrame) (Q : IProp GF) (hwf : srvFrameWf f) :
+    sendTok (Gg := hG.goose_globalGS) cn true Ps W ∗
+      dghostVar γ.dn (DFrac.own (1 : Qp).half) dn ∗
+      ((∃ F : List SrvFrame, ⌜Ps = grpcSrvP Svc ∧ W = settingsBytes ++ (F.map srvFrameBytes).flatten ∧
+          (∀ f ∈ F, srvFrameWf f) ∧ ∀ j, srvFramesPos 0 F = some j → j = dn⌝ ∗
+          srvFramesOk Svc cn 0 F) ∨
+        endClosedLb (Gg := hG.goose_globalGS) cn true) ∗
+      (∀ (o : Option Nat) (dn : Nat), ⌜∀ j, o = some j → j = dn⌝ -∗
+        dghostVar γ.dn (DFrac.own (1 : Qp).half) dn ={⊤}=∗
+          srvFrameOkOpt Svc cn o f ∗
+          dghostVar γ.dn (DFrac.own (1 : Qp).half) (dn + srvDataCount f) ∗ Q) ⊢
+    |={⊤}=> Q ∗ sendTok (Gg := hG.goose_globalGS) cn true Ps W ∗
+      (□ (∀ (w rs : List w8), ⌜w ++ rs = srvFrameBytes f⌝ -∗
+          writeP (Gg := hG.goose_globalGS) cn true Ps W w none -∗
+        |={⊤,∅}=> ∃ st0 d, netEnd (extGlobalGS netExt (G := hG.goose_globalGS)) cn true st0 ∗
+          netDir (extGlobalGS netExt (G := hG.goose_globalGS)) cn true d ∗
+          ∀ k res d', ⌜WriteOutcome st0 d rs k res d'⌝ -∗
+            netEnd (extGlobalGS netExt (G := hG.goose_globalGS)) cn true st0 -∗
+            netDir (extGlobalGS netExt (G := hG.goose_globalGS)) cn true d' ={∅,⊤}=∗
+              writeP (Gg := hG.goose_globalGS) cn true Ps W (w ++ rs.take k) res)) ∗
+      (∀ (w : List w8) (res : Option NetErr), writeP (Gg := hG.goose_globalGS) cn true Ps W w res -∗
+        ⌜res = none → w = srvFrameBytes f⌝ -∗
+        ((⌜res = none⌝ -∗ srvWireLk Svc Ps cn γ) ∧
+          (endClosedLb (Gg := hG.goose_globalGS) cn true -∗ srvWireLk Svc Ps cn γ))) := by
+  iintro ⟨Hs, Hdn, Hw, HU⟩
+  icases Hw with (⟨%F, ⟨%hPs, %hW, %hF, %hpos⟩, #HF⟩ | #Hcl)
+  · imod HU $$ %(srvFramesPos 0 F) %dn %hpos Hdn with ⟨#Hf, Hdn, HQ⟩
+    ihave #HF' := srvFramesOk_snoc Svc cn 0 F f $$ [HF Hf]
+    · iframe HF Hf
+    have hF' : ∀ g ∈ F ++ [f], srvFrameWf g := by
+      intro g hg
+      simp only [List.mem_append, List.mem_singleton] at hg
+      rcases hg with h | rfl
+      · exact hF g h
+      · exact hwf
+    have hWW : W ++ srvFrameBytes f = settingsBytes ++ ((F ++ [f]).map srvFrameBytes).flatten := by
+      subst hW; simp
+    ihave #HP := grpcSrvP_frames Svc cn (F ++ [f]) hF' $$ HF'
+    ihave #HP' : grpcSrvP Svc cn (W ++ srvFrameBytes f) $$ [HP]
+    · rw [hWW]; iexact HP
+    imodintro
+    iframe HQ Hs
+    isplitr
+    · subst hPs
+      iapply write_acc (Gg := hG.goose_globalGS) cn true (grpcSrvP Svc) W (srvFrameBytes f) $$ HP'
+    · iintro %w %res Hwp %hres
+      isplit
+      · iintro %hr
+        have := hres hr
+        subst this
+        unfold writeP srvWireLk
+        iexists W ++ srvFrameBytes f, dn + srvDataCount f
+        iframe Hwp Hdn
+        ileft
+        iexists F ++ [f]
+        iframe HF'
+        ipureintro; exact ⟨hPs, hWW, hF', srvFramesPos_snoc_dn F f dn hpos⟩
+      · iintro #Hc
+        unfold writeP srvWireLk
+        iexists W ++ w, dn + srvDataCount f
+        iframe Hwp Hdn
+        iright; iexact Hc
+  · imod HU $$ %none %dn %(by simp) Hdn with ⟨-, Hdn, HQ⟩
+    imodintro
+    iframe HQ Hs
+    isplitr
+    · iapply write_acc_closed (Gg := hG.goose_globalGS) cn true Ps W (srvFrameBytes f) $$ Hcl
+    · iintro %w %res Hwp %_
+      isplit
+      · iintro -
+        unfold writeP srvWireLk
+        iexists W ++ w, dn + srvDataCount f
+        iframe Hwp Hdn
+        iright; iexact Hcl
+      · iintro -
+        unfold writeP srvWireLk
+        iexists W ++ w, dn + srvDataCount f
+        iframe Hwp Hdn
+        iright; iexact Hcl
+
 end defs
 
 end EtcdGrove
