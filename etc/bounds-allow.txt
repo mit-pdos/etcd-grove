@@ -258,6 +258,9 @@ spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/(Conn
 # (`kubernetes.New` in `ConnectRetry`'s loop): its `threadBound GF ≤ 2 ^ 30` is only `newClient`'s, passed on: the
 # store node machine's, discharged by its boot (`BootLinked.lean`'s `nodeBootK`, `threadBound ≤ 2 ^ 30 - 1`).
 spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/k8s/dist/newKubeClient\.lean$
+# (#81 group D, 2026-12-03) grpc's `ClientConn` owns `cc.mu`: its invariant (`connMuInv`) holds the reader tokens the
+# guard's allocation made (notes/bounds-plan.md: the owner's stock; the readers' bound is group C's).
+stock ^Proof/google_golang_org/grpc/InvDial\.lean$ decl=^connMuInv$
 # (bootstrap restart S5, 2026-12-03) `bootNewPostIn`: the backend constructor's post `backend.newPostK` (its
 # baselined match in `InvNew.lean`), restated with the tracked buckets idle (`rbOwnIn`) for what
 # `bootstrappedCluster.Finalize` leaves: the same slots passed along, not counted again.

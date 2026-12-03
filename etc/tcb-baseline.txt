@@ -139,13 +139,10 @@ axiom goose_adequacy_start
 axiom grpc.ClientConn.Close.wp_proof
 axiom grpc.ClientConn.Invoke.wp_proof
 axiom grpc.ClientConn.NewStream.wp_proof
-axiom grpc.ClientConn.Target.wp_proof
 axiom grpc.ClientConn.exitIdleMode.wp_proof
 axiom grpc.NewClient.wp_proof
 axiom grpc.Server.Serve.wp_proof
 axiom grpc.WithKeepaliveParams.wp_proof
-axiom grpcConn
-axiom grpcConn_persistent
 axiom grpcProtoCodec
 axiom grpcSrvAtLis
 axiom grpcStatsHandlerOk
@@ -372,13 +369,9 @@ opaque backend.readerStreams
 opaque ccDecodeV1
 opaque ccDecodeV2
 opaque context.madeCancelCtxRaw
-opaque credsYieldRaw
 opaque etcd_dist.httpPeerSvc
 opaque etcd_dist.peerHandlerRaw
 opaque grpcCliPI
-opaque grpcConnClosedRaw
-opaque grpcConnFresh
-opaque grpcConnOptsRaw
 opaque grpcRepModelOf
 opaque grpcRepliesFit
 opaque grpcReqModelOf

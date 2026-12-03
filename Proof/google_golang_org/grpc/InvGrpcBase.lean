@@ -1222,7 +1222,8 @@ abbrev clientRes : IProp GF → Prop := fun R => R = levelTok 0
 
 end clientRes
 
-/-- **The client's connection `conn` reaches the servers at `addrs`, with the unary interceptors
+/-! **`grpcConn`** (#81 group D, 2026-12-03: defined in `InvDial.lean`, where its ingredients are;
+until then an axiom here). What a client reads of it: **the client's connection `conn` reaches the servers at `addrs`, with the unary interceptors
 `ics` and the default call options `dopts`** (persistent; an axiomatized predicate: a fact about
 grpc's `*ClientConn` dialed to a resolver of the addresses `addrs`; unit P3a, it was
 `isGrpcConn conn addr`, the interceptors inside the boundary; a list since 2026-10-21,
@@ -1233,14 +1234,6 @@ family of resources the connection's per-RPC credentials were dialed for (`perRP
 `grpc.NewClient`'s premise): a call on the connection (`Invoke`, `NewStream`, a stream's
 `SendMsg`/`RecvMsg`/`CloseSend`) is given some `R` with `Ok R` by its caller, which grpc's attempts
 lend the credentials (`grpcInvokerOk`, `cliStreamIs`). -/
-axiom grpcConn {GF : BundledGFunctors} [GooseExts] (conn : Loc) (addrs : List GoString)
-  (ics : List GoFunc) (dopts : List GoInterface) (Ok : IProp GF → Prop) : IProp GF
-
-axiom grpcConn_persistent {GF : BundledGFunctors} [GooseExts] (conn : Loc) (addrs : List GoString)
-    (ics : List GoFunc) (dopts : List GoInterface) (Ok : IProp GF → Prop) :
-  Persistent (grpcConn (GF := GF) conn addrs ics dopts Ok)
-
-attribute [instance] grpcConn_persistent
 
 /-- **`v` is grpc's call option `grpc.Peer(p)`**: `PeerCallOption{PeerAddr: p}` as a `CallOption`
 (grpc's `rpc_util.go`; `grpc.Peer`'s spec, `Spec/google_golang_org/grpc/Peer.lean`): after the call,

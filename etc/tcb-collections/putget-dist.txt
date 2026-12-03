@@ -29,6 +29,7 @@ axiom addrClaim
 axiom apply.memberEnc_id_learner
 axiom auth.NewAuthStore.wp_proof
 axiom auth.newTokenProviderJWT.wp_proof
+axiom backend.newBoltLoggerZap.wp_proof
 axiom binary.WriteUint8.wp_proof
 axiom bootstrap.wp_proofOne
 axiom contention.NewTimeoutDetector.wp_proof
@@ -39,11 +40,8 @@ axiom etcd_dist.etcdSvcRest
 axiom fmt.SscanfWalName.wp_proof
 axiom go_humanize.Bytes.wp_proof
 axiom grpc.ClientConn.Invoke.wp_proof
-axiom grpc.ClientConn.Target.wp_proof
 axiom grpc.NewClient.wp_proof
 axiom grpc.WithKeepaliveParams.wp_proof
-axiom grpcConn
-axiom grpcConn_persistent
 axiom http.CloseIdleConnections_ok
 axiom http.Flush_ok
 axiom http.NewRequest_ok
@@ -141,11 +139,7 @@ opaque auth.roleEncode
 opaque auth.userEncode
 opaque authRecordsFit
 opaque backend.readerStreams
-opaque credsYieldRaw
 opaque grpcCliPI
-opaque grpcConnClosedRaw
-opaque grpcConnFresh
-opaque grpcConnOptsRaw
 opaque grpcRepModelOf
 opaque grpcRepliesFit
 opaque grpcReqModelOf
@@ -176,4 +170,3 @@ opaque snap.dirReadOk
 opaque snapDecode
 opaque trace.otelSpan
 opaque v3rpc.ctxCauseOkRaw
-axiom backend.newBoltLoggerZap.wp_proof
