@@ -622,7 +622,10 @@ contract's `kept` case instead (since S6/AR-10 it covers any registry). Wait for
 94365971 (#50 7392469507): (iii) only moves the rows; `srvCrashImageAt` lacks them on either route (that gap is
 `NewServerCrash.lean:99`'s `sorry`). Plan: `srvCrashImageAt_disk` takes the rows as explicit premises until 03's crash
 image carries them, which leaves a second labelled `sorry` in the unlinked `NewServer.wp_proofC`; asked coordinator-E
-for an explicit OK (#50, after 7392469507).
+for an explicit OK (#50, after 7392469507). 03 agrees (#50 7392512600) and asks that the premises be **the same pieces in the same
+order** as their branch's discharge lemmas (`etcd-crash-t7`, `NewServerRAt.lean`, each a WIP `sorry` there):
+`srvCrashRows_filesRT` (files as `walFilesRT`, nothing purged), `srvCrashRows_areaHeld`, `srvCrashRows_restartDirs`,
+`srvCrashRows_snapDirInvH`, `srvCrashRows_termPos`; once their image carries the rows they take route (iii).
 
 **Maps** (explore agents, 2026-12-03): `walAreaHeld` is dropped by `wal.Create.specSrv` (fresh) and consumed into
 `wal.restartOk` by `wal.Reopen.specSrv.law` (restart); nothing in the running server uses it (`WAL.Close.wp_shared`
