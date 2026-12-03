@@ -8,6 +8,39 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-03: raftpb `SnapshotMetadata`, `Snapshot` and `Message` `PbModelSize` leave a frozen level fresh and refuse a cached call without the witness; their `PbModelAppend`s take the witness when cached and always succeed (#37 S5, helper pb37-h-msgcar)
+
+- **Spec.** `Spec/go_etcd_io/raft/v3/raftpb/{SnapshotMetadata,Snapshot,Message}__PbModelSize.lean` and
+  `…__PbModelAppend.lean` (theorems, linked in raft's `Link`). Proved callers: each other (`Snapshot`'s methods
+  call `SnapshotMetadata`'s, `Message`'s call `Snapshot`'s and their own on the responses) and
+  `proto.SizeMessage` (an uncached `Message.PbModelSize`). No SpecPlan counterpart.
+- **Defect.** The three carriers were `False` (the size cache's flag never set), so a cached `PbModelSize` returned
+  any value and a cached `PbModelAppend` could fail: `PbCodecOk` at the registered `pbMessageC` (`PbFreshOk`) could
+  not be proved. A real carrier at a type with message fields cannot keep the old cached `PbModelSize` spec (the
+  interleaving of walpb `Snapshot`'s entry below, one level deeper: a cached recompute adds the nested levels'
+  *cached* sizes, which may be stale, and storing that sum after another thread's uncached pass set the level's
+  flag breaks the flag's claim). A cached `PbModelAppend` calls the nested levels' cached `PbModelSize` for its
+  length prefixes, so it inherits the restriction.
+- **Evidence.** `pbMessageC_codecOk` over `PbCodecOk`; the interleaving above.
+- **Change.** Real carriers (`PbLevelCells.lean`): `SnapshotMetadata`'s (`metaFieldCells`: the conf state pointer
+  with the conf state's `csFieldCells` held structurally, `Index`, `Term`, its unknown fields; at `metaSize`),
+  `Snapshot`'s (`snapCCells`: `Data`, the metadata's `metaFieldCells`, its unknown fields; at `snapSize`) and
+  `Message`'s (`msgCells`, by structural recursion on the content: every own field, each entry's `entCells` with its
+  unknown fields, the snapshot's `snapCCells`, the responses' pointers and each response's `msgCells`, its unknown
+  fields; at `msgSize`). Witnesses (`PbSnapEnc.lean`, `PbMsgEnc.lean`): `smFresh l m` (the metadata's `pbFresh` and
+  its conf state's `csFresh` at the frozen pointer), `rsnapFresh l s` (the snapshot's and its metadata's `smFresh`),
+  `msgFresh l c` (the message's, each entry's `entFresh`, the snapshot's `rsnapFresh`, each response's `msgFresh`,
+  recursively). Each `PbModelSize.spec` takes `fr` and, when `fr`, the witness, **and the premise `cached = true → fr
+  = true`**; its post claims the size (below `2^63`) for every allowed call (was: only uncached) and gives the
+  witness when uncached on a frozen level (`dq = DFrac.discard`, and for `Message` also `dqe`). Each
+  `PbModelAppend.spec` takes `fr`, the witness when `fr`, and the same premise; its post is the encoding and `nil`
+  (the error disjunct `⌜cached = true ∧ err ≠ nil⌝` is gone: with the witness every nested length prefix is exact).
+  With `cached = false` and `fr = false` the pres are the old ones and the posts stronger. The cached calls without
+  the witness are no longer specified: no proved code makes one (the protobuf model calls a cached `PbModelSize` or
+  `PbModelAppend` only through `PbFreshOk`, with the witness; the uncached methods pass `cached = false` down).
+- **Decision.** Brief of helper pb37-h-msgcar (the pb37 lead): strengthening method specs and restricting the cached
+  calls, which no proved code makes without the witness; no other statement changed.
+
 ## 2026-12-03: walpb `Snapshot.PbModelSize` leaves the snapshot fresh and refuses a cached call without the witness; `Snapshot.PbModelAppend` succeeds cached with it (#37 S5, helper pb37-h-snapcar)
 
 - **Spec.** `Spec/go_etcd_io/etcd/server/v3/storage/wal/walpb/Snapshot__PbModelSize.lean` and

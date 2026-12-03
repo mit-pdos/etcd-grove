@@ -27,10 +27,13 @@ recomputing `PbModelSize` has set it), and `raftpb.Entry`'s `entFresh` (the same
 `InvPbCore.lean`, with `Entry`'s carrier, `PbLevelCells.lean`), `raftpb.HardState`'s `hsFresh` (the
 same, with `HardState`'s carrier) and `walpb.Snapshot`'s `snapCodecFresh` (`walpb/PbSnapshotEnc.lean`:
 `snapFresh`, the flag of `snapHidden = pbMsg walpb.Snapshot` with its nested carrier, which holds its
-`ConfState`'s carrier, and the conf state's `csFresh`). At the other registered types it is what
-`pbRegistryOk` claims exists, true of Go by the argument below; a recursive carrier for `Message` in
-raft's `pbMsg` (`False` for now) and a flag in QuePaxa's `cbHidden` make it provable there (`notes/decisions.md`, "raft's `pbMsg` with a size-cache flag": the
-design and what is left).
+`ConfState`'s carrier, and the conf state's `csFresh`). At `raftpb.Message` (since 2026-12-03,
+pb37-h-msgcar) it is defined too, `msgCodecFresh` (rafthttp's `PbMessageCodecOk.lean`: `msgFresh`, the flag of
+the message's `pbMsg` with its recursive carrier and every nested level's, entries, snapshot, metadata, conf
+state and responses, `PbMsgEnc.lean`), and meets `PbFreshOk` there (`pbMessageC_codecOk_of`; `Message`'s
+`PbCodecOk` is proved, `pbMessageC_codecOk`, its decoder conjunct too since 2026-12-03, pb37-h-msgdec). At the other registered types (QuePaxa's `ClientBatch`, whose
+`cbHidden` has no flag) it is what `pbRegistryOk` claims exists, true of Go by the argument below
+(`notes/decisions.md`, "raft's `pbMsg` with a size-cache flag": the design and what is left).
 
 **Why freshness, once reached, is forever (the global argument).** Fix a frozen message and one of its
 levels `L` (any object reachable from it through message fields, possibly shared with other messages).
