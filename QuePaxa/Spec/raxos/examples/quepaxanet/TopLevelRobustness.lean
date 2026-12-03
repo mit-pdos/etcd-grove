@@ -47,7 +47,7 @@ liveness: with epochs of one slot, from slot `2N` on every slot is an epoch's fi
 summaries are proposed, so few operations are answered; their outcome is then unknown.)
 
 In every execution of fewer than `remoteStepBound` (`2 ^ 63`) steps, along which every machine keeps
-fewer than `quepaxaThreads` (`2 ^ 30`) live threads, no thread of any machine is stuck and none has
+fewer than `quepaxaThreads` (`2 ^ 30`, `TopLevelDefs.lean`) live threads, no thread of any machine is stuck and none has
 a top-level panic (`Robust`, `Robustness/Statement.lean`). Since the orchestrator panics unless
 porcupine accepts the history, this says porcupine accepts every history, under every fault the net
 extension allows (connections cut at any read or write, any delay, a dial refused); QuePaxa's own
@@ -88,6 +88,7 @@ public import QuePaxa.GeneratedProof.raxos.examples.quepaxanet
 public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.Bounds
 public import Robustness.Statement
 public import Perennial.TrustedCode.crypto.fips140
+public import QuePaxa.Proof.raxos.examples.quepaxanet.TopLevelDefs
 
 @[expose] public section
 
@@ -180,11 +181,6 @@ end quepaxa_dist
 namespace raxos.examples.quepaxanet
 
 attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet
-
-/-- The statement's thread bound, `2 ^ 30`: every machine keeps fewer than `2 ^ 30` live threads
-(`Robust`'s `threads`). The recorders' `grpc.Server.Serve` needs it (`grpc.Server.Serve.spec`'s
-`ThreadBoundLe GF (2 ^ 30)`; the file header). -/
-def quepaxaThreads : Nat := 2 ^ 30
 
 /-- See the file header. -/
 def quepaxa_robust.spec : Prop :=
