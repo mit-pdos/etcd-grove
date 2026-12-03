@@ -8,7 +8,7 @@ modules of `row3-reader/2026-11-28` (`8c61990f29`) onto `lean` (`dc0999fbb2`), t
 
 ## START HERE (handoff)
 
-**Current: § "K-2" at the end (the open record out of the keep slot; `KeepB`/`KeepBc` defined); before it § "P3-2" (`memberGen_boot.law` proved); older: § "P4-6" at the end (decision applied; image split; STOPPED at the crash-aware `MainLogger` run), § "P4-5" (two-step restart phase; restart slot alloc), § "P4-4" (option 1 done; fresh boot slot; STOPPED at the restart slot), § "P4-3" (P4 restated), § "P4-2" (gap 2 closed; P4's plan), § "CS-9" ((B') in Lean; STOPPED on `(h.r, h.jr) ∈ h.R`), § "CS-8" (the crash-aware law in Lean), § "CS-7", § "P4-1", § "CS-1" (the one-spec plan), § "TM-1" (state), § "T1-1".** (The bullets below are MG-1's, superseded.)
+**Current: § "K-3" at the end (STOPPED: `hBc` at `KeepBc` unprovable from the law's inputs; two missing sources); before it § "K-2" (the open record out of the keep slot; `KeepB`/`KeepBc` defined); § "P3-2" (`memberGen_boot.law` proved); older: § "P4-6" at the end (decision applied; image split; STOPPED at the crash-aware `MainLogger` run), § "P4-5" (two-step restart phase; restart slot alloc), § "P4-4" (option 1 done; fresh boot slot; STOPPED at the restart slot), § "P4-3" (P4 restated), § "P4-2" (gap 2 closed; P4's plan), § "CS-9" ((B') in Lean; STOPPED on `(h.r, h.jr) ∈ h.R`), § "CS-8" (the crash-aware law in Lean), § "CS-7", § "P4-1", § "CS-1" (the one-spec plan), § "TM-1" (state), § "T1-1".** (The bullets below are MG-1's, superseded.)
 
 - Committed, checked (`etc/lean-check.py -a`, 0 errors): `crash/MemberGen.lean` (ported unchanged) and
   `crash/ClusterStartC.lean` (new: `memberPcD` and its pieces, moved verbatim from `MemberCrashBoot.lean`, and the
@@ -1540,3 +1540,47 @@ laws) was possible with less change). Nothing uses it yet; nothing added to the 
   side with `notCrashed` of its generation (check each spec has it in scope; the risk K-1 named); (3) `KeepB` then
   uses `cmtInvKc` by name. Then: `hBc` at `KeepBc` (~200-300), the open case of `memberBackend.law` at `KeepB`
   (~300-400), and restate A/P6 at the concrete keeps.
+
+## K-3 (2026-12-03, agent K-3 of etcd-grove-03): STOPPED before Lean: `hBc` at `KeepBc` lacks two sources
+
+**START HERE.** No Lean changed. `hBc` is `bkImage.memberBackend.law cfg id KeepBc` (`crash/BackendImage.lean`, P6's
+hypothesis). Its first phase is provable at `KeepBc` (`srvDbName`'s `nameCrash` by `nameCrash_crash` for the `db`
+entry and `[i0]`; `fileHoldsMDur_crash` for the file). Its second phase is not: its post `memberImageRowsR k dd σ i
+A D m` holds `snapRowB2 k.γ dd σ i k.γd c` at the `σ` the law is given (`∀ S σ l, memberDurOut … S σ l -∗ …`), with `i`
+fixed by `D` (`bkImg`'s `imageRestAt`: the stored index; `D = k.Dn`, the only data `KeepBc` has) and `c` the counter
+`srvKB` holds. Two rows of `snapRowB2` have no source in `KeepBc ∗ crashed ∗ crashRest ∗ memberDurOut ∗` the shares:
+
+1. **`σ.b ≤ i` case: `c ≤ i + 1`.** `srvKB`'s counter is unbounded (K-2's open point). Fixable internally: add to
+   `srvKB k Dl Dn` the row `c ≤ idx Dl + 1 ∧ c ≤ idx Dn + 1` (the stored index of each data). True in the code: the
+   counter (`Rm j = monoNatLbOwn γm (j+1)`) moves only in the apply thread (the fork's raft loop does not
+   `Release`): in `snapshot()` at `appliedi`, after `s.KV().Commit()` returned (`server.go:2133-2155`; so after
+   `kbSync`: `Dl = Dn` at index `≥ appliedi`), and in the install (the rename onto `db`, `c = j+1`, then
+   `Release` at `server.go:1114`), whose backend reopens at `j` (the keep must follow the install: K-2's design). Its cost is backend-side: `kbStep.law` must keep it (index monotone at a
+   commit: from `CV S`), and the apply thread's counter step must open the backend's crash invariant (where `srvKB`
+   now lives) instead of owning `monoNatAuthOwn` itself (the stop proof, `StopShutdown.lean:765-790`, has
+   `cm ≤ ai + 1` from the apply thread's `srvSnapOwn`, not from the backend).
+2. **`i < σ.b` case: `snapSaved k.γd σ.b`.** Nothing gives it, and no row of `KeepBc` can (it cannot name the `σ`
+   the law is handed later). `memberDurOut` carries `walSnapDur νk.sd σ`, but the keep's `νk.sd` is `fun _ => True`
+   (`bootstrappedRaft__newRaftNode.lean:77`) and nothing ties `sd` to `k.γd`; `walSnapCert` gives only
+   `snapshotValid`. The WAL's crash knows more (`walHistCertsK`'s `walRecvSaved`, `walDanglingValid` with `snapLoc`;
+   the stop proves the same row from `walBaseIn`), but `memberDur_crash`/`rnDurK_crash_law_holds` do not pass it into
+   `memberDurOut`. And the WAL alone cannot give `σ.b ≤ i` for the apply thread's own snapshots (`σ.b = appliedi`):
+   that needs a backend-durable-index floor (`bkFloor`, K-1's undefined row: a mono authority in `srvKB` on the
+   committed data's index, its lower bound carried by the snapshot's WAL record).
+
+**The run** (real, and safe: the law is true of it, but not provable from its inputs): member stopped with its
+backend closed at index `i` (`KeepBc`, `.restart true false`/`.stopped`) after raft saved a received snapshot `j > i`
+(`.snap.db` saved, then the WAL's snapshot record) but before the apply thread installed it; then a crash. The law
+gets `σ.b = j > i`; `snapRowB2` needs `snapSaved k.γd j`, true in the run, in none of the law's hypotheses. (And for
+the first row: the same stop after the apply thread's own snapshot at `appliedi = i`, released below `i`: `c ≤ i + 1`
+true, but not in `srvKB`.)
+
+**Proposal (statement-level, for etcd-grove-03):** (a) `srvKB` gains the counter bound of item 1 (internal, with the
+backend changes listed); (b) `memberDurOut` gains `walBaseInK : □ (⌜σ.b ≤ fl⌝ ∨ snapSavedAt (γn.snapLoc id)
+σ.base.index')` against a backend floor `fl` given by a persistent lower bound `bkFloorLb k fl` that `KeepBc`/`KeepB`'s
+`srvKB` bounds from above (`fl ≤ idx Dn`): the WAL's own snapshot records take `bkFloorLb appliedi` (after the
+commit), received ones `snapSavedAt`, as `walRecvSaved` already does. Alternative to (b): give the law's second phase
+`walDanglingValid`-style `snapSavedAt` for `σ.base` from `memberDur_crash` and the floor separately. Either changes
+`memberDurOut` (P6 and T2's `rnDurK_crash_law_holds`) or the law's text: not decided here. `hBc`'s proof after that is
+K-1's estimate (~200-300 lines); the open case at `KeepB` needs the same two rows.
+
