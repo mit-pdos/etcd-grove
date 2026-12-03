@@ -38,6 +38,8 @@ variable [sem : go.Semantics]
 /-- **The trust boundary: `google_golang_org.grpc.internal.binarylog`'s untranslated variable initializers run.**
 Goose translates them names-only, so each `X.init` is an axiom of the translation; Go
 runs them at program start, and etcd starts, so each returns without panicking.
+INTERIM (#81 G0, decision 7361614500): retired by #80 and binarylog (d), which prove
+all but the four constant `regexp.MustCompile` patterns (`opaqueInitsOk` narrowed to them).
 Satisfiable whatever the semantics (the `X.init`s are uninterpreted constants). -/
 axiom opaqueInitsOk :
     ∀ v ∈ ([grpclogLogger.init,
@@ -56,7 +58,10 @@ names a package's `func init()`s `init.<k>`, as gc does, and translates them nam
 here, so the model does not unfold them (`@! init.<k>`: the semantics' `functions`, which
 the package's `Assumptions` do not constrain for them). Go runs them at program start, and
 etcd starts, so each returns without panicking. A fact about the Go code, as the axioms of
-other names-only functions (`EtcdGrove.prometheus.MustRegister.wp_proof`). -/
+other names-only functions (`EtcdGrove.prometheus.MustRegister.wp_proof`).
+INTERIM (#81 G0, decision 7361614500): retired by #80 and binarylog (d) (its `init` proved
+on the path where the environment does not set `GRPC_BINARY_LOG_FILTER`).
+-/
 axiom initFuncsOk :
     ∀ f ∈ ([init.«0»] : List GoString),
     {{ (True : IProp GF) }} (App (Val (@! f)) (Val #())) {{ RET #(); True }}

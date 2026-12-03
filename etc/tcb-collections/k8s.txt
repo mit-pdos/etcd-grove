@@ -23,7 +23,6 @@ axiom grpc.WithKeepaliveParams.wp_proof
 axiom grpcConn
 axiom grpcConn_persistent
 axiom grpcResolverAt
-axiom grpcWrotePeer
 axiom klog.Errorf.wp_proof
 axiom klog.Verbose.InfoS.wp_proof
 axiom klog.Verbose.Infof.wp_proof
@@ -47,7 +46,6 @@ axiom pbRangeRequestT_reg
 axiom pbRangeResponseT_reg
 axiom pbTxnRequestT_reg
 axiom pbTxnResponseT_reg
-axiom peer.Peer.String.wp_proof
 axiom proto.Clone.wp_proof
 axiom proto.EqualStatus.wp_proof
 axiom rand.Float64.wp_proof

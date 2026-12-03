@@ -35,7 +35,7 @@ theorem Client.dialWithBalancer.wp_proof
     (wp_dial : Client.dial.spec (GF := GF) (hG := hG)) :
     Client.dialWithBalancer.spec (GF := GF) (hG := hG) := by
   intro c cfg cr r esl eps atb P n
-  wp_start as ⟨Hlt, #Hc, #Hcfg, #Hdo, #Hatb, #Htb, #Hcr, #Heps, #Hesl, %Hplain, #Hr, Hro⟩
+  wp_start as ⟨Hlt, #Hc, #Hcfg, #Hdo, #Hatb, #Htb, #Hcr, #Heps, #Hesl, %Hplain, #Hr, Hro, %Hcr0⟩
   obtain ⟨ep, rest, rfl⟩ : ∃ ep rest, eps = ep :: rest := by
     cases eps with
     | nil => exact absurd rfl Hplain.1
@@ -78,11 +78,13 @@ theorem Client.dialWithBalancer.wp_proof
     as %conn %err Hres
   · isplitr
     · ipureintro; exact Hplain
-    iunfold dialOptsAt
-    iexists [o]
-    rw [List.nil_append]
-    iframe Ho2
-    iapply BigSepL2.bigSepL2_singleton.2; iexact Ho
+    isplitr
+    · iunfold dialOptsAt
+      iexists [o]
+      rw [List.nil_append]
+      iframe Ho2
+      iapply BigSepL2.bigSepL2_singleton.2; iexact Ho
+    ipureintro; exact Hcr0
   iapply HΦ
   iexact Hres
 

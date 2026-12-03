@@ -17,6 +17,20 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
+### `append` keeps its input's array: in place, or given back (2026-12-02, #37 S3c2)
+
+- **Limitation.** `wp_slice_append`'s post gives the result and its capacity only; `wp_slice_append_undo`
+  gives the input back only in exchange for the result. Neither says that the result is `sl[0:N]` (in
+  place) or that `sl`'s array and capacity are untouched and owned again (reallocated): what a caller
+  keeping a reusable buffer across an append chain needs (`proto.MarshalAppendCachedRecord`'s in-place
+  clause, for the WAL encoder's 1 MiB buffer).
+- **Workaround.** `Net/Proof/models_lab/pbcodec/SliceKeep.lean`: `sliceKeep V b b'` (`b' = b[0:N]`, or
+  `b ↦* ys ∗ ownSliceCap b`), `sliceKeep_trans` (chains), `sliceKeep_ptr` (same pointer and capacity),
+  and `wp_slice_append_keep`, a copy of `wp_slice_append_undo`'s proof with that post.
+- **Proposed change.** Add `sliceKeep` and `wp_slice_append_keep` (with `_trans`, `_ptr`) to
+  `Perennial/Golang/Theory/Slice.lean`, beside `wp_slice_append_undo`; drop the local copy.
+- **Status.** Local; not yet proposed.
+
 ### `make` with capacity 0 returns a non-nil slice, which `wp_slice_make3` does not say (2026-12-02, #37 S3c)
 
 - **Limitation.** `wp_slice_make3`'s post is `sl ↦* replicate len 0 ∗ ownSliceCap sl ∗ ⌜sl.cap = cap⌝`;
@@ -355,6 +369,11 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 - **Status (2026-12-02).** (2)'s `WithValue` part landed: Perennial `eb2ce8e04`, pin bump on branch
   `pin-withvalue/2026-12-02`; `context.WithValue.wp_proofPtr` is a theorem (entry "`context.WithValue`
   translated with its body" under "Landed"). `WithCancel.wp_proofValBg` (the `isParentCtx` part) stays.
+  (2026-12-02, helper lv of the grpc track, #81 group L) The other half of (2), `isContext` of a `*valueCtx`
+  over an `isContext` parent, is also what `metadata.AppendToOutgoingContext` needs (its post gives
+  `context.isContext` of the `*valueCtx` `WithValue` makes; branch `grpc-leaves/2026-12-02` left it an axiom).
+  `isContext parent` alone may not suffice: the child's `Value(&cancelCtxKey)` and `parentCancelCtx(child)`
+  run Go's `value(parent, …)` loop, which reads the parent chain's fields, not the parent's `Value` method.
 ### `encoding/binary`'s `AppendUint32` has no spec (2026-11-23, phase7-s2-core)
 
 Perennial translates `bigEndian` with its bodies but specifies only `Uint32`/`Uint64`/`PutUint32`/
@@ -5254,3 +5273,13 @@ the hypotheses `h_Cut`/`h_TrimLeft` are deleted.
 - **Still open.** Any other Perennial package a program imports beside our `os` must not import Perennial's
   `syscall`/`os`; a general fix would be one `syscall` translation shared by both (Perennial's, extended with the
   file-system extension's stubs), not yet proposed.
+
+### goose: names-only generic function signatures name their type parameters (2026-12-02, grpc-model)
+
+- **What.** Goose translating `math/rand/v2` names-only emits the package's function table with
+  `N`'s signature `go.signature.Signature [Int'] false [Int']`. That names the type parameter `Int`
+  (a `GoString`) where a `go.GoType` is expected, so the module does not compile.
+- **Workaround here:** grpc's model imports `math/rand/v2` only in its trusted choice points, so
+  `grpc.toml` excludes the import (`"!math/rand/v2"`).
+- **Proposed change (Perennial, goose):** a names-only generic function's signature uses its
+  constraint or `go.any` for type parameters, or the function is left out of the table.

@@ -2,7 +2,9 @@
 module
 
 public import Perennial.Code.context
+public import Perennial.Code.fmt
 public import Net.Code.net
+public import Perennial.Code.strings
 public import Code.google_golang_org.grpc.credentials
 public import Perennial.Golang.Defn
 
@@ -39,6 +41,86 @@ noncomputable def NewContext [GooseExts] [GoGlobalContext] : GoString :=
 noncomputable def FromContext [GooseExts] [GoGlobalContext] : GoString :=
   go!"google.golang.org/grpc/peer.FromContext"
 
+/-- String ensures the Peer types implements the Stringer interface in order to
+    allow to print a context with a peerKey value effectively.
+
+    go: peer.go:46:16 -/
+noncomputable def Peer.String.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "p"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "p" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Peer.ty)))) (Var "p"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.strings.Builder.ty))) (App (Val (GoInstruction (CompositeLiteral _root_.Perennial.strings.Builder.ty))) (LiteralValue [])))
+  (Let "sb" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.strings.Builder.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.strings.Builder.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.strings.Builder.ty) go!"String"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.strings.Builder.ty)))) (Var "sb"))) (Val #()))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (Val #(go!"}"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.strings.Builder.ty) go!"WriteString"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.strings.Builder.ty)))) (Var "sb"))) (Var "$a0")))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.google_golang_org.grpc.credentials.AuthInfo.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.credentials.AuthInfo.ty))) (App (Val (GoInstruction (StructFieldRef Peer.ty go!"AuthInfo"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Peer.ty)))) (Var "p")))) (App (Val (GoInstruction (Convert go.untypedNil _root_.Perennial.google_golang_org.grpc.credentials.AuthInfo.ty))) (Val UntypedNil))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (Convert (go.GoType.PointerType _root_.Perennial.strings.Builder.ty) _root_.Perennial.io.Writer.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.strings.Builder.ty)))) (Var "sb")))
+  (Let "$a1" (Val #(go!"AuthInfo: '%s'"))
+  (Let "$a2" (Let "$sl0" (App (Val (GoInstruction (Convert go.string go.any))) (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.google_golang_org.grpc.credentials.AuthInfo.ty go!"AuthType"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.credentials.AuthInfo.ty))) (App (Val (GoInstruction (StructFieldRef Peer.ty go!"AuthInfo"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Peer.ty)))) (Var "p"))))) (Val #())))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0")))])))
+  (App (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Fprintf []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2"))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (Convert (go.GoType.PointerType _root_.Perennial.strings.Builder.ty) _root_.Perennial.io.Writer.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.strings.Builder.ty)))) (Var "sb")))
+  (Let "$a1" (Val #(go!"AuthInfo: <nil>"))
+  (Let "$a2" (Val #slice.nil)
+  (App (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Fprintf []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2"))))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.net.Addr.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Addr.ty))) (App (Val (GoInstruction (StructFieldRef Peer.ty go!"LocalAddr"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Peer.ty)))) (Var "p")))) (App (Val (GoInstruction (Convert go.untypedNil _root_.Perennial.net.Addr.ty))) (Val UntypedNil))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (Convert (go.GoType.PointerType _root_.Perennial.strings.Builder.ty) _root_.Perennial.io.Writer.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.strings.Builder.ty)))) (Var "sb")))
+  (Let "$a1" (Val #(go!"LocalAddr: '%s', "))
+  (Let "$a2" (Let "$sl0" (App (Val (GoInstruction (Convert go.string go.any))) (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Addr.ty go!"String"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Addr.ty))) (App (Val (GoInstruction (StructFieldRef Peer.ty go!"LocalAddr"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Peer.ty)))) (Var "p"))))) (Val #())))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0")))])))
+  (App (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Fprintf []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2"))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (Convert (go.GoType.PointerType _root_.Perennial.strings.Builder.ty) _root_.Perennial.io.Writer.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.strings.Builder.ty)))) (Var "sb")))
+  (Let "$a1" (Val #(go!"LocalAddr: <nil>, "))
+  (Let "$a2" (Val #slice.nil)
+  (App (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Fprintf []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2"))))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.net.Addr.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Addr.ty))) (App (Val (GoInstruction (StructFieldRef Peer.ty go!"Addr"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Peer.ty)))) (Var "p")))) (App (Val (GoInstruction (Convert go.untypedNil _root_.Perennial.net.Addr.ty))) (Val UntypedNil))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (Convert (go.GoType.PointerType _root_.Perennial.strings.Builder.ty) _root_.Perennial.io.Writer.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.strings.Builder.ty)))) (Var "sb")))
+  (Let "$a1" (Val #(go!"Addr: '%s', "))
+  (Let "$a2" (Let "$sl0" (App (Val (GoInstruction (Convert go.string go.any))) (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Addr.ty go!"String"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Addr.ty))) (App (Val (GoInstruction (StructFieldRef Peer.ty go!"Addr"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Peer.ty)))) (Var "p"))))) (Val #())))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0")))])))
+  (App (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Fprintf []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2"))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (Convert (go.GoType.PointerType _root_.Perennial.strings.Builder.ty) _root_.Perennial.io.Writer.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.strings.Builder.ty)))) (Var "sb")))
+  (Let "$a1" (Val #(go!"Addr: <nil>, "))
+  (Let "$a2" (Val #slice.nil)
+  (App (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Fprintf []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2"))))))))))
+  (App (Val doExecute)
+  (Let "$a0" (Val #(go!"Peer{"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.strings.Builder.ty) go!"WriteString"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.strings.Builder.ty)))) (Var "sb"))) (Var "$a0")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.strings.Builder.ty)))) (Pair (Var "sb") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType Peer.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Peer.ty)))) (Var "p")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType Peer.ty)))) (Val UntypedNil)))))
+  (Let "$r0" (Val #(go!"Peer<nil>"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0"))))))
+
 /-- NewContext creates a new context with peer information attached.
 
     go: peer.go:75:6 -/
@@ -61,7 +143,7 @@ noncomputable def NewContext.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoLoad _root_.Perennial.context.Context.ty))) (Var "$res0"))))))
 
 noncomputable instance info' : PkgInfo pkg_id.google_golang_org.grpc.peer where
-  pkgImportedPkgs := [pkg_id.context, pkg_id.net, pkg_id.google_golang_org.grpc.credentials]
+  pkgImportedPkgs := [pkg_id.context, pkg_id.fmt, pkg_id.net, pkg_id.strings, pkg_id.google_golang_org.grpc.credentials]
 
 opaque «_».init [GooseExts] [GoGlobalContext] : val
 
@@ -71,10 +153,16 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val exceptionDo)
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
   (App (Val _root_.Perennial.context.initialize') (Val #())))))
   (App (Val doExecute)
+  (App (Val _root_.Perennial.fmt.initialize') (Val #()))))))
+  (App (Val doExecute)
   (App (Val _root_.Perennial.net.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.strings.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.google_golang_org.grpc.credentials.initialize') (Val #()))))))))
 
@@ -113,6 +201,7 @@ class Peer.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSem
   set_AuthInfo : ∀ (x : Peer) (y : _root_.Perennial.google_golang_org.grpc.credentials.AuthInfo), go.IsGoStepPureDetTagged under (StructFieldSet Peer.underlying go!"AuthInfo") (PairV #x #y) (Val #(({ x with AuthInfo' := y } : Peer)))
   method_set : go.MethodSetIs Peer.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType Peer.ty) [(go!"String", (some (go.signature.Signature [] false [go.string])))]
+  ptr_String_unfold : MethodUnfold (go.GoType.PointerType Peer.ty) go!"String" Peer.String.impl
 
 attribute [instance] Peer.TypeAssumptions.type_repr
   Peer.TypeAssumptions.underlying
@@ -124,6 +213,7 @@ attribute [instance] Peer.TypeAssumptions.type_repr
   Peer.TypeAssumptions.set_AuthInfo
   Peer.TypeAssumptions.method_set
   Peer.TypeAssumptions.ptr_method_set
+  Peer.TypeAssumptions.ptr_String_unfold
 
 structure peerKey [GooseExts] where
   mk ::
@@ -160,14 +250,18 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   peerKey_instance : peerKey.TypeAssumptions
   NewContext_unfold : FuncUnfold NewContext [] NewContext.impl
   import_context_Assumption : _root_.Perennial.context.Assumptions
+  import_fmt_Assumption : _root_.Perennial.fmt.Assumptions
   import_net_Assumption : _root_.Perennial.net.Assumptions
+  import_strings_Assumption : _root_.Perennial.strings.Assumptions
   import_credentials_Assumption : _root_.Perennial.google_golang_org.grpc.credentials.Assumptions
 
 attribute [instance] Assumptions.Peer_instance
   Assumptions.peerKey_instance
   Assumptions.NewContext_unfold
   Assumptions.import_context_Assumption
+  Assumptions.import_fmt_Assumption
   Assumptions.import_net_Assumption
+  Assumptions.import_strings_Assumption
   Assumptions.import_credentials_Assumption
 
 end google_golang_org.grpc.peer

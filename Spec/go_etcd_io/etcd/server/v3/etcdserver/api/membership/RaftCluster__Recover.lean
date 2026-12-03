@@ -63,9 +63,11 @@ true for good because every image a member of the static cluster applies holds t
 which `clusterImageOk` includes). (prove-ps2-bootstage1, 2026-11-23, #34 stage 1) `UnsafeLoad`'s
 `c.version = ClusterVersionFromBackend()` is nil (no `clusterVersion` key) or `MustParse` of the
 stored string (a fresh version, whose rendering parses), which keeps the lock's version slot
-(`rcVerSlot`): nil only if the slot was at `0`, because the image's `cluster` bucket holds a version
-whenever the cluster's is set (`memBucketsOk`); the slot's counter then moves to `1` with a version.
-Still an axiom: its post `clusterMem c mem'` needs every member's whole record, which
+(`rcVerSlot`) once its ghost variable is set to whether the loaded version is non-nil: `Recover` holds
+both halves, the lock's (under the mutex) and the apply thread's (in `clusterBeOn`, given back at the
+new value). (AR-8, 2026-12-02, `notes/axiom-review/recover-translated.md`: from 2026-11-23 the slot was
+a monotone counter and the axiom claimed `Recover` never loaded nil once the version was set, from
+`memBucketsOk`'s widened clause: false, `Recover` of a boot-log image after `SetVersion`.) Still an axiom: its post `clusterMem c mem'` needs every member's whole record, which
 `MustReadMembersFromBackend`'s spec (`membersRead`: the IDs, peer URLs and learner flags only) does not give, and
 `DowngradeInfoFromBackend` is a `json.Unmarshal` (#24). -/
 abbrev membership.RaftCluster.Recover.spec : Prop :=

@@ -11,6 +11,8 @@
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/mvccfull/(Link|Results)\.lean$
 axiom Perennial.go_etcd_io.etcd.client.v3.initFuncsOk
 axiom Perennial.google_golang_org.grpc.grpclog.initFuncsOk
+axiom Perennial.google_golang_org.grpc.internal.binarylog.initFuncsOk
+axiom Perennial.google_golang_org.grpc.internal.binarylog.opaqueInitsOk
 axiom Perennial.runtime.GOARCH_amd64
 axiom Perennial.runtime.GOOS_linux
 axiom Perennial.runtime.initFuncsOk

@@ -32,11 +32,13 @@ theorem AppendBytes.wp_proof (wp_AppendVarint : AppendVarint.spec (GF := GF) (hG
     AppendBytes.spec (GF := GF) (hG := hG) := by
   intro b bs v dq vs
   wp_start as ⟨Hb, Hcap, Hv⟩
+  ihave %Hwf := ownSlice_wf _ _ _ $$ Hb
   ihave %Hlen := ownSlice_len _ _ _ $$ Hv
   wp_auto
-  wp_apply wp_AppendVarint $$ [$Hb $Hcap] as %b1 ⟨Hb1, Hcap1⟩
+  wp_apply wp_AppendVarint $$ [$Hb $Hcap] as %b1 ⟨Hb1, Hcap1, Hk1⟩
   (try wp_auto)
-  wp_apply wp_slice_append $$ [$Hb1 $Hcap1 $Hv] as %b' ⟨Hb', Hcap', Hv⟩
+  wp_apply EtcdGrove.wp_slice_append_keep $$ [$Hb1 $Hcap1 $Hv] as %b' ⟨Hb', Hcap', Hv, Hk2⟩
+  ihave Hk := EtcdGrove.sliceKeep_trans b b1 b' Hwf.1 $$ [$Hk1 $Hk2]
   (try wp_auto)
   iapply HΦ
   have hl : uint.nat v.len = vs.length := by rw [Hlen.1]; word

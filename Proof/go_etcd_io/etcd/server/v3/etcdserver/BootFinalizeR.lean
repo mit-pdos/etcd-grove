@@ -70,23 +70,29 @@ def bootClusterDoneR (c be : Loc) (cid : w64) (mem : GMap w64 apply.MemberM) : I
     "HclBe" ∷ clusterBeOn c be ∗
     "Hmem" ∷ membership.clusterMem c mem)
 
-/-- **The version slot of a loaded version**: `c.version` nil (a counter at `0`) or a read-only version
-whose rendering parses (a counter at `1`), at a fresh counter. -/
+/-- **The version slot of a loaded version**: `c.version` nil (the ghost variable at `false`) or a
+read-only version whose rendering parses (at `true`), at a fresh ghost variable; (AR-8) with the apply
+thread's half of it at the same value. -/
 theorem membership.rcVerSlot_recovered (c vp : Loc) :
     membership.rcVersionAddr c ↦ vp ∗
       (⌜vp = null⌝ ∨ ∃ x : github_com.Masterminds.semver.v3.Version,
         vp ↦□ x ∗ ⌜apply.semverValid (semver.render x)⌝) ⊢
-    |==> ∃ γcv : GName, membership.rcVerSlot (GF := GF) c γcv := by
+    |==> ∃ (γcv : GName) (b : Bool),
+      membership.rcVerSlot (GF := GF) c γcv ∗ ghostVar γcv (1 : Qp).half b := by
   iintro ⟨Hv, Hor⟩
   icases Hor with (%Hn | Hx)
   · subst Hn
-    iapply membership.rcVerSlot_boot c
-    iexact Hv
-  · imod mono_nat_own_alloc 1 with ⟨%γcv, Ha, -⟩
+    imod membership.rcVerSlot_boot c $$ Hv with ⟨%γcv, Hslot, Ha⟩
     imodintro
-    iexists γcv
+    iexists γcv, false
+    iframe Hslot Ha
+  · imod ghostVar_alloc (GF := GF) true with ⟨%γcv, Ha⟩
+    ihave ⟨Ha, Ha'⟩ := (ghostVar_split_half γcv 1 true).1 $$ Ha
+    imodintro
+    iexists γcv, true
+    iframe Ha'
     unfold membership.rcVerSlot
-    iexists vp, 1
+    iexists vp, true
     iframe Hv Ha
     iright
     isplitr

@@ -184,9 +184,29 @@ instance authpb_get_is_pkg_init_wf_inst :
 -- `Component`), before `connectivity`, `credentials`, `health` and grpc, whose `logger`s call
 -- `grpclog.Component` at init (phase7-inits batch 2, 2026-11-25; until then in
 -- `k8s/.../storage/etcd3/Base.lean`, fact `True`)
+namespace google_golang_org.grpc.grpclog.internal
+
+/-- The logger variables (`grpclog/internal/grpclog.go`), of type `LoggerV2` and `DepthLoggerV2`. -/
+def loggerCells : List GoString :=
+  [_root_.Perennial.google_golang_org.grpc.grpclog.internal.LoggerV2Impl,
+   _root_.Perennial.google_golang_org.grpc.grpclog.internal.DepthLoggerV2Impl]
+
+/-- **`grpclog/internal`'s package fact** (#81 D6, 2026-12-02; until then `True`): its logger variables
+`LoggerV2Impl` and `DepthLoggerV2Impl` are write-only hook cells (`hookCell`, an init-time invariant),
+which `grpclog.SetLoggerV2` stores in: it is called by package initializers only (k8s `etcd3`'s `init`;
+grpc says it "should be called before any gRPC functions"), and no translated code reads them (their
+readers, grpclog's log functions, are names-only). -/
+def grpclogInternalInit : IProp GF :=
+  _root_.Perennial.go_etcd_io.etcd.cache.v3.google_golang_org.grpc.internal.hookCells GoInterface loggerCells
+
+instance grpclogInternalInit_persistent : Persistent (grpclogInternalInit (GF := GF)) := by
+  unfold grpclogInternalInit; infer_instance
+
+end google_golang_org.grpc.grpclog.internal
+
 instance google_golang_org_grpc_grpclog_internal_is_pkg_init_inst :
     IsPkgInit (IProp GF) pkg_id.google_golang_org.grpc.grpclog.internal :=
-  define_is_pkg_init iprop(True)
+  define_is_pkg_init google_golang_org.grpc.grpclog.internal.grpclogInternalInit
 instance google_golang_org_grpc_grpclog_internal_get_is_pkg_init_wf_inst :
     GetIsPkgInitWf (IProp GF) pkg_id.google_golang_org.grpc.grpclog.internal :=
   build_get_is_pkg_init_wf

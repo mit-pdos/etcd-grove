@@ -82,6 +82,8 @@ theorem grpc.DialContext.wp_proof
   wp_apply wp_NewClient target sl' (dialContextPrefix ++ ds) GoInterface.nil [] [target] Ok
       (fun _ => iprop(True)) $$ [$Hpkg $Hds'] as %cc %err Hres
   · isplitr
+    · ipureintro; exact dialCredsInsecure_of_dialInsecure _ hne.1
+    isplitr
     · iunfold dialTargetOk
       iright; iright
       ipureintro; exact hdp

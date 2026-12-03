@@ -33,6 +33,7 @@ public import Perennial.Proof.context
 public import GeneratedProof.go_etcd_io.etcd.client.pkg.v3.types
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVApply
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvServe
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ClusterVerApp
 import all Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRestart
 
 @[expose] public section
@@ -117,7 +118,7 @@ theorem EtcdServer.start.wp_proof
   icases Hfb' with ⟨%fv, #Hfv⟩
   ihave #Hfv' := Hfv
   iunfold srvFieldsBuilt at Hfv'
-  icases Hfv' with ⟨#Hlgf, #Hlgn, -, -, -, -, -, #Hfcf, -, #Hclf, -, -, -, #Hmidf, -, -, -, -, -⟩
+  icases Hfv' with ⟨#Hlgf, #Hlgn, -, %HenvF, -, -, -, #Hfcf, -, #Hclf, -, -, -, #Hmidf, -, -, -, -, -⟩
   -- the cluster's id (the request path's view of the same `s.cluster`)
   ihave #Hreqb' := Hreqb
   icases Hreqb' with ⟨%vq0, #Hvq0⟩
@@ -282,7 +283,16 @@ theorem EtcdServer.start.wp_proof
   -- the start's log line (and the cluster version gauge, if the version is known)
   ihave #Hcv' := Hcv
   iunfold clusterVersionOk at Hcv'
-  icases Hcv' with ⟨%γcv, #Hcvt⟩
+  icases Hcv' with ⟨%clv, #Hclv, #Hcvt⟩
+  icombine Hclf Hclv gives %Hclveq
+  subst Hclveq
+  -- (AR-8) the apply thread's share of the cluster's version slot, borrowed from its built resources
+  -- (the apply loop not started yet) for the three `ClusterVersion()` calls, given back after them
+  ihave ⟨Hva, HBrBack⟩ := srvBuiltRestartR_verApp HenvF _ _ _ _ _ _ _ _ $$ HBr
+  iunfold membership.rcVerApp at Hva
+  icases Hva with ⟨%γv, %bv, Htok⟩
+  ihave Htok : membership.rcVerTok (GF := GF) fv.cluster (some (γv, bv)) $$ [Htok]
+  · rw [membership.rcVerTok_some]; iexact Htok
   ihave #Hpver : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.version $$ []
   · iPkgInit
   ihave #Hvi : iprop(globalAddr go_etcd_io.etcd.api.v3.version.Version ↦□ go!"3.8.0-alpha.0" ∗
@@ -306,13 +316,14 @@ theorem EtcdServer.start.wp_proof
   · iPkgInit
   ihave #Hpprom : isPkgInitSome (PROP := IProp GF) pkg_id.github_com.prometheus.client_golang.prometheus $$ []
   · iPkgInit
-  wp_join at next with [s lg]
+  wp_join at next with [s lg Htok]
   · wp_bind (App (Val #(methods (go.GoType.PointerType EtcdServer.ty) go!"ClusterVersion" #s))
       (Val #()))
-    iapply Hcvt $$ %false []
-    · simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
+    iapply Hcvt $$ %(some (γv, bv)) [Htok]
+    · iexact Htok
     inext
     iintro %cv Hcvr
+    icases Hcvr with ⟨Hcvr, Htok, %Hret⟩
     wp_auto
     wp_if_destruct
     · -- not known: the log line without the cluster's id and version
@@ -325,8 +336,12 @@ theorem EtcdServer.start.wp_proof
       start_info
       wp_join_done
     -- known: the log line with the cluster's id and version, and the gauge
-    icases Hcvr with (%Hcv0 | ⟨-, -, #Hcvk⟩)
-    · exact absurd Hcv0.1 Hif
+    icases Hcvr with (%Hcv0 | ⟨-, -⟩)
+    · exact absurd Hcv0 Hif
+    have hbv : bv = true := by
+      cases bv
+      · exact absurd ((Hret _ _ rfl).2 rfl) Hif
+      · rfl
     wp_apply hMID s fv.memberID $$ []
     · iframe Hmidf
     wp_apply hIDS as %ids1 -
@@ -340,12 +355,13 @@ theorem EtcdServer.start.wp_proof
     wp_apply hZS as %f2 -
     wp_bind (App (Val #(methods (go.GoType.PointerType EtcdServer.ty) go!"ClusterVersion" #s))
       (Val #()))
-    iapply Hcvt $$ %true []
-    · simp only [↓reduceIte]; iexact Hcvk
+    iapply Hcvt $$ %(some (γv, bv)) [Htok]
+    · iexact Htok
     inext
     iintro %cv1 Hcv1
-    icases Hcv1 with (%Hcv1 | ⟨%Hcv1, ⟨%xv1, #Hxv1⟩, -⟩)
-    · exact absurd Hcv1.2 (by decide)
+    icases Hcv1 with ⟨Hcv1, Htok, %Hret1⟩
+    icases Hcv1 with (%Hcv1 | ⟨%Hcv1, ⟨%xv1, #Hxv1⟩⟩)
+    · exact absurd ((Hret1 _ _ rfl).1 Hcv1) (by simp [hbv])
     wp_apply hVS cv1 DFrac.discard xv1 $$ [] as -
     · iframe #
     wp_apply hVC as %cvs1 -
@@ -353,12 +369,13 @@ theorem EtcdServer.start.wp_proof
     start_info
     wp_bind (App (Val #(methods (go.GoType.PointerType EtcdServer.ty) go!"ClusterVersion" #s))
       (Val #()))
-    iapply Hcvt $$ %true []
-    · simp only [↓reduceIte]; iexact Hcvk
+    iapply Hcvt $$ %(some (γv, bv)) [Htok]
+    · iexact Htok
     inext
     iintro %cv2 Hcv2
-    icases Hcv2 with (%Hcv2 | ⟨%Hcv2, ⟨%xv2, #Hxv2⟩, -⟩)
-    · exact absurd Hcv2.2 (by decide)
+    icases Hcv2 with ⟨Hcv2, Htok, %Hret2⟩
+    icases Hcv2 with (%Hcv2 | ⟨%Hcv2, ⟨%xv2, #Hxv2⟩⟩)
+    · exact absurd ((Hret2 _ _ rfl).1 Hcv2) (by simp [hbv])
     wp_apply hVS cv2 DFrac.discard xv2 $$ [] as -
     · iframe #
     have Hvs2 := semver.semverStr_render xv2
@@ -377,6 +394,9 @@ theorem EtcdServer.start.wp_proof
     iintro -
     wp_auto
     wp_join_done
+  -- (AR-8) the version share back to the apply thread's resources
+  ihave HBr := HBrBack $$ [Htok]
+  · iunfold membership.rcVerApp; iexists γv, bv; rw [← membership.rcVerTok_some]; iexact Htok
   -- `GoAttach`'s protocol
   icases ownStopChan_pending_unknown _ _ _ $$ Hsg with ⟨Hsg, #HsgU⟩
   ihave #HrP := srvRevokeBuilt_raftPool s E $$ Hrvkb
