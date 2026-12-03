@@ -2,9 +2,8 @@
 
 # The server's backend keeps (K-2, 2026-12-03; `notes/k-1-keeps-survey.md` §3, decided by etcd-grove-03)
 
-The concrete pieces the keep slot's backend keeps (`memberKbOf`/`memberKbcOf`, `MemberKeepSlot.lean`) are to be
-taken at, in place of the binders `KeepB`/`KeepBc` (theorem A, `EtcdBootCOff.lean`, still at the binders: the
-restatement is the next step).
+The concrete pieces the keep slot's backend keeps (`memberKbOf`/`memberKbcOf`, `MemberKeepSlot.lean`) are taken at,
+in place of the binders `KeepB`/`KeepBc` (theorem A, `EtcdBootCOff.lean`, since A-2, 2026-12-03).
 
 * `srvKB k Dl Dn`: the client payload the server runs its backend with (the crash mode's `KB`): T10's image payload
   `bkPayload` (each data a crash can leave is an image) and the snapshot counter's authority `monoNatAuthOwn k.γm`,

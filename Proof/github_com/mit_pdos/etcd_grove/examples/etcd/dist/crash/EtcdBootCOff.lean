@@ -3,7 +3,8 @@
 # A: the first class boots with crashing members (etcd_safe D6, task A; `notes/etcd-crash-t7.md` § "A-1")
 
 `etcdBootCOff_holds`: `EtcdBootCAt`'s body (`MemberCrashBoot.lean`) for the first class (auth off, lease mode
-`.none`, no compaction mode), over the laws still open, as hypotheses. The start: the registry (`netProto_alloc`),
+`.none`, no compaction mode), at the concrete backend keeps (`BackendKeep.lean`), over the laws still open, as
+hypotheses. The start: the registry (`netProto_alloc`),
 `clusterStartDCC` (the members: their generations by P4, their first generation by P3) and `etcd_start_stable` (the
 stable machines' shares, as `etcd_start`'s), the stable machines by `orchBoot`/`nodeBoot`. Listed in
 `etc/tier-linking.txt` (it applies the linking modules' `clusterStartDCC`, `memberGen_boot_law_holds`,
@@ -12,6 +13,7 @@ stable machines' shares, as `etcd_start`'s), the stable machines by `orchBoot`/`
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.ClusterStartCC
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.BackendKeep
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.MemberBootHolds
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.MemberFirstShare
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.Start
@@ -38,17 +40,21 @@ attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp et
 
 set_option maxHeartbeats 1600000 in
 /-- **A: the first class boots with crashing members** (design §4.5, task A): `EtcdBootCAt`'s body at a
-deployment `d` of the first class (auth off, lease mode `.none`, no compaction mode), at T10's backend keeps
-`KeepB`/`KeepBc` (binders: no instance exists yet), over the laws still open, quantified over the protocol registry
-`π` and the bootstrap log `boot` the proof chooses (and, as in `clusterStartDCC`, the names `c` and the member `i`):
-* `hcrash`: T7's crash law at the keep with the stopped case (P6's `memberGenS_crash_law_holds` gives it at
-  `etcdCQ` from its named hypotheses: W1 `hQ`, B4, T10's `memberBackend.law` at both backend keeps);
-* `hNS`: `NewServer.crashAware_dist.law` (law now, crash-aware later: the user's decision);
+deployment `d` of the first class (auth off, lease mode `.none`, no compaction mode), at T10's concrete backend keeps
+`bkImage.KeepB`/`bkImage.KeepBc` (`BackendKeep.lean`; A-2, 2026-12-03: until then binders), over the laws still open,
+quantified over the protocol registry `π` and the bootstrap log `boot` the proof chooses (and, as in
+`clusterStartDCC`, the names `c` and the member `i`):
+* `hQ`: the WAL's W1 at the crash premise `etcdCQ` (P6's; **false today**: `etcdCQ` is bbolt's `BoltCrashDb` alone,
+  W1 joins it as a conjunct once its restatement lands, `FsExts.lean`; then `hQ` is the projection);
+* `hB4`: B4, `memberFirstCrash.law` at the first generation's keep (named law, unproved);
+* `hNS`: `NewServer.crashAware_dist.law` at the concrete keeps (law now, crash-aware later: the user's decision);
 * `hServe`: `Serve_dist.specCanon` (a draft definition: no axiom or proof asserts it yet);
-* `hCrashC`: `bootstrap.specCrashContract` (proved by S5, the server Link's `wp_bootstrapCrashContract`; until M-1 the interim law C-I2).
-P3's laws are proved (`memberGen_boot_law_holds`, `memberFirst_of_share_law_holds`); `proto.MarshalBootConfChange`
-and `bootstrap`'s dist contract are the existing axioms `proto.MarshalBootConfChange.wp_proof` and
-`bootstrap.wp_proof_dist` (already in the trust base). -/
+* `hCrashC`: `bootstrap.specCrashContract` (proved by S5, the server Link's `wp_bootstrapCrashContract`).
+T7's crash law with the stopped case (`clusterStartDCC`'s `hcrash`) is P6 (`memberGenS_crash_law_holds`) from `hQ`,
+`hB4`, bbolt's `hA1` (`etcdCQ` itself) and T10's law at both keeps (proved: `memberBackend_law_KeepB`/`_KeepBc`).
+P3's laws are proved (`memberGen_boot_law_holds`, `memberFirst_of_share_law_holds`); `proto.MarshalBootConfChange` is
+lean's linked `wp_MarshalBootConfChange` and `bootstrap`'s dist contract the existing axiom `bootstrap.wp_proof_dist`
+(already in the trust base). -/
 theorem etcdBootCOff_holds [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
@@ -58,16 +64,16 @@ theorem etcdBootCOff_holds [GoGlobalContext] [lctx : GoLocalContext] [sem : go.S
     (σs σc σn : List state) (Hp : BootPremises d σs σc σn) (Hfips : crypto.fips140.GodebugFips140Off) :
     letI := etcdNetExtsCrashInterpD4b
     ∀ [G : GooseGlobalGS .hasLC etcdDistGF], receiptBound etcdDistGF ≤ etcdSteps →
-    ∀ (KeepB KeepBc : GooseLocalGS etcdDistGF → SrvKN etcdDistGF → IProp etcdDistGF),
+    (∀ st st', etcdCQ st st' → WalFs.W1 walCodec st st') →
     (∀ [π : NetProtoGS] (boot : List LogEntry) (c : ClusterNames) (i : Nat),
-      memberGen_crash.law (memberClD c d boot) (memberCfgD d i) (memberIdD d i)
-        (memberCrash.memberKeepS (memberClD c d boot) (memberCfgD d i) (memberIdD d i)
-          (memberCrash.memberKeepFOf (memberClD c d boot) (memberCfgD d i) (memberIdD d i) KeepB KeepBc)
-          KeepB KeepBc)
+      memberCrash.memberFirstCrash.law (memberClD c d boot) (memberCfgD d i) (memberIdD d i)
+        (memberCrash.memberKeepFOf (memberClD c d boot) (memberCfgD d i) (memberIdD d i)
+          (bkImage.KeepB (G := G)) (bkImage.KeepBc (G := G)))
         etcdCQ) →
     (∀ [π : NetProtoGS] (i : Nat) (L : GooseLocalGS etcdDistGF) (ds : DataDir) (on cmp : Bool),
       NewServer.crashAware_dist.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) ds on cmp
-        (memberCrash.memberKbOf (memberIdD d i) KeepB) (memberCrash.memberKbcOf (memberIdD d i) KeepBc)) →
+        (memberCrash.memberKbOf (memberIdD d i) (bkImage.KeepB (G := G)))
+        (memberCrash.memberKbcOf (memberIdD d i) (bkImage.KeepBc (G := G)))) →
     (∀ [π : NetProtoGS] (L : GooseLocalGS etcdDistGF),
       Serve_dist.specCanon (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) →
     (∀ (L : GooseLocalGS etcdDistGF), ∀ [MemStorReg etcdDistGF],
@@ -85,7 +91,18 @@ theorem etcdBootCOff_holds [GoGlobalContext] [lctx : GoLocalContext] [sem : go.S
             Net.fsStartResG L (extLocal Fs.fsExt m.2.world) -∗
             ownGoState (hG := L.goose_go_stateGS) ∅ ={⊤}=∗ Pc i L) ∗
           [∗list] j ↦ _m ∈ clients d σc ++ nodeMachines d σn, Ps j := by
-  intro G hb KeepB KeepBc hcrash hNS hServe hCrashC
+  intro G hb hQ hB4 hNS hServe hCrashC
+  -- P6 at the concrete keeps: `hB`/`hBc` are proved (`memberBackend_law_KeepB`/`_KeepBc`), bbolt's `hA1` is
+  -- `etcdCQ` itself
+  have hcrash : ∀ [π : NetProtoGS] (boot : List LogEntry) (c : ClusterNames) (i : Nat),
+      memberGen_crash.law (memberClD c d boot) (memberCfgD d i) (memberIdD d i)
+        (memberCrash.memberKeepS (memberClD c d boot) (memberCfgD d i) (memberIdD d i)
+          (memberCrash.memberKeepFOf (memberClD c d boot) (memberCfgD d i) (memberIdD d i)
+            (bkImage.KeepB (G := G)) (bkImage.KeepBc (G := G)))
+          (bkImage.KeepB (G := G)) (bkImage.KeepBc (G := G)))
+        etcdCQ := fun boot c i =>
+    memberCrash.memberGenS_crash_law_holds _ _ _ _ _ _ etcdCQ hQ (fun _ _ h => h) (hB4 boot c i)
+      (bkImage.memberBackend_law_KeepB _ _) (bkImage.memberBackend_law_KeepBc _ _)
   obtain ⟨boot, Hbf, Henv, Hσs, Hσc, Hσn, HEnv, Hbinlog⟩ := Hp
   obtain ⟨ha, hlm, hcmp⟩ := Hcls
   have hrb : receiptBound etcdDistGF ≤ 2 ^ 60 := by unfold etcdSteps at hb; omega
@@ -94,7 +111,7 @@ theorem etcdBootCOff_holds [GoGlobalContext] [lctx : GoLocalContext] [sem : go.S
   imod netProto_alloc ⊤ with ⟨%π, #Hreg⟩
   simp only [Deployment.addrs]
   icases BigSepL.bigSepL_append.1 $$ Hs with ⟨Hm, Hn⟩
-  have hcs := clusterStartDCC d Hd ⟨ha, hlm, hcmp⟩ boot Hbf Henv Hfips hb KeepB KeepBc
+  have hcs := clusterStartDCC d Hd ⟨ha, hlm, hcmp⟩ boot Hbf Henv Hfips hb (bkImage.KeepB (G := G)) (bkImage.KeepBc (G := G))
     (fun c i L => memberGen_boot_law_holds (hG := ⟨G, atCtx L⟩) _ _ _) (hcrash boot) hNS hServe
     (fun L => _root_.Perennial.EtcdGrove.proto.wp_MarshalBootConfChange (hG := ⟨G, atCtx L⟩))
     (fun L => bootstrap.wp_proof_dist (hG := ⟨G, atCtx L⟩)) hCrashC

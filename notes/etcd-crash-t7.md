@@ -2389,3 +2389,23 @@ in `bk/`, `KeepB`'s `£ 1`, `srvKB_at`, `memberBackend_phase2`) and K-21's fixes
 - **Not done (no Lean site yet):** the slot's move `KeepB → KeepBc` taking the file out with `token γt` (also
   refuting `cmtBodyK`'s two record sides, e.g. by `recTok`'s holder): needs the site where theorem A's binders
   `KeepB`/`KeepBc` are produced.
+
+## A-2 (2026-12-03, agent A-2 of etcd-grove-03): A restated at the concrete keeps
+
+**START HERE.** `etcdBootCOff_holds` (`cr/EtcdBootCOff.lean`) no longer quantifies `KeepB`/`KeepBc`: it is stated at
+`bkImage.KeepB (G := G)`/`bkImage.KeepBc (G := G)` (`cr/BackendKeep.lean`, newly imported), and its `hcrash` is gone:
+the proof builds it as a `have` from P6 (`memberGenS_crash_law_holds … etcdCQ hQ (fun _ _ h => h) (hB4 boot c i)
+(memberBackend_law_KeepB _ _) (memberBackend_law_KeepBc _ _)`). No `sorry`; no top-level statement or Link touched
+(A has no importer; `etc/tier-linking.txt` lists it).
+**A's hypotheses now:**
+| hyp. | statement | status |
+|---|---|---|
+| `hQ` | `∀ st st', etcdCQ st st' → WalFs.W1 walCodec st st'` | **false today** (P6's W1). `etcdCQ` is `BoltCrashDb` alone; take `st'` whose durable tree names no `db` (`BoltCrashDb` vacuous) and a `.wal` file with an accepted frame not as of one moment of `st`'s candidates: W1 fails. Becomes the projection once W1 joins `etcdCQ` as a conjunct (`FsExts.lean` header; branch `etcd-safe-crash-w1/2026-11-27`). **Until then A is vacuous.** |
+| `hB4` | `memberFirstCrash.law` at `memberKeepFOf … KeepB KeepBc`, `etcdCQ` (∀ `π boot c i`) | named law of ours, unproved (B4). Not `False`-like on its face: the pre-raft keep, at `.first … true` holding `KeepB`, must give `memberFirst ∨ memberRestart` (needs `memberFirst` to admit the backend's leftover `db`: T3's leftovers; unchecked) |
+| `hNS` | `NewServer.crashAware_dist.law ds on cmp (memberKbOf id KeepB) (memberKbcOf id KeepBc)` (∀ `π i L ds on cmp`) | named law, unproved (the user's "law now"). Its producer owes `KeepB`'s `£ 1` (a credit a WP step yields: satisfiable) and `cmtInvKc` of the backend it opens in crash mode |
+| `hServe` | `Serve_dist.specCanon` | draft definition, unproved, nothing asserts it (as A-1) |
+| `hCrashC` | `bootstrap.specCrashContract` | proved on lean (S5), passable at linking (`wp_bootstrapCrashContract`) |
+Discharged inside A: `hA1` (`etcdCQ` is `BoltCrashDb`), `hB`/`hBc` (proved), P3's two laws, `wp_MarshalBootConfChange` (linked), `bootstrap.wp_proof_dist` (existing axiom).
+Gap 2 (§ P4-34/35, binder keeps let `False` keeps satisfy `hcrash`) is closed: the keeps are fixed. Open as K-21 said: the slot's move `KeepB → KeepBc` (the stop path's producer of `KeepBc`) has no Lean site yet.
+**Verified:** `etc/lean-check.py -a` 0 errors; full build 20261203-123014-2640064 green (65735 jobs); `etc/tcb-report.py --check` (351/0/82); `etc/tier-check.py --check`.
+**Next:** W1 into `etcdCQ` (makes `hQ` provable, A non-vacuous); B4; `hNS` at the concrete keeps (needs the backend's crash-mode open producing `cmtInvKc`); `hServe`.
