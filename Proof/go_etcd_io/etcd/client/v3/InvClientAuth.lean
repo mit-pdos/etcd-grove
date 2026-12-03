@@ -404,9 +404,11 @@ theorem clientReady_loeb (c conn : Loc) (eps : List GoString) (api : Loc) (P : G
 /-! ## The connection's tokens -/
 
 /-- **What the per-RPC credentials of the connection `conn` returned to its attempts is none, or
-the one key `token` with a token meeting `P`** (persistent; see the file header). -/
+the one key `token` with a token meeting `P`** (persistent; see the file header), after an update
+opening the connection's invariant and a step (#81 group D, decision (A+), 2026-12-03: as
+`connCredsOk`'s one-credential arm; until then a plain wand). -/
 def connTokOk (conn : Loc) (P : GoString → IProp GF) : IProp GF :=
-  iprop(□ ∀ cm, credsYield conn cm -∗ tokMdOk P cm)
+  iprop(□ ∀ cm, credsYield conn cm ={↑grpcConnN}=∗ ▷ tokMdOk P cm)
 
 instance connTokOk_persistent (conn : Loc) (P : GoString → IProp GF) :
     Persistent (connTokOk conn P) := by
@@ -420,6 +422,8 @@ theorem connTokOk_none (conn : Loc) (Q : GrpcMd → IProp GF) (P : GoString → 
   ihave Hc := H $$ %cm hy
   icases Hc with %hc
   subst hc
+  imodintro
+  inext
   isplitl []
   · ipureintro; intro k _; rfl
   · ileft; ipureintro; rfl
@@ -429,7 +433,10 @@ theorem connTokOk_one (conn : Loc) (pc : GoInterface) (P : GoString → IProp GF
   unfold connCredsOk connTokOk
   iintro #H
   iintro !> %cm #hy
-  ihave #Hq := H $$ %cm hy
+  imod H $$ %cm hy with Hq
+  imodintro
+  inext
+  icases Hq with #Hq
   iexact Hq
 
 /-! ## The token of an attempt -/
@@ -490,15 +497,33 @@ theorem mdTokenOf_norm (md md' : GrpcMd) (hne : ∀ k, mdGet md k ≠ some [])
 with a context of outgoing metadata `m` (over the metadata since G2, 2026-10-30; a context's is
 the `m` of `metadata.outMD ctx m`) sees a token meeting `P` (trimmed of `"Bearer "`, as the server reads it,
 `auth.mdTokenOf`), or the token of the outgoing metadata as grpc delivers it
-(`metadata.mdNorm`). -/
+(`metadata.mdNorm`); after an update opening the connection's invariant and a step (#81 group D,
+decision (A+), 2026-12-03, as `connTokOk`; until then a plain wand). For `P` timeless, as every
+client's is (`auth.tokIssued`, `False`), `attemptTokOk_elim` takes the step inside the update. -/
 def attemptTokOk (conn : Loc) (P : GoString → IProp GF) : IProp GF :=
-  iprop(□ ∀ (m md : GrpcMd), clientAttemptMd conn m md -∗
-    (∃ t, ⌜auth.mdTokenOf md = some (strings.trimPrefix t go!"Bearer ")⌝ ∗ □ P t) ∨
-    ⌜auth.mdTokenOf md = auth.mdTokenOf (metadata.mdNorm m)⌝)
+  iprop(□ ∀ (m md : GrpcMd), clientAttemptMd conn m md ={↑grpcConnN}=∗
+    ▷ ((∃ t, ⌜auth.mdTokenOf md = some (strings.trimPrefix t go!"Bearer ")⌝ ∗ □ P t) ∨
+      ⌜auth.mdTokenOf md = auth.mdTokenOf (metadata.mdNorm m)⌝))
 
 instance attemptTokOk_persistent (conn : Loc) (P : GoString → IProp GF) :
     Persistent (attemptTokOk conn P) := by
   unfold attemptTokOk; infer_instance
+
+omit package_sem in
+/-- **An attempt's token, at a timeless `P`, in any update containing the connection's
+namespace** (#81 group D, decision (A+)): the step `attemptTokOk` takes is free there. -/
+theorem attemptTokOk_elim (conn : Loc) (P : GoString → IProp GF) [hP : ∀ t, Timeless (P t)]
+    (E : CoPset) (hE : (↑grpcConnN : CoPset) ⊆ E) (m md : GrpcMd) :
+    attemptTokOk conn P ⊢ clientAttemptMd conn m md ={E}=∗
+      ((∃ t, ⌜auth.mdTokenOf md = some (strings.trimPrefix t go!"Bearer ")⌝ ∗ □ P t) ∨
+        ⌜auth.mdTokenOf md = auth.mdTokenOf (metadata.mdNorm m)⌝) := by
+  iintro #H #Hmd
+  unfold attemptTokOk
+  iapply fupd_mask_mono hE
+  imod H $$ %m %md Hmd with Hc
+  imod Hc with Hc
+  imodintro
+  iexact Hc
 
 /-- **The attempts' tokens from the credentials'**: grpc sends the credentials' values first. -/
 theorem attemptTokOk_of (conn : Loc) (P : GoString → IProp GF) :
@@ -522,7 +547,10 @@ theorem attemptTokOk_of (conn : Loc) (P : GoString → IProp GF) :
   have hauth := hvals _ grpcReservedKey_authorization
   rw [hot _ (by decide)] at htok
   rw [hot _ (by decide)] at hauth
-  ihave #Hq := H $$ %cm hy
+  imod H $$ %cm hy with Hq
+  imodintro
+  inext
+  icases Hq with #Hq
   unfold tokMdOk
   icases Hq with ⟨%hoth, (%hnone | ⟨%t, %ht, #Hp⟩)⟩
   · iright

@@ -4,6 +4,7 @@ module
 public import Code.google_golang_org.grpc.resolver
 public import Code.google_golang_org.grpc.resolver.manual
 public import Code.google_golang_org.grpc.serviceconfig
+public import Code.go_etcd_io.etcd.client.v3.internal.endpoint
 public import Perennial.Golang.Defn
 
 @[expose] public section
@@ -60,6 +61,62 @@ noncomputable def New.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.resolver.manual.Resolver.ty)))) (Pair (Var "r") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdManualResolver.ty)))) (Var "$res0")))))
 
+/-- Build returns itself for Resolver, because it's both a builder and a resolver.
+
+    go: resolver.go:43:30 -/
+noncomputable def EtcdManualResolver.Build.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "r"
+  (Lam "target"
+  (Lam "cc"
+  (Lam "opts"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.google_golang_org.grpc.resolver.Resolver.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.google_golang_org.grpc.resolver.Resolver.ty))) (Val #())))
+  (Let "$res1" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "r" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType EtcdManualResolver.ty)))) (Var "r"))
+  (Let "opts" (App (Val (GoInstruction (GoAlloc _root_.Perennial.google_golang_org.grpc.resolver.BuildOptions.ty))) (Var "opts"))
+  (Let "cc" (App (Val (GoInstruction (GoAlloc _root_.Perennial.google_golang_org.grpc.resolver.ClientConn.ty))) (Var "cc"))
+  (Let "target" (App (Val (GoInstruction (GoAlloc _root_.Perennial.google_golang_org.grpc.resolver.Target.ty))) (Var "target"))
+  (Let "$r0" (Let "$a0" (Val #(go!"{\"loadBalancingPolicy\": \"round_robin\"}"))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.google_golang_org.grpc.resolver.ClientConn.ty go!"ParseServiceConfig"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.resolver.ClientConn.ty))) (Var "cc"))) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.resolver.Target.ty))) (Var "target"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.resolver.ClientConn.ty))) (Var "cc"))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.resolver.BuildOptions.ty))) (Var "opts"))
+  (App (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.resolver.manual.Resolver.ty) go!"Build"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.resolver.manual.Resolver.ty)))) (App (Val (GoInstruction (StructFieldRef EtcdManualResolver.ty go!"Resolver"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdManualResolver.ty)))) (Var "r"))))) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.google_golang_org.grpc.resolver.Resolver.ty))) (Pair (Var "$res0") (Var "$r0"))))))))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdManualResolver.ty) go!"state"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdManualResolver.ty)))) (Var "r"))) (Val #()))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.resolver.manual.Resolver.ty) go!"InitialState"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.resolver.manual.Resolver.ty)))) (App (Val (GoInstruction (StructFieldRef EtcdManualResolver.ty go!"Resolver"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdManualResolver.ty)))) (Var "r"))))) (Var "$a0")))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.google_golang_org.grpc.serviceconfig.ParseResult.ty go!"Err"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.serviceconfig.ParseResult.ty)))) (App (Val (GoInstruction (StructFieldRef EtcdManualResolver.ty go!"serviceConfig"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdManualResolver.ty)))) (Var "r")))))) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil _root_.Perennial.google_golang_org.grpc.resolver.Resolver.ty))) (Val UntypedNil))
+  (Let "$r1" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.google_golang_org.grpc.serviceconfig.ParseResult.ty go!"Err"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.serviceconfig.ParseResult.ty)))) (App (Val (GoInstruction (StructFieldRef EtcdManualResolver.ty go!"serviceConfig"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdManualResolver.ty)))) (Var "r"))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.google_golang_org.grpc.resolver.Resolver.ty))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.serviceconfig.ParseResult.ty)))) (Pair (App (Val (GoInstruction (StructFieldRef EtcdManualResolver.ty go!"serviceConfig"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdManualResolver.ty)))) (Var "r"))) (Var "$r0")))))))))))
+  (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.resolver.Resolver.ty))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))))
+
 /-- go: resolver.go:52:30 -/
 noncomputable def EtcdManualResolver.SetEndpoints.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
@@ -89,6 +146,65 @@ noncomputable def EtcdManualResolver.updateState.impl [GooseExts] [GoGlobalConte
   (App (Val doExecute)
   (Val #())))))
   (Val #()))))
+
+/-- state builds the resolver state (endpoints + ServiceConfig) from the
+    endpoints currently stored in r.
+
+    go: resolver.go:65:29 -/
+noncomputable def EtcdManualResolver.state.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "r"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.google_golang_org.grpc.resolver.State.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.google_golang_org.grpc.resolver.State.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "r" (App (Val (GoInstruction (GoAlloc EtcdManualResolver.ty))) (Var "r"))
+  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make2 [(go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.resolver.Endpoint.ty)]))) (Val #())) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (StructFieldRef EtcdManualResolver.ty go!"endpoints"))) (Var "r")))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.string)]))) (Val #())) (Var "$a0"))))
+  (Let "eps" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.resolver.Endpoint.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.resolver.Endpoint.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$v0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.resolver.Endpoint.ty)))) (Var "eps"))
+  (Let "$v1" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.serviceconfig.ParseResult.ty)))) (App (Val (GoInstruction (StructFieldRef EtcdManualResolver.ty go!"serviceConfig"))) (Var "r")))
+  (App (Val (GoInstruction (CompositeLiteral _root_.Perennial.google_golang_org.grpc.resolver.State.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Endpoints")) (ElementExpression (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.resolver.Endpoint.ty) (Var "$v0"))), (KeyedElement (some (KeyField go!"ServiceConfig")) (ElementExpression (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.serviceconfig.ParseResult.ty) (Var "$v1")))]))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.google_golang_org.grpc.resolver.State.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (StructFieldRef EtcdManualResolver.ty go!"endpoints"))) (Var "r")))
+  (Let "ep" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (Let "i" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val (slice.forRange go.string)) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "ep"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_etcd_io.etcd.client.v3.internal.endpoint.Interpret []))) (Val #())) (Var "$a0")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "serverName" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (Let "addr" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$v0" (Let "$v0" (App (Val (GoInstruction (GoLoad go.string))) (Var "addr"))
+  (Let "$v1" (App (Val (GoInstruction (GoLoad go.string))) (Var "serverName"))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.resolver.Address.ty)))) (LiteralValue [(KeyedElement none (ElementLiteralValue [(KeyedElement (some (KeyField go!"Addr")) (ElementExpression go.string (Var "$v0"))), (KeyedElement (some (KeyField go!"ServerName")) (ElementExpression go.string (Var "$v1")))]))]))))
+  (App (Val (GoInstruction (CompositeLiteral _root_.Perennial.google_golang_org.grpc.resolver.Endpoint.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Addresses")) (ElementExpression (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.resolver.Address.ty) (Var "$v0")))])))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.google_golang_org.grpc.resolver.Endpoint.ty))) (Pair (App (Val (GoInstruction (IndexRef (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.resolver.Endpoint.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.resolver.Endpoint.ty)))) (Var "eps")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))) (Var "$r0")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "serverName") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "addr") (Var "$r0"))))))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (Var "$key")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "ep") (Var "$value"))))))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.resolver.Endpoint.ty)))) (Pair (Var "eps") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.resolver.State.ty))) (Var "$res0"))))))
 
 /-- go: resolver.go:79:6 -/
 noncomputable def getCC.impl [GooseExts] [GoGlobalContext] : val :=
@@ -129,7 +245,7 @@ noncomputable def getCC.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.resolver.ClientConn.ty))) (Var "$res0"))))))
 
 noncomputable instance info' : PkgInfo pkg_id.go_etcd_io.etcd.client.v3.internal.resolver where
-  pkgImportedPkgs := [pkg_id.google_golang_org.grpc.resolver, pkg_id.google_golang_org.grpc.resolver.manual, pkg_id.google_golang_org.grpc.serviceconfig]
+  pkgImportedPkgs := [pkg_id.google_golang_org.grpc.resolver, pkg_id.google_golang_org.grpc.resolver.manual, pkg_id.google_golang_org.grpc.serviceconfig, pkg_id.go_etcd_io.etcd.client.v3.internal.endpoint]
 
 opaque «_».init [GooseExts] [GoGlobalContext] : val
 
@@ -139,12 +255,15 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val exceptionDo)
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
   (App (Val _root_.Perennial.google_golang_org.grpc.resolver.initialize') (Val #())))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.google_golang_org.grpc.resolver.manual.initialize') (Val #()))))))
   (App (Val doExecute)
-  (App (Val _root_.Perennial.google_golang_org.grpc.serviceconfig.initialize') (Val #()))))))))
+  (App (Val _root_.Perennial.google_golang_org.grpc.serviceconfig.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.go_etcd_io.etcd.client.v3.internal.endpoint.initialize') (Val #()))))))))
 
 structure EtcdManualResolver [GooseExts] where
   mk ::
@@ -185,12 +304,20 @@ class EtcdManualResolver.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalC
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.resolver.manual.Resolver.ty) go!"CC"))) (App (Val (GoInstruction (StructFieldGet EtcdManualResolver.ty go!"Resolver"))) (Var "$r"))))
   Close_unfold : MethodUnfold EtcdManualResolver.ty go!"Close" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.resolver.manual.Resolver.ty) go!"Close"))) (App (Val (GoInstruction (StructFieldGet EtcdManualResolver.ty go!"Resolver"))) (Var "$r"))))
+  Scheme_unfold : MethodUnfold EtcdManualResolver.ty go!"Scheme" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.resolver.manual.Resolver.ty) go!"Scheme"))) (App (Val (GoInstruction (StructFieldGet EtcdManualResolver.ty go!"Resolver"))) (Var "$r"))))
+  state_unfold : MethodUnfold EtcdManualResolver.ty go!"state" EtcdManualResolver.state.impl
   updateState_unfold : MethodUnfold EtcdManualResolver.ty go!"updateState" EtcdManualResolver.updateState.impl
+  ptr_Build_unfold : MethodUnfold (go.GoType.PointerType EtcdManualResolver.ty) go!"Build" EtcdManualResolver.Build.impl
   ptr_CC_unfold : MethodUnfold (go.GoType.PointerType EtcdManualResolver.ty) go!"CC" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.resolver.manual.Resolver.ty) go!"CC"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.resolver.manual.Resolver.ty)))) (App (Val (GoInstruction (StructFieldRef EtcdManualResolver.ty go!"Resolver"))) (Var "$r")))))
   ptr_Close_unfold : MethodUnfold (go.GoType.PointerType EtcdManualResolver.ty) go!"Close" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.resolver.manual.Resolver.ty) go!"Close"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.resolver.manual.Resolver.ty)))) (App (Val (GoInstruction (StructFieldRef EtcdManualResolver.ty go!"Resolver"))) (Var "$r")))))
+  ptr_Scheme_unfold : MethodUnfold (go.GoType.PointerType EtcdManualResolver.ty) go!"Scheme" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.resolver.manual.Resolver.ty) go!"Scheme"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.resolver.manual.Resolver.ty)))) (App (Val (GoInstruction (StructFieldRef EtcdManualResolver.ty go!"Resolver"))) (Var "$r")))))
   ptr_SetEndpoints_unfold : MethodUnfold (go.GoType.PointerType EtcdManualResolver.ty) go!"SetEndpoints" EtcdManualResolver.SetEndpoints.impl
+  ptr_state_unfold : MethodUnfold (go.GoType.PointerType EtcdManualResolver.ty) go!"state" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve EtcdManualResolver.ty go!"state"))) (App (Val (GoInstruction (GoLoad EtcdManualResolver.ty))) (Var "$r"))))
   ptr_updateState_unfold : MethodUnfold (go.GoType.PointerType EtcdManualResolver.ty) go!"updateState" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve EtcdManualResolver.ty go!"updateState"))) (App (Val (GoInstruction (GoLoad EtcdManualResolver.ty))) (Var "$r"))))
 
@@ -206,10 +333,15 @@ attribute [instance] EtcdManualResolver.TypeAssumptions.type_repr
   EtcdManualResolver.TypeAssumptions.ptr_method_set
   EtcdManualResolver.TypeAssumptions.CC_unfold
   EtcdManualResolver.TypeAssumptions.Close_unfold
+  EtcdManualResolver.TypeAssumptions.Scheme_unfold
+  EtcdManualResolver.TypeAssumptions.state_unfold
   EtcdManualResolver.TypeAssumptions.updateState_unfold
+  EtcdManualResolver.TypeAssumptions.ptr_Build_unfold
   EtcdManualResolver.TypeAssumptions.ptr_CC_unfold
   EtcdManualResolver.TypeAssumptions.ptr_Close_unfold
+  EtcdManualResolver.TypeAssumptions.ptr_Scheme_unfold
   EtcdManualResolver.TypeAssumptions.ptr_SetEndpoints_unfold
+  EtcdManualResolver.TypeAssumptions.ptr_state_unfold
   EtcdManualResolver.TypeAssumptions.ptr_updateState_unfold
 
 class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
@@ -219,6 +351,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_resolver_Assumption : _root_.Perennial.google_golang_org.grpc.resolver.Assumptions
   import_manual_Assumption : _root_.Perennial.google_golang_org.grpc.resolver.manual.Assumptions
   import_serviceconfig_Assumption : _root_.Perennial.google_golang_org.grpc.serviceconfig.Assumptions
+  import_endpoint_Assumption : _root_.Perennial.go_etcd_io.etcd.client.v3.internal.endpoint.Assumptions
 
 attribute [instance] Assumptions.EtcdManualResolver_instance
   Assumptions.New_unfold
@@ -226,6 +359,7 @@ attribute [instance] Assumptions.EtcdManualResolver_instance
   Assumptions.import_resolver_Assumption
   Assumptions.import_manual_Assumption
   Assumptions.import_serviceconfig_Assumption
+  Assumptions.import_endpoint_Assumption
 
 end go_etcd_io.etcd.client.v3.internal.resolver
 

@@ -56,6 +56,113 @@ One entry per defect, newest first, in this format:
   work (helper pb37-h-s3cgen, `PbCacheFresh.lean`); with it, `MarshalConfChangeV2` follows as
   `MarshalConfChange` did. Until then the axiom stays.
 - **Decision.** Stays an axiom until S5's per-level cache ghost state (coordinator-E, #37 7369582580).
+## 2026-12-03: `grpcResolverAt`'s three gaps: `Metadata` nil, a service config from grpc's parse, a lower-case scheme (#81 group D, review r9, helper d3)
+
+- **Spec.** The vocabulary of `Spec/google_golang_org/grpc/NewClient.lean` and `Client.dial.spec`
+  (`grpcResolverAt`, through `grpcResolverCCOk`/`grpcStateOk`: `grpcAddrIn`, `grpcScOk`, new
+  `grpcSchemeOk`, `Proof/google_golang_org/grpc/InvDial.lean`), and of `EtcdManualResolver.state.spec`
+  and `etcdResolverOwn`/`etcdResolverSt` (`grpcScOk`, `grpcStateOk`). No spec text changes.
+- **Defect.** The definition (entry below) admitted resolvers that break what `NewClient`/`Invoke` promise:
+  (1) `grpcAddrIn` left `Address.Metadata` free, and the model's `ccResolverWrapper.update` dedups with
+  `Address.Equal`, comparing `Metadata` with `==`: an uncomparable one (`[]int`) panics; (2) `grpcScOk`
+  admitted any `*ServiceConfig`, and a user-built `&grpc.ServiceConfig{}` crashes grpc-go v1.84.0
+  (`gracefulswitch.ChildName`, on the balancer serializer), while a user-built `Methods` entry would be
+  applied, against `Invoke`'s "no method config"; (3) the scheme's case was free, and grpc lowers the
+  target's scheme (`url.Parse`) before comparing it with `Scheme()`, so an upper-case scheme is never
+  chosen (grpc falls back to the default scheme's resolver).
+- **Evidence.** Review r9 (`/shared/tmp/zeldovich-proving-3/grpc/r9/review.md`): (1) `model_r9_metadata_test.go`
+  panics against the model (`comparing uncomparable type []int`), (2) `r9c_test.go` panics against grpc-go
+  v1.84.0, (3) `model_r9_scheme_test.go` (Build never called). etcd's resolver meets all three (its
+  addresses are `{Addr, ServerName}`, its config `ParseServiceConfig`'s, its scheme `etcd-endpoints`).
+- **Change.** `grpcAddrIn` adds `a.Metadata' = GoInterface.nil`; `grpcScOk p` is `p = nil` or `p ↦□
+  ParseResult{Config: *ServiceConfig sc, Err: nil}` with `sc ↦□ ServiceConfig{rawJSONString: js}` (every
+  other field zero) and `grpcScJsonOk js`: the model's `parseServiceConfig`'s result, which no code outside
+  package grpc can build (`rawJSONString` is unexported); `grpcResolverAt` adds `⌜grpcSchemeOk scheme⌝`
+  (non-empty, a lower-case letter then lower-case letters, digits, `+`, `-`, `.`: what `url.Parse` gives).
+  Re-proved: `etcdResolver_grpc` (`decide` on `etcd-endpoints`), `EtcdManualResolver.Build`,
+  `EtcdManualResolver.state`.
+- **Decision.** The lead's task to d3 (r9's recommendations 1-3; the optional model change, `UpdateState`
+  `stuck()` on a config it did not parse, not made: the definition alone excludes such configs). Applied.
+
+## 2026-12-03: `grpcResolverAt` defined; `etcdResolverOwn` widened, `etcdResolverCloser`'s callback read-only (#81 group D, helper d2)
+
+- **Spec.** The vocabulary of `Spec/google_golang_org/grpc/NewClient.lean` (`dialTargetOk`'s
+  `grpcResolverAt`, `InvDial.lean`), `Client.dial.spec` (`grpcResolverAt`), and of `resolver.New.spec`,
+  `EtcdManualResolver.SetEndpoints.spec`, `EtcdManualResolver.Close.spec`, `Client.SetEndpoints.spec`,
+  `Client.dialWithBalancer.spec` (`etcdResolverOwn`, `etcdResolverCloser`, `InvClientNew.lean`). No spec text
+  changes.
+- **Defect.** `grpcResolverAt` was an axiomatized `IProp` with no law, produced only by the axiom
+  `etcdResolver_grpc`; proving that axiom needs a contract to prove, and etcd's `Build` writes
+  `serviceConfig` and the manual resolver's `lastSeenState` without the lock and calls its callbacks, which
+  `etcdResolverOwn` did not hold (d1's STOP.md).
+- **Change.** `grpcResolverAt rb scheme addrs` is the builder contract: a state `S` of the builder's, `rb` no
+  `AuthorityOverrider`, `Scheme()` returns `scheme` (given `S`), and, for good, `Build(target, ccv, opts)`
+  given `S` and a wrapper accepting states of addresses among `addrs` with grpc's parse of round robin's
+  config (`grpcResolverCCOk`) returns a built resolver whose `ResolveNow` returns and whose `Close` gives
+  `S` back (`grpcResolverBuilt`), or an error and `S`. `etcdResolverOwn` holds the manual resolver's
+  callbacks and scheme read-only (`manualResolverFix`) and its `lastSeenState` (out of the lock invariant,
+  which keeps half of `cc`), and any parsed `serviceConfig`; `etcdResolverSt` is its state once built;
+  `etcdResolverCloser`'s `CloseCallback` is read-only (`↦□`, shared with grpc's `Close`).
+- **Decision.** #81 7365215800 (items "the resolver contract", "`etcdResolverOwn` widened"). Applied
+  (`etcdResolver_grpc` proved, `resolver.New` re-proved); fresh axiom review of the definitions pending (the
+  lead's).
+
+## 2026-12-03: `grpc.NewClient`'s `connCredsOk` is unprovable as a plain wand; the approved fix (A) cascades into `attemptTokOk` (#81 group D, helpers d1, d2)
+
+- **Spec.** `Spec/google_golang_org/grpc/NewClient.lean` (the axiom `grpc.NewClient.wp_proof`): its post's
+  `connCredsOk conn (credsOfDial ds) Q` (`InvGrpc.lean`), for one per-RPC credential
+  `□ ∀ cm, credsYield conn cm -∗ □ Q cm`; through `connTokOk_one` the etcd client's `connTokOk`
+  (`client/v3/InvClientAuth.lean`, named by `Client.dial.spec`, `Client.dialWithBalancer.spec`), and through
+  `attemptTokOk_of` (`connTokOk ⊢ attemptTokOk`) `attemptTokOk`, named by the authlease specs
+  (`Spec/.../examples/etcd/authlease/{grantPut,noAuth,foreign}.lean`).
+- **Defect.** `credsYield conn cm` names no `Q`; any definition of `credsYieldRaw` must carry the caller's
+  `Q` from the connection's state to the wand, and in step-indexed Iris an agreement on an `IProp`-valued
+  `Q` is under `▷` (saved predicates), and pinning ghost names to the `*ClientConn` needs an update (no
+  per-location ghost names on Perennial's Go heap). So the plain, later-free wand is unprovable over any
+  definition (d1, `/shared/tmp/zeldovich-proving-3/grpc/d1/STOP.md`).
+- **Evidence.** d1's analysis (above); d2 (2026-12-03): with (A), `connTokOk` becomes
+  `□ ∀ cm, credsYield conn cm ={↑grpcConnN}=∗ ▷ tokMdOk P cm`, and `attemptTokOk_of` (a plain entailment
+  to `attemptTokOk`, a plain wand `clientAttemptMd conn m md -∗ …`) no longer holds. `attemptTokOk` is
+  consumed by plain entailments (`WorkAuth.akTokSeen_attempt`, `AuthLeaseAttempts`, `AuthLeaseRefusalFacts`,
+  `LeaseAttempts`, `WorkCalls`, `SetupInv`, `ClientUser`, `WatchCheck.watchCheckOk_tok`,
+  `watcher_of_clientTokAt`, `newClient`, `WatchOnDist`) and appears in the authlease specs' premises
+  (`□ ∀ conn ctx, attemptTokOk conn P -∗ ⌜ctx = none⌝ -∗ clientOpAuOn …`), whose producers would have to
+  build an atomic update from `|={↑grpcConnN}=> ▷ …`. The change is not local.
+- **Proposed change.** (A) as approved, extended: `attemptTokOk` also becomes
+  `□ ∀ m md, clientAttemptMd conn m md ={↑grpcConnN}=∗ ▷ (…)`, and its consumers take the step (each under a
+  WP with a later credit or a program step), a meaning change of the authlease specs' premise; or (B)
+  (`grpcConn`/`credsYield` indexed by the credentials' `Q`, no later), which the decision rejected.
+- **Decision.** (A) approved for `connCredsOk`/`connTokOk` (#81 7365215800); **not applied**: the cascade into
+  `attemptTokOk` and the authlease specs is beyond it. Pending a new decision. **(A+) approved** (coordinator-E,
+  #81 7366829038, on 7366810715; applied by helper d3, branch `grpc-d2/2026-12-03`):
+  `connCredsOk conn [_] Q := □ ∀ cm, credsYield conn cm ={↑grpcConnN}=∗ ▷ □ Q cm`,
+  `connTokOk conn P := □ ∀ cm, credsYield conn cm ={↑grpcConnN}=∗ ▷ tokMdOk P cm`,
+  `attemptTokOk conn P := □ ∀ m md, clientAttemptMd conn m md ={↑grpcConnN}=∗ ▷ (…same body…)`, with
+  `grpcConnN := nroot.@"grpcConn"` (`InvGrpc.lean`). One deviation, toward the stronger text: the
+  no-credential arm stays the plain `□ ∀ cm, credsYield conn cm -∗ ⌜cm = none⌝`, because its one consumer,
+  the grpc driver's `meta` (`grpcdriver/meta_.lean`), reads it inside `Invoke`'s attempt obligation
+  (`∀ md, grpcAttemptMd conn om md -∗ Spec md m Φ Ψe`), whose `metaSpec` has a pure precondition (the
+  joined values' length) that needs `cm = none` with no update; it stays provable over a `credsYieldRaw`
+  pinned to the connection's read-only credentials slice (`conn.dopts.copts.PerRPCCredentials ↦□ sl`,
+  `sl ↦*□ []`: points-to agreement needs no update and no later). The deviation was approved (coordinator-E
+  for Upamanyu, #81 7368049516), with its constraint: `credsYieldRaw` must be defined so that, with no
+  per-RPC credential, `cm = none` follows from the read-only credentials slice alone (no invariant opening,
+  no later). **Masks**: `↑grpcConnN` is disjoint
+  from every namespace of the authlease and authwork proofs (`nroot.@"grpcConn"` against `srvRaftN =
+  nroot.@"raft_commit"`, `kvN = nroot.@"server_kv"`, `cellN = nroot.@"authlease_cell"`, `authHistN =
+  nroot.@"auth_hist"`, `akHistN = nroot.@"authkv_hist"`, `setupN = nroot.@"authkv_setup"`: distinct
+  first components, `ndot_ne_disjoint`), so it is inside each mask a consumer updates at:
+  `grpcConnN_cellM` (`cellM`), `grpcConnN_akMask`, `grpcConnN_setupM`, and `⊤`. **Consumers**: P is
+  timeless for every client (`akTokP`: an issued token's ghost map element or `False`; `SetUp`'s `False`;
+  `auth.tokIssued`), so `attemptTokOk_elim` (`InvClientAuth.lean`) takes the step inside the update
+  (`▷` of a timeless proposition under `|={E}=>`); `akTokSeen_attempt`, `akTokSeen_md`, `setupHdr_anon`,
+  `watchCheckOk_tok` become updates at a mask containing `↑grpcConnN` (their callers are in the cell's
+  atomic updates at `cellM`, `SetUp`'s at its two invariants' mask, or after a call at `⊤`); the five
+  `LeaseAttempts` lemmas, whose token fact was used inside a server spec's reply obligation (no update
+  there), hand the reply's continuation `|={⊤}=> akTokSeen …` instead, and `noAuth`/`foreign` open it
+  after the call, in their WP (`noAuth`'s continuation is already `|={⊤}=> False`). No top-level
+  statement, and no spec file's text, changed.
+
 ## 2026-12-02: `grpc.NewClient` covered a dial with any transport credentials (#81 review r3, helper cr)
 
 - **Spec.** `Spec/google_golang_org/grpc/NewClient.lean` (the axiom `grpc.NewClient.wp_proof`),
@@ -1133,6 +1240,7 @@ One entry per defect, newest first, in this format:
   callers' and callees' specs and proof sketches, the open questions it touches.
 - **Decision.** Pending / accepted (by whom, date; the commit that applied it) / rejected (why).
 ```
+
 
 A change that needs the user's approval (a spec's statement at the client boundary, new
 client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.

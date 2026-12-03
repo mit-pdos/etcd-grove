@@ -105,14 +105,14 @@ theorem foreign.wp_proof
   · iframe #
   (try wp_auto)
   wp_apply (wp_TimeToLive lp conn [addr] (etcdLeaseTTLSpecMd (srvTLSId s) (leaseTTLRow s (mvcc.api.mvccLeases E.γ)) E (mvcc.api.mvccLeases E.γ))
-      (fun _ => iprop(∃ tok : Option GoString, akTokSeen γa who tok ∗
+      (fun _ => iprop(∃ tok : Option GoString, (|={⊤}=> akTokSeen γa who tok) ∗
         leaseCheckFrom (srvTLSId s) E tok n (fun info =>
           leaseKeysVerdictFrom E.authMode n info (mvcc.api.mvccLeases E.γ) m id .read))) ci (akOut who) cd id _ [fun _ => true])
     $$ [$Hlt] as %r %err ⟨Hlt, Hr⟩
   · iframe #
     iapply (ttl_attempt_seen s E (mvcc.api.mvccLeases E.γ) γa who conn _ n m (id, leaseKeysFold [fun _ => true] false) _ hout)
     iframe #
-    iintro !> %r' %tok #Hs #Hck
+    iintro !> %r' %tok Hs #Hck
     iexists tok
     iframe Hs
     have hk : leaseKeysFold [fun _ => true] false = true := rfl
@@ -121,8 +121,9 @@ theorem foreign.wp_proof
   (try wp_auto)
   wp_apply Hcancel
   (try wp_auto)
-  icases Hr with (⟨-, %m', %h, %ks, -, -, -, -, -, -, ⟨%tok, #Hs, #Hck⟩⟩ | ⟨%Herr, -⟩)
+  icases Hr with (⟨-, %m', %h, %ks, -, -, -, -, -, -, ⟨%tok, Hs, #Hck⟩⟩ | ⟨%Herr, -⟩)
   · iapply fupd_wp
+    imod Hs with #Hs
     imod HnoT $$ Hs Hck HR with ⟨⟩
   wp_apply (wp_refused who _ err Herr.1)
   (try wp_auto)
@@ -134,22 +135,23 @@ theorem foreign.wp_proof
   · unfold akOut; iexact Hout0
   (try wp_auto)
   wp_apply (wp_Leases lp conn [addr] (etcdLeaseLeasesSpecMd (srvTLSId s) E (mvcc.api.mvccLeases E.γ))
-      (fun r => iprop(∃ (tok : Option GoString) (i : Nat), ⌜m ≤ i⌝ ∗ akTokSeen γa who tok ∗
+      (fun r => iprop(∃ (tok : Option GoString) (i : Nat), ⌜m ≤ i⌝ ∗ (|={⊤}=> akTokSeen γa who tok) ∗
         lease.leaseIdsAt (mvcc.api.mvccLeases E.γ) i r.ids ∗
         leaseCheckFrom (srvTLSId s) E tok n (fun info => iprop([∗list] id' ∈ r.ids,
           leaseKeysVerdictFrom E.authMode n info (mvcc.api.mvccLeases E.γ) i id' .read)))) ci (akOut who) cd) $$ [$Hlt] as %r %err ⟨Hlt, Hr⟩
   · iframe #
     iapply (leases_attempt_seen s E (mvcc.api.mvccLeases E.γ) γa who conn _ n m _ hout)
     iframe #
-    iintro !> %r' %tok %i %hi #Hs #Hids #Hck
+    iintro !> %r' %tok %i %hi Hs #Hids #Hck
     iexists tok, i
     iframe Hs Hids Hck
     ipureintro; exact hi
   (try wp_auto)
   wp_apply Hcancel
   (try wp_auto)
-  icases Hr with (⟨-, %m', %h, %sl, -, -, -, -, ⟨%tok, %i, %hi, #Hs, #Hids, #Hck⟩⟩ | ⟨%Herr, -⟩)
+  icases Hr with (⟨-, %m', %h, %sl, -, -, -, -, ⟨%tok, %i, %hi, Hs, #Hids, #Hck⟩⟩ | ⟨%Herr, -⟩)
   · iapply fupd_wp
+    imod Hs with #Hs
     imod HnoL $$ %tok %i %(m'.ids) %hi Hs Hids Hck HR with ⟨⟩
   wp_apply (wp_refused who _ err Herr.1)
   (try wp_auto)
