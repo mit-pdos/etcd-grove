@@ -221,29 +221,35 @@ func interactive(d Deployment, h *history, prefix string, seen *[]string, writab
 	h.add(txn, call, Outcome{Known: true, Results: rs, End: end}, ret)
 }
 
-// The names: a few, so that transactions conflict, and the key "" now and then (bbolt refuses it
-// as a key or a bucket's name).
-var names = []string{"a", "b", "c"}
+// letters are the names: a few, so that transactions conflict.
+const letters = "abc"
 
-// name is a random name in a bucket: one of names, or, one time in eight, "".
+// letter is one of the names, at random.
+func letter() string {
+	i := rand.Intn(len(letters))
+	return letters[i : i+1]
+}
+
+// name is a random name in a bucket: a letter, or, one time in eight, "" (bbolt refuses it as a key
+// or a bucket's name).
 func name() string {
 	if rand.Intn(8) == 0 {
 		return ""
 	}
-	return names[rand.Intn(len(names))]
+	return letter()
 }
 
-// topName is a random top-level bucket's name of the round: the prefix and one of names, or, one
-// time in eight, "".
+// topName is a random top-level bucket's name of the round: the prefix and a letter, or, one time
+// in eight, "".
 func topName(prefix string) string {
 	if rand.Intn(8) == 0 {
 		return ""
 	}
-	return prefix + names[rand.Intn(len(names))]
+	return prefix + letter()
 }
 
 // randomPath is a path of a random length from min to 2: a top-level bucket of the round, then
-// names.
+// letters.
 func randomPath(prefix string, min int) []string {
 	n := rand.Intn(3)
 	if n < min {
@@ -251,10 +257,10 @@ func randomPath(prefix string, min int) []string {
 	}
 	var p []string
 	if n > 0 {
-		p = append(p, prefix+names[rand.Intn(len(names))])
+		p = append(p, prefix+letter())
 	}
 	for i := 1; i < n; i++ {
-		p = append(p, names[rand.Intn(len(names))])
+		p = append(p, letter())
 	}
 	return p
 }
@@ -282,7 +288,7 @@ func randomValue() string {
 }
 
 // scanBound is a random bound of a scan at path's bucket: a name; at the root, a name of the
-// round's (prefix and one of names, or "" or "\xff" after the prefix: the round's whole range).
+// round's (prefix and a letter, or "" or "\xff" after the prefix: the round's whole range).
 func scanBound(prefix string, path []string) string {
 	if len(path) > 0 {
 		return name()
@@ -291,7 +297,7 @@ func scanBound(prefix string, path []string) string {
 	if rand.Intn(2) == 0 {
 		return prefix + ends[rand.Intn(2)]
 	}
-	return prefix + names[rand.Intn(len(names))]
+	return prefix + letter()
 }
 
 // randomOp is a random operation of one of the eight kinds, on a random bucket of the round (a key

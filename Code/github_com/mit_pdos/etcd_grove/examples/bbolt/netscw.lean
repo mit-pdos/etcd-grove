@@ -81,6 +81,9 @@ attribute [irreducible] dec.ty
 @[reducible] noncomputable def never [GooseExts] [GoGlobalContext] : val :=
   #(W64 9223372036854775807)
 
+@[reducible] noncomputable def letters [GooseExts] [GoGlobalContext] : val :=
+  #(go!"abc")
+
 @[reducible] noncomputable def smallValue [GooseExts] [GoGlobalContext] : val :=
   #(8 : Int)
 
@@ -167,9 +170,6 @@ attribute [irreducible] dec.ty
 @[reducible] noncomputable def ioTimeout [GooseExts] [GoGlobalContext] : val :=
   #(W64 5000000000)
 
-noncomputable def names [GooseExts] [GoGlobalContext] : GoString :=
-  go!"github.com/mit-pdos/etcd-grove/examples/bbolt/netscw.names"
-
 noncomputable def Check [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/bbolt/netscw.Check"
 
@@ -193,6 +193,9 @@ noncomputable def oneShot [GooseExts] [GoGlobalContext] : GoString :=
 
 noncomputable def interactive [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/bbolt/netscw.interactive"
+
+noncomputable def letter [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/mit-pdos/etcd-grove/examples/bbolt/netscw.letter"
 
 noncomputable def name [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/bbolt/netscw.name"
@@ -1081,17 +1084,38 @@ noncomputable def interactive.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore _root_.Perennial.net.Conn.ty))) (Pair (Var "c") (Var "$r0")))))))))))))))))))
   (Val #())))))))
 
-/-- name is a random name in a bucket: one of names, or, one time in eight, "".
+/-- letter is one of the names, at random.
 
-    go: check.go:229:6 -/
+    go: check.go:228:6 -/
+noncomputable def letter.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "$r0" (Let "$a0" (Val #(W64 3))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.math.rand.Intn []))) (Val #())) (Var "$a0")))
+  (Let "i" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$s" (Val letters)
+  (App (Val (GoInstruction (Slice go.untypedString))) (Pair (Pair (Var "$s") (App (Val (GoInstruction (GoLoad go.int))) (Var "i"))) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (Val #(W64 1)))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0")))))
+
+/-- name is a random name in a bucket: a letter, or, one time in eight, "" (bbolt refuses it as a key
+    or a bucket's name).
+
+    go: check.go:235:6 -/
 noncomputable def name.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
   (Seq (App (Val exceptionDo)
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.string)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (GlobalVarAddr names))) (Val #()))) (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (GlobalVarAddr names))) (Val #())))
-  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.string)]))) (Val #())) (Var "$a0")))
-  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.math.rand.Intn []))) (Val #())) (Var "$a0"))))))
+  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve letter []))) (Val #())) (Val #()))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -1109,19 +1133,17 @@ noncomputable def name.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))))
   (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0")))))
 
-/-- topName is a random top-level bucket's name of the round: the prefix and one of names, or, one
-    time in eight, "".
+/-- topName is a random top-level bucket's name of the round: the prefix and a letter, or, one time
+    in eight, "".
 
-    go: check.go:238:6 -/
+    go: check.go:244:6 -/
 noncomputable def topName.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "prefix"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
   (Seq (App (Val exceptionDo)
   (Let "prefix" (App (Val (GoInstruction (GoAlloc go.string))) (Var "prefix"))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "prefix")) (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.string)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (GlobalVarAddr names))) (Val #()))) (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (GlobalVarAddr names))) (Val #())))
-  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.string)]))) (Val #())) (Var "$a0")))
-  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.math.rand.Intn []))) (Val #())) (Var "$a0"))))))))
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "prefix")) (App (App (Val (GoInstruction (FuncResolve letter []))) (Val #())) (Val #()))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -1140,9 +1162,9 @@ noncomputable def topName.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0")))))
 
 /-- randomPath is a path of a random length from min to 2: a top-level bucket of the round, then
-    names.
+    letters.
 
-    go: check.go:247:6 -/
+    go: check.go:253:6 -/
 noncomputable def randomPath.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "prefix"
   (Lam "min"
@@ -1170,9 +1192,7 @@ noncomputable def randomPath.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (App (Val doFor) (Lam BAnon
   (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (App (Val (GoInstruction (GoLoad go.int))) (Var "n")))))) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "p"))
-  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.string)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (GlobalVarAddr names))) (Val #()))) (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (GlobalVarAddr names))) (Val #())))
-  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.string)]))) (Val #())) (Var "$a0")))
-  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.math.rand.Intn []))) (Val #())) (Var "$a0"))))))
+  (Let "$a1" (Let "$sl0" (App (App (Val (GoInstruction (FuncResolve letter []))) (Val #())) (Val #()))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.string)))) (LiteralValue [(KeyedElement none (ElementExpression go.string (Var "$sl0")))])))
   (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType go.string)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (App (Val doExecute)
@@ -1184,9 +1204,7 @@ noncomputable def randomPath.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (Var "$r0"))))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "n")) (Val #(W64 0)))))
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "p"))
-  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "prefix")) (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.string)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (GlobalVarAddr names))) (Val #()))) (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (GlobalVarAddr names))) (Val #())))
-  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.string)]))) (Val #())) (Var "$a0")))
-  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.math.rand.Intn []))) (Val #())) (Var "$a0"))))))))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "prefix")) (App (App (Val (GoInstruction (FuncResolve letter []))) (Val #())) (Val #()))))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.string)))) (LiteralValue [(KeyedElement none (ElementExpression go.string (Var "$sl0")))])))
   (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType go.string)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (App (Val doExecute)
@@ -1206,7 +1224,7 @@ noncomputable def randomPath.impl [GooseExts] [GoGlobalContext] : val :=
 /-- randomValue is a value of a random size, one letter repeated (never empty: so that bbolt's nil
     means "no value").
 
-    go: check.go:271:6 -/
+    go: check.go:277:6 -/
 noncomputable def randomValue.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
@@ -1258,9 +1276,9 @@ noncomputable def randomValue.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0")))))
 
 /-- scanBound is a random bound of a scan at path's bucket: a name; at the root, a name of the
-    round's (prefix and one of names, or "" or "\xff" after the prefix: the round's whole range).
+    round's (prefix and a letter, or "" or "\xff" after the prefix: the round's whole range).
 
-    go: check.go:286:6 -/
+    go: check.go:292:6 -/
 noncomputable def scanBound.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "prefix"
   (Lam "path"
@@ -1275,9 +1293,7 @@ noncomputable def scanBound.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "ends" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.string)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "prefix")) (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.string)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (GlobalVarAddr names))) (Val #()))) (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (GlobalVarAddr names))) (Val #())))
-  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.string)]))) (Val #())) (Var "$a0")))
-  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.math.rand.Intn []))) (Val #())) (Var "$a0"))))))))
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "prefix")) (App (App (Val (GoInstruction (FuncResolve letter []))) (Val #())) (Val #()))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -1312,7 +1328,7 @@ noncomputable def scanBound.impl [GooseExts] [GoGlobalContext] : val :=
     operation's in a bucket, the others' also at the root), with random names, values and bounds. A
     conditional Put expects, one time in two, a value from seen (if any), else no value.
 
-    go: check.go:300:6 -/
+    go: check.go:306:6 -/
 noncomputable def randomOp.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "prefix"
   (Lam "seen"
@@ -4383,16 +4399,8 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (Let "$v0" (Val #(go!"a"))
-  (Let "$v1" (Val #(go!"b"))
-  (Let "$v2" (Val #(go!"c"))
-  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.string)))) (LiteralValue [(KeyedElement none (ElementExpression go.string (Var "$v0"))), (KeyedElement none (ElementExpression go.string (Var "$v1"))), (KeyedElement none (ElementExpression go.string (Var "$v2")))])))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.string)))) (Pair (App (Val (GoInstruction (GlobalVarAddr names))) (Val #())) (Var "$r0")))))))
-  (App (Val doExecute)
-  (App (Val _root_.Perennial.math.rand.initialize') (Val #()))))))
+  (App (Val _root_.Perennial.math.rand.initialize') (Val #())))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.net.initialize') (Val #()))))))
   (App (Val doExecute)
@@ -4406,9 +4414,7 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val _root_.Perennial.go_etcd_io.bbolt.errors.initialize') (Val #()))))))
   (App (Val doExecute)
-  (App (Val _root_.Perennial.time.initialize') (Val #()))))))
-  (App (Val doExecute)
-  (App (Val (go.GlobalAlloc names (go.GoType.SliceType go.string))) (Val #()))))))))
+  (App (Val _root_.Perennial.time.initialize') (Val #()))))))))
 
 structure history [GooseExts] where
   mk ::
@@ -4945,6 +4951,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   roundTrip_unfold : FuncUnfold roundTrip [] roundTrip.impl
   oneShot_unfold : FuncUnfold oneShot [] oneShot.impl
   interactive_unfold : FuncUnfold interactive [] interactive.impl
+  letter_unfold : FuncUnfold letter [] letter.impl
   name_unfold : FuncUnfold name [] name.impl
   topName_unfold : FuncUnfold topName [] topName.impl
   randomPath_unfold : FuncUnfold randomPath [] randomPath.impl
@@ -5008,6 +5015,7 @@ attribute [instance] Assumptions.history_instance
   Assumptions.roundTrip_unfold
   Assumptions.oneShot_unfold
   Assumptions.interactive_unfold
+  Assumptions.letter_unfold
   Assumptions.name_unfold
   Assumptions.topName_unfold
   Assumptions.randomPath_unfold
