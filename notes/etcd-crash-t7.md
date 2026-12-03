@@ -8,7 +8,7 @@ modules of `row3-reader/2026-11-28` (`8c61990f29`) onto `lean` (`dc0999fbb2`), t
 
 ## START HERE (handoff)
 
-**Current: § "T7-M2" at the end (the lean merge done, route (B); builds: see there), then § "T7-M" (the lean merge STOPPED on a design conflict; options there), then § "CS-26". Older: § "CS-9" ((B') in Lean; STOPPED on `(h.r, h.jr) ∈ h.R`), § "CS-8" (the crash-aware law in Lean), § "CS-7" (STOPPED: (B) needs (B')), § "CS-1" (the one-spec plan), § "TM-1" (state), § "T1-1" (the work and what is next).** (The bullets below are MG-1's, superseded.)
+**Current: § "T7-M3" at the end (build fixes; S6 not merged), then § "T7-M2" (the lean merge done, route (B); builds: see there), then § "T7-M" (the lean merge STOPPED on a design conflict; options there), then § "CS-26". Older: § "CS-9" ((B') in Lean; STOPPED on `(h.r, h.jr) ∈ h.R`), § "CS-8" (the crash-aware law in Lean), § "CS-7" (STOPPED: (B) needs (B')), § "CS-1" (the one-spec plan), § "TM-1" (state), § "T1-1" (the work and what is next).** (The bullets below are MG-1's, superseded.)
 
 - Committed, checked (`etc/lean-check.py -a`, 0 errors): `crash/MemberGen.lean` (ported unchanged) and
   `crash/ClusterStartC.lean` (new: `memberPcD` and its pieces, moved verbatim from `MemberCrashBoot.lean`, and the
@@ -1085,3 +1085,29 @@ the decision; B4 (packet §5) decides the producer.
   Expect first-try errors in `bootstrapAtR_of_crash` (the relay's `⌜a = a⌝` after `iframe`), `specCanon_C`'s new framing,
   `NewServerR`'s merged hunks. Then: full build, `etc/tcb-report.py --check` (new sorries: `--check --update` once
   intended), `etc/tier-check.py --check`, STATUS.md line. STATUS.md not yet updated by T7-M2.
+
+## T7-M3 (2026-12-03, agent T7-M3 of etcd-grove-03): the merge's build fixed (in part); S6 not on lean
+
+**START HERE.**
+- **Commits**: `896abec325` (the first build's errors: `⌜EtcdVerifyOff (GF := GF)⌝` in `NewServerCanonical.lean`
+  107/222 and `NewServerRAt.lean` 518, since env80 `EtcdVerifyOff` reads `hG`; the `Kw` relay's beta-redex in
+  `bootstrapAtR_of_crash`'s two `iframe`s: `dsimp only; isplitl []; · ipureintro; rfl; iexact Hrows`; `specCanon_C`
+  gets `bootstrapRestartContract`'s `Persistent` by a local `haveI`, since its instance is in the proof module
+  `NewServerRAt`). `18c44bfc41` (what the second build showed: env80 in the branch's files that the first build
+  never reached: `EtcdVerifyOff (GF := GF)` in `NewServerCDist`/`NewServerDistK`/`NewServerDistCanonical`/
+  `NewServer.lean` 443; `GooseLocalGS`'s new `env` field (`⟨fl, lc, ev, nh, gs, th, cr⟩`) in `MemberBoot`/`MemberCrash`;
+  the S0 stubs `clusterStartDCC`, `member_crash_boot` and `EtcdBootCAt` in lean's env80 form (`HEnv : EtcdVerifyOff`
+  dropped, `CrashBootWpGT … env`, `m.2.env`), the same text as lean's `ClusterStartCC`/`MemberCrashBoot`).
+- **Build GREEN**: fk-lean1, full build at `18c44bfc41`, timed build `20261203-174024-385111` (66179 jobs, exit 0).
+  `etc/tcb-report.py --check`: matches `etc/tcb-baseline.txt` (345 axioms, 0 sorries, 77 opaques; T7-M2's WIP sorries
+  are unlinked, so no update). `etc/tier-check.py --check`: ok (204 known violations).
+- **Sorries**: T7-M2's WIP ones unchanged (`srvCrashRows_{filesRT,areaHeld,termPos,restartDirs,snapDirInvH}`,
+  `wp_proofArmC`'s `hB4`/`hmeta`/`hso`/`HpairC` and its last bullet). No statement changed beyond the S0 stubs' env80
+  form above (lean's own text).
+- **S6**: not on GitHub's `lean` (`4a3426e97b`: `bootstrapBackend.tornObl` still there, `specRestartBranchAt` takes
+  only `Fw`; pin still `a8bbc4845`), so not merged. When it lands, merge: rebase the `Kw` threading onto S6's
+  `nt Fw {X} Ph Tk`, and (coordinator, G12b) `bootstrapCrashContract.recover` gets `bootLen ≤ σ.b`: the crash arm's
+  `.snap.db`/recover sub-case must supply it, else a named sorry `hRecBoot` (joins the partial-membership work).
+  Note: lean has since reworked the crash tree (`ClusterStartCC`, `MemberBootHolds`, `MemberKeepSlot`, ...): expect
+  conflicts in `dist/crash/`.
+- **Next**: the S6 merge when it is on lean (above); then T7-M2's WIP sorries.
