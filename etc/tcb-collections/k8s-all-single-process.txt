@@ -184,8 +184,6 @@ axiom reflect.Value.Len.wp_proof
 axiom reflect.Value.Set.wp_proof
 axiom reflect.Zero.wp_proof
 axiom reflect.rtype.String.wp_proof
-axiom schema.MustUnsafeGetAllLeases.wp_proof
-axiom schema.MustUnsafePutLease.wp_proof
 axiom schema.MustUnsafeSaveConfStateToBackend.wp_proof
 axiom schema.membershipBackend.MustReadMembersFromBackend.wp_proof
 axiom schema.membershipBackend.MustSaveMemberToBackend.wp_proof
@@ -260,7 +258,6 @@ opaque http.urlOf
 opaque io.pipeW
 opaque k8sfeature.featureOffRaw
 opaque k8sfeature.featureOnRaw
-opaque lease.leaseEnc
 opaque lease.leasesNoExpiry
 opaque membership.memBucketsOk
 opaque membership.membersOf

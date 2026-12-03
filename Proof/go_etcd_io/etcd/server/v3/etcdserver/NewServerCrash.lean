@@ -8,8 +8,9 @@ Over `NewServer.specRAt` (`NewServerRAt.lean`: the graceful restart's proof `New
 
 * the image is a graceful one (`σ.b ≤ i ≤ σ.commit`, `bootLen ≤ i`, the stored `confState` the index's):
   **proved**. The crash image is then turned into the graceful one (the vacancy armed,
-  `wal.stopImage`), and the crash contract at it, with the WAL's read facts the image carries, is the
-  restart contract's instance (`bootstrapAtR_of_crash`).
+  `wal.stopImage`), and the graceful contract (`specC`'s `#HbootG`, since bootstrap restart S5, 2026-12-03:
+  until then the crash contract, through `bootstrapAtR_of_crash`) at it is `bootstrapAtR_of_restart`'s
+  instance.
 * otherwise: **`sorry` (WIP)**. Since T10's restatement of `srvCrashImageAt` (2026-11-25) this case
   holds, beside the one below, the received-snapshot window (`i < σ.b`, `snapRowB2`: `bootstrap`'s
   `.snap.db` recovery, the contract's second case), a backend index inside the bootstrap batch
@@ -30,6 +31,7 @@ Over `NewServer.specRAt` (`NewServerRAt.lean`: the graceful restart's proof `New
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NewServerRAt
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapRestartBranch
 
 @[expose] public section
 
@@ -52,18 +54,25 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 /-- **`NewServer(cfg)` on a crash image** (`NewServer.specC`), over the restart at one image
 (`NewServer.specRAt`). WIP, **unlinked** (no `Link` passes it, so no exported result reaches it:
 checked with `tcb-report --collection` on every collection at row 3's landing, 2026-11-29). Proved: the
-graceful-image case (`bootstrapAtR_of_crash`). `sorry`: the received-snapshot window (`i < σ.b`), a
+graceful-image case (`bootstrapAtR_of_restart` of `#HbootG`; until S5 `bootstrapAtR_of_crash`). (Bootstrap restart
+S5, 2026-12-03, twelfth session) Over `bootstrap.specCrashContract` (`hCC`, the server Link's
+`wp_bootstrapCrashContract`), from which it has the crash contract (`#HbootC`), no longer `specC`'s premise. `sorry`: the received-snapshot window (`i < σ.b`), a
 backend index inside the bootstrap batch (`i < bootLen`) and the backend ahead of the WAL's commit
 (`σ.commit < i`) (see the file header). Retired by T10 / etcd-dist D6 (`notes/etcd-dist-d6.md` §4, T4),
 scheduled after row 3. -/
-theorem NewServer.wp_proofC (hRAt : NewServer.specRAt (GF := GF) (hG := hG)) :
+theorem NewServer.wp_proofC (hRAt : NewServer.specRAt (GF := GF) (hG := hG))
+    (hCC : ∀ [MemStorReg GF], bootstrap.specCrashContract (GF := GF) (hG := hG)) :
     NewServer.specC (GF := GF) (hG := hG) := by
   intro cfg U γ id ρ ρo E₀ N Φs γn dir m S σ i A D mb M HρRaft HrN Hrule Hnsm Hc0 Hch0 Hlog0 Hkcmp Hcbl
     Hmrb Hmto Hcb Hcmp0 HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hdirs Hlbc Hbco Hfnc
-    Hdwd Hbwb
+    Hdwd Hbwb HM0 HD0 Hvsb Hpsne Hpsnd Hps0 Hidps Hblog Hid HidOk Hdir
   letI : MemStorReg GF := ⟨γ.reg⟩
+  haveI : ReceiptBoundLe GF (2 ^ 60) := ⟨Nat.le_trans Hrb (Nat.pow_le_pow_right (by decide) (by decide))⟩
   iintro %Φ Hpre HΦ
   iNamed Hpre
+  -- (bootstrap restart S5, 2026-12-03, twelfth session) `bootstrap`'s crash contract, from the package's
+  -- initialization (`bootstrap.specCrashContract`, in place of the former premise `#HbootC`)
+  ihave #HbootC := (hCC cfg U γ id N dir γ.vs rfl Hvsb Hpsne Hpsnd Hps0 Hidps Hblog Hid HidOk Hdir) $$ Hpkg
   imod srvCrashImageAt_disk γ ρo id cfg.DataDir' S σ i A D mb M ⊤ (by simp) (by simp) $$ [Himg] with
     (⟨Himg, %Hw, HcT⟩ | ⟨Himg, %hng⟩)
   · isplitr
@@ -72,7 +81,7 @@ theorem NewServer.wp_proofC (hRAt : NewServer.specRAt (GF := GF) (hG := hG)) :
   · have h' := hRAt cfg U γ id ρ ρo E₀ N Φs γn dir m S σ i A D mb M HρRaft HrN Hrule Hnsm Hc0 Hch0
       Hlog0 Hkcmp Hcbl Hmrb Hmto Hcb Hcmp0 HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc
       Hdirs Hlbc Hbco Hfnc Hdwd Hbwb
-    ihave #HbootR := bootstrapAtR_of_crash cfg U γ id N dir σ i A D M Hw $$ HbootC
+    ihave #HbootR := bootstrapAtR_of_restart cfg U γ id N dir σ i A D M $$ HbootG
     icases HcT with ⟨HcT, HsK⟩
     iapply h' $$ [-HΦ HcT HsK]
     · iframe

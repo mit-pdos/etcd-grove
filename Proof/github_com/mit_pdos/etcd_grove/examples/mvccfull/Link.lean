@@ -85,14 +85,39 @@ public import Proof.go_etcd_io.etcd.server.v3.lease.lessor__scheduleCheckpointIf
 public import Proof.go_etcd_io.etcd.server.v3.lease.lessor__unsafeLeases
 public import Proof.go_etcd_io.etcd.server.v3.lease.newLeaseExpiredNotifier
 public import Proof.go_etcd_io.etcd.server.v3.lease.newLessor
+public import Proof.go_etcd_io.etcd.server.v3.lease.leasepb.Lease__PbModelAppend
+public import Proof.go_etcd_io.etcd.server.v3.lease.leasepb.Lease__PbModelDecode
+public import Proof.go_etcd_io.etcd.server.v3.lease.leasepb.Lease__PbModelDecodeField
+public import Proof.go_etcd_io.etcd.server.v3.lease.leasepb.Lease__PbModelIsInit
+public import Proof.go_etcd_io.etcd.server.v3.lease.leasepb.Lease__PbModelIsNil
+public import Proof.go_etcd_io.etcd.server.v3.lease.leasepb.Lease__PbModelSize
+public import Proof.go_etcd_io.etcd.server.v3.lease.leasepb.Lease__PbModelUnmarshal
 public import Proof.github_com.mit_pdos.etcd_grove.examples.mvccfull.memberPath
 public import Proof.github_com.mit_pdos.etcd_grove.examples.mvccfull.noCluster__Version
 public import Proof.github_com.mit_pdos.etcd_grove.examples.mvccfull.normalize
+public import Net.Proof.models_lab.pbcodec.AppendTag
+public import Net.Proof.models_lab.pbcodec.AppendVarint
+public import Net.Proof.models_lab.pbcodec.ConsumeBytes
+public import Net.Proof.models_lab.pbcodec.ConsumeFieldTag
+public import Net.Proof.models_lab.pbcodec.ConsumeFixed32
+public import Net.Proof.models_lab.pbcodec.ConsumeFixed64
+public import Net.Proof.models_lab.pbcodec.ConsumeTag
+public import Net.Proof.models_lab.pbcodec.ConsumeVarint
+public import Net.Proof.models_lab.pbcodec.SizeVarint
+public import Net.Proof.models_lab.pbcodec.SkipField
+public import Net.Proof.models_lab.pbcodec.skipScalar
 public import Proof.github_com.mit_pdos.etcd_grove.examples.mvccfull.pending__del
 public import Proof.github_com.mit_pdos.etcd_grove.examples.mvccfull.pending__put
 public import Proof.github_com.mit_pdos.etcd_grove.examples.mvccfull.pick
 public import Proof.github_com.mit_pdos.etcd_grove.examples.mvccfull.pickW
 public import Proof.go_uber_org.zap.internal.pool.Pool__Put
+public import Proof.google_golang_org.protobuf.proto.MarshalLease
+public import Proof.google_golang_org.protobuf.proto.UnmarshalLease
+public import Proof.google_golang_org.protobuf.proto.growcap
+public import Proof.google_golang_org.protobuf.proto.modelEmptyBytesLease
+public import Proof.google_golang_org.protobuf.proto.modelMarshalLease
+public import Proof.google_golang_org.protobuf.proto.modelOfLease
+public import Proof.google_golang_org.protobuf.proto.modelUnmarshalLease
 public import Proof.github_com.mit_pdos.etcd_grove.examples.mvccfull.runner__apply
 public import Proof.github_com.mit_pdos.etcd_grove.examples.mvccfull.runner__begin
 public import Proof.github_com.mit_pdos.etcd_grove.examples.mvccfull.runner__checkAll
@@ -233,9 +258,73 @@ theorem schema.bucket.wp_IsSafeRangeBucket :
     EtcdGrove.schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG) :=
   EtcdGrove.schema.bucket.IsSafeRangeBucket.wp_proof
 
+theorem proto.wp_modelOfLease :
+    EtcdGrove.proto.modelOfLease.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.proto.modelOfLease.wp_proof
+
+theorem models_lab.pbcodec.wp_ConsumeVarint :
+    _root_.Perennial.models_lab.pbcodec.ConsumeVarint.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.models_lab.pbcodec.ConsumeVarint.wp_proof
+
+theorem models_lab.pbcodec.wp_ConsumeFieldTag :
+    _root_.Perennial.models_lab.pbcodec.ConsumeFieldTag.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.models_lab.pbcodec.ConsumeFieldTag.wp_proof models_lab.pbcodec.wp_ConsumeVarint
+
+theorem models_lab.pbcodec.wp_ConsumeTag :
+    _root_.Perennial.models_lab.pbcodec.ConsumeTag.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.models_lab.pbcodec.ConsumeTag.wp_proof models_lab.pbcodec.wp_ConsumeVarint
+
+theorem models_lab.pbcodec.wp_ConsumeFixed32 :
+    _root_.Perennial.models_lab.pbcodec.ConsumeFixed32.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.models_lab.pbcodec.ConsumeFixed32.wp_proof
+
+theorem models_lab.pbcodec.wp_ConsumeFixed64 :
+    _root_.Perennial.models_lab.pbcodec.ConsumeFixed64.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.models_lab.pbcodec.ConsumeFixed64.wp_proof
+
+theorem models_lab.pbcodec.wp_ConsumeBytes :
+    _root_.Perennial.models_lab.pbcodec.ConsumeBytes.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.models_lab.pbcodec.ConsumeBytes.wp_proof models_lab.pbcodec.wp_ConsumeVarint
+
+theorem models_lab.pbcodec.wp_skipScalar :
+    _root_.Perennial.models_lab.pbcodec.skipScalar.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.models_lab.pbcodec.skipScalar.wp_proof models_lab.pbcodec.wp_ConsumeVarint models_lab.pbcodec.wp_ConsumeFixed32 models_lab.pbcodec.wp_ConsumeFixed64 models_lab.pbcodec.wp_ConsumeBytes
+
+theorem models_lab.pbcodec.wp_SkipField :
+    _root_.Perennial.models_lab.pbcodec.SkipField.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.models_lab.pbcodec.SkipField.wp_proof models_lab.pbcodec.wp_ConsumeTag models_lab.pbcodec.wp_skipScalar
+
+theorem models_lab.pbcodec.wp_AppendVarint :
+    _root_.Perennial.models_lab.pbcodec.AppendVarint.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.models_lab.pbcodec.AppendVarint.wp_proof
+
+theorem models_lab.pbcodec.wp_AppendTag :
+    _root_.Perennial.models_lab.pbcodec.AppendTag.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.models_lab.pbcodec.AppendTag.wp_proof models_lab.pbcodec.wp_AppendVarint
+
+theorem leasepb.Lease.wp_PbModelDecodeField :
+    EtcdGrove.leasepb.Lease.PbModelDecodeField.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.leasepb.Lease.PbModelDecodeField.wp_proof models_lab.pbcodec.wp_ConsumeVarint models_lab.pbcodec.wp_SkipField models_lab.pbcodec.wp_AppendTag
+
+theorem leasepb.Lease.wp_PbModelDecode :
+    EtcdGrove.leasepb.Lease.PbModelDecode.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.leasepb.Lease.PbModelDecode.wp_proof models_lab.pbcodec.wp_ConsumeFieldTag leasepb.Lease.wp_PbModelDecodeField
+
+theorem leasepb.Lease.wp_PbModelUnmarshal :
+    EtcdGrove.leasepb.Lease.PbModelUnmarshal.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.leasepb.Lease.PbModelUnmarshal.wp_proof leasepb.Lease.wp_PbModelDecode
+
+theorem proto.wp_modelUnmarshalLease :
+    EtcdGrove.proto.modelUnmarshalLease.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.proto.modelUnmarshalLease.wp_proof proto.wp_modelOfLease leasepb.Lease.wp_PbModelUnmarshal
+
+theorem proto.wp_UnmarshalLease :
+    EtcdGrove.proto.UnmarshalLease.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.proto.UnmarshalLease.wp_proof proto.wp_modelUnmarshalLease
+
 theorem schema.wp_MustUnsafeGetAllLeases :
     EtcdGrove.schema.MustUnsafeGetAllLeases.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.schema.MustUnsafeGetAllLeases.wp_proof
+  EtcdGrove.schema.MustUnsafeGetAllLeases.wp_proof backend.batchTxBuffered.wp_UnsafeForEach proto.wp_UnmarshalLease
 
 theorem lease.LeaseQueue.wp_Len :
     EtcdGrove.lease.LeaseQueue.Len.spec (GF := GF) (hG := hG) :=
@@ -429,9 +518,53 @@ theorem lease.Lease.wp_forever :
     EtcdGrove.lease.Lease.forever.spec (GF := GF) (hG := hG) :=
   EtcdGrove.lease.Lease.forever.wp_proof
 
+theorem binary.bigEndian.wp_PutUint64 :
+    EtcdGrove.binary.bigEndian.PutUint64.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.binary.bigEndian.PutUint64.wp_proof
+
+theorem schema.wp_leaseIDToBytes :
+    EtcdGrove.schema.leaseIDToBytes.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.schema.leaseIDToBytes.wp_proof binary.bigEndian.wp_PutUint64
+
+theorem proto.wp_growcap :
+    EtcdGrove.proto.growcap.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.proto.growcap.wp_proof
+
+theorem models_lab.pbcodec.wp_SizeVarint :
+    _root_.Perennial.models_lab.pbcodec.SizeVarint.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.models_lab.pbcodec.SizeVarint.wp_proof
+
+theorem leasepb.Lease.wp_PbModelSize :
+    EtcdGrove.leasepb.Lease.PbModelSize.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.leasepb.Lease.PbModelSize.wp_proof models_lab.pbcodec.wp_SizeVarint _root_.Perennial.sync.atomic.wp_LoadInt32 _root_.Perennial.sync.atomic.wp_StoreInt32
+
+theorem leasepb.Lease.wp_PbModelAppend :
+    EtcdGrove.leasepb.Lease.PbModelAppend.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.leasepb.Lease.PbModelAppend.wp_proof models_lab.pbcodec.wp_AppendTag models_lab.pbcodec.wp_AppendVarint
+
+theorem leasepb.Lease.wp_PbModelIsInit :
+    EtcdGrove.leasepb.Lease.PbModelIsInit.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.leasepb.Lease.PbModelIsInit.wp_proof
+
+theorem proto.wp_modelMarshalLease :
+    EtcdGrove.proto.modelMarshalLease.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.proto.modelMarshalLease.wp_proof proto.wp_growcap leasepb.Lease.wp_PbModelSize leasepb.Lease.wp_PbModelAppend leasepb.Lease.wp_PbModelIsInit
+
+theorem leasepb.Lease.wp_PbModelIsNil :
+    EtcdGrove.leasepb.Lease.PbModelIsNil.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.leasepb.Lease.PbModelIsNil.wp_proof
+
+theorem proto.wp_modelEmptyBytesLease :
+    EtcdGrove.proto.modelEmptyBytesLease.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.proto.modelEmptyBytesLease.wp_proof leasepb.Lease.wp_PbModelIsNil
+
+theorem proto.wp_MarshalLease :
+    EtcdGrove.proto.MarshalLease.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.proto.MarshalLease.wp_proof proto.wp_modelOfLease proto.wp_modelMarshalLease proto.wp_modelEmptyBytesLease
+
 theorem schema.wp_MustUnsafePutLease :
     EtcdGrove.schema.MustUnsafePutLease.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.schema.MustUnsafePutLease.wp_proof
+  EtcdGrove.schema.MustUnsafePutLease.wp_proof schema.wp_leaseIDToBytes proto.wp_MarshalLease
 
 theorem time.Duration.wp_Seconds :
     EtcdGrove.time.Duration.Seconds.spec (GF := GF) (hG := hG) :=
@@ -468,14 +601,6 @@ theorem lease.lessor.wp_scheduleCheckpointIfNeeded :
 theorem sort.StringSlice.wp_Sort :
     EtcdGrove.sort.StringSlice.Sort.spec (GF := GF) (hG := hG) :=
   EtcdGrove.sort.StringSlice.Sort.wp_proof
-
-theorem binary.bigEndian.wp_PutUint64 :
-    EtcdGrove.binary.bigEndian.PutUint64.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.binary.bigEndian.PutUint64.wp_proof
-
-theorem schema.wp_leaseIDToBytes :
-    EtcdGrove.schema.leaseIDToBytes.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.schema.leaseIDToBytes.wp_proof binary.bigEndian.wp_PutUint64
 
 theorem schema.wp_UnsafeDeleteLease :
     EtcdGrove.schema.UnsafeDeleteLease.spec (GF := GF) (hG := hG) :=

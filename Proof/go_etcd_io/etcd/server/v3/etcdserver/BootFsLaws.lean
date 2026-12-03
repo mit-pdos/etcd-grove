@@ -55,8 +55,9 @@ theorem bootFs.touchData_law_holds
     simp only [Fs.NamesH.restrict]
     rw [Fs.restrictN_lookup _ _ _ (by simp [Fs.NameSet.Mem]), hemp]
   iapply wp_fupd
-  wp_apply hT lg R j cfg.DataDir' (DFrac.own 1) 1 _ (by omega) hTn $$ [Hp Hperm Ht]
+  wp_apply hT lg R j cfg.DataDir' (DFrac.own 1) 1 _ (by omega) $$ [Hp Hperm Ht]
   · iframe; iframe #
+    ileft; ipureintro; exact hTn
   iintro %err ⟨#Hfe, Hp, Hperm, %hT', HT, Hd, %hTn'⟩
   cases err with
   | ok e =>

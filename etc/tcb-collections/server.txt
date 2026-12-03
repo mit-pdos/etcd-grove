@@ -106,8 +106,6 @@ axiom rafthttp.addPeerToProber.wp_proof
 axiom rafthttp.netErrNotRemoved_ok
 axiom rand.Int31.wp_proof
 axiom reflect.DeepEqual.wp_proof_pgidSet
-axiom schema.MustUnsafeGetAllLeases.wp_proof
-axiom schema.MustUnsafePutLease.wp_proof
 axiom schema.MustUnsafeSaveConfStateToBackend.wp_proof
 axiom schema.membershipBackend.MustReadMembersFromBackend.wp_proof
 axiom schema.membershipBackend.MustSaveMemberToBackend.wp_proof
@@ -158,7 +156,6 @@ opaque http.respWriter
 opaque http.urlHostOk
 opaque http.urlOf
 opaque io.pipeW
-opaque lease.leaseEnc
 opaque lease.leasesNoExpiry
 opaque leasePeersOk
 opaque membership.memBucketsOk

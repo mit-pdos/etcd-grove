@@ -24,7 +24,6 @@ axiom zap.Stack.wp_proof
 opaque apply.irrDecodeRest
 opaque apply.semverAtMostServer
 opaque apply.semverValid
-opaque lease.leaseEnc
 opaque mvcc.kvEncode
 opaque mvcc.viewFk
 opaque prometheus.vecLabels

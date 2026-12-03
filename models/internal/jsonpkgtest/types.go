@@ -34,6 +34,13 @@ type Wrap struct {
 	Extra int `json:"extra"`
 }
 
+// Batch is a root whose Recs sit in a slice and behind a pointer: encoded at their addresses, only
+// their encoded fields read (jsongen_core.py, READS; reads_test.go).
+type Batch struct {
+	Recs []Rec `json:"recs"`
+	Ptr  *Rec  `json:"ptr,omitempty"`
+}
+
 // token is an unexported root (as k8s's storage.continueToken).
 type token struct {
 	Version string `json:"v"`
