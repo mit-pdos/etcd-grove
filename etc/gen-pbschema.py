@@ -86,6 +86,18 @@ TYPES_ETCD = [
     ("etcdserverpb.RangeRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.RangeRequest", "EtcdPb.rangeReqSchema"),
     ("etcdserverpb.DeleteRangeResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.DeleteRangeResponse", "EtcdPb.delRangeRespSchema"),
     ("etcdserverpb.RangeResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.RangeResponse", "EtcdPb.rangeRespSchema"),
+    # (#37 S4.3 batch C: oneofs, recursion, watch)
+    ("etcdserverpb.Compare", "go.etcd.io/etcd/api/v3/etcdserverpb.Compare", "EtcdPb.cmpSchema"),
+    ("etcdserverpb.RequestOp", "go.etcd.io/etcd/api/v3/etcdserverpb.RequestOp", "EtcdPb.reqOpSchema"),
+    ("etcdserverpb.ResponseOp", "go.etcd.io/etcd/api/v3/etcdserverpb.ResponseOp", "EtcdPb.respOpSchema"),
+    ("etcdserverpb.TxnRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.TxnRequest", "EtcdPb.txnReqSchema"),
+    ("etcdserverpb.TxnResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.TxnResponse", "EtcdPb.txnRespSchema"),
+    ("etcdserverpb.WatchCreateRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.WatchCreateRequest", "EtcdPb.watchCreateReqSchema"),
+    ("etcdserverpb.WatchCancelRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.WatchCancelRequest", "EtcdPb.watchCancelReqSchema"),
+    ("etcdserverpb.WatchProgressRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.WatchProgressRequest", "EtcdPb.watchProgressReqSchema"),
+    ("etcdserverpb.WatchRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.WatchRequest", "EtcdPb.watchReqSchema"),
+    ("etcdserverpb.WatchResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.WatchResponse", "EtcdPb.watchRespSchema"),
+    ("mvccpb.Event", "go.etcd.io/etcd/api/v3/mvccpb.Event", "EtcdPb.eventSchema"),
 ]
 
 # The targets: name -> (file, types, whether it writes `pbSchemaOf`).
