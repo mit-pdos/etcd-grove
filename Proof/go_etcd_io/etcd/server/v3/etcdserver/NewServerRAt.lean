@@ -11,10 +11,10 @@ only use `NewServer.wp_proofRAt_keeps` makes of the contract. Both contracts giv
   (`bootstrapAtR_of_crash`, its first case), which the crash image carries (`wal.crashImageR`).
 
 With the crash image turned into the graceful one when it is one (`srvCrashImageAt_disk`: the backend's
-index at or below the WAL's commit and at or above its snapshot and the bootstrap log, the stored
-`confState` the index's; the vacancy armed, `wal.stopImage` from `wal.crashImageR`), `specRAt` gives
-`specC` in that case (`NewServer.wp_proofC`). The other cases (the backend ahead of the WAL's commit,
-T10's weakened rows) are not instances of the graceful proof: see the proof file.
+index at or below the WAL's commit and at or above the bootstrap log, in either case of the snapshot row
+(CS-25), the stored `confState` the index's; the vacancy armed, `wal.stopImage` from `wal.crashImageR`), `specRAt` gives
+`specC` in that case (`NewServer.wp_proofC`). The other cases (the backend ahead of the WAL's commit, or
+inside the bootstrap batch) are not instances of the graceful proof: see the proof file.
 -/
 module
 
@@ -189,8 +189,10 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **A crash image that is a graceful one** (and its records meet the WAL's read facts): with the
-backend's index at or below the WAL's commit, at or above its snapshot (`snapRowB2`'s first case) and the
-bootstrap log, the stored `confState` the index's (`confRowW`'s first case; its second case, a `confState`
+backend's index at or below the WAL's commit and at or above the bootstrap log (CS-25, 2026-12-03: in either case
+of the snapshot row `snapRowB2`, which the image keeps as it is: below the WAL's snapshot, the received-snapshot
+window, is the graceful image's second case, `bootstrap`'s `.snap.db` recovery, which the graceful restart's proof
+already covers; until CS-25 the lemma also asked `σ.b ≤ i`), the stored `confState` the index's (`confRowW`'s first case; its second case, a `confState`
 one conf change ahead, is the same one: (T10s3b B8) both configurations are recorded over the committed
 log, `confAt_committed`, so both are the boot one under the server's raft-log invariant,
 `srv_confAt_eq_simple`), the vacancy armed
@@ -208,15 +210,15 @@ theorem srvCrashImageAt_disk (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoS
         ⌜walReadFacts σ⌝ ∗
         srvSnapKeep γ id dd) ∨
       (srvCrashImageAt γ ρ id dd S σ i A D m M ∗
-        ⌜¬ (uint.nat i ≤ σ.commit ∧ σ.b ≤ uint.nat i ∧ γ.cl.bootLen ≤ uint.nat i)⌝) := by
-  by_cases hg : uint.nat i ≤ σ.commit ∧ σ.b ≤ uint.nat i ∧ γ.cl.bootLen ≤ uint.nat i
+        ⌜¬ (uint.nat i ≤ σ.commit ∧ γ.cl.bootLen ≤ uint.nat i)⌝) := by
+  by_cases hg : uint.nat i ≤ σ.commit ∧ γ.cl.bootLen ≤ uint.nat i
   rotate_left
   · iintro ⟨-, Himg⟩
     imodintro
     iright
     iframe Himg
     ipureintro; exact hg
-  obtain ⟨hc, hb, hbl⟩ := hg
+  obtain ⟨hc, hbl⟩ := hg
   unfold srvCrashImageAt srvDiskImageAt wal.crashImageR snapRowB2
   iintro ⟨#Hsrl, Hvac, HrS, %Hρ, #HA, %Himp, Hmv, #Hpair, #Hconf, Hcrow, ⟨%Hw, #Hcert, Hl⟩, Hreg, Hfiles,
     ⟨%γd, %γm, %c, %Hsl, Hrow, Hsdi, Hmn⟩⟩
@@ -234,16 +236,13 @@ theorem srvCrashImageAt_disk (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoS
     imodintro; ipureintro
     rw [Hm, ← Hm2]; exact H
   imod Hcs with %hcs
-  icases Hrow with (%Hrow | ⟨%j, %Hj, -, -⟩)
-  rotate_left
-  · iexfalso; ipureintro; omega
   icases snapDirKeep_handle _ _ _ _ $$ Hsdi with ⟨#Hsdh, Hsdi⟩
   imod nodeVacant_arm γ.cl id E $$ Hvac with ⟨%x, Hvac, Hct⟩
   ihave Hws := wal.stopImage_intro γ.cl S σ i Hw.1 hc Hw.2 $$ [Hcert Hl]
   · iframe Hcert Hl
   imodintro
   ileft
-  isplitl [Hvac Hct HrS Hmv Hws Hreg Hfiles Hmn]
+  isplitl [Hvac Hct HrS Hmv Hws Hreg Hfiles Hmn Hrow]
   · iframe HrS HA Hmv Hpair Hconf Hws Hreg Hfiles
     -- (CS-17, the packet's §3 tie) the vacancy with raft's crash token at its arm
     isplitl [Hvac Hct]
@@ -257,10 +256,8 @@ theorem srvCrashImageAt_disk (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoS
     isplitr
     · ipureintro; exact hcs
     iexists γd, γm, c
-    iframe Hsdh Hmn
-    isplitr
-    · ipureintro; exact Hsl
-    ileft; ipureintro; exact Hrow
+    iframe Hsdh Hmn Hrow
+    ipureintro; exact Hsl
   isplitr
   · ipureintro; exact Hw.2
   iunfold srvSnapKeep

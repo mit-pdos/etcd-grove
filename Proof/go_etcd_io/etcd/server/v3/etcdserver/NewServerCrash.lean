@@ -7,15 +7,18 @@ T4, 2026-11-24, `notes/etcd-dist-d6.md` §4). **WIP: one labeled `sorry`, not li
 Over `NewServer.specRAtK` (`NewServerRAt.lean`: the graceful restart's proof `NewServer.wp_proofRAt_keeps`,
 `bootstrap`'s contract at the image, with the restart's keep), taken as a callee. Two cases on the image (`srvCrashImageAt_disk`):
 
-* the image is a graceful one (`σ.b ≤ i ≤ σ.commit`, `bootLen ≤ i`, the stored `confState` the index's):
+* the image is a graceful one (`i ≤ σ.commit`, `bootLen ≤ i`, the stored `confState` the index's):
   **proved**. The crash image is then turned into the graceful one (the vacancy armed,
   `wal.stopImage`), and the crash contract at it, with the WAL's read facts the image carries, is the
-  restart contract's instance (`bootstrapAtR_of_crash`).
-* otherwise: **`sorry` (WIP)**. Since T10's restatement of `srvCrashImageAt` (2026-11-25) this case
-  holds, beside the one below, the received-snapshot window (`i < σ.b`, `snapRowB2`: `bootstrap`'s
-  `.snap.db` recovery, the contract's second case), a backend index inside the bootstrap batch
-  (`i < bootLen`). (A stored `confState` one conf change ahead, `confRowW`'s second case, is no longer
-  here: T10s3b B8, `srvCrashImageAt_disk` shows it is the index's, raft's `confAt_committed`.) The case
+  restart contract's instance (`bootstrapAtR_of_crash`). (CS-25, 2026-12-03) This includes the
+  received-snapshot window (`i < σ.b`, `snapRowB2`'s second case): the graceful image keeps the snapshot row
+  in both cases and the graceful restart's proof already covers its second one (`bootstrap`'s `.snap.db`
+  recovery, the contract's second case, at `j = σ.b` and the snapshot file's data); `i ≤ σ.commit` follows
+  there from `σ.b ≤ σ.commit` (`walReadFacts`).
+* otherwise: **`sorry` (WIP)**, one token for two cases: `σ.commit < i` or `i < bootLen` (the backend index
+  inside the bootstrap batch, which may also be below the WAL's snapshot; the received-snapshot window with
+  `bootLen ≤ i` is proved above). (A stored `confState` one conf change ahead, `confRowW`'s second case, is no
+  longer here: T10s3b B8, `srvCrashImageAt_disk` shows it is the index's, raft's `confAt_committed`.) The case
   `σ.commit < i` (the backend ahead of the WAL's commit, which a power loss can leave): Not an instance of the graceful proof: raft restarts at the WAL's commit, below the
   backend's log `A` (`|A| = i`), and the graceful restart's construction needs `|A| ≤ σ.commit`
   throughout: `NodeStartSpecR`'s premise and `rnBootPre`'s (`bootstrappedRaft.newRaftNode.spec` at
@@ -86,9 +89,9 @@ set_option maxHeartbeats 0 in
 with its keep (`NewServer.specRAtK`). WIP, **unlinked** (no `Link` passes it). Two cases on the image
 (`srvCrashImageAt_disk`): the graceful-image case is proved: `specRAtK` at the crash image's arm and relay
 (`bootstrapAtR_of_crash`), its raw keep with the image's snapshot keep turned into the keep row
-(`srvKeepRaw_crashRow`); the error arm keeps raft's crash token and the snapshot keep. `sorry`: the received-snapshot
-window (`i < σ.b`), a backend index inside the bootstrap batch (`i < bootLen`) and the backend ahead of the WAL's
-commit (`σ.commit < i`) (see the file header). Retired by T10 / etcd-dist D6 (`notes/etcd-dist-d6.md` §4, T4). -/
+(`srvKeepRaw_crashRow`); the error arm keeps raft's crash token and the snapshot keep. (CS-25) That case includes the
+received-snapshot window (`i < σ.b`, with `bootLen ≤ i`). `sorry`: a backend index inside the bootstrap batch
+(`i < bootLen`) and the backend ahead of the WAL's commit (`σ.commit < i`) (see the file header). Retired by T10 / etcd-dist D6 (`notes/etcd-dist-d6.md` §4, T4). -/
 theorem NewServer.wp_proofArmC (hRAtK : NewServer.specRAtK (GF := GF) (hG := hG))
     (ρo : ReqNames) (S : RaftState) (σ : StorContents) (i : w64) (A : List EntryModel) (D : backend.Data)
     (mb : Membership) (M : GMap Loc MemStorNamesRec) :
@@ -134,7 +137,8 @@ theorem NewServer.wp_proofArmC (hRAtK : NewServer.specRAtK (GF := GF) (hG := hG)
     iexists γA, ci, TM, E, γrn, b, γk, τ, at₀, A', D'
     isplitr; · ipureintro; exact Hq
     iframe Hstk Hwb Hbuilt H1 H2 H3 H4 H5 H6 H7 H8 H9 Hsk Hrow
-  · -- WIP (etcd-dist D6 T4): the image not a graceful one; see the file header.
+  · -- WIP (etcd-dist D6 T4): the image not a graceful one, `σ.commit < i` or `i < bootLen`; see the file header.
+    have _hcase : σ.commit < uint.nat i ∨ uint.nat i < γ.cl.bootLen := by omega
     sorry
 
 /-- **`NewServer(cfg)` on a crash image** (`NewServer.specC`): the crash arm `wp_proofArmC`, its keep weakened
