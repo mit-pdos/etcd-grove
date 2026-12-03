@@ -117,7 +117,7 @@ instance bootstrapRestartContract_persistent (cfg : go_etcd_io.etcd.server.v3.co
 instance bootstrapCrashContract_persistent (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (U : BootURLs) (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) :
     Persistent (bootstrapCrashContract (GF := GF) cfg U γ id N dir) := by
-  unfold bootstrapCrashContract; infer_instance
+  unfold bootstrapCrashContract bootstrapCrashContract.kept bootstrapCrashContract.recover; infer_instance
 
 /-- The graceful contract at an image. -/
 theorem bootstrapAtR_of_restart (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)

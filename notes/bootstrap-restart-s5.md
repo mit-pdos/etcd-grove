@@ -163,6 +163,52 @@ Proof gaps (no statement change):
 
 (Before/after of each contract change: written as each lands.)
 
+### G14 (found 2026-12-03, eleventh session): case 2 holds nothing of the old backend's meta term and pair (reported, not changed)
+
+`bootstrapBackend.spec`'s restart arm (and `specRestartAt Fw`) takes, for the data `D` the backend's name holds,
+`metaIs D m0` (the consistent index **and** the term key at `m0`) and `⌜m0.1 = 0⌝ ∨ □ srvCIPair cl m0.1 m0.2`,
+unconditionally: `bootstrapBackend` opens the old backend (`OpenBackend` with the hooks, whose batch-lock resource is
+`metaTMR cl`; "restore consistentIndex" loads the stored pair through `UnsafeReadConsistentIndex`) before
+`recoverSnapshot` replaces it. The crash contract's second case gives of `D` only `dget D meta ciKeyBytes = encMeta i`:
+no term key, no pair. So the core's second case cannot be met from the contract as stated, and the case is **false of
+Go** as stated: a `D` at `i ≠ 0` whose term value is shorter than 8 bytes makes `UnsafeReadConsistentIndex`
+(`schema/cindex.go:39-51`, `binary.BigEndian.Uint64`) panic during `bootstrapBackend`, while the contract promises a
+safe run (outside reachable images: the crash image's producer has both facts, `srvCrashImageAt`'s `imageRestAt … i …
+D` and its pair row `⌜i = 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)`). Proposed: the second case's pure premise replaces
+`dget D … ciKeyBytes = encMeta i` by `metaIs D (i, metaTermOf D)` (which implies it) and the case takes the wand
+premise `(⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) -∗` (as case 1's at `D`); the producer gives both from
+`imageRestAt_metaIs` and the image's row. Alternative (not proposed): weaken `bootstrapBackend.spec` to take `D`'s pair
+only on the skip arm, which its proof cannot meet (the open's hooks need the pair whatever the branch). The core's
+second case (`bootstrap.specRestartRecoverAt`) takes the two as premises meanwhile.
+
+### G13 applied (2026-12-03, eleventh session; the coordinator's decision)
+
+- `bootstrapCrashContract`, first case only (the second needs none: `i < σ.b ≤ σ.commit`). Before: `⌜… ∧ γ.cl.bootLen ≤
+  uint.nat i ∧ bootCfgOk cfg ∧ …⌝`. After: `⌜… ∧ γ.cl.bootLen ≤ uint.nat i ∧ 0 < γ.cl.bootLen ∧ bootCfgOk cfg ∧ …⌝`;
+  docstring paragraph (G13): true of every reachable state (each cluster boots with at least one member;
+  `srvRaftLogInv_bootLen_pos`, which the crash image's producer holds). Threading: nothing else changes (the law's
+  conclusion is the contract; `NewServer.specC` passes `#HbootC` through, and has `#Hsrl` for its eventual use).
+
+### The crash contract's two cases as definitions (2026-12-03, eleventh session; no change of meaning)
+
+- Before: `bootstrapCrashContract … := iprop((□ ∀ … case 1 …) ∗ (□ ∀ … case 2 …))`. After: `bootstrapCrashContract.kept
+  … := iprop(□ ∀ … case 1 …)`, `bootstrapCrashContract.recover … := iprop(□ ∀ … case 2 …)` (the texts verbatim) and
+  `bootstrapCrashContract … := iprop(bootstrapCrashContract.kept … ∗ bootstrapCrashContract.recover …)`; the docstring
+  stays on `bootstrapCrashContract`. So the first case is assembled alone while the second waits for G14. Users:
+  `bootstrapCrashContract_persistent` (`NewServerRAt.lean`) unfolds the three.
+
+### The core's second case and the first case's assembly (2026-12-03, eleventh session)
+
+- `bootstrap.specRestartRecoverAt (Fw)` (`Spec/.../bootstrapRestartBranch.lean`): the contract's second case word for
+  word at `Fw`, the interim law's premises, and G14's two premises; proved by `bootstrap.wp_proofRestartRecoverAt`
+  (case 1's proof with `bootstrapBackend`'s recovery arm; `j = σ.base.index'` substituted; `R'` returned). Instances
+  `specRestartRecover` (`walFilesR`, from `bootstrapBackend.spec`), `specRestartRecoverT` and `specRestartBranchT`
+  (`walFilesRT`, from `bootstrapBackend.tornObl`), proved by `wp_proofRestartRecover`, `…RecoverT`, `…BranchT`.
+- `bootstrapCrashContract.kept_of_core` (same Spec file): `[ReceiptBoundLe GF (2^60)] → bootstrap.specRestartBranchT →
+  (the interim law's premises) → isPkgInit etcdserver ⊢ bootstrapCrashContract.kept cfg U γ id N dir`.
+- Server Link: `?(h_tornObl : bootstrapBackend.tornObl)` and `wp_bootstrapRestartRecover`, `wp_bootstrapRestartBranchT`,
+  `wp_bootstrapRestartRecoverT` (the latter two over `=h_tornObl` in place of `etcdserver_bootstrapBackend`).
+
 ### G12 decided: option (a), `bootClusterImageR.spec` (2026-12-03, tenth session; the coordinator's decision)
 
 - Before: no source for step 20's `membership.clusterImageOk bc.cl' (withMemBkts (rbData d.P D)) mem'` (G12 above).
@@ -707,6 +753,30 @@ directories' rights (a row of `srvCrashImageAt`, not yet there) and the handle (
   slot, the pool only supplies one). Awaiting the coordinator's confirmation before changing it; then
   `buildConfStateFromV3store.spec` (proved, 99 lines) gets the same folded case and its proof, callers
   `EtcdServer__applyConfChange`, `InvRest`, the server Link.
+
+## Handoff (2026-12-03, eleventh session)
+
+**Done** (Packet: G14, G13 applied, the contract's two cases as definitions, the core's second case and the first
+case's assembly): G13 in the crash contract's first case; the core's second case (`bootstrap.wp_proofRestartRecoverAt`,
+no `sorry`, over G14's two premises); the instances at `walFilesR`/`walFilesRT`; `bootstrapCrashContract.kept_of_core`;
+the server Link's `wp_bootstrapRestartRecover`, `wp_bootstrapRestartBranchT`, `wp_bootstrapRestartRecoverT` with the one
+new pending hypothesis `h_tornObl`.
+
+**Stopped on G14** (Packet): the contract's second case lacks the old backend's term key and pair, which
+`bootstrapBackend` needs (and without which the case is false of Go). `bootstrapCrashContract.law` (`CrashInterim.lean`)
+stands: `tornObl` is not discharged ((W)/(S)'s), and the second case is not assembled.
+
+**The exact remaining obligation** for the law: (1) G14's decision, then `bootstrapCrashContract.recover` from
+`wp_bootstrapRestartRecoverT` (an assembly lemma as `kept_of_core`, with G14's premises from the contract); (2)
+`bootstrapBackend.tornObl` (= `bootstrapBackend.specRestartAt walFilesRT`). With both, `isPkgInit ⊢
+bootstrapCrashContract` for the deployment's names. **Retiring the law by changing its consumer** (not done, an option):
+the law is used by nothing; `NewServer.specC` takes the contract as `#HbootC`, and `NewServer.wp_proofC`'s non-graceful
+case (the WIP `sorry`) would get it from `#Hpkg` by the assembly instead of a premise, so `specC`'s caller no longer
+supplies `bootstrapCrashContract` (a premise fewer for etcd-grove-03's crash image) and `specC` instead rests on
+`h_tornObl` (and the Link's other pending hypotheses) through its own Link entry; `bootstrapCrashContract.law` and
+`specC`'s `#HbootC` then go. That changes `NewServer.specC`'s text (a premise removed) and needs the interim law's raft
+premises (`γ.vs = bootGo.ps …`, `bootGo.idRaftOk`, `dir`) at `specC` (it has `γ.vs` facts through `#Hsrl` and the
+deployment's), so it is the coordinator's call.
 
 ## Handoff (2026-12-03, tenth session)
 
