@@ -80,7 +80,6 @@ axiom membership.clusterImageOk_restModel.wp_proof
 axiom membership.membersOfBk_empty
 axiom membership.membersOf_decode
 axiom metadata.FromIncomingContext.wp_proof
-axiom os.Getenv.wp_proof
 axiom pbEntryC_reg
 axiom pbHsC_reg
 axiom pbMessageC_reg
@@ -154,7 +153,6 @@ opaque authRecordsFit
 opaque backend.readerStreams
 opaque backend.renameOk
 opaque context.madeCancelCtxRaw
-opaque etcdVerifyEnv
 opaque hsDecode
 opaque http.bodyReader
 opaque http.bodyStreamRaw

@@ -95,25 +95,25 @@ variable {GF : BundledGFunctors} [hPre : GooseGpreS GF]
 returns `#()` (a Go `main`'s result) and is not stuck. (A proof destructs `hG` and substitutes the
 context, so that the program's instances over `lctx`, `[go.Semantics]` and its packages'
 `Assumptions`, apply.) -/
-def DistBootWpE [lctx : GoLocalContext] [G : GooseGlobalGS .hasLC GF] (e : Expr) (P : IProp GF) :
-    Prop :=
+def DistBootWpE [lctx : GoLocalContext] [G : GooseGlobalGS .hasLC GF] (e : Expr) (σ : state)
+    (P : IProp GF) : Prop :=
   ∀ hG : HeapGS .hasLC GF, hG.goose_globalGS = G →
-    hG.goose_localGS.goose_go_local_context = lctx →
+    hG.goose_localGS.goose_go_local_context = lctx → hG.goose_localGS.goose_env = σ.env →
     P ⊢ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ -∗
       WP e @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }}
 
 omit [HasExt netExt] hPre in
 /-- A machine's obligation in `goose_dist_adequacy` (`nodeWp`) from `DistBootWpE`. -/
 theorem nodeWp_of_distBootE [lctx : GoLocalContext] [G : GooseGlobalGS .hasLC GF] (T : Nat)
-    (e : Expr) (σ : state) (P : IProp GF) (hf : Fresh lctx σ) (H : DistBootWpE e P) :
+    (e : Expr) (σ : state) (P : IProp GF) (hf : Fresh lctx σ) (H : DistBootWpE e σ P) :
     P ⊢ nodeWp T e σ (fun v => v = #()) := by
   unfold nodeWp
   iintro HP %L
   unfold nodeWpBody
-  iintro %_ %hL Hls Hgs -
+  iintro %_ %hL %hE Hls Hgs -
   rw [hf.2.1]
   imodintro
-  iapply H ⟨G, L⟩ rfl (hL.trans hf.1) $$ HP Hgs
+  iapply H ⟨G, L⟩ rfl (hL.trans hf.1) hE $$ HP Hgs
 
 /-- **A machine's boot program `e` is safe from `P`, from its whole start** (the obligation
 `goose_dist_adequacy` gives a machine, `nodeWpBody`, under any ghost state over the global one `G` whose Go
@@ -124,7 +124,7 @@ choices for an execution of fewer than `bound` steps), it returns `#()` and is n
 def DistBootWpS [lctx : GoLocalContext] [G : GooseGlobalGS .hasLC GF] (bound : Nat) (e : Expr)
     (σ : state) (P : IProp GF) : Prop :=
   ∀ hG : HeapGS .hasLC GF, hG.goose_globalGS = G →
-    hG.goose_localGS.goose_go_local_context = lctx →
+    hG.goose_localGS.goose_go_local_context = lctx → hG.goose_localGS.goose_env = σ.env →
     receiptBound GF ≤ bound → threadBound GF = receiptBound GF + 1 →
     letI : HeapGS .hasLC GF := hG
     P ⊢ extsLocalStart (L := hG.goose_localGS) σ.world -∗
@@ -134,11 +134,11 @@ def DistBootWpS [lctx : GoLocalContext] [G : GooseGlobalGS .hasLC GF] (bound : N
 omit [HasExt netExt] in
 /-- `DistBootWpE` gives `DistBootWpS` (the start resources and the token dropped). -/
 theorem distBootWpS_of_E [lctx : GoLocalContext] [G : GooseGlobalGS .hasLC GF] (bound : Nat)
-    (e : Expr) (σ : state) (P : IProp GF) (H : DistBootWpE e P) : DistBootWpS bound e σ P := by
-  intro hG hGG hL _ _
+    (e : Expr) (σ : state) (P : IProp GF) (H : DistBootWpE e σ P) : DistBootWpS bound e σ P := by
+  intro hG hGG hL hE _ _
   iintro HP - Hgs -
   imodintro
-  iapply H hG hGG hL $$ HP Hgs
+  iapply H hG hGG hL hE $$ HP Hgs
 
 omit [HasExt netExt] in
 /-- A machine's obligation in `goose_dist_adequacy` (`nodeWp`, at `T = N + 1` threads and `N` receipts)
@@ -150,9 +150,9 @@ theorem nodeWp_of_distBootS [lctx : GoLocalContext] [G : GooseGlobalGS .hasLC GF
   unfold nodeWp
   iintro HP %L
   unfold nodeWpBody
-  iintro %hT %hL Hls Hgs Htok
+  iintro %hT %hL %hEnv Hls Hgs Htok
   rw [hf.2.1]
-  iapply H ⟨G, L⟩ rfl (hL.trans hf.1) (by omega) (by omega) $$ HP Hls Hgs Htok
+  iapply H ⟨G, L⟩ rfl (hL.trans hf.1) hEnv (by omega) (by omega) $$ HP Hls Hgs Htok
 
 /-- **`DistBootWpS` with a floor on the receipts** (`lo ≤ receiptBound GF`): a machine's boot program safe
 from its share and its whole start at every receipt bound from `lo` to `bound` (`robust_of_distBootIL` picks
@@ -162,7 +162,7 @@ the floor. `DistBootWpS bound` is the floor `0` (`distBootWpSL_of_S`). -/
 def DistBootWpSL [lctx : GoLocalContext] [G : GooseGlobalGS .hasLC GF] (lo bound : Nat) (e : Expr)
     (σ : state) (P : IProp GF) : Prop :=
   ∀ hG : HeapGS .hasLC GF, hG.goose_globalGS = G →
-    hG.goose_localGS.goose_go_local_context = lctx →
+    hG.goose_localGS.goose_go_local_context = lctx → hG.goose_localGS.goose_env = σ.env →
     lo ≤ receiptBound GF → receiptBound GF ≤ bound → threadBound GF = receiptBound GF + 1 →
     letI : HeapGS .hasLC GF := hG
     P ⊢ extsLocalStart (L := hG.goose_localGS) σ.world -∗
@@ -174,7 +174,7 @@ omit [HasExt netExt] in
 theorem distBootWpSL_of_S [lctx : GoLocalContext] [G : GooseGlobalGS .hasLC GF] (lo bound : Nat)
     (e : Expr) (σ : state) (P : IProp GF) (H : DistBootWpS bound e σ P) :
     DistBootWpSL lo bound e σ P :=
-  fun hG hGG hL _ hb hT => H hG hGG hL hb hT
+  fun hG hGG hL hE _ hb hT => H hG hGG hL hE hb hT
 
 omit [HasExt netExt] in
 /-- A machine's obligation in `goose_dist_adequacy` (`nodeWp`, at `T = N + 1` threads and `N` receipts,
@@ -186,9 +186,9 @@ theorem nodeWp_of_distBootSL [lctx : GoLocalContext] [G : GooseGlobalGS .hasLC G
   unfold nodeWp
   iintro HP %L
   unfold nodeWpBody
-  iintro %hT %hL Hls Hgs Htok
+  iintro %hT %hL %hEnv Hls Hgs Htok
   rw [hf.2.1]
-  iapply H ⟨G, L⟩ rfl (hL.trans hf.1) (by omega) (by omega) (by omega) $$ HP Hls Hgs Htok
+  iapply H ⟨G, L⟩ rfl (hL.trans hf.1) hEnv (by omega) (by omega) (by omega) $$ HP Hls Hgs Htok
 
 /-- **The bridge with a floor on the receipts** (`robust_of_distBootI` at `DistBootWpSL lo`, `lo ≤ bound`):
 an execution of `n` steps is run at `max (n + 1) lo` receipts and one more thread (`goose_dist_adequacy`'s
@@ -239,7 +239,7 @@ thread token, `srvLevels`) come from `T`, its lifetime counters' caps from `boun
 def DistBootWpSLT [lctx : GoLocalContext] [G : GooseGlobalGS .hasLC GF] (T lo bound : Nat) (e : Expr)
     (σ : state) (P : IProp GF) : Prop :=
   ∀ hG : HeapGS .hasLC GF, hG.goose_globalGS = G →
-    hG.goose_localGS.goose_go_local_context = lctx →
+    hG.goose_localGS.goose_go_local_context = lctx → hG.goose_localGS.goose_env = σ.env →
     lo ≤ receiptBound GF → receiptBound GF ≤ bound → threadBound GF = T →
     letI : HeapGS .hasLC GF := hG
     P ⊢ extsLocalStart (L := hG.goose_localGS) σ.world -∗
@@ -256,9 +256,9 @@ theorem nodeWp_of_distBootSLT [lctx : GoLocalContext] [G : GooseGlobalGS .hasLC 
   unfold nodeWp
   iintro HP %L
   unfold nodeWpBody
-  iintro %hT %hL Hls Hgs Htok
+  iintro %hT %hL %hEnv Hls Hgs Htok
   rw [hf.2.1]
-  iapply H ⟨G, L⟩ rfl (hL.trans hf.1) (by omega) (by omega) hT $$ HP Hls Hgs Htok
+  iapply H ⟨G, L⟩ rfl (hL.trans hf.1) hEnv (by omega) (by omega) hT $$ HP Hls Hgs Htok
 
 /-- **The bridge with `Robust`'s thread bound** (over Perennial's `goose_dist_adequacy_below`): an execution
 of `n` steps along which every machine keeps fewer than `threads` threads is run at `max (n + 1) lo`
@@ -326,7 +326,7 @@ theorem robust_of_distBootE (Hc : GooseInitCompat) [lctx : GoLocalContext] (addr
     (Hstart : ∀ [GooseGlobalGS .hasLC GF], receiptBound GF ≤ bound →
       ⊢ ([∗list] a ∈ addrs, addrUnset a) ={⊤}=∗
         ∃ Ps : Nat → IProp GF,
-          ⌜∀ (i : Nat) (m : Expr × state), nodes[i]? = some m → DistBootWpE m.1 (Ps i)⌝ ∗
+          ⌜∀ (i : Nat) (m : Expr × state), nodes[i]? = some m → DistBootWpE m.1 m.2 (Ps i)⌝ ∗
           [∗list] i ↦ _m ∈ nodes, Ps i) :
     DistDeploy addrs nodes g → Robust [] nodes g threads bound :=
   robust_of_distBootI (GF := GF) addrs nodes g threads bound
@@ -355,7 +355,7 @@ safe from its share and its whole start, under the receipts' `receiptBound GF �
 def DistBootWpST [lctx : GoLocalContext] [G : GooseGlobalGS .hasLC GF] (threads bound : Nat) (e : Expr)
     (σ : state) (P : IProp GF) : Prop :=
   ∀ hG : HeapGS .hasLC GF, hG.goose_globalGS = G →
-    hG.goose_localGS.goose_go_local_context = lctx →
+    hG.goose_localGS.goose_go_local_context = lctx → hG.goose_localGS.goose_env = σ.env →
     receiptBound GF ≤ bound → threadBound GF = threads →
     letI : HeapGS .hasLC GF := hG
     P ⊢ extsLocalStart (L := hG.goose_localGS) σ.world -∗
@@ -372,9 +372,9 @@ theorem nodeWp_of_distBootST [lctx : GoLocalContext] [G : GooseGlobalGS .hasLC G
   unfold nodeWp
   iintro HP %L
   unfold nodeWpBody
-  iintro %hT %hL Hls Hgs Htok
+  iintro %hT %hL %hEnv Hls Hgs Htok
   rw [hf.2.1]
-  iapply H ⟨G, L⟩ rfl (hL.trans hf.1) (by omega) hT $$ HP Hls Hgs Htok
+  iapply H ⟨G, L⟩ rfl (hL.trans hf.1) hEnv (by omega) hT $$ HP Hls Hgs Htok
 
 /-- **The bridge with `Robust`'s thread bound** (`robust_of_distBootI` over
 `goose_dist_adequacy_below`): an execution of `n < bound` steps along which every machine has fewer than

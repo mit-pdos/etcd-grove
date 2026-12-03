@@ -235,6 +235,17 @@ machines'. -/
 def machines (d : Deployment) (σs σc σn : List state) : List (Expr × state) :=
   servers d σs ++ clients d σc ++ nodeMachines d σn
 
+/-- A machine's start state is one of the statement's (env80, 2026-12-02: for the per-machine
+environment premises). -/
+theorem machines_env {d : Deployment} {σs σc σn : List state} {m : Expr × state}
+    (hm : m ∈ machines d σs σc σn) : m.2 ∈ σs ++ σc ++ σn := by
+  simp only [machines, servers, clients, nodeMachines, List.mem_append, List.mem_mapIdx] at hm
+  simp only [List.mem_append]
+  rcases hm with (⟨k, hk, rfl⟩ | ⟨k, hk, rfl⟩) | ⟨k, hk, rfl⟩
+  · exact Or.inl (Or.inl (List.getElem_mem hk))
+  · exact Or.inl (Or.inr (List.getElem_mem hk))
+  · exact Or.inr (List.getElem_mem hk)
+
 end programs
 
 /-! ## The machines' start states -/

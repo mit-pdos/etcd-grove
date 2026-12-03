@@ -102,7 +102,7 @@ theorem robust_of_dist_crash_adequacy_etcdNet (C : @ExtCrashInterp idIssueExt id
       ⊢ ([∗list] a ∈ addrs, Net.addrUnset a) ={⊤}=∗
         ∃ (Pc : Nat → GooseLocalGS GF → IProp GF) (Ps : Nat → IProp GF),
           ⌜∀ (i : Nat) (m : Expr × state), crashing[i]? = some m →
-            Net.CrashBootWpGT etcdCQ (etcdIdCrashRest C) threads lo bound m.1 (Pc i)⌝ ∗
+            Net.CrashBootWpGT etcdCQ (etcdIdCrashRest C) threads lo bound m.1 m.2.env (Pc i)⌝ ∗
           ⌜∀ (j : Nat) (m : Expr × state), stable[j]? = some m →
             Net.DistBootWpSLT threads lo bound m.1 m.2 (Ps j)⌝ ∗
           ([∗list] i ↦ m ∈ crashing, ∀ L : GooseLocalGS GF,

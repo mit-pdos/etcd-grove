@@ -49,7 +49,7 @@ abbrev backend.New.spec : Prop :=
         sint.Z cfg.MmapSize' ≤ 0xFFFFFFFFFFFF⌝ ∗
       hooksOk P W Pk cfg.Hooks' ∗
       -- (sweep repairs 1, B4) `ETCD_VERIFY` off (the new backend's `isBackend` carries it)
-      ⌜EtcdVerifyOff⌝ ∗
+      ⌜EtcdVerifyOff (GF := GF)⌝ ∗
       (∀ γ : BNames, hkOwn γ (hkData P D) ∗ bFresh γ ={⊤}=∗ W γ ∗ Pk γ ∗ K γ) ∗
       threadTok }}
     (App (Val (@! New)) (Val #cfg))

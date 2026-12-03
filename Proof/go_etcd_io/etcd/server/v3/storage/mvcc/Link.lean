@@ -133,6 +133,8 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.store__scheduleCompac
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.store__setupMetricsReporter
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.store__updateCompactRev
 public import Proof.strings.ToLower
+public import Proof.syscall.Getenv
+public import Proof.syscall.envGet
 public import Proof.time.Time__Unix
 public import Proof.go_opentelemetry_io.otel.trace.SpanFromContext
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.TODO
@@ -361,9 +363,17 @@ theorem mvcc.treeIndex.wp_keyIndex :
     mvcc.treeIndex.keyIndex.spec (GF := GF) (hG := hG) :=
   mvcc.treeIndex.keyIndex.wp_proof btree.BTree.wp_Get
 
+theorem syscall.wp_envGet :
+    syscall.envGet.spec (GF := GF) (hG := hG) :=
+  syscall.envGet.wp_proof
+
+theorem syscall.wp_Getenv :
+    syscall.Getenv.spec (GF := GF) (hG := hG) :=
+  syscall.Getenv.wp_proof syscall.wp_envGet _root_.Perennial.internal.gomodel.wp_Choose
+
 theorem os.wp_Getenv :
     os.Getenv.spec (GF := GF) (hG := hG) :=
-  os.Getenv.wp_proof
+  os.Getenv.wp_proof syscall.wp_Getenv
 
 theorem strings.wp_ToLower :
     strings.ToLower.spec (GF := GF) (hG := hG) :=
