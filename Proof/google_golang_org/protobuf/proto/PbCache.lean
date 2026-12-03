@@ -24,8 +24,9 @@ empty and the premise holds (`nestedFresh_nil`): its cached marshal's bytes neve
 This first version has what `walpb.Record`'s methods use (the mode `any`) and the definitions the
 general case is stated in. (It said the modes' ghost state would come with the first type with message
 fields; it came first at types without any, as the per-level flag below: `walpb.Record`, raftpb's `Entry`,
-`ConfChangeSingle` and `HardState`, raft's through `pbMsg`'s carrier class `PbLevelCells`,
-`Proof/go_etcd_io/raft/v3/PbLevelCells.lean`. No type with message fields has it yet.) The generic, persistent form of `frozen`
+`ConfChangeSingle`, `HardState` and `ConfState`, raft's through `pbMsg`'s carrier class `PbLevelCells`,
+`Proof/go_etcd_io/raft/v3/PbLevelCells.lean`; the first type with a message field to have it is walpb's
+`Snapshot`, 2026-12-03, its carrier holding its conf state's.) The generic, persistent form of `frozen`
 reached by sizing (`pbCacheFresh`, `PbCacheFresh.lean`: every level fresh for good once `proto.Size`
 has walked it) and the specs over it (`proto.SizePbFresh`, `proto.MarshalAppendCachedPb`, `proto.MarshalCachedPb`) are
 design (B), 2026-12-02; theorems since 2026-12-03, `pbCacheFresh` a definition over `PbCodecOk`'s witness. The

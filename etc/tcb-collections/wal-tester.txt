@@ -17,7 +17,5 @@ axiom fmt.SscanfWalName.wp_proof
 axiom pbRecordC_reg
 axiom pbRegistryOk
 axiom pbSnapC_reg
-axiom snapEncC_ok
 axiom time.Time.Format.wp_proofBroken
 opaque pbModelOf
-opaque snapDecode
