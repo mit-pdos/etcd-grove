@@ -42517,6 +42517,68 @@ under its own `StorageModel` instance).
   registered `pbMessageC`'s `msgPtsCC`, which freezes the entries, `entDecSt_freeze`, and pins the responses as
   pointers only).
 
+## The protobuf boundary's stage S3d, completed: the decoders of `SnapshotMetadata`, `Snapshot`, `walpb.Snapshot` and `Message` (2026-12-03 · #37 · branch `pb37-s3d-snap/2026-12-03`, helper pb37-h-s3d-snap)
+
+- **A nested message merged into, at depth − 1.** `SnapshotMetadata.conf_state`, `Snapshot.metadata` and
+  `walpb.Snapshot.conf_state` are singular message fields: each record allocates the field if nil
+  (`&ConfState{}`) and decodes into it, so several records merge (`consumeMessageInfo`). The pure decoders
+  (`Proof/go_etcd_io/raft/v3/PbSnapDec.lean`: `smDecodeInto cd`, `snapDecodeInto cd`; walpb's
+  `wal/walpb/PbSnapshotDec.lean`: `wsnapDecodeInto cd`) fold `csDecodeInto`/`smDecodeInto` over each record
+  from the content held (`c.confState.getD csEmpty`), at the child's depth `cd` (`none` at 0), as
+  `cc2DecodeInto`'s changes; the specs pass the code's `uint.nat (depth - W64 1)` and `PbModelUnmarshal`
+  9999. A snapshot's metadata decodes its conf state at `cd - 1` (the metadata's own `depth - 1`).
+- **The decoding state nests.** `smDecSt` holds the conf state pointer as `csDecOpt` (nil, or raft's
+  `csDecSt`), `snapDecSt` the metadata as `smDecOpt`; a failed nested decode leaves the field allocated, in
+  some decoding state, which the failure post's `∃ c'` covers.
+- **`ConfState`'s length bound, carried.** `ConfState.PbModelDecode` takes `csLen c + bs.length < 2^63`;
+  the outer specs take `smLen c + bs.length < 2^63` (`snapLen`, `wsnapLen`: the nested conf state's `csLen`,
+  0 if none), kept by the loop as `csDecStep_len` is: a record's nested decode adds at most its body's
+  length (`csDecodeInto_len`, `smDecodeInto_len`: induction over the input through `…DecodeInto_step`), and
+  `PbModelUnmarshal` discharges it (the input a slice, the message empty).
+- **No registered instance for `SnapshotMetadata` and `Snapshot`**, so their `PbModelUnmarshal`'s success
+  post is the owned decoding state (as the conf changes'); its unknown fields are `ufWire` by
+  `smDecodeC_uf`/`snapDecodeC_uf`, the nested conf state's by `smDecodeInto_ufOk` (`ufWire_append`: a
+  merge appends a decode's unknown fields).
+- **`walpb.Snapshot` in the WAL's vocabulary.** Its content is `WalEnc.WalSnapC` (the conf state `WalCsC`,
+  converted to and from raft's `CSC` by `WalCsC.toCSC`/`ofCSC`, the same six fields); its conf state is
+  decoded by raft's `ConfState.PbModelDecode` (so its proof takes raft's spec, and the WAL's `Link` gains
+  `[go_etcd_io.raft.v3.Assumptions]` and links `ConfState`'s decoder again). Its `PbModelUnmarshal`'s post
+  is the registered `pbSnapC`'s `decC`, `snapOwnC` (`wsnapDecSt_freeze`: cells persisted, the conf state to
+  `walCsOwnC` by `csDecSt_walCsOwnC`), its failure the fresh `*pbcodec.Error`, as `walpb.Record`'s. As
+  `HardState`'s, `wsnapDecodeC` is not related to the registered decoder `snapDecode`, still opaque (its
+  round trip the axiom `snapEncC_ok`).
+- **`Message`: fresh sub-messages, a merged one, and recursion.** `PbMsgDec.lean`: the content while
+  decoded is `MsgT` (`MsgFC` and the responses' `MsgT`s, a nested inductive; the decoding state
+  `msgDecSt`/`respsDecSt` mutually recursive over it); `msgDecodeInto cd` appends a fresh entry per
+  `entries` record (`entDecodeC`), merges `snapshot` records (`snapDecodeInto (cd - 1)`) and appends a fresh
+  response per `responses` record (`msgDecodeInto (cd - 1)`, by structural recursion on the depth:
+  `msgDecodeWith` takes the response decoder, `msgRec cd`). The bound is the snapshot's (`msgLen`).
+- **Mutual recursion by Löb.** `PbModelDecodeField` calls `PbModelDecode` (a response) and
+  `PbModelDecode` calls `PbModelDecodeField`, so neither proof can take the other's spec as a callee (the
+  `Link` would be cyclic). `PbMsgDecCore.lean` proves `PbModelDecodeField`'s branches with
+  `PbModelDecode`'s triple as an Iris proposition in the precondition (`msgDecodeT`, persistent);
+  `PbModelDecode`'s proof (`msgDecode_loeb`) establishes `msgDecodeT` by Löb induction (`wp_start` strips
+  the later), so it takes `PbModelDecodeField`'s callees, not its spec; `PbModelDecodeField.wp_proof` takes
+  `PbModelDecode`'s spec (`msgDecodeT_of_spec`). The `Link` lists them in that order.
+- **`Message.PbModelUnmarshal`'s post is the registered `pbMessageC`'s `decC`**: `∃ c, msgPtsCC l (own 1)
+  (own 1) true c ∗ ⌜c.f = t.f ∧ c.resps.length = t.resps.length⌝` for `msgDecodeC bs = some t`
+  (`msgDecSt_freeze`: cells and `Context` persisted, entries frozen (`entDecSt_freeze`, then `entRoC`), the
+  snapshot owned at its content (`ownSnapCC`, each level's hidden fields into `pbMsg` by `pbMsg_alloc`, the
+  conf state as `csOptCC`'s left disjunct), the message's own hidden fields into `pbMsg`, the responses'
+  pointers kept with contents `MsgC.blank` and their objects dropped: `msgPtsCC` pins responses as
+  pointers only, so the post says nothing of them but their number). The unknown fields of every kept
+  level are `ufWire` (`msgDecodeC_ufOk`).
+- **Not related to S1's codec** (yet): `metaDecodeD`/`snapDecodeD`/`msgDecodeD` (`PbWireRaft.lean`) decode a
+  field's occurrences merged (`decodeMerged`), and `ConfState`'s `csDecodeD` is not related to
+  `csDecodeInto` either. The relation (a fold of `csApplyK` against `repW64`, merges against
+  `decodeMerged`, `Message`'s fold against `allLen`'s `mapM`s, by induction on the depth for the
+  responses) is left: with it, `Message.PbModelUnmarshal`'s post would give `MsgDecOk c.model bs`
+  (`pbMessageM`'s `wire`), as `entDecode_eq` does for `Entry`.
+- **Generated proofs.** The four `PbModelDecodeField` proofs (`Message`'s: `msgDecodeField_core`, 2000
+  lines, `maxHeartbeats` 4000000) were written by a generator over the field table (the helper's, not
+  kept), the nested, fresh and recursive fields' branches new; `PbModelDecode`'s and `PbModelUnmarshal`'s
+  are `ConfState`'s, renamed.
+
 ## encoding/json per-type dispatch (J3) and the model's bodies (J2) (2026-11-23 · proving session 2, #24 · branch `prove-ps2-jsonj2/2026-11-23`)
 
 **Context.** The model's `Marshal`/`Unmarshal` were `getCodec().X(v)`: with bodies, every call needs a
