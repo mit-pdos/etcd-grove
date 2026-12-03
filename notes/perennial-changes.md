@@ -5252,3 +5252,13 @@ the hypotheses `h_Cut`/`h_TrimLeft` are deleted.
 - **Still open.** Any other Perennial package a program imports beside our `os` must not import Perennial's
   `syscall`/`os`; a general fix would be one `syscall` translation shared by both (Perennial's, extended with the
   file-system extension's stubs), not yet proposed.
+
+### goose: names-only generic function signatures name their type parameters (2026-12-02, grpc-model)
+
+- **What.** Goose translating `math/rand/v2` names-only emits the package's function table with
+  `N`'s signature `go.signature.Signature [Int'] false [Int']`. That names the type parameter `Int`
+  (a `GoString`) where a `go.GoType` is expected, so the module does not compile.
+- **Workaround here:** grpc's model imports `math/rand/v2` only in its trusted choice points, so
+  `grpc.toml` excludes the import (`"!math/rand/v2"`).
+- **Proposed change (Perennial, goose):** a names-only generic function's signature uses its
+  constraint or `go.any` for type parameters, or the function is left out of the table.

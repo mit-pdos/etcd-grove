@@ -656,7 +656,11 @@ PROJECTS = [
                     # (featuregate-3, 2026-11-23) `flag`, which featuregate's `MutableFeatureGate`
                     # names (`AddFlag(*flag.FlagSet, ...)`): this repository's, as `os=` (Perennial's
                     # would import Perennial's `os`, which must never meet project bboltfs's)
-                    "flag="],
+                    "flag=",
+                    # (grpc-model, 2026-12-02, #81 G0) names only: the standard-library packages
+                    # the grpc model's call path names, which Perennial does not translate (and,
+                    # until #81's D3, `golang.org/x/net/trace`, which the model no longer imports)
+                    "compress/gzip="],
         packages=[
             # with bodies (cache/v3.toml)
             "go.etcd.io/etcd/cache/v3",
@@ -875,6 +879,21 @@ PROJECTS = [
             "google.golang.org/grpc/internal/metadata",
             # (W1, 2026-11-26) with its body: `NewCombinedHandler`, which `grpc.NewServer` calls
             "google.golang.org/grpc/internal/stats",
+            # (grpc-model, 2026-12-02, #81 G0) names only (their .toml): the packages the grpc model's
+            # call path names, now that `grpc` is translated with its bodies
+            "compress/gzip",
+            "google.golang.org/grpc/backoff", "google.golang.org/grpc/channelz",
+            "google.golang.org/grpc/encoding", "google.golang.org/grpc/encoding/proto",
+            "google.golang.org/grpc/encoding/internal",
+            "google.golang.org/grpc/internal/backoff", "google.golang.org/grpc/internal/binarylog",
+            "google.golang.org/grpc/internal/resolver/passthrough",
+            "google.golang.org/grpc/internal/resolver/unix",
+            "google.golang.org/grpc/internal/serviceconfig",
+            "google.golang.org/grpc/internal/transport/networktype",
+            "google.golang.org/grpc/resolver/dns", "google.golang.org/grpc/tap",
+            # (grpc-model M2, 2026-12-02) types only but `logger` and `init`: `MetricsRecorder`, the type of
+            # `resolver.BuildOptions`' last field (Code/google_golang_org/grpc/experimental/stats.toml)
+            "google.golang.org/grpc/experimental/stats",
             # the types of protobuf messages' fields (protoimpl.MessageState, ...)
             "google.golang.org/protobuf/runtime/protoimpl",
             "google.golang.org/protobuf/internal/impl",
@@ -972,7 +991,9 @@ PROJECTS = [
                os.path.join("github_com", "xiang90"),
                os.path.join("github_com", "grpc_ecosystem"),
                "bufio", os.path.join("path", "filepath"), os.path.join("internal", "filepathlite"),
-               "flag"],
+               "flag",
+               # (grpc-model, 2026-12-02) names only, what the grpc model's call path names
+               os.path.join("compress", "gzip")],
         # etcd itself: not its tests, tools or root module
         counted_modules=[
             "go.etcd.io/etcd/api/v3",

@@ -142,76 +142,278 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   payload_instance : payload.TypeAssumptions
   fmtStringer_instance : fmtStringer.TypeAssumptions
   stringer_instance : stringer.TypeAssumptions
+  combine_unfold : FuncUnfold combine [] combine.impl
+  Invoke_unfold : FuncUnfold Invoke [] Invoke.impl
+  invoke_unfold : FuncUnfold invoke [] invoke.impl
+  NewClient_unfold : FuncUnfold NewClient [] NewClient.impl
   Dial_unfold : FuncUnfold Dial [] Dial.impl
   DialContext_unfold : FuncUnfold DialContext [] DialContext.impl
+  chainUnaryClientInterceptors_unfold : FuncUnfold chainUnaryClientInterceptors [] chainUnaryClientInterceptors.impl
+  getChainUnaryInvoker_unfold : FuncUnfold getChainUnaryInvoker [] getChainUnaryInvoker.impl
+  chainStreamClientInterceptors_unfold : FuncUnfold chainStreamClientInterceptors [] chainStreamClientInterceptors.impl
+  getChainStreamer_unfold : FuncUnfold getChainStreamer [] getChainStreamer.impl
+  newConnectivityStateManager_unfold : FuncUnfold newConnectivityStateManager [] newConnectivityStateManager.impl
+  getMethodConfig_unfold : FuncUnfold getMethodConfig [] getMethodConfig.impl
+  parseTarget_unfold : FuncUnfold parseTarget [] parseTarget.impl
+  encodeAuthority_unfold : FuncUnfold encodeAuthority [] encodeAuthority.impl
+  getCodec_unfold : FuncUnfold getCodec [] getCodec.impl
   newCodecV0Bridge_unfold : FuncUnfold newCodecV0Bridge [] newCodecV0Bridge.impl
+  newCodecV1Bridge_unfold : FuncUnfold newCodecV1Bridge [] newCodecV1Bridge.impl
   «init.0_unfold» : FuncUnfold init.«0» [] init.«0».impl
+  newDisableGlobalDialOptions_unfold : FuncUnfold newDisableGlobalDialOptions [] newDisableGlobalDialOptions.impl
   newFuncDialOption_unfold : FuncUnfold newFuncDialOption [] newFuncDialOption.impl
+  newJoinDialOption_unfold : FuncUnfold newJoinDialOption [] newJoinDialOption.impl
+  WithSharedWriteBuffer_unfold : FuncUnfold WithSharedWriteBuffer [] WithSharedWriteBuffer.impl
+  WithWriteBufferSize_unfold : FuncUnfold WithWriteBufferSize [] WithWriteBufferSize.impl
+  WithReadBufferSize_unfold : FuncUnfold WithReadBufferSize [] WithReadBufferSize.impl
+  WithInitialWindowSize_unfold : FuncUnfold WithInitialWindowSize [] WithInitialWindowSize.impl
+  WithInitialConnWindowSize_unfold : FuncUnfold WithInitialConnWindowSize [] WithInitialConnWindowSize.impl
+  WithStaticStreamWindowSize_unfold : FuncUnfold WithStaticStreamWindowSize [] WithStaticStreamWindowSize.impl
+  WithStaticConnWindowSize_unfold : FuncUnfold WithStaticConnWindowSize [] WithStaticConnWindowSize.impl
+  WithMaxMsgSize_unfold : FuncUnfold WithMaxMsgSize [] WithMaxMsgSize.impl
+  WithDefaultCallOptions_unfold : FuncUnfold WithDefaultCallOptions [] WithDefaultCallOptions.impl
+  WithCodec_unfold : FuncUnfold WithCodec [] WithCodec.impl
+  WithCompressor_unfold : FuncUnfold WithCompressor [] WithCompressor.impl
+  WithDecompressor_unfold : FuncUnfold WithDecompressor [] WithDecompressor.impl
+  WithConnectParams_unfold : FuncUnfold WithConnectParams [] WithConnectParams.impl
+  WithBackoffMaxDelay_unfold : FuncUnfold WithBackoffMaxDelay [] WithBackoffMaxDelay.impl
+  WithBackoffConfig_unfold : FuncUnfold WithBackoffConfig [] WithBackoffConfig.impl
+  withBackoff_unfold : FuncUnfold withBackoff [] withBackoff.impl
+  WithBlock_unfold : FuncUnfold WithBlock [] WithBlock.impl
+  WithReturnConnectionError_unfold : FuncUnfold WithReturnConnectionError [] WithReturnConnectionError.impl
   WithInsecure_unfold : FuncUnfold WithInsecure [] WithInsecure.impl
   WithNoProxy_unfold : FuncUnfold WithNoProxy [] WithNoProxy.impl
   WithLocalDNSResolution_unfold : FuncUnfold WithLocalDNSResolution [] WithLocalDNSResolution.impl
   WithTransportCredentials_unfold : FuncUnfold WithTransportCredentials [] WithTransportCredentials.impl
   WithPerRPCCredentials_unfold : FuncUnfold WithPerRPCCredentials [] WithPerRPCCredentials.impl
+  WithCredentialsBundle_unfold : FuncUnfold WithCredentialsBundle [] WithCredentialsBundle.impl
+  WithTimeout_unfold : FuncUnfold WithTimeout [] WithTimeout.impl
+  WithContextDialer_unfold : FuncUnfold WithContextDialer [] WithContextDialer.impl
+  WithDialer_unfold : FuncUnfold WithDialer [] WithDialer.impl
+  WithStatsHandler_unfold : FuncUnfold WithStatsHandler [] WithStatsHandler.impl
+  withBinaryLogger_unfold : FuncUnfold withBinaryLogger [] withBinaryLogger.impl
+  FailOnNonTempDialError_unfold : FuncUnfold FailOnNonTempDialError [] FailOnNonTempDialError.impl
+  WithUserAgent_unfold : FuncUnfold WithUserAgent [] WithUserAgent.impl
+  WithKeepaliveParams_unfold : FuncUnfold WithKeepaliveParams [] WithKeepaliveParams.impl
   WithUnaryInterceptor_unfold : FuncUnfold WithUnaryInterceptor [] WithUnaryInterceptor.impl
+  WithChainUnaryInterceptor_unfold : FuncUnfold WithChainUnaryInterceptor [] WithChainUnaryInterceptor.impl
   WithStreamInterceptor_unfold : FuncUnfold WithStreamInterceptor [] WithStreamInterceptor.impl
+  WithChainStreamInterceptor_unfold : FuncUnfold WithChainStreamInterceptor [] WithChainStreamInterceptor.impl
+  WithAuthority_unfold : FuncUnfold WithAuthority [] WithAuthority.impl
+  WithChannelzParentID_unfold : FuncUnfold WithChannelzParentID [] WithChannelzParentID.impl
+  WithDisableServiceConfig_unfold : FuncUnfold WithDisableServiceConfig [] WithDisableServiceConfig.impl
+  WithDefaultServiceConfig_unfold : FuncUnfold WithDefaultServiceConfig [] WithDefaultServiceConfig.impl
+  WithDisableRetry_unfold : FuncUnfold WithDisableRetry [] WithDisableRetry.impl
+  WithMaxHeaderListSize_unfold : FuncUnfold WithMaxHeaderListSize [] WithMaxHeaderListSize.impl
+  WithDisableHealthCheck_unfold : FuncUnfold WithDisableHealthCheck [] WithDisableHealthCheck.impl
+  defaultDialOptions_unfold : FuncUnfold defaultDialOptions [] defaultDialOptions.impl
+  withMinConnectDeadline_unfold : FuncUnfold withMinConnectDeadline [] withMinConnectDeadline.impl
   withDefaultScheme_unfold : FuncUnfold withDefaultScheme [] withDefaultScheme.impl
   WithResolvers_unfold : FuncUnfold WithResolvers [] WithResolvers.impl
+  WithIdleTimeout_unfold : FuncUnfold WithIdleTimeout [] WithIdleTimeout.impl
+  WithMaxCallAttempts_unfold : FuncUnfold WithMaxCallAttempts [] WithMaxCallAttempts.impl
+  withBufferPool_unfold : FuncUnfold withBufferPool [] withBufferPool.impl
+  stuck_unfold : FuncUnfold stuck [] stuck.impl
+  modelChoose_unfold : FuncUnfold modelChoose [] modelChoose.impl
+  modelChooseN_unfold : FuncUnfold modelChooseN [] modelChooseN.impl
+  modelChooseLength_unfold : FuncUnfold modelChooseLength [] modelChooseLength.impl
+  modelChooseMessage_unfold : FuncUnfold modelChooseMessage [] modelChooseMessage.impl
+  modelChooseAddr_unfold : FuncUnfold modelChooseAddr [] modelChooseAddr.impl
+  modelNoteDial_unfold : FuncUnfold modelNoteDial [] modelNoteDial.impl
+  newCCResolverWrapper_unfold : FuncUnfold newCCResolverWrapper [] newCCResolverWrapper.impl
+  abandonDial_unfold : FuncUnfold abandonDial [] abandonDial.impl
   isReservedHeader_unfold : FuncUnfold isReservedHeader [] isReservedHeader.impl
+  isWhitelistedHeader_unfold : FuncUnfold isWhitelistedHeader [] isWhitelistedHeader.impl
   encodeBinHeader_unfold : FuncUnfold encodeBinHeader [] encodeBinHeader.impl
+  decodeBinHeader_unfold : FuncUnfold decodeBinHeader [] decodeBinHeader.impl
   encodeMetadataHeader_unfold : FuncUnfold encodeMetadataHeader [] encodeMetadataHeader.impl
+  decodeMetadataHeader_unfold : FuncUnfold decodeMetadataHeader [] decodeMetadataHeader.impl
+  timeoutUnitToDuration_unfold : FuncUnfold timeoutUnitToDuration [] timeoutUnitToDuration.impl
+  decodeTimeout_unfold : FuncUnfold decodeTimeout [] decodeTimeout.impl
+  encodeGrpcMessage_unfold : FuncUnfold encodeGrpcMessage [] encodeGrpcMessage.impl
+  encodeGrpcMessageUnchecked_unfold : FuncUnfold encodeGrpcMessageUnchecked [] encodeGrpcMessageUnchecked.impl
+  decodeGrpcMessage_unfold : FuncUnfold decodeGrpcMessage [] decodeGrpcMessage.impl
+  decodeGrpcMessageUnchecked_unfold : FuncUnfold decodeGrpcMessageUnchecked [] decodeGrpcMessageUnchecked.impl
+  appendHeaderFieldsFromMD_unfold : FuncUnfold appendHeaderFieldsFromMD [] appendHeaderFieldsFromMD.impl
+  contextErr_unfold : FuncUnfold contextErr [] contextErr.impl
+  transportFailure_unfold : FuncUnfold transportFailure [] transportFailure.impl
+  newRecvQueue_unfold : FuncUnfold newRecvQueue [] newRecvQueue.impl
+  newClientTransportStream_unfold : FuncUnfold newClientTransportStream [] newClientTransportStream.impl
   createHeaderFields_unfold : FuncUnfold createHeaderFields [] createHeaderFields.impl
+  newServerTransport_unfold : FuncUnfold newServerTransport [] newServerTransport.impl
+  readFull_unfold : FuncUnfold readFull [] readFull.impl
+  readFrameKind_unfold : FuncUnfold readFrameKind [] readFrameKind.impl
   headerListTooLarge_unfold : FuncUnfold headerListTooLarge [] headerListTooLarge.impl
   appendOversizedBlock_unfold : FuncUnfold appendOversizedBlock [] appendOversizedBlock.impl
   appendHeaderBlock_unfold : FuncUnfold appendHeaderBlock [] appendHeaderBlock.impl
+  readHeaderBlock_unfold : FuncUnfold readHeaderBlock [] readHeaderBlock.impl
+  cutString_unfold : FuncUnfold cutString [] cutString.impl
   appendData_unfold : FuncUnfold appendData [] appendData.impl
+  readData_unfold : FuncUnfold readData [] readData.impl
+  errCodeString_unfold : FuncUnfold errCodeString [] errCodeString.impl
   appendReset_unfold : FuncUnfold appendReset [] appendReset.impl
+  readPreface_unfold : FuncUnfold readPreface [] readPreface.impl
   «init.1_unfold» : FuncUnfold init.«1» [] init.«1».impl
+  NewGZIPCompressor_unfold : FuncUnfold NewGZIPCompressor [] NewGZIPCompressor.impl
+  NewGZIPCompressorWithLevel_unfold : FuncUnfold NewGZIPCompressorWithLevel [] NewGZIPCompressorWithLevel.impl
+  NewGZIPDecompressor_unfold : FuncUnfold NewGZIPDecompressor [] NewGZIPDecompressor.impl
+  acceptedCompressorAllows_unfold : FuncUnfold acceptedCompressorAllows [] acceptedCompressorAllows.impl
+  defaultCallInfo_unfold : FuncUnfold defaultCallInfo [] defaultCallInfo.impl
+  newAcceptedCompressionConfig_unfold : FuncUnfold newAcceptedCompressionConfig [] newAcceptedCompressionConfig.impl
   StaticMethod_unfold : FuncUnfold StaticMethod [] StaticMethod.impl
+  Header_unfold : FuncUnfold Header [] Header.impl
+  Trailer_unfold : FuncUnfold Trailer [] Trailer.impl
   Peer_unfold : FuncUnfold Peer [] Peer.impl
   WaitForReady_unfold : FuncUnfold WaitForReady [] WaitForReady.impl
+  FailFast_unfold : FuncUnfold FailFast [] FailFast.impl
+  OnFinish_unfold : FuncUnfold OnFinish [] OnFinish.impl
   MaxCallRecvMsgSize_unfold : FuncUnfold MaxCallRecvMsgSize [] MaxCallRecvMsgSize.impl
+  CallAuthority_unfold : FuncUnfold CallAuthority [] CallAuthority.impl
   MaxCallSendMsgSize_unfold : FuncUnfold MaxCallSendMsgSize [] MaxCallSendMsgSize.impl
+  PerRPCCredentials_unfold : FuncUnfold PerRPCCredentials [] PerRPCCredentials.impl
+  UseCompressor_unfold : FuncUnfold UseCompressor [] UseCompressor.impl
+  acceptCompressors_unfold : FuncUnfold acceptCompressors [] acceptCompressors.impl
+  CallContentSubtype_unfold : FuncUnfold CallContentSubtype [] CallContentSubtype.impl
+  ForceCodec_unfold : FuncUnfold ForceCodec [] ForceCodec.impl
+  ForceCodecV2_unfold : FuncUnfold ForceCodecV2 [] ForceCodecV2.impl
+  CallCustomCodec_unfold : FuncUnfold CallCustomCodec [] CallCustomCodec.impl
+  MaxRetryRPCBufferSize_unfold : FuncUnfold MaxRetryRPCBufferSize [] MaxRetryRPCBufferSize.impl
+  encode_unfold : FuncUnfold encode [] encode.impl
+  compress_unfold : FuncUnfold compress [] compress.impl
+  msgHeader_unfold : FuncUnfold msgHeader [] msgHeader.impl
+  outPayload_unfold : FuncUnfold outPayload [] outPayload.impl
+  checkRecvPayload_unfold : FuncUnfold checkRecvPayload [] checkRecvPayload.impl
+  recvAndDecompress_unfold : FuncUnfold recvAndDecompress [] recvAndDecompress.impl
+  decompress_unfold : FuncUnfold decompress [] decompress.impl
+  recv_unfold : FuncUnfold recv [] recv.impl
+  newContextWithRPCInfo_unfold : FuncUnfold newContextWithRPCInfo [] newContextWithRPCInfo.impl
+  rpcInfoFromContext_unfold : FuncUnfold rpcInfoFromContext [] rpcInfoFromContext.impl
+  Code_unfold : FuncUnfold Code [] Code.impl
+  ErrorDesc_unfold : FuncUnfold ErrorDesc [] ErrorDesc.impl
+  Errorf_unfold : FuncUnfold Errorf [] Errorf.impl
+  toRPCErr_unfold : FuncUnfold toRPCErr [] toRPCErr.impl
+  setCallInfoCodec_unfold : FuncUnfold setCallInfoCodec [] setCallInfoCodec.impl
   «init.2_unfold» : FuncUnfold init.«2» [] init.«2».impl
   newFuncServerOption_unfold : FuncUnfold newFuncServerOption [] newFuncServerOption.impl
+  newJoinServerOption_unfold : FuncUnfold newJoinServerOption [] newJoinServerOption.impl
+  SharedWriteBuffer_unfold : FuncUnfold SharedWriteBuffer [] SharedWriteBuffer.impl
+  WriteBufferSize_unfold : FuncUnfold WriteBufferSize [] WriteBufferSize.impl
+  ReadBufferSize_unfold : FuncUnfold ReadBufferSize [] ReadBufferSize.impl
+  InitialWindowSize_unfold : FuncUnfold InitialWindowSize [] InitialWindowSize.impl
+  InitialConnWindowSize_unfold : FuncUnfold InitialConnWindowSize [] InitialConnWindowSize.impl
+  StaticStreamWindowSize_unfold : FuncUnfold StaticStreamWindowSize [] StaticStreamWindowSize.impl
+  StaticConnWindowSize_unfold : FuncUnfold StaticConnWindowSize [] StaticConnWindowSize.impl
+  KeepaliveParams_unfold : FuncUnfold KeepaliveParams [] KeepaliveParams.impl
   KeepaliveEnforcementPolicy_unfold : FuncUnfold KeepaliveEnforcementPolicy [] KeepaliveEnforcementPolicy.impl
   CustomCodec_unfold : FuncUnfold CustomCodec [] CustomCodec.impl
+  ForceServerCodec_unfold : FuncUnfold ForceServerCodec [] ForceServerCodec.impl
+  ForceServerCodecV2_unfold : FuncUnfold ForceServerCodecV2 [] ForceServerCodecV2.impl
+  RPCCompressor_unfold : FuncUnfold RPCCompressor [] RPCCompressor.impl
+  RPCDecompressor_unfold : FuncUnfold RPCDecompressor [] RPCDecompressor.impl
+  MaxMsgSize_unfold : FuncUnfold MaxMsgSize [] MaxMsgSize.impl
   MaxRecvMsgSize_unfold : FuncUnfold MaxRecvMsgSize [] MaxRecvMsgSize.impl
   MaxSendMsgSize_unfold : FuncUnfold MaxSendMsgSize [] MaxSendMsgSize.impl
   MaxConcurrentStreams_unfold : FuncUnfold MaxConcurrentStreams [] MaxConcurrentStreams.impl
+  Creds_unfold : FuncUnfold Creds [] Creds.impl
+  UnaryInterceptor_unfold : FuncUnfold UnaryInterceptor [] UnaryInterceptor.impl
   ChainUnaryInterceptor_unfold : FuncUnfold ChainUnaryInterceptor [] ChainUnaryInterceptor.impl
+  StreamInterceptor_unfold : FuncUnfold StreamInterceptor [] StreamInterceptor.impl
   ChainStreamInterceptor_unfold : FuncUnfold ChainStreamInterceptor [] ChainStreamInterceptor.impl
+  InTapHandle_unfold : FuncUnfold InTapHandle [] InTapHandle.impl
   StatsHandler_unfold : FuncUnfold StatsHandler [] StatsHandler.impl
+  binaryLogger_unfold : FuncUnfold binaryLogger [] binaryLogger.impl
+  UnknownServiceHandler_unfold : FuncUnfold UnknownServiceHandler [] UnknownServiceHandler.impl
+  ConnectionTimeout_unfold : FuncUnfold ConnectionTimeout [] ConnectionTimeout.impl
+  MaxHeaderListSize_unfold : FuncUnfold MaxHeaderListSize [] MaxHeaderListSize.impl
+  HeaderTableSize_unfold : FuncUnfold HeaderTableSize [] HeaderTableSize.impl
+  NumStreamWorkers_unfold : FuncUnfold NumStreamWorkers [] NumStreamWorkers.impl
+  WaitForHandlers_unfold : FuncUnfold WaitForHandlers [] WaitForHandlers.impl
+  bufferPool_unfold : FuncUnfold bufferPool [] bufferPool.impl
+  xdsFilterWrapperOption_unfold : FuncUnfold xdsFilterWrapperOption [] xdsFilterWrapperOption.impl
   NewServer_unfold : FuncUnfold NewServer [] NewServer.impl
   chainUnaryServerInterceptors_unfold : FuncUnfold chainUnaryServerInterceptors [] chainUnaryServerInterceptors.impl
   chainUnaryInterceptors_unfold : FuncUnfold chainUnaryInterceptors [] chainUnaryInterceptors.impl
+  getChainUnaryHandler_unfold : FuncUnfold getChainUnaryHandler [] getChainUnaryHandler.impl
   chainStreamServerInterceptors_unfold : FuncUnfold chainStreamServerInterceptors [] chainStreamServerInterceptors.impl
   chainStreamInterceptors_unfold : FuncUnfold chainStreamInterceptors [] chainStreamInterceptors.impl
+  getChainStreamHandler_unfold : FuncUnfold getChainStreamHandler [] getChainStreamHandler.impl
+  NewContextWithServerTransportStream_unfold : FuncUnfold NewContextWithServerTransportStream [] NewContextWithServerTransportStream.impl
+  ServerTransportStreamFromContext_unfold : FuncUnfold ServerTransportStreamFromContext [] ServerTransportStreamFromContext.impl
+  serverFromContext_unfold : FuncUnfold serverFromContext [] serverFromContext.impl
+  contextWithServer_unfold : FuncUnfold contextWithServer [] contextWithServer.impl
+  SetHeader_unfold : FuncUnfold SetHeader [] SetHeader.impl
+  SendHeader_unfold : FuncUnfold SendHeader [] SendHeader.impl
+  SetSendCompressor_unfold : FuncUnfold SetSendCompressor [] SetSendCompressor.impl
+  ClientSupportedCompressors_unfold : FuncUnfold ClientSupportedCompressors [] ClientSupportedCompressors.impl
+  SetTrailer_unfold : FuncUnfold SetTrailer [] SetTrailer.impl
+  Method_unfold : FuncUnfold Method [] Method.impl
+  validateSendCompressor_unfold : FuncUnfold validateSendCompressor [] validateSendCompressor.impl
+  minPointers_unfold : FuncUnfold minPointers [] minPointers.impl
+  getMaxSize_unfold : FuncUnfold getMaxSize [] getMaxSize.impl
+  newInt_unfold : FuncUnfold newInt [] newInt.impl
+  parseServiceConfig_unfold : FuncUnfold parseServiceConfig [] parseServiceConfig.impl
+  defaultStreamInterceptor_unfold : FuncUnfold defaultStreamInterceptor [] defaultStreamInterceptor.impl
+  NewClientStream_unfold : FuncUnfold NewClientStream [] NewClientStream.impl
+  endOfClientStream_unfold : FuncUnfold endOfClientStream [] endOfClientStream.impl
+  newClientStream_unfold : FuncUnfold newClientStream [] newClientStream.impl
+  newClientStreamWithParams_unfold : FuncUnfold newClientStreamWithParams [] newClientStreamWithParams.impl
+  MethodFromServerStream_unfold : FuncUnfold MethodFromServerStream [] MethodFromServerStream.impl
+  prepareMsg_unfold : FuncUnfold prepareMsg [] prepareMsg.impl
+  methodFamily_unfold : FuncUnfold methodFamily [] methodFamily.impl
+  truncate_unfold : FuncUnfold truncate [] truncate.impl
+  newTrace_unfold : FuncUnfold newTrace [] newTrace.impl
+  newTraceContext_unfold : FuncUnfold newTraceContext [] newTraceContext.impl
+  newTraceEventLog_unfold : FuncUnfold newTraceEventLog [] newTraceEventLog.impl
   import_time_Assumption : _root_.Perennial.time.Assumptions
+  import_grpc_backoff_Assumption : _root_.Perennial.google_golang_org.grpc.backoff.Assumptions
   import_context_Assumption : _root_.Perennial.context.Assumptions
   import_io_Assumption : _root_.Perennial.io.Assumptions
   import_codes_Assumption : _root_.Perennial.google_golang_org.grpc.codes.Assumptions
-  import_status_Assumption : _root_.Perennial.google_golang_org.grpc.status.Assumptions
+  import_grpc_status_Assumption : _root_.Perennial.google_golang_org.grpc.status.Assumptions
+  import_errors_Assumption : _root_.Perennial.errors.Assumptions
+  import_fmt_Assumption : _root_.Perennial.fmt.Assumptions
   import_math_Assumption : _root_.Perennial.math.Assumptions
+  import_url_Assumption : _root_.Perennial.net.url.Assumptions
   import_strings_Assumption : _root_.Perennial.strings.Assumptions
   import_sync_Assumption : _root_.Perennial.sync.Assumptions
+  import_connectivity_Assumption : _root_.Perennial.google_golang_org.grpc.connectivity.Assumptions
   import_internal_Assumption : _root_.Perennial.google_golang_org.grpc.internal.Assumptions
   import_keepalive_Assumption : _root_.Perennial.google_golang_org.grpc.keepalive.Assumptions
   import_resolver_Assumption : _root_.Perennial.google_golang_org.grpc.resolver.Assumptions
+  import_passthrough_Assumption : _root_.Perennial.google_golang_org.grpc.internal.resolver.passthrough.Assumptions
+  import_unix_Assumption : _root_.Perennial.google_golang_org.grpc.internal.resolver.unix.Assumptions
+  import_dns_Assumption : _root_.Perennial.google_golang_org.grpc.resolver.dns.Assumptions
+  import_encoding_Assumption : _root_.Perennial.google_golang_org.grpc.encoding.Assumptions
+  import_encoding_proto_Assumption : _root_.Perennial.google_golang_org.grpc.encoding.proto.Assumptions
   import_mem_Assumption : _root_.Perennial.google_golang_org.grpc.mem.Assumptions
   import_net_Assumption : _root_.Perennial.net.Assumptions
+  import_channelz_Assumption : _root_.Perennial.google_golang_org.grpc.channelz.Assumptions
   import_credentials_Assumption : _root_.Perennial.google_golang_org.grpc.credentials.Assumptions
   import_insecure_Assumption : _root_.Perennial.google_golang_org.grpc.credentials.insecure.Assumptions
+  import_internal_backoff_Assumption : _root_.Perennial.google_golang_org.grpc.internal.backoff.Assumptions
+  import_binarylog_Assumption : _root_.Perennial.google_golang_org.grpc.internal.binarylog.Assumptions
   import_grpc_stats_Assumption : _root_.Perennial.google_golang_org.grpc.stats.Assumptions
+  import_os_Assumption : _root_.Perennial.os.Assumptions
+  import_networktype_Assumption : _root_.Perennial.google_golang_org.grpc.internal.transport.networktype.Assumptions
+  import_grpc_serviceconfig_Assumption : _root_.Perennial.google_golang_org.grpc.serviceconfig.Assumptions
   import_base64_Assumption : _root_.Perennial.encoding.base64.Assumptions
   import_strconv_Assumption : _root_.Perennial.strconv.Assumptions
+  import_utf8_Assumption : _root_.Perennial.unicode.utf8.Assumptions
   import_grpc_metadata_Assumption : _root_.Perennial.google_golang_org.grpc.metadata.Assumptions
   import_binary_Assumption : _root_.Perennial.encoding.binary.Assumptions
   import_grpcutil_Assumption : _root_.Perennial.google_golang_org.grpc.internal.grpcutil.Assumptions
   import_internal_metadata_Assumption : _root_.Perennial.google_golang_org.grpc.internal.metadata.Assumptions
+  import_internal_status_Assumption : _root_.Perennial.google_golang_org.grpc.internal.status.Assumptions
   import_peer_Assumption : _root_.Perennial.google_golang_org.grpc.peer.Assumptions
+  import_protobuf_proto_Assumption : _root_.Perennial.google_golang_org.protobuf.proto.Assumptions
+  import_gzip_Assumption : _root_.Perennial.compress.gzip.Assumptions
   import_grpclog_Assumption : _root_.Perennial.google_golang_org.grpc.grpclog.Assumptions
   import_grpcsync_Assumption : _root_.Perennial.google_golang_org.grpc.internal.grpcsync.Assumptions
   import_internal_stats_Assumption : _root_.Perennial.google_golang_org.grpc.internal.stats.Assumptions
+  import_tap_Assumption : _root_.Perennial.google_golang_org.grpc.tap.Assumptions
+  import_internal_serviceconfig_Assumption : _root_.Perennial.google_golang_org.grpc.internal.serviceconfig.Assumptions
+  import_atomic_Assumption : _root_.Perennial.sync.atomic.Assumptions
+  import_bytes_Assumption : _root_.Perennial.bytes.Assumptions
 
 attribute [instance] Assumptions.BackoffConfig_instance
   Assumptions.ConnectParams_instance
@@ -335,76 +537,278 @@ attribute [instance] Assumptions.BackoffConfig_instance
   Assumptions.payload_instance
   Assumptions.fmtStringer_instance
   Assumptions.stringer_instance
+  Assumptions.combine_unfold
+  Assumptions.Invoke_unfold
+  Assumptions.invoke_unfold
+  Assumptions.NewClient_unfold
   Assumptions.Dial_unfold
   Assumptions.DialContext_unfold
+  Assumptions.chainUnaryClientInterceptors_unfold
+  Assumptions.getChainUnaryInvoker_unfold
+  Assumptions.chainStreamClientInterceptors_unfold
+  Assumptions.getChainStreamer_unfold
+  Assumptions.newConnectivityStateManager_unfold
+  Assumptions.getMethodConfig_unfold
+  Assumptions.parseTarget_unfold
+  Assumptions.encodeAuthority_unfold
+  Assumptions.getCodec_unfold
   Assumptions.newCodecV0Bridge_unfold
+  Assumptions.newCodecV1Bridge_unfold
   Assumptions.«init.0_unfold»
+  Assumptions.newDisableGlobalDialOptions_unfold
   Assumptions.newFuncDialOption_unfold
+  Assumptions.newJoinDialOption_unfold
+  Assumptions.WithSharedWriteBuffer_unfold
+  Assumptions.WithWriteBufferSize_unfold
+  Assumptions.WithReadBufferSize_unfold
+  Assumptions.WithInitialWindowSize_unfold
+  Assumptions.WithInitialConnWindowSize_unfold
+  Assumptions.WithStaticStreamWindowSize_unfold
+  Assumptions.WithStaticConnWindowSize_unfold
+  Assumptions.WithMaxMsgSize_unfold
+  Assumptions.WithDefaultCallOptions_unfold
+  Assumptions.WithCodec_unfold
+  Assumptions.WithCompressor_unfold
+  Assumptions.WithDecompressor_unfold
+  Assumptions.WithConnectParams_unfold
+  Assumptions.WithBackoffMaxDelay_unfold
+  Assumptions.WithBackoffConfig_unfold
+  Assumptions.withBackoff_unfold
+  Assumptions.WithBlock_unfold
+  Assumptions.WithReturnConnectionError_unfold
   Assumptions.WithInsecure_unfold
   Assumptions.WithNoProxy_unfold
   Assumptions.WithLocalDNSResolution_unfold
   Assumptions.WithTransportCredentials_unfold
   Assumptions.WithPerRPCCredentials_unfold
+  Assumptions.WithCredentialsBundle_unfold
+  Assumptions.WithTimeout_unfold
+  Assumptions.WithContextDialer_unfold
+  Assumptions.WithDialer_unfold
+  Assumptions.WithStatsHandler_unfold
+  Assumptions.withBinaryLogger_unfold
+  Assumptions.FailOnNonTempDialError_unfold
+  Assumptions.WithUserAgent_unfold
+  Assumptions.WithKeepaliveParams_unfold
   Assumptions.WithUnaryInterceptor_unfold
+  Assumptions.WithChainUnaryInterceptor_unfold
   Assumptions.WithStreamInterceptor_unfold
+  Assumptions.WithChainStreamInterceptor_unfold
+  Assumptions.WithAuthority_unfold
+  Assumptions.WithChannelzParentID_unfold
+  Assumptions.WithDisableServiceConfig_unfold
+  Assumptions.WithDefaultServiceConfig_unfold
+  Assumptions.WithDisableRetry_unfold
+  Assumptions.WithMaxHeaderListSize_unfold
+  Assumptions.WithDisableHealthCheck_unfold
+  Assumptions.defaultDialOptions_unfold
+  Assumptions.withMinConnectDeadline_unfold
   Assumptions.withDefaultScheme_unfold
   Assumptions.WithResolvers_unfold
+  Assumptions.WithIdleTimeout_unfold
+  Assumptions.WithMaxCallAttempts_unfold
+  Assumptions.withBufferPool_unfold
+  Assumptions.stuck_unfold
+  Assumptions.modelChoose_unfold
+  Assumptions.modelChooseN_unfold
+  Assumptions.modelChooseLength_unfold
+  Assumptions.modelChooseMessage_unfold
+  Assumptions.modelChooseAddr_unfold
+  Assumptions.modelNoteDial_unfold
+  Assumptions.newCCResolverWrapper_unfold
+  Assumptions.abandonDial_unfold
   Assumptions.isReservedHeader_unfold
+  Assumptions.isWhitelistedHeader_unfold
   Assumptions.encodeBinHeader_unfold
+  Assumptions.decodeBinHeader_unfold
   Assumptions.encodeMetadataHeader_unfold
+  Assumptions.decodeMetadataHeader_unfold
+  Assumptions.timeoutUnitToDuration_unfold
+  Assumptions.decodeTimeout_unfold
+  Assumptions.encodeGrpcMessage_unfold
+  Assumptions.encodeGrpcMessageUnchecked_unfold
+  Assumptions.decodeGrpcMessage_unfold
+  Assumptions.decodeGrpcMessageUnchecked_unfold
+  Assumptions.appendHeaderFieldsFromMD_unfold
+  Assumptions.contextErr_unfold
+  Assumptions.transportFailure_unfold
+  Assumptions.newRecvQueue_unfold
+  Assumptions.newClientTransportStream_unfold
   Assumptions.createHeaderFields_unfold
+  Assumptions.newServerTransport_unfold
+  Assumptions.readFull_unfold
+  Assumptions.readFrameKind_unfold
   Assumptions.headerListTooLarge_unfold
   Assumptions.appendOversizedBlock_unfold
   Assumptions.appendHeaderBlock_unfold
+  Assumptions.readHeaderBlock_unfold
+  Assumptions.cutString_unfold
   Assumptions.appendData_unfold
+  Assumptions.readData_unfold
+  Assumptions.errCodeString_unfold
   Assumptions.appendReset_unfold
+  Assumptions.readPreface_unfold
   Assumptions.«init.1_unfold»
+  Assumptions.NewGZIPCompressor_unfold
+  Assumptions.NewGZIPCompressorWithLevel_unfold
+  Assumptions.NewGZIPDecompressor_unfold
+  Assumptions.acceptedCompressorAllows_unfold
+  Assumptions.defaultCallInfo_unfold
+  Assumptions.newAcceptedCompressionConfig_unfold
   Assumptions.StaticMethod_unfold
+  Assumptions.Header_unfold
+  Assumptions.Trailer_unfold
   Assumptions.Peer_unfold
   Assumptions.WaitForReady_unfold
+  Assumptions.FailFast_unfold
+  Assumptions.OnFinish_unfold
   Assumptions.MaxCallRecvMsgSize_unfold
+  Assumptions.CallAuthority_unfold
   Assumptions.MaxCallSendMsgSize_unfold
+  Assumptions.PerRPCCredentials_unfold
+  Assumptions.UseCompressor_unfold
+  Assumptions.acceptCompressors_unfold
+  Assumptions.CallContentSubtype_unfold
+  Assumptions.ForceCodec_unfold
+  Assumptions.ForceCodecV2_unfold
+  Assumptions.CallCustomCodec_unfold
+  Assumptions.MaxRetryRPCBufferSize_unfold
+  Assumptions.encode_unfold
+  Assumptions.compress_unfold
+  Assumptions.msgHeader_unfold
+  Assumptions.outPayload_unfold
+  Assumptions.checkRecvPayload_unfold
+  Assumptions.recvAndDecompress_unfold
+  Assumptions.decompress_unfold
+  Assumptions.recv_unfold
+  Assumptions.newContextWithRPCInfo_unfold
+  Assumptions.rpcInfoFromContext_unfold
+  Assumptions.Code_unfold
+  Assumptions.ErrorDesc_unfold
+  Assumptions.Errorf_unfold
+  Assumptions.toRPCErr_unfold
+  Assumptions.setCallInfoCodec_unfold
   Assumptions.«init.2_unfold»
   Assumptions.newFuncServerOption_unfold
+  Assumptions.newJoinServerOption_unfold
+  Assumptions.SharedWriteBuffer_unfold
+  Assumptions.WriteBufferSize_unfold
+  Assumptions.ReadBufferSize_unfold
+  Assumptions.InitialWindowSize_unfold
+  Assumptions.InitialConnWindowSize_unfold
+  Assumptions.StaticStreamWindowSize_unfold
+  Assumptions.StaticConnWindowSize_unfold
+  Assumptions.KeepaliveParams_unfold
   Assumptions.KeepaliveEnforcementPolicy_unfold
   Assumptions.CustomCodec_unfold
+  Assumptions.ForceServerCodec_unfold
+  Assumptions.ForceServerCodecV2_unfold
+  Assumptions.RPCCompressor_unfold
+  Assumptions.RPCDecompressor_unfold
+  Assumptions.MaxMsgSize_unfold
   Assumptions.MaxRecvMsgSize_unfold
   Assumptions.MaxSendMsgSize_unfold
   Assumptions.MaxConcurrentStreams_unfold
+  Assumptions.Creds_unfold
+  Assumptions.UnaryInterceptor_unfold
   Assumptions.ChainUnaryInterceptor_unfold
+  Assumptions.StreamInterceptor_unfold
   Assumptions.ChainStreamInterceptor_unfold
+  Assumptions.InTapHandle_unfold
   Assumptions.StatsHandler_unfold
+  Assumptions.binaryLogger_unfold
+  Assumptions.UnknownServiceHandler_unfold
+  Assumptions.ConnectionTimeout_unfold
+  Assumptions.MaxHeaderListSize_unfold
+  Assumptions.HeaderTableSize_unfold
+  Assumptions.NumStreamWorkers_unfold
+  Assumptions.WaitForHandlers_unfold
+  Assumptions.bufferPool_unfold
+  Assumptions.xdsFilterWrapperOption_unfold
   Assumptions.NewServer_unfold
   Assumptions.chainUnaryServerInterceptors_unfold
   Assumptions.chainUnaryInterceptors_unfold
+  Assumptions.getChainUnaryHandler_unfold
   Assumptions.chainStreamServerInterceptors_unfold
   Assumptions.chainStreamInterceptors_unfold
+  Assumptions.getChainStreamHandler_unfold
+  Assumptions.NewContextWithServerTransportStream_unfold
+  Assumptions.ServerTransportStreamFromContext_unfold
+  Assumptions.serverFromContext_unfold
+  Assumptions.contextWithServer_unfold
+  Assumptions.SetHeader_unfold
+  Assumptions.SendHeader_unfold
+  Assumptions.SetSendCompressor_unfold
+  Assumptions.ClientSupportedCompressors_unfold
+  Assumptions.SetTrailer_unfold
+  Assumptions.Method_unfold
+  Assumptions.validateSendCompressor_unfold
+  Assumptions.minPointers_unfold
+  Assumptions.getMaxSize_unfold
+  Assumptions.newInt_unfold
+  Assumptions.parseServiceConfig_unfold
+  Assumptions.defaultStreamInterceptor_unfold
+  Assumptions.NewClientStream_unfold
+  Assumptions.endOfClientStream_unfold
+  Assumptions.newClientStream_unfold
+  Assumptions.newClientStreamWithParams_unfold
+  Assumptions.MethodFromServerStream_unfold
+  Assumptions.prepareMsg_unfold
+  Assumptions.methodFamily_unfold
+  Assumptions.truncate_unfold
+  Assumptions.newTrace_unfold
+  Assumptions.newTraceContext_unfold
+  Assumptions.newTraceEventLog_unfold
   Assumptions.import_time_Assumption
+  Assumptions.import_grpc_backoff_Assumption
   Assumptions.import_context_Assumption
   Assumptions.import_io_Assumption
   Assumptions.import_codes_Assumption
-  Assumptions.import_status_Assumption
+  Assumptions.import_grpc_status_Assumption
+  Assumptions.import_errors_Assumption
+  Assumptions.import_fmt_Assumption
   Assumptions.import_math_Assumption
+  Assumptions.import_url_Assumption
   Assumptions.import_strings_Assumption
   Assumptions.import_sync_Assumption
+  Assumptions.import_connectivity_Assumption
   Assumptions.import_internal_Assumption
   Assumptions.import_keepalive_Assumption
   Assumptions.import_resolver_Assumption
+  Assumptions.import_passthrough_Assumption
+  Assumptions.import_unix_Assumption
+  Assumptions.import_dns_Assumption
+  Assumptions.import_encoding_Assumption
+  Assumptions.import_encoding_proto_Assumption
   Assumptions.import_mem_Assumption
   Assumptions.import_net_Assumption
+  Assumptions.import_channelz_Assumption
   Assumptions.import_credentials_Assumption
   Assumptions.import_insecure_Assumption
+  Assumptions.import_internal_backoff_Assumption
+  Assumptions.import_binarylog_Assumption
   Assumptions.import_grpc_stats_Assumption
+  Assumptions.import_os_Assumption
+  Assumptions.import_networktype_Assumption
+  Assumptions.import_grpc_serviceconfig_Assumption
   Assumptions.import_base64_Assumption
   Assumptions.import_strconv_Assumption
+  Assumptions.import_utf8_Assumption
   Assumptions.import_grpc_metadata_Assumption
   Assumptions.import_binary_Assumption
   Assumptions.import_grpcutil_Assumption
   Assumptions.import_internal_metadata_Assumption
+  Assumptions.import_internal_status_Assumption
   Assumptions.import_peer_Assumption
+  Assumptions.import_protobuf_proto_Assumption
+  Assumptions.import_gzip_Assumption
   Assumptions.import_grpclog_Assumption
   Assumptions.import_grpcsync_Assumption
   Assumptions.import_internal_stats_Assumption
+  Assumptions.import_tap_Assumption
+  Assumptions.import_internal_serviceconfig_Assumption
+  Assumptions.import_atomic_Assumption
+  Assumptions.import_bytes_Assumption
 
 end google_golang_org.grpc
 

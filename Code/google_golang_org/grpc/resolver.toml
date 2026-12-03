@@ -4,8 +4,14 @@
 # (types only), so that `ClientConn` and `State` are translated: the types of the fields of the
 # manual resolver etcd's resolver embeds (`resolver/manual.toml`); its package variables `m` and
 # `defaultScheme` with their initializers (the package is now in the closure).
-translate = ["!*", "m", "defaultScheme"]
-imports = ["!*", "google.golang.org/grpc/serviceconfig", "google.golang.org/grpc/attributes"]
+translate = ["!*", "m", "defaultScheme", "Register"]
+imports = ["!*", "google.golang.org/grpc/serviceconfig", "google.golang.org/grpc/attributes",
+  # (grpc-model, 2026-12-02) `Target.URL`'s type, so that `Target` is translated, not axiomatized
+  "net/url",
+  # (grpc-model M2, 2026-12-02) the types of `BuildOptions`' fields (`DialCreds`, `CredsBundle`, `Dialer`,
+  # `MetricsRecorder`), so that `BuildOptions`, which the dial path builds (`exitIdleMode`), is translated,
+  # not axiomatized
+  "context", "net", "google.golang.org/grpc/credentials", "google.golang.org/grpc/experimental/stats"]
 
 # translate the definitions of all type declarations goose supports
 translate_types = true

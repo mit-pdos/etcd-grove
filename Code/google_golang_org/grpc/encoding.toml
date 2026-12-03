@@ -1,0 +1,6 @@
+# (grpc-model, 2026-12-02, #81 G0) names only: what the grpc model's call path, translated with its
+# bodies, names; its functions are given bodies when a proof reaches them.
+translate = ["!*", "registeredCompressor", "registeredCodecs", "init.0", "RegisterCodecV2"]
+imports = ["!*", "io", "google.golang.org/grpc/mem", "strings", "google.golang.org/grpc/encoding/internal", "google.golang.org/grpc/internal/grpcutil", "slices"]
+
+translate_types = true
