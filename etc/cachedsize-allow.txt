@@ -486,6 +486,41 @@ spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseRevokeResponse__PbModelSize.l
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/DeleteRangeResponse__PbModelAppend.lean DeleteRangeResponse.PbModelAppend.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/DeleteRangeResponse__PbModelSize.lean DeleteRangeResponse.PbModelSize.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/DeleteRangeResponse__PbModelSize.lean DeleteRangeResponse.PbModelSize.specOwned 1
+# (#37 S4.3 batch B, branch pb37-s43b) RangeResponse (Header, a repeated KeyValue, two scalars),
+# LeaseGrantResponse (Header, three scalars, one a string): DeleteRangeResponse's argument, unchanged: the frozen
+# Size.spec refuses cached = true without the witness, which covers Header's cache and (RangeResponse) every
+# element's; the scalars are read from the frozen fields; a recompute stores the exact size computed from the
+# frozen fields and the sub-messages' carriers; specOwned's cached calls read the owned level and the frozen
+# sub-messages under their witnesses.
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/RangeResponse__PbModelAppend.lean RangeResponse.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/RangeResponse__PbModelSize.lean RangeResponse.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/RangeResponse__PbModelSize.lean RangeResponse.PbModelSize.specOwned 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseGrantResponse__PbModelAppend.lean LeaseGrantResponse.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseGrantResponse__PbModelSize.lean LeaseGrantResponse.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseGrantResponse__PbModelSize.lean LeaseGrantResponse.PbModelSize.specOwned 1
+# RangeRequest (flat: thirteen scalar and bytes fields, no message field): batch A's flat argument, unchanged: its
+# frozen Size claims nothing of a cached result without its witness, a recompute stores the exact size, its
+# Append reads no cache.
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/RangeRequest__PbModelAppend.lean RangeRequest.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/RangeRequest__PbModelSize.lean RangeRequest.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/RangeRequest__PbModelSize.lean RangeRequest.PbModelSize.specOwned 1
+# LeaseTimeToLiveRequest, LeaseKeepAliveRequest (flat) and AuthUserAddResponse, AuthRoleAddResponse,
+# LeaseKeepAliveResponse (Header and scalars): batch A's flat and one-sub-message arguments, unchanged.
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseTimeToLiveRequest__PbModelAppend.lean LeaseTimeToLiveRequest.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseTimeToLiveRequest__PbModelSize.lean LeaseTimeToLiveRequest.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseTimeToLiveRequest__PbModelSize.lean LeaseTimeToLiveRequest.PbModelSize.specOwned 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseKeepAliveRequest__PbModelAppend.lean LeaseKeepAliveRequest.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseKeepAliveRequest__PbModelSize.lean LeaseKeepAliveRequest.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseKeepAliveRequest__PbModelSize.lean LeaseKeepAliveRequest.PbModelSize.specOwned 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthUserAddResponse__PbModelAppend.lean AuthUserAddResponse.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthUserAddResponse__PbModelSize.lean AuthUserAddResponse.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthUserAddResponse__PbModelSize.lean AuthUserAddResponse.PbModelSize.specOwned 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleAddResponse__PbModelAppend.lean AuthRoleAddResponse.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleAddResponse__PbModelSize.lean AuthRoleAddResponse.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleAddResponse__PbModelSize.lean AuthRoleAddResponse.PbModelSize.specOwned 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseKeepAliveResponse__PbModelAppend.lean LeaseKeepAliveResponse.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseKeepAliveResponse__PbModelSize.lean LeaseKeepAliveResponse.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseKeepAliveResponse__PbModelSize.lean LeaseKeepAliveResponse.PbModelSize.specOwned 1
 # (#37 S5, branch pb37-cb) the specs of QuePaxa's client.ClientBatch and ClientBatch_SingleMessage generated
 # PbModelSize/PbModelAppend: specs of the methods (proved), no other caller but pbClientBatchC_codecOk and each other.
 # Both size specs refuse cached = true without the witness (`cached = true -> fr = true`), which covers the level's

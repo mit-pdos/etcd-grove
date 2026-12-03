@@ -1,0 +1,59 @@
+/-
+`(*etcdserverpb.LeaseKeepAliveRequest).PbModelSize(cached)` (the protobuf model's size method, `pbmodel_gen.go`;
+#37 S4.3 batch B, by the S4.1 recipe), as `raftpb.Entry`'s (`spec`) and on an owned message (`specOwned`).
+
+- `spec`, on a frozen `LeaseKeepAliveRequest` holding exactly `c` (`leaseKeepAliveReqRoC`, the size cache in `pbMsg`'s
+  invariant with its flag): uncached, it returns `c`'s size (`leaseKeepAliveReqSize`, the length of `leaseKeepAliveReqEnc c`),
+  stores the cache (`cacheStore`) atomically and sets the flag, leaving the message fresh for good
+  (`leaseKeepAliveReqFresh`); cached, it returns the cache minus one if above 0, else recomputes, so nothing is
+  claimed of its result unless the caller holds `leaseKeepAliveReqFresh` (`fr`). The size is claimed when it fits
+  an `int` (a premise of the post).
+- `specOwned`, on an owned `LeaseKeepAliveRequest` holding `c` with the cache `sc` (`leaseKeepAliveReqOwnAt`): uncached, or
+  cached with `sc` already `cacheStore` of the size, it returns the size and leaves the cache
+  `cacheStore` of it (when the size fits an `int`).
+Lean-first.
+-/
+module
+
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbLeaseKeepAliveRequest
+
+@[expose] public section
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+
+open Iris Iris.BI go_etcd_io.etcd.api.v3 EtcdPb
+
+section spec
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+
+/-- See the file header. -/
+abbrev LeaseKeepAliveRequest.PbModelSize.spec : Prop :=
+  ∀ (l : Loc) (c : LeaseKeepAliveReqC) (cached fr : Bool),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ leaseKeepAliveReqRoC (GF := GF) l c ∗
+      (if fr then leaseKeepAliveReqFresh l c else True) }}
+    (App (Val (l @!! go.GoType.PointerType etcdserverpb.LeaseKeepAliveRequest.ty @!! go!"PbModelSize"))
+      (Val #cached))
+  {{ (n : w64), RET #n; ⌜(cached = false ∨ fr = true) → leaseKeepAliveReqSize c < 2 ^ 63 →
+        sint.Z n = leaseKeepAliveReqSize c⌝ ∗
+      (⌜cached = false ∧ leaseKeepAliveReqSize c < 2 ^ 63⌝ -∗ leaseKeepAliveReqFresh l c) }}
+
+/-- See the file header. -/
+abbrev LeaseKeepAliveRequest.PbModelSize.specOwned : Prop :=
+  ∀ (l : Loc) (c : LeaseKeepAliveReqC) (sc : w32) (cached : Bool),
+  (cached = true → sc = cacheStore (leaseKeepAliveReqSize c)) →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ leaseKeepAliveReqOwnAt (GF := GF) l c sc }}
+    (App (Val (l @!! go.GoType.PointerType etcdserverpb.LeaseKeepAliveRequest.ty @!! go!"PbModelSize"))
+      (Val #cached))
+  {{ (n : w64), RET #n; ∃ sc' : w32, leaseKeepAliveReqOwnAt l c sc' ∗
+      ⌜leaseKeepAliveReqSize c < 2 ^ 63 → sint.Z n = leaseKeepAliveReqSize c ∧ sc' = cacheStore (leaseKeepAliveReqSize c)⌝ }}
+
+end spec
+
+end EtcdGrove
+end Perennial

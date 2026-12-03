@@ -43983,6 +43983,66 @@ caller map 7374827898); ledger 2026-12-03.
 - **Trust.** One axiom fewer (`proto.MarshalConfChangeV2.wp_proof`: the baseline and the collections naming it);
   no axiom, `sorry`, opaque, `TrustedCode` or top-level premise added.
 
+## The protobuf boundary's stage S4.3 batch B: `RangeResponse`, `LeaseGrantResponse`, `RangeRequest` by S4.1's recipe, the scalars joined (2026-12-03 · #37 S4.3 · branch `pb37-s43b/2026-12-03`, helper pb37-h-s43b)
+
+Continues batch A (above). `PbCodecOk` and `PbOwnedOk` proved and closed over the methods' proofs
+(`Pb<T>CodecOkLinked.lean`, `#print axioms`: Lean's only) at `RangeResponse` (`pbRangeRespC`, `pbRangeRespO`),
+`LeaseGrantResponse` (`pbLeaseGrantRespC`, `pbLeaseGrantRespO`) and `RangeRequest` (`pbRangeReqC`, `pbRangeReqO`). None registered in `pbModelOf`; nothing of
+grpc's touched; `PbCodecOk`/`pbRegistryOk`/`PbModelC`/`PbOwned`/`PbOwnedOk` text unchanged.
+
+- **The scalars after a loop, and many scalars, joined (`wp_join`, as `raftpb.Message`'s encoder proofs)**: the size
+  proof claims, after each field's `if`, the running sum so far under the size bound (`R_k := ∃ nv, n ↦ nv ∗ m ↦ l ∗
+  ⌜size < 2^63 → sint.Z nv = S_k⌝`), so the code after it is proved once: `RangeResponse.PbModelSize` checks in
+  about 15 s (it ran for over 40 minutes unfinished with batch A's per-path tails, `More` × `Count` × the cache's
+  two arms after the loop). `RangeRequest`'s 13 fields (2^13 paths
+  per method in batch A's recipe) are joined the same way in its `PbModelSize` (frozen and owned, about 30 s),
+  `PbModelAppend` (the buffer holding the encoding so far, `bs ++ E_1 ++ … ++ E_k`, with each field's `if` left in
+  `E_j` and resolved in its case) and `PbModelMergeFrom` (the struct merged so far: the bytes fields' and unknown
+  fields' ownership and the scalars' values, merged up to field `k`, as of the destination after).
+- **`RangeRequest`'s files are generated** by the helper's scratch `genrr.py` (batch A's `genflat.py` plus a
+  `genrr_over.py` of overrides: substitution, as batch A's, nothing checked in): its wire proofs are linear in the
+  field list (per-field `encFields`/`foldl` lemmas composed, `congr 1` field by field) where batch A's templates
+  case-split every field's zero-ness; its `known_rangeReq` (a 13-field disjunction for `omega`) takes a raised
+  heartbeat budget. **`int32` enums** (`SortOrder`, `SortTarget`) as raft's `Entry.Type`: written sign-extended
+  (`varF n (uint.nat (W64 (sint.Z t)))`, the generated `uint64(int64(m.SortOrder))`), read truncated
+  (`BitVec.ofNat 32 n`, `int32(v)`), round trip `rangeReq_ofNat_sext`, `W64 (sint.Z t) = 0 ↔ t = 0`
+  (`rangeReq_sext_eq_zero`), proved by `omega` over `toInt`, not `bv_decide` (whose `Lean.ofReduceBool` and
+  `_native` axioms would join the trust base; raft's `ofNat_enumVarint` uses it). An enum re-encodes in up to twice
+  the bytes it was read from (a 5-byte varint at or above `2^31` re-encodes in 10: `rangeReq_sextSize_le`, raft's
+  `enumSize_le`), so the decoded size bound is `rangeReqSize c ≤ 2 * bs.length` (what `PbCodecOk` asks), the step
+  bound `size c1 + 2·rest ≤ size c + 2·(tag + consumed)`.
+- **Close each join case with its own lemma, never `first | exact A | exact B`**: `wp_join`'s cases come
+  else-branch first, and a step lemma whose `w64` sum does not match the case's (`nv + W64 1 + W64 (varintSize 1)`
+  against `nv`, or `uint.nat ?e` against `1`) is not a cheap failure: the unifier unfolds BitVec arithmetic for
+  minutes (the parked proof's `simp [*]` fallback ran to its 4·10⁸-heartbeat budget). Each case is closed by the
+  lemma of its branch, guarded where needed by a cheap check (`rc.more = true` by `rfl`); a case in which
+  `wp_if_destruct` substituted the field (`more := false`, `id := W64 0`) must not name the variable.
+- **The first proto3 string (`LeaseGrantResponse.error`)**: the content holds its bytes; the encoder writes it as a
+  `bytes` record; protobuf-go checks UTF-8 on both sides, so the model's `marshals m := utf8Valid m.error = true`
+  (`pbLeaseGrantRespC_marshals`), the decoder's known case is `none` on an invalid string (`leaseGrantRespApplyK`),
+  the round trip `leaseGrantRespDecodeC_enc` takes the validity, and the decoded content has it
+  (`leaseGrantRespDecodeC_valid`). The methods use pbcodec's proved `AppendString`/`ValidString` (the append's check
+  passes under the `marshals` premise of the append contracts) and `ValidUTF8` with `bytes_to_string`
+  (`DecodeField`, as QuePaxa's `ClientBatch_SingleMessage`); `MergeFrom` tests `len(src.Error) > 0` with
+  `strings.wp_string_len`. A Go string field is a value: frozen `↦□`, owned `↦`, no slice ownership.
+- **`RangeResponse`'s parked proofs** (batch A's helper's scratch) were written against an earlier field order
+  (`DeleteRangeResponse`'s `Header`, `Deleted`, `PrevKvs`): the content patterns and the frozen-fields pattern are
+  now `RangeResponse`'s; otherwise as parked.
+- **After pb37-pbfix** (merged from `lean`): the new witnesses carry no `isPkgInit sync/atomic` (the append contracts
+  take it), as the other etcd types'.
+- **Five more, by renaming**: `LeaseTimeToLiveRequest` (`pbLeaseTTLReqC`; `CompactionRequest`'s files: `int64 ID`, `bool
+  Keys`), `LeaseKeepAliveRequest` (`pbLeaseKeepAliveReqC`; `LeaseRevokeRequest`'s), `AuthUserAddResponse` and
+  `AuthRoleAddResponse` (`pbAuthUserAddRespC`, `pbAuthRoleAddRespC`; `CompactionResponse`'s), `LeaseKeepAliveResponse`
+  (`pbLeaseKeepAliveRespC`; `LeaseGrantResponse`'s without the string), with their schemas generated (`TYPES_ETCD`);
+  `PbCodecOk` and `PbOwnedOk` closed at each (Lean's axioms only).
+- **Not done** (the batch's list): `LeaseTimeToLiveResponse` (a `repeated bytes` field, `keys`: a shape the recipe lacks,
+  a slice of byte slices each owned), `LeaseLeasesRequest` (no field: the templates assume one), `LeaseLeasesResponse`
+  (a repeated `LeaseStatus`, whose own wire model comes first), `AuthenticateRequest`, `AuthenticateResponse`,
+  `AuthUserAddRequest`, `AuthRoleAddRequest` (proto3 strings in flat types or beside the header: `LeaseGrantResponse`'s
+  string shape, not yet templated; `AuthUserAddRequest` also has a sub-message, `UserAddOptions`), and the shapes the
+  brief excludes (oneofs, maps, recursion: `TxnRequest`, `RequestOp`, `ResponseOp`, `Compare`, `WatchRequest`).
+- **The size-cache argument** (`etc/cachedsize-allow.txt`): batch A's, unchanged; the new specs listed with it.
+
 ## The protobuf boundary: `PbCodecOk` at QuePaxa's `ClientBatch` (2026-12-03 · #37 S5 · branch `pb37-cb/2026-12-03`, helper pb37-h-cb)
 
 The last registered type `pbRegistryOk` claimed `PbCodecOk` of without a proof: QuePaxa's `client.ClientBatch`
