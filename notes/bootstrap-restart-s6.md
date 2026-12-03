@@ -71,6 +71,16 @@ nothing of S6's plan is left on this branch.
   |NC={⊤}=> ∃ Dj Rj, snapHeld (snapDBPath … j') Dj Rj ∗ ⌜metaIs Dj (j', metaTermOf Dj)⌝ ∗ (⌜j' = 0⌝ ∨ □ srvCIPair
   γ.cl j' …)) ∗ threadTok`, and (first case only) the premise `nt = false → snapOpensOk`.
 - **`tornObl`** deleted (false of Go, unused).
+- **G12c** (provisional, coordinator-E, asked on #50; its own commit), `bootstrapCrashContract`'s pure premise, both
+  cases. Before (`.kept`): `… γ.cl.bootLen ≤ uint.nat i ∧ 0 < γ.cl.bootLen ∧ bootCfgOk cfg ∧ …`; (`.recover`): `…
+  walReadFacts σ ∧ γ.cl.bootLen ≤ σ.commit ∧ (σ.b = 0 → σ.base.term' = W64 0) ∧ …`. After (`.kept`): `… 0 <
+  γ.cl.bootLen ∧ γ.cl.bootLen = γ.boot.length ∧ bootCfgOk cfg ∧ …`; (`.recover`): `… γ.cl.bootLen ≤ σ.commit ∧
+  γ.cl.bootLen = γ.boot.length ∧ (σ.b = 0 → …) ∧ …`. The cores (`specRestartBranchAt`, after `0 < γ.cl.bootLen →`;
+  `specRestartRecoverAt`, after `metaIs D (i, metaTermOf D) →`) take it as a premise, which `kept_of_core` and
+  `recover_of_core` pass. Why: the contract's bootstrap-log bounds are over the cluster (`γ.cl.bootLen`, sealed), the
+  image tie `bootClusterImageR` over the server's log (`γ.boot`), and nothing in the contract or the cores related
+  them, so G12b's premise could not be passed. True of every reachable state: the crash image's producer has it from
+  `srvClusterOk`'s J8b conjunct (`SrvRaftLog.lean:957`), as G13's `0 < bootLen`.
 - **The fold**, `bootstrapBackend.specRestartAt`. Before: `specRestartAt Fw`. After: `specRestartAt nt Fw Ph Tk` (above);
   `tornObl` before `specRestartAt walFilesRT`, after `specRestartAt true walFilesRT (fun _ => True) (fun _ => False)`.
 

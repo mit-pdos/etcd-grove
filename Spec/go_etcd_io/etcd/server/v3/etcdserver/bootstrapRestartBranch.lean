@@ -63,6 +63,8 @@ abbrev bootstrap.specRestartBranchAt (nt : Bool) (Fw : WalA GF → w64 → w64 �
     ps ≠ [] → ps.Nodup → W64 0 ∉ ps → id ∈ ps → srvBootLogOk ps γ.boot →
     -- (G13, tenth session; reported, see the file header) the cluster's bootstrap log is not empty
     0 < γ.cl.bootLen →
+    -- (G12c, S6, 2026-12-03, provisional) the cluster's bootstrap log the server's (the contract's)
+    γ.cl.bootLen = γ.boot.length →
     id = bootGo.id cfg U → bootGo.idRaftOk cfg U →
     (∀ f ∈ ps, ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs = some (dir f)) →
     -- the crash contract's first case
@@ -138,6 +140,8 @@ abbrev bootstrap.specRestartRecoverAt (nt : Bool) (Fw : WalA GF → w64 → w64 
     (∀ f ∈ ps, ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs = some (dir f)) →
     -- (G14, eleventh session; the contract's since its decision) the old backend's meta keys at its stored term
     metaIs D (i, metaTermOf D) →
+    -- (G12c, S6, 2026-12-03, provisional) the cluster's bootstrap log the server's (the contract's)
+    γ.cl.bootLen = γ.boot.length →
     -- the crash contract's second case
     uint.nat i < σ.b ∧ uint.nat j = σ.b ∧
       backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
@@ -222,8 +226,8 @@ theorem bootstrapCrashContract.kept_of_core [ReceiptBoundLe GF (2 ^ 60)]
   unfold bootstrapCrashContract.kept
   imodintro
   iintro %σ %Hs %i %L %D %M %a %Hp
-  obtain ⟨h1, h2, h3, h4, h5, h6, hpos, h7, h8, h9, h10, hso, h11, h12, h13, h14, h15, h16⟩ := Hp
-  have hc := h cfg U γ id N dir ps σ Hs i L D M a walFilesRT_opens Hvs Hvsb Hpsne Hpsnd Hps0 Hidps Hlog hpos Hid
+  obtain ⟨h1, h2, h3, h4, h5, h6, hpos, hbl, h7, h8, h9, h10, hso, h11, h12, h13, h14, h15, h16⟩ := Hp
+  have hc := h cfg U γ id N dir ps σ Hs i L D M a walFilesRT_opens Hvs Hvsb Hpsne Hpsnd Hps0 Hidps Hlog hpos hbl Hid
     HidOk Hdir ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16⟩ (fun _ => hso)
   ihave Hc := hc $$ Hpkg
   unfold srvFilesRTA
@@ -264,9 +268,9 @@ theorem bootstrapCrashContract.recover_of_core [ReceiptBoundLe GF (2 ^ 60)]
   unfold bootstrapCrashContract.recover
   imodintro
   iintro %σ %Hs %i %D %j %Ls %Ds %M %R' %a %Hp
-  obtain ⟨h1, h2, hmeta, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18⟩ := Hp
+  obtain ⟨h1, h2, hmeta, h4, h5, hbl, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18⟩ := Hp
   have hc := h cfg U γ id N dir ps σ Hs i D j Ls Ds M R' a walFilesRT_opens Hvs Hvsb Hpsne Hpsnd Hps0 Hidps Hlog
-    Hid HidOk Hdir hmeta
+    Hid HidOk Hdir hmeta hbl
     ⟨h1, h2, hmeta.1, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18⟩
   ihave Hc := hc $$ Hpkg
   unfold srvFilesRTA

@@ -184,6 +184,8 @@ def bootstrapCrashContract.kept (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
       -- (G13, bootstrap restart S5, 2026-12-03, the coordinator's decision) the bootstrap log not empty (see the
       -- docstring): `wal.Exist`/`wal.Unsaved` answer as a restart needs only on files whose commit is above `0`
       0 < γ.cl.bootLen ∧
+      -- (G12c, S6, 2026-12-03, provisional, asked on #50) the cluster's bootstrap log the server's (see the docstring)
+      γ.cl.bootLen = γ.boot.length ∧
       bootCfgOk cfg ∧ cfg.ForceNewCluster' = false ∧ cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' ∧
       storage.dbOpensOk ∧
       -- (S6, P5(d), 2026-12-03, `notes/bootstrap-restart-s6.md`) the snapshot directory's reads, the rename and the old
@@ -241,6 +243,8 @@ def bootstrapCrashContract.recover (cfg : go_etcd_io.etcd.server.v3.config.Serve
       -- term (see the docstring): `bootstrapBackend` opens it, and reads its pair, before the recovery replaces it
       metaIs D (i, metaTermOf D) ∧
       walReadFacts σ ∧ γ.cl.bootLen ≤ σ.commit ∧
+      -- (G12c, S6, 2026-12-03, provisional, asked on #50) as case 1's
+      γ.cl.bootLen = γ.boot.length ∧
       -- (B4, bootstrap restart S5, 2026-12-03) as case 1's
       (σ.b = 0 → σ.base.term' = W64 0) ∧
       bootCfgOk cfg ∧ cfg.ForceNewCluster' = false ∧ cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' ∧
@@ -369,6 +373,13 @@ non-empty (`0 < γ.cl.bootLen`): with `bootLen ≤ σ.commit` it makes the files
 `false`: `walFilesFactsC_not_blank`). True of every reachable state: each cluster boots with at least one member, and
 `srvRaftLogInv_bootLen_pos` derives it from the server's raft invariant, which the crash image's producer holds. (The
 second case needs no such conjunct: `i < σ.b ≤ σ.commit` makes the commit positive.)
+
+(G12c, S6, 2026-12-03, provisional: coordinator-E, asked on #50; `notes/bootstrap-restart-s6.md`, Packet) Both cases
+take the cluster's bootstrap log to be the server's (`γ.cl.bootLen = γ.boot.length`): the contract states its
+bootstrap-log bounds over the cluster (`γ.cl.bootLen`, sealed) and the image tie `bootClusterImageR` over the server's
+log (`γ.boot`), and nothing else in the contract relates them. True of every reachable state: the crash image's
+producer has it from `srvClusterOk`'s J8b conjunct (`SrvRaftLog.lean`, `⌜γ.raft.cl.bootLen = γ.raft.boot.length⌝`),
+as G13's `0 < bootLen` from `srvRaftLogInv_bootLen_pos`.
 
 (G14, bootstrap restart S5, 2026-12-03, the coordinator's decision; until then the second case was false of Go) The
 second case takes the old backend's meta keys at its stored term (`metaIs D (i, metaTermOf D)`, in place of the

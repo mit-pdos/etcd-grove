@@ -8,6 +8,20 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-03: `bootstrapCrashContract` did not relate the cluster's bootstrap log to the server's (#34 bootstrap restart S6, G12c)
+
+- **Spec.** `bootstrapCrashContract.kept`/`.recover` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/InvCrashImage.lean`),
+  the cores `bootstrap.specRestartBranchAt`/`specRestartRecoverAt` (`Spec/.../etcdserver/bootstrapRestartBranch.lean`).
+  No SpecPlan counterpart.
+- **Defect.** The contract bounds the bootstrap log over the cluster (`γ.cl.bootLen`, sealed); the image tie
+  `bootClusterImageR` is over the server's log (`γ.boot`). Nothing in the contract or the cores equates them, so G12b's
+  premise `boot.length ≤ uint.nat i` could not be passed from AR-11's `γ.cl.bootLen ≤ uint.nat i`.
+- **Evidence.** G12b's call sites (`icases hImg …`, `Proof/.../bootstrapRestartBranch.lean`); the only equation is
+  `srvClusterOk`'s J8b conjunct (`SrvRaftLog.lean:957`), which the contract does not carry.
+- **Change.** The pure conjunct `γ.cl.bootLen = γ.boot.length` in both cases (and a premise of both cores, passed by
+  `kept_of_core`/`recover_of_core`). Packet (S6) in `notes/bootstrap-restart-s6.md`, item G12c.
+- **Decision.** G12c, provisional, asked #50 (coordinator-E).
+
 ## 2026-12-03: `bootstrapWalDirWriteable.spec` lost the torn files' incarnation (#34 bootstrap restart S6, G9b)
 
 - **Spec.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapWalDirWriteable.lean` (the `?` law of `bootstrap`'s

@@ -197,7 +197,7 @@ theorem bootstrap.wp_proofRestartBranchAt (Fw : WalA GF → w64 → w64 → Stor
     (hErr : zap.Error.spec (GF := GF) (hG := hG))
     (hWrap : fmt.ErrorfWrap.spec (GF := GF) (hG := hG)) :
     bootstrap.specRestartBranchAt (GF := GF) (hG := hG) nt Fw Ph Tk := by
-  intro _ cfg U γ id N dir ps σ Hs i L D M a hFw Hvs Hvsb Hpsne Hpsnd Hps0 Hidps Hlog Hbl Hid HidOk Hdir Hpure Hsot
+  intro _ cfg U γ id N dir ps σ Hs i L D M a hFw Hvs Hvsb Hpsne Hpsnd Hps0 Hidps Hlog Hbl Hbeq Hid HidOk Hdir Hpure Hsot
   obtain ⟨Hbi, Hic, Hrf, Hbc, Hb0, Hbi', Hcok, Hfnc, Hwd, Hdb, Hwb, Hst, Hcv, Hit, HM, Hbnd⟩ := Hpure
   haveI : ThreadBoundLe GF (2 ^ 29) := ⟨by have := Hbnd; unfold backend.rdPoolN at this; omega⟩
   haveI inj : go.BasicIntoValInj := inferInstance
@@ -672,7 +672,7 @@ theorem bootstrap.wp_proofRestartRecoverAt (Fw : WalA GF → w64 → w64 → Sto
     (hWrap : fmt.ErrorfWrap.spec (GF := GF) (hG := hG)) :
     bootstrap.specRestartRecoverAt (GF := GF) (hG := hG) nt Fw Ph Tk := by
   intro _ cfg U γ id N dir ps σ Hs i D j Ls Ds M R' a hFw Hvs Hvsb Hpsne Hpsnd Hps0 Hidps Hlog Hid HidOk Hdir HmD
-    Hpure
+    Hbeq Hpure
   obtain ⟨Hij, Hjb, -, Hrf, -, Hb0, Hcok, Hfnc, Hwd, Hdb, Hso, Hwb, Hst, Hcv, -, HDne, HM, Hbnd⟩ := Hpure
   have Hjbase : j = σ.base.index' := by
     have : σ.b = uint.nat σ.base.index' := rfl
