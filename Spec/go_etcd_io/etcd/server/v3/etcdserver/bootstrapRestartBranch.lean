@@ -146,7 +146,7 @@ abbrev bootstrap.specRestartRecoverAt (nt : Bool) (Fw : WalA GF → w64 → w64 
     uint.nat i < σ.b ∧ uint.nat j = σ.b ∧
       backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
         go_etcd_io.etcd.server.v3.storage.schema.ciKeyBytes = encMeta i ∧
-      walReadFacts σ ∧ γ.cl.bootLen ≤ σ.commit ∧
+      walReadFacts σ ∧ γ.cl.bootLen ≤ σ.commit ∧ γ.cl.bootLen ≤ σ.b ∧
       (σ.b = 0 → σ.base.term' = W64 0) ∧
       bootCfgOk cfg ∧ cfg.ForceNewCluster' = false ∧ cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' ∧
       storage.dbOpensOk ∧ storage.snapOpensOk ∧ N + 7 + bootWB ≤ backend.wbInit ∧
@@ -268,10 +268,10 @@ theorem bootstrapCrashContract.recover_of_core [ReceiptBoundLe GF (2 ^ 60)]
   unfold bootstrapCrashContract.recover
   imodintro
   iintro %σ %Hs %i %D %j %Ls %Ds %M %R' %a %Hp
-  obtain ⟨h1, h2, hmeta, h4, h5, hbl, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18⟩ := Hp
+  obtain ⟨h1, h2, hmeta, h4, h5, hbl, hbb, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18⟩ := Hp
   have hc := h cfg U γ id N dir ps σ Hs i D j Ls Ds M R' a walFilesRT_opens Hvs Hvsb Hpsne Hpsnd Hps0 Hidps Hlog
     Hid HidOk Hdir hmeta hbl
-    ⟨h1, h2, hmeta.1, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18⟩
+    ⟨h1, h2, hmeta.1, h4, h5, hbb, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18⟩
   ihave Hc := hc $$ Hpkg
   unfold srvFilesRTA
   -- (S6, F2) the contract's handle (at the images and the removal counter, the counter at most `σ.b + 1` in both

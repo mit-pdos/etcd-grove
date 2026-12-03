@@ -44,6 +44,14 @@ Goal: discharge `bootstrapBackend.tornObl` (`Spec/.../etcdserver/bootstrapBacken
 **Next:** link `specTorn` with `bootstrapWALFromSnapshot` once that is linked (the WAL Link's `openWALFromSnapshot`);
 nothing of S6's plan is left on this branch.
 
+**Later cases** (images the crash contract does not cover; not started): AR-11's two, `i < bootLen ≤ σ.commit` (the
+backend's prefix membership) and `σ.commit < bootLen` (Go's first-start branch after `wal.Discard`), and G12b's
+`σ.b < bootLen` in the second case (a snapshot inside the bootstrap batch).
+
+**G12c/G12b** (after the handoff above, same session): the crash contract carries `γ.cl.bootLen = γ.boot.length`
+(G12c, provisional) and case 2 `γ.cl.bootLen ≤ σ.b`; `bootClusterImageR.spec` takes `boot.length ≤ uint.nat i`
+(G12b). Packet below.
+
 ## Packet (S6)
 
 - **P5(d)**, `bootstrapCrashContract.kept`'s premises. Before: `… storage.dbOpensOk ∧ N + 7 + bootWB ≤ …`. After:
@@ -81,6 +89,16 @@ nothing of S6's plan is left on this branch.
   image tie `bootClusterImageR` over the server's log (`γ.boot`), and nothing in the contract or the cores related
   them, so G12b's premise could not be passed. True of every reachable state: the crash image's producer has it from
   `srvClusterOk`'s J8b conjunct (`SrvRaftLog.lean:957`), as G13's `0 < bootLen`.
+- **G12b** (approved, coordinator-E #50 17:25; found by etcd-grove-03, #50 7386432768; review
+  `notes/axiom-review/g12b-clusterimage-bootlen.md`; ledger entry). The `?` law `bootClusterImageR.spec`. Before: `∀ c
+  cfg id cid γk boot i L D P ps, γk.c0 = W64 0 → imageRestAt γk boot i L D → (∀ f, …) → srvBootLogOk ps boot → id ∈
+  ps → clusterVerLogOk L → P.has … → clusterBuiltR c cfg id cid ⊢ clusterBuiltR c cfg id cid ∗ ⌜clusterImageOk …⌝`.
+  After: the same with `boot.length ≤ uint.nat i →` after `imageRestAt γk boot i L D →` (false of Go at `i <
+  boot.length`: the image's buckets hold only the first `i` entries' conf changes). `bootstrapCrashContract.recover`'s
+  pure premise. Before: `… γ.cl.bootLen ≤ σ.commit ∧ γ.cl.bootLen = γ.boot.length ∧ (σ.b = 0 → …) ∧ …`. After: `…
+  γ.cl.bootLen = γ.boot.length ∧ γ.cl.bootLen ≤ σ.b ∧ (σ.b = 0 → …) ∧ …` (and `specRestartRecoverAt`'s tuple, after
+  `γ.cl.bootLen ≤ σ.commit`). The cores pass the law `bootLen ≤ i` (`.kept`, AR-11's) and `bootLen ≤ σ.b` (at `j =
+  σ.base.index'`), each through G12c's equation.
 - **The fold**, `bootstrapBackend.specRestartAt`. Before: `specRestartAt Fw`. After: `specRestartAt nt Fw Ph Tk` (above);
   `tornObl` before `specRestartAt walFilesRT`, after `specRestartAt true walFilesRT (fun _ => True) (fun _ => False)`.
 

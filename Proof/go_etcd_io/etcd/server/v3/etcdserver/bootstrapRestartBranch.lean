@@ -487,7 +487,9 @@ theorem bootstrap.wp_proofRestartBranchAt (Fw : WalA GF → w64 → w64 → Stor
   wp_apply hStorT as %sl Hs
   · iframe #
   -- (20) `cluster.Finalize(cfg, s)`, its restart arm
-  icases hImg bc.cl' cfg id cid γk γ.boot i L D d.P ps Hk0 HI Hst Hlog Hidps Hcv HbeM HbeR HbeC $$ Hcb
+  -- (G12b) the bootstrap log applied: AR-11's `bootLen ≤ i`, through G12c's equation
+  icases hImg bc.cl' cfg id cid γk γ.boot i L D d.P ps Hk0 HI (by rw [← Hbeq]; exact Hbi') Hst Hlog Hidps Hcv HbeM
+    HbeR HbeC $$ Hcb
     with ⟨Hcb, %Himgok⟩
   iunfold bootBackendNew at Hnew
   have hFinT := hFin cfg U c sl bc (bootstrappedStorage.mk bkl bwl) bk
@@ -673,7 +675,7 @@ theorem bootstrap.wp_proofRestartRecoverAt (Fw : WalA GF → w64 → w64 → Sto
     bootstrap.specRestartRecoverAt (GF := GF) (hG := hG) nt Fw Ph Tk := by
   intro _ cfg U γ id N dir ps σ Hs i D j Ls Ds M R' a hFw Hvs Hvsb Hpsne Hpsnd Hps0 Hidps Hlog Hid HidOk Hdir HmD
     Hbeq Hpure
-  obtain ⟨Hij, Hjb, -, Hrf, -, Hb0, Hcok, Hfnc, Hwd, Hdb, Hso, Hwb, Hst, Hcv, -, HDne, HM, Hbnd⟩ := Hpure
+  obtain ⟨Hij, Hjb, -, Hrf, -, Hbb, Hb0, Hcok, Hfnc, Hwd, Hdb, Hso, Hwb, Hst, Hcv, -, HDne, HM, Hbnd⟩ := Hpure
   have Hjbase : j = σ.base.index' := by
     have : σ.b = uint.nat σ.base.index' := rfl
     simp only [uint.nat] at this Hjb
@@ -966,8 +968,9 @@ theorem bootstrap.wp_proofRestartRecoverAt (Fw : WalA GF → w64 → w64 → Sto
   wp_apply hStorT as %sl Hs
   · iframe #
   -- (20) `cluster.Finalize(cfg, s)`, its restart arm
-  icases hImg bc.cl' cfg id cid γk γ.boot σ.base.index' Ls Ds d.P ps Hk0 HI Hst Hlog Hidps Hcv HbeM HbeR HbeC
-    $$ Hcb
+  -- (G12b) the bootstrap log inside the snapshot: `bootLen ≤ σ.b`, through G12c's equation
+  icases hImg bc.cl' cfg id cid γk γ.boot σ.base.index' Ls Ds d.P ps Hk0 HI (by rw [← Hbeq]; exact Hbb) Hst Hlog
+    Hidps Hcv HbeM HbeR HbeC $$ Hcb
     with ⟨Hcb, %Himgok⟩
   iunfold bootBackendNew at Hnew
   have hFinT := hFin cfg U c sl bc (bootstrappedStorage.mk bkl bwl) bk

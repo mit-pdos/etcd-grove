@@ -8,6 +8,20 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-03: `bootClusterImageR.spec` false at a prefix image, `i < boot.length` (#34 bootstrap restart S6, G12b)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootClusterImageR.lean` (the `?` law G12) and
+  `bootstrapCrashContract.recover` (`Proof/.../etcdserver/InvCrashImage.lean`). No SpecPlan counterpart.
+- **Defect.** The law claimed `clusterImageOk` of every boot member for any `i` with `imageRestAt γk boot i L D`; at
+  `i < boot.length` the image's membership buckets hold only the conf changes of the first `i` entries (`{}` at
+  `i = 0`). Latent only because `memBucketsOk` is opaque.
+- **Evidence.** Reachable: a crash after raft's first `Save`, before the backend's first commit. Found by
+  etcd-grove-03 (#50 7386432768); review `notes/axiom-review/g12b-clusterimage-bootlen.md`.
+- **Change.** The law takes `boot.length ≤ uint.nat i`; `.recover` takes `γ.cl.bootLen ≤ σ.b` (and
+  `specRestartRecoverAt`'s tuple); the cores pass it at `i` (`.kept`'s AR-11) and at `j = σ.base.index'`, through
+  G12c's equation. Newly excluded: `σ.b < bootLen` in case 2. Packet (S6), item G12b.
+- **Decision.** Approved, coordinator-E #50 17:25.
+
 ## 2026-12-03: `bootstrapCrashContract` did not relate the cluster's bootstrap log to the server's (#34 bootstrap restart S6, G12c)
 
 - **Spec.** `bootstrapCrashContract.kept`/`.recover` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/InvCrashImage.lean`),

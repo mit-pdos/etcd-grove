@@ -245,6 +245,9 @@ def bootstrapCrashContract.recover (cfg : go_etcd_io.etcd.server.v3.config.Serve
       walReadFacts σ ∧ γ.cl.bootLen ≤ σ.commit ∧
       -- (G12c, S6, 2026-12-03, provisional, asked on #50) as case 1's
       γ.cl.bootLen = γ.boot.length ∧
+      -- (G12b, S6, 2026-12-03, approved, coordinator-E #50 17:25) the bootstrap log inside the snapshot (see the
+      -- docstring): the image tie `bootClusterImageR` holds only at an image past the bootstrap log
+      γ.cl.bootLen ≤ σ.b ∧
       -- (B4, bootstrap restart S5, 2026-12-03) as case 1's
       (σ.b = 0 → σ.base.term' = W64 0) ∧
       bootCfgOk cfg ∧ cfg.ForceNewCluster' = false ∧ cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' ∧
@@ -380,6 +383,12 @@ bootstrap-log bounds over the cluster (`γ.cl.bootLen`, sealed) and the image ti
 log (`γ.boot`), and nothing else in the contract relates them. True of every reachable state: the crash image's
 producer has it from `srvClusterOk`'s J8b conjunct (`SrvRaftLog.lean`, `⌜γ.raft.cl.bootLen = γ.raft.boot.length⌝`),
 as G13's `0 < bootLen` from `srvRaftLogInv_bootLen_pos`.
+
+(G12b, S6, 2026-12-03, approved by coordinator-E on #50, 17:25; `notes/axiom-review/g12b-clusterimage-bootlen.md`)
+The second case takes the bootstrap log at or below the WAL's snapshot (`γ.cl.bootLen ≤ σ.b`): its restart builds the
+cluster from the snapshot database's image at `j = σ.b`, and the image tie (`bootClusterImageR`, false at a prefix
+image) holds only past the bootstrap log, as the first case's AR-11 (`bootLen ≤ i`). A snapshot inside the bootstrap
+batch (`σ.b < bootLen`) is not covered (on S6's list of later cases).
 
 (G14, bootstrap restart S5, 2026-12-03, the coordinator's decision; until then the second case was false of Go) The
 second case takes the old backend's meta keys at its stored term (`metaIs D (i, metaTermOf D)`, in place of the
