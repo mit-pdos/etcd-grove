@@ -751,7 +751,10 @@ keep row `srvKeepRow` states of the server's WAL. Old → new: no geometry → t
     walOpenedH h cfg.DedicatedWALDir' id cid walFresh [] true ∗ walPurgeRight h ∗
     (letI := h.ext; letI := h.semOk; letI := h.has; WalFs.walCrashTok (W := h.W)) ∗
     ⌜(∃ jd, (cfg.DataDir', jd) ∈ h.R) ∧ cfg.DataDir' ≠ h.r ∧ IsUnder h.r h.dir ∧
-      cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir'⌝)
+      cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir'⌝ ∗
+    -- (AR-10 graceful rows, 2026-12-03) the WAL area's share (`wal.Create.specSrv` gives it back), for the
+    -- graceful image
+    (∃ qp, walAreaHeld h.toWalA qp))
 
 /-- **`wal.bootOk`'s intro** (claim #34 stage 4, 2026-11-25): the WAL `wal.Create` opened in the
 configuration's WAL directory (`wal.Create.specSrv`'s post), as `bootstrapNewWAL` hands it on, with ((B'),
@@ -761,7 +764,7 @@ theorem wal.bootOk_intro (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (
     (∃ h : WalH GF, ⌜h.w = w⌝ ∗ walOpenedH h cfg.DedicatedWALDir' id cid walFresh [] true ∗
         walPurgeRight h ∗ (letI := h.ext; letI := h.semOk; letI := h.has; WalFs.walCrashTok (W := h.W)) ∗
         ⌜(∃ jd, (cfg.DataDir', jd) ∈ h.R) ∧ cfg.DataDir' ≠ h.r ∧ IsUnder h.r h.dir ∧
-          cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir'⌝) ⊢
+          cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir'⌝ ∗ (∃ qp, walAreaHeld h.toWalA qp)) ⊢
       wal.bootOk (GF := GF) cfg id cid w := by
   unfold wal.bootOk; exact .rfl
 
@@ -941,13 +944,15 @@ theorem wal.bootOk_startK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) 
         (letI := h.ext; letI := h.semOk; letI := h.has; WalFs.walCrashTok (W := h.W)) ∗
         -- ((B'), 2026-12-02) the WAL's root geometry (for `srvKeepRow`)
         ⌜(∃ jd, (cfg.DataDir', jd) ∈ h.R) ∧ cfg.DataDir' ≠ h.r ∧ IsUnder h.r h.dir ∧
-          cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir'⌝ := by
+          cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir'⌝ ∗
+        -- (AR-10 graceful rows, 2026-12-03) the WAL area's share
+        (∃ qp, walAreaHeld h.toWalA qp) := by
   unfold wal.bootOk
-  iintro ⟨%h, %Hw, Hwo, Hp, Hc, %Hg⟩
+  iintro ⟨%h, %Hw, Hwo, Hp, Hc, %Hg, Ha⟩
   icases walOpenedH_elim _ _ _ _ _ _ _ $$ Hwo with ⟨Ho, Hr, -, Hm, %Hd⟩
   icases walHistH_synced0 h _ _ $$ Hr with ⟨Hr, #Hsy⟩
   iexists h
-  iframe Hr Hsy Ho Hm Hp Hc
+  iframe Hr Hsy Ho Hm Hp Hc Ha
   ipureintro; exact ⟨Hw, Hd, Hg⟩
 
 /-- (P5, 2026-11-25) **What a restart's crash-aware durability takes from `wal.restartOk`**: the open WAL
