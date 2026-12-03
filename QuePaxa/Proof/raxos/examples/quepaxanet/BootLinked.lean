@@ -72,6 +72,7 @@ theorem bootG_own : BootG (getIsPkgInit (GF := GF)) := by
 yet: the generated `wp_initialize'` at `G` (every package of the closure by its own, the first time
 or not); returns the machine's package state after it. -/
 theorem boot_quepaxanet [HasExt reflectExt] (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
+    (hbinlog : goEnv (GF := GF) go!"GRPC_BINARY_LOG_FILTER" = go!"")
     {G : GoString → IProp GF} (hk : BootG G) :
     {{ ownInitializing (gOff ownedPkgs G) }}
       (App (Val initialize') (Val #()))
@@ -79,7 +80,7 @@ theorem boot_quepaxanet [HasExt reflectExt] (hfips : crypto.fips140.godebugFips1
         ∃ σ : GMap GoString Bool, ownGoState (hG := hG.goose_localGS.goose_go_stateGS) σ }} := by
   iintro %Φ Hown HΦ
   ihave Hown := ownInitializing_mono (gOff ownedPkgs G) G (gOff_le ownedPkgs G) $$ Hown
-  iapply (wp_initialize' hfips G (wf_raxos_examples_quepaxanet hk)) $$ Hown
+  iapply (wp_initialize' hfips hbinlog G (wf_raxos_examples_quepaxanet hk)) $$ Hown
   inext
   iintro ⟨Hown, #Hkp⟩
   ihave Hσ := ownInitializing_goState G $$ Hown
@@ -87,14 +88,15 @@ theorem boot_quepaxanet [HasExt reflectExt] (hfips : crypto.fips140.godebugFips1
   iframe Hkp Hσ
 
 /-- **A machine's boot**, from its empty package state, at the program's own table. -/
-theorem wp_boot [HasExt reflectExt] (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off") :
+theorem wp_boot [HasExt reflectExt] (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
+    (hbinlog : goEnv (GF := GF) go!"GRPC_BINARY_LOG_FILTER" = go!"") :
     {{ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ }}
       (App (Val initialize') (Val #()))
     {{ RET #(); isPkgInit (PROP := IProp GF) quepaxanetPkg ∗
         ∃ σ : GMap GoString Bool, ownGoState (hG := hG.goose_localGS.goose_go_stateGS) σ }} := by
   iintro %Φ Hgs HΦ
   ihave Hown := ownInitializing_of_empty (gOff ownedPkgs (getIsPkgInit (GF := GF))) $$ Hgs
-  iapply (boot_quepaxanet hfips bootG_own) $$ Hown
+  iapply (boot_quepaxanet hfips hbinlog bootG_own) $$ Hown
   iexact HΦ
 
 end boot

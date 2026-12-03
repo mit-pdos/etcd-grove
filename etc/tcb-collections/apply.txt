@@ -8,7 +8,6 @@
 roots ^Proof/go_etcd_io/etcd/server/v3/etcdserver/apply/(Link|Results)\.lean$
 axiom context.WithValue.wp_proof
 axiom go_humanize.Bytes.wp_proof
-axiom os.Getenv.wp_proof
 axiom pbutil.MustUnmarshalMessage.wp_proof
 axiom prometheus.GaugeVec.WithLabelValues.wp_proof
 axiom prometheus.HistogramVec.WithLabelValues.wp_proof
@@ -30,7 +29,6 @@ opaque apply.semverAtMostServer
 opaque apply.semverIsCore
 opaque apply.semverNorm
 opaque apply.semverValid
-opaque etcdVerifyEnv
 opaque lease.leaseEnc
 opaque mvcc.kvEncode
 opaque mvcc.viewFk

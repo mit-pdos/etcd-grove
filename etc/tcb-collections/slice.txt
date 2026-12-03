@@ -21,7 +21,6 @@ axiom go_humanize.Bytes.wp_proof
 axiom grpc.ClientConn.Invoke.wp_proof
 axiom grpcConn
 axiom grpcConn_persistent
-axiom os.Getenv.wp_proof
 axiom pbCompactionRequestT_reg
 axiom pbCompactionResponseT_reg
 axiom pbDeleteRangeRequestT_reg
@@ -52,7 +51,6 @@ opaque apply.irrDecodeRest
 opaque apply.semverAtMostServer
 opaque apply.semverValid
 opaque credsYieldRaw
-opaque etcdVerifyEnv
 opaque grpcCliPI
 opaque grpcConnClosedRaw
 opaque grpcConnOptsRaw

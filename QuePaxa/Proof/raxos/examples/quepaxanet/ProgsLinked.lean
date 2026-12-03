@@ -220,6 +220,8 @@ variable [sem : go.Semantics]
 variable [package_sem : raxos.examples.quepaxanet.Assumptions]
 variable (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
 include hfips
+variable (hbinlog : goEnv (GF := GF) go!"GRPC_BINARY_LOG_FILTER" = go!"")
+include hbinlog
 
 section good
 variable [QpCfg] [π : NetProtoGS]
@@ -232,7 +234,7 @@ theorem wp_orchProg [ρ : RemoteGS] (wp_Orch : Orch.spec (GF := GF) (hG := hG)) 
       WP (quepaxa_dist.orchProg QpCfg.cfgD) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} := by
   iintro Hsh Hgs
   unfold quepaxa_dist.orchProg
-  wp_apply (wp_boot hfips) $$ Hgs as ⟨#Hkp, -⟩
+  wp_apply (wp_boot hfips hbinlog) $$ Hgs as ⟨#Hkp, -⟩
   wp_pures
   wp_bind (quepaxa_dist.deploymentLit QpCfg.cfgD)
   iapply quepaxa_dist.wp_deploymentLit
@@ -254,7 +256,7 @@ theorem wp_clientProg [ρ : RemoteGS] (wp_Client : Client.spec (GF := GF) (hG :=
   have hcw : uint.nat (W64 (c : Int)) = c := by word
   iintro Hsh Hgs
   unfold quepaxa_dist.clientProg
-  wp_apply (wp_boot hfips) $$ Hgs as ⟨#Hkp, -⟩
+  wp_apply (wp_boot hfips hbinlog) $$ Hgs as ⟨#Hkp, -⟩
   wp_pures
   wp_bind (quepaxa_dist.deploymentLit QpCfg.cfgD)
   iapply quepaxa_dist.wp_deploymentLit
@@ -285,7 +287,7 @@ theorem wp_serverProg (wp_Server : Server.spec (GF := GF) (hG := hG)) (γ : QNam
   have hiw : uint.nat (W64 (i : Int)) = i := by word
   iintro Hsh Hgs
   unfold quepaxa_dist.serverProg
-  wp_apply (wp_boot hfips) $$ Hgs as ⟨#Hkp, -⟩
+  wp_apply (wp_boot hfips hbinlog) $$ Hgs as ⟨#Hkp, -⟩
   wp_pures
   wp_bind (quepaxa_dist.deploymentLit QpCfg.cfgD)
   iapply quepaxa_dist.wp_deploymentLit
@@ -307,7 +309,7 @@ theorem wp_orchProg_bad (wp_Orch : Orch.specBad (GF := GF) (hG := hG))
       WP (quepaxa_dist.orchProg d) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} := by
   iintro Hgs
   unfold quepaxa_dist.orchProg
-  wp_apply (wp_boot hfips) $$ Hgs as ⟨#Hkp, -⟩
+  wp_apply (wp_boot hfips hbinlog) $$ Hgs as ⟨#Hkp, -⟩
   wp_pures
   wp_bind (quepaxa_dist.deploymentLit d)
   iapply quepaxa_dist.wp_deploymentLit
@@ -323,7 +325,7 @@ theorem wp_clientProg_bad (wp_Client : Client.specBad (GF := GF) (hG := hG))
       WP (quepaxa_dist.clientProg d c) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} := by
   iintro Hgs
   unfold quepaxa_dist.clientProg
-  wp_apply (wp_boot hfips) $$ Hgs as ⟨#Hkp, -⟩
+  wp_apply (wp_boot hfips hbinlog) $$ Hgs as ⟨#Hkp, -⟩
   wp_pures
   wp_bind (quepaxa_dist.deploymentLit d)
   iapply quepaxa_dist.wp_deploymentLit
@@ -339,7 +341,7 @@ theorem wp_serverProg_bad (wp_Server : Server.specBad (GF := GF) (hG := hG))
       WP (quepaxa_dist.serverProg d i) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} := by
   iintro Hgs
   unfold quepaxa_dist.serverProg
-  wp_apply (wp_boot hfips) $$ Hgs as ⟨#Hkp, -⟩
+  wp_apply (wp_boot hfips hbinlog) $$ Hgs as ⟨#Hkp, -⟩
   wp_pures
   wp_bind (quepaxa_dist.deploymentLit d)
   iapply quepaxa_dist.wp_deploymentLit

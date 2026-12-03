@@ -38,7 +38,7 @@ abbrev verify.Verify.spec : Prop :=
   ∀ (msg : GoString) (f : GoFunc) (P : IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.verify ∗ P ∗
       ((P -∗ WP (App (Val #f) (Val #())) {{ r, ∃ d : Loc, ⌜r = PairV #true #d⌝ ∗ P }}) ∨
-        ⌜EtcdVerifyOff⌝) }}
+        ⌜EtcdVerifyOff (GF := GF)⌝) }}
     (App (App (Val (@! verify.Verify)) (Val #msg)) (Val #f))
   {{ RET #(); P }}
 

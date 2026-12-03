@@ -78,6 +78,12 @@ func TestMain(m *testing.M) {
 		}
 		os.Exit(0)
 	}
+	// The machines inherit this process's environment (robust's runEnv, read at the first start):
+	// give them the one the theorem's initial-state assumptions describe (ETCD_VERIFY off, GRPC_BINARY_LOG_FILTER
+	// unset, no proxy variable set).
+	for _, k := range []string{"ETCD_VERIFY", "GRPC_BINARY_LOG_FILTER", "HTTP_PROXY", "http_proxy", "HTTPS_PROXY", "https_proxy", "NO_PROXY", "no_proxy"} {
+		os.Unsetenv(k)
+	}
 	os.Exit(m.Run())
 }
 

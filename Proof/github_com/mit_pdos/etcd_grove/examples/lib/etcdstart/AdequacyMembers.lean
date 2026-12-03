@@ -109,7 +109,8 @@ the run's registry ghost state `PromRegGS`, from the decided `regQsOk qs`), its 
 listen at each address of `As` (distinct numeric loopback literals valid for the net extension:
 `netAddrFree`, program start's `addrClaim` with the extension's token), each address's HTTP protocol
 unregistered (`httpProtoFree`), the data directories `Ds` fresh, `ETCD_VERIFY` off (from the premise
-`HEnv : EtcdVerifyOff`), `T x` (ghost state
+`HEnv : σ.env go!"ETCD_VERIFY" = go!""`, the process's `EtcdVerifyOff` through the adequacy theorem's
+`goose_env = σ.env`), `T x` (ghost state
 allocated first, at some `x`) and the extensions' local start resources. The WP proof at the thread
 bound `max TB srvLevelK` (`srvLevels`: a serving member's gRPC runs that many levels). -/
 theorem etcd_adequate_alloc_below [hPre : GooseGpreS GF] [lctx : GoLocalContext] [sem : go.Semantics]
@@ -122,17 +123,18 @@ theorem etcd_adequate_alloc_below [hPre : GooseGpreS GF] [lctx : GoLocalContext]
     (Hlctx : σ.goState.goLctx = lctx) (Hinit : IsInit σ) (Hthreads : σ.threads = 1)
     (qs : List (GoString × List GoString × List w64)) (hqs : prometheus.regQsOk qs)
     (HAs : addrsUnclaimed (init #() ;; body) As) (HDs : dataDirsAbsent (init #() ;; body) Ds)
-    (HEnv : EtcdVerifyOff)
+    (HEnv : σ.env go!"ETCD_VERIFY" = go!"")
     (TB n : Nat) (κs : List Observation) (t2 : List Expr) (σ2 : CfgState)
     (Hsteps : RealNstepsBelow TB n ([init #() ;; body], ((σ, g) : CfgState)) κs (t2, σ2))
     (Hprog : ∀ hG : HeapGS .hasLC GF, receiptBound GF = n + 1 →
-      threadBound GF = max TB srvLevelK → ∀ [prometheus.PromRegGS GF],
+      threadBound GF = max TB srvLevelK → hG.goose_localGS.goose_env = σ.env →
+      ∀ [prometheus.PromRegGS GF],
       ∃ (X : Type) (T : X → IProp GF),
         (⊢ (|==> ∃ x, T x : IProp GF)) ∧
         ∀ x, progOk (hG := heapWith hG lctx) (prometheus.regsFree (GF := GF) qs)
           iprop((([∗list] a ∈ As, netAddrFree (hG := heapWith hG lctx) a) ∗
             ([∗list] a ∈ As, httpProtoFree a) ∗
-            ([∗list] d ∈ Ds, dataDirFresh d) ∗ ⌜EtcdVerifyOff⌝) ∗ T x ∗
+            ([∗list] d ∈ Ds, dataDirFresh d) ∗ ⌜EtcdVerifyOff (hG := heapWith hG lctx)⌝) ∗ T x ∗
             extsLocalStart (L := (heapWith hG lctx).goose_localGS) σ.world) init body φ) :
     (∀ v t2', t2 = Val v :: t2' → φ v) ∧ (∀ e2, e2 ∈ t2 → RealNotStuck e2 σ2) ∧
       (∀ e2, e2 ∈ t2 → ¬ UnrecoveredPanic e2) := by
@@ -140,12 +142,12 @@ theorem etcd_adequate_alloc_below [hPre : GooseGpreS GF] [lctx : GoLocalContext]
     Hinitw
     As Ds hAs hDs hAsLit HAs HDs ?_
     n κs t2 σ2 (Hsteps.mono (Nat.le_max_left _ _)) (Nat.lt_succ_self n) Hthreads
-  intro hG HN HT HL
-  have Hp0 := @Hprog hG HN HT
-  obtain ⟨G, ⟨fl, lc, nh, gs, th, cr⟩⟩ := hG
+  intro hG HN HT HL HE
+  have Hp0 := @Hprog hG HN HT HE
+  obtain ⟨G, ⟨fl, lc, ev, nh, gs, th, cr⟩⟩ := hG
   subst Hlctx
   subst HL
-  letI : HeapGS .hasLC GF := ⟨G, ⟨fl, σ.goState.goLctx, nh, gs, th, cr⟩⟩
+  letI : HeapGS .hasLC GF := ⟨G, ⟨fl, σ.goState.goLctx, ev, nh, gs, th, cr⟩⟩
   unfold IsInit at Hinit
   rw [Hinit]
   iintro Hg Hl Hgs Htok Hrights
@@ -162,7 +164,7 @@ theorem etcd_adequate_alloc_below [hPre : GooseGpreS GF] [lctx : GoLocalContext]
   imod Halloc with ⟨%x, HTx⟩
   iapply (wp_of_progOk _ _ init body φ (Hp x)) $$ Hgs Htok Hregs [Has Hps Hds HTx Hl]
   iframe
-  all_goals (ipureintro; exact HEnv)
+  all_goals (ipureintro; exact etcdVerifyOff_of_env ((congrFun HE _).trans HEnv))
 
 /-- **`etcd_adequate_alloc_below` without ghost state allocated first**. -/
 theorem etcd_adequate_below [hPre : GooseGpreS GF] [lctx : GoLocalContext] [sem : go.Semantics]
@@ -175,23 +177,24 @@ theorem etcd_adequate_below [hPre : GooseGpreS GF] [lctx : GoLocalContext] [sem 
     (Hlctx : σ.goState.goLctx = lctx) (Hinit : IsInit σ) (Hthreads : σ.threads = 1)
     (qs : List (GoString × List GoString × List w64)) (hqs : prometheus.regQsOk qs)
     (HAs : addrsUnclaimed (init #() ;; body) As) (HDs : dataDirsAbsent (init #() ;; body) Ds)
-    (HEnv : EtcdVerifyOff)
+    (HEnv : σ.env go!"ETCD_VERIFY" = go!"")
     (TB n : Nat) (κs : List Observation) (t2 : List Expr) (σ2 : CfgState)
     (Hsteps : RealNstepsBelow TB n ([init #() ;; body], ((σ, g) : CfgState)) κs (t2, σ2))
     (Hprog : ∀ hG : HeapGS .hasLC GF, receiptBound GF = n + 1 →
-      threadBound GF = max TB srvLevelK → ∀ [prometheus.PromRegGS GF],
+      threadBound GF = max TB srvLevelK → hG.goose_localGS.goose_env = σ.env →
+      ∀ [prometheus.PromRegGS GF],
       progOk (hG := heapWith hG lctx) (prometheus.regsFree (GF := GF) qs)
         iprop(([∗list] a ∈ As, netAddrFree (hG := heapWith hG lctx) a) ∗
           ([∗list] a ∈ As, httpProtoFree a) ∗
-          ([∗list] d ∈ Ds, dataDirFresh d) ∗ ⌜EtcdVerifyOff⌝ ∗
+          ([∗list] d ∈ Ds, dataDirFresh d) ∗ ⌜EtcdVerifyOff (hG := heapWith hG lctx)⌝ ∗
           extsLocalStart (L := (heapWith hG lctx).goose_localGS) σ.world) init body φ) :
     (∀ v t2', t2 = Val v :: t2' → φ v) ∧ (∀ e2, e2 ∈ t2 → RealNotStuck e2 σ2) ∧
       (∀ e2, e2 ∈ t2 → ¬ UnrecoveredPanic e2) :=
   etcd_adequate_alloc_below init body φ hφ As hAs hAsLit hAsOk Ds hDs σ g Hinitg Hinitw Hlctx Hinit
-    Hthreads qs hqs HAs HDs HEnv TB n κs t2 σ2 Hsteps fun hG HN HT =>
+    Hthreads qs hqs HAs HDs HEnv TB n κs t2 σ2 Hsteps fun hG HN HT HE =>
       ⟨Unit, fun _ => iprop(emp), by imodintro; iexists (); iempintro,
         fun _ => progOk_pre (hG := heapWith hG lctx) _ _ _ init body φ
-          (by iintro ⟨⟨Ha, Hp, Hd, Hv⟩, -, Hl⟩; iframe) (Hprog hG HN HT)⟩
+          (by iintro ⟨⟨Ha, Hp, Hd, Hv⟩, -, Hl⟩; iframe) (Hprog hG HN HT HE)⟩
 
 /-- **An etcd example's closed theorem, from its members' start bundles** (hub step 7's L4, D2):
 `etcd_adequate_below`, the body proved from the start bundles of the members `ms`
@@ -215,12 +218,13 @@ theorem etcd_adequate_members_below [hPre : GooseGpreS GF] [lctx : GoLocalContex
     (Hlctx : σ.goState.goLctx = lctx) (Hinit : IsInit σ) (Hthreads : σ.threads = 1)
     (qs : List (GoString × List GoString × List w64)) (hqs : prometheus.regQsOk qs)
     (HAs : addrsUnclaimed (init #() ;; body) As) (HDs : dataDirsAbsent (init #() ;; body) Ds)
-    (HEnv : EtcdVerifyOff)
+    (HEnv : σ.env go!"ETCD_VERIFY" = go!"")
     (HWal : etcdWalAreasInit (extLocal Fs.fsExt σ.world) Ds)
     (TB n : Nat) (hn : n + 1 ≤ 2 ^ 62) (κs : List Observation) (t2 : List Expr) (σ2 : CfgState)
     (Hsteps : RealNstepsBelow TB n ([init #() ;; body], ((σ, g) : CfgState)) κs (t2, σ2))
     (Hprog : ∀ hG : HeapGS .hasLC GF, receiptBound GF = n + 1 →
-      threadBound GF = max TB srvLevelK → ∀ [prometheus.PromRegGS GF],
+      threadBound GF = max TB srvLevelK → hG.goose_localGS.goose_env = σ.env →
+      ∀ [prometheus.PromRegGS GF],
       progOk (hG := heapWith hG lctx) (prometheus.regsFree (GF := GF) qs)
         iprop(([∗list] m ∈ ms, etcdstart.memberStartRes (hG := heapWith hG lctx) m.1 m.2) ∗ [∗list] b ∈ Bs, netAddrFree (hG := heapWith hG lctx) b)
         init body φ)
@@ -228,12 +232,12 @@ theorem etcd_adequate_members_below [hPre : GooseGpreS GF] [lctx : GoLocalContex
     (∀ v t2', t2 = Val v :: t2' → φ v) ∧ (∀ e2, e2 ∈ t2 → RealNotStuck e2 σ2) ∧
       (∀ e2, e2 ∈ t2 → ¬ UnrecoveredPanic e2) :=
   etcd_adequate_below init body φ hφ As hAs hAsLit hAsOk Ds hDs σ g Hinitg Hinitw Hlctx Hinit Hthreads
-    qs hqs HAs HDs HEnv TB n κs t2 σ2 Hsteps fun hG HN HT =>
+    qs hqs HAs HDs HEnv TB n κs t2 σ2 Hsteps fun hG HN HT HE =>
       progOk_pre (hG := heapWith hG lctx) _ _ _ init body φ (sep_reassoc5 _ _ _ _ _)
         (progOk_walAreas (hG := heapWith hG lctx) ⟨hPre.goosePreGAllG⟩ _ _ init body φ hbody σ
           Hinitw.2.1 Ds hDs HWal (by rw [HN]; exact hn) (walDirsFit_of_names ms Ds hD hmsL)
           (progOk_pre (hG := heapWith hG lctx) _ _ _ init body φ
-            (etcdstart.memberStartRes_intro (hG := heapWith hG lctx) ms Bs As Ds hA hD) (Hprog hG HN HT)))
+            (etcdstart.memberStartRes_intro (hG := heapWith hG lctx) ms Bs As Ds hA hD) (Hprog hG HN HT HE)))
 
 /-- **`etcd_adequate_alloc_below`, from the members' start bundles** (hub step 7's L4): as
 `etcd_adequate_members_below`, with ghost state allocated first. -/
@@ -252,12 +256,13 @@ theorem etcd_adequate_alloc_members_below [hPre : GooseGpreS GF] [lctx : GoLocal
     (Hlctx : σ.goState.goLctx = lctx) (Hinit : IsInit σ) (Hthreads : σ.threads = 1)
     (qs : List (GoString × List GoString × List w64)) (hqs : prometheus.regQsOk qs)
     (HAs : addrsUnclaimed (init #() ;; body) As) (HDs : dataDirsAbsent (init #() ;; body) Ds)
-    (HEnv : EtcdVerifyOff)
+    (HEnv : σ.env go!"ETCD_VERIFY" = go!"")
     (HWal : etcdWalAreasInit (extLocal Fs.fsExt σ.world) Ds)
     (TB n : Nat) (hn : n + 1 ≤ 2 ^ 62) (κs : List Observation) (t2 : List Expr) (σ2 : CfgState)
     (Hsteps : RealNstepsBelow TB n ([init #() ;; body], ((σ, g) : CfgState)) κs (t2, σ2))
     (Hprog : ∀ hG : HeapGS .hasLC GF, receiptBound GF = n + 1 →
-      threadBound GF = max TB srvLevelK → ∀ [prometheus.PromRegGS GF],
+      threadBound GF = max TB srvLevelK → hG.goose_localGS.goose_env = σ.env →
+      ∀ [prometheus.PromRegGS GF],
       ∃ (X : Type) (T : X → IProp GF),
         (⊢ (|==> ∃ x, T x : IProp GF)) ∧
         ∀ x, progOk (hG := heapWith hG lctx) (prometheus.regsFree (GF := GF) qs)
@@ -267,9 +272,9 @@ theorem etcd_adequate_alloc_members_below [hPre : GooseGpreS GF] [lctx : GoLocal
     (∀ v t2', t2 = Val v :: t2' → φ v) ∧ (∀ e2, e2 ∈ t2 → RealNotStuck e2 σ2) ∧
       (∀ e2, e2 ∈ t2 → ¬ UnrecoveredPanic e2) :=
   etcd_adequate_alloc_below init body φ hφ As hAs hAsLit hAsOk Ds hDs σ g Hinitg Hinitw Hlctx Hinit
-    Hthreads qs hqs HAs HDs HEnv TB n κs t2 σ2 Hsteps fun hG HN HT => by
+    Hthreads qs hqs HAs HDs HEnv TB n κs t2 σ2 Hsteps fun hG HN HT HE => by
       intro _
-      obtain ⟨X, T, Halloc, Hp⟩ := Hprog hG HN HT
+      obtain ⟨X, T, Halloc, Hp⟩ := Hprog hG HN HT HE
       exact ⟨X, T, Halloc, fun x => progOk_pre (hG := heapWith hG lctx) _ _ _ init body φ
         sep_assoc.2
         (progOk_walAreas (hG := heapWith hG lctx) ⟨hPre.goosePreGAllG⟩ _ _ init body φ hbody σ

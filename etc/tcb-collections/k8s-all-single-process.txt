@@ -20,7 +20,6 @@ axiom NewRaftLoggerZap.wp_proof
 axiom Perennial.go_etcd_io.etcd.client.v3.initFuncsOk
 axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.initFuncsOk
 axiom Perennial.google_golang_org.grpc.grpclog.initFuncsOk
-axiom Perennial.google_golang_org.grpc.internal.binarylog.initFuncsOk
 axiom Perennial.google_golang_org.grpc.internal.binarylog.opaqueInitsOk
 axiom Perennial.k8s_io.apimachinery.pkg.apis.meta.v1.initFuncsOk
 axiom Perennial.k8s_io.apiserver.pkg.features.init_0_ok
@@ -126,7 +125,6 @@ axiom metrics.RecordEtcdEvent.wp_proof
 axiom metrics.RecordEtcdRequest.wp_proof
 axiom metrics.RecordListLatency.wp_proof
 axiom metrics.RecordStorageListMetrics.wp_proof
-axiom os.Getenv.wp_proof
 axiom os.Getpagesize.wp_proof
 axiom otelgrpc.NewServerHandler.wp_proof
 axiom pbAuthenticateRequestT_reg
@@ -245,7 +243,6 @@ opaque authRecordsFit
 opaque backend.readerStreams
 opaque backend.renameOk
 opaque credsYieldRaw
-opaque etcdVerifyEnv
 opaque grpcCliPI
 opaque grpcConnClosedRaw
 opaque grpcConnFresh

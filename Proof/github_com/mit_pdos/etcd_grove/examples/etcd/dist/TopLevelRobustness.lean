@@ -90,7 +90,7 @@ theorem etcdBootNCOffAuth_holds :
     EtcdBootNCAt (fun d => d.cfg.auth = false ∨ d.workloads.map (·.kind) = [W64 5] ∨
       d.workloads.map (·.kind) = [W64 6]) := by
   intro gctx lctx sem srvA clA d Hd HP σs σc σn Hp Hfips G hb
-  obtain ⟨boot, Hbf, Henv, Hσs, Hσc, Hσn, HEnv⟩ := Hp
+  obtain ⟨boot, Hbf, Henv, Hσs, Hσc, Hσn, HEnv, Hbinlog⟩ := Hp
   have hrb : receiptBound etcdDistGF ≤ 2 ^ 60 := by unfold etcdSteps at hb; omega
   have hsl : (servers d σs).length = d.members.length := by simp [servers, Hσs.1]
   have hcl : (clients d σc).length = d.workloads.length := by simp [clients, Hσc.1]
@@ -110,6 +110,7 @@ theorem etcdBootNCOffAuth_holds :
   isplitr
   · ipureintro
     intro i m hm
+    have hbl := Hbinlog m.2 (machines_env (List.mem_of_getElem? hm))
     unfold machines at hm
     rcases Nat.lt_or_ge i d.members.length with hi | hi
     · rw [List.getElem?_append_left (by simp [List.length_append]; omega),
@@ -121,8 +122,9 @@ theorem etcdBootNCOffAuth_holds :
       obtain ⟨hiσ, rfl⟩ := List.getElem?_eq_some_iff.1 hσ
       have Hst := Hσs.2 (d.members[i], σs[i]) (List.mem_iff_getElem.mpr
         ⟨i, by simp [List.length_zip]; omega, by simp [List.getElem_zip]⟩)
-      exact server.member_boot_dist d Hd boot Hbf Henv HEnv Hfips (lmOf d) (lmOf_mono_noExpiry Henv.noExpiry)
+      exact server.member_boot_dist d Hd boot Hbf Henv Hfips (lmOf d) (lmOf_mono_noExpiry Henv.noExpiry)
         (lmOf_auth_revocable Hd Henv.noExpiry) i d.members[i] (List.getElem?_eq_getElem hi) σs[i] Hst
+        (HEnv σs[i] (List.getElem_mem hiσ)) hbl
     · rcases Nat.lt_or_ge i (d.members.length + d.workloads.length) with hi2 | hi2
       · obtain ⟨j, rfl⟩ : ∃ j, i = d.members.length + j := ⟨i - d.members.length, by omega⟩
         rw [List.getElem?_append_left (by simp [List.length_append]; omega),
@@ -131,7 +133,7 @@ theorem etcdBootNCOffAuth_holds :
         rw [List.getElem?_mapIdx] at hm
         obtain ⟨σ, hσ, rfl⟩ := Option.map_eq_some_iff.1 hm
         rw [startShares_orch (by omega), ← orchShareF_at d j (by omega)]
-        exact orchBoot d Hfips j σ ρ
+        exact orchBoot d Hfips j σ hbl ρ
       · obtain ⟨n, rfl⟩ : ∃ n, i = d.members.length + d.workloads.length + n :=
           ⟨i - (d.members.length + d.workloads.length), by omega⟩
         rw [List.getElem?_append_right (by simp [List.length_append]; omega), List.length_append, hsl, hcl,
@@ -143,7 +145,7 @@ theorem etcdBootNCOffAuth_holds :
           have := (List.getElem?_eq_some_iff.1 hσ).1
           omega
         rw [startShares_node, ← nodeShareF_at d n (by omega)]
-        exact nodeBoot d Hfips n σ ρ
+        exact nodeBoot d Hfips n σ hbl ρ
   · unfold machines
     iapply BigSepL.bigSepL_append.2
     isplitl [HM HO]

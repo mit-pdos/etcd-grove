@@ -79,7 +79,7 @@ axiom membership.RaftCluster.String.wp_proof
 axiom membership.clusterImageOk_restModel.wp_proof
 axiom membership.membersOfBk_empty
 axiom membership.membersOf_decode
-axiom os.Getenv.wp_proof
+axiom metadata.FromIncomingContext.wp_proof
 axiom pbEntryC_reg
 axiom pbHsC_reg
 axiom pbMessageC_reg
@@ -153,7 +153,6 @@ opaque authRecordsFit
 opaque backend.readerStreams
 opaque backend.renameOk
 opaque context.madeCancelCtxRaw
-opaque etcdVerifyEnv
 opaque hsDecode
 opaque http.bodyReader
 opaque http.bodyStreamRaw
@@ -177,9 +176,11 @@ opaque leasePeersOk
 opaque membership.memBucketsOk
 opaque membership.membersOf
 opaque membership.peerURLsOk
+opaque metadata.transportMDRaw
 opaque mvcc.kvEncode
 opaque mvcc.viewFk
 opaque pbModelOf
+opaque peer.transportPeer
 opaque prometheus.vecLabels
 opaque snap.dirReadOk
 opaque snapDecode

@@ -59,7 +59,7 @@ attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet
 
 /-- **quepaxa, over every deployment** (see the statement's file). -/
 theorem quepaxa_robust : quepaxa_robust.spec := by
-  intro gctx lctx sem s0 d σ g threads hfips hfresh hg hl
+  intro gctx lctx sem s0 d σ g threads hfips Hbinlog hfresh hg hl
   have hnetG : (extGlobal netExt g.globalWorld).init := hg.1
   have hnetL : ∀ m ∈ quepaxa_dist.machines d σ, (extLocal netExt m.2.world).init :=
     fun m hm => (hl m (by simpa using hm)).1
@@ -76,11 +76,13 @@ theorem quepaxa_robust : quepaxa_robust.spec := by
     iexists qpPs (G := G) (ρ := ρ) γ γp d.clients.length
     isplitr
     · ipureintro
-      intro i m hm hG hGG hctx
-      obtain ⟨G', ⟨Lexts, Llctx, Lheap, Lgs, Lthr, Lcr⟩⟩ := hG
-      dsimp only at hGG hctx
+      intro i m hm hG hGG hctx henv
+      have hbl : hG.goose_localGS.goose_env go!"GRPC_BINARY_LOG_FILTER" = go!"" :=
+        (congrFun henv _).trans (Hbinlog m (List.mem_of_getElem? hm))
+      obtain ⟨G', ⟨Lexts, Llctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩ := hG
+      dsimp only at hGG hctx hbl
       subst hGG hctx
-      letI hG : HeapGS .hasLC remoteGF := ⟨G', ⟨Lexts, Llctx, Lheap, Lgs, Lthr, Lcr⟩⟩
+      letI hG : HeapGS .hasLC remoteGF := ⟨G', ⟨Lexts, Llctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩
       haveI : hyp.PbSpecs remoteGF :=
         ⟨EtcdGrove.proto.MarshalPb.wp_proof, EtcdGrove.proto.UnmarshalPb.wp_proof⟩
       haveI : hyp.RandHyp remoteGF := ⟨math.rand.Seed.wp_proof⟩
@@ -95,18 +97,18 @@ theorem quepaxa_robust : quepaxa_robust.spec := by
         ⟨k, hk, rfl, rfl⟩
       · simp only [qpPs, ↓reduceIte]
         iintro HP Hgs
-        iapply (wp_orchProg (ρ := ρ) hfips EtcdGrove.quepaxa.wp_Orch γ γp hrb) $$ HP Hgs
+        iapply (wp_orchProg (ρ := ρ) hfips hbl EtcdGrove.quepaxa.wp_Orch γ γp hrb) $$ HP Hgs
       · simp only [qpPs]
         rw [if_neg (by omega), if_pos (by omega), show 1 + c - 1 = c by omega]
         have hc' : c < nC := hc
         iintro HP Hgs
-        iapply (wp_clientProg (ρ := ρ) hfips EtcdGrove.quepaxa.wp_Client γ c hc') $$ HP Hgs
+        iapply (wp_clientProg (ρ := ρ) hfips hbl EtcdGrove.quepaxa.wp_Client γ c hc') $$ HP Hgs
       · simp only [qpPs]
         rw [if_neg (by omega), if_neg (by omega),
           show 1 + d.clients.length + k - 1 - d.clients.length = k by omega]
         have hk' : k < nS := hk
         iintro HP Hgs
-        iapply (wp_serverProg hfips EtcdGrove.quepaxa.wp_Server γ k hk') $$ HP Hgs
+        iapply (wp_serverProg hfips hbl EtcdGrove.quepaxa.wp_Server γ k hk') $$ HP Hgs
     · iapply qpPs_split (G := G) (ρ := ρ) γ γp σ
       isplitl [Ho Hlib Hbud]
       · iunfold orchShare
@@ -126,19 +128,21 @@ theorem quepaxa_robust : quepaxa_robust.spec := by
     iexists fun _ => (iprop(True) : IProp remoteGF)
     isplitr
     · ipureintro
-      intro i m hm hG hGG hctx
-      obtain ⟨G', ⟨Lexts, Llctx, Lheap, Lgs, Lthr, Lcr⟩⟩ := hG
-      dsimp only at hGG hctx
+      intro i m hm hG hGG hctx henv
+      have hbl : hG.goose_localGS.goose_env go!"GRPC_BINARY_LOG_FILTER" = go!"" :=
+        (congrFun henv _).trans (Hbinlog m (List.mem_of_getElem? hm))
+      obtain ⟨G', ⟨Lexts, Llctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩ := hG
+      dsimp only at hGG hctx hbl
       subst hGG hctx
-      letI hG : HeapGS .hasLC remoteGF := ⟨G', ⟨Lexts, Llctx, Lheap, Lgs, Lthr, Lcr⟩⟩
+      letI hG : HeapGS .hasLC remoteGF := ⟨G', ⟨Lexts, Llctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩
       rcases quepaxa_dist.machines_getElem? d σ i m hm with ⟨rfl, rfl⟩ | ⟨c, hc, rfl, rfl⟩ |
         ⟨k, hk, rfl, rfl⟩
       · iintro - Hgs
-        iapply (wp_orchProg_bad hfips EtcdGrove.quepaxa.wp_Orch_bad d hD) $$ Hgs
+        iapply (wp_orchProg_bad hfips hbl EtcdGrove.quepaxa.wp_Orch_bad d hD) $$ Hgs
       · iintro - Hgs
-        iapply (wp_clientProg_bad hfips EtcdGrove.quepaxa.wp_Client_bad d hD c) $$ Hgs
+        iapply (wp_clientProg_bad hfips hbl EtcdGrove.quepaxa.wp_Client_bad d hD c) $$ Hgs
       · iintro - Hgs
-        iapply (wp_serverProg_bad hfips EtcdGrove.quepaxa.wp_Server_bad d hD k) $$ Hgs
+        iapply (wp_serverProg_bad hfips hbl EtcdGrove.quepaxa.wp_Server_bad d hD k) $$ Hgs
     · iapply (BigSepL.bigSepL_intro (P := (iprop(emp) : IProp remoteGF)) (fun _ _ _ => BI.true_intro))
       iempintro
 

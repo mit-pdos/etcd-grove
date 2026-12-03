@@ -8,6 +8,7 @@ module
 
 public import Proof.google_golang_org.grpc.InvGrpcWire
 public import Perennial.Proof.internal.strconv.FormatBasics
+public import Perennial.Proof.internal.strconv.ParseUintBasics
 
 @[expose] public section
 
@@ -101,6 +102,35 @@ def encodeDurationOf (t : w64) : GoString :=
   else if sint.Z (durDiv t (W64 60000000000)) ≤ maxTimeoutValue then
     encDurUnit t (W64 60000000000) go!"M"
   else encDurUnit t (W64 3600000000000) go!"H"
+
+/-! ### The server's reading of a head (`operateHeaders`' callees, #81 group S, 2026-12-03) -/
+
+/-- The reserved keys `isWhitelistedHeader` lets into the server's metadata. -/
+def whitelistedHdrs : List GoString := [go!":authority", go!"user-agent"]
+
+/-- **`timeoutUnitToDuration(u)`**: the duration, in nanoseconds, of a `grpc-timeout` unit byte
+(`H` hour, `M` minute, `S` second, `m` millisecond, `u` microsecond, `n` nanosecond); `none` for
+any other byte. -/
+def timeoutUnitDur (u : w8) : Option w64 :=
+  if u = W8 72 then some (W64 3600000000000)
+  else if u = W8 77 then some (W64 60000000000)
+  else if u = W8 83 then some (W64 1000000000)
+  else if u = W8 109 then some (W64 1000000)
+  else if u = W8 117 then some (W64 1000)
+  else if u = W8 110 then some (W64 1)
+  else none
+
+/-- **`decodeTimeout(s)`**: a `grpc-timeout` value of 2 to 9 bytes, decimal digits (`ParseUint`'s,
+base 10) followed by a unit byte, as a `time.Duration`: the number times the unit (Go's `int64`
+product), clamped to `math.MaxInt64` for more than `MaxInt64 / time.Hour` hours; `none` (an error)
+otherwise. -/
+def timeoutOf (s : GoString) : Option w64 :=
+  if s.length < 2 ∨ 9 < s.length then none
+  else
+    match timeoutUnitDur (s.getLastD (W8 0)), internal.strconv.parseUint (s.take (s.length - 1)) 10 64 with
+    | some d, .ok t =>
+      some (if d = W64 3600000000000 ∧ 2562047 < t then W64 9223372036854775807 else d * W64 t)
+    | _, _ => none
 
 end grpcHdr
 end EtcdGrove

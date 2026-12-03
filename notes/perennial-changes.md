@@ -2578,6 +2578,22 @@ non-empty separator that is no infix of a field and does not overlap them) in Pe
 
 ## Landed
 
+### The process environment: `state.env`, `GetEnv`, `Crash.env`, `os.Getenv` over it (landed `3d7ac3016`, pin env80 2026-12-02; #80, #81 decision 7361614500)
+
+- **Was missing.** No process environment in the semantics: `os.Getenv` was names-only, its spec the axiom
+  `os.Getenv.wp_proof` (the `ETCD_VERIFY` clause over the opaque `etcdVerifyEnv`) and the second axiom
+  `os.Getenv.wp_proofEnv` (`osEnvIs`, over the opaque `osEnvRaw`); grpc's `internal/binarylog` `init` (it reads
+  `GRPC_BINARY_LOG_FILTER`) the trust-boundary axiom `initFuncsOk`.
+- **Landed.** Perennial `3d7ac3016`: `state.env`, the step `GetEnv`, `Crash.env` (a restart keeps the
+  environment), `goEnv`, `wp_GetEnv`, every adequacy theorem handing `goose_env = σ.env`. Here (pin bump
+  env80): this repository's `syscall` mirrors Perennial's (`envGet` stub, `TrustedCode/syscall.lean`; `Getenv`'s Go
+  model, `models/syscall/model.go`), `os.Getenv` translated from its body and proved (`Spec/os/Getenv.lean`:
+  `goEnv key`); `EtcdVerifyOff` over `goEnv`; binarylog's `init` proved on the empty-filter path; the axioms and
+  opaques above deleted. The statements state the environment per machine (`σ.env go!"ETCD_VERIFY" = go!""`,
+  `σ.env go!"GRPC_BINARY_LOG_FILTER" = go!""`).
+- **Left.** `GODEBUG` (`godebugFips140`, `internal/godebug`) still a global opaque (#81 Q3: to propose separately);
+  `runtime_envs` (`Environ`) unrelated to `state.env` (sound, less precise).
+
 ### `context.WithValue` translated with its body; `reflectlite.rtype.Comparable` modelled (2026-12-02, #81; #24 option A)
 
 - **Limitation.** Perennial translated `context.WithValue` names-only (`context.toml`: `"!WithValue"`,

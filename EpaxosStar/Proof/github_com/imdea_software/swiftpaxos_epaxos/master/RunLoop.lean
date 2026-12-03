@@ -107,6 +107,12 @@ theorem succ_bounds {jw : w64} {n : Nat} (h0 : 0 ≤ sint.Z jw) (h : sint.Z jw <
     0 ≤ sint.Z (jw + W64 1) ∧ sint.Z (jw + W64 1) ≤ n := by
   constructor <;> word
 
+theorem succ_nat {jw : w64} {n : Nat} (h0 : 0 ≤ sint.Z jw) (h : sint.Z jw < n) (hn : n ≤ 7) :
+    sint.nat (jw + W64 1) = sint.nat jw + 1 := by
+  word
+
+theorem toNat_lt_nat {a : Int} {n : Nat} (h0 : 0 ≤ a) (h : a < n) : a.toNat < n := by omega
+
 theorem lt_of_toNat_lt' {a : Int} {n : Nat} (h : a.toNat < n) (h0 : 0 ≤ a) : a < n := by omega
 
 theorem toNat_lt_of_lt' {a b : Int} {n : Nat} (h1 : n = b.toNat) (h2 : a < b) (h0 : 0 ≤ a) :
@@ -243,7 +249,7 @@ theorem Master.run.wp_proof (hP : dlog.Logger.Printf.spec (GF := GF))
       wp_apply (DialHTTP_kit W (rpcAddrOf k)) $$ [$HnetPk $Hcenv $Hhe $Hcon $Hra] as %cl %err Hd
       · ipureintro; exact HW.2
       wp_apply wp_store_slice_index nds (sint.Z iw) ns cl $$ [$Hnds] as Hnds
-      · ipureintro; constructor <;> word
+      · ipureintro; exact ⟨Hi.1, by rw [Hi.2.2]; exact hlt⟩
       icases Hd with (⟨%He, #Hcli⟩ | ⟨%He, -⟩)
       rotate_left
       · rcases err with ei | _
@@ -278,8 +284,8 @@ theorem Master.run.wp_proof (hP : dlog.Logger.Printf.spec (GF := GF))
       have hiw5 : sint.nat iw < ld'.length := by rw [hldl']; word
       obtain ⟨b, hb⟩ : ∃ b, ld'[sint.nat iw]? = some b := ⟨_, List.getElem?_eq_getElem hiw5⟩
       ihave %Hldl' := ownSlice_len _ _ _ $$ Hld'
-      rw [ite_eq_left (show 0 ≤ sint.Z iw ∧ sint.Z iw < sint.Z ldsl.len by
-        rw [hldl'] at Hldl'; word)]
+      rw [ite_eq_left (show 0 ≤ sint.Z iw ∧ sint.Z iw < sint.Z ldsl.len from
+        ⟨Hi.1, sintZ_lt_of_toNat (hldl' ▸ Hldl'.1).symm Hldl'.2 hlt⟩)]
       wp_apply wp_load_slice_index ldsl (sint.Z iw) _ _ b (by word) $$ [$Hld'] as Hld'
       · ipureintro; simpa [sint.nat] using hb
       wp_apply sync.Mutex.wp_Unlock $$ [$Hmu $Hlocked Hlists' Hld' Halv' Hlat' Hfi']
@@ -288,7 +294,7 @@ theorem Master.run.wp_proof (hP : dlog.Logger.Printf.spec (GF := GF))
         iframe
         iframe Hldf Half' Hlatf'
         ipureintro; exact Hks'
-      have hstep : sint.nat (iw + W64 1) = sint.nat iw + 1 := by word
+      have hstep : sint.nat (iw + W64 1) = sint.nat iw + 1 := succ_nat Hi.1 hlt model.nR_le
       have hset : (sint.Z iw).toNat = sint.nat iw := rfl
       ihave #Hcl' : clisOk W (ns.set (sint.Z iw).toNat cl) (sint.nat (iw + W64 1)) $$ []
       · rw [hstep, hset]
@@ -306,7 +312,7 @@ theorem Master.run.wp_proof (hP : dlog.Logger.Printf.spec (GF := GF))
         iexists (iw + W64 1), _
         iframe
         iframe Hcl'
-        ipureintro; refine ⟨by word, by word, ?_⟩; simp [Hi.2.2]
+        ipureintro; refine ⟨(succ_bounds Hi.1 hlt model.nR_le).1, (succ_bounds Hi.1 hlt model.nR_le).2, ?_⟩; simp [Hi.2.2]
       wp_auto
       wp_alloc la as Hla
       wp_auto
@@ -315,7 +321,7 @@ theorem Master.run.wp_proof (hP : dlog.Logger.Printf.spec (GF := GF))
         sintZ_lt_of_toNat (Hi.2.2 ▸ Hndsl.1).symm Hndsl.2 hlt
       rw [ite_eq_left (show 0 ≤ sint.Z iw ∧ sint.Z iw < sint.Z nds.len from ⟨Hi.1, hndl⟩)]
       wp_apply wp_load_slice_index nds (sint.Z iw) _ _ cl (by word) $$ [$Hnds] as Hnds
-      · ipureintro; rw [List.getElem?_set_self]; rw [Hi.2.2]; word
+      · ipureintro; rw [List.getElem?_set_self]; rw [Hi.2.2]; exact toNat_lt_nat Hi.1 hlt
       wp_apply (wp_btl hBtl W k cl la bl hkr (hssR HW.1 k hkr)) $$ [$Hready $Hcli $Hla $Hbl] as %e Hbl
       rcases e with ei | _
       all_goals try (
@@ -349,7 +355,7 @@ theorem Master.run.wp_proof (hP : dlog.Logger.Printf.spec (GF := GF))
       all_goals iexists (iw + W64 1), _
       all_goals iframe
       all_goals iframe Hcl'
-      all_goals ipureintro; refine ⟨by word, by word, ?_⟩; simp [Hi.2.2]
+      all_goals ipureintro; refine ⟨(succ_bounds Hi.1 hlt model.nR_le).1, (succ_bounds Hi.1 hlt model.nR_le).2, ?_⟩; simp [Hi.2.2]
     -- the dial loop is over: five clients
     have hiw5 : sint.nat iw = model.nR := toNat_eq_of_le Hi.2.1 (by first | exact Hif | (rw [← sintZ_nR]; exact Hif))
     wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, Hinv⟩
@@ -405,7 +411,7 @@ theorem Master.run.wp_proof (hP : dlog.Logger.Printf.spec (GF := GF))
       · wp_auto
         rw [ite_eq_left hja]
         wp_apply wp_store_slice_index alsl0 (sint.Z jw) alv false $$ [$Halv] as Halv
-        · ipureintro; rw [Hj.2.2.1]; word
+        · ipureintro; rw [Hj.2.2.1]; exact ⟨Hj.1, hjw⟩
         obtain ⟨b, hb⟩ : ∃ b, ld[sint.nat jw]? = some b :=
           ⟨_, List.getElem?_eq_getElem (by rw [Hj.2.2.2]; exact hj5)⟩
         rw [ite_eq_left hjl]
@@ -417,25 +423,25 @@ theorem Master.run.wp_proof (hP : dlog.Logger.Printf.spec (GF := GF))
           iframe
           iexists (jw + W64 1), _, _, _, _, _
           iframe
-          ipureintro; refine ⟨by word, by word, ?_, Hj.2.2.2⟩; simp [Hj.2.2.1]
+          ipureintro; refine ⟨(succ_bounds Hj.1 hjw model.nR_le).1, (succ_bounds Hj.1 hjw model.nR_le).2, ?_, Hj.2.2.2⟩; simp [Hj.2.2.1]
         · wp_auto
           rw [ite_eq_left hjl]
           wp_apply wp_store_slice_index ldsl' (sint.Z jw) ld false $$ [$Hld'] as Hld'
-          · ipureintro; rw [Hj.2.2.2]; word
+          · ipureintro; rw [Hj.2.2.2]; exact ⟨Hj.1, hjw⟩
           wp_for_post
           iframe
           iexists (jw + W64 1), _, _, _, _, _
           iframe
-          ipureintro; refine ⟨by word, by word, ?_, ?_⟩ <;> simp [Hj.2.2.1, Hj.2.2.2]
+          ipureintro; refine ⟨(succ_bounds Hj.1 hjw model.nR_le).1, (succ_bounds Hj.1 hjw model.nR_le).2, ?_, ?_⟩ <;> simp [Hj.2.2.1, Hj.2.2.2]
       · wp_auto
         rw [ite_eq_left hja]
         wp_apply wp_store_slice_index alsl0 (sint.Z jw) alv true $$ [$Halv] as Halv
-        · ipureintro; rw [Hj.2.2.1]; word
+        · ipureintro; rw [Hj.2.2.1]; exact ⟨Hj.1, hjw⟩
         wp_for_post
         iframe
         iexists (jw + W64 1), _, _, _, _, _
         iframe
-        ipureintro; refine ⟨by word, by word, ?_, Hj.2.2.2⟩; simp [Hj.2.2.1]
+        ipureintro; refine ⟨(succ_bounds Hj.1 hjw model.nR_le).1, (succ_bounds Hj.1 hjw model.nR_le).2, ?_, Hj.2.2.2⟩; simp [Hj.2.2.1]
     -- initialization is finished
     wp_apply sync.Cond.wp_Broadcast $$ [$Hcond]
     icases (ownSlice_halves _ _).1 $$ Halv with ⟨Halv, Halv0⟩

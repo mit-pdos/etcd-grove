@@ -94,9 +94,10 @@ def snapHidden (l : Loc) (uf : List w8) : IProp GF :=
 at `csSchema`; see the file header). -/
 def walCsHidden (l : Loc) (uf : List w8) : IProp GF :=
   iprop(inv (nroot.@"protobuf") iprop(∃ (st : google_golang_org.protobuf.internal.impl.MessageState)
-      (sc : w32) (us : GoSlice),
-    l.[raftpb.ConfState, go!"state"] ↦ st ∗ l.[raftpb.ConfState, go!"sizeCache"] ↦ sc ∗
-      l.[raftpb.ConfState, go!"unknownFields"] ↦ us ∗ us ↦* uf) ∗ ⌜ufWire csSchema uf⌝)
+      (sc : w32),
+    l.[raftpb.ConfState, go!"state"] ↦ st ∗ l.[raftpb.ConfState, go!"sizeCache"] ↦ sc) ∗
+    (∃ us : GoSlice, l.[raftpb.ConfState, go!"unknownFields"] ↦□ us ∗ us ↦*□ uf) ∗
+    ⌜ufWire csSchema uf⌝)
 
 instance snapHidden_persistent (l : Loc) (uf : List w8) :
     Persistent (snapHidden (GF := GF) l uf) := by unfold snapHidden; infer_instance
@@ -177,7 +178,7 @@ theorem snapRoC_uf (l : Loc) (c : WalSnapC) :
   · iunfold walCsOptRoC at Hc
     iunfold walCsRoC at Hc
     iunfold walCsHidden at Hc
-    icases Hc with ⟨%sv, %sl, %so, %sn, %pa, -, -, -, -, -, -, -, -, -, -, -, -, %Hcu⟩
+    icases Hc with ⟨%sv, %sl, %so, %sn, %pa, -, -, -, -, -, -, -, -, -, -, -, -, -, %Hcu⟩
     ipureintro
     intro p hp
     simp only [WalSnapC.levels, hc, List.mem_cons, List.mem_singleton, List.not_mem_nil,

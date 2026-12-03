@@ -35,7 +35,7 @@ axiom go_humanize.Bytes.wp_proof
 axiom grpc.ClientConn.NewStream.wp_proof
 axiom grpcConn
 axiom grpcConn_persistent
-axiom os.Getenv.wp_proof
+axiom metadata.FromIncomingContext.wp_proof
 axiom promSrvMetrics
 axiom prometheus.CounterVec.WithLabelValues.wp_proof
 axiom proto.EqualStatus.wp_proof
@@ -55,12 +55,13 @@ opaque apply.irrDecodeRest
 opaque apply.semverAtMostServer
 opaque apply.semverValid
 opaque credsYieldRaw
-opaque etcdVerifyEnv
 opaque grpcCliPI
 opaque grpcConnOptsRaw
 opaque grpcSrvPI
+opaque metadata.transportMDRaw
 opaque mvcc.kvEncode
 opaque mvcc.viewFk
+opaque peer.transportPeer
 opaque prometheus.vecLabels
 opaque streamRepModelOf
 opaque streamReqModelOf

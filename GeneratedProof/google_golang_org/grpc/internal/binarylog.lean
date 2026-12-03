@@ -2,6 +2,13 @@
 module
 
 public import Perennial.Proof.ProofPrelude
+public import Perennial.GeneratedProof.errors
+public import Perennial.GeneratedProof.fmt
+public import GeneratedProof.google_golang_org.grpc.grpclog
+public import GeneratedProof.os
+public import GeneratedProof.regexp
+public import Perennial.GeneratedProof.strconv
+public import Perennial.GeneratedProof.strings
 public import Perennial.Golang.Theory
 public import Code.google_golang_org.grpc.internal.binarylog
 
