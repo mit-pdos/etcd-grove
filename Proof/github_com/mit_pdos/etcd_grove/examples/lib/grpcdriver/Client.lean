@@ -180,8 +180,10 @@ theorem Client.wp_proof
       iexact Htok
   subst He
   ispecialize Hrel $$ Hfr
-  icases Hrel with ⟨#Hconn, #Hcreds, #Hopts⟩
   try wp_auto
+  iapply fupd_wp
+  imod fupd_mask_mono CoPset.subseteq_top $$ Hrel with ⟨#Hconn, #Hcreds, #Hopts⟩
+  imodintro
   wp_apply wp_NewDriverClient as %c ⟨%dc, %Hc, #Hcc⟩
   subst Hc
   try wp_auto

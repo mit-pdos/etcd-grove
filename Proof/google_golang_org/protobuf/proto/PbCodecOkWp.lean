@@ -18,7 +18,7 @@ The per-type template is `walpb.Record`'s (`modelOfRecord.lean`, `modelMarshalCa
 -/
 module
 
-public import Proof.google_golang_org.protobuf.proto.PbCodecOk
+public import Proof.google_golang_org.protobuf.proto.PbCacheFresh
 public import Proof.google_golang_org.protobuf.PkgInit
 public import Spec.google_golang_org.protobuf.proto.growcap
 
@@ -124,7 +124,7 @@ theorem wp_modelMarshal_pb (I : PbTypeC GF) (hok : PbCodecOk I) (o : google_gola
     {{ (b' : GoSlice), RET (PairV #b' #(GoInterface.nil));
         b' ↦* (xs ++ pbEncC I c) ∗ ownSliceCap w8 b' (DFrac.own 1) ∗
         ⌜(xs ++ pbEncC I c).length ≤ uint.nat b.cap → b'.ptr = b.ptr ∧ b'.cap = b.cap⌝ }} := by
-  obtain ⟨-, -, fresh, wp_Size, wp_Append, wp_IsInit, -, -, -⟩ := hok
+  obtain ⟨-, -, fresh, ⟨-, -, wp_Append⟩, wp_Size, wp_IsInit, -, -, -⟩ := hok
   obtain ⟨nu, ap, de, uc⟩ := o
   simp only at ho1 ho2
   subst ho1 ho2
@@ -138,6 +138,7 @@ theorem wp_modelMarshal_pb (I : PbTypeC GF) (hok : PbCodecOk I) (o : google_gola
   wp_auto
   wp_apply (wp_Size l c) $$ [$Hat $Hro] as %n ⟨%Hn, Hfr⟩
   have hn : sint.Z n = I.data.size c := Hn (by omega)
+  ihave Hfr := Hfr $$ %(by omega)
   by_cases hg : sint.Z b.cap < sint.Z (b.len + n)
   · rw [decide_eq_true hg]
     wp_auto
@@ -179,6 +180,86 @@ theorem wp_modelMarshal_pb (I : PbTypeC GF) (hok : PbCodecOk I) (o : google_gola
     ipureintro
     intro _
     exact Hk
+
+/-- **`o.modelMarshal(b, x)` with `UseCachedSize` set and `AllowPartial` unset, at a `PbCodecOk` type,
+of a fresh message** (`pbCacheFresh`): as `wp_modelMarshal_pb`, the size pass a cached
+`PbModelSize(true)`, which the witness makes the size; `b`'s array comes back untouched when the result
+does not fit it (`make` and `copy` only read it). -/
+theorem wp_modelMarshalCached_pb (I : PbTypeC GF) (hok : PbCodecOk I) (o : google_golang_org.protobuf.proto.MarshalOptions)
+    (ho1 : o.UseCachedSize' = true) (ho2 : o.AllowPartial' = false)
+    (l : Loc) (c : I.data.C) (b : GoSlice) (xs : List w8)
+    (hm : I.data.marshals (I.data.modelOf c)) (hs : xs.length + I.data.size c < 2 ^ 48) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto ∗ I.data.roC l c ∗
+        pbCacheFresh I l c ∗ b ↦* xs ∗ ownSliceCap w8 b (DFrac.own 1) }}
+      (App (App (Val (o @!! google_golang_org.protobuf.proto.MarshalOptions.ty
+        @!! go!"modelMarshal")) (Val #b))
+        (Val #(interface.mkOk (go.GoType.PointerType I.data.ty) #l)))
+    {{ (b' : GoSlice), RET (PairV #b' #(GoInterface.nil));
+        b' ↦* (xs ++ pbEncC I c) ∗ ownSliceCap w8 b' (DFrac.own 1) ∗
+        (⌜(xs ++ pbEncC I c).length ≤ uint.nat b.cap ∧ b'.ptr = b.ptr ∧ b'.cap = b.cap⌝ ∨
+          ⌜uint.nat b.cap < (xs ++ pbEncC I c).length⌝ ∗ b ↦* xs ∗ ownSliceCap w8 b (DFrac.own 1)) }} := by
+  obtain ⟨-, -, -, -, -, wp_IsInit, -, -, -⟩ := hok
+  obtain ⟨nu, ap, de, uc⟩ := o
+  simp only at ho1 ho2
+  subst ho1 ho2
+  wp_start as ⟨#Hro, #Hpf, Hb, Hcap⟩
+  iunfold pbCacheFresh at Hpf
+  icases Hpf with ⟨%fresh, %hf, Hfr⟩
+  obtain ⟨hpers, wp_Size, wp_Append⟩ := hf
+  haveI := hpers l c
+  icases Hfr with #Hfr
+  ihave %Hwf := ownSlice_wf _ _ _ $$ Hb
+  ihave %Hlen := ownSlice_len _ _ _ $$ Hb
+  ihave %Henc := pbEncC_ok I l c $$ Hro
+  obtain ⟨-, hel⟩ := Henc hm (by omega)
+  ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+  · iPkgInit
+  wp_auto
+  wp_apply (wp_Size l c (by omega)) $$ [$Hat $Hro $Hfr] as %n %hn
+  by_cases hg : sint.Z b.cap < sint.Z (b.len + n)
+  · rw [decide_eq_true hg]
+    wp_auto
+    wp_apply (proto.growcap_wp b.cap (b.len + n) (by omega) hg) as %nc %Hnc
+    wp_apply (wp_slice_make3 (V := w8) b.len nc ⟨Hwf.1, by omega⟩) as %nb ⟨Hnb, Hnbcap, %Hnbc⟩
+    wp_apply wp_slice_copy nb _ b xs (DFrac.own 1) $$ [$Hnb $Hb] as %k ⟨-, Hnb, Hb⟩
+    have hx : List.take (List.replicate (sint.nat b.len) (zero_val w8)).length xs ++
+        List.drop xs.length (List.replicate (sint.nat b.len) (zero_val w8)) = xs := by
+      rw [List.length_replicate, ← Hlen.1]; simp
+    rw [hx]
+    wp_apply (wp_Append l c nb xs hm (by omega)) $$ [$Hro $Hfr $Hnb $Hnbcap] as %b' ⟨Hb', Hcap', -⟩
+    (try wp_auto)
+    wp_apply (wp_IsInit l c) $$ [$Hro] as %r %Hr
+    rw [Hr hm]
+    wp_auto
+    iapply HΦ
+    iframe Hb' Hcap'
+    iright
+    iframe Hb Hcap
+    ipureintro
+    rw [List.length_append, hel]
+    have := Hlen.1
+    word
+  · rw [decide_eq_false hg]
+    wp_auto
+    wp_apply (wp_Append l c b xs hm (by omega)) $$ [$Hro $Hfr $Hb $Hcap] as %b' ⟨Hb', Hcap', Hk⟩
+    ihave %Hlen' := ownSlice_len _ _ _ $$ Hb'
+    ihave %Hk := sliceKeep_fit b b' ?_ $$ Hk
+    · rw [List.length_append, hel] at Hlen'
+      have := Hlen.1
+      have := Hlen'.1
+      word
+    (try wp_auto)
+    wp_apply (wp_IsInit l c) $$ [$Hro] as %r %Hr
+    rw [Hr hm]
+    wp_auto
+    iapply HΦ
+    iframe Hb' Hcap'
+    ileft
+    ipureintro
+    refine ⟨?_, Hk⟩
+    rw [List.length_append, hel]
+    have := Hlen.1
+    word
 
 end proof
 

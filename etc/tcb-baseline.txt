@@ -139,13 +139,10 @@ axiom goose_adequacy_start
 axiom grpc.ClientConn.Close.wp_proof
 axiom grpc.ClientConn.Invoke.wp_proof
 axiom grpc.ClientConn.NewStream.wp_proof
-axiom grpc.ClientConn.Target.wp_proof
 axiom grpc.ClientConn.exitIdleMode.wp_proof
 axiom grpc.NewClient.wp_proof
 axiom grpc.Server.Serve.wp_proof
 axiom grpc.WithKeepaliveParams.wp_proof
-axiom grpcConn
-axiom grpcConn_persistent
 axiom grpcProtoCodec
 axiom grpcSrvAtLis
 axiom grpcStatsHandlerOk
@@ -153,7 +150,6 @@ axiom grpc_prometheus.NewServerMetrics.wp_proof
 axiom grpc_prometheus.ServerMetrics.InitializeMetrics.wp_proof
 axiom grpc_prometheus.ServerMetrics.StreamServerInterceptor.wp_proof
 axiom grpc_prometheus.ServerMetrics.UnaryServerInterceptor.wp_proof
-axiom hsEncC_ok
 axiom http.CloseIdleConnections_ok
 axiom http.Error_ok
 axiom http.Flush_ok
@@ -282,7 +278,6 @@ axiom proto.MarshalRole.wp_proof
 axiom proto.MarshalUser.wp_proof
 axiom proto.Size.wp_proof
 axiom proto.SizeEntry.wp_proof
-axiom proto.SizeMessage.wp_proof
 axiom proto.Unmarshal.wp_proof
 axiom proto.UnmarshalConfChange.wp_proof
 axiom proto.UnmarshalConfChangeV2.wp_proof
@@ -305,7 +300,6 @@ axiom reflect.Value.Len.wp_proof
 axiom reflect.Value.Set.wp_proof
 axiom reflect.Zero.wp_proof
 axiom reflect.rtype.String.wp_proof
-axiom schema.MustUnsafeSaveConfStateToBackend.wp_proof
 axiom schema.membershipBackend.MustReadMembersFromBackend.wp_proof
 axiom schema.membershipBackend.MustSaveMemberToBackend.wp_proof
 axiom semver.NewVersion.wp_proof
@@ -374,18 +368,13 @@ opaque backend.readerStreams
 opaque ccDecodeV1
 opaque ccDecodeV2
 opaque context.madeCancelCtxRaw
-opaque credsYieldRaw
 opaque etcd_dist.httpPeerSvc
 opaque etcd_dist.peerHandlerRaw
 opaque grpcCliPI
-opaque grpcConnClosedRaw
-opaque grpcConnFresh
-opaque grpcConnOptsRaw
 opaque grpcRepModelOf
 opaque grpcRepliesFit
 opaque grpcReqModelOf
 opaque grpcSrvPI
-opaque hsDecode
 opaque http.bodyReader
 opaque http.bodyStreamRaw
 opaque http.httpListenerAt

@@ -81,7 +81,14 @@ consistentIndex__UnsafeConsistentIndex: consistentIndex__SetConsistentIndex sche
 # storage/InvHooks.lean: the confState save is the trust boundary (it encodes with
 # encoding/json); the backend's put is linked in the backend's Link.lean (`@`), schema's bucket
 # methods in mvcc's.
-schema_MustUnsafeSaveConfStateToBackend:
+# (ax-codec item 3, 2026-12-03) proved over the encoding/json model's `Marshal` and raftpb's generated
+# `ConfState.JSONModelMarshalPtr` (jsongen, `json_model_gen.go`; encoded at the conf state's address)
+raftpb_jenc_S_uint64: =_root_.Perennial.models_lab.jsoncodec.AppendUint.wp =_root_.Perennial.models_lab.jsoncodec.AppendRaw.wp
+raftpb_jenc_P_bool: =_root_.Perennial.models_lab.jsoncodec.AppendBool.wp =_root_.Perennial.models_lab.jsoncodec.AppendRaw.wp
+raftpb_jencA_ConfState: raftpb_jenc_S_uint64 raftpb_jenc_P_bool =_root_.Perennial.models_lab.jsoncodec.AppendRaw.wp
+ConfState__JSONModelMarshalPtr: raftpb_jencA_ConfState =_root_.Perennial.models_lab.jsoncodec.AppendRaw.wp
+json_MarshalConfStatePtr: =_root_.Perennial.encoding.json.Marshal.wp ConfState__JSONModelMarshalPtr
+schema_MustUnsafeSaveConfStateToBackend: json_MarshalConfStatePtr
 storage_NewBackendHooks:
 storage_BackendHooks__OnPreCommitUnsafe: schema_MustUnsafeSaveConfStateToBackend batchTxBuffered__UnsafePut schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket
 # (D43 M5b′, 2026-10-26) `applyConfChange`'s `SetConfState`, with its body
@@ -884,7 +891,7 @@ apply_NewUberApplier: @
 # the cluster's `IsIDRemoved` with its body; the trust boundary (D21h (A)): the stats'
 # `RecvAppendReq` and `proto.Size` of a raft message.
 v2stats_ServerStats__RecvAppendReq: =_root_.Perennial.time.wp_Now v2stats_statsQueue__Insert
-proto_SizeMessage:
+proto_SizeMessage: @
 RaftCluster__IsIDRemoved:
 EtcdServer__Process: EtcdServer__Logger RaftCluster__IsIDRemoved EtcdServer__MemberID Message__GetFrom raftpb_Message__GetTo Message__GetType types_ID__String proto_SizeMessage v2stats_ServerStats__RecvAppendReq
 EtcdServer__IsIDRemoved: RaftCluster__IsIDRemoved

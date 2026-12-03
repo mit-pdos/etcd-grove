@@ -47,5 +47,35 @@ theorem entryEncC_unfold [GooseExts] (c : EntryC) :
     simp [entryEncC, entryEncRaw, entryRecs, Wire.encode, Wire.encFields, Wire.optF, Wire.record,
       Wire.FVal.wt, Wire.FVal.payload]
 
+section fresh
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+
+open Iris.ProofMode
+
+/-- **An entry's size cache is fresh, for good** (`pbEntryC`'s `PbCodecOk` witness, persistent): its
+flag set to the entry's size (`pbFresh`). Left by an uncached `PbModelSize` of the frozen entry. -/
+def entFresh (l : Loc) (c : EntryC) : IProp GF := pbFresh raftpb.Entry l c.uf (entrySize c)
+
+instance entFresh_persistent (l : Loc) (c : EntryC) : Persistent (entFresh (GF := GF) l c) := by
+  unfold entFresh; infer_instance
+
+/-- A frozen entry's visible fields are its carrier at its size. -/
+theorem entRoC_cells (l : Loc) (c : EntryC) :
+    entRoC (GF := GF) l c ⊢ pbCells raftpb.Entry l c.uf (entrySize c) := by
+  rw [pbCells_entry]
+  unfold entRoC
+  iintro ⟨%pt, %pi, %pty, %ds, -, #HT, #HTc, #HI, #HIc, #HY, #HYc, #HD, #HDc, -⟩
+  iexists c
+  isplitl
+  · unfold entCells
+    iexists pt, pi, pty, ds
+    iframe #
+  · ipureintro; exact ⟨rfl, rfl⟩
+
+end fresh
+
 end EtcdGrove
 end Perennial

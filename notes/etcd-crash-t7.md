@@ -2430,3 +2430,15 @@ branch, not queued.
 **Verified:** `etc/lean-check.py -a` on both edited Lean files, 0 errors; full build 20261203-130347-2697906 green
 (65735 jobs); `etc/tcb-report.py --check` (see the commit); `etc/tier-check.py --check`.
 **Next:** Frans's approval of the text → queue with the branch; then B4, `hNS`, `hServe`.
+
+## L-1 (2026-12-03, agent L-1 of etcd-grove-03): lean `abe9f7d187` merged (Perennial `a8bbc4845`)
+
+START HERE. lean `abe9f7d187` (Perennial pin `a8bbc4845`, a fast-forward of `3d7ac3016`: `fmt` %X/%0NX,
+`strings.Builder.writeSpec`) merged into the branch at `3319ed83df`. Env: `/shared/tmp/infa8bb-README.md`
+(`--packages=/shared/tmp/manifest-a8bb.json`, `PERENNIAL_DIR=/shared/perennial-a8bbc4845`). No conflicts but the
+STATUS/history drivers (history rebuilt as lean's text whole plus our lines: a diff against lean only adds lines).
+No Lean fix needed. The approved trusted change (`etcdCQ`'s W1 in `FsExts.lean`, `premise_w1_one_moment.go`/`doc.go`,
+`etcd_robust.spec`'s docstring) is byte-identical to `3319ed83df`. Verified: `etc/goose.py --check`,
+`etc/gen-init.py --check`, every `etc/gen-link.py` mode and the btree link equal; full build 20261203-131501-2759898
+green (66017 jobs); `etc/tcb-report.py --check`, `etc/tier-check.py --check`; `etc/gates.sh` (see the commit /
+the queue summary `/shared/tmp/coord-03/p4-queue-summary.md`). Next: queue the branch; then B4, `hNS`, `hServe`.

@@ -11,8 +11,8 @@ canonical contents, `RaftModel/Codec.lean`, `RaftModel/EntCodec.lean`) and `walR
 - `walRaftMr_encState_lt` (`walAreaOk`'s bound on the hard state's encoding, ledger 2026-11-14).
 
 These laws are pure and hold of the definitions. The hard state's bytes `hsEnc` are tied to protobuf-go
-by the registered `raftpb.HardState`'s trusted fact `hsEncC_ok` (wal-item3, 2026-11-21, `PbHardState.lean`),
-over which `WalPbIn.MarshalHsLaw` is proved (`LawsHsMarshal.lean`). Lean-first.
+by the registration of `raftpb.HardState` (`pbHsC_reg`, wal-item3, 2026-11-21, `PbHardState.lean`; its round
+trip `hsEncC_ok` a theorem since 2026-12-03), over which `WalPbIn.MarshalHsLaw` is proved (`LawsHsMarshal.lean`). Lean-first.
 -/
 module
 

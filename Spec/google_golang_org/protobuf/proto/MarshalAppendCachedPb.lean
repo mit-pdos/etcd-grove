@@ -1,9 +1,9 @@
 /-
 `proto.MarshalOptions{UseCachedSize: true}.MarshalAppend` of a registered message type at its wire
-content, every level of the message fresh for good (#37 S3; DRAFT for review, branch `pb37-cached`,
-design (B), 2026-12-02): the trust boundary (protobuf-go is names-only), over a registered pair
-(`pbModelOf`, `InvProto.lean`) and the generic, opaque, persistent freshness witness of
-`PbCacheFresh.lean` (introduced only by `proto.SizePbFresh`).
+content, every level of the message fresh for good (#37 S3, design (B), 2026-12-02; a theorem since
+2026-12-03, over the protobuf model and `pbRegistryOk`), over a registered pair (`pbModelOf`,
+`InvProto.lean`) and the generic, persistent freshness witness of `PbCacheFresh.lean` (as
+`proto.SizePbFresh` gives it).
 The generic form of `proto.MarshalAppendCachedRecord.spec` (at `walpb.Record` only, on `roC` alone).
 For grpc's `codecV2.Marshal` (#81 K-a: `proto.Size`, then this at 1 KiB or more, into a pooled buffer of
 the size's capacity; `proto.MarshalCachedPb` below), `models/grpc/encoding/proto/proto.go:43-80`.
