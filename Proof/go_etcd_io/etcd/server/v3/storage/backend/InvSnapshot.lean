@@ -77,8 +77,9 @@ dst)` of a file the program holds onto an entry it owns fails for no reason of t
 (I/O, permissions, a full disk). (S5, 2026-11-18) No spec gives its negation since `os.Rename` is
 proved from the file model, which has no such error under `theFs`'s `FsNoErrAll`: the premise
 `storage.snapOpensOk`'s conjunct is unused (until then `os.Rename`'s axiom gave `¬ renameOk src dst`
-on an error). -/
-opaque renameOk (src dst : GoString) : Prop
+on an error). (KC-17, 2026-12-02) `True`: with `storage.OpenBackend`'s axiom gone, no axiom names it;
+until then an opaque `Prop`. -/
+def renameOk (_src _dst : GoString) : Prop := True
 
 /-- **The `io.Writer` `w`'s contract** (persistent): `io.writerOk` (`Proof/io/SectionReader.lean`;
 session S4 moved its body there, for bbolt's `Tx.WriteTo` and `io.CopyN`). -/

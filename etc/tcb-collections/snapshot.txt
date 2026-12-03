@@ -66,7 +66,6 @@ axiom snap.NewMessage.wp_proof
 axiom snap.Snapshotter.DBFilePath.wp_proof
 axiom sort.SliceIsSorted.wp_proof
 axiom storage.NewBackendQuota.wp_proof
-axiom storage.OpenBackend.wp_proof
 axiom strings.ToLower.wp_proof
 axiom types.NewURLs.wp_proof
 axiom zap.Stack.wp_proof
@@ -80,7 +79,6 @@ opaque apply.semverValid
 opaque auth.roleEncode
 opaque auth.userEncode
 opaque backend.readerStreams
-opaque backend.renameOk
 opaque ccDecodeV1
 opaque ccDecodeV2
 opaque http.httpProtoAtRaw
@@ -106,5 +104,5 @@ opaque pbModelOf
 opaque pbUnmarshalLeft
 opaque prometheus.vecLabels
 opaque snap.dirReadOk
-opaque storage.dbOpensOk
 opaque trace.otelSpan
+axiom backend.newBoltLoggerZap.wp_proof
