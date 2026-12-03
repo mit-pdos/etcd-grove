@@ -43,6 +43,8 @@ returns them), and a `nil` error. (2026-10-16, stage R5: the message at `ml`, `m
 measure leaves room for the encoding's framing (`ccSize cc + 64 ≤ entBytesMax`). -/
 abbrev confChangeToMsg.spec : Prop :=
   ∀ (c : GoInterface) (oc : Option ConfChangeIC) (dq : DFrac) (sz : Bool),
+  -- (#37 S5, 2026-12-03, ledger) the change below `2^48` (`raftpb.MarshalConfChange`'s premise)
+  (∀ cc, oc = some cc → ccSize cc < 2 ^ 48) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗ ccPtsCCo c dq oc ∗
       ⌜sz = true → ∀ cc, oc = some cc → ccSize cc + 64 ≤ entBytesMax⌝ }}
     (App (Val #(functions confChangeToMsg [])) (Val #c))

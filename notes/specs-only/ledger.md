@@ -8,6 +8,40 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-03: `proto.MarshalConfChangeV2` takes `ccSize < 2^48`, carried up to raft's `ProposeConfChange` (folded into its `maxData` conjunct); raftpb `ConfChangeV2.PbModelSize` leaves the changes fresh and `PbModelAppend` succeeds cached with them (#37 S5, helper pb37-h-cc2)
+
+- **Spec.** `Spec/google_golang_org/protobuf/proto/MarshalConfChangeV2.lean` (the trust-boundary axiom, to be
+  proved); `Spec/go_etcd_io/raft/v3/raftpb/MarshalConfChange.lean`, `Spec/go_etcd_io/raft/v3/confChangeToMsg.lean`
+  (theorems; callers `confChangeToMsg`, then `raft.appliedTo`, `RawNode.ProposeConfChange`,
+  `node.ProposeConfChange`); `Spec/go_etcd_io/raft/v3/{RawNode,node}__ProposeConfChange.lean` (raft's API, in
+  `Spec/go_etcd_io/raft/v3/Api.lean`'s bundle; no verified main-tree caller); `Spec/go_etcd_io/raft/v3/raftpb/
+  ConfChangeV2__PbModel{Size,Append}.lean` (theorems; no proved caller until `proto.MarshalConfChangeV2`'s
+  proof). SpecPlan: `node__ProposeConfChange`, `RawNode__ProposeConfChange`, `confChangeToMsg` carry no size
+  conjunct at all (neither the `maxData` bound nor this one); unchanged.
+- **Defect.** The axiom claims `Marshal` returns the encoding and `nil` for every content, with no size
+  premise (the generic `proto.MarshalPb` takes `size c < 2^48`). A `ConfChangeV2`'s changes are frozen
+  (`ccsRO`, persistent), so in the logic its `Changes` slice may repeat one pointer `2^62` times; the model's
+  `PbModelSize` then wraps and its `append` past `MaxInt` panics. True of real programs only through the
+  finiteness of memory (such a slice needs `2^65` bytes), which the logic does not know: false over the model.
+  `ConfChangeV2`'s cached `PbModelAppend` (what `Marshal` calls after an uncached size) was specified as
+  possibly failing, so even the bounded case was not provable.
+- **Evidence.** Proposal (coordinator issue #37, comment 7374751193), caller map 7374827898; the decision
+  "raft's `pbMsg` with a size-cache flag", its `MarshalConfChangeV2` bullet.
+- **Change.** (1) The axiom's statement takes `ccSize (.v2 t chs ctx uf) < 2^48` (as `MarshalPb`), and is then
+  proved over the protobuf model. (2) `raftpb.MarshalConfChange.spec` and `confChangeToMsg.spec` take
+  `∀ cc, oc = some cc → ccSize cc < 2^48`. (3) `RawNode.ProposeConfChange.spec` and `node.ProposeConfChange.spec`:
+  the conjunct `∀ b, γ.maxData = some b → ccSize cc + 64 ≤ b` becomes `ccSize cc + 64 ≤ γ.maxData.getD (2^48)`
+  (the sized case is unchanged, since the cluster's bound is at most `2^31`; unsized, the change is below
+  `2^48`). (4) `ConfChangeV2.PbModelSize.spec` gives back `cc2PtsCF l dq c (decide (cached = false ∧ cc2Size c <
+  2^63))` (each change's `ccsFresh` when uncached and bounded) where it gave `cc2PtsC`; `ConfChangeV2.PbModelAppend
+  .spec` takes `cc2PtsCF l dq c fr` and its failure disjunct becomes `cached = true ∧ fr = false ∧ err ≠ nil`
+  (stronger posts; at `fr = false` the pre is the old one). Parts: RaftTla regenerated; RaftNoAx and KvRaft keep
+  their copies of (2)-(3) without the premise (their `MarshalConfChangeV2` is proved code that needs none, and
+  kvraft's `confLaw` could not supply it). RaftWitness: unchanged, its own `proto.MarshalConfChangeV2` axiom
+  is as false (its `ownCCV2` hides the unknown fields, so no `ccSize` can be stated over its vocabulary): left
+  open, `notes/decisions.md`.
+- **Decision.** coordinator-E, 2026-12-03 (#37 comment 7385129039, item 1): approved, folded into the existing
+  conjunct; stop if a top-level statement's text would change.
 ## 2026-12-03: `bootClusterImageR.spec` false at a prefix image, `i < boot.length` (#34 bootstrap restart S6, G12b)
 
 - **Spec.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootClusterImageR.lean` (the `?` law G12) and
@@ -13988,3 +14022,23 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   witness (the protobuf model's cached size is `PbFreshOk`'s).
 - **Decision.** The pb37 lead's brief (`brief-cb.md`), on coordinator-E's condition for reshaping a hidden-field
   invariant (#37 7365093280 item 3). Untrusted; no axiom or `sorry` added (one axiom and one opaque removed).
+## 2026-12-03: RaftWitness's conf-change API restricted to v1 changes; its `proto.MarshalConfChangeV2` axiom deleted (#37 S5, helper pb37-h-rw)
+
+- **Spec.** `RaftWitness/Spec/go_etcd_io/raft/v3/raftpb/MarshalConfChange.lean`,
+  `RaftWitness/Spec/go_etcd_io/raft/v3/confChangeToMsg.lean`,
+  `RaftWitness/Spec/go_etcd_io/raft/v3/RawNode__ProposeConfChange.lean`,
+  `RaftWitness/Spec/go_etcd_io/raft/v3/node__ProposeConfChange.lean` (the witness experiment's own copies; the main
+  tree's took the size premise instead, ledger entry and decisions section of pb37-h-cc2, 2026-12-03).
+- **Defect.** `raftpb.MarshalConfChange.spec` rested, at a `ConfChangeV2`, on RaftWitness's axiom
+  `proto.MarshalConfChangeV2.wp_proof`, which is false: no size premise (over the model, a `Changes` slice repeating one
+  frozen pointer `2^62` times wraps the size and `append` panics), and none is stateable over `ownCCV2 p dq m`, which
+  hides the message's and the changes' unknown fields.
+- **Evidence.** The main tree's counterexample and proof (pb37-h-cc2, `notes/decisions.md`, "`proto.MarshalConfChangeV2`
+  proved, under the size premise ...", bullet "Left: RaftWitness").
+- **Change.** The four specs admit only a legacy `ConfChange`: `MarshalConfChange.spec` and `confChangeToMsg.spec`
+  take `∀ cc, o = some cc → cc.isV1` (`CCMsg.isV1`, `CCModel.lean`), `RawNode.ProposeConfChange.spec` and
+  `node.ProposeConfChange.spec` take `o.isV1`. The posts are unchanged. Their one caller, kvwitness's
+  `KV.RemoveMember`, proposes `.v1 (rmCC id)` (discharged by `rfl`); the experiment's top-level statement
+  (`raft_kvwitness_porcupine_safe`) is unchanged. `raftpb.MarshalConfChange.wp_proof` no longer takes
+  `proto.MarshalConfChangeV2.spec` (nor `ConfChangeV2.AsV1`/`AsV2`'s), and the axiom is deleted.
+- **Decision.** Coordinator-E, #37 7388769097, option (b) (context 7388654286). One axiom fewer; none added.

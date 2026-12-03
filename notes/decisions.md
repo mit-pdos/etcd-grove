@@ -43937,6 +43937,51 @@ Finishes the previous entry's "Left": `pbMessageC_unmarshalOk` is proved (`pbMes
 - **Trust.** No axiom, `sorry`, opaque, `TrustedCode` or premise of a top-level statement added or removed; no
   statement of a proved result or axiom changed.
 
+## The protobuf boundary: `proto.MarshalConfChangeV2` proved, under the size premise `ccSize cc < 2^48` carried from raft's `ProposeConfChange` (2026-12-03 · #37 S5 · branch `pb37-cc2/2026-12-03`, helper pb37-h-cc2)
+
+Continues "raft's `pbMsg` with a size-cache flag" (its bullet "`proto.MarshalConfChangeV2` is not provable as
+stated", whose plumbing this does). Decided by coordinator-E (#37 comment 7385129039, item 1; proposal 7374751193,
+caller map 7374827898); ledger 2026-12-03.
+
+- **The premise.** The axiom claimed the encoding and `nil` for every content; over the model a `Changes` slice
+  repeating one frozen pointer `2^62` times wraps the size and panics in `append`. The statement now takes
+  `ccSize (.v2 t chs ctx uf) < 2^48` (as `proto.MarshalPb`'s `size c < 2^48`); `raftpb.MarshalConfChange.spec`
+  and `confChangeToMsg.spec` take `∀ cc, oc = some cc → ccSize cc < 2^48` (discharged by `raft.appliedTo`
+  trivially, `oc = none`); `RawNode.ProposeConfChange.spec`/`node.ProposeConfChange.spec`'s conjunct becomes
+  `ccSize cc + 64 ≤ γ.maxData.getD (2^48)` (sized: unchanged, the cluster's bound is at most `2^31`, which their
+  proofs already read off `certLink`/`clusterInv`). No main-tree caller of the two API specs exists (raft's
+  `Linked`/`Results` restate them by name); no `TopLevelRobustness`, `Results` or closed theorem's text changed.
+- **The proof** (`Proof/google_golang_org/protobuf/proto/MarshalConfChangeV2.lean`, over
+  `MarshalConfChangeV2Lemma.lean`'s `proto.wp_MarshalCC2`, as `ConfChange`'s `wp_MarshalCC1`): `ccPtsCC (.v2 …)`
+  is a `cc2PtsC` at some presence (`ccPtsCC_cc2PtsC`, each change's `ccsRoC` a `ccsPtsC`; back:
+  `cc2PtsC_ccPtsCC`); the premise bounds its size below `2^63` (`cc2Size_lt` from `cc2EncC_le`, the encoding at most
+  `ccLenMax`, and `ccLenMax_le`); `Marshal` runs the model's uncached `PbModelSize` then the cached `PbModelAppend`;
+  the round trip is `ccDecodeV2_encC` (its premises from `cc2PtsC_wf`: unknown fields of the message and each change
+  as the decoder leaves them, `Context` a slice's). New vocabulary in `Proof/go_etcd_io/raft/v3/PbConfChangeV2Enc.lean`
+  (importable, with `PbConfChangeV2Wire`; both in copy-part's `NOT_NOAX`).
+- **The changes' witnesses, not a carrier.** The cached append reads each change's cache for its length prefix. With
+  `ConfChangeSingle`'s real carrier, an uncached `PbModelSize` of a frozen change leaves `ccsFresh`; so
+  `ConfChangeV2.PbModelSize.spec` now gives back `cc2PtsCF l dq c (decide (cached = false ∧ cc2Size c < 2^63))`
+  (`cc2PtsC` plus, when the flag is set, each change's `ccsFresh` at the pointer the `Changes` slice holds), and
+  `PbModelAppend.spec` takes `cc2PtsCF l dq c fr` and fails only if `cached ∧ ¬fr`. The witnesses ride in the
+  ownership the caller holds through both calls (the fields at `dq`), not in a persistent `cc2Fresh`: `Marshal`
+  never reads `ConfChangeV2`'s own cache, so its carrier stays `False` (no restriction on cached calls needed).
+  `ConfChangeV2.PbModelIsNil` specified and proved (as `ConfChange`'s).
+- **Parts.** RaftTla: generated copies (its link list gains `ConfChangeSingle`'s and `ConfChangeV2`'s size and
+  append, IsInit, IsNil); its axiom goes too. RaftNoAx: its copies of the four specs and four proofs (`confChangeToMsg`,
+  `raftpb.MarshalConfChange` specs, `RawNode`/`node` `ProposeConfChange` specs and proofs, `raft.appliedTo`'s
+  proof) are now the part's own, frozen at the old text (their `raftpb.MarshalConfChangeV2` is proved code that
+  needs no premise, and kvraft's `confLaw` could not supply it); KvRaft copies them from there, unchanged.
+- **Left: RaftWitness.** Its own `proto.MarshalConfChangeV2` axiom (over `ownCCV2 p dq m`, `CCV2M`) is false the
+  same way, and more: `ownCCV2` hides the message's and the changes' unknown fields (existential `uf`), so no size
+  bound can be stated over its vocabulary (repeating a change whose unknown fields `proto.Unmarshal` left large
+  overflows as well). Options, for the lead: (a) port the content form (`ccPtsCC` with pinned unknown fields) to
+  RaftWitness and take the premise as here; (b) restrict RaftWitness's `ProposeConfChange`/`confChangeToMsg`/
+  `MarshalConfChange` to `v1` changes (its one caller, kvwitness's `RemoveMember`, proposes a `v1`), leaving the
+  axiom unlinked, then deleting it. Not done: an API change of the experiment, outside this brief.
+- **Trust.** One axiom fewer (`proto.MarshalConfChangeV2.wp_proof`: the baseline and the collections naming it);
+  no axiom, `sorry`, opaque, `TrustedCode` or top-level premise added.
+
 ## The protobuf boundary: `PbCodecOk` at QuePaxa's `ClientBatch` (2026-12-03 · #37 S5 · branch `pb37-cb/2026-12-03`, helper pb37-h-cb)
 
 The last registered type `pbRegistryOk` claimed `PbCodecOk` of without a proof: QuePaxa's `client.ClientBatch`
@@ -44012,3 +44057,26 @@ at `pbMessageC`).
   (irreducible) `ProtoMessage.ty`, so instance search on the allocation fails until the proof rewrites
   `MessageV2.ty = proto.Message.ty` (by unfolding; a translator quirk, recorded here, harmless). Not yet used: grpc's
   `encoding/proto` is names-only (`messageV2Of` gets its body when a grpc proof reaches it); not in any `Link`.
+
+## RaftWitness's conf-change proposals restricted to v1; its `proto.MarshalConfChangeV2` axiom deleted (2026-12-03 · #37 S5 · branch `pb37-rw/2026-12-03`, helper pb37-h-rw)
+
+Follows "`proto.MarshalConfChangeV2` proved, under the size premise ..." (its bullet "Left: RaftWitness"), option (b),
+decided by coordinator-E (#37 7388769097; context 7388654286); ledger 2026-12-03.
+
+- **Why not the main tree's premise.** RaftWitness's axiom, over `ownCCV2 p dq m` (`CCV2M`), was false as the main
+  tree's was (a `Changes` slice repeating one frozen pointer overflows the size), and its vocabulary cannot state the
+  fix: `ownCCV2` hides the message's and the changes' unknown fields, which the size depends on. Porting the main
+  tree's content form (`ccPtsCC`, `PbConfChangeV2Enc.lean`) to the experiment (option (a)) would be work for a
+  feature the experiment does not use.
+- **The restriction.** `raftpb.MarshalConfChange.spec` and `confChangeToMsg.spec` take `∀ cc, o = some cc →
+  cc.isV1`; `RawNode.ProposeConfChange.spec` and `node.ProposeConfChange.spec` take `o.isV1` (`CCMsg.isV1 : CCMsg →
+  Bool`, `RaftWitness/.../CCModel.lean`). Posts unchanged. `MarshalConfChange`'s proof closes the `v2` case from the
+  premise, so it no longer takes `proto.MarshalConfChangeV2.spec` nor `ConfChangeV2.AsV1`/`AsV2`'s specs (both stay
+  linked: `AsV2` for `ApplyConfChange` and `stepLeader`, `AsV1` as a result of its own). The axiom's spec and proof
+  files are deleted. Applying a `ConfChangeV2` (decoding one in `stepLeader`, `ApplyConfChange`) is not affected.
+- **Callers.** `confChangeToMsg` is called by the two `ProposeConfChange`s only (they pass `Option.some.inj h ▸ Hv1`);
+  `node.ProposeConfChange`'s one caller, kvwitness's `KV.RemoveMember`, proposes `.v1 (rmCC id)` (`rfl`). The
+  experiment's top-level statement (`raft_kvwitness_porcupine_safe`, `TopLevelRobustness`) is unchanged.
+- **Trust.** One axiom fewer (`proto.MarshalConfChangeV2.wp_proof`, gone from `etc/tcb-baseline.txt` with the
+  main tree's retired: RaftWitness held the name; and from `etc/tcb-collections/raft-witness.txt`); no axiom,
+  `sorry`, opaque, `TrustedCode` or top-level premise added.

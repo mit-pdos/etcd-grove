@@ -356,7 +356,12 @@ NOT_NOAX = {"Proof.go_etcd_io.raft.v3.raftpb.CCEnumName", "Proof.go_etcd_io.raft
             "Spec.go_etcd_io.raft.v3.raftpb.Message__PbModelAppend",
             "Spec.go_etcd_io.raft.v3.raftpb.Message__PbModelIsNil",
             "Spec.go_etcd_io.raft.v3.raftpb.Message__PbModelMergeFrom",
-            "Spec.go_etcd_io.raft.v3.raftpb.Message__PbModelClone"}
+            "Spec.go_etcd_io.raft.v3.raftpb.Message__PbModelClone",
+            # (#37 S5, helper pb37-h-cc2, 2026-12-03) `ConfChangeV2`'s encoder vocabulary and round trip, and its
+            # `PbModelIsNil` (`proto.MarshalConfChangeV2`'s proof; the same reason)
+            "Proof.go_etcd_io.raft.v3.PbConfChangeV2Enc",
+            "Proof.go_etcd_io.raft.v3.PbConfChangeV2Wire",
+            "Spec.go_etcd_io.raft.v3.raftpb.ConfChangeV2__PbModelIsNil"}
 
 
 def raft_api_roots():

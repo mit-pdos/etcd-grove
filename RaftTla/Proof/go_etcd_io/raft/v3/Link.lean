@@ -233,8 +233,10 @@ public import RaftTla.Proof.go_etcd_io.raft.v3.raft__tickElection
 public import RaftTla.Proof.go_etcd_io.raft.v3.raft__tickHeartbeat
 public import RaftTla.Proof.go_etcd_io.raft.v3.raftpb.ConfChangeSingle__GetNodeId
 public import RaftTla.Proof.go_etcd_io.raft.v3.raftpb.ConfChangeSingle__GetType
+public import RaftTla.Proof.go_etcd_io.raft.v3.raftpb.ConfChangeSingle__PbModelAppend
 public import RaftTla.Proof.go_etcd_io.raft.v3.raftpb.ConfChangeSingle__PbModelDecode
 public import RaftTla.Proof.go_etcd_io.raft.v3.raftpb.ConfChangeSingle__PbModelDecodeField
+public import RaftTla.Proof.go_etcd_io.raft.v3.raftpb.ConfChangeSingle__PbModelSize
 public import RaftTla.Proof.go_etcd_io.raft.v3.raftpb.ConfChangeTransition__Enum
 public import RaftTla.Proof.go_etcd_io.raft.v3.raftpb.ConfChangeTransition__String
 public import RaftTla.Proof.go_etcd_io.raft.v3.raftpb.ConfChangeType__Enum
@@ -246,8 +248,12 @@ public import RaftTla.Proof.go_etcd_io.raft.v3.raftpb.ConfChangeV2__GetChanges
 public import RaftTla.Proof.go_etcd_io.raft.v3.raftpb.ConfChangeV2__GetContext
 public import RaftTla.Proof.go_etcd_io.raft.v3.raftpb.ConfChangeV2__GetTransition
 public import RaftTla.Proof.go_etcd_io.raft.v3.raftpb.ConfChangeV2__LeaveJoint
+public import RaftTla.Proof.go_etcd_io.raft.v3.raftpb.ConfChangeV2__PbModelAppend
 public import RaftTla.Proof.go_etcd_io.raft.v3.raftpb.ConfChangeV2__PbModelDecode
 public import RaftTla.Proof.go_etcd_io.raft.v3.raftpb.ConfChangeV2__PbModelDecodeField
+public import RaftTla.Proof.go_etcd_io.raft.v3.raftpb.ConfChangeV2__PbModelIsInit
+public import RaftTla.Proof.go_etcd_io.raft.v3.raftpb.ConfChangeV2__PbModelIsNil
+public import RaftTla.Proof.go_etcd_io.raft.v3.raftpb.ConfChangeV2__PbModelSize
 public import RaftTla.Proof.go_etcd_io.raft.v3.raftpb.ConfChangeV2__PbModelUnmarshal
 public import RaftTla.Proof.go_etcd_io.raft.v3.raftpb.ConfChange__AsV1
 public import RaftTla.Proof.go_etcd_io.raft.v3.raftpb.ConfChange__AsV2
@@ -1444,9 +1450,33 @@ theorem proto.wp_MarshalConfChange :
     proto.MarshalConfChange.spec (GF := GF) (hG := hG) :=
   proto.MarshalConfChange.wp_proof proto.wp_modelOfTyped proto.wp_growcap raftpb.ConfChange.wp_PbModelSize raftpb.ConfChange.wp_PbModelAppend raftpb.ConfChange.wp_PbModelIsInit raftpb.ConfChange.wp_PbModelIsNil
 
+theorem raftpb.ConfChangeSingle.wp_PbModelSize :
+    raftpb.ConfChangeSingle.PbModelSize.spec (GF := GF) (hG := hG) :=
+  raftpb.ConfChangeSingle.PbModelSize.wp_proof models_lab.pbcodec.wp_SizeVarint _root_.Perennial.sync.atomic.wp_LoadInt32 _root_.Perennial.sync.atomic.wp_StoreInt32
+
+theorem raftpb.ConfChangeV2.wp_PbModelSize :
+    raftpb.ConfChangeV2.PbModelSize.spec (GF := GF) (hG := hG) :=
+  raftpb.ConfChangeV2.PbModelSize.wp_proof models_lab.pbcodec.wp_SizeVarint _root_.Perennial.sync.atomic.wp_LoadInt32 _root_.Perennial.sync.atomic.wp_StoreInt32 raftpb.ConfChangeSingle.wp_PbModelSize
+
+theorem raftpb.ConfChangeSingle.wp_PbModelAppend :
+    raftpb.ConfChangeSingle.PbModelAppend.spec (GF := GF) (hG := hG) :=
+  raftpb.ConfChangeSingle.PbModelAppend.wp_proof models_lab.pbcodec.wp_AppendTag models_lab.pbcodec.wp_AppendVarint
+
+theorem raftpb.ConfChangeV2.wp_PbModelAppend :
+    raftpb.ConfChangeV2.PbModelAppend.spec (GF := GF) (hG := hG) :=
+  raftpb.ConfChangeV2.PbModelAppend.wp_proof models_lab.pbcodec.wp_AppendTag models_lab.pbcodec.wp_AppendVarint models_lab.pbcodec.wp_AppendBytes raftpb.ConfChangeSingle.wp_PbModelSize raftpb.ConfChangeSingle.wp_PbModelAppend
+
+theorem raftpb.ConfChangeV2.wp_PbModelIsInit :
+    raftpb.ConfChangeV2.PbModelIsInit.spec (GF := GF) (hG := hG) :=
+  raftpb.ConfChangeV2.PbModelIsInit.wp_proof
+
+theorem raftpb.ConfChangeV2.wp_PbModelIsNil :
+    raftpb.ConfChangeV2.PbModelIsNil.spec (GF := GF) (hG := hG) :=
+  raftpb.ConfChangeV2.PbModelIsNil.wp_proof
+
 theorem proto.wp_MarshalConfChangeV2 :
     proto.MarshalConfChangeV2.spec (GF := GF) (hG := hG) :=
-  proto.MarshalConfChangeV2.wp_proof
+  proto.MarshalConfChangeV2.wp_proof proto.wp_modelOfTyped proto.wp_growcap raftpb.ConfChangeV2.wp_PbModelSize raftpb.ConfChangeV2.wp_PbModelAppend raftpb.ConfChangeV2.wp_PbModelIsInit raftpb.ConfChangeV2.wp_PbModelIsNil
 
 theorem raftpb.wp_MarshalConfChange :
     raftpb.MarshalConfChange.spec (GF := GF) (hG := hG) :=

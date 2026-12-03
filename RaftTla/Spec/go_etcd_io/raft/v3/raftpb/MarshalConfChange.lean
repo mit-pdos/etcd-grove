@@ -34,6 +34,8 @@ the encoding's length bound (`ccLenMax cc`, under the premise keeping every leng
 sizes the entry `confChangeToMsg` builds. -/
 abbrev raftpb.MarshalConfChange.spec : Prop :=
   ∀ (c : GoInterface) (oc : Option ConfChangeIC) (dq : DFrac),
+  -- (#37 S5, 2026-12-03, ledger) the change below `2^48` (`proto.MarshalConfChangeV2`'s premise)
+  (∀ cc, oc = some cc → ccSize cc < 2 ^ 48) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.raftpb ∗ ccPtsCCo c dq oc }}
     (App (Val #(functions raftpb.MarshalConfChange [])) (Val #c))
   {{ (data : GoSlice) (bs : List w8),

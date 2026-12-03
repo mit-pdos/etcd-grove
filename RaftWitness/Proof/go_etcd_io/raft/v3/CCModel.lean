@@ -73,6 +73,15 @@ that fails. -/
 def CCDecodes (ty : w32) (bs : List w8) : Prop :=
   (ty = W32 1 → ∃ m, ccDecodeV1 bs = some m) ∧ (ty = W32 2 → ∃ m, ccDecodeV2 bs = some m)
 
+/-- A legacy `ConfChange` (v1), the only kind of conf change this part's `MarshalConfChange`,
+`confChangeToMsg` and `ProposeConfChange` specs admit (2026-12-03, #37): proposing a `ConfChangeV2`
+is out of the witness experiment's scope (`notes/raft-witness.md`), since its encoding by
+`proto.Marshal` would need a size premise `ownCCV2`'s vocabulary cannot state (the unknown fields
+are hidden). -/
+def CCMsg.isV1 : CCMsg → Bool
+  | .v1 _ => true
+  | .v2 _ => false
+
 /-- `len(cc.AsV2().Changes) == 0`, `stepLeader`'s `wantsLeaveJoint`: a `ConfChange`'s
 `AsV2` has its one change, a `ConfChangeV2` is its own. -/
 def ccWantsLeave : CCMsg → Bool

@@ -116,7 +116,8 @@ proto_CloneSnapshot: proto_modelOfTyped raftpb_Snapshot__PbModelClone
 proto_SizeMessage: proto_modelOfTyped raftpb_Message__PbModelSize
 proto_growcap:
 proto_MarshalConfChange: proto_modelOfTyped proto_growcap raftpb_ConfChange__PbModelSize raftpb_ConfChange__PbModelAppend raftpb_ConfChange__PbModelIsInit raftpb_ConfChange__PbModelIsNil
-proto_MarshalConfChangeV2:
+# (#37 S5, 2026-12-03, helper pb37-h-cc2) proved over the model, as `proto_MarshalConfChange` (an axiom until then)
+proto_MarshalConfChangeV2: proto_modelOfTyped proto_growcap raftpb_ConfChangeV2__PbModelSize raftpb_ConfChangeV2__PbModelAppend raftpb_ConfChangeV2__PbModelIsInit raftpb_ConfChangeV2__PbModelIsNil
 proto_SizePb:
 proto_UnmarshalConfChange: proto_modelOfTyped raftpb_ConfChange__PbModelUnmarshal
 proto_UnmarshalConfChangeV2: proto_modelOfTyped raftpb_ConfChangeV2__PbModelUnmarshal
@@ -457,6 +458,7 @@ raftpb_ConfChange__PbModelAppend: pbcodec_AppendTag pbcodec_AppendVarint pbcodec
 raftpb_ConfChange__PbModelMergeFrom:
 raftpb_ConfChange__PbModelClone: raftpb_ConfChange__PbModelMergeFrom
 raftpb_ConfChange__PbModelIsNil:
+raftpb_ConfChangeV2__PbModelIsNil:
 # (#37 stage S3d, helper pb37-h-s3d-enc2) `ConfChangeV2`'s size and append (a loop over the changes,
 # each by `ConfChangeSingle`'s own method; `PbEncLoop.lean`)
 raftpb_ConfChangeV2__PbModelSize: pbcodec_SizeVarint =_root_.Perennial.sync.atomic.wp_LoadInt32 =_root_.Perennial.sync.atomic.wp_StoreInt32 raftpb_ConfChangeSingle__PbModelSize

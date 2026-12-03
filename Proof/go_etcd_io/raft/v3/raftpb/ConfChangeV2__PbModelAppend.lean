@@ -5,7 +5,8 @@ tag and varint; then, for each change (frozen, `ccsPtsC` at `discard`), its size
 (`ConfChangeSingle.PbModelAppend`), and the check that the encoding has `k` bytes: uncached, `k` is the
 change's size (below `2^63` by the premise), so the check passes; cached, `k` is whatever the cache held,
 and the method may return the size-mismatch error (then nothing is claimed but the error), else the
-check has shown `k` the encoding's length, so the prefix is right. `Context` as a length-delimited
+check has shown `k` the encoding's length, so the prefix is right; cached with each change's witness
+(`cc2PtsCF … true`, #37 S5), `k` is the change's size, so the check passes. `Context` as a length-delimited
 record, then the unknown fields: `cc2EncC` (`cc2EncC_unfold`). The loop's invariant is the prefix
 written so far (`ccsChangesEnc` of the changes done). As `ConfChange`'s.
 -/
@@ -47,13 +48,13 @@ theorem raftpb.ConfChangeV2.PbModelAppend.wp_proof
     (wp_SizeS : raftpb.ConfChangeSingle.PbModelSize.spec (GF := GF) (hG := hG))
     (wp_AppendS : raftpb.ConfChangeSingle.PbModelAppend.spec (GF := GF) (hG := hG)) :
     raftpb.ConfChangeV2.PbModelAppend.spec (GF := GF) (hG := hG) := by
-  intro l dq c b bs cached hsz
+  intro l dq c b bs cached fr hsz
   rcases c with ⟨tr, chs, ctx, u⟩
   wp_start as ⟨Hm, Hb, Hcap⟩
   ihave %Hwf := ownSlice_wf _ _ _ $$ Hb
   ihave Hk := sliceKeep_refl (V := w8) b Hwf
-  iunfold cc2PtsC at Hm
-  icases Hm with ⟨%pt, %sc, %ls, %cs, %Hl, HT, #HTc, HS, Hs, #Hch, HC, #HCc, #Hpb⟩
+  iunfold cc2PtsCF at Hm
+  icases Hm with ⟨%pt, %sc, %ls, %cs, %Hl, HT, #HTc, HS, Hs, #Hch, #Hfr, HC, #HCc, #Hpb⟩
   ihave #Hpb0 := Hpb
   iunfold pbMsg at Hpb0
   icases Hpb0 with ⟨#Hinv, ⟨%us, #HU, #HUs⟩, %Huf⟩
@@ -108,8 +109,10 @@ theorem raftpb.ConfChangeV2.PbModelAppend.wp_proof
       wp_apply (wp_load_slice_index (V := Loc) sc (sint.Z (W64 (j : Int))) ls dq x h0) $$ [Hs] as Hs
       · iframe; ipureintro; rw [hsj]; exact hx
       try wp_auto
-      wp_apply (wp_SizeS x DFrac.discard ch _ false) $$ [$Hx] as %k ⟨-, %Hkk, -⟩
-      · simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
+      -- (#37 S5) the change's witness, if the caller holds them: then its cached size is exact
+      ihave #Hfx := BigSepL2.bigSepL2_lookup (Φ := fun _ a b => ccsFreshIf (GF := GF) fr a b) hx hch $$ Hfr
+      wp_apply (wp_SizeS x DFrac.discard ch _ fr) $$ [$Hx] as %k ⟨-, %Hkk, -⟩
+      · iunfold ccsFreshIf at Hfx; iexact Hfx
       try wp_auto
       wp_apply (wp_AppendTag _ _ _ _ (by word) (by word)) $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap, Hk1⟩
       ihave Hk := sliceKeep_trans b _ b1 Hwf.1 $$ [$Hk $Hk1]
@@ -159,15 +162,21 @@ theorem raftpb.ConfChangeV2.PbModelAppend.wp_proof
         iapply HΦ
         isplitl [HT HS Hs HC]
         · subst htr
-          iapply (cc2PtsC_fold l dq (⟨_, chs, ctx, u⟩ : CC2C) _ sc ls cs Hl) $$ HT HTc HS Hs Hch HC HCc Hpb
+          iapply (cc2PtsCF_fold l dq (⟨_, chs, ctx, u⟩ : CC2C) fr _ sc ls cs Hl) $$ HT HTc HS Hs Hch Hfr HC
+            HCc Hpb
         iright
         ipureintro
-        refine ⟨?_, by simp [interface.mkOk]⟩
-        cases cached
-        · exfalso
-          have hk := Hkk (Or.inl rfl) (by omega)
+        have hne : ¬ (cached = false ∨ fr = true) := by
+          intro hc
+          have hk := Hkk hc (by omega)
           exact hm (lenCheck_ne b3.len b2.len k _ hlb Hb2l.2 (by rw [ccsEncC_length]; exact hk))
-        · rfl
+        refine ⟨?_, ?_, by simp [interface.mkOk]⟩
+        · cases cached
+          · exact absurd (Or.inl rfl) hne
+          · rfl
+        · cases fr
+          · rfl
+          · exact absurd (Or.inr rfl) hne
     · have hc := rangeIdx_end j sc.len Hsl.2 (by omega) (by omega)
       simp only [decide_eq_false hc, Bool.false_eq_true, ↓reduceIte]
       have hft : (#false : val) ≠ #true := fun h => absurd (GoGlobalContext.intoVal_inj_bool h) (by decide)
@@ -196,7 +205,7 @@ theorem raftpb.ConfChangeV2.PbModelAppend.wp_proof
         iapply HΦ
         isplitl [HT HS Hs HC]
         · subst htr
-          iapply (cc2PtsC_fold l dq (⟨_, chs, _, u⟩ : CC2C) _ sc ls _ Hl) $$ HT HTc HS Hs Hch HC HCc Hpb
+          iapply (cc2PtsCF_fold l dq (⟨_, chs, _, u⟩ : CC2C) fr _ sc ls _ Hl) $$ HT HTc HS Hs Hch Hfr HC HCc Hpb
         ileft
         subst htr
         rw [cc2EncC_unfold]
