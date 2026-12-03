@@ -375,7 +375,8 @@ theorem wp_initialize' [HasExt reflectExt]
     iexists _
     iframe HraftLogger
   -- (stage R4 phase 3) `emptyState`'s struct: its cells (all `nil`) frozen, its hidden fields
-  -- made into the `protobuf` invariant (`hsRO es ⟨0, 0, 0⟩` unfolded, `Base.lean`)
+  -- as `pbMsg` (`hsRO es ⟨0, 0, 0⟩` unfolded, `Base.lean`): `state` and `sizeCache` into the
+  -- `protobuf` invariant, the unknown fields frozen
   ihave %HesNN := typedPointsto_not_null $$ «$r0»
   icases typedPointsto_split _ _ _ $$ «$r0» with Hes
   simp only [TypedPointsto.typedPointstoDef]
@@ -383,13 +384,14 @@ theorem wp_initialize' [HasExt reflectExt]
   ihave Hnil : (slice.nil ↦* ([] : List w8) : IProp GF) $$ []
   · iapply ownSlice_nil
   imod inv_alloc (nroot.@"protobuf") ⊤
-      iprop(∃ (st : google_golang_org.protobuf.internal.impl.MessageState) (sc : w32) (us : GoSlice),
-        _.[raftpb.HardState, go!"state"] ↦ st ∗ _.[raftpb.HardState, go!"sizeCache"] ↦ sc ∗
-          _.[raftpb.HardState, go!"unknownFields"] ↦ us ∗ us ↦* ([] : List w8))
-      $$ [Hst Heuf Hesc Hnil] with #HesPb
+      iprop(∃ (st : google_golang_org.protobuf.internal.impl.MessageState) (sc : w32),
+        _.[raftpb.HardState, go!"state"] ↦ st ∗ _.[raftpb.HardState, go!"sizeCache"] ↦ sc)
+      $$ [Hst Hesc] with #HesPb
   · inext
-    iexists _, _, _
-    iframe Hst Hesc Heuf Hnil
+    iexists _, _
+    iframe Hst Hesc
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Heuf with #Heuf
+  imod ownSlice_persist _ _ _ $$ Hnil with #Hnil
   ipersist HES
   ipersist HEPD
   ipersist HGR
@@ -429,13 +431,17 @@ theorem wp_initialize' [HasExt reflectExt]
       (es.[raftpb.HardState, go!"Vote"] ↦□ null : IProp GF) ∗
       (es.[raftpb.HardState, go!"Commit"] ↦□ null : IProp GF) ∗
       inv (nroot.@"protobuf") iprop(∃ (st : google_golang_org.protobuf.internal.impl.MessageState)
-          (sc : w32) (us : GoSlice),
-        es.[raftpb.HardState, go!"state"] ↦ st ∗ es.[raftpb.HardState, go!"sizeCache"] ↦ sc ∗
-          es.[raftpb.HardState, go!"unknownFields"] ↦ us ∗ us ↦* ([] : List w8)))
-      $$ [HEmpty HeT HeV HeC HesPb]
+          (sc : w32),
+        es.[raftpb.HardState, go!"state"] ↦ st ∗ es.[raftpb.HardState, go!"sizeCache"] ↦ sc) ∗
+      (∃ us : GoSlice, (es.[raftpb.HardState, go!"unknownFields"] ↦□ us : IProp GF) ∗
+        us ↦*□ ([] : List w8)))
+      $$ [HEmpty HeT HeV HeC HesPb Heuf Hnil]
   · iexists _
     iframe HEmpty HeT HeV HeC HesPb
-    ipureintro; exact HesNN
+    isplitr
+    · ipureintro; exact HesNN
+    iexists _
+    iframe Heuf Hnil
   ihave #HESOOD' : iprop(∃ e : GoInterface, (globalAddr ErrSnapOutOfDate ↦□ e : IProp GF))
       $$ [HESOOD]
   · iexists _; iexact HESOOD

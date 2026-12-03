@@ -191,15 +191,17 @@ decodes to other fields or not at all (the premise attack on `proto.MarshalConfC
 def pbUnknownOk (T : Type) (uf : List w8) : Prop := uf = [] ∨ pbUnmarshalLeft T uf
 
 /-- **The hidden fields** of the protobuf object at `l` of Go type `T` (the Lean struct of a
-generated message), its unknown fields' bytes `uf`: an invariant only the `proto.*` axioms take
-(see the file header), and (premise fixes 1, 2026-11-10) the unknown fields ones a program's object
-can hold (`pbUnknownOk`; until then any bytes, for which the `proto.Marshal` round-trip axioms were
-false). -/
+generated message), its unknown fields' bytes `uf`: `state` and `sizeCache` in an invariant only the
+`proto.*` axioms take (see the file header), the unknown fields frozen beside it (2026-12-03, as the
+main tree's `pbMsg`: nothing writes a handed-out message's unknown fields,
+`notes/axiom-review/pbmsg-uf-frozen.md`), and (premise fixes 1, 2026-11-10) the unknown fields ones a
+program's object can hold (`pbUnknownOk`; until then any bytes, for which the `proto.Marshal`
+round-trip axioms were false). -/
 def pbMsg (T : Type) (l : Loc) (uf : List w8) : IProp GF :=
-  iprop(⌜pbUnknownOk T uf⌝ ∗ inv pbN iprop(∃ (st : google_golang_org.protobuf.internal.impl.MessageState) (sc : w32)
-      (us : GoSlice),
-    l.[T, go!"state"] ↦ st ∗ l.[T, go!"sizeCache"] ↦ sc ∗ l.[T, go!"unknownFields"] ↦ us ∗
-      us ↦* uf))
+  iprop(⌜pbUnknownOk T uf⌝ ∗ inv pbN iprop(∃ (st : google_golang_org.protobuf.internal.impl.MessageState)
+      (sc : w32),
+    l.[T, go!"state"] ↦ st ∗ l.[T, go!"sizeCache"] ↦ sc) ∗
+    (∃ us : GoSlice, l.[T, go!"unknownFields"] ↦□ us ∗ us ↦*□ uf))
 
 instance cellRO_persistent {V : Type} [ZeroVal V] [TypedPointsto (GF := GF) V] (p : Loc) (v : V) :
     Persistent (cellRO (GF := GF) p v) := by
@@ -467,7 +469,7 @@ theorem cellRO_alloc {V : Type} [ZeroVal V] [TypedPointsto (GF := GF) V] (p : Lo
   unfold cellRO
   iright; iexact H
 
-/-- The hidden fields of a protobuf object made into its invariant (once, at allocation). -/
+/-- The hidden fields of a protobuf object made into its invariant and frozen (once, at allocation). -/
 theorem pbMsg_alloc (T : Type) (l : Loc) (st : google_golang_org.protobuf.internal.impl.MessageState)
     (sc : w32) (us : GoSlice) (uf : List w8) (E : CoPset)
     (Huf : pbUnknownOk T uf := by exact Or.inl rfl) :
@@ -475,12 +477,21 @@ theorem pbMsg_alloc (T : Type) (l : Loc) (st : google_golang_org.protobuf.intern
       us ↦* uf : IProp GF) ⊢ |={E}=> pbMsg T l uf := by
   iintro ⟨H1, H2, H3, H4⟩
   unfold pbMsg
+  ihave Hi : |={E}=> inv pbN iprop(∃ (st : google_golang_org.protobuf.internal.impl.MessageState)
+      (sc : w32), l.[T, go!"state"] ↦ st ∗ l.[T, go!"sizeCache"] ↦ sc) $$ [H1 H2]
+  · iapply inv_alloc
+    inext
+    iexists st, sc
+    iframe
+  imod Hi with #Hi
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ H3 with #H3
+  imod ownSlice_persist _ _ _ $$ H4 with #H4
+  imodintro
   isplitr
   · ipureintro; exact Huf
-  iapply inv_alloc
-  inext
-  iexists st, sc, us
-  iframe
+  iframe Hi
+  iexists us
+  iframe H3 H4
 
 /-! ### Entries -/
 
