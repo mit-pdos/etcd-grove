@@ -45,7 +45,9 @@ sort_stable: sort_insertionSort sort_symMerge
 sort_Stable: sort_stable
 time_Duration__Seconds:
 verify_Assert:
-os_Getenv:
+os_Getenv: syscall_Getenv
+syscall_Getenv: syscall_envGet =_root_.Perennial.internal.gomodel.wp_Choose
+syscall_envGet:
 strings_ToLower:
 verify_Verify: verify_IsVerificationEnabled
 zap_Error:

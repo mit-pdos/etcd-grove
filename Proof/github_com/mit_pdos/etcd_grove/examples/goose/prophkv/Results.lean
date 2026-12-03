@@ -153,11 +153,11 @@ theorem goose_prophkv_safe [lctx : GoLocalContext] [sem : go.Semantics]
     (realThreadsBelow_single Hthreads)
   · intro p h
     exact intoVal_ne_PanicV () p h.symm
-  · intro hG _ _ Hlctx'
+  · intro hG _ _ Hlctx' _
     rw [Hlctx] at Hlctx'
-    obtain ⟨G, ⟨Lexts, Llctx, Lheap, Lgs, Lthr, Lcr⟩⟩ := hG
+    obtain ⟨G, ⟨Lexts, Llctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩ := hG
     subst Hlctx'
-    letI hG : HeapGS .hasLC prophkvGF := ⟨G, ⟨Lexts, Llctx, Lheap, Lgs, Lthr, Lcr⟩⟩
+    letI hG : HeapGS .hasLC prophkvGF := ⟨G, ⟨Lexts, Llctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩
     have Hne : pkg_id.github_com.goose_lang.primitive ≠
         pkg_id.github_com.mit_pdos.etcd_grove.examples.goose.prophkv := by
       unfold pkg_id.github_com.goose_lang.primitive

@@ -22,7 +22,6 @@ axiom EtcdServer.monitorStorageVersion.wp_proof
 axiom Perennial.go_etcd_io.etcd.client.v3.initFuncsOk
 axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.initFuncsOk
 axiom Perennial.google_golang_org.grpc.grpclog.initFuncsOk
-axiom Perennial.google_golang_org.grpc.internal.binarylog.initFuncsOk
 axiom Perennial.google_golang_org.grpc.internal.binarylog.opaqueInitsOk
 axiom Perennial.net.http.initFuncsOk
 axiom Perennial.runtime.GOARCH_amd64
@@ -92,8 +91,6 @@ axiom membership.clusterImageOk_restModel.wp_proof
 axiom membership.membersOfBk_empty
 axiom membership.membersOf_decode
 axiom metadata.AppendToOutgoingContext.wp_proof
-axiom os.Getenv.wp_proof
-axiom os.Getenv.wp_proofEnv
 axiom os.Getpagesize.wp_proof
 axiom pbAuthenticateRequestT_reg
 axiom pbAuthenticateResponseT_reg
@@ -170,7 +167,6 @@ opaque authRecordsFit
 opaque backend.readerStreams
 opaque backend.renameOk
 opaque credsYieldRaw
-opaque etcdVerifyEnv
 opaque etcd_dist.httpPeerSvc
 opaque etcd_dist.peerHandlerRaw
 opaque grpcCliPI
@@ -204,7 +200,6 @@ opaque metadata.transportMDRaw
 opaque mvcc.kvEncode
 opaque mvcc.viewFk
 opaque noRefusalAt
-opaque osEnvRaw
 opaque pbModelOf
 opaque peer.transportPeer
 opaque prometheus.vecLabels

@@ -143,7 +143,6 @@ set_option maxHeartbeats 3200000 in
 /-- **Member `i`'s machine's boot** (see the file header). -/
 theorem member_bootK [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.putgetk.Assumptions]
-    (HEnv : EtcdVerifyOff)
     (HSM : ∀ (hG : HeapGS .hasLC putgetGF) [π : NetProtoGS]
       (S5 : etcd_dist.S5Draft (G := (putgetHeapAt hG lctx).goose_globalGS) putgetGF),
       etcd_dist.StartMember_dist.spec (GF := putgetGF) (hG := putgetHeapAt hG lctx) S5)
@@ -154,15 +153,16 @@ theorem member_bootK [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semanti
     (Hbgo : BootGoK peers clients ps ctxs)
     (Hfips : crypto.fips140.GodebugFips140Off)
     (i : Nat) (hi : i < peers.length) (σm : state) (Hm : MemberFiles i σm)
+    (HEnv : σm.env go!"ETCD_VERIFY" = go!"") (Hbl : σm.env go!"GRPC_BINARY_LOG_FILTER" = go!"")
     [G : GooseGlobalGS .hasLC putgetGF] [π : NetProtoGS] (S5 : etcd_dist.S5Draft putgetGF) :
     DistBootWpSL srvLevelK (2 ^ 28 - 1) (bootMember peers clients i) σm
       (iprop(⌜cfgOk peers clients ∧ i < peers.length⌝ -∗ ∃ c : etcd_dist.ClusterNames,
         memberShareK S5 c peers clients ps ctxs boot i)) := by
-  intro hG hGG hL hlo hrb hT
-  obtain ⟨G', ⟨fl, lc, nh, gs, th, cr⟩⟩ := hG
+  intro hG hGG hL hE hlo hrb hT
+  obtain ⟨G', ⟨fl, lc, ev, nh, gs, th, cr⟩⟩ := hG
   simp only at hGG hL
   subst hGG hL
-  letI hG : HeapGS .hasLC putgetGF := ⟨G', ⟨fl, lc, nh, gs, th, cr⟩⟩
+  letI hG : HeapGS .hasLC putgetGF := ⟨G', ⟨fl, lc, ev, nh, gs, th, cr⟩⟩
   haveI : ReceiptBoundLe putgetGF (2 ^ 62) := ⟨by omega⟩
   haveI : ReceiptBoundLe putgetGF (2 ^ 28) := ⟨by omega⟩
   haveI : ThreadBoundLe putgetGF (2 ^ 28) := ⟨by rw [hT]; omega⟩
@@ -176,8 +176,8 @@ theorem member_bootK [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semanti
     github_com.mit_pdos.etcd_grove.examples.etcd.dist.putgetk.regQs $$ Hregs
   ihave Hown := ownInitializing_of_empty
     (github_com.mit_pdos.etcd_grove.examples.etcd.dist.putgetk.getIsPkgInit (GF := putgetGF)) $$ Hgs
-  ihave #Hvoff : ⌜EtcdVerifyOff⌝ $$ []
-  · ipureintro; exact HEnv
+  ihave #Hvoff : ⌜EtcdVerifyOff (GF := putgetGF)⌝ $$ []
+  · ipureintro; exact etcdVerifyOff_of_env ((congrFun hE _).trans HEnv)
   imod etcdNetFs_start σm Hm.1 $$ Hls with ⟨#Hos, -, Htree⟩
   imodintro
   -- the member's WAL area, from its machine's files
@@ -191,7 +191,7 @@ theorem member_bootK [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semanti
   icases BigSepL.bigSepL_cons.1 $$ Hareas with ⟨Hwa, -⟩
   -- `putgetk.initialize' #()`
   unfold bootMember
-  wp_apply (github_com.mit_pdos.etcd_grove.examples.etcd.dist.putgetk.wp_initialize' Hfips _
+  wp_apply (github_com.mit_pdos.etcd_grove.examples.etcd.dist.putgetk.wp_initialize' Hfips ((congrFun hE _).trans Hbl) _
     github_com.mit_pdos.etcd_grove.examples.etcd.dist.putgetk.getIsPkgInit_wf) $$ [Hown Hns]
     as ⟨-, #Hpkg⟩
   · iframe

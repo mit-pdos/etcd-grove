@@ -47,6 +47,7 @@ variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
 
 /-- **An orchestrator machine on a well-formed deployment**, from its share as `k8s_startG` gives it. -/
 theorem orchBootK (d : Deployment) (Hfips : crypto.fips140.GodebugFips140Off) (j : Nat) (σ : state)
+    (Hbl : σ.env go!"GRPC_BINARY_LOG_FILTER" = go!"")
     [G : GooseGlobalGS .hasLC etcd_dist.etcdDistGF] [π : NetProtoGS] :
     Net.DistBootWpSLT etcd_dist.etcdThreads 0 etcd_dist.etcdSteps (orchProg d j) σ
       (iprop(∀ L : GooseLocalGS etcd_dist.etcdDistGF,
@@ -54,11 +55,11 @@ theorem orchBootK (d : Deployment) (Hfips : crypto.fips140.GodebugFips140Off) (j
         ∀ reg : EtcdGrove.k8s.CompactorRegistry,
         letI : HeapGS HasLC.hasLC etcd_dist.etcdDistGF := ⟨G, { L with goose_go_local_context := lctx }⟩;
         orchShareK (GF := etcd_dist.etcdDistGF) (reg := reg) (cO (GF := etcd_dist.etcdDistGF)) d (W64 (Int.ofNat j)))) := by
-  intro hG hGG hL hlo hrb hT
-  obtain ⟨G', ⟨fl, lc, nh, gs, th, cr⟩⟩ := hG
+  intro hG hGG hL hE hlo hrb hT
+  obtain ⟨G', ⟨fl, lc, ev, nh, gs, th, cr⟩⟩ := hG
   simp only at hGG hL
   subst hGG hL
-  letI hG : HeapGS .hasLC etcd_dist.etcdDistGF := ⟨G', ⟨fl, lc, nh, gs, th, cr⟩⟩
+  letI hG : HeapGS .hasLC etcd_dist.etcdDistGF := ⟨G', ⟨fl, lc, ev, nh, gs, th, cr⟩⟩
   have hm : orchMachinePureK (GF := etcd_dist.etcdDistGF) :=
     ⟨etcd_putget_dist.wenv_nonempty mvcc.api.mvccApi_names_nonempty_law_holds,
       by rw [hT]; unfold etcd_dist.etcdThreads; omega, by unfold etcd_dist.etcdSteps at hrb; omega,
@@ -71,11 +72,11 @@ theorem orchBootK (d : Deployment) (Hfips : crypto.fips140.GodebugFips140Off) (j
   ihave Hns := prometheus.idToks_regsFree (GF := etcd_dist.etcdDistGF) dist.regQs $$ Hregs
   imod (k8s.regAuth_alloc (GF := etcd_dist.etcdDistGF)) with ⟨%γc, -⟩
   letI : k8s.CompactorRegistry := ⟨γc⟩
-  ispecialize Hshare $$ %(⟨fl, lc, nh, gs, th, cr⟩ : GooseLocalGS etcd_dist.etcdDistGF) %htb %(⟨γc⟩ : k8s.CompactorRegistry)
+  ispecialize Hshare $$ %(⟨fl, lc, ev, nh, gs, th, cr⟩ : GooseLocalGS etcd_dist.etcdDistGF) %htb %(⟨γc⟩ : k8s.CompactorRegistry)
   ihave Hown := ownInitializing_of_empty (dist.getIsPkgInit (GF := etcd_dist.etcdDistGF)) $$ Hgs
   imodintro
   unfold orchProg
-  wp_apply (dist.wp_initialize' Hfips _ dist.getIsPkgInit_wf) $$ [Hown Hns] as ⟨-, #Hpkg⟩
+  wp_apply (dist.wp_initialize' Hfips ((congrFun hE _).trans Hbl) _ dist.getIsPkgInit_wf) $$ [Hown Hns] as ⟨-, #Hpkg⟩
   · iframe
   wp_bind (deploymentLit d)
   iapply wp_deploymentLit
@@ -91,6 +92,7 @@ theorem orchBootK (d : Deployment) (Hfips : crypto.fips140.GodebugFips140Off) (j
 /-- **A client machine on a well-formed deployment**, from its share as `k8s_startG` gives it: the machine's
 registry authority, allocated here, feeds the share's update. -/
 theorem nodeBootK (d : Deployment) (Hfips : crypto.fips140.GodebugFips140Off) (n : Nat) (σ : state)
+    (Hbl : σ.env go!"GRPC_BINARY_LOG_FILTER" = go!"")
     [G : GooseGlobalGS .hasLC etcd_dist.etcdDistGF] [π : NetProtoGS] :
     Net.DistBootWpSLT etcd_dist.etcdThreads 0 etcd_dist.etcdSteps (nodeProg d n) σ
       (iprop(∀ L : GooseLocalGS etcd_dist.etcdDistGF,
@@ -100,11 +102,11 @@ theorem nodeBootK (d : Deployment) (Hfips : crypto.fips140.GodebugFips140Off) (n
         iprop(k8s.regAuth (reg := reg) (∅ : GMap GoString GName) ==∗
           nodeShareK (GF := etcd_dist.etcdDistGF) (sN (GF := etcd_dist.etcdDistGF))
             (cN (GF := etcd_dist.etcdDistGF) (reg := reg)) d (W64 (Int.ofNat n))))) := by
-  intro hG hGG hL hlo hrb hT
-  obtain ⟨G', ⟨fl, lc, nh, gs, th, cr⟩⟩ := hG
+  intro hG hGG hL hE hlo hrb hT
+  obtain ⟨G', ⟨fl, lc, ev, nh, gs, th, cr⟩⟩ := hG
   simp only at hGG hL
   subst hGG hL
-  letI hG : HeapGS .hasLC etcd_dist.etcdDistGF := ⟨G', ⟨fl, lc, nh, gs, th, cr⟩⟩
+  letI hG : HeapGS .hasLC etcd_dist.etcdDistGF := ⟨G', ⟨fl, lc, ev, nh, gs, th, cr⟩⟩
   have htb : @ThreadGS.threadBound etcd_dist.etcdDistGF th ≤ 2 ^ 30 - 1 := by
     have := hT; unfold etcd_dist.etcdThreads at this; exact this ▸ (by omega)
   iintro Hshare - Hgs Htok
@@ -113,13 +115,13 @@ theorem nodeBootK (d : Deployment) (Hfips : crypto.fips140.GodebugFips140Off) (n
   ihave Hns := prometheus.idToks_regsFree (GF := etcd_dist.etcdDistGF) dist.regQs $$ Hregs
   imod (k8s.regAuth_alloc (GF := etcd_dist.etcdDistGF)) with ⟨%γc, Hra⟩
   letI : k8s.CompactorRegistry := ⟨γc⟩
-  ispecialize Hshare $$ %(⟨fl, lc, nh, gs, th, cr⟩ : GooseLocalGS etcd_dist.etcdDistGF) %htb
+  ispecialize Hshare $$ %(⟨fl, lc, ev, nh, gs, th, cr⟩ : GooseLocalGS etcd_dist.etcdDistGF) %htb
     %(⟨γc⟩ : k8s.CompactorRegistry)
   imod Hshare $$ Hra with Hshare
   ihave Hown := ownInitializing_of_empty (dist.getIsPkgInit (GF := etcd_dist.etcdDistGF)) $$ Hgs
   imodintro
   unfold nodeProg
-  wp_apply (dist.wp_initialize' Hfips _ dist.getIsPkgInit_wf) $$ [Hown Hns] as ⟨-, #Hpkg⟩
+  wp_apply (dist.wp_initialize' Hfips ((congrFun hE _).trans Hbl) _ dist.getIsPkgInit_wf) $$ [Hown Hns] as ⟨-, #Hpkg⟩
   · iframe
   wp_bind (deploymentLit d)
   iapply wp_deploymentLit
@@ -158,7 +160,7 @@ then each machine's boot from its share: members by `member_boot_dist` (lease mo
 `orchBootK`, client machines by `nodeBootK`. -/
 theorem k8sBootNC_holds : K8sBootNC := by
   intro gctx lctx sem srvA k8sA d Hd σs σo σn Hp Hfips G hb
-  obtain ⟨boot, Hbf, Henv, Hσs, Hσo, Hσn, HEnv⟩ := Hp
+  obtain ⟨boot, Hbf, Henv, Hσs, Hσo, Hσn, HEnv, Hbinlog⟩ := Hp
   have hrb : receiptBound etcd_dist.etcdDistGF ≤ 2 ^ 48 := by unfold etcd_dist.etcdSteps at hb; exact hb
   have hV := etcd_putget_dist.wenv_nonempty (GF := etcd_dist.etcdDistGF) mvcc.api.mvccApi_names_nonempty_law_holds
   have hauth : d.cluster.cfg.auth = false := Hd.2.1
@@ -204,6 +206,7 @@ theorem k8sBootNC_holds : K8sBootNC := by
   isplitr
   · ipureintro
     intro i mc hmc
+    have hbl := Hbinlog mc.2 (machines_env (List.mem_of_getElem? hmc))
     unfold machines at hmc
     rcases Nat.lt_or_ge i m with hi | hi
     · rw [List.getElem?_append_left (by simp [List.length_append, hA]; omega),
@@ -216,8 +219,9 @@ theorem k8sBootNC_holds : K8sBootNC := by
         ⟨i, by simp [List.length_zip]; omega, by simp [List.getElem_zip]⟩)
       show Net.DistBootWpSLT _ _ _ _ _ (if i < m then MS i else _)
       rw [ite_eq_left hi]
-      exact etcd_dist.server.member_boot_dist d.cluster Hd.1 boot Hbf Henv HEnv Hfips lease.Mode.none (nomatch ·)
+      exact etcd_dist.server.member_boot_dist d.cluster Hd.1 boot Hbf Henv Hfips lease.Mode.none (nomatch ·)
         (fun h => by rw [hauth] at h; cases h) i d.cluster.members[i] (List.getElem?_eq_getElem hi') σs[i] Hst
+        (HEnv σs[i] (List.getElem_mem hiσ)) hbl
     · rcases Nat.lt_or_ge i (m + orchCount) with hi2 | hi2
       · obtain ⟨j, rfl⟩ : ∃ j, i = m + j := ⟨i - m, by omega⟩
         rw [List.getElem?_append_left (by simp [List.length_append, hA, hB]; omega),
@@ -226,7 +230,7 @@ theorem k8sBootNC_holds : K8sBootNC := by
         show Net.DistBootWpSLT _ _ _ _ _ (if m + j < m then MS (m + j) else
           if m + j < m + orchCount then OS (m + j - m) else NS (m + j - m - orchCount))
         rw [ite_eq_right (by omega), ite_eq_left hi2, Nat.add_sub_cancel_left]
-        exact orchBootK d Hfips j σ
+        exact orchBootK d Hfips j σ hbl
       · obtain ⟨n, rfl⟩ : ∃ n, i = m + orchCount + n := ⟨i - (m + orchCount), by omega⟩
         rw [List.getElem?_append_right (by simp [List.length_append, hA, hB]), List.length_append, hA, hB,
           Nat.add_sub_cancel_left, List.getElem?_mapIdx] at hmc
@@ -235,7 +239,7 @@ theorem k8sBootNC_holds : K8sBootNC := by
           if m + orchCount + n < m + orchCount then OS (m + orchCount + n - m)
           else NS (m + orchCount + n - m - orchCount))
         rw [ite_eq_right (by omega), ite_eq_right (by omega), show m + orchCount + n - m - orchCount = n by omega]
-        exact nodeBootK d Hfips n σ
+        exact nodeBootK d Hfips n σ hbl
   · unfold machines
     iapply BigSepL.bigSepL_append.2
     isplitl [HM HO]

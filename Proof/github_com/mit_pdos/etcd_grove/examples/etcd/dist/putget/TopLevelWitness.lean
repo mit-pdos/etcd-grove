@@ -293,14 +293,19 @@ theorem tmp_rootForm : RootForm (slashB :: go!"tmp") := rootForm_one _ (by decid
 
 
 theorem putget_safe.premisesSat :
-    premise_sat% putget_safe.spec without [Haf, Hbuq, Hrf, Hdbo, Hfips, HEnv] := by
+    premise_sat% putget_safe.spec without [Haf, Hbuq, Hrf, Hdbo, Hfips] := by
   intros
   refine ⟨peerA, clientA, pgId, [pgCtx], pgBoot, pgBootCore, pgBootGo,
     freshState ((∅ : IdIssueState), fsRoots memberRoots, (default : Net.NetLocal), ((), ())),
     freshState ((∅ : IdIssueState), fsOneRoot (slashB :: go!"tmp"), (default : Net.NetLocal), ((), ())),
     ⟨((), (), (default : Net.NetGlobal), ((), ())), ∅⟩,
     ⟨memberRoots_init, memberRoots_walAreas⟩, fsInit_fsOneRoot _ tmp_rootForm,
-    by unfold peerA; decide +kernel, by unfold clientA; decide +kernel, ?_, by exts_init, ?_⟩
+    by unfold peerA; decide +kernel, by unfold clientA; decide +kernel,
+    -- (env80) `HEnv` and `Hbinlog`: both machines are `freshState`s, whose environment is empty
+    rfl, fun σ hσ => by
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hσ
+      rcases hσ with rfl | rfl <;> rfl,
+    ?_, by exts_init, ?_⟩
   · intro m hm
     simp only [system, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hm
     rcases hm with rfl | rfl <;> exact fresh_freshState _

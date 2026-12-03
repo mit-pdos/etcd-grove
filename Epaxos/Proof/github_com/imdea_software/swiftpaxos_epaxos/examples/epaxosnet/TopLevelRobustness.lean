@@ -85,10 +85,10 @@ theorem epaxos_robust : epaxos_robust.spec := by
     isplitr
     · ipureintro
       intro i m hm hG hGG hctx hT
-      obtain ⟨G', ⟨Lexts, Llctx, Lheap, Lgs, Lthr, Lcr⟩⟩ := hG
+      obtain ⟨G', ⟨Lexts, Llctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩ := hG
       dsimp only at hGG hctx hT
       subst hGG hctx
-      letI hG : HeapGS .hasLC remoteGF := ⟨G', ⟨Lexts, Llctx, Lheap, Lgs, Lthr, Lcr⟩⟩
+      letI hG : HeapGS .hasLC remoteGF := ⟨G', ⟨Lexts, Llctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩
       letI : StateTreemap remoteGF :=
         StateTreemap.ofGods github_com.emirpasic.gods.maps.treemap.hyps_true
           github_com.imdea_software.swiftpaxos_epaxos.state.keyComparator_cmpOk
@@ -137,10 +137,10 @@ theorem epaxos_robust : epaxos_robust.spec := by
     isplitr
     · ipureintro
       intro i m hm hG hGG hctx hT
-      obtain ⟨G', ⟨Lexts, Llctx, Lheap, Lgs, Lthr, Lcr⟩⟩ := hG
+      obtain ⟨G', ⟨Lexts, Llctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩ := hG
       dsimp only at hGG hctx hT
       subst hGG hctx
-      letI hG : HeapGS .hasLC remoteGF := ⟨G', ⟨Lexts, Llctx, Lheap, Lgs, Lthr, Lcr⟩⟩
+      letI hG : HeapGS .hasLC remoteGF := ⟨G', ⟨Lexts, Llctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩
       letI : RpcFirstInit (GF := remoteGF) := rpcFirstInit_of net.rpc.NewServer.wp_owned hT
       rcases epaxos_dist.machines_getElem? d σ i m hm with ⟨rfl, rfl⟩ | ⟨c, hc, rfl, rfl⟩ |
         ⟨rfl, rfl⟩ | ⟨k, hk, rfl, rfl⟩

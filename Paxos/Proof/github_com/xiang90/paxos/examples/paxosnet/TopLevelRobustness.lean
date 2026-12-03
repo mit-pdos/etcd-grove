@@ -56,11 +56,11 @@ theorem paxos_robust : paxos_robust.spec := by
     iexists pxPs (G := G) (ρ := ρ) Γ γp d.clients.length d.acceptors.length
     isplitr
     · ipureintro
-      intro i m hm hG hGG hctx
-      obtain ⟨G', ⟨Lexts, Llctx, Lheap, Lgs, Lthr, Lcr⟩⟩ := hG
+      intro i m hm hG hGG hctx _
+      obtain ⟨G', ⟨Lexts, Llctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩ := hG
       dsimp only at hGG hctx
       subst hGG hctx
-      letI hG : HeapGS .hasLC remoteGF := ⟨G', ⟨Lexts, Llctx, Lheap, Lgs, Lthr, Lcr⟩⟩
+      letI hG : HeapGS .hasLC remoteGF := ⟨G', ⟨Lexts, Llctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩
       rcases paxos_dist.machines_getElem? d σ i m hm with ⟨rfl, rfl⟩ | ⟨c, hc, rfl, rfl⟩ |
         ⟨k, hk, rfl, rfl⟩ | ⟨j, hj, rfl, rfl⟩
       · simp only [pxPs, ↓reduceIte]
@@ -89,11 +89,11 @@ theorem paxos_robust : paxos_robust.spec := by
     iexists fun _ => (iprop(True) : IProp remoteGF)
     isplitr
     · ipureintro
-      intro i m hm hG hGG hctx
-      obtain ⟨G', ⟨Lexts, Llctx, Lheap, Lgs, Lthr, Lcr⟩⟩ := hG
+      intro i m hm hG hGG hctx _
+      obtain ⟨G', ⟨Lexts, Llctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩ := hG
       dsimp only at hGG hctx
       subst hGG hctx
-      letI hG : HeapGS .hasLC remoteGF := ⟨G', ⟨Lexts, Llctx, Lheap, Lgs, Lthr, Lcr⟩⟩
+      letI hG : HeapGS .hasLC remoteGF := ⟨G', ⟨Lexts, Llctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩
       rcases paxos_dist.machines_getElem? d σ i m hm with ⟨rfl, rfl⟩ | ⟨c, hc, rfl, rfl⟩ |
         ⟨k, hk, rfl, rfl⟩ | ⟨j, hj, rfl, rfl⟩
       · iintro - Hgs

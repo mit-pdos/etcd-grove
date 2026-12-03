@@ -63,7 +63,7 @@ abbrev MainLogger.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server ∗
       zapLoggerOk lg ∗ threadTok ∗ configRepr cv d i ∗
       -- the machine's start
-      ⌜EtcdVerifyOff⌝ ∗ memberAreasFresh (GF := GF) (memberDataDir m.name) ∗
+      ⌜EtcdVerifyOff (GF := GF)⌝ ∗ memberAreasFresh (GF := GF) (memberDataDir m.name) ∗
       -- its share of the cluster's start
       ∃ c : ClusterNames,
         memberShareD (G := hG.goose_globalGS) c lm d ps ctxs boot i }}

@@ -64,10 +64,10 @@ stores' reader tokens are sized for `2 ^ 28` threads), not a limit of the code. 
 proof's cap, the run's receipt budget (`n` steps take `n + 1` receipts).
 
 **The premises.** The package assumptions of the translations (`mvccfull`'s, the server's, the
-cache's) and the `os` structs' field layouts, trusted; `HEnv`: `ETCD_VERIFY` off (an environment
-fact); the file system at start (`Hfs`, `Fs.FsInit`) with `r` one of its roots (`Hr`). The extensions
-are the etcd examples' (`etcdFsExts`), with no file I/O error (`etcdFsNoErr`). And, on the machine's
-initial state, the plain line before the conclusion: the process is launched with `GODEBUG`'s
+cache's) and the `os` structs' field layouts, trusted; the file system at start (`Hfs`, `Fs.FsInit`) with `r` one of its roots (`Hr`). The extensions
+are the etcd examples' (`etcdFsExts`), with no file I/O error (`etcdFsNoErr`). And the initial-state assumptions, plain conditions on the
+machine's initial state written in the statement: `ETCD_VERIFY` unset or empty (`HEnv`), gRPC's binary
+logging off (`Hbinlog`, `GRPC_BINARY_LOG_FILTER` unset or empty), and, the line before the conclusion, the process is launched with `GODEBUG`'s
 `fips140` setting unset or `off` (`crypto.fips140.godebugFips140`, Perennial's opaque text of the
 setting). Go reads it once, at `crypto/internal/fips140`'s `init` (raft, in the server, imports
 `crypto/rand`), and it cannot change afterwards; any value other than `on`, `only`, `debug`, `off` or
@@ -78,8 +78,11 @@ def mvccfull_robust.spec : Prop :=
     [package_sem : github_com.mit_pdos.etcd_grove.examples.mvccfull.Assumptions]
     [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
      (r : GoString)
-    (HEnv : EtcdVerifyOff)
-    (σ : state) (g : GlobalState) (Hfs : Fs.FsInit (extLocal Fs.fsExt σ.world)) (j0 : Fs.Ino)
+    (σ : state) (g : GlobalState) (Hfs : Fs.FsInit (extLocal Fs.fsExt σ.world))
+    -- initial-state assumption: `ETCD_VERIFY` unset or empty (its value enables no check)
+    (HEnv : σ.env go!"ETCD_VERIFY" = go!"")
+    -- initial-state assumption: the environment does not set `GRPC_BINARY_LOG_FILTER` (gRPC's binary logging off)
+    (Hbinlog : σ.env go!"GRPC_BINARY_LOG_FILTER" = go!"") (j0 : Fs.Ino)
     (Hr : (r, j0) ∈ (extLocal Fs.fsExt σ.world).fs.roots),
     (crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off") →
     Robustness.Robust [] [(mvccfullProgram r, σ)] g (threads := mvccfullThreads)
