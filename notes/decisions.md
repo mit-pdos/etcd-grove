@@ -42517,6 +42517,44 @@ under its own `StorageModel` instance).
   registered `pbMessageC`'s `msgPtsCC`, which freezes the entries, `entDecSt_freeze`, and pins the responses as
   pointers only).
 
+## The protobuf boundary's stage S3d, continued (2): the decoders of `SnapshotMetadata`, `Snapshot` and `walpb.Snapshot` (2026-12-03 · #37 · branch `pb37-s3d-snap/2026-12-03`, helper pb37-h-s3d-snap)
+
+- **A nested message merged into, at depth − 1.** `SnapshotMetadata.conf_state`, `Snapshot.metadata` and
+  `walpb.Snapshot.conf_state` are singular message fields: each record allocates the field if nil
+  (`&ConfState{}`) and decodes into it, so several records merge (`consumeMessageInfo`). The pure decoders
+  (`Proof/go_etcd_io/raft/v3/PbSnapDec.lean`: `smDecodeInto cd`, `snapDecodeInto cd`; walpb's
+  `wal/walpb/PbSnapshotDec.lean`: `wsnapDecodeInto cd`) fold `csDecodeInto`/`smDecodeInto` over each record
+  from the content held (`c.confState.getD csEmpty`), at the child's depth `cd` (`none` at 0), as
+  `cc2DecodeInto`'s changes; the specs pass the code's `uint.nat (depth - W64 1)` and `PbModelUnmarshal`
+  9999. A snapshot's metadata decodes its conf state at `cd - 1` (the metadata's own `depth - 1`).
+- **The decoding state nests.** `smDecSt` holds the conf state pointer as `csDecOpt` (nil, or raft's
+  `csDecSt`), `snapDecSt` the metadata as `smDecOpt`; a failed nested decode leaves the field allocated, in
+  some decoding state, which the failure post's `∃ c'` covers.
+- **`ConfState`'s length bound, carried.** `ConfState.PbModelDecode` takes `csLen c + bs.length < 2^63`;
+  the outer specs take `smLen c + bs.length < 2^63` (`snapLen`, `wsnapLen`: the nested conf state's `csLen`,
+  0 if none), kept by the loop as `csDecStep_len` is: a record's nested decode adds at most its body's
+  length (`csDecodeInto_len`, `smDecodeInto_len`: induction over the input through `…DecodeInto_step`), and
+  `PbModelUnmarshal` discharges it (the input a slice, the message empty).
+- **No registered instance for `SnapshotMetadata` and `Snapshot`**, so their `PbModelUnmarshal`'s success
+  post is the owned decoding state (as the conf changes'); its unknown fields are `ufWire` by
+  `smDecodeC_uf`/`snapDecodeC_uf`, the nested conf state's by `smDecodeInto_ufOk` (`ufWire_append`: a
+  merge appends a decode's unknown fields).
+- **`walpb.Snapshot` in the WAL's vocabulary.** Its content is `WalEnc.WalSnapC` (the conf state `WalCsC`,
+  converted to and from raft's `CSC` by `WalCsC.toCSC`/`ofCSC`, the same six fields); its conf state is
+  decoded by raft's `ConfState.PbModelDecode` (so its proof takes raft's spec, and the WAL's `Link` gains
+  `[go_etcd_io.raft.v3.Assumptions]` and links `ConfState`'s decoder again). Its `PbModelUnmarshal`'s post
+  is the registered `pbSnapC`'s `decC`, `snapOwnC` (`wsnapDecSt_freeze`: cells persisted, the conf state to
+  `walCsOwnC` by `csDecSt_walCsOwnC`), its failure the fresh `*pbcodec.Error`, as `walpb.Record`'s. As
+  `HardState`'s, `wsnapDecodeC` is not related to the registered decoder `snapDecode`, still opaque (its
+  round trip the axiom `snapEncC_ok`).
+- **Not related to S1's codec** (yet): `metaDecodeD`/`snapDecodeD` (`PbWireRaft.lean`) decode a field's
+  occurrences merged (`decodeMerged`), and `ConfState`'s `csDecodeD` is not related to `csDecodeInto` either;
+  the relation (a fold of `csApplyK` against `repW64`, merges against `decodeMerged`) is left, with
+  `Message`'s, which needs it for `msgDecodeRaw`.
+- **Generated proofs.** The three `PbModelDecodeField` proofs were written by a generator over the field
+  table (the helper's, not kept), the nested field's branch new; `PbModelDecode`'s and
+  `PbModelUnmarshal`'s are `ConfState`'s, renamed.
+
 ## encoding/json per-type dispatch (J3) and the model's bodies (J2) (2026-11-23 · proving session 2, #24 · branch `prove-ps2-jsonj2/2026-11-23`)
 
 **Context.** The model's `Marshal`/`Unmarshal` were `getCodec().X(v)`: with bodies, every call needs a
