@@ -295,6 +295,31 @@ theorem cbSize_eq (c : CbC) :
   simp only [List.length_append, cbVarF_length 1 (by decide), cbMsgs_length,
     cbLenF_length 3 (by decide), cbSenderSize]
 
+theorem cbMsgsSize_take_succ (ms : List CbSingleC) (j : Nat) (s : CbSingleC) (h : ms[j]? = some s) :
+    cbMsgsSize (ms.take (j + 1)) = cbMsgsSize (ms.take j) + (1 + varintSize (cbSingleSize s) + cbSingleSize s) := by
+  unfold cbMsgsSize
+  rw [List.take_add_one, h]
+  simp
+
+theorem cbMsgsSize_take_le (ms : List CbSingleC) (j : Nat) : cbMsgsSize (ms.take j) ≤ cbMsgsSize ms := by
+  unfold cbMsgsSize
+  conv => rhs; rw [← List.take_append_drop j ms]
+  rw [List.map_append, List.sum_append]; omega
+
+/-- The running size of the loop over the messages stays within the size. -/
+theorem cbSize_loop_bound (c : CbC) (j : Nat) (s : CbSingleC) (h : c.msgs[j]? = some s) :
+    cbSenderSize c.sender + cbMsgsSize (c.msgs.take j) + (1 + varintSize (cbSingleSize s) + cbSingleSize s) ≤
+      cbSize c := by
+  have h1 := cbMsgsSize_take_succ c.msgs j s h
+  have h2 := cbMsgsSize_take_le c.msgs (j + 1)
+  have h3 := cbSize_eq c
+  omega
+
+theorem cbSingleSize_le_cbSize (c : CbC) (s : CbSingleC) (h : s ∈ c.msgs) : cbSingleSize s ≤ cbSize c := by
+  have h1 := cbSingleSize_le_msgs c.msgs s h
+  have h3 := cbSize_eq c
+  omega
+
 /-! ## The decoding -/
 
 /-- A single message's known record merged into it (`PbModelDecodeField`'s known case: the string,
