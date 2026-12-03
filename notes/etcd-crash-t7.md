@@ -1924,3 +1924,26 @@ Forms decided: `ncAUd` (a second abbrev, vocabulary, not a spec); `closeCommit0`
 `commitAU`'s inner commit through a triple `(synced, failed, brk)` (the `false` instance is the old one up to beta).
 **Next (per K-7's split):** the backend's crash arms pass `nc = true` (`cmtK_commitAU`, `cmtK_stopAU`,
 Snapshot's and Close's openers of `cmtInvK`), refuting `crashed` with the token they now receive.
+
+## K-10 (2026-12-03, agent K-10 of etcd-grove-03): the backend's crash mode runs with `cmtInvKc`; `KeepB` names it
+
+**START HERE.** K-7's split item K-10, done (`bk/` = `Proof/go_etcd_io/etcd/server/v3/storage/backend/`):
+- `bk/InvBackend.lean`: `BMode.crash i0 KB γt hlc_eq hKBt hKB` (new field `γt`, the crashed side's token name, chosen
+  by whoever builds the mode: the caller of `New`); `cmtInvKc γ P W Pk i0 KB γt := inv cmtN (cmtBodyK … ∨ (crashed ∗
+  token γt))` replaces `cmtInvK` (removed); `cmtInvM`'s crash arm is it. `New.spec`'s crash post (`newPostKM`,
+  `InvNew.lean`) and `storage`'s (`InvOpen.lean`) state `cmtInvKc … γt`.
+- The four openers inside bbolt's updates take the token as the update's argument and return it in `COMM`
+  (`notCrashed_or_crashed` right after `iinv`): `CommitK.cmtK_commitAU`/`cmtK_stopAU` (`⊢ notCrashed -∗ AU … COMM
+  notCrashed ∗ …`), fed to `Tx.Commit` at `nc = true` (`batchTx__commit.lean`'s crash arm); Snapshot's
+  `snapGlue_DBBeginK` (`DB.Begin`, `nc = true`); Close's `kvGlue_DB__CloseK` (`DB.Close.specC`, `nc = true`).
+- The two ghost openers are `|NC={⊤}=>`: `cmtK_arm_noop`/`cmt_arm_noopM` (plain arm `ncfupd_of_fupd`), run by
+  `wp_ncfupd _ _ rfl` in `batchTx.commit.wp_proof`; `reg_registerK`/`reg_registerM`, run by `wp_ncfupd` in
+  `Snapshot.wp_proof`. `NewAlloc.cmt_alloc_crash` (takes `γt`) allocates `cmtInvKc` on the content side.
+- `crash/BackendKeep.lean`: `KeepB L k := ∃ γ P W Pk γt, ⌜γ.db = k.γb⌝ ∗ cmtInvKc γ P W Pk k.i0 (srvKB k) γt ∗ token
+  γt ∗ srvDbName k` (the same proposition as before, by name).
+- Plain mode unchanged (`cmtInv`, bbolt at `nc = false`). No spec of an exported result changed in meaning.
+Verified: leaf build 20261203-084802-1681190 (backend + storage); full build 20261203-084851-1681988, TCB `--check` 370/0/89, tier ok.
+Forms decided: `γt` a field of `BMode.crash` (not allocated by `New`: the keep must name it before `New` runs, and
+`New` closes the invariant on its content side, needing no token); `cmtInvK` removed rather than kept unused.
+**Next:** K-11 (`CV`/`kbStep.law`, K-7 §3: probe its two risks first). Whoever builds `BMode.crash` at `srvKB`
+(`hNS`) allocates `token γt` and keeps it in `KeepB`.
