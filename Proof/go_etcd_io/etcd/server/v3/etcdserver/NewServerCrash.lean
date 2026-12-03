@@ -80,7 +80,9 @@ theorem NewServer.wp_proofC (hRAt : NewServer.specRAt (GF := GF) (hG := hG))
   ihave Hsh : iprop(∀ (Hs : WalHist) (a : WalA GF), srvFilesCHA cfg.DataDir' id σ Hs D a -∗
       |={⊤}=> srvFilesCHA cfg.DataDir' id σ Hs D a ∗ ∃ qp, walAreaHeld a qp) $$ []
   · -- WIP (AR-10 graceful rows, coordinator-E OK #50 7392527396): the crash image's WAL area share;
-    -- etcd-grove-03's srvCrashRows_areaHeld supplies it
+    -- etcd-grove-03's srvCrashRows_areaHeld supplies it. (Review C2, `notes/axiom-review/walarea-share-laws.md`:
+    -- this wand, the share from the files alone at any area, cannot be discharged as stated; once the crash image
+    -- carries the share at its post-crash area, `srvCrashImageAt_disk`'s premise is to read it from the image.)
     sorry
   imod srvCrashImageAt_disk γ ρo id cfg.DataDir' S σ i A D mb M ⊤ (by simp) (by simp) HM0 $$ [Himg Hsh] with
     (⟨Himg, %Hw, HcT⟩ | ⟨Himg, %hng⟩)
