@@ -12,7 +12,11 @@ first case is its instance at `Fw := walFilesRT` with `bootstrapBackend.tornObl`
 The statement is the crash contract's first case, word for word, with `srvFilesRTA`'s files at `Fw`, its premises
 those of the interim law `bootstrapCrashContract.law` (`CrashInterim.lean`) on the raft names, stated from the
 package's initialization (as `bootstrap.specRestart`), and `[ReceiptBoundLe GF (2 ^ 60)]` (`bootstrapBackend`'s;
-A3). Lean-first; not proved yet.
+A3). (Tenth session) Renamed `bootstrap.specRestartBranchAt`; `bootstrap.specRestartBranch` is its instance at
+`walFilesR` (a `Prop`, for the server's link). One premise beyond the interim law's, **`0 < γ.cl.bootLen` (G13,
+reported)**: the probes (`wal.Exist`, `wal.Unsaved`) answer as a restart needs only on files whose commit is above `0`,
+and the contract gives `γ.cl.bootLen ≤ σ.commit` but nothing makes `γ.cl.bootLen` positive (at `i = 0`, `bootLen ≤ i`
+forces it to `0`); the callers have it (`srvRaftLogInv_bootLen_pos`). Proved in `Proof/.../bootstrapRestartBranch.lean`.
 -/
 module
 
@@ -37,7 +41,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [MemStorReg GF]
 
 /-- See the file header. -/
-abbrev bootstrap.specRestartBranch (Fw : WalA GF → w64 → w64 → StorContents → WalHist → IProp GF) : Prop :=
+abbrev bootstrap.specRestartBranchAt (Fw : WalA GF → w64 → w64 → StorContents → WalHist → IProp GF) : Prop :=
   ∀ [ReceiptBoundLe GF (2 ^ 60)] (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
     (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) (ps : List w64)
     (σ : StorContents) (Hs : WalHist) (i : w64) (L : List EntryModel) (D : backend.Data)
@@ -47,6 +51,8 @@ abbrev bootstrap.specRestartBranch (Fw : WalA GF → w64 → w64 → StorContent
     -- the interim law's premises on the raft names
     γ.vs = ps → γ.vs = bootGo.ps U cfg.InitialClusterToken' →
     ps ≠ [] → ps.Nodup → W64 0 ∉ ps → id ∈ ps → srvBootLogOk ps γ.boot →
+    -- (G13, tenth session; reported, see the file header) the cluster's bootstrap log is not empty
+    0 < γ.cl.bootLen →
     id = bootGo.id cfg U → bootGo.idRaftOk cfg U →
     (∀ f ∈ ps, ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs = some (dir f)) →
     -- the crash contract's first case
@@ -77,6 +83,10 @@ abbrev bootstrap.specRestartBranch (Fw : WalA GF → w64 → w64 → StorContent
       (App (Val (@! bootstrap)) (Val #cfg))
     {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); threadTok ∗
         (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs i L D M b) }}
+
+/-- **The core at the files not torn** (`walFilesR`): the instance the server's link proves from
+`bootstrapBackend.spec` (`bootstrapBackend.specRestartAt_R`). -/
+abbrev bootstrap.specRestartBranch : Prop := bootstrap.specRestartBranchAt (GF := GF) (hG := hG) walFilesR
 
 end spec
 

@@ -163,6 +163,36 @@ Proof gaps (no statement change):
 
 (Before/after of each contract change: written as each lands.)
 
+### G12 decided: option (a), `bootClusterImageR.spec` (2026-12-03, tenth session; the coordinator's decision)
+
+- Before: no source for step 20's `membership.clusterImageOk bc.cl' (withMemBkts (rbData d.P D)) mem'` (G12 above).
+  After: a named `?` law, `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootClusterImageR.lean`, `bootClusterImageR.spec : Prop`:
+  for `c cfg id cid γk boot i L D P ps`, `γk.c0 = 0 → imageRestAt γk boot i L D → (the rest model's members are the boot
+  log's, with their peer URLs) → srvBootLogOk ps boot → id ∈ ps → clusterVerLogOk L → P.has membersBI → P.has
+  membersRemovedBI → P.has clusterBI → clusterBuiltR c cfg id cid ⊢ clusterBuiltR c cfg id cid ∗ ⌜clusterImageOk c
+  (schema.withMemBkts (rbData P D)) (restModel 0 boot L).mem⌝`. Its docstring says why Go meets it and that it is
+  discharged once `memBucketsOk` is defined over the buckets (R-B1/B6/B7, branch `recover-proof/2026-12-03`). Linked as
+  pending (`etcdserver_bootClusterImageR: ?`, a hypothesis of `wp_bootstrapRestartBranch`).
+
+### `bootstrapSnapshot.spec`'s `DirFits` only at a first start: confirmed (2026-12-03, tenth session; the coordinator)
+
+- As recorded above (ninth session): before `Fs.DirFits cfg.DataDir' → …`, after `(fresh = true → Fs.DirFits
+  cfg.DataDir') → cfg.DataDir'.length < 2 ^ 60 → …`. The core uses it at `fresh = false` with `dataDir_len_of_walDir`.
+
+### The core's spec renamed, and G13 (2026-12-03, tenth session; G13 reported)
+
+- `bootstrap.specRestartBranch (Fw)` renamed `bootstrap.specRestartBranchAt (Fw)`; `bootstrap.specRestartBranch : Prop :=
+  bootstrap.specRestartBranchAt walFilesR` (a `Prop`, for the server's Link).
+- **G13** (found writing step 6): the probes' leaves (`wal.Exist.wp_filesFw`, `wal.Unsaved.wp_filesFw`,
+  `RestartWalProbe.lean`) need `0 < σ.commit` (`walFilesFactsC_not_blank`: files at commit `0` may be blank, and then
+  `Exist` answers `false`). The contract's case 1 has `γ.cl.bootLen ≤ σ.commit` but nothing makes `γ.cl.bootLen`
+  positive (`Cluster.bootLen` is raft's, sealed; `SrvRaft` ties `γ.boot` to `ps`, not to `γ.cl.bootLen`). Before: the
+  core's premises as the interim law's. After: one premise more, `0 < γ.cl.bootLen` (beside `srvBootLogOk`), from which
+  the proof takes `0 < σ.commit`. Callers with the server's raft invariant have it (`srvRaftLogInv_bootLen_pos`); the
+  crash contract (`bootstrapCrashContract.law`, `CrashInterim.lean`) does not carry it, so **the assembly needs a contract
+  conjunct (or a fact tying `γ.cl.bootLen` to `γ.boot`): reported, not changed** (the rules: a new contract conjunct
+  stops for a decision).
+
 ### G11 applied (2026-12-03, ninth session; approved by the coordinator)
 
 - `bootstrapWalDirWriteable.spec` (G9's `?` law). Before: post `walFilesRT a id cid σ Hs ∗ walAreaHeld a qp`. After:
@@ -677,6 +707,26 @@ directories' rights (a row of `srvCrashImageAt`, not yet there) and the handle (
   slot, the pool only supplies one). Awaiting the coordinator's confirmation before changing it; then
   `buildConfStateFromV3store.spec` (proved, 99 lines) gets the same folded case and its proof, callers
   `EtcdServer__applyConfChange`, `InvRest`, the server Link.
+
+## Handoff (2026-12-03, tenth session)
+
+**Done (built on the VM, exit 0; tier-check, bounds-check 383 = baseline):** the core, case 1: `bootstrap.wp_proofRestartBranchAt
+(Fw)` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/bootstrapRestartBranch.lean`, no `sorry`), straight-line over the
+callee specs, the leaves and the decided `?` laws, and `bootstrap.wp_proofRestartBranch` (at `walFilesR`, from
+`bootstrapBackend.spec` by `specRestartAt_R`); `BootRestartCore.lean` (defs: `memBoot_isSome_iff`, `restMem_idsSorted`,
+`restMem_dir`, `walReopened_ents`, `bootBackendRowsRAt_pure`, `bootRestart.okR`); G12's law `bootClusterImageR.spec`; the
+server Link's `wp_bootstrapRestartBranch` (pending: `bootstrapWALFromSnapshot`, `bootstrapWalDirWriteable`,
+`ConfState.String`, `bootClusterRowsR`, `bootClusterImageR`, and the laws `h_touchExisting`, `h_walExistFiles`,
+`h_walUnsavedFiles`, `h_walReopenSrv`; `SnapshotMetadata.GetTerm+CC` linked). The proof's shape, for case 2: steps as
+the eighth session's plan; `wp_join at next with [unsaved uerr]` for step 8's log join; `rw [Hbe1]` before
+`confState_wp`; `iapply wp_fupd` before `bootstrapRaft` so that `bootRestart.okR`'s update runs at the end.
+
+**Stopped on G13** (Packet): the core takes `0 < γ.cl.bootLen`, which the crash contract does not carry; the assembly of
+`bootstrapCrashContract` (with `tornObl` explicit) needs it as a contract conjunct or a fact. Not started.
+
+**Next, in order:** (0) G13's decision. (1) Case 2 (the recovery arm: `bootstrapBackend.specRestartAt`'s recovery
+post, the backend behind the WAL). (2) The assembly with `tornObl` explicit: `wp_proofRestartBranchAt walFilesRT` with
+`hBack := tornObl`, case 2's, and the contract's premises; `bootstrapCrashContract.law` stays until then.
 
 ## Handoff (2026-12-03, ninth session)
 
