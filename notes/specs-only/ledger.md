@@ -8,6 +8,34 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-03: walpb `Snapshot.PbModelSize` leaves the snapshot fresh and refuses a cached call without the witness; `Snapshot.PbModelAppend` succeeds cached with it (#37 S5, helper pb37-h-snapcar)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/storage/wal/walpb/Snapshot__PbModelSize.lean` and
+  `Snapshot__PbModelAppend.lean` (theorems, linked in the WAL's `Link`; no proved caller but the `Link` and
+  `pbSnapC_codecOk`). No SpecPlan counterpart.
+- **Defect.** `walpb.Snapshot`'s carrier was `False` (the size cache's flag never set), so a cached `PbModelSize`
+  returned any value and a cached `PbModelAppend` could fail: `PbCodecOk` at the registered `pbSnapC` (`PbFreshOk`)
+  could not be proved. A real carrier at a type with a message field cannot keep the old cached `PbModelSize` spec:
+  a cached recompute (the snapshot's cache read 0) adds the conf state's *cached* size, which, for a conf state
+  sized and then written before it was frozen, is stale (real Go; in the logic `pbCacheSt _ none` allows any
+  cache): one thread's cached recompute storing that wrong sum after another's uncached pass set the snapshot's
+  flag would break the flag's claim (`notes/decisions.md`, "raft's `pbMsg` with a size-cache flag"; helper
+  pb37-h-hscar's sketch).
+- **Evidence.** `pbSnapC_codecOk` (`walpb/PbSnapshotCodecOk.lean`) over `PbCodecOk`; the interleaving above.
+- **Change.** `walpb.Snapshot`'s carrier is real (`pbLevelCells_walSnapshot`, `PbSnapshot.lean`: `Index`, `Term`
+  and the conf state pointer frozen, and the conf state's own carrier `csFieldCells` held structurally, not its
+  witness, `snapFieldCells`, at size `walSnapSize`). The witness `snapFresh l c` (`PbSnapshotEnc.lean`) is the
+  snapshot's `pbFresh` and, if it has a conf state, the conf state's `csFresh`. `Snapshot.PbModelSize.spec` takes `fr`
+  and, when `fr`, `snapFresh l c`, **and the premise `cached = true → fr = true`** (the restriction); post
+  `⌜walSnapSize c < 2^63 → sint.Z n = walSnapSize c⌝ ∗ (⌜cached = false ∧ walSnapSize c < 2^63⌝ -∗ snapFresh l c)`
+  (was `⌜cached = false → walSnapSize c < 2^63 → sint.Z n = walSnapSize c⌝`, no witness, any `cached`).
+  `Snapshot.PbModelAppend.spec` takes `fr` and, when `fr`, `snapFresh l c`; its error disjunct is `⌜cached = true ∧
+  fr = false ∧ err ≠ nil⌝` (was `⌜cached = true ∧ err ≠ nil⌝`): with `fr = false` its pre is the old one and its post
+  the same. The size spec's cached call without the witness is no longer specified: it has no caller (the
+  protobuf model calls a cached `PbModelSize` only through `PbFreshOk`, with the witness).
+- **Decision.** Brief of helper pb37-h-snapcar (the pb37 lead): strengthening method specs and restricting the
+  cached size call, which no proved code calls; no other statement changed.
+
 ## 2026-12-03: raftpb `ConfState.PbModelSize` leaves a frozen conf state fresh, and a cached call of a fresh one returns the size (#37 S5, helper pb37-h-snapcar)
 
 - **Spec.** `Spec/go_etcd_io/raft/v3/raftpb/ConfState__PbModelSize.lean` (a theorem, linked in raft's and the WAL's
