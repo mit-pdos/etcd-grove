@@ -54,7 +54,7 @@ theorem Server.wp_proof
     (wp_HCS : svc._Driver_ClientStream_Handler.spec (GF := GF) (hG := hG))
     (wp_HBi : svc._Driver_Bidi_Handler.spec (GF := GF) (hG := hG)) :
     Server.spec (GF := GF) (hG := hG) := by
-  intro hX π σ γid
+  intro hTB hX π σ γid
   wp_start as ⟨#Hinv, #Haddr⟩
   have hok : addrOk drvAddr = true := by decide
   ihave #Hsvc : isPkgInit (PROP := IProp GF)

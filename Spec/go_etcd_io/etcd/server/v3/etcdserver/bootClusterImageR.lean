@@ -50,12 +50,22 @@ so a fact of it at a new cluster is produced only by an axiom about that cluster
 `clusterImageOk_restModel`, needs the cluster's lock invariant, its members and raft's log ghost state, which a
 cluster before `Recover` has not. Discharged once `memBucketsOk` is defined over the buckets
 (`notes/recover-proof.md`'s R-B1/B6/B7 route, branch `recover-proof/2026-12-03`): then the fact is a pure lemma of
-the image. -/
+the image.
+
+(G12b, bootstrap restart S6, 2026-12-03, approved by coordinator-E on #50, 17:25; found by etcd-grove-03, #50
+7386432768; `notes/axiom-review/g12b-clusterimage-bootlen.md`) It takes the bootstrap log applied (`boot.length ≤
+uint.nat i`). Without it the law was false of Go at `i < boot.length`: the image's membership buckets then hold only the
+conf changes of the log's first `i` entries (none at `i = 0`, a crash after raft's first `Save` and before the backend's
+first commit), not every boot member, while the conclusion claims `clusterImageOk` of all of them. Harmless until now
+only because `memBucketsOk` is opaque. Both callers have it: the crash contract's first case from AR-11's `bootLen ≤ i`,
+its second case from `bootLen ≤ σ.b` (G12b), each through G12c's `γ.cl.bootLen = γ.boot.length`. -/
 abbrev bootClusterImageR.spec : Prop :=
   ∀ (c : Loc) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id cid : w64) (γk : KVNames)
     (boot : List EntryM) (i : w64) (L : List EntryModel) (D : backend.Data) (P : backend.BParams)
     (ps : List w64),
   γk.c0 = W64 0 → imageRestAt γk boot i L D →
+  -- (G12b, S6, 2026-12-03, approved, coordinator-E #50 17:25) the bootstrap log applied (see the docstring)
+  boot.length ≤ uint.nat i →
   (∀ f, ((restModel (W64 0) boot L).mem.lookup f).map apply.MemberM.peerURLs =
     ((memBoot boot).lookup f).map apply.MemberM.peerURLs) →
   srvBootLogOk ps boot → id ∈ ps → clusterVerLogOk L →

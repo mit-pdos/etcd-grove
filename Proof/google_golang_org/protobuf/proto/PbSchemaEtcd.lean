@@ -48,6 +48,55 @@ int64), 3 `mod_revision` (optional int64), 4 `version` (optional int64), 5 `valu
 6 `lease` (optional int64). -/
 def EtcdPb.kvSchema : FieldSchema := [(1, [2]), (2, [0]), (3, [0]), (4, [0]), (5, [2]), (6, [0])]
 
+/-- `etcdserverpb.CompactionRequest` (`rpc.proto`, proto3): 1 `revision` (optional int64), 2
+`physical` (optional bool). -/
+def EtcdPb.compactReqSchema : FieldSchema := [(1, [0]), (2, [0])]
+
+/-- `etcdserverpb.CompactionResponse` (`rpc.proto`, proto3): 1 `header` (optional
+etcdserverpb.ResponseHeader). -/
+def EtcdPb.compactRespSchema : FieldSchema := [(1, [2])]
+
+/-- `etcdserverpb.LeaseGrantRequest` (`rpc.proto`, proto3): 1 `TTL` (optional int64), 2 `ID`
+(optional int64). -/
+def EtcdPb.leaseGrantReqSchema : FieldSchema := [(1, [0]), (2, [0])]
+
+/-- `etcdserverpb.LeaseGrantResponse` (`rpc.proto`, proto3): 1 `header` (optional
+etcdserverpb.ResponseHeader), 2 `ID` (optional int64), 3 `TTL` (optional int64), 4 `error` (optional
+string). -/
+def EtcdPb.leaseGrantRespSchema : FieldSchema := [(1, [2]), (2, [0]), (3, [0]), (4, [2])]
+
+/-- `etcdserverpb.LeaseRevokeRequest` (`rpc.proto`, proto3): 1 `ID` (optional int64). -/
+def EtcdPb.leaseRevokeReqSchema : FieldSchema := [(1, [0])]
+
+/-- `etcdserverpb.LeaseRevokeResponse` (`rpc.proto`, proto3): 1 `header` (optional
+etcdserverpb.ResponseHeader). -/
+def EtcdPb.leaseRevokeRespSchema : FieldSchema := [(1, [2])]
+
+/-- `etcdserverpb.DeleteRangeRequest` (`rpc.proto`, proto3): 1 `key` (optional bytes), 2 `range_end`
+(optional bytes), 3 `prev_kv` (optional bool). -/
+def EtcdPb.delRangeReqSchema : FieldSchema := [(1, [2]), (2, [2]), (3, [0])]
+
+/-- `etcdserverpb.RangeRequest` (`rpc.proto`, proto3): 1 `key` (optional bytes), 2 `range_end`
+(optional bytes), 3 `limit` (optional int64), 4 `revision` (optional int64), 5 `sort_order`
+(optional enum etcdserverpb.RangeRequest.SortOrder), 6 `sort_target` (optional enum
+etcdserverpb.RangeRequest.SortTarget), 7 `serializable` (optional bool), 8 `keys_only` (optional
+bool), 9 `count_only` (optional bool), 10 `min_mod_revision` (optional int64), 11 `max_mod_revision`
+(optional int64), 12 `min_create_revision` (optional int64), 13 `max_create_revision` (optional
+int64). -/
+def EtcdPb.rangeReqSchema : FieldSchema :=
+  [(1, [2]), (2, [2]), (3, [0]), (4, [0]), (5, [0]), (6, [0]), (7, [0]), (8, [0]), (9, [0]),
+   (10, [0]), (11, [0]), (12, [0]), (13, [0])]
+
+/-- `etcdserverpb.DeleteRangeResponse` (`rpc.proto`, proto3): 1 `header` (optional
+etcdserverpb.ResponseHeader), 2 `deleted` (optional int64), 3 `prev_kvs` (repeated mvccpb.KeyValue).
+-/
+def EtcdPb.delRangeRespSchema : FieldSchema := [(1, [2]), (2, [0]), (3, [2])]
+
+/-- `etcdserverpb.RangeResponse` (`rpc.proto`, proto3): 1 `header` (optional
+etcdserverpb.ResponseHeader), 2 `kvs` (repeated mvccpb.KeyValue), 3 `more` (optional bool), 4
+`count` (optional int64). -/
+def EtcdPb.rangeRespSchema : FieldSchema := [(1, [2]), (2, [2]), (3, [0]), (4, [0])]
+
 -- END etc/gen-pbschema.py
 
 end EtcdGrove

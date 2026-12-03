@@ -1220,7 +1220,8 @@ gives back on success). A coverage note for the crash image's producer: a crash 
 3. etcd-grove-03's side: the crash image's files row `srvFilesRTA … a ∗ (∃ qp, walAreaHeld a qp)` (the graceful-image
    case of `NewServer.wp_proofC` goes through `specC`'s `#HbootG`, restored).
 4. Later, AR-11's excluded cases (not started): `i < bootLen ≤ σ.commit` (the backend's prefix membership) and
-   `σ.commit < bootLen` (Go's first-start branch after `wal.Discard`).
+   `σ.commit < bootLen` (Go's first-start branch after `wal.Discard`); and (S6's G12b, 2026-12-03) case 2's
+   `σ.b < bootLen` (`notes/bootstrap-restart-s6.md`, "Later cases").
 5. etcd-grove-03's third case (below), F1 (discharges G3's `?`), AR-10 graceful (the `memStorMeta`-return route),
    then `bootstrap.wp_proofRestart` from the same core proof.
 
