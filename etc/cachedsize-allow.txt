@@ -14,3 +14,8 @@ spec Spec/google_golang_org/protobuf/proto/MarshalAppendCachedRecord.lean cached
 spec Spec/google_golang_org/protobuf/proto/MarshalAppendCachedRecord.lean proto.MarshalAppendCachedRecord.spec 2
 spec Spec/google_golang_org/protobuf/proto/MarshalCachedPb.lean proto.MarshalCachedPb.spec 2
 spec Spec/google_golang_org/protobuf/proto/modelMarshalCachedRecord.lean proto.modelMarshalCachedRecord.spec 1
+# (#37 S3c-generic) the generic default marshal's lemma: it requires `UseCachedSize` unset (the one
+# mention, `o.UseCachedSize' = false`): the size pass recomputes every level, then the append reads only
+# levels that pass refreshed (PbCodecOk's `fresh`), a default marshal; the RaftTla copy is the same text
+spec Proof/google_golang_org/protobuf/proto/PbCodecOkWp.lean wp_modelMarshal_pb 1
+spec RaftTla/Proof/google_golang_org/protobuf/proto/PbCodecOkWp.lean wp_modelMarshal_pb 1
