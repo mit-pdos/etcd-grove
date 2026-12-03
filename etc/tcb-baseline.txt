@@ -49,7 +49,6 @@ axiom Perennial.net.http.wp_initialize'
 axiom Perennial.os.signal.Notify.wp_proofQuietSigs
 axiom Perennial.os.signal.Notify.wp_proofUsr1Sigs
 axiom Perennial.raxos.hyp.fmt.Println.wp_proof
-axiom Perennial.raxos.msg.cbEncC_ok
 axiom Perennial.raxos.msg.pbClientBatchC_reg
 axiom Perennial.raxos.msg.pbDecideRequestT_reqReg
 axiom Perennial.raxos.msg.pbDecideResponseT_repReg
@@ -350,7 +349,6 @@ opaque Perennial.encoding.gob.wireFits
 opaque Perennial.encoding.json.tokJson
 opaque Perennial.github_com.despreston.go_craq.StdLogger
 opaque Perennial.net.http.godebugHttpmuxgo121
-opaque Perennial.raxos.msg.cbDecode
 opaque Perennial.raxos.msg.clientMI
 opaque Perennial.raxos.msg.replicaMI
 opaque apply.backendUnderQuota
