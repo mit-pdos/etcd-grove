@@ -94,7 +94,9 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
     [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
     [cache_sem : go_etcd_io.etcd.cache.v3.Assumptions]
     (d : Deployment) (Hd : d.WellFormed) (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ (cmpOf d).1 = false)
-    (boot : List LogEntry) (Hbf : BootFacts d boot) (Henv : EtcdEnv d) (HEnv : EtcdVerifyOff)
+    (boot : List LogEntry) (Hbf : BootFacts d boot) (Henv : EtcdEnv d) (env : GoString → GoString)
+    -- (env80, lean's pin; T7-M3 as lean's) the process environment with `ETCD_VERIFY` and the binary-log filter unset
+    (HEnv : env go!"ETCD_VERIFY" = go!"") (Hbl : env go!"GRPC_BINARY_LOG_FILTER" = go!"")
     (Hfips : crypto.fips140.GodebugFips140Off)
     (c : ClusterNames) (i : Nat) (m : Member) (hm : d.members[i]? = some m)
     [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS]
@@ -108,7 +110,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
       etcdCQ) :
     letI := etcdNetExtsCrashInterpD4b
     Net.CrashBootWpGT etcdCQ (etcdIdCrashRest idIssue_crash_interp) etcdThreads 0 etcdSteps (serverProg d i)
-      (memberPcD (GF := etcdDistGF) c d boot i) := by
+      env (memberPcD (GF := etcdDistGF) c d boot i) := by
   sorry -- S0 stub (P4): see the docstring
 
 /-- **`EtcdBootC` at the well-formed deployments of a class `P`** (as `EtcdBootNCAt`, `TopLevelRobustness.lean`):
@@ -127,7 +129,7 @@ def EtcdBootCAt (P : Deployment → Prop) : Prop :=
         ∃ (Pc : Nat → GooseLocalGS etcdDistGF → IProp etcdDistGF) (Ps : Nat → IProp etcdDistGF),
           ⌜∀ (i : Nat) (m : Expr × state), (servers d σs)[i]? = some m →
             Net.CrashBootWpGT etcdCQ (etcdIdCrashRest idIssue_crash_interp) etcdThreads 0 etcdSteps
-              m.1 (Pc i)⌝ ∗
+              m.1 m.2.env (Pc i)⌝ ∗
           ⌜∀ (j : Nat) (m : Expr × state), (clients d σc ++ nodeMachines d σn)[j]? = some m →
             Net.DistBootWpSLT etcdThreads 0 etcdSteps m.1 m.2 (Ps j)⌝ ∗
           ([∗list] i ↦ m ∈ servers d σs, ∀ L : GooseLocalGS etcdDistGF,

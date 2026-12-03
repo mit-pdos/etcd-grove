@@ -194,7 +194,7 @@ abbrev NewServer.specArmF_distK [π : Net.NetProtoGS] (on cmp : Bool)
       "#Hzlg" ∷ zapLoggerOk cfg.Logger' ∗
       -- (sweep repairs 1, R1-4b, B4) `ETCD_VERIFY` off for the run, from program start (what
       -- `bootstrap`'s contract and the snapshot path's `OpenSnapshotBackend` take)
-      "#Hvoff" ∷ ⌜EtcdVerifyOff⌝ ∗
+      "#Hvoff" ∷ ⌜EtcdVerifyOff (GF := GF)⌝ ∗
       -- (D19r (B), (F)) what `bootstrap` takes: the configuration's URLs, read-only, and the
       -- storage registry's authority, empty (the caller allocates it)
       "#Hcfgro" ∷ bootCfgRO cfg U ∗ "Hrauth" ∷ memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗
@@ -421,7 +421,7 @@ abbrev NewServer.specArmC_distK [π : Net.NetProtoGS] (ρo : ReqNames) (S : Raft
       -- `bootstrap`'s contract on a data directory a crash (or a stop) left
       "#HbootC" ∷ bootstrapCrashContract cfg U γ id N dir ∗
       "#Hzlg" ∷ zapLoggerOk cfg.Logger' ∗
-      "#Hvoff" ∷ ⌜EtcdVerifyOff⌝ ∗
+      "#Hvoff" ∷ ⌜EtcdVerifyOff (GF := GF)⌝ ∗
       "#Hcfgro" ∷ bootCfgRO cfg U ∗
       -- the image the crash left, in the configuration's data directory (CS-8: the keep-dependent rows `Pre`;
       -- today's instance: the whole image `srvCrashImageAt γ ρo id cfg.DataDir' S σ i A D mb M`)
