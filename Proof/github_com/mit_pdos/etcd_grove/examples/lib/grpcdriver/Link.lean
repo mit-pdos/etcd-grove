@@ -89,6 +89,8 @@ public import Perennial.Proof.github_com.goose_lang.primitive.Link
 public import Perennial.Proof.strings.Link
 public import Perennial.Proof.strconv.Link
 public import Perennial.Proof.context.Link
+public import Perennial.Proof.context.Results
+public import Perennial.Proof.sync.atomic.Link
 
 @[expose] public section
 
@@ -172,7 +174,9 @@ theorem wp_fail [HasExt reflectExt] : fail.spec (GF := GF) (hG := hG) :=
 theorem wp_meta [HasExt reflectExt] : «meta».spec (GF := GF) (hG := hG) :=
   «meta».wp_proof wp_below wp_randomWord wp_checkErr wp_MetaStub wp_String
     _root_.Perennial.context.wp_Background context.WithCancelBackground.wp_proof_canceled
-    metadata.AppendToOutgoingContext.wp_proof _root_.Perennial.strings.wp_Join
+    (metadata.AppendToOutgoingContext.wp_proof _root_.Perennial.EtcdGrove.strings.ToLower.wp_proof
+      _root_.Perennial.context.wp_WithValue _root_.Perennial.sync.atomic.Value.wp_Load)
+    _root_.Perennial.strings.wp_Join
 
 theorem wp_canceled [HasExt reflectExt] : canceled.spec (GF := GF) (hG := hG) :=
   canceled.wp_proof wp_freshValue wp_EchoStub_done wp_String _root_.Perennial.context.wp_Background

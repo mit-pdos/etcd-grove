@@ -201,6 +201,23 @@ fail it). *Not imported* (2026-12-02, decision D3 of `notes/grpc-tcb-end-state.m
 program could observe was x/net/trace's `init` registering the HTTP handlers `/debug/requests` and
 `/debug/events` on `http.DefaultServeMux`: the model does not register them, and the claim covers only
 programs that do not rely on those handlers.
+*Known limitation: logging* (2026-12-03, #81, coordinator-E for Upamanyu, 7389882852, under Upamanyu's
+standing decision on #71: a logging model slightly too weak is tolerated when documented, and no proof
+effort goes to logging): the non-fatal methods of grpc's component loggers (`grpclog.componentData`'s
+`Info`, `Warning` and `Error`, each plain, `f`, `ln` and `Depth`: `grpclog/component.go`, `MODEL:`) are
+no-ops, as Perennial's model of the standard library's `log.Printf`/`log.Println` is. grpc-go formats the
+message and calls the installed logger (`grpclog/internal`'s `LoggerV2Impl`/`DepthLoggerV2Impl`: grpc's
+default, which writes to stderr at the severity `GRPC_GO_LOG_SEVERITY_LEVEL` sets, or a program's
+`LoggerV2` installed with `grpclog.SetLoggerV2`, e.g. the Kubernetes API server's `klogWrapper`); the
+model calls none. So the claim does not cover grpc's log output, nor what a program-supplied logger
+does (or observes) when grpc logs through a component logger: its methods never run from those calls in
+the model. The `Fatal` methods (they log, then exit), `V` and the package-level `grpclog.Info*`,
+`Warning*`, `Error*` and `*Depth` functions are grpc-go's. Relied on by: `initParsedTargetAndResolverBuilder`'s
+`logger.Infof("original dial target is: %q", ...)`, which `grpc.NewClient` runs on every dial
+(`Proof/google_golang_org/grpc/ClientConn__initParsedTargetAndResolverBuilder.lean`; until then the
+call blocked `NewClient`'s proof: `grpclog`'s logger cells are written by importers' `init`s, after
+grpc's, so the installed logger cannot be known at run time). Evidence: `internal/grpcdifftest` (no test
+observes grpc's logging; 2026-12-03, passing with the no-ops).
 
 ## The third-party library models (`gods/`, `concurrent-map/`)
 

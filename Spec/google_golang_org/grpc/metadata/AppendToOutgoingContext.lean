@@ -1,6 +1,7 @@
 /-
-`metadata.AppendToOutgoingContext` (grpc, `metadata/metadata.go`): the trust boundary (grpc's
-`metadata` is types and names only; the auth plan's E2f, contract C3 of `examples/lib/authwork`).
+`metadata.AppendToOutgoingContext` (grpc, `metadata/metadata.go`; the auth plan's E2f, contract C3 of
+`examples/lib/authwork`): proved over grpc's translated body since 2026-12-03 (#81), until then the trust
+boundary.
 Lean-first (no Rocq counterpart).
 -/
 module
@@ -8,6 +9,7 @@ module
 public import Proof.google_golang_org.grpc.metadata.Outgoing
 public import Proof.google_golang_org.grpc.InvGrpc
 public import Proof.context.LibKeysChain
+public import Perennial.Proof.context.ValueCtxContext
 
 @[expose] public section
 
@@ -42,19 +44,24 @@ it holds whatever `ctx` is.
 (errdesc stage 1, 2026-11-20) The metadata is a per-run relation (`metadata.outMD`): of a context whose
 outgoing metadata is `md` (a parameter, `outMD ctx md` in the precondition), the result's is
 `mdAdd md k v`. Until then the post equated the pure `metadata.outgoingOf` of the fresh context with
-its parent's, which no implementation can meet (`notes/errdesc-ghost-plan.md`). -/
+its parent's, which no implementation can meet (`notes/errdesc-ghost-plan.md`).
+(#81, 2026-12-03; ledger) It takes `ctx`'s innermost `*cancelCtx` (`innerCancelCtx ctx cd`), without
+which the new `*valueCtx` is not known to be a context (its `Value(&cancelCtxKey)` and
+`parentCancelCtx` run `context.value(ctx, &cancelCtxKey)`, which `isContext` does not describe;
+Perennial `isContext_valueCtx`), and gives the result's, the same (for a caller that appends again). -/
 abbrev metadata.AppendToOutgoingContext.spec : Prop :=
   ∀ (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (sl : GoSlice) (dq : DFrac)
     (k v : GoString) (md : Option (GoString → Option (List GoString))),
   metadata.lowerKey k →
   {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.metadata ∗
-      context.isContext ctx cd ∗ metadata.outgoingCtxOk ctx ∗ metadata.outMD ctx md ∗
+      context.isContext ctx cd ∗ _root_.Perennial.context.innerCancelCtx ctx cd ∗
+      metadata.outgoingCtxOk ctx ∗ metadata.outMD ctx md ∗
       sl ↦*{dq} [k, v] }}
     (App (App (Val (@! google_golang_org.grpc.metadata.AppendToOutgoingContext))
       (Val #(GoInterface.ok ctx))) (Val #sl))
   {{ (c' : GoInterface), RET #c'; ∃ (ci : GoInterfaceOk) (vs : GMap GoInterface GoInterface),
       ⌜c' = GoInterface.ok ci⌝ ∗ context.isContext ci { cd with Values := vs } ∗
-      metadata.outgoingCtxOk ci ∗ metadata.outgoingCtxOkC ci ∗
+      _root_.Perennial.context.innerCancelCtx ci cd ∗ metadata.outgoingCtxOk ci ∗ metadata.outgoingCtxOkC ci ∗
       metadata.outMD ci (metadata.mdAdd md k v) ∗
       sl ↦*{dq} [k, v] }}
 

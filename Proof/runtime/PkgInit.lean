@@ -382,6 +382,110 @@ theorem wp_package_init_res_self (pkg_name : GoString) [PkgInfo pkg_name] (f x :
       · simp only [↓reduceIte]
         iexact Hx
 
+/-- **Perennial's `wp_package_init_self`, keeping the initialized packages** (#81 grpc registry,
+2026-12-03): the body runs (if at all) from `ownInitLb (pkgInitOff [pkg_name] g) σ0`, so it knows its
+own package is not initialized (`initsOff_not_inited`; it calls its imports at that table, through
+`solve_pkg_init_off`), and the caller learns the package is initialized (`ownGoStateLb` of the
+singleton), what an initializer that runs after it puts in an init-time invariant to refute the
+package's later writes (resolver's frozen registry, `Proof/google_golang_org/grpc/resolver/Registry.lean`). -/
+theorem wp_package_init_lb_self (pkg_name : GoString) [PkgInfo pkg_name] (f x : Binder) (body : Expr)
+    (get_is_pkg_init : GoString → IProp GF) (isPkgInit : IProp GF) (Φ : val → IProp GF)
+    (σ0 : GMap GoString Bool) (heq : get_is_pkg_init pkg_name = isPkgInit) :
+    let init_func := RecV f x body
+    iprop(ownInitLb get_is_pkg_init σ0 ∗
+      (ownInitLb (pkgInitOff [pkg_name] get_is_pkg_init) σ0 -∗
+        WP (App (Val init_func) (Val #())) {{ v, ⌜v.isPanic = false⌝ ∗ □ isPkgInit ∗
+          ownInitLb (pkgInitOff [pkg_name] get_is_pkg_init) σ0 }}))
+    ⊢ iprop((ownInitLb get_is_pkg_init σ0 ∗ isPkgInit ∗
+        ownGoStateLb (GMap.singleton pkg_name true) -∗ Φ #()) -∗
+      WP (App (Val (package.init pkg_name)) (Val init_func)) {{ Φ }}) := by
+  intro init_func
+  have hinit : init_func.isPanic = false := rfl
+  clear_value init_func
+  subst heq
+  rw [package.init_unseal]
+  unfold ownInitLb initsOk
+  iintro ⟨Hown, Hpre⟩ HΦ
+  wp_call
+  icases Hown with ⟨%σ, Hg, #Hinit, %Hle⟩
+  wp_apply_core wp_PackageInitCheck pkg_name σ $$ Hg
+  iintro Hg
+  cases hσ : (σ !! pkg_name).getD false
+  · wp_pures
+    wp_apply_core wp_PackageInitStart pkg_name σ $$ Hg
+    iintro Hg
+    wp_pures
+    ihave Hpre := Hpre $$ [Hg]
+    · iexists (<[pkg_name := false]> σ)
+      iframe Hg
+      isplitl []
+      · imodintro
+        iapply BigSepM.bigSepM_insert_elim $$ [] []
+        · simp only [Bool.false_eq_true, ↓reduceIte]
+          itrivial
+        · iapply BigSepM.bigSepM_mono (Φ := fun k (b : Bool) =>
+            if b then get_is_pkg_init k else iprop(True)) (Ψ := fun k (b : Bool) =>
+            if b then pkgInitOff [pkg_name] get_is_pkg_init k else iprop(True)) (fun {k b} hk => by
+              cases b
+              · exact .rfl
+              · have hne : k ∉ [pkg_name] := by
+                  intro hm
+                  rw [List.mem_singleton] at hm
+                  rw [hm] at hk
+                  have hk' : σ !! pkg_name = some true := hk
+                  rw [hk'] at hσ
+                  simp at hσ
+                simp only [↓reduceIte]
+                rw [pkgInitOff_ne _ _ _ hne]
+                try exact .rfl) $$ Hinit
+      · ipureintro; exact initLe_start Hle hσ
+    wp_apply_core wp_wand $$ Hpre
+    iintro %_ ⟨%Hnp, #Hinitd, Hown⟩
+    icases Hown with ⟨%σ', Hg, #Hinit', %Hle'⟩
+    wp_pures
+    wp_apply_core wp_PackageInitFinish pkg_name σ' $$ Hg
+    iintro Hg
+    ihave ⟨Hg, #Hlb⟩ := ownGoState_get_lb _ $$ Hg
+    iapply HΦ
+    iframe Hinitd
+    isplitl [Hg]
+    · iexists (<[pkg_name := true]> σ')
+      iframe Hg
+      isplitl []
+      · imodintro
+        iapply BigSepM.bigSepM_insert_elim $$ [] []
+        · simp only [↓reduceIte]
+          iexact Hinitd
+        · iapply BigSepM.bigSepM_mono (Φ := fun k (b : Bool) =>
+            if b then pkgInitOff [pkg_name] get_is_pkg_init k else iprop(True)) (Ψ := fun k (b : Bool) =>
+            if b then get_is_pkg_init k else iprop(True)) (fun {k b} _ => by
+              cases b
+              · exact .rfl
+              · simp only [↓reduceIte]
+                exact pkgInitOff_le _ _ _) $$ Hinit'
+      · ipureintro; exact initLe_finish pkg_name Hle'
+    · iapply ownGoStateLb_mono (pkgInitLe_singleton (GMap.lookup_insert σ' pkg_name true)) $$ Hlb
+  · wp_pures
+    cases hl : σ !! pkg_name with
+    | none => simp [hl] at hσ
+    | some b =>
+      simp [hl] at hσ
+      subst hσ
+      ihave Hx := BigSepM.bigSepM_lookup (Φ := fun k (b : Bool) =>
+        if b then get_is_pkg_init k else iprop(True)) hl $$ Hinit
+      ihave ⟨Hg, #Hlb⟩ := ownGoState_get_lb _ $$ Hg
+      iapply HΦ
+      isplitl [Hg]
+      · iexists σ
+        iframe Hg
+        isplitl []
+        · imodintro; iexact Hinit
+        · ipureintro; exact Hle
+      · isplitl []
+        · simp only [↓reduceIte]
+          iexact Hx
+        · iapply ownGoStateLb_mono (pkgInitLe_singleton hl) $$ Hlb
+
 /-- An import that keeps the initialized packages (its `_lb` form) passes `R` on. -/
 theorem initRes_carry (get_is_pkg_init : GoString → IProp GF) (q : GoString) (R : IProp GF)
     (v : val) (Q : IProp GF)
@@ -410,6 +514,20 @@ theorem initRes_carry (get_is_pkg_init : GoString → IProp GF) (q : GoString) (
   isplitl []
   · imodintro; iexact Hi'
   · iapply (initRes_mono q R Hle) $$ HR
+
+/-- The `_lb` form from a `_done` form (`wp_package_init_lb_self`'s initializers: their post also has
+`R`, a lower bound of their package initialized). -/
+theorem lb_of_done (get_is_pkg_init : GoString → IProp GF) (v : val) (Q R : IProp GF)
+    (H : ∀ σ0, {{ ownInitLb get_is_pkg_init σ0 }} (App (Val v) (Val #()))
+      {{ RET #(); ownInitLb get_is_pkg_init σ0 ∗ Q ∗ R }}) (σ0 : GMap GoString Bool) :
+    {{ ownInitLb get_is_pkg_init σ0 }} (App (Val v) (Val #()))
+      {{ RET #(); ownInitLb get_is_pkg_init σ0 ∗ Q }} := by
+  iintro %Φ Hown HΦ
+  iapply H σ0 $$ Hown
+  inext
+  iintro ⟨Hown, HQ, -⟩
+  iapply HΦ
+  iframe Hown HQ
 
 /-- The standard form from the `_lb` form. -/
 theorem wp_init_of_lb (get_is_pkg_init : GoString → IProp GF) (v : val) (Q : IProp GF)

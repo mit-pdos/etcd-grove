@@ -103,7 +103,7 @@ theorem authkv_checkTxnReads : etcd_auth.checkTxnReads.spec (GF := GF) (hG := hG
   etcd_auth.wp_checkTxnReads
 
 /-- **A request's context** (`Link.lean`'s `etcd_auth.wp_reqCtx`; E2f). -/
-theorem authkv_reqCtx : etcd_auth.reqCtx.spec (GF := GF) (hG := hG) :=
+theorem authkv_reqCtx [HasExt reflectExt] : etcd_auth.reqCtx.spec (GF := GF) (hG := hG) :=
   etcd_auth.wp_reqCtx
 
 /-- **The set-up** (`Link.lean`'s `etcd_auth.wp_SetUp`; E2h, 5b): the puts, then the admin calls

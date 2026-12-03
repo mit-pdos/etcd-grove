@@ -4,6 +4,7 @@ The proof of `(*ClientConn).getResolver` (`Spec/google_golang_org/grpc/ClientCon
 module
 
 public import Spec.google_golang_org.grpc.ClientConn__getResolver
+public import Spec.google_golang_org.grpc.resolver.Get
 
 @[expose] public section
 
@@ -24,8 +25,32 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : google_golang_org.grpc.Assumptions]
 
-theorem grpc.ClientConn.getResolver.wp_proof :
+theorem grpc.ClientConn.getResolver.wp_proof
+    (wp_Get : resolver.Get.spec (GF := GF) (hG := hG)) :
     grpc.ClientConn.getResolver.spec (GF := GF) (hG := hG) := by
+  refine ⟨?_, ?_⟩
+  rotate_left
+  · intro cc d dq sch M
+    wp_start as ⟨Hd, Hrbs, #Hreg⟩
+    ihave %Hl := ownSlice_len _ _ _ $$ Hrbs
+    obtain ⟨Hl1, Hl2⟩ := Hl
+    ihave #Hres : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.resolver $$ []
+    · iPkgInit
+    wp_auto
+    have hlen : ¬ sint.Z (W64 0) < sint.Z d.resolvers'.len := by
+      simp only [List.length_nil] at Hl1; word
+    ihave IH : (∃ (rv : GoInterface), "i" ∷ i_ptr ↦ W64 0 ∗ "rb" ∷ rb_ptr ↦ rv : IProp GF) $$ [i rb]
+    · iexists _
+      simp only [named]
+      iframe
+    wp_for IH
+    simp only [hlen, _root_.decide_false, Bool.false_eq_true, ↓reduceIte]
+    wp_auto
+    wp_apply (wp_Get sch M) $$ [Hreg]
+    · iexact Hreg
+    try wp_auto
+    iapply HΦ
+    iframe
   intro cc d dq rbs rb ii sch S
   wp_start as ⟨Hd, Hrbs, %Hr, HS, Hsch⟩
   obtain ⟨Hne, Hall, Hii⟩ := Hr

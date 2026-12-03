@@ -16,13 +16,13 @@ authwork_SetupWrite: authwork_Principals authwork_keyOf
 authwork_CheckHistory: authwork_SetupWrite authwork_Writer authwork_Permitted
 authwork_checkKVs: authwork_Permitted
 authwork_checkTxnReads: authwork_checkKVs
-# the request contexts: the timeout context, and the bad principal's token appended (C3, grpc's
-# `metadata` a trust boundary)
+# the request contexts: the timeout context, and the bad principal's token appended (C3; grpc's
+# `AppendToOutgoingContext` proved over its body since 2026-12-03, #81)
 context_WithTimeoutBackground:
 # (5b) the same with no outgoing metadata, the set-up's admin context (a trust-boundary axiom)
 context_WithTimeoutBackgroundMd:
 context_ErrAny: @
-metadata_AppendToOutgoingContext:
+metadata_AppendToOutgoingContext: =_root_.Perennial.EtcdGrove.strings.ToLower.wp_proof =_root_.Perennial.context.wp_WithValue =_root_.Perennial.sync.atomic.Value.wp_Load
 authwork_reqCtx: context_WithTimeoutBackgroundMd context_ErrAny metadata_AppendToOutgoingContext
 # (the auth plan's E2h) `SetUp`: the puts with a persistent update (`client_Put_any`), the
 # admin calls through the client's Auth API (client/v3's, linked in its `Link.lean`) at etcd's

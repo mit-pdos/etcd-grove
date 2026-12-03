@@ -71,7 +71,7 @@ theorem etcd_authlease.wp_barriers [HasExt reflectExt] :
   etcd_authlease.barriers.wp_proof etcd_authlease.wp_barrier
 
 /-- **authlease's `reqCtx`**: a request context carrying a token. -/
-theorem etcd_authlease.wp_reqCtx :
+theorem etcd_authlease.wp_reqCtx [HasExt reflectExt] :
     etcd_authlease.reqCtx.spec (GF := GF) (hG := hG) :=
   etcd_authlease.reqCtx.wp_proof etcd_auth.context.wp_WithTimeoutBackgroundMd context.wp_ErrAny
     etcd_auth.metadata.wp_AppendToOutgoingContext
