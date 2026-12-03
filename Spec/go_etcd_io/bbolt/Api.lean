@@ -521,6 +521,13 @@ abbrev ncAU (nc : Bool) (A : IProp GF → IProp GF) (Q : IProp GF) : IProp GF :=
   | true => iprop(notCrashed -∗ A iprop(notCrashed ∗ Q))
   | false => A Q
 
+/-- **`ncAU` for an update whose commit is a family** `Q : α → IProp` (K-9, `DB.Begin`'s read update,
+`COMM Q D`): with `nc = true` the commit gives `notCrashed ∗ Q a` back. -/
+abbrev ncAUd {α : Type} (nc : Bool) (A : (α → IProp GF) → IProp GF) (Q : α → IProp GF) : IProp GF :=
+  match nc with
+  | true => iprop(notCrashed -∗ A (fun a => iprop(notCrashed ∗ Q a)))
+  | false => A Q
+
 /-- **bbolt's `Close` succeeds** (opaque, a named premise about the program's environment, moved
 from the backend's `InvBbolt.lean`): `db.Close()` does not fail for the environment's reasons
 (unmapping the file, unlocking it, closing it). Not used by `DB.Close.spec`, which is proved over

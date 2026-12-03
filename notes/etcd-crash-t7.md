@@ -1898,3 +1898,29 @@ Forms decided: `nc` implicit (`{nc}`) on the internal lemmas, inferred from `hA`
 from `cmtInvKc` (`cmtK_commitAU` to an NC form); then `DB.Begin`, `DB.Close.specC` the same way.
 `SpecPlan/Spec/go_etcd_io/bbolt/Tx__Commit.lean` has no `nc` yet (convergence: ledger entry's
 proposed change).
+
+## K-9 (2026-12-03, agent K-9 of etcd-grove-03): `DB.Begin` and `DB.Close.specC` take `nc`
+
+**START HERE.** The `nc` strengthening of K-7's split item K-9 (approved: the exported `DB.wp_Begin`,
+`DB.wp_CloseC` take the stronger statements; ledger 2026-12-03, two entries):
+- `Spec/go_etcd_io/bbolt/Api.lean`: `ncAUd nc A Q` (`ncAU` for a family `Q : α → IProp`; `true`:
+  `notCrashed -∗ A (fun a => notCrashed ∗ Q a)`). `DB.Begin.spec`, and the internal `DB.Begin_err.spec`,
+  `DB.beginTx.spec`, take `nc : Bool` (first binder after the instances); the read update, and the
+  error post's returned one, are `ncAUd nc (fun Q' => AU … COMM Q' D) Q`.
+- `Txn/Begin.lean`: `au_read_fire_nc` (`|NC={⊤}=>`); `DB__beginTx.lean`: `wp_ncfupd` at the fire point
+  (after `meta_return`, before the next step). The error returns give the update back unopened.
+- `DB.Close.specC`: `nc : Bool`, update `ncAU nc (fun Q' => AU … COMM Q') Q`. `DB__Close.lean`:
+  `closeCommit0` (the old commit point), `closeCommit := notCrashed -∗ closeCommit0 (notCrashed ∗ Q)`;
+  `closeCommit_plain` frames the token; `closeCommit_au nc` (`cases nc`); `HQ : |NC={⊤}=> Q`, run by
+  `wp_ncfupd` before `Mutex.Unlock` (a step, confirmed: no `wp_ncfupd_post` needed).
+- Callers pass `false`: the backend's `unsafeBegin` (2), `Snapshot` (2, `bbolt.ncAUd` in the `simp only`),
+  `Close` (1).
+- SpecPlan: `SpecPlan/Spec/go_etcd_io/bbolt/Api.lean` gets `ncAU`/`ncAUd`; `commitAU nc` (both nested
+  updates through `ncAUd`); `Tx.Commit.spec`, `Tx.commitFreelist.spec`, `DB.Begin.spec` take `nc`;
+  `Open`, `DB.Update` pass `false`; `boltState_commit_au.spec` `∀ nc`. SpecPlan's `DB.Close` has no update.
+  `etc/specs-build.sh --dir SpecPlan/Spec/go_etcd_io/bbolt` OK (149 modules).
+Verified: full build 20261203-081349-1543926, TCB `--check` 370/0/89, tier ok.
+Forms decided: `ncAUd` (a second abbrev, vocabulary, not a spec); `closeCommit0` split; SpecPlan's
+`commitAU`'s inner commit through a triple `(synced, failed, brk)` (the `false` instance is the old one up to beta).
+**Next (per K-7's split):** the backend's crash arms pass `nc = true` (`cmtK_commitAU`, `cmtK_stopAU`,
+Snapshot's and Close's openers of `cmtInvK`), refuting `crashed` with the token they now receive.

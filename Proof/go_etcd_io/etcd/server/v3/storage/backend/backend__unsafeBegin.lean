@@ -52,8 +52,8 @@ private theorem bbolt.kvGlue_DB__Begin_kv (h : ∀ [ExtSemantics Fs.fsExt] [Fs.F
     cases w <;> simp only [Bool.false_eq_true, ↓reduceIte] <;>
       iintro %Φ ⟨-, ⟨#Hdb, Hs, Hrest⟩, Htok⟩ HΦ
     · ihave Hau := backend.boltState_read_au_q γ (1 : Qp).half D $$ Hs
-      have h' := h db γ false (fun D' => iprop(bbolt.boltState γ (1 : Qp).half D ∗ ⌜D' = D⌝))
-      simp only [Bool.false_eq_true, ↓reduceIte] at h'
+      have h' := h false db γ false (fun D' => iprop(bbolt.boltState γ (1 : Qp).half D ∗ ⌜D' = D⌝))
+      simp only [bbolt.ncAUd, Bool.false_eq_true, ↓reduceIte] at h'
       iapply wp_fupd
       wp_apply h' $$ [$Hdb $Htok $Hau] as %tx %err Hr
       icases Hr with (⟨%He, #Htd, %D', Htx, Hs, %HD⟩ | ⟨%He, -, Htok, Hau⟩)
@@ -66,7 +66,7 @@ private theorem bbolt.kvGlue_DB__Begin_kv (h : ∀ [ExtSemantics Fs.fsExt] [Fs.F
         imodintro
         iapply HΦ; iframe Hs Hdb Hrest
         ileft; iframe Htok; ipureintro; exact He.1
-    · have h' := h db γ true (fun _ => iprop(emp))
+    · have h' := h false db γ true (fun _ => iprop(emp))
       simp only [↓reduceIte] at h'
       wp_apply h' $$ [$Hdb] as %tx %err Hr
       icases Hr with (⟨%He, #Htd, %D', Htx⟩ | ⟨%He, -, -⟩)

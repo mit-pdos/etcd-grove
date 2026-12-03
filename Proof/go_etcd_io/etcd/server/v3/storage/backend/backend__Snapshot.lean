@@ -128,9 +128,9 @@ private theorem bbolt.snapGlue_DBBegin (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSe
         imodintro
         iframe Hopen HR Hfk
         ipureintro; exact HQ
-    have h' := h db γ.db false (fun D => iprop(bOpen γ qo ∗ R ∗ fkRd γ P (D, ⟨∅, W64 0⟩) ∗
+    have h' := h false db γ.db false (fun D => iprop(bOpen γ qo ∗ R ∗ fkRd γ P (D, ⟨∅, W64 0⟩) ∗
       ⌜obsAt P Q D⌝))
-    simp only [Bool.false_eq_true, ↓reduceIte] at h'
+    simp only [bbolt.ncAUd, Bool.false_eq_true, ↓reduceIte] at h'
     wp_apply h' $$ [$Hdb $Htok $Hau] as %tx %err Hr
     icases Hr with (⟨%He, -, %D, Htx, Hq⟩ | ⟨%He, -, -⟩)
     · iapply HΦ
@@ -240,9 +240,9 @@ private theorem bbolt.snapGlue_DBBeginK (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsS
         imodintro
         iframe Hopen HR Hfk
         ipureintro; exact HQ
-    have h' := h db γ.db false (fun D => iprop(bOpen γ qo ∗ R ∗ fkRd γ P (D, ⟨∅, W64 0⟩) ∗
+    have h' := h false db γ.db false (fun D => iprop(bOpen γ qo ∗ R ∗ fkRd γ P (D, ⟨∅, W64 0⟩) ∗
       ⌜obsAt P Q D⌝))
-    simp only [Bool.false_eq_true, ↓reduceIte] at h'
+    simp only [bbolt.ncAUd, Bool.false_eq_true, ↓reduceIte] at h'
     wp_apply h' $$ [$Hdb $Htok $Hau] as %tx %err Hr
     icases Hr with (⟨%He, -, %D, Htx, Hq⟩ | ⟨%He, -, -⟩)
     · iapply HΦ

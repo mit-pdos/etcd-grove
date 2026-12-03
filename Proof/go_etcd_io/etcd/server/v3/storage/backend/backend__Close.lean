@@ -145,7 +145,7 @@ private theorem bbolt.kvGlue_DB__CloseK
           iexact HK
         imodintro
         iexact Hf
-    wp_apply (h db γ.db i C (bbolt.fileHoldsMDurC i C)) $$ [$Hdb $Hino $Hst $Hcl $Hau] as %err Hres
+    wp_apply (h false db γ.db i C (bbolt.fileHoldsMDurC i C)) $$ [$Hdb $Hino $Hst $Hcl $Hau] as %err Hres
     icases Hres with (⟨%He, Hf⟩ | %Hbad)
     rotate_left
     · exact absurd hne Hbad
