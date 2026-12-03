@@ -609,6 +609,8 @@ core used at `nt = false` with kept's `Fw`/`Ph`/`Tk` (no not-torn needed), `boot
 returned pieces to derive a fact about the files); `bootstrapNewWAL` assembles `walAreaHeld h.toWalA 1`; `wal.bootOk`
 carries it (`bootOk_startK` returns it).
 
+**Done next (option A, coordinator-E #50 7392699907; 94365971 7392701743).** The approved shapes left the restart's share at the image's area `a`, but the keep slot is at `γrn.wal.h.toWalA`, and `wal.restartOk` hides its handle: no tie. So `wal.restartOk`'s `∃ h` carries `∃ qp, walAreaHeld h.toWalA qp` (as `wal.bootOk`; `restartOk_startK`/`_startRK` return it), the law gains `InArea`/`cleanAbsPath` (post text unchanged), `okR` passes them, the cores' posts, `bootOkR` and the contract's post stay; the contract (both cases) and `bootstrapAtR` take `srvFilesCHA … a ∗ (∃ qp, walAreaHeld a qp)` at a new `∀ a`; `srvStop.imagePart` keeps the share; `srvDiskImageAt`'s files row is at a named area with it; `srvCrashImageAt_disk` takes it as a premise wand (`∀ Hs a, srvFilesCHA … a -∗ |={E}=> srvFilesCHA … a ∗ ∃ qp, walAreaHeld a qp`), supplied by a second WIP `sorry` in the unlinked `NewServer.wp_proofC`. The plan as it stood:
+
 **Next, in one go** (else a statement claims something false): `wal.Reopen.specSrv.law` (a `?` law, OK'd) gives the
 area's pieces back (path, `walAreaRes`, half call permission: `walReopened` keeps the half, `wal.restartOk` lacks it);
 `bootRestart.okR` and the cores' success disjunct return `walAreaHeld a qp`; `bootstrapRestartContract`'s pre/post take

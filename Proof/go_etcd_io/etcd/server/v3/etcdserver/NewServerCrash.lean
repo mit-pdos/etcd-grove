@@ -1,7 +1,9 @@
 /-
 `NewServer(cfg)` on a data directory a crash left: `NewServer.wp_proofC`, the proof of
 `NewServer.specC` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/NewServerCrash.lean`; etcd-dist D6, T4,
-2026-11-24, `notes/etcd-dist-d6.md` §4). **WIP: one labeled `sorry`, not linked.**
+2026-11-24, `notes/etcd-dist-d6.md` §4). **WIP: two labeled `sorry`s, not linked** (the second, AR-10 graceful
+rows, 2026-12-03: the crash image's WAL area share, which `srvCrashImageAt_disk` takes as a premise until
+etcd-grove-03's crash image carries it, `srvCrashRows_areaHeld`).
 
 Over `NewServer.specRAt` (`NewServerRAt.lean`: the graceful restart's proof `NewServer.wp_proofRG`,
 `bootstrap`'s contract at the image), taken as a callee. Two cases on the image (`srvCrashImageAt_disk`):
@@ -58,7 +60,9 @@ graceful-image case (`bootstrapAtR_of_restart` of `#HbootG`; until S5 `bootstrap
 S5, 2026-12-03, twelfth session) Over `bootstrap.specCrashContract` (`hCC`, the server Link's
 `wp_bootstrapCrashContract`), from which it has the crash contract (`#HbootC`), no longer `specC`'s premise. `sorry`: the received-snapshot window (`i < σ.b`), a
 backend index inside the bootstrap batch (`i < bootLen`) and the backend ahead of the WAL's commit
-(`σ.commit < i`) (see the file header). Retired by T10 / etcd-dist D6 (`notes/etcd-dist-d6.md` §4, T4),
+(`σ.commit < i`) (see the file header). A second `sorry` (AR-10 graceful rows, 2026-12-03, coordinator-E OK #50
+7392527396): the WAL area's share at the crash image's files' area, `srvCrashImageAt_disk`'s premise, which the
+crash image does not carry yet (etcd-grove-03's `srvCrashRows_areaHeld` supplies it). Retired by T10 / etcd-dist D6 (`notes/etcd-dist-d6.md` §4, T4),
 scheduled after row 3. -/
 theorem NewServer.wp_proofC (hRAt : NewServer.specRAt (GF := GF) (hG := hG))
     (hCC : ∀ [MemStorReg GF], bootstrap.specCrashContract (GF := GF) (hG := hG)) :
@@ -73,11 +77,16 @@ theorem NewServer.wp_proofC (hRAt : NewServer.specRAt (GF := GF) (hG := hG))
   -- (bootstrap restart S5, 2026-12-03, twelfth session) `bootstrap`'s crash contract, from the package's
   -- initialization (`bootstrap.specCrashContract`, in place of the former premise `#HbootC`)
   ihave #HbootC := (hCC cfg U γ id N dir γ.vs rfl Hvsb Hpsne Hpsnd Hps0 Hidps Hblog Hid HidOk Hdir) $$ Hpkg
-  imod srvCrashImageAt_disk γ ρo id cfg.DataDir' S σ i A D mb M ⊤ (by simp) (by simp) HM0 $$ [Himg] with
+  ihave Hsh : iprop(∀ (Hs : WalHist) (a : WalA GF), srvFilesCHA cfg.DataDir' id σ Hs D a -∗
+      |={⊤}=> srvFilesCHA cfg.DataDir' id σ Hs D a ∗ ∃ qp, walAreaHeld a qp) $$ []
+  · -- WIP (AR-10 graceful rows, coordinator-E OK #50 7392527396): the crash image's WAL area share;
+    -- etcd-grove-03's srvCrashRows_areaHeld supplies it
+    sorry
+  imod srvCrashImageAt_disk γ ρo id cfg.DataDir' S σ i A D mb M ⊤ (by simp) (by simp) HM0 $$ [Himg Hsh] with
     (⟨Himg, %Hw, HcT⟩ | ⟨Himg, %hng⟩)
   · isplitr
     · rw [← HρRaft]; iexact Hsrl
-    iexact Himg
+    iframe Himg Hsh
   · have h' := hRAt cfg U γ id ρ ρo E₀ N Φs γn dir m S σ i A D mb M HρRaft HrN Hrule Hnsm Hc0 Hch0
       Hlog0 Hkcmp Hcbl Hmrb Hmto Hcb Hcmp0 HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc
       Hdirs Hlbc Hbco Hfnc Hdwd Hbwb

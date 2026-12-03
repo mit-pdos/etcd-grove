@@ -916,7 +916,10 @@ the server's history invariant) and re-proves the two laws. -/
   -- pending), synced; the read is `Hs`'s (`walRead_restartHist`)
   iprop((∃ (h : WalH GF), ⌜h.w = w⌝ ∗ storage.walOpen h 1 ∗ walHistH h (walRestartHist Hs) true ∗
       ⌜walRead Hs = some σ⌝ ∗ walMetaIs h id cid ∗ ⌜h.dir = cfg.DedicatedWALDir'⌝ ∗ walPurgeRight h ∗
-      (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc (walRestartHist Hs).length)) ∗
+      (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc (walRestartHist Hs).length) ∗
+      -- (AR-10 graceful rows, option A, 2026-12-03; coordinator-E #50 7392699907) the WAL area's share at the
+      -- reopened handle's area (`wal.Reopen.specSrv.law` gives it), for the graceful image (as `wal.bootOk`)
+      (∃ qp, walAreaHeld h.toWalA qp)) ∗
     ⌜walReadFacts σ⌝)
 
 /-- **The read's pure facts** (I1-I4; the slot kept). -/
@@ -965,11 +968,13 @@ theorem wal.restartOk_startK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
       ∃ h : WalH GF, ⌜h.w = w⌝ ∗ walHistH h (walRestartHist Hs) true ∗
         (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc (walRestartHist Hs).length) ∗
         ⌜walRead (walRestartHist Hs) = some σ ∧ walReadFacts σ⌝ ∗
-        storage.walOpen h 1 ∗ walMetaIs h id cid ∗ walPurgeRight h ∗ ⌜h.dir = cfg.DedicatedWALDir'⌝ := by
+        storage.walOpen h 1 ∗ walMetaIs h id cid ∗ walPurgeRight h ∗ ⌜h.dir = cfg.DedicatedWALDir'⌝ ∗
+        -- (AR-10 graceful rows, option A, 2026-12-03) the WAL area's share
+        (∃ qp, walAreaHeld h.toWalA qp) := by
   unfold wal.restartOk
-  iintro ⟨⟨%h, %Hw, Ho, Hr, %Hrd, Hm, %Hd, Hp, #Hsy⟩, %Hf⟩
+  iintro ⟨⟨%h, %Hw, Ho, Hr, %Hrd, Hm, %Hd, Hp, #Hsy, Ha⟩, %Hf⟩
   iexists h
-  iframe Hr Hsy Ho Hm Hp
+  iframe Hr Hsy Ho Hm Hp Ha
   ipureintro; exact ⟨Hw, ⟨by rw [walRead_restartHist]; exact Hrd, Hf⟩, Hd⟩
 
 end defs
