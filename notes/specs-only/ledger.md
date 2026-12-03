@@ -8,6 +8,19 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-03: raftpb `ConfChange`'s and `ConfChangeV2`'s `PbModelUnmarshal` failure post gives the message back (#37 S3d, helper pb37-h-s3d-enc)
+
+- **Spec.** `Spec/go_etcd_io/raft/v3/raftpb/ConfChange__PbModelUnmarshal.lean`,
+  `ConfChangeV2__PbModelUnmarshal.lean` (theorems, landed 2026-12-03 with S3d's decoders). No SpecPlan counterpart.
+- **Defect.** On a decoding error the post was only `err ≠ nil`: the message's ownership was lost, though the
+  code leaves it allocated, owned by the caller, in some decoding state. `proto.UnmarshalConfChange(V2).spec`'s
+  failure post (an axiom until this branch, its statement unchanged) gives the caller the message back, so its
+  proof over the method could not.
+- **Evidence.** The proofs of `proto.UnmarshalConfChange`/`UnmarshalConfChangeV2` over the model (branch
+  `pb37-s3d-enc/2026-12-03`).
+- **Change.** `none => ⌜err ≠ nil⌝ ∗ ∃ c', cc1DecSt l c'` (`cc2DecSt` for V2): a strengthening of the post.
+- **Decision.** Made by the pb37 lead with the stage (a strengthening of a method spec's post; no caller weakened).
+
 ## 2026-12-03: `proto.SizeMessage`'s first form sized a message whose responses it does not own (#37 S3d, helper pb37-h-s3d-enc; narrowed by helper pb37-h-sizemsg)
 
 - **Spec.** `Spec/google_golang_org/protobuf/proto/SizeMessage.lean` (the axiom
