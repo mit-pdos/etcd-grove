@@ -184,12 +184,22 @@ theorem bootstrapCrashContract.kept_of_core [ReceiptBoundLe GF (2 ^ 60)]
   unfold bootstrapCrashContract.kept
   imodintro
   iintro %σ %Hs %i %L %D %M %a %Hp
-  obtain ⟨h1, h2, h3, h4, h5, h6, hpos, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16⟩ := Hp
+  obtain ⟨h1, h2, h3, h4, h5, h6, hpos, h7, h8, h9, h10, -, h11, h12, h13, h14, h15, h16⟩ := Hp
   have hc := h cfg U γ id N dir ps σ Hs i L D M a walFilesRT_opens Hvs Hvsb Hpsne Hpsnd Hps0 Hidps Hlog hpos Hid
     HidOk Hdir ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16⟩
   ihave Hc := hc $$ Hpkg
   unfold srvFilesRTA
-  iexact Hc
+  -- (S6, P5(b)/(d)) the contract's handle (at the images and the removal counter) gives the core's; its
+  -- `snapOpensOk` is not used (the core's first case at `walFilesRT` is still over `bootstrapBackend.tornObl`)
+  iintro Himg Hpair %Φ
+  ihave Hc2 := Hc $$ Himg Hpair %Φ
+  icases Hc2 with #Hc2
+  iintro !> ⟨Hzap, Hfg, Hvoff, Hro, Hreg, Hfiles, Harea, Htp, Hdirs, Hsd, Htok⟩ HΦ
+  icases Hsd with ⟨%γd, %γm, %c, -, #Hh, -⟩
+  iapply Hc2 $$ [Hzap Hfg Hvoff Hro Hreg Hfiles Harea Htp Hdirs Htok] HΦ
+  iframe Hzap Hfg Hvoff Hro Hreg Hfiles Harea Htp Hdirs Htok
+  iexists γd, _, _
+  iexact Hh
 
 /-- (bootstrap restart S5, 2026-12-03, twelfth session) **The crash contract's second case from the core** at the crash
 contract's files (`walFilesRT`), as `bootstrapCrashContract.kept_of_core` for the first: the contract's G14 conjunct

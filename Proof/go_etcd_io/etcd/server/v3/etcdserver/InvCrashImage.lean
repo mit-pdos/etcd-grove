@@ -186,6 +186,9 @@ def bootstrapCrashContract.kept (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
       0 < γ.cl.bootLen ∧
       bootCfgOk cfg ∧ cfg.ForceNewCluster' = false ∧ cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' ∧
       storage.dbOpensOk ∧
+      -- (S6, P5(d), 2026-12-03, `notes/bootstrap-restart-s6.md`) the snapshot directory's reads, the rename and the old
+      -- database's close succeed: a torn restart may recover from a `.snap.db` (the revival), in case 1 too
+      storage.snapOpensOk ∧
       N + 7 + bootWB ≤ backend.wbInit ∧
       (∀ f, ((restModel (W64 0) γ.boot L).mem.lookup f).map apply.MemberM.peerURLs =
         ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs) ∧
@@ -213,8 +216,14 @@ def bootstrapCrashContract.kept (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
         -- (bootstrap restart S5, 2026-12-03, the coordinator's decision) the data and member directories, their
         -- `.touch` in any state, and the snapshot directory's invariant (its handle)
         srvRestartDirs cfg.DataDir' ∗
-        (∃ (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF),
-          snapDirInvH (config.snapDirOf cfg.DataDir') γd img Rm) ∗
+        -- (S6, P5(b) with F1, 2026-12-03, `notes/bootstrap-restart-s6.md`) the handle at the member's directory
+        -- names, its images (`srvImageM`) and its removal counter `γm`, with the counter's authority at most the
+        -- backend's index plus one (`snapRowB2`'s first case): what a torn restart's revival takes a `.snap.db` with
+        -- (`snapDir_take`, `snapRmM_take`)
+        (∃ (γd γm : GName) (c : Nat), ⌜γ.snapLoc id = some γd ∧ c ≤ uint.nat i + 1⌝ ∗
+          snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ)
+            (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗
+          monoNatAuthOwn γm 1 c) ∗
         -- (B2, bootstrap restart S5, 2026-12-03) the boot thread's token, lent and given back
         threadTok }}
       (App (Val (@! bootstrap)) (Val #cfg))
