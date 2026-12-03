@@ -4,6 +4,18 @@ Goal: discharge `bootstrapBackend.tornObl` (`Spec/.../etcdserver/bootstrapBacken
 `bootstrapBackend.specRestartAt walFilesRT`), the one hypothesis (`h_tornObl`, server `Link.lean:3977`) of
 `wp_bootstrapCrashContract`. Cut from S5's head `63f87cba34`.
 
+## Handoff (2026-12-03, second session)
+
+**Done (branch `s6-torn/2026-12-03`):** this file committed; the corrected (W), the `?` law
+`wal.ValidSnapshotEntries.tornLaw` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/ValidSnapshotEntriesTorn.lean`, below,
+"(W) corrected"), with its review `notes/axiom-review/tornlaw-vse.md` (no refuting Go run; one model caveat, W1's byte 9);
+P4 as the lemma `bootstrapWALFromSnapshot.torn_false` (`RestartSnaps.lean`, defs; from `walReopened_base`, over
+`bootstrapWALFromSnapshot.spec`'s post, which the core already holds at step 16).
+
+**Not done:** P5's contract edits, P1's statement, P2 (`recoverSnapshot.specAt`), P1's proof, P3, the Link. The plan for
+them, revised for the corrected law, is "Plan after the correction" below; three findings there need a decision before
+the statements are written (F1-F3).
+
 ## Handoff (2026-12-03, first session)
 
 **Nothing committed. No Lean changed. No build.** This session could not write to the worktree
@@ -176,3 +188,71 @@ zeroed tail above.
     -∗ (R' ==∗ R'' ∗ □ Rm j') -∗ |NC={⊤}=> ∃ D', snapHeld (snapDBPath sd j') D' R'' ∗ □ img j' D'`. That law is
     proved in `rafthttp/Net.lean`, which seals `snapDirInvK`, and is an API change of snap's.
   - (d) Case 1: `storage.snapOpensOk` when `Hs` has a dangling record. This partly reverts G5.
+
+## (W) corrected: the `?` law `wal.ValidSnapshotEntries.tornLaw` (second session, 2026-12-03)
+
+The draft's (W) is false in the model and in Go (the WAL session, `notes/vse-torn-post.md` on `s6-wal/2026-12-03`): past
+the synced history there can be several unsynced operations' frames (an unsynced commit-only `Save`, then a whole
+`SaveSnapshot` record), so the torn read can return a pair of the pre-crash history that is no record of `d.H`. The
+coordinator's correction: state the hypothesis in the server's terms, as what P1 needs.
+
+Before (the draft's (W), a change to `wal.ValidSnapshotEntries.spec`'s torn disjunct):
+```
+WalFs.walTornI dir ic ∗ ∃ c : w64, ⌜uint.nat (walLastHS (d.H.map WalOpG.toM)).Commit' ≤ uint.nat c⌝ ∗
+  walSnapsAt ps (walValidSnapsAt (d.H.map WalOpG.toM) d.cut c)
+```
+After (a `?` law of the server, at the files level, `ValidSnapshotEntriesTorn.lean`):
+```
+abbrev wal.ValidSnapshotEntries.tornLaw : Prop :=
+  ∀ [go.BasicIntoValInj] lg a id cid σ Hs qp dd γA γB P bl be γd img Rm,
+  a.dir = srvWalDirOf dd → WalFs.InArea a.r a.dir go!"wal" → cleanAbsPath a.r → Fs.PathFits a.dir →
+  {{ isPkgInit wal ∗ zapLoggerOk lg ∗ walFilesRT a id cid σ Hs ∗ walAreaHeld a qp ∗ bootMetaAt γA γB P bl be ∗
+      snapDirInvH (config.snapDirOf dd) γd img Rm }}
+    wal.ValidSnapshotEntries lg a.dir
+  {{ sl err, RET; walAreaHeld a qp ∗
+      ((⌜err ≠ nil⌝ ∗ walFilesRT a id cid σ Hs) ∨
+       ∃ ps snaps, sl ↦*□ ps ∗ walSnapsAt ps snaps ∗ ⌜snaps ≠ []⌝ ∗
+         ((⌜walNewestPair snaps = some (basePair σ)⌝ ∗ walFilesRT a id cid σ Hs) ∨
+          ∃ s, ⌜walNewestPair snaps = some s ∧ uint.Z σ.base.index' < uint.Z s.1⌝ ∗
+            walFilesTorn a id cid σ Hs ∗ (snapSaved γd s.1 ∨ ⌜uint.Z s.1 ≤ uint.Z γA.m0.1⌝))) }}
+```
+- **Why the backend alternative**: the apply thread's own snapshots (`server.go`, `(*EtcdServer).snapshot`) have no
+  `.snap.db`; `KV().Commit()` puts the backend at their index first, so `recoverSnapshot` keeps the backend there (the
+  counterexample's `(10, t)` is such a snapshot). Received snapshots (`raft.go`'s `SaveSnap`) have their `.snap.db`
+  saved first (`SaveDBFrom`).
+- **Its inputs**: the opened backend's meta reads (`bootMetaAt`, held by `recoverSnapshot` when `beExist`), and the
+  snapshot directory's handle at the member's `γd` (P5(b)'s). **P5(a)'s `walDanglingValid … Hs` is not an input**: it
+  covers only `Hs`'s records, and the law needs none of it (its `snapSaved` comes from the law itself). So P5(a) is
+  dropped from the plan; the crash image need not give it to the contract.
+- **What discharges it**: the WAL's torn post over the pre-crash history `H0`, W1's byte-9 claim sharpened to
+  old-or-new, and the server's facts on `H0`'s snapshot records (`notes/axiom-review/tornlaw-vse.md`).
+- **`walValidSnapsAt`, `newest_of_validAt`**: not written (the corrected law needs neither).
+
+## Plan after the correction (second session)
+
+- **P2, `recoverSnapshot.specAt Fw Ph Tk`** (`recoverSnapshot.spec := specAt walFilesR True (fun _ => False)`, the
+  instance; its proof `wp_proofAt`, generic): files form `Fw` (`walFilesOpens`-like premise), a persistent input `Ph`
+  for the VSE law (the handle; `True` at `walFilesR`) and the revival's token `Tk j` (`snapSaved γd j`; `False` at
+  `walFilesR`), over a files-level VSE hypothesis `specFilesAt Fw Ph Tk` (at `walFilesR` from the proved spec, at
+  `walFilesRT` from `tornLaw`). The revival's wand: `∀ s md, ⌜md.Index' = s.1 ∧ γA.m0.1 < s.1⌝ -∗ Tk s.1 -∗ £ 1 -∗
+  |NC={⊤}=> ∃ π0 Pn D W γd R' Kr, ⌜π0.m0.1 = s.1⌝ ∗ (slot -∗ Rh -∗ recSnapPre … md … π0 …)`: the update (the take,
+  `snapDir_take`, and the new names' allocation) runs before `RecoverSnapshotBackend`, in the proof's WP (with
+  `wp_auto_lc 1`'s credit and `wp_ncfupd`), since `RecoverSnapshotBackend`'s wand is not an update. The post's torn
+  case: `walFilesTorn`, `s` with `σ.base.index' < s.1`, and the skip/recovery at `s` with existential names.
+  `recoverSnapshot` needs `beExist` on the torn path (the law's `bootMetaAt`): a premise `¬nt → beExist` (true of both
+  contract cases: case 1 `i ≥ bootLen > 0`, case 2 G7's `D ≠ ∅`).
+- **P1's proof**: `bootstrapBackend`'s restart arm generic in the same way; the revival's wand built from
+  `snapDir_take` (handle, `snapSaved`, the counter's `snapRmM_take`), the new names allocated at the taken `Dj`'s meta
+  keys (`srvImageM γ.authOn γ j Dj`: `metaIs`, `srvCIPair`, as `NewServerR.lean:380-420`).
+- **F1 (P5(b)'s counter bound is too weak).** The draft's `c ≤ commit + 1` does not give the take at a revived `s`
+  with `s.1 = commit` (the counterexample's case, `(10, t)` at commit 10), where `snapRmM_take` needs `c ≤ s.1`. What the
+  take needs, at a recovery (`m0.1 < s.1`, `σ.b < s.1`), is `c ≤ max(i, σ.b) + 1`, which `snapRowB2` gives (case 1:
+  `c ≤ i + 1`; case 2: `c ≤ σ.b + 1`). Proposed: P5(b)'s last conjunct `⌜c ≤ uint.nat i + 1⌝` in case 1 and `⌜c ≤ σ.b
+  + 1⌝` in case 2.
+- **F2 (P5(c) and `snapRowB2`'s second subcase).** Case 2's `snapRowB2` has two subcases: `c ≤ σ.b` (the `.snap.db` in
+  the directory: the take) and `c = σ.b + 1` with the file outside the directory (`fileAt … ∗ □ srvImageM`, sealed by
+  `snapHeld_intro`: `NewServerR.lean:380-420`). Moving the take into `bootstrap` (P5(c)) moves both: case 2's contract
+  would take `snapRowB2`'s disjunction (with the handle and the counter), not only "the handle and the counter". In the
+  second subcase a torn revival at `s > σ.b` takes `<s>.snap.db` with the counter at `σ.b + 1 ≤ s.1`: fine.
+- **F3 (P1's torn case at `σ.base.index' < s.1`)** stands with the law (the law gives it); P4's lemma needs only `s ≠
+  basePair σ`.
