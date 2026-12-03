@@ -43128,6 +43128,57 @@ vacuous is a Go test running the real programs on concrete deployments. The exis
 (vr's is deleted). `Proof/<example>/TopLevelDefs.lean` (2026-11-18) is superseded for new examples by
 the statement file holding the trusted definitions (vr's); older examples convert over time (#76).
 
+## The protobuf boundary's stage S3c-generic: `PbCodecOk` and `pbRegistryOk` (2026-12-03 · #37 · branch `pb37-s3cgen/2026-12-03`, helper pb37-h-s3cgen; the interim axiom approved by coordinator-E, #37 7365093280 item 2)
+
+- **The trust moves from the entry points to the generated methods.** The model (`models/protobuf-go/proto`)
+  composes `Marshal`, `MarshalOptions.MarshalAppend`, `Size`, `Unmarshal` and `Clone` from each message
+  type's generated `PbModel*` methods (`modelOf`'s type assertion to `pbModelMessage`). `PbCodecOk I`
+  (`Proof/google_golang_org/protobuf/proto/PbCodecOk.lean`, a defs module beside `InvProto`) is the
+  conjunction of those methods' contracts the entry points' proofs need, in `PbModelC`'s vocabulary:
+  `*T` implements `pbModelMessage` and `proto.Message`; `PbModelSize(false)` on `roC` returns `size c`
+  (when it fits an `int`) and a witness `fresh l c`; `PbModelAppend(b, true)` on `roC ∗ fresh` (a message
+  that marshals, result below `2^48`) appends `pbEncC I c` with `sliceKeep`; `PbModelIsInit` is true for
+  a message that marshals; `PbModelIsNil` true only at nil; `PbModelUnmarshal` and `PbModelClone` say what
+  `UnmarshalPb.spec`/`ClonePb.spec` say of the entry points. `pbRegistryOk : ∀ I, pbModelOf GF I.data.ty =
+  some I → PbCodecOk I` (`PbRegistry.lean`) is the one interim axiom; the five generic axioms
+  `proto.{MarshalPb,UnmarshalPb,SizePb,MarshalAppendPb,ClonePb}.wp_proof` are now theorems, their
+  statements unchanged byte for byte, their proofs hypothesis-free (as the axioms were, so the linking
+  modules and `RaftModel`'s laws that apply them as they are need no change). Net trust −4.
+- **`fresh`, an existential of the instance.** `PbModelAppend(b, true)` reads nested size caches as
+  length prefixes; on `roC` alone that is false at a type with message fields (a level frozen after it
+  was sized and written: `models/internal/pbcachetest`), so the append conjunct cannot be stated on `roC`
+  alone without making `pbRegistryOk` false at `raftpb.Message`. It takes a witness that the size pass
+  leaves (`∃ fresh`, `True` at `walpb.Record`); true at every registered type by `PbCacheFresh.lean`'s
+  global argument (a `PbModelSize(false)` refreshes every level, which stays fresh). The opaque
+  `pbCacheFresh` could not serve: no instance theorem can produce it.
+- **The cached axioms stay.** `proto.SizePbFresh`, `MarshalAppendCachedPb` and `MarshalCachedPb` are stated
+  over the opaque `pbCacheFresh`, which only `SizePbFresh`'s post introduces: `PbCodecOk` at a type cannot
+  produce it (so `SizePbFresh` is not derivable), and a `PbModelSize(true)` conjunct taking it could not be
+  proved at `walpb.Record` (its cache is in an invariant that says nothing of it). Left as they were; S3d/S5
+  (a per-level freshness ghost state in `pbMsg`/`recHidden`, `PbCacheFresh.lean`'s last paragraph).
+- **Checked at `walpb.Record`.** `pbRecordC_codecOk` (`wal/walpb/PbRecordCodecOk.lean`) proves `PbCodecOk
+  pbRecordC` from the methods' proved specs; `pbRecordC_codecOk_linked` (`PbRecordCodecOkLinked.lean`, over
+  the WAL's `Link`) depends on propext, Classical.choice, Quot.sound only. What it needed: `PbModelIsNil`'s
+  spec and proof (new); `PbModelSize`'s premise `recSize c < 2^63` moved into its post (the generic
+  `SizePb` takes no bound: a premise of the call could not be discharged); the decoded record's size
+  bound `recDecodeC_size` (`PbRecordDecSize.lean`: each record adds at most the bytes it consumed, a
+  minimal varint being no longer than any varint of its value). `raftpb.Entry`'s (S3d's encoder side,
+  landed meanwhile) would need the same three (its `PbModelSize` has the same premise).
+- **Three supporting changes.** (1) `sliceKeep`'s grow case now carries `len b ≤ cap b < len b'`
+  (`Net/Proof/models_lab/pbcodec/SliceKeep.lean`; `wp_slice_append_keep` grows only when the result does
+  not fit), so `sliceKeep_fit` gives `MarshalAppendPb`'s in-place clause; every user goes through
+  `sliceKeep_refl`/`_trans`/`_ptr`, unchanged. (2) `proto`'s package fact is
+  `⌜globalAddr emptyBuf ≠ null⌝` (was `True`; raft's `Init` and `RaftTla`'s, from the allocation's
+  points-to): `Marshal` of a valid message with an empty encoding returns `emptyBuf[:]`, non-nil only if
+  that address is. (3) `growcap`'s proof moved into `PbCodecOkWp.lean` (`proto.growcap_wp`;
+  `proto.growcap.wp_proof` is it), so that `MarshalPb`'s proof takes no hypothesis without a proof
+  importing a proof (the tier rule).
+- **The type-set facts hold at every registered type** (`Entry`, `HardState`, `Message`, `walpb.Snapshot`,
+  `walpb.Record`, QuePaxa's `ClientBatch`: checked by `go_type_set` in a scratch file, 2026-12-03), so the
+  first two conjuncts do not make the axiom false in Lean.
+- **Retirement (S5)**: per registered type, `PbCodecOk` proved (as `walpb.Record`'s); then `pbModelOf` a
+  definition over the proved instances and `pbRegistryOk` a theorem by cases.
+
 ## protobuf-go's size cache under `UseCachedSize`: a persistent freshness witness (2026-12-02 · #37 S3, coordinator-E's choice of design (B), #37 7361624251 · branch `pb37-cached/2026-12-02`)
 
 grpc's `codecV2.Marshal` (#81 K-a) runs `proto.Size(m)`, then a `UseCachedSize` `Marshal` (below 1 KiB) or
