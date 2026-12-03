@@ -42,6 +42,76 @@ One entry per defect, newest first, in this format:
   open, `notes/decisions.md`.
 - **Decision.** coordinator-E, 2026-12-03 (#37 comment 7385129039, item 1): approved, folded into the existing
   conjunct; stop if a top-level statement's text would change.
+## 2026-12-03: `grpcConnCore` does not hold grpc's package initialization, which the connection's methods need (#81 group D stage 2, helper d6)
+
+- **Spec.** `grpcConnCore` (`Proof/google_golang_org/grpc/InvDial.lean`; inside `grpcConn` and `grpcConnFresh`):
+  the pres of `ClientConn.exitIdleMode.spec` (`grpcConnFresh` alone) and `ClientConn.Close.spec` (`grpcConn`
+  alone). A defect of this repository's own text.
+- **Defect.** Neither pre holds `isPkgInit pkg_id.google_golang_org.grpc`, and nothing in the definitions implies
+  it, but the bodies call the package's functions and `sync`'s mutexes, whose specs require `isPkgInit` (of
+  `grpc`, of `sync`): `exitIdleMode`'s proof cannot start. `isPkgInit` is ghost evidence that the package was
+  initialized and cannot be made in a proof.
+- **Evidence.** The proof of `exitIdleMode` (stage 2).
+- **Change.** `grpcConnCore` also holds `isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc` (persistent;
+  `NewClient.spec`'s pre has it, so `NewClient`'s axiom's added claim is its own premise, and stage 3's proof gives
+  it from there). No spec's statement text changes (the alternative, `isPkgInit` in `exitIdleMode`'s and
+  `Close`'s pres, would change two spec texts and their consumers).
+- **Decision.** Accepted: Upamanyu via coordinator-E, #81 7385117866 (2026-12-03). Applied on branch
+  `grpc-d4/2026-12-03` (helper d6, option (ii)); fresh review r15 SOUND (`notes/axiom-review/grpc-d4-exitidle-review.md`).
+
+## 2026-12-03: `grpcConnFresh`'s no-error part does not relate the passthrough endpoint to the connection's addresses (#81 group D stage 2, helper d6)
+
+- **Spec.** `grpcConnFresh` (`Proof/google_golang_org/grpc/InvDial.lean`): `NewClient.spec`'s post and
+  `ClientConn.exitIdleMode.spec`'s pre and post. A defect of this repository's own text.
+- **Defect.** Its no-error part (`□ (⌜noErr⌝ -∗ ∃ p pt, resolverBuilder ↦□ passthrough p ∗ parsedTarget ↦□ pt ∗
+  ⌜targetEndpoint pt ≠ []⌝)`) says nothing of `addrs`. `exitIdleMode`'s passthrough `Build` calls the new wrapper's
+  `UpdateState` with `[{Addr: targetEndpoint pt}]` synchronously, and the wrapper's lock invariant (`ccrLockInv ccr
+  addrs`, inside `connIdleInv`, which `exitIdleMode` must give back) holds only addresses among `addrs`; the only
+  other link between `pt` and `addrs`, `connBuilderOk`, is a WP whose post allows an error, so `noErr → err = nil`
+  cannot be proved (no lemma intersects two WPs of one call). Not false of the model: a `dialNoErr` dial has
+  `addrs = [a]` (`dialPassthrough`/`dialDefaultPassthrough`; `dialTargetOk`'s resolver arm is excluded, as
+  `dialNoErr` admits no `WithResolvers`) and passthrough's endpoint is `a`.
+- **Evidence.** The proof of `exitIdleMode` (stage 2); d6's report (`/shared/tmp/zeldovich-proving-3/grpc/d6/STOP.md`).
+- **Change.** The no-error part also states `⌜targetEndpoint pt ∈ addrs⌝` (the weaker of `∈` and `addrs =
+  [targetEndpoint pt]`: all `exitIdleMode` needs, and the least `NewClient`'s axiom claims). `NewClient`'s proof
+  (stage 3) establishes it. No spec's statement text changes.
+- **Decision.** Accepted: Upamanyu via coordinator-E, #81 7385117866 (2026-12-03; asked in 7376971477). Applied on
+  branch `grpc-d4/2026-12-03` (helper d6); fresh review r15 SOUND (`notes/axiom-review/grpc-d4-exitidle-review.md`).
+
+## 2026-12-03: `grpcResolverAt`'s (and `connBuilderOk`'s) error arm gives no contract for the error, whose `Error()` `exitIdleMode` calls (#81 group D stage 2, helper d6)
+
+- **Spec.** `grpcResolverAt` (`Proof/google_golang_org/grpc/InvDial.lean`; `NewClient.spec`'s premise through
+  `dialTargetOk`'s resolver arm) and `connBuilderOk` (`grpcConnCore`'s builder contract at the parsed target, in
+  `NewClient.spec`'s post and every `grpcConn` consumer's pre). A defect of this repository's own text.
+- **Defect.** Their `Build` post's error arm was `⌜err ≠ nil⌝ ∗ S`: nothing about `err`. On `Build`'s error the
+  model's `exitIdleMode` returns `errors.New("failed to start resolver: " + err.Error())`
+  (`models/grpc/model_clientconn.go:185-191`, as grpc-go v1.84.0's `ccResolverWrapper.start`), so a builder whose
+  error's `Error()` panics (a user error type) makes `exitIdleMode` panic: `exitIdleMode`'s axiom ("returns")
+  is unprovable over the definitions, and false for such a builder (d4's stage-1 report, "exitIdleMode (stage 2)
+  is blocked", (b)).
+- **Evidence.** Code reading (above); the proof of `exitIdleMode` (stage 2) needs the call to return.
+- **Change.** Both error arms: `∃ e : GoInterfaceOk, ⌜err = GoInterface.ok e⌝ ∗ fmt.stringMethodSpec e "Error" ∗ S`
+  (Perennial's `fmt.stringMethodSpec`, `Perennial/Proof/fmt/Args.lean`: `Error()` returns some string, needing
+  nothing, persistently; what `errors.New` and `fmt.Errorf` give, and the content of `fmtErrorOk`. First written
+  with the cache package's `errorStringSpec`, the same text; the general one keeps grpc off the cache's defs). It asks more of a dial's resolver (`NewClient`'s premise): etcd's `EtcdManualResolver.Build`
+  never errs (`etcdResolver_grpc` re-proved, unchanged proof: it takes the no-error arm); grpc's passthrough
+  builder errs with `errors.New(...)`, whose `Error()` returns its message. It claims more of `NewClient`'s
+  `connBuilderOk` (true: it comes from the dial's `grpcResolverAt` or from the passthrough builder). No spec's
+  statement text changes.
+- **Decision.** #81 7370012615 (b), under the standing rule (the lead's task to helper d6). Applied (helper d6,
+  branch `grpc-d4/2026-12-03`).
+## 2026-12-03: `rand.Int31.spec` (`Spec/math/rand/Int31.lean`) -- precondition `True` becomes `isPkgInit pkg_id.math.rand`
+
+- **Spec.** `Spec/math/rand/Int31.lean`, `rand.Int31.spec` (no `SpecPlan/` counterpart).
+- **Defect.** None in the statement's content; the trust-boundary axiom with precondition `True` is
+  replaced by Perennial's proof (`math.rand.wp_Int31`), whose precondition is the package's `isPkgInit`
+  (the invariant of the global generator, `isInit`).
+- **Evidence.** Perennial's `Spec/math/rand/Int31.lean`; rand-retire's `e275f6293b` (2026-11-24, not landed).
+- **Proposed change.** The precondition gains `isPkgInit (PROP := IProp GF) pkg_id.math.rand`; the post is
+  unchanged. Its one caller, `traceutil.Trace.logInfo`, gets it from `traceutil`'s `isPkgInit`
+  (`iPkgInit`: `math/rand` is an import); `logInfo`'s spec is unchanged.
+- **Decision.** Applied (branch `ax-small3/2026-12-03`): retires a trust-boundary axiom, weakens no post.
+
 ## 2026-12-03: `bootClusterImageR.spec` false at a prefix image, `i < boot.length` (#34 bootstrap restart S6, G12b)
 
 - **Spec.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootClusterImageR.lean` (the `?` law G12) and

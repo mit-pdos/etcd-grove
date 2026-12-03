@@ -1,7 +1,10 @@
 # Types only (prove-grpc3, 2026-11-21): `Attributes`, the type of fields of grpc's
 # `resolver.State`, `Address` and `Endpoint`.
-translate = ["!*"]
-imports = ["!*"]
+# (#81 group D stage 2, 2026-12-03) `(*Attributes).Equal` and the iterator `all` it ranges over, with
+# their bodies: `resolver.Address.Equal` calls it, which the resolver wrapper's `update` dedups with
+# (`ClientConn.exitIdleMode`'s resolver contract).
+translate = ["!*", "Attributes.Equal", "Attributes.all"]
+imports = ["!*", "maps", "iter"]
 
 # translate the definitions of all type declarations goose supports
 translate_types = true

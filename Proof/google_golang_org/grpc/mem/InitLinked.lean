@@ -21,6 +21,7 @@ public import Proof.google_golang_org.grpc.internal.mem.newSizedBufferPool
 public import Proof.google_golang_org.grpc.internal.mem.sizedBufferPool__Get
 public import Proof.google_golang_org.grpc.internal.mem.sizedBufferPool__Put
 public import Proof.google_golang_org.grpc.internal.mem.SimpleBufferPool__Put
+public import Proof.google_golang_org.grpc.internal.mem.SimpleBufferPool__Get
 public import Proof.google_golang_org.grpc.internal.mem.BinaryTieredBufferPool__Get
 public import Proof.google_golang_org.grpc.internal.mem.BinaryTieredBufferPool__poolForGet
 public import Proof.google_golang_org.grpc.internal.mem.BinaryTieredBufferPool__Put
@@ -105,7 +106,7 @@ theorem wp_initialize'_lb [HasExt reflectExt] (get_is_pkg_init : GoString → IP
       (EtcdGrove.grpc.internal.mem.BinaryTieredBufferPool__Put.wp_proof
         (EtcdGrove.grpc.internal.mem.BinaryTieredBufferPool__poolForPut.wp_proof
           EtcdGrove.grpc.internal.mem.NopBufferPool__Get.wp_proof
-          EtcdGrove.grpc.internal.mem.NopBufferPool__Put.wp_proof))) _ [W8 8, W8 12, W8 14, W8 15, W8 20] (-1) (by decide) (by decide) (Or.inl (Int.le_refl _)) $$ [SExp] as %lpool -
+          EtcdGrove.grpc.internal.mem.NopBufferPool__Put.wp_proof))) _ [W8 8, W8 12, W8 14, W8 15, W8 20] EtcdGrove.grpc.internal.mem.fallbackMax (by decide) (by decide) (Or.inr ⟨Int.le_refl _, EtcdGrove.grpc.internal.mem.SimpleBufferPool__Get.wp_proof⟩) $$ [SExp] as %lpool -
   · iframe SExp; try iexact Hd3
   try wp_auto
   ihave #Hfi : (_root_.Perennial.go_etcd_io.etcd.cache.v3.google_golang_org.grpc.internal.internalInit (hG := hG) : IProp GF) $$ []
