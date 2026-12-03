@@ -36,8 +36,9 @@ raft wrapper's contracts are axioms since 2026-11-24, `proto.MarshalBootConfChan
 `Hcec` until ctx-leaf-fix, 2026-11-25: theorems since, `notes/axiom-review/ctx-readerrs-vacuity.md`; no
 premise on the programs' metric names, `HNs`, since prom-registry, 2026-11-23: each machine's boot proof
 allocates its registration rights itself.) `ETCD_VERIFY` (etcd's runtime checks, which panic outside
-the apply loop) is off, as in the single-process theorems (`HEnv : EtcdVerifyOff`: the run's value of the
-variable, one for every machine of the deployment, enables no check,
+the apply loop) is off, as in the single-process theorems (`HEnv`: the member's environment leaves the variable empty,
+`σm.env go!"ETCD_VERIFY" = go!""`, env80 2026-12-02; and `Hbinlog`, gRPC's binary logging off on both
+machines; until then `EtcdVerifyOff`, the run's one opaque value,
 `Proof/go_etcd_io/etcd/client/pkg/v3/verify/Env.lean`; the owner's decision, 2026-11-25, which replaced
 the per-machine axiomatized `verifyEnvOff` and its token premise `HEnvTok : ⊢ envVerifyOff`). No proxy
 premise: the client dials with `grpc.WithNoProxy()` (`etcdstart.NewClients`, since 2026-11-24), so it

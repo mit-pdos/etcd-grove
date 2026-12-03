@@ -282,7 +282,7 @@ theorem hraft_antithesis_robust_nocrash_of (HL : antSrvLaws.law) : hraft_antithe
         iintro %_
         iexists K, γp
         isplitr; · ipureintro; exact hKD.symm
-        iapply orchShare_at G' Lexts Lheap Lgs Lthr Lcr K γp $$ HP
+        iapply orchShare_at G' Lexts Lenv Lheap Lgs Lthr Lcr K γp $$ HP
       · -- client `c`
         simp only [antPs]
         rw [if_neg (by omega), if_pos (by simp only [hraft_dist.Deployment.nc]; omega),
@@ -290,7 +290,7 @@ theorem hraft_antithesis_robust_nocrash_of (HL : antSrvLaws.law) : hraft_antithe
         iintro HP Hgs -
         iapply (wp_clientProgA EtcdGrove.antithesis.wp_Client K d hKD.symm hD c (by rw [hKD]; exact hc)
           hrb64) $$ [HP] Hgs
-        iapply antCliShare_at G' Lexts Lheap Lgs Lthr Lcr K c $$ HP
+        iapply antCliShare_at G' Lexts Lenv Lheap Lgs Lthr Lcr K c $$ HP
       · -- server `k`
         simp only [antPs]
         simp only [hraft_dist.Deployment.nc, hraft_dist.Deployment.ns]
@@ -307,7 +307,7 @@ theorem hraft_antithesis_robust_nocrash_of (HL : antSrvLaws.law) : hraft_antithe
         iintro %_
         rw [hk']
         iexists T
-        iapply antSrvShare_at G' Lexts Lheap Lgs Lthr Lcr T d (k + 1) $$ HP
+        iapply antSrvShare_at G' Lexts Lenv Lheap Lgs Lthr Lcr T d (k + 1) $$ HP
       · -- the collector
         simp only [antPs]
         simp only [hraft_dist.Deployment.nc, hraft_dist.Deployment.ns]
@@ -316,7 +316,7 @@ theorem hraft_antithesis_robust_nocrash_of (HL : antSrvLaws.law) : hraft_antithe
         iapply (wp_collectorProgA EtcdGrove.antithesis.wp_Collector _ _ d
           (by have := htb.threadBound_le; omega)) $$ [HP] Hgs
         iintro %_
-        iapply collShare_at G' Lexts Lheap Lgs Lthr Lcr _ _ d $$ HP
+        iapply collShare_at G' Lexts Lenv Lheap Lgs Lthr Lcr _ _ d $$ HP
     · iapply antPs_split (hG := atStart lctx G) (ρ := ρ) K γp T d σ
       iframe Ho Hcs Hss Hcol
   · refine Net.robust_of_distProtoLisRBTT

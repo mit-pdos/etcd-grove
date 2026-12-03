@@ -41,7 +41,8 @@ colliding id prefixes); `TestMemberIDEtcd`: `MemberID` is etcd's id on 3000.
   configuration, not yet evaluated in Lean. (Until 2026-11-25 the members' named Iris premises `Hprem`, every
   member's `bootstrap` contract at every ghost-state instance; now the interim axiom
   `bootstrap.wp_proof_dist`, from which the member boot derives the contract);
-- `ETCD_VERIFY` off (`HEnv : EtcdVerifyOff`, the run's value enables no check), as `putget_safe`'s
+- `ETCD_VERIFY` unset or empty on every member (`HEnv`, over `σs i`'s environment) and gRPC's binary logging
+  off on every machine (`Hbinlog`), as `putget_safe`'s (env80, 2026-12-02: until then `EtcdVerifyOff`)
   (until 2026-11-25 `verifyEnvOff` of each machine's program and its token `HEnvTok`);
 - **new**: the `fips140` GODEBUG setting unset or `off` (`Hfips`, a condition on the machines' initial
   state, written plainly: Go reads it once, at `crypto/internal/fips140`'s `init`, which raft's

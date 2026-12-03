@@ -41,9 +41,10 @@ passes on random deployments, rejects malformed ones, and the real path runs.
 - *environment and workload*, `EtcdEnv`: `authRecordsFit`, `backendUnderQuota`, `grpcRepliesFit`,
   `diskOk`, `leasePeersOk`, conditional `leasesNoExpiry`; its `peerRequests` field is `True`, a
   PLACEHOLDER until etcd's peer clients are over the net extension (phase 7 S5);
-- *`ETCD_VERIFY` off*, `HEnv : EtcdVerifyOff` (the run's value of the variable, one for every machine of
-  the deployment, enables no check; the shared environment premise, 2026-11-25, in place of each
-  machine's `verifyEnvOff` and its token `HEnvTok`);
+- *`ETCD_VERIFY` unset or empty on every member*, `HEnv` (each member's environment, `σ.env`, Perennial's
+  `state.env`; env80, 2026-12-02: until then `EtcdVerifyOff`, one opaque value for the run); *gRPC's binary
+  logging off on every machine*, `Hbinlog` (`GRPC_BINARY_LOG_FILTER` empty: grpc's `internal/binarylog`
+  `init` then configures no logger; #80/#81 binarylog (d));
 - *`GODEBUG` `fips140` unset or `off`*, `Hfips`, a condition on the machines' initial state, written
   plainly: Go reads the setting once, at `crypto/internal/fips140`'s `init` (raft's `crypto/rand`
   import reaches it), and it cannot change afterwards; another value panics there or turns on FIPS
