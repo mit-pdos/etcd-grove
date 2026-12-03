@@ -75,6 +75,17 @@ TYPES_ETCD = [
     ("etcdserverpb.PutRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.PutRequest", "EtcdPb.putReqSchema"),
     ("etcdserverpb.PutResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.PutResponse", "EtcdPb.putRespSchema"),
     ("mvccpb.KeyValue", "go.etcd.io/etcd/api/v3/mvccpb.KeyValue", "EtcdPb.kvSchema"),
+    # (#37 S4.3 batch A)
+    ("etcdserverpb.CompactionRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.CompactionRequest", "EtcdPb.compactReqSchema"),
+    ("etcdserverpb.CompactionResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.CompactionResponse", "EtcdPb.compactRespSchema"),
+    ("etcdserverpb.LeaseGrantRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.LeaseGrantRequest", "EtcdPb.leaseGrantReqSchema"),
+    ("etcdserverpb.LeaseGrantResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.LeaseGrantResponse", "EtcdPb.leaseGrantRespSchema"),
+    ("etcdserverpb.LeaseRevokeRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.LeaseRevokeRequest", "EtcdPb.leaseRevokeReqSchema"),
+    ("etcdserverpb.LeaseRevokeResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.LeaseRevokeResponse", "EtcdPb.leaseRevokeRespSchema"),
+    ("etcdserverpb.DeleteRangeRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.DeleteRangeRequest", "EtcdPb.delRangeReqSchema"),
+    ("etcdserverpb.RangeRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.RangeRequest", "EtcdPb.rangeReqSchema"),
+    ("etcdserverpb.DeleteRangeResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.DeleteRangeResponse", "EtcdPb.delRangeRespSchema"),
+    ("etcdserverpb.RangeResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.RangeResponse", "EtcdPb.rangeRespSchema"),
 ]
 
 # The targets: name -> (file, types, whether it writes `pbSchemaOf`).
