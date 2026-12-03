@@ -2,7 +2,8 @@
 **What an append keeps of its input slice** (#37 stage S3c2; Lean-first): `sliceKeep b b'`, that the
 slice `b'` an append chain returned from `b` is `b[0:N]` (the same array, from `b`'s start, with
 `b`'s capacity: every append in place), or that `b`'s array (some contents) and capacity are owned
-again (some append reallocated, and Go's `append` never writes to the array it copies from, nor does
+again and the result does not fit `b`'s capacity (some append reallocated, which Go's `append` does
+only when the result does not fit: `sliceKeep_fit`; and Go's `append` never writes to the array it copies from, nor does
 any later step of the chain write to `b`'s array once it is left). What
 `proto.MarshalAppendCachedRecord.spec`'s in-place clause needs of the generated `PbModelAppend` and the
 `pbcodec` helpers it calls (`notes/decisions.md`, "stage S3c2").
@@ -34,7 +35,8 @@ variable {V : Type} [ZeroVal V] [TypedPointsto (GF := GF) V]
 def sliceKeep (V : Type) [ZeroVal V] [TypedPointsto (GF := GF) V] (b b' : GoSlice) : IProp GF :=
   iprop(⌜∃ N : w64, b' = slice.slice b V (W64 0) N ∧ sint.Z b.len ≤ sint.Z N ∧
       sint.Z N ≤ sint.Z b.cap⌝ ∨
-    ∃ ys : List V, b ↦* ys ∗ ownSliceCap V b (DFrac.own 1))
+    ⌜sint.Z b.len ≤ sint.Z b.cap ∧ sint.Z b.cap < sint.Z b'.len⌝ ∗
+      ∃ ys : List V, b ↦* ys ∗ ownSliceCap V b (DFrac.own 1))
 
 theorem sliceKeep_refl (b : GoSlice) (h : 0 ≤ sint.Z b.len ∧ sint.Z b.len ≤ sint.Z b.cap) :
     ⊢ sliceKeep (GF := GF) V b b := by
@@ -50,7 +52,7 @@ theorem sliceKeep_trans (b b1 b2 : GoSlice) (hb : 0 ≤ sint.Z b.len) :
   unfold sliceKeep
   iintro ⟨(%H1 | H1), H2⟩
   · obtain ⟨N1, rfl, h1, h1'⟩ := H1
-    icases H2 with (%H2 | ⟨%ys, Hs, Hcap⟩)
+    icases H2 with (%H2 | ⟨%Hg2, %ys, Hs, Hcap⟩)
     · obtain ⟨N2, rfl, h2, h2'⟩ := H2
       ileft
       ipureintro
@@ -59,6 +61,10 @@ theorem sliceKeep_trans (b b1 b2 : GoSlice) (hb : 0 ≤ sint.Z b.len) :
       rw [slice_slice b (W64 0) N1 (W64 0) N2 ⟨by decide, by decide⟩]
       congr 1; word
     · iright
+      isplitr
+      · ipureintro
+        simp only [slice.slice] at Hg2
+        constructor <;> word
       ihave %Hlen := ownSlice_len _ _ _ $$ Hs
       have hl : (ys.take (sint.nat b.len)).length = sint.nat b.len := by
         rw [List.length_take]; simp only [slice.slice] at Hlen
@@ -69,8 +75,19 @@ theorem sliceKeep_trans (b b1 b2 : GoSlice) (hb : 0 ≤ sint.Z b.len) :
         ⟨hb, h1, h1'⟩ hl
       rw [List.take_append_drop]
       iframe
-  · iright
-    iexact H1
+  · icases H1 with ⟨%Hg1, H1⟩
+    iright
+    icases H2 with (%H2 | ⟨%Hg2, -⟩)
+    · obtain ⟨N2, rfl, h2, h2'⟩ := H2
+      isplitr
+      · ipureintro
+        simp only [slice.slice]
+        constructor <;> word
+      iexact H1
+    · isplitr
+      · ipureintro
+        constructor <;> omega
+      iexact H1
 
 include preSem in
 /-- The in-place case's pure content: the same array and capacity. -/
@@ -87,7 +104,23 @@ theorem sliceKeep_ptr (b b' : GoSlice) :
     have : sint.Z (W64 0) = 0 := rfl
     rw [this, go.arrayIndexRef_0]
   · iright
+    icases H with ⟨-, H⟩
     iexact H
+
+include preSem in
+/-- **An append chain whose result fits `b`'s capacity was in place**: the same array and
+capacity (the grow case has `cap b < len b'`). -/
+theorem sliceKeep_fit (b b' : GoSlice) (h : sint.Z b'.len ≤ sint.Z b.cap) :
+    sliceKeep (GF := GF) V b b' ⊢ ⌜b'.ptr = b.ptr ∧ b'.cap = b.cap⌝ := by
+  unfold sliceKeep
+  iintro (%H | ⟨%H, -⟩)
+  · obtain ⟨N, rfl, -, -⟩ := H
+    ipureintro
+    simp only [slice.slice, sliceIndexRef]
+    refine ⟨?_, by word⟩
+    have : sint.Z (W64 0) = 0 := rfl
+    rw [this, go.arrayIndexRef_0]
+  · exfalso; omega
 
 end defs
 
@@ -180,6 +213,9 @@ theorem wp_slice_append_keep {st t : go.GoType} [st ↓u go.SliceType t]
     iframe Hs2 Hnew_cap H
     unfold sliceKeep
     iright
+    isplitr
+    · ipureintro
+      constructor <;> word
     iexists vs
     iframe Hs Hcap
 

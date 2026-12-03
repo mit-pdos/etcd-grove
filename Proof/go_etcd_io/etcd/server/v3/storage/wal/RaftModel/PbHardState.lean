@@ -132,7 +132,11 @@ def pbHsC : PbTypeC GF where
 
 end defs
 
-/-- **The registration** of `pbHsC` (exact shape). -/
+/-- **The registration** of `pbHsC` (exact shape). Its decoded object `decC` is `hsDecC`, which owns the
+unknown fields (`unknownFields ↦ us ∗ us ↦* uf` at 1), not raft's `pbMsg` (frozen `↦□`): the WAL's
+`readAll` resets its `state` and `verifyRange` decodes into one `state` again and again, which is sound
+only because of that ownership. Moving `HardState`'s `decC` onto `pbMsg` would make those writes into a
+handed-out message (review of 2026-12-03, target 2; `notes/axiom-review/pbmsg-uf-frozen.md`). -/
 axiom pbHsC_reg [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
     {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [go.Semantics] :
     pbModelOf GF raftpb.HardState.ty = some (pbHsC (GF := GF))

@@ -5,8 +5,8 @@ error) iff `Wire.lean`'s decoder reads `bs` (`cc1DecodeC bs = some c`; read thro
 `cc1DecodeRaw bs`: `cc1DecodeRaw_eq`), leaving the message holding exactly `c`, owned whole (`cc1DecSt l c`:
 the set fields with their presence, bytes never nil when present, the unknown fields as the decoder
 leaves them, `ufWire` by `cc1DecodeC_uf`; `raftpb.ConfChange` has no registered instance, whose `decC` this
-would be); otherwise it returns a non-nil error and the message is left in some state, of which
-nothing is claimed. `b` is only read. Lean-first.
+would be); otherwise it returns a non-nil error and the message is left owned in some decoding
+state (since 2026-12-03: what `proto.Unmarshal`'s callers get back). `b` is only read. Lean-first.
 -/
 module
 
@@ -35,7 +35,7 @@ abbrev raftpb.ConfChange.PbModelUnmarshal.spec : Prop :=
     (App (Val (l @!! go.GoType.PointerType raftpb.ConfChange.ty @!! go!"PbModelUnmarshal")) (Val #b))
   {{ (err : GoInterface), RET #err; b ↦*{dq} bs ∗
       match cc1DecodeC bs with
-      | none => ⌜err ≠ GoInterface.nil⌝
+      | none => ⌜err ≠ GoInterface.nil⌝ ∗ ∃ c', cc1DecSt (GF := GF) l c'
       | some c => ⌜err = GoInterface.nil⌝ ∗ cc1DecSt (GF := GF) l c }}
 
 end spec

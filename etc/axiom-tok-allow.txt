@@ -82,8 +82,6 @@ trunc Perennial.EtcdGrove.corev1.Pod.DeepCopyObject.wp_proof
 trunc Perennial.EtcdGrove.etcd_noRefusal
 trunc Perennial.EtcdGrove.grpc_prometheus.ServerMetrics.StreamServerInterceptor.wp_proof
 trunc Perennial.EtcdGrove.metadata.AppendToOutgoingContext.wp_proof
-trunc Perennial.EtcdGrove.proto.MarshalAppendPb.wp_proof
-trunc Perennial.EtcdGrove.proto.MarshalPb.wp_proof
 trunc Perennial.EtcdGrove.snap.NewMessage.wp_proof
 trunc Perennial.EtcdGrove.storage.OpenBackend.wp_proof
 trunc Perennial.EtcdGrove.traceutil.Tracer.Start.wp_proof
@@ -506,3 +504,10 @@ entry Perennial.encoding.gob.Decoder.Decode.wp_proof 3:E:produced1/consumed0  E 
 trunc Perennial.EtcdGrove.sync.Map.Delete.wp_proof
 trunc Perennial.EtcdGrove.sync.Map.Load.wp_proof
 trunc Perennial.EtcdGrove.sync.Map.Store.wp_proof
+
+# (#37 S3c-generic, 2026-12-03) the interim registry law: `∃ fresh` is PbCodecOk's size-cache witness,
+# the axiom's own (not the caller's choice), produced only by `PbModelSize(false)` and consumed only by
+# `PbModelAppend(b, true)` of the same message: it carries no resource a caller picks (`True` at
+# walpb.Record, `pbRecordC_codecOk_linked`); the walk truncates at `ownSlice` (the append's buffer)
+entry Perennial.EtcdGrove.pbRegistryOk 7:fresh:Loc→I.data.C→IPropGF  PbCodecOk's size-cache witness: produced by `PbModelSize(false)`, consumed by the cached `PbModelAppend` of the same message (PbCodecOk.lean, "`fresh`")
+trunc Perennial.EtcdGrove.pbRegistryOk

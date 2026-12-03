@@ -43128,6 +43128,70 @@ vacuous is a Go test running the real programs on concrete deployments. The exis
 (vr's is deleted). `Proof/<example>/TopLevelDefs.lean` (2026-11-18) is superseded for new examples by
 the statement file holding the trusted definitions (vr's); older examples convert over time (#76).
 
+## The protobuf boundary's stage S3c-generic: `PbCodecOk` and `pbRegistryOk` (2026-12-03 · #37 · branch `pb37-s3cgen/2026-12-03`, helper pb37-h-s3cgen; the interim axiom approved by coordinator-E, #37 7365093280 item 2)
+
+- **The trust moves from the entry points to the generated methods.** The model (`models/protobuf-go/proto`)
+  composes `Marshal`, `MarshalOptions.MarshalAppend`, `Size`, `Unmarshal` and `Clone` from each message
+  type's generated `PbModel*` methods (`modelOf`'s type assertion to `pbModelMessage`). `PbCodecOk I`
+  (`Proof/google_golang_org/protobuf/proto/PbCodecOk.lean`, a defs module beside `InvProto`) is the
+  conjunction of those methods' contracts the entry points' proofs need, in `PbModelC`'s vocabulary:
+  `*T` implements `pbModelMessage` and `proto.Message`; `PbModelSize(false)` on `roC` returns `size c`
+  (when it fits an `int`) and a witness `fresh l c`; `PbModelAppend(b, true)` on `roC ∗ fresh` (a message
+  that marshals, result below `2^48`) appends `pbEncC I c` with `sliceKeep`; `PbModelIsInit` is true for
+  a message that marshals; `PbModelIsNil` true only at nil; `PbModelUnmarshal` and `PbModelClone` say what
+  `UnmarshalPb.spec`/`ClonePb.spec` say of the entry points. `pbRegistryOk : ∀ I, pbModelOf GF I.data.ty =
+  some I → PbCodecOk I` (`PbRegistry.lean`) is the one interim axiom; the five generic axioms
+  `proto.{MarshalPb,UnmarshalPb,SizePb,MarshalAppendPb,ClonePb}.wp_proof` are now theorems, their
+  statements unchanged byte for byte, their proofs hypothesis-free (as the axioms were, so the linking
+  modules and `RaftModel`'s laws that apply them as they are need no change). Net trust −4.
+- **`fresh`, an existential of the instance.** `PbModelAppend(b, true)` reads nested size caches as
+  length prefixes; on `roC` alone that is false at a type with message fields (a level frozen after it
+  was sized and written: `models/internal/pbcachetest`), so the append conjunct cannot be stated on `roC`
+  alone without making `pbRegistryOk` false at `raftpb.Message`. It takes a witness that the size pass
+  leaves (`∃ fresh`, `True` at `walpb.Record`); true at every registered type by `PbCacheFresh.lean`'s
+  global argument (a `PbModelSize(false)` refreshes every level, which stays fresh). The opaque
+  `pbCacheFresh` could not serve: no instance theorem can produce it.
+- **The cached axioms stay.** `proto.SizePbFresh`, `MarshalAppendCachedPb` and `MarshalCachedPb` are stated
+  over the opaque `pbCacheFresh`, which only `SizePbFresh`'s post introduces: `PbCodecOk` at a type cannot
+  produce it (so `SizePbFresh` is not derivable), and a `PbModelSize(true)` conjunct taking it could not be
+  proved at `walpb.Record` (its cache is in an invariant that says nothing of it). Left as they were; S3d/S5
+  (a per-level freshness ghost state in `pbMsg`/`recHidden`, `PbCacheFresh.lean`'s last paragraph).
+- **Checked at `walpb.Record`.** `pbRecordC_codecOk` (`wal/walpb/PbRecordCodecOk.lean`) proves `PbCodecOk
+  pbRecordC` from the methods' proved specs; `pbRecordC_codecOk_linked` (`PbRecordCodecOkLinked.lean`, over
+  the WAL's `Link`) depends on propext, Classical.choice, Quot.sound only. What it needed: `PbModelIsNil`'s
+  spec and proof (new); `PbModelSize`'s premise `recSize c < 2^63` moved into its post (the generic
+  `SizePb` takes no bound: a premise of the call could not be discharged); the decoded record's size
+  bound `recDecodeC_size` (`PbRecordDecSize.lean`: each record adds at most the bytes it consumed, a
+  minimal varint being no longer than any varint of its value). `raftpb.Entry`'s (S3d's encoder side,
+  landed meanwhile) would need the same three (its `PbModelSize` has the same premise).
+- **Three supporting changes.** (1) `sliceKeep`'s grow case now carries `len b ≤ cap b < len b'`
+  (`Net/Proof/models_lab/pbcodec/SliceKeep.lean`; `wp_slice_append_keep` grows only when the result does
+  not fit), so `sliceKeep_fit` gives `MarshalAppendPb`'s in-place clause; every user goes through
+  `sliceKeep_refl`/`_trans`/`_ptr`, unchanged. (2) `proto`'s package fact is
+  `⌜globalAddr emptyBuf ≠ null⌝` (was `True`; raft's `Init` and `RaftTla`'s, from the allocation's
+  points-to): `Marshal` of a valid message with an empty encoding returns `emptyBuf[:]`, non-nil only if
+  that address is. (3) `growcap`'s proof moved into `PbCodecOkWp.lean` (`proto.growcap_wp`;
+  `proto.growcap.wp_proof` is it), so that `MarshalPb`'s proof takes no hypothesis without a proof
+  importing a proof (the tier rule).
+- **The type-set facts hold at every registered type** (`Entry`, `HardState`, `Message`, `walpb.Snapshot`,
+  `walpb.Record`, QuePaxa's `ClientBatch`: checked by `go_type_set` in a scratch file, 2026-12-03), so the
+  first two conjuncts do not make the axiom false in Lean.
+- **Retirement (S5)**: per registered type, `PbCodecOk` proved (as `walpb.Record`'s); then `pbModelOf` a
+  definition over the proved instances and `pbRegistryOk` a theorem by cases.
+
+- **Review (2026-12-03, fresh `axiom` review, `/shared/tmp/zeldovich-proving-3/pb37/review-pbreg/review.md`).**
+  Sound at the six registered types, no counterexample (Go tests against protobuf-go v1.36.12 and the raft fork:
+  stale nested caches, 3000×8 concurrent size/marshal rounds sharing levels, enum round trips, the `2 * len`
+  decode bound, worst 1.967). Three changes made: (F1) `fresh` cannot be defined over today's `roC` (the
+  hidden-field invariants leave `sizeCache` unconstrained), so the law holds of the programs whose only cache
+  stores are the generated `PbModelSize`'s through the listed shapes, not of arbitrary GooseLang; the axiom's
+  docstring says so, and S5 needs per-level cache ghost state before `PbCodecOk` is a theorem at `Message`,
+  `walpb.Snapshot`, `ClientBatch`; (F2) `PbCacheFresh.lean`'s list names `PbCodecOk`'s cached append;
+  (F3) `etc/cachedsize-check.py` also lists every direct use of `PbModelSize`/`PbModelAppend` (all generated
+  bodies, method sets, or specs of the methods today). Target 2 (the `pbMsg` frozen unknown fields of the
+  returning axioms) sound, as `notes/axiom-review/pbmsg-uf-frozen.md`; `pbHsC_reg`'s docstring records why
+  `HardState`'s `decC` must stay owned.
+
 ## protobuf-go's size cache under `UseCachedSize`: a persistent freshness witness (2026-12-02 · #37 S3, coordinator-E's choice of design (B), #37 7361624251 · branch `pb37-cached/2026-12-02`)
 
 grpc's `codecV2.Marshal` (#81 K-a) runs `proto.Size(m)`, then a `UseCachedSize` `Marshal` (below 1 KiB) or
@@ -43169,3 +43233,66 @@ no instance defines it and no proof can make it; only `SizePbFresh` introduces i
 - Evidence: `models/internal/pbcachetest` (`fresh_test.go`; `shared_test.go`, the second review's shared
   levels: three roots sharing levels at different depths, an owned parent sent in `codecV2`'s shape, a
   struct copy, a monitor of every level's freshness; the excluded cases fail deterministically).
+
+## The protobuf boundary's stage S3d: the encoder side of the conf changes and snapshots, and six raftpb `proto` axioms proved (2026-12-03 · #37 · branch `pb37-s3d-enc/2026-12-03`, helper pb37-h-s3d-enc)
+
+- **The methods, at a fraction.** `Entry`'s encoder-side specs are over the frozen `entRoC`; the axioms these
+  methods retire take their messages at any fraction (`ownCSM p dq`, `ownSnapM p dq`, `ccPtsCC … dq`), so the
+  new specs are stated over content forms at a fraction, the frozen one at `DFrac.discard`, and give the
+  message back: `ConfChangeSingle`, `ConfChange` (`ccsPtsC`, `cc1PtsC`, new in `PbConfChangeEnc.lean`, with
+  each field's presence: the encoding depends on it, which `ccPtsCC`'s `cellRO` cells forget) and
+  `ConfState`, `SnapshotMetadata`, `Snapshot` (the existing `csPtsCC`, `smPtsCC`, `ownSnapCC`). Proved:
+  `PbModelSize`, `PbModelAppend`, `PbModelMergeFrom`, `PbModelClone` of `ConfChangeSingle` and `ConfChange`
+  (and `ConfChange.PbModelIsNil`), `PbModelMergeFrom` and `PbModelClone` of `ConfState`, `SnapshotMetadata`,
+  `Snapshot` (a nested message merged by its own `PbModelMergeFrom` into the destination's, allocated
+  empty if nil: `csMergeC`/`smMergeC`/`snapMergeC`, `PbSnapEnc.lean`). No registered instance for these
+  types, so `PbModelClone`'s result is the owned decoding state (`ccsDecSt`, `cc1DecSt`, `csDecSt`, `smDecSt`,
+  `snapDecSt`); the axioms freeze it (`cc1DecSt_own`, `cc2DecSt_own`, `csDecSt_freeze`, `snapDecSt_freeze`).
+- **`PbModelSize` without a size premise.** `ConfChange`'s and `ConfChangeSingle`'s claim the size only below
+  `2^63` (`cached = false → size < 2^63 → n = size`): `proto.Marshal` sizes any conf change, and a
+  wrapped size only skips the preallocation (the append grows the buffer itself).
+- **`PbModelUnmarshal`'s failure post** of `ConfChange` and `ConfChangeV2` gives back the message in some
+  decoding state (`∃ c', cc1DecSt l c'`; was nothing): `proto.UnmarshalConfChange`'s failure post returns
+  `∃ x', p ↦ x'`. A strengthening; the methods' only users are the `proto` proofs.
+- **The axioms, through the model's entry points**, as S3c2's: `proto.modelOfTyped` (`modelOf` at any type
+  whose method set has `pbModelMessage`'s, `go.typeSetContains`; the per-type `modelOfRecord`'s statement,
+  generic), then the type's methods. Proved, statements unchanged (main tree, and RaftTla's generated copies
+  with them): `proto.CloneConfState`, `proto.CloneSnapshot` (each of today's forms `ownSnapM`/`W`/`S`/`V` is
+  the content form at some content with the form's pointers set, and back: `CloneSnapshotLemmas.lean`),
+  `proto.UnmarshalConfChange`, `proto.UnmarshalConfChangeV2` (the decoded changes' unknown fields valid:
+  `cc2DecodeC_chUf`), `proto.MarshalConfChange` and `proto.MarshalBootConfChange` (both from the lemma
+  `proto.wp_MarshalCC1`, `MarshalConfChangeLemma.lean`: `ConfChange` has no message field, so the model's
+  cached append reads no size cache; an empty encoding is `modelEmptyBytes`' `emptyBuf[:]`, an empty slice
+  whether or not `emptyBuf`'s address is nil).
+- **`MarshalBootConfChange`'s callers.** Some 30 linking modules of the etcd and k8s examples (and RaftTla's
+  trace check) passed the axiom `proto.MarshalBootConfChange.wp_proof` as a closed term; it now takes its
+  callees, so `MarshalBootConfChangeLinked.lean` (a linking module of its own, not raft's `Link`, which the
+  examples do not import) applies it to them as `proto.wp_MarshalBootConfChange`, which they pass instead
+  (gen-link's `EXTRA_IMPORTS` and lists, and the hand-written `MainLinked`/`AdequacyMember` files).
+- **Not provable as stated (ledger text with the lead):** `proto.MarshalConfChangeV2` (its cached append reads
+  each change's size cache, of which raft's `pbMsg` invariant says nothing: the `PbCache` mode `frozen`
+  is missing) and `proto.SizeMessage`'s first conjunct (it sizes responses `msgPtsC` does not own).
+  `proto.SizeEntry`/`CloneEntry` exist only in RaftWitness, whose raftpb has no proved methods; its copies
+  of the six axioms stay too.
+- **Left** (the brief's step 1): `ConfChangeV2`'s four methods (specs drafted, parked: the cached append is
+  "the encoding or an error"), `ConfState`'s, `SnapshotMetadata`'s and `Snapshot`'s `PbModelSize`/`PbModelAppend`,
+  `Message`'s four, `walpb.Snapshot`'s.
+
+## `proto.SizeMessage` without responses (2026-12-03 · #37 · branch `pb37-sizemsg/2026-12-03`, helper pb37-h-sizemsg)
+
+`proto.SizeMessage.spec`'s first form (over `msgPtsC`, nothing said of the result) took any `ms`. It
+was false over the protobuf model: `proto.Size` of a `*pb.Message` is `(*Message).PbModelSize`, which
+sizes every response and so reads its fields, while `msgPtsC` holds the `Responses` slice's elements,
+the pointers, and nothing they point to (`MsgSt.resps : List Loc`). A proof could size a message whose
+response another thread holds at fraction 1 and writes: a racy read in GooseLang, which a false axiom
+admitted. Found while proving the raftpb encoders (S3d, helper pb37-h-s3d-enc); approved #37
+7369582580, ledger 2026-12-03.
+
+Of the two fixes the request offered, the responses frozen (`[∗ list] r ∈ ms.resps, ∃ c, msgRoC r c`)
+or none (`ms.resps = []`), the form takes the second, the same premise as the content form
+(`c.resps = []`): both callers size messages without responses and have the fact in their specs as
+they are. `EtcdServer.Process` sizes a received `MsgApp`, a copy decoded from the wire (`netRecv`:
+`c.model = ⟨…, []⟩`, the wire carries no responses); `rafthttp.Transport.Send` sizes an outgoing
+`MsgApp` (`sendMsg`: `st.resps = []`). The frozen-responses form would be the general one; no caller
+needs it, and with it a proof of the axiom would need `Message.PbModelSize` over frozen responses as
+well. No other statement changes; the axiom keeps its name.

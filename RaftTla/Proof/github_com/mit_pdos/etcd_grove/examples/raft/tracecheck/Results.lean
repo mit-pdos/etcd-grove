@@ -15,7 +15,7 @@ The trace check's results (`examples/raft/tracecheck`, the closed program of
   initialization then `Main()`, of `n + 6 ≤ 2^61` steps along which fewer than `2^31` threads are
   live at once, panics or gets stuck; the main thread's
   result is `#()`), with no premise (2026-11-28: `proto.Marshal`'s contract at the bootstrap log's
-  conf changes, until then a premise, from the trust-boundary axiom `proto.MarshalBootConfChange.wp_proof`,
+  conf changes, until then a premise, from `proto.wp_MarshalBootConfChange` (until 2026-12-03 the trust-boundary axiom `proto.MarshalBootConfChange.wp_proof`; proved since over the protobuf model, #37 S3d),
   the main tree's, copied). Everything else `Main` calls is proved, over raft's linked results (`Proof/go_etcd_io/raft/v3/Linked.lean`, `Link.lean`)
   and the checker's (`etcdraft/Link.lean`): `Main`, `DefaultCConfig`, `RunConcurrent` (the harness,
   `RunConcurrent.lean`) with its goroutines (`app`, `handleReady`, `send`, the drivers), the
@@ -47,7 +47,7 @@ public import RaftTla.Proof.go_etcd_io.raft.v3.TracedLinked
 public import RaftTla.Proof.go_etcd_io.raft.v3.Link
 public import Proof.context.WithTimeoutBackground
 public import RaftTla.Proof.google_golang_org.protobuf.proto.ClonePb
-public import RaftTla.Proof.google_golang_org.protobuf.proto.MarshalBootConfChange
+public import RaftTla.Proof.google_golang_org.protobuf.proto.MarshalBootConfChangeLinked
 public import Perennial.Proof.sync.Link
 public import Robustness.Statement
 
@@ -214,7 +214,7 @@ theorem tcMainSpec_of (h : HarnessOpen) : tcMainSpec := by
   exact Main.wp_proof DefaultCConfig.wp_proof below.wp_proof (tc_wp_RunConcurrent h)
     (Cluster.Events.wp_proof (SyncRecorder.Events.wp_proof sync.Mutex.wp_Lock sync.Mutex.wp_Unlock))
     ConvertEvents.wp_proof Etcdraft.wp_NewTrace Etcdraft.wp_CheckTrace Etcdraft.Result.wp_TLCOK
-    proto.MarshalBootConfChange.wp_proof
+    proto.wp_MarshalBootConfChange
 
 /-- **The trace check never fails, from `HarnessOpen`** (`raft_tracecheck_safe`,
 `notes/trace-check-design.md` §1.2, given `HarnessOpen`): every real execution of
