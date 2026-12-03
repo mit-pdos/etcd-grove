@@ -76,6 +76,7 @@ theorem wp_initialize'_lb [HasExt reflectExt] (get_is_pkg_init : GoString → IP
   · iframe Hown Hfi
   try wp_auto
   ipersist HuintSize
+  ipersist HBufferPoolingThreshold
   iframe Hown
   imodintro
   isplitr
@@ -84,7 +85,7 @@ theorem wp_initialize'_lb [HasExt reflectExt] (get_is_pkg_init : GoString → IP
   is_pkg_init_finish
   try imodintro
   unfold _root_.Perennial.go_etcd_io.etcd.cache.v3.google_golang_org.grpc.internal.mem.internalMemInit
-  iexact HuintSize
+  iframe #
 
 /-- Perennial's form, from `wp_initialize'_lb`. -/
 theorem wp_initialize' [HasExt reflectExt] (get_is_pkg_init : GoString → IProp GF)

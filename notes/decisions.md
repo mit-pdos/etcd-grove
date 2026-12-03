@@ -43535,6 +43535,53 @@ Continues "stage S3d, the rest of the encoder side" (its "Left: `Message`'s enco
 - **Left:** `walpb.Snapshot`'s encoder methods (above); `Message`'s real carrier; `PbModelReset` (no
   caller).
 
+## The protobuf boundary's stage S4.0: owned messages, `PbOwned`/`PbOwnedOk`, and the four owned specs (2026-12-03 · #37 S4.0 · branch `pb37-s40/2026-12-03`, helper pb37-h-s40; shapes agreed with the grpc lead, #37 7366837372, 7376210918)
+
+- **Owned contracts as a separate structure, not new `PbModelC` fields** (the lead's "Design refinement",
+  `s4-plan.md`): `PbOwned I` (`Proof/google_golang_org/protobuf/proto/PbOwned.lean`, a defs module beside
+  `PbCodecOk.lean`) holds three predicates, `ownC l c` (an owned `*T` holding `c`, its owned levels' caches
+  anything, its sub-messages owned or frozen `roC`), `ownCFresh l c` (every owned cache its size, every frozen
+  sub-message `pbCacheFresh`) and `anyC l` (owned, any state); `PbOwnedOk I O : Prop` their laws (`decC ⊢ ownC`,
+  `blank ⊢ anyC`, `ownC ⊢ anyC`, `ownCFresh ⊢ ownC`, `ownC ⊢ ⌜ufValid c⌝`) and the generated methods' contracts
+  on owned levels (`PbModelSize(false)` on `ownC` gives the size and `ownCFresh`; `PbModelSize(true)`,
+  `PbModelAppend(b, true)` (with `sliceKeep`: the in-place case), `PbModelIsInit`, `PbModelIsNil` on
+  `ownCFresh`, given back; `PbModelUnmarshal(b)` on `anyC`, `PbCodecOk`'s post on success and `anyC` back on
+  failure; `PbModelReset` on `anyC` gives `blank`). Each is `PbCodecOk`'s (or `PbFreshOk`'s) conjunct with
+  `roC`/`fresh` replaced by the owned predicate. `PbModelC`, `PbCodecOk` and `pbRegistryOk` are unchanged.
+- **Never asserted**: `PbOwnedOk` is proved per type (S4.1 on), so the four specs over it add nothing to the
+  trust base, and a type without the proof (raft's `Entry`, `Message`, `HardState`: coordinator-E's `pbMsg`
+  condition) gets none of them. Each instance also provides the introduction law from its struct's points-to
+  (sub-message pointers frozen or nil) to `ownC` (the grpc lead's requirement 1), which the generic part cannot
+  state; `ownC` being the instance's own predicate is what makes it provable.
+- **Two contracts the brief did not list, needed by the generic proofs**: `ownC ⊢ ⌜ufValid c⌝` (as
+  `roC_ufValid`: the cached marshal sizes its buffer by `size c` and needs the encoding's length to be it, which
+  the encoder's `enc_ok` gives only for valid unknown fields; `wp_modelMarshalCached_pb` gets it from `roC`), and
+  `PbModelIsInit`/`PbModelIsNil` on `ownCFresh` (the model's `modelMarshal` checks required fields after the
+  append, and `Marshal`'s `modelEmptyBytes` asks `PbModelIsNil` of an empty result; `PbCodecOk`'s are on `roC`).
+  The reuse decode is a contract of `PbModelUnmarshal` on `anyC` directly (the generated method resets with
+  `*m = T{}` itself, so the generic proof cannot split it into `PbModelReset` and the blank decode).
+- **The four specs** (`Spec/google_golang_org/protobuf/proto/{SizePbOwned,MarshalAppendCachedPbOwned,
+  MarshalCachedPbOwned,UnmarshalPbReuse}.lean`) are `SizePbFresh`, `MarshalAppendCachedPb`, `MarshalCachedPb`,
+  `UnmarshalPb` with `roC` (and `pbCacheFresh`) replaced by `ownC`/`ownCFresh` taken and given back, and
+  `blank` by `anyC` (failure: `⌜err ≠ nil⌝ -∗ anyC l`). All proved generically, no axiom
+  (`Proof/.../proto/PbOwnedWp.lean`: `wp_modelMarshalCached_owned`, as `wp_modelMarshalCached_pb`).
+- **Premise `PbCodecOk I`, not `pbModelOf GF I.data.ty = some I`**: the proofs use only its first conjunct (the
+  dispatch, `modelOf`'s type assertion). Taking the registration would make each proof rest on `pbRegistryOk`
+  (an axiom) and make the specs unusable at S4's types before their registration (S5); at a registered type
+  `pbRegistryOk` gives `PbCodecOk`, so nothing is lost. The specs being theorems, a caller's own `I` is harmless.
+- **The size-cache argument** (`PbCacheFresh.lean`) lists the two owned cached marshals, and
+  `etc/cachedsize-allow.txt` their four keys: the owned levels are levels of no frozen root, and each frozen
+  sub-message read is `pbCacheFresh`.
+- **`protoadapt.MessageV2Of` not translated (stopped)**: the model's `protoadapt` (`models/protobuf-go/protoadapt/
+  convert.go`) calls its own `stuck()` on a non-V2 message, which a translation must list `trusted` with a
+  `TrustedCode` model (`internal.gomodel.Stuck.impl`, as `proto`'s and grpc's), and its `MessageV1` is
+  `protoiface.MessageV1` (`runtime/protoiface`, not translated). A new `TrustedCode` file is outside the brief:
+  the options (the S4.0 report, `/shared/tmp/zeldovich-proving-3/pb37/pb37-h-s40/READY.txt`): (a) a
+  `TrustedCode/google_golang_org/protobuf/protoadapt.lean` whose `stuck.impl` is `internal.gomodel.Stuck.impl`
+  (the text of `proto`'s), `protoiface`'s `MessageV1` types-only, `MessageV2Of` with its body; (b) a model change
+  making `protoadapt`'s non-V2 branch reach an already-trusted stuck point (changes the trusted model's text);
+  (c) leave it names-only and specify grpc's `messageV2Of` V1 arm at the trust boundary (an axiom).
+
 ## The protobuf boundary: `raftpb.HardState`'s real size-cache carrier, `PbCodecOk` at `pbHsC` (2026-12-03 · #37 S5 · branch `pb37-hscar/2026-12-03`, helper pb37-h-hscar)
 
 Continues "raft's `pbMsg` with a size-cache flag" (its "Left: real carriers for `HardState`") and "`raftpb.HardState`'s
