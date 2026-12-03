@@ -141,6 +141,8 @@ abbrev bootstrappedRaft.newRaftNode.spec : Prop :=
         -- handed log's lower bound; the snapshot directory's durability `sd` trivial until T6 links it
         rnDurInvK γr cv.ID' γw.walK h ∗ nodeArm n γr.cl γw.walK.x ∗ rnWalViewK γw.walK (bt.view γr, none) ∗
         token γw.wal.stop ∗ token γw.wal.app ∗ walCommitLb γw.wal (bt.view γr).l ∗
+        -- (CS-5, 2026-12-02) at a first start, the durability's and raft's arm's crash tokens (`rnBootKeep`)
+        rnBootKeep γr cv.ID' γw.walK bt ∗
         -- (2026-10-30, the repair) the storage's frame (`InitialState` ran before the node's
         -- goroutine), at the storage's key (2026-11-01, durability stage II (l): the frame depends
         -- on the key, as `restartStorage`'s, so that the storage's invariant allocated at the key

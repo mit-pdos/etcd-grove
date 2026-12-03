@@ -27,7 +27,7 @@ theorem storage.OpenBackend.spec_plain (hOB : storage.OpenBackend.spec (GF := GF
     [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)] (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (h : GoInterface) (P : BParams) (D : Data) (W Pk K : BNames → IProp GF) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage ∗
-      fileHolds (config.backendPathOf cfg.DataDir') D ∗ openPre cfg h P D W Pk K }}
+      fileHolds (config.backendPathOf cfg.DataDir') D ∗ openPre cfg h P D W Pk K .plain }}
     (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.OpenBackend)) (Val #cfg)) (Val #h))
   {{ (b : Loc) (γ : BNames),
       RET #(interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b);

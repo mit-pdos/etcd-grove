@@ -58,3 +58,15 @@ CRC-32C collision on the `Data` of a frame whose bytes under it were zero**, wit
 tail proved from wire facts; it would retire classes 2-3 and make the premise the CRC's alone.
 
 Not tried: a measurement on C (`fs-config/`); a Lean counterexample (attack 4).
+
+## 2026-12-03: adopted as `etcdCQ`'s conjunct by Frans's decision
+
+"Add W1 to etcdCQ" (the user, 2026-12-03, on the condition that the exact before/after trusted text is shown to
+him before it lands). Branch `etcd-crash-p4/2026-12-02` (agent W1Q-1): `etcdCQ st st' := bbolt.BoltCrashDb st st' ∧
+WalFs.W1 walCodec st st'` (W1 as restated since this review: the core but bytes 8-9, so attack 3's torn `Type`
+field is no longer excluded); satisfiable with bbolt's (`etcdCQ_exists`, from the new `w1_durCrash`: the crash
+keeping every file as of its last sync). Theorem A (`etcdBootCOff_holds`) loses its hypothesis `hQ`, now
+`fun _ _ h => h.2`. The verdict stands for attacks 2 and 4: on `etcdCQ`, W1 is a claim about the deployment's
+programs (they write `.wal` files only through etcd's encoder), recorded with the guard in `etcdCQ`'s docstring
+and in `examples/osfs/semantics/premise_w1_one_moment.go`. The restatement recommended above (the CRC's
+assumption alone) remains the target.
