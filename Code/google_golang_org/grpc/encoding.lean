@@ -143,6 +143,22 @@ noncomputable def init.«0».impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.any))) (Pair (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.google_golang_org.grpc.encoding.internal.RegisterCompressorForTesting))) (Val #())) (Var "$r0"))))))
   (Val #())))
 
+/-- GetCompressor returns Compressor for the given compressor name.
+
+    go: encoding.go:98:6 -/
+noncomputable def GetCompressor.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "name"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc Compressor.ty))) (App (Val (GoInstruction (GoZeroVal Compressor.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "name" (App (Val (GoInstruction (GoAlloc go.string))) (Var "name"))
+  (Let "$r0" (App (App (Val (map.lookup1 go.string Compressor.ty)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string Compressor.ty)))) (App (Val (GoInstruction (GlobalVarAddr registeredCompressor))) (Val #())))) (App (Val (GoInstruction (GoLoad go.string))) (Var "name")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Compressor.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad Compressor.ty))) (Var "$res0")))))
+
 /-- RegisterCodecV2 registers the provided CodecV2 for use with all gRPC clients and
     servers.
 
@@ -282,6 +298,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   Codec_instance : Codec.TypeAssumptions
   CodecV2_instance : CodecV2.TypeAssumptions
   «init.0_unfold» : FuncUnfold init.«0» [] init.«0».impl
+  GetCompressor_unfold : FuncUnfold GetCompressor [] GetCompressor.impl
   RegisterCodecV2_unfold : FuncUnfold RegisterCodecV2 [] RegisterCodecV2.impl
   import_io_Assumption : _root_.Perennial.io.Assumptions
   import_slices_Assumption : _root_.Perennial.slices.Assumptions
@@ -294,6 +311,7 @@ attribute [instance] Assumptions.Compressor_instance
   Assumptions.Codec_instance
   Assumptions.CodecV2_instance
   Assumptions.«init.0_unfold»
+  Assumptions.GetCompressor_unfold
   Assumptions.RegisterCodecV2_unfold
   Assumptions.import_io_Assumption
   Assumptions.import_slices_Assumption
