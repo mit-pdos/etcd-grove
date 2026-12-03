@@ -133,10 +133,9 @@ instance leaseGrantRespSubFresh_persistent (ph : Loc) (c : LeaseGrantRespC) :
   rcases c with ⟨_ | _, _, _, _, _⟩ <;> simp only <;> infer_instance
 
 /-- **The size caches of the frozen message and its sub-message fresh, for good** (`pbLeaseGrantRespC`'s
-`PbCodecOk` witness), with `sync/atomic`'s initialization (as `compactRespFresh`). -/
+`PbCodecOk` witness). -/
 def leaseGrantRespFresh (l : Loc) (c : LeaseGrantRespC) : IProp GF :=
-  iprop(isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗
-    pbFresh etcdserverpb.LeaseGrantResponse l c.uf (leaseGrantRespSize c) ∗
+  iprop(pbFresh etcdserverpb.LeaseGrantResponse l c.uf (leaseGrantRespSize c) ∗
     ∃ ph : Loc, l.[etcdserverpb.LeaseGrantResponse, go!"Header"] ↦□ ph ∗ leaseGrantRespSubFresh ph c)
 
 instance leaseGrantRespFresh_persistent (l : Loc) (c : LeaseGrantRespC) :
@@ -171,8 +170,7 @@ def leaseGrantRespOwnC (l : Loc) (c : LeaseGrantRespC) : IProp GF :=
 
 /-- An owned `*LeaseGrantResponse` holding `c`, fresh (`PbOwned`'s `ownCFresh`). -/
 def leaseGrantRespOwnFresh (l : Loc) (c : LeaseGrantRespC) : IProp GF :=
-  iprop(isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗
-    ∃ ph : Loc, leaseGrantRespOwnP l c (cacheStore (leaseGrantRespSize c)) ph ∗ leaseGrantRespSubFresh ph c)
+  iprop(∃ ph : Loc, leaseGrantRespOwnP l c (cacheStore (leaseGrantRespSize c)) ph ∗ leaseGrantRespSubFresh ph c)
 
 /-- Any owned `*LeaseGrantResponse`. -/
 def leaseGrantRespAny (l : Loc) : IProp GF := iprop(∃ v : etcdserverpb.LeaseGrantResponse, l ↦ v)

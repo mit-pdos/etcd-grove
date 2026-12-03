@@ -43,7 +43,7 @@ theorem rangeRespFresh_sub (l : Loc) (c : RangeRespC) (ph : Loc) (ss : GoSlice) 
       l.[etcdserverpb.RangeResponse, go!"Kvs"] ↦□ ss -∗ ss ↦*□ ps -∗ rangeRespFresh l c -∗
       rangeRespSubFresh ph ps c := by
   unfold rangeRespFresh
-  iintro #HH #HP #HS ⟨-, -, %ph', %ss', %ps', #HH', #HP', #HS', #Hsf⟩
+  iintro #HH #HP #HS ⟨-, %ph', %ss', %ps', #HH', #HP', #HS', #Hsf⟩
   ihave %e1 := typedPointsto_agree_wand _ _ _ _ _ $$ HH HH'
   ihave %e2 := typedPointsto_agree_wand _ _ _ _ _ $$ HP HP'
   subst e1 e2
@@ -96,8 +96,8 @@ theorem pbRangeRespC_codecOk
   -- PbModelAppend(b, true): the frozen message's fields at `□`, its sub-messages' witnesses
   · intro l (c : RangeRespC) b bs _ hbs
     wp_start_folded as ⟨#Hro, #Hfr, Hb, Hcap⟩
-    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ [Hfr]
-    · iunfold rangeRespFresh at Hfr; icases Hfr with ⟨#H, -⟩; iexact H
+    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
     iunfold rangeRespRoC at Hro
     icases Hro with ⟨%Hl, #Hsubs, #Hpb, -⟩
     iunfold rangeRespSubs at Hsubs
@@ -236,7 +236,7 @@ theorem pbRangeRespC_ownedOk
   -- ownCFresh ⊢ ownC
   · intro l (c : RangeRespC)
     unfold rangeRespOwnFresh rangeRespOwnC
-    iintro ⟨-, %ph, %ss, %ps, H, -⟩
+    iintro ⟨%ph, %ss, %ps, H, -⟩
     iexists _, ph, ss, ps; iexact H
   -- ownC ⊢ ⌜ufValid⌝
   · intro l (c : RangeRespC)
@@ -260,8 +260,6 @@ theorem pbRangeRespC_ownedOk
     isplitr
     · ipureintro; exact Hn'
     unfold rangeRespOwnFresh
-    isplitr
-    · iexact Hat
     iexists ph, ss, ps
     iframe Hown
     iapply Hsf; ipureintro; exact hsz
@@ -271,7 +269,7 @@ theorem pbRangeRespC_ownedOk
     ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
     · iPkgInit
     iunfold rangeRespOwnFresh at Hown
-    icases Hown with ⟨-, %ph, %ss, %ps, Hown, #Hsf⟩
+    icases Hown with ⟨%ph, %ss, %ps, Hown, #Hsf⟩
     wp_apply (wp_SizeOwned l c _ ph ss ps true) $$ [$Hat $Hown] as %n ⟨%sc', Hown, %Hn, -⟩
     · simp only [↓reduceIte]; iframe Hsf; try (ipureintro; rfl)
     obtain ⟨Hn', Hsc⟩ := Hn hsz
@@ -280,15 +278,15 @@ theorem pbRangeRespC_ownedOk
     isplitr
     · ipureintro; exact Hn'
     unfold rangeRespOwnFresh
-    isplitr
-    · iexact Hat
     iexists ph, ss, ps
     iframe Hown Hsf
   -- PbModelAppend(b, true) on a fresh owned message: its struct split into its fields
   · intro l (c : RangeRespC) b bs _ hbs
     wp_start_folded as ⟨Hown, Hb, Hcap⟩
+    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
     iunfold rangeRespOwnFresh at Hown
-    icases Hown with ⟨#Hat, %ph, %ss, %ps, Hown, #Hsf⟩
+    icases Hown with ⟨%ph, %ss, %ps, Hown, #Hsf⟩
     iunfold rangeRespOwnP at Hown
     icases Hown with ⟨%sv, Hl, %Hv, #Hh, ⟨%ds, HS⟩, #Hks, ⟨%du, HUs⟩⟩
     icases typedPointsto_not_null_dup _ _ _ $$ Hl with ⟨Hl, %Hl0⟩
@@ -305,8 +303,6 @@ theorem pbRangeRespC_ownedOk
     rw [pbEncC_pbRangeRespC]
     iframe Hb' Hcap' Hkp
     unfold rangeRespOwnFresh rangeRespOwnP
-    isplitr
-    · iexact Hat
     iexists ph, ss, ps
     iframe Hsf
     iexists (etcdserverpb.RangeResponse.mk st ph ss c.more c.count us (cacheStore (rangeRespSize c)))

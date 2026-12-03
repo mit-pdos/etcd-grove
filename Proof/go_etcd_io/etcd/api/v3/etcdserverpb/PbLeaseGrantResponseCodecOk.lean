@@ -44,7 +44,7 @@ theorem leaseGrantRespFresh_sub (l : Loc) (c : LeaseGrantRespC) (ph : Loc) :
     (l.[etcdserverpb.LeaseGrantResponse, go!"Header"] ↦□ ph : IProp GF) -∗ leaseGrantRespFresh l c -∗
       leaseGrantRespSubFresh ph c := by
   unfold leaseGrantRespFresh
-  iintro #HH ⟨-, -, %ph', #HH', #Hsf⟩
+  iintro #HH ⟨-, %ph', #HH', #Hsf⟩
   ihave %e1 := typedPointsto_agree_wand _ _ _ _ _ $$ HH HH'
   subst e1
   iexact Hsf
@@ -92,8 +92,8 @@ theorem pbLeaseGrantRespC_codecOk
   -- PbModelAppend(b, true): the frozen message's fields at `□`, its sub-messages' witnesses
   · intro l (c : LeaseGrantRespC) b bs hm hbs
     wp_start_folded as ⟨#Hro, #Hfr, Hb, Hcap⟩
-    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ [Hfr]
-    · iunfold leaseGrantRespFresh at Hfr; icases Hfr with ⟨#H, -⟩; iexact H
+    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
     iunfold leaseGrantRespRoC at Hro
     icases Hro with ⟨%Hl, #Hsubs, #Hpb, -⟩
     iunfold leaseGrantRespSubs at Hsubs
@@ -233,7 +233,7 @@ theorem pbLeaseGrantRespC_ownedOk
   -- ownCFresh ⊢ ownC
   · intro l (c : LeaseGrantRespC)
     unfold leaseGrantRespOwnFresh leaseGrantRespOwnC
-    iintro ⟨-, %ph, H, -⟩
+    iintro ⟨%ph, H, -⟩
     iexists _, ph; iexact H
   -- ownC ⊢ ⌜ufValid⌝
   · intro l (c : LeaseGrantRespC)
@@ -257,8 +257,6 @@ theorem pbLeaseGrantRespC_ownedOk
     isplitr
     · ipureintro; exact Hn'
     unfold leaseGrantRespOwnFresh
-    isplitr
-    · iexact Hat
     iexists ph
     iframe Hown
     iapply Hsf; ipureintro; exact hsz
@@ -268,7 +266,7 @@ theorem pbLeaseGrantRespC_ownedOk
     ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
     · iPkgInit
     iunfold leaseGrantRespOwnFresh at Hown
-    icases Hown with ⟨-, %ph, Hown, #Hsf⟩
+    icases Hown with ⟨%ph, Hown, #Hsf⟩
     wp_apply (wp_SizeOwned l c _ ph true) $$ [$Hat $Hown] as %n ⟨%sc', Hown, %Hn, -⟩
     · simp only [↓reduceIte]; iframe Hsf; try (ipureintro; rfl)
     obtain ⟨Hn', Hsc⟩ := Hn hsz
@@ -277,15 +275,15 @@ theorem pbLeaseGrantRespC_ownedOk
     isplitr
     · ipureintro; exact Hn'
     unfold leaseGrantRespOwnFresh
-    isplitr
-    · iexact Hat
     iexists ph
     iframe Hown Hsf
   -- PbModelAppend(b, true) on a fresh owned message: its struct split into its fields
   · intro l (c : LeaseGrantRespC) b bs hm hbs
     wp_start_folded as ⟨Hown, Hb, Hcap⟩
+    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
     iunfold leaseGrantRespOwnFresh at Hown
-    icases Hown with ⟨#Hat, %ph, Hown, #Hsf⟩
+    icases Hown with ⟨%ph, Hown, #Hsf⟩
     iunfold leaseGrantRespOwnP at Hown
     icases Hown with ⟨%sv, Hl, %Hv, #Hh, ⟨%du, HUs⟩⟩
     icases typedPointsto_not_null_dup _ _ _ $$ Hl with ⟨Hl, %Hl0⟩
@@ -302,8 +300,6 @@ theorem pbLeaseGrantRespC_ownedOk
     rw [pbEncC_pbLeaseGrantRespC]
     iframe Hb' Hcap' Hkp
     unfold leaseGrantRespOwnFresh leaseGrantRespOwnP
-    isplitr
-    · iexact Hat
     iexists ph
     iframe Hsf
     iexists (etcdserverpb.LeaseGrantResponse.mk st ph c.id c.ttl c.error us (cacheStore (leaseGrantRespSize c)))

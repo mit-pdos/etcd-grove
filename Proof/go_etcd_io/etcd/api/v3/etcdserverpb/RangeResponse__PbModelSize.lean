@@ -62,7 +62,7 @@ theorem rangeRespFresh_split (l : Loc) (c : RangeRespC) (ph : Loc) (ss : GoSlice
     isplitl <;> itrivial
   · simp only [↓reduceIte]
     unfold rangeRespFresh
-    iintro #HH #HP #HS ⟨-, #Hpf, %ph', %ss', %ps', #HH', #HP', #HS', #Hsf⟩
+    iintro #HH #HP #HS ⟨#Hpf, %ph', %ss', %ps', #HH', #HP', #HS', #Hsf⟩
     ihave %e1 := typedPointsto_agree_wand _ _ _ _ _ $$ HH HH'
     ihave %e2 := typedPointsto_agree_wand _ _ _ _ _ $$ HP HP'
     subst e1 e2
@@ -494,8 +494,6 @@ theorem RangeResponse.PbModelSize.wp_proof
           first
             | (exfalso; revert Hc; simp; done)
             | (unfold rangeRespFresh
-               isplitr
-               · iexact Hpkg
                isplitl [Hrf]
                · unfold pbFresh pbCacheInv
                  iexists γ
