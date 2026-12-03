@@ -205,7 +205,7 @@ theorem SetUp.wp_proof
         simp only [Bool.false_eq_true, ↓reduceIte]
         itrivial
     subst Herr0
-    imod (setup_post_userAdd s E ρ conn _ γz 0 go!"root" (fun um h1 h3 h2 => ⟨um, rfl, h2, h1, h3⟩) ⊤ (fun _ _ => CoPset.mem_full) (fun _ _ => CoPset.mem_full)) $$ Hc Hn Hx Hq0 with #F0
+    imod (setup_post_userAdd s E ρ conn _ γz 0 go!"root" (fun um h1 h3 h2 => ⟨um, rfl, h2, h1, h3⟩) ⊤ (fun _ _ => CoPset.mem_full) (fun _ _ => CoPset.mem_full) (fun _ _ => CoPset.mem_full)) $$ Hc Hn Hx Hq0 with #F0
     (try wp_auto)
     wp_apply (wp_UserGrantRole ap conn [ep] cctx none cd go!"root" go!"root" (v3rpc.etcdUserGrantRoleSpec (srvTLSId s) E ρ)
         (setupReplied s E ρ conn (GoInterface.ok cctx) (fun tok => v3rpc.adminReplied (srvTLSId s) E ρ tok (irrUserGrantRole go!"root" go!"root") (fun _ => effLb ρ.kv 1)))) $$ [$Hlt] as %resp1 %err1 ⟨Hlt, Hout1⟩
@@ -230,7 +230,7 @@ theorem SetUp.wp_proof
         simp only [Bool.false_eq_true, ↓reduceIte]
         itrivial
     subst Herr1
-    imod (setup_post s E ρ conn _ γz 1 _ rfl ⊤ (fun _ _ => CoPset.mem_full) (fun _ _ => CoPset.mem_full)) $$ Hc Hn Hx Hq1 with #F1
+    imod (setup_post s E ρ conn _ γz 1 _ rfl ⊤ (fun _ _ => CoPset.mem_full) (fun _ _ => CoPset.mem_full) (fun _ _ => CoPset.mem_full)) $$ Hc Hn Hx Hq1 with #F1
     (try wp_auto)
     wp_apply (wp_RoleAdd ap conn [ep] cctx none cd go!"r" (v3rpc.etcdRoleAddSpec (srvTLSId s) E ρ)
         (setupReplied s E ρ conn (GoInterface.ok cctx) (fun tok => v3rpc.adminReplied (srvTLSId s) E ρ tok (irrRoleAdd go!"r") (fun _ => effLb ρ.kv 2)))) $$ [$Hlt] as %resp2 %err2 ⟨Hlt, Hout2⟩
@@ -255,7 +255,7 @@ theorem SetUp.wp_proof
         simp only [Bool.false_eq_true, ↓reduceIte]
         itrivial
     subst Herr2
-    imod (setup_post s E ρ conn _ γz 2 _ rfl ⊤ (fun _ _ => CoPset.mem_full) (fun _ _ => CoPset.mem_full)) $$ Hc Hn Hx Hq2 with #F2
+    imod (setup_post s E ρ conn _ γz 2 _ rfl ⊤ (fun _ _ => CoPset.mem_full) (fun _ _ => CoPset.mem_full) (fun _ _ => CoPset.mem_full)) $$ Hc Hn Hx Hq2 with #F2
     (try wp_auto)
     wp_apply (wp_RoleGrantPermission ap conn [ep] cctx none cd go!"r" go!"a" go!"b" (W32 2) (v3rpc.etcdRoleGrantPermissionSpec (srvTLSId s) E ρ)
         (setupReplied s E ρ conn (GoInterface.ok cctx) (fun tok => v3rpc.adminReplied (srvTLSId s) E ρ tok (irrRoleGrantPermission go!"r" (some (⟨W32 2, go!"a", go!"b"⟩ : auth.PermW))) (fun _ => effLb ρ.kv 3)))) $$ [$Hlt] as %resp3 %err3 ⟨Hlt, Hout3⟩
@@ -282,7 +282,7 @@ theorem SetUp.wp_proof
         simp only [Bool.false_eq_true, ↓reduceIte]
         itrivial
     subst Herr3
-    imod (setup_post s E ρ conn _ γz 3 (irrRoleGrantPermission go!"r" (some (⟨W32 2, go!"a", go!"b"⟩ : auth.PermW))) rfl ⊤ (fun _ _ => CoPset.mem_full) (fun _ _ => CoPset.mem_full)) $$ Hc Hn Hx Hq3 with #F3
+    imod (setup_post s E ρ conn _ γz 3 (irrRoleGrantPermission go!"r" (some (⟨W32 2, go!"a", go!"b"⟩ : auth.PermW))) rfl ⊤ (fun _ _ => CoPset.mem_full) (fun _ _ => CoPset.mem_full) (fun _ _ => CoPset.mem_full)) $$ Hc Hn Hx Hq3 with #F3
     (try wp_auto)
     wp_apply (wp_UserAdd ap conn [ep] cctx none cd go!"u" go!"u-pw" (v3rpc.etcdUserAddSpec (srvTLSId s) E ρ)
         (setupReplied s E ρ conn (GoInterface.ok cctx) (fun tok => v3rpc.userAddReplied (srvTLSId s) E ρ tok go!"u" (fun _ => effLb ρ.kv 4)))) $$ [$Hlt] as %resp4 %err4 ⟨Hlt, Hout4⟩
@@ -307,7 +307,7 @@ theorem SetUp.wp_proof
         simp only [Bool.false_eq_true, ↓reduceIte]
         itrivial
     subst Herr4
-    imod (setup_post_userAdd s E ρ conn _ γz 4 go!"u" (fun um h1 h3 h2 => ⟨um, rfl, h2, h1, h3⟩) ⊤ (fun _ _ => CoPset.mem_full) (fun _ _ => CoPset.mem_full)) $$ Hc Hn Hx Hq4 with #F4
+    imod (setup_post_userAdd s E ρ conn _ γz 4 go!"u" (fun um h1 h3 h2 => ⟨um, rfl, h2, h1, h3⟩) ⊤ (fun _ _ => CoPset.mem_full) (fun _ _ => CoPset.mem_full) (fun _ _ => CoPset.mem_full)) $$ Hc Hn Hx Hq4 with #F4
     (try wp_auto)
     wp_apply (wp_UserGrantRole ap conn [ep] cctx none cd go!"u" go!"r" (v3rpc.etcdUserGrantRoleSpec (srvTLSId s) E ρ)
         (setupReplied s E ρ conn (GoInterface.ok cctx) (fun tok => v3rpc.adminReplied (srvTLSId s) E ρ tok (irrUserGrantRole go!"u" go!"r") (fun _ => effLb ρ.kv 5)))) $$ [$Hlt] as %resp5 %err5 ⟨Hlt, Hout5⟩
@@ -332,7 +332,7 @@ theorem SetUp.wp_proof
         simp only [Bool.false_eq_true, ↓reduceIte]
         itrivial
     subst Herr5
-    imod (setup_post s E ρ conn _ γz 5 _ rfl ⊤ (fun _ _ => CoPset.mem_full) (fun _ _ => CoPset.mem_full)) $$ Hc Hn Hx Hq5 with #F5
+    imod (setup_post s E ρ conn _ γz 5 _ rfl ⊤ (fun _ _ => CoPset.mem_full) (fun _ _ => CoPset.mem_full) (fun _ _ => CoPset.mem_full)) $$ Hc Hn Hx Hq5 with #F5
     (try wp_auto)
     wp_apply (wp_UserAdd ap conn [ep] cctx none cd go!"v" go!"v-pw" (v3rpc.etcdUserAddSpec (srvTLSId s) E ρ)
         (setupReplied s E ρ conn (GoInterface.ok cctx) (fun tok => v3rpc.userAddReplied (srvTLSId s) E ρ tok go!"v" (fun _ => effLb ρ.kv 6)))) $$ [$Hlt] as %resp6 %err6 ⟨Hlt, Hout6⟩
@@ -357,7 +357,7 @@ theorem SetUp.wp_proof
         simp only [Bool.false_eq_true, ↓reduceIte]
         itrivial
     subst Herr6
-    imod (setup_post_userAdd s E ρ conn _ γz 6 go!"v" (fun um h1 h3 h2 => ⟨um, rfl, h2, h1, h3⟩) ⊤ (fun _ _ => CoPset.mem_full) (fun _ _ => CoPset.mem_full)) $$ Hc Hn Hx Hq6 with #F6
+    imod (setup_post_userAdd s E ρ conn _ γz 6 go!"v" (fun um h1 h3 h2 => ⟨um, rfl, h2, h1, h3⟩) ⊤ (fun _ _ => CoPset.mem_full) (fun _ _ => CoPset.mem_full) (fun _ _ => CoPset.mem_full)) $$ Hc Hn Hx Hq6 with #F6
     (try wp_auto)
     ihave #Hall : (□ ∀ i, ⌜i < 7⌝ -∗ effLb ρ.kv i : IProp GF) $$ []
     · imodintro
@@ -392,7 +392,7 @@ theorem SetUp.wp_proof
         itrivial
     subst Herr7
     imod (setup_post_enable s E ρ conn _ γz γa hmode hc0 ⊤ (fun _ _ => CoPset.mem_full)
-      (fun _ _ => CoPset.mem_full)) $$ Hc Hn Hx Hq7 with ⟨%hs, %Lset, %k, %r, #Hf, #HLs, %Hd, #Hk, #Hst, %Lc, #HLc, %HLc⟩
+      (fun _ _ => CoPset.mem_full) (fun _ _ => CoPset.mem_full)) $$ Hc Hn Hx Hq7 with ⟨%hs, %Lset, %k, %r, #Hf, #HLs, %Hd, #Hk, #Hst, %Lc, #HLc, %HLc⟩
     (try wp_auto)
     wp_apply Hcancel
     (try wp_auto)

@@ -820,7 +820,8 @@ theorem run.wp_proof [HasExt reflectExt]
       · subst hil
         iunfold client.clientGrant at HG
         icases HG with ⟨%md, #Hmd, HG⟩
-        ihave #Hs := akTokSeen_md wu.γa go!"u" conn ctx md (hout.trans hau.symm) $$ Hmd Htk
+        imod (akTokSeen_md wu.γa go!"u" conn ctx md (hout.trans hau.symm) cellM grpcConnN_cellM) $$ Hmd Htk
+          with #Hs
         iunfold v3rpc.opGrantT at HG
         imod (grantG_refuted su wu.E wu.γa { xu.2.ρ with wait := wu.γw } Lset i₂ go!"u" _
             (irrPut (leasePutOp aK id)) σ' zK id HR₂.1 hz hlz0

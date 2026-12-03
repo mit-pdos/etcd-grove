@@ -78,13 +78,14 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
-/-- **The token an attempt of `who`'s call carries** (`akTokSeen_attempt` at `reqCtx`'s context). -/
+/-- **The token an attempt of `who`'s call carries** (`akTokSeen_attempt` at `reqCtx`'s context), in
+an update containing the connection's namespace (#81 group D, decision (A+), 2026-12-03). -/
 theorem akTokSeen_md (γa : auth.AuthNames) (who : GoString) (conn : Loc) (c : GrpcMd) (md : GrpcMd)
-    (hout : c = akOut who) :
+    (hout : c = akOut who) (Em : CoPset) (hEc : (↑grpcConnN : CoPset) ⊆ Em) :
     clientAttemptMd conn c md ⊢
-      attemptTokOk (GF := GF) conn (akTokP γa who) -∗ akTokSeen γa who (auth.mdTokenOf md) := by
+      attemptTokOk (GF := GF) conn (akTokP γa who) ={Em}=∗ akTokSeen γa who (auth.mdTokenOf md) := by
   subst hout
-  exact akTokSeen_attempt γa who conn md
+  exact akTokSeen_attempt γa who conn md Em hEc
 
 end attempts
 
