@@ -261,7 +261,9 @@ LEAN_FIRST = {
                  "_root_.Perennial.go_etcd_io.etcd.pkg.v3 go_uber_org go_etcd_io.raft.v3",
                  "go_etcd_io.etcd.server.v3.etcdserver.Assumptions",
                  "The etcd server's proofs (the consistent index and the apply thread)",
-                 [""]),
+                 # (ax-codec, 2026-12-03) and `Net/`'s `models.lab/pbcodec` specs, which leasepb's
+                 # generated `PbModel*` methods call (`schema.MustUnsafePutLease`)
+                 ["", "Net"]),
     "--concurrency": ("link-lean-first-concurrency.txt",
                       "go_etcd_io.etcd.client.v3.concurrency go_etcd_io.etcd.api.v3",
                       "go_etcd_io.etcd.client.v3.concurrency.Assumptions",
@@ -873,7 +875,7 @@ if sys.argv[1:2] == ["--bbolt"]:
 LEAN_FIRST["--mvccfull"] = ("link-lean-first-mvccfull.txt",
                             "github_com.mit_pdos.etcd_grove.examples.mvccfull",
                             "github_com.mit_pdos.etcd_grove.examples.mvccfull.Assumptions",
-                            "mvcc's full tester's proofs (`examples/mvccfull`)", [""])
+                            "mvcc's full tester's proofs (`examples/mvccfull`)", ["", "Net"])
 # Kubernetes' conditional authorization (KEP-5681: k8s.io/apiserver's pkg/authorization/{authorizer,
 # union}) and its driver (examples/k8s/authz, 2026-11-19): the three packages' specs, the trust
 # boundary of the opaque callees (axioms), Perennial's results as `=` terms

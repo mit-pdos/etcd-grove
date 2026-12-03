@@ -55,7 +55,12 @@ translate = ["!*", "UnsafeReadConsistentIndex", "ReadConsistentIndex", "UnsafeUp
   # binary's version and the migration plan it builds (migration.go's `newPlan`, `trimToMinor`,
   # `newMigrationStep`, schema.go's `schemaChangesForVersion`)
   "Validate", "unsafeValidate", "UnsafeDetectSchemaVersion", "UnsafeReadStorageVersion",
-  "localBinaryVersion", "newPlan", "trimToMinor", "newMigrationStep", "schemaChangesForVersion"]
+  "localBinaryVersion", "newPlan", "trimToMinor", "newMigrationStep", "schemaChangesForVersion",
+  # (ax-codec, 2026-12-03) the lease records' write and read (lease.go: `MustUnsafePutLease`,
+  # `MustUnsafeGetAllLeases` with its closure's `bytesToLeaseID`), with bodies: proved over the protobuf
+  # model's `proto.Marshal`/`Unmarshal` (dispatching to leasepb's generated `PbModel*` methods) instead
+  # of trust-boundary axioms (notes/ax-codec.md)
+  "MustUnsafePutLease", "MustUnsafeGetAllLeases", "bytesToLeaseID"]
 # (etcd-grove#32, 2026-11-23) the `init` function trusted: a model that does nothing
 # (TrustedCode/go_etcd_io/etcd/server/v3/storage/schema.lean; until then names-only, the axiom `initFuncsOk`)
 trusted = ["init.0"]

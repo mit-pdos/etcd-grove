@@ -86,7 +86,6 @@ opaque grpcRepModelOf
 opaque grpcReqModelOf
 opaque grpcSrvPI
 opaque http.urlHostOk
-opaque lease.leaseEnc
 opaque leasePeersOk
 opaque metadata.transportMDRaw
 opaque mvcc.kvEncode

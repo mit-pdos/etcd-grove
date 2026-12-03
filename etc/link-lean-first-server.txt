@@ -131,7 +131,20 @@ heap_down:
 heap_Push: heap_up
 heap_Fix: heap_down heap_up
 version_LessThan: v3_Version__LessThan
-schema_MustUnsafePutLease:
+# (ax-codec, 2026-12-03) the lease's protobuf encoding over the model (proto.Marshal, pbgen's Lease)
+proto_growcap:
+pbcodec_SizeVarint:
+pbcodec_AppendVarint:
+pbcodec_AppendTag: pbcodec_AppendVarint
+leasepb_Lease__PbModelSize: pbcodec_SizeVarint =_root_.Perennial.sync.atomic.wp_LoadInt32 =_root_.Perennial.sync.atomic.wp_StoreInt32
+leasepb_Lease__PbModelAppend: pbcodec_AppendTag pbcodec_AppendVarint
+leasepb_Lease__PbModelIsInit:
+leasepb_Lease__PbModelIsNil:
+proto_modelOfLease:
+proto_modelEmptyBytesLease: leasepb_Lease__PbModelIsNil
+proto_modelMarshalLease: proto_growcap leasepb_Lease__PbModelSize leasepb_Lease__PbModelAppend leasepb_Lease__PbModelIsInit
+proto_MarshalLease: proto_modelOfLease proto_modelMarshalLease proto_modelEmptyBytesLease
+schema_MustUnsafePutLease: schema_leaseIDToBytes proto_MarshalLease
 lease_LeaseQueue__Len:
 lease_LeaseQueue__Less:
 lease_LeaseQueue__Swap:

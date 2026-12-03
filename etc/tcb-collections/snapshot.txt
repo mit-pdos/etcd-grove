@@ -65,7 +65,6 @@ axiom proto.UnmarshalPb.wp_proof
 axiom rafthttp.addPeerToProber.wp_proof
 axiom reflect.DeepEqual.wp_proof_pgidSet
 axiom schema.MustUnsafeGetAllLeases.wp_proof
-axiom schema.MustUnsafePutLease.wp_proof
 axiom schema.MustUnsafeSaveConfStateToBackend.wp_proof
 axiom semver.NewVersion.wp_proof
 axiom semver.semverValid_simple
@@ -103,7 +102,6 @@ opaque http.respWriter
 opaque http.urlHostOk
 opaque http.urlOf
 opaque io.pipeW
-opaque lease.leaseEnc
 opaque lease.leasesNoExpiry
 opaque membership.memBucketsOk
 opaque membership.membersOf

@@ -402,6 +402,10 @@ public import Proof.go_etcd_io.etcd.server.v3.lease.lessor__unsafeLeases
 public import Proof.go_etcd_io.etcd.server.v3.lease.newLeaseExpiredNotifier
 public import Proof.go_etcd_io.etcd.server.v3.lease.newLessor
 public import Proof.go_etcd_io.etcd.server.v3.lease.leasehttp.RenewHTTP
+public import Proof.go_etcd_io.etcd.server.v3.lease.leasepb.Lease__PbModelAppend
+public import Proof.go_etcd_io.etcd.server.v3.lease.leasepb.Lease__PbModelIsInit
+public import Proof.go_etcd_io.etcd.server.v3.lease.leasepb.Lease__PbModelIsNil
+public import Proof.go_etcd_io.etcd.server.v3.lease.leasepb.Lease__PbModelSize
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.marshalWALMetadata
 public import Proof.math.Ceil
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.ClusterOptions__applyOpts
@@ -462,6 +466,7 @@ public import Proof.github_com.prometheus.client_golang.prometheus.HistogramVec_
 public import Proof.github_com.prometheus.client_golang.prometheus.gauge__Set
 public import Proof.google_golang_org.protobuf.proto.MarshalAppendPb
 public import Proof.google_golang_org.protobuf.proto.MarshalIRR
+public import Proof.google_golang_org.protobuf.proto.MarshalLease
 public import Proof.google_golang_org.protobuf.proto.MarshalPb
 public import Proof.google_golang_org.protobuf.proto.MarshalRole
 public import Proof.google_golang_org.protobuf.proto.MarshalUser
@@ -470,6 +475,10 @@ public import Proof.google_golang_org.protobuf.proto.SizeMessage
 public import Proof.google_golang_org.protobuf.proto.UnmarshalPb
 public import Proof.google_golang_org.protobuf.proto.UnmarshalRole
 public import Proof.google_golang_org.protobuf.proto.UnmarshalUser
+public import Proof.google_golang_org.protobuf.proto.growcap
+public import Proof.google_golang_org.protobuf.proto.modelEmptyBytesLease
+public import Proof.google_golang_org.protobuf.proto.modelMarshalLease
+public import Proof.google_golang_org.protobuf.proto.modelOfLease
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.quorum
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.raftConfig
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.raftNode__ReadIndex
@@ -1546,9 +1555,49 @@ theorem lease.Lease.wp_forever :
     lease.Lease.forever.spec (GF := GF) (hG := hG) :=
   lease.Lease.forever.wp_proof
 
+theorem schema.wp_leaseIDToBytes :
+    schema.leaseIDToBytes.spec (GF := GF) (hG := hG) :=
+  schema.leaseIDToBytes.wp_proof binary.bigEndian.wp_PutUint64
+
+theorem proto.wp_modelOfLease :
+    proto.modelOfLease.spec (GF := GF) (hG := hG) :=
+  proto.modelOfLease.wp_proof
+
+theorem proto.wp_growcap :
+    proto.growcap.spec (GF := GF) (hG := hG) :=
+  proto.growcap.wp_proof
+
+theorem leasepb.Lease.wp_PbModelSize :
+    leasepb.Lease.PbModelSize.spec (GF := GF) (hG := hG) :=
+  leasepb.Lease.PbModelSize.wp_proof models_lab.pbcodec.wp_SizeVarint _root_.Perennial.sync.atomic.wp_LoadInt32 _root_.Perennial.sync.atomic.wp_StoreInt32
+
+theorem leasepb.Lease.wp_PbModelAppend :
+    leasepb.Lease.PbModelAppend.spec (GF := GF) (hG := hG) :=
+  leasepb.Lease.PbModelAppend.wp_proof models_lab.pbcodec.wp_AppendTag models_lab.pbcodec.wp_AppendVarint
+
+theorem leasepb.Lease.wp_PbModelIsInit :
+    leasepb.Lease.PbModelIsInit.spec (GF := GF) (hG := hG) :=
+  leasepb.Lease.PbModelIsInit.wp_proof
+
+theorem proto.wp_modelMarshalLease :
+    proto.modelMarshalLease.spec (GF := GF) (hG := hG) :=
+  proto.modelMarshalLease.wp_proof proto.wp_growcap leasepb.Lease.wp_PbModelSize leasepb.Lease.wp_PbModelAppend leasepb.Lease.wp_PbModelIsInit
+
+theorem leasepb.Lease.wp_PbModelIsNil :
+    leasepb.Lease.PbModelIsNil.spec (GF := GF) (hG := hG) :=
+  leasepb.Lease.PbModelIsNil.wp_proof
+
+theorem proto.wp_modelEmptyBytesLease :
+    proto.modelEmptyBytesLease.spec (GF := GF) (hG := hG) :=
+  proto.modelEmptyBytesLease.wp_proof leasepb.Lease.wp_PbModelIsNil
+
+theorem proto.wp_MarshalLease :
+    proto.MarshalLease.spec (GF := GF) (hG := hG) :=
+  proto.MarshalLease.wp_proof proto.wp_modelOfLease proto.wp_modelMarshalLease proto.wp_modelEmptyBytesLease
+
 theorem schema.wp_MustUnsafePutLease :
     schema.MustUnsafePutLease.spec (GF := GF) (hG := hG) :=
-  schema.MustUnsafePutLease.wp_proof
+  schema.MustUnsafePutLease.wp_proof schema.wp_leaseIDToBytes proto.wp_MarshalLease
 
 theorem lease.lessor.wp_scheduleCheckpointIfNeeded :
     lease.lessor.scheduleCheckpointIfNeeded.spec (GF := GF) (hG := hG) :=
@@ -1573,10 +1622,6 @@ theorem lease.Lease.wp_TTL :
 theorem sort.StringSlice.wp_Sort :
     sort.StringSlice.Sort.spec (GF := GF) (hG := hG) :=
   sort.StringSlice.Sort.wp_proof
-
-theorem schema.wp_leaseIDToBytes :
-    schema.leaseIDToBytes.spec (GF := GF) (hG := hG) :=
-  schema.leaseIDToBytes.wp_proof binary.bigEndian.wp_PutUint64
 
 theorem schema.wp_UnsafeDeleteLease :
     schema.UnsafeDeleteLease.spec (GF := GF) (hG := hG) :=
