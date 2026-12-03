@@ -373,6 +373,9 @@ def srvDiskImageAt (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) (S 
     -- area `a`, with the area's share (the stopped WAL's, `srvStop.imagePart`'s), which the restart lends `bootstrap`
     (∃ (Hs : WalHist) (a : WalA GF), srvFilesCHA dd id σ Hs D a ∗ (∃ qp, walAreaHeld a qp) ∗
       walDanglingValid γ.cl (γ.snapLoc id) Hs) ∗
+    -- (AR-10 graceful rows, 2026-12-03; coordinator-E #50 7394149881) the data and member directories as a restart's
+    -- `TouchDirAll`s take them (the stop's slot's, `srvStop.imagePart`), which the restart hands `bootstrap`
+    srvRestartDirs dd ∗
     -- (restart S6a, (b′)) the member's snapshot directory: the invariant its first start allocated
     -- (at raft's names for the member, its images' certificate the cluster's auth mode's), and the
     -- member's removal counter, at most one past the image's index; (S6a-2) the invariant's
@@ -898,7 +901,10 @@ def bootOkR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft)
     -- (restart S6 B2, 2026-11-14) the backend's file at the backend path (`bootOk`'s; Go: both paths
     -- open the backend in the shared `bootstrapBackend(cfg, haveWAL)` at `cfg.BackendPath()`), for
     -- the snapshot path's `srvSnapRes`
-    "#Hbfile" ∷ backend.bFile d.γB (config.backendPathOf cfg.DataDir'))
+    "#Hbfile" ∷ backend.bFile d.γB (config.backendPathOf cfg.DataDir') ∗
+    -- (AR-10 graceful rows, 2026-12-03; coordinator-E #50 7394149881) the data and member directories as a
+    -- restart's `TouchDirAll`s take them (`srvRestartDirs`), for the graceful image (restart: the restart core keeps the probe claims `TouchDirAll` returns)
+    "HrDirs" ∷ srvRestartDirs cfg.DataDir')
     -- (R-D1, 2026-11-04) no row for the error paths' close: `bootstrappedServer.Close` is
     -- translated and proved (`bootstrappedServer.Close.spec`, one-shot: it takes the backend's whole
     -- open token), and `NewServer`'s proof reassembles what it takes; until then the opaque
@@ -1017,6 +1023,8 @@ def bootstrapRestartContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
         -- (AR-10 graceful rows, option A, 2026-12-03; coordinator-E #50 7392699907) at a named WAL area `a`,
         -- with the area's share (lent to `bootstrap`; `bootOkR`'s `wal.restartOk` holds it at the reopened WAL)
         srvFilesCHA cfg.DataDir' id σ Hs D a ∗ (∃ qp, walAreaHeld a qp) ∗
+        -- (AR-10 graceful rows, 2026-12-03) the data and member directories, lent (`bootOkR`'s `HrDirs` gives them back)
+        srvRestartDirs cfg.DataDir' ∗
         -- (B2, bootstrap restart S5, 2026-12-03) the boot thread's token, lent for the backend pool's read
         -- (`buildConfStateFromV3store`) and given back
         threadTok }}
@@ -1055,6 +1063,8 @@ def bootstrapRestartContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
         bootCfgRO cfg U ∗ memStorRegAuth M ∗
         -- (AR-10 graceful rows, option A) as case 1's
         srvFilesCHA cfg.DataDir' id σ Hs D a ∗ (∃ qp, walAreaHeld a qp) ∗
+        -- (AR-10 graceful rows, 2026-12-03) the data and member directories, lent (`bootOkR`'s `HrDirs` gives them back)
+        srvRestartDirs cfg.DataDir' ∗
         storage.snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') j) Ds R' ∗ threadTok }}
       (App (Val (@! bootstrap)) (Val #cfg))
     {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); threadTok ∗
