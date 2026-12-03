@@ -888,3 +888,40 @@ Verified: full build 20261203-000101-2297681 (green), `tcb-report --check` match
 
 **Next:** retire the `sorry` (T10 / D6 T4: `i < σ.b`, `i < bootLen`, `σ.commit < i`); link `wp_proofCanon`
 (`specRAtK` from `wp_proofRAt_keeps`, `specArmF` from `wp_proofArmF`) once wanted; the dist arm `specArmC_dist`.
+
+## CS-25 (2026-12-03, agent CS-25 of etcd-grove-03): the received-snapshot window proved; `σ.commit < i` surveyed
+
+**START HERE.**
+- **Done** (`03289ec2ef`): the case `i < σ.b` (with `bootLen ≤ i`) of `NewServer.wp_proofArmC`. CS-16's plan (a graceful
+  image at `j = σ.b` over `Ds`, a companion `bootstrapAtR_of_crash_snap`) is **false in Lean** and not needed: the
+  image's files row is `srvFilesCHA … D a` (`backend.fileHolds (backendPathOf dd) D`), the disk's backend file, which
+  an image over `Ds` would need at `Ds`. Instead: `wal.stopImage` asks only `i ≤ σ.commit` (no `σ.b ≤ i`), the image
+  keeps `snapRowB2` in both cases, and `wp_proofRAt_keeps` already proves its second case (`bootstrap`'s `.snap.db`
+  recovery, `NewServerR.lean` "the second case"), at the image's own `(σ, i, A, D)`. So `srvCrashImageAt_disk`
+  (`NewServerRAt.lean`) now splits on `i ≤ σ.commit ∧ bootLen ≤ i` only (`hb` and the `snapRowB2` elimination
+  dropped; its sole user is `wp_proofArmC`); `i < σ.b` gives `i ≤ σ.commit` from `walReadFacts`' `σ.b ≤ σ.commit`.
+  `bootstrapAtR_of_crash` unchanged (its case 2 already passes the crash contract's case 2 through).
+- **The one `sorry`** (`NewServerCrash.lean`, `wp_proofArmC`'s last bullet) now covers exactly
+  `σ.commit < uint.nat i ∨ uint.nat i < γ.cl.bootLen` (stated as `_hcase` before it). The overlap `i < σ.b ∧ i < bootLen`
+  is in it (an image at `i` needs `bootLen ≤ i`; CS-16's (c) `bootLen ≤ σ.b` would not help, as the image stays at `i`).
+- Verified: full build 20261203-002612-2414168 (green), `tcb-report --check` matches (370/0/89). No WIP.
+
+**Survey, `σ.commit < i` against today's code (no proof).** CS-16's row (and `etcd-dist-d6.md` T4 round 4) is stale:
+it assumed the fork's keep guard (`applySnapshot.specKeep`), reverted 2026-11-27 for the boot fix (option D: the fork's
+`bootstrappedWAL.catchUpWithBackend`, `bootstrap.go:761`, `Save`s the HardState at `ci`, or `SaveSnapshot(ci)` + `Save`,
+when the backend is ahead). The plan of record is `notes/keepguard-optD/t10-t4-impact.md` §§3-4. Today: the term row is
+in (`srvCIPair γ.cl i (metaTermOf D)` in image and contracts, keepfix-d); `catchUpWithBackend.spec` covers only
+`ci ≤ commit`; `bootstrapCrashContract` case 1 still asks `i ≤ σ.commit` (row 3 F2: it excluded the ahead case). Steps:
+1. **Contract** (hard stop, statement + review + Upamanyu; S5's worker owns the texts): a crash-contract case for
+   `σ.commit < i` with the post `bootOkR` at `σ' = bootFix σ i t cs` (A: `σ'.commit = i`; B: snapshot record at `i`,
+   `σ'.b = σ'.commit = σ'.last = i`), the `raftState S → S'` handoff inside it (impact §3.1: raw `raftState` in the
+   pre and the raft boot law, or an `rnDurK` step), its mid-`bootstrap` crash slot reading back `σ` or `σ'`.
+2. **raft boot law** (impact §4.1; raft's API, regenerated copies): a vacant node moves `S` to `S'` (A: commit `ci`;
+   B: base `(t, ci)`, no entries) given a committed log through `ci` with term `t`.
+3. **`catchUpWithBackend.specAhead`** (the ahead branch: `Save`/`SaveSnapshot`/`Sync` on the read handle) and
+   `wal.restartOk` producible after those writes (impact §3.7).
+4. **`bootstrapAtR`/`specRAtK` split `σ`**: the files and `bootstrap`'s input at `σ` (history `Hs`), the restart at `σ'`
+   (`wp_proofRG` uses `wal.stopImage_elim`'s facts before the call and after it: rebind after; impact §3.2). Same
+   shape problem as above (files row vs restart witnesses), so a parameter, not an instance.
+5. Then `σ.commit < i ∧ bootLen ≤ i` closes as the proved case at `σ'`; `i < bootLen` stays (CS-16's row 2: `specRAtK`
+   generalized to drop `bootLen ≤ i`).
