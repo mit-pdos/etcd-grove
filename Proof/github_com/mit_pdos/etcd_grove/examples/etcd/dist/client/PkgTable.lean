@@ -901,18 +901,18 @@ theorem getIsPkgInit_wf : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove
     refine And.intro ?_ ?_
     · rfl
     exact ⟨h12, h5, h11, h47, h10, h143, h22, h101, h145, h154, h153, h18, h43, h23, h91, h116, h6, h155, h69, h104, h105, True.intro⟩
-  have h157 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.server.v3.lease.leasepb (getIsPkgInit (GF := GF)) := by
-    refine And.intro ?_ ?_
-    · rfl
-    exact ⟨h104, h56, h57, h6, True.intro⟩
-  have h158 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.server.v3.storage.schema (getIsPkgInit (GF := GF)) := by
-    refine And.intro ?_ ?_
-    · rfl
-    exact ⟨h47, h144, h62, h104, h23, h92, h156, h101, h117, h141, h22, h157, h137, h138, True.intro⟩
-  have h159 : GetIsPkgInitProp pkg_id.encoding.json (getIsPkgInit (GF := GF)) := by
+  have h157 : GetIsPkgInitProp pkg_id.encoding.json (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
     exact ⟨h10, h19, True.intro⟩
+  have h158 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.server.v3.lease.leasepb (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h104, h56, h57, h6, True.intro⟩
+  have h159 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.server.v3.storage.schema (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h47, h144, h62, h104, h23, h92, h156, h101, h117, h141, h157, h22, h158, h137, h139, h138, True.intro⟩
   have h160 : GetIsPkgInitProp pkg_id.bufio (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
@@ -968,11 +968,11 @@ theorem getIsPkgInit_wf : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove
   have h173 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h164, h92, h159, h22, h116, h43, h10, h11, h137, h143, h47, h138, h117, h165, h139, h170, h166, h5, h171, h172, True.intro⟩
+    exact ⟨h164, h92, h157, h22, h116, h43, h10, h11, h137, h143, h47, h138, h117, h165, h139, h170, h166, h5, h171, h172, True.intro⟩
   have h174 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h137, h117, h173, True.intro⟩
+    exact ⟨h137, h47, h138, h139, h117, h173, True.intro⟩
   have h175 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.pkg.v3.ioutil (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
@@ -1008,7 +1008,7 @@ theorem getIsPkgInit_wf : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove
   have h183 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h10, h6, h144, h158, True.intro⟩
+    exact ⟨h10, h6, h144, h159, True.intro⟩
   have h184 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
@@ -1032,7 +1032,7 @@ theorem getIsPkgInit_wf : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove
   have h189 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.server.v3.storage (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h22, h36, h118, h47, h161, h136, h176, h144, h158, h166, h10, h62, h183, h143, h140, h104, h137, h188, h187, True.intro⟩
+    exact ⟨h22, h36, h118, h47, h161, h136, h176, h144, h159, h166, h10, h62, h183, h143, h140, h104, h137, h188, h187, True.intro⟩
   have h190 : GetIsPkgInitProp pkg_id.k8s_io.utils.third_party.forked.golang.btree (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
@@ -1068,7 +1068,7 @@ theorem getIsPkgInit_wf : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove
   have h198 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.server.v3.lease (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h40, h10, h11, h157, h144, h158, h197, h12, h5, h116, h137, h47, h104, h138, h143, True.intro⟩
+    exact ⟨h40, h10, h11, h158, h144, h159, h197, h12, h5, h116, h137, h47, h104, h138, h143, True.intro⟩
   have h199 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.pkg.v3.schedule (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
@@ -1076,7 +1076,7 @@ theorem getIsPkgInit_wf : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove
   have h200 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h77, h123, h185, h78, h10, h47, h144, h158, h190, h23, h5, h22, h12, h103, h196, h198, h40, h11, h62, h141, h199, h92, h140, h143, h113, h194, h145, True.intro⟩
+    exact ⟨h77, h123, h185, h78, h10, h47, h144, h159, h190, h23, h5, h22, h12, h103, h196, h198, h40, h11, h62, h141, h199, h92, h140, h143, h113, h194, h145, True.intro⟩
   have h201 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.pkg.v3.runtime (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
@@ -1100,7 +1100,7 @@ theorem getIsPkgInit_wf : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove
   have h206 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3alarm (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h10, h47, h104, h117, h144, h158, True.intro⟩
+    exact ⟨h10, h47, h104, h117, h144, h159, True.intro⟩
   have h207 : GetIsPkgInitProp pkg_id.github_com.jonboulle.clockwork (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
@@ -1132,11 +1132,11 @@ theorem getIsPkgInit_wf : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove
   have h214 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.server.v3.storage.schema.snapshotmeta (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h159, h22, h127, h47, h117, h173, h144, h166, True.intro⟩
+    exact ⟨h157, h22, h127, h47, h117, h173, h144, h166, True.intro⟩
   have h215 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.server.v3.etcdserver (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h12, h137, h104, h138, h139, h158, h159, h5, h22, h19, h115, h36, h43, h11, h140, h47, h62, h161, h117, h136, h174, h173, h182, h176, h134, h183, h184, h189, h144, h188, h170, h166, h18, h10, h200, h143, h201, h127, h106, h202, h40, h6, h133, h203, h165, h177, h199, h196, h204, h156, h205, h178, h206, h208, h210, h211, h212, h198, h213, h214, h91, h191, h194, h155, h209, True.intro⟩
+    exact ⟨h12, h137, h104, h138, h139, h159, h157, h5, h22, h19, h115, h36, h43, h11, h140, h47, h62, h161, h117, h136, h174, h173, h182, h176, h134, h183, h184, h189, h144, h188, h170, h166, h18, h10, h200, h143, h201, h127, h106, h202, h40, h6, h133, h203, h165, h177, h199, h196, h204, h156, h205, h178, h206, h208, h210, h211, h212, h198, h213, h214, h91, h191, h194, h155, h209, True.intro⟩
   have h216 : GetIsPkgInitProp pkg_id.google_golang_org.grpc.reflection (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl

@@ -16,8 +16,11 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.Base
 public import Proof.github_com.Masterminds.semver.v3.Init
+public import Proof.go_etcd_io.etcd.api.v3.version.Init
 public import Proof.go_etcd_io.etcd.client.pkg.v3.types.Init
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.Init
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.version.Init
+public import Proof.go_uber_org.zap.Init
 public import Proof.github_com.prometheus.client_golang.prometheus.Registry
 public import Proof.runtime.PkgInitRes
 

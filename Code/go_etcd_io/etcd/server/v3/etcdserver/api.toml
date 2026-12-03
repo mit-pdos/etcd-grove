@@ -6,11 +6,16 @@
 # (prove-ps2-cap, 2026-11-23) `IsCapabilityEnabled` with its body, and the lock it read-locks
 # (`enableMapMu`; until then the trust-boundary axiom `api.IsCapabilityEnabled.wp_proof`).
 translate = ["!*", "V3rpcCapability", "AuthCapability", "capabilityMaps", "enabledMap", "init.0",
-  "enableMapMu", "IsCapabilityEnabled"]
+  "enableMapMu", "IsCapabilityEnabled",
+  # (recover-proof, 2026-12-03, notes/recover-proof.md R-B4) `UpdateCapability` (`RaftCluster.Recover`'s
+  # and `SetVersion`'s `onSet`) with its body, and the variable it keeps
+  "UpdateCapability", "curVersion"]
 # The packages `Cluster`'s methods name (types.ID, *membership.Member, *semver.Version), so that
 # the interface type is translated (v3rpc's newHeader calls `s.Cluster().ID()` through it).
 imports = ["!*", "go.etcd.io/etcd/client/pkg/v3/types",
-  "go.etcd.io/etcd/server/v3/etcdserver/api/membership", "github.com/Masterminds/semver/v3"]
+  "go.etcd.io/etcd/server/v3/etcdserver/api/membership", "github.com/Masterminds/semver/v3",
+  # (recover-proof, R-B4) `UpdateCapability`'s callees
+  "go.uber.org/zap", "go.etcd.io/etcd/api/v3/version", "go.etcd.io/etcd/server/v3/etcdserver/version"]
 
 # translate the definitions of all type declarations goose supports
 translate_types = true

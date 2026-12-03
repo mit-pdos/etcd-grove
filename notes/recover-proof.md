@@ -146,6 +146,20 @@ Without B1-B3, translating and proving B4 alone does not retire the axiom, so no
     pass `Hdg` (a one-line change in each arm, in the S5 session's file); the first-start arm's
     `rcLockInv_boot` takes the field; every proof that opens the lock and closes it again carries it
     (they frame it; the ones that destructure `rcLockInv` by name need one more pattern).
+  **Second form, approved (#50 7368209295): `Recover.spec` takes `∃ dp, downgradeInfo ↦ dp ∗ (dp =
+  null ∨ ∃ di, dp ↦ di)` in its pre and returns it at the new value. Not applied: it does not avoid
+  the stronger bootstrap claim (found 2026-12-03).** `Recover.spec` is not only `Finalize`'s: through
+  `membership.RaftCluster.wp_Recover` (`etcdserver/Link.lean:2920`) it is a callee of
+  `EtcdServer.applySnapshot.wp_proof` (`EtcdServer__applySnapshot.lean:88, 438`; `SnapApplyWalk.lean:135`,
+  the call at `:1004`), the apply thread's snapshot path in the running server, linked into the
+  server's exported results. There the field would have to come from the apply thread's resources
+  (`srvObjsOn`'s `clusterBeOn`, or a new row), which come from `bootOk`'s `HclBe`, i.e. from the posts of
+  the axioms `bootstrap.wp_proofOne`/`wp_proofRestart`/`wp_proofUnserved`/`wp_proof_dist`: those posts
+  would claim the field, the same strengthening as the first form. (`Finalize`'s restart arm calls
+  `Recover.specFolded`, PROPOSED, whose owned case already takes the field; its shared case, derived
+  from `Recover.spec` by `specFolded_shared`, would need the field too.) The only form that adds no
+  axiom claim is one where `applySnapshot`'s proof gets the field without `bootOk`, which none of the
+  current resources give.
 - **R-B3**: option (b), jsongen's same-package mode on `membership.Member`. Checked: **already done**,
   #24 J3 (2026-11-23): `etc/goose.py`'s etcd project has `jsonmodel_roots` for `Member`,
   `RaftAttributes`, `Attributes`, `ConfigChangeContext`, and `Member.JSONModelUnmarshal` is translated
@@ -153,7 +167,21 @@ Without B1-B3, translating and proving B4 alone does not retire the axiom, so no
   (`jdecMember_ConfigChangeContext`). So `Member` is in jsongen's subset; what is left is translating
   `readMembersFromBackend`/`snapshotmeta.ReadMembers` and proving them over the model's `json.Unmarshal`
   (a standalone `Member.JSONModelUnmarshal` spec, from the existing `jdecMember` pieces). Not started.
-- **R-B4**: translate and prove the four callees. Not started.
+  **Then found (2026-12-03): `snapshotmeta.ReadMembers` is outside the model, so STOPPED for (a).**
+  `ReadMembers` decodes with `m := &membership.Member{ID: memberID}; json.Unmarshal(v, &m)`: the target
+  is a `**Member`. The model's `Unmarshal` (`models/encoding/json/v2_decode.go:110`) calls the value's
+  own `JSONModelUnmarshal` when its dynamic type has one, else the registered codec; `**Member`'s method
+  set is empty (the same-package methods are on `*Member`), and etcd registers no codec (the same-package
+  mode emits none), so `getCodec` is `stuck()` (`model.go:133`). jsongen cannot help as configured: a
+  pointer root is refused (`jsongen_core.py:700`, "a pointer type (name the type: the codec covers T and
+  *T)"; the `*T` case of a codec is exactly the `**T` target, but only a registered codec has it). So a
+  proof of `ReadMembers` over the model is impossible, and **translating `readMembersFromBackend`/
+  `ReadMembers` with bodies would make the axiom `MustReadMembersFromBackend.wp_proof` false of the
+  model** (its body would reach `stuck`): not translated. Choices: (a) strengthen the axiom (the
+  fallback; needs the coordinator's go-ahead and an axiom-review entry), or change the model's dispatch
+  (a jsongen change: e.g. the same-package mode also registering a codec for its roots, whose `*T` case
+  covers the `**T` target) — a change to a trusted generator, for a decision.
+- **R-B4**: translate and prove the four callees. In progress (below).
 
 ## If decided
 

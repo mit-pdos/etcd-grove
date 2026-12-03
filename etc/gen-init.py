@@ -4990,7 +4990,9 @@ trust-boundary axioms `opaqueInitsOk` and `initFuncsOk`), and makes the fact fro
 read-only, and the fresh lock (`capInit_alloc`).''',
     alloc_types={'capabilityMaps': 'Loc', 'enabledMap': 'Loc',
                  # (prove-ps2-cap, 2026-11-23) the lock `IsCapabilityEnabled` read-locks
-                 'enableMapMu': '_root_.Perennial.sync.RWMutex'},
+                 'enableMapMu': '_root_.Perennial.sync.RWMutex',
+                 # (recover-proof, 2026-12-03) `UpdateCapability`'s current version (nil at first)
+                 'curVersion': 'Loc'},
     before={'capabilityMaps': ['try wp_auto',
         f'wp_apply (wp_map_make1 (K := GoString) (V := Loc) go.string (go.GoType.MapType {_API}.Capability.ty go.bool)) as %mcm Hcm',
         'try wp_auto'] + [l for k in range(9) for l in
