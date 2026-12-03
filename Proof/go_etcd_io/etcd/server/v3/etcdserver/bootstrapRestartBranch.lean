@@ -198,12 +198,12 @@ theorem bootstrap.wp_proofRestartBranchAt (Fw : WalA GF → w64 → w64 → Stor
     (hWrap : fmt.ErrorfWrap.spec (GF := GF) (hG := hG)) :
     bootstrap.specRestartBranchAt (GF := GF) (hG := hG) nt Fw Ph Tk := by
   intro _ cfg U γ id N dir ps σ Hs i L D M a hFw Hvs Hvsb Hpsne Hpsnd Hps0 Hidps Hlog Hbl Hbeq Hid HidOk Hdir Hpure Hsot
-  obtain ⟨Hbi, Hic, Hrf, Hbc, Hb0, Hbi', Hcok, Hfnc, Hwd, Hdb, Hwb, Hst, Hcv, Hit, HM, Hbnd⟩ := Hpure
+  obtain ⟨Hbi, Hic, Hrf, Hbc, Hb0, Hbi', Hcok, Hfnc, Hwd, Hdb, Hwb, Hst, Hcv, Hit, Hbnd⟩ := Hpure
   haveI : ThreadBoundLe GF (2 ^ 29) := ⟨by have := Hbnd; unfold backend.rdPoolN at this; omega⟩
   haveI inj : go.BasicIntoValInj := inferInstance
   iintro #Hpkg Himg #Hpair
   icases Himg with ⟨%γk, %A, %u, ⟨%Hk0, %HI, -⟩, -⟩
-  wp_start as ⟨#Hzlg, Hfg, Hvoff, #Hro, Hrauth, ⟨⟨%cid, %Hadir, Hfw⟩, Hbf⟩, ⟨%qp, Harea⟩, #Htp, Hdirs, Hsd,
+  wp_start as ⟨#Hzlg, Hfg, Hvoff, #Hro, Hrauth, HMc, ⟨⟨%cid, %Hadir, Hfw⟩, Hbf⟩, ⟨%qp, Harea⟩, #Htp, Hdirs, Hsd,
     ⟨%x, #Hph, Htake⟩, Htok⟩
   ihave %Hlgnn := zapLoggerOk_ne_null cfg.Logger' $$ Hzlg
   icases walAreaHeld_facts a qp $$ Harea with ⟨Harea, %Hfacts⟩
@@ -614,7 +614,9 @@ theorem bootstrap.wp_proofRestartBranchAt (Fw : WalA GF → w64 → w64 → Stor
     rw [Hccm.1]
     exact v3ConfStateIs_of_keys D (backend.rbData d.P D) (membersDecode_rbData_of_image d HI)
       (rbData_members d D) keys Hkeys Hknd
-  have hM : M.lookup bv.storage' = none := by subst HM; rfl
+  -- (AR-10 graceful, 2026-12-03; until then from the premise `M = ∅`) the rebuilt storage's own cell is none of
+  -- the registered storages' (`bootRaftBuiltR_fresh`)
+  icases bootRaftBuiltR_fresh M _ _ _ _ _ $$ HMc Hraft with ⟨%hM, HMc, Hraft⟩
   ihave Hok := bootRestart.okR hReo hRows cfg γ id N dir σ Hs i L D M _ _ (bootstrappedStorage.mk bkl bwl) bk
     (bootstrappedWAL.mk cfg.Logger' true w hp esl bk.snapshot' mp) bc bv γA cil d cid cc.model ps a (basePair σ) σr
     qp Hadir' Hrf hM ⟨Hpsne, Hpsnd, Hps0, Hidps, Hvs, Hlog⟩ hsort (restMem_dir γ.boot L ps dir Hst Hdir) Hbcid Hbcrm
@@ -628,7 +630,7 @@ theorem bootstrap.wp_proofRestartBranchAt (Fw : WalA GF → w64 → w64 → Stor
   iright
   isplitr
   · ipureintro; rfl
-  iexact Hok
+  iframe Hok HMc
 
 /-- **The core's second case** (the `.snap.db` recovery; `Spec/.../bootstrapRestartBranch.lean`,
 `bootstrap.specRestartRecoverAt`): the first case's proof with `bootstrapBackend`'s recovery arm (the skip arm excluded
@@ -675,7 +677,7 @@ theorem bootstrap.wp_proofRestartRecoverAt (Fw : WalA GF → w64 → w64 → Sto
     bootstrap.specRestartRecoverAt (GF := GF) (hG := hG) nt Fw Ph Tk := by
   intro _ cfg U γ id N dir ps σ Hs i D j Ls Ds M R' a hFw Hvs Hvsb Hpsne Hpsnd Hps0 Hidps Hlog Hid HidOk Hdir HmD
     Hbeq Hpure
-  obtain ⟨Hij, Hjb, -, Hrf, -, Hbb, Hb0, Hcok, Hfnc, Hwd, Hdb, Hso, Hwb, Hst, Hcv, -, HDne, HM, Hbnd⟩ := Hpure
+  obtain ⟨Hij, Hjb, -, Hrf, -, Hbb, Hb0, Hcok, Hfnc, Hwd, Hdb, Hso, Hwb, Hst, Hcv, -, HDne, Hbnd⟩ := Hpure
   have Hjbase : j = σ.base.index' := by
     have : σ.b = uint.nat σ.base.index' := rfl
     simp only [uint.nat] at this Hjb
@@ -689,7 +691,7 @@ theorem bootstrap.wp_proofRestartRecoverAt (Fw : WalA GF → w64 → w64 → Sto
   haveI inj : go.BasicIntoValInj := inferInstance
   iintro #Hpkg #HpairD Himg #Hpair
   icases Himg with ⟨%γk, %A, %u, ⟨%Hk0, %HI, -⟩, -⟩
-  wp_start as ⟨#Hzlg, Hfg, Hvoff, #Hro, Hrauth, ⟨⟨%cid, %Hadir, Hfw⟩, Hbf⟩, ⟨%qp, Harea⟩, #Htp, Hsh, Hdirs,
+  wp_start as ⟨#Hzlg, Hfg, Hvoff, #Hro, Hrauth, HMc, ⟨⟨%cid, %Hadir, Hfw⟩, Hbf⟩, ⟨%qp, Harea⟩, #Htp, Hsh, Hdirs,
     Hsd, ⟨%x, #Hph, Htake⟩, Htok⟩
   ihave %Hlgnn := zapLoggerOk_ne_null cfg.Logger' $$ Hzlg
   icases walAreaHeld_facts a qp $$ Harea with ⟨Harea, %Hfacts⟩
@@ -1095,7 +1097,9 @@ theorem bootstrap.wp_proofRestartRecoverAt (Fw : WalA GF → w64 → w64 → Sto
     rw [Hccm.1]
     exact v3ConfStateIs_of_keys Ds (backend.rbData d.P Ds) (membersDecode_rbData_of_image d HI)
       (rbData_members d Ds) keys Hkeys Hknd
-  have hM : M.lookup bv.storage' = none := by subst HM; rfl
+  -- (AR-10 graceful, 2026-12-03; until then from the premise `M = ∅`) the rebuilt storage's own cell is none of
+  -- the registered storages' (`bootRaftBuiltR_fresh`)
+  icases bootRaftBuiltR_fresh M _ _ _ _ _ $$ HMc Hraft with ⟨%hM, HMc, Hraft⟩
   ihave Hok := bootRestart.okR hReo hRows cfg γ id N dir σ Hs σ.base.index' Ls Ds M _ _ (bootstrappedStorage.mk bkl bwl) bk
     (bootstrappedWAL.mk cfg.Logger' true w hp esl bk.snapshot' mp) bc bv γA cil d cid cc.model ps a (basePair σ) σr
     qp Hadir' Hrf hM ⟨Hpsne, Hpsnd, Hps0, Hidps, Hvs, Hlog⟩ hsort (restMem_dir γ.boot Ls ps dir Hst Hdir) Hbcid Hbcrm
@@ -1109,7 +1113,7 @@ theorem bootstrap.wp_proofRestartRecoverAt (Fw : WalA GF → w64 → w64 → Sto
   iright
   isplitr
   · ipureintro; rfl
-  iframe Hok HR'
+  iframe Hok HR' HMc
 
 /-- **The core at the files not torn** (`walFilesR`), from `bootstrapBackend`'s spec (`specRestartAt_R`). -/
 theorem bootstrap.wp_proofRestartBranch

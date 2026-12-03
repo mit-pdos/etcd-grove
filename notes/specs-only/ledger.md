@@ -14087,6 +14087,26 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   spec (`filepath.Join`'s), which `OpenBackend`'s body calls; both callers (`bootstrapBackend`, `applySnapshot`'s
   walk) already hold it. Then `storage.OpenBackend` is proved with its body and its axiom deleted.
 - **Decision.** etcd-grove-03, 2026-12-02 (#50). Untrusted; no axiom or `sorry`.
+
+## 2026-12-03: the bootstrap cores take the registered storages' cells in place of `M = ∅` (AR-10 graceful)
+
+- **Spec.** `bootstrap.specRestartBranchAt`, `bootstrap.specRestartRecoverAt`
+  (`Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapRestartBranch.lean`); the graceful image `srvDiskImageAt`
+  and the stop slot `srvStop.imagePart` (`InvRestart.lean`, `StopApi.lean`).
+- **Defect.** The cores' post `bootOkR … M b` registers the rebuilt storage, which needs `M !! bv.storage' = none`;
+  the cores got it from the pure premise `M = ∅`, true only after a crash (a fresh heap). The graceful restart's
+  registry is the stopped incarnation's, never empty, so the cores could not serve `bootstrapRestartContract`
+  (whose proof is the axiom `bootstrap.wp_proofRestart`).
+- **Evidence.** `notes/bootstrap-restart-s5.md`, "AR-10 graceful". Each `MemoryStorage`'s `callStats.initialState`
+  cell is owned wholly by its `memStorMeta`; `NewServer` got it back from `NodeStart` and dropped it.
+- **Change.** `memStorCells M` (`Proof/go_etcd_io/raft/v3/MemstorageInstance.lean`: the cells of `M`'s keys;
+  `memStorCells_fresh`, `memStorMeta_fresh`). The stop slot's registry row is `∃ M, memStorRegAuth M ∗ memStorCells M`
+  (a conjunct added); `srvDiskImageAt` gains the row `memStorCells M` after `memStorRegAuth M` (etcd-grove-03's
+  terms, #50 7375741699: no existing row rewritten); `srvCrashImageAt_disk` takes `M = ∅`. The cores: the premise
+  `M = ∅` dropped, the pre gains `memStorCells M`, the success disjunct gives it back (`bootRaftBuiltR_fresh`
+  gives the freshness). `bootstrapCrashContract` unchanged (its `M = ∅` gives `memStorCells ∅`).
+- **Decision.** Approved on #50: 94365971 (7386880973), coordinator-E (7386901545). Untrusted (specs and image
+  rows); no axiom, `sorry` or opaque added; `bootstrap.wp_proofRestart` unchanged.
 ## 2026-12-03: QuePaxa's `cbHidden`/`cbSingleHidden` become raft's `pbMsg` (the unknown fields frozen beside the invariant, a real size-cache carrier), so `client.ClientBatch`'s generated methods can be specified (#37 S5, helper pb37-h-cb)
 
 - **Spec.** `QuePaxa/Proof/raxos/proto/client/PbClientBatch.lean` (`cbHidden`, `cbSingleHidden`, inside `cbRoC`, the

@@ -575,7 +575,20 @@ fresh `r'`.
   graceful restart (`NewServerR`) uses `bootstrapAtR_of_restart` directly, unchanged.
 - `bootstrapRestartContract` (graceful) unchanged; `bootstrap.wp_proofRestart` stays an axiom.
 
-**AR-10 graceful (deferred): the `memStorMeta`-return route.** The graceful claim `M !! bv.storage' = none` is
+**AR-10 graceful, done (2026-12-03, branch `ar10-graceful/2026-12-03`, upamanyus worker fd2397cc; ledger
+2026-12-03).** Simpler than the route below: the `initialState` cell is in no invariant (`memStorMeta` is not
+handed to the raft loop: `NodeStart` returns it and `NewServer` dropped it), so neither the loop nor `rnStopImage`
+changes. `memStorCells M` (`MemstorageInstance.lean`) holds the registered storages' cells; the stop slot keeps
+them beside the registry (`srvStop.imagePart`), the graceful stop frames them into `srvDiskImageAt`'s new row, the
+restart inserts its storage's cell (`bootOkR`'s `HMn`), and the cores take them in place of `M = ∅`
+(`bootRaftBuiltR_fresh`). **Next (3), retiring `bootstrap.wp_proofRestart`** (94365971's design, #50 7389134989):
+`bootstrapRestartContract`'s pre becomes `bootstrapCrashContract.kept`'s (`srvFilesRTA` at a named area,
+`walAreaHeld`, `srvTermPos`, `srvRestartDirs`, the snapshot handle with its counter), the core instantiated at
+`nt = false` with kept's `Fw`/`Ph`/`Tk`, and the graceful image carries those rows (`walAreaHeld` and
+`srvRestartDirs` kept through `bootOkR` and the run to the stop; `d.cut = 0` from the producer): etcd-grove-03's
+image design, to be confirmed by 03.
+
+**AR-10 graceful (the plan, superseded by the above): the `memStorMeta`-return route.** The graceful claim `M !! bv.storage' = none` is
 true in the model (memory is never freed) but needs a witness: raftNode's stop hands back the loop's
 `memStorMeta l γs _` (owning `l.[MemoryStorage, callStats].[initialState] ↦`) per registered storage; the
 server's stop keeps it beside the registry (`srvStop.imagePart`: `∃ M, memStorRegAuth M ∗ [∗map] l ↦ _ ∈ M, ∃ n,
