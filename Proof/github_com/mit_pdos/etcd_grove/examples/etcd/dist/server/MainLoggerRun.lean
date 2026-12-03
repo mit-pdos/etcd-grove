@@ -54,11 +54,12 @@ variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions
 
 /-- **The `NewServer` step of `MainLogger.wp_runC`** (P4-11): given `serverConfig`'s post at the member's
 configuration `cv` and peer list `pl`, `proxyEnvSet`'s `noProxyEnv` and the thread token, `NewServer` at that
-configuration either fails (the token back) or builds the member at keep mode `K` and lessor name `γl`
-(`memberBuiltLK K … γl`, not yet served), its network names at the member's record `γ` and directory `dirD d`, its
+configuration either fails (the token back) or builds the member at keep mode `K` and some lessor name `γl`
+satisfying `Pl` (`memberBuiltLK K … γl`, not yet served; P4-33: `γl` existential, so that a restart can build at
+the recovered lessor's name, `Pl` pinning it where the caller knows it), its network names at the member's record `γ` and directory `dirD d`, its
 request names' KV names `kvCongr` to the view `Γ`'s. What the caller's proof of this step uses (the start's
 resources) is captured by the wand. -/
-def MainLogger.nsStepC (K : Bool) (γl : GName) (cv : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config)
+def MainLogger.nsStepC (K : Bool) (Pl : GName → Prop) (cv : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config)
     (lg : Loc) (pl : List github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Peer) (γ : SrvRaft)
     (d : Deployment) (idm : w64) (lm : lease.Mode) (Γ : DistView) : IProp GF :=
   iprop(∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (cluster : Loc) (M : GMap GoString GoSlice)
@@ -74,8 +75,8 @@ def MainLogger.nsStepC (K : Bool) (γl : GName) (cv : github_com.mit_pdos.etcd_g
     (∀ (srv : Loc) (err : GoInterface),
       ((⌜err ≠ GoInterface.nil⌝ ∗ threadTok) ∨
         (⌜err = GoInterface.nil⌝ ∗ threadTok ∗
-          ∃ (ρ : ReqNames) (E₀ : apply.AEnv GF) (γn : NetNames GF),
-            ⌜γn.N = srvNet γ ∧ γn.dir = dirD d ∧ kvCongr ρ.rd.kv Γ.kv⌝ ∗
+          ∃ (ρ : ReqNames) (E₀ : apply.AEnv GF) (γn : NetNames GF) (γl : GName),
+            ⌜γn.N = srvNet γ ∧ γn.dir = dirD d ∧ kvCongr ρ.rd.kv Γ.kv ∧ Pl γl⌝ ∗
             memberBuiltLK K srv ρ E₀ lg γn idm (2 ^ 48 - 1) false lm γl)) -∗
         Φ (PairV #srv #err)) -∗
     WP (App (Val (@! NewServer)) (Val #cfg)) {{ Φ }})
@@ -94,13 +95,14 @@ abbrev MainLogger.serveStepC [π : NetProtoGS] (K : Bool) (γl : GName) (lg : Lo
     {{ (err : GoInterface), RET #err; True }}
 
 set_option maxHeartbeats 6400000 in
-/-- **`MainLogger`'s run, generic in the keep mode `K` and the lessor name `γl`** (P4-11; `specC`'s shape,
+/-- **`MainLogger`'s run, generic in the keep mode `K` and the lessor name `γl` (chosen by the `NewServer` step)** (P4-11; `specC`'s shape,
 `notes/etcd-crash-t7.md` § "P4-10", placed as a proof-tier lemma by etcd-grove-03): auth off, the start's resources
 abstract (captured by the `NewServer` step `MainLogger.nsStepC`), the `Serve` step a hypothesis (`hServe`).
 `proxyEnvSet`, `inCluster` and `serverConfig` as `MainLogger.wp_proof`'s, then the step, then the run after
 `NewServer` at `K`: split, `Start` (`wp_Start_builtLK K`), the peer listener and handler, `ReadyNotify`, `Serve`,
-`holdForever`. `MainLogger.wp_proof`'s auth-off case is the instance `K = false`, `γl = c.ls idm`; the member's
-crash boot (P4) the instance `K = true` at a fresh `γl`. -/
+`holdForever`. The `Serve` step is taken at every lessor name `γl` satisfying `Pl`, since the `NewServer` step
+chooses it (P4-33). `MainLogger.wp_proof`'s auth-off case is the instance `K = false`, `Pl = (· = c.ls idm)`; the
+member's crash boot (P4) the instance `K = true`, `Pl = fun _ => True`. -/
 theorem MainLogger.wp_runC
     (wp_proxyEnvSet : proxyEnvSet.spec (GF := GF) (hG := hG))
     (wp_inCluster : inCluster.spec (GF := GF) (hG := hG))
@@ -112,14 +114,14 @@ theorem MainLogger.wp_runC
     (wp_ReadyNotify : EtcdServer.ReadyNotify.spec (GF := GF) (hG := hG))
     (wp_holdForever : holdForever.spec (GF := GF) (hG := hG))
     [π : NetProtoGS] (Hrb48 : receiptBound GF ≤ 2 ^ 48)
-    (K : Bool) (γl : GName) (cv : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config) (lg : Loc)
+    (K : Bool) (Pl : GName → Prop) (cv : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config) (lg : Loc)
     (d : Deployment) (i : Nat) (m : Member) (γ : SrvRaft) (idm : w64) (lm : lease.Mode) (Γ : DistView)
     (Hwf : d.WellFormed) (Hm : d.members[i]? = some m) (Hdir : go!"http://" ++ m.peer ∈ dirD d idm)
-    (hServe : MainLogger.serveStepC (GF := GF) (hG := hG) K γl lg m idm lm Γ) :
+    (hServe : ∀ γl, Pl γl → MainLogger.serveStepC (GF := GF) (hG := hG) K γl lg m idm lm Γ) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server ∗
         zapLoggerOk lg ∗ threadTok ∗ configRepr cv d i ∗
         httpAddrAt (Gg := hG.goose_globalGS) γ idm m.peer ∗ etcdAddrAt (Gg := hG.goose_globalGS) m.client Γ idm ∗
-        MainLogger.nsStepC K γl cv lg (d.members.map peerOf) γ d idm lm Γ }}
+        MainLogger.nsStepC K Pl cv lg (d.members.map peerOf) γ d idm lm Γ }}
       (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MainLogger)) (Val #cv))
         (Val #lg))
     {{ RET #(); True }} := by
@@ -170,7 +172,7 @@ theorem MainLogger.wp_runC
     isplitr
     · iExactEq Hpu; rfl
     iExactEq Hcu; rfl
-  icases Hres with (⟨%Herr, Htok⟩ | ⟨%Herr, Htok, %ρ, %E₀, %γn, %Hγn, Hmb⟩)
+  icases Hres with (⟨%Herr, Htok⟩ | ⟨%Herr, Htok, %ρ, %E₀, %γn, %γl, %Hγn, Hmb⟩)
   · -- `NewServer` failed: return
     cases err with
     | nil => exact absurd rfl Herr
@@ -178,7 +180,7 @@ theorem MainLogger.wp_runC
     (try wp_auto)
     iapply HΦ; itrivial
   subst Herr
-  obtain ⟨HγnN, Hγndir, Hcg⟩ := Hγn
+  obtain ⟨HγnN, Hγndir, Hcg, HPl⟩ := Hγn
   -- split before `Start`: the ready channel's receiver share, the peer handler's server's resources
   icases memberBuiltLK_split K srv ρ E₀ lg γn idm (2 ^ 48 - 1) lm γl $$ Hmb with ⟨Hmb, #Hrr, %τ', #Hnm', Hsr⟩
   (try wp_auto)
@@ -243,7 +245,7 @@ theorem MainLogger.wp_runC
   iintro ⟨-, -⟩
   (try wp_auto)
   -- `etcdstart.Serve(s, c.Client)`: the `Serve` step
-  wp_apply (hServe srv ρ E₀ γn Hcg) $$ [Hup] as %serr -
+  wp_apply (hServe γl HPl srv ρ E₀ γn Hcg) $$ [Hup] as %serr -
   · isplitr
     · iexact Hzlg
     isplitl [Hup]

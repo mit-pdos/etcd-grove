@@ -230,16 +230,15 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
       icases HRg with ⟨#Hdf, Hcf', Hslot', Htkb, Hlc4⟩
       iunfold memberDistFacts at Hdf
       icases Hdf with ⟨#Hpaf, #Hat⟩
-      -- a fresh lessor name and its slot (lessor option (3))
-      imod (lessorSlot_allocH (hG := hG)) with ⟨%γl, -, Hlh, Hls⟩
       -- the member's peer address at the cluster's raft names (`srvNet` reads no registry name)
       ihave #Hown : httpAddrAt (Gg := hG.goose_globalGS) c.γ (memberIdD d i) m.peer $$ []
       · iapply (peerFactAt c.γ c.γ rfl d (memberIdD d i) m.peer Hdir)
         iexact Hpaf
-      -- the `Serve` step from `Serve_dist.specCanon` at `K = true` and the fresh `γl`
-      have hServeC : server.MainLogger.serveStepC (GF := etcdDistGF) (hG := hG) true γl lg m (memberIdD d i)
-          .none (c.view false) := by
-        intro s ρ' E₀' γn' Hcg'
+      -- the `Serve` step from `Serve_dist.specCanon` at `K = true` and every lessor name `γl` (P4-33: the
+      -- `NewServer` step chooses it: fresh at a first start, the recovered lessor's at a restart)
+      have hServeC : ∀ γl : GName, True → server.MainLogger.serveStepC (GF := etcdDistGF) (hG := hG) true γl lg m
+          (memberIdD d i) .none (c.view false) := by
+        intro γl _ s ρ' E₀' γn' Hcg'
         wp_start_folded as ⟨#Hz, Hup, #Ha⟩
         wp_apply ((hServe ⟨fl, lctx, nh, gs, th, cr⟩) s m.client ρ' E₀' lg γn' (memberIdD d i) (c.view false) γl
             true (fun h => False.elim (h.elim (fun h' => Bool.false_ne_true h') (fun h' => h' Hlm)))
@@ -256,8 +255,8 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
         iapply HΦ; itrivial
       -- P4's remaining goal (P4-18): the `NewServer` step at `K = true`, `γl`, from the lessor half and slot and
       -- the generation slot (P4-15 (b): open the slot, `hboot`, the keep slot by arm, `hNS`, close at booted)
-      ihave HNS : server.MainLogger.nsStepC (GF := etcdDistGF) (hG := hG) true γl cv lg (d.members.map peerOf)
-          c.γ d (memberIdD d i) .none (c.view false) $$ [Hlh Hls Hcf' Hslot' Htkb Hlc4]
+      ihave HNS : server.MainLogger.nsStepC (GF := etcdDistGF) (hG := hG) true (fun _ => True) cv lg
+          (d.members.map peerOf) c.γ d (memberIdD d i) .none (c.view false) $$ [Hcf' Hslot' Htkb Hlc4]
       · -- (P4-21) P4-15 (b): at `NewServer`'s step, with `notCrashed`, open the generation slot; the booted arm is
         -- excluded by the run's token `γb`, the crashed arm by `notCrashed`; the unbooted arm's later stripped by
         -- a credit, then P3's boot `hboot` at `⊤ \ memberGenN`
@@ -300,6 +299,8 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
               iframe Hkinv Htkt
             imodintro
             iframe Hnc
+            -- a fresh lessor name and its slot (lessor option (3); P4-33: in the first start's arm only)
+            imod (lessorSlot_allocH (hG := hG)) with ⟨%γl, -, Hlh, Hls⟩
             -- (P4-25) `bootstrap`'s contract at the member's registry `r` (`bootPremiseDist`, as `MainLogger.wp_proof`)
             -- (P4-31) `bootstrap`'s spec at the ambient instance `hG` (not `atCtx ⟨fl, lctx, …⟩`)
             have wpBD : ∀ [MemStorReg etcdDistGF],
@@ -590,9 +591,9 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
             · ipureintro; rfl
             isplitl [Htok]
             · iexact Htok
-            iexists ρ, E₀, γn
+            iexists ρ, E₀, γn, γl
             isplitr
-            · ipureintro; exact ⟨by rw [HγnN]; rfl, Hγndir, Hkc⟩
+            · ipureintro; exact ⟨by rw [HγnN]; rfl, Hγndir, Hkc, trivial⟩
             iunfold memberBuiltLK
             iexists γA, ci, TM, E, γrn, b, memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
                 (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp), τ,
@@ -640,7 +641,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
           server.inCluster.wp_proof (server.serverConfig.wp_proof etcdstart.features.wp_NewDefaultServerFeatureGate)
           EtcdServer.wp_Start (net.Listen.wp_proofProto _root_.Perennial.net.Listen.wp_proof)
           NewPeerHandler_dist.wp_proof PeerServe_dist.wp_proof EtcdServer.ReadyNotify.wp_proof
-          (server.holdForever.wp_proof time.Sleep.wp_proof) Hrb48 true γl cv lg d i m c.γ (memberIdD d i) .none
+          (server.holdForever.wp_proof time.Sleep.wp_proof) Hrb48 true (fun _ => True) cv lg d i m c.γ (memberIdD d i) .none
           (c.view false) Hwf hm Hdir hServeC) $$ [Htok HNS]
       · iframe; iframe #
         iExactEq Hat; rw [members_getD d i m hm, Hcls.1]
