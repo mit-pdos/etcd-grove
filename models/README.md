@@ -150,6 +150,28 @@ marked `MODEL:`, and its difference from grpc-go is computed, never stored: `dif
   `serverTransport.write` closes the connection under `wmu` after a failed write, so nothing is
   written after it (grpc-go's `bufWriter` keeps its first error). Evidence: `model_deadline_race_test.go`
   (`go test -race`: fails on the old model with the race, passes on the new), `grpcdifftest`.
+  The client side likewise (2026-12-03, #81 group C, C-E2 for the design's C-F1): `clientTransportStream`'s
+  `Write`, `closeStream` and `newClientTransportStream`'s head write close the connection under `wmu`
+  (and `closeStream` writes its RST_STREAM there), so no frame of a racing `Write` follows a cancel or a
+  failed partial write on the wire (grpc-go's loopy writer drops a stream's data frames once it is
+  cleaned up, `controlbuf.go`'s `cleanupStreamHandler`; its `bufWriter` keeps its first error). Evidence:
+  `grpcdifftest` (with `--etcd`).
+- **A dial without the context's cancellation** (2026-12-03, #81 group C, C-F3; a `MODEL:` note in
+  `model_clientconn.go`, `dialAddr`): the default dialer is `net.DialTimeout(network, address,
+  minConnectTimeout)` (which has the net extension's spec) in place of grpc-go v1.84.0's `dial`
+  (`internal/transport/http2_client.go:182-188`: `ParseDialTarget`, a proxy check, then
+  `internal.NetDialerWithTCPKeepalive().DialContext(connectCtx, ...)`, `connectCtx` `minConnectTimeout`
+  from now under `cc.ctx`). Same deadline and timeout error (`i/o timeout`). Differs in: (1) `ClientConn.Close`
+  no longer cancels a dial in flight, and nothing waits for that dial after `Close` (`getTransportConn`
+  returns `ErrClientConnClosing` on `cc.ctx.Done()`, `abandonDial` closes a late connection); this also
+  removes the old model's outcome `Unavailable "...operation was canceled"` for a fail-fast RPC, which
+  grpc-go reports to no RPC (its subchannel is shut down first); the server may see a connection close
+  with no stream, timing only; (2) no TCP keepalive (it only cuts a dead connection, which the net
+  extension allows at any time); (3) no `ParseDialTarget` or proxy dial: a `unix:` address is dialed
+  over tcp where grpc-go dials a Unix socket (known gap; excluded on the proved paths by `grpcAddrIn`,
+  no attributes, `net.DialTimeout.spec`'s `tcpNet`/`addrOk`, numeric IPv4 only, and for etcd's client
+  `plainEndpoint`). Evidence: `grpcdifftest`'s `TestCloseDuringDial` (a dial to a listener that never
+  accepts, closed during the dial) and the rest of `grpcdifftest` (with `--etcd`).
 
 **The trusted claim:** every behavior of grpc-go v1.84.0 over Linux TCP, as the program observes it
 (what handlers run with which requests, metadata, deadlines and contexts; what calls and streams

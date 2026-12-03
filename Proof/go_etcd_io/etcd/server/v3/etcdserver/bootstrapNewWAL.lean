@@ -46,6 +46,8 @@ theorem bootstrapNewWAL.wp_proof
   iunfold bootFs.walPart at Hwp
   icases Hwp with ⟨%Hwd, %a, Hwa, %Hgeo⟩
   icases walAreaFreshA_facts a _ $$ Hwa with ⟨%Hfa, Hwa⟩
+  -- (AR-10 graceful rows, 2026-12-03) the area's persistent part, for the share `Create` gives back
+  icases walAreaFreshA_ok a _ $$ Hwa with ⟨#Hao, Hwa⟩
   ihave #Hmpkg : isPkgInit (PROP := IProp GF)
       pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership $$ []
   · iPkgInit
@@ -92,15 +94,22 @@ theorem bootstrapNewWAL.wp_proof
   · iapply wal.bootOk_intro
     iexists h
     rw [Hwd]
-    icases Hopen with ⟨Ho, Hpr, Hct⟩
+    icases Hopen with ⟨Ho, Hpr, Hct, Hpc⟩
     iframe Ho Hpr Hct
-    ipureintro
-    obtain ⟨hdir, hin, -, -⟩ := Hfa
+    obtain ⟨hdir, hin, hca, -⟩ := Hfa
     obtain ⟨jd, hjd, hne⟩ := Hgeo
     subst Hha
-    refine ⟨Hhw, ⟨jd, hjd⟩, hne, ?_, rfl⟩
-    rw [hin.2]
-    exact Or.inr ⟨go!"wal", by simp [slashB]⟩
+    isplitr
+    · ipureintro; exact Hhw
+    isplitr
+    · ipureintro
+      refine ⟨⟨jd, hjd⟩, hne, ?_, rfl⟩
+      rw [hin.2]
+      exact Or.inr ⟨go!"wal", by simp [slashB]⟩
+    -- (AR-10 graceful rows, 2026-12-03) the area's share, from the pieces `Create` gives back
+    iexists 1
+    iapply (walAreaHeld_intro h.toWalA 1 hin hca) $$ [Hpc]
+    iframe Hao Hpc
   iapply typedPointsto_combine _ _ _ Hcnn
   simp only [TypedPointsto.typedPointstoDef]
   iframe

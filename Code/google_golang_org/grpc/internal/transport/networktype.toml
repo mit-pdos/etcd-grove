@@ -1,6 +1,9 @@
 # (grpc-model, 2026-12-02, #81 G0) names only: what the grpc model's call path, translated with its
 # bodies, names; its functions are given bodies when a proof reaches them.
-translate = ["!*"]
-imports = ["!*"]
+# (#81 group C, C-F4, 2026-12-03) `Get` with its body: the model's `ClientConn.dialAddr` calls it on
+# the address it dials (an attribute lookup, `Attributes.Value`, translated with it), under the
+# constant `key`.
+translate = ["!*", "Get", "key"]
+imports = ["!*", "google.golang.org/grpc/resolver", "google.golang.org/grpc/attributes"]
 
 translate_types = true

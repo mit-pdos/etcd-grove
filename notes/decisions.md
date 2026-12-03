@@ -43177,8 +43177,9 @@ the statement file holding the trusted definitions (vr's); older examples conver
 - **The type-set facts hold at every registered type** (`Entry`, `HardState`, `Message`, `walpb.Snapshot`,
   `walpb.Record`, QuePaxa's `ClientBatch`: checked by `go_type_set` in a scratch file, 2026-12-03), so the
   first two conjuncts do not make the axiom false in Lean.
-- **Retirement (S5)**: per registered type, `PbCodecOk` proved (as `walpb.Record`'s); then `pbModelOf` a
-  definition over the proved instances and `pbRegistryOk` a theorem by cases.
+- *Superseded (2026-12-03, "The protobuf registry retired (#37 S5)"): `pbModelOf` is deleted, not defined; the
+  specs take `PbCodecOk I` itself.* **Retirement (S5)**: per registered type, `PbCodecOk` proved (as
+  `walpb.Record`'s); then `pbModelOf` a definition over the proved instances and `pbRegistryOk` a theorem by cases.
 
 - **Review (2026-12-03, fresh `axiom` review, `/shared/tmp/zeldovich-proving-3/pb37/review-pbreg/review.md`).**
   Sound at the six registered types, no counterexample (Go tests against protobuf-go v1.36.12 and the raft fork:
@@ -44129,3 +44130,66 @@ decided by coordinator-E (#37 7388769097; context 7388654286); ledger 2026-12-03
 - **Trust.** One axiom fewer (`proto.MarshalConfChangeV2.wp_proof`, gone from `etc/tcb-baseline.txt` with the
   main tree's retired: RaftWitness held the name; and from `etc/tcb-collections/raft-witness.txt`); no axiom,
   `sorry`, opaque, `TrustedCode` or top-level premise added.
+
+## The protobuf registry retired (#37 S5): the specs take `PbCodecOk I`, `pbModelOf` deleted (2026-12-03 · #37 · branch `pb37-s5/2026-12-03`, helper pb37-h-s5; approved by coordinator-E, #37 7390178391)
+
+Supersedes the "Retirement (S5)" bullet of "stage S3c-generic" (and `PbRegistry.lean`'s header plan): `pbModelOf`
+does not become a definition. Design note `/shared/tmp/zeldovich-proving-3/pb37/pb37-h-s5design/S5-DESIGN.md`.
+
+- **Why not a definition.** The instances live above `proto` (raft's `pbEntryC`, the WAL's `pbRecordC`, rafthttp's
+  `pbMessageC`, QuePaxa's `pbClientBatchC`), and every spec naming `pbModelOf` is in `proto`'s cone: a `match` on the
+  Go type in `InvProto` would import all of them below `proto` (a cycle), and the instances exist only at
+  `HasLC.hasLC` (ClientBatch's under `HasExt Net.netExt`) where `pbModelOf` takes any `hlc`. A registry class
+  fixed per program (option C) threads a parameter through every message spec for a uniqueness nothing needs;
+  `pbRegistryOk` over an opaque `pbModelOf` is unprovable (it says nothing at unregistered keys).
+- **The premise is the contract.** The 10 generic specs (`proto.{SizePb,MarshalPb,UnmarshalPb,ClonePb,
+  MarshalAppendPb,SizePbFresh,MarshalAppendCachedPb,MarshalCachedPb}`, `pbutil.{MustMarshalMessage,
+  MustUnmarshalMessagePb}`) take `PbCodecOk I` (what every proof derived from the registration through
+  `pbRegistryOk`), as `proto.SizePbOwned` already did. `proto.MarshalAppendCachedRecord` is stated at `pbRecordC`
+  (it alone used the registration's uniqueness). Ledger entry of 2026-12-03 (`notes/specs-only/ledger.md`).
+- **Uniqueness was not needed.** Every other site names its instance directly; two proved instances at one Go type
+  are both true contracts of the same translated methods. (grpc's `grpcReqModelOf`/`grpcRepModelOf` do rely on
+  uniqueness and are untouched.)
+- **Steps.** (1) the premise swap, callers passing `pbRegistryOk _ X_reg` (trust unchanged); then per type, callers
+  take the law `PbCodecOk X` as a hypothesis, which the `Link` passes (`…_codecOk_linked`, or inline), retiring
+  `X_reg`; finally `pbRegistryOk`, `PbRegistry.lean` and `pbModelOf` deleted.
+- **How each caller gets `PbCodecOk X`** (the design note's law, adapted to each Link's generator):
+  - list-generated Links (`etc/gen-link.py`): the proof takes `(hX : PbCodecOk (x (GF := GF)))` as its last
+    binder and the list passes a term: raft's `limitSize`, `entsSize`, `raft.appendEntry` get
+    `=(pbEntryC_codecOk raftpb.Entry.wp_PbModel* …)` inline (raft's `Link` links Entry's methods; the
+    `…CodecOkLinked` module imports that `Link`); rafthttp's codecs (server list) and the Antithesis harness get
+    `=pbEntryC_codecOk_linked`/`=pbMessageC_codecOk_linked`; rafthttp's initializer the same (`etc/gen-init.py`).
+  - the WAL's binder-generated `Link` (`etc/link_walfs.py`) links only specs, so its proofs (`encoder.encode`,
+    `segmentContainsSnapshot`, pbutil's WalSnap pair, `proto.CloneWalSnap`) take the type's six `PbModel*` method
+    specs and apply `X_codecOk` (a defs theorem) themselves; the generator passes the methods' results as for any
+    callee. No generator change.
+  - defs lemmas (the WAL's raftpb laws `LawsHs*`, `LawsEnt`, `Srv`, `Laws`; Antithesis's `cloneMsg_law_of`) take
+    `PbCodecOk X`; their linking callers pass `…_codecOk_linked`. `pbHsC_codecOk_linked` is linked by hand outside
+    the WAL `Link`'s section: that section's `WalGS` and file-extension instances are binders of every WAL result,
+    and the WAL tester's `Adequacy` has no `WalGS`.
+  - QuePaxa: the instance class `hyp.PbSpecs` gains `cbOk : PbCodecOk pbClientBatchC`, built by the top-level
+    proof from `pbClientBatchC_codecOk_linked` (no linked result's statement changes).
+  - RaftTla (generated copies of raft's proofs): its raft link list links `raftpb.Entry`'s and `raftpb.Message`'s
+    methods too (lines copied from the main list), so it passes the same terms, and its trace check's `Results`
+    the part's generated copy of `pbMessageC_codecOk_linked`; no interim axiom was needed (the design's fallback).
+- **The checks, re-keyed or retired** (coordinator-E's condition):
+  - `etc/pbschema-check.py`/`etc/PbSchemaDump.lean` (the descriptor check of `pbSchemaOf`): **re-keyed**. The roots
+    are the Go types (`I_ty`) of the instances with a theorem `X_codecOk : PbCodecOk I`, when a key of
+    `pbSchemaOf`'s table (the etcdserverpb instances' types are not); the root set is unchanged (`raftpb.Entry`,
+    `HardState`, `Message`, `walpb.Record`, `Snapshot`), and the Go tests and negative tests run as before. Not
+    redundant: the proofs check the Lean schemas against the generated methods, not against protobuf-go's
+    descriptors (the generator `pbgen` is trusted; this check is independent evidence for it).
+  - `etc/model-param-check.py` rule 7 (`PbModelC.Sat` per `pbModelOf` registration): **retired for protobuf
+    instances** (`MIN_REGS` 50 -> 44 with the six registrations; `pbModelOf` out of `REGISTRIES`). Redundant: rule
+    7 guards the satisfiability of *trusted* model text (a registered model that no real store reaches would let
+    a trusted statement say anything); after S5 nothing of a protobuf instance is trusted (its `PbCodecOk` is a
+    theorem over the translated methods), so an unsatisfiable instance could only make the specs over it
+    unusable, never unsound. The `…M_sat` theorems stay as lemmas. Rules 1-7 for grpc's registries are unchanged.
+  - `etc/gen-init.py`'s registration use (rafthttp's heartbeat `proto.Size`): passes `pbMessageC_codecOk_linked`.
+  - `etc/joint-landing-check.py`: names `pbEntryC_reg` only in its selftest's synthetic baselines; unchanged.
+  - `etc/axiom-tok-allow.txt`: `pbRegistryOk`'s entries deleted with the axiom.
+- **Trust.** Seven axioms (`pbRegistryOk`, `pbEntryC_reg`, `pbHsC_reg`, `pbMessageC_reg`, `pbRecordC_reg`,
+  `pbSnapC_reg`, `raxos.msg.pbClientBatchC_reg`) and the opaque `pbModelOf` gone (RaftTla's copies with them); no
+  axiom, `sorry`, opaque or `TrustedCode` added; no top-level statement changed (two top-level docstrings, the
+  Antithesis `TopLevelRobustness`'s "Trust" paragraph and etcdserver `Results.lean`'s `new_storage_contract`, lost
+  the registration names).

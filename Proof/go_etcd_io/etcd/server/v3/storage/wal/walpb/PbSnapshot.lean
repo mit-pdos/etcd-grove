@@ -24,8 +24,8 @@ model; the pattern of `PbRecord.lean`).
   `TestSnapshotSchema`) and `snapshot_adv_test.go` (axiom review 2026-11-21,
   `notes/axiom-review/wal-pb-fmt.md`), which still check `snapEnc`/`walSnapSize` against protobuf-go.
 
-**Trusted, pending the user's review** (one axiom, as for every registered type):
-- `pbSnapC_reg`: the registration, of the exact shape `pbModelOf GF walpb.Snapshot.ty = some …`.
+**Trusted**: nothing (#37 S5, 2026-12-03; until then the registration `pbSnapC_reg`, `pbModelOf GF
+walpb.Snapshot.ty = some …`: the generic `proto` specs take `PbCodecOk pbSnapC`, proved, `PbSnapshotCodecOk.lean`).
 
 **The WAL's snapshot predicates** (the part's, in place of the main tree's `WalDisk.lean` ones, which
 `etc/gen-part-copies.py` omits from the part's copy; same names):
@@ -489,10 +489,8 @@ theorem walSnapAt_idTerm (Mr : WalMarshal) (sp : Loc) (md : SnapshotMetadataM) (
 
 end defs
 
-/-- **The registration** of `pbSnapC` (exact shape; pending the user's review). -/
-axiom pbSnapC_reg [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
-    {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [go.Semantics] :
-    pbModelOf GF walpb.Snapshot.ty = some (pbSnapC (GF := GF))
+/-! (#37 S5, 2026-12-03) Until then the registration axiom `pbSnapC_reg` (`pbModelOf GF walpb.Snapshot.ty = some pbSnapC`) stood
+here; the generic `proto` specs now take `PbCodecOk pbSnapC`, proved from the type's methods (`PbSnapshotCodecOk.lean`, `pbSnapC_codecOk`). -/
 
 /-! ## `Sat` (the model-param gate's rule 7) -/
 

@@ -789,9 +789,11 @@ theorem wal.restartOk_startRK (cfg : go_etcd_io.etcd.server.v3.config.ServerConf
       walDanglingValid cl sl Hs ⊢
       ∃ h : WalH GF, ⌜h.w = w⌝ ∗ rnRestartWal cl sl h σ ∗ ⌜ViewOkB ⟨S, σ.hs, none, l₀⟩ σ⌝ ∗
         wal.stopImage cl S σ i ∗ storage.walOpen h 1 ∗ walMetaIs h id cid ∗ walPurgeRight h ∗
-        ⌜h.dir = cfg.DedicatedWALDir'⌝ := by
+        ⌜h.dir = cfg.DedicatedWALDir'⌝ ∗
+        -- (AR-10 graceful rows, option A, 2026-12-03) the WAL area's share (`wal.restartOk_startK`'s)
+        (∃ qp, walAreaHeld h.toWalA qp) := by
   iintro ⟨Hro, Hsi, #Hl0, #Hdg⟩
-  icases wal.restartOk_startK cfg id cid w σ Hs $$ Hro with ⟨%h, %Hw, Hr, #Hsy, %Hp, Ho, Hm, Hpg, %Hd⟩
+  icases wal.restartOk_startK cfg id cid w σ Hs $$ Hro with ⟨%h, %Hw, Hr, #Hsy, %Hp, Ho, Hm, Hpg, %Hd, Ha⟩
   obtain ⟨hrd, hrf⟩ := Hp
   -- (item 2, 2026-11-28) the index bound `hidx` is the image's files' (`walFilesC`), passed by the caller;
   -- (row 3, 2026-11-29) so is the commit-le `hcle`. The reads above the last saved commit (`HistReads`)
@@ -828,7 +830,7 @@ theorem wal.restartOk_startRK (cfg : go_etcd_io.etcd.server.v3.config.ServerConf
       walCommitMono_restartHist hmono, walNoDangling_restartHist hmono⟩
   isplitr
   · ipureintro; exact hv
-  iframe Hsi2 Ho Hm Hpg
+  iframe Hsi2 Ho Hm Hpg Ha
   ipureintro; exact Hd
 
 /-- (P5) **`rnRestartAllocK.law`** (the isolated restart step): `rnDurK_alloc.law` at the restart's

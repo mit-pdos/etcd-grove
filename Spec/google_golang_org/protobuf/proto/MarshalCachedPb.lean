@@ -1,7 +1,7 @@
 /-
-`proto.MarshalOptions{UseCachedSize: true}.Marshal` of a registered message type at its wire content,
+`proto.MarshalOptions{UseCachedSize: true}.Marshal` of a message type at its wire content,
 every level of the message fresh for good (#37 S3, design (B), 2026-12-02; a theorem since 2026-12-03,
-over the protobuf model and `pbRegistryOk`), over a registered pair (`pbModelOf`, `InvProto.lean`) and the
+over the protobuf model and the type's `PbCodecOk`), over a message type meeting `PbCodecOk` (`PbCodecOk.lean`; until #37 S5 a registered pair, `pbModelOf`) and the
 generic, persistent freshness witness of `PbCacheFresh.lean` (as `proto.SizePbFresh` gives it). For grpc's `codecV2.Marshal` below its buffer-pooling
 threshold (#81 K-a: `proto.Size`, then this when `mem.IsBelowBufferPoolingThreshold(size)`, 1 KiB;
 `proto.MarshalAppendCachedPb` above), `models/grpc/encoding/proto/proto.go:43-80`. **The call's
@@ -28,7 +28,7 @@ variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
-/-- **`o.Marshal(m)`, `o` holding `{UseCachedSize: true}`, of a frozen `*T` of a registered type holding
+/-- **`o.Marshal(m)`, `o` holding `{UseCachedSize: true}`, of a frozen `*T` of a `PbCodecOk` type holding
 the wire content `c`**, which marshals, every level of it fresh for good (`pbCacheFresh`, as
 `proto.SizePbFresh` gives it), with its size below `2^48`: a fresh slice of its encoding `pbEncC I c`,
 and `nil`; not `nil` for a non-nil `*T`. As `proto.MarshalPb.spec` (default `Marshal`), with the
@@ -51,7 +51,7 @@ argument and every `UseCachedSize` caller: `PbCacheFresh.lean`). Measured:
 two roots sharing a sub-message, concurrently; `TestCachedStaleNestedFails`: without freshness it
 fails). The size bound is `proto.MarshalPb.spec`'s. -/
 abbrev proto.MarshalCachedPb.spec : Prop :=
-  ∀ (I : PbTypeC GF), pbModelOf GF I.data.ty = some I →
+  ∀ (I : PbTypeC GF), PbCodecOk I →
   ∀ (o : Loc) (dq : DFrac) (l : Loc) (c : I.data.C),
   I.data.marshals (I.data.modelOf c) → I.data.size c < 2 ^ 48 →
   {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto ∗

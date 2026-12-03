@@ -2,14 +2,15 @@
 """The descriptor check of the trusted protobuf schemas (per-type message models, stage A,
 `[v6a]` 1 and 6).
 
-Each `pbModelOf` registration's wire content is read against the schemas of `pbSchemaOf`
+Each proved instance's (`PbCodecOk`, until #37 S5 each `pbModelOf` registration's) wire content is read against the schemas of `pbSchemaOf`
 (`Proof/google_golang_org/protobuf/proto/PbSchema.lean`), which are trusted: an over-declared
 schema makes the decoder trust (`proto.UnmarshalPbC`'s D1) false, an under-declared one its round
 trip (D2). This check:
 
-1. runs `etc/PbSchemaDump.lean` on the modules declaring the registrations (found in the sources:
-   an `axiom` whose statement is `pbModelOf … = some …`), which prints `pbSchemaOf`'s table, the
-   registered roots, and the schema constants each registered instance reaches;
+1. runs `etc/PbSchemaDump.lean` on the modules declaring the instances' proved contracts (found in the
+   sources: a `theorem X_codecOk` whose statement is `PbCodecOk I`; until #37 S5, 2026-12-03, the
+   registration axioms `pbModelOf … = some …`), which prints `pbSchemaOf`'s table, the roots (those
+   instances' Go types that are keys of the table), and the schema constants each such instance reaches;
 2. checks that every schema constant an instance reaches is one of `pbSchemaOf`'s;
 3. runs the Go test `examples/pbschema` on the dump: every message type reachable from a root has
    a schema equal to its `protoreflect` descriptor (number -> the wire types the decoder takes),
@@ -49,7 +50,9 @@ import subprocess
 import sys
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-REG = re.compile(r"^axiom\s+(\S+)[^\n]*(?:\n(?!axiom|theorem|def|/--)[^\n]*)*?pbModelOf\s+GF\s+\S+\s*=\s*some", re.M)
+# (#37 S5, 2026-12-03) the instances' proved contracts `theorem X_codecOk … PbCodecOk I` (until then the
+# registration axioms `pbModelOf GF K = some I`, deleted with `pbModelOf`)
+REG = re.compile(r"^theorem\s+(\S+_codecOk)\b[^\n]*(?:\n(?!axiom|theorem|def|/--)[^\n]*)*?PbCodecOk\s+\(", re.M)
 
 
 def reg_modules():
@@ -61,7 +64,7 @@ def reg_modules():
                     continue
                 p = os.path.join(dp, f)
                 s = open(p, encoding="utf-8").read()
-                if "pbModelOf GF" in s and REG.search(s):
+                if "_codecOk" in s and REG.search(s):
                     mods.append(os.path.relpath(p, ROOT)[:-5].replace(os.sep, "."))
     return sorted(mods)
 
@@ -100,7 +103,7 @@ def go_test(dump, run="^TestSchemas$", pkg="./pbschema/"):
 def main():
     mods = reg_modules()
     if not mods:
-        sys.exit("pbschema: FAILED: no pbModelOf registration found in the sources")
+        sys.exit("pbschema: FAILED: no `X_codecOk : PbCodecOk I` theorem found in the sources")
     env = dict(os.environ)
     env["PATH"] = os.path.expanduser("~/.elan/bin") + os.pathsep + env.get("PATH", "")
     r = subprocess.run(lake("env", "lean", "--run", "etc/PbSchemaDump.lean", *mods), cwd=ROOT,

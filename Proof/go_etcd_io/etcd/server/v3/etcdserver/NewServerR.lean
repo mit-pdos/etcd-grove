@@ -280,14 +280,19 @@ theorem NewServer.wp_proofRG
   -- (bkarea, 2026-11-22) the data directory shorter than `2^60` bytes (`srvSnapRO`'s)
   -- (row 3, 2026-11-28) the files' history, which the restart contract passes through; (item 3) its
   -- dangling snapshot records valid (`walDanglingValid`), for the restart's invariant
-  icases Hfiles with ⟨%Hs, Hfiles, #Hdang⟩
-  icases srvFilesCH_dataDir_len _ _ _ _ _ $$ Hfiles with ⟨%Hddl, Hfiles⟩
+  -- (AR-10 graceful rows, 2026-12-03) at a named WAL area `aw`, with the area's share (lent to `bootstrap`)
+  icases Hfiles with ⟨%Hs, %aw, Hfiles, Hiarea, #Hdang⟩
+  icases srvFilesCHA_pure _ _ _ _ _ aw ((srvFilesCH_dataDir_len _ _ _ _ _).trans sep_elim_left) $$ Hfiles with
+    ⟨Hfiles, %Hddl⟩
   -- (item 2, 2026-11-28) its indices within raft's room, for the restart's handover
-  icases srvFilesCH_idxLe _ _ _ _ _ $$ Hfiles with ⟨Hfiles, %Hidx⟩
+  icases srvFilesCHA_pure _ _ _ _ _ aw ((srvFilesCH_idxLe _ _ _ _ _).trans sep_elim_right) $$ Hfiles with
+    ⟨Hfiles, %Hidx⟩
   -- (row 3, 2026-11-29) its read's commit within its last index, for the restart's handover
-  icases srvFilesCH_commitLe _ _ _ _ _ $$ Hfiles with ⟨Hfiles, %Hcle⟩
+  icases srvFilesCHA_pure _ _ _ _ _ aw ((srvFilesCH_commitLe _ _ _ _ _).trans sep_elim_right) $$ Hfiles with
+    ⟨Hfiles, %Hcle⟩
   -- (R3-38, review F1) its saved commits monotone, for the restart's handover
-  icases srvFilesCH_commitMono _ _ _ _ _ $$ Hfiles with ⟨Hfiles, %Hcmono⟩
+  icases srvFilesCHA_pure _ _ _ _ _ aw ((srvFilesCH_commitMono _ _ _ _ _).trans sep_elim_right) $$ Hfiles with
+    ⟨Hfiles, %Hcmono⟩
   rw [Hρo] at Himp
   ihave #HA0 : srvRLogLb ⟨γ, [], W64 0⟩ A₀ $$ []
   · rw [← Hρo]; iexact HA
@@ -340,7 +345,7 @@ theorem NewServer.wp_proofRG
           confAt γ.cl (uint.nat i') mb' ∗
           monoNatAuthOwn γt 1 ct' ∗
           bootOkR cfg γ id N dir σ Hs i' A' D' M b) -∗ Φ (PairV #b #err)) -∗
-      WP (App (Val (@! bootstrap)) (Val #cfg)) {{ Φ }}) $$ [Hrow Hrauth Hfiles Hγt Hlc1]
+      WP (App (Val (@! bootstrap)) (Val #cfg)) {{ Φ }}) $$ [Hrow Hrauth Hfiles Hiarea Hγt Hlc1]
   · iintro %Φ ⟨Hz, Hf, Hv, Hcr, Htk⟩ HΦ
     icases Hrow with (%Hrow | Hrow)
     · -- the first case: the WAL's snapshot at or below the backend's index; the image restarts as it is
@@ -354,14 +359,14 @@ theorem NewServer.wp_proofRG
       imod restart_peerURLs ρ.rd.raft ρ.rd.kv A₀ (by rw [HρRaft]) $$ HkvI Hsrl [] with %Hpurl
       · rw [HρRaft]; iexact HA0
       rw [HρRaft] at Hpurl
-      ihave Hc1 := Hboot1 $$ %Hs [] [] []
+      ihave Hc1 := Hboot1 $$ %Hs %aw [] [] []
       · ipureintro
         exact ⟨Hsb, Hsw.2, Hbl, Hbco, Hfnc, Hdwd, Hdisk.1, Hbwb, Hpurl, Hcvl, Hwrf, Hterm i₀ Hsw.2, Hbnd⟩
       · iexists ρo.rd.kv, A₀, u₀
         iframe Hmvi
         ipureintro; exact ⟨Himr.2, Himg, Hist⟩
       · iexact Hpair
-      iapply Hc1 $$ [Hz Hf Hv Hcr Hrauth Hfiles Htk]
+      iapply Hc1 $$ [Hz Hf Hv Hcr Hrauth Hfiles Hiarea Htk]
       · iframe
       inext
       iintro %b %err ⟨Htk, Hb⟩
@@ -458,7 +463,7 @@ theorem NewServer.wp_proofRG
       · rw [HρRaft]; iexact HA'
       rw [HρRaft] at HpurlJ
       have Hjc : uint.nat j ≤ σ.commit := by rw [Hj.1]; exact Hwrf.2.2.1
-      ihave Hc2 := Hboot2 $$ %Hs %j %A' %Ds %(monoNatAuthOwn γt 1 (uint.nat j + 1)) [] [] []
+      ihave Hc2 := Hboot2 $$ %Hs %j %A' %Ds %(monoNatAuthOwn γt 1 (uint.nat j + 1)) %aw [] [] []
       · ipureintro
         exact ⟨Hj.2, Hj.1, Himg.1, Hwrf, by omega, Hbco, Hfnc, Hdwd, Hdisk.1, Hbwb, HpurlJ, HcvlJ,
           Hterm j Hjc, Hbnd⟩
@@ -466,7 +471,7 @@ theorem NewServer.wp_proofRG
         iframe HmviS
         ipureintro; exact ⟨Himr.2, HimgJ, HstJ⟩
       · iexact HpairS
-      iapply Hc2 $$ [Hz Hf Hv Hcr Hrauth Hfiles Hfa Htk]
+      iapply Hc2 $$ [Hz Hf Hv Hcr Hrauth Hfiles Hiarea Hfa Htk]
       · iframe
       inext
       iintro %b %err ⟨Htk, Hb⟩
@@ -547,7 +552,7 @@ theorem NewServer.wp_proofRG
   -- (P5, 2026-11-25: until then the durability allocated here, `wal.restartOk_start`) the restart's
   -- handover of the WAL, for the crash-aware durability `bootstrappedRaft.newRaftNode` allocates
   icases wal.restartOk_startRK cfg id cid bw.w' σ Hs γ.cl (γ.snapLoc id) S i _ Hl0len Hidx Hcle Hcmono $$ [Hwal Hwsi Hl0] with
-    ⟨%hw, %Hhw, Hwrec, %Hwvok, Hwsi, Hwalo, Hwmeta, Hwpurge, %HwDir⟩
+    ⟨%hw, %Hhw, Hwrec, %Hwvok, Hwsi, Hwalo, Hwmeta, Hwpurge, %HwDir, Hwarea⟩
   · iframe Hwal Hwsi Hl0 Hdang
   iStructNamed Hbc
   wp_auto
@@ -2190,7 +2195,7 @@ theorem NewServer.wp_proofRG
       · iright; iexact HrdC
   ihave HStopK : srvStop.keep (GF := GF) s cfg
       (({ kv := interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #ws, γ := γm, γs := E₀.γs, Nx := srvApi.kvNx ρ.rd false, Pk := fun _ => batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P), f := hook, RD := RD, γrev := E₀.γrev, authMode := M, FS := srvFS s, ciC := srvCiC γA cil, RO := srvRestOwnH M d.γB bc.cl' (srvObjsOn alst astl lp bc.cl' d.be), RW := srvRestRWH d.γB (srvObjsOn alst astl lp bc.cl' d.be), γbe := γbe, Cp := kvCpOk ρ.rd.kv, BkTie := srvBkTie ({ d with cm := true } : mvcc.KBReal), cmp := E₀.cmp, cret := ρ.rd.kv.cret, lm := ρ.rd.kv.lm, γlt := γlt, Wt := srvApi.winTok γwt, stq := (1 : Qp).half.half } : apply.AEnv GF) : apply.AEnv GF)
-      γrn γk $$ [Hrsc Hrauth HMc Hmsmeta Hlstop HrdKeep HcpK]
+      γrn γk $$ [Hrsc Hrauth HMc Hmsmeta Hlstop HrdKeep HcpK Hwarea]
   · iapply srvStop.keep_intro
     iframe Hrsc
     isplitr
@@ -2220,10 +2225,14 @@ theorem NewServer.wp_proofRG
       iapply memStorCells_insert _ _ _ n HMn $$ [HMc Hcell]
       iframe HMc Hcell
     iframe DataDirS DedicatedWALDirS
-    iexists rvr.raftNodeConfig'.storage'
-    iframe storageC
-    ipureintro
-    rw [Hrnν]; exact HwDir
+    isplitr [Hwarea]
+    · iexists rvr.raftNodeConfig'.storage'
+      iframe storageC
+      ipureintro
+      rw [Hrnν]; exact HwDir
+    -- (AR-10 graceful rows, 2026-12-03) the WAL area's share at the reopened WAL (`wal.restartOk_startRK`'s,
+    -- option A)
+    rw [Hrnν]; iexact Hwarea
   -- (revoke-open, 2026-11-06) the revocation's inner pool: `srvRevokePoolN` of `leadTimeMu`'s rest
   -- and of the auth store's stock of tickets (`authRdN`'s `2 ^ 28`), paired, at level 1
   icases replicate_takeN _ srvRevokePoolN _ (by

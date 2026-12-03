@@ -18,6 +18,15 @@ neither `WAL.ReadAll.spec`'s nor `RecordSnapshotDrop.spec`'s post states it. **D
 owner's list, with `Create`'s item 2; the open decision in `notes/wal-units/noioerr.md`), this is proved in `WalApi`'s
 package. A fancy update (`|={⊤}=>`), not a basic one: the shared handle's invariant is allocated.
 A hypothesis of the restart's core proof, passed by the server's link once that proof uses it. Lean-first.
+
+(AR-10 graceful rows, option A, 2026-12-03; coordinator-E's explicit OKs, #50 7391591173 and 7392699907) The post's
+`wal.restartOk` now also holds the WAL area's share at the reopened handle's area (`∃ qp, walAreaHeld h.toWalA qp`,
+as `wal.bootOk` does on a first start), for the graceful image; the law takes the area's `InArea`/`cleanAbsPath`
+(the share's pure facts) as premises. Why it is true: `walReopened` is stated at the area `a`, and the reopened
+handle is built over `a` (its instances, ghost state and roots are `a`'s, so `h.toWalA = a`); the area's pieces (the
+root's path claim and reservation, the half call permission `walReopened` keeps, the persistent `walAreaOk` it
+holds) are lent to the reopen and returned; nothing in the running WAL uses them (`WAL.Close` neither takes nor
+returns them).
 -/
 module
 
@@ -46,6 +55,8 @@ abbrev wal.Reopen.specSrv.law : Prop :=
   ∀ [inj : go.BasicIntoValInj] (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (a : WalA GF)
     (id cid : w64) (w : Loc) (σ σr : StorContents) (Hs : WalHist) (s : w64 × w64) (qp : Qp),
   a.dir = cfg.DedicatedWALDir' → walReadFacts σ →
+  -- (AR-10 graceful rows, option A) the area's pure facts, for the share in `wal.restartOk`
+  WalFs.InArea a.r a.dir go!"wal" → cleanAbsPath a.r →
   walReopened a inj id cid w σ Hs s σr ∗
     (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
      iprop(Fs.osPathS a.R a.r (DFrac.own qp) a.jr ∗ WalFs.walAreaRes a.jr)) ⊢

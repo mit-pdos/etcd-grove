@@ -1,6 +1,7 @@
 /-
 **`PbCodecOk` at `raftpb.HardState`'s registered instance** (#37 S5, 2026-12-03): the contract
-`pbRegistryOk` claims of every registered type (`PbCodecOk.lean`), proved at `pbHsC` (`PbHardState.lean`)
+the generic `proto` specs take (`PbCodecOk.lean`; until #37 S5 the axiom `pbRegistryOk` claimed it of every
+registered type), proved at `pbHsC` (`PbHardState.lean`)
 from its generated methods' proved specs (`Proof/go_etcd_io/raft/v3/raftpb/HardState__PbModel*.lean`), as
 `raftpb.Entry`'s (`pbEntryC_codecOk`, `Proof/go_etcd_io/raft/v3/PbEntryCodecOk.lean`). The size-cache
 witness is `hsFresh` (the flag of raft's `pbMsg` invariant set to the hard state's size, left by the

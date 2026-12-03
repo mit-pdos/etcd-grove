@@ -60,6 +60,35 @@ noncomputable def NewCredentials.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore _root_.Perennial.google_golang_org.grpc.credentials.TransportCredentials.ty))) (Pair (Var "$res0") (Var "$r0")))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.credentials.TransportCredentials.ty))) (Var "$res0")))))
 
+/-- go: insecure.go:43:19 -/
+noncomputable def insecureTC.ClientHandshake.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV BAnon
+  (Lam BAnon
+  (Lam BAnon
+  (Lam "conn"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.net.Conn.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.net.Conn.ty))) (Val #())))
+  (Let "$res1" (App (Val (GoInstruction (GoAlloc _root_.Perennial.google_golang_org.grpc.credentials.AuthInfo.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.google_golang_org.grpc.credentials.AuthInfo.ty))) (Val #())))
+  (Let "$res2" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "conn" (App (Val (GoInstruction (GoAlloc _root_.Perennial.net.Conn.ty))) (Var "conn"))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Conn.ty))) (Var "conn"))
+  (Let "$r1" (App (Val (GoInstruction (Convert info.ty _root_.Perennial.google_golang_org.grpc.credentials.AuthInfo.ty))) (Let "$v0" (Let "$v0" (Val #(W64 1))
+  (App (Val (GoInstruction (CompositeLiteral _root_.Perennial.google_golang_org.grpc.credentials.CommonAuthInfo.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"SecurityLevel")) (ElementExpression _root_.Perennial.google_golang_org.grpc.credentials.SecurityLevel.ty (Var "$v0")))])))
+  (App (Val (GoInstruction (CompositeLiteral info.ty))) (LiteralValue [(KeyedElement none (ElementExpression _root_.Perennial.google_golang_org.grpc.credentials.CommonAuthInfo.ty (Var "$v0")))]))))
+  (Let "$r2" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res2") (Var "$r2")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.google_golang_org.grpc.credentials.AuthInfo.ty))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.net.Conn.ty))) (Pair (Var "$res0") (Var "$r0"))))))))))
+  (Pair (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Conn.ty))) (Var "$res0")) (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.credentials.AuthInfo.ty))) (Var "$res1"))) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res2")))))))))))
+
 /-- go: insecure.go:51:19 -/
 noncomputable def insecureTC.Info.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
@@ -127,7 +156,10 @@ class insecureTC.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] 
   underlying : go.UnderlyingDirectedEq insecureTC.ty insecureTC.underlying
   method_set : go.MethodSetIs insecureTC.ty [(go!"ClientHandshake", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), go.string, (go.GoType.Named go!"net.Conn" [])] false [(go.GoType.Named go!"net.Conn" []), _root_.Perennial.google_golang_org.grpc.credentials.AuthInfo.ty, go.error]))), (go!"Clone", (some (go.signature.Signature [] false [_root_.Perennial.google_golang_org.grpc.credentials.TransportCredentials.ty]))), (go!"Info", (some (go.signature.Signature [] false [_root_.Perennial.google_golang_org.grpc.credentials.ProtocolInfo.ty]))), (go!"OverrideServerName", (some (go.signature.Signature [go.string] false [go.error]))), (go!"ServerHandshake", (some (go.signature.Signature [(go.GoType.Named go!"net.Conn" [])] false [(go.GoType.Named go!"net.Conn" []), _root_.Perennial.google_golang_org.grpc.credentials.AuthInfo.ty, go.error])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType insecureTC.ty) [(go!"ClientHandshake", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), go.string, (go.GoType.Named go!"net.Conn" [])] false [(go.GoType.Named go!"net.Conn" []), _root_.Perennial.google_golang_org.grpc.credentials.AuthInfo.ty, go.error]))), (go!"Clone", (some (go.signature.Signature [] false [_root_.Perennial.google_golang_org.grpc.credentials.TransportCredentials.ty]))), (go!"Info", (some (go.signature.Signature [] false [_root_.Perennial.google_golang_org.grpc.credentials.ProtocolInfo.ty]))), (go!"OverrideServerName", (some (go.signature.Signature [go.string] false [go.error]))), (go!"ServerHandshake", (some (go.signature.Signature [(go.GoType.Named go!"net.Conn" [])] false [(go.GoType.Named go!"net.Conn" []), _root_.Perennial.google_golang_org.grpc.credentials.AuthInfo.ty, go.error])))]
+  ClientHandshake_unfold : MethodUnfold insecureTC.ty go!"ClientHandshake" insecureTC.ClientHandshake.impl
   Info_unfold : MethodUnfold insecureTC.ty go!"Info" insecureTC.Info.impl
+  ptr_ClientHandshake_unfold : MethodUnfold (go.GoType.PointerType insecureTC.ty) go!"ClientHandshake" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve insecureTC.ty go!"ClientHandshake"))) (App (Val (GoInstruction (GoLoad insecureTC.ty))) (Var "$r"))))
   ptr_Info_unfold : MethodUnfold (go.GoType.PointerType insecureTC.ty) go!"Info" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve insecureTC.ty go!"Info"))) (App (Val (GoInstruction (GoLoad insecureTC.ty))) (Var "$r"))))
 
@@ -135,7 +167,9 @@ attribute [instance] insecureTC.TypeAssumptions.type_repr
   insecureTC.TypeAssumptions.underlying
   insecureTC.TypeAssumptions.method_set
   insecureTC.TypeAssumptions.ptr_method_set
+  insecureTC.TypeAssumptions.ClientHandshake_unfold
   insecureTC.TypeAssumptions.Info_unfold
+  insecureTC.TypeAssumptions.ptr_ClientHandshake_unfold
   insecureTC.TypeAssumptions.ptr_Info_unfold
 
 structure info [GooseExts] where

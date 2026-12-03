@@ -8,6 +8,33 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-03: the generic `proto` specs and pbutil's take the type's proved contract `PbCodecOk I` instead of its registration `pbModelOf GF I.data.ty = some I`; `proto.MarshalAppendCachedRecord` stated at `pbRecordC` (#37 S5, helper pb37-h-s5)
+
+- **Spec.** `Spec/google_golang_org/protobuf/proto/{SizePb,MarshalPb,UnmarshalPb,ClonePb,MarshalAppendPb,SizePbFresh,
+  MarshalAppendCachedPb,MarshalCachedPb,MarshalAppendCachedRecord}.lean`, `Spec/go_etcd_io/etcd/pkg/v3/pbutil/
+  {MustMarshalMessage,MustUnmarshalMessagePb}.lean` (theorems; RaftTla's generated copies of `SizePb`, `ClonePb`
+  follow, and RaftNoAx's copies). SpecPlan: its pbutil and proto specs are stated over opaque message predicates,
+  with no registry; unchanged.
+- **Defect.** Their premise, the registration in the opaque registry `pbModelOf`, gives nothing by itself: every
+  proof turned it into the type's contract through the axiom `pbRegistryOk` (`∀ I, pbModelOf … = some I →
+  PbCodecOk I`), and every caller passed a registration axiom (`pbEntryC_reg`, `pbHsC_reg`, `pbRecordC_reg`,
+  `pbSnapC_reg`, `pbMessageC_reg`, `pbClientBatchC_reg`). With `PbCodecOk` proved at all six types (the
+  `…_codecOk` theorems), the registry is seven axioms standing for theorems; `pbRegistryOk` is unprovable as
+  stated (an opaque function says nothing at unregistered keys), and making `pbModelOf` a definition is
+  impossible below the instances (design note S5-DESIGN.md, section 1, option A). `MarshalAppendCachedRecord`
+  quantified over every `I` registered at `walpb.Record.ty` and recovered `pbRecordC` only through the
+  registration's uniqueness (`rw [hty, pbRecordC_reg] at hI`).
+- **Evidence.** Design note `/shared/tmp/zeldovich-proving-3/pb37/pb37-h-s5design/S5-DESIGN.md` (option B);
+  every generic proof used the premise only as `pbRegistryOk I hI`.
+- **Change.** In the 10 generic specs `pbModelOf GF I.data.ty = some I →` becomes `PbCodecOk I →` (`PbCodecOk.lean`),
+  the posts unchanged; their proofs use the premise directly. `MarshalAppendCachedRecord.spec` drops `∀ I`, the
+  registration and `I.data.ty = walpb.Record.ty`, and is stated at `pbRecordC` (the same pre and post with `I`
+  replaced). Step 1 (this commit): every caller passes `pbRegistryOk _ X_reg` where it passed `X_reg` (the axiom
+  set unchanged); steps 2-5 replace that by the law `PbCodecOk X` taken from the caller's `Link`
+  (`…_codecOk_linked`), retiring the `_reg` axioms, then `pbRegistryOk` and `pbModelOf` (steps 6-7). No
+  top-level statement changes.
+- **Decision.** Coordinator-E, #37 7390178391 (S5 approved, option B of the design note).
+
 ## 2026-12-03: `metadata.rawMDAt` gives no bound on a `rawMD`'s rows, so `AppendToOutgoingContext`'s `len(md.added)+1` cannot be shown not to overflow (#81, helper ao of the grpc lead)
 
 - **Spec.** `metadata.rawMDAt` (`Proof/context/LibKeys.lean`), the contents of `metadata.builtRawMDRaw`, through it of
@@ -54,6 +81,30 @@ One entry per defect, newest first, in this format:
   `client.wp_WithTimeout_bgMdI`, the previous entry), `meta` from `WithCancel`'s `isCancelCtxCtx`
   (`innerCancelCtx_cancelCtx`). Then `AppendToOutgoingContext` is translated with its body and the axiom proved.
 - **Decision.** grpc track lead under #81's standing rule 7357657342.
+## 2026-12-03: `streamCloseOk` (InvDial, in `NewClient`'s post through `grpcConnCore`) promised `closeStream` for every error and status, `io.EOF` and `OK` included (#81 group C, design C-F2, helper c3)
+
+- **Spec.** The definition `streamCloseOk` (`Proof/google_golang_org/grpc/InvDial.lean`), which `connMuW`, so
+  `grpcConnCore` and every spec over it (`grpc.NewClient.spec`'s post, the axioms `grpc.NewClient.wp_proof` and
+  `grpc.ClientConn.Close.wp_proof`, `ClientConn.addStream`/`removeStream`'s specs), uses. SpecPlan: no counterpart
+  (the plan states no client-transport internals).
+- **Defect.** `streamCloseOk k` was `□ ∀ e st, {{ True }} k.closeStream(e, false, st, nil) {{ True }}`: whoever
+  holds it (`ClientConn.Close`, which takes it out of `cc.streams`' map) may end the stream with any error and
+  any status. So the stream's receive-queue invariant must accept an end item with any error, `io.EOF`
+  included, carrying no fact, and `s.status` may be `OK`. A `RecvMsg` that sees `io.EOF` then learns nothing:
+  `csAttempt.recvMsg` returns `s.Status().Err()`, possibly `nil` with no reply received, and `Invoke`'s
+  `grpcInvokerOk` (nil error implies the reply's fact) is unprovable over it. The promise is wider than its only
+  user needs: `ClientConn.Close` (`models/grpc/clientconn.go:653-656`) passes `st := transportFailure(...)` (a code
+  of `transportFailureCodes`, none `OK`) and `e := st.Err()`.
+- **Evidence.** The design study `/shared/tmp/zeldovich-proving-3/grpc/c2/DESIGN.md` §0 C-F2 and §1.2 (the
+  queue's items); the model's code above.
+- **Change.** `streamCloseOk k` holds for an error `e` that is `st.Err()` of a read-only status of a code other
+  than `OK`: `e = GoInterface.ok ee` with `status.grpcStatusIs ee st c m` and `#c ≠ codes.OK` (what
+  `(*Status).Err()` returns for such a status: `&Error{s: st}`). Narrows what `NewClient`'s post gives a holder of
+  `grpcConnCore`'s stream map (and what `Close`'s axiom may assume of it), widens nothing: a fresh look at
+  `NewClient`'s and `Close`'s axioms (review input `/shared/tmp/zeldovich-proving-3/grpc/c3/REVIEW-INPUT.md`).
+  The proofs over it (`addStream`, `removeStream`) move `streamCloseOk` as a whole, unchanged.
+- **Decision.** grpc track lead, under #81's standing rule (7357657342). Applied.
+
 ## 2026-12-03: `grpc.NewClient.spec` is unprovable for a dial resolver's target that `url.Parse` rejects and a default scheme `url.Parse`'s model excludes (#81, helper nc of the grpc lead)
 
 - **Spec.** `Spec/google_golang_org/grpc/NewClient.lean` (the axiom `grpc.NewClient.wp_proof`), its resolver arm
