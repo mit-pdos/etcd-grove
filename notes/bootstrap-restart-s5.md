@@ -498,11 +498,10 @@ directories' rights (a row of `srvCrashImageAt`, not yet there) and the handle (
   `ps.Pairwise (fun a b => a.toNat < b.toNat)` (as B3: the deployments' `γ.vs = bootGo.ps` meet it by `ps_eq`), or
   (ii) restate `bootOkR`'s `#Hmembers` at a sorted `ps'` of the same members (a `bootOkR` text change, etcd-grove-03's
   area; NewServerR's uses of `Hmembers` with `γ.vs` would follow). Not changed; proposed: (i).
-- **Also needed for the law's premises (to check, not yet decided):** `mem = (restModel 0 γ.boot L).mem` (what
-  `Finalize`'s `Recover` leaves) has exactly `γ.vs`'s keys and records at `dir`'s URLs. That is `memBoot γ.boot`'s
-  (`srvBootLogOk`, `memBoot_keys`, the law's `dir` premise) only if `L` past the boot log changes no member: the static
-  membership the contract's header names as the graceful contract's ("the configurations covered"). Where the crash
-  contract carries it as a fact of `L` is the next thing to find; if it does not, a further premise is needed.
+- **The law's premises otherwise met (checked):** both crash-contract cases carry `∀ f, ((restModel 0 γ.boot L).mem
+  .lookup f).map peerURLs = ((memBoot γ.boot).lookup f).map peerURLs` (the static cluster), so `mem` has `memBoot
+  γ.boot`'s keys (the set of `ps`, by `srvBootLogOk`/`memBoot_keys`) and records at `dir`'s URLs (the law's `dir`
+  premise). Only the order of `ps` is missing.
 
 ### B1-B4 decided (2026-12-03, fourth session; the coordinator's decisions)
 
@@ -545,8 +544,8 @@ directories' rights (a row of `srvCrashImageAt`, not yet there) and the handle (
 **Head**: B2 (above, "B2 done"), built and committed. The core `haveWAL` proof (`bootstrapRestartBranch.lean`) is not
 started; `bootstrapCrashContract.law` stands; server Link unchanged.
 
-**R1: decided (a), the law written (see "R1 decided (a)"); two follow-ups open there: `γ.vs` sorted (the crash law
-does not say it) and `mem`'s keys and URLs from `L`'s static membership.** Original text:
+**R1: decided (a), the law written (see "R1 decided (a)"); one follow-up open there: `γ.vs` sorted (the crash law
+does not say it).** Original text:
 **New blocker R1 (needs a decision; not on the decided list): `bootOkR`'s `#Hmembers` and `#Hisc` have no source on a
 restart.** `bootOkR` needs `srvMembersDir …` (a WP of `Members()`, the ids `ps` in order, with `dir`) and
 `clusterApplyRest bc.cl'`. On the first start they come from the `?` law `bootClusterRows.spec` (linked
