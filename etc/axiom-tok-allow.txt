@@ -78,7 +78,6 @@ trunc Perennial.EtcdGrove.corev1.Node.DeepCopyObject.wp_proof
 trunc Perennial.EtcdGrove.corev1.Pod.DeepCopyObject.wp_proof
 trunc Perennial.EtcdGrove.etcd_noRefusal
 trunc Perennial.EtcdGrove.grpc_prometheus.ServerMetrics.StreamServerInterceptor.wp_proof
-trunc Perennial.EtcdGrove.metadata.AppendToOutgoingContext.wp_proof
 trunc Perennial.EtcdGrove.snap.NewMessage.wp_proof
 trunc Perennial.EtcdGrove.traceutil.Tracer.Start.wp_proof
 trunc Perennial.EtcdGrove.tracing.Start.wp_proof
