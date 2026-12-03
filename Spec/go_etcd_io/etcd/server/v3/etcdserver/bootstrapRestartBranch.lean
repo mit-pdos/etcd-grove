@@ -23,6 +23,8 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvCrashImage
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootValues
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapBackendRestartAt
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapTakeRestart
 
 @[expose] public section
 
@@ -31,7 +33,9 @@ noncomputable section
 namespace Perennial
 namespace EtcdGrove
 
-open Iris Iris.BI go_etcd_io.etcd.server.v3.etcdserver go_etcd_io.raft.v3
+open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver go_etcd_io.raft.v3
+
+universe u
 
 section spec
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -41,8 +45,13 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [MemStorReg GF]
 
-/-- See the file header. -/
-abbrev bootstrap.specRestartBranchAt (Fw : WalA GF → w64 → w64 → StorContents → WalHist → IProp GF) : Prop :=
+/-- See the file header. (S6, 2026-12-03, `notes/bootstrap-restart-s6.md`) Parametrized as
+`bootstrapBackend.specRestartAt` is, by `nt` (the files not torn) and, for a family indexed by `X`, the torn law's
+input `Ph x` and the revival's token `Tk x`: when the files may be torn (`nt` false) the snapshot directory's opens
+succeed (`snapOpensOk`), and the pre gives some `x` with `□ Ph x` at the data directory and the revival's take at
+`Tk x` (for pair indices above the backend's `i` and the files' base). -/
+abbrev bootstrap.specRestartBranchAt (nt : Bool) (Fw : WalA GF → w64 → w64 → StorContents → WalHist → IProp GF)
+    {X : Type u} (Ph : X → GoString → IProp GF) (Tk : X → w64 → IProp GF) : Prop :=
   ∀ [ReceiptBoundLe GF (2 ^ 60)] (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
     (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) (ps : List w64)
     (σ : StorContents) (Hs : WalHist) (i : w64) (L : List EntryModel) (D : backend.Data)
@@ -65,6 +74,8 @@ abbrev bootstrap.specRestartBranchAt (Fw : WalA GF → w64 → w64 → StorConte
         ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs) ∧
       clusterVerLogOk L ∧ (uint.nat i = 0 ∨ σ.hs.Term' ≠ W64 0) ∧ M = ∅ ∧
       threadBound GF ≤ backend.rdPoolN →
+    -- (S6) the files maybe torn: a revival's recovery opens a `.snap.db`
+    (nt = false → storage.snapOpensOk) →
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ⊢
     (∃ (γk : KVNames) (A : List EntryModel) (u : Bool),
       ⌜γk.c0 = W64 0 ∧ imageRestAt γk γ.boot i L D ∧ imageStOk (kvModel γk A) (crevOf γk A)⌝ ∗
@@ -80,6 +91,12 @@ abbrev bootstrap.specRestartBranchAt (Fw : WalA GF → w64 → w64 → StorConte
         srvRestartDirs cfg.DataDir' ∗
         (∃ (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF),
           snapDirInvH (config.snapDirOf cfg.DataDir') γd img Rm) ∗
+        -- (S6) the torn law's input and the revival's take
+        (∃ x : X, □ Ph x cfg.DataDir' ∗
+          (∀ j : w64, ⌜uint.Z i < uint.Z j ∧ uint.Z σ.base.index' < uint.Z j⌝ -∗ Tk x j -∗ £ 1 -∗
+            |NC={⊤}=> ∃ (Dj : backend.Data) (Rj : IProp GF),
+              storage.snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') j) Dj Rj ∗
+              ⌜metaIs Dj (j, metaTermOf Dj)⌝ ∗ (⌜j = W64 0⌝ ∨ □ srvCIPair γ.cl j (metaTermOf Dj)))) ∗
         threadTok }}
       (App (Val (@! bootstrap)) (Val #cfg))
     {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); threadTok ∗
@@ -87,7 +104,9 @@ abbrev bootstrap.specRestartBranchAt (Fw : WalA GF → w64 → w64 → StorConte
 
 /-- **The core at the files not torn** (`walFilesR`): the instance the server's link proves from
 `bootstrapBackend.spec` (`bootstrapBackend.specRestartAt_R`). -/
-abbrev bootstrap.specRestartBranch : Prop := bootstrap.specRestartBranchAt (GF := GF) (hG := hG) walFilesR
+abbrev bootstrap.specRestartBranch : Prop :=
+  bootstrap.specRestartBranchAt (GF := GF) (hG := hG) true walFilesR (X := Unit) (fun _ _ => iprop(True))
+    (fun _ _ => iprop(False))
 
 /-- (bootstrap restart S5, 2026-12-03, eleventh session) **`bootstrap(cfg)` at a crash restart whose backend is behind
 the WAL's base** (`bootstrapCrashContract`'s second case, the `.snap.db` recovery: `uint.nat i < σ.b = uint.nat j`),
@@ -153,9 +172,14 @@ abbrev bootstrap.specRestartRecoverAt (Fw : WalA GF → w64 → w64 → StorCont
     {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); threadTok ∗
         (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs j Ls Ds M b ∗ R') }}
 
-/-- **The core's first case at the files maybe torn** (`walFilesRT`, the crash contract's files): the server's link
-proves it from `bootstrapBackend.tornObl`, an explicit hypothesis (the torn arm's obligation, (W)/(S)'s). -/
-abbrev bootstrap.specRestartBranchT : Prop := bootstrap.specRestartBranchAt (GF := GF) (hG := hG) walFilesRT
+/-- **The core's first case at the files maybe torn** (`walFilesRT`, the crash contract's files). (S6, 2026-12-03)
+At `nt` false, indexed by a snapshot directory's handle (its names, images and removal resources): the torn law's
+input the handle at the data directory, the revival's token `snapSaved`. The server's link proves it from
+`bootstrapBackend.specRestartT` and `bootstrapWALFromSnapshot.specTorn` (in place of `bootstrapBackend.tornObl`). -/
+abbrev bootstrap.specRestartBranchT : Prop :=
+  bootstrap.specRestartBranchAt (GF := GF) (hG := hG) false walFilesRT
+    (X := GName × (w64 → backend.Data → IProp GF) × (w64 → IProp GF))
+    (fun x dd => snapDirInvH (config.snapDirOf dd) x.1 x.2.1 x.2.2) (fun x => snapSaved x.1)
 
 /-- **The core's second case at the files not torn** (`walFilesR`), from `bootstrapBackend.spec`. -/
 abbrev bootstrap.specRestartRecover : Prop := bootstrap.specRestartRecoverAt (GF := GF) (hG := hG) walFilesR
@@ -184,22 +208,28 @@ theorem bootstrapCrashContract.kept_of_core [ReceiptBoundLe GF (2 ^ 60)]
   unfold bootstrapCrashContract.kept
   imodintro
   iintro %σ %Hs %i %L %D %M %a %Hp
-  obtain ⟨h1, h2, h3, h4, h5, h6, hpos, h7, h8, h9, h10, -, h11, h12, h13, h14, h15, h16⟩ := Hp
+  obtain ⟨h1, h2, h3, h4, h5, h6, hpos, h7, h8, h9, h10, hso, h11, h12, h13, h14, h15, h16⟩ := Hp
   have hc := h cfg U γ id N dir ps σ Hs i L D M a walFilesRT_opens Hvs Hvsb Hpsne Hpsnd Hps0 Hidps Hlog hpos Hid
-    HidOk Hdir ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16⟩
+    HidOk Hdir ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16⟩ (fun _ => hso)
   ihave Hc := hc $$ Hpkg
   unfold srvFilesRTA
-  -- (S6, P5(b)/(d)) the contract's handle (at the images and the removal counter) gives the core's; its
-  -- `snapOpensOk` is not used (the core's first case at `walFilesRT` is still over `bootstrapBackend.tornObl`)
+  -- (S6, P5(b)/(d)) the contract's handle (at the images and the removal counter) gives the core's, its torn law's
+  -- input, and the revival's take (`srvSnapTake`); `snapOpensOk` the core's premise
   iintro Himg Hpair %Φ
   ihave Hc2 := Hc $$ Himg Hpair %Φ
   icases Hc2 with #Hc2
   iintro !> ⟨Hzap, Hfg, Hvoff, Hro, Hreg, Hfiles, Harea, Htp, Hdirs, Hsd, Htok⟩ HΦ
-  icases Hsd with ⟨%γd, %γm, %c, -, #Hh, -⟩
-  iapply Hc2 $$ [Hzap Hfg Hvoff Hro Hreg Hfiles Harea Htp Hdirs Htok] HΦ
+  icases Hsd with ⟨%γd, %γm, %c, %hsd, #Hh, Hγm⟩
+  ihave Htk := srvSnapTake (config.snapDirOf cfg.DataDir') γ γd γm c i σ.base.index' hsd.2 $$ Hh Hγm
+  iapply Hc2 $$ [Hzap Hfg Hvoff Hro Hreg Hfiles Harea Htp Hdirs Htok Htk] HΦ
   iframe Hzap Hfg Hvoff Hro Hreg Hfiles Harea Htp Hdirs Htok
-  iexists γd, _, _
-  iexact Hh
+  isplitr
+  · iexists γd, _, _
+    iexact Hh
+  iexists (γd, srvImageM γ.authOn γ, fun j => monoNatLbOwn γm (uint.nat j + 1))
+  isplitr
+  · iintro !>; iexact Hh
+  iexact Htk
 
 /-- (bootstrap restart S5, 2026-12-03, twelfth session) **The crash contract's second case from the core** at the crash
 contract's files (`walFilesRT`), as `bootstrapCrashContract.kept_of_core` for the first: the contract's G14 conjunct
