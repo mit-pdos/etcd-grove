@@ -15,13 +15,8 @@ roots ^Proof/go_etcd_io/etcd/server/v3/storage/wal/Link\.lean
 axiom fmt.ErrorfStrs.wp_proof
 axiom fmt.SscanfWalName.wp_proof
 axiom pbRecordC_reg
+axiom pbRegistryOk
 axiom pbSnapC_reg
-axiom proto.ClonePb.wp_proof
-axiom proto.MarshalAppendCachedRecord.wp_proof
-axiom proto.MarshalPb.wp_proof
-axiom proto.SizePb.wp_proof
-axiom proto.UnmarshalPb.wp_proof
-axiom proto.UnmarshalWalRecordE.wp_proof
 axiom snapEncC_ok
 axiom time.Time.Format.wp_proofBroken
 opaque pbModelOf

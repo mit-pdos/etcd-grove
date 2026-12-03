@@ -20,6 +20,8 @@ namespace Perennial.gryff.replica2
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net proto
 open Perennial.gryff.model (RState Copy LB Proposal Msg Ev Out Cmd Deps)
 
+variable [model.GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section

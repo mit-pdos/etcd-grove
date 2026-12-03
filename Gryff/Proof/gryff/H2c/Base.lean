@@ -19,6 +19,8 @@ namespace Perennial.gryff.replica2
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net proto
 open Perennial.gryff.model (RState Copy LB Proposal Msg Ev Out Cmd Deps)
 
+variable [model.GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section
@@ -68,6 +70,8 @@ namespace Perennial.gryff.replica2
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net proto
 
+variable [model.GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section
@@ -75,7 +79,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalCon
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem : go.Semantics]
 
 /-- The broadcast optimization is off (`h2Fixed`). -/
-theorem h2Fixed_bcastOpt (k : Fin 3) (gR h : Loc) :
+theorem h2Fixed_bcastOpt (k : Fin model.nR) (gR h : Loc) :
     h2Fixed (GF := GF) k gR h ⊢ h.[src.gryff.EPaxosRMWHandler, go!"broadcastOptimizationEnabled"] ↦□ false := by
   unfold h2Fixed
   iintro ⟨%pS, %alS, %addrs, %st, %cPA, %cA, %cC, %cCS, %cPAR, %cPAO, %cAR, %cEx,

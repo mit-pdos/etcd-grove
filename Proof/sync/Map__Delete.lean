@@ -1,6 +1,6 @@
 /-
 The proof of `Spec/sync/Map__Delete.lean`: a trust-boundary axiom (quepaxa-plain plan §9 axiom
-17, 2026-12-01; needs Upamanyu's approval): Perennial translates no
+17, 2026-12-01; needs the trust-base reviewer's approval): Perennial translates no
 `sync.Map` method (`notes/perennial-changes.md`, "`sync.Map`"). Retired when Perennial specifies
 `sync.Map` over its model.
 -/

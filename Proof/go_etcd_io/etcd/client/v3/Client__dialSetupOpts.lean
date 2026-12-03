@@ -102,22 +102,24 @@ theorem Client.dialSetupOpts.wp_proof
   wp_apply wp_slice_append_dfrac (V := GoInterface) o0 ka (DFrac.own 1) sl os DFrac.discard
     $$ [$Ho0 $Ho0c $Hos] as %o1 ⟨Ho1, Ho1c, -⟩
   · ipureintro; exact DFrac.valid_own_one
-  wp_join iprop(∃ (o2 : GoSlice) (v : GoInterface), opts_ptr ↦ o2 ∗ o2 ↦* (ka ++ os ++ [v]) ∗
-      ownSliceCap GoInterface o2 (DFrac.own 1) ∗ grpcDialOptIs v .transportCreds) at next
-      with [opts Ho1 Ho1c creds] as ⟨%o2, %v, opts, Ho2, Ho2c, #Hv⟩
+  wp_join iprop(∃ (o2 : GoSlice) (v tc : GoInterface), opts_ptr ↦ o2 ∗ o2 ↦* (ka ++ os ++ [v]) ∗
+      ownSliceCap GoInterface o2 (DFrac.own 1) ∗ grpcDialOptIs v (.transportCreds tc) ∗
+      ⌜(cr = GoInterface.nil → insecureCredsIs tc) ∧ (cr ≠ GoInterface.nil → tc = cr)⌝) at next
+      with [opts Ho1 Ho1c creds] as ⟨%o2, %v, %tc, opts, Ho2, Ho2c, #Hv, %Htc⟩
   · cases cr with
     | nil =>
       wp_auto
-      wp_apply wp_NewCredentials $$ [$Hins] as %ic -
-      wp_apply wp_WithTransportCredentials ic $$ [$Hgrpc] as %v #Hv
+      wp_apply wp_NewCredentials $$ [$Hins] as %icr %Hicr
+      wp_apply wp_WithTransportCredentials icr $$ [$Hgrpc] as %v #Hv
       wp_apply wp_slice_literal (V := GoInterface) [v]
       isplitr
       · ipureintro; rfl
       iintro %lp ⟨Hl, -⟩
       wp_apply wp_slice_append $$ [$Ho1 $Ho1c $Hl] as %o2 ⟨Ho2, Ho2c, -⟩
       wp_join_done
-      iexists o2, v
-      iframe; try iexact Hv
+      iexists o2, v, icr
+      iframe Ho2 Ho2c opts Hv
+      ipureintro; exact ⟨fun _ => Hicr, fun h => absurd rfl h⟩
     | ok cri =>
       wp_auto
       wp_apply wp_WithTransportCredentials (GoInterface.ok cri) $$ [$Hgrpc] as %v #Hv
@@ -127,8 +129,9 @@ theorem Client.dialSetupOpts.wp_proof
       iintro %lp ⟨Hl, -⟩
       wp_apply wp_slice_append $$ [$Ho1 $Ho1c $Hl] as %o2 ⟨Ho2, Ho2c, -⟩
       wp_join_done
-      iexists o2, v
-      iframe; try iexact Hv
+      iexists o2, v, GoInterface.ok cri
+      iframe Ho2 Ho2c opts Hv
+      ipureintro; exact ⟨fun h => (by cases h), fun _ => rfl⟩
   wp_join iprop(c_ptr ↦ c ∗ ∃ n : w64, unaryMaxRetries_ptr ↦ n) with [c unaryMaxRetries]
     as ⟨c, %nr, unaryMaxRetries⟩
   all_goals try (iframe; iexists _; iframe)
@@ -183,8 +186,10 @@ theorem Client.dialSetupOpts.wp_proof
   ipersist Ho5
   imodintro
   iapply HΦ
-  iexists si, ic
+  iexists si, ic, tc
   iframe Ho5c Hic
+  isplitr
+  · ipureintro; exact Htc
   isplitr
   · iunfold dialOptsAt
     iexists _

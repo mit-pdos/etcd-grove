@@ -198,10 +198,12 @@ theorem kvPc_skip_crashBoot (hfips : crypto.fips140.godebugFips140 = go!"" ∨ c
     imodintro
     iexact Hgs'
 
+omit package_sem in
 /-- **Replica `id`'s first generation**: from the file extension's start resources of a file system
 as on disk (`FsInit`) in which `dir` is an empty root, and the id's durable state at
-`RaftState.init` with its vacancy, `kvPc` (`kvGen_first`). -/
-theorem kvPc_first (γ : KdNames) (vs : List w64) (rs : List GoString) (dir : GoString) (id : w64)
+`RaftState.init` with its vacancy, `kvPc` (`kvGen_first`). (At kvraft's instances, not kvcheck's:
+kvsimple's top level uses it too.) -/
+theorem kvPc_first [github_com.mit_pdos.etcd_grove.examples.raft.kvraft.Assumptions] (γ : KdNames) (vs : List w64) (rs : List GoString) (dir : GoString) (id : w64)
     (st : Fs.OsState) (hst : Fs.FsInit st) (hroot : dir ∈ st.fs.roots.map (·.1))
     (hempty : ∀ c, st.lookup (joinPath dir [c]) = none) (hdir : dir.length < 2 ^ 39)
     (hid : uint.nat id < 2 ^ 32) (L : GooseLocalGS GF) (hL : L.goose_go_local_context = lctx) :

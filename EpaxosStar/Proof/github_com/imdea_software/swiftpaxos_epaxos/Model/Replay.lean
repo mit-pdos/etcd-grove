@@ -32,7 +32,7 @@ def aliveOf (l : List Nat) : Nat → Bool := fun q => l.contains q
 /-- One step, if its precondition holds. -/
 def exec1 (S : Sys C) : Act C → Option (Sys C)
   | .propose i al ps =>
-    if i < nR ∧ ps ≠ [] then some (let r := hPropose (S.rs i) (aliveOf al) ps; S.apply i r.1 r.2)
+    if i < nR ∧ ps ≠ [] ∧ (∀ p ∈ ps, EpCmd.isNone p.cmd = false) then some (let r := hPropose (S.rs i) (aliveOf al) ps; S.apply i r.1 r.2)
     else none
   | .deliver fr to al =>
     if to < nR then
@@ -55,7 +55,7 @@ theorem exec1_step {S S' : Sys C} {a : Act C} (h : exec1 S a = some S') : Step S
   | propose i al ps =>
     simp only [exec1] at h
     split at h
-    · rename_i hc; cases h; exact Step.propose S i _ ps hc.1 hc.2
+    · rename_i hc; cases h; exact Step.propose S i _ ps hc.1 hc.2.1 hc.2.2
     · cases h
   | deliver fr to al =>
     simp only [exec1] at h
@@ -63,12 +63,12 @@ theorem exec1_step {S S' : Sys C} {a : Act C} (h : exec1 S a = some S') : Step S
     · simp only [hto, ↓reduceIte] at h
       cases hm : S.net fr to with
       | nil => rw [hm] at h; cases h
-      | cons m rest => rw [hm] at h; cases h; exact Step.deliver S fr to _ m rest hto hm
+      | cons m rest => rw [hm] at h; cases h; exact Step.deliver S fr to _ m rest hto ⟨[], rest, hm, rfl⟩
     · simp [hto] at h
   | lose fr to =>
     simp only [exec1] at h
     split at h
-    · rename_i m rest hm; cases h; exact Step.lose S fr to m rest hm
+    · rename_i m rest hm; cases h; exact Step.lose S fr to m rest ⟨[], rest, hm, rfl⟩
     · cases h
   | recover i al x =>
     simp only [exec1] at h

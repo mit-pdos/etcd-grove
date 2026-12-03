@@ -9,6 +9,9 @@
 inside Proof/go_etcd_io/raft/
 inside Spec/go_etcd_io/raft/
 exempt (^|/)(Link|MainLinked|Results|Adequacy\w*)\.lean$
+# (#37 S3d, 2026-12-03) `proto.MarshalBootConfChange`'s linked theorem for the examples (a linking module
+# of its own, applying the proof to raftpb `ConfChange`'s methods' proofs: raft's `Link` does not link it)
+exempt (^|/)google_golang_org/protobuf/proto/MarshalBootConfChangeLinked\.lean$
 # the Go package's module path: a spec's name is the file's path below it (`__` as `.`)
 root go_etcd_io.raft.v3
 
@@ -323,6 +326,30 @@ importable Proof.go_etcd_io.raft.v3.InvPbCore
 importable Proof.go_etcd_io.raft.v3.PbContentCore
 importable Proof.go_etcd_io.raft.v3.PbContentOwnCore
 importable Proof.go_etcd_io.raft.v3.PbEntryTypeCore
+# (#37 stage S3d) the decoder's vocabulary of `Entry`'s `PbModel*` specs (`entDecodeC`, `entDecSt`)
+importable Proof.go_etcd_io.raft.v3.PbEntryDec
+# (#37 stage S3d) the encoder side's vocabulary of `Entry`'s `PbModel*` specs (`entMergeC`, `entryEncC_unfold`)
+importable Proof.go_etcd_io.raft.v3.PbEntryEnc
+# (#37 stage S3d) the decoder's vocabulary of `ConfChange`'s, `ConfChangeSingle`'s and `ConfChangeV2`'s
+# `PbModel*` specs (`cc1DecodeC`, `cc1DecSt`, `ccs…`, `cc2…`)
+importable Proof.go_etcd_io.raft.v3.PbConfChangeDec
+# (#37 stage S3d) the decoder's vocabulary of `ConfState`'s `PbModel*` specs (`csDecodeC`, `csDecSt`, `csLen`)
+importable Proof.go_etcd_io.raft.v3.PbConfStateDec
+# (#37 stage S3d) the decoder's vocabulary of `SnapshotMetadata`'s and `Snapshot`'s `PbModel*` specs
+# (`smDecodeC`, `smDecSt`, `smLen`, `snap…`)
+importable Proof.go_etcd_io.raft.v3.PbSnapDec
+# (#37 stage S3d) the encoder side's vocabulary of `ConfChangeSingle`'s and `ConfChange`'s `PbModel*` specs
+# (`ccsPtsC`, `cc1PtsC`, `ccsEncC`, `cc1EncC`, `ccsMergeC`, `cc1MergeC`, the fold lemmas)
+importable Proof.go_etcd_io.raft.v3.PbConfChangeEnc
+# (#37 stage S3d) the merge and clone vocabulary of `ConfState`'s, `SnapshotMetadata`'s and `Snapshot`'s
+# `PbModel*` specs (`csMergeC`, `smMergeC`, `snapMergeC`, the fold lemmas)
+importable Proof.go_etcd_io.raft.v3.PbSnapEnc
+# (#37 stage S3d) the decoder's vocabulary of `Message`'s `PbModel*` specs (`MsgT`, `msgDecodeC`,
+# `msgDecSt`, `msgLen`, `msgDecSt_freeze`)
+importable Proof.go_etcd_io.raft.v3.PbMsgDec
+# (#37 stage S3d) the S3d decoders against S1's (`csDecodeD_eq` ... `msgDecodeRaw_eq`, `msgDecOk_of_decodeC`:
+# a message `PbModelUnmarshal` decodes has `msgDecode`'s wire content)
+importable Proof.go_etcd_io.raft.v3.PbDecRaw
 # (2026-11-23, protobuf stage S1, #37) the pure wire codecs of `Entry` and `ConfChangeV2` that
 # `entryEncC`/`entDecode` (`PbEntryTypeCore`) and `ccDecodeV2` (`CCModel`) are
 importable Proof.go_etcd_io.raft.v3.PbWireRaft

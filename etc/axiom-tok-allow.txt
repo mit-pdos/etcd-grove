@@ -48,11 +48,8 @@ entry Perennial.EtcdGrove.io.MultiReader.wp_proof 7:Src:Listw8→IPropGF  `∃ S
 entry Perennial.EtcdGrove.EtcdServer.monitorClusterVersions.wp_proof 3:Ψ:produced1/consumed0,7:Φ:Unit-n>IPropGF,7:P:IPropGF  as monitorStorageVersion (an atomic update's fixpoint witness inside the consumed server handle; post `True`); `∃ P` is a `*cancelCtx`'s Done proposition, held only by `isCancelCtxOf`'s mutex and invariant (neutral handles; the walk stops there at `--depth`)
 # `∃ Φ : GoString × GoString → IProp` is `dlIs`'s (`InvBackend.lean:877`), bound with `dlReg`'s saved predicate at the backend's own name (fixed by the backend's creator; `saved_pred_agree`), as backend.Snapshot's; reached through the consumed `isBackend`/`openPre`
 entry Perennial.EtcdGrove.membership.RaftCluster.Recover.wp_proof 7:Φ:GoString×GoString→IPropGF  `dlIs`'s, as backend.Snapshot's
-entry Perennial.EtcdGrove.schema.MustUnsafeGetAllLeases.wp_proof 7:Φ:GoString×GoString→IPropGF  `dlIs`'s, as backend.Snapshot's
 entry Perennial.EtcdGrove.schema.membershipBackend.MustReadMembersFromBackend.wp_proof 7:Φ:GoString×GoString→IPropGF  `dlIs`'s, as backend.Snapshot's
 entry Perennial.EtcdGrove.schema.membershipBackend.MustSaveMemberToBackend.wp_proof 7:Φ:GoString×GoString→IPropGF  `dlIs`'s, as backend.Snapshot's
-entry Perennial.EtcdGrove.storage.OpenBackend.wp_proof 7:Φ:GoString×GoString→IPropGF  `dlIs`'s, as backend.Snapshot's
-entry Perennial.EtcdGrove.storage.OpenBackend.wp_proof 3:Qc:produced1/consumed0  (G1 (β), 2026-11-29; review notes/axiom-review/openbackend-crash.md) an artifact of the walk's uncorrelated `match`es on the one user-chosen mode `md`: the pre's `newFileM … Qc md` (backend/InvNew.lean:197-201) and the post's `openOutM … Qc md` (storage/InvOpen.lean:142-145) are two stuck matches, each walked as the union of its alternatives, so the walk pairs the pre at `.plain` with the post at `.crash`. Per mode: `.plain` names `Qc` on neither side (`fileHolds`; `⌜noFsync = false⌝ -∗ dbOpts`); `.crash i0 KB` consumes it in the pre (the caller's `AU <{ onFs (fileHoldsMDurC i0 D) }> … <{ ⌜True⌝, COMM Qc }>`, a non-persistent update committed once: the walk counts it, through `atomic_update` > `atomic_acc`) and produces it once in the post (`cmtInvK … ∗ Qc`): 1 for 1. The proved `backend.New.spec` (Spec/…/storage/backend/New.lean:36-66, `New.wp_proof` sorry-free) has the same pre `newFileM … Qc md` and post `newOutM … Qc md` (InvNew.lean:206-209, crash: `cmtInvK ∗ Qc`), which `OpenBackend` wraps in a goroutine
 entry Perennial.EtcdGrove.auth.NewAuthStore.wp_proof 7:Φ:GoString×GoString→IPropGF  `dlIs`'s, as backend.Snapshot's
 entry Perennial.EtcdGrove.auth.NewAuthStore.wp_proof 3:Pre:produced2/consumed1  as v3alarm.NewAlarmStore's: Pre is bound in the produced `authApplyOk` → `isAuthStore`; the hook path and the no-lock path are exclusive, so the two productions are one `Pre` on one of them (reason rewritten 2026-11-12, stage B gate triage)
 entry Perennial.EtcdGrove.auth.NewAuthStore.wp_proof 7:RD:IPropGF  the auth store's reader permit: its copies are produced together with the handles that alone use it (`isReqAuth st RD`, `authApplyOk stl RD`, each call consuming a copy and returning it), the Scope's rule 7 first case (§5.1, "`NewAuthStore`'s `RD` inside `isReqAuth`"), which the walk does not recognize through the defined handles
@@ -82,10 +79,7 @@ trunc Perennial.EtcdGrove.corev1.Pod.DeepCopyObject.wp_proof
 trunc Perennial.EtcdGrove.etcd_noRefusal
 trunc Perennial.EtcdGrove.grpc_prometheus.ServerMetrics.StreamServerInterceptor.wp_proof
 trunc Perennial.EtcdGrove.metadata.AppendToOutgoingContext.wp_proof
-trunc Perennial.EtcdGrove.proto.MarshalAppendPb.wp_proof
-trunc Perennial.EtcdGrove.proto.MarshalPb.wp_proof
 trunc Perennial.EtcdGrove.snap.NewMessage.wp_proof
-trunc Perennial.EtcdGrove.storage.OpenBackend.wp_proof
 trunc Perennial.EtcdGrove.traceutil.Tracer.Start.wp_proof
 trunc Perennial.EtcdGrove.tracing.Start.wp_proof
 trunc Perennial.EtcdGrove.v3rpc.wp_WithTimeout_weak
@@ -105,10 +99,6 @@ entry Perennial.EtcdGrove.leasehttp.RenewHTTP.wp_proof 2:L:v3rpc.ctxErrLvl:hande
 entry Perennial.EtcdGrove.traceutil.Tracer.Start.wp_proof 2:L:v3rpc.ctxErrLvl:handedtoacallback4/supplieddirectly2  the post's `□ (srvCtxWeak ctx cd -∗ srvCtxWeak ctx' cd)`: `ctx'`'s `Err` methods take the token and hand it to `ctx`'s (`ContextWithSpan` is a `WithValue`, whose `Err` delegates; or `ctx' = ctx`): the two supplied are the new handle's parameters, passed through, none minted; and `Start` never calls `ctx.Err()` (otel's noop and sdk@v1.47.0 tracers: the sdk's `ctx.Err` uses are in the span processors' Shutdown/ForceFlush, on their own contexts), so the premise's handle needs no token
 entry Perennial.EtcdGrove.v3rpc.wp_WithTimeout_weak 2:L:v3rpc.ctxErrLvl:handedtoacallback2/supplieddirectly1  (k8s 7f-4, T-j/T-k) the one supplied is the caller's own `levelTok v3rpc.ctxErrLvl`, taken in the premise and returned in the post (lent for the parent's `Err()` calls in `propagateCancel`/`Cause`, on the caller's goroutine); the two handed to a callback are `srvCtxWeak parent pd`'s `#HErr`/`#HErrDone` parameters (the premise's handle), none minted; the child's `ctxChildErr` `Err` takes no token
 
-# --- the WAL's trusted specs, from wal-int (which ran none of these gates), in the main tree since wal-lean
-# (2026-11-15, unit lean-integration session 4; for the user's review) ---
-# The ratchet's exception (the section above says none may be added): `MarshalAppendCachedRecord` is `proto.MarshalAppendPb`'s spec (listed above) at one type, with the same post `b' ↦* (xs ++ pbEncC I c)` over the registered `I`, and its walk stops at the same place (`ownSlice` of a value the walk cannot open); it was written before the gate saw it
-trunc Perennial.EtcdGrove.proto.MarshalAppendCachedRecord.wp_proof
 # The ratchet's exception (bbolt S1, 2026-11-17; for the coordinator's review): the backend's bbolt
 # predicates (`ownDB`, `txLive`, `isDB`, ... in `InvBbolt.lean`) are no longer opaque axioms but `onFs` of
 # bbolt's sealed API, whose definitions (`isBoltDef`, `boltTxDef`: invariants, `sync.isPool`, the logger)
@@ -116,7 +106,6 @@ trunc Perennial.EtcdGrove.proto.MarshalAppendCachedRecord.wp_proof
 # definitions are bbolt's proved ones (`Proof/go_etcd_io/bbolt/Inv/`), not trusted text.
 trunc Perennial.EtcdGrove.auth.NewAuthStore.wp_proof
 trunc Perennial.EtcdGrove.membership.RaftCluster.Recover.wp_proof
-trunc Perennial.EtcdGrove.schema.MustUnsafeGetAllLeases.wp_proof
 trunc Perennial.EtcdGrove.schema.membershipBackend.MustReadMembersFromBackend.wp_proof
 trunc Perennial.EtcdGrove.schema.membershipBackend.MustSaveMemberToBackend.wp_proof
 trunc Perennial.EtcdGrove.v3alarm.NewAlarmStore.wp_proof
@@ -510,3 +499,10 @@ entry Perennial.encoding.gob.Decoder.Decode.wp_proof 3:E:produced1/consumed0  E 
 trunc Perennial.EtcdGrove.sync.Map.Delete.wp_proof
 trunc Perennial.EtcdGrove.sync.Map.Load.wp_proof
 trunc Perennial.EtcdGrove.sync.Map.Store.wp_proof
+
+# (#37 S3c-generic, 2026-12-03) the interim registry law: `∃ fresh` is PbCodecOk's size-cache witness,
+# the axiom's own (not the caller's choice), produced only by `PbModelSize(false)` and consumed only by
+# `PbModelAppend(b, true)` of the same message: it carries no resource a caller picks (`True` at
+# walpb.Record, `pbRecordC_codecOk_linked`); the walk truncates at `ownSlice` (the append's buffer)
+entry Perennial.EtcdGrove.pbRegistryOk 7:fresh:Loc→I.data.C→IPropGF  PbCodecOk's size-cache witness: produced by `PbModelSize(false)`, consumed by the cached `PbModelAppend` of the same message (PbCodecOk.lean, "`fresh`")
+trunc Perennial.EtcdGrove.pbRegistryOk

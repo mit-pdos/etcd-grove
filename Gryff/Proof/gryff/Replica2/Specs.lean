@@ -54,6 +54,8 @@ open Perennial.gryff.model (RState Copy LB RecoveryInstance Proposal ReadOp Writ
 open Perennial.gryff.replica (XS TInv Post)
 open github_com.goose_lang.primitive (ProphId)
 
+variable [model.GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 /-! ## Pure helpers -/
@@ -68,16 +70,16 @@ theorem overwrite_storeVT (s : RState) (v : w64) (t : model.Tag) :
 
 /-- The `Read1Proxied` a coordinator (replica id `k`, store `vt`) sends for read op `ro`
 (`SendRead1`: `D` is never set, the zero `Dep`). -/
-def read1Msg (k : Fin 3) (ro : ReadOp) (vt : model.ValTag) : model.Read1ProxiedM :=
+def read1Msg (k : Fin model.nR) (ro : ReadOp) (vt : model.ValTag) : model.Read1ProxiedM :=
   ⟨ro.requestId, ro.clientId, 0, model.dep0, rid32 k, vt⟩
 /-- The `Read2Proxied` of read op `ro` (`SendRead2`), its read value-tag `rv`. -/
-def read2Msg (k : Fin 3) (ro : ReadOp) (rv : model.ValTag) : model.Read2ProxiedM :=
+def read2Msg (k : Fin model.nR) (ro : ReadOp) (rv : model.ValTag) : model.Read2ProxiedM :=
   ⟨ro.requestId, ro.clientId, 0, rv, rid32 k⟩
 /-- The `Write1Proxied` of write op `w` (`SendWrite1`: `D` is the op's `Dep`, the client's). -/
-def write1Msg (k : Fin 3) (w : WriteOp) : model.Write1ProxiedM :=
+def write1Msg (k : Fin model.nR) (w : WriteOp) : model.Write1ProxiedM :=
   ⟨w.requestId, w.clientId, 1, 0, w.dep, rid32 k⟩
 /-- The `Write2Proxied` of write op `w` with its tag `t` (`SendWrite2`). -/
-def write2Msg (k : Fin 3) (w : WriteOp) (t : model.Tag) : model.Write2ProxiedM :=
+def write2Msg (k : Fin model.nR) (w : WriteOp) (t : model.Tag) : model.Write2ProxiedM :=
   ⟨w.requestId, w.clientId, 0, ⟨w.writeValue, t⟩, rid32 k⟩
 
 /-- The outputs of sending `m` to each of `rs` in turn (own id: its channel; else `SendMsg`). -/
@@ -225,7 +227,7 @@ messages it sends (`SendRead1` / `SendRead2` / `SendWrite1` / `SendWrite2`: one 
 `replicas`, in order), `CompleteRead` / `CompleteWrite` an owed client reply (its client id's
 writer is known), `HandleOverwrite` moves the store; `GetReplicasByRank` (thrifty only),
 `SendWrite2ConcurrentTimeout`, `SetForceWrite` are never called by the coordinator here. -/
-def icoordOk (ρ : Repl2Names) (ic : GoInterface) (k : Fin 3)
+def icoordOk (ρ : Repl2Names) (ic : GoInterface) (k : Fin model.nR)
     (C : model.ValTag → List Out → IProp GF) : IProp GF :=
   iprop(
     (∀ (rop : Loc) (ro : ReadOp) (sl : GoSlice) (rs : List w32) (vt : model.ValTag)
@@ -273,7 +275,7 @@ attribute [local instance] unitS.pureWand_persistent in
 set_option synthInstance.maxSize 2000 in
 set_option synthInstance.maxHeartbeats 800000 in
 omit binA strconvA in -- a law, no code (H1-R6 / N-1)
-instance icoordOk_persistent (ρ : Repl2Names) (ic : GoInterface) (k : Fin 3)
+instance icoordOk_persistent (ρ : Repl2Names) (ic : GoInterface) (k : Fin model.nR)
     (C : model.ValTag → List Out → IProp GF) : Persistent (icoordOk ρ ic k C) := by
   unfold icoordOk specT; infer_instance
 
@@ -297,7 +299,7 @@ participant's store (`HandleOverwrite`) and the obligations (the callbacks'). -/
 /-- What the coordinator's callbacks act on, in a handler of replica `k` at trace `t` (after the
 step): the participant's store at `vt` (its ongoing writes `ong` unchanged by the coordinator),
 the scratch messages, the obligations `o`. -/
-def coordCtx (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r pa : Loc) (t : List Ev)
+def coordCtx (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r pa : Loc) (t : List Ev)
     (ong : AMap 32 w32) (vt : model.ValTag) (o : List Out) : IProp GF :=
   iprop(∃ gR : Loc, r.[src.gryff.Replica, go!"Replica"] ↦□ gR ∗
     partiOwn pa (replicaIface r) k vt.t ong ∗ valOwn gR vt.v ∗ scratchOwn r ∗
@@ -311,7 +313,7 @@ Their resources beyond `Replica2/State.lean` are unit N's slots (sealed, bodies 
 
 /-- **Unit N's slot.** The reader `rd` of replica id `k`'s connection with peer `q` has returned
 the encodings of `q`'s first messages `ms` to `k` (`peerStream_recv`: they are `q`'s stream's). -/
-@[irreducible] def peerReaderAt (_γ : GryffNames GF) (_q _k : Fin 3) (_rd : Loc)
+@[irreducible] def peerReaderAt (_γ : GryffNames GF) (_q _k : Fin model.nR) (_rd : Loc)
     (_ms : List Msg) : IProp GF := netN.peerReaderB _γ _q _k _rd _ms
 
 /-- **Unit N's slot.** An accepted client connection at replica id `k` (the client's handshake,
@@ -325,7 +327,7 @@ dsv-bufio's over the connection (`net.conn_readerOk`'s contract, read errors `co
 reader resource (`wire.readNext`'s shape); the writer contract is `net.conn_streamWriterOk`'s
 (`J := sendTok cn true Q`, `Q := gryffWireQ γ a0 cn`, write errors `connWriteE`); the lab's
 `sharedInvs` is `protoInvs` (Gryff's and the placers' invariants). -/
-@[irreducible] def clientConnIn (_γ : GryffNames GF) (_ρ : Repl2Names) (_k : Fin 3)
+@[irreducible] def clientConnIn (_γ : GryffNames GF) (_ρ : Repl2Names) (_k : Fin model.nR)
     (_conn : GoInterface) (_rd : Loc) (_hs : w32) : IProp GF :=
   iprop(∃ (t : Loc) (c : Nat) (a a0 : GoString) (la ra ed eof : GoInterface)
       (I : List w8 → IProp GF),
@@ -353,19 +355,19 @@ q k 0`, for its listeners), `k`'s prediction for the dialed handshakes (`peerStr
 the slices `Peers`, `PeerReaders`, `PeerWriters`, `Alive` (written without the lock, before the
 run loop), `Listener`. Port: the lab's `nodeIp ip ∗ addrTok (ip:port)` (it listened at its exact
 address) is `lisProto`; `addrProtoG` is `Net/`'s `addrProto` with Gryff's wire protocols. -/
-@[irreducible] def connectRes (_γ : GryffNames GF) (_ρ : Repl2Names) (_k : Fin 3) (_r _gR : Loc) :
+@[irreducible] def connectRes (_γ : GryffNames GF) (_ρ : Repl2Names) (_k : Fin model.nR) (_r _gR : Loc) :
     IProp GF :=
   iprop(∃ (pal pS rS wS aS : GoSlice) (nodes : List GoString) (a0 : GoString) (ws : List w64),
     _gR.[src.genericsmr.Replica, go!"PeerAddrList"] ↦□ pal ∗ pal ↦*□ nodes ∗
-    ⌜nodes.length = 3 ∧ nodes[_k.val]? = some a0⌝ ∗
+    ⌜nodes.length = model.nR ∧ nodes[_k.val]? = some a0⌝ ∗
     ([∗list] i ↦ a ∈ nodes, portId _γ a (W32 i) ∗
       addrProto a (gryffWireP _γ a) (gryffWireQ _γ a) ∗ ⌜a ∈ replicaAddrs⌝) ∗
     ([∗list] i ↦ a ∈ nodes, ⌜i < _k.val⌝ -∗ peerRole _γ a (rid32 _k)) ∗
     lisProto (lisAddrOf a0) (gryffWireP _γ a0) (gryffWireQ _γ a0) ∗ □ protoInvs _γ ∗
-    _gR.[src.genericsmr.Replica, go!"Peers"] ↦□ pS ∗ pS ↦* List.replicate 3 interface.nil ∗
-    _gR.[src.genericsmr.Replica, go!"PeerReaders"] ↦□ rS ∗ rS ↦* List.replicate 3 null ∗
-    _gR.[src.genericsmr.Replica, go!"PeerWriters"] ↦□ wS ∗ wS ↦* List.replicate 3 null ∗
-    _gR.[src.genericsmr.Replica, go!"Alive"] ↦□ aS ∗ aS ↦* List.replicate 3 false ∗
+    _gR.[src.genericsmr.Replica, go!"Peers"] ↦□ pS ∗ pS ↦* List.replicate model.nR interface.nil ∗
+    _gR.[src.genericsmr.Replica, go!"PeerReaders"] ↦□ rS ∗ rS ↦* List.replicate model.nR null ∗
+    _gR.[src.genericsmr.Replica, go!"PeerWriters"] ↦□ wS ∗ wS ↦* List.replicate model.nR null ∗
+    _gR.[src.genericsmr.Replica, go!"Alive"] ↦□ aS ∗ aS ↦* List.replicate model.nR false ∗
     _gR.[src.genericsmr.Replica, go!"Listener"] ↦ interface.nil ∗
     ([∗list] q ∈ peers _k, rxCurTok _γ.proto q _k 0) ∗ rxCurTok _γ.proto _k _k 0 ∗
     predIdIs _γ.proto _k ws ∗
@@ -374,7 +376,7 @@ address) is `lisProto`; `addrProtoG` is `Net/`'s `addrProto` with Gryff's wire p
 /-- **Unit N's slot.** The listener `WaitForClientConnections` accepts on (set by
 `waitForPeerConnections`, handed over through `done`). Port: `Net/`'s listener (`isListener`,
 `netLisOn`, its state `netLis`, owned) at the wildcard `lisAddrOf a0` with `a0`'s protocols. -/
-@[irreducible] def listenerOwn (_γ : GryffNames GF) (_ρ : Repl2Names) (_k : Fin 3) (_gR : Loc) :
+@[irreducible] def listenerOwn (_γ : GryffNames GF) (_ρ : Repl2Names) (_k : Fin model.nR) (_gR : Loc) :
     IProp GF :=
   iprop(∃ (li : GoInterface) (l : w64) (a0 : GoString) (o : Bool),
     _gR.[src.genericsmr.Replica, go!"Listener"] ↦□ li ∗ net.isListener li l ∗
@@ -394,7 +396,7 @@ registrations `regs` made so far (code, object, channel: N-2, the listener's `Ob
 
 /-- **`SendMsg(q, code, m)`** (every send to a peer, under the lock: `send*To`, `reply*Replica`,
 `replyPreAccept`, `bcast*`, ...): the next owed message to `q` goes on `q`'s writer. -/
-theorem Replica.SendMsg.wp (γ : GryffNames GF) (ρ : Repl2Names) (k q : Fin 3) (r gR h : Loc)
+theorem Replica.SendMsg.wp (γ : GryffNames GF) (ρ : Repl2Names) (k q : Fin model.nR) (r gR h : Loc)
     (t : List Ev) (m : Msg) (p : Loc) (code : w8) (outs : List Out) (hq : q ≠ k) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.genericsmr ∗ genericOk γ ρ k r gR h ∗
         r.[src.gryff.Replica, go!"Replica"] ↦□ gR ∗ rpcCodeIs (msgKind m) code ∗ msgAt p m ∗
@@ -405,7 +407,7 @@ theorem Replica.SendMsg.wp (γ : GryffNames GF) (ρ : Repl2Names) (k q : Fin 3) 
   exact SendMsg_wp γ ρ k q r gR h t m p code outs hq
 
 /-- `GetClientWriter(cid)` (`Complete*`, `HandleRMW`): the client id's writer. -/
-theorem Replica.GetClientWriter.wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3)
+theorem Replica.GetClientWriter.wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR)
     (r gR h : Loc) (cid : w32) (w : Loc) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.genericsmr ∗ genericOk γ ρ k r gR h ∗
         writerIs ρ cid w }}
@@ -437,7 +439,7 @@ theorem Replica.RegisterClientRPC.wp (gR : Loc) (id : w64) (nodes : List GoStrin
 /-- **`replicaListener(rid, reader)`** (peer `q`'s messages to `k`): each message read gets its
 receive token (`peerStream_recv`, `recv_msg`) and goes, with it, on its kind's channel
 (`msgChanP`). Never returns normally but on a read error. -/
-theorem Replica.replicaListener.wp (γ : GryffNames GF) (ρ : Repl2Names) (k q : Fin 3)
+theorem Replica.replicaListener.wp (γ : GryffNames GF) (ρ : Repl2Names) (k q : Fin model.nR)
     (r gR rd : Loc) (ms : List Msg) (hq : q ≠ k) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.genericsmr ∗ isReplica γ ρ k r ∗
         r.[src.gryff.Replica, go!"Replica"] ↦□ gR ∗ peerReaderAt γ q k rd ms ∗
@@ -454,7 +456,7 @@ a model step's refinement, the unit of the H proofs. -/
 /-- **A handler's spec**: under the lock, from the heap at `s` and the obligations of the step
 `stepR k s e = .ok (s', outs)` (at trace `t`, already extended by `e`), with `Pre` (the event's
 Go value), the code ends with the heap at `s'` and nothing owed. -/
-def stepSpec (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r : Loc) (call : Expr)
+def stepSpec (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r : Loc) (call : Expr)
     (Pre : IProp GF) (e : Ev) : Prop :=
   ∀ (t : List Ev) (s s' : RState) (outs : List Out), model.stepR k s e = .ok (s', outs) →
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ isReplica γ ρ k r ∗
@@ -464,7 +466,7 @@ def stepSpec (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r : Loc) (call 
 
 
 /-- A message handler `recv.f(p)` on message `m` at `p` (the run loop's `X := XS.(*T)`). -/
-def msgHandlerSpec (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r : Loc) (fn : Expr)
+def msgHandlerSpec (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r : Loc) (fn : Expr)
     (m : Msg) : Prop :=
   ∀ p : Loc, stepSpec γ ρ k r (App fn (Val #p)) (msgAt p m) (.msg m)
 
@@ -477,18 +479,18 @@ def handlerOf (r h : Loc) : IProp GF :=
 /-- The generic replica's and the handler's fixed fields the EPaxos handlers read (replica id
 `k`; all persistent): `Thrifty` false, `Exec` true (`Alive`: the lock's `aliveAt`, N1-3),
 `PreferredPeerOrder`
-`[(k+1)%3, (k+2)%3, k]` (N-9), `PeerAddrList` (3 addresses, for `dlog.Printf`'s arguments), `Stats`
+`ppoList k` (N-9), `PeerAddrList` (`N` addresses, for `dlog.Printf`'s arguments), `Stats`
 (`statsOk`), the broadcast optimization off, and the rpc codes of the kinds they send (H2-R3,
 unit H2's statement). -/
-def h2Fixed (k : Fin 3) (gR h : Loc) : IProp GF :=
+def h2Fixed (k : Fin model.nR) (gR h : Loc) : IProp GF :=
   iprop(∃ (pS alS : GoSlice) (addrs : List GoString) (st : Loc)
       (cPA cA cC cCS cPAR cPAO cAR cEx : w8),
     gR.[src.genericsmr.Replica, go!"Thrifty"] ↦□ false ∗
     gR.[src.genericsmr.Replica, go!"Exec"] ↦□ true ∗ -- `Alive`: N1-3 (`aliveAt`)
     gR.[src.genericsmr.Replica, go!"PreferredPeerOrder"] ↦□ pS ∗
-      pS ↦*□ [W32 (((k.val : Int) + 1) % 3), W32 (((k.val : Int) + 2) % 3), rid32 k] ∗ -- N-9
+      pS ↦*□ ppoList k ∗ -- N-9
     gR.[src.genericsmr.Replica, go!"PeerAddrList"] ↦□ alS ∗ alS ↦*□ addrs ∗
-      ⌜addrs.length = 3⌝ ∗
+      ⌜addrs.length = model.nR⌝ ∗
     gR.[src.genericsmr.Replica, go!"Stats"] ↦□ st ∗ statsOk st ∗
     h.[src.gryff.EPaxosRMWHandler, go!"broadcastOptimizationEnabled"] ↦□ false ∗
     h.[src.gryff.EPaxosRMWHandler, go!"preAcceptRPC"] ↦□ cPA ∗ rpcCodeIs "preAccept" cPA ∗
@@ -510,7 +512,7 @@ def prepCodes (h : Loc) : IProp GF :=
 
 omit binA strconvA in -- a law, no code (H1-R6 / N-1)
 /-- **The fixed fields** (H2-R3): a law of `genericOk` (unit N's sealed body). -/
-theorem genericOk_h2Fixed (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR h : Loc) :
+theorem genericOk_h2Fixed (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h : Loc) :
     genericOk γ ρ k r gR h ⊢ □ h2Fixed k gR h := by
   iintro #H
   ihave #Hf := genericOk_fixed γ ρ k r gR h $$ H
@@ -536,7 +538,7 @@ theorem genericOk_h2Fixed (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r 
 
 omit binA strconvA in -- a law, no code (H1-R6 / N-1)
 /-- **The prepare codes** (H3-R2): a law of `genericOk` (unit N's sealed body). -/
-theorem genericOk_prepCodes (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR h : Loc) :
+theorem genericOk_prepCodes (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h : Loc) :
     genericOk γ ρ k r gR h ⊢ □ prepCodes h := by
   iintro #H
   ihave #Hf := genericOk_fixed γ ρ k r gR h $$ H
@@ -570,7 +572,7 @@ def h1Fixed (r gR : Loc) : IProp GF :=
 omit binA strconvA in -- a law, no code (H1-R6 / N-1)
 /-- **The coordinator callbacks' fixed fields** (H1-R7): a law of `genericOk` (unit N's sealed
 body). -/
-theorem genericOk_h1Fixed (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR h : Loc) :
+theorem genericOk_h1Fixed (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h : Loc) :
     genericOk γ ρ k r gR h ⊢ □ h1Fixed r gR := by
   iintro #H
   ihave #Hf := genericOk_fixed γ ρ k r gR h $$ H
@@ -592,7 +594,7 @@ theorem genericOk_h1Fixed (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r 
 reply's `MaxSeenTag`, `r.maxSeenTag`, never written after `NewReplica`) goes on the client's
 writer `w` (`GetClientWriter(cid)`, `writerIs`; unit N's `clientsOwn` holds it, with
 `clientReplyOk`). Unit N's (as `completeRMWWriter.wp`). -/
-theorem Replica.CompleteRead.wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR h : Loc)
+theorem Replica.CompleteRead.wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h : Loc)
     (t : List Ev) (cid rid : w32) (w : Loc) (v : w64) (outs : List Out) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ genericOk γ ρ k r gR h ∗
         r.[src.gryff.Replica, go!"Replica"] ↦□ gR ∗ writerIs ρ cid w ∗
@@ -604,7 +606,7 @@ theorem Replica.CompleteRead.wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 
 
 /-- **`r.CompleteWrite(rid, cid, true)`** (H1-R7): the owed reply to write `rid` of client `cid`
 (`ok` 1) goes on the client's writer `w`. Unit N's. -/
-theorem Replica.CompleteWrite.wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR h : Loc)
+theorem Replica.CompleteWrite.wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h : Loc)
     (t : List Ev) (cid rid : w32) (w : Loc) (outs : List Out) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ genericOk γ ρ k r gR h ∗
         r.[src.gryff.Replica, go!"Replica"] ↦□ gR ∗ writerIs ρ cid w ∗
@@ -617,7 +619,7 @@ theorem Replica.CompleteWrite.wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin
 `handleExecuted` / `executeOverwrite`): the owed reply to RMW `rid` of client `cid` (`ok` 1; the
 model drops `OldValue` and `ReplicaId`) goes on the client's writer `w` (`writerIs`: unit N's
 `clientsOwn` holds it, with `clientReplyOk`). Unit N's. -/
-theorem completeRMWWriter.wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR h : Loc)
+theorem completeRMWWriter.wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h : Loc)
     (t : List Ev) (cid rid : w32) (w : Loc) (v : w64) (outs : List Out) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ genericOk γ ρ k r gR h ∗
         r.[src.gryff.Replica, go!"Replica"] ↦□ gR ∗ writerIs ρ cid w ∗
@@ -630,7 +632,7 @@ theorem completeRMWWriter.wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) 
 -- `*.wp`: in `Replica2/Results.lean` (C-H1; proved by unit H1's `*.wp_proof`).
 
 /-- An EPaxos message handler `h.f(p)` (`h` the replica's handler). -/
-def epHandlerSpec (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r h : Loc) (f : GoString)
+def epHandlerSpec (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h : Loc) (f : GoString)
     (m : Msg) : Prop :=
   ∀ p : Loc, stepSpec γ ρ k r (App (epM h f) (Val #p)) iprop(handlerOf r h ∗ msgAt p m) (.msg m)
 
@@ -643,7 +645,7 @@ Each `resolveX` resolves its event's words, `evCodec.enc e`, one `ResolveU64` at
 (`replicaProph_resolve`); the word order is the model's projection's (`Model/Codec.lean`). -/
 
 /-- A resolution's spec: `call` resolves the words of `e` (`Pre`: read access to the Go value). -/
-def resolveSpec (γ : GryffNames GF) (k : Fin 3) (r : Loc) (call : Expr) (Pre : IProp GF)
+def resolveSpec (γ : GryffNames GF) (k : Fin model.nR) (r : Loc) (call : Expr) (Pre : IProp GF)
     (e : Ev) : Prop :=
   ∀ (p : ProphId) (t : List Ev) (ws : List w64),
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗
@@ -651,77 +653,77 @@ def resolveSpec (γ : GryffNames GF) (k : Fin 3) (r : Loc) (call : Expr) (Pre : 
       call
     {{ RET #(); replicaProph γ.proto k p t (ws ++ model.evCodec.enc e) ∗ Pre }}
 
-theorem resolveRead1.wp (γ : GryffNames GF) (k : Fin 3) (r p : Loc) (m : model.Read1ProxiedM) :
+theorem resolveRead1.wp (γ : GryffNames GF) (k : Fin model.nR) (r p : Loc) (m : model.Read1ProxiedM) :
     resolveSpec γ k r (App (repM r go!"resolveRead1") (Val #p)) (msgAt p (.read1 m)) (.msg (.read1 m)) := by
   exact unitB.resolveRead1_proof γ k r p _
-theorem resolveRead2.wp (γ : GryffNames GF) (k : Fin 3) (r p : Loc) (m : model.Read2ProxiedM) :
+theorem resolveRead2.wp (γ : GryffNames GF) (k : Fin model.nR) (r p : Loc) (m : model.Read2ProxiedM) :
     resolveSpec γ k r (App (repM r go!"resolveRead2") (Val #p)) (msgAt p (.read2 m)) (.msg (.read2 m)) := by
   exact unitB.resolveRead2_proof γ k r p _
-theorem resolveRead1Reply.wp (γ : GryffNames GF) (k : Fin 3) (r p : Loc) (m : model.Read1ReplyM) :
+theorem resolveRead1Reply.wp (γ : GryffNames GF) (k : Fin model.nR) (r p : Loc) (m : model.Read1ReplyM) :
     resolveSpec γ k r (App (repM r go!"resolveRead1Reply") (Val #p)) (msgAt p (.read1Reply m)) (.msg (.read1Reply m)) := by
   exact unitB.resolveRead1Reply_proof γ k r p _
-theorem resolveRead2Reply.wp (γ : GryffNames GF) (k : Fin 3) (r p : Loc) (m : model.Read2ReplyM) :
+theorem resolveRead2Reply.wp (γ : GryffNames GF) (k : Fin model.nR) (r p : Loc) (m : model.Read2ReplyM) :
     resolveSpec γ k r (App (repM r go!"resolveRead2Reply") (Val #p)) (msgAt p (.read2Reply m)) (.msg (.read2Reply m)) := by
   exact unitB.resolveRead2Reply_proof γ k r p _
-theorem resolveWrite1.wp (γ : GryffNames GF) (k : Fin 3) (r p : Loc) (m : model.Write1ProxiedM) :
+theorem resolveWrite1.wp (γ : GryffNames GF) (k : Fin model.nR) (r p : Loc) (m : model.Write1ProxiedM) :
     resolveSpec γ k r (App (repM r go!"resolveWrite1") (Val #p)) (msgAt p (.write1 m)) (.msg (.write1 m)) := by
   exact unitB.resolveWrite1_proof γ k r p _
-theorem resolveWrite2.wp (γ : GryffNames GF) (k : Fin 3) (r p : Loc) (m : model.Write2ProxiedM) :
+theorem resolveWrite2.wp (γ : GryffNames GF) (k : Fin model.nR) (r p : Loc) (m : model.Write2ProxiedM) :
     resolveSpec γ k r (App (repM r go!"resolveWrite2") (Val #p)) (msgAt p (.write2 m)) (.msg (.write2 m)) := by
   exact unitB.resolveWrite2_proof γ k r p _
-theorem resolveWrite1Reply.wp (γ : GryffNames GF) (k : Fin 3) (r p : Loc) (m : model.Write1ReplyM) :
+theorem resolveWrite1Reply.wp (γ : GryffNames GF) (k : Fin model.nR) (r p : Loc) (m : model.Write1ReplyM) :
     resolveSpec γ k r (App (repM r go!"resolveWrite1Reply") (Val #p)) (msgAt p (.write1Reply m)) (.msg (.write1Reply m)) := by
   exact unitB.resolveWrite1Reply_proof γ k r p _
-theorem resolveWrite2Reply.wp (γ : GryffNames GF) (k : Fin 3) (r p : Loc) (m : model.Write2ReplyM) :
+theorem resolveWrite2Reply.wp (γ : GryffNames GF) (k : Fin model.nR) (r p : Loc) (m : model.Write2ReplyM) :
     resolveSpec γ k r (App (repM r go!"resolveWrite2Reply") (Val #p)) (msgAt p (.write2Reply m)) (.msg (.write2Reply m)) := by
   exact unitB.resolveWrite2Reply_proof γ k r p _
-theorem resolvePreAccept.wp (γ : GryffNames GF) (k : Fin 3) (r p : Loc) (m : model.PreAcceptM) :
+theorem resolvePreAccept.wp (γ : GryffNames GF) (k : Fin model.nR) (r p : Loc) (m : model.PreAcceptM) :
     resolveSpec γ k r (App (repM r go!"resolvePreAccept") (Val #p)) (msgAt p (.preAccept m)) (.msg (.preAccept m)) := by
   exact unitB.resolvePreAccept_proof γ k r p _
-theorem resolvePreAcceptReply.wp (γ : GryffNames GF) (k : Fin 3) (r p : Loc) (m : model.PreAcceptReplyM) :
+theorem resolvePreAcceptReply.wp (γ : GryffNames GF) (k : Fin model.nR) (r p : Loc) (m : model.PreAcceptReplyM) :
     resolveSpec γ k r (App (repM r go!"resolvePreAcceptReply") (Val #p)) (msgAt p (.preAcceptReply m)) (.msg (.preAcceptReply m)) := by
   exact unitB.resolvePreAcceptReply_proof γ k r p _
-theorem resolvePreAcceptOK.wp (γ : GryffNames GF) (k : Fin 3) (r p : Loc) (m : model.PreAcceptOKM) :
+theorem resolvePreAcceptOK.wp (γ : GryffNames GF) (k : Fin model.nR) (r p : Loc) (m : model.PreAcceptOKM) :
     resolveSpec γ k r (App (repM r go!"resolvePreAcceptOK") (Val #p)) (msgAt p (.preAcceptOK m)) (.msg (.preAcceptOK m)) := by
   exact unitB.resolvePreAcceptOK_proof γ k r p _
-theorem resolveAccept.wp (γ : GryffNames GF) (k : Fin 3) (r p : Loc) (m : model.EAcceptM) :
+theorem resolveAccept.wp (γ : GryffNames GF) (k : Fin model.nR) (r p : Loc) (m : model.EAcceptM) :
     resolveSpec γ k r (App (repM r go!"resolveAccept") (Val #p)) (msgAt p (.accept m)) (.msg (.accept m)) := by
   exact unitB.resolveAccept_proof γ k r p _
-theorem resolveAcceptReply.wp (γ : GryffNames GF) (k : Fin 3) (r p : Loc) (m : model.AcceptReplyM) :
+theorem resolveAcceptReply.wp (γ : GryffNames GF) (k : Fin model.nR) (r p : Loc) (m : model.AcceptReplyM) :
     resolveSpec γ k r (App (repM r go!"resolveAcceptReply") (Val #p)) (msgAt p (.acceptReply m)) (.msg (.acceptReply m)) := by
   exact unitB.resolveAcceptReply_proof γ k r p _
-theorem resolveCommit.wp (γ : GryffNames GF) (k : Fin 3) (r p : Loc) (m : model.ECommitM) :
+theorem resolveCommit.wp (γ : GryffNames GF) (k : Fin model.nR) (r p : Loc) (m : model.ECommitM) :
     resolveSpec γ k r (App (repM r go!"resolveCommit") (Val #p)) (msgAt p (.commit m)) (.msg (.commit m)) := by
   exact unitB.resolveCommit_proof γ k r p _
-theorem resolvePrepare.wp (γ : GryffNames GF) (k : Fin 3) (r p : Loc) (m : model.PrepareM) :
+theorem resolvePrepare.wp (γ : GryffNames GF) (k : Fin model.nR) (r p : Loc) (m : model.PrepareM) :
     resolveSpec γ k r (App (repM r go!"resolvePrepare") (Val #p)) (msgAt p (.prepare m)) (.msg (.prepare m)) := by
   exact unitB.resolvePrepare_proof γ k r p _
-theorem resolvePrepareReply.wp (γ : GryffNames GF) (k : Fin 3) (r p : Loc) (m : model.PrepareReplyM) :
+theorem resolvePrepareReply.wp (γ : GryffNames GF) (k : Fin model.nR) (r p : Loc) (m : model.PrepareReplyM) :
     resolveSpec γ k r (App (repM r go!"resolvePrepareReply") (Val #p)) (msgAt p (.prepareReply m)) (.msg (.prepareReply m)) := by
   exact unitB.resolvePrepareReply_proof γ k r p _
-theorem resolveExecuted.wp (γ : GryffNames GF) (k : Fin 3) (r p : Loc) (m : model.ExecutedM) :
+theorem resolveExecuted.wp (γ : GryffNames GF) (k : Fin model.nR) (r p : Loc) (m : model.ExecutedM) :
     resolveSpec γ k r (App (repM r go!"resolveExecuted") (Val #p)) (msgAt p (.executed m)) (.msg (.executed m)) := by
   exact unitB.resolveExecuted_proof γ k r p _
-theorem resolveExecuteOverwrite.wp (γ : GryffNames GF) (k : Fin 3) (r p : Loc) (m : model.ExecuteOverwriteM) :
+theorem resolveExecuteOverwrite.wp (γ : GryffNames GF) (k : Fin model.nR) (r p : Loc) (m : model.ExecuteOverwriteM) :
     resolveSpec γ k r (App (repM r go!"resolveExecuteOverwrite") (Val #p)) (msgAt p (.executeOverwrite m)) (.msg (.executeOverwrite m)) := by
   exact unitB.resolveExecuteOverwrite_proof γ k r p _
-theorem resolveRead.wp (γ : GryffNames GF) (k : Fin 3) (r p : Loc) (g : src.gryffproto.Read) :
+theorem resolveRead.wp (γ : GryffNames GF) (k : Fin model.nR) (r p : Loc) (g : src.gryffproto.Read) :
     resolveSpec γ k r (App (repM r go!"resolveRead") (Val #p)) iprop(p ↦ g) (readEvOf g) := by
   exact unitB.resolveRead_proof γ k r p _
-theorem resolveWrite.wp (γ : GryffNames GF) (k : Fin 3) (r p : Loc) (g : src.gryffproto.Write) :
+theorem resolveWrite.wp (γ : GryffNames GF) (k : Fin model.nR) (r p : Loc) (g : src.gryffproto.Write) :
     resolveSpec γ k r (App (repM r go!"resolveWrite") (Val #p)) iprop(p ↦ g) (writeEvOf g) := by
   exact unitB.resolveWrite_proof γ k r p _
-theorem resolveRMW.wp (γ : GryffNames GF) (k : Fin 3) (r p : Loc) (g : src.gryffproto.RMW) :
+theorem resolveRMW.wp (γ : GryffNames GF) (k : Fin model.nR) (r p : Loc) (g : src.gryffproto.RMW) :
     resolveSpec γ k r (App (repM r go!"resolveRMW") (Val #p)) iprop(p ↦ g) (rmwEvOf g) := by
   exact unitB.resolveRMW_proof γ k r p _
-theorem resolveForceWrite.wp (γ : GryffNames GF) (k : Fin 3) (r : Loc) :
+theorem resolveForceWrite.wp (γ : GryffNames GF) (k : Fin model.nR) (r : Loc) :
     resolveSpec γ k r (App (repM r go!"resolveForceWrite") (Val #())) iprop(True) .forceWrite := by
   exact unitB.resolveForceWrite_proof γ k r
-theorem resolveRecover.wp (γ : GryffNames GF) (k : Fin 3) (r : Loc) (q i : w32) :
+theorem resolveRecover.wp (γ : GryffNames GF) (k : Fin model.nR) (r : Loc) (q i : w32) :
     resolveSpec γ k r (App (App (repM r go!"resolveRecover") (Val #q)) (Val #i)) iprop(True)
       (.recover q i) := by
   exact unitB.resolveRecover_proof γ k r q i
-theorem resolveExec.wp (γ : GryffNames GF) (k : Fin 3) (r : Loc) (q i : w32) :
+theorem resolveExec.wp (γ : GryffNames GF) (k : Fin model.nR) (r : Loc) (q i : w32) :
     resolveSpec γ k r (App (App (repM r go!"resolveExec") (Val #q)) (Val #i)) iprop(True)
       (.exec q i) := by
   exact unitB.resolveExec_proof γ k r q i
@@ -735,7 +737,7 @@ per-kind laws (`step_ok_msg`; `step_ok_req` with `reqChanP`'s `Ev.Producible`; `
 with `recoverChanP` and `epaxosOwn_crtLb_le`; `step_ok_exec` with the popped component;
 `stepR_forceWrite`), `replica_step` moves the invariant, `pendingOuts_step` turns its results into
 the obligations. The trace's model state is the step's. -/
-theorem critical_step (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r : Loc) (p : ProphId)
+theorem critical_step (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r : Loc) (p : ProphId)
     (t : List Ev) (e : Ev) (s' : RState) (outs : List Out) :
     ⌜model.stepR k (pure.stOf k t) e = .ok (s', outs)⌝ ∗
         gryffInv2 γ.proto ∗ predsSet γ.proto ∗ traceHalf γ.proto k t ∗
@@ -747,7 +749,7 @@ theorem critical_step (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r : Lo
 
 /-- `SetForceWrite()` (the force-write ticker goroutine; `forceWriteChan`'s elements carry
 nothing). -/
-theorem SetForceWrite.wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r : Loc) :
+theorem SetForceWrite.wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r : Loc) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ isReplica γ ρ k r }}
       (App (repM r go!"SetForceWrite") (Val #()))
     {{ RET #(); True }} := by

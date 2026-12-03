@@ -109,9 +109,23 @@ def entriesFrom [GooseExts] (f0 : w64) (ms : List EntryModel) : Prop :=
 when the server starts (the applied index is the snapshot's, at most the stored consistent
 index, through which the backend holds everything) and `applyEntries` keeps it. -/
 def loopOk (γ : ApplyNames) (st : ApplyState) (a : w64) : Prop :=
+  st.pending = false ∧ uint.Z st.p = max (uint.Z (ciEff γ st.k)) (uint.Z a)
+  -- (AR-9, 2026-12-02, the coordinator's decision, #50) no `stLoaded γ st = st` conjunct (keepfix's,
+  -- until then: the consistent index loaded, `0` only if the backend's stored index is `0`), which a
+  -- restart whose backend came from the WAL's snapshot (`recoverSnapshot`'s recovery without a backend
+  -- file: Go loads nothing before the apply loop) does not meet; the apply thread holds instead the
+  -- load's supply (`ciLoadSup`) beside it
+
+/-- (AR-9) **`loopOk` as it was until AR-9** (with the state loaded): what a first start's apply
+thread has (its consistent index loaded by `bootstrapBackend`'s log line), and what gives the load's
+supply outright (`ciLoadSup_of_loaded`). -/
+def loopOkL (γ : ApplyNames) (st : ApplyState) (a : w64) : Prop :=
   st.pending = false ∧ uint.Z st.p = max (uint.Z (ciEff γ st.k)) (uint.Z a) ∧
     -- (keepfix) the consistent index loaded: 0 only if the backend's stored index is 0
     stLoaded γ st = st
+
+theorem loopOk_of_L {γ : ApplyNames} {st : ApplyState} {a : w64} (h : loopOkL γ st a) : loopOk γ st a :=
+  ⟨h.1, h.2.1⟩
 
 /-! ## What a batch of entries does to the KV (pure) -/
 
@@ -316,6 +330,55 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
+
+/-- (AR-9, 2026-12-02, the coordinator's decision, #50) **The consistent index's load supply**
+(persistent), beside `loopOk`: the apply thread's state loaded (`stLoaded γ st = st`: `0` only at a
+stored index `0`), or what a load of the stored pair `γ.m0` stores at any raft term: the pair a
+committed entry of the cluster `cl` (`srvCIPair`) and the stored index the boot index (`bootIdx`,
+which `boot_mint` gives the boot's last backend). A restart whose backend `recoverSnapshot` made
+from the WAL's snapshot, with no backend file, starts unloaded (`k = 0`; Go's first load is the
+apply loop's), with the supply; every load (`wp_ci_get`) takes it (`ciLoadSup_get`) and leaves the
+state loaded. -/
+def ciLoadSup (cl : Cluster) (γ : ApplyNames) (st : ApplyState) : IProp GF :=
+  iprop(⌜stLoaded γ st = st⌝ ∨ □ (srvCIPair cl γ.m0.1 γ.m0.2 ∗ bootIdx γ.reg γ.dn γ.m0.1))
+
+instance ciLoadSup_persistent (cl : Cluster) (γ : ApplyNames) (st : ApplyState) :
+    Persistent (ciLoadSup (GF := GF) cl γ st) := by
+  unfold ciLoadSup; infer_instance
+
+/-- A loaded state has the supply. -/
+theorem ciLoadSup_of_loaded (cl : Cluster) (γ : ApplyNames) (st : ApplyState) (h : stLoaded γ st = st) :
+    ⊢ ciLoadSup (GF := GF) cl γ st := by
+  iunfold ciLoadSup; ileft; ipureintro; exact h
+
+/-- The supply depends on the state's index only. -/
+theorem ciLoadSup_k (cl : Cluster) (γ : ApplyNames) (st st' : ApplyState) (h : st'.k = st.k) :
+    ciLoadSup (GF := GF) cl γ st ⊢ ciLoadSup cl γ st' := by
+  iunfold ciLoadSup
+  iintro (%hl | #Hs)
+  · ileft; ipureintro
+    unfold stLoaded at hl ⊢
+    rw [h]
+    by_cases hk : st.k = W64 0
+    · rw [if_pos hk] at hl ⊢
+      have h1 := congrArg ApplyState.k hl
+      simp only at h1
+      rcases st' with ⟨k', p', e', pd'⟩
+      simp only at h
+      show ApplyState.mk γ.m0.1 p' e' pd' = ApplyState.mk k' p' e' pd'
+      rw [h1, h]
+    · rw [if_neg hk]
+  · iright; iexact Hs
+
+/-- **A load's supply** (`ci_get_au`'s, at the pair predicate `srvCIP cl γ.reg γ.dn`, at any raft
+term `rt`): from `ciLoadSup`. -/
+theorem ciLoadSup_get (cl : Cluster) (γ : ApplyNames) (st : ApplyState) (rt : w64) :
+    ciLoadSup (GF := GF) cl γ st ⊢
+      ⌜st.k = W64 0 → γ.m0.1 = W64 0⌝ ∨ □ srvCIP cl γ.reg γ.dn γ.m0.1 γ.m0.2 rt := by
+  iunfold ciLoadSup
+  iintro (%hl | ⟨#Hp, #Hb⟩)
+  · ileft; ipureintro; exact stLoaded_self_k0 γ st hl
+  · iright; imodintro; iunfold srvCIP; iframe Hp; iright; iexact Hb
 
 -- The server's wait: `waitInv` (`InvRequest.lean`, the registry's contract, in `srvFieldsAt`);
 -- the apply thread's reader of it, `waitOk` (`apply/Wait.lean`, in `srvApplyKV`).
@@ -828,7 +891,7 @@ instance srvBeRO_persistent (d : mvcc.KBReal) : Persistent (srvBeRO (GF := GF) d
 
 /-- (Sweep repairs 1, B4) **The server's backend's `ETCD_VERIFY` off** (`isBackend`'s; what
 `VerifyBackendConsistency` takes). -/
-theorem srvBeRO_etcdVerifyOff (d : mvcc.KBReal) : srvBeRO (GF := GF) d ⊢ ⌜EtcdVerifyOff⌝ := by
+theorem srvBeRO_etcdVerifyOff (d : mvcc.KBReal) : srvBeRO (GF := GF) d ⊢ ⌜EtcdVerifyOff (GF := GF)⌝ := by
   iintro #H
   iunfold srvBeRO at H
   icases H with ⟨%gx, %Pk, #Hb⟩

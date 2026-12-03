@@ -12,12 +12,17 @@
 translate = ["*",
   "!*.ProtoReflect", "!*.Descriptor", "!*.Reset", "!*.String", "!*.ProtoMessage",
   "!*.EnumDescriptor", "!*.Type", "!*.Number", "!file_auth_proto*", "!File_auth_proto",
-  "!init.*"]
+  "!init.*",
+  # (#37 stage S3b, 2026-12-02) the protobuf model's same-package methods (`PbModel*`, pbmodel_gen.go:
+  # etc/goose.py's pbmodel_roots and overlay), with their bodies, and what they call
+  "*.PbModel*"]
 
 # auth.pb.go imports the protobuf runtime (names only, translated with this project:
 # Code/google_golang_org/protobuf/)
 imports = ["google.golang.org/protobuf/runtime/protoimpl",
-  "google.golang.org/protobuf/reflect/protoreflect"]
+  "google.golang.org/protobuf/reflect/protoreflect",
+  # (#37 stage S3b) what the PbModel* methods call
+  "models.lab/pbcodec", "sync/atomic"]
 
 trust_proofgen = true
 

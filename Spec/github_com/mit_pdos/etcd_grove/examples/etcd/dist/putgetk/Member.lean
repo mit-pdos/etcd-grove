@@ -65,7 +65,7 @@ abbrev Member.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.putgetk ∗
       threadTok ∗ peersSl ↦* peers ∗ clientsSl ↦* clients ∗
       -- the machine's start
-      ⌜EtcdVerifyOff⌝ ∗ memberAreasFresh (GF := GF) (memberDataDir (nameOf i)) ∗
+      ⌜EtcdVerifyOff (GF := GF)⌝ ∗ memberAreasFresh (GF := GF) (memberDataDir (nameOf i)) ∗
       -- its share of the cluster's start, if the configuration is one the program runs
       (⌜cfgOk peers clients ∧ i < peers.length⌝ -∗ ∃ c : etcd_dist.ClusterNames,
         memberShareK (G := hG.goose_globalGS) S5 c peers clients ps ctxs boot i) }}

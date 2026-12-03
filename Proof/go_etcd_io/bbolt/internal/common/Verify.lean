@@ -6,6 +6,7 @@ module
 
 public import Spec.go_etcd_io.bbolt.internal.common.Verify
 public import Spec.os.Getenv
+public import Proof.os.PkgInit
 public import Spec.strings.ToLower
 
 @[expose] public section
@@ -33,6 +34,10 @@ theorem Verify.wp_proof (hGetenv : os.Getenv.spec (GF := GF) (hG := hG))
     Verify.spec (GF := GF) (hG := hG) := by
   intro f Q
   wp_start as Hf
+  ihave #Hdeps := isPkgInit_unfold_deps pkg_id.go_etcd_io.bbolt.internal.common $$ Hpkg
+  isimp only [isPkgInitDeps] at Hdeps
+  icases Hdeps with ⟨-, -, -, -, -, #Hos, -⟩
+  ihave #Htl := _root_.Perennial.os.testlog_of_isPkgInit $$ Hos
   wp_auto
   wp_func_call
   wp_call
@@ -41,7 +46,7 @@ theorem Verify.wp_proof (hGetenv : os.Getenv.spec (GF := GF) (hG := hG))
   wp_func_call
   wp_call
   wp_auto
-  wp_apply hGetenv as %v -
+  wp_apply hGetenv $$ [$Htl]
   wp_apply hLower as %lv -
   by_cases hall : lv = [97#8, 108#8, 108#8]
   · rw [decide_eq_true hall]

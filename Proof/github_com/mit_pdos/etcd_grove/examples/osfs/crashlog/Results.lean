@@ -144,7 +144,7 @@ theorem crash_safety_bounded [lctx : GoLocalContext] [sem : go.Semantics] [packa
     (fun p h => intoVal_ne_PanicV () p h.symm) Hinit (fun L => bootPre R dir L) ?_ ?_
     n κs t2 σ2 b Hsteps Hbound Hthreads Hlive
   · -- the first generation: the tree and the file as on disk
-    intro hG _ _ _
+    intro hG _ _ _ _
     rw [Hpkgs]
     iintro #Hos Hfs Ht Hgs
     rw [hRdef, hm0]
@@ -178,11 +178,11 @@ theorem crash_safety_bounded [lctx : GoLocalContext] [sem : go.Semantics] [packa
         iframe Hf
         ipureintro; rfl
   · -- every generation: the file in its invariant, the boot program, and the next generation's
-    intro hG _ _ Hlctx'
+    intro hG _ _ Hlctx' _
     rw [Hlctx] at Hlctx'
-    obtain ⟨G, ⟨Lexts, Llctx, Lheap, Lgs, Lthr, Lcr⟩⟩ := hG
+    obtain ⟨G, ⟨Lexts, Llctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩ := hG
     subst Hlctx'
-    letI hG : HeapGS .hasLC GF := ⟨G, ⟨Lexts, Llctx, Lheap, Lgs, Lthr, Lcr⟩⟩
+    letI hG : HeapGS .hasLC GF := ⟨G, ⟨Lexts, Llctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩
     unfold bootPre
     iintro ⟨#Hos, Hgs, %m, %fo, Hsh, %hg, Hst⟩ _
     obtain ⟨hw, hg⟩ := hg

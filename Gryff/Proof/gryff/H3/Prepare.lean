@@ -29,7 +29,7 @@ open Perennial.gryff.replica (XS rowOwn nSlots)
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.model.GrN] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem : go.Semantics]
 variable [gA : examples.gryffnet.Assumptions] [fa : src.fastrpc.Assumptions] [wire.BufioSpecs GF]
 variable [binA : wire.BinaryVarintHyps GF]
@@ -38,7 +38,7 @@ variable [strconvA : strconv.Assumptions] -- N-5
 
 set_option goose.wp.extras true
 
-theorem handlePrepare_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r h p : Loc)
+theorem handlePrepare_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h p : Loc)
     (m : model.PrepareM) (t : List Ev) (s s' : RState) (outs : List Out)
     (hstep : model.stepR k s (.msg (.prepare m)) = .ok (s', outs)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ isReplica γ ρ k r ∗
@@ -62,9 +62,9 @@ theorem handlePrepare_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r 
   have hbox' := hbox
   icases epaxosOwn_inst_open' ρ h r xs s g.Replica' g.Instance' hbox $$ Hep with
     ⟨%ispS, %sq, %isp, %ptrs, %ptr, #HIS, #Hisp, %Hsl, Hsq, Hcase, %Hunc, Hclose⟩
-  simp only [model.nR_three_int, model.inBox, decide_eq_true_eq] at hbox
+  simp only [model.inBox, decide_eq_true_eq] at hbox
   obtain ⟨hq0, hq3, hi0, hiS⟩ := hbox
-  have _hn3 : ((model.nR : Nat) : Int) = 3 := rfl
+  have _hn3 := model.nR_le_three
   obtain ⟨hsq, hptr⟩ := Hsl
   ihave %HispL := ownSlice_len _ _ _ $$ Hisp
   ihave %HsqL := ownSlice_len _ _ _ $$ Hsq
@@ -253,7 +253,7 @@ theorem handlePrepare_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r 
     ipureintro; exact Hid
 
 /-- The frozen `handlePrepare.wp`'s statement (`Replica2/Specs.lean`), proved. -/
-theorem handlePrepare_wp_frozen (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r h : Loc)
+theorem handlePrepare_wp_frozen (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h : Loc)
     (m : model.PrepareM) : epHandlerSpec γ ρ k r h go!"handlePrepare" (.prepare m) :=
   fun p t s s' outs hstep => handlePrepare_wp' γ ρ k r h p m t s s' outs hstep
 

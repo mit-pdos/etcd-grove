@@ -24,6 +24,11 @@ importable Proof.google_golang_org.grpc.InvGrpcWire
 # the unary registration (sealed `isGrpcRpcMd`) and its laws
 importable Proof.google_golang_org.grpc.InvGrpc
 importable Proof.google_golang_org.grpc.InvDial
+# the client transport's vocabulary (#81 group C, grpc-c1, 2026-12-02): the wire readers' accessor, read
+# errors and header-block parse (`InvGrpcRead`), the receive queue (`InvGrpcRecvQueue`); the specs of
+# `readFull`, `readFrameKind`, `readPreface`, `cutString`, `readHeaderBlock`, `readData`, `newRecvQueue`, `recvQueue.put`/`take` are written in them
+importable Proof.google_golang_org.grpc.InvGrpcRead
+importable Proof.google_golang_org.grpc.InvGrpcRecvQueue
 # NewStream's interceptor-generic vocabulary (`grpcStreamerOk`, `streamIcOk`, `cliOpenErr`; S3.4, 2026-11-26)
 importable Proof.google_golang_org.grpc.InvGrpcStreamer
 # NewStream's old form at no stream interceptor (`NewStreamNoIc_of`, for the grpc driver's stubs)
@@ -48,9 +53,15 @@ importable Proof.google_golang_org.grpc.InitLinked
 ## grpc's subpackages (their own Go packages; nothing sealed)
 importable Proof.google_golang_org.grpc.attributes.*
 importable Proof.google_golang_org.grpc.balancer.*
+importable Proof.google_golang_org.grpc.backoff.*
+importable Proof.google_golang_org.grpc.channelz.*
 importable Proof.google_golang_org.grpc.codes.*
 importable Proof.google_golang_org.grpc.connectivity.*
 importable Proof.google_golang_org.grpc.credentials.*
+importable Proof.google_golang_org.grpc.encoding.*
+# (grpc-model M2, 2026-12-02) its initializer, which `resolver`'s imports (`BuildOptions.MetricsRecorder`)
+importable Proof.google_golang_org.grpc.experimental.stats.Init
+importable Proof.google_golang_org.grpc.experimental.stats.InitLinked
 importable Proof.google_golang_org.grpc.grpclog.*
 importable Proof.google_golang_org.grpc.health.*
 importable Proof.google_golang_org.grpc.internal.*
@@ -63,3 +74,4 @@ importable Proof.google_golang_org.grpc.resolver.*
 importable Proof.google_golang_org.grpc.serviceconfig.*
 importable Proof.google_golang_org.grpc.stats.*
 importable Proof.google_golang_org.grpc.status.*
+importable Proof.google_golang_org.grpc.tap.*

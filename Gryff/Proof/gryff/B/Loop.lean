@@ -25,6 +25,8 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net proto
 open model model.codec replica2
 open github_com.goose_lang.primitive (ProphId)
 
+variable [GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section
@@ -63,7 +65,7 @@ theorem clause_bag {V : Type} [ZeroVal V] [TypedPointsto (GF := GF) V] {t : go.G
   iframe
 
 /-- `Replica2/Specs.lean`'s `stepSpec` (a handler refines its event's step). -/
-def stepSpecB (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r : Loc) (call : Expr)
+def stepSpecB (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin nR) (r : Loc) (call : Expr)
     (Pre : IProp GF) (e : Ev) : Prop :=
   ∀ (t : List Ev) (s s' : RState) (outs : List Out), model.stepR k s e = .ok (s', outs) →
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ isReplica γ ρ k r ∗
@@ -124,12 +126,12 @@ theorem msgKind_inv_executed {m : Msg} (h : msgKind m = "executed") : ∃ mm, m 
 
 /-- A client request element of the channel of kind `kd`, its struct of that kind (B-R2). -/
 abbrev reqElem {T : Type} [TypedPointsto (GF := GF) T] (γ : GryffNames GF) (ρ : Repl2Names)
-    (k : Fin 3) (ty : go.GoType) (evOf : T → Ev) (cidOf : T → w32) (c : Loc) : IProp GF :=
+    (k : Fin nR) (ty : go.GoType) (evOf : T → Ev) (cidOf : T → w32) (c : Loc) : IProp GF :=
   iprop(∃ (p w : Loc) (g : T),
     c ↦ (src.genericsmr.ClientRPC.mk (interface.mkOk (go.GoType.PointerType ty) #p) w) ∗
     p ↦ g ∗ writerIs ρ (cidOf g) w ∗ evTok γ.proto k (evOf g) ∗ ⌜(evOf g).Producible⌝)
 
-theorem reqChanP_read (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (c : Loc) :
+theorem reqChanP_read (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin nR) (c : Loc) :
     reqChanP γ ρ k "read" c ⊢
       reqElem γ ρ k src.gryffproto.Read.ty readEvOf (fun g => g.ClientId') c := by
   unfold reqChanP
@@ -147,7 +149,7 @@ theorem reqChanP_read (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (c : Lo
   ipureintro
   exact Hpr
 
-theorem reqChanP_write (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (c : Loc) :
+theorem reqChanP_write (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin nR) (c : Loc) :
     reqChanP γ ρ k "write" c ⊢
       reqElem γ ρ k src.gryffproto.Write.ty writeEvOf (fun g => g.ClientId') c := by
   unfold reqChanP
@@ -165,7 +167,7 @@ theorem reqChanP_write (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (c : L
   ipureintro
   exact Hpr
 
-theorem reqChanP_rmw (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (c : Loc) :
+theorem reqChanP_rmw (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin nR) (c : Loc) :
     reqChanP γ ρ k "rmw" c ⊢
       reqElem γ ρ k src.gryffproto.RMW.ty rmwEvOf (fun g => g.ClientId') c := by
   unfold reqChanP
@@ -184,7 +186,7 @@ theorem reqChanP_rmw (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (c : Loc
   exact Hpr
 
 /-- The recovery trigger's guard: the element's lower bound is below `crtInstance[q]`. -/
-theorem recover_guard (q i : w32) (s : RState) (qf : Fin 3) (hqf : qf.val = (sint.Z q).toNat)
+theorem recover_guard (q i : w32) (s : RState) (qf : Fin nR) (hqf : qf.val = (sint.Z q).toNat)
     (h0 : 0 ≤ sint.Z q)
     (Hle : (sint.Z i).toNat + 1 ≤ (sint.Z (s.crt (rid32 qf))).toNat) :
     sint.Z i < sint.Z (s.crt q) := by
@@ -198,7 +200,7 @@ theorem recover_guard (q i : w32) (s : RState) (qf : Fin 3) (hqf : qf.val = (sin
   omega
 
 set_option maxHeartbeats 16000000 in
-theorem Loop_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r h sc : Loc)
+theorem Loop_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin nR) (r h sc : Loc)
     (γsc : ChanNames)
     (h_read1 : ∀ m p, stepSpecB γ ρ k r (App (repMB r go!"handleRead1Proxied") (Val #p))
       (msgAt p (.read1 m)) (.msg (.read1 m)))

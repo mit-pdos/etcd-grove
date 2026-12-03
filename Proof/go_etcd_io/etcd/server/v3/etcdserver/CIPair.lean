@@ -14,6 +14,7 @@ module
 
 public import Spec.go_etcd_io.raft.v3.Api
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvRaftLog
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvApply
 
 @[expose] public section
 
@@ -82,6 +83,32 @@ instance srvTermPos_persistent (cl : Cluster) : Persistent (srvTermPos (GF := GF
 instance srvCITriple0_persistent (cl : Cluster) (k t rt : w64) :
     Persistent (srvCITriple0 (GF := GF) cl k t rt) := by
   unfold srvCITriple0; infer_instance
+
+/-- (bootstrap restart S4-A, 2026-12-02) **The server's consistent-index pair predicate**, what
+`isCI ci γA.ci (srvCIP cl γA.reg γA.dn)` keeps of every stored non-zero index `k` (`ciPairInv`):
+`(k, t)` a committed entry (`srvCIPair`), and the raft term `rt` saved with it non-zero, or, at a
+load during the boot (raft term 0: `bootstrapBackend`'s `ci.ConsistentIndex()` log line, the
+restart's later loads before `SetRaftTerm`), `k` the opened index of a registered backend every
+earlier backend of which is dead (`bootIdx` over the apply protocol's registry `greg` and dead count
+`gdn`, which `NewConsistentIndex`'s caller allocates first). A hook saving `k` at raft term 0 then
+saves its own backend's opened index (`regd_bootIdx`), whose raft-term key is the one it was opened
+with (`metaTMR_after_saveP`). Until then `srvCITriple0 cl` (`rt ≠ 0` only), which no restart that
+loads a non-zero index at raft term 0 could supply. At booted states `srvCITriple0` stands as before
+(`srvCIP_of_triple0`). -/
+def srvCIP (cl : Cluster) (greg gdn : GName) (k t rt : w64) : IProp GF :=
+  iprop(srvCIPair cl k t ∗ (⌜rt ≠ W64 0⌝ ∨ bootIdx greg gdn k))
+
+instance srvCIP_persistent (cl : Cluster) (greg gdn : GName) (k t rt : w64) :
+    Persistent (srvCIP (GF := GF) cl greg gdn k t rt) := by
+  unfold srvCIP; infer_instance
+
+/-- (S4-A) The certificate-free triple is the pair predicate's booted case. -/
+theorem srvCIP_of_triple0 (cl : Cluster) (greg gdn : GName) (k t rt : w64) :
+    srvCITriple0 (GF := GF) cl k t rt ⊢ srvCIP cl greg gdn k t rt := by
+  unfold srvCITriple0 srvCIP
+  iintro ⟨#Hp, %Hrt⟩
+  iframe Hp
+  ileft; ipureintro; exact Hrt
 
 end defs
 

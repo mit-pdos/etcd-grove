@@ -20,6 +20,8 @@ namespace Perennial.gryff.replica2
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net proto
 open Perennial.gryff.model (RState Copy LB Proposal Msg Ev Out Cmd Deps)
 
+variable [model.GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 theorem forIn_id_yield {α β : Type} (l : List α) (init : β) (f : α → β → Id (ForInStep β))
@@ -41,10 +43,10 @@ def mergeIter (myId : w32) (d2 : Deps) (q : Nat) (st : Bool × Deps) : Bool × D
 theorem mergeAttributes_eq (s : RState) (seq1 : w32) (d1 : Deps) (seq2 : w32) (d2 : Deps) :
     model.mergeAttributes s seq1 d1 seq2 d2 =
       (if seq1 ≠ seq2 then (if model.sgt seq2 seq1 then seq2 else seq1) else seq1,
-        ((List.range 3).foldl (fun b a => mergeIter s.id d2 a b) (decide (seq1 = seq2), d1)).2,
-        ((List.range 3).foldl (fun b a => mergeIter s.id d2 a b) (decide (seq1 = seq2), d1)).1) := by
+        ((List.range model.nR).foldl (fun b a => mergeIter s.id d2 a b) (decide (seq1 = seq2), d1)).2,
+        ((List.range model.nR).foldl (fun b a => mergeIter s.id d2 a b) (decide (seq1 = seq2), d1)).1) := by
   unfold model.mergeAttributes
-  simp only [Id.run]
+  simp only [Id.run, model.replicaNats]
   have hb : ∀ (a : Nat) (b : Bool × Deps),
       (if BitVec.ofNat 32 a = s.id then Pure.pure (ForInStep.yield (b.fst, b.snd))
         else if b.snd.at a ≠ d2.at a then
@@ -58,8 +60,8 @@ theorem mergeAttributes_eq (s : RState) (seq1 : w32) (d1 : Deps) (seq2 : w32) (d
       by_cases h3 : model.sgt (d2.at a) (b.snd.at a) = true <;> simp [h1, h2, h3]
   rw [forIn_id_yield _ _ _ (mergeIter s.id d2) hb, forIn_id_yield _ _ _ (mergeIter s.id d2) hb]
   by_cases h : seq1 = seq2
-  · subst h; simp [List.range_succ]; rfl
-  · by_cases h' : model.sgt seq2 seq1 = true <;> simp [h, h', List.range_succ] <;> rfl
+  · subst h; simp; rfl
+  · by_cases h' : model.sgt seq2 seq1 = true <;> simp [h, h'] <;> rfl
 
 theorem range_fold_succ {β : Type} (f : β → Nat → β) (init : β) (qv : w64)
     (h : 0 ≤ sint.Z qv ∧ sint.Z qv < 5) :
@@ -85,7 +87,7 @@ variable [strconvA : strconv.Assumptions] -- N-5
 set_option goose.wp.extras true
 
 /-- `mergeAttributes(seq1, deps1, seq2, deps2)`. -/
-theorem wp_mergeAttributes (k : Fin 3) (r gR h : Loc) (s : RState) (hid : s.id = rid32 k)
+theorem wp_mergeAttributes (k : Fin model.nR) (r gR h : Loc) (s : RState) (hid : s.id = rid32 k)
     (seq1 : w32) (d1 : GoArray w32 5) (seq2 : w32) (d2 : GoArray w32 5) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ attrEnv k r gR h }}
       (App (App (App (App (Val (h @!! go.GoType.PointerType src.gryff.EPaxosRMWHandler.ty @!!
@@ -123,7 +125,7 @@ theorem wp_mergeAttributes (k : Fin 3) (r gR h : Loc) (s : RState) (hid : s.id =
         (fun b a => mergeIter s.id (depsOf d2) a b) (decide (seq1 = seq2), depsOf d1)).2 : GoArray w32 5) ∗
       equal_ptr ↦ ((List.range (sint.Z qv).toNat).foldl
         (fun b a => mergeIter s.id (depsOf d2) a b) (decide (seq1 = seq2), depsOf d1)).1 ∗
-      ⌜0 ≤ sint.Z qv ∧ sint.Z qv ≤ 3⌝) $$ [q deps1 equal]
+      ⌜0 ≤ sint.Z qv ∧ sint.Z qv ≤ model.nR⌝) $$ [q deps1 equal]
   · iexists W64 0
     iframe
     ipureintro; word
@@ -133,8 +135,9 @@ theorem wp_mergeAttributes (k : Fin 3) (r gR h : Loc) (s : RState) (hid : s.id =
     (decide (seq1 = seq2), depsOf d1) (List.range (sint.Z qv).toNat) = st
   wp_auto
   wp_if_destruct
-  · have hq3 : sint.Z qv < 3 := by have := go.intoVal_inj Hif; simp at this; word
-    have hq5 : 0 ≤ sint.Z qv ∧ sint.Z qv < 5 := by omega
+  · have hq3 : sint.Z qv < model.nR := by
+      have := go.intoVal_inj Hif; simp only [sint_W64_nR] at this; simp at this; omega
+    have hq5 : 0 ≤ sint.Z qv ∧ sint.Z qv < 5 := by have := model.nR_le_three; omega
     have hstep := range_fold_succ (fun b a => mergeIter s.id (depsOf d2) a b)
       (decide (seq1 = seq2), depsOf d1) qv hq5
     rw [hst] at hstep
@@ -204,9 +207,10 @@ theorem wp_mergeAttributes (k : Fin 3) (r gR h : Loc) (s : RState) (hid : s.id =
           iframe; iexists (qv + W64 1)
           rw [hstep, this]
           iframe; ipureintro; word
-  · have hq3 : ¬ sint.Z qv < sint.Z (W64 3) := fun h' => Hif (by rw [decide_eq_true h'])
+  · have hq3 : ¬ sint.Z qv < sint.Z (W64 (model.nR : Int)) := fun h' => Hif (by rw [decide_eq_true h'])
     rw [decide_eq_false hq3]; simp only [Bool.false_eq_true, ↓reduceIte]
-    have hqv : (sint.Z qv).toNat = 3 := by word
+    have hqv : (sint.Z qv).toNat = model.nR := by
+      have h := hq3; simp only [sint_W64_nR] at h; omega
     rw [hqv] at hst
     wp_auto
     iapply HΦ

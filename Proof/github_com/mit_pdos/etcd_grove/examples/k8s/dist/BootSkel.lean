@@ -69,7 +69,8 @@ abbrev BootPremises [GoGlobalContext] [GoSemanticsFunctions] [lctx : GoLocalCont
     (σs.length = d.cluster.members.length ∧ ∀ p ∈ d.cluster.members.zip σs, etcd_dist.ServerStart p.1 p.2) ∧
     (σo.length = orchCount ∧ ∀ σ ∈ σo, etcd_dist.ClientStart σ) ∧
     (σn.length = d.nodeCount ∧ ∀ σ ∈ σn, etcd_dist.ClientStart σ) ∧
-    EtcdVerifyOff
+    (∀ σ ∈ σs, σ.env go!"ETCD_VERIFY" = go!"") ∧
+    (∀ σ ∈ σs ++ σo ++ σn, σ.env go!"GRPC_BINARY_LOG_FILTER" = go!"")
 
 /-- **The machines' boot WPs, for a well-formed deployment** (see the file header): at
 `k8s_robust_nocrash.spec`'s premises, the start update from the deployment's addresses unset to a share
@@ -127,10 +128,10 @@ is well-formed: D7, the members boot as in etcd-dist); each machine's `FsInit`
 from the statement's `ServerStart`/`ClientStart`, the network's start from `Robust`'s own initial states. -/
 theorem k8s_safe_nocrash_of_boot (HS : K8sBootNC) (HB : K8sBootNCBad) :
     k8s_robust_nocrash.spec := by
-  intro _ _ _ _ _ d boot Hbf Henv σs σo σn g Hσs Hσo Hσn HEnv Hfips
+  intro _ _ _ _ _ d boot Hbf Henv σs σo σn g Hσs Hσo Hσn HEnv Hbinlog Hfips
   have HI := etcdNetExts_initP g (machines d σs σo σn)
     (fun m hm => machines_fsInit Hσs.2 Hσo.2 Hσn.2 Hσs.1 hm)
-  have Hp : BootPremises d σs σo σn := ⟨boot, Hbf, Henv, Hσs, Hσo, Hσn, HEnv⟩
+  have Hp : BootPremises d σs σo σn := ⟨boot, Hbf, Henv, Hσs, Hσo, Hσn, HEnv, Hbinlog⟩
   intro hfresh hg hl
   have Hnet : (extGlobal Net.netExt g.globalWorld).init ∧
       ∀ m ∈ machines d σs σo σn, (extLocal Net.netExt m.2.world).init :=

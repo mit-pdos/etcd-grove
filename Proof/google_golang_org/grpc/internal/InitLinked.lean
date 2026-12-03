@@ -8,6 +8,7 @@ module
 
 public import Proof.google_golang_org.grpc.internal.Init
 public import Perennial.Proof.context.Link
+public import Perennial.Proof.time.Link
 public import Proof.google_golang_org.grpc.connectivity.InitLinked
 public import Proof.runtime.PkgInitExt
 
@@ -49,8 +50,14 @@ theorem wp_initialize'_lb [HasExt reflectExt] (get_is_pkg_init : GoString → IP
   wp_auto
   iapply wp_fupd
   wp_apply wp_GlobalAlloc (V := GoInterface) XDSFilterWrapperOption _ as HXDSFilterWrapperOption
+  wp_apply wp_GlobalAlloc (V := GoFunc) AsyncReporterCleanupDelegate _ as HAsyncReporterCleanupDelegate
+  wp_apply wp_GlobalAlloc (V := GoFunc) NewStreamWaitingForResolver _ as HNewStreamWaitingForResolver
+  wp_apply wp_GlobalAlloc (V := GoFunc) TimeAfterFunc _ as HTimeAfterFunc
   wp_apply wp_GlobalAlloc (V := GoInterface) SetBufferPoolingThresholdForTesting _ as HSetBufferPoolingThresholdForTesting
+  wp_apply wp_GlobalAlloc (V := GoFunc) SnapshotMetricRegistryForTesting _ as HSnapshotMetricRegistryForTesting
+  wp_apply wp_GlobalAlloc (V := Bool) UserSetDefaultScheme _ as HUserSetDefaultScheme
   wp_apply wp_GlobalAlloc (V := GoInterface) FromOutgoingContextRaw _ as HFromOutgoingContextRaw
+  wp_apply wp_GlobalAlloc (V := GoString) GRPCResolverSchemeExtraMetadata _ as HGRPCResolverSchemeExtraMetadata
   wp_apply wp_GlobalAlloc (V := GoInterface) JoinServerOptions _ as HJoinServerOptions
   wp_apply wp_GlobalAlloc (V := GoInterface) JoinDialOptions _ as HJoinDialOptions
   wp_apply wp_GlobalAlloc (V := GoFunc) ClearGlobalPerTargetDialOptions _ as HClearGlobalPerTargetDialOptions
@@ -64,14 +71,34 @@ theorem wp_initialize'_lb [HasExt reflectExt] (get_is_pkg_init : GoString → IP
   wp_apply wp_GlobalAlloc (V := GoInterface) IsRegisteredMethod _ as HIsRegisteredMethod
   wp_apply wp_GlobalAlloc (V := GoInterface) CanonicalString _ as HCanonicalString
   wp_apply wp_GlobalAlloc (V := GoInterface) GetServerCredentials _ as HGetServerCredentials
+  wp_apply wp_GlobalAlloc (V := w64) KeepaliveMinServerPingTime _ as HKeepaliveMinServerPingTime
+  wp_apply wp_GlobalAlloc (V := w64) KeepaliveMinPingTime _ as HKeepaliveMinPingTime
   wp_apply wp_GlobalAlloc (V := GoFunc) BalancerUnregister _ as HBalancerUnregister
   wp_apply wp_GlobalAlloc (V := GoInterface) RegisterClientHealthCheckListener _ as HRegisterClientHealthCheckListener
   wp_apply wp_GlobalAlloc (V := GoFunc) HealthCheckFunc _ as HHealthCheckFunc
   wp_apply wp_GlobalAlloc (V := GoInterface) AcceptCompressors _ as HAcceptCompressors
   wp_apply wp_GlobalAlloc (V := GoInterface) SetDefaultBufferPool _ as HSetDefaultBufferPool
-  wp_apply (_root_.Perennial.google_golang_org.grpc.connectivity.wp_initialize'_lb _ Hinit.2.2.1) _ $$ Hown as ⟨Hown, #Hd2⟩
+  wp_apply (_root_.Perennial.google_golang_org.grpc.connectivity.wp_initialize'_lb _ Hinit.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd3⟩
+  wp_apply (EtcdGrove.initLb_of_spec pkg_id.time _root_.Perennial.time.initialize'
+      EtcdGrove.ExternalInit.time _root_.Perennial.time.wp_initialize' _ Hinit.2.2.1) _ $$ Hown as ⟨Hown, #Hd2⟩
   wp_apply (EtcdGrove.initLb_of_spec pkg_id.context _root_.Perennial.context.initialize'
       EtcdGrove.ExternalInit.context _root_.Perennial.context.wp_initialize' _ Hinit.2.1) _ $$ Hown as ⟨Hown, #Hd1⟩
+  -- translated initializer of KeepaliveMinPingTime))
+  -- translated initializer of KeepaliveMinServerPingTime))
+  -- translated initializer of GRPCResolverSchemeExtraMetadata))
+  -- translated initializer of UserSetDefaultScheme))
+  -- translated initializer of TimeAfterFunc))
+  try wp_auto
+  try wp_func_lits
+  try wp_auto
+  -- translated initializer of NewStreamWaitingForResolver))
+  try wp_auto
+  try wp_func_lits
+  try wp_auto
+  -- translated initializer of AsyncReporterCleanupDelegate))
+  try wp_auto
+  try wp_func_lits
+  try wp_auto
   imod (EtcdGrove.grpcInternal.hookCell_alloc (hG := hG) (V := GoInterface) ⊤ _ _) $$ HSetDefaultBufferPool with #CSetDefaultBufferPool
   imod (EtcdGrove.grpcInternal.hookCell_alloc (hG := hG) (V := GoInterface) ⊤ _ _) $$ HSetBufferPoolingThresholdForTesting with #CSetBufferPoolingThresholdForTesting
   imod (EtcdGrove.grpcInternal.hookCell_alloc (hG := hG) (V := GoInterface) ⊤ _ _) $$ HCanonicalString with #CCanonicalString
@@ -92,6 +119,7 @@ theorem wp_initialize'_lb [HasExt reflectExt] (get_is_pkg_init : GoString → IP
   imod (EtcdGrove.grpcInternal.hookCell_alloc (hG := hG) (V := GoFunc) ⊤ _ _) $$ HClearGlobalServerOptions with #CClearGlobalServerOptions
   imod (EtcdGrove.grpcInternal.hookCell_alloc (hG := hG) (V := GoFunc) ⊤ _ _) $$ HHealthCheckFunc with #CHealthCheckFunc
   imod (EtcdGrove.grpcInternal.hookCell_alloc (hG := hG) (V := GoFunc) ⊤ _ _) $$ HBalancerUnregister with #CBalancerUnregister
+  imod (EtcdGrove.grpcInternal.hookCell_alloc (hG := hG) (V := GoFunc) ⊤ _ _) $$ HSnapshotMetricRegistryForTesting with #CSnapshotMetricRegistryForTesting
   imod (EtcdGrove.grpcInternal.fromOutRaw_alloc (hG := hG) _) $$ HFromOutgoingContextRaw with #CFromOutRaw
   iframe Hown
   imodintro

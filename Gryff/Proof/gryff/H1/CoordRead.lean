@@ -22,6 +22,8 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net proto
 open Perennial.gryff.model (RState Copy LB RecoveryInstance Proposal ReadOp WriteOp OngoingOp
   Msg Ev Ext Out Cmd Deps AMap StepRes)
 
+variable [model.GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section
@@ -34,7 +36,7 @@ variable [strconvA : strconv.Assumptions] -- N-5
 
 attribute [-instance] go.InterfaceSemantics.method_interface_ok in
 theorem GryffCoordinator.HandleRead2Reply.wp_proof (ρ : Repl2Names) (co : Loc) (ic : GoInterface)
-    (k : Fin 3) (C : model.ValTag → List Out → IProp GF) (s s' : RState) (outs o : List Out)
+    (k : Fin model.nR) (C : model.ValTag → List Out → IProp GF) (s s' : RState) (outs o : List Out)
     (m : model.Read2ReplyM) (gt : src.gryffproto.Tag) (rep : w32)
     (hstep : model.stepR k s (.msg (.read2Reply m)) = .ok (s', outs)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryffcommon ∗ coordOwn ρ co ic k s ∗
@@ -93,7 +95,8 @@ theorem GryffCoordinator.HandleRead2Reply.wp_proof (ρ : Repl2Names) (co : Loc) 
     · iframe Hstats
     simp only [Option.getD_some]
     wp_auto
-    have h2 : BitVec.sdiv (W64 3) (W64 2) + W64 1 = model.NHALF + 1 := by decide
+    have h2 : BitVec.sdiv (W64 (model.nR : Int)) (W64 2) + W64 1 = model.NHALF + 1 := by
+      rw [sdiv_nR_two]; rfl
     rw [H2, h2] at *
     wp_if_destruct
     · rcases hcase with ⟨-, rv, hrv, rfl, rfl⟩ | ⟨hq, -⟩

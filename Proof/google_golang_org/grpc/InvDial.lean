@@ -13,7 +13,9 @@ and `dialWithBalancer`); an option only an axiom of its constructor introduces, 
 proof holds a descriptor of is one of these:
 * `.unaryInterceptor ic` (`WithUnaryInterceptor(ic)`: sets `dopts.unaryInt`; the last one wins);
 * `.streamInterceptor ic` (`WithStreamInterceptor(ic)`: sets `dopts.streamInt`; the last wins);
-* `.transportCreds` (`WithTransportCredentials(c)`: sets `dopts.copts.TransportCredentials`);
+* `.transportCreds c` (`WithTransportCredentials(c)`: sets `dopts.copts.TransportCredentials` to `c`;
+  since 2026-12-02 it names `c`, of any value, nil included: `NewClient` dials only with insecure
+  ones, `dialCredsInsecure`, see below);
 * `.resolvers rbs` (`WithResolvers(rbs...)`: appends to `dopts.resolvers`, the builders `NewClient`
   looks the target's scheme up in before grpc's global registry);
 * `.keepalive` (`WithKeepaliveParams(kp)`: sets `dopts.copts.KeepaliveParams`, since 2026-10-21,
@@ -35,8 +37,8 @@ proof holds a descriptor of is one of these:
 * `.insecure` (`WithInsecure()`: sets `dopts.copts.TransportCredentials` to grpc's insecure credentials,
   a value of type `insecureTC`, as `insecure.NewCredentials()` returns, `insecureCredsIs`; since
   2026-12-01, quepaxa's dial):
-  unlike `.transportCreds`, which names no credentials (`WithTransportCredentials(c)` of any `c`, nil
-  included), it says which: non-nil, whose `Info()` is `{SecurityProtocol: "insecure"}`;
+  it says which, as `.transportCreds c` with `insecureCredsIs c` does: non-nil, whose `Info()` is
+  `{SecurityProtocol: "insecure"}`;
 * `.defaultScheme s` (`withDefaultScheme(s)`, unexported: `DialContext` prepends
   `withDefaultScheme("passthrough")`; sets `dopts.defaultScheme`, the scheme `NewClient` falls back to
   for a target with no registered scheme);
@@ -51,6 +53,16 @@ dial-option hook (`internal.AddGlobalDialOptions`) must exclude the replies a re
 `recvOwn` (QuePaxa's `RecorderResponse`, `pbRecorderResponseT_repReg`): their ownership after `Invoke`
 returns holds only while grpc keeps no reference to the reply, which a stats handler or another codec
 breaks (the review of that registration, caveat 1; `notes/quepaxa-plain-plan.md` §8, option (b)).
+
+**The transport credentials** (`dialCredsInsecure ds`, since 2026-12-02): `NewClient` dials only with
+grpc's insecure transport credentials, those of the last option setting them (`.insecure`, or
+`.transportCreds c` with `insecureCredsIs c`; grpc applies the options in order, each closure
+overwriting `copts.TransportCredentials`), or none (`NewClient` then fails,
+`errNoTransportSecurity`). `ClientConn.Invoke`'s axiom says which peer grpc writes (`grpcWrotePeer`:
+no `AuthInfo` or insecure's, a `*net.TCPAddr`), which holds only of those credentials: other ones'
+`ClientHandshake` chooses the `AuthInfo` and may wrap the connection (until then
+`.transportCreds` named no credentials, and a dial with any was covered: the soundness gap of
+`notes/axiom-review/grpc-creds-peer.md`).
 
 **The unary chain** (`unaryIcsOf ds`): grpc's `chainUnaryClientInterceptors` runs `dopts.unaryInt`
 (the last `WithUnaryInterceptor`'s) first, then `dopts.chainUnaryInts`, which no descriptor sets:
@@ -67,7 +79,8 @@ the axiomatized property `streamIcMdIs si F` (grpc-trusted-T, T7) and `streamMdO
 **The passthrough resolver** (`dialPassthrough`, T7): a dial to `passthrough:///a` with no resolver
 option reaches the one address `a`.
 
-**The resolver** (`grpcResolverAt rb scheme addrs`, exclusive, axiomatized): the resolver builder
+**The resolver** (`grpcResolverAt rb scheme addrs`, exclusive; a definition since #81 group D,
+2026-12-03, the contract below the file's definitions, axiomatized until then): the resolver builder
 `rb` (a `resolver.Builder`), for the scheme `scheme`, resolves to the addresses `addrs`, for good
 (a list since 2026-10-21, `notes/decisions.md` D27; one address until then):
 the resolver's state is grpc's once it is dialed with (`NewClient` takes it), and its service
@@ -99,7 +112,7 @@ variable [GooseExts]
 inductive GrpcDialOpt where
   | unaryInterceptor (ic : GoFunc)
   | streamInterceptor (ic : GoFunc)
-  | transportCreds
+  | transportCreds (c : GoInterface)
   | resolvers (rbs : List GoInterface)
   | keepalive
   | perRPCCreds (pc : GoInterface)
@@ -169,16 +182,134 @@ theorem unaryIcsOf_perRPCCreds (ds : List GrpcDialOpt) (pc : GoInterface) :
 
 end defs
 
-/-- **The resolver builder `rb` resolves the scheme `scheme` to the addresses `addrs`** (exclusive; an
-axiomatized predicate; see the file header). -/
-axiom grpcResolverAt {GF : BundledGFunctors} [GooseExts] (rb : GoInterface) (scheme : GoString)
-  (addrs : List GoString) : IProp GF
-
 section defs2
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
+
+open google_golang_org.grpc.resolver (Address Endpoint State Target BuildOptions ResolveNowOptions)
+
+/-! ## The resolver contract (#81 group D, 2026-12-03: `grpcResolverAt` defined; until then an
+axiomatized predicate) -/
+
+/-- **The service configurations a resolver may ask grpc to parse** (pure): round robin's (etcd's
+`{"loadBalancingPolicy": "round_robin"}`, or the same without the space) and the empty one. The
+model's `parseServiceConfig` (`models/grpc/service_config.go:137`) compacts the JSON's white space and
+accepts exactly these two compacted forms (anything else is `stuck()`, not modelled). -/
+def grpcScJsonOk (js : GoString) : Prop :=
+  js = go!"{\"loadBalancingPolicy\": \"round_robin\"}" ∨
+    js = go!"{\"loadBalancingPolicy\":\"round_robin\"}" ∨ js = go!"{}"
+
+/-- **A service config grpc parsed, or none** (persistent): `nil`, or a read-only
+`serviceconfig.ParseResult` with no error whose config is a read-only `*ServiceConfig` of the shape
+the model's `parseServiceConfig` builds (`&ServiceConfig{rawJSONString: js}`,
+`models/grpc/service_config.go:142`) of a JSON `js` it accepts (`grpcScJsonOk`): exactly what the
+model's `ccResolverWrapper.ParseServiceConfig` returns. `rawJSONString` is unexported and the model's
+parse is the only code that sets it, so only a parse by grpc gives this (#81 group D, r9's review,
+2026-12-03: until then any `*ServiceConfig` was admitted, and a user-built `&grpc.ServiceConfig{}`
+crashes grpc-go v1.84.0's balancer, `gracefulswitch.ChildName`, while a user-built `Methods` entry
+would set a method config grpc-go applies). The model's `UpdateState` only checks a config's type
+(`stuck()` on an error or another type, `model_clientconn.go:105-112`) and applies none (`cc.sc` stays
+`nil`), so no method config, retry policy, timeout or `waitForReady` reaches a call. -/
+def grpcScOk (p : Loc) : IProp GF :=
+  iprop(⌜p = null⌝ ∨ ∃ (sc : Loc) (js : GoString),
+    p ↦□ ({ Config' := interface.mkOk (go.GoType.PointerType google_golang_org.grpc.ServiceConfig.ty) #sc,
+            Err' := GoInterface.nil } : google_golang_org.grpc.serviceconfig.ParseResult) ∗
+    sc ↦□ ({ (zeroValDef : google_golang_org.grpc.ServiceConfig) with rawJSONString' := js }) ∗
+    ⌜grpcScJsonOk js⌝)
+
+instance grpcScOk_persistent (p : Loc) : Persistent (grpcScOk (GF := GF) p) := by
+  unfold grpcScOk; infer_instance
+
+/-- **An address among `addrs`** (pure): its `Addr` is one of them, and it carries no attributes and
+no `Metadata` (etcd's and the passthrough resolver's addresses set only `Addr` and `ServerName`). The
+`Metadata` (an `any`) is `nil` since r9's review (2026-12-03): the model's `ccResolverWrapper.update`
+dedups addresses with `Address.Equal`, which compares `Metadata` with `==` and panics on an
+uncomparable dynamic type (`models/grpc/model_clientconn.go:82-88`, `resolver/resolver.go:130-135`). -/
+def grpcAddrIn (addrs : List GoString) (a : Address) : Prop :=
+  a.Addr' ∈ addrs ∧ a.Attributes' = null ∧ a.BalancerAttributes' = null ∧ a.Metadata' = GoInterface.nil
+
+/-- **A resolver state whose addresses are among `addrs`** (persistent): its `Addresses`, and the
+`Addresses` of each of its `Endpoints`, read-only, each among `addrs` (`grpcAddrIn`), and its service
+config grpc's parse (`grpcScOk`). -/
+def grpcStateOk (addrs : List GoString) (st : State) : IProp GF :=
+  iprop(∃ (ads : List Address) (es : List Endpoint),
+    st.Addresses' ↦*□ ads ∗ ⌜∀ a ∈ ads, grpcAddrIn addrs a⌝ ∗ st.Endpoints' ↦*□ es ∗
+    ([∗list] e ∈ es, ∃ ads' : List Address, e.Addresses' ↦*□ ads' ∗ ⌜∀ a ∈ ads', grpcAddrIn addrs a⌝) ∗
+    grpcScOk st.ServiceConfig')
+
+instance grpcStateOk_persistent (addrs : List GoString) (st : State) :
+    Persistent (grpcStateOk (GF := GF) addrs st) := by
+  unfold grpcStateOk; infer_instance
+
+/-- **What grpc's `resolver.ClientConn` `ccv` (the connection's resolver wrapper) does for the resolver
+it builds** (persistent): `UpdateState(st)` of a state of addresses among `addrs` returns (any error),
+and `ParseServiceConfig(js)` of a config `grpcScJsonOk` returns a parse `grpcScOk` (non-nil). These are
+the wrapper's methods the resolvers of the dials grpc proves (etcd's `EtcdManualResolver`, through its
+manual resolver, and the passthrough resolver) call; they may call them from any goroutine. -/
+def grpcResolverCCOk (ccv : GoInterface) (addrs : List GoString) : IProp GF :=
+  iprop(∃ ii : GoInterfaceOk, ⌜ccv = GoInterface.ok ii⌝ ∗
+    (□ ∀ st : State, {{ grpcStateOk addrs st }}
+      (App (Val #(methods ii.ty go!"UpdateState" ii.v)) (Val #st))
+    {{ (err : GoInterface), RET #err; True }}) ∗
+    (□ ∀ js : GoString, {{ ⌜grpcScJsonOk js⌝ }}
+      (App (Val #(methods ii.ty go!"ParseServiceConfig" ii.v)) (Val #js))
+    {{ (p : Loc), RET #p; ⌜p ≠ null⌝ ∗ grpcScOk p }}))
+
+instance grpcResolverCCOk_persistent (ccv : GoInterface) (addrs : List GoString) :
+    Persistent (grpcResolverCCOk (GF := GF) ccv addrs) := by
+  unfold grpcResolverCCOk; infer_instance
+
+/-- **A built resolver `res`, whose builder's state `S` it gives back when closed**: `ResolveNow(o)`
+returns, any number of times (grpc calls it under the connection's `idleMu`, while the resolver is
+not closed), and `Close()` (once: grpc closes a resolver once, entering idleness or closing the
+connection) returns with `S`. -/
+def grpcResolverBuilt (res : GoInterface) (S : IProp GF) : IProp GF :=
+  iprop(∃ ii : GoInterfaceOk, ⌜res = GoInterface.ok ii⌝ ∗
+    (□ ∀ o : ResolveNowOptions, {{ True }}
+      (App (Val #(methods ii.ty go!"ResolveNow" ii.v)) (Val #o))
+    {{ RET #(); True }}) ∗
+    ∀ Φ : val → IProp GF, ▷ (S -∗ Φ #()) -∗
+      WP (App (Val #(methods ii.ty go!"Close" ii.v)) (Val #())) {{ Φ }})
+
+/-- **A URL scheme as grpc looks it up** (pure; r9's review, 2026-12-03): a non-empty RFC 3986
+scheme in lower case: a letter, then letters, digits, `+`, `-` or `.`, all lower case. `NewClient`
+parses its target with `url.Parse`, which takes the scheme only of this shape (`getScheme`) and lowers
+its case, then compares it with each dial resolver's `Scheme()` exactly (`getResolver`,
+`models/grpc/clientconn.go:670-677`, as grpc-go v1.84.0): a builder whose `Scheme()` has an upper-case
+letter (or another character) is never chosen for a target it prefixes, and grpc falls back to the
+default scheme's resolver instead. -/
+def grpcSchemeOk (s : GoString) : Prop :=
+  s ≠ [] ∧ (∀ c ∈ s.take 1, 97#8 ≤ c ∧ c ≤ 122#8) ∧
+    ∀ c ∈ s, (97#8 ≤ c ∧ c ≤ 122#8) ∨ (48#8 ≤ c ∧ c ≤ 57#8) ∨ c = 43#8 ∨ c = 45#8 ∨ c = 46#8
+
+/-- **The resolver builder `rb` resolves the scheme `scheme` to the addresses `addrs`, for good**
+(exclusive; #81 group D, 2026-12-03: a definition, the contract grpc's dial needs of a resolver
+builder; until then an axiomatized predicate): for some state `S` of the builder's, held:
+* `rb` is not an `AuthorityOverrider` (`NewClient`'s `initAuthority` asks it for the authority
+  otherwise: the type assertion fails);
+* `rb.Scheme()` returns `scheme` (given `S`, given back), a lower-case scheme (`grpcSchemeOk`, since
+  r9's review): `NewClient` looks the target's scheme, as `url.Parse` gives it, up in the dial's
+  resolvers by it;
+* `rb.Build(target, ccv, opts)`, given `S` and a resolver wrapper `ccv` that accepts states of
+  addresses among `addrs` (`grpcResolverCCOk`), returns a built resolver that gives `S` back when
+  closed (`grpcResolverBuilt`), or an error and `S`; persistent: grpc builds the resolver again each
+  time the connection leaves idleness (`exitIdleMode`, after an `enterIdleMode` closed it: the model
+  may enter idleness after any call), each `Build` after the previous resolver's `Close`, both under
+  the connection's `idleMu`.
+So every address the resolver reports, and so every address an attempt dials, is among `addrs`, and
+every service config it reports is grpc's parse of round robin's (no method config). -/
+def grpcResolverAt (rb : GoInterface) (scheme : GoString) (addrs : List GoString) : IProp GF :=
+  iprop(∃ (S : IProp GF) (ii : GoInterfaceOk), ⌜rb = GoInterface.ok ii⌝ ∗ S ∗
+    ⌜go.typeSetContains ii.ty google_golang_org.grpc.resolver.AuthorityOverrider.ty = false⌝ ∗
+    ⌜grpcSchemeOk scheme⌝ ∗
+    {{ S }} (App (Val #(methods ii.ty go!"Scheme" ii.v)) (Val #())) {{ RET #scheme; S }} ∗
+    (□ ∀ (tgt : Target) (ccv : GoInterface) (opts : BuildOptions),
+      {{ S ∗ grpcResolverCCOk ccv addrs }}
+        (App (App (App (Val #(methods ii.ty go!"Build" ii.v)) (Val #tgt)) (Val #ccv)) (Val #opts))
+      {{ (res err : GoInterface), RET (PairV #res #err);
+          (⌜err = GoInterface.nil⌝ ∗ grpcResolverBuilt res S) ∨ (⌜err ≠ GoInterface.nil⌝ ∗ S) }}))
 
 /-- **`o` with the fields of grpc's `dialOptions` a descriptor `d` may set taken from `o'`**: the one
 field its option's closure assigns in grpc-go v1.84.0 (`dialoptions.go`; `WithInsecure` and
@@ -193,7 +324,7 @@ def dialOptsFrom (d : GrpcDialOpt) (o o' : google_golang_org.grpc.dialOptions) :
   | .resolvers _ => { o with resolvers' := o'.resolvers' }
   | .perRPCCreds _ =>
     { o with copts' := { o.copts' with PerRPCCredentials' := o'.copts'.PerRPCCredentials' } }
-  | .transportCreds | .insecure =>
+  | .transportCreds _ | .insecure =>
     { o with copts' := { o.copts' with TransportCredentials' := o'.copts'.TransportCredentials' } }
   | .keepalive =>
     { o with copts' := { o.copts' with KeepaliveParams' := o'.copts'.KeepaliveParams' } }
@@ -218,6 +349,7 @@ def insecureCredsIs (c : GoInterface) : Prop :=
 
 /-- What an interceptor option sets (`unaryInt`, `streamInt`), what `WithNoProxy` sets (`useProxy`
 false), what `WithInsecure` sets (the transport credentials, grpc's insecure ones), what
+`WithTransportCredentials(c)` sets (the transport credentials, `c`), what
 `withDefaultScheme(s)` sets (`defaultScheme`, `s`) and what `WithLocalDNSResolution` sets
 (`enableLocalDNSResolution`); nothing for the other descriptors. -/
 def dialOptSets (d : GrpcDialOpt) (o' : google_golang_org.grpc.dialOptions) : Prop :=
@@ -226,6 +358,7 @@ def dialOptSets (d : GrpcDialOpt) (o' : google_golang_org.grpc.dialOptions) : Pr
   | .streamInterceptor ic => o'.streamInt' = ic
   | .noProxy => o'.useProxy' = false
   | .insecure => insecureCredsIs o'.copts'.TransportCredentials'
+  | .transportCreds c => o'.copts'.TransportCredentials' = c
   | .defaultScheme s => o'.defaultScheme' = s
   | .localDNS => o'.enableLocalDNSResolution' = true
   | _ => True
@@ -235,8 +368,8 @@ def dialOptSets (d : GrpcDialOpt) (o' : google_golang_org.grpc.dialOptions) : Pr
 `p ↦ dopt'`, where `dopt'` sets what `d` sets (`.unaryInterceptor ic`: `unaryInt` is `ic`; likewise
 `.streamInterceptor`; `.resolvers rbs`: the resolvers, whose elements `us` and capacity it is given,
 are `us ++ rbs`; `.perRPCCreds pc`: the per-RPC credentials, likewise, `cs ++ [pc]`;
-`.transportCreds`: the transport credentials, `.keepalive`: the keepalive parameters, to values no
-descriptor is about) and keeps every other field (`dialOptsKeep`). -/
+`.transportCreds c`: the transport credentials, to `c`; `.keepalive`: the keepalive parameters, to a
+value no descriptor is about) and keeps every other field (`dialOptsKeep`). -/
 def dialOptFnOk (f : GoFunc) : GrpcDialOpt → IProp GF
   | .resolvers rbs => iprop(□ ∀ (p : Loc) (dopt : google_golang_org.grpc.dialOptions)
       (us : List GoInterface) (Φ : val → IProp GF),
@@ -334,17 +467,60 @@ def dialDefaultPassthrough (ds : List GrpcDialOpt) (target : GoString) (addrs : 
     (∃ (b : w8) (rest : GoString), target = b :: rest ∧ 48 ≤ b.toNat ∧ b.toNat ≤ 57) ∧
     addrs = [target]
 
-/-- Whether a descriptor sets the transport credentials, and to grpc's insecure ones (`true`) or to
-any (`false`, `WithTransportCredentials`). -/
-def GrpcDialOpt.credsSetOf : GrpcDialOpt → Option Bool
-  | .insecure => some true
-  | .transportCreds => some false
+/-- Whether a descriptor sets the transport credentials: to grpc's insecure ones (`some none`,
+`WithInsecure`) or to `c` (`some (some c)`, `WithTransportCredentials(c)`). -/
+def GrpcDialOpt.credsSetOf : GrpcDialOpt → Option (Option GoInterface)
+  | .insecure => some none
+  | .transportCreds c => some (some c)
   | _ => none
 
 /-- **A dial whose transport credentials are grpc's insecure ones** (pure): the last option setting
 them is a `WithInsecure()`. -/
 def dialInsecure (ds : List GrpcDialOpt) : Prop :=
-  (ds.filterMap GrpcDialOpt.credsSetOf).getLast? = some true
+  (ds.filterMap GrpcDialOpt.credsSetOf).getLast? = some none
+
+/-- **A dial whose transport credentials, if it sets any, are grpc's insecure ones** (pure; since
+2026-12-02, `notes/axiom-review/grpc-creds-peer.md`): if the last option setting them is a
+`WithTransportCredentials(c)`, then `c` is grpc's insecure credentials (`insecureCredsIs c`); if it is
+a `WithInsecure()`, they are. A dial setting none fails (`errNoTransportSecurity`). `NewClient`'s
+premise. -/
+def dialCredsInsecure (ds : List GrpcDialOpt) : Prop :=
+  ∀ c, (ds.filterMap GrpcDialOpt.credsSetOf).getLast? = some (some c) → insecureCredsIs c
+
+/-- A `WithInsecure()` dial is one with insecure credentials. -/
+theorem dialCredsInsecure_of_dialInsecure (ds : List GrpcDialOpt) (h : dialInsecure ds) :
+    dialCredsInsecure ds := by
+  intro c hc
+  unfold dialInsecure at h
+  rw [h] at hc
+  cases hc
+
+/-- **A dial with `WithTransportCredentials(c)` of grpc's insecure credentials, and no option setting
+credentials after it**, is one with insecure credentials. -/
+theorem dialCredsInsecure_split (pre post : List GrpcDialOpt) (c : GoInterface)
+    (hc : insecureCredsIs c) (hpost : post.filterMap GrpcDialOpt.credsSetOf = []) :
+    dialCredsInsecure (pre ++ GrpcDialOpt.transportCreds c :: post) := by
+  intro c' h
+  simp [List.filterMap_append, GrpcDialOpt.credsSetOf, hpost] at h
+  subst h
+  exact hc
+
+/-- No-proxy options set no transport credentials. -/
+theorem credsSetOf_noProxy (n : Nat) :
+    (List.replicate n GrpcDialOpt.noProxy).filterMap GrpcDialOpt.credsSetOf = [] := by
+  induction n with
+  | zero => rfl
+  | succ n ih => simp [List.replicate_succ, List.filterMap_cons, GrpcDialOpt.credsSetOf, ih]
+
+/-- **A dial whose last credentials option is `WithTransportCredentials(c)` of grpc's insecure
+credentials** is one with insecure credentials. -/
+theorem dialCredsInsecure_of_last (ds : List GrpcDialOpt) (c : GoInterface)
+    (hl : (ds.filterMap GrpcDialOpt.credsSetOf).getLast? = some (some c)) (hc : insecureCredsIs c) :
+    dialCredsInsecure ds := by
+  intro c' hc'
+  rw [hl] at hc'
+  cases hc'
+  exact hc
 
 /-- **A dial `NewClient` makes without error, through grpc's `passthrough` resolver** (pure;
 quepaxa-dial, 2026-12-01): insecure transport credentials (`dialInsecure`: non-nil, no credentials

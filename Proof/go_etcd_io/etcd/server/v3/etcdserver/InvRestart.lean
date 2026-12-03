@@ -44,6 +44,8 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvImage
 public import Spec.go_etcd_io.raft.v3.Api
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BaseRestartStor
 public import Proof.go_etcd_io.etcd.server.v3.storage.WalRecsCrash
+public import Proof.go_etcd_io.etcd.server.v3.storage.SnapHeld
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.OpenWalDefs
 
 @[expose] public section
 
@@ -135,6 +137,41 @@ contract passes through to its post (`bootOkR`'s `wal.restartOk`). -/
 def srvFilesCH (dd : GoString) (id : w64) (σ : StorContents) (Hs : WalHist) (D : backend.Data) : IProp GF :=
   iprop((∃ (a : WalA GF) (cid : w64), ⌜a.dir = srvWalDirOf dd⌝ ∗ walFilesC a id cid σ Hs true) ∗
     backend.fileHolds (config.backendPathOf dd) D)
+
+/-- (CS-19, packet §3 tie 7, decided by etcd-grove-03 2026-12-02) **`srvFilesCH` at a named WAL area `a`**, so
+that what a crash leaves at the area (`srvCrashRows`) can be tied to the files; `srvFilesCH` is `∃ a`
+of it (`srvFilesCH_A`). -/
+def srvFilesCHA (dd : GoString) (id : w64) (σ : StorContents) (Hs : WalHist) (D : backend.Data)
+    (a : WalA GF) : IProp GF :=
+  iprop((∃ cid : w64, ⌜a.dir = srvWalDirOf dd⌝ ∗ walFilesC a id cid σ Hs true) ∗
+    backend.fileHolds (config.backendPathOf dd) D)
+
+theorem srvFilesCH_A (dd : GoString) (id : w64) (σ : StorContents) (Hs : WalHist) (D : backend.Data) :
+    srvFilesCH (GF := GF) dd id σ Hs D ⊣⊢ ∃ a, srvFilesCHA dd id σ Hs D a := by
+  unfold srvFilesCH srvFilesCHA
+  constructor
+  · iintro ⟨⟨%a, %cid, Hd, Hw⟩, Hb⟩
+    iexists a; iframe Hb; iexists cid; iframe Hd Hw
+  · iintro ⟨%a, ⟨%cid, Hd, Hw⟩, Hb⟩
+    iframe Hb; iexists a, cid; iframe Hd Hw
+
+/-- (bootstrap restart S5, 2026-12-03, G1/G2: `notes/bootstrap-restart-s5.md`) **`srvFilesCHA` with the restart's
+files nothing purged and not torn** (`walFilesR`, `OpenWalDefs.lean`: `d.cut = 0` and `□ (walTornI a.dir i -∗ False)`
+of `walFilesC`'s own incarnation `i` and durable state `d`). Those two facts are about `walFilesC`'s existential
+witnesses, so they cannot be a conjunct beside `srvFilesCHA`: the restart contracts take the files in this form,
+which gives `srvFilesCHA` (`srvFilesRA_CHA`). Needed by `recoverSnapshot` (`ValidSnapshotEntries` on a torn
+incarnation returns any list; a purged WAL's newest valid record need not be the base). -/
+def srvFilesRA (dd : GoString) (id : w64) (σ : StorContents) (Hs : WalHist) (D : backend.Data)
+    (a : WalA GF) : IProp GF :=
+  iprop((∃ cid : w64, ⌜a.dir = srvWalDirOf dd⌝ ∗ walFilesR a id cid σ Hs) ∗
+    backend.fileHolds (config.backendPathOf dd) D)
+
+theorem srvFilesRA_CHA (dd : GoString) (id : w64) (σ : StorContents) (Hs : WalHist) (D : backend.Data)
+    (a : WalA GF) : srvFilesRA (GF := GF) dd id σ Hs D a ⊢ srvFilesCHA dd id σ Hs D a := by
+  unfold srvFilesRA srvFilesCHA
+  iintro ⟨⟨%cid, Hd, Hw⟩, Hb⟩
+  iframe Hb; iexists cid; iframe Hd
+  iapply walFilesR_walFilesC $$ Hw
 
 /-- **The files of a member's data directory hold `σ` and `D`, as a crash or a stop leaves them**
 (`srvFiles` with the WAL's files `walFilesC`: without the WAL's synced mark at its whole history,
@@ -724,8 +761,10 @@ def bootOkR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft)
     "Hmem" ∷ membership.clusterMem bc.cl' (restModel (W64 0) γ.boot L).mem ∗
     -- the consistent index and the apply protocol
     "%Hci" ∷ ⌜bk.ci' = ciIface cil⌝ ∗
-    -- (keepfix (c), step 1) the certificate-free triple predicate (step 2: `srvCITriple`)
-    "#HisCI" ∷ isCI cil γA.ci (srvCITriple0 γ.cl) ∗ "#Hcons" ∷ inv applyN (consInv γA Rw) ∗
+    -- (keepfix (c), step 1) the certificate-free triple predicate (step 2: `srvCITriple`); (bootstrap restart
+    -- S4-A, 2026-12-02) the pair predicate `srvCIP` (a boot index at raft term 0), the boot ended
+    "#HisCI" ∷ isCI cil γA.ci (srvCIP γ.cl γA.reg γA.dn) ∗ "#HbtEnd" ∷ bootEnded γA ∗
+    "#Hcons" ∷ inv applyN (consInv γA Rw) ∗
     -- (D43 M5e, 2026-10-26, the user's decision) the backend's hooks, as `NewBackendHooks(cfg.Logger,
     -- ci)` makes them (`bootstrapBackend`, `bootstrap.go:258`): the server's `s.beHooks`, whose
     -- `SetConfState` `applyConfChange` calls, and (D22 J1a) which the snapshot path's
@@ -738,7 +777,14 @@ def bootOkR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft)
     -- (keepfix-d, Hthr correction, 2026-11-27) the consistent index as Go leaves it: `bootstrapBackend` loads
     -- it (`bootstrap.go:316/324`, `recoverSnapshot` `:537/:542` at the pin 251a430ce), so its value is the
     -- stored index `γA.m0.1` (until then `0`, which a restart's loaded field contradicts)
-    "Hthr" ∷ applyThread γA ⟨γA.m0.1, γA.m0.1, W64 0, false⟩ ∗
+    -- (AR-9, 2026-12-02, the coordinator's decision, #50: a weakening) loaded (`k = γA.m0.1`) or not
+    -- (`k = 0`): `recoverSnapshot`'s recovery without a backend file swaps in the snapshot's backend and
+    -- loads nothing (`recoverSnapshot`: `ci.SetBackend(be)`, then `ci.ConsistentIndex()` only `if beExist`), and Go
+    -- loads nothing before the apply loop; with the load's supply (`ciLoadSup`: the stored pair a
+    -- committed entry and the boot index, `boot_mint`'s), which the loaded state has outright. Until then
+    -- `applyThread γA ⟨γA.m0.1, γA.m0.1, W64 0, false⟩`, false of that recovery
+    "Hthr" ∷ (∃ k : w64, applyThread γA ⟨k, γA.m0.1, W64 0, false⟩ ∗ ⌜k = γA.m0.1 ∨ k = W64 0⌝ ∗
+      ciLoadSup γ.cl γA ⟨k, γA.m0.1, W64 0, false⟩) ∗
     -- (R2c review, F1: the applying index and term are the apply loop's own fields, which
     -- `NewConsistentIndex` leaves at 0 and `SetBackend` does not set: as on a first start)
     "Happ" ∷ ciApplying cil (W64 0) (W64 0) ∗ "Hown" ∷ ciOwner cil bk.be' ∗
@@ -806,7 +852,11 @@ def bootOkR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft)
     -- file; (2026-11-03, the whole-`bootOk` review) `N + 7` write-back tokens and the open token
     -- (`bootLeft`, A), the batch lock's resource, the first start's `mvccW` (T1-B); and what `bootstrap` adds: the
     -- store's registration right
-    "Hnew" ∷ backend.newPostK d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
+    -- (B2, bootstrap restart S5, 2026-12-03, the coordinator's decision, #50 7367082983) its reader slots split
+    -- for the boot (`bootNewPool`: the pool, a spare slot, the auth share, the stock): `bootstrap` builds the
+    -- backend's reader pool itself, for `buildConfStateFromV3store`'s read; until then the raw slots
+    -- (`backend.newPostK`), from which `NewServer` built the pool (`boot_storageR`)
+    "Hnew" ∷ bootNewPool d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
       (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P)) (bootLeft N) d.be D ∗
     -- [R2c] the file is the image (`srvDiskImage`), at the consistent index `i`
     -- (2026-11-01, the user's decision, "bootOk's boot metadata") the boot data's meta keys are the
@@ -927,7 +977,10 @@ def bootstrapRestartContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
       -- (A-1, 2026-11-28, the int2 joint review's A4) the hard state's term is non-zero when the index
       -- is: `bootOkR`'s cindex row at `i`, raft-term row at `σ.hs.Term'` and `srvCITriple0`'s `k = 0 ∨ rt ≠ 0`
       -- together say so, and Go does not check it (`examples/axiomcx/bootrestartterm0`); raft's WALs have it
-      (uint.nat i = 0 ∨ σ.hs.Term' ≠ W64 0)⌝ -∗
+      (uint.nat i = 0 ∨ σ.hs.Term' ≠ W64 0) ∧
+      -- (B2, bootstrap restart S5, 2026-12-03) the thread bound within the backend's reader pool, which
+      -- `bootstrap` now builds (`bootNewPool`; `NewServer.specR`'s premise)
+      threadBound GF ≤ backend.rdPoolN⌝ -∗
     (∃ (γk : KVNames) (A : List EntryModel) (u : Bool),
       ⌜γk.c0 = W64 0 ∧ imageRestAt γk γ.boot i L D ∧ imageStOk (kvModel γk A) (crevOf γk A)⌝ ∗
       mvcc.api.mvccImage D (kvModel γk A) (crevOf γk A) u) -∗
@@ -938,19 +991,25 @@ def bootstrapRestartContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
         -- (premise fixes 1) the feature gate (`bootstrapContract`'s)
         (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
         -- (sweep repairs 1, B4) `ETCD_VERIFY` off (`bootstrapContract`'s)
-        ⌜EtcdVerifyOff⌝ ∗
+        ⌜EtcdVerifyOff (GF := GF)⌝ ∗
         bootCfgRO cfg U ∗ memStorRegAuth M ∗
         -- (S5, 2026-11-18: no longer also the opaque `pathOwn` of the backend path, the claim on
         -- its name being `srvFiles`' file's)
         -- (row 3, 2026-11-28) at the files' history `Hs` (F1: its reader's fold's commit-le, in `walFilesC`)
-        srvFilesCH cfg.DataDir' id σ Hs D }}
+        srvFilesCH cfg.DataDir' id σ Hs D ∗
+        -- (B2, bootstrap restart S5, 2026-12-03) the boot thread's token, lent for the backend pool's read
+        -- (`buildConfStateFromV3store`) and given back
+        threadTok }}
       (App (Val (@! bootstrap)) (Val #cfg))
-    {{ (b : Loc) (err : GoInterface), RET (PairV #b #err);
-        ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs i L D M b }}) ∗
+    {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); threadTok ∗
+        (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs i L D M b) }}) ∗
   -- (R3-34, 2026-11-29, approved by coordinator-E on #50 7258317491) the `.snap.db` recovery, `bootstrapCrashContract`'s
-  -- second case verbatim: the WAL's snapshot (a revived dangling record) above the backend's index `i`
+  -- second case verbatim: the WAL's snapshot (a revived dangling record) above the backend's index `i`.
+  -- (AR-7, 2026-12-02, approved by coordinator-E on #50 7353993444) The snapshot's file is given sealed,
+  -- `storage.snapHeld` with the taker's `R'` (returned on success), so that only `OpenSnapshotBackend`'s
+  -- proof opens the token: a public opener with `ReleaseSnapDBs.wp_proof` refuted the seal
   (□ ∀ (σ : StorContents) (Hs : WalHist) (i : w64) (D : backend.Data) (j : w64) (Ls : List EntryModel)
-      (Ds : backend.Data) (M : GMap Loc MemStorNamesRec),
+      (Ds : backend.Data) (M : GMap Loc MemStorNamesRec) (R' : IProp GF),
     ⌜uint.nat i < σ.b ∧ uint.nat j = σ.b ∧
       backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName go_etcd_io.etcd.server.v3.storage.schema.ciKeyBytes = encMeta i ∧
       walReadFacts σ ∧ γ.cl.bootLen ≤ σ.commit ∧
@@ -961,7 +1020,9 @@ def bootstrapRestartContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
         ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs) ∧
       clusterVerLogOk Ls ∧
       -- (A-1, 2026-11-28) as case 1's, at the snapshot file's index `j` (`bootOkR`'s)
-      (uint.nat j = 0 ∨ σ.hs.Term' ≠ W64 0)⌝ -∗
+      (uint.nat j = 0 ∨ σ.hs.Term' ≠ W64 0) ∧
+      -- (B2, bootstrap restart S5, 2026-12-03) as case 1's
+      threadBound GF ≤ backend.rdPoolN⌝ -∗
     (∃ (γk : KVNames) (A : List EntryModel) (u : Bool),
       ⌜γk.c0 = W64 0 ∧ imageRestAt γk γ.boot j Ls Ds ∧ imageStOk (kvModel γk A) (crevOf γk A)⌝ ∗
       mvcc.api.mvccImage Ds (kvModel γk A) (crevOf γk A) u) -∗
@@ -970,13 +1031,13 @@ def bootstrapRestartContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
     (⌜j = W64 0⌝ ∨ srvCIPair γ.cl j (metaTermOf Ds)) -∗
     {{ zapLoggerOk cfg.Logger' ∗
         (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
-        ⌜EtcdVerifyOff⌝ ∗
+        ⌜EtcdVerifyOff (GF := GF)⌝ ∗
         bootCfgRO cfg U ∗ memStorRegAuth M ∗
         srvFilesCH cfg.DataDir' id σ Hs D ∗
-        backend.fileAt (snap.snapDBPath (config.snapDirOf cfg.DataDir') j) Ds }}
+        storage.snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') j) Ds R' ∗ threadTok }}
       (App (Val (@! bootstrap)) (Val #cfg))
-    {{ (b : Loc) (err : GoInterface), RET (PairV #b #err);
-        ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs j Ls Ds M b }}))
+    {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); threadTok ∗
+        (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs j Ls Ds M b ∗ R') }}))
 
 end boot
 

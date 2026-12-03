@@ -40,7 +40,7 @@ class StringsIndexHyp [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContex
     {{ RET #(W64 (indexOfByte s c)); True }}
 
 section
-variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext] [Perennial.gryff.GryffCfg]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext] [Perennial.gryff.model.GrN] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [sem : go.Semantics]
 variable [strA : StringsIndexHyp GF]
 

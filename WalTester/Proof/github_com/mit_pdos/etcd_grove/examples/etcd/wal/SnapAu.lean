@@ -254,14 +254,16 @@ theorem walSnapAt_litCs (l pi pt pc pa : Loc) (sv : GoSlice)
   ipersist Ha
   ipersist Hsv
   imod inv_alloc (nroot.@"protobuf") ⊤ (iprop(∃ (st : google_golang_org.protobuf.internal.impl.MessageState)
-      (sc : w32) (us : GoSlice),
-    pc.[raftpb.ConfState, go!"state"] ↦ st ∗ pc.[raftpb.ConfState, go!"sizeCache"] ↦ sc ∗
-      pc.[raftpb.ConfState, go!"unknownFields"] ↦ us ∗ us ↦* ([] : List w8))) $$ [state sizeCache unknownFields]
+      (sc : w32),
+    pc.[raftpb.ConfState, go!"state"] ↦ st ∗ pc.[raftpb.ConfState, go!"sizeCache"] ↦ sc)) $$ [state sizeCache]
     with #Hinv2
   · inext
-    iexists st2, sc2, slice.nil
+    iexists st2, sc2
     iframe
-    iapply ownSlice_nil
+  ipersist unknownFields
+  ihave Hnil8 : (slice.nil : GoSlice) ↦* ([] : List w8) $$ []
+  · iapply ownSlice_nil
+  ipersist Hnil8
   ihave Hnil : (slice.nil : GoSlice) ↦* ([] : List w64) $$ []
   · iapply ownSlice_nil
   ipersist Hnil

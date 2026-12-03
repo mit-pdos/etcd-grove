@@ -143,6 +143,10 @@ def pkgInitTable : List (GoString × IProp GF) :=
    (pkg_id.internal.abi, isPkgInit pkg_id.internal.abi),
    (pkg_id.go_etcd_io.raft.v3.raftpb, isPkgInit pkg_id.go_etcd_io.raft.v3.raftpb),
    (pkg_id.google_golang_org.protobuf.proto, isPkgInit pkg_id.google_golang_org.protobuf.proto),
+   -- (#37 stage S3b) `proto`'s import since it is the model's, and what raftpb's `PbModel*` call
+   (pkg_id.google_golang_org.protobuf.encoding.protowire,
+      isPkgInit pkg_id.google_golang_org.protobuf.encoding.protowire),
+   (pkg_id.models_lab.pbcodec, isPkgInit pkg_id.models_lab.pbcodec),
    (pkg_id.google_golang_org.protobuf.reflect.protoreflect,
       isPkgInit pkg_id.google_golang_org.protobuf.reflect.protoreflect),
    (pkg_id.google_golang_org.protobuf.runtime.protoimpl,
@@ -161,6 +165,7 @@ def pkgInitTable : List (GoString × IProp GF) :=
    (pkg_id.strings, isPkgInit pkg_id.strings),
    (pkg_id.internal.bytealg, isPkgInit pkg_id.internal.bytealg),
    (pkg_id.unicode.utf8, isPkgInit pkg_id.unicode.utf8),
+   (pkg_id.unicode, isPkgInit pkg_id.unicode),
    (pkg_id.go_etcd_io.raft.v3.confchange, isPkgInit pkg_id.go_etcd_io.raft.v3.confchange),
    (pkg_id.math.big, isPkgInit pkg_id.math.big),
    (pkg_id.crypto.rand, isPkgInit pkg_id.crypto.rand),

@@ -229,7 +229,9 @@ theorem newClient.wp_proof
   wp_apply wp_dialWithBalancer «$r0_ptr» cfg GoInterface.nil r cfg.Endpoints' eps atb P nd
     $$ [$Hlt $Hrc $cfg $Hdo $authTokenBundle $Htb $creds $endpoints $Heps $resolver $Hro]
     as %conn %derr ⟨Hlt, Hres⟩
-  · ipureintro; exact Hplain
+  · isplitr
+    · ipureintro; exact Hplain
+    ipureintro; exact Or.inl rfl
   icases Hres with (⟨%Hderr, #HconnG, #Hctok⟩ | %Hderr)
   · subst Hderr
     wp_auto

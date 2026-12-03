@@ -2,8 +2,11 @@
 module
 
 public import Perennial.Proof.ProofPrelude
+public import Perennial.GeneratedProof.context
+public import Perennial.GeneratedProof.fmt
 public import GeneratedProof.google_golang_org.grpc.credentials
 public import Net.GeneratedProof.net
+public import Perennial.GeneratedProof.strings
 public import Perennial.Golang.Theory
 public import Code.google_golang_org.grpc.peer
 

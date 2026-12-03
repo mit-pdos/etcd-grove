@@ -179,42 +179,48 @@ instance srvApplyAllBuilt_persistent (s : Loc) (γr : ReadNames) :
   unfold srvApplyAllBuilt; infer_instance
 
 /-- **`s.ClusterVersion()`** (names-only: a trust-boundary contract, in the premise as the
-lessor's): some `*semver.Version`, `nil` until the cluster's version is known, and non-`nil` (a
-read-only version: prove-ps2-bootstage1, 2026-11-23) from then on (the ghost witness `monoNatLbOwn γcv 1`: `start` calls it three times and dereferences the
-last two results when the first was non-`nil`). -/
+lessor's): its `cluster` field `cl` (read-only) and, of `cl`'s `Version()` (`clusterVersionMono`),
+some `*semver.Version`, nil or read-only; with the apply thread's share of the cluster's version
+slot lent (`membership.rcVerTok cl (some (γcv, b))`, given back), nil exactly when `b` is false
+(`membership.verRet`): `start` calls it three times, lending the share it borrows from the apply
+thread's resources (the apply loop not started yet), and dereferences the last two results when the
+first was non-`nil`. (AR-8, 2026-12-02, `notes/axiom-review/recover-translated.md`: until then a
+monotone witness `monoNatLbOwn γcv 1`, from prove-ps2-bootstage1, 2026-11-23, which `Recover` loading
+an image without a version broke.) -/
 def clusterVersionOk (s : Loc) : IProp GF :=
-  iprop(∃ γcv : GName, □ (∀ known : Bool,
-    {{ if known then monoNatLbOwn γcv 1 else True }}
+  iprop(∃ cl : Loc, srvClusterAddr s ↦□ cl ∗ □ (∀ h : Option (GName × Bool),
+    {{ membership.rcVerTok cl h }}
       (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"ClusterVersion")) (Val #()))
-    {{ (v : Loc), RET #v; ⌜v = null ∧ known = false⌝ ∨
-      ⌜v ≠ null⌝ ∗ (∃ x : github_com.Masterminds.semver.v3.Version, v ↦□ x) ∗
-        monoNatLbOwn γcv 1 }}))
+    {{ (v : Loc), RET #v; (⌜v = null⌝ ∨
+        ⌜v ≠ null⌝ ∗ ∃ x : github_com.Masterminds.semver.v3.Version, v ↦□ x) ∗
+        membership.rcVerTok cl h ∗ ⌜membership.verRet v h⌝ }}))
 
 instance clusterVersionOk_persistent (s : Loc) : Persistent (clusterVersionOk (GF := GF) s) := by
   unfold clusterVersionOk; infer_instance
 
 /-- **The cluster `cl`'s `Version()`** (`membership.RaftCluster`; srvBuildGap's rows, 2026-10-17: a
 contract of `bootstrap`'s, `bootOk`, until prove-ps2-bootstage1, 2026-11-23, #34 stage 1, which proves
-it of the cluster's lock, `clusterVersionMono_of`, `ClusterLaws.lean`, and adds the result's
-read-only version): `cl` is not `nil`, and its `Version()`
-returns `nil` until the cluster's version is known, non-`nil` from then on (the ghost witness
-`monoNatLbOwn γcv 1`). True of the Go code: `Version` reads `c.version` under the cluster's lock
-and returns `nil` or a fresh parse of it; `c.version` is written by `SetVersion` (non-`nil`) and
-by `Recover`/`UnsafeLoad` from the backend, after a snapshot, whose backend holds the version
-once a member has applied the `ClusterVersionSet` entry the snapshot covers. `EtcdServer.
-ClusterVersion` (translated) turns it into `clusterVersionOk`. -/
-def clusterVersionMono (cl : Loc) (γcv : GName) : IProp GF :=
-  iprop(⌜cl ≠ null⌝ ∗ □ (∀ known : Bool,
-    {{ if known then monoNatLbOwn γcv 1 else True }}
+it of the cluster's lock, `clusterVersionMono_of`, `ClusterLaws.lean`): `cl` is not `nil`, and its
+`Version()` returns `nil` or a read-only version; with the apply thread's share of the version slot
+lent, `nil` exactly when the share says the version is not set (AR-8, 2026-12-02: until then `nil`
+until the version is known and non-`nil` from then on, the ghost witness `monoNatLbOwn γcv 1`, which
+`Recover` loading an image without a version broke). True of the Go code: `Version` reads `c.version`
+under the cluster's lock and returns `nil` or a fresh parse of it; `c.version` is written by
+`SetVersion` (non-`nil`) and by `Recover`/`UnsafeLoad` from the backend, both by the apply thread,
+which holds the share. `EtcdServer.ClusterVersion` (translated) turns it into `clusterVersionOk`. The
+name kept from the monotone contract. -/
+def clusterVersionMono (cl : Loc) : IProp GF :=
+  iprop(⌜cl ≠ null⌝ ∗ □ (∀ h : Option (GName × Bool),
+    {{ membership.rcVerTok cl h }}
       (App (Val (cl @!! go.GoType.PointerType
         go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster.ty @!! go!"Version"))
         (Val #()))
-    {{ (v : Loc), RET #v; ⌜v = null ∧ known = false⌝ ∨
-      ⌜v ≠ null⌝ ∗ (∃ x : github_com.Masterminds.semver.v3.Version, v ↦□ x) ∗
-        monoNatLbOwn γcv 1 }}))
+    {{ (v : Loc), RET #v; (⌜v = null⌝ ∨
+        ⌜v ≠ null⌝ ∗ ∃ x : github_com.Masterminds.semver.v3.Version, v ↦□ x) ∗
+        membership.rcVerTok cl h ∗ ⌜membership.verRet v h⌝ }}))
 
-instance clusterVersionMono_persistent (cl : Loc) (γcv : GName) :
-    Persistent (clusterVersionMono (GF := GF) cl γcv) := by
+instance clusterVersionMono_persistent (cl : Loc) :
+    Persistent (clusterVersionMono (GF := GF) cl) := by
   unfold clusterVersionMono; infer_instance
 
 /-- **The apply thread's resources when `start` begins** (`applyStart` but the `wgMu` reader slot,
@@ -223,7 +229,7 @@ state at `x₀`). -/
 def applyBuilt (s : Loc) (γ : ApplyNames) (ci : Loc) (b : GoInterface) (E : apply.AEnv GF)
     (γr : ReadNames) (ai₀ c₀ : w64) (x₀ : apply.ApplyKV) : IProp GF :=
   iprop(∃ (st₀ : ApplyState) (a t : w64) (f : Bool),
-    applyThread γ st₀ ∗ ⌜loopOk γ st₀ ai₀ ∧ c₀ = ciEff γ st₀.k⌝ ∗ applyBackend γ ci b ∗
+    applyThread γ st₀ ∗ ⌜loopOkL γ st₀ ai₀ ∧ c₀ = ciEff γ st₀.k⌝ ∗ applyBackend γ ci b ∗
     ciApplying ci a t ∗
     -- (keepfix (c)) the apply thread's mirror of the raft term field: 0 on a first start (`applyBuiltNA`'s)
     ciRaftTerm γ.ci (W64 0) ∗

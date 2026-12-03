@@ -42,13 +42,13 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 /-! ## The listeners -/
 
 section lis
-variable [GryffCfg]
+variable [Perennial.gryff.model.GrN] [GryffCfg]
 
 /-- The kit's wildcard listeners: the master's net/rpc listener, the replicas' ports, the
 replicas' net/rpc listeners. -/
 def gryffLas : List GoString :=
-  [masterRpcLis, lisAddrOf (portAddr 0), lisAddrOf (portAddr 1), lisAddrOf (portAddr 2),
-   replicaRpcLis 0, replicaRpcLis 1, replicaRpcLis 2]
+  masterRpcLis :: ((List.range model.nR).map (fun k => lisAddrOf (portAddr k)) ++
+    (List.range model.nR).map replicaRpcLis)
 
 /-- Two wildcard listeners with different ports take no address in common. -/
 theorem lisAccepts_disj (l1 l2 : GoString)
@@ -67,40 +67,46 @@ theorem lisAccepts_disj (l1 l2 : GoString)
 
 /-- The addresses whose port the listeners `gryffLas` listen at, in their order. -/
 def gryffWild : List GoString :=
-  [masterRpcAddr, portAddr 0, portAddr 1, portAddr 2, replicaRpcAddr 0, replicaRpcAddr 1,
-   replicaRpcAddr 2]
+  masterRpcAddr :: ((List.range model.nR).map portAddr ++ (List.range model.nR).map replicaRpcAddr)
 
 theorem gryffLas_eq :
     gryffLas = gryffWild.map (fun w => go!":" ++ fmt.decimalNat (gryff_dist.portNat w)) := by
   unfold gryffLas gryffWild
-  simp only [List.map_cons, List.map_nil]
-  rw [lisAddrOf_portAddr (by decide), lisAddrOf_portAddr (by decide), lisAddrOf_portAddr (by decide),
-    replicaRpcLis_eq (by decide), replicaRpcLis_eq (by decide), replicaRpcLis_eq (by decide)]
-  rfl
+  simp only [List.map_cons, List.map_append, List.map_map]
+  congr 2
+  · apply List.map_congr_left
+    intro k hk
+    exact lisAddrOf_portAddr (List.mem_range.1 hk)
+  · apply List.map_congr_left
+    intro k hk
+    exact replicaRpcLis_eq (List.mem_range.1 hk)
 
 theorem gryffWild_wild : ∀ w ∈ gryffWild, w ∈ GryffCfg.cfgD.wildAddrs := by
   intro w hw
   unfold gryffWild at hw
-  simp only [List.mem_cons, List.not_mem_nil, or_false] at hw
-  rcases hw with rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  simp only [List.mem_cons, List.mem_append, List.mem_map, List.mem_range] at hw
+  rcases hw with rfl | ⟨k, hk, rfl⟩ | ⟨k, hk, rfl⟩
   · exact master_wild
-  all_goals first | exact portAddr_wild (by decide) | exact replicaRpcAddr_wild (by decide)
+  · exact portAddr_wild hk
+  · exact replicaRpcAddr_wild hk
 
 theorem gryffWild_ok : ∀ w ∈ gryffWild, addrOk w = true :=
   fun w hw => GryffCfg.cfgWF.ok _ (GryffCfg.cfgD.wildAddrs_sub _ (gryffWild_wild w hw))
 
 theorem gryffWild_nodup : gryffWild.Nodup := by
   unfold gryffWild
-  simp only [List.nodup_cons, List.mem_cons, List.not_mem_nil, or_false, not_or, List.nodup_nil,
-    and_true]
-  and_intros
-  all_goals first
-    | (intro h; cases h)
-    | exact master_ne_portAddr (by decide)
-    | exact (replicaRpcAddr_ne_master (by decide)).symm
-    | exact portAddr_ne_rpc (by decide) (by decide)
-    | exact fun h => by have := portAddr_inj (by decide) (by decide) h; omega
-    | exact fun h => by have := replicaRpcAddr_inj (by decide) (by decide) h; omega
+  rw [List.nodup_cons, List.nodup_append]
+  simp only [List.mem_append, List.mem_map, List.mem_range, not_or, not_exists, not_and]
+  refine ⟨⟨fun k hk h => master_ne_portAddr hk h.symm,
+    fun k hk h => replicaRpcAddr_ne_master hk h⟩, ?_, ?_, ?_⟩
+  · exact nodup_map_on' _ _ (fun i hi j hj h =>
+      portAddr_inj (List.mem_range.1 hi) (List.mem_range.1 hj) h) List.nodup_range
+  · exact nodup_map_on' _ _ (fun i hi j hj h =>
+      replicaRpcAddr_inj (List.mem_range.1 hi) (List.mem_range.1 hj) h) List.nodup_range
+  · intro a ha b hb e
+    obtain ⟨i, hi, rfl⟩ := ha
+    obtain ⟨j, hj, rfl⟩ := hb
+    exact portAddr_ne_rpc hi hj e
 
 theorem gryffLas_pairwise :
     gryffLas.Pairwise (fun l1 l2 => ∀ a, lisAccepts l1 a → ¬ lisAccepts l2 a) := by
@@ -117,12 +123,11 @@ theorem gryffLas_disj :
   have e := wild_alone (gryffWild_wild w hw) (clientAddrs_all ha) (gryff_dist.wildPort_any _) h
   subst e
   unfold gryffWild at hw
-  simp only [List.mem_cons, List.not_mem_nil, or_false] at hw
-  rcases hw with h | h | h | h | h | h | h
+  simp only [List.mem_cons, List.mem_append, List.mem_map, List.mem_range] at hw
+  rcases hw with h | ⟨k, hk, h⟩ | ⟨k, hk, h⟩
   · exact client_ne_master ha h
-  all_goals first
-    | exact client_ne_portAddr ha (by decide) h
-    | exact client_ne_rpc ha (by decide) h
+  · exact client_ne_portAddr ha hk h.symm
+  · exact client_ne_rpc ha hk h.symm
 
 theorem listenOk_gryffLas : ∀ la ∈ gryffLas, listenOk la = true := by
   intro la hla
@@ -133,18 +138,6 @@ theorem listenOk_gryffLas : ∀ la ∈ gryffLas, listenOk la = true := by
 end lis
 
 /-! ## Generic plumbing -/
-
-theorem bigSepL6_intro' {PROP : Type _} [BI PROP] (Φ : Nat → PROP) :
-    Φ 0 ∗ Φ 1 ∗ Φ 2 ∗ Φ 3 ∗ Φ 4 ∗ Φ 5 ⊢ [∗list] x ∈ [0, 1, 2, 3, 4, 5], Φ x := by
-  iintro ⟨H0, H1, H2, H3, H4, H5⟩
-  iframe H0 H1 H2 H3 H4 H5
-  iempintro
-
-theorem bigSepL4_intro' {PROP : Type _} [BI PROP] (Φ : Nat → PROP) :
-    Φ 0 ∗ Φ 1 ∗ Φ 2 ∗ Φ 3 ⊢ [∗list] x ∈ [0, 1, 2, 3], Φ x := by
-  iintro ⟨H0, H1, H2, H3⟩
-  iframe H0 H1 H2 H3
-  iempintro
 
 section ghost
 variable {GF : BundledGFunctors} [AllG GF]
@@ -196,7 +189,7 @@ theorem ghost_map_insert_foldr (γn : GName) (f : K → V) :
     iintro H
     imod ghost_map_insert_foldr γn f L hnd.2 $$ H with ⟨H, Hs⟩
     have hfr : (L.foldr (fun x m => GMap.insert x (f x) m) ∅).lookup x = none := by
-      rw [p2.foldr_insert_lookup f L x, if_neg hnd.1]
+      rw [foldr_insert_lookup f L x, if_neg hnd.1]
     imod ghost_map_insert x (f x) hfr $$ H with ⟨H, Hx⟩
     imodintro
     iframe H
@@ -245,7 +238,7 @@ end ghost
 /-! ## The protocol's names -/
 
 section names
-variable [GryffCfg]
+variable [Perennial.gryff.model.GrN] [GryffCfg]
 
 /-- The client ids' (client machine, generation) pairs. -/
 def idPairs : List (Nat × Nat) :=
@@ -322,7 +315,7 @@ theorem idPairs_split {PROP : Type _} [BI PROP] (X : Nat → Nat → PROP) :
 end names
 
 section budgets
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.model.GrN]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF]
 
 /-- `4 n + m` budget units are `4` for each of `n` client machines (and `m` more, dropped). -/
@@ -344,27 +337,32 @@ theorem budget_range (γp : ProtoNames) :
 end budgets
 
 section alloc
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.model.GrN] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS]
 
-/-- The invariant's trace halves from three named ones (`GrN.three`, until `Start` is over `nR`). -/
-theorem tracesAuth_three (γp : ProtoNames) (g0 g1 g2 : GName) (h0 : γp.s2.trace 0 = g0)
-    (h1 : γp.s2.trace 1 = g1) (h2 : γp.s2.trace 2 = g2) (T : Fin model.nR → List model.Ev) :
-    monoListAuthOwn (GF := GF) g0 (1 : Qp).half (T 0) ∗ monoListAuthOwn g1 (1 : Qp).half (T 1) ∗
-      monoListAuthOwn g2 (1 : Qp).half (T 2) ⊢ tracesAuth γp T := by
-  unfold tracesAuth
-  rw [show List.finRange model.nR = [0, 1, 2] from rfl]
-  iintro ⟨H0, H1, H2⟩
-  iapply BigSepL.bigSepL_cons.2
-  isplitl [H0]
-  · rw [show (((0 : Fin model.nR) : Nat)) = 0 from rfl, h0]; iexact H0
-  iapply BigSepL.bigSepL_cons.2
-  isplitl [H1]
-  · rw [show (((1 : Fin model.nR) : Nat)) = 1 from rfl, h1]; iexact H1
-  iapply BigSepL.bigSepL_cons.2
-  isplitl [H2]
-  · rw [show (((2 : Fin model.nR) : Nat)) = 2 from rfl, h2]; iexact H2
-  iapply BigSepL.bigSepL_nil.2; iempintro
+/-- `n` fresh mono lists at `[]`, each in two halves. -/
+theorem mono_list_alloc_halves (n : Nat) :
+    ⊢@{IProp GF} |==> ∃ gs : List GName, ⌜gs.length = n⌝ ∗
+      ([∗list] g ∈ gs, monoListAuthOwn g (1 : Qp).half ([] : List model.Ev)) ∗
+      ([∗list] g ∈ gs, monoListAuthOwn g (1 : Qp).half ([] : List model.Ev)) := by
+  induction n with
+  | zero =>
+    imodintro
+    iexists ([] : List GName)
+    isplitr
+    · ipureintro; rfl
+    isplit <;> (iapply BigSepL.bigSepL_nil.2; iempintro)
+  | succ n ih =>
+    imod ih with ⟨%gs, %hl, H1, H2⟩
+    imod mono_list_own_alloc (GF := GF) ([] : List model.Ev) with ⟨%g, H, -⟩
+    icases (monoList_halves (GF := GF) g ([] : List model.Ev)).1 $$ H with ⟨Ha, Hb⟩
+    imodintro
+    iexists g :: gs
+    isplitr
+    · ipureintro; simp [hl]
+    isplitl [Ha H1]
+    · iapply BigSepL.bigSepL_cons.2; iframe
+    · iapply BigSepL.bigSepL_cons.2; iframe
 
 /-- Stage 2's ghost state at the start (D9, D13, D14): the authorities of `gryffInv2Body` at the
 initial state that stage 2 adds. -/
@@ -381,8 +379,8 @@ def inv2Init (γp : ProtoNames) : IProp GF :=
 `deploy_alloc`), the replica nodes' prediction and claim tokens (`replicaBootRes`), the 24 budget
 units (`2 ^ 20`: 4 per client machine, for up to `2 ^ 18` of them), and the invariant's authorities (`inv2Init`). -/
 def start2Res (γp : ProtoNames) : IProp GF :=
-  iprop(([∗list] i ∈ [0, 1, 2], predSlot γp i ∗ idSlotResN γp i) ∗
-    ([∗list] k ∈ [0, 1, 2], predTok γp k ∗ slotClaimTok γp k) ∗
+  iprop(([∗list] i ∈ List.range model.nR, predSlot γp i ∗ idSlotResN γp i) ∗
+    ([∗list] k ∈ List.range model.nR, predTok γp k ∗ slotClaimTok γp k) ∗
     budget γp 1048576 ∗ inv2Init γp)
 
 /-- Allocate stage 2's names (fresh ghost maps and lists at `inv2Init`'s values, with the
@@ -390,39 +388,32 @@ elements `start2Res` hands out). -/
 theorem proto2_alloc :
     ⊢@{IProp GF} |==> ∃ s2 : Proto2Names, ∀ γp : ProtoNames, ⌜γp.s2 = s2⌝ -∗
       start2Res γp := by
-  imod mono_list_own_alloc (GF := GF) ([] : List model.Ev) with ⟨%g0, H0, -⟩
-  imod mono_list_own_alloc (GF := GF) ([] : List model.Ev) with ⟨%g1, H1, -⟩
-  imod mono_list_own_alloc (GF := GF) ([] : List model.Ev) with ⟨%g2, H2, -⟩
+  imod mono_list_alloc_halves (GF := GF) model.nR with ⟨%gs, %hgs, HT1, HT2⟩
   imod mono_list_own_alloc (GF := GF) ([] : List pure.Label) with ⟨%gh, Hh, -⟩
   imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := Option (List w64)) with ⟨%gp, Hp⟩
-  imod ghost_map_insert_foldr gp (fun _ => (none : Option (List w64))) [0, 1, 2] (by decide)
-    $$ Hp with ⟨Hp, Hps⟩
+  imod ghost_map_insert_foldr gp (fun _ => (none : Option (List w64))) (List.range model.nR)
+    List.nodup_range $$ Hp with ⟨Hp, Hps⟩
   imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := Option (List w64)) with ⟨%gn, Hn⟩
-  imod ghost_map_insert_foldr gn (fun _ => (none : Option (List w64))) [0, 1, 2] (by decide)
-    $$ Hn with ⟨Hn, Hns⟩
+  imod ghost_map_insert_foldr gn (fun _ => (none : Option (List w64))) (List.range model.nR)
+    List.nodup_range $$ Hn with ⟨Hn, Hns⟩
   imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := Unit) with ⟨%gc, Hc⟩
-  imod ghost_map_insert_foldr gc (fun _ => ()) [0, 1, 2] (by decide) $$ Hc with ⟨Hc, Hcs⟩
+  imod ghost_map_insert_foldr gc (fun _ => ()) (List.range model.nR) List.nodup_range $$ Hc
+    with ⟨Hc, Hcs⟩
   imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := Unit) with ⟨%gb, Hb⟩
   imod ghost_map_alloc_range gb 1048576 $$ Hb with ⟨Hb, Hbs⟩
   imod ghost_map_alloc_empty (GF := GF) (K := Nat × Nat) (V := Nat) with ⟨%gcur, Hcur⟩
-  imod ghost_map_insert_foldr gcur (fun _ => (0 : Nat))
-    ((List.range 3).flatMap fun k => (List.range 3).map fun q => (k, q)) (by decide) $$ Hcur
+  imod ghost_map_insert_foldr gcur (fun _ => (0 : Nat)) curKeys curKeys_nodup $$ Hcur
     with ⟨Hcur, Hcurs⟩
   imod ghost_map_alloc_empty (GF := GF) (K := Nat × Nat × Nat) (V := model.Msg)
     with ⟨%grx, Hrx⟩
   imod ghost_map_alloc_empty (GF := GF) (K := OpId) (V := Nat × RegInput w64)
     with ⟨%grq, Hrq⟩
   imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := Nat) with ⟨%gcr, Hcr⟩
-  icases (monoList_halves (GF := GF) g0 ([] : List model.Ev)).1 $$ H0 with ⟨H0, H0'⟩
-  icases (monoList_halves (GF := GF) g1 ([] : List model.Ev)).1 $$ H1 with ⟨H1, H1'⟩
-  icases (monoList_halves (GF := GF) g2 ([] : List model.Ev)).1 $$ H2 with ⟨H2, H2'⟩
   imodintro
-  let tr : Nat → GName := fun k => if k = 0 then g0 else if k = 1 then g1 else g2
+  let tr : Nat → GName := fun k => gs.getD k 0
   iexists ⟨gp, gn, gc, gb, tr, gh, gcur, grx, grq, gcr⟩
   iintro %γp %hγ
-  have e0 : γp.s2.trace 0 = g0 := by rw [hγ]; rfl
-  have e1 : γp.s2.trace 1 = g1 := by rw [hγ]; rfl
-  have e2 : γp.s2.trace 2 = g2 := by rw [hγ]; rfl
+  have etr : ∀ k, γp.s2.trace k = gs.getD k 0 := by intro k; rw [hγ]
   have ep : γp.s2.pred = gp := by rw [hγ]
   have en : γp.s2.nodePred = gn := by rw [hγ]
   have ec : γp.s2.claim = gc := by rw [hγ]
@@ -435,55 +426,60 @@ theorem proto2_alloc :
   unfold start2Res inv2Init
   unfold predSlot predTok slotClaimTok budget
   rw [ep, en, ec, eb, eh, erx, erq, ecr]
-  rw [show preds0 = List.foldr (fun x m => GMap.insert x (none : Option (List w64)) m) ∅ [0, 1, 2]
-    from rfl, show claims0 = List.foldr (fun x m => GMap.insert x () m) ∅ [0, 1, 2] from rfl,
+  rw [show preds0 = List.foldr (fun x m => GMap.insert x (none : Option (List w64)) m) ∅
+      (List.range model.nR) from rfl,
+    show claims0 = List.foldr (fun x m => GMap.insert x () m) ∅ (List.range model.nR) from rfl,
     show budget0 = rangeMap 1048576 from rfl,
-    show cur0 = List.foldr (fun x m => GMap.insert x (0 : Nat) m) ∅
-      ((List.range 3).flatMap fun k => (List.range 3).map fun q => (k, q)) from rfl]
-  rw [show ((List.range 3).flatMap fun k => (List.range 3).map fun q => (k, q)) =
-    [(0, 0), (0, 1), (0, 2), (1, 0), (1, 1), (1, 2), (2, 0), (2, 1), (2, 2)] from rfl]
-  icases Hps with ⟨P0, P1, P2, -⟩
-  icases Hns with ⟨N0, N1, N2, -⟩
-  icases Hcs with ⟨C0, C1, C2, -⟩
-  icases Hcurs with ⟨R00, R01, R02, R10, R11, R12, R20, R21, R22, -⟩
-  have e0' : γp.s2.trace ((⟨0, by decide⟩ : Fin model.nR) : Nat) = g0 := e0
-  have e1' : γp.s2.trace ((⟨1, by decide⟩ : Fin model.nR) : Nat) = g1 := e1
-  have e2' : γp.s2.trace ((⟨2, by decide⟩ : Fin model.nR) : Nat) = g2 := e2
-  isplitl [P0 P1 P2 H0' H1' H2' R00 R01 R02 R10 R11 R12 R20 R21 R22]
-  · iapply BigSepL.bigSepL_cons.2
-    isplitl [P0 H0' R00 R10 R20]
-    · iframe P0
-      iapply (idSlotResN_lt γp 0 (by decide)).2
+    show cur0 = List.foldr (fun x m => GMap.insert x (0 : Nat) m) ∅ curKeys from rfl]
+  -- each replica id's trace half and its receiving cursors
+  ihave Hcurs : [∗list] i ∈ List.range model.nR, [∗list] k ∈ List.range model.nR,
+      ghostMapElem gcur (k, i) (DFrac.own 1) (0 : Nat) $$ [Hcurs]
+  · unfold curKeys
+    rw [BigSepL.bigSepL_flatMap]
+    iapply (BigSepL.bigSepL_mono (fun {_ _} _ => by rw [BigSepL.bigSepL_map])) $$ Hcurs
+  ihave HT1 : [∗list] i ∈ List.range model.nR,
+      monoListAuthOwn (gs.getD i 0) (1 : Qp).half ([] : List model.Ev) $$ [HT1]
+  · iapply (bigSepL_mono_len gs (List.range model.nR) (fun _ g => monoListAuthOwn (GF := GF) g
+      (1 : Qp).half ([] : List model.Ev)) _ (by simp [hgs]) (fun i g j hg hj => by
+        rw [List.getElem?_range (by have := (List.getElem?_eq_some_iff.1 hj).1; simpa using this)]
+          at hj
+        cases hj
+        rw [List.getD_eq_getElem?_getD, hg]; exact .rfl)) $$ HT1
+  isplitl [Hps HT1 Hcurs]
+  · iapply BigSepL.bigSepL_sep_eqv.2
+    isplitl [Hps]
+    · iexact Hps
+    ihave H := BigSepL.bigSepL_sep_eqv.2 $$ [$HT1 $Hcurs]
+    iapply (BigSepL.bigSepL_mono (fun {i x} hx => by
+      have hi : x < model.nR := List.mem_range.1 (List.mem_of_getElem? hx)
+      iintro ⟨Ht, Hc⟩
+      iapply (idSlotResN_lt γp x hi).2
       unfold idSlotRes traceHalf rxCurTok
-      rw [e0', ecur]
-      simp only [Fin.val_zero, Fin.val_one, Fin.val_two]
-      iframe H0' R00 R10 R20
-    iapply BigSepL.bigSepL_cons.2
-    isplitl [P1 H1' R01 R11 R21]
-    · iframe P1
-      iapply (idSlotResN_lt γp 1 (by decide)).2
-      unfold idSlotRes traceHalf rxCurTok
-      rw [e1', ecur]
-      simp only [Fin.val_zero, Fin.val_one, Fin.val_two]
-      iframe H1' R01 R11 R21
-    iapply BigSepL.bigSepL_cons.2
-    isplitl [P2 H2' R02 R12 R22]
-    · iframe P2
-      iapply (idSlotResN_lt γp 2 (by decide)).2
-      unfold idSlotRes traceHalf rxCurTok
-      rw [e2', ecur]
-      simp only [Fin.val_zero, Fin.val_one, Fin.val_two]
-      iframe H2' R02 R12 R22
-    iapply BigSepL.bigSepL_nil.2; iempintro
-  isplitl [N0 N1 N2 C0 C1 C2]
-  · iframe N0 N1 N2 C0 C1 C2
-    iapply BigSepL.bigSepL_nil.2; iempintro
+      rw [etr, ecur]
+      iframe Ht
+      iapply (bigSepL_mono_len (List.range model.nR) (List.finRange model.nR)
+        (fun _ k => ghostMapElem (GF := GF) gcur (k, x) (DFrac.own 1) (0 : Nat)) _
+        (by simp) (fun j k q hk hq => by
+          rw [List.getElem?_range (by have := (List.getElem?_eq_some_iff.1 hk).1; simpa using this)]
+            at hk
+          cases hk
+          obtain ⟨_, e⟩ := List.getElem?_eq_some_iff.1 hq
+          have : q.val = j := by rw [← e]; simp
+          rw [this])) $$ Hc)) $$ H
+  isplitl [Hns Hcs]
+  · iapply BigSepL.bigSepL_sep_eqv.2
+    iframe Hns Hcs
   isplitl [Hbs]
   · iexists List.range 1048576
     iframe Hbs
     ipureintro; exact List.length_range
-  ihave HT := tracesAuth_three γp g0 g1 g2 e0 e1 e2 (fun _ => ([] : List model.Ev)) $$ [H0 H1 H2]
-  · iframe H0 H1 H2
+  ihave HT : tracesAuth γp (fun _ => ([] : List model.Ev)) $$ [HT2]
+  · unfold tracesAuth
+    iapply (bigSepL_mono_len gs (List.finRange model.nR) (fun _ g => monoListAuthOwn (GF := GF) g
+      (1 : Qp).half ([] : List model.Ev)) _ (by simp [hgs]) (fun i g q hg hq => by
+        obtain ⟨_, e⟩ := List.getElem?_eq_some_iff.1 hq
+        have : q.val = i := by rw [← e]; simp
+        rw [etr, this, List.getD_eq_getElem?_getD, hg]; exact .rfl)) $$ HT2
   rw [ecur]
   iframe
 
@@ -560,10 +556,29 @@ end alloc
 
 /-! ## The start -/
 
+
 section start
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.model.GrN] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS]
 variable [RA : RpcHttpAddr GF]
+
+/-- Each element's update to a persistent proposition, over a list. -/
+theorem bigSepL_fupd_pers {A : Type} (l : List A) (P Q : A → IProp GF) [∀ x, Persistent (Q x)] :
+    □ (∀ x, ⌜x ∈ l⌝ → P x ={⊤}=∗ Q x) -∗ ([∗list] x ∈ l, P x) ={⊤}=∗ □ [∗list] x ∈ l, Q x := by
+  induction l with
+  | nil => iintro - -; imodintro; iintro !>; iapply BigSepL.bigSepL_nil.2; iempintro
+  | cons a l ih =>
+    iintro #Hf H
+    icases BigSepL.bigSepL_cons.1 $$ H with ⟨Ha, H⟩
+    imod Hf $$ %a %(List.mem_cons_self) Ha with #Qa
+    imod ih $$ [] H with #Ql
+    · iintro !> %x %hx Hx
+      iapply Hf $$ %x %(List.mem_cons_of_mem a hx) Hx
+    imodintro
+    iintro !>
+    iapply BigSepL.bigSepL_cons.2
+    iframe Qa Ql
+
 
 /-- The rpc world of the deployment's names: the deployment's services, the connection registry
 `γw`, net/rpc's HTTP handshake at every address. -/
@@ -582,7 +597,7 @@ theorem gryff_start :
     ⊢ regCtx (Gg := G) -∗ ([∗list] la ∈ gryffLas, lisUnset la) ={⊤}=∗
       ∃ γ : GryffNames GF, regHalf γ.proto (W64 0) ∗
         ([∗list] c ∈ List.range nClients, clientNodeShare γ c) ∗
-        ([∗list] i ∈ [0, 1, 2, 3], serverShare γ i) := by
+        ([∗list] i ∈ List.range (model.nR + 1), serverShare γ i) := by
   iintro #Hreg Hl
   imod proto2_alloc (GF := GF) with ⟨%s2, H2⟩
   imod (proto_alloc (GF := GF) s2) with ⟨%γp, %Hs2, Hi1, HregH, Hni, Hpc, Hpd, Hids⟩
@@ -633,30 +648,38 @@ theorem gryff_start :
   ihave #Hpi : □ protoInvs γ $$ []
   · iintro !>; unfold protoInvs gryffInv2; iframe Hginv Hpinv
   -- the listeners
-  unfold gryffLas
-  icases Hl with ⟨Lm, L0, L1, L2, R0, R1, R2, -⟩
   have hok : ∀ la ∈ gryffLas, listenOk la = true := listenOk_gryffLas
-  imod lis_set_proto ⊤ (lisAddrOf (portAddr 0)) (gryffWireP γ (portAddr 0))
-    (gryffWireQ γ (portAddr 0)) (hok _ (by simp [gryffLas])) $$ Hreg L0 with #HL0
-  imod lis_set_proto ⊤ (lisAddrOf (portAddr 1)) (gryffWireP γ (portAddr 1))
-    (gryffWireQ γ (portAddr 1)) (hok _ (by simp [gryffLas])) $$ Hreg L1 with #HL1
-  imod lis_set_proto ⊤ (lisAddrOf (portAddr 2)) (gryffWireP γ (portAddr 2))
-    (gryffWireQ γ (portAddr 2)) (hok _ (by simp [gryffLas])) $$ Hreg L2 with #HL2
   have hhs : ∀ la : GoString, ∀ a, addrOk a = true ∧ lisAccepts la a →
       W.hs a = net.rpc.connectReq net.rpc.defaultRPCPath ∧ W.hsAns a = net.rpc.connectAns :=
     fun _ _ _ => ⟨rfl, rfl⟩
+  iunfold gryffLas at Hl
+  icases BigSepL.bigSepL_cons.1 $$ Hl with ⟨Lm, Hl⟩
+  icases BigSepL.bigSepL_append.1 $$ Hl with ⟨Lp, Lr⟩
+  simp only [BigSepL.bigSepL_map]
   imod RA.rpcLisP_set ⊤ W masterRpcLis _ _ (hok _ (by simp [gryffLas])) (hhs _)
     $$ Hreg HregW Lm with #HRm
-  imod RA.rpcLisP_set ⊤ W (replicaRpcLis 0) _ _ (hok _ (by simp [gryffLas])) (hhs _)
-    $$ Hreg HregW R0 with #HR0
-  imod RA.rpcLisP_set ⊤ W (replicaRpcLis 1) _ _ (hok _ (by simp [gryffLas])) (hhs _)
-    $$ Hreg HregW R1 with #HR1
-  imod RA.rpcLisP_set ⊤ W (replicaRpcLis 2) _ _ (hok _ (by simp [gryffLas])) (hhs _)
-    $$ Hreg HregW R2 with #HR2
+  imod bigSepL_fupd_pers (GF := GF) (List.range model.nR)
+    (fun k => lisUnset (Gg := G) (lisAddrOf (portAddr k))) (fun k => replicaLis γ k)
+    $$ [] Lp with #HLs
+  · iintro !> %k %hk Hu
+    unfold replicaLis
+    iapply lis_set_proto ⊤ (lisAddrOf (portAddr k)) (gryffWireP γ (portAddr k))
+      (gryffWireQ γ (portAddr k)) (hok _ (by
+        unfold gryffLas
+        exact List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_map.2 ⟨k, hk, rfl⟩))))
+      $$ Hreg Hu
+  imod bigSepL_fupd_pers (GF := GF) (List.range model.nR)
+    (fun k => lisUnset (Gg := G) (replicaRpcLis k))
+    (fun k => RA.rpcLisP γ.rpc (replicaRpcLis k) (net.rpc.connectReq net.rpc.defaultRPCPath)
+      net.rpc.connectAns) $$ [] Lr with #HRs
+  · iintro !> %k %hk Hu
+    iapply RA.rpcLisP_set ⊤ W (replicaRpcLis k) _ _
+      (hok _ (by
+        unfold gryffLas
+        exact List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_map.2 ⟨k, hk, rfl⟩)))) (hhs _) $$ Hreg HregW Hu
   ihave #Hns : netShare γ $$ []
-  · unfold netShare rpcLises replicaLis
-    iframe HL0 HL1 HL2 HRm HR0 HR1 HR2
-    isplit <;> (iapply BigSepL.bigSepL_nil.2; iempintro)
+  · unfold netShare rpcLises
+    iframe HLs HRm HRs
   -- the client machines' resources
   ihave Hids := idPairs_split (fun c g => iprop(ghostMapElem γp.conns (gid c g) (DFrac.own 1)
       (none : Option Nat) ∗
@@ -665,7 +688,6 @@ theorem gryff_start :
   ihave Hbuds := budget_range γp nClients (1048576 - 4 * nClients) $$ [Hbud]
   · rw [show 4 * nClients + (1048576 - 4 * nClients) = 1048576 by have := nClients_le; omega]
     iexact Hbud
-  icases Hnodes with ⟨⟨P0, C0⟩, ⟨P1, C1⟩, ⟨P2, C2⟩, -⟩
   have hW := gryffWorld_ok (GF := GF) δ γp γw
   imodintro
   iexists γ
@@ -683,7 +705,8 @@ theorem gryff_start :
     unfold clientNodeShare clientStartRes unusedIds idTok turnTok
     simp only [Nat.sub_zero]
     iframe Hi Hb Hns Hsh
-  iapply bigSepL4_intro'
+  rw [List.range_succ_eq_map]
+  iapply BigSepL.bigSepL_cons.2
   unfold serverShare
   isplitl [Hda]
   · iframe Hns Hsh
@@ -691,23 +714,14 @@ theorem gryff_start :
     unfold masterStartRes deployStartDef
     iframe Hda Hdinv
     ipureintro; exact hW
-  isplitl [P0 C0]
-  · iframe Hns Hsh
-    simp only [show ((1 : Nat) = 0) = False by decide, ↓reduceIte]
-    unfold replicaStartRes deployRegResDef replicaBootRes
-    iframe P0 C0 Hdinv
-    ipureintro; exact hW
-  isplitl [P1 C1]
-  · iframe Hns Hsh
-    simp only [show ((2 : Nat) = 0) = False by decide, ↓reduceIte]
-    unfold replicaStartRes deployRegResDef replicaBootRes
-    iframe P1 C1 Hdinv
-    ipureintro; exact hW
-  · iframe Hns Hsh
-    simp only [show ((3 : Nat) = 0) = False by decide, ↓reduceIte]
-    unfold replicaStartRes deployRegResDef replicaBootRes
-    iframe P2 C2 Hdinv
-    ipureintro; exact hW
+  rw [BigSepL.bigSepL_map]
+  iapply BigSepL.bigSepL_impl $$ Hnodes
+  iintro !> %i %k %_ ⟨P, C⟩
+  rw [if_neg (Nat.succ_ne_zero k), show k.succ - 1 = k from rfl]
+  iframe Hns Hsh
+  unfold replicaStartRes deployRegResDef replicaBootRes
+  iframe P C Hdinv
+  ipureintro; exact hW
 
 end start
 

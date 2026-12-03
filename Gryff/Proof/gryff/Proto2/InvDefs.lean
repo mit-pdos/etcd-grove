@@ -357,10 +357,10 @@ def streamLb (γ : ProtoNames) (k q : Fin nR) (ms : List Msg) : IProp GF :=
 
 /-- Replica id `i`'s start resources, which wait in the registry's invariant until the node
 registered as `i` claims them (`deploy_claim`): its lock's trace half at `[]` and its receiving
-cursors on the three streams to it (`k`'s listener of its connection with `q`, `q ≠ i`; its lock,
+cursors on the `N` streams to it (`k`'s listener of its connection with `q`, `q ≠ i`; its lock,
 `q = i`), at `0`. -/
 def idSlotRes (γ : ProtoNames) (i : Fin nR) : IProp GF :=
-  iprop(traceHalf γ i [] ∗ rxCurTok γ 0 i 0 ∗ rxCurTok γ 1 i 0 ∗ rxCurTok γ 2 i 0)
+  iprop(traceHalf γ i [] ∗ [∗list] q ∈ List.finRange nR, rxCurTok γ q i 0)
 
 /-- What a replica's step on `e` consumes: a message's receive token, a client request's token
 (its id and input from the event's fields), nothing for a timer, a recovery trigger or an

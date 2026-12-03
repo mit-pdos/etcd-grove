@@ -102,7 +102,7 @@ names `c` the start chooses and the member `i`:
 * P4's (`member_crash_boot`'s, see there): `hboot` (P3's `memberGen_boot.law`), `hcrash` (P6's
   `memberGenS_crash_law_holds` at `etcdCQ`), `hNS` (`NewServer.crashAware_dist.law`, A's crash-aware `NewServer`),
   `hServe` (`Serve_dist.specCanon`), `wp_MarshalBoot`, `wp_bootstrap_dist` (`bootstrap.wp_proof_dist`), and `hCrashC`
-  (`bootstrapCrashContract.law`, the interim law C-I2, passed as `NewServer.specC`'s callers do: S5 retires it);
+  (`bootstrap.specCrashContract`, proved by S5: the server Link's `wp_bootstrapCrashContract`; until M-1 the interim law C-I2);
 * `hFirst`: P3's `memberFirst_of_share.law` (the first generation from the start's share), not proved yet.
 `KeepB`/`KeepBc` (T10's open and closed backend keeps) are binders, at which `hcrash` and `hNS` are stated. -/
 theorem clusterStartDCC [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
@@ -114,7 +114,7 @@ theorem clusterStartDCC [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sema
     [etcdstart_sem : github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions]
     [cache_sem : go_etcd_io.etcd.cache.v3.Assumptions]
     (d : Deployment) (Hd : d.WellFormed) (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ (cmpOf d).1 = false)
-    (boot : List LogEntry) (Hbf : BootFacts d boot) (Henv : EtcdEnv d) (HEnv : EtcdVerifyOff)
+    (boot : List LogEntry) (Hbf : BootFacts d boot) (Henv : EtcdEnv d)
     (Hfips : crypto.fips140.GodebugFips140Off)
     [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS] (Hrb : receiptBound etcdDistGF ≤ etcdSteps)
     (KeepB KeepBc : GooseLocalGS etcdDistGF → SrvKN etcdDistGF → IProp etcdDistGF)
@@ -136,7 +136,7 @@ theorem clusterStartDCC [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sema
     (wp_bootstrap_dist : ∀ L : GooseLocalGS etcdDistGF, ∀ [MemStorReg etcdDistGF],
       _root_.Perennial.EtcdGrove.bootstrap.specDist (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
     (hCrashC : ∀ L : GooseLocalGS etcdDistGF, ∀ [MemStorReg etcdDistGF],
-      bootstrapCrashContract.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
+      bootstrap.specCrashContract (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
     (hFirst : ∀ (c : ClusterNames) (i : Nat), memberFirst_of_share.law c d boot i) :
     letI := etcdNetExtsCrashInterpD4b; (⊢ regCtx -∗ ([∗list] a ∈ d.members.flatMap (fun m => [m.peer, m.client]), addrUnset a) ={⊤}=∗
       ∃ c : ClusterNames, ⌜c.γk.log0 = [[], []] ∧ c.γk.lm = .none ∧ c.γk.cmp = false ∧
@@ -145,9 +145,11 @@ theorem clusterStartDCC [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sema
         etcdKV c.γk (kvModelSt c.γk (bootEntries (LogEntry.toEntries boot 0))) ∗
         clientSvcFacts (cmsD d) (c.view false) ∗
         ([∗list] id ∈ d.ids, lease.lessorSlot (GF := etcdDistGF) (c.ls id)) ∗
-        ⌜∀ (i : Nat) (m : Member), d.members[i]? = some m →
+        -- (env80, lean's pin) at any process environment `env` with `ETCD_VERIFY` and the binary-log filter unset
+        ⌜∀ (i : Nat) (m : Member) (env : GoString → GoString), d.members[i]? = some m →
+          env go!"ETCD_VERIFY" = go!"" → env go!"GRPC_BINARY_LOG_FILTER" = go!"" →
           Net.CrashBootWpGT etcdCQ (etcdIdCrashRest idIssue_crash_interp) etcdThreads 0 etcdSteps
-            (serverProg d i) (memberPcD (GF := etcdDistGF) c d boot i)⌝ ∗
+            (serverProg d i) env (memberPcD (GF := etcdDistGF) c d boot i)⌝ ∗
         [∗list] i ↦ m ∈ d.members, ∀ (L : GooseLocalGS etcdDistGF) (σ : state),
           ⌜L.goose_go_local_context = lctx⌝ -∗
           ⌜@ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads⌝ -∗
@@ -187,8 +189,8 @@ theorem clusterStartDCC [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sema
   · iexact Hsl
   isplitr
   · ipureintro
-    intro i m hm
-    exact member_crash_boot d Hd ⟨ha, hlm, hcmp⟩ boot Hbf Henv HEnv Hfips c i m hm Hcok KeepB KeepBc
+    intro i m env hm hE hB
+    exact member_crash_boot d Hd ⟨ha, hlm, hcmp⟩ boot Hbf Henv env hE hB Hfips c i m hm Hcok KeepB KeepBc
       (hboot c i) (hcrash c i) (hNS i) hServe wp_MarshalBoot wp_bootstrap_dist hCrashC Hγb
   iapply (BigSepL.bigSepL_mono (fun {i m} hm => ?_)) $$ Hms
   iintro Hsh %L %σ %hL %hth %hS Hfs Hgs

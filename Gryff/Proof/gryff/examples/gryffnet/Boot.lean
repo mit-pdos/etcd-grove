@@ -123,10 +123,15 @@ theorem wf_internal_stringslite : GetIsPkgInitProp pkg_id.internal.stringslite (
   · rfl
   exact ⟨wf_internal_bytealg, True.intro⟩
 
+theorem wf_unicode : GetIsPkgInitProp pkg_id.unicode (getIsPkgInit (GF := GF)) := by
+  refine And.intro ?_ ?_
+  · rfl
+  exact True.intro
+
 theorem wf_strings : GetIsPkgInitProp pkg_id.strings (getIsPkgInit (GF := GF)) := by
   refine And.intro ?_ ?_
   · rfl
-  exact ⟨wf_internal_gomodel, wf_internal_bytealg, wf_unicode_utf8, wf_internal_stringslite, wf_io, wf_sync, True.intro⟩
+  exact ⟨wf_internal_gomodel, wf_internal_bytealg, wf_unicode_utf8, wf_internal_stringslite, wf_unicode, wf_io, wf_sync, True.intro⟩
 
 theorem wf_bufio : GetIsPkgInitProp pkg_id.bufio (getIsPkgInit (GF := GF)) := by
   refine And.intro ?_ ?_
@@ -191,7 +196,7 @@ theorem wf_time : GetIsPkgInitProp pkg_id.time (getIsPkgInit (GF := GF)) := by
 theorem wf_context : GetIsPkgInitProp pkg_id.context (getIsPkgInit (GF := GF)) := by
   refine And.intro ?_ ?_
   · rfl
-  exact ⟨wf_errors, wf_sync, wf_sync_atomic, wf_time, True.intro⟩
+  exact ⟨wf_errors, wf_internal_reflectlite, wf_sync, wf_sync_atomic, wf_time, True.intro⟩
 
 theorem wf_internal_filepathlite : GetIsPkgInitProp pkg_id.internal.filepathlite (getIsPkgInit (GF := GF)) := by
   refine And.intro ?_ ?_
@@ -211,12 +216,12 @@ theorem wf_io_fs : GetIsPkgInitProp pkg_id.io.fs (getIsPkgInit (GF := GF)) := by
 theorem wf_syscall : GetIsPkgInitProp pkg_id.syscall (getIsPkgInit (GF := GF)) := by
   refine And.intro ?_ ?_
   · rfl
-  exact ⟨wf_sync, wf_errors, wf_internal_strconv, wf_internal_gomodel, wf_internal_oserror, True.intro⟩
+  exact ⟨wf_internal_gomodel, wf_sync, wf_errors, wf_internal_strconv, wf_internal_oserror, True.intro⟩
 
 theorem wf_internal_testlog : GetIsPkgInitProp pkg_id.internal.testlog (getIsPkgInit (GF := GF)) := by
   refine And.intro ?_ ?_
   · rfl
-  exact ⟨wf_sync, True.intro⟩
+  exact ⟨wf_sync, wf_sync_atomic, True.intro⟩
 
 theorem wf_internal_syscall_unix : GetIsPkgInitProp pkg_id.internal.syscall.unix (getIsPkgInit (GF := GF)) := by
   refine And.intro ?_ ?_
@@ -261,7 +266,7 @@ theorem wf_net_http_internal_ascii : GetIsPkgInitProp pkg_id.net.http.internal.a
 theorem wf_net_url : GetIsPkgInitProp pkg_id.net.url (getIsPkgInit (GF := GF)) := by
   refine And.intro ?_ ?_
   · rfl
-  exact ⟨wf_strings, True.intro⟩
+  exact ⟨wf_errors, wf_fmt, wf_strings, True.intro⟩
 
 theorem wf_vendor_golang_org_x_net_http_httpguts : GetIsPkgInitProp pkg_id.vendor.golang_org.x.net.http.httpguts (getIsPkgInit (GF := GF)) := by
   refine And.intro ?_ ?_
@@ -513,10 +518,15 @@ theorem wfNo_internal_stringslite : GetIsPkgInitProp pkg_id.internal.stringslite
   · rw [gNo_ne _ _ (by decide)]; rfl
   exact ⟨wfNo_internal_bytealg, True.intro⟩
 
+theorem wfNo_unicode : GetIsPkgInitProp pkg_id.unicode (gNo (getIsPkgInit (GF := GF))) := by
+  refine And.intro ?_ ?_
+  · rw [gNo_ne _ _ (by decide)]; rfl
+  exact True.intro
+
 theorem wfNo_strings : GetIsPkgInitProp pkg_id.strings (gNo (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gNo_ne _ _ (by decide)]; rfl
-  exact ⟨wfNo_internal_gomodel, wfNo_internal_bytealg, wfNo_unicode_utf8, wfNo_internal_stringslite, wfNo_io, wfNo_sync, True.intro⟩
+  exact ⟨wfNo_internal_gomodel, wfNo_internal_bytealg, wfNo_unicode_utf8, wfNo_internal_stringslite, wfNo_unicode, wfNo_io, wfNo_sync, True.intro⟩
 
 theorem wfNo_bufio : GetIsPkgInitProp pkg_id.bufio (gNo (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
@@ -581,7 +591,7 @@ theorem wfNo_time : GetIsPkgInitProp pkg_id.time (gNo (getIsPkgInit (GF := GF)))
 theorem wfNo_context : GetIsPkgInitProp pkg_id.context (gNo (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gNo_ne _ _ (by decide)]; rfl
-  exact ⟨wfNo_errors, wfNo_sync, wfNo_sync_atomic, wfNo_time, True.intro⟩
+  exact ⟨wfNo_errors, wfNo_internal_reflectlite, wfNo_sync, wfNo_sync_atomic, wfNo_time, True.intro⟩
 
 theorem wfNo_internal_filepathlite : GetIsPkgInitProp pkg_id.internal.filepathlite (gNo (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
@@ -601,12 +611,12 @@ theorem wfNo_io_fs : GetIsPkgInitProp pkg_id.io.fs (gNo (getIsPkgInit (GF := GF)
 theorem wfNo_syscall : GetIsPkgInitProp pkg_id.syscall (gNo (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gNo_ne _ _ (by decide)]; rfl
-  exact ⟨wfNo_sync, wfNo_errors, wfNo_internal_strconv, wfNo_internal_gomodel, wfNo_internal_oserror, True.intro⟩
+  exact ⟨wfNo_internal_gomodel, wfNo_sync, wfNo_errors, wfNo_internal_strconv, wfNo_internal_oserror, True.intro⟩
 
 theorem wfNo_internal_testlog : GetIsPkgInitProp pkg_id.internal.testlog (gNo (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gNo_ne _ _ (by decide)]; rfl
-  exact ⟨wfNo_sync, True.intro⟩
+  exact ⟨wfNo_sync, wfNo_sync_atomic, True.intro⟩
 
 theorem wfNo_internal_syscall_unix : GetIsPkgInitProp pkg_id.internal.syscall.unix (gNo (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
@@ -651,7 +661,7 @@ theorem wfNo_net_http_internal_ascii : GetIsPkgInitProp pkg_id.net.http.internal
 theorem wfNo_net_url : GetIsPkgInitProp pkg_id.net.url (gNo (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gNo_ne _ _ (by decide)]; rfl
-  exact ⟨wfNo_strings, True.intro⟩
+  exact ⟨wfNo_errors, wfNo_fmt, wfNo_strings, True.intro⟩
 
 theorem wfNo_vendor_golang_org_x_net_http_httpguts : GetIsPkgInitProp pkg_id.vendor.golang_org.x.net.http.httpguts (gNo (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
@@ -893,10 +903,15 @@ theorem wfS2_internal_stringslite : GetIsPkgInitProp pkg_id.internal.stringslite
   · rw [gEx_ne _ _ _ (by decide)]; rfl
   exact ⟨wfS2_internal_bytealg, True.intro⟩
 
+theorem wfS2_unicode : GetIsPkgInitProp pkg_id.unicode (gEx noPkgsS2 (getIsPkgInit (GF := GF))) := by
+  refine And.intro ?_ ?_
+  · rw [gEx_ne _ _ _ (by decide)]; rfl
+  exact True.intro
+
 theorem wfS2_strings : GetIsPkgInitProp pkg_id.strings (gEx noPkgsS2 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
-  exact ⟨wfS2_internal_gomodel, wfS2_internal_bytealg, wfS2_unicode_utf8, wfS2_internal_stringslite, wfS2_io, wfS2_sync, True.intro⟩
+  exact ⟨wfS2_internal_gomodel, wfS2_internal_bytealg, wfS2_unicode_utf8, wfS2_internal_stringslite, wfS2_unicode, wfS2_io, wfS2_sync, True.intro⟩
 
 theorem wfS2_bufio : GetIsPkgInitProp pkg_id.bufio (gEx noPkgsS2 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
@@ -961,7 +976,7 @@ theorem wfS2_time : GetIsPkgInitProp pkg_id.time (gEx noPkgsS2 (getIsPkgInit (GF
 theorem wfS2_context : GetIsPkgInitProp pkg_id.context (gEx noPkgsS2 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
-  exact ⟨wfS2_errors, wfS2_sync, wfS2_sync_atomic, wfS2_time, True.intro⟩
+  exact ⟨wfS2_errors, wfS2_internal_reflectlite, wfS2_sync, wfS2_sync_atomic, wfS2_time, True.intro⟩
 
 theorem wfS2_internal_filepathlite : GetIsPkgInitProp pkg_id.internal.filepathlite (gEx noPkgsS2 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
@@ -981,12 +996,12 @@ theorem wfS2_io_fs : GetIsPkgInitProp pkg_id.io.fs (gEx noPkgsS2 (getIsPkgInit (
 theorem wfS2_syscall : GetIsPkgInitProp pkg_id.syscall (gEx noPkgsS2 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
-  exact ⟨wfS2_sync, wfS2_errors, wfS2_internal_strconv, wfS2_internal_gomodel, wfS2_internal_oserror, True.intro⟩
+  exact ⟨wfS2_internal_gomodel, wfS2_sync, wfS2_errors, wfS2_internal_strconv, wfS2_internal_oserror, True.intro⟩
 
 theorem wfS2_internal_testlog : GetIsPkgInitProp pkg_id.internal.testlog (gEx noPkgsS2 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
-  exact ⟨wfS2_sync, True.intro⟩
+  exact ⟨wfS2_sync, wfS2_sync_atomic, True.intro⟩
 
 theorem wfS2_internal_syscall_unix : GetIsPkgInitProp pkg_id.internal.syscall.unix (gEx noPkgsS2 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
@@ -1031,7 +1046,7 @@ theorem wfS2_net_http_internal_ascii : GetIsPkgInitProp pkg_id.net.http.internal
 theorem wfS2_net_url : GetIsPkgInitProp pkg_id.net.url (gEx noPkgsS2 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
-  exact ⟨wfS2_strings, True.intro⟩
+  exact ⟨wfS2_errors, wfS2_fmt, wfS2_strings, True.intro⟩
 
 theorem wfS2_vendor_golang_org_x_net_http_httpguts : GetIsPkgInitProp pkg_id.vendor.golang_org.x.net.http.httpguts (gEx noPkgsS2 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
@@ -1268,10 +1283,15 @@ theorem wfS1_internal_stringslite : GetIsPkgInitProp pkg_id.internal.stringslite
   · rw [gEx_ne _ _ _ (by decide)]; rfl
   exact ⟨wfS1_internal_bytealg, True.intro⟩
 
+theorem wfS1_unicode : GetIsPkgInitProp pkg_id.unicode (gEx noPkgsS1 (getIsPkgInit (GF := GF))) := by
+  refine And.intro ?_ ?_
+  · rw [gEx_ne _ _ _ (by decide)]; rfl
+  exact True.intro
+
 theorem wfS1_strings : GetIsPkgInitProp pkg_id.strings (gEx noPkgsS1 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
-  exact ⟨wfS1_internal_gomodel, wfS1_internal_bytealg, wfS1_unicode_utf8, wfS1_internal_stringslite, wfS1_io, wfS1_sync, True.intro⟩
+  exact ⟨wfS1_internal_gomodel, wfS1_internal_bytealg, wfS1_unicode_utf8, wfS1_internal_stringslite, wfS1_unicode, wfS1_io, wfS1_sync, True.intro⟩
 
 theorem wfS1_bufio : GetIsPkgInitProp pkg_id.bufio (gEx noPkgsS1 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
@@ -1336,7 +1356,7 @@ theorem wfS1_time : GetIsPkgInitProp pkg_id.time (gEx noPkgsS1 (getIsPkgInit (GF
 theorem wfS1_context : GetIsPkgInitProp pkg_id.context (gEx noPkgsS1 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
-  exact ⟨wfS1_errors, wfS1_sync, wfS1_sync_atomic, wfS1_time, True.intro⟩
+  exact ⟨wfS1_errors, wfS1_internal_reflectlite, wfS1_sync, wfS1_sync_atomic, wfS1_time, True.intro⟩
 
 theorem wfS1_internal_filepathlite : GetIsPkgInitProp pkg_id.internal.filepathlite (gEx noPkgsS1 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
@@ -1356,12 +1376,12 @@ theorem wfS1_io_fs : GetIsPkgInitProp pkg_id.io.fs (gEx noPkgsS1 (getIsPkgInit (
 theorem wfS1_syscall : GetIsPkgInitProp pkg_id.syscall (gEx noPkgsS1 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
-  exact ⟨wfS1_sync, wfS1_errors, wfS1_internal_strconv, wfS1_internal_gomodel, wfS1_internal_oserror, True.intro⟩
+  exact ⟨wfS1_internal_gomodel, wfS1_sync, wfS1_errors, wfS1_internal_strconv, wfS1_internal_oserror, True.intro⟩
 
 theorem wfS1_internal_testlog : GetIsPkgInitProp pkg_id.internal.testlog (gEx noPkgsS1 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
-  exact ⟨wfS1_sync, True.intro⟩
+  exact ⟨wfS1_sync, wfS1_sync_atomic, True.intro⟩
 
 theorem wfS1_internal_syscall_unix : GetIsPkgInitProp pkg_id.internal.syscall.unix (gEx noPkgsS1 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
@@ -1406,7 +1426,7 @@ theorem wfS1_net_http_internal_ascii : GetIsPkgInitProp pkg_id.net.http.internal
 theorem wfS1_net_url : GetIsPkgInitProp pkg_id.net.url (gEx noPkgsS1 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
-  exact ⟨wfS1_strings, True.intro⟩
+  exact ⟨wfS1_errors, wfS1_fmt, wfS1_strings, True.intro⟩
 
 theorem wfS1_vendor_golang_org_x_net_http_httpguts : GetIsPkgInitProp pkg_id.vendor.golang_org.x.net.http.httpguts (gEx noPkgsS1 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
@@ -1633,10 +1653,15 @@ theorem wfS0_internal_stringslite : GetIsPkgInitProp pkg_id.internal.stringslite
   · rw [gEx_ne _ _ _ (by decide)]; rfl
   exact ⟨wfS0_internal_bytealg, True.intro⟩
 
+theorem wfS0_unicode : GetIsPkgInitProp pkg_id.unicode (gEx noPkgsS0 (getIsPkgInit (GF := GF))) := by
+  refine And.intro ?_ ?_
+  · rw [gEx_ne _ _ _ (by decide)]; rfl
+  exact True.intro
+
 theorem wfS0_strings : GetIsPkgInitProp pkg_id.strings (gEx noPkgsS0 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
-  exact ⟨wfS0_internal_gomodel, wfS0_internal_bytealg, wfS0_unicode_utf8, wfS0_internal_stringslite, wfS0_io, wfS0_sync, True.intro⟩
+  exact ⟨wfS0_internal_gomodel, wfS0_internal_bytealg, wfS0_unicode_utf8, wfS0_internal_stringslite, wfS0_unicode, wfS0_io, wfS0_sync, True.intro⟩
 
 theorem wfS0_bufio : GetIsPkgInitProp pkg_id.bufio (gEx noPkgsS0 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
@@ -1701,7 +1726,7 @@ theorem wfS0_time : GetIsPkgInitProp pkg_id.time (gEx noPkgsS0 (getIsPkgInit (GF
 theorem wfS0_context : GetIsPkgInitProp pkg_id.context (gEx noPkgsS0 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
-  exact ⟨wfS0_errors, wfS0_sync, wfS0_sync_atomic, wfS0_time, True.intro⟩
+  exact ⟨wfS0_errors, wfS0_internal_reflectlite, wfS0_sync, wfS0_sync_atomic, wfS0_time, True.intro⟩
 
 theorem wfS0_internal_filepathlite : GetIsPkgInitProp pkg_id.internal.filepathlite (gEx noPkgsS0 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
@@ -1721,12 +1746,12 @@ theorem wfS0_io_fs : GetIsPkgInitProp pkg_id.io.fs (gEx noPkgsS0 (getIsPkgInit (
 theorem wfS0_syscall : GetIsPkgInitProp pkg_id.syscall (gEx noPkgsS0 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
-  exact ⟨wfS0_sync, wfS0_errors, wfS0_internal_strconv, wfS0_internal_gomodel, wfS0_internal_oserror, True.intro⟩
+  exact ⟨wfS0_internal_gomodel, wfS0_sync, wfS0_errors, wfS0_internal_strconv, wfS0_internal_oserror, True.intro⟩
 
 theorem wfS0_internal_testlog : GetIsPkgInitProp pkg_id.internal.testlog (gEx noPkgsS0 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
-  exact ⟨wfS0_sync, True.intro⟩
+  exact ⟨wfS0_sync, wfS0_sync_atomic, True.intro⟩
 
 theorem wfS0_internal_syscall_unix : GetIsPkgInitProp pkg_id.internal.syscall.unix (gEx noPkgsS0 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
@@ -1771,7 +1796,7 @@ theorem wfS0_net_http_internal_ascii : GetIsPkgInitProp pkg_id.net.http.internal
 theorem wfS0_net_url : GetIsPkgInitProp pkg_id.net.url (gEx noPkgsS0 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
-  exact ⟨wfS0_strings, True.intro⟩
+  exact ⟨wfS0_errors, wfS0_fmt, wfS0_strings, True.intro⟩
 
 theorem wfS0_vendor_golang_org_x_net_http_httpguts : GetIsPkgInitProp pkg_id.vendor.golang_org.x.net.http.httpguts (gEx noPkgsS0 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_

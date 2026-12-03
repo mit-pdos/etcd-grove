@@ -41,7 +41,7 @@ theorem robust_of_distBootLisRB [lctx : GoLocalContext] (addrs las : List GoStri
     (Hstart : ∀ [GooseGlobalGS .hasLC GF], receiptBound GF ≤ bound →
       ⊢ ([∗list] a ∈ addrs, addrUnset a) -∗ ([∗list] la ∈ las, lisUnset la) ={⊤}=∗
         ∃ Ps : Nat → IProp GF,
-          ⌜∀ (i : Nat) (m : Expr × state), nodes[i]? = some m → DistBootWpG m.1 (Ps i)⌝ ∗
+          ⌜∀ (i : Nat) (m : Expr × state), nodes[i]? = some m → DistBootWpG m.1 m.2 (Ps i)⌝ ∗
           [∗list] i ↦ _m ∈ nodes, Ps i) :
     DistDeploy addrs nodes g → Robust [] nodes g threads bound := by
   rintro ⟨Hnd, Hok, Hconns, -⟩ hfresh _ _ n κs c hsteps hn i tp σ hi e he
@@ -71,7 +71,7 @@ theorem robust_of_distProtoLisRB [lctx : GoLocalContext] (addrs las : List GoStr
     (Hstart : ∀ [GooseGlobalGS .hasLC GF] [NetProtoGS], receiptBound GF ≤ bound →
       ⊢ regCtx -∗ ([∗list] a ∈ addrs, addrUnset a) -∗ ([∗list] la ∈ las, lisUnset la) ={⊤}=∗
         ∃ Ps : Nat → IProp GF,
-          ⌜∀ (i : Nat) (m : Expr × state), nodes[i]? = some m → DistBootWpG m.1 (Ps i)⌝ ∗
+          ⌜∀ (i : Nat) (m : Expr × state), nodes[i]? = some m → DistBootWpG m.1 m.2 (Ps i)⌝ ∗
           [∗list] i ↦ _m ∈ nodes, Ps i) :
     DistDeploy addrs nodes g → Robust [] nodes g threads bound := by
   refine robust_of_distBootLisRB (GF := GF) addrs las nodes g threads bound hlas hdisj ?_
@@ -107,7 +107,7 @@ theorem nodeWp_of_distBootGT [lctx : GoLocalContext] [G : GooseGlobalGS .hasLC G
   unfold nodeWp
   iintro HP %L
   unfold nodeWpBody
-  iintro %hTb %hL Hls Hgs -
+  iintro %hTb %hL %_ Hls Hgs -
   rw [hf.2.1]
   imodintro
   iapply H ⟨G, L⟩ rfl (hL.trans hf.1) (by rw [hTb]; exact hT) $$ HP Hgs
@@ -177,7 +177,7 @@ theorem nodeWp_of_distBootGTT [lctx : GoLocalContext] [G : GooseGlobalGS .hasLC 
   unfold nodeWp
   iintro HP %L
   unfold nodeWpBody
-  iintro %hTb %hL Hls Hgs Htok
+  iintro %hTb %hL %_ Hls Hgs Htok
   rw [hf.2.1]
   imodintro
   iapply H ⟨G, L⟩ rfl (hL.trans hf.1) (by rw [hTb]; exact hT) $$ HP Hgs Htok

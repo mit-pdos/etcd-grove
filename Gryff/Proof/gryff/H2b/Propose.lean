@@ -26,6 +26,8 @@ open Perennial.gryff.replica2
 open Perennial.gryff.model (RState Copy LB Proposal Msg Ev Out Cmd Deps)
 open Perennial.gryff.replica (XS rowOwn nSlots)
 
+variable [model.GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 /-- `handlePropose`'s batch size (`len(ProposeChan) + 1`, at most `MAX_BATCH`). -/
@@ -158,7 +160,7 @@ theorem props_drop (ρ : Repl2Names) (pps : List Loc) (Q : List Proposal) (n : N
 variable [pD : GryffPartiDeps (GF := GF)] in
 /-- `handlePropose(propose)` (`hslot`: the new instance's slot is free, H2b-R2; `hq`: the queue's
 length fits an `int` batch size, H2b-R3). -/
-theorem handlePropose_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR h pa co : Loc)
+theorem handlePropose_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h pa co : Loc)
     (xs : XS) (t : List Ev) (s s' : RState) (outs rest : List Out) (pp : Loc) (p0 : Proposal)
     (hstep : model.handlePropose s p0 = .ok (s', outs)) (hid : s.id = rid32 k)
     (hslot : committedOrExecuted s (sint.Z s.id, sint.Z (s.crt s.id)) = false)
@@ -206,7 +208,8 @@ theorem handlePropose_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r g
   icases (epaxosOwn_open ..).1 $$ Hep with ⟨%ispS, %crtS, %c1S, %isp, %msR, %pvtR, %cfs, %M, %cu,
     %pm, #HR', #HnoC, #HispS, #Hisp, #HcrtS, #Hc1S, #Hcfs, #HmsR, #HpvtR, Hcu, Hcrt, HM, HMe,
     Hrows, Hinsts, Hmono, Hconfs, Hms, Hpm, Hrest, %Hf⟩
-  have hcrtlen := Hf.2.2.1
+  have hcrtlen : s.crtInstance.length = model.nR := Hf.2.2.1
+  have _hn3 := model.nR_le_three
   have hkw : sint.Z (W64 (sint.Z (rid32 k))) = k.val := by
     have := k.isLt; simp only [rid32]; word
   have hkn : (rid32 k).toNat = k.val := by
@@ -474,18 +477,18 @@ theorem handlePropose_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r g
 derivable from `stepSpec`'s precondition (any `s` with `stepR k s e = .ok`); the requested model
 guard (`model.handlePropose`: `dead` when the slot is occupied) makes it a consequence of the step's
 success. -/
-theorem handlePropose_slot_free (k : Fin 3) (s s' : RState) (p : Proposal) (outs : List Out)
+theorem handlePropose_slot_free (k : Fin model.nR) (s s' : RState) (p : Proposal) (outs : List Out)
     (h : model.handlePropose s p = .ok (s', outs)) :
     committedOrExecuted s (sint.Z s.id, sint.Z (s.crt s.id)) = false :=
   (handlePropose_ok h).2.1
 
 /-- **H2b-R3** (hub request): `ProposeChan`'s contents fit an `int` batch size. -/
-theorem proposeQ_small (k : Fin 3) (s s' : RState) (p : Proposal) (outs : List Out)
+theorem proposeQ_small (k : Fin model.nR) (s s' : RState) (p : Proposal) (outs : List Out)
     (h : model.handlePropose s p = .ok (s', outs)) : s.proposeQ.length + 1 < 2 ^ 63 :=
   (handlePropose_ok h).1
 
 /-- The model's RMW request step: the guards, then `handlePropose` at the ghost-updated state. -/
-theorem stepRMW_cases (k : Fin 3) (s s' : RState) (g : src.gryffproto.RMW) (outs : List Out)
+theorem stepRMW_cases (k : Fin model.nR) (s s' : RState) (g : src.gryffproto.RMW) (outs : List Out)
     (h : model.stepR k s (rmwEvOf g) = .ok (s', outs)) :
     g.K' = 0 ∧ model.handlePropose { s with nReqs := s.nReqs + 1, used := (g.ClientId', g.RequestId') :: s.used }
       { cmdId := g.RequestId', client := g.ClientId',
@@ -509,7 +512,7 @@ theorem stepRMW_cases (k : Fin 3) (s s' : RState) (g : src.gryffproto.RMW) (outs
 
 variable [pD : GryffPartiDeps (GF := GF)] in
 /-- **`HandleRMW(rmw)`** (the frozen `HandleRMW.wp`'s statement). -/
-theorem HandleRMW_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r h p w : Loc)
+theorem HandleRMW_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h p w : Loc)
     (g : src.gryffproto.RMW) :
     stepSpec γ ρ k r (App (epM h go!"HandleRMW") (Val #p))
       iprop(handlerOf r h ∗ p ↦ g ∗ writerIs ρ g.ClientId' w) (rmwEvOf g) := by

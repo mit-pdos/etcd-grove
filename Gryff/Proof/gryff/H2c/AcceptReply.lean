@@ -26,6 +26,8 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net proto
 open Perennial.gryff.model (RState Copy LB Proposal Msg Ev Out Cmd Deps)
 open Perennial.gryff.replica (XS rowOwn nSlots)
 
+variable [model.GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 /-- A copy replaced by one of the same status keeps its committedness. -/
@@ -34,7 +36,6 @@ theorem committedOrExecuted_setInst_status (s : RState) (q i : w32) (c c' : Copy
     committedOrExecuted (s.setInst q i c') (sint.Z q, sint.Z i) =
       committedOrExecuted s (sint.Z q, sint.Z i) := by
   have hb' := of_decide_eq_true hb
-  simp only [model.nR_three_int] at hb'
   unfold committedOrExecuted model.committedCopy
   simp only [BitVec.ofInt_toInt, model.RState.setInst, and_self, ↓reduceIte, h, hst]
   by_cases hc : c.status = model.St.COMMITTED ∨ c.status = model.St.EXECUTED <;> simp [hc, hb']
@@ -54,7 +55,7 @@ theorem msgAt_acceptReply' (p : Loc) (mm : model.AcceptReplyM) :
   unfold msgAt; exact .rfl
 
 set_option maxHeartbeats 4000000 in
-theorem handleAcceptReply_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r h p : Loc)
+theorem handleAcceptReply_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h p : Loc)
     (m : model.AcceptReplyM) (t : List Ev) (s s' : RState) (outs : List Out)
     (hstep : model.stepR k s (.msg (.acceptReply m)) = .ok (s', outs)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ isReplica γ ρ k r ∗
@@ -73,10 +74,10 @@ theorem handleAcceptReply_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3)
   clear hstep
   subst Hg
   have hbox' := hbox
-  simp only [model.nR_three_int, model.inBox, acceptReplyOf] at hbox'
+  simp only [model.inBox, acceptReplyOf] at hbox'
   have hbox' := of_decide_eq_true hbox'
   obtain ⟨hq0, hq3, hi0, hiS⟩ := hbox'
-  have _hn3 : ((model.nR : Nat) : Int) = 3 := rfl
+  have _hn3 := model.nR_le_three
   have hbox2 : model.inBox g.Replica' g.Instance' = true := hbox
   have hsi2 : s.inst g.Replica' g.Instance' = some c := hsi
   icases epaxosOwn_slot_open ρ h r xs s g.Replica' g.Instance' hbox2 $$ Hep with
@@ -218,7 +219,7 @@ theorem handleAcceptReply_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3)
       · exfalso
         simp only [model.sgt, model.slt, model.NHALF] at hn
         rw [← Hgbf.2.2.2.2.1] at hn
-        have h3 : sint.Z (BitVec.sdiv (W64 3) (W64 2)) = sint.Z (1 : w64) := by decide
+        have h3 : sint.Z (BitVec.sdiv (W64 (model.nR : Int)) (W64 2)) = sint.Z (1 : w64) := by rw [sdiv_nR_two]; decide
         have e1 : (W64 1 : w64) = 1 := rfl
         rw [h3, e1] at Hif
         exact of_decide_eq_false hn Hif
@@ -536,7 +537,7 @@ theorem handleAcceptReply_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3)
       · exfalso
         simp only [model.sgt, model.slt, model.NHALF] at hn
         rw [← Hgbf.2.2.2.2.1] at hn
-        have h3 : sint.Z (BitVec.sdiv (W64 3) (W64 2)) = sint.Z (1 : w64) := by decide
+        have h3 : sint.Z (BitVec.sdiv (W64 (model.nR : Int)) (W64 2)) = sint.Z (1 : w64) := by rw [sdiv_nR_two]; decide
         have e1 : (W64 1 : w64) = 1 := rfl
         rw [h3, e1] at Hif
         exact Hif (of_decide_eq_true hn)
@@ -570,7 +571,7 @@ theorem handleAcceptReply_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3)
     · ipureintro; rw [ho1]; exact Hid
 
 /-- **`handleAcceptReply.wp`** (`Replica2/Specs.lean`), at its frozen statement. -/
-theorem handleAcceptReply_spec (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r h : Loc)
+theorem handleAcceptReply_spec (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h : Loc)
     (m : model.AcceptReplyM) : epHandlerSpec γ ρ k r h go!"handleAcceptReply" (.acceptReply m) := by
   intro p t s s' outs hstep
   iintro %Φ ⟨#Hpkg, #Hrep, Hown, Hpend, Hh, Hmsg⟩ HΦ

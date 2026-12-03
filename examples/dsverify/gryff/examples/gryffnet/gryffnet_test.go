@@ -33,6 +33,7 @@ const (
 	depVar  = "GRYFFNET_DEP"
 	runsVar = "GRYFFNET_RUNS" // TestDeployment's number of runs (default 4)
 	parVar  = "GRYFFNET_PAR"  // how many runs at once (default 2)
+	nrepVar = "GRYFFNET_NREP" // the replicas of TestDeployment's runs (default: 2 or 3 at random)
 	// the most clients a run deploys
 	runMaxClients = 8
 )
@@ -104,7 +105,11 @@ func (g *gen) deployment(nc int) Deployment {
 		return g.ip()
 	}
 	d := Deployment{Master: addr(sip(), fresh(false))}
-	for i := uint64(0); i < NReplicas; i++ {
+	nr := uint64(2 + g.rng.Intn(int(NReplicas)-1))
+	if v := envInt(nrepVar, 0); v > 0 {
+		nr = uint64(v)
+	}
+	for i := uint64(0); i < nr; i++ {
 		d.Replicas = append(d.Replicas, addr(sip(), fresh(true)))
 	}
 	seen := map[string]bool{}
@@ -164,7 +169,12 @@ func TestWellFormed(t *testing.T) {
 	if !WellFormed(ex) {
 		t.Fatalf("ExampleDeployment not well formed: %+v", ex)
 	}
-	// the corners: one client; MaxClients clients
+	// the corners: two replicas; one client; MaxClients clients
+	two := ex
+	two.Replicas = ex.Replicas[:2]
+	if !WellFormed(two) {
+		t.Errorf("two replicas: not well formed")
+	}
 	one := ex
 	one.Clients = ex.Clients[:1]
 	if !WellFormed(one) {
@@ -194,7 +204,7 @@ func TestWellFormed(t *testing.T) {
 	}
 	bad := map[string]Deployment{
 		"no replica":     with(func(d *Deployment) { d.Replicas = nil }),
-		"two replicas":   with(func(d *Deployment) { d.Replicas = d.Replicas[:2] }),
+		"one replica":    with(func(d *Deployment) { d.Replicas = d.Replicas[:1] }),
 		"four replicas":  with(func(d *Deployment) { d.Replicas = append(d.Replicas, "127.0.0.1:7505") }),
 		"no client":      with(func(d *Deployment) { d.Clients = nil }),
 		"too many":       too,
@@ -248,7 +258,7 @@ func returns(t *testing.T, name string, f func()) {
 func TestBadDeployment(t *testing.T) {
 	ex := ExampleDeployment()
 	bads := []Deployment{{}, {Master: ex.Master, Replicas: ex.Replicas}, {Master: ex.Master,
-		Replicas: ex.Replicas[:2], Clients: ex.Clients}, {Master: "localhost:1", Replicas: ex.Replicas,
+		Replicas: ex.Replicas[:1], Clients: ex.Clients}, {Master: "localhost:1", Replicas: ex.Replicas,
 		Clients: ex.Clients}}
 	for _, d := range bads {
 		returns(t, "Orch", func() { Orch(d) })
@@ -324,7 +334,9 @@ func loopbackGen(rng *rand.Rand) *gen {
 }
 
 // run deploys d's machines as processes, runs the orchestrator's steps with ops operations per
-// client, and returns porcupine's verdict and the answered operations' counts by kind.
+// client, and returns porcupine's verdict and the answered operations' counts by kind. It kills its
+// machines when it returns (not at the test's end: t is TestDeployment's, and a long test's runs
+// would otherwise keep every earlier run's machines alive, 1 + 2..3 + 1..8 processes each).
 func run(t *testing.T, d Deployment, ops int) (porcupine.CheckResult, map[string]int64) {
 	exe, err := os.Executable()
 	if err != nil {
@@ -344,6 +356,16 @@ func run(t *testing.T, d Deployment, ops int) (porcupine.CheckResult, map[string
 		roles = append(roles, fmt.Sprintf("client %d", c))
 	}
 	exited := make(chan exit, len(roles))
+	var procs []*os.Process
+	waited := 0 // the machines' exits already read from exited
+	defer func() {
+		for _, p := range procs {
+			p.Kill()
+		}
+		for ; waited < len(procs); waited++ {
+			<-exited
+		}
+	}()
 	for _, role := range roles {
 		cmd := exec.Command(exe, "-test.run=^$")
 		cmd.Dir = t.TempDir()
@@ -357,7 +379,8 @@ func run(t *testing.T, d Deployment, ops int) (porcupine.CheckResult, map[string
 		if err := cmd.Start(); err != nil {
 			t.Fatal(err)
 		}
-		t.Cleanup(func() { cmd.Process.Kill() })
+		procs = append(procs, cmd.Process)
+		t.Cleanup(func() { cmd.Process.Kill() }) // a backstop: run kills it when it returns
 		go func(role string) {
 			err := cmd.Wait()
 			exited <- exit{role, err, out.String()}
@@ -393,6 +416,7 @@ func run(t *testing.T, d Deployment, ops int) (porcupine.CheckResult, map[string
 	r := remote.Run(Model(), d.Clients, cdc, func(c int) any { return g.next(c) }, ops, attempt(), 0)
 	select {
 	case e := <-exited:
+		waited++
 		t.Errorf("machine %s ended (%v):\n%s", e.role, e.err, e.out)
 	default:
 	}
@@ -401,9 +425,9 @@ func run(t *testing.T, d Deployment, ops int) (porcupine.CheckResult, map[string
 }
 
 // TestDeployment (non-vacuity): GRYFFNET_RUNS runs, GRYFFNET_PAR at once, each a random well-formed
-// deployment of 1 to runMaxClients clients on loopback addresses, its machines the real programs,
-// each 1 to K operations per client: porcupine accepts every history, and every run answers
-// operations (no machine stuck at its start).
+// deployment of 2 or 3 replicas (GRYFFNET_NREP: that many) and 1 to runMaxClients clients on
+// loopback addresses, its machines the real programs, each 1 to K operations per client: porcupine
+// accepts every history, and every run answers operations (no machine stuck at its start).
 func TestDeployment(t *testing.T) {
 	runs, par := envInt(runsVar, 4), envInt(parVar, 2)
 	var mu sync.Mutex
@@ -427,8 +451,8 @@ func TestDeployment(t *testing.T) {
 			r, res := run(t, d, ops)
 			mu.Lock()
 			defer mu.Unlock()
-			t.Logf("run %d: %d clients, %d ops each, %d answered (%d reads found a value), %v: %v",
-				i, len(d.Clients), ops, res["answered"], res["read-found"], time.Since(t0).Round(time.Second), d)
+			t.Logf("run %d: %d replicas, %d clients, %d ops each, %d answered (%d reads found a value), %v: %v",
+				i, len(d.Replicas), len(d.Clients), ops, res["answered"], res["read-found"], time.Since(t0).Round(time.Second), d)
 			if r != porcupine.Ok {
 				t.Errorf("run %d: porcupine: %v (deployment %+v)", i, r, d)
 			}

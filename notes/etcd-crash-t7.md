@@ -2021,3 +2021,108 @@ same effect. So decision 1 needs the axiom's pre to carry the law too, a trust-b
 `RegSnap.lean:199`, `backend__Snapshot.lean:276`. No server site builds `BMode.crash` (nothing to pass up).
 Asks for etcd-grove-03: approve A (axiom meaning, text unchanged) for (1) and the step law of (2); decide B (axiom text) or
 another source of the ordinary commit's `IC` (e.g. the batch lock's free state carrying `□ IC` deposited at every `Unlock`).
+
+## M-1 (2026-12-03, agent M-1 of etcd-grove-03): lean merged, NOT built, NOT committed (context stop)
+
+START HERE. The worktree `/shared/etcd-grove-p4` has a merge IN PROGRESS: `git merge FETCH_HEAD` of lean `850f988ebb`
+into `etcd-crash-p4/2026-12-02` @ `3567ead496`. Every conflict is resolved and staged (`git diff --name-only
+--diff-filter=U` empty); nothing is committed. The same state as a patch against lean: `/shared/tmp/p4/m-1-wip.patch`
+(`git diff --cached MERGE_HEAD`). Env: `.lake/package-overrides.json` = manifest-3d7a; `.lake/packages` the real dir
+of symlinks (unchanged). `.lake/build` NOT seeded (`/shared` had 61 GB free, under the brief's 120 GB): the full build
+starts from the old 9e7b-pin build.
+
+Conflicts and resolutions:
+- `storage/OpenBackend.lean`: lean's proof (`storage.OpenBackend.wp_proof` a theorem) taken whole; its crash post is
+  `openOutM` (InvOpen), which merged cleanly with our `cmtInvKc … γt`.
+- `storage/backend/InvNew.lean` `newOutM`: lean's plain case (`⌜noFsync = false⌝ -∗ dbOpts γ.db`, and its new
+  `noFsync` argument) plus our crash case (`.crash i0 KB γt _ _ _ => cmtInvKc … γt ∗ Qc`); docstrings merged.
+- `etcdserver/BootFsLaws.lean`: our `a.R` (area record) plus lean's `hTn` moved out of the call into
+  `ileft; ipureintro; exact hTn`.
+- `etcdserver/CrashInterim.lean`: lean's header line (the law is gone).
+- `dist/server/MainLogger.lean`: our side (the run through `MainLogger.wp_runC`) plus lean's three edits re-applied:
+  `wp_proxyEnvSet $$ [$Ptl]` (`isPkgInit internal.testlog`), `bootCfgOk_of … rfl rfl`,
+  `openMmapOk_of_quota_zero _ rfl rfl`. The same three applied in our-only files `server/MainLoggerRun.lean`
+  (proxyEnvSet) and `crash/MemberCrashBoot.lean` (bootCfgOk_of, openMmapOk, twice each).
+- `notes/status-history.md`: lean's text whole plus our 36 new lines appended (the driver had reordered lean's lines).
+  `notes/STATUS.md`: the driver kept OUR ten entries and dropped lean's twelve from the line. To fix: write the
+  M-1 entry to `/shared/tmp/p4/m1-entry.txt` and run `python3 /shared/tmp/p4/status-fix.py` (M-1 + lean's 9 newest
+  on the line, the rest to history's end), then check `wc -l` of history ≥ lean's.
+
+Hypothesis change (policy): `bootstrapCrashContract.law` deleted on lean, so `hCrashC` in `member_crash_boot`,
+`clusterStartDCC` and `etcdBootCOff_holds` is now `∀ L, ∀ [MemStorReg], bootstrap.specCrashContract (dist instance)`
+(the linking module can pass the server Link's `wp_bootstrapCrashContract`). Its use in `MemberCrashBoot` builds
+`hCCi` before `iapply wpNS2` (after `generalize hcfgv`): the new premises `γ.vs = bootGo.ps U token`, `id = bootGo.id
+cfg U`, `idRaftOk` come from `Hbgo.go` (`BootGoD`, as the first start's `bootPremiseDist_of_specDist`) at the URLs
+`Hurls`, `[ReceiptBoundLe _ (2^60)]` by `haveI`, `isPkgInit` from `Pesrv`. UNCHECKED: no Lean has elaborated it.
+No S5 crash-contract row was needed beyond these: our proofs use the contract only through `#HbootC`.
+
+Remaining, in order: `etc/goose.py --check`, `etc/gen-init.py --check` (started, stopped unfinished: no result);
+full build `/shared/tmp/build-slot.sh etc/timed-build.py --packages=/shared/tmp/manifest-3d7a.json`; fix the first
+errors (likely in `MemberCrashBoot`'s `hCCi`, and anything using `newOutM`'s new argument or `BMode.crash`'s `γt` in
+lean's new files: a grep found none); `etc/tcb-report.py --check` (expect lean's baseline); `etc/tier-check.py --check`;
+STATUS fix as above; commit the merge.
+
+## M-2 (2026-12-03, agent M-2 of etcd-grove-03): merge built twice, NOT green, NOT committed (context stop)
+
+START HERE. Same merge in progress (lean `850f988ebb` into `3567ead496`; finish at 850f988ebb even though lean
+has moved on). Full state vs lean: `/shared/tmp/p4/m-2-wip.patch` (`git diff MERGE_HEAD`, staged + unstaged).
+`etc/goose.py --check` and `etc/gen-init.py --check` pass (326 files). Builds 20261203-093157-1833624 and
+20261203-101013-2022319 (logs `/shared/tmp/p4/m2-build.log`, `m2-build2.log`); all but the modules below build.
+
+Fixes (unstaged; mechanical consequences of lean's Perennial pin 3d7ac3016, the process environment):
+- `EtcdVerifyOff` now needs `(GF := GF)` where nothing fixes it (lean writes `⌜EtcdVerifyOff (GF := GF)⌝`):
+  our spec texts in `NewServerCDist`, `NewServerDistCanonical` (2), `NewServerDistK`, `NewServerCanonical` (2),
+  `NewServer.lean`'s `wp_proofGAtA_keeps` statement; and `MemberCrashBoot.lean:162`'s binder `(HEnv : EtcdVerifyOff
+  (GF := etcdDistGF))` (UNCHECKED: applied after build 2).
+- `GooseLocalGS` has a 7th field `goose_env` (third): every `⟨fl, lc, nh, gs, th, cr⟩` in `crash/MemberBoot`,
+  `MemberCrashBoot`, `MemberFirstShare` became `⟨fl, lc, ev, nh, gs, th, cr⟩` (primed tuples `ev'`; a mixed
+  tuple takes the env of its heap's generation: `⟨fl, lc', ev, nh, …⟩`). `MemberBoot` now builds.
+
+Remaining errors (build 2), in order:
+1. `MemberCrashBoot.lean:162` (`HeapGS ?m` for `HEnv`): the fix above, unchecked; the errors at 195/196 and 1072
+   (`Pc i` type mismatch) are likely its cascade. Recheck, then the `hCCi` block (M-1's, never elaborated yet).
+2. `Spec/.../etcdserver/NewServerCanonical.lean:357` (`NewServer.specCanon_C`): `iapply h'` fails against lean's
+   `NewServer.specC` (its 32 premise intros / its precondition changed on lean: compare `specArmC` with lean's
+   `NewServerCrash.lean` `specC`, e.g. its `⌜EtcdVerifyOff (GF := GF)⌝` and any new rows, and re-copy).
+Then: `etc/tcb-report.py --check` (lean's baseline exactly), `etc/tier-check.py --check`, M-1/M-2 entry in
+`/shared/tmp/p4/m1-entry.txt` + `python3 /shared/tmp/p4/status-fix.py` (history `wc -l` ≥ 20503, MERGE_HEAD's),
+commit the merge.
+
+## M-3 (2026-12-03, agent M-3 of etcd-grove-03): the merge finished
+
+START HERE. The merge of lean `850f988ebb` into `etcd-crash-p4/2026-12-02` @ `3567ead496` is committed (M-1's
+resolutions, M-2's fixes, the fixes below). Fixes, all consequences of lean's Perennial pin (the process environment)
+or of S5:
+- `crash/MemberCrashBoot.lean`: `member_crash_boot` takes `(env : GoString → GoString)` with `HEnv : env
+  go!"ETCD_VERIFY" = go!""` and `Hbl : env go!"GRPC_BINARY_LOG_FILTER" = go!""` in place of `HEnv : EtcdVerifyOff`
+  (which needs a heap); its conclusion is `Net.CrashBootWpGT … (serverProg d i) env (memberPcD …)`; the proof gets
+  `EtcdVerifyOff` from the generation's `goose_env = env` (`etcdVerifyOff_of_env`, as `server/AdequacyMember`),
+  `server.wp_initialize'` takes `Hbl`, `os.Getenv.wp_proofEnv` (retired on lean) is `os.Getenv.wp_linked`. M-1's
+  `hCCi` block elaborated with no change.
+- `crash/ClusterStartCC.lean`: `clusterStartDCC` drops `HEnv`; its members' boot WPs hold at every `env` with the
+  two variables unset. `crash/EtcdBootCOff.lean`: the statement's `CrashBootWpGT` takes `m.2.env` (lean's
+  `BootSkel` form); `BootPremises`' eighth part (`GRPC_BINARY_LOG_FILTER`) destructured; the members' envs from it.
+- `Spec/.../etcdserver/NewServerCanonical.lean`: the draft `NewServer.specArmCK` re-copied from lean's
+  `NewServer.specC` (S5: the eleven pure premises from `M = ∅` to the peer URLs, `#HbootG` in place of
+  `#HbootC`); keep rows unchanged; `specCanon_C` intros 43 premises. The dist copies (`specArmC_distK`,
+  `specC_dist`) are ours and still take `#HbootC` (unchanged).
+
+NOT COMMITTED (context stop, coordinator's order): build 20261203-102040-2083578 green but for one module,
+`crash/EtcdBootCOff.lean` (log `/shared/tmp/p4/m3-build.log`). State vs lean: `/shared/tmp/p4/m-3-wip.patch`
+(`git diff MERGE_HEAD`); STATUS entry ready in `/shared/tmp/p4/m1-entry.txt` (add M-3's EtcdBootCOff fix if any).
+Remaining, all in `EtcdBootCOff.lean`:
+1. line 99: `proto.MarshalBootConfChange.wp_proof` now takes six callee specs: pass lean's linked
+   `_root_.Perennial.EtcdGrove.proto.wp_MarshalBootConfChange` (as `server/AdequacyMember.lean:144`), `(hG := ⟨G, atCtx L⟩)`.
+2. lines 147, 160: `orchBoot d Hfips j σ ρ` / `nodeBoot d Hfips n σ ρ` take `hbl : σ.env go!"GRPC_BINARY_LOG_FILTER" = go!""`
+   before `ρ` (as `TopLevelRobustness.lean:136/148`): from `Hbinlog σ` with membership of `σ ∈ σs ++ σc ++ σn`
+   (σ from `hσ : σc[j]? = some σ` / `σn[n]? = some σ`, `List.mem_of_getElem?`).
+Then: full build, `etc/tcb-report.py --check`, `etc/tier-check.py --check`, `python3 /shared/tmp/p4/status-fix.py`,
+`wc -l notes/status-history.md` ≥ 20503 and only additions vs MERGE_HEAD, `git add -A` (not build files), commit.
+
+## M-4 (2026-12-03, agent M-4 of etcd-grove-03): the merge committed
+
+START HERE. M-3's two remaining fixes in `crash/EtcdBootCOff.lean`: `clusterStartDCC`'s MarshalBootConfChange
+callee is lean's linked `_root_.Perennial.EtcdGrove.proto.wp_MarshalBootConfChange (hG := ⟨G, atCtx L⟩)` (its
+`wp_proof` now takes six callee specs); `orchBoot`/`nodeBoot` take `hbl` before `ρ`, from `Hbinlog` with
+`σ ∈ σs ++ σc ++ σn` (`List.mem_of_getElem? hσ`). No statement or trust-base change. The merge is committed
+(build 20261203-102248-2133064 green; `tcb-report --check` matches lean's baseline, 351 axioms, 0 sorries, 82 opaques; tier check ok); STATUS entry from `/shared/tmp/p4/m1-entry.txt`.

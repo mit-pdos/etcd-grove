@@ -1,13 +1,13 @@
 /-
 Proof of `Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/server/proxyEnvSet.lean`. Lean-first (no Rocq
 counterpart); etcd-dist N5 (`notes/etcd-dist-plan.md` §19). Go's `||` short-circuits: the result is `false` only
-when all four reads returned `""`, each read the process's value for the run (`os.Getenv.specEnv`), so the four
-`osEnvIs k ""` make `noProxyEnv`.
+when all four reads returned `""`, each read the process's environment's value (`os.Getenv`'s spec: `goEnv k`), so
+the four `goEnv k = ""` make `noProxyEnv`.
 -/
 module
 
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.proxyEnvSet
-public import Spec.os.GetenvEnv
+public import Spec.os.Getenv
 
 @[expose] public section
 
@@ -27,61 +27,53 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
 
-theorem proxyEnvSet.wp_proof (wp_Getenv : os.Getenv.specEnv (GF := GF) (hG := hG)) :
+theorem proxyEnvSet.wp_proof (wp_Getenv : os.Getenv.spec (GF := GF) (hG := hG)) :
     proxyEnvSet.spec (GF := GF) (hG := hG) := by
-  wp_start as -
+  wp_start
   (try wp_auto)
-  wp_apply wp_Getenv as %v1 #H1
+  wp_apply wp_Getenv $$ [$Hpkg]
   (try wp_auto)
-  by_cases h1 : v1 = go!""
+  by_cases h1 : goEnv (GF := GF) go!"HTTP_PROXY" = go!""
   rotate_left
   · rw [decide_eq_false h1]
     (try wp_auto)
     iapply HΦ; (try simp only [Bool.not_false, Bool.not_true, Bool.false_eq_true, ↓reduceIte]); itrivial
   rw [decide_eq_true h1]
   (try wp_auto)
-  wp_apply wp_Getenv as %v2 #H2
+  wp_apply wp_Getenv $$ [$Hpkg]
   (try wp_auto)
-  by_cases h2 : v2 = go!""
+  by_cases h2 : goEnv (GF := GF) go!"http_proxy" = go!""
   rotate_left
   · rw [decide_eq_false h2]
     (try wp_auto)
     iapply HΦ; (try simp only [Bool.not_false, Bool.not_true, Bool.false_eq_true, ↓reduceIte]); itrivial
   rw [decide_eq_true h2]
   (try wp_auto)
-  wp_apply wp_Getenv as %v3 #H3
+  wp_apply wp_Getenv $$ [$Hpkg]
   (try wp_auto)
-  by_cases h3 : v3 = go!""
+  by_cases h3 : goEnv (GF := GF) go!"HTTPS_PROXY" = go!""
   rotate_left
   · rw [decide_eq_false h3]
     (try wp_auto)
     iapply HΦ; (try simp only [Bool.not_false, Bool.not_true, Bool.false_eq_true, ↓reduceIte]); itrivial
   rw [decide_eq_true h3]
   (try wp_auto)
-  wp_apply wp_Getenv as %v4 #H4
+  wp_apply wp_Getenv $$ [$Hpkg]
   (try wp_auto)
-  by_cases h4 : v4 = go!""
+  by_cases h4 : goEnv (GF := GF) go!"https_proxy" = go!""
   rotate_left
   · rw [decide_eq_false h4]
     (try wp_auto)
     iapply HΦ; (try simp only [Bool.not_false, Bool.not_true, Bool.false_eq_true, ↓reduceIte]); itrivial
   rw [decide_eq_true h4]
   (try wp_auto)
-  subst h1 h2 h3 h4
   iapply HΦ
   try simp only [Bool.not_false, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
   iunfold noProxyEnv
-  simp only [proxyEnvKeys]
-  iapply BigSepL.bigSepL_cons.2
-  isplitr; · iexact H1
-  iapply BigSepL.bigSepL_cons.2
-  isplitr; · iexact H2
-  iapply BigSepL.bigSepL_cons.2
-  isplitr; · iexact H3
-  iapply BigSepL.bigSepL_cons.2
-  isplitr; · iexact H4
-  iapply BigSepL.bigSepL_nil.2
-  itrivial
+  ipureintro
+  intro k hk
+  simp only [proxyEnvKeys, List.mem_cons, List.not_mem_nil, or_false] at hk
+  rcases hk with rfl | rfl | rfl | rfl <;> assumption
 
 end proof
 

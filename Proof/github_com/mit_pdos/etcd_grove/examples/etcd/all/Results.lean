@@ -87,9 +87,10 @@ theorem etcd_restart_safe_single_process [lctx : GoLocalContext] [sem : go.Seman
     -- the program's addresses, data directories and environment
     (HAs : addrsUnclaimed (etcdProgram k₅) (etcdProgAddrs k₅))
     (HDs : dataDirsAbsent (etcdProgram k₅) (etcdProgDirs k₅))
-    (HEnv : EtcdVerifyOff) (Hfips : crypto.fips140.GodebugFips140Off)
+    (Hfips : crypto.fips140.GodebugFips140Off)
     (n : Nat)
     (σ : state) (g : GlobalState) (Hg : extsInitGlobal g)
+    (HEnv : σ.env go!"ETCD_VERIFY" = go!"") (Hbinlog : σ.env go!"GRPC_BINARY_LOG_FILTER" = go!"")
     (Hfs : Fs.FsInit (extLocal Fs.fsExt σ.world))
     (HWal : etcdWalAreasInit (extLocal Fs.fsExt σ.world) (etcdProgDirs k₅))
     (Hlctx : σ.goState.goLctx = lctx) (Hinit : IsInit σ) (Hthreads : σ.threads = 1)
@@ -100,8 +101,8 @@ theorem etcd_restart_safe_single_process [lctx : GoLocalContext] [sem : go.Seman
     (∀ e2, e2 ∈ t2 → RealNotStuck e2 σ2) ∧
     (∀ e2, e2 ∈ t2 → ¬ UnrecoveredPanic e2) :=
   etcd_adequate_of (fun hG => etcd_all.wp_MainChecked (GF := etcdGF) (hG := etcdHeapAt hG lctx))
-    k₅ ids₅ ps₅ ctxs₅ boot₅ Hlen₅ Hbf₅ rId ctxsR bootR HbfR Hbg₅ HbgR Haf Hbuq Hdbo HAs HDs HEnv Hfips
-    n σ g Hg Hfs HWal Hlctx Hinit Hthreads κs t2 σ2 Hsteps' Hn
+    k₅ ids₅ ps₅ ctxs₅ boot₅ Hlen₅ Hbf₅ rId ctxsR bootR HbfR Hbg₅ HbgR Haf Hbuq Hdbo HAs HDs Hfips
+    n σ g Hg HEnv Hbinlog Hfs HWal Hlctx Hinit Hthreads κs t2 σ2 Hsteps' Hn
 
 end adequacy
 

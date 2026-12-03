@@ -18,6 +18,8 @@ namespace Perennial.gryff
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net
 
+variable [model.GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section
@@ -31,7 +33,7 @@ instance portId_persistent (γ : GryffNames GF) (a : GoString) (id : w32) :
 
 /-- A peer role from the port's id: a replica id above the port's replica's, one of the three. -/
 theorem peerRole_intro (γ : GryffNames GF) (a : GoString) (id dst : w32)
-    (h : uint.Z dst < uint.Z id ∧ uint.Z id < 3) :
+    (h : uint.Z dst < uint.Z id ∧ uint.Z id < model.nR) :
     portId γ a dst ⊢ peerRole γ a id := by
   unfold peerRole
   iintro H

@@ -77,6 +77,7 @@ usage: etc/gen-link.py --raft > Proof/go_etcd_io/raft/v3/Link.lean
        etc/gen-link.py --wal-tester > WalTester/Proof/github_com/mit_pdos/etcd_grove/examples/etcd/wal/Link.lean
        etc/gen-link.py --kvraft > KvRaft/Proof/github_com/mit_pdos/etcd_grove/examples/raft/kvraft/Link.lean
        etc/gen-link.py --kvraft-udp > KvRaft/Proof/github_com/mit_pdos/etcd_grove/examples/raft/kvraft/cmd/kvraft_udp/Link.lean
+       etc/gen-link.py --kvsimple > KvRaft/Proof/github_com/mit_pdos/etcd_grove/examples/raft/kvraft/kvsimple/Link.lean
        etc/gen-link.py --mvccfull > Proof/github_com/mit_pdos/etcd_grove/examples/mvccfull/Link.lean
        etc/gen-link.py --k8s-authz > Proof/github_com/mit_pdos/etcd_grove/examples/k8s/authz/Link.lean
        etc/gen-link.py --bbolt > Proof/go_etcd_io/bbolt/Link.lean
@@ -260,7 +261,9 @@ LEAN_FIRST = {
                  "_root_.Perennial.go_etcd_io.etcd.pkg.v3 go_uber_org go_etcd_io.raft.v3",
                  "go_etcd_io.etcd.server.v3.etcdserver.Assumptions",
                  "The etcd server's proofs (the consistent index and the apply thread)",
-                 [""]),
+                 # (ax-codec, 2026-12-03) and `Net/`'s `models.lab/pbcodec` specs, which leasepb's
+                 # generated `PbModel*` methods call (`schema.MustUnsafePutLease`)
+                 ["", "Net"]),
     "--concurrency": ("link-lean-first-concurrency.txt",
                       "go_etcd_io.etcd.client.v3.concurrency go_etcd_io.etcd.api.v3",
                       "go_etcd_io.etcd.client.v3.concurrency.Assumptions",
@@ -341,9 +344,11 @@ LEAN_FIRST = {
                   "etcd-grove's trust boundary of `context` (axioms)", [""]),
     # the Raft proof (raft v3.7 plus the read-index fix, project raft of etc/goose.py) and the
     # trust boundary of protobuf-go it rests on (Spec/google_golang_org/protobuf/proto/, stage R1)
+    # (#37 stage S3d) and `Net/`'s specs: the protobuf model's `models.lab/pbcodec`, which raftpb's
+    # generated `PbModel*` methods call
     "--raft": ("link-lean-first-raft.txt", "go_etcd_io.raft.v3",
                "go_etcd_io.raft.v3.Assumptions",
-               "The Raft proof (raft v3.7 plus the read-index fix)", [""]),
+               "The Raft proof (raft v3.7 plus the read-index fix)", ["", "Net"]),
     # the witness experiment (the parallel tree RaftWitness/, project raft-witness of
     # etc/goose.py): its Raft proof, and the key-value store on it (project kvwitness). A spec
     # of the part (`RaftWitness/Spec/`) is linked in place of the main tree's of the same
@@ -356,11 +361,13 @@ LEAN_FIRST = {
     # raft's `with_tla` build (the parallel tree RaftTla/, project raft-tla of etc/goose.py): the
     # same proofs as `--raft`'s, compiled against that build (etc/gen-raft-tla.py), with the trace
     # hooks' own proofs and their helpers' (`traceEvent`, `traceNodeEvent`, ...), which exist in
-    # that build only. A module of the part is linked in place of the main tree's.
+    # that build only. A module of the part is linked in place of the main tree's. (#37 stage S3d,
+    # 2026-12-03) And `Net/`'s specs, as `--raft`: the `proto` theorems at raftpb's types call
+    # raftpb's generated `PbModel*` methods, which call `models.lab/pbcodec`.
     "--raft-tla": ("link-lean-first-raft-tla.txt", "go_etcd_io.raft.v3",
                    "go_etcd_io.raft.v3.Assumptions",
                    "The Raft proof in raft's `with_tla` build (`RaftTla/`: the trace hooks with their "
-                   "bodies, for the trace check)", ["", "RaftTla"]),
+                   "bodies, for the trace check)", ["", "RaftTla", "Net"]),
     "--kvwitness": ("link-lean-first-kvwitness.txt",
                     "github_com.mit_pdos.etcd_grove.examples.raft.kvwitness go_etcd_io.raft.v3 "
                     "github_com.mit_pdos.etcd_grove.examples.lib.lintest github_com.anishathalye.porcupine",
@@ -669,7 +676,9 @@ EXTRA_IMPORTS = {"--consistency": ["Perennial.Proof.strings.Link"],
                  "--k8s": ["Proof.go_etcd_io.etcd.client.v3.ClientPutGet",
                            "Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.CallsLinked"],
                  # (Q8 stage 1, slice 4) Perennial's `time.Sleep` (`traceReceiveMessage`, `=` callee)
-                 "--raft": ["Perennial.Proof.time.Link", "Perennial.Proof.strings.Link"],
+                 # (pb37-pbmsg, 2026-12-03) Perennial's `sync/atomic` (`Entry.PbModelSize`'s size cache)
+                 "--raft": ["Perennial.Proof.time.Link", "Perennial.Proof.strings.Link",
+                            "Perennial.Proof.sync.atomic.Link"],
                  # (fmt stage 1, 2026-11-24) Perennial's `strings.Join` (raft's `strings.Join`, `=` callee)
                  "--raft-tla": ["Perennial.Proof.strings.Link"],
                  "--raft-witness": ["Perennial.Proof.strings.Link"],
@@ -749,9 +758,9 @@ EXTRA_IMPORTS = {"--consistency": ["Perennial.Proof.strings.Link"],
 for _m in ["--cachekv", "--watchkv", "--linkvtxn", "--linkvtxn-main", "--k8setcd3", "--cluster3", "--authkv", "--authkv-main"]:
     EXTRA_IMPORTS.setdefault(_m, []).append("Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ApiResults")
 # (premises to axioms, 2026-11-24) the examples' bootstrap logs' `bootMarshal` from `proto.Marshal`'s
-# trust-boundary axiom at a boot conf change (`=_root_.Perennial.EtcdGrove.proto.MarshalBootConfChange.wp_proof`)
+# trust-boundary axiom at a boot conf change (`=_root_.Perennial.EtcdGrove.proto.wp_MarshalBootConfChange`)
 for _m in ["--cachekv", "--watchkv", "--linkvtxn", "--linkvtxn-main", "--k8setcd3", "--cluster3", "--authkv", "--authkv-main"]:
-    EXTRA_IMPORTS[_m].append("Proof.google_golang_org.protobuf.proto.MarshalBootConfChange")
+    EXTRA_IMPORTS[_m].append("Proof.google_golang_org.protobuf.proto.MarshalBootConfChangeLinked")
 # (the import tiers, 2026-11-18) the laws of the client's linked calls the call proofs take
 # (`=client.*_law_holds`, `=*_law_holds` of `CallsLinked.lean`)
 EXTRA_IMPORTS["--linkvtxn"] += ["Proof.go_etcd_io.etcd.client.v3.ClientPutGet",
@@ -825,7 +834,7 @@ if sys.argv[1:2] in (["--walfs"], ["--durable"], ["--wal-tester"]):
                     proof_roots.PERENNIAL, sys.argv[0], check="--check" in sys.argv[2:],
                     cfg={"--durable": link_walfs.DURABLE, "--wal-tester": link_walfs.TESTER}.get(sys.argv[1]))
     sys.exit(0)
-if sys.argv[1:2] in (["--kvraft"], ["--kvraft-udp"]):
+if sys.argv[1:2] in (["--kvraft"], ["--kvraft-udp"], ["--kvsimple"]):
     # kvraft's Link (the part KvRaft/): the callees read off the proofs' binders, the generic proofs
     # linked at the store's model parameters (`etc/link_kvraft.py`); `--check` compares
     sys.dont_write_bytecode = True  # no etc/__pycache__
@@ -834,7 +843,7 @@ if sys.argv[1:2] in (["--kvraft"], ["--kvraft-udp"]):
     import proof_roots  # noqa: E402
     link_kvraft.main(os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")),
                     proof_roots.PERENNIAL, sys.argv[0], check="--check" in sys.argv[2:],
-                    udp=sys.argv[1] == "--kvraft-udp")
+                    udp=sys.argv[1] == "--kvraft-udp", simple=sys.argv[1] == "--kvsimple")
     sys.exit(0)
 if sys.argv[1:2] in (["--hraft"], ["--hraft-snapstore"]):
     # hashicorp/raft's two Links (the part Hraft/, notes/dsv-hraft.md): dsverify-lab's generator,
@@ -868,7 +877,7 @@ if sys.argv[1:2] == ["--bbolt"]:
 LEAN_FIRST["--mvccfull"] = ("link-lean-first-mvccfull.txt",
                             "github_com.mit_pdos.etcd_grove.examples.mvccfull",
                             "github_com.mit_pdos.etcd_grove.examples.mvccfull.Assumptions",
-                            "mvcc's full tester's proofs (`examples/mvccfull`)", [""])
+                            "mvcc's full tester's proofs (`examples/mvccfull`)", ["", "Net"])
 # Kubernetes' conditional authorization (KEP-5681: k8s.io/apiserver's pkg/authorization/{authorizer,
 # union}) and its driver (examples/k8s/authz, 2026-11-19): the three packages' specs, the trust
 # boundary of the opaque callees (axioms), Perennial's results as `=` terms
@@ -1134,6 +1143,10 @@ for fn in fns:
     # the namespaces below `EtcdGrove` the spec is declared in (`btree` for the btree's)
     nss = re.findall(r"^namespace (\S+)", src, re.M)
     inner = nss[nss.index("EtcdGrove") + 1:] if "EtcdGrove" in nss else []
+    if "EtcdGrove" not in nss and "Perennial" in nss:
+        # (#37 stage S3d) a spec declared below `Perennial` in a namespace of its own (`Net/`'s
+        # `models_lab.pbcodec`): named with that namespace
+        inner = nss[nss.index("Perennial") + 1:]
     spec[fn] = ".".join(inner + [m.group(1)])
     in_eg[fn] = "EtcdGrove" in nss
 

@@ -5,7 +5,7 @@ Lean-first (no Rocq counterpart).
 -/
 module
 
-public import Proof.google_golang_org.protobuf.proto.MarshalBootConfChange
+public import Proof.google_golang_org.protobuf.proto.MarshalBootConfChangeLinked
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ApiResults
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.leaseN.Main
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.leaseN.run
@@ -56,7 +56,7 @@ theorem etcd_leaseN.wp_Main [HasExt reflectExt] :
     etcd_leaseN.Main.spec (GF := GF) (hG := hG) :=
   etcd_leaseN.Main.wp_proof zap.NewNop.wp_proof etcdstart.wp_Members etcdstart.wp_StartMembers
     etcd_leaseN.wp_run mvcc.api.mvccApi_names_nonempty_law_holds
-    (fun dir ps h hl => rafthttp.bootCfg_of_le dir ps h (by unfold peersMax; omega)) _root_.Perennial.EtcdGrove.proto.MarshalBootConfChange.wp_proof
+    (fun dir ps h hl => rafthttp.bootCfg_of_le dir ps h (by unfold peersMax; omega)) _root_.Perennial.EtcdGrove.proto.wp_MarshalBootConfChange
 
 end results
 

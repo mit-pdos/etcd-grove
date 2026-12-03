@@ -102,7 +102,7 @@ abbrev NewServer.specArmFK (on cmp : Bool)
       "#Hlcp" ∷ featureIs cfg.ServerFeatureGate' go!"LeaseCheckpoint" false ∗
       "#Hboot" ∷ bootstrapContractF R cfg U γ id ctxs N dir ∗ "HR" ∷ R ∗
       "#Hzlg" ∷ zapLoggerOk cfg.Logger' ∗
-      "#Hvoff" ∷ ⌜EtcdVerifyOff⌝ ∗
+      "#Hvoff" ∷ ⌜EtcdVerifyOff (GF := GF)⌝ ∗
       "#Hcfgro" ∷ bootCfgRO cfg U ∗ "Hrauth" ∷ memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗
       -- (CS-8) the keep-dependent rows (today's: `wal.bootRes cfg`, `raftState … init ∗ nodeVacant`, the map)
       "Hrows" ∷ Pre cfg γ id ρ γd ∗
@@ -205,15 +205,31 @@ abbrev NewServer.specArmCK (ρo : ReqNames) (S : RaftState) (σ : StorContents) 
   -- dedicated WAL directory (wal-link P2)
   bootCfgOk cfg → cfg.ForceNewCluster' = false → cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' →
   N + 7 + bootWB ≤ backend.wbInit →
+  -- (AR-10, bootstrap restart S5, 2026-12-03) the image's storage registry empty (fresh after a crash;
+  -- `bootstrapCrashContract`'s premise)
+  M = ∅ →
+  -- (G7, bootstrap restart S5, 2026-12-03) the backend file exists when the image is in the `.snap.db`
+  -- recovery's window (`bootstrapCrashContract`'s second case)
+  (uint.nat i < σ.b → D ≠ ∅) →
+  -- (bootstrap restart S5, 2026-12-03, twelfth session; approved, coordinator-E #50 7370266248) the deployment's names
+  -- as `bootstrap.specCrashContract` takes them (at `ps := γ.vs`): `bootstrap`'s crash contract is proved from its code
+  -- (`bootstrapCrashContract_of_core`), so the proof gets it from `#Hpkg` in place of a premise `#HbootC`
+  γ.vs = bootGo.ps U cfg.InitialClusterToken' →
+  γ.vs ≠ [] → γ.vs.Nodup → W64 0 ∉ γ.vs → id ∈ γ.vs → srvBootLogOk γ.vs γ.boot →
+  id = bootGo.id cfg U → bootGo.idRaftOk cfg U →
+  (∀ f ∈ γ.vs, ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs = some (dir f)) →
   letI : MemStorReg GF := ⟨γ.reg⟩
   {{ "#Hpkg" ∷ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       "Htok" ∷ threadTok ∗
       "#Hfg" ∷ isFeatureGate cfg.ServerFeatureGate' ∗
       "#Hlcp" ∷ featureIs cfg.ServerFeatureGate' go!"LeaseCheckpoint" false ∗
-      -- `bootstrap`'s contract on a data directory a crash (or a stop) left
-      "#HbootC" ∷ bootstrapCrashContract cfg U γ id N dir ∗
+      -- (bootstrap restart S5, 2026-12-03) `bootstrap`'s graceful contract, on a data directory a stop left: a crash
+      -- image that is a graceful one carries the graceful files (`srvFilesCH`), not the crash contract's (`srvFilesRTA`
+      -- at a named area with its share), so that case restarts through this one (`NewServer.wp_proofC`). (Twelfth
+      -- session) The crash contract is no longer a premise (`#HbootC`): the proof has it from `#Hpkg`.
+      "#HbootG" ∷ bootstrapRestartContract cfg U γ id N dir ∗
       "#Hzlg" ∷ zapLoggerOk cfg.Logger' ∗
-      "#Hvoff" ∷ ⌜EtcdVerifyOff⌝ ∗
+      "#Hvoff" ∷ ⌜EtcdVerifyOff (GF := GF)⌝ ∗
       "#Hcfgro" ∷ bootCfgRO cfg U ∗
       -- the image the crash left, in the configuration's data directory
       -- (CS-8) the keep-dependent rows `Pre` (today's: the whole image `srvCrashImageAt`)
@@ -351,8 +367,8 @@ theorem NewServer.specCanon_C
     (h : ∀ ρo S σ i A D mb M, NewServer.specCanon (GF := GF) (hG := hG) (.crash ρo S σ i A D mb M) false false) :
     NewServer.specC (GF := GF) (hG := hG) := by
   intro cfg U γ id ρ ρo E₀ N Φs γn dir m S σ i A D mb M
-  intro H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 H16 H17 H18 H19 H20 H21 H22 H23 H24 H25 H26 H27 H28 H29 H30 H31 H32
-  have h' := h ρo S σ i A D mb M rfl rfl cfg U γ id ρ E₀ N Φs γn dir m H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 H16 H17 H18 H19 H20 H21 H22 H23 H24 H25 H26 H27 H28 H29 H30 H31 H32
+  intro H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 H16 H17 H18 H19 H20 H21 H22 H23 H24 H25 H26 H27 H28 H29 H30 H31 H32 H33 H34 H35 H36 H37 H38 H39 H40 H41 H42 H43
+  have h' := h ρo S σ i A D mb M rfl rfl cfg U γ id ρ E₀ N Φs γn dir m H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 H16 H17 H18 H19 H20 H21 H22 H23 H24 H25 H26 H27 H28 H29 H30 H31 H32 H33 H34 H35 H36 H37 H38 H39 H40 H41 H42 H43
   letI : MemStorReg GF := ⟨γ.reg⟩
   wp_start_folded as Hpre
   iapply h' $$ [Hpre]

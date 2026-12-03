@@ -45,7 +45,7 @@ deployment `d` of the first class (auth off, lease mode `.none`, no compaction m
   `etcdCQ` from its named hypotheses: W1 `hQ`, B4, T10's `memberBackend.law` at both backend keeps);
 * `hNS`: `NewServer.crashAware_dist.law` (law now, crash-aware later: the user's decision);
 * `hServe`: `Serve_dist.specCanon` (a draft definition: no axiom or proof asserts it yet);
-* `hCrashC`: `bootstrapCrashContract.law` (C-I2, interim: S5 retires it).
+* `hCrashC`: `bootstrap.specCrashContract` (proved by S5, the server Link's `wp_bootstrapCrashContract`; until M-1 the interim law C-I2).
 P3's laws are proved (`memberGen_boot_law_holds`, `memberFirst_of_share_law_holds`); `proto.MarshalBootConfChange`
 and `bootstrap`'s dist contract are the existing axioms `proto.MarshalBootConfChange.wp_proof` and
 `bootstrap.wp_proof_dist` (already in the trust base). -/
@@ -71,12 +71,12 @@ theorem etcdBootCOff_holds [GoGlobalContext] [lctx : GoLocalContext] [sem : go.S
     (∀ [π : NetProtoGS] (L : GooseLocalGS etcdDistGF),
       Serve_dist.specCanon (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) →
     (∀ (L : GooseLocalGS etcdDistGF), ∀ [MemStorReg etcdDistGF],
-      bootstrapCrashContract.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) →
+      bootstrap.specCrashContract (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) →
       ⊢ ([∗list] a ∈ d.addrs, Net.addrUnset a) ={⊤}=∗
         ∃ (Pc : Nat → GooseLocalGS etcdDistGF → IProp etcdDistGF) (Ps : Nat → IProp etcdDistGF),
           ⌜∀ (i : Nat) (m : Expr × state), (servers d σs)[i]? = some m →
             Net.CrashBootWpGT etcdCQ (etcdIdCrashRest idIssue_crash_interp) etcdThreads 0 etcdSteps
-              m.1 (Pc i)⌝ ∗
+              m.1 m.2.env (Pc i)⌝ ∗
           ⌜∀ (j : Nat) (m : Expr × state), (clients d σc ++ nodeMachines d σn)[j]? = some m →
             Net.DistBootWpSLT etcdThreads 0 etcdSteps m.1 m.2 (Ps j)⌝ ∗
           ([∗list] i ↦ m ∈ servers d σs, ∀ L : GooseLocalGS etcdDistGF,
@@ -86,7 +86,7 @@ theorem etcdBootCOff_holds [GoGlobalContext] [lctx : GoLocalContext] [sem : go.S
             ownGoState (hG := L.goose_go_stateGS) ∅ ={⊤}=∗ Pc i L) ∗
           [∗list] j ↦ _m ∈ clients d σc ++ nodeMachines d σn, Ps j := by
   intro G hb KeepB KeepBc hcrash hNS hServe hCrashC
-  obtain ⟨boot, Hbf, Henv, Hσs, Hσc, Hσn, HEnv⟩ := Hp
+  obtain ⟨boot, Hbf, Henv, Hσs, Hσc, Hσn, HEnv, Hbinlog⟩ := Hp
   obtain ⟨ha, hlm, hcmp⟩ := Hcls
   have hrb : receiptBound etcdDistGF ≤ 2 ^ 60 := by unfold etcdSteps at hb; omega
   have hV := etcd_putget_dist.wenv_nonempty (GF := etcdDistGF) mvcc.api.mvccApi_names_nonempty_law_holds
@@ -94,9 +94,9 @@ theorem etcdBootCOff_holds [GoGlobalContext] [lctx : GoLocalContext] [sem : go.S
   imod netProto_alloc ⊤ with ⟨%π, #Hreg⟩
   simp only [Deployment.addrs]
   icases BigSepL.bigSepL_append.1 $$ Hs with ⟨Hm, Hn⟩
-  have hcs := clusterStartDCC d Hd ⟨ha, hlm, hcmp⟩ boot Hbf Henv HEnv Hfips hb KeepB KeepBc
+  have hcs := clusterStartDCC d Hd ⟨ha, hlm, hcmp⟩ boot Hbf Henv Hfips hb KeepB KeepBc
     (fun c i L => memberGen_boot_law_holds (hG := ⟨G, atCtx L⟩) _ _ _) (hcrash boot) hNS hServe
-    (fun L => proto.MarshalBootConfChange.wp_proof (hG := ⟨G, atCtx L⟩))
+    (fun L => _root_.Perennial.EtcdGrove.proto.wp_MarshalBootConfChange (hG := ⟨G, atCtx L⟩))
     (fun L => bootstrap.wp_proof_dist (hG := ⟨G, atCtx L⟩)) hCrashC
     (fun c i => memberFirst_of_share_law_holds Hd ha hb c boot i)
   imod hcs $$ Hreg Hm with ⟨%c, %Hc, #Hcf, Hetcd, #Hcs, #Hsl, %Hwp, Hfirst⟩
@@ -131,7 +131,8 @@ theorem etcdBootCOff_holds [GoGlobalContext] [lctx : GoLocalContext] [sem : go.S
   · ipureintro
     intro i m hm
     obtain ⟨hi, rfl, -⟩ := hst i m hm
-    exact Hwp i d.members[i] (List.getElem?_eq_getElem hi)
+    exact Hwp i d.members[i] _ (List.getElem?_eq_getElem hi) (HEnv _ (List.getElem_mem _))
+      (Hbinlog _ (List.mem_append_left _ (List.mem_append_left _ (List.getElem_mem _))))
   isplitr
   · ipureintro
     intro j m hm
@@ -143,7 +144,8 @@ theorem etcdBootCOff_holds [GoGlobalContext] [lctx : GoLocalContext] [sem : go.S
       show Net.DistBootWpSLT etcdThreads 0 etcdSteps (clientProg d j) σ
         (startShares (GF := etcdDistGF) (ρ := ρ) d boot (d.members.length + j))
       rw [startShares_orch (by omega), ← orchShareF_at d j (by omega)]
-      exact orchBoot d Hfips j σ ρ
+      exact orchBoot d Hfips j σ
+        (Hbinlog _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_of_getElem? hσ)))) ρ
     · obtain ⟨n, rfl⟩ : ∃ n, j = d.workloads.length + n := ⟨j - d.workloads.length, by omega⟩
       rw [List.getElem?_append_right (by omega), hcl, Nat.add_sub_cancel_left] at hm
       unfold nodeMachines at hm
@@ -156,7 +158,8 @@ theorem etcdBootCOff_holds [GoGlobalContext] [lctx : GoLocalContext] [sem : go.S
       show Net.DistBootWpSLT etcdThreads 0 etcdSteps (nodeProg d n) σ
         (startShares (GF := etcdDistGF) (ρ := ρ) d boot (d.members.length + (d.workloads.length + n)))
       rw [← Nat.add_assoc, startShares_node, ← nodeShareF_at d n (by omega)]
-      exact nodeBoot d Hfips n σ ρ
+      exact nodeBoot d Hfips n σ
+        (Hbinlog _ (List.mem_append_right _ (List.mem_of_getElem? hσ))) ρ
   isplitl [Hfirst]
   · ihave Hfirst := (BigSepL.bigSepL_mono
       (Ψ := fun i _ => iprop(∀ (L : GooseLocalGS etcdDistGF) (σ : state),

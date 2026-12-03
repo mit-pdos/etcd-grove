@@ -25,6 +25,8 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net proto
 open Perennial.gryff.model (RState Copy LB Proposal Msg Ev Out Cmd Deps)
 open Perennial.gryff.replica (XS rowOwn nSlots)
 
+variable [model.GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section
@@ -44,7 +46,7 @@ theorem msgAt_executed (p : Loc) (mm : model.ExecutedM) :
 set_option maxHeartbeats 4000000 in
 /-- `handleExecuted(ex)` with the handler's resources open (`executeOverwrite` calls it on its
 own `Executed`). -/
-theorem handleExecuted_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r h p : Loc)
+theorem handleExecuted_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h p : Loc)
     (m : model.ExecutedM) (t : List Ev) (s s' : RState) (outs : List Out)
     (hstep : model.handleExecuted s m = .ok (s', outs)) (g : src.gryffproto.Executed)
     (hg : executedOf g = m) :
@@ -61,10 +63,10 @@ theorem handleExecuted_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r
   clear hstep
   subst hg
   have hbox' := hbox
-  simp only [model.nR_three_int, model.inBox, executedOf] at hbox'
+  simp only [model.inBox, executedOf] at hbox'
   have hbox' := of_decide_eq_true hbox'
   obtain ⟨hq0, hq3, hi0, hiS⟩ := hbox'
-  have _hn3 : ((model.nR : Nat) : Int) = 3 := rfl
+  have _hn3 := model.nR_le_three
   have hbox2 : model.inBox g.Replica' g.Instance' = true := hbox
   ihave #Henv' := Henv
   unfold epEnv
@@ -203,7 +205,7 @@ theorem handleExecuted_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r
     rw [f10, hrep'.1]
     simp only [Bool.not_false]
     wp_auto
-    have e2 : (W32 (sint.Z (BitVec.sdiv (W64 3) (W64 2) + W64 1)) : w32) = 2 := by decide
+    have e2 : (W32 (sint.Z (BitVec.sdiv (W64 (model.nR : Int)) (W64 2) + W64 1)) : w32) = 2 := by rw [sdiv_nR_two]; decide
     rw [e2, f9]
     have hge : decide (sint.Z (2 : w32) ≤ sint.Z (lb.numReplicasExecuted + W32 1)) = true := by
       have := hrep'.2; simp only [model.sge, model.sle] at this; exact this
@@ -294,7 +296,7 @@ theorem handleExecuted_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r
     · iapply coordOwn_congr ρ co _ k s _ ho5 ho6 ho7 ho8 $$ Hcoord
     · ipureintro; rw [ho1]; exact Hid
   · -- no reply
-    have e2 : (W32 (sint.Z (BitVec.sdiv (W64 3) (W64 2) + W64 1)) : w32) = 2 := by decide
+    have e2 : (W32 (sint.Z (BitVec.sdiv (W64 (model.nR : Int)) (W64 2) + W64 1)) : w32) = 2 := by rw [sdiv_nR_two]; decide
     rw [f10]
     cases hrc : lb.repliedClient
     have hge : decide (sint.Z (2 : w32) ≤ sint.Z (lb.numReplicasExecuted + W32 1)) = false := by
@@ -345,7 +347,7 @@ theorem handleExecuted_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r
       · ipureintro; rw [ho1]; exact Hid
 
 /-- **`handleExecuted.wp`** (`Replica2/Specs.lean`), at its frozen statement. -/
-theorem handleExecuted_spec (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r h : Loc)
+theorem handleExecuted_spec (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h : Loc)
     (m : model.ExecutedM) : epHandlerSpec γ ρ k r h go!"handleExecuted" (.executed m) := by
   intro p t s s' outs hstep
   iintro %Φ ⟨#Hpkg, #Hrep, Hown, Hpend, Hh, Hmsg⟩ HΦ

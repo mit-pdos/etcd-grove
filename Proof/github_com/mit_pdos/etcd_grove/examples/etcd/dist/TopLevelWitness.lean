@@ -41,19 +41,21 @@ attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp et
   etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSem
 
 theorem etcd_robust_nocrash.premisesSat :
-    premise_sat% etcd_robust_nocrash.spec without [Henv, HEnv, Hfips] := by
+    premise_sat% etcd_robust_nocrash.spec without [Henv, Hfips] := by
   intros
   exact ⟨witnessDeployment, _, witnessDeployment_boot, serverStates witnessDeployment,
     clientStates witnessDeployment.workloads.length, clientStates witnessDeployment.nodeList.length,
     initGlobal, serverStates_start _ witnessDeployment_names, clientStates_start _, clientStates_start _,
+    serverStates_env _ _, witnessStates_env _ _ _ _,
     robustStart_nocrash _ witnessDeployment_names⟩
 
 theorem etcd_robust.premisesSat :
-    premise_sat% etcd_robust.spec without [Henv, HEnv, Hfips] := by
+    premise_sat% etcd_robust.spec without [Henv, Hfips] := by
   intros
   exact ⟨witnessDeployment, _, witnessDeployment_boot, serverStates witnessDeployment,
     clientStates witnessDeployment.workloads.length, clientStates witnessDeployment.nodeList.length,
     initGlobal, serverStates_start _ witnessDeployment_names, clientStates_start _, clientStates_start _,
+    serverStates_env _ _, witnessStates_env _ _ _ _,
     robustStart_crash _ witnessDeployment_names⟩
 
 end etcd_dist

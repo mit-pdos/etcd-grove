@@ -15,8 +15,8 @@ public import Spec.go_etcd_io.etcd.server.v3.config.ServerConfig__WALDir
 public import Spec.go_uber_org.zap.Logger__Fatal
 public import Spec.go_uber_org.zap.Logger__Info
 public import Spec.go_uber_org.zap.Error
-public import Spec.go_etcd_io.raft.v3.raftpb.SnapshotMetadata__GetIndex
-public import Spec.go_etcd_io.raft.v3.raftpb.SnapshotMetadata__GetTerm
+public import Spec.go_etcd_io.raft.v3.raftpb.SnapshotMetadata__GetIndexCC
+public import Spec.go_etcd_io.raft.v3.raftpb.SnapshotMetadata__GetTermCC
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.Open
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.WAL__ReadAll
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.WAL__Close
@@ -53,8 +53,8 @@ theorem openWALFromSnapshot.wp_proof
     (hFatal : zap.Logger.Fatal.spec (GF := GF) (hG := hG))
     (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
     (hErr : zap.Error.spec (GF := GF) (hG := hG))
-    (hGI : raftpb.SnapshotMetadata.GetIndex.spec (GF := GF) (hG := hG))
-    (hGT : raftpb.SnapshotMetadata.GetTerm.spec (GF := GF) (hG := hG))
+    (hGI : raftpb.SnapshotMetadata.GetIndex.specCC (GF := GF) (hG := hG))
+    (hGT : raftpb.SnapshotMetadata.GetTerm.specCC (GF := GF) (hG := hG))
     (hOpen : ∀ [S : ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [W : WalFs.WalGS GF]
       [go.BasicIntoValInj], go_etcd_io.etcd.server.v3.storage.wal.Open.spec (GF := GF) walSrvMr)
     (hReadAll : ∀ [S : ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [W : WalFs.WalGS GF]
@@ -76,10 +76,10 @@ theorem openWALFromSnapshot.wp_proof
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   haveI := a.sat
   wp_start as ⟨#Hzap, Hsnap, Hfiles, Harea⟩
-  iunfold walFilesSnap at Hfiles
-  icases Hfiles with ⟨%i, %d, Hdisk, #Hn, Htok, Hcp1, %hf⟩
+  iunfold walFilesSnapT at Hfiles
+  icases Hfiles with ⟨%i, %d, Hdisk, #Hn, Htok, Hcp1, %hf, #Hor⟩
   iunfold walAreaHeld at Harea
-  icases Harea with ⟨#Harea, Hpath, Hres, Hcp2⟩
+  icases Harea with ⟨#Harea, Hpath, Hres, Hcp2, %har⟩
   icases Fs.osPathS_callKey a.R a.r _ a.jr $$ Hpath with ⟨Hpath, %hkc⟩
   have hkw : Fs.callKey a.R a.dir = Fs.callKey a.R a.r := by
     obtain ⟨-, hd⟩ := hia
@@ -103,11 +103,11 @@ theorem openWALFromSnapshot.wp_proof
   iStructNamedSuffix Hcf "F"
   -- `walsnap`: the snapshot argument's index and term, or nothing
   wp_bind (If _ _ _)
-  iapply (wp_wand (Φ := fun v => iprop(|={⊤}=> ⌜v = executeVal⌝ ∗ snapshot_ptr ↦ sp ∗ snapOpt sp dq so ∗
-      walSnapIdTerm (GF := GF) walsnap_ptr (snapPairOf so)))) $$ [snapshot Hsnap walsnap]
+  iapply (wp_wand (Φ := fun v => iprop(|={⊤}=> ⌜v = executeVal⌝ ∗ snapshot_ptr ↦ sp ∗ snapOptCC sp dq so ∗
+      walSnapIdTerm (GF := GF) walsnap_ptr (snapPairOf (so.map SnapC.model))))) $$ [snapshot Hsnap walsnap]
   · rcases so with _ | sn
     · -- `snapshot == nil`: `walsnap` stays zero
-      iunfold snapOpt at Hsnap
+      iunfold snapOptCC at Hsnap
       icases Hsnap with %Hspn
       subst Hspn
       wp_auto
@@ -121,24 +121,26 @@ theorem openWALFromSnapshot.wp_proof
       · ipureintro; trivial
       iframe snapshot
       isplitl []
-      · iunfold snapOpt; ipureintro; rfl
-      simp only [snapPairOf, Option.getD_none]
+      · iunfold snapOptCC; ipureintro; rfl
+      rw [show snapPairOf ((none : Option SnapC).map SnapC.model) =
+        ((none : Option w64).getD (W64 0), (none : Option w64).getD (W64 0)) from rfl]
       iexact Hws
     -- `snapshot != nil`: its metadata's index and term
-    iunfold snapOpt at Hsnap
-    iunfold ownSnapM at Hsnap
-    iNamed Hsnap
+    iunfold snapOptCC at Hsnap
+    iunfold ownSnapCC at Hsnap
+    icases Hsnap with ⟨%ds, %pm, %Hnn, HD, Hd, HM, Hm, #Hpb⟩
     rw [decide_eq_false Hnn]
     wp_auto
     iStructNamed walsnap
-    wp_apply hGI pm dq sn.Metadata' $$ [Hm] as Hm
+    wp_apply hGI pm dq sn.metadata $$ [Hm] as Hm
     · iframe
-    wp_apply hGT pm dq sn.Metadata' $$ [Hm] as Hm
+    wp_apply hGT pm dq sn.metadata $$ [Hm] as Hm
     · iframe
     (try wp_auto)
     ipersist «$r0»
     ipersist «$r1»
-    imod walSnapIdTerm_litF walsnap_ptr _ _ _ _ _ _ (some sn.Metadata'.Index') (some sn.Metadata'.Term') Hwsn rfl rfl
+    imod walSnapIdTerm_litF walsnap_ptr _ _ _ _ _ _ (some ((sn.metadata.map SnapMetaC.model).getD metaZero).Index')
+      (some ((sn.metadata.map SnapMetaC.model).getD metaZero).Term') Hwsn rfl rfl
       $$ state Index Term ConfState unknownFields sizeCache [] [] with #Hws
     · iunfold recCell; iexact «$r0»
     · iunfold recCell; iexact «$r1»
@@ -147,11 +149,13 @@ theorem openWALFromSnapshot.wp_proof
     · ipureintro; trivial
     iframe snapshot
     isplitr [Hws]
-    · iunfold snapOpt; iunfold ownSnapM
-      iexists ds, pm, uf
+    · iunfold snapOptCC; iunfold ownSnapCC
+      iexists ds, pm
       iframe; iframe #
       ipureintro; exact Hnn
-    simp only [snapPairOf, Option.getD_some]
+    rw [show snapPairOf ((some sn).map SnapC.model) =
+      ((some ((sn.metadata.map SnapMetaC.model).getD metaZero).Index').getD (W64 0),
+        (some ((sn.metadata.map SnapMetaC.model).getD metaZero).Term').getD (W64 0)) from rfl]
     iexact Hws
   iintro %v Hv
   imod Hv with ⟨%hv, snapshot, Hsnap, #Hws⟩
@@ -172,21 +176,21 @@ theorem openWALFromSnapshot.wp_proof
   have hwd : cfg.DedicatedWALDir' ≠ [] := hdir ▸ hdne
   -- the loop: `Open`, `ReadAll`, and on a failed read `Close`, `Repair` once
   ihave Hinv : (∃ (rp : Bool) (d0 : WalDur), "repaired" ∷ repaired_ptr ↦ rp ∗
-      "Hdisk" ∷ WalFs.walDiskAtI a.dir i d0 ∗ "%hf0" ∷ ⌜walFilesFacts id cid σ Hs (snapPairOf so) d0⌝ ∗
+      "Hdisk" ∷ WalFs.walDiskAtI a.dir i d0 ∗ "%hf0" ∷ ⌜walFilesFactsC id cid σ Hs d0 ∧ d0.H = d.H ∧ d0.cut = d.cut⌝ ∗
       "Htok" ∷ WalFs.walUnlockedTok ∗ "Hcp" ∷ Fs.osCallPerm (Fs.callKey a.R a.r) 1 : IProp GF)
     $$ [repaired Hdisk Htok Hcp]
   · iexists false, d
     iframe
-    ipureintro; exact hf
+    ipureintro; exact ⟨hf, rfl, rfl⟩
   wp_for Hinv
   wp_apply hWALDir cfg_ptr DFrac.discard cfg.DedicatedWALDir' hwd $$ [] as -
   · iframe #
   rw [← hdir]
   iunfold WalFs.walDiskAtI at Hdisk
   let fo : Option WalDur → Option WalDur :=
-    fun o => o.map (fun d => { d with unl := max d.unl (walOpenPos (d.H.map WalOpG.toM) (snapPairOf so).1) })
+    fun o => o.map (fun d => { d with unl := max d.unl (walOpenPos (d.H.map WalOpG.toM) (snapPairOf (so.map SnapC.model)).1) })
   ihave Hau := au_own (WalFs.walDirIsI a.dir i) (some d0) fo WalFs.walAuMask $$ Hdisk
-  wp_apply (hOpen cfg.Logger' a.R a.jr a.r a.dir go!"wal" walsnap_ptr (snapPairOf so) qp
+  wp_apply (hOpen cfg.Logger' a.R a.jr a.r a.dir go!"wal" walsnap_ptr (snapPairOf (so.map SnapC.model)) qp
       (fun o => iprop(⌜o = some d0⌝ ∗ WalFs.walDirIsI a.dir i (fo (some d0)))) i hia hnm hca hpf)
     $$ [Hpath Hres Hcp Htok Hau] as %w %err ⟨Hpath, Hres, %o, ⟨%ho, Hdisk⟩, Ho⟩
   · iframe; iframe #
@@ -210,22 +214,28 @@ theorem openWALFromSnapshot.wp_proof
   rw [hnf]
   wp_auto
   -- `ReadAll`
-  have hro : some (snapPairOf so) = walNewestPair (walValidSnaps (d0.H.map WalOpG.toM) d0.cut) ∧
-      walCommitMono (d0.H.map WalOpG.toM) := by
-    obtain ⟨h1, -, -, h4, -, -, -, -, h9⟩ := hf0
-    refine ⟨h9, walCommitMono_of_mapE walEntUnwrap ?_⟩
+  have hro : walCommitMono (d0.H.map WalOpG.toM) := by
+    obtain ⟨⟨h1, -, -, h4, -, -, -, -⟩, -, -⟩ := hf0
+    refine walCommitMono_of_mapE walEntUnwrap ?_
     rw [← h1] at h4; exact h4
-  let d1 : WalDur := { d0 with unl := max d0.unl (walOpenPos (d0.H.map WalOpG.toM) (snapPairOf so).1) }
+  let d1 : WalDur := { d0 with unl := max d0.unl (walOpenPos (d0.H.map WalOpG.toM) (snapPairOf (so.map SnapC.model)).1) }
   have hfo : fo (some d0) = some d1 := rfl
   rw [hfo]
   ihave Hdisk : WalFs.walDiskAtI a.dir i d1 $$ [Hdisk]
   · iunfold WalFs.walDiskAtI; iexact Hdisk
-  ihave Hau := au_ownPor (WalFs.walDiskAtI a.dir i)
-    (fun d => walOpenPos (d.H.map WalOpG.toM) (snapPairOf so).1 ≤ d.unl ∧ walCommitMono (d.H.map WalOpG.toM))
-    (fun d => some (snapPairOf so) = walNewestPair (walValidSnaps (d.H.map WalOpG.toM) d.cut))
+  have hHc : d1.H = d.H ∧ d1.cut = d.cut := ⟨hf0.2.1, hf0.2.2⟩
+  ihave #Hor1 : (⌜some (snapPairOf (so.map SnapC.model)) = walNewestPair (walValidSnaps (d1.H.map WalOpG.toM) d1.cut)⌝ ∨
+      WalFs.walTornI a.dir i : IProp GF) $$ []
+  · rw [hHc.1, hHc.2]; iexact Hor
+  ihave Hau := au_ownPorP (WalFs.walDiskAtI a.dir i)
+    (fun d => walOpenPos (d.H.map WalOpG.toM) (snapPairOf (so.map SnapC.model)).1 ≤ d.unl ∧ walCommitMono (d.H.map WalOpG.toM))
+    (fun d => some (snapPairOf (so.map SnapC.model)) = walNewestPair (walValidSnaps (d.H.map WalOpG.toM) d.cut))
     (fun _ => WalFs.walTornI a.dir i)
-    d1 ⟨Nat.le_max_right _ _, hro.2⟩ hro.1 (fun x => x) WalFs.walAuMask $$ Hdisk
-  wp_apply (hReadAll a.R a.jr a.r a.dir go!"wal" w (snapPairOf so) qp (Qp.half 1)
+    d1 ⟨Nat.le_max_right _ _, hro⟩ (fun x => x) WalFs.walAuMask $$ [Hdisk]
+  · isplitr
+    · imodintro; iexact Hor1
+    iexact Hdisk
+  wp_apply (hReadAll a.R a.jr a.r a.dir go!"wal" w (snapPairOf (so.map SnapC.model)) qp (Qp.half 1)
       (fun d => iprop(⌜d = d1⌝ ∗ WalFs.walDiskAtI a.dir i d1)) i hia hca)
     $$ [Hpath Hcp Hop Hau] as %mdp %hp %sl %err2 ⟨Hpath, Hcp, %d2, ⟨%hd2, Hdisk⟩, Hr⟩
   · iframe; iframe #
@@ -372,7 +382,7 @@ theorem openWALFromSnapshot.wp_proof
   subst hd3
   wp_auto
   -- `unmarshalWALMetadata(wmetadata)`: the files' metadata is `walMetaEnc id cid`
-  have hmd : d1.metadata = walMetaEnc id cid := hf0.2.2.2.2.2.1
+  have hmd : d1.metadata = walMetaEnc id cid := hf0.1.2.2.2.2.2.1
   rw [hmd]
   wp_apply (hUnm mdp DFrac.discard id cid) $$ [Hmd] as -
   · iframe; iframe #
@@ -400,16 +410,20 @@ theorem openWALFromSnapshot.wp_proof
     iframe
     isplitr
     · iexact Harea
-    ipureintro
-    exact ⟨hf0, by simp [hpd], trivial, trivial, trivial, hrd⟩
+    isplitr
+    · ipureintro
+      exact ⟨hf0.1, by simp [hpd], trivial, trivial, trivial, hrd⟩
+    iexact Hor1
   | some hs =>
     simp only [walDropOps, List.length_append, List.length_singleton]
     icases Hlb with ⟨Hsy1, Hlen1⟩
     iframe
     isplitr
     · iexact Harea
-    ipureintro
-    exact ⟨hf0, by simp [hpd], trivial, trivial, trivial, hrd⟩
+    isplitr
+    · ipureintro
+      exact ⟨hf0.1, by simp [hpd], trivial, trivial, trivial, hrd⟩
+    iexact Hor1
 
 end proof
 

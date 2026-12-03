@@ -103,7 +103,7 @@ theorem rpcdriver_robust : rpcdriver_robust.spec := by
   iexists fun i => if i = 0 then Pl else iprop(Pl ∗ ghostMapAuth (K := w64) (V := Unit) γid 1 ∅)
   isplitr
   · ipureintro
-    intro i m hm hG hGG hctx hrb' hT
+    intro i m hm hG hGG hctx _ hrb' hT
     obtain ⟨G', L⟩ := hG
     dsimp only at hGG hctx
     subst hGG hctx

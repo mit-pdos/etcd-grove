@@ -68,13 +68,14 @@ theorem robustStart_nocrash [GoGlobalContext] [GoLocalContext] [GoSemanticsFunct
     fun m hm => (etcd_dist.start_state (machine_state d hn (by simpa using hm))).2⟩
 
 theorem k8s_robust_nocrash.premisesSat :
-    premise_sat% k8s_robust_nocrash.spec without [Henv, HEnv, Hfips] := by
+    premise_sat% k8s_robust_nocrash.spec without [Henv, Hfips] := by
   intros
   exact ⟨witnessDeployment, _, etcd_dist.witnessDeployment_boot,
     etcd_dist.serverStates witnessDeployment.cluster, etcd_dist.clientStates orchCount,
     etcd_dist.clientStates witnessDeployment.nodeCount, etcd_dist.initGlobal,
     etcd_dist.serverStates_start _ etcd_dist.witnessDeployment_names, etcd_dist.clientStates_start _,
-    etcd_dist.clientStates_start _, robustStart_nocrash _ etcd_dist.witnessDeployment_names⟩
+    etcd_dist.clientStates_start _, etcd_dist.serverStates_env _ _, etcd_dist.witnessStates_env _ _ _ _,
+    robustStart_nocrash _ etcd_dist.witnessDeployment_names⟩
 
 end k8s_dist
 end EtcdGrove

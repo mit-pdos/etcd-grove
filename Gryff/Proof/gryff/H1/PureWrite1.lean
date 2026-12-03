@@ -13,6 +13,8 @@ namespace Perennial.gryff.replica2
 
 open Perennial.gryff.model
 
+variable [GrN]
+
 /-- The write op after a Write1 reply carrying `vt` (counters and max value-tag). -/
 def w1Upd (w : WriteOp) (vt : ValTag) : WriteOp :=
   if vt.t.gt w.maxValTag.t then
@@ -41,7 +43,7 @@ def w1Tail (s : RState) (m : Write1ReplyM) (w : WriteOp) : StepRes :=
              outs2 ++ [.ext (.writeReply w.clientId w.requestId 1)])
       | none => .error .dead
     else if !w.sentWrite2Round then
-      match ([0, 1, 2] : List w32).mapM (fun q => sendTo q (.write2
+      match replicaIds.mapM (fun q => sendTo q (.write2
           { requestId := w.requestId, clientId := w.clientId, k := 0,
             vt := ⟨w.writeValue, w1Tag w m.clientId⟩, replicaId := s.id })) with
       | some outs => .ok ({ s with wops := s.wops.put (shiftInts m.requestId m.clientId) (w1Slow w m.clientId) }, outs)
@@ -82,7 +84,7 @@ theorem w1Tail_inv (s s' : RState) (m : Write1ReplyM) (W : WriteOp) (outs : List
         outs = outs2 ++ [.ext (.writeReply W.clientId W.requestId 1)]) ∨
     (sge W.numWrite1Replies (NHALF + 1) = true ∧ sge W.numWrite1Applies (NHALF + 1) = false ∧
         W.sentWrite2Round = false ∧
-        ([0, 1, 2] : List w32).mapM (fun q => sendTo q (.write2
+        replicaIds.mapM (fun q => sendTo q (.write2
           { requestId := W.requestId, clientId := W.clientId, k := 0,
             vt := ⟨W.writeValue, w1Tag W m.clientId⟩, replicaId := s.id })) = some outs ∧
         s' = { s with wops := s.wops.put (shiftInts m.requestId m.clientId) (w1Slow W m.clientId) }) ∨
@@ -114,7 +116,7 @@ theorem w1Tail_inv (s s' : RState) (m : Write1ReplyM) (W : WriteOp) (outs : List
     cases h
     exact Or.inr (Or.inr ⟨Or.inl (by simpa using hq1), rfl, rfl⟩)
 
-theorem stepWrite1Reply_inv (k : Fin 3) (s s' : RState) (m : Write1ReplyM) (outs : List Out)
+theorem stepWrite1Reply_inv (k : Fin nR) (s s' : RState) (m : Write1ReplyM) (outs : List Out)
     (h : stepR k s (.msg (.write1Reply m)) = .ok (s', outs)) :
     (s.wops.get? (shiftInts m.requestId m.clientId) = none ∧ s' = s ∧ outs = []) ∨
     ∃ w, s.wops.get? (shiftInts m.requestId m.clientId) = some w ∧

@@ -17,6 +17,35 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
+### `append` keeps its input's array: in place, or given back (2026-12-02, #37 S3c2)
+
+- **Limitation.** `wp_slice_append`'s post gives the result and its capacity only; `wp_slice_append_undo`
+  gives the input back only in exchange for the result. Neither says that the result is `sl[0:N]` (in
+  place) or that `sl`'s array and capacity are untouched and owned again (reallocated): what a caller
+  keeping a reusable buffer across an append chain needs (`proto.MarshalAppendCachedRecord`'s in-place
+  clause, for the WAL encoder's 1 MiB buffer).
+- **Workaround.** `Net/Proof/models_lab/pbcodec/SliceKeep.lean`: `sliceKeep V b b'` (`b' = b[0:N]`, or
+  `b ↦* ys ∗ ownSliceCap b`), `sliceKeep_trans` (chains), `sliceKeep_ptr` (same pointer and capacity),
+  and `wp_slice_append_keep`, a copy of `wp_slice_append_undo`'s proof with that post.
+- **Proposed change.** Add `sliceKeep` and `wp_slice_append_keep` (with `_trans`, `_ptr`) to
+  `Perennial/Golang/Theory/Slice.lean`, beside `wp_slice_append_undo`; drop the local copy.
+- **Status.** Local; not yet proposed.
+
+### `make` with capacity 0 returns a non-nil slice, which `wp_slice_make3` does not say (2026-12-02, #37 S3c)
+
+- **Limitation.** `wp_slice_make3`'s post is `sl ↦* replicate len 0 ∗ ownSliceCap sl ∗ ⌜sl.cap = cap⌝`;
+  it does not say `sl ≠ slice.nil`, though its capacity-0 case allocates a non-null address
+  (`GoPrealloc`), as Go's `make([]T, 0, 0)` is not nil. `wp_slice_append`'s post does not say that
+  `append` of nothing keeps the pointer either. pbcodec's `CopyBytes` (`make([]byte, 0, len(v))` then
+  `append`) must return a non-nil copy of an empty `v` (a present proto2 `bytes` field).
+- **Workaround.** `Net/Proof/models_lab/pbcodec/CopyBytes.lean` steps `make3`'s body for an empty `v`
+  (`wp_func_call; wp_call; wp_apply wp_GoPrealloc`), then `append` by `wp_slice_append_fits` and
+  `wp_slice_copy_of_len_zero`, and builds the empty slice's points-to (`ownSlice_empty`, `array_empty`).
+- **Proposed change.** `wp_slice_make3` (and `make2`) add `⌜sl ≠ slice.nil⌝` to the post (true in both
+  cases: capacity 0 by `GoPrealloc`, positive by the allocation), and `wp_slice_append` adds
+  `⌜sl ≠ slice.nil → s' ≠ slice.nil⌝`.
+- **Status.** Open.
+
 ### A field load's `TypeRepr` through an axiomatized field's `sorry` (2026-12-02, quepaxa-recvown)
 
 - **Limitation.** `structFieldRef_step'` needs `TypeRepr t V` of the struct; instance search finds it as
@@ -31,6 +60,27 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
   `type_repr` assumption) with a priority above the `IntoValTyped` route, or give `type_repr` of
   `underlying_to_into_val_typed` a lower priority, so a field load never goes through the field instances.
 - **Status.** Open.
+### goose passes a non-`int` slice bound unconverted, which makes the slice expression stuck (2026-12-02, grpc-c1, #81)
+
+- **Limitation.** Go accepts slice bounds of any integer type (`p[4:4+n]`, `n` a `uint32`). goose's
+  `sliceExpr` (`goose/goose.go:861`) passes `ctx.expr(e.Low)`/`ctx.expr(e.High)` (and `e.Max`) as they are,
+  where its index expressions are converted (`Convert go.uint32 go.int`, e.g. `http2ErrConvTab[errCode]`).
+  `slice_slice_step_pure` (`Golang/Defn/Slice.lean:88`) is stated for w64 bounds only, so a w32 bound is
+  stuck: a correct Go program has no proof. The same for `make` sizes (the kvraft-udp entry below).
+- **Who.** The grpc model (`models/grpc/model_wire.go`, translated whole on `grpc-model/2026-12-02`):
+  `cutString`'s `p[4:4+n]` and `p[4+n:]` (`n uint32`), and, of the `make` gap, `readHeaderBlock`'s and
+  `readData`'s `make([]byte, n)` (`n uint32`). These are the client's and the server's readers of every
+  header block and data frame: in the Lean semantics every call of the translated model is stuck at its
+  first header field or data message, so the `Invoke`/`NewStream`/`Serve` axioms, read over the
+  translated bodies, state WPs of stuck code. A scan of every `Code/**` translation for a non-64-bit
+  `make` size or slice bound finds these four, k8s `client-go/tools/pager`'s `make2` of an `int32` and
+  Gryff's `bitvec` `make2` of a `uint32`.
+- **Workaround here.** None yet. A `MODEL:` edit of the grpc model (`int(n)` at the three places, the same
+  behaviour: the bounds are checked against `len(p)` first) would do, at the cost of a grpc
+  re-translation (10.7k importers).
+- **Proposed change.** goose converts each slice-expression bound and `make` size of a typed integer
+  type other than `int` to `int` (`Convert t go.int`), as it does index expressions.
+- **Status.** Open (found by grpc-c1, branch `grpc-c1-transport/2026-12-02`; not started).
 
 ### `wp_auto` on a whole struct points-to: a kernel blow-up under Lean v4.36.0 (2026-12-02, #78)
 
@@ -316,6 +366,14 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
   translated with its body (its `reflectlite.TypeOf(key).Comparable()` check modelled) and a spec giving
   `isContext` of a value context over `isContext` or `Background()`; `isParentCtx` widened to a `*valueCtx`
   chain over `Background()`/`TODO()` (`propagateCancel` returns at `Done() == nil`).
+- **Status (2026-12-02).** (2)'s `WithValue` part landed: Perennial `eb2ce8e04`, pin bump on branch
+  `pin-withvalue/2026-12-02`; `context.WithValue.wp_proofPtr` is a theorem (entry "`context.WithValue`
+  translated with its body" under "Landed"). `WithCancel.wp_proofValBg` (the `isParentCtx` part) stays.
+  (2026-12-02, helper lv of the grpc track, #81 group L) The other half of (2), `isContext` of a `*valueCtx`
+  over an `isContext` parent, is also what `metadata.AppendToOutgoingContext` needs (its post gives
+  `context.isContext` of the `*valueCtx` `WithValue` makes; branch `grpc-leaves/2026-12-02` left it an axiom).
+  `isContext parent` alone may not suffice: the child's `Value(&cancelCtxKey)` and `parentCancelCtx(child)`
+  run Go's `value(parent, …)` loop, which reads the parent chain's fields, not the parent's `Value` method.
 ### `encoding/binary`'s `AppendUint32` has no spec (2026-11-23, phase7-s2-core)
 
 Perennial translates `bigEndian` with its bodies but specifies only `Uint32`/`Uint64`/`PutUint32`/
@@ -2519,6 +2577,67 @@ non-empty separator that is no infix of a field and does not overlap them) in Pe
 - **Status.** Recorded only.
 
 ## Landed
+
+### The process environment: `state.env`, `GetEnv`, `Crash.env`, `os.Getenv` over it (landed `3d7ac3016`, pin env80 2026-12-02; #80, #81 decision 7361614500)
+
+- **Was missing.** No process environment in the semantics: `os.Getenv` was names-only, its spec the axiom
+  `os.Getenv.wp_proof` (the `ETCD_VERIFY` clause over the opaque `etcdVerifyEnv`) and the second axiom
+  `os.Getenv.wp_proofEnv` (`osEnvIs`, over the opaque `osEnvRaw`); grpc's `internal/binarylog` `init` (it reads
+  `GRPC_BINARY_LOG_FILTER`) the trust-boundary axiom `initFuncsOk`.
+- **Landed.** Perennial `3d7ac3016`: `state.env`, the step `GetEnv`, `Crash.env` (a restart keeps the
+  environment), `goEnv`, `wp_GetEnv`, every adequacy theorem handing `goose_env = σ.env`. Here (pin bump
+  env80): this repository's `syscall` mirrors Perennial's (`envGet` stub, `TrustedCode/syscall.lean`; `Getenv`'s Go
+  model, `models/syscall/model.go`), `os.Getenv` translated from its body and proved (`Spec/os/Getenv.lean`:
+  `goEnv key`); `EtcdVerifyOff` over `goEnv`; binarylog's `init` proved on the empty-filter path; the axioms and
+  opaques above deleted. The statements state the environment per machine (`σ.env go!"ETCD_VERIFY" = go!""`,
+  `σ.env go!"GRPC_BINARY_LOG_FILTER" = go!""`).
+- **Left.** `GODEBUG` (`godebugFips140`, `internal/godebug`) still a global opaque (#81 Q3: to propose separately);
+  `runtime_envs` (`Environ`) unrelated to `state.env` (sound, less precise).
+
+### `context.WithValue` translated with its body; `reflectlite.rtype.Comparable` modelled (2026-12-02, #81; #24 option A)
+
+- **Limitation.** Perennial translated `context.WithValue` names-only (`context.toml`: `"!WithValue"`,
+  `"!internal/reflectlite"` in `imports`), because its `reflectlite.TypeOf(key).Comparable()` was a
+  names-only stub (`gomodel.Stuck`) of the `internal/reflectlite` model. Every `WithValue` call was stuck,
+  and etcd-grove assumed `context.WithValue.wp_proofPtr` (`Net/Spec/context/WithValuePtr.lean`, pointer
+  keys only). grpc's keys are named empty structs, which that axiom does not cover (#81 groups C and S).
+- **Workaround here.** The interim axiom `context.WithValue.wp_proofPtr` (statement unchanged since #24).
+- **Change** (Perennial branch `context-withvalue/2026-12-02`, head eb2ce8e04; reviewed with review-trusted and
+  an independent reviewer of the model):
+  - `rtype.Comparable` is Go model code in the reflectlite overlay (`goose/model/overlay/internal/reflectlite/
+    type.go`, `isComparable`, over the existing reflectcore queries): func, map, slice → false; array → its
+    element's; struct → all its fields' (blank fields included); every other kind → true; stuck on a
+    `go.layoutModelled` type. Difftest against the real `reflect`, `context.WithValue`'s panic and run-time
+    `==` (`goose/model/reflect/harness/diff/comparable_test.go`, incomparable cases included).
+  - `internal.reflectlite.{isComparable,rtype.Comparable}.spec`: the result is `reflect.comparableN n T`
+    (`Proof/internal/reflectcore/Base.lean`; `comparableN_pointer`: every pointer type is comparable).
+  - `context.WithValue` translated; `context.WithValue.spec` (`Perennial/Spec/context/WithValue.lean`): for
+    `parent key : GoInterfaceOk` and `comparableN n key.ty = some true`, it returns
+    `interface.mkOk (ptr valueCtx.ty) #q` with `vctxField q ↦□ ok parent`, `key ↦□ ok key`, `val ↦□ v`,
+    the premises of `ctxValue_valueCtx`.
+  - `context.keyEqOk_of_ty_ne` (moved from `LibKeysChain.lean`'s `EtcdGrove.context.keyEqOk_of_ty_ne`) and
+    `context.keyEqOk_of_go_eq` (two keys of one type whose `==` is equality of values) in
+    `Perennial/Proof/context/CtxValue.lean`.
+  - `context`'s initializer now initializes `internal/reflectlite` (its `initialize` proof and Link follow).
+- **When the pin reaches it.**
+  - `Net/Proof/context/WithValuePtr.lean`: the axiom becomes a theorem,
+    `fun parent kt k v => context.wp_WithValue parent ⟨go.GoType.PointerType kt, #k⟩ v 1
+    (reflect.comparableN_pointer 0 kt)` (checked against the branch:
+    /shared/tmp/zeldovich-proving-3/grpc/wv/WithValuePtrCorollary.lean; it needs `[HasExt reflectExt]`).
+    Update `etc/tcb-baseline.txt` and the collections listing it (gryff, craq, rpcdriver, swiftpaxos, epaxos).
+  - `LibKeysChain.lean`'s `keyEqOk_of_ty_ne`: use Perennial's (`_root_.Perennial.context.keyEqOk_of_ty_ne`).
+  - grpc's struct keys (#81 C, S): `context.wp_WithValue` with `comparableN` of the key's named empty struct
+    type (by `simp [reflect.comparableN, ...]`), and `keyEqOk_of_go_eq` for lookups of the same key type.
+  - The main tree's `context.WithValue.wp_proof` stays (its `Value` clause needs a statement change, for
+    Upamanyu: 7345954635).
+- **Not done (C of the plan).** `*valueCtx` over an `isContext` parent as an `isContext`, and `isParentCtx`
+  widened to valueCtx chains over `Background()` (would retire `WithCancel.wp_proofValBg`): not started.
+- **Status.** Landed: Perennial `eb2ce8e04` (its `lean`), pin bump on branch `pin-withvalue/2026-12-02`:
+  `Net/Proof/context/WithValuePtr.lean`'s axiom is the theorem above (`[HasExt reflectExt]`, as are
+  `net.http.Serve.wp_rpc`/`ListenAndServe.wp_rpc` that apply it); `LibKeysChain.lean`'s copy of
+  `keyEqOk_of_ty_ne` deleted for Perennial's. `etc/link_exts.py`: a Link's own theorem named like an
+  imported one (the etcdserver Link's `context.wp_WithValue`, its own `WithValue.wp_proof`) no longer takes
+  the imported one's `[HasExt reflectExt]`. grpc's struct keys (above) are still to do.
 
 ### `strings.Builder.Grow` has no spec (2026-11-24, phase 7 S5)
 
@@ -5196,3 +5315,23 @@ interpretation the step holds owns `notCrashed`, as `wp_atomic_nc` uses before a
 page-pool lock (`Proof/go_etcd_io/bbolt/Open/PoolNew.lean`, `dp_lock`: leases under the invariant's later are refuted
 after the step, with the token), whose step is not atomic. Proved locally there (unfolds `wp.pre` once); belongs in
 Perennial's `GooseLang/NotCrashed.lean` beside `wp_atomic_nc`.
+### goose: names-only generic function signatures name their type parameters (2026-12-02, grpc-model)
+
+- **What.** Goose translating `math/rand/v2` names-only emits the package's function table with
+  `N`'s signature `go.signature.Signature [Int'] false [Int']`. That names the type parameter `Int`
+  (a `GoString`) where a `go.GoType` is expected, so the module does not compile.
+- **Workaround here:** grpc's model imports `math/rand/v2` only in its trusted choice points, so
+  `grpc.toml` excludes the import (`"!math/rand/v2"`).
+- **Proposed change (Perennial, goose):** a names-only generic function's signature uses its
+  constraint or `go.any` for type parameters, or the function is left out of the table.
+
+### fmt: `%02X` (width, upper-case hex) and a write spec for `*strings.Builder` (2026-12-03, grpc-s3)
+
+- **What.** grpc's `encodeGrpcMessage` (the server's `grpc-message` header) writes
+  `fmt.Fprintf(&sb, "%%%02X", b)` into a `strings.Builder`. Perennial's `fmt` model has no width or
+  upper-case `X` case, so `SprintfOut` falls to its `other` case, whose output is arbitrary. It also has
+  no `fmt.writeSpec` for `*strings.Builder`, only for `bytes.Buffer`.
+- **Workaround here:** `encodeGrpcMessage` is left unproved (#81 group S). It sits on the server's
+  error path (`writeEarlyAbort`, `WriteStatus`) and needs no trusted text in the meantime.
+- **Proposed change (Perennial, fmt):** the verb `X` with a zero-padded width, which `x` already has
+  without the width, and a `writeSpec` instance for `*strings.Builder`. Both are general.

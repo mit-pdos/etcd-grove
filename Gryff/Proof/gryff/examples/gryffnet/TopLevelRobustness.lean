@@ -3,10 +3,11 @@
 gryff's top-level result (`Gryff/Spec/gryff/examples/gryffnet/TopLevelRobustness.lean`), proved as
 epaxos's and vr's: by cases on the deployment `d`.
 
-* **Well formed** (`d.WF`): the deployment class `GryffCfg := ⟨d, hD⟩`; the deployment bridge
+* **Well formed** (`d.WF`): the replica count `model.GrN` (`d`'s number of replicas, 2 or 3 by `WF`)
+  and the deployment class `GryffCfg := ⟨d, hD, rfl⟩`; the deployment bridge
   (`Net/Statement/DistBridgeLis.lean`, `robust_of_distProtoLisRBTT`, with each machine's thread bound
   and the main thread's token) at the client machines' serve addresses (distinct and valid by `WF`) and
-  the servers' seven wildcard listeners `gryffLas` (the master's net/rpc listener, the replicas' ports
+  the servers' `2 nR + 1` wildcard listeners `gryffLas` (the master's net/rpc listener, the replicas' ports
   and net/rpc listeners: pairwise disjoint and taking no client address, by `WF.alone`), the network's
   start from `Robust`'s own premises; the start (`gryff_start`: the names, the rpc world, Gryff's ghost
   state and invariants, the listeners' protocols, the machines' shares, the register's half), remote's
@@ -54,7 +55,8 @@ theorem gryff_robust : gryff_robust.spec := by
   have hnetL : ∀ m ∈ gryff_dist.machines d σ, (extLocal netExt m.2.world).init :=
     fun m hm => (hl m (by simpa using hm)).1
   by_cases hD : d.WF
-  · letI gcfg : GryffCfg := ⟨d, hD⟩
+  · letI grn : model.GrN := ⟨d.replicas.length, hD.nr_two, hD.nr_le⟩
+    letI gcfg : GryffCfg := ⟨d, hD, rfl⟩
     refine Net.robust_of_distProtoLisRBTT (GF := remoteGF) clientAddrs gryffLas
       (gryff_dist.machines d σ) g rpcThreadBound remoteStepBound gryffLas_pairwise gryffLas_disj ?_
       ⟨clientAddrs_nodup, fun a ha => clientAddrs_ok ha, hnetG, hnetL⟩ hfresh hg hl
@@ -77,10 +79,10 @@ theorem gryff_robust : gryff_robust.spec := by
     isplitr
     · ipureintro
       intro i m hm hG hGG hctx hT
-      obtain ⟨G', ⟨Lexts, Llctx, Lheap, Lgs, Lthr, Lcr⟩⟩ := hG
+      obtain ⟨G', ⟨Lexts, Llctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩ := hG
       dsimp only at hGG hctx hT
       subst hGG hctx
-      letI hG : HeapGS .hasLC remoteGF := ⟨G', ⟨Lexts, Llctx, Lheap, Lgs, Lthr, Lcr⟩⟩
+      letI hG : HeapGS .hasLC remoteGF := ⟨G', ⟨Lexts, Llctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩
       letI : wire.BinaryVarintHyps remoteGF := EtcdGrove.gryff.binaryVarintHyps
       letI : netN.StringsIndexHyp remoteGF := instances.stringsIndexHyp_holds
       letI : lib.MathPowHyp remoteGF := ⟨EtcdGrove.math.Pow.wp_proof⟩
@@ -104,8 +106,7 @@ theorem gryff_robust : gryff_robust.spec := by
         iintro HP Hgs Htok
         iapply (wp_masterProg hT' EtcdGrove.gryff.wp_Master γ hb') $$ HP Hgs Htok
       · simp only [gryffPs]
-        have hk3 : k < 3 := by
-          have := hD.nr_eq; simp only [gryff_dist.Deployment.nr, gryff_dist.nReplicas] at this; omega
+        have hk3 : k < model.nR := hk
         rw [if_neg (by omega), if_neg (by omega),
           show 2 + d.clients.length + k - d.clients.length - 1 = k + 1 by omega]
         iintro HP Hgs Htok
@@ -127,10 +128,10 @@ theorem gryff_robust : gryff_robust.spec := by
     isplitr
     · ipureintro
       intro i m hm hG hGG hctx hT
-      obtain ⟨G', ⟨Lexts, Llctx, Lheap, Lgs, Lthr, Lcr⟩⟩ := hG
+      obtain ⟨G', ⟨Lexts, Llctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩ := hG
       dsimp only at hGG hctx hT
       subst hGG hctx
-      letI hG : HeapGS .hasLC remoteGF := ⟨G', ⟨Lexts, Llctx, Lheap, Lgs, Lthr, Lcr⟩⟩
+      letI hG : HeapGS .hasLC remoteGF := ⟨G', ⟨Lexts, Llctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩
       have hT' : threadBound remoteGF ≤ 2 ^ 30 := hT
       rcases gryff_dist.machines_getElem? d σ i m hm with ⟨rfl, rfl⟩ | ⟨c, hc, rfl, rfl⟩ |
         ⟨rfl, rfl⟩ | ⟨k, hk, rfl, rfl⟩

@@ -12,7 +12,6 @@ roots ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/Results\.l
 axiom Client.Close.wp_proof
 axiom WithRequireLeader.wp_proof
 axiom endpoint.RequiresCredentials.wp_proof
-axiom etcdResolver_grpc
 axiom etcd_dist.etcdSvcRest
 axiom etcd_dist.view.Client_LeaseLeases_dist.wp_proof
 axiom etcd_dist.view.Client_LeaseTimeToLive_dist.wp_proof
@@ -26,11 +25,8 @@ axiom grpc.NewClient.wp_proof
 axiom grpc.WithKeepaliveParams.wp_proof
 axiom grpcConn
 axiom grpcConn_persistent
-axiom grpcResolverAt
-axiom grpcWrotePeer
 axiom pbAuthenticateRequestT_reg
 axiom pbAuthenticateResponseT_reg
-axiom peer.Peer.String.wp_proof
 axiom promSrvMetrics
 axiom proto.EqualStatus.wp_proof
 axiom rand.Float64.wp_proof
@@ -40,7 +36,6 @@ opaque apply.irrDecodeRest
 opaque apply.semverAtMostServer
 opaque apply.semverValid
 opaque credsYieldRaw
-opaque etcdVerifyEnv
 opaque grpcCliPI
 opaque grpcConnClosedRaw
 opaque grpcConnFresh
@@ -48,11 +43,9 @@ opaque grpcConnOptsRaw
 opaque grpcRepModelOf
 opaque grpcReqModelOf
 opaque grpcSrvPI
-opaque metadata.transportMDRaw
 opaque mvcc.kvEncode
 opaque mvcc.viewFk
 opaque noRefusalAt
-opaque peer.transportPeer
 opaque prometheus.vecLabels
 opaque streamRepModelOf
 opaque streamReqModelOf

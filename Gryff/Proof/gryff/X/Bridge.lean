@@ -19,6 +19,8 @@ open Perennial.gryff.model (RState Copy LB RecoveryInstance Proposal Msg Ev Out 
 open Perennial.gryff.replica (XS rowOwn stackOwn euOwn nSlots)
 open Perennial.gryff.replica2
 
+variable [model.GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section

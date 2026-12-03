@@ -18,9 +18,15 @@ translate = ["!*", "FromOutgoingContextRaw",
   # `balancer`'s
   "BalancerUnregister",
   # (grpc-mem, 2026-11-26) `mem`'s and `internal/mem`'s
-  "SetDefaultBufferPool", "SetBufferPoolingThresholdForTesting"]
+  "SetDefaultBufferPool", "SetBufferPoolingThresholdForTesting",
+  # (grpc-model, 2026-12-02, #81 G0) the variables grpc's translated call path reads, with their
+  # initializers (constants and a function literal; until then [[skip]])
+  "KeepaliveMinPingTime", "KeepaliveMinServerPingTime", "GRPCResolverSchemeExtraMetadata",
+  "UserSetDefaultScheme", "TimeAfterFunc", "NewStreamWaitingForResolver", "AsyncReporterCleanupDelegate",
+  # (grpc-model M2, 2026-12-02) the hook `experimental/stats`' translated `init` sets
+  "SnapshotMetricRegistryForTesting"]
 # `HealthChecker` (`HealthCheckFunc`'s type) names `context` and `connectivity`
-imports = ["!*", "context", "google.golang.org/grpc/connectivity"]
+imports = ["!*", "context", "google.golang.org/grpc/connectivity", "time"]
 
 # translate the definitions of all type declarations goose supports
 translate_types = true
@@ -28,10 +34,3 @@ translate_types = true
 # --- skipped package variables (mit-pdos/etcd-grove#23) ---
 # Not translated: no Lean name, no initializer, no allocation (goose `[[skip]]`). goose refuses a
 # reference to one from translated code, so no verified code reads them.
-[[skip]]
-names = ["KeepaliveMinPingTime", "KeepaliveMinServerPingTime", "GRPCResolverSchemeExtraMetadata",
-  "UserSetDefaultScheme", "TimeAfterFunc", "NewStreamWaitingForResolver",
-  "AsyncReporterCleanupDelegate"]
-reason = """
-Literals: constants, constant expressions (`10 * time.Second`) and function literals (built, not
-called), with no call. Each terminates, cannot panic and has no effect beyond its variable."""

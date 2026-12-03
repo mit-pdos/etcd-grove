@@ -223,6 +223,29 @@ theorem wp_store_hook {V : Type} [ZeroVal V] [TypedPointsto (GF := GF) V] {t : g
   iapply HΦ
   iexists σ; iframe Hg Hok; ipureintro; exact Hle
 
+/-- **A package initializer's insert in a map held in an init-time invariant** (grpc-model, 2026-12-02,
+#81 G0): the stores of grpc's `resolver.Register` and `encoding.RegisterCodecV2`, which the `init`s of
+other packages call, in their package's registry (`resolverInit`, `encodingInit`, `cache/v3/Base.lean`). -/
+theorem wp_initMap_insert {K V : Type} [ZeroVal K] [DecidableEq K] [MapKeys K] [ZeroVal V]
+    [go.IntoValInj K] (N : Namespace) (key_type : go.GoType) (mp : Loc) (γI : GName) (k : K) (v : V)
+    [SafeMapKey (GF := GF) key_type k] (g : GoString → IProp GF) (σ0 : GMap GoString Bool) :
+    {{ inv N (initInv (hG := hG) iprop(∃ M : GMap K V, ownMap mp (DFrac.own 1) M) γI) ∗
+        EtcdGrove.ownInitLb g σ0 }}
+      (App (App (App (Val (map.insert key_type)) (Val #mp)) (Val #k)) (Val #v))
+    {{ RET #(); EtcdGrove.ownInitLb g σ0 }} := by
+  iintro %Φ ⟨#Hinv, Hown⟩ HΦ
+  unfold EtcdGrove.ownInitLb
+  icases Hown with ⟨%σ, Hg, #Hok, %Hle⟩
+  iapply fupd_wp
+  imod (initInv_acc N ⊤ CoPset.subseteq_top _ γI σ) $$ Hinv Hg with ⟨⟨%M, Hm⟩, Hback⟩
+  imodintro
+  iapply wp_fupd
+  wp_apply (wp_mapInsert key_type mp M k v) $$ Hm as Hm
+  imod Hback $$ [Hm] with Hg
+  · iexists _; iexact Hm
+  iapply HΦ
+  iexists σ; iframe Hg Hok; ipureintro; exact Hle
+
 /-- The hook cell of a variable among `xs`. -/
 theorem hookCells_mem {V : Type} [TypedPointsto (GF := GF) V] (xs : List GoString) (x : GoString)
     (h : x ∈ xs) : hookCells (GF := GF) V xs ⊢ hookCell V (globalAddr x) := by

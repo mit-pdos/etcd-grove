@@ -439,7 +439,7 @@ theorem NewServer.wp_proofGAtA_keeps (on cmp : Bool)
         "#Hlcp" ∷ featureIs cfg.ServerFeatureGate' go!"LeaseCheckpoint" false ∗
         "#Hboot" ∷ bootstrapContractF R cfg U γ id ctxs N dir ∗ "HR" ∷ R ∗
         "#Hzlg" ∷ zapLoggerOk cfg.Logger' ∗
-        "#Hvoff" ∷ ⌜EtcdVerifyOff⌝ ∗
+        "#Hvoff" ∷ ⌜EtcdVerifyOff (GF := GF)⌝ ∗
         "#Hcfgro" ∷ bootCfgRO cfg U ∗ "Hrauth" ∷ memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗
         "Hwdf" ∷ wal.bootRes cfg ∗
         "Hnboot" ∷ (nodeBoot γ.cl srvClusterN γ.vs ctxs id ∗ raftState γ.cl id RaftState.init ∗
@@ -1271,7 +1271,7 @@ theorem NewServer.wp_proofGAtA_keeps (on cmp : Bool)
   ihave #HsCI : isServerCI s γA cil γ.cl $$ []
   · iunfold isServerCI
     rw [← Hci.1]
-    iframe consistIndex Hcons HisCI
+    iframe consistIndex Hcons HisCI HbtEnd
   wp_apply (h34 s γA cil γ.cl (metaTMR γ.cl γA.ph d.γB d.P)) as %hook ⟨%Hhknn, #Hhks⟩
   · iframe HsCI
   (try wp_auto)
@@ -2771,11 +2771,12 @@ theorem NewServer.wp_proofGAtA_keeps (on cmp : Bool)
   isplitr
   · iapply (idCred_supply ρ.ids Hrb)
   isplitr
-  · icases Hcvm with ⟨%γcv, #Hcvm⟩
-    iunfold clusterVersionOk
-    iexists γcv
-    iintro !> %known %Φ' !> Hk HΦ'
-    iapply (h84 s bc.cl' γcv known) $$ [Hk] [HΦ']
+  · iunfold clusterVersionOk
+    iexists bc.cl'
+    isplitr
+    · iexact cluster
+    iintro !> %h %Φ' !> Hk HΦ'
+    iapply (h84 s bc.cl' h) $$ [Hk] [HΦ']
     · iframe Hcvm Hpkg cluster; iframe Hk
     inext; iintro %v Hv; iapply HΦ' $$ Hv
   isplitr

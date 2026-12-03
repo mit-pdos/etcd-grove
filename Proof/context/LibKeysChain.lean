@@ -74,8 +74,8 @@ instance metadata.outgoingCtxOkC_persistent (ctx : GoInterfaceOk) :
 
 /-- **`ctx`'s library values, as Perennial's chain says** (persistent; k8s 7f-4, T-a): the facts of
 `context.libCtxOk` at grpc's keys (`mdIncomingKey{}`: one value, which `FromIncomingContext`
-accepts; `mdOutgoingKey{}`: `outgoingCtxOkC`; `peerKey{}`: a value `peer.FromContext`'s callers
-accept; otel's `currentSpanKey`: a value `SpanFromContext`'s callers accept, `trace.spanRes`; k8s
+accepts; `mdOutgoingKey{}`: `outgoingCtxOkC`; `peerKey{}`: one value, which `peer.FromContext`'s
+callers accept (`peer.peerHeld`, #81 S2); otel's `currentSpanKey`: a value `SpanFromContext`'s callers accept, `trace.spanRes`; k8s
 7f-4 Revision 1, M1), with `context.value`'s chain (`ctxValue`) in place of the WP form, so that
 `WithCancel` and the deadline constructors carry them (`ctxValueFrom`, `context.libCtxOkC_from`):
 the chain form of all four parts of `context.libCtxOk` (`context.libCtxOk_of_libCtxOkC`).
@@ -83,7 +83,8 @@ the chain form of all four parts of `context.libCtxOk` (`context.libCtxOk_of_lib
 def context.libCtxOkC (ctx : GoInterfaceOk) : IProp GF :=
   iprop(metadata.incomingCtxOk ctx ∗
     metadata.outgoingCtxOkC ctx ∗
-    _root_.Perennial.context.ctxValue ctx peer.peerKeyAny peer.peerRes ∗
+    (∃ vp : GoInterface, _root_.Perennial.context.ctxValue ctx peer.peerKeyAny (· = vp) ∗
+      peer.peerHeld vp) ∗
     _root_.Perennial.context.ctxValue ctx trace.spanKeyVal trace.spanRes)
 
 instance context.libCtxOkC_persistent (ctx : GoInterfaceOk) :
@@ -180,16 +181,6 @@ theorem metadata.outgoingCtxOkC_from (parent child : GoInterfaceOk) :
   iapply metadata.outMD_from
   iframe #
 
-/-- Comparing a key with one of another dynamic type (or with `nil`) does not compare values. -/
-theorem context.keyEqOk_of_ty_ne (k key : GoInterface)
-    (hk : ∀ ki kk : GoInterfaceOk, k = GoInterface.ok ki → key = GoInterface.ok kk → ki.ty ≠ kk.ty) :
-    ⊢ _root_.Perennial.context.keyEqOk (GF := GF) k key := by
-  unfold _root_.Perennial.context.keyEqOk
-  iintro !> %ki %kk %Φ %h
-  obtain ⟨h1 | h1, h2⟩ := h
-  · exact absurd h2 (hk ki kk h1.1 h1.2)
-  · exact absurd h2.symm (hk kk ki h1.1 h1.2)
-
 /-! #### The incoming metadata's chain laws (perheap step 0; all proved, none trusted) -/
 
 theorem metadata.mdIncomingKey_notIntPtr :
@@ -281,7 +272,7 @@ theorem metadata.ctxInMD_valueCtx (q : Loc) (p : GoInterfaceOk) (key val : GoInt
   iapply _root_.Perennial.context.ctxValue_valueCtx q p key val
   iframe #
   isplitl []
-  · iapply context.keyEqOk_of_ty_ne
+  · iapply _root_.Perennial.context.keyEqOk_of_ty_ne
     intro ki kk h1 h2
     simp only [GoInterface.ok.injEq] at h1
     subst h1
@@ -324,7 +315,7 @@ theorem metadata.outMD_valueCtx (q : Loc) (p : GoInterfaceOk) (key val : GoInter
   iapply _root_.Perennial.context.ctxValue_valueCtx q p key val
   iframe #
   isplitl []
-  · iapply context.keyEqOk_of_ty_ne
+  · iapply _root_.Perennial.context.keyEqOk_of_ty_ne
     intro ki kk h1 h2
     simp only [GoInterface.ok.injEq] at h1
     subst h1
@@ -494,7 +485,7 @@ theorem context.libCtxOk_of_libCtxOkC (ctx : GoInterfaceOk) :
     isPkgInit (PROP := IProp GF) pkg_id.context ∗ context.libCtxOkC ctx ⊢ context.libCtxOk ctx := by
   iintro ⟨#Hpkg, #H⟩
   unfold context.libCtxOkC metadata.outgoingCtxOkC
-  icases H with ⟨#Hi, ⟨%omd, #Ho⟩, #Hp, #Hs⟩
+  icases H with ⟨#Hi, ⟨%omd, #Ho⟩, ⟨%vp, #Hp, #Hhp⟩, #Hs⟩
   unfold context.libCtxOk peer.peerCtxOk
     trace.spanValOk
   isplitl []
@@ -502,7 +493,8 @@ theorem context.libCtxOk_of_libCtxOkC (ctx : GoInterfaceOk) :
   isplitl []
   · iapply metadata.outgoingCtxOk_of_outMD ctx omd; iframe #
   isplitl []
-  · iapply context.valueAt_of_ctxValue; iframe #
+  · iexists vp; iframe Hhp
+    iapply context.valueAt_of_ctxValue; iframe #
   · iapply context.valueAt_of_ctxValue; iframe #
 
 /-- **The chain form of the span fact gives its WP form** (m3): `trace.spanCtxOkC` gives
@@ -527,7 +519,7 @@ theorem context.libCtxOkC_from (parent child : GoInterfaceOk) :
       context.libCtxOkC child := by
   iintro ⟨#Hf, #H⟩
   unfold context.libCtxOkC
-  icases H with ⟨#Hi, #Ho, #Hp, #Hs⟩
+  icases H with ⟨#Hi, #Ho, ⟨%vp, #Hp, #Hhp⟩, #Hs⟩
   ihave #Hf' := Hf
   iunfold _root_.Perennial.context.ctxValueFrom at Hf'
   isplitl []
@@ -535,7 +527,8 @@ theorem context.libCtxOkC_from (parent child : GoInterfaceOk) :
   isplitl []
   · iapply metadata.outgoingCtxOkC_from; iframe #
   isplitl []
-  · iapply Hf'
+  · iexists vp; iframe Hhp
+    iapply Hf'
     · ipureintro; exact context.libKeys_notIntPtr _ (by simp)
     iexact Hp
   · iapply Hf'

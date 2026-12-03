@@ -141,7 +141,9 @@ theorem MainLogger.wp_runC
   · iPkgInit
   (try wp_auto)
   -- `proxyEnvSet()`: return if set
-  wp_apply wp_proxyEnvSet as %bp Hnp
+  ihave #Ptl : isPkgInit (PROP := IProp GF) pkg_id.internal.testlog $$ []
+  · iPkgInit
+  wp_apply wp_proxyEnvSet $$ [$Ptl] as %bp Hnp
   cases bp
   rotate_left
   · (try wp_auto)

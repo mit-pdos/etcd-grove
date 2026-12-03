@@ -146,7 +146,7 @@ theorem wp_replicaRcv (γ : EpNames) (i : Nat) : replicaRcv.spec (isReplica (GF 
 /-- `RpcHttpHyp` holds: `Net/`'s specs of the net/rpc-over-HTTP calls, from `Net/`'s proofs
 (`HandleHTTP` over net/http's `Handle`, and net/http's `Serve`: `Handle.wp` and `Serve.wp_rpc`,
 proved; `Serve` over the interim context axioms). -/
-theorem netRpcHttpHyp : RpcHttpHyp GF :=
+theorem netRpcHttpHyp [HasExt reflectExt] : RpcHttpHyp GF :=
   ⟨net.rpc.DialHTTP.wp,
     net.rpc.HandleHTTP.wp_proof
       (net.rpc.Server.HandleHTTP.wp_proof net.http.Handle.wp net.rpc.Server.ServeHTTP.wp),

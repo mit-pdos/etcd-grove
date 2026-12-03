@@ -92,6 +92,11 @@ theorem bootstrap.wp_proof
     (hInt : zap.Int'.spec (GF := GF) (hG := hG))
     (hWrap : fmt.ErrorfWrap.spec (GF := GF) (hG := hG)) :
     bootstrap.spec (GF := GF) (hG := hG) := by
+  -- (bootstrap restart S4-B) the first start's cases of the four callees' specs
+  have hClus := bootstrapCluster.spec_fresh hClus
+  have hStor := bootstrapStorage.spec_fresh hStor
+  have hFin := bootstrappedCluster.Finalize.spec_fresh hFin
+  have hRaft := bootstrapRaft.spec_fresh hRaft
   intro _ _ cfg U γ N Hnf Hidr Hune HU Hfips HiOk Hvs Hlog Hmem
   wp_start as ⟨%Hpure, #Hzlg, Hfg, Hvoff, #Hro, Hrauth, Hres, #Htp⟩
   obtain ⟨Hcok, Hfresh, Hwb, Hdb⟩ := Hpure
@@ -183,7 +188,9 @@ theorem bootstrap.wp_proof
   iunfold bootFs.memberDir at Hmd
   icases Hmd with ⟨Hwp, Hdf⟩
   -- `bootstrapSnapshot(cfg)`
-  wp_apply (hSnap cfg Hfits) $$ [Hdf] as %ss ⟨#Hss, Hsfree, Hff, Hsdo⟩
+  have hSnapT := hSnap cfg true (fun _ => Hfits) Hlen
+  simp only [↓reduceIte] at hSnapT
+  wp_apply hSnapT $$ [Hdf] as %ss ⟨#Hss, Hsfree, Hff, Hsdo⟩
   · iframe Hdf; iframe #
   -- `rafthttp.NewRoundTripper(cfg.PeerTLSInfo, cfg.PeerDialTimeout())`
   wp_apply (hPDT cfg_ptr cfg.ElectionTicks' cfg.TickMs') as %dt -
@@ -208,7 +215,7 @@ theorem bootstrap.wp_proof
   wp_apply (hExist cfg) $$ [Hwa] as Hwp
   · iframe #; iunfold bootFs.walPart; iframe Hwa; ipureintro; exact Hwd
   -- `bootstrapBackend(cfg, false)`
-  wp_apply (hBack cfg N γ.cl Hlen Hcok Hwb Hdb) $$ [Hfg Hvoff Hff] as %bkl %berr
+  wp_apply (bootstrapBackend.spec_fresh hBack cfg N γ.cl Hlen Hcok Hwb Hdb) $$ [Hfg Hvoff Hff] as %bkl %berr
     ⟨%Hberr, %bk, %γA, %cil, %d, %D, Hbk, %Hbk0, Hrows, Hnew, Hwbt⟩
   · iframe Hfg Hvoff Hff Htp; iframe #
   subst Hberr
@@ -334,7 +341,7 @@ theorem bootstrap.wp_proof
     iframe Hvcn HclBe Hmem Hcl Hrc Hcid Hclg Hmembers Hisc
   isplitl [Hthr Happ Hown Hrt HmetaB Hlate Hpath]
   · iunfold bootBackendRows
-    iframe Hthr Happ Hown Hrt HmetaB Hlate Hpath HisCI Hcons Hbh HmetaSnap HhkAt Hbfile
+    iframe Hthr Happ Hown Hrt HmetaB Hlate Hpath HisCI HbtEnd Hcons Hbh HmetaSnap HhkAt Hbfile
     ipureintro; exact ⟨Hci, HγB, Hbe⟩
   · iunfold bootBackendNew
     iexact Hnew

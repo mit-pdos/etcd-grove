@@ -49,7 +49,7 @@ abbrev backend.New.spec : Prop :=
         sint.Z cfg.MmapSize' ≤ 0xFFFFFFFFFFFF⌝ ∗
       hooksOk P W Pk cfg.Hooks' ∗
       -- (sweep repairs 1, B4) `ETCD_VERIFY` off (the new backend's `isBackend` carries it)
-      ⌜EtcdVerifyOff⌝ ∗
+      ⌜EtcdVerifyOff (GF := GF)⌝ ∗
       (∀ γ : BNames, hkOwn γ (hkData P D) ∗ bFresh γ ={⊤}=∗ W γ ∗ Pk γ ∗ K γ) ∗
       threadTok }}
     (App (Val (@! New)) (Val #cfg))
@@ -62,8 +62,8 @@ abbrev backend.New.spec : Prop :=
           -- (S5, 2026-11-18) and the claim on its name is the caller's (`bPath`: what `Close`'s
           -- `bClosed` joins back into the file, or what a rename onto the path takes)
           bPath γ.db cfg.Path' ∗ threadTok ∗
-          -- (G1 (β)) in crash mode, the commit invariant and `Qc`
-          newOutM γ P W Pk Qc md) ∨
+          -- (G1 (β)) in crash mode, the commit invariant and `Qc`; (KC-15) plain, `dbOpts` when it syncs
+          newOutM γ P W Pk cfg.UnsafeNoFsync' Qc md) ∨
       -- (2026-11-08) a panic only where bbolt's `Open` failed (`dbOpenOk`, `Open_kv`'s)
       ⌜¬ dbOpenOk ∧ ∃ p : val, r = PanicV p⌝ }}
 

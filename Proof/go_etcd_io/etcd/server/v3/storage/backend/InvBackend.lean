@@ -1996,7 +1996,7 @@ def isBackendX (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (C : IPro
     -- (2026-11-04, R2b-3c) the database and its file
     (∃ path : GoString, bDBAt γ db path ∗ dbFile db γ.db path) ∗
     -- (sweep repairs 1, B4) `ETCD_VERIFY` off
-    ⌜EtcdVerifyOff⌝ ∗
+    ⌜EtcdVerifyOff (GF := GF)⌝ ∗
     -- (backend-snapshot B1) the commit invariant
     C)
 
@@ -2018,7 +2018,7 @@ instance isBackend_persistent (γ : BNames) (P : BParams) (W Pk : IProp GF) (b :
 /-- (Sweep repairs 1, B4) **A backend's `ETCD_VERIFY` off** (what the lock checks and
 `VerifyBackendConsistency` take). -/
 theorem isBackend_etcdVerifyOff (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) :
-    isBackend γ P W Pk b ⊢ ⌜EtcdVerifyOff⌝ := by
+    isBackend γ P W Pk b ⊢ ⌜EtcdVerifyOff (GF := GF)⌝ := by
   iintro #Hb
   unfold isBackend isBackendX
   icases Hb with ⟨%t, %rt, %tm, %db, %lg, %h, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,

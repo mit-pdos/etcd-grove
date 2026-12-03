@@ -11,7 +11,7 @@ grpc's opaque `grpcCliPI`/`grpcSrvPI` (`grpcAddrAt`). With it:
   before its fields are these (`notes/etcd-dist-plan.md` §17.3);
 * the member-side axioms are `NewServer_dist` (`etcdserver.NewServer` with the network across machines),
   `NewPeerHandler_dist` and `PeerServe_dist` (etcd's peer handler served on the member's peer listener);
-* `noProxyEnv`: the member's process has no HTTP proxy variable set (four `osEnvIs k ""`), which `NewServer_dist`
+* `noProxyEnv`: the member's process has no HTTP proxy variable set (four `goEnv k = ""`), which `NewServer_dist`
   takes: the program checks the variables first (`examples/etcd/dist/server`'s `proxyEnvSet`).
 
 The protocols are opaque: no proof can establish `httpPeerSvc`'s dialer protocol of any bytes, nor its acceptor
@@ -27,7 +27,6 @@ module
 
 public import GooseLang.Ext.Net.Proto
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvRaftLog
-public import Proof.os.EnvIs
 
 @[expose] public section
 
@@ -103,11 +102,12 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 def proxyEnvKeys : List GoString :=
   [go!"HTTP_PROXY", go!"http_proxy", go!"HTTPS_PROXY", go!"https_proxy"]
 
-/-- **This process uses no HTTP proxy** (persistent): each proxy variable is unset or empty for the run
-(`osEnvIs k ""`, from the program's own check through `os.Getenv.specEnv`). Go evidence:
+/-- **This process uses no HTTP proxy** (persistent): each proxy variable is unset or empty in the process's
+environment (`goEnv k = ""`, from the program's own check through `os.Getenv`'s spec; env80, 2026-12-02: until
+then four `osEnvIs k ""`, over the opaque `osEnvRaw`). Go evidence:
 `examples/etcd/dist/server`'s `TestProxyEnvSet` (with the four empty, `httpproxy.FromEnvironment` proxies no peer
 URL; with each one set, it proxies the peer URL of its scheme). -/
-def noProxyEnv : IProp GF := iprop([∗list] k ∈ proxyEnvKeys, osEnvIs (hG := hG) k go!"")
+def noProxyEnv : IProp GF := iprop(⌜∀ k ∈ proxyEnvKeys, goEnv (GF := GF) k = go!""⌝)
 
 instance noProxyEnv_persistent : Persistent (noProxyEnv (hG := hG)) := by
   unfold noProxyEnv; infer_instance

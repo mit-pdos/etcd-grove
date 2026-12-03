@@ -30,7 +30,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net fmt
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section proof
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.model.GrN] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem : go.Semantics]
 variable [sA : gryff.src.serverlib.Assumptions]
 variable [net.rpc.Assumptions] [net.http.Assumptions] [RA : RpcHttpAddr GF]
@@ -40,7 +40,7 @@ variable (wp_Serve : net.http.Serve.spec_rpc (GF := GF) (hG := hG))
 
 omit sA nS [net.http.Assumptions] in
 /-- The services of an address replica node `k`'s rpc listener takes: the replicas'. -/
-theorem rpcServices_replica (γ : GryffNames GF) (hw : worldOk γ) (k : Nat) (hk : k < 3)
+theorem rpcServices_replica (γ : GryffNames GF) (hw : worldOk γ) (k : Nat) (hk : k < model.nR)
     (a : GoString) (ha : lisAccepts (replicaRpcLis k) a) (svc : GoString)
     (S : net.rpc.MethodSpec GF) (h : γ.rpc.SS a svc = some S) :
     svc = go!"Replica" ∧ S = replicaSvc := by
@@ -49,11 +49,11 @@ theorem rpcServices_replica (γ : GryffNames GF) (hw : worldOk γ) (k : Nat) (hk
   have h1 : ¬ (lisAccepts masterRpcLis a ∧ svc = go!"Master") := by
     rintro ⟨hm, -⟩; exact master_not_replica_lis k hk a hm ha
   rw [if_neg h1] at h
-  by_cases h2 : (∃ k, k < 3 ∧ lisAccepts (replicaRpcLis k) a) ∧ svc = go!"Replica"
+  by_cases h2 : (∃ k, k < model.nR ∧ lisAccepts (replicaRpcLis k) a) ∧ svc = go!"Replica"
   · rw [if_pos h2] at h; exact ⟨h2.2, (Option.some.inj h).symm⟩
   · rw [if_neg h2] at h; cases h
 
-theorem colon_rpcPort (k : Nat) (hk : k < 3) (port : w64)
+theorem colon_rpcPort (k : Nat) (hk : k < model.nR) (port : w64)
     (hport : sint.Z port = gryff_dist.portNat (portAddr k) + 1000) :
     W8 58 :: decimalPad 0 (sint.Z port) = replicaRpcLis k := by
   rw [_root_.Perennial.fmt.decimalPad_zero, ← replicaRpcLis_fmt port hport]; rfl
@@ -61,7 +61,7 @@ theorem colon_rpcPort (k : Nat) (hk : k < 3) (port : w64)
 set_option goose.wp.extras true
 
 include wp_HandleHTTP wp_Serve in
-theorem wp_Serve' (γ : GryffNames GF) (k : Nat) (hk : k < 3) (port : w64)
+theorem wp_Serve' (γ : GryffNames GF) (k : Nat) (hk : k < model.nR) (port : w64)
     (hport : sint.Z port = gryff_dist.portNat (portAddr k) + 1000) (γs : GName) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.serverlib ∗
         net.rpc.codecSet gryffCodec ∗ net.rpc.srvEnv ∗
@@ -75,6 +75,7 @@ theorem wp_Serve' (γ : GryffNames GF) (k : Nat) (hk : k < 3) (port : w64)
       (App (Val (@! gryff.src.serverlib.Serve)) (Val #port))
     {{ RET #(); True }} := by
   wp_start as ⟨#Hcs, #Hse, Hmux, #Hhttp, #Hhe, #Hcon, #Hds, #Hsreg, #Hrl, %Hw, Htok⟩
+  have _hn3 := model.nR_le_three; have _hn2 := model.nR_two_le
   ihave #Hss : iprop(□ ∀ a, ⌜lisAccepts (replicaRpcLis k) a⌝ →
       net.rpc.srvServes γs gryffCodec γ.rpc a ∗
         ⌜γ.rpc.hs a ≠ [] ∧ γ.rpc.hsAns a = net.rpc.connectAns⌝) $$ []

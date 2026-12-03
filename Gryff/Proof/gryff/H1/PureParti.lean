@@ -14,6 +14,8 @@ namespace Perennial.gryff.replica2
 
 open Perennial.gryff.model
 
+variable [GrN]
+
 /-- The parts of the state a participant step keeps. -/
 def ppf (s : RState) :=
   (s.id, s.maxN, s.rops, s.wops, s.ongoingReqs, s.inst, s.crtInstance, s.committedUpTo, s.conf,
