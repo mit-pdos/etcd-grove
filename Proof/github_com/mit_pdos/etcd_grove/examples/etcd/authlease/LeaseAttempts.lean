@@ -37,7 +37,7 @@ theorem grant_attempt_refuted (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γl
     (hout : c = akOut who) :
     attemptTokOk conn (akTokP γa who) ∗ auth.authPubLbM E.authMode n ∗
       □ (∀ (tok : Option GoString) (K : go_etcd_io.etcd.server.v3.auth.AuthInfo → IProp GF) m,
-          akTokSeen γa who tok -∗ leaseCheckFrom (srvTLSId s) E tok n K -∗ Φ m) ∗
+          (|={⊤}=> akTokSeen γa who tok) -∗ leaseCheckFrom (srvTLSId s) E tok n K -∗ Φ m) ∗
       □ (∀ id : w64, clientOpAuOn (srvTLSId s) E ρ conn c (.leaseGrant id ttl) (Q id)) ⊢
     □ ▷ attemptPre conn c (etcdLeaseGrantSpecOn (srvTLSId s) E ρ γl) (ttl, W64 0) Φ := by
   iintro ⟨#Htok, #Hn, #Hno, #Hau⟩
@@ -62,7 +62,7 @@ theorem grant_attempt_refuted (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γl
       ihave H := clientOpAuOn_attempt (srvTLSId s) E ρ conn c md _ (Q id) $$ Hmd Hau1
       iapply kvOpAuOn_leaseGrant $$ H
   iintro %m %_ #_ _ _ #Hck
-  ihave #Hs := akTokSeen_md γa who conn c md hout $$ Hmd Htok
+  ihave Hs := akTokSeen_md γa who conn c md hout ⊤ CoPset.subseteq_top $$ Hmd Htok
   iapply Hno $$ %_ %_ %m Hs Hck
 
 /-- `Revoke(id)`'s attempts, with the caller's update `Q` and the reply's result. -/
@@ -100,7 +100,7 @@ theorem revoke_attempt_refuted (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γ
     (hout : c = akOut who) :
     attemptTokOk conn (akTokP γa who) ∗ auth.authPubLbM E.authMode n ∗
       □ (∀ (tok : Option GoString) (K : go_etcd_io.etcd.server.v3.auth.AuthInfo → IProp GF) m,
-          akTokSeen γa who tok -∗ leaseCheckFrom (srvTLSId s) E tok n K -∗ Φ m) ∗
+          (|={⊤}=> akTokSeen γa who tok) -∗ leaseCheckFrom (srvTLSId s) E tok n K -∗ Φ m) ∗
       □ clientOpAuOn (srvTLSId s) E ρ conn c (.leaseRevoke id) Q ⊢
     □ ▷ attemptPre conn c (etcdLeaseRevokeSpecOn (srvTLSId s) E ρ) id Φ := by
   iintro ⟨#Htok, #Hn, #Hno, #Hau⟩
@@ -121,7 +121,7 @@ theorem revoke_attempt_refuted (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γ
       ihave H := clientOpAuOn_attempt (srvTLSId s) E ρ conn c md _ Q $$ Hmd Hau
       iapply kvOpAuOn_leaseRevoke $$ H
   iintro %m #_ - #Hck
-  ihave #Hs := akTokSeen_md γa who conn c md hout $$ Hmd Htok
+  ihave Hs := akTokSeen_md γa who conn c md hout ⊤ CoPset.subseteq_top $$ Hmd Htok
   iapply Hno $$ %_ %_ %m Hs Hck
 
 /-- `TimeToLive(req)`'s attempts, the reply's check at the token of one of them handed to `Φ`. -/
@@ -129,7 +129,7 @@ theorem ttl_attempt_seen (s : Loc) (E : apply.AEnv GF) (γl : GName) (γa : auth
     (who : GoString) (conn : Loc) (c : GrpcMd) (n m : Nat) (req : w64 × Bool)
     (Φ : LeaseTTLRespM → IProp GF) (hout : c = akOut who) :
     attemptTokOk conn (akTokP γa who) ∗ auth.authPubLbM E.authMode n ∗ lease.lessorLb γl m ∗
-      □ (∀ (r : LeaseTTLRespM) (tok : Option GoString), akTokSeen γa who tok -∗
+      □ (∀ (r : LeaseTTLRespM) (tok : Option GoString), (|={⊤}=> akTokSeen γa who tok) -∗
           leaseCheckFrom (srvTLSId s) E tok n (fun info => if req.2 then
             leaseKeysVerdictFrom E.authMode n info γl m req.1 .read else iprop(True)) -∗ Φ r) ⊢
     □ ▷ attemptPre conn c (etcdLeaseTTLSpecMd (srvTLSId s) (leaseTTLRow s γl) E γl) req Φ := by
@@ -145,7 +145,7 @@ theorem ttl_attempt_seen (s : Loc) (E : apply.AEnv GF) (γl : GName) (γa : auth
   iexists m
   iframe Hn Hm
   iintro %r %_ - Hck
-  ihave #Hs := akTokSeen_md γa who conn c md hout $$ Hmd Htok
+  ihave Hs := akTokSeen_md γa who conn c md hout ⊤ CoPset.subseteq_top $$ Hmd Htok
   iapply HΦ $$ %r %(auth.mdTokenOf md) Hs Hck
 
 /-- `TimeToLive(req)`'s attempts, refuted. -/
@@ -155,7 +155,7 @@ theorem ttl_attempt_refuted (s : Loc) (E : apply.AEnv GF) (γl : GName) (γa : a
     (hout : c = akOut who) :
     attemptTokOk conn (akTokP γa who) ∗ auth.authPubLbM E.authMode n ∗ lease.lessorLb γl m ∗
       □ (∀ (tok : Option GoString) (K : go_etcd_io.etcd.server.v3.auth.AuthInfo → IProp GF) m,
-          akTokSeen γa who tok -∗ leaseCheckFrom (srvTLSId s) E tok n K -∗ Φ m) ⊢
+          (|={⊤}=> akTokSeen γa who tok) -∗ leaseCheckFrom (srvTLSId s) E tok n K -∗ Φ m) ⊢
     □ ▷ attemptPre conn c (etcdLeaseTTLSpecMd (srvTLSId s) (leaseTTLRow s γl) E γl) req Φ := by
   iintro ⟨#Htok, #Hn, #Hm, #Hno⟩
   imodintro
@@ -169,7 +169,7 @@ theorem ttl_attempt_refuted (s : Loc) (E : apply.AEnv GF) (γl : GName) (γa : a
   iexists m
   iframe Hn Hm
   iintro %r %_ - Hck
-  ihave #Hs := akTokSeen_md γa who conn c md hout $$ Hmd Htok
+  ihave Hs := akTokSeen_md γa who conn c md hout ⊤ CoPset.subseteq_top $$ Hmd Htok
   iapply Hno $$ %_ %_ %r Hs Hck
 
 /-- `Leases()`'s attempts, the listing and the reply's check at the token of one of them handed to
@@ -178,7 +178,7 @@ theorem leases_attempt_seen (s : Loc) (E : apply.AEnv GF) (γl : GName) (γa : a
     (who : GoString) (conn : Loc) (c : GrpcMd) (n m : Nat) (Φ : LeaseLeasesRespM → IProp GF)
     (hout : c = akOut who) :
     attemptTokOk conn (akTokP γa who) ∗ auth.authPubLbM E.authMode n ∗ lease.lessorLb γl m ∗
-      □ (∀ (r : LeaseLeasesRespM) (tok : Option GoString) (i : Nat), ⌜m ≤ i⌝ -∗ akTokSeen γa who tok -∗
+      □ (∀ (r : LeaseLeasesRespM) (tok : Option GoString) (i : Nat), ⌜m ≤ i⌝ -∗ (|={⊤}=> akTokSeen γa who tok) -∗
           lease.leaseIdsAt γl i r.ids -∗
           leaseCheckFrom (srvTLSId s) E tok n (fun info => iprop([∗list] id ∈ r.ids,
             leaseKeysVerdictFrom E.authMode n info γl i id .read)) -∗ Φ r) ⊢
@@ -195,7 +195,7 @@ theorem leases_attempt_seen (s : Loc) (E : apply.AEnv GF) (γl : GName) (γa : a
   iexists m
   iframe Hn Hm
   iintro %r %_ ⟨%i, %hi, Hids, Hck⟩
-  ihave #Hs := akTokSeen_md γa who conn c md hout $$ Hmd Htok
+  ihave Hs := akTokSeen_md γa who conn c md hout ⊤ CoPset.subseteq_top $$ Hmd Htok
   iapply HΦ $$ %r %(auth.mdTokenOf md) %i %hi Hs Hids Hck
 
 /-- `Leases()`'s attempts, refuted. -/
@@ -205,7 +205,7 @@ theorem leases_attempt_refuted (s : Loc) (E : apply.AEnv GF) (γl : GName) (γa 
     (hout : c = akOut who) :
     attemptTokOk conn (akTokP γa who) ∗ auth.authPubLbM E.authMode n ∗ lease.lessorLb γl m ∗
       □ (∀ (tok : Option GoString) (K : go_etcd_io.etcd.server.v3.auth.AuthInfo → IProp GF) m,
-          akTokSeen γa who tok -∗ leaseCheckFrom (srvTLSId s) E tok n K -∗ Φ m) ⊢
+          (|={⊤}=> akTokSeen γa who tok) -∗ leaseCheckFrom (srvTLSId s) E tok n K -∗ Φ m) ⊢
     □ ▷ attemptPre conn c (etcdLeaseLeasesSpecMd (srvTLSId s) E γl) () Φ := by
   iintro ⟨#Htok, #Hn, #Hm, #Hno⟩
   imodintro
@@ -219,7 +219,7 @@ theorem leases_attempt_refuted (s : Loc) (E : apply.AEnv GF) (γl : GName) (γa 
   iexists m
   iframe Hn Hm
   iintro %r %_ ⟨%i, -, -, Hck⟩
-  ihave #Hs := akTokSeen_md γa who conn c md hout $$ Hmd Htok
+  ihave Hs := akTokSeen_md γa who conn c md hout ⊤ CoPset.subseteq_top $$ Hmd Htok
   iapply Hno $$ %_ %_ %r Hs Hck
 
 end attempts

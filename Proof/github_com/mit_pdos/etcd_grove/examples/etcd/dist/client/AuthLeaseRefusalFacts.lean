@@ -326,6 +326,15 @@ theorem opChecksLease_txn (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (k : GoS
   · ipureintro; exact fun r I hm h => leaseGranted_txn r I tw k L htw hm h
   iexact H
 
+/-- The connection's namespace is in the cell's mask (#81 group D, decision (A+), 2026-12-03:
+`grpcConnN` is disjoint from `srvRaftN`, `kvN` and `cellN`). -/
+theorem grpcConnN_cellM : (↑grpcConnN : CoPset) ⊆ cellM := by
+  intro p hp
+  rw [Iris.Std.LawfulSet.mem_diff, Iris.Std.LawfulSet.mem_diff, Iris.Std.LawfulSet.mem_diff]
+  exact ⟨⟨⟨CoPset.mem_full, fun h => ndot_ne_disjoint nroot (by decide) p ⟨hp, h⟩⟩,
+    fun h => ndot_ne_disjoint nroot (by decide) p ⟨hp, h⟩⟩,
+    fun h => ndot_ne_disjoint nroot (by decide) p ⟨hp, h⟩⟩
+
 /-- **A client update of `who`'s, refuted at every state the cell holds** (`cell_refusedAu`): `op`'s
 grant checks the lease `L` (`opChecksLease`: a leased put's, `opChecksLease_put`; u's transaction's,
 `opChecksLease_txn`), held on `k` at those states. -/
@@ -359,7 +368,7 @@ theorem refused_update (s : Loc) (E : apply.AEnv GF) (γa : auth.AuthNames) (ρ 
     iunfold clientGrant at HG
     icases HG with ⟨%md, #Hmd, HG⟩
     icases hop _ _ _ $$ HG with ⟨%rq, %hrq, HG⟩
-    ihave #Hs := akTokSeen_md γa who conn ctx md hout $$ Hmd Htk
+    imod (akTokSeen_md γa who conn ctx md hout cellM grpcConnN_cellM) $$ Hmd Htk with #Hs
     iapply (grantG_refuted s E γa ρ Lset n who _ rq σ k L hγa hk hL hwho hrq)
     iframe #; iframe
   iexact Hau
@@ -390,7 +399,7 @@ theorem revokeLu_update (s : Loc) (E : apply.AEnv GF) (γa : auth.AuthNames) (ρ
   iintro !> %σ %ha HG
   iunfold clientGrant at HG
   icases HG with ⟨%md, #Hmd, HG⟩
-  ihave #Hs := akTokSeen_md γa who conn ctx md hout $$ Hmd Htk
+  imod (akTokSeen_md γa who conn ctx md hout cellM grpcConnN_cellM) $$ Hmd Htk with #Hs
   iapply (grantG_refuted s E γa ρ Lset n who _ (irrLeaseRevoke Lu) σ aK Lu hγa ha hLu
     (by rcases hwho with h | h | h
         · exact Or.inl h
