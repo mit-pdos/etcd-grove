@@ -159,7 +159,12 @@ the fork's `catchUpWithBackend` (`bootstrap.go:761-818`) writes one when the bac
 WAL's commit, so the first case now asks `i ≤ σ.commit` (the only instance used, `bootstrapAtR_of_crash`,
 has it; a crash image with the backend ahead is returned with its reason, `NewServer.specC`). The second
 case needs no premise: its backend is the snapshot's file at `j = σ.b ≤ σ.commit` (`walReadFacts`), so
-`catchUpWithBackend` returns at once. -/
+`catchUpWithBackend` returns at once.
+
+(AR-10, bootstrap restart S5, 2026-12-03, the coordinator's decision) Both cases take the storage registry
+empty (`M = ∅`): `bootOkR` registers the new storage at a key absent from `M`, and after a crash the heap is
+new, so a key of an older registry could be the new storage's address (the claim false, not only
+unprovable). The crash image's producer (etcd-grove-03's `crashImage_of`) allocates a fresh registry. -/
 def bootstrapCrashContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
     (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) : IProp GF :=
   iprop((□ ∀ (σ : StorContents) (Hs : WalHist) (i : w64) (L : List EntryModel) (D : backend.Data)
@@ -175,7 +180,10 @@ def bootstrapCrashContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
         ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs) ∧
       clusterVerLogOk L ∧
       -- (A-1, 2026-11-28) as `bootstrapRestartContract`'s: `bootOkR` asserts it
-      (uint.nat i = 0 ∨ σ.hs.Term' ≠ W64 0)⌝ -∗
+      (uint.nat i = 0 ∨ σ.hs.Term' ≠ W64 0) ∧
+      -- (AR-10, S5, 2026-12-03) a fresh storage registry: after a crash the heap is new, so an old
+      -- registry's keys could be the new storage's address (`notes/bootstrap-restart-s5.md`, AR-10)
+      M = ∅⌝ -∗
     (∃ (γk : KVNames) (A : List EntryModel) (u : Bool),
       ⌜γk.c0 = W64 0 ∧ imageRestAt γk γ.boot i L D ∧ imageStOk (kvModel γk A) (crevOf γk A)⌝ ∗
       mvcc.api.mvccImage D (kvModel γk A) (crevOf γk A) u) -∗
@@ -201,7 +209,10 @@ def bootstrapCrashContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
         ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs) ∧
       clusterVerLogOk Ls ∧
       -- (A-1, 2026-11-28) as case 1's, at the snapshot file's index `j` (`bootOkR`'s)
-      (uint.nat j = 0 ∨ σ.hs.Term' ≠ W64 0)⌝ -∗
+      (uint.nat j = 0 ∨ σ.hs.Term' ≠ W64 0) ∧
+      -- (AR-10, S5, 2026-12-03) a fresh storage registry: after a crash the heap is new, so an old
+      -- registry's keys could be the new storage's address (`notes/bootstrap-restart-s5.md`, AR-10)
+      M = ∅⌝ -∗
     (∃ (γk : KVNames) (A : List EntryModel) (u : Bool),
       ⌜γk.c0 = W64 0 ∧ imageRestAt γk γ.boot j Ls Ds ∧ imageStOk (kvModel γk A) (crevOf γk A)⌝ ∗
       mvcc.api.mvccImage Ds (kvModel γk A) (crevOf γk A) u) -∗

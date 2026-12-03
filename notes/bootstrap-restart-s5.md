@@ -300,3 +300,27 @@ graceful image `srvDiskImage` made by `StopShutdown` at the incarnation's `γ` w
 (c) needs `restartNames` up to `reg`, transport lemmas of the cluster predicates the restart reads (as
 etcd-grove-03's `memberRestartFacts_reg`), the examples' contracts at every `reg`, and the stop's image at a
 fresh `r'`.
+
+**AR-10, as done (2026-12-03, the coordinator's final decision).** Crash half only:
+- `bootstrapCrashContract` (`InvCrashImage.lean`), both cases. Before: `⌜… ∧ (uint.nat i = 0 ∨ σ.hs.Term' ≠ W64 0)⌝`
+  (case 2: `j`). After: `⌜… ∧ (uint.nat i = 0 ∨ σ.hs.Term' ≠ W64 0) ∧ M = ∅⌝` (binder `M`, `memStorRegAuth M`
+  and the post unchanged).
+- `bootstrapAtR_of_crash` (`NewServerRAt.lean`) takes `(hM : M = ∅)`; `NewServer.specC`
+  (`Spec/.../NewServerCrash.lean`) gains the premise `M = ∅ →` after `N + 7 + bootWB ≤ backend.wbInit →`
+  (the image's registry; etcd-grove-03's `crashImage_of` gives `∅`). `srvCrashImageAt` unchanged. The
+  graceful-is-a-crash route is used only by `NewServer.wp_proofC`, at the crash image's `M`, now `∅`; the
+  graceful restart (`NewServerR`) uses `bootstrapAtR_of_restart` directly, unchanged.
+- `bootstrapRestartContract` (graceful) unchanged; `bootstrap.wp_proofRestart` stays an axiom.
+
+**AR-10 graceful (deferred): the `memStorMeta`-return route.** The graceful claim `M !! bv.storage' = none` is
+true in the model (memory is never freed) but needs a witness: raftNode's stop hands back the loop's
+`memStorMeta l γs _` (owning `l.[MemoryStorage, callStats].[initialState] ↦`) per registered storage; the
+server's stop keeps it beside the registry (`srvStop.imagePart`: `∃ M, memStorRegAuth M ∗ [∗map] l ↦ _ ∈ M, ∃ n,
+l.[…initialState] ↦ n`); the graceful image (`srvDiskImageAt`'s registry row, a new conjunct) and the contract
+take it; the fresh storage's own `initialState ↦` (`memStorRestarted`'s `memStorMeta`) then gives `l ≠
+bv.storage'` for every key. Files: `NodeStartLinked.lean`/`NodeStart.lean` (where `memStorMeta` enters the
+wrapper), the raft loop's stop (`rnStopClaim`, `InvRaftNode.lean` and the loop's exit), `StopApi.lean`
+(`srvStop.imagePart`, `keep_intro`, `image_inputs`), `StopShutdown.lean`, `InvRestart.lean`
+(`srvDiskImageAt`, `bootstrapRestartContract`), `NewServerRAt.lean`/`NewServerR.lean`. The crash proof is to
+take freshness as a premise ("the new key is absent from `M`", from `M = ∅` here), so the graceful contract
+follows once the witness exists.

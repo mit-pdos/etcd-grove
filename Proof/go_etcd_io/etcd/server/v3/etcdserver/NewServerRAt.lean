@@ -140,7 +140,8 @@ theorem bootstrapAtR_of_restart (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
 `γ.cl.bootLen ≤ σ.commit`, C-I2's restatement). -/
 theorem bootstrapAtR_of_crash (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
     (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) (σ : StorContents) (i : w64)
-    (L : List EntryModel) (D : backend.Data) (M : GMap Loc MemStorNamesRec) (hw : walReadFacts σ) :
+    (L : List EntryModel) (D : backend.Data) (M : GMap Loc MemStorNamesRec) (hw : walReadFacts σ)
+    (hM : M = ∅) :
     bootstrapCrashContract (GF := GF) cfg U γ id N dir ⊢ bootstrapAtR cfg U γ id N dir σ i L D M := by
   unfold bootstrapCrashContract bootstrapAtR
   iintro ⟨#H, #H2⟩
@@ -150,13 +151,15 @@ theorem bootstrapAtR_of_crash (cfg : go_etcd_io.etcd.server.v3.config.ServerConf
     ihave Hc := H $$ %σ %Hs %i %L %D %M [] [Hst]
     · ipureintro
       obtain ⟨a1, a2, a3, a4, a5, a6, a7, -, a9⟩ := Hp.2.2.2
-      exact ⟨Hp.1, Hp.2.1, hw, Nat.le_trans Hp.2.2.1 Hp.2.1, a1, a2, a3, a4, a5, a6, a7, a9⟩
+      exact ⟨Hp.1, Hp.2.1, hw, Nat.le_trans Hp.2.2.1 Hp.2.1, a1, a2, a3, a4, a5, a6, a7, a9, hM⟩
     · iexact Hst
     iapply Hc $$ Hpr
   · imodintro
     iintro %Hs %j %Ls %Ds %R' %Hp Hst Hpr
     ihave Hc := H2 $$ %σ %Hs %i %D %j %Ls %Ds %M %R' [] [Hst]
-    · ipureintro; exact Hp
+    · ipureintro; exact ⟨Hp.1, Hp.2.1, Hp.2.2.1, Hp.2.2.2.1, Hp.2.2.2.2.1, Hp.2.2.2.2.2.1, Hp.2.2.2.2.2.2.1,
+        Hp.2.2.2.2.2.2.2.1, Hp.2.2.2.2.2.2.2.2.1, Hp.2.2.2.2.2.2.2.2.2.1, Hp.2.2.2.2.2.2.2.2.2.2.1,
+        Hp.2.2.2.2.2.2.2.2.2.2.2.1, Hp.2.2.2.2.2.2.2.2.2.2.2.2, hM⟩
     · iexact Hst
     iapply Hc $$ Hpr
 
