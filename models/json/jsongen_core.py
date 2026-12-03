@@ -257,6 +257,15 @@ WHERE THE CLAIM STOPS (documented deviations, outside "behaves as encoding/json"
     (above), but RawMessage copies and the slices a method builds are the method's or append's. (The bytes an UnmarshalJSON method gets are a slice of
     the input with capacity cut at the value's end, as the real one's for Unmarshal; for a Decoder,
     of the model's buffer, which the method must not retain, as encoding/json documents.)
+  - a JSON method (MarshalJSON, UnmarshalJSON) of the codec's types that reaches the value being
+    encoded or decoded other than through its own receiver and arguments (reads or writes it, or
+    synchronizes with a goroutine that does). The real encoder reads a struct's fields and a
+    slice's header in turn, each when it gets to it; the codec reads an exact struct (READS) at
+    once and a slice's header once, so such a method (or a writer it releases) can see a
+    difference (notes/axiom-review/jsongen-reads.md, F1 and F2). The real decoder grows a target
+    slice in place (`reflect.Value.Grow`, `SetLen`); the codec stores the decoded slice at its end
+    (F3). Without such a method nothing orders a concurrent write between the reads, which then
+    races with the real encoder's too.
   - only the API the encoding/json model covers (`models/encoding/json`, its doc): Marshal,
     Unmarshal, Valid, Encoder.Encode, Decoder.Decode and their companions; MarshalIndent, Indent,
     Compact, HTMLEscape, Token-level decoding and DisallowUnknownFields are stuck there.
