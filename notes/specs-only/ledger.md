@@ -8,6 +8,34 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-03: `grpcConnOptsRaw`'s stream chain is forgeable from another connection's cells; `grpcConnCore` too weak for the remaining axioms (#81 group D, review r12, helper d5)
+
+- **Spec.** The definitions behind `grpc.NewClient.wp_proof`'s post and `grpc.ClientConn.{Invoke,NewStream,
+  Close,exitIdleMode}.wp_proof`'s pres (`Proof/google_golang_org/grpc/InvDial.lean`, stage 1 of #81 group D):
+  `streamChainIs` (in `grpcConnOptsRaw`), `connMuW`, `grpcConnCore`. A defect of this repository's own text.
+- **Defect.** (U1) `streamChainIs f (some si)` said only that some read-only cell holds `[si, default]`, not
+  that `f` (the connection's `dopts.streamInt`) is the closure over it: `grpcConnOpts conn1 d1 ∗ grpcConnOpts
+  conn2 d2 ⊢ grpcConnOpts conn1 {d1 with streamIc := d2.streamIc}`, and `NewStream`'s axiom then says
+  `conn1.NewStream` runs `conn2`'s interceptor. (Caveats 1, 3, 4) `getTransportConn` reads `cc.resolverWrapper`
+  under `cc.mu` alone and locks its mutex, but `ccrOk` was only in `cc.idleMu`'s invariant; nothing gave
+  `cc.ctx`/`cc.cancel` a contract; nothing stated the dial facts (insecure transport credentials, no bundle,
+  dialer, stats handler or compressor) `dialAddr` and `grpcWrotePeer` depend on. So the remaining axioms were
+  true only of connections `NewClient` built, not of every heap meeting the definitions.
+- **Evidence.** Review r12 (`notes/axiom-review/grpc-d3-conn-review.md`): a Go program
+  (`r12/streamforge/forge.go`) that panics under grpc-go v1.84.0 and the model, and the Lean core
+  (`r12/lean/StreamForge.lean`).
+- **Change.** `streamChainIs`'s `some` arm: `∃ il sl, ⌜f = chainStreamClientClosure il⌝ ∗ il ↦□ sl ∗ sl ↦*□
+  [si, default]`, `chainStreamClientClosure il` the translation's function literal of
+  `chainStreamClientInterceptors` (`chainStreamClientLam`, matched out of `.impl`; `chainStreamClientLam_isLam`
+  checks the match) with its captured `interceptors` substituted by `il`. `connMuW conn γ addrs` holds
+  `⌜rw = null⌝ ∨ ccrOk rw conn addrs` (and `connMuInv` takes `addrs`). `grpcConnCore` holds `connDialFactsOk d`
+  (pure) and `connCtxOk ctx cancel` (`isContext` of a no-value, no-deadline context, done only when canceled,
+  and `cancelSpec cancel γc True`: `wp_WithCancel_Background`'s post at `PDone' := True`). Caveats 2 (a retired
+  wrapper's `resolver` field after `Close`) and 5 (the reader-token stock any holder can drain) documented in
+  `grpcConnCore`'s docstring for group C. No statement text of any spec changes; nothing added to the trust base.
+- **Decision.** The lead's task to helper d5 (zeldovich-proving-3 grpc track, #81 7370816601). Applied (helper
+  d5, branch `grpc-d3/2026-12-03`); the forgery's re-run fails at `o1.streamInt' = chainStreamClientClosure p`.
+
 ## 2026-12-03: `grpc.NewClient`'s release is a plain wand to persistent facts, which gives no exclusivity: `F ∗ (F -∗ G) ⊢ G ∗ F` (#81 group D, helper d4)
 
 - **Spec.** `Spec/google_golang_org/grpc/NewClient.lean` (the axiom `grpc.NewClient.wp_proof`): its success

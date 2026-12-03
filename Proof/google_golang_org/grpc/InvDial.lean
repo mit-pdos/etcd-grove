@@ -618,14 +618,41 @@ def unaryIntOf : List GoFunc → GoFunc
   | [] => zero_val GoFunc
   | ic :: _ => ic
 
+/-- The function literal `chainStreamClientInterceptors(cc)` stores in `dopts.streamInt` for a chain
+of two or more (`clientconn.go:372`), as the translation has it: the term of its `func(ctx, desc, cc,
+method, streamer, opts...)`, whose one free variable is the captured `interceptors` (checked on the term when written,
+2026-12-03; `chainStreamClientLam_isLam` checks that the match finds it).
+(Precedent: `InvGrpcServer.lean`'s `chainStreamLam`, the server side's.) -/
+noncomputable def chainStreamClientLam : Expr :=
+  match google_golang_org.grpc.chainStreamClientInterceptors.impl with
+  | (.RecV _ _ (.App _ (.App _ (.App (.Rec _ _ (.App (.Rec _ _ (.App (.Rec _ _ (.App (.App _ (.Rec
+      _ _ (.App (.App _ (.Rec _ _ (.App (.Rec _ _ (.App (.App _ (.Rec _ _ (.App (.Rec _ _ (.App _
+      (.If _ _ (.If _ _ (.App _ lam))))) _))) _)) _))) _))) _)) _)) _)) _)))) => lam
+  | _ => .Val (.LitV .LitPoison)
+
+/-- The match of `chainStreamClientLam` finds the literal (`func(ctx, …)`), not the fallback: a
+retranslation that moves it breaks this, not the definitions over it. -/
+theorem chainStreamClientLam_isLam : ∃ e, chainStreamClientLam = Expr.Rec BAnon "ctx" e :=
+  ⟨_, rfl⟩
+
+/-- **The chained stream interceptor over the cell `il`** (the variable `interceptors` of
+`chainStreamClientInterceptors`, holding the chain's slice): exactly the closure value Go stores in
+`cc.dopts.streamInt`, `il` its captured cell. -/
+noncomputable def chainStreamClientClosure (il : Loc) : GoFunc :=
+  match subst "interceptors" #il chainStreamClientLam with
+  | .Rec f x e => func.mk f x e
+  | _ => func.nil
+
 /-- **The stream interceptor chain in `dopts.streamInt`** (persistent): the model's
 `chainStreamClientInterceptors` (`clientconn.go:357-376`) always appends `defaultStreamInterceptor`:
-with no stream interceptor `streamInt` is it; with one, `si`, the chain over the read-only slice
-`[si, defaultStreamInterceptor]` (the closure the model stores captures it). The closure's identity is
-not stated: `ClientConn.NewStream`'s proof (group St) states what calling it does. -/
+with no stream interceptor `streamInt` is it; with one, `si`, `streamInt` is the chaining closure
+(`chainStreamClientClosure p`) over its own captured cell `p`, which holds, read-only, the slice
+`[si, defaultStreamInterceptor]`. (#81 group D, 2026-12-03, r12's U1: the closure's identity ties the
+cell to `f`, the connection's own `dopts.streamInt`; without it the cells of another connection's
+chain could be substituted, `notes/axiom-review/grpc-d3-conn-review.md`.) -/
 def streamChainIs (f : GoFunc) : Option GoFunc → IProp GF
   | none => iprop(⌜f = (functions google_golang_org.grpc.defaultStreamInterceptor [] : GoFunc)⌝)
-  | some si => iprop(∃ (p : Loc) (sl : GoSlice), p ↦□ sl ∗
+  | some si => iprop(∃ (p : Loc) (sl : GoSlice), ⌜f = chainStreamClientClosure p⌝ ∗ p ↦□ sl ∗
       sl ↦*□ [si, (functions google_golang_org.grpc.defaultStreamInterceptor [] : GoFunc)])
 
 /-- The raw fact behind `grpcConnOpts` (#81 group D, 2026-12-03, a definition; until then an opaque
@@ -721,16 +748,19 @@ def streamCloseOk (k : Loc) : IProp GF :=
     {{ RET #(); True }})
 
 /-- **`cc.mu`'s write side** (in an invariant, exchanged for the whole of `sc` by the writer,
-`connMuInv`): the current resolver wrapper (`γ.wrap`'s other half; `nil` while idle), the idle flag,
+`connMuInv`): the current resolver wrapper (`γ.wrap`'s other half; `nil` while idle; when not `nil`,
+the connection's, `ccrOk`, as `getTransportConn` reads it under `cc.mu` alone and locks its mutex:
+r12's caveat 1), the idle flag,
 the active calls, and the open streams: a map of streams each of which can be closed, or, once
 `Close` ran, `nil` for good (`grpcConnClosedRaw`) with `NewClient`'s token released (`γ.fresh`
 discarded): so the holder of the token (`grpcConnFresh`) knows the connection is open. -/
-def connMuW (conn : Loc) (γ : GrpcConnNames) : IProp GF :=
+def connMuW (conn : Loc) (γ : GrpcConnNames) (addrs : List GoString) : IProp GF :=
   iprop(∃ (rw : Loc) (idle : Bool) (n : w64),
     structFieldRef ClientConn go!"resolverWrapper" conn ↦ rw ∗
     structFieldRef ClientConn go!"idle" conn ↦ idle ∗
     structFieldRef ClientConn go!"activeCalls" conn ↦ n ∗
     dghostVar γ.wrap (DFrac.own (1 : Qp).half) rw ∗ ⌜idle = true → rw = null⌝ ∗
+    (⌜rw = null⌝ ∨ ccrOk rw conn addrs) ∗
     ((∃ (s : GoMap) (M : GMap Loc Unit),
         structFieldRef ClientConn go!"streams" conn ↦ s ∗ ⌜s ≠ zero_val GoMap⌝ ∗
         ownMap s (DFrac.own 1) M ∗ [∗map] k ↦ _u ∈ M, streamCloseOk k) ∨
@@ -747,14 +777,40 @@ service config; a reader, `GetMethodConfig`, reads it), whose writer exchanges t
 the write side (`connMuW`, `grpcConnMuN`), and the reader tokens the guard's allocation made, in an
 invariant a reader borrows one from (`grpcConnRdN`; the connection owns this stock,
 `notes/bounds-plan.md`: whether its count bounds the readers is the readers' proof's, group C). -/
-def connMuInv (conn : Loc) (γ : GrpcConnNames) : IProp GF :=
+def connMuInv (conn : Loc) (γ : GrpcConnNames) (addrs : List GoString) : IProp GF :=
   iprop(sync.isRWMutexGuard (structFieldRef ClientConn go!"mu" conn)
       (fun q => iprop(structFieldRef ClientConn go!"sc" conn ↦{DFrac.own q} null)) ∗
     inv (grpcConnMuN γ)
-      iprop(structFieldRef ClientConn go!"sc" conn ↦{DFrac.own 1} null ∨ connMuW conn γ) ∗
+      iprop(structFieldRef ClientConn go!"sc" conn ↦{DFrac.own 1} null ∨ connMuW conn γ addrs) ∗
     inv (grpcConnRdN γ) iprop(∃ n : Nat, [∗list] _x ∈ List.replicate n (),
       sync.ownRWMutex (structFieldRef ClientConn go!"mu" conn)
         (fun q => iprop(structFieldRef ClientConn go!"sc" conn ↦{DFrac.own q} null))))
+
+/-- **The connection's context `ctx` and its cancel function `cancel`** (persistent; #81 group D,
+2026-12-03, r12's caveat 3): what `NewClient`'s `context.WithCancel(context.Background())` returns
+(`wp_WithCancel_Background` at `PDone' := True`): a context with no values and no deadline, done only
+once canceled, and the function that cancels it (`Close`'s `defer cc.cancel()`); read by
+`getTransportConn` (`cc.ctx.Done()`) and `dialAddr` (`context.WithTimeout(cc.ctx, …)`). -/
+def connCtxOk (ctx : GoInterface) (cancel : GoFunc) : IProp GF :=
+  iprop(∃ (c : GoInterfaceOk) (γc : context.ContextNames), ⌜ctx = GoInterface.ok c⌝ ∗
+    context.isContext c { Values := ∅, Deadline := none, Done_gn := γc, PDone := iprop(True) } ∗
+    context.cancelSpec cancel γc iprop(True))
+
+instance connCtxOk_persistent (ctx : GoInterface) (cancel : GoFunc) :
+    Persistent (connCtxOk (GF := GF) ctx cancel) := by
+  unfold connCtxOk; infer_instance
+
+/-- **The dial facts a connection's attempts rely on** (pure; #81 group D, 2026-12-03, r12's caveat
+4), true of every connection `NewClient` returns: its transport credentials are grpc's insecure ones
+(`NewClient`'s premise `dialCredsInsecure`, and `validateTransportCredentials` fails on none), and no
+descriptor sets a credentials bundle, a dialer, a stats handler or a (de)compressor, so they keep
+`defaultDialOptions`' zero values (and `NewClient` is stuck on a stats handler or a compressor):
+`dialAddr` is stuck on other credentials, and with a custom dialer the peer would not be the
+`*net.TCPAddr` `grpcWrotePeer` states. -/
+def connDialFactsOk (d : dialOptions) : Prop :=
+  insecureCredsIs d.copts'.TransportCredentials' ∧ d.copts'.CredsBundle' = GoInterface.nil ∧
+    d.copts'.Dialer' = zero_val GoFunc ∧ d.copts'.StatsHandlers'.len = 0 ∧
+    d.compressorV0' = GoInterface.nil ∧ d.dc' = GoInterface.nil
 
 /-- **The client connection `conn` at the names `γ`** (persistent): the fields `NewClient` writes and
 nothing writes after (`↦□`: the target, of which the pin holds the rest, the parsed target, the
@@ -763,7 +819,19 @@ the keepalive parameters); the options' unary chain (`ics`, at most one), call o
 per-RPC credentials (`pcs`: with one, `pc`, its contract `Q` for `Ok`, saved at `γ.creds` as a
 predicate of the credentials' code, `credsYieldRaw`); the pin (`grpcConnPin`); the builder's contract
 at the parsed target with its state `S` (`connBuilderOk`); the state manager (`csMgrOk`); `cc.idleMu`
-(`connIdleInv`), `cc.mu` (`connMuInv`) and `cc.lceMu` (the last connection error). -/
+(`connIdleInv`), `cc.mu` (`connMuInv`) and `cc.lceMu` (the last connection error); the dial facts
+(`connDialFactsOk`: insecure transport credentials, no bundle, dialer, stats handler or compressor)
+and the context with its cancel function (`connCtxOk`).
+
+Known limits (#81 group D, 2026-12-03, r12's caveats 2 and 5, for group C's proofs): (2) a resolver
+wrapper's `resolver` field is held only by `cc.idleMu`'s invariant and only for the current wrapper
+(`connIdleInv`), so `ccResolverWrapper.resolveNow` (`model_clientconn.go:144-153`), which reads
+`ccr.resolver` under `cc.idleMu` for a wrapper `getTransportConn` read earlier, has no points-to for
+it once `Close` or idling replaced the wrapper: its proof needs the retired wrappers' fields kept in
+`connIdleInv` (each closed); (5) `cc.mu`'s reader tokens are a stock in a persistent invariant
+(`connMuInv`, `grpcConnRdN`) that any holder of `grpcConn` can open and drain, so nothing bounds the
+readers: only `GetMethodConfig` (`clientconn.go:605`) read-locks `cc.mu`, and its proof must take a
+token per reader from a bounded owner instead (`notes/bounds-plan.md`). -/
 def grpcConnCore (conn : Loc) (γ : GrpcConnNames) (addrs : List GoString) (ics : List GoFunc)
     (dopts : List GoInterface) (Ok : IProp GF → Prop) : IProp GF :=
   iprop(∃ (t : GoString) (pt : Target) (au : GoString) (d : dialOptions) (rb : GoInterface)
@@ -779,7 +847,7 @@ def grpcConnCore (conn : Loc) (γ : GrpcConnNames) (addrs : List GoString) (ics 
     structFieldRef ClientConn go!"cancel" conn ↦□ cancel ∗
     structFieldRef ClientConn go!"csMgr" conn ↦□ csm ∗
     structFieldRef ClientConn go!"keepaliveParams" conn ↦□ kp ∗
-    ⌜ics.length ≤ 1 ∧ d.unaryInt' = unaryIntOf ics⌝ ∗ d.callOptions' ↦*□ dopts ∗
+    ⌜ics.length ≤ 1 ∧ d.unaryInt' = unaryIntOf ics ∧ connDialFactsOk d⌝ ∗ d.callOptions' ↦*□ dopts ∗
     d.copts'.PerRPCCredentials' ↦*□ pcs ∗
     (⌜pcs = []⌝ ∨
       (∃ (pc : GoInterface) (Q : GrpcMd → IProp GF), ⌜pcs = [pc]⌝ ∗ perRPCCredsOk pc Ok Q ∗
@@ -787,9 +855,10 @@ def grpcConnCore (conn : Loc) (γ : GrpcConnNames) (addrs : List GoString) (ics 
       ⌜2 ≤ pcs.length⌝) ∗
     grpcConnPin conn γ ∗ connBuilderOk rb pt addrs S ∗ csMgrOk csm ∗
     sync.isMutex (structFieldRef ClientConn go!"idleMu" conn) (connIdleInv conn γ addrs S) ∗
-    connMuInv conn γ ∗
+    connMuInv conn γ addrs ∗
     sync.isMutex (structFieldRef ClientConn go!"lceMu" conn)
-      iprop(∃ e : GoInterface, structFieldRef ClientConn go!"lastConnectionError" conn ↦ e))
+      iprop(∃ e : GoInterface, structFieldRef ClientConn go!"lastConnectionError" conn ↦ e) ∗
+    connCtxOk ctx cancel)
 
 instance grpcConnPin_persistent (conn : Loc) (γ : GrpcConnNames) :
     Persistent (grpcConnPin (GF := GF) conn γ) := by
@@ -802,8 +871,8 @@ instance connBuilderOk_persistent (rb : GoInterface) (pt : Target) (addrs : List
 instance csMgrOk_persistent (csm : Loc) : Persistent (csMgrOk (GF := GF) csm) := by
   unfold csMgrOk; infer_instance
 
-instance connMuInv_persistent (conn : Loc) (γ : GrpcConnNames) :
-    Persistent (connMuInv (GF := GF) conn γ) := by
+instance connMuInv_persistent (conn : Loc) (γ : GrpcConnNames) (addrs : List GoString) :
+    Persistent (connMuInv (GF := GF) conn γ addrs) := by
   unfold connMuInv; infer_instance
 
 instance grpcConnCore_persistent (conn : Loc) (γ : GrpcConnNames) (addrs : List GoString)
@@ -812,7 +881,7 @@ instance grpcConnCore_persistent (conn : Loc) (γ : GrpcConnNames) (addrs : List
   unfold grpcConnCore
   constructor
   iintro ⟨%t, %pt, %au, %d, %rb, %ctx, %cancel, %csm, %kp, %pcs, %S, #H1, #H2, #H3, #H4, #H5, #H6,
-    #H7, #H8, #H9, %Hi, #H10, #H11, #H12, #H13, #H14, #H15, #H16, #H17, #H18⟩
+    #H7, #H8, #H9, %Hi, #H10, #H11, #H12, #H13, #H14, #H15, #H16, #H17, #H18, #H19⟩
   imodintro
   iexists t, pt, au, d, rb, ctx, cancel, csm, kp, pcs, S
   iframe #

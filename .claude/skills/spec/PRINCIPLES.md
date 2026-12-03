@@ -284,6 +284,13 @@ A spec that breaks one of these is wrong, whatever else it does well, and is not
   witness the invariant reads (pending into shot). Check every spec pair where one consumes a token and
   another a persistent fact the token releases. (`grpc.NewClient`'s `grpcConnFresh`, which let a client
   `Close` then `exitIdleMode` with the promise of no error; #81 7368216112, `notes/specs-only/ledger.md`.)
+- **Turning a sealed opaque into a public definition can make it forgeable from another object's
+  parts.** An opaque only its constructor's axiom makes names the object it was made for; once its
+  body is public, any proof can assemble it from whatever cells it holds. A definition that holds an
+  object's facts must tie every component to that object (its own pinned fields, or a value whose
+  identity names the cells, such as a closure over them), not to some cells with the right contents.
+  (`grpcConnOptsRaw`'s stream chain said only "some read-only cell holds `[si, default]`", so a second
+  connection's cells gave `conn1` its interceptor; #81 7370816601, `notes/axiom-review/grpc-d3-conn-review.md`.)
 - **Linearizability is the caller's atomic update, written in the triple**, not behind a helper
   definition, and in the shape of the closest sibling spec (a server operation and the client
   operation that calls it). (`put.md`, critique 4)
