@@ -14012,4 +14012,4 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   `i = ⟨perRPCCredential.ty.PointerType, #rc⟩` and applies the method specs directly (its two `wp_auto`s, which
   resolved the call, dropped). `InvDial.lean`: `perRPCCredsOk_pcRtsOk` (`perRPCCredsOk pc Ok Q ⊢ pcRtsOk pc`), for
   NewClient's proof. No spec text changes; no axiom or `sorry` added.
-- **Decision.** Decided by the grpc lead under the standing rule 7357657342 (a definition fix; no spec text change).
+- **Decision.** Decided by the grpc lead under the standing rule 7357657342 (a definition fix; no spec text change); OK by coordinator-E after its fresh review (#81 7385117866); review r17 SOUND (`notes/axiom-review/grpc-d6-perrpccreds-review.md`).
