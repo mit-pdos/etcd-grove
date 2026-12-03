@@ -63,7 +63,7 @@ variable [rem_sem : github_com.mit_pdos.etcd_grove.examples.lib.remote.Assumptio
 variable [NaInvG GF]
 
 /-- The per-request context of the lease checks, linked. -/
-theorem wp_reqCtxD : reqCtx.spec (GF := GF) (hG := hG) :=
+theorem wp_reqCtxD [HasExt reflectExt] : reqCtx.spec (GF := GF) (hG := hG) :=
   reqCtx.wp_proof context.WithTimeoutBackgroundMd.wp_proof context.wp_ErrAny
     etcd_auth.metadata.wp_AppendToOutgoingContext
 

@@ -35,6 +35,52 @@ One entry per defect, newest first, in this format:
   top-level statement changes.
 - **Decision.** Coordinator-E, #37 7390178391 (S5 approved, option B of the design note).
 
+## 2026-12-03: `metadata.rawMDAt` gives no bound on a `rawMD`'s rows, so `AppendToOutgoingContext`'s `len(md.added)+1` cannot be shown not to overflow (#81, helper ao of the grpc lead)
+
+- **Spec.** `metadata.rawMDAt` (`Proof/context/LibKeys.lean`), the contents of `metadata.builtRawMDRaw`, through it of
+  `metadata.outgoingHeld`, `outMD`, `outgoingCtxOk(C)`. Producers of a fresh `rawMD` (trust-boundary axioms):
+  `withVersion.spec`, `WithRequireLeader.spec` (both through grpc's `NewOutgoingContext`); `context.WithCancelValCtx.spec`
+  passes on the parent's value (the same `rawMD`). The proved producer: `metadata.AppendToOutgoingContext` (the
+  previous entry). Consumers: `FromOutgoingContext`'s proof, `InvHeader.outRawIs_of_outMD`.
+- **Defect.** grpc's `AppendToOutgoingContext` (`metadata/metadata.go:255`, v1.84.0) computes
+  `make([][]string, len(md.added)+1)`; at `len(md.added) = 2^63 - 1` the sum wraps negative and `make` panics (in Go
+  and in the model). `rawMDAt` holds the rows slice read-only (`↦*□`) with no length bound, and a persistent slice
+  points-to gives none (Perennial `SliceBounds.lean`'s header: `arrayIndexRef` may alias), so the proof cannot exclude
+  the panic. A fixed bound (`< 2^62`) does not propagate: each append adds a row.
+- **Evidence.** The proof of `metadata.AppendToOutgoingContext.wp_proof` (helper ao, 2026-12-03), stopped at the `+1`.
+- **Change.** `rawMDAt v M rows` gains `⌜(rows.length : Int) < maxAddr⌝` (`maxAddr = 2^47`). `AppendToOutgoingContext`
+  keeps it: the old rows are below `maxAddr`, so `len+1` does not overflow, and the new `added` slice is fully owned
+  when `make` returns it, so `ownSlice_length_lt_maxAddr_of_cells` bounds it before it is frozen. The trusted
+  producers now also claim the bound; each makes a `rawMD` with no rows (`added` nil):
+  `withVersion` (etcd `client/v3/ctx.go:41-51`, `d60ae0595`: both branches return
+  `metadata.NewOutgoingContext(ctx, md)`) and `WithRequireLeader` (`client/v3/ctx.go:28-38`: the same), where grpc's
+  `NewOutgoingContext` is `context.WithValue(ctx, mdOutgoingKey{}, rawMD{md: md})` (`metadata/metadata.go:243-245`,
+  v1.84.0: `added` is nil, `rows = []`). `context.WithCancelValCtx.spec` claims the bound of the value its parent
+  holds (its post's `outMD ctx' md` is its pre's `outMD inctx md`, the same value at the key). `FromOutgoingContext`
+  and `InvHeader` only read it.
+- **Decision.** grpc track lead under #81's standing rule 7357657342 (approval 2026-12-03; a fresh axiom review of the
+  producers is to be commissioned by the lead before queueing).
+
+## 2026-12-03: `metadata.AppendToOutgoingContext`'s spec cannot be proved: its pre does not give the context's innermost `*cancelCtx` (#81, helper ao of the grpc lead)
+
+- **Spec.** `Spec/google_golang_org/grpc/metadata/AppendToOutgoingContext.lean` (a trust-boundary axiom until this
+  change, grpc's `metadata.AppendToOutgoingContext` names-only). Callers: the `reqCtx`s of authwork, authlease and
+  `dist/client` (contexts from `WithTimeout(Background())`), grpcdriver's `meta` (a `WithCancel(Background())` context,
+  appended to in a loop). SpecPlan's counterpart `SpecPlan/Spec/google_golang_org/grpc/metadata/AppendToOutgoingContext.lean`
+  is not changed here.
+- **Defect.** The post claims `isContext ci {cd with Values := vs}` of the `*valueCtx` grpc's code makes
+  (`context.WithValue(ctx, mdOutgoingKey{}, rawMD{...})`), but no proof can derive it from `isContext ctx cd`: the new
+  context's `Value(&cancelCtxKey)` and `parentCancelCtx` run `context.value(ctx, &cancelCtxKey)`, which inspects
+  `ctx`'s dynamic type (a `*cancelCtx`, `*timerCtx` or `*valueCtx` answered without calling `ctx.Value`), and
+  `isContext` does not describe it. Perennial's `isContext_valueCtx` needs `innerCancelCtx ctx cd`.
+- **Evidence.** The attempt to prove the axiom over the translated body (helper ao, 2026-12-03; Perennial
+  `ValueCtxContext.lean`'s file header says why `isContext` alone does not suffice).
+- **Change.** The pre gains `context.innerCancelCtx ctx cd` (persistent), and the post `context.innerCancelCtx ci cd`
+  (the result's innermost `*cancelCtx` is `ctx`'s: callers that append again, as grpcdriver's loop, need it). The
+  callers discharge the new premise: the `reqCtx`s from `WithTimeoutBackgroundMd`'s post (through
+  `client.wp_WithTimeout_bgMdI`, the previous entry), `meta` from `WithCancel`'s `isCancelCtxCtx`
+  (`innerCancelCtx_cancelCtx`). Then `AppendToOutgoingContext` is translated with its body and the axiom proved.
+- **Decision.** grpc track lead under #81's standing rule 7357657342.
 ## 2026-12-03: `grpc.NewClient.spec` is unprovable for a dial resolver's target that `url.Parse` rejects and a default scheme `url.Parse`'s model excludes (#81, helper nc of the grpc lead)
 
 - **Spec.** `Spec/google_golang_org/grpc/NewClient.lean` (the axiom `grpc.NewClient.wp_proof`), its resolver arm
