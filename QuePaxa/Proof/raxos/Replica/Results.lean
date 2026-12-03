@@ -67,7 +67,7 @@ theorem New.wp_proof [hyp.MapSpecs GF] [hyp.GrpcSpecs GF]
     New.spec (GF := GF) (hG := hG) :=
   wp_New NewProxy.wp_proof
 
-theorem Server.NetworkInit.wp_proof [hyp.GrpcSpecs GF]
+theorem Server.NetworkInit.wp_proof [ThreadBoundLe GF (2 ^ 30)] [hyp.GrpcSpecs GF]
     [hyp.RandHyp GF] [hyp.PrintlnHyp GF] [hyp.PbSpecs GF]
     [_root_.Perennial.bufio.Assumptions] [_root_.Perennial.io.Assumptions] [errors.Assumptions] :
     Server.NetworkInit.spec (GF := GF) (hG := hG) :=
