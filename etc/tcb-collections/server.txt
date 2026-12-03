@@ -44,7 +44,6 @@ axiom context.WithValue.wp_proof
 axiom context.madeCancelCtx_of_isCancelCtx
 axiom fmt.SscanfWalName.wp_proof
 axiom go_humanize.Bytes.wp_proof
-axiom hsEncC_ok
 axiom http.CloseIdleConnections_ok
 axiom http.Error_ok
 axiom http.Flush_ok
@@ -139,7 +138,6 @@ opaque auth.userEncode
 opaque authRecordsFit
 opaque backend.readerStreams
 opaque context.madeCancelCtxRaw
-opaque hsDecode
 opaque http.bodyReader
 opaque http.bodyStreamRaw
 opaque http.httpProtoAtRaw

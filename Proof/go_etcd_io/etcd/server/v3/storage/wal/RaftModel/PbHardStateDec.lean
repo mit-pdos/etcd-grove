@@ -5,9 +5,9 @@ and `walpb.Record`'s.
 
 - `hsDecodeInto c bs`: `Wire.lean`'s decoder (`Wire.decode hsSchema`) merged into a hard state holding
   `c` (`hsMerge`: each known record in input order, a scalar's last one winning; the unknown fields
-  appended as the decoder leaves them); `hsDecodeC bs` from the empty hard state (`proto.Unmarshal`).
-  (Unlike `Entry`'s, the registered instance's decoder `hsDecode` is still opaque, its round trip the
-  axiom `hsEncC_ok`: `hsDecodeC` is not yet related to it.)
+  appended as the decoder leaves them); `hsDecodeC bs` from the empty hard state (`proto.Unmarshal`),
+  whose model is the registered instance's decoder `hsDecode` (all defined in `PbHardState.lean`, with
+  the round trip `hsDecodeC_hsEnc`, since 2026-12-03).
 - `hsDecStep c num wt bs`: one record's value (`PbModelDecodeField`), after its tag;
   `hsDecodeInto_step` is the decoder's loop body over it.
 - `hsDecSt l c`: a `*raftpb.HardState` at `l` holding `c` while it is decoded, owned whole (its scalar
@@ -34,31 +34,6 @@ open Iris Iris.BI go_etcd_io.raft.v3 PbDec
 
 section pure
 variable [GooseExts]
-
-/-- A known record's value written into the hard state (`PbModelDecodeField`'s three known cases: a
-varint numbered 1 (`Term`), 2 (`Vote`) or 3 (`Commit`)). -/
-def hsApplyK (c : WalHsC) (p : Nat × Wire.FVal) : WalHsC :=
-  { c with
-    term := ((Wire.lastVarint [p] 1).map (BitVec.ofNat 64)).or c.term
-    vote := ((Wire.lastVarint [p] 2).map (BitVec.ofNat 64)).or c.vote
-    commit := ((Wire.lastVarint [p] 3).map (BitVec.ofNat 64)).or c.commit }
-
-/-- **Decoded records and unknown fields merged into `c`**: the records in order, the unknown fields
-appended. -/
-def hsMerge (c : WalHsC) (p : List (Nat × Wire.FVal) × List w8) : WalHsC :=
-  { p.1.foldl hsApplyK c with uf := c.uf ++ p.2 }
-
-/-- **`bs` decoded into a hard state holding `c`** (protobuf-go's `unmarshalPointer`, merging), or
-`none` where it errs. -/
-def hsDecodeInto (c : WalHsC) (bs : List w8) : Option WalHsC :=
-  (Wire.decode hsSchema bs).map (hsMerge c)
-
-/-- The empty entry (`HardState{}`). -/
-def hsEmpty : WalHsC := ⟨none, none, none, []⟩
-
-/-- **`proto.Unmarshal` into a `raftpb.HardState`**: what the hard state then holds exactly, or `none` where
-it returns an error. -/
-def hsDecodeC (bs : List w8) : Option WalHsC := hsDecodeInto hsEmpty bs
 
 /-- One record's value, after its tag numbered `num` of wire type `wt` (`PbModelDecodeField`): a
 known one written into the hard state, any other one skipped and kept in the unknown fields (its tag

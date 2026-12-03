@@ -14,7 +14,6 @@
 roots ^WalTester/Proof/github_com/mit_pdos/etcd_grove/examples/etcd/wal/TopLevelRobustness\.lean$
 axiom Perennial.runtime.initFuncsOk
 axiom fmt.SscanfWalName.wp_proof
-axiom hsEncC_ok
 axiom pbEntryC_reg
 axiom pbHsC_reg
 axiom pbRecordC_reg
@@ -25,6 +24,5 @@ axiom prometheus.NewHistogram.wp_proof
 axiom snapEncC_ok
 axiom strings.ToLower.wp_proof
 axiom time.Time.Format.wp_proofBroken
-opaque hsDecode
 opaque pbModelOf
 opaque snapDecode

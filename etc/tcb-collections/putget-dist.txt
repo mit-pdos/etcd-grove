@@ -44,7 +44,6 @@ axiom grpc.NewClient.wp_proof
 axiom grpc.WithKeepaliveParams.wp_proof
 axiom grpcConn
 axiom grpcConn_persistent
-axiom hsEncC_ok
 axiom http.CloseIdleConnections_ok
 axiom http.Flush_ok
 axiom http.NewRequest_ok
@@ -152,7 +151,6 @@ opaque grpcRepModelOf
 opaque grpcRepliesFit
 opaque grpcReqModelOf
 opaque grpcSrvPI
-opaque hsDecode
 opaque http.httpProtoAtRaw
 opaque http.netErrRaw
 opaque http.reqCtxRaw
