@@ -12,7 +12,7 @@ the translated initializers (`errTooMany`, an `errors.New` error; `typeToMessage
 `endpointsMap` (then the registry's mutex is made, with the map empty), `logger.go`'s sets grpc's logger (`grpclog.SetLoggerV2`, translated
 since #81 D6, 2026-12-02: its proof, through the package state), `watcher.go`'s stores in
 `fatalOnDecodeError` whether `KUBE_PANIC_WATCH_DECODE_ERROR` parses as true (`os.Getenv` and
-`strconv.ParseBool`: the trust-boundary axiom `os.Getenv.wp_proof`, and `strconv.ParseBool.wp_proof`, proved
+`strconv.ParseBool`: `os.Getenv`'s linked proof `os.Getenv.wp_linked`, and `strconv.ParseBool.wp_proof`, proved
 over Perennial's translation since 2026-11-20).
 -/
 module
@@ -67,6 +67,7 @@ public import Proof.path.Init
 public import Perennial.Proof.context.NewErrorString
 public import Perennial.Proof.errors.NewVar
 public import Perennial.Proof.sync.atomic.Link
+public import Proof.os.PkgInit
 
 @[expose] public section
 

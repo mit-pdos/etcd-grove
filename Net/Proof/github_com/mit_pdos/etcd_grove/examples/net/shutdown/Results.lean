@@ -170,7 +170,7 @@ theorem shutdown_crash_safety_bounded [lctx : GoLocalContext] [sem : go.Semantic
     unfold nodeStart
     isplitl []
     · -- the node: its host is `h`
-      iintro %L %_ %_ - Hgs
+      iintro %L %_ %_ %_ - Hgs
       rw [H0.packageState]
       imodintro
       simp only []
@@ -182,15 +182,15 @@ theorem shutdown_crash_safety_bounded [lctx : GoLocalContext] [sem : go.Semantic
       ipureintro; exact HGp
     iempintro
   · -- every generation of the node: its boot program, and its next precondition
-    intro hG _ _ i e σ Hes Hlctx
-    obtain ⟨G, ⟨Lexts, Llctx, Lheap, Lgs, Lthr, Lcr⟩⟩ := hG
+    intro hG _ _ i e σ Hes Hlctx _
+    obtain ⟨G, ⟨Lexts, Llctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩ := hG
     have Hnode : i = 0 ∧ e = boot_node ∧ σ = σ0 := by
       match i, Hes with
       | 0, Hes => cases Hes; exact ⟨rfl, rfl, rfl⟩
     obtain ⟨rfl, rfl, rfl⟩ := Hnode
     rw [H0.goLctx] at Hlctx
     subst Hlctx
-    letI hG : HeapGS .hasLC GF := ⟨G, ⟨Lexts, Llctx, Lheap, Lgs, Lthr, Lcr⟩⟩
+    letI hG : HeapGS .hasLC GF := ⟨G, ⟨Lexts, Llctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩
     unfold nodePre
     iintro ⟨⟨%γm, #Hinvs⟩, #Hplan, Hgs⟩ _
     imodintro

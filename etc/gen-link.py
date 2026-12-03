@@ -672,7 +672,9 @@ EXTRA_IMPORTS = {"--consistency": ["Perennial.Proof.strings.Link"],
                  "--k8s": ["Proof.go_etcd_io.etcd.client.v3.ClientPutGet",
                            "Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.CallsLinked"],
                  # (Q8 stage 1, slice 4) Perennial's `time.Sleep` (`traceReceiveMessage`, `=` callee)
-                 "--raft": ["Perennial.Proof.time.Link", "Perennial.Proof.strings.Link"],
+                 # (pb37-pbmsg, 2026-12-03) Perennial's `sync/atomic` (`Entry.PbModelSize`'s size cache)
+                 "--raft": ["Perennial.Proof.time.Link", "Perennial.Proof.strings.Link",
+                            "Perennial.Proof.sync.atomic.Link"],
                  # (fmt stage 1, 2026-11-24) Perennial's `strings.Join` (raft's `strings.Join`, `=` callee)
                  "--raft-tla": ["Perennial.Proof.strings.Link"],
                  "--raft-witness": ["Perennial.Proof.strings.Link"],

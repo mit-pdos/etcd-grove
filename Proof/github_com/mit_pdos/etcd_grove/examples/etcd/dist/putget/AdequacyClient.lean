@@ -51,15 +51,16 @@ theorem client_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantic
     [_root_.Perennial.errors.Assumptions] [go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Assumptions]
     (Hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
     (client : GoString) (hlc : client.length + 1 < 2 ^ 63) (σc : state)
+    (Hbl : σc.env go!"GRPC_BINARY_LOG_FILTER" = go!"")
     [G : GooseGlobalGS .hasLC putgetGF] [π : NetProtoGS] (Γ : etcd_dist.DistView) (mid : w64) :
     DistBootWpST putgetThreads putgetSteps (bootClient client) σc (clientShareIf (GF := putgetGF) client Γ mid) := by
-  intro hG hGG hL hrb hT
+  intro hG hGG hL hE hrb hT
   unfold putgetSteps at hrb
   unfold putgetThreads at hT
-  obtain ⟨G', ⟨fl, lc, nh, gs, th, cr⟩⟩ := hG
+  obtain ⟨G', ⟨fl, lc, ev, nh, gs, th, cr⟩⟩ := hG
   simp only at hGG hL
   subst hGG hL
-  letI hG : HeapGS .hasLC putgetGF := ⟨G', ⟨fl, lc, nh, gs, th, cr⟩⟩
+  letI hG : HeapGS .hasLC putgetGF := ⟨G', ⟨fl, lc, ev, nh, gs, th, cr⟩⟩
   haveI := etcdFsSemOk
   haveI : ThreadBoundLe putgetGF (2 ^ 30) := ⟨Nat.le_trans (Nat.le_of_eq hT) (by decide)⟩
   iintro Hshare - Hgs Htok
@@ -78,7 +79,7 @@ theorem client_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantic
   imodintro
   -- `putget.initialize' #()`
   unfold bootClient
-  wp_apply (github_com.mit_pdos.etcd_grove.examples.etcd.dist.putget.wp_initialize' Hfips _
+  wp_apply (github_com.mit_pdos.etcd_grove.examples.etcd.dist.putget.wp_initialize' Hfips ((congrFun hE _).trans Hbl) _
     github_com.mit_pdos.etcd_grove.examples.etcd.dist.putget.getIsPkgInit_wf) $$ [Hown Hns]
     as ⟨-, #Hpkg⟩
   · iframe

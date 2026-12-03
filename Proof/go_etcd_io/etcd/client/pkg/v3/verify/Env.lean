@@ -11,18 +11,20 @@ their checks, which panic outside the apply loop or on an inconsistent backend. 
 it unset; only etcd's test helpers (`client/pkg/testutil/before.go`,
 `tests/framework/integration/testing.go`) set it.
 
-An environment premise, as Perennial's `crypto.fips140.GodebugFips140Off`
-(`TrustedCode/crypto/fips140.lean`: an opaque `godebugFips140` and a definition over it):
+An initial-state assumption, over the process environment (#80, env80 2026-12-02: Perennial's `state.env`,
+`goEnv`):
 
-* `etcdVerifyEnv` (opaque): the value `os.Getenv("ETCD_VERIFY")` returns in the run (`""` when
-  unset). `os.Getenv`'s spec (`Spec/os/Getenv.lean`, an axiom) returns exactly it for that key.
-* `EtcdVerifyOff` (a definition): that value enables no check (`etcdVerifyOffValue`). A plain
-  premise `(HEnv : EtcdVerifyOff)` of each closed theorem that starts a server; the checks
-  (`verify.IsVerificationEnabled`, the backend's lock checks, `VerifyBackendConsistency`) are proved
-  under it, and the specs that need it carry it as `⌜EtcdVerifyOff⌝`.
-* `etcdVerifyOffValue_unset`: the premise is satisfiable: the value of an unset variable, `""`,
-  enables no check.
+* `EtcdVerifyOff` (a definition, of a process: it takes the process's `HeapGS`): the process's value
+  of `ETCD_VERIFY` (`goEnv`, `""` when unset), which `os.Getenv("ETCD_VERIFY")` returns
+  (`Spec/os/Getenv.lean`), enables no check (`etcdVerifyOffValue`). The closed theorems that start a
+  server state the plain per-machine initial-state assumption `σ.env go!"ETCD_VERIFY" = go!""`; each node's proof derives
+  `EtcdVerifyOff` from it (the adequacy theorems' `goose_env = σ.env`, `etcdVerifyOff_of_env`). The
+  checks (`verify.IsVerificationEnabled`, the backend's lock checks, `VerifyBackendConsistency`) are
+  proved under it, and the specs that need it carry it as `⌜EtcdVerifyOff⌝`.
+* `etcdVerifyOffValue_unset`: the value of an unset variable, `""`, enables no check.
 
+Until 2026-12-02: `EtcdVerifyOff` was over the opaque `etcdVerifyEnv`, one value for every read of a run
+and every machine, which the axiom `os.Getenv.wp_proof` returned (offness only).
 Until 2026-11-25: an axiomatized proposition of the program, `verifyEnvOff e`, and its token in the
 logic, the axiomatized `envVerifyOffTok` (`envVerifyOff := □ envVerifyOffTok`), handed out by program
 start (`goose_adequacy_start`) under `verifyEnvOff e`; no witness could satisfy an axiom constant
@@ -31,6 +33,7 @@ start (`goose_adequacy_start`) under `verifyEnvOff e`; no witness could satisfy 
 module
 
 public import Perennial.GooseLang.Lang
+public import Perennial.GooseLang.Lifting
 public import Perennial.ProgramLogic.Bounds
 public import Proof.strings.Lower
 
@@ -41,16 +44,6 @@ noncomputable section
 namespace Perennial
 namespace EtcdGrove
 
-/-- **The value of `ETCD_VERIFY` in the run** (`""` when the variable is unset): what
-`os.Getenv("ETCD_VERIFY")` returns (`os.Getenv`'s spec). The model has no process environment, so
-the value is a constant: one value for every read of a run, and for every machine of a deployment,
-as Perennial's `godebugFips140` for `GODEBUG`. Faithful as long as no code of the run sets the
-variable: Go's `os.Getenv` reads the process's copy of its initial environment, which only
-`os.Setenv`/`Unsetenv`/`Clearenv` change, and none of them has a spec here, so no verified code
-calls them (`notes/axiom-review/getenv-etcd-verify.md`). A process environment in `os`'s semantics
-(per process, with `Setenv`) is deferred. -/
-opaque etcdVerifyEnv : GoString
-
 /-- **A value of `ETCD_VERIFY` that enables no check** (etcdstorage, 2026-11-20): its lower-case form
 (`strings.ToLower`, as `verify.getEnvVerify` takes it; `strings.lowersTo`) is none of `all`,
 `assert`, `lock`. -/
@@ -58,16 +51,25 @@ def etcdVerifyOffValue (v : GoString) : Prop :=
   strings.lowersTo v go!"all" = false ∧ strings.lowersTo v go!"assert" = false ∧
     strings.lowersTo v go!"lock" = false
 
-/-- **`ETCD_VERIFY` disables etcd's runtime checks for the run** (an environment premise of each
-closed theorem that starts a server, as `crypto.fips140.GodebugFips140Off`): the run's value of the
-variable (`etcdVerifyEnv`, `""` when unset) enables no check. Go evidence:
-`examples/sweeprepairs/b1` (`TestB4Startup`, `TestB4Off`, `TestB4On`). -/
-def EtcdVerifyOff : Prop := etcdVerifyOffValue etcdVerifyEnv
+/-- **`ETCD_VERIFY` disables etcd's runtime checks in this process** (#80, env80 2026-12-02): the
+process's value of the variable (`goEnv`, `""` when unset; its machine's `state.env`) enables no check.
+Go evidence: `examples/sweeprepairs/b1` (`TestB4Startup`, `TestB4Off`, `TestB4On`). -/
+def EtcdVerifyOff {GF : Iris.BundledGFunctors} {hlc : Iris.HasLC} [GooseExts] [GooseSemantics] [GooseInterp]
+    [hG : HeapGS hlc GF] : Prop :=
+  etcdVerifyOffValue (goEnv (GF := GF) go!"ETCD_VERIFY")
 
-/-- **The premise is satisfiable**: the variable unset (`os.Getenv` returns `""`) enables no
+/-- **The initial-state assumption is satisfiable**: the variable unset (`os.Getenv` returns `""`) enables no
 check. -/
 theorem etcdVerifyOffValue_unset : etcdVerifyOffValue go!"" := by
   unfold etcdVerifyOffValue; decide
+
+/-- **`EtcdVerifyOff` from the statements' initial-state assumption**: a process whose environment leaves
+`ETCD_VERIFY` empty (the closed theorems' `σ.env go!"ETCD_VERIFY" = go!""`, through the adequacy
+theorems' `goose_env = σ.env`). -/
+theorem etcdVerifyOff_of_env {GF : Iris.BundledGFunctors} {hlc : Iris.HasLC} [GooseExts] [GooseSemantics]
+    [GooseInterp] [hG : HeapGS hlc GF] (h : goEnv (GF := GF) go!"ETCD_VERIFY" = go!"") :
+    EtcdVerifyOff (GF := GF) := by
+  unfold EtcdVerifyOff; rw [h]; exact etcdVerifyOffValue_unset
 
 end EtcdGrove
 end Perennial

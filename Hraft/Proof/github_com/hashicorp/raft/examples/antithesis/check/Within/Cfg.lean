@@ -164,7 +164,16 @@ set_option maxHeartbeats 8000000 in
 theorem logDelete_cfg {n : Str} {ev : Event} : OkP (s.logDelete n ev) (CfgOf s.cfg) := by
   unfold State.logDelete
   okp
-  all_goals cfg_close
+  -- `deleteSuffix`'s successors first: `cfg_close` tries `storeEntries`' before, and its `‹_›`
+  -- fails here only after ~4s a goal (24 goals, profiled 2026-12-02)
+  all_goals first
+    | cfg_base
+    | (apply CfgOf.some'
+       (try simp only [State.remember_cfg, State.restartAs_cfg, State.restart_cfg, pure_ok,
+         Except.ok.injEq, Option.some.injEq, reduceCtorEq] at *)
+       (try subst_vars)
+       exact witnesses_cfg (fun _ => deleteSuffix_cfg) _ ‹_› _ rfl)
+    | cfg_close
 
 theorem role_cfg {n : Str} {ev : Event} : OkP (s.role_ n ev) (CfgOf s.cfg) := by
   unfold State.role_

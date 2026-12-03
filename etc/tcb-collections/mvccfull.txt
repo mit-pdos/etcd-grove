@@ -11,7 +11,6 @@
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/mvccfull/(Link|Results)\.lean$
 axiom Perennial.go_etcd_io.etcd.client.v3.initFuncsOk
 axiom Perennial.google_golang_org.grpc.grpclog.initFuncsOk
-axiom Perennial.google_golang_org.grpc.internal.binarylog.initFuncsOk
 axiom Perennial.google_golang_org.grpc.internal.binarylog.opaqueInitsOk
 axiom Perennial.runtime.GOARCH_amd64
 axiom Perennial.runtime.GOOS_linux
@@ -26,7 +25,6 @@ axiom go_humanize.Bytes.wp_proof
 axiom goose_adequacy_start
 axiom httpProtoFree
 axiom lease.Lease.expired.wp_proof
-axiom os.Getenv.wp_proof
 axiom os.Getpagesize.wp_proof
 axiom prometheus.NewCounter.wp_proof
 axiom prometheus.NewGauge.wp_proof
@@ -45,7 +43,6 @@ axiom strings.ToLower.wp_proof
 axiom zap.Stack.wp_proof
 opaque apply.semverIsCore
 opaque apply.semverValid
-opaque etcdVerifyEnv
 opaque lease.leaseEnc
 opaque lease.leasesNoExpiry
 opaque mvcc.kvEncode

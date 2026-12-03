@@ -79,7 +79,7 @@ theorem remote_robust (addrs : List GoString) (nodes : List (Expr × state)) (g 
         ([∗list] a ∈ baddrs, budUnits (Gg := G) a N) -∗
         (∀ R : RBase netGF St I I O, |={⊤}=> [∗list] a ∈ addrs, remoteAddr (Gg := G) R a) ={⊤}=∗
         ∃ Ps : Nat → IProp netGF,
-          ⌜∀ (i : Nat) (m : Expr × state), nodes[i]? = some m → DistBootWp m.1 (Ps i)⌝ ∗
+          ⌜∀ (i : Nat) (m : Expr × state), nodes[i]? = some m → DistBootWp m.1 m.2 (Ps i)⌝ ∗
           [∗list] i ↦ _m ∈ nodes, Ps i) :
     DistDeploy addrs nodes g → Robust [] nodes g threads bound := by
   refine robust_of_distProto addrs nodes g threads bound ?_
@@ -103,7 +103,7 @@ theorem remote_robustRB {GF : BundledGFunctors} [GooseGpreS GF] (addrs : List Go
         ([∗list] a ∈ baddrs, budUnits (Gg := G) a N) -∗
         (∀ R : RBase GF St I I O, |={⊤}=> [∗list] a ∈ addrs, remoteAddr (Gg := G) R a) ={⊤}=∗
         ∃ Ps : Nat → IProp GF,
-          ⌜∀ (i : Nat) (m : Expr × state), nodes[i]? = some m → DistBootWpG m.1 (Ps i)⌝ ∗
+          ⌜∀ (i : Nat) (m : Expr × state), nodes[i]? = some m → DistBootWpG m.1 m.2 (Ps i)⌝ ∗
           [∗list] i ↦ _m ∈ nodes, Ps i) :
     DistDeploy addrs nodes g → Robust [] nodes g threads bound := by
   refine robust_of_distProtoRB (GF := GF) addrs nodes g threads bound ?_

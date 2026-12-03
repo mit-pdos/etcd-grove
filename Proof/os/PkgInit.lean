@@ -254,6 +254,17 @@ theorem args_of_pkgInit : isPkgInit (PROP := IProp GF) pkg_id.os ⊢
   iintro ⟨-, -, -, -, -, -, He⟩
   iexact He
 
+/-- (env80, 2026-12-02) `internal/testlog`'s `isPkgInit`, from `os`'s (`os` imports it): what
+`os.Getenv`'s spec takes. -/
+theorem testlog_of_isPkgInit :
+    isPkgInit (PROP := IProp GF) pkg_id.os ⊢
+      isPkgInit (PROP := IProp GF) pkg_id.internal.testlog := by
+  iintro #Hpkg
+  ihave #Hdeps := isPkgInit_unfold_deps pkg_id.os $$ Hpkg
+  isimp only [isPkgInitDeps] at Hdeps
+  icases Hdeps with ⟨-, -, -, -, -, -, #Ht, -⟩
+  iexact Ht
+
 end os
 
 end init

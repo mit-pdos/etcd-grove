@@ -101,6 +101,11 @@ theorem wr_rem_sub (a w cs : Nat) (h : w + cs ≤ a) :
 theorem wr_sintNat_succ (j : w64) (h0 : 0 ≤ sint.Z j) (h : sint.nat j < 2 ^ 62) : sint.nat (j + W64 1) = sint.nat j + 1 := by
   word
 
+/-- A word whose value is below `2 ^ 63` is non-negative as a signed integer (stated apart: in the
+write loop's context its `split <;> omega` took 21s, profiled 2026-12-02). -/
+theorem wr_toInt_nonneg {v : w64} {x : Nat} (ht : v.toNat = x) (h : x < 2 ^ 63) : 0 ≤ v.toInt := by
+  rw [BitVec.toInt_eq_toNat_cond]; split <;> omega
+
 /-- `slotsOwn`'s cells and page-cache bytes apart. -/
 theorem slotsOwn_split (b : Loc) (l : Nat) (p : BFile) (S : List Nat) (g : Nat → List w8) :
     slotsOwn (GF := GF) (some (b, l) : MapSt) p S g ⊣⊢
@@ -501,7 +506,7 @@ theorem Tx.write_ext_gen (hLogger : DB.Logger.spec (GF := GF) (hG := hG))
         iapply hgc.2; iframe
       have h0 : 0 ≤ (W64 ((4096 * c.1.toNat + w : Nat) : Int)).toInt := by
         have : 4096 * c.1.toNat + w < 2 ^ 63 := by omega
-        rw [BitVec.toInt_eq_toNat_cond]; split <;> omega
+        exact wr_toInt_nonneg htn this
       -- in crash mode: the chunk inside the file, in the page's slots
       have hcrc : K.p.cs ≠ none →
           (W64 ((4096 * c.1.toNat + w : Nat) : Int)).toNat + (bytesAt c.2.2 w cs).length ≤ om2.size ∧
@@ -656,7 +661,8 @@ theorem Tx.write_ext_gen (hLogger : DB.Logger.spec (GF := GF) (hG := hG))
           have hmbv : maxBytes = 0xffffffff000 := rfl
           rw [hmbv] at hmb hc2 Hom2mb
           rw [← Hsz3]; unfold pwSize
-          split <;> omega
+          split <;> (rename_i hsp; omega_only [hsp, hmb, hc2, Hom2mb, Hom2z, Hjz, Hom2w, Hom2b, Hjs1,
+            Hjs2, Hom2a])
         iright
         isplitr
         · ipureintro; exact fun h => nomatch h
@@ -749,8 +755,9 @@ theorem Tx.write_ext_gen (hLogger : DB.Logger.spec (GF := GF) (hG := hG))
           rw [hj1, hm3.1]
           iframe
           ipureintro
-          refine ⟨by word, by omega, hm3.2.trans Hom2m, by omega, by omega, ?_, by omega,
-            hwrIn Lw2 HLw2⟩
+          refine ⟨by word, by omega_only [Hjn], hm3.2.trans Hom2m, by omega_only [Hjs1, Hom2a, hsz3'],
+            by omega_only [hsz3e, Hom2b, hcin, hclen, hend], ?_,
+            by omega_only [hsz3e, Hom2z, Hjz, hend, hclen], hwrIn Lw2 HLw2⟩
           intro e he
           rw [List.take_add_one, Hc, Option.toList_some] at he
           rcases List.mem_append.1 he with he | he
