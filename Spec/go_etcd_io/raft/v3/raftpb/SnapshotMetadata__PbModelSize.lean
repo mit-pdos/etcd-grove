@@ -2,7 +2,7 @@
 `(*raftpb.SnapshotMetadata).PbModelSize(cached)` (the protobuf model's size method, `pbmodel_gen.go`; #37
 stage S3d) on a `*SnapshotMetadata` at `dq` holding exactly `m` (`smPtsCC`, its conf state at its content:
 `csOptCC`), its size cache in its `protobuf` invariant (`pbMsg`, the cache mode `Any`): uncached, it
-returns `m`'s size (`metaSize`, the length of `smEncC m`: the conf state as a length-delimited record of
+returns `m`'s size (`metaSize`, the length of `metaEncC m`: the conf state as a length-delimited record of
 its size, by `ConfState.PbModelSize` uncached too, `Index`, `Term`, the unknown fields) and stores the
 cache; cached, it returns the cache minus one if the cache is above 0, else recomputes with the conf
 state's size cached too, so nothing is claimed of its result. The size is claimed only below `2^63`, as

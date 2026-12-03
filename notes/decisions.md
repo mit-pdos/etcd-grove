@@ -43304,9 +43304,11 @@ no instance defines it and no proof can make it; only `SizePbFresh` introduces i
   encoding's length (`lenCheck`). MergeFrom's loop allocates a fresh `ConfChangeSingle{}` per source
   change (`ccsDecSt_zero`), merges into it and appends it; Clone as `ConfChange`'s.
 - **`ConfState`, `SnapshotMetadata`, `Snapshot`: `PbModelSize` and `PbModelAppend`.** New encoders at the
-  content (`csEncC`, `smEncC`, `snapEncC`: S1's `csEncRaw`/`metaEncRaw`/`snapEncRaw` with the nested
+  content (`csEncC`, `metaEncC`, `snapEncC`: S1's `csEncRaw`/`metaEncRaw`/`snapEncRaw` with the nested
   levels encoded by their own), with `…_unfold` (as the generated append writes them) and `…_length` (the
-  `PbContent.lean` sizes `csSize`/`metaSize`/`snapSize`). `ConfState` has four range loops (unpacked
+  `PbContent.lean` sizes `csSize`/`metaSize`/`snapSize`). `csEncC`, `metaEncC`, `snapEncC` and their length
+  lemmas were rafthttp's (`PerTypeMessage.lean`, S2's message encoder): moved down into raft, unchanged,
+  which rafthttp now imports. `ConfState` has four range loops (unpacked
   repeated `uint64`s) and a `bool` through `pbcodec.EncodeBool` (new spec and proof in `Net/`). The nested
   conf state is `csOptCC`'s disjunction (at `dq` with `AutoLeave` unknown, or frozen with it set): each
   method's spec is over `csPtsCC` at any fraction, so both arms run the same calls. `Snapshot.PbModelAppend`

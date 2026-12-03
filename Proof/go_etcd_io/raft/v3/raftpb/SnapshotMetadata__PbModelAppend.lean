@@ -4,7 +4,7 @@ as its size `k` (`ConfState.PbModelSize(cached)`), its tag, `k` as a varint, its
 (`ConfState.PbModelAppend`) and the check that the encoding has `k` bytes (uncached it passes, `k` the conf
 state's size below `2^63` by the premise; cached a mismatch is the size-mismatch error, else the check has
 shown `k` the encoding's length); then `Index`, `Term` as tags and varints and the unknown fields:
-`smEncC` (`smEncC_unfold`). As `ConfChangeV2`'s.
+`metaEncC` (`metaEncC_unfold`). As `ConfChangeV2`'s.
 -/
 module
 
@@ -146,7 +146,7 @@ theorem raftpb.SnapshotMetadata.PbModelAppend.wp_proof
            iunfold csOptCC
            first | (ileft; iexact Hc) | (iright; iexact Hc))
     ileft
-    rw [smEncC_unfold]
+    rw [metaEncC_unfold]
     simp only [Wire.tag, List.append_assoc, List.append_nil]
     iframe
 

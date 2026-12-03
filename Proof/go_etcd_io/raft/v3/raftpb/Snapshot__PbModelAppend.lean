@@ -111,7 +111,7 @@ theorem raftpb.Snapshot.PbModelAppend.wp_proof
     ihave Hk := sliceKeep_trans b _ b5 Hwf.1 $$ [$Hk $Hk1]
     ihave %Hb5l := ownSlice_len _ _ _ $$ Hb
     wp_auto
-    have hlb : sint.Z b4.len + (smEncC mm).length = sint.Z b5.len := by
+    have hlb : sint.Z b4.len + (metaEncC mm).length = sint.Z b5.len := by
       obtain ⟨h2, h2'⟩ := Hb4l
       obtain ⟨h3, h3'⟩ := Hb5l
       simp only [List.length_append] at h2 h3
@@ -135,7 +135,7 @@ theorem raftpb.Snapshot.PbModelAppend.wp_proof
       cases cached
       · exfalso
         have hk := Hkk rfl hms
-        exact hm (lenCheck_ne b5.len b4.len k _ hlb Hb4l.2 (by rw [smEncC_length]; exact hk))
+        exact hm (lenCheck_ne b5.len b4.len k _ hlb Hb4l.2 (by rw [metaEncC_length]; exact hk))
       · rfl
     have huk := lenCheck b5.len b4.len k _ hlb Hb4l.2 hm
     simp only [hm, _root_.decide_true, Bool.not_true]

@@ -1,7 +1,7 @@
 /-
 `(*raftpb.SnapshotMetadata).PbModelAppend(b, cached)` (the protobuf model's append method,
 `pbmodel_gen.go`; #37 stage S3d) on a `*SnapshotMetadata` at `dq` holding exactly `m` (`smPtsCC`): appends
-`m`'s encoding (`smEncC`, `PbEncLoop.lean`: the conf state as a length-delimited record of its encoding,
+`m`'s encoding (`metaEncC`, `PbEncLoop.lean`: the conf state as a length-delimited record of its encoding,
 `Index`, `Term`, then the unknown fields) to `b` and returns it and `nil` (`b[0:N]`, or `b`'s array owned
 again: `sliceKeep`). The conf state's length prefix is its `PbModelSize(cached)` and the bytes it then
 appends must have that length (else the method returns a non-nil error): uncached, it is recomputed, so
@@ -41,7 +41,7 @@ abbrev raftpb.SnapshotMetadata.PbModelAppend.spec : Prop :=
       (Val #b)) (Val #cached))
   {{ (b' : GoSlice) (err : GoInterface), RET (PairV #b' #err);
       smPtsCC l dq m ∗
-      ((⌜err = GoInterface.nil⌝ ∗ b' ↦* (bs ++ smEncC m) ∗ ownSliceCap w8 b' (DFrac.own 1) ∗
+      ((⌜err = GoInterface.nil⌝ ∗ b' ↦* (bs ++ metaEncC m) ∗ ownSliceCap w8 b' (DFrac.own 1) ∗
           sliceKeep w8 b b') ∨
         ⌜cached = true ∧ err ≠ GoInterface.nil⌝) }}
 

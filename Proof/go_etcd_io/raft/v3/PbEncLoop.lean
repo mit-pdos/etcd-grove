@@ -167,24 +167,24 @@ theorem csEncC_length (c : CSC) : (csEncC c).length = csSize c := by
 /-! ### `SnapshotMetadata`: a nested `ConfState` -/
 
 /-- **A `SnapshotMetadata`'s encoding** (`metaEncRaw`, its conf state encoded by `csEncC`). -/
-def smEncC (m : SnapMetaC) : List w8 := metaEncRaw (m.confState.map csEncC) m.index m.term m.uf
+def metaEncC (m : SnapMetaC) : List w8 := metaEncRaw (m.confState.map csEncC) m.index m.term m.uf
 
-/-- **`smEncC` field by field**, as `PbModelAppend` writes it. -/
-theorem smEncC_unfold (m : SnapMetaC) :
-    smEncC m =
+/-- **`metaEncC` field by field**, as `PbModelAppend` writes it. -/
+theorem metaEncC_unfold (m : SnapMetaC) :
+    metaEncC m =
       (match m.confState with
         | none => [] | some c => Wire.tag 1 2 ++ varintEnc (csEncC c).length ++ csEncC c) ++
       (match m.index with | none => [] | some v => Wire.tag 2 0 ++ varintEnc v.toNat) ++
       (match m.term with | none => [] | some v => Wire.tag 3 0 ++ varintEnc v.toNat) ++ m.uf := by
   rcases m with ⟨cs, ix, tm, uf⟩
   cases cs <;> cases ix <;> cases tm <;>
-    simp [smEncC, metaEncRaw, metaRecs, Wire.encode, Wire.encFields, Wire.optF, Wire.record,
+    simp [metaEncC, metaEncRaw, metaRecs, Wire.encode, Wire.encFields, Wire.optF, Wire.record,
       Wire.FVal.wt, Wire.FVal.payload]
 
 /-- **A `SnapshotMetadata`'s encoding has `PbModelSize`'s length.** -/
-theorem smEncC_length (m : SnapMetaC) : (smEncC m).length = metaSize m := by
+theorem metaEncC_length (m : SnapMetaC) : (metaEncC m).length = metaSize m := by
   rcases m with ⟨cs, ix, tm, uf⟩
-  simp only [smEncC, metaEncRaw, metaRecs, metaSize, Wire.encode_length, Wire.encFields_append]
+  simp only [metaEncC, metaEncRaw, metaRecs, metaSize, Wire.encode_length, Wire.encFields_append]
   cases cs <;> cases ix <;> cases tm <;>
     (simp [Wire.optF, Wire.encFields, optW64Size, optVarintSize, lenSize, varint_record_length,
       len_record_length, csEncC_length]; try omega)
@@ -196,15 +196,15 @@ theorem eqW64OfSint (k : w64) (n : Nat) (h : sint.Z k = n) : k = W64 (n : Int) �
 
 /-! ### `Snapshot`: `Data` and a nested `SnapshotMetadata` -/
 
-/-- **A `Snapshot`'s encoding** (`snapEncRaw`, its metadata encoded by `smEncC`). -/
-def snapEncC (s : SnapC) : List w8 := snapEncRaw s.data (s.metadata.map smEncC) s.uf
+/-- **A `Snapshot`'s encoding** (`snapEncRaw`, its metadata encoded by `metaEncC`). -/
+def snapEncC (s : SnapC) : List w8 := snapEncRaw s.data (s.metadata.map metaEncC) s.uf
 
 /-- **`snapEncC` field by field**, as `PbModelAppend` writes it. -/
 theorem snapEncC_unfold (s : SnapC) :
     snapEncC s =
       (match s.data with | none => [] | some d => Wire.tag 1 2 ++ (varintEnc d.length ++ d)) ++
       (match s.metadata with
-        | none => [] | some m => Wire.tag 2 2 ++ varintEnc (smEncC m).length ++ smEncC m) ++ s.uf := by
+        | none => [] | some m => Wire.tag 2 2 ++ varintEnc (metaEncC m).length ++ metaEncC m) ++ s.uf := by
   rcases s with ⟨dt, md, uf⟩
   cases dt <;> cases md <;>
     simp [snapEncC, snapEncRaw, snapRecs, Wire.encode, Wire.encFields, Wire.optF, Wire.record,
@@ -221,7 +221,7 @@ theorem snapEncC_length (s : SnapC) : (snapEncC s).length = snapSize s := by
   rcases s with ⟨dt, md, uf⟩
   simp only [snapEncC, snapEncRaw, snapRecs, snapSize, Wire.encode_length, Wire.encFields_append]
   cases dt <;> cases md <;>
-    simp [Wire.optF, Wire.encFields, optBytesSize, lenSize, len_record_length, smEncC_length]
+    simp [Wire.optF, Wire.encFields, optBytesSize, lenSize, len_record_length, metaEncC_length]
 
 end pure
 
