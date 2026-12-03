@@ -4,10 +4,8 @@
 type (`PbCodecOk.lean`), reduced at `pbMessageC` (`PerTypeMessage.lean`) to its `PbModelUnmarshal` conjunct
 (`pbMessageC_unmarshalOk`), from the generated methods' proved specs (`raftpb/Message__PbModel*.lean`).
 
-- **The witness** is `msgCodecFresh`: `msgFresh` (the flag of the message's `pbMsg` invariant set to its size, and
-  every nested level's, recursively: entries, snapshot, metadata, conf state, responses; `PbMsgEnc.lean`) with
-  `sync/atomic`'s initialization (a cached append calls the nested levels' `PbModelSize`, which load their caches
-  atomically), as walpb `Snapshot`'s `snapCodecFresh`.
+- **The witness** is `msgFresh` (the flag of the message's `pbMsg` invariant set to its size, and
+  every nested level's, recursively: entries, snapshot, metadata, conf state, responses; `PbMsgEnc.lean`).
 - **The frozen message** (`pbMessageC`'s `roC`, `msgRoC`) is the methods' `msgOwnCC` at `□` (`msgRoC_msgOwnCC`).
 - **Clone**: the message merged into the empty one is itself (`msgFMerge_empty`), frozen by `msgDecSt_freeze`;
   its responses' contents are not claimed by `msgPtsCC`, so the decoded content is taken with blank ones
@@ -245,15 +243,6 @@ theorem msgPtsCC_congr (l : Loc) (dq dqe : DFrac) (cap : Bool) (c c' : MsgC) (hf
     msgPtsCC (GF := GF) l dq dqe cap c = msgPtsCC l dq dqe cap c' := by
   unfold msgPtsCC; rw [hf, hr]
 
-/-- **`PbCodecOk`'s witness at `pbMessageC`**: the message fresh (`msgFresh`, every nested level's flag), and
-`sync/atomic` initialized (a cached append's nested `PbModelSize` loads a cache atomically; `PbFreshOk`'s
-append takes no package's initialization, the uncached `PbModelSize` that leaves the witness has it). -/
-def msgCodecFresh (l : Loc) (c : MsgC) : IProp GF :=
-  iprop(msgFresh l c ∗ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic)
-
-instance msgCodecFresh_persistent (l : Loc) (c : MsgC) : Persistent (msgCodecFresh (GF := GF) l c) := by
-  unfold msgCodecFresh; infer_instance
-
 /-- **`PbCodecOk`'s `PbModelUnmarshal(b)` conjunct at `pbMessageC`** (the part not proved yet: see the file
 header). -/
 def pbMessageC_unmarshalOk : Prop :=
@@ -351,14 +340,14 @@ theorem pbMessageC_codecOk_of
     (hU : pbMessageC_unmarshalOk (GF := GF)) :
     PbCodecOk (pbMessageC (GF := GF)) := by
   unfold PbCodecOk PbFreshOk
-  refine ⟨by simp only [pbMessageC_ty]; go_type_set, by simp only [pbMessageC_ty]; go_type_set, msgCodecFresh,
-    ⟨fun l c => msgCodecFresh_persistent l c, ?_, ?_⟩, ?_, ?_, ?_, hU, ?_⟩
+  refine ⟨by simp only [pbMessageC_ty]; go_type_set, by simp only [pbMessageC_ty]; go_type_set, msgFresh,
+    ⟨fun l c => msgFresh_persistent' l c, ?_, ?_⟩, ?_, ?_, ?_, hU, ?_⟩
   -- PbModelSize(true), fresh: the size
   · intro l (c : MsgC) hsz
     simp only [pbMessageC_ty, pbMessageC_roC, pbMessageC_size] at hsz ⊢
-    unfold msgCodecFresh
-    wp_start_folded as ⟨#Hro, Hfr⟩
-    icases Hfr with ⟨#Hfr, #Hat⟩
+    wp_start_folded as ⟨#Hro, #Hfr⟩
+    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
     ihave Hm := msgRoC_msgOwnCC l c $$ Hro
     wp_apply (wp_Size l DFrac.discard DFrac.discard false c true true (fun _ => rfl)) $$ [$Hat $Hm]
       as %n ⟨-, %Hn, -⟩
@@ -368,9 +357,9 @@ theorem pbMessageC_codecOk_of
   -- PbModelAppend(b, true), fresh: the encoding
   · intro l (c : MsgC) b bs _ hlen
     simp only [pbMessageC_ty, pbMessageC_roC, pbMessageC_size, pbEncC_pbMessageC] at hlen ⊢
-    unfold msgCodecFresh
-    wp_start_folded as ⟨#Hro, Hfr, Hb, Hcap⟩
-    icases Hfr with ⟨#Hfr, #Hat⟩
+    wp_start_folded as ⟨#Hro, #Hfr, Hb, Hcap⟩
+    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
     ihave Hm := msgRoC_msgOwnCC l c $$ Hro
     ihave #Hfr' : iprop(if true then msgFresh l c else True) $$ []
     · simp only [↓reduceIte]; iexact Hfr
@@ -394,8 +383,6 @@ theorem pbMessageC_codecOk_of
     · ipureintro; exact Hn
     · iintro %h
       have h' : msgSize c < 2 ^ 63 := h
-      unfold msgCodecFresh
-      iframe Hat
       iapply Hfr
       ipureintro
       first | exact ⟨rfl, rfl, rfl, h'⟩ | exact ⟨rfl, rfl, h'⟩ | exact ⟨rfl, h'⟩ | exact h' | simp [h']

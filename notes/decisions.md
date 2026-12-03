@@ -43572,7 +43572,7 @@ Continues "stage S3d, the rest of the encoder side" (its "Left: `Message`'s enco
 - **The size-cache argument** (`PbCacheFresh.lean`) lists the two owned cached marshals, and
   `etc/cachedsize-allow.txt` their four keys: the owned levels are levels of no frozen root, and each frozen
   sub-message read is `pbCacheFresh`.
-- **`protoadapt.MessageV2Of` not translated (stopped)**: the model's `protoadapt` (`models/protobuf-go/protoadapt/
+- **`protoadapt.MessageV2Of` not translated (stopped)** *(superseded 2026-12-03: option (a) taken, see "`isPkgInit sync/atomic` in the cached-append contracts; `protoadapt.MessageV2Of` translated and proved")*: the model's `protoadapt` (`models/protobuf-go/protoadapt/
   convert.go`) calls its own `stuck()` on a non-V2 message, which a translation must list `trusted` with a
   `TrustedCode` model (`internal.gomodel.Stuck.impl`, as `proto`'s and grpc's), and its `MessageV1` is
   `protoiface.MessageV1` (`runtime/protoiface`, not translated). A new `TrustedCode` file is outside the brief:
@@ -43810,7 +43810,8 @@ and follows pb37-h-hscar's sketch for a carrier at a type with message fields.
   fail): it takes `fr` and the witness, and fails only `cached ∧ ¬fr`. Ledger 2026-12-03.
 - **`PbCodecOk` at `pbSnapC`** (`walpb/PbSnapshotCodecOk.lean`, closed over the WAL's `Link` in
   `PbSnapshotCodecOkLinked.lean`; `#print axioms`: propext, Classical.choice, Quot.sound). **The witness is
-  `snapCodecFresh := snapFresh ∗ isPkgInit sync/atomic`**: `PbFreshOk`'s append conjunct gives no package's
+  `snapCodecFresh := snapFresh ∗ isPkgInit sync/atomic`** *(superseded 2026-12-03: the append contract takes the
+  initialization and the witness is `snapFresh`, see "`isPkgInit sync/atomic` in the cached-append contracts; `protoadapt.MessageV2Of` translated and proved")*: `PbFreshOk`'s append conjunct gives no package's
   initialization, and a nested type's cached append calls the child's `PbModelSize`, which loads its cache
   atomically (`LoadInt32` needs `isPkgInit sync/atomic`); the uncached `PbModelSize(false)` conjunct that produces
   the witness has it in its pre. So the witness carries it, and `PbCodecOk`'s text is unchanged. (A flat type's
@@ -43868,7 +43869,7 @@ Continues "real carriers at raft's `ConfState` and walpb's `Snapshot`" (its "Lef
   `pbMessageC_codecOk_of` proves it from the five method specs and `pbMessageC_unmarshalOk` (the `PbModelUnmarshal`
   conjunct, stated as a `Prop`); closed over raft's `Link` in `PbMessageCodecOkLinked.lean` (`#print axioms`:
   propext, Classical.choice, Quot.sound). The witness is `msgCodecFresh := msgFresh ∗ isPkgInit sync/atomic` (the
-  `snapCodecFresh` workaround). `msgRoC_msgOwnCC` bridges the registered `roC` to the methods' form at `□`. Clone: the
+  `snapCodecFresh` workaround; *superseded 2026-12-03*: the witness is `msgFresh`, see "`isPkgInit sync/atomic` in the cached-append contracts; `protoadapt.MessageV2Of` translated and proved"). `msgRoC_msgOwnCC` bridges the registered `roC` to the methods' form at `□`. Clone: the
   message merged into the empty one is itself (`msgFMerge_empty`); `msgDecSt_freeze` gives the clone's content with
   its responses as pointers only, so the decoded content is taken with blank responses (`msgPtsCC_congr`: `msgPtsCC`
   reads only the own fields and the responses' pointers), whose levels are valid (`clone_pure`).
@@ -44022,9 +44023,40 @@ at `pbMessageC`).
   messages' cached sizes); the single message's size spec takes it too (its stale cache is possible before freezing).
   The size proof's loop collects the messages' witnesses (`cbFresh_snoc`): uncached, each message's own; cached,
   the caller's (`cbFresh_lookup`). The append's per-message length check passes because the prefix is the exact size
-  (`lenCheck_ne`). The witness is `cbCodecFresh := cbFresh ∗ isPkgInit sync/atomic` (`snapCodecFresh`'s reason).
+  (`lenCheck_ne`). The witness is `cbCodecFresh := cbFresh ∗ isPkgInit sync/atomic` (`snapCodecFresh`'s reason) *(superseded 2026-12-03: the witness is `cbFresh`, see "`isPkgInit sync/atomic` in the cached-append contracts; `protoadapt.MessageV2Of` translated and proved")*.
 - **Trust.** One axiom (`cbEncC_ok`) and one opaque (`cbDecode`) removed; no axiom, `sorry`, opaque, `TrustedCode`
   or premise of a top-level statement added; no statement of a proved top-level result or of an axiom changed.
+
+## The protobuf boundary: `isPkgInit sync/atomic` in the cached-append contracts; `protoadapt.MessageV2Of` translated and proved (2026-12-03 · #37 · branch `pb37-pbfix/2026-12-03`, helper pb37-h-pbfix; coordinator-E approved, #37 7385129039 items 3 and 4)
+
+- **The append contracts take `sync/atomic`'s initialization.** `PbFreshOk`'s `PbModelAppend(b, true)` conjunct
+  (`PbCodecOk.lean`) and `PbOwnedOk`'s (`PbOwned.lean`) now have `isPkgInit sync/atomic ∗` in their precondition,
+  as their `PbModelSize` conjuncts already did. A nested type's cached append calls its children's `PbModelSize`,
+  which loads their caches atomically (`LoadInt32`); until now the contract gave no package's initialization, so
+  every nested type's witness carried it (`snapCodecFresh`, `msgCodecFresh`, QuePaxa's `cbCodecFresh`, the five etcd
+  responses' `…RespFresh` and `…RespOwnFresh`): a workaround that put a package fact into per-message ghost state.
+  Removed: the witnesses are `snapFresh`, `msgFresh`, `cbFresh` and the responses' `…RespFresh`/`…RespOwnFresh` without the conjunct. The generic
+  callers (`wp_modelMarshal_pb`, `wp_modelMarshalCached_pb`, `PbOwnedWp`) already held it (from `proto`'s
+  initialization, `iPkgInit`) and pass it.
+- **What it changes in the trust base.** The axiom `pbRegistryOk`'s text is unchanged; its claim changes through
+  `PbCodecOk`'s definition, and is **weaker**: each registered type's cached append is claimed only when `sync/atomic`
+  is initialized (true of every program from its start, so nothing a proof uses is lost). `PbOwnedOk` is proved per
+  type, never assumed. No axiom, `sorry` or opaque added or removed (`etc/tcb-baseline.txt` unchanged).
+- **`protoadapt.MessageV2Of`, option (a) of the S4.0 report.** `protoadapt` is translated from the model
+  (`models/protobuf-go/protoadapt/convert.go`, project `etcd`'s protobuf-go module model; `Code/google_golang_org/
+  protobuf/protoadapt.toml`): `MessageV1Of` and `MessageV2Of` with the model's bodies, the aliases `MessageV1`,
+  `MessageV2`; `runtime/protoiface` types only (`MessageV1`, and goose's other type declarations of the package).
+  **One new trusted definition**: `TrustedCode/google_golang_org/protobuf/protoadapt.lean`'s `stuck.impl :=
+  internal.gomodel.Stuck.impl`, the same text as `proto`'s and grpc's approved stubs; a stuck stub only makes the
+  model less defined (the not-modelled legacy conversions), never more. Package facts `True`
+  (`Proof/.../protoadapt/Base.lean`, for both packages: neither has a translated variable).
+- **The spec** (`Spec/google_golang_org/protobuf/protoadapt/MessageV2Of.lean`): at a type with `PbCodecOk I`, the
+  call on `interface.mkOk (*T) #l` returns the same interface value, no resource. The proof uses only `PbCodecOk`'s
+  second conjunct (`*T` in `proto.Message`'s type set: the model's assertion `m.(MessageV2)`). Goose spells the alias
+  of an alias `MessageV2 = proto.Message = protoreflect.ProtoMessage` as the named type written out, not as the
+  (irreducible) `ProtoMessage.ty`, so instance search on the allocation fails until the proof rewrites
+  `MessageV2.ty = proto.Message.ty` (by unfolding; a translator quirk, recorded here, harmless). Not yet used: grpc's
+  `encoding/proto` is names-only (`messageV2Of` gets its body when a grpc proof reaches it); not in any `Link`.
 
 ## RaftWitness's conf-change proposals restricted to v1; its `proto.MarshalConfChangeV2` axiom deleted (2026-12-03 · #37 S5 · branch `pb37-rw/2026-12-03`, helper pb37-h-rw)
 

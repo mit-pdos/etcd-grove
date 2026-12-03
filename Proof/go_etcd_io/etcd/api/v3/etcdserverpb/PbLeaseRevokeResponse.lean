@@ -117,12 +117,9 @@ instance leaseRevokeRespSubFresh_persistent (ph : Loc) (c : LeaseRevokeRespC) :
   rcases c with ⟨_ | _, _⟩ <;> simp only <;> infer_instance
 
 /-- **The size caches of the frozen message and its sub-messages fresh, for good** (`pbLeaseRevokeRespC`'s
-`PbCodecOk` witness). It carries `sync/atomic`'s initialization (persistent, true once the program
-runs): the nested `PbModelAppend(b, true)` sizes its sub-messages (`LoadInt32`), and `PbFreshOk`'s append
-contract has no `isPkgInit` of its own. -/
+`PbCodecOk` witness). -/
 def leaseRevokeRespFresh (l : Loc) (c : LeaseRevokeRespC) : IProp GF :=
-  iprop(isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗
-    pbFresh etcdserverpb.LeaseRevokeResponse l c.uf (leaseRevokeRespSize c) ∗
+  iprop(pbFresh etcdserverpb.LeaseRevokeResponse l c.uf (leaseRevokeRespSize c) ∗
     ∃ ph : Loc, l.[etcdserverpb.LeaseRevokeResponse, go!"Header"] ↦□ ph ∗ leaseRevokeRespSubFresh ph c)
 
 instance leaseRevokeRespFresh_persistent (l : Loc) (c : LeaseRevokeRespC) : Persistent (leaseRevokeRespFresh (GF := GF) l c) := by
@@ -152,11 +149,9 @@ def leaseRevokeRespOwnP (l : Loc) (c : LeaseRevokeRespC) (sc : w32) (ph : Loc) :
 def leaseRevokeRespOwnC (l : Loc) (c : LeaseRevokeRespC) : IProp GF :=
   iprop(∃ (sc : w32) (ph : Loc), leaseRevokeRespOwnP l c sc ph)
 
-/-- An owned `*LeaseRevokeResponse` holding `c`, fresh (`PbOwned`'s `ownCFresh`; with `sync/atomic`'s
-initialization, as `leaseRevokeRespFresh`). -/
+/-- An owned `*LeaseRevokeResponse` holding `c`, fresh (`PbOwned`'s `ownCFresh`). -/
 def leaseRevokeRespOwnFresh (l : Loc) (c : LeaseRevokeRespC) : IProp GF :=
-  iprop(isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗
-    ∃ ph : Loc, leaseRevokeRespOwnP l c (cacheStore (leaseRevokeRespSize c)) ph ∗ leaseRevokeRespSubFresh ph c)
+  iprop(∃ ph : Loc, leaseRevokeRespOwnP l c (cacheStore (leaseRevokeRespSize c)) ph ∗ leaseRevokeRespSubFresh ph c)
 
 /-- Any owned `*LeaseRevokeResponse`. -/
 def leaseRevokeRespAny (l : Loc) : IProp GF := iprop(∃ v : etcdserverpb.LeaseRevokeResponse, l ↦ v)

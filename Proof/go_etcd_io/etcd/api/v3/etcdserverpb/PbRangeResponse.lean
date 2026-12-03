@@ -9,7 +9,7 @@ freeze the elements they build before handing the message out.
   element pointers `↦*□`, the present `Header`'s frozen fields and each element's (`hdrFz`, `kvFz`):
   timeless, and two carriers agree structurally (`kvsFz_agree`).
 - **The witness** `rangeRespFresh l c`: the level's flag and each sub-message's (`Header`'s if present,
-  every element's: `rangeRespSubFresh`), with `sync/atomic`'s initialization (as `PutResponse`'s).
+  every element's: `rangeRespSubFresh`).
 - **Owned** (`rangeRespOwnP l c sc ph ss ps`): the struct at `1`, its `Header` pointer `ph`, its slice `ss`
   holding the element pointers `ps` at some fraction (frozen elements), its unknown fields at some fraction.
 - **Decoded** (`rangeRespDecSt`): the struct, the `Header` and every element owned whole (`hdrDecSt`,
@@ -149,10 +149,9 @@ instance rangeRespSubFresh_persistent (ph : Loc) (ps : List Loc) (c : RangeRespC
   rcases c with ⟨_ | _, _, _, _, _⟩ <;> simp only <;> infer_instance
 
 /-- **The size caches of the frozen message and its sub-messages fresh, for good** (`pbRangeRespC`'s
-`PbCodecOk` witness), with `sync/atomic`'s initialization (as `putRespFresh`). -/
+`PbCodecOk` witness). -/
 def rangeRespFresh (l : Loc) (c : RangeRespC) : IProp GF :=
-  iprop(isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗
-    pbFresh etcdserverpb.RangeResponse l c.uf (rangeRespSize c) ∗
+  iprop(pbFresh etcdserverpb.RangeResponse l c.uf (rangeRespSize c) ∗
     ∃ (ph : Loc) (ss : GoSlice) (ps : List Loc), l.[etcdserverpb.RangeResponse, go!"Header"] ↦□ ph ∗
       l.[etcdserverpb.RangeResponse, go!"Kvs"] ↦□ ss ∗ ss ↦*□ ps ∗ rangeRespSubFresh ph ps c)
 
@@ -193,8 +192,7 @@ def rangeRespOwnC (l : Loc) (c : RangeRespC) : IProp GF :=
 
 /-- An owned `*RangeResponse` holding `c`, fresh (`PbOwned`'s `ownCFresh`). -/
 def rangeRespOwnFresh (l : Loc) (c : RangeRespC) : IProp GF :=
-  iprop(isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗
-    ∃ (ph : Loc) (ss : GoSlice) (ps : List Loc),
+  iprop(∃ (ph : Loc) (ss : GoSlice) (ps : List Loc),
       rangeRespOwnP l c (cacheStore (rangeRespSize c)) ph ss ps ∗ rangeRespSubFresh ph ps c)
 
 /-- Any owned `*RangeResponse`. -/
