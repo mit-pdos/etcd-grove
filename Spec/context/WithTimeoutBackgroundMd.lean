@@ -11,6 +11,7 @@ module
 public import Spec.context.WithTimeoutBackground
 public import Proof.google_golang_org.grpc.metadata.Outgoing
 public import Proof.context.LibKeysChain
+public import Perennial.Proof.context.ValueCtxContext
 
 @[expose] public section
 
@@ -39,7 +40,10 @@ no value, and `WithTimeout` adds none (a `*timerCtx` whose `Value` defers to its
 (premise-fixes-8, C1) So does Perennial's chain (`metadata.outgoingCtxOkC ctx'`): `context.value`
 walks from the `*timerCtx` to its parent `Background()`, never written, which answers `nil`.
 (errdesc stage 1, 2026-11-20) "No outgoing metadata" is the per-run relation `metadata.outMD ctx' none`
-(until then the pure `metadata.outgoingOf ctx' = none`, of a context the call allocates). -/
+(until then the pure `metadata.outgoingOf ctx' = none`, of a context the call allocates).
+(#81, 2026-12-03) Its innermost `*cancelCtx` is known (`innerCancelCtx ctx' cd`: the `*timerCtx`'s
+embedded one, Perennial's `wp_WithTimeout_Background`), so that a `*valueCtx` built on it
+(`metadata.AppendToOutgoingContext`, `context.WithValue`) is a context (`isContext_valueCtx`). -/
 abbrev context.WithTimeoutBackgroundMd.spec : Prop :=
   ∀ (d : _root_.Perennial.time.Duration),
   {{ isPkgInit (PROP := IProp GF) pkg_id.context ∗ context.isClosedchanInit }}
@@ -50,7 +54,8 @@ abbrev context.WithTimeoutBackgroundMd.spec : Prop :=
       □ (∀ Φ : val → IProp GF, True -∗ ▷ (True -∗ Φ #()) -∗
         WP (App (Val #cancel) (Val #())) {{ Φ }}) ∗
       context.isContext ctx' cd ∗ metadata.outMD ctx' none ∗
-      context.libCtxOk ctx' ∗ metadata.outgoingCtxOkC ctx' }}
+      context.libCtxOk ctx' ∗ metadata.outgoingCtxOkC ctx' ∗
+      _root_.Perennial.context.innerCancelCtx ctx' cd }}
 
 end spec
 
