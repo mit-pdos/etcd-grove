@@ -55,7 +55,7 @@ theorem wal.Exist.wp_filesRT
   iunfold walFilesRT at Hfiles
   icases Hfiles with ⟨%i, %d, Hdisk, #Hn, Htok, Hcp1, %hf⟩
   iunfold walAreaHeld at Harea
-  icases Harea with ⟨#Hao, Hpath, Hres, Hcp2⟩
+  icases Harea with ⟨#Hao, Hpath, Hres, Hcp2, %har⟩
   icases Fs.osPathS_callKey a.R a.r _ a.jr $$ Hpath with ⟨Hpath, %hkc⟩
   have hkw := walArea_callKey_dir a hia hkc
   ihave Hcp1 := Fs.osCallPerm_congr _ hkw $$ Hcp1
@@ -92,6 +92,7 @@ theorem wal.Exist.wp_filesRT
     ipureintro; exact hf
   iunfold walAreaHeld
   iframe; iframe #
+  try (ipureintro; exact har)
 
 /-- **`Unsaved(lg, a.dir)` on a restart's files**: not `true`, the files and the share back. -/
 theorem wal.Unsaved.wp_filesRT
@@ -110,7 +111,7 @@ theorem wal.Unsaved.wp_filesRT
   iunfold walFilesRT at Hfiles
   icases Hfiles with ⟨%i, %d, Hdisk, #Hn, Htok, Hcp1, %hf⟩
   iunfold walAreaHeld at Harea
-  icases Harea with ⟨#Hao, Hpath, Hres, Hcp2⟩
+  icases Harea with ⟨#Hao, Hpath, Hres, Hcp2, %har⟩
   icases Fs.osPathS_callKey a.R a.r _ a.jr $$ Hpath with ⟨Hpath, %hkc⟩
   have hkw := walArea_callKey_dir a hia hkc
   ihave Hcp1 := Fs.osCallPerm_congr _ hkw $$ Hcp1
@@ -146,6 +147,7 @@ theorem wal.Unsaved.wp_filesRT
     ipureintro; exact hf
   iunfold walAreaHeld
   iframe; iframe #
+  try (ipureintro; exact har)
 
 end spec
 

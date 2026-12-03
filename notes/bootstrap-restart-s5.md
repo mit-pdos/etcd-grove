@@ -163,6 +163,22 @@ Proof gaps (no statement change):
 
 (Before/after of each contract change: written as each lands.)
 
+### A1-A3 decided (2026-12-03, eighth session; the coordinator's decisions on the seventh session's gaps)
+
+- **A1: the WAL area's pure facts go into `walAreaHeld`** (S5's own definition, `OpenWalDefs.lean`), not a contract
+  conjunct. Before: `walAreaHeld a qp := walAreaOk … ∗ osPathS a.R a.r (own qp) a.jr ∗ walAreaRes a.jr ∗ osCallPerm
+  (callKey a.R a.r) ½`. After: the same `∗ ⌜walAreaFacts a⌝`, with `walAreaFacts a := WalFs.InArea a.r a.dir go!"wal" ∧
+  cleanAbsPath a.r ∧ Fs.PathFits a.dir` (new) and `walAreaHeld_facts : walAreaHeld a qp ⊢ walAreaHeld a qp ∗
+  ⌜walAreaFacts a⌝`. The callees keep their premises (the core derives them). Users re-checked: the three proofs that
+  open the share (`RestartSnaps`' two `specFiles*_of_spec`, `RestartWalProbe`'s two probes, `openWALFromSnapshot`)
+  carry the fact through; nothing produces `walAreaHeld` yet (the crash image's producer will, from `walAreaFresh`,
+  which states the same facts). Built (VM exit 0): those, `recoverSnapshot`, `bootstrapWALFromSnapshot`,
+  `bootstrapBackend`, `BootRestartFs`, `BootRestartR`, `WalReopenLaw`, `CrashInterim`, `NewServerCrash`,
+  `bootstrapBackendRestartAt`, `bootstrapWalDirWriteable`.
+- **A2: `fileutil.TouchDirAll.specExisting` at the file-system instances is a `?` entry** of the server Link (L1's reason).
+- **A3: the assembly takes `[ReceiptBoundLe GF (2^60)]` as an instance binder** (callers derive it from `2^48`,
+  `NewServerR.lean:1004`).
+
 ### Sortedness: the crash law takes `γ.vs = bootGo.ps` (2026-12-03, sixth session; the coordinator's decision)
 
 - `bootstrapCrashContract.law` (`CrashInterim.lean`). Before: `… → γ.vs = ps → ps ≠ [] → ps.Nodup → …`. After: `… →

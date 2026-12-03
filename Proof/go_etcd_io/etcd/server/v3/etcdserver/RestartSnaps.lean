@@ -300,7 +300,7 @@ theorem wal.ValidSnapshotEntries.specFiles_of_spec
   iunfold walFilesC at Hfiles
   icases Hfiles with ⟨%i, %d, Hdisk, #Hn, Htok, Hcp1, %hf⟩
   iunfold walAreaHeld at Harea
-  icases Harea with ⟨#Hao, Hpath, Hres, Hcp2⟩
+  icases Harea with ⟨#Hao, Hpath, Hres, Hcp2, %har⟩
   icases Fs.osPathS_callKey a.R a.r _ a.jr $$ Hpath with ⟨Hpath, %hkc⟩
   have hkw : Fs.callKey a.R a.dir = Fs.callKey a.R a.r := by
     obtain ⟨-, hd⟩ := hia
@@ -327,6 +327,7 @@ theorem wal.ValidSnapshotEntries.specFiles_of_spec
   isplitl [Hpath Hres Hcp2]
   · iunfold walAreaHeld
     iframe; iframe #
+    try (ipureintro; exact har)
   icases Hr with (%hne | ⟨%d', %ps, %hd', #Hsl, Hs⟩)
   · ileft
     isplitr
@@ -392,7 +393,7 @@ theorem wal.ValidSnapshotEntries.specFilesR_of_spec
   iunfold walFilesR at Hfiles
   icases Hfiles with ⟨%i, %d, Hdisk, #Hn, Htok, Hcp1, %hf, #Hnt⟩
   iunfold walAreaHeld at Harea
-  icases Harea with ⟨#Hao, Hpath, Hres, Hcp2⟩
+  icases Harea with ⟨#Hao, Hpath, Hres, Hcp2, %har⟩
   icases Fs.osPathS_callKey a.R a.r _ a.jr $$ Hpath with ⟨Hpath, %hkc⟩
   have hkw : Fs.callKey a.R a.dir = Fs.callKey a.R a.r := by
     obtain ⟨-, hd⟩ := hia
@@ -419,6 +420,7 @@ theorem wal.ValidSnapshotEntries.specFilesR_of_spec
   isplitl [Hpath Hres Hcp2]
   · iunfold walAreaHeld
     iframe; iframe #
+    try (ipureintro; exact har)
   isplitl [Hdisk Htok Hcp1]
   · iunfold walFilesR
     iexists i, d
