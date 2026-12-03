@@ -463,6 +463,26 @@ srvTermPos γ.cl (∗ storage.snapHeld … in case 2) }}`. After: the same `∗ 
 snapDirInvH (config.snapDirOf cfg.DataDir') γd img Rm)`. Producer (etcd-grove-03's crash image): the data and member
 directories' rights (a row of `srvCrashImageAt`, not yet there) and the handle (the image's `snapDirKeep` gives it).
 
+### B2 done: the pool built by `bootstrap` (2026-12-03, fifth session; #50 7367082983)
+
+- **`bootOkR`'s `Hnew` row** (`InvRestart.lean`, only that row). Before: `"Hnew" ∷ backend.newPostK d.γB d.P (fun _ =>
+  mvcc.api.mvccW d.gx) (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P)) (bootLeft N) d.be D`. After: the same
+  arguments to `bootNewPool` (`BootBackend.lean`, new definition): `newPostK`'s rows with the `rdSlotsN` raw slots
+  replaced by `rdPool ∗ rdTok ∗ rdAuth ∗ rdStock` (the owner's named bundles, as `bootRdToks_split` makes them; no
+  `List.replicate` count in etcdserver). `newPostK_bootNewPool` (`BootStore.lean`) is the conversion (`threadBound GF ≤
+  backend.rdPoolN`, a fancy update). `boot_storageR` takes `bootNewPool` and no longer splits.
+- **Both contracts** (`bootstrapRestartContract`, `bootstrapCrashContract`; and `bootstrapAtR`, `NewServerRAt.lean`):
+  the pre gains `∗ threadTok`, the post becomes `threadTok ∗ (⌜err ≠ nil⌝ ∨ …)`, and the pure premise of each case
+  gains a last conjunct `threadBound GF ≤ backend.rdPoolN` (**forced by B2**, not on the decided list: building the pool,
+  `rdPool_init`/`bootRdToks_split`, needs it; `NewServer.specR`/`specC` already take it as `Hbnd`, so `NewServerR`
+  passes `Hbnd`, and nothing above changes). Flagged for the coordinator: the alternative is the pool's bound read off
+  `bootstrapBackend.spec`'s `ThreadBoundLe GF (2^29)`, which is weaker than `rdPoolN` (`2^28`) would need.
+- `NewServer.wp_proofR` lends `Htok` to `bootstrap` and gets it back; `wp_proofC` passes the contract through
+  (unchanged text). `bootstrap.wp_proofRestart` (axiom) and etcdstart's `BootRestart` rebuilt unchanged.
+- Built on the VM (exit 0, twice): BootStore, InvCrashImage, NewServerRAt, NewServerR, NewServerCrash, CrashInterim;
+  then BuiltRestart, SrvCrash, bootstrapRestart, etcdstart's Restart and BootRestart, the server Link and Results.
+  tier-check and bounds-check (383 = baseline) pass.
+
 ### B1-B4 decided (2026-12-03, fourth session; the coordinator's decisions)
 
 - **B1 (a): `wal.Reopen.specSrv.law`** (`Proof/.../etcdserver/WalReopenLaw.lean`, new defs module; name by the WAL
@@ -498,6 +518,33 @@ directories' rights (a row of `srvCrashImageAt`, not yet there) and the handle (
   slot, the pool only supplies one). Awaiting the coordinator's confirmation before changing it; then
   `buildConfStateFromV3store.spec` (proved, 99 lines) gets the same folded case and its proof, callers
   `EtcdServer__applyConfChange`, `InvRest`, the server Link.
+
+## Handoff (2026-12-03, fifth session): B2 in; the core still blocked (new: the restart's cluster rows)
+
+**Head**: B2 (above, "B2 done"), built and committed. The core `haveWAL` proof (`bootstrapRestartBranch.lean`) is not
+started; `bootstrapCrashContract.law` stands; server Link unchanged.
+
+**New blocker R1 (needs a decision; not on the decided list): `bootOkR`'s `#Hmembers` and `#Hisc` have no source on a
+restart.** `bootOkR` needs `srvMembersDir …` (a WP of `Members()`, the ids `ps` in order, with `dir`) and
+`clusterApplyRest bc.cl'`. On the first start they come from the `?` law `bootClusterRows.spec` (linked
+`etcdserver_bootClusterRows: ?`), stated at `bootGo.memMap`/`bootGo.ps`/`bootGo.dir`; `Finalize`'s restart arm
+(`bootClusterDoneR`) gives neither, and the first start's law does not apply at `(restModel 0 γ.boot L).mem` and `ps =
+γ.vs` (`srvBootLogOk` does not say `γ.vs` is sorted, while `Members()` returns the ids sorted). The fourth session's
+"L3, a lemma to write" covers `Hmembers` only if `Members()`' spec under the lock gives `srvMembersDir`'s order; `Hisc`
+(`clusterApplyRest`, the cluster's apply-side resource) has no producer at all on this path. Options: (a) a restart
+analogue `bootClusterRowsR.spec` (`?`), `isRaftCluster c ∗ clusterCid c cid ∗ clusterMem c mem ⊢ clusterMem c mem ∗
+srvMembersDir c ps dir ∗ clusterApplyRest c` under premises relating `mem`, `ps` (sorted) and `dir`; (b) give
+`Finalize`'s restart arm (`bootClusterDoneR`) the two rows, proving them where the first start's law is assumed (the
+same gap as that law). Plan meanwhile: the core takes them as an explicit hypothesis, not linked without a decision.
+
+**Still to do, in order:** the leaves (the snapshot conf-state write, `v3ConfStateIs` from the keys via
+`membership.membersOf_decode`, `bootOkR_of_parts` with the registration `|==>` and the key-freshness premise, `Hrt` at
+`σ.hs.Term'` from `bootBackendRowsR`'s `W64 0` by `bootstrapWALFromSnapshot`'s `rtMax`); the core (case 1 over
+`walFilesR`, step 14 after `walFilesR_RT`, step 16's `walFilesSnapT` from `walFilesRT` purely at `d.cut = 0`; case 2);
+the assembly with the torn arm and R1 explicit; then the Link (`?` entries for the decided laws) and the law's retirement
+only if nothing is left. Notes for the core: `bootstrapBackend.spec` takes `[ThreadBoundLe GF (2^29)]
+[ReceiptBoundLe GF (2^60)]` (the core takes the latter as an instance binder, the former from the new premise);
+step 18 needs `bootFs.memberProbe` from step 3's `TouchDirAll.specExisting` post.
 
 ## Handoff (2026-12-03, fourth session): the core proof's inventory; stopped on four decisions
 

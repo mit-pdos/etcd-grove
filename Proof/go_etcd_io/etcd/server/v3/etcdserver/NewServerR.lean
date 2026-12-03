@@ -324,8 +324,8 @@ theorem NewServer.wp_proofRG
   -- revived WAL snapshot's file, at its index `j = σ.b`, a longer committed log `A'`)
   ihave Hbc : iprop(∀ Φ, (zapLoggerOk cfg.Logger' ∗
         (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
-        ⌜EtcdVerifyOff⌝ ∗ bootCfgRO cfg U) -∗
-      ▷ (∀ (b : Loc) (err : GoInterface), (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗
+        ⌜EtcdVerifyOff⌝ ∗ bootCfgRO cfg U ∗ threadTok) -∗
+      ▷ (∀ (b : Loc) (err : GoInterface), threadTok ∗ (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗
         ∃ (i' : w64) (A' : List EntryModel) (D' : backend.Data) (mb' : Membership) (ct' : Nat) (u' : Bool),
           ⌜σ.b ≤ uint.nat i' ∧ uint.nat i' ≤ σ.commit ∧ γ.cl.bootLen ≤ uint.nat i' ∧
             uint.nat i' = A'.length ∧ imageRestAt ρo.rd.kv γ.boot i' A' D' ∧
@@ -341,7 +341,7 @@ theorem NewServer.wp_proofRG
           monoNatAuthOwn γt 1 ct' ∗
           bootOkR cfg γ id N dir σ Hs i' A' D' M b) -∗ Φ (PairV #b #err)) -∗
       WP (App (Val (@! bootstrap)) (Val #cfg)) {{ Φ }}) $$ [Hrow Hrauth Hfiles Hγt Hlc1]
-  · iintro %Φ ⟨Hz, Hf, Hv, Hcr⟩ HΦ
+  · iintro %Φ ⟨Hz, Hf, Hv, Hcr, Htk⟩ HΦ
     icases Hrow with (%Hrow | Hrow)
     · -- the first case: the WAL's snapshot at or below the backend's index; the image restarts as it is
       obtain ⟨Hsb, Hct⟩ := Hrow
@@ -356,16 +356,17 @@ theorem NewServer.wp_proofRG
       rw [HρRaft] at Hpurl
       ihave Hc1 := Hboot1 $$ %Hs [] [] []
       · ipureintro
-        exact ⟨Hsb, Hsw.2, Hbl, Hbco, Hfnc, Hdwd, Hdisk.1, Hbwb, Hpurl, Hcvl, Hwrf, Hterm i₀ Hsw.2⟩
+        exact ⟨Hsb, Hsw.2, Hbl, Hbco, Hfnc, Hdwd, Hdisk.1, Hbwb, Hpurl, Hcvl, Hwrf, Hterm i₀ Hsw.2, Hbnd⟩
       · iexists ρo.rd.kv, A₀, u₀
         iframe Hmvi
         ipureintro; exact ⟨Himr.2, Himg, Hist⟩
       · iexact Hpair
-      iapply Hc1 $$ [Hz Hf Hv Hcr Hrauth Hfiles]
+      iapply Hc1 $$ [Hz Hf Hv Hcr Hrauth Hfiles Htk]
       · iframe
       inext
-      iintro %b %err Hb
+      iintro %b %err ⟨Htk, Hb⟩
       iapply HΦ
+      iframe Htk
       icases Hb with (%Herr | ⟨%Herr, Hb⟩)
       · ileft; ipureintro; exact Herr
       iright
@@ -460,16 +461,17 @@ theorem NewServer.wp_proofRG
       ihave Hc2 := Hboot2 $$ %Hs %j %A' %Ds %(monoNatAuthOwn γt 1 (uint.nat j + 1)) [] [] []
       · ipureintro
         exact ⟨Hj.2, Hj.1, Himg.1, Hwrf, by omega, Hbco, Hfnc, Hdwd, Hdisk.1, Hbwb, HpurlJ, HcvlJ,
-          Hterm j Hjc⟩
+          Hterm j Hjc, Hbnd⟩
       · iexists ρo.rd.kv, A', u'
         iframe HmviS
         ipureintro; exact ⟨Himr.2, HimgJ, HstJ⟩
       · iexact HpairS
-      iapply Hc2 $$ [Hz Hf Hv Hcr Hrauth Hfiles Hfa]
+      iapply Hc2 $$ [Hz Hf Hv Hcr Hrauth Hfiles Hfa Htk]
       · iframe
       inext
-      iintro %b %err Hb
+      iintro %b %err ⟨Htk, Hb⟩
       iapply HΦ
+      iframe Htk
       icases Hb with (%Herr | ⟨%Herr, Hb, Hγt⟩)
       · ileft; ipureintro; exact Herr
       iright
@@ -480,8 +482,8 @@ theorem NewServer.wp_proofRG
       ipureintro
       exact ⟨by omega, Hjc, by omega, HjA', HimgJ, HstJ, HcsJ, Nat.le_refl _, HpurlJ, Or.inr HAA⟩
   -- the restarted image, at its witnesses (`i A D mb ct u`; the image's are `i₀ A₀ D₀ mb₀ ct₀ u₀`): what the rest reads
-  wp_apply Hbc $$ [] as %b %err Hb
-  · iframe Hcfgro Hzlg Hvoff
+  wp_apply Hbc $$ [Htok] as %b %err ⟨Htok, Hb⟩
+  · iframe Hcfgro Hzlg Hvoff Htok
     iright; iexact Hfg
   icases Hb with (%Herr | ⟨%Herr, Hb⟩)
   · -- `bootstrap` failed

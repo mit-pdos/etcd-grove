@@ -257,7 +257,10 @@ def bootstrapCrashContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
       (uint.nat i = 0 ∨ σ.hs.Term' ≠ W64 0) ∧
       -- (AR-10, S5, 2026-12-03) a fresh storage registry: after a crash the heap is new, so an old
       -- registry's keys could be the new storage's address (`notes/bootstrap-restart-s5.md`, AR-10)
-      M = ∅⌝ -∗
+      M = ∅ ∧
+      -- (B2, bootstrap restart S5, 2026-12-03) the thread bound within the backend's reader pool, which
+      -- `bootstrap` builds (`bootNewPool`; `NewServer.specC`'s premise)
+      threadBound GF ≤ backend.rdPoolN⌝ -∗
     (∃ (γk : KVNames) (A : List EntryModel) (u : Bool),
       ⌜γk.c0 = W64 0 ∧ imageRestAt γk γ.boot i L D ∧ imageStOk (kvModel γk A) (crevOf γk A)⌝ ∗
       mvcc.api.mvccImage D (kvModel γk A) (crevOf γk A) u) -∗
@@ -274,10 +277,12 @@ def bootstrapCrashContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
         -- `.touch` in any state, and the snapshot directory's invariant (its handle)
         srvRestartDirs cfg.DataDir' ∗
         (∃ (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF),
-          snapDirInvH (config.snapDirOf cfg.DataDir') γd img Rm) }}
+          snapDirInvH (config.snapDirOf cfg.DataDir') γd img Rm) ∗
+        -- (B2, bootstrap restart S5, 2026-12-03) the boot thread's token, lent and given back
+        threadTok }}
       (App (Val (@! bootstrap)) (Val #cfg))
-    {{ (b : Loc) (err : GoInterface), RET (PairV #b #err);
-        ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs i L D M b }}) ∗
+    {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); threadTok ∗
+        (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs i L D M b) }}) ∗
   (□ ∀ (σ : StorContents) (Hs : WalHist) (i : w64) (D : backend.Data) (j : w64) (Ls : List EntryModel)
       (Ds : backend.Data) (M : GMap Loc MemStorNamesRec) (R' : IProp GF) (a : WalA GF),
     ⌜uint.nat i < σ.b ∧ uint.nat j = σ.b ∧
@@ -301,7 +306,9 @@ def bootstrapCrashContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
       D ≠ ∅ ∧
       -- (AR-10, S5, 2026-12-03) a fresh storage registry: after a crash the heap is new, so an old
       -- registry's keys could be the new storage's address (`notes/bootstrap-restart-s5.md`, AR-10)
-      M = ∅⌝ -∗
+      M = ∅ ∧
+      -- (B2, bootstrap restart S5, 2026-12-03) as case 1's
+      threadBound GF ≤ backend.rdPoolN⌝ -∗
     (∃ (γk : KVNames) (A : List EntryModel) (u : Bool),
       ⌜γk.c0 = W64 0 ∧ imageRestAt γk γ.boot j Ls Ds ∧ imageStOk (kvModel γk A) (crevOf γk A)⌝ ∗
       mvcc.api.mvccImage Ds (kvModel γk A) (crevOf γk A) u) -∗
@@ -316,10 +323,12 @@ def bootstrapCrashContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
         storage.snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') j) Ds R' ∗
         srvRestartDirs cfg.DataDir' ∗
         (∃ (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF),
-          snapDirInvH (config.snapDirOf cfg.DataDir') γd img Rm) }}
+          snapDirInvH (config.snapDirOf cfg.DataDir') γd img Rm) ∗
+        -- (B2, bootstrap restart S5, 2026-12-03) the boot thread's token, lent and given back
+        threadTok }}
       (App (Val (@! bootstrap)) (Val #cfg))
-    {{ (b : Loc) (err : GoInterface), RET (PairV #b #err);
-        ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs j Ls Ds M b ∗ R' }}))
+    {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); threadTok ∗
+        (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs j Ls Ds M b ∗ R') }}))
 
 end boot
 
