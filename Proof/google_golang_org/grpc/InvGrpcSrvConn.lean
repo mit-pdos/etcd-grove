@@ -187,8 +187,8 @@ def srvEndErr (err : GoInterface) : Prop :=
       (go.GoType.PointerType google_golang_org.grpc.internal.status.Error.ty) #l)
 
 /-- The queue item of a stream's end with the error `err` (`recvMsg{err: err}`). -/
-def endItem (err : GoInterface) : google_golang_org.grpc.recvMsg :=
-  { (zero_val google_golang_org.grpc.recvMsg) with err' := err }
+abbrev endItem (err : GoInterface) : google_golang_org.grpc.recvMsg :=
+  google_golang_org.grpc.recvMsg.mk zeroValDef slice.nil err
 
 /-- `s.mu`'s lock invariant: the state, and what it means (`E`, the stream's). -/
 def srvStateLk (s : Loc) (E : w32 → IProp GF) : IProp GF :=
