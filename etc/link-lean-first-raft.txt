@@ -401,6 +401,7 @@ raftpb_Entry__PbModelSize: pbcodec_SizeVarint =_root_.Perennial.sync.atomic.wp_L
 raftpb_Entry__PbModelAppend: pbcodec_AppendTag pbcodec_AppendVarint pbcodec_AppendBytes
 raftpb_Entry__PbModelMergeFrom:
 raftpb_Entry__PbModelClone: raftpb_Entry__PbModelMergeFrom
+raftpb_Entry__PbModelIsNil:
 # (#37 stage S3d, 2026-12-03, helper pb37-h-s3d-msg) the decoder side of raftpb's other messages:
 # `PbModelIsInit` of `Message`, `Snapshot`, `SnapshotMetadata`, `ConfState`, `ConfChange`,
 # `ConfChangeV2` (the constant `true`); `PbModelDecodeField`, `PbModelDecode`, `PbModelUnmarshal` of

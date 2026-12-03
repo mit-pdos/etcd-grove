@@ -8,6 +8,21 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-03: raftpb `Entry.PbModelSize`'s size premise moved into its post (#37 S3d, helper pb37-h-s3d-enc2)
+
+- **Spec.** `Spec/go_etcd_io/raft/v3/raftpb/Entry__PbModelSize.lean` (a theorem, landed with S3d's encoder
+  side). No SpecPlan counterpart.
+- **Defect.** It took `entrySize c < 2^63` as a premise of the call. `PbCodecOk`'s `PbModelSize(false)` conjunct
+  (`Proof/google_golang_org/protobuf/proto/PbCodecOk.lean`) takes no bound: the generic `proto.SizePb` sizes any
+  registered message, so a premise of the call cannot be discharged there, and `PbCodecOk pbEntryC` could not be
+  proved from the method's spec. `walpb.Record`'s spec had the same premise and moved it the same way (S3c-generic).
+- **Evidence.** The proof of `pbEntryC_codecOk` (`Proof/go_etcd_io/raft/v3/PbEntryCodecOk.lean`, branch
+  `pb37-s3d-enc2/2026-12-03`).
+- **Change.** `∀ l c cached, {{ … }} … {{ n, RET n; ⌜cached = false → entrySize c < 2^63 → sint.Z n = entrySize c⌝ }}`:
+  the bound an implication of the post. The proof is unchanged but for where the bound is introduced (the code
+  never needs it: it sums in wrapping `int` arithmetic). Its only user is raft's `Link`.
+- **Decision.** Made by the pb37 lead with the stage (the brief's step 1; the precedent of `walpb.Record`'s).
+
 ## 2026-12-03: raftpb `ConfChange`'s and `ConfChangeV2`'s `PbModelUnmarshal` failure post gives the message back (#37 S3d, helper pb37-h-s3d-enc)
 
 - **Spec.** `Spec/go_etcd_io/raft/v3/raftpb/ConfChange__PbModelUnmarshal.lean`,

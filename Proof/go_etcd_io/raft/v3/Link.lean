@@ -292,6 +292,7 @@ public import Proof.go_etcd_io.raft.v3.raftpb.Entry__PbModelClone
 public import Proof.go_etcd_io.raft.v3.raftpb.Entry__PbModelDecode
 public import Proof.go_etcd_io.raft.v3.raftpb.Entry__PbModelDecodeField
 public import Proof.go_etcd_io.raft.v3.raftpb.Entry__PbModelIsInit
+public import Proof.go_etcd_io.raft.v3.raftpb.Entry__PbModelIsNil
 public import Proof.go_etcd_io.raft.v3.raftpb.Entry__PbModelMergeFrom
 public import Proof.go_etcd_io.raft.v3.raftpb.Entry__PbModelSize
 public import Proof.go_etcd_io.raft.v3.raftpb.Entry__PbModelUnmarshal
@@ -1683,6 +1684,10 @@ theorem raftpb.Entry.wp_PbModelDecode :
 theorem raftpb.Entry.wp_PbModelIsInit :
     raftpb.Entry.PbModelIsInit.spec (GF := GF) (hG := hG) :=
   raftpb.Entry.PbModelIsInit.wp_proof
+
+theorem raftpb.Entry.wp_PbModelIsNil :
+    raftpb.Entry.PbModelIsNil.spec (GF := GF) (hG := hG) :=
+  raftpb.Entry.PbModelIsNil.wp_proof
 
 theorem raftpb.Entry.wp_PbModelSize :
     raftpb.Entry.PbModelSize.spec (GF := GF) (hG := hG) :=
