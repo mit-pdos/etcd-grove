@@ -34,6 +34,22 @@ theorem base64.assemble64.wp_proof : base64.assemble64.spec (GF := GF) (hG := hG
   · try wp_auto
     iapply HΦ; ipureintro; simp_all
 
+
+theorem base64.assemble64.wp_proof_val : base64.assemble64.spec_val (GF := GF) (hG := hG) := by
+  intro n1 n2 n3 n4 n5 n6 n7 n8
+  wp_start
+  try wp_auto
+  wp_if_destruct
+  · try wp_auto
+    iapply HΦ; ipureintro
+    refine ⟨by simp_all, fun h1 h2 h3 h4 h5 h6 h7 h8 => ?_⟩
+    exfalso
+    exact base64.assemble_or_ff Hif (base64.or_lt64 _ _ (base64.or_lt64 _ _ (base64.or_lt64 _ _ (base64.or_lt64 _ _ (base64.or_lt64 _ _ (base64.or_lt64 _ _ (base64.or_lt64 _ _ h1 h2) h3) h4) h5) h6) h7) h8)
+  · try wp_auto
+    iapply HΦ; ipureintro
+    refine ⟨by simp_all, fun h1 h2 h3 h4 h5 h6 h7 h8 => ?_⟩
+    exact base64.assemble64_eq n1 n2 n3 n4 n5 n6 n7 n8 h1 h2 h3 h4 h5 h6 h7 h8
+
 end proof
 
 end EtcdGrove

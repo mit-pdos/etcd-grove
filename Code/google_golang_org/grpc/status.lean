@@ -82,6 +82,30 @@ noncomputable def New.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType Status.ty)))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Status.ty)))) (Var "$res0"))))))
 
+/-- Newf returns New(c, fmt.Sprintf(format, a...)).
+
+    go: status.go:53:6 -/
+noncomputable def Newf.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "c"
+  (Lam "format"
+  (Lam "a"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Status.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType Status.ty)))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "a" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.any)))) (Var "a"))
+  (Let "format" (App (Val (GoInstruction (GoAlloc go.string))) (Var "format"))
+  (Let "c" (App (Val (GoInstruction (GoAlloc _root_.Perennial.google_golang_org.grpc.codes.Code.ty))) (Var "c"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.codes.Code.ty))) (Var "c"))
+  (Let "$a1" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "format"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.any)))) (Var "a"))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Sprintf []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (App (Val (GoInstruction (FuncResolve New []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Status.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Status.ty)))) (Var "$res0")))))))
+
 /-- Error returns an error representing c and msg.  If c is OK, returns nil.
 
     go: status.go:58:6 -/
@@ -376,6 +400,7 @@ attribute [instance] grpcstatus.TypeAssumptions.underlying
 class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   grpcstatus_instance : grpcstatus.TypeAssumptions
   New_unfold : FuncUnfold New [] New.impl
+  Newf_unfold : FuncUnfold Newf [] Newf.impl
   Error_unfold : FuncUnfold Error [] Error.impl
   Errorf_unfold : FuncUnfold Errorf [] Errorf.impl
   FromError_unfold : FuncUnfold FromError [] FromError.impl
@@ -388,6 +413,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
 
 attribute [instance] Assumptions.grpcstatus_instance
   Assumptions.New_unfold
+  Assumptions.Newf_unfold
   Assumptions.Error_unfold
   Assumptions.Errorf_unfold
   Assumptions.FromError_unfold
