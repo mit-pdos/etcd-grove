@@ -57,7 +57,13 @@ One entry per defect, newest first, in this format:
   error: no `Is`/`Unwrap`, from `pbcodec.Assumptions`' method set), from which `errTreeNot`/`errTreeTerm`
   follow as for `errorString` (`Proof/errors/ErrTree.lean`). A premise change of an axiom used by the
   WAL's top-level results: for the lead's and the user's decision.
-- **Decision.** Pending (reported to the pb37 lead).
+- **Decision.** Made 2026-12-03 as proposed (approved by coordinator-E, #37 7361624251; helper pb37-h-walE,
+  branch `pb37-walE/2026-12-03`): `proto.UnmarshalWalRecordE.spec` takes `isPkgInit pkg_id.io` (its post
+  unchanged); `Record.PbModelUnmarshal.spec`'s failure post (and `proto.modelUnmarshalRecord.spec`'s, which
+  is it) is `∃ e, err = &pbcodec.Error{..} at e ∗ e ↦ {Msg: "cannot parse invalid wire-format data"}`.
+  `proto.UnmarshalWalRecordE.wp_proof` is a theorem over `modelUnmarshalRecord`
+  (`pbcodecError_leaf`, `errTreeNot_leaf`/`errTreeTerm_leaf`), linked in the WAL's `Link`; its one caller,
+  `decoder.decodeRecord`, already held `isPkgInit io`. One axiom fewer; no top-level statement changed.
 
 ## 2026-12-02: `pbcodec.Append{Varint,Tag,Bytes}` and `Record.PbModelAppend` lost what the append keeps of its input (#37 S3c2, helper pb37-h-s3c2)
 

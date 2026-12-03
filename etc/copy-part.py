@@ -247,7 +247,20 @@ NOT_NOAX = {"Proof.go_etcd_io.raft.v3.raftpb.CCEnumName", "Proof.go_etcd_io.raft
             "Spec.go_etcd_io.raft.v3.raftpb.ConfChangeTransition__String",
             # (2026-11-25) `bootMarshal` from `proto.Marshal`'s boot axiom: the noax raft's `Bootstrap`
             # marshals with `raftpb.MarshalConfChangeV1`, not `proto.Marshal`
-            "Proof.go_etcd_io.raft.v3.BootMarshal"}
+            "Proof.go_etcd_io.raft.v3.BootMarshal",
+            # (#37 stage S3d, 2026-12-03) the `PbModel*` methods' specs: the part's raftpb has no such
+            # methods (`etc/goose.py`'s overlay is the main project's only), and its `entDecode` is
+            # opaque (no `entDecodeRaw`, which `PbEntryDec.lean` relates `entDecodeC` to);
+            # `HardState`'s are stated in the WAL's vocabulary (`RaftModel/PbHardStateDec.lean`)
+            "Proof.go_etcd_io.raft.v3.PbEntryDec",
+            "Spec.go_etcd_io.raft.v3.raftpb.Entry__PbModelDecode",
+            "Spec.go_etcd_io.raft.v3.raftpb.Entry__PbModelDecodeField",
+            "Spec.go_etcd_io.raft.v3.raftpb.Entry__PbModelIsInit",
+            "Spec.go_etcd_io.raft.v3.raftpb.Entry__PbModelUnmarshal",
+            "Spec.go_etcd_io.raft.v3.raftpb.HardState__PbModelDecode",
+            "Spec.go_etcd_io.raft.v3.raftpb.HardState__PbModelDecodeField",
+            "Spec.go_etcd_io.raft.v3.raftpb.HardState__PbModelIsInit",
+            "Spec.go_etcd_io.raft.v3.raftpb.HardState__PbModelUnmarshal"}
 
 
 def raft_api_roots():
