@@ -1,7 +1,7 @@
 // Package kvsimple is a small self-checking workload (scw, notes/scw.md) for raft: kvraft's
 // replicas (the real raft, over TCP, their state in files), and a checker that writes a key and
 // reads it back, panicking if the read does not return the write, while a goroutine of its own
-// reconfigures the cluster at random. Its top-level theorem (notes/scw-raft-simple.md) says no
+// forks, forever, a thread per random reconfiguration of the cluster. Its top-level theorem (notes/scw-raft-simple.md) says no
 // machine of the deployment ever panics, so in particular the read returns the write.
 //
 // The deployment has two kinds of machine, each running one function of this package on the
@@ -139,8 +139,9 @@ func get(d Deployment, k string) string {
 	return propose(d, kvraft.EncodeOp(2, kvraft.OpGet, k, ""))
 }
 
-// Check is the checker's machine: while a goroutine of its own makes random configuration
-// changes forever, it writes "x" := "1", reads "x" back, and panics unless the read returns "1".
+// Check is the checker's machine: while a goroutine of its own forks, forever, a thread per
+// random configuration change (so the changes run concurrently with each other), it writes
+// "x" := "1", reads "x" back, and panics unless the read returns "1".
 //
 // That one comparison is a linearizability check: the checker is the only client that writes,
 // and its Get starts after its Put has been answered, so a linearizable store returns "1".
@@ -150,7 +151,7 @@ func Check(d Deployment) {
 	}
 	go func() {
 		for {
-			reconfigure(randomConfiguration(d))
+			go reconfigure(randomConfiguration(d))
 		}
 	}()
 	put(d, "x", "1")

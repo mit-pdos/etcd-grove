@@ -60,6 +60,7 @@ type proc struct {
 	env    []string
 	mu     sync.Mutex
 	cmd    *exec.Cmd
+	exited chan struct{} // closed once cmd has exited and been waited for
 	stderr *bytes.Buffer
 	failed atomic.Bool // the process exited by itself (a panic, or a refused deployment)
 }
@@ -71,16 +72,19 @@ func (p *proc) start() {
 	}
 	cmd := exec.Command(exe)
 	cmd.Env = append(os.Environ(), p.env...)
+	dieWithParent(cmd)
 	buf := &bytes.Buffer{}
 	cmd.Stderr = buf
 	if err := cmd.Start(); err != nil {
 		p.t.Fatal(err)
 	}
+	exited := make(chan struct{})
 	p.mu.Lock()
-	p.cmd, p.stderr = cmd, buf
+	p.cmd, p.exited, p.stderr = cmd, exited, buf
 	p.mu.Unlock()
 	go func() {
 		err := cmd.Wait()
+		close(exited)
 		p.mu.Lock()
 		killed := p.cmd != cmd
 		p.mu.Unlock()
@@ -92,14 +96,15 @@ func (p *proc) start() {
 }
 
 // kill kills the process (SIGKILL: a crash; the file system is not touched, as after a
-// crash whose file system is synced before the restart).
+// crash whose file system is synced before the restart) and returns once it has exited.
 func (p *proc) kill() {
 	p.mu.Lock()
-	cmd := p.cmd
+	cmd, exited := p.cmd, p.exited
 	p.cmd = nil
 	p.mu.Unlock()
 	if cmd != nil {
 		cmd.Process.Kill()
+		<-exited
 	}
 }
 
@@ -108,16 +113,29 @@ func env(d Deployment, dir string) []string {
 		"KVSIMPLE_VOTERS=" + strconv.FormatUint(d.Voters, 10), "KVSIMPLE_DIR=" + dir}
 }
 
-// check runs Check(d) as a process of its own, as the checker's machine, and returns once it
-// exits: nil if it returned, else the error and what it wrote (its panic). started is closed once
-// it runs.
-func check(t *testing.T, d Deployment, started chan<- struct{}) (error, string) {
+// window is how long a deployment runs: the checker's reconfiguration goroutine forks a thread per
+// change, without end, and that flood may keep its Put or Get from ever being answered (which the
+// theorem allows: it says no machine panics, not that the checker finishes), so the tests run each
+// deployment for this long and then stop it.
+const window = 10 * time.Second
+
+// checkResult is how the checker's process ended.
+type checkResult struct {
+	returned bool   // Check returned (its Get was compared with its Put, equal)
+	err      error  // the process exited by itself with an error (a panic): the test fails
+	out      string // what it wrote, if err
+}
+
+// check runs Check(d) as a process of its own, as the checker's machine, until it exits or the
+// window ends (then it is killed: a run still going is no failure). started is closed once it runs.
+func check(t *testing.T, d Deployment, started chan<- struct{}) checkResult {
 	exe, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
 	}
 	cmd := exec.Command(exe)
 	cmd.Env = append(append(os.Environ(), env(d, "")...), "KVSIMPLE_ROLE=check")
+	dieWithParent(cmd)
 	buf := &bytes.Buffer{}
 	cmd.Stderr = buf
 	if err := cmd.Start(); err != nil {
@@ -126,12 +144,19 @@ func check(t *testing.T, d Deployment, started chan<- struct{}) (error, string) 
 	if started != nil {
 		close(started)
 	}
-	timer := time.AfterFunc(5*time.Minute, func() { cmd.Process.Kill() })
-	defer timer.Stop()
-	if err := cmd.Wait(); err != nil {
-		return err, buf.String()
+	done := make(chan error, 1)
+	go func() { done <- cmd.Wait() }()
+	select {
+	case err := <-done:
+		if err != nil {
+			return checkResult{err: err, out: buf.String()}
+		}
+		return checkResult{returned: true}
+	case <-time.After(window):
+		cmd.Process.Kill()
+		<-done
+		return checkResult{}
 	}
-	return nil, ""
 }
 
 // anyReplica is a random replica's address.
@@ -153,11 +178,12 @@ func confKey(s kvraft.Status) string {
 	return fmt.Sprint(s.Conf.GetVoters(), s.Conf.GetLearners(), s.Conf.GetVotersOutgoing(), s.Conf.GetLearnersNext())
 }
 
-// run runs deployment d for real: its replicas, crashed (killed) and restarted at random, and the
-// checker, which must return (its Get compared with its Put, equal); then the replicas must hold
-// its write. It reports whether, while the checker ran, the configuration changed (which only the
-// checker's own reconfiguration goroutine does; with one replica no change can apply) and a
-// replica crashed (with more than one replica).
+// run runs deployment d for real, for at most the window: its replicas, crashed (killed) and
+// restarted at random, and the checker. It fails the test if a machine's program exits by itself
+// (a panic, or a refused deployment), which the theorem excludes. It reports whether, while the
+// checker ran, the configuration changed (committed: only the checker's own reconfiguration
+// threads change it; with one replica no change may apply) and a replica crashed and restarted
+// (with more than one replica). Whether the checker's Put and Get completed is logged only.
 func run(t *testing.T, d Deployment) (exercised bool) {
 	if !WellFormed(d) {
 		t.Fatalf("%+v not well formed", d)
@@ -238,32 +264,40 @@ func run(t *testing.T, d Deployment) (exercised bool) {
 	}()
 
 	checking.Store(true)
-	err, out := check(t, d, started)
+	r := check(t, d, started)
 	checking.Store(false)
 	close(stop)
 	wg.Wait()
-	if err != nil {
-		t.Fatalf("Check failed (%v):\n%s", err, out)
+	if r.err != nil {
+		t.Fatalf("Check failed (%v):\n%s", r.err, r.out)
 	}
-	t.Logf("%d replicas, %d voters: configuration changed while checking %v, crash while checking %v",
-		len(d.Replicas), d.Voters, changed.Load(), crashed.Load())
-	// the checker's write reached the replicas
-	for start := time.Now(); ; {
-		s, ok := status(anyReplica(d))
-		if ok && s.Contents["x"] == "1" {
-			break
+	written := false
+	if r.returned {
+		// the checker's write reached the replicas
+		for start := time.Now(); ; {
+			s, ok := status(anyReplica(d))
+			if ok && s.Contents["x"] == "1" {
+				written = true
+				break
+			}
+			if time.Since(start) > 10*time.Second {
+				t.Fatal("Check returned, but no replica holds its write")
+			}
+			time.Sleep(10 * time.Millisecond)
 		}
-		if time.Since(start) > time.Minute {
-			t.Fatal("no replica holds the checker's write")
-		}
-		time.Sleep(10 * time.Millisecond)
 	}
-	return len(d.Replicas) == 1 || (changed.Load() && crashed.Load())
+	t.Logf("%d replicas, %d voters: configuration changed while checking %v, crash while checking %v; "+
+		"Put and Get completed within %v: %v (information only)",
+		len(d.Replicas), d.Voters, changed.Load(), crashed.Load(), window, r.returned && written)
+	return changed.Load() && (len(d.Replicas) == 1 || crashed.Load())
 }
 
 // TestDeployment runs real deployments (non-vacuity of the top-level theorem): kvraft's
-// replicas crashing and restarting, and the checker, which returns, having compared its Get with
-// its Put, while its goroutine changes the configuration and replicas crash.
+// replicas crashing and restarting, and the checker, while its goroutine's threads change the
+// configuration and replicas crash, each run for at most the window. A run passes if no machine's
+// program exits by itself; the test needs a run that also saw a committed configuration change and
+// (with more than one replica) a crash and restart while the checker ran. Whether the checker's
+// Put and Get completed is logged, not required (the theorem is safety only).
 func TestDeployment(t *testing.T) {
 	for _, c := range []struct{ n, voters int }{
 		{1, 1}, {3, 3}, {3, 1}, {5, 3},
@@ -272,7 +306,7 @@ func TestDeployment(t *testing.T) {
 			// a checker that is done before a change or a crash proves nothing about them:
 			// run fresh deployments until one has both while the checker runs
 			for try := 0; ; try++ {
-				if try == 20 {
+				if try == 5 {
 					t.Fatal("no run had a configuration change and a crash while the checker ran")
 				}
 				if run(t, Deployment{Replicas: addrs(c.n), Voters: uint64(c.voters), Dir: "/unused"}) || t.Failed() {
@@ -387,9 +421,9 @@ func readFull(c net.Conn, b []byte) (int, error) {
 	return got, nil
 }
 
-// checkFake runs the checker's process against fake replicas serving one fakeStore and returns
-// how it exited (nil if Check returned) and what it wrote.
-func checkFake(t *testing.T, broken bool) (error, string) {
+// checkFake runs the checker's process against fake replicas serving one fakeStore, for at most
+// the window.
+func checkFake(t *testing.T, broken bool) checkResult {
 	f := &fakeStore{broken: broken, kv: map[string]string{}, seen: map[string]string{}}
 	d := Deployment{Replicas: addrs(3), Voters: 3, Dir: "/unused"}
 	for _, a := range d.Replicas {
@@ -400,14 +434,15 @@ func checkFake(t *testing.T, broken bool) (error, string) {
 
 // TestBrokenStore shows that the checker's assertion bites: against a store that loses writes,
 // Check panics; against the same fake store unbroken, it returns (so the panic is the store's
-// fault, not the fake's).
+// fault, not the fake's). The fake answers at once, so the Put and Get get through the flood of
+// reconfiguration requests within the window.
 func TestBrokenStore(t *testing.T) {
-	if err, out := checkFake(t, false); err != nil {
-		t.Fatalf("Check failed against a correct store (%v):\n%s", err, out)
+	if r := checkFake(t, false); !r.returned {
+		t.Fatalf("Check did not return against a correct store (%v):\n%s", r.err, r.out)
 	}
-	err, out := checkFake(t, true)
-	if err == nil || !strings.Contains(out, "panic: kvsimple: a Get did not return the value of the Put before it") {
-		t.Fatalf("Check did not panic against a store that loses writes (%v):\n%s", err, out)
+	r := checkFake(t, true)
+	if r.err == nil || !strings.Contains(r.out, "panic: kvsimple: a Get did not return the value of the Put before it") {
+		t.Fatalf("Check did not panic against a store that loses writes (%+v)", r)
 	}
-	t.Logf("Check panicked, as it should: %s", strings.SplitN(out, "\n", 2)[0])
+	t.Logf("Check panicked, as it should: %s", strings.SplitN(r.out, "\n", 2)[0])
 }

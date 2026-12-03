@@ -23,8 +23,7 @@
   fields and its messages' slice with each message's carrier, held structurally (`cbFz`), so that two
   carriers of one frozen batch agree on its whole content.
 - **The witness** `cbFresh l c`: the batch's flag (`pbFresh`) and each message's (`cbSingleFresh`), at the
-  pointers its frozen `Messages` slice holds; `cbCodecFresh` adds `sync/atomic`'s initialization (as
-  `snapCodecFresh`: `PbFreshOk`'s append contract gives none, and the cached append sizes the messages).
+  pointers its frozen `Messages` slice holds (`PbCodecOk`'s witness).
 - `cbOwnC l c`: the decoded object, owned whole: what `proto.Unmarshal` leaves; `cbDecSt l c`, the object
   while decoded or merged into (with its slices' capacities).
 
@@ -304,20 +303,12 @@ def cbMsgsFresh (l : Loc) (c : CbC) : IProp GF :=
 def cbFresh (l : Loc) (c : CbC) : IProp GF :=
   iprop(pbFresh raxos.proto.client.ClientBatch l c.uf (cbSize c) ∗ cbMsgsFresh l c)
 
-/-- **`pbClientBatchC`'s `PbCodecOk` witness**: `cbFresh` with `sync/atomic`'s initialization (persistent,
-true once the program runs): the cached `PbModelAppend` sizes the messages (`LoadInt32`), and `PbFreshOk`'s
-append contract has no `isPkgInit` of its own (as `snapCodecFresh`). -/
-def cbCodecFresh (l : Loc) (c : CbC) : IProp GF :=
-  iprop(cbFresh l c ∗ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic)
-
 instance cbSingleFresh_persistent (p : Loc) (s : CbSingleC) : Persistent (cbSingleFresh (GF := GF) p s) := by
   unfold cbSingleFresh; infer_instance
 instance cbMsgsFresh_persistent (l : Loc) (c : CbC) : Persistent (cbMsgsFresh (GF := GF) l c) := by
   unfold cbMsgsFresh; infer_instance
 instance cbFresh_persistent (l : Loc) (c : CbC) : Persistent (cbFresh (GF := GF) l c) := by
   unfold cbFresh; infer_instance
-instance cbCodecFresh_persistent (l : Loc) (c : CbC) : Persistent (cbCodecFresh (GF := GF) l c) := by
-  unfold cbCodecFresh; infer_instance
 
 open Iris.ProofMode in
 /-- The messages' witnesses at the pointers a frozen `Messages` field holds. -/

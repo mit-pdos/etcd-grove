@@ -60,6 +60,21 @@ noncomputable def NewCredentials.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore _root_.Perennial.google_golang_org.grpc.credentials.TransportCredentials.ty))) (Pair (Var "$res0") (Var "$r0")))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.credentials.TransportCredentials.ty))) (Var "$res0")))))
 
+/-- go: insecure.go:51:19 -/
+noncomputable def insecureTC.Info.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV BAnon
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.google_golang_org.grpc.credentials.ProtocolInfo.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.google_golang_org.grpc.credentials.ProtocolInfo.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "$r0" (Let "$v0" (Val #(go!"insecure"))
+  (App (Val (GoInstruction (CompositeLiteral _root_.Perennial.google_golang_org.grpc.credentials.ProtocolInfo.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"SecurityProtocol")) (ElementExpression go.string (Var "$v0")))])))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.google_golang_org.grpc.credentials.ProtocolInfo.ty))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.credentials.ProtocolInfo.ty))) (Var "$res0"))))))
+
 /-- AuthType returns the type of info as a string.
 
     go: insecure.go:70:13 -/
@@ -112,11 +127,16 @@ class insecureTC.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] 
   underlying : go.UnderlyingDirectedEq insecureTC.ty insecureTC.underlying
   method_set : go.MethodSetIs insecureTC.ty [(go!"ClientHandshake", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), go.string, (go.GoType.Named go!"net.Conn" [])] false [(go.GoType.Named go!"net.Conn" []), _root_.Perennial.google_golang_org.grpc.credentials.AuthInfo.ty, go.error]))), (go!"Clone", (some (go.signature.Signature [] false [_root_.Perennial.google_golang_org.grpc.credentials.TransportCredentials.ty]))), (go!"Info", (some (go.signature.Signature [] false [_root_.Perennial.google_golang_org.grpc.credentials.ProtocolInfo.ty]))), (go!"OverrideServerName", (some (go.signature.Signature [go.string] false [go.error]))), (go!"ServerHandshake", (some (go.signature.Signature [(go.GoType.Named go!"net.Conn" [])] false [(go.GoType.Named go!"net.Conn" []), _root_.Perennial.google_golang_org.grpc.credentials.AuthInfo.ty, go.error])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType insecureTC.ty) [(go!"ClientHandshake", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), go.string, (go.GoType.Named go!"net.Conn" [])] false [(go.GoType.Named go!"net.Conn" []), _root_.Perennial.google_golang_org.grpc.credentials.AuthInfo.ty, go.error]))), (go!"Clone", (some (go.signature.Signature [] false [_root_.Perennial.google_golang_org.grpc.credentials.TransportCredentials.ty]))), (go!"Info", (some (go.signature.Signature [] false [_root_.Perennial.google_golang_org.grpc.credentials.ProtocolInfo.ty]))), (go!"OverrideServerName", (some (go.signature.Signature [go.string] false [go.error]))), (go!"ServerHandshake", (some (go.signature.Signature [(go.GoType.Named go!"net.Conn" [])] false [(go.GoType.Named go!"net.Conn" []), _root_.Perennial.google_golang_org.grpc.credentials.AuthInfo.ty, go.error])))]
+  Info_unfold : MethodUnfold insecureTC.ty go!"Info" insecureTC.Info.impl
+  ptr_Info_unfold : MethodUnfold (go.GoType.PointerType insecureTC.ty) go!"Info" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve insecureTC.ty go!"Info"))) (App (Val (GoInstruction (GoLoad insecureTC.ty))) (Var "$r"))))
 
 attribute [instance] insecureTC.TypeAssumptions.type_repr
   insecureTC.TypeAssumptions.underlying
   insecureTC.TypeAssumptions.method_set
   insecureTC.TypeAssumptions.ptr_method_set
+  insecureTC.TypeAssumptions.Info_unfold
+  insecureTC.TypeAssumptions.ptr_Info_unfold
 
 structure info [GooseExts] where
   mk ::

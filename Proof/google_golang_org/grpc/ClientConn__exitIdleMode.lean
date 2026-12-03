@@ -1,67 +1,324 @@
 /-
-**Trust boundary**: `(*ClientConn).exitIdleMode()` builds the connection's resolver, without error on a
-passthrough dial (an axiom; see `Spec/google_golang_org/grpc/ClientConn__exitIdleMode.lean`;
-quepaxa-dial, 2026-12-01, `notes/quepaxa-plain-plan.md` §8, `grpc.Dial` per option (b); review notes
-`notes/axiom-review/grpc-exitIdleMode.md`). Lean-first (no Rocq counterpart).
+The proof of `(*ClientConn).exitIdleMode()` (`Spec/google_golang_org/grpc/ClientConn__exitIdleMode.lean`)
+over the translated model (`models/grpc/model_clientconn.go:158-192`; #81 group D stage 2, 2026-12-03:
+until then a trust-boundary axiom, review notes `notes/axiom-review/grpc-exitIdleMode.md`). Lean-first (no
+Rocq counterpart).
 -/
 module
 
 public import Spec.google_golang_org.grpc.ClientConn__exitIdleMode
+public import Spec.google_golang_org.grpc.connectivityStateManager__updateState
+public import Spec.google_golang_org.grpc.newCCResolverWrapper
+public import Spec.google_golang_org.grpc.ccResolverWrapper__update
+public import Spec.google_golang_org.grpc.ccResolverWrapper__UpdateState
+public import Spec.google_golang_org.grpc.ccResolverWrapper__ParseServiceConfig
+public import Spec.google_golang_org.grpc.internal.resolver.passthrough.passthroughBuilder__Build
+public import Perennial.Spec.sync.Mutex__Lock
+public import Perennial.Spec.sync.Mutex__Unlock
+public import Perennial.Proof.sync.RWMutexGuard
+public import Perennial.Spec.errors.New
 
 @[expose] public section
+
+set_option linter.unusedSectionVars false
 
 noncomputable section
 
 namespace Perennial
 namespace EtcdGrove
 
-open Iris Iris.BI
+open Iris Iris.BI Iris.ProofMode
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
+variable [package_sem : google_golang_org.grpc.Assumptions]
 
-/-- **Trust boundary**: grpc's `(*ClientConn).exitIdleMode()` (v1.84.0, the version etcd's `go.mod`
-pins: `clientconn.go:392-421`; the model `models/grpc/model_clientconn.go:158-189`, which grpc is
-translated from).
+open google_golang_org.grpc (ClientConn ccResolverWrapper connectivityStateManager)
 
-*What the Go does.* It returns `errConnClosing` if the connection is closed (grpc-go: `cc.conns ==
-nil`; the model: `cc.streams == nil`, which `Close` sets and nothing resets); the model returns `nil`
-at once if the connection is no longer idle (an earlier call built its resolver); otherwise it sets
-the connectivity state to `Connecting` and builds the resolver: `cc.resolverBuilder.Build(
-cc.parsedTarget, wrapper, opts)` (grpc-go: `ccResolverWrapper.start`, through its serializer, and
-through the proxy-delegating resolver `delegatingresolver.New` unless `WithNoProxy` or a custom
-dialer), returning `"failed to start resolver: " + err` if that fails. No panic: the locks are the
-connection's own, the state manager is `NewClient`'s, and the builder is the one `NewClient` found.
+/-- Two whole points-tos of one pointer cell exclude each other (as `bufio.iface_pointsto_excl`). -/
+theorem loc_pointsto_excl (l : Loc) (v1 v2 : Loc) :
+    (l ↦ v1 : IProp GF) ∗ l ↦ v2 ⊢ False := by
+  iintro ⟨H1, H2⟩
+  icombine H1 H2 gives %He
+  subst He
+  ihave H := (typedPointsto_frac_add (GF := GF) l v1 1 1).2 $$ [H1 H2]
+  · iframe
+  ihave H := typedPointsto_split l v1 _ $$ H
+  have hh : (typedPointstoDef (GF := GF) l v1 (DFrac.own (1 + 1)) : IProp GF) ⊢
+      heapPointsto l (DFrac.own (1 + 1)) #v1 := .rfl
+  ihave H := hh $$ H
+  ihave %Hv := heapPointsto_frac_valid l (1 + 1) #v1 $$ H
+  exfalso
+  rw [Qp.val_add] at Hv
+  have h1 : (1 : Qp).val = 1 := rfl
+  rw [h1] at Hv
+  grind
 
-*Why no error when `noErr`.* `grpcConnFresh conn noErr` is made only by `NewClient`'s axiom, with
-`noErr := dialNoErr ds target`, and is held until the connection's facts (`grpcConn`, which
-`ClientConn.Close` takes) are released: so `Close` has not run, and `errConnClosing` is excluded.
-`dialNoErr` says the builder is grpc's global `passthrough` (`internal/resolver/passthrough`,
-`passthrough.go:33-43`), whose `Build` fails only on an empty endpoint (`target.Endpoint() == ""`
-with no custom dialer), excluded by `dialPassthrough`/`dialDefaultPassthrough` (a non-empty address of
-bytes `url.Parse` keeps), and otherwise starts a resolver that reports the one address and returns
-`nil`. Called again, it returns `nil` (the model: not idle; grpc-go: the builder is rebuilt, `nil`
-again). In grpc-go with the proxy on (no `WithNoProxy`), `delegatingresolver.New` also reads the
-process environment's proxy variables (`proxyURLForTarget`, `HTTPS_PROXY`/`https_proxy`, `NO_PROXY`),
-which never fails: go1.27.3's `golang.org/x/net/http/httpproxy` (`config.init`, vendored) drops a
-proxy value that does not parse (`if parsed, err := parseProxy(..); err == nil`), so `ProxyFunc`
-returns no error (h64 measured `Dial` with `HTTPS_PROXY` set to `"http://[bad"` and `"::"`: no error).
-The model reads no proxy variable (as `NewClient`'s axiom, `.noProxy`); a valid proxy variable still
-re-routes grpc-go's connections, which is about `grpcConn`'s addresses, not about this error.
+/-- `cc.mu`'s writer exchanges the whole of `sc` for the write side (`connMuInv`'s invariant). -/
+theorem connMu_take (γ : GrpcConnNames) (conn : Loc) (addrs : List GoString) :
+    ⊢ inv (grpcConnMuN γ) iprop(structFieldRef ClientConn go!"sc" conn ↦{DFrac.own 1} null ∨
+        connMuW (GF := GF) conn γ addrs) -∗
+      structFieldRef ClientConn go!"sc" conn ↦{DFrac.own 1} null ={⊤}=∗ ▷ connMuW conn γ addrs := by
+  iintro #Hinv Hsc
+  imod inv_acc (E := ⊤) (show ↑(grpcConnMuN γ) ⊆ (⊤ : CoPset) from CoPset.subseteq_top) $$ Hinv
+    with ⟨Hi, Hclose⟩
+  icases Hi with (>Hsc2 | Hw)
+  · iexfalso
+    iapply loc_pointsto_excl $$ [Hsc Hsc2]
+    iframe
+  imod Hclose $$ [Hsc] with -
+  · inext; ileft; iexact Hsc
+  imodintro
+  iexact Hw
 
-*Evidence.* `examples/dsverify/quepaxa/examples/raxospb/dial_test.go` (`TestDialExitIdle`), against
-grpc-go v1.84.0 and the model (`models/grpc/gomodel.py examples/dsverify/quepaxa test
-./examples/raxospb`, `GOWORK=off`): `Dial`/`DialContext` (which return `exitIdleMode`'s error,
-wrapped) return no error for passthrough targets, explicit and by the default scheme, with nobody
-listening, and the error `"passthrough: received empty target in Build()"` for an empty endpoint;
-and the model's package test `models/grpc/model_exitidle_test.go` calls `exitIdleMode` directly:
-`nil` on a fresh connection to `passthrough:///127.0.0.1:1` and to `127.0.0.1:1` with the default
-scheme `passthrough`, `nil` again on a second call, the build error on `passthrough:///`, and
-`errConnClosing` after `Close` (which `grpcConnFresh` excludes). -/
-axiom grpc.ClientConn.exitIdleMode.wp_proof : grpc.ClientConn.exitIdleMode.spec (GF := GF) (hG := hG)
+/-- `cc.mu`'s writer gives the write side back for the whole of `sc`. -/
+theorem connMu_give (γ : GrpcConnNames) (conn : Loc) (addrs : List GoString) :
+    ⊢ inv (grpcConnMuN γ) iprop(structFieldRef ClientConn go!"sc" conn ↦{DFrac.own 1} null ∨
+        connMuW (GF := GF) conn γ addrs) -∗
+      ▷ connMuW conn γ addrs ={⊤}=∗ structFieldRef ClientConn go!"sc" conn ↦{DFrac.own 1} null := by
+  iintro #Hinv Hw
+  imod inv_acc (E := ⊤) (show ↑(grpcConnMuN γ) ⊆ (⊤ : CoPset) from CoPset.subseteq_top) $$ Hinv
+    with ⟨Hi, Hclose⟩
+  icases Hi with (>Hsc | Hw2)
+  · imod Hclose $$ [Hw] with -
+    · inext; iright; iexact Hw
+    imodintro
+    iexact Hsc
+  · iunfold connMuW at Hw Hw2
+    icases Hw with ⟨%rw1, %i1, %n1, >Hrw1, -⟩
+    icases Hw2 with ⟨%rw2, %i2, %n2, >Hrw2, -⟩
+    iexfalso
+    iapply loc_pointsto_excl $$ [Hrw1 Hrw2]
+    iframe
+
+/-- `exitIdleMode` over its callees' specs (the model's `exitIdleMode`, `model_clientconn.go:158-192`). -/
+theorem grpc.ClientConn.exitIdleMode.wp_proof
+    (wp_Lock : sync.Mutex.Lock.spec (GF := GF) (hG := hG))
+    (wp_Unlock : sync.Mutex.Unlock.spec (GF := GF) (hG := hG))
+    (wp_RWLock : sync.rwmutex.RWMutex.Lock.spec (GF := GF) (hG := hG))
+    (wp_RWUnlock : sync.rwmutex.RWMutex.Unlock.spec (GF := GF) (hG := hG))
+    (wp_updateState : grpc.connectivityStateManager.updateState.spec (GF := GF) (hG := hG))
+    (wp_newCCR : grpc.newCCResolverWrapper.spec (GF := GF) (hG := hG))
+    (wp_update : grpc.ccResolverWrapper.update.spec (GF := GF) (hG := hG))
+    (wp_UpdateState : grpc.ccResolverWrapper.UpdateState.spec (GF := GF) (hG := hG))
+    (wp_ParseSC : grpc.ccResolverWrapper.ParseServiceConfig.spec (GF := GF) (hG := hG))
+    (wp_ptBuild : grpc.internal.resolver.passthrough.passthroughBuilder.Build.spec (GF := GF) (hG := hG))
+    (wp_New : _root_.Perennial.errors.New.spec (GF := GF) (hG := hG)) :
+    grpc.ClientConn.exitIdleMode.spec (GF := GF) (hG := hG) := by
+  intro conn noErr
+  wp_start as Hfr
+  iunfold grpcConnFresh at Hfr
+  icases Hfr with ⟨%γ, %addrs, %ics, %dopts, %Ok, #Hcore, Htok, #Hne⟩
+  ihave #Hcore0 := Hcore
+  iunfold grpcConnCore at Hcore
+  icases Hcore with ⟨%t, %pt, %au, %d, %rb, %ctx, %cancel, %csm, %kp, %pcs, %S, #Ht, #Hpt, #Hau, #Hd,
+    #Hrb, #Hctx, #Hcancel, #Hcsm, #Hkp, %Hics, #Hdopts, #Hpcs, #Hcreds, #Hpin, #Hbld, #HcsmOk,
+    #HidleMu, #HmuInv, #Hlce, #HctxOk, #Hpkg⟩
+  ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
+  · iPkgInit
+  try wp_auto
+  wp_bind (App (Val wrapDefer) _)
+  wp_apply wp_with_defer as %defer defer
+  try wp_auto
+  wp_apply wp_Lock $$ [$HidleMu] as ⟨HidleLk, HI⟩
+  iunfold connIdleInv at HI
+  icases HI with ⟨%rw0, Hw0, HIarm⟩
+  try wp_auto
+  iunfold connMuInv at HmuInv
+  icases HmuInv with ⟨#Hguard, #HmuI, #Hrd⟩
+  wp_apply (_root_.Perennial.sync.RWMutex.wp_Lock_guard_of wp_RWLock) $$ [$Hguard] as ⟨HmuLk, Hsc⟩
+  imod connMu_take γ conn addrs $$ HmuI Hsc with Hw
+  iunfold connMuW at Hw
+  icases Hw with ⟨%rw, %idle, %n, >Hrw, >Hidle, >Hn, >Hwrap, >%Hidle_rw, Hrwok, Hstr⟩
+  icases Hstr with (⟨%s, %M, >Hs, >%Hsnn, HM, Hcl⟩ | ⟨-, -, >Hfd⟩)
+  rotate_left
+  · ihave %Hv := dghostVar_valid_2 γ.fresh () (DFrac.own 1) () DFrac.discard $$ Htok Hfd
+    exfalso
+    have h := (DFrac.valid_own_op_discard (q := 1)).1 Hv.1
+    exact absurd h (by simp)
+  wp_auto
+  wp_if_destruct
+  · exfalso
+    exact Hsnn rfl
+  cases idle
+  · -- not idle: an earlier call built the resolver
+    simp only [Bool.not_false]
+    wp_auto
+    imod connMu_give γ conn addrs $$ HmuI [Hrw Hidle Hn Hwrap Hrwok Hs HM Hcl] with Hsc
+    · inext
+      iunfold connMuW
+      iexists rw, false, n
+      iframe
+      isplitr
+      · ipureintro; intro h; cases h
+      ileft
+      iexists s, M
+      iframe
+      ipureintro; exact Hsnn
+    wp_apply (_root_.Perennial.sync.RWMutex.wp_Unlock_guard_of wp_RWUnlock) $$ [$HmuLk $Hsc]
+    try wp_auto
+    wp_apply wp_Unlock $$ [$HidleMu $HidleLk Hw0 HIarm]
+    · inext
+      iunfold connIdleInv
+      iexists rw0
+      iframe
+    try wp_auto
+    iapply HΦ
+    isplitr
+    · ipureintro; intro _; rfl
+    iunfold grpcConnFresh
+    iexists γ, addrs, ics, dopts, Ok
+    iframe #
+    iframe
+  simp only [Bool.not_true]
+  wp_auto
+  have hrw : rw = null := Hidle_rw rfl
+  subst hrw
+  icombine Hw0 Hwrap gives %Hag
+  obtain ⟨-, hrw0⟩ := Hag
+  subst hrw0
+  icases HIarm with (⟨-, HS⟩ | ⟨%Hne0, -⟩)
+  rotate_left
+  · exact absurd rfl Hne0
+  wp_apply wp_newCCR conn addrs as %ccr ⟨%Hccrnn, #Hccr, Hres⟩
+  imod dghostVar_update_halves ccr γ.wrap null null $$ Hw0 Hwrap with ⟨Hw0, Hwrap⟩
+  imod connMu_give γ conn addrs $$ HmuI [Hrw Hidle Hn Hwrap Hs HM Hcl] with Hsc
+  · inext
+    iunfold connMuW
+    iexists ccr, false, n
+    iframe
+    isplitr
+    · ipureintro; intro h; cases h
+    isplitr
+    · iright; iexact Hccr
+    ileft
+    iexists s, M
+    iframe
+    ipureintro; exact Hsnn
+  wp_apply (_root_.Perennial.sync.RWMutex.wp_Unlock_guard_of wp_RWUnlock) $$ [$HmuLk $Hsc]
+  try wp_auto
+  wp_apply wp_updateState $$ [$HcsmOk]
+  try wp_auto
+  ihave #Hd2 := Hd
+  iStructNamedPrefix Hd2 "d"
+  iStructNamedPrefix dcopts "c"
+  wp_auto
+  ihave #Hccok : grpcResolverCCOk
+      (interface.mkOk (go.GoType.PointerType ccResolverWrapper.ty) #ccr) addrs $$ []
+  · iunfold grpcResolverCCOk
+    iexists ⟨go.GoType.PointerType ccResolverWrapper.ty, #ccr⟩
+    isplitr
+    · ipureintro; rfl
+    isplitr
+    · iintro !> %st !> %Ψ #Hst HΨ
+      wp_apply wp_UpdateState $$ [$Hccr $Hst]
+      iapply HΨ; itrivial
+    · iintro !> %js !> %Ψ %Hjs HΨ
+      ihave #Hccr2 := Hccr
+      iunfold ccrOk at Hccr2
+      icases Hccr2 with ⟨#Hcc, -⟩
+      wp_apply wp_ParseSC $$ [$Hcc $Hd] as %p ⟨%Hp, #Hsc⟩
+      · ipureintro; exact Hjs
+      iapply HΨ
+      iframe #
+      ipureintro; exact Hp
+  by_cases hn : noErr
+  · ihave Hne2 := Hne $$ %hn
+    icases Hne2 with ⟨%p, %pt', #Hrb', #Hpt', %Hep, %Hein⟩
+    icombine Hrb Hrb' gives %Hrbe
+    icombine Hpt Hpt' gives %Hpte
+    subst Hrbe Hpte
+    wp_apply wp_ptBuild p pt _ _ addrs $$ [$Hccok] as %res %err ⟨%Herr, Hpost⟩
+    · ipureintro; exact Hein
+    have Hen : err = GoInterface.nil := Herr Hep
+    subst Hen
+    icases Hpost with (⟨-, Hbuilt⟩ | ⟨%e, %He, -⟩)
+    rotate_left
+    · cases He
+    ispecialize Hbuilt $$ HS
+    wp_auto
+    wp_apply wp_Unlock $$ [$HidleMu $HidleLk Hw0 Hres Hbuilt]
+    · inext
+      iunfold connIdleInv
+      iexists ccr
+      iframe
+      iright
+      isplitr
+      · ipureintro; exact Hccrnn
+      iframe #
+      iexists res
+      iframe
+    try wp_auto
+    iapply HΦ
+    isplitr
+    · ipureintro; intro _; rfl
+    iunfold grpcConnFresh
+    iexists γ, addrs, ics, dopts, Ok
+    iframe #
+    iframe
+  · iunfold connBuilderOk at Hbld
+    icases Hbld with ⟨%ii, %Hii, #HB⟩
+    subst Hii
+    wp_apply HB $$ [$HS $Hccok] as %res %err Hpost
+    icases Hpost with (⟨%Hen, Hbuilt⟩ | ⟨%e, %He, #Herrs, HS⟩)
+    · subst Hen
+      wp_auto
+      wp_apply wp_Unlock $$ [$HidleMu $HidleLk Hw0 Hres Hbuilt]
+      · inext
+        iunfold connIdleInv
+        iexists ccr
+        iframe
+        iright
+        isplitr
+        · ipureintro; exact Hccrnn
+        iframe #
+        iexists res
+        iframe
+      try wp_auto
+      iapply HΦ
+      isplitr
+      · ipureintro; intro _; rfl
+      iunfold grpcConnFresh
+      iexists γ, addrs, ics, dopts, Ok
+      iframe #
+      iframe
+    · subst He
+      wp_auto
+      wp_apply wp_updateState $$ [$HcsmOk]
+      try wp_auto
+      ihave Hnil := ownSlice_nil (V := google_golang_org.grpc.resolver.Address) (GF := GF) (DFrac.own 1)
+      wp_apply wp_update ccr conn addrs slice.nil (DFrac.own 1) [] $$ [$Hccr $Hnil] as -
+      · ipureintro; intro a ha; cases ha
+      try wp_auto
+      iunfold fmt.stringMethodSpec at Herrs
+      wp_apply Herrs
+      iintro %str
+      try wp_auto
+      wp_apply wp_New as %e2 ⟨-, -⟩
+      try wp_auto
+      wp_apply wp_Unlock $$ [$HidleMu $HidleLk Hw0 Hres HS]
+      · inext
+        iunfold connIdleInv
+        iexists ccr
+        iframe
+        iright
+        isplitr
+        · ipureintro; exact Hccrnn
+        iframe #
+        iexists GoInterface.nil
+        iframe
+        try (ileft; iframe; ipureintro; rfl)
+      try wp_auto
+      iapply HΦ
+      isplitr
+      · ipureintro; intro h; exact absurd h hn
+      iunfold grpcConnFresh
+      iexists γ, addrs, ics, dopts, Ok
+      iframe #
+      iframe
 
 end proof
 

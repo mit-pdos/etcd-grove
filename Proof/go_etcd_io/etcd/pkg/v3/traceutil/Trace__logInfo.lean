@@ -86,6 +86,8 @@ theorem traceutil.Trace.logInfo.wp_proof
   · iPkgInit
   ihave #Pzap : isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap $$ []
   · iPkgInit
+  ihave #Prand : isPkgInit (PROP := IProp GF) pkg_id.math.rand $$ []
+  · iPkgInit
   iunfold traceutil.ownTrace at Ht
   icases Ht with ⟨%v, %ss, Ht, Hfs, Hss, Hcap, Hsf, %He, #Hlz⟩
   icases traceutil.regions_of_steps ss $$ Hsf with ⟨%regs, Hregs, %Hin⟩
@@ -95,7 +97,7 @@ theorem traceutil.Trace.logInfo.wp_proof
   (try wp_auto)
   wp_apply _root_.Perennial.time.Time.wp_ptr_Sub $$ endTime as %tot endTime
   (try wp_auto)
-  wp_apply hRand as %tn -
+  wp_apply hRand $$ Prand as %tn -
   (try wp_auto)
   ihave %Hssl := ownSlice_len $$ Hss
   ihave IH1 : iprop(∃ (i : w64) (ss' : List traceutil.step) (regs' : List (GoSlice × Nat)),

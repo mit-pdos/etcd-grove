@@ -41,12 +41,12 @@ theorem RawNode.ProposeConfChange.wp_proof
     (wp_confChangeToMsg : confChangeToMsg.spec (GF := GF) (hG := hG))
     (wp_raft_Step : raft.Step.spec (GF := GF) (hG := hG)) :
     RawNode.ProposeConfChange.spec (GF := GF) (hG := hG) := by
-  intro γ rn id rs c o dq Hok
+  intro γ rn id rs c o dq Hok Hv1
   wp_start as H
   iNamed H
   iNamed Hrn
   wp_auto_lc 1
-  wp_apply wp_confChangeToMsg c (some o) dq $$ [$Hc] as %ml %bs ⟨Hc, Hm, %Hbs⟩
+  wp_apply wp_confChangeToMsg c (some o) dq (fun _ h => Option.some.inj h ▸ Hv1) $$ [$Hc] as %ml %bs ⟨Hc, Hm, %Hbs⟩
   ihave #Hent := entData_cc γ o bs Hbs (Hok bs Hbs)
   ihave #Hcc := ccEntsOk_cc (GF := GF) o bs Hbs
   imod rdCred_zero_upd (GF := GF) γ with Hcr

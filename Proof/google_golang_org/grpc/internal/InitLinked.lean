@@ -121,6 +121,7 @@ theorem wp_initialize'_lb [HasExt reflectExt] (get_is_pkg_init : GoString → IP
   imod (EtcdGrove.grpcInternal.hookCell_alloc (hG := hG) (V := GoFunc) ⊤ _ _) $$ HBalancerUnregister with #CBalancerUnregister
   imod (EtcdGrove.grpcInternal.hookCell_alloc (hG := hG) (V := GoFunc) ⊤ _ _) $$ HSnapshotMetricRegistryForTesting with #CSnapshotMetricRegistryForTesting
   imod (EtcdGrove.grpcInternal.fromOutRaw_alloc (hG := hG) _) $$ HFromOutgoingContextRaw with #CFromOutRaw
+  ipersist HUserSetDefaultScheme
   iframe Hown
   imodintro
   isplitr

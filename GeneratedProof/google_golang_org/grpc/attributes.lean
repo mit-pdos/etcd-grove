@@ -2,6 +2,8 @@
 module
 
 public import Perennial.Proof.ProofPrelude
+public import Perennial.GeneratedProof.iter
+public import Perennial.GeneratedProof.maps
 public import Perennial.Golang.Theory
 public import Code.google_golang_org.grpc.attributes
 

@@ -3,9 +3,11 @@
 # `Is`), and the types `Status` (of which `grpc/status.Status` is an alias) and `Error`. Until then
 # names only. (phase 7 S2 core, 2026-11-23, notes/phase7-plan.md §0a) With its body,
 # `IsRestrictedControlPlaneCode` (the client attempt's `createHeaderFields` calls it on a per-RPC
-# credentials' status error), over `Status.Code`'s spec.
+# credentials' status error), over `Status.Code`'s spec. (grpc-s0, 2026-12-03, #81 group S stage 0) `RawStatusProto` (the server
+# transport's `writeEarlyAbort` and `WriteStatus`).
 translate = ["!*", "Status", "Error", "New", "Status.Code", "Status.Message", "Status.Err",
-  "Status.String", "Error.Error", "Error.GRPCStatus", "Error.Is", "IsRestrictedControlPlaneCode"]
+  "Status.String", "Error.Error", "Error.GRPCStatus", "Error.Is", "IsRestrictedControlPlaneCode",
+  "RawStatusProto"]
 imports = ["!*", "fmt", "google.golang.org/genproto/googleapis/rpc/status",
   "google.golang.org/grpc/codes", "google.golang.org/protobuf/proto"]
 

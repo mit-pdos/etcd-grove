@@ -62,12 +62,20 @@ theorem RawNode.ProposeConfChange.wp_proof
     cases h
     rw [Hszl] at hs
     obtain ⟨b, hb⟩ := Option.isSome_iff_exists.1 hs
-    have := Hmd b hb; have := (Hmb b hb).1
+    have := Hmd; have := (Hmb b hb).1
+    rw [hb, Option.getD_some] at Hmd
     simp only [entBytesMax]; omega
+  -- (#37 S5) below `2^48` either way (`proto.MarshalConfChangeV2`'s premise)
+  have Hc48 : ∀ cc', some cc = some cc' → ccSize cc' < 2 ^ 48 := by
+    intro cc' h
+    cases h
+    cases hm : γ.maxData with
+    | none => rw [hm, Option.getD_none] at Hmd; omega
+    | some b => have := (Hmb b hm).1; rw [hm, Option.getD_some] at Hmd; omega
   ihave Hc : ccPtsCCo c dq (some cc) $$ [Hc]
   · simp only [ccPtsCCo]; iexact Hc
   wp_auto_lc 1
-  wp_apply wp_confChangeToMsg c (some cc) dq s.gh.sn.sz $$ [$Hc] as %ml %bs ⟨Hc, Hm, %Hbs⟩
+  wp_apply wp_confChangeToMsg c (some cc) dq s.gh.sn.sz Hc48 $$ [$Hc] as %ml %bs ⟨Hc, Hm, %Hbs⟩
   · ipureintro; exact Hcsz
   ihave Hc := ccPtsCCo_own c dq (some cc) $$ Hc
   simp only [Option.map_some] at Hbs ⊢
