@@ -628,6 +628,19 @@ theorem zap.Logger.wp_Warn :
     _root_.Perennial.EtcdGrove.walfs.zap.Logger.wp_check
     _root_.Perennial.EtcdGrove.walfs.zapcore.CheckedEntry.wp_Write
 
+theorem os.wp_WriteFileTruncS :
+    _root_.Perennial.EtcdGrove.os.WriteFile.specTruncS (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.os.WriteFile.wp_proofTruncS
+    _root_.Perennial.EtcdGrove.walfs.os.File.wp_Close
+
+theorem go_etcd_io.etcd.client.pkg.v3.fileutil.wp_IsDirWriteableFile :
+    _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable.specFile (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable.wp_proofFile
+    _root_.Perennial.EtcdGrove.walfs.filepath.wp_Join
+    _root_.Perennial.EtcdGrove.walfs.filepath.wp_Abs
+    _root_.Perennial.EtcdGrove.walfs.os.wp_WriteFileTruncS
+    _root_.Perennial.EtcdGrove.walfs.os.wp_RemoveFileS
+
 theorem fileutil.wp_TouchDirAllExisting :
     _root_.Perennial.EtcdGrove.fileutil.TouchDirAll.specExisting (GF := GF) :=
   _root_.Perennial.EtcdGrove.fileutil.TouchDirAll.wp_proofExisting
@@ -638,6 +651,7 @@ theorem fileutil.wp_TouchDirAllExisting :
     _root_.Perennial.EtcdGrove.walfs.zap.wp_Error
     _root_.Perennial.EtcdGrove.walfs.zap.Logger.wp_Warn
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_IsDirWriteable
+    _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_IsDirWriteableFile
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_syncDir
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_syncDirAboveRoot
     _root_.Perennial.EtcdGrove.walfs.os.wp_StatAboveRoot
@@ -718,19 +732,6 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.wp_FsyncRepTail
     (Mr : WalMarshal) :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.Fsync.specRepTail (hG := hG) (W := W) Mr :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.Fsync.wp_specRepTail Mr
-
-theorem os.wp_WriteFileTruncS :
-    _root_.Perennial.EtcdGrove.os.WriteFile.specTruncS (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.os.WriteFile.wp_proofTruncS
-    _root_.Perennial.EtcdGrove.walfs.os.File.wp_Close
-
-theorem go_etcd_io.etcd.client.pkg.v3.fileutil.wp_IsDirWriteableFile :
-    _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable.specFile (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable.wp_proofFile
-    _root_.Perennial.EtcdGrove.walfs.filepath.wp_Join
-    _root_.Perennial.EtcdGrove.walfs.filepath.wp_Abs
-    _root_.Perennial.EtcdGrove.walfs.os.wp_WriteFileTruncS
-    _root_.Perennial.EtcdGrove.walfs.os.wp_RemoveFileS
 
 theorem syscall.wp_Flock :
     _root_.Perennial.EtcdGrove.syscall.Flock.spec (GF := GF) (hG := hG) :=
