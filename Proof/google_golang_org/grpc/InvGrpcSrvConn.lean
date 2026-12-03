@@ -91,6 +91,11 @@ instance srvFrameOkOpt_persistent (Svc : GrpcSvc GF) (cn : Nat) (o : Option Nat)
     Persistent (srvFrameOkOpt Svc cn o f) := by
   cases o <;> dsimp only [srvFrameOkOpt] <;> infer_instance
 
+/-- No frame has no fact to state. -/
+theorem srvFramesOk_nil (Svc : GrpcSvc GF) (cn j : Nat) : ⊢ srvFramesOk Svc cn j [] := by
+  simp only [srvFramesOk]
+  itrivial
+
 /-- The facts of one more frame: the frame's own at the position after the others. -/
 theorem srvFramesOk_snoc (Svc : GrpcSvc GF) (cn : Nat) :
     ∀ (j : Nat) (F : List SrvFrame) (f : SrvFrame),
