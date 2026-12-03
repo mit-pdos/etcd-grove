@@ -1,5 +1,5 @@
 /-
-net/url's proofs, each instantiated with its callees' results (written by hand: no
+net/url's proofs, each instantiated with its callees' results (a `Results.lean`, not a `Link.lean`: no
 `etc/gen-link.py` mode covers net/url). The escaping functions (phase 7 S5, 2026-11-24; until
 2026-12-02 linked in `Net/Proof/net/http/Results.lean`, which now imports this module) and `url.Parse`
 with its callees (mit-pdos/etcd-grove#81 D5, 2026-12-02), over Perennial's `strings`, `errors` and
@@ -120,5 +120,8 @@ theorem Parse.wp : Parse.spec (GF := GF) (hG := hG) :=
 end parse
 
 end net.url
+
+#print axioms Perennial.net.url.Parse.wp
+#print axioms Perennial.net.url.PathUnescape.wp
 
 end Perennial

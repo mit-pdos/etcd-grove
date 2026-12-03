@@ -80,7 +80,7 @@ public import Net.Proof.net.http.readRequestLimit
 public import Net.Proof.net.http.Server__maxHeaderValueCount
 public import Net.Proof.vendor.golang_org.x.net.http.httpguts.ValidHeaderFieldValue
 public import Perennial.Proof.strings.Link
-public import Proof.net.url.Link
+public import Proof.net.url.Results
 public import Proof.bufio.Reader__fill
 public import Proof.bufio.Reader__Peek
 public import Proof.bufio.Reader__ReadByteNE
@@ -376,7 +376,7 @@ end chunked
 
 end net.http.internal
 
--- net/url's escaping, for the ServeMux (phase 7 S5, 2026-11-24): linked in `Proof/net/url/Link.lean`
+-- net/url's escaping, for the ServeMux (phase 7 S5, 2026-11-24): linked in `Proof/net/url/Results.lean`
 -- (`net.url.PathUnescape.wp`, `net.url.URL.EscapedPath.wp`, ...).
 
 namespace net.http
