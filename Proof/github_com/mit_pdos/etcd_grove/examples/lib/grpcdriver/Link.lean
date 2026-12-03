@@ -62,7 +62,7 @@ public import Proof.google_golang_org.grpc.GenericClientStream__Context
 public import Proof.google_golang_org.grpc.GenericServerStream__Send
 public import Proof.google_golang_org.grpc.GenericServerStream__Recv
 public import Proof.google_golang_org.grpc.GenericServerStream__Context
-public import Proof.google_golang_org.grpc.NewClient
+public import Proof.google_golang_org.grpc.NewClientLinked
 public import Proof.google_golang_org.grpc.NewServer
 public import Proof.google_golang_org.grpc.Server__RegisterService
 public import Proof.google_golang_org.grpc.Server__register
@@ -196,7 +196,7 @@ theorem wp_work [HasExt reflectExt] : work.spec (GF := GF) (hG := hG) :=
 theorem wp_Client [HasExt reflectExt] : Client.spec (GF := GF) (hG := hG) :=
   Client.wp_proof github_com.goose_lang.primitive.wp_RandomUint64 wp_below wp_work wp_freshValue
     wp_EchoStub_done svc.NewDriverClient.wp_proof wp_String _root_.Perennial.context.wp_Background
-    insecure.NewCredentials.wp_proof grpc.WithTransportCredentials.wp_proof grpc.NewClient.wp_proof
+    insecure.NewCredentials.wp_proof grpc.WithTransportCredentials.wp_proof grpc.wp_NewClient
     grpc.ClientConn.Close.wp_proof (status.Code.wp_proofNE status.FromError.wp_proofNE)
 
 theorem wp_sEcho : server.Echo.spec (GF := GF) (hG := hG) :=
