@@ -197,6 +197,25 @@ theorem walFilesR_walFilesC (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs
   obtain ⟨⟨h1, h2, h3, h4, h5, h6, h7, h8⟩, -⟩ := hf
   exact ⟨h1, h2, h3, h4, h5, h6, h7, fun _ => h8⟩
 
+/-- (bootstrap restart S5, 2026-12-03, etcd-grove-03's and coordinator-E's correction) **A crash restart's
+files: nothing purged, maybe torn** (exclusive): `walFilesR` without its not-torn premise. A crash mid-`Save` can
+tear the last record (`walTornI`), and the crash contract covers that image: `openWALFromSnapshot` then reaches
+its `Fatal` (`bootstrap.go:843-844`). The graceful files are an instance (`walFilesR_RT`). -/
+def walFilesRT (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist) : IProp GF :=
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  iprop(∃ (i : Nat) (d : WalDur), WalFs.walDiskAtI a.dir i d ∗ WalFs.walNamed a.dir i ∗
+    WalFs.walUnlockedTok ∗ Fs.osCallPerm (Fs.callKey a.R a.dir) (1 : Qp).half ∗
+    ⌜walFilesFactsC id cid σ Hs d ∧ d.cut = 0⌝)
+
+/-- **Not torn: maybe torn.** -/
+theorem walFilesR_RT (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist) :
+    walFilesR a id cid σ Hs ⊢ walFilesRT a id cid σ Hs := by
+  unfold walFilesR walFilesRT
+  iintro ⟨%i, %d, Hd, Hn, Hu, Hc, %hf, -⟩
+  iexists i, d
+  iframe Hd Hn Hu Hc
+  ipureintro; exact hf
+
 section reopened
 variable [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 

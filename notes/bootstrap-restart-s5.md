@@ -324,3 +324,23 @@ wrapper), the raft loop's stop (`rnStopClaim`, `InvRaftNode.lean` and the loop's
 (`srvDiskImageAt`, `bootstrapRestartContract`), `NewServerRAt.lean`/`NewServerR.lean`. The crash proof is to
 take freshness as a premise ("the new key is absent from `M`", from `M = ∅` here), so the graceful contract
 follows once the witness exists.
+
+### G9 (2026-12-03): a named `?` law; the torn variant of the files
+
+- `walFilesRT` (`OpenWalDefs.lean`, new): `walFilesR` without its not-torn premise, the crash contract's files
+  (etcd-grove-03's and coordinator-E's correction: a crash mid-`Save` tears the last record); `walFilesR_RT`.
+- `bootstrapWalDirWriteable.spec` (`Spec/.../etcdserver/bootstrapWalDirWriteable.lean`, new, a `?` law for the
+  server's link): `IsDirWriteable(a.dir)` over `walFilesRT a … ∗ walAreaHeld a qp` returns some error and gives
+  both back. Not proved: the claim on `.touch` in the WAL directory is inside the WAL extension's ghost state.
+
+### G7 (analysis 2026-12-03): what `Finalize`'s `beExist = false` arm meets
+
+`bootstrapBackend`'s restart post allows `bk.beExist' = false` with `D = ∅` (`existHolds.law`: `fileHolds`
+admits no file and `D = ∅`, bbolt's `nameHolds`). `Finalize` (`bootstrap.go:562-577`) then loads the members
+from the backend and, if the cluster version is ≥ 3.0 (`databaseFileMissing`), `os.RemoveAll(cfg.BackendPath())`
+and returns an error; otherwise continues. Case 1 (skip, `Dn = D = ∅`): the empty buckets give no version, so
+the arm continues (needs `clusterImageOk` of `withMemBkts ∅`, members `∅`, version none). Case 2 (recovery,
+`Dn = Ds`, the snapshot's database renamed onto the backend's path): `Ds`'s version is normally ≥ 3.0, so Go
+`RemoveAll`s the open database's file and returns an error, and `bootstrap` then closes the backend: the arm
+needs `RemoveAll` of the backend's name (its claim, `bPath`, is the caller's) while bbolt holds the inode, and
+bbolt's `Close` after the unlink (its spec gives `fileHolds path D` back, false once the name is gone).
