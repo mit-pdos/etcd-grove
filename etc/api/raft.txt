@@ -325,6 +325,11 @@ importable Proof.go_etcd_io.raft.v3.PbContentOwnCore
 importable Proof.go_etcd_io.raft.v3.PbEntryTypeCore
 # (#37 stage S3d) the decoder's vocabulary of `Entry`'s `PbModel*` specs (`entDecodeC`, `entDecSt`)
 importable Proof.go_etcd_io.raft.v3.PbEntryDec
+# (#37 stage S3d) the decoder's vocabulary of `ConfChange`'s, `ConfChangeSingle`'s and `ConfChangeV2`'s
+# `PbModel*` specs (`cc1DecodeC`, `cc1DecSt`, `ccs…`, `cc2…`)
+importable Proof.go_etcd_io.raft.v3.PbConfChangeDec
+# (#37 stage S3d) the decoder's vocabulary of `ConfState`'s `PbModel*` specs (`csDecodeC`, `csDecSt`, `csLen`)
+importable Proof.go_etcd_io.raft.v3.PbConfStateDec
 # (2026-11-23, protobuf stage S1, #37) the pure wire codecs of `Entry` and `ConfChangeV2` that
 # `entryEncC`/`entDecode` (`PbEntryTypeCore`) and `ccDecodeV2` (`CCModel`) are
 importable Proof.go_etcd_io.raft.v3.PbWireRaft
