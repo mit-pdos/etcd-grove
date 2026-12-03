@@ -59,6 +59,7 @@ axiom grpcWrotePeer
 axiom proto.EqualStatus.wp_proof
 axiom proto.MarshalPb.wp_proof
 axiom proto.UnmarshalPb.wp_proof
+axiom strings.ToLower.wp_proof
 axiom sync.Map.Delete.wp_proof
 axiom sync.Map.Load.wp_proof
 axiom sync.Map.Store.wp_proof

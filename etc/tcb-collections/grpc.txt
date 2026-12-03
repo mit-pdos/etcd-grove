@@ -139,7 +139,6 @@ axiom promSrvMetrics_persistent
 axiom rafthttp.addPeerToProber.wp_proof
 axiom rafthttp.netErrNotRemoved_ok
 axiom streamKeyFromCtx.wp_proof
-axiom strings.ToLower.wp_proof
 axiom transport.NewTimeoutTransport.wp_proof
 axiom types.NewURLs.wp_proof
 axiom v3rpc.codec_proto
