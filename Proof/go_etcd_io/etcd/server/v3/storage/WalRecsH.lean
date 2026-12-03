@@ -241,7 +241,7 @@ theorem walHistH_saveAU (h : WalH GF) (sized : Bool) (hs : HardStateM) (cs : Lis
     · injection heq with h1 h2
       subst h2
       obtain ⟨c, hcm, rfl⟩ := List.mem_map.mp he
-      exact ⟨c, rfl, (hc c hcm).2.2 hsz⟩
+      exact ⟨c, rfl, (hc c hcm).1, (hc c hcm).2.2 hsz⟩
 
 /-- (P5) **`SaveSnap`'s update of the history, as layer 1's** (no premise on the base's term). -/
 theorem walHistH_saveSnapAU (h : WalH GF) (sized : Bool) (m : SnapshotMetadataM) (al : Bool)

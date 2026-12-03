@@ -1909,7 +1909,9 @@ translated with their bodies since 2026-11-20, prove-b64clock; until then the tr
 `StdEncoding_init`, `RawURLEncoding_init` and `opaqueInitsOk`): `NewEncoding` of the two alphabets
 (`NewEncoding.wp_proof`; valid alphabets, `stdAlphabet_ok`, `urlAlphabet_ok`), and `WithPadding(NoPadding)`
 of each (`Encoding.WithPadding.wp_proof`); the fact's parts from `EncodeToString`'s spec
-(`stdEncInit_intro`, `rawUrlEncInit_intro`, `rawStdEncInit_intro`).''',
+(`stdEncInit_intro`, `rawUrlEncInit_intro`, `rawStdEncInit_intro`), and (#81 group S, 2026-12-03) the
+two decoders' parts with their bytes from `DecodeString`'s `spec_dec` (`stdDecBInit_intro`,
+`rawStdDecInit_intro`).''',
     imports=['Proof.encoding.base64.NewEncoding', 'Proof.encoding.base64.Encoding__WithPadding',
              'Proof.encoding.base64.Encoding__EncodeToString', 'Proof.encoding.base64.Encoding__EncodedLen',
              'Proof.encoding.base64.Encoding__Encode', 'Proof.encoding.base64.InitFacts',
@@ -1917,7 +1919,9 @@ of each (`Encoding.WithPadding.wp_proof`); the fact's parts from `EncodeToString
              'Proof.encoding.base64.decodedLen', 'Proof.encoding.base64.Encoding__Decode',
              'Proof.encoding.base64.Encoding__decodeQuantum', 'Proof.encoding.base64.assemble32',
              'Proof.encoding.base64.assemble64', 'Proof.internal.byteorder.BEPutUint32',
-             'Proof.internal.byteorder.BEPutUint64', 'Perennial.Proof.internal.byteorder.Link'],
+             'Proof.internal.byteorder.BEPutUint64', 'Perennial.Proof.internal.byteorder.Link',
+             'Proof.encoding.base64.Encoding__DecodeString_dec', 'Proof.encoding.base64.Encoding__Decode_dec',
+             'Proof.encoding.base64.Encoding__decodeQuantum_dec'],
     alloc_types={'StdEncoding': 'Loc', 'URLEncoding': 'Loc', 'RawStdEncoding': 'Loc', 'RawURLEncoding': 'Loc'},
     before={'$end': [
         'try wp_auto',
@@ -1954,9 +1958,24 @@ of each (`Encoding.WithPadding.wp_proof`); the fact's parts from `EncodeToString
             '        (EtcdGrove.byteorder.BEPutUint64.wp_proof _root_.Perennial.internal.byteorder.wp_BEPutUint64)))',
             '    eS encS hS.1 hS.2.1 (by rw [hS.1]; exact hS.2.2.1) hS.2.2.2) $$ HStdEncoding HeS',
             # (phase 7 S2 core, 2026-11-23) `RawStdEncoding`'s part, for grpc's `encodeBinHeader`
-            'iapply (EtcdGrove.base64.rawStdEncInit_intro (EtcdGrove.base64.Encoding.EncodeToString.wp_proof',
+            'isplitl',
+            '· iapply (EtcdGrove.base64.rawStdEncInit_intro (EtcdGrove.base64.Encoding.EncodeToString.wp_proof',
             '      EtcdGrove.base64.Encoding.EncodedLen.wp_proof EtcdGrove.base64.Encoding.Encode.wp_proof)',
-            '    eRS { encS with padChar\' := W32 (-1) } hS.1 rfl) $$ HRawStdEncoding HeRS'],
+            '    eRS { encS with padChar\' := W32 (-1) } hS.1 rfl) $$ HRawStdEncoding HeRS',
+            # (#81 group S, 2026-12-03) the two decoders with their bytes, for grpc's `decodeBinHeader`
+            'isplitl',
+            '· iapply (EtcdGrove.base64.stdDecBInit_intro (EtcdGrove.base64.Encoding.DecodeString.wp_proof_dec',
+            '      (EtcdGrove.base64.Encoding.DecodedLen.wp_proof EtcdGrove.base64.decodedLen.wp_proof)',
+            '      (EtcdGrove.base64.Encoding.Decode.wp_proof_dec (EtcdGrove.base64.Encoding.decodeQuantum.wp_proof_dec)',
+            '        EtcdGrove.base64.assemble32.wp_proof_val EtcdGrove.base64.assemble64.wp_proof_val',
+            '        _root_.Perennial.internal.byteorder.wp_BEPutUint32 _root_.Perennial.internal.byteorder.wp_BEPutUint64))',
+            '    eS encS hS.1 hS.2.1 (by rw [hS.1]; exact hS.2.2.1) hS.2.2.2) $$ HStdEncoding HeS',
+            'iapply (EtcdGrove.base64.rawStdDecInit_intro (EtcdGrove.base64.Encoding.DecodeString.wp_proof_dec',
+            '      (EtcdGrove.base64.Encoding.DecodedLen.wp_proof EtcdGrove.base64.decodedLen.wp_proof)',
+            '      (EtcdGrove.base64.Encoding.Decode.wp_proof_dec (EtcdGrove.base64.Encoding.decodeQuantum.wp_proof_dec)',
+            '        EtcdGrove.base64.assemble32.wp_proof_val EtcdGrove.base64.assemble64.wp_proof_val',
+            '        _root_.Perennial.internal.byteorder.wp_BEPutUint32 _root_.Perennial.internal.byteorder.wp_BEPutUint64))',
+            '    eRS { encS with padChar\' := W32 (-1) } hS.1 rfl (by rw [hS.1]; exact hS.2.2.1) hS.2.2.2) $$ HRawStdEncoding HeRS'],
 )
 
 # (prove-authcrypto, 2026-11-21) bcrypt's variables translated (until then `opaqueInitsOk`):
