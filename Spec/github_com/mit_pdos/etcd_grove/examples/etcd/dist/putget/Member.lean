@@ -66,7 +66,7 @@ abbrev Member.spec : Prop :=
       threadTok ∗
       (⌜Net.addrOk peer = true ∧ Net.addrOk client = true ∧ peer ≠ client⌝ -∗
         etcdstart.premises (GF := GF) name peer client (2 ^ 48 - 1) id ctxs boot ∗
-        ⌜EtcdVerifyOff⌝ ∗ memberAreasFresh (GF := GF) (memberDataDir name) ∗
+        ⌜EtcdVerifyOff (GF := GF)⌝ ∗ memberAreasFresh (GF := GF) (memberDataDir name) ∗
         memberShare (G := hG.goose_globalGS) client c ctxs boot id) }}
     (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.dist.putget.Member)) (Val #peer))
       (Val #client))

@@ -34,7 +34,7 @@ abbrev backend.ValidateCalledInsideUnittest.spec : Prop :=
   ∀ (lg : Loc),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       -- (sweep repairs 1, B4) `ETCD_VERIFY` off for the run
-      ⌜EtcdVerifyOff⌝ }}
+      ⌜EtcdVerifyOff (GF := GF)⌝ }}
     (App (Val (@! ValidateCalledInsideUnittest)) (Val #lg))
   {{ RET #(); True }}
 

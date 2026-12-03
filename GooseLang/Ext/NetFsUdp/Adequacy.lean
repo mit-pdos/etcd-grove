@@ -170,6 +170,7 @@ theorem kvraft_udp_dist_crash_adequacy (N T : Nat)
       threadBound kvraftUdpGF = T →
       ∀ (i : Nat) (e : Expr) (σ : state), es[i]? = some (e, σ) →
       hG.goose_localGS.goose_go_local_context = σ.goState.goLctx →
+      hG.goose_localGS.goose_env = σ.env →
       ⊢ P i hG.goose_localGS -∗ threadTok ={⊤}=∗
         WP e @ Stuckness.NotStuck; ⊤ {{ v, ⌜φ i v⌝ }} ∗
         ∀ L' : GooseLocalGS kvraftUdpGF, crashed (hC := hG.goose_localGS.goose_crashGS) -∗
@@ -187,9 +188,9 @@ theorem kvraft_udp_dist_crash_adequacy (N T : Nat)
     (fun m hm => ⟨trivial, Hfs m hm, trivial, trivial, trivial⟩) P Hstart
     (by
       -- the crash obligation's later credit is not needed
-      intro hG HN HT i e σ Hes Hlctx
+      intro hG HN HT i e σ Hes Hlctx Henv
       iintro HP Htok
-      imod Hwp HN HT i e σ Hes Hlctx $$ HP Htok with ⟨Hwp, Hcrash⟩
+      imod Hwp HN HT i e σ Hes Hlctx Henv $$ HP Htok with ⟨Hwp, Hcrash⟩
       imodintro
       iframe Hwp
       iintro %L' Hcr Hcs Hgs _

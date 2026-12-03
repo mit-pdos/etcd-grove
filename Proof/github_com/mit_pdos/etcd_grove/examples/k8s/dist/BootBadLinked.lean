@@ -118,14 +118,14 @@ variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
 thread's token, under any ghost state over the statement's local context. -/
 theorem orchBadWp (d : Deployment) (Hd : ¬ d.WellFormed) (Hfips : crypto.fips140.GodebugFips140Off) (j : Nat)
     [G : GooseGlobalGS .hasLC etcd_dist.etcdDistGF] (L : GooseLocalGS etcd_dist.etcdDistGF)
-    (hL : L.goose_go_local_context = lctx) :
+    (hL : L.goose_go_local_context = lctx) (hE : L.goose_env go!"GRPC_BINARY_LOG_FILTER" = go!"") :
     letI : HeapGS .hasLC etcd_dist.etcdDistGF := ⟨G, L⟩
     (⊢ ownGoState (hG := L.goose_go_stateGS) ∅ -∗ threadTok ={⊤}=∗
       WP (orchProg d j) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }}) := by
-  obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
+  obtain ⟨fl, lc, ev, nh, gs, th, cr⟩ := L
   try simp only at hL
   subst hL
-  letI hG : HeapGS .hasLC etcd_dist.etcdDistGF := ⟨G, ⟨fl, lc, nh, gs, th, cr⟩⟩
+  letI hG : HeapGS .hasLC etcd_dist.etcdDistGF := ⟨G, ⟨fl, lc, ev, nh, gs, th, cr⟩⟩
   iintro Hgs Htok
   imod (prometheus.regKeys_alloc (GF := etcd_dist.etcdDistGF) dist.regQs dist_regQsOk) with ⟨%γreg, Hregs⟩
   letI : prometheus.PromRegGS etcd_dist.etcdDistGF := ⟨γreg⟩
@@ -135,7 +135,7 @@ theorem orchBadWp (d : Deployment) (Hd : ¬ d.WellFormed) (Hfips : crypto.fips14
   ihave Hown := ownInitializing_of_empty (dist.getIsPkgInit (GF := etcd_dist.etcdDistGF)) $$ Hgs
   imodintro
   unfold orchProg
-  wp_apply (dist.wp_initialize' Hfips _ dist.getIsPkgInit_wf) $$ [Hown Hns] as ⟨-, #Hpkg⟩
+  wp_apply (dist.wp_initialize' Hfips hE _ dist.getIsPkgInit_wf) $$ [Hown Hns] as ⟨-, #Hpkg⟩
   · iframe
   have hWF : WellFormed.spec (GF := etcd_dist.etcdDistGF) (hG := hG) :=
     WellFormed.wp_proof etcd_dist.wp_WellFormed etcd_dist.wp_AddrOk
@@ -166,14 +166,14 @@ theorem orchBadWp (d : Deployment) (Hd : ¬ d.WellFormed) (Hfips : crypto.fips14
 thread's token, under any ghost state over the statement's local context. -/
 theorem nodeBadWp (d : Deployment) (Hd : ¬ d.WellFormed) (Hfips : crypto.fips140.GodebugFips140Off) (n : Nat)
     [G : GooseGlobalGS .hasLC etcd_dist.etcdDistGF] (L : GooseLocalGS etcd_dist.etcdDistGF)
-    (hL : L.goose_go_local_context = lctx) :
+    (hL : L.goose_go_local_context = lctx) (hE : L.goose_env go!"GRPC_BINARY_LOG_FILTER" = go!"") :
     letI : HeapGS .hasLC etcd_dist.etcdDistGF := ⟨G, L⟩
     (⊢ ownGoState (hG := L.goose_go_stateGS) ∅ -∗ threadTok ={⊤}=∗
       WP (nodeProg d n) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }}) := by
-  obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
+  obtain ⟨fl, lc, ev, nh, gs, th, cr⟩ := L
   try simp only at hL
   subst hL
-  letI hG : HeapGS .hasLC etcd_dist.etcdDistGF := ⟨G, ⟨fl, lc, nh, gs, th, cr⟩⟩
+  letI hG : HeapGS .hasLC etcd_dist.etcdDistGF := ⟨G, ⟨fl, lc, ev, nh, gs, th, cr⟩⟩
   iintro Hgs Htok
   imod (prometheus.regKeys_alloc (GF := etcd_dist.etcdDistGF) dist.regQs dist_regQsOk) with ⟨%γreg, Hregs⟩
   letI : prometheus.PromRegGS etcd_dist.etcdDistGF := ⟨γreg⟩
@@ -183,7 +183,7 @@ theorem nodeBadWp (d : Deployment) (Hd : ¬ d.WellFormed) (Hfips : crypto.fips14
   ihave Hown := ownInitializing_of_empty (dist.getIsPkgInit (GF := etcd_dist.etcdDistGF)) $$ Hgs
   imodintro
   unfold nodeProg
-  wp_apply (dist.wp_initialize' Hfips _ dist.getIsPkgInit_wf) $$ [Hown Hns] as ⟨-, #Hpkg⟩
+  wp_apply (dist.wp_initialize' Hfips hE _ dist.getIsPkgInit_wf) $$ [Hown Hns] as ⟨-, #Hpkg⟩
   · iframe
   have hWF : WellFormed.spec (GF := etcd_dist.etcdDistGF) (hG := hG) :=
     WellFormed.wp_proof etcd_dist.wp_WellFormed etcd_dist.wp_AddrOk
@@ -206,27 +206,27 @@ theorem nodeBadWp (d : Deployment) (Hd : ¬ d.WellFormed) (Hfips : crypto.fips14
 
 /-- **An orchestrator machine on a malformed deployment** (see the file header). -/
 theorem orchBootBad (d : Deployment) (Hd : ¬ d.WellFormed) (Hfips : crypto.fips140.GodebugFips140Off) (j : Nat)
-    (σ : state) [G : GooseGlobalGS .hasLC etcd_dist.etcdDistGF] :
+    (σ : state) (Hbl : σ.env go!"GRPC_BINARY_LOG_FILTER" = go!"") [G : GooseGlobalGS .hasLC etcd_dist.etcdDistGF] :
     Net.DistBootWpSLT etcd_dist.etcdThreads 0 etcd_dist.etcdSteps (orchProg d j) σ
       (iprop(True) : IProp etcd_dist.etcdDistGF) := by
-  intro hG hGG hL hlo hrb hT
+  intro hG hGG hL hE hlo hrb hT
   obtain ⟨G', L⟩ := hG
   simp only at hGG
   subst hGG
   iintro - - Hgs Htok
-  iapply orchBadWp d Hd Hfips j L hL $$ Hgs Htok
+  iapply orchBadWp d Hd Hfips j L hL ((congrFun hE _).trans Hbl) $$ Hgs Htok
 
 /-- **A client machine on a malformed deployment** (see the file header). -/
 theorem nodeBootBad (d : Deployment) (Hd : ¬ d.WellFormed) (Hfips : crypto.fips140.GodebugFips140Off) (n : Nat)
-    (σ : state) [G : GooseGlobalGS .hasLC etcd_dist.etcdDistGF] :
+    (σ : state) (Hbl : σ.env go!"GRPC_BINARY_LOG_FILTER" = go!"") [G : GooseGlobalGS .hasLC etcd_dist.etcdDistGF] :
     Net.DistBootWpSLT etcd_dist.etcdThreads 0 etcd_dist.etcdSteps (nodeProg d n) σ
       (iprop(True) : IProp etcd_dist.etcdDistGF) := by
-  intro hG hGG hL hlo hrb hT
+  intro hG hGG hL hE hlo hrb hT
   obtain ⟨G', L⟩ := hG
   simp only at hGG
   subst hGG
   iintro - - Hgs Htok
-  iapply nodeBadWp d Hd Hfips n L hL $$ Hgs Htok
+  iapply nodeBadWp d Hd Hfips n L hL ((congrFun hE _).trans Hbl) $$ Hgs Htok
 
 end boot
 
@@ -240,13 +240,14 @@ etcd-dist's start and boots at `d.cluster` when it is well-formed (its orchestra
 in copies of the first orchestrator's state, their shares dropped), by `etcdBootNCBad_holds` otherwise. -/
 theorem k8sBootNCBad_holds : K8sBootNCBad := by
   intro gctx lctx sem srvA k8sA d Hd σs σo σn Hp Hfips G hb
-  obtain ⟨boot, Hbf, Henv, Hσs, Hσo, Hσn, HEnv⟩ := Hp
-  have Hk : ∀ m : Expr × state, ((∃ j σ, m = (orchProg d j, σ)) ∨ (∃ n σ, m = (nodeProg d n, σ))) →
+  obtain ⟨boot, Hbf, Henv, Hσs, Hσo, Hσn, HEnv, Hbinlog⟩ := Hp
+  have Hk : ∀ m : Expr × state, m.2.env go!"GRPC_BINARY_LOG_FILTER" = go!"" →
+      ((∃ j σ, m = (orchProg d j, σ)) ∨ (∃ n σ, m = (nodeProg d n, σ))) →
       Net.DistBootWpSLT etcd_dist.etcdThreads 0 etcd_dist.etcdSteps m.1 m.2
         (iprop(True) : IProp etcd_dist.etcdDistGF) := by
-    rintro m (⟨j, σ, rfl⟩ | ⟨n, σ, rfl⟩)
-    · exact orchBootBad d Hd Hfips j σ
-    · exact nodeBootBad d Hd Hfips n σ
+    rintro m hbl (⟨j, σ, rfl⟩ | ⟨n, σ, rfl⟩)
+    · exact orchBootBad d Hd Hfips j σ hbl
+    · exact nodeBootBad d Hd Hfips n σ hbl
   by_cases Hc : d.cluster.WellFormed
   · have hba : badAddrs d = d.cluster.addrs := by simp [badAddrs, Hc]
     rw [hba]
@@ -258,7 +259,14 @@ theorem k8sBootNCBad_holds : K8sBootNCBad := by
       etcd_dist.etcdAuthLeaseBootNC_holds d.cluster Hc σs σc σn'
       ⟨boot, Hbf, Henv, Hσs,
         ⟨by simp [σc], fun σ hσ => by rw [List.eq_of_mem_replicate hσ]; exact Hσ0⟩,
-        ⟨by simp [σn'], fun σ hσ => by rw [List.eq_of_mem_replicate hσ]; exact Hσ0⟩, HEnv⟩ Hfips hb
+        ⟨by simp [σn'], fun σ hσ => by rw [List.eq_of_mem_replicate hσ]; exact Hσ0⟩, HEnv,
+        fun σ hσ => by
+          have hσ0 : σo[0] ∈ σs ++ σo ++ σn := List.mem_append_left _ (List.mem_append_right _ (List.getElem_mem h0))
+          simp only [List.mem_append] at hσ
+          rcases hσ with (hσ | hσ) | hσ
+          · exact Hbinlog σ (List.mem_append_left _ (List.mem_append_left _ hσ))
+          · rw [List.eq_of_mem_replicate hσ]; exact Hbinlog _ hσ0
+          · rw [List.eq_of_mem_replicate hσ]; exact Hbinlog _ hσ0⟩ Hfips hb
     have e1 : etcd_dist.machines d.cluster σs σc σn' =
         etcd_dist.servers d.cluster σs ++ (etcd_dist.clients d.cluster σc ++ etcd_dist.nodeMachines d.cluster σn') := by
       simp only [etcd_dist.machines, List.append_assoc]
@@ -273,11 +281,12 @@ theorem k8sBootNCBad_holds : K8sBootNCBad := by
     isplitr
     · ipureintro
       intro i m hm
+      have hbl := Hbinlog m.2 (machines_env (List.mem_of_getElem? hm))
       rcases machines_split (σc := σc) (σn' := σn') hm with ⟨hi, hm'⟩ | ⟨hi, hk⟩
       · simp only [hi, ite_true]
         exact HPs i m hm'
       · simp only [hi, ite_false]
-        exact Hk m hk
+        exact Hk m hbl hk
     · rw [e2]
       iapply (Hsh Ps _ _ _ σs.length (by simp [etcd_dist.servers]))
       rw [← e1]
@@ -290,9 +299,11 @@ theorem k8sBootNCBad_holds : K8sBootNCBad := by
     isplitr
     · ipureintro
       intro i m hm
+      have hbl := Hbinlog m.2 (machines_env (List.mem_of_getElem? hm))
       rcases machines_split (σc := []) (σn' := []) hm with ⟨_, hm'⟩ | ⟨_, hk⟩
-      · exact etcd_dist.etcdBootNCBad_holds d.cluster Hc σs [] [] Hfips hb i m hm'
-      · exact Hk m hk
+      · exact etcd_dist.etcdBootNCBad_holds d.cluster Hc σs [] [] Hfips
+          (fun σ hσ => Hbinlog σ (List.mem_append_left _ (List.mem_append_left _ (by simpa using hσ)))) hb i m hm'
+      · exact Hk m hbl hk
     · iapply bigSepL_true
 
 /-- **`k8s_safe_nocrash` from the well-formed deployment's boot WPs alone**: the skeleton

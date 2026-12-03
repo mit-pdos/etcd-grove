@@ -79,10 +79,10 @@ theorem gryff_robust : gryff_robust.spec := by
     isplitr
     · ipureintro
       intro i m hm hG hGG hctx hT
-      obtain ⟨G', ⟨Lexts, Llctx, Lheap, Lgs, Lthr, Lcr⟩⟩ := hG
+      obtain ⟨G', ⟨Lexts, Llctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩ := hG
       dsimp only at hGG hctx hT
       subst hGG hctx
-      letI hG : HeapGS .hasLC remoteGF := ⟨G', ⟨Lexts, Llctx, Lheap, Lgs, Lthr, Lcr⟩⟩
+      letI hG : HeapGS .hasLC remoteGF := ⟨G', ⟨Lexts, Llctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩
       letI : wire.BinaryVarintHyps remoteGF := EtcdGrove.gryff.binaryVarintHyps
       letI : netN.StringsIndexHyp remoteGF := instances.stringsIndexHyp_holds
       letI : lib.MathPowHyp remoteGF := ⟨EtcdGrove.math.Pow.wp_proof⟩
@@ -128,10 +128,10 @@ theorem gryff_robust : gryff_robust.spec := by
     isplitr
     · ipureintro
       intro i m hm hG hGG hctx hT
-      obtain ⟨G', ⟨Lexts, Llctx, Lheap, Lgs, Lthr, Lcr⟩⟩ := hG
+      obtain ⟨G', ⟨Lexts, Llctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩ := hG
       dsimp only at hGG hctx hT
       subst hGG hctx
-      letI hG : HeapGS .hasLC remoteGF := ⟨G', ⟨Lexts, Llctx, Lheap, Lgs, Lthr, Lcr⟩⟩
+      letI hG : HeapGS .hasLC remoteGF := ⟨G', ⟨Lexts, Llctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩
       have hT' : threadBound remoteGF ≤ 2 ^ 30 := hT
       rcases gryff_dist.machines_getElem? d σ i m hm with ⟨rfl, rfl⟩ | ⟨c, hc, rfl, rfl⟩ |
         ⟨rfl, rfl⟩ | ⟨k, hk, rfl, rfl⟩

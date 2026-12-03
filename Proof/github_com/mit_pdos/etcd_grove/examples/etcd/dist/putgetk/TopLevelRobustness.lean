@@ -53,7 +53,8 @@ def PutgetKBoot : Prop :=
     (_Hm : ∀ i < peers.length, MemberFiles i (σs i)) (_Hc : ClientFiles σc)
     (_Hfips : crypto.fips140.GodebugFips140Off)
     (_Hnd : (addrs peers clients).Nodup) (_Hok : ∀ a ∈ addrs peers clients, Net.addrOk a = true)
-    (_HEnv : EtcdVerifyOff),
+    (_HEnv : ∀ i < peers.length, (σs i).env go!"ETCD_VERIFY" = go!"")
+    (_Hbinlog : ∀ m ∈ system peers clients σs σc, m.2.env go!"GRPC_BINARY_LOG_FILTER" = go!""),
     ∀ [GooseGlobalGS .hasLC putgetGF], srvLevelK ≤ receiptBound putgetGF →
       receiptBound putgetGF ≤ 2 ^ 28 - 1 →
       ⊢ ([∗list] a ∈ addrs peers clients, Net.addrUnset a) ={⊤}=∗
@@ -80,11 +81,11 @@ theorem system_fsInit [GoGlobalContext] [GoSemanticsFunctions] {peers clients : 
 `etcdNetExts` (`Net.robust_of_distBootIL`), with each machine's `FsInit` from the statement. -/
 theorem putgetK_safe_of_boot (HS : PutgetKBoot) : putgetK_safe.spec := by
   intro _ _ _ _ peers clients ps ctxs boot Hbl Haf Hbuq Hrf Hdbo Hbgo σs σc g Hm Hc
-    Hd HEnv Hfips
+    Hd HEnv Hbinlog Hfips
   refine Net.robust_of_distBootIL (GF := putgetGF) (addrs peers clients) (system peers clients σs σc) g
     (2 ^ 28) (2 ^ 28 - 1) srvLevelK (by unfold srvLevelK srvRevokeK; omega) ?_
     (fun hlo hb => HS peers clients ps ctxs boot Hbl Haf Hbuq Hrf Hdbo Hbgo σs σc Hm Hc Hfips
-      Hd.1 Hd.2.1 HEnv hlo hb) Hd
+      Hd.1 Hd.2.1 HEnv Hbinlog hlo hb) Hd
   exact etcdNetExts_initP g _ (system_fsInit Hm Hc)
 
 end etcd_putgetk_dist

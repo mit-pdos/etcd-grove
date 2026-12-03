@@ -151,10 +151,11 @@ theorem mvccfull_adequate_below [lctx : GoLocalContext] [sem : go.Semantics]
     [mvcc_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
     [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
     (r : GoString)
-    (HEnv : EtcdVerifyOff)
     (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
     (σ : state) (g : GlobalState) (Hlctx : σ.goState.goLctx = lctx) (Hinit : IsInit σ)
-    (Hfs : Fs.FsInit (extLocal Fs.fsExt σ.world)) (j0 : Fs.Ino)
+    (Hfs : Fs.FsInit (extLocal Fs.fsExt σ.world))
+    (HEnv : σ.env go!"ETCD_VERIFY" = go!"") (Hbinlog : σ.env go!"GRPC_BINARY_LOG_FILTER" = go!"")
+    (j0 : Fs.Ino)
     (Hr : (r, j0) ∈ (extLocal Fs.fsExt σ.world).fs.roots)
     (Hthreads : σ.threads = 1)
     (T : Nat) (HT28 : T ≤ 2 ^ 28)
@@ -170,11 +171,11 @@ theorem mvccfull_adequate_below [lctx : GoLocalContext] [sem : go.Semantics]
     (fun _ h => absurd h List.not_mem_nil) (fun _ h => absurd h List.not_mem_nil)
     ⟨fun _ h => absurd h List.not_mem_nil, List.Pairwise.nil⟩
     ?_ n κs t2 σ2 Hsteps (Nat.lt_succ_self n) Hthreads
-  intro hG HN HT HL
-  obtain ⟨G, ⟨fl, lc, nh, gs, th, cr⟩⟩ := hG
+  intro hG HN HT HL HE
+  obtain ⟨G, ⟨fl, lc, ev, nh, gs, th, cr⟩⟩ := hG
   subst Hlctx
   subst HL
-  letI : HeapGS .hasLC mvccfullGF := ⟨G, ⟨fl, σ.goState.goLctx, nh, gs, th, cr⟩⟩
+  letI : HeapGS .hasLC mvccfullGF := ⟨G, ⟨fl, σ.goState.goLctx, ev, nh, gs, th, cr⟩⟩
   unfold IsInit at Hinit
   rw [Hinit]
   haveI : ThreadBoundLe mvccfullGF (2 ^ 28) := ⟨by rw [HT]; omega⟩
@@ -182,7 +183,7 @@ theorem mvccfull_adequate_below [lctx : GoLocalContext] [sem : go.Semantics]
   iintro - Hl Hgs Htok Hrights
   iclear Hrights
   ihave #Hvoff : ⌜EtcdVerifyOff⌝ $$ []
-  · ipureintro; exact HEnv
+  · ipureintro; exact etcdVerifyOff_of_env ((congrFun HE _).trans HEnv)
   -- (prom-registry, route (b)) the run's registration rights: a fresh ghost map of its packages' IDs,
   -- the run's registry name
   imod (prometheus.regKeys_alloc (GF := mvccfullGF) _ mvccfull_regQsOk) with ⟨%γreg, Hregs⟩
@@ -198,7 +199,7 @@ theorem mvccfull_adequate_below [lctx : GoLocalContext] [sem : go.Semantics]
   · iapply Hst $$ Hl
   iintro Hroot
   unfold mvccfullProgram
-  wp_apply (github_com.mit_pdos.etcd_grove.examples.mvccfull.wp_initialize' hfips _
+  wp_apply (github_com.mit_pdos.etcd_grove.examples.mvccfull.wp_initialize' hfips ((congrFun HE _).trans Hbinlog) _
     github_com.mit_pdos.etcd_grove.examples.mvccfull.getIsPkgInit_wf) $$ [Hown Hregs] as ⟨-, #Hpkg⟩
   · iframe Hown Hregs
   wp_apply (mvccfull.wp_MainAt r) $$ [Hroot Htok]
@@ -216,10 +217,11 @@ theorem mvccfull_adequate [lctx : GoLocalContext] [sem : go.Semantics]
     [mvcc_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
     [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
     (r : GoString)
-    (HEnv : EtcdVerifyOff)
     (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
     (σ : state) (g : GlobalState) (Hlctx : σ.goState.goLctx = lctx) (Hinit : IsInit σ)
-    (Hfs : Fs.FsInit (extLocal Fs.fsExt σ.world)) (j0 : Fs.Ino)
+    (Hfs : Fs.FsInit (extLocal Fs.fsExt σ.world))
+    (HEnv : σ.env go!"ETCD_VERIFY" = go!"") (Hbinlog : σ.env go!"GRPC_BINARY_LOG_FILTER" = go!"")
+    (j0 : Fs.Ino)
     (Hr : (r, j0) ∈ (extLocal Fs.fsExt σ.world).fs.roots)
     (Hthreads : σ.threads = 1)
     (n : Nat) (κs : List Observation) (t2 : List Expr) (σ2 : CfgState)
@@ -228,7 +230,7 @@ theorem mvccfull_adequate [lctx : GoLocalContext] [sem : go.Semantics]
     (∀ v t2', t2 = Val v :: t2' → v = #()) ∧
     (∀ e2, e2 ∈ t2 → RealNotStuck e2 σ2) ∧
     (∀ e2, e2 ∈ t2 → ¬ UnrecoveredPanic e2) :=
-  mvccfull_adequate_below r HEnv hfips σ g Hlctx Hinit Hfs j0 Hr Hthreads (n + 2) (by omega)
+  mvccfull_adequate_below r hfips σ g Hlctx Hinit Hfs HEnv Hbinlog j0 Hr Hthreads (n + 2) (by omega)
     n κs t2 σ2 (RealNstepsBelow.of_one Hsteps Hthreads) (by omega)
 
 end adequacy

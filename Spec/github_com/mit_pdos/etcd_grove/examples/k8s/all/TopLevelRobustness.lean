@@ -27,8 +27,8 @@ is in `Proof/github_com/mit_pdos/etcd_grove/examples/k8s/all/TopLevelRobustness.
 **The premises** are the union of the two drivers' theorems' (`k8s_etcd3_partition_safe`'s and
 `k8s_compactor_partition_safe`'s, now retired): each cluster's member ids and bootstrap log
 (`BootFacts`), the server's four opaque workload and environment premises once, the program's addresses and data directories (both
-clusters', concatenated), `ETCD_VERIFY` off, each cluster's named premises (`Hprem₁`, `Hprem₂`, at one
-step bound), the file system's initial state and the members' WAL areas; and one new premise, `Hlow`:
+clusters', concatenated), each cluster's named premises (`Hprem₁`, `Hprem₂`, at one
+step bound), the file system's initial state and the members' WAL areas; two initial-state assumptions, plain conditions on the machine's initial state written in the statement (`HEnv`: `ETCD_VERIFY` unset or empty; `Hbinlog`: `GRPC_BINARY_LOG_FILTER` unset or empty, gRPC's binary logging off); and one new premise, `Hlow`:
 the 16 low bits of the ids of the process's every member (both clusters') are distinct, the precondition of the trusted model of etcd's request-id generator
 (`TrustedCode/go_etcd_io/etcd/pkg/v3/idutil.lean`: no two generators of the process issue one id),
 checked for every `k₁ ≤ 1000` and `k₂ ≤ 600` by `examples/k8s/all`'s `TestMemberIDs` (the bound on
@@ -112,13 +112,16 @@ def k8s_robust_single_process.spec : Prop :=
       (k8sProgAddrs k₁ k₂))
     (HDs : dataDirsAbsent (k8sProgram k₁ clients ops watchers wops n₁ k₂ n₂)
       (k8sProgDirs k₁ k₂))
-    (HEnv : EtcdVerifyOff)
     (Hprem₁ : ∀ n : Nat, n + 1 ≤ 2 ^ 48 → ∀ hG : HeapGS .hasLC k8sGF,
       ⊢ k8s_etcd3N.premises (GF := k8sGF) (hG := k8sHeapAt hG lctx) (uint.nat k₁) n ids ps ctxs boot)
     (Hprem₂ : ∀ n : Nat, n + 1 ≤ 2 ^ 48 → ∀ hG : HeapGS .hasLC k8sGF,
       ⊢ k8s_compactorN.premises (GF := k8sGF) (hG := k8sHeapAt hG lctx) (uint.nat k₂) n ids' ps'
           ctxs' boot')
     (σ : state) (g : GlobalState) (Hfs : Fs.FsInit (extLocal Fs.fsExt σ.world))
+    -- initial-state assumption: `ETCD_VERIFY` unset or empty (its value enables no check)
+    (HEnv : σ.env go!"ETCD_VERIFY" = go!"")
+    -- initial-state assumption: the environment does not set `GRPC_BINARY_LOG_FILTER` (gRPC's binary logging off)
+    (Hbinlog : σ.env go!"GRPC_BINARY_LOG_FILTER" = go!"")
     -- (wal-link P2) the members' WAL areas exist at start and hold no WAL
     (HWal : etcdWalAreasInit (extLocal Fs.fsExt σ.world) (k8sProgDirs k₁ k₂)),
     (crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off") →

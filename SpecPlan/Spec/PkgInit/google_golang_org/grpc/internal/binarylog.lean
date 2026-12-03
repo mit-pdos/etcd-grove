@@ -3,6 +3,13 @@ module
 
 public import GeneratedProof.google_golang_org.grpc.internal.binarylog
 public import SpecPlan.Spec.PkgInit.Base
+public import Perennial.Proof.fmt.Base
+public import SpecPlan.Spec.PkgInit.os
+public import SpecPlan.Spec.PkgInit.google_golang_org.grpc.grpclog
+public import Perennial.Proof.errors.Base
+public import SpecPlan.Spec.PkgInit.regexp
+public import Perennial.Proof.strconv.Base
+public import Perennial.Proof.strings.Base
 
 @[expose] public section
 noncomputable section

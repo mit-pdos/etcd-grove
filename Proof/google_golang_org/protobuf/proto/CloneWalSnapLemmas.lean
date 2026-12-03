@@ -23,7 +23,8 @@ variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
-/-- **A decoded conf state pointer, frozen** (its hidden fields into the protobuf invariant). -/
+/-- **A decoded conf state pointer, frozen** (`state`, `sizeCache` into the protobuf invariant, the
+unknown fields persisted). -/
 theorem walCsOwnC_freeze (p : Loc) (o : Option WalCsC) :
     walCsOwnC (GF := GF) p o ⊢ |={⊤}=> walCsOptRoC p o := by
   cases o with
@@ -45,13 +46,14 @@ theorem walCsOwnC_freeze (p : Loc) (o : Option WalCsC) :
     ipersist Hvo
     ipersist Hln
     imod inv_alloc (nroot.@"protobuf") ⊤ (iprop(∃ (st : google_golang_org.protobuf.internal.impl.MessageState)
-        (sc : w32) (us : GoSlice),
-      p.[raftpb.ConfState, go!"state"] ↦ st ∗ p.[raftpb.ConfState, go!"sizeCache"] ↦ sc ∗
-        p.[raftpb.ConfState, go!"unknownFields"] ↦ us ∗ us ↦* c.uf)) $$ [state sizeCache unknownFields Huf]
+        (sc : w32),
+      p.[raftpb.ConfState, go!"state"] ↦ st ∗ p.[raftpb.ConfState, go!"sizeCache"] ↦ sc)) $$ [state sizeCache]
       with #Hinv
     · inext
-      iexists v.state', v.sizeCache', v.unknownFields'
+      iexists v.state', v.sizeCache'
       iframe
+    ipersist unknownFields
+    imod ownSlice_persist _ _ _ $$ Huf with #Huf
     imodintro
     iexists v.Voters', v.Learners', v.VotersOutgoing', v.LearnersNext', v.AutoLeave'
     isplitr

@@ -1,0 +1,10 @@
+# (env80, 2026-12-02, #80 + binarylog (d)) `regexp` (Perennial does not translate it): names only but its
+# package initializer, with its bodies (`init` builds `specialBytes`; the other variables are zero, or
+# literals of constants), since grpc's `internal/binarylog` imports it (its translated
+# `parseHeaderMessageLengthConfig` names `*Regexp`'s `FindStringSubmatch`). `regexp/syntax` is not
+# imported (its types names only here).
+translate = ["!*", "bitStatePool", "onePassPool", "arrayNoInts", "noRune", "noNext", "anyRuneNotNL",
+  "anyRune", "matchSize", "matchPool", "specialBytes", "init.0", "mergeFailed"]
+imports = ["!*", "sync"]
+
+translate_types = true
