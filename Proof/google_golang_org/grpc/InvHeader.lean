@@ -368,7 +368,7 @@ theorem outRawIs_of_outMD [_root_.Perennial.context.Assumptions] (ctx : GoInterf
   · unfold metadata.builtRawMDRaw
     icases Hb with ⟨%M, %rows, #Hr, %hv⟩
     iunfold metadata.rawMDAt at Hr
-    icases Hr with ⟨%r, %ms, %rsl, %hvr, #Hm, %hk, #Hms, #Ha, %hl, #Hrs, %hok⟩
+    icases Hr with ⟨%r, %ms, %rsl, %hvr, #Hm, %hk, #Hms, #Ha, %hl, #Hrs, %hok, -⟩
     iexists (some (M, rows))
     isplitl []
     · unfold outRawIs
