@@ -48,6 +48,38 @@ One entry per defect, newest first, in this format:
   the post stronger; its two callers (`pbRecordC_codecOk`, `proto.modelMarshalCachedRecord`) pass `fr`.
 - **Decision.** Same brief (a strengthening of a method spec; no caller weakened).
 
+## 2026-12-03: raftpb `Entry.PbModelSize`'s size premise moved into its post (#37 S3d, helper pb37-h-s3d-enc2)
+
+- **Spec.** `Spec/go_etcd_io/raft/v3/raftpb/Entry__PbModelSize.lean` (a theorem, landed with S3d's encoder
+  side). No SpecPlan counterpart.
+- **Defect.** It took `entrySize c < 2^63` as a premise of the call. `PbCodecOk`'s `PbModelSize(false)` conjunct
+  (`Proof/google_golang_org/protobuf/proto/PbCodecOk.lean`) takes no bound: the generic `proto.SizePb` sizes any
+  registered message, so a premise of the call cannot be discharged there, and `PbCodecOk pbEntryC` could not be
+  proved from the method's spec. `walpb.Record`'s spec had the same premise and moved it the same way (S3c-generic).
+- **Evidence.** The proof of `pbEntryC_codecOk` (`Proof/go_etcd_io/raft/v3/PbEntryCodecOk.lean`, branch
+  `pb37-s3d-enc2/2026-12-03`).
+- **Change.** `∀ l c cached, {{ … }} … {{ n, RET n; ⌜cached = false → entrySize c < 2^63 → sint.Z n = entrySize c⌝ }}`:
+  the bound an implication of the post. The proof is unchanged but for where the bound is introduced (the code
+  never needs it: it sums in wrapping `int` arithmetic). Its only user is raft's `Link`.
+- **Decision.** Made by the pb37 lead with the stage (the brief's step 1; the precedent of `walpb.Record`'s).
+
+## 2026-12-03: `NewServer.specC` took the crash contract as a premise its caller cannot discharge (#34 bootstrap restart S5)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/NewServerCrash.lean` (`NewServer.specC`, proved WIP by
+  `NewServer.wp_proofC`, unlinked); the interim law `bootstrapCrashContract.law` (`CrashInterim.lean`). (SpecPlan has
+  no counterpart of the crash contract.)
+- **Defect.** `specC` took `#HbootC ∷ bootstrapCrashContract cfg U γ id N dir`, a statement about `bootstrap`'s code
+  that its caller (the crash image's producer, etcd-grove-03) could only take from the interim law, not from anything
+  it holds; since the twelfth S5 session the contract is proved from `bootstrap`'s code
+  (`bootstrapCrashContract_of_core`, the server Link's `wp_bootstrapCrashContract`), so the premise is a proof
+  obligation `specC`'s proof can meet itself.
+- **Evidence.** `notes/bootstrap-restart-s5.md`, Packet (S5), "`NewServer.specC` without `#HbootC`" (before/after).
+- **Change.** `specC` drops `#HbootC`; it takes instead the law's premises on the deployment's names at `ps := γ.vs`
+  (`γ.vs = bootGo.ps U cfg.InitialClusterToken'`, `γ.vs ≠ []`, `γ.vs.Nodup`, `W64 0 ∉ γ.vs`, `id ∈ γ.vs`,
+  `srvBootLogOk γ.vs γ.boot`, `id = bootGo.id cfg U`, `bootGo.idRaftOk cfg U`, the peer URLs `dir`); `wp_proofC` takes
+  `∀ [MemStorReg GF], bootstrap.specCrashContract` (the Link's `wp_bootstrapCrashContract`) and gets the contract from
+  `#Hpkg`. `bootstrapCrashContract.law` deleted (no users). `#HbootG` (the graceful contract) unchanged.
+- **Decision.** Approved, coordinator-E 7370266248 (etcd-grove-03 agreed, #50 7370252236).
 ## 2026-12-03: raftpb `ConfChange`'s and `ConfChangeV2`'s `PbModelUnmarshal` failure post gives the message back (#37 S3d, helper pb37-h-s3d-enc)
 
 - **Spec.** `Spec/go_etcd_io/raft/v3/raftpb/ConfChange__PbModelUnmarshal.lean`,

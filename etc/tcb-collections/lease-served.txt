@@ -61,7 +61,6 @@ opaque grpcConnOptsRaw
 opaque grpcRepModelOf
 opaque grpcReqModelOf
 opaque grpcSrvPI
-opaque lease.leaseEnc
 opaque mvcc.kvEncode
 opaque mvcc.viewFk
 opaque noRefusalAt
