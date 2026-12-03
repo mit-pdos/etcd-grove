@@ -573,6 +573,60 @@ directories' rights (a row of `srvCrashImageAt`, not yet there) and the handle (
   `buildConfStateFromV3store.spec` (proved, 99 lines) gets the same folded case and its proof, callers
   `EtcdServer__applyConfChange`, `InvRest`, the server Link.
 
+## Handoff (2026-12-03, seventh session)
+
+**Builds.** First: the sixth session's `Finalize` post (`bootNewPostIn`) and crash-law change, built at every leaf of
+`bootstrappedCluster__Finalize`'s spec and `CrashInterim` plus `NewServerCrash`, the server `Link` and `Results` (36
+targets, VM exit 0): nothing was broken, no fix needed (the callers already went through `bootNewPostIn_newPostK`).
+Then the leaves below and the `HbootM` row (VM exit 0: the four new modules; `bootstrapBackend`, `BootRestartR`; the
+34 leaves of `BootBackendR`, see the commit). tier-check and bounds-check (383 = baseline) pass.
+
+**Done (leaves of the core, all built):**
+- `RestartWalProbe.lean` (defs): `wal.Exist.wp_filesRT` (`true` on files of commit above 0) and `wal.Unsaved.wp_filesRT`
+  (not `true`), over `walFilesRT ∗ walAreaHeld`, from the instance-quantified `wal.Exist.spec walCodec walSrvMr` /
+  `wal.Unsaved.spec walSrvMr` (the core's binders, `?` in the Link, as decided).
+- `BootRestartFs.lean` (defs): `bootFs.restartDir_touch`: `TouchDirAll(lg, d)` on `bootFs.restartDir d` gives an error or
+  `bootFs.memberProbe d ∗ backend.onFs osAboveInv` (step 3's output is step 18's `memberProbe`; step 4's `osAboveInv`),
+  from `∀ [fs instances], fileutil.TouchDirAll.specExisting`.
+- `BootRestartConf.lean` (defs): `bootRestart.confState_wp`, step 23 whole: `buildConfStateFromV3store` from `threadTok ∗
+  bootNewPostIn … (bootLeft N) … D` to `threadTok ∗ bootNewPool … D` and the keys (premise `membersDecode (rbData d.P D)`).
+- `Spec/.../bootstrapBackendRestartAt.lean`: `bootstrapBackend.specRestartAt Fw` (the restart arm at a files form `Fw`),
+  `bootstrapBackend.specRestartAt_R : bootstrapBackend.spec → specRestartAt walFilesR`, and **the torn arm's obligation
+  `bootstrapBackend.tornObl := specRestartAt walFilesRT`** (named, not a hypothesis of anything yet). Design: the core
+  is to be stated for every `Fw` with `Fw ⊢ walFilesRT` and `specRestartAt Fw` (only `bootstrapBackend` needs the files
+  not torn; `IsDirWriteable`, the probes and `walFilesRT_walFilesSnapT` take `walFilesRT`), so `Fw := walFilesR` is the
+  non-torn core and `Fw := walFilesRT` with `tornObl` the crash contract's case 1.
+- **`bootBackendRowsR` gains a persistent row `#HbootM : bootMetaAt γA d.γB d.P d.be bk.be'`** (a strengthening of the
+  proved `bootstrapBackend.spec`'s post; `bootstrapBackend.lean`'s four producing sites prove it from the `Hmeta` /
+  `HbmN` they already build `HmetaB` from; `bootBackendRowsRAt` too). Why: step 16 needs the meta reads at a slot it can
+  give back; `HmetaB` is a wand into `applyMeta`'s *existential* names, so after using it neither the `d`-slot nor the
+  wand can be rebuilt. With `HbootM`: borrow a `metaSlot d.γB d.P d.be` (one `rdTok` of the slots, one `rdOpen` of
+  `bootLeft`'s `bOpen 1`), `bootMetaAt_gate` with the apply thread's half (`Hthr`, a window state), `pureMeta_open_le`
+  for the opener, and give the slot back. Not a contract or `bootOkR` change.
+
+**Gaps found (report; not changed):**
+- **(A1) The crash contract lacks the WAL area's facts** `WalFs.InArea a.r a.dir go!"wal" ∧ cleanAbsPath a.r` (and
+  `Fs.PathFits a.dir`): `bootstrapBackend`'s restart arm, `wal.Unsaved`, `bootstrapWALFromSnapshot` take them as premises;
+  `srvFilesRTA` gives only `a.dir = srvWalDirOf dd`, `walAreaHeld` nothing pure about `a.r`, and `WalA` carries only
+  `fits : DirFits dir`. The first start's area (`walAreaFresh`, `WalAreaFresh.lean:54`) states them. Proposed: a conjunct
+  `WalFs.InArea a.r a.dir go!"wal" ∧ cleanAbsPath a.r` of both cases' pure premise (or inside `srvFilesRTA`); the crash
+  image's producer has them from the area's creation. Meanwhile the core takes them as its own premise.
+- **(A2) `TouchDirAll.specExisting` enters the server Link as a `?` entry** (at the fs instances, proved in the WAL Link
+  only: L1's case, as `bootstrapSnapshot`'s `hTouch`); not on the decided list by name.
+- **(A3) `[ReceiptBoundLe GF (2^60)]`**: `bootstrapBackend` needs it; nothing in the contract gives it (`walAreaOk` has
+  `2^62`, weaker). The assembly takes it as an instance (as `NewServer`'s context has it); the law's statement does not.
+
+**Next, in order:** (1) step 16's leaf `bootRestart.walFromSnap_wp` (the slot borrow above; the `P` monotonicity
+`□ ∀ k t, srvCIP … k t 0 -∗ srvCIP … k t (rtMax 0 σ.hs.Term')`, to write from `srvCIP`'s shape; `Hrt` to `rtMax 0 t = t`);
+(2) the snapshot store (`sn.Metadata.ConfState = &cs`, inline: unfold `ownSnapCC`/`smPtsCC`, store, refold with
+`csPts_csPtsCC` of `csOwn_of_struct`'s cell; the log line over `GetIndex.specCC`/`GetTerm.specCC`/`ConfState.String.spec`;
+then `snapOptCC_snapOpt` to `ownSnapM … (walSnapCS σ cs)` for `bootstrapRaft`); (3) the spec `bootstrap.specRestartBranch`
+(case 1, `∀ Fw`, the law's premises, the area facts) and its proof `bootstrap.wp_proofRestartBranch` in
+`bootstrapRestartBranch.lean`, template `bootstrap.lean`, ending in `bootOkR_of_parts` with `M = ∅`; (4) the Link entries
+(`etcdserver_bootstrap+RestartBranch`; `?` for `wal.Exist`/`Unsaved`/`TouchDirAll` at instances,
+`bootstrapWALFromSnapshot`, `bootstrapWalDirWriteable`, `bootClusterRowsR`, `wal.Reopen.specSrv.law`); (5) case 2. The
+law stays until (A1), `tornObl` and case 2 are settled.
+
 ## Handoff (2026-12-03, sixth session)
 
 **Head**: the sortedness change, `Finalize`'s idle post, the leaves (`BootRestartR.lean`), all built and committed (see
