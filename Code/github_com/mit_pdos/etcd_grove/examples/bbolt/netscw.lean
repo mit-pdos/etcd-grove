@@ -1853,7 +1853,7 @@ noncomputable def dump.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$v1" (App (Val (GoInstruction (GoLoad go.bool))) (Var "isBucket"))
   (Let "$v2" (App (App (Val (map.lookup1 go.string go.string)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string go.string)))) (App (Val (GoInstruction (StructFieldRef tree.ty go!"vals"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType tree.ty)))) (Var "b"))))) (App (Val (GoInstruction (GoLoad go.string))) (Var "k")))
   (App (Val (GoInstruction (CompositeLiteral Pair'.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Key")) (ElementExpression go.string (Var "$v0"))), (KeyedElement (some (KeyField go!"Bucket")) (ElementExpression go.bool (Var "$v1"))), (KeyedElement (some (KeyField go!"Val")) (ElementExpression go.string (Var "$v2")))])))))
-  (App (Val (GoInstruction (CompositeLiteral Entry.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Path")) (ElementExpression (go.GoType.SliceType go.string) (Var "$v0"))), (KeyedElement (some (KeyField go!"Pair")) (ElementExpression Pair'.ty (Var "$v1")))]))))
+  (App (Val (GoInstruction (CompositeLiteral Entry.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Path")) (ElementExpression (go.GoType.SliceType go.string) (Var "$v0"))), (KeyedElement (some (KeyField go!"Item")) (ElementExpression Pair'.ty (Var "$v1")))]))))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType Entry.ty)))) (LiteralValue [(KeyedElement none (ElementExpression Entry.ty (Var "$sl0")))])))
   (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType Entry.ty)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -1937,13 +1937,13 @@ noncomputable def treeOf.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (App (App (Val (GoInstruction (FuncResolve replace []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType tree.ty)))) (Pair (Var "t") (Var "$r0")))))))
-  (If (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef Pair'.ty go!"Bucket"))) (App (Val (GoInstruction (StructFieldRef Entry.ty go!"Pair"))) (Var "e"))))
+  (If (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef Pair'.ty go!"Bucket"))) (App (Val (GoInstruction (StructFieldRef Entry.ty go!"Item"))) (Var "e"))))
   (Let "$r0" (App (App (Val (GoInstruction (FuncResolve emptyTree []))) (Val #())) (Val #()))
   (App (Val doExecute)
-  (App (App (App (Val (map.insert go.string)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string (go.GoType.PointerType tree.ty))))) (App (Val (GoInstruction (StructFieldRef tree.ty go!"kids"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType tree.ty)))) (Var "nb"))))) (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef Pair'.ty go!"Key"))) (App (Val (GoInstruction (StructFieldRef Entry.ty go!"Pair"))) (Var "e"))))) (Var "$r0"))))
-  (Let "$r0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef Pair'.ty go!"Val"))) (App (Val (GoInstruction (StructFieldRef Entry.ty go!"Pair"))) (Var "e"))))
+  (App (App (App (Val (map.insert go.string)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string (go.GoType.PointerType tree.ty))))) (App (Val (GoInstruction (StructFieldRef tree.ty go!"kids"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType tree.ty)))) (Var "nb"))))) (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef Pair'.ty go!"Key"))) (App (Val (GoInstruction (StructFieldRef Entry.ty go!"Item"))) (Var "e"))))) (Var "$r0"))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef Pair'.ty go!"Val"))) (App (Val (GoInstruction (StructFieldRef Entry.ty go!"Item"))) (Var "e"))))
   (App (Val doExecute)
-  (App (App (App (Val (map.insert go.string)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string go.string)))) (App (Val (GoInstruction (StructFieldRef tree.ty go!"vals"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType tree.ty)))) (Var "nb"))))) (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef Pair'.ty go!"Key"))) (App (Val (GoInstruction (StructFieldRef Entry.ty go!"Pair"))) (Var "e"))))) (Var "$r0"))))))))
+  (App (App (App (Val (map.insert go.string)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string go.string)))) (App (Val (GoInstruction (StructFieldRef tree.ty go!"vals"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType tree.ty)))) (Var "nb"))))) (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef Pair'.ty go!"Key"))) (App (Val (GoInstruction (StructFieldRef Entry.ty go!"Item"))) (Var "e"))))) (Var "$r0"))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType tree.ty)))) (Pair (Var "nb") (Var "$r0")))))))))
   (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok")))
@@ -2545,7 +2545,7 @@ noncomputable def sameDump.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (If (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (StructFieldRef Entry.ty go!"Path"))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType Entry.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType Entry.ty)))) (Var "a")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i"))))))
   (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (StructFieldRef Entry.ty go!"Path"))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType Entry.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType Entry.ty)))) (Var "b")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i"))))))
-  (App (App (App (Val (GoInstruction (FuncResolve samePath []))) (Val #())) (Var "$a0")) (Var "$a1"))))) (Val #true) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals Pair'.ty))) (Pair (App (Val (GoInstruction (GoLoad Pair'.ty))) (App (Val (GoInstruction (StructFieldRef Entry.ty go!"Pair"))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType Entry.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType Entry.ty)))) (Var "a")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))))) (App (Val (GoInstruction (GoLoad Pair'.ty))) (App (Val (GoInstruction (StructFieldRef Entry.ty go!"Pair"))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType Entry.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType Entry.ty)))) (Var "b")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i"))))))))))
+  (App (App (App (Val (GoInstruction (FuncResolve samePath []))) (Val #())) (Var "$a0")) (Var "$a1"))))) (Val #true) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals Pair'.ty))) (Pair (App (Val (GoInstruction (GoLoad Pair'.ty))) (App (Val (GoInstruction (StructFieldRef Entry.ty go!"Item"))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType Entry.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType Entry.ty)))) (Var "a")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))))) (App (Val (GoInstruction (GoLoad Pair'.ty))) (App (Val (GoInstruction (StructFieldRef Entry.ty go!"Item"))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType Entry.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType Entry.ty)))) (Var "b")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i"))))))))))
   (Let "$r0" (Val #false)
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
@@ -3409,7 +3409,7 @@ noncomputable def dumpBucket.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$v1" (App (Val (GoInstruction (GoOp GoEquals (go.GoType.SliceType go.byte)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "v")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.SliceType go.byte)))) (Val UntypedNil))))
   (Let "$v2" (App (Val (GoInstruction (Convert (go.GoType.SliceType go.byte) go.string))) (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "v")))
   (App (Val (GoInstruction (CompositeLiteral Pair'.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Key")) (ElementExpression go.string (Var "$v0"))), (KeyedElement (some (KeyField go!"Bucket")) (ElementExpression go.bool (Var "$v1"))), (KeyedElement (some (KeyField go!"Val")) (ElementExpression go.string (Var "$v2")))])))))
-  (App (Val (GoInstruction (CompositeLiteral Entry.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Path")) (ElementExpression (go.GoType.SliceType go.string) (Var "$v0"))), (KeyedElement (some (KeyField go!"Pair")) (ElementExpression Pair'.ty (Var "$v1")))]))))
+  (App (Val (GoInstruction (CompositeLiteral Entry.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Path")) (ElementExpression (go.GoType.SliceType go.string) (Var "$v0"))), (KeyedElement (some (KeyField go!"Item")) (ElementExpression Pair'.ty (Var "$v1")))]))))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType Entry.ty)))) (LiteralValue [(KeyedElement none (ElementExpression Entry.ty (Var "$sl0")))])))
   (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType Entry.ty)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -3474,7 +3474,7 @@ noncomputable def dumpRoot.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$a1" (Let "$sl0" (Let "$v0" (Let "$v0" (App (Val (GoInstruction (Convert (go.GoType.SliceType go.byte) go.string))) (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "name")))
   (Let "$v1" (Val #true)
   (App (Val (GoInstruction (CompositeLiteral Pair'.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Key")) (ElementExpression go.string (Var "$v0"))), (KeyedElement (some (KeyField go!"Bucket")) (ElementExpression go.bool (Var "$v1")))]))))
-  (App (Val (GoInstruction (CompositeLiteral Entry.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Pair")) (ElementExpression Pair'.ty (Var "$v0")))])))
+  (App (Val (GoInstruction (CompositeLiteral Entry.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Item")) (ElementExpression Pair'.ty (Var "$v0")))])))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType Entry.ty)))) (LiteralValue [(KeyedElement none (ElementExpression Entry.ty (Var "$sl0")))])))
   (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType Entry.ty)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -4524,7 +4524,7 @@ noncomputable def enc.result.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (GoLoad Pair'.ty))) (App (Val (GoInstruction (StructFieldRef Entry.ty go!"Pair"))) (Var "en")))
+  (Let "$a0" (App (Val (GoInstruction (GoLoad Pair'.ty))) (App (Val (GoInstruction (StructFieldRef Entry.ty go!"Item"))) (Var "en")))
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType enc.ty) go!"pair"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType enc.ty)))) (Var "e"))) (Var "$a0"))))))
   (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (StructFieldRef Entry.ty go!"Path"))) (Var "en")))
   (Let "p" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
@@ -4676,7 +4676,7 @@ noncomputable def dec.result.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType Entry.ty)))) (Pair (App (Val (GoInstruction (StructFieldRef Result.ty go!"Dump"))) (Var "r")) (Var "$r0")))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore Pair'.ty))) (Pair (App (Val (GoInstruction (StructFieldRef Entry.ty go!"Pair"))) (Var "en")) (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoStore Pair'.ty))) (Pair (App (Val (GoInstruction (StructFieldRef Entry.ty go!"Item"))) (Var "en")) (Var "$r0"))))))))
   (Let "$r0" (Val #(W64 0))
   (Let "j" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -5183,14 +5183,14 @@ attribute [instance] Pair.TypeAssumptions.type_repr
 structure Entry [GooseExts] where
   mk ::
   Path' : GoSlice
-  Pair' : Pair'
+  Item' : Pair'
 
 noncomputable instance Entry.zero_val [GooseExts] : ZeroVal Entry :=
   ⟨Entry.mk zeroValDef zeroValDef⟩
 
 @[reducible] noncomputable def Entry.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
   [(go.field_decl.FieldDecl go!"Path" (go.GoType.SliceType go.string)),
-(go.field_decl.FieldDecl go!"Pair" Pair'.ty)]
+(go.field_decl.FieldDecl go!"Item" Pair'.ty)]
 
 @[irreducible] noncomputable def Entry.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
   Entry.fieldsUnsealed
@@ -5207,8 +5207,8 @@ class Entry.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSe
   underlying : go.UnderlyingDirectedEq Entry.ty Entry.underlying
   get_Path : ∀ (x : Entry), go.IsGoStepPureDetTagged under (StructFieldGet Entry.underlying go!"Path") #x (Val #(x.Path'))
   set_Path : ∀ (x : Entry) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet Entry.underlying go!"Path") (PairV #x #y) (Val #(({ x with Path' := y } : Entry)))
-  get_Pair : ∀ (x : Entry), go.IsGoStepPureDetTagged under (StructFieldGet Entry.underlying go!"Pair") #x (Val #(x.Pair'))
-  set_Pair : ∀ (x : Entry) (y : Pair'), go.IsGoStepPureDetTagged under (StructFieldSet Entry.underlying go!"Pair") (PairV #x #y) (Val #(({ x with Pair' := y } : Entry)))
+  get_Item : ∀ (x : Entry), go.IsGoStepPureDetTagged under (StructFieldGet Entry.underlying go!"Item") #x (Val #(x.Item'))
+  set_Item : ∀ (x : Entry) (y : Pair'), go.IsGoStepPureDetTagged under (StructFieldSet Entry.underlying go!"Item") (PairV #x #y) (Val #(({ x with Item' := y } : Entry)))
   method_set : go.MethodSetIs Entry.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType Entry.ty) []
 
@@ -5216,8 +5216,8 @@ attribute [instance] Entry.TypeAssumptions.type_repr
   Entry.TypeAssumptions.underlying
   Entry.TypeAssumptions.get_Path
   Entry.TypeAssumptions.set_Path
-  Entry.TypeAssumptions.get_Pair
-  Entry.TypeAssumptions.set_Pair
+  Entry.TypeAssumptions.get_Item
+  Entry.TypeAssumptions.set_Item
   Entry.TypeAssumptions.method_set
   Entry.TypeAssumptions.ptr_method_set
 

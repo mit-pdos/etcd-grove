@@ -219,6 +219,23 @@ Results (2026-11-15): 10 rounds, namespaces, mixed crashes: porcupine `Ok` and c
 round; e.g. a round of 127 kills, 131 power losses, 127 partitions (36 one way, 44 isolating a
 machine, 27 by resets) and 47 link-fault episodes.
 
+## Power losses and the machines' mount namespaces (2026-12-03, found by bbolt-netscw's `TestDeploymentNoSync`)
+
+`Disk.PowerLoss` (`examples/lib/robust/disk.go`) drops the disk's writes (dm-flakey), unmounts and mounts it again,
+so that only what was durable comes back. That loses nothing while another process of the run, started by
+`ip netns exec` (`Machine.Start` in the namespace mode) *after* the disk was mounted, is alive: `ip netns exec` gives
+the process a mount namespace of its own, a copy of the mounts there are then, and the work directory's mount
+(`/tmp` here) is private, so the host's `umount` does not reach the copy, which keeps the file system, its superblock
+and its page cache; the mount that follows finds the same superblock. Measured: a NoSync bbolt process killed and
+its disk power-lost loses its commits alone, and keeps them while a `sleep` on another machine, started after the
+disk's mount, runs. So a deployment whose other machines' processes start after a crashing machine's disk is made
+(`Group.Add`, at the run's start) gets kills and syncs where it asks for power losses: etcd/dist's members' disks
+are made before its clients start (`examples/etcd/dist/run.go`, `Start` then `RunClients`), so its power losses
+are likely ineffective too (not checked). bbolt-netscw's test starts its checker before the server's disk is made
+(`examples/bbolt/netscw/netscw_test.go`, `deploy`). A general fix belongs in the harness (a power loss that
+unmounts in every machine's namespace, or disks mounted under a shared mount so that the `umount` propagates);
+open, for Upamanyu.
+
 ## Next
 
 - The checking client as a Go program (`examples/raft/kvraft/cmd/...`): the clients' traffic and

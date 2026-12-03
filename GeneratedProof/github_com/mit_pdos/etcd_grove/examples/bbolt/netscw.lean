@@ -417,7 +417,7 @@ noncomputable instance Entry_typed_pointsto :
     TypedPointsto (GF := GF) github_com.mit_pdos.etcd_grove.examples.bbolt.netscw.Entry where
   typedPointstoDef l v dq := iprop(
     "Path" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.bbolt.netscw.Entry go!"Path" l) v.Path' dq ∗
-    "Pair" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.bbolt.netscw.Entry go!"Pair" l) v.Pair' dq ∗
+    "Item" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.bbolt.netscw.Entry go!"Item" l) v.Item' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
@@ -443,19 +443,19 @@ noncomputable instance Entry_access_store_Path (l : Loc) (v : github_com.mit_pdo
  by
   solve_pointsto_access_struct
 
-noncomputable instance Entry_access_load_Pair (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.bbolt.netscw.Entry) (dq : DFrac) :
+noncomputable instance Entry_access_load_Item (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.bbolt.netscw.Entry) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.bbolt.netscw.Entry go!"Pair" l) v.Pair' dq)
-      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.bbolt.netscw.Entry go!"Pair" l) v.Pair' dq)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.bbolt.netscw.Entry go!"Item" l) v.Item' dq)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.bbolt.netscw.Entry go!"Item" l) v.Item' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance Entry_access_store_Pair (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.bbolt.netscw.Entry) (Pair' : github_com.mit_pdos.etcd_grove.examples.bbolt.netscw.Pair') :
+noncomputable instance Entry_access_store_Item (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.bbolt.netscw.Entry) (Item' : github_com.mit_pdos.etcd_grove.examples.bbolt.netscw.Pair') :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.bbolt.netscw.Entry go!"Pair" l) v.Pair' (DFrac.own 1))
-      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.bbolt.netscw.Entry go!"Pair" l) Pair' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Pair' := Pair' } : github_com.mit_pdos.etcd_grove.examples.bbolt.netscw.Entry) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.bbolt.netscw.Entry go!"Item" l) v.Item' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.bbolt.netscw.Entry go!"Item" l) Item' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Item' := Item' } : github_com.mit_pdos.etcd_grove.examples.bbolt.netscw.Entry) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 

@@ -54,7 +54,7 @@ type Pair struct {
 // Entry is an entry a dump visits: its bucket's path below the dumped bucket, and the entry.
 type Entry struct {
 	Path []string
-	Pair Pair
+	Item Pair
 }
 
 // Result is an operation's result: its code; for Get, whether the key holds a value and the value;
@@ -181,7 +181,7 @@ func dump(b *tree, path []string) []Entry {
 	var es []Entry
 	for _, k := range sortedNames(b) {
 		kid, isBucket := b.kids[k]
-		es = append(es, Entry{Path: path, Pair: Pair{Key: k, Bucket: isBucket, Val: b.vals[k]}})
+		es = append(es, Entry{Path: path, Item: Pair{Key: k, Bucket: isBucket, Val: b.vals[k]}})
 		if isBucket {
 			sub := append(append([]string{}, path...), k)
 			es = append(es, dump(kid, sub)...)
@@ -199,10 +199,10 @@ func treeOf(es []Entry) *tree {
 			continue
 		}
 		nb := copyTree(b)
-		if e.Pair.Bucket {
-			nb.kids[e.Pair.Key] = emptyTree()
+		if e.Item.Bucket {
+			nb.kids[e.Item.Key] = emptyTree()
 		} else {
-			nb.vals[e.Pair.Key] = e.Pair.Val
+			nb.vals[e.Item.Key] = e.Item.Val
 		}
 		t = replace(t, e.Path, nb)
 	}
@@ -326,7 +326,7 @@ func sameDump(a, b []Entry) bool {
 		return false
 	}
 	for i := range a {
-		if !samePath(a[i].Path, b[i].Path) || a[i].Pair != b[i].Pair {
+		if !samePath(a[i].Path, b[i].Path) || a[i].Item != b[i].Item {
 			return false
 		}
 	}

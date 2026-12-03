@@ -96,7 +96,7 @@ func scanCursor(c *bolt.Cursor, op Op) []Pair {
 func dumpBucket(b *bolt.Bucket, path []string) []Entry {
 	var es []Entry
 	b.ForEach(func(k, v []byte) error {
-		es = append(es, Entry{Path: path, Pair: Pair{Key: string(k), Bucket: v == nil, Val: string(v)}})
+		es = append(es, Entry{Path: path, Item: Pair{Key: string(k), Bucket: v == nil, Val: string(v)}})
 		if v == nil {
 			sub := append(append([]string{}, path...), string(k))
 			es = append(es, dumpBucket(b.Bucket(k), sub)...)
@@ -110,7 +110,7 @@ func dumpBucket(b *bolt.Bucket, path []string) []Entry {
 func dumpRoot(tx *bolt.Tx) []Entry {
 	var es []Entry
 	tx.ForEach(func(name []byte, b *bolt.Bucket) error {
-		es = append(es, Entry{Pair: Pair{Key: string(name), Bucket: true}})
+		es = append(es, Entry{Item: Pair{Key: string(name), Bucket: true}})
 		es = append(es, dumpBucket(b, []string{string(name)})...)
 		return nil
 	})

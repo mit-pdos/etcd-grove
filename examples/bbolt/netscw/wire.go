@@ -142,7 +142,7 @@ func (e *enc) result(r Result) {
 		for _, p := range en.Path {
 			e.str(p)
 		}
-		e.pair(en.Pair)
+		e.pair(en.Item)
 	}
 }
 
@@ -176,7 +176,7 @@ func (d *dec) result() Result {
 		for j := uint64(0); j < k && d.ok; j++ {
 			en.Path = append(en.Path, d.str())
 		}
-		en.Pair = d.pair()
+		en.Item = d.pair()
 		r.Dump = append(r.Dump, en)
 	}
 	return r
