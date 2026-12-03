@@ -8,6 +8,49 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-03: `grpc.NewClient`'s release is a plain wand to persistent facts, which gives no exclusivity: `F ∗ (F -∗ G) ⊢ G ∗ F` (#81 group D, helper d4)
+
+- **Spec.** `Spec/google_golang_org/grpc/NewClient.lean` (the axiom `grpc.NewClient.wp_proof`): its success
+  post `grpcConnFresh conn n ∗ (grpcConnFresh conn n -∗ grpcConn … ∗ connCredsOk … ∗ grpcConnOpts …)`, with
+  `ClientConn.exitIdleMode.spec` (from `grpcConnFresh conn n`, `n → err = nil`) and `ClientConn.Close.spec`
+  (from `grpcConn`). A defect of this repository's own axiom text.
+- **Defect.** A persistent post behind a wand gives no exclusivity: with `G` persistent, `F ∗ (F -∗ G) ⊢ G ∗ F
+  ∗ (F -∗ G)` (wand elimination, then `persistent_entails_right`), for any `F`, persistent or not. So a
+  client can call `Close` (from `G`) and then `exitIdleMode` (from `F`), which the specs promise returns `nil`
+  on a passthrough dial, while the model returns `errConnClosing` (`model_clientconn.go:162-164`, its test
+  `model_exitidle_test.go:43-45`). The three axioms are jointly false, over any definition of
+  `grpcConnFresh`/`grpcConn` (the token's consumption cannot be recorded without an update).
+- **Evidence.** Lean accepts, against the then-current text (VM, 0 errors; axioms `grpcConn`,
+  `grpcConn_persistent` only): `theorem fresh_and_conn : (grpcConnFresh conn n ∗ (grpcConnFresh conn n -∗ G))
+  ⊢ G ∗ grpcConnFresh conn n ∗ (grpcConnFresh conn n -∗ G) := persistent_entails_right wand_elim_right`
+  (`/shared/tmp/zeldovich-proving-3/grpc/d4/FreshDup.lean`, STOP.md there).
+- **Change.** The release is an update: `grpcConnFresh conn n ={↑grpcConnN}=∗ grpcConn … ∗ connCredsOk … ∗
+  grpcConnOpts …`. `grpcConnFresh` is an exclusive pending token, turned into a persistent shot token that
+  `grpcConn` holds; the connection's invariant says closed ⇒ shot, so a holder of the pending token knows the
+  connection is not closed. Consumers (each inside a WP, `imod`): `DialContext`, etcd's `Client.dial`, the
+  grpc driver's `Client`. QuePaxa dials through `Dial`/`DialContext` only.
+- **Decision.** Approved (#81 7368216112). Applied (helper d4, branch `grpc-d3/2026-12-03`).
+
+## 2026-12-03: `dialTargetOk`'s resolver arm admits targets grpc resolves through the global `dns` resolver (#81 group D, helper d4)
+
+- **Spec.** `Spec/google_golang_org/grpc/NewClient.lean`'s premise `dialTargetOk` (`InvDial.lean`), its first
+  arm (the dial's own resolver `rb`, `grpcResolverAt rb scheme addrs`); through it `Client.dial.spec`'s proof
+  (etcd's target).
+- **Defect.** The arm asked only `dialOk ds rb ∧ (scheme ++ "://") <+: target`. When `url.Parse(target)`
+  fails, `initParsedTargetAndResolverBuilder` falls back to `dopts.defaultScheme + ":///" + target`
+  (`"dns"` by default, registered globally by `clientconn.go`'s import of `resolver/dns`), which usually
+  parses (the bad authority is now in the path): `NewClient` then returns no error with the dns resolver,
+  whose addresses are not `addrs`, against its post `grpcConn conn addrs …`.
+- **Evidence.** `/shared/tmp/zeldovich-proving-3/grpc/d4/dnsfb/fb_test.go`, identical against grpc-go v1.84.0
+  and the model (`models/grpc/gomodel.py`): `"etcd-endpoints://ho st/x"` and `"etcd-endpoints://h:port/x"`
+  dial with canonical target `dns:///…`; `"etcd-endpoints://0xc000/a"` keeps its scheme. etcd was safe (its
+  host is `0x` + hex: a parse failure then comes from the path, which the fallback repeats).
+- **Change.** Option (a): the arm requires `target = scheme ++ "://" ++ h ++ "/" ++ p` with `h` non-empty over
+  `[A-Za-z0-9._-]` (`grpcHostOk`): then `url.Parse` fails only on bytes of `p` (a control byte, a bad `%`
+  escape), which the fallback's path repeats, so the fallback fails too. etcd's `Client.dial` meets it
+  (`"%s://0x%x/%s"`: `h = "0x" ++` lowercase hex digits).
+- **Decision.** Approved (#81 7368209507). Applied (helper d4, branch `grpc-d3/2026-12-03`).
+
 ## 2026-12-03: `grpcResolverAt`'s three gaps: `Metadata` nil, a service config from grpc's parse, a lower-case scheme (#81 group D, review r9, helper d3)
 
 - **Spec.** The vocabulary of `Spec/google_golang_org/grpc/NewClient.lean` and `Client.dial.spec`

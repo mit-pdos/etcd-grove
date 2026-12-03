@@ -575,13 +575,33 @@ theorem dialOk_perRPCCreds (ds : List GrpcDialOpt) (rb : GoInterface) (pc : GoIn
   refine ⟨fun rbs h => h2 rbs ?_, List.mem_append_left _ h3⟩
   simpa using h
 
+/-- **A byte of a target's host that `url.Parse` accepts as it is** (pure; #81 group D, 2026-12-03,
+7368209507): an ASCII letter or digit, `.`, `_` or `-` (no `%` escape, no `:` port, no `@` user
+info, no `[` literal, no byte `url.Parse` rejects in a host). -/
+def grpcHostByteOk (b : w8) : Prop :=
+  (48 ≤ b.toNat ∧ b.toNat ≤ 57) ∨ (65 ≤ b.toNat ∧ b.toNat ≤ 90) ∨ (97 ≤ b.toNat ∧ b.toNat ≤ 122) ∨
+    b.toNat = 45 ∨ b.toNat = 46 ∨ b.toNat = 95
+
+/-- **A target of the scheme `scheme` whose host `url.Parse` accepts** (pure; #81 group D, 2026-12-03,
+7368209507, ledger "`dialTargetOk`'s resolver arm admits targets grpc resolves through the global `dns`
+resolver"): `scheme://h/p` with `h` non-empty over `grpcHostByteOk`. `url.Parse` then fails only on
+bytes of `p` (a control byte, a bad `%` escape), which grpc's fallback target
+`defaultScheme + ":///" + target` repeats in its own path, so the fallback fails too: the target is
+never resolved through another scheme's resolver (the global `dns`'s, the default). -/
+def grpcTargetHostOk (scheme target : GoString) : Prop :=
+  ∃ h p : GoString, h ≠ [] ∧ (∀ b ∈ h, grpcHostByteOk b) ∧
+    target = scheme ++ go!"://" ++ h ++ go!"/" ++ p
+
 /-- **How `NewClient` finds the target's addresses** (persistent; grpc-trusted-T, T7, 2026-11-24): the
 dial's one resolver `rb` (`dialOk`), which resolves the target's scheme `scheme` to `addrs`
-(`grpcResolverAt`, taken), or grpc's `passthrough` resolver (`dialPassthrough`), or (quepaxa-dial,
-2026-12-01) grpc's `passthrough` resolver as the dial's default scheme (`dialDefaultPassthrough`). -/
+(`grpcResolverAt`, taken), the target `scheme://h/p` with a host `url.Parse` accepts
+(`grpcTargetHostOk`; #81 group D, 2026-12-03: until then only the prefix `scheme://`, which admitted
+targets grpc resolves through its global `dns` resolver), or grpc's `passthrough` resolver
+(`dialPassthrough`), or (quepaxa-dial, 2026-12-01) grpc's `passthrough` resolver as the dial's
+default scheme (`dialDefaultPassthrough`). -/
 def dialTargetOk (ds : List GrpcDialOpt) (target : GoString) (rb : GoInterface) (scheme : GoString)
     (addrs : List GoString) : IProp GF :=
-  iprop((⌜dialOk ds rb ∧ (scheme ++ go!"://") <+: target⌝ ∗ grpcResolverAt rb scheme addrs) ∨
+  iprop((⌜dialOk ds rb ∧ grpcTargetHostOk scheme target⌝ ∗ grpcResolverAt rb scheme addrs) ∨
     ⌜dialPassthrough ds target addrs⌝ ∨ ⌜dialDefaultPassthrough ds target addrs⌝)
 
 include hG in

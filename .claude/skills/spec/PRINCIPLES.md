@@ -270,6 +270,13 @@ A spec that breaks one of these is wrong, whatever else it does well, and is not
   predicate, `crevPermIs`), which every value of a field satisfies, when the object's own locks
   already hold the shares a logically atomic spec would hand back and a client only reads the fact;
   it costs one premise on the writer and no client state. Say that it departs. (`c3-store-law.md`)
+- **A persistent post behind a plain wand gives no exclusivity.** `F ∗ (F -∗ G)` with `G` persistent
+  entails `G ∗ F` (wand elimination, then `persistent_entails_right`), whatever `F` is: the client keeps
+  the token and has the facts. A release meant to end a token's life ("while `F` is held, nothing of `G`
+  exists") must be an update, `F ={E}=∗ G`, so that the proof can turn the token into a persistent
+  witness the invariant reads (pending into shot). Check every spec pair where one consumes a token and
+  another a persistent fact the token releases. (`grpc.NewClient`'s `grpcConnFresh`, which let a client
+  `Close` then `exitIdleMode` with the promise of no error; #81 7368216112, `notes/specs-only/ledger.md`.)
 - **Linearizability is the caller's atomic update, written in the triple**, not behind a helper
   definition, and in the shape of the closest sibling spec (a server operation and the client
   operation that calls it). (`put.md`, critique 4)
