@@ -8,6 +8,42 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-03: `grpcConnCore` does not hold grpc's package initialization, which the connection's methods need (#81 group D stage 2, helper d6)
+
+- **Spec.** `grpcConnCore` (`Proof/google_golang_org/grpc/InvDial.lean`; inside `grpcConn` and `grpcConnFresh`):
+  the pres of `ClientConn.exitIdleMode.spec` (`grpcConnFresh` alone) and `ClientConn.Close.spec` (`grpcConn`
+  alone). A defect of this repository's own text.
+- **Defect.** Neither pre holds `isPkgInit pkg_id.google_golang_org.grpc`, and nothing in the definitions implies
+  it, but the bodies call the package's functions and `sync`'s mutexes, whose specs require `isPkgInit` (of
+  `grpc`, of `sync`): `exitIdleMode`'s proof cannot start. `isPkgInit` is ghost evidence that the package was
+  initialized and cannot be made in a proof.
+- **Evidence.** The proof of `exitIdleMode` (stage 2).
+- **Change.** `grpcConnCore` also holds `isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc` (persistent;
+  `NewClient.spec`'s pre has it, so `NewClient`'s axiom's added claim is its own premise, and stage 3's proof gives
+  it from there). No spec's statement text changes (the alternative, `isPkgInit` in `exitIdleMode`'s and
+  `Close`'s pres, would change two spec texts and their consumers).
+- **Decision.** Pending (#81, the lead's open question). Applied on branch `grpc-d4/2026-12-03` (helper d6), at
+  the lead's direction (option (ii)), for review.
+
+## 2026-12-03: `grpcConnFresh`'s no-error part does not relate the passthrough endpoint to the connection's addresses (#81 group D stage 2, helper d6)
+
+- **Spec.** `grpcConnFresh` (`Proof/google_golang_org/grpc/InvDial.lean`): `NewClient.spec`'s post and
+  `ClientConn.exitIdleMode.spec`'s pre and post. A defect of this repository's own text.
+- **Defect.** Its no-error part (`□ (⌜noErr⌝ -∗ ∃ p pt, resolverBuilder ↦□ passthrough p ∗ parsedTarget ↦□ pt ∗
+  ⌜targetEndpoint pt ≠ []⌝)`) says nothing of `addrs`. `exitIdleMode`'s passthrough `Build` calls the new wrapper's
+  `UpdateState` with `[{Addr: targetEndpoint pt}]` synchronously, and the wrapper's lock invariant (`ccrLockInv ccr
+  addrs`, inside `connIdleInv`, which `exitIdleMode` must give back) holds only addresses among `addrs`; the only
+  other link between `pt` and `addrs`, `connBuilderOk`, is a WP whose post allows an error, so `noErr → err = nil`
+  cannot be proved (no lemma intersects two WPs of one call). Not false of the model: a `dialNoErr` dial has
+  `addrs = [a]` (`dialPassthrough`/`dialDefaultPassthrough`; `dialTargetOk`'s resolver arm is excluded, as
+  `dialNoErr` admits no `WithResolvers`) and passthrough's endpoint is `a`.
+- **Evidence.** The proof of `exitIdleMode` (stage 2); d6's report (`/shared/tmp/zeldovich-proving-3/grpc/d6/STOP.md`).
+- **Change.** The no-error part also states `⌜targetEndpoint pt ∈ addrs⌝` (the weaker of `∈` and `addrs =
+  [targetEndpoint pt]`: all `exitIdleMode` needs, and the least `NewClient`'s axiom claims). `NewClient`'s proof
+  (stage 3) establishes it. No spec's statement text changes.
+- **Decision.** Pending (#81 7376971477). Applied on branch `grpc-d4/2026-12-03` (helper d6), at the lead's
+  direction, for review.
+
 ## 2026-12-03: `grpcResolverAt`'s (and `connBuilderOk`'s) error arm gives no contract for the error, whose `Error()` `exitIdleMode` calls (#81 group D stage 2, helper d6)
 
 - **Spec.** `grpcResolverAt` (`Proof/google_golang_org/grpc/InvDial.lean`; `NewClient.spec`'s premise through

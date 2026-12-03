@@ -824,8 +824,10 @@ per-RPC credentials (`pcs`: with one, `pc`, its contract `Q` for `Ok`, saved at 
 predicate of the credentials' code, `credsYieldRaw`); the pin (`grpcConnPin`); the builder's contract
 at the parsed target with its state `S` (`connBuilderOk`); the state manager (`csMgrOk`); `cc.idleMu`
 (`connIdleInv`), `cc.mu` (`connMuInv`) and `cc.lceMu` (the last connection error); the dial facts
-(`connDialFactsOk`: insecure transport credentials, no bundle, dialer, stats handler or compressor)
-and the context with its cancel function (`connCtxOk`).
+(`connDialFactsOk`: insecure transport credentials, no bundle, dialer, stats handler or compressor),
+the context with its cancel function (`connCtxOk`), and grpc's package initialization (`isPkgInit`, which
+`NewClient` takes: the connection's methods call the package's functions and `sync`'s; #81 group D stage 2,
+2026-12-03, ledger).
 
 Known limits (#81 group D, 2026-12-03, r12's caveats 2 and 5, for group C's proofs): (2) a resolver
 wrapper's `resolver` field is held only by `cc.idleMu`'s invariant and only for the current wrapper
@@ -862,7 +864,7 @@ def grpcConnCore (conn : Loc) (γ : GrpcConnNames) (addrs : List GoString) (ics 
     connMuInv conn γ addrs ∗
     sync.isMutex (structFieldRef ClientConn go!"lceMu" conn)
       iprop(∃ e : GoInterface, structFieldRef ClientConn go!"lastConnectionError" conn ↦ e) ∗
-    connCtxOk ctx cancel)
+    connCtxOk ctx cancel ∗ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc)
 
 instance grpcConnPin_persistent (conn : Loc) (γ : GrpcConnNames) :
     Persistent (grpcConnPin (GF := GF) conn γ) := by
@@ -885,7 +887,7 @@ instance grpcConnCore_persistent (conn : Loc) (γ : GrpcConnNames) (addrs : List
   unfold grpcConnCore
   constructor
   iintro ⟨%t, %pt, %au, %d, %rb, %ctx, %cancel, %csm, %kp, %pcs, %S, #H1, #H2, #H3, #H4, #H5, #H6,
-    #H7, #H8, #H9, %Hi, #H10, #H11, #H12, #H13, #H14, #H15, #H16, #H17, #H18, #H19⟩
+    #H7, #H8, #H9, %Hi, #H10, #H11, #H12, #H13, #H14, #H15, #H16, #H17, #H18, #H19, #H20⟩
   imodintro
   iexists t, pt, au, d, rb, ctx, cancel, csm, kp, pcs, S
   iframe #
@@ -914,8 +916,9 @@ def targetEndpoint (pt : Target) : GoString :=
 2026-12-03, a definition; until then an opaque): the connection at some names (`grpcConnCore`) with
 `NewClient`'s token whole (`γ.fresh` at `own 1`), which `cc.mu`'s closed state excludes (it holds the
 token discarded), so the connection is open; and, if `noErr`, its resolver builder is grpc's
-`passthrough` builder (a `*passthroughBuilder`) and its parsed target's endpoint is not empty, so that
-`exitIdleMode`'s `Build` returns no error. Not persistent: `NewClient`'s release turns the token into
+`passthrough` builder (a `*passthroughBuilder`) and its parsed target's endpoint is not empty and among
+`addrs` (#81 group D stage 2, ledger: the passthrough resolver reports it to the wrapper, whose addresses are
+`addrs`'), so that `exitIdleMode`'s `Build` returns no error. Not persistent: `NewClient`'s release turns the token into
 the discarded one `grpcConn` holds (an update, #81 7368216112: as a plain wand to persistent facts the
 release gave no exclusivity). -/
 def grpcConnFresh (conn : Loc) (noErr : Prop) : IProp GF :=
@@ -926,7 +929,8 @@ def grpcConnFresh (conn : Loc) (noErr : Prop) : IProp GF :=
       structFieldRef ClientConn go!"resolverBuilder" conn ↦□
         interface.mkOk (go.GoType.PointerType
           google_golang_org.grpc.internal.resolver.passthrough.passthroughBuilder.ty) #p ∗
-      structFieldRef ClientConn go!"parsedTarget" conn ↦□ pt ∗ ⌜targetEndpoint pt ≠ []⌝))
+      structFieldRef ClientConn go!"parsedTarget" conn ↦□ pt ∗ ⌜targetEndpoint pt ≠ []⌝ ∗
+      ⌜targetEndpoint pt ∈ addrs⌝))
 
 /-- No-proxy options set no resolver: a dial with them is `NewClient`'s if the dial without them is. -/
 theorem dialOk_noProxy (ds : List GrpcDialOpt) (rb : GoInterface) (n : Nat) :
