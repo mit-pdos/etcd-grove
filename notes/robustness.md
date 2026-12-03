@@ -219,6 +219,43 @@ Results (2026-11-15): 10 rounds, namespaces, mixed crashes: porcupine `Ok` and c
 round; e.g. a round of 127 kills, 131 power losses, 127 partitions (36 one way, 44 isolating a
 machine, 27 by resets) and 47 link-fault episodes.
 
+## Power losses and the machines' mount namespaces (2026-12-03, found by bbolt-netscw's `TestDeploymentNoSync`)
+
+**The bug.** `Disk.PowerLoss` (`examples/lib/robust/disk.go`) drops the disk's writes (dm-flakey), unmounts and
+mounts it again, so that only what was durable comes back. It lost nothing while a process of another machine,
+started by `ip netns exec` (`Machine.Start` in the namespace mode) *after* the disk was mounted, was alive: `ip netns
+exec` gives the process a mount namespace of its own, a copy of the mounts there are then, and makes the copies
+slaves of the originals; but the disk was mounted under a private parent (`/` and `/tmp` are private on this host),
+so its mount was private and its copy no slave of anything. The host's `umount` did not reach the copy, which kept
+the filesystem alive (its superblock and its page cache, dirty pages included), and the mount that followed found
+the same superblock: a power loss was a kill and nothing more. bbolt-netscw measured it (a NoSync bbolt server
+power-lost loses its commits alone, and keeps them while a `sleep` started later on another machine runs); every
+deployment whose processes start after a crashing machine's disk is made had it: etcd/dist's and k8s/dist's
+clients (started after the members' disks), the members themselves (each started after the previous member's disk
+was made), kvraft's replicas (`raft/kvraft/driver`).
+
+**The fix** (branch `robust-powerloss/2026-12-03`). `NewDisk` mounts the filesystem on an **anchor**: `Mnt`
+bind-mounted on itself and made shared (`mount --bind Mnt Mnt; mount --make-shared Mnt`), so the disk's mount is
+created under a shared parent. A namespace made later holds slave copies of the anchor and of the disk's mount, so
+the power loss's `umount` propagates to every copy, and the mount after it propagates too (a process of another
+machine still running sees the recovered filesystem, not the empty directory). It does not depend on how the host's
+mounts propagate, and needs nothing of the programs or of the order in which a deployment starts them.
+`PowerLoss` also checks, after the `umount`, that the dm device is no longer open (`dmsetup info -o open` is 0: no
+mount namespace holds the filesystem), and fails the run otherwise, so a power loss that would lose nothing can no
+longer pass silently; a `umount` refused because a copy is in use (a process of another machine with a file open on
+the disk) fails the run the same way. Alternatives not taken: mounting each disk in its machine's namespace only
+(processes on that machine are restarted after every loss anyway, but the harness's own checks read the disks from
+the host), and dropping caches (`drop_caches` leaves dirty pages alone and does not free a superblock that another
+namespace holds).
+
+**Checks.** `TestPowerLossOtherNamespace` (`ROBUST_NETNS=1`): a `sleep` started on a machine after the disk's
+mount, an unsynced file, a power loss: before the fix the file survived (deterministically, in the host's namespace
+and the sleeper's); after it, it is gone, the synced file is there, and the sleeper's namespace sees the recovered
+filesystem. bbolt-netscw's `TestDeploymentNoSync` with the checker started after the server's disk (its start-order
+workaround undone): the checker never panicked before the fix (40 s, 12 power losses), panics after it (after 1 and
+after 4 power losses). The start-order workaround in `examples/bbolt/netscw/netscw_test.go` (`deploy`) is no longer
+needed once this lands.
+
 ## Next
 
 - The checking client as a Go program (`examples/raft/kvraft/cmd/...`): the clients' traffic and
