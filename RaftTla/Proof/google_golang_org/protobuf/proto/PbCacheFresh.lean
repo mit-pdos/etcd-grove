@@ -31,7 +31,7 @@ same, with `HardState`'s carrier) and `walpb.Snapshot`'s `snapCodecFresh` (`walp
 pb37-h-msgcar) it is defined too, `msgCodecFresh` (rafthttp's `PbMessageCodecOk.lean`: `msgFresh`, the flag of
 the message's `pbMsg` with its recursive carrier and every nested level's, entries, snapshot, metadata, conf
 state and responses, `PbMsgEnc.lean`), and meets `PbFreshOk` there (`pbMessageC_codecOk_of`; `Message`'s
-`PbCodecOk` is proved but for its decoder conjunct). At the other registered types (QuePaxa's `ClientBatch`, whose
+`PbCodecOk` is proved, `pbMessageC_codecOk`, its decoder conjunct too since 2026-12-03, pb37-h-msgdec). At the other registered types (QuePaxa's `ClientBatch`, whose
 `cbHidden` has no flag) it is what `pbRegistryOk` claims exists, true of Go by the argument below
 (`notes/decisions.md`, "raft's `pbMsg` with a size-cache flag": the design and what is left).
 

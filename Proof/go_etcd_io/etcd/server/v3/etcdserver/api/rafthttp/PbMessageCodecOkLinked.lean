@@ -1,9 +1,9 @@
 /-
-**`PbCodecOk` at `raftpb.Message`, closed but for the decoder** (#37 S5, 2026-12-03): `pbMessageC_codecOk_of`
-(`PbMessageCodecOk.lean`) applied to the linked proofs of `raftpb.Message`'s generated methods (raft's
-`Link.lean`): given the decoder's conjunct `pbMessageC_unmarshalOk` (not proved yet), the contract `pbRegistryOk`
-claims at `raftpb.Message` holds without that axiom (`#print axioms` lists no `pbRegistryOk`). A linking module (it
-imports `Link`); nothing imports it.
+**`PbCodecOk` at `raftpb.Message`, closed** (#37 S5, 2026-12-03): `pbMessageC_codecOk` (`PbMessageCodecOk.lean`)
+applied to the linked proofs of `raftpb.Message`'s generated methods (raft's `Link.lean`): the contract
+`pbRegistryOk` claims at `raftpb.Message` holds without that axiom (`pbMessageC_codecOk_linked`; `#print axioms`
+lists Lean's three only); `pbMessageC_codecOk_of_linked` is the same with the decoder's conjunct as a hypothesis
+(the step before it, kept). A linking module (it imports `Link`); nothing imports it.
 -/
 module
 
@@ -38,10 +38,21 @@ theorem pbMessageC_codecOk_of_linked (hU : pbMessageC_unmarshalOk (GF := GF)) :
     raftpb.Message.wp_PbModelClone
     hU
 
+/-- **`raftpb.Message`'s generated methods meet `PbCodecOk`**, over their linked proofs. -/
+theorem pbMessageC_codecOk_linked : PbCodecOk (pbMessageC (GF := GF)) :=
+  pbMessageC_codecOk
+    raftpb.Message.wp_PbModelSize
+    raftpb.Message.wp_PbModelAppend
+    raftpb.Message.wp_PbModelIsInit
+    raftpb.Message.wp_PbModelIsNil
+    raftpb.Message.wp_PbModelUnmarshal
+    raftpb.Message.wp_PbModelClone
+
 end linked
 
--- the axioms of the check: no `pbRegistryOk`
+-- the axioms of the checks: no `pbRegistryOk`
 #print axioms pbMessageC_codecOk_of_linked
+#print axioms pbMessageC_codecOk_linked
 
 end EtcdGrove
 end Perennial

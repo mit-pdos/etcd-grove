@@ -44,15 +44,15 @@ stays fresh), kept by `etc/cachedsize-check.py`: `sizeCache` is unexported, and 
 only the generated methods store it. It is not valid against arbitrary GooseLang code that opens the
 hidden-field invariant (review of 2026-12-03, F1: `/shared/tmp/zeldovich-proving-3/pb37/review-pbreg/review.md`).
 
-**Checked at four types.** `pbRecordC_codecOk` (`wal/walpb/PbRecordCodecOk.lean`), `pbHsC_codecOk`
+**Checked at five types.** `pbRecordC_codecOk` (`wal/walpb/PbRecordCodecOk.lean`), `pbHsC_codecOk`
 (`wal/RaftModel/PbHardStateCodecOk.lean`, since 2026-12-03), `pbEntryC_codecOk`
-(`raft/v3/PbEntryCodecOk.lean`) and `pbSnapC_codecOk` (`wal/walpb/PbSnapshotCodecOk.lean`, since
-2026-12-03) prove `PbCodecOk` at `walpb.Record`'s, `raftpb.HardState`'s, `raftpb.Entry`'s and
-`walpb.Snapshot`'s registered instances from their methods' proved specs, without this axiom. At
-`raftpb.Message` every conjunct but the decoder's is proved (`pbMessageC_codecOk_of`, rafthttp's
-`PbMessageCodecOk.lean`, closed over raft's `Link` in `PbMessageCodecOkLinked.lean`, since 2026-12-03): what is
-left is `pbMessageC_unmarshalOk`, which needs the message's content-level decode round trip and its decoded
-size bound.
+(`raft/v3/PbEntryCodecOk.lean`), `pbSnapC_codecOk` (`wal/walpb/PbSnapshotCodecOk.lean`, since
+2026-12-03) and `pbMessageC_codecOk` (rafthttp's `PbMessageCodecOk.lean`, closed over raft's `Link` in
+`PbMessageCodecOkLinked.lean`, since 2026-12-03, its decoder conjunct `pbMessageC_unmarshalOk_of` through the
+content-level round trip `msgDecodeC_msgEncC` and the decoded size bound `msgDecodeC_size`) prove `PbCodecOk` at
+`walpb.Record`'s, `raftpb.HardState`'s, `raftpb.Entry`'s, `walpb.Snapshot`'s and `raftpb.Message`'s registered
+instances from their methods' proved specs, without this axiom (each under its packages' generated `Assumptions`,
+which this axiom's statement does not take: retiring it needs them, `notes/decisions.md`).
 
 **Retirement (S5).** Once every registered type's `PbCodecOk` is proved (S3d: one theorem per type,
 from its methods' proofs, as `walpb.Record`'s; at every other type only after its `roC`'s invariant gains

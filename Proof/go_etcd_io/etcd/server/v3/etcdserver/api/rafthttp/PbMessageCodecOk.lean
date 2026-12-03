@@ -12,10 +12,16 @@ type (`PbCodecOk.lean`), reduced at `pbMessageC` (`PerTypeMessage.lean`) to its 
 - **Clone**: the message merged into the empty one is itself (`msgFMerge_empty`), frozen by `msgDecSt_freeze`;
   its responses' contents are not claimed by `msgPtsCC`, so the decoded content is taken with blank ones
   (`msgPtsCC_congr`), whose levels are valid.
-- **Left**: the decoder's conjunct (`pbMessageC_unmarshalOk`): it needs the message's content-level round trip
-  (`msgDecodeC (msgEncC c) = some ⟨c.f, []⟩`, through the snapshot's, metadata's and conf state's decoders) and the
-  decoded size bound (`msgSize ≤ 2 * bs.length`), neither proved yet. Until then `pbRegistryOk` keeps claiming
-  `PbCodecOk pbMessageC`.
+- **Unmarshal** (`pbMessageC_unmarshalOk_of`, 2026-12-03, pb37-h-msgdec): `Message.PbModelUnmarshal` decodes
+  into the blank message (its spec's `msgDecodeC`); the decoded content is taken with blank responses (as Clone's),
+  of `msgDecode`'s wire content (`msgDecOk_of_decodeC`), at most twice the bytes (`msgDecodeC_size`,
+  `msgSize_blankResps`, `PbMsgDecSize.lean`), its levels `ufWire` (`msgDecodeC_ufOk`); an encoding of a message
+  that marshals (no responses) with valid unknown fields decodes back to exactly it (`msgDecodeC_msgEncC`,
+  `PbMsgDecRt.lean`), so it succeeds and is the only content it can be.
+
+`pbMessageC_codecOk` (from the six method specs) is `PbCodecOk pbMessageC`, closed over raft's `Link` in
+`PbMessageCodecOkLinked.lean` (`pbMessageC_codecOk_linked`); `pbMessageC_codecOk_of` (the decoder's conjunct as a
+hypothesis) is the step that proves the other conjuncts.
 -/
 module
 
@@ -26,6 +32,9 @@ public import Spec.go_etcd_io.raft.v3.raftpb.Message__PbModelAppend
 public import Spec.go_etcd_io.raft.v3.raftpb.Message__PbModelIsInit
 public import Spec.go_etcd_io.raft.v3.raftpb.Message__PbModelIsNil
 public import Spec.go_etcd_io.raft.v3.raftpb.Message__PbModelClone
+public import Spec.go_etcd_io.raft.v3.raftpb.Message__PbModelUnmarshal
+public import Proof.go_etcd_io.raft.v3.PbMsgDecRt
+public import Proof.go_etcd_io.raft.v3.PbMsgDecSize
 
 @[expose] public section
 
@@ -87,6 +96,51 @@ theorem clone_pure (c c' : MsgC) (hf' : c'.f = c.f) (hr' : c'.resps.length = c.r
     simp only [List.length_nil, List.length_eq_zero_iff] at hr'
     subst hr'
     rfl
+
+/-- A decoded message's own levels are `ufWire` (`msgUfOk`, as `msgDecodeC_ufOk` leaves them). -/
+theorem msgUfOk_levels {t : MsgT} (h : msgUfOk t) : ∀ q ∈ t.f.levels, ufWire q.1 q.2 := by
+  obtain ⟨h0, he, hs⟩ := h
+  intro q hq
+  simp only [MsgFC.levels, List.mem_append, List.mem_cons, List.mem_map] at hq
+  rcases hq with (rfl | ⟨e, hm, rfl⟩) | hq
+  · exact h0
+  · exact he e hm
+  · rcases hsn : t.f.snapshot with _ | s
+    · simp [hsn, snapLevels] at hq
+    · rw [hsn] at hq
+      obtain ⟨hs0, hm⟩ := hs s hsn
+      simp only [snapLevels, List.mem_cons] at hq
+      rcases hq with rfl | hq
+      · exact hs0
+      · rcases hmd : s.metadata with _ | m
+        · simp [hmd, metaLevels] at hq
+        · rw [hmd] at hq
+          obtain ⟨hm0, hcs⟩ := hm m hmd
+          simp only [metaLevels, List.mem_cons] at hq
+          rcases hq with rfl | hq
+          · exact hm0
+          · rcases hc : m.confState with _ | cs
+            · simp [hc, csLevels] at hq
+            · rw [hc] at hq
+              simp only [csLevels, List.mem_singleton] at hq
+              subst hq
+              exact hcs cs hc
+
+/-- **The round trip at a registered content**: an encoding of a message that marshals, with valid unknown
+fields and below `2^63` bytes, decodes back to its own fields and no responses. -/
+theorem msgDecodeC_enc_of (c₀ : MsgC) (hm : MsgMarshals c₀.model) (hu : ∀ q ∈ c₀.levels, ufWire q.1 q.2)
+    (hl : (msgEncC c₀).length < 2 ^ 63) : c₀.resps = [] ∧ msgDecodeC (msgEncC c₀) = some (.mk c₀.f []) := by
+  rcases c₀ with ⟨f, rs⟩
+  have hrs : rs = [] := by
+    simpa [MsgMarshals, MsgC.model, MsgC.resps] using hm
+  subst hrs
+  refine ⟨rfl, ?_⟩
+  have hfu : ∀ q ∈ f.levels, ufWire q.1 q.2 := fun q hq => hu q (by simp [MsgC.levels, hq])
+  have hs : f.size < 2 ^ 64 := by
+    rw [msgEncC_length] at hl
+    simp only [msgSize, respsSize] at hl
+    omega
+  exact msgDecodeC_msgEncC f hfu hs
 
 end pure
 
@@ -216,6 +270,73 @@ def pbMessageC_unmarshalOk : Prop :=
             ∀ c₀ : MsgC, (pbMessageC (GF := GF)).data.marshals ((pbMessageC (GF := GF)).data.modelOf c₀) →
               (pbMessageC (GF := GF)).data.ufValid c₀ → bs = pbEncC (pbMessageC (GF := GF)) c₀ → c = c₀⌝) }}
 
+set_option maxHeartbeats 1000000 in
+/-- **`PbCodecOk`'s `PbModelUnmarshal(b)` conjunct at `pbMessageC`**, from `Message.PbModelUnmarshal`'s spec
+(see the file header). -/
+theorem pbMessageC_unmarshalOk_of
+    (wp_Unmarshal : raftpb.Message.PbModelUnmarshal.spec (GF := GF) (hG := hG)) :
+    pbMessageC_unmarshalOk (GF := GF) := by
+  unfold pbMessageC_unmarshalOk
+  intro b bs dq l
+  simp only [pbMessageC_ty, pbMessageC_blank, pbMessageC_decC, pbMessageC_modelOf, pbMessageC_wire,
+    pbMessageC_size, pbMessageC_ufValid, pbMessageC_marshals, pbEncC_pbMessageC]
+  wp_start_folded as ⟨Hl, Hb⟩
+  ihave %Hlen := ownSlice_len _ _ _ $$ Hb
+  have hbl : bs.length < 2 ^ 63 := by rw [Hlen.1]; word
+  wp_apply (wp_Unmarshal l _ b dq bs) $$ [$Hl $Hb] as %err ⟨Hb, Hr⟩
+  iapply HΦ
+  iframe Hb
+  have hrt : ∀ c₀ : MsgC, MsgMarshals c₀.model → (∀ q ∈ c₀.levels, ufWire q.1 q.2) → bs = msgEncC c₀ →
+      c₀.resps = [] ∧ msgDecodeC bs = some (.mk c₀.f []) := by
+    intro c₀ hm hu he
+    subst he
+    exact msgDecodeC_enc_of c₀ hm hu hbl
+  cases hc : msgDecodeC bs with
+  | none =>
+    simp only
+    icases Hr with %Herr
+    isplitr
+    · ipureintro
+      rintro ⟨c₀, hm, hu, he⟩
+      rw [(hrt c₀ hm hu he).2] at hc
+      cases hc
+    · iintro %h
+      exact absurd h Herr
+  | some t =>
+    simp only
+    icases Hr with ⟨%Herr, %c, Hm, %Hc⟩
+    obtain ⟨hcf, hcr⟩ := Hc
+    isplitr
+    · ipureintro; intro _; exact Herr
+    iintro %_
+    iexists (MsgC.mk c.f (c.resps.map fun r => (r.1, MsgC.blank)))
+    isplitl [Hm]
+    · rw [msgPtsCC_congr l _ _ _ (MsgC.mk c.f (c.resps.map fun r => (r.1, MsgC.blank))) c rfl
+        (by simp [MsgC.resps])]
+      iexact Hm
+    ipureintro
+    have hfl : ∀ q ∈ c.f.levels, ufWire q.1 q.2 := by
+      rw [hcf]; exact msgUfOk_levels (msgDecodeC_ufOk hc)
+    refine ⟨?_, ?_, ?_, ?_⟩
+    · exact msgDecOk_of_decodeC hc _ (by simp only [MsgC.f]; exact hcf)
+    · rw [msgSize_blankResps, hcf, hcr]
+      exact msgDecodeC_size hc
+    · intro q hq
+      simp only [MsgC.levels, List.mem_append] at hq
+      rcases hq with hq | hq
+      · exact hfl q hq
+      · exact blank_levels_ok _ q hq
+    · intro c₀ hm hu he
+      obtain ⟨hr0, hd⟩ := hrt c₀ hm hu he
+      rw [hd] at hc
+      cases hc
+      simp only [MsgT.f_mk, MsgT.resps_mk, List.length_nil, List.length_eq_zero_iff] at hcf hcr
+      rcases c₀ with ⟨f₀, rs₀⟩
+      simp only [MsgC.resps] at hr0
+      subst hr0
+      rw [hcf, hcr]
+      rfl
+
 set_option synthInstance.maxSize 512 in
 set_option synthInstance.maxHeartbeats 200000 in
 set_option maxHeartbeats 1000000 in
@@ -338,6 +459,17 @@ theorem pbMessageC_codecOk_of
       iexact Hown
     ipureintro
     exact clone_pure c c' hf' (hr'.trans hrm) hfl
+
+/-- **`raftpb.Message`'s generated methods meet `PbCodecOk`** (see the file header). -/
+theorem pbMessageC_codecOk
+    (wp_Size : raftpb.Message.PbModelSize.spec (GF := GF) (hG := hG))
+    (wp_Append : raftpb.Message.PbModelAppend.spec (GF := GF) (hG := hG))
+    (wp_IsInit : raftpb.Message.PbModelIsInit.spec (GF := GF) (hG := hG))
+    (wp_IsNil : raftpb.Message.PbModelIsNil.spec (GF := GF) (hG := hG))
+    (wp_Unmarshal : raftpb.Message.PbModelUnmarshal.spec (GF := GF) (hG := hG))
+    (wp_Clone : raftpb.Message.PbModelClone.spec (GF := GF) (hG := hG)) :
+    PbCodecOk (pbMessageC (GF := GF)) :=
+  pbMessageC_codecOk_of wp_Size wp_Append wp_IsInit wp_IsNil wp_Clone (pbMessageC_unmarshalOk_of wp_Unmarshal)
 
 end proof
 

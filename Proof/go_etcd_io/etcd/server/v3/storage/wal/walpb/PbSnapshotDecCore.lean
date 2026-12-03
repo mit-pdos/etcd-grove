@@ -6,8 +6,9 @@ it, as `raftpb.HardState`'s `hsDecode` over `hsDecodeC`).
 - `wsnapDecodeInto cd c bs`, `wsnapDecodeC bs`: `Wire.lean`'s decoder merged into a snapshot (see
   `PbSnapshotDec.lean`'s header), the conf state by raft's `csDecodeInto` over `WalCsC.toCSC`/`ofCSC`.
 - `csEnc_toCSC`: the WAL's conf state encoding `csEnc` is raft's `csEncC` of the same content.
-- `csDecodeInto_csEnc`: a conf state's encoding decodes back to exactly it (`Wire.decode_encode`), when its
-  unknown fields are valid at `csSchema`; `wsnapDecodeC_snapEnc`: so does a snapshot's, its conf state's
+- `csDecodeInto_csEnc`: a conf state's encoding decodes back to exactly it (raft's `csDecodeInto_csEncC`, where
+  the folds of its records moved on 2026-12-03, `PbConfStateRt.lean`), when its unknown fields are valid at
+  `csSchema`; `wsnapDecodeC_snapEnc`: so does a snapshot's, its conf state's
   encoding below `2^64` bytes.
 -/
 module
@@ -15,6 +16,7 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.storage.WalPbSnapWire
 public import Proof.go_etcd_io.raft.v3.PbConfStateDec
 public import Proof.go_etcd_io.raft.v3.PbEncLoop
+public import Proof.go_etcd_io.raft.v3.PbConfStateRt
 
 @[expose] public section
 
@@ -90,72 +92,6 @@ theorem WalEnc.csEnc_toCSC [GooseExts] (c : WalCsC) : csEnc c = csEncC c.toCSC :
 
 /-! ### The round trip -/
 
-theorem foldlM_csApplyK_voters (vs : List w64) : ∀ c : CSC,
-    (vs.map fun v => (1, Wire.FVal.varint v.toNat)).foldlM csApplyK c =
-      some { c with voters := c.voters ++ vs } := by
-  induction vs with
-  | nil => intro c; simp
-  | cons v vs ih =>
-    intro c
-    rw [List.map_cons, List.foldlM_cons]
-    simp only [csApplyK, csRep, Option.map_some]
-    simp (config := { decide := true }) only [ite_true, ite_false]
-    simp only [optBind_some, BitVec.ofNat_toNat, BitVec.setWidth_eq]
-    rw [ih]
-    simp
-
-theorem foldlM_csApplyK_learners (vs : List w64) : ∀ c : CSC,
-    (vs.map fun v => (2, Wire.FVal.varint v.toNat)).foldlM csApplyK c =
-      some { c with learners := c.learners ++ vs } := by
-  induction vs with
-  | nil => intro c; simp
-  | cons v vs ih =>
-    intro c
-    rw [List.map_cons, List.foldlM_cons]
-    simp only [csApplyK, csRep, Option.map_some]
-    simp (config := { decide := true }) only [ite_true, ite_false]
-    simp only [optBind_some, BitVec.ofNat_toNat, BitVec.setWidth_eq]
-    rw [ih]
-    simp
-
-theorem foldlM_csApplyK_votersOutgoing (vs : List w64) : ∀ c : CSC,
-    (vs.map fun v => (3, Wire.FVal.varint v.toNat)).foldlM csApplyK c =
-      some { c with votersOutgoing := c.votersOutgoing ++ vs } := by
-  induction vs with
-  | nil => intro c; simp
-  | cons v vs ih =>
-    intro c
-    rw [List.map_cons, List.foldlM_cons]
-    simp only [csApplyK, csRep, Option.map_some]
-    simp (config := { decide := true }) only [ite_true, ite_false]
-    simp only [optBind_some, BitVec.ofNat_toNat, BitVec.setWidth_eq]
-    rw [ih]
-    simp
-
-theorem foldlM_csApplyK_learnersNext (vs : List w64) : ∀ c : CSC,
-    (vs.map fun v => (4, Wire.FVal.varint v.toNat)).foldlM csApplyK c =
-      some { c with learnersNext := c.learnersNext ++ vs } := by
-  induction vs with
-  | nil => intro c; simp
-  | cons v vs ih =>
-    intro c
-    rw [List.map_cons, List.foldlM_cons]
-    simp only [csApplyK, csRep, Option.map_some]
-    simp (config := { decide := true }) only [ite_true, ite_false]
-    simp only [optBind_some, BitVec.ofNat_toNat, BitVec.setWidth_eq]
-    rw [ih]
-    simp
-
-theorem foldlM_csApplyK_csRecs (c : CSC) :
-    (csRecs c.voters c.learners c.votersOutgoing c.learnersNext c.autoLeave).foldlM csApplyK csEmpty =
-      some { c with uf := [] } := by
-  rcases c with ⟨v, l, vo, ln, al, uf⟩
-  simp only [csRecs, List.foldlM_append, foldlM_csApplyK_voters, foldlM_csApplyK_learners,
-    foldlM_csApplyK_votersOutgoing, foldlM_csApplyK_learnersNext, optBind_some, csEmpty, List.nil_append]
-  cases al with
-  | none => simp [Wire.optF]
-  | some b => cases b <;> simp [Wire.optF, csApplyK, Wire.lastVarint, boolVarint]
-
 theorem encFields_repVarintField (k : Nat) (vs : List w64) :
     Wire.encFields (vs.map fun v => (k, Wire.FVal.varint v.toNat)) = repVarintField k vs := by
   induction vs with
@@ -176,29 +112,14 @@ theorem csEnc_wire (c : WalCsC) :
     cases b <;> simp [optVarintField, Wire.optF, Wire.encFields, Wire.record, Wire.tag, Wire.FVal.wt,
       Wire.FVal.payload, boolVarint]
 
-/-- **A conf state's encoding decodes back to exactly it** (`Wire.decode_encode`), when its unknown fields
-are valid at `csSchema`. -/
+/-- **A conf state's encoding decodes back to exactly it** (raft's `csDecodeInto_csEncC`, `PbConfStateRt.lean`,
+`csEnc_wire`), when its unknown fields are valid at `csSchema`. -/
 theorem csDecodeInto_csEnc (w : WalCsC) (hu : ufWire csSchema w.uf) :
     csDecodeInto csEmpty (csEnc w) = some w.toCSC := by
-  have hok : ∀ p ∈ csRecs w.voters w.learners w.votersOutgoing w.learnersNext w.autoLeave,
-      Wire.RecOk csSchema p := by
-    intro p hp
-    simp only [csRecs, List.mem_append, List.mem_map] at hp
-    rcases hp with ((((⟨v, -, rfl⟩ | ⟨v, -, rfl⟩) | ⟨v, -, rfl⟩) | ⟨v, -, rfl⟩) | hp)
-    · exact ⟨by simp, by simp, rfl, by simp [Wire.FVal.Fits]; omega⟩
-    · exact ⟨by simp, by simp, rfl, by simp [Wire.FVal.Fits]; omega⟩
-    · exact ⟨by simp, by simp, rfl, by simp [Wire.FVal.Fits]; omega⟩
-    · exact ⟨by simp, by simp, rfl, by simp [Wire.FVal.Fits]; omega⟩
-    · cases ha : w.autoLeave <;> simp [ha, Wire.optF] at hp
-      subst hp
-      refine ⟨by simp, by simp, rfl, ?_⟩
-      simp only [Wire.FVal.Fits, boolVarint]; split <;> decide
-  have := foldlM_csApplyK_csRecs w.toCSC
-  simp only [WalCsC.toCSC] at this
-  rw [csDecodeInto, csEnc_wire, Wire.decode_encode hok hu]
-  simp only [Option.bind_some]
-  rw [this]
-  simp [WalCsC.toCSC, csEmpty]
+  have e : csEnc w = csEncC w.toCSC := by
+    rw [csEnc_wire]; rfl
+  rw [e]
+  exact csDecodeInto_csEncC w.toCSC hu
 
 /-- A snapshot's records (`snapEnc`'s, as `Wire.lean`'s). -/
 def wsnapRecs (c : WalSnapC) : List (Nat × Wire.FVal) :=

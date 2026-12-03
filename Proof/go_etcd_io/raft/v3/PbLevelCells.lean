@@ -26,8 +26,8 @@ over the pure contents moved here from `PbContentCore.lean` (`EntryC`, `entrySiz
   made fresh (`pbFresh`, `InvPbCore.lean`) by its uncached `PbModelSize`; at a type with message fields a cached
   `PbModelSize` without the witness is excluded by its spec (a cached recompute reads the nested levels' caches:
   `notes/decisions.md`, "raft's `pbMsg` with a size-cache flag" and "real carriers at raft's nested types").
-  `PbCodecOk` is proved at the registered `Entry` and `HardState` (`pbEntryC_codecOk`, `pbHsC_codecOk`) and,
-  but for its decoder conjunct, at `Message` (`pbMessageC_codecOk_of`, rafthttp). Outside raft, walpb's
+  `PbCodecOk` is proved at the registered `Entry`, `HardState` and `Message` (`pbEntryC_codecOk`,
+  `pbHsC_codecOk`, `pbMessageC_codecOk`, rafthttp). Outside raft, walpb's
   `Snapshot` has one too (`pbLevelCells_walSnapshot`, `walpb/PbSnapshot.lean`).
 - **`False` carriers** (the flag is never set; every store keeps the invariant): `ConfChange`, `ConfChangeV2`,
   neither registered (no `PbCodecOk`).
