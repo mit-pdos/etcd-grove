@@ -8,6 +8,71 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-03: `bootClusterImageR.spec` false at a prefix image, `i < boot.length` (#34 bootstrap restart S6, G12b)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootClusterImageR.lean` (the `?` law G12) and
+  `bootstrapCrashContract.recover` (`Proof/.../etcdserver/InvCrashImage.lean`). No SpecPlan counterpart.
+- **Defect.** The law claimed `clusterImageOk` of every boot member for any `i` with `imageRestAt γk boot i L D`; at
+  `i < boot.length` the image's membership buckets hold only the conf changes of the first `i` entries (`{}` at
+  `i = 0`). Latent only because `memBucketsOk` is opaque.
+- **Evidence.** Reachable: a crash after raft's first `Save`, before the backend's first commit. Found by
+  etcd-grove-03 (#50 7386432768); review `notes/axiom-review/g12b-clusterimage-bootlen.md`.
+- **Change.** The law takes `boot.length ≤ uint.nat i`; `.recover` takes `γ.cl.bootLen ≤ σ.b` (and
+  `specRestartRecoverAt`'s tuple); the cores pass it at `i` (`.kept`'s AR-11) and at `j = σ.base.index'`, through
+  G12c's equation. Newly excluded: `σ.b < bootLen` in case 2. Packet (S6), item G12b.
+- **Decision.** Approved, coordinator-E #50 17:25.
+
+## 2026-12-03: `bootstrapCrashContract` did not relate the cluster's bootstrap log to the server's (#34 bootstrap restart S6, G12c)
+
+- **Spec.** `bootstrapCrashContract.kept`/`.recover` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/InvCrashImage.lean`),
+  the cores `bootstrap.specRestartBranchAt`/`specRestartRecoverAt` (`Spec/.../etcdserver/bootstrapRestartBranch.lean`).
+  No SpecPlan counterpart.
+- **Defect.** The contract bounds the bootstrap log over the cluster (`γ.cl.bootLen`, sealed); the image tie
+  `bootClusterImageR` is over the server's log (`γ.boot`). Nothing in the contract or the cores equates them, so G12b's
+  premise `boot.length ≤ uint.nat i` could not be passed from AR-11's `γ.cl.bootLen ≤ uint.nat i`.
+- **Evidence.** G12b's call sites (`icases hImg …`, `Proof/.../bootstrapRestartBranch.lean`); the only equation is
+  `srvClusterOk`'s J8b conjunct (`SrvRaftLog.lean:957`), which the contract does not carry.
+- **Change.** The pure conjunct `γ.cl.bootLen = γ.boot.length` in both cases (and a premise of both cores, passed by
+  `kept_of_core`/`recover_of_core`). Packet (S6) in `notes/bootstrap-restart-s6.md`, item G12c.
+- **Decision.** G12c, provisional, asked #50 (coordinator-E).
+
+## 2026-12-03: `bootstrapWalDirWriteable.spec` lost the torn files' incarnation (#34 bootstrap restart S6, G9b)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapWalDirWriteable.lean` (the `?` law of `bootstrap`'s
+  step 14, `fileutil.IsDirWriteable(cfg.WALDir())` at a restart). No SpecPlan counterpart.
+- **Defect.** It took and gave back `walFilesRT` (∃ incarnation, `d.cut = 0`). Step 16's torn branch
+  (`bootstrapWALFromSnapshot.specTorn`) needs the incarnation and its `walTornI`, which `walFilesTorn` holds but
+  `walFilesRT` does not (and `walFilesTorn` has no `cut = 0`), so the core could not cross step 14 on torn files.
+- **Evidence.** The core's torn branch (`Proof/.../bootstrapRestartBranch.lean`, branch `s6-torn/2026-12-03`).
+- **Change.** Before: `∀ a id cid σ Hs qp, {{ isPkgInit fileutil ∗ walFilesRT a id cid σ Hs ∗ walAreaHeld a qp }}
+  IsDirWriteable a.dir {{ err, fmtErrorOkOrNil err ∗ walFilesRT a id cid σ Hs ∗ walAreaHeld a qp }}`. After:
+  `∀ a i d qp, {{ isPkgInit fileutil ∗ (walDiskAtI a.dir i d ∗ walNamed a.dir i ∗ walUnlockedTok ∗ osCallPerm
+  (callKey a.R a.dir) ½) ∗ walAreaHeld a qp }} IsDirWriteable a.dir {{ err, fmtErrorOkOrNil err ∗ (the same pieces)
+  ∗ walAreaHeld a qp }}`, with `specAt Fw` (the old text at a form) proved at `walFilesRT` (`specAt_RT`, the old law)
+  and `walFilesTorn` (`specAt_Torn`). Commit `493e0d0ef2`; Packet (S6) in `notes/bootstrap-restart-s6.md`.
+- **Decision.** Approved, coordinator-E 7385491003 (#50).
+## 2026-12-03: `grpc.Server.Serve.spec` needs a thread bound of `2^30`; `grpcdriver_robust` and `quepaxa_robust` take it (#81, S3.2 design F3, review r14)
+
+- **Spec.** `Spec/google_golang_org/grpc/Server__Serve.lean` (`grpc.Server.Serve.spec`, an axiom today); the top-level
+  statements `grpcdriver_robust` (`Spec/.../examples/lib/grpcdriver/TopLevelRobustness.lean`, through `grpcThreads` in
+  `Proof/.../grpcdriver/TopLevelDefs.lean`) and `quepaxa_robust` (`QuePaxa/Spec/raxos/examples/quepaxanet/TopLevelRobustness.lean`).
+- **Defect.** `Serve` runs `serveWG.Add(1)` once per accepted connection and `handlersWG.Add(1)` once per stream
+  (`models/grpc/server.go`). Their counters stay below `threadBound GF + 2` and `2 * threadBound GF` (S3.2 design §4.2),
+  and `WaitGroup.Add.spec` needs the new counter below `2^31`. With no bound on `threadBound GF`, both overflow in the
+  semantics, so the axiom is false of the translated model for a machine allowed more than `2^30` threads. The 29
+  results reached through `etcdstart`/`cluster3` are at `threadBound GF ≤ 2^28` and unaffected; `grpcdriver_robust`
+  (`grpcThreads = 2^31`) and `quepaxa_robust` (every `threads`) are not covered.
+- **Evidence.** Review r14 of `Serve` after the F1/F2 model fixes (`notes/axiom-review/grpc-serve-mfix-review.md`);
+  helper f3's call-site table (`/shared/tmp/zeldovich-proving-3/grpc/f3/STOP.md`).
+- **Change.** `grpc.Server.Serve.spec` takes `∀ [ThreadBoundLe GF (2 ^ 30)]` inside its body (so every
+  `wp_Serve : grpc.Server.Serve.spec` hypothesis, the `GrpcSpecs` field and the generated Links keep their form; call
+  sites supply the instance from their own bound). Top-level statements: `grpcThreads := 2 ^ 30` (was `2 ^ 31`);
+  `quepaxa_robust.spec` fixes its thread bound to the constant `2 ^ 30` in the same shape as grpcdriver's (was: for every
+  `threads`); since `Robust` at a bound covers every execution with fewer threads, this is the strongest form the
+  axiom allows. The two statements' docstrings say why.
+- **Decision.** Upamanyu, via coordinator-E, #81 7385186780 (approves `2^30`, the in-body form, and both statement
+  changes); QuePaxa's owner (this session, #76) informed.
+
 ## 2026-12-03: raftpb `SnapshotMetadata`, `Snapshot` and `Message` `PbModelSize` leave a frozen level fresh and refuse a cached call without the witness; their `PbModelAppend`s take the witness when cached and always succeed (#37 S5, helper pb37-h-msgcar)
 
 - **Spec.** `Spec/go_etcd_io/raft/v3/raftpb/{SnapshotMetadata,Snapshot,Message}__PbModelSize.lean` and
