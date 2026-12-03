@@ -514,9 +514,13 @@ instance grpc_imetadata_get_is_pkg_init_wf_inst :
 namespace google_golang_org.grpc.internal.mem
 
 /-- **`internal/mem`'s package fact**: `uintSize` holds `64` for good (`var uintSize = bits.UintSize`; no
-translated code writes it), which `newBinaryTiered` reads (`maxExponent := uintSize - 2`). -/
+translated code writes it), which `newBinaryTiered` reads (`maxExponent := uintSize - 2`); and (grpc-mem,
+2026-12-03) `BufferPoolingThreshold` holds `1024` for good (`1 << 10`; only the test hook
+`internal.SetBufferPoolingThresholdForTesting` writes it, which nothing calls), which
+`mem.IsBelowBufferPoolingThreshold` reads. -/
 def internalMemInit : IProp GF :=
-  iprop(globalAddr _root_.Perennial.google_golang_org.grpc.internal.mem.uintSize ↦□ (W64 64))
+  iprop(globalAddr _root_.Perennial.google_golang_org.grpc.internal.mem.uintSize ↦□ (W64 64) ∗
+    globalAddr _root_.Perennial.google_golang_org.grpc.internal.mem.BufferPoolingThreshold ↦□ (W64 1024))
 
 instance internalMemInit_persistent : Persistent (internalMemInit (GF := GF)) := by
   unfold internalMemInit; infer_instance
@@ -533,8 +537,34 @@ end google_golang_org.grpc.internal.mem
 -- `internal.SetDefaultBufferPool`), before grpc's, which imports it; nothing reads its variables
 namespace google_golang_org.grpc.mem
 
+/-- An element of `mem`'s `bufferObjectPool` (grpc-mem, 2026-12-03): an owned `*buffer`, any contents. -/
+def bufObj (x : GoAny) : IProp GF :=
+  iprop(∃ (l : Loc) (v : _root_.Perennial.google_golang_org.grpc.mem.buffer),
+    ⌜x = interface.mkOk (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.mem.buffer.ty) #l⌝ ∗
+    l ↦ v)
+
+/-- **`mem`'s package fact** (grpc-mem, 2026-12-03; `True` until then): `bufferObjectPool` is a
+`sync.Pool` of owned `*buffer`s (`bufObj`), whose `New` (`new(buffer)`) needs nothing. -/
+def memInit : IProp GF :=
+  iprop(∃ f : GoFunc, sync.isPool (globalAddr _root_.Perennial.google_golang_org.grpc.mem.bufferObjectPool) f
+    iprop(True) bufObj)
+
+instance memInit_persistent : Persistent (memInit (GF := GF)) := by
+  unfold memInit; infer_instance
+
+omit package_sem in
+/-- `sync.init_Pool` with its `local = nil` premise in the proof mode (`mem`'s initializer, whose pool
+literal is only known from the points-to). -/
+theorem init_Pool_pure [sync.Assumptions] (p : Loc) (v : _root_.Perennial.sync.Pool) (R : IProp GF) (P : GoAny → IProp GF)
+    (E : CoPset) :
+    typedPointsto (GF := GF) p v (DFrac.own 1) ∗ sync.newSpec v.New' R P ∗ ⌜v.local' = null⌝ ⊢
+      |={E}=> sync.isPool p v.New' R P := by
+  iintro ⟨Hp, #HN, %Hl⟩
+  iapply sync.init_Pool p v R P E Hl
+  iframe Hp HN
+
 instance isPkgInit_inst : IsPkgInit (IProp GF) pkg_id.google_golang_org.grpc.mem :=
-  define_is_pkg_init iprop(True)
+  define_is_pkg_init memInit
 instance get_isPkgInit_wf_inst :
     GetIsPkgInitWf (IProp GF) pkg_id.google_golang_org.grpc.mem :=
   build_get_is_pkg_init_wf

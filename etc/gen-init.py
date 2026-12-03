@@ -4252,15 +4252,16 @@ _GIM = 'google_golang_org.grpc.internal.mem'
 _GIMB = '_root_.Perennial.go_etcd_io.etcd.cache.v3.google_golang_org.grpc.internal.mem'
 SPECIAL[_GIM] = dict(
     doc='''Its fact (`internalMemInit`, `cache/v3/Base.lean`; grpc-mem, 2026-11-26): `uintSize` holds `64` for
-good (no translated code writes it; `newBinaryTiered` reads it). Its initializer allocates
+good (no translated code writes it; `newBinaryTiered` reads it), and `BufferPoolingThreshold` `1024`
+(2026-12-03; only its test hook writes it; `mem.IsBelowBufferPoolingThreshold` reads it). Its initializer allocates
 `BufferPoolingThreshold` and `uintSize`, initializes its imports, runs their translated initializers (the
 constants `1 << 10` and `bits.UintSize`) and its translated `init` function, which stores a closure in
 `internal.SetBufferPoolingThresholdForTesting`, through `internal`'s invariants (`grpc/internal/Hooks.lean`).''',
     alloc_types={'BufferPoolingThreshold': 'w64', 'uintSize': 'w64'},
     imports=['Proof.google_golang_org.grpc.internal.Hooks'],
     after={'init.«0»': hook_fact_steps() + hook_store_steps(['SetBufferPoolingThresholdForTesting'])},
-    finish=['ipersist HuintSize'] + FIN_PRE[:6] + ['try imodintro', f'unfold {_GIMB}.internalMemInit',
-                                                   'iexact HuintSize'],
+    finish=['ipersist HuintSize', 'ipersist HBufferPoolingThreshold'] + FIN_PRE[:6] + [
+        'try imodintro', f'unfold {_GIMB}.internalMemInit', 'iframe #'],
 )
 _GMEM = 'google_golang_org.grpc.mem'
 # `mem.NewBinaryTieredBufferPool`'s proof, linked over `internal/mem`'s and Perennial's results
@@ -4279,7 +4280,8 @@ _GMEM_POOL = ('(EtcdGrove.grpc.mem.NewBinaryTieredBufferPool.wp_proof (hG := hG)
               '          EtcdGrove.grpc.internal.mem.NopBufferPool__Get.wp_proof\n'
               '          EtcdGrove.grpc.internal.mem.NopBufferPool__Put.wp_proof)))')
 SPECIAL[_GMEM] = dict(
-    doc='''Its fact is `True` (no translated code reads its variables). Its initializer allocates
+    doc='''Its fact (`memInit`, `cache/v3/Base.lean`; grpc-mem, 2026-12-03, `True` until then): `bufferObjectPool`
+is a `sync.Pool` of owned `*buffer`s, whose `New` (`new(buffer)`) needs nothing. Its initializer allocates
 `defaultBufferPoolSizeExponents`, `defaultBufferPool` and `bufferObjectPool`, initializes its imports, runs
 the translated initializers of the first and the third (grpc-mem, 2026-11-26: a slice literal of the exponents
 `8, 12, 14, 15, 20`; a `sync.Pool` literal of a function literal) and its translated `init` function
@@ -4315,6 +4317,24 @@ and stores a closure in `internal.SetDefaultBufferPool`, through `internal`'s in
                         ' (Or.inl (Int.le_refl _)) $$ [SExp] as %lpool -',
                         '· iframe SExp; try iexact {Hd:google_golang_org.grpc.internal.mem}',
                         'try wp_auto'] + hook_fact_steps() + hook_store_steps(['SetDefaultBufferPool'])},
+    # (grpc-mem, 2026-12-03) the fact: `bufferObjectPool`'s `isPool`, its `New` returning an owned `*buffer`
+    finish=['imod (_root_.Perennial.go_etcd_io.etcd.cache.v3.google_golang_org.grpc.mem.init_Pool_pure _ _ iprop(True) _root_.Perennial.go_etcd_io.etcd.cache.v3.google_golang_org.grpc.mem.bufObj ⊤) $$ [HbufferObjectPool] with #Hbop',
+            '· iframe HbufferObjectPool',
+            '  isplitl []',
+            '  · iapply sync.newSpec_of_true',
+            '    iright',
+            '    wp_start',
+            '    wp_auto',
+            '    wp_apply (IntoValTyped.wp_alloc (V := _root_.Perennial.google_golang_org.grpc.mem.buffer)'
+            ' (t := _root_.Perennial.google_golang_org.grpc.mem.buffer.ty) _) as %lb Hlb',
+            '    try wp_auto',
+            '    iapply HΦ',
+            '    unfold _root_.Perennial.go_etcd_io.etcd.cache.v3.google_golang_org.grpc.mem.bufObj',
+            '    iexists _, _',
+            '    iframe',
+            '    ipureintro; rfl',
+            '  · ipureintro; rfl'] + FIN_PRE[:6] + ['try imodintro', 'unfold _root_.Perennial.go_etcd_io.etcd.cache.v3.google_golang_org.grpc.mem.memInit',
+                                                 'iexists _', 'iexact Hbop'],
 )
 _GC = 'google_golang_org.grpc.codes'
 SPECIAL[_GC] = dict(

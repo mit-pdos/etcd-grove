@@ -59,6 +59,7 @@ theorem grpc.internal.mem.newBinaryTiered.wp_proof
       (hG := hG) : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
   unfold _root_.Perennial.go_etcd_io.etcd.cache.v3.google_golang_org.grpc.internal.mem.internalMemInit
+  icases Hfact with ⟨#HuintSize, -⟩
   wp_auto
   wp_apply _root_.Perennial.slices.wp_Sort_uint8 s xs $$ [Hs] as %xs1 ⟨Hs, %Hperm, %-⟩
   · iframe Hs; iframe #; ipureintro; exact Hlen

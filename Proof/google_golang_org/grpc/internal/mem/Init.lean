@@ -5,7 +5,8 @@ Package initialization of `google_golang_org.grpc.internal.mem`
 functions' proofs, so it is a linking module, CLAUDE.md "Import tiers").
 
 Its fact (`internalMemInit`, `cache/v3/Base.lean`; grpc-mem, 2026-11-26): `uintSize` holds `64` for
-good (no translated code writes it; `newBinaryTiered` reads it). Its initializer allocates
+good (no translated code writes it; `newBinaryTiered` reads it), and `BufferPoolingThreshold` `1024`
+(2026-12-03; only its test hook writes it; `mem.IsBelowBufferPoolingThreshold` reads it). Its initializer allocates
 `BufferPoolingThreshold` and `uintSize`, initializes its imports, runs their translated initializers (the
 constants `1 << 10` and `bits.UintSize`) and its translated `init` function, which stores a closure in
 `internal.SetBufferPoolingThresholdForTesting`, through `internal`'s invariants (`grpc/internal/Hooks.lean`).

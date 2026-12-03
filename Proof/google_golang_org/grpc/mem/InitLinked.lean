@@ -65,6 +65,7 @@ theorem wp_initialize'_lb [HasExt reflectExt] (get_is_pkg_init : GoString → IP
   iframe Hown
   iintro Hown
   wp_auto
+  iapply wp_fupd
   wp_apply wp_GlobalAlloc (V := _root_.Perennial.sync.Pool) bufferObjectPool _ as HbufferObjectPool
   wp_apply wp_GlobalAlloc (V := GoInterface) defaultBufferPool _ as HdefaultBufferPool
   wp_apply wp_GlobalAlloc (V := GoSlice) defaultBufferPoolSizeExponents _ as HdefaultBufferPoolSizeExponents
@@ -114,8 +115,31 @@ theorem wp_initialize'_lb [HasExt reflectExt] (get_is_pkg_init : GoString → IP
       (by unfold _root_.Perennial.go_etcd_io.etcd.cache.v3.google_golang_org.grpc.internal.hooksAny; mem_tac) _ _ _) $$ [Hfi Hown] as Hown
   · iframe Hown Hfi
   try wp_auto
+  imod (_root_.Perennial.go_etcd_io.etcd.cache.v3.google_golang_org.grpc.mem.init_Pool_pure _ _ iprop(True) _root_.Perennial.go_etcd_io.etcd.cache.v3.google_golang_org.grpc.mem.bufObj ⊤) $$ [HbufferObjectPool] with #Hbop
+  · iframe HbufferObjectPool
+    isplitl []
+    · iapply sync.newSpec_of_true
+      iright
+      wp_start
+      wp_auto
+      wp_apply (IntoValTyped.wp_alloc (V := _root_.Perennial.google_golang_org.grpc.mem.buffer) (t := _root_.Perennial.google_golang_org.grpc.mem.buffer.ty) _) as %lb Hlb
+      try wp_auto
+      iapply HΦ
+      unfold _root_.Perennial.go_etcd_io.etcd.cache.v3.google_golang_org.grpc.mem.bufObj
+      iexists _, _
+      iframe
+      ipureintro; rfl
+    · ipureintro; rfl
   iframe Hown
+  imodintro
+  isplitr
+  · ipureintro
+    exact isPanic_intoVal _
   is_pkg_init_finish
+  try imodintro
+  unfold _root_.Perennial.go_etcd_io.etcd.cache.v3.google_golang_org.grpc.mem.memInit
+  iexists _
+  iexact Hbop
 
 /-- Perennial's form, from `wp_initialize'_lb`. -/
 theorem wp_initialize' [HasExt reflectExt] (get_is_pkg_init : GoString → IProp GF)
