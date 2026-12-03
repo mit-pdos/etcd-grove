@@ -401,7 +401,40 @@ func (cc *ClientConn) dialAddr(addr resolver.Address) (net.Conn, credentials.Aut
 		if !ok {
 			networkType = "tcp"
 		}
-		conn, err = (&net.Dialer{}).DialContext(connectCtx, networkType, address)
+		// MODEL: net.DialTimeout(networkType, address, minConnectTimeout), since 2026-12-03 (C-F3:
+		// DialTimeout has the net extension's spec, DialContext none), for grpc-go v1.84.0's
+		// internal/transport/http2_client.go:182-188 (dial): ParseDialTarget(address) when the address
+		// has no network type, a proxy dial when it carries proxy attributes, else
+		// internal.NetDialerWithTCPKeepalive().DialContext(connectCtx, networkType, address).
+		// What differs:
+		//  - Close: grpc-go's connectCtx is under cc.ctx, so ClientConn.Close cancels a dial in flight
+		//    (it fails at once, "operation was canceled"); the model's dial is not stopped by Close
+		//    and goes on to its end (or minConnectTimeout), and nothing waits for it after Close:
+		//    getTransportConn returns ErrClientConnClosing on cc.ctx.Done() (its select, loop head and
+		//    timer select) and hands the dial's channel to abandonDial, which closes a connection that
+		//    completes late; if its select takes the dial's result instead, addStream fails and the RPC
+		//    gets ErrClientConnClosing. The model so loses one outcome it had with DialContext, a
+		//    fail-fast RPC failing with Unavailable "...operation was canceled" when the dial's result
+		//    and cc.ctx.Done() are ready together, which grpc-go reports to no RPC (its addrConn is
+		//    torn down before its context is canceled, so the dial's error moves no picker). The
+		//    server may see a connection that closes after the preface with no stream, as with
+		//    grpc-go when the connect completes before the cancellation: timing only.
+		//  - The deadline and timeout are the same: connectCtx's deadline is minConnectTimeout from
+		//    now (DialTimeout's starts microseconds later; dl below is still connectCtx's), and a
+		//    timeout is "i/o timeout" either way (net maps the context's DeadlineExceeded to
+		//    errTimeout); dialing an address list (partialDeadline) is net's in both.
+		//  - Keepalive: grpc-go's dialer sets SO_KEEPALIVE with the OS's parameters (KeepAlive: -1,
+		//    internal/tcp_keepalive_unix.go); the model's does not. Keepalive only cuts a dead
+		//    connection, which the net extension lets the network do at any time.
+		//  - No ParseDialTarget and no proxy: the model dials "tcp" (the address's network type if it
+		//    has one) where grpc-go dials a Unix socket for "unix:path" / "unix://path". Known gap,
+		//    excluded on the proved paths: an address grpc's dial admits carries no attributes
+		//    (grpcAddrIn: no network type, no proxy attributes) and net.DialTimeout's spec takes
+		//    network "tcp"/"tcp4" (tcpNet) and a numeric IPv4 host:port (addrOk), on which
+		//    ParseDialTarget returns ("tcp", address) unchanged. etcd's client, which makes a
+		//    "unix:" address of a unix(s):// endpoint, gets only plain endpoints (plainEndpoint,
+		//    endpoint.Interpret.spec's premise).
+		conn, err = net.DialTimeout(networkType, address, minConnectTimeout)
 	}
 	if err != nil {
 		return nil, nil, connectionError{Desc: "transport: Error while dialing: " + err.Error()}

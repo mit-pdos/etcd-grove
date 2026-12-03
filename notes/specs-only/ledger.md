@@ -81,6 +81,30 @@ One entry per defect, newest first, in this format:
   `client.wp_WithTimeout_bgMdI`, the previous entry), `meta` from `WithCancel`'s `isCancelCtxCtx`
   (`innerCancelCtx_cancelCtx`). Then `AppendToOutgoingContext` is translated with its body and the axiom proved.
 - **Decision.** grpc track lead under #81's standing rule 7357657342.
+## 2026-12-03: `streamCloseOk` (InvDial, in `NewClient`'s post through `grpcConnCore`) promised `closeStream` for every error and status, `io.EOF` and `OK` included (#81 group C, design C-F2, helper c3)
+
+- **Spec.** The definition `streamCloseOk` (`Proof/google_golang_org/grpc/InvDial.lean`), which `connMuW`, so
+  `grpcConnCore` and every spec over it (`grpc.NewClient.spec`'s post, the axioms `grpc.NewClient.wp_proof` and
+  `grpc.ClientConn.Close.wp_proof`, `ClientConn.addStream`/`removeStream`'s specs), uses. SpecPlan: no counterpart
+  (the plan states no client-transport internals).
+- **Defect.** `streamCloseOk k` was `□ ∀ e st, {{ True }} k.closeStream(e, false, st, nil) {{ True }}`: whoever
+  holds it (`ClientConn.Close`, which takes it out of `cc.streams`' map) may end the stream with any error and
+  any status. So the stream's receive-queue invariant must accept an end item with any error, `io.EOF`
+  included, carrying no fact, and `s.status` may be `OK`. A `RecvMsg` that sees `io.EOF` then learns nothing:
+  `csAttempt.recvMsg` returns `s.Status().Err()`, possibly `nil` with no reply received, and `Invoke`'s
+  `grpcInvokerOk` (nil error implies the reply's fact) is unprovable over it. The promise is wider than its only
+  user needs: `ClientConn.Close` (`models/grpc/clientconn.go:653-656`) passes `st := transportFailure(...)` (a code
+  of `transportFailureCodes`, none `OK`) and `e := st.Err()`.
+- **Evidence.** The design study `/shared/tmp/zeldovich-proving-3/grpc/c2/DESIGN.md` §0 C-F2 and §1.2 (the
+  queue's items); the model's code above.
+- **Change.** `streamCloseOk k` holds for an error `e` that is `st.Err()` of a read-only status of a code other
+  than `OK`: `e = GoInterface.ok ee` with `status.grpcStatusIs ee st c m` and `#c ≠ codes.OK` (what
+  `(*Status).Err()` returns for such a status: `&Error{s: st}`). Narrows what `NewClient`'s post gives a holder of
+  `grpcConnCore`'s stream map (and what `Close`'s axiom may assume of it), widens nothing: a fresh look at
+  `NewClient`'s and `Close`'s axioms (review input `/shared/tmp/zeldovich-proving-3/grpc/c3/REVIEW-INPUT.md`).
+  The proofs over it (`addStream`, `removeStream`) move `streamCloseOk` as a whole, unchanged.
+- **Decision.** grpc track lead, under #81's standing rule (7357657342). Applied.
+
 ## 2026-12-03: `grpc.NewClient.spec` is unprovable for a dial resolver's target that `url.Parse` rejects and a default scheme `url.Parse`'s model excludes (#81, helper nc of the grpc lead)
 
 - **Spec.** `Spec/google_golang_org/grpc/NewClient.lean` (the axiom `grpc.NewClient.wp_proof`), its resolver arm

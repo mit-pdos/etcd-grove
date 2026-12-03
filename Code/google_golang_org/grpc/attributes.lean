@@ -33,6 +33,46 @@ noncomputable def New [GooseExts] [GoGlobalContext] : GoString :=
 noncomputable def str [GooseExts] [GoGlobalContext] : GoString :=
   go!"google.golang.org/grpc/attributes.str"
 
+/-- Value returns the value associated with these attributes for key, or nil if
+    no value is associated with key.  The returned value should not be modified.
+
+    go: attributes.go:75:22 -/
+noncomputable def Attributes.Value.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "a"
+  (Lam "key"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.any))) (App (Val (GoInstruction (GoZeroVal go.any))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "a" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Attributes.ty)))) (Var "a"))
+  (Let "key" (App (Val (GoInstruction (GoAlloc go.any))) (Var "key"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil go.any))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.any))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Attributes.ty)))) (Var "a"))
+  (Let "cur" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Attributes.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType Attributes.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (App (Val doFor) (Lam BAnon
+  (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType Attributes.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Attributes.ty)))) (Var "cur")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType Attributes.ty)))) (Val UntypedNil))))))) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.any))) (Pair (App (Val (GoInstruction (GoLoad go.any))) (App (Val (GoInstruction (StructFieldRef Attributes.ty go!"key"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Attributes.ty)))) (Var "cur")))) (App (Val (GoInstruction (GoLoad go.any))) (Var "key")))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.any))) (App (Val (GoInstruction (StructFieldRef Attributes.ty go!"value"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Attributes.ty)))) (Var "cur"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.any))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Attributes.ty)))) (App (Val (GoInstruction (StructFieldRef Attributes.ty go!"parent"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Attributes.ty)))) (Var "cur"))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Attributes.ty)))) (Pair (Var "cur") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Attributes.ty)))) (Pair (Var "cur") (Var "$r0")))))))))))
+  (App (Val (GoInstruction (GoLoad go.any))) (Var "$res0"))))))
+
 /-- Equal returns whether a and o are equivalent.  If 'Equal(o any) bool' is
     implemented for a value in the attributes, it is called to determine if the
     value matches the one stored in the other attributes.  If Equal is not
@@ -275,6 +315,7 @@ class Attributes.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] 
   method_set : go.MethodSetIs Attributes.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType Attributes.ty) [(go!"Equal", (some (go.signature.Signature [(go.GoType.PointerType Attributes.ty)] false [go.bool]))), (go!"MarshalJSON", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), go.error]))), (go!"String", (some (go.signature.Signature [] false [go.string]))), (go!"Value", (some (go.signature.Signature [go.any] false [go.any]))), (go!"WithValue", (some (go.signature.Signature [go.any, go.any] false [(go.GoType.PointerType Attributes.ty)]))), (go!"google.golang.org/grpc/attributes.all", (some (go.signature.Signature [] false [(_root_.Perennial.iter.Seq2.ty go.any go.any)])))]
   ptr_Equal_unfold : MethodUnfold (go.GoType.PointerType Attributes.ty) go!"Equal" Attributes.Equal.impl
+  ptr_Value_unfold : MethodUnfold (go.GoType.PointerType Attributes.ty) go!"Value" Attributes.Value.impl
   ptr_all_unfold : MethodUnfold (go.GoType.PointerType Attributes.ty) go!"all" Attributes.all.impl
 
 attribute [instance] Attributes.TypeAssumptions.type_repr
@@ -288,6 +329,7 @@ attribute [instance] Attributes.TypeAssumptions.type_repr
   Attributes.TypeAssumptions.method_set
   Attributes.TypeAssumptions.ptr_method_set
   Attributes.TypeAssumptions.ptr_Equal_unfold
+  Attributes.TypeAssumptions.ptr_Value_unfold
   Attributes.TypeAssumptions.ptr_all_unfold
 
 class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
