@@ -137,7 +137,7 @@ def EtcdPb.watchCreateReqSchema : FieldSchema :=
 /-- `etcdserverpb.WatchCancelRequest` (`rpc.proto`, proto3): 1 `watch_id` (optional int64). -/
 def EtcdPb.watchCancelReqSchema : FieldSchema := [(1, [0])]
 
-/-- `etcdserverpb.WatchProgressRequest` (`rpc.proto`, proto3): . -/
+/-- `etcdserverpb.WatchProgressRequest` (`rpc.proto`, proto3): no fields. -/
 def EtcdPb.watchProgressReqSchema : FieldSchema := []
 
 /-- `etcdserverpb.WatchRequest` (`rpc.proto`, proto3): 1 `create_request` (optional
