@@ -39,7 +39,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.PbModelSize.wp_proof
     (wp_LoadInt32 : sync.atomic.LoadInt32.spec (GF := GF) (hG := hG))
     (wp_StoreInt32 : sync.atomic.StoreInt32.spec (GF := GF) (hG := hG)) :
     go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.PbModelSize.spec (GF := GF) (hG := hG) := by
-  intro l c cached hsz
+  intro l c cached
   wp_start as #Hro
   iunfold recRoC at Hro
   iunfold recPtsCC at Hro
@@ -71,7 +71,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.PbModelSize.wp_proof
     | skip
   -- the size, field by field (both the uncached call and a cached one whose cache is 0)
   all_goals rcases c with ⟨_ | t, _ | k, _ | d, u⟩
-  all_goals simp only at Huf hsz ⊢
+  all_goals simp only at Huf ⊢
   all_goals (iunfold recCell at HTc; simp only)
   all_goals first
     | (icases HTc with %Hpt; subst Hpt; wp_auto)
@@ -115,7 +115,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.PbModelSize.wp_proof
     wp_auto
     iapply HΦ
     ipureintro
-    intro _
+    intro _ hsz
   all_goals
     try clear Hif
     simp only [recSize, models_lab.pbcodec.zext32] at hsz ⊢

@@ -20,7 +20,6 @@
 # server's contract.
 roots ^Proof/go_etcd_io/raft/v3/(Link|Results)\.lean$
 axiom pbEntryC_reg
-axiom proto.ClonePb.wp_proof
+axiom pbRegistryOk
 axiom proto.MarshalConfChangeV2.wp_proof
-axiom proto.SizePb.wp_proof
 opaque pbModelOf

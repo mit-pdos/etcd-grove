@@ -140,6 +140,7 @@ axiom pbPutResponseT_reg
 axiom pbRangeRequestT_reg
 axiom pbRangeResponseT_reg
 axiom pbRecordC_reg
+axiom pbRegistryOk
 axiom pbSnapC_reg
 axiom pbTxnRequestT_reg
 axiom pbTxnResponseT_reg
@@ -160,18 +161,13 @@ axiom prometheus.NewGaugeVec.wp_proof
 axiom prometheus.NewHistogram.wp_proof
 axiom prometheus.NewHistogramVec.wp_proof
 axiom proto.Clone.wp_proof
-axiom proto.ClonePb.wp_proof
 axiom proto.EqualStatus.wp_proof
 axiom proto.Marshal.wp_proof
-axiom proto.MarshalAppendPb.wp_proof
 axiom proto.MarshalConfChangeV2.wp_proof
 axiom proto.MarshalIRR.wp_proof
-axiom proto.MarshalPb.wp_proof
 axiom proto.Size.wp_proof
 axiom proto.SizeMessage.wp_proof
-axiom proto.SizePb.wp_proof
 axiom proto.Unmarshal.wp_proof
-axiom proto.UnmarshalPb.wp_proof
 axiom rafthttp.addPeerToProber.wp_proof
 axiom rafthttp.netErrNotRemoved_ok
 axiom rand.Float64.wp_proof

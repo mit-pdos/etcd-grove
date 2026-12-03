@@ -56,6 +56,20 @@ One entry per defect, newest first, in this format:
   work (helper pb37-h-s3cgen, `PbCacheFresh.lean`); with it, `MarshalConfChangeV2` follows as
   `MarshalConfChange` did. Until then the axiom stays.
 - **Decision.** Stays an axiom until S5's per-level cache ghost state (coordinator-E, #37 7369582580).
+## 2026-12-03: `walpb.Record.PbModelSize.spec`'s size bound moved from the call to the post (#37 S3c-generic)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/storage/wal/walpb/Record__PbModelSize.lean` (a theorem; the
+  generated `PbModelSize` method). No SpecPlan counterpart.
+- **Defect.** The spec took `recSize c < 2^63` as a premise of the call, though the Go method never fails
+  for any size (it sums `int`s and stores the cache); the generic `proto.SizePb.spec` (whose statement is
+  fixed for #81's K-a) takes no bound, so its proof over `PbCodecOk` could not call it.
+- **Evidence.** The proof of `proto.SizePb` from `pbRegistryOk` (branch `pb37-s3cgen/2026-12-03`, helper
+  pb37-h-s3cgen), and `PbCodecOk`'s size conjunct, `size c < 2^63 → sint.Z n = size c`.
+- **Change.** The bound moves into the post: `cached = false → recSize c < 2^63 → sint.Z n = recSize c`.
+  A strengthening of the spec (callable at every size); its callers (`proto.modelMarshalCachedRecord`,
+  `PbRecordCodecOk`) re-proved.
+- **Decision.** Made by the pb37 lead with the stage (no statement of a proved result's public API moves;
+  the post is the same when the bound holds).
 ## 2026-12-03: `grpcResolverAt`'s three gaps: `Metadata` nil, a service config from grpc's parse, a lower-case scheme (#81 group D, review r9, helper d3)
 
 - **Spec.** The vocabulary of `Spec/google_golang_org/grpc/NewClient.lean` and `Client.dial.spec`
