@@ -37,8 +37,10 @@ abbrev raftNode.start.spec : Prop :=
   -- contract's laws; a refused oversized `Save` batch, fork fix 0009, ends in `lg.Fatal` as a failed `Sync`)
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ isRaftNode E γ r ∗ isReadyHandler rh R E.γr ∗ R ∗ rnLoopTok γ L ∗ rnWorkerStartTok γ r ∗ E.S ∗
       -- (2026-10-31) the loop's half of the WAL's open token (its `Save`s, `onStop`'s `Close`);
-      -- (2026-11-03, R2b-1 stage 6) with the stop's claim, the metadata and the purge's right
-      rnWalTokL γ r ∗
+      -- (2026-11-03, R2b-1 stage 6) with the metadata and the purge's right; (G2 route (b), 2026-12-02: until
+      -- then `rnWalTokL`, with the stop's claim `token γ.wal.stop`) without the stop's claim, which `onStop`
+      -- takes from `stopped` (`rnStopBag`): the stopper brings it, in keep mode the member's stop request
+      rnWalTokLK γ r ∗
       -- (2026-10-31, #3) the `MemoryStorage`'s invariant and its stored snapshot's index at least
       -- `0` (a snapshot `Ready`'s `ApplySnapshot`)
       (letI : MemStorReg GF := ⟨γ.reg⟩; srvAttachedMem γ.ms γ.γs γ.node.cl γ.key E.γr.cursor γ.nl γ.snap0) ∗ memSnapLb γ.γs 0 }}

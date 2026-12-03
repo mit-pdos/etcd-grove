@@ -1,0 +1,136 @@
+/- Lean-first (no Rocq counterpart).
+
+**DRAFT (the one-spec plan, `notes/etcd-one-spec-plan.md` §3; CS-2 2026-12-02): the canonical dist `Serve` spec**
+`Serve_dist.specCanon`: `Serve_dist.spec`'s text with the member's lessor name `γl` a binder (option (3), AR-2), tied
+to the view's `Γ.ls mid` only where an axiom can read it, `Γ.auth = true ∨ Γ.kv.lm ≠ .none` (**Condition L**, in
+the spec's docstring with its dependencies, AR-6's S1), and the k8s line's guard `Γ.auth = true → grpcRepliesFit`
+(KC-9, `k8s-crash-scope/2026-12-01`'s `ServeDist.lean`; AR-5's caveat, extended by AR-6's S2). **Condition C** (in
+the docstring too) stays. **A definition only: no axiom asserts it; `Serve_dist.wp_proof` and its text are unchanged.** Today's
+`Serve_dist.spec` is the instance `γl := Γ.ls mid`, `K := false` (`Serve_dist.specCanon_inst`, proved below); the auth-off row
+takes the member at a keep mode `K` (`etcdstart.memberUpLK K`, P4-9: a crash boot's `Start` runs at `K = true`); `Serve_distR.spec` is
+the instance at auth off and `.none` (not restated here).
+-/
+module
+
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.S2Interim
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Defs
+public import Proof.google_golang_org.grpc.InvGrpc
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MemberLessor
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.ServeDist
+
+@[expose] public section
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+namespace etcd_dist
+
+open Iris Iris.BI Iris.ProofMode Net go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver
+
+section spec
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [HasExt reflectExt]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions]
+variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
+
+/-- **`Serve(s, a)` on a member machine, at the member's lessor name `γl`** (DRAFT; see the file header).
+
+**Condition L** (the lessor tie's gate, AR-2's option (3); AR-6's S1): no axiom may read `Γ.ls`/`Γ.au` at auth off and
+lease mode `.none`, so the tie `γl = Γ.ls mid` is required only at `Γ.auth = true ∨ Γ.kv.lm ≠ .none`. It rests on:
+`kvCongr` keeps `lm` (the view's lease mode is the member's, `kvCongr ρ.rd.kv Γ.kv`); `lease.bootCfg` forces
+`lm = m` (the construction's lease mode is the view's); `etcdSvcRest` has no law; and no client view or share that
+reads `Γ.ls` is ungated. A change that breaks any of these (a lease axiom at `.none`, mode-agnostic lease axioms,
+`kvCongr` dropping `lm`, a law for `etcdSvcRest`, an ungated reader of `Γ.ls`) re-reviews this gate.
+
+**Condition C**: auth-on serving needs `memberUpOnL … (Γ.au mid)`, whose names need `authNamesFreshD` at
+`[bootState]`, so restarted auth-on members remain outside this spec (a scope edge, not a soundness issue).
+
+Open (AR-6's S4, about the approved `Serve_dist` as much as this draft): mixed clusters, where an auth-off and an
+auth-on member share raft names. If one could be built, an auth-on member's committed `AuthEnable` would falsify the
+auth-off member's never-refusing KV entries in real etcd; AR-6 believes `kvInv` and `kvInvOn` cannot both hold over
+one raft log's ghost state (unverified). -/
+abbrev Serve_dist.specCanon : Prop :=
+  ∀ [ThreadBoundLe GF (2 ^ 28)] [ReceiptBoundLe GF (2 ^ 48)]
+    [π : NetProtoGS] (s : Loc) (a : GoString) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
+    (mid : w64) (Γ : DistView)
+    -- (option (3), AR-2) the member's lessor name, free; tied to the view's where an axiom reads it (Condition L)
+    (γl : GName)
+    -- (P4-9, decided by etcd-grove-03 2026-12-02) the run's keep mode: the auth-off member's stop right is at
+    -- `Start`'s request `srvStopReqK K` (`etcdstart.memberUpLK`); a crash boot starts at `K = true`
+    (K : Bool),
+  (Γ.auth = true ∨ Γ.kv.lm ≠ .none → γl = Γ.ls mid) →
+  -- with auth on, distinct auth names per member (the lease review's form; redundant given the tie below;
+  -- guarded, re-review C's N2)
+  (Γ.auth = true → ∀ a b : w64, Γ.au a = Γ.au b → a = b) →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗
+      zapLoggerOk lg ∗
+      -- (KC-9, 2026-12-02) the replies' size premise with auth on only: with auth off every request reaches
+      -- the member through `etcdKvSvc` (flat transactions only, `TxnModel.plain`) or an auth-off `*_dist` axiom,
+      -- so a reply holds at most `MaxTxnOps` (128) copies of the store's contents, under the quota beside:
+      -- far below `grpcReplyMax`; with auth on `Txn_CommitOn_dist` admits nested transactions, whose replies
+      -- can exceed it (`grpcRepliesFit`'s doc). Must return unguarded if an auth-off entry admits nesting.
+      -- (AR-5's caveats, `/shared/tmp/ar5/verdict.md`.) C1: the bound rests on three constants that
+      -- `examples/etcd/dist/server/server.go`'s `serverConfig` fixes: `MaxTxnOps` = 128, `MaxRequestBytes` =
+      -- 1.5 MiB, and the default 2 GiB backend quota (none set). The premise returns, unguarded, if any of
+      -- them becomes a deployment parameter. C2: the store the quota bounds can still grow past it (unchecked
+      -- DeleteRange/Compact/LeaseRevoke tombstones, bbolt's file growth by up to 1 GiB, batched writes not yet
+      -- committed: about 32 GiB in all), and a Watch reply batches up to 1000 revisions with `prevKv`; so a
+      -- reply is below about 2^44 to 2^46 bytes (128 · 32 GiB = 2^42 for a transaction, 1000 · 2 · 32 GiB for
+      -- a watch batch), still below `grpcReplyMax` = 2^48. C3: soundness also rests on grpc's `grpcCliPI`
+      -- staying opaque (no client sends raw bytes to the address) and on `etcdSvcRest` having no law; a law
+      -- for an auth-off Maintenance or Auth method must be re-checked against this bound.
+      -- (AR-6's S2, 2026-12-02) The guard also covers the incarnations this spec serves beyond `Serve_dist.spec`'s:
+      -- auth-off restarts and later first starts (at their own `γl`). The argument is the same: the quota is checked
+      -- when an entry is proposed and replay re-applies the same entries, so the store stays under the quota across a
+      -- restart; AR-5's C1 (the three `serverConfig` constants) still applies.
+      ⌜v3rpc.ServerMethodSets ∧ apply.backendUnderQuota ∧ (Γ.auth = true → grpcRepliesFit) ∧ srvLevels (GF := GF) ∧
+        kvCongr ρ.rd.kv Γ.kv ∧ (Γ.auth = false ∨ ρ.rd.kv.hist = Γ.kv.hist)⌝ ∗
+      -- the member's auth names `Γ.au mid` (auth on), its lessor `Γ.ls mid`, its lease mode `Γ.kv.lm`
+      (if Γ.auth then etcdstart.memberUpOnL s ρ E₀ lg γn mid (Γ.au mid) Γ.kv.lm γl
+        else etcdstart.memberUpLK K s ρ E₀ lg γn mid Γ.kv.lm γl) ∗
+      etcdAddrAt (Gg := hG.goose_globalGS) a Γ mid }}
+    (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Serve)) (Val #s))
+      (Val #a))
+  {{ (err : GoInterface), RET #err; True }}
+
+end spec
+
+section corollaries
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [HasExt reflectExt]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions]
+variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
+
+/-- **Today's `Serve_dist.spec` is the canonical one at `γl := Γ.ls mid` and `K := false`** (the gate holds by `rfl`;
+the unconditional `grpcRepliesFit` gives the guarded one; `memberUpL` is `memberUpLK false`, `etcdstart.memberUpL_K`). -/
+theorem Serve_dist.specCanon_inst (h : Serve_dist.specCanon (GF := GF) (hG := hG)) :
+    Serve_dist.spec (GF := GF) (hG := hG) := by
+  intro _ _ π s a ρ E₀ lg γn mid Γ Hau
+  wp_start_folded as Hpre
+  icases Hpre with ⟨Hz, %Hp, Hm, Ha⟩
+  iapply (h s a ρ E₀ lg γn mid Γ (Γ.ls mid) false (fun _ => rfl) Hau) $$ [Hz Hm Ha]
+  · isplitr; · iassumption
+    iframe Hz Ha
+    isplitr
+    · ipureintro
+      obtain ⟨h1, h2, h3, h4, h5, h6⟩ := Hp
+      exact ⟨h1, h2, fun _ => h3, h4, h5, h6⟩
+    cases Γ.auth
+    · simp only [Bool.false_eq_true, ↓reduceIte]
+      iapply etcdstart.memberUpL_K $$ Hm
+    · simp only [↓reduceIte]
+      iexact Hm
+  iintro !> %err -
+  iapply HΦ
+  ipureintro; trivial
+
+end corollaries
+
+end etcd_dist
+end EtcdGrove
+end Perennial

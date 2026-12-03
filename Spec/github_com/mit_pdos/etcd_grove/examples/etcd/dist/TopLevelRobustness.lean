@@ -59,7 +59,9 @@ theorem.
 **What the semantics assumes** (not premises: part of the semantics it is stated over):
 - the file extension at `etcdFsSem` (`examples/lib/etcdstart/FsExts.lean`): no file operation fails with
   an I/O error and no `flock`/`mmap` error, on every member's machine; a crash is a power loss, or a kill
-  followed by a sync, unrestricted;
+  followed by a sync, restricted by `etcdCQ`: a validating meta page of a file named `db` is not torn
+  (bbolt's `BoltCrashDb`), and every frame a fresh WAL reader accepts in a `.wal` file has its core but its
+  `Type` field as of one moment (the WAL's `W1`; no CRC-32C collision on a torn frame);
 - the request ids' issue record survives a machine's crash and must tell a restarted member's generator
   from the one before the crash: today it keys generators by heap address and has no crash
   interpretation, so the crash statement is **not provable over today's extension** (stage D4b keys it

@@ -24,11 +24,16 @@ At a registered type whose `PbCodecOk` is proved, the witness is the type's own 
 `walpb.Record`'s `recFresh` (`walpb/PbRecord.lean`: the record's level `refreshed`, a monotone flag
 in its hidden-field invariant `recHidden`, which ties the cache to the frozen fields' size once a
 recomputing `PbModelSize` has set it), and `raftpb.Entry`'s `entFresh` (the same flag in raft's `pbMsg`,
-`InvPbCore.lean`, with `Entry`'s carrier, `PbLevelCells.lean`). At the other registered types it is
-what `pbRegistryOk` claims exists, true of Go by the argument below; carriers for `HardState` and
-`Message` in raft's `pbMsg` (theirs are `False` for now) and flags in `snapHidden` and QuePaxa's
-`cbHidden` make it provable there (`notes/decisions.md`, "raft's `pbMsg` with a size-cache flag": the
-design and what is left).
+`InvPbCore.lean`, with `Entry`'s carrier, `PbLevelCells.lean`), `raftpb.HardState`'s `hsFresh` (the
+same, with `HardState`'s carrier) and `walpb.Snapshot`'s `snapCodecFresh` (`walpb/PbSnapshotEnc.lean`:
+`snapFresh`, the flag of `snapHidden = pbMsg walpb.Snapshot` with its nested carrier, which holds its
+`ConfState`'s carrier, and the conf state's `csFresh`). At `raftpb.Message` (since 2026-12-03,
+pb37-h-msgcar) it is defined too, `msgCodecFresh` (rafthttp's `PbMessageCodecOk.lean`: `msgFresh`, the flag of
+the message's `pbMsg` with its recursive carrier and every nested level's, entries, snapshot, metadata, conf
+state and responses, `PbMsgEnc.lean`), and meets `PbFreshOk` there (`pbMessageC_codecOk_of`; `Message`'s
+`PbCodecOk` is proved, `pbMessageC_codecOk`, its decoder conjunct too since 2026-12-03, pb37-h-msgdec). At the other registered types (QuePaxa's `ClientBatch`, whose
+`cbHidden` has no flag) it is what `pbRegistryOk` claims exists, true of Go by the argument below
+(`notes/decisions.md`, "raft's `pbMsg` with a size-cache flag": the design and what is left).
 
 **Why freshness, once reached, is forever (the global argument).** Fix a frozen message and one of its
 levels `L` (any object reachable from it through message fields, possibly shared with other messages).
@@ -65,6 +70,10 @@ only levels already refreshed, or no cache at all:
     `pbRegistryOk`, #37 S3c-generic): it needs the `fresh` of a `PbModelSize(false)` of the same root,
     the shape of a default marshal (every level it reads refreshed by that size pass); the generated
     methods are called directly nowhere else (`etc/cachedsize-check.py` lists every use);
+  - the owned specs (#37 S4.0, `PbOwned.lean`): `proto.MarshalAppendCachedPbOwned` and
+    `proto.MarshalCachedPbOwned` run on an owned message holding `ownCFresh` (`PbOwnedOk`, proved per type,
+    never asserted): its owned levels are levels of no frozen root, and each frozen sub-message they
+    read is `pbCacheFresh` (refreshed before the call), so every frozen level read is refreshed;
   - no spec offers `MarshalOptions{UseCachedSize: true}.Size` or `.Marshal`, or `UseCachedSize` at another
     type, on `roC` alone.
 - **translated code calling protobuf-go** (every `Code/` reference to `proto.MarshalOptions`, 2026-12-02):

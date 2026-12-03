@@ -4,8 +4,17 @@
 # initializer runs, with the bodies: `init` (`buffer_pool.go:52`: the default pool from
 # `NewBinaryTieredBufferPool`, the hook `internal.SetDefaultBufferPool`) and the variables
 # `defaultBufferPoolSizeExponents`, `defaultBufferPool` and `bufferObjectPool`.
+# (grpc-mem, 2026-12-03, #81 K-a) with their bodies, the buffers grpc's codec path uses: the pooling
+# threshold, the default pool, `NewBuffer` and the methods of the three `Buffer`s and of `BufferSlice`
+# that the codec and the model transport call (`Copy`, `Reader`, the views and `split`/`read`: names only).
 translate = ["!*", "init.0", "NewBinaryTieredBufferPool", "defaultBufferPoolSizeExponents",
-  "defaultBufferPool", "bufferObjectPool"]
+  "defaultBufferPool", "bufferObjectPool", "DefaultBufferPool", "IsBelowBufferPoolingThreshold",
+  "newBuffer", "NewBuffer",
+  "buffer.ReadOnlyData", "buffer.Ref", "buffer.Free", "buffer.Len",
+  "emptyBuffer.ReadOnlyData", "emptyBuffer.Ref", "emptyBuffer.Free", "emptyBuffer.Len",
+  "SliceBuffer.ReadOnlyData", "SliceBuffer.Ref", "SliceBuffer.Free", "SliceBuffer.Len",
+  "BufferSlice.Len", "BufferSlice.Ref", "BufferSlice.Free", "BufferSlice.CopyTo",
+  "BufferSlice.Materialize", "BufferSlice.MaterializeToBuffer"]
 imports = ["!*", "fmt", "sync", "sync/atomic", "io", "google.golang.org/grpc/internal",
   "google.golang.org/grpc/internal/mem"]
 

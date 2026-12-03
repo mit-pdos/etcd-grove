@@ -162,7 +162,6 @@ axiom proto.Marshal.wp_proof
 axiom proto.MarshalConfChangeV2.wp_proof
 axiom proto.MarshalIRR.wp_proof
 axiom proto.Size.wp_proof
-axiom proto.SizeMessage.wp_proof
 axiom proto.Unmarshal.wp_proof
 axiom rafthttp.addPeerToProber.wp_proof
 axiom rafthttp.netErrNotRemoved_ok
@@ -189,7 +188,6 @@ axiom snap.NewMessage.wp_proof
 axiom snap.Snapshotter.DBFilePath.wp_proof
 axiom snap.Snapshotter.ReleaseSnapDBs.wp_proof
 axiom snap.Snapshotter.SaveDBFrom.wp_proof
-axiom snapEncC_ok
 axiom sort.SliceIsSorted.wp_proof
 axiom storage.NewBackendQuota.wp_proof
 axiom streamKeyFromCtx.wp_proof
@@ -262,7 +260,6 @@ opaque prometheus.vecLabels
 opaque reflectM.reflSliceV
 opaque reflectM.reflZero
 opaque snap.dirReadOk
-opaque snapDecode
 opaque streamRepModelOf
 opaque streamReqModelOf
 opaque trace.otelSpan

@@ -17,6 +17,32 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
+### No `^` (bitwise complement) on an untyped integer constant (2026-12-03, grpc-mem, helper mb)
+
+- **Limitation.** Goose translates `^c` on an untyped constant as `GoUnOp GoComplement go.untypedInt #c`, and
+  `PredeclaredSemantics` (`Golang/Defn/Predeclared.lean`) has `neg_untyped_int` and `pos_untyped_int` but no
+  complement rule for `untypedInt`: the WP is stuck. grpc's `internal/mem.SimpleBufferPool.Get` rounds an
+  allocation up to a page, `(size + goPageSize - 1) & ^(goPageSize - 1)`, so its allocation path (every `Get`
+  that finds no pooled buffer large enough) cannot be proved, nor, through it, the default buffer pool's `Get`
+  of `0` or of more than 1 MiB.
+- **Workaround.** None in the semantics. `SimpleBufferPool__Get.spec` is stated and not proved; the specs that
+  need it take it as a premise: `internal/mem.NewBinaryTieredBufferPool.spec` and `mem.NewBinaryTieredBufferPool.spec`
+  (`fm ≤ -1 ∨ (fm ≤ fallbackMax ∧ SimpleBufferPool__Get.spec)`: the fallback serves no `Get` until it is proved;
+  `mem`'s initializer uses `fm = -1`). No axiom.
+- **Proposed change.** `complement_untyped_int (v : Int) : ⟦GoUnOp GoComplement go.untypedInt, #v⟧ ⤳ #(-v-1)`
+  (Go's `^x` on an untyped constant is `-x-1`), beside `neg_untyped_int`.
+- **Status.** Open; the grpc lead takes it to Perennial (2026-12-03).
+
+### `math/bits.Len`'s spec leaves `Len(0)` free (2026-12-03, grpc-mem, helper mb)
+
+- **Limitation.** `math.bits.Len.spec`/`Len64.spec` say `uint.Z x < 2^l ∧ (x = 0 ∨ 2^l ≤ 2x)` (and `l ≤ 64`), so
+  `Len(0)` may be anything up to `64`; the code returns `0`. grpc's `BinaryTieredBufferPool.poolForGet(1)` indexes
+  a 63-entry table at `Len(0)`.
+- **Workaround.** `Proof/google_golang_org/grpc/internal/mem/LenZero.lean`: `wp_Len64_zero` (over `Len64`'s
+  translated body, `len8tab_exact`) and `wp_Len_full` (`Len`'s spec with `x = 0 ∧ l = 0` in place of `x = 0`).
+- **Proposed change.** Strengthen the two specs' disjunct to `x = 0 ∧ l = 0` (their proofs already compute it).
+- **Status.** Open.
+
 ### `append` keeps its input's array: in place, or given back (2026-12-02, #37 S3c2)
 
 - **Limitation.** `wp_slice_append`'s post gives the result and its capacity only; `wp_slice_append_undo`
@@ -5306,6 +5332,31 @@ the hypotheses `h_Cut`/`h_TrimLeft` are deleted.
   `syscall`/`os`; a general fix would be one `syscall` translation shared by both (Perennial's, extended with the
   file-system extension's stubs), not yet proposed.
 
+## An atomic update that may use `notCrashed` (2026-12-03, etcd_safe K-7, `notes/etcd-crash-t7.md` § "K-7")
+
+- **What is missing.** Iris's `AU <{…}> @ Eo, Ei <{…, COMM Q}>` (Perennial's `atomic_update`) has a plain fancy
+  update for its accessor, so a client's update cannot use the generation's crash token `notCrashed`
+  (`GooseLang/CrashToken.lean`), which the state interpretation owns and `wp_notCrashed_acc`/`wp_ncfupd`
+  (`GooseLang/NotCrashed.lean`) lend only around a WP step. A client whose update opens an invariant shared with
+  later generations (`inv N (P ∨ crashed ∗ Q)`) therefore cannot refute the crashed side inside a library's atomic
+  update (the backend's crash commit invariant inside bbolt's `Tx.Commit`, `DB.Begin`, `DB.Close`). Perennial's
+  channel specs already solve this for their own updates (`sendAu`, `recvAu`, ... are `ncfupd`s, `NotCrashed.lean`'s
+  header), but not for `AU` in general.
+- **Local workaround.** bbolt's three specs (proved in this repository) take the update as `ncAU nc A` (`if nc then
+  notCrashed -∗ A⁺ else A`, `A⁺` committing `notCrashed ∗ Q`), and bbolt's proofs take the token with `wp_ncfupd` at
+  each fire point; no Perennial change, no axiom (K-8, K-9).
+- **Proposed general fix.** An `AU` variant whose accessor is an `ncfupd` (`|NC={Eo, Ei}=>`), with `aupd_aacc`/commit
+  lemmas and `wp_atomic_nc`-based introduction, so that any library's atomic update can be used by a crash-aware
+  client; `ncAU` would then be an instance. Not needed for the local workaround; to be designed and reviewed on its
+  own (CLAUDE.md, "Changes to Perennial").
+
+## `wp_step_ncfupd` (2026-12-03, K-8b, etcd-crash)
+
+`wp_step_fupd` whose closing update (after the step) is a crash-token update `|NC={E2,E1}=>`: the state
+interpretation the step holds owns `notCrashed`, as `wp_atomic_nc` uses before an atomic step. Needed by bbolt's
+page-pool lock (`Proof/go_etcd_io/bbolt/Open/PoolNew.lean`, `dp_lock`: leases under the invariant's later are refuted
+after the step, with the token), whose step is not atomic. Proved locally there (unfolds `wp.pre` once); belongs in
+Perennial's `GooseLang/NotCrashed.lean` beside `wp_atomic_nc`.
 ### goose: names-only generic function signatures name their type parameters (2026-12-02, grpc-model)
 
 - **What.** Goose translating `math/rand/v2` names-only emits the package's function table with

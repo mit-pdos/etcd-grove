@@ -506,16 +506,23 @@ theorem members_shares [ρ : RemoteGS] (d : Deployment) (boot : List LogEntry) (
   iexists c
   iexact Hm
 
-/-- **The full start** (see the file header): for a well-formed deployment with auth off at the bootstrap log
-`boot` (`BootFacts`) and a receipt budget of at most `2 ^ 60`, from the registry and every address of the deployment
-unset, the remote library's names `ρ` and every machine's share: the members', the orchestrators' and the client
-machines' (`startShares`, indexed as `machines`: `startShares_member`/`_orch`/`_node`). -/
-theorem etcd_start (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth = false) (boot : List LogEntry)
+/-- **The stable machines' part of the full start** (`etcd_start` after `clusterStartDC`, for any members' part:
+also the crash start's, `etcdBootCOff_holds`): for a well-formed deployment with auth off at the bootstrap log
+`boot`, from the registry, the cluster's names `c` with `clusterStartDC`'s facts at lease mode `lmOf d` and the
+deployment's compaction setting, and every client machine's address unset, the remote library's names `ρ` and the
+orchestrators' and the client machines' shares. -/
+theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth = false) (boot : List LogEntry)
     (Hbf : BootFacts d boot) (Hrb : receiptBound GF ≤ 2 ^ 60) (hV : Nonempty (client.WEnv GF))
-    (hAs : errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty) :
-    ⊢ regCtx (Gg := Gg) -∗ ([∗list] a ∈ d.addrs, addrUnset (Gg := Gg) a) ={⊤}=∗
+    (hAs : errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty) (c : ClusterNames)
+    (Hc : c.γk.log0 = [[], []] ∧ c.γk.lm = lmOf d ∧ c.γk.cmp = (cmpOf d).1 ∧ c.γk.cret = (cmpOf d).2 ∧
+      c.NamesInj) :
+    ⊢ regCtx (Gg := Gg) -∗ clusterFactsOf (GF := GF) c false -∗
+      (if decide (lmOf d ≠ .none) then iprop(True) else
+        etcdKV c.γk (kvModelSt c.γk (bootEntries (LogEntry.toEntries boot 0)))) -∗
+      clientSvcFacts (cmsD d) (c.view false) -∗
+      ([∗list] id ∈ d.ids, lease.lessorSlot (GF := GF) (c.ls id)) -∗
+      ([∗list] a ∈ d.nodes.flatten, addrUnset (Gg := Gg) a) ={⊤}=∗
       ∃ ρ : RemoteGS,
-        ([∗list] i ↦ _m ∈ d.members, startShares (Gg := Gg) (ρ := ρ) d boot i) ∗
         ([∗list] j ↦ _w ∈ d.workloads, startShares (Gg := Gg) (ρ := ρ) d boot (d.members.length + j)) ∗
         [∗list] n ↦ _x ∈ d.nodeList,
           startShares (Gg := Gg) (ρ := ρ) d boot (d.members.length + d.workloads.length + n) := by
@@ -527,15 +534,9 @@ theorem etcd_start (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth = false
   have hfnd : d.nodes.flatten.Nodup := (List.nodup_append.1 hnd).2.1
   let eps := d.members.map Member.client
   let ρ0 : RemoteGS := ⟨0, fun _ => none, fun _ _ => 0⟩
-  iintro #Hreg Hs
-  simp only [Deployment.addrs]
-  icases BigSepL.bigSepL_append.1 $$ Hs with ⟨Hm, Hn⟩
-  imod (clusterStartDC (G := Gg) d Hd boot Hbf Hrb (lmOf d) (lmOf_revocable_apart Hd) (cmpOf d).1 (cmpOf d).2
-      (cmpOf_bootCfg Hd) (cmpOf_auth Hd)) $$ Hreg Hm
-    with ⟨%c, %Hc, #Hcf, Hetcd, #Hcs, #Hsl, Hms⟩
+  iintro #Hreg #Hcf Hetcd #Hcs #Hsl Hn
   obtain ⟨hlog, hlm, hcmp, hcret, hinj⟩ := Hc
   obtain ⟨hkvs, hch, hrev⟩ := bootSt_facts c.γk hlog (distPs d) _ hbl
-  simp only [ha]
   ihave #Hmem : membersAt (Gg := Gg) eps c.view $$ []
   · iapply membersAt_of_members
     rw [clusterMembersOf_eq]
@@ -563,8 +564,6 @@ theorem etcd_start (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth = false
     have hnl : d.nodeList = [] := nodeList_nil (by rw [hn0]; simp)
     imodintro
     iexists ρ0
-    isplitl [Hms]
-    · iapply (members_shares (ρ := ρ0) d boot c) $$ Hms
     rw [hw0, hnl]
     isplitl []
     · iapply BigSepL.bigSepL_nil.2; iempintro
@@ -573,8 +572,6 @@ theorem etcd_start (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth = false
     have hnl : d.nodeList = [] := nodeList_nil hn0
     imodintro
     iexists ρ0
-    isplitl [Hms]
-    · iapply (members_shares (ρ := ρ0) d boot c) $$ Hms
     rw [hnl]
     isplitl []
     · iapply (distribute (·.kind) (fun _ => iprop(True))
@@ -626,8 +623,6 @@ theorem etcd_start (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth = false
         with ⟨%ρ, Ho, #Ha⟩
       imodintro
       iexists ρ
-      isplitl [Hms]
-      · iapply (members_shares (ρ := ρ) d boot c) $$ Hms
       isplitl [Ho]
       · iapply (distribute (·.kind) (fun _ => wlShare (Gg := Gg) (ρ := ρ) s eps ns)
           (iprop([∗list] a ∈ eps, leaseMember (Gg := Gg) c.view a)) d.workloads [s.kind] _
@@ -663,8 +658,6 @@ theorem etcd_start (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth = false
       imod hws $$ Hreg Hn Hmem Hetcd with ⟨%ρ, Hw, #Ha⟩
       imodintro
       iexists ρ
-      isplitl [Hms]
-      · iapply (members_shares (ρ := ρ) d boot c) $$ Hms
       isplitl [Hw]
       · iapply (distribute (·.kind) (fun _ => wlShare (Gg := Gg) (ρ := ρ) s eps ns)
           (iprop([∗list] a ∈ eps, leaseMember (Gg := Gg) c.view a)) d.workloads [s.kind] _
@@ -730,8 +723,6 @@ theorem etcd_start (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth = false
       · exact absurd (by rw [h]; decide) hk
     imodintro
     iexists ρ0
-    isplitl [Hms]
-    · iapply (members_shares (ρ := ρ0) d boot c) $$ Hms
     rw [nodeList_nil hn0]
     isplitl [HP]
     · iapply (distribute (·.kind) (pRes (Gg := Gg) (ρ := ρ0) eps c.view)
@@ -741,6 +732,33 @@ theorem etcd_start (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth = false
       · iexact Hlm
       · iexact HP
     · iapply BigSepL.bigSepL_nil.2; iempintro
+
+/-- **The full start** (see the file header): for a well-formed deployment with auth off at the bootstrap log
+`boot` (`BootFacts`) and a receipt budget of at most `2 ^ 60`, from the registry and every address of the deployment
+unset, the remote library's names `ρ` and every machine's share: the members', the orchestrators' and the client
+machines' (`startShares`, indexed as `machines`: `startShares_member`/`_orch`/`_node`). `clusterStartDC`, then
+`etcd_start_stable`. -/
+theorem etcd_start (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth = false) (boot : List LogEntry)
+    (Hbf : BootFacts d boot) (Hrb : receiptBound GF ≤ 2 ^ 60) (hV : Nonempty (client.WEnv GF))
+    (hAs : errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty) :
+    ⊢ regCtx (Gg := Gg) -∗ ([∗list] a ∈ d.addrs, addrUnset (Gg := Gg) a) ={⊤}=∗
+      ∃ ρ : RemoteGS,
+        ([∗list] i ↦ _m ∈ d.members, startShares (Gg := Gg) (ρ := ρ) d boot i) ∗
+        ([∗list] j ↦ _w ∈ d.workloads, startShares (Gg := Gg) (ρ := ρ) d boot (d.members.length + j)) ∗
+        [∗list] n ↦ _x ∈ d.nodeList,
+          startShares (Gg := Gg) (ρ := ρ) d boot (d.members.length + d.workloads.length + n) := by
+  iintro #Hreg Hs
+  simp only [Deployment.addrs]
+  icases BigSepL.bigSepL_append.1 $$ Hs with ⟨Hm, Hn⟩
+  imod (clusterStartDC (G := Gg) d Hd boot Hbf Hrb (lmOf d) (lmOf_revocable_apart Hd) (cmpOf d).1 (cmpOf d).2
+      (cmpOf_bootCfg Hd) (cmpOf_auth Hd)) $$ Hreg Hm
+    with ⟨%c, %Hc, #Hcf, Hetcd, #Hcs, #Hsl, Hms⟩
+  simp only [ha, Bool.false_eq_true, ↓reduceIte]
+  imod (etcd_start_stable d Hd ha boot Hbf Hrb hV hAs c Hc) $$ Hreg Hcf Hetcd Hcs Hsl Hn with ⟨%ρ, HO, HN⟩
+  imodintro
+  iexists ρ
+  iframe HO HN
+  iapply (members_shares (ρ := ρ) d boot c) $$ Hms
 
 end start
 

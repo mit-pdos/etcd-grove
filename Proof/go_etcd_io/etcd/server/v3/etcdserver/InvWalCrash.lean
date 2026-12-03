@@ -761,7 +761,9 @@ invariant's `HistReadOk` (`walReadFacts_of_read`).
 history `Hc` (`walRead Hc = some σ`). (P5-RESTART, option (B), 2026-11-26: until then the post had the
 certificates of every snapshot record of `Hc`, `walHistCerts`, for the image route, which no caller used;
 the body no longer holds those of a restarted history's records.) (Item 3, 2026-11-28) The crashed
-prefix's dangling snapshot records valid (`walDanglingValid`, for the crash image). -/
+prefix's dangling snapshot records valid (`walDanglingValid`, for the crash image). (T7 port, 2026-12-01) The
+callback also sees the prefix's indices within raft's room (`walIdxLe`, the invariant's `HistOkK`, prefix-closed),
+which `walHistH_crash`'s continuation asks since row 3's item 2. -/
 abbrev rnDurK_crash.law : Prop :=
   ∀ (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH GF) (E : CoPset)
     (Φ : WalHist → StorContents → IProp GF),
@@ -774,7 +776,7 @@ abbrev rnDurK_crash.law : Prop :=
           walHistH h Hs true ∗
           ∃ j : Nat, ⌜n ≤ j ∧ j ≤ Hs.length⌝ ∗
             ∀ σ : StorContents, ⌜walRead (Hs.take j) = some σ ∧ walCommitLe (Hs.take j) ∧
-                walCommitMono (Hs.take j)⌝ -∗
+                walCommitMono (Hs.take j) ∧ walIdxLe (2 ^ 61 - 1) (Hs.take j)⌝ -∗
               Φ (Hs.take j) σ) ={E}=∗
       (∃ (S : RaftState) (σ : StorContents) (l : List LogEntry) (Hc : WalHist), Φ Hc σ ∗
         raftState γn.cl id S ∗ nodeVacant γn.cl id ∗

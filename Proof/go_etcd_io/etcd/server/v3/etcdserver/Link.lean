@@ -478,7 +478,6 @@ public import Proof.google_golang_org.protobuf.proto.MarshalPb
 public import Proof.google_golang_org.protobuf.proto.MarshalRole
 public import Proof.google_golang_org.protobuf.proto.MarshalUser
 public import Proof.google_golang_org.protobuf.proto.Size
-public import Proof.google_golang_org.protobuf.proto.SizeMessage
 public import Proof.google_golang_org.protobuf.proto.UnmarshalLease
 public import Proof.google_golang_org.protobuf.proto.UnmarshalPb
 public import Proof.google_golang_org.protobuf.proto.UnmarshalRole
@@ -1239,10 +1238,6 @@ theorem strconv.wp_FormatUint :
 theorem types.ID.wp_String :
     types.ID.String.spec (GF := GF) (hG := hG) :=
   types.ID.String.wp_proof strconv.wp_FormatUint
-
-theorem proto.wp_SizeMessage :
-    proto.SizeMessage.spec (GF := GF) (hG := hG) :=
-  proto.SizeMessage.wp_proof
 
 theorem prometheus.CounterVec.wp_WithLabelValues :
     prometheus.CounterVec.WithLabelValues.spec (GF := GF) (hG := hG) :=

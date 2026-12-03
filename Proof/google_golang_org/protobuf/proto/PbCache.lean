@@ -22,13 +22,17 @@ with message fields). At a type without message fields (`walpb.Record`) the list
 empty and the premise holds (`nestedFresh_nil`): its cached marshal's bytes never read a cache.
 
 This first version has what `walpb.Record`'s methods use (the mode `any`) and the definitions the
-general case is stated in; the modes' ghost state (an `excl` level's points-to, a `frozen` level's
-invariant) comes with the first type with message fields. The generic, persistent form of `frozen`
+general case is stated in. (It said the modes' ghost state would come with the first type with message
+fields; it came first at types without any, as the per-level flag below: `walpb.Record`, raftpb's `Entry`,
+`ConfChangeSingle`, `HardState` and `ConfState`, raft's through `pbMsg`'s carrier class `PbLevelCells`,
+`Proof/go_etcd_io/raft/v3/PbLevelCells.lean`; the first type with a message field to have it is walpb's
+`Snapshot`, 2026-12-03, its carrier holding its conf state's.) The generic, persistent form of `frozen`
 reached by sizing (`pbCacheFresh`, `PbCacheFresh.lean`: every level fresh for good once `proto.Size`
 has walked it) and the specs over it (`proto.SizePbFresh`, `proto.MarshalAppendCachedPb`, `proto.MarshalCachedPb`) are
 design (B), 2026-12-02; theorems since 2026-12-03, `pbCacheFresh` a definition over `PbCodecOk`'s witness. The
 first per-level ghost state is `walpb.Record`'s (`recCacheSt`, `walpb/PbRecord.lean`): a monotone flag in the
-hidden-field invariant, set to the size by a recomputing `PbModelSize`, with the frozen fields that fix it.
+hidden-field invariant, set to the size by any recomputing `PbModelSize` (uncached, or cached reading 0),
+with the frozen fields that fix it.
 -/
 module
 

@@ -35,8 +35,9 @@ variable [sem : go.Semantics]
 def pbN : Namespace := nroot.@"protobuf"
 
 /-- **The size cache's ghost state** (`notes/decisions.md`, "raft's `pbMsg` with a size-cache flag"; as
-walpb's `recCacheSt`): a monotone flag `γ`, unset (`none`, owned by the invariant) until a recomputing
-`PbModelSize` of the frozen level sets it to the size `n` it stored (`some n`, persistent); from then on
+walpb's `recCacheSt`): a monotone flag `γ`, unset (`none`, owned by the invariant) until any recomputing
+`PbModelSize` of the frozen level (an uncached call, or a cached one that reads 0 and recomputes) sets it
+to the size `n` it stored (`some n`, persistent); from then on
 the cache holds `cacheStore n` and the level's visible fields are frozen at a content of size `n` (below
 `2^63`) with the unknown fields `uf` (`pbCells`, the type's carrier, `PbLevelCells.lean`), which every
 later store agrees with. -/
