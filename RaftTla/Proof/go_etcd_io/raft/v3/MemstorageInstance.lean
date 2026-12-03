@@ -65,6 +65,9 @@ variable [MemStorReg GF]
 def memStorRegAuth (M : GMap Loc MemStorNamesRec) : IProp GF :=
   ghostMapAuth (MemStorReg.memStorRegName (GF := GF)) 1 M
 
+section cells
+omit [MemStorReg GF]
+
 /-- **A storage's own cell** (AR-10 graceful, 2026-12-03): its `callStats.initialState` counter, which
 `InitialState` increments without the lock and which `memStorMeta` owns wholly. Owning it, a storage is
 told apart from every other storage whose cell one owns (`memStorCell_excl`). -/
@@ -153,6 +156,8 @@ theorem memStorMeta_cell (ms : Loc) (γs : MemStorNames) (hs : HardStateM) :
   iNamed H
   iexists n
   iexact Hcs_initialState
+
+end cells
 
 /-- The `MemoryStorage` `ms` has the names `γs` (persistent). -/
 def memStorReg (ms : Loc) (γs : MemStorNames) : IProp GF :=
