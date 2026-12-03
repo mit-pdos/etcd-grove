@@ -8,7 +8,9 @@ bootstrap restart S4-A translated (`Code/go_etcd_io/etcd/server/v3/etcdserver/ap
 `etc/tcb-baseline.txt` and the collections `server`, `snapshot`, `etcd-dist`, `putget-dist`, `k8s-dist`,
 `etcd-all-single-process`, `k8s-all-single-process`.
 
-**State: STOPPED at the plan (step 1).** The proof needs things the task's rules reserve for a decision
+**State (2026-12-03, second stop): the coordinator ruled on B1-B4 (below, "Rulings"); R-B2's first
+check found that moving `downgradeInfo` into `rcLockInv` makes the bootstrap axioms claim more, so the
+work stopped again for that decision.** First stop: at the plan (step 1). The proof needs things the task's rules reserve for a decision
 (new axioms, a change to trusted text, or a change to the lock invariant that the bootstrap axioms'
 posts and the bootstrap-restart session's files name). Nothing was proved; no Lean file changed. The
 needs are listed under "Blockers"; the plan below is what a proof does once they are decided.
@@ -115,6 +117,43 @@ backend's `UnsafeForEach` and a JSON decoder of `Member` (membership has `jdecMe
   so no trust change), and the write lock's protocol in `CapPool.lean`'s thread pool.
 
 Without B1-B3, translating and proving B4 alone does not retire the axiom, so none of it was started.
+
+## Rulings (coordinator-E, #50 7368130712) and where they stand
+
+- **R-B1**: define `memBucketsOk` as the four decidable facts, retire the opaque, fresh `axiom` review of
+  `clusterImageOk_restModel` against the new meaning, packet item here. Not started (ordered after
+  R-B4/R-B3's translation).
+- **R-B2**: put `downgradeInfo` into `rcLockInv`, **first checking** whether the bootstrap axioms' posts
+  already hand over the field (then a reorganization); stop if the move makes any axiom claim more.
+  **Checked (2026-12-03): it would, so STOPPED here, reported.**
+  - No axiom's post hands over `c.downgradeInfo` separately. The field appears only in the builders'
+    predicates (`clusterOwned`, `Build.lean:105`; `clusterBuilt`, `BootParts.lean:386`;
+    `clusterBuiltR`, `BootRestartParts.lean:75`) and in `Recover.specFolded`'s owned case (PROPOSED, no
+    axiom). `bootOk`/`bootOkR` have no row for it.
+  - `Finalize` (proved) **drops** it: the first-start arm discards it in `icases Hcb with ⟨…, Hrmm, -, -,
+    -, Hvc⟩` (`bootstrappedCluster__Finalize.lean:75`), the restart arm leaves `Hdg` unused after
+    `Recover.specFolded` (`:359-363`). So it is not a reorganization.
+  - Adding it to `rcLockInv` strengthens `isRaftCluster`, which is `bootOk`'s `Hrc`
+    (`InvBoot.lean:364`) and so the post of the axioms `bootstrap.wp_proofOne`, `wp_proofRestart`,
+    `wp_proofUnserved`, `wp_proof_dist`: each would claim, in addition, that the cluster's lock owns
+    `c.downgradeInfo ↦ dp` with its content (`nil`, or a `DowngradeInfo`). It is true of Go in the
+    same sense as AR-8's half (the code making the cluster, `Finalize`, would build exactly this, and
+    `Finalize` is proved), but it is a stronger claim. It also changes what the axiom
+    `membership.RaftCluster.String.wp_proof` relies on through the lock (its pre's `isRaftCluster`;
+    `String` does not touch the field).
+  - What the move needs if approved: `rcLockInv` (and `rcLockInvG`) gain `∃ dp, downgradeInfo ↦ dp ∗
+    (⌜dp = null⌝ ∨ ∃ di, dp ↦ di)`; `rcLockInv_boot` and `rcVerSlot_recovered`'s callers in `Finalize`
+    pass `Hdg` (a one-line change in each arm, in the S5 session's file); the first-start arm's
+    `rcLockInv_boot` takes the field; every proof that opens the lock and closes it again carries it
+    (they frame it; the ones that destructure `rcLockInv` by name need one more pattern).
+- **R-B3**: option (b), jsongen's same-package mode on `membership.Member`. Checked: **already done**,
+  #24 J3 (2026-11-23): `etc/goose.py`'s etcd project has `jsonmodel_roots` for `Member`,
+  `RaftAttributes`, `Attributes`, `ConfigChangeContext`, and `Member.JSONModelUnmarshal` is translated
+  (`Code/.../membership.lean:2048`); the decoder of a `Member` inside `ConfigChangeContext` is proved
+  (`jdecMember_ConfigChangeContext`). So `Member` is in jsongen's subset; what is left is translating
+  `readMembersFromBackend`/`snapshotmeta.ReadMembers` and proving them over the model's `json.Unmarshal`
+  (a standalone `Member.JSONModelUnmarshal` spec, from the existing `jdecMember` pieces). Not started.
+- **R-B4**: translate and prove the four callees. Not started.
 
 ## If decided
 
