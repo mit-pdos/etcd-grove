@@ -95,6 +95,24 @@ TYPES_ETCD = [
     # (#37 S4.3 batch D)
     ("etcdserverpb.LeaseLeasesRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.LeaseLeasesRequest", "EtcdPb.leaseLeasesReqSchema"),
     ("etcdserverpb.LeaseStatus", "go.etcd.io/etcd/api/v3/etcdserverpb.LeaseStatus", "EtcdPb.leaseStatusSchema"),
+    ("etcdserverpb.LeaseLeasesResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.LeaseLeasesResponse", "EtcdPb.leaseLeasesRespSchema"),
+    ("etcdserverpb.LeaseTimeToLiveResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.LeaseTimeToLiveResponse", "EtcdPb.leaseTTLRespSchema"),
+    ("etcdserverpb.AuthenticateRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.AuthenticateRequest", "EtcdPb.authenticateReqSchema"),
+    ("etcdserverpb.AuthenticateResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.AuthenticateResponse", "EtcdPb.authenticateRespSchema"),
+    ("etcdserverpb.AuthRoleAddRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.AuthRoleAddRequest", "EtcdPb.authRoleAddReqSchema"),
+    ("etcdserverpb.AuthUserAddRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.AuthUserAddRequest", "EtcdPb.authUserAddReqSchema"),
+    ("authpb.UserAddOptions", "go.etcd.io/etcd/api/v3/authpb.UserAddOptions", "EtcdPb.userAddOptsSchema"),
+    ("etcdserverpb.AuthEnableRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.AuthEnableRequest", "EtcdPb.authEnableReqSchema"),
+    ("etcdserverpb.AuthEnableResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.AuthEnableResponse", "EtcdPb.authEnableRespSchema"),
+    ("etcdserverpb.AuthDisableResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.AuthDisableResponse", "EtcdPb.authDisableRespSchema"),
+    ("etcdserverpb.AuthUserDeleteResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.AuthUserDeleteResponse", "EtcdPb.authUserDeleteRespSchema"),
+    ("etcdserverpb.AuthUserChangePasswordResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.AuthUserChangePasswordResponse", "EtcdPb.authUserChangePasswordRespSchema"),
+    ("etcdserverpb.AuthUserGrantRoleResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.AuthUserGrantRoleResponse", "EtcdPb.authUserGrantRoleRespSchema"),
+    ("etcdserverpb.AuthUserRevokeRoleResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.AuthUserRevokeRoleResponse", "EtcdPb.authUserRevokeRoleRespSchema"),
+    ("etcdserverpb.AuthRoleDeleteResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.AuthRoleDeleteResponse", "EtcdPb.authRoleDeleteRespSchema"),
+    ("etcdserverpb.AuthRoleGrantPermissionResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.AuthRoleGrantPermissionResponse", "EtcdPb.authRoleGrantPermissionRespSchema"),
+    ("etcdserverpb.AuthRoleRevokePermissionResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.AuthRoleRevokePermissionResponse", "EtcdPb.authRoleRevokePermissionRespSchema"),
+    ("etcdserverpb.LeaseCheckpointResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.LeaseCheckpointResponse", "EtcdPb.leaseCheckpointRespSchema"),
 ]
 
 # The targets: name -> (file, types, whether it writes `pbSchemaOf`).

@@ -529,6 +529,48 @@ spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseLeasesRequest__PbModelSize.le
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseStatus__PbModelAppend.lean LeaseStatus.PbModelAppend.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseStatus__PbModelSize.lean LeaseStatus.PbModelSize.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseStatus__PbModelSize.lean LeaseStatus.PbModelSize.specOwned 1
+# AuthEnableRequest (no field): LeaseLeasesRequest's. AuthEnableResponse, AuthDisableResponse, AuthUserDeleteResponse,
+# AuthUserChangePasswordResponse, AuthUserGrantRoleResponse, AuthUserRevokeRoleResponse, AuthRoleDeleteResponse,
+# AuthRoleGrantPermissionResponse, AuthRoleRevokePermissionResponse, LeaseCheckpointResponse (Header only):
+# AuthUserAddResponse's (batch A's one-sub-message argument), the files renamed.
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthEnableRequest__PbModelAppend.lean AuthEnableRequest.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthEnableRequest__PbModelSize.lean AuthEnableRequest.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthEnableRequest__PbModelSize.lean AuthEnableRequest.PbModelSize.specOwned 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthEnableResponse__PbModelAppend.lean AuthEnableResponse.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthEnableResponse__PbModelSize.lean AuthEnableResponse.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthEnableResponse__PbModelSize.lean AuthEnableResponse.PbModelSize.specOwned 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthDisableResponse__PbModelAppend.lean AuthDisableResponse.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthDisableResponse__PbModelSize.lean AuthDisableResponse.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthDisableResponse__PbModelSize.lean AuthDisableResponse.PbModelSize.specOwned 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthUserDeleteResponse__PbModelAppend.lean AuthUserDeleteResponse.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthUserDeleteResponse__PbModelSize.lean AuthUserDeleteResponse.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthUserDeleteResponse__PbModelSize.lean AuthUserDeleteResponse.PbModelSize.specOwned 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthUserChangePasswordResponse__PbModelAppend.lean AuthUserChangePasswordResponse.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthUserChangePasswordResponse__PbModelSize.lean AuthUserChangePasswordResponse.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthUserChangePasswordResponse__PbModelSize.lean AuthUserChangePasswordResponse.PbModelSize.specOwned 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthUserGrantRoleResponse__PbModelAppend.lean AuthUserGrantRoleResponse.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthUserGrantRoleResponse__PbModelSize.lean AuthUserGrantRoleResponse.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthUserGrantRoleResponse__PbModelSize.lean AuthUserGrantRoleResponse.PbModelSize.specOwned 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthUserRevokeRoleResponse__PbModelAppend.lean AuthUserRevokeRoleResponse.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthUserRevokeRoleResponse__PbModelSize.lean AuthUserRevokeRoleResponse.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthUserRevokeRoleResponse__PbModelSize.lean AuthUserRevokeRoleResponse.PbModelSize.specOwned 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleDeleteResponse__PbModelAppend.lean AuthRoleDeleteResponse.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleDeleteResponse__PbModelSize.lean AuthRoleDeleteResponse.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleDeleteResponse__PbModelSize.lean AuthRoleDeleteResponse.PbModelSize.specOwned 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleGrantPermissionResponse__PbModelAppend.lean AuthRoleGrantPermissionResponse.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleGrantPermissionResponse__PbModelSize.lean AuthRoleGrantPermissionResponse.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleGrantPermissionResponse__PbModelSize.lean AuthRoleGrantPermissionResponse.PbModelSize.specOwned 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleRevokePermissionResponse__PbModelAppend.lean AuthRoleRevokePermissionResponse.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleRevokePermissionResponse__PbModelSize.lean AuthRoleRevokePermissionResponse.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleRevokePermissionResponse__PbModelSize.lean AuthRoleRevokePermissionResponse.PbModelSize.specOwned 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseCheckpointResponse__PbModelAppend.lean LeaseCheckpointResponse.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseCheckpointResponse__PbModelSize.lean LeaseCheckpointResponse.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseCheckpointResponse__PbModelSize.lean LeaseCheckpointResponse.PbModelSize.specOwned 1
+# LeaseLeasesResponse (Header, repeated LeaseStatus): DeleteRangeResponse's nested argument, unchanged (its files
+# without the varint, the elements LeaseStatus, frozen as KeyValue's are).
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseLeasesResponse__PbModelAppend.lean LeaseLeasesResponse.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseLeasesResponse__PbModelSize.lean LeaseLeasesResponse.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseLeasesResponse__PbModelSize.lean LeaseLeasesResponse.PbModelSize.specOwned 1
 # (#37 S5, branch pb37-cb) the specs of QuePaxa's client.ClientBatch and ClientBatch_SingleMessage generated
 # PbModelSize/PbModelAppend: specs of the methods (proved), no other caller but pbClientBatchC_codecOk and each other.
 # Both size specs refuse cached = true without the witness (`cached = true -> fr = true`), which covers the level's
