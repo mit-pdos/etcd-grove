@@ -8,7 +8,7 @@ modules of `row3-reader/2026-11-28` (`8c61990f29`) onto `lean` (`dc0999fbb2`), t
 
 ## START HERE (handoff)
 
-**Current: § "P3-2" at the end (`memberGen_boot.law` proved); older: § "P4-6" at the end (decision applied; image split; STOPPED at the crash-aware `MainLogger` run), § "P4-5" (two-step restart phase; restart slot alloc), § "P4-4" (option 1 done; fresh boot slot; STOPPED at the restart slot), § "P4-3" (P4 restated), § "P4-2" (gap 2 closed; P4's plan), § "CS-9" ((B') in Lean; STOPPED on `(h.r, h.jr) ∈ h.R`), § "CS-8" (the crash-aware law in Lean), § "CS-7", § "P4-1", § "CS-1" (the one-spec plan), § "TM-1" (state), § "T1-1".** (The bullets below are MG-1's, superseded.)
+**Current: § "K-2" at the end (the open record out of the keep slot; `KeepB`/`KeepBc` defined); before it § "P3-2" (`memberGen_boot.law` proved); older: § "P4-6" at the end (decision applied; image split; STOPPED at the crash-aware `MainLogger` run), § "P4-5" (two-step restart phase; restart slot alloc), § "P4-4" (option 1 done; fresh boot slot; STOPPED at the restart slot), § "P4-3" (P4 restated), § "P4-2" (gap 2 closed; P4's plan), § "CS-9" ((B') in Lean; STOPPED on `(h.r, h.jr) ∈ h.R`), § "CS-8" (the crash-aware law in Lean), § "CS-7", § "P4-1", § "CS-1" (the one-spec plan), § "TM-1" (state), § "T1-1".** (The bullets below are MG-1's, superseded.)
 
 - Committed, checked (`etc/lean-check.py -a`, 0 errors): `crash/MemberGen.lean` (ported unchanged) and
   `crash/ClusterStartC.lean` (new: `memberPcD` and its pieces, moved verbatim from `MemberCrashBoot.lean`, and the
@@ -1502,3 +1502,41 @@ laws) was possible with less change). Nothing uses it yet; nothing added to the 
   then P6's hypotheses, `hNS` (A's crash-aware `NewServer`), `hServe` (a proof or a decision for `specCanon`), S5 for
   `hCrashC`. Gap 2 (§ P4-34/35: binder keeps let `False` keeps satisfy `hcrash` trivially) stays until T10 fixes them.
 - No `sorry`, axiom or opaque added. Checked: full build `20261203-041940-255502` green; `etc/tier-check.py --check` ok; `etc/tcb-report.py --check` (370/0/89).
+
+## K-2 (2026-12-03, agent K-2 of etcd-grove-03): the open record out of the keep slot; the concrete keeps defined
+
+**START HERE.**
+- **(a) done** (`60d40b0901`; decided by etcd-grove-03, K-1's proposal): `memberKbOf` and `memberKeepR` no longer
+  own `dbCrashKeep k.γb k.i0 k.Dl k.Dn` (it clashed with the running backend's `cmtInvK`). `memberKeepRc` is gone:
+  the stopped keep is `memberKeepR` at `KeepBc`, through the new `memberKeepRK C cfg id KB L` (cluster facts, `£ 1`,
+  `memberKeepR … (KB L)`), which `memberKeepS`'s middle disjunct now is. The restart script is one lemma,
+  `memberKeepR_crash_law_holds` (`MemberBoot.lean`: any `KB` with `bkImage.memberBackend.law cfg id KB`);
+  `memberGen_crash_law_holds` (moved from `MemberCrash.lean`) takes `hB : memberBackend.law cfg id KeepB` in place of
+  `hB1`/`hB1n`, and `memberGenS_crash_law_holds` (P6) takes `hB` and `hBc`. Retired (no user left):
+  `memberImage.law` (its B2/B3 bounds were false in some runs: K-1 §4.1's vacuity is gone from P6),
+  `memberDbNamed.law`, `memberImageB`, `memberImageBoot`, `memberImageRows`, `crashImage_of`. A
+  (`etcdBootCOff_holds`) unchanged: `hcrash` is its hypothesis. **No law text changed**: `NewServer.crashAware_dist.law`
+  takes `Kb`/`Kbc` as parameters, so its keep rows were not reached. Full build `20261203-043403-315762`, TCB
+  370/0/89, tier ok.
+- **(b) done** (next commit): new defs module `crash/BackendKeep.lean` (namespace `bkImage`; in `crash/`, not `es/`:
+  `bkPayload` is `crash/BackendImage.lean`'s and nothing in `es/` names the keeps yet; `hNS`'s spec module can import a
+  defs module): `srvKB k Dl Dn` (`bkPayload` ∗ `∃ c, monoNatAuthOwn k.γm 1 c`), `srvDbName k` (`∃ h, osNames k.J
+  (.only ["db"]) 1 h ∗ nameCrash h k.J "db" (durNamed k.i0)`: the claim is included, as `fileAtCrashF` holds it,
+  since `nameCrash_crash` needs it), `KeepBc L k := fileHoldsMDur k.i0 k.Dn ∗ srvKB k k.Dn k.Dn ∗ srvDbName k`, and
+  `KeepB L k` at the statement level: `∃ γ P W Pk γt, ⌜γ.db = k.γb⌝ ∗ inv cmtN (cmtBodyK γ P W Pk k.i0 (srvKB k) ∨
+  (crashed ∗ token γt)) ∗ token γt ∗ srvDbName k` (the `cmtInvKc` shape inlined; the backend's own `cmtInvK` untouched).
+  Not used yet (A and P6 still at binders, as briefed). Build `20261203-043937-335803`.
+- **Forms decided**: `srvDbName` holds the `osNames` claim (K-1's sketch had only the promise); `srvKB`'s counter has no
+  bound yet (K-1's `bkFloor` row is undefined: `snapRowB2` allows `c = σ.b + 1 > i + 1` in the received-snapshot
+  window, so the bound belongs with `hBc`'s design, in the payload or in the snapshot directory's invariant).
+- **Finding for the next step (design, not Lean-false yet)**: the backend's `BMode.crash i0 KB` requires `kbStepK KB`
+  (`KB Dl Dn ⊢ |==> KB (if S = Dn then Dl else Dn) S` for EVERY `S`), which `srvKB` cannot satisfy (`□ bkImgAny S`
+  for an arbitrary `S`). So `hNS` cannot open the backend in crash mode at `srvKB` until `BMode` takes T10's
+  `kbStep.law KB CV` (with the batch lock's view `CV S`) instead of `kbStepK`: a backend change to add to the
+  `cmtInvKc` plan.
+- **Plan for `cmtInvKc`** (sized from K-1: 300-800 lines, backend-internal): (1) in `bk/InvBackend.lean` define
+  `cmtInvKc γ P W Pk i0 KB γt L := inv cmtN (cmtBodyK … ∨ crashed ∗ token γt)` and make `BMode.crash` carry `γt`
+  (or a generation) and `kbStep.law`-with-`CV`; (2) every opener of `cmtInvK` (`grep -n cmtInvK bk/`) refutes the new
+  side with `notCrashed` of its generation (check each spec has it in scope; the risk K-1 named); (3) `KeepB` then
+  uses `cmtInvKc` by name. Then: `hBc` at `KeepBc` (~200-300), the open case of `memberBackend.law` at `KeepB`
+  (~300-400), and restate A/P6 at the concrete keeps.
