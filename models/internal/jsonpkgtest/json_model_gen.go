@@ -31,7 +31,7 @@ func (jr *Rec) JSONModelMarshalPtr(v any) ([]byte, error) {
 	if x == nil {
 		return jsoncodec.AppendRaw(make([]byte, 0), "null"), nil
 	}
-	b, err := jenc_Rec(make([]byte, 0), *x, 0)
+	b, err := jencA_Rec(make([]byte, 0), x, 0)
 	if err != nil {
 		return nil, err
 	}
@@ -80,7 +80,7 @@ func (jr *Ctx) JSONModelMarshalPtr(v any) ([]byte, error) {
 	if x == nil {
 		return jsoncodec.AppendRaw(make([]byte, 0), "null"), nil
 	}
-	b, err := jenc_Ctx(make([]byte, 0), *x, 0)
+	b, err := jencA_Ctx(make([]byte, 0), x, 0)
 	if err != nil {
 		return nil, err
 	}
@@ -103,6 +103,55 @@ func (jr *Ctx) JSONModelUnmarshal(data []byte, v any) error {
 	}
 	var err error
 	jdec_Ctx(data, 0, p, &err)
+	return err
+}
+
+// JSONModelMarshal is encoding/json's Marshal of a Batch (the encoding/json model's per-type
+// dispatch, model.go; a model build only).
+func (jr Batch) JSONModelMarshal(v any) ([]byte, error) {
+	x, ok := v.(Batch)
+	if !ok {
+		jsoncodec.Stuck() // MODEL: not modelled (stuck): json model: JSONModelMarshal of a value of another type than Batch (a method promoted through embedding)
+	}
+	b, err := jenc_Batch(make([]byte, 0), x, 0)
+	if err != nil {
+		return nil, err
+	}
+	return b, nil
+}
+
+// JSONModelMarshalPtr is encoding/json's Marshal of a *Batch (nil: null).
+func (jr *Batch) JSONModelMarshalPtr(v any) ([]byte, error) {
+	x, ok := v.(*Batch)
+	if !ok {
+		jsoncodec.Stuck() // MODEL: not modelled (stuck): json model: JSONModelMarshalPtr of a value of another type than Batch (a method promoted through embedding)
+	}
+	if x == nil {
+		return jsoncodec.AppendRaw(make([]byte, 0), "null"), nil
+	}
+	b, err := jenc_Batch(make([]byte, 0), *x, 0)
+	if err != nil {
+		return nil, err
+	}
+	return b, nil
+}
+
+// JSONModelUnmarshal is encoding/json's Unmarshal into a *Batch: a syntax error, nothing decoded,
+// unless data is one valid JSON value with whitespace around it (as the model's Unmarshal
+// checks before a codec); an error for a nil pointer; else the decoding.
+func (jr *Batch) JSONModelUnmarshal(data []byte, v any) error {
+	p, ok := v.(*Batch)
+	if !ok {
+		jsoncodec.Stuck() // MODEL: not modelled (stuck): json model: JSONModelUnmarshal of a value of another type than Batch (a method promoted through embedding)
+	}
+	if !jsoncodec.Valid(data) {
+		return &jsoncodec.Error{Msg: "invalid JSON input"}
+	}
+	if p == nil {
+		return &jsoncodec.Error{Msg: "Unmarshal(nil *Batch)"}
+	}
+	var err error
+	jdec_Batch(data, 0, p, &err)
 	return err
 }
 
@@ -271,14 +320,33 @@ func jencAny(b []byte, v any, d uint64) ([]byte, error) {
 		if x == nil {
 			return jsoncodec.AppendRaw(b, "null"), nil
 		}
-		return jenc_Rec(b, *x, d)
+		return jencA_Rec(b, x, d)
 	case Ctx:
 		return jenc_Ctx(b, x, d)
 	case *Ctx:
 		if x == nil {
 			return jsoncodec.AppendRaw(b, "null"), nil
 		}
-		return jenc_Ctx(b, *x, d)
+		return jencA_Ctx(b, x, d)
+	case []Rec:
+		return jenc_S_Rec(b, x, d)
+	case *[]Rec:
+		if x == nil {
+			return jsoncodec.AppendRaw(b, "null"), nil
+		}
+		return jenc_S_Rec(b, *x, d)
+	case **Rec:
+		if x == nil {
+			return jsoncodec.AppendRaw(b, "null"), nil
+		}
+		return jenc_P_Rec(b, *x, d)
+	case Batch:
+		return jenc_Batch(b, x, d)
+	case *Batch:
+		if x == nil {
+			return jsoncodec.AppendRaw(b, "null"), nil
+		}
+		return jenc_Batch(b, *x, d)
 	case token:
 		return jenc_token(b, x, d)
 	case *token:
@@ -666,6 +734,61 @@ func jenc_Rec(b []byte, v Rec, d uint64) ([]byte, error) {
 	return append(b, '}'), nil
 }
 
+// jencA_Rec appends the encoding of the Rec at *p (addressable: only its encoded fields are read, in place; their pointer-receiver MarshalJSON methods are called).
+func jencA_Rec(b []byte, p *Rec, d uint64) ([]byte, error) {
+	if d >= jsoncodec.MaxDepth {
+		return b, jsonDepthErr()
+	}
+	var err error
+	_ = err
+	b = append(b, '{')
+	first := true
+	_ = first
+	if !first {
+		b = append(b, ',')
+	}
+	first = false
+	b = jsoncodec.AppendRaw(b, "\"id\":")
+	b = jsoncodec.AppendUint(b, uint64(p.ID))
+	if len(p.Attrs.URLs) != 0 {
+		if !first {
+			b = append(b, ',')
+		}
+		first = false
+		b = jsoncodec.AppendRaw(b, "\"urls\":")
+		b, err = jenc_S_string(b, p.Attrs.URLs, d+1)
+		if err != nil {
+			return b, err
+		}
+	}
+	if bool(p.Attrs.Learner) {
+		if !first {
+			b = append(b, ',')
+		}
+		first = false
+		b = jsoncodec.AppendRaw(b, "\"isLearner\":")
+		b = jsoncodec.AppendBool(b, bool(p.Attrs.Learner))
+	}
+	if !first {
+		b = append(b, ',')
+	}
+	first = false
+	b = jsoncodec.AppendRaw(b, "\"name\":")
+	b = jsoncodec.AppendString(b, string(p.Name))
+	if p.Next != nil {
+		if !first {
+			b = append(b, ',')
+		}
+		first = false
+		b = jsoncodec.AppendRaw(b, "\"next\":")
+		b, err = jenc_P_Attrs(b, p.Next, d+1)
+		if err != nil {
+			return b, err
+		}
+	}
+	return append(b, '}'), nil
+}
+
 // jdec_Rec decodes the value at b[i:] (valid JSON, after whitespace) into *p as real
 // encoding/json does; the first error is kept in *e. It returns the index after the value.
 func jdec_Rec(b []byte, i uint64, p *Rec, e *error) uint64 {
@@ -847,6 +970,67 @@ func jenc_Ctx(b []byte, v Ctx, d uint64) ([]byte, error) {
 	return append(b, '}'), nil
 }
 
+// jencA_Ctx appends the encoding of the Ctx at *p (addressable: only its encoded fields are read, in place; their pointer-receiver MarshalJSON methods are called).
+func jencA_Ctx(b []byte, p *Ctx, d uint64) ([]byte, error) {
+	if d >= jsoncodec.MaxDepth {
+		return b, jsonDepthErr()
+	}
+	var err error
+	_ = err
+	b = append(b, '{')
+	first := true
+	_ = first
+	if !first {
+		b = append(b, ',')
+	}
+	first = false
+	b = jsoncodec.AppendRaw(b, "\"id\":")
+	b = jsoncodec.AppendUint(b, uint64(p.Rec.ID))
+	if len(p.Rec.Attrs.URLs) != 0 {
+		if !first {
+			b = append(b, ',')
+		}
+		first = false
+		b = jsoncodec.AppendRaw(b, "\"urls\":")
+		b, err = jenc_S_string(b, p.Rec.Attrs.URLs, d+1)
+		if err != nil {
+			return b, err
+		}
+	}
+	if bool(p.Rec.Attrs.Learner) {
+		if !first {
+			b = append(b, ',')
+		}
+		first = false
+		b = jsoncodec.AppendRaw(b, "\"isLearner\":")
+		b = jsoncodec.AppendBool(b, bool(p.Rec.Attrs.Learner))
+	}
+	if !first {
+		b = append(b, ',')
+	}
+	first = false
+	b = jsoncodec.AppendRaw(b, "\"name\":")
+	b = jsoncodec.AppendString(b, string(p.Rec.Name))
+	if p.Rec.Next != nil {
+		if !first {
+			b = append(b, ',')
+		}
+		first = false
+		b = jsoncodec.AppendRaw(b, "\"next\":")
+		b, err = jenc_P_Attrs(b, p.Rec.Next, d+1)
+		if err != nil {
+			return b, err
+		}
+	}
+	if !first {
+		b = append(b, ',')
+	}
+	first = false
+	b = jsoncodec.AppendRaw(b, "\"isPromote\":")
+	b = jsoncodec.AppendBool(b, bool(p.Promote))
+	return append(b, '}'), nil
+}
+
 // jdec_Ctx decodes the value at b[i:] (valid JSON, after whitespace) into *p as real
 // encoding/json does; the first error is kept in *e. It returns the index after the value.
 func jdec_Ctx(b []byte, i uint64, p *Ctx, e *error) uint64 {
@@ -984,6 +1168,186 @@ func jdecMember_Ctx(b []byte, i uint64, key string, p *Ctx, e *error) uint64 {
 		} else if st == jsoncodec.TypeErr {
 			jsonSetErr(e)
 		}
+		return k
+	}
+	return jsoncodec.ValueEnd(b, jsoncodec.SkipSpace(b, i))
+}
+
+// jenc_S_Rec appends the encoding of a []Rec inside d arrays and objects, unaddressable.
+func jenc_S_Rec(b []byte, v []Rec, d uint64) ([]byte, error) {
+	if v == nil {
+		return jsoncodec.AppendRaw(b, "null"), nil
+	}
+	if d >= jsonCycleDepth {
+		jsoncodec.Stuck() // MODEL: not modelled (stuck): json model: a slice nested 1000 deep (encoding/json's cycle detection)
+	}
+	var err error
+	_ = err
+	b = append(b, '[')
+	for i := range v {
+		if i > 0 {
+			b = append(b, ',')
+		}
+		b, err = jencA_Rec(b, &v[i], d+1)
+		if err != nil {
+			return b, err
+		}
+	}
+	return append(b, ']'), nil
+}
+
+// jdec_S_Rec decodes the value at b[i:] (valid JSON, after whitespace) into *p as real
+// encoding/json does; the first error is kept in *e. It returns the index after the value.
+func jdec_S_Rec(b []byte, i uint64, p *[]Rec, e *error) uint64 {
+	j, c := jsoncodec.At(b, i)
+	if c == 'n' {
+		*p = nil
+		return j + 4
+	}
+	if c != '[' {
+		jsonSetErr(e)
+		return jsoncodec.ValueEnd(b, j)
+	}
+	empty, k := jsoncodec.Empty(b, j)
+	if empty {
+		*p = make([]Rec, 0)
+		return k
+	}
+	if *p != nil {
+		jsoncodec.Stuck() // MODEL: not modelled (stuck): json model: decoding a non-empty array into a non-nil slice
+	}
+	s := make([]Rec, 0)
+	for {
+		var z Rec
+		s = append(s, z)
+		n := len(s) - 1
+		i := k
+		k = jdec_Rec(b, i, &s[n], e)
+		more, k2 := jsoncodec.Next(b, k)
+		k = k2
+		if !more {
+			*p = s
+			return k
+		}
+	}
+}
+
+// jenc_P_Rec appends the encoding of a *Rec inside d arrays and objects, unaddressable.
+func jenc_P_Rec(b []byte, v *Rec, d uint64) ([]byte, error) {
+	if v == nil {
+		return jsoncodec.AppendRaw(b, "null"), nil
+	}
+	if d >= jsonCycleDepth {
+		jsoncodec.Stuck() // MODEL: not modelled (stuck): json model: a pointer nested 1000 deep (encoding/json's cycle detection)
+	}
+	var err error
+	_ = err
+	b, err = jencA_Rec(b, v, d)
+	if err != nil {
+		return b, err
+	}
+	return b, nil
+}
+
+// jdec_P_Rec decodes the value at b[i:] (valid JSON, after whitespace) into *p as real
+// encoding/json does; the first error is kept in *e. It returns the index after the value.
+func jdec_P_Rec(b []byte, i uint64, p **Rec, e *error) uint64 {
+	j, c := jsoncodec.At(b, i)
+	if c == 'n' {
+		*p = nil
+		return j + 4
+	}
+	if *p == nil {
+		*p = new(Rec)
+	}
+	q := *p
+	var k uint64
+	k = jdec_Rec(b, i, q, e)
+	return k
+}
+
+// jenc_Batch appends the encoding of a Batch inside d arrays and objects, unaddressable.
+func jenc_Batch(b []byte, v Batch, d uint64) ([]byte, error) {
+	if d >= jsoncodec.MaxDepth {
+		return b, jsonDepthErr()
+	}
+	var err error
+	_ = err
+	b = append(b, '{')
+	first := true
+	_ = first
+	if !first {
+		b = append(b, ',')
+	}
+	first = false
+	b = jsoncodec.AppendRaw(b, "\"recs\":")
+	b, err = jenc_S_Rec(b, v.Recs, d+1)
+	if err != nil {
+		return b, err
+	}
+	if v.Ptr != nil {
+		if !first {
+			b = append(b, ',')
+		}
+		first = false
+		b = jsoncodec.AppendRaw(b, "\"ptr\":")
+		b, err = jenc_P_Rec(b, v.Ptr, d+1)
+		if err != nil {
+			return b, err
+		}
+	}
+	return append(b, '}'), nil
+}
+
+// jdec_Batch decodes the value at b[i:] (valid JSON, after whitespace) into *p as real
+// encoding/json does; the first error is kept in *e. It returns the index after the value.
+func jdec_Batch(b []byte, i uint64, p *Batch, e *error) uint64 {
+	j, c := jsoncodec.At(b, i)
+	if c == 'n' {
+		return j + 4
+	}
+	if c != '{' {
+		jsonSetErr(e)
+		return jsoncodec.ValueEnd(b, j)
+	}
+	empty, k := jsoncodec.Empty(b, j)
+	if empty {
+		return k
+	}
+	for {
+		key, v := jsoncodec.Member(b, k)
+		k = jdecMember_Batch(b, v, key, p, e)
+		more, k2 := jsoncodec.Next(b, k)
+		k = k2
+		if !more {
+			return k
+		}
+	}
+}
+
+// jdecMember_Batch decodes the value of member key at b[i:] into its field of *p (the
+// field of that JSON name, else the first, breadth-first, whose name equals it ignoring
+// case; else the value is skipped), as real encoding/json does, allocating the nil
+// embedded pointers on the field's path first; it returns the index after the value.
+func jdecMember_Batch(b []byte, i uint64, key string, p *Batch, e *error) uint64 {
+	if key == "recs" {
+		var k uint64
+		k = jdec_S_Rec(b, i, &p.Recs, e)
+		return k
+	}
+	if key == "ptr" {
+		var k uint64
+		k = jdec_P_Rec(b, i, &p.Ptr, e)
+		return k
+	}
+	if jsoncodec.FoldEq(key, "recs") {
+		var k uint64
+		k = jdec_S_Rec(b, i, &p.Recs, e)
+		return k
+	}
+	if jsoncodec.FoldEq(key, "ptr") {
+		var k uint64
+		k = jdec_P_Rec(b, i, &p.Ptr, e)
 		return k
 	}
 	return jsoncodec.ValueEnd(b, jsoncodec.SkipSpace(b, i))

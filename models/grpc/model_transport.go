@@ -876,9 +876,15 @@ func (t *serverTransport) Close(err error) {
 func (t *serverTransport) write(b []byte) error {
 	t.wmu.Lock()
 	_, err := t.conn.Write(b)
+	if err != nil {
+		// MODEL: closed under wmu, so that nothing is written after a failed write (which may have
+		// written part of its frame): grpc-go's bufWriter keeps its first error and writes nothing
+		// after it (internal/transport/http_util.go, bufWriter.Write and flushKeepBuffer), and its
+		// loopy writer stops. Until 2026-12-03 closed after wmu's release.
+		t.conn.Close()
+	}
 	t.wmu.Unlock()
 	if err != nil {
-		t.conn.Close()
 		return connectionError{Desc: fmt.Sprintf("transport: %v", err)}
 	}
 	return nil
@@ -1108,11 +1114,15 @@ func (t *serverTransport) operateHeaders(ctx context.Context, fields []headerFie
 		return nil, false
 	}
 	// Dispatched: final.
-	t.stream = s
-	t.mu.Unlock()
 	if timeoutSet {
 		// The stream ends when its deadline passes (operateHeaders' timer): RST_STREAM CANCEL.
+		// MODEL: armed under t.mu, the callback waiting for s.cancel's update, as grpc-go does
+		// (internal/transport/http2_server.go:602-617). Until 2026-12-03 the timer was armed after
+		// t.mu.Unlock() and s.cancel stored after it, a data race with the callback's and Close's
+		// loads of s.cancel (closeStream; model_deadline_race_test.go).
+		cancelUpdated := make(chan struct{})
 		timer := time.AfterFunc(timeout, func() {
+			<-cancelUpdated
 			s.closeStream(contextErr(context.DeadlineExceeded))
 			t.write(appendReset(nil, errCodeCancel))
 		})
@@ -1121,7 +1131,10 @@ func (t *serverTransport) operateHeaders(ctx context.Context, fields []headerFie
 			cancel()
 			timer.Stop()
 		}
+		close(cancelUpdated)
 	}
+	t.stream = s
+	t.mu.Unlock()
 	return s, true
 }
 

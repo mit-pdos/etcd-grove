@@ -59,6 +59,8 @@ zap_Stack:
 zap_Stringer:
 BackendConfig__mmapSize: 
 backend_New: backend_newBackend
+# (KC-16, 2026-12-02) storage's newBackend's defaults
+backend_DefaultBackendConfig:
 NewHooks: hooks__OnPreCommitUnsafe
 backend__BatchTx: 
 backend__Close: bbolt_DB__Close =bbolt.DB.wp_CloseC

@@ -71,6 +71,28 @@ One entry per defect, newest first, in this format:
   the post stronger; its two callers (`pbRecordC_codecOk`, `proto.modelMarshalCachedRecord`) pass `fr`.
 - **Decision.** Same brief (a strengthening of a method spec; no caller weakened).
 
+## 2026-12-03: `grpc.Server.Serve.wp_proof` false of the translated model: a data race in `operateHeaders`' deadline timer (#81, S3.2 design F1, helper m1)
+
+- **Spec.** The trust-boundary axiom `grpc.Server.Serve.wp_proof` (`Proof/google_golang_org/grpc/Server__Serve.lean`,
+  over `Spec/google_golang_org/grpc/Server__Serve.lean`), whose claim is about the model's `Serve`
+  (`models/grpc`, translated). No spec text changes.
+- **Defect.** The model's `operateHeaders` (`models/grpc/model_transport.go`) set `t.stream = s`, released
+  `t.mu`, then armed the `grpc-timeout` timer (`time.AfterFunc`) and only then stored `s.cancel`. The timer's
+  callback (`closeStream`) and `Close` (through `t.stream`) load `s.cancel` with nothing ordering them after
+  that store: a data race. In GooseLang a load racing a non-atomic store is stuck, so the axiom's post (no
+  thread stuck) is false of the translated model for any client that sends `grpc-timeout`. Not an etcd or
+  grpc-go bug: grpc-go v1.84.0 arms the timer under `t.mu`, its callback waiting on `cancelUpdated`
+  (`internal/transport/http2_server.go:602-617`).
+- **Evidence.** `models/grpc/model_deadline_race_test.go` (`go test -race -run TestDeadlineTimerRace`):
+  on the old model the race detector reports the read in `closeStream` (`model_transport.go:1196`, from the
+  timer's callback) against the write in `operateHeaders` (`:1120`); passes on the fixed model. The
+  design study `/shared/tmp/zeldovich-proving-3/grpc/s6/S32-DESIGN.md` §1 F1, §4.1 E1.
+- **Change.** A model fix (no Lean text): the timer armed under `t.mu` with grpc-go's `cancelUpdated`
+  (`MODEL:` note); with it, F2's: `serverTransport.write` closes the connection under `wmu` after a failed
+  write. The proved laws `endClosedLb`, `close_closed_au`, `write_acc_closed` (`GooseLang/Ext/Net/Proto.lean`)
+  for the latter. Recorded in `notes/axiom-review/grpc-serve-timer-race.md` with the results that rest on
+  the axiom.
+- **Decision.** coordinator-E approved the fix (#81 7370745960). Applied.
 ## 2026-12-03: raftpb `Entry.PbModelSize`'s size premise moved into its post (#37 S3d, helper pb37-h-s3d-enc2)
 
 - **Spec.** `Spec/go_etcd_io/raft/v3/raftpb/Entry__PbModelSize.lean` (a theorem, landed with S3d's encoder
@@ -13583,3 +13605,23 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   `nil` or `insecure`'s `info{CommonAuthInfo{1}}`. Two additions to the text above, for the axiom review:
   `nil` addresses (a weaker claim), and `HasExt netExt` (the net model's `TCPAddr.String` is an operation
   of the net extension; carried in the definition so that no linked theorem gains the instance).
+## 2026-12-02: `storage.openMmapOk` gains `cfg.MemoryMlock' = false`; bbolt's `Open.spec` and `backend.New`'s posts give `boltSyncs`/`dbOpts` (KC-15)
+
+- **Spec.** `Proof/go_etcd_io/etcd/server/v3/storage/InvOpen.lean` (`openMmapOk`, a conjunct of `openPre`, hence of
+  `storage.OpenBackend.spec`'s and `OpenSnapshotBackend.spec`'s pre, and of `bootCfgOk`); `Spec/go_etcd_io/bbolt/Open.lean`
+  (`Open.spec`); `Spec/.../storage/backend/{New,newBackend}.lean` (`newOutM`).
+- **Defect.** (1) `newBackend` sets `bcfg.Mlock = cfg.MemoryMlock`, and `backend.New.spec` (over bbolt's proved `Open`,
+  which does not model `mlock`) needs it false; `openPre` left `MemoryMlock` to the opaque `dbOpensOk`, which no proof
+  can use, so `OpenBackend` was unprovable with its body (KC-14). (2) `OpenBackend`'s plain post gives `dbOpts` (the
+  `DB`'s `NoSync`/`NoGrowSync` false), which neither bbolt's `Open.spec` nor `New`'s post gave.
+- **Evidence.** `notes/k8s-crash-scope.md` § KC-14.
+- **Change.** (1) `openMmapOk cfg` gains `∧ cfg.MemoryMlock' = false` (`openMmapOk_of_quota_zero` and
+  `etcdstart.bootCfgOk_of` take it; every caller discharges it by `rfl` from the workloads' fixed configuration literal,
+  etcd's default; no top-level statement's text changes). (2) bbolt's `Open.spec` takes the options' sync fields
+  (`optsAtNoErrS … sy`: when `sy`, `NoSync` and `NoGrowSync` are off) and its success arm gains
+  `⌜sy = true⌝ -∗ boltSyncs γ` (OptsM records neither field, so the brief's `o.noSync` became the index `sy`);
+  `newOutM` takes `noFsync` and its plain arm is `⌜noFsync = false⌝ -∗ dbOpts γ.db` (stronger posts of `newBackend`
+  and `New`). (3) `openPre`'s pure part gains `cfg.DataDir'.length < 2 ^ 60`, the premise of `cfg.BackendPath()`'s
+  spec (`filepath.Join`'s), which `OpenBackend`'s body calls; both callers (`bootstrapBackend`, `applySnapshot`'s
+  walk) already hold it. Then `storage.OpenBackend` is proved with its body and its axiom deleted.
+- **Decision.** etcd-grove-03, 2026-12-02 (#50). Untrusted; no axiom or `sorry`.

@@ -398,6 +398,10 @@ if git grep -nE '\bJSONModel[A-Za-z]*' -- '*.go' ':!old/' ':!**/json_model_gen.g
   echo "models: Go code other than the generated methods names JSONModel* (above)" >> "$tmp/nm.log"; nm=1
 fi
 (cd models && GOWORK=off gotest -tags netmodel -run '^TestJSON' ./internal/jsonpkgtest/) >> "$tmp/nm.log" 2>&1 || nm=1
+# (jsongen_core.py, READS) the generated methods read only the encoded fields, through the value's
+# address, as encoding/json does: concurrent stores of unexported fields under -race (reads_test.go)
+(cd models && GOWORK=off gotest -race -tags netmodel -run '^TestJSONReads' ./internal/jsonpkgtest/) \
+  >> "$tmp/nm.log" 2>&1 || nm=1
 python3 examples/models/jsonetcd/jsonmodel_forks.py >> "$tmp/nm.log" 2>&1 || nm=1
 # (swiftpaxos-plain, craq-plain, epaxos-plain, gryff-plain, hraft-plain, 2026-12-01) net/rpc codecs of the
 # plain examples (the kits' are kitgen's `codecs`; hraft's driver and its traced deployment: until

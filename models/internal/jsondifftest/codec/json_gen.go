@@ -384,7 +384,7 @@ func jencAny(b []byte, v any, d uint64) ([]byte, error) {
 		if x == nil {
 			return jsoncodec.AppendRaw(b, "null"), nil
 		}
-		return jenc_p_jsondifftest_All(b, *x, d)
+		return jencA_p_jsondifftest_All(b, x, d)
 	}
 	return jencAnyExtra(b, v, d)
 }
@@ -1460,6 +1460,140 @@ func jenc_p_jsondifftest_All(b []byte, v p_jsondifftest.All, d uint64) ([]byte, 
 	first = false
 	b = jsoncodec.AppendRaw(b, "\"a.b:c/d$e\":")
 	b = jsoncodec.AppendString(b, string(v.Punct))
+	return append(b, '}'), nil
+}
+
+// jencA_p_jsondifftest_All appends the encoding of the p_jsondifftest.All at *p (addressable: only its encoded fields are read, in place; their pointer-receiver MarshalJSON methods are called).
+func jencA_p_jsondifftest_All(b []byte, p *p_jsondifftest.All, d uint64) ([]byte, error) {
+	if d >= jsoncodec.MaxDepth {
+		return b, jsonDepthErr()
+	}
+	var err error
+	_ = err
+	b = append(b, '{')
+	first := true
+	_ = first
+	if !first {
+		b = append(b, ',')
+	}
+	first = false
+	b = jsoncodec.AppendRaw(b, "\"I\":")
+	b = jsoncodec.AppendInt(b, int64(p.I))
+	if p.I8 != 0 {
+		if !first {
+			b = append(b, ',')
+		}
+		first = false
+		b = jsoncodec.AppendRaw(b, "\"i8\":")
+		b = jsoncodec.AppendInt(b, int64(p.I8))
+	}
+	if !first {
+		b = append(b, ',')
+	}
+	first = false
+	b = jsoncodec.AppendRaw(b, "\"I16\":")
+	b = jsoncodec.AppendQuotedInt(b, int64(p.I16))
+	if p.I32 != 0 {
+		if !first {
+			b = append(b, ',')
+		}
+		first = false
+		b = jsoncodec.AppendRaw(b, "\"i32\":")
+		b = jsoncodec.AppendQuotedInt(b, int64(p.I32))
+	}
+	if !first {
+		b = append(b, ',')
+	}
+	first = false
+	b = jsoncodec.AppendRaw(b, "\"i-64\":")
+	b = jsoncodec.AppendInt(b, int64(p.I64))
+	if p.U != 0 {
+		if !first {
+			b = append(b, ',')
+		}
+		first = false
+		b = jsoncodec.AppendRaw(b, "\"u\":")
+		b = jsoncodec.AppendQuotedUint(b, uint64(p.U))
+	}
+	if !first {
+		b = append(b, ',')
+	}
+	first = false
+	b = jsoncodec.AppendRaw(b, "\"U16\":")
+	b = jsoncodec.AppendUint(b, uint64(p.U16))
+	if len(p.Name) != 0 {
+		if !first {
+			b = append(b, ',')
+		}
+		first = false
+		b = jsoncodec.AppendRaw(b, "\"name\":")
+		b = jsoncodec.AppendString(b, string(p.Name))
+	}
+	if bool(p.Flag) {
+		if !first {
+			b = append(b, ',')
+		}
+		first = false
+		b = jsoncodec.AppendRaw(b, "\"flag\":")
+		b = jsoncodec.AppendBool(b, bool(p.Flag))
+	}
+	if len(p.Items) != 0 {
+		if !first {
+			b = append(b, ',')
+		}
+		first = false
+		b = jsoncodec.AppendRaw(b, "\"items\":")
+		b, err = jenc_S_p_jsondifftest_Item(b, p.Items, d+1)
+		if err != nil {
+			return b, err
+		}
+	}
+	if len(p.Raw) != 0 {
+		if !first {
+			b = append(b, ',')
+		}
+		first = false
+		b = jsoncodec.AppendRaw(b, "\"raw\":")
+		b, err = jencRaw(b, p.Raw, d+1)
+		if err != nil {
+			return b, err
+		}
+	}
+	if p.Any != nil {
+		if !first {
+			b = append(b, ',')
+		}
+		first = false
+		b = jsoncodec.AppendRaw(b, "\"any\":")
+		b, err = jencAny(b, p.Any, d+1)
+		if err != nil {
+			return b, err
+		}
+	}
+	if !first {
+		b = append(b, ',')
+	}
+	first = false
+	b = jsoncodec.AppendRaw(b, "\"body\":")
+	b, err = jenc_p_jsondifftest_Body(b, p.Body, d+1)
+	if err != nil {
+		return b, err
+	}
+	if !first {
+		b = append(b, ',')
+	}
+	first = false
+	b = jsoncodec.AppendRaw(b, "\"tree\":")
+	b, err = jenc_p_jsondifftest_Tree(b, p.Tree, d+1)
+	if err != nil {
+		return b, err
+	}
+	if !first {
+		b = append(b, ',')
+	}
+	first = false
+	b = jsoncodec.AppendRaw(b, "\"a.b:c/d$e\":")
+	b = jsoncodec.AppendString(b, string(p.Punct))
 	return append(b, '}'), nil
 }
 
