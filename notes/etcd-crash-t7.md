@@ -1325,3 +1325,28 @@ cannot be closed from what the arm has, for two reasons found while checking its
   `serveStepC`/`MainLogger.wp_runC` at that `γl`), with the lessor slot allocated inside the fresh arm only; the
   restart's `γl := mvccLeases E.γ`. Both change internal statements (`nsStepC`, `member_crash_boot`'s hypotheses).
 - `clusterStartDCC` (task's optional item) not started.
+
+## P4-33 (2026-12-03, agent P4-33 of etcd-grove-03): both decisions applied; the restart arm opened
+
+**START HERE.** The restart arm of `member_crash_boot` (`MemberCrashBoot.lean`, after `iframe Hnc` in the second arm
+of `icases Hb`) keeps its one `sorry`, now only `WP NewServer(cfg) {{ Φ' }}` by `hNS … .crash`.
+- **(2), committed `f93b1d8da7`**: `MainLogger.nsStepC K Pl …` (a predicate `Pl : GName → Prop` in place of `γl`;
+  success post `∃ ρ E₀ γn γl, ⌜… ∧ Pl γl⌝ ∗ memberBuiltLK K … γl`); `wp_runC` takes `hServe : ∀ γl, Pl γl →
+  serveStepC K γl …`. `MainLogger.wp_proof` at `Pl = (· = c.ls idm)`; P4 at `fun _ => True`, `lessorSlot_allocH`
+  inside the first start's arm only. (Form decided: a predicate rather than a bare existential, since the K=false
+  `Serve_dist` needs `γl = c.ls idm`.)
+- **(1)**: hypothesis `hCrashC : ∀ L, ∀ [MemStorReg etcdDistGF], bootstrapCrashContract.law (hG := ⟨G, atCtx L⟩)`
+  (the `MemStorReg` binder as `wp_bootstrap_dist`'s: the law's section has one); `MemberCrashBoot` now imports
+  `CrashInterim` (it was imported by nothing). Restated in the arm as `hCC` at `hG`.
+- **Restart arm, done**: `icases Hb` → `ρo ρ E₀ Φs`, `γ' = { c.γ with reg := r }` (`rfl`), `Hrno : restartNames ρo ρ`,
+  `Hkc`, `Hrb : memberRestartBoot`; `srvCrashImage` unfolded to `S σ ix A D mb M`; `srvCrashImage_splitK` → `γm γd' x`,
+  `Hsl`, `Hrest`, `Hva`; `srvKeepRestart_alloc … (srvKeyR ρo γm D) … Hsl (srvKeyR_at …)` → `#Hkinv Hph Htkt`; `Hclose`
+  at the booted arm; `iframe Hnc`.
+- **Left (the `sorry`)**: as the first arm (lines ~395-610): `hNSa := hNS ⟨…⟩ (.crash ρo S σ ix A D mb M) false false`
+  restated at `hG`, applied to `γph γt (srvKeyR ρo γm D)`, `rfl rfl`, explicit cfg, `generalize`, `iapply`; `Pre` =
+  `γm γd'`, `Hrest`, `Hva`, `Hkinv`, `Hph`; `#HbootC` from `hCC` with `letI : MemStorReg := ⟨r⟩` and the deployment's
+  pure facts (`Hγb`, `Hcok`, as `bootPremiseDist`'s); the pure premises from `Hrb`'s first row; post per P4-32's plan
+  (`isServerBuiltC .off … (rnWalTokLM true …)`, `srvStop.slot_intro`, `srvLeaseRd_of_srvInvAt`,
+  `x₀ := restartKV ρ.rd.kv A'`, `c₀ := 0`), `iexists …, mvcc.api.mvccLeases E.γ` with `trivial`.
+- Checked: `etc/lean-check.py -a` 0 errors; leaf build in the commit message. Sorries: P4's restart arm and A, as
+  before; no axiom, opaque or premise added beyond the decided `hCrashC`.

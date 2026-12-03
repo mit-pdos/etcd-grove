@@ -34,6 +34,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.Deployment
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.MemberKeepSlot
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.MemberSlotAlloc
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.NewServerDistCanonical
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.CrashInterim
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.ServeDistCanonical
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.AdequacyMember
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MainDeploymentRun
@@ -109,7 +110,9 @@ crash (P4-1's gap 2). Over named hypotheses only:
 * `hNS`: the crash-aware `NewServer` law (`NewServer.crashAware_dist.law`, CS-8; discharged by the crash-aware
   canonical proof (A)) at the member's slot keeps;
 * `hServe`: the canonical dist `Serve` (`Serve_dist.specCanon`, the lessor name a binder: lessor option (3), at a
-  fresh `γl` from `lease.lessorSlot_alloc`).
+  fresh `γl` from `lease.lessorSlot_alloc`);
+* `hCrashC` (P4-33): `bootstrap`'s crash contract at a restart, the interim law `bootstrapCrashContract.law`
+  (C-I2), which S5 retires (by `bootstrap`'s proof over the restart branch).
 No stop law (route (c): the member never stops; `holdForever`). (P4-16) Proved: the generation slot
 `memberGenSlot` (allocated with `memberGen` before the run, its token `γh` to the crash handler) and the crash
 handler (`memberKeepS_of_genSlot`, then `hcrash` at `atCtx L'`). (P4-17) Proved: the run up to `MainLogger`'s call (registration rights, package initialization, the deployment's literal, `MainDeployment.wp_runR` → `MainDeploymentLogger.wp_runR`); the `sorry` is that call, `hML`: `MainLogger(cv, lg)` from the generation's address facts, the cluster's facts and the generation slot. The plan: the boot allocates the slot `srvKeepInv`
@@ -151,6 +154,11 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
     -- (`bootPremiseDist_of_specDist`, as `MainLogger.wp_proof`); the linking module passes `bootstrap.wp_proof_dist`
     (wp_bootstrap_dist : ∀ L : GooseLocalGS etcdDistGF, ∀ [MemStorReg etcdDistGF],
       _root_.Perennial.EtcdGrove.bootstrap.specDist (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
+    -- (P4-33, decided by etcd-grove-03) `bootstrap`'s crash contract, for the restart's `#HbootC`
+    -- (`NewServer.specArmC_distK`'s precondition): the interim law `bootstrapCrashContract.law` (C-I2,
+    -- `CrashInterim.lean`), which the linking module passes as `NewServer.specC`'s callers do; S5 retires it
+    (hCrashC : ∀ L : GooseLocalGS etcdDistGF, ∀ [MemStorReg etcdDistGF],
+      bootstrapCrashContract.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
     -- (P4-25) the cluster's bootstrap log and conf-change rule (the start's `ClusterOk`, as `memberShareD`'s), which
     -- `bootstrapContract` and `NewServer`'s first arm take; `memberClOk` does not carry them
     (Hγb : c.γ.boot = LogEntry.toEntries boot 0 ∧ c.γ.rule = srvRule (W64 0) c.γ.boot) :
@@ -630,6 +638,32 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
             -- `Htkb`, `Hnc`, `Hclose`, the lessor half/slot: `srvCrashImage_splitK`, `srvKeepRestart_alloc` at
             -- `srvKeyR ρo γm D`, close `Hclose` at the booted arm, then `hNS … .crash` and `isServerBuiltC_of_gapK`
             -- for `WP NewServer(cfg) {{ Φ' }}`
+            -- (P4-33) the image split, the keep slot at `.restart false false` (key `srvKeyR ρo γm D`), the
+            -- generation slot closed at its booted arm
+            icases Hb with ⟨%ρo, %ρ, %E₀, %Φs, %γ', %Hrn, Hrb, Himg⟩
+            obtain ⟨⟨r, rfl⟩, Hrno, Hkc⟩ := Hrn
+            iunfold srvCrashImage at Himg
+            icases Himg with ⟨%S, %σ, %ix, %A, %D, %mb, %M, Himg⟩
+            imod srvCrashImage_splitK _ ρo (memberIdD d i) _ S σ ix A D mb M (⊤ \ ↑memberCrash.memberGenN) $$ Himg
+              with ⟨%γm, %γd', %x, %Hsl, Hrest, Hva, Hrs, Hct, Hsk⟩
+            icases (lc_split (n := 2) (m := 1)).1 $$ Hlc3 with ⟨Hlc2, Hl1⟩
+            imod (srvKeepRestart_alloc { (memberClD c d boot).γ with reg := r } (memberIdD d i)
+              (memberCfgD d i).DataDir' γd' S
+              (memberCrash.memberKbOf (memberIdD d i) KeepB ⟨fl, lctx, nh, gs, th, cr⟩)
+              (memberCrash.memberKbcOf (memberIdD d i) KeepBc ⟨fl, lctx, nh, gs, th, cr⟩)
+              (srvKeyR ρo γm D) ρo γm γd' D x (⊤ \ ↑memberCrash.memberGenN) Hsl (srvKeyR_at ρo γm D _))
+              $$ [Hlc2 Hrs Hct Hsk] with ⟨%γph, %γt, #Hkinv, Hph, Htkt⟩
+            · iframe
+            imod Hclose $$ [Hl1 Htkb Htkt] with -
+            · inext; iright; ileft
+              iframe Hl1 Htkb
+              iexists r, γd', S, srvKeyR ρo γm D, γph, γt
+              iframe Hkinv Htkt
+            imodintro
+            iframe Hnc
+            -- (P4-33) `bootstrap`'s crash contract at the ambient instance (P4-31's lesson)
+            have hCC : ∀ [MemStorReg etcdDistGF], bootstrapCrashContract.law (GF := etcdDistGF) (hG := hG) :=
+              hCrashC ⟨fl, lctx, nh, gs, th, cr⟩
             sorry
         · imod Htkb2 with Htkb2
           iexfalso

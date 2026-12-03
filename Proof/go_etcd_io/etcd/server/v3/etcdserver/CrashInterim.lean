@@ -3,7 +3,7 @@
 # C-I2, C-I3: `bootstrap` after a crash (interim axioms' statements, etcd-dist D6)
 
 `notes/etcd-dist-d6.md`, "Crash interim axioms". **Statements, not yet axioms** (`abbrev <name>.law :
-Prop`, used by nothing): two laws on `bootstrap` (names-only in
+Prop`, used only as hypotheses: P4-33's `member_crash_boot` takes the first as `hCrashC`): two laws on `bootstrap` (names-only in
 the translation: its behavior is what its contracts say), retired by #34's proof of `bootstrap`
 (`Proof/.../etcdserver/bootstrap.lean`, `BootParts.lean`) extended to the restart branch (T9) and to a
 first start's leftovers (T3). No proof uses them yet: `NewServer.specC`'s proof (T4) takes
