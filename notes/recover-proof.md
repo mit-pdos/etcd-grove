@@ -8,10 +8,17 @@ bootstrap restart S4-A translated (`Code/go_etcd_io/etcd/server/v3/etcdserver/ap
 `etc/tcb-baseline.txt` and the collections `server`, `snapshot`, `etcd-dist`, `putget-dist`, `k8s-dist`,
 `etcd-all-single-process`, `k8s-all-single-process`.
 
-**State (2026-12-03, third stop, handoff):** R-B4 translated, `MustDetectDowngrade` proved; stopped on
-R-B2's approved form (it still strengthens the bootstrap posts), R-B3 (`**Member` outside the json model),
-and two new blockers B5, B6 ("New blockers" below). Next without a decision: `UpdateCapability`'s proof
-(no trust). The axiom stands; no baseline changed.
+**State (2026-12-03, second session, fourth stop, handoff):** the coordinator's package of rulings
+(#50 7368519976: R-B1, R-B2 second form, B5, B6, R-B3 option (b)) was taken up in its order. Done: B5's
+check (passes, below); `api.UpdateCapability` and its four callees specified and proved, no trust
+(commit `b4d470af12`, "Second session" below). **Stopped at R-B3**: option (b) as ruled (the
+same-package mode registering a codec) cannot be built from a jsongen core change alone; it needs a
+codec registration at run time and its Lean plumbing, outside the ruling ("R-B3, second session"
+below). So R-B1/B6/R-B2's statement changes, the backend reads and the Recover proof were not started
+(they are justified only by a provable Recover). The axiom stands; no baseline or collection changed.
+
+**Third stop (first session):** R-B4 translated, `MustDetectDowngrade` proved; stopped on R-B2's
+approved form, R-B3 (`**Member` outside the json model), and two new blockers B5, B6.
 
 **Earlier (second stop): the coordinator ruled on B1-B4 (below, "Rulings"); R-B2's first
 check found that moving `downgradeInfo` into `rcLockInv` makes the bootstrap axioms claim more, so the
@@ -229,6 +236,83 @@ with `clusterMem c mem`), so it suffices that the image's members have `mem`'s i
 takes `⌜∀ k, (mem' !! k).isSome = (mem !! k).isSome⌝` (the ids form `clusterImageOk_restModel`
 already argues from: the ids of `restModel c0 boot L` are the boot log's for every `L`), and
 `memBucketsOk` drops `c` (pure in the buckets and `ms`). A `Recover.spec` change: for a decision.
+
+## Second session (2026-12-03, coordinator-E's package #50 7368519976)
+
+**B5's check: passes.** `Finalize`'s restart arm holds the whole `rbClaimToks d.γB d.P (fun _ => True)` when
+it calls `Recover.specFolded`: `newPostKM`'s last row (`HTok`, `bootstrappedCluster__Finalize.lean:344`), given
+back untouched in its post (`:481`). It can split off `membership.clusterBkts`' tokens
+(`backend.rbClaimToks_split`/`_sub`, `ClaimedLemmas.lean:807-850`) for the call and rejoin them after. On the
+applySnapshot path, `SnapApplyWalk.lean:861` keeps only the alarm and auth buckets' tokens of the new backend
+(`rbClaimToks_sub` drops the rest): it would keep `clusterBkts`' too.
+
+**`api.UpdateCapability`: proved, no trust (commit `b4d470af12`).**
+- New specs and proofs: `semver.Version.Equal` (over `Compare`; returns `decide (compare x y = 0)` for distinct
+  pointers), `version.allowedDowngradeVersion` (a fresh `major.(minor-1).0`), `version.isValidDowngrade` and
+  `version.IsValidClusterVersionChange` (some boolean, no panic, the versions read-only), `api.UpdateCapability`
+  (`lg` nil or `zapLoggerOk`, `v` nil or `↦□`; returns, `True`). Not linked yet: their only caller is `Recover`
+  (with `MustDetectDowngrade`, to add to `etc/link-lean-first-server.txt` with Recover's proof).
+- The thread bound: `capInit` gave the write guard only under `threadBound GF ≤ 2 ^ 30` (the readers' pool's
+  bound), which `Recover.spec` does not have (an instance premise would have been another spec change). The
+  guard needs no bound (Perennial's `sync.init_RWMutex` makes the slots unconditionally; the guard comes from one
+  of them), so `capInit` now holds it outside the bound.
+- Packet item (a defs change, proved package fact; no axiom, no trusted text): `api.capInit`/`capMapP`
+  (`Proof/.../etcdserver/api/CapPool.lean`):
+
+  ```lean
+  -- before
+  capMapP q := ∃ m, enabledMap ↦{q} m ∗ (⌜m = map.nil⌝ ∨ ∃ mm, m ↦$□ mm)
+  capInit := ∀ (_ : threadBound GF ≤ 2 ^ 30), ∃ γ, isRWMutexGuard enableMapMu capMapP ∗
+    isThreadPoolL capPoolN 0 γ (ownRWMutex enableMapMu capMapP)
+  -- after
+  capMapP q := ∃ m cv, enabledMap ↦{q} m ∗ curVersion ↦{q} cv ∗ (⌜m = map.nil⌝ ∨ ∃ mm, m ↦$□ mm) ∗
+    (⌜cv = null⌝ ∨ ∃ x, cv ↦□ x)
+  capInit := isRWMutexGuard enableMapMu capMapP ∗ capMapsOk ∗
+    ∀ (_ : threadBound GF ≤ 2 ^ 30), ∃ γ, isThreadPoolL capPoolN 0 γ (ownRWMutex enableMapMu capMapP)
+  capMapsOk := ∃ cm cmm, capabilityMaps ↦□ cm ∗ cm ↦$□ cmm ∗ capMapsAcc cmm   -- every value a read-only map
+  ```
+  `capInit_alloc` takes the allocations' `curVersion ↦ nil` and the capability table (`etc/gen-init.py`'s
+  `SPECIAL[_API]` finish builds `capMapsAcc` from its nine inner maps); `IsCapabilityEnabled`'s proof adjusted.
+
+### R-B3, second session: option (b) needs more than a jsongen core change (STOPPED, for a decision)
+
+What the ruling asks: the same-package mode also *registers* a codec whose `*T` case covers `**T` targets. Why
+that is not a core-plus-testgen change:
+
+1. **The model's dispatch is fixed** (`models/encoding/json/v2_decode.go:110`, `model.go`). `Unmarshal(data, v)`
+   calls `v`'s `JSONModelUnmarshal` if `v`'s dynamic type has it, else `getCodec().Unmarshal`. `**Member` has no
+   methods and none can be declared on it, so the only route for `ReadMembers`' `json.Unmarshal(v, &m)` is a
+   registered codec. The regular mode's codec already has that case: a closure type `*T` gives `case **T`
+   (`unmarshal_cases`), e.g. `examples/models/jsonetcd/json_gen.go`'s `case **membership.Member`. So the
+   generator side is easy; registering is the problem.
+2. **A codec is registered by running `json.SetCodec`** (one per program: a second registration is `stuck`,
+   `model.go`). In the same-package mode nothing runs it: the mode emits methods only, and etcd's programs call
+   no `RegisterJSON`. To register, the mode would have to emit an `init()` into membership (model build) that
+   calls `SetCodec`. Consequences outside the ruling:
+   - Go side: every program importing membership then has a codec registered at init. One that also registers its
+     own (a `RegisterJSON` in its main, in a `netmodel` build) would get stuck at the second `SetCodec`.
+   - Lean side: membership's initializer would run `SetCodec`, which needs `codecUnset` (half of the model's
+     `codec` variable at nil, a boot resource today: "what a deployment that registers a codec takes from its
+     boot", `Proof/encoding/json/Registry.lean`) and json's `codecMu`. So membership's `wp_initialize'` would take
+     a new init resource (the `PkgInitRes` machinery, propagated through every importer's `InitLinked`), and its
+     package fact would gain `codecSetWith fm fu` for the codec's functions, with `unmarshalOk` proofs of the
+     generated `jsonUnmarshal` (all its cases, not only `**Member`'s). None of the etcd proofs has a registered
+     codec today (no `codecSetWith`/`codecUnset` outside `Proof/encoding/json`).
+   - The alternatives that avoid an init-time registration are also outside the ruling: the driver calling a
+     codec's `RegisterJSON` (a driver and top-level statement change), or a model change (e.g. a registry of
+     per-package codecs that `getCodec` consults; `model.go` is trusted text).
+3. So the jsongen core change was not made, no reviewer was spawned, and `readMembersFromBackend`/`ReadMembers`
+   were not translated (translated over today's model they would reach `stuck`, which would make the axiom
+   `MustReadMembersFromBackend.wp_proof` false of the model).
+
+Choices for the coordinator: (a) the ruling's fallback, strengthen `MustReadMembersFromBackend`'s axiom to the
+whole record at `membersDecode`'s members (`Name`, `ClientURLs` too, values `mem'`), with an `axiom`-skill entry;
+(b′) option (b) with its init-time registration and the Lean plumbing above (a larger stage of its own); (c) a
+model change that dispatches `**T` without a registered codec.
+
+Next once decided (unchanged order): R-B1 (`memBucketsOk` defined, the opaque retired) + B6 + R-B2 + B5 statement
+changes; `ClusterVersionFromBackend`/`DowngradeInfoFromBackend` (pattern: `schema.alarmBackend.GetAllAlarms`,
+with `readTx.UnsafeRange.spec` of one key over `rtHeld_rbOwnIn_idle`'s view); the Recover proof; link.
 
 ## If decided
 
