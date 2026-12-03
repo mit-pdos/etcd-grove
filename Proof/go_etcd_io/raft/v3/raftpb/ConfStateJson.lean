@@ -13,8 +13,8 @@ noncomputable section
 namespace Perennial
 namespace EtcdGrove
 
-/-- `decNat n` has at most `k + 1` digits for `n < 10 ^ k`. -/
-theorem raftpb.decNat_length_le : ∀ (k n : Nat), n < 10 ^ k →
+/-- `decNat n` has at most `k + 1` digits for `n < 10 ^ (k + 1)`. -/
+theorem raftpb.decNat_length_le : ∀ (k n : Nat), n < 10 ^ (k + 1) →
     (models_lab.jsoncodec.decNat n).length ≤ k + 1 := by
   intro k
   induction k with
@@ -31,10 +31,7 @@ theorem raftpb.decNat_length_le : ∀ (k n : Nat), n < 10 ^ k →
 /-- A `uint64` in decimal: at most 20 digits. -/
 theorem raftpb.decU64_length_le (x : w64) : (models_lab.jsoncodec.decU64 x).length ≤ 20 := by
   unfold models_lab.jsoncodec.decU64
-  apply raftpb.decNat_length_le 19
-  have := x.isLt
-  have h : (2 : Nat) ^ 64 < 10 ^ 20 := by decide
-  omega
+  exact raftpb.decNat_length_le 19 _ (Nat.lt_trans x.isLt (by decide))
 
 end EtcdGrove
 end Perennial

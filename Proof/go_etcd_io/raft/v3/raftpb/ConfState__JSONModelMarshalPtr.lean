@@ -58,8 +58,7 @@ theorem raftpb.ConfState.JSONModelMarshalPtr.wp_proof
     iexists _
     iframe
     ipureintro
-    simp only [List.length_nil, Nat.zero_add] at Hs
-    exact Hs
+    first | omega | (simp at Hs; omega) | (simp at Hs ⊢; omega)
 
 end proof
 

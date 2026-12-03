@@ -1,9 +1,9 @@
 /-
 `jencA_ConfState(b, p, d)` (jsongen's encoder of the `raftpb.ConfState` at `*p`, raftpb's
 `json_model_gen.go`; ax-codec item 3, 2026-12-03), at a small depth, of a conf state `c` owned at `dq`
-(`ownCSM`): `b` with at most `21 n + 86` bytes after it for `n` ids in all (an object of the non-empty
+(`ownCSM`): `b` with at most `21 n + 94` bytes after it for `n` ids in all (an object of the non-empty
 lists among `voters`, `learners`, `voters_outgoing`, `learners_next`, each at most `21 k + 4` bytes,
-and `auto_leave` if set: 67 bytes of keys, at most 6 of punctuation, 5 of a bool), no error. It reads
+and `auto_leave` if set: 67 bytes of keys, at most 6 of braces and commas, 5 of a bool), no error. It reads
 the exported fields only, through `p` (jsongen_core.py, READS): never the protobuf internals, which
 `pbMsg`'s invariant holds. Lean-first.
 -/
@@ -40,7 +40,7 @@ abbrev raftpb.jencA_ConfState.spec : Prop :=
     (App (App (App (Val (@! raftpb.jencA_ConfState)) (Val #b)) (Val #p)) (Val #d))
   {{ (b' : GoSlice), RET (PairV #b' #GoInterface.nil);
       ∃ s : List w8, b' ↦* s ∗ ownSliceCap w8 b' (DFrac.own 1) ∗ ownCSM p dq c ∗
-        ⌜s.length ≤ bs.length + 21 * raftpb.csIds c + 86⌝ }}
+        ⌜s.length ≤ bs.length + 21 * raftpb.csIds c + 94⌝ }}
 
 end spec
 

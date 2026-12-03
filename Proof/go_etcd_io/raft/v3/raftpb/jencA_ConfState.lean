@@ -36,9 +36,10 @@ theorem raftpb.jencA_ConfState.wp_proof
     (wp_AppendRaw : models_lab.jsoncodec.AppendRaw.spec (GF := GF) (hG := hG)) :
     raftpb.jencA_ConfState.spec (GF := GF) (hG := hG) := by
   intro b bs p dq c d hd
-  wp_start as Hcs
+  wp_start as ⟨Hb, Hcap, Hcs⟩
   iunfold ownCSM at Hcs
   iunfold csPts at Hcs
+  icases Hcs with ⟨%sv, %sl, %so, %sn, %pa, Hcs⟩
   iNamed Hcs
   wp_auto
   wp_if_destruct
@@ -63,10 +64,10 @@ theorem raftpb.jencA_ConfState.wp_proof
   all_goals
     ihave Hcs : ownCSM (GF := GF) p dq c $$ [HV Hv HL Hl HO Ho HN Hn HA]
     · iunfold ownCSM; iunfold csPts
-      iexists sv, sl, so, sn, pa
+      iexists _, _, _, _, _
       iframe
-      iframe %Hnn %Hal
       iframe #
+      all_goals (ipureintro; simp_all)
     iapply HΦ
     iexists _
     iframe

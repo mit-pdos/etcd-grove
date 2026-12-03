@@ -2,7 +2,7 @@
 `json.Marshal` of a `*raftpb.ConfState` (`Spec/encoding/json/MarshalConfStatePtr.lean`; ax-codec item
 3, 2026-12-03): the encoding/json model's `Marshal` dispatches a `*ConfState` to its
 `JSONModelMarshalPtr` (`marshalVia`: `*ConfState` has that method), whose proof bounds the bytes by
-`21 n + 86` for `n` ids, within `25 n + 128`.
+`21 n + 94` for `n` ids, within `25 n + 128`.
 -/
 module
 
@@ -74,6 +74,7 @@ theorem encoding.json.MarshalConfStatePtr.wp_proof
         have : raftpb.csIds c = storage.csIdCount c := rfl
         omega
     · unfold raftpb.confStatePtrEncJ; dsimp only
+      iframe
       iintro %bs %Hbs
       ipureintro
       exact Hbs

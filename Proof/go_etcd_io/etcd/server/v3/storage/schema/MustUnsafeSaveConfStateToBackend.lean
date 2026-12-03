@@ -46,11 +46,9 @@ theorem schema.MustUnsafeSaveConfStateToBackend.wp_proof
   wp_bind (App (App (App (Val #(methods tx.ty go!"UnsafePut" tx.v)) (Val #mb)) (Val #ck))
     (Val #d))
   iapply HPut $$ [HR]
-  · iframe
-    isplit
-    · iexact Hckb
-    isplit
-    · iexact Hd
+  · unfold schema.confStateKeyBytes
+    iframe
+    iframe #
     ipureintro; exact Hvb
   inext
   iintro HQ

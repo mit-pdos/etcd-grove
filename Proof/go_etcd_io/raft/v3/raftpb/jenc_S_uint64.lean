@@ -94,7 +94,7 @@ theorem raftpb.jenc_S_uint64.wp_proof
           iexists (k + W64 1), o2, k, xk, (acc ++ [W8 44] ++ models_lab.jsoncodec.decU64 xk)
           iframe
           isplitl [Hb]
-          · iapply (slice_pts_eq _ _ _ ?_) $$ Hb
+          · iapply (models_lab.jsoncodec.slice_pts_eq _ _ _ ?_) $$ Hb
             simp only [List.append_assoc]
           · ipureintro
             refine ⟨by word, by rw [hk1]; omega, ?_⟩
@@ -106,7 +106,7 @@ theorem raftpb.jenc_S_uint64.wp_proof
           iexists (k + W64 1), o2, k, xk, (acc ++ models_lab.jsoncodec.decU64 xk)
           iframe
           isplitl [Hb]
-          · iapply (slice_pts_eq _ _ _ ?_) $$ Hb
+          · iapply (models_lab.jsoncodec.slice_pts_eq _ _ _ ?_) $$ Hb
             simp only [List.append_assoc]
           · ipureintro
             refine ⟨by word, by rw [hk1]; omega, ?_⟩

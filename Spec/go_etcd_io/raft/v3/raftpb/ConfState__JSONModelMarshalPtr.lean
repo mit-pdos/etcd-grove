@@ -2,7 +2,7 @@
 `(*raftpb.ConfState).JSONModelMarshalPtr(v)` (jsongen's same-package method, raftpb's
 `json_model_gen.go`, which the encoding/json model's `Marshal` calls for a `*ConfState`; ax-codec item
 3, 2026-12-03), with `v` a `*ConfState` that is nil or a read-only conf state `c` (`ownCSM` at
-`DFrac.discard`, as `storage.csOkN`'s): a fresh slice of at most `21 n + 86` bytes for `n` ids
+`DFrac.discard`, as `storage.csOkN`'s): a fresh slice of at most `21 n + 94` bytes for `n` ids
 (`null` for nil), no error. Lean-first.
 -/
 module
@@ -33,7 +33,7 @@ abbrev raftpb.ConfState.JSONModelMarshalPtr.spec : Prop :=
       (Val #(interface.mkOk (go.GoType.PointerType raftpb.ConfState.ty) #l)))
   {{ (s : GoSlice), RET (PairV #s #GoInterface.nil);
       ∃ bs : List w8, s ↦* bs ∗ ownSliceCap w8 s (DFrac.own 1) ∗
-        ⌜bs.length ≤ 21 * raftpb.csIds c + 86⌝ }}
+        ⌜bs.length ≤ 21 * raftpb.csIds c + 94⌝ }}
 
 end spec
 
