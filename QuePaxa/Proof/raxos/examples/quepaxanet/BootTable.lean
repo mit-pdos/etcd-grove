@@ -565,7 +565,7 @@ theorem wf_google_golang_org_grpc_internal_binarylog {G : GoString → IProp GF}
 
 theorem wf_google_golang_org_grpc_internal_transport_networktype {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.google_golang_org.grpc.internal.transport.networktype G :=
-  And.intro h.e_google_golang_org_grpc_internal_transport_networktype True.intro
+  And.intro h.e_google_golang_org_grpc_internal_transport_networktype ⟨wf_google_golang_org_grpc_resolver h, True.intro⟩
 
 theorem wf_internal_byteorder {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.internal.byteorder G :=
@@ -1105,7 +1105,7 @@ theorem wfO_google_golang_org_grpc_internal_binarylog {G : GoString → IProp GF
 theorem wfO_google_golang_org_grpc_internal_transport_networktype {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.google_golang_org.grpc.internal.transport.networktype (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.google_golang_org.grpc.internal.transport.networktype ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_google_golang_org_grpc_internal_transport_networktype) True.intro
+    h.e_google_golang_org_grpc_internal_transport_networktype) ⟨wfO_google_golang_org_grpc_resolver h S hS, True.intro⟩
 
 theorem wfO_internal_byteorder {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.internal.byteorder (gOff S G) :=

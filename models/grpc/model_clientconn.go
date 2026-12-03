@@ -401,7 +401,21 @@ func (cc *ClientConn) dialAddr(addr resolver.Address) (net.Conn, credentials.Aut
 		if !ok {
 			networkType = "tcp"
 		}
-		conn, err = (&net.Dialer{}).DialContext(connectCtx, networkType, address)
+		// MODEL: net.DialTimeout(networkType, address, minConnectTimeout) for grpc-go's
+		// (&net.Dialer{}).DialContext(connectCtx, networkType, address) (internal/transport/
+		// http2_client.go, dial), since 2026-12-03 (C-F3: DialTimeout has the net extension's spec,
+		// DialContext none). The same dial with the same deadline (connectCtx's, minConnectTimeout
+		// from now; a timeout is "i/o timeout" either way: net maps the context's DeadlineExceeded to
+		// errTimeout) and the same Dialer defaults, but not stopped by cc.ctx's cancellation
+		// (ClientConn.Close): grpc-go's dial then fails at once with "operation was canceled", the
+		// model's goes on to its end. The program cannot tell but by timing: nothing waits for it
+		// after Close (getTransportConn stops waiting on cc.ctx.Done() and abandonDial closes a late
+		// connection; an RPC that does take the result after Close may, as before, see any dial
+		// outcome, the canceled one excepted, which grpc-go reports to no RPC: its addrConn is
+		// shut down before its context is canceled, so the dial's error moves no picker), and the
+		// server may see an accepted connection that closes with no preface, as with grpc-go when
+		// the connect completes before the cancellation.
+		conn, err = net.DialTimeout(networkType, address, minConnectTimeout)
 	}
 	if err != nil {
 		return nil, nil, connectionError{Desc: "transport: Error while dialing: " + err.Error()}
