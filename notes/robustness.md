@@ -253,8 +253,15 @@ mount, an unsynced file, a power loss: before the fix the file survived (determi
 and the sleeper's); after it, it is gone, the synced file is there, and the sleeper's namespace sees the recovered
 filesystem. bbolt-netscw's `TestDeploymentNoSync` with the checker started after the server's disk (its start-order
 workaround undone): the checker never panicked before the fix (40 s, 12 power losses), panics after it (after 1 and
-after 4 power losses). The start-order workaround in `examples/bbolt/netscw/netscw_test.go` (`deploy`) is no longer
-needed once this lands.
+after 4 power losses). bbolt-netscw's healthy `TestDeployment` in the same order passes (9 power losses). The start-order workaround in
+`examples/bbolt/netscw/netscw_test.go` (`deploy`) is no longer needed once this lands (bbolt-netscw had not landed
+when this did: a follow-up removes it).
+
+**etcd/dist and the others, before and after.** With `PowerLoss`'s open-device check but no anchor, every etcd/dist
+`TestDist -short` round that power-lost a member failed at that power loss ("the device is still open"; 4 of 6 runs,
+the other two had none): every etcd/dist power loss until now was a kill and a sync. With the fix, all pass, every
+power loss effective (the check): etcd/dist `TestDist` 4 rounds (8 power losses) and 16 rounds (29 power losses);
+kvraft `TestNetns` (115 power losses, porcupine `Ok`); k8s/dist `TestDist` 4 rounds (17 power losses).
 
 ## Next
 
