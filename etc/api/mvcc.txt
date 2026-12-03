@@ -14,6 +14,11 @@
 inside Proof/go_etcd_io/etcd/server/v3/storage/mvcc/
 inside Spec/go_etcd_io/etcd/server/v3/storage/mvcc/
 exempt (^|/)(Link|MainLinked|Results|Adequacy\w*)\.lean$
+# (etcd-crash-p4 L-2, 2026-12-03; approved by etcd-grove-03) `ApiResults`, mvcc's linked API results, is a linking
+# file (its docstring says so; it publicly imports the internal `Api/*` proofs, so it cannot be `importable`): the
+# crash line's `dist/crash/MemberBootHolds` (linking tier, `etc/tier-linking.txt`: `memberGen_boot.law`'s proof)
+# imports it, which the check reports as a warning, as for the other non-`Link`-named linking importers
+exempt (^|/)storage/mvcc/ApiResults\.lean$
 # the Go package's module path: a spec's name is the file's path below it (`__` as `.`)
 root go_etcd_io.etcd.server.v3.storage.mvcc
 

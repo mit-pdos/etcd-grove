@@ -204,7 +204,7 @@ theorem walAreasFresh_boot [go.BasicIntoValInj] (hPre : AbsDiskGpreS GF)
     iintro #Hos #Hsh #Hab Hall Hperms
     imod WalFs.walBoot0 hPre walCodec walCodec_ok walSrvMr hG.goose_localGS R j (walAreaOf d) V hV hR
       hrj Js hjJ hsl hrb walSrvMr_encState_lt ⊤ CoPset.subseteq_top $$ Hos Hsh Hab Hall
-      with ⟨%W, #Hok, Hres, Hu, -, #Hp, Hown, HIq, -, Hrest⟩
+      with ⟨%W, #Hok, Hres, Hu, Hc, #Hp, Hown, HIq, -, Hrest⟩
     imod Fs.osPathS_root (L := hG.goose_localGS) R (walAreaOf d) j (DFrac.own 1) hrj
       CoPset.subseteq_top $$ Hsh with Hsp
     icases (BigSepM.bigSepM_delete (M := GMap GoString)
@@ -228,26 +228,26 @@ theorem walAreasFresh_boot [go.BasicIntoValInj] (hPre : AbsDiskGpreS GF)
     iapply BigSepL.bigSepL_cons.2
     iframe Hrest
     unfold memberAreasFresh
-    isplitl [Hres Hu Hsp Hpd Hown HIq]
-    · unfold walAreaFresh
-      iexists etcdWalArea W hsat hsatL R j (walAreaOf d) (srvWalDirOf d) (hF d List.mem_cons_self)
+    iexists etcdWalArea W hsat hsatL R j (walAreaOf d) (srvWalDirOf d) (hF d List.mem_cons_self)
+    isplitl [Hres Hu Hc Hsp Hpd Hown HIq]
+    · unfold walAreaFreshA
       isplitr
       · ipureintro
         exact ⟨rfl, srvWalDirOf_inArea d, cleanAbsPath_of_rootForm ((hR.2.2 _ hrj).1), trivial⟩
       dsimp only [etcdWalArea]
       rw [Fs.callKey_eq hR hrj (.inl rfl)]
-      iframe Hok Hdd Hsp Hres Hpd Hu
+      iframe Hok Hdd Hsp Hres Hpd Hu Hc
       unfold WalFs.walAbsent WalFs.walDirIs
       iexists ∅, ∅
       iframe Hown HIq
       ipureintro
       show walOptLe none ((∅ : GMap GoString WalDur) !! srvWalDirOf d)
       rw [GMap.lookup_empty]; trivial
-    · unfold dataAreaFresh
-      iexists inferInstance, inferInstance, inferInstance, R, jd, Fs.namesOf V jd (.except [])
+    · iexists jd, Fs.namesOf V jd (.except [])
+      dsimp only [etcdWalArea]
       isplitr
       · ipureintro
-        exact ⟨cleanAbsPath_of_rootForm ((hR.2.2 _ hrjd).1), memberDataDir_length_lt hNd
+        exact ⟨hrjd, fun h => hdw h.symm, cleanAbsPath_of_rootForm ((hR.2.2 _ hrjd).1), memberDataDir_length_lt hNd
             (hF d List.mem_cons_self), fun b => by rw [namesOf_except_cur]; exact hemp b⟩
       rw [Fs.callKey_eq hR hrjd (.inl rfl)]
       iframe Hos Hsh Hab Hspd Hpdd Hjd

@@ -235,36 +235,70 @@ theorem backend.batchTxBuffered.unsafeCommit.wp_proof
   icases Hsplit with ⟨Hsp, Hpay⟩
   have hSC : st'.pend = W64 0 → st'.S = st'.C := sessWf_pendC Hwf'
   iapply wp_fupd
+  -- (K-17) the backend's mode, and the commit point's frame `F` with its arming step and certificate input,
+  -- shared by the ordinary and the stopping commit (a stop lends `W` too: its commit point needs the certificate)
+  icases isBackend_cmtInvE γ P W Pk b $$ Hb with ⟨⟨%md, #Hcmt, #Htag⟩, %path, %hns⟩
+  have e1 : sData P st.S = sData P st'.S := by rw [hSs, setHw_S]
+  obtain ⟨F, hFdef⟩ : ∃ F : IProp GF, F =
+      iprop((if win then iprop(bView γ 1 L' -∗ W ∗ Qw) else W) ∗ rtCm γ P st'.C st'.R win ∗
+          cacheInv γ ∗ Pk ∗ viewQ γ (1 : Qp).half.half (vData P (st'.C, st'.R)) Lb ∗
+          (if win then thinV γ (sData P st.S) L' else thinV γ (sData P st.S) (vData P (st.C, st.R))) ∗
+          trkSide γ P st' ∗ fkHalf γ P st') := ⟨_, rfl⟩
+  -- out of a window, the frame gives the batch lock's inputs at the new committed data (lossy: K-17)
+  have hFo : win = false → F ⊢ obsIn (GF := GF) γ P W Pk st'.S := by
+    intro hw
+    subst hw hFdef
+    simp only [Bool.false_eq_true, ↓reduceIte]
+    have e2 : st.C = st'.C := by rw [hC, setHw_C]
+    have e3 : st.R = st'.R := by rw [hR, setHw_R]
+    rw [e1, e2, e3]
+    refine Entails.trans ?_ (obsIn_of_lock γ P W Pk st' Lb (by simpa using Hdlc.2))
+    iintro ⟨HW, -, -, HPk, Hv, Hpre, Hhkd, Hfkh⟩
+    iframe
+  -- (K-18, option W2) in a window, the frame gives the window's inputs at the new committed data (lossy)
+  have hFw : win = true → F ⊢ obsInW (GF := GF) γ P W Pk st'.S := by
+    intro hw
+    subst hw hFdef
+    simp only [↓reduceIte]
+    rw [e1]
+    iintro ⟨HQw, HrtCm, #Hci, HPk, Hv, #Hpre, Hhkd, Hfkh⟩
+    iunfold rtCm at HrtCm
+    icases HrtCm with ⟨%rd, %H, %L, -, Hvr, -, Hcur, -⟩
+    unfold obsInW
+    iexists st', Qw, ((st'.R.ver, rd.idx) : w64 × Nat), L, Lb, L'
+    iframe
+    iframe Hci Hpre
+    ipureintro
+    exact ⟨rfl, by simpa using Hdlc.2⟩
+  have hA : armStep (GF := GF) γ P W Pk γ.db.ns F st'.S nc := by
+    cases win
+    · exact armStep_of_obsIn γ P W Pk γ.db.ns _ st'.S nc ((hFo rfl).trans bupd_intro)
+    · -- (backend-snapshot B2 step (c)) a window's commit point: `armStep_win`
+      subst hFdef
+      simp only [↓reduceIte]
+      rw [e1, hns]
+      exact armStep_win γ P W Pk Qw path st' Lb L' nc (by simpa using Hdlc.2)
+  -- (K-17, K-18) the certificate input: nothing in plain mode; else the frame's entailment (`certK`'s left)
+  ihave Hcert : cmtCert γ P W Pk F st'.S md $$ []
+  · cases md with
+    | plain => simp only [cmtCert]; itrivial
+    | crash i0 KB IC gic γt hh hKBt =>
+      simp only [cmtCert]
+      unfold certK
+      cases win
+      · ileft; ipureintro; exact (hFo rfl).trans or_intro_l
+      · ileft; ipureintro; exact (hFw rfl).trans or_intro_r
+  subst hFdef
   cases stop
   · -- (backend-snapshot B2) not stopping: the commit point's inputs, a frame kept whole through it
     simp only [Bool.false_eq_true, ↓reduceIte]
-    icases isBackend_cmtInvE γ P W Pk b $$ Hb with ⟨⟨%md, -, #Htag⟩, %path, %hns⟩
-    have e1 : sData P st.S = sData P st'.S := by rw [hSs, setHw_S]
-    have hA : armStep (GF := GF) γ P W Pk γ.db.ns
-        (iprop((if win then iprop(bView γ 1 L' -∗ W ∗ Qw) else W) ∗ rtCm γ P st'.C st'.R win ∗
-          cacheInv γ ∗ Pk ∗ viewQ γ (1 : Qp).half.half (vData P (st'.C, st'.R)) Lb ∗
-          (if win then thinV γ (sData P st.S) L' else thinV γ (sData P st.S) (vData P (st.C, st.R))) ∗
-          trkSide γ P st' ∗ fkHalf γ P st')) st'.S nc := by
-      cases win
-      · simp only [Bool.false_eq_true, ↓reduceIte]
-        have e2 : st.C = st'.C := by rw [hC, setHw_C]
-        have e3 : st.R = st'.R := by rw [hR, setHw_R]
-        rw [e1, e2, e3]
-        refine armStep_of_obsIn γ P W Pk γ.db.ns _ st'.S nc ?_
-        refine Entails.trans ?_ ((obsIn_of_lock γ P W Pk st' Lb (by simpa using Hdlc.2)).trans bupd_intro)
-        iintro ⟨HW, -, -, HPk, Hv, Hpre, Hhkd, Hfkh⟩
-        iframe
-      · -- (backend-snapshot B2 step (c)) a window's commit point: `armStep_win`
-        simp only [↓reduceIte]
-        rw [e1, hns]
-        exact armStep_win γ P W Pk Qw path st' Lb L' nc (by simpa using Hdlc.2)
     -- (backend-snapshot B4) the readers' bound at the writer's contents, for the commit invariant
     icases fkHalf_rd γ P st' (st'.S, ⟨∅, W64 0⟩)
       (fun f w h => fkOkRvG_empty (C := st'.S) (W64 0)
         (fkOkRvG_of (fkOkG_commit (C' := st'.S) (tx' := st'.tx) (cnt' := st'.cnt) (Or.inl rfl) f w h)))
       $$ Hfkh with ⟨Hfkh, #HfkS⟩
-    wp_apply (hBC γ P W Pk b t db st' false nc _ hA) $$
-        [Htxf Hpend Hwtx $Hdb $Htxdb $Hmu $Hopn HWc HrtCm HWR Hv Hpre Hhkd Hfkh] as ⟨Hmu, Hres⟩
+    wp_apply (hBC γ P W Pk b t db st' false nc _ md hA) $$
+        [Htxf Hpend Hwtx $Hdb $Htxdb $Hmu $Hopn HWc HrtCm HWR Hv Hpre Hhkd Hfkh $Hcert] as ⟨Hmu, Hres⟩
     · iframe #
       unfold btW
       simp only [Bool.false_eq_true, ↓reduceIte]
@@ -377,19 +411,20 @@ theorem backend.batchTxBuffered.unsafeCommit.wp_proof
       (fun f w h => fkOkRvG_empty (C := st'.S) (W64 0)
         (fkOkRvG_of (fkOkG_commit (C' := st'.S) (tx' := st'.tx) (cnt' := st'.cnt) (Or.inl rfl) f w h)))
       $$ Hfkh with ⟨Hfkh, #HfkS⟩
-    wp_apply (hBC γ P W Pk b t db st' true nc iprop(False) (fun _ => by iintro ⟨H, -⟩; iexfalso; iexact H)) $$
-        [Htxf Hpend Hwtx $Hdb $Htxdb $Hmu $Hopn Hsp] as ⟨Hmu, Hres⟩
+    wp_apply (hBC γ P W Pk b t db st' true nc _ md hA) $$
+        [Htxf Hpend Hwtx $Hdb $Htxdb $Hmu $Hopn Hsp HWc HrtCm HWR Hv Hpre Hhkd Hfkh $Hcert] as ⟨Hmu, Hres⟩
     · iframe #
       unfold btW
       simp only [↓reduceIte]
       iframe
+      iframe Hci
       ipureintro; exact hSC
     icases Hres with (⟨%HA, -⟩ | ⟨%HB, Hdb, Hpend, %tx', Htxf, Hrest⟩)
     · first | exact HA.elim | exact absurd HA.2 (by decide)
     try wp_auto
     try simp only [↓reduceIte]
     -- (backend-snapshot B1) the stop's commit stopped the backend and took the commit invariant's half
-    icases Hrest with ⟨#Hbs, %tg, #Htg, Hhalf⟩
+    icases Hrest with ⟨#Hbs, ⟨%tg, #Htg, Hhalf⟩, ⟨HWc, HrtCm, -, HWR, Hv, Hpre, Hhkd, Hfkh⟩⟩
     ihave Hpre : (if win then thinV γ (vData P (st'.S, st'.R.reset)) L'
         else thinV γ (vData P (st'.S, st'.R.reset)) (vData P (st'.C, st'.R))) $$ [Hpre]
     · rw [(commit_final (tx' := tx') (cnt' := ⟨0, 0, 0, 0, false⟩) HP Hwf rfl HWe Hs Hwf' (Or.inl rfl)).2.2, hC, hR,
@@ -410,7 +445,7 @@ theorem backend.batchTxBuffered.unsafeCommit.wp_proof
       iframe Hbs Hfkr
     imodintro
     iapply HΦ
-    iframe Hrr HWR HY HRr
+    iframe Hrr HWR HY HRr HWc
     unfold payOut
     simp only [Bool.true_eq_false, _root_.false_and, ↓reduceIte]
     iframe Hown Hbs Hpend Htok

@@ -29,8 +29,8 @@ variable [package_sem : go_etcd_io.bbolt.Assumptions]
 theorem DB.Begin.wp_proof
     (wp_Begin_err : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], DB.Begin_err.spec (GF := GF) (hG := hG)) :
     DB.Begin.spec (GF := GF) (hG := hG) := by
-  intro _ _ _ db γ w Q
-  exact wp_Begin_err db γ w Q
+  intro _ _ _ nc db γ w Q
+  exact wp_Begin_err nc db γ w Q
 
 end proof
 

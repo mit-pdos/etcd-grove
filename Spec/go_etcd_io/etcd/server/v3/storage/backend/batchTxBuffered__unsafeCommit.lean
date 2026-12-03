@@ -42,10 +42,10 @@ abbrev backend.batchTxBuffered.unsafeCommit.spec : Prop :=
       ⌜Sc.Nodup ∧ (c = false ∨ ∀ n, st.cw n = true → n ∈ Sc)⌝ ∗ Rr ∗
       rbAcc γ Sc (fun n _ v => v = bktOf st.S n) Rr E ∗
       -- (backend-snapshot B2) the commit point arms the snapshots' registrations: a lower bound of the
-      -- commit counter, and, out of a stop, the client's batch-lock resource `W` (lent), in a window
+      -- commit counter, and the client's batch-lock resource `W` (lent; at a stop too since K-17: the stop's commit point needs its certificate), in a window
       -- as the `Unlock` caller's wand from the clients' half at `L'` (lent: the commit point uses it
       -- in a hypothetical update, `RegWindow.lean`)
-      cntLb γ n ∗ (if stop then emp else if win then iprop(bView γ 1 L' -∗ W ∗ Qw) else W) }}
+      cntLb γ n ∗ (if win then iprop(bView γ 1 L' -∗ W ∗ Qw) else W) }}
     (App (Val (t @!! go.GoType.PointerType batchTxBuffered.ty @!! go!"unsafeCommit")) (Val #stop))
   {{ RET #(); Y ∗ Rr ∗ rtRes γ P rt 1 ∗ Pk ∗ payOut γ stop m ∗
       (if stop then iprop(sync.ownMutex (muOf t) ∗ pendOf t ↦ W64 0 ∗ bStopped γ ∗ (∃ tg, bModeTag γ tg ∗ bDBOutGM γ P tg) ∗
@@ -57,7 +57,7 @@ abbrev backend.batchTxBuffered.unsafeCommit.spec : Prop :=
          ⌜freeOk P st' ∧ vData P (st'.C, st'.R) = sData P st.S ∧ st'.pend = W64 0 ∧
            rbData P st'.S = rbData P st.S⌝ ∗
          (if win then bView γ 1 L' else iprop(True)))) ∗
-      (if stop then emp else iprop(cntLb γ (n + 1) ∗
+      (if stop then (if win then iprop(bView γ 1 L' -∗ W ∗ Qw) else W) else iprop(cntLb γ (n + 1) ∗
         (if win then iprop(bView γ 1 L' -∗ W ∗ Qw) else W))) }}
 
 end spec

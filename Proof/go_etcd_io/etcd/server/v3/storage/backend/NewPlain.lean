@@ -44,8 +44,15 @@ theorem backend.New.spec_plain (h : backend.New.spec (GF := GF) (hG := hG))
       ⌜¬ dbOpenOk ∧ ∃ p : val, r = PanicV p⌝ }} := by
   have h' := h cfg P D W Pk K .plain iprop(True)
   simp only [newFileM, newOutM, BMode.tagOf] at h'
-  iintro %Φ Hpre HΦ
-  iapply h' $$ Hpre
+  iintro %Φ ⟨Hpk, Hzl, Hf, Hc, Hh, Hv, Hmk, Ht⟩ HΦ
+  iapply h' $$ [Hpk Hzl Hf Hc Hh Hv Hmk Ht]
+  · iframe Hpk Hzl Hf Hc Hh Hv Ht
+    iintro %γ Hin
+    imod Hmk $$ %γ Hin with ⟨HW, HPk, HK⟩
+    imodintro
+    iframe HW HPk HK
+    simp only [kbIcM]
+    itrivial
   inext
   iintro %r Hr
   iapply HΦ

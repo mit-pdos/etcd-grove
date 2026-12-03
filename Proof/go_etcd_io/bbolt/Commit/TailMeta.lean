@@ -146,7 +146,7 @@ variable [sem : go.Semantics]
 theorem cm_meta_step (wp_writeMeta : Tx.writeMeta.spec (GF := GF) (hG := hG))
     (K : BC) (tx : Loc) (r : TxReg) (X : WX) (v : View) (w : WDb) (b : Loc) (l : Nat)
     (N' : Namespace) (S : List Nat) (bs : Nat → List w8) (pages : Pages) (Dn : Data) (Q A : IProp GF)
-    (hA : A ⊢ commitAU K N' (treeData w.C) Dn Q) (hN' : (↑(K.N .@ "crash") : CoPset) ⊆ ↑N')
+    {nc : Bool} (hA : A ⊢ ncAU nc (commitAU K N' (treeData w.C) Dn) Q) (hN' : (↑(K.N .@ "crash") : CoPset) ⊆ ↑N')
     (Fb : GMap Nat (List w8)) (hms : w.ms = some (b, l)) (hmaps : w.m.maps = GMap.singleton b l)
     (hroot : uint.Z X.t.mv.root'.root' < uint.Z X.t.mv.pgid')
     (hflp : uint.Z X.t.mv.freelist' < uint.Z X.t.mv.pgid' ∨
