@@ -392,3 +392,44 @@ raftpb_Entry__PbModelIsInit:
 raftpb_Entry__PbModelDecodeField: pbcodec_ConsumeVarint pbcodec_ConsumeBytes pbcodec_CopyBytes pbcodec_SkipField pbcodec_AppendTag
 raftpb_Entry__PbModelDecode: pbcodec_ConsumeFieldTag raftpb_Entry__PbModelDecodeField
 raftpb_Entry__PbModelUnmarshal: raftpb_Entry__PbModelDecode
+# (#37 stage S3d, 2026-12-03, helper pb37-h-s3d-msg) the decoder side of raftpb's other messages:
+# `PbModelIsInit` of `Message`, `Snapshot`, `SnapshotMetadata`, `ConfState`, `ConfChange`,
+# `ConfChangeV2` (the constant `true`); `PbModelDecodeField`, `PbModelDecode`, `PbModelUnmarshal` of
+# `ConfChange`, `ConfChangeSingle` and `ConfChangeV2` (`PbConfChangeDec.lean`; a `ConfChangeV2`'s
+# changes decoded by `ConfChangeSingle.PbModelDecode` at depth - 1). `walpb.Snapshot`'s
+# `PbModelIsInit` is linked in the WAL's Link.
+raftpb_Message__PbModelIsInit:
+raftpb_Snapshot__PbModelIsInit:
+raftpb_SnapshotMetadata__PbModelIsInit:
+raftpb_ConfState__PbModelIsInit:
+raftpb_ConfChange__PbModelIsInit:
+raftpb_ConfChangeV2__PbModelIsInit:
+raftpb_ConfChange__PbModelDecodeField: pbcodec_ConsumeVarint pbcodec_ConsumeBytes pbcodec_CopyBytes pbcodec_SkipField pbcodec_AppendTag
+raftpb_ConfChange__PbModelDecode: pbcodec_ConsumeFieldTag raftpb_ConfChange__PbModelDecodeField
+raftpb_ConfChange__PbModelUnmarshal: raftpb_ConfChange__PbModelDecode
+raftpb_ConfChangeSingle__PbModelDecodeField: pbcodec_ConsumeVarint pbcodec_SkipField pbcodec_AppendTag
+raftpb_ConfChangeSingle__PbModelDecode: pbcodec_ConsumeFieldTag raftpb_ConfChangeSingle__PbModelDecodeField
+raftpb_ConfChangeSingle__PbModelUnmarshal: raftpb_ConfChangeSingle__PbModelDecode
+raftpb_ConfChangeV2__PbModelDecodeField: pbcodec_ConsumeVarint pbcodec_ConsumeBytes pbcodec_CopyBytes raftpb_ConfChangeSingle__PbModelDecode pbcodec_SkipField pbcodec_AppendTag
+raftpb_ConfChangeV2__PbModelDecode: pbcodec_ConsumeFieldTag raftpb_ConfChangeV2__PbModelDecodeField
+raftpb_ConfChangeV2__PbModelUnmarshal: raftpb_ConfChangeV2__PbModelDecode
+# (#37 stage S3d, helper pb37-h-s3d-msg) `ConfState`'s decoder (`PbConfStateDec.lean`: the repeated
+# `uint64`s unpacked or packed, `csLen c + bs.length < 2^63` for the packed case's `make`)
+raftpb_ConfState__PbModelDecodeField: pbcodec_ConsumeVarint pbcodec_ConsumeBytes pbcodec_SkipField pbcodec_AppendTag
+raftpb_ConfState__PbModelDecode: pbcodec_ConsumeFieldTag raftpb_ConfState__PbModelDecodeField
+raftpb_ConfState__PbModelUnmarshal: raftpb_ConfState__PbModelDecode
+# (#37 stage S3d, helper pb37-h-s3d-snap) `SnapshotMetadata`'s and `Snapshot`'s decoders (`PbSnapDec.lean`:
+# the nested `ConfState`/`SnapshotMetadata` merged into at `depth - 1`, the conf state's `csLen` bound carried)
+raftpb_SnapshotMetadata__PbModelDecodeField: pbcodec_ConsumeVarint pbcodec_ConsumeBytes raftpb_ConfState__PbModelDecode pbcodec_SkipField pbcodec_AppendTag
+raftpb_SnapshotMetadata__PbModelDecode: pbcodec_ConsumeFieldTag raftpb_SnapshotMetadata__PbModelDecodeField
+raftpb_SnapshotMetadata__PbModelUnmarshal: raftpb_SnapshotMetadata__PbModelDecode
+raftpb_Snapshot__PbModelDecodeField: pbcodec_ConsumeBytes pbcodec_CopyBytes raftpb_SnapshotMetadata__PbModelDecode pbcodec_SkipField pbcodec_AppendTag
+raftpb_Snapshot__PbModelDecode: pbcodec_ConsumeFieldTag raftpb_Snapshot__PbModelDecodeField
+raftpb_Snapshot__PbModelUnmarshal: raftpb_Snapshot__PbModelDecode
+# (#37 stage S3d, helper pb37-h-s3d-snap) `Message`'s decoder (`PbMsgDec.lean`): `PbModelDecode` and
+# `PbModelDecodeField` are mutually recursive (a response is decoded by `PbModelDecode`), so
+# `PbModelDecode`'s proof is a Löb induction over `PbModelDecodeField`'s branches (`PbMsgDecCore.lean`)
+# and takes `PbModelDecodeField`'s callees; `PbModelDecodeField`'s takes `PbModelDecode`'s spec
+raftpb_Message__PbModelDecode: pbcodec_ConsumeFieldTag pbcodec_ConsumeVarint pbcodec_ConsumeBytes pbcodec_CopyBytes raftpb_Entry__PbModelDecode raftpb_Snapshot__PbModelDecode pbcodec_SkipField pbcodec_AppendTag
+raftpb_Message__PbModelDecodeField: pbcodec_ConsumeVarint pbcodec_ConsumeBytes pbcodec_CopyBytes raftpb_Entry__PbModelDecode raftpb_Snapshot__PbModelDecode raftpb_Message__PbModelDecode pbcodec_SkipField pbcodec_AppendTag
+raftpb_Message__PbModelUnmarshal: raftpb_Message__PbModelDecode

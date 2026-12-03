@@ -14,7 +14,8 @@ leaves. A crash leaves a different one, in four ways (each a row of `notes/etcd-
   in the graceful image). (T10 restatement, 2026-11-25, approved by coordinator-E on #50, comment
   2026-11-25T15:22:46Z, item 2; ledger 2026-11-25 "T10" and "`srvCrashImageAt` misses three crash images")
   `σ.b ≤ i` is dropped too (the received-snapshot window, `snapRowB2`), and so is `bootLen ≤ i` (a
-  backend commit inside the bootstrap batch, or none yet).
+  backend commit inside the bootstrap batch, or none yet); (AR-11, 2026-12-03) the contract's first case
+  asks it again, so such an image is not covered yet (CS-26).
 * **The stored `confState` may be one conf change ahead** of the stored index (`confRowW`: a timer
   commit between a conf change's `SetConfState` and its `LockInsideApply`).
 * **The WAL's read facts are carried, not trusted**: `walReadFacts σ` (I1-I4, trusted inside
@@ -137,7 +138,13 @@ cases (conjuncts):
   it, and it excludes the unsaved WALs `wal.Discard` removes (Go then takes the first-start branch,
   which `bootOkR` does not describe). (T10, 2026-11-25) No `bootLen ≤ i`: a backend commit can fall
   inside the bootstrap batch, or none have happened (`i = 0`; `imageRestAt` accepts the meta keys absent
-  there, `encMeta 0 = none`).
+  there, `encMeta 0 = none`). (AR-11, 2026-12-03: T10's drop made this case false of Go) `bootLen ≤ i`
+  restored: at `i < bootLen` Go's restart recovers the members from the backend's `members` bucket
+  (`Finalize` → `cl.Recover` → `MustReadMembersFromBackend`), which holds only the first `i` conf changes'
+  members, while `bootOkR` claims all of `γ.boot`'s (`Hmem`, `Hmembers`); witness `i = 0` after the first
+  `Save` and before the backend's first commit (`notes/axiom-review/ar-11-crash-bootlen.md`). The images
+  with `i < bootLen` are not covered by either case (CS-26, on S5's case list). `bootLen ≤ σ.commit` is
+  now implied (by `bootLen ≤ i ≤ σ.commit`), kept as stated.
 * **The `.snap.db` recovery** (T10, 2026-11-25, B2: `i < σ.b`, the received-snapshot window):
   `recoverSnapshot` finds the backend's stored index `i` below the WAL's snapshot `j = σ.b` and opens
   `<j>.snap.db` in its place (`OpenSnapshotBackend`), so the caller gives that file too (holding `Ds`,
@@ -167,7 +174,11 @@ def bootstrapCrashContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     -- (row 3's F2, 2026-11-28) the backend's index at or below the WAL's commit: above it, the fork's
     -- `catchUpWithBackend` writes a `Save` (or a `SaveSnapshot` and a `Save`) during `bootstrap`, so the
     -- history would not pass through to `bootOkR`'s `wal.restartOk`
-    ⌜σ.b ≤ uint.nat i ∧ uint.nat i ≤ σ.commit ∧ walReadFacts σ ∧ γ.cl.bootLen ≤ σ.commit ∧
+    -- (AR-11, 2026-12-03) and the bootstrap log applied (`γ.cl.bootLen ≤ i`), restored: below it Go's
+    -- restart recovers the members from the backend's `members` bucket, which holds only the first `i`
+    -- conf changes' members, while `bootOkR` claims all of them (`notes/axiom-review/ar-11-crash-bootlen.md`)
+    ⌜σ.b ≤ uint.nat i ∧ uint.nat i ≤ σ.commit ∧ γ.cl.bootLen ≤ uint.nat i ∧ walReadFacts σ ∧
+      γ.cl.bootLen ≤ σ.commit ∧
       bootCfgOk cfg ∧ cfg.ForceNewCluster' = false ∧ cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' ∧
       storage.dbOpensOk ∧
       N + 7 + bootWB ≤ backend.wbInit ∧
