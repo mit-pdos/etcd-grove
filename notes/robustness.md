@@ -23,9 +23,11 @@ that a restart relaunches the machine's program with the environment it was laun
 `Crash.env : σ'.env = σ.env`, a trusted assumption about the deployment, not a property of Go). The
 statements' environment premises (`ETCD_VERIFY`, `GRPC_BINARY_LOG_FILTER` empty) are on the machines' initial
 states and hold of every generation by it. The harness passes the same `r.cmd.Env` to every start
-(`examples/lib/robust/run.go:153`), but `Proc.Start` (`proc.go:31`, `root.go:78`) appends it to the harness's
-own `os.Environ()`, read again at each start: the harness should snapshot the environment once per run, so
-that a restart cannot see a change of the harness's own environment (not done yet).
+(`examples/lib/robust/run.go:153`), and `Machine.Start` (`proc.go`) appends it to the harness's own environment
+as read once, when the package is initialized (`runEnv`; `RerunInUserns` the same), never `os.Environ()` at the
+time of the start: so `Crash.env` holds by construction for a caller that passes the same variables at every
+start, whatever changes the harness's own environment during the run (env80, 2026-12-02; until then
+`os.Environ()` was read again at each start).
 
 ## The Lean statement (`Robustness/Statement.lean`)
 

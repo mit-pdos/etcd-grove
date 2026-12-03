@@ -226,7 +226,14 @@ in `startRights`): the previous axiom with both read as `True`, so it claims not
 environment. (env80, 2026-12-02, Perennial `3d7ac3016`) The WP proof is also given the process's environment,
 `hG.goose_localGS.goose_env = σ.env`, as Perennial's `goose_adequacy_below` gives it since the process
 environment (`state.env`): the satisfiability argument is unchanged (rights read as `True`, it is
-`goose_adequacy_below`). -/
+`goose_adequacy_below`). Why the hypothesis is the real one: `σ.env` is the environment the kernel gives
+the process at `execve` (its `envp`, which Go's `os.Getenv` reads through `syscall.Getenv`, modelled by
+the step `GetEnv` on `state.env`), and the ghost `goose_env` the WP proof receives is that same map, fixed
+for the process's life (Go's runtime copies `envp` once at start; the setters `os.Setenv`, ... are not
+translated, `models/syscall/model.go`, so no verified program changes it);
+a restart relaunches with the environment of the first launch (Perennial's `Crash.env`), which the
+harness makes hold by construction: it reads its own environment once per run
+(`examples/lib/robust/proc.go`, `runEnv`). -/
 axiom goose_adequacy_start [hPre : GooseGpreS GF] (N T : Nat)
     (e : Expr) (σ : state) (g : GlobalState) (φ : val → Prop) (hφ : ∀ p, ¬ φ (PanicV p))
     (Hinitg : extsInitgP g.globalWorld) (Hinit : extsInitP σ.world g.globalWorld)

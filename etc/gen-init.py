@@ -4401,9 +4401,10 @@ for _p in ['google_golang_org.grpc', 'google_golang_org.grpc.credentials', 'goog
 # (grpc-model, 2026-12-02, #81 G0, decision (i) of 7361614500) grpc's `internal/binarylog`, names only, its
 # two init axioms INTERIM; (env80, 2026-12-02, #80 + binarylog (d), decision R1) its initializer translated
 # with its bodies and proved on the path where the environment does not set `GRPC_BINARY_LOG_FILTER`
-# (`hbinlog`, `binlog_fix`): `init` proved, `initFuncsOk` retired, `opaqueInitsOk` narrowed to the four
-# constant `regexp.MustCompile` patterns and the two test-only function values whose types name the
-# untranslated `grpc_binarylog_v1` (Code/google_golang_org/grpc/internal/binarylog.toml)
+# (`hbinlog`, `binlog_fix`): `init` proved, `initFuncsOk` retired, `opaqueInitsOk` narrowed to seven: the four
+# constant `regexp.MustCompile` patterns and the three variables whose types name the untranslated
+# `grpc_binarylog_v1` (`MdToMetadataProto`, `AddrToProto`, `DefaultSink`; retired with #37's route)
+# (Code/google_golang_org/grpc/internal/binarylog.toml)
 SPECIAL['google_golang_org.grpc.internal.binarylog'] = dict(
     doc='''Its fact is `True`. Its initializer allocates its translated variables, initializes its imports
 (`fmt`, `os`, `grpclog`, `errors`, `regexp`, `strconv`, `strings`), runs its variables' initializers --
@@ -4415,14 +4416,16 @@ NewLoggerFromConfigString(os.Getenv("GRPC_BINARY_LOG_FILTER"))`), on the path wh
 environment does not set the variable (`hbinlog`: `os.Getenv` returns `""`, so no binary logger, `nil`;
 env80, 2026-12-02, #80 + binarylog (d); until then names only, its `init` the trust-boundary axiom
 `initFuncsOk`).''',
-    opaque_doc_extra=['Narrowed (env80, 2026-12-02, #80 + binarylog (d), decision R1 of #81 7361614500) to the four',
-                      'constant `regexp.MustCompile` patterns (`env_config.go`: `longMethodConfigRegexp`,',
+    opaque_doc_extra=['Narrowed (env80, 2026-12-02, #80 + binarylog (d), decision R1 of #81 7361614500, deviation 1 (a)',
+                      'of 7364495166) from nine to these seven:',
+                      '(1-4) the four constant `regexp.MustCompile` patterns (`env_config.go`: `longMethodConfigRegexp`,',
                       '`headerConfigRegexp`, `messageConfigRegexp`, `headerMessageConfigRegexp`; Go compiles them at',
-                      'every start of a program importing grpc, whatever its environment), the two test-only',
-                      'function values `MdToMetadataProto = mdToMetadataProto`, `AddrToProto = addrToProto`',
-                      '(`binarylog_testutil.go`) and `DefaultSink = &noopSink{}` (`sink.go`), whose types name',
-                      '`binarylog/grpc_binarylog_v1`\'s messages, a protobuf package not translated (each a',
-                      'function value or an allocation of an empty struct: it cannot panic).'],
+                      'every start of a program importing grpc, whatever its environment);',
+                      '(5-7) the two test-only function values `MdToMetadataProto = mdToMetadataProto`,',
+                      '`AddrToProto = addrToProto` (`binarylog_testutil.go`) and `DefaultSink = &noopSink{}` (`sink.go`),',
+                      'whose types name `binarylog/grpc_binarylog_v1`\'s messages, a protobuf package not translated',
+                      '(each a function value or an allocation of an empty struct: it cannot panic). These three are',
+                      'retired when that package\'s descriptor initializer is translated (#37\'s route).'],
     alloc_types={'grpclogLogger': 'GoInterface', 'binLogger': 'GoInterface', 'AllLogger': 'GoInterface'},
     imports=['Proof.google_golang_org.grpc.grpclog.Component', 'Proof.os.GetenvLinked', 'Proof.os.PkgInit',
              'Proof.google_golang_org.grpc.internal.binarylog.NewLoggerFromConfigStringLinked'],

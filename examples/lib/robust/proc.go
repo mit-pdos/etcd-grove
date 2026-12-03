@@ -17,9 +17,24 @@ type Proc struct {
 	killed atomic.Bool
 }
 
+// runEnv is this process's environment, read once, when the package is initialized: every
+// program the harness starts (Start) and its rerun in a user namespace (RerunInUserns)
+// gets it, never the environment as it is at the time of the start. So a machine's program is
+// relaunched after a crash with the environment it was first launched with (when its caller
+// passes the same env, as run.go and the drivers do: a run's command line is fixed), whatever
+// changes the harness's own environment meanwhile: the deployment assumption of Perennial's
+// `Crash.env` (`σ'.env = σ.env`), which the statements' environment premises rely on
+// (notes/robustness.md, "The environment across restarts"; env80, 2026-12-02).
+var runEnv = os.Environ()
+
+// withRunEnv is runEnv with the variables env added, in a fresh slice.
+func withRunEnv(env []string) []string {
+	return append(append([]string(nil), runEnv...), env...)
+}
+
 // Start starts the program path with arguments args on m (in its namespace: `ip netns exec`,
 // which execs it, so the process is the program's), with the environment variables env added to
-// this process's, its standard output and error to out. onExit (if not nil) is called when it ends
+// this process's as it was when the harness started (runEnv), its standard output and error to out. onExit (if not nil) is called when it ends
 // without having been killed, with Wait's error.
 func (m *Machine) Start(path string, args, env []string, out io.Writer, onExit func(error)) (*Proc, error) {
 	var cmd *exec.Cmd
@@ -28,7 +43,7 @@ func (m *Machine) Start(path string, args, env []string, out io.Writer, onExit f
 	} else {
 		cmd = exec.Command("ip", append([]string{"netns", "exec", m.ns, path}, args...)...)
 	}
-	cmd.Env = append(os.Environ(), env...)
+	cmd.Env = withRunEnv(env)
 	cmd.Stdout, cmd.Stderr = out, out
 	// a process that starts others and dies takes them with it
 	cmd.SysProcAttr = &syscall.SysProcAttr{Pdeathsig: syscall.SIGKILL}
