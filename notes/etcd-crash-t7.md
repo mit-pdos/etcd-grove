@@ -1646,3 +1646,49 @@ concrete keeps, K-2's plan).
 - **Next**: the producers' obligations (K-4's list: `νk.sd := srvSnapSd`, the floor's lb at the own-snapshot
   site, the counter bound at `kbStep`/the apply thread), and the open keep's law `hB` (`KeepB`, through
   `cmtInvKc`); then A at the concrete keeps, passing `memberBackend_law_KeepBc`.
+
+## K-6 (2026-12-03, agent K-6 of etcd-grove-03): STOPPED after the survey: `cmtInvKc`'s openers fire inside bbolt's atomic updates
+
+**START HERE.** No Lean changed (survey only; the brief's estimate gate and the "design step false in Lean" stop).
+- **The openers of `cmtInvK`** (`bk/` = `Proof/go_etcd_io/etcd/server/v3/storage/backend/`), by where they open
+  `cmtN`:
+  - **inside an atomic update that bbolt fires** (no `notCrashed` there: the accessor is a plain
+    `|={⊤ \ ns, ∅}=>`, run by bbolt's proof; `wp_notCrashed_acc`/`wp_ncfupd` give the token only around the
+    backend's own WP step, and Perennial has no NC atomic update): `CommitK.cmtK_commitAU` and `cmtK_stopAU`
+    (bbolt's `Tx.Commit`, from `batchTx__commit.lean:320,335`), `backend__Snapshot.lean:179` (bbolt's `DB.Begin`),
+    `backend__Close.lean:101` (`kvGlue_DB__CloseK`, bbolt's `DB.Close.specC`). **4 of the 6 openers: the crashed side
+    `crashed ∗ token γt` cannot be refuted there**, and the crash law's mask (`memberBackend.law`: `={⊤}=∗`) makes the
+    handler close `cmtN`, so a crashed side is needed. The plan's step (2) ("every opener refutes with `notCrashed`")
+    is false in Lean for these four as the specs stand.
+  - **ghost updates at the backend's WP level** (`|={⊤}=>`, applied by `imod` between steps): `CommitK.cmtK_arm_noop`
+    (`batchTx__commit.lean:369`) and `RegSnap.reg_registerK` (via `reg_registerM`, `backend__Snapshot.lean:334`):
+    convertible to `|NC={⊤}=>` with `wp_ncfupd` at the call site (~30-60 lines each with callers).
+  - allocation, no refutation: `NewAlloc.cmt_alloc_crash` (`newBackend.lean:553`).
+- **`BMode.crash`**: constructed only at `newBackend.lean:546` (`New`'s crash arm, from the spec's universally bound
+  `md`) and `NewAlloc.lean:565`; no caller builds it at a concrete `KB` yet (`hNS` will). `kbStepK` is consumed only by
+  `cmtK_commitAU`/`cmtK_stopAU` (`imod (hKB Dl D S)`, `CommitK.lean:112,256`); `kvGlue_OpenC`, `cmt_alloc_crash` pass it
+  through. **Nothing proves `kbStep.law` today**, and no `CV` (the batch lock's view) is defined anywhere. At the commit
+  point the backend has only `fkRd γ P (S, …)` (persistent; both commit kinds) and the client's frame `F`; the lock's
+  client resource `W` is lent to `batchTxBuffered.commit` only for a non-stop commit (`if stop then emp else … W`) and
+  is not in `batchTx.commit`'s pre at all. So the change is a design: define `CV γ P W Pk S` in the backend's
+  vocabulary (`W ∗ fkRd …`?) and say what a stopping commit (no `W`) gives, then thread it to the commit point
+  (`batchTx.commit`'s spec and its callers) and carry the law as a pure premise of `cmtInvM`'s crash arm quantified
+  over `γ` (it mentions `γ P W Pk`, which `BMode` does not have). Not started.
+- **Ways out (for etcd-grove-03)**: (a) **an NC form of bbolt's atomic updates**, local to this repository's bbolt
+  specs (they are proved here): `Tx.Commit`, `DB.Begin`, `DB.Close.specC` take `notCrashed -∗ AU <{…}> … <{ …, COMM
+  notCrashed ∗ Q }>` (bbolt applies the wand where it fires the update, under `wp_notCrashed_acc`). Feasible for
+  `Tx.Commit` in crash mode: under `FsNoErr` the update fires early, `Commit/Step.lean`'s `cpFired_intro`, a `|={⊤}=>`
+  step right after `metalock.Lock()` (`Commit/Fire.lean`'s `au_commit_fire`); the `¬FsNoErr` branch fires on the
+  page's landing at mask `⊤ \ c.N` and must be checked; `DB.Begin`'s and `DB.Close`'s fire points not checked. bbolt
+  must never abort an update it opened (the token is spent). ~300-600 lines in bbolt (specs `Spec/go_etcd_io/bbolt/
+  {Tx__Commit,DB__Begin,DB__Close,Api}.lean` and their proof chains) + ~150 in the backend glue. A Perennial NC atomic
+  update would be the general fix (`notes/perennial-changes.md`), not needed for (a). (b) Re-design so the record is
+  not in an invariant that a callee's update opens: no candidate found (the commit point must take bbolt's half from
+  `dbCrashKeep` inside the update).
+- **Revised estimate** (if (a) is chosen): bbolt NC updates 300-600; backend openers + `cmtInvKc` + `BMode` carrying
+  `γt` 150-250; `CV`/`kbStep.law` design + threading 200-400; `KeepB` by name ~30. Well over one agent.
+- **Pieces** (each one agent): K-7 decide (a) and `CV`'s definition and the stop-commit case (design note, no Lean);
+  K-8 bbolt `Tx.Commit` NC form (spec + `Commit/Step`/`Fire` + `Tx.Commit_err` chain), K-9 `DB.Begin`, `DB.Close.specC`
+  NC forms; K-10 backend: `cmtInvKc` in `InvBackend.lean` (`BMode.crash` with `γt`), the 6 openers (4 via the NC
+  updates, 2 via `wp_ncfupd`), `KeepB` naming `cmtInvKc`; K-11 `kbStep.law` with `CV` in `BMode` and the commit's
+  spec threading.
