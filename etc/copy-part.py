@@ -247,7 +247,53 @@ NOT_NOAX = {"Proof.go_etcd_io.raft.v3.raftpb.CCEnumName", "Proof.go_etcd_io.raft
             "Spec.go_etcd_io.raft.v3.raftpb.ConfChangeTransition__String",
             # (2026-11-25) `bootMarshal` from `proto.Marshal`'s boot axiom: the noax raft's `Bootstrap`
             # marshals with `raftpb.MarshalConfChangeV1`, not `proto.Marshal`
-            "Proof.go_etcd_io.raft.v3.BootMarshal"}
+            "Proof.go_etcd_io.raft.v3.BootMarshal",
+            # (#37 stage S3d, 2026-12-03) the `PbModel*` methods' specs: the part's raftpb has no such
+            # methods (`etc/goose.py`'s overlay is the main project's only), and its `entDecode` is
+            # opaque (no `entDecodeRaw`, which `PbEntryDec.lean` relates `entDecodeC` to);
+            # `HardState`'s are stated in the WAL's vocabulary (`RaftModel/PbHardStateDec.lean`)
+            "Proof.go_etcd_io.raft.v3.PbEntryDec",
+            "Spec.go_etcd_io.raft.v3.raftpb.Entry__PbModelDecode",
+            "Spec.go_etcd_io.raft.v3.raftpb.Entry__PbModelDecodeField",
+            "Spec.go_etcd_io.raft.v3.raftpb.Entry__PbModelIsInit",
+            "Spec.go_etcd_io.raft.v3.raftpb.Entry__PbModelUnmarshal",
+            "Spec.go_etcd_io.raft.v3.raftpb.HardState__PbModelDecode",
+            "Spec.go_etcd_io.raft.v3.raftpb.HardState__PbModelDecodeField",
+            "Spec.go_etcd_io.raft.v3.raftpb.HardState__PbModelIsInit",
+            "Spec.go_etcd_io.raft.v3.raftpb.HardState__PbModelUnmarshal",
+            # (#37 stage S3d, helper pb37-h-s3d-msg) the other types' decoder methods (the same reason)
+            "Proof.go_etcd_io.raft.v3.PbConfChangeDec",
+            "Proof.go_etcd_io.raft.v3.PbConfStateDec",
+            "Proof.go_etcd_io.raft.v3.PbSnapDec",
+            "Proof.go_etcd_io.raft.v3.PbMsgDec",
+            "Proof.go_etcd_io.raft.v3.PbMsgDecCore",
+            "Spec.go_etcd_io.raft.v3.raftpb.Message__PbModelDecode",
+            "Spec.go_etcd_io.raft.v3.raftpb.Message__PbModelDecodeField",
+            "Spec.go_etcd_io.raft.v3.raftpb.Message__PbModelUnmarshal",
+            "Spec.go_etcd_io.raft.v3.raftpb.SnapshotMetadata__PbModelDecode",
+            "Spec.go_etcd_io.raft.v3.raftpb.SnapshotMetadata__PbModelDecodeField",
+            "Spec.go_etcd_io.raft.v3.raftpb.SnapshotMetadata__PbModelUnmarshal",
+            "Spec.go_etcd_io.raft.v3.raftpb.Snapshot__PbModelDecode",
+            "Spec.go_etcd_io.raft.v3.raftpb.Snapshot__PbModelDecodeField",
+            "Spec.go_etcd_io.raft.v3.raftpb.Snapshot__PbModelUnmarshal",
+            "Spec.go_etcd_io.raft.v3.raftpb.ConfState__PbModelDecode",
+            "Spec.go_etcd_io.raft.v3.raftpb.ConfState__PbModelDecodeField",
+            "Spec.go_etcd_io.raft.v3.raftpb.ConfState__PbModelUnmarshal",
+            "Spec.go_etcd_io.raft.v3.raftpb.ConfChange__PbModelDecode",
+            "Spec.go_etcd_io.raft.v3.raftpb.ConfChange__PbModelDecodeField",
+            "Spec.go_etcd_io.raft.v3.raftpb.ConfChange__PbModelUnmarshal",
+            "Spec.go_etcd_io.raft.v3.raftpb.ConfChangeSingle__PbModelDecode",
+            "Spec.go_etcd_io.raft.v3.raftpb.ConfChangeSingle__PbModelDecodeField",
+            "Spec.go_etcd_io.raft.v3.raftpb.ConfChangeSingle__PbModelUnmarshal",
+            "Spec.go_etcd_io.raft.v3.raftpb.ConfChangeV2__PbModelDecode",
+            "Spec.go_etcd_io.raft.v3.raftpb.ConfChangeV2__PbModelDecodeField",
+            "Spec.go_etcd_io.raft.v3.raftpb.ConfChangeV2__PbModelUnmarshal",
+            "Spec.go_etcd_io.raft.v3.raftpb.Message__PbModelIsInit",
+            "Spec.go_etcd_io.raft.v3.raftpb.Snapshot__PbModelIsInit",
+            "Spec.go_etcd_io.raft.v3.raftpb.SnapshotMetadata__PbModelIsInit",
+            "Spec.go_etcd_io.raft.v3.raftpb.ConfState__PbModelIsInit",
+            "Spec.go_etcd_io.raft.v3.raftpb.ConfChange__PbModelIsInit",
+            "Spec.go_etcd_io.raft.v3.raftpb.ConfChangeV2__PbModelIsInit"}
 
 
 def raft_api_roots():

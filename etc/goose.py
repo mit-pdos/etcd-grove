@@ -630,6 +630,7 @@ PROJECTS = [
                     "github.com/prometheus/client_model=",
                     "github.com/jonboulle/clockwork=",
                     "net/http=", "net/url=", "net/textproto=", "net/http/httptrace=", "net=Net", "hash/crc32=", "hash/fnv=", "path=", "internal/nettrace=",
+                    "internal/godebug=", "net/netip=",
                     "encoding/hex=", "container/heap=",
                     "github.com/Masterminds/semver=", "go.etcd.io/raft/v3=",
                     "golang.org/x/time=", "golang.org/x/crypto=", "github.com/xiang90/probing=",
@@ -655,7 +656,11 @@ PROJECTS = [
                     # (featuregate-3, 2026-11-23) `flag`, which featuregate's `MutableFeatureGate`
                     # names (`AddFlag(*flag.FlagSet, ...)`): this repository's, as `os=` (Perennial's
                     # would import Perennial's `os`, which must never meet project bboltfs's)
-                    "flag="],
+                    "flag=",
+                    # (grpc-model, 2026-12-02, #81 G0) names only: the standard-library packages
+                    # the grpc model's call path names, which Perennial does not translate (and,
+                    # until #81's D3, `golang.org/x/net/trace`, which the model no longer imports)
+                    "compress/gzip="],
         packages=[
             # with bodies (cache/v3.toml)
             "go.etcd.io/etcd/cache/v3",
@@ -874,6 +879,21 @@ PROJECTS = [
             "google.golang.org/grpc/internal/metadata",
             # (W1, 2026-11-26) with its body: `NewCombinedHandler`, which `grpc.NewServer` calls
             "google.golang.org/grpc/internal/stats",
+            # (grpc-model, 2026-12-02, #81 G0) names only (their .toml): the packages the grpc model's
+            # call path names, now that `grpc` is translated with its bodies
+            "compress/gzip",
+            "google.golang.org/grpc/backoff", "google.golang.org/grpc/channelz",
+            "google.golang.org/grpc/encoding", "google.golang.org/grpc/encoding/proto",
+            "google.golang.org/grpc/encoding/internal",
+            "google.golang.org/grpc/internal/backoff", "google.golang.org/grpc/internal/binarylog",
+            "google.golang.org/grpc/internal/resolver/passthrough",
+            "google.golang.org/grpc/internal/resolver/unix",
+            "google.golang.org/grpc/internal/serviceconfig",
+            "google.golang.org/grpc/internal/transport/networktype",
+            "google.golang.org/grpc/resolver/dns", "google.golang.org/grpc/tap",
+            # (grpc-model M2, 2026-12-02) types only but `logger` and `init`: `MetricsRecorder`, the type of
+            # `resolver.BuildOptions`' last field (Code/google_golang_org/grpc/experimental/stats.toml)
+            "google.golang.org/grpc/experimental/stats",
             # the types of protobuf messages' fields (protoimpl.MessageState, ...)
             "google.golang.org/protobuf/runtime/protoimpl",
             "google.golang.org/protobuf/internal/impl",
@@ -947,6 +967,12 @@ PROJECTS = [
             # `nettrace.LookupIPAltResolverKey`), named by `leasehttp.RenewHTTP.spec`'s premise
             "net/http/httptrace",
             "internal/nettrace",
+            # names only (mit-pdos/etcd-grove#81 D5, 2026-12-02): the names `url.parseHost`'s body
+            # refers to (`godebug.Setting` and its `Value`/`IncNonDefault`, `netip.ParseAddr`,
+            # `netip.Addr.Is4`), on branches `url.Parse.spec`'s premise excludes; `net/url` does
+            # not import them (`Code/net/url.toml`), so their initializers never run
+            "internal/godebug",
+            "net/netip",
         ],
         owned=[os.path.join("go_etcd_io", "etcd"),
                os.path.join("github_com", "prometheus"),
@@ -956,6 +982,7 @@ PROJECTS = [
                os.path.join("net", "http"), os.path.join("net", "textproto"), os.path.join("net", "url"),
                os.path.join("hash", "crc32"), os.path.join("hash", "fnv"), "path",
                os.path.join("internal", "nettrace"), os.path.join("encoding", "hex"),
+               os.path.join("internal", "godebug"), os.path.join("net", "netip"),
                os.path.join("crypto", "tls"),
                os.path.join("container", "heap"),
                os.path.join("github_com", "dustin"), os.path.join("github_com", "jonboulle"),
@@ -964,7 +991,9 @@ PROJECTS = [
                os.path.join("github_com", "xiang90"),
                os.path.join("github_com", "grpc_ecosystem"),
                "bufio", os.path.join("path", "filepath"), os.path.join("internal", "filepathlite"),
-               "flag"],
+               "flag",
+               # (grpc-model, 2026-12-02) names only, what the grpc model's call path names
+               os.path.join("compress", "gzip")],
         # etcd itself: not its tests, tools or root module
         counted_modules=[
             "go.etcd.io/etcd/api/v3",

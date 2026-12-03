@@ -32,8 +32,10 @@
 # `axiom X`/`sorry X`: the baseline.
 roots ^QuePaxa/Proof/raxos/
 axiom Perennial.encoding.gob.wp_initialize'
-axiom Perennial.google_golang_org.grpc.grpclog.initFuncsOk
 axiom Perennial.github_com.go_redis.redis.v8.wp_initialize'
+axiom Perennial.google_golang_org.grpc.grpclog.initFuncsOk
+axiom Perennial.google_golang_org.grpc.internal.binarylog.initFuncsOk
+axiom Perennial.google_golang_org.grpc.internal.binarylog.opaqueInitsOk
 axiom Perennial.gopkg_in.yaml_v2.wp_initialize'
 axiom Perennial.math.rand.Seed.wp_proof
 axiom Perennial.raxos.hyp.fmt.Println.wp_proof
@@ -55,10 +57,10 @@ axiom grpcProtoCodec
 axiom grpcResolverAt
 axiom grpcSrvAtLis
 axiom grpcStatsHandlerOk
-axiom grpcWrotePeer
 axiom proto.EqualStatus.wp_proof
 axiom proto.MarshalPb.wp_proof
 axiom proto.UnmarshalPb.wp_proof
+axiom strings.ToLower.wp_proof
 axiom sync.Map.Delete.wp_proof
 axiom sync.Map.Load.wp_proof
 axiom sync.Map.Store.wp_proof

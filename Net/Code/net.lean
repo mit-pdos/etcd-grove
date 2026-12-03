@@ -457,10 +457,6 @@ opaque conf.underlying [GooseExts] [GoGlobalContext] : go.GoType
 
 opaque mdnsTest.underlying [GooseExts] [GoGlobalContext] : go.GoType
 
-opaque mptcpStatusDial.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
-opaque Dialer.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
 opaque sysDialer.underlying [GooseExts] [GoGlobalContext] : go.GoType
 
 opaque SRV.underlying [GooseExts] [GoGlobalContext] : go.GoType
@@ -5033,22 +5029,17 @@ attribute [instance] mdnsTest.TypeAssumptions.type_repr
   mdnsTest.TypeAssumptions.method_set
   mdnsTest.TypeAssumptions.ptr_method_set
 
-opaque mptcpStatusDial.nonempty_type : NonemptyType.{0}
-def mptcpStatusDial : Type := mptcpStatusDial.nonempty_type.type
-instance mptcpStatusDial.nonempty : Nonempty mptcpStatusDial := mptcpStatusDial.nonempty_type.property
-opaque mptcpStatusDial.zero_val : ZeroVal mptcpStatusDial := ⟨Classical.ofNonempty⟩
-attribute [instance] mptcpStatusDial.zero_val
+abbrev mptcpStatusDial [GooseExts] : Type := w8
+
+@[reducible] noncomputable def mptcpStatusDial.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  go.uint8
 
 class mptcpStatusDial.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  type_repr : go.TypeReprUnderlying mptcpStatusDial.underlying mptcpStatusDial
   underlying : go.UnderlyingDirectedEq mptcpStatusDial.ty mptcpStatusDial.underlying
-  isUnderlying : go.IsUnderlying mptcpStatusDial.underlying mptcpStatusDial.underlying
   method_set : go.MethodSetIs mptcpStatusDial.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType mptcpStatusDial.ty) [(go!"net.get", (some (go.signature.Signature [] false [go.bool]))), (go!"net.set", (some (go.signature.Signature [go.bool] false [])))]
 
-attribute [instance] mptcpStatusDial.TypeAssumptions.type_repr
-  mptcpStatusDial.TypeAssumptions.underlying
-  mptcpStatusDial.TypeAssumptions.isUnderlying
+attribute [instance] mptcpStatusDial.TypeAssumptions.underlying
   mptcpStatusDial.TypeAssumptions.method_set
   mptcpStatusDial.TypeAssumptions.ptr_method_set
 
@@ -5066,43 +5057,19 @@ attribute [instance] mptcpStatusListen.TypeAssumptions.underlying
   mptcpStatusListen.TypeAssumptions.method_set
   mptcpStatusListen.TypeAssumptions.ptr_method_set
 
-opaque Dialer.nonempty_type : NonemptyType.{0}
-def Dialer : Type := Dialer.nonempty_type.type
-instance Dialer.nonempty : Nonempty Dialer := Dialer.nonempty_type.property
-opaque Dialer.zero_val : ZeroVal Dialer := ⟨Classical.ofNonempty⟩
-attribute [instance] Dialer.zero_val
+abbrev Addr [GooseExts] : Type := GoInterface
 
-class Dialer.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  type_repr : go.TypeReprUnderlying Dialer.underlying Dialer
-  underlying : go.UnderlyingDirectedEq Dialer.ty Dialer.underlying
-  isUnderlying : go.IsUnderlying Dialer.underlying Dialer.underlying
-  method_set : go.MethodSetIs Dialer.ty []
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType Dialer.ty) [(go!"Dial", (some (go.signature.Signature [go.string, go.string] false [Conn.ty, go.error]))), (go!"DialContext", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string, go.string] false [Conn.ty, go.error]))), (go!"DialIP", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string, (go.GoType.Named go!"net/netip.Addr" []), (go.GoType.Named go!"net/netip.Addr" [])] false [(go.GoType.PointerType IPConn.ty), go.error]))), (go!"DialTCP", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string, (go.GoType.Named go!"net/netip.AddrPort" []), (go.GoType.Named go!"net/netip.AddrPort" [])] false [(go.GoType.PointerType TCPConn.ty), go.error]))), (go!"DialUDP", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string, (go.GoType.Named go!"net/netip.AddrPort" []), (go.GoType.Named go!"net/netip.AddrPort" [])] false [(go.GoType.PointerType UDPConn.ty), go.error]))), (go!"DialUnix", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string, (go.GoType.PointerType UnixAddr.ty), (go.GoType.PointerType UnixAddr.ty)] false [(go.GoType.PointerType UnixConn.ty), go.error]))), (go!"MultipathTCP", (some (go.signature.Signature [] false [go.bool]))), (go!"SetMultipathTCP", (some (go.signature.Signature [go.bool] false []))), (go!"net.deadline", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, _root_.Perennial.time.Time.ty] false [_root_.Perennial.time.Time.ty]))), (go!"net.dialCtx", (some (go.signature.Signature [_root_.Perennial.context.Context.ty] false [_root_.Perennial.context.Context.ty, _root_.Perennial.context.CancelFunc.ty]))), (go!"net.dualStack", (some (go.signature.Signature [] false [go.bool]))), (go!"net.fallbackDelay", (some (go.signature.Signature [] false [_root_.Perennial.time.Duration.ty]))), (go!"net.resolver", (some (go.signature.Signature [] false [(go.GoType.PointerType Resolver.ty)])))]
+@[reducible] noncomputable def Addr.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.InterfaceType [(go.InterfaceElem.MethodElem go!"Network" (go.signature.Signature [] false [go.string])), (go.InterfaceElem.MethodElem go!"String" (go.signature.Signature [] false [go.string]))])
 
-attribute [instance] Dialer.TypeAssumptions.type_repr
-  Dialer.TypeAssumptions.underlying
-  Dialer.TypeAssumptions.isUnderlying
-  Dialer.TypeAssumptions.method_set
-  Dialer.TypeAssumptions.ptr_method_set
+class Addr.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  underlying : go.UnderlyingDirectedEq Addr.ty Addr.underlying
+  method_set : go.MethodSetIs Addr.ty [(go!"Network", (some (go.signature.Signature [] false [go.string]))), (go!"String", (some (go.signature.Signature [] false [go.string])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType Addr.ty) []
 
-opaque sysDialer.nonempty_type : NonemptyType.{0}
-def sysDialer : Type := sysDialer.nonempty_type.type
-instance sysDialer.nonempty : Nonempty sysDialer := sysDialer.nonempty_type.property
-opaque sysDialer.zero_val : ZeroVal sysDialer := ⟨Classical.ofNonempty⟩
-attribute [instance] sysDialer.zero_val
-
-class sysDialer.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  type_repr : go.TypeReprUnderlying sysDialer.underlying sysDialer
-  underlying : go.UnderlyingDirectedEq sysDialer.ty sysDialer.underlying
-  isUnderlying : go.IsUnderlying sysDialer.underlying sysDialer.underlying
-  method_set : go.MethodSetIs sysDialer.ty []
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType sysDialer.ty) [(go!"Dial", (some (go.signature.Signature [go.string, go.string] false [Conn.ty, go.error]))), (go!"DialContext", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string, go.string] false [Conn.ty, go.error]))), (go!"DialIP", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string, (go.GoType.Named go!"net/netip.Addr" []), (go.GoType.Named go!"net/netip.Addr" [])] false [(go.GoType.PointerType IPConn.ty), go.error]))), (go!"DialTCP", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string, (go.GoType.Named go!"net/netip.AddrPort" []), (go.GoType.Named go!"net/netip.AddrPort" [])] false [(go.GoType.PointerType TCPConn.ty), go.error]))), (go!"DialUDP", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string, (go.GoType.Named go!"net/netip.AddrPort" []), (go.GoType.Named go!"net/netip.AddrPort" [])] false [(go.GoType.PointerType UDPConn.ty), go.error]))), (go!"DialUnix", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string, (go.GoType.PointerType UnixAddr.ty), (go.GoType.PointerType UnixAddr.ty)] false [(go.GoType.PointerType UnixConn.ty), go.error]))), (go!"MultipathTCP", (some (go.signature.Signature [] false [go.bool]))), (go!"SetMultipathTCP", (some (go.signature.Signature [go.bool] false []))), (go!"net.deadline", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, _root_.Perennial.time.Time.ty] false [_root_.Perennial.time.Time.ty]))), (go!"net.dialCtx", (some (go.signature.Signature [_root_.Perennial.context.Context.ty] false [_root_.Perennial.context.Context.ty, _root_.Perennial.context.CancelFunc.ty]))), (go!"net.dialIP", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType IPAddr.ty), (go.GoType.PointerType IPAddr.ty)] false [(go.GoType.PointerType IPConn.ty), go.error]))), (go!"net.dialMPTCP", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType TCPAddr.ty), (go.GoType.PointerType TCPAddr.ty)] false [(go.GoType.PointerType TCPConn.ty), go.error]))), (go!"net.dialParallel", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, addrList.ty, addrList.ty] false [Conn.ty, go.error]))), (go!"net.dialSerial", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, addrList.ty] false [Conn.ty, go.error]))), (go!"net.dialSingle", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, Addr.ty] false [Conn.ty, go.error]))), (go!"net.dialTCP", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType TCPAddr.ty), (go.GoType.PointerType TCPAddr.ty)] false [(go.GoType.PointerType TCPConn.ty), go.error]))), (go!"net.dialUDP", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType UDPAddr.ty), (go.GoType.PointerType UDPAddr.ty)] false [(go.GoType.PointerType UDPConn.ty), go.error]))), (go!"net.dialUnix", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType UnixAddr.ty), (go.GoType.PointerType UnixAddr.ty)] false [(go.GoType.PointerType UnixConn.ty), go.error]))), (go!"net.doDialTCP", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType TCPAddr.ty), (go.GoType.PointerType TCPAddr.ty)] false [(go.GoType.PointerType TCPConn.ty), go.error]))), (go!"net.doDialTCPProto", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType TCPAddr.ty), (go.GoType.PointerType TCPAddr.ty), go.int] false [(go.GoType.PointerType TCPConn.ty), go.error]))), (go!"net.dualStack", (some (go.signature.Signature [] false [go.bool]))), (go!"net.fallbackDelay", (some (go.signature.Signature [] false [_root_.Perennial.time.Duration.ty]))), (go!"net.resolver", (some (go.signature.Signature [] false [(go.GoType.PointerType Resolver.ty)])))]
-
-attribute [instance] sysDialer.TypeAssumptions.type_repr
-  sysDialer.TypeAssumptions.underlying
-  sysDialer.TypeAssumptions.isUnderlying
-  sysDialer.TypeAssumptions.method_set
-  sysDialer.TypeAssumptions.ptr_method_set
+attribute [instance] Addr.TypeAssumptions.underlying
+  Addr.TypeAssumptions.method_set
+  Addr.TypeAssumptions.ptr_method_set
 
 structure KeepAliveConfig [GooseExts] where
   mk ::
@@ -5156,6 +5123,126 @@ attribute [instance] KeepAliveConfig.TypeAssumptions.type_repr
   KeepAliveConfig.TypeAssumptions.set_Count
   KeepAliveConfig.TypeAssumptions.method_set
   KeepAliveConfig.TypeAssumptions.ptr_method_set
+
+structure Dialer [GooseExts] where
+  mk ::
+  Timeout' : _root_.Perennial.time.Duration
+  Deadline' : _root_.Perennial.time.Time
+  LocalAddr' : Addr
+  DualStack' : Bool
+  FallbackDelay' : _root_.Perennial.time.Duration
+  KeepAlive' : _root_.Perennial.time.Duration
+  KeepAliveConfig' : KeepAliveConfig
+  Resolver' : Loc
+  Cancel' : GoChan
+  Control' : GoFunc
+  ControlContext' : GoFunc
+  mptcpStatus' : mptcpStatusDial
+
+noncomputable instance Dialer.zero_val [GooseExts] : ZeroVal Dialer :=
+  ⟨Dialer.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def Dialer.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"Timeout" _root_.Perennial.time.Duration.ty),
+(go.field_decl.FieldDecl go!"Deadline" _root_.Perennial.time.Time.ty),
+(go.field_decl.FieldDecl go!"LocalAddr" Addr.ty),
+(go.field_decl.FieldDecl go!"DualStack" go.bool),
+(go.field_decl.FieldDecl go!"FallbackDelay" _root_.Perennial.time.Duration.ty),
+(go.field_decl.FieldDecl go!"KeepAlive" _root_.Perennial.time.Duration.ty),
+(go.field_decl.FieldDecl go!"KeepAliveConfig" KeepAliveConfig.ty),
+(go.field_decl.FieldDecl go!"Resolver" (go.GoType.PointerType Resolver.ty)),
+(go.field_decl.FieldDecl go!"Cancel" (go.GoType.ChannelType go.ChanDir.recvonly (go.GoType.StructType []))),
+(go.field_decl.FieldDecl go!"Control" (go.GoType.FunctionType (go.signature.Signature [go.string, go.string, _root_.Perennial.syscall.RawConn.ty] false [go.error]))),
+(go.field_decl.FieldDecl go!"ControlContext" (go.GoType.FunctionType (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string, go.string, _root_.Perennial.syscall.RawConn.ty] false [go.error]))),
+(go.field_decl.FieldDecl go!"mptcpStatus" mptcpStatusDial.ty)]
+
+@[irreducible] noncomputable def Dialer.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  Dialer.fieldsUnsealed
+
+noncomputable instance equals_unfold_Dialer [GooseExts] [GoGlobalContext] :
+    EqualsUnfold Dialer.fields Dialer.fieldsUnsealed :=
+  ⟨by unfold Dialer.fields; rfl⟩
+
+@[reducible] noncomputable def Dialer.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType Dialer.fields)
+
+class Dialer.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : go.TypeReprUnderlying Dialer.underlying Dialer
+  underlying : go.UnderlyingDirectedEq Dialer.ty Dialer.underlying
+  get_Timeout : ∀ (x : Dialer), go.IsGoStepPureDetTagged under (StructFieldGet Dialer.underlying go!"Timeout") #x (Val #(x.Timeout'))
+  set_Timeout : ∀ (x : Dialer) (y : _root_.Perennial.time.Duration), go.IsGoStepPureDetTagged under (StructFieldSet Dialer.underlying go!"Timeout") (PairV #x #y) (Val #(({ x with Timeout' := y } : Dialer)))
+  get_Deadline : ∀ (x : Dialer), go.IsGoStepPureDetTagged under (StructFieldGet Dialer.underlying go!"Deadline") #x (Val #(x.Deadline'))
+  set_Deadline : ∀ (x : Dialer) (y : _root_.Perennial.time.Time), go.IsGoStepPureDetTagged under (StructFieldSet Dialer.underlying go!"Deadline") (PairV #x #y) (Val #(({ x with Deadline' := y } : Dialer)))
+  get_LocalAddr : ∀ (x : Dialer), go.IsGoStepPureDetTagged under (StructFieldGet Dialer.underlying go!"LocalAddr") #x (Val #(x.LocalAddr'))
+  set_LocalAddr : ∀ (x : Dialer) (y : Addr), go.IsGoStepPureDetTagged under (StructFieldSet Dialer.underlying go!"LocalAddr") (PairV #x #y) (Val #(({ x with LocalAddr' := y } : Dialer)))
+  get_DualStack : ∀ (x : Dialer), go.IsGoStepPureDetTagged under (StructFieldGet Dialer.underlying go!"DualStack") #x (Val #(x.DualStack'))
+  set_DualStack : ∀ (x : Dialer) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet Dialer.underlying go!"DualStack") (PairV #x #y) (Val #(({ x with DualStack' := y } : Dialer)))
+  get_FallbackDelay : ∀ (x : Dialer), go.IsGoStepPureDetTagged under (StructFieldGet Dialer.underlying go!"FallbackDelay") #x (Val #(x.FallbackDelay'))
+  set_FallbackDelay : ∀ (x : Dialer) (y : _root_.Perennial.time.Duration), go.IsGoStepPureDetTagged under (StructFieldSet Dialer.underlying go!"FallbackDelay") (PairV #x #y) (Val #(({ x with FallbackDelay' := y } : Dialer)))
+  get_KeepAlive : ∀ (x : Dialer), go.IsGoStepPureDetTagged under (StructFieldGet Dialer.underlying go!"KeepAlive") #x (Val #(x.KeepAlive'))
+  set_KeepAlive : ∀ (x : Dialer) (y : _root_.Perennial.time.Duration), go.IsGoStepPureDetTagged under (StructFieldSet Dialer.underlying go!"KeepAlive") (PairV #x #y) (Val #(({ x with KeepAlive' := y } : Dialer)))
+  get_KeepAliveConfig : ∀ (x : Dialer), go.IsGoStepPureDetTagged under (StructFieldGet Dialer.underlying go!"KeepAliveConfig") #x (Val #(x.KeepAliveConfig'))
+  set_KeepAliveConfig : ∀ (x : Dialer) (y : KeepAliveConfig), go.IsGoStepPureDetTagged under (StructFieldSet Dialer.underlying go!"KeepAliveConfig") (PairV #x #y) (Val #(({ x with KeepAliveConfig' := y } : Dialer)))
+  get_Resolver : ∀ (x : Dialer), go.IsGoStepPureDetTagged under (StructFieldGet Dialer.underlying go!"Resolver") #x (Val #(x.Resolver'))
+  set_Resolver : ∀ (x : Dialer) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet Dialer.underlying go!"Resolver") (PairV #x #y) (Val #(({ x with Resolver' := y } : Dialer)))
+  get_Cancel : ∀ (x : Dialer), go.IsGoStepPureDetTagged under (StructFieldGet Dialer.underlying go!"Cancel") #x (Val #(x.Cancel'))
+  set_Cancel : ∀ (x : Dialer) (y : GoChan), go.IsGoStepPureDetTagged under (StructFieldSet Dialer.underlying go!"Cancel") (PairV #x #y) (Val #(({ x with Cancel' := y } : Dialer)))
+  get_Control : ∀ (x : Dialer), go.IsGoStepPureDetTagged under (StructFieldGet Dialer.underlying go!"Control") #x (Val #(x.Control'))
+  set_Control : ∀ (x : Dialer) (y : GoFunc), go.IsGoStepPureDetTagged under (StructFieldSet Dialer.underlying go!"Control") (PairV #x #y) (Val #(({ x with Control' := y } : Dialer)))
+  get_ControlContext : ∀ (x : Dialer), go.IsGoStepPureDetTagged under (StructFieldGet Dialer.underlying go!"ControlContext") #x (Val #(x.ControlContext'))
+  set_ControlContext : ∀ (x : Dialer) (y : GoFunc), go.IsGoStepPureDetTagged under (StructFieldSet Dialer.underlying go!"ControlContext") (PairV #x #y) (Val #(({ x with ControlContext' := y } : Dialer)))
+  get_mptcpStatus : ∀ (x : Dialer), go.IsGoStepPureDetTagged under (StructFieldGet Dialer.underlying go!"mptcpStatus") #x (Val #(x.mptcpStatus'))
+  set_mptcpStatus : ∀ (x : Dialer) (y : mptcpStatusDial), go.IsGoStepPureDetTagged under (StructFieldSet Dialer.underlying go!"mptcpStatus") (PairV #x #y) (Val #(({ x with mptcpStatus' := y } : Dialer)))
+  method_set : go.MethodSetIs Dialer.ty []
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType Dialer.ty) [(go!"Dial", (some (go.signature.Signature [go.string, go.string] false [Conn.ty, go.error]))), (go!"DialContext", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string, go.string] false [Conn.ty, go.error]))), (go!"DialIP", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string, (go.GoType.Named go!"net/netip.Addr" []), (go.GoType.Named go!"net/netip.Addr" [])] false [(go.GoType.PointerType IPConn.ty), go.error]))), (go!"DialTCP", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string, (go.GoType.Named go!"net/netip.AddrPort" []), (go.GoType.Named go!"net/netip.AddrPort" [])] false [(go.GoType.PointerType TCPConn.ty), go.error]))), (go!"DialUDP", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string, (go.GoType.Named go!"net/netip.AddrPort" []), (go.GoType.Named go!"net/netip.AddrPort" [])] false [(go.GoType.PointerType UDPConn.ty), go.error]))), (go!"DialUnix", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string, (go.GoType.PointerType UnixAddr.ty), (go.GoType.PointerType UnixAddr.ty)] false [(go.GoType.PointerType UnixConn.ty), go.error]))), (go!"MultipathTCP", (some (go.signature.Signature [] false [go.bool]))), (go!"SetMultipathTCP", (some (go.signature.Signature [go.bool] false []))), (go!"net.deadline", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, _root_.Perennial.time.Time.ty] false [_root_.Perennial.time.Time.ty]))), (go!"net.dialCtx", (some (go.signature.Signature [_root_.Perennial.context.Context.ty] false [_root_.Perennial.context.Context.ty, _root_.Perennial.context.CancelFunc.ty]))), (go!"net.dualStack", (some (go.signature.Signature [] false [go.bool]))), (go!"net.fallbackDelay", (some (go.signature.Signature [] false [_root_.Perennial.time.Duration.ty]))), (go!"net.resolver", (some (go.signature.Signature [] false [(go.GoType.PointerType Resolver.ty)])))]
+
+attribute [instance] Dialer.TypeAssumptions.type_repr
+  Dialer.TypeAssumptions.underlying
+  Dialer.TypeAssumptions.get_Timeout
+  Dialer.TypeAssumptions.set_Timeout
+  Dialer.TypeAssumptions.get_Deadline
+  Dialer.TypeAssumptions.set_Deadline
+  Dialer.TypeAssumptions.get_LocalAddr
+  Dialer.TypeAssumptions.set_LocalAddr
+  Dialer.TypeAssumptions.get_DualStack
+  Dialer.TypeAssumptions.set_DualStack
+  Dialer.TypeAssumptions.get_FallbackDelay
+  Dialer.TypeAssumptions.set_FallbackDelay
+  Dialer.TypeAssumptions.get_KeepAlive
+  Dialer.TypeAssumptions.set_KeepAlive
+  Dialer.TypeAssumptions.get_KeepAliveConfig
+  Dialer.TypeAssumptions.set_KeepAliveConfig
+  Dialer.TypeAssumptions.get_Resolver
+  Dialer.TypeAssumptions.set_Resolver
+  Dialer.TypeAssumptions.get_Cancel
+  Dialer.TypeAssumptions.set_Cancel
+  Dialer.TypeAssumptions.get_Control
+  Dialer.TypeAssumptions.set_Control
+  Dialer.TypeAssumptions.get_ControlContext
+  Dialer.TypeAssumptions.set_ControlContext
+  Dialer.TypeAssumptions.get_mptcpStatus
+  Dialer.TypeAssumptions.set_mptcpStatus
+  Dialer.TypeAssumptions.method_set
+  Dialer.TypeAssumptions.ptr_method_set
+
+opaque sysDialer.nonempty_type : NonemptyType.{0}
+def sysDialer : Type := sysDialer.nonempty_type.type
+instance sysDialer.nonempty : Nonempty sysDialer := sysDialer.nonempty_type.property
+opaque sysDialer.zero_val : ZeroVal sysDialer := ⟨Classical.ofNonempty⟩
+attribute [instance] sysDialer.zero_val
+
+class sysDialer.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : go.TypeReprUnderlying sysDialer.underlying sysDialer
+  underlying : go.UnderlyingDirectedEq sysDialer.ty sysDialer.underlying
+  isUnderlying : go.IsUnderlying sysDialer.underlying sysDialer.underlying
+  method_set : go.MethodSetIs sysDialer.ty []
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType sysDialer.ty) [(go!"Dial", (some (go.signature.Signature [go.string, go.string] false [Conn.ty, go.error]))), (go!"DialContext", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string, go.string] false [Conn.ty, go.error]))), (go!"DialIP", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string, (go.GoType.Named go!"net/netip.Addr" []), (go.GoType.Named go!"net/netip.Addr" [])] false [(go.GoType.PointerType IPConn.ty), go.error]))), (go!"DialTCP", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string, (go.GoType.Named go!"net/netip.AddrPort" []), (go.GoType.Named go!"net/netip.AddrPort" [])] false [(go.GoType.PointerType TCPConn.ty), go.error]))), (go!"DialUDP", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string, (go.GoType.Named go!"net/netip.AddrPort" []), (go.GoType.Named go!"net/netip.AddrPort" [])] false [(go.GoType.PointerType UDPConn.ty), go.error]))), (go!"DialUnix", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string, (go.GoType.PointerType UnixAddr.ty), (go.GoType.PointerType UnixAddr.ty)] false [(go.GoType.PointerType UnixConn.ty), go.error]))), (go!"MultipathTCP", (some (go.signature.Signature [] false [go.bool]))), (go!"SetMultipathTCP", (some (go.signature.Signature [go.bool] false []))), (go!"net.deadline", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, _root_.Perennial.time.Time.ty] false [_root_.Perennial.time.Time.ty]))), (go!"net.dialCtx", (some (go.signature.Signature [_root_.Perennial.context.Context.ty] false [_root_.Perennial.context.Context.ty, _root_.Perennial.context.CancelFunc.ty]))), (go!"net.dialIP", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType IPAddr.ty), (go.GoType.PointerType IPAddr.ty)] false [(go.GoType.PointerType IPConn.ty), go.error]))), (go!"net.dialMPTCP", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType TCPAddr.ty), (go.GoType.PointerType TCPAddr.ty)] false [(go.GoType.PointerType TCPConn.ty), go.error]))), (go!"net.dialParallel", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, addrList.ty, addrList.ty] false [Conn.ty, go.error]))), (go!"net.dialSerial", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, addrList.ty] false [Conn.ty, go.error]))), (go!"net.dialSingle", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, Addr.ty] false [Conn.ty, go.error]))), (go!"net.dialTCP", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType TCPAddr.ty), (go.GoType.PointerType TCPAddr.ty)] false [(go.GoType.PointerType TCPConn.ty), go.error]))), (go!"net.dialUDP", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType UDPAddr.ty), (go.GoType.PointerType UDPAddr.ty)] false [(go.GoType.PointerType UDPConn.ty), go.error]))), (go!"net.dialUnix", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType UnixAddr.ty), (go.GoType.PointerType UnixAddr.ty)] false [(go.GoType.PointerType UnixConn.ty), go.error]))), (go!"net.doDialTCP", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType TCPAddr.ty), (go.GoType.PointerType TCPAddr.ty)] false [(go.GoType.PointerType TCPConn.ty), go.error]))), (go!"net.doDialTCPProto", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType TCPAddr.ty), (go.GoType.PointerType TCPAddr.ty), go.int] false [(go.GoType.PointerType TCPConn.ty), go.error]))), (go!"net.dualStack", (some (go.signature.Signature [] false [go.bool]))), (go!"net.fallbackDelay", (some (go.signature.Signature [] false [_root_.Perennial.time.Duration.ty]))), (go!"net.resolver", (some (go.signature.Signature [] false [(go.GoType.PointerType Resolver.ty)])))]
+
+attribute [instance] sysDialer.TypeAssumptions.type_repr
+  sysDialer.TypeAssumptions.underlying
+  sysDialer.TypeAssumptions.isUnderlying
+  sysDialer.TypeAssumptions.method_set
+  sysDialer.TypeAssumptions.ptr_method_set
 
 structure ListenConfig [GooseExts] where
   mk ::
@@ -5410,20 +5497,6 @@ attribute [instance] dnsConfig.TypeAssumptions.type_repr
   dnsConfig.TypeAssumptions.isUnderlying
   dnsConfig.TypeAssumptions.method_set
   dnsConfig.TypeAssumptions.ptr_method_set
-
-abbrev Addr [GooseExts] : Type := GoInterface
-
-@[reducible] noncomputable def Addr.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
-  (go.GoType.InterfaceType [(go.InterfaceElem.MethodElem go!"Network" (go.signature.Signature [] false [go.string])), (go.InterfaceElem.MethodElem go!"String" (go.signature.Signature [] false [go.string]))])
-
-class Addr.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  underlying : go.UnderlyingDirectedEq Addr.ty Addr.underlying
-  method_set : go.MethodSetIs Addr.ty [(go!"Network", (some (go.signature.Signature [] false [go.string]))), (go!"String", (some (go.signature.Signature [] false [go.string])))]
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType Addr.ty) []
-
-attribute [instance] Addr.TypeAssumptions.underlying
-  Addr.TypeAssumptions.method_set
-  Addr.TypeAssumptions.ptr_method_set
 
 structure netFD [GooseExts] where
   mk ::

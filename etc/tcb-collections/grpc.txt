@@ -39,6 +39,8 @@ axioms ^rafthttp\.netErrNotRemoved_ok$
 axiom Client.Close.wp_proof
 axiom Perennial.go_etcd_io.etcd.client.v3.initFuncsOk
 axiom Perennial.google_golang_org.grpc.grpclog.initFuncsOk
+axiom Perennial.google_golang_org.grpc.internal.binarylog.initFuncsOk
+axiom Perennial.google_golang_org.grpc.internal.binarylog.opaqueInitsOk
 axiom Perennial.net.http.initFuncsOk
 axiom WithRequireLeader.wp_proof
 axiom addrClaim
@@ -65,12 +67,10 @@ axiom grpcProtoCodec
 axiom grpcResolverAt
 axiom grpcSrvAtLis
 axiom grpcStatsHandlerOk
-axiom grpcWrotePeer
 axiom grpc_prometheus.NewServerMetrics.wp_proof
 axiom grpc_prometheus.ServerMetrics.InitializeMetrics.wp_proof
 axiom grpc_prometheus.ServerMetrics.StreamServerInterceptor.wp_proof
 axiom grpc_prometheus.ServerMetrics.UnaryServerInterceptor.wp_proof
-axiom grpclog.SetLoggerV2.wp_proof
 axiom http.CloseIdleConnections_ok
 axiom http.Error_ok
 axiom http.Flush_ok
@@ -132,7 +132,6 @@ axiom pbRangeRequestT_reg
 axiom pbRangeResponseT_reg
 axiom pbTxnRequestT_reg
 axiom pbTxnResponseT_reg
-axiom peer.Peer.String.wp_proof
 axiom probing.NewHandler.wp_proof
 axiom probing.NewProber.wp_proof
 axiom promSrvMetrics

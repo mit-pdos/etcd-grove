@@ -19,6 +19,8 @@ axiom NewRaftLoggerZap.wp_proof
 axiom Perennial.go_etcd_io.etcd.client.v3.initFuncsOk
 axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.initFuncsOk
 axiom Perennial.google_golang_org.grpc.grpclog.initFuncsOk
+axiom Perennial.google_golang_org.grpc.internal.binarylog.initFuncsOk
+axiom Perennial.google_golang_org.grpc.internal.binarylog.opaqueInitsOk
 axiom Perennial.net.http.initFuncsOk
 axiom Perennial.runtime.GOARCH_amd64
 axiom Perennial.runtime.GOOS_linux
@@ -45,7 +47,6 @@ axiom grpc.WithKeepaliveParams.wp_proof
 axiom grpcConn
 axiom grpcConn_persistent
 axiom grpcResolverAt
-axiom grpcWrotePeer
 axiom hsEncC_ok
 axiom http.CloseIdleConnections_ok
 axiom http.Flush_ok
@@ -88,7 +89,6 @@ axiom pbRangeResponseT_reg
 axiom pbRecordC_reg
 axiom pbSnapC_reg
 axiom pbutil.MustUnmarshalMessage.wp_proof
-axiom peer.Peer.String.wp_proof
 axiom probing.NewProber.wp_proof
 axiom promSrvMetrics
 axiom prometheus.CounterVec.WithLabelValues.wp_proof

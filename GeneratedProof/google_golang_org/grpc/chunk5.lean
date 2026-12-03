@@ -2,37 +2,61 @@
 module
 
 public import Perennial.Proof.ProofPrelude
+public import ManualProof.google_golang_org.grpc
+public import Perennial.GeneratedProof.bytes
+public import GeneratedProof.compress.gzip
 public import Perennial.GeneratedProof.context
 public import GeneratedProof.encoding.base64
 public import Perennial.GeneratedProof.encoding.binary
+public import Perennial.GeneratedProof.errors
+public import Perennial.GeneratedProof.fmt
+public import GeneratedProof.google_golang_org.grpc.backoff
+public import GeneratedProof.google_golang_org.grpc.channelz
 public import GeneratedProof.google_golang_org.grpc.codes
+public import GeneratedProof.google_golang_org.grpc.connectivity
 public import GeneratedProof.google_golang_org.grpc.credentials
 public import GeneratedProof.google_golang_org.grpc.credentials.insecure
+public import GeneratedProof.google_golang_org.grpc.encoding
+public import GeneratedProof.google_golang_org.grpc.encoding.proto
 public import GeneratedProof.google_golang_org.grpc.grpclog
 public import GeneratedProof.google_golang_org.grpc.internal
+public import GeneratedProof.google_golang_org.grpc.internal.backoff
+public import GeneratedProof.google_golang_org.grpc.internal.binarylog
 public import GeneratedProof.google_golang_org.grpc.internal.grpcsync
 public import GeneratedProof.google_golang_org.grpc.internal.grpcutil
 public import GeneratedProof.google_golang_org.grpc.internal.metadata
+public import GeneratedProof.google_golang_org.grpc.internal.resolver.passthrough
+public import GeneratedProof.google_golang_org.grpc.internal.resolver.unix
+public import GeneratedProof.google_golang_org.grpc.internal.serviceconfig
 public import GeneratedProof.google_golang_org.grpc.internal.stats
+public import GeneratedProof.google_golang_org.grpc.internal.status
+public import GeneratedProof.google_golang_org.grpc.internal.transport.networktype
 public import GeneratedProof.google_golang_org.grpc.keepalive
 public import GeneratedProof.google_golang_org.grpc.mem
 public import GeneratedProof.google_golang_org.grpc.metadata
 public import GeneratedProof.google_golang_org.grpc.peer
 public import GeneratedProof.google_golang_org.grpc.resolver
+public import GeneratedProof.google_golang_org.grpc.resolver.dns
+public import GeneratedProof.google_golang_org.grpc.serviceconfig
 public import GeneratedProof.google_golang_org.grpc.stats
 public import GeneratedProof.google_golang_org.grpc.status
+public import GeneratedProof.google_golang_org.grpc.tap
+public import GeneratedProof.google_golang_org.protobuf.proto
 public import Perennial.GeneratedProof.io
 public import Perennial.GeneratedProof.math
 public import Net.GeneratedProof.net
+public import GeneratedProof.net.url
+public import GeneratedProof.os
 public import Perennial.GeneratedProof.strconv
 public import Perennial.GeneratedProof.strings
 public import Perennial.GeneratedProof.sync
+public import Perennial.GeneratedProof.sync.atomic
 public import Perennial.GeneratedProof.time
+public import Perennial.GeneratedProof.unicode.utf8
 public import Perennial.Golang.Theory
 public import Code.google_golang_org.grpc
 public import GeneratedProof.google_golang_org.grpc.chunk1
 public import GeneratedProof.google_golang_org.grpc.chunk2
-public import GeneratedProof.google_golang_org.grpc.chunk3
 
 @[expose] public section
 
@@ -426,7 +450,7 @@ noncomputable instance parser_access_store_bufferPool (l : Loc) (v : google_gola
 end def_
 end parser
 
-namespace rpcInfo
+namespace compressorInfo
 section def_
 
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
@@ -434,54 +458,71 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem' : google_golang_org.grpc.Assumptions]
 
-noncomputable instance rpcInfo_typed_pointsto :
-    TypedPointsto (GF := GF) google_golang_org.grpc.rpcInfo where
+noncomputable instance compressorInfo_typed_pointsto :
+    TypedPointsto (GF := GF) google_golang_org.grpc.compressorInfo where
   typedPointstoDef l v dq := iprop(
-    "failfast" ∷ typedPointsto (structFieldRef google_golang_org.grpc.rpcInfo go!"failfast" l) v.failfast' dq ∗
-    "preloaderInfo" ∷ typedPointsto (structFieldRef google_golang_org.grpc.rpcInfo go!"preloaderInfo" l) v.preloaderInfo' dq ∗
+    "codec" ∷ typedPointsto (structFieldRef google_golang_org.grpc.compressorInfo go!"codec" l) v.codec' dq ∗
+    "cp" ∷ typedPointsto (structFieldRef google_golang_org.grpc.compressorInfo go!"cp" l) v.cp' dq ∗
+    "comp" ∷ typedPointsto (structFieldRef google_golang_org.grpc.compressorInfo go!"comp" l) v.comp' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
   typedPointsto_agree := by solve_typed_pointsto_agree
 
-noncomputable instance rpcInfo_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) google_golang_org.grpc.rpcInfo google_golang_org.grpc.rpcInfo.underlying := by
+noncomputable instance compressorInfo_into_val_typed :
+    IntoValTypedUnderlying (GF := GF) google_golang_org.grpc.compressorInfo google_golang_org.grpc.compressorInfo.underlying := by
   solve_into_val_typed_struct
 
-noncomputable instance rpcInfo_access_load_failfast (l : Loc) (v : google_golang_org.grpc.rpcInfo) (dq : DFrac) :
+noncomputable instance compressorInfo_access_load_codec (l : Loc) (v : google_golang_org.grpc.compressorInfo) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef google_golang_org.grpc.rpcInfo go!"failfast" l) v.failfast' dq)
-      (typedPointsto (structFieldRef google_golang_org.grpc.rpcInfo go!"failfast" l) v.failfast' dq)
+      (typedPointsto (structFieldRef google_golang_org.grpc.compressorInfo go!"codec" l) v.codec' dq)
+      (typedPointsto (structFieldRef google_golang_org.grpc.compressorInfo go!"codec" l) v.codec' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance rpcInfo_access_store_failfast (l : Loc) (v : google_golang_org.grpc.rpcInfo) (failfast' : Bool) :
+noncomputable instance compressorInfo_access_store_codec (l : Loc) (v : google_golang_org.grpc.compressorInfo) (codec' : google_golang_org.grpc.baseCodec) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef google_golang_org.grpc.rpcInfo go!"failfast" l) v.failfast' (DFrac.own 1))
-      (typedPointsto (structFieldRef google_golang_org.grpc.rpcInfo go!"failfast" l) failfast' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with failfast' := failfast' } : google_golang_org.grpc.rpcInfo) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef google_golang_org.grpc.compressorInfo go!"codec" l) v.codec' (DFrac.own 1))
+      (typedPointsto (structFieldRef google_golang_org.grpc.compressorInfo go!"codec" l) codec' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with codec' := codec' } : google_golang_org.grpc.compressorInfo) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance rpcInfo_access_load_preloaderInfo (l : Loc) (v : google_golang_org.grpc.rpcInfo) (dq : DFrac) :
+noncomputable instance compressorInfo_access_load_cp (l : Loc) (v : google_golang_org.grpc.compressorInfo) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef google_golang_org.grpc.rpcInfo go!"preloaderInfo" l) v.preloaderInfo' dq)
-      (typedPointsto (structFieldRef google_golang_org.grpc.rpcInfo go!"preloaderInfo" l) v.preloaderInfo' dq)
+      (typedPointsto (structFieldRef google_golang_org.grpc.compressorInfo go!"cp" l) v.cp' dq)
+      (typedPointsto (structFieldRef google_golang_org.grpc.compressorInfo go!"cp" l) v.cp' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance rpcInfo_access_store_preloaderInfo (l : Loc) (v : google_golang_org.grpc.rpcInfo) (preloaderInfo' : google_golang_org.grpc.compressorInfo) :
+noncomputable instance compressorInfo_access_store_cp (l : Loc) (v : google_golang_org.grpc.compressorInfo) (cp' : google_golang_org.grpc.Compressor) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef google_golang_org.grpc.rpcInfo go!"preloaderInfo" l) v.preloaderInfo' (DFrac.own 1))
-      (typedPointsto (structFieldRef google_golang_org.grpc.rpcInfo go!"preloaderInfo" l) preloaderInfo' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with preloaderInfo' := preloaderInfo' } : google_golang_org.grpc.rpcInfo) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef google_golang_org.grpc.compressorInfo go!"cp" l) v.cp' (DFrac.own 1))
+      (typedPointsto (structFieldRef google_golang_org.grpc.compressorInfo go!"cp" l) cp' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with cp' := cp' } : google_golang_org.grpc.compressorInfo) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance compressorInfo_access_load_comp (l : Loc) (v : google_golang_org.grpc.compressorInfo) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.compressorInfo go!"comp" l) v.comp' dq)
+      (typedPointsto (structFieldRef google_golang_org.grpc.compressorInfo go!"comp" l) v.comp' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance compressorInfo_access_store_comp (l : Loc) (v : google_golang_org.grpc.compressorInfo) (comp' : _root_.Perennial.google_golang_org.grpc.encoding.Compressor) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.compressorInfo go!"comp" l) v.comp' (DFrac.own 1))
+      (typedPointsto (structFieldRef google_golang_org.grpc.compressorInfo go!"comp" l) comp' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with comp' := comp' } : google_golang_org.grpc.compressorInfo) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
 end def_
-end rpcInfo
+end compressorInfo
 
 namespace MethodDesc
 section def_
@@ -1113,7 +1154,7 @@ noncomputable instance StreamDesc_access_store_ClientStreams (l : Loc) (v : goog
 end def_
 end StreamDesc
 
-namespace GenericClientStream
+namespace clientStreamWrapper
 section def_
 
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
@@ -1121,39 +1162,73 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem' : google_golang_org.grpc.Assumptions]
 
-noncomputable instance GenericClientStream_typed_pointsto {Req' : Type} [TypedPointsto (GF := GF) Req'] {Res' : Type} [TypedPointsto (GF := GF) Res'] :
-    TypedPointsto (GF := GF) (google_golang_org.grpc.GenericClientStream Req' Res') where
+noncomputable instance clientStreamWrapper_typed_pointsto :
+    TypedPointsto (GF := GF) google_golang_org.grpc.clientStreamWrapper where
   typedPointstoDef l v dq := iprop(
-    "ClientStream" ∷ typedPointsto (structFieldRef (google_golang_org.grpc.GenericClientStream Req' Res') go!"ClientStream" l) v.ClientStream' dq ∗
+    "ClientStream" ∷ typedPointsto (structFieldRef google_golang_org.grpc.clientStreamWrapper go!"ClientStream" l) v.ClientStream' dq ∗
+    "desc" ∷ typedPointsto (structFieldRef google_golang_org.grpc.clientStreamWrapper go!"desc" l) v.desc' dq ∗
+    "closeSendCalled" ∷ typedPointsto (structFieldRef google_golang_org.grpc.clientStreamWrapper go!"closeSendCalled" l) v.closeSendCalled' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
   typedPointsto_agree := by solve_typed_pointsto_agree
 
-noncomputable instance GenericClientStream_into_val_typed (Req : go.GoType) {Req' : Type} [ZeroVal Req'] [TypedPointsto (GF := GF) Req'] [IntoValTyped (GF := GF) Req' Req] (Res : go.GoType) {Res' : Type} [ZeroVal Res'] [TypedPointsto (GF := GF) Res'] [IntoValTyped (GF := GF) Res' Res] :
-    IntoValTypedUnderlying (GF := GF) (google_golang_org.grpc.GenericClientStream Req' Res') (google_golang_org.grpc.GenericClientStream.underlying Req Res) := by
+noncomputable instance clientStreamWrapper_into_val_typed :
+    IntoValTypedUnderlying (GF := GF) google_golang_org.grpc.clientStreamWrapper google_golang_org.grpc.clientStreamWrapper.underlying := by
   solve_into_val_typed_struct
 
-noncomputable instance GenericClientStream_access_load_ClientStream {Req' : Type} [TypedPointsto (GF := GF) Req'] {Res' : Type} [TypedPointsto (GF := GF) Res'] (l : Loc) (v : (google_golang_org.grpc.GenericClientStream Req' Res')) (dq : DFrac) :
+noncomputable instance clientStreamWrapper_access_load_ClientStream (l : Loc) (v : google_golang_org.grpc.clientStreamWrapper) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (google_golang_org.grpc.GenericClientStream Req' Res') go!"ClientStream" l) v.ClientStream' dq)
-      (typedPointsto (structFieldRef (google_golang_org.grpc.GenericClientStream Req' Res') go!"ClientStream" l) v.ClientStream' dq)
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStreamWrapper go!"ClientStream" l) v.ClientStream' dq)
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStreamWrapper go!"ClientStream" l) v.ClientStream' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance GenericClientStream_access_store_ClientStream {Req' : Type} [TypedPointsto (GF := GF) Req'] {Res' : Type} [TypedPointsto (GF := GF) Res'] (l : Loc) (v : (google_golang_org.grpc.GenericClientStream Req' Res')) (ClientStream' : google_golang_org.grpc.ClientStream) :
+noncomputable instance clientStreamWrapper_access_store_ClientStream (l : Loc) (v : google_golang_org.grpc.clientStreamWrapper) (ClientStream' : google_golang_org.grpc.ClientStream) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (google_golang_org.grpc.GenericClientStream Req' Res') go!"ClientStream" l) v.ClientStream' (DFrac.own 1))
-      (typedPointsto (structFieldRef (google_golang_org.grpc.GenericClientStream Req' Res') go!"ClientStream" l) ClientStream' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with ClientStream' := ClientStream' } : (google_golang_org.grpc.GenericClientStream Req' Res')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStreamWrapper go!"ClientStream" l) v.ClientStream' (DFrac.own 1))
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStreamWrapper go!"ClientStream" l) ClientStream' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with ClientStream' := ClientStream' } : google_golang_org.grpc.clientStreamWrapper) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance clientStreamWrapper_access_load_desc (l : Loc) (v : google_golang_org.grpc.clientStreamWrapper) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStreamWrapper go!"desc" l) v.desc' dq)
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStreamWrapper go!"desc" l) v.desc' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance clientStreamWrapper_access_store_desc (l : Loc) (v : google_golang_org.grpc.clientStreamWrapper) (desc' : Loc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStreamWrapper go!"desc" l) v.desc' (DFrac.own 1))
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStreamWrapper go!"desc" l) desc' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with desc' := desc' } : google_golang_org.grpc.clientStreamWrapper) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance clientStreamWrapper_access_load_closeSendCalled (l : Loc) (v : google_golang_org.grpc.clientStreamWrapper) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStreamWrapper go!"closeSendCalled" l) v.closeSendCalled' dq)
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStreamWrapper go!"closeSendCalled" l) v.closeSendCalled' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance clientStreamWrapper_access_store_closeSendCalled (l : Loc) (v : google_golang_org.grpc.clientStreamWrapper) (closeSendCalled' : _root_.Perennial.sync.atomic.Bool') :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStreamWrapper go!"closeSendCalled" l) v.closeSendCalled' (DFrac.own 1))
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStreamWrapper go!"closeSendCalled" l) closeSendCalled' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with closeSendCalled' := closeSendCalled' } : google_golang_org.grpc.clientStreamWrapper) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
 end def_
-end GenericClientStream
+end clientStreamWrapper
 
-namespace GenericServerStream
+namespace clientStream
 section def_
 
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
@@ -1161,94 +1236,428 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem' : google_golang_org.grpc.Assumptions]
 
-noncomputable instance GenericServerStream_typed_pointsto {Req' : Type} [TypedPointsto (GF := GF) Req'] {Res' : Type} [TypedPointsto (GF := GF) Res'] :
-    TypedPointsto (GF := GF) (google_golang_org.grpc.GenericServerStream Req' Res') where
+noncomputable instance clientStream_typed_pointsto :
+    TypedPointsto (GF := GF) google_golang_org.grpc.clientStream where
   typedPointstoDef l v dq := iprop(
-    "ServerStream" ∷ typedPointsto (structFieldRef (google_golang_org.grpc.GenericServerStream Req' Res') go!"ServerStream" l) v.ServerStream' dq ∗
+    "callHdr" ∷ typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"callHdr" l) v.callHdr' dq ∗
+    "opts" ∷ typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"opts" l) v.opts' dq ∗
+    "callInfo" ∷ typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"callInfo" l) v.callInfo' dq ∗
+    "cc" ∷ typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"cc" l) v.cc' dq ∗
+    "desc" ∷ typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"desc" l) v.desc' dq ∗
+    "codec" ∷ typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"codec" l) v.codec' dq ∗
+    "compressorV0" ∷ typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"compressorV0" l) v.compressorV0' dq ∗
+    "compressorV1" ∷ typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"compressorV1" l) v.compressorV1' dq ∗
+    "cancel" ∷ typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"cancel" l) v.cancel' dq ∗
+    "sentLast" ∷ typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"sentLast" l) v.sentLast' dq ∗
+    "receivedFirstMsg" ∷ typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"receivedFirstMsg" l) v.receivedFirstMsg' dq ∗
+    "methodConfig" ∷ typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"methodConfig" l) v.methodConfig' dq ∗
+    "ctx" ∷ typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"ctx" l) v.ctx' dq ∗
+    "mu" ∷ typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"mu" l) v.mu' dq ∗
+    "firstAttempt" ∷ typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"firstAttempt" l) v.firstAttempt' dq ∗
+    "numRetries" ∷ typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"numRetries" l) v.numRetries' dq ∗
+    "numRetriesSincePushback" ∷ typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"numRetriesSincePushback" l) v.numRetriesSincePushback' dq ∗
+    "finished" ∷ typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"finished" l) v.finished' dq ∗
+    "attempt" ∷ typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"attempt" l) v.attempt' dq ∗
+    "committed" ∷ typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"committed" l) v.committed' dq ∗
+    "onCommit" ∷ typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"onCommit" l) v.onCommit' dq ∗
+    "replayBuffer" ∷ typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"replayBuffer" l) v.replayBuffer' dq ∗
+    "replayBufferSize" ∷ typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"replayBufferSize" l) v.replayBufferSize' dq ∗
+    "nameResolutionDelay" ∷ typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"nameResolutionDelay" l) v.nameResolutionDelay' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
   typedPointsto_agree := by solve_typed_pointsto_agree
 
-noncomputable instance GenericServerStream_into_val_typed (Req : go.GoType) {Req' : Type} [ZeroVal Req'] [TypedPointsto (GF := GF) Req'] [IntoValTyped (GF := GF) Req' Req] (Res : go.GoType) {Res' : Type} [ZeroVal Res'] [TypedPointsto (GF := GF) Res'] [IntoValTyped (GF := GF) Res' Res] :
-    IntoValTypedUnderlying (GF := GF) (google_golang_org.grpc.GenericServerStream Req' Res') (google_golang_org.grpc.GenericServerStream.underlying Req Res) := by
+noncomputable instance clientStream_into_val_typed :
+    IntoValTypedUnderlying (GF := GF) google_golang_org.grpc.clientStream google_golang_org.grpc.clientStream.underlying := by
   solve_into_val_typed_struct
 
-noncomputable instance GenericServerStream_access_load_ServerStream {Req' : Type} [TypedPointsto (GF := GF) Req'] {Res' : Type} [TypedPointsto (GF := GF) Res'] (l : Loc) (v : (google_golang_org.grpc.GenericServerStream Req' Res')) (dq : DFrac) :
+noncomputable instance clientStream_access_load_callHdr (l : Loc) (v : google_golang_org.grpc.clientStream) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (google_golang_org.grpc.GenericServerStream Req' Res') go!"ServerStream" l) v.ServerStream' dq)
-      (typedPointsto (structFieldRef (google_golang_org.grpc.GenericServerStream Req' Res') go!"ServerStream" l) v.ServerStream' dq)
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"callHdr" l) v.callHdr' dq)
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"callHdr" l) v.callHdr' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance GenericServerStream_access_store_ServerStream {Req' : Type} [TypedPointsto (GF := GF) Req'] {Res' : Type} [TypedPointsto (GF := GF) Res'] (l : Loc) (v : (google_golang_org.grpc.GenericServerStream Req' Res')) (ServerStream' : google_golang_org.grpc.ServerStream) :
+noncomputable instance clientStream_access_store_callHdr (l : Loc) (v : google_golang_org.grpc.clientStream) (callHdr' : Loc) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (google_golang_org.grpc.GenericServerStream Req' Res') go!"ServerStream" l) v.ServerStream' (DFrac.own 1))
-      (typedPointsto (structFieldRef (google_golang_org.grpc.GenericServerStream Req' Res') go!"ServerStream" l) ServerStream' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with ServerStream' := ServerStream' } : (google_golang_org.grpc.GenericServerStream Req' Res')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"callHdr" l) v.callHdr' (DFrac.own 1))
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"callHdr" l) callHdr' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with callHdr' := callHdr' } : google_golang_org.grpc.clientStream) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance clientStream_access_load_opts (l : Loc) (v : google_golang_org.grpc.clientStream) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"opts" l) v.opts' dq)
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"opts" l) v.opts' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance clientStream_access_store_opts (l : Loc) (v : google_golang_org.grpc.clientStream) (opts' : GoSlice) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"opts" l) v.opts' (DFrac.own 1))
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"opts" l) opts' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with opts' := opts' } : google_golang_org.grpc.clientStream) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance clientStream_access_load_callInfo (l : Loc) (v : google_golang_org.grpc.clientStream) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"callInfo" l) v.callInfo' dq)
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"callInfo" l) v.callInfo' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance clientStream_access_store_callInfo (l : Loc) (v : google_golang_org.grpc.clientStream) (callInfo' : Loc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"callInfo" l) v.callInfo' (DFrac.own 1))
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"callInfo" l) callInfo' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with callInfo' := callInfo' } : google_golang_org.grpc.clientStream) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance clientStream_access_load_cc (l : Loc) (v : google_golang_org.grpc.clientStream) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"cc" l) v.cc' dq)
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"cc" l) v.cc' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance clientStream_access_store_cc (l : Loc) (v : google_golang_org.grpc.clientStream) (cc' : Loc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"cc" l) v.cc' (DFrac.own 1))
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"cc" l) cc' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with cc' := cc' } : google_golang_org.grpc.clientStream) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance clientStream_access_load_desc (l : Loc) (v : google_golang_org.grpc.clientStream) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"desc" l) v.desc' dq)
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"desc" l) v.desc' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance clientStream_access_store_desc (l : Loc) (v : google_golang_org.grpc.clientStream) (desc' : Loc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"desc" l) v.desc' (DFrac.own 1))
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"desc" l) desc' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with desc' := desc' } : google_golang_org.grpc.clientStream) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance clientStream_access_load_codec (l : Loc) (v : google_golang_org.grpc.clientStream) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"codec" l) v.codec' dq)
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"codec" l) v.codec' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance clientStream_access_store_codec (l : Loc) (v : google_golang_org.grpc.clientStream) (codec' : google_golang_org.grpc.baseCodec) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"codec" l) v.codec' (DFrac.own 1))
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"codec" l) codec' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with codec' := codec' } : google_golang_org.grpc.clientStream) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance clientStream_access_load_compressorV0 (l : Loc) (v : google_golang_org.grpc.clientStream) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"compressorV0" l) v.compressorV0' dq)
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"compressorV0" l) v.compressorV0' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance clientStream_access_store_compressorV0 (l : Loc) (v : google_golang_org.grpc.clientStream) (compressorV0' : google_golang_org.grpc.Compressor) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"compressorV0" l) v.compressorV0' (DFrac.own 1))
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"compressorV0" l) compressorV0' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with compressorV0' := compressorV0' } : google_golang_org.grpc.clientStream) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance clientStream_access_load_compressorV1 (l : Loc) (v : google_golang_org.grpc.clientStream) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"compressorV1" l) v.compressorV1' dq)
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"compressorV1" l) v.compressorV1' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance clientStream_access_store_compressorV1 (l : Loc) (v : google_golang_org.grpc.clientStream) (compressorV1' : _root_.Perennial.google_golang_org.grpc.encoding.Compressor) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"compressorV1" l) v.compressorV1' (DFrac.own 1))
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"compressorV1" l) compressorV1' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with compressorV1' := compressorV1' } : google_golang_org.grpc.clientStream) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance clientStream_access_load_cancel (l : Loc) (v : google_golang_org.grpc.clientStream) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"cancel" l) v.cancel' dq)
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"cancel" l) v.cancel' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance clientStream_access_store_cancel (l : Loc) (v : google_golang_org.grpc.clientStream) (cancel' : _root_.Perennial.context.CancelFunc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"cancel" l) v.cancel' (DFrac.own 1))
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"cancel" l) cancel' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with cancel' := cancel' } : google_golang_org.grpc.clientStream) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance clientStream_access_load_sentLast (l : Loc) (v : google_golang_org.grpc.clientStream) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"sentLast" l) v.sentLast' dq)
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"sentLast" l) v.sentLast' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance clientStream_access_store_sentLast (l : Loc) (v : google_golang_org.grpc.clientStream) (sentLast' : Bool) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"sentLast" l) v.sentLast' (DFrac.own 1))
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"sentLast" l) sentLast' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with sentLast' := sentLast' } : google_golang_org.grpc.clientStream) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance clientStream_access_load_receivedFirstMsg (l : Loc) (v : google_golang_org.grpc.clientStream) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"receivedFirstMsg" l) v.receivedFirstMsg' dq)
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"receivedFirstMsg" l) v.receivedFirstMsg' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance clientStream_access_store_receivedFirstMsg (l : Loc) (v : google_golang_org.grpc.clientStream) (receivedFirstMsg' : Bool) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"receivedFirstMsg" l) v.receivedFirstMsg' (DFrac.own 1))
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"receivedFirstMsg" l) receivedFirstMsg' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with receivedFirstMsg' := receivedFirstMsg' } : google_golang_org.grpc.clientStream) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance clientStream_access_load_methodConfig (l : Loc) (v : google_golang_org.grpc.clientStream) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"methodConfig" l) v.methodConfig' dq)
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"methodConfig" l) v.methodConfig' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance clientStream_access_store_methodConfig (l : Loc) (v : google_golang_org.grpc.clientStream) (methodConfig' : Loc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"methodConfig" l) v.methodConfig' (DFrac.own 1))
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"methodConfig" l) methodConfig' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with methodConfig' := methodConfig' } : google_golang_org.grpc.clientStream) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance clientStream_access_load_ctx (l : Loc) (v : google_golang_org.grpc.clientStream) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"ctx" l) v.ctx' dq)
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"ctx" l) v.ctx' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance clientStream_access_store_ctx (l : Loc) (v : google_golang_org.grpc.clientStream) (ctx' : _root_.Perennial.context.Context) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"ctx" l) v.ctx' (DFrac.own 1))
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"ctx" l) ctx' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with ctx' := ctx' } : google_golang_org.grpc.clientStream) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance clientStream_access_load_mu (l : Loc) (v : google_golang_org.grpc.clientStream) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"mu" l) v.mu' dq)
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"mu" l) v.mu' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance clientStream_access_store_mu (l : Loc) (v : google_golang_org.grpc.clientStream) (mu' : _root_.Perennial.sync.Mutex) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"mu" l) v.mu' (DFrac.own 1))
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"mu" l) mu' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with mu' := mu' } : google_golang_org.grpc.clientStream) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance clientStream_access_load_firstAttempt (l : Loc) (v : google_golang_org.grpc.clientStream) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"firstAttempt" l) v.firstAttempt' dq)
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"firstAttempt" l) v.firstAttempt' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance clientStream_access_store_firstAttempt (l : Loc) (v : google_golang_org.grpc.clientStream) (firstAttempt' : Bool) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"firstAttempt" l) v.firstAttempt' (DFrac.own 1))
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"firstAttempt" l) firstAttempt' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with firstAttempt' := firstAttempt' } : google_golang_org.grpc.clientStream) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance clientStream_access_load_numRetries (l : Loc) (v : google_golang_org.grpc.clientStream) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"numRetries" l) v.numRetries' dq)
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"numRetries" l) v.numRetries' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance clientStream_access_store_numRetries (l : Loc) (v : google_golang_org.grpc.clientStream) (numRetries' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"numRetries" l) v.numRetries' (DFrac.own 1))
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"numRetries" l) numRetries' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with numRetries' := numRetries' } : google_golang_org.grpc.clientStream) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance clientStream_access_load_numRetriesSincePushback (l : Loc) (v : google_golang_org.grpc.clientStream) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"numRetriesSincePushback" l) v.numRetriesSincePushback' dq)
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"numRetriesSincePushback" l) v.numRetriesSincePushback' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance clientStream_access_store_numRetriesSincePushback (l : Loc) (v : google_golang_org.grpc.clientStream) (numRetriesSincePushback' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"numRetriesSincePushback" l) v.numRetriesSincePushback' (DFrac.own 1))
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"numRetriesSincePushback" l) numRetriesSincePushback' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with numRetriesSincePushback' := numRetriesSincePushback' } : google_golang_org.grpc.clientStream) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance clientStream_access_load_finished (l : Loc) (v : google_golang_org.grpc.clientStream) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"finished" l) v.finished' dq)
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"finished" l) v.finished' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance clientStream_access_store_finished (l : Loc) (v : google_golang_org.grpc.clientStream) (finished' : Bool) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"finished" l) v.finished' (DFrac.own 1))
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"finished" l) finished' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with finished' := finished' } : google_golang_org.grpc.clientStream) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance clientStream_access_load_attempt (l : Loc) (v : google_golang_org.grpc.clientStream) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"attempt" l) v.attempt' dq)
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"attempt" l) v.attempt' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance clientStream_access_store_attempt (l : Loc) (v : google_golang_org.grpc.clientStream) (attempt' : Loc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"attempt" l) v.attempt' (DFrac.own 1))
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"attempt" l) attempt' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with attempt' := attempt' } : google_golang_org.grpc.clientStream) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance clientStream_access_load_committed (l : Loc) (v : google_golang_org.grpc.clientStream) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"committed" l) v.committed' dq)
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"committed" l) v.committed' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance clientStream_access_store_committed (l : Loc) (v : google_golang_org.grpc.clientStream) (committed' : Bool) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"committed" l) v.committed' (DFrac.own 1))
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"committed" l) committed' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with committed' := committed' } : google_golang_org.grpc.clientStream) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance clientStream_access_load_onCommit (l : Loc) (v : google_golang_org.grpc.clientStream) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"onCommit" l) v.onCommit' dq)
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"onCommit" l) v.onCommit' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance clientStream_access_store_onCommit (l : Loc) (v : google_golang_org.grpc.clientStream) (onCommit' : GoFunc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"onCommit" l) v.onCommit' (DFrac.own 1))
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"onCommit" l) onCommit' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with onCommit' := onCommit' } : google_golang_org.grpc.clientStream) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance clientStream_access_load_replayBuffer (l : Loc) (v : google_golang_org.grpc.clientStream) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"replayBuffer" l) v.replayBuffer' dq)
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"replayBuffer" l) v.replayBuffer' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance clientStream_access_store_replayBuffer (l : Loc) (v : google_golang_org.grpc.clientStream) (replayBuffer' : GoSlice) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"replayBuffer" l) v.replayBuffer' (DFrac.own 1))
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"replayBuffer" l) replayBuffer' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with replayBuffer' := replayBuffer' } : google_golang_org.grpc.clientStream) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance clientStream_access_load_replayBufferSize (l : Loc) (v : google_golang_org.grpc.clientStream) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"replayBufferSize" l) v.replayBufferSize' dq)
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"replayBufferSize" l) v.replayBufferSize' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance clientStream_access_store_replayBufferSize (l : Loc) (v : google_golang_org.grpc.clientStream) (replayBufferSize' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"replayBufferSize" l) v.replayBufferSize' (DFrac.own 1))
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"replayBufferSize" l) replayBufferSize' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with replayBufferSize' := replayBufferSize' } : google_golang_org.grpc.clientStream) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance clientStream_access_load_nameResolutionDelay (l : Loc) (v : google_golang_org.grpc.clientStream) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"nameResolutionDelay" l) v.nameResolutionDelay' dq)
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"nameResolutionDelay" l) v.nameResolutionDelay' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance clientStream_access_store_nameResolutionDelay (l : Loc) (v : google_golang_org.grpc.clientStream) (nameResolutionDelay' : Bool) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"nameResolutionDelay" l) v.nameResolutionDelay' (DFrac.own 1))
+      (typedPointsto (structFieldRef google_golang_org.grpc.clientStream go!"nameResolutionDelay" l) nameResolutionDelay' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with nameResolutionDelay' := nameResolutionDelay' } : google_golang_org.grpc.clientStream) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
 end def_
-end GenericServerStream
-
-namespace traceInfo
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : google_golang_org.grpc.Assumptions]
-
-noncomputable instance traceInfo_typed_pointsto :
-    TypedPointsto (GF := GF) google_golang_org.grpc.traceInfo where
-  typedPointstoDef l v dq := iprop(
-    "tr" ∷ typedPointsto (structFieldRef google_golang_org.grpc.traceInfo go!"tr" l) v.tr' dq ∗
-    "firstLine" ∷ typedPointsto (structFieldRef google_golang_org.grpc.traceInfo go!"firstLine" l) v.firstLine' dq ∗
-    "_" ∷ True)
-  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
-  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
-  typedPointsto_agree := by solve_typed_pointsto_agree
-
-noncomputable instance traceInfo_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) google_golang_org.grpc.traceInfo google_golang_org.grpc.traceInfo.underlying := by
-  solve_into_val_typed_struct
-
-noncomputable instance traceInfo_access_load_tr (l : Loc) (v : google_golang_org.grpc.traceInfo) (dq : DFrac) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef google_golang_org.grpc.traceInfo go!"tr" l) v.tr' dq)
-      (typedPointsto (structFieldRef google_golang_org.grpc.traceInfo go!"tr" l) v.tr' dq)
-      (typedPointsto l v dq) (typedPointsto l v dq) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance traceInfo_access_store_tr (l : Loc) (v : google_golang_org.grpc.traceInfo) (tr' : google_golang_org.grpc.traceLog) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef google_golang_org.grpc.traceInfo go!"tr" l) v.tr' (DFrac.own 1))
-      (typedPointsto (structFieldRef google_golang_org.grpc.traceInfo go!"tr" l) tr' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with tr' := tr' } : google_golang_org.grpc.traceInfo) (DFrac.own 1)) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance traceInfo_access_load_firstLine (l : Loc) (v : google_golang_org.grpc.traceInfo) (dq : DFrac) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef google_golang_org.grpc.traceInfo go!"firstLine" l) v.firstLine' dq)
-      (typedPointsto (structFieldRef google_golang_org.grpc.traceInfo go!"firstLine" l) v.firstLine' dq)
-      (typedPointsto l v dq) (typedPointsto l v dq) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance traceInfo_access_store_firstLine (l : Loc) (v : google_golang_org.grpc.traceInfo) (firstLine' : google_golang_org.grpc.firstLine) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef google_golang_org.grpc.traceInfo go!"firstLine" l) v.firstLine' (DFrac.own 1))
-      (typedPointsto (structFieldRef google_golang_org.grpc.traceInfo go!"firstLine" l) firstLine' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with firstLine' := firstLine' } : google_golang_org.grpc.traceInfo) (DFrac.own 1)) :=
- by
-  solve_pointsto_access_struct
-
-end def_
-end traceInfo
+end clientStream
 
 end google_golang_org.grpc
 end

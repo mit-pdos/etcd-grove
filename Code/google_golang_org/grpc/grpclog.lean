@@ -177,6 +177,50 @@ noncomputable def Component.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType componentData.ty)))) (Pair (Var "cData") (Var "$r0")))))))))))))))
   (App (Val (GoInstruction (GoLoad DepthLoggerV2.ty))) (Var "$res0")))))
 
+/-- SetLoggerV2 sets logger that is used in grpc to a V2 logger.
+    Not mutex-protected, should be called before any gRPC functions.
+
+    go: loggerv2.go:35:6 -/
+noncomputable def SetLoggerV2.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "l"
+  (Seq (App (Val exceptionDo)
+  (Let "l" (App (Val (GoInstruction (GoAlloc LoggerV2.ty))) (Var "l"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad LoggerV2.ty))) (Var "l"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.google_golang_org.grpc.grpclog.internal.DepthLoggerV2Impl))) (Val #()))
+  (Let "__p" (App (Val (GoInstruction (TypeAssert2 _root_.Perennial.google_golang_org.grpc.grpclog.internal.DepthLoggerV2.ty))) (App (Val (GoInstruction (GoLoad LoggerV2.ty))) (Var "l")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (Var "$r1"))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.google_golang_org.grpc.grpclog.internal.DepthLoggerV2.ty))) (Pair (Var "$l0") (Var "$r0")))))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.google_golang_org.grpc.grpclog.internal.LoggerV2.ty))) (Pair (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.google_golang_org.grpc.grpclog.internal.LoggerV2Impl))) (Val #())) (Var "$r0"))))))))
+  (Let "__p" (App (Val (GoInstruction (TypeAssert2 (go.GoType.PointerType componentData.ty)))) (App (Val (GoInstruction (GoLoad LoggerV2.ty))) (Var "l")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "ok" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok"))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (Convert go.string (go.GoType.InterfaceType [])))) (Val #(go!"cannot use component logger as grpclog logger")))
+  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "ok") (Var "$r1")))))))
+  (App (Val doExecute)
+  (Var "$r0"))))))))))))
+  (Val #())))
+
 noncomputable instance info' : PkgInfo pkg_id.google_golang_org.grpc.grpclog where
   pkgImportedPkgs := [pkg_id.google_golang_org.grpc.grpclog.internal]
 
@@ -282,6 +326,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   LoggerV2_instance : LoggerV2.TypeAssumptions
   DepthLoggerV2_instance : DepthLoggerV2.TypeAssumptions
   Component_unfold : FuncUnfold Component [] Component.impl
+  SetLoggerV2_unfold : FuncUnfold SetLoggerV2 [] SetLoggerV2.impl
   import_internal_Assumption : _root_.Perennial.google_golang_org.grpc.grpclog.internal.Assumptions
 
 attribute [instance] Assumptions.componentData_instance
@@ -289,6 +334,7 @@ attribute [instance] Assumptions.componentData_instance
   Assumptions.LoggerV2_instance
   Assumptions.DepthLoggerV2_instance
   Assumptions.Component_unfold
+  Assumptions.SetLoggerV2_unfold
   Assumptions.import_internal_Assumption
 
 end google_golang_org.grpc.grpclog

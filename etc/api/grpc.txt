@@ -48,9 +48,15 @@ importable Proof.google_golang_org.grpc.InitLinked
 ## grpc's subpackages (their own Go packages; nothing sealed)
 importable Proof.google_golang_org.grpc.attributes.*
 importable Proof.google_golang_org.grpc.balancer.*
+importable Proof.google_golang_org.grpc.backoff.*
+importable Proof.google_golang_org.grpc.channelz.*
 importable Proof.google_golang_org.grpc.codes.*
 importable Proof.google_golang_org.grpc.connectivity.*
 importable Proof.google_golang_org.grpc.credentials.*
+importable Proof.google_golang_org.grpc.encoding.*
+# (grpc-model M2, 2026-12-02) its initializer, which `resolver`'s imports (`BuildOptions.MetricsRecorder`)
+importable Proof.google_golang_org.grpc.experimental.stats.Init
+importable Proof.google_golang_org.grpc.experimental.stats.InitLinked
 importable Proof.google_golang_org.grpc.grpclog.*
 importable Proof.google_golang_org.grpc.health.*
 importable Proof.google_golang_org.grpc.internal.*
@@ -63,3 +69,4 @@ importable Proof.google_golang_org.grpc.resolver.*
 importable Proof.google_golang_org.grpc.serviceconfig.*
 importable Proof.google_golang_org.grpc.stats.*
 importable Proof.google_golang_org.grpc.status.*
+importable Proof.google_golang_org.grpc.tap.*

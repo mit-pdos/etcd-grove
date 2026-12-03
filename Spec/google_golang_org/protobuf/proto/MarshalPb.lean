@@ -37,9 +37,11 @@ as nested length prefixes and checks each (`proto/encode.go:193`, `internal/impl
 `:432`), so it fails only if a nested cache changes between the two passes: a write to the message
 (the frozen `roC` excludes it), or a concurrent `UseCachedSize` sizing or marshal of it storing a size
 derived from a stale nested cache (a cache stored before the message was last written:
-`models/internal/pbcachetest`, `TestCachedZeroReadsChildren`). No spec of this repository offers such a
-call at a type with message fields (`proto.MarshalAppendCachedRecord` is at `walpb.Record` only);
-etcd-grove #37's S3 design states the cache instead. Sequentially, stale caches never make it fail
+`models/internal/pbcachetest`, `TestCachedZeroReadsChildren`). The `UseCachedSize` calls the trust base
+offers or runs never store such a size: `proto.MarshalAppendCachedRecord` is at `walpb.Record` (no
+message field), and `proto.MarshalAppendCachedPb`/`proto.MarshalCachedPb` (drafts, branch `pb37-cached`) require their root's
+freshness witness, which only `proto.Size` gives (`proto.SizePbFresh`); the argument, with every such
+call (specs, translated code, grpc's `codecV2`), is `PbCacheFresh.lean`'s header. Sequentially, stale caches never make it fail
 (`TestDefaultMarshalIgnoresStaleCaches`). An allocation above `maxAlloc` panics, which the size
 premise excludes. The result is not `nil` for a non-nil `*T` (`l ≠ null`): an empty encoding is
 `emptyBytesForMessage(m)` (`proto/encode.go:119-146`), the non-nil `emptyBuf[:]` for a valid message;

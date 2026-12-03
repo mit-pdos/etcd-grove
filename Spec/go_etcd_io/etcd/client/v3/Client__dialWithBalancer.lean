@@ -25,7 +25,7 @@ variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 /-- `c.dialWithBalancer()` on a client `New` builds (`retryClientOk`; its configuration `cfg` with
 no dial options of the caller's but `n` of `WithNoProxy()`'s, `noProxyOptsAt`; its token bundle, if any, read-only, with
-its tokens `""` or meeting `P` (`tokenBundleInv`); its credentials, read-only;
+its tokens `""` or meeting `P` (`tokenBundleInv`); its credentials, read-only, nil or grpc's insecure ones (since 2026-12-02, `notes/axiom-review/grpc-creds-peer.md`);
 its endpoints `eps`, read-only, plain, at least one (D27); its resolver, not dialed, with them):
 an etcd connection to the servers at `eps` (`isEtcdConnG`: its interceptor's contract once the client
 is ready), whose attempts carry no credentials' token or one meeting `P` (`connTokOk`), or an
@@ -38,7 +38,8 @@ abbrev Client.dialWithBalancer.spec : Prop :=
       noProxyOptsAt cfg.DialOptions' n ∗
       clientF c go!"authTokenBundle" ↦□ atb ∗ (⌜atb = GoInterface.nil⌝ ∨ tokenBundleInv atb P) ∗ clientF c go!"creds" ↦□ cr ∗
       clientF c go!"endpoints" ↦□ esl ∗ esl ↦*□ eps ∗ ⌜plainEndpoints eps⌝ ∗
-      clientF c go!"resolver" ↦□ r ∗ etcdResolverOwn r eps) }}
+      clientF c go!"resolver" ↦□ r ∗ etcdResolverOwn r eps ∗
+      ⌜cr = GoInterface.nil ∨ insecureCredsIs cr⌝) }}
     (App (Val (c @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.Client.ty @!! go!"dialWithBalancer")) (Val #slice.nil))
   {{ (conn : Loc) (err : GoInterface), RET (PairV #conn #err); levelTok 0 ∗ ((⌜err = GoInterface.nil⌝ ∗ isEtcdConnG c conn eps ∗ connTokOk conn P) ∨
         ⌜err ≠ GoInterface.nil⌝) }}

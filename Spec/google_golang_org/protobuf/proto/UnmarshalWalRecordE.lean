@@ -1,18 +1,21 @@
 /-
 `proto.Unmarshal(b, rec)` into a blank `*walpb.Record` as `proto.UnmarshalWalRecord.spec`, and of a
 failure's error, that it is not `io.EOF` and `errors.Is(err, io.EOF)` answers `false` (`errIsNot`).
-A trust-boundary axiom (`Proof/google_golang_org/protobuf/proto/UnmarshalWalRecordE.lean`), interim:
-`proto.UnmarshalPb.spec` (`Proof/google_golang_org/protobuf/proto/UnmarshalPb.lean`), which it would
-follow from, says nothing of the error but that it is not `nil`; etcd-grove#37 S3 extends that spec and
-proves this one (`notes/perennial-changes.md`, 2026-11-14, "`errors.Is` on `fmt.Errorf`'s result").
-Why it holds in Go (protobuf-go v1.36, `proto/decode.go`, `internal/impl/decode.go`,
-`encoding/protowire/wire.go`): `Unmarshal` of a byte slice fails with `internal/errors`' errors
-(`*prefixError`, `*wrapError` wrapping another of these, which unwrap to `errors.Error`, "protobuf
-error"), `protowire.ParseError`'s (`io.ErrUnexpectedEOF`, `errors.New` values of `internal/errors`), or
-`errors.RequiredNotSet`: none is `io.EOF` or wraps it, since nothing reads an `io.Reader`.
-And `errors.Is(err, u)` returns for every pointer target `u` (`errIsTerm`; since 2026-11-14, `wal-vsnap3`;
-ledger, "no `errors.Is(_, io.ErrUnexpectedEOF)` termination"): these errors' `Is` methods compare and their
-`Unwrap` chains are finite.
+Proved (2026-12-03, #37 7361624251; `Proof/google_golang_org/protobuf/proto/UnmarshalWalRecordE.lean`)
+over the protobuf model's code, as `UnmarshalWalRecord`: a failure's error is the model's fresh
+`*pbcodec.Error` (`Record.PbModelUnmarshal.spec`), a leaf error (no `Unwrap`, no `Is`), and `io.EOF` an
+`*errors.errorString`, distinct by type. A trust-boundary axiom from 2026-11-14 to 2026-12-03.
+**Premise `isPkgInit io`** (since 2026-12-03, ledger 2026-12-02, "`proto.UnmarshalWalRecordE.spec` is not
+provable as stated"): without it `t` was any value (`proto`'s init does not reach `io`), and neither
+`err ≠ t` nor `errors.Is(err, t)` returning followed; with it, `t` is `io.EOF`'s `*errorString`.
+Why it holds of the real protobuf-go (v1.36, `proto/decode.go`, `internal/impl/decode.go`,
+`encoding/protowire/wire.go`), which the model stands for: `Unmarshal` of a byte slice fails with
+`internal/errors`' errors (`*prefixError`, `*wrapError` wrapping another of these, which unwrap to
+`errors.Error`, "protobuf error"), `protowire.ParseError`'s (`io.ErrUnexpectedEOF`, `errors.New` values of
+`internal/errors`), or `errors.RequiredNotSet`: none is `io.EOF` or wraps it, since nothing reads an
+`io.Reader`. And `errors.Is(err, u)` returns for every pointer target `u` (`errIsTerm`; since 2026-11-14,
+`wal-vsnap3`; ledger, "no `errors.Is(_, io.ErrUnexpectedEOF)` termination"): these errors' `Is` methods
+compare and their `Unwrap` chains are finite.
 W3a of `notes/wal-fsext-plan.md` (ledger 2026-11-14, "the error's identity"); Lean-first.
 -/
 module
@@ -39,7 +42,8 @@ variable [sem : go.Semantics]
 /-- See the file header. -/
 abbrev proto.UnmarshalWalRecordE.spec : Prop :=
   ∀ (b : GoSlice) (bs : List w8) (dq : DFrac) (l : Loc) (t : GoInterface),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto ∗ b ↦*{dq} bs ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto ∗
+      isPkgInit (PROP := IProp GF) pkg_id.io ∗ b ↦*{dq} bs ∗
       (pbRecordC (GF := GF)).data.blank l ∗ globalAddr _root_.Perennial.io.EOF ↦□ t }}
     (App (App (Val (@! google_golang_org.protobuf.proto.Unmarshal)) (Val #b))
       (Val #(interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.ty) #l)))

@@ -30,8 +30,6 @@ axiom grpcProtoCodec
 axiom grpcResolverAt
 axiom grpcSrvAtLis
 axiom grpcStatsHandlerOk
-axiom grpcWrotePeer
-axiom metadata.FromOutgoingContext.wp_proof
 axiom os.Getenv.wp_proof
 axiom pbAuthEnableRequestT_reg
 axiom pbAuthEnableResponseT_reg
@@ -65,7 +63,6 @@ axiom pbRangeRequestT_reg
 axiom pbRangeResponseT_reg
 axiom pbTxnRequestT_reg
 axiom pbTxnResponseT_reg
-axiom peer.Peer.String.wp_proof
 axiom promSrvMetrics
 axiom prometheus.HistogramVec.WithLabelValues.wp_proof
 axiom proto.Clone.wp_proof

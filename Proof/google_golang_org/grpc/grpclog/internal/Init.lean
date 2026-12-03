@@ -2,15 +2,19 @@
 Package initialization of `google_golang_org.grpc.grpclog.internal`
 (item 8, 2026-10-17): its `wp_initialize'`.
 
-Its fact is `True`. Its initializer initializes its imports, allocates its variables and runs
-their translated initializers (prove-k8s3, 2026-11-21): `severityName`, a slice literal, and the
-function values `sprintf`, `sprint`, `sprintln` (`fmt`'s) and `exit` (`os.Exit`).
+Its fact (`grpclogInternalInit`, `cache/v3/Base.lean`; #81 D6, 2026-12-02, until then `True`): the
+logger variables `LoggerV2Impl` and `DepthLoggerV2Impl` (no initializers: each holds `nil`) as write-only
+hook cells (`hookCell`), which `grpclog.SetLoggerV2`, called by package initializers, stores in. Its
+initializer initializes its imports, allocates its variables and runs their translated initializers
+(prove-k8s3, 2026-11-21): `severityName`, a slice literal, and the function values `sprintf`, `sprint`,
+`sprintln` (`fmt`'s) and `exit` (`os.Exit`).
 -/
 module
 
 public import Proof.go_etcd_io.etcd.cache.v3.Base
 public import Perennial.Proof.fmt.Link
 public import Proof.os.Init
+public import Proof.runtime.InitInv
 public import Proof.runtime.PkgInitExt
 
 @[expose] public section
@@ -49,11 +53,14 @@ theorem wp_initialize'_lb [HasExt reflectExt] (get_is_pkg_init : GoString → IP
   iframe Hown
   iintro Hown
   wp_auto
+  iapply wp_fupd
   wp_apply wp_GlobalAlloc (V := _) exit _ as Hexit
   wp_apply wp_GlobalAlloc (V := _) sprintln _ as Hsprintln
   wp_apply wp_GlobalAlloc (V := _) sprint _ as Hsprint
   wp_apply wp_GlobalAlloc (V := _) sprintf _ as Hsprintf
   wp_apply wp_GlobalAlloc (V := _) severityName _ as HseverityName
+  wp_apply wp_GlobalAlloc (V := _) DepthLoggerV2Impl _ as HDepthLoggerV2Impl
+  wp_apply wp_GlobalAlloc (V := _) LoggerV2Impl _ as HLoggerV2Impl
   wp_apply (_root_.Perennial.os.wp_initialize'_lb _ Hinit.2.2.1) _ $$ Hown as ⟨Hown, #Hd2⟩
   wp_apply (EtcdGrove.initLb_of_spec pkg_id.fmt _root_.Perennial.fmt.initialize'
       EtcdGrove.ExternalInit.fmt _root_.Perennial.fmt.wp_initialize' _ Hinit.2.1) _ $$ Hown as ⟨Hown, #Hd1⟩
@@ -65,8 +72,19 @@ theorem wp_initialize'_lb [HasExt reflectExt] (get_is_pkg_init : GoString → IP
   -- translated initializer of sprint))
   -- translated initializer of sprintln))
   -- translated initializer of exit))
+  imod (EtcdGrove.grpcInternal.hookCell_alloc (hG := hG) (V := GoInterface) ⊤ _ _) $$ HLoggerV2Impl with #CLoggerV2Impl
+  imod (EtcdGrove.grpcInternal.hookCell_alloc (hG := hG) (V := GoInterface) ⊤ _ _) $$ HDepthLoggerV2Impl with #CDepthLoggerV2Impl
   iframe Hown
+  imodintro
+  isplitr
+  · ipureintro
+    exact isPanic_intoVal _
   is_pkg_init_finish
+  try imodintro
+  unfold _root_.Perennial.go_etcd_io.etcd.cache.v3.google_golang_org.grpc.grpclog.internal.grpclogInternalInit _root_.Perennial.go_etcd_io.etcd.cache.v3.google_golang_org.grpc.grpclog.internal.loggerCells
+  simp only [_root_.Perennial.go_etcd_io.etcd.cache.v3.google_golang_org.grpc.internal.hookCells]
+  iframe #
+  try (imodintro; itrivial)
 
 /-- Perennial's form, from `wp_initialize'_lb`. -/
 theorem wp_initialize' [HasExt reflectExt] (get_is_pkg_init : GoString → IProp GF)

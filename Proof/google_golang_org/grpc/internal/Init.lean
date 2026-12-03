@@ -11,12 +11,16 @@ set (`internal.go`, `experimental.go`: no initializers, so each holds `nil`) and
 invariant (phase7-inits, 2026-11-25); `FromOutgoingContextRaw`, which grpc's initializer also reads, in an
 invariant of its own that says `metadata`'s `init` stored `metadata.fromOutgoingContextRaw` in it
 (`fromOutRawInv`, `grpc/internal/FromOutRaw.lean`; phase 7 S2 core, 2026-11-23; W1, 2026-11-26); its
-other variables with initializers are goose `[[skip]]`s (literals), the rest names only.
+other variables with initializers are goose `[[skip]]`s (literals), the rest names only; and (grpc-model, 2026-12-02, #81 G0) it runs the translated
+initializers of the variables grpc's translated call path reads (`KeepaliveMinPingTime`,
+`KeepaliveMinServerPingTime`, `GRPCResolverSchemeExtraMetadata`, `UserSetDefaultScheme`: constants;
+`TimeAfterFunc`, `NewStreamWaitingForResolver`, `AsyncReporterCleanupDelegate`: function literals).
 -/
 module
 
 public import Proof.go_etcd_io.etcd.cache.v3.Base
 public import Perennial.Proof.context.Link
+public import Perennial.Proof.time.Link
 public import Proof.google_golang_org.grpc.connectivity.Init
 public import Proof.google_golang_org.grpc.internal.Hooks
 public import Proof.google_golang_org.grpc.internal.FromOutRaw

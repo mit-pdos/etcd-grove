@@ -22,18 +22,28 @@ package grpc
 
 import (
 	"context"
-
-	t "golang.org/x/net/trace"
 )
 
+// MODEL: grpc-go's trace_withtrace.go imports golang.org/x/net/trace and its three functions
+// return x/net/trace's Trace, context and EventLog. The model does not import it: its functions
+// are not modelled (stuck). EnableTracing is false for good (the model never sets it, nor does a program
+// here: grpc's package fact grpcInit states it), grpc-go calls the three only under EnableTracing,
+// and the model calls none of them. The import's only other effect was x/net/trace's own init,
+// which registers the HTTP handlers /debug/requests and /debug/events on http.DefaultServeMux: the
+// model does not register them, and the claim covers only programs that do not rely on those
+// handlers (models/README.md, "The grpc model").
+
 func newTrace(family, title string) traceLog {
-	return t.New(family, title)
+	stuck() // MODEL: not modelled (stuck): tracing (EnableTracing)
+	return nil
 }
 
 func newTraceContext(ctx context.Context, tr traceLog) context.Context {
-	return t.NewContext(ctx, tr)
+	stuck() // MODEL: not modelled (stuck): tracing (EnableTracing)
+	return ctx
 }
 
 func newTraceEventLog(family, title string) traceEventLog {
-	return t.NewEventLog(family, title)
+	stuck() // MODEL: not modelled (stuck): tracing (EnableTracing)
+	return nil
 }

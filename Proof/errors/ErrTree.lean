@@ -117,6 +117,36 @@ theorem errTreeTerm_errorString [ErrorStringLeaf] (x : Loc) :
   ipureintro
   exact ⟨rfl, _root_.Perennial.errors.treeTyped_pointer _ u hp⟩
 
+/-- **Any leaf pointer error without an `Is` method that is not `t`** (as `errTreeNot_errorString`, for an
+error of another type: the protobuf model's `*pbcodec.Error`). -/
+theorem errTreeNot_leaf (ii : GoInterfaceOk) (t : GoInterface)
+    (hp : _root_.Perennial.errors.IsPointerError ii) (hleaf : _root_.Perennial.errors.isLeafError ii)
+    (hIs : methodSet ii.ty !! go!"Is" ≠ some (go.Signature [go.error] false [go.bool]))
+    (hne : interface.ok ii ≠ t) :
+    ⊢ errTreeNot (GF := GF) (interface.ok ii) t := by
+  unfold errTreeNot
+  isplitr
+  · ipureintro; exact hne
+  iexists (· = interface.ok ii), (fun _ => False)
+  isplitl
+  · iapply _root_.Perennial.errors.errorIsTree_leaf _ _ _ hleaf hIs
+  ipureintro
+  refine ⟨rfl, _root_.Perennial.errors.treeTyped_pointer _ t hp, fun ii' hii => ⟨?_, id⟩⟩
+  rw [hii]; exact hne
+
+/-- **Any leaf pointer error without an `Is` method** has a tree at every pointer target. -/
+theorem errTreeTerm_leaf (ii : GoInterfaceOk)
+    (hp : _root_.Perennial.errors.IsPointerError ii) (hleaf : _root_.Perennial.errors.isLeafError ii)
+    (hIs : methodSet ii.ty !! go!"Is" ≠ some (go.Signature [go.error] false [go.bool])) :
+    ⊢ errTreeTerm (GF := GF) (interface.ok ii) := by
+  unfold errTreeTerm
+  iintro !> %u %hu
+  iexists (· = interface.ok ii), (fun _ => False)
+  isplitl
+  · iapply _root_.Perennial.errors.errorIsTree_leaf _ _ _ hleaf hIs
+  ipureintro
+  exact ⟨rfl, _root_.Perennial.errors.treeTyped_pointer _ u hp⟩
+
 end tree
 
 /-! ## A `*fmt.wrapError` -/

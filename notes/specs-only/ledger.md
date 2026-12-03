@@ -8,6 +8,32 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-02: `grpc.NewClient` covered a dial with any transport credentials (#81 review r3, helper cr)
+
+- **Spec.** `Spec/google_golang_org/grpc/NewClient.lean` (the axiom `grpc.NewClient.wp_proof`),
+  `Spec/google_golang_org/grpc/WithTransportCredentials.lean` (a theorem), the descriptor `GrpcDialOpt`
+  (`Proof/google_golang_org/grpc/InvDial.lean`: `.transportCreds`, `dialOptSets`, `credsSetOf`,
+  `dialInsecure`, new `dialCredsInsecure`), and the etcd client's `Client.dialSetupOpts.spec`,
+  `Client.dial.spec`, `Client.dialWithBalancer.spec`. (SpecPlan's `grpc/NewClient.lean` and
+  `WithTransportCredentials.lean` are the plan's own, over opaque predicates with no peer claim; unchanged.)
+- **Defect.** `WithTransportCredentials(c)`'s descriptor `.transportCreds` named no credentials and
+  `NewClient` accepted it with no premise, while `ClientConn.Invoke`'s axiom claims the peer grpc writes
+  is insecure credentials' (`grpcInvokerOk` → `grpcPeerBuf` → `grpcWrotePeer`): false for a dial with
+  other credentials, whose handshake chooses the `AuthInfo` (and may wrap the conn).
+- **Evidence.** Review r3 (`/shared/tmp/zeldovich-proving-3/grpc/r3/review.md`), recorded in
+  `notes/axiom-review/grpc-creds-peer.md`; its counterexample `peercx` (Go, panics with custom
+  credentials at grpc-go v1.84.0 and against the model), kept in
+  `notes/axiom-review/grpc-creds-peer-gotest/`.
+- **Change.** `.transportCreds (c : GoInterface)`, whose closure sets `copts.TransportCredentials` to `c`
+  (`dialOptSets`); `WithTransportCredentials(creds)`'s post `.transportCreds creds`; `credsSetOf :
+  GrpcDialOpt → Option (Option GoInterface)` (`dialInsecure`: last is `some none`); `NewClient.spec`'s
+  premise `⌜dialCredsInsecure ds⌝` (the last credentials option is `WithInsecure()`, or
+  `WithTransportCredentials(c)` with `insecureCredsIs c`). etcd's client: `dialSetupOpts`'s post names
+  the credentials (`creds`, or insecure if nil); `dial` and `dialWithBalancer` take `creds` nil or
+  insecure (`newClient` passes nil). No top-level statement changed; the closed results re-prove.
+- **Decision.** #81 7355829404 (coordinator-E on Upamanyu's behalf): the preferred form, with the premise on
+  the last credentials option (grpc's semantics) rather than every one, so that `grpc.Dial`/`DialContext`'s
+  premise `dialInsecure` gives it unchanged. Fresh independent review of the new text pending (the lead's).
 ## 2026-12-02: `proto.UnmarshalWalRecordE.spec` is not provable as stated: `t` is unconstrained (#37 S3c2, helper pb37-h-s3c2)
 
 - **Spec.** `Spec/google_golang_org/protobuf/proto/UnmarshalWalRecordE.lean` (the axiom
@@ -31,7 +57,13 @@ One entry per defect, newest first, in this format:
   error: no `Is`/`Unwrap`, from `pbcodec.Assumptions`' method set), from which `errTreeNot`/`errTreeTerm`
   follow as for `errorString` (`Proof/errors/ErrTree.lean`). A premise change of an axiom used by the
   WAL's top-level results: for the lead's and the user's decision.
-- **Decision.** Pending (reported to the pb37 lead).
+- **Decision.** Made 2026-12-03 as proposed (approved by coordinator-E, #37 7361624251; helper pb37-h-walE,
+  branch `pb37-walE/2026-12-03`): `proto.UnmarshalWalRecordE.spec` takes `isPkgInit pkg_id.io` (its post
+  unchanged); `Record.PbModelUnmarshal.spec`'s failure post (and `proto.modelUnmarshalRecord.spec`'s, which
+  is it) is `∃ e, err = &pbcodec.Error{..} at e ∗ e ↦ {Msg: "cannot parse invalid wire-format data"}`.
+  `proto.UnmarshalWalRecordE.wp_proof` is a theorem over `modelUnmarshalRecord`
+  (`pbcodecError_leaf`, `errTreeNot_leaf`/`errTreeTerm_leaf`), linked in the WAL's `Link`; its one caller,
+  `decoder.decodeRecord`, already held `isPkgInit io`. One axiom fewer; no top-level statement changed.
 
 ## 2026-12-02: `pbcodec.Append{Varint,Tag,Bytes}` and `Record.PbModelAppend` lost what the append keeps of its input (#37 S3c2, helper pb37-h-s3c2)
 
@@ -13205,3 +13237,8 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   `grpcPeerBuf` from `grpc.Peer`'s option and the attempt, which can carry the fact. No top-level
   statement changes.
 - **Decision.** Upamanyu via coordinator-E, #81 7353359872 (D7).
+- **Implemented** (helper lv, branch `grpc-leaves/2026-12-02`): `grpcPeerBuf` holds `isPkgInit fmt`;
+  `grpcWrotePeer pv` is defined as `HasExt netExt` ∧ each address `nil` or a `*net.TCPAddr` ∧ the auth info
+  `nil` or `insecure`'s `info{CommonAuthInfo{1}}`. Two additions to the text above, for the axiom review:
+  `nil` addresses (a weaker claim), and `HasExt netExt` (the net model's `TCPAddr.String` is an operation
+  of the net extension; carried in the definition so that no linked theorem gains the instance).

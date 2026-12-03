@@ -23,7 +23,10 @@ empty and the premise holds (`nestedFresh_nil`): its cached marshal's bytes neve
 
 This first version has what `walpb.Record`'s methods use (the mode `any`) and the definitions the
 general case is stated in; the modes' ghost state (an `excl` level's points-to, a `frozen` level's
-invariant) comes with the first type with message fields.
+invariant) comes with the first type with message fields. The generic, persistent form of `frozen`
+reached by sizing (`pbCacheFresh`, `PbCacheFresh.lean`: every level fresh for good once `proto.Size`
+has walked it) and the specs over it (`proto.SizePbFresh`, `proto.MarshalAppendCachedPb`, `proto.MarshalCachedPb`) are a draft
+for review (branch `pb37-cached`, design (B), 2026-12-02).
 -/
 module
 

@@ -5,9 +5,29 @@
 # `validEncoded`, `escape`, `unescape`, `PathUnescape`, `shouldEscape`, `ishex`, `unhex` and the
 # character-class table `table` they read (an array literal of constants, translated: `urlTable`, a
 # premise until net/url's initialization is proved).
+# With their bodies (grpc's dial path, mit-pdos/etcd-grove#81 group D, 2026-12-02): `Parse` and what it
+# runs (`parse`, `getScheme`, `parseAuthority`, `URL.setPath`, `URL.setFragment`,
+# `validUserinfo`, `validOptionalPort`, `stringContainsCTLByte`, `User`, `UserPassword`), and what grpc
+# reads of a parsed URL (`URL.String`, `URL.EscapedFragment`, `URL.Hostname`, `URL.Port`,
+# `splitHostPort`, `Userinfo.Username`/`Password`/`String`).
+# With its body (mit-pdos/etcd-grove#81 D5, 2026-12-02): `parseHost`. Its IP-literal branch calls
+# `netip.ParseAddr` and its strict-colons check (an `http`/`https` host of two colons or more) reads
+# `urlstrictcolons` (`internal/godebug`): `url.Parse.spec`'s premise (`Proof/net/url/Defs.lean`,
+# `parseOk`) excludes both, so `internal/godebug` and `net/netip` are names only (`Code/internal/
+# godebug.toml`, `Code/net/netip.toml`) and stay out of `imports` (their initializers, the runtime's
+# `setUpdate` and `unique.Make`, do not run, as before); `TrustedCode/net/url.lean` imports their
+# names for the generated module. `urlstrictcolons` is trusted, its initializer a no-op that leaves
+# it unallocated (a load is stuck; until then a `[[skip]]` entry with the same reason); `fmt` is
+# imported for `parseHost`'s `fmt.Errorf`.
 translate = ["!*", "table", "upperhex", "encode*", "hexChar", "ishex", "unhex", "shouldEscape",
-             "unescape", "PathUnescape", "escape", "URL.EscapedPath", "validEncoded"]
-imports = ["!*", "strings"]
+             "unescape", "PathUnescape", "escape", "URL.EscapedPath", "validEncoded",
+             "Parse", "parse", "getScheme", "parseAuthority", "URL.setPath",
+             "URL.setFragment", "validUserinfo", "validOptionalPort", "stringContainsCTLByte",
+             "User", "UserPassword", "URL.String", "URL.EscapedFragment", "URL.Hostname",
+             "URL.Port", "splitHostPort", "Userinfo.Username", "Userinfo.Password",
+             "Userinfo.String", "parseHost"]
+imports = ["!*", "strings", "errors", "fmt"]
+trusted = ["urlstrictcolons"]
 
 # translate the definitions of all type declarations goose supports
 translate_types = true
@@ -18,7 +38,7 @@ translate_types = true
 # translated code, so no verified code reads them; each reason says why not running the
 # initializer is unobservable.
 [[skip]]
-names = ["urlstrictcolons", "urlmaxqueryparams"]
+names = ["urlmaxqueryparams"]
 reason = """
 Their initializers call, besides literals of constants and other variables' values:
 `internal/godebug.New` of a constant name allocates a `*Setting` holding the name (the environment

@@ -1,0 +1,6 @@
+# (grpc-model, 2026-12-02, #81 G0) names only: what the grpc model's call path, translated with its
+# bodies, names; its functions are given bodies when a proof reaches them.
+translate = ["!*", "logger"]
+imports = ["!*", "google.golang.org/grpc/grpclog", "time", "google.golang.org/grpc/codes"]
+
+translate_types = true

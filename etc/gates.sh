@@ -507,6 +507,9 @@ python3 etc/exit-check.py || fail=1
 # no statement assumes a model of log.New beside log.Assumptions's unfolding to the translated body
 # (the retired log.NewModel; both would make a statement vacuous: etc/log-new-check.py)
 python3 etc/log-new-check.py || fail=1
+# every UseCachedSize use of the trust base (translated code, models, specs) is a reviewed one: the size-
+# cache freshness witness's global argument (#37 S3, PbCacheFresh.lean; etc/cachedsize-allow.txt)
+python3 etc/cachedsize-check.py || fail=1
 return $fail
 }
 

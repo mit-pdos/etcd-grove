@@ -41,7 +41,7 @@ theorem Client.dial.wp_proof
     (wp_WithPerRPCCredentials : grpc.WithPerRPCCredentials.spec (GF := GF) (hG := hG)) :
     Client.dial.spec (GF := GF) (hG := hG) := by
   intro c cfg cr sl rb esl eps atb P n
-  wp_start as ⟨Hlt, #Hc, #Hcfg, #Hdo, #Hatb, #Htb, #Heps, #Hesl, %Hplain, #Hds, Hrb⟩
+  wp_start as ⟨Hlt, #Hc, #Hcfg, #Hdo, #Hatb, #Htb, #Heps, #Hesl, %Hplain, #Hds, Hrb, %Hcr0⟩
   -- (2026-11-24, `notes/putget-dist-plan.md` §12) the caller's options, `WithNoProxy()`'s
   iunfold noProxyOptsAt, dialOptsAt at Hdo
   icases Hdo with ⟨%osu, #Hdo, #Hdod⟩
@@ -58,7 +58,12 @@ theorem Client.dial.wp_proof
   · iPkgInit
   wp_auto
   wp_apply wp_dialSetupOpts c cfg cr sl [.resolvers [rb]] $$ [$Hc $Hcfg $Hds]
-    as %o1 ⟨%si, %ic, #Ho1, Ho1c, #Hsi, #Hic⟩
+    as %o1 ⟨%si, %ic, %tc, %Htc, #Ho1, Ho1c, #Hsi, #Hic⟩
+  -- (2026-12-02, `notes/axiom-review/grpc-creds-peer.md`) the transport credentials are grpc's insecure ones
+  have Htci : insecureCredsIs tc := by
+    by_cases hn : cr = GoInterface.nil
+    · exact Htc.1 hn
+    · rw [Htc.2 hn]; exact Hcr0.resolve_left hn
   iunfold dialOptsAt at Ho1
   icases Ho1 with ⟨%os1, #Hos1, #Hos1d⟩
   iStructNamed Hcfg
@@ -66,7 +71,7 @@ theorem Client.dial.wp_proof
   wp_join iprop(∃ (o1' : GoSlice) (ex : List GrpcDialOpt) (os1' : List GoInterface),
       c_ptr ↦ c ∗ opts_ptr ↦ o1' ∗ o1' ↦*□ os1' ∗ ownSliceCap GoInterface o1' (DFrac.own 1) ∗
       ([∗list] o;d ∈ os1';(kaOpts cfg ++ [GrpcDialOpt.resolvers [rb]] ++
-          [GrpcDialOpt.transportCreds, GrpcDialOpt.streamInterceptor si,
+          [GrpcDialOpt.transportCreds tc, GrpcDialOpt.streamInterceptor si,
             GrpcDialOpt.unaryInterceptor ic] ++ ex), grpcDialOptIs o d) ∗
       (⌜ex = []⌝ ∨ ∃ pc, ⌜ex = [GrpcDialOpt.perRPCCreds pc]⌝ ∗ perRPCCredsOk pc clientRes (tokMdOk P)))
     at next with [c opts Ho1c] as ⟨%o1', %ex, %os1', c, opts, #Hos1', Ho1c', #Hex, #Hexc⟩
@@ -112,7 +117,7 @@ theorem Client.dial.wp_proof
   · ipureintro; exact DFrac.valid_discard
   -- the dial's options: etcd's, then the caller's (`WithNoProxy()`'s)
   ihave #Hdo2 : dialOptsAt (GF := GF) o2 (kaOpts cfg ++ [GrpcDialOpt.resolvers [rb]] ++
-      [GrpcDialOpt.transportCreds, GrpcDialOpt.streamInterceptor si,
+      [GrpcDialOpt.transportCreds tc, GrpcDialOpt.streamInterceptor si,
         GrpcDialOpt.unaryInterceptor ic] ++ ex ++ List.replicate n GrpcDialOpt.noProxy) $$ []
   · iunfold dialOptsAt
     iexists os1' ++ osu
@@ -165,39 +170,55 @@ theorem Client.dial.wp_proof
     rw [Hout]
     simp (config := { decide := true }) [_root_.Perennial.fmt.dirOutFn, _root_.Perennial.fmt.render]
   have Hdok0 : dialOk ([GrpcDialOpt.resolvers [rb]] ++
-      [.transportCreds, .streamInterceptor si, .unaryInterceptor ic]) rb := by
+      [.transportCreds tc, .streamInterceptor si, .unaryInterceptor ic]) rb := by
     refine ⟨?_, by simp⟩
     intro rbs h
     simp at h
     exact h
   -- (2026-10-21, D28) the keepalive option, if any, first
   have Hdok1 : dialOk (kaOpts cfg ++ [GrpcDialOpt.resolvers [rb]] ++
-      [.transportCreds, .streamInterceptor si, .unaryInterceptor ic]) rb := by
+      [.transportCreds tc, .streamInterceptor si, .unaryInterceptor ic]) rb := by
     rw [List.append_assoc]; exact dialOk_kaOpts cfg _ rb Hdok0
   -- (E2d) the per-RPC credentials, if any, last
   -- (C1) the credentials, if any, are the dial's only ones
   have Hcr : credsOfDial (kaOpts cfg ++ [GrpcDialOpt.resolvers [rb]] ++
-      [.transportCreds, .streamInterceptor si, .unaryInterceptor ic] ++ ex) = credsOfDial ex := by
+      [.transportCreds tc, .streamInterceptor si, .unaryInterceptor ic] ++ ex) = credsOfDial ex := by
     rw [credsOfDial_append, credsOfDial_append, credsOfDial_append]
     unfold kaOpts
     split <;> simp [GrpcDialOpt.credsOf]
   -- (2026-11-24) the caller's `WithNoProxy()`'s add none
   have Hcr' : credsOfDial (kaOpts cfg ++ [GrpcDialOpt.resolvers [rb]] ++
-      [.transportCreds, .streamInterceptor si, .unaryInterceptor ic] ++ ex ++
+      [.transportCreds tc, .streamInterceptor si, .unaryInterceptor ic] ++ ex ++
       List.replicate n .noProxy) = credsOfDial ex := by
     rw [credsOfDial_append, credsOfDial_noProxy, List.append_nil]; exact Hcr
+  -- (2026-12-02) the dial's credentials are insecure: the last option setting them is `tc`'s
+  have Hci : ∀ ex' : List GrpcDialOpt, ex'.filterMap GrpcDialOpt.credsSetOf = [] →
+      dialCredsInsecure (kaOpts cfg ++ [GrpcDialOpt.resolvers [rb]] ++
+        [.transportCreds tc, .streamInterceptor si, .unaryInterceptor ic] ++ ex' ++
+        List.replicate n .noProxy) := by
+    intro ex' hex
+    have e : kaOpts cfg ++ [GrpcDialOpt.resolvers [rb]] ++
+        [GrpcDialOpt.transportCreds tc, .streamInterceptor si, .unaryInterceptor ic] ++ ex' ++
+        List.replicate n .noProxy = (kaOpts cfg ++ [GrpcDialOpt.resolvers [rb]]) ++
+        GrpcDialOpt.transportCreds tc :: ([GrpcDialOpt.streamInterceptor si, .unaryInterceptor ic] ++
+          ex' ++ List.replicate n .noProxy) := by simp
+    rw [e]
+    refine dialCredsInsecure_split _ _ tc Htci ?_
+    simp [List.filterMap_append, List.filterMap_cons, GrpcDialOpt.credsSetOf, hex, credsSetOf_noProxy]
   icases Hexc with (%Hex0 | ⟨%pc, %Hex1, #Hpc⟩)
   all_goals first | subst Hex0 | subst Hex1
   · have Hdok : dialOk (kaOpts cfg ++ [GrpcDialOpt.resolvers [rb]] ++
-        [.transportCreds, .streamInterceptor si, .unaryInterceptor ic] ++ [] ++
+        [.transportCreds tc, .streamInterceptor si, .unaryInterceptor ic] ++ [] ++
         List.replicate n .noProxy) rb := by
       rw [List.append_nil]; exact dialOk_noProxy _ rb n Hdok1
     wp_apply wp_NewClient tgt o2 (kaOpts cfg ++ [GrpcDialOpt.resolvers [rb]] ++
-        [.transportCreds, .streamInterceptor si, .unaryInterceptor ic] ++ [] ++
+        [.transportCreds tc, .streamInterceptor si, .unaryInterceptor ic] ++ [] ++
         List.replicate n .noProxy) rb etcdScheme (ep :: rest) clientRes (tokMdOk P) $$ [$Hgrpc Hrb]
       as %conn %err Hres
     · isplitr
       · iexact Hdo2
+      isplitr
+      · ipureintro; exact Hci [] rfl
       isplitl [Hrb]
       · iunfold dialTargetOk
         ileft
@@ -214,7 +235,7 @@ theorem Client.dial.wp_proof
       isplitr
       · ipureintro; exact Herr
       have Hics : unaryIcsOf (kaOpts cfg ++ [GrpcDialOpt.resolvers [rb]] ++
-          [.transportCreds, .streamInterceptor si, .unaryInterceptor ic] ++ [] ++
+          [.transportCreds tc, .streamInterceptor si, .unaryInterceptor ic] ++ [] ++
           List.replicate n .noProxy) = [ic] := by
         rw [unaryIcsOf_noProxy, List.append_nil, List.append_assoc, unaryIcsOf_kaOpts]; rfl
       rw [Hcr', Hics, credsOfDial_nil] at *
@@ -234,15 +255,17 @@ theorem Client.dial.wp_proof
     · iright
       ipureintro; exact Herr.1
   · have Hdok : dialOk (kaOpts cfg ++ [GrpcDialOpt.resolvers [rb]] ++
-        [.transportCreds, .streamInterceptor si, .unaryInterceptor ic] ++
+        [.transportCreds tc, .streamInterceptor si, .unaryInterceptor ic] ++
         [GrpcDialOpt.perRPCCreds pc] ++ List.replicate n .noProxy) rb :=
       dialOk_noProxy _ rb n (dialOk_perRPCCreds _ rb pc Hdok1)
     wp_apply wp_NewClient tgt o2 (kaOpts cfg ++ [GrpcDialOpt.resolvers [rb]] ++
-        [.transportCreds, .streamInterceptor si, .unaryInterceptor ic] ++ [GrpcDialOpt.perRPCCreds pc] ++
+        [.transportCreds tc, .streamInterceptor si, .unaryInterceptor ic] ++ [GrpcDialOpt.perRPCCreds pc] ++
         List.replicate n .noProxy) rb etcdScheme (ep :: rest) clientRes (tokMdOk P) $$ [$Hgrpc Hrb]
       as %conn %err Hres
     · isplitr
       · iexact Hdo2
+      isplitr
+      · ipureintro; exact Hci [GrpcDialOpt.perRPCCreds pc] rfl
       isplitl [Hrb]
       · iunfold dialTargetOk
         ileft
@@ -260,7 +283,7 @@ theorem Client.dial.wp_proof
       isplitr
       · ipureintro; exact Herr
       have Hics : unaryIcsOf (kaOpts cfg ++ [GrpcDialOpt.resolvers [rb]] ++
-          [.transportCreds, .streamInterceptor si, .unaryInterceptor ic] ++
+          [.transportCreds tc, .streamInterceptor si, .unaryInterceptor ic] ++
           [GrpcDialOpt.perRPCCreds pc] ++ List.replicate n .noProxy) = [ic] := by
         rw [unaryIcsOf_noProxy, unaryIcsOf_perRPCCreds, List.append_assoc, unaryIcsOf_kaOpts]; rfl
       rw [Hcr', Hics, show credsOfDial [GrpcDialOpt.perRPCCreds pc] = [pc] by simp [GrpcDialOpt.credsOf]] at *

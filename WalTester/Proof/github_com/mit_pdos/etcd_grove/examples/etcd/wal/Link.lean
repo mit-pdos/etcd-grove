@@ -181,11 +181,12 @@ variable [hash.crc32.Assumptions]
 variable [go_etcd_io.etcd.pkg.v3.pbutil.Assumptions]
 variable [_root_.Perennial.time.Assumptions]
 variable [FsStepSat (NoIoErr Sio)]
-variable [_root_.Perennial.io.Assumptions]
 variable [google_golang_org.protobuf.proto.Assumptions]
 variable [models_lab.pbcodec.Assumptions]
+variable [_root_.Perennial.io.Assumptions]
 variable [FsStepSat (NoMapLockErr Sio)]
 variable [time.Assumptions]
+variable [go_etcd_io.raft.v3.raftpb.Assumptions]
 
 theorem errors.wp_IsErrno :
     _root_.Perennial.EtcdGrove.errors.IsErrno.spec (GF := GF) (hG := hG) :=
@@ -760,11 +761,12 @@ variable [hash.crc32.Assumptions]
 variable [go_etcd_io.etcd.pkg.v3.pbutil.Assumptions]
 variable [_root_.Perennial.time.Assumptions]
 variable [FsStepSat (NoIoErr Sio)]
-variable [_root_.Perennial.io.Assumptions]
 variable [google_golang_org.protobuf.proto.Assumptions]
 variable [models_lab.pbcodec.Assumptions]
+variable [_root_.Perennial.io.Assumptions]
 variable [FsStepSat (NoMapLockErr Sio)]
 variable [time.Assumptions]
+variable [go_etcd_io.raft.v3.raftpb.Assumptions]
 
 theorem etcd_wal.wp_restartRead
     (P : WalPbIn GF) (U : WalUnmarshal) (HsO : Loc → HardStateM → IProp GF) (h_Mr_DropOk :

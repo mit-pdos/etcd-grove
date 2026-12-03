@@ -766,6 +766,17 @@ _ALLOC_ANY = _AnyType()
 # `codec`, zero (the registry's mutex and its nil `*Codec`), left to the program: a deployment that
 # registers a codec takes `codecMu`'s mutex and `codecUnset` (half of `codec` at nil) from its boot,
 # as net/rpc's (`Proof/encoding/json/Registry.lean`).
+# (grpc-model, 2026-12-02, #81 G0, decision (i) of 7361614500) grpc's `internal/binarylog`, names only:
+# its two init axioms are INTERIM, retired by #80 (the environment primitive) and binarylog's (d): its
+# `init` proved on the path `GRPC_BINARY_LOG_FILTER` unset, `opaqueInitsOk` narrowed to the four
+# constant `regexp.MustCompile` patterns (R1)
+SPECIAL['google_golang_org.grpc.internal.binarylog'] = dict(
+    opaque_doc_extra=['INTERIM (#81 G0, decision 7361614500): retired by #80 and binarylog (d), which prove',
+                      'all but the four constant `regexp.MustCompile` patterns (`opaqueInitsOk` narrowed to them).'],
+    initfuncs_doc_extra=['INTERIM (#81 G0, decision 7361614500): retired by #80 and binarylog (d) (its `init` proved',
+                         'on the path where the environment does not set `GRPC_BINARY_LOG_FILTER`).'],
+)
+
 SPECIAL['encoding.json'] = dict(
     doc='''Its fact is `True`. Its initializer allocates the codec registry's variables (`codecMu`, `codec`:
 zero) and initializes its imports (`sync`, `io`); a program that registers a codec takes the
@@ -2105,8 +2116,8 @@ the compactor registry, at the registry's name (`CompactorRegistry`, a variable 
 importing this one). Its initializer allocates its variables, initializes its imports, runs
 the translated initializers (`errTooMany`, an `errors.New` error; `typeToMessage`, a map literal;
 `defaultWatcherMaxLimit`, kept read-only in the fact) and its translated `init` functions: `compact.go`'s makes
-`endpointsMap` (then the registry's mutex is made, with the map empty), `logger.go`'s sets grpc's logger (`grpclog.SetLoggerV2`, names-only: the
-trust-boundary axiom `grpclog.SetLoggerV2.wp_proof`), `watcher.go`'s stores in
+`endpointsMap` (then the registry's mutex is made, with the map empty), `logger.go`'s sets grpc's logger (`grpclog.SetLoggerV2`, translated
+since #81 D6, 2026-12-02: its proof, through the package state), `watcher.go`'s stores in
 `fatalOnDecodeError` whether `KUBE_PANIC_WATCH_DECODE_ERROR` parses as true (`os.Getenv` and
 `strconv.ParseBool`: the trust-boundary axiom `os.Getenv.wp_proof`, and `strconv.ParseBool.wp_proof`, proved
 over Perennial's translation since 2026-11-20).''',
@@ -2166,8 +2177,11 @@ over Perennial's translation since 2026-11-20).''',
                      '⟨(go.underlying_unfold (t := google_golang_org.grpc.grpclog.LoggerV2.ty)).trans '
                      '(go.underlying_unfold (t := google_golang_org.grpc.grpclog.internal.LoggerV2.ty))⟩',
                      'try wp_auto',
-                     'wp_apply (EtcdGrove.grpclog.SetLoggerV2.wp_proof _',
-                     '    (k8s_io.apiserver.pkg.storage.etcd3.klogWrapper_ne_componentData _))',
+                     # (#81 D6, 2026-12-02) proved over its body: it stores in grpclog/internal's
+                     # hook cells, through the package state (`ownInitLb`)
+                     'wp_apply (EtcdGrove.grpclog.SetLoggerV2.wp_proof (hG := hG) _ _ _',
+                     '    (k8s_io.apiserver.pkg.storage.etcd3.klogWrapper_ne_componentData _)) $$ [Hown] as Hown',
+                     '· iframe Hown; try iexact {Hd:google_golang_org.grpc.grpclog}',
                      'try wp_auto'],
         'init.«2»': ['wp_apply EtcdGrove.os.Getenv.wp_proof as %_ -', 'try wp_auto',
                      'wp_apply EtcdGrove.strconv.ParseBool.wp_proof as %_ %_ -', 'try wp_auto',
@@ -4179,7 +4193,7 @@ _GI_ANY = ['SetDefaultBufferPool', 'SetBufferPoolingThresholdForTesting',
            'AddGlobalServerOptions', 'JoinServerOptions', 'XDSFilterWrapperOption',
            'RegisterClientHealthCheckListener']
 _GI_FUNC = ['ClearGlobalDialOptions', 'ClearGlobalPerTargetDialOptions', 'ClearGlobalServerOptions',
-            'HealthCheckFunc', 'BalancerUnregister']
+            'HealthCheckFunc', 'BalancerUnregister', 'SnapshotMetricRegistryForTesting']
 _GI_BASE = '_root_.Perennial.go_etcd_io.etcd.cache.v3.google_golang_org.grpc.internal'
 
 
@@ -4404,6 +4418,19 @@ imports (`grpclog`, grpc's `internal`), allocates `logger`, ''' + _LOGGER_DOC + 
 SPECIAL['google_golang_org.grpc.balancer']['imports'].append('Proof.google_golang_org.grpc.internal.Hooks')
 SPECIAL['google_golang_org.grpc.balancer']['after'] = {
     'init.«0»': hook_fact_steps() + hook_store_steps(['BalancerUnregister'])}
+# (grpc-model M2, 2026-12-02) `experimental/stats`, imported by `resolver` since `resolver.BuildOptions`
+# (built on the dial path) names `stats.MetricsRecorder`: types only but `logger` and its `init`
+# (`metricregistry.go:29`), which stores `snapshotMetricsRegistryForTesting` in
+# `internal.SnapshotMetricRegistryForTesting`; as `balancer`
+_GES = SPECIAL.setdefault('google_golang_org.grpc.experimental.stats', {})
+_GES.setdefault('alloc_types', {})['logger'] = 'GoInterface'
+_GES.setdefault('before', {})['logger'] = logger_steps()
+_GES['imports'] = ['Proof.google_golang_org.grpc.grpclog.Component', 'Proof.google_golang_org.grpc.internal.Hooks']
+_GES['doc'] = '''Its fact is `True`. Its initializer initializes its imports (`grpclog`, grpc's `internal`,
+grpc's `stats`), allocates `logger`, ''' + _LOGGER_DOC + ''', and runs its translated `init`
+(`metricregistry.go:29`, grpc-model M2, 2026-12-02), which stores `snapshotMetricsRegistryForTesting` in
+`internal.SnapshotMetricRegistryForTesting`, through `internal`'s invariants (`grpc/internal/Hooks.lean`).'''
+_GES['after'] = {'init.«0»': hook_fact_steps() + hook_store_steps(['SnapshotMetricRegistryForTesting'])}
 SPECIAL['google_golang_org.grpc.connectivity']['doc'] = '''Its fact is `True`. Its initializer initializes its
 import (`grpclog`), allocates `logger` and ''' + _LOGGER_DOC + '.'
 # `health`: its `logger` and its two `init`s (until then `initFuncsOk`): `client.go`'s stores
@@ -5050,10 +5077,20 @@ prove-metav1, 2026-11-27, until then `initFuncsOk`), which appends `RegisterConv
                         '· iframe', '  isplitl [] <;> iassumption', 'try wp_auto']})
 # (prove-k8s3, 2026-11-21) grpclog's `internal`, imported (types only) so that grpclog's `LoggerV2`
 # is its interface: its variables' initializers, translated.
-SPECIAL['google_golang_org.grpc.grpclog.internal'] = dict(doc='''Its fact is `True`. Its initializer initializes its imports, allocates its variables and runs
-their translated initializers (prove-k8s3, 2026-11-21): `severityName`, a slice literal, and the
-function values `sprintf`, `sprint`, `sprintln` (`fmt`'s) and `exit` (`os.Exit`).''',
+# (#81 D6, 2026-12-02) its fact: the logger variables `LoggerV2Impl` and `DepthLoggerV2Impl` as hook cells
+# (`grpclogInternalInit`, `cache/v3/Base.lean`), which `grpclog.SetLoggerV2` stores in
+_GLI_BASE = '_root_.Perennial.go_etcd_io.etcd.cache.v3.google_golang_org.grpc.grpclog.internal'
+SPECIAL['google_golang_org.grpc.grpclog.internal'] = dict(doc='''Its fact (`grpclogInternalInit`, `cache/v3/Base.lean`; #81 D6, 2026-12-02, until then `True`): the
+logger variables `LoggerV2Impl` and `DepthLoggerV2Impl` (no initializers: each holds `nil`) as write-only
+hook cells (`hookCell`), which `grpclog.SetLoggerV2`, called by package initializers, stores in. Its
+initializer initializes its imports, allocates its variables and runs their translated initializers
+(prove-k8s3, 2026-11-21): `severityName`, a slice literal, and the function values `sprintf`, `sprint`,
+`sprintln` (`fmt`'s) and `exit` (`os.Exit`).''',
     alloc_types=_ALLOC_ANY,
+    imports=['Proof.runtime.InitInv'],
+    finish=_hook_alloc_steps('GoInterface', ['LoggerV2Impl', 'DepthLoggerV2Impl']) + FIN_PRE[:6] + [
+        'try imodintro', f'unfold {_GLI_BASE}.grpclogInternalInit {_GLI_BASE}.loggerCells',
+        f'simp only [{_GI_BASE}.hookCells]', 'iframe #', 'try (imodintro; itrivial)'],
     before={'severityName': ['try wp_auto',
                 'wp_apply (wp_slice_literal (l := [go!"INFO", go!"WARNING", go!"ERROR", go!"FATAL"])); '
                 'isplitr; (· ipureintro; rfl); iintro %sn -',
@@ -5166,6 +5203,213 @@ SPECIAL['k8s_io.apimachinery.pkg.util.errors'] = newvars_cfg(dict(
     doc='''Its fact is `True`. Its initializer initializes its imports, allocates `ErrPreconditionViolated` and
 runs its translated initializer, an `errors.New` call (prove-smallinits, 2026-11-20; until then the
 trust-boundary axiom `opaqueInitsOk`).'''), ['ErrPreconditionViolated'])
+
+
+# (grpc-model, 2026-12-02, #81 G0) grpc's whole model package translated with its bodies, and the small
+# packages it imports translated with theirs: their initializers, proved (no axiom but `binarylog`'s;
+# `x/net/trace` no longer imported, #81 D3)
+
+
+def status_error_steps(x):
+    """`x = status.Error(c, msg)`, `c` a constant other than `codes.OK`: `status.Error.wp_linked`."""
+    return ['try wp_auto',
+            f'wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %r{x} -',
+            '· ipureintro; simp only [google_golang_org.grpc.codes.OK]; exact fun h => absurd (go.intoVal_inj h) (by decide)']
+
+
+def slice_lit_steps(x):
+    return ['try wp_auto',
+            f'wp_apply (wp_slice_literal (l := _)); isplitr; (· ipureintro; rfl); iintro %s{x} ⟨S{x}, -⟩',
+            'try wp_auto']
+
+
+_G = SPECIAL['google_golang_org.grpc']
+_G['doc'] = _G['doc'].rstrip('.') + """. Since the grpc model's whole package is translated with its
+bodies (grpc-model, 2026-12-02, #81 G0), it also runs the translated initializers of its other
+variables: `errors.New` of constants (Perennial's `errors.wp_New_errorString`), `status.Error` of
+constant codes other than `OK` (`status.Error.wp_linked`; the messages of `context.Canceled` and
+`context.DeadlineExceeded` from `context`'s fact), `status.New(codes.OK, "")` (`status.wp_New_statusAt`),
+and literals."""
+newvars_cfg(_G, ['errConnDrain', 'errConnClosing', 'errConnIdling', 'errNoTransportSecurity',
+                 'errTransportCredsAndBundle', 'errNoTransportCredsInBundle',
+                 'errTransportCredentialsMissing', 'ErrClientConnTimeout', 'ErrServerStopped'])
+_G['alloc_types'].update({
+    'DefaultBackoffConfig': 'google_golang_org.grpc.BackoffConfig', 'unaryStreamDesc': 'Loc',
+    'invalidDefaultServiceConfigErrPrefix': 'GoString', 'PickFirstBalancerName': 'GoString',
+    'grpcStatusDetailsBinHeader': 'GoString', 'errTransportClosing': 'google_golang_org.grpc.connectionError',
+    'http2ErrCodeNames': 'GoSlice', 'emptyMethodConfig': 'google_golang_org.grpc.internal.serviceconfig.MethodConfig',
+    'errIllegalHeaderWrite': 'GoInterface', 'statusOK': 'Loc', 'errContextCanceled': 'GoInterface',
+    'errContextDeadline': 'GoInterface'})
+_G['before'].update({
+    'errIllegalHeaderWrite': status_error_steps('errIllegalHeaderWrite'),
+    'http2ErrCodeNames': slice_lit_steps('http2ErrCodeNames'),
+    # `status.Error(codes.Canceled, context.Canceled.Error())`: `Canceled`'s cell and its `errorString`'s
+    # field from `context`'s fact
+    'errContextCanceled': [
+        'ihave #Hcti : (_root_.Perennial.context.isInit : IProp GF) $$ []',
+        '· iapply _root_.Perennial.context.isInit_access $$ {Hd:context}',
+        'icases Hcti with ⟨-, -, -, -, -, ⟨%xcc, #Hxcc, #Hxcs⟩, #Hxdl, -⟩',
+        # (`rw` at `#xcc`: `wp_method_call` would rewrite the first `methods` term, in an `errors.New` variable's
+        # `Error()` fact of the context)
+        'try wp_auto', 'rw [method_unfold (v := #xcc)]', 'try wp_auto',
+        ] + status_error_steps('errContextCanceled'),
+    'errContextDeadline': ['try wp_auto', 'rw [method_unfold (t := _root_.Perennial.context.deadlineExceededError.ty)]',
+                           'try wp_auto'] + status_error_steps('errContextDeadline'),
+    'statusOK': ['try wp_auto',
+                 'wp_apply (EtcdGrove.status.wp_New_statusAt _ _) as %sOK #HsOK',
+                 'try wp_auto'],
+})
+_G['imports'].append('Proof.google_golang_org.grpc.internal.status.Methods')
+
+_GIC = SPECIAL['google_golang_org.grpc.internal']
+_GIC['alloc_types'].update({'KeepaliveMinPingTime': 'w64', 'KeepaliveMinServerPingTime': 'w64',
+                            'GRPCResolverSchemeExtraMetadata': 'GoString', 'UserSetDefaultScheme': 'Bool',
+                            'TimeAfterFunc': 'GoFunc', 'NewStreamWaitingForResolver': 'GoFunc',
+                            'AsyncReporterCleanupDelegate': 'GoFunc'})
+_GIC.setdefault('before', {}).update({x: ['try wp_auto', 'try wp_func_lits', 'try wp_auto'] for x in
+                                      ['TimeAfterFunc', 'NewStreamWaitingForResolver', 'AsyncReporterCleanupDelegate']})
+_GIC['doc'] = _GIC['doc'].rstrip('.') + """; and (grpc-model, 2026-12-02, #81 G0) it runs the translated
+initializers of the variables grpc's translated call path reads (`KeepaliveMinPingTime`,
+`KeepaliveMinServerPingTime`, `GRPCResolverSchemeExtraMetadata`, `UserSetDefaultScheme`: constants;
+`TimeAfterFunc`, `NewStreamWaitingForResolver`, `AsyncReporterCleanupDelegate`: function literals)."""
+
+SPECIAL['compress.gzip'] = newvars_cfg(dict(
+    doc="""Its fact is `True`. Its initializer allocates `ErrChecksum`, `ErrHeader` and `le`, initializes its
+imports and runs their translated initializers (grpc-model, 2026-12-02, #81 G0): `errors.New` of constants
+and the load of `binary.LittleEndian` (`encoding/binary`'s fact).""",
+    alloc_types={'le': '_root_.Perennial.encoding.binary.littleEndian'},
+    before={'le': ['ihave #Hbin := _root_.Perennial.encoding.binary.isInit_access $$ {Hd:encoding.binary}',
+                   'icases Hbin with ⟨#HLE, -⟩', 'try wp_auto']},
+), ['ErrChecksum', 'ErrHeader'])
+
+_GBO = '_root_.Perennial.go_etcd_io.etcd.cache.v3.google_golang_org.grpc.backoff'
+SPECIAL['google_golang_org.grpc.backoff'] = dict(
+    doc="""Its fact (`backoffInit`, `cache/v3/Base.lean`; grpc-model, 2026-12-02, #81 G0): `DefaultConfig`
+holds its literal for good (no translated code writes it; `internal/backoff`'s initializer reads it). Its
+initializer allocates it and runs its translated initializer, a struct literal of constants.""",
+    alloc_types={'DefaultConfig': 'google_golang_org.grpc.backoff.Config'},
+    finish=['ipersist HDefaultConfig'] + FIN_PRE[:6] + ['try imodintro', f'unfold {_GBO}.backoffInit',
+                                                         'iexists _; iexact HDefaultConfig'],
+)
+SPECIAL['google_golang_org.grpc.internal.backoff'] = newvars_cfg(dict(
+    doc="""Its fact is `True`. Its initializer allocates `DefaultExponential` and `ErrResetBackoff`,
+initializes its imports and runs their translated initializers (grpc-model, 2026-12-02, #81 G0): a struct
+literal of `backoff.DefaultConfig` (its load: `backoff`'s fact) and `errors.New` of a constant.""",
+    alloc_types={'DefaultExponential': 'google_golang_org.grpc.internal.backoff.Exponential'},
+    before={'DefaultExponential': [
+        f'ihave #Hbo : ({_GBO}.backoffInit (hG := hG) : IProp GF) $$ []',
+        '· iapply isPkgInit_access $$ {Hd:google_golang_org.grpc.backoff}',
+        f'unfold {_GBO}.backoffInit',
+        'icases Hbo with ⟨%dc, #Hdc⟩', 'try wp_auto']},
+), ['ErrResetBackoff'])
+
+SPECIAL['google_golang_org.grpc.internal.serviceconfig'] = dict(
+    doc="""Its fact is `True`. Its initializer initializes its import (`grpclog`), allocates `logger` and
+""" + _LOGGER_DOC + ' (grpc-model, 2026-12-02, #81 G0).',
+    alloc_types={'logger': 'GoInterface'},
+    before={'logger': logger_steps()},
+    imports=['Proof.google_golang_org.grpc.grpclog.Component'],
+)
+
+_GEI = '_root_.Perennial.go_etcd_io.etcd.cache.v3.google_golang_org.grpc.encoding.internal'
+SPECIAL['google_golang_org.grpc.encoding.internal'] = dict(
+    doc="""Its fact (`encodingInternalInit`, `cache/v3/Base.lean`; grpc-model, 2026-12-02, #81 G0): its hook
+variable `RegisterCompressorForTesting`'s cell in an init-time invariant (`hookCell`), which `encoding`'s
+`init` writes. Its initializer allocates it (no initializer: `nil`) and puts it in its invariant.""",
+    alloc_types={'RegisterCompressorForTesting': 'GoInterface'},
+    imports=['Proof.google_golang_org.grpc.internal.Hooks'],
+    finish=['imod (EtcdGrove.grpcInternal.hookCell_alloc (hG := hG) (V := GoInterface) ⊤ _ _) $$ '
+            'HRegisterCompressorForTesting with #CRC'] + FIN_PRE[:6] + [
+            'try imodintro', f'unfold {_GEI}.encodingInternalInit', 'iframe #', 'try (imodintro; itrivial)'],
+)
+
+_GEN = '_root_.Perennial.go_etcd_io.etcd.cache.v3.google_golang_org.grpc.encoding'
+SPECIAL['google_golang_org.grpc.encoding'] = dict(
+    doc="""Its fact (`encodingInit`, `cache/v3/Base.lean`; grpc-model, 2026-12-02, #81 G0): `registeredCodecs`
+holds a map for good, whose contents are in an init-time invariant (`initInv`), for `RegisterCodecV2`,
+which package initializers call (`encoding/proto`'s `init`). Its initializer allocates `registeredCompressor`
+and `registeredCodecs`, initializes its imports, runs their translated initializers (empty maps) and its
+translated `init` function, which stores a closure in `encoding/internal`'s `RegisterCompressorForTesting`,
+through that package's hook cell (`wp_store_hook`).""",
+    alloc_types={'registeredCompressor': 'Loc', 'registeredCodecs': 'Loc'},
+    before={'registeredCompressor': map_lit_steps('Hrcp', 'GoString', 'GoInterface', 'go.string',
+                                                  'google_golang_org.grpc.encoding.Compressor.ty', 0),
+            'registeredCodecs': map_lit_steps('Hrcd', 'GoString', 'GoInterface', 'go.string', 'go.any', 0)},
+    imports=['Proof.google_golang_org.grpc.internal.Hooks'],
+    after={'init.«0»': [
+        f'ihave #Hei : ({_GEI}.encodingInternalInit (hG := hG) : IProp GF) $$ []',
+        '· iapply isPkgInit_access $$ {Hd:google_golang_org.grpc.encoding.internal}',
+        f'unfold {_GEI}.encodingInternalInit',
+        'try wp_auto', 'try wp_func_lits', 'try wp_auto',
+        'wp_apply (EtcdGrove.grpcInternal.wp_store_hook (V := GoInterface) (t := go.any) _ _ _ _) $$ [Hei Hown] as Hown',
+        '· iframe Hei Hown',
+        'try wp_auto']},
+    finish=['ipersist HregisteredCodecs',
+            f'imod (EtcdGrove.grpcInternal.initInv_alloc (hG := hG) {_GEN}.codecsN ⊤ '
+            'iprop(∃ M : GMap GoString GoInterface, (mHrcd ↦$ M : IProp GF))) $$ [Hrcd] with ⟨%γC, #HC⟩',
+            '· inext; iexists _; iexact Hrcd'] + FIN_PRE[:6] + [
+            'try imodintro', f'unfold {_GEN}.encodingInit', 'iexists mHrcd, γC', 'iframe #'],
+)
+
+SPECIAL['google_golang_org.grpc.encoding.proto'] = dict(
+    doc="""Its fact is `True`. Its initializer initializes its import (`encoding`) and runs its translated
+`init` function (grpc-model, 2026-12-02, #81 G0), `encoding.RegisterCodecV2(&codecV2{})`, whose insert in
+`encoding`'s `registeredCodecs` goes through `encoding`'s init-time invariant (`wp_initMap_insert`); the
+key is `strings.ToLower("proto")` (`strings.ToLower`'s spec).""",
+    imports=['Proof.google_golang_org.grpc.internal.Hooks', 'Proof.strings.ToLower'],
+    after={'init.«0»': [
+        f'ihave #Hen : ({_GEN}.encodingInit (hG := hG) : IProp GF) $$ []',
+        '· iapply isPkgInit_access $$ {Hd:google_golang_org.grpc.encoding}',
+        f'unfold {_GEN}.encodingInit',
+        'icases Hen with ⟨%mpc, %γC, #Hrc, #HC⟩',
+        'try wp_auto', 'wp_alloc_anon', 'try wp_auto', 'wp_func_call', 'wp_call', 'try wp_auto',
+    ] + ['try wp_method_call', 'try wp_auto', 'try simp only [_root_.Perennial.google_golang_org.grpc.encoding.proto.Name]',
+         'try wp_auto'] * 3 + [
+        'wp_apply EtcdGrove.strings.ToLower.wp_proof as %lname -',
+        'try wp_auto',
+        'wp_apply (EtcdGrove.grpcInternal.wp_initMap_insert (V := GoInterface) _ go.string _ _ _ _ _ _) $$ [HC Hown] as Hown',
+        '· iframe HC Hown',
+        'try wp_auto']},
+)
+
+_GRS = '_root_.Perennial.go_etcd_io.etcd.cache.v3.google_golang_org.grpc.resolver'
+SPECIAL['google_golang_org.grpc.resolver']['doc'] = """Its fact (`resolverInit`, `cache/v3/Base.lean`;
+grpc-model, 2026-12-02, #81 G0, until then `True`): `m` holds a map for good, whose contents are in an
+init-time invariant (`initInv`), for `Register`, which package initializers call (the `init`s of
+`internal/resolver/passthrough` and `unix`). Its initializer allocates its two variables and runs their
+translated initializers (`m = make(map[string]Builder)`, `defaultScheme = "passthrough"`,
+`resolver.go:38-43`), after initializing its imports."""
+SPECIAL['google_golang_org.grpc.resolver']['imports'] = ['Proof.google_golang_org.grpc.internal.Hooks']
+SPECIAL['google_golang_org.grpc.resolver']['finish'] = [
+    'ipersist Hm',
+    f'imod (EtcdGrove.grpcInternal.initInv_alloc (hG := hG) {_GRS}.mapN ⊤ '
+    'iprop(∃ M : GMap GoString GoInterface, (mb ↦$ M : IProp GF))) $$ [Hmb] with ⟨%γR, #HR⟩',
+    '· inext; iexists _; iexact Hmb'] + FIN_PRE[:6] + [
+    'try imodintro', f'unfold {_GRS}.resolverInit', 'iexists mb, γR', 'iframe #']
+
+
+def resolver_register_steps(n):
+    """An `init`'s `resolver.Register(b)`: its insert in `m`, through `resolver`'s init-time invariant."""
+    return [f'ihave #Hrs : ({_GRS}.resolverInit (hG := hG) : IProp GF) $$ []',
+            '· iapply isPkgInit_access $$ {Hd:google_golang_org.grpc.resolver}',
+            f'unfold {_GRS}.resolverInit',
+            'icases Hrs with ⟨%mpr, %γR, #Hmr, #HR⟩'] + [
+            'try wp_auto',
+            'wp_alloc_anon',
+            'try wp_auto', 'wp_func_call', 'wp_call', 'try wp_auto',
+            'try wp_method_call', 'try wp_auto', 'try simp only [_root_.Perennial.google_golang_org.grpc.internal.resolver.passthrough.scheme]', 'try wp_auto',
+            'wp_apply (EtcdGrove.grpcInternal.wp_initMap_insert (V := GoInterface) _ go.string _ _ _ _ _ _) $$ [HR Hown] as Hown',
+            '· iframe HR Hown'] * n + ['try wp_auto']
+
+
+for _p, _b, n in [('passthrough', 'passthroughBuilder', 1), ('unix', 'builder', 2)]:
+    SPECIAL[f'google_golang_org.grpc.internal.resolver.{_p}'] = dict(
+        doc=f"""Its fact is `True`. Its initializer initializes its import (`resolver`) and runs its translated
+`init` function (grpc-model, 2026-12-02, #81 G0), `resolver.Register(&{_b}{{}})`, whose insert in
+`resolver`'s registry goes through `resolver`'s init-time invariant (`wp_initMap_insert`).""",
+        imports=['Proof.google_golang_org.grpc.internal.Hooks'],
+        after={'init.«0»': resolver_register_steps(n)},
+    )
 
 
 def plain(ns):
@@ -5763,7 +6007,12 @@ def _gen(p, cfg=None):
             A('here, so the model does not unfold them (`@! init.<k>`: the semantics\' `functions`, which')
             A('the package\'s `Assumptions` do not constrain for them). Go runs them at program start, and')
             A('etcd starts, so each returns without panicking. A fact about the Go code, as the axioms of')
-            A('other names-only functions (`EtcdGrove.prometheus.MustRegister.wp_proof`). -/')
+            ex = cfg.get('initfuncs_doc_extra', [])
+            A('other names-only functions (`EtcdGrove.prometheus.MustRegister.wp_proof`).' + ('' if ex else ' -/'))
+            for l in ex:
+                A(l)
+            if ex:
+                A('-/')
             A('axiom initFuncsOk :')
             A('    ∀ f ∈ ([' + ', '.join(opqf) + '] : List GoString),')
             A('    {{ (True : IProp GF) }} (App (Val (@! f)) (Val #())) {{ RET #(); True }}')
@@ -7999,6 +8248,14 @@ def part_raw(k, base, ext=None):
             if p in main_inst:
                 inst[p] = main_inst[p]
             st += main_inv[p]['imports']
+        # (grpc-model, 2026-12-02) an import that has an instance here but no inventory entry (e.g.
+        # `path`, which the main tree's `net/url` imports since grpc translates its call path): its
+        # entry, so that `closure` can follow it
+        _miss = [q for d in list(inv.values()) for q in d['imports'] if q not in inv and q in main_inv]
+        while _miss:
+            for q in _miss:
+                inv[q] = main_inv[q]
+            _miss = [q for d in list(inv.values()) for q in d['imports'] if q not in inv and q in main_inv]
         for q, d in part_inv.items():
             if not d['perennial']:
                 inv[q] = d
