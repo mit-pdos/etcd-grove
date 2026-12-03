@@ -8,6 +8,27 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-03: `metadata.AppendToOutgoingContext`'s spec cannot be proved: its pre does not give the context's innermost `*cancelCtx` (#81, helper ao of the grpc lead)
+
+- **Spec.** `Spec/google_golang_org/grpc/metadata/AppendToOutgoingContext.lean` (a trust-boundary axiom until this
+  change, grpc's `metadata.AppendToOutgoingContext` names-only). Callers: the `reqCtx`s of authwork, authlease and
+  `dist/client` (contexts from `WithTimeout(Background())`), grpcdriver's `meta` (a `WithCancel(Background())` context,
+  appended to in a loop). SpecPlan's counterpart `SpecPlan/Spec/google_golang_org/grpc/metadata/AppendToOutgoingContext.lean`
+  is not changed here.
+- **Defect.** The post claims `isContext ci {cd with Values := vs}` of the `*valueCtx` grpc's code makes
+  (`context.WithValue(ctx, mdOutgoingKey{}, rawMD{...})`), but no proof can derive it from `isContext ctx cd`: the new
+  context's `Value(&cancelCtxKey)` and `parentCancelCtx` run `context.value(ctx, &cancelCtxKey)`, which inspects
+  `ctx`'s dynamic type (a `*cancelCtx`, `*timerCtx` or `*valueCtx` answered without calling `ctx.Value`), and
+  `isContext` does not describe it. Perennial's `isContext_valueCtx` needs `innerCancelCtx ctx cd`.
+- **Evidence.** The attempt to prove the axiom over the translated body (helper ao, 2026-12-03; Perennial
+  `ValueCtxContext.lean`'s file header says why `isContext` alone does not suffice).
+- **Change.** The pre gains `context.innerCancelCtx ctx cd` (persistent), and the post `context.innerCancelCtx ci cd`
+  (the result's innermost `*cancelCtx` is `ctx`'s: callers that append again, as grpcdriver's loop, need it). The
+  callers discharge the new premise: the `reqCtx`s from `WithTimeoutBackgroundMd`'s post (through
+  `client.wp_WithTimeout_bgMdI`, the previous entry), `meta` from `WithCancel`'s `isCancelCtxCtx`
+  (`innerCancelCtx_cancelCtx`). Then `AppendToOutgoingContext` is translated with its body and the axiom proved.
+- **Decision.** grpc track lead under #81's standing rule 7357657342.
+
 ## 2026-12-03: `context.WithTimeoutBackgroundMd`'s post does not give the context's innermost `*cancelCtx` (`innerCancelCtx`), so no `*valueCtx` built on it can be shown a context (#81, helper ao of the grpc lead)
 
 - **Spec.** `Spec/context/WithTimeoutBackgroundMd.lean` (a theorem, `Proof/context/WithTimeoutBackgroundMd.lean`, over
