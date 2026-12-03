@@ -67,7 +67,7 @@ theorem KV.RemoveMember.wp_proof
   wp_auto
   ihave #Hbg := nodeCtx_background (GF := GF) bgCd
   wp_apply wp_node_ProposeConfChange γp.node id0 n _ (.v1 (rmCC id)) (DFrac.own 1)
-      context.backgroundCtxVal bgCd (by rw [Hraft]; exact Hok)
+      context.backgroundCtxVal bgCd (by rw [Hraft]; exact Hok) rfl
       $$ [$Hraftinit $HisNode $Hbg $Hcci] as %err -
   iapply HΦ
   itrivial

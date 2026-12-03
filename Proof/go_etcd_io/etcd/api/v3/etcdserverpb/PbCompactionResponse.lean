@@ -117,12 +117,9 @@ instance compactRespSubFresh_persistent (ph : Loc) (c : CompactRespC) :
   rcases c with ⟨_ | _, _⟩ <;> simp only <;> infer_instance
 
 /-- **The size caches of the frozen message and its sub-messages fresh, for good** (`pbCompactRespC`'s
-`PbCodecOk` witness). It carries `sync/atomic`'s initialization (persistent, true once the program
-runs): the nested `PbModelAppend(b, true)` sizes its sub-messages (`LoadInt32`), and `PbFreshOk`'s append
-contract has no `isPkgInit` of its own. -/
+`PbCodecOk` witness). -/
 def compactRespFresh (l : Loc) (c : CompactRespC) : IProp GF :=
-  iprop(isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗
-    pbFresh etcdserverpb.CompactionResponse l c.uf (compactRespSize c) ∗
+  iprop(pbFresh etcdserverpb.CompactionResponse l c.uf (compactRespSize c) ∗
     ∃ ph : Loc, l.[etcdserverpb.CompactionResponse, go!"Header"] ↦□ ph ∗ compactRespSubFresh ph c)
 
 instance compactRespFresh_persistent (l : Loc) (c : CompactRespC) : Persistent (compactRespFresh (GF := GF) l c) := by
@@ -152,11 +149,9 @@ def compactRespOwnP (l : Loc) (c : CompactRespC) (sc : w32) (ph : Loc) : IProp G
 def compactRespOwnC (l : Loc) (c : CompactRespC) : IProp GF :=
   iprop(∃ (sc : w32) (ph : Loc), compactRespOwnP l c sc ph)
 
-/-- An owned `*CompactionResponse` holding `c`, fresh (`PbOwned`'s `ownCFresh`; with `sync/atomic`'s
-initialization, as `compactRespFresh`). -/
+/-- An owned `*CompactionResponse` holding `c`, fresh (`PbOwned`'s `ownCFresh`). -/
 def compactRespOwnFresh (l : Loc) (c : CompactRespC) : IProp GF :=
-  iprop(isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗
-    ∃ ph : Loc, compactRespOwnP l c (cacheStore (compactRespSize c)) ph ∗ compactRespSubFresh ph c)
+  iprop(∃ ph : Loc, compactRespOwnP l c (cacheStore (compactRespSize c)) ph ∗ compactRespSubFresh ph c)
 
 /-- Any owned `*CompactionResponse`. -/
 def compactRespAny (l : Loc) : IProp GF := iprop(∃ v : etcdserverpb.CompactionResponse, l ↦ v)

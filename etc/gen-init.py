@@ -1846,11 +1846,23 @@ constants (until then a goose `[[skip]]`).''')
 assert '(W1,\n2026-11-26)' in _G['doc']
 _G['alloc_types']['defaultServerOptions'] = 'google_golang_org.grpc.serverOptions'
 _G['before']['defaultServerOptions'] = ['try wp_auto']
+# (#81 group D stage 3, 2026-12-03) and `globalDialOptions`, `globalPerTargetDialOptions` (nil, no
+# initializer; written only by the closures in `internal`'s write-only hooks), read by `NewClient`
 _G['finish'] = (['ipersist HEnableTracing', 'ipersist HmetadataFromOutgoingContextRaw',
-                 'ipersist HglobalServerOptions', 'ipersist HdefaultServerOptions'] + FIN_PRE +
+                 'ipersist HglobalServerOptions', 'ipersist HdefaultServerOptions',
+                 'ipersist HglobalDialOptions', 'ipersist HglobalPerTargetDialOptions',
+                 'ipersist HerrNoTransportSecurity', 'ipersist HerrTransportCredsAndBundle',
+                 'ipersist HerrNoTransportCredsInBundle', 'ipersist HerrTransportCredentialsMissing'] + FIN_PRE +
                 # (the fact's first conjunct may be split off by FIN_PRE's `try (isplitl []; …)`)
                 [f'try unfold {_CB}.grpcInit', 'try iframe HEnableTracing',
                  'iframe HmetadataFromOutgoingContextRaw HglobalServerOptions',
+                 'iframe HglobalDialOptions HglobalPerTargetDialOptions',
+                 'isplitl [HerrNoTransportSecurity HerrTransportCredsAndBundle HerrNoTransportCredsInBundle '
+                 'HerrTransportCredentialsMissing]',
+                 '· iexists xerrNoTransportSecurity, xerrTransportCredsAndBundle, xerrNoTransportCredsInBundle, '
+                 'xerrTransportCredentialsMissing',
+                 '  iframe HerrNoTransportSecurity HerrTransportCredsAndBundle HerrNoTransportCredsInBundle '
+                 'HerrTransportCredentialsMissing',
                  'iexists _; iframe HdefaultServerOptions', 'ipureintro',
                  f'unfold {_CB}.grpcDefaultSrvOpts',
                  'refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> rfl'])
@@ -4242,6 +4254,8 @@ other variables with initializers are goose `[[skip]]`s (literals), the rest nam
     imports=['Proof.google_golang_org.grpc.internal.Hooks', 'Proof.google_golang_org.grpc.internal.FromOutRaw'],
     finish=_hook_alloc_steps('GoInterface', _GI_ANY) + _hook_alloc_steps('GoFunc', _GI_FUNC)
         + ['imod (EtcdGrove.grpcInternal.fromOutRaw_alloc (hG := hG) _) $$ HFromOutgoingContextRaw with #CFromOutRaw']
+        # (#81 group D stage 3, 2026-12-03) `UserSetDefaultScheme` holds `false` for good (`NewClient` reads it)
+        + ['ipersist HUserSetDefaultScheme']
         + FIN_PRE[:6] + ['try imodintro',
                          f'unfold {_GI_BASE}.internalInit {_GI_BASE}.hooksAny {_GI_BASE}.hooksFunc',
                          f'simp only [{_GI_BASE}.hookCells]', 'iframe #', 'try (imodintro; itrivial)'],
@@ -4286,7 +4300,8 @@ is a `sync.Pool` of owned `*buffer`s, whose `New` (`new(buffer)`) needs nothing.
 the translated initializers of the first and the third (grpc-mem, 2026-11-26: a slice literal of the exponents
 `8, 12, 14, 15, 20`; a `sync.Pool` literal of a function literal) and its translated `init` function
 (`buffer_pool.go:52`), which builds the default pool (`NewBinaryTieredBufferPool`, proved over `internal/mem`'s
-translation: no error, every exponent being at most `62`, so no panic), stores it in `defaultBufferPool`
+translation: no error, every exponent being at most `62`, so no panic; a pool serving sizes up to `fallbackMax`,
+its fallback's `SimpleBufferPool.Get` being proved, 2026-12-03), stores it in `defaultBufferPool`
 and stores a closure in `internal.SetDefaultBufferPool`, through `internal`'s invariants
 (`grpc/internal/Hooks.lean`).''',
     alloc_types={'defaultBufferPoolSizeExponents': 'GoSlice', 'defaultBufferPool': 'GoInterface',
@@ -4306,6 +4321,7 @@ and stores a closure in `internal.SetDefaultBufferPool`, through `internal`'s in
              'Proof.google_golang_org.grpc.internal.mem.sizedBufferPool__Get',
              'Proof.google_golang_org.grpc.internal.mem.sizedBufferPool__Put',
              'Proof.google_golang_org.grpc.internal.mem.SimpleBufferPool__Put',
+             'Proof.google_golang_org.grpc.internal.mem.SimpleBufferPool__Get',
              'Proof.google_golang_org.grpc.internal.mem.BinaryTieredBufferPool__Get',
              'Proof.google_golang_org.grpc.internal.mem.BinaryTieredBufferPool__poolForGet',
              'Proof.google_golang_org.grpc.internal.mem.BinaryTieredBufferPool__Put',
@@ -4313,8 +4329,9 @@ and stores a closure in `internal.SetDefaultBufferPool`, through `internal`'s in
              'Proof.google_golang_org.grpc.internal.mem.NopBufferPool__Get',
              'Proof.google_golang_org.grpc.internal.mem.NopBufferPool__Put', 'Perennial.Proof.slices.Link'],
     after={'init.«0»': ['try wp_auto',
-                        f'wp_apply {_GMEM_POOL} _ [W8 8, W8 12, W8 14, W8 15, W8 20] (-1) (by decide) (by decide)'
-                        ' (Or.inl (Int.le_refl _)) $$ [SExp] as %lpool -',
+                        f'wp_apply {_GMEM_POOL} _ [W8 8, W8 12, W8 14, W8 15, W8 20] EtcdGrove.grpc.internal.mem.fallbackMax'
+                        ' (by decide) (by decide) (Or.inr ⟨Int.le_refl _,'
+                        ' EtcdGrove.grpc.internal.mem.SimpleBufferPool__Get.wp_proof⟩) $$ [SExp] as %lpool -',
                         '· iframe SExp; try iexact {Hd:google_golang_org.grpc.internal.mem}',
                         'try wp_auto'] + hook_fact_steps() + hook_store_steps(['SetDefaultBufferPool'])},
     # (grpc-mem, 2026-12-03) the fact: `bufferObjectPool`'s `isPool`, its `New` returning an owned `*buffer`

@@ -36,10 +36,10 @@ theorem confChangeToMsg.wp_proof
     (wp_MessageType_Enum : raftpb.MessageType.Enum.spec (GF := GF) (hG := hG))
     (wp_EntryType_Enum : raftpb.EntryType.Enum.spec (GF := GF) (hG := hG)) :
     confChangeToMsg.spec (GF := GF) (hG := hG) := by
-  intro c o dq
+  intro c o dq Hv1
   wp_start as Hc
   wp_auto
-  wp_apply wp_raftpb_MarshalConfChange $$ [$Hc] as %data %bs ⟨Hc, Hdata, %Hbs⟩
+  wp_apply wp_raftpb_MarshalConfChange c o dq Hv1 $$ [$Hc] as %data %bs ⟨Hc, Hdata, %Hbs⟩
   haveI : go.NotInterface go.int32 := ⟨by unfold go.int32; trivial⟩
   wp_apply wp_MessageType_Enum (W32 2) as %pty Hpty
   wp_method_call

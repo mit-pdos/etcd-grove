@@ -38,7 +38,7 @@ premises = "the goal `quepaxa_robust.spec` takes one premise, on the machines' i
 # the trust-base baseline of the example's own proof
 tcb_collection = "etc/tcb-collections/quepaxa.txt"
 
-# the trust-boundary axioms quepaxa_robust rests on: exactly the 35 `axiom` lines of
+# the trust-boundary axioms quepaxa_robust rests on: exactly the 34 `axiom` lines of
 # etc/tcb-collections/quepaxa.txt (2026-12-02; no KitLibs: every library axiom is here), at their full
 # names (the collection drops `Perennial.EtcdGrove.`; notes/quepaxa-plain-plan.md §9 numbers them). Their
 # declaring modules: QuePaxa's own message registrations under the roots (`proto/client/PbClientBatch`,
@@ -46,7 +46,6 @@ tcb_collection = "etc/tcb-collections/quepaxa.txt"
 # part's `fmt/Println`, `gopkg_in/yaml_v2/Init`; the main tree's gRPC, protobuf, `sync.Map`, `math/rand`,
 # gob's and go-redis's initializers).
 allowed_axioms = [
-  { name = "Perennial.raxos.msg.cbEncC_ok", why = "QuePaxa's ClientBatch encoding: with both levels' unknown fields valid at their schemas and every string valid UTF-8, protobuf-go decodes cbEnc c back to c's model (walpb's snapEncC_ok pattern; plan §9 axiom 1, Go test against protobuf-go)" },
   { name = "Perennial.raxos.msg.pbClientBatchC_reg", why = "the registration of client.ClientBatch: pbModelOf of its Go type is pbClientBatchC, its one model at its wire content (plan §9 axiom 2, Go test against protobuf-go)" },
   { name = "Perennial.raxos.msg.pbProposerMessageT_reqReg", why = "ProposerMessage registered as a unary gRPC method's request model (grpcReqModelOf; wireLen against proto.Size, consensus_test.go; plan §9 axiom 3)" },
   { name = "Perennial.raxos.msg.pbDecideRequestT_reqReg", why = "DecideRequest registered as a unary gRPC method's request model (grpcReqModelOf; plan §9 axiom 4, Go test against protobuf-go)" },
@@ -55,7 +54,6 @@ allowed_axioms = [
   { name = "Perennial.raxos.msg.pbDecideResponseT_repReg", why = "DecideResponse registered as a unary gRPC method's reply model (grpcRepModelOf; plan §9 axiom 7, Go test against protobuf-go)" },
   { name = "Perennial.raxos.msg.pbEmptyT_repReg", why = "Empty registered as a unary gRPC method's reply model (grpcRepModelOf; plan §9 axiom 8, Go test against protobuf-go)" },
   { name = "Perennial.EtcdGrove.grpc.NewClient.wp_proof", why = "grpc-go v1.84's NewClient applies the dial options in order, parses the target, looks its scheme up (WithResolvers first, else passthrough) and returns an idle ClientConn reaching the resolved address, or an error (clientconn.go; the main tree's gRPC trust boundary, item 5)" },
-  { name = "Perennial.EtcdGrove.grpc.ClientConn.exitIdleMode.wp_proof", why = "grpc-go v1.84's (*ClientConn).exitIdleMode returns errConnClosing on a closed connection, else builds the resolver once (clientconn.go:392-421, the model models/grpc/model_clientconn.go), no panic (plan §8, replacing a grpc.Dial axiom)" },
   { name = "Perennial.EtcdGrove.grpc.ClientConn.Invoke.wp_proof", why = "a unary call through grpc's ClientConn is its interceptor chain over one attempt to one of the connection's addresses, whose method table's entry gives the reply under the registered message models (the main tree's gRPC trust boundary, unit P3a)" },
   { name = "Perennial.EtcdGrove.grpc.Server.Serve.wp_proof", why = "grpc-go v1.84's Serve(lis) serves every connection lis accepts, at a valid address or a wildcard 0.0.0.0:p (never dispatching on the local address), every byte it writes meeting the acceptor protocol given the dialer's (plan §9 axiom 10, wildcard form)" },
   { name = "Perennial.EtcdGrove.grpcProtoCodec", why = "axiomatized property: a grpc.Codec whose Marshal/Unmarshal are protobuf's, as grpc's default codec, which the wire models presume (InvGrpcServer)" },

@@ -276,6 +276,82 @@ noncomputable def EncodeDuration.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))))
   (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0")))))
 
+/-- ContentSubtype returns the content-subtype for the given content-type.  The
+    given content-type must be a valid content-type that starts with
+    "application/grpc". A content-subtype will follow "application/grpc" after a
+    "+" or ";". See
+    https://github.com/grpc/grpc/blob/master/doc/PROTOCOL-HTTP2.md#requests for
+    more details.
+
+    If contentType is not a valid content-type for gRPC, the boolean
+    will be false, otherwise true. If content-type == "application/grpc",
+    "application/grpc+", or "application/grpc;", the boolean will be true,
+    but no content-subtype will be returned.
+
+    contentType is assumed to be lowercase already.
+
+    go: method.go:61:6 -/
+noncomputable def ContentSubtype.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "contentType"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (Let "$res1" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "contentType" (App (Val (GoInstruction (GoAlloc go.string))) (Var "contentType"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$sw" (App (Val (GoInstruction (Index go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "contentType")) (Val #(W64 16))))
+  (If (If (App (Val (GoInstruction (GoOp GoEquals go.byte))) (Pair (Var "$sw") (Val #(W8 59)))) (Val #true) (App (Val (GoInstruction (GoOp GoEquals go.byte))) (Pair (Var "$sw") (Val #(W8 43)))))
+  (Let "$r0" (Let "$s" (App (Val (GoInstruction (GoLoad go.string))) (Var "contentType"))
+  (App (Val (GoInstruction (Slice go.string))) (Pair (Pair (Var "$s") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (Val #(W64 16)) (Val #(W64 1))))) (App (App (Val (GoInstruction (FuncResolve go.len [go.string]))) (Val #())) (Var "$s")))))
+  (Let "$r1" (Val #true)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0")))))))
+  (Let "$r0" (Val #(go!""))
+  (Let "$r1" (Val #false)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0")))))))))))
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "contentType"))
+  (Let "$a1" (App (Val (GoInstruction (Convert go.untypedString go.string))) (Val baseContentType))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.strings.HasPrefix []))) (Val #())) (Var "$a0")) (Var "$a1")))))
+  (Let "$r0" (Val #(go!""))
+  (Let "$r1" (Val #false)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "contentType")) (App (Val (GoInstruction (Convert go.untypedString go.string))) (Val baseContentType)))))
+  (Let "$r0" (Val #(go!""))
+  (Let "$r1" (Val #true)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res1")))))))
+
 /-- ContentType builds full content type with the given sub-type.
 
     contentSubtype is assumed to be lowercase
@@ -361,6 +437,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   RegisteredCompressors_unfold : FuncUnfold RegisteredCompressors [] RegisteredCompressors.impl
   div_unfold : FuncUnfold div [] div.impl
   EncodeDuration_unfold : FuncUnfold EncodeDuration [] EncodeDuration.impl
+  ContentSubtype_unfold : FuncUnfold ContentSubtype [] ContentSubtype.impl
   ContentType_unfold : FuncUnfold ContentType [] ContentType.impl
   import_strings_Assumption : _root_.Perennial.strings.Assumptions
   import_strconv_Assumption : _root_.Perennial.strconv.Assumptions
@@ -371,6 +448,7 @@ attribute [instance] Assumptions.mdExtraKey_instance
   Assumptions.RegisteredCompressors_unfold
   Assumptions.div_unfold
   Assumptions.EncodeDuration_unfold
+  Assumptions.ContentSubtype_unfold
   Assumptions.ContentType_unfold
   Assumptions.import_strings_Assumption
   Assumptions.import_strconv_Assumption

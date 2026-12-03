@@ -43,7 +43,7 @@ theorem putRespFresh_sub (l : Loc) (c : PutRespC) (ph pk : Loc) :
       l.[etcdserverpb.PutResponse, go!"PrevKv"] ↦□ pk -∗ putRespFresh l c -∗
       putRespSubFresh ph pk c := by
   unfold putRespFresh
-  iintro #HH #HP ⟨-, -, %ph', %pk', #HH', #HP', #Hsf⟩
+  iintro #HH #HP ⟨-, %ph', %pk', #HH', #HP', #Hsf⟩
   ihave %e1 := typedPointsto_agree_wand _ _ _ _ _ $$ HH HH'
   ihave %e2 := typedPointsto_agree_wand _ _ _ _ _ $$ HP HP'
   subst e1 e2
@@ -99,8 +99,8 @@ theorem pbPutRespC_codecOk
   -- PbModelAppend(b, true): the frozen message's fields at `□`, its sub-messages' witnesses
   · intro l (c : PutRespC) b bs _ hbs
     wp_start_folded as ⟨#Hro, #Hfr, Hb, Hcap⟩
-    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ [Hfr]
-    · iunfold putRespFresh at Hfr; icases Hfr with ⟨#H, -⟩; iexact H
+    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
     iunfold putRespRoC at Hro
     icases Hro with ⟨%Hl, #Hsubs, #Hpb, -⟩
     iunfold putRespSubs at Hsubs
@@ -239,7 +239,7 @@ theorem pbPutRespC_ownedOk
   -- ownCFresh ⊢ ownC
   · intro l (c : PutRespC)
     unfold putRespOwnFresh putRespOwnC
-    iintro ⟨-, %ph, %pk, H, -⟩
+    iintro ⟨%ph, %pk, H, -⟩
     iexists _, ph, pk; iexact H
   -- ownC ⊢ ⌜ufValid⌝
   · intro l (c : PutRespC)
@@ -263,8 +263,6 @@ theorem pbPutRespC_ownedOk
     isplitr
     · ipureintro; exact Hn'
     unfold putRespOwnFresh
-    isplitr
-    · iexact Hat
     iexists ph, pk
     iframe Hown
     iapply Hsf; ipureintro; exact hsz
@@ -274,7 +272,7 @@ theorem pbPutRespC_ownedOk
     ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
     · iPkgInit
     iunfold putRespOwnFresh at Hown
-    icases Hown with ⟨-, %ph, %pk, Hown, #Hsf⟩
+    icases Hown with ⟨%ph, %pk, Hown, #Hsf⟩
     wp_apply (wp_SizeOwned l c _ ph pk true) $$ [$Hat $Hown] as %n ⟨%sc', Hown, %Hn, -⟩
     · simp only [↓reduceIte]; iframe Hsf; try (ipureintro; rfl)
     obtain ⟨Hn', Hsc⟩ := Hn hsz
@@ -283,15 +281,15 @@ theorem pbPutRespC_ownedOk
     isplitr
     · ipureintro; exact Hn'
     unfold putRespOwnFresh
-    isplitr
-    · iexact Hat
     iexists ph, pk
     iframe Hown Hsf
   -- PbModelAppend(b, true) on a fresh owned message: its struct split into its fields
   · intro l (c : PutRespC) b bs _ hbs
     wp_start_folded as ⟨Hown, Hb, Hcap⟩
+    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
     iunfold putRespOwnFresh at Hown
-    icases Hown with ⟨#Hat, %ph, %pk, Hown, #Hsf⟩
+    icases Hown with ⟨%ph, %pk, Hown, #Hsf⟩
     iunfold putRespOwnP at Hown
     icases Hown with ⟨%sv, Hl, %Hv, #Hh, #Hk, ⟨%du, HUs⟩⟩
     icases typedPointsto_not_null_dup _ _ _ $$ Hl with ⟨Hl, %Hl0⟩
@@ -308,8 +306,6 @@ theorem pbPutRespC_ownedOk
     rw [pbEncC_pbPutRespC]
     iframe Hb' Hcap' Hkp
     unfold putRespOwnFresh putRespOwnP
-    isplitr
-    · iexact Hat
     iexists ph, pk
     iframe Hsf
     iexists (etcdserverpb.PutResponse.mk st ph pk us (cacheStore (putRespSize c)))

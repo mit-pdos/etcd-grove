@@ -4,8 +4,8 @@ loaded from the conf change's `protobuf` invariant (`pbMsg`, the cache mode `Any
 less one; otherwise `Transition` adds its tag and varint, each change (frozen, `ccsPtsC` at `discard`) its
 tag, its size's varint and its size (`ConfChangeSingle.PbModelSize`, at the same `cached`), `Context` its
 tag, length and bytes, then the unknown fields' length: `cc2Size`, field by field (a loop over the
-changes, whose invariant is the sum so far, claimed under the size bound); the cache is stored into the
-invariant. As `ConfChange`'s.
+changes, whose invariant is the sum so far, claimed under the size bound, and, uncached under the bound,
+the witnesses of the changes done: #37 S5); the cache is stored into the invariant. As `ConfChange`'s.
 -/
 module
 
@@ -46,9 +46,12 @@ theorem raftpb.ConfChangeV2.PbModelSize.wp_proof
     (wp_SizeS : raftpb.ConfChangeSingle.PbModelSize.spec (GF := GF) (hG := hG)) :
     raftpb.ConfChangeV2.PbModelSize.spec (GF := GF) (hG := hG) := by
   intro l dq c cached
+  rcases c with ⟨tr, chs, ctx, u⟩
+  obtain ⟨fr, hfr⟩ : ∃ fr : Bool, fr = decide (cached = false ∧ cc2Size ⟨tr, chs, ctx, u⟩ < 2 ^ 63) :=
+    ⟨_, rfl⟩
+  rw [← hfr]
   obtain ⟨Q, hQ⟩ : ∃ Q : Prop, Q = (cached = false) := ⟨_, rfl⟩
   rw [← hQ]
-  rcases c with ⟨tr, chs, ctx, u⟩
   wp_start as Hm
   iunfold cc2PtsC at Hm
   icases Hm with ⟨%pt, %sc, %ls, %cs, %Hl, HT, #HTc, HS, Hs, #Hch, HC, #HCc, #Hpb⟩
@@ -79,7 +82,10 @@ theorem raftpb.ConfChangeV2.PbModelSize.wp_proof
     wp_if_destruct
     · iapply HΦ
       isplitl
-      · iapply (cc2PtsC_fold l dq (⟨tr, chs, ctx, u⟩ : CC2C) pt sc ls cs Hl) $$ HT HTc HS Hs Hch HC HCc Hpb
+      · have hf : fr = false := by subst hfr; simp
+        rw [hf]
+        iapply cc2PtsC_cc2PtsCF
+        iapply (cc2PtsC_fold l dq (⟨tr, chs, ctx, u⟩ : CC2C) pt sc ls cs Hl) $$ HT HTc HS Hs Hch HC HCc Hpb
       ipureintro; intro h; subst hQ; cases h)
   -- `Transition`
   all_goals simp only at Huf Hll
@@ -95,10 +101,13 @@ theorem raftpb.ConfChangeV2.PbModelSize.wp_proof
        wp_apply wp_SizeVarint)
   -- the changes
   all_goals
+    ihave Hfr0 : ([∗list] q;ch ∈ ls.take 0;chs.take 0, ccsFreshIf (GF := GF) fr q ch) $$ []
+    · simp only [List.take_zero]; iapply BigSepL2.bigSepL2_nil.2; iempintro
     ihave HI : (∃ (j : Nat) (nv : w64) (ev : Loc), "i" ∷ i_ptr ↦ W64 j ∗ "n" ∷ n_ptr ↦ nv ∗
         "e" ∷ e_ptr ↦ ev ∗ "Hs" ∷ sc ↦*{dq} ls ∗ "%Hj" ∷ ⌜j ≤ chs.length⌝ ∗
+        "Hfr" ∷ ([∗list] q;ch ∈ ls.take j;chs.take j, ccsFreshIf (GF := GF) fr q ch) ∗
         "%Hn" ∷ ⌜Q → cc2Size ⟨tr, chs, ctx, u⟩ < 2 ^ 63 →
-          sint.Z nv = optVarintSize (tr.map enumVarint) + cc2ChSize (chs.take j)⌝ : IProp GF) $$ [i n e Hs]
+          sint.Z nv = optVarintSize (tr.map enumVarint) + cc2ChSize (chs.take j)⌝ : IProp GF) $$ [i n e Hs Hfr0]
     · iexists 0, _, _
       iframe
       ipureintro
@@ -116,7 +125,7 @@ theorem raftpb.ConfChangeV2.PbModelSize.wp_proof
     wp_for HI
     by_cases hj : j < chs.length
     · obtain ⟨hc, h0, hsj, hw⟩ := rangeIdx_lt j sc.len Hsl.2 (by omega)
-      simp only [decide_eq_true hc, ↓reduceIte]
+      simp only [decide_eq_true hc, _root_.decide_true, ↓reduceIte]
       wp_auto
       simp only [h0, hc, _root_.and_self, ↓reduceIte]
       obtain ⟨x, hx⟩ : ∃ x, ls[j]? = some x := ⟨_, List.getElem?_eq_getElem (by omega)⟩
@@ -126,8 +135,24 @@ theorem raftpb.ConfChangeV2.PbModelSize.wp_proof
       wp_apply (wp_load_slice_index (V := Loc) sc (sint.Z (W64 (j : Int))) ls dq x h0) $$ [Hs] as Hs
       · iframe; ipureintro; rw [hsj]; exact hx
       try wp_auto
-      wp_apply (wp_SizeS x DFrac.discard ch _ false) $$ [$Hx] as %k ⟨-, %Hk, -⟩
+      wp_apply (wp_SizeS x DFrac.discard ch _ false) $$ [$Hx] as %k ⟨-, %Hk, Hfx⟩
       · simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
+      -- (#37 S5) uncached and bounded, the change is left fresh
+      ihave Hfx : ccsFreshIf (GF := GF) fr x ch $$ [Hfx]
+      · rcases Bool.eq_false_or_eq_true fr with hf | hf
+        · have hd := hfr ▸ hf
+          obtain ⟨hc, hb⟩ := of_decide_eq_true hd
+          simp only [ccsFreshIf, hf, ↓reduceIte]
+          iapply Hfx
+          have hlt : ccsSize ch < 2 ^ 63 := Nat.lt_of_le_of_lt
+            (ccsSize_le_cc2Size ⟨tr, chs, ctx, u⟩ ch (List.mem_of_getElem? hch)) hb
+          ipureintro
+          first
+            | exact hlt
+            | exact ⟨hc, by simp [hlt]⟩
+            | (exfalso; simp at hc)
+        · simp only [ccsFreshIf, hf, Bool.false_eq_true, ↓reduceIte]; itrivial
+      ihave Hfr := ccsFreshIf_take_succ fr ls chs j x ch hx hch $$ [$Hfr $Hfx]
       try wp_auto
       wp_apply wp_SizeVarint
       try wp_auto
@@ -157,6 +182,7 @@ theorem raftpb.ConfChangeV2.PbModelSize.wp_proof
       have hjl : j = chs.length := by omega
       subst hjl
       rw [List.take_length] at Hn
+      ihave Hfr := ccsFreshIf_take_full fr ls chs Hll $$ Hfr
       -- `Context`
       rcases ctx with _ | d
       all_goals ihave #HCc' := HCc
@@ -192,7 +218,7 @@ theorem raftpb.ConfChangeV2.PbModelSize.wp_proof
         iapply HΦ
         isplitl
         · subst htr
-          iapply (cc2PtsC_fold l dq (⟨_, chs, _, u⟩ : CC2C) _ sc ls _ Hl) $$ HT HTc HS Hs Hch HC HCc Hpb
+          iapply (cc2PtsCF_fold l dq (⟨_, chs, _, u⟩ : CC2C) fr _ sc ls _ Hl) $$ HT HTc HS Hs Hch Hfr HC HCc Hpb
         ipureintro
         intro hq hsz
       all_goals

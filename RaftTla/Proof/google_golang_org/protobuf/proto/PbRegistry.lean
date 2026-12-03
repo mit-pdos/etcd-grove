@@ -28,15 +28,15 @@ cached append the encoding) is restated from the three cached axioms it replaced
 `MarshalAppendCachedPb`, `MarshalCachedPb`, theorems since 2026-12-03). At `walpb.Record` it is defined
 (`recFresh`, a flag in `recHidden`'s invariant), and at `raftpb.Entry` and `raftpb.HardState` (`entFresh`,
 `hsFresh`: the flag in raft's `pbMsg`, whose carrier these types have, `PbLevelCells.lean`; `HardState`'s
-since 2026-12-03), and at `walpb.Snapshot` (`snapCodecFresh`: the flag of `snapHidden`, raft's `pbMsg`, and
-its conf state's, with `sync/atomic` initialized; the first type with a message field, its carrier holding
-the conf state's, since 2026-12-03), and at `raftpb.Message` (`msgCodecFresh`: `msgFresh`, the flag of the
-message's `pbMsg` with its recursive carrier and every nested level's, with `sync/atomic` initialized; since
-2026-12-03, pb37-h-msgcar). **It cannot be defined at the other registered type yet**: QuePaxa's `ClientBatch`
-(`cbHidden`), whose invariant leaves the `sizeCache` unconstrained. The cached
-`PbModelSize(true)` reads the top level's own cache, so even a type with no message field was in this set
-until it had a carrier (`HardState`, until 2026-12-03): a GooseLang term that opened its invariant and
-stored a wrong cache would refute the cached size (and, at `Message`, the cached append's `err = nil`).
+since 2026-12-03), and at `walpb.Snapshot` (`snapFresh`: the flag of `snapHidden`, raft's `pbMsg`, and
+its conf state's; the first type with a message field, its carrier holding
+the conf state's, since 2026-12-03), and at `raftpb.Message` (`msgFresh`: the flag of the
+message's `pbMsg` with its recursive carrier and every nested level's; since
+2026-12-03, pb37-h-msgcar), and at QuePaxa's `ClientBatch` (`cbFresh`: the flag of `cbHidden`, raft's `pbMsg`
+since 2026-12-03, with its nested carrier, and each message's; pb37-h-cb). (Until then `ClientBatch`'s invariant left
+its `sizeCache` unconstrained. The cached `PbModelSize(true)` reads the top level's own cache, so even a type with
+no message field needed a carrier, `HardState` until 2026-12-03: a GooseLang term that opened its invariant and
+stored a wrong cache would refute the cached size, and, at `Message`, the cached append's `err = nil`.)
 The conjunct is true of every program whose only stores to a
 `sizeCache` are the generated `PbModelSize`'s, reached through the shapes `PbCacheFresh.lean` lists
 (its global argument: a `PbModelSize(false)` refreshes every level of a frozen message, which then
@@ -44,7 +44,10 @@ stays fresh), kept by `etc/cachedsize-check.py`: `sizeCache` is unexported, and 
 only the generated methods store it. It is not valid against arbitrary GooseLang code that opens the
 hidden-field invariant (review of 2026-12-03, F1: `/shared/tmp/zeldovich-proving-3/pb37/review-pbreg/review.md`).
 
-**Checked at five types.** `pbRecordC_codecOk` (`wal/walpb/PbRecordCodecOk.lean`), `pbHsC_codecOk`
+**Checked at every registered type** (six; QuePaxa's `ClientBatch` since 2026-12-03, `pbClientBatchC_codecOk`,
+`QuePaxa/Proof/raxos/proto/client/PbClientBatchCodecOk.lean`, closed over its callees' proofs in
+`PbClientBatchCodecOkLinked.lean`, its round trip `cbDecodeC_enc` and decoded size bound `cbDecodeC_size`; the
+first type with proto3 strings, whose UTF-8 check `pbcodec.ValidUTF8` is proved). The raft and WAL types: `pbRecordC_codecOk` (`wal/walpb/PbRecordCodecOk.lean`), `pbHsC_codecOk`
 (`wal/RaftModel/PbHardStateCodecOk.lean`, since 2026-12-03), `pbEntryC_codecOk`
 (`raft/v3/PbEntryCodecOk.lean`), `pbSnapC_codecOk` (`wal/walpb/PbSnapshotCodecOk.lean`, since
 2026-12-03) and `pbMessageC_codecOk` (rafthttp's `PbMessageCodecOk.lean`, closed over raft's `Link` in
@@ -52,7 +55,8 @@ hidden-field invariant (review of 2026-12-03, F1: `/shared/tmp/zeldovich-proving
 content-level round trip `msgDecodeC_msgEncC` and the decoded size bound `msgDecodeC_size`) prove `PbCodecOk` at
 `walpb.Record`'s, `raftpb.HardState`'s, `raftpb.Entry`'s, `walpb.Snapshot`'s and `raftpb.Message`'s registered
 instances from their methods' proved specs, without this axiom (each under its packages' generated `Assumptions`,
-which this axiom's statement does not take: retiring it needs them, `notes/decisions.md`).
+which this axiom's statement does not take: retiring it needs them, `notes/decisions.md`; `ClientBatch`'s takes
+`raxos.proto.client`'s and `models.lab/pbcodec`'s).
 
 **Retirement (S5).** Once every registered type's `PbCodecOk` is proved (S3d: one theorem per type,
 from its methods' proofs, as `walpb.Record`'s; at every other type only after its `roC`'s invariant gains

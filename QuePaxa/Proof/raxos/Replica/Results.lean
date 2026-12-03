@@ -20,7 +20,7 @@ public import Proof.google_golang_org.grpc.DialContext
 public import Proof.google_golang_org.grpc.withDefaultScheme
 public import Proof.google_golang_org.grpc.WithLocalDNSResolution
 public import Proof.google_golang_org.grpc.NewClient
-public import Proof.google_golang_org.grpc.ClientConn__exitIdleMode
+public import Proof.google_golang_org.grpc.ExitIdleModeLinked
 public import Proof.google_golang_org.grpc.WithInsecure
 public import Proof.google_golang_org.grpc.credentials.insecure.NewCredentials
 public import Proof.google_golang_org.grpc.NewServer
@@ -85,14 +85,14 @@ theorem Server.Run.wp_proof [hyp.GrpcSpecs GF]
 
 /-- **The gRPC specs the replica's proofs take** (`hyp.GrpcSpecs`), from the main tree's linked proofs and
 trust-boundary axioms (quepaxa-plain plan §8 step 5): `Dial` over `DialContext`, `WithInsecure`,
-`NewServer`, `RegisterService`, and the axioms `ClientConn.Invoke`, `NewClient`, `exitIdleMode`,
+`NewServer`, `RegisterService`, `exitIdleMode` (proved, `ExitIdleModeLinked`), and the axioms `ClientConn.Invoke`, `NewClient`,
 `Server.Serve`. -/
 theorem grpcSpecs_linked : hyp.GrpcSpecs GF :=
     ⟨EtcdGrove.grpc.ClientConn.Invoke.wp_proof,
       EtcdGrove.grpc.Dial.wp_proof context.wp_Background
         (EtcdGrove.grpc.DialContext.wp_proof EtcdGrove.grpc.withDefaultScheme.wp_proof
           EtcdGrove.grpc.WithLocalDNSResolution.wp_proof EtcdGrove.grpc.NewClient.wp_proof
-          EtcdGrove.grpc.ClientConn.exitIdleMode.wp_proof),
+          EtcdGrove.grpc.ClientConn.wp_exitIdleMode),
       EtcdGrove.grpc.WithInsecure.wp_proof EtcdGrove.insecure.NewCredentials.wp_proof,
       EtcdGrove.grpc.NewServer.wp_proof EtcdGrove.istats.NewCombinedHandler.wp_proof
         EtcdGrove.grpcsync.NewEvent.wp_proof

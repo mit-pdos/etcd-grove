@@ -909,6 +909,10 @@ PROJECTS = [
             "google.golang.org/protobuf/internal/pragma",
             # (#37 stage S3b) the proto model's Unmarshal reads protowire.DefaultRecursionLimit
             "google.golang.org/protobuf/encoding/protowire",
+            # (#37, 2026-12-03, pb37-h-pbfix) with the model's bodies: `protoadapt.MessageV2Of` (and
+            # `MessageV1Of`), which grpc's `encoding/proto` codec calls; `protoiface` types only (`MessageV1`)
+            "google.golang.org/protobuf/protoadapt",
+            "google.golang.org/protobuf/runtime/protoiface",
             # types only: the message gRPC's robustness driver (examples/lib/grpcdriver) carries,
             # `StringValue`, and its constructor `String`, with its body
             "google.golang.org/protobuf/types/known/wrapperspb",

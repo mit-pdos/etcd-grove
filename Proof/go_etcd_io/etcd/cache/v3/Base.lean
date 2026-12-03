@@ -32,6 +32,7 @@ public import Perennial.Proof.io
 -- (phase 7 S2 core) grpc imports `encoding/binary` (the model's frame writers): its package fact
 public import Perennial.Proof.encoding.binary.Base
 public import Perennial.Proof.strings.Base
+public import Perennial.Proof.maps.Base
 public import Perennial.Proof.strconv.Base
 public import Proof.k8s_io.utils.third_party.forked.golang.btree.Init
 public import Spec.fmt.ErrorfWrap
@@ -315,10 +316,14 @@ def fromOutRawInv (γI γS : GName) : IProp GF :=
 /-- **`internal`'s package fact**: the invariants of its write-only hook cells, which only package
 initializers write and no translated code reads (their readers, grpc-go's tests, xds,
 stats/opentelemetry, orca and `experimental`, are outside the model;
-`Code/google_golang_org/grpc/internal.toml`), and `FromOutgoingContextRaw`'s, at some ghost names. -/
+`Code/google_golang_org/grpc/internal.toml`), and `FromOutgoingContextRaw`'s, at some ghost names; and
+(#81 group D stage 3, 2026-12-03) `UserSetDefaultScheme` holds `false`, read-only for good (its initializer;
+its only writer is `resolver.SetDefaultScheme`, which no verified code calls: calling it would need the cell,
+persisted here), which `grpc.NewClient` reads when it falls back to the dial's default scheme. -/
 def internalInit : IProp GF :=
   iprop(hookCells GoInterface hooksAny ∗ hookCells GoFunc hooksFunc ∗
-    ∃ γI γS : GName, inv fromOutRawN (fromOutRawInv γI γS))
+    (∃ γI γS : GName, inv fromOutRawN (fromOutRawInv γI γS)) ∗
+    globalAddr _root_.Perennial.google_golang_org.grpc.internal.UserSetDefaultScheme ↦□ false)
 
 instance internalInit_persistent : Persistent (internalInit (GF := GF)) := by
   unfold internalInit; infer_instance
@@ -391,7 +396,7 @@ instance grpc_experimental_stats_get_is_pkg_init_wf_inst :
     GetIsPkgInitWf (IProp GF) pkg_id.google_golang_org.grpc.experimental.stats :=
   build_get_is_pkg_init_wf
 
--- grpc's `serviceconfig`, `attributes` and `resolver` (types and names only; moved here, before
+-- grpc's `serviceconfig`, `attributes` (which imports `maps` and `iter` since #81 group D stage 2) and `resolver` (types and names only; moved here, before
 -- `grpc`, which imports `resolver` since phase 7 S1's dial side, 2026-11-22: `dialOptions.resolvers`)
 instance grpc_serviceconfig_is_pkg_init_inst : IsPkgInit (IProp GF) pkg_id.google_golang_org.grpc.serviceconfig :=
   define_is_pkg_init iprop(True)
@@ -730,12 +735,29 @@ write-only hooks `AddGlobalServerOptions`/`ClearGlobalServerOptions`, which no t
 calling one would need the cell, persisted here); `defaultServerOptions` holds its literal
 (`server.go:192`), which sets no credentials, codec, compressor, interceptor, stats handler,
 unknown-stream handler or stream wrapper (`grpcDefaultSrvOpts`); the last two are what `NewServer`
-reads. -/
+reads. (#81 group D stage 3, 2026-12-03) Likewise `globalDialOptions` and `globalPerTargetDialOptions`
+hold the nil slice (no initializers; their only writers are the closures grpc's `init` stores in the
+write-only hooks `AddGlobalDialOptions`, `ClearGlobalDialOptions`, `AddGlobalPerTargetDialOptions`,
+`ClearGlobalPerTargetDialOptions`), which `NewClient` reads; and the four credential errors
+`validateTransportCredentials` returns (`errNoTransportSecurity`, `errTransportCredsAndBundle`,
+`errNoTransportCredsInBundle`, `errTransportCredentialsMissing`: `errors.New` of constants, never written)
+hold their (non-nil) `*errorString`s. -/
 abbrev grpcInit : IProp GF :=
   iprop(globalAddr google_golang_org.grpc.EnableTracing ↦□ false ∗
     globalAddr google_golang_org.grpc.metadataFromOutgoingContextRaw ↦□
       (functions google_golang_org.grpc.metadata.fromOutgoingContextRaw [] : GoFunc) ∗
     globalAddr google_golang_org.grpc.globalServerOptions ↦□ (zero_val GoSlice) ∗
+    globalAddr google_golang_org.grpc.globalDialOptions ↦□ (zero_val GoSlice) ∗
+    globalAddr google_golang_org.grpc.globalPerTargetDialOptions ↦□ (zero_val GoSlice) ∗
+    (∃ e1 e2 e3 e4 : Loc,
+      globalAddr google_golang_org.grpc.errNoTransportSecurity ↦□
+        interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #e1 ∗
+      globalAddr google_golang_org.grpc.errTransportCredsAndBundle ↦□
+        interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #e2 ∗
+      globalAddr google_golang_org.grpc.errNoTransportCredsInBundle ↦□
+        interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #e3 ∗
+      globalAddr google_golang_org.grpc.errTransportCredentialsMissing ↦□
+        interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #e4) ∗
     ∃ dso : google_golang_org.grpc.serverOptions,
       globalAddr google_golang_org.grpc.defaultServerOptions ↦□ dso ∗ ⌜grpcDefaultSrvOpts dso⌝)
 
