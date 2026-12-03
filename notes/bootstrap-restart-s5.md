@@ -623,20 +623,23 @@ directories' rights (a row of `srvCrashImageAt`, not yet there) and the handle (
 
 **Done (built on the VM, exit 0; tier-check, bounds-check 383 = baseline):** A1 (`walAreaFacts` in `walAreaHeld`,
 Packet "A1-A3 decided"); step 16's leaf (`BootRestartWal.lean`); the snapshot store and the read entries
-(`BootRestartSnap.lean`). Commits `6b296f11a8`, `2f9aa44749`, `679cba16e5`.
+(`BootRestartSnap.lean`). Commits `6b296f11a8`, `2f9aa44749`, `679cba16e5`, `e626758d29` (the spec).
 
 **Found: G10** (Packet): `bootstrapRaft`'s sized entries need `ufWire` in `walEntsSized`. Proposed fix written there
 (two producer proofs, a definition). Until decided, case 1 cannot be closed at step 27: the core can be stated over a
 files form `Fw` with `Fw ⊢ walFilesRT` whose `Save` records are `walEntsSizedW` (e.g. `walFilesRT` once `walEntsSized`
 is strengthened), so no work is lost.
 
-**Not started:** `bootstrap.specRestartBranch` / `wp_proofRestartBranch`, the Link entries, case 2, the assembly.
-`bootstrapCrashContract.law` stands; server Link unchanged.
+**Stated, not proved:** `bootstrap.specRestartBranch Fw` (`Spec/.../etcdserver/bootstrapRestartBranch.lean`, built):
+the crash contract's first case word for word, its files `srvFilesRTA`'s shape at `Fw`, premises `∀ …, Fw ⊢ walFilesRT`
+and the interim law's on the raft names, from `isPkgInit`, `[ReceiptBoundLe GF (2^60)]`. Its B2 premise needed a
+`spec-thread` entry in `etc/bounds-allow.txt` (the contract's bound restated, not a new one). If G10 is refused, `hFw`
+becomes `Fw ⊢` a files form with `walEntsSizedW`. **Not started:** `bootstrap.wp_proofRestartBranch`, the Link
+entries, case 2, the assembly. `bootstrapCrashContract.law` stands; server Link unchanged.
 
 **Next, in order:** (0) G10's decision (if yes: strengthen `walEntsSized`, re-prove `walRecs_saveAU`/`walHistH_saveAU`,
-`walEntsSizedW` becomes `walEntsSized`; build the leaves of `WalRecs`). (1) The spec `bootstrap.specRestartBranch Fw`
-(case 1's binders and pure premise, `[ReceiptBoundLe GF (2^60)]`, `Fw ⊢ walFilesRT`, `bootstrapBackend.specRestartAt Fw`
-as a binder of the proof) and its proof in `Proof/.../etcdserver/bootstrapRestartBranch.lean`, template `bootstrap.lean`.
+`walEntsSizedW` becomes `walEntsSized`; build the leaves of `WalRecs`). (1) The proof of `bootstrap.specRestartBranch Fw`
+(`bootstrapBackend.specRestartAt Fw` a binder; `ThreadBoundLe GF (2^29)` built from `threadBound ≤ rdPoolN`) in `Proof/.../etcdserver/bootstrapRestartBranch.lean`, template `bootstrap.lean`.
 The leaves, in Go's order: steps 2-3 `bootFs.restartDir_touch` (`BootRestartFs`; step 3's output is step 18's
 `memberProbe`), step 4 `bootstrapSnapshot.spec` at `fresh = false` (G3's law), step 5 as the first start, steps 6/8
 `wal.Exist.wp_filesRT`/`wal.Unsaved.wp_filesRT` (`RestartWalProbe`; their area premises from `walAreaHeld_facts`),
