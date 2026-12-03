@@ -17,6 +17,8 @@ module
 
 public import Perennial.Proof.strconv.Base
 public import Perennial.Proof.reflect.Base
+-- (ax-codec item 3) raftpb's `ConfState.JSONModel*` methods call jsoncodec: its instance
+public import Net.Proof.models_lab.jsoncodec.Base
 public import RaftTla.Code.go_etcd_io.raft.v3
 public import RaftTla.GeneratedProof.go_etcd_io.raft.v3
 public import GeneratedProof.go_etcd_io.raft.v3.raftpb

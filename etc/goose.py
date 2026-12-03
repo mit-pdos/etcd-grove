@@ -296,6 +296,10 @@ PROJECTS = [
         pbmodel_roots=["go.etcd.io/raft/v3/raftpb." + t for t in (
             "Entry", "SnapshotMetadata", "Snapshot", "Message", "HardState", "ConfState", "ConfChange",
             "ConfChangeSingle", "ConfChangeV2")],
+        # (ax-codec item 3, 2026-12-03) `raftpb.ConfState` gets jsongen's same-package methods
+        # (`JSONModel*`): etcd's `schema.MustUnsafeSaveConfStateToBackend` marshals a `*ConfState`
+        # (encoded at its address, its exported fields only: jsongen_core.py, READS)
+        jsonmodel_roots=["go.etcd.io/raft/v3/raftpb.ConfState"],
     ),
     Project(
         name="bbolt",
