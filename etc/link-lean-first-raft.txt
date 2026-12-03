@@ -426,3 +426,10 @@ raftpb_SnapshotMetadata__PbModelUnmarshal: raftpb_SnapshotMetadata__PbModelDecod
 raftpb_Snapshot__PbModelDecodeField: pbcodec_ConsumeBytes pbcodec_CopyBytes raftpb_SnapshotMetadata__PbModelDecode pbcodec_SkipField pbcodec_AppendTag
 raftpb_Snapshot__PbModelDecode: pbcodec_ConsumeFieldTag raftpb_Snapshot__PbModelDecodeField
 raftpb_Snapshot__PbModelUnmarshal: raftpb_Snapshot__PbModelDecode
+# (#37 stage S3d, helper pb37-h-s3d-snap) `Message`'s decoder (`PbMsgDec.lean`): `PbModelDecode` and
+# `PbModelDecodeField` are mutually recursive (a response is decoded by `PbModelDecode`), so
+# `PbModelDecode`'s proof is a Löb induction over `PbModelDecodeField`'s branches (`PbMsgDecCore.lean`)
+# and takes `PbModelDecodeField`'s callees; `PbModelDecodeField`'s takes `PbModelDecode`'s spec
+raftpb_Message__PbModelDecode: pbcodec_ConsumeFieldTag pbcodec_ConsumeVarint pbcodec_ConsumeBytes pbcodec_CopyBytes raftpb_Entry__PbModelDecode raftpb_Snapshot__PbModelDecode pbcodec_SkipField pbcodec_AppendTag
+raftpb_Message__PbModelDecodeField: pbcodec_ConsumeVarint pbcodec_ConsumeBytes pbcodec_CopyBytes raftpb_Entry__PbModelDecode raftpb_Snapshot__PbModelDecode raftpb_Message__PbModelDecode pbcodec_SkipField pbcodec_AppendTag
+raftpb_Message__PbModelUnmarshal: raftpb_Message__PbModelDecode
