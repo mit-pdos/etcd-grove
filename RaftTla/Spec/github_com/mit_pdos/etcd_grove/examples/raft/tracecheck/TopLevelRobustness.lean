@@ -52,8 +52,9 @@ thread is stuck and none has an unrecovered panic. (2026-11-24) `Main` draws the
 bootstrap log of `nv` voters is `tracecheck.bootLog nv`, the bytes Go computes (until then a premise
 `boot` with its pure facts `tracecheck.BootLogFacts boot`, unprovable while the decoder was opaque);
 (2026-11-28) No Iris premise: until then `Hprem`, at each size `Main` can draw, `proto.Marshal`'s
-contract at its conf changes (`tracecheck.premises`), now from the trust-boundary axiom
-`proto.MarshalBootConfChange.wp_proof` (the main tree's, copied into RaftTla). -/
+contract at its conf changes (`tracecheck.premises`), now from `proto.wp_MarshalBootConfChange` (the
+main tree's, copied into RaftTla; until 2026-12-03 the trust-boundary axiom
+`proto.MarshalBootConfChange.wp_proof`, since a theorem over the protobuf model, #37 S3d). -/
 def raft_tracecheck_robust.spec : Prop :=
   ∀ [lctx : GoLocalContext] [sem : go.Semantics]
     [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.tracecheck.Assumptions]
