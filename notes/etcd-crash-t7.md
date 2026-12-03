@@ -2126,3 +2126,30 @@ callee is lean's linked `_root_.Perennial.EtcdGrove.proto.wp_MarshalBootConfChan
 `wp_proof` now takes six callee specs); `orchBoot`/`nodeBoot` take `hbl` before `ρ`, from `Hbinlog` with
 `σ ∈ σs ++ σc ++ σn` (`List.mem_of_getElem? hσ`). No statement or trust-base change. The merge is committed
 (build 20261203-102248-2133064 green; `tcb-report --check` matches lean's baseline, 351 axioms, 0 sorries, 82 opaques; tier check ok); STATUS entry from `/shared/tmp/p4/m1-entry.txt`.
+
+## K-13 (2026-12-03, agent K-13 of etcd-grove-03): STOPPED before Lean: nothing ties the producer's `IC` to the commit's
+
+**START HERE.** No Lean changed. `bk/` = `Proof/go_etcd_io/etcd/server/v3/storage/backend/`.
+**Finding (design step false in Lean).** The decided A+B puts `IC` in `BMode.crash` and has the *producers* supply
+`□ IC S` (`armStepK` at `batchTxBuffered__unsafeCommit.lean:243-260`, `Unlock`'s crash pre naming `□ IC (sData P L')`).
+But every backend spec sees the mode only through `isBackend`'s `∃ md, cmtInvM … md ∗ bModeTag γ md.tagOf`
+(`InvBackend.lean:2011`), and two openings of it agree only on the tag `Option Ino` (`bModeTag_agree`: a discrete
+`dghostVar`), never on `KB` or `IC`. Today that is harmless: `KB`/`hKB` are used only inside the commit invariant the
+consumer opened. With `IC`: the producer opens its own `md` (`isBackend_cmtInvE`, line 241), `batchTx.commit` opens
+another (`kvGlue_Tx__Commit_kvM`), and the `Unlock` caller (the server) holds a third (`newOutM`'s `cmtInvKc … KB γt`);
+`□ IC₁ S` cannot be turned into `□ IC₂ S`. Also: the `Unlock` window caller does not hold `W` at `L'` for real (its
+pre is `bView γ 1 vd ∗ (bView γ 1 (relog P vd st) -∗ W ∗ Q)`), so its `□ IC (sData P (relog P vd st))` is a server
+obligation (fine, but it must name *the* backend's `IC`).
+**What does work mode-internally:** the ordinary commit, if `batchTx.commit.spec` binds `md` and takes `cmtInvM … md`
+(the producer passes the `md` it opened; an internal-spec premise), and `cmtInvKc` keeps B's client law
+`□ (obsIn γ P W Pk S ==∗ obsIn … ∗ □ IC S)` persistently beside the `inv` (outside it: no later): the producer applies
+it to K-11's split. Only the window path (and any spec whose caller must name `IC`) needs agreement.
+**Options for etcd-grove-03.**
+- (i) Agreement by a saved predicate: the tag's value gains a name `gic` with `savedPred gic IC` (crash mode); the
+  window state in `rtCm` holds `∃ IC', savedPred gic IC' ∗ □ IC' (sData P L')` (mode-free); a WP step (the producer's,
+  before calling `commit` with its `md`) strips the `▷` of `savedPred_agree`. Cost: the tag's allocation
+  (`NewAlloc.lean`), `Unlock`'s crash pre (`savedPred gic IC` + the certificate), `rtCm`, the commit spec's `md`.
+  Recommended.
+- (ii) `isBackend` indexed by the mode (retire the `∃ md`): an API change of every backend spec (large).
+- (iii) Step law taking `▷ □ IC S` (kbStepI's text changes; the server's law then strips it): avoids nothing on the
+  producer side (the agreement is still needed), so no.
