@@ -275,3 +275,28 @@ keeps, per key, a fragment proving allocation, e.g. `memStorReg_register` taking
 fraction of a field Go never writes after `NewMemoryStorage`; there is none: every field is written later, so
 (b) would need a ghost allocation witness Perennial's heap provides, if any) or (c). Stopped here, per the
 coordinator's instruction.
+
+**(a′) and the crash registry, 2026-12-03 (the coordinator's second ask).** (a′) an exclusive witness: no. A
+graceful stop keeps of the registry only `srvStop.imagePart`'s `∃ M, memStorRegAuth M` (`StopApi.lean:73`);
+the old storage's `memStorMeta` (`callStats.initialState ↦`) goes at node start into the raft wrapper's
+environment (`NodeStartLinked.lean:333`, for `SetHardState` in the loop), `snapshot ↦` into `memJustInv`, and
+the stop returns neither. A producer would need the raft loop's exit to give `memStorMeta` back through
+`rnStopClaim` and the stop to keep it. (crash) `bootstrapCrashContract` quantifies `∀ M`; on lean nothing
+produces `srvCrashImageAt`; on etcd-grove-03's `etcd-crash-p4` the only producer, `crashImage_of`
+(`dist/crash/MemberCrash.lean`), builds it at a fresh registry `r'` with `M = ∅`. A non-empty `M` after a
+crash would make `M !! bv.storage' = none` false (the new heap may reuse an old address): proposed, the crash
+contract's cases and `srvCrashImageAt` at `M = ∅`.
+
+**AR-10 decision and what (c) meets, 2026-12-03.** Decision (coordinator): both contracts take `⌜M = ∅⌝`
+(binder `M` kept; etcd-grove-03's `srvCrashImageAt … M` text unchanged, `crashImage_of` gives `∅`); the graceful
+producers allocate a fresh registry (c), after a check that nothing needs registry continuity.
+Before (each case of `bootstrapRestartContract` and `bootstrapCrashContract`): `∀ … M, ⌜…⌝ -∗ … {{ … ∗
+memStorRegAuth M ∗ … }} bootstrap {{ … bootOkR … M b }}`. After: the same with `⌜… ∧ M = ∅⌝`.
+The check found continuity needed, so (c) is not applied yet (reported): `restartNames ρo ρ`
+(`InvRestart.lean:1016`, `ρ'.rd.raft = ρ.rd.raft`, the whole `SrvRaft` with `.reg`; 44 uses in NewServerR,
+NewServerRAt, NewServerRFacts, InvRequest and the restart/restart1/restartN/etcdstart specs and proofs); the
+graceful image `srvDiskImage` made by `StopShutdown` at the incarnation's `γ` with `memStorRegAuth M` at
+`γ.reg` (`srvStop.imagePart`); and the examples' persistent contracts at one `γ` (etcdstart `Restart.lean:46`).
+(c) needs `restartNames` up to `reg`, transport lemmas of the cluster predicates the restart reads (as
+etcd-grove-03's `memberRestartFacts_reg`), the examples' contracts at every `reg`, and the stop's image at a
+fresh `r'`.
