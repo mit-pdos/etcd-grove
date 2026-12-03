@@ -72,6 +72,15 @@ theorem srvFilesRA_RTA (dd : GoString) (id : w64) (σ : StorContents) (Hs : WalH
   iframe Hb; iexists cid; iframe Hd
   iapply walFilesR_RT $$ Hw
 
+/-- (AR-10 graceful rows, 2026-12-03) **Nothing purged, maybe torn: the files row** (`srvFilesCHA`, forgetting
+`d.cut = 0`; `walFilesRT_walFilesC`). -/
+theorem srvFilesRTA_CHA (dd : GoString) (id : w64) (σ : StorContents) (Hs : WalHist) (D : backend.Data)
+    (a : WalA GF) : srvFilesRTA (GF := GF) dd id σ Hs D a ⊢ srvFilesCHA dd id σ Hs D a := by
+  unfold srvFilesRTA srvFilesCHA
+  iintro ⟨⟨%cid, Hd, Hw⟩, Hb⟩
+  iframe Hb; iexists cid; iframe Hd
+  iapply walFilesRT_walFilesC $$ Hw
+
 -- (AR-10 graceful rows, 2026-12-03) `bootFs.restartDir` and `srvRestartDirs` moved to `InvBoot.lean`, below
 -- `bootOk` and `bootOkR`, which carry the latter.
 

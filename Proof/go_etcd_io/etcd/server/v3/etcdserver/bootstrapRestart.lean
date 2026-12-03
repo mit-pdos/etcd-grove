@@ -81,6 +81,11 @@ share** (AR-10 graceful rows, 2026-12-03; coordinator-E's OKs #50 7391515618, 73
 named area with its share (`walAreaHeld`) and the two directories' claims (`srvRestartDirs`), and its post (`bootOkR`,
 whose WAL slot carries the share) gives them back: `bootstrap` only probes the directories (`TouchDirAll`,
 `IsDirWriteable`, which removes its `.touch`) and lends the area to `Reopen`. A stronger pre, so the axiom claims less. -/
+-- (AR-10 graceful rows, step 3, 2026-12-03: `walHistH` says nothing is purged, `d.cut = 0`) **Stronger than its
+-- pre justifies until step 4**: `bootOkR`'s `wal.restartOk` now claims the reopened WAL's history purge-free, while the
+-- contract's pre still takes the files as `srvFilesCHA` (`walFilesC`, no `d.cut`). True of every image the server
+-- leaves (it never purges, `MaxWALFiles = 0`), but not of every pre-state the triple admits; step 4 takes the files as
+-- `srvFilesRTA` (`walFilesRT`, `d.cut = 0`), after which the post follows (`walReopened`'s `d.cut = 0`).
 axiom bootstrap.wp_proofRestart : bootstrap.specRestart (GF := GF) (hG := hG)
 
 end proof

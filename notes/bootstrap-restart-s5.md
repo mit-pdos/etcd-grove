@@ -619,6 +619,19 @@ area's pieces back (path, `walAreaRes`, half call permission: `walReopened` keep
 and give it; `srvStop.imagePart` keeps `∃ qp, walAreaHeld γrn.wal.h.toWalA qp` (fresh: `NewServer`'s `bootOk_startK`
 gives it, `Hrnν : γrn.wal.h = hw`; restart: the contract's post); `StopShutdown` frames it into the image's new row.
 
+**Done: nothing purged (`d.cut = 0`; step 3, 2026-12-03, branch `ar10-cut/2026-12-03`).** `walHistH` and `walRecs`
+carry `d.cut = 0` (their pure conjunct's last); the AU lemmas keep it (`Save`/`SaveSnap`/`Release`/`Close` change
+`H`/`unl` only), `walHistH_crash` gives it back; `walFilesAt` carries it (from `walHistH_closeAU`), and
+`walFilesAt_walFilesRT` (`OpenWalDefs.lean`, under `walFilesAt_walFilesC`'s premises, `sized = true`) makes the
+graceful files `walFilesRT`; `walFilesRT_walFilesC` and `srvFilesRTA_CHA` (`InvCrashImage.lean`) go back. Restart side:
+`walFilesSnapT`, `walFilesTorn` and `walReopened` carry `d.cut = 0` (`walFilesRT_walFilesSnapT`, `openWALFromSnapshot`
+re-proved); `walFilesSnap_walFilesSnapT`, `walFilesVS_snapT`, `walFilesVS_newestIdx` (unused, from forms without
+the cut) deleted. Trusted statements made stronger: `wal.Create.specSrv` (post), `wal.Reopen.specSrv.law` (post, and
+its premise), `wal.ValidSnapshotEntries.tornLaw` (post), `bootstrapLeftContract.law`, `NewServer.crashAware_dist.law`,
+the axioms `bootstrap.wp_proofOne`/`_dist`/`Unserved`, `NewServer_dist.wp_proof` (posts, first starts), and
+**`bootstrap.wp_proofRestart`, whose post now claims `d.cut = 0` while its pre (`srvFilesCHA`) does not carry it: step 4
+(the contract's pre at `srvFilesRTA`) must land with this.**
+
 **Open question to 03** (#50 7392397389): `srvCrashImageAt_disk` (the crash image that is a graceful one →
 `srvDiskImageAt`, used by `NewServer.wp_proofC`'s proved case) would need the same rows from the crash image: (i) 03 adds
 them to `srvCrashImageAt` and its producers, (ii) we do, or (iii) `wp_proofC`'s graceful case goes through the crash

@@ -208,7 +208,7 @@ theorem walFilesRT_walFilesSnapT (a : WalA GF) (id cid : w64) (σ : StorContents
   iexists i, d
   iframe Hd Hn Hu Hc
   isplitr
-  · ipureintro; exact hfc
+  · ipureintro; exact ⟨hfc, hcut⟩
   ileft
   ipureintro
   cases hs : walNewestPair (walValidSnaps (d.H.map WalOpG.toM) d.cut) with
