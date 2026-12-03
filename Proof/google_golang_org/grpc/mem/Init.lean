@@ -10,7 +10,8 @@ is a `sync.Pool` of owned `*buffer`s, whose `New` (`new(buffer)`) needs nothing.
 the translated initializers of the first and the third (grpc-mem, 2026-11-26: a slice literal of the exponents
 `8, 12, 14, 15, 20`; a `sync.Pool` literal of a function literal) and its translated `init` function
 (`buffer_pool.go:52`), which builds the default pool (`NewBinaryTieredBufferPool`, proved over `internal/mem`'s
-translation: no error, every exponent being at most `62`, so no panic), stores it in `defaultBufferPool`
+translation: no error, every exponent being at most `62`, so no panic; a pool serving sizes up to `fallbackMax`,
+its fallback's `SimpleBufferPool.Get` being proved, 2026-12-03), stores it in `defaultBufferPool`
 and stores a closure in `internal.SetDefaultBufferPool`, through `internal`'s invariants
 (`grpc/internal/Hooks.lean`).
 -/

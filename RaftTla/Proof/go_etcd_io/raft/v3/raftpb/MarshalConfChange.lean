@@ -34,7 +34,7 @@ theorem raftpb.MarshalConfChange.wp_proof
     (wp_proto_MarshalConfChange : proto.MarshalConfChange.spec (GF := GF) (hG := hG))
     (wp_proto_MarshalConfChangeV2 : proto.MarshalConfChangeV2.spec (GF := GF) (hG := hG)) :
     raftpb.MarshalConfChange.spec (GF := GF) (hG := hG) := by
-  intro c oc dq
+  intro c oc dq hsz
   wp_start as Hc
   rcases oc with _ | (⟨m, uf⟩ | ⟨t, chs, ctx, uf⟩)
   · simp only [ccPtsCCo, Option.map_none, confChangeEntryType]
@@ -89,7 +89,7 @@ theorem raftpb.MarshalConfChange.wp_proof
       isplitr
       · ipureintro; exact ⟨rfl, Hnn⟩
       iexact Hrest
-    wp_apply wp_proto_MarshalConfChangeV2 v dq t chs ctx uf $$ [$Hcc] as %sl %bs ⟨Hcc, Hsl, %Hdec⟩
+    wp_apply wp_proto_MarshalConfChangeV2 v dq t chs ctx uf (hsz _ rfl) $$ [$Hcc] as %sl %bs ⟨Hcc, Hsl, %Hdec⟩
     iapply HΦ $$ %sl %bs
     iframe
     isplitr

@@ -255,6 +255,7 @@ public import Proof.go_etcd_io.raft.v3.raftpb.ConfChangeV2__PbModelClone
 public import Proof.go_etcd_io.raft.v3.raftpb.ConfChangeV2__PbModelDecode
 public import Proof.go_etcd_io.raft.v3.raftpb.ConfChangeV2__PbModelDecodeField
 public import Proof.go_etcd_io.raft.v3.raftpb.ConfChangeV2__PbModelIsInit
+public import Proof.go_etcd_io.raft.v3.raftpb.ConfChangeV2__PbModelIsNil
 public import Proof.go_etcd_io.raft.v3.raftpb.ConfChangeV2__PbModelMergeFrom
 public import Proof.go_etcd_io.raft.v3.raftpb.ConfChangeV2__PbModelSize
 public import Proof.go_etcd_io.raft.v3.raftpb.ConfChangeV2__PbModelUnmarshal
@@ -1450,9 +1451,33 @@ theorem proto.wp_MarshalConfChange :
     proto.MarshalConfChange.spec (GF := GF) (hG := hG) :=
   proto.MarshalConfChange.wp_proof proto.wp_modelOfTyped proto.wp_growcap raftpb.ConfChange.wp_PbModelSize raftpb.ConfChange.wp_PbModelAppend raftpb.ConfChange.wp_PbModelIsInit raftpb.ConfChange.wp_PbModelIsNil
 
+theorem raftpb.ConfChangeSingle.wp_PbModelSize :
+    raftpb.ConfChangeSingle.PbModelSize.spec (GF := GF) (hG := hG) :=
+  raftpb.ConfChangeSingle.PbModelSize.wp_proof models_lab.pbcodec.wp_SizeVarint _root_.Perennial.sync.atomic.wp_LoadInt32 _root_.Perennial.sync.atomic.wp_StoreInt32
+
+theorem raftpb.ConfChangeV2.wp_PbModelSize :
+    raftpb.ConfChangeV2.PbModelSize.spec (GF := GF) (hG := hG) :=
+  raftpb.ConfChangeV2.PbModelSize.wp_proof models_lab.pbcodec.wp_SizeVarint _root_.Perennial.sync.atomic.wp_LoadInt32 _root_.Perennial.sync.atomic.wp_StoreInt32 raftpb.ConfChangeSingle.wp_PbModelSize
+
+theorem raftpb.ConfChangeSingle.wp_PbModelAppend :
+    raftpb.ConfChangeSingle.PbModelAppend.spec (GF := GF) (hG := hG) :=
+  raftpb.ConfChangeSingle.PbModelAppend.wp_proof models_lab.pbcodec.wp_AppendTag models_lab.pbcodec.wp_AppendVarint
+
+theorem raftpb.ConfChangeV2.wp_PbModelAppend :
+    raftpb.ConfChangeV2.PbModelAppend.spec (GF := GF) (hG := hG) :=
+  raftpb.ConfChangeV2.PbModelAppend.wp_proof models_lab.pbcodec.wp_AppendTag models_lab.pbcodec.wp_AppendVarint models_lab.pbcodec.wp_AppendBytes raftpb.ConfChangeSingle.wp_PbModelSize raftpb.ConfChangeSingle.wp_PbModelAppend
+
+theorem raftpb.ConfChangeV2.wp_PbModelIsInit :
+    raftpb.ConfChangeV2.PbModelIsInit.spec (GF := GF) (hG := hG) :=
+  raftpb.ConfChangeV2.PbModelIsInit.wp_proof
+
+theorem raftpb.ConfChangeV2.wp_PbModelIsNil :
+    raftpb.ConfChangeV2.PbModelIsNil.spec (GF := GF) (hG := hG) :=
+  raftpb.ConfChangeV2.PbModelIsNil.wp_proof
+
 theorem proto.wp_MarshalConfChangeV2 :
     proto.MarshalConfChangeV2.spec (GF := GF) (hG := hG) :=
-  proto.MarshalConfChangeV2.wp_proof
+  proto.MarshalConfChangeV2.wp_proof proto.wp_modelOfTyped proto.wp_growcap raftpb.ConfChangeV2.wp_PbModelSize raftpb.ConfChangeV2.wp_PbModelAppend raftpb.ConfChangeV2.wp_PbModelIsInit raftpb.ConfChangeV2.wp_PbModelIsNil
 
 theorem raftpb.wp_MarshalConfChange :
     raftpb.MarshalConfChange.spec (GF := GF) (hG := hG) :=
@@ -1626,10 +1651,6 @@ theorem raft.wp_loadState [StorageModel GF] :
     raft.loadState.spec (GF := GF) (hG := hG) :=
   raft.loadState.wp_proof raftLog.wp_lastIndex raftpb.HardState.wp_GetCommit raftpb.HardState.wp_GetTerm raftpb.HardState.wp_GetVote
 
-theorem raftpb.ConfChangeSingle.wp_PbModelAppend :
-    raftpb.ConfChangeSingle.PbModelAppend.spec (GF := GF) (hG := hG) :=
-  raftpb.ConfChangeSingle.PbModelAppend.wp_proof models_lab.pbcodec.wp_AppendTag models_lab.pbcodec.wp_AppendVarint
-
 theorem raftpb.ConfChangeSingle.wp_PbModelMergeFrom :
     raftpb.ConfChangeSingle.PbModelMergeFrom.spec (GF := GF) (hG := hG) :=
   raftpb.ConfChangeSingle.PbModelMergeFrom.wp_proof
@@ -1637,10 +1658,6 @@ theorem raftpb.ConfChangeSingle.wp_PbModelMergeFrom :
 theorem raftpb.ConfChangeSingle.wp_PbModelClone :
     raftpb.ConfChangeSingle.PbModelClone.spec (GF := GF) (hG := hG) :=
   raftpb.ConfChangeSingle.PbModelClone.wp_proof raftpb.ConfChangeSingle.wp_PbModelMergeFrom
-
-theorem raftpb.ConfChangeSingle.wp_PbModelSize :
-    raftpb.ConfChangeSingle.PbModelSize.spec (GF := GF) (hG := hG) :=
-  raftpb.ConfChangeSingle.PbModelSize.wp_proof models_lab.pbcodec.wp_SizeVarint _root_.Perennial.sync.atomic.wp_LoadInt32 _root_.Perennial.sync.atomic.wp_StoreInt32
 
 theorem raftpb.ConfChangeSingle.wp_PbModelUnmarshal :
     raftpb.ConfChangeSingle.PbModelUnmarshal.spec (GF := GF) (hG := hG) :=
@@ -1654,10 +1671,6 @@ theorem raftpb.ConfChangeV2.wp_GetContext :
     raftpb.ConfChangeV2.GetContext.spec (GF := GF) (hG := hG) :=
   raftpb.ConfChangeV2.GetContext.wp_proof
 
-theorem raftpb.ConfChangeV2.wp_PbModelAppend :
-    raftpb.ConfChangeV2.PbModelAppend.spec (GF := GF) (hG := hG) :=
-  raftpb.ConfChangeV2.PbModelAppend.wp_proof models_lab.pbcodec.wp_AppendTag models_lab.pbcodec.wp_AppendVarint models_lab.pbcodec.wp_AppendBytes raftpb.ConfChangeSingle.wp_PbModelSize raftpb.ConfChangeSingle.wp_PbModelAppend
-
 theorem raftpb.ConfChangeV2.wp_PbModelMergeFrom :
     raftpb.ConfChangeV2.PbModelMergeFrom.spec (GF := GF) (hG := hG) :=
   raftpb.ConfChangeV2.PbModelMergeFrom.wp_proof raftpb.ConfChangeSingle.wp_PbModelMergeFrom
@@ -1665,14 +1678,6 @@ theorem raftpb.ConfChangeV2.wp_PbModelMergeFrom :
 theorem raftpb.ConfChangeV2.wp_PbModelClone :
     raftpb.ConfChangeV2.PbModelClone.spec (GF := GF) (hG := hG) :=
   raftpb.ConfChangeV2.PbModelClone.wp_proof raftpb.ConfChangeV2.wp_PbModelMergeFrom
-
-theorem raftpb.ConfChangeV2.wp_PbModelIsInit :
-    raftpb.ConfChangeV2.PbModelIsInit.spec (GF := GF) (hG := hG) :=
-  raftpb.ConfChangeV2.PbModelIsInit.wp_proof
-
-theorem raftpb.ConfChangeV2.wp_PbModelSize :
-    raftpb.ConfChangeV2.PbModelSize.spec (GF := GF) (hG := hG) :=
-  raftpb.ConfChangeV2.PbModelSize.wp_proof models_lab.pbcodec.wp_SizeVarint _root_.Perennial.sync.atomic.wp_LoadInt32 _root_.Perennial.sync.atomic.wp_StoreInt32 raftpb.ConfChangeSingle.wp_PbModelSize
 
 theorem raftpb.ConfChange.wp_GetContext :
     raftpb.ConfChange.GetContext.spec (GF := GF) (hG := hG) :=

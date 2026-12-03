@@ -391,6 +391,13 @@ spec Spec/go_etcd_io/raft/v3/raftpb/ConfChange__PbModelSize.lean raftpb.ConfChan
 # (#37 S3d, branch pb37-s3d-enc2) the specs of raftpb ConfChangeV2's own PbModelSize/PbModelAppend: specs of the methods, no other caller (the cached append over frozen changes claims only the encoding or a non-nil error)
 spec Spec/go_etcd_io/raft/v3/raftpb/ConfChangeV2__PbModelAppend.lean raftpb.ConfChangeV2.PbModelAppend.spec 1
 spec Spec/go_etcd_io/raft/v3/raftpb/ConfChangeV2__PbModelSize.lean raftpb.ConfChangeV2.PbModelSize.spec 1
+# (#37 S5, pb37-h-cc2) the RaftTla copies of ConfChangeSingle's and ConfChangeV2's PbModelSize/PbModelAppend specs (generated
+# since proto.MarshalConfChangeV2 is proved in RaftTla too: the same text). ConfChangeV2's carrier stays False; its cached
+# append reads each change's cache, exact under the changes' witnesses (`cc2PtsCF … true`), else may fail
+spec RaftTla/Spec/go_etcd_io/raft/v3/raftpb/ConfChangeSingle__PbModelAppend.lean raftpb.ConfChangeSingle.PbModelAppend.spec 1
+spec RaftTla/Spec/go_etcd_io/raft/v3/raftpb/ConfChangeSingle__PbModelSize.lean raftpb.ConfChangeSingle.PbModelSize.spec 1
+spec RaftTla/Spec/go_etcd_io/raft/v3/raftpb/ConfChangeV2__PbModelAppend.lean raftpb.ConfChangeV2.PbModelAppend.spec 1
+spec RaftTla/Spec/go_etcd_io/raft/v3/raftpb/ConfChangeV2__PbModelSize.lean raftpb.ConfChangeV2.PbModelSize.spec 1
 spec Spec/go_etcd_io/raft/v3/raftpb/ConfState__PbModelAppend.lean raftpb.ConfState.PbModelAppend.spec 1
 spec Spec/go_etcd_io/raft/v3/raftpb/ConfState__PbModelSize.lean raftpb.ConfState.PbModelSize.spec 1
 # (#37 S5, pb37-msgcar) since 2026-12-03 SnapshotMetadata's, Snapshot's and Message's carriers are real: a cached call
@@ -463,3 +470,13 @@ spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseRevokeResponse__PbModelSize.l
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/DeleteRangeResponse__PbModelAppend.lean DeleteRangeResponse.PbModelAppend.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/DeleteRangeResponse__PbModelSize.lean DeleteRangeResponse.PbModelSize.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/DeleteRangeResponse__PbModelSize.lean DeleteRangeResponse.PbModelSize.specOwned 1
+# (#37 S5, branch pb37-cb) the specs of QuePaxa's client.ClientBatch and ClientBatch_SingleMessage generated
+# PbModelSize/PbModelAppend: specs of the methods (proved), no other caller but pbClientBatchC_codecOk and each other.
+# Both size specs refuse cached = true without the witness (`cached = true -> fr = true`), which covers the level's
+# own cache and, at the batch, every message's (cbFresh: cbMsgsFresh at the frozen Messages slice); a recompute
+# stores the exact size computed from the frozen fields and the messages' carriers (cbFz, cbSingleFz). The
+# appends never store; a cached one sizes each message under its witness, so every length prefix is exact.
+spec QuePaxa/Spec/raxos/proto/client/ClientBatch_SingleMessage__PbModelAppend.lean raxos.proto.client.ClientBatch_SingleMessage.PbModelAppend.spec 1
+spec QuePaxa/Spec/raxos/proto/client/ClientBatch_SingleMessage__PbModelSize.lean raxos.proto.client.ClientBatch_SingleMessage.PbModelSize.spec 1
+spec QuePaxa/Spec/raxos/proto/client/ClientBatch__PbModelAppend.lean raxos.proto.client.ClientBatch.PbModelAppend.spec 1
+spec QuePaxa/Spec/raxos/proto/client/ClientBatch__PbModelSize.lean raxos.proto.client.ClientBatch.PbModelSize.spec 1

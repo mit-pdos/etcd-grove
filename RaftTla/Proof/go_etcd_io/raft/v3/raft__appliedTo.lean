@@ -142,7 +142,7 @@ theorem raft.appliedTo.wp_proof
           rw [decide_eq_true (show stateW64 s1.role = W64 2 by rw [Hrl]; rfl)]
           try wp_auto
           icases ownRaftPhysC_last_bound c r id s1 $$ Hphys with ⟨%HL1, Hphys⟩
-          wp_apply wp_confChangeToMsg interface.nil none DFrac.discard s1.gh.sn.sz $$ []
+          wp_apply wp_confChangeToMsg interface.nil none DFrac.discard s1.gh.sn.sz (fun _ h => by cases h) $$ []
             as %ml %bs ⟨-, Hm, %Hbs⟩
           · isplitr
             · simp only [ccPtsCCo]; ipureintro; trivial
