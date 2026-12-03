@@ -28,10 +28,10 @@ variable [sem : go.Semantics]
 
 /-- `NewBinaryTieredBufferPool(exps...)` of exponents at most `62` returns a new pool
 (`isBinaryTiered`: strengthened 2026-12-03 from `True`, `notes/specs-only/ledger.md`) and no error. Its
-fallback, a `SimpleBufferPool`, serves sizes up to `fm`, for any `fm ≤ fallbackMax` once
-`SimpleBufferPool.Get` is proved (its allocation path is stuck in Perennial's semantics today, which has
-no `^` on an untyped constant: `notes/perennial-changes.md`), and for `fm = -1` (no `Get` of the fallback
-at all) until then. -/
+fallback, a `SimpleBufferPool`, serves sizes up to `fm`, for any `fm ≤ fallbackMax` given
+`SimpleBufferPool.Get`'s spec (proved 2026-12-03, once Perennial 547c21084 gave `^` of an untyped
+constant its semantics: `notes/perennial-changes.md`), and for `fm = -1` (no `Get` of the fallback at
+all) without it. -/
 abbrev grpc.internal.mem.NewBinaryTieredBufferPool.spec : Prop :=
   ∀ (s : GoSlice) (xs : List w8) (fm : Int),
   (∀ x ∈ xs, uint.Z x ≤ 62) → xs.length ≤ 2 ^ 62 →

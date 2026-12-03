@@ -284,6 +284,32 @@ noncomputable def IsRestrictedControlPlaneCode.impl [GooseExts] [GoGlobalContext
   (Val #())))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")))))
 
+/-- RawStatusProto returns the internal protobuf message for use by gRPC itself.
+
+    go: status.go:241:6 -/
+noncomputable def RawStatusProto.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "s"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.google_golang_org.genproto.googleapis.rpc.status.Status.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.google_golang_org.genproto.googleapis.rpc.status.Status.ty)))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "s" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Status.ty)))) (Var "s"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.google_golang_org.genproto.googleapis.rpc.status.Status.ty)))) (App (Val (GoInstruction (StructFieldRef Status.ty go!"s"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Status.ty)))) (Var "s"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.google_golang_org.genproto.googleapis.rpc.status.Status.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType Status.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Status.ty)))) (Var "s")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType Status.ty)))) (Val UntypedNil)))))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType _root_.Perennial.google_golang_org.genproto.googleapis.rpc.status.Status.ty)))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.google_golang_org.genproto.googleapis.rpc.status.Status.ty)))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.google_golang_org.genproto.googleapis.rpc.status.Status.ty)))) (Var "$res0")))))
+
 noncomputable instance info' : PkgInfo pkg_id.google_golang_org.grpc.internal.status where
   pkgImportedPkgs := [pkg_id.fmt, pkg_id.google_golang_org.genproto.googleapis.rpc.status, pkg_id.google_golang_org.grpc.codes, pkg_id.google_golang_org.protobuf.proto]
 
@@ -394,6 +420,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   Error_instance : Error.TypeAssumptions
   New_unfold : FuncUnfold New [] New.impl
   IsRestrictedControlPlaneCode_unfold : FuncUnfold IsRestrictedControlPlaneCode [] IsRestrictedControlPlaneCode.impl
+  RawStatusProto_unfold : FuncUnfold RawStatusProto [] RawStatusProto.impl
   import_fmt_Assumption : _root_.Perennial.fmt.Assumptions
   import_status_Assumption : _root_.Perennial.google_golang_org.genproto.googleapis.rpc.status.Assumptions
   import_codes_Assumption : _root_.Perennial.google_golang_org.grpc.codes.Assumptions
@@ -403,6 +430,7 @@ attribute [instance] Assumptions.Status_instance
   Assumptions.Error_instance
   Assumptions.New_unfold
   Assumptions.IsRestrictedControlPlaneCode_unfold
+  Assumptions.RawStatusProto_unfold
   Assumptions.import_fmt_Assumption
   Assumptions.import_status_Assumption
   Assumptions.import_codes_Assumption
