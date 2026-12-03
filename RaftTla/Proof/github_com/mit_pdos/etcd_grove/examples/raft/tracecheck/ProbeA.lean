@@ -53,7 +53,7 @@ public import RaftTla.Proof.go_etcd_io.raft.v3.TracedNodeApi
 public import RaftTla.Proof.go_etcd_io.raft.v3.ConfchangeApi
 public import RaftTla.Proof.go_etcd_io.raft.v3.InvTraceLogger
 public import RaftTla.Proof.github_com.mit_pdos.etcd_grove.examples.raft.tracecheck.Defs
-public import RaftTla.Proof.google_golang_org.protobuf.proto.PbRegistry
+public import RaftTla.Proof.google_golang_org.protobuf.proto.PbCodecOk
 
 @[expose] public section
 
@@ -462,10 +462,11 @@ theorem clone_st (st st' : MsgSt) (hr : st.resps = [])
 
 /-- **`proto.Clone` of a frozen raft message without responses**, in the shape the harness uses:
 the clone owned, decoded (`msgPtsC … true`), at the original's wire content with empty responses.
-From `ClonePb`'s per-type spec at the registered `pbMessageC` (`pbMessageC_reg`), the frozen message
+From `ClonePb`'s per-type spec at `pbMessageC` (its proved `PbCodecOk`, `hMsg`; until #37 S5 the registration `pbMessageC_reg`), the frozen message
 at its wire content by `msgOwn_msgRoC`; the original marshals (no responses), so the clone is at the
 same content, whose snapshot conf states have no unknown fields (`decOk`). -/
 theorem wp_Clone_msg (wp_Clone : proto.ClonePb.spec (GF := GF) (hG := hG))
+    (hMsg : PbCodecOk (pbMessageC (GF := GF)))
     (l : Loc) (st : MsgSt) (hr : st.resps = []) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto ∗
         msgOwn l DFrac.discard st }}
@@ -476,7 +477,7 @@ theorem wp_Clone_msg (wp_Clone : proto.ClonePb.spec (GF := GF) (hG := hG))
           ⌜wireOf st = wireOf st' ∧ (st.resps = [] → st'.resps = [])⌝ }} := by
   iintro %Φ ⟨#Hpi, #Hro⟩ HΦ
   ihave ⟨%c, #Hc, %Hcm⟩ := msgOwn_msgRoC l st hr $$ Hro
-  have Hcl := wp_Clone pbMessageC (pbRegistryOk _ pbMessageC_reg) l c
+  have Hcl := wp_Clone pbMessageC hMsg l c
   simp only [pbMessageC_ty, pbMessageC_roC, pbMessageC_decC, pbMessageC_eqv, pbMessageC_modelOf,
     pbMessageC_C, pbMessageC_marshals, pbMessageC_ufValid] at Hcl
   iapply Hcl $$ [] [HΦ]
@@ -499,6 +500,7 @@ empty by `sentMsg_shape`), `stepIn_intro` with the token at the same `q.st`, the
 harness's `snapLoc` (`snapLocalMsg_noDir`), then `node.Step.spec`. -/
 theorem probeA_cloneStep
     (wp_Clone : proto.ClonePb.spec (GF := GF) (hG := hG))
+    (hMsg : PbCodecOk (pbMessageC (GF := GF)))
     (wp_Step : node.Step.spec (GF := GF) (hG := hG))
     (n : NodeH) (γ : Cluster) (N : Namespace) (id src : w64) (q : QMsg) (ctx : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (hto : q.st.msg.To' = id) (hsl : γ.snapLoc id = none)
@@ -517,7 +519,7 @@ theorem probeA_cloneStep
   ihave %Hsh := sentMsg_shape γ N src q.st $$ Hs
   have hr : q.st.resps = [] := by have := Hsh.1; unfold SentMsgShape at this; exact this.2.2.2.2.2.2.2
   imod msgOwn_persist q.loc (readyDq q.st) q.st $$ Hmo with #Hro
-  have Hcl := wp_Clone_msg wp_Clone q.loc q.st hr
+  have Hcl := wp_Clone_msg wp_Clone hMsg q.loc q.st hr
   iapply Hcl $$ [] [Hcr Htok]
   · iframe Hpi Hro
   inext

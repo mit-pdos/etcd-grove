@@ -781,7 +781,9 @@ EXTRA_IMPORTS["--k8setcd3"] += ["Proof.k8s_io.apiserver.pkg.storage.etcd3.InProc
 EXTRA_IMPORTS["--k8setcd3"] += ["Perennial.Proof.bytes.Link"]
 EXTRA_IMPORTS["--server"] += ["Proof.bytes.BufferLinked"]
 # (#37 S5, 2026-12-03) `raftpb.Entry`'s proved `PbCodecOk` (the `msgAppV2` codec's `=pbEntryC_codecOk_linked`)
-EXTRA_IMPORTS["--server"] += ["Proof.go_etcd_io.raft.v3.PbEntryCodecOkLinked"]
+# (#37 S5, 2026-12-03) `raftpb.Message`'s proved `PbCodecOk` (rafthttp's codecs' `=pbMessageC_codecOk_linked`)
+EXTRA_IMPORTS["--server"] += ["Proof.go_etcd_io.raft.v3.PbEntryCodecOkLinked",
+                              "Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.PbMessageCodecOkLinked"]
 # (bootstrap restart S1, 2026-11-29) walpb's `Snapshot.GetIndex` (no callees), which
 # `newestSnapshotEntry` takes (`=` callee)
 EXTRA_IMPORTS["--server"] += ["Proof.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot__GetIndex"]
@@ -810,6 +812,8 @@ EXTRA_IMPORTS["--antcheck"] = ["Proof.github_com.mit_pdos.etcd_grove.examples.ra
 # the Antithesis harness: Perennial's `sync`, `time` and `strconv` results (`=` callees)
 EXTRA_IMPORTS["--antithesis"] = ["Perennial.Proof.sync.Link", "Perennial.Proof.time.Link",
                                  "Perennial.Proof.strconv.Link",
+                                 # (#37 S5, 2026-12-03) `raftpb.Message`'s proved `PbCodecOk` (`=pbMessageC_codecOk_linked`)
+                                 "Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.PbMessageCodecOkLinked",
                                  # (2026-11-24) raft's `RawNode` API (its `wp_apiProof`s and laws)
                                  # and its start, `proto.Clone` at the message type
                                  "Proof.go_etcd_io.raft.v3.RawNodeApiLinked",

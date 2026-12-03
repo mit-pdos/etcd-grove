@@ -7,7 +7,7 @@ module
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.messageDecoder__decodeLimit
 public import Spec.google_golang_org.protobuf.proto.UnmarshalPb
 public import Spec.encoding.binary.ReadUint64
-public import Proof.google_golang_org.protobuf.proto.PbRegistry
+public import Proof.google_golang_org.protobuf.proto.PbCodecOk
 
 @[expose] public section
 
@@ -27,7 +27,8 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Assump
 
 theorem rafthttp.messageDecoder.decodeLimit.wp_proof
     (wp_ReadUint64 : binary.ReadUint64.spec (GF := GF) (hG := hG))
-    (wp_Unmarshal : proto.UnmarshalPb.spec (GF := GF) (hG := hG)) :
+    (wp_Unmarshal : proto.UnmarshalPb.spec (GF := GF) (hG := hG))
+    (hMsg : PbCodecOk (pbMessageC (GF := GF))) :
     rafthttp.messageDecoder.decodeLimit.spec (GF := GF) (hG := hG) := by
   intro dec r Rd B rs numBytes hnum
   wp_start as ⟨#Hr, #Hrf, HRd, #HV⟩
@@ -103,7 +104,7 @@ theorem rafthttp.messageDecoder.decodeLimit.wp_proof
         have Hlt : ys2.length < 2 ^ 63 := by rw [hl2]; word
         obtain ⟨st0, Hw0, c0, hc0m, hc0u, hc0cs, hc0b⟩ := HV2 Hlt
         wp_auto
-        have wpU := wp_Unmarshal pbMessageC (pbRegistryOk _ pbMessageC_reg) buf ys2 (DFrac.own 1) m_ptr
+        have wpU := wp_Unmarshal pbMessageC hMsg buf ys2 (DFrac.own 1) m_ptr
         simp only [pbMessageC_ty, pbMessageC_blank, pbMessageC_decC, pbMessageC_wire,
           pbMessageC_modelOf, pbMessageC_C, pbMessageC_marshals, pbMessageC_ufValid,
           pbMessageC_size, pbEncC_pbMessageC] at wpU

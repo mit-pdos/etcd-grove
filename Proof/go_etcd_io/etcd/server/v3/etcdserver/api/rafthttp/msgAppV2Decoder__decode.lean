@@ -19,7 +19,7 @@ public import Spec.go_etcd_io.etcd.pkg.v3.pbutil.MustUnmarshalMessagePb
 public import Spec.encoding.binary.ReadUint64
 public import Perennial.Proof.encoding.binary.Results
 public import Proof.go_etcd_io.raft.v3.MsgRead
-public import Proof.google_golang_org.protobuf.proto.PbRegistry
+public import Proof.google_golang_org.protobuf.proto.PbCodecOk
 
 @[expose] public section
 
@@ -80,7 +80,8 @@ theorem rafthttp.msgAppV2Decoder.decode.wp_proof
     (wp_Clone : proto.ClonePb.spec (GF := GF) (hG := hG))
     (wp_MustUnmarshalMessage : pbutil.MustUnmarshalMessagePb.spec (GF := GF) (hG := hG))
     (wp_ReadUint64 : binary.ReadUint64.spec (GF := GF) (hG := hG))
-    (hEnt : PbCodecOk (pbEntryC (GF := GF))) :
+    (hEnt : PbCodecOk (pbEntryC (GF := GF)))
+    (hMsg : PbCodecOk (pbMessageC (GF := GF))) :
     rafthttp.msgAppV2Decoder.decode.spec (GF := GF) (hG := hG) := by
   intro Sz dec r frm to cst Rd B rs
   wp_start as ⟨Hdec, #Hrf, HRd, #HC⟩
@@ -114,7 +115,7 @@ theorem rafthttp.msgAppV2Decoder.decode.wp_proof
     · iapply isPkgInit_access $$ Hpkg
     icases Hei with ⟨-, #Hhb, -⟩
     ihave ⟨%chb, #Hchb, %Hchbm⟩ := hbMsg_msgRoC _ $$ Hhb
-    have wpC := wp_Clone pbMessageC (pbRegistryOk _ pbMessageC_reg)
+    have wpC := wp_Clone pbMessageC hMsg
       (globalAddr go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.linkHeartbeatMessage) chb
     simp only [pbMessageC_ty, pbMessageC_roC, pbMessageC_decC, pbMessageC_eqv, pbMessageC_modelOf,
       pbMessageC_C] at wpC
@@ -494,7 +495,7 @@ theorem rafthttp.msgAppV2Decoder.decode.wp_proof
       rw [show rs ++ W8 2 :: u64Be (W64 nn) ++ yb = rs ++ (W8 2 :: (u64Be (W64 nn) ++ yb)) by simp]
       ihave %Hcb := HC $$ %(W8 2 :: (u64Be (W64 nn) ++ yb)) HBb
       obtain ⟨st0, Hw0, ⟨c0, hc0m, hc0u, hc0cs, hc0b, hc0sz⟩, Hfr⟩ := Hcb.app hnn hyl
-      have wpU := wp_MustUnmarshalMessage pbMessageC (pbRegistryOk _ pbMessageC_reg) m_ptr mb yb (DFrac.own 1) c0
+      have wpU := wp_MustUnmarshalMessage pbMessageC hMsg m_ptr mb yb (DFrac.own 1) c0
         (by simp only [pbMessageC_marshals, pbMessageC_modelOf, hc0m]; exact Hw0.1)
         (by simpa using hc0u) (by simpa using hc0cs) (by simpa using hc0b)
       simp only [pbMessageC_ty, pbMessageC_blank, pbMessageC_decC, pbMessageC_modelOf, pbMessageC_C]

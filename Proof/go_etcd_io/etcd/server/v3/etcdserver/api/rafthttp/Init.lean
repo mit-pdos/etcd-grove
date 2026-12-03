@@ -60,7 +60,6 @@ public import Proof.runtime.Init
 public import Spec.go_etcd_io.raft.v3.raftpb.MessageType__Enum
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.MsgAppV2
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.PerTypeMessage
-public import Proof.google_golang_org.protobuf.proto.PbRegistry
 public import Perennial.Proof.errors.NewVar
 public import Proof.errors.NewVarCell
 public import Proof.fmt.OutLemmas

@@ -19,7 +19,7 @@ public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String_ptr
 public import Spec.github_com.prometheus.client_golang.prometheus.CounterVec__WithLabelValues
 public import Spec.go_etcd_io.raft.v3.raftpb.Message__GetFrom
 public import Proof.go_etcd_io.raft.v3.MsgRead
-public import Proof.google_golang_org.protobuf.proto.PbRegistry
+public import Proof.google_golang_org.protobuf.proto.PbCodecOk
 
 @[expose] public section
 
@@ -59,7 +59,8 @@ theorem rafthttp.pipelineHandler.ServeHTTP.wp_proof
     (hIDStringPtr : types.ID.String_ptr.spec (GF := GF) (hG := hG))
     (hWLV : prometheus.CounterVec.WithLabelValues.spec (GF := GF) (hG := hG))
     (hGetFrom : raftpb.Message.GetFrom.spec (GF := GF) (hG := hG))
-    (hAsT : errors.AsTarget rafthttp.writerToResponse.ty) :
+    (hAsT : errors.AsTarget rafthttp.writerToResponse.ty)
+    (hMsg : PbCodecOk (pbMessageC (GF := GF))) :
     rafthttp.pipelineHandler.ServeHTTP.spec (GF := GF) (hG := hG) := by
   intro Rh a γd Rs h wi r R γk rd Hhost Hpath
   iintro #Hpkg #Hh #HR #Hreq Htk Hbody Hw Hhd %hfl HRs
@@ -159,7 +160,7 @@ theorem rafthttp.pipelineHandler.ServeHTTP.wp_proof
           icases Hpr with ⟨%st, %Hst, #HP, #Hdep⟩
           wp_auto
           -- `proto.Unmarshal(b, &m)`: the body is an encoding, so it decodes
-          have hU := hUnmarshal pbMessageC (pbRegistryOk _ pbMessageC_reg) sl R.body (DFrac.own 1) m_ptr
+          have hU := hUnmarshal pbMessageC hMsg sl R.body (DFrac.own 1) m_ptr
           simp only [pbMessageC_ty, pbMessageC_blank, pbMessageC_decC, pbMessageC_wire,
             pbMessageC_modelOf, pbMessageC_C, pbMessageC_marshals, pbMessageC_ufValid,
             pbMessageC_size, pbEncC_pbMessageC] at hU
