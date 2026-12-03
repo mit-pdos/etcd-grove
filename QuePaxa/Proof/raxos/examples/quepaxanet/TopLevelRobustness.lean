@@ -4,7 +4,7 @@ quepaxa's top-level result (`QuePaxa/Spec/raxos/examples/quepaxanet/TopLevelRobu
 over every deployment `d`, as rabia's and vr's:
 
 * a well-formed `d` (`d.WF`, made the class `QpCfg`): the bridge from the deployment's start with the
-  wildcard listeners (`robust_of_distProtoLisRB` at the listed addresses `listedAddrs`, every address
+  wildcard listeners and the thread bound (`robust_of_distProtoLisRBTE` at the listed addresses `listedAddrs`, every address
   of `d` but the proxies' and the recorders', distinct and valid, and the wildcards `wildLis`, the
   proxies' and recorders' `"0.0.0.0:<port>"`, pairwise disjoint and taking no listed address: all from
   `d.WF`, `Start.lean`; the network's initial state from `Robust`'s own premises), quepaxa's start
@@ -59,14 +59,14 @@ attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet
 
 /-- **quepaxa, over every deployment** (see the statement's file). -/
 theorem quepaxa_robust : quepaxa_robust.spec := by
-  intro gctx lctx sem s0 d σ g threads hfips Hbinlog hfresh hg hl
+  intro gctx lctx sem s0 d σ g hfips Hbinlog hfresh hg hl
   have hnetG : (extGlobal netExt g.globalWorld).init := hg.1
   have hnetL : ∀ m ∈ quepaxa_dist.machines d σ, (extLocal netExt m.2.world).init :=
     fun m hm => (hl m (by simpa using hm)).1
   by_cases hD : d.WF
   · letI qcfg : QpCfg := ⟨d, hD⟩
-    refine Net.robust_of_distProtoLisRB (GF := remoteGF) listedAddrs wildLis
-      (quepaxa_dist.machines d σ) g threads remoteStepBound wildLis_pairwise wildLis_disj ?_
+    refine Net.robust_of_distProtoLisRBTE (GF := remoteGF) listedAddrs wildLis
+      (quepaxa_dist.machines d σ) g quepaxaThreads remoteStepBound wildLis_pairwise wildLis_disj ?_
       ⟨listedAddrs_nodup, listedAddrs_ok, hnetG, hnetL⟩ hfresh hg hl
     intro G π hrb
     iintro #Hreg Hs Hl
@@ -76,13 +76,15 @@ theorem quepaxa_robust : quepaxa_robust.spec := by
     iexists qpPs (G := G) (ρ := ρ) γ γp d.clients.length
     isplitr
     · ipureintro
-      intro i m hm hG hGG hctx henv
+      intro i m hm hG hGG hctx henv hT
       have hbl : hG.goose_localGS.goose_env go!"GRPC_BINARY_LOG_FILTER" = go!"" :=
         (congrFun henv _).trans (Hbinlog m (List.mem_of_getElem? hm))
       obtain ⟨G', ⟨Lexts, Llctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩ := hG
       dsimp only at hGG hctx hbl
       subst hGG hctx
       letI hG : HeapGS .hasLC remoteGF := ⟨G', ⟨Lexts, Llctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩
+      -- the recorders' `grpc.Server.Serve` thread bound, the statement's
+      haveI : ThreadBoundLe remoteGF (2 ^ 30) := ⟨by unfold quepaxaThreads at hT; exact hT⟩
       haveI : hyp.PbSpecs remoteGF :=
         ⟨EtcdGrove.proto.MarshalPb.wp_proof, EtcdGrove.proto.UnmarshalPb.wp_proof⟩
       haveI : hyp.RandHyp remoteGF := ⟨math.rand.Seed.wp_proof⟩
@@ -120,7 +122,7 @@ theorem quepaxa_robust : quepaxa_robust.spec := by
       iframe Hcs
       unfold serverShare
       iexact Hss
-  · refine Net.robust_of_distProtoRB (GF := remoteGF) [] (quepaxa_dist.machines d σ) g threads
+  · refine Net.robust_of_distProtoRB (GF := remoteGF) [] (quepaxa_dist.machines d σ) g quepaxaThreads
       remoteStepBound ?_ ⟨List.nodup_nil, by simp, hnetG, hnetL⟩ hfresh hg hl
     intro G π hrb
     iintro - -

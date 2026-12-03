@@ -79,7 +79,7 @@ theorem netProtos_recLis (γ : QNames) (k : Nat) (hk : 1 ≤ k ∧ k ≤ nS) :
   iapply (BigSepL.bigSepL_lookup (Φ := fun _ (r : Nat) => recLisG (G := hG.goose_globalGS) γ r)
     (i := k - 1) (x := k) (range'_get hk)) $$ Hg
 
-theorem wp_Server_NetworkInit (hNI : Proxy.NetworkInit.spec (GF := GF) (hG := hG)) :
+theorem wp_Server_NetworkInit [ThreadBoundLe GF (2 ^ 30)] (hNI : Proxy.NetworkInit.spec (GF := GF) (hG := hG)) :
     Server.NetworkInit.spec (GF := GF) (hG := hG) := by
   intro γ c k s
   wp_start as Hs
