@@ -817,6 +817,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RnNewStorageLinked
 public import Proof.encoding.json.Results
 public import Net.Proof.models_lab.jsoncodec.Linked
 public import Proof.bytes.BufferLinked
+public import Proof.go_etcd_io.raft.v3.PbEntryCodecOkLinked
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot__GetIndex
 public import Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir
 public import Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.FsyncS
@@ -3082,7 +3083,7 @@ theorem rafthttp.wp_isLinkHeartbeatMessage :
 
 theorem rafthttp.msgAppV2Encoder.wp_encode :
     rafthttp.msgAppV2Encoder.encode.spec (GF := GF) (hG := hG) :=
-  rafthttp.msgAppV2Encoder.encode.wp_proof _root_.Perennial.time.wp_Now _root_.Perennial.time.wp_Since rafthttp.wp_isLinkHeartbeatMessage raftpb.Message.wp_GetIndex raftpb.Message.wp_GetLogTerm raftpb.Message.wp_GetTerm raftpb.Message.wp_GetCommit raftpb.Entry.wp_GetIndex proto.wp_SizePb proto.wp_MarshalAppendPb pbutil.wp_MustMarshalMessage binary.wp_WriteUint8 binary.wp_WriteUint64 v2stats.FollowerStats.wp_Succ
+  rafthttp.msgAppV2Encoder.encode.wp_proof _root_.Perennial.time.wp_Now _root_.Perennial.time.wp_Since rafthttp.wp_isLinkHeartbeatMessage raftpb.Message.wp_GetIndex raftpb.Message.wp_GetLogTerm raftpb.Message.wp_GetTerm raftpb.Message.wp_GetCommit raftpb.Entry.wp_GetIndex proto.wp_SizePb proto.wp_MarshalAppendPb pbutil.wp_MustMarshalMessage binary.wp_WriteUint8 binary.wp_WriteUint64 v2stats.FollowerStats.wp_Succ pbEntryC_codecOk_linked
 
 theorem rafthttp.streamType.wp_String :
     rafthttp.streamType.String.spec (GF := GF) (hG := hG) :=
@@ -3122,7 +3123,7 @@ theorem rafthttp.messageDecoder.wp_decode :
 
 theorem rafthttp.msgAppV2Decoder.wp_decode :
     rafthttp.msgAppV2Decoder.decode.spec (GF := GF) (hG := hG) :=
-  rafthttp.msgAppV2Decoder.decode.wp_proof raftpb.Message.wp_GetIndex raftpb.Message.wp_GetTerm raftpb.Entry.wp_GetIndex raftpb.MessageType.wp_Enum proto.wp_ClonePb pbutil.wp_MustUnmarshalMessagePb binary.wp_ReadUint64
+  rafthttp.msgAppV2Decoder.decode.wp_proof raftpb.Message.wp_GetIndex raftpb.Message.wp_GetTerm raftpb.Entry.wp_GetIndex raftpb.MessageType.wp_Enum proto.wp_ClonePb pbutil.wp_MustUnmarshalMessagePb binary.wp_ReadUint64 pbEntryC_codecOk_linked
 
 theorem rafthttp.peerStatus.wp_isActive :
     rafthttp.peerStatus.isActive.spec (GF := GF) (hG := hG) :=

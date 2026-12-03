@@ -8,7 +8,7 @@ public import Spec.google_golang_org.protobuf.proto.SizePb
 public import Proof.go_etcd_io.raft.v3.PbEntryType
 public import Proof.go_etcd_io.raft.v3.MsgOut
 public import Proof.go_etcd_io.raft.v3.LimitSizeLemmas
-public import Proof.google_golang_org.protobuf.proto.PbRegistry
+public import Proof.google_golang_org.protobuf.proto.PbCodecOk
 
 @[expose] public section
 
@@ -31,7 +31,8 @@ is a `*pb.Entry` (allocated outside the loop, so in the invariant). (out_size C3
 `proto.SizePb` at `Entry`'s registered instance (at `HasLC.hasLC`); the invariant tracks, when the
 entries are sized and their sizes sum below `2^64`, that `size` is the sum over the prefix seen. -/
 theorem entsSize.wp_proof
-    (wp_SizePb : proto.SizePb.spec (GF := GF) (hG := hG)) :
+    (wp_SizePb : proto.SizePb.spec (GF := GF) (hG := hG))
+    (hEnt : PbCodecOk (pbEntryC (GF := GF))) :
     entsSize.spec (GF := GF) (hG := hG) := by
   intro sz s cs dq
   wp_start as H
@@ -60,7 +61,7 @@ theorem entsSize.wp_proof
     simp only [show 0 ≤ sint.Z n ∧ sint.Z n < sint.Z s.len from ⟨Hn.1, Hif⟩]
     wp_apply wp_load_slice_index s (sint.Z n) ls dq l Hn.1 $$ [Hs] as Hs
     · iframe; ipureintro; exact Hl
-    have wpS := wp_SizePb pbEntryC (pbRegistryOk _ pbEntryC_reg) l c
+    have wpS := wp_SizePb pbEntryC hEnt l c
     simp only [pbEntryC_ty, pbEntryC_roC, pbEntryC_size] at wpS
     wp_apply wpS $$ [$Hl] as %ni %Hni
     wp_for_post

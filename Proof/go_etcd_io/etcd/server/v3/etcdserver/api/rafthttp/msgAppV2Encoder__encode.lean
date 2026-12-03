@@ -240,7 +240,8 @@ theorem rafthttp.msgAppV2Encoder.encode.wp_proof
     (wp_MustMarshalMessage : pbutil.MustMarshalMessage.spec (GF := GF) (hG := hG))
     (wp_WriteUint8 : binary.WriteUint8.spec (GF := GF) (hG := hG))
     (wp_WriteUint64 : binary.WriteUint64.spec (GF := GF) (hG := hG))
-    (wp_Succ : v2stats.FollowerStats.Succ.spec (GF := GF) (hG := hG)) :
+    (wp_Succ : v2stats.FollowerStats.Succ.spec (GF := GF) (hG := hG))
+    (hEnt : PbCodecOk (pbEntryC (GF := GF))) :
     rafthttp.msgAppV2Encoder.encode.spec (GF := GF) (hG := hG) := by
   intro Sz enc wi fs cst frm to ml st Wr A h Hok
   wp_start as ⟨Henc, #Hwr, HWr, #Hm, #Hb, #HA⟩
@@ -478,7 +479,7 @@ theorem rafthttp.msgAppV2Encoder.encode.wp_proof
               $$ [Hes] as Hes
             · iframe; iframe #; ipureintro; rw [hjz]; exact Hp
             (try wp_auto)
-            have wpSE := wp_Size pbEntryC (pbRegistryOk _ pbEntryC_reg) p ec
+            have wpSE := wp_Size pbEntryC hEnt p ec
             simp only [pbEntryC_ty, pbEntryC_roC, pbEntryC_size] at wpSE
             wp_apply wpSE $$ [] as %sz %Hsz
             · iexact Hepc
@@ -553,7 +554,7 @@ theorem rafthttp.msgAppV2Encoder.encode.wp_proof
                 $$ [Hes] as Hes
               · iframe; iframe #; ipureintro; rw [hjz]; exact Hp
               (try wp_auto)
-              have wpMA := wp_MarshalAppend pbEntryC (pbRegistryOk _ pbEntryC_reg) opts_ptr (DFrac.own 1) p ec
+              have wpMA := wp_MarshalAppend pbEntryC hEnt opts_ptr (DFrac.own 1) p ec
                 (slice.slice buf w8 (W64 0) (W64 0)) [] trivial (by simp; omega)
               simp only [pbEntryC_ty, pbEntryC_roC, pbEncC_pbEntryC, List.nil_append] at wpMA
               wp_apply wpMA $$ [$opts $Hb0 $Hb0c] as %b' ⟨opts, Hb', Hb'c, %Hb'⟩
@@ -633,7 +634,7 @@ theorem rafthttp.msgAppV2Encoder.encode.wp_proof
                 $$ [Hes] as Hes
               · iframe; iframe #; ipureintro; rw [hjz]; exact Hp
               (try wp_auto)
-              have wpMM := wp_MustMarshalMessage pbEntryC (pbRegistryOk _ pbEntryC_reg) p ec trivial (by simp; omega)
+              have wpMM := wp_MustMarshalMessage pbEntryC hEnt p ec trivial (by simp; omega)
               simp only [pbEntryC_ty, pbEntryC_roC, pbEncC_pbEntryC] at wpMM
               wp_apply wpMM $$ [] as %d ⟨Hd, -, -⟩
               · iexact Hepc

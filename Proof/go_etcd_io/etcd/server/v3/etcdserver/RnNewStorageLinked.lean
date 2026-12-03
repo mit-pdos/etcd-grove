@@ -20,6 +20,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RnNewStorage
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.Link
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.RaftModel.LawsHsMarshal
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.RaftModel.PbHardStateCodecOkLinked
+public import Proof.go_etcd_io.raft.v3.PbEntryCodecOkLinked
 public import Proof.go_etcd_io.etcd.server.v3.storage.NewStorage
 public import Proof.go_etcd_io.etcd.server.v3.storage.storage__Save
 public import Proof.go_etcd_io.etcd.server.v3.storage.storage__SaveSnap
@@ -55,7 +56,7 @@ theorem walStorSpecs_holds
     walStorSpecs h := by
   letI := h.ext; letI := h.semOk; letI := h.has; letI := h.W; letI := h.inj; haveI := h.sat
   haveI := h.satL
-  have L := walSrvPb_laws (GF := GF) (hG := hG)
+  have L := walSrvPb_laws (GF := GF) (hG := hG) pbEntryC_codecOk_linked
   have hHs := pbHsC_codecOk_linked (GF := GF) (hG := hG)
   have Lhs := walSrvP_marshalHs (GF := GF) (hG := hG) hHs proto.MarshalPb.wp_proof
   exact

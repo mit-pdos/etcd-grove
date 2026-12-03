@@ -21,7 +21,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.RaftModel.Laws
 public import Proof.go_etcd_io.raft.v3.InvPbLog
-public import Proof.google_golang_org.protobuf.proto.PbRegistry
+public import Proof.google_golang_org.protobuf.proto.PbCodecOk
 
 @[expose] public section
 
@@ -270,7 +270,8 @@ theorem walSrvP_getTerm : WalPbIn.GetTermLaw (walSrvP (GF := GF)) := by
   iapply HΦ; ipureintro; trivial
 
 /-- **`MarshalEntLaw`**, over `proto.Marshal`'s trust-boundary spec at the registered `raftpb.Entry`. -/
-theorem walSrvP_marshalEnt (wp_Marshal : proto.MarshalPb.spec (GF := GF) (hG := hG)) :
+theorem walSrvP_marshalEnt (hEnt : PbCodecOk (pbEntryC (GF := GF)))
+    (wp_Marshal : proto.MarshalPb.spec (GF := GF) (hG := hG)) :
     WalPbIn.MarshalEntLaw (walSrvP (GF := GF)) walSrvMr := by
   intro l e
   simp only [walSrvP]
@@ -281,7 +282,7 @@ theorem walSrvP_marshalEnt (wp_Marshal : proto.MarshalPb.spec (GF := GF) (hG := 
   have henc := walEncEntW_W hu hpos hs
   have hlen := (walEntW_enc hu hs).2
   wp_auto
-  have wpM := wp_Marshal pbEntryC (pbRegistryOk _ pbEntryC_reg) l c trivial hs
+  have wpM := wp_Marshal pbEntryC hEnt l c trivial hs
   simp only [pbEntryC_ty, pbEntryC_roC, pbEncC_pbEntryC] at wpM
   wp_apply wpM $$ [] as %d ⟨Hd, Hcap, -⟩
   · iframe #
@@ -298,7 +299,8 @@ theorem walSrvP_marshalEnt (wp_Marshal : proto.MarshalPb.spec (GF := GF) (hG := 
 
 /-- **`SizeLaw`** (`Save`'s pre-lock check, fix 0009), over `proto.Size`'s trust-boundary spec at the
 registered `raftpb.Entry`. -/
-theorem walSrvP_size (wp_Size : proto.SizePb.spec (GF := GF) (hG := hG)) :
+theorem walSrvP_size (hEnt : PbCodecOk (pbEntryC (GF := GF)))
+    (wp_Size : proto.SizePb.spec (GF := GF) (hG := hG)) :
     WalPbIn.SizeLaw (walSrvP (GF := GF)) walSrvMr := by
   intro l e
   rw [show (walSrvP (GF := GF)).entIn = walEntInW from rfl]
@@ -308,7 +310,7 @@ theorem walSrvP_size (wp_Size : proto.SizePb.spec (GF := GF) (hG := hG)) :
   obtain ⟨rfl, hu, hpos, hs⟩ := Hce
   have henc := walEncEntW_W hu hpos hs
   have hlen := (walEntW_enc hu hs).2
-  have wpS := wp_Size pbEntryC (pbRegistryOk _ pbEntryC_reg) l c
+  have wpS := wp_Size pbEntryC hEnt l c
   simp only [pbEntryC_ty, pbEntryC_roC, pbEntryC_size] at wpS
   wp_apply wpS $$ [] as %n %Hn
   · iframe #
@@ -321,7 +323,8 @@ theorem walSrvP_size (wp_Size : proto.SizePb.spec (GF := GF) (hG := hG)) :
 /-- **`pbutil.MustUnmarshalMessage(e, d)` into a fresh `raftpb.Entry`, of a content's bytes** (valid
 unknown fields): the entry holds that content, owned (`proto.Unmarshal`'s decoded content is the only
 one with those bytes). -/
-theorem wp_MustUnmarshalMessage_entC (wp_Unmarshal : proto.UnmarshalPb.spec (GF := GF) (hG := hG))
+theorem wp_MustUnmarshalMessage_entC (hEnt : PbCodecOk (pbEntryC (GF := GF)))
+    (wp_Unmarshal : proto.UnmarshalPb.spec (GF := GF) (hG := hG))
     (l : Loc) (d : GoSlice) (dq : DFrac) (c : EntryC) (hu : ufWire entrySchema c.uf) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.pbutil ∗
         (l ↦ (zero_val go_etcd_io.raft.v3.raftpb.Entry) : IProp GF) ∗
@@ -332,7 +335,7 @@ theorem wp_MustUnmarshalMessage_entC (wp_Unmarshal : proto.UnmarshalPb.spec (GF 
     {{ RET #(); d ↦*{dq} entryEncC c ∗ entPtsCC l (DFrac.own 1) c }} := by
   wp_start as ⟨Hb, Hd⟩
   wp_auto
-  have wpU := wp_Unmarshal pbEntryC (pbRegistryOk _ pbEntryC_reg) d (entryEncC c) dq l
+  have wpU := wp_Unmarshal pbEntryC hEnt d (entryEncC c) dq l
   simp only [pbEntryC_ty] at wpU
   wp_apply wpU $$ [Hd Hb] as %err ⟨Hd, %Hok, Hdec⟩
   · iframe; simp only [pbEntryC, pbEntryM]; iexact Hb
@@ -354,7 +357,8 @@ theorem wp_MustUnmarshalMessage_entC (wp_Unmarshal : proto.UnmarshalPb.spec (GF 
 
 /-- **`UnmarshalEntLaw`**, over `proto.Unmarshal`'s trust-boundary spec at the registered
 `raftpb.Entry`. -/
-theorem walSrvP_unmarshalEnt (wp_Unmarshal : proto.UnmarshalPb.spec (GF := GF) (hG := hG)) :
+theorem walSrvP_unmarshalEnt (hEnt : PbCodecOk (pbEntryC (GF := GF)))
+    (wp_Unmarshal : proto.UnmarshalPb.spec (GF := GF) (hG := hG)) :
     WalPbIn.UnmarshalEntLaw (walSrvP (GF := GF)) walSrvU := by
   intro d dq bs e hdec
   simp only [walSrvP]
@@ -364,7 +368,7 @@ theorem walSrvP_unmarshalEnt (wp_Unmarshal : proto.UnmarshalPb.spec (GF := GF) (
   subst hbs
   iapply wp_fupd
   wp_auto
-  wp_apply (wp_MustUnmarshalMessage_entC wp_Unmarshal _ d dq c hu) $$ [Hd e] as ⟨Hd, He⟩
+  wp_apply (wp_MustUnmarshalMessage_entC hEnt wp_Unmarshal _ d dq c hu) $$ [Hd e] as ⟨Hd, He⟩
   · iframe
   imod entPtsCC_freeze _ _ _ $$ He with #He
   imodintro
@@ -378,16 +382,16 @@ theorem walSrvP_unmarshalEnt (wp_Unmarshal : proto.UnmarshalPb.spec (GF := GF) (
 
 /-- **The server's instance's laws** (`MarshalHsLaw`, `CloneHsLaw` and `WalHsOwn` are not among them, as for
 the raftpb instance, `RaftModel/Laws.lean`; `MarshalHsLaw` is `walSrvP_marshalHs`, `LawsHsMarshal.lean`). -/
-theorem walSrvPb_laws : WalPbLaws (walSrvP (GF := GF)) walSrvMr walSrvU where
+theorem walSrvPb_laws (hEnt : PbCodecOk (pbEntryC (GF := GF))) : WalPbLaws (walSrvP (GF := GF)) walSrvMr walSrvU where
   nil := walRaftP_nil
   zero := walRaftP_zero
   mustSync := walRaftP_mustSync
   isEmpty := walRaftP_isEmpty
   getIndex := walSrvP_getIndex
   getTerm := walSrvP_getTerm
-  marshalEnt := walSrvP_marshalEnt proto.MarshalPb.wp_proof
-  size := walSrvP_size proto.SizePb.wp_proof
-  unmarshalEnt := walSrvP_unmarshalEnt proto.UnmarshalPb.wp_proof
+  marshalEnt := walSrvP_marshalEnt hEnt proto.MarshalPb.wp_proof
+  size := walSrvP_size hEnt proto.SizePb.wp_proof
+  unmarshalEnt := walSrvP_unmarshalEnt hEnt proto.UnmarshalPb.wp_proof
   uOk := walSrvU_ok
   snapCoh := walSrvU_snapCoh
   createOk := walSrvMr_createOk

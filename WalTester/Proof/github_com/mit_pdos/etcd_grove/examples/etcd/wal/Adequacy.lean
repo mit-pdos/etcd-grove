@@ -37,6 +37,7 @@ public import GooseLang.Ext.Fs.NoMapLockErr
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.RaftModel.Laws
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.RaftModel.LawsHsMarshal
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.RaftModel.PbHardStateCodecOkLinked
+public import Proof.go_etcd_io.raft.v3.PbEntryCodecOkLinked
 public import Proof.google_golang_org.protobuf.proto.ClonePb
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.DecEnvSupply
 public import Perennial.Proof.bytes.Link
@@ -227,13 +228,14 @@ variable [_root_.Perennial.go_uber_org.zap.Assumptions]
 `walRaftHsO`), its laws proved. -/
 theorem tMain_linked :
     Main.spec (GF := GF) (hG := hG) :=
+  have L := walPb_laws (GF := GF) (hG := hG) pbEntryC_codecOk_linked
   walTester.etcd_wal.wp_Main walRaftP walRaftU walRaftHsO walRaftMr_dropOk walRaftU_ok walRaftU_snapCoh
     wal_decEnvSupply (walRaftHsO_own pbHsC_codecOk_linked proto.UnmarshalPb.wp_proof bytes.wp_HasPrefix)
     (walRaftHsO_own pbHsC_codecOk_linked proto.UnmarshalPb.wp_proof bytes.wp_HasPrefix)
-    (walRaftP_cloneSt pbHsC_codecOk_linked proto.ClonePb.wp_proof proto.MarshalPb.wp_proof) walPb_laws.getIndex walPb_laws.getTerm
-    walPb_laws.isEmpty walPb_laws.marshalEnt
-    (walRaftP_marshalHs pbHsC_codecOk_linked proto.MarshalPb.wp_proof) walPb_laws.mustSync walPb_laws.nil walPb_laws.size
-    walPb_laws.unmarshalEnt walPb_laws.zero (walRaftP_zeroSt pbHsC_codecOk_linked proto.MarshalPb.wp_proof)
+    (walRaftP_cloneSt pbHsC_codecOk_linked proto.ClonePb.wp_proof proto.MarshalPb.wp_proof) L.getIndex L.getTerm
+    L.isEmpty L.marshalEnt
+    (walRaftP_marshalHs pbHsC_codecOk_linked proto.MarshalPb.wp_proof) L.mustSync L.nil L.size
+    L.unmarshalEnt L.zero (walRaftP_zeroSt pbHsC_codecOk_linked proto.MarshalPb.wp_proof)
 
 /-- **`Main.specInvalid`, linked**: the tester Link's `wp_MainInvalid`. -/
 theorem tMainInvalid_linked : Main.specInvalid (GF := GF) (hG := hG) :=

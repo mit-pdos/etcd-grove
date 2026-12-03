@@ -79,7 +79,8 @@ theorem rafthttp.msgAppV2Decoder.decode.wp_proof
     (wp_Enum : raftpb.MessageType.Enum.spec (GF := GF) (hG := hG))
     (wp_Clone : proto.ClonePb.spec (GF := GF) (hG := hG))
     (wp_MustUnmarshalMessage : pbutil.MustUnmarshalMessagePb.spec (GF := GF) (hG := hG))
-    (wp_ReadUint64 : binary.ReadUint64.spec (GF := GF) (hG := hG)) :
+    (wp_ReadUint64 : binary.ReadUint64.spec (GF := GF) (hG := hG))
+    (hEnt : PbCodecOk (pbEntryC (GF := GF))) :
     rafthttp.msgAppV2Decoder.decode.spec (GF := GF) (hG := hG) := by
   intro Sz dec r frm to cst Rd B rs
   wp_start as ⟨Hdec, #Hrf, HRd, #HC⟩
@@ -300,7 +301,7 @@ theorem rafthttp.msgAppV2Decoder.decode.wp_proof
         · iframe; ipureintro; rw [hjz, ← Hpsl]; simp
         (try wp_auto)
         obtain ⟨-, -, ec, hecm, hecu, hecb⟩ := id He0
-        have wpUE := wp_MustUnmarshalMessage pbEntryC (pbRegistryOk _ pbEntryC_reg) «$r0_ptr» (slice.slice buf w8 (W64 0) (W64 sz)) eb (DFrac.own 1)
+        have wpUE := wp_MustUnmarshalMessage pbEntryC hEnt «$r0_ptr» (slice.slice buf w8 (W64 0) (W64 sz)) eb (DFrac.own 1)
           ec trivial (by simpa using hecu) trivial (by simpa using hecb)
         simp only [pbEntryC_ty, pbEntryC_blank, pbEntryC_decC, pbEntryC_modelOf, pbEntryC_C] at wpUE
         iapply wp_fupd
@@ -367,7 +368,7 @@ theorem rafthttp.msgAppV2Decoder.decode.wp_proof
         · iframe; ipureintro; rw [hjz, ← Hpsl]; simp
         (try wp_auto)
         obtain ⟨-, -, ec, hecm, hecu, hecb⟩ := id He0
-        have wpUE := wp_MustUnmarshalMessage pbEntryC (pbRegistryOk _ pbEntryC_reg) «$r0_ptr» mb eb (DFrac.own 1)
+        have wpUE := wp_MustUnmarshalMessage pbEntryC hEnt «$r0_ptr» mb eb (DFrac.own 1)
           ec trivial (by simpa using hecu) trivial (by simpa using hecb)
         simp only [pbEntryC_ty, pbEntryC_blank, pbEntryC_decC, pbEntryC_modelOf, pbEntryC_C] at wpUE
         iapply wp_fupd

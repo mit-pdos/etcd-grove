@@ -680,7 +680,8 @@ EXTRA_IMPORTS = {"--consistency": ["Perennial.Proof.strings.Link"],
                  "--raft": ["Perennial.Proof.time.Link", "Perennial.Proof.strings.Link",
                             "Perennial.Proof.sync.atomic.Link"],
                  # (fmt stage 1, 2026-11-24) Perennial's `strings.Join` (raft's `strings.Join`, `=` callee)
-                 "--raft-tla": ["Perennial.Proof.strings.Link"],
+                 # (#37 S5, 2026-12-03) `pbEntryC_codecOk` (`raftpb.Entry`'s `PbCodecOk`, `=` callee, as `--raft`'s)
+                 "--raft-tla": ["Perennial.Proof.strings.Link", "RaftTla.Proof.go_etcd_io.raft.v3.PbEntryCodecOk"],
                  "--raft-witness": ["Perennial.Proof.strings.Link"],
                  # (prove-ps2-rqb, 2026-11-22) Perennial's `math.Float64bits` (zap's `Float64`, `=` callee)
                  "--client": ["Perennial.Proof.math.Link"],
@@ -769,11 +770,18 @@ EXTRA_IMPORTS["--k8s-etcd3"] += ["Proof.go_etcd_io.etcd.client.v3.ClientPutGet",
                                  "Proof.go_etcd_io.etcd.client.v3.LinkMembers"]
 # (the import tiers, 2026-11-18) the linking modules whose laws (`=*_law_holds`) the modes' proofs take
 EXTRA_IMPORTS["--k8setcd3"] += ["Proof.go_etcd_io.etcd.client.v3.ClientPutGet"]
+# (#37 S5, 2026-12-03) `pbEntryC_codecOk` (`raftpb.Entry`'s `PbCodecOk`, an `=` callee of `limitSize`,
+# `entsSize`, `raft.appendEntry`, over this Link's `Entry.PbModel*` results); not RaftNoAx's (its raft calls
+# `EntrySize`/`CloneEntry`, and the main tree's module would clash with the part's `InvProto`)
+if ALIAS is None:
+    EXTRA_IMPORTS["--raft"] += ["Proof.go_etcd_io.raft.v3.PbEntryCodecOk"]
 # K5: the in-process client's laws (`=k8s.inProcEtcd_laws_law_holds`, newStore)
 EXTRA_IMPORTS["--k8setcd3"] += ["Proof.k8s_io.apiserver.pkg.storage.etcd3.InProcLinked"]
 # (#26, 2026-11-24) `bytes.Buffer`'s `Write` and `Bytes` proved over Perennial's (`=_root_.Perennial.bytes.*`)
 EXTRA_IMPORTS["--k8setcd3"] += ["Perennial.Proof.bytes.Link"]
 EXTRA_IMPORTS["--server"] += ["Proof.bytes.BufferLinked"]
+# (#37 S5, 2026-12-03) `raftpb.Entry`'s proved `PbCodecOk` (the `msgAppV2` codec's `=pbEntryC_codecOk_linked`)
+EXTRA_IMPORTS["--server"] += ["Proof.go_etcd_io.raft.v3.PbEntryCodecOkLinked"]
 # (bootstrap restart S1, 2026-11-29) walpb's `Snapshot.GetIndex` (no callees), which
 # `newestSnapshotEntry` takes (`=` callee)
 EXTRA_IMPORTS["--server"] += ["Proof.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot__GetIndex"]

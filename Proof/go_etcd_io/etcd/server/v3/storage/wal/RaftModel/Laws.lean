@@ -61,16 +61,16 @@ structure WalPbLaws (P : WalPbIn GF) (Mr : WalMarshal) (U : WalUnmarshal) : Prop
   encState : ∀ hs, (Mr.encState hs).length < 2 ^ 32
 
 /-- **The raftpb instance's laws.** -/
-theorem walPb_laws : WalPbLaws (walRaftP (GF := GF)) walRaftMr walRaftU where
+theorem walPb_laws (hEnt : PbCodecOk (pbEntryC (GF := GF))) : WalPbLaws (walRaftP (GF := GF)) walRaftMr walRaftU where
   nil := walRaftP_nil
   zero := walRaftP_zero
   mustSync := walRaftP_mustSync
   isEmpty := walRaftP_isEmpty
   getIndex := walRaftP_getIndex
   getTerm := walRaftP_getTerm
-  marshalEnt := walRaftP_marshalEnt proto.MarshalPb.wp_proof
-  size := walRaftP_size proto.SizePb.wp_proof
-  unmarshalEnt := walRaftP_unmarshalEnt proto.UnmarshalPb.wp_proof
+  marshalEnt := walRaftP_marshalEnt hEnt proto.MarshalPb.wp_proof
+  size := walRaftP_size hEnt proto.SizePb.wp_proof
+  unmarshalEnt := walRaftP_unmarshalEnt hEnt proto.UnmarshalPb.wp_proof
   uOk := walRaftU_ok
   snapCoh := walRaftU_snapCoh
   createOk := walRaftMr_createOk
