@@ -95,8 +95,8 @@ type, lines 171-175; CallMethodsWithLegacySemantics, `v2_options.go`:237-255):
     addressable struct (1147); not a non-pointer argument of Marshal (`arshal.go`:232-240, copied:
     forcedAddr), nor a field of one, nor an `any`'s value (`arshal_any.go`:51,
     `arshal_default.go`:1846). The emitted code: `jenc_T(b, v, d)` for a copy, and for the types
-    whose encoding depends on it (`Schema.sensitive`) `jencA_T(b, p, d)`, the method called on the
-    real location. A nil pointer is null, never a call (the pointer arshaler, above). The
+    whose encoding depends on it (`Schema.sensitive`, which also holds by READS) `jencA_T(b, p, d)`,
+    the method called on the real location. A nil pointer is null, never a call (the pointer arshaler, above). The
     method's error fails Marshal (line 238-246); its output is written as encoding/json's
     Encoder.WriteValue writes it (line 248; `jsontext/encode.go`:527-552): an error if it is not one
     valid JSON value (nil and empty among them) or nests beyond 10000 with the containers around it,
@@ -118,6 +118,18 @@ type, lines 171-175; CallMethodsWithLegacySemantics, `v2_options.go`:237-255):
   - The text methods (MarshalText, AppendText, UnmarshalText) are accepted only where shadowed:
     MarshalText/AppendText with a value-receiver MarshalJSON (wrapped by it, lines 230-254, never
     falling back), UnmarshalText with an UnmarshalJSON (lines 337-341).
+
+READS (which memory the encoder reads; `v2/arshal_default.go` makeStructArshaler reads a struct's
+encoded fields one by one, `va.Field(f.index0)`/`fieldByIndex`, and nothing else of it: not its
+unexported fields, nor its `json:"-"` or dominated ones). Where the value has an address (a pointee, a
+slice element, a field of an addressable struct, a Marshal argument of pointer type), the codec reads
+the same: a struct type whose copy would read more (`Schema.exact` false: an unexported, ignored or
+dominated field, an embedded pointer no encoded field is reached through), or that has such a field
+type, is `Schema.sensitive`, and is encoded at its address (`jencA_T(b, p, d)`, its fields read as
+`p.F`), never copied (`*p`). A copy is made only where Go encodes a copy (a non-pointer Marshal
+argument, an `any`'s value: the program's own copy) or of a struct that is exact (the same memory).
+So a field the encoder does not read may be written concurrently with Marshal (protobuf's `sizeCache`
+or `state`), as with real encoding/json, and the codec reads no cell real encoding/json does not.
 
 REFUSED, by `Schema` (exit status 2, every reason printed, naming the type and field):
 float32, float64 (their formatting and parsing are not reproduced); complex, chan, func (an
@@ -215,7 +227,8 @@ jencAny's default is stuck: not modelled) and, per root T:
     case T: `jenc_T(make([]byte, 0), v, 0)`, nil and the error on an error;
   - `func (*T) JSONModelMarshalPtr(v any) ([]byte, error)`: for v of dynamic type exactly *T,
     jsonMarshal's case *T: nil gives `null`, else the pointee's encoding, addressable
-    (`jencA_T(.., x, 0)`) where that matters (`Schema.sensitive`), else `jenc_T(.., *x, 0)`; the
+    (`jencA_T(.., x, 0)`) where that matters (`Schema.sensitive`: OWN METHODS, READS), else
+    `jenc_T(.., *x, 0)`; the
     model asserts this method first, since a nil *T has T's value-receiver method too, which Go's
     wrapper would dereference;
   - `func (*T) JSONModelUnmarshal(data []byte, v any) error`: for v of dynamic type exactly *T, the
@@ -372,6 +385,7 @@ class Schema:
                 self.reasons.append(f"type {self.t[i]['string']}: its generated name {n} collides")
             self.idents[i] = n
         self._sens = {}
+        self._exact = {}
         if self.reasons:
             raise JsonRefused(self.reasons)
 
@@ -725,11 +739,12 @@ class Schema:
         self.closure.append(i)
 
     def sensitive(self, i):
-        """Whether type i encodes differently addressable (`jencA_`) and not (`jenc_`): it has a
-        pointer-receiver MarshalJSON (called only on an addressable value, `arshal_methods.go`
-        `needAddr && va.forcedAddr`), or it is a struct encoded by default with such a field
-        reached without an embedded pointer (a struct's fields inherit its addressability;
-        pointees and slice elements are always addressable)."""
+        """Whether type i is encoded at its address (`jencA_`) wherever it has one, not from a copy
+        (`jenc_`): it has a pointer-receiver MarshalJSON (called only on an addressable value,
+        `arshal_methods.go` `needAddr && va.forcedAddr`), or it is a struct encoded by default with
+        such a field reached without an embedded pointer (a struct's fields inherit its
+        addressability; pointees and slice elements are always addressable), or a struct encoded by
+        default a copy of which reads memory encoding/json's encoder does not (not `exact`: READS)."""
         if i in self._sens:
             return self._sens[i]
         self._sens[i] = False
@@ -737,8 +752,44 @@ class Schema:
         if self.menc.get(i) == "ptr":
             r = True
         elif i not in self.menc and self.t[i]["kind"] == "struct":
-            r = any(self.sensitive(f.typ) for f in self.fields[i] if not any(s.kind == "eptr" for s in f.steps))
+            r = (not self.exact(i) or
+                 any(self.sensitive(f.typ) for f in self.fields[i] if not any(s.kind == "eptr" for s in f.steps)))
         self._sens[i] = r
+        return r
+
+    def exact(self, i):
+        """Whether a copy of a value of struct type i (encoded by default) reads no memory
+        encoding/json's encoder does not read of it at its own level (READS): every leaf of its
+        by-value embedding tree (a field; an embedded struct without a JSON name is walked instead)
+        is a field the codec encodes, or an embedded pointer one of them is reached through (read to
+        test nil), or an embedded empty struct (no memory). Not exact: a struct with an unexported
+        field, a `json:"-"` one, an unexported embedded non-struct, a field dropped by name
+        dominance, or an embedded pointer no encoded field is reached through. (An encoded field of
+        a struct type that is not exact makes i `sensitive` by that field.)"""
+        if i in self._exact:
+            return self._exact[i]
+        read = {tuple(s.fi for s in f.steps) for f in self.fields[i]}
+        through = {p[:n] for p in read for n in range(1, len(p))}
+
+        def walk(ti, pre):
+            for fi, fd in enumerate(self.t[ti]["fields"]):
+                p = pre + (fi,)
+                if p in read:
+                    continue
+                if fd["type"] < 0:
+                    return False  # a type the dump does not describe: never one the codec reads
+                tid, isptr = self.indirect(fd["type"])
+                if p in through:
+                    if isptr or walk(tid, p):
+                        continue
+                    return False
+                if fd["embedded"] and not isptr and self.t[tid]["kind"] == "struct" and not self.t[tid]["fields"]:
+                    continue
+                return False
+            return True
+
+        r = walk(i, ())
+        self._exact[i] = r
         return r
 
     # -- names -----------------------------------------------------------------------------
@@ -964,7 +1015,8 @@ def gen_encoder(S, i):
             what = "by its MarshalJSON method (pointer receiver: called on an addressable value)"
         else:
             body = struct_enc_body(S, i, "p", True)
-            what = "at *p (addressable: its fields' pointer-receiver MarshalJSON methods are called)"
+            what = ("at *p (addressable: only its encoded fields are read, in place; their "
+                    "pointer-receiver MarshalJSON methods are called)")
         out += [f"// jencA_{I} appends the encoding of the {g} {what}.",
                 f"func jencA_{I}(b []byte, p *{g}, d uint64) ([]byte, error) {{"]
         out += ["\t" + l for l in body] + ["}", ""]
