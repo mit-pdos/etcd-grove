@@ -199,6 +199,27 @@ theorem ps_eq [GooseExts] (U : BootURLs) (token : GoString) (h : initMapOk U tok
   · exact hsorted.imp (fun h => Nat.le_of_lt h)
   · exact hperm
 
+/-- (bootstrap restart S5, 2026-12-03) **`bootGo.ps` is ascending** (`members`' merge sort by id, no
+premise): with distinct ids (`initMapOk`'s, or a caller's `Nodup`) strictly so, `idsSorted`'s order. -/
+theorem ps_sorted_le [GooseExts] (U : BootURLs) (token : GoString) :
+    (ps U token).Pairwise (fun a b : w64 => a.toNat ≤ b.toNat) := by
+  unfold ps members
+  rw [List.pairwise_map]
+  exact List.Pairwise.imp (fun h => by simpa using h)
+    (List.pairwise_mergeSort (le := fun a b : apply.MemberM => decide (a.id.toNat ≤ b.id.toNat))
+      (fun a b c hab hbc => by simp only [decide_eq_true_eq] at *; omega)
+      (fun a b => by simp only [Bool.or_eq_true, decide_eq_true_eq]; omega) _)
+
+/-- (bootstrap restart S5, 2026-12-03) **`bootGo.ps` with distinct ids is strictly ascending**. -/
+theorem ps_sorted [GooseExts] (U : BootURLs) (token : GoString) (hnd : (ps U token).Nodup) :
+    (ps U token).Pairwise (fun a b : w64 => a.toNat < b.toNat) := by
+  have h := (ps_sorted_le U token).and hnd
+  refine h.imp ?_
+  rintro a b ⟨hle, hne⟩
+  rcases Nat.lt_or_eq_of_le hle with h | h
+  · exact h
+  · exact absurd (BitVec.eq_of_toNat_eq h) hne
+
 /-- **`bootGo.cid` is `genID()`'s.** -/
 theorem cid_eq [GooseExts] (U : BootURLs) (token : GoString) (h : initMapOk U token)
     (ids : List w64) (hids : membership.idsSorted (membership.memOfList (entries U token)) ids) :

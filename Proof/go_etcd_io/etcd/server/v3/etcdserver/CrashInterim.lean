@@ -144,7 +144,11 @@ backend's `members` bucket, the first `i` conf changes' only, `bootOkR` claims a
 abbrev bootstrapCrashContract.law : Prop :=
   ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
     (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) (ps : List w64),
-    γ.vs = ps → ps ≠ [] → ps.Nodup → W64 0 ∉ ps → id ∈ ps → srvBootLogOk ps γ.boot →
+    γ.vs = ps →
+    -- (bootstrap restart S5, 2026-12-03, the coordinator's decision) the members Go's peers, as
+    -- `bootstrap.specRestart` takes them: sorted (`bootGo.ps_sorted`), the order `Members()` answers in
+    γ.vs = bootGo.ps U cfg.InitialClusterToken' →
+    ps ≠ [] → ps.Nodup → W64 0 ∉ ps → id ∈ ps → srvBootLogOk ps γ.boot →
     -- (B3, bootstrap restart S5, 2026-12-03, the coordinator's decision) at Go's id, not one of raft's local
     -- targets (`bootstrap.specRestart`'s and the first start's `bootGo.idRaftOk`, from the deployment)
     id = bootGo.id cfg U → bootGo.idRaftOk cfg U →
