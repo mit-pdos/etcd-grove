@@ -151,8 +151,9 @@ abbrev RawNode.ProposeConfChange.spec : Prop :=
       -- (raft-entsize §3, [r3e]) the conf change at its content `cc` (its unknown fields pinned),
       -- of model `o`, its size within the cluster's bound on proposed data, if any; given back at
       -- its model
+      -- (#37 S5, 2026-12-03, ledger) and below `2^48` if none (`proto.MarshalConfChangeV2`'s premise)
       "Hc" ∷ ccPtsCC c dq cc ∗
-      "%Hmd" ∷ ⌜cc.model = o ∧ ∀ b, γ.maxData = some b → ccSize cc + 64 ≤ b⌝ ∗
+      "%Hmd" ∷ ⌜cc.model = o ∧ ccSize cc + 64 ≤ γ.maxData.getD (2 ^ 48)⌝ ∗
       -- (2026-10-27) the proposal tracked under its key (until then `CCAllowed γ o`, a change the
       -- cluster's policy admits)
       "Harg" ∷ ccPropArg γ o }}

@@ -83,7 +83,8 @@ private abbrev node.ProposeConfChange.specRaw : Prop :=
       -- (out_size C3, P5) the change at its content, of model `o`, its encoding within the bound on
       -- an entry's bytes when the cluster bounds proposed data
       ccPtsCC c dq cc ∗
-      ⌜cc.model = o ∧ (γ.raft.maxData.isSome = true → ccSize cc + 64 ≤ entBytesMax)⌝ ∗
+      ⌜cc.model = o ∧ (γ.raft.maxData.isSome = true → ccSize cc + 64 ≤ entBytesMax) ∧
+        ccSize cc < 2 ^ 48⌝ ∗
       -- (2026-10-27) the proposal tracked under its key (`ccPropArg`; until then
       -- `CCAllowed γ.raft o`, a change the cluster's policy admits)
       ccPropArg γ.raft o }}
@@ -114,11 +115,12 @@ private theorem node.ProposeConfChange.wp_raw
     node.ProposeConfChange.specRaw (GF := GF) (hG := hG) := by
   intro γ id n c o cc dq ctx cd γc N HNo Htr
   wp_start as ⟨#Hnode, #HnodeA, #Hctx, Hc, %Hcc, Harg⟩
-  obtain ⟨Ho, Hcsz⟩ := Hcc
+  obtain ⟨Ho, Hcsz, Hc48⟩ := Hcc
   wp_auto
   ihave Hc : ccPtsCCo c dq (some cc) $$ [Hc]
   · simp only [ccPtsCCo]; iexact Hc
-  wp_apply wp_confChangeToMsg c (some cc) dq γ.raft.maxData.isSome $$ [$Hc] as %ml %bs ⟨Hc, Hm, %Hbs⟩
+  wp_apply wp_confChangeToMsg c (some cc) dq γ.raft.maxData.isSome (fun _ h => by cases h; exact Hc48)
+    $$ [$Hc] as %ml %bs ⟨Hc, Hm, %Hbs⟩
   · ipureintro; intro hs cc' h; cases h; exact Hcsz hs
   ihave Hc := ccPtsCCo_own c dq (some cc) $$ Hc
   simp only [Option.map_some, Ho] at Hbs ⊢
@@ -196,12 +198,18 @@ private theorem node.wp_ProposeConfChange_impl
   have Hcsz : γn.raft.maxData.isSome = true → ccSize cc + 64 ≤ entBytesMax := fun hs => by
     rw [Hγr] at hs
     obtain ⟨b, hb⟩ := Option.isSome_iff_exists.1 hs
-    have := Hmd b hb; have := (Hmb b hb).1
+    have := Hmd; have := (Hmb b hb).1
+    rw [hb, Option.getD_some] at Hmd
     simp only [entBytesMax]; omega
+  -- (#37 S5) below `2^48` either way (`proto.MarshalConfChangeV2`'s premise)
+  have Hc48 : ccSize cc < 2 ^ 48 := by
+    cases hm : γn.raft.maxData with
+    | none => rw [Hγr] at hm; rw [hm, Option.getD_none] at Hmd; omega
+    | some b => rw [Hγr] at hm; have := (Hmb b hm).1; rw [hm, Option.getD_some] at Hmd; omega
   iapply (hP γn id n c o cc dq ctx cd γ N Hf0 (by rw [Hγr]; exact Htr)) $$ [Hcc Hau]
   · iframe Hinit Hrn HnodeA Hctx Hcc
     isplitr
-    · ipureintro; exact ⟨Ho, Hcsz⟩
+    · ipureintro; exact ⟨Ho, Hcsz, Hc48⟩
     unfold ccPropArg
     iintro %bs %Hm
     by_cases Hf : Filler (confChangeEntryType (some o)) bs

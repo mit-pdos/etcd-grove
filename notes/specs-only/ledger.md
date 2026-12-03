@@ -8,6 +8,41 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-03: `proto.MarshalConfChangeV2` takes `ccSize < 2^48`, carried up to raft's `ProposeConfChange` (folded into its `maxData` conjunct); raftpb `ConfChangeV2.PbModelSize` leaves the changes fresh and `PbModelAppend` succeeds cached with them (#37 S5, helper pb37-h-cc2)
+
+- **Spec.** `Spec/google_golang_org/protobuf/proto/MarshalConfChangeV2.lean` (the trust-boundary axiom, to be
+  proved); `Spec/go_etcd_io/raft/v3/raftpb/MarshalConfChange.lean`, `Spec/go_etcd_io/raft/v3/confChangeToMsg.lean`
+  (theorems; callers `confChangeToMsg`, then `raft.appliedTo`, `RawNode.ProposeConfChange`,
+  `node.ProposeConfChange`); `Spec/go_etcd_io/raft/v3/{RawNode,node}__ProposeConfChange.lean` (raft's API, in
+  `Spec/go_etcd_io/raft/v3/Api.lean`'s bundle; no verified main-tree caller); `Spec/go_etcd_io/raft/v3/raftpb/
+  ConfChangeV2__PbModel{Size,Append}.lean` (theorems; no proved caller until `proto.MarshalConfChangeV2`'s
+  proof). SpecPlan: `node__ProposeConfChange`, `RawNode__ProposeConfChange`, `confChangeToMsg` carry no size
+  conjunct at all (neither the `maxData` bound nor this one); unchanged.
+- **Defect.** The axiom claims `Marshal` returns the encoding and `nil` for every content, with no size
+  premise (the generic `proto.MarshalPb` takes `size c < 2^48`). A `ConfChangeV2`'s changes are frozen
+  (`ccsRO`, persistent), so in the logic its `Changes` slice may repeat one pointer `2^62` times; the model's
+  `PbModelSize` then wraps and its `append` past `MaxInt` panics. True of real programs only through the
+  finiteness of memory (such a slice needs `2^65` bytes), which the logic does not know: false over the model.
+  `ConfChangeV2`'s cached `PbModelAppend` (what `Marshal` calls after an uncached size) was specified as
+  possibly failing, so even the bounded case was not provable.
+- **Evidence.** Proposal (coordinator issue #37, comment 7374751193), caller map 7374827898; the decision
+  "raft's `pbMsg` with a size-cache flag", its `MarshalConfChangeV2` bullet.
+- **Change.** (1) The axiom's statement takes `ccSize (.v2 t chs ctx uf) < 2^48` (as `MarshalPb`), and is then
+  proved over the protobuf model. (2) `raftpb.MarshalConfChange.spec` and `confChangeToMsg.spec` take
+  `∀ cc, oc = some cc → ccSize cc < 2^48`. (3) `RawNode.ProposeConfChange.spec` and `node.ProposeConfChange.spec`:
+  the conjunct `∀ b, γ.maxData = some b → ccSize cc + 64 ≤ b` becomes `ccSize cc + 64 ≤ γ.maxData.getD (2^48)`
+  (the sized case is unchanged, since the cluster's bound is at most `2^31`; unsized, the change is below
+  `2^48`). (4) `ConfChangeV2.PbModelSize.spec` gives back `cc2PtsCF l dq c (decide (cached = false ∧ cc2Size c <
+  2^63))` (each change's `ccsFresh` when uncached and bounded) where it gave `cc2PtsC`; `ConfChangeV2.PbModelAppend
+  .spec` takes `cc2PtsCF l dq c fr` and its failure disjunct becomes `cached = true ∧ fr = false ∧ err ≠ nil`
+  (stronger posts; at `fr = false` the pre is the old one). Parts: RaftTla regenerated; RaftNoAx and KvRaft keep
+  their copies of (2)-(3) without the premise (their `MarshalConfChangeV2` is proved code that needs none, and
+  kvraft's `confLaw` could not supply it). RaftWitness: unchanged, its own `proto.MarshalConfChangeV2` axiom
+  is as false (its `ownCCV2` hides the unknown fields, so no `ccSize` can be stated over its vocabulary): left
+  open, `notes/decisions.md`.
+- **Decision.** coordinator-E, 2026-12-03 (#37 comment 7385129039, item 1): approved, folded into the existing
+  conjunct; stop if a top-level statement's text would change.
+
 ## 2026-12-03: raftpb `SnapshotMetadata`, `Snapshot` and `Message` `PbModelSize` leave a frozen level fresh and refuse a cached call without the witness; their `PbModelAppend`s take the witness when cached and always succeed (#37 S5, helper pb37-h-msgcar)
 
 - **Spec.** `Spec/go_etcd_io/raft/v3/raftpb/{SnapshotMetadata,Snapshot,Message}__PbModelSize.lean` and
