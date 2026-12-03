@@ -1294,3 +1294,34 @@ its one `sorry` (the comment beside it gives the plan: `srvCrashImage_splitK`, `
 - Checked: `etc/lean-check.py -a` with 0 errors; leaf build 20261203-025722-3759012 (exit 0); `etc/tcb-report.py --check`
   in the commit message. The sorries are P4's restart arm and A (`etcdBootCOff_holds`), as before; no axiom, opaque or
   premise added.
+
+## P4-32 (2026-12-03, agent P4-32 of etcd-grove-03): STOPPED before Lean: the restart arm lacks two sources
+
+**START HERE.** No Lean changed. The restart arm's `sorry` (`MemberCrashBoot.lean`, the second arm of `icases Hb`)
+cannot be closed from what the arm has, for two reasons found while checking its plan against the statements:
+1. **`HbootC` has no source.** `NewServer.specArmC_distK`'s precondition takes `#HbootC ∷ bootstrapCrashContract cfg U
+   γ id N dir` (`NewServerDistCanonical.lean:400`). Nothing in P4's context gives it: `wp_bootstrap_dist`
+   (`bootstrap.specDist`) is the first start only (`wal.bootRes cfg`, post `bootOk`); `bootstrapCrashContract.law`
+   (`CrashInterim.lean:140`) is a statement, not an axiom ("false of the pinned code": its header), and not a P4
+   hypothesis; `memberRestartBoot`, `srvCrashImage(At)` and `memberClOk` do not carry it; no module under
+   `Proof/github_com/` mentions it. (The first arm got `bootstrapContract` from `wp_bootstrap_dist` via
+   `bootPremiseDist_of_specDist`; there is no crash analogue.)
+2. **The lessor name `γl` cannot be met.** `hML` allocates `γl` (`lessorSlot_allocH`) before `nsStepC true γl …`, whose
+   success post is `memberBuiltLK true … γl`, which asks `mvcc.api.mvccLeases E.γ = γl`. The fresh arm takes `γl`
+   and gives that tie (`NewServerDistCanonical.lean:297`); `specArmC_distK` takes no `γl` and its post gives only
+   `γn.N = srvNet γ ∧ γn.dir = dir ∧ envAgree E E₀ ∧ E.authOn = false ∧ (A', D') …`; `envAgree` does not mention
+   `E.γ`, and `E₀` (from `hboot`'s restart arm) is unrelated to `γl`.
+- Everything else in the plan has a source (checked by reading the statements): `srvCrashImage_splitK` →
+  `srvKeepRestart_alloc` (`£ 2` from `Hlc3`, key `srvKeyR ρo γm D` by `srvKeyR_at`) → `Hclose` at the booted arm
+  (`£ 1 ∗ token γb`, `token γt`); `specArmC_distK`'s pure premises from `memberRestartBoot`'s first row, `restartNames`,
+  `Hγb.2`, the first arm's deployment facts; `Pre` from the split; the post: `isServerBuiltC .off … (rnWalTokLM true …)`
+  is `srvBuiltRC … (rnWalTokLK …) ∗ srvStop.slot` (`AuthCompRows.lean:304`; check `rnWalTokLM true` unfolds to
+  `rnWalTokLK`) with `srvStop.slot_intro` on the post's `srvStop.keep`; `srvLeaseRd` by `srvLeaseRd_of_srvInvAt`;
+  `x₀ := restartKV ρ.rd.kv A'`, `c₀ := 0`, `at₀` the post's.
+- **Proposals (for etcd-grove-03):** (1) a source for the crash contract: a P4 hypothesis at the trust boundary's
+  statement (`bootstrapCrashContract.law`, or a dist crash spec of `bootstrap` from which it follows, as
+  `bootPremiseDist_of_specDist` for the first start), passed by the linking module; it is false of today's pin, so
+  this is a decision about the trust base, not a form. (2) `γl` existential in `nsStepC`'s success post (and
+  `serveStepC`/`MainLogger.wp_runC` at that `γl`), with the lessor slot allocated inside the fresh arm only; the
+  restart's `γl := mvccLeases E.γ`. Both change internal statements (`nsStepC`, `member_crash_boot`'s hypotheses).
+- `clusterStartDCC` (task's optional item) not started.
