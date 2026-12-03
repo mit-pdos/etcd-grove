@@ -2346,3 +2346,29 @@ facts, else W1.
   `KeepB` (e.g. a fraction of a ghost "open" flag that the third side excludes) — the same coupling as (b).
   Recommendation: (a), since the crash handler, not the closer, is where the file is needed after a crash in the
   window, and the slot's move to `KeepBc` can take it from the invariant.
+
+## K-20 (2026-12-03, agent K-20 of etcd-grove-03): option (a) applied, the backend built; `hB` written, NOT green, NOT committed (context stop)
+
+**START HERE.** All Lean is in `/shared/tmp/p4/k-20-wip.patch` (`git apply` on `b07bd65493`); nothing of it is
+committed (the coordinator's rule: commit only a green state). `bk/` = `Proof/go_etcd_io/etcd/server/v3/storage/backend/`,
+`cr/` = `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/`.
+- **(a), done, built** (build 20261203-115444-2443611 of `bk/backend__Close`, `RegSnap`, `backend__Snapshot`,
+  `CommitK`, `NewAlloc`: green; no other module yet): `bk/CrashLaws.lean` `dbFileDurC i0 D := onFs (fileHoldsMDurC i0 D)`;
+  `cmtBodyK`'s third side `recTok γ ∗ ∃ Dl Dn, dbFileDurC i0 Dn ∗ KB Dl Dn`; `bClosedM γ (some i0) _ := onFs (boltIno γ i0)`
+  (plain arm unchanged); `kvGlue_DB__CloseK` runs bbolt's `Close.specC` with `Q := True` and its commit puts the file
+  (`Dn = C`) with the token and payload into the invariant. `StopShutdown.lean:726` and `runner__shut` are plain mode
+  (they `bPath_join` a `bClosed`), so unaffected; `Cleanup`/`recoverSnapshot` pass `bClosedM` through: confirm in the full build.
+- **`hB`, written, 5 errors** (`cr/BackendKeep.lean`, `systemd-run … etc/lean-check.py -a`): `KeepB` gains `£ 1` (the
+  invariant's content, bbolt's record, is not timeless, and the law has no credit: `memberKeepR_crash_law_holds` uses both
+  of its own; the future producer of `KeepB` supplies it — **form decided by K-20, report it**); new `srvKB_at` (payload
+  at either datum), `memberBackend_phase2` (KeepBc's second phase, at any `D`; `memberBackend_law_KeepBc` now calls it),
+  `memberBackend_law_KeepB` (phase 1 as K-19's plan: `nameCrash_crash`, open `cmtInvKc` with the credit, token refutes
+  crashed, close on crashed, then `backend.dbCrash` or `fileHoldsMDurC_crash`, `fileHoldsMDurC_dur`, phase 2).
+  Errors, first first: (1) `srvKB_at`'s four `omega`s (lines 101-106) fail: inspect the goal (`--goal 101`) after
+  `rcases hD with rfl | rfl` (substitution direction / the `iexists` witness); (2) line 165: the `letI … ⊢ …` statement of
+  `memberBackend_phase2` does not parse (`expected ';' or line break` at `:= by`): give `srvKB` its instance otherwise
+  (e.g. `@srvKB … ⟨G, etcd_dist.atCtx L⟩ k D D`, or a section `letI` via a local `abbrev`); (3), (4) the two
+  `iapply memberBackend_phase2` follow from (2). Nothing past them is checked yet.
+- **Not done:** the slot's move `KeepB → KeepBc` taking the file out with `token γt` (KeepB/KeepBc are still binders of
+  theorem A, so no Lean site exists yet; it will also need to refute the two record sides of `cmtBodyK`, e.g. by
+  `recTok`'s holder); full build, TCB `--check`, tier check, commit, STATUS entry.
