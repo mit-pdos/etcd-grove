@@ -50,8 +50,6 @@ entry Perennial.EtcdGrove.EtcdServer.monitorClusterVersions.wp_proof 3:Ψ:produc
 entry Perennial.EtcdGrove.membership.RaftCluster.Recover.wp_proof 7:Φ:GoString×GoString→IPropGF  `dlIs`'s, as backend.Snapshot's
 entry Perennial.EtcdGrove.schema.membershipBackend.MustReadMembersFromBackend.wp_proof 7:Φ:GoString×GoString→IPropGF  `dlIs`'s, as backend.Snapshot's
 entry Perennial.EtcdGrove.schema.membershipBackend.MustSaveMemberToBackend.wp_proof 7:Φ:GoString×GoString→IPropGF  `dlIs`'s, as backend.Snapshot's
-entry Perennial.EtcdGrove.storage.OpenBackend.wp_proof 7:Φ:GoString×GoString→IPropGF  `dlIs`'s, as backend.Snapshot's
-entry Perennial.EtcdGrove.storage.OpenBackend.wp_proof 3:Qc:produced1/consumed0  (G1 (β), 2026-11-29; review notes/axiom-review/openbackend-crash.md) an artifact of the walk's uncorrelated `match`es on the one user-chosen mode `md`: the pre's `newFileM … Qc md` (backend/InvNew.lean:197-201) and the post's `openOutM … Qc md` (storage/InvOpen.lean:142-145) are two stuck matches, each walked as the union of its alternatives, so the walk pairs the pre at `.plain` with the post at `.crash`. Per mode: `.plain` names `Qc` on neither side (`fileHolds`; `⌜noFsync = false⌝ -∗ dbOpts`); `.crash i0 KB` consumes it in the pre (the caller's `AU <{ onFs (fileHoldsMDurC i0 D) }> … <{ ⌜True⌝, COMM Qc }>`, a non-persistent update committed once: the walk counts it, through `atomic_update` > `atomic_acc`) and produces it once in the post (`cmtInvK … ∗ Qc`): 1 for 1. The proved `backend.New.spec` (Spec/…/storage/backend/New.lean:36-66, `New.wp_proof` sorry-free) has the same pre `newFileM … Qc md` and post `newOutM … Qc md` (InvNew.lean:206-209, crash: `cmtInvK ∗ Qc`), which `OpenBackend` wraps in a goroutine
 entry Perennial.EtcdGrove.auth.NewAuthStore.wp_proof 7:Φ:GoString×GoString→IPropGF  `dlIs`'s, as backend.Snapshot's
 entry Perennial.EtcdGrove.auth.NewAuthStore.wp_proof 3:Pre:produced2/consumed1  as v3alarm.NewAlarmStore's: Pre is bound in the produced `authApplyOk` → `isAuthStore`; the hook path and the no-lock path are exclusive, so the two productions are one `Pre` on one of them (reason rewritten 2026-11-12, stage B gate triage)
 entry Perennial.EtcdGrove.auth.NewAuthStore.wp_proof 7:RD:IPropGF  the auth store's reader permit: its copies are produced together with the handles that alone use it (`isReqAuth st RD`, `authApplyOk stl RD`, each call consuming a copy and returning it), the Scope's rule 7 first case (§5.1, "`NewAuthStore`'s `RD` inside `isReqAuth`"), which the walk does not recognize through the defined handles
@@ -82,7 +80,6 @@ trunc Perennial.EtcdGrove.etcd_noRefusal
 trunc Perennial.EtcdGrove.grpc_prometheus.ServerMetrics.StreamServerInterceptor.wp_proof
 trunc Perennial.EtcdGrove.metadata.AppendToOutgoingContext.wp_proof
 trunc Perennial.EtcdGrove.snap.NewMessage.wp_proof
-trunc Perennial.EtcdGrove.storage.OpenBackend.wp_proof
 trunc Perennial.EtcdGrove.traceutil.Tracer.Start.wp_proof
 trunc Perennial.EtcdGrove.tracing.Start.wp_proof
 trunc Perennial.EtcdGrove.v3rpc.wp_WithTimeout_weak

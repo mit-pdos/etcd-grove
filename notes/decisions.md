@@ -43278,6 +43278,59 @@ no instance defines it and no proof can make it; only `SizePbFresh` introduces i
   "the encoding or an error"), `ConfState`'s, `SnapshotMetadata`'s and `Snapshot`'s `PbModelSize`/`PbModelAppend`,
   `Message`'s four, `walpb.Snapshot`'s.
 
+## The protobuf boundary's stage S3d, the rest of the encoder side: `PbCodecOk` at `raftpb.Entry`, `ConfChangeV2`, `ConfState`, `SnapshotMetadata`, `Snapshot` (2026-12-03 · #37 · branch `pb37-s3d-enc2/2026-12-03`, helper pb37-h-s3d-enc2)
+
+- **`PbCodecOk` at `pbEntryC`, proved** (`Proof/go_etcd_io/raft/v3/PbEntryCodecOk.lean`, closed over raft's
+  `Link` in `PbEntryCodecOkLinked.lean`; `#print axioms`: propext, Classical.choice, Quot.sound), as
+  `walpb.Record`'s: `Entry.PbModelSize`'s bound `entrySize c < 2^63` moved from a premise of the call into
+  its post (ledger 2026-12-03; the generic `SizePb` takes no bound), `Entry.PbModelIsNil` specified and
+  proved, the round trip `entDecodeC_enc` and the decoded size `entDecodeC_size` (`PbEntryDecSize.lean`).
+  The bound is `entrySize c ≤ 2 * bs.length`, not `walpb.Record`'s `≤ bs.length`: `Type` is an `int32`
+  enum re-encoded sign-extended to 64 bits, so a varint whose low 32 bits are at least `2^31` (at least 5
+  bytes read) re-encodes in 10 (`enumSize_le`); `PbCodecOk`'s `2 * bs.length` covers it. The generic varint
+  facts (`varintSize_val_le`, `varintSize_mono`, `readVarint_size`) moved from walpb's `PbRecordDecSize` to
+  `Proof/google_golang_org/protobuf/proto/WireSize.lean`, which both import (raft may not import the WAL).
+- **`HardState`: not done.** `pbHsC`'s `wire` is `hsDecode bs = some m` with `hsDecode` opaque (its round
+  trip the axiom `hsEncC_ok`), and the proved decoder `hsDecodeC` is not related to it, so `PbCodecOk`'s
+  `PbModelUnmarshal` conjunct (`wire (modelOf c) bs` for the decoded `c`) cannot be shown. It needs S2's
+  step for `HardState`: `hsDecode` defined over `hsDecodeC` (moving the pure decoder below
+  `PbHardState.lean`) and `hsEncC_ok` proved from `Wire.decode_encode` (`hsEnc` is `Wire.encode` of its
+  records), which would also retire that axiom.
+- **`ConfChangeV2`'s four methods** (the previous helper's parked specs; `PbModelSize`'s bound moved into
+  its post as `ConfChange`'s). Size and Append loop over the frozen changes calling `ConfChangeSingle`'s
+  own methods at the same `cached`; Append's cached mode claims only the encoding or a non-nil error (the
+  size-mismatch check against each change's cached size; no cache ghost state, per the brief and the lead).
+  A success shows the prefix right even cached: the check `len(b2) - before == k` makes `k` the
+  encoding's length (`lenCheck`). MergeFrom's loop allocates a fresh `ConfChangeSingle{}` per source
+  change (`ccsDecSt_zero`), merges into it and appends it; Clone as `ConfChange`'s.
+- **`ConfState`, `SnapshotMetadata`, `Snapshot`: `PbModelSize` and `PbModelAppend`.** New encoders at the
+  content (`csEncC`, `metaEncC`, `snapEncC`: S1's `csEncRaw`/`metaEncRaw`/`snapEncRaw` with the nested
+  levels encoded by their own), with `…_unfold` (as the generated append writes them) and `…_length` (the
+  `PbContent.lean` sizes `csSize`/`metaSize`/`snapSize`). `csEncC`, `metaEncC`, `snapEncC` and their length
+  lemmas were rafthttp's (`PerTypeMessage.lean`, S2's message encoder): moved down into raft, unchanged,
+  which rafthttp now imports. `ConfState` has four range loops (unpacked
+  repeated `uint64`s) and a `bool` through `pbcodec.EncodeBool` (new spec and proof in `Net/`). The nested
+  conf state is `csOptCC`'s disjunction (at `dq` with `AutoLeave` unknown, or frozen with it set): each
+  method's spec is over `csPtsCC` at any fraction, so both arms run the same calls. `Snapshot.PbModelAppend`
+  returns the metadata's own error as is (cached only, by the metadata's spec). As `ConfChangeV2`'s, the
+  appends take the size bound (`metaSize`, `snapSize`, `cc2Size` below `2^63`) and the sizes claim it.
+- **The loop facts apart, and a second kernel quirk.** `PbEncLoop.lean` (a defs module, importable since
+  `ConfState`'s specs name `csEncC`) holds the range-loop index facts (`rangeIdx_lt`, `rangeIdx_end`,
+  `rangeIdx_eq`), the running sums (`sizeStep`, `sizeStep1`, `sizeAdd`, `sizeStepBool`) and the length
+  check, each proved outside the long proofs: a `word`/`omega` inside them (the loop index's bound, the
+  final sum, `hms : metaSize mm < 2^63`) again left an auxiliary lemma the kernel refused ("application
+  type mismatch" on `wp_proof._proof_…`), the quirk of "stage S3d, continued"; a standalone lemma avoids it.
+- **The cached-path invariant.** The size proofs generalize `cached = false` into a proposition `Q` before
+  `wp_if_destruct` substitutes `cached`, so the cached and uncached continuations share one proof text
+  whose invariant claims the running sum under `Q`. The size cache is touched in two places per method
+  (the load, the store), each through the `pbMsg` invariant at `pbN`, as the earlier methods; the per-level
+  cache ghost state (pb37-h-cacheghost) will change those two blocks only.
+- **Linking and parts.** All linked in raft's `Link` (`etc/link-lean-first-raft.txt`); the new specs and
+  `PbEncLoop` in `etc/copy-part.py`'s `NOT_NOAX` (RaftNoAx's raftpb has no `PbModel*` methods); the
+  specs naming `PbModelSize`/`PbModelAppend` in `etc/cachedsize-allow.txt` (specs of the methods, no other
+  caller). No `proto` axiom became provable as stated: `MarshalConfChangeV2` still needs the cached append
+  claimed on a fresh level, `SizeMessage`'s and the `Message`/`Snapshot` cached ones the cache ghost state.
+- **Left:** `walpb.Snapshot`'s and `Message`'s encoder methods; `PbCodecOk` at `HardState` (above).
 ## `proto.SizeMessage` without responses (2026-12-03 · #37 · branch `pb37-sizemsg/2026-12-03`, helper pb37-h-sizemsg)
 
 `proto.SizeMessage.spec`'s first form (over `msgPtsC`, nothing said of the result) took any `ms`. It

@@ -13,6 +13,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.backend.NewHooks
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.ValidateCalledInsideApply
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.ValidateCalledInsideUnittest
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.ValidateCalledOutSideApply
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.DefaultBackendConfig
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.New
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.backend__BatchTx
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.backend__Close
@@ -641,6 +642,10 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
+
+theorem wp_DefaultBackendConfig :
+    EtcdGrove.backend.DefaultBackendConfig.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.backend.DefaultBackendConfig.wp_proof
 
 theorem backend.wp_run :
     EtcdGrove.backend.backend.run.spec (GF := GF) (hG := hG) :=
