@@ -364,6 +364,20 @@ theorem ConsensusObj.Size.wp_bounded (l : Loc) (v : ConsensusObj) (o : ObjV) (dq
 
 
 
+/-- The bytes left before the suffix written: `word` with only the facts it needs (inside the
+proof it took 100s, over the whole context). -/
+private theorem sub_len_eq_of_suffix (len iv : w64) (n m : Nat) (hiv : 0 ≤ sint.Z iv)
+    (hlen : 0 ≤ sint.Z len)
+    (hm : m = sint.nat len) (h : sint.nat iv + n = m) (hn : n < 2 ^ 32) :
+    len - iv = W64 (n : Nat) := by
+  word
+
+/-- The index before a field's varint and tag: `word` with only the facts it needs. -/
+private theorem sub_varint_tag_nat (iv : w64) (L : Nat) (hiv : 0 ≤ sint.Z iv) (hL : L ≤ 5)
+    (hge : 1 + L ≤ sint.nat iv) :
+    sint.nat (iv - W64 (L : Nat) - W64 1) = sint.nat iv - L - 1 := by
+  word
+
 set_option maxHeartbeats 4000000 in
 /-- `(*ConsensusObj).MarshalToSizedBuffer(dAtA)`: the encoding written at the end of `dAtA`. -/
 theorem ConsensusObj.MarshalToSizedBuffer.wp_bounded (l : Loc) (v : ConsensusObj) (o : ObjV)
@@ -1143,7 +1157,8 @@ theorem ConsensusObj.MarshalToSizedBuffer.wp_bounded (l : Loc) (v : ConsensusObj
     wp_apply wp_store_slice_index $$ [Hsl] as Hsl
     · iframe; ipureintro; simp only [List.length_append, List.length_take]; word
     rw [show (sint.Z (iv - W64 ((varint o.proId.toNat).length : Nat) - W64 1)).toNat
-        = sint.nat iv - (varint o.proId.toNat).length - 1 by word,
+        = sint.nat iv - (varint o.proId.toNat).length - 1 from
+        sub_varint_tag_nat _ _ Hiv.1 hvl hge,
       prepend_set _ _ _ _ (by omega) (by omega)]
     wp_join_done
     iexists _
@@ -1151,7 +1166,7 @@ theorem ConsensusObj.MarshalToSizedBuffer.wp_bounded (l : Loc) (v : ConsensusObj
     rw [show (W8 8 : w8) = (0x08 : w8) from rfl]
     simp only [List.cons_append]
     rw [show sint.nat (iv - W64 ((varint o.proId.toNat).length : Nat) - W64 1) =
-      sint.nat iv - (varint o.proId.toNat).length - 1 by word]
+      sint.nat iv - (varint o.proId.toNat).length - 1 from sub_varint_tag_nat _ _ Hiv.1 hvl hge]
     iframe
     ipureintro
     refine ⟨by word, ?_⟩
@@ -1164,7 +1179,8 @@ theorem ConsensusObj.MarshalToSizedBuffer.wp_bounded (l : Loc) (v : ConsensusObj
   rw [hEall] at Hiv ⊢
   ihave H := typedPointsto_combine l v dq Hnn $$ [ProId ProSeq SvrSeq IsNull CliIds CliSeqs Commands]
   · simp only [TypedPointsto.typedPointstoDef]; iframe
-  rw [show sl.len - iv = W64 ((encObj o).length : Nat) by word,
+  rw [show sl.len - iv = W64 ((encObj o).length : Nat) from
+      sub_len_eq_of_suffix _ _ _ _ Hiv.1 Hlen.2 hL Hiv.2 hb,
     show bs.length - (encObj o).length = sint.nat iv by omega]
   iapply HΦ
   iframe
