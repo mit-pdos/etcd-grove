@@ -57,9 +57,8 @@ axiom grpcProtoCodec
 axiom grpcResolverAt
 axiom grpcSrvAtLis
 axiom grpcStatsHandlerOk
+axiom pbRegistryOk
 axiom proto.EqualStatus.wp_proof
-axiom proto.MarshalPb.wp_proof
-axiom proto.UnmarshalPb.wp_proof
 axiom strings.ToLower.wp_proof
 axiom sync.Map.Delete.wp_proof
 axiom sync.Map.Load.wp_proof
