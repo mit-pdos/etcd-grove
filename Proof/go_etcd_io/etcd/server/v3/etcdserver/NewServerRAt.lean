@@ -150,7 +150,7 @@ theorem bootstrapAtR_of_crash (cfg : go_etcd_io.etcd.server.v3.config.ServerConf
     ihave Hc := H $$ %σ %Hs %i %L %D %M [] [Hst]
     · ipureintro
       obtain ⟨a1, a2, a3, a4, a5, a6, a7, -, a9⟩ := Hp.2.2.2
-      exact ⟨Hp.1, Hp.2.1, hw, Nat.le_trans Hp.2.2.1 Hp.2.1, a1, a2, a3, a4, a5, a6, a7, a9⟩
+      exact ⟨Hp.1, Hp.2.1, Hp.2.2.1, hw, Nat.le_trans Hp.2.2.1 Hp.2.1, a1, a2, a3, a4, a5, a6, a7, a9⟩
     · iexact Hst
     iapply Hc $$ Hpr
   · imodintro

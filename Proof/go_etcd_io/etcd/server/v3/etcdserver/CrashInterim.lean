@@ -136,7 +136,10 @@ asks `bootLen ≤ i`, and has a second case, the `.snap.db` recovery (`i < σ.b`
 `RecoverSnapshotBackend` finds the old backend's index `i` (or `0` without `db`) below it and
 `OpenSnapshotBackend` renames the caller's `<j>.snap.db` onto `db`, syncs the directory and opens it; the
 `kvindex` check reads `Ds`'s index `j`; the rest is the first case's at `(σ, j, Ds)`. Review
-`notes/axiom-review/c-i2-snapdb.md` (2026-11-25): sound. -/
+`notes/axiom-review/c-i2-snapdb.md` (2026-11-25): sound. (AR-11, 2026-12-03, coordinator-E on #50) T10's
+drop of `bootLen ≤ i` made the first case false of Go at `i < bootLen` (the restart's members come from the
+backend's `members` bucket, the first `i` conf changes' only, `bootOkR` claims all): the first case asks
+`bootLen ≤ i` again (`notes/axiom-review/ar-11-crash-bootlen.md`). -/
 abbrev bootstrapCrashContract.law : Prop :=
   ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
     (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) (ps : List w64),
