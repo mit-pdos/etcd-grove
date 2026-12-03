@@ -38,6 +38,7 @@ axiom apply.memberEnc_id_learner
 axiom audit.GetAuditIDTruncated.wp_proof
 axiom auth.NewAuthStore.wp_proof
 axiom auth.newTokenProviderJWT.wp_proof
+axiom backend.newBoltLoggerZap.wp_proof
 axiom binary.WriteUint8.wp_proof
 axiom bridge.New.wp_proof
 axiom bridge.bridge.Blackhole.wp_proof
@@ -60,12 +61,9 @@ axiom go_humanize.Bytes.wp_proof
 axiom goose_adequacy_start
 axiom grpc.ClientConn.Invoke.wp_proof
 axiom grpc.ClientConn.NewStream.wp_proof
-axiom grpc.ClientConn.Target.wp_proof
 axiom grpc.NewClient.wp_proof
 axiom grpc.Server.Serve.wp_proof
 axiom grpc.WithKeepaliveParams.wp_proof
-axiom grpcConn
-axiom grpcConn_persistent
 axiom grpcProtoCodec
 axiom grpcSrvAtLis
 axiom grpcStatsHandlerOk
@@ -226,11 +224,7 @@ opaque apply.semverNorm
 opaque apply.semverValid
 opaque authRecordsFit
 opaque backend.readerStreams
-opaque credsYieldRaw
 opaque grpcCliPI
-opaque grpcConnClosedRaw
-opaque grpcConnFresh
-opaque grpcConnOptsRaw
 opaque grpcRepModelOf
 opaque grpcRepliesFit
 opaque grpcReqModelOf
@@ -277,4 +271,3 @@ opaque streamReqModelOf
 opaque trace.otelSpan
 opaque utiltrace.builtTrace
 opaque v3rpc.ctxCauseOkRaw
-axiom backend.newBoltLoggerZap.wp_proof
