@@ -222,20 +222,21 @@ sees them (`restartNames`; `restartReqNames`): raft's names, the KV names but th
 new incarnation key (`idIncarnation_alloc`, its number above every key's) with new slot and pending
 maps; new read names' rows (`srvReadNamesFreshNK`); and a new stand-in environment `E₀` over a fresh
 store's names (`newServerNames_alloc`), the key's facts at its store index. The persistent facts
-carry over (`srvPropMint_congr`, `kvInv_congr`). -/
+carry over (`srvPropMint_congr`, `kvInv_congr`). At any mask `E` holding the identifier cluster's invariant
+(P4-20; `idKeyFact_pfxOk` and `idIncarnation_alloc` open it). -/
 theorem memberRestartFacts_alloc (hne : mvcc.api.names_nonempty.law) (γ : SrvRaft) (ρ : ReqNames)
-    (id : w64) :
-    ⊢ memberRestartFacts (GF := GF) γ ρ id ={⊤}=∗
+    (id : w64) (E : CoPset := ⊤) (HE : ↑idClusterN ⊆ E := by simp) :
+    ⊢ memberRestartFacts (GF := GF) γ ρ id ={E}=∗
       ∃ (ρ' : ReqNames) (E₀ : apply.AEnv GF) (Φs : w64 → w64 → List w8 → GName → IProp GF),
         ⌜restartNames ρ ρ'⌝ ∗ memberRestartBoot γ ρ' E₀ Φs id := by
   iintro #Hf
   iunfold memberRestartFacts at Hf
   icases Hf with ⟨%Hρ, %Hnsn, #Hsrl, #Hidc, #Hpfxi, #Hnz, #Hpm, #Hrc, #Hkv, %x, #Hkf⟩
   obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := Hρ
-  imod (idKeyFact_pfxOk _ _ _ _ _ _ _ _ ⊤ (by simp)) $$ Hidc Hkf with %Hpok
+  imod (idKeyFact_pfxOk _ _ _ _ _ _ _ _ E HE) $$ Hidc Hkf with %Hpok
   imod newServerNames_alloc (GF := GF) with ⟨%γs, %cok, %rev, Hidx, Hcok, Hrev⟩
   have γm : mvcc.api.MvccName := Classical.choice hne.1
-  imod (idIncarnation_alloc (GF := GF) _ _ _ _ _ srvFloorFacts ρ.ids.pfx γs.slog ⊤ (by simp) Hpok)
+  imod (idIncarnation_alloc (GF := GF) _ _ _ _ _ srvFloorFacts ρ.ids.pfx γs.slog E HE Hpok)
     $$ Hidc with ⟨%inc, Hk, Hwt, #Hkf'⟩
   imod ghost_map_alloc_empty (GF := GF) (K := w64) (V := Unit) with ⟨%γsl, Hsl⟩
   imod ghost_map_alloc_empty (GF := GF) (K := w64) (V := Unit) with ⟨%γpd, Hpend⟩

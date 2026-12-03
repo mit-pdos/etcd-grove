@@ -152,18 +152,23 @@ def closeOut (i : Ino) (D : Data) : Bool → IProp GF
   | true => fileHoldsMDurC i D
   | false => fileHoldsM i D
 
-/-- **`Close`'s commit point** (W5): at `⊤`, opening into the database's namespace, the committed
-data's other half (at `Dn`), the registration if `dur`, and, given `Dn = D` and the file
-(`closeOut`), back to `⊤` with `Q`. -/
-def closeCommit (γ : BoltName) (i : Ino) (D : Data) (Q : IProp GF) : IProp GF :=
+/-- **`Close`'s commit point, without the crash token** (W5): at `⊤`, opening into the database's
+namespace, the committed data's other half (at `Dn`), the registration if `dur`, and, given `Dn = D`
+and the file (`closeOut`), back to `⊤` with `Q`. -/
+def closeCommit0 (γ : BoltName) (i : Ino) (D : Data) (Q : IProp GF) : IProp GF :=
   iprop(|={⊤, closeMask γ.ns}=> ∃ (dur : Bool) (Dn : Data), boltState γ (1 : Qp).half Dn ∗
     closeEv (bnsOf γ.gs) dur ∗ (⌜Dn = D⌝ ∗ closeOut i D dur ={closeMask γ.ns, ⊤}=∗ Q))
+
+/-- **`Close`'s commit point** (W5; K-9): given the generation's `notCrashed`, `closeCommit0` giving
+it back with `Q` (a crash-aware update, `ncAU`, opens with it). -/
+def closeCommit (γ : BoltName) (i : Ino) (D : Data) (Q : IProp GF) : IProp GF :=
+  iprop(notCrashed -∗ closeCommit0 γ i D iprop(notCrashed ∗ Q))
 
 /-- `DB.Close.spec`'s commit point: the closer's other half, the file as `fileHoldsM`. -/
 theorem closeCommit_plain (γ : BoltName) (i : Ino) (D : Data) :
     boltState (GF := GF) γ (1 : Qp).half D ⊢ closeCommit γ i D (fileHoldsM i D) := by
-  unfold closeCommit
-  iintro Hs
+  unfold closeCommit closeCommit0
+  iintro Hs Hnc
   imod (fupd_mask_subseteq (PROP := IProp GF) (E1 := ⊤) (E2 := closeMask γ.ns)
     CoPset.subseteq_top) with Hcl
   imodintro
@@ -176,7 +181,7 @@ theorem closeCommit_plain (γ : BoltName) (i : Ino) (D : Data) :
   iintro ⟨-, Hf⟩
   imod Hcl
   imodintro
-  iexact Hf
+  iframe
 
 /-- The crash record's half of the committed data, and the crash names' registration it holds. -/
 private theorem boltCrashRec_half (γ : BoltName) (i0 : Ino) (Dl Dn : Data) :
@@ -189,13 +194,13 @@ private theorem boltCrashRec_half (γ : BoltName) (i0 : Ino) (Dl Dn : Data) :
     iexists ν; iexact Hs
   · iexists c.cg; iexact Hreg
 
-/-- `DB.Close.specC`'s commit point: the atomic update opened (from `⊤`, the mask inside the
-database's namespace), its record's half and registration; committed with the durable file. -/
-theorem closeCommit_au (γ : BoltName) (i : Ino) (D : Data) (Q : IProp GF) :
+/-- The atomic update opened (from `⊤`, the mask inside the database's namespace), its record's
+half and registration; committed with the durable file. -/
+private theorem closeCommit0_au (γ : BoltName) (i : Ino) (D : Data) (Q : IProp GF) :
     AU <{ ∃∃ (Dl Dn : Data), ▷ boltCrashRec (GF := GF) γ i Dl Dn }> @ ⊤ \ ↑γ.ns, ∅
-      <{ ⌜Dn = D⌝ ∗ fileHoldsMDurC i D, COMM Q }> ⊢ closeCommit γ i D Q := by
+      <{ ⌜Dn = D⌝ ∗ fileHoldsMDurC i D, COMM Q }> ⊢ closeCommit0 γ i D Q := by
   iintro Hau
-  unfold closeCommit
+  unfold closeCommit0
   ihave Hacc := aupd_aacc $$ Hau
   unfold atomic_acc
   iapply fupd_open_closeMask
@@ -222,6 +227,28 @@ theorem closeCommit_au (γ : BoltName) (i : Ino) (D : Data) (Q : IProp GF) :
   isplitr
   · ipureintro; exact hD
   · iexact Hf
+
+/-- `DB.Close.specC`'s commit point (K-9): its update, crash-aware (`nc = true`: opened with the
+commit point's `notCrashed`, which its commit gives back) or not (the token framed around it). -/
+theorem closeCommit_au (nc : Bool) (γ : BoltName) (i : Ino) (D : Data) (Q : IProp GF) :
+    ncAU nc (fun Q' => iprop(AU <{ ∃∃ (Dl Dn : Data), ▷ boltCrashRec (GF := GF) γ i Dl Dn }> @ ⊤ \ ↑γ.ns, ∅
+      <{ ⌜Dn = D⌝ ∗ fileHoldsMDurC i D, COMM Q' }>)) Q ⊢ closeCommit γ i D Q := by
+  unfold closeCommit
+  cases nc
+  · iintro Hau Hnc
+    ihave H0 := closeCommit0_au γ i D Q $$ Hau
+    unfold closeCommit0
+    imod H0 with ⟨%dur, %Dn, Hs, Hev, Hfin⟩
+    imodintro
+    iexists dur, Dn
+    iframe Hs Hev
+    iintro H
+    imod Hfin $$ H with HQ
+    imodintro
+    iframe
+  · iintro Hau Hnc
+    ihave Hau := Hau $$ Hnc
+    iapply closeCommit0_au γ i D iprop(notCrashed ∗ Q) $$ Hau
 
 /-- **`DB.Close`, generic in its commit point** (W5): by the owner of half of the committed data `D`
 and of the closer token, with the commit point `closeCommit` (the other half, and what the file
@@ -549,8 +576,10 @@ private theorem DB.Close.wp_core
   -- the commit point (W5): the file out of its mode (in crash mode the crash invariant closed with the
   -- two halves of `bq`), the closer's commit point given the file
   have hxl : xs.length = m.size := by rw [hm.2]; exact hxs.2
-  ihave HQ : (|={⊤}=> Q) $$ [Hcc Hm Hxs Hbq Hs1]
-  · unfold closeCommit
+  ihave HQ : (|NC={⊤}=> Q) $$ [Hcc Hm Hxs Hbq Hs1]
+  · iintro Hnc
+    unfold closeCommit closeCommit0
+    ihave Hcc := Hcc $$ Hnc
     imod Hcc with ⟨%dur, %Dn, HsT, Hev, Hfin⟩
     unfold boltState boltStateDef boltStateVDef
     icases HsT with ⟨%νT, HsT1, HbqT, -⟩
@@ -613,7 +642,11 @@ private theorem DB.Close.wp_core
     isplitr
     · ipureintro; exact (Prod.mk.inj hDn).1.symm
     · iexact Hout
-  imod HQ
+  iapply wp_ncfupd _ _ rfl
+  iintro Hnc
+  imod HQ $$ Hnc with ⟨Hnc, HQ⟩
+  imodintro
+  iframe Hnc
   -- the file given back; the caller's validity token kept by the closed database
   wp_apply sync.Mutex.wp_Unlock _ (rwR (bnsOf γ.gs) db p sp t0) $$ [$Hsync $Hrw $Hrwl Hcls Hcur
     Hstw Hgfl Hgmap Hmf2 Hgout Hgwv Hop Hfli Hwa Hclo]
@@ -662,9 +695,9 @@ theorem DB.Close.wp_proofC
     (hSyncR : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt],
       fdatasync.specR (GF := GF) (hG := hG)) :
     DB.Close.specC (GF := GF) (hG := hG) := by
-  intro _ _ _ db γ i D Q
+  intro _ _ _ nc db γ i D Q
   iintro %Φ ⟨#Hdb, #Hino, Hst, Hclo, Hau⟩ HΦ
-  ihave Hcc := closeCommit_au γ i D Q $$ Hau
+  ihave Hcc := closeCommit_au nc γ i D Q $$ Hau
   iapply DB.Close.wp_core hOwned hOwnedM hSyncR db γ i D Q $$ [Hdb Hino Hst Hclo Hcc]
   · iframe; iframe #
   inext

@@ -47,8 +47,8 @@ theorem backend.batchTxBuffered.CommitAndStop.wp_proof
   ihave #Hacc0 := rbAcc_nil (hG := hG) γ (fun n _ v => v = bktOf st.S n) iprop(True) ⊤
   ihave #Hlb0 := backend.cntLb_zero (GF := GF) γ
   wp_apply (hC γ P W Pk b t rt st false true 0 0 X Y (vData P (st.C, st.R)) false [] iprop(True) ⊤ 0 iprop(True)
-      CoPset.subseteq_top) $$ [$Hl $HWR Ho Hq HX]
-    as ⟨HY, -, HWR, -, Hpost, -⟩
+      CoPset.subseteq_top) $$ [$Hl $HWR Ho Hq HX HWv]
+    as ⟨HY, -, HWR, -, Hpost, HWv⟩
   · iframe #
     isplitr
     · ipureintro
@@ -72,8 +72,10 @@ theorem backend.batchTxBuffered.CommitAndStop.wp_proof
     · ipureintro; exact ⟨List.nodup_nil, by simp⟩
     try simp only [↓reduceIte]
     try iframe Hlb0
-    try iempintro
-  try simp only [↓reduceIte]
+    -- (K-17) `W` lent to the stop's commit point (given back)
+    simp only [Bool.false_eq_true, ↓reduceIte]
+    iexact HWv
+  try simp only [Bool.false_eq_true, ↓reduceIte]
   icases Hpost with ⟨Hown, Hpend, #Hbs, ⟨%tg, #Htg, Hout⟩, Htok⟩
   wp_method_call
   wp_call

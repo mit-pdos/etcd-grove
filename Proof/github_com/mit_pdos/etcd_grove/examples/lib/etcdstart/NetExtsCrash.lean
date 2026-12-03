@@ -4,7 +4,7 @@
 
 `etcdNetExts` (`NetExts.lean`: `[idIssueExt, fsExt at etcdFsSem, netExt]`) with a crash interpretation,
 for deployments whose machines crash and restart (`notes/etcd-dist-plan.md` §12): the file extension's
-at `etcdFsSem` (`Fs.fs_crash_interpS etcdSQ etcdCQ`: `etcdFsSem`'s crash is `OsCrash ∧ etcdCQ`, `etcdCQ` bbolt's `BoltCrashDb` since C★, 2026-11-29), the net
+at `etcdFsSem` (`Fs.fs_crash_interpS etcdSQ etcdCQ`: `etcdFsSem`'s crash is `OsCrash ∧ etcdCQ`, `etcdCQ` bbolt's `BoltCrashDb` since C★, 2026-11-29, and the WAL's `W1` since 2026-12-03), the net
 extension's (`Net.net_crash_interp`: nothing), and **any** crash interpretation `C` of the issue record
 (D4b designs the one the proofs will use: the record keyed by incarnation). Over it, `DistCrashAdequacy.lean`'s
 general corollary with `Robust`'s thread bound applies (`robust_of_dist_crash_adequacy_etcdNet`, over
@@ -35,7 +35,7 @@ namespace EtcdGrove
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Robustness
 
--- `etcdFsSem`'s crash premise `etcdCQ` (C★: `bbolt.BoltCrashDb`) and `etcdCQ_exists` are in `FsExts.lean`.
+-- `etcdFsSem`'s crash premise `etcdCQ` (`bbolt.BoltCrashDb ∧ WalFs.W1 walCodec`) and `etcdCQ_exists` are in `FsExts.lean`.
 
 attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp etcdFsSem
   etcdNetExts_hasIdIssue etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemOk GooseGlobalGS.gooseInvGS

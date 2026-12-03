@@ -66,7 +66,7 @@ def rsbRecPre (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo hk : Loc
     snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') D R' ∗
     bPath γd (config.backendPathOf cfg.DataDir') ∗
     openPre cfg (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.BackendHooks.ty) #hk)
-      P D W Pk K)
+      P D W Pk K .plain)
 
 /-- `RecoverSnapshotBackend(cfg, oldbe,
 snapshot, beExist, hooks)` for the snapshot `sn` whose metadata is `md` (read, given back), the old
