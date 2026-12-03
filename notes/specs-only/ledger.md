@@ -8,6 +8,79 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-03: walpb `Snapshot.PbModelSize` leaves the snapshot fresh and refuses a cached call without the witness; `Snapshot.PbModelAppend` succeeds cached with it (#37 S5, helper pb37-h-snapcar)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/storage/wal/walpb/Snapshot__PbModelSize.lean` and
+  `Snapshot__PbModelAppend.lean` (theorems, linked in the WAL's `Link`; no proved caller but the `Link` and
+  `pbSnapC_codecOk`). No SpecPlan counterpart.
+- **Defect.** `walpb.Snapshot`'s carrier was `False` (the size cache's flag never set), so a cached `PbModelSize`
+  returned any value and a cached `PbModelAppend` could fail: `PbCodecOk` at the registered `pbSnapC` (`PbFreshOk`)
+  could not be proved. A real carrier at a type with a message field cannot keep the old cached `PbModelSize` spec:
+  a cached recompute (the snapshot's cache read 0) adds the conf state's *cached* size, which, for a conf state
+  sized and then written before it was frozen, is stale (real Go; in the logic `pbCacheSt _ none` allows any
+  cache): one thread's cached recompute storing that wrong sum after another's uncached pass set the snapshot's
+  flag would break the flag's claim (`notes/decisions.md`, "raft's `pbMsg` with a size-cache flag"; helper
+  pb37-h-hscar's sketch).
+- **Evidence.** `pbSnapC_codecOk` (`walpb/PbSnapshotCodecOk.lean`) over `PbCodecOk`; the interleaving above.
+- **Change.** `walpb.Snapshot`'s carrier is real (`pbLevelCells_walSnapshot`, `PbSnapshot.lean`: `Index`, `Term`
+  and the conf state pointer frozen, and the conf state's own carrier `csFieldCells` held structurally, not its
+  witness, `snapFieldCells`, at size `walSnapSize`). The witness `snapFresh l c` (`PbSnapshotEnc.lean`) is the
+  snapshot's `pbFresh` and, if it has a conf state, the conf state's `csFresh`. `Snapshot.PbModelSize.spec` takes `fr`
+  and, when `fr`, `snapFresh l c`, **and the premise `cached = true → fr = true`** (the restriction); post
+  `⌜walSnapSize c < 2^63 → sint.Z n = walSnapSize c⌝ ∗ (⌜cached = false ∧ walSnapSize c < 2^63⌝ -∗ snapFresh l c)`
+  (was `⌜cached = false → walSnapSize c < 2^63 → sint.Z n = walSnapSize c⌝`, no witness, any `cached`).
+  `Snapshot.PbModelAppend.spec` takes `fr` and, when `fr`, `snapFresh l c`; its error disjunct is `⌜cached = true ∧
+  fr = false ∧ err ≠ nil⌝` (was `⌜cached = true ∧ err ≠ nil⌝`): with `fr = false` its pre is the old one and its post
+  the same. The size spec's cached call without the witness is no longer specified: it has no caller (the
+  protobuf model calls a cached `PbModelSize` only through `PbFreshOk`, with the witness).
+- **Decision.** Brief of helper pb37-h-snapcar (the pb37 lead): strengthening method specs and restricting the
+  cached size call, which no proved code calls; no other statement changed.
+
+## 2026-12-03: raftpb `ConfState.PbModelSize` leaves a frozen conf state fresh, and a cached call of a fresh one returns the size (#37 S5, helper pb37-h-snapcar)
+
+- **Spec.** `Spec/go_etcd_io/raft/v3/raftpb/ConfState__PbModelSize.lean` (a theorem, linked in raft's and the WAL's
+  `Link`; called by raft's `SnapshotMetadata.PbModelSize`/`PbModelAppend` and walpb's `Snapshot.PbModelSize`/
+  `PbModelAppend`). No SpecPlan counterpart.
+- **Defect.** `ConfState`'s carrier was `False` (the size cache's flag never set: the cache mode `Any`), so a cached call
+  returned any value: `PbCodecOk` at walpb's registered `pbSnapC` (`PbFreshOk`'s cached size and append of a fresh
+  snapshot, which read the nested conf state's cache when the snapshot's own reads 0) could not be proved.
+- **Evidence.** `pbSnapC_codecOk` (`walpb/PbSnapshotCodecOk.lean`) over `PbCodecOk`.
+- **Change.** `ConfState`'s carrier is real (`pbLevelCells_confState`, `PbLevelCells.lean`: its four lists,
+  `AutoLeave`'s presence and its unknown fields frozen, `csFieldCells`, at size `csSize`; `CSC`, `csSize`,
+  `repW64Size`, `optBoolSize` moved there from `PbContent.lean`, names unchanged). A flat type: no restriction on the
+  cached call. `ConfState.PbModelSize.spec` takes `fr : Bool` and, when `fr`, `csFresh l c` (`pbFresh`, the flag set to
+  `csSize c`); post `csPtsCC l dq c al ∗ ⌜(cached = false ∨ fr = true) → csSize c < 2^63 → sint.Z n = csSize c⌝ ∗
+  (⌜cached = false ∧ dq = DFrac.discard ∧ csSize c < 2^63⌝ -∗ csFresh l c)` (was `csPtsCC l dq c al ∗ ⌜cached = false →
+  csSize c < 2^63 → sint.Z n = csSize c⌝`), as `ConfChangeSingle.PbModelSize.spec`. With `fr = false` the pre is the
+  old one and the post stronger; its four callers pass `fr = false` (walpb's `Snapshot` methods `fr` of their own
+  witness, entry above).
+- **Decision.** Brief of helper pb37-h-snapcar (the pb37 lead): strengthening a method spec, no caller weakened.
+
+## 2026-12-03: walpb's `snapHidden` becomes raft's `pbMsg walpb.Snapshot` (the unknown fields frozen beside the invariant), so `walpb.Snapshot`'s encoder methods can be specified (#37 S3d, helper pb37-h-snaphid)
+
+- **Spec.** `Proof/go_etcd_io/etcd/server/v3/storage/wal/walpb/PbSnapshot.lean` (`snapHidden`, inside `walSnapRoC`,
+  hence `walSnapAt`, `walSnapIdTerm`, `walSnapsAt` and the registered `pbSnapC`'s `roC`: the vocabulary of the WAL's
+  snapshot specs, `SaveSnapshot`, `ValidSnapshotEntries`, `openAtIndex`, `proto.CloneWalSnap`,
+  `pbutil.MustMarshalMessage.specWalSnap`, ...). No SpecPlan counterpart.
+- **Defect.** `snapHidden l uf` kept the unknown fields inside its invariant at full ownership (`unknownFields ↦ us
+  ∗ us ↦* uf`), so no method could read them (a slice load is not atomic): the generated `PbModelSize`
+  (`len(m.unknownFields)`), `PbModelAppend` (`append(b, m.unknownFields...)`) and `PbModelMergeFrom` of a frozen
+  `walpb.Snapshot` were unprovable (helper pb37-h-msgenc's notes).
+- **Evidence.** The no-writer check `notes/axiom-review/walsnap-uf-frozen.md` (no Go code writes a handed-out
+  `walpb.Snapshot`'s unknown fields; the claim it supports is that of raft's `pbMsg`, reviewed in
+  `notes/axiom-review/pbmsg-uf-frozen.md`); the five methods' proofs over the new form.
+- **Change.** `snapHidden := pbMsg walpb.Snapshot` (new instances `PbGoType walpb.Snapshot` and
+  `pbLevelCells_walSnapshot := pbLevelCellsFalse _`: the size cache's flag never set, as raft's `ConfState`'s;
+  `pbSchemaOf_walSnapshot`), with `snapHidden_uf`/`snapHidden_alloc` for its users. Every statement written over it
+  keeps its text; the six proofs that froze a snapshot (`snapOwnC_freeze`, `walSnapAt_lit`, `walSnapAt_storageLit`,
+  `walSnapIdTerm_litO`/`_litF`, the WAL tester's `SnapAu`/`RestartAu` literals) allocate it by `snapHidden_alloc`.
+  New specs: `walpb.Snapshot.PbModelSize`/`PbModelAppend`/`PbModelMergeFrom`/`PbModelClone`/`PbModelIsNil`
+  (`Spec/go_etcd_io/etcd/server/v3/storage/wal/walpb/`, over `PbSnapshotEnc.lean`). Also (no spec text changed):
+  the registered decoder `snapDecode` is defined over the proved `wsnapDecodeC` (was `opaque`) and `snapEncC_ok`
+  is a theorem with its statement unchanged (was an axiom), as `raftpb.HardState`'s `hsDecode`/`hsEncC_ok`.
+- **Decision.** Brief of helper pb37-h-snaphid (the pb37 lead; coordinator-E's condition for the change of raft's
+  `pbMsg`, a no-writer check recorded in a review note, applied here): a definition change, no statement's text
+  changed, no axiom's text changed.
 ## 2026-12-03: grpc `mem`'s pool constructors return the pool's contract, not `True` (#81 K-a prerequisite, helper mb)
 
 - **Spec.** `Spec/google_golang_org/grpc/mem/NewBinaryTieredBufferPool.lean` and, under it, `internal/mem`'s

@@ -23,10 +23,12 @@ At a registered type whose `PbCodecOk` is proved, the witness is the type's own 
 `walpb.Record`'s `recFresh` (`walpb/PbRecord.lean`: the record's level `refreshed`, a monotone flag
 in its hidden-field invariant `recHidden`, which ties the cache to the frozen fields' size once a
 recomputing `PbModelSize` has set it), and `raftpb.Entry`'s `entFresh` (the same flag in raft's `pbMsg`,
-`InvPbCore.lean`, with `Entry`'s carrier, `PbLevelCells.lean`). At the other registered types it is
-what `pbRegistryOk` claims exists, true of Go by the argument below; carriers for `HardState` and
-`Message` in raft's `pbMsg` (theirs are `False` for now) and flags in `snapHidden` and QuePaxa's
-`cbHidden` make it provable there (`notes/decisions.md`, "raft's `pbMsg` with a size-cache flag": the
+`InvPbCore.lean`, with `Entry`'s carrier, `PbLevelCells.lean`), `raftpb.HardState`'s `hsFresh` (the
+same, with `HardState`'s carrier) and `walpb.Snapshot`'s `snapCodecFresh` (`walpb/PbSnapshotEnc.lean`:
+`snapFresh`, the flag of `snapHidden = pbMsg walpb.Snapshot` with its nested carrier, which holds its
+`ConfState`'s carrier, and the conf state's `csFresh`). At the other registered types it is what
+`pbRegistryOk` claims exists, true of Go by the argument below; a recursive carrier for `Message` in
+raft's `pbMsg` (`False` for now) and a flag in QuePaxa's `cbHidden` make it provable there (`notes/decisions.md`, "raft's `pbMsg` with a size-cache flag": the
 design and what is left).
 
 **Why freshness, once reached, is forever (the global argument).** Fix a frozen message and one of its

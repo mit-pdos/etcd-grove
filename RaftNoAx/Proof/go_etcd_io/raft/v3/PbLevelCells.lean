@@ -15,17 +15,20 @@ over the pure contents moved here from `PbContentCore.lean` (`EntryC`, `entrySiz
 `bytesC`).
 
 - **Real carriers**: `Entry` (`entCells`, at `EntryC`), `ConfChangeSingle` (`ccsCells`, its two
-  optional scalars) and `HardState` (`hsFieldCells`, its three optional scalars, at size `hsSizeR`, since
-  2026-12-03). A frozen level of these types can be made fresh (`pbFresh`,
-  `InvPbCore.lean`) by its uncached `PbModelSize`; `PbCodecOk` is proved at the registered `Entry` and
-  `HardState` (`pbEntryC_codecOk`, `pbHsC_codecOk`).
+  optional scalars), `HardState` (`hsFieldCells`, its three optional scalars, at size `hsSizeR`, since
+  2026-12-03) and `ConfState` (`csFieldCells`, its four lists, `AutoLeave` and its unknown fields, at
+  `csSize`, since 2026-12-03; `CSC`, `csSize` moved here from `PbContent.lean`). A frozen level of these
+  types can be made fresh (`pbFresh`, `InvPbCore.lean`) by its uncached `PbModelSize`; `PbCodecOk` is proved
+  at the registered `Entry` and `HardState` (`pbEntryC_codecOk`, `pbHsC_codecOk`). Outside raft, walpb's
+  `Snapshot` has one too (`pbLevelCells_walSnapshot`, `walpb/PbSnapshot.lean`): the first type with a
+  message field, whose carrier holds its conf state's (`csFieldCells`) structurally.
 - **`False` carriers** (the flag is never set; every store keeps the invariant): the other raftpb types,
-  `ConfChange`, `ConfState`, `ConfChangeV2`, `SnapshotMetadata`, `Snapshot`, `Message`. Of these only
+  `ConfChange`, `ConfChangeV2`, `SnapshotMetadata`, `Snapshot`, `Message`. Of these only
   `Message` is a registered type, whose `PbCodecOk` is claimed by `pbRegistryOk` and not proved (until
   2026-12-03 `HardState` was the other); the rest are not registered and have no `PbCodecOk` at all. A
   real carrier for a type with message fields must also hold its nested levels' cells (a recursive cells
   form for `Message`), and its cached `PbModelSize` without the witness would then have to be excluded (a
-  cached recompute reads the children's caches: see the decisions section).
+  cached recompute reads the children's caches: see the decisions section; walpb's `Snapshot` does both).
 -/
 module
 
@@ -80,6 +83,31 @@ WAL's `hsSize c`, the length of `hsEnc c`, is `hsSizeR c.term c.vote c.commit c.
 def hsSizeR (t v c : Option w64) (uf : List w8) : Nat :=
   optVarintSize (t.map fun x => uint.nat x) + optVarintSize (v.map fun x => uint.nat x) +
     optVarintSize (c.map fun x => uint.nat x) + uf.length
+
+/-! ## `ConfState`'s content (moved from `PbContent.lean`) -/
+
+/-- **A `ConfState`'s wire content.** The repeated fields need no presence: an empty list encodes
+to nothing, `nil` or not. -/
+structure CSC where
+  voters : List w64
+  learners : List w64
+  votersOutgoing : List w64
+  learnersNext : List w64
+  autoLeave : Option Bool
+  uf : List w8
+
+def optBoolSize : Option Bool → Nat
+  | none => 0
+  | some _ => 2
+
+/-- An unpacked repeated `uint64`: a tag and a varint per element. -/
+def repW64Size (xs : List w64) : Nat := (xs.map fun v => 1 + varintSize (uint.Z v).toNat).sum
+
+/-- **protobuf's size of a `ConfState`** (each list element a tag and a varint, `AutoLeave` a tag and a
+varint, the unknown fields). -/
+def csSize (c : CSC) : Nat :=
+  repW64Size c.voters + repW64Size c.learners + repW64Size c.votersOutgoing +
+  repW64Size c.learnersNext + optBoolSize c.autoLeave + c.uf.length
 
 /-- **A level's frozen visible fields, at a content of size `n`** (see the file header): the carrier of
 `pbMsg`'s size-cache flag at the Go type `T`. -/
@@ -337,11 +365,78 @@ theorem pbCells_hardState (l : Loc) (uf : List w8) (n : Nat) :
     pbCells (GF := GF) raftpb.HardState l uf n =
       iprop(∃ (t v c : Option w64), hsFieldCells l t v c ∗ ⌜hsSizeR t v c uf = n⌝) := rfl
 
+/-! ## `ConfState` -/
+
+/-- **A `*ConfState`'s fields frozen at `c`**: its four lists, `AutoLeave`'s presence and its unknown
+fields (the last also frozen in `pbMsg`; here so that a parent's carrier, which holds this one, fixes the
+conf state's whole size: walpb's `Snapshot`). -/
+def csFieldCells (l : Loc) (c : CSC) : IProp GF :=
+  iprop(∃ (sv sl so sn : GoSlice) (pa : Loc) (us : GoSlice),
+    l.[raftpb.ConfState, go!"Voters"] ↦□ sv ∗ sv ↦*□ c.voters ∗
+    l.[raftpb.ConfState, go!"Learners"] ↦□ sl ∗ sl ↦*□ c.learners ∗
+    l.[raftpb.ConfState, go!"VotersOutgoing"] ↦□ so ∗ so ↦*□ c.votersOutgoing ∗
+    l.[raftpb.ConfState, go!"LearnersNext"] ↦□ sn ∗ sn ↦*□ c.learnersNext ∗
+    l.[raftpb.ConfState, go!"AutoLeave"] ↦□ pa ∗ optCell pa c.autoLeave ∗
+    l.[raftpb.ConfState, go!"unknownFields"] ↦□ us ∗ us ↦*□ c.uf)
+
+set_option synthInstance.maxSize 512 in
+set_option synthInstance.maxHeartbeats 200000 in
+instance csFieldCells_persistent (l : Loc) (c : CSC) : Persistent (csFieldCells (GF := GF) l c) := by
+  unfold csFieldCells; infer_instance
+
+set_option synthInstance.maxSize 512 in
+set_option synthInstance.maxHeartbeats 200000 in
+instance csFieldCells_timeless (l : Loc) (c : CSC) : Timeless (csFieldCells (GF := GF) l c) := by
+  unfold csFieldCells; infer_instance
+
+open Iris.ProofMode in
+/-- Two frozen views of a conf state's fields agree. -/
+theorem csFieldCells_agree (l : Loc) (c1 c2 : CSC) :
+    csFieldCells (GF := GF) l c1 ⊢ csFieldCells l c2 -∗ ⌜c1 = c2⌝ := by
+  unfold csFieldCells
+  iintro ⟨%sv, %sl, %so, %sn, %pa, %us, HV, Hv, HL, Hl, HO, Ho, HN, Hn, HA, HAc, HU, Hu⟩
+    ⟨%sv', %sl', %so', %sn', %pa', %us', HV', Hv', HL', Hl', HO', Ho', HN', Hn', HA', HAc', HU', Hu'⟩
+  ihave %h1 := typedPointsto_agree_wand _ _ _ _ _ $$ HV HV'
+  ihave %h2 := typedPointsto_agree_wand _ _ _ _ _ $$ HL HL'
+  ihave %h3 := typedPointsto_agree_wand _ _ _ _ _ $$ HO HO'
+  ihave %h4 := typedPointsto_agree_wand _ _ _ _ _ $$ HN HN'
+  ihave %h5 := typedPointsto_agree_wand _ _ _ _ _ $$ HA HA'
+  ihave %h6 := typedPointsto_agree_wand _ _ _ _ _ $$ HU HU'
+  subst h1 h2 h3 h4 h5 h6
+  ihave %e1 := ownSlice_agree _ _ _ _ _ $$ Hv Hv'
+  ihave %e2 := ownSlice_agree _ _ _ _ _ $$ Hl Hl'
+  ihave %e3 := ownSlice_agree _ _ _ _ _ $$ Ho Ho'
+  ihave %e4 := ownSlice_agree _ _ _ _ _ $$ Hn Hn'
+  ihave %e5 := optCell_agree _ _ _ $$ HAc HAc'
+  ihave %e6 := ownSlice_agree _ _ _ _ _ $$ Hu Hu'
+  ipureintro
+  rcases c1 with ⟨_, _, _, _, _, _⟩
+  rcases c2 with ⟨_, _, _, _, _, _⟩
+  simp only at e1 e2 e3 e4 e5 e6
+  subst e1 e2 e3 e4 e5 e6
+  rfl
+
+open Iris.ProofMode in
+/-- **`ConfState`'s carrier** (since 2026-12-03): its fields frozen at a content of size `n` with unknown
+fields `uf`. -/
+instance pbLevelCells_confState : PbLevelCells GF raftpb.ConfState where
+  cells l uf n := iprop(∃ c : CSC, csFieldCells l c ∗ ⌜c.uf = uf ∧ csSize c = n⌝)
+  cells_persistent _ _ _ := by infer_instance
+  cells_timeless _ _ _ := by infer_instance
+  cells_agree l uf n m := by
+    iintro ⟨%c1, H1, %h1⟩ ⟨%c2, H2, %h2⟩
+    ihave %Ha := csFieldCells_agree l c1 c2 $$ H1 H2
+    subst Ha
+    ipureintro; rw [← h1.2, ← h2.2]
+
+theorem pbCells_confState (l : Loc) (uf : List w8) (n : Nat) :
+    pbCells (GF := GF) raftpb.ConfState l uf n =
+      iprop(∃ c : CSC, csFieldCells l c ∗ ⌜c.uf = uf ∧ csSize c = n⌝) := rfl
+
 /-! ## The other types: no carrier yet -/
 
 instance pbLevelCells_confChange : PbLevelCells GF raftpb.ConfChange := pbLevelCellsFalse _
 instance pbLevelCells_confChangeV2 : PbLevelCells GF raftpb.ConfChangeV2 := pbLevelCellsFalse _
-instance pbLevelCells_confState : PbLevelCells GF raftpb.ConfState := pbLevelCellsFalse _
 instance pbLevelCells_snapshotMetadata : PbLevelCells GF raftpb.SnapshotMetadata := pbLevelCellsFalse _
 instance pbLevelCells_snapshot : PbLevelCells GF raftpb.Snapshot := pbLevelCellsFalse _
 instance pbLevelCells_message : PbLevelCells GF raftpb.Message := pbLevelCellsFalse _

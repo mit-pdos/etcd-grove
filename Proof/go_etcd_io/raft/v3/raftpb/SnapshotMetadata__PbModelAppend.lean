@@ -65,7 +65,8 @@ theorem raftpb.SnapshotMetadata.PbModelAppend.wp_proof
     ihave %Hpc := csPtsCC_ne_null _ _ _ _ $$ Hc
     simp only [decide_eq_false Hpc, Bool.not_false]
     wp_auto
-    wp_apply (wp_SizeCS pc _ c _ _) $$ [$Hc] as %k ⟨Hc, %Hkk⟩
+    wp_apply (wp_SizeCS pc _ c _ _ false) $$ [$Hc] as %k ⟨Hc, %Hkk, -⟩
+    · simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
     try wp_auto
     wp_apply (wp_AppendTag _ _ _ _ (by word) (by word)) $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap, Hk1⟩
     ihave Hk := sliceKeep_trans b _ b1 Hwf.1 $$ [$Hk $Hk1]
@@ -101,7 +102,7 @@ theorem raftpb.SnapshotMetadata.PbModelAppend.wp_proof
       refine ⟨?_, by simp [interface.mkOk]⟩
       cases cached
       · exfalso
-        have hk := Hkk rfl (by simp only [metaSize, lenSize] at hsz; omega)
+        have hk := Hkk (Or.inl rfl) (by simp only [metaSize, lenSize] at hsz; omega)
         exact hm (lenCheck_ne b3.len b2.len k _ hlb Hb2l.2 (by rw [csEncC_length]; exact hk))
       · rfl
     have huk := lenCheck b3.len b2.len k _ hlb Hb2l.2 hm
