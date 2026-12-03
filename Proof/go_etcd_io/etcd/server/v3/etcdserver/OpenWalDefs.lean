@@ -9,7 +9,8 @@ Lean-first; defs tier.
   pick) is `s`. It names the files' read position (`d.cut`), which `walFilesC` hides: `recoverSnapshot`'s proof
   (S1/S4) makes it from `walFilesC` and `ValidSnapshotEntries`' post (`walFilesSnap_walFilesC` goes back).
 - `walAreaHeld a qp`: what the area gives a restart beside the files (`walAreaFresh`'s share at a first start):
-  the area's invariants, a share of its root's path, its program part, the other half of the call permission.
+  the area's invariants, a share of its root's path, its program part, the other half of the call permission,
+  and (S5, A1) the area's pure facts (`walAreaFacts`).
 - `walReopened a inj id cid w Hs s σr`: what `openWALFromSnapshot` leaves: the WAL open to append (`walOpenWFI`
   at the server's message model), its history the files' with the drop record appended
   (`walPendDrop`), synced and named, the read `σr` the one `ReadAll` makes from `s`.
@@ -162,11 +163,137 @@ theorem walFilesSnapT_cases (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs
     · ipureintro; exact hf
     iexact Ht
 
-/-- **The area's share a restart holds beside its files** (see the file header). -/
+/-- **The WAL area's pure facts** (S5, 2026-12-03, A1): the WAL directory `wal` in the area's root, the root a clean
+absolute path, the directory's path within the file system's bounds: what the restart's callees
+(`bootstrapBackend`'s restart arm, `wal.Exist`/`Unsaved`, `bootstrapWALFromSnapshot`) take as premises, and what the
+first start's `walAreaFresh` states. -/
+def walAreaFacts (a : WalA GF) : Prop :=
+  WalFs.InArea a.r a.dir go!"wal" ∧ cleanAbsPath a.r ∧ Fs.PathFits a.dir
+
+/-- **The area's share a restart holds beside its files** (see the file header). Its last conjunct, the area's pure
+facts (`walAreaFacts`), added by S5 (2026-12-03, A1): the restart's callees take them; a producer has them from the
+area's creation (`walAreaFresh`). -/
 def walAreaHeld (a : WalA GF) (qp : Qp) : IProp GF :=
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iprop(WalFs.walAreaOk walCodec walSrvMr a.R a.jr a.r ∗ Fs.osPathS a.R a.r (DFrac.own qp) a.jr ∗
-    WalFs.walAreaRes a.jr ∗ Fs.osCallPerm (Fs.callKey a.R a.r) (1 : Qp).half)
+    WalFs.walAreaRes a.jr ∗ Fs.osCallPerm (Fs.callKey a.R a.r) (1 : Qp).half ∗ ⌜walAreaFacts a⌝)
+
+/-- **The area's pure facts, from its share** (kept). -/
+theorem walAreaHeld_facts (a : WalA GF) (qp : Qp) :
+    walAreaHeld a qp ⊢ walAreaHeld a qp ∗ ⌜walAreaFacts a⌝ := by
+  unfold walAreaHeld
+  iintro ⟨#Hao, Hpath, Hres, Hcp, %h⟩
+  isplitl [Hpath Hres Hcp]
+  · isplitr
+    · iexact Hao
+    isplitl [Hpath]
+    · iexact Hpath
+    isplitl [Hres]
+    · iexact Hres
+    isplitl [Hcp]
+    · iexact Hcp
+    ipureintro; exact h
+  · ipureintro; exact h
+
+/-- (bootstrap restart S4-A, 2026-12-02; moved here from `RestartSnaps.lean` by S5, 2026-12-03) **A restart's files, nothing purged and not torn** (exclusive):
+`walFilesC`'s parts at the incarnation `i` and durable state `d`, with two premises `walFilesC` does not give, each
+pending a decision to add it there (and to the restart contracts), named here so that `recoverSnapshot.spec` takes
+them visibly:
+* **nothing purged** (`d.cut = 0`): the files are read from the first record, so the newest valid snapshot record
+  is `σ`'s base (`walFilesFacts_base_cut0`). True of every deployment: nothing purges a WAL file while
+  `MaxWALFiles = 0` (`walFilesC`'s docstring);
+* **not torn** (`□ (walTornI a.dir i -∗ False)`): `ValidSnapshotEntries` returns the files' valid pairs. On a torn
+  incarnation its list is any list (`wal.ValidSnapshotEntries.spec`'s torn disjunct), whose newest pair may lie
+  above the backend's index with no `.snap.db` the caller holds for it, and `recoverSnapshot` would then take
+  `RecoverSnapshotBackend`'s recovery branch and `Panic` on its error (before `openWALFromSnapshot`'s `Fatal`,
+  which handles the torn case later). Not provable from `walFilesC`: a crash may tear a frame past the history. -/
+def walFilesR (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist) : IProp GF :=
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  iprop(∃ (i : Nat) (d : WalDur), WalFs.walDiskAtI a.dir i d ∗ WalFs.walNamed a.dir i ∗
+    WalFs.walUnlockedTok ∗ Fs.osCallPerm (Fs.callKey a.R a.dir) (1 : Qp).half ∗
+    ⌜walFilesFactsC id cid σ Hs d ∧ d.cut = 0⌝ ∗ □ (WalFs.walTornI a.dir i -∗ False))
+
+/-- **Nothing purged and not torn: the files** (`walFilesC`; moved here with `walFilesR`, S5, 2026-12-03). -/
+theorem walFilesR_walFilesC (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist) :
+    walFilesR a id cid σ Hs ⊢ walFilesC a id cid σ Hs true := by
+  unfold walFilesR walFilesC
+  iintro ⟨%i, %d, Hd, Hn, Hu, Hc, %hf, -⟩
+  iexists i, d
+  iframe Hd Hn Hu Hc
+  ipureintro
+  obtain ⟨⟨h1, h2, h3, h4, h5, h6, h7, h8⟩, -⟩ := hf
+  exact ⟨h1, h2, h3, h4, h5, h6, h7, fun _ => h8⟩
+
+/-- (bootstrap restart S5, 2026-12-03, etcd-grove-03's and coordinator-E's correction) **A crash restart's
+files: nothing purged, maybe torn** (exclusive): `walFilesR` without its not-torn premise. A crash mid-`Save` can
+tear the last record (`walTornI`), and the crash contract covers that image: `openWALFromSnapshot` then reaches
+its `Fatal` (`bootstrap.go:843-844`). The graceful files are an instance (`walFilesR_RT`). -/
+def walFilesRT (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist) : IProp GF :=
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  iprop(∃ (i : Nat) (d : WalDur), WalFs.walDiskAtI a.dir i d ∗ WalFs.walNamed a.dir i ∗
+    WalFs.walUnlockedTok ∗ Fs.osCallPerm (Fs.callKey a.R a.dir) (1 : Qp).half ∗
+    ⌜walFilesFactsC id cid σ Hs d ∧ d.cut = 0⌝)
+
+/-- **Not torn: maybe torn.** -/
+theorem walFilesR_RT (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist) :
+    walFilesR a id cid σ Hs ⊢ walFilesRT a id cid σ Hs := by
+  unfold walFilesR walFilesRT
+  iintro ⟨%i, %d, Hd, Hn, Hu, Hc, %hf, -⟩
+  iexists i, d
+  iframe Hd Hn Hu Hc
+  ipureintro; exact hf
+
+/-- (S5, 2026-12-03, eighth session) **A form of the files that opens at an incarnation and closes back at it**: the
+pieces of `walFilesRT` at some `i`, `d`, and the wand that gives the form back from the pieces a probe returns
+(`wal.Exist`, `wal.Unsaved` keep `i` and `d`). What `bootstrap.specRestartBranch` asks of its files' form, so that the
+probes before `bootstrapBackend` (steps 6, 8) give the form back for it; `walFilesR` and `walFilesRT` have it. -/
+def walFilesOpens (Fw : WalA GF → w64 → w64 → StorContents → WalHist → IProp GF) : Prop :=
+  ∀ (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist),
+    Fw a id cid σ Hs ⊢ (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+      iprop(∃ (i : Nat) (d : WalDur), WalFs.walDiskAtI a.dir i d ∗ WalFs.walNamed a.dir i ∗
+        WalFs.walUnlockedTok ∗ Fs.osCallPerm (Fs.callKey a.R a.dir) (1 : Qp).half ∗
+        ⌜walFilesFactsC id cid σ Hs d ∧ d.cut = 0⌝ ∗
+        (WalFs.walDiskAtI a.dir i d -∗ WalFs.walUnlockedTok -∗
+          Fs.osCallPerm (Fs.callKey a.R a.dir) (1 : Qp).half -∗ Fw a id cid σ Hs)))
+
+theorem walFilesRT_opens : walFilesOpens (GF := GF) walFilesRT := by
+  intro a id cid σ Hs
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  unfold walFilesRT
+  iintro ⟨%i, %d, Hd, #Hn, Hu, Hc, %hf⟩
+  iexists i, d
+  iframe Hd Hu Hc Hn
+  isplitr
+  · ipureintro; exact hf
+  iintro Hd Hu Hc
+  iexists i, d
+  iframe Hd Hu Hc Hn
+  ipureintro; exact hf
+
+theorem walFilesR_opens : walFilesOpens (GF := GF) walFilesR := by
+  intro a id cid σ Hs
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  unfold walFilesR
+  iintro ⟨%i, %d, Hd, #Hn, Hu, Hc, %hf, #Ht⟩
+  iexists i, d
+  iframe Hd Hu Hc Hn
+  isplitr
+  · ipureintro; exact hf
+  iintro Hd Hu Hc
+  iexists i, d
+  iframe Hd Hu Hc Hn Ht
+  ipureintro; exact hf
+
+/-- An opening form gives the files nothing purged, maybe torn. -/
+theorem walFilesOpens_RT {Fw : WalA GF → w64 → w64 → StorContents → WalHist → IProp GF} (h : walFilesOpens Fw)
+    (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist) : Fw a id cid σ Hs ⊢ walFilesRT a id cid σ Hs := by
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  refine (h a id cid σ Hs).trans ?_
+  unfold walFilesRT
+  iintro ⟨%i, %d, Hd, #Hn, Hu, Hc, %hf, -⟩
+  iexists i, d
+  iframe Hd Hu Hc Hn
+  ipureintro; exact hf
 
 section reopened
 variable [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]

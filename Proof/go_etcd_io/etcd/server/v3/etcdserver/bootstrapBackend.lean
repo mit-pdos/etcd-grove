@@ -689,6 +689,11 @@ theorem bootstrapBackend.wp_proof
               · iExactEq Hsl; rfl
               iexact Hmeta
             isplitr
+            · iunfold bootMetaAt
+              isplitr
+              · ipureintro; exact Hbq
+              first | iexact Hmeta | (iExactEq Hmeta; rfl)
+            isplitr
             · ipureintro; exact ⟨rfl, rfl⟩
             isplitr
             · iexact HmSA
@@ -813,6 +818,11 @@ theorem bootstrapBackend.wp_proof
               · iExactEq Hsl; rfl
               iexact Hmeta
             isplitr
+            · iunfold bootMetaAt
+              isplitr
+              · ipureintro; exact Hbq
+              first | iexact Hmeta | (iExactEq Hmeta; rfl)
+            isplitr
             · ipureintro; exact ⟨rfl, rfl⟩
             isplitr
             · iexact HmSA
@@ -928,6 +938,8 @@ theorem bootstrapBackend.wp_proof
               isplitl [Hsl]
               · iExactEq Hsl; rfl
               iexact HbmN
+            isplitr
+            · first | iexact HbmN | (iExactEq HbmN; rfl)
             isplitr
             · ipureintro; exact ⟨rfl, rfl⟩
             isplitr
@@ -1054,6 +1066,8 @@ theorem bootstrapBackend.wp_proof
               isplitl [Hsl]
               · iExactEq Hsl; rfl
               iexact HbmN
+            isplitr
+            · first | iexact HbmN | (iExactEq HbmN; rfl)
             isplitr
             · ipureintro; exact ⟨rfl, rfl⟩
             isplitr

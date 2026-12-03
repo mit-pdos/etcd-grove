@@ -128,7 +128,7 @@ theorem bootstrapWALFromSnapshot.wp_proof
     as %w %hp %esl %sp' %mp ⟨%Hsp, Hsnap, Harea, Hmp, %σr, %esL, #Hhs, #Hesl, Hents, Hreo⟩
   · iframe Hlg Hsnap Hfiles Hheld
   subst Hsp
-  icases walReopened_read a id cid w σ Hs (snapPairOf so) σr $$ Hreo with ⟨Hreo, %hrd⟩
+  icases walReopened_read a id cid w σ Hs (snapPairOf (so.map SnapC.model)) σr $$ Hreo with ⟨Hreo, %hrd⟩
   ihave #Hst : hsOpt hp σ.hs $$ []
   · rw [← hrd.1]
     iapply walHsIn_hsOpt

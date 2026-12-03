@@ -68,6 +68,20 @@ theorem bootRdToks_split (hT : threadBound GF ≤ backend.rdPoolN) (E : CoPset)
   unfold backend.rdAuth backend.rdStock
   iframe
 
+/-- (B2, bootstrap restart S5, 2026-12-03) **The constructor's post, its reader slots split for the boot**
+(`bootNewPool`, `bootRdToks_split`): what a restart's `bootstrap` does before `buildConfStateFromV3store`. -/
+theorem newPostK_bootNewPool (hT : threadBound GF ≤ backend.rdPoolN) (E : CoPset)
+    (γ : backend.BNames) (P : backend.BParams) (W Pk K : backend.BNames → IProp GF) (b : Loc)
+    (D : backend.Data) :
+    backend.newPostK (GF := GF) γ P W Pk K b D ⊢ |={E}=> bootNewPool γ P W Pk K b D := by
+  iunfold backend.newPostK
+  iunfold backend.newPostKM
+  iintro ⟨#HnB, #HnSC, HK, HnV, HnH, HnRB, HnRd, HnDl, HnFk, HnSr, HnTok⟩
+  imod bootRdToks_split hT E γ P b $$ HnRd with ⟨HnPool, HrtM, HnRA, HnRT⟩
+  imodintro
+  iunfold bootNewPool
+  iframe HnB HnSC HK HnV HnH HnRB HnPool HrtM HnRA HnRT HnDl HnFk HnSr HnTok
+
 /-- **The boot's storage and write budget** (see the file header): from `bootstrap`'s backend
 (`newPostK` at the store's write invariant `mvccW bk.gx` and the batch lock's `Pk`, with the payment
 rights `bootLeft N`), the store's registration, `keySized` and the budget's quarter of the backend's
@@ -175,7 +189,7 @@ theorem boot_storageR
     (hbp : mvcc.bridgeParams bk.P) (hlp : mvcc.leaseParams bk.P) (hcm : bk.cm = true)
     (L : mvcc.Log) (c : Int) (u : Bool) :
     mvcc.api.mvccImage D L c u ∗
-    backend.newPostK bk.γB bk.P (fun _ => mvcc.api.mvccW bk.gx) Pk (bootLeft N) bk.be D ∗
+    bootNewPool bk.γB bk.P (fun _ => mvcc.api.mvccW bk.gx) Pk (bootLeft N) bk.be D ∗
       mvcc.api.mvccWReg bk.gx ∗ □ (∀ (γ' : backend.BNames) (b' : Loc), mvcc.keySized γ' bk.P b') ∗
       dghostVar γbe (DFrac.own (1 : Qp).half.half) (bkKey bk) ⊢ |={⊤}=>
     ∃ γp : WTNames,
@@ -189,9 +203,8 @@ theorem boot_storageR
       (backend.rdAuth bk.γB bk.P bk.be ∗ backend.rbClaimToks bk.γB bk.P (fun _ => True)) ∗
       backend.bOpen bk.γB (1 : Qp).half ∗ apply.bkRT bk ∗ ownToks bk.γB.wb 5 ∗ apply.bkRT bk := by
   iintro ⟨Him, Hnew, Hreg, #Hsz, Hq⟩
-  iunfold backend.newPostK at Hnew
-  iunfold backend.newPostKM at Hnew
-  icases Hnew with ⟨#HnB, #HnSC, HK, HnV, HnH, HnRB, HnRd, HnDl, HnFk, HnSr, HnTok⟩
+  iunfold bootNewPool at Hnew
+  icases Hnew with ⟨#HnB, #HnSC, HK, HnV, HnH, HnRB, HnPool, HrtM, HnRA, HnRT, HnDl, HnFk, HnSr, HnTok⟩
   iunfold bootLeft at HK
   icases HK with ⟨HnWb, Ho⟩
   -- the open token's shares: the constructors' half, the pool's, the stock's
@@ -203,8 +216,7 @@ theorem boot_storageR
   rw [List.replicate_one]
   icases BigSepL.bigSepL_cons.1 $$ HoA with ⟨HoA, -⟩
   icases BigSepL.bigSepL_cons.1 $$ HoM with ⟨HoM, -⟩
-  -- the reader slots: the pool (one fewer), the spare (the monitor's), the auth share, the stock
-  imod bootRdToks_split hT ⊤ bk.γB bk.P bk.be $$ HnRd with ⟨HnPool, HrtM, HnRA, HnRT⟩
+  -- the reader slots: split by `bootstrap` (B2: the pool, the spare, the auth share, the stock)
   -- the write-back tokens: the budget's `N`, the store's two, the construction's five
   rw [show N + 7 = N + (2 + 5) by omega]
   icases (ownToks_add (2 + 5) N bk.γB.wb).1 $$ HnWb with ⟨HwN, Hw7⟩
