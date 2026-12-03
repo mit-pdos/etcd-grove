@@ -176,7 +176,7 @@ theorem resolver.EtcdManualResolver.state.wp_proof
       intro a ha
       simp only [List.mem_singleton] at ha
       subst ha
-      refine ⟨?_, rfl, rfl⟩
+      refine ⟨?_, rfl, rfl, rfl⟩
       exact List.mem_of_getElem? hx
     isplitl [Hep]
     · iexists _; iexact Hep

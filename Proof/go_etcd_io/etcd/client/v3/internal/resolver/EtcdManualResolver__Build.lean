@@ -53,7 +53,7 @@ theorem resolver.EtcdManualResolver.Build.wp_proof
   wp_apply HParse $$ [] as %p ⟨%Hpnn, #Hp⟩
   · ipureintro; left; rfl
   iunfold grpcScOk at Hp
-  icases Hp with (%Hnull | ⟨%c, #Hpr, %Hc⟩)
+  icases Hp with (%Hnull | ⟨%scfg, %js, #Hpr, #Hsc0, %Hjs⟩)
   · exact absurd Hnull Hpnn
   iStructNamed Hpr
   wp_auto
@@ -70,7 +70,7 @@ theorem resolver.EtcdManualResolver.Build.wp_proof
   wp_apply wp_state $$ [] as %st #Hstok
   · iframe #
     isplitr
-    · iunfold grpcScOk; iright; iexists c; iframe #; ipureintro; exact Hc
+    · iunfold grpcScOk; iright; iexists scfg, js; iframe #; ipureintro; exact Hjs
     ipureintro; exact Hpl
   iStructNamed Hrv
   wp_auto
@@ -140,7 +140,7 @@ theorem resolver.EtcdManualResolver.Build.wp_proof
     isplitr
     · ipureintro; exact Hrnn
     isplitr
-    · iunfold grpcScOk; iright; iexists c; iframe #; ipureintro; exact Hc
+    · iunfold grpcScOk; iright; iexists scfg, js; iframe #; ipureintro; exact Hjs
     iunfold manualResolverFix
     iframe #
 

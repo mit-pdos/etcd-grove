@@ -8,6 +8,34 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-03: `grpcResolverAt`'s three gaps: `Metadata` nil, a service config from grpc's parse, a lower-case scheme (#81 group D, review r9, helper d3)
+
+- **Spec.** The vocabulary of `Spec/google_golang_org/grpc/NewClient.lean` and `Client.dial.spec`
+  (`grpcResolverAt`, through `grpcResolverCCOk`/`grpcStateOk`: `grpcAddrIn`, `grpcScOk`, new
+  `grpcSchemeOk`, `Proof/google_golang_org/grpc/InvDial.lean`), and of `EtcdManualResolver.state.spec`
+  and `etcdResolverOwn`/`etcdResolverSt` (`grpcScOk`, `grpcStateOk`). No spec text changes.
+- **Defect.** The definition (entry below) admitted resolvers that break what `NewClient`/`Invoke` promise:
+  (1) `grpcAddrIn` left `Address.Metadata` free, and the model's `ccResolverWrapper.update` dedups with
+  `Address.Equal`, comparing `Metadata` with `==`: an uncomparable one (`[]int`) panics; (2) `grpcScOk`
+  admitted any `*ServiceConfig`, and a user-built `&grpc.ServiceConfig{}` crashes grpc-go v1.84.0
+  (`gracefulswitch.ChildName`, on the balancer serializer), while a user-built `Methods` entry would be
+  applied, against `Invoke`'s "no method config"; (3) the scheme's case was free, and grpc lowers the
+  target's scheme (`url.Parse`) before comparing it with `Scheme()`, so an upper-case scheme is never
+  chosen (grpc falls back to the default scheme's resolver).
+- **Evidence.** Review r9 (`/shared/tmp/zeldovich-proving-3/grpc/r9/review.md`): (1) `model_r9_metadata_test.go`
+  panics against the model (`comparing uncomparable type []int`), (2) `r9c_test.go` panics against grpc-go
+  v1.84.0, (3) `model_r9_scheme_test.go` (Build never called). etcd's resolver meets all three (its
+  addresses are `{Addr, ServerName}`, its config `ParseServiceConfig`'s, its scheme `etcd-endpoints`).
+- **Change.** `grpcAddrIn` adds `a.Metadata' = GoInterface.nil`; `grpcScOk p` is `p = nil` or `p ↦□
+  ParseResult{Config: *ServiceConfig sc, Err: nil}` with `sc ↦□ ServiceConfig{rawJSONString: js}` (every
+  other field zero) and `grpcScJsonOk js`: the model's `parseServiceConfig`'s result, which no code outside
+  package grpc can build (`rawJSONString` is unexported); `grpcResolverAt` adds `⌜grpcSchemeOk scheme⌝`
+  (non-empty, a lower-case letter then lower-case letters, digits, `+`, `-`, `.`: what `url.Parse` gives).
+  Re-proved: `etcdResolver_grpc` (`decide` on `etcd-endpoints`), `EtcdManualResolver.Build`,
+  `EtcdManualResolver.state`.
+- **Decision.** The lead's task to d3 (r9's recommendations 1-3; the optional model change, `UpdateState`
+  `stuck()` on a config it did not parse, not made: the definition alone excludes such configs). Applied.
+
 ## 2026-12-03: `grpcResolverAt` defined; `etcdResolverOwn` widened, `etcdResolverCloser`'s callback read-only (#81 group D, helper d2)
 
 - **Spec.** The vocabulary of `Spec/google_golang_org/grpc/NewClient.lean` (`dialTargetOk`'s

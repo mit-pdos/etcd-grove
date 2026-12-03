@@ -202,23 +202,33 @@ def grpcScJsonOk (js : GoString) : Prop :=
     js = go!"{\"loadBalancingPolicy\":\"round_robin\"}" ∨ js = go!"{}"
 
 /-- **A service config grpc parsed, or none** (persistent): `nil`, or a read-only
-`serviceconfig.ParseResult` with no error whose config is grpc's `*ServiceConfig`: what the
-model's `ccResolverWrapper.ParseServiceConfig` returns (`&ParseResult{Config: &ServiceConfig{...}}`),
-and what its `UpdateState` accepts (it is `stuck()` on a config with an error or of another type,
-`model_clientconn.go:105-112`). The model applies no service config (`cc.sc` stays `nil`), so no
-method config, retry policy, timeout or `waitForReady` reaches a call. -/
+`serviceconfig.ParseResult` with no error whose config is a read-only `*ServiceConfig` of the shape
+the model's `parseServiceConfig` builds (`&ServiceConfig{rawJSONString: js}`,
+`models/grpc/service_config.go:142`) of a JSON `js` it accepts (`grpcScJsonOk`): exactly what the
+model's `ccResolverWrapper.ParseServiceConfig` returns. `rawJSONString` is unexported and the model's
+parse is the only code that sets it, so only a parse by grpc gives this (#81 group D, r9's review,
+2026-12-03: until then any `*ServiceConfig` was admitted, and a user-built `&grpc.ServiceConfig{}`
+crashes grpc-go v1.84.0's balancer, `gracefulswitch.ChildName`, while a user-built `Methods` entry
+would set a method config grpc-go applies). The model's `UpdateState` only checks a config's type
+(`stuck()` on an error or another type, `model_clientconn.go:105-112`) and applies none (`cc.sc` stays
+`nil`), so no method config, retry policy, timeout or `waitForReady` reaches a call. -/
 def grpcScOk (p : Loc) : IProp GF :=
-  iprop(⌜p = null⌝ ∨ ∃ c : google_golang_org.grpc.serviceconfig.Config,
-    p ↦□ ({ Config' := c, Err' := GoInterface.nil } : google_golang_org.grpc.serviceconfig.ParseResult) ∗
-    ⌜∃ sc : Loc, c = interface.mkOk (go.GoType.PointerType google_golang_org.grpc.ServiceConfig.ty) #sc⌝)
+  iprop(⌜p = null⌝ ∨ ∃ (sc : Loc) (js : GoString),
+    p ↦□ ({ Config' := interface.mkOk (go.GoType.PointerType google_golang_org.grpc.ServiceConfig.ty) #sc,
+            Err' := GoInterface.nil } : google_golang_org.grpc.serviceconfig.ParseResult) ∗
+    sc ↦□ ({ (zeroValDef : google_golang_org.grpc.ServiceConfig) with rawJSONString' := js }) ∗
+    ⌜grpcScJsonOk js⌝)
 
 instance grpcScOk_persistent (p : Loc) : Persistent (grpcScOk (GF := GF) p) := by
   unfold grpcScOk; infer_instance
 
-/-- **An address among `addrs`** (pure): its `Addr` is one of them, and it carries no attributes
-(etcd's and the passthrough resolver's addresses set only `Addr` and `ServerName`). -/
+/-- **An address among `addrs`** (pure): its `Addr` is one of them, and it carries no attributes and
+no `Metadata` (etcd's and the passthrough resolver's addresses set only `Addr` and `ServerName`). The
+`Metadata` (an `any`) is `nil` since r9's review (2026-12-03): the model's `ccResolverWrapper.update`
+dedups addresses with `Address.Equal`, which compares `Metadata` with `==` and panics on an
+uncomparable dynamic type (`models/grpc/model_clientconn.go:82-88`, `resolver/resolver.go:130-135`). -/
 def grpcAddrIn (addrs : List GoString) (a : Address) : Prop :=
-  a.Addr' ∈ addrs ∧ a.Attributes' = null ∧ a.BalancerAttributes' = null
+  a.Addr' ∈ addrs ∧ a.Attributes' = null ∧ a.BalancerAttributes' = null ∧ a.Metadata' = GoInterface.nil
 
 /-- **A resolver state whose addresses are among `addrs`** (persistent): its `Addresses`, and the
 `Addresses` of each of its `Endpoints`, read-only, each among `addrs` (`grpcAddrIn`), and its service
@@ -263,13 +273,25 @@ def grpcResolverBuilt (res : GoInterface) (S : IProp GF) : IProp GF :=
     ∀ Φ : val → IProp GF, ▷ (S -∗ Φ #()) -∗
       WP (App (Val #(methods ii.ty go!"Close" ii.v)) (Val #())) {{ Φ }})
 
+/-- **A URL scheme as grpc looks it up** (pure; r9's review, 2026-12-03): a non-empty RFC 3986
+scheme in lower case: a letter, then letters, digits, `+`, `-` or `.`, all lower case. `NewClient`
+parses its target with `url.Parse`, which takes the scheme only of this shape (`getScheme`) and lowers
+its case, then compares it with each dial resolver's `Scheme()` exactly (`getResolver`,
+`models/grpc/clientconn.go:670-677`, as grpc-go v1.84.0): a builder whose `Scheme()` has an upper-case
+letter (or another character) is never chosen for a target it prefixes, and grpc falls back to the
+default scheme's resolver instead. -/
+def grpcSchemeOk (s : GoString) : Prop :=
+  s ≠ [] ∧ (∀ c ∈ s.take 1, 97#8 ≤ c ∧ c ≤ 122#8) ∧
+    ∀ c ∈ s, (97#8 ≤ c ∧ c ≤ 122#8) ∨ (48#8 ≤ c ∧ c ≤ 57#8) ∨ c = 43#8 ∨ c = 45#8 ∨ c = 46#8
+
 /-- **The resolver builder `rb` resolves the scheme `scheme` to the addresses `addrs`, for good**
 (exclusive; #81 group D, 2026-12-03: a definition, the contract grpc's dial needs of a resolver
 builder; until then an axiomatized predicate): for some state `S` of the builder's, held:
 * `rb` is not an `AuthorityOverrider` (`NewClient`'s `initAuthority` asks it for the authority
   otherwise: the type assertion fails);
-* `rb.Scheme()` returns `scheme` (given `S`, given back): `NewClient` looks the target's scheme up in
-  the dial's resolvers by it;
+* `rb.Scheme()` returns `scheme` (given `S`, given back), a lower-case scheme (`grpcSchemeOk`, since
+  r9's review): `NewClient` looks the target's scheme, as `url.Parse` gives it, up in the dial's
+  resolvers by it;
 * `rb.Build(target, ccv, opts)`, given `S` and a resolver wrapper `ccv` that accepts states of
   addresses among `addrs` (`grpcResolverCCOk`), returns a built resolver that gives `S` back when
   closed (`grpcResolverBuilt`), or an error and `S`; persistent: grpc builds the resolver again each
@@ -281,6 +303,7 @@ every service config it reports is grpc's parse of round robin's (no method conf
 def grpcResolverAt (rb : GoInterface) (scheme : GoString) (addrs : List GoString) : IProp GF :=
   iprop(∃ (S : IProp GF) (ii : GoInterfaceOk), ⌜rb = GoInterface.ok ii⌝ ∗ S ∗
     ⌜go.typeSetContains ii.ty google_golang_org.grpc.resolver.AuthorityOverrider.ty = false⌝ ∗
+    ⌜grpcSchemeOk scheme⌝ ∗
     {{ S }} (App (Val #(methods ii.ty go!"Scheme" ii.v)) (Val #())) {{ RET #scheme; S }} ∗
     (□ ∀ (tgt : Target) (ccv : GoInterface) (opts : BuildOptions),
       {{ S ∗ grpcResolverCCOk ccv addrs }}

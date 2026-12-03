@@ -55,6 +55,10 @@ theorem etcdResolver_grpc
       google_golang_org.grpc.resolver.AuthorityOverrider.ty = false
     go_type_set
   isplitr
+  · ipureintro
+    unfold grpcSchemeOk etcdScheme
+    decide
+  isplitr
   · iintro !> %Φ HS HΦ
     dsimp only
     iunfold etcdResolverSt at HS
