@@ -23,16 +23,23 @@ entry point's contract with the model's composition (`modelMarshal`, `modelUnmar
 evidence that the generated methods agree with protobuf-go is the model's (`model.go`'s header:
 `models/internal/pbgenrand`, the per-package generated tests, `models/internal/pbmodeltest`), and
 that the instance's encoder is protobuf-go's is the instance's (`enc_ok`, its vectors). The size-cache
-witness `fresh` is the one point not restated from an axiom: true at every registered type because
-the instances freeze every level (`PbCacheFresh.lean`, "What `roC` must freeze") and a
-`PbModelSize(false)` refreshes every level, which stays fresh (`PbCacheFresh.lean`, the global
-argument).
+witness `fresh` is the one point not restated from an axiom. **It cannot be defined over the
+instances' `roC`**, whose invariants (raft's `pbMsg`, `snapHidden`, QuePaxa's `cbHidden`) leave each
+`sizeCache` unconstrained: a GooseLang term that opened one and stored a wrong nested cache would refute
+the cached append's `err = nil`. The conjunct is true of every program whose only stores to a
+`sizeCache` are the generated `PbModelSize`'s, reached through the shapes `PbCacheFresh.lean` lists
+(its global argument: a `PbModelSize(false)` refreshes every level of a frozen message, which then
+stays fresh), kept by `etc/cachedsize-check.py`: `sizeCache` is unexported, and in the translations
+only the generated methods store it. It is not valid against arbitrary GooseLang code that opens the
+hidden-field invariant (review of 2026-12-03, F1: `/shared/tmp/zeldovich-proving-3/pb37/review-pbreg/review.md`).
 
 **Checked at one type.** `pbRecordC_codecOk` (`wal/walpb/PbRecordCodecOk.lean`) proves `PbCodecOk` at
 `walpb.Record`'s registered instance from its methods' proved specs, without this axiom.
 
 **Retirement (S5).** Once every registered type's `PbCodecOk` is proved (S3d: one theorem per type,
-from its methods' proofs, as `walpb.Record`'s), `pbModelOf` becomes a definition (a match on the Go
+from its methods' proofs, as `walpb.Record`'s; at a type with message fields, `Message`, `walpb.Snapshot`,
+`ClientBatch`, only after its `roC`'s invariant gains per-level cache ghost state, a refresh witness, since
+`fresh` cannot be built over today's: F1 above), `pbModelOf` becomes a definition (a match on the Go
 type over the proved instances), each registration `rfl`, and `pbRegistryOk` a theorem by cases.
 -/
 module
