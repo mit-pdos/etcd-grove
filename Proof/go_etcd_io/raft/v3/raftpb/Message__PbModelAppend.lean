@@ -4,11 +4,12 @@ responses (a response is a smaller content: `MsgC.sizeOf_resp`), each appended b
 field appends its part of `msgEncC` in field-number order (`msgEncParts`, `msgEncC_unfold`), each step
 joined (`wp_join`) into the bytes so far (`msgEncPart2`, `msgEncLoopStep`): a scalar its tag and varint, each
 entry (frozen, `entRoC`) its tag, its size `k` (`Entry.PbModelSize(cached)`) as a varint, its encoding
-(`Entry.PbModelAppend`) and the check that it has `k` bytes; the snapshot likewise by its own methods
-(its error returned as is), `Context` its tag and bytes, each response likewise by `Message.PbModelSize`
-and this method (the induction hypothesis; its error returned as is); then the unknown fields. Uncached
-every check passes (the size premise makes every `k` exact); cached a mismatch is the size-mismatch
-error. As `Snapshot`'s.
+(`Entry.PbModelAppend`) and the check that it has `k` bytes; the snapshot likewise by its own methods,
+`Context` its tag and bytes, each response likewise by `Message.PbModelSize` and this method (the induction
+hypothesis); then the unknown fields. Every nested call is at the same `cached`, with its witness out of the
+caller's when cached (`msgEntsFresh_at`, `msgSnapFresh_at`, `respsFresh_at`), so every check passes (the size
+premise and, cached, the witnesses make every `k` exact; until 2026-12-03 a cached mismatch was the
+size-mismatch error). As `Snapshot`'s.
 -/
 module
 

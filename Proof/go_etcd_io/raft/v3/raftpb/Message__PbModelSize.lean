@@ -6,8 +6,12 @@ one; otherwise each field adds its part of `msgSize` in field-number order (`msg
 joined (`wp_join`) into the running sum claimed under the size bound (`partStep`, `loopStep`): the scalars
 their tags and varints, each entry (frozen, `entRoC`) its tag, its size's varint and its size
 (`Entry.PbModelSize`), the snapshot its own (`Snapshot.PbModelSize`), `Context` its tag, length and bytes,
-each response its own (this method, the induction hypothesis), the unknown fields their length; the cache
-is stored into the invariant (`Message`'s carrier is `False`: `pbCacheSt_false_any`).
+each response its own (this method, the induction hypothesis), the unknown fields their length; every
+nested call at the same `cached`, with its witness out of the caller's (`msgEntsFresh_at`, `msgSnapFresh_at`,
+`respsFresh_at`) and its witness wand collected (`entsFresh_snoc`, `msgSnapFresh_mk`, `respsFresh_snoc`); the
+cache is stored into the invariant, which keeps the flag's claim (`msgOwnCC_agree`: the fields at `dq` agree with
+every carrier, the nested ones included) and sets it when the message is frozen (`msgOwnCC_pbCells`), and the
+witness `msgFresh` is assembled (since 2026-12-03, `Message`'s real carrier).
 -/
 module
 

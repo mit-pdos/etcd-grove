@@ -13,21 +13,24 @@ on `n` (`cells_agree`). `pbMsg` is generic over the Go type `T` and defined befo
 over the pure contents moved here from `PbContentCore.lean` (`EntryC`, `entrySize`, `optCell`,
 `bytesC`).
 
-- **Real carriers**: `Entry` (`entCells`, at `EntryC`), `ConfChangeSingle` (`ccsCells`, its two
+- **Real carriers**: `Entry` (`entCells`, at an `EntryC`), `ConfChangeSingle` (`ccsCells`, its two
   optional scalars), `HardState` (`hsFieldCells`, its three optional scalars, at size `hsSizeR`, since
   2026-12-03) and `ConfState` (`csFieldCells`, its four lists, `AutoLeave` and its unknown fields, at
-  `csSize`, since 2026-12-03; `CSC`, `csSize` moved here from `PbContent.lean`). A frozen level of these
-  types can be made fresh (`pbFresh`, `InvPbCore.lean`) by its uncached `PbModelSize`; `PbCodecOk` is proved
-  at the registered `Entry` and `HardState` (`pbEntryC_codecOk`, `pbHsC_codecOk`). Outside raft, walpb's
-  `Snapshot` has one too (`pbLevelCells_walSnapshot`, `walpb/PbSnapshot.lean`): the first type with a
-  message field, whose carrier holds its conf state's (`csFieldCells`) structurally.
-- **`False` carriers** (the flag is never set; every store keeps the invariant): the other raftpb types,
-  `ConfChange`, `ConfChangeV2`, `SnapshotMetadata`, `Snapshot`, `Message`. Of these only
-  `Message` is a registered type, whose `PbCodecOk` is claimed by `pbRegistryOk` and not proved (until
-  2026-12-03 `HardState` was the other); the rest are not registered and have no `PbCodecOk` at all. A
-  real carrier for a type with message fields must also hold its nested levels' cells (a recursive cells
-  form for `Message`), and its cached `PbModelSize` without the witness would then have to be excluded (a
-  cached recompute reads the children's caches: see the decisions section; walpb's `Snapshot` does both).
+  `csSize`, since 2026-12-03; `CSC`, `csSize` moved here from `PbContent.lean`): flat types. Since 2026-12-03
+  (pb37-h-msgcar) also the types with message fields, each holding its nested levels' carriers
+  structurally (never their witnesses, which two of cannot be related): `SnapshotMetadata` (`metaFieldCells`,
+  its conf state's `csFieldCells`, at `metaSize`), `Snapshot` (`snapCCells`, its metadata's, at `snapSize`) and
+  `Message` (`msgCells`, by structural recursion on the content: its entries' `entCellsU`, its snapshot's
+  `snapCCells`, each response's `msgCells`, at `msgSize`); their contents (`SnapMetaC`, `SnapC`, `MsgFC`,
+  `MsgC`) and sizes moved here from `PbContent.lean`, names unchanged. A frozen level of these types can be
+  made fresh (`pbFresh`, `InvPbCore.lean`) by its uncached `PbModelSize`; at a type with message fields a cached
+  `PbModelSize` without the witness is excluded by its spec (a cached recompute reads the nested levels' caches:
+  `notes/decisions.md`, "raft's `pbMsg` with a size-cache flag" and "real carriers at raft's nested types").
+  `PbCodecOk` is proved at the registered `Entry` and `HardState` (`pbEntryC_codecOk`, `pbHsC_codecOk`) and,
+  but for its decoder conjunct, at `Message` (`pbMessageC_codecOk_of`, rafthttp). Outside raft, walpb's
+  `Snapshot` has one too (`pbLevelCells_walSnapshot`, `walpb/PbSnapshot.lean`).
+- **`False` carriers** (the flag is never set; every store keeps the invariant): `ConfChange`, `ConfChangeV2`,
+  neither registered (no `PbCodecOk`).
 -/
 module
 
