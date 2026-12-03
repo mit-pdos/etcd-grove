@@ -673,8 +673,8 @@ theorem Work.wp_proof
   · iPkgInit
   wp_apply context.wp_Background
   (try wp_auto)
-  wp_apply (client.wp_WithTimeout_bgMd hWT wp_ErrAny hAs _) $$ []
-    as %wc %wcd %wcancel ⟨#Hwcancel, #HwOk, -, #Hwctx, #Hwnone, #Hwlib⟩
+  wp_apply (client.wp_WithTimeout_bgMdI hWT wp_ErrAny hAs _) $$ []
+    as %wc %wcd %wcancel ⟨#Hwcancel, #HwOk, -, #Hwctx, #Hwnone, #Hwlib, #Hinner⟩
   ihave #HwC := ctxOk_outgoingC wc wcd $$ HwOk
   (try wp_auto)
   wp_bind (If _ _ _)
@@ -696,7 +696,7 @@ theorem Work.wp_proof
       ihave #Hwout0 := context.outgoingCtxOk_of_libCtxOk wc $$ Hwlib
       wp_apply wp_Append wc wcd _ (DFrac.own 1) go!"token" badToken none
           (by unfold metadata.lowerKey; decide) $$ [Hksl]
-        as %c' ⟨%ci, %vs, %Hc', #Hctx', #Hout', #HoutC', #Hmd, -⟩
+        as %c' ⟨%ci, %vs, %Hc', #Hctx', -, #Hout', #HoutC', #Hmd, -⟩
       · iframe; iframe #
       subst Hc'
       (try wp_auto)

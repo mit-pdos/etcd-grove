@@ -23,7 +23,6 @@ axiom grpc.Server.Serve.wp_proof
 axiom grpcProtoCodec
 axiom grpcSrvAtLis
 axiom grpcStatsHandlerOk
-axiom metadata.AppendToOutgoingContext.wp_proof
 axiom pbStringValueRT_repReg
 axiom pbStringValueST_repReg
 axiom pbStringValueST_reqReg

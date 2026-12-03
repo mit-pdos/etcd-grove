@@ -819,7 +819,11 @@ EXTRA_IMPORTS["--antithesis"] = ["Perennial.Proof.sync.Link", "Perennial.Proof.t
                                  "Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Sim.MemP",
                                  "Proof.go_etcd_io.raft.v3.MemstorageInstance"]
 EXTRA_IMPORTS["--authkv"] += ["Proof.github_com.mit_pdos.etcd_grove.examples.lib.authwork.ClientOn",
-                              "Proof.github_com.mit_pdos.etcd_grove.examples.lib.authwork.WorkCallsLinked"]
+                              "Proof.github_com.mit_pdos.etcd_grove.examples.lib.authwork.WorkCallsLinked",
+                              # (#81, 2026-12-03) `metadata.AppendToOutgoingContext`'s proof: `strings.ToLower`'s
+                              # trust-boundary spec, Perennial's `context.WithValue` and `sync/atomic` (`=` callees)
+                              "Proof.strings.ToLower", "Perennial.Proof.context.Results",
+                              "Perennial.Proof.sync.atomic.Link"]
 # The modes whose specs are stated over the clients' model of etcd (the class `EtcdModel`,
 # `cache/v3/EtcdModel.lean`, the vertical slice's unit V1): their sections take it as a variable.
 EM_MODES = {"--cache", "--concurrency", "--leasing", "--recipes", "--v3lock", "--v3election"}
