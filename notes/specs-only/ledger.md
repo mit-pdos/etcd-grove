@@ -8,6 +8,36 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-03: `resolver`'s registry cannot be read at run time; grpc's initializer freezes it (#81 grpc registry, helper rg)
+
+- **Spec.** The package facts `resolverInit` (`resolver`), `passthrough`'s (`True`) and `grpcInit` (grpc), in
+  `Proof/go_etcd_io/etcd/cache/v3/Base.lean`; the facts every spec with `isPkgInit` of those packages reads. A
+  defect of this repository's own text (a missing fact, not a false one).
+- **Defect.** `NewClient`'s passthrough arms read `resolver`'s map `m` at run time (`getResolver` → `resolver.Get`),
+  but `resolverInit` keeps its contents in an init-time invariant (`initInv`), which only a holder of a package
+  initializer's state can open, and a map lookup is two steps: no run-time proof can read the map
+  (`/shared/tmp/zeldovich-proving-3/grpc/d7/REGISTRY.md`).
+- **Evidence.** d7's attempt at `NewClient`'s proof (REGISTRY.md); option (1) approved (#81 7385117866, 7387031279),
+  over Perennial 6c01aa531's `pkgInitOff`/`wp_package_init_self` (pi's DESIGN.md).
+- **Change.** (a) `resolverInit`'s invariant resource is `regR mp γW` instead of `∃ M, mp ↦$ M`: open (the map
+  whole, `regKeysOk`: no builder at `""`, `passthrough`'s builder if any at `"passthrough"`; a ghost `γW` whole at
+  `false` until `passthrough`'s registration, discarded at `true` after it) or frozen (the map read-only,
+  `regFrozen`, with lower bounds of `passthrough` and `unix` initialized). Every opener of the old invariant got the
+  map whole; an opener of the new one gets it whole only while open. The openers are the two registering
+  initializers (`passthrough`'s and `unix`'s `init`), which refute the frozen state (they run knowing their own
+  package is not initialized: `wp_package_init_lb_self`); no spec reads `resolverInit`. (b) `passthrough`'s fact,
+  `True` until now, is `passthroughInit`: a registry invariant of `m`'s map with `γW` discarded at `true` (its
+  builder is registered). Stronger. (c) `grpcInit` gains `∃ M, resolverRegistry M ∗ ⌜regFrozen M⌝`: `m` holds `M`
+  read-only for good, with grpc's `passthrough` builder at `"passthrough"` and none at `""`. Stronger; grpc's
+  initializer freezes the map after its imports `passthrough` and `unix` (`resolver_freeze`,
+  `Proof/google_golang_org/grpc/resolver/Registry.lean`). (d) New spec `resolver.Get.spec` over
+  `resolverRegistry M`: `(M !! scheme).getD nil`. (e) `grpc.ClientConn.getResolver.spec`
+  (`Spec/google_golang_org/grpc/ClientConn__getResolver.lean`, d7's, unlinked: only `NewClient`'s future proof
+  reads it) becomes a conjunction: its triple unchanged, and a second for a dial with no resolvers (the
+  passthrough arms), over `resolverRegistry M`: `(M !! sch).getD nil`. Stronger (a case added); its proof
+  takes `resolver.Get.spec`. No other spec's statement text changes; no axiom.
+- **Decision.** Pending (helper rg, branch `grpc-registry/2026-12-03`).
+
 ## 2026-12-03: `grpcConnCore` does not hold grpc's package initialization, which the connection's methods need (#81 group D stage 2, helper d6)
 
 - **Spec.** `grpcConnCore` (`Proof/google_golang_org/grpc/InvDial.lean`; inside `grpcConn` and `grpcConnFresh`):

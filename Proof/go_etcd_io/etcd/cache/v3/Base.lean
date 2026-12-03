@@ -413,18 +413,73 @@ namespace google_golang_org.grpc.resolver
 /-- The namespace of the resolver registry's invariant. -/
 def mapN : Namespace := nroot.@"grpcResolverMap"
 
+/-- **grpc's `passthrough` builder** (pure; #81 grpc registry, 2026-12-03): the `&passthroughBuilder{}`
+`internal/resolver/passthrough`'s `init` registers, a `*passthroughBuilder` (the type `grpcConnFresh`
+names). -/
+def isPtBuilder (v : GoInterface) : Prop :=
+  ∃ p : Loc, v = interface.mkOk (go.GoType.PointerType
+    _root_.Perennial.google_golang_org.grpc.internal.resolver.passthrough.passthroughBuilder.ty) #p
+
+/-- **What every registration keeps of the registry `M`** (pure; #81 grpc registry, 2026-12-03): no
+builder at the empty scheme, and grpc's `passthrough` builder, if any, at `"passthrough"`. -/
+def regKeysOk (M : GMap GoString GoInterface) : Prop :=
+  M !! ([] : GoString) = none ∧ ∀ v, M !! go!"passthrough" = some v → isPtBuilder v
+
+/-- **The registry once every registration is made** (pure; #81 grpc registry, 2026-12-03): grpc's
+`passthrough` builder at `"passthrough"` and no builder at the empty scheme, the one a digit-first
+target parses to (`url.Parse` takes a scheme only from a letter; `dialDefaultPassthrough`), so `NewClient`
+resolves `passthrough:///a` and the default-scheme targets through the `passthrough` builder. -/
+def regFrozen (M : GMap GoString GoInterface) : Prop :=
+  M !! ([] : GoString) = none ∧ ∃ v, M !! go!"passthrough" = some v ∧ isPtBuilder v
+
+/-- **The registry's init-time resource** (#81 grpc registry, 2026-12-03): either open, the map whole
+(`mp ↦$ M`) for the registrations (`regKeysOk`), and `γW` whole and `false` until `passthrough`'s
+registration, discarded at `true` after it (`passthrough`'s fact keeps the discarded half, so whoever
+holds it finds the builder registered); or frozen by grpc's initializer, after `passthrough`'s and
+`unix`'s (the only `Register` callers): the map read-only (`regFrozen`), with lower bounds of both
+packages initialized, which refute a later registration (a registering initializer runs knowing its
+own package is not initialized, `wp_package_init_lb_self`). -/
+def regR (mp : Loc) (γW : GName) : IProp GF :=
+  iprop((∃ M : GMap GoString GoInterface, mp ↦$ M ∗ ⌜regKeysOk M⌝ ∗
+      (dghostVar γW (DFrac.own 1) false ∨
+        (dghostVar γW DFrac.discard true ∗ ⌜∃ v, M !! go!"passthrough" = some v⌝))) ∨
+    (ownGoStateLb (GMap.singleton pkg_id.google_golang_org.grpc.internal.resolver.passthrough true) ∗
+      ownGoStateLb (GMap.singleton pkg_id.google_golang_org.grpc.internal.resolver.unix true) ∗
+      ∃ M : GMap GoString GoInterface, mp ↦$□ M ∗ ⌜regFrozen M⌝))
+
 /-- **`resolver`'s package fact** (grpc-model, 2026-12-02, #81 G0; until then `True`): `m`, the registry of
 resolver builders, holds a map for good, whose contents (a scheme to its builder) are in an init-time
 invariant (`initInv`): `Register`, which writes it, is called by package initializers (the `init`s of
 `internal/resolver/passthrough` and `unix`; `resolver.go:54`, "must only be called during initialization
-time"). -/
+time"). (#81 grpc registry, 2026-12-03) The invariant's resource is `regR`: what the registrations keep,
+and the frozen state grpc's initializer leaves it in (`resolverRegistry`). -/
 def resolverInit : IProp GF :=
-  iprop(∃ (mp : Loc) (γI : GName),
+  iprop(∃ (mp : Loc) (γI γW : GName),
     globalAddr _root_.Perennial.google_golang_org.grpc.resolver.m ↦□ mp ∗
-    inv mapN (initInv (∃ M : GMap GoString GoInterface, mp ↦$ M) γI))
+    inv mapN (initInv (regR mp γW) γI))
 
 instance resolverInit_persistent : Persistent (resolverInit (GF := GF)) := by
   unfold resolverInit; infer_instance
+
+/-- **`passthrough`'s package fact** (#81 grpc registry, 2026-12-03; until then `True`): its builder is
+registered: the discarded `γW` of a registry invariant of `m`'s map (`regR`). -/
+def passthroughInit : IProp GF :=
+  iprop(∃ (mp : Loc) (γI γW : GName),
+    globalAddr _root_.Perennial.google_golang_org.grpc.resolver.m ↦□ mp ∗
+    inv mapN (initInv (regR mp γW) γI) ∗ dghostVar γW DFrac.discard true)
+
+instance passthroughInit_persistent : Persistent (passthroughInit (GF := GF)) := by
+  unfold passthroughInit; infer_instance
+
+/-- **The registry `M`, read-only** (persistent; #81 grpc registry, 2026-12-03): `m` holds a map whose
+contents are `M` for good. grpc's initializer freezes it (grpc's fact, with `regFrozen M`);
+`resolver.Get`'s spec reads it. -/
+def resolverRegistry (M : GMap GoString GoInterface) : IProp GF :=
+  iprop(∃ mp : Loc, globalAddr _root_.Perennial.google_golang_org.grpc.resolver.m ↦□ mp ∗ mp ↦$□ M)
+
+instance resolverRegistry_persistent (M : GMap GoString GoInterface) :
+    Persistent (resolverRegistry (GF := GF) M) := by
+  unfold resolverRegistry; infer_instance
 
 end google_golang_org.grpc.resolver
 
@@ -689,7 +744,7 @@ instance grpc_internal_binarylog_get_is_pkg_init_wf_inst :
     GetIsPkgInitWf (IProp GF) pkg_id.google_golang_org.grpc.internal.binarylog :=
   build_get_is_pkg_init_wf
 instance grpc_internal_resolver_passthrough_is_pkg_init_inst : IsPkgInit (IProp GF) pkg_id.google_golang_org.grpc.internal.resolver.passthrough :=
-  define_is_pkg_init iprop(True)
+  define_is_pkg_init google_golang_org.grpc.resolver.passthroughInit
 instance grpc_internal_resolver_passthrough_get_is_pkg_init_wf_inst :
     GetIsPkgInitWf (IProp GF) pkg_id.google_golang_org.grpc.internal.resolver.passthrough :=
   build_get_is_pkg_init_wf
@@ -741,7 +796,10 @@ write-only hooks `AddGlobalDialOptions`, `ClearGlobalDialOptions`, `AddGlobalPer
 `ClearGlobalPerTargetDialOptions`), which `NewClient` reads; and the four credential errors
 `validateTransportCredentials` returns (`errNoTransportSecurity`, `errTransportCredsAndBundle`,
 `errNoTransportCredsInBundle`, `errTransportCredentialsMissing`: `errors.New` of constants, never written)
-hold their (non-nil) `*errorString`s. -/
+hold their (non-nil) `*errorString`s. (#81 grpc registry, 2026-12-03) And `resolver`'s registry, frozen by
+grpc's initializer after the registrations of its imports `internal/resolver/passthrough` and `unix`
+(`resolverRegistry`, with `regFrozen`: grpc's `passthrough` builder at `"passthrough"`, none at the empty
+scheme), which `NewClient` reads (`resolver.Get`). -/
 abbrev grpcInit : IProp GF :=
   iprop(globalAddr google_golang_org.grpc.EnableTracing ↦□ false ∗
     globalAddr google_golang_org.grpc.metadataFromOutgoingContextRaw ↦□
@@ -749,6 +807,8 @@ abbrev grpcInit : IProp GF :=
     globalAddr google_golang_org.grpc.globalServerOptions ↦□ (zero_val GoSlice) ∗
     globalAddr google_golang_org.grpc.globalDialOptions ↦□ (zero_val GoSlice) ∗
     globalAddr google_golang_org.grpc.globalPerTargetDialOptions ↦□ (zero_val GoSlice) ∗
+    (∃ M : GMap GoString GoInterface, google_golang_org.grpc.resolver.resolverRegistry M ∗
+      ⌜google_golang_org.grpc.resolver.regFrozen M⌝) ∗
     (∃ e1 e2 e3 e4 : Loc,
       globalAddr google_golang_org.grpc.errNoTransportSecurity ↦□
         interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #e1 ∗
