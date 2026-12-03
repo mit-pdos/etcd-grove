@@ -483,6 +483,27 @@ directories' rights (a row of `srvCrashImageAt`, not yet there) and the handle (
   then BuiltRestart, SrvCrash, bootstrapRestart, etcdstart's Restart and BootRestart, the server Link and Results.
   tier-check and bounds-check (383 = baseline) pass.
 
+### R1 decided (a): `bootClusterRowsR.spec` (2026-12-03, fifth session; the coordinator's decision)
+
+- New `?` law `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootClusterRowsR.lean`, beside `bootClusterRows.spec`:
+  `∀ c cid mem ps dir, membership.idsSorted mem ps → (∀ f ∈ ps, (mem.lookup f).map peerURLs = some (dir f)) →
+  isRaftCluster c ∗ clusterCid c cid ∗ clusterMem c mem ⊢ clusterMem c mem ∗ srvMembersDir c ps dir ∗
+  clusterApplyRest c`. Stated at the list `Members()` returns (`mem`'s keys ascending), not at `γ.vs`. Built (exit 0);
+  not yet in the Link (it enters with the core).
+- **Sortedness: not derivable from the crash law's premises (reported, decision needed).** `bootOkR`'s `#Hmembers` is
+  at its `ps`, which `%Hraft` fixes as `γ.vs` (`γ.vs = ps`). `bootstrap.specRestart` has `γ.vs = bootGo.ps U token`, and
+  `bootGo.ps` is sorted (`bootGo.ps_eq`, `BootBuild.lean`: it is `MemberIDs()`' `idsSorted` answer), so the graceful
+  path is fine. But `bootstrapCrashContract.law` takes only `γ.vs = ps`, `ps.Nodup`, `W64 0 ∉ ps`, `id ∈ ps`,
+  `srvBootLogOk ps γ.boot`, the ids and `dir`: nothing orders `ps`. Options: (i) a law premise
+  `ps.Pairwise (fun a b => a.toNat < b.toNat)` (as B3: the deployments' `γ.vs = bootGo.ps` meet it by `ps_eq`), or
+  (ii) restate `bootOkR`'s `#Hmembers` at a sorted `ps'` of the same members (a `bootOkR` text change, etcd-grove-03's
+  area; NewServerR's uses of `Hmembers` with `γ.vs` would follow). Not changed; proposed: (i).
+- **Also needed for the law's premises (to check, not yet decided):** `mem = (restModel 0 γ.boot L).mem` (what
+  `Finalize`'s `Recover` leaves) has exactly `γ.vs`'s keys and records at `dir`'s URLs. That is `memBoot γ.boot`'s
+  (`srvBootLogOk`, `memBoot_keys`, the law's `dir` premise) only if `L` past the boot log changes no member: the static
+  membership the contract's header names as the graceful contract's ("the configurations covered"). Where the crash
+  contract carries it as a fact of `L` is the next thing to find; if it does not, a further premise is needed.
+
 ### B1-B4 decided (2026-12-03, fourth session; the coordinator's decisions)
 
 - **B1 (a): `wal.Reopen.specSrv.law`** (`Proof/.../etcdserver/WalReopenLaw.lean`, new defs module; name by the WAL
@@ -524,6 +545,8 @@ directories' rights (a row of `srvCrashImageAt`, not yet there) and the handle (
 **Head**: B2 (above, "B2 done"), built and committed. The core `haveWAL` proof (`bootstrapRestartBranch.lean`) is not
 started; `bootstrapCrashContract.law` stands; server Link unchanged.
 
+**R1: decided (a), the law written (see "R1 decided (a)"); two follow-ups open there: `γ.vs` sorted (the crash law
+does not say it) and `mem`'s keys and URLs from `L`'s static membership.** Original text:
 **New blocker R1 (needs a decision; not on the decided list): `bootOkR`'s `#Hmembers` and `#Hisc` have no source on a
 restart.** `bootOkR` needs `srvMembersDir …` (a WP of `Members()`, the ids `ps` in order, with `dir`) and
 `clusterApplyRest bc.cl'`. On the first start they come from the `?` law `bootClusterRows.spec` (linked
