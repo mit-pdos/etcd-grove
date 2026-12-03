@@ -2186,3 +2186,42 @@ Reordering (mine to decide): do the three as one Lean change, then build, TCB, c
 - Sizes: `cmtInvKc` 10 files, `newFileM` 8, `newOutM` 7, `kbStepK` 4, `armStep` 6, `obsIn` 4.
 **Next:** one agent with a fresh context does the whole change (InvBackend, NewAlloc, CommitK, batchTx__commit, RegLemmas,
 RegWindow, unsafeCommit, Unlock, InvNew/InvOpen/openPre users, BackendKeep/MemberCrash), then build + TCB (351/0/82).
+
+## K-15 (2026-12-03, agent K-15 of etcd-grove-03): half done, NOT built, NOT committed (context stop)
+
+**START HERE.** Lean WIP is uncommitted in the worktree and saved as `/shared/tmp/p4/k-15-wip.patch` (`git apply` it on
+19a470fb9a if the worktree was reset). `bk/` = `Proof/go_etcd_io/etcd/server/v3/storage/backend/`. Each file below passes
+`etc/lean-check.py --fast -a`; nothing downstream of them was checked; no full build.
+**Done (K-14's forms):** `bk/InvBackend.lean`: tag value `(t, gk, gic)` (`bModeTag`, `recTok`), `bModeGic γ gic` +
+`bModeGic_agree` + `bModeGic_savedPred_agree` (gives `▷ (IC S ≡ IC' S)`), `kbStepI KB IC` (def, persistent), `kbIcLaw γ P W
+Pk IC` (`□ ∀ S, obsIn S ==∗ obsIn S ∗ □ IC S`), `BMode.crash i0 KB IC gic γt hlc_eq hKBt` (no `hKB`; `kbStepK` gone),
+`cmtInvKc … i0 KB IC gic γt := kbStepI ∗ kbIcLaw ∗ bModeGic γ gic ∗ savedPredOwn gic □ IC ∗ inv cmtN …`, `certK γ P W Pk F
+S IC := ⌜F ⊢ obsIn S ∗ (obsIn S -∗ F)⌝ ∨ □ IC S` with `certK_get` (law ∗ cert ∗ F ==∗ F ∗ □ IC S), `cmtCert … md` (plain
+`True`, crash `certK`), `kbIcM P W Pk md γ` (plain `emp`, crash `kbIcLaw`). `bk/CommitK.lean`: `cmtK_commitAU`/`cmtK_stopAU`
+take `certK … F S IC` (stop also takes and returns `F`), step `KB` by `kbStepI` after `certK_get`. `bk/batchTx__commit.lean`
++ its Spec: `batchTx.commit.spec` binds `md`, pre `cmtInvM … md ∗ bModeTag γ md.tagOf ∗ … (if stop then stopPay ∗ F else F ∗
+cntLb) ∗ cmtCert … F st.S md`, stop post `… ∗ F`. `backend__Close`, `RegSnap`, `backend__Snapshot`: the new arity.
+`InvNew.newFileM` crash: `… ∗ KB D D ∗ kbStepI KB IC ∗ savedPredOwn gic □ IC` (the caller allocates `gic`, as it chooses
+`γt`); `newOutM`, `InvOpen.openOutM`: new arity.
+**Remaining, in order:** (1) fresh-names update gains `∗ kbIcM P W Pk md γ`: `Spec/…/backend/New.lean:53`,
+`Spec/…/backend/newBackend.lean:65`, `bk/newBackend.lean:184` (`wp_core`), `bk/NewAlloc.lean:618` (`backend_initG`),
+`bk/NewPlain.lean:38`, `bk/AuthSplitDraft.lean:135`, `Spec/…/mvccfull/runner__openBackend.lean:40`, `InvOpen.openPre` (+`md`
+param; 19 users: `grep -rlw openPre Proof Spec`). (2) `NewAlloc.backend_initG`: allocate the tag at `(md.tagOf, gkt, gicOr)`
+(`gicOr` = the mode's `gic`, `gkt` in plain; add a `BMode.gicOr`), get `bModeGic γ gic`; `hmk` gets `kbIcM … md γ ∗
+bModeGic γ (gicOr)` beside `cmtFresh`; `bModeTag` intro gets `%gic`. `cmt_alloc_crash` takes `IC gic`, the two persistent
+pieces (via `Cs`), and the law. (3) `bk/newBackend.lean`: `kvGlue_OpenC` drops `hKB`, carries `kbStepI ∗ savedPredOwn`
+through to `Cs` (pre `KB D D ∗ Z`, post `∃ gh, recInv ∗ ghostVar gh ∗ Z`); crash branch pattern `crash i0 KB IC gic γt hh
+hKBt`. (4) Producer `bk/batchTxBuffered__unsafeCommit.lean:241-262` (and its stop branch): open `md` once (already at :241,
+keep `#Hcmt`), pass `Hcmt Htag` and `cmtCert … md` to `hBC`. Ordinary: prove the exact split for its `F` (K-11 (a): ~60
+lines; the returned `obsIn`'s `ghostVar γ.view ¼`, `rbOwn`'s `F'` and `dlsOwn`'s `X` need agreement with `rtCm`/`rbSide`'s
+auth/`dlVd`: add a keep-variant of `TrackedLemmas.rbSide_rbOwn`). Window: `ReadSide.rtCm`'s window state gains `∃ gic IC',
+bModeGic γ gic ∗ savedPredOwn gic □ IC' ∗ □ IC' (sData P L')` (only when `win`), `Unlock`'s crash pre supplies it, the
+producer strips `bModeGic_savedPred_agree`'s `▷` with a program step before `commit`. Stop: same split as ordinary, over
+the stop's frame. Plain: `cmtCert` is `True`. (5) `OpenBackend.lean` (theorem) and the `openPre` callers; `BackendKeep`/
+`MemberCrash` mention `cmtInvKc` in text and at `BackendKeep.lean:112` (`cmtInvKc γ P W Pk k.i0 (srvKB k) γt`: gains `IC gic`;
+a `srvIC` is needed there or it is existential). Then full build, TCB (351/0/82), tier, commit.
+**Forms decided (K-15):** `bModeGic` instead of widening `bModeTag`'s index; `certK` mode-free with `cmtCert` its crash case;
+the stop commit takes and returns `F` (it steps `KB` too, so it needs a certificate); `gic` chosen by the caller and its
+saved predicate passed in `newFileM` (like `γt`), not allocated in `NewAlloc` (the mode, hence `gic`, is fixed before).
+**Pitfall:** `imod Hl $$ %S Ho` on a boxed `□ ∀ …` (after `iunfold`) fails with "not a modality": `icases Hl with #Hl`, then
+`ihave Hu := Hl $$ %S Ho; imod Hu`.
