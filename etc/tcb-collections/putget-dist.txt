@@ -175,12 +175,10 @@ opaque lease.leasesNoExpiry
 opaque membership.memBucketsOk
 opaque membership.membersOf
 opaque membership.peerURLsOk
-opaque metadata.transportMDRaw
 opaque mvcc.kvEncode
 opaque mvcc.viewFk
 opaque noRefusalAt
 opaque pbModelOf
-opaque peer.transportPeer
 opaque prometheus.vecLabels
 opaque snap.dirReadOk
 opaque snapDecode

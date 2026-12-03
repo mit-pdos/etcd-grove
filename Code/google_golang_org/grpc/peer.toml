@@ -2,9 +2,10 @@
 # interceptor passes to grpc's `Peer` call option and formats in its warning; its fields' types are
 # `net.Addr` (hence the import of `net`) and `credentials.AuthInfo`. (#81 D7, 2026-12-02) `Peer.String`
 # with its body (a `strings.Builder` written by `fmt.Fprintf`; until then an axiom), hence the imports
-# of `fmt` and `strings`.
-translate = ["!*", "Peer.String"]
-imports = ["!*", "net", "google.golang.org/grpc/credentials", "fmt", "strings"]
+# of `fmt` and `strings`. (grpc-s1, 2026-12-02, #81 S1) `NewContext` with its body (the server's
+# `serveStreams` calls it): `context.WithValue` at `peerKey{}`, hence the import of `context`.
+translate = ["!*", "Peer.String", "NewContext"]
+imports = ["!*", "net", "context", "google.golang.org/grpc/credentials", "fmt", "strings"]
 
 # translate the definitions of all type declarations goose supports
 translate_types = true
