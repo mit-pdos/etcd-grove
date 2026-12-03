@@ -2,9 +2,11 @@
 /-
 **`PbCodecOk` at `raftpb.Message`, closed** (#37 S5, 2026-12-03): `pbMessageC_codecOk` (`PbMessageCodecOk.lean`)
 applied to the linked proofs of `raftpb.Message`'s generated methods (raft's `Link.lean`): the contract
-`pbRegistryOk` claims at `raftpb.Message` holds without that axiom (`pbMessageC_codecOk_linked`; `#print axioms`
-lists Lean's three only); `pbMessageC_codecOk_of_linked` is the same with the decoder's conjunct as a hypothesis
-(the step before it, kept). A linking module (it imports `Link`); nothing imports it.
+the generic `proto` specs take holds at `raftpb.Message` (`pbMessageC_codecOk_linked`; `#print axioms` lists Lean's
+three only; until #37 S5 the axiom `pbRegistryOk` claimed it); `pbMessageC_codecOk_of_linked` is the same with
+the decoder's conjunct as a hypothesis
+(the step before it, kept). A linking module (it imports `Link`): the server's
+`Link`, rafthttp's initializer, the Antithesis `Link` and RaftTla's trace check (its generated copy) pass it.
 -/
 module
 
@@ -51,7 +53,7 @@ theorem pbMessageC_codecOk_linked : PbCodecOk (pbMessageC (GF := GF)) :=
 
 end linked
 
--- the axioms of the checks: no `pbRegistryOk`
+-- the axioms of the checks: Lean's only
 #print axioms pbMessageC_codecOk_of_linked
 #print axioms pbMessageC_codecOk_linked
 

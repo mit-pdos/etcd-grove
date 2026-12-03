@@ -1,7 +1,7 @@
 /-
 **`PbCodecOk` at `raftpb.Message`'s registered instance, but for the decoder** (#37 S5, 2026-12-03;
-`notes/decisions.md`, "raft's `Message` carrier: recursive"): the contract `pbRegistryOk` claims of every registered
-type (`PbCodecOk.lean`), reduced at `pbMessageC` (`PerTypeMessage.lean`) to its `PbModelUnmarshal` conjunct
+`notes/decisions.md`, "raft's `Message` carrier: recursive"): the contract the generic `proto` specs take
+(`PbCodecOk.lean`; until #37 S5 the axiom `pbRegistryOk` claimed it of every registered type), reduced at `pbMessageC` (`PerTypeMessage.lean`) to its `PbModelUnmarshal` conjunct
 (`pbMessageC_unmarshalOk`), from the generated methods' proved specs (`raftpb/Message__PbModel*.lean`).
 
 - **The witness** is `msgFresh` (the flag of the message's `pbMsg` invariant set to its size, and

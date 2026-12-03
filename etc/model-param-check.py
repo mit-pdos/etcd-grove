@@ -73,7 +73,8 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.join(ROOT, "etc"))
 import proof_roots  # noqa: E402
 
-MIN_REGS = 45  # (#37 S5, 2026-12-03) - pbRecordC_reg, pbSnapC_reg, pbHsC_reg, pbEntryC_reg, pbMessageC_reg (deleted: the specs take PbCodecOk, proved;
+MIN_REGS = 44  # (#37 S5, 2026-12-03) - pbRecordC_reg, pbSnapC_reg, pbHsC_reg, pbEntryC_reg, pbMessageC_reg,
+# raxos.msg.pbClientBatchC_reg (deleted: the specs take PbCodecOk, proved;
 # rule 7 at pbModelOf goes with its registrations, notes/decisions.md "The protobuf registry retired")
 # + the WAL pbRecordC_reg, pbSnapC_reg (2026-11-15); + pbHsC_reg (wal-item3, 2026-11-21); + the gRPC driver's
 # StringValue pbStringValueT_reqReg, pbStringValueRT_repReg, pbStringValueST_reqReg, pbStringValueST_repReg (2026-11-25);
@@ -94,7 +95,7 @@ REG_FAMILY = {"Perennial.EtcdGrove.grpcReqModelOf": {"Perennial.EtcdGrove.ProtoM
               "Perennial.EtcdGrove.grpcRepModelOf": {"Perennial.EtcdGrove.ProtoMsg", "Perennial.EtcdGrove.ProtoWire"},
               "Perennial.EtcdGrove.streamReqModelOf": {"Perennial.EtcdGrove.StreamMsg", "Perennial.EtcdGrove.ProtoWire"},
               "Perennial.EtcdGrove.streamRepModelOf": {"Perennial.EtcdGrove.StreamMsg", "Perennial.EtcdGrove.ProtoWire"}}
-REG = re.compile(r"(?:grpcReqModelOf|grpcRepModelOf|streamReqModelOf|streamRepModelOf|pbModelOf)\s+GF\s+\S+\s*=\s*some", re.S)
+REG = re.compile(r"(?:grpcReqModelOf|grpcRepModelOf|streamReqModelOf|streamRepModelOf)\s+GF\s+\S+\s*=\s*some", re.S)
 
 
 def reg_modules():
