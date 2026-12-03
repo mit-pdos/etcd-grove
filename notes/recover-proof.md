@@ -181,7 +181,49 @@ Without B1-B3, translating and proving B4 alone does not retire the axiom, so no
   fallback; needs the coordinator's go-ahead and an axiom-review entry), or change the model's dispatch
   (a jsongen change: e.g. the same-package mode also registering a codec for its roots, whose `*T` case
   covers the `**T` target) — a change to a trusted generator, for a decision.
-- **R-B4**: translate and prove the four callees. In progress (below).
+- **R-B4**: translate and prove the four callees. **Translated** (commit `cd2f477f57`: schema's
+  `ClusterVersionFromBackend`, `DowngradeInfoFromBackend`; version's `MustDetectDowngrade`,
+  `IsValidClusterVersionChange`, `isValidDowngrade`, `allowedDowngradeVersion`; api's `UpdateCapability`,
+  `curVersion`; `etc/gen-init.py`: `curVersion` a `Loc`; `goose.py --check --project etcd` and
+  `gen-init.py --check` clean; the server Link and the eight PkgTables build, exit 0).
+  **`MustDetectDowngrade` proved** (`Spec/.../etcdserver/version/MustDetectDowngrade.lean`, vocabulary
+  `version.svAccepts xs xc`: `xs`'s `major.minor.0` not below `xc`; proof over `semver`'s `Major`,
+  `Minor`, `New`, `LessThan` specs; not linked yet: its only caller is `Recover`).
+  Not done:
+  - `ClusterVersionFromBackend`/`DowngradeInfoFromBackend`: **blocked by B5 below** for use from
+    `Recover.spec`. Their proofs follow `schema.alarmBackend.GetAllAlarms.wp_proof` (interface calls
+    `ReadTx`, `reader_RLock` with one `bOpen γ rdOpen` share split from `bkRPool` by
+    `bigSepL_replicate_pred`, `rtHeld_rbOwnIn_idle`, `readTx.UnsafeRange.spec`, `reader_RUnlock`).
+  - `UpdateCapability`: needs `capMapP` (`api/CapPool.lean`) to also hold `curVersion ↦ cv ∗ (cv = nil
+    ∨ ∃ x, cv ↦□ x)` (and `capInit_alloc` the allocation's `curVersion ↦ nil`, passed by gen-init's
+    `SPECIAL[_API]` `finish`), and `capInit` to keep `capabilityMaps ↦□ m ∗ m ↦$□ …` with its inner
+    maps read-only (the initializer builds them, `Hcm`, and drops them today), for
+    `enabledMap = capabilityMaps[curVersion.String()]`; its writer lock through `isRWMutexGuard`;
+    `IsValidClusterVersionChange` over `semver.New`/`Major`/`Minor`/`Equal`/`LessThan`; the log line over
+    `version.Cluster`, `zap`. No trust involved (a proved package fact).
+
+## New blockers found while proving (2026-12-03, need decisions)
+
+**B5. A proved idle read needs the bucket's claim token, which `Recover.spec` does not take.** Every
+proved read of a tracked bucket's idle part goes through `backend.rtHeld_rbOwnIn_idle`
+(`storage/backend/IdleRead.lean:107`), which takes `rbClaimToks γ P (· = n)` with `rbOwnIn`
+(`GetAllAlarms`' spec takes it). `Recover.spec` (and the axiom `MustReadMembersFromBackend.spec`) take
+only `rbOwnIn d.γB clusterBkts r`. So `ClusterVersionFromBackend`/`DowngradeInfoFromBackend` cannot be
+proved over `Recover.spec`'s resources. Fix: `Recover.spec` takes and returns `backend.rbClaimToks
+d.γB d.P membership.clusterBkts` (a precondition strengthening of the axiom being retired). Its callers
+have them: `applySnapshot`'s new backend's `rbClaimToks (fun _ => True)` (`SnapApplyWalk.lean:861`
+splits off the auth and alarm buckets' and drops the rest), and `Finalize`'s backend constructor post
+(`BootBackend.lean:133`). No axiom claims more, unless a bootstrap post has to carry them (to check:
+does the restart's `Finalize` still hold the cluster buckets' tokens when it calls `Recover`?).
+
+**B6. R-B1's "four decidable facts" cannot give `rcLocalIn` for the loaded members.** `memBucketsOk`
+today also says "the members include `c`'s local member" (a fact about `c.localID`, heap state: not
+decidable from the buckets). Without it, `Recover`'s new lock invariant needs `c.localID ∈ dom ms'`
+from somewhere: the old lock's `rcLocalIn` gives `c.localID ∈ dom ms = dom mem` (`memAt`'s halves agree
+with `clusterMem c mem`), so it suffices that the image's members have `mem`'s ids. Fix: `Recover.spec`
+takes `⌜∀ k, (mem' !! k).isSome = (mem !! k).isSome⌝` (the ids form `clusterImageOk_restModel`
+already argues from: the ids of `restModel c0 boot L` are the boot log's for every `L`), and
+`memBucketsOk` drops `c` (pure in the buckets and `ms`). A `Recover.spec` change: for a decision.
 
 ## If decided
 
