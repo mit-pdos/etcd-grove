@@ -96,7 +96,7 @@ theorem EtcdServer.applyAll.wp_proofBatch
     q γn rt n rp g rtm hrtP
   simp only [srvRunH_applyAll_specBatch]
   wp_start as ⟨Hrtm, %hP, #HsrvC, #Hsa, #Hbw, #Hes, #Hrac, #Hracc, #Hsn, #Hnc, #Hncb, Hnrc, #Hesl, #Hentsat, Hai, Hat, Hcs, #Hcv,
-    Hss, Hst, Hbe, Happ, Hlr, Hgr, Hmr, Hbr, HKV, Hao, #Hlog, #Hbc, #HW, #HWA, Hka, HRS, #Hkb, Hdv, #Hdvr, HAR, Hrun, #Hsd, #Hkv, #Hmsi, HwalT, #Hrtf, #HreplayField, #Hrt, #Hmerge, Hcursor, HbootField, Hso, HtokR⟩
+    Hss, Hst, Hbe, Happ, Hlr, Hgr, Hmr, Hbr, HKV, Hao, #Hlog, #Hbc, #HW, #HWA, Hka, HRS, #Hkb, Hdv, #Hdvr, HAR, Hrun, #Hsd, #Hkv, #Hmsi, HwalT, #Hrtf, #HreplayField, #Hrt, #Hmerge, Hcursor, HbootField, Hso, HtokR, #Hsup⟩
   iunfold epReplayCfg at HbootField
   icases HbootField with ⟨%boot, HbootField, #HbootCfg⟩
   obtain ⟨hM, hRB, Hms, Hai1, Hok, hEok, hEpk, hdv, hAL, hAT, Hdisk, hciA, hcia, hg0, hγn, hpre, hnA, hbase, hbootLog, hnsw⟩ := hP
@@ -141,7 +141,7 @@ theorem EtcdServer.applyAll.wp_proofBatch
   · iPkgInit
   ihave #HsciR := Hsci
   iunfold isServerCI at HsciR
-  icases HsciR with ⟨#HcifR, #HisCIR, -⟩
+  icases HsciR with ⟨#HcifR, #HisCIR, -, -⟩
   ihave %HeslR := ownSlice_len _ _ _ $$ Hesl
   ihave #HentsR := Hentsat
   iunfold entriesAt at HentsR
@@ -197,7 +197,7 @@ theorem EtcdServer.applyAll.wp_proofBatch
     wp_apply hAE1
       $$ [Hrtm Hai Hat Hcs Hcv Hst Hbe Happ Hlr Hgr Hmr HKV Hao Hfs Hka HRS Hdv Hrun HAR HtokR]
       as ⟨Hfs, Hrtm, Hdv, Hrun, HAR, %st', %ai', %at', %a', %t', %cs', %g', Hai, Hat, Hcs, #Hcv', Hst, HtokR, Hbe, Happ, Hlr, Hgr, Hmr, Hao, #HWA',
-        ⟨%x', %sa', HKV, %Hx', #Hlog', Hka, HRS⟩, %Hpost⟩
+        ⟨%x', %sa', HKV, %Hx', #Hlog', Hka, HRS⟩, #Hsup', %Hpost⟩
     · iframe #; iframe
     iunfold srvFS at Hfs
     icases Hfs with ⟨%sf1, Hsf1⟩
@@ -320,6 +320,8 @@ theorem EtcdServer.applyAll.wp_proofBatch
         · iexact HwalT
         isplitl [Hso]
         · iexact Hso
+        isplitr
+        · iexact Hsup'
         ipureintro; exact ⟨hg', hok', hai', hci'.imp_left And.right, hciL, hat'⟩
       iapply BigAndL.bigAndL_nil.2
       itrivial
@@ -411,7 +413,7 @@ theorem EtcdServer.applyAll.wp_proofBatch
           have h1 := hnsw hm; have h2 := hAL; have h3 := hlenA; rw [List.length_append] at h3
           have h4 := uint_nat_eq ai; omega)
       $$ [Hrtm Hss Hai Hat Hcs Hst Hbe Happ Hlr HKV HwalT Hstor Htt]
-      as ⟨Hrtm, %st'', Hss, -, Hai, Hat, Hcs, Hst, Hbe, Happ, Hlr, HKV, HwalT, Htt, %Hst''⟩
+      as ⟨Hrtm, %st'', Hss, -, Hai, Hat, Hcs, Hst, Hbe, Happ, Hlr, HKV, HwalT, Htt, #Hsup'', %Hst''⟩
     · iframe #; iframe
     iunfold apply.applyTok at Htt
     irename Htt => Hmr
@@ -422,12 +424,12 @@ theorem EtcdServer.applyAll.wp_proofBatch
     -- (2026-10-31, S1) the step's end, shared by the select's branches: the apply thread at a state
     -- `stF` of the same consistent index
     ihave Hfin : iprop(∀ stF : ApplyState, ⌜loopOk γ stF ai' ∧ ciEff γ stF.k = ciEff γ st'.k⌝ -∗
-        epAppliedIAddr ep ↦ ai' -∗ epAppliedTAddr ep ↦ at' -∗ epConfStateAddr ep ↦ cs' -∗
+        ciLoadSup γr.raft.raft.cl γ stF -∗ epAppliedIAddr ep ↦ ai' -∗ epAppliedTAddr ep ↦ at' -∗ epConfStateAddr ep ↦ cs' -∗
         applyThread γ stF -∗ applyBackend γ ci b -∗ ciApplying ci a' t' -∗ srvLgReader s -∗
         srvGoRes s -∗ mvcc.api.mvccReaders E.γ 1 -∗ srvApplyKVC C s E ρ.wait x' sa' -∗
         kvAppliedM C.isOn γr.raft γr.kv (ghostOf rp (A ++ unapplied ai ms)) x' sa' -∗
         srvRestRM C.isOn E γr rp (A ++ unapplied ai ms) -∗ monoNatAuthOwn γr.cursor 1 n -∗ epReplayConfAddr ep ↦ boot -∗ srvAppliedOwn γr g' -∗ Φ #()) $$ [HΦ Hss Hbr HAR Hrun HwalT HtokR Hso Hrtm]
-    · iintro %stF %HF Hai Hat Hcs Hst Hbe Happ Hlr Hgr Hmr HKV Hka HRS Hcursor HbootField Hao
+    · iintro %stF %HF #HsupF Hai Hat Hcs Hst Hbe Happ Hlr Hgr Hmr HKV Hka HRS Hcursor HbootField Hao
       ihave Hcs : epConfState ep cs' $$ [Hcs]
       · iunfold epConfState; iframe Hcs Hcsok
       ihave HtokR : acTok C (ciEff γ stF.k) $$ [HtokR]
@@ -459,6 +461,8 @@ theorem EtcdServer.applyAll.wp_proofBatch
       · iexact HwalT
       isplitl [Hso]
       · iexact Hso
+      isplitr
+      · iexact HsupF
       ipureintro
       exact ⟨hg', HF.1, hai', by rw [HF.2]; exact hci'.imp_left And.right, by rw [HF.2]; exact hciL,
         hat'⟩
@@ -646,8 +650,10 @@ theorem EtcdServer.applyAll.wp_proofBatch
               · iframe #; iframe Hgr Hlr; rw [HγN]; iframe Hbun
               (try wp_auto)
               have hF3 : loopOk γ st3 ai' ∧ ciEff γ st3.k = ciEff γ st'.k :=
-                ⟨Hst3.2.1, by rw [Hst3.2.2]; exact Hst''.2⟩
-              iapply Hfin $$ %st3 %hF3 Hai Hat Hcs Hst Hbe Happ Hlr Hgr Hmr HKV Hka HRS Hcursor HbootField Hao
+                ⟨Hst3.2.1, by rw [Hst3.2.2.1]; exact Hst''.2⟩
+              ihave #Hsup3 : ciLoadSup γr.raft.raft.cl γ st3 $$ []
+              · rw [Hst3.2.2.2]; iexact Hsup''
+              iapply Hfin $$ %st3 %hF3 Hsup3 Hai Hat Hcs Hst Hbe Happ Hlr Hgr Hmr HKV Hka HRS Hcursor HbootField Hao
             · have hahead : uint.Z ai' < uint.Z (ciEff γ st''.k) := by omega
               have hpos : 0 < uint.Z ai' := Int.lt_of_lt_of_le Hsnp hsentLe
               have hprev : uint.Z (ciEff γ st''.k) = uint.Z (ciEff γ st.k) := by
@@ -752,8 +758,10 @@ theorem EtcdServer.applyAll.wp_proofBatch
                 · iframe #; iframe Hgr Hlr; rw [HγN]; iframe Hbun
                 (try wp_auto)
                 have hF3 : loopOk γ st3 ai' ∧ ciEff γ st3.k = ciEff γ st'.k :=
-                  ⟨Hst3.2.1, by rw [Hst3.2.2]; exact Hst''.2⟩
-                iapply Hfin $$ %st3 %hF3 Hai Hat Hcs Hst Hbe Happ Hlr Hgr Hmr HKV Hka HRS Hcursor HbootField Hao
+                  ⟨Hst3.2.1, by rw [Hst3.2.2.1]; exact Hst''.2⟩
+                ihave #Hsup3 : ciLoadSup γr.raft.raft.cl γ st3 $$ []
+                · rw [Hst3.2.2.2]; iexact Hsup''
+                iapply Hfin $$ %st3 %hF3 Hsup3 Hai Hat Hcs Hst Hbe Happ Hlr Hgr Hmr HKV Hka HRS Hcursor HbootField Hao
               · iframe #; iframe Hlr Hkc HRC Hbeo HRCS Hm HgT
                 iunfold srvBeSnapOk at Hbs
                 iunfold srvBeSnapOk
@@ -788,13 +796,13 @@ theorem EtcdServer.applyAll.wp_proofBatch
             wp_apply (hRSn γb s sm.msg.To' (W64 2)) $$ []
             · iframe #
             (try wp_auto)
-            iapply Hfin $$ %st'' %Hst'' Hai Hat Hcs Hst Hbe Happ Hlr Hgr Hmr HKV Hka HRS Hcursor HbootField Hao
+            iapply Hfin $$ %st'' %Hst'' Hsup'' Hai Hat Hcs Hst Hbe Happ Hlr Hgr Hmr HKV Hka HRS Hcursor HbootField Hao
         · itrivial
       iapply BigAndL.bigAndL_nil.2
       itrivial
     · -- `default`
       (try wp_auto)
-      iapply Hfin $$ %st'' %Hst'' Hai Hat Hcs Hst Hbe Happ Hlr Hgr Hmr HKV Hka HRS Hcursor HbootField Hao)
+      iapply Hfin $$ %st'' %Hst'' Hsup'' Hai Hat Hcs Hst Hbe Happ Hlr Hgr Hmr HKV Hka HRS Hcursor HbootField Hao)
 
 set_option maxRecDepth 100000 in
 /-- **`applyAll.spec`** (the auth component's stage 2, 2026-11-04: in both auth modes): the batch

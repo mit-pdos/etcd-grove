@@ -1278,7 +1278,7 @@ theorem NewServer.wp_proofRG
   ihave #HsCI : isServerCI s γA cil γ.cl $$ []
   · iunfold isServerCI
     rw [← Hci]
-    iframe consistIndex Hcons HisCI
+    iframe consistIndex Hcons HisCI HbtEnd
   wp_apply (h34 s γA cil γ.cl (metaTMR γ.cl γA.ph d.γB d.P)) as %hook ⟨%Hhknn, #Hhks⟩
   · iframe HsCI
   (try wp_auto)
@@ -2489,18 +2489,26 @@ theorem NewServer.wp_proofRG
     · iExactEq HsnapB; rfl
     -- the apply thread's resources at the image's log `A` (`applyBuiltR .off`, P3's table)
     iunfold applyBuiltR
-    have hci : ciEff γA γA.m0.1 = i := by unfold ciEff; split <;> exact Hm0.2.1
-    iexists ⟨γA.m0.1, γA.m0.1, W64 0, false⟩, W64 0, W64 0, false, i, srvAuthSt0
+    -- (AR-9) the state loaded or not, with its load supply
+    icases Hthr with ⟨%kth, Hthr, %Hkth, #HsupT⟩
+    ihave #HsupT' : ciLoadSup ρ.rd.raft.raft.cl γA ⟨kth, γA.m0.1, W64 0, false⟩ $$ []
+    · rw [show ρ.rd.raft.raft = γ by rw [HρRaft]]; iexact HsupT
+    have hci : ciEff γA kth = i := by
+      unfold ciEff
+      rcases Hkth with h | h
+      · split <;> (try rw [h]) <;> exact Hm0.2.1
+      · rw [if_pos h]; exact Hm0.2.1
+    iexists ⟨kth, γA.m0.1, W64 0, false⟩, W64 0, W64 0, false, i, srvAuthSt0
     -- (keepfix (c)) the apply thread's mirror, `bootOkR`'s seed
     -- (T3) nonzero when the restored term `γrn.t0` (the same `σ.hs.Term'`) is
     ihave Hrt' : iprop(∃ rt : w64, ciRaftTerm (GF := GF) γA.ci rt ∗ ⌜γrn.t0 ≠ W64 0 → rt ≠ W64 0⌝) $$ [Hrt]
     · iexists _; iframe Hrt; ipureintro; intro h; rw [Hrnt0] at h; exact h
-    iframe Hthr Happ Hrt' Hlr5 HrdApp Haown forceDiskSnapshot
+    iframe Hthr Happ Hrt' Hlr5 HrdApp Haown forceDiskSnapshot HsupT'
     isplitr
     · ipureintro
       have hlt := List.length_take_le σ.b A
       unfold loopOk
-      refine ⟨⟨rfl, ?_, stLoaded_self_of_k0 _ _ (fun h => h)⟩, hci.symm, ?_⟩
+      refine ⟨⟨rfl, ?_⟩, hci.symm, ?_⟩
       · dsimp only
         rw [hci, Hm0.2.1]
         word

@@ -2093,13 +2093,27 @@ used as statements: they are M2's theorems, so the handlers can proceed in paral
 safety statement; a client waiting forever is not a stuck thread. E5 stays out of the fork; the liveness gap
 (review caveat 2, §8.2 item 2) is recorded as `nonissues/epaxos-star-stopped-replica-instance-never-executed.md`.
 
-**Decision (Nickolai, with Frans; #76 7358491874, 2026-12-02): EPaxos* stops where it stands.** What is on `lean`
-stays: M0, M1, M2 complete (`epaxosStar_model_safe`), M3's landed increments (copies, `CSys`, the ghost state, the
-bag network) and the write-ups. Not landed: `epaxos-star-m3e/2026-12-02` (@ `ac184d4632`: §12.13's ModelFacts,
-ExecModel, ExecFacts, the replica's heap representation), kept on GitHub for reference. No M3 step after it and no M4.
-`epaxos_robust` (the old fork) is unchanged. **gryff-star is paused too** (Nickolai, #76 7358502839): no G1.2-onward
-or G2 work unless someone asks for it; on `lean` stay G0, the G1 plan (§14) and G1's part and model; not landed:
-`gryff-star-g1b/2026-12-02` (@ `d594105a64`: G1.2, totality, §14.9 there), kept on GitHub. `gryff_robust` is unchanged.
+**EPaxos* and gryff-star are PARKED (2026-12-02).** EPaxos* stopped where it stands (Nickolai, with Frans:
+[#76 7358491874](https://github.com/mit-pdos/etcd-grove/issues/76#issuecomment-7358491874)); gryff-star is parked
+and `gryff_robust` stays at N ≤ 3 on the original fork (Upamanyu:
+[#76 7361643045](https://github.com/mit-pdos/etcd-grove/issues/76#issuecomment-7361643045), after the pause
+7358502839). Nothing more is started on either.
+- **On `lean`, kept** (the evidence that the optimized fast path can be kept correct): M0 (the fork and its Go
+  evidence), M1, M2 complete (`epaxosStar_model_safe`, Lean's three axioms only), M3's landed increments (the
+  copies and codec, `CSys`, the ghost state, the bag network); G0 (the gryff-star fork and its review), the G1
+  plan (§14), G1's part and model; the write-ups. `epaxos_robust` (the old fork, N = 5, 7) and `gryff_robust`
+  (2 ≤ N ≤ 3) are unchanged.
+- **Parked branches, kept on GitHub for reference, not to land:**
+  - `epaxos-star-m3e/2026-12-02` @ `ac184d4632`: §12.13 (ModelFacts, ExecModel, ExecFacts, the replica's heap
+    representation; full gates passed);
+  - `epaxos-star-m3f/2026-12-02` @ `893c520eb4`: `epaxos/GhostDeliver.lean` (`ep_deliver`, `ep_lose`,
+    `ep_sendDrop` over the bag network; `lake build EpaxosStar` green), off m3e;
+  - `epaxos-star-m3g/2026-12-02` @ `a520121a93`: `updateCommitted` proved (`epaxos/{InstsP,UpdateCommitted}`);
+    `epaxos/ConfFacts.lean` committed but never checked; off m3e;
+  - `gryff-star-g1b/2026-12-02` @ `d594105a64`: G1.2, totality (§14.9 there; full gates passed);
+  - `gryff-star-g1c/2026-12-02` @ `a8a9ae74c5`: the G1.3a design (§14.10 there; `PureA/Abstract.lean` unbuilt)
+    and the G2.1/G2.2 notes (§14.11-14.12 there), off g1b.
+- **The N = 5 write-ups stay held** (not filed upstream), as before.
 
 ### 12.8 Steps 2-3 as done (h130, 2026-12-02)
 
@@ -2596,6 +2610,12 @@ now caught by 15 scenario tests (`src/gryff/star_review_test.go`, test-only; the
   configuration fixes `Exec` true. Both to be recorded (nonissues) before G1.
 
 ## 14. G1: gryff's proof over the EPaxos* recovery: measurement, options, plan (helper h143, 2026-12-02)
+
+**PARKED (2026-12-02):** gryff-star is parked and `gryff_robust` stays at N ≤ 3 (Upamanyu,
+[#76 7361643045](https://github.com/mit-pdos/etcd-grove/issues/76#issuecomment-7361643045); EPaxos* stopped,
+[#76 7358491874](https://github.com/mit-pdos/etcd-grove/issues/76#issuecomment-7358491874)). What is below is the
+plan as it stood; G1.0-G1.1 are on `lean`, and the unlanded branches (`gryff-star-g1b`, `gryff-star-g1c`) are parked
+on GitHub for reference, not to land (§12.7 lists them).
 
 Read-only scoping of milestone G1 of `notes/epaxos-optimized-quorum-plan.md` (§7.2, §7.4: "G1's first
 task is to measure how much of `PureA` is recovery"), in the shape of §12. Sources: worktree

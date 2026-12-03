@@ -27,6 +27,7 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.storage.InvOpen
 public import Perennial.ProgramLogic.Bounds
 public import Proof.go_etcd_io.raft.v3.InvPb
+public import Proof.go_etcd_io.raft.v3.PbContentOwn
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Image
 public import Proof.go_etcd_io.etcd.server.v3.storage.SnapHeld
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvStop
@@ -81,29 +82,37 @@ or the recovery (`c < md.Index`): the old backend's stop (`Close`'s post: `Y`, t
 data, closed or the close failed, `¬ dbCloseOk`) and `OpenSnapshotBackend`'s post at a fresh snapshotter
 of the data directory's snapshot directory (success: the new backend over `D`, with its hooks, the claim
 on the backend path, `R'`, its file and the durable rename; error: `nil`, the snapshotter's directory read
-or the rename failed, the file and the old claim back). -/
+or the rename failed, the file and the old claim back). (bootstrap restart S4-A, 2026-12-02) The metadata is
+held at its wire content `o` (`smOptCC`), whose model is `md`: `recoverSnapshot`'s conf state, a clone of a WAL
+record's, may carry unknown fields, which `smOpt` does not admit (`smOpt_smOptCC` and `smOptCC_smOpt` convert
+a metadata `smOpt` holds); until then `smOpt mp dq' md`. (S4-A, 2026-12-02, the recovery wand's leak) A
+held resource `Rh`, given beside the wand, which the wand takes on the recovery branch and the skip post
+returns: what the caller lends the recovery (the old backend's whole open token, its stop resources) is not
+lost when the recovery does not happen; until then the skip lost the wand and what it held. -/
 abbrev storage.RecoverSnapshotBackend.spec : Prop :=
   ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo sn mp hk : Loc) (dq dq' : DFrac)
-    (md : SnapshotMetadataM) (beExist : Bool) (c : w64)
+    (md : SnapshotMetadataM) (o : Option SnapMetaC) (beExist : Bool) (c : w64)
     (E : CoPset) (View : MetaCI → IProp GF) (RT BL : IProp GF)
     (γo : BNames) (P0 : BParams) (W0 Pk0 X Y : IProp GF) (t : Option Fs.Ino)
-    (P : BParams) (D : Data) (W Pk K : BNames → IProp GF) (γd : DBNames) (R' Kr : IProp GF),
+    (P : BParams) (D : Data) (W Pk K : BNames → IProp GF) (γd : DBNames) (R' Kr Rh : IProp GF),
   cfg.DataDir'.length < 2 ^ 60 →
+  -- (bootstrap restart S4-A, 2026-12-02) the metadata at its wire content `o`, whose model is `md`
+  (o.map SnapMetaC.model).getD metaZero = md →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage ∗ zapLoggerOk cfg.Logger' ∗
-      sn.[raftpb.Snapshot, go!"Metadata"] ↦{dq} mp ∗ smOpt mp dq' md ∗
+      sn.[raftpb.Snapshot, go!"Metadata"] ↦{dq} mp ∗ smOptCC mp dq' o ∗
       (if beExist then
         iprop(isMetaBackend (rsbBe bo) E View RT BL ∗ RT ∗
           □ (|={⊤,E}=> ∃ m : MetaCI, View m ∗ ⌜m.1 = c⌝ ∗ (View m ={E,⊤}=∗ True)))
-       else iprop(⌜c = W64 0⌝)) ∗
-      (⌜uint.Z c < uint.Z md.Index'⌝ -∗ (if beExist then RT else iprop(True)) -∗
+       else iprop(⌜c = W64 0⌝)) ∗ Rh ∗
+      (⌜uint.Z c < uint.Z md.Index'⌝ -∗ (if beExist then RT else iprop(True)) -∗ Rh -∗
         rsbRecPre cfg bo hk md γo P0 W0 Pk0 X Y t P D W Pk K γd R' ∗ Kr) }}
     (App (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.RecoverSnapshotBackend))
       (Val #cfg)) (Val #(rsbBe bo))) (Val #sn)) (Val #beExist)) (Val #hk))
   {{ (be err : GoInterface), RET (PairV #be #err);
-      sn.[raftpb.Snapshot, go!"Metadata"] ↦{dq} mp ∗ smOpt mp dq' md ∗
+      sn.[raftpb.Snapshot, go!"Metadata"] ↦{dq} mp ∗ smOptCC mp dq' o ∗
       ((⌜uint.Z md.Index' ≤ uint.Z c ∧ be = rsbBe bo ∧ err = GoInterface.nil⌝ ∗
-          (if beExist then RT else iprop(True))) ∨
+          (if beExist then RT else iprop(True)) ∗ Rh) ∨
        (⌜uint.Z c < uint.Z md.Index'⌝ ∗ Y ∗ Kr ∗
           (∃ D0 : Data, bStopView γo P0 W0 Pk0 D0 ∗ (bClosedM γo.db t D0 ∨ ⌜¬ dbCloseOk⌝)) ∗
           ((⌜err = GoInterface.nil⌝ ∗ ∃ (b : Loc) (γ : BNames),

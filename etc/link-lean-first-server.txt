@@ -268,6 +268,9 @@ Message__GetFrom: @
 Message__GetType: @
 Snapshot__GetMetadata: @
 SnapshotMetadata__GetIndex: @
+# (bootstrap restart S4-A, 2026-12-02) at the metadata's wire content (`smOptCC`), for `OpenSnapshotBackend`'s
+# and `RecoverSnapshotBackend`'s metadata, whose conf state may carry unknown fields
+SnapshotMetadata__GetIndex+CC:
 isHardStateEqual: @
 IsEmptyHardState: @
 IsEmptySnap: @
@@ -1001,6 +1004,9 @@ bootstrappedWAL__catchUpWithBackend: schema_ReadConsistentIndex HardState__GetCo
 # file-extension instances, in the WAL Link; S5 links it with `bootstrapClusterWithWAL`
 # (bootstrap restart S2, 2026-12-02) nor is `bootstrapWALFromSnapshot` (proved, over `openWALFromSnapshot.spec`,
 # `catchUpWithBackend`, the log line's callees, `GetTerm` and `SetRaftTerm`): S5 links it with `openWALFromSnapshot`
+# (bootstrap restart S4-A, 2026-12-02) nor is `recoverSnapshot` (proved, over `ValidSnapshotEntries.specFilesR`,
+# walpb's `GetTerm`/`GetIndex`, which are proved in the WAL Link, and `RecoverSnapshotBackend`, `SetBackend`,
+# `ConsistentIndex`): S5 links it with `bootstrapBackend`'s restart arm (notes/bootstrap-restart-s4a.md)
 zap_Logger__Named: ?
 raftConfig: zap_Logger__Named NewRaftLoggerZap
 membership_RaftCluster__MemberIDs+Mem: ?
@@ -1021,7 +1027,14 @@ etcdserver_bootstrapSnapshot: ?
 etcdserver_bootstrapBackendExistFree: ?
 etcdserver_bootstrapBackendMetaSnap: ?
 schema_CreateMetaBucket: batchTxBuffered__LockOutsideApply batchTxBuffered__UnsafeCreateBucket batchTxBuffered__Unlock schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket
-etcdserver_bootstrapBackend: config_ServerConfig__BackendPath etcdserver_bootstrapBackendExistFree NewConsistentIndex storage_NewBackendHooks storage_OpenBackend consistentIndex__SetBackend backend__BatchTx schema_CreateMetaBucket consistentIndex__ConsistentIndex zap_Logger__Info zap_Uint64 storage_BackendHooks__OnPreCommitUnsafe consistentIndex__UnsafeSave batchTxBuffered__UnsafePut batchTxBuffered__UnsafeRange schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket =mvcc.api.mvccApi_mvccW_alloc_law_holds etcdserver_bootstrapBackendMetaSnap
+# (bootstrap restart S4-A, 2026-12-02) one spec of `bootstrapBackend` for both cases (split on `haveWAL`): the
+# restart arm's callees pending (`?`), each a hypothesis here: `bootstrapBackend`'s law `existHolds` (a gap:
+# `fileutil.Exist` on a name holding a database, `BootBackendLaws.lean`), `recoverSnapshot` (proved, not linked
+# here: its WAL callees are linked in the WAL Link only, above) and `schema.Validate` (PROPOSED)
+etcdserver_bootstrapBackendExistHolds: ?
+etcdserver_recoverSnapshot: ?
+schema_Validate: ?
+etcdserver_bootstrapBackend: config_ServerConfig__BackendPath etcdserver_bootstrapBackendExistFree NewConsistentIndex storage_NewBackendHooks storage_OpenBackend consistentIndex__SetBackend backend__BatchTx schema_CreateMetaBucket consistentIndex__ConsistentIndex zap_Logger__Info zap_Uint64 storage_BackendHooks__OnPreCommitUnsafe consistentIndex__UnsafeSave batchTxBuffered__UnsafePut batchTxBuffered__UnsafeRange schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket =mvcc.api.mvccApi_mvccW_alloc_law_holds etcdserver_bootstrapBackendMetaSnap etcdserver_bootstrapBackendExistHolds etcdserver_recoverSnapshot backend__Size backend__SizeInUse go_humanize_Bytes zap_Int64 zap_String backend__ReadTx schema_Validate zap_Logger__Error zap_Error backend__Close
 etcdserver_bootFsTouchData: ?
 etcdserver_bootFsTouchMember: ?
 etcdserver_bootFsWalExist: ?
@@ -1076,13 +1089,13 @@ filepathlite_VolumeName: filepathlite_volumeNameLen filepathlite_FromSlash
 filepathlite_Dir: filepathlite_VolumeName filepathlite_IsPathSeparator filepathlite_Clean
 filepath_Dir: filepathlite_Dir
 storage_syncDir: =go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir.wp_proofNE =go_etcd_io.etcd.client.pkg.v3.fileutil.Fsync.wp_proofDirS~os.File.Sync.wp_proofDirS
-storage_OpenSnapshotBackend: SnapshotMetadata__GetIndex snap_Snapshotter__DBFilePath fmt_Errorf os_Rename config_ServerConfig__BackendPath filepath_Dir storage_syncDir storage_OpenBackend
+storage_OpenSnapshotBackend: SnapshotMetadata__GetIndex+CC snap_Snapshotter__DBFilePath fmt_Errorf os_Rename config_ServerConfig__BackendPath filepath_Dir storage_syncDir storage_OpenBackend
 # (bootstrap restart S4-A, 2026-12-02, #34) the restart's choice between the old backend and the
 # snapshot's (`RecoverSnapshotBackend`, backend.go, with its body), over the consistent index's read, the
 # backend's `Close`, the configuration's `SnapDir` (proved over `MemberDir` and `filepath.Join`), the
 # snapshotter's constructor and `OpenSnapshotBackend`
 config_ServerConfig__SnapDir: filepath_Join config_ServerConfig__MemberDir
-storage_RecoverSnapshotBackend: schema_ReadConsistentIndex SnapshotMetadata__GetIndex zap_Uint64 zap_Logger__Info backend__Close config_ServerConfig__SnapDir snap_New storage_OpenSnapshotBackend
+storage_RecoverSnapshotBackend: schema_ReadConsistentIndex SnapshotMetadata__GetIndex+CC zap_Uint64 zap_Logger__Info backend__Close config_ServerConfig__SnapDir snap_New storage_OpenSnapshotBackend
 # (D22 S-h, 2026-10-20) the merged snapshot's sender (snapshot_merge.go, server.go; InvSnapSend.lean,
 # SnapSendBranch.lean): `newSnapshotReaderCloser`, `createMergedSnapshotMessage`
 # and `sendMergedSnap` with their bodies; the trust boundary: `io.Pipe` and its writer's

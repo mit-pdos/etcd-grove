@@ -192,19 +192,48 @@ theorem wp_ci_swapR (hSB : consistentIndex.SetBackend.spec (GF := GF) (hG := hG)
     (hle : uint.Z (ciEff γ s.k) ≤ uint.Z π'.m0.1) :
     ⊢ ∀ Φ : val → IProp GF,
       (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex ∗
-        isCI ci γ.ci CP ∗ inv applyN (consInv γ Rw) ∗ □ Rw.IR s'.eff s'.p ∗ applyThread γ s ∗ ciOwner ci b ∗ ciRaftTerm γ.ci rt ∗
+        isCI ci γ.ci CP ∗ inv applyN (consInv γ Rw) ∗ □ Rw.IR s'.eff s'.p ∗ bootEnded γ ∗ applyThread γ s ∗
+        ciOwner ci b ∗ ciRaftTerm γ.ci rt ∗
         ghostVar π'.mt (1 : Qp).half π'.m0.1 ∗ dghostVar π'.wr (DFrac.own 1) false ∗ token γc ∗
         monoListIdxOwn γ.fut j (π', γc)) -∗
       (applyThread (γ.withPh π') s' ∗ applyRegd (γ.withPh π') ∗ futStash π' ∗ ciOwner ci be ∗ ciRaftTerm γ.ci rt -∗
         Φ #()) -∗
       WP (App (Val (ci @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex.ty @!! go!"SetBackend"))
         (Val #be)) {{ Φ }} := by
-  iintro %Φ ⟨#Hpkg, #Hci, #Hinv, #Hir, Hst, Hown, Hrt, Hmt, Hwr, Htc, #Hidx⟩ HΦ
+  iintro %Φ ⟨#Hpkg, #Hci, #Hinv, #Hir, #Hend, Hst, Hown, Hrt, Hmt, Hwr, Htc, #Hidx⟩ HΦ
   iapply (hSB ci γ.ci CP b be rt) $$ [Hown Hrt] [HΦ Hst Hmt Hwr Htc]
   · iframe Hpkg Hci Hown Hrt
   iapply ci_swap_auR γ s s' π' j γc (iprop(ciOwner ci be -∗ ciRaftTerm γ.ci rt -∗ Φ #())) hk' hps' hok hle
-    $$ Hinv Hir Hst Hmt Hwr Htc Hidx
+    $$ Hinv Hir Hend Hst Hmt Hwr Htc Hidx
   iintro Hst Hreg Hfs Hown Hrt
+  iapply HΦ
+  iframe
+
+/-- (bootstrap restart S4-A, 2026-12-02) **`ci.SetBackend(newbe)` in the boot** (`ci_swap_bootR` at
+`SetBackend`'s linearization point): the booting thread's token, given back, and the old names'
+batch-lock mirror half (the closed backend's, or the never-opened placeholder's), which makes them
+dead. -/
+theorem wp_ci_swapBootR (hSB : consistentIndex.SetBackend.spec (GF := GF) (hG := hG))
+    (γ : ApplyNames) (ci : Loc) (s s' : ApplyState) (π' : ApplyPhys) (j : Nat) (γc : GName)
+    (b be : GoInterface) (rt x : w64)
+    (hk' : s'.k = W64 0) (hps' : s'.pending = false) (hok : stOk (γ.withPh π') s')
+    (hle : uint.Z (ciEff γ s.k) ≤ uint.Z π'.m0.1) :
+    ⊢ ∀ Φ : val → IProp GF,
+      (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex ∗
+        isCI ci γ.ci CP ∗ inv applyN (consInv γ Rw) ∗ □ Rw.IR s'.eff s'.p ∗ bootTok γ ∗
+        ghostVar γ.mt (1 : Qp).half x ∗ applyThread γ s ∗ ciOwner ci b ∗ ciRaftTerm γ.ci rt ∗
+        ghostVar π'.mt (1 : Qp).half π'.m0.1 ∗ dghostVar π'.wr (DFrac.own 1) false ∗ token γc ∗
+        monoListIdxOwn γ.fut j (π', γc)) -∗
+      (applyThread (γ.withPh π') s' ∗ applyRegd (γ.withPh π') ∗ futStash π' ∗ bootTok γ ∗
+        ciOwner ci be ∗ ciRaftTerm γ.ci rt -∗ Φ #()) -∗
+      WP (App (Val (ci @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex.ty @!! go!"SetBackend"))
+        (Val #be)) {{ Φ }} := by
+  iintro %Φ ⟨#Hpkg, #Hci, #Hinv, #Hir, Htok, Hx, Hst, Hown, Hrt, Hmt, Hwr, Htc, #Hidx⟩ HΦ
+  iapply (hSB ci γ.ci CP b be rt) $$ [Hown Hrt] [HΦ Htok Hx Hst Hmt Hwr Htc]
+  · iframe Hpkg Hci Hown Hrt
+  iapply ci_swap_bootR γ s s' π' j γc (iprop(ciOwner ci be -∗ ciRaftTerm γ.ci rt -∗ Φ #())) x hk' hps' hok hle
+    $$ Hinv Hir Htok Hx Hst Hmt Hwr Htc Hidx
+  iintro Hst Hreg Hfs Htok Hown Hrt
   iapply HΦ
   iframe
 
@@ -216,19 +245,43 @@ theorem wp_ci_swap (hSB : consistentIndex.SetBackend.spec (GF := GF) (hG := hG))
     (hle : uint.Z (ciEff γ s.k) ≤ uint.Z π'.m0.1) :
     ⊢ ∀ Φ : val → IProp GF,
       (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex ∗
-        isCI ci γ.ci CP ∗ inv applyN (consInv γ) ∗ applyThread γ s ∗ ciOwner ci b ∗ ciRaftTerm γ.ci rt ∗
+        isCI ci γ.ci CP ∗ inv applyN (consInv γ) ∗ bootEnded γ ∗ applyThread γ s ∗ ciOwner ci b ∗
+        ciRaftTerm γ.ci rt ∗
         ghostVar π'.mt (1 : Qp).half π'.m0.1 ∗ dghostVar π'.wr (DFrac.own 1) false ∗ token γc ∗
         monoListIdxOwn γ.fut j (π', γc)) -∗
       (applyThread (γ.withPh π') s' ∗ applyRegd (γ.withPh π') ∗ futStash π' ∗ ciOwner ci be ∗ ciRaftTerm γ.ci rt -∗
         Φ #()) -∗
       WP (App (Val (ci @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex.ty @!! go!"SetBackend"))
         (Val #be)) {{ Φ }} := by
-  iintro %Φ ⟨#Hpkg, #Hci, #Hinv, Hst, Hown, Hrt, Hmt, Hwr, Htc, #Hidx⟩ HΦ
+  iintro %Φ ⟨#Hpkg, #Hci, #Hinv, #Hend, Hst, Hown, Hrt, Hmt, Hwr, Htc, #Hidx⟩ HΦ
   ihave #Ht : iprop(□ (True : IProp GF)) $$ []
   · imodintro; itrivial
   iapply (wp_ci_swapR (Rw := TRow.triv) hSB γ ci s s' π' j γc b be rt hk' hps' hok hle)
     $$ [Hst Hown Hrt Hmt Hwr Htc] HΦ
-  iframe Hpkg Hci Hinv Ht Hst Hown Hrt Hmt Hwr Htc Hidx
+  iframe Hpkg Hci Hinv Ht Hend Hst Hown Hrt Hmt Hwr Htc Hidx
+
+/-- `wp_ci_swapBootR` at the trivial image row. -/
+theorem wp_ci_swapBoot (hSB : consistentIndex.SetBackend.spec (GF := GF) (hG := hG))
+    (γ : ApplyNames) (ci : Loc) (s s' : ApplyState) (π' : ApplyPhys) (j : Nat) (γc : GName)
+    (b be : GoInterface) (rt x : w64)
+    (hk' : s'.k = W64 0) (hps' : s'.pending = false) (hok : stOk (γ.withPh π') s')
+    (hle : uint.Z (ciEff γ s.k) ≤ uint.Z π'.m0.1) :
+    ⊢ ∀ Φ : val → IProp GF,
+      (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex ∗
+        isCI ci γ.ci CP ∗ inv applyN (consInv γ) ∗ bootTok γ ∗ ghostVar γ.mt (1 : Qp).half x ∗
+        applyThread γ s ∗ ciOwner ci b ∗ ciRaftTerm γ.ci rt ∗
+        ghostVar π'.mt (1 : Qp).half π'.m0.1 ∗ dghostVar π'.wr (DFrac.own 1) false ∗ token γc ∗
+        monoListIdxOwn γ.fut j (π', γc)) -∗
+      (applyThread (γ.withPh π') s' ∗ applyRegd (γ.withPh π') ∗ futStash π' ∗ bootTok γ ∗
+        ciOwner ci be ∗ ciRaftTerm γ.ci rt -∗ Φ #()) -∗
+      WP (App (Val (ci @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex.ty @!! go!"SetBackend"))
+        (Val #be)) {{ Φ }} := by
+  iintro %Φ ⟨#Hpkg, #Hci, #Hinv, Htok, Hx, Hst, Hown, Hrt, Hmt, Hwr, Htc, #Hidx⟩ HΦ
+  ihave #Ht : iprop(□ (True : IProp GF)) $$ []
+  · imodintro; itrivial
+  iapply (wp_ci_swapBootR (Rw := TRow.triv) hSB γ ci s s' π' j γc b be rt x hk' hps' hok hle)
+    $$ [Htok Hx Hst Hown Hrt Hmt Hwr Htc] HΦ
+  iframe Hpkg Hci Hinv Ht Htok Hx Hst Hown Hrt Hmt Hwr Htc Hidx
 
 end swap
 

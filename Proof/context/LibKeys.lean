@@ -58,7 +58,12 @@ under `peerKey{}` for a server stream (grpc v1.84.0 `internal/transport/http2_se
 `operateHeaders`: `peer.NewContext(s.ctx, t.peer)`, `t.peer` set in `NewServerTransport` from the
 connection): not nil; its `Addr` is the connection's non-nil `net.Addr`, whose `String()` returns;
 its `AuthInfo` is nil (insecure) or the server credentials' handshake information, a
-`credentials.TLSInfo` holding the chains `crypto/tls` verified, which contain no nil certificate. -/
+`credentials.TLSInfo` holding the chains `crypto/tls` verified, which contain no nil certificate.
+The model's server transport, which the proofs over the model run (M5 of
+`notes/axiom-review/grpc-g0-inventory.md`, 2026-12-02), makes the same value: `serveStreams`
+(`models/grpc/server.go:991`) stores `st.Peer()`, the `&peer.Peer{Addr: conn.RemoteAddr(), LocalAddr:
+conn.LocalAddr()}` its `newServerTransport` builds (`models/grpc/model_transport.go:839`), non-nil
+addresses of the connection, `AuthInfo` nil (insecure only). -/
 opaque peer.transportPeer [GooseExts] : GoInterface → Prop
 
 /-- (opaque; TRUSTED) **A span otel made, of a provider built from otel's own components**: the value

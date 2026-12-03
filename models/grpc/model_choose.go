@@ -74,12 +74,14 @@ func modelChooseLength(n int) int {
 	return n
 }
 
-// modelChooseMessage is an arbitrary string (trusted, as modelChooseN: its GooseLang body is any
-// string): the message of a transport failure whose text grpc-go takes from the kernel's error,
-// which varies with timing (a client head over the server's limit: the server closes the
-// connection with the head unread, so Linux sends a RST and grpc-go's reader reports io.EOF,
-// "connection reset by peer" or a write's "broken pipe"). Its Go body is def, or with
-// GRPC_MODEL_CHOOSE=random one of those variants.
+// modelChooseMessage is def or one of variants, arbitrarily (trusted, as modelChooseN: its
+// GooseLang body is def or any element of variants; until 2026-12-02 any string, which allowed
+// texts grpc-go never reports): the message of a transport failure whose text grpc-go takes from
+// the kernel's error, which varies with timing (a client head over the server's limit: the server
+// closes the connection with the head unread, so Linux sends a RST and grpc-go's reader reports
+// io.EOF, "connection reset by peer" or a write's "broken pipe"); a call site lists every text
+// grpc-go reports there. Its Go body is def, or with GRPC_MODEL_CHOOSE=random one of those
+// variants.
 func modelChooseMessage(def string, variants ...string) string {
 	if modelChooseRandom {
 		if i := rand.IntN(len(variants) + 1); i < len(variants) {

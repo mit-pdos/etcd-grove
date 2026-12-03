@@ -91,7 +91,9 @@ abbrev EtcdServer.applyEntries.specBatchAt (P : auth.AuthMode → Prop) : Prop :
       kvAppliedM E.authOn γr.raft γr.kv (ghostOf rp A) x sa ∗ srvRestRM E.authOn E γr rp A ∗
       kvBatchR γr (ciEff γ st.k) ai rp A (unapplied ai ms) ∗
       dvView ρ.raft dv (ghostOf rp A) ∗ dvRes s ρ.raft dv (A ++ unapplied ai ms) ∗ (match dv with | none => iprop(True) | some n => (letI := srvStor (GF := GF) ρ.raft.raft; nodeRunning n ρ.raft.raft.cl srvClusterN (1 : Qp).half)) ∗
-      srvApRes s γr (ghostOf rp A) ∗ srvTokRights E (ciEff γ st.k) }}
+      srvApRes s γr (ghostOf rp A) ∗ srvTokRights E (ciEff γ st.k) ∗
+      -- (AR-9, 2026-12-02) the consistent index's load supply, beside `loopOk` (`apply`'s)
+      ciLoadSup γr.raft.raft.cl γ st }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"applyEntries"))
       (Val #ep)) (Val #ap))
   {{ RET #(); srvFS s ∗ ciRaftTerm γ.ci rt ∗ dvView ρ.raft dv (ghostOf rp (A ++ unapplied ai ms)) ∗ (match dv with | none => iprop(True) | some n => (letI := srvStor (GF := GF) ρ.raft.raft; nodeRunning n ρ.raft.raft.cl srvClusterN (1 : Qp).half)) ∗
@@ -105,7 +107,7 @@ abbrev EtcdServer.applyEntries.specBatchAt (P : auth.AuthMode → Prop) : Prop :
         (∃ (x' : apply.ApplyKV) (sa' : auth.AuthState), srvApplyKVM E.authOn s E ρ.wait x' sa' ∗
           ⌜entriesStep (ciEff γ st.k) (unapplied ai ms) x x'⌝ ∗ appliedLogAt γr g' x'.log ∗
           kvAppliedM E.authOn γr.raft γr.kv (ghostOf rp (A ++ unapplied ai ms)) x' sa' ∗
-          srvRestRM E.authOn E γr rp (A ++ unapplied ai ms)) ∗
+          srvRestRM E.authOn E γr rp (A ++ unapplied ai ms)) ∗ ciLoadSup γr.raft.raft.cl γ st' ∗
         ⌜uint.Z g' = uint.Z γr.raft.ai0 + (ghostOf rp (A ++ unapplied ai ms)).length ∧
           loopOk γ st' ai' ∧
           uint.Z ai' = max (uint.Z ai) (((ms.getLast?).map (fun m => uint.Z m.index)).getD 0) ∧

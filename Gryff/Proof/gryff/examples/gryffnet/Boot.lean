@@ -266,7 +266,7 @@ theorem wf_net_http_internal_ascii : GetIsPkgInitProp pkg_id.net.http.internal.a
 theorem wf_net_url : GetIsPkgInitProp pkg_id.net.url (getIsPkgInit (GF := GF)) := by
   refine And.intro ?_ ?_
   · rfl
-  exact ⟨wf_strings, True.intro⟩
+  exact ⟨wf_errors, wf_fmt, wf_strings, True.intro⟩
 
 theorem wf_vendor_golang_org_x_net_http_httpguts : GetIsPkgInitProp pkg_id.vendor.golang_org.x.net.http.httpguts (getIsPkgInit (GF := GF)) := by
   refine And.intro ?_ ?_
@@ -661,7 +661,7 @@ theorem wfNo_net_http_internal_ascii : GetIsPkgInitProp pkg_id.net.http.internal
 theorem wfNo_net_url : GetIsPkgInitProp pkg_id.net.url (gNo (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gNo_ne _ _ (by decide)]; rfl
-  exact ⟨wfNo_strings, True.intro⟩
+  exact ⟨wfNo_errors, wfNo_fmt, wfNo_strings, True.intro⟩
 
 theorem wfNo_vendor_golang_org_x_net_http_httpguts : GetIsPkgInitProp pkg_id.vendor.golang_org.x.net.http.httpguts (gNo (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
@@ -1046,7 +1046,7 @@ theorem wfS2_net_http_internal_ascii : GetIsPkgInitProp pkg_id.net.http.internal
 theorem wfS2_net_url : GetIsPkgInitProp pkg_id.net.url (gEx noPkgsS2 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
-  exact ⟨wfS2_strings, True.intro⟩
+  exact ⟨wfS2_errors, wfS2_fmt, wfS2_strings, True.intro⟩
 
 theorem wfS2_vendor_golang_org_x_net_http_httpguts : GetIsPkgInitProp pkg_id.vendor.golang_org.x.net.http.httpguts (gEx noPkgsS2 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
@@ -1426,7 +1426,7 @@ theorem wfS1_net_http_internal_ascii : GetIsPkgInitProp pkg_id.net.http.internal
 theorem wfS1_net_url : GetIsPkgInitProp pkg_id.net.url (gEx noPkgsS1 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
-  exact ⟨wfS1_strings, True.intro⟩
+  exact ⟨wfS1_errors, wfS1_fmt, wfS1_strings, True.intro⟩
 
 theorem wfS1_vendor_golang_org_x_net_http_httpguts : GetIsPkgInitProp pkg_id.vendor.golang_org.x.net.http.httpguts (gEx noPkgsS1 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
@@ -1796,7 +1796,7 @@ theorem wfS0_net_http_internal_ascii : GetIsPkgInitProp pkg_id.net.http.internal
 theorem wfS0_net_url : GetIsPkgInitProp pkg_id.net.url (gEx noPkgsS0 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
-  exact ⟨wfS0_strings, True.intro⟩
+  exact ⟨wfS0_errors, wfS0_fmt, wfS0_strings, True.intro⟩
 
 theorem wfS0_vendor_golang_org_x_net_http_httpguts : GetIsPkgInitProp pkg_id.vendor.golang_org.x.net.http.httpguts (gEx noPkgsS0 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_

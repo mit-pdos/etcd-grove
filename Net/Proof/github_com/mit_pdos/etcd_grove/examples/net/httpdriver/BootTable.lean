@@ -275,7 +275,7 @@ theorem wf_net_http_internal_ascii {G : GoString → IProp GF} (h : BootG G) :
 
 theorem wf_net_url {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.net.url G :=
-  And.intro h.e_net_url ⟨wf_strings h, True.intro⟩
+  And.intro h.e_net_url ⟨wf_errors h, wf_fmt h, wf_strings h, True.intro⟩
 
 theorem wf_cmp {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.cmp G :=
@@ -531,7 +531,7 @@ theorem wfO_net_http_internal_ascii {G : GoString → IProp GF} (h : BootG G) (S
 theorem wfO_net_url {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.net.url (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.net.url ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_net_url) ⟨wfO_strings h S hS, True.intro⟩
+    h.e_net_url) ⟨wfO_errors h S hS, wfO_fmt h S hS, wfO_strings h S hS, True.intro⟩
 
 theorem wfO_cmp {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.cmp (gOff S G) :=

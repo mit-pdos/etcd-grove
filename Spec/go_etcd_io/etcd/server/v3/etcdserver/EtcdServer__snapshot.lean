@@ -89,13 +89,15 @@ abbrev EtcdServer.snapshot.spec : Prop :=
       rnWalTokA γn (srvRAddr s) q ∗ rnWalHanded γn (uint.nat ai) ∗
       -- (strict M1, 2026-11-06) the thread's token, `KV.Commit.contract`'s; (R4, 2026-11-07) with a
       -- reader token of the store, the commit's too (`apply.applyTok`)
-      apply.applyTok E }}
+      apply.applyTok E ∗
+      -- (AR-9, 2026-12-02) the consistent index's load supply, beside `loopOk`
+      ciLoadSup γr.raft.raft.cl γ st }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"snapshot")) (Val #ep))
       (Val #toDisk))
   {{ RET #(); ciRaftTerm γ.ci rt ∗ ∃ st' : ApplyState, srvSnapState s ep ms γs ai ai ∗ srvSnapFrozen γs (uint.nat ai) ∗
       epAppliedIAddr ep ↦ ai ∗ epAppliedTAddr ep ↦ at' ∗ epConfState ep cs ∗
       applyThread γ st' ∗ applyBackend γ ci b ∗ ciApplying ci a t ∗ srvLgReader s ∗ srvApplyKVCore s E γw x ua ∗
-      rnWalTokA γn (srvRAddr s) q ∗ apply.applyTok E ∗
+      rnWalTokA γn (srvRAddr s) q ∗ apply.applyTok E ∗ ciLoadSup γr.raft.raft.cl γ st' ∗
       ⌜loopOk γ st' ai ∧ ciEff γ st'.k = ciEff γ st.k⌝ }}
 
 end spec

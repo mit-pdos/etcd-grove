@@ -157,63 +157,6 @@ noncomputable instance mdnsTest_into_val_typed :
 end def_
 end mdnsTest
 
-namespace mptcpStatusDial
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : net.Assumptions]
-
-noncomputable instance mptcpStatusDial_typed_pointsto :
-    TypedPointsto (GF := GF) net.mptcpStatusDial :=
-  sorry -- axiomatized type
-
-noncomputable instance mptcpStatusDial_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) net.mptcpStatusDial net.mptcpStatusDial.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end mptcpStatusDial
-
-namespace Dialer
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : net.Assumptions]
-
-noncomputable instance Dialer_typed_pointsto :
-    TypedPointsto (GF := GF) net.Dialer :=
-  sorry -- axiomatized type
-
-noncomputable instance Dialer_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) net.Dialer net.Dialer.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end Dialer
-
-namespace sysDialer
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : net.Assumptions]
-
-noncomputable instance sysDialer_typed_pointsto :
-    TypedPointsto (GF := GF) net.sysDialer :=
-  sorry -- axiomatized type
-
-noncomputable instance sysDialer_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) net.sysDialer net.sysDialer.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end sysDialer
-
 namespace KeepAliveConfig
 section def_
 
@@ -304,6 +247,252 @@ noncomputable instance KeepAliveConfig_access_store_Count (l : Loc) (v : net.Kee
 
 end def_
 end KeepAliveConfig
+
+namespace Dialer
+section def_
+
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem' : net.Assumptions]
+
+noncomputable instance Dialer_typed_pointsto :
+    TypedPointsto (GF := GF) net.Dialer where
+  typedPointstoDef l v dq := iprop(
+    "Timeout" ∷ typedPointsto (structFieldRef net.Dialer go!"Timeout" l) v.Timeout' dq ∗
+    "Deadline" ∷ typedPointsto (structFieldRef net.Dialer go!"Deadline" l) v.Deadline' dq ∗
+    "LocalAddr" ∷ typedPointsto (structFieldRef net.Dialer go!"LocalAddr" l) v.LocalAddr' dq ∗
+    "DualStack" ∷ typedPointsto (structFieldRef net.Dialer go!"DualStack" l) v.DualStack' dq ∗
+    "FallbackDelay" ∷ typedPointsto (structFieldRef net.Dialer go!"FallbackDelay" l) v.FallbackDelay' dq ∗
+    "KeepAlive" ∷ typedPointsto (structFieldRef net.Dialer go!"KeepAlive" l) v.KeepAlive' dq ∗
+    "KeepAliveConfig" ∷ typedPointsto (structFieldRef net.Dialer go!"KeepAliveConfig" l) v.KeepAliveConfig' dq ∗
+    "Resolver" ∷ typedPointsto (structFieldRef net.Dialer go!"Resolver" l) v.Resolver' dq ∗
+    "Cancel" ∷ typedPointsto (structFieldRef net.Dialer go!"Cancel" l) v.Cancel' dq ∗
+    "Control" ∷ typedPointsto (structFieldRef net.Dialer go!"Control" l) v.Control' dq ∗
+    "ControlContext" ∷ typedPointsto (structFieldRef net.Dialer go!"ControlContext" l) v.ControlContext' dq ∗
+    "mptcpStatus" ∷ typedPointsto (structFieldRef net.Dialer go!"mptcpStatus" l) v.mptcpStatus' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
+
+noncomputable instance Dialer_into_val_typed :
+    IntoValTypedUnderlying (GF := GF) net.Dialer net.Dialer.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance Dialer_access_load_Timeout (l : Loc) (v : net.Dialer) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.Dialer go!"Timeout" l) v.Timeout' dq)
+      (typedPointsto (structFieldRef net.Dialer go!"Timeout" l) v.Timeout' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Dialer_access_store_Timeout (l : Loc) (v : net.Dialer) (Timeout' : _root_.Perennial.time.Duration) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.Dialer go!"Timeout" l) v.Timeout' (DFrac.own 1))
+      (typedPointsto (structFieldRef net.Dialer go!"Timeout" l) Timeout' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Timeout' := Timeout' } : net.Dialer) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Dialer_access_load_Deadline (l : Loc) (v : net.Dialer) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.Dialer go!"Deadline" l) v.Deadline' dq)
+      (typedPointsto (structFieldRef net.Dialer go!"Deadline" l) v.Deadline' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Dialer_access_store_Deadline (l : Loc) (v : net.Dialer) (Deadline' : _root_.Perennial.time.Time) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.Dialer go!"Deadline" l) v.Deadline' (DFrac.own 1))
+      (typedPointsto (structFieldRef net.Dialer go!"Deadline" l) Deadline' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Deadline' := Deadline' } : net.Dialer) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Dialer_access_load_LocalAddr (l : Loc) (v : net.Dialer) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.Dialer go!"LocalAddr" l) v.LocalAddr' dq)
+      (typedPointsto (structFieldRef net.Dialer go!"LocalAddr" l) v.LocalAddr' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Dialer_access_store_LocalAddr (l : Loc) (v : net.Dialer) (LocalAddr' : net.Addr) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.Dialer go!"LocalAddr" l) v.LocalAddr' (DFrac.own 1))
+      (typedPointsto (structFieldRef net.Dialer go!"LocalAddr" l) LocalAddr' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with LocalAddr' := LocalAddr' } : net.Dialer) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Dialer_access_load_DualStack (l : Loc) (v : net.Dialer) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.Dialer go!"DualStack" l) v.DualStack' dq)
+      (typedPointsto (structFieldRef net.Dialer go!"DualStack" l) v.DualStack' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Dialer_access_store_DualStack (l : Loc) (v : net.Dialer) (DualStack' : Bool) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.Dialer go!"DualStack" l) v.DualStack' (DFrac.own 1))
+      (typedPointsto (structFieldRef net.Dialer go!"DualStack" l) DualStack' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with DualStack' := DualStack' } : net.Dialer) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Dialer_access_load_FallbackDelay (l : Loc) (v : net.Dialer) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.Dialer go!"FallbackDelay" l) v.FallbackDelay' dq)
+      (typedPointsto (structFieldRef net.Dialer go!"FallbackDelay" l) v.FallbackDelay' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Dialer_access_store_FallbackDelay (l : Loc) (v : net.Dialer) (FallbackDelay' : _root_.Perennial.time.Duration) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.Dialer go!"FallbackDelay" l) v.FallbackDelay' (DFrac.own 1))
+      (typedPointsto (structFieldRef net.Dialer go!"FallbackDelay" l) FallbackDelay' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with FallbackDelay' := FallbackDelay' } : net.Dialer) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Dialer_access_load_KeepAlive (l : Loc) (v : net.Dialer) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.Dialer go!"KeepAlive" l) v.KeepAlive' dq)
+      (typedPointsto (structFieldRef net.Dialer go!"KeepAlive" l) v.KeepAlive' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Dialer_access_store_KeepAlive (l : Loc) (v : net.Dialer) (KeepAlive' : _root_.Perennial.time.Duration) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.Dialer go!"KeepAlive" l) v.KeepAlive' (DFrac.own 1))
+      (typedPointsto (structFieldRef net.Dialer go!"KeepAlive" l) KeepAlive' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with KeepAlive' := KeepAlive' } : net.Dialer) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Dialer_access_load_KeepAliveConfig (l : Loc) (v : net.Dialer) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.Dialer go!"KeepAliveConfig" l) v.KeepAliveConfig' dq)
+      (typedPointsto (structFieldRef net.Dialer go!"KeepAliveConfig" l) v.KeepAliveConfig' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Dialer_access_store_KeepAliveConfig (l : Loc) (v : net.Dialer) (KeepAliveConfig' : net.KeepAliveConfig) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.Dialer go!"KeepAliveConfig" l) v.KeepAliveConfig' (DFrac.own 1))
+      (typedPointsto (structFieldRef net.Dialer go!"KeepAliveConfig" l) KeepAliveConfig' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with KeepAliveConfig' := KeepAliveConfig' } : net.Dialer) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Dialer_access_load_Resolver (l : Loc) (v : net.Dialer) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.Dialer go!"Resolver" l) v.Resolver' dq)
+      (typedPointsto (structFieldRef net.Dialer go!"Resolver" l) v.Resolver' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Dialer_access_store_Resolver (l : Loc) (v : net.Dialer) (Resolver' : Loc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.Dialer go!"Resolver" l) v.Resolver' (DFrac.own 1))
+      (typedPointsto (structFieldRef net.Dialer go!"Resolver" l) Resolver' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Resolver' := Resolver' } : net.Dialer) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Dialer_access_load_Cancel (l : Loc) (v : net.Dialer) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.Dialer go!"Cancel" l) v.Cancel' dq)
+      (typedPointsto (structFieldRef net.Dialer go!"Cancel" l) v.Cancel' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Dialer_access_store_Cancel (l : Loc) (v : net.Dialer) (Cancel' : GoChan) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.Dialer go!"Cancel" l) v.Cancel' (DFrac.own 1))
+      (typedPointsto (structFieldRef net.Dialer go!"Cancel" l) Cancel' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Cancel' := Cancel' } : net.Dialer) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Dialer_access_load_Control (l : Loc) (v : net.Dialer) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.Dialer go!"Control" l) v.Control' dq)
+      (typedPointsto (structFieldRef net.Dialer go!"Control" l) v.Control' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Dialer_access_store_Control (l : Loc) (v : net.Dialer) (Control' : GoFunc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.Dialer go!"Control" l) v.Control' (DFrac.own 1))
+      (typedPointsto (structFieldRef net.Dialer go!"Control" l) Control' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Control' := Control' } : net.Dialer) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Dialer_access_load_ControlContext (l : Loc) (v : net.Dialer) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.Dialer go!"ControlContext" l) v.ControlContext' dq)
+      (typedPointsto (structFieldRef net.Dialer go!"ControlContext" l) v.ControlContext' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Dialer_access_store_ControlContext (l : Loc) (v : net.Dialer) (ControlContext' : GoFunc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.Dialer go!"ControlContext" l) v.ControlContext' (DFrac.own 1))
+      (typedPointsto (structFieldRef net.Dialer go!"ControlContext" l) ControlContext' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with ControlContext' := ControlContext' } : net.Dialer) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Dialer_access_load_mptcpStatus (l : Loc) (v : net.Dialer) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.Dialer go!"mptcpStatus" l) v.mptcpStatus' dq)
+      (typedPointsto (structFieldRef net.Dialer go!"mptcpStatus" l) v.mptcpStatus' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Dialer_access_store_mptcpStatus (l : Loc) (v : net.Dialer) (mptcpStatus' : net.mptcpStatusDial) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.Dialer go!"mptcpStatus" l) v.mptcpStatus' (DFrac.own 1))
+      (typedPointsto (structFieldRef net.Dialer go!"mptcpStatus" l) mptcpStatus' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with mptcpStatus' := mptcpStatus' } : net.Dialer) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+end def_
+end Dialer
+
+namespace sysDialer
+section def_
+
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem' : net.Assumptions]
+
+noncomputable instance sysDialer_typed_pointsto :
+    TypedPointsto (GF := GF) net.sysDialer :=
+  sorry -- axiomatized type
+
+noncomputable instance sysDialer_into_val_typed :
+    IntoValTypedUnderlying (GF := GF) net.sysDialer net.sysDialer.underlying :=
+  sorry -- axiomatized type
+
+end def_
+end sysDialer
 
 namespace ListenConfig
 section def_

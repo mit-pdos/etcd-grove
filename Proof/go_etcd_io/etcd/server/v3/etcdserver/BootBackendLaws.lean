@@ -41,6 +41,23 @@ abbrev bootstrapBackend.existFree.law : Prop :=
     (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.Exist)) (Val #p))
   {{ RET #false; backend.fileFree p }}
 
+/-- **TEMPORARY (a gap): `fileutil.Exist` of the backend's name at a restart** (`bootstrap.go:256`; bootstrap
+restart S4-A, 2026-12-02, for the canonical `bootstrapBackend`'s restart arm): on a name that holds the
+database `D` (`backend.fileHolds`: a file holding `D`, or no file and `D = ∅`, bbolt's `nameHolds`) `Exist`
+answers some `b`, and `false` only when there is no file, so `D = ∅`. True of Go: `Exist` is
+`os.Stat(name)`'s success (`client/pkg/fileutil/fileutil.go`); on a name of the program's own directory
+(`fileHoldsF`'s claim: the whole claim on the name, a share of the directory's path and call permission),
+`stat` succeeds on the file, and fails only with `ENOENT` when there is none. Not taken from `Exist.spec`
+for `existFree.law`'s reason (that spec is stated at the file extension's instances, the claim at the
+program's): the proof is `Exist.spec` with `os.Stat`'s specs at `theFs`'s instances, case by case on
+`nameHolds`. -/
+abbrev bootstrapBackend.existHolds.law : Prop :=
+  ∀ (p : GoString) (D : backend.Data),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗
+      backend.fileHolds p D }}
+    (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.Exist)) (Val #p))
+  {{ (b : Bool), RET #b; backend.fileHolds p D ∗ ⌜b = false → D = ∅⌝ }}
+
 /-- **TEMPORARY (a gap): the meta reads of a backend opened at the apply protocol's names**
 (`bootOk`'s `#HmetaSnap`, the trusted J8a-4 premise `notes/decisions.md` approved: "a sound trusted
 premise at the open"), at any names `γA` whose protocol invariant is allocated (any image row `Rw`).

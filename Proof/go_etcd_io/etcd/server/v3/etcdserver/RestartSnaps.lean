@@ -213,6 +213,55 @@ theorem walFilesTorn_walFilesC (a : WalA GF) (id cid : w64) (σ : StorContents) 
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩ := hf
   exact ⟨h1, h2, h3, h4, h5, h6, h7, fun _ => h8⟩
 
+/-- (bootstrap restart S4-A, 2026-12-02) **A restart's files, nothing purged and not torn** (exclusive):
+`walFilesC`'s parts at the incarnation `i` and durable state `d`, with two premises `walFilesC` does not give, each
+pending a decision to add it there (and to the restart contracts), named here so that `recoverSnapshot.spec` takes
+them visibly:
+* **nothing purged** (`d.cut = 0`): the files are read from the first record, so the newest valid snapshot record
+  is `σ`'s base (`walFilesFacts_base_cut0`). True of every deployment: nothing purges a WAL file while
+  `MaxWALFiles = 0` (`walFilesC`'s docstring);
+* **not torn** (`□ (walTornI a.dir i -∗ False)`): `ValidSnapshotEntries` returns the files' valid pairs. On a torn
+  incarnation its list is any list (`wal.ValidSnapshotEntries.spec`'s torn disjunct), whose newest pair may lie
+  above the backend's index with no `.snap.db` the caller holds for it, and `recoverSnapshot` would then take
+  `RecoverSnapshotBackend`'s recovery branch and `Panic` on its error (before `openWALFromSnapshot`'s `Fatal`,
+  which handles the torn case later). Not provable from `walFilesC`: a crash may tear a frame past the history. -/
+def walFilesR (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist) : IProp GF :=
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  iprop(∃ (i : Nat) (d : WalDur), WalFs.walDiskAtI a.dir i d ∗ WalFs.walNamed a.dir i ∗
+    WalFs.walUnlockedTok ∗ Fs.osCallPerm (Fs.callKey a.R a.dir) (1 : Qp).half ∗
+    ⌜walFilesFactsC id cid σ Hs d ∧ d.cut = 0⌝ ∗ □ (WalFs.walTornI a.dir i -∗ False))
+
+/-- The base pair of the records `σ`, as `(index, term)` (`snapPairOf`'s order). -/
+abbrev basePair (σ : StorContents) : w64 × w64 := (σ.base.index', σ.base.term')
+
+/-- **Nothing purged and not torn: the files at `σ`'s base pair** (`walFilesFacts_base_cut0`). -/
+theorem walFilesR_walFilesSnap (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist) :
+    walFilesR a id cid σ Hs ⊢ walFilesSnap a id cid σ Hs (basePair σ) := by
+  unfold walFilesR walFilesSnap
+  iintro ⟨%i, %d, Hd, Hn, Hu, Hc, %hf, -⟩
+  obtain ⟨hfc, hcut⟩ := hf
+  iexists i, d
+  iframe Hd Hn Hu Hc
+  ipureintro
+  cases hs : walNewestPair (walValidSnaps (d.H.map WalOpG.toM) d.cut) with
+  | none =>
+    exfalso
+    rw [walNewestPair_none, hcut] at hs
+    simp [walValidSnaps] at hs
+  | some s =>
+    obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩ := hfc
+    have hb := walFilesFacts_base_cut0 (s := s) ⟨h1, h2, h3, h4, h5, h6, h7, h8, hs.symm⟩ hcut
+    have hs' : s = basePair σ := by
+      unfold basePair; rw [hb]
+    rw [← hs']
+    exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, hs.symm⟩
+
+theorem walFilesR_walFilesC (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist) :
+    walFilesR a id cid σ Hs ⊢ walFilesC a id cid σ Hs true := by
+  iintro H
+  iapply walFilesSnap_walFilesC
+  iapply walFilesR_walFilesSnap $$ H
+
 section reopened
 variable [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 
@@ -333,6 +382,90 @@ theorem wal.ValidSnapshotEntries.specFiles_of_spec
       isplitr
       · ipureintro; exact hfc
       iright; iexact Ht
+
+/-- (bootstrap restart S4-A, 2026-12-02) **`ValidSnapshotEntries(lg, dir)` on a restart's files, nothing purged
+and not torn** (`walFilesR`): the share back, the files back unchanged, and an error or the pairs `snaps` returned
+(frozen `*walpb.Snapshot`s), the files' valid ones, whose newest is `σ`'s base pair. Derived from
+`wal.ValidSnapshotEntries.spec` (`specFilesR_of_spec`). -/
+abbrev wal.ValidSnapshotEntries.specFilesR : Prop :=
+  ∀ [go.BasicIntoValInj] (lg : Loc) (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist) (qp : Qp),
+  WalFs.InArea a.r a.dir go!"wal" → cleanAbsPath a.r → Fs.PathFits a.dir →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk lg ∗
+      walFilesR a id cid σ Hs ∗ walAreaHeld a qp }}
+    (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.ValidSnapshotEntries)) (Val #lg)) (Val #(a.dir)))
+  {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err);
+      walAreaHeld a qp ∗ walFilesR a id cid σ Hs ∗
+      (⌜err ≠ GoInterface.nil⌝ ∨
+       ∃ (ps : List Loc) (snaps : List (w64 × w64)), sl ↦*□ ps ∗ walSnapsAt ps snaps ∗
+         ⌜snaps ≠ [] ∧ walNewestPair snaps = some (basePair σ)⌝) }}
+
+/-- **`specFilesR` from the proved spec** (as `specFiles_of_spec`; the torn disjunct refuted by the files'
+`□ (walTornI -∗ False)`). -/
+theorem wal.ValidSnapshotEntries.specFilesR_of_spec
+    (hVSE : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF]
+      [go.BasicIntoValInj], wal.ValidSnapshotEntries.spec (GF := GF) walSrvMr) :
+    wal.ValidSnapshotEntries.specFilesR (GF := GF) (hG := hG) := by
+  intro _inj lg a id cid σ Hs qp hia hca hpf
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  iintro %Φ ⟨#Hpkg, Hzap, Hfiles, Harea⟩ HΦ
+  iunfold walFilesR at Hfiles
+  icases Hfiles with ⟨%i, %d, Hdisk, #Hn, Htok, Hcp1, %hf, #Hnt⟩
+  iunfold walAreaHeld at Harea
+  icases Harea with ⟨#Hao, Hpath, Hres, Hcp2⟩
+  icases Fs.osPathS_callKey a.R a.r _ a.jr $$ Hpath with ⟨Hpath, %hkc⟩
+  have hkw : Fs.callKey a.R a.dir = Fs.callKey a.R a.r := by
+    obtain ⟨-, hd⟩ := hia
+    have := hkc go!"wal"
+    unfold Fs.child at this
+    rw [hd]; simpa [slashB, List.append_assoc] using this
+  ihave Hcp1 := Fs.osCallPerm_congr _ hkw $$ Hcp1
+  have hs := Fs.osCallPerm_split (L := hG.goose_localGS) (Fs.callKey a.R a.r) (1 : Qp).half (1 : Qp).half
+  rw [Qp.half_add_half] at hs
+  ihave Hcp := hs.2 $$ [Hcp1 Hcp2]
+  · iframe
+  have hnm : NameOk go!"wal" := by unfold NameOk; decide
+  iunfold WalFs.walDiskAtI at Hdisk
+  ihave Hau := au_own (WalFs.walDirIsI a.dir i) (some d) (fun x => x) WalFs.walAuMask $$ Hdisk
+  wp_apply (hVSE lg a.R a.jr a.r a.dir go!"wal" qp
+      (fun o => iprop(⌜o = some d⌝ ∗ WalFs.walDirIsI a.dir i (some d))) i hia hnm hca hpf)
+    $$ [Hzap Hpath Hres Hcp Htok Hau] as %sl %err ⟨Hpath, Hres, Hcp, Htok, %o, ⟨%ho, Hdisk⟩, Hr⟩
+  · iframe; iframe #
+  ihave ⟨Hcp1, Hcp2⟩ := hs.1 $$ Hcp
+  ihave Hcp1 := Fs.osCallPerm_congr _ hkw.symm $$ Hcp1
+  ihave Hdisk : WalFs.walDiskAtI a.dir i d $$ [Hdisk]
+  · iunfold WalFs.walDiskAtI; iexact Hdisk
+  iapply HΦ
+  isplitl [Hpath Hres Hcp2]
+  · iunfold walAreaHeld
+    iframe; iframe #
+  isplitl [Hdisk Htok Hcp1]
+  · iunfold walFilesR
+    iexists i, d
+    iframe; iframe #
+    ipureintro; exact hf
+  icases Hr with (%hne | ⟨%d', %ps, %hd', #Hsl, Hs⟩)
+  · ileft; ipureintro; exact hne
+  · rw [ho] at hd'
+    cases hd'
+    icases Hs with (Hs | ⟨#Ht, -⟩)
+    rotate_left
+    · iexfalso; iapply Hnt $$ Ht
+    iright
+    iexists ps, walValidSnaps (d.H.map WalOpG.toM) d.cut
+    iframe Hsl Hs
+    ipureintro
+    -- the newest pair of the files' valid pairs at their read position `0` is `σ`'s base
+    obtain ⟨hfc, hcut⟩ := hf
+    obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩ := hfc
+    cases hsn : walNewestPair (walValidSnaps (d.H.map WalOpG.toM) d.cut) with
+    | none =>
+      exfalso
+      rw [walNewestPair_none, hcut] at hsn
+      simp [walValidSnaps] at hsn
+    | some s =>
+      have hb := walFilesFacts_base_cut0 (s := s) ⟨h1, h2, h3, h4, h5, h6, h7, h8, hsn.symm⟩ hcut
+      refine ⟨fun he => (by rw [he] at hsn; cases hsn), ?_⟩
+      unfold basePair; rw [hb]
 
 end spec
 

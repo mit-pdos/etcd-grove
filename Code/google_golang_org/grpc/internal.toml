@@ -22,7 +22,9 @@ translate = ["!*", "FromOutgoingContextRaw",
   # (grpc-model, 2026-12-02, #81 G0) the variables grpc's translated call path reads, with their
   # initializers (constants and a function literal; until then [[skip]])
   "KeepaliveMinPingTime", "KeepaliveMinServerPingTime", "GRPCResolverSchemeExtraMetadata",
-  "UserSetDefaultScheme", "TimeAfterFunc", "NewStreamWaitingForResolver", "AsyncReporterCleanupDelegate"]
+  "UserSetDefaultScheme", "TimeAfterFunc", "NewStreamWaitingForResolver", "AsyncReporterCleanupDelegate",
+  # (grpc-model M2, 2026-12-02) the hook `experimental/stats`' translated `init` sets
+  "SnapshotMetricRegistryForTesting"]
 # `HealthChecker` (`HealthCheckFunc`'s type) names `context` and `connectivity`
 imports = ["!*", "context", "google.golang.org/grpc/connectivity", "time"]
 

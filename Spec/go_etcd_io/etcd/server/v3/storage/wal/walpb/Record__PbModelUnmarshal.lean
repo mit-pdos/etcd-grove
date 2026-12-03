@@ -4,12 +4,16 @@
 error) iff `Wire.lean`'s decoder reads `bs` (`WalEnc.recDecodeC bs = some c`; read through the
 getters, `recDecodeRaw bs`: `recDecodeRaw_eq`), leaving the record owned whole and holding exactly
 `c` (`recOwnC`: the set fields with their presence, `Data` never nil when present, the unknown fields
-as the decoder leaves them); otherwise it returns a non-nil error and the record is left in some
+as the decoder leaves them); otherwise it returns a fresh `*pbcodec.Error` (`&pbcodec.Error{Msg: "cannot
+parse invalid wire-format data"}`, owned; a leaf error: its method set is `Error` only, no `Unwrap` or
+`Is`; since 2026-12-03, so that `proto.UnmarshalWalRecordE` can show it is not `io.EOF`: ledger
+2026-12-02, "`proto.UnmarshalWalRecordE.spec` is not provable as stated") and the record is left in some
 state, of which nothing is claimed. `b` is only read. Lean-first.
 -/
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.walpb.PbRecordDec
+public import Net.GeneratedProof.models_lab.pbcodec
 
 @[expose] public section
 
@@ -37,7 +41,9 @@ abbrev go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.PbModelUnmarshal.spec 
       go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.ty @!! go!"PbModelUnmarshal")) (Val #b))
   {{ (err : GoInterface), RET #err; b ↦*{dq} bs ∗
       match recDecodeC bs with
-      | none => ⌜err ≠ GoInterface.nil⌝
+      | none => ∃ e : Loc,
+          ⌜err = interface.mkOk (go.GoType.PointerType models_lab.pbcodec.Error.ty) #e⌝ ∗
+          e ↦ ({ Msg' := go!"cannot parse invalid wire-format data" } : models_lab.pbcodec.Error)
       | some c => ⌜err = GoInterface.nil⌝ ∗ recOwnC (GF := GF) l c }}
 
 end spec

@@ -24,6 +24,7 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.storage.InvOpen
 public import Perennial.ProgramLogic.Bounds
 public import Proof.go_etcd_io.raft.v3.InvPb
+public import Proof.go_etcd_io.raft.v3.PbContentOwn
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Image
 public import Proof.go_etcd_io.etcd.server.v3.storage.SnapHeld
 
@@ -59,24 +60,28 @@ directory, which `os.Rename` needs. (bkarea, 2026-11-22) For a data directory sh
 bytes, which `cfg.BackendPath()`'s proof needs (`filepath.Join`'s premise; `applySnapshot`'s callers
 have it from the data directory that fits, `srvSnapRO`). (pin e94f33b50, 2026-11-25) The fork syncs the
 snapshot directory after the rename (`syncDir`, with no error under `theFs`'s `FsNoErrAll`: the error
-case is unchanged): on success the rename is durable (`renamedDur`). -/
+case is unchanged): on success the rename is durable (`renamedDur`). (bootstrap restart S4-A, 2026-12-02) The
+metadata is held at its wire content `o` (`smOptCC`), whose model is `md`, for `RecoverSnapshotBackend`'s
+(whose snapshot's conf state may carry unknown fields); until then `smOpt mp dq' md`. -/
 abbrev storage.OpenSnapshotBackend.spec : Prop :=
   ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (ss sn mp hk : Loc) (dq dq' : DFrac)
-    (md : SnapshotMetadataM) (P : BParams) (D : Data) (W Pk K : BNames → IProp GF) (γo : DBNames)
+    (md : SnapshotMetadataM) (o : Option SnapMetaC) (P : BParams) (D : Data) (W Pk K : BNames → IProp GF) (γo : DBNames)
     (R' : IProp GF),
   -- (bkarea, 2026-11-22) a data directory shorter than `2^60` bytes (`BackendPath`'s, proved:
   -- `filepath.Join`'s premise)
   cfg.DataDir'.length < 2 ^ 60 →
+  -- (bootstrap restart S4-A, 2026-12-02) the metadata at its wire content `o`, whose model is `md`
+  (o.map SnapMetaC.model).getD metaZero = md →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage ∗ snap.isSnapshotter ss (config.snapDirOf cfg.DataDir') ∗
-      sn.[raftpb.Snapshot, go!"Metadata"] ↦{dq} mp ∗ smOpt mp dq' md ∗
+      sn.[raftpb.Snapshot, go!"Metadata"] ↦{dq} mp ∗ smOptCC mp dq' o ∗
       snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') D R' ∗ bPath γo (config.backendPathOf cfg.DataDir') ∗
       openPre cfg (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.BackendHooks.ty) #hk)
         P D W Pk K }}
     (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.OpenSnapshotBackend)) (Val #cfg))
       (Val #ss)) (Val #sn)) (Val #hk))
   {{ (be err : GoInterface), RET (PairV #be #err);
-      sn.[raftpb.Snapshot, go!"Metadata"] ↦{dq} mp ∗ smOpt mp dq' md ∗
+      sn.[raftpb.Snapshot, go!"Metadata"] ↦{dq} mp ∗ smOptCC mp dq' o ∗
       ((⌜err = GoInterface.nil⌝ ∗ ∃ (b : Loc) (γ : BNames),
           ⌜be = interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b⌝ ∗
           newPostK γ P W Pk K b D ∗

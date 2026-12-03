@@ -38,8 +38,8 @@ public import Proof.google_golang_org.grpc.internal.binarylog.InitLinked
 public import Proof.google_golang_org.grpc.internal.grpcsync.Init
 public import Proof.google_golang_org.grpc.internal.grpcutil.Init
 public import Proof.google_golang_org.grpc.internal.metadata.InitLinked
-public import Proof.google_golang_org.grpc.internal.resolver.passthrough.Init
-public import Proof.google_golang_org.grpc.internal.resolver.unix.Init
+public import Proof.google_golang_org.grpc.internal.resolver.passthrough.InitLinked
+public import Proof.google_golang_org.grpc.internal.resolver.unix.InitLinked
 public import Proof.google_golang_org.grpc.internal.serviceconfig.InitLinked
 public import Proof.google_golang_org.grpc.internal.stats.InitLinked
 public import Proof.google_golang_org.grpc.internal.status.InitLinked
@@ -48,7 +48,7 @@ public import Proof.google_golang_org.grpc.keepalive.Init
 public import Proof.google_golang_org.grpc.mem.InitLinked
 public import Proof.google_golang_org.grpc.metadata.InitLinked
 public import Proof.google_golang_org.grpc.peer.InitLinked
-public import Proof.google_golang_org.grpc.resolver.Init
+public import Proof.google_golang_org.grpc.resolver.InitLinked
 public import Proof.google_golang_org.grpc.resolver.dns.Init
 public import Proof.google_golang_org.grpc.serviceconfig.Init
 public import Proof.google_golang_org.grpc.stats.InitLinked
