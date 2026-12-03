@@ -14,6 +14,15 @@ spec Spec/google_golang_org/protobuf/proto/MarshalAppendCachedRecord.lean cached
 spec Spec/google_golang_org/protobuf/proto/MarshalAppendCachedRecord.lean proto.MarshalAppendCachedRecord.spec 2
 spec Spec/google_golang_org/protobuf/proto/MarshalCachedPb.lean proto.MarshalCachedPb.spec 2
 spec Spec/google_golang_org/protobuf/proto/modelMarshalCachedRecord.lean proto.modelMarshalCachedRecord.spec 1
+# (#37 S4.0, 2026-12-03) owned messages (PbOwned.lean): the cached marshals of an owned message holding
+# `ownCFresh` (its owned levels' caches its sizes, as an uncached Size of it left them, `PbOwnedOk`'s
+# PbModelSize(false) contract; its frozen sub-messages `pbCacheFresh`): the owned levels are levels of no
+# frozen root, and the frozen levels read are refreshed (their witness). PbOwnedOk is proved per type, never
+# asserted: its contracts (PbModelSize(false)/(true), PbModelAppend(b, true) on owned levels) are theorems.
+spec Proof/google_golang_org/protobuf/proto/PbOwned.lean PbOwnedOk 3
+spec Proof/google_golang_org/protobuf/proto/PbOwnedWp.lean wp_modelMarshalCached_owned 1
+spec Spec/google_golang_org/protobuf/proto/MarshalAppendCachedPbOwned.lean proto.MarshalAppendCachedPbOwned.spec 2
+spec Spec/google_golang_org/protobuf/proto/MarshalCachedPbOwned.lean proto.MarshalCachedPbOwned.spec 2
 # leasepb.Lease's model marshal (ax-codec, 2026-12-03): the spec's only mention is the premise
 # `o.UseCachedSize' = false`, which excludes the cached path (no cache is read); and Lease has no
 # message field (three int64s), so even a cached pass would read only its own top-level cache

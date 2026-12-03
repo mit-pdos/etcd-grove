@@ -65,6 +65,10 @@ only levels already refreshed, or no cache at all:
     `pbRegistryOk`, #37 S3c-generic): it needs the `fresh` of a `PbModelSize(false)` of the same root,
     the shape of a default marshal (every level it reads refreshed by that size pass); the generated
     methods are called directly nowhere else (`etc/cachedsize-check.py` lists every use);
+  - the owned specs (#37 S4.0, `PbOwned.lean`): `proto.MarshalAppendCachedPbOwned` and
+    `proto.MarshalCachedPbOwned` run on an owned message holding `ownCFresh` (`PbOwnedOk`, proved per type,
+    never asserted): its owned levels are levels of no frozen root, and each frozen sub-message they
+    read is `pbCacheFresh` (refreshed before the call), so every frozen level read is refreshed;
   - no spec offers `MarshalOptions{UseCachedSize: true}.Size` or `.Marshal`, or `UseCachedSize` at another
     type, on `roC` alone.
 - **translated code calling protobuf-go** (every `Code/` reference to `proto.MarshalOptions`, 2026-12-02):

@@ -17,6 +17,32 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
+### No `^` (bitwise complement) on an untyped integer constant (2026-12-03, grpc-mem, helper mb)
+
+- **Limitation.** Goose translates `^c` on an untyped constant as `GoUnOp GoComplement go.untypedInt #c`, and
+  `PredeclaredSemantics` (`Golang/Defn/Predeclared.lean`) has `neg_untyped_int` and `pos_untyped_int` but no
+  complement rule for `untypedInt`: the WP is stuck. grpc's `internal/mem.SimpleBufferPool.Get` rounds an
+  allocation up to a page, `(size + goPageSize - 1) & ^(goPageSize - 1)`, so its allocation path (every `Get`
+  that finds no pooled buffer large enough) cannot be proved, nor, through it, the default buffer pool's `Get`
+  of `0` or of more than 1 MiB.
+- **Workaround.** None in the semantics. `SimpleBufferPool__Get.spec` is stated and not proved; the specs that
+  need it take it as a premise: `internal/mem.NewBinaryTieredBufferPool.spec` and `mem.NewBinaryTieredBufferPool.spec`
+  (`fm ≤ -1 ∨ (fm ≤ fallbackMax ∧ SimpleBufferPool__Get.spec)`: the fallback serves no `Get` until it is proved;
+  `mem`'s initializer uses `fm = -1`). No axiom.
+- **Proposed change.** `complement_untyped_int (v : Int) : ⟦GoUnOp GoComplement go.untypedInt, #v⟧ ⤳ #(-v-1)`
+  (Go's `^x` on an untyped constant is `-x-1`), beside `neg_untyped_int`.
+- **Status.** Open; the grpc lead takes it to Perennial (2026-12-03).
+
+### `math/bits.Len`'s spec leaves `Len(0)` free (2026-12-03, grpc-mem, helper mb)
+
+- **Limitation.** `math.bits.Len.spec`/`Len64.spec` say `uint.Z x < 2^l ∧ (x = 0 ∨ 2^l ≤ 2x)` (and `l ≤ 64`), so
+  `Len(0)` may be anything up to `64`; the code returns `0`. grpc's `BinaryTieredBufferPool.poolForGet(1)` indexes
+  a 63-entry table at `Len(0)`.
+- **Workaround.** `Proof/google_golang_org/grpc/internal/mem/LenZero.lean`: `wp_Len64_zero` (over `Len64`'s
+  translated body, `len8tab_exact`) and `wp_Len_full` (`Len`'s spec with `x = 0 ∧ l = 0` in place of `x = 0`).
+- **Proposed change.** Strengthen the two specs' disjunct to `x = 0 ∧ l = 0` (their proofs already compute it).
+- **Status.** Open.
+
 ### `append` keeps its input's array: in place, or given back (2026-12-02, #37 S3c2)
 
 - **Limitation.** `wp_slice_append`'s post gives the result and its capacity only; `wp_slice_append_undo`
