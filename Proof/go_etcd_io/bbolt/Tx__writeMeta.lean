@@ -71,7 +71,7 @@ the mapping's base `b`), committing `C` to `C'` (the writer's share of the file'
 def commitStep (K : BC) (s : Nat) (b : Loc) (buf : List w8) (C C' : CommitSt) (om : OsMeta)
     (Ψ : Nat → IProp GF) : IProp GF :=
   iprop(metaR K.B K.db K.p ={⊤}=∗ ∃ m : Nat, ⧖ m ∗
-    (⧖ (m + 1) -∗ bMeta K.p C [] om ={⊤}=∗ ∃ (xs : List ByteG) (old : List w8),
+    (⧖ (m + 1) -∗ bMeta K.p C [] om -∗ |NC={⊤}=> ∃ (xs : List ByteG) (old : List w8),
       bBytes K.p (4096 * s) (DFrac.own 1) xs ∗
       ⌜xs.length = 4096 ∧ old.length = 4096 ∧
         (K.p.cs ≠ none → C'.txid % 2 = s ∧ C'.slot C'.txid = buf)⌝ ∗
@@ -81,7 +81,7 @@ def commitStep (K : BC) (s : Nat) (b : Loc) (buf : List w8) (C C' : CommitSt) (o
         ⌜(j = 0 ∨ j = 4096) ∧ (FsNoErr → j = 4096) ∧
           ys.map Prod.fst = (if j = 0 then xs.map Prod.fst else buf)⌝ -∗
         bytesPointsto (b +ₗ ((4096 * s : Nat) : Int)) (DFrac.own (1 : Qp).half) (ys.map Prod.fst) -∗
-        receipt 1 ={⊤}=∗ metaR K.B K.db K.p ∗
+        receipt 1 -∗ |NC={⊤}=> metaR K.B K.db K.p ∗
           ∀ ys' : List ByteG, ⌜ys'.map Prod.fst = ys.map Prod.fst⌝ -∗
             bBytes K.p (4096 * s) (DFrac.own 1) ys' -∗ Ψ j))
 
@@ -233,7 +233,11 @@ theorem Tx.writeMeta.wp_proof (hLogger : DB.Logger.spec (GF := GF) (hG := hG))
   imod Hcp $$ HR with ⟨%m, #Hm', Hk1⟩
   wp_take_receipt as Hrc raising Hm'
   -- the commit point (the update fires under `FsNoErr`; in crash mode the file's value moves)
-  imod Hk1 $$ Hm' Hm with ⟨%xs, %old, Hxs, %Hxl, Hold, Hm, Hk⟩
+  iapply wp_ncfupd _ _ rfl
+  iintro Hnc
+  imod Hk1 $$ Hm' Hm Hnc with ⟨Hnc, %xs, %old, Hxs, %Hxl, Hold, Hm, Hk⟩
+  imodintro
+  iframe Hnc
   wp_apply hId $$ [Hh] as Hh
   · iframe #; iframe
   have hoff : ((mv.txid' % W64 2) * W64 4096).toNat = 4096 * (mv.txid'.toNat % 2) := by
@@ -284,9 +288,13 @@ theorem Tx.writeMeta.wp_proof (hLogger : DB.Logger.spec (GF := GF) (hG := hG))
     ihave Hm := Hmb $$ Hm
     icases cellsR_bytes b (ys.map Prod.fst) _ $$ [Hc] with Hc
     · simp only [List.length_map]; iexact Hc
-    imod Hk $$ %4096 %ys [] Hc Hrc with ⟨HR, HΨ⟩
+    iapply wp_ncfupd _ _ rfl
+    iintro Hnc
+    imod Hk $$ %4096 %ys [] Hc Hrc Hnc with ⟨Hnc, HR, HΨ⟩
     · ipureintro
       exact ⟨Or.inr rfl, fun _ => rfl, by rw [if_neg (by decide)]; exact hys⟩
+    imodintro
+    iframe Hnc
     cases lg with
     | nil => unfold boltLogger; iexfalso; iexact Hlgok
     | ok li =>
@@ -377,8 +385,12 @@ theorem Tx.writeMeta.wp_proof (hLogger : DB.Logger.spec (GF := GF) (hG := hG))
       rcases h3 with h3 | h3
       · exact absurd hfs h3
       · rw [hmb] at h3; omega
-  imod Hk $$ %j %ys [] Hc Hrc with ⟨HR, HΨ⟩
+  iapply wp_ncfupd _ _ rfl
+  iintro Hnc
+  imod Hk $$ %j %ys [] Hc Hrc Hnc with ⟨Hnc, HR, HΨ⟩
   · ipureintro; exact ⟨hj01, hne, hys⟩
+  imodintro
+  iframe Hnc
   ihave HΨ := HΨ $$ %ys %rfl Hys
   cases lg with
   | nil => unfold boltLogger; iexfalso; iexact Hlgok

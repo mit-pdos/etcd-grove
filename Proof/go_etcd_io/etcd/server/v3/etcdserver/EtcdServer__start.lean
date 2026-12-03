@@ -106,7 +106,7 @@ theorem EtcdServer.start.wp_proof
     -- (srvloops2, 2026-11-21) raft's `node.Status`, for the leadership check's view (`srvLeadCheckOk`)
     (hSt : ∀ γr : SrvRaft, letI := srvStor (GF := GF) γr; node.Status.spec (GF := GF) (hG := hG)) :
     EtcdServer.start.spec (GF := GF) (hG := hG) := by
-  intro s γ ci TM C E ρ γr Er γn b ai₀ at₀ c₀ x₀ N
+  intro K s γ ci TM C E ρ γr Er γn b ai₀ at₀ c₀ x₀ N
   wp_start as ⟨%hC, Hb⟩
   obtain ⟨hm, hRB, Hrb, Hai0⟩ := hC
   iunfold isServerBuiltC at Hb
@@ -204,7 +204,7 @@ theorem EtcdServer.start.wp_proof
   wp_auto
   wp_apply chan.wp_make1 (V := Unit) as %stc %γst ⟨#Hstc, %Hstcap, Hsto⟩
   -- `stop`: the stop requests (`srvStopReq`, what `HardStop` sends; R2c-4: until then `False`)
-  imod start_bag (V := Unit) (fun _ => srvStopReq s E ρ cfgk.DataDir') _ stc γst (by trivial)
+  imod start_bag (V := Unit) (fun _ => srvStopReqK K s E ρ cfgk.DataDir' γn.wal.stop) _ stc γst (by trivial)
     $$ Hstc Hsto with #Hstb
   icases Hstop with ⟨%st0, Hstop⟩
   wp_auto
@@ -238,7 +238,8 @@ theorem EtcdServer.start.wp_proof
   · iapply ownBroadcastChan_close _ _ _ _ γdi; iframe Hdint
   ihave Hdc := ownBroadcastChan_close _ _ _ .Pending γdi $$ [$Hdint $Hdtok]
   -- (R2c-4) the right to stop the server: the channels, the claim, the data directory's field
-  ihave Hright : iprop(∃ dd : GoString, srvStopRight (GF := GF) s E ρ.rd.raft.raft ρ γn.id dd)
+  ihave Hright : iprop(∃ dd : GoString, srvStopRight (GF := GF) s E ρ.rd.raft.raft ρ γn.id dd
+      (srvStopReqK K s E ρ dd γn.wal.stop))
       $$ [Hcs]
   · iexists cfgk.DataDir'
     iunfold srvStopRight
@@ -473,7 +474,7 @@ theorem EtcdServer.start.wp_proof
   iunfold srvRunBuilt at Hvr
   icases Hvr with ⟨#Herf, #Herb, #Hcpf, #Hcpo, #Hstf, #Hssi, #Hltg⟩
   ihave #Hrf : srvRunFieldsAt s γr γg γcx ⟨vr.errorc, stc, dch, cancel, vr.compactor, vr.stats, lcn⟩
-      (srvStopReq s E ρ cfgk.DataDir') $$ []
+      (srvStopReqK K s E ρ cfgk.DataDir' γn.wal.stop) $$ []
   · iunfold srvRunFieldsAt
     iframe Hltg Hstf Hssi Hcpo Hcpf Herb Herf Hgok Hlc Hlcn Hcancel0 Hstop Hdone Hstb Hci'
     iunfold context.cancelSpec
@@ -684,11 +685,11 @@ theorem EtcdServer.start.wp_proof
   wp_apply wp_fork_tok_body $$ [HRr Hsend Hrdone Hcomm Hdc Hclose Hlr Hrunh
       Hwth Hwtl Hskeep]
   · iintro Htok
-    wp_apply hRun s γ ci TM C E { ρ with wait := γw } γr Er γn γg γcx γd
+    wp_apply hRun K s γ ci TM C E { ρ with wait := γw } γr Er γn γg γcx γd
       ⟨vr.errorc, stc, dch, cancel, vr.compactor, vr.stats, lcn⟩ b ai₀ at₀ c₀ x₀ cfgk.DataDir' cs
       $$ [HRr Hsend Hrdone Hcomm Hdc Hclose Hlr Hrunh Hwth Hwtl Hskeep Htok]
       as Htok
-    · simp only [srvStopReq_wait, srvDoneInv_wait]
+    · simp only [srvStopReqK_wait, srvDoneInv_wait]
       iframe Htok
       iunfold isServerRunC
       iframe
@@ -731,7 +732,8 @@ theorem EtcdServer.start.wp_proof
   icases replicate_take1 _ _ (by have := sync.actualMaxReaders_ge_2; omega) $$ Hlcslots with ⟨Hlc1, Hlcslots⟩
   ihave HWBx : iprop(∃ (γp : WTNames) (γg : GoNames), srvWTPool (GF := GF) E γp ∗
       dghostVar γp.reg DFrac.discard (some γg.run) ∗ srvWgReaderAt s γg ∗
-      ∃ dd : GoString, srvStopRight (GF := GF) s E ρ.rd.raft.raft ρ γn.id dd) $$ [Hwg2 Hright]
+      ∃ dd : GoString, srvStopRight (GF := GF) s E ρ.rd.raft.raft ρ γn.id dd
+        (srvStopReqK K s E ρ dd γn.wal.stop)) $$ [Hwg2 Hright]
   · iexists γp, γg; iframe HWB HWreg Hwg2 Hright
   iapply HΦ
   iexists γw

@@ -137,12 +137,14 @@ and its observation's wand go into the commit invariant under a fresh key, at th
 the registrant keeps the key's element and its halves of the saved `R` and observation
 (`regTok`), and a lower bound `n` of the counter. -/
 theorem reg_registerK (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino) (KB : Data → Data → IProp GF)
-    (qo : Qp) (R : IProp GF) (Q : ObsQ) :
-    cmtInvK γ P W Pk i0 KB ∗ bOpen γ qo ∗ R ∗ obsWand γ P W Pk R Q ⊢
-      |={⊤}=> bOpen γ qo ∗ ∃ i n : Nat, regTok γ P i n R Q ∗ cntLb γ n := by
-  iintro ⟨#Hinv, Hopen, HR, #Hw⟩
-  iunfold cmtInvK at Hinv
+    (IC : Data → IProp GF) (gic : GName) (γt : GName) (qo : Qp) (R : IProp GF) (Q : ObsQ) :
+    cmtInvKc γ P W Pk i0 KB IC gic γt ∗ bOpen γ qo ∗ R ∗ obsWand γ P W Pk R Q ⊢
+      |NC={⊤}=> bOpen γ qo ∗ ∃ i n : Nat, regTok γ P i n R Q ∗ cntLb γ n := by
+  iintro ⟨#Hinv, Hopen, HR, #Hw⟩ Hnc
+  iunfold cmtInvKc at Hinv
+  icases Hinv with ⟨-, -, -, -, #Hinv⟩
   iinv Hinv with Hb Hclose
+  imod notCrashed_or_crashed $$ [$Hnc $Hb] with ⟨Hnc, Hb⟩
   iunfold cmtBodyK at Hb
   icases Hb with (⟨%Dc, %Dl, Hh, HK, #Hfk0, Hregs, Hct⟩ | ⟨>#Hst, -⟩)
   rotate_left
@@ -160,6 +162,7 @@ theorem reg_registerK (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino
   ihave #Hlb := monoNatLbOwn_get gc 1 c $$ Hc
   imod Hclose $$ [Hh HK Hc Hm Hes HR HsR2 HsQ2 Hct] with -
   · inext
+    ileft
     iunfold cmtBodyK
     ileft
     iexists Dc, Dl
@@ -176,7 +179,7 @@ theorem reg_registerK (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino
     intro h
     exact absurd h (Nat.lt_irrefl c)
   imodintro
-  iframe Hopen
+  iframe Hnc Hopen
   iexists i, c
   isplitl [Hel HsR1 HsQ1]
   · iunfold regTok
@@ -191,10 +194,10 @@ theorem reg_registerK (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino
 theorem reg_registerM (γ : BNames) (P : BParams) (W Pk : IProp GF) {md : BMode HasLC.hasLC GF} (qo : Qp) (R : IProp GF)
     (Q : ObsQ) :
     cmtInvM γ P W Pk md ∗ bOpen γ qo ∗ R ∗ obsWand γ P W Pk R Q ⊢
-      |={⊤}=> bOpen γ qo ∗ ∃ i n : Nat, regTok γ P i n R Q ∗ cntLb γ n := by
+      |NC={⊤}=> bOpen γ qo ∗ ∃ i n : Nat, regTok γ P i n R Q ∗ cntLb γ n := by
   cases md with
-  | plain => exact reg_register γ P W Pk qo R Q
-  | crash i0 KB _ _ _ => exact reg_registerK γ P W Pk i0 KB qo R Q
+  | plain => exact (reg_register γ P W Pk qo R Q).trans ncfupd_of_fupd
+  | crash i0 KB IC gic γt _ _ => exact reg_registerK γ P W Pk i0 KB IC gic γt qo R Q
 
 /-- **Taking an armed registration out** (see the file header), at any mask, from the registry at the
 committed data `Dc` (under the commit invariant's later): with the registrant's element and a lower

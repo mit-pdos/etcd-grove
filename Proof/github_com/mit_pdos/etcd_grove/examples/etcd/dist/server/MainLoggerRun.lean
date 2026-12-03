@@ -1,0 +1,275 @@
+/-
+`MainLogger`'s run, generic in the keep mode `K` and the lessor name `γl` (P4-11, moved here by P4-12 out of the
+proof module `MainLogger.lean` so that the defs-tier crash boot `crash/MemberCrashBoot.lean` can use it): the
+`NewServer` step `MainLogger.nsStepC`, the `Serve` step `MainLogger.serveStepC` and the run `MainLogger.wp_runC`.
+`MainLogger.wp_proof`'s auth-off case is its instance `K = false`; the member's crash boot (P4) its instance
+`K = true` at a fresh lessor name.
+-/
+module
+
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MainLogger
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.proxyEnvSet
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.inCluster
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.serverConfig
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.holdForever
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.NewServerDist
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.NewPeerHandlerDist
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.PeerServeDist
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.ServeDist
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__ReadyNotify
+public import Spec.net.ListenProto
+public import Spec.google_golang_org.protobuf.proto.MarshalBootConfChange
+public import Proof.go_etcd_io.raft.v3.BootMarshal
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Start
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.AllocN
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MemberSplit
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MemberBuiltK
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.AddrPlain
+
+@[expose] public section
+
+set_option linter.unusedSectionVars false
+set_option synthInstance.maxSize 4096
+set_option synthInstance.maxHeartbeats 400000
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+namespace etcd_dist
+namespace server
+
+open Iris Iris.BI Iris.ProofMode Net go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver etcdstart
+open github_com.mit_pdos.etcd_grove.examples.etcd.dist
+
+section proof
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
+variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
+variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
+
+/-- **The `NewServer` step of `MainLogger.wp_runC`** (P4-11): given `serverConfig`'s post at the member's
+configuration `cv` and peer list `pl`, `proxyEnvSet`'s `noProxyEnv` and the thread token, `NewServer` at that
+configuration either fails (the token back) or builds the member at keep mode `K` and some lessor name `γl`
+satisfying `Pl` (`memberBuiltLK K … γl`, not yet served; P4-33: `γl` existential, so that a restart can build at
+the recovered lessor's name, `Pl` pinning it where the caller knows it), its network names at the member's record `γ` and directory `dirD d`, its
+request names' KV names `kvCongr` to the view `Γ`'s. What the caller's proof of this step uses (the start's
+resources) is captured by the wand. -/
+def MainLogger.nsStepC (K : Bool) (Pl : GName → Prop) (cv : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config)
+    (lg : Loc) (pl : List github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Peer) (γ : SrvRaft)
+    (d : Deployment) (idm : w64) (lm : lease.Mode) (Γ : DistView) : IProp GF :=
+  iprop(∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (cluster : Loc) (M : GMap GoString GoSlice)
+      (pu cu : GoSlice) (fgp : Loc) (Φ : val → IProp GF),
+    (⌜cfg = memberCfg cv lg cluster pu cu (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp) ∧ fgp ≠ null ∧
+        ∀ n, (M.lookup n).isSome ↔ n ∈ pl.map (·.Name')⌝ ∗
+      cluster ↦$□ M ∗ ([∗map] n ↦ sl ∈ M, sl ↦*□ iuP pl n) ∗
+      pu ↦*□ [httpURL cv.Peer'] ∗ cu ↦*□ [httpURL cv.Client'] ∗
+      isFeatureGate (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp) ∗
+      featureIs (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp) go!"CompactHashCheck" false ∗
+      featureIs (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp) go!"LeaseCheckpoint" false ∗
+      noProxyEnv (hG := hG) ∗ threadTok) -∗
+    (∀ (srv : Loc) (err : GoInterface),
+      ((⌜err ≠ GoInterface.nil⌝ ∗ threadTok) ∨
+        (⌜err = GoInterface.nil⌝ ∗ threadTok ∗
+          ∃ (ρ : ReqNames) (E₀ : apply.AEnv GF) (γn : NetNames GF) (γl : GName),
+            ⌜γn.N = srvNet γ ∧ γn.dir = dirD d ∧ kvCongr ρ.rd.kv Γ.kv ∧ Pl γl⌝ ∗
+            memberBuiltLK K srv ρ E₀ lg γn idm (2 ^ 48 - 1) false lm γl)) -∗
+        Φ (PairV #srv #err)) -∗
+    WP (App (Val (@! NewServer)) (Val #cfg)) {{ Φ }})
+
+/-- **The `Serve` step of `MainLogger.wp_runC`** (P4-11): `etcdstart.Serve` at the member's client address, from
+the started member at keep mode `K` and lessor name `γl` (`memberUpLK K … γl`), its request names' KV names
+`kvCongr` to the view `Γ`'s. At `K = false` from `Serve_dist.spec`, at `K = true` from `Serve_dist.specCanon`. -/
+abbrev MainLogger.serveStepC [π : NetProtoGS] (K : Bool) (γl : GName) (lg : Loc) (m : Member) (idm : w64)
+    (lm : lease.Mode) (Γ : DistView) : Prop :=
+  ∀ (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (γn : NetNames GF), kvCongr ρ.rd.kv Γ.kv →
+    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗
+        zapLoggerOk lg ∗ etcdstart.memberUpLK K s ρ E₀ lg γn idm lm γl ∗
+        etcdAddrAt (Gg := hG.goose_globalGS) m.client Γ idm }}
+      (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Serve)) (Val #s))
+        (Val #m.client))
+    {{ (err : GoInterface), RET #err; True }}
+
+set_option maxHeartbeats 6400000 in
+/-- **`MainLogger`'s run, generic in the keep mode `K` and the lessor name `γl` (chosen by the `NewServer` step)** (P4-11; `specC`'s shape,
+`notes/etcd-crash-t7.md` § "P4-10", placed as a proof-tier lemma by etcd-grove-03): auth off, the start's resources
+abstract (captured by the `NewServer` step `MainLogger.nsStepC`), the `Serve` step a hypothesis (`hServe`).
+`proxyEnvSet`, `inCluster` and `serverConfig` as `MainLogger.wp_proof`'s, then the step, then the run after
+`NewServer` at `K`: split, `Start` (`wp_Start_builtLK K`), the peer listener and handler, `ReadyNotify`, `Serve`,
+`holdForever`. The `Serve` step is taken at every lessor name `γl` satisfying `Pl`, since the `NewServer` step
+chooses it (P4-33). `MainLogger.wp_proof`'s auth-off case is the instance `K = false`, `Pl = (· = c.ls idm)`; the
+member's crash boot (P4) the instance `K = true`, `Pl = fun _ => True`. -/
+theorem MainLogger.wp_runC
+    (wp_proxyEnvSet : proxyEnvSet.spec (GF := GF) (hG := hG))
+    (wp_inCluster : inCluster.spec (GF := GF) (hG := hG))
+    (wp_serverConfig : serverConfig.spec (GF := GF) (hG := hG))
+    (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG))
+    (wp_ListenProto : net.Listen.specProto (GF := GF) (hG := hG))
+    (wp_NewPeerHandler_dist : NewPeerHandler_dist.spec (GF := GF) (hG := hG))
+    (wp_PeerServe_dist : PeerServe_dist.spec (GF := GF) (hG := hG))
+    (wp_ReadyNotify : EtcdServer.ReadyNotify.spec (GF := GF) (hG := hG))
+    (wp_holdForever : holdForever.spec (GF := GF) (hG := hG))
+    [π : NetProtoGS] (Hrb48 : receiptBound GF ≤ 2 ^ 48)
+    (K : Bool) (Pl : GName → Prop) (cv : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config) (lg : Loc)
+    (d : Deployment) (i : Nat) (m : Member) (γ : SrvRaft) (idm : w64) (lm : lease.Mode) (Γ : DistView)
+    (Hwf : d.WellFormed) (Hm : d.members[i]? = some m) (Hdir : go!"http://" ++ m.peer ∈ dirD d idm)
+    (hServe : ∀ γl, Pl γl → MainLogger.serveStepC (GF := GF) (hG := hG) K γl lg m idm lm Γ) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server ∗
+        zapLoggerOk lg ∗ threadTok ∗ configRepr cv d i ∗
+        httpAddrAt (Gg := hG.goose_globalGS) γ idm m.peer ∗ etcdAddrAt (Gg := hG.goose_globalGS) m.client Γ idm ∗
+        MainLogger.nsStepC K Pl cv lg (d.members.map peerOf) γ d idm lm Γ }}
+      (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MainLogger)) (Val #cv))
+        (Val #lg))
+    {{ RET #(); True }} := by
+  have HrbN : receiptBound GF ≤ (2 ^ 48 - 1) + 1 := by have := Hrb48; omega
+  wp_start as ⟨#Hzlg, Htok, #Hcfg, #Hown, #Hat, HNS⟩
+  iunfold configRepr at Hcfg
+  icases Hcfg with ⟨%m', %Hm', #Hcl⟩
+  obtain ⟨Hm'', Hcv⟩ := Hm'
+  obtain rfl : m = m' := Option.some.inj (Hm.symm.trans Hm'')
+  generalize hcl : cv.Cluster' = cl at Hcv
+  subst Hcv
+  obtain ⟨-, Hnnd, -, -, -⟩ := Hwf.members
+  ihave #Pes : isPkgInit (PROP := IProp GF)
+      pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart $$ []
+  · iPkgInit
+  ihave #Pesrv : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
+  · iPkgInit
+  (try wp_auto)
+  -- `proxyEnvSet()`: return if set
+  ihave #Ptl : isPkgInit (PROP := IProp GF) pkg_id.internal.testlog $$ []
+  · iPkgInit
+  wp_apply wp_proxyEnvSet $$ [$Ptl] as %bp Hnp
+  cases bp
+  rotate_left
+  · (try wp_auto)
+    iapply HΦ; itrivial
+  try simp only [Bool.false_eq_true, ↓reduceIte]
+  icases Hnp with #Hnp
+  (try wp_auto)
+  -- `!inCluster(c)`: return
+  wp_apply (wp_inCluster _ (d.members.map peerOf)) $$ [] as %bc -
+  · iExactEq Hcl; rfl
+  cases bc
+  · simp only [Bool.not_false]
+    (try wp_auto)
+    iapply HΦ; itrivial
+  simp only [Bool.not_true]
+  (try wp_auto)
+  -- `serverConfig(c, lg)`
+  wp_apply (wp_serverConfig _ (d.members.map peerOf) lg (by rw [peerOf_names]; exact Hnnd)) $$ []
+    as %cfg ⟨%cluster, %M, %pu, %cu, %fgp, %Hsc, #Hclm, #Hsls, #Hpu, #Hcu, #Hfg, #Hfgc, #Hflc⟩
+  · iExactEq Hcl; rfl
+  -- the `NewServer` step
+  iunfold MainLogger.nsStepC at HNS
+  wp_apply HNS $$ [Htok] as %srv %err Hres
+  · isplitr
+    · ipureintro; exact Hsc
+    iframe
+    iframe #
+    isplitr
+    · iExactEq Hpu; rfl
+    iExactEq Hcu; rfl
+  icases Hres with (⟨%Herr, Htok⟩ | ⟨%Herr, Htok, %ρ, %E₀, %γn, %γl, %Hγn, Hmb⟩)
+  · -- `NewServer` failed: return
+    cases err with
+    | nil => exact absurd rfl Herr
+    | ok ei => ?_
+    (try wp_auto)
+    iapply HΦ; itrivial
+  subst Herr
+  obtain ⟨HγnN, Hγndir, Hcg, HPl⟩ := Hγn
+  -- split before `Start`: the ready channel's receiver share, the peer handler's server's resources
+  icases memberBuiltLK_split K srv ρ E₀ lg γn idm (2 ^ 48 - 1) lm γl $$ Hmb with ⟨Hmb, #Hrr, %τ', #Hnm', Hsr⟩
+  (try wp_auto)
+  -- `s.Start()`
+  wp_apply (wp_Start_builtLK wp_Start K srv ρ E₀ lg γn idm (2 ^ 48 - 1) true HrbN lm γl Hrb48) $$ [Hmb Htok]
+    as Hup
+  · isplitl [Hmb]
+    · iexact Hmb
+    iexact Htok
+  (try wp_auto)
+  -- `net.Listen("tcp", c.Peer)`: at the member's own peer address
+  ihave #HnetPk : isPkgInit (PROP := IProp GF) pkg_id.net $$ []
+  · solve_pkg_init
+  wp_apply (wp_ListenProto go!"tcp" m.peer (httpPeerSvc (GF := GF) γ.cl idm).1
+      (httpPeerSvc (GF := GF) γ.cl idm).2) $$ [] as %pl %lerr Hl
+  · (try iframe HnetPk)
+    isplitr
+    · ipureintro; rfl
+    iExactEq Hown; rfl
+  icases Hl with (⟨%Hle, Hlo⟩ | %Hle)
+  rotate_left
+  · cases lerr with
+    | nil => exact absurd rfl Hle
+    | ok ei => ?_
+    (try wp_auto)
+    iapply HΦ; itrivial
+  subst Hle
+  (try wp_auto)
+  -- `go http.Serve(pl, etcdhttp.NewPeerHandler(lg, s))`
+  icases memberUpLK_req K srv ρ E₀ lg γn idm lm γl $$ Hup with ⟨Hup, %onr, %Er, %ρr, #Hreq⟩
+  wp_apply (wp_NewPeerHandler_dist lg srv γn idm τ' onr Er ρr) $$ [] as %h #Hh
+  · isplitr
+    · iexact Hzlg
+    isplitr
+    · iexact Hnm'
+    iexact Hreq
+  (try wp_auto)
+  wp_apply wp_fork $$ [Hsr Hlo]
+  · (try wp_auto)
+    wp_apply (wp_PeerServe_dist pl h m.peer srv γn idm τ' onr Er ρr γ HγnN
+        (by rw [Hγndir]; exact Hdir)) $$ [Hsr Hlo] as %perr -
+    · isplitr
+      · iexact Hown
+      isplitl [Hlo]
+      · iexact Hlo
+      isplitr
+      · iexact Hh
+      isplitr
+      · iexact Hnm'
+      isplitr
+      · iexact Hreq
+      iexact Hsr
+    ipureintro; exact isPanic_intoVal perr
+  (try wp_auto)
+  -- `<-s.ReadyNotify()`
+  wp_apply (wp_ReadyNotify srv) $$ [] as %rdc ⟨%γrd, #Hbc⟩
+  · iexact Hrr
+  ihave #Hich := ownBroadcastChan_is_chan _ _ _ _ $$ Hbc
+  wp_apply_core chan.wp_receive (V := Unit) rdc γrd $$ Hich
+  iintro ⟨-, -, -, -⟩
+  iapply broadcast_chan_receive _ _ _ _ _ $$ Hbc
+  iintro ⟨-, -⟩
+  (try wp_auto)
+  -- `etcdstart.Serve(s, c.Client)`: the `Serve` step
+  wp_apply (hServe γl HPl srv ρ E₀ γn Hcg) $$ [Hup] as %serr -
+  · isplitr
+    · iexact Hzlg
+    isplitl [Hup]
+    · iexact Hup
+    iexact Hat
+  cases serr with
+  | ok ei =>
+    (try wp_auto)
+    iapply HΦ; itrivial
+  | nil =>
+  (try wp_auto)
+  -- `holdForever()`: it does not return
+  wp_apply wp_holdForever as HF
+  iexfalso
+  iexact HF
+
+
+end proof
+
+end server
+end etcd_dist
+end EtcdGrove
+end Perennial
+
+end

@@ -58,9 +58,9 @@ theorem wp_Start_built (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG))
   · iframe Hsb
     iapply (srvStop.slot_intro s cfg E γrn γk
       (srvEr ρ E₀ (W64 0) (W64 0) bootKV id (srvTrKey γn γk) (srvTrStopK γk)) rfl) $$ Hkeep
-  have h' := wp_Start s γA ci TM .off E ρ ρ.rd (srvEr ρ E₀ (W64 0) (W64 0) bootKV id (srvTrKey γn γk) (srvTrStopK γk))
+  have h' := wp_Start false s γA ci TM .off E ρ ρ.rd (srvEr ρ E₀ (W64 0) (W64 0) bootKV id (srvTrKey γn γk) (srvTrStopK γk))
     γrn b (W64 0) (W64 0) (W64 0) bootKV N
-  simp only [AuthC.isOn, isServerReqM_false, isServerReadM_false] at h'
+  simp only [srvStopReqK, rnWalTokLM, cond_false, AuthC.isOn, isServerReqM_false, isServerReadM_false] at h'
   -- the server's member id is the member's (`srvNetMember`'s)
   icases isServerBuiltC_mid .off s γA ci TM E ρ ρ.rd (srvEr ρ E₀ (W64 0) (W64 0) bootKV id (srvTrKey γn γk) (srvTrStopK γk))
     γrn b (W64 0) (W64 0) (W64 0) bootKV N $$ Hsb with ⟨Hsb, #HmidS, -⟩
@@ -116,9 +116,9 @@ theorem wp_Start_builtL (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG))
   · iframe Hsb
     iapply (srvStop.slot_intro s cfg E γrn γk
       (srvEr ρ E₀ (W64 0) (W64 0) bootKV id (srvTrKey γn γk) (srvTrStopK γk)) rfl) $$ Hkeep
-  have h' := wp_Start s γA ci TM .off E ρ ρ.rd (srvEr ρ E₀ (W64 0) (W64 0) bootKV id (srvTrKey γn γk) (srvTrStopK γk))
+  have h' := wp_Start false s γA ci TM .off E ρ ρ.rd (srvEr ρ E₀ (W64 0) (W64 0) bootKV id (srvTrKey γn γk) (srvTrStopK γk))
     γrn b (W64 0) (W64 0) (W64 0) bootKV N
-  simp only [AuthC.isOn, isServerReqM_false, isServerReadM_false] at h'
+  simp only [srvStopReqK, rnWalTokLM, cond_false, AuthC.isOn, isServerReqM_false, isServerReadM_false] at h'
   -- the server's member id is the member's (`srvNetMember`'s)
   icases isServerBuiltC_mid .off s γA ci TM E ρ ρ.rd (srvEr ρ E₀ (W64 0) (W64 0) bootKV id (srvTrKey γn γk) (srvTrStopK γk))
     γrn b (W64 0) (W64 0) (W64 0) bootKV N $$ Hsb with ⟨Hsb, #HmidS, -⟩
@@ -222,16 +222,17 @@ theorem wp_Start_builtOnL (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG
   -- `Start.spec` at the slot's `on γa`: the built part as the slot's row
   have hB := isServerBuiltM_C (GF := GF) (.on γa) s γA ci TM E ρ ρ.rd
     (srvErM (AuthC.on γa).isOn ρ E₀ (W64 0) (W64 0) (bootKVOf (AuthC.on γa).isOn) id (srvTrKey γn γk)
-      (srvTrStopK γk)) γrn b (W64 0) (W64 0) (W64 0) (bootKVOf (AuthC.on γa).isOn) N hγa
+      (srvTrStopK γk)) γrn b (W64 0) (W64 0) (W64 0) (bootKVOf (AuthC.on γa).isOn) N (hC := hγa)
   ihave Hsb := hB $$ [Hsb Hkeep]
   · iframe Hsb
     iapply (srvStop.slot_intro (γk := γk)
       (Er := srvErM (AuthC.on γa).isOn ρ E₀ (W64 0) (W64 0) (bootKVOf (AuthC.on γa).isOn) id (srvTrKey γn γk)
         (srvTrStopK γk))
       (h := by rfl)) $$ Hkeep
-  have h' := wp_Start s γA ci TM (.on γa) E ρ ρ.rd
+  have h' := wp_Start false s γA ci TM (.on γa) E ρ ρ.rd
     (srvErM (AuthC.on γa).isOn ρ E₀ (W64 0) (W64 0) (bootKVOf (AuthC.on γa).isOn) id (srvTrKey γn γk)
       (srvTrStopK γk)) γrn b (W64 0) (W64 0) (W64 0) (bootKVOf (AuthC.on γa).isOn) N
+  simp only [srvStopReqK, rnWalTokLM, cond_false] at h'
   -- the server's member id is the member's (`srvNetMember`'s)
   icases isServerBuiltC_mid (.on γa) s γA ci TM E ρ ρ.rd
     (srvErM (AuthC.on γa).isOn ρ E₀ (W64 0) (W64 0) (bootKVOf (AuthC.on γa).isOn) id (srvTrKey γn γk)

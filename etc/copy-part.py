@@ -285,6 +285,13 @@ NOT_NOAX = {"Proof.go_etcd_io.raft.v3.raftpb.CCEnumName", "Proof.go_etcd_io.raft
             "Proof.go_etcd_io.raft.v3.PbMsgDec",
             "Proof.go_etcd_io.raft.v3.PbMsgDecCore",
             "Proof.go_etcd_io.raft.v3.PbDecRaw",
+            # (#37 S5, helper pb37-h-msgdec, 2026-12-03) the decoders' round trips and size bounds (the same
+            # reason: over `PbEntryDec`, `PbConfStateDec`, `PbMsgDec`)
+            "Proof.go_etcd_io.raft.v3.PbEntryDecSize",
+            "Proof.go_etcd_io.raft.v3.PbConfStateRt",
+            "Proof.go_etcd_io.raft.v3.PbConfStateDecSize",
+            "Proof.go_etcd_io.raft.v3.PbMsgDecRt",
+            "Proof.go_etcd_io.raft.v3.PbMsgDecSize",
             "Spec.go_etcd_io.raft.v3.raftpb.Message__PbModelDecode",
             "Spec.go_etcd_io.raft.v3.raftpb.Message__PbModelDecodeField",
             "Spec.go_etcd_io.raft.v3.raftpb.Message__PbModelUnmarshal",

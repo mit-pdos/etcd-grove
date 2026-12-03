@@ -44,18 +44,17 @@ theorem bootFs.touchData_law_holds
   iintro %Φ ⟨#Hpkg, #Hlg, Hb⟩ HΦ
   icases (wal.bootRes_iff cfg).1 $$ Hb with ⟨%hw, Hma⟩
   iunfold memberAreasFresh at Hma
-  icases Hma with ⟨Hw, Hda⟩
-  iunfold dataAreaFresh at Hda
-  icases Hda with ⟨%S, %ok, %has, %R, %j, %h, %hp, #Hos, #Hsh, #Hab, Hp, Hperm, Hn⟩
-  obtain ⟨hcl, hlen, hemp⟩ := hp
-  imod Fs.osNames_split R j (.except []) [go!".touch"] h CoPset.subseteq_top $$ Hsh Hn with ⟨Ht, Hrest⟩
+  icases Hma with ⟨%a, Hw, %j, %h, %hp, #Hos, #Hsh, #Hab, Hp, Hperm, Hn⟩
+  obtain ⟨hdR, hdr, hcl, hlen, hemp⟩ := hp
+  letI := a.ext; letI := a.semOk; letI := a.has
+  imod Fs.osNames_split a.R j (.except []) [go!".touch"] h CoPset.subseteq_top $$ Hsh Hn with ⟨Ht, Hrest⟩
   rw [show (Fs.NameSet.except []).inter [go!".touch"] = .only [go!".touch"] by simp [Fs.NameSet.inter],
     show (Fs.NameSet.except []).diff [go!".touch"] = .except [go!".touch"] by simp [Fs.NameSet.diff]]
   have hTn : (h.restrict j (.only [go!".touch"])).cur !! go!".touch" = none := by
     simp only [Fs.NamesH.restrict]
     rw [Fs.restrictN_lookup _ _ _ (by simp [Fs.NameSet.Mem]), hemp]
   iapply wp_fupd
-  wp_apply hT lg R j cfg.DataDir' (DFrac.own 1) 1 _ (by omega) $$ [Hp Hperm Ht]
+  wp_apply hT lg a.R j cfg.DataDir' (DFrac.own 1) 1 _ (by omega) $$ [Hp Hperm Ht]
   · iframe; iframe #
     ileft; ipureintro; exact hTn
   iintro %err ⟨#Hfe, Hp, Hperm, %hT', HT, Hd, %hTn'⟩
@@ -70,7 +69,7 @@ theorem bootFs.touchData_law_holds
   | nil =>
     have hTn' := hTn' rfl
     iclear Hd
-    imod Fs.osNames_merge R j (.only [go!".touch"]) (.except [go!".touch"]) (.except []) hT' _
+    imod Fs.osNames_merge a.R j (.only [go!".touch"]) (.except [go!".touch"]) (.except []) hT' _
       (by intro b; simp only [Fs.NameSet.Mem]; by_cases hb : b = go!".touch" <;> simp [hb])
       CoPset.subseteq_top $$ Hsh HT Hrest with ⟨%hM, HM, %hMf⟩
     have hMc := fun c => merged_cur hM hT' _ j go!".touch" c hMf.1 hMf.2.1
@@ -83,12 +82,12 @@ theorem bootFs.touchData_law_holds
     isplitr
     · ipureintro; exact hw
     iunfold memberAreasFresh
+    iexists a
     iframe Hw
-    iunfold dataAreaFresh
-    iexists S, ok, has, R, j, hM
+    iexists j, hM
     iframe Hos Hsh Hab Hp Hperm HM
     ipureintro
-    refine ⟨hcl, hlen, fun c => ?_⟩
+    refine ⟨hdR, hdr, hcl, hlen, fun c => ?_⟩
     rw [hMc c]
     split
     · subst_vars; exact hTn'
@@ -137,9 +136,9 @@ theorem bootFs.walExist_law_holds
   intro cfg
   iintro %Φ ⟨#Hpkg, Hw⟩ HΦ
   iunfold bootFs.walPart at Hw
-  icases Hw with ⟨%hdd, Ha⟩
-  iunfold walAreaFresh at Ha
-  icases Ha with ⟨%a, %ha, #Hok, Hdur, Hp, Hres, Hperm, Hu, Habs⟩
+  icases Hw with ⟨%hdd, %a, Ha, %hgeo⟩
+  iunfold walAreaFreshA at Ha
+  icases Ha with ⟨%ha, #Hok, Hdur, Hp, Hres, Hperm, Hu, Hc, Habs⟩
   obtain ⟨hdir, hin, hcl, hpath⟩ := ha
   have hne : @Fs.FsNoErrAt a.ext a.dir :=
     ⟨⟨a.Sio, a.cov, a.sat, a.satL, fun p hp => hp ▸ hpath⟩,
@@ -161,14 +160,16 @@ theorem bootFs.walExist_law_holds
   iunfold bootFs.walPart
   isplitr
   · ipureintro; exact hdd
-  iunfold walAreaFresh
   iexists a
-  isplitr
-  · ipureintro; exact ⟨hdir, hin, hcl, hpath⟩
-  iframe Hok Hdur Hp Hres Hperm Hu
-  iunfold WalFs.walAbsent
-  iunfold WalFs.walAbsentI at Habs
-  iapply WalFs.walDirIsI_dirIs (W := a.W) a.dir ia none $$ Habs
+  isplitl
+  · iunfold walAreaFreshA
+    isplitr
+    · ipureintro; exact ⟨hdir, hin, hcl, hpath⟩
+    iframe Hok Hdur Hp Hres Hperm Hu Hc
+    iunfold WalFs.walAbsent
+    iunfold WalFs.walAbsentI at Habs
+    iapply WalFs.walDirIsI_dirIs (W := a.W) a.dir ia none $$ Habs
+  · ipureintro; exact hgeo
 
 end laws
 

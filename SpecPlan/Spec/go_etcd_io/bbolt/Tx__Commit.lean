@@ -84,12 +84,13 @@ variable [package_sem : go_etcd_io.bbolt.Assumptions]
 else attempted, the data unchanged) and gives the **settling update**, fired when the commit ends
 (`synced`: the meta page synced; `failed`: a sync failed; `brk`: the mapping was lost). On success
 `ok`, `synced` unless `NoSync`, no failure; on an error both fired too, with what they record. A
-read transaction: `ErrTxNotWritable`, no update, still live. -/
+read transaction: `ErrTxNotWritable`, no update, still live. With `nc = true` the updates are
+crash-aware (`commitAU`: each opens given the generation's `notCrashed`, ledger 2026-12-03). -/
 def Tx.Commit.spec : Prop :=
-  ∀ [HasExt osFsExt] (tx : Loc) (γ : BoltName) (T : TxView)
+  ∀ [HasExt osFsExt] (nc : Bool) (tx : Loc) (γ : BoltName) (T : TxView)
     (S : Bool → Bool → Bool → Bool → IProp GF),
   {{ boltTx (GF := GF) tx γ 1 T ∗ txLive tx 1 ∗ ⌜T.managed = false⌝ ∗
-      (if T.rw then commitAU γ T.base T.cur T.noSync S else emp) }}
+      (if T.rw then commitAU nc γ T.base T.cur T.noSync S else emp) }}
     (App (Val (tx @!! go.GoType.PointerType Tx.ty @!! go!"Commit")) (Val #()))
   {{ (err : GoInterface), RET #err;
       if T.rw then iprop(txDone tx ∗
