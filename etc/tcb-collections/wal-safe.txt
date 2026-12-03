@@ -15,10 +15,7 @@ roots ^WalTester/Proof/github_com/mit_pdos/etcd_grove/examples/etcd/wal/TopLevel
 axiom Perennial.runtime.initFuncsOk
 axiom fmt.SscanfWalName.wp_proof
 axiom pbEntryC_reg
-axiom pbHsC_reg
-axiom pbRecordC_reg
 axiom pbRegistryOk
-axiom pbSnapC_reg
 axiom prometheus.NewGauge.wp_proof
 axiom prometheus.NewHistogram.wp_proof
 axiom strings.ToLower.wp_proof

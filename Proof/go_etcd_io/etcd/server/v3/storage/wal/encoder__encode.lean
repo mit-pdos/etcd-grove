@@ -16,7 +16,7 @@ public import Spec.google_golang_org.protobuf.proto.MarshalPb
 public import Spec.google_golang_org.protobuf.proto.MarshalAppendCachedRecord
 public import Perennial.Spec.sync.Mutex__Lock
 public import Perennial.Spec.sync.Mutex__Unlock
-public import Proof.google_golang_org.protobuf.proto.PbRegistry
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.walpb.PbRecordCodecOk
 
 @[expose] public section
 
@@ -55,7 +55,13 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.encoder.encode.wp_proofGNE
     (wp_Marshal : proto.MarshalPb.spec (GF := GF) (hG := hG))
     (wp_MarshalAppend : proto.MarshalAppendCachedRecord.spec (GF := GF) (hG := hG))
     (wp_pad : go_etcd_io.etcd.server.v3.storage.wal.prepareDataWithPadding.spec (GF := GF) (hG := hG))
-    (wp_write : go_etcd_io.etcd.server.v3.storage.wal.write.specNE (GF := GF) (hG := hG)) :
+    (wp_write : go_etcd_io.etcd.server.v3.storage.wal.write.specNE (GF := GF) (hG := hG))
+    (wp_RSize : go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.PbModelSize.spec (GF := GF) (hG := hG))
+    (wp_RAppend : go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.PbModelAppend.spec (GF := GF) (hG := hG))
+    (wp_RIsInit : go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.PbModelIsInit.spec (GF := GF) (hG := hG))
+    (wp_RIsNil : go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.PbModelIsNil.spec (GF := GF) (hG := hG))
+    (wp_RUnmarshal : go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.PbModelUnmarshal.spec (GF := GF) (hG := hG))
+    (wp_RClone : go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.PbModelClone.spec (GF := GF) (hG := hG)) :
     go_etcd_io.etcd.server.v3.storage.wal.encoder.encode.specGNE (GF := GF) (hG := hG) := by
   intro e wi W B ok out pend c rp t d hsz hpc hok
   iintro #Hw
@@ -111,7 +117,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.encoder.encode.wp_proofGNE
     ipureintro
     exact ufWire_nil _
   try wp_auto
-  have wpS := wp_Size pbRecordC (pbRegistryOk _ pbRecordC_reg) rp (recOf ⟨t, hash.crc32.crc32c c d, d⟩)
+  have wpS := wp_Size pbRecordC (pbRecordC_codecOk wp_RSize wp_RAppend wp_RIsInit wp_RIsNil wp_RUnmarshal wp_RClone) rp (recOf ⟨t, hash.crc32.crc32c c d, d⟩)
   simp only [pbRecordC_ty, pbRecordC_roC, pbRecordC_size] at wpS
   wp_apply wpS $$ [] as %n %hn
   · iframe #
@@ -121,7 +127,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.encoder.encode.wp_proofGNE
     rw [recEnc_length]; exact hsz
   wp_if_destruct
   · -- larger than the buffer: `proto.Marshal`
-    have wpM := wp_Marshal pbRecordC (pbRegistryOk _ pbRecordC_reg) rp (recOf ⟨t, hash.crc32.crc32c c d, d⟩)
+    have wpM := wp_Marshal pbRecordC (pbRecordC_codecOk wp_RSize wp_RAppend wp_RIsInit wp_RIsNil wp_RUnmarshal wp_RClone) rp (recOf ⟨t, hash.crc32.crc32c c d, d⟩)
       trivial (by simp only [pbRecordC_size]; omega)
     simp only [pbRecordC_ty, pbRecordC_roC, pbEncC_pbRecordC] at wpM
     wp_apply wpM $$ [] as %dat ⟨Hdat, Hcap, -⟩
@@ -286,12 +292,19 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.encoder.encode.wp_proofG
     (wp_Marshal : proto.MarshalPb.spec (GF := GF) (hG := hG))
     (wp_MarshalAppend : proto.MarshalAppendCachedRecord.spec (GF := GF) (hG := hG))
     (wp_pad : go_etcd_io.etcd.server.v3.storage.wal.prepareDataWithPadding.spec (GF := GF) (hG := hG))
-    (wp_write : go_etcd_io.etcd.server.v3.storage.wal.write.specNE (GF := GF) (hG := hG)) :
+    (wp_write : go_etcd_io.etcd.server.v3.storage.wal.write.specNE (GF := GF) (hG := hG))
+    (wp_RSize : go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.PbModelSize.spec (GF := GF) (hG := hG))
+    (wp_RAppend : go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.PbModelAppend.spec (GF := GF) (hG := hG))
+    (wp_RIsInit : go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.PbModelIsInit.spec (GF := GF) (hG := hG))
+    (wp_RIsNil : go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.PbModelIsNil.spec (GF := GF) (hG := hG))
+    (wp_RUnmarshal : go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.PbModelUnmarshal.spec (GF := GF) (hG := hG))
+    (wp_RClone : go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.PbModelClone.spec (GF := GF) (hG := hG)) :
     go_etcd_io.etcd.server.v3.storage.wal.encoder.encode.specG (GF := GF) (hG := hG) := by
   intro e wi W B ok out pend c rp t d hsz hpc hok
   iintro #Hw
   iapply (go_etcd_io.etcd.server.v3.storage.wal.encoder.encode.wp_proofGNE wp_Lock wp_Unlock
     wp_CrcWrite wp_Sum32 wp_Size wp_Marshal wp_MarshalAppend wp_pad wp_write
+    wp_RSize wp_RAppend wp_RIsInit wp_RIsNil wp_RUnmarshal wp_RClone
     e wi W B ok out pend c rp t d hsz hpc hok)
   iapply io.writerStreamP_NE
   iexact Hw
@@ -306,12 +319,19 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.encoder.encode.wp_proof
     (wp_Marshal : proto.MarshalPb.spec (GF := GF) (hG := hG))
     (wp_MarshalAppend : proto.MarshalAppendCachedRecord.spec (GF := GF) (hG := hG))
     (wp_pad : go_etcd_io.etcd.server.v3.storage.wal.prepareDataWithPadding.spec (GF := GF) (hG := hG))
-    (wp_write : go_etcd_io.etcd.server.v3.storage.wal.write.specNE (GF := GF) (hG := hG)) :
+    (wp_write : go_etcd_io.etcd.server.v3.storage.wal.write.specNE (GF := GF) (hG := hG))
+    (wp_RSize : go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.PbModelSize.spec (GF := GF) (hG := hG))
+    (wp_RAppend : go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.PbModelAppend.spec (GF := GF) (hG := hG))
+    (wp_RIsInit : go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.PbModelIsInit.spec (GF := GF) (hG := hG))
+    (wp_RIsNil : go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.PbModelIsNil.spec (GF := GF) (hG := hG))
+    (wp_RUnmarshal : go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.PbModelUnmarshal.spec (GF := GF) (hG := hG))
+    (wp_RClone : go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.PbModelClone.spec (GF := GF) (hG := hG)) :
     go_etcd_io.etcd.server.v3.storage.wal.encoder.encode.spec (GF := GF) (hG := hG) := by
   intro e wi W B lim out pend c rp t d hsz hlim
   iintro #Hw
   iapply (go_etcd_io.etcd.server.v3.storage.wal.encoder.encode.wp_proofG wp_Lock wp_Unlock
     wp_CrcWrite wp_Sum32 wp_Size wp_Marshal wp_MarshalAppend wp_pad wp_write
+    wp_RSize wp_RAppend wp_RIsInit wp_RIsNil wp_RUnmarshal wp_RClone
     e wi W B (fun ys => ys.length ≤ lim) out pend c rp t d hsz
     (fun xs ys h hy => Nat.le_trans (List.IsPrefix.length_le h) hy)
     (by simp only [List.length_append]; exact hlim))

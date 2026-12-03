@@ -81,11 +81,8 @@ axiom membership.membersOfBk_empty
 axiom membership.membersOf_decode
 axiom os.Getpagesize.wp_proof
 axiom pbEntryC_reg
-axiom pbHsC_reg
 axiom pbMessageC_reg
-axiom pbRecordC_reg
 axiom pbRegistryOk
-axiom pbSnapC_reg
 axiom pbutil.MustUnmarshalMessage.wp_proof
 axiom probing.NewHandler.wp_proof
 axiom probing.NewProber.wp_proof

@@ -78,12 +78,13 @@ theorem walPb_laws : WalPbLaws (walRaftP (GF := GF)) walRaftMr walRaftU where
 
 /-- **The hard states `ReadAll` owns**, over `proto.Unmarshal`'s spec (and, for `reset`, the trusted model
 `HardState.Reset.impl`: `walRaftHsO_reset`). -/
-theorem walRaftHsO_own (wp_Unmarshal : proto.UnmarshalPb.spec (GF := GF) (hG := hG))
+theorem walRaftHsO_own (hHs : PbCodecOk (pbHsC (GF := GF)))
+    (wp_Unmarshal : proto.UnmarshalPb.spec (GF := GF) (hG := hG))
     (wp_HasPrefix : bytes.HasPrefix.spec (GF := GF) (hG := hG)) :
     WalHsOwn (walRaftP (GF := GF)) walRaftU walRaftHsO where
   zero := walRaftHsO_zero
-  unmarshal := walRaftHsO_unmarshal wp_Unmarshal
-  unmarshalDrop := walRaftHsO_unmarshalDrop wp_Unmarshal wp_HasPrefix
+  unmarshal := walRaftHsO_unmarshal hHs wp_Unmarshal
+  unmarshalDrop := walRaftHsO_unmarshalDrop hHs wp_Unmarshal wp_HasPrefix
   getCommit := walRaftHsO_getCommit
   reset := walRaftHsO_reset
   freeze := walRaftHsO_freeze
