@@ -30,9 +30,10 @@ cached append the encoding) is restated from the three cached axioms it replaced
 `hsFresh`: the flag in raft's `pbMsg`, whose carrier these types have, `PbLevelCells.lean`; `HardState`'s
 since 2026-12-03), and at `walpb.Snapshot` (`snapCodecFresh`: the flag of `snapHidden`, raft's `pbMsg`, and
 its conf state's, with `sync/atomic` initialized; the first type with a message field, its carrier holding
-the conf state's, since 2026-12-03). **It cannot be defined at the other registered types yet**:
-`raftpb.Message` (its `pbMsg` carrier is `False`: the flag is never set) and QuePaxa's `ClientBatch`
-(`cbHidden`), whose invariants leave the `sizeCache` unconstrained. The cached
+the conf state's, since 2026-12-03), and at `raftpb.Message` (`msgCodecFresh`: `msgFresh`, the flag of the
+message's `pbMsg` with its recursive carrier and every nested level's, with `sync/atomic` initialized; since
+2026-12-03, pb37-h-msgcar). **It cannot be defined at the other registered type yet**: QuePaxa's `ClientBatch`
+(`cbHidden`), whose invariant leaves the `sizeCache` unconstrained. The cached
 `PbModelSize(true)` reads the top level's own cache, so even a type with no message field was in this set
 until it had a carrier (`HardState`, until 2026-12-03): a GooseLang term that opened its invariant and
 stored a wrong cache would refute the cached size (and, at `Message`, the cached append's `err = nil`).
@@ -47,7 +48,11 @@ hidden-field invariant (review of 2026-12-03, F1: `/shared/tmp/zeldovich-proving
 (`wal/RaftModel/PbHardStateCodecOk.lean`, since 2026-12-03), `pbEntryC_codecOk`
 (`raft/v3/PbEntryCodecOk.lean`) and `pbSnapC_codecOk` (`wal/walpb/PbSnapshotCodecOk.lean`, since
 2026-12-03) prove `PbCodecOk` at `walpb.Record`'s, `raftpb.HardState`'s, `raftpb.Entry`'s and
-`walpb.Snapshot`'s registered instances from their methods' proved specs, without this axiom.
+`walpb.Snapshot`'s registered instances from their methods' proved specs, without this axiom. At
+`raftpb.Message` every conjunct but the decoder's is proved (`pbMessageC_codecOk_of`, rafthttp's
+`PbMessageCodecOk.lean`, closed over raft's `Link` in `PbMessageCodecOkLinked.lean`, since 2026-12-03): what is
+left is `pbMessageC_unmarshalOk`, which needs the message's content-level decode round trip and its decoded
+size bound.
 
 **Retirement (S5).** Once every registered type's `PbCodecOk` is proved (S3d: one theorem per type,
 from its methods' proofs, as `walpb.Record`'s; at every other type only after its `roC`'s invariant gains
