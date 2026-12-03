@@ -188,7 +188,7 @@ theorem bootstrap.wp_proof
   iunfold bootFs.memberDir at Hmd
   icases Hmd with ⟨Hwp, Hdf⟩
   -- `bootstrapSnapshot(cfg)`
-  have hSnapT := hSnap cfg true Hfits
+  have hSnapT := hSnap cfg true (fun _ => Hfits) Hlen
   simp only [↓reduceIte] at hSnapT
   wp_apply hSnapT $$ [Hdf] as %ss ⟨#Hss, Hsfree, Hff, Hsdo⟩
   · iframe Hdf; iframe #

@@ -163,6 +163,43 @@ Proof gaps (no statement change):
 
 (Before/after of each contract change: written as each lands.)
 
+### G11 applied (2026-12-03, ninth session; approved by the coordinator)
+
+- `bootstrapWalDirWriteable.spec` (G9's `?` law). Before: post `walFilesRT a id cid σ Hs ∗ walAreaHeld a qp`. After:
+  `fmtErrorOkOrNil err ∗ walFilesRT a id cid σ Hs ∗ walAreaHeld a qp` (what `fileutil.IsDirWriteable.spec` gives; the
+  header says so). Not yet linked (no user); built (VM exit 0).
+
+### `bootstrapSnapshot.spec`: `DirFits` only at a first start (2026-12-03, ninth session; a weakening, re-proved)
+
+- Found writing step 4: `bootstrapSnapshot.spec` took `Fs.DirFits cfg.DataDir'` in both arms, and a restart has no source
+  for it (the crash contract carries the data directory only through `srvRestartDirs`, whose `restartDir` states
+  `d.length < 2^60` inside `onFs`; the WAL area's `a.fits : DirFits a.dir` is of `srvWalDirOf dd = walBase ++ dd.drop 21
+  ++ "/wal"`, which does not give `dd`'s window property). The restart arm's proof used it only for `DataDir`'s length
+  (`MemberDir()`/`SnapDir()`'s premise).
+- Before: `∀ cfg fresh, Fs.DirFits cfg.DataDir' → {{…}}`. After: `∀ cfg fresh, (fresh = true → Fs.DirFits cfg.DataDir') →
+  cfg.DataDir'.length < 2 ^ 60 → {{…}}`. The proof: the restart arm takes the length, the first-start arm `Hfits rfl`;
+  `bootstrap.wp_proof` passes `(fun _ => Hfits) Hlen`. The core gets the length from `a.fits` (`len dd ≤ len a.dir + 2`).
+  Built (VM exit 0): `bootstrapSnapshot`, `bootstrap`, the server `Link`.
+
+### G12 (found 2026-12-03, ninth session): step 20's `clusterImageOk` of the restart's new cluster has no source (reported)
+
+`Finalize.spec`'s restart arm takes `membership.clusterImageOk bc.cl' (withMemBkts (rbData d.P D)) mem'`, i.e. the opaque
+`membership.memBucketsOk c mem' …` (`InvRest.lean:666`) at the cluster `c = bc.cl'` that `bootstrapCluster` has just
+allocated (`clusterBuiltR`: raw fields, no members, no `isRaftCluster`). The opaque depends on `c` (its local member is
+among the image's members), so a pure fact of it is produced only by an axiom about `c`: the one there is,
+`membership.clusterImageOk_restModel.wp_proof`, needs `isRaftCluster c`, `clusterMem c mem` with `mem` at the rest model's
+ids (the new cluster has none until `Recover`) and `srvRLogLb γ L'` at `ServerRaftNames` (the contract holds no raft
+ghost state), so it does not apply before `Finalize`. The planned route (`clusterImageOk_of_bkRestAt`) moves the fact
+from the rest model's buckets to the image's but needs it at the model first. Nothing in the crash contract, the callee
+posts or the decided laws gives it: steps 20-28 cannot be proved as stated. Options: (a) a named `?` law, the restart's
+analogue of the image tie: on the cluster `bootstrapCluster` built at the WAL metadata's `id`, an image `imageRestAt γk
+boot i L D` with the contract's static membership, `id ∈ ps` and `clusterVerLogOk L`, `clusterBuiltR c cfg id cid ⊢
+clusterBuiltR c cfg id cid ∗ ⌜clusterImageOk c (withMemBkts (rbData P D)) (restModel 0 boot L).mem⌝` (true of Go by
+`memBucketsOk`'s meaning: the buckets are the rest model's, which decode to its members, the local member `id` among
+them, the version accepted); (b) restate `memBucketsOk` without `c` (its local member as an id argument), a trusted
+text change, so `clusterImageOk_restModel`'s facts become reusable at the new cluster; (c) a contract conjunct. Proposed:
+(a). Not changed.
+
 ### A1-A3 decided (2026-12-03, eighth session; the coordinator's decisions on the seventh session's gaps)
 
 - **A1: the WAL area's pure facts go into `walAreaHeld`** (S5's own definition, `OpenWalDefs.lean`), not a contract

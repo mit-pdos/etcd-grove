@@ -68,7 +68,7 @@ theorem bootstrapSnapshot.wp_proof
     (hPre : _root_.Perennial.strings.HasPrefix.spec (GF := GF) (hG := hG))
     (hSuf : _root_.Perennial.strings.HasSuffix.spec (GF := GF) (hG := hG)) :
     bootstrapSnapshot.spec (GF := GF) (hG := hG) := by
-  intro cfg fresh Hfits
+  intro cfg fresh Hfits Hlen0
   cases fresh
   · -- a restart: the snapshot directory's prefix by `bootstrapSnapDirClean.spec`, then `snap.New`
     simp only [Bool.false_eq_true, ↓reduceIte]
@@ -85,7 +85,7 @@ theorem bootstrapSnapshot.wp_proof
     · iPkgInit
     ihave #Hstpkg : isPkgInit (PROP := IProp GF) pkg_id.strings $$ []
     · iPkgInit
-    have Hlen : cfg.DataDir'.length < 2 ^ 60 := by have := Hfits.1; omega
+    have Hlen : cfg.DataDir'.length < 2 ^ 60 := Hlen0
     -- `TouchDirAll(cfg.Logger, cfg.SnapDir())`
     wp_apply (hSnapDir cfg_ptr DFrac.discard cfg.DataDir' Hlen) as #HDD
     · iframe DataDirF
@@ -220,6 +220,7 @@ theorem bootstrapSnapshot.wp_proof
     (try wp_auto)
     iapply HΦ
     iframe Hss
+  have Hfits := Hfits rfl
   simp only [↓reduceIte]
   rcases hfs : backend.theFs GF with _ | ⟨Sx, okx, hasx, nex⟩
   · simp only [bootFs.dirFresh, backend.onFs_none hfs]

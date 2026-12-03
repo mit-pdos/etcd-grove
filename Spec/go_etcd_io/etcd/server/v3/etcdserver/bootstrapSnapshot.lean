@@ -37,7 +37,10 @@ claims on every index's `.snap.db` name there, free (`Hsfree`), and the backend 
 
 *Restart* (bootstrap restart S5, 2026-12-03, folded into this spec, the coordinator's decision): the snapshot
 directory's invariant (`snapDirInvH` of `config.snapDirOf DataDir`, at some ghost names: what a restart's image
-holds) and the file system's above-root invariant; the snapshotter of the snapshot directory.
+holds) and the file system's above-root invariant; the snapshotter of the snapshot directory. (2026-12-03, ninth
+session: the data directory's fit `Fs.DirFits` only at a first start, a weakening; the restart arm needs only
+`DataDir`'s length below `2^60`, `MemberDir()`'s and `SnapDir()`'s premise, which a restart's contract gives through
+its WAL area while `DirFits` of the data directory has no source there.)
 
 Why it is true of Go: `TouchDirAll(cfg.SnapDir())` (`:215`) makes `DataDir/member/snap` (`SnapDir()`
 is `filepath.Join(MemberDir(), "snap")`, `config.go:309`: `config.snapDirOf DataDir`), new and empty,
@@ -51,7 +54,7 @@ which the invariant's right claims (`bootstrapSnapDirClean.spec`, the law of thi
 at a first start. No error result. -/
 abbrev bootstrapSnapshot.spec : Prop :=
   ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (fresh : Bool),
-  Fs.DirFits cfg.DataDir' →
+  (fresh = true → Fs.DirFits cfg.DataDir') → cfg.DataDir'.length < 2 ^ 60 →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       zapLoggerOk cfg.Logger' ∗
       (if fresh then bootFs.dirFresh (path.joinModel [cfg.DataDir', go!"member"])

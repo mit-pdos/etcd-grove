@@ -3,8 +3,9 @@
 `bootstrapBackend`; bootstrap restart S5, gap G9, 2026-12-03, a named `?` law by the coordinator's decision):
 on the restart's WAL area `a` (its files `walFilesRT`, nothing purged, maybe torn, and the area's share
 `walAreaHeld`), `IsDirWriteable(a.dir)` (`client/pkg/fileutil/fileutil.go`: `os.WriteFile(dir/.touch, "",
-PrivateFileMode)`, then `os.Remove(dir/.touch)`) returns some error and leaves the files and the share as
-they were. `bootstrap` returns on its error.
+PrivateFileMode)`, then `os.Remove(dir/.touch)`) returns some error, printable or nil (`fmtErrorOkOrNil`, as
+`fileutil.IsDirWriteable.spec` gives; `bootstrap` wraps it with `%w`: G11, 2026-12-03), and leaves the files and
+the share as they were. `bootstrap` returns on its error.
 
 Why it is true of Go: `.touch` is not a WAL segment name (`*.wal`) nor the lock name; the files' state
 (`walDiskAtI`: the segments and their bytes) records only the WAL's names, and a successful call removes the
@@ -19,6 +20,7 @@ module
 public import GeneratedProof.go_etcd_io.etcd.client.pkg.v3.fileutil
 public import Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.PkgInit
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.OpenWalDefs
+public import Spec.fmt.ErrorOk
 
 @[expose] public section
 
@@ -41,7 +43,7 @@ abbrev bootstrapWalDirWriteable.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗
       walFilesRT a id cid σ Hs ∗ walAreaHeld a qp }}
     (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable)) (Val #a.dir))
-  {{ (err : GoInterface), RET #err; walFilesRT a id cid σ Hs ∗ walAreaHeld a qp }}
+  {{ (err : GoInterface), RET #err; fmtErrorOkOrNil err ∗ walFilesRT a id cid σ Hs ∗ walAreaHeld a qp }}
 
 end spec
 
