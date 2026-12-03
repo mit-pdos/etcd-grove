@@ -900,6 +900,9 @@ instance msgCells_persistent' (l : Loc) (c : MsgC) : Persistent (msgCells (GF :=
 instance msgCells_timeless' (l : Loc) (c : MsgC) : Timeless (msgCells (GF := GF) l c) :=
   msgCells_timeless l c
 
+instance respsCells_persistent' (rs : List (Loc × MsgC)) : Persistent (respsCells (GF := GF) rs) :=
+  respsCells_persistent rs
+
 open Iris.ProofMode in
 mutual
 /-- Two frozen views of a message agree, its responses included. -/
