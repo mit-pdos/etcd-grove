@@ -153,7 +153,7 @@ theorem PutRequest.PbModelSize.wp_proof
         · intro h; subst h; simp at Hvl; word
         · intro h; apply List.eq_nil_of_length_eq_zero; word
       have hw0 : (W64 0 : w64) = 0 := rfl
-      simp only [putReqSize, lenSize, hkz, hvz, hw0, Bool.false_eq_true, ite_true, ite_false,
+      simp only [putReqSize, EtcdPb.lenSize, hkz, hvz, hw0, Bool.false_eq_true, ite_true, ite_false,
         ] at hsz ⊢
       have hb1' : varintSize 1 = 1 := by simp [varintSize, Wire.varintEnc_lt128]
       try simp only [hb1, hb1'] at hsz ⊢
@@ -329,7 +329,7 @@ theorem PutRequest.PbModelSize.wp_proofOwned
         · intro h; subst h; simp at Hvl; word
         · intro h; apply List.eq_nil_of_length_eq_zero; word
       have hw0 : (W64 0 : w64) = 0 := rfl
-      simp only [putReqSize, lenSize, hkz, hvz, hw0, Bool.false_eq_true, ite_true, ite_false,
+      simp only [putReqSize, EtcdPb.lenSize, hkz, hvz, hw0, Bool.false_eq_true, ite_true, ite_false,
         ] at hsz ⊢
       have hb1' : varintSize 1 = 1 := by simp [varintSize, Wire.varintEnc_lt128]
       try simp only [hb1, hb1'] at hsz ⊢

@@ -2463,8 +2463,8 @@ theorem start_gives_views (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI �
   -- `start.spec` at the slot's `off`
   imod isServerBuilt_offC s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N $$ [Hb Hsk] with ⟨%hm, Hb⟩
   · iframe Hb Hsk
-  have h' := server_start s γ ci TM .off E ρ γr Er γn b ai₀ at₀ c₀ x₀ N
-  simp only [AuthC.isOn, isServerReqM_false, isServerReadM_false, kvStM_false] at h'
+  have h' := server_start false s γ ci TM .off E ρ γr Er γn b ai₀ at₀ c₀ x₀ N
+  simp only [srvStopReqK, rnWalTokLM, cond_false, AuthC.isOn, isServerReqM_false, isServerReadM_false, kvStM_false] at h'
   iapply h' $$ [Hb]
   · iframe Hpkg Hb
     ipureintro; exact ⟨hm, Hrb48, Hrb, Hai0⟩
