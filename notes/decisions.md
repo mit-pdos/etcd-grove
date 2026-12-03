@@ -43723,5 +43723,22 @@ grpc's touched. The schemas of the batch's ten types are generated (`TYPES_ETCD`
   the wire lemmas, are exponential, 2^13 paths; it needs the joined-branch shape of `raftpb.Message`'s encoder
   proofs (`wp_join`, a size part per field), and its two `int32` enums are a scalar kind the templater lacks:
   sign-extended to 64-bit varints on the wire, truncated to 32 bits by the decoder).
-- **Repeated message fields** (`DeleteRangeResponse.prev_kvs`, `RangeResponse.kvs`): not in batch A's first
-  checkpoint (see the STATUS entry for where they stand).
+- **Repeated message fields: `DeleteRangeResponse` closed** (`pbDelRangeRespC`, `pbDelRangeRespO`; `PbCodecOk` and
+  `PbOwnedOk` proved, `PbDeleteRangeResponseCodecOkLinked.lean`). The content holds the elements' contents in order
+  (`prevKvs : List KvC`); the encoder writes one record per element (`kvRepF`, `kvRec`, `kvRepSize`, shared from
+  `PbDeleteRangeResponseWire.lean`), the decoder appends a fresh element per record (`consumeMessageSliceInfo`: an
+  element decoded from its record alone, unlike a singular field's merge). Frozen and owned messages hold the slice's
+  element pointers `↦□`/at a fraction and every element frozen (`[∗list] p;k ∈ ps;ks, kvRoC p k`); the carrier
+  holds their frozen fields (`kvFz`, timeless; `kvsFz_agree`); the decoded message owns the slice with its capacity
+  and every element whole (`kvDecSt`), frozen element by element (`kvsDec_freeze`). The witness collects every
+  element's (`delRangeRespSubFresh`). `Size`/`Append` loop over the elements as `raftpb.ConfChangeV2`'s
+  (`PbEncLoop.lean`: `rangeIdx_lt`, `sizeStep`); `Append`'s per-element size check passes because the element's size
+  is exact (uncached, or under its witness). Two Lean notes: `PbEncLoop.lean` brings raft's `optLenSize` into scope
+  (write `EtcdPb.optLenSize`, as `EtcdPb.lenSize` after pb37-msgcar); a loop invariant's `wp_for` after
+  `iStructNamed` needs the struct's `"_" ∷ True` hypothesis cleared first (`irename`/`iclear`, as grpc's
+  `createHeaderFields`).
+- **`RangeResponse` not closed**: its wire model (round trip, size bound) and objects are in (`PbRangeResponseWire.lean`,
+  `PbRangeResponse.lean`, built); its method proofs, adapted from `DeleteRangeResponse`'s (the loop before two scalars
+  instead of after one), are parked in the helper's scratch (`pb37-h-s43a/rangeresp-wip/`): the `PbModelSize` proof
+  ran over 15 minutes without finishing (two theorems of 32 tail branches each, after the loop), so it needs
+  `wp_join` on the scalars (as `raftpb.Message`'s) before it is worth building.
