@@ -32,7 +32,7 @@ theorem grpc.ClientConn.validateTransportCredentials.wp_proof :
   obtain ⟨Hbn, Htc⟩ := Hcr
   ihave #Hi : (_root_.Perennial.go_etcd_io.etcd.cache.v3.grpcInit (hG := hG) : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
-  icases Hi with ⟨-, -, -, -, -, ⟨%e1, %e2, %e3, %e4, #He1, #He2, #He3, #He4⟩, -⟩
+  icases Hi with ⟨-, -, -, -, -, -, -, ⟨%e1, %e2, %e3, %e4, #He1, #He2, #He3, #He4⟩, -⟩
   wp_auto
   irename «$res0» => Hres
   generalize «$res0_ptr» = rp at *

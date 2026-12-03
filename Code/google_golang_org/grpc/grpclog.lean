@@ -125,12 +125,156 @@ noncomputable def NewLoggerV2WithVerbosity [GooseExts] [GoGlobalContext] : GoStr
 noncomputable def newLoggerV2 [GooseExts] [GoGlobalContext] : GoString :=
   go!"google.golang.org/grpc/grpclog.newLoggerV2"
 
+/-- go: component.go:42:25 -/
+noncomputable def componentData.InfoDepth.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "c"
+  (Lam "depth"
+  (Lam "args"
+  (Seq (App (Val exceptionDo)
+  (Let "c" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType componentData.ty)))) (Var "c"))
+  (Let "args" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.any)))) (Var "args"))
+  (Let "depth" (App (Val (GoInstruction (GoAlloc go.int))) (Var "depth"))
+  (App (Val doExecute)
+  (Val #()))))))
+  (Val #())))))
+
+/-- go: component.go:46:25 -/
+noncomputable def componentData.WarningDepth.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "c"
+  (Lam "depth"
+  (Lam "args"
+  (Seq (App (Val exceptionDo)
+  (Let "c" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType componentData.ty)))) (Var "c"))
+  (Let "args" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.any)))) (Var "args"))
+  (Let "depth" (App (Val (GoInstruction (GoAlloc go.int))) (Var "depth"))
+  (App (Val doExecute)
+  (Val #()))))))
+  (Val #())))))
+
+/-- go: component.go:50:25 -/
+noncomputable def componentData.ErrorDepth.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "c"
+  (Lam "depth"
+  (Lam "args"
+  (Seq (App (Val exceptionDo)
+  (Let "c" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType componentData.ty)))) (Var "c"))
+  (Let "args" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.any)))) (Var "args"))
+  (Let "depth" (App (Val (GoInstruction (GoAlloc go.int))) (Var "depth"))
+  (App (Val doExecute)
+  (Val #()))))))
+  (Val #())))))
+
+/-- go: component.go:59:25 -/
+noncomputable def componentData.Info.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "c"
+  (Lam "args"
+  (Seq (App (Val exceptionDo)
+  (Let "c" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType componentData.ty)))) (Var "c"))
+  (Let "args" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.any)))) (Var "args"))
+  (App (Val doExecute)
+  (Val #())))))
+  (Val #()))))
+
+/-- go: component.go:63:25 -/
+noncomputable def componentData.Warning.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "c"
+  (Lam "args"
+  (Seq (App (Val exceptionDo)
+  (Let "c" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType componentData.ty)))) (Var "c"))
+  (Let "args" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.any)))) (Var "args"))
+  (App (Val doExecute)
+  (Val #())))))
+  (Val #()))))
+
+/-- go: component.go:67:25 -/
+noncomputable def componentData.Error.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "c"
+  (Lam "args"
+  (Seq (App (Val exceptionDo)
+  (Let "c" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType componentData.ty)))) (Var "c"))
+  (Let "args" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.any)))) (Var "args"))
+  (App (Val doExecute)
+  (Val #())))))
+  (Val #()))))
+
+/-- go: component.go:75:25 -/
+noncomputable def componentData.Infof.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "c"
+  (Lam "format"
+  (Lam "args"
+  (Seq (App (Val exceptionDo)
+  (Let "c" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType componentData.ty)))) (Var "c"))
+  (Let "args" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.any)))) (Var "args"))
+  (Let "format" (App (Val (GoInstruction (GoAlloc go.string))) (Var "format"))
+  (App (Val doExecute)
+  (Val #()))))))
+  (Val #())))))
+
+/-- go: component.go:79:25 -/
+noncomputable def componentData.Warningf.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "c"
+  (Lam "format"
+  (Lam "args"
+  (Seq (App (Val exceptionDo)
+  (Let "c" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType componentData.ty)))) (Var "c"))
+  (Let "args" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.any)))) (Var "args"))
+  (Let "format" (App (Val (GoInstruction (GoAlloc go.string))) (Var "format"))
+  (App (Val doExecute)
+  (Val #()))))))
+  (Val #())))))
+
+/-- go: component.go:83:25 -/
+noncomputable def componentData.Errorf.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "c"
+  (Lam "format"
+  (Lam "args"
+  (Seq (App (Val exceptionDo)
+  (Let "c" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType componentData.ty)))) (Var "c"))
+  (Let "args" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.any)))) (Var "args"))
+  (Let "format" (App (Val (GoInstruction (GoAlloc go.string))) (Var "format"))
+  (App (Val doExecute)
+  (Val #()))))))
+  (Val #())))))
+
+/-- go: component.go:91:25 -/
+noncomputable def componentData.Infoln.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "c"
+  (Lam "args"
+  (Seq (App (Val exceptionDo)
+  (Let "c" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType componentData.ty)))) (Var "c"))
+  (Let "args" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.any)))) (Var "args"))
+  (App (Val doExecute)
+  (Val #())))))
+  (Val #()))))
+
+/-- go: component.go:95:25 -/
+noncomputable def componentData.Warningln.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "c"
+  (Lam "args"
+  (Seq (App (Val exceptionDo)
+  (Let "c" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType componentData.ty)))) (Var "c"))
+  (Let "args" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.any)))) (Var "args"))
+  (App (Val doExecute)
+  (Val #())))))
+  (Val #()))))
+
+/-- go: component.go:99:25 -/
+noncomputable def componentData.Errorln.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "c"
+  (Lam "args"
+  (Seq (App (Val exceptionDo)
+  (Let "c" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType componentData.ty)))) (Var "c"))
+  (Let "args" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.any)))) (Var "args"))
+  (App (Val doExecute)
+  (Val #())))))
+  (Val #()))))
+
 /-- Component creates a new component and returns it for logging. If a component
     with the name already exists, nothing will be created and it will be
     returned. SetLoggerV2 will panic if it is called with a logger created by
     Component.
 
-    go: component.go:108:6 -/
+    go: component.go:115:6 -/
 noncomputable def Component.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "componentName"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc DepthLoggerV2.ty))) (App (Val (GoInstruction (GoZeroVal DepthLoggerV2.ty))) (Val #())))
@@ -270,6 +414,18 @@ class componentData.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
   set_name : ∀ (x : componentData) (y : GoString), go.IsGoStepPureDetTagged under (StructFieldSet componentData.underlying go!"name") (PairV #x #y) (Val #(({ x with name' := y } : componentData)))
   method_set : go.MethodSetIs componentData.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType componentData.ty) [(go!"Error", (some (go.signature.Signature [(go.GoType.SliceType go.any)] true []))), (go!"ErrorDepth", (some (go.signature.Signature [go.int, (go.GoType.SliceType go.any)] true []))), (go!"Errorf", (some (go.signature.Signature [go.string, (go.GoType.SliceType go.any)] true []))), (go!"Errorln", (some (go.signature.Signature [(go.GoType.SliceType go.any)] true []))), (go!"Fatal", (some (go.signature.Signature [(go.GoType.SliceType go.any)] true []))), (go!"FatalDepth", (some (go.signature.Signature [go.int, (go.GoType.SliceType go.any)] true []))), (go!"Fatalf", (some (go.signature.Signature [go.string, (go.GoType.SliceType go.any)] true []))), (go!"Fatalln", (some (go.signature.Signature [(go.GoType.SliceType go.any)] true []))), (go!"Info", (some (go.signature.Signature [(go.GoType.SliceType go.any)] true []))), (go!"InfoDepth", (some (go.signature.Signature [go.int, (go.GoType.SliceType go.any)] true []))), (go!"Infof", (some (go.signature.Signature [go.string, (go.GoType.SliceType go.any)] true []))), (go!"Infoln", (some (go.signature.Signature [(go.GoType.SliceType go.any)] true []))), (go!"V", (some (go.signature.Signature [go.int] false [go.bool]))), (go!"Warning", (some (go.signature.Signature [(go.GoType.SliceType go.any)] true []))), (go!"WarningDepth", (some (go.signature.Signature [go.int, (go.GoType.SliceType go.any)] true []))), (go!"Warningf", (some (go.signature.Signature [go.string, (go.GoType.SliceType go.any)] true []))), (go!"Warningln", (some (go.signature.Signature [(go.GoType.SliceType go.any)] true [])))]
+  ptr_Error_unfold : MethodUnfold (go.GoType.PointerType componentData.ty) go!"Error" componentData.Error.impl
+  ptr_ErrorDepth_unfold : MethodUnfold (go.GoType.PointerType componentData.ty) go!"ErrorDepth" componentData.ErrorDepth.impl
+  ptr_Errorf_unfold : MethodUnfold (go.GoType.PointerType componentData.ty) go!"Errorf" componentData.Errorf.impl
+  ptr_Errorln_unfold : MethodUnfold (go.GoType.PointerType componentData.ty) go!"Errorln" componentData.Errorln.impl
+  ptr_Info_unfold : MethodUnfold (go.GoType.PointerType componentData.ty) go!"Info" componentData.Info.impl
+  ptr_InfoDepth_unfold : MethodUnfold (go.GoType.PointerType componentData.ty) go!"InfoDepth" componentData.InfoDepth.impl
+  ptr_Infof_unfold : MethodUnfold (go.GoType.PointerType componentData.ty) go!"Infof" componentData.Infof.impl
+  ptr_Infoln_unfold : MethodUnfold (go.GoType.PointerType componentData.ty) go!"Infoln" componentData.Infoln.impl
+  ptr_Warning_unfold : MethodUnfold (go.GoType.PointerType componentData.ty) go!"Warning" componentData.Warning.impl
+  ptr_WarningDepth_unfold : MethodUnfold (go.GoType.PointerType componentData.ty) go!"WarningDepth" componentData.WarningDepth.impl
+  ptr_Warningf_unfold : MethodUnfold (go.GoType.PointerType componentData.ty) go!"Warningf" componentData.Warningf.impl
+  ptr_Warningln_unfold : MethodUnfold (go.GoType.PointerType componentData.ty) go!"Warningln" componentData.Warningln.impl
 
 attribute [instance] componentData.TypeAssumptions.type_repr
   componentData.TypeAssumptions.underlying
@@ -277,6 +433,18 @@ attribute [instance] componentData.TypeAssumptions.type_repr
   componentData.TypeAssumptions.set_name
   componentData.TypeAssumptions.method_set
   componentData.TypeAssumptions.ptr_method_set
+  componentData.TypeAssumptions.ptr_Error_unfold
+  componentData.TypeAssumptions.ptr_ErrorDepth_unfold
+  componentData.TypeAssumptions.ptr_Errorf_unfold
+  componentData.TypeAssumptions.ptr_Errorln_unfold
+  componentData.TypeAssumptions.ptr_Info_unfold
+  componentData.TypeAssumptions.ptr_InfoDepth_unfold
+  componentData.TypeAssumptions.ptr_Infof_unfold
+  componentData.TypeAssumptions.ptr_Infoln_unfold
+  componentData.TypeAssumptions.ptr_Warning_unfold
+  componentData.TypeAssumptions.ptr_WarningDepth_unfold
+  componentData.TypeAssumptions.ptr_Warningf_unfold
+  componentData.TypeAssumptions.ptr_Warningln_unfold
 
 abbrev Logger [GooseExts] : Type := _root_.Perennial.google_golang_org.grpc.grpclog.internal.Logger
 

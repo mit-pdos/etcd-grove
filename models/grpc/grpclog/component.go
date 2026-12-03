@@ -22,6 +22,16 @@ import (
 	"fmt"
 )
 
+// MODEL: a no-op logging model, a known limitation (#81, coordinator-E for Upamanyu, 7389882852;
+// the standing decision of #71: logging models slightly too weak are tolerated, documented): the
+// non-fatal methods of a component logger (Info, Warning and Error, each plain, f, ln and Depth)
+// return at once, as Perennial's model of the standard library's log.Printf does. grpc-go formats the
+// message and passes it to the installed logger (grpclog/internal's LoggerV2Impl or
+// DepthLoggerV2Impl: grpc's default, or the one a program installs with SetLoggerV2); the model calls
+// no logger, so a program-supplied logger's methods never run from these calls (and grpc's default
+// writes nothing to stderr from them). The Fatal methods are grpc-go's (they log, then exit). See
+// models/README.md, "The grpc model", known limitations.
+
 // componentData records the settings for a component.
 type componentData struct {
 	name string
@@ -30,18 +40,15 @@ type componentData struct {
 var cache = map[string]*componentData{}
 
 func (c *componentData) InfoDepth(depth int, args ...any) {
-	args = append([]any{"[" + string(c.name) + "]"}, args...)
-	InfoDepth(depth+1, args...)
+	// MODEL: a no-op (see the note above componentData).
 }
 
 func (c *componentData) WarningDepth(depth int, args ...any) {
-	args = append([]any{"[" + string(c.name) + "]"}, args...)
-	WarningDepth(depth+1, args...)
+	// MODEL: a no-op (see the note above componentData).
 }
 
 func (c *componentData) ErrorDepth(depth int, args ...any) {
-	args = append([]any{"[" + string(c.name) + "]"}, args...)
-	ErrorDepth(depth+1, args...)
+	// MODEL: a no-op (see the note above componentData).
 }
 
 func (c *componentData) FatalDepth(depth int, args ...any) {
@@ -50,15 +57,15 @@ func (c *componentData) FatalDepth(depth int, args ...any) {
 }
 
 func (c *componentData) Info(args ...any) {
-	c.InfoDepth(1, args...)
+	// MODEL: a no-op (see the note above componentData).
 }
 
 func (c *componentData) Warning(args ...any) {
-	c.WarningDepth(1, args...)
+	// MODEL: a no-op (see the note above componentData).
 }
 
 func (c *componentData) Error(args ...any) {
-	c.ErrorDepth(1, args...)
+	// MODEL: a no-op (see the note above componentData).
 }
 
 func (c *componentData) Fatal(args ...any) {
@@ -66,15 +73,15 @@ func (c *componentData) Fatal(args ...any) {
 }
 
 func (c *componentData) Infof(format string, args ...any) {
-	c.InfoDepth(1, fmt.Sprintf(format, args...))
+	// MODEL: a no-op (see the note above componentData).
 }
 
 func (c *componentData) Warningf(format string, args ...any) {
-	c.WarningDepth(1, fmt.Sprintf(format, args...))
+	// MODEL: a no-op (see the note above componentData).
 }
 
 func (c *componentData) Errorf(format string, args ...any) {
-	c.ErrorDepth(1, fmt.Sprintf(format, args...))
+	// MODEL: a no-op (see the note above componentData).
 }
 
 func (c *componentData) Fatalf(format string, args ...any) {
@@ -82,15 +89,15 @@ func (c *componentData) Fatalf(format string, args ...any) {
 }
 
 func (c *componentData) Infoln(args ...any) {
-	c.InfoDepth(1, args...)
+	// MODEL: a no-op (see the note above componentData).
 }
 
 func (c *componentData) Warningln(args ...any) {
-	c.WarningDepth(1, args...)
+	// MODEL: a no-op (see the note above componentData).
 }
 
 func (c *componentData) Errorln(args ...any) {
-	c.ErrorDepth(1, args...)
+	// MODEL: a no-op (see the note above componentData).
 }
 
 func (c *componentData) Fatalln(args ...any) {

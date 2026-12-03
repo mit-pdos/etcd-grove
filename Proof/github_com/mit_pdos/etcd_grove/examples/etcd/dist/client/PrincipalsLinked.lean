@@ -102,7 +102,7 @@ theorem wp_principalClient [HasExt reflectExt] : principalClient.spec (GF := GF)
 
 /-- **`Work` at the cluster view, linked** over the auth-on interim contracts (`KV_PutOn_dist`, `KV_DeleteOn_dist`,
 `KV_GetOn_dist`, `Txn_CommitOn_dist`, `WatchOn_dist`) and `client_Txn_dist.law`. -/
-theorem wp_Work_dist : etcd_auth.Work.spec_dist (GF := GF) (hG := hG) :=
+theorem wp_Work_dist [HasExt reflectExt] : etcd_auth.Work.spec_dist (GF := GF) (hG := hG) :=
   etcd_auth.Work.wp_proof_dist etcd_auth.wp_keyOf etcd_auth.wp_reqCtx etcd_auth.wp_refused etcd_auth.wp_checkKVs
     etcd_auth.wp_checkTxnReads etcd_auth.wp_Permitted etcd_auth.context.wp_WithTimeoutBackgroundMd
     context.wp_ErrAny etcd_auth.metadata.wp_AppendToOutgoingContext etcd_auth.v3.wp_OpPut etcd_auth.v3.wp_OpGet

@@ -88,6 +88,7 @@ theorem «meta».wp_proof (wp_below : below.spec (GF := GF) (hG := hG))
   ihave #HogC0 := metadata.outgoingCtxOkC_bgFrom _ $$ Hfrom
   ihave #Hlib0 := context.libCtxOk_bgFrom _ $$ [$Hctxp $Hfrom]
   ihave #Hog0 := context.outgoingCtxOk_of_libCtxOk _ $$ Hlib0
+  ihave #Hinner0 := _root_.Perennial.context.innerCancelCtx_cancelCtx _ _ $$ Hcc'
   ihave Hnil : (slice.nil : GoSlice) ↦* ([] : List GoString) $$ []
   · iapply ownSlice_nil
   ihave Hnilc : ownSliceCap GoString slice.nil (DFrac.own 1) $$ []
@@ -97,7 +98,8 @@ theorem «meta».wp_proof (wp_below : below.spec (GF := GF) (hG := hG))
       "i" ∷ i_ptr ↦ k ∗ "vals" ∷ vals_ptr ↦ s ∗ "Hsl" ∷ s ↦* vals ∗
       "Hcap" ∷ ownSliceCap GoString s (DFrac.own 1) ∗
       "ctx" ∷ ctx_ptr ↦ (GoInterface.ok ci) ∗
-      "#Hisc" ∷ context.isContext ci cdv ∗ "#Hog" ∷ metadata.outgoingCtxOk ci ∗
+      "#Hisc" ∷ context.isContext ci cdv ∗ "#Hinner" ∷ _root_.Perennial.context.innerCancelCtx ci cdv ∗
+      "#Hog" ∷ metadata.outgoingCtxOk ci ∗
       "#HogC" ∷ metadata.outgoingCtxOkC ci ∗ "#Hom" ∷ metadata.outMD ci om ∗
       "%Hk" ∷ ⌜metadata.mdVals om mdKeyS = vals ∧ (∀ w ∈ vals, wordOk w) ∧
         vals.length = uint.nat k ∧ uint.Z k ≤ uint.Z n⌝ : IProp GF)
@@ -124,9 +126,14 @@ theorem «meta».wp_proof (wp_below : below.spec (GF := GF) (hG := hG))
     iintro %ksl ⟨Hksl, -⟩
     try wp_auto
     wp_apply wp_Append ci cdv _ (DFrac.own 1) mdKeyS w om (by unfold metadata.lowerKey; decide)
-      $$ [Hksl] as %c' ⟨%ci', %vs', %Hc', #Hisc', #Hog', #HogC', #Hom', -⟩
+      $$ [Hksl] as %c' ⟨%ci', %vs', %Hc', #Hisc', #Hinner', #Hog', #HogC', #Hom', -⟩
     · iframe; iframe #
     subst Hc'
+    -- the next context's innermost `*cancelCtx` is `ctx`'s (`innerCancelCtx` reads only the Done names)
+    ihave #Hinner'' : _root_.Perennial.context.innerCancelCtx ci' { cdv with Values := vs' } $$ []
+    · iapply (_root_.Perennial.context.innerCancelCtx_weaken ci' cdv { cdv with Values := vs' } rfl)
+        $$ [] Hinner'
+      imodintro; iintro H; iexact H
     try wp_auto
     wp_for_post
     iframe
