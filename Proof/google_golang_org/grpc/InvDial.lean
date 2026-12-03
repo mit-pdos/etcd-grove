@@ -333,9 +333,9 @@ def dialOptsDefault (d : google_golang_org.grpc.dialOptions) : Prop :=
 /-- **The per-RPC credentials `pc`'s `RequireTransportSecurity()` returns** (persistent; #81 group D stage 3,
 2026-12-03): `pc` is not `nil`, and the call of its dynamic type's method returns. Stated over the method
 the interface call resolves to (`#(methods i.ty "RequireTransportSecurity" i.v)`, what a caller's
-`wp_auto` leaves after `MethodResolve`'s step), as bbolt's `ifaceCall`: `perRPCCredsOk`'s second part is
-stated over the unresolved `MethodResolve`, which a caller cannot apply after `wp_auto` resolved it
-(ledger, "`perRPCCredsOk` is stated over the unresolved interface call"). -/
+`wp_auto` leaves after `MethodResolve`'s step), as bbolt's `ifaceCall`, as is `perRPCCredsOk`'s second part
+since 2026-12-03 (ledger, "`perRPCCredsOk` is stated over the unresolved interface call"), which gives it
+(`perRPCCredsOk_pcRtsOk`). -/
 def pcRtsOk (pc : GoInterface) : IProp GF :=
   iprop(∃ i : GoInterfaceOk, ⌜pc = GoInterface.ok i⌝ ∗
     □ ∀ Ψ : val → IProp GF, ▷ (∀ b : Bool, Ψ #b) -∗
@@ -343,6 +343,22 @@ def pcRtsOk (pc : GoInterface) : IProp GF :=
 
 instance pcRtsOk_persistent (pc : GoInterface) : Persistent (pcRtsOk (GF := GF) pc) := by
   unfold pcRtsOk; infer_instance
+
+/-- The per-RPC credentials' contract at the dial gives `pcRtsOk` (both are stated over the resolved
+method). -/
+theorem perRPCCredsOk_pcRtsOk (pc : GoInterface) (Ok : IProp GF → Prop) (Q : GrpcMd → IProp GF) :
+    perRPCCredsOk pc Ok Q ⊢ pcRtsOk pc := by
+  unfold perRPCCredsOk pcRtsOk
+  iintro ⟨%i, %Hpc, -, #Hrts⟩
+  iexists i
+  isplitr
+  · ipureintro; exact Hpc
+  iintro !> %Ψ HΨ
+  iapply Hrts
+  · ipureintro; trivial
+  · inext
+    iintro %b -
+    iapply HΨ
 
 /-- **The resolver builder `ii`'s `Scheme()` returns `sch`**, given its state `S` and giving it back
 (`grpcResolverAt`'s first contract, at the dynamic type's method). -/
