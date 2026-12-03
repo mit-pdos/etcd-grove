@@ -5372,6 +5372,17 @@ Perennial's `GooseLang/NotCrashed.lean` beside `wp_atomic_nc`.
   `grpc.toml` excludes the import (`"!math/rand/v2"`).
 - **Proposed change (Perennial, goose):** a names-only generic function's signature uses its
   constraint or `go.any` for type parameters, or the function is left out of the table.
+### goose: an alias of an imported alias is spelled out, not named (2026-12-03, pb37-h-pbfix)
+
+- **What.** `protoadapt.MessageV2 = proto.Message` (itself `= protoreflect.ProtoMessage`) translates to
+  `MessageV2.ty := go.GoType.Named go!"google.golang.org/protobuf/reflect/protoreflect.ProtoMessage" []`, while
+  `proto.Message.ty := protoreflect.ProtoMessage.ty` (irreducible). The two are equal, but the instances
+  (`TypeAssumptions`, the allocation's) are keyed on `ProtoMessage.ty`, so `wp_auto` makes no progress on
+  `GoAlloc MessageV2.ty`.
+- **Workaround here:** `protoadapt.MessageV2Of.wp_proof` rewrites `MessageV2.ty = proto.Message.ty` (proved by
+  unfolding) before stepping.
+- **Proposed change (Perennial, goose):** an alias whose target is a named type of another package translates to
+  that package's `<T>.ty` (as `proto.Message`'s does), whatever chain of aliases leads there.
 
 ### Package init: no run-time read of a cell an initializer wrote through an init-time invariant (2026-12-03, #81 group D stage 3)
 

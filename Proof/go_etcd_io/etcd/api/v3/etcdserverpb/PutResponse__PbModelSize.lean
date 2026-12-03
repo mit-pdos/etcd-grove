@@ -51,7 +51,7 @@ theorem putRespFresh_split (l : Loc) (c : PutRespC) (ph pk : Loc) (fr : Bool) :
     isplitl <;> itrivial
   · simp only [↓reduceIte]
     unfold putRespFresh
-    iintro #HH #HP ⟨-, #Hpf, %ph', %pk', #HH', #HP', #Hsf⟩
+    iintro #HH #HP ⟨#Hpf, %ph', %pk', #HH', #HP', #Hsf⟩
     ihave %e1 := typedPointsto_agree_wand _ _ _ _ _ $$ HH HH'
     ihave %e2 := typedPointsto_agree_wand _ _ _ _ _ $$ HP HP'
     subst e1 e2
@@ -226,8 +226,6 @@ theorem PutResponse.PbModelSize.wp_proof
       all_goals (try (exfalso; revert Hc; simp; done))
       all_goals
         unfold putRespFresh
-        isplitr
-        · iexact Hpkg
         isplitl [Hrf]
         · unfold pbFresh pbCacheInv
           iexists γ

@@ -684,7 +684,7 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
     $$ [Hrl HA] with ⟨#Hconf, %hconf⟩
   · iframe Hrl HA
   -- the registry's authority and the WAL's files
-  icases srvStop.image_inputs C.s cfg C.rn dd $$ [Himp Hdd] with ⟨⟨%M, HM⟩, %st', #Hst', %hwd⟩
+  icases srvStop.image_inputs C.s cfg C.rn dd $$ [Himp Hdd] with ⟨⟨%M, HM, HMc⟩, %st', #Hst', %hwd⟩
   · iframe Himp Hdd
   iunfold rnWalClosed at Hwc
   icases Hwc with ⟨%st2, #Hst2, Hw⟩
@@ -747,7 +747,7 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   ihave Hσc := wal.stopImage_intro _ S σ ai hσ.1 (by simp at h3; omega) hwrf
     $$ [Hσc Hdag]
   · iframe Hσc Hdag
-  iframe Hvac Hrst HA HM Hfc Hconf Hσc
+  iframe Hvac Hrst HA HM HMc Hfc Hconf Hσc
   isplitr
   · ipureintro; exact ⟨rfl, hc0'⟩
   isplitr

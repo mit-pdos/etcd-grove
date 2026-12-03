@@ -14160,6 +14160,51 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   spec (`filepath.Join`'s), which `OpenBackend`'s body calls; both callers (`bootstrapBackend`, `applySnapshot`'s
   walk) already hold it. Then `storage.OpenBackend` is proved with its body and its axiom deleted.
 - **Decision.** etcd-grove-03, 2026-12-02 (#50). Untrusted; no axiom or `sorry`.
+
+## 2026-12-03: the bootstrap cores take the registered storages' cells in place of `M = ∅` (AR-10 graceful)
+
+- **Spec.** `bootstrap.specRestartBranchAt`, `bootstrap.specRestartRecoverAt`
+  (`Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapRestartBranch.lean`); the graceful image `srvDiskImageAt`
+  and the stop slot `srvStop.imagePart` (`InvRestart.lean`, `StopApi.lean`).
+- **Defect.** The cores' post `bootOkR … M b` registers the rebuilt storage, which needs `M !! bv.storage' = none`;
+  the cores got it from the pure premise `M = ∅`, true only after a crash (a fresh heap). The graceful restart's
+  registry is the stopped incarnation's, never empty, so the cores could not serve `bootstrapRestartContract`
+  (whose proof is the axiom `bootstrap.wp_proofRestart`).
+- **Evidence.** `notes/bootstrap-restart-s5.md`, "AR-10 graceful". Each `MemoryStorage`'s `callStats.initialState`
+  cell is owned wholly by its `memStorMeta`; `NewServer` got it back from `NodeStart` and dropped it.
+- **Change.** `memStorCells M` (`Proof/go_etcd_io/raft/v3/MemstorageInstance.lean`: the cells of `M`'s keys;
+  `memStorCells_fresh`, `memStorMeta_fresh`). The stop slot's registry row is `∃ M, memStorRegAuth M ∗ memStorCells M`
+  (a conjunct added); `srvDiskImageAt` gains the row `memStorCells M` after `memStorRegAuth M` (etcd-grove-03's
+  terms, #50 7375741699: no existing row rewritten); `srvCrashImageAt_disk` takes `M = ∅`. The cores: the premise
+  `M = ∅` dropped, the pre gains `memStorCells M`, the success disjunct gives it back (`bootRaftBuiltR_fresh`
+  gives the freshness). `bootstrapCrashContract` unchanged (its `M = ∅` gives `memStorCells ∅`).
+- **Decision.** Approved on #50: 94365971 (7386880973), coordinator-E (7386901545). Untrusted (specs and image
+  rows); no axiom, `sorry` or opaque added; `bootstrap.wp_proofRestart` unchanged.
+## 2026-12-03: QuePaxa's `cbHidden`/`cbSingleHidden` become raft's `pbMsg` (the unknown fields frozen beside the invariant, a real size-cache carrier), so `client.ClientBatch`'s generated methods can be specified (#37 S5, helper pb37-h-cb)
+
+- **Spec.** `QuePaxa/Proof/raxos/proto/client/PbClientBatch.lean` (`cbHidden`, `cbSingleHidden`, inside `cbRoC`, the
+  registered `pbClientBatchC`'s `roC`); the method specs `QuePaxa/Spec/raxos/proto/client/ClientBatch*__PbModel*.lean`
+  are new (no SpecPlan counterpart).
+- **Defect.** `cbHidden l uf` kept `state`, `sizeCache` and the unknown fields at fraction 1 in an invariant of its own
+  (`pbRtN`), with `stateOk`: no method of a frozen `ClientBatch` could read its unknown fields (a slice load is not
+  atomic) and the size cache had no flag, so `PbCodecOk pbClientBatchC` (the last type `pbRegistryOk` claimed without a
+  proof) was unprovable: the generated `PbModelSize` reads `len(m.unknownFields)`, a cached `PbModelSize(true)` reads
+  the cache.
+- **Evidence.** The no-writer check `notes/axiom-review/cb-uf-frozen.md` (no translated code writes a handed-out
+  batch's or message's unknown fields); `pbClientBatchC_codecOk` (`PbClientBatchCodecOk.lean`).
+- **Change.** `cbHidden := pbMsg raxos.proto.client.ClientBatch`, `cbSingleHidden := pbMsg ClientBatch_SingleMessage`
+  (new instances `PbGoType`, and real carriers `PbLevelCells`: the level's frozen visible fields and unknown fields, the
+  batch's holding its messages' structurally, `cbFz`/`cbSingleFz`); `pbMsg`'s schema is `pbSchemaOf`'s `[]` (QuePaxa's
+  types are not in `etc/gen-pbschema.py`), and `cbRoC` keeps its own `∀ p ∈ c.levels, ufWire p.1 p.2` at the real
+  schemas, unchanged. `stateOk` leaves the frozen object (no method of the protobuf model reads `state`; the decoded
+  `cbOwnC` keeps it). `cbRoC`'s text is otherwise unchanged, and so are `cbRoC_freeze`'s, `cbRoC_sender`'s, `cbRoC_uf`'s
+  and `cbOwnC_repCB`'s statements. The opaque `cbDecode` is defined (`(cbDecodeC bs).map CbC.model`,
+  `PbClientBatchWire.lean`) and the axiom `cbEncC_ok` is a theorem, its statement unchanged. The new
+  `ClientBatch.PbModelSize.spec` and `PbModelAppend.spec` take `cached = true → fr = true` (walpb `Snapshot`'s
+  restriction: a cached recompute adds the messages' cached sizes); no proved caller makes a cached call without the
+  witness (the protobuf model's cached size is `PbFreshOk`'s).
+- **Decision.** The pb37 lead's brief (`brief-cb.md`), on coordinator-E's condition for reshaping a hidden-field
+  invariant (#37 7365093280 item 3). Untrusted; no axiom or `sorry` added (one axiom and one opaque removed).
 ## 2026-12-03: `streamChainIs` reads `some nil` as no stream interceptor (r13's N1; #81 group D stage 3)
 
 - **Spec.** `Proof/google_golang_org/grpc/InvDial.lean`: `streamChainIs`, through `grpcConnOptsRaw`. It is part of
@@ -14217,28 +14262,23 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   resolved the call, dropped). `InvDial.lean`: `perRPCCredsOk_pcRtsOk` (`perRPCCredsOk pc Ok Q ⊢ pcRtsOk pc`), for
   NewClient's proof. No spec text changes; no axiom or `sorry` added.
 - **Decision.** Decided by the grpc lead under the standing rule 7357657342 (a definition fix; no spec text change); OK by coordinator-E after its fresh review (#81 7385117866); review r17 SOUND (`notes/axiom-review/grpc-d6-perrpccreds-review.md`).
-## 2026-12-03: QuePaxa's `cbHidden`/`cbSingleHidden` become raft's `pbMsg` (the unknown fields frozen beside the invariant, a real size-cache carrier), so `client.ClientBatch`'s generated methods can be specified (#37 S5, helper pb37-h-cb)
+## 2026-12-03: RaftWitness's conf-change API restricted to v1 changes; its `proto.MarshalConfChangeV2` axiom deleted (#37 S5, helper pb37-h-rw)
 
-- **Spec.** `QuePaxa/Proof/raxos/proto/client/PbClientBatch.lean` (`cbHidden`, `cbSingleHidden`, inside `cbRoC`, the
-  registered `pbClientBatchC`'s `roC`); the method specs `QuePaxa/Spec/raxos/proto/client/ClientBatch*__PbModel*.lean`
-  are new (no SpecPlan counterpart).
-- **Defect.** `cbHidden l uf` kept `state`, `sizeCache` and the unknown fields at fraction 1 in an invariant of its own
-  (`pbRtN`), with `stateOk`: no method of a frozen `ClientBatch` could read its unknown fields (a slice load is not
-  atomic) and the size cache had no flag, so `PbCodecOk pbClientBatchC` (the last type `pbRegistryOk` claimed without a
-  proof) was unprovable: the generated `PbModelSize` reads `len(m.unknownFields)`, a cached `PbModelSize(true)` reads
-  the cache.
-- **Evidence.** The no-writer check `notes/axiom-review/cb-uf-frozen.md` (no translated code writes a handed-out
-  batch's or message's unknown fields); `pbClientBatchC_codecOk` (`PbClientBatchCodecOk.lean`).
-- **Change.** `cbHidden := pbMsg raxos.proto.client.ClientBatch`, `cbSingleHidden := pbMsg ClientBatch_SingleMessage`
-  (new instances `PbGoType`, and real carriers `PbLevelCells`: the level's frozen visible fields and unknown fields, the
-  batch's holding its messages' structurally, `cbFz`/`cbSingleFz`); `pbMsg`'s schema is `pbSchemaOf`'s `[]` (QuePaxa's
-  types are not in `etc/gen-pbschema.py`), and `cbRoC` keeps its own `∀ p ∈ c.levels, ufWire p.1 p.2` at the real
-  schemas, unchanged. `stateOk` leaves the frozen object (no method of the protobuf model reads `state`; the decoded
-  `cbOwnC` keeps it). `cbRoC`'s text is otherwise unchanged, and so are `cbRoC_freeze`'s, `cbRoC_sender`'s, `cbRoC_uf`'s
-  and `cbOwnC_repCB`'s statements. The opaque `cbDecode` is defined (`(cbDecodeC bs).map CbC.model`,
-  `PbClientBatchWire.lean`) and the axiom `cbEncC_ok` is a theorem, its statement unchanged. The new
-  `ClientBatch.PbModelSize.spec` and `PbModelAppend.spec` take `cached = true → fr = true` (walpb `Snapshot`'s
-  restriction: a cached recompute adds the messages' cached sizes); no proved caller makes a cached call without the
-  witness (the protobuf model's cached size is `PbFreshOk`'s).
-- **Decision.** The pb37 lead's brief (`brief-cb.md`), on coordinator-E's condition for reshaping a hidden-field
-  invariant (#37 7365093280 item 3). Untrusted; no axiom or `sorry` added (one axiom and one opaque removed).
+- **Spec.** `RaftWitness/Spec/go_etcd_io/raft/v3/raftpb/MarshalConfChange.lean`,
+  `RaftWitness/Spec/go_etcd_io/raft/v3/confChangeToMsg.lean`,
+  `RaftWitness/Spec/go_etcd_io/raft/v3/RawNode__ProposeConfChange.lean`,
+  `RaftWitness/Spec/go_etcd_io/raft/v3/node__ProposeConfChange.lean` (the witness experiment's own copies; the main
+  tree's took the size premise instead, ledger entry and decisions section of pb37-h-cc2, 2026-12-03).
+- **Defect.** `raftpb.MarshalConfChange.spec` rested, at a `ConfChangeV2`, on RaftWitness's axiom
+  `proto.MarshalConfChangeV2.wp_proof`, which is false: no size premise (over the model, a `Changes` slice repeating one
+  frozen pointer `2^62` times wraps the size and `append` panics), and none is stateable over `ownCCV2 p dq m`, which
+  hides the message's and the changes' unknown fields.
+- **Evidence.** The main tree's counterexample and proof (pb37-h-cc2, `notes/decisions.md`, "`proto.MarshalConfChangeV2`
+  proved, under the size premise ...", bullet "Left: RaftWitness").
+- **Change.** The four specs admit only a legacy `ConfChange`: `MarshalConfChange.spec` and `confChangeToMsg.spec`
+  take `∀ cc, o = some cc → cc.isV1` (`CCMsg.isV1`, `CCModel.lean`), `RawNode.ProposeConfChange.spec` and
+  `node.ProposeConfChange.spec` take `o.isV1`. The posts are unchanged. Their one caller, kvwitness's
+  `KV.RemoveMember`, proposes `.v1 (rmCC id)` (discharged by `rfl`); the experiment's top-level statement
+  (`raft_kvwitness_porcupine_safe`) is unchanged. `raftpb.MarshalConfChange.wp_proof` no longer takes
+  `proto.MarshalConfChangeV2.spec` (nor `ConfChangeV2.AsV1`/`AsV2`'s), and the axiom is deleted.
+- **Decision.** Coordinator-E, #37 7388769097, option (b) (context 7388654286). One axiom fewer; none added.
