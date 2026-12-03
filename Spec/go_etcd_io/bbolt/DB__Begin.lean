@@ -44,21 +44,25 @@ variable [package_sem : go_etcd_io.bbolt.Assumptions]
 - **Error** (the database closed, or its mapping lost after a failed remap): no transaction (`tx`
   nil), an error `fmt` formats (an `errors.New` one: session S3f folded `DB.Begin_err.spec` in);
   the token and the update come back.
-The transaction is a fresh `*Tx` of `db` (`txDB`). -/
+The transaction is a fresh `*Tx` of `db` (`txDB`).
+**Crash-aware updates** (K-9, `ncAUd`): with `nc = true` the read update opens only given the
+generation's `notCrashed` (a caller over a crash-aware invariant), which `Begin` holds at the meta
+copy; `nc = false` is the plain update. -/
 abbrev DB.Begin.spec : Prop :=
-  ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (db : Loc) (γ : BoltName) (w : Bool) (Q : Data → IProp GF),
+  ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (nc : Bool) (db : Loc) (γ : BoltName) (w : Bool)
+    (Q : Data → IProp GF),
   {{ isBolt (GF := GF) db γ ∗
       (if w then emp else iprop(threadTok ∗
-        AU <{ ∃∃ (q : Qp) (D : Data), boltState γ q D }> @ ⊤ \ ↑γ.ns, ∅
-          <{ boltState γ q D, COMM Q D }>)) }}
+        ncAUd nc (fun Q' => iprop(AU <{ ∃∃ (q : Qp) (D : Data), boltState γ q D }> @ ⊤ \ ↑γ.ns, ∅
+          <{ boltState γ q D, COMM Q' D }>)) Q)) }}
     (App (Val (db @!! go.GoType.PointerType DB.ty @!! go!"Begin")) (Val #w))
   {{ (tx : Loc) (err : GoInterface), RET (PairV #tx #err);
       (⌜err = GoInterface.nil⌝ ∗ txDB tx γ db ∗ ∃ D : Data,
         (if w then boltTx tx γ 1 (TxView.wr D) else iprop(boltTx tx γ 1 (TxView.ro D) ∗ Q D))) ∨
       (⌜err ≠ GoInterface.nil ∧ tx = null⌝ ∗ fmtErrorOk err ∗
         (if w then emp else iprop(threadTok ∗
-          AU <{ ∃∃ (q : Qp) (D : Data), boltState γ q D }> @ ⊤ \ ↑γ.ns, ∅
-            <{ boltState γ q D, COMM Q D }>))) }}
+          ncAUd nc (fun Q' => iprop(AU <{ ∃∃ (q : Qp) (D : Data), boltState γ q D }> @ ⊤ \ ↑γ.ns, ∅
+            <{ boltState γ q D, COMM Q' D }>)) Q))) }}
 
 end spec
 

@@ -95,16 +95,18 @@ dropped as stale): the stop branch rests on the three axioms of the image's conf
 `stop_imageConf`), so every result over `run` does, including those whose callers never stop the server (approved by the user,
 2026-11-06). (revoke-open, 2026-11-06, Q8 (a)) `run` holds a thread token, which it returns
 (`start` forks it with `wp_fork_tok_body`): its expiry arm starts goroutines whose reader slots are
-backed by it (`isServerRunC`'s `#Hrvk`). -/
+backed by it (`isServerRunC`'s `#Hrvk`). (G2 keep mode, 2026-12-02) At either stop mode `K`: in keep mode
+(`K = true`) the stop requests carry the WAL stop's claim `token γn.wal.stop` (`srvStopReqK`) and the loop's share
+lacks it (`rnWalTokLM`); at `K = false`, the spec before. -/
 abbrev EtcdServer.run.spec : Prop :=
-  ∀ (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (C : AuthC) (E : apply.AEnv GF)
+  ∀ (K : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (C : AuthC) (E : apply.AEnv GF)
     (ρ : ReqNames) (γr : ReadNames) (Er : RNEnv GF) (γn : RNNames GF) (γg : GoNames)
     (γcx : context.ContextNames) (γd : ChanNames) (v : RunFields) (b : GoInterface)
     (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (dd : GoString) (c : GName),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       ⌜E.authMode = C.mode ∧ receiptBound GF ≤ 2 ^ 48⌝ ∗
-      isServerRunC C s γ ci TM E ρ γr Er γn γg γcx γd v b ai₀ at₀ c₀ x₀ (srvStopReq s E ρ dd)
-        (srvDoneInv ρ.rd.raft.raft ρ γn.id dd c) ∗ threadTok }}
+      isServerRunC C s γ ci TM E ρ γr Er γn γg γcx γd v b ai₀ at₀ c₀ x₀ (srvStopReqK K s E ρ dd γn.wal.stop)
+        (srvDoneInv ρ.rd.raft.raft ρ γn.id dd c) (rnWalTokLM K γn (srvRAddr s)) ∗ threadTok }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"run")) (Val #()))
   {{ RET #(); threadTok }}
 

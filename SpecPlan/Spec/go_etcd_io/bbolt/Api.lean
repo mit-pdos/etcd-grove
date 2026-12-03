@@ -205,6 +205,7 @@ public import SpecPlan.Spec.PkgInit.go_etcd_io.bbolt.errors
 public import Perennial.ProgramLogic.Bounds
 public import Iris.BI.Lib.Atomic
 public import GooseLang.Ext.OsFs.Crash
+public import Perennial.GooseLang.NotCrashed
 public import SpecPlan.Spec.go_etcd_io.bbolt.Model
 public import SpecPlan.Spec.go_etcd_io.bbolt.errors.Api
 
@@ -441,6 +442,21 @@ def statSlot [HasExt osFsExt] [hG : HeapGS HasLC.hasLC GF] (γ : BoltName) :
   | none => threadTok
   | some (tx, T) => boltTx tx γ 1 T
 
+/-- **An update, crash-aware or not** (the realization's `ncAU`, ledger 2026-12-03): with `nc = false`
+the update `A Q` itself; with `nc = true` one that opens only given the generation's `notCrashed`,
+which its commit gives back. -/
+abbrev ncAU [hG : HeapGS HasLC.hasLC GF] (nc : Bool) (A : IProp GF → IProp GF) (Q : IProp GF) : IProp GF :=
+  match nc with
+  | true => iprop(notCrashed -∗ A iprop(notCrashed ∗ Q))
+  | false => A Q
+
+/-- **`ncAU` for an update whose commit is a family** `Q : α → IProp` (`DB.Begin`'s read update). -/
+abbrev ncAUd [hG : HeapGS HasLC.hasLC GF] {α : Type} (nc : Bool) (A : (α → IProp GF) → IProp GF)
+    (Q : α → IProp GF) : IProp GF :=
+  match nc with
+  | true => iprop(notCrashed -∗ A (fun a => iprop(notCrashed ∗ Q a)))
+  | false => A Q
+
 /-- **A commit's updates** (what `Tx.Commit` and `DB.Update`'s callback take), nested: the
 **commit update** (at the meta page write: `ok`, committed; else attempted, the data unchanged;
 bbolt shows the data was `B` when it began) whose commit **gives the settling update** (when the
@@ -448,15 +464,20 @@ commit ends: `synced`, the meta page synced; `failed`, a sync failed; `brk`, the
 which commits to the client's `S ok synced failed brk`. bbolt fires the commit update first on
 every path, so a holder of the whole state builds both from its one copy
 (`boltState_commit_au`), an invariant holder from its invariant (verify-round A11 F5: two
-independent updates each needed the state up front, which a holder of one copy cannot give). -/
-def commitAU [HasExt osFsExt] [hG : HeapGS HasLC.hasLC GF] (γ : BoltName) (B D : Data) (ns : Bool)
-    (S : Bool → Bool → Bool → Bool → IProp GF) : IProp GF :=
-  iprop(AU <{ ∃∃ (σ : BoltSt), boltState γ 1 σ }> @ ⊤ \ ↑γ.ns, ∅
+independent updates each needed the state up front, which a holder of one copy cannot give).
+**Crash-aware** (`nc`, `ncAUd`; the realization's ledger entry of 2026-12-03, K-8c): with `nc = true` each
+of the two updates opens only given the generation's `notCrashed` and gives it back (a caller whose
+updates rest on a crash-aware invariant: the backend in crash mode); `nc = false` is the plain pair. -/
+def commitAU [HasExt osFsExt] [hG : HeapGS HasLC.hasLC GF] (nc : Bool) (γ : BoltName) (B D : Data)
+    (ns : Bool) (S : Bool → Bool → Bool → Bool → IProp GF) : IProp GF :=
+  ncAUd nc (fun S1 => iprop(AU <{ ∃∃ (σ : BoltSt), boltState γ 1 σ }> @ ⊤ \ ↑γ.ns, ∅
     <{ ∀∀ (ok : Bool), ⌜σ.data = B⌝ ∗
        boltState γ 1 (if ok then σ.commit D ns else σ.attempt D ns),
-       COMM (AU <{ ∃∃ (σ' : BoltSt), boltState γ 1 σ' }> @ ⊤ \ ↑γ.ns, ∅
+       COMM S1 ok }>))
+    (fun ok => ncAUd nc (fun S2 => iprop(AU <{ ∃∃ (σ' : BoltSt), boltState γ 1 σ' }> @ ⊤ \ ↑γ.ns, ∅
          <{ ∀∀ (synced failed brk : Bool), boltState γ 1 (σ'.settle synced failed brk),
-            COMM S ok synced failed brk }>) }>)
+            COMM S2 (synced, failed, brk) }>))
+      (fun t => S ok t.1 t.2.1 t.2.2))
 
 end vocab2
 
@@ -606,8 +627,8 @@ gives back), ending with the whole state settled: `σ` committed (`ok`) or attem
 and the data was `B` (verify-round A11 F5: was the commit update alone, whose state a second law
 for the settling update could not also consume). -/
 def boltState_commit_au.spec [HasExt osFsExt] : Prop :=
-  ∀ γ σ B D ns, boltState (GF := GF) γ 1 σ ⊢
-    commitAU γ B D ns (fun ok synced failed brk => iprop(⌜σ.data = B⌝ ∗
+  ∀ nc γ σ B D ns, boltState (GF := GF) γ 1 σ ⊢
+    commitAU nc γ B D ns (fun ok synced failed brk => iprop(⌜σ.data = B⌝ ∗
       boltState γ 1 ((if ok then σ.commit D ns else σ.attempt D ns).settle synced failed brk)))
 
 /-- **A write transaction pays for `DB.Stats`** (`statSlot`'s `some` case is any transaction's

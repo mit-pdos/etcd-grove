@@ -101,6 +101,65 @@ def memberUpL (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn :
     srvPeerCtl γn s id ∗ srvLeaseRd s E m ∗
     (∃ dd : GoString, srvStopRight s E ρ.rd.raft.raft ρ id dd))
 
+/-- **`memberUpL` at a run's keep mode `K`** (P4-8; moved here P4-9, `Serve_dist.specCanon`'s auth-off row): the stop
+right at `Start`'s request `srvStopReqK K … w` (some `w`). At `K = false` it is `memberUpL` (`memberUpLK_false`); at
+`K = true` it is not (the stop right's channel carries `srvStopReq ∗ token w`). -/
+def memberUpLK (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
+    (id : w64) (m : lease.Mode) (γl : GName) : IProp GF :=
+  iprop(∃ (E : apply.AEnv GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γw : GName),
+    ⌜envAgree E E₀ ∧ E.authOn = false ∧ cfg.Logger' = lg ∧ cfg.TracerOptions' = slice.nil ∧
+      cfg.WatchProgressNotifyInterval' = 0 ∧ mvcc.api.mvccLeases E.γ = γl⌝ ∗
+    srvServeStock s E ∗ srvRunReadStock s ρ.rd ∗
+    isServerReq s E { ρ with wait := γw } ∗ isServerRead s E ρ.rd ∗ srvGoRes s ∗ srvLgReader s ∗
+    ([∗list] _x ∈ List.replicate memberReadN (), srvReadReader s ρ.rd) ∗
+    srvWatchBuilt s E ∗ srvServeFacts s E cfg ∗
+    srvBemuReader s ∗
+    srvPeerCtl γn s id ∗ srvLeaseRd s E m ∗
+    (∃ (dd : GoString) (w : GName), srvStopRight s E ρ.rd.raft.raft ρ id dd (srvStopReqK K s E ρ dd w)))
+
+/-- At `K = false`, `memberUpLK` is `memberUpL`. -/
+theorem memberUpLK_false (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
+    (id : w64) (m : lease.Mode) (γl : GName) :
+    memberUpLK (GF := GF) false s ρ E₀ lg γn id m γl ⊢ memberUpL s ρ E₀ lg γn id m γl := by
+  iintro H
+  iunfold memberUpLK at H
+  iunfold memberUpL
+  icases H with ⟨%E, %cfg, %γw, %HE, Hstk, Hrs, Hreq, Hrd, Hgo, Hlr, Hrr, Hwb, Hsf, Hbemu, Hpc, Hlrd,
+    %dd, %w, Hright⟩
+  iexists E, cfg, γw
+  isplitr
+  · ipureintro; exact HE
+  isplitl [Hstk]
+  · iexact Hstk
+  isplitl [Hrs]
+  · iexact Hrs
+  iframe Hreq Hrd Hgo Hlr Hrr Hwb Hsf Hbemu Hpc Hlrd
+  iexists dd
+  simp only [srvStopReqK, Bool.cond_false]
+  iexact Hright
+
+/-- `memberUpL` is `memberUpLK false` (the converse of `memberUpLK_false`; any `w`: the request at `false` names
+none). -/
+theorem memberUpL_K (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
+    (id : w64) (m : lease.Mode) (γl : GName) :
+    memberUpL (GF := GF) s ρ E₀ lg γn id m γl ⊢ memberUpLK false s ρ E₀ lg γn id m γl := by
+  iintro H
+  iunfold memberUpL at H
+  iunfold memberUpLK
+  icases H with ⟨%E, %cfg, %γw, %HE, Hstk, Hrs, Hreq, Hrd, Hgo, Hlr, Hrr, Hwb, Hsf, Hbemu, Hpc, Hlrd,
+    %dd, Hright⟩
+  iexists E, cfg, γw
+  isplitr
+  · ipureintro; exact HE
+  isplitl [Hstk]
+  · iexact Hstk
+  isplitl [Hrs]
+  · iexact Hrs
+  iframe Hreq Hrd Hgo Hlr Hrr Hwb Hsf Hbemu Hpc Hlrd
+  iexists dd, 0
+  simp only [srvStopReqK, Bool.cond_false]
+  iexact Hright
+
 /-- `memberUpL` forgets the lessor's name: `memberUp` (F7 step 2, until `Serve_dist` takes `memberUpL`). -/
 theorem memberUpL_memberUp (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
     (id : w64) (m : lease.Mode) (γl : GName) :
@@ -113,6 +172,31 @@ theorem memberUpL_memberUp (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg 
   isplitr
   · ipureintro; exact ⟨HE.1, HE.2.1, HE.2.2.1, HE.2.2.2.1, HE.2.2.2.2.1⟩
   iexact Hrest
+
+/-- **`memberUpL_req` at `K`**: the request view split off `memberUpLK`. -/
+theorem memberUpLK_req (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
+    (id : w64) (lm : lease.Mode) (γl : GName) :
+    memberUpLK (GF := GF) K s ρ E₀ lg γn id lm γl ⊢
+      memberUpLK K s ρ E₀ lg γn id lm γl ∗ ∃ (on : Bool) (E : apply.AEnv GF) (ρ' : ReqNames),
+        isServerReqM on s E ρ' := by
+  iintro H
+  iunfold memberUpLK at H
+  icases H with ⟨%E, %cfg, %γw, %HE, Hstk, Hrs, #Hreq, Hrest⟩
+  isplitl [Hstk Hrs Hrest]
+  · iunfold memberUpLK
+    iexists E, cfg, γw
+    isplitr
+    · ipureintro; exact HE
+    isplitl [Hstk]
+    · iexact Hstk
+    isplitl [Hrs]
+    · iexact Hrs
+    isplitr
+    · iexact Hreq
+    iexact Hrest
+  · iexists false, E, { ρ with wait := γw }
+    rw [isServerReqM_false]
+    iexact Hreq
 
 /-- **`memberBuilt` with the lessor at `γl`** (F7 step 2): `etcdstart.memberBuilt`'s body verbatim, and
 `mvcc.api.mvccLeases E.γ = γl` for its environment `E` (`NewServer.specGAt`'s post); `Start` turns it into
