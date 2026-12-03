@@ -150,6 +150,20 @@ marked `MODEL:`, and its difference from grpc-go is computed, never stored: `dif
   `serverTransport.write` closes the connection under `wmu` after a failed write, so nothing is
   written after it (grpc-go's `bufWriter` keeps its first error). Evidence: `model_deadline_race_test.go`
   (`go test -race`: fails on the old model with the race, passes on the new), `grpcdifftest`.
+  The client side likewise (2026-12-03, #81 group C, C-E2 for the design's C-F1): `clientTransportStream`'s
+  `Write`, `closeStream` and `newClientTransportStream`'s head write close the connection under `wmu`
+  (and `closeStream` writes its RST_STREAM there), so no frame of a racing `Write` follows a cancel or a
+  failed partial write on the wire (grpc-go's loopy writer drops a stream's data frames once it is
+  cleaned up, `controlbuf.go`'s `cleanupStreamHandler`; its `bufWriter` keeps its first error). Evidence:
+  `grpcdifftest` (with `--etcd`).
+- **A dial without the context's cancellation** (2026-12-03, #81 group C, C-F3; a `MODEL:` note in
+  `model_clientconn.go`, `dialAddr`): the default dialer is `net.DialTimeout(network, address,
+  minConnectTimeout)` (which has the net extension's spec) in place of grpc-go's `(&net.Dialer{}).DialContext(
+  connectCtx, ...)` with `connectCtx` `minConnectTimeout` from now under `cc.ctx`: the same dial, deadline and
+  timeout error, but not stopped by `ClientConn.Close`'s cancellation, which grpc-go reports to no RPC (its
+  subchannel is shut down first) and the program sees only by timing (nothing waits for the dial after
+  `Close`: `getTransportConn` stops on `cc.ctx.Done()`, `abandonDial` closes a late connection). Evidence:
+  `grpcdifftest` (with `--etcd`).
 
 **The trusted claim:** every behavior of grpc-go v1.84.0 over Linux TCP, as the program observes it
 (what handlers run with which requests, metadata, deadlines and contexts; what calls and streams
