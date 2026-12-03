@@ -798,6 +798,153 @@ theorem txnReqRoC_cells (l : Loc) (t : TxnReqC) :
   iframe Hc
   ipureintro; exact ⟨rfl, rfl⟩
 
+/-! ## A decoded leaf, frozen -/
+
+theorem rangeReqDecSt_freeze (l : Loc) (c : RangeReqC) (hu : ufWire rangeReqSchema c.uf) (E : CoPset) :
+    rangeReqDecSt (GF := GF) l c ⊢ |={E}=> rangeReqRoC l c := by
+  unfold rangeReqDecSt rangeReqRoC rangeReqCells rangeReqFields
+  iintro ⟨%v, Hl, Hk, Hv, %Hvs, HUs, -⟩
+  icases typedPointsto_not_null_dup _ _ _ $$ Hl with ⟨Hl, %Hl0⟩
+  rcases v with ⟨st, ks, rs, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, us, sc⟩
+  obtain ⟨h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13⟩ := Hvs
+  simp only at h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 ⊢
+  subst h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13
+  iStructNamed Hl
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Key with #H1
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ RangeEnd with #H2
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Limit with #H3
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Revision with #H4
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ SortOrder with #H5
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ SortTarget with #H6
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Serializable with #H7
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ KeysOnly with #H8
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ CountOnly with #H9
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ MinModRevision with #H10
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ MaxModRevision with #H11
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ MinCreateRevision with #H12
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ MaxCreateRevision with #H13
+  imod ownSlice_persist _ _ _ $$ Hk with #Hk
+  imod ownSlice_persist _ _ _ $$ Hv with #Hv
+  imod pbMsg_alloc etcdserverpb.RangeRequest l st sc us c.uf E
+    (by show ufWire (pbSchemaOf etcdserverpb.RangeRequest.ty) c.uf
+        rw [pbSchemaOf_rangeReq]; exact ufWire_nilSchema hu) $$ [state sizeCache unknownFields HUs]
+    with #Hpb
+  · iframe
+  imodintro
+  isplitr
+  · ipureintro; exact Hl0
+  isplitr
+  · iexists ks, rs
+    iframe Hk Hv H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13
+  iframe Hpb
+  ipureintro; exact hu
+
+theorem putReqDecSt_freeze (l : Loc) (c : PutReqC) (hu : ufWire putReqSchema c.uf) (E : CoPset) :
+    putReqDecSt (GF := GF) l c ⊢ |={E}=> putReqRoC l c := by
+  unfold putReqDecSt putReqRoC putReqCells putReqFields
+  iintro ⟨%v, Hl, Hk, Hv, %Hvs, HUs, -⟩
+  icases typedPointsto_not_null_dup _ _ _ $$ Hl with ⟨Hl, %Hl0⟩
+  rcases v with ⟨st, ks, vs, a3, a4, a5, a6, us, sc⟩
+  obtain ⟨h3, h4, h5, h6⟩ := Hvs
+  simp only at h3 h4 h5 h6 ⊢
+  subst h3 h4 h5 h6
+  iStructNamed Hl
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Key with #H1
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Value with #H2
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Lease with #H3
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ PrevKv with #H4
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ IgnoreValue with #H5
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ IgnoreLease with #H6
+  imod ownSlice_persist _ _ _ $$ Hk with #Hk
+  imod ownSlice_persist _ _ _ $$ Hv with #Hv
+  imod pbMsg_alloc etcdserverpb.PutRequest l st sc us c.uf E
+    (by show ufWire (pbSchemaOf etcdserverpb.PutRequest.ty) c.uf
+        rw [pbSchemaOf_putReq]; exact ufWire_nilSchema hu) $$ [state sizeCache unknownFields HUs]
+    with #Hpb
+  · iframe
+  imodintro
+  isplitr
+  · ipureintro; exact Hl0
+  isplitr
+  · iexists ks, vs
+    iframe Hk Hv H1 H2 H3 H4 H5 H6
+  iframe Hpb
+  ipureintro; exact hu
+
+theorem delRangeReqDecSt_freeze (l : Loc) (c : DelRangeReqC) (hu : ufWire delRangeReqSchema c.uf) (E : CoPset) :
+    delRangeReqDecSt (GF := GF) l c ⊢ |={E}=> delRangeReqRoC l c := by
+  unfold delRangeReqDecSt delRangeReqRoC delRangeReqCells delRangeReqFields
+  iintro ⟨%v, Hl, Hk, Hv, %Hvs, HUs, -⟩
+  icases typedPointsto_not_null_dup _ _ _ $$ Hl with ⟨Hl, %Hl0⟩
+  rcases v with ⟨st, ks, rs, a3, us, sc⟩
+  simp only at Hvs ⊢
+  subst Hvs
+  iStructNamed Hl
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Key with #H1
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ RangeEnd with #H2
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ PrevKv with #H3
+  imod ownSlice_persist _ _ _ $$ Hk with #Hk
+  imod ownSlice_persist _ _ _ $$ Hv with #Hv
+  imod pbMsg_alloc etcdserverpb.DeleteRangeRequest l st sc us c.uf E
+    (by show ufWire (pbSchemaOf etcdserverpb.DeleteRangeRequest.ty) c.uf
+        rw [pbSchemaOf_delRangeReq]; exact ufWire_nilSchema hu) $$ [state sizeCache unknownFields HUs]
+    with #Hpb
+  · iframe
+  imodintro
+  isplitr
+  · ipureintro; exact Hl0
+  isplitr
+  · iexists ks, rs
+    iframe Hk Hv H1 H2 H3
+  iframe Hpb
+  ipureintro; exact hu
+
+/-- The oneof of a decoded `Compare`, frozen. -/
+theorem cmpTUAt_persist (iv : GoInterface) (t : Option CmpTU) :
+    cmpTUAt (GF := GF) iv (DFrac.own 1) (DFrac.own 1) t ⊢ |==> cmpTUAt iv DFrac.discard DFrac.discard t := by
+  rcases t with _ | (v | v | v | bs | v) <;> unfold cmpTUAt
+  · iintro H; imodintro; iexact H
+  all_goals first
+    | (iintro ⟨%p, %h, H⟩
+       imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ H with #H
+       imodintro; iexists p; iframe H; ipureintro; exact h)
+    | (iintro ⟨%p, %sv, %h, H, HB⟩
+       imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ H with #H
+       imod ownSlice_persist _ _ _ $$ HB with #HB
+       imodintro; iexists p, sv; iframe H HB; ipureintro; exact h)
+
+theorem cmpDecSt_freeze (l : Loc) (c : CmpC) (hu : ufWire cmpSchema c.uf) (E : CoPset) :
+    cmpDecSt (GF := GF) l c ⊢ |={E}=> cmpRoC l c := by
+  unfold cmpDecSt cmpRoC cmpCells cmpFields
+  iintro ⟨%v, Hl, Hk, Hr, %Hvs, HT, HUs, -⟩
+  icases typedPointsto_not_null_dup _ _ _ $$ Hl with ⟨Hl, %Hl0⟩
+  rcases v with ⟨st, a1, a2, ks, tu, rs, us, sc⟩
+  obtain ⟨h1, h2⟩ := Hvs
+  simp only at h1 h2 ⊢
+  subst h1 h2
+  iStructNamed Hl
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Result with #H1
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Target with #H2
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Key with #H3
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ RangeEnd with #H4
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ TargetUnion with #H5
+  imod ownSlice_persist _ _ _ $$ Hk with #Hk
+  imod ownSlice_persist _ _ _ $$ Hr with #Hr
+  imod cmpTUAt_persist _ _ $$ HT with #HT
+  imod pbMsg_alloc etcdserverpb.Compare l st sc us c.uf E
+    (by show ufWire (pbSchemaOf etcdserverpb.Compare.ty) c.uf
+        rw [pbSchemaOf_cmp]; exact ufWire_nilSchema hu) $$ [state sizeCache unknownFields HUs]
+    with #Hpb
+  · iframe
+  imodintro
+  isplitr
+  · ipureintro; exact Hl0
+  isplitr
+  · iexists ks, rs, tu
+    iframe Hk Hr HT H1 H2 H3 H4 H5
+  iframe Hpb
+  ipureintro; exact hu
+
 end defs2
 
 end EtcdPb
