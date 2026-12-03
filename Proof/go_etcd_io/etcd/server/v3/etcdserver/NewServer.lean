@@ -1164,7 +1164,7 @@ theorem NewServer.wp_proofGAtA (on cmp : Bool)
   ihave #HsCI : isServerCI s γA cil γ.cl $$ []
   · iunfold isServerCI
     rw [← Hci.1]
-    iframe consistIndex Hcons HisCI
+    iframe consistIndex Hcons HisCI HbtEnd
   wp_apply (h34 s γA cil γ.cl (metaTMR γ.cl γA.ph d.γB d.P)) as %hook ⟨%Hhknn, #Hhks⟩
   · iframe HsCI
   (try wp_auto)

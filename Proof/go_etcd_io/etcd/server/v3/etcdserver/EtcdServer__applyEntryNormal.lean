@@ -343,7 +343,7 @@ local macro "tail_skip" : tactic => `(tactic| (
       (by rw [hlpend]; exact Hp) (by rw [hlp]; exact Int.le_refl _)
       (by rw [ciEff_stLoaded]; exact hce)) $$ [Hst Hrtm] [-]
   · iframe Pci Hci Hinv Hst Hrtm
-    iright; iexact HcpT
+    iright; imodintro; iapply srvCIP_of_triple0; iexact HcpT
   iintro Hst Hrtm
   (try wp_auto)
   iapply HΦ
@@ -807,7 +807,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOff
       wp_apply hL s fv.memberID as %ldr -
       · iframe Hmid Hlead
       iunfold isServerCI at Hsci
-      icases Hsci with ⟨#Hcif, #Hci, #Hinv⟩
+      icases Hsci with ⟨#Hcif, #Hci, #Hinv, -⟩
       imod skip_done γ st m.index Hp hi hlt $$ Hinv Hst with Hst
       cases ldr
       · (try wp_auto)
@@ -829,7 +829,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOff
         tail_skip
     · -- data: the applier, in one critical section after the hook, or without writes
       iunfold isServerCI at Hsci
-      icases Hsci with ⟨#Hcif, #Hci, #Hinv⟩
+      icases Hsci with ⟨#Hcif, #Hci, #Hinv, -⟩
       have hpre : st.pending = false ∧ m.index = st.p + 1 ∧ uint.Z st.p < uint.Z m.index ∧
           uint.Z (ciEff γ st.k) < uint.Z m.index ∧ stLoaded γ st = st := ⟨Hp, hi, hlt, hce, hld⟩
       have hdata : m.data ≠ [] := by
@@ -1908,7 +1908,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
       wp_apply hL s fv.memberID as %ldr -
       · iframe Hmid Hlead
       iunfold isServerCI at Hsci
-      icases Hsci with ⟨#Hcif, #Hci, #Hinv⟩
+      icases Hsci with ⟨#Hcif, #Hci, #Hinv, -⟩
       imod skip_done γ st m.index Hp hi hlt $$ Hinv Hst with Hst
       cases ldr
       · (try wp_auto)
@@ -1930,7 +1930,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
         tail_skip
     · -- data: the applier, in one critical section after the hook, or without writes
       iunfold isServerCI at Hsci
-      icases Hsci with ⟨#Hcif, #Hci, #Hinv⟩
+      icases Hsci with ⟨#Hcif, #Hci, #Hinv, -⟩
       have hpre : st.pending = false ∧ m.index = st.p + 1 ∧ uint.Z st.p < uint.Z m.index ∧
           uint.Z (ciEff γ st.k) < uint.Z m.index ∧ stLoaded γ st = st := ⟨Hp, hi, hlt, hce, hld⟩
       have hdata : m.data ≠ [] := by

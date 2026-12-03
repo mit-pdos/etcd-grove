@@ -82,10 +82,13 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
 /-- `s.consistIndex` is the consistent index `ci`, with the protocol's invariant
-(persistent). -/
+(persistent). (bootstrap restart S4-A, 2026-12-02) The index keeps the pair predicate `srvCIP cl γ.reg
+γ.dn` (until then `srvCITriple0 cl`), and the server's boot has ended (`bootEnded`: what
+`applySnapshot`'s swap, `ci_swap_auR`, takes). -/
 def isServerCI (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster)
     (Rw : TRow GF := TRow.triv) : IProp GF :=
-  iprop(srvCIAddr s ↦□ ciIface ci ∗ isCI ci γ.ci (srvCITriple0 cl) ∗ inv applyN (consInv γ Rw))
+  iprop(srvCIAddr s ↦□ ciIface ci ∗ isCI ci γ.ci (srvCIP cl γ.reg γ.dn) ∗ inv applyN (consInv γ Rw) ∗
+    bootEnded γ)
 
 instance isServerCI_persistent (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (Rw : TRow GF) :
     Persistent (isServerCI (GF := GF) s γ ci cl Rw) := by
@@ -466,25 +469,28 @@ theorem rtMax_ne0 {rt r : w64} (h : rt ≠ W64 0 ∨ r ≠ W64 0) : rtMax rt r �
 
 /-- (keepfix (c) step 1) `applyAll`'s `s.consistIndex.SetRaftTerm(r)` (`server.go:991-993`), at the server's
 triple predicate: the mirror goes to `rtMax rt r`; the predicate survives, since its raft term only has to be
-non-zero. -/
+non-zero (S4-A: or the index is a boot index, `srvCIP`, whatever the raft term). -/
 theorem wp_ci_setRaftTerm (hR : consistentIndex.SetRaftTerm.spec (GF := GF) (hG := hG))
     (cl : Cluster) (γ : ApplyNames) (ci : Loc) (rt r : w64) :
     ⊢ ∀ Φ : val → IProp GF,
       (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex ∗
-      isCI ci γ.ci (srvCITriple0 cl) ∗ ciRaftTerm γ.ci rt) -∗
+      isCI ci γ.ci (srvCIP cl γ.reg γ.dn) ∗ ciRaftTerm γ.ci rt) -∗
       ▷ (ciRaftTerm γ.ci (rtMax rt r) -∗ Φ #()) -∗
       WP (App (Val (ci @!! go.GoType.PointerType consistentIndex.ty @!! go!"SetRaftTerm"))
         (Val #r)) {{ Φ }} := by
   iintro %Φ ⟨#Hpkg, #Hci, Hrt⟩ HΦ
-  iapply (hR ci γ.ci (srvCITriple0 cl) rt r) $$ [Hrt] HΦ
+  iapply (hR ci γ.ci (srvCIP cl γ.reg γ.dn) rt r) $$ [Hrt] HΦ
   iframe Hpkg Hci Hrt
   imodintro
   iintro %k %t #Hp
-  iunfold srvCITriple0 at Hp
-  icases Hp with ⟨#Hp, %Hne⟩
-  iunfold srvCITriple0
+  iunfold srvCIP at Hp
+  icases Hp with ⟨#Hp, (%Hne | #Hbi)⟩
+  · iunfold srvCIP
+    iframe Hp
+    ileft; ipureintro; exact rtMax_ne0 (Or.inl Hne)
+  iunfold srvCIP
   iframe Hp
-  ipureintro; exact rtMax_ne0 (Or.inl Hne)
+  iright; iexact Hbi
 
 end derived
 

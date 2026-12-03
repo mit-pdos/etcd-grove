@@ -41,7 +41,7 @@ theorem EtcdServer.snapshotIfNeededAndCompactRaftLog.wp_proofBatch
   intro s E γw γ ci b γr ep st ai at' cs a t x ms γs nk γp w TM ρ sa q γn γm rt hok hci hrel hsz
     hγn hpre hnsw
   wp_start as ⟨Hrtm, #Hsrv, #Hsd, #Hal, #Hsdir, #Hrmlb, #Hkv, #Hss, #Hsa, #HWP, #HWA, HSS, #Hfz, #Hecs, #Hft, #Hapl, Hai,
-    Hat, Hcs, Hst, Hbe, Happ, Hlr, HKV, Hwt, #Hwh, Htt⟩
+    Hat, Hcs, Hst, Hbe, Happ, Hlr, HKV, Hwt, #Hwh, Htt, #Hsup⟩
   ihave #Hsa' := Hsa
   iunfold isServerApplyAll at Hsa'
   icases Hsa' with ⟨%wt, %msc, %sc, -, -, -, -, #Hsc, -, ⟨%scu, #Hscu, %Hscub⟩, #Hinf,
@@ -69,7 +69,7 @@ theorem EtcdServer.snapshotIfNeededAndCompactRaftLog.wp_proofBatch
     iapply HΦ
     iframe Hrtm
     iexists st
-    iframe Hai Hat Hcs Hst Hbe Happ Hlr HKV Hwt Htt
+    iframe Hai Hat Hcs Hst Hbe Happ Hlr HKV Hwt Htt Hsup
     isplitl [Hd Hm Hf]
     · iunfold srvSnapState; iexists d, m, f; iframe Hd Hm Hf Hms
       isplitr
@@ -97,7 +97,7 @@ theorem EtcdServer.snapshotIfNeededAndCompactRaftLog.wp_proofBatch
       | (wp_apply hS s γ ci TM E ρ γr γw b ep st ai at' cs a t x true ms γs nk (W64 0) γp ua q γn γm rt
             hok hci hrel (by omega) hsz hγn hpre
             $$ [Hrtm Hd Hm Hf Hai Hat Hcs Hst Hbe Happ Hlr HKV Hwt Hwh Htt]
-          as ⟨Hrtm, %st', HSS, -, Hai, Hat, Hcs, Hst, Hbe, Happ, Hlr, HKV, Hwt, Htt, %hst'⟩
+          as ⟨Hrtm, %st', HSS, -, Hai, Hat, Hcs, Hst, Hbe, Happ, Hlr, HKV, Hwt, Htt, #Hsup', %hst'⟩
          · iframe #
            iframe Hrtm Hai Hat Hcs Hst Hbe Happ Hlr HKV Hwt Htt
            iunfold srvSnapState; iexists d, m, f; iframe Hd Hm Hf Hms Hslb
@@ -105,7 +105,7 @@ theorem EtcdServer.snapshotIfNeededAndCompactRaftLog.wp_proofBatch
       | (wp_apply hS s γ ci TM E ρ γr γw b ep st ai at' cs a t x false ms γs nk (W64 0) γp ua q γn γm rt
             hok hci hrel (by omega) hsz hγn hpre
             $$ [Hrtm Hd Hm Hf Hai Hat Hcs Hst Hbe Happ Hlr HKV Hwt Hwh Htt]
-          as ⟨Hrtm, %st', HSS, -, Hai, Hat, Hcs, Hst, Hbe, Happ, Hlr, HKV, Hwt, Htt, %hst'⟩
+          as ⟨Hrtm, %st', HSS, -, Hai, Hat, Hcs, Hst, Hbe, Happ, Hlr, HKV, Hwt, Htt, #Hsup', %hst'⟩
          · iframe #
            iframe Hrtm Hai Hat Hcs Hst Hbe Happ Hlr HKV Hwt Htt
            iunfold srvSnapState; iexists d, m, f; iframe Hd Hm Hf Hms Hslb
@@ -127,7 +127,7 @@ theorem EtcdServer.snapshotIfNeededAndCompactRaftLog.wp_proofBatch
     iapply HΦ
     iframe Hrtm
     iexists st'
-    iframe Hai Hat Hcs Hst Hbe Happ Hlr HKV Hfz Hwt Htt
+    iframe Hai Hat Hcs Hst Hbe Happ Hlr HKV Hfz Hwt Htt Hsup'
     isplitl [Hd Hm Hf]
     · iunfold srvSnapState; iexists d', m', f'; iframe Hd Hm Hf Hms
       isplitr

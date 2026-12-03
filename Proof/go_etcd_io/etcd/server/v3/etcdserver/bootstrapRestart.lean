@@ -54,7 +54,28 @@ last index at every prefix (otherwise `Save(hs{T1,C1}, ents 1..6)`, `SaveSnapsho
 variant with a dangling `SaveSnapshot(20@2)` inserted before `Save(C4)` (`/shared/tmp/r3-review/review.md` F1, Go
 test `TestR3EagerCommitLe`), which the eager fold's `walCommitLeFrom walFresh Hs`, the condition until then,
 admitted. The callers prove it from the durability invariant's `HistReadOk` (the stop at the whole history, a
-crash at its prefix), so it is a condition of this axiom that every caller discharges. -/
+crash at its prefix), so it is a condition of this axiom that every caller discharges.
+
+**The consistent index's rows** (bootstrap restart S4-A, 2026-12-02; reviewed by etcd-grove-03, #50
+7360750935). The post's index is at the pair predicate `srvCIP cl γA.reg γA.dn` (until then `srvCITriple0 cl`),
+which admits a pair at raft term `0` only when the index is a boot index, with the boot ended (`bootEnded γA`)
+and the protocol's names carrying the boot flag and dead count (`ApplyNames.bt`, `.dn`). Why it holds of Go:
+- every load of the index in `bootstrap` runs before `SetRaftTerm` (`bootstrap.go:273`, `:491`, `:629`), at
+  raft term `0`. Each reads the stored index of the backend `ci` names at the time, which is that backend's
+  opened index: the boot index.
+- a retired backend is closed before the swap that retires it (`recoverSnapshot`, `bootstrap.go:490`), and
+  `Close` waits for the backend's run loop (`backend.go:483-488`). No commit hook of a retired backend runs
+  after the swap, so the dead backends' mirrors are fixed.
+- after `bootstrap` returns, the only `SetBackend` is `applySnapshot`'s (`server.go:1083-1091`), which runs
+  after the boot has ended, and it is not a boot swap. The boot's end is the post's `bootEnded`.
+**The apply thread's state in a restart** (AR-9, 2026-12-02, the coordinator's decision, #50 7360985100;
+a weakening of the post). `bootOkR`'s `Hthr` is `∃ k, applyThread γA ⟨k, γA.m0.1, 0, false⟩` with
+`k = γA.m0.1 ∨ k = 0` and the load's supply `ciLoadSup` (until then `k = γA.m0.1` only). Why it holds of
+Go: a restart with a backend file reloads the index from it (`recoverSnapshot`: `ci.ConsistentIndex()` after the
+swap only `if beExist`), the loaded state `k = γA.m0.1`; one without swaps in the snapshot's backend and
+loads nothing, and nothing loads it before the apply loop, so `k = 0`, with the stored pair (`srvCIPair`)
+and the boot index (`bootIdx`) that the boot minted for its load. A fresh start's `bootOk` is unchanged.
+No statement changes beyond what `bootOk` and `bootOkR` carry. -/
 axiom bootstrap.wp_proofRestart : bootstrap.specRestart (GF := GF) (hG := hG)
 
 end proof

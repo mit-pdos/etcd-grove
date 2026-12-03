@@ -121,7 +121,8 @@ with `kvRunOn []`'s auth state named: `srvAuthSt0`). -/
 def applyBuiltC (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (b : GoInterface)
     (E : apply.AEnv GF) (γr : ReadNames) (ai₀ c₀ : w64) (x₀ : apply.ApplyKV) : IProp GF :=
   iprop(∃ (st₀ : ApplyState) (a t : w64) (f : Bool),
-    applyThread γ st₀ ∗ ⌜loopOk γ st₀ ai₀ ∧ c₀ = ciEff γ st₀.k⌝ ∗ applyBackend γ ci b ∗
+    -- (AR-9, 2026-12-02) loaded (`loopOkL`: a first start's `bootstrapBackend` loads the index)
+    applyThread γ st₀ ∗ ⌜loopOkL γ st₀ ai₀ ∧ c₀ = ciEff γ st₀.k⌝ ∗ applyBackend γ ci b ∗
     ciApplying ci a t ∗
     -- (keepfix (c)) the apply thread's mirror of the raft term field: 0 on a first start (`applyBuilt`'s)
     ciRaftTerm γ.ci (W64 0) ∗
@@ -179,7 +180,10 @@ def applyBuiltR (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (b : GoInterf
     revAuth E x₀.log ∗
     (∃ rd : GoFunc, lease.rdOwn (mvcc.api.mvccLeases E.γ) rd ∗ mvcc.api.mvccDeleter rd E.γ) ∗
     srvAppliedOwn γr g₀ ∗ appliedLogAt γr g₀ x₀.log ∗ kvRunM C.isOn γr ai₀ c₀ A₀ x₀ sa₀ ∗
-    srvRestM C.isOn E γr A₀ ∗ srvApRes s γr A₀ ∗ srvForceSnapAddr s ↦ f ∗ acTok C (ciEff γ st₀.k))
+    srvRestM C.isOn E γr A₀ ∗ srvApRes s γr A₀ ∗ srvForceSnapAddr s ↦ f ∗ acTok C (ciEff γ st₀.k) ∗
+    -- (AR-9, 2026-12-02) the consistent index's load supply, beside `loopOk`: a restart whose backend
+    -- `recoverSnapshot` made from the WAL's snapshot starts unloaded
+    ciLoadSup γr.raft.raft.cl γ st₀)
 
 /-- **The built restart form** (restart S4, 2026-11-12; `/shared/tmp/restart-s4/plan.md` §1.3, D1):
 `isServerBuiltC`'s start conjuncts at the restart point. `P`, the log raft handed before this
@@ -329,7 +333,9 @@ def srvRestartAtR (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (b : GoInte
     srvAppliedOwn γr g₀ ∗ appliedLogAt γr g₀ x₀.log ∗ kvRunM C.isOn γr ai₀ c₀ A₀ x₀ sa₀ ∗
     srvRestM C.isOn E γr A₀ ∗ srvApRes s γr A₀ ∗ srvForceSnapAddr s ↦ f ∗ acTok C (ciEff γ st₀.k) ∗
     -- (restart S6, CP2 route (C), 2026-11-13) at the ghost index `g₀` (until then Go's `ai`)
-    srvSnapOwn s ci E γr γ g₀)
+    srvSnapOwn s ci E γr γ g₀ ∗
+    -- (AR-9, 2026-12-02) the consistent index's load supply (`applyBuiltR`'s)
+    ciLoadSup γr.raft.raft.cl γ st₀)
 
 /-- **`isServerRunC`'s restart conjuncts** (R2d'a A9, Q24 (c), in the hub since swap batch 5,
 2026-11-07; restart S4, 2026-11-12, at any WAL snapshot index, `/shared/tmp/restart-s4/plan.md` §1.1,
@@ -631,8 +637,10 @@ theorem applyBuiltR_first (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (b 
   ihave Hrt' : iprop(∃ rt : w64, ciRaftTerm (GF := GF) γ.ci rt ∗ ⌜W64 0 ≠ W64 0 → rt ≠ W64 0⌝) $$ [Hrt]
   · iexists _; iframe Hrt; ipureintro; intro h; exact absurd rfl h
   iframe Hth Hbe Hca Hrt' Hlg Hbm Hrdk Hbo Hua Hra Hrd Hao Hal Hkr Hrest Hap Hfs Htok
-  ipureintro
-  exact ⟨Hok.1, by rw [← hc]; exact Hok.2, by simp⟩
+  isplitr
+  · ipureintro
+    exact ⟨loopOk_of_L Hok.1, by rw [← hc]; exact Hok.2, by simp⟩
+  iapply (ciLoadSup_of_loaded _ _ _ Hok.1.2.2)
 
 /-- **A first start's construction conjuncts give the built restart form** at `P = []` (restart S4):
 `Hsnap` (`rnSnapOnce` at `ai₀ = 0`), the tokens at `[]` and `applyBuiltC`, with `γn.a0 = []`. -/

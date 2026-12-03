@@ -365,7 +365,7 @@ theorem snap_isConsistentIndexer
     $$ []
   · iPkgInit
   iunfold isServerCI at HCI
-  icases HCI with ⟨-, #HisCI, #Hcons⟩
+  icases HCI with ⟨-, #HisCI, #Hcons, -⟩
   iunfold apply.isConsistentIndexer
   iexists ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex.ty, #ci⟩
   isplitr
@@ -381,7 +381,7 @@ theorem snap_isConsistentIndexer
   · iapply (wp_frame_step_l' (by rfl) Std.LawfulSet.subset_refl)
     iframe HΦ'
     icases Hpre with ⟨Hcst, Hcb, Hcrt⟩
-    iapply (wp_ci_get (Rw := TRow.triv) hCIg (srvCITriple0 cl) γ ci cb crt cst hcp) $$ [Hcst Hcb Hcrt]
+    iapply (wp_ci_get (Rw := TRow.triv) hCIg (srvCIP cl γ.reg γ.dn) γ ci cb crt cst hcp) $$ [Hcst Hcb Hcrt]
     · iframe Hcipkg Hcons HisCI; iframe Hcst Hcb Hcrt
       ileft; ipureintro; exact stLoaded_self_k0 γ cst hld
     iintro ⟨Hcst, Hcb, Hcrt⟩
