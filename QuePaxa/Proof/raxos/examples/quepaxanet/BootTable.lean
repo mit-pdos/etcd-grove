@@ -144,6 +144,7 @@ structure BootG (G : GoString → IProp GF) : Prop where
   e_google_golang_org_grpc_status : G pkg_id.google_golang_org.grpc.status = isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.status
   e_net_url : G pkg_id.net.url = isPkgInit (PROP := IProp GF) pkg_id.net.url
   e_google_golang_org_grpc_keepalive : G pkg_id.google_golang_org.grpc.keepalive = isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.keepalive
+  e_maps : G pkg_id.maps = isPkgInit (PROP := IProp GF) pkg_id.maps
   e_google_golang_org_grpc_attributes : G pkg_id.google_golang_org.grpc.attributes = isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.attributes
   e_google_golang_org_grpc_credentials : G pkg_id.google_golang_org.grpc.credentials = isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.credentials
   e_google_golang_org_grpc_metadata : G pkg_id.google_golang_org.grpc.metadata = isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.metadata
@@ -474,9 +475,13 @@ theorem wf_google_golang_org_grpc_keepalive {G : GoString → IProp GF} (h : Boo
     GetIsPkgInitProp pkg_id.google_golang_org.grpc.keepalive G :=
   And.intro h.e_google_golang_org_grpc_keepalive ⟨wf_time h, True.intro⟩
 
+theorem wf_maps {G : GoString → IProp GF} (h : BootG G) :
+    GetIsPkgInitProp pkg_id.maps G :=
+  And.intro h.e_maps ⟨wf_iter h, True.intro⟩
+
 theorem wf_google_golang_org_grpc_attributes {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.google_golang_org.grpc.attributes G :=
-  And.intro h.e_google_golang_org_grpc_attributes True.intro
+  And.intro h.e_google_golang_org_grpc_attributes ⟨wf_iter h, wf_maps h, True.intro⟩
 
 theorem wf_google_golang_org_grpc_credentials {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.google_golang_org.grpc.credentials G :=
@@ -987,10 +992,15 @@ theorem wfO_google_golang_org_grpc_keepalive {G : GoString → IProp GF} (h : Bo
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.google_golang_org.grpc.keepalive ∉ ownedPkgs) (hS _ hm))).trans
     h.e_google_golang_org_grpc_keepalive) ⟨wfO_time h S hS, True.intro⟩
 
+theorem wfO_maps {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
+    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.maps (gOff S G) :=
+  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.maps ∉ ownedPkgs) (hS _ hm))).trans
+    h.e_maps) ⟨wfO_iter h S hS, True.intro⟩
+
 theorem wfO_google_golang_org_grpc_attributes {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.google_golang_org.grpc.attributes (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.google_golang_org.grpc.attributes ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_google_golang_org_grpc_attributes) True.intro
+    h.e_google_golang_org_grpc_attributes) ⟨wfO_iter h S hS, wfO_maps h S hS, True.intro⟩
 
 theorem wfO_google_golang_org_grpc_credentials {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.google_golang_org.grpc.credentials (gOff S G) :=
