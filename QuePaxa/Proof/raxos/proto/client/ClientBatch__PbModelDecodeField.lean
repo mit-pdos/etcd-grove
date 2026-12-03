@@ -33,21 +33,6 @@ variable [sem : go.Semantics]
 variable [package_sem : raxos.proto.client.Assumptions]
 variable [models_lab.pbcodec.Assumptions]
 
-/-- A new empty message being decoded into, from its zero struct. -/
-theorem cbSingleDecSt_empty (p : Loc) (v : raxos.proto.client.ClientBatch_SingleMessage)
-    (h1 : v.Message' = []) (h2 : v.unknownFields' = slice.nil) (h3 : stateOk (clientMI 2) v.state') :
-    (p ↦ v : IProp GF) ⊢ cbSingleDecSt p cbSingleEmpty := by
-  iintro Hp
-  unfold cbSingleDecSt cbSingleEmpty
-  iexists v
-  iframe Hp
-  rw [h2]
-  isplitr
-  · ipureintro; exact ⟨h1, h3⟩
-  isplitr
-  · iapply ownSlice_nil
-  · iapply ownSliceCap_nil
-
 set_option goose.wp.extras true
 
 set_option maxHeartbeats 400000000 in

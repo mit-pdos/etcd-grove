@@ -489,6 +489,22 @@ theorem cbDecSt_empty (l : Loc) (v : raxos.proto.client.ClientBatch) (h1 : v.Sen
   · iapply ownSliceCap_nil
 
 
+open Iris.ProofMode in
+/-- A new empty message being decoded into, from its zero struct. -/
+theorem cbSingleDecSt_empty (p : Loc) (v : raxos.proto.client.ClientBatch_SingleMessage)
+    (h1 : v.Message' = []) (h2 : v.unknownFields' = slice.nil) (h3 : stateOk (clientMI 2) v.state') :
+    (p ↦ v : IProp GF) ⊢ cbSingleDecSt p cbSingleEmpty := by
+  iintro Hp
+  unfold cbSingleDecSt cbSingleEmpty
+  iexists v
+  iframe Hp
+  rw [h2]
+  isplitr
+  · ipureintro; exact ⟨h1, h3⟩
+  isplitr
+  · iapply ownSlice_nil
+  · iapply ownSliceCap_nil
+
 /-! ## The registered instance -/
 
 /-- **The store of a single message** (a fresh pointer to its struct). -/
