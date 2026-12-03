@@ -126,7 +126,7 @@ theorem raftpb.ConfChangeV2.PbModelSize.wp_proof
     wp_for HI
     by_cases hj : j < chs.length
     · obtain ⟨hc, h0, hsj, hw⟩ := rangeIdx_lt j sc.len Hsl.2 (by omega)
-      simp only [decide_eq_true hc, ↓reduceIte]
+      simp only [decide_eq_true hc, _root_.decide_true, ↓reduceIte]
       wp_auto
       simp only [h0, hc, _root_.and_self, ↓reduceIte]
       obtain ⟨x, hx⟩ : ∃ x, ls[j]? = some x := ⟨_, List.getElem?_eq_getElem (by omega)⟩
@@ -145,9 +145,13 @@ theorem raftpb.ConfChangeV2.PbModelSize.wp_proof
           obtain ⟨hc, hb⟩ := of_decide_eq_true hd
           simp only [ccsFreshIf, hf, ↓reduceIte]
           iapply Hfx
+          have hlt : ccsSize ch < 2 ^ 63 := Nat.lt_of_le_of_lt
+            (ccsSize_le_cc2Size ⟨tr, chs, ctx, u⟩ ch (List.mem_of_getElem? hch)) hb
           ipureintro
-          exact ⟨hc, rfl, Nat.lt_of_le_of_lt
-            (ccsSize_le_cc2Size ⟨tr, chs, ctx, u⟩ ch (List.mem_of_getElem? hch)) hb⟩
+          first
+            | exact hlt
+            | exact ⟨hc, by simp [hlt]⟩
+            | (exfalso; simp at hc)
         · simp only [ccsFreshIf, hf, Bool.false_eq_true, ↓reduceIte]; itrivial
       ihave Hfr := ccsFreshIf_take_succ fr ls chs j x ch hx hch $$ [$Hfr $Hfx]
       try wp_auto

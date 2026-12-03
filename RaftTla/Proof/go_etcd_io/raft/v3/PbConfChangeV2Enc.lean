@@ -98,7 +98,6 @@ theorem ccsFreshIf_take_full (fr : Bool) (ls : List Loc) (chs : List CCSC) (h : 
       [∗list] q;ch ∈ ls;chs, ccsFreshIf fr q ch := by
   have e1 : ls.take chs.length = ls := List.take_of_length_le (by omega)
   rw [e1, List.take_length]
-  exact .rfl
 
 /-- One more witness at the end of a loop's prefix. -/
 theorem ccsFreshIf_take_succ (fr : Bool) (ls : List Loc) (chs : List CCSC) (j : Nat) (x : Loc) (ch : CCSC)
@@ -331,13 +330,13 @@ theorem cc2Size_lt (c : CC2C) (h : ccSize (.v2 (c.transition.getD 0) (c.changes.
   rw [cc2EncC_length] at h1
   omega
 
-theorem nat_le_sum_of_mem : ∀ {l : List Nat} {x : Nat}, x ∈ l → x ≤ l.sum
+theorem ccs_le_sum_of_mem : ∀ {l : List Nat} {x : Nat}, x ∈ l → x ≤ l.sum
   | [], _, h => by cases h
   | a :: l, x, h => by
     simp only [List.sum_cons]
     rcases List.mem_cons.1 h with h | h
     · omega
-    · have := nat_le_sum_of_mem h; omega
+    · have := ccs_le_sum_of_mem h; omega
 
 /-- A change's size is at most the conf change's. -/
 theorem ccsSize_le_cc2Size (c : CC2C) (ch : CCSC) (h : ch ∈ c.changes) : ccsSize ch ≤ cc2Size c := by
@@ -346,7 +345,7 @@ theorem ccsSize_le_cc2Size (c : CC2C) (ch : CCSC) (h : ch ∈ c.changes) : ccsSi
   have : ccsSize ch ≤ (chs.map fun ch => 1 + varintSize (ccsSize ch) + ccsSize ch).sum := by
     have hm : (1 + varintSize (ccsSize ch) + ccsSize ch) ∈ chs.map fun ch => 1 + varintSize (ccsSize ch) + ccsSize ch :=
       List.mem_map.2 ⟨ch, h, rfl⟩
-    have := nat_le_sum_of_mem hm
+    have := ccs_le_sum_of_mem hm
     omega
   omega
 

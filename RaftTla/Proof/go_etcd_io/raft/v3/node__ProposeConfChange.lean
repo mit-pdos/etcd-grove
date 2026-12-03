@@ -186,6 +186,8 @@ private theorem node.wp_ProposeConfChange_impl
   intro n γ N id c o cc dq ctx cd Htr
   iintro %Φ ⟨#Hinit, #Hnode, #Hctx, Hcc, %Hmd, Hau⟩ HΦ
   obtain ⟨Ho, Hmd⟩ := Hmd
+  -- (the API's `Cluster.maxData γ` is its raft names' bound)
+  replace Hmd : ccSize cc + 64 ≤ γ.raft.maxData.getD (2 ^ 48) := Hmd
   ihave #HnodeA := Hnode
   iunfold isNode at Hnode
   icases Hnode with ⟨%γn, %Hf, #Hrn, -, #Hci, -⟩

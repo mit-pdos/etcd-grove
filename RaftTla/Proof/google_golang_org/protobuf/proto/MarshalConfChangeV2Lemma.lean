@@ -83,7 +83,7 @@ theorem proto.wp_MarshalCC2
   all_goals
     icases Hres with (⟨%He, Hb', Hcap', -⟩ | %Hbad)
     rotate_left
-    · exfalso; rw [hd] at Hbad; exact absurd Hbad.2.1 (by decide)
+    · exfalso; simp [hs] at Hbad
     subst He
     ihave Hm := cc2PtsCF_cc2PtsC p dq c _ $$ Hm
     wp_auto
