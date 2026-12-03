@@ -8,7 +8,7 @@ modules of `row3-reader/2026-11-28` (`8c61990f29`) onto `lean` (`dc0999fbb2`), t
 
 ## START HERE (handoff)
 
-**Current: § "CS-9" at the end ((B') in Lean; STOPPED on `(h.r, h.jr) ∈ h.R`), § "CS-8" (the crash-aware law in Lean), § "CS-7" (STOPPED: (B) needs (B')), § "CS-1" (the one-spec plan), § "TM-1" (state), § "T1-1" (the work and what is next).** (The bullets below are MG-1's, superseded.)
+**Current: § "T7-M" at the end (the lean merge STOPPED on a design conflict; options there), then § "CS-26". Older: § "CS-9" ((B') in Lean; STOPPED on `(h.r, h.jr) ∈ h.R`), § "CS-8" (the crash-aware law in Lean), § "CS-7" (STOPPED: (B) needs (B')), § "CS-1" (the one-spec plan), § "TM-1" (state), § "T1-1" (the work and what is next).** (The bullets below are MG-1's, superseded.)
 
 - Committed, checked (`etc/lean-check.py -a`, 0 errors): `crash/MemberGen.lean` (ported unchanged) and
   `crash/ClusterStartC.lean` (new: `memberPcD` and its pieces, moved verbatim from `MemberCrashBoot.lean`, and the
@@ -977,3 +977,84 @@ rejoins the graceful one at `bootLen`. Estimate: contract text + review 1 sessio
 (the restart construction, the apply thread's membership invariant, the transport's peer set), well over this
 brief's 40k. Recommendation: fix the contract's case 1 now (restore `bootLen ≤ i`: a pure strengthening of the
 pre, no proof breaks, since `bootstrapAtR_of_crash` already passes `bootLen ≤ i`), and schedule (2)-(3) with T4.
+
+## T7-M (2026-12-03, agent T7-M of etcd-grove-03): merge of lean STOPPED (design conflict); case 1 already on lean; (2)/(3) drafted
+
+**START HERE.**
+- **Branch unchanged in Lean** (still `0296050493` + this notes commit). GitHub lean fetched: `56a0d63b3a` (the newest).
+  `git merge` gave 9 conflicted files; 5 resolved mechanically (below), 4 are a **design conflict**, so the merge was
+  aborted (hard stop: resolving it needs a law/statement change or reworking lean's freshly proved restart core).
+  Partial resolution saved in `/shared/tmp/t7m/resolved/` (resolved files; `*.conflicted` = the 4 unresolved, with markers).
+  No build, no TCB run (nothing to build).
+- **The conflict.** Lean's S5 (`cdea77dc6b`, `50d9f51915`, `cd49763786`, `9958a19d4a`) *proved* `bootstrapCrashContract`
+  (`bootstrap.specCrashContract` by `bootstrap.wp_proofCrashContract`, server Link `wp_bootstrapCrashContract`, over the
+  Link hypotheses incl. `h_walReopenSrv : wal.Reopen.specSrv.law` (interim) and `h_tornObl : bootstrapBackend.tornObl`,
+  which `a8729b8f78` says is **false of Go**). It split it into `.kept`/`.recover`, took the area `a` as last binder
+  (our tie-7 shape) but with `srvFilesRTA … a ∗ (∃ qp, walAreaHeld a qp) ∗ srvTermPos ∗ srvRestartDirs ∗ snapDirInvH ∗
+  threadTok`, `M = ∅`, `D ≠ ∅` (case 2), B4, G13, G14, `snapOpensOk`; and **no `srvCrashRows` in the pre, no `Kw` relay
+  in the post** (`notes/bootstrap-restart-s5.md` "Brief items" 4: "CS-18 `Kw`: not implemented … stays a local
+  addition"). It **deleted `bootstrapAtR_of_crash`**, and `NewServer.wp_proofC`'s proved case now goes through the
+  graceful contract `#HbootG` (`bootstrapAtR_of_restart`), a new `specC` premise. Our `wp_proofArmC`/`srvKeepRaw_crashRow`
+  (CS-21..25) rest on `bootstrapAtR_of_crash … (srvCrashRows dd) (fun a a' => ⌜a' = a⌝ ∗ srvCrashRows dd a)`: the
+  crash keep needs the relay (the opened WAL's area = `a`, to get `walCrashTok (W := h.W)` and the spine back).
+- **Options (decision for etcd-grove-03 / S5's owner):** (A) keep our relay: add `srvCrashRows … a` to both cases' pre
+  (precondition strengthening) and `(Kw := fun a' => ⌜a' = a⌝ ∗ srvCrashRows cfg.DataDir' a)` to both posts, generalize
+  `wal.Reopen.specSrv.law` to `∀ Kw, walReopened a … ∗ <share> ∗ Kw a ⊢ |={⊤}=> wal.restartOk … Kw` (an interim-law
+  statement change: adds "the reopened WAL is at `a`", true of `walReopened`), and frame `Kw a` through lean's core
+  (`bootstrapRestartBranch.lean`, both cases; `BootRestartCore`). Check first that `srvCrashRows`' `osSpineDur jd
+  [member, snap] J` and `srvRestartDirs`' claims can coexist (else the pre is unsatisfiable). Then our producer
+  (`srvCrashImageAt`/crash law) must also give lean's new rows (`srvFilesRTA`, `walAreaHeld`, `srvTermPos` via
+  `srvTermPos_of_cluster.law`, `srvRestartDirs`, `snapDirInvH`, `threadTok`, `M = ∅`, `D ≠ ∅`, B4, G13): ~1 session
+  for the relay + 2-3 for the producer rows. (B) follow lean: the crash arm through `#HbootG`, with the relay added to
+  the graceful contract instead (same law change; the graceful producer gives `srvCrashRows` only from a crash image).
+- **Resolved mechanically (kept for the redo):** `Spec/…/bootstrapSnapshot.lean` (`∀ cfg (fresh) (R) (jm)`, `if fresh`
+  pre `dirFreshAt R … jm`, post `if fresh then onFs (∃ J, osSpineDur jm [snap] J) ∗ …`); its proof (`intro cfg fresh R jm
+  Hfits Hlen0`); `bootstrap.lean` (`hSnap cfg true a.R jm (fun _ => Hfits) Hlen`, `⟨#Hss, Hssp, …⟩`);
+  `bootstrapRestartBranch.lean` (`hSnap cfg false [] 0 …`, twice); `BootFsLaws.lean` (lean's form at `a.R`);
+  `InvRestart.lean` (both sides' new defs kept). STATUS.md / status-history merged clean by the drivers (20522 ≥ 20521).
+- **Task 2 (case 1, `bootLen ≤ i`): already on lean**, AR-11 (`γ.cl.bootLen ≤ uint.nat i` in `.kept`'s pure premise,
+  same text as recommended; "etcd-grove-03's fix landing on lean, the same text"). On lean the contract is a **proved
+  spec** (over Link laws), not an axiom. Nothing to change on the branch; it arrives with the merge. Packet §3 entry added.
+- **New finding (for S5's owner; not changed):** `bootClusterImageR.spec` (`Spec/…/bootClusterImageR.lean`, a `?` Link
+  law) quantifies over every `i` with no `boot.length ≤ uint.nat i`, and claims the buckets are `clusterImageOk` of
+  `(restModel 0 boot L).mem` (all boot members): at `i < bootLen` the buckets hold only the first `i` members (CS-26's
+  argument), so the law is false there. Fix: premise `boot.length ≤ uint.nat i` (weakens the law; the core uses it
+  only under `.kept`'s AR-11, so the proof keeps).
+- **(2) and (3), proposed text against lean's `.kept`** (not implemented): see § "T7-M: (2)/(3)" below.
+- Sorries on the branch: unchanged, 1 (`NewServerCrash.lean`, `wp_proofArmC`'s last bullet, `σ.commit < i ∨ i < bootLen`).
+
+### T7-M: (2)/(3)
+
+**(2) `bootstrapCrashContract.prefix`** (a third conjunct of `bootstrapCrashContract`): `.kept`'s text with these changes:
+`γ.cl.bootLen ≤ uint.nat i` replaced by `uint.nat i < γ.cl.bootLen`, and the post's `bootOkR … i L D M b` by
+`bootOkRP … i L D M b (memBoot (γ.boot.take (uint.nat i)))`, where `bootOkRP` is `bootOkR` with a membership `mb`:
+
+    -- in `bootOkRP` (copy of `bootOkR`, `InvRestart.lean`), the three rows that change:
+    ⌜… cv.ID' = id ∧ ps.Nodup ∧ W64 0 ∉ ps ∧ ps = (mb.toList.map Prod.fst).mergeSort (· ≤ ·) ∧ srvBootLogOk γ.vs γ.boot⌝
+      -- (dropped: `ps ≠ []`, `cv.ID' ∈ ps`, `γ.vs = ps`: at `i = 0` `Members()` is empty)
+    "#Hmembers" ∷ … ⌜ms.map Prod.snd = ps⌝ …                 -- unchanged text, `ps` now the prefix's ids
+    "Hmem" ∷ membership.clusterMem bc.cl' mb ∗               -- was `(restModel (W64 0) γ.boot L).mem`
+
+and the case's pre as `.kept`'s. `bootOkR = bootOkRP … ((restModel (W64 0) γ.boot L).mem)` at `bootLen ≤ i` (a lemma).
+Classification: **(c) internal obligation** for the contract (it is proved on lean: a new core case), but it rests on
+the core's laws, and `bootClusterImageR.spec` would need an `i < bootLen` form (`clusterImageOk … (memBoot (boot.take i))`)
+-- a `?` law, so a **(b)-class statement change** of a trusted law (needs a post), unless the R-B1/B6/B7 route
+(`recover-proof`) defines `memBucketsOk` first, making it a pure lemma. Also check Go before writing it: whether the
+restart path between `Finalize` and raft's replay dereferences `cl.Member(id)` (the local member absent at `i = 0`);
+if it does, that is an `issues/` candidate, not a contract case. Consumer side: `specRAtK`/`wp_proofRAt_keeps`
+generalized to `mb ⊆ memBoot γ.boot` (CS-26's estimate: 3-5 sessions: the restart construction, the apply thread's
+membership invariant `srvRestOwn`, rafthttp's peer set; `AddMember`'s add branch for a replayed boot entry).
+
+**(3) `σ.commit < bootLen`** (unsaved WAL): Go discards it (`wal/unsaved.go`, `bootstrap.go`'s `haveWAL` false after
+`Discard`) and runs the first start. Proposed: no contract case; instead the crash image gains `γ.cl.bootLen ≤ σ.commit`
+(a conjunct of `wal.crashImageR`'s facts) **if** T2 shows every crash image is past the first `Save`; it is not (a crash
+inside the first `NewServer` after `wal.Create`, B4), so the honest form is a separate arm of `specArmC`:
+
+    -- in `srvCrashImageAt_disk`'s split: a third outcome
+    ⌜σ.commit < γ.cl.bootLen⌝ ∗ <the fresh-arm resources: bootFs.memberDir … after `wal.Discard`> 
+
+with `NewServer`'s first-start construction (`specGAtA`) at the discarded directory. Classification: **(b)** -- it needs
+`wal.Discard`'s / `Unsaved`'s spec on crash files to give back the fresh member directory (`bootFs.dirFreshAt`), a new
+Go claim in the WAL laws (`h_walUnsavedFiles` is a `?` law), plus `specGAtA`'s pre at a data directory that is not
+fresh (the backend file may exist: `bootstrapBackend` at a first start takes `fileFree`). Estimate 2-4 sessions after
+the decision; B4 (packet §5) decides the producer.

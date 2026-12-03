@@ -294,6 +294,15 @@ supports, are recorded here and proceed).**
    (`_of_restart` converts to `srvFilesCH` and drops `P a = emp`); `wp_proofRAt` passes `Pw aw` to case 2 and drops
    `Kw aw` there too. Counts unchanged (370/0/89).
 
+**AR-11 / CS-26 (1), 2026-12-03 (agent T7-M; coordinator-E's standing approval, precondition strengthening; no post).**
+`bootstrapCrashContract`'s first case: `bootLen ≤ i` restored. Before (branch, `InvCrashImage.lean`):
+`⌜σ.b ≤ uint.nat i ∧ uint.nat i ≤ σ.commit ∧ walReadFacts σ ∧ γ.cl.bootLen ≤ σ.commit ∧ bootCfgOk cfg ∧ …⌝`. After
+(lean `56a0d63b3a`, `bootstrapCrashContract.kept`, AR-11, the same text this branch would have written):
+`⌜σ.b ≤ uint.nat i ∧ uint.nat i ≤ σ.commit ∧ walReadFacts σ ∧ γ.cl.bootLen ≤ σ.commit ∧ (σ.b = 0 → σ.base.term' = W64 0) ∧
+γ.cl.bootLen ≤ uint.nat i ∧ 0 < γ.cl.bootLen ∧ bootCfgOk cfg ∧ …⌝` (B4 and G13 are S5's own conjuncts). Already on lean
+(a proved spec there, `bootstrap.specCrashContract`); reaches this branch with the merge, which T7-M stopped on (handoff
+§ T7-M). Not used by any proof here before (the proved case already had `bootLen ≤ i`).
+
 ## 4. Recommendation
 
 **Route (c): no Go change now.** P4 (`member_crash_boot`) is proved over today's program from `specG_distK` (fixed, at
