@@ -421,3 +421,29 @@ spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/ResponseHeader__PbModelAppend.lean
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/ResponseHeader__PbModelSize.lean ResponseHeader.PbModelSize.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/mvccpb/KeyValue__PbModelAppend.lean mvccpb.KeyValue.PbModelAppend.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/mvccpb/KeyValue__PbModelSize.lean mvccpb.KeyValue.PbModelSize.spec 1
+# (#37 S4.3 batch A, branch pb37-s43a) the specs of the generated PbModelSize/PbModelAppend of etcdserverpb's
+# CompactionRequest, LeaseGrantRequest, LeaseRevokeRequest, DeleteRangeRequest (flat: no message field) and
+# CompactionResponse, LeaseRevokeResponse (one sub-message, Header): specs of the methods (proved), no other
+# caller but their PbCodecOk/PbOwnedOk proofs; S4.1's argument, unchanged: a flat type's frozen Size claims
+# nothing of a cached result without its witness and a flat recompute stores the exact size (its Append reads
+# no cache); the nested Size.spec refuses cached = true without the witness, whose sub-message witness covers
+# the one cache it reads (Header's); specOwned's cached calls read the owned level and the frozen Header under
+# its witness.
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/CompactionRequest__PbModelAppend.lean CompactionRequest.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/CompactionRequest__PbModelSize.lean CompactionRequest.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/CompactionRequest__PbModelSize.lean CompactionRequest.PbModelSize.specOwned 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/CompactionResponse__PbModelAppend.lean CompactionResponse.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/CompactionResponse__PbModelSize.lean CompactionResponse.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/CompactionResponse__PbModelSize.lean CompactionResponse.PbModelSize.specOwned 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/DeleteRangeRequest__PbModelAppend.lean DeleteRangeRequest.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/DeleteRangeRequest__PbModelSize.lean DeleteRangeRequest.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/DeleteRangeRequest__PbModelSize.lean DeleteRangeRequest.PbModelSize.specOwned 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseGrantRequest__PbModelAppend.lean LeaseGrantRequest.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseGrantRequest__PbModelSize.lean LeaseGrantRequest.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseGrantRequest__PbModelSize.lean LeaseGrantRequest.PbModelSize.specOwned 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseRevokeRequest__PbModelAppend.lean LeaseRevokeRequest.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseRevokeRequest__PbModelSize.lean LeaseRevokeRequest.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseRevokeRequest__PbModelSize.lean LeaseRevokeRequest.PbModelSize.specOwned 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseRevokeResponse__PbModelAppend.lean LeaseRevokeResponse.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseRevokeResponse__PbModelSize.lean LeaseRevokeResponse.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseRevokeResponse__PbModelSize.lean LeaseRevokeResponse.PbModelSize.specOwned 1
