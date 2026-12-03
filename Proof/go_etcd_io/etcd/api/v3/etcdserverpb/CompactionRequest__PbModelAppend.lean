@@ -71,7 +71,7 @@ theorem CompactionRequest.PbModelAppend.wp_proof
     first
       | (have hx : ¬ f1 = 0 := by assumption
          rw [if_neg hx])
-      | (simp only [show (W64 0 : w64) = 0 from rfl, ite_true])
+      | (try simp only [show (W64 0 : w64) = 0 from rfl, ite_true])
     simp only [Wire.FVal.payload, List.append_assoc, List.nil_append, List.append_nil, ite_true,
       ite_false, Bool.false_eq_true, show uint.nat (W64 1) = 1 from rfl]
     iframe

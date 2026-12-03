@@ -90,9 +90,11 @@ theorem CompactionRequest.PbModelDecodeField.wp_proof
          iexists _
          iframe Hl
          iframe
-         ipureintro
-         simp only [hxv] at Hs ⊢
-         simp_all)
+         try (ipureintro
+              first
+                | exact hxv
+                | (simp only [hxv] at Hs ⊢
+                   simp_all)))
     | -- any other record: skipped, kept in the unknown fields
       (have hnk : ¬ ((N = 1 ∨ N = 2) ∧ T = 0) := by
          intro h

@@ -66,7 +66,7 @@ theorem compactReqEnc_unfold (c : CompactReqC) :
       (if c.physical then Wire.tag 2 0 ++ varintEnc 1 else []) ++ c.uf := by
   have hx1 : (uint.nat c.revision = 0) ↔ c.revision = 0 := uint_nat_eq_zero c.revision
   unfold compactReqEnc compactReqRecs Wire.encode
-  simp only [Wire.encFields_append, List.append_assoc]
+  try simp only [Wire.encFields_append, List.append_assoc]
   unfold boolF varF
   cases c.physical <;> simp [Wire.encFields, Wire.record, Wire.FVal.wt, Wire.FVal.payload] <;>
     (repeat' split) <;> (try (exfalso; simp_all; done)) <;>

@@ -79,10 +79,9 @@ theorem CompactionRequest.PbModelMergeFrom.wp_proof :
     first
       | (have hx : ¬ f1 = 0 := by assumption
          rw [if_neg hx])
-      | (simp only [show (W64 0 : w64) = 0 from rfl, ite_true])
+      | (try simp only [show (W64 0 : w64) = 0 from rfl, ite_true])
     iframe
-    ipureintro
-    simp_all
+    try (ipureintro; simp_all)
 
 end proof
 
