@@ -37,7 +37,7 @@ read_Read__LinearizableReadNotify: context_ErrDone
 read_NewRead: read_newNotifier read_Read__LinearizableReadNotify
 read_Read__LinearizableReadLoop: traceutil_EnsureTrace read_newNotifier read_Read__requestCurrentIndex read_isStopped read_notifier__notify traceutil_Trace__Step traceutil_Trace__AddField strconv_FormatUint traceutil_Trace__LogAllStepsIfLong
 # traceutil, proved (unit P1b): the callees of the functions above; `context.WithValue` is an axiom
-# (`LogWithStepThreshold` proved since traceutil-log, 2026-11-23, over the axiom `rand.Int31`).
+# (`LogWithStepThreshold` proved since traceutil-log, 2026-11-23, over `rand.Int31`, Perennial's proof since 2026-12-03).
 traceutil_Get: traceutil_TODO
 traceutil_TODO:
 traceutil_Trace__updateFieldIfExist:

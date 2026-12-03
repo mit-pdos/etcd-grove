@@ -66,6 +66,18 @@ One entry per defect, newest first, in this format:
   statement text changes.
 - **Decision.** #81 7370012615 (b), under the standing rule (the lead's task to helper d6). Applied (helper d6,
   branch `grpc-d4/2026-12-03`).
+## 2026-12-03: `rand.Int31.spec` (`Spec/math/rand/Int31.lean`) -- precondition `True` becomes `isPkgInit pkg_id.math.rand`
+
+- **Spec.** `Spec/math/rand/Int31.lean`, `rand.Int31.spec` (no `SpecPlan/` counterpart).
+- **Defect.** None in the statement's content; the trust-boundary axiom with precondition `True` is
+  replaced by Perennial's proof (`math.rand.wp_Int31`), whose precondition is the package's `isPkgInit`
+  (the invariant of the global generator, `isInit`).
+- **Evidence.** Perennial's `Spec/math/rand/Int31.lean`; rand-retire's `e275f6293b` (2026-11-24, not landed).
+- **Proposed change.** The precondition gains `isPkgInit (PROP := IProp GF) pkg_id.math.rand`; the post is
+  unchanged. Its one caller, `traceutil.Trace.logInfo`, gets it from `traceutil`'s `isPkgInit`
+  (`iPkgInit`: `math/rand` is an import); `logInfo`'s spec is unchanged.
+- **Decision.** Applied (branch `ax-small3/2026-12-03`): retires a trust-boundary axiom, weakens no post.
+
 ## 2026-12-03: `bootClusterImageR.spec` false at a prefix image, `i < boot.length` (#34 bootstrap restart S6, G12b)
 
 - **Spec.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootClusterImageR.lean` (the `?` law G12) and
