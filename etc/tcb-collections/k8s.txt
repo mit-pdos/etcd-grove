@@ -16,7 +16,6 @@ axiom conversion.EnforcePtr.wp_proof
 axiom encoding.json.Marshal.wp_proof
 axiom endpoint.RequiresCredentials.wp_proof
 axiom grpc.ClientConn.Invoke.wp_proof
-axiom grpc.NewClient.wp_proof
 axiom grpc.WithKeepaliveParams.wp_proof
 axiom klog.Errorf.wp_proof
 axiom klog.Verbose.InfoS.wp_proof
@@ -51,6 +50,7 @@ axiom reflect.Value.Len.wp_proof
 axiom reflect.Value.Set.wp_proof
 axiom reflect.rtype.String.wp_proof
 axiom strings.SplitN.wp_proof
+axiom strings.ToLower.wp_proof
 axiom tracing.Span.AddEvent.wp_proof
 axiom tracing.Span.End.wp_proof
 axiom tracing.Start.wp_proof

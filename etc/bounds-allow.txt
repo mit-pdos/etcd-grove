@@ -279,6 +279,9 @@ spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/k8s/dist/newKubeClient
 # (#81 group D, 2026-12-03) grpc's `ClientConn` owns `cc.mu`: its invariant (`connMuInv`) holds the reader tokens the
 # guard's allocation made (notes/bounds-plan.md: the owner's stock; the readers' bound is group C's).
 stock ^Proof/google_golang_org/grpc/InvDial\.lean$ decl=^connMuInv$
+# (#81 nc2, 2026-12-03) ... and `NewClient`'s proof allocates that invariant (`grpcConnRdN`), with the tokens
+# `init_RWMutex` made: the owner's own allocation of its stock.
+stock ^Proof/google_golang_org/grpc/NewClient\.lean$ decl=^grpc\.NewClient\.wp_proof$
 # (bootstrap restart S5, 2026-12-03) `bootNewPostIn`: the backend constructor's post `backend.newPostK` (its
 # baselined match in `InvNew.lean`), restated with the tracked buckets idle (`rbOwnIn`) for what
 # `bootstrappedCluster.Finalize` leaves: the same slots passed along, not counted again.
