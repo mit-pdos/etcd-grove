@@ -8,12 +8,12 @@ model; the pattern of `PbRecord.lean`).
   unknown fields of both levels. Its model is `SnapshotMetadataM` (`WalSnapC.model`: what the getters
   read, a nil conf state as the zero one).
 - `walSnapRoC l c`: a frozen `*walpb.Snapshot` holding exactly `c` (field-wise persistent points-tos, its
-  conf state frozen too, `walCsRoC`), each level's hidden fields (`state`, `sizeCache`,
-  `unknownFields`) in an invariant (`snapHidden`, `walCsHidden`: the shape of raft's `pbMsg`, which
-  the part cannot import; **at C6** the conf state the server passes is raft's own snapshot
-  metadata's, `storage.go:62-66` `ConfState: snap.Metadata.GetConfState()`, whose hidden fields are in
-  raft's `pbMsg raftpb.ConfState` invariant: `walCsHidden` must then be that one, as it is word for
-  word, at `csSchema`, `pbSchemaOf raftpb.ConfState`).
+  conf state frozen too, `walCsRoC`), each level's hidden fields raft's `pbMsg` (`snapHidden` =
+  `pbMsg walpb.Snapshot`, `walCsHidden` = `pbMsg raftpb.ConfState`: `state` and `sizeCache` in the
+  protobuf invariant, the unknown fields frozen beside it; the conf state the server passes is raft's
+  own snapshot metadata's, `storage.go:62-66` `ConfState: snap.Metadata.GetConfState()`). Until
+  2026-12-03 `snapHidden` was an invariant of its own holding the unknown fields too
+  (`notes/axiom-review/walsnap-uf-frozen.md`).
 - `snapOwnC l c`: the decoded object, owned whole (as `recOwnC`): what `proto.Unmarshal` leaves.
 - **The encoder is a transparent Lean function** (`WalEnc.snapEnc`), the decoder `snapDecode` opaque.
 
@@ -84,12 +84,27 @@ variable [sem : go.Semantics]
 
 /-! ## The frozen object -/
 
-/-- **The hidden fields of a `*walpb.Snapshot`** (as `recHidden`). -/
-def snapHidden (l : Loc) (uf : List w8) : IProp GF :=
-  iprop(inv (nroot.@"protobuf") iprop(∃ (st : google_golang_org.protobuf.internal.impl.MessageState)
-      (sc : w32) (us : GoSlice),
-    l.[walpb.Snapshot, go!"state"] ↦ st ∗ l.[walpb.Snapshot, go!"sizeCache"] ↦ sc ∗
-      l.[walpb.Snapshot, go!"unknownFields"] ↦ us ∗ us ↦* uf) ∗ ⌜ufWire walSnapSchema uf⌝)
+/-- **`walpb.Snapshot`'s Go type, for raft's `pbMsg`** (its schema `walSnapSchema`, `pbSchemaOf`). -/
+instance : PbGoType walpb.Snapshot := ⟨walpb.Snapshot.ty⟩
+
+/-- **The size cache's carrier at `walpb.Snapshot`: never there** (`pbLevelCellsFalse`, as raft's
+`ConfState`, `SnapshotMetadata`, `Snapshot` and `Message`): the flag of `snapHidden`'s invariant is never
+set. A real carrier must hold the nested conf state's cells too (a cached `PbModelSize` reads its cache),
+whose raft carrier is `False` as well. -/
+instance pbLevelCells_walSnapshot : PbLevelCells GF walpb.Snapshot := pbLevelCellsFalse _
+
+theorem pbSchemaOf_walSnapshot : pbSchemaOf walpb.Snapshot.ty = walSnapSchema := by
+  unfold pbSchemaOf raftpb.Entry.ty raftpb.Message.ty raftpb.Snapshot.ty raftpb.SnapshotMetadata.ty
+    raftpb.ConfState.ty raftpb.HardState.ty raftpb.ConfChange.ty raftpb.ConfChangeSingle.ty
+    raftpb.ConfChangeV2.ty walpb.Record.ty walpb.Snapshot.ty
+  simp
+
+/-- **The hidden fields of a `*walpb.Snapshot`**: raft's `pbMsg walpb.Snapshot` (`state` and `sizeCache`
+in the protobuf invariant with the size cache's flag, never set at this type; the unknown fields frozen
+beside it, valid at `walSnapSchema`). Until 2026-12-03 an invariant of its own holding the unknown fields
+too, which no method could read (`notes/decisions.md`, "walpb's `snapHidden` as raft's `pbMsg`"; the
+no-writer check: `notes/axiom-review/walsnap-uf-frozen.md`). -/
+def snapHidden (l : Loc) (uf : List w8) : IProp GF := pbMsg walpb.Snapshot l uf
 
 /-- **The hidden fields of a `*raftpb.ConfState`**: raft's `pbMsg raftpb.ConfState` (since 2026-12-03, when
 `pbMsg` gained the size cache's flag; until then its text word for word, at `csSchema`; see the file
@@ -98,6 +113,26 @@ def walCsHidden (l : Loc) (uf : List w8) : IProp GF := pbMsg raftpb.ConfState l 
 
 instance snapHidden_persistent (l : Loc) (uf : List w8) :
     Persistent (snapHidden (GF := GF) l uf) := by unfold snapHidden; infer_instance
+
+/-- A frozen snapshot's unknown fields are valid at `walSnapSchema`. -/
+theorem snapHidden_uf (l : Loc) (uf : List w8) :
+    snapHidden (GF := GF) l uf ⊢ ⌜ufWire walSnapSchema uf⌝ := by
+  unfold snapHidden
+  have h := pbMsg_ufWire (GF := GF) walpb.Snapshot l uf
+  rwa [show PbGoType.goTy walpb.Snapshot = walpb.Snapshot.ty from rfl, pbSchemaOf_walSnapshot] at h
+
+/-- **Freezing a snapshot's hidden fields** (once, after its last write): `state` and `sizeCache` into
+the protobuf invariant, the unknown fields persisted. -/
+theorem snapHidden_alloc (l : Loc) (st : google_golang_org.protobuf.internal.impl.MessageState)
+    (sc : w32) (us : GoSlice) (uf : List w8) (E : CoPset) (huf : ufWire walSnapSchema uf) :
+    ⊢ (l.[walpb.Snapshot, go!"state"] ↦ st : IProp GF) -∗ l.[walpb.Snapshot, go!"sizeCache"] ↦ sc -∗
+      l.[walpb.Snapshot, go!"unknownFields"] ↦ us -∗ us ↦* uf ={E}=∗ snapHidden l uf := by
+  iintro H1 H2 H3 H4
+  unfold snapHidden
+  iapply (pbMsg_alloc walpb.Snapshot l st sc us uf E
+    (by rw [show PbGoType.goTy walpb.Snapshot = walpb.Snapshot.ty from rfl, pbSchemaOf_walSnapshot]
+        exact huf))
+  iframe
 instance walCsHidden_persistent (l : Loc) (uf : List w8) :
     Persistent (walCsHidden (GF := GF) l uf) := by unfold walCsHidden; infer_instance
 
@@ -171,8 +206,9 @@ theorem snapRoC_ne (l : Loc) (c : WalSnapC) : walSnapRoC (GF := GF) l c ⊢ ⌜l
 /-- A frozen snapshot's unknown fields are valid at both levels. -/
 theorem snapRoC_uf (l : Loc) (c : WalSnapC) :
     walSnapRoC (GF := GF) l c ⊢ ⌜∀ p ∈ c.levels, ufWire p.1 p.2⌝ := by
-  unfold walSnapRoC snapHidden
-  iintro ⟨%pi, %pt, %pc, -, -, -, -, -, -, Hc, -, %Hu⟩
+  unfold walSnapRoC
+  iintro ⟨%pi, %pt, %pc, -, -, -, -, -, -, Hc, Hh⟩
+  ihave %Hu := snapHidden_uf _ _ $$ Hh
   rcases hc : c.confState with _ | cs
   · iclear Hc
     ipureintro

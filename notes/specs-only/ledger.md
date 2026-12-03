@@ -8,6 +8,30 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-03: walpb's `snapHidden` becomes raft's `pbMsg walpb.Snapshot` (the unknown fields frozen beside the invariant), so `walpb.Snapshot`'s encoder methods can be specified (#37 S3d, helper pb37-h-snaphid)
+
+- **Spec.** `Proof/go_etcd_io/etcd/server/v3/storage/wal/walpb/PbSnapshot.lean` (`snapHidden`, inside `walSnapRoC`,
+  hence `walSnapAt`, `walSnapIdTerm`, `walSnapsAt` and the registered `pbSnapC`'s `roC`: the vocabulary of the WAL's
+  snapshot specs, `SaveSnapshot`, `ValidSnapshotEntries`, `openAtIndex`, `proto.CloneWalSnap`,
+  `pbutil.MustMarshalMessage.specWalSnap`, ...). No SpecPlan counterpart.
+- **Defect.** `snapHidden l uf` kept the unknown fields inside its invariant at full ownership (`unknownFields ↦ us
+  ∗ us ↦* uf`), so no method could read them (a slice load is not atomic): the generated `PbModelSize`
+  (`len(m.unknownFields)`), `PbModelAppend` (`append(b, m.unknownFields...)`) and `PbModelMergeFrom` of a frozen
+  `walpb.Snapshot` were unprovable (helper pb37-h-msgenc's notes).
+- **Evidence.** The no-writer check `notes/axiom-review/walsnap-uf-frozen.md` (no Go code writes a handed-out
+  `walpb.Snapshot`'s unknown fields; the claim it supports is that of raft's `pbMsg`, reviewed in
+  `notes/axiom-review/pbmsg-uf-frozen.md`); the five methods' proofs over the new form.
+- **Change.** `snapHidden := pbMsg walpb.Snapshot` (new instances `PbGoType walpb.Snapshot` and
+  `pbLevelCells_walSnapshot := pbLevelCellsFalse _`: the size cache's flag never set, as raft's `ConfState`'s;
+  `pbSchemaOf_walSnapshot`), with `snapHidden_uf`/`snapHidden_alloc` for its users. Every statement written over it
+  keeps its text; the six proofs that froze a snapshot (`snapOwnC_freeze`, `walSnapAt_lit`, `walSnapAt_storageLit`,
+  `walSnapIdTerm_litO`/`_litF`, the WAL tester's `SnapAu`/`RestartAu` literals) allocate it by `snapHidden_alloc`.
+  New specs: `walpb.Snapshot.PbModelSize`/`PbModelAppend`/`PbModelMergeFrom`/`PbModelClone`/`PbModelIsNil`
+  (`Spec/go_etcd_io/etcd/server/v3/storage/wal/walpb/`, over `PbSnapshotEnc.lean`).
+- **Decision.** Brief of helper pb37-h-snaphid (the pb37 lead; coordinator-E's condition for the change of raft's
+  `pbMsg`, a no-writer check recorded in a review note, applied here): a definition change, no statement's text
+  changed, no axiom's text changed.
+
 ## 2026-12-03: raftpb `HardState.PbModelSize` leaves the hard state fresh, a cached call of a fresh one returns the size, and its size premise moves into its post (#37 S5, helper pb37-h-hscar)
 
 - **Spec.** `Spec/go_etcd_io/raft/v3/raftpb/HardState__PbModelSize.lean` (a theorem, linked in the WAL's

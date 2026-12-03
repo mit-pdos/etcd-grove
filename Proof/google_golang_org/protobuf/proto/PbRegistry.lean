@@ -28,8 +28,9 @@ cached append the encoding) is restated from the three cached axioms it replaced
 (`recFresh`, a flag in `recHidden`'s invariant), and at `raftpb.Entry` and `raftpb.HardState` (`entFresh`,
 `hsFresh`: the flag in raft's `pbMsg`, whose carrier these types have, `PbLevelCells.lean`; `HardState`'s
 since 2026-12-03). **It cannot be defined at the other registered types yet**: `raftpb.Message` (its
-`pbMsg` carrier is `False`: the flag is never set), `walpb.Snapshot` (`snapHidden`) and QuePaxa's
-`ClientBatch` (`cbHidden`), whose invariants leave the `sizeCache` unconstrained. The cached
+`pbMsg` carrier is `False`: the flag is never set), `walpb.Snapshot` (`snapHidden`, raft's `pbMsg` with a
+`False` carrier too since 2026-12-03) and QuePaxa's `ClientBatch` (`cbHidden`), whose invariants leave the
+`sizeCache` unconstrained. The cached
 `PbModelSize(true)` reads the top level's own cache, so even a type with no message field was in this set
 until it had a carrier (`HardState`, until 2026-12-03): a GooseLang term that opened its invariant and
 stored a wrong cache would refute the cached size (and, at `Message`, the cached append's `err = nil`).

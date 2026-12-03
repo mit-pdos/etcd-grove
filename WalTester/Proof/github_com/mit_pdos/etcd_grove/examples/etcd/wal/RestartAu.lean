@@ -353,26 +353,19 @@ theorem walSnapIdTerm_lit (l pi pt : Loc) (st : google_golang_org.protobuf.inter
   ipersist ConfState
   ipersist Hi
   ipersist Ht
-  imod inv_alloc (nroot.@"protobuf") ⊤ (iprop(∃ (st : google_golang_org.protobuf.internal.impl.MessageState)
-      (sc : w32) (us : GoSlice),
-    l.[walpb.Snapshot, go!"state"] ↦ st ∗ l.[walpb.Snapshot, go!"sizeCache"] ↦ sc ∗
-      l.[walpb.Snapshot, go!"unknownFields"] ↦ us ∗ us ↦* ([] : List w8))) $$ [state sizeCache unknownFields]
+  ihave Hnil := ownSlice_nil (V := w8) (GF := GF) (DFrac.own 1)
+  imod snapHidden_alloc l st sc slice.nil [] ⊤ (ufWire_nil _) $$ state sizeCache unknownFields Hnil
     with #Hinv
-  · inext
-    iexists st, sc, slice.nil
-    iframe
-    iapply ownSlice_nil
   imodintro
   iunfold walSnapIdTerm
   iexists (⟨some x, some y, none, []⟩ : WalSnapC)
   isplitl
   · iunfold walSnapRoC
     iexists pi, pt, null
-    simp only [recCell, walCsOptRoC, snapHidden]
+    simp only [recCell, walCsOptRoC]
     isplitr
     · ipureintro; exact Hln
     iframe #
-    ipureintro; exact ufWire_nil _
   ipureintro
   rfl
 

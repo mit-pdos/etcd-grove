@@ -25,9 +25,9 @@ At a registered type whose `PbCodecOk` is proved, the witness is the type's own 
 in its hidden-field invariant `recHidden`, which ties the cache to the frozen fields' size once a
 recomputing `PbModelSize` has set it), and `raftpb.Entry`'s `entFresh` (the same flag in raft's `pbMsg`,
 `InvPbCore.lean`, with `Entry`'s carrier, `PbLevelCells.lean`). At the other registered types it is
-what `pbRegistryOk` claims exists, true of Go by the argument below; carriers for `HardState` and
-`Message` in raft's `pbMsg` (theirs are `False` for now) and flags in `snapHidden` and QuePaxa's
-`cbHidden` make it provable there (`notes/decisions.md`, "raft's `pbMsg` with a size-cache flag": the
+what `pbRegistryOk` claims exists, true of Go by the argument below; carriers for `Message` and
+`walpb.Snapshot` in raft's `pbMsg` (theirs are `False` for now; `snapHidden` is `pbMsg walpb.Snapshot`
+since 2026-12-03) and a flag in QuePaxa's `cbHidden` make it provable there (`notes/decisions.md`, "raft's `pbMsg` with a size-cache flag": the
 design and what is left).
 
 **Why freshness, once reached, is forever (the global argument).** Fix a frozen message and one of its
