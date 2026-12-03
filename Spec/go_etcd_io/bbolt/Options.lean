@@ -130,6 +130,24 @@ def optsSyncs (v : go_etcd_io.bbolt.Options) : Prop :=
 def optsAtSyncs (l : Loc) (dq : DFrac) (o : OptsM) : IProp GF :=
   iprop(∃ v : go_etcd_io.bbolt.Options, l ↦{dq} v ∗ ⌜optsVal v o ∧ optsSyncs v⌝)
 
+/-- (KC-15, 2026-12-02) `optsAtNoErr`, and, when `sy`, options that sync: `NoSync` and `NoGrowSync` off
+(`Open.spec` then gives `boltSyncs`). At `sy = false` it is `optsAtNoErr` (`optsAtNoErr_S`, `optsAtNoErrS_drop`). -/
+def optsAtNoErrS (l : Loc) (dq : DFrac) (o : OptsM) (sy : Bool) : IProp GF :=
+  iprop(∃ v : go_etcd_io.bbolt.Options, l ↦{dq} v ∗
+    ⌜optsVal v o ∧ optsNoErr v ∧ (sy = true → v.NoSync' = false ∧ v.NoGrowSync' = false)⌝)
+
+theorem optsAtNoErr_S (l : Loc) (dq : DFrac) (o : OptsM) :
+    optsAtNoErr (GF := GF) l dq o ⊢ optsAtNoErrS l dq o false := by
+  unfold optsAtNoErr optsAtNoErrS
+  iintro ⟨%v, Hv, %h⟩
+  iexists v; iframe Hv; ipureintro; exact ⟨h.1, h.2, fun h => by cases h⟩
+
+theorem optsAtNoErrS_drop (l : Loc) (dq : DFrac) (o : OptsM) (sy : Bool) :
+    optsAtNoErrS (GF := GF) l dq o sy ⊢ optsAtNoErr l dq o := by
+  unfold optsAtNoErr optsAtNoErrS
+  iintro ⟨%v, Hv, %h⟩
+  iexists v; iframe Hv; ipureintro; exact ⟨h.1, h.2.1⟩
+
 theorem optsAtNoErr_optsAt (l : Loc) (dq : DFrac) (o : OptsM) :
     optsAtNoErr (GF := GF) l dq o ⊢ optsAt l dq o := by
   unfold optsAtNoErr optsAt

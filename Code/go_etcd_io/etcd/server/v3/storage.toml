@@ -1,8 +1,8 @@
 # Types and names only: function and method bodies are axiomatized, except the server's backend
 # hooks (hooks.go: `BackendHooks`, `NewBackendHooks`, `OnPreCommitUnsafe`, `SetConfState`) and
 # (D22 S-f, 2026-10-19) `OpenSnapshotBackend` (backend.go: the received snapshot's db file renamed
-# onto the backend's path and opened), with bodies; `OpenBackend` (its goroutine may panic: bbolt's
-# `Open` failing) stays names only, an axiom.
+# onto the backend's path and opened), with bodies; (KC-14, 2026-12-02) `OpenBackend` too (until then
+# names only, an axiom: its goroutine could panic, bbolt's `Open` failing).
 # `backend` for the struct `BackendQuota` (a field of the apply package's capped applier);
 # `raftpb` and `semver` for the interface `Storage` (the raft wrapper's WAL), whose methods'
 # signatures name them (otherwise an axiomatized type); `sync`, `zap`, `cindex`, `schema` and
@@ -28,7 +28,10 @@ translate = ["!*", "NewBackendHooks", "BackendHooks.OnPreCommitUnsafe", "Backend
   # (bootstrap restart S4-A, 2026-12-02, #34) backend.go's `RecoverSnapshotBackend` (the restart's
   # choice between the old backend and the snapshot's), with its body, over `schema.ReadConsistentIndex`,
   # the backend's `Close`, `snap.New` and `OpenSnapshotBackend`
-  "RecoverSnapshotBackend"]
+  "RecoverSnapshotBackend",
+  # (KC-14, 2026-12-02) `OpenBackend` and its `newBackend`, with bodies: since S3e `backend.New` has no
+  # panic under `dbOpenOk = True`, so the goroutine provably does not panic (the axiom retired)
+  "OpenBackend", "newBackend"]
 imports = ["!*", "sync", "github.com/dustin/go-humanize",
   "github.com/prometheus/client_golang/prometheus", "go.uber.org/zap", "google.golang.org/protobuf/proto", "fmt", "os",
   "go.etcd.io/etcd/server/v3/config", "go.etcd.io/etcd/server/v3/etcdserver/api/snap",
@@ -39,7 +42,9 @@ imports = ["!*", "sync", "github.com/dustin/go-humanize",
   # (etcdstorage, 2026-11-20) for the quota's `Cost` (the request types and `RequestOp`'s getters)
   "go.etcd.io/etcd/api/v3/etcdserverpb",
   # (pin e94f33b50, 2026-11-25) `OpenSnapshotBackend`'s `filepath.Dir` and `syncDir`'s `fileutil`
-  "path/filepath", "go.etcd.io/etcd/client/pkg/v3/fileutil"]
+  "path/filepath", "go.etcd.io/etcd/client/pkg/v3/fileutil",
+  # (KC-14) `OpenBackend`'s timer and `newBackend`'s feature gate
+  "time", "go.etcd.io/etcd/server/v3/features"]
 
 # translate the definitions of all type declarations goose supports
 translate_types = true
