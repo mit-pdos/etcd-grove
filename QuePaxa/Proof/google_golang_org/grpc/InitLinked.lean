@@ -174,8 +174,8 @@ theorem wp_initialize'_lb [HasExt reflectExt]
   wp_apply (_root_.Perennial.google_golang_org.grpc.encoding.proto.wp_initialize'_lb _ Hinit.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd21⟩
   wp_apply (_root_.Perennial.google_golang_org.grpc.encoding.wp_initialize'_lb _ Hinit.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd20⟩
   wp_apply (_root_.Perennial.google_golang_org.grpc.resolver.dns.wp_initialize'_lb _ Hinit.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd19⟩
-  wp_apply (_root_.Perennial.google_golang_org.grpc.internal.resolver.unix.wp_initialize'_lb _ Hinit.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd18⟩
-  wp_apply (_root_.Perennial.google_golang_org.grpc.internal.resolver.passthrough.wp_initialize'_lb _ Hinit.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd17⟩
+  wp_apply (_root_.Perennial.google_golang_org.grpc.internal.resolver.unix.wp_initialize'_done _ Hinit.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd18, #Hlb18⟩
+  wp_apply (_root_.Perennial.google_golang_org.grpc.internal.resolver.passthrough.wp_initialize'_done _ Hinit.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd17, #Hlb17⟩
   wp_apply (_root_.Perennial.google_golang_org.grpc.resolver.wp_initialize'_lb _ Hinit.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd16⟩
   wp_apply (_root_.Perennial.google_golang_org.grpc.keepalive.wp_initialize'_lb _ Hinit.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd15⟩
   wp_apply (_root_.Perennial.google_golang_org.grpc.internal.wp_initialize'_lb _ Hinit.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd14⟩
@@ -282,7 +282,7 @@ theorem wp_initialize'_lb [HasExt reflectExt]
   try wp_auto
   -- translated initializer of logger))
   try wp_auto
-  wp_apply (EtcdGrove.grpclog.Component.wp_proof (hG := hG) _ _ _) $$ [Hown] as %llogger ⟨Hown, -⟩
+  wp_apply (EtcdGrove.grpclog.Component.wp_proof (hG := hG) _ _ _) $$ [Hown] as %llogger ⟨Hown, %Hllogger⟩
   · iframe Hown; try iexact Hd44
   try wp_auto
   -- translated initializer of defaultServerOptions))
@@ -378,10 +378,20 @@ theorem wp_initialize'_lb [HasExt reflectExt]
   -- translated initializer of _root_.Perennial.google_golang_org.grpc.internal.FromOutgoingContextRaw))
   -- translated initializer of _root_.Perennial.context.DeadlineExceeded))
   -- translated initializer of _root_.Perennial.context.Canceled))
+  ihave #Hptf : (_root_.Perennial.go_etcd_io.etcd.cache.v3.google_golang_org.grpc.resolver.passthroughInit (hG := hG) : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Hd17
+  imod (EtcdGrove.grpcResolver.resolver_freeze _ _) $$ Hptf Hlb17 Hlb18 Hown with ⟨Hown, #Hreg⟩
   ipersist HEnableTracing
+  ipersist Hlogger
   ipersist HmetadataFromOutgoingContextRaw
   ipersist HglobalServerOptions
   ipersist HdefaultServerOptions
+  ipersist HglobalDialOptions
+  ipersist HglobalPerTargetDialOptions
+  ipersist HerrNoTransportSecurity
+  ipersist HerrTransportCredsAndBundle
+  ipersist HerrNoTransportCredsInBundle
+  ipersist HerrTransportCredentialsMissing
   iframe Hown
   imodintro
   isplitr
@@ -393,6 +403,14 @@ theorem wp_initialize'_lb [HasExt reflectExt]
   try unfold _root_.Perennial.go_etcd_io.etcd.cache.v3.grpcInit
   try iframe HEnableTracing
   iframe HmetadataFromOutgoingContextRaw HglobalServerOptions
+  iframe HglobalDialOptions HglobalPerTargetDialOptions
+  iframe Hreg
+  isplitl [Hlogger]
+  · obtain ⟨plogger, Hpl⟩ := Hllogger
+    rw [Hpl]; iexists plogger; iexact Hlogger
+  isplitl [HerrNoTransportSecurity HerrTransportCredsAndBundle HerrNoTransportCredsInBundle HerrTransportCredentialsMissing]
+  · iexists xerrNoTransportSecurity, xerrTransportCredsAndBundle, xerrNoTransportCredsInBundle, xerrTransportCredentialsMissing
+    iframe HerrNoTransportSecurity HerrTransportCredsAndBundle HerrNoTransportCredsInBundle HerrTransportCredentialsMissing
   iexists _; iframe HdefaultServerOptions
   ipureintro
   unfold _root_.Perennial.go_etcd_io.etcd.cache.v3.grpcDefaultSrvOpts

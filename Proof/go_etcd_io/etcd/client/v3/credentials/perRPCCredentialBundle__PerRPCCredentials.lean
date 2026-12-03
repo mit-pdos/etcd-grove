@@ -35,10 +35,12 @@ theorem credentials.perRPCCredentialBundle.PerRPCCredentials.wp_proof
   wp_auto
   iapply HΦ
   unfold perRPCCredsOk
+  iexists ⟨go_etcd_io.etcd.client.v3.credentials.perRPCCredential.ty.PointerType, #rc⟩
+  isplitr
+  · ipureintro; rfl
   isplit
   · iintro !> %ctx %sl %R %Ψ !> ⟨%HR, HR⟩ HΨ
     subst HR
-    wp_auto
     wp_apply wp_GetRequestMetadata rc P ctx sl $$ [$Hinv $HR] as %mp %err ⟨HR, %Herr, %cm, Hm, #Hq⟩
     iapply HΨ
     iframe HR
@@ -59,7 +61,6 @@ theorem credentials.perRPCCredentialBundle.PerRPCCredentials.wp_proof
     imodintro
     iexact Hq
   · iintro !> !> %Ψ - HΨ
-    wp_auto
     wp_apply wp_RequireTransportSecurity rc as %bt -
     iapply HΨ; ipureintro; trivial
 

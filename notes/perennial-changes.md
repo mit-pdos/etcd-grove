@@ -5372,3 +5372,32 @@ Perennial's `GooseLang/NotCrashed.lean` beside `wp_atomic_nc`.
   `grpc.toml` excludes the import (`"!math/rand/v2"`).
 - **Proposed change (Perennial, goose):** a names-only generic function's signature uses its
   constraint or `go.any` for type parameters, or the function is left out of the table.
+### goose: an alias of an imported alias is spelled out, not named (2026-12-03, pb37-h-pbfix)
+
+- **What.** `protoadapt.MessageV2 = proto.Message` (itself `= protoreflect.ProtoMessage`) translates to
+  `MessageV2.ty := go.GoType.Named go!"google.golang.org/protobuf/reflect/protoreflect.ProtoMessage" []`, while
+  `proto.Message.ty := protoreflect.ProtoMessage.ty` (irreducible). The two are equal, but the instances
+  (`TypeAssumptions`, the allocation's) are keyed on `ProtoMessage.ty`, so `wp_auto` makes no progress on
+  `GoAlloc MessageV2.ty`.
+- **Workaround here:** `protoadapt.MessageV2Of.wp_proof` rewrites `MessageV2.ty = proto.Message.ty` (proved by
+  unfolding) before stepping.
+- **Proposed change (Perennial, goose):** an alias whose target is a named type of another package translates to
+  that package's `<T>.ty` (as `proto.Message`'s does), whatever chain of aliases leads there.
+
+### Package init: no run-time read of a cell an initializer wrote through an init-time invariant (2026-12-03, #81 group D stage 3)
+
+- **What.** `resolver`'s registry map and `grpclog/internal`'s logger cells live in init-time invariants
+  (`Proof/runtime/InitInv.lean`), which only a holder of `ownGoState` (a package initializer) can open. Run-time
+  code reads them:
+  - `grpc.NewClient` → `getResolver` → `resolver.Get` reads the registry;
+  - `logger.Infof` → `grpclog.InfoDepth` reads the logger cells.
+  Freezing the cells into persistent points-tos would make an inserter (`passthrough`'s and `unix`'s `init`) refute a
+  "frozen" state. That needs "my package is not initialized yet", and the init lemmas carry only lower bounds
+  (`ownInitLb`, `wp_package_init_lb`).
+- **Workaround here:** none. `grpc.NewClient` stays an axiom.
+  `/shared/tmp/zeldovich-proving-3/grpc/d7/REGISTRY.md` has the options.
+- **Proposed change (Perennial `Golang/Theory/Pkg.lean`, or this repository's `PkgInit.lean` plus `etc/gen-init.py`):**
+  - an init body learns `σ !! self = some false`;
+  - an import's `wp_initialize'_lb` preserves the entries of the packages it does not reach, and returns its own
+    entry `true`.
+  Then an importer's initializer (grpc's) can freeze a registry its imports filled.

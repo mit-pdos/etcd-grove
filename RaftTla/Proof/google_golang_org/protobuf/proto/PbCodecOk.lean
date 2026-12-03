@@ -77,7 +77,8 @@ def PbFreshOk (I : PbTypeC GF) (fresh : Loc → I.data.C → IProp GF) : Prop :=
   -- `PbModelAppend(b, true)`
   (∀ (l : Loc) (c : I.data.C) (b : GoSlice) (bs : List w8),
     I.data.marshals (I.data.modelOf c) → bs.length + I.data.size c < 2 ^ 48 →
-    {{ I.data.roC l c ∗ fresh l c ∗ b ↦* bs ∗ ownSliceCap w8 b (DFrac.own 1) }}
+    {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ I.data.roC l c ∗ fresh l c ∗ b ↦* bs ∗
+        ownSliceCap w8 b (DFrac.own 1) }}
       (App (App (Val (l @!! go.GoType.PointerType I.data.ty @!! go!"PbModelAppend")) (Val #b))
         (Val #true))
     {{ (b' : GoSlice), RET (PairV #b' #(GoInterface.nil));

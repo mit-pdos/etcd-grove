@@ -1846,14 +1846,44 @@ constants (until then a goose `[[skip]]`).''')
 assert '(W1,\n2026-11-26)' in _G['doc']
 _G['alloc_types']['defaultServerOptions'] = 'google_golang_org.grpc.serverOptions'
 _G['before']['defaultServerOptions'] = ['try wp_auto']
+# (#81 group D stage 3, 2026-12-03) and `globalDialOptions`, `globalPerTargetDialOptions` (nil, no
+# initializer; written only by the closures in `internal`'s write-only hooks), read by `NewClient`
 _G['finish'] = (['ipersist HEnableTracing', 'ipersist HmetadataFromOutgoingContextRaw',
-                 'ipersist HglobalServerOptions', 'ipersist HdefaultServerOptions'] + FIN_PRE +
+                 'ipersist HglobalServerOptions', 'ipersist HdefaultServerOptions',
+                 'ipersist HglobalDialOptions', 'ipersist HglobalPerTargetDialOptions',
+                 'ipersist HerrNoTransportSecurity', 'ipersist HerrTransportCredsAndBundle',
+                 'ipersist HerrNoTransportCredsInBundle', 'ipersist HerrTransportCredentialsMissing'] + FIN_PRE +
                 # (the fact's first conjunct may be split off by FIN_PRE's `try (isplitl []; …)`)
                 [f'try unfold {_CB}.grpcInit', 'try iframe HEnableTracing',
                  'iframe HmetadataFromOutgoingContextRaw HglobalServerOptions',
+                 'iframe HglobalDialOptions HglobalPerTargetDialOptions', 'iframe Hreg',
+                 'isplitl [HerrNoTransportSecurity HerrTransportCredsAndBundle HerrNoTransportCredsInBundle '
+                 'HerrTransportCredentialsMissing]',
+                 '· iexists xerrNoTransportSecurity, xerrTransportCredsAndBundle, xerrNoTransportCredsInBundle, '
+                 'xerrTransportCredentialsMissing',
+                 '  iframe HerrNoTransportSecurity HerrTransportCredsAndBundle HerrNoTransportCredsInBundle '
+                 'HerrTransportCredentialsMissing',
                  'iexists _; iframe HdefaultServerOptions', 'ipureintro',
                  f'unfold {_CB}.grpcDefaultSrvOpts',
                  'refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> rfl'])
+
+# (#81 grpc registry, 2026-12-03) grpc's initializer freezes `resolver`'s registry, after its imports
+# `internal/resolver/passthrough` and `unix` (called through their `_done` forms: lower bounds of them
+# initialized), and its fact gains the frozen map (`resolverRegistry`, `regFrozen`), which `NewClient` reads
+_G['doc'] = _G['doc'].replace('''Its fact (`grpcInit`, `cache/v3/Base.lean`): `EnableTracing` holds `false` for good;''',
+    '''Its fact (`grpcInit`, `cache/v3/Base.lean`): `EnableTracing` holds `false` for good; (#81 grpc
+registry, 2026-12-03) `resolver`'s registry is frozen (`resolverRegistry`, `regFrozen`): its initializer
+calls `internal/resolver/passthrough`'s and `unix`'s through their `_done` forms and, at its end, takes the
+map out of `resolver`'s init-time invariant for good (`resolver_freeze`);''')
+assert '(#81 grpc\nregistry' in _G['doc']
+_G['done_imports'] = ['google_golang_org.grpc.internal.resolver.passthrough',
+                      'google_golang_org.grpc.internal.resolver.unix']
+_G['imports'].append('Proof.google_golang_org.grpc.resolver.Registry')
+_G['finish'] = [
+    f'ihave #Hptf : ({_CB}.google_golang_org.grpc.resolver.passthroughInit (hG := hG) : IProp GF) $$ []',
+    '· iapply isPkgInit_access $$ {Hd:google_golang_org.grpc.internal.resolver.passthrough}',
+    'imod (EtcdGrove.grpcResolver.resolver_freeze _ _) $$ Hptf {Hlb:google_golang_org.grpc.internal.resolver.passthrough} '
+    '{Hlb:google_golang_org.grpc.internal.resolver.unix} Hown with ⟨Hown, #Hreg⟩'] + _G['finish']
 
 # (sweep repairs 1, B5, 2026-11-08) the default gate's registration: `features`' `init`
 SPECIAL['k8s_io.apiserver.pkg.features'] = dict(
@@ -4242,6 +4272,8 @@ other variables with initializers are goose `[[skip]]`s (literals), the rest nam
     imports=['Proof.google_golang_org.grpc.internal.Hooks', 'Proof.google_golang_org.grpc.internal.FromOutRaw'],
     finish=_hook_alloc_steps('GoInterface', _GI_ANY) + _hook_alloc_steps('GoFunc', _GI_FUNC)
         + ['imod (EtcdGrove.grpcInternal.fromOutRaw_alloc (hG := hG) _) $$ HFromOutgoingContextRaw with #CFromOutRaw']
+        # (#81 group D stage 3, 2026-12-03) `UserSetDefaultScheme` holds `false` for good (`NewClient` reads it)
+        + ['ipersist HUserSetDefaultScheme']
         + FIN_PRE[:6] + ['try imodintro',
                          f'unfold {_GI_BASE}.internalInit {_GI_BASE}.hooksAny {_GI_BASE}.hooksFunc',
                          f'simp only [{_GI_BASE}.hookCells]', 'iframe #', 'try (imodintro; itrivial)'],
@@ -4459,6 +4491,22 @@ for _p in ['google_golang_org.grpc', 'google_golang_org.grpc.credentials', 'goog
     _c.setdefault('imports', []).append('Proof.google_golang_org.grpc.grpclog.Component')
     if 'doc' in _c:
         _c['doc'] = _c['doc'].rstrip('.') + '; it ' + _LOGGER_DOC + '.'
+# (#81 nc, 2026-12-03) grpc's fact gains its `logger` cell, read-only for good: a `*componentData`
+# (`Component`'s result; nothing writes `logger` after its initializer), which `NewClient` reads
+# (`logger.Infof`, a no-op in the grpc model: `models/grpc/grpclog/component.go`)
+_G = SPECIAL['google_golang_org.grpc']
+_G['before']['logger'] = [x.replace('as %llogger ⟨Hown, -⟩', 'as %llogger ⟨Hown, %Hllogger⟩')
+                          for x in _G['before']['logger']]
+assert any('%Hllogger' in x for x in _G['before']['logger'])
+_i = _G['finish'].index('iframe Hreg')
+_G['finish'][_i + 1:_i + 1] = ['isplitl [Hlogger]',
+                               '· obtain ⟨plogger, Hpl⟩ := Hllogger',
+                               '  rw [Hpl]; iexists plogger; iexact Hlogger']
+_j = _G['finish'].index('ipersist HEnableTracing')
+_G['finish'][_j + 1:_j + 1] = ['ipersist Hlogger']
+_G['doc'] = _G['doc'].replace('''`resolver`'s registry is frozen''', '''(#81 nc, 2026-12-03) `logger` holds a
+`*componentData` (`Component`'s result), read-only for good; `resolver`'s registry is frozen''')
+assert '(#81 nc, 2026-12-03) `logger`' in _G['doc']
 # (grpc-model, 2026-12-02, #81 G0, decision (i) of 7361614500) grpc's `internal/binarylog`, names only, its
 # two init axioms INTERIM; (env80, 2026-12-02, #80 + binarylog (d), decision R1) its initializer translated
 # with its bodies and proved on the path where the environment does not set `GRPC_BINARY_LOG_FILTER`
@@ -5501,37 +5549,63 @@ init-time invariant (`initInv`), for `Register`, which package initializers call
 `internal/resolver/passthrough` and `unix`). Its initializer allocates its two variables and runs their
 translated initializers (`m = make(map[string]Builder)`, `defaultScheme = "passthrough"`,
 `resolver.go:38-43`), after initializing its imports."""
-SPECIAL['google_golang_org.grpc.resolver']['imports'] = ['Proof.google_golang_org.grpc.internal.Hooks']
+SPECIAL['google_golang_org.grpc.resolver']['imports'] = ['Proof.google_golang_org.grpc.internal.Hooks',
+                                                         'Proof.google_golang_org.grpc.resolver.Registry']
+# (#81 grpc registry, 2026-12-03) the invariant's resource is `regR` (open, `γW` whole at `false`)
+SPECIAL['google_golang_org.grpc.resolver']['doc'] += """ (#81 grpc registry, 2026-12-03) The invariant's
+resource is `regR` (`regR_alloc`: open, nothing registered), which grpc's initializer freezes."""
 SPECIAL['google_golang_org.grpc.resolver']['finish'] = [
     'ipersist Hm',
+    'imod (EtcdGrove.grpcResolver.regR_alloc mb) $$ Hmb with ⟨%γW, HRr⟩',
     f'imod (EtcdGrove.grpcInternal.initInv_alloc (hG := hG) {_GRS}.mapN ⊤ '
-    'iprop(∃ M : GMap GoString GoInterface, (mb ↦$ M : IProp GF))) $$ [Hmb] with ⟨%γR, #HR⟩',
-    '· inext; iexists _; iexact Hmb'] + FIN_PRE[:6] + [
-    'try imodintro', f'unfold {_GRS}.resolverInit', 'iexists mb, γR', 'iframe #']
+    f'({_GRS}.regR mb γW)) $$ [HRr] with ⟨%γR, #HR⟩',
+    '· inext; iexact HRr'] + FIN_PRE[:6] + [
+    'try imodintro', f'unfold {_GRS}.resolverInit', 'iexists mb, γR, γW', 'iframe #']
 
 
-def resolver_register_steps(n):
-    """An `init`'s `resolver.Register(b)`: its insert in `m`, through `resolver`'s init-time invariant."""
-    return [f'ihave #Hrs : ({_GRS}.resolverInit (hG := hG) : IProp GF) $$ []',
-            '· iapply isPkgInit_access $$ {Hd:google_golang_org.grpc.resolver}',
-            f'unfold {_GRS}.resolverInit',
-            'icases Hrs with ⟨%mpr, %γR, #Hmr, #HR⟩'] + [
-            'try wp_auto',
-            'wp_alloc_anon',
-            'try wp_auto', 'wp_func_call', 'wp_call', 'try wp_auto',
-            'try wp_method_call', 'try wp_auto', 'try simp only [_root_.Perennial.google_golang_org.grpc.internal.resolver.passthrough.scheme]', 'try wp_auto',
-            'wp_apply (EtcdGrove.grpcInternal.wp_initMap_insert (V := GoInterface) _ go.string _ _ _ _ _ _) $$ [HR Hown] as Hown',
-            '· iframe HR Hown'] * n + ['try wp_auto']
+def resolver_register_steps(p, inserts):
+    """An `init`'s `resolver.Register(b)`s: each an insert in `m`, through `resolver`'s init-time
+    invariant (`regR`; #81 grpc registry, 2026-12-03: the package `p` runs knowing it is not initialized,
+    which refutes the frozen state). `inserts`: each insert's lemma and its arguments after `hself`."""
+    st = f'pkg_id.google_golang_org.grpc.internal.resolver.{p}'
+    out = [f'ihave #Hrs : ({_GRS}.resolverInit (hG := hG) : IProp GF) $$ []',
+           '· iapply isPkgInit_access $$ {Hd:google_golang_org.grpc.resolver}',
+           f'unfold {_GRS}.resolverInit',
+           'icases Hrs with ⟨%mpr, %γR, %γW, #Hmr, #HR⟩']
+    for lemma, args, pat in inserts:
+        out += ['try wp_auto',
+                'wp_alloc_anon',
+                'try wp_auto', 'wp_func_call', 'wp_call', 'try wp_auto',
+                'try wp_method_call', 'try wp_auto', 'try simp only [_root_.Perennial.google_golang_org.grpc.internal.resolver.passthrough.scheme]', 'try wp_auto',
+                f'wp_apply (EtcdGrove.grpcResolver.{lemma} {st} (by mem_tac) _ _ _ {args} _ _) $$ [HR Hown] as {pat}',
+                '· iframe HR Hown']
+    return out + ['try wp_auto']
 
 
-for _p, _b, n in [('passthrough', 'passthroughBuilder', 1), ('unix', 'builder', 2)]:
-    SPECIAL[f'google_golang_org.grpc.internal.resolver.{_p}'] = dict(
-        doc=f"""Its fact is `True`. Its initializer initializes its import (`resolver`) and runs its translated
-`init` function (grpc-model, 2026-12-02, #81 G0), `resolver.Register(&{_b}{{}})`, whose insert in
-`resolver`'s registry goes through `resolver`'s init-time invariant (`wp_initMap_insert`).""",
-        imports=['Proof.google_golang_org.grpc.internal.Hooks'],
-        after={'init.«0»': resolver_register_steps(n)},
-    )
+SPECIAL['google_golang_org.grpc.internal.resolver.passthrough'] = dict(
+    doc="""Its fact (`passthroughInit`, `cache/v3/Base.lean`; #81 grpc registry, 2026-12-03, until then `True`):
+its builder is registered. Its initializer initializes its import (`resolver`) and runs its translated
+`init` function (grpc-model, 2026-12-02, #81 G0), `resolver.Register(&passthroughBuilder{})`, whose insert in
+`resolver`'s registry goes through `resolver`'s init-time invariant (`wp_reg_insert_pt`), knowing its own
+package is not initialized (`wp_package_init_lb_self`: the registry is not frozen yet).""",
+    imports=['Proof.google_golang_org.grpc.internal.Hooks', 'Proof.google_golang_org.grpc.resolver.Registry'],
+    self_off=True,
+    after={'init.«0»': resolver_register_steps('passthrough', [('wp_reg_insert_pt', '_ ⟨_, rfl⟩', '⟨Hown, #HW⟩')])},
+    # the fact: the registry invariant's `γW`, discarded by the insert (no update after the body: no `wp_fupd`)
+    fupd=False,
+    finish=['iframe Hown', 'isplitr', '· ipureintro', '  exact isPanic_intoVal _', 'is_pkg_init_finish',
+            f'try unfold {_GRS}.passthroughInit', 'imodintro', 'iexists mpr, γR, γW', 'iframe #'],
+)
+SPECIAL['google_golang_org.grpc.internal.resolver.unix'] = dict(
+    doc="""Its fact is `True`. Its initializer initializes its imports and runs its translated `init` function
+(grpc-model, 2026-12-02, #81 G0), `resolver.Register(&builder{scheme: unixScheme})` and the same at
+`unixAbstractScheme`, whose inserts in `resolver`'s registry go through `resolver`'s init-time invariant
+(`wp_reg_insert_other`), knowing its own package is not initialized (`wp_package_init_lb_self`: the
+registry is not frozen yet; #81 grpc registry, 2026-12-03).""",
+    imports=['Proof.google_golang_org.grpc.internal.Hooks', 'Proof.google_golang_org.grpc.resolver.Registry'],
+    self_off=True,
+    after={'init.«0»': resolver_register_steps('unix', [('wp_reg_insert_other', '_ _ ⟨by decide, by decide⟩', 'Hown')] * 2)},
+)
 
 
 def plain(ns):
@@ -5840,9 +5914,9 @@ def ext_shared(q):
     return code_module(q).startswith('Perennial.')
 
 
-def lb_term(q, hin):
+def lb_term(q, hin, g='_'):
     """A proof of `∀ σ0, {{ ownInitLb g σ0 }} q.initialize' #() {{ ... }}` (`hin`: its
-    `GetIsPkgInitProp`)."""
+    `GetIsPkgInitProp`; `g`: the table, `_` to infer it)."""
     assert q not in ASSUMED, q
     if external(q):
         if ext_shared(q):
@@ -5851,8 +5925,8 @@ def lb_term(q, hin):
             EXT_RECORD[q] = code_module(q)
             _EXT_CALL.add(q)
         return (f'(EtcdGrove.initLb_of_spec pkg_id.{q} _root_.Perennial.{q}.initialize\'\n'
-                f'      EtcdGrove.ExternalInit.{ext_ctor(q)} {init_thm(q)} _ {hin})')
-    return f'(_root_.Perennial.{q}.wp_initialize\'_lb _ {hin})'
+                f'      EtcdGrove.ExternalInit.{ext_ctor(q)} {init_thm(q)} {g} {hin})')
+    return f'(_root_.Perennial.{q}.wp_initialize\'_lb {g} {hin})'
 
 
 def pkginfo_imports(p):
@@ -6258,7 +6332,21 @@ def _gen(p, cfg=None):
     body_L = f'EtcdGrove.regResL (GF := GF) {qs_lit(body_rl)}' if form == 'self' else \
         'EtcdGrove.regResL (GF := GF) regQs'
     st = f'pkg_id.{p}'
-    if form == 'lb':
+    self_off = cfg.get('self_off', False)
+    if form == 'lb' and self_off:
+        # (#81 grpc registry, 2026-12-03) the body knows its own package is not initialized (its
+        # imports called at `pkgInitOff [p] g`), and the caller learns it is initialized
+        A('theorem wp_initialize\'_done (get_is_pkg_init : GoString → IProp GF)')
+        A(f'    (Hinit : GetIsPkgInitProp {st} get_is_pkg_init) (σ0 : GMap GoString Bool) :')
+        A('    {{ EtcdGrove.ownInitLb get_is_pkg_init σ0 }}')
+        A(f'      (App (Val initialize\') (Val #()))')
+        A('    {{ RET #(); EtcdGrove.ownInitLb get_is_pkg_init σ0 ∗')
+        A(f'        isPkgInit (PROP := IProp GF) {st} ∗ ownGoStateLb (GMap.singleton {st} true) }}}} := by')
+        A('  wp_start as Hown')
+        A('  iapply EtcdGrove.wp_package_init_lb_self (heq := Hinit.1) $$ [Hown] HΦ')
+        A('  iframe Hown')
+        A('  iintro Hown')
+    elif form == 'lb':
         A('theorem wp_initialize\'_lb (get_is_pkg_init : GoString → IProp GF)')
         A(f'    (Hinit : GetIsPkgInitProp {st} get_is_pkg_init) (σ0 : GMap GoString Bool) :')
         A('    {{ EtcdGrove.ownInitLb get_is_pkg_init σ0 }}')
@@ -6295,12 +6383,12 @@ def _gen(p, cfg=None):
             A('  iframe Hown')
             A('  iintro Hown')
     A('  wp_auto')
-    if 'finish' in cfg:
+    if 'finish' in cfg and cfg.get('fupd', True):
         A('  iapply wp_fupd')
 
     def hdsub(l):
         # `{Hd:<pkg>}`: the name of the import's fact, by its position among the imports
-        return re.sub(r'\{Hd:([\w.]+)\}', lambda m: f'Hd{pk.index(m.group(1)) + 1}', l)
+        return re.sub(r'\{(Hd|Hlb):([\w.]+)\}', lambda m: f'{m.group(1)}{pk.index(m.group(2)) + 1}', l)
     before = dict(cfg.get('before', {}))
     for kind, x in items:
         if kind in ('initfn', 'opaqueinitfn'):
@@ -6314,7 +6402,12 @@ def _gen(p, cfg=None):
             idx = pk.index(x) + 1
             hin = f'Hinit{".2" * idx}.1'
             xrl = [] if (external(x) or x in ASSUMED) else res_list(x)
-            if form == 'lb':
+            if form == 'lb' and self_off:
+                A(f'  wp_apply {lb_term(x, f"(by solve_pkg_init_off {hin})", f"(pkgInitOff [{st}] get_is_pkg_init)")} _ $$ Hown as ⟨Hown, #Hd{idx}⟩')
+            elif form == 'lb' and x in cfg.get('done_imports', ()):
+                # (#81 grpc registry) an import called through its `_done` form: its lower bound kept
+                A(f'  wp_apply (_root_.Perennial.{x}.wp_initialize\'_done _ {hin}) _ $$ Hown as ⟨Hown, #Hd{idx}, #Hlb{idx}⟩')
+            elif form == 'lb':
                 A(f'  wp_apply {lb_term(x, hin)} _ $$ Hown as ⟨Hown, #Hd{idx}⟩')
             elif xrl:
                 # (mustreg) an import with some of the list's packages: the others passed on
@@ -6380,6 +6473,16 @@ def _gen(p, cfg=None):
     for l in cfg.get('finish', ['iframe Hown', 'is_pkg_init_finish']):
         A('  ' + hdsub(l))
     A('')
+    if form == 'lb' and self_off:
+        A('/-- The `_lb` form, from `wp_initialize\'_done`. -/')
+        A('theorem wp_initialize\'_lb (get_is_pkg_init : GoString → IProp GF)')
+        A(f'    (Hinit : GetIsPkgInitProp {st} get_is_pkg_init) (σ0 : GMap GoString Bool) :')
+        A('    {{ EtcdGrove.ownInitLb get_is_pkg_init σ0 }}')
+        A(f'      (App (Val initialize\') (Val #()))')
+        A('    {{ RET #(); EtcdGrove.ownInitLb get_is_pkg_init σ0 ∗')
+        A(f'        isPkgInit (PROP := IProp GF) {st} }}}} :=')
+        A('  EtcdGrove.lb_of_done _ _ _ _ (wp_initialize\'_done get_is_pkg_init Hinit) σ0')
+        A('')
     if form == 'lb':
         A('/-- Perennial\'s form, from `wp_initialize\'_lb`. -/')
     else:

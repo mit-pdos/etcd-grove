@@ -270,7 +270,6 @@ axiom proto.CloneSnapshot.wp_proof
 axiom proto.EqualStatus.wp_proof
 axiom proto.Marshal.wp_proof
 axiom proto.MarshalConfChange.wp_proof
-axiom proto.MarshalConfChangeV2.wp_proof
 axiom proto.MarshalIRR.wp_proof
 axiom proto.MarshalRole.wp_proof
 axiom proto.MarshalUser.wp_proof

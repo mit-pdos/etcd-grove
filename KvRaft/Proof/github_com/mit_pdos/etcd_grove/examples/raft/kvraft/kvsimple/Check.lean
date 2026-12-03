@@ -62,7 +62,11 @@ theorem Check.wp_proof (wp_WellFormed : WellFormed.spec (GF := GF) (hG := hG)) (
     wp_for
     try wp_auto
     wp_apply wp_randomConfiguration d ls Hls.1 $$ [$Hpkg $Hsl] as %c Hcfg
-    wp_apply wp_reconfigure (kvFacts γ cf) d.Replicas' ls c Hcf $$ [$Hpkg $Hc $Hcfg]
+    try wp_auto
+    wp_apply wp_fork $$ [Hcfg]
+    · try wp_auto
+      wp_apply wp_reconfigure (kvFacts γ cf) d.Replicas' ls c Hcf $$ [$Hpkg $Hc $Hcfg]
+      itrivial
     try wp_auto
     wp_for_post
     itrivial

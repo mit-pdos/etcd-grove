@@ -1,0 +1,8 @@
+# protobuf-go's `protoadapt` from its model (models/protobuf-go/protoadapt/convert.go; #37, 2026-12-03,
+# pb37-h-pbfix): `MessageV2Of`, which grpc's `encoding/proto` codec calls on a v1 message, and `MessageV1Of`,
+# with the model's bodies (a message already of the other API returned as it is), and the two aliases.
+translate = ["!*", "MessageV1", "MessageV2", "MessageV1Of", "MessageV2Of"]
+imports = ["!*", "google.golang.org/protobuf/proto", "google.golang.org/protobuf/runtime/protoiface"]
+# Trusted (TrustedCode/google_golang_org/protobuf/protoadapt.lean): `stuck`, the model's not-modelled
+# point (models/README.md, "Not modelled: stuck"): `internal.gomodel.Stuck.impl`, as `proto`'s.
+trusted = ["stuck"]

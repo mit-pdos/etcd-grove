@@ -121,7 +121,6 @@ public import RaftWitness.Proof.google_golang_org.protobuf.proto.CloneConfState
 public import RaftWitness.Proof.google_golang_org.protobuf.proto.CloneEntry
 public import RaftWitness.Proof.google_golang_org.protobuf.proto.CloneSnapshot
 public import RaftWitness.Proof.google_golang_org.protobuf.proto.MarshalConfChange
-public import RaftWitness.Proof.google_golang_org.protobuf.proto.MarshalConfChangeV2
 public import RaftWitness.Proof.google_golang_org.protobuf.proto.SizeEntry
 public import RaftWitness.Proof.google_golang_org.protobuf.proto.UnmarshalConfChange
 public import RaftWitness.Proof.google_golang_org.protobuf.proto.UnmarshalConfChangeV2
@@ -1482,21 +1481,13 @@ theorem raftpb.ConfChange.wp_AsV1 :
     raftpb.ConfChange.AsV1.spec (GF := GF) (hG := hG) :=
   raftpb.ConfChange.AsV1.wp_proof
 
-theorem raftpb.ConfChangeV2.wp_AsV1 :
-    raftpb.ConfChangeV2.AsV1.spec (GF := GF) (hG := hG) :=
-  raftpb.ConfChangeV2.AsV1.wp_proof
-
 theorem proto.wp_MarshalConfChange :
     proto.MarshalConfChange.spec (GF := GF) (hG := hG) :=
   proto.MarshalConfChange.wp_proof
 
-theorem proto.wp_MarshalConfChangeV2 :
-    proto.MarshalConfChangeV2.spec (GF := GF) (hG := hG) :=
-  proto.MarshalConfChangeV2.wp_proof
-
 theorem raftpb.wp_MarshalConfChange :
     raftpb.MarshalConfChange.spec (GF := GF) (hG := hG) :=
-  raftpb.MarshalConfChange.wp_proof raftpb.ConfChange.wp_AsV1 raftpb.ConfChangeV2.wp_AsV1 raftpb.ConfChangeV2.wp_AsV2 proto.wp_MarshalConfChange proto.wp_MarshalConfChangeV2
+  raftpb.MarshalConfChange.wp_proof raftpb.ConfChange.wp_AsV1 proto.wp_MarshalConfChange
 
 theorem wp_confChangeToMsg :
     confChangeToMsg.spec (GF := GF) (hG := hG) :=
@@ -1557,6 +1548,10 @@ theorem quorum.mapAckIndexer.wp_AckedIndex :
 theorem raftpb.ConfChangeTransition.wp_Enum :
     raftpb.ConfChangeTransition.Enum.spec (GF := GF) (hG := hG) :=
   raftpb.ConfChangeTransition.Enum.wp_proof
+
+theorem raftpb.ConfChangeV2.wp_AsV1 :
+    raftpb.ConfChangeV2.AsV1.spec (GF := GF) (hG := hG) :=
+  raftpb.ConfChangeV2.AsV1.wp_proof
 
 theorem raftpb.ConfChangeV2.wp_GetContext :
     raftpb.ConfChangeV2.GetContext.spec (GF := GF) (hG := hG) :=

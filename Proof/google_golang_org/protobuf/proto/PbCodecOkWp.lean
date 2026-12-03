@@ -149,7 +149,7 @@ theorem wp_modelMarshal_pb (I : PbTypeC GF) (hok : PbCodecOk I) (o : google_gola
         List.drop xs.length (List.replicate (sint.nat b.len) (zero_val w8)) = xs := by
       rw [List.length_replicate, ← Hlen.1]; simp
     rw [hx]
-    wp_apply (wp_Append l c nb xs hm (by omega)) $$ [$Hro $Hfr $Hnb $Hnbcap] as %b' ⟨Hb', Hcap', -⟩
+    wp_apply (wp_Append l c nb xs hm (by omega)) $$ [$Hat $Hro $Hfr $Hnb $Hnbcap] as %b' ⟨Hb', Hcap', -⟩
     (try wp_auto)
     wp_apply (wp_IsInit l c) $$ [$Hro] as %r %Hr
     rw [Hr hm]
@@ -164,7 +164,7 @@ theorem wp_modelMarshal_pb (I : PbTypeC GF) (hok : PbCodecOk I) (o : google_gola
     word
   · rw [decide_eq_false hg]
     wp_auto
-    wp_apply (wp_Append l c b xs hm (by omega)) $$ [$Hro $Hfr $Hb $Hcap] as %b' ⟨Hb', Hcap', Hk⟩
+    wp_apply (wp_Append l c b xs hm (by omega)) $$ [$Hat $Hro $Hfr $Hb $Hcap] as %b' ⟨Hb', Hcap', Hk⟩
     ihave %Hlen' := ownSlice_len _ _ _ $$ Hb'
     ihave %Hk := sliceKeep_fit b b' ?_ $$ Hk
     · rw [List.length_append, hel] at Hlen'
@@ -226,7 +226,7 @@ theorem wp_modelMarshalCached_pb (I : PbTypeC GF) (hok : PbCodecOk I) (o : googl
         List.drop xs.length (List.replicate (sint.nat b.len) (zero_val w8)) = xs := by
       rw [List.length_replicate, ← Hlen.1]; simp
     rw [hx]
-    wp_apply (wp_Append l c nb xs hm (by omega)) $$ [$Hro $Hfr $Hnb $Hnbcap] as %b' ⟨Hb', Hcap', -⟩
+    wp_apply (wp_Append l c nb xs hm (by omega)) $$ [$Hat $Hro $Hfr $Hnb $Hnbcap] as %b' ⟨Hb', Hcap', -⟩
     (try wp_auto)
     wp_apply (wp_IsInit l c) $$ [$Hro] as %r %Hr
     rw [Hr hm]
@@ -241,7 +241,7 @@ theorem wp_modelMarshalCached_pb (I : PbTypeC GF) (hok : PbCodecOk I) (o : googl
     word
   · rw [decide_eq_false hg]
     wp_auto
-    wp_apply (wp_Append l c b xs hm (by omega)) $$ [$Hro $Hfr $Hb $Hcap] as %b' ⟨Hb', Hcap', Hk⟩
+    wp_apply (wp_Append l c b xs hm (by omega)) $$ [$Hat $Hro $Hfr $Hb $Hcap] as %b' ⟨Hb', Hcap', Hk⟩
     ihave %Hlen' := ownSlice_len _ _ _ $$ Hb'
     ihave %Hk := sliceKeep_fit b b' ?_ $$ Hk
     · rw [List.length_append, hel] at Hlen'
