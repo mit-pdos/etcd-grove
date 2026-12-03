@@ -1350,3 +1350,39 @@ of `icases Hb`) keeps its one `sorry`, now only `WP NewServer(cfg) {{ Φ' }}` by
   `x₀ := restartKV ρ.rd.kv A'`, `c₀ := 0`), `iexists …, mvcc.api.mvccLeases E.γ` with `trivial`.
 - Checked: `etc/lean-check.py -a` 0 errors; leaf build in the commit message. Sorries: P4's restart arm and A, as
   before; no axiom, opaque or premise added beyond the decided `hCrashC`.
+
+## P4-34 (2026-12-03, agent P4-34 of etcd-grove-03): P4's `sorry` closed
+
+**START HERE.** `member_crash_boot` (`MemberCrashBoot.lean`) has no `sorry`: the file's only one left is A's S0 stub
+(`etcdBootCOff_holds`, task A). Docstrings updated. Nothing added to the trust base; no hypothesis added to P4.
+- **Restart arm** (after `hCC`): `memberRestartBoot` unpacked (`hraft … hslg`, `Hnsn : ¬ clusterNoSnap`), the first
+  arm's deployment facts and configuration steps repeated (the shared ones are inside the first arm, so copied, not
+  factored), `hNSa := hNS ⟨…⟩ (.crash ρo S σ ix A D mb Mi) false false` at `hG`, `wpNS := hNSa ⟨…⟩ γph γt
+  (srvKeyR ρo γm D) rfl rfl`, explicit cfg, `generalize`, `iapply wpNS2`. The image's map is now `Mi` (it shadowed
+  the cluster map `M`, which `bootCfgRO`'s `U` needs).
+- `#HbootC` from `hCC` at `MemStorReg := ⟨r⟩`, `ps := distPs d` (`γ.vs = ps` by `Hcok`), its pure premises from a new
+  pure lemma `crashLawFacts_dist` (same file: `distPs d` non-empty, nodup, no `0`, the member's id in it, the
+  bootstrap log's `srvBootLogOk`, and each peer's `memBoot` entry's peer URLs `dirD d f`, from `BootGoD`'s lemmas
+  at `distURLs d`, `memMap_lookup`, `find?_id`), `γ.boot` by `Hγb.1`.
+- Post: error arm as is; success: `isServerBuiltC .off … (rnWalTokLM true …)` = the post's `srvBuiltRC … rnWalTokLK`
+  (`Bool.cond_true`) `∗ srvStop.slot` (`srvStop.slot_intro` on `srvStop.keep`), `Er := srvEr … (restartKV ρ.rd.kv
+  A') …`, `c₀ := 0`, `x₀ := restartKV ρ.rd.kv A'`, `srvLeaseRd` by `srvLeaseRd_of_srvInvAt` (mode `.none`), lessor
+  witness `mvcc.api.mvccLeases E.γ` (tie `rfl`, `Pl` = `True`).
+- Checked: `etc/lean-check.py -a` 0 errors; full build `20261203-033033-4047496` green (0 errors); `etc/tcb-report.py --check` matches (370/0/89).
+
+**What `clusterStartDCC` (`ClusterStartC.lean`, `sorry`, no hypotheses) needs to discharge P4's hypotheses** (no
+proof attempted; read off the statements):
+- `Hcok : memberClOk (memberClD c d boot)` and `Hγb : c.γ.boot = toEntries boot 0 ∧ c.γ.rule = srvRule 0 c.γ.boot`:
+  pure facts of the start's names `c`; its post's `⌜…⌝` has only `log0`, `lm`, `cmp`, `cret`, `NamesInj`, so they
+  must come from `clusterStartDC`'s proof/post (`memberShareD`'s `ClusterOk`: ids names, `c0`, `ch0`, `γ.vs =
+  distPs d`, `kvPfxOk`, `¬ clusterNoSnap`, boot log and rule); check `clusterStartDC`'s post exports them, else
+  widen it (internal statement).
+- `KeepB KeepBc`: T10's backend keeps, chosen by `clusterStartDCC`; they must be those at which `hNS` (A's crash-aware
+  `NewServer` proof) and `hcrash` are proved.
+- `hboot` (P3 `memberGen_boot.law`), `hcrash` (P6 `memberGenS_crash_law_holds` at `etcdCQ`), `hNS`
+  (`NewServer.crashAware_dist.law`, task A: still a stub), `hServe` (`Serve_dist.specCanon`), `wp_MarshalBoot`,
+  `wp_bootstrap_dist` (`bootstrap.wp_proof_dist`): linked results, so `clusterStartDCC` (not a linking module) must
+  take them as hypotheses in P4's form, passed by its linking module (or move to the linking tier).
+- `hCrashC` (`bootstrapCrashContract.law`, C-I2): no proof (false of today's pin, retired by S5); it can only be a
+  hypothesis of `clusterStartDCC`, passed on by its linking module as `NewServer.specC`'s callers do: a trust-base
+  decision for etcd-grove-03 when `clusterStartDCC`'s statement gains it.
