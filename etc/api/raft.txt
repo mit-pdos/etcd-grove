@@ -323,6 +323,7 @@ importable Proof.go_etcd_io.raft.v3.Protocol.StepRInv
 importable Proof.go_etcd_io.raft.v3.NodeApiVocabCore
 importable Proof.go_etcd_io.raft.v3.Protocol.CommitWitCore
 importable Proof.go_etcd_io.raft.v3.InvPbCore
+importable Proof.go_etcd_io.raft.v3.PbLevelCells
 importable Proof.go_etcd_io.raft.v3.PbContentCore
 importable Proof.go_etcd_io.raft.v3.PbContentOwnCore
 importable Proof.go_etcd_io.raft.v3.PbEntryTypeCore

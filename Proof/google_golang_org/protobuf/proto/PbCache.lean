@@ -74,5 +74,30 @@ theorem cacheStore_fresh (n : Nat) : cacheFresh n (cacheStore n) := by
 theorem nestedFresh_nil : nestedFresh [] := by
   intro p hp; cases hp
 
+/-- Names a size computed by a generated `PbModelSize` (the proofs' `obtain`, before the store). -/
+theorem w64_name_lt {a : Int} {N : w64} (_ : a < sint.Z N) : ∃ M : w64, M = N := ⟨N, rfl⟩
+
+theorem w64_name_nlt {a : Int} {N : w64} (_ : ¬ a < sint.Z N) : ∃ M : w64, M = N := ⟨N, rfl⟩
+
+/-- **The value a generated `PbModelSize` stores is `cacheStore` of the size** it computed (`M`, its
+`int` sum: 0 past `MaxInt32 - 1`, else `int32(M + 1)`), when that sum is the size. -/
+theorem cacheStore_of_sum (M : w64) (n : Nat) (v : w32)
+    (hv : v = W32 0 ∧ sint.Z (W64 2147483646) < sint.Z M ∨
+      v = W32 (sint.Z (M + W64 1)) ∧ ¬ sint.Z (W64 2147483646) < sint.Z M)
+    (hM : sint.Z M = n) : v = cacheStore n := by
+  unfold cacheStore
+  have e : sint.Z (W64 2147483646) = 2147483646 := by rfl
+  rcases hv with ⟨rfl, h⟩ | ⟨rfl, h⟩
+  · rw [hM, e] at h
+    have hgt : n > 2147483646 := by omega
+    simp only [hgt, ↓reduceIte]
+  · rw [e] at h
+    have hgt : ¬ n > 2147483646 := by omega
+    simp only [hgt, ↓reduceIte]
+    have h1 : sint.Z (M + W64 1) = sint.Z M + 1 := by word
+    rw [h1, hM]
+    push_cast
+    rfl
+
 end EtcdGrove
 end Perennial

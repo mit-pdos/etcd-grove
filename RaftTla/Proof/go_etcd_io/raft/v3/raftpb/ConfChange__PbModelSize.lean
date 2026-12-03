@@ -47,14 +47,14 @@ theorem raftpb.ConfChange.PbModelSize.wp_proof
   icases Hm with ⟨%pi, %pt, %pn, %cs, %Hl, HI, #HIc, HT, #HTc, HN, #HNc, HC, #HCc, #Hpb⟩
   ihave #Hpb0 := Hpb
   iunfold pbMsg at Hpb0
-  icases Hpb0 with ⟨#Hinv, ⟨%us, #HU, #HUs⟩, %Huf⟩
+  icases Hpb0 with ⟨⟨%γ, #Hinv⟩, ⟨%us, #HU, #HUs⟩, %Huf⟩
   cases cached
   all_goals (wp_auto; simp only [decide_eq_false Hl]; wp_auto)
   rotate_left
   -- cached: the size cache, from the invariant
   wp_apply (wp_LoadInt32 _ (DFrac.own 1))
   iinv Hinv with >Hi Hclose
-  icases Hi with ⟨%st, %sc, Hst, Hsc⟩
+  icases Hi with ⟨%st, %sc, %o, Hst, Hsc, Ho⟩
   iapply fupd_mask_intro (show (∅ : CoPset) ⊆ ⊤ \ ↑pbN from Std.LawfulSet.empty_subset)
   iintro Hclose2
   inext
@@ -62,8 +62,8 @@ theorem raftpb.ConfChange.PbModelSize.wp_proof
   iframe Hsc
   iintro Hsc
   imod Hclose2 with -
-  imod Hclose $$ [Hst Hsc] with -
-  · inext; iexists st, sc; iframe
+  imod Hclose $$ [Hst Hsc Ho] with -
+  · inext; iexists st, sc, o; iframe
   imodintro
   wp_auto
   wp_if_destruct
@@ -116,7 +116,7 @@ theorem raftpb.ConfChange.PbModelSize.wp_proof
     wp_apply (wp_StoreInt32 _ _)
     iinv Hinv with >Hi Hclose
     try (exact CoPset.subseteq_top)
-    icases Hi with ⟨%st, %sc, Hst, Hsc⟩
+    icases Hi with ⟨%st, %sc, %o, Hst, Hsc, Ho⟩
     iapply fupd_mask_intro (show (∅ : CoPset) ⊆ ⊤ \ ↑pbN from Std.LawfulSet.empty_subset)
     iintro Hclose2
     inext
@@ -124,8 +124,9 @@ theorem raftpb.ConfChange.PbModelSize.wp_proof
     iframe Hsc
     iintro Hsc
     imod Hclose2 with -
-    imod Hclose $$ [Hst Hsc] with -
-    · inext; iexists st, _; iframe
+    imod Hclose $$ [Hst Hsc Ho] with -
+    · inext; iexists st, _, o; iframe Hst Hsc
+      iapply pbCacheSt_false_any _ (fun _ _ _ => .rfl); iexact Ho
     imodintro
     wp_auto
     iapply HΦ

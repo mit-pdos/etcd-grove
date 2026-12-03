@@ -7,10 +7,14 @@ registry's law `pbRegistryOk` (`PbRegistry.lean`).
 
 - `pbCacheFresh I l c` (persistent): some witness meeting `PbFreshOk I` (`PbCodecOk.lean`: a cached
   `PbModelSize(true)` of the message returns its size, a cached `PbModelAppend(b, true)` its encoding)
-  holds of `l` and `c`. **Generic**: no instance defines it; it is made only from a witness whose
-  contract is proved (or, at a type whose `PbCodecOk` is not yet proved, claimed by `pbRegistryOk`),
-  so a proof cannot forge it: `PbFreshOk` is the very property a consumer uses. `proto.SizePbFresh`
-  introduces it (from `PbCodecOk`'s `PbModelSize(false)`, which leaves the type's witness);
+  holds of `l` and `c`. **Generic**: no instance defines it; holding it implies the cached contract by
+  definition, whoever built it (`PbFreshOk` is the very property a consumer uses). Its only trusted
+  source is `pbRegistryOk`'s witness at the types whose `PbCodecOk` is not proved. (Witnesses that need
+  no size pass exist and are harmless: a vacuous one, e.g. `fresh l c := ⌜size c ≥ 2^63⌝`, gives it
+  only at contents every consumer's size premise excludes; at a type with a flag, the flag can also be
+  set by a cached recompute or by any proof that opens the invariant while the cache already holds
+  `cacheStore` of the size, each true of the heap.) `proto.SizePbFresh` makes it (from `PbCodecOk`'s
+  `PbModelSize(false)`, which leaves the type's witness);
   `proto.MarshalAppendCachedPb` and `proto.MarshalCachedPb` consume it. (Until 2026-12-03 the `<pers>`
   form of an `opaque pbCacheFreshRaw` that nothing in Lean defined, trusted with the three axioms;
   `PbCodecOk`'s witness was not persistent and had no `PbModelSize(true)` contract.)
@@ -18,10 +22,12 @@ registry's law `pbRegistryOk` (`PbRegistry.lean`).
 At a registered type whose `PbCodecOk` is proved, the witness is the type's own ghost state:
 `walpb.Record`'s `recFresh` (`walpb/PbRecord.lean`: the record's level `refreshed`, a monotone flag
 in its hidden-field invariant `recHidden`, which ties the cache to the frozen fields' size once a
-recomputing `PbModelSize` has set it). At the other registered types it is what `pbRegistryOk`
-claims exists, true of Go by the argument below; per-level flags in raft's `pbMsg`, `snapHidden` and
-QuePaxa's `cbHidden` make it provable there (`notes/decisions.md`, the same section: the design and
-what is left).
+recomputing `PbModelSize` has set it), and `raftpb.Entry`'s `entFresh` (the same flag in raft's `pbMsg`,
+`InvPbCore.lean`, with `Entry`'s carrier, `PbLevelCells.lean`). At the other registered types it is
+what `pbRegistryOk` claims exists, true of Go by the argument below; carriers for `HardState` and
+`Message` in raft's `pbMsg` (theirs are `False` for now) and flags in `snapHidden` and QuePaxa's
+`cbHidden` make it provable there (`notes/decisions.md`, "raft's `pbMsg` with a size-cache flag": the
+design and what is left).
 
 **Why freshness, once reached, is forever (the global argument).** Fix a frozen message and one of its
 levels `L` (any object reachable from it through message fields, possibly shared with other messages).
@@ -42,7 +48,7 @@ store into it reaches no frozen level. Case 2 happens only
 in the calls that run `UseCachedSize`, and each one this repository's trust base offers or runs reads
 only levels already refreshed, or no cache at all:
 - **specs of `proto` (this directory):**
-  - `proto.MarshalAppendCachedPb` and `proto.MarshalCachedPb` (this draft): each requires its root's `pbCacheFresh`, so every level it
+  - `proto.MarshalAppendCachedPb` and `proto.MarshalCachedPb`: each requires its root's `pbCacheFresh`, so every level it
     reads was refreshed before the call started;
   - default marshals, whose marshal pass runs with `MarshalUseCachedSize` after an uncached size pass
     of the same root that completed first (`proto/encode.go:184-193`), so every level it reads was

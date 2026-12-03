@@ -108,7 +108,8 @@ theorem raftpb.ConfChangeV2.PbModelAppend.wp_proof
       wp_apply (wp_load_slice_index (V := Loc) sc (sint.Z (W64 (j : Int))) ls dq x h0) $$ [Hs] as Hs
       · iframe; ipureintro; rw [hsj]; exact hx
       try wp_auto
-      wp_apply (wp_SizeS x DFrac.discard ch _) $$ [$Hx] as %k ⟨-, %Hkk⟩
+      wp_apply (wp_SizeS x DFrac.discard ch _ false) $$ [$Hx] as %k ⟨-, %Hkk, -⟩
+      · simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
       try wp_auto
       wp_apply (wp_AppendTag _ _ _ _ (by word) (by word)) $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap, Hk1⟩
       ihave Hk := sliceKeep_trans b _ b1 Hwf.1 $$ [$Hk $Hk1]
@@ -164,7 +165,7 @@ theorem raftpb.ConfChangeV2.PbModelAppend.wp_proof
         refine ⟨?_, by simp [interface.mkOk]⟩
         cases cached
         · exfalso
-          have hk := Hkk rfl (by omega)
+          have hk := Hkk (Or.inl rfl) (by omega)
           exact hm (lenCheck_ne b3.len b2.len k _ hlb Hb2l.2 (by rw [ccsEncC_length]; exact hk))
         · rfl
     · have hc := rangeIdx_end j sc.len Hsl.2 (by omega) (by omega)

@@ -44,7 +44,7 @@ theorem emptyState_hsRO :
   iintro Hi
   unfold isInitialized
   iNamed Hi
-  icases emptyState with ⟨%es, #Hg, %Hnn, #HT, #HV, #HC, #Hpb, #Huf⟩
+  icases emptyState with ⟨%es, #Hg, %Hnn, #HT, #HV, #HC, #Hpb⟩
   iexists es
   iframe Hg
   iunfold hsRO
@@ -58,12 +58,7 @@ theorem emptyState_hsRO :
   · iunfold cellRO; ileft; ipureintro; exact ⟨rfl, rfl⟩
   isplitr
   · iunfold cellRO; ileft; ipureintro; exact ⟨rfl, rfl⟩
-  unfold pbMsg pbN
-  isplitr
-  · iexact Hpb
-  isplitr
-  · iexact Huf
-  ipureintro; exact ufWire_nil _
+  iexact Hpb
 
 /-- The getters of a `nil`-or-read-only hard state. -/
 theorem wp_hsOpt_GetTerm (wp_GetTerm : raftpb.HardState.GetTerm.spec (GF := GF) (hG := hG))

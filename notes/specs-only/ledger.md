@@ -8,6 +8,29 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-03: raftpb `Entry.PbModelSize` and `ConfChangeSingle.PbModelSize` leave the level fresh, and a cached call of a fresh level returns the size (#37 S5, helper pb37-h-cacheghost2)
+
+- **Spec.** `Spec/go_etcd_io/raft/v3/raftpb/Entry__PbModelSize.lean` and
+  `Spec/go_etcd_io/raft/v3/raftpb/ConfChangeSingle__PbModelSize.lean` (theorems, linked in raft's `Link`). No
+  SpecPlan counterpart.
+- **Defect.** In the cache mode `Any` (raft's `pbMsg` invariant said nothing of the cache) a cached call returned
+  any value, so `PbCodecOk`'s cached-size contract (`PbFreshOk`, entry of helper pb37-h-cacheghost below) could
+  not be proved at `raftpb.Entry` (`pbEntryC_codecOk`'s witness `True` no longer met it), nor could a
+  `ConfChangeV2`'s cached append read its changes' sizes (`proto.MarshalConfChangeV2`).
+- **Evidence.** `pbEntryC_codecOk` (`PbEntryCodecOk.lean`) over the new `PbCodecOk`.
+- **Change.** `pbMsg`'s invariant gains a monotone flag (`pbCacheSt`, `InvPbCore.lean`) whose carrier is a
+  per-type class (`PbLevelCells`, `PbLevelCells.lean`: real at `Entry` and `ConfChangeSingle`, `False`
+  elsewhere for now); definitions only, `pbMsg_alloc`'s statement unchanged but for the instance argument.
+  `Entry.PbModelSize.spec` takes `fr : Bool` and, when `fr`, `entFresh l c` (`pbFresh`, the flag set to
+  `entrySize c`); post `⌜(cached = false ∨ fr = true) → entrySize c < 2^63 → sint.Z n = entrySize c⌝ ∗
+  (⌜cached = false ∧ entrySize c < 2^63⌝ -∗ entFresh l c)` (was `⌜cached = false → … ⌝`).
+  `ConfChangeSingle.PbModelSize.spec` likewise (`ccsFresh`), the witness given only when the change is frozen
+  (`⌜cached = false ∧ dq = DFrac.discard ∧ ccsSize c < 2^63⌝ -∗ ccsFresh l c`). With `fr = false` each pre is
+  the old one and each post stronger; the callers (`pbEntryC_codecOk`; `ConfChangeV2`'s `PbModelSize` and
+  `PbModelAppend`) pass `fr`.
+- **Decision.** Brief of helper pb37-h-cacheghost2 (the pb37 lead): strengthening a method spec, no caller
+  weakened. `PbCodecOk` itself is unchanged.
+
 ## 2026-12-03: `PbCodecOk`'s freshness witness is persistent and has a cached-size contract; `pbCacheFresh` defined over it (#37 S3/S5, helper pb37-h-cacheghost)
 
 - **Spec.** `Proof/google_golang_org/protobuf/proto/PbCodecOk.lean` (`PbCodecOk`, the content of the interim

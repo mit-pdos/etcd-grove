@@ -377,23 +377,16 @@ theorem wp_initialize' [HasExt reflectExt]
     iexists _
     iframe HraftLogger
   -- (stage R4 phase 3) `emptyState`'s struct: its cells (all `nil`) frozen, its hidden fields
-  -- as `pbMsg` (`hsRO es ⟨0, 0, 0⟩` unfolded, `Base.lean`): `state` and `sizeCache` into the
-  -- `protobuf` invariant, the unknown fields frozen
+  -- `pbMsg` (`hsRO es ⟨0, 0, 0⟩` unfolded, `Base.lean`; `pbMsg_alloc`)
   ihave %HesNN := typedPointsto_not_null $$ «$r0»
   icases typedPointsto_split _ _ _ $$ «$r0» with Hes
   simp only [TypedPointsto.typedPointstoDef]
   icases Hes with ⟨Hst, HeT, HeV, HeC, Heuf, Hesc, -⟩
   ihave Hnil : (slice.nil ↦* ([] : List w8) : IProp GF) $$ []
   · iapply ownSlice_nil
-  imod inv_alloc (nroot.@"protobuf") ⊤
-      iprop(∃ (st : google_golang_org.protobuf.internal.impl.MessageState) (sc : w32),
-        _.[raftpb.HardState, go!"state"] ↦ st ∗ _.[raftpb.HardState, go!"sizeCache"] ↦ sc)
-      $$ [Hst Hesc] with #HesPb
-  · inext
-    iexists _, _
-    iframe Hst Hesc
-  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Heuf with #Heuf
-  imod ownSlice_persist _ _ _ $$ Hnil with #Hnil
+  imod EtcdGrove.pbMsg_alloc raftpb.HardState _ _ _ _ [] ⊤ (EtcdGrove.ufWire_nil _) $$ [Hst Hesc Heuf Hnil]
+    with #HesPb
+  · iframe
   ipersist HES
   ipersist HEPD
   ipersist HGR
@@ -432,18 +425,11 @@ theorem wp_initialize' [HasExt reflectExt]
       (es.[raftpb.HardState, go!"Term"] ↦□ null : IProp GF) ∗
       (es.[raftpb.HardState, go!"Vote"] ↦□ null : IProp GF) ∗
       (es.[raftpb.HardState, go!"Commit"] ↦□ null : IProp GF) ∗
-      inv (nroot.@"protobuf") iprop(∃ (st : google_golang_org.protobuf.internal.impl.MessageState)
-          (sc : w32),
-        es.[raftpb.HardState, go!"state"] ↦ st ∗ es.[raftpb.HardState, go!"sizeCache"] ↦ sc) ∗
-      (∃ us : GoSlice, (es.[raftpb.HardState, go!"unknownFields"] ↦□ us : IProp GF) ∗
-        us ↦*□ ([] : List w8)))
-      $$ [HEmpty HeT HeV HeC HesPb Heuf Hnil]
+      EtcdGrove.pbMsg raftpb.HardState es [])
+      $$ [HEmpty HeT HeV HeC HesPb]
   · iexists _
     iframe HEmpty HeT HeV HeC HesPb
-    isplitr
-    · ipureintro; exact HesNN
-    iexists _
-    iframe Heuf Hnil
+    ipureintro; exact HesNN
   ihave #HESOOD' : iprop(∃ e : GoInterface, (globalAddr ErrSnapOutOfDate ↦□ e : IProp GF))
       $$ [HESOOD]
   · iexists _; iexact HESOOD
