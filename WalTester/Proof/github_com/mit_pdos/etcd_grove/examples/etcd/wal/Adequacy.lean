@@ -314,7 +314,7 @@ theorem etcd_wal_crash_safety_bounded [lctx : GoLocalContext] [sem : go.Semantic
     iframe Hsh Hgs
     ileft; ipureintro; exact Hfirst
   · -- every generation
-    intro hG HN _ Hlctx'
+    intro hG HN _ Hlctx' _
     rw [Hlctx] at Hlctx'
     obtain ⟨G, ⟨Lexts, Llctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩ := hG
     subst Hlctx'

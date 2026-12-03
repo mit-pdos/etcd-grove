@@ -165,6 +165,7 @@ def pkgInitTable : List (GoString × IProp GF) :=
    (pkg_id.strings, isPkgInit pkg_id.strings),
    (pkg_id.internal.bytealg, isPkgInit pkg_id.internal.bytealg),
    (pkg_id.unicode.utf8, isPkgInit pkg_id.unicode.utf8),
+   (pkg_id.unicode, isPkgInit pkg_id.unicode),
    (pkg_id.go_etcd_io.raft.v3.confchange, isPkgInit pkg_id.go_etcd_io.raft.v3.confchange),
    (pkg_id.math.big, isPkgInit pkg_id.math.big),
    (pkg_id.crypto.rand, isPkgInit pkg_id.crypto.rand),

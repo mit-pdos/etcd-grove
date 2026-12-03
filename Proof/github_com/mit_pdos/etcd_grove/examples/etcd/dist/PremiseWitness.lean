@@ -231,7 +231,6 @@ root `/tmp`, no listener, no connection, an empty issue record (`witnessClientσ
 
 def clientStates [GoLocalContext] (n : Nat) : List state := List.replicate n witnessClientσ
 
-/-- **`Hσc`, `Hσn`** (`n` the number of workloads, of client machines). -/
 /-- (env80) The witness's member states launch with the empty environment (`freshState`): `HEnv` and the
 `GRPC_BINARY_LOG_FILTER` premise hold of them. -/
 theorem serverStates_env [GoLocalContext] (d : Deployment) (k : GoString) :
@@ -245,7 +244,8 @@ theorem serverStates_env [GoLocalContext] (d : Deployment) (k : GoString) :
 theorem clientStates_env [GoLocalContext] (n : Nat) (k : GoString) :
     ∀ σ ∈ clientStates n, σ.env k = go!"" := by
   intro σ hσ
-  rw [clientStates, List.eq_of_mem_replicate hσ]
+  simp only [clientStates] at hσ
+  rw [List.eq_of_mem_replicate hσ]
   rfl
 
 /-- (env80) Every state of `σs ++ σc ++ σn` at the witness's states has the empty environment. -/
@@ -258,6 +258,7 @@ theorem witnessStates_env [GoLocalContext] (d : Deployment) (n₁ n₂ : Nat) (k
   · exact clientStates_env n₁ k σ h
   · exact clientStates_env n₂ k σ h
 
+/-- **`Hσc`, `Hσn`** (`n` the number of workloads, of client machines). -/
 theorem clientStates_start [GoLocalContext] (n : Nat) :
     (clientStates n).length = n ∧ ∀ σ ∈ clientStates n, ClientStart σ := by
   refine ⟨by simp [clientStates], ?_⟩

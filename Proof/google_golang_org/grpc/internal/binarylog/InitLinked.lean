@@ -84,8 +84,7 @@ theorem wp_initialize'_lb [HasExt reflectExt]
   wp_apply (opaqueInitsOk headerMessageConfigRegexp.init (by mem_tac))
   -- translated initializer of AllLogger))
   try wp_auto
-  wp_apply (EtcdGrove.binarylog.NewLoggerFromConfigString.wp_linked go!"*" (Or.inr rfl)) $$ [] as %lAll -
-  · iexact Hd7
+  wp_apply (EtcdGrove.binarylog.NewLoggerFromConfigString.wp_linked go!"*" (Or.inr rfl)) $$ [Hd7] as %lAll -
   try wp_auto
   wp_apply (opaqueInitsOk DefaultSink.init (by mem_tac))
   -- the translated init.«0»
@@ -96,8 +95,7 @@ theorem wp_initialize'_lb [HasExt reflectExt]
   wp_apply EtcdGrove.os.Getenv.wp_linked $$ [$Htl]
   rw [hbinlog]
   try wp_auto
-  wp_apply (EtcdGrove.binarylog.NewLoggerFromConfigString.wp_linked go!"" (Or.inl rfl)) $$ [] as %lNil -
-  · iexact Hd7
+  wp_apply (EtcdGrove.binarylog.NewLoggerFromConfigString.wp_linked go!"" (Or.inl rfl)) $$ [Hd7] as %lNil -
   try wp_auto
   iframe Hown
   is_pkg_init_finish

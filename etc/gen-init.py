@@ -4428,15 +4428,13 @@ env80, 2026-12-02, #80 + binarylog (d); until then names only, its `init` the tr
              'Proof.google_golang_org.grpc.internal.binarylog.NewLoggerFromConfigStringLinked'],
     before={'grpclogLogger': logger_steps(),
             'AllLogger': ['try wp_auto',
-                          'wp_apply (EtcdGrove.binarylog.NewLoggerFromConfigString.wp_linked go!"*" (Or.inr rfl)) $$ [] as %lAll -',
-                          '· iexact {Hd:strings}',
+                          'wp_apply (EtcdGrove.binarylog.NewLoggerFromConfigString.wp_linked go!"*" (Or.inr rfl)) $$ [{Hd:strings}] as %lAll -',
                           'try wp_auto']},
     after={'init.«0»': ['ihave #Htl := _root_.Perennial.os.testlog_of_isPkgInit $$ {Hd:os}',
                         'wp_apply EtcdGrove.os.Getenv.wp_linked $$ [$Htl]',
                         'rw [hbinlog]',
                         'try wp_auto',
-                        'wp_apply (EtcdGrove.binarylog.NewLoggerFromConfigString.wp_linked go!"" (Or.inl rfl)) $$ [] as %lNil -',
-                        '· iexact {Hd:strings}',
+                        'wp_apply (EtcdGrove.binarylog.NewLoggerFromConfigString.wp_linked go!"" (Or.inl rfl)) $$ [{Hd:strings}] as %lNil -',
                         'try wp_auto']},
 )
 

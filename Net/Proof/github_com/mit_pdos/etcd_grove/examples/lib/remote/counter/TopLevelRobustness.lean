@@ -137,7 +137,7 @@ theorem counter_remote_robust : counter_remote_robust.spec := by
         lin (Gg := G) (cR (GF := remoteGF) γs) i (fun _ => iprop(True))))
   isplitr
   · ipureintro
-    intro i m hm hG hGG hctx
+    intro i m hm hG hGG hctx _
     obtain ⟨G', ⟨Lexts, Llctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩ := hG
     dsimp only at hGG hctx
     subst hGG hctx
