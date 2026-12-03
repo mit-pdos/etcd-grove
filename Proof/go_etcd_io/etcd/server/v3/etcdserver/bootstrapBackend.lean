@@ -535,8 +535,7 @@ theorem bootstrapBackend.wp_proof
         iprop((⌜uint.Z m0.1 < uint.Z σ.base.index'⌝ -∗
             snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') σ.base.index') Ds R') ∗
           backend.bOpen γB (1 : Qp).half ∗
-          ([∗list] _x ∈ List.replicate (backend.rdPoolN + backend.authRdN) (), backend.bOpen γB backend.rdOpen) ∗
-          ([∗list] _x ∈ List.replicate (backend.rdStockN - 1) (), backend.bOpen γB backend.rdOpen) ∗
+          backend.rdOpenRest γB ∗
           backend.bPath γB.db (config.backendPathOf cfg.DataDir') ∗
           ghostVar γmtN (1 : Qp).half ms.1 ∗ ghostVar γmtN (1 : Qp).half ms.1 ∗
           dghostVar γwrN (DFrac.own 1) false ∗ token γpdN ∗ mvcc.api.mvccW gx2 ∗
@@ -545,7 +544,9 @@ theorem bootstrapBackend.wp_proof
       $$ [Harea Hfiles Hst Hown Hrt Hbtok HslE HRS Hoh Hop Hos Hpath HmtNa HmtNb HwrN HpdN HlateW2 HslN]
       as %sn %be' %err' ⟨Harea, Hfiles, Hbtok, Hr⟩
     · iframe Harea Hfiles Hst Hown Hrt Hbtok HslE HisCI0 HinvA Hzlg
-      iframe HRS Hoh Hop Hos Hpath HmtNa HmtNb HwrN HpdN HlateW2 HslN
+      ihave HoR : backend.rdOpenRest (GF := GF) γB $$ [Hop Hos]
+      · iunfold backend.rdOpenRest; iframe Hop Hos
+      iframe HRS Hoh HoR Hpath HmtNa HmtNb HwrN HpdN HlateW2 HslN
       isplitr
       · iintro !> Hbl
         iunfold batchLockInv at Hbl
@@ -553,7 +554,9 @@ theorem bootstrapBackend.wp_proof
         iexists _; iexact Hm
       isplitr
       · iexact Hsup
-      iintro %hlt Hsl' ⟨HRS, Hoh, Hop, Hos, Hpath, HmtNa, HmtNb, HwrN, HpdN, HlateW2, Hsl''⟩ %md %hmd
+      iintro %hlt Hsl' ⟨HRS, Hoh, HoR, Hpath, HmtNa, HmtNb, HwrN, HpdN, HlateW2, Hsl''⟩ %md %hmd
+      iunfold backend.rdOpenRest at HoR
+      icases HoR with ⟨Hop, Hos⟩
       ihave Hslot : metaSlot (GF := GF) γB (bootP (storage.openLimit cfg)) b $$ [Hsl' Hsl'']
       · cases beE
         · simp only [Bool.false_eq_true, ↓reduceIte]; iexact Hsl''
@@ -603,7 +606,9 @@ theorem bootstrapBackend.wp_proof
         | ok ei => exact ⟨ei, rfl⟩
       (try wp_auto)
       -- the deferred `be.Close()` (gap 4): the open token gathered back whole
-      icases HRh with ⟨-, Hoh, Hop, Hos, -, -, -, -, -, -, HslN⟩
+      icases HRh with ⟨-, Hoh, HoR, -, -, -, -, -, -, HslN⟩
+      iunfold backend.rdOpenRest at HoR
+      icases HoR with ⟨Hop, Hos⟩
       ihave Hslot : metaSlot (GF := GF) γB (bootP (storage.openLimit cfg)) b $$ [HslE HslN]
       · cases beE
         · simp only [Bool.false_eq_true, ↓reduceIte]; iexact HslN
@@ -630,7 +635,9 @@ theorem bootstrapBackend.wp_proof
       icases Hr with (⟨⟨%hle, %Hbe'⟩, Hst, Hown, Hrt, HslE, HRh⟩ | Hr)
       · subst Hbe'
         imod boot_end (Rw := TRow.triv) γA $$ HinvA Hbtok with #HbtEnd
-        icases HRh with ⟨HRS, Hoh, Hop, Hos, Hpath, -, -, -, -, -, HslN⟩
+        icases HRh with ⟨HRS, Hoh, HoR, Hpath, -, -, -, -, -, HslN⟩
+        iunfold backend.rdOpenRest at HoR
+        icases HoR with ⟨Hop, Hos⟩
         ihave Hslot : metaSlot (GF := GF) γB (bootP (storage.openLimit cfg)) b $$ [HslE HslN]
         · cases beE
           · simp only [Bool.false_eq_true, ↓reduceIte]; iexact HslN
