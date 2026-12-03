@@ -8,7 +8,7 @@ about one well-formed deployment (`GryffCfg.cfgD`, `GryffCfg.cfgWF`), the one th
 fixed addresses had (until 2026-12-01 `127.0.0.1:7501..7504`, the net/rpc ports `8502..8504`, six
 clients at `127.0.0.1:7511..7516`), so that the proofs read the same:
 
-* replica node `k < 3` (replica `k` of the deployment) at `portAddr k` (`addrOf k`), registering
+* replica node `k < nR` (replica `k` of the deployment, `nR` its number of replicas) at `portAddr k` (`addrOf k`), registering
   `(ipOf k, portNum k)` (Go's `strings.Split(a, ":")` and `atoi`), its peer-and-client wildcard
   listener `lisAddrOf (portAddr k)` (`Proto/Wire.lean`), its net/rpc address `replicaRpcAddr k` (Go's
   `RPCAddr`, as the master forms it: `Sprintf("%s:%d", ip, port + 1000)`) and listener
@@ -22,6 +22,7 @@ clients at `127.0.0.1:7511..7516`), so that the proofs read the same:
 module
 
 public import Gryff.Proof.gryff.examples.gryffnet.AddrFacts
+public import Gryff.Proof.gryff.Model.GrN
 
 @[expose] public section
 
@@ -33,19 +34,21 @@ namespace gryff
 
 open Net gryff_dist
 
-/-- **The deployment the proofs are about**: well formed (Go's `WellFormed` returned true). -/
-class GryffCfg where
+/-- **The deployment the proofs are about**: well formed (Go's `WellFormed` returned true), with
+the model's replica count (`model.GrN`, the instance argument) its number of replicas. -/
+class GryffCfg [model.GrN] where
   cfgD : gryff_dist.Deployment
   cfgWF : cfgD.WF
+  cfg_nr : cfgD.replicas.length = model.nR
 
 section cfg
-variable [GryffCfg]
+variable [model.GrN] [GryffCfg]
 
 /-- Replica node `k`'s peer-and-client address (`d.Replicas[k]`). -/
 def portAddr (k : Nat) : GoString := GryffCfg.cfgD.replicas.getD k go!""
 
 /-- The replicas' peer-and-client addresses. -/
-def replicaAddrs : List GoString := [portAddr 0, portAddr 1, portAddr 2]
+def replicaAddrs : List GoString := (List.range model.nR).map portAddr
 
 /-- Replica node `k`'s IP (`RegisterWithMaster`'s `myAddr`: the driver's `hp[0]`). -/
 def ipOf (k : Nat) : GoString := hostOf (portAddr k)
@@ -69,7 +72,7 @@ def replicaRpcAddr (k : Nat) : GoString := gryff_dist.rpcAddrOf (portAddr k)
 def replicaRpcLis (k : Nat) : GoString := go!":" ++ fmt.decimalNat (portNat (portAddr k) + 1000)
 
 /-- The replicas' rpc addresses. -/
-def replicaRpcAddrs : List GoString := [replicaRpcAddr 0, replicaRpcAddr 1, replicaRpcAddr 2]
+def replicaRpcAddrs : List GoString := (List.range model.nR).map replicaRpcAddr
 
 /-- The client machines' serve addresses (`d.Clients`). -/
 def clientAddrs : List GoString := GryffCfg.cfgD.clients
@@ -79,7 +82,7 @@ def nClients : Nat := GryffCfg.cfgD.clients.length
 
 /-! ## From `WF` -/
 
-theorem cfg_nr : GryffCfg.cfgD.replicas.length = 3 := GryffCfg.cfgWF.nr_eq
+theorem cfg_nr : GryffCfg.cfgD.replicas.length = model.nR := GryffCfg.cfg_nr
 
 theorem nClients_pos : 1 ≤ nClients := GryffCfg.cfgWF.nc_pos
 
@@ -87,36 +90,38 @@ theorem nClients_le : nClients ≤ 2 ^ 18 := GryffCfg.cfgWF.nc_le
 
 theorem clientAddrs_length : clientAddrs.length = nClients := rfl
 
-theorem portAddr_get {k : Nat} (hk : k < 3) : GryffCfg.cfgD.replicas[k]? = some (portAddr k) := by
+theorem portAddr_get {k : Nat} (hk : k < model.nR) : GryffCfg.cfgD.replicas[k]? = some (portAddr k) := by
   have hl := cfg_nr
   unfold portAddr
   rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (show k < GryffCfg.cfgD.replicas.length by omega)]
   rfl
 
-theorem portAddr_mem {k : Nat} (hk : k < 3) : portAddr k ∈ GryffCfg.cfgD.replicas :=
+theorem portAddr_mem {k : Nat} (hk : k < model.nR) : portAddr k ∈ GryffCfg.cfgD.replicas :=
   List.mem_of_getElem? (portAddr_get hk)
 
 theorem replicaAddrs_eq_cfg : replicaAddrs = GryffCfg.cfgD.replicas := by
   apply List.ext_getElem?
   intro i
   have hl := cfg_nr
-  rcases Nat.lt_or_ge i 3 with hi | hi
+  rcases Nat.lt_or_ge i model.nR with hi | hi
   · rw [portAddr_get hi]
     unfold replicaAddrs
-    rcases i with _ | _ | _ | i <;> first | rfl | omega
+    simp [hi]
   · rw [List.getElem?_eq_none (by simp [replicaAddrs]; omega), List.getElem?_eq_none (by omega)]
 
-theorem portAddr_all {k : Nat} (hk : k < 3) : portAddr k ∈ GryffCfg.cfgD.allAddrs :=
+theorem mem_replicaAddrs {a : GoString} : a ∈ replicaAddrs ↔ ∃ k, k < model.nR ∧ portAddr k = a := by
+  unfold replicaAddrs; simp
+
+theorem portAddr_all {k : Nat} (hk : k < model.nR) : portAddr k ∈ GryffCfg.cfgD.allAddrs :=
   GryffCfg.cfgD.addrs_sub _ (GryffCfg.cfgD.mem_addrs_replica (portAddr_mem hk))
 
-theorem portAddr_ok {k : Nat} (hk : k < 3) : addrOk (portAddr k) = true :=
+theorem portAddr_ok {k : Nat} (hk : k < model.nR) : addrOk (portAddr k) = true :=
   GryffCfg.cfgWF.ok _ (portAddr_all hk)
 
 theorem replicaAddrs_ok : ∀ a ∈ replicaAddrs, addrOk a = true := by
   intro a ha
-  unfold replicaAddrs at ha
-  simp only [List.mem_cons, List.not_mem_nil, _root_.or_false] at ha
-  rcases ha with rfl | rfl | rfl <;> exact portAddr_ok (by decide)
+  obtain ⟨k, hk, rfl⟩ := mem_replicaAddrs.1 ha
+  exact portAddr_ok hk
 
 theorem masterRpcAddr_all : masterRpcAddr ∈ GryffCfg.cfgD.allAddrs :=
   GryffCfg.cfgD.addrs_sub _ GryffCfg.cfgD.mem_addrs_master
@@ -124,10 +129,10 @@ theorem masterRpcAddr_all : masterRpcAddr ∈ GryffCfg.cfgD.allAddrs :=
 theorem masterRpcAddr_ok : addrOk masterRpcAddr = true :=
   GryffCfg.cfgWF.ok _ masterRpcAddr_all
 
-theorem replicaRpcAddr_all {k : Nat} (hk : k < 3) : replicaRpcAddr k ∈ GryffCfg.cfgD.allAddrs :=
+theorem replicaRpcAddr_all {k : Nat} (hk : k < model.nR) : replicaRpcAddr k ∈ GryffCfg.cfgD.allAddrs :=
   GryffCfg.cfgD.rpcAddrs_sub _ (List.mem_map_of_mem (portAddr_mem hk))
 
-theorem replicaRpcAddr_ok (k : Nat) (hk : k < 3) : addrOk (replicaRpcAddr k) = true :=
+theorem replicaRpcAddr_ok (k : Nat) (hk : k < model.nR) : addrOk (replicaRpcAddr k) = true :=
   GryffCfg.cfgWF.ok _ (replicaRpcAddr_all hk)
 
 theorem clientAddrs_all {a : GoString} (ha : a ∈ clientAddrs) : a ∈ GryffCfg.cfgD.allAddrs :=
@@ -138,7 +143,7 @@ theorem clientAddrs_ok {a : GoString} (ha : a ∈ clientAddrs) : addrOk a = true
 
 /-! ## Ports -/
 
-theorem portNat_portAddr {k : Nat} (hk : k < 3) :
+theorem portNat_portAddr {k : Nat} (hk : k < model.nR) :
     1 ≤ portNat (portAddr k) ∧ portNat (portAddr k) + 1000 ≤ 65535 := by
   have h1 := portNat_le (portAddr_ok hk)
   have h2 := portNat_le (replicaRpcAddr_ok _ hk)
@@ -147,35 +152,35 @@ theorem portNat_portAddr {k : Nat} (hk : k < 3) :
   rw [h3] at h2
   exact ⟨h1.1, h2.2⟩
 
-theorem sint_portNum {k : Nat} (hk : k < 3) : sint.Z (portNum k) = portNat (portAddr k) := by
+theorem sint_portNum {k : Nat} (hk : k < model.nR) : sint.Z (portNum k) = portNat (portAddr k) := by
   have := portNat_portAddr hk
   unfold portNum; word
 
-theorem sint_portNum_rpc {k : Nat} (hk : k < 3) :
+theorem sint_portNum_rpc {k : Nat} (hk : k < model.nR) :
     sint.Z (portNum k + W64 1000) = portNat (portAddr k) + 1000 := by
   have := portNat_portAddr hk
   unfold portNum; word
 
 /-- Replica node `k`'s rpc address is its host and its port plus 1000. -/
-theorem replicaRpcAddr_host_port {k : Nat} (hk : k < 3) :
+theorem replicaRpcAddr_host_port {k : Nat} (hk : k < model.nR) :
     hostOf (replicaRpcAddr k) = ipOf k ∧ portNat (replicaRpcAddr k) = portNat (portAddr k) + 1000 :=
   rpcAddrOf_host_port (portAddr_ok hk) (replicaRpcAddr_ok _ hk)
 
 /-- What the master formats (`fmt.Sprintf("%s:%d", Addr, Port)`) for node `k`'s registration is
 its address. -/
-theorem portAddr_fmt {k : Nat} (hk : k < 3) :
+theorem portAddr_fmt {k : Nat} (hk : k < model.nR) :
     ipOf k ++ go!":" ++ fmt.decimal (sint.Z (portNum k)) = portAddr k :=
   sprintf_hostPort_sint (portAddr_ok hk)
 
 /-- What the master dials (`fmt.Sprintf("%s:%d", addr, port + 1000)`) for node `k` is its rpc
 address. -/
-theorem replicaRpcAddr_fmt {k : Nat} (hk : k < 3) :
+theorem replicaRpcAddr_fmt {k : Nat} (hk : k < model.nR) :
     ipOf k ++ go!":" ++ fmt.decimal (portNat (portAddr k) + 1000 : Nat) = replicaRpcAddr k := by
   rw [fmt.decimal_natCast]
   rfl
 
 /-- Replica node `k`'s IP is short (a valid address has at most 21 bytes). -/
-theorem ipOf_length {k : Nat} (hk : k < 3) : (ipOf k).length ≤ 21 := by
+theorem ipOf_length {k : Nat} (hk : k < model.nR) : (ipOf k).length ≤ 21 := by
   have h := Net.addrOk_length (portAddr_ok hk)
   have hs := (addrOk_shape (portAddr_ok hk)).1
   unfold ipOf
@@ -186,10 +191,10 @@ theorem ipOf_length {k : Nat} (hk : k < 3) : (ipOf k).length ≤ 21 := by
   omega
 
 /-- Replica node `k`'s IP is not empty. -/
-theorem ipOf_ne_nil {k : Nat} (hk : k < 3) : ipOf k ≠ [] := hostOf_ne_nil (portAddr_ok hk)
+theorem ipOf_ne_nil {k : Nat} (hk : k < model.nR) : ipOf k ≠ [] := hostOf_ne_nil (portAddr_ok hk)
 
 /-- Replica node `k`'s port is not 0. -/
-theorem portNum_ne_zero {k : Nat} (hk : k < 3) : portNum k ≠ W64 0 := by
+theorem portNum_ne_zero {k : Nat} (hk : k < model.nR) : portNum k ≠ W64 0 := by
   have := portNat_portAddr hk
   intro h
   have h2 := sint_portNum hk
@@ -198,7 +203,7 @@ theorem portNum_ne_zero {k : Nat} (hk : k < 3) : portNum k ≠ W64 0 := by
   omega
 
 /-- Replica node `k`'s IP has no colon. -/
-theorem ipOf_colon {k : Nat} (hk : k < 3) : (58 : w8) ∉ ipOf k :=
+theorem ipOf_colon {k : Nat} (hk : k < model.nR) : (58 : w8) ∉ ipOf k :=
   (addrOk_shape (portAddr_ok hk)).2.1
 
 /-- The master's port, as the driver passes it (`atoi(hp[1])`). -/
@@ -230,7 +235,7 @@ theorem replicas_nodup : GryffCfg.cfgD.replicas.Nodup := by
   unfold gryff_dist.Deployment.allAddrs gryff_dist.Deployment.addrs at this
   exact ((List.nodup_cons.1 (List.nodup_append.1 this).1).2 |> List.nodup_append.1).1
 
-theorem portAddr_inj {k1 k2 : Nat} (h1 : k1 < 3) (h2 : k2 < 3) (h : portAddr k1 = portAddr k2) :
+theorem portAddr_inj {k1 k2 : Nat} (h1 : k1 < model.nR) (h2 : k2 < model.nR) (h : portAddr k1 = portAddr k2) :
     k1 = k2 := by
   have hn := replicas_nodup
   have g := portAddr_get h1
@@ -253,7 +258,7 @@ theorem master_notin : GryffCfg.cfgD.master ∉ GryffCfg.cfgD.replicas ++ GryffC
   unfold gryff_dist.Deployment.addrs at hn
   exact (List.nodup_cons.1 hn).1
 
-theorem master_ne_portAddr {k : Nat} (hk : k < 3) : masterRpcAddr ≠ portAddr k := by
+theorem master_ne_portAddr {k : Nat} (hk : k < model.nR) : masterRpcAddr ≠ portAddr k := by
   intro h
   apply master_notin
   rw [show GryffCfg.cfgD.master = portAddr k from h]
@@ -265,7 +270,7 @@ theorem client_ne_master {a : GoString} (ha : a ∈ clientAddrs) : a ≠ masterR
   rw [show GryffCfg.cfgD.master = a from h.symm]
   exact List.mem_append_right _ ha
 
-theorem client_ne_portAddr {a : GoString} (ha : a ∈ clientAddrs) {k : Nat} (hk : k < 3) :
+theorem client_ne_portAddr {a : GoString} (ha : a ∈ clientAddrs) {k : Nat} (hk : k < model.nR) :
     a ≠ portAddr k := by
   intro h
   subst h
@@ -273,17 +278,17 @@ theorem client_ne_portAddr {a : GoString} (ha : a ∈ clientAddrs) {k : Nat} (hk
   unfold gryff_dist.Deployment.addrs at hn
   exact (List.nodup_append.1 (List.nodup_cons.1 hn).2).2.2 _ (portAddr_mem hk) _ ha rfl
 
-theorem portAddr_ne_rpc {i j : Nat} (hi : i < 3) (hj : j < 3) : portAddr i ≠ replicaRpcAddr j :=
+theorem portAddr_ne_rpc {i j : Nat} (hi : i < model.nR) (hj : j < model.nR) : portAddr i ≠ replicaRpcAddr j :=
   addr_ne_rpc (GryffCfg.cfgD.mem_addrs_replica (portAddr_mem hi)) (List.mem_map_of_mem (portAddr_mem hj))
 
-theorem client_ne_rpc {a : GoString} (ha : a ∈ clientAddrs) {j : Nat} (hj : j < 3) :
+theorem client_ne_rpc {a : GoString} (ha : a ∈ clientAddrs) {j : Nat} (hj : j < model.nR) :
     a ≠ replicaRpcAddr j :=
   addr_ne_rpc (GryffCfg.cfgD.mem_addrs_client ha) (List.mem_map_of_mem (portAddr_mem hj))
 
-theorem replicaRpcAddr_inj {i j : Nat} (hi : i < 3) (hj : j < 3)
+theorem replicaRpcAddr_inj {i j : Nat} (hi : i < model.nR) (hj : j < model.nR)
     (h : replicaRpcAddr i = replicaRpcAddr j) : i = j := by
   have hn : GryffCfg.cfgD.rpcAddrs.Nodup := (List.nodup_append.1 allAddrs_nodup).2.1
-  have g : ∀ k, k < 3 → GryffCfg.cfgD.rpcAddrs[k]? = some (replicaRpcAddr k) := by
+  have g : ∀ k, k < model.nR → GryffCfg.cfgD.rpcAddrs[k]? = some (replicaRpcAddr k) := by
     intro k hk
     unfold gryff_dist.Deployment.rpcAddrs
     rw [List.getElem?_map, portAddr_get hk]
@@ -302,7 +307,7 @@ theorem clientAddrs_nodup : clientAddrs.Nodup := by
 theorem masterRpcLis_wild : wildPort masterRpcLis = some (fmt.decimalNat (portNat masterRpcAddr)) :=
   wildPort_any _
 
-theorem replicaRpcLis_wild {k : Nat} (hk : k < 3) :
+theorem replicaRpcLis_wild {k : Nat} (hk : k < model.nR) :
     wildPort (replicaRpcLis k) = some (fmt.decimalNat (portNat (replicaRpcAddr k))) := by
   unfold replicaRpcLis
   rw [(replicaRpcAddr_host_port hk).2]
@@ -310,11 +315,11 @@ theorem replicaRpcLis_wild {k : Nat} (hk : k < 3) :
 
 theorem masterRpcLis_ok : listenOk masterRpcLis = true := listenOk_any masterRpcAddr_ok
 
-theorem replicaRpcLis_eq {k : Nat} (hk : k < 3) :
+theorem replicaRpcLis_eq {k : Nat} (hk : k < model.nR) :
     replicaRpcLis k = go!":" ++ fmt.decimalNat (portNat (replicaRpcAddr k)) := by
   unfold replicaRpcLis; rw [(replicaRpcAddr_host_port hk).2]
 
-theorem replicaRpcLis_ok {k : Nat} (hk : k < 3) : listenOk (replicaRpcLis k) = true := by
+theorem replicaRpcLis_ok {k : Nat} (hk : k < model.nR) : listenOk (replicaRpcLis k) = true := by
   rw [replicaRpcLis_eq hk]; exact listenOk_any (replicaRpcAddr_ok _ hk)
 
 /-- A wildcard at an address's port takes it. -/
@@ -335,13 +340,13 @@ theorem wild_alone {w a la : GoString} (hw : w ∈ GryffCfg.cfgD.wildAddrs)
 
 theorem master_wild : masterRpcAddr ∈ GryffCfg.cfgD.wildAddrs := GryffCfg.cfgD.master_wild
 
-theorem portAddr_wild {k : Nat} (hk : k < 3) : portAddr k ∈ GryffCfg.cfgD.wildAddrs :=
+theorem portAddr_wild {k : Nat} (hk : k < model.nR) : portAddr k ∈ GryffCfg.cfgD.wildAddrs :=
   GryffCfg.cfgD.replica_wild (portAddr_mem hk)
 
-theorem replicaRpcAddr_wild {k : Nat} (hk : k < 3) : replicaRpcAddr k ∈ GryffCfg.cfgD.wildAddrs :=
+theorem replicaRpcAddr_wild {k : Nat} (hk : k < model.nR) : replicaRpcAddr k ∈ GryffCfg.cfgD.wildAddrs :=
   GryffCfg.cfgD.rpc_wild (portAddr_mem hk)
 
-theorem replicaRpcAddr_ne_master {k : Nat} (hk : k < 3) : replicaRpcAddr k ≠ masterRpcAddr := by
+theorem replicaRpcAddr_ne_master {k : Nat} (hk : k < model.nR) : replicaRpcAddr k ≠ masterRpcAddr := by
   intro he
   have hn := allAddrs_nodup
   unfold gryff_dist.Deployment.allAddrs at hn
@@ -352,7 +357,7 @@ theorem replicaRpcAddr_ne_master {k : Nat} (hk : k < 3) : replicaRpcAddr k ≠ m
   exact (List.nodup_append.1 hn).2.2 _ h1 _ h2 rfl
 
 /-- Replica node `k`'s rpc listener takes its rpc address, and the master's listener does not. -/
-theorem replicaRpcAddr_lis (k : Nat) (hk : k < 3) :
+theorem replicaRpcAddr_lis (k : Nat) (hk : k < model.nR) :
     lisAccepts (replicaRpcLis k) (replicaRpcAddr k) ∧ ¬ lisAccepts masterRpcLis (replicaRpcAddr k) :=
   ⟨lisAccepts_own (replicaRpcAddr_ok _ hk) (replicaRpcLis_wild hk),
    fun h => replicaRpcAddr_ne_master hk
@@ -380,7 +385,7 @@ theorem wild_disj {w1 w2 : GoString} (hw1 : w1 ∈ GryffCfg.cfgD.wildAddrs)
   exact hne' (decimalNat_inj (Option.some.inj e2))
 
 /-- The master's listener and replica `k`'s rpc listener take no address in common. -/
-theorem master_not_replica_lis (k : Nat) (hk : k < 3) (a : GoString)
+theorem master_not_replica_lis (k : Nat) (hk : k < model.nR) (a : GoString)
     (h1 : lisAccepts masterRpcLis a) : ¬ lisAccepts (replicaRpcLis k) a := by
   rw [replicaRpcLis_eq hk]
   exact wild_disj master_wild (replicaRpcAddr_wild hk) (replicaRpcAddr_ne_master hk).symm a h1

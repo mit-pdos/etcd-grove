@@ -1,0 +1,7 @@
+# (grpc-model, 2026-12-02, #81 G0) names only: what the grpc model's call path, translated with its
+# bodies, names. (#81 group D, 2026-12-03) With its bodies: the passthrough builder and resolver,
+# which `NewClient` finds for a `passthrough:///a` target and `exitIdleMode` builds.
+translate = ["*"]
+imports = ["!*", "google.golang.org/grpc/resolver", "errors"]
+
+translate_types = true

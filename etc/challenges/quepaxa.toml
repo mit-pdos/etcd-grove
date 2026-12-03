@@ -1,0 +1,84 @@
+# quepaxa's proving challenge (etc/challenge-export.py quepaxa DIR; notes/plain-export.md): a plain example
+# (notes/quepaxa-plain-plan.md), its Lean in the part QuePaxa/. Nothing here is generated or trusted: the
+# statement is the hand-written file below, exported byte for byte.
+
+title = "QuePaxa"
+# etc/goose.py's project (the challenge's `goose.py --check --project`)
+project = "quepaxa"
+# the part (QuePaxa/{Code,GeneratedProof,Spec,Proof}/) and the system's Go module, `raxos` (with the
+# driver package in it: the comparator configuration's test=)
+root = "QuePaxa"
+go_dir = "examples/dsverify/quepaxa"
+go_pkg_dir = "examples/quepaxanet"
+
+# the goal: `theorem <theorem> : <theorem>.spec` in namespace Perennial.<namespace>, stated in the module
+# `statement`, proved in the module `proof` (shipped as a `sorry` stub)
+statement = "QuePaxa.Spec.raxos.examples.quepaxanet.TopLevelRobustness"
+proof = "QuePaxa.Proof.raxos.examples.quepaxanet.TopLevelRobustness"
+namespace = "raxos.examples.quepaxanet"
+theorem = "quepaxa_robust"
+
+# the system's own trees only (its Go module path `raxos`), as swiftpaxos's and rabia's (#76 comment
+# 7327869792): the part's library modules (yaml.v2's initializer, `fmt.Println`'s axiom, `sort`, `time`,
+# `runtime`) ship as the environment. The export leaves out every module under the roots but the
+# statement's closure and `give`; `owned` is QuePaxa's Lean package path, whose modules anywhere in the
+# tree (outside the translations) must be the given ones (the leak check)
+proof_roots = ["QuePaxa.Spec.raxos", "QuePaxa.Proof.raxos"]
+owned = "raxos"
+# the package facts and gen-init's initializers and package table of the system's packages; `**` any
+# name parts; never a proof (tier spec or defs only). `InitLinked` (quepaxanet's, replica/src's) is a
+# proof: not given, left out as `left-gen-init`
+give = [
+  "QuePaxa.Proof.**.Base",
+  "QuePaxa.Proof.**.Init",
+  "QuePaxa.Proof.**.PkgTable",
+]
+# CLAUDE.md's sentence on the goal's premises
+premises = "the goal `quepaxa_robust.spec` takes one premise, on the machines' initial state: every process is launched with `GODEBUG`'s `fips140` setting unset or `off` (`crypto.fips140.godebugFips140 = go!\"\" ∨ crypto.fips140.godebugFips140 = go!\"off\"`), which go-redis's initializer's axiom needs"
+# the trust-base baseline of the example's own proof
+tcb_collection = "etc/tcb-collections/quepaxa.txt"
+
+# the trust-boundary axioms quepaxa_robust rests on: exactly the 35 `axiom` lines of
+# etc/tcb-collections/quepaxa.txt (2026-12-02; no KitLibs: every library axiom is here), at their full
+# names (the collection drops `Perennial.EtcdGrove.`; notes/quepaxa-plain-plan.md §9 numbers them). Their
+# declaring modules: QuePaxa's own message registrations under the roots (`proto/client/PbClientBatch`,
+# `replica/src/PerTypeConsensus`: fixed files), the rest outside them, shipped as the environment (the
+# part's `fmt/Println`, `gopkg_in/yaml_v2/Init`; the main tree's gRPC, protobuf, `sync.Map`, `math/rand`,
+# gob's and go-redis's initializers).
+allowed_axioms = [
+  { name = "Perennial.raxos.msg.cbEncC_ok", why = "QuePaxa's ClientBatch encoding: with both levels' unknown fields valid at their schemas and every string valid UTF-8, protobuf-go decodes cbEnc c back to c's model (walpb's snapEncC_ok pattern; plan §9 axiom 1, Go test against protobuf-go)" },
+  { name = "Perennial.raxos.msg.pbClientBatchC_reg", why = "the registration of client.ClientBatch: pbModelOf of its Go type is pbClientBatchC, its one model at its wire content (plan §9 axiom 2, Go test against protobuf-go)" },
+  { name = "Perennial.raxos.msg.pbProposerMessageT_reqReg", why = "ProposerMessage registered as a unary gRPC method's request model (grpcReqModelOf; wireLen against proto.Size, consensus_test.go; plan §9 axiom 3)" },
+  { name = "Perennial.raxos.msg.pbDecideRequestT_reqReg", why = "DecideRequest registered as a unary gRPC method's request model (grpcReqModelOf; plan §9 axiom 4, Go test against protobuf-go)" },
+  { name = "Perennial.raxos.msg.pbDecisionsT_reqReg", why = "Decisions registered as a unary gRPC method's request model (grpcReqModelOf; plan §9 axiom 5, Go test against protobuf-go)" },
+  { name = "Perennial.raxos.msg.pbRecorderResponseT_repReg", why = "RecorderResponse registered as a unary gRPC method's reply model (grpcRepModelOf; plan §9 axiom 6, Go test against protobuf-go)" },
+  { name = "Perennial.raxos.msg.pbDecideResponseT_repReg", why = "DecideResponse registered as a unary gRPC method's reply model (grpcRepModelOf; plan §9 axiom 7, Go test against protobuf-go)" },
+  { name = "Perennial.raxos.msg.pbEmptyT_repReg", why = "Empty registered as a unary gRPC method's reply model (grpcRepModelOf; plan §9 axiom 8, Go test against protobuf-go)" },
+  { name = "Perennial.EtcdGrove.grpc.NewClient.wp_proof", why = "grpc-go v1.84's NewClient applies the dial options in order, parses the target, looks its scheme up (WithResolvers first, else passthrough) and returns an idle ClientConn reaching the resolved address, or an error (clientconn.go; the main tree's gRPC trust boundary, item 5)" },
+  { name = "Perennial.EtcdGrove.grpc.ClientConn.exitIdleMode.wp_proof", why = "grpc-go v1.84's (*ClientConn).exitIdleMode returns errConnClosing on a closed connection, else builds the resolver once (clientconn.go:392-421, the model models/grpc/model_clientconn.go), no panic (plan §8, replacing a grpc.Dial axiom)" },
+  { name = "Perennial.EtcdGrove.grpc.ClientConn.Invoke.wp_proof", why = "a unary call through grpc's ClientConn is its interceptor chain over one attempt to one of the connection's addresses, whose method table's entry gives the reply under the registered message models (the main tree's gRPC trust boundary, unit P3a)" },
+  { name = "Perennial.EtcdGrove.grpc.Server.Serve.wp_proof", why = "grpc-go v1.84's Serve(lis) serves every connection lis accepts, at a valid address or a wildcard 0.0.0.0:p (never dispatching on the local address), every byte it writes meeting the acceptor protocol given the dialer's (plan §9 axiom 10, wildcard form)" },
+  { name = "Perennial.EtcdGrove.grpcProtoCodec", why = "axiomatized property: a grpc.Codec whose Marshal/Unmarshal are protobuf's, as grpc's default codec, which the wire models presume (InvGrpcServer)" },
+  { name = "Perennial.EtcdGrove.grpcSrvAtLis", why = "axiomatized predicate: the server being built, bound to the listener lis at addr (exclusive), consumed only by grpc.startBound inside grpcServeTok (InvGrpcServer; review notes/axiom-review/phase7-switch.md)" },
+  { name = "Perennial.EtcdGrove.grpcStatsHandlerOk", why = "axiomatized property: a stats.Handler adds no value under etcd's context keys and lets every call run (InvGrpcStats)" },
+  { name = "Perennial.EtcdGrove.pbRegistryOk", why = "interim (#37 S3c-generic, until S5): every registered protobuf message type's generated PbModel* methods (pbmodel_gen.go, translated) meet PbCodecOk, the contract the model's proto.Marshal/Unmarshal/Size/MarshalAppend/Clone are proved from (proto.MarshalPb, UnmarshalPb, ... are theorems over it)" },
+  { name = "Perennial.EtcdGrove.proto.EqualStatus.wp_proof", why = "protobuf-go's proto.Equal of two read-only non-nil *spb.Status returns without panicking, true only if codes and messages are equal (proto/equal.go; reflection, names-only; reached from grpc's initializer; review notes/axiom-review/proto-equal-status.md)" },
+  { name = "Perennial.google_golang_org.grpc.grpclog.initFuncsOk", why = "grpclog's untranslated init functions (names only) return without panicking: Go runs them at every program start" },
+  { name = "Perennial.EtcdGrove.syncMapHtm_tp", why = "Perennial's model, not Go's: some typed points-to of sync.Map's field HashTrieMap[any, any] exists (the type of Perennial's sorry instance HashTrieMap_typed_pointsto; no statement about sync.Map's behaviour follows; plan §9 axiom 11)" },
+  { name = "Perennial.EtcdGrove.syncMapHtm_ivt", why = "Perennial's model: allocating, loading and storing a HashTrieMap[any, any] respect syncMapHtm_tp (the type of Perennial's sorry instance HashTrieMap_into_val_typed; plan §9 axiom 12)" },
+  { name = "Perennial.EtcdGrove.syncMapOwn_timeless", why = "ghost: a sync.Map's ownership syncMapOwn is timeless, as any heap state's (own := True meets it; plan §9 axiom 13)" },
+  { name = "Perennial.EtcdGrove.syncMap_own_zero", why = "a zero sync.Map is empty and ready for use (Go's sync/map.go documentation): its zero value's points-to becomes its ownership of the empty map (test examples/stdlib/syncmap TestZeroEmpty; plan §9 axiom 14)" },
+  { name = "Perennial.EtcdGrove.sync.Map.Load.wp_proof", why = "go1.27.3 sync.Map.Load with a string key is a logically atomic read at syncMapOwn, never panicking (sync/map.go over HashTrieMap; Go test under -race; plan §9 axiom 15)" },
+  { name = "Perennial.EtcdGrove.sync.Map.Store.wp_proof", why = "go1.27.3 sync.Map.Store with a string key is a logically atomic write at syncMapOwn, never panicking (sync/map.go over HashTrieMap; Go test under -race; plan §9 axiom 16)" },
+  { name = "Perennial.EtcdGrove.sync.Map.Delete.wp_proof", why = "go1.27.3 sync.Map.Delete with a string key is a logically atomic delete at syncMapOwn, never panicking (sync/map.go over HashTrieMap; Go test under -race; plan §9 axiom 17)" },
+  { name = "Perennial.encoding.gob.wp_initialize'", why = "encoding/gob's package initializer (names-only, its variable initializers untranslated) establishes its package fact, run once at program start (notes/axiom-review/dsv-inits/encoding-gob.md)" },
+  { name = "Perennial.gopkg_in.yaml_v2.wp_initialize'", why = "gopkg.in/yaml.v2's package initializer (names-only, its variable initializers and init untranslated) establishes its package fact, run once at program start (notes/axiom-review/dsv-inits/gopkg-in-yaml-v2.md)" },
+  { name = "Perennial.github_com.go_redis.redis.v8.wp_initialize'", why = "go-redis v8.11.5's initializer establishes its package fact when the fips140 GODEBUG setting is unset or off (the goal's premise): its untranslated init code and its imports' (crypto/tls's closure) run at program start and return (notes/axiom-review/go-redis-init-fips.md)" },
+  { name = "Perennial.math.rand.Seed.wp_proof", why = "environment claim: the deployment does not set GODEBUG=randseednop=0, so go1.27's math/rand.Seed returns at once, nothing changed, no panic (rand.go; notes/axiom-review/dsv-fix4/math-rand-seed.md)" },
+  { name = "Perennial.raxos.hyp.fmt.Println.wp_proof", why = "fmt.Println of nil, well-formed basic values or errors whose Error() returns (not Formatters) formats them and writes once to os.Stdout, returning, never panicking (print.go; notes/axiom-review/dsv-fix4/quepaxa-misc.md)" },
+]
+
+# the opening prompt's sentences about the system (etc/challenges/challenge-prompt.txt)
+[prompt]
+system = "a key-value store replicated by QuePaxa over Go's net and gRPC, for every deployment the driver accepts and every process launched with GODEBUG's fips140 setting unset or off, the goal's one premise"
+check = "whose driver runs a linearizability check of the clients' history"

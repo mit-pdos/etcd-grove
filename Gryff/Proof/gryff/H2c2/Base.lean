@@ -23,6 +23,8 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net proto
 open Perennial.gryff.model (RState Copy LB Proposal Msg Ev Out Cmd Deps)
 open Perennial.gryff.replica (XS rowOwn nSlots)
 
+variable [model.GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 /-- The copy after the commit block (G11: the bookkeeping dropped). -/
@@ -38,7 +40,6 @@ theorem committedOrExecuted_setInst_status' (s : RState) (q i : w32) (c c' : Cop
     committedOrExecuted (s.setInst q i c') (sint.Z q, sint.Z i) =
       committedOrExecuted s (sint.Z q, sint.Z i) := by
   have hb' := of_decide_eq_true hb
-  simp only [model.nR_three_int] at hb'
   unfold committedOrExecuted model.committedCopy
   simp only [BitVec.ofInt_toInt, model.RState.setInst, and_self, ↓reduceIte, h, hst]
   by_cases hc : c.status = model.St.COMMITTED ∨ c.status = model.St.EXECUTED <;> simp [hc, hb']
@@ -101,7 +102,7 @@ theorem epaxosOwn_peek' (ρ : Repl2Names) (h r : Loc) (xs : XS) (s : RState) (q 
       (sq ↦* ptrs -∗ epaxosOwn ρ h r xs s) := by
   have hb' := of_decide_eq_true hb
   obtain ⟨hq0, hq3, hi0, hiS⟩ := hb'
-  have _hn3 : ((model.nR : Nat) : Int) = 3 := rfl
+  have _hn3 := model.nR_le_three
   unfold model.SLOTS at hiS
   iintro H
   icases (epaxosOwn_open ..).1 $$ H with ⟨%ispS, %crtS, %c1S, %isp, %msR, %pvtR, %cfs, %M, %cu,
@@ -155,7 +156,7 @@ theorem epaxosRest_ctrs (h : Loc) :
   iframe
 
 /-- `Stats` (`h2Fixed`). -/
-theorem h2Fixed_stats (k : Fin 3) (gR h : Loc) :
+theorem h2Fixed_stats (k : Fin model.nR) (gR h : Loc) :
     h2Fixed (GF := GF) k gR h ⊢ ∃ st, gR.[src.genericsmr.Replica, go!"Stats"] ↦□ st ∗ statsOk st := by
   unfold h2Fixed
   iintro ⟨%pS, %alS, %addrs, %st, %cPA, %cA, %cC, %cCS, %cPAR, %cPAO, %cAR, %cEx,
@@ -163,7 +164,7 @@ theorem h2Fixed_stats (k : Fin 3) (gR h : Loc) :
   iexists st; iframe #
 
 /-- `Dreply` (`h2Fixed`, H2c-R3). -/
-theorem h2Fixed_dreply (k : Fin 3) (gR h : Loc) :
+theorem h2Fixed_dreply (k : Fin model.nR) (gR h : Loc) :
     h2Fixed (GF := GF) k gR h ⊢ gR.[src.genericsmr.Replica, go!"Dreply"] ↦□ true := by
   unfold h2Fixed
   iintro ⟨%pS, %alS, %addrs, %st, %cPA, %cA, %cC, %cCS, %cPAR, %cPAO, %cAR, %cEx,
@@ -186,6 +187,8 @@ end Perennial.gryff.replica2
 namespace Perennial.gryff.replica2
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net proto
+
+variable [model.GrN]
 
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
@@ -227,6 +230,8 @@ namespace Perennial.gryff.replica2
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net proto
 
+variable [model.GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section
@@ -260,12 +265,22 @@ namespace Perennial.gryff.replica2
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net proto
 
+variable [model.GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem : go.Semantics]
 
+
+/-- `e.R.N <= 3` holds (`handlePreAcceptReply`'s allEqual gate). -/
+theorem nR_le3_dec : decide (sint.Z (W64 (model.nR : Int)) ≤ sint.Z (W64 3)) = true := by
+  nR_decide
+
+/-- `e.R.N > 3` fails (the committed-deps merge of `handlePreAccept{Reply,OK}` is skipped). -/
+theorem nR_gt3_dec : decide (sint.Z (W64 3) < sint.Z (W64 (model.nR : Int))) = false := by
+  nR_decide
 
 /-- `a && *l` (Go's short-circuit `&&` with a loaded right operand). -/
 theorem wp_if_and (ae e1 : Bool) (l : Loc) :

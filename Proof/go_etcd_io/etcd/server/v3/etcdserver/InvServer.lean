@@ -6,7 +6,7 @@ protocol is `InvApply.lean`.
 - `isServerCI s γ ci` (persistent): `s.consistIndex` is the `*consistentIndex` `ci`, with the
   protocol's invariant.
 - `applyBackend γ ci b`: the apply thread's half of `ci.be` (the backend `b`) and the
-  backend's read contract for the protocol's read view (`readView`).
+  backend's read contract for the protocol's boot-window view (`bootView`).
 - `hookSpec γ ci TM f` (persistent): `f` is the backend's post-lock hook
   (`getTxPostLockInsideApplyHook`): called under the batch lock (`batchLockInv γ TM`), during
   the application of the entry `i = p + 1` (whose index is the applying index), it sets the
@@ -82,10 +82,13 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
 /-- `s.consistIndex` is the consistent index `ci`, with the protocol's invariant
-(persistent). -/
+(persistent). (bootstrap restart S4-A, 2026-12-02) The index keeps the pair predicate `srvCIP cl γ.reg
+γ.dn` (until then `srvCITriple0 cl`), and the server's boot has ended (`bootEnded`: what
+`applySnapshot`'s swap, `ci_swap_auR`, takes). -/
 def isServerCI (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster)
     (Rw : TRow GF := TRow.triv) : IProp GF :=
-  iprop(srvCIAddr s ↦□ ciIface ci ∗ isCI ci γ.ci (srvCITriple0 cl) ∗ inv applyN (consInv γ Rw))
+  iprop(srvCIAddr s ↦□ ciIface ci ∗ isCI ci γ.ci (srvCIP cl γ.reg γ.dn) ∗ inv applyN (consInv γ Rw) ∗
+    bootEnded γ)
 
 instance isServerCI_persistent (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (Rw : TRow GF) :
     Persistent (isServerCI (GF := GF) s γ ci cl Rw) := by
@@ -106,23 +109,53 @@ def metaSlot (γB : backend.BNames) (P : backend.BParams) (bl : Loc) : IProp GF 
 
 /-- **The apply thread's meta reads of the backend `bl`, at its names** (2026-11-29, the meta-read
 fix): `b` is `bl`, the apply thread owns one of its reader slots (`metaSlot γB P bl`), and its
-`ReadTx` reads the meta keys at the read view `readView γ` (`isMetaBackend`) with that slot as the
-reader's token `RT` (its `RLock` takes it, its `RUnlock` gives it back) and, for the reads without
-`RLock` (`UnsafeConsistentIndex`'s, which the post-lock hook makes), the batch lock's token
-`γ.pend` with that slot. The slot holds a share of the open token, so no read is possible once a
-`Close` has taken the whole token: the slot must be given back to it. -/
+`ReadTx` reads the meta keys at the boot-window view `bootView γ` (`isMetaBackend`; 2026-12-02:
+until then `readView γ`) with that slot as the reader's token `RT` (its `RLock` takes it, its
+`RUnlock` gives it back) and, for the reads without `RLock` (`UnsafeConsistentIndex`'s, which the
+post-lock hook makes), the batch lock's token `γ.pend` with that slot. The slot holds a share of
+the open token, so no read is possible once a `Close` has taken the whole token: the slot must be
+given back to it. Its persistent part is `bootMetaAt` (`applyMetaAt_of_boot`). -/
 def applyMetaAt (γ : ApplyNames) (γB : backend.BNames) (P : backend.BParams) (bl : Loc)
     (b : GoInterface) : IProp GF :=
   iprop(⌜b = interface.mkOk (go.GoType.PointerType
       go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #bl⌝ ∗
     metaSlot γB P bl ∗
-    isMetaBackend b (⊤ \ ↑applyN) (readView γ) (metaSlot γB P bl)
+    isMetaBackend b (⊤ \ ↑applyN) (bootView γ) (metaSlot γB P bl)
       iprop(token γ.pend ∗ metaSlot γB P bl))
+
+/-- **The boot window's meta reads of the backend `bl`, at its names** (persistent; 2026-12-02):
+`applyMetaAt` without the reader's slot: `b` is `bl`, whose `ReadTx` reads the meta keys at the
+boot view `bootView γ` (`isMetaBackend`) for one of its reader slots (`metaSlot γB P bl`: `RLock`
+takes it, `RUnlock` gives it back) and, for the reads without `RLock`, the batch lock's token
+`γ.pend` with a slot. What `bootstrapBackend.metaSnap.law` concludes of a backend opened at the
+protocol's names; `BootMetaView.lean`'s `bootMetaAt_gate` reads it at the pure view of `γ.m0`. -/
+def bootMetaAt (γ : ApplyNames) (γB : backend.BNames) (P : backend.BParams) (bl : Loc)
+    (b : GoInterface) : IProp GF :=
+  iprop(⌜b = interface.mkOk (go.GoType.PointerType
+      go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #bl⌝ ∗
+    isMetaBackend b (⊤ \ ↑applyN) (bootView γ) (metaSlot γB P bl)
+      iprop(token γ.pend ∗ metaSlot γB P bl))
+
+instance bootMetaAt_persistent (γ : ApplyNames) (γB : backend.BNames) (P : backend.BParams)
+    (bl : Loc) (b : GoInterface) : Persistent (bootMetaAt (GF := GF) γ γB P bl b) := by
+  unfold bootMetaAt; infer_instance
+
+/-- `bootMetaAt` with a reader's slot is `applyMetaAt`. -/
+theorem applyMetaAt_of_boot (γ : ApplyNames) (γB : backend.BNames) (P : backend.BParams)
+    (bl : Loc) (b : GoInterface) :
+    metaSlot (GF := GF) γB P bl ∗ bootMetaAt γ γB P bl b ⊢ applyMetaAt γ γB P bl b := by
+  iintro ⟨Hsl, Hm⟩
+  iunfold bootMetaAt at Hm
+  icases Hm with ⟨%Hb, #Hmb⟩
+  iunfold applyMetaAt
+  isplitr
+  · ipureintro; exact Hb
+  iframe Hsl Hmb
 
 /-- **The apply thread's meta reads of the backend `b`** (2026-11-29, the meta-read fix):
 `applyMetaAt` at some names whose open token's names are the protocol's physical ones
 (`γ.ph.bopn`, `γ.ph.bcls`), so that the backend's `Close` can take the slot's open share back
-(`applyMeta_share`). Until then `isMetaBackend b (⊤ \ ↑applyN) (readView γ)`, persistent, with no
+(`applyMeta_share`). Until then `isMetaBackend b (⊤ \ ↑applyN) readView`, persistent, with no
 token for its reads, `RLock` or `RUnlock`. -/
 def applyMeta (γ : ApplyNames) (b : GoInterface) : IProp GF :=
   iprop(∃ (γB : backend.BNames) (P : backend.BParams) (bl : Loc),
@@ -160,7 +193,7 @@ theorem applyMeta_of_at (γ : ApplyNames) (γB : backend.BNames) (P : backend.BP
 
 /-- The apply thread's backend: its half of `ci.be`, the backend `b`, whose read view is the
 protocol's, with its reader's slot (`applyMeta`; 2026-11-29, the meta-read fix: until then
-`isMetaBackend b (⊤ \ ↑applyN) (readView γ)`, no token). -/
+`isMetaBackend` at the then read view, no token). -/
 def applyBackend (γ : ApplyNames) (ci : Loc) (b : GoInterface) : IProp GF :=
   iprop(ciOwner ci b ∗ applyMeta γ b)
 
@@ -250,7 +283,7 @@ theorem ci_get_au (P : w64 → w64 → w64 → IProp GF) (γ : ApplyNames) (ci :
       (applyThread γ (stLoaded γ st) -∗ ciOwner ci b -∗ ciRaftTerm γ.ci rt -∗ Φ #(ciEff γ st.k)) -∗
       |={⊤ \ ↑ciN, ∅}=> ∃ k : w64, ciIdx γ.ci k ∗ (ciIdx γ.ci k ={∅, ⊤ \ ↑ciN}=∗
         if k = W64 0 then
-          readCIAU (⊤ \ ↑applyN) (readView γ) (fun m => iprop((⌜m.1 = W64 0⌝ ∨ □ P m.1 m.2 rt) ∗
+          readCIAU (⊤ \ ↑applyN) (bootView γ) (fun m => iprop((⌜m.1 = W64 0⌝ ∨ □ P m.1 m.2 rt) ∗
             |={⊤ \ ↑ciN, ∅}=> ∃ k' : w64,
             ciIdx γ.ci k' ∗ (ciIdx γ.ci m.1 ={∅, ⊤ \ ↑ciN}=∗ (ciOwner ci b -∗ ciRaftTerm γ.ci rt -∗ Φ #m.1))))
         else (ciOwner ci b -∗ ciRaftTerm γ.ci rt -∗ Φ #k)) := by
@@ -265,7 +298,7 @@ theorem ci_get_au (P : w64 → w64 → w64 → IProp GF) (γ : ApplyNames) (ci :
       · iright; iexact HP0
     iclear HP0
     simp only [stLoaded, ciEff, hk, ↓reduceIte]
-    iapply read_ci_au γ st hk $$ Hinv Hst
+    iapply read_ci_boot_au γ st ⟨hp, Or.inl hk⟩ $$ Hinv Hst
     iintro Hst
     rw [loadedMeta_fst]
     isplitr
@@ -309,7 +342,7 @@ theorem wp_ci_getAt (hC : consistentIndex.ConsistentIndex.spec (GF := GF) (hG :=
   iintro %Φ ⟨#Hpkg, #Hci, #Hinv, Hst, Hown, Hat, Hrt, #HP0⟩ HΦ
   iunfold applyMetaAt at Hat
   icases Hat with ⟨%Hb, Hslot, #Hmb⟩
-  iapply (hC ci γ.ci P b rt (⊤ \ ↑applyN) (readView γ) (metaSlot γB Pb bl)
+  iapply (hC ci γ.ci P b rt (⊤ \ ↑applyN) (bootView γ) (metaSlot γB Pb bl)
       iprop(token γ.pend ∗ metaSlot γB Pb bl)) $$ [Hown Hrt Hslot] [HΦ Hst]
   · iframe Hpkg Hci Hown Hmb Hrt Hslot
   iapply ci_get_au P γ ci b rt st hp (fun v => iprop(metaSlot γB Pb bl -∗ Φ v)) $$ Hinv HP0 Hst
@@ -343,7 +376,7 @@ theorem wp_ci_unsafeGet (hU : consistentIndex.UnsafeConsistentIndex.spec (GF := 
   icases Hmb with ⟨%γB, %Pb, %bl, %Hn, Hat⟩
   iunfold applyMetaAt at Hat
   icases Hat with ⟨%Hb, Hslot, #Hmb⟩
-  iapply (hU ci γ.ci P b rt (⊤ \ ↑applyN) (readView γ) (metaSlot γB Pb bl)
+  iapply (hU ci γ.ci P b rt (⊤ \ ↑applyN) (bootView γ) (metaSlot γB Pb bl)
       iprop(token γ.pend ∗ metaSlot γB Pb bl)) $$ [Hown Hrt Htok Hslot] [HΦ Hst]
   · iframe Hpkg Hci Hown Hmb Hrt Htok Hslot
   iapply ci_get_au P γ ci b rt st hp
@@ -436,25 +469,28 @@ theorem rtMax_ne0 {rt r : w64} (h : rt ≠ W64 0 ∨ r ≠ W64 0) : rtMax rt r �
 
 /-- (keepfix (c) step 1) `applyAll`'s `s.consistIndex.SetRaftTerm(r)` (`server.go:991-993`), at the server's
 triple predicate: the mirror goes to `rtMax rt r`; the predicate survives, since its raft term only has to be
-non-zero. -/
+non-zero (S4-A: or the index is a boot index, `srvCIP`, whatever the raft term). -/
 theorem wp_ci_setRaftTerm (hR : consistentIndex.SetRaftTerm.spec (GF := GF) (hG := hG))
     (cl : Cluster) (γ : ApplyNames) (ci : Loc) (rt r : w64) :
     ⊢ ∀ Φ : val → IProp GF,
       (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex ∗
-      isCI ci γ.ci (srvCITriple0 cl) ∗ ciRaftTerm γ.ci rt) -∗
+      isCI ci γ.ci (srvCIP cl γ.reg γ.dn) ∗ ciRaftTerm γ.ci rt) -∗
       ▷ (ciRaftTerm γ.ci (rtMax rt r) -∗ Φ #()) -∗
       WP (App (Val (ci @!! go.GoType.PointerType consistentIndex.ty @!! go!"SetRaftTerm"))
         (Val #r)) {{ Φ }} := by
   iintro %Φ ⟨#Hpkg, #Hci, Hrt⟩ HΦ
-  iapply (hR ci γ.ci (srvCITriple0 cl) rt r) $$ [Hrt] HΦ
+  iapply (hR ci γ.ci (srvCIP cl γ.reg γ.dn) rt r) $$ [Hrt] HΦ
   iframe Hpkg Hci Hrt
   imodintro
   iintro %k %t #Hp
-  iunfold srvCITriple0 at Hp
-  icases Hp with ⟨#Hp, %Hne⟩
-  iunfold srvCITriple0
+  iunfold srvCIP at Hp
+  icases Hp with ⟨#Hp, (%Hne | #Hbi)⟩
+  · iunfold srvCIP
+    iframe Hp
+    ileft; ipureintro; exact rtMax_ne0 (Or.inl Hne)
+  iunfold srvCIP
   iframe Hp
-  ipureintro; exact rtMax_ne0 (Or.inl Hne)
+  iright; iexact Hbi
 
 end derived
 

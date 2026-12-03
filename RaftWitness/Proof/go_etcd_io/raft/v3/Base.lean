@@ -37,6 +37,8 @@ public import Perennial.Proof.log
 public import Perennial.Proof.io
 public import Perennial.Proof.errors
 public import Proof.os.PkgInit
+-- (#37 stage S3b) raftpb's `PbModel*` methods call pbcodec: its instance
+public import Net.Proof.models_lab.pbcodec.Base
 
 @[expose] public section
 
@@ -87,8 +89,17 @@ instance protoreflect_is_pkg_init_inst :
 instance protoreflect_get_is_pkg_init_wf_inst :
     GetIsPkgInitWf (IProp GF) pkg_id.google_golang_org.protobuf.reflect.protoreflect :=
   build_get_is_pkg_init_wf
-instance proto_is_pkg_init_inst : IsPkgInit (IProp GF) pkg_id.google_golang_org.protobuf.proto :=
+-- (#37 stage S3b) `encoding/protowire`, `proto`'s import since it is the model's
+instance protowire_is_pkg_init_inst :
+    IsPkgInit (IProp GF) pkg_id.google_golang_org.protobuf.encoding.protowire :=
   define_is_pkg_init iprop(True)
+instance protowire_get_is_pkg_init_wf_inst :
+    GetIsPkgInitWf (IProp GF) pkg_id.google_golang_org.protobuf.encoding.protowire :=
+  build_get_is_pkg_init_wf
+-- (#37 S3c-generic) the main tree's fact (`Proof/google_golang_org/protobuf/PkgInit.lean`), which
+-- this part's modules see beside this instance
+instance proto_is_pkg_init_inst : IsPkgInit (IProp GF) pkg_id.google_golang_org.protobuf.proto :=
+  define_is_pkg_init iprop(⌜globalAddr google_golang_org.protobuf.proto.emptyBuf ≠ null⌝)
 instance proto_get_is_pkg_init_wf_inst :
     GetIsPkgInitWf (IProp GF) pkg_id.google_golang_org.protobuf.proto :=
   build_get_is_pkg_init_wf
@@ -193,7 +204,8 @@ def isInitialized : IProp GF :=
     -- representation the redesign settles, `notes/raft-retarget-plan.md`).
     -- (Stage R4 phase 3) As the read-only hard state `hsRO es ⟨0, 0, 0⟩` of `InvPb.lean`,
     -- unfolded (this file is below `InvPb`): non-`nil`, its three cells `nil` (frozen), its
-    -- hidden fields in the `protobuf` invariant (`pbMsg raftpb.HardState es []`), as
+    -- hidden fields as `pbMsg raftpb.HardState es []` (`state`, `sizeCache` in the `protobuf`
+    -- invariant, the unknown fields frozen beside it since 2026-12-03), as
     -- `isHardStateEqual`'s getters need; `emptyState_hsRO` (`LemmasMiscR.lean`) folds it.
     -- (Until phase 3: `es ↦□ zero_val raftpb.HardState`, which no proof used and which the
     -- invariant's owned hidden fields exclude.)
@@ -202,9 +214,10 @@ def isInitialized : IProp GF :=
       (es.[raftpb.HardState, go!"Vote"] ↦□ null : IProp GF) ∗
       (es.[raftpb.HardState, go!"Commit"] ↦□ null : IProp GF) ∗
       inv (nroot.@"protobuf") iprop(∃ (st : google_golang_org.protobuf.internal.impl.MessageState)
-          (sc : w32) (us : GoSlice),
-        es.[raftpb.HardState, go!"state"] ↦ st ∗ es.[raftpb.HardState, go!"sizeCache"] ↦ sc ∗
-          es.[raftpb.HardState, go!"unknownFields"] ↦ us ∗ us ↦* ([] : List w8))) ∗
+          (sc : w32),
+        es.[raftpb.HardState, go!"state"] ↦ st ∗ es.[raftpb.HardState, go!"sizeCache"] ↦ sc) ∗
+      (∃ us : GoSlice, (es.[raftpb.HardState, go!"unknownFields"] ↦□ us : IProp GF) ∗
+        us ↦*□ ([] : List w8))) ∗
     -- the tables behind `IsLocalMsg` and `IsResponseMsg` (`util.go`), read by
     -- `RawNode.Step`; nothing but the initializer writes them, and their contents do
     -- not matter to the specs (2026-10-09)

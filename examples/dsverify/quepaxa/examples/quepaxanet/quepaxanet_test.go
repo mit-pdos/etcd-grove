@@ -298,6 +298,9 @@ func TestMain(m *testing.M) {
 		}
 		panic("quepaxanet: a machine's program returned on a well-formed deployment")
 	}
+	// The machines inherit this process's environment: GRPC_BINARY_LOG_FILTER unset, as the
+	// theorem's initial-state assumption says (grpc's binary logging off).
+	os.Unsetenv("GRPC_BINARY_LOG_FILTER")
 	os.Exit(m.Run())
 }
 

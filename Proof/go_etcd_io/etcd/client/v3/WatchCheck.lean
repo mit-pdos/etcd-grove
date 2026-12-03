@@ -55,10 +55,12 @@ instance watchCheckOk_persistent (tag : GName) (s conn : Loc) (om : GrpcMd) (n :
 
 /-- **A watch's check, with the connection's token fact**: the stream's metadata `m` has the
 watch's stream key, its token is one meeting `P` or `m`'s own, and the check passed for an auth
-info bound to it (with auth on) at a state no older than `n`. -/
+info bound to it (with auth on) at a state no older than `n`; for `P` timeless, in an update
+containing the connection's namespace (#81 group D, decision (A+), 2026-12-03). -/
 theorem watchCheckOk_tok (tag : GName) (s conn : Loc) (om : GrpcMd) (n : Nat)
-    (key rangeEnd : GoString) (P : GoString → IProp GF) :
-    watchCheckOk (GF := GF) tag s conn om n key rangeEnd ∗ attemptTokOk conn P ⊢
+    (key rangeEnd : GoString) (P : GoString → IProp GF) [hP : ∀ t, Timeless (P t)]
+    (Em : CoPset) (hEc : (↑grpcConnN : CoPset) ⊆ Em) :
+    watchCheckOk (GF := GF) tag s conn om n key rangeEnd ∗ attemptTokOk conn P ={Em}=∗
       ∃ (m : GrpcMd) (tok : Option GoString) (M : auth.AuthMode)
         (info : go_etcd_io.etcd.server.v3.auth.AuthInfo),
         ⌜streamKeyOf m = streamKeyOf om⌝ ∗
@@ -69,9 +71,9 @@ theorem watchCheckOk_tok (tag : GName) (s conn : Loc) (om : GrpcMd) (n : Nat)
   iintro ⟨#Hc, #Ht⟩
   unfold watchCheckOk
   icases Hc with ⟨%m, %md, %hk, #Hmd, #Ha⟩
-  unfold attemptTokOk
-  ihave #Htk := Ht $$ %m %md Hmd
+  imod (attemptTokOk_elim conn P Em hEc m md) $$ Ht Hmd with #Htk
   icases v3rpc.watchAuthed_elim _ _ _ _ _ _ $$ Ha with ⟨%M, %info, #Htag, #Hcl, #Hb⟩
+  imodintro
   iexists m, auth.mdTokenOf md, M, info
   iframe Htag Hcl Hb Htk
   ipureintro; exact hk

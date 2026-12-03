@@ -45,6 +45,8 @@ module
 public import RaftTla.Proof.go_etcd_io.raft.v3.PbEntryType
 public import RaftTla.Proof.go_etcd_io.raft.v3.PbMessage
 public import RaftTla.Proof.go_etcd_io.raft.v3.PbContentOwn
+public import RaftTla.Proof.go_etcd_io.raft.v3.PbEncLoop
+public import RaftTla.Proof.go_etcd_io.raft.v3.PbMsgEnc
 
 @[expose] public section
 
@@ -61,160 +63,8 @@ open Iris Iris.BI go_etcd_io.raft.v3 Wire
 /-! ## The encoding (protobuf stage S2, 2026-11-23: until then `msgEncC` was opaque and
 `msgEncC_ok` an axiom) -/
 
-/-- **The encoding of a `ConfState`'s wire content** (`csEncRaw`, `PbWireRaft.lean`). -/
-def csEncC (c : CSC) : List w8 :=
-  csEncRaw c.voters c.learners c.votersOutgoing c.learnersNext c.autoLeave c.uf
-
-/-- **The encoding of a `SnapshotMetadata`'s wire content.** -/
-def metaEncC [GooseExts] (m : SnapMetaC) : List w8 :=
-  metaEncRaw (m.confState.map csEncC) m.index m.term m.uf
-
-/-- **The encoding of a `Snapshot`'s wire content.** -/
-def snapEncC [GooseExts] (s : SnapC) : List w8 :=
-  snapEncRaw s.data (s.metadata.map metaEncC) s.uf
-
-mutual
-/-- **The encoding of a `Message`'s wire content**: protobuf-go's `Marshal`, `msgEncRaw`
-(`PbWireRaft.lean`) at each level, checked against protobuf-go by `MessageWireVectors.lean`. -/
-def msgEncC [GooseExts] : MsgC → List w8
-  | .mk f rs =>
-    msgEncRaw f.type f.to f.frm f.term f.logTerm f.index (f.entries.map entryEncC) f.commit
-      (f.snapshot.map snapEncC) f.reject f.rejectHint f.context f.vote (respsEncC rs) f.uf
-/-- The responses' encodings. -/
-def respsEncC [GooseExts] : List (Loc × MsgC) → List (List w8)
-  | [] => []
-  | (_, c) :: rs => msgEncC c :: respsEncC rs
-end
-
-theorem nat_le_sum_of_mem {l : List Nat} {a : Nat} (h : a ∈ l) : a ≤ l.sum := by
-  induction l with
-  | nil => simp at h
-  | cons x xs ih =>
-    simp only [List.sum_cons]
-    rcases List.mem_cons.1 h with rfl | h
-    · omega
-    · have := ih h; omega
-
-/-- **Each entry's size is at most its message's.** -/
-theorem entrySize_le_msgSize [GooseExts] (c : MsgC) (e : EntryC) (he : e ∈ c.f.entries) :
-    entrySize e ≤ msgSize c := by
-  cases c with
-  | mk f rs =>
-  simp only [MsgC.f] at he
-  have h1 : lenSize (entrySize e) ≤ (f.entries.map fun e => lenSize (entrySize e)).sum :=
-    nat_le_sum_of_mem (List.mem_map.2 ⟨e, he, rfl⟩)
-  simp only [msgSize, MsgFC.size, lenSize] at *
-  omega
-
-theorem encFields_map_length {α : Type} (xs : List α) (f : α → Nat × FVal) :
-    (Wire.encFields (xs.map f)).length = (xs.map fun x => (Wire.record (f x).1 (f x).2).length).sum := by
-  induction xs with
-  | nil => rfl
-  | cons x xs ih => simp [Wire.encFields, ih]
-
-theorem encFields_optF_length {α : Type} (num : Nat) (f : α → FVal) (o : Option α) :
-    (Wire.encFields (optF num f o)).length =
-      (match o with | none => 0 | some a => (Wire.record num (f a)).length) := by
-  cases o <;> simp [optF, Wire.encFields]
-
-/-- A record numbered below 16: a one-byte tag, then the value. -/
-theorem record_length_small (num : Nat) (v : FVal) (h : num < 16) :
-    (Wire.record num v).length = 1 + v.payload.length := by
-  have hw : v.wt < 8 := (val_wt_lt v).1
-  rw [Wire.record_length, Wire.tag_length_small _ _ (by omega)]
-
-theorem payload_varint (n : Nat) : (FVal.varint n).payload.length = varintSize n := rfl
-
-theorem payload_len (bs : List w8) : (FVal.len bs).payload.length = varintSize bs.length + bs.length := by
-  simp [FVal.payload, varintSize]
-
-theorem uintZ_toNat (v : w64) : (uint.Z v).toNat = v.toNat := by simp
-
-theorem repW64_length (xs : List w64) (num : Nat) (h : num < 16) :
-    (Wire.encFields (xs.map fun v => (num, FVal.varint v.toNat))).length = repW64Size xs := by
-  rw [encFields_map_length]
-  unfold repW64Size
-  congr 1
-  apply List.map_congr_left
-  intro v _
-  rw [record_length_small _ _ h, payload_varint, uintZ_toNat]
-
-theorem optW64_length (o : Option w64) (num : Nat) (h : num < 16) :
-    (Wire.encFields (optF num (fun v => FVal.varint v.toNat) o)).length = optW64Size o := by
-  rw [encFields_optF_length]
-  cases o <;> simp [optW64Size, optVarintSize, record_length_small _ _ h, payload_varint]
-
-theorem optBool_length (o : Option Bool) (num : Nat) (h : num < 16) :
-    (Wire.encFields (optF num (fun b => FVal.varint (boolVarint b)) o)).length = optBoolSize o := by
-  rw [encFields_optF_length]
-  cases o with
-  | none => rfl
-  | some b =>
-    simp only [record_length_small _ _ h, payload_varint, optBoolSize]
-    cases b <;> simp [boolVarint, varintSize, varintEnc_lt128]
-
-theorem optLen_length (o : Option (List w8)) (num : Nat) (h : num < 16) :
-    (Wire.encFields (optF num FVal.len o)).length = optBytesSize o := by
-  rw [encFields_optF_length]
-  cases o <;> simp [optBytesSize, lenSize, record_length_small _ _ h, payload_len] <;> omega
-
-theorem optSub_length {α : Type} (o : Option α) (enc : α → List w8) (sz : α → Nat)
-    (he : ∀ a, (enc a).length = sz a) (num : Nat) (h : num < 16) :
-    (Wire.encFields (optF num FVal.len (o.map enc))).length =
-      (match o with | none => 0 | some a => lenSize (sz a)) := by
-  rw [encFields_optF_length]
-  cases o <;> simp [lenSize, record_length_small _ _ h, payload_len, he] <;> omega
-
-theorem csEncC_length (c : CSC) : (csEncC c).length = csSize c := by
-  simp only [csEncC, csEncRaw, Wire.encode_length, csRecs, Wire.encFields_append, List.length_append,
-    repW64_length _ _ (by decide : 1 < 16), repW64_length _ _ (by decide : 2 < 16),
-    repW64_length _ _ (by decide : 3 < 16), repW64_length _ _ (by decide : 4 < 16),
-    optBool_length _ _ (by decide : 5 < 16), csSize]
-
-theorem metaEncC_length [GooseExts] (m : SnapMetaC) : (metaEncC m).length = metaSize m := by
-  simp only [metaEncC, metaEncRaw, Wire.encode_length, metaRecs, Wire.encFields_append,
-    List.length_append, optSub_length _ _ _ csEncC_length _ (by decide : 1 < 16),
-    optW64_length _ _ (by decide : 2 < 16), optW64_length _ _ (by decide : 3 < 16), metaSize]
-  cases m.confState <;> rfl
-
-theorem snapEncC_length [GooseExts] (s : SnapC) : (snapEncC s).length = snapSize s := by
-  simp only [snapEncC, snapEncRaw, Wire.encode_length, snapRecs, Wire.encFields_append,
-    List.length_append, optLen_length _ _ (by decide : 1 < 16),
-    optSub_length _ _ _ metaEncC_length _ (by decide : 2 < 16), snapSize]
-  cases s.metadata <;> rfl
-
-theorem enumVarint_eq [GooseExts] (t : raftpb.MessageType) :
-    (uint.Z (W64 (sint.Z t))).toNat = enumVarint t := by
-  simp [enumVarint]
-
-/-- The length of a message without responses, given its entries' encodings' lengths. -/
-theorem msgEncC_length_nil [GooseExts] (f : MsgFC)
-    (he : ∀ e ∈ f.entries, (entryEncC e).length = entrySize e) :
-    (msgEncC (.mk f [])).length = msgSize (.mk f []) := by
-  have hents : (Wire.encFields ((f.entries.map entryEncC).map fun e => (7, FVal.len e))).length =
-      (f.entries.map fun e => lenSize (entrySize e)).sum := by
-    rw [encFields_map_length, List.map_map]
-    congr 1
-    apply List.map_congr_left
-    intro e he'
-    simp only [Function.comp, record_length_small _ _ (by decide : 7 < 16), payload_len, he e he',
-      lenSize]
-    omega
-  have htype : (Wire.encFields (optF 1 (fun t => FVal.varint (enumVarint t)) f.type)).length =
-      optVarintSize (f.type.map fun t => (uint.Z (W64 (sint.Z t))).toNat) := by
-    simp only [enumVarint_eq]
-    rw [encFields_optF_length]
-    cases f.type <;> simp [optVarintSize, record_length_small _ _ (by decide : 1 < 16), payload_varint]
-  simp only [msgEncC, respsEncC, msgEncRaw, Wire.encode_length, msgRecs, Wire.encFields_append,
-    List.length_append, List.map_nil, Wire.encFields, List.length_nil, htype, hents,
-    optW64_length _ _ (by decide : 2 < 16), optW64_length _ _ (by decide : 3 < 16),
-    optW64_length _ _ (by decide : 4 < 16), optW64_length _ _ (by decide : 5 < 16),
-    optW64_length _ _ (by decide : 6 < 16), optW64_length _ _ (by decide : 8 < 16),
-    optSub_length _ _ _ snapEncC_length _ (by decide : 9 < 16),
-    optBool_length _ _ (by decide : 10 < 16), optW64_length _ _ (by decide : 11 < 16),
-    optLen_length _ _ (by decide : 12 < 16), optW64_length _ _ (by decide : 13 < 16),
-    msgSize, respsSize, MsgFC.size]
-  cases f.snapshot <;> simp only <;> omega
+-- `csEncC`, `metaEncC`, `snapEncC`, `msgEncC` and their `…_length` lemmas: `Proof/go_etcd_io/raft/v3/PbEncLoop.lean`,
+-- `Proof/go_etcd_io/raft/v3/PbMsgEnc.lean` (raft's, since 2026-12-03: the generated encoder methods' specs name them).
 
 /-! ### The round trip -/
 

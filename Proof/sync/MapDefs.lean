@@ -1,7 +1,7 @@
 /-
 **`sync.Map`'s vocabulary and its memory** (Lean-first, no Rocq counterpart; quepaxa-plain plan §9
 axioms 11-14, `/shared/tmp/quepaxa-grpc/PLAN.md` §1e, 2026-12-01; interim, each axiom needing
-Upamanyu's approval). Perennial has no `sync.Map` specs (its `Code/sync.toml` translates no `Map`
+the trust-base reviewer's approval). Perennial has no `sync.Map` specs (its `Code/sync.toml` translates no `Map`
 method; `notes/perennial-changes.md`, "`sync.Map`"), and its generated `TypedPointsto` and
 `IntoValTypedUnderlying` instances of `sync.Map` go through those of `internal/sync.HashTrieMap`, an
 axiomatized type, which are `sorry` (`Perennial/GeneratedProof/internal/sync.lean`,

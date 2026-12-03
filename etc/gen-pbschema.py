@@ -21,7 +21,8 @@ listed too (else `pbSchemaOf` would give it `[]`): the script refuses a dump whe
 
     etc/gen-pbschema.py            rewrite the region (runs `go run` in examples/, GOWORK=off)
     etc/gen-pbschema.py --check    write nothing; exit 1 if the region differs
-    etc/gen-pbschema.py --dump F   read a saved pbdesc dump (JSON) instead of running Go
+    etc/gen-pbschema.py --dump F   read a saved pbdesc dump (JSON) instead of running Go (for both
+                                   targets: only with one target's types in it)
     etc/gen-pbschema.py --print-dump
 
 The dump runs in the examples' Go module (`examples/go.mod`: the etcd and raft pins, `models.lab`
@@ -59,6 +60,19 @@ TYPES = [
     ("walpb.Snapshot", "go.etcd.io/etcd/server/v3/storage/wal/walpb.Snapshot", "WalEnc.walSnapSchema"),
 ]
 OPEN = "go_etcd_io.raft.v3."
+
+# (#37 S4.1, 2026-12-03) etcd's gRPC message types: their schemas only (no `pbSchemaOf` arm: `pbSchemaOf`
+# would have to import their packages' translations, which every raft module importing `PbSchema.lean`
+# would then load; `pbMsg` of these types claims `ufWire []`, the weakest, and their wire contents state
+# validity at these schemas themselves), in a file of their own, between the same marker lines.
+# (protobuf full name, Go root, Lean name), as TYPES.
+TARGET_ETCD = "Proof/google_golang_org/protobuf/proto/PbSchemaEtcd.lean"
+TYPES_ETCD = [
+    ("etcdserverpb.ResponseHeader", "go.etcd.io/etcd/api/v3/etcdserverpb.ResponseHeader", "EtcdPb.respHeaderSchema"),
+    ("etcdserverpb.PutRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.PutRequest", "EtcdPb.putReqSchema"),
+    ("etcdserverpb.PutResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.PutResponse", "EtcdPb.putRespSchema"),
+    ("mvccpb.KeyValue", "go.etcd.io/etcd/api/v3/mvccpb.KeyValue", "EtcdPb.kvSchema"),
+]
 
 VARINT = {"bool", "enum", "int32", "sint32", "uint32", "int64", "sint64", "uint64"}
 FIXED64 = {"fixed64", "sfixed64", "double"}
@@ -116,7 +130,7 @@ def field_doc(f):
     return f"{f['number']} `{f['name']}` ({card} {kind}{extra})"
 
 
-def render(dump):
+def render(dump, TYPES=TYPES, dispatch=True):
     msgs = {m["full_name"]: m for m in dump["messages"]}
     names = {t[0] for t in TYPES}
     for fn, _, _ in TYPES:
@@ -142,6 +156,9 @@ def render(dump):
         out.append(wrap_doc(doc))
         out.append(wrap_def(f"def {lean} : FieldSchema := [{sch}]"))
         out.append("")
+    if not dispatch:
+        out.append(END)
+        return "\n".join(out) + "\n"
     out.append("section schemas")
     out.append("variable [GooseExts] [GoGlobalContext]")
     out.append("")
@@ -202,7 +219,7 @@ def go_toolchain():
     return os.environ.get("GOTOOLCHAIN", m.group(1))
 
 
-def derive():
+def derive(TYPES=TYPES):
     """pbdesc's dump of TYPES' roots, run in the examples' Go module."""
     mod = os.path.join(ROOT, "examples")
     tmp = tempfile.mkdtemp(prefix="_pbschemadump", dir=mod)
@@ -224,7 +241,7 @@ def derive():
         shutil.rmtree(tmp, ignore_errors=True)
 
 
-def splice(cur, region):
+def splice(cur, region, TARGET=TARGET):
     lines = cur.split("\n")
     b = [i for i, l in enumerate(lines) if l.startswith(BEGIN)]
     e = [i for i, l in enumerate(lines) if l.startswith(END)]
@@ -239,32 +256,36 @@ def main():
     ap.add_argument("--dump")
     ap.add_argument("--print-dump", action="store_true")
     a = ap.parse_args()
-    try:
-        if a.dump:
-            dump = json.load(open(a.dump))
-        else:
-            dump = derive()
-        if a.print_dump:
-            json.dump(dump, sys.stdout, indent=1)
-            print()
-            return 0
-        region = render(dump)
-        path = os.path.join(ROOT, TARGET)
-        cur = open(path, encoding="utf-8").read()
-        new = splice(cur, region)
-    except GenError as e:
-        print(f"gen-pbschema: FAILED: {e}", file=sys.stderr)
-        return 1
-    if new == cur:
-        print(f"gen-pbschema: ok ({len(TYPES)} schemas of {TARGET} agree with their descriptors)")
-        return 0
-    if a.check:
-        print(f"gen-pbschema: FAILED: {TARGET} differs from the descriptors' schemas (rerun etc/gen-pbschema.py)")
-        return 1
-    with open(path, "w", encoding="utf-8") as fh:
-        fh.write(new)
-    print(f"gen-pbschema: wrote {TARGET}")
-    return 0
+    rc = 0
+    for target, types, dispatch in ((TARGET, TYPES, True), (TARGET_ETCD, TYPES_ETCD, False)):
+        try:
+            if a.dump:
+                dump = json.load(open(a.dump))
+            else:
+                dump = derive(types)
+            if a.print_dump:
+                json.dump(dump, sys.stdout, indent=1)
+                print()
+                continue
+            region = render(dump, types, dispatch)
+            path = os.path.join(ROOT, target)
+            cur = open(path, encoding="utf-8").read()
+            new = splice(cur, region, target)
+        except GenError as e:
+            print(f"gen-pbschema: FAILED: {e}", file=sys.stderr)
+            rc = 1
+            continue
+        if new == cur:
+            print(f"gen-pbschema: ok ({len(types)} schemas of {target} agree with their descriptors)")
+            continue
+        if a.check:
+            print(f"gen-pbschema: FAILED: {target} differs from the descriptors' schemas (rerun etc/gen-pbschema.py)")
+            rc = 1
+            continue
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(new)
+        print(f"gen-pbschema: wrote {target}")
+    return rc
 
 
 if __name__ == "__main__":

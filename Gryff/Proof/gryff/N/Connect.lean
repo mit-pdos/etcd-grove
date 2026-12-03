@@ -29,6 +29,8 @@ namespace Perennial.gryff.netN
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net proto
 open Perennial.gryff.replica2
 
+variable [model.GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section
@@ -39,38 +41,30 @@ variable [binA : wire.BinaryVarintHyps GF]
 variable [net.Assumptions] [nS : NetSpecs GF] [strA : StringsIndexHyp GF]
 
 
-theorem sentToR_nil (q : Fin 3) : sentToR q [] = [] := by simp [sentToR, kahn.sentTo]; rfl
-theorem streamOf_nil (k q : Fin 3) : streamOf k q [] = [] := by
+theorem sentToR_nil (q : Fin model.nR) : sentToR q [] = [] := by simp [sentToR, kahn.sentTo]; rfl
+theorem streamOf_nil (k q : Fin model.nR) : streamOf k q [] = [] := by
   simp [streamOf, sentToR, outsP, kahn.runP, kahn.runFrom, kahn.sentTo]; rfl
 
 /-- The peer writers as `netAt` lists them. -/
-theorem writers_netAt (γ : GryffNames GF) (k : Fin 3) (wsl : List Loc) (hl : wsl.length = 3) :
+theorem writers_netAt (γ : GryffNames GF) (k : Fin model.nR) (wsl : List Loc) (hl : wsl.length = model.nR) :
     tri (fun j => if j = k then iprop(True) else peerWriterB γ k j (wsl.getD j.val null) []) ⊢
     [∗list] q ∈ peers k, ∃ (w : Loc) (ms : List model.Msg),
       ⌜wsl[q.val]? = some w ∧ ms ++ sentToR q [] = streamOf k q []⌝ ∗ peerWriterAt γ k q w ms := by
-  iintro H
-  iapply (peers_tri k _).2
+  refine .trans ?_ (peers_tri k _).2
   unfold tri
-  icases H with ⟨H0, H1, H2⟩
-  have key : ∀ j : Fin 3, (if j = k then iprop(True) else peerWriterB γ k j (wsl.getD j.val null) []) ⊢
-      (if j = k then iprop(True) else iprop(∃ (w : Loc) (ms : List model.Msg),
-        ⌜wsl[j.val]? = some w ∧ ms ++ sentToR j [] = streamOf k j []⌝ ∗ peerWriterAt γ k j w ms)) := by
-    intro j
-    by_cases h : j = k
-    · simp only [h, ↓reduceIte]; iintro _; itrivial
-    · simp only [h, ↓reduceIte]
-      iintro H
-      iexists wsl.getD j.val null, []
-      isplitr
-      · ipureintro
-        refine ⟨?_, by rw [sentToR_nil, streamOf_nil]; rfl⟩
-        have hlt : j.val < wsl.length := by rw [hl]; exact j.isLt
-        simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hlt]
-      unfold peerWriterAt; iexact H
-  ihave H0 := key 0 $$ H0
-  ihave H1 := key 1 $$ H1
-  ihave H2 := key 2 $$ H2
-  iframe
+  apply BigSepL.bigSepL_mono
+  intro _ j _
+  by_cases h : j = k
+  · simp only [h, ↓reduceIte]; iintro _; itrivial
+  · simp only [h, ↓reduceIte]
+    iintro H
+    iexists wsl.getD j.val null, []
+    isplitr
+    · ipureintro
+      refine ⟨?_, by rw [sentToR_nil, streamOf_nil]; rfl⟩
+      have hlt : j.val < wsl.length := by rw [hl]; exact j.isLt
+      simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hlt]
+    unfold peerWriterAt; iexact H
 
 theorem ports_pers (γ : GryffNames GF) (nodes : List GoString) :
     ([∗list] i ↦ a ∈ nodes, portId γ a (W32 (i : Int)) ∗
@@ -84,7 +78,7 @@ theorem ports_pers (γ : GryffNames GF) (nodes : List GoString) :
   iframe Hp Ha
   ipureintro; exact Hm
 
-theorem roles_pers (γ : GryffNames GF) (nodes : List GoString) (k : Fin 3) :
+theorem roles_pers (γ : GryffNames GF) (nodes : List GoString) (k : Fin model.nR) :
     ([∗list] i ↦ a ∈ nodes, ⌜i < k.val⌝ -∗ peerRole γ a (rid32 k)) ⊢
     [∗list] i ↦ a ∈ nodes, □ (if i < k.val then peerRole γ a (rid32 k) else True) := by
   apply BigSepL.bigSepL_mono
@@ -117,7 +111,7 @@ theorem replicaAddrs_split {a : GoString} (ha : a ∈ replicaAddrs) :
   exact ⟨gryff_dist.hostOf a, fmt.decimalNat (gryff_dist.portNat a), by
     rw [gryff_dist.colon_eq]; simpa using hs⟩
 
-theorem ConnectToPeers_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR : Loc)
+theorem ConnectToPeers_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR : Loc)
     (wp_serve : serveClientSpec γ ρ k r gR)
     (wp_rfl : lib.io.ReadFull.specLt (GF := GF) (hG := hG)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.genericsmr ∗ isReplica γ ρ k r ∗
@@ -142,6 +136,7 @@ theorem ConnectToPeers_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r 
   ihave #HportsP := ports_pers γ nodes $$ Hports
   ihave #HrolesP := roles_pers γ nodes k $$ Hroles
   have hk3 := k.isLt
+  have _hn3 := model.nR_le_three
   ihave #Hk := BigSepL.bigSepL_lookup (Φ := fun i a => iprop(□ portId γ a (W32 (i : Int)) ∗
       addrProto a (gryffWireP γ a) (gryffWireQ γ a) ∗ ⌜a ∈ replicaAddrs⌝)) Hn.2 $$ HportsP
   icases Hk with ⟨#HportK, #HprotoK, %HmemK⟩
@@ -225,10 +220,10 @@ theorem ConnectToPeers_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r 
       ⟨%cvs, %rds, %wsl, %Hlens, Hp, Hr, Hw, Ha, Hrds, Hwss⟩
     ihave Hcurs := (peers_tri k _).1 $$ Hcurs
     ihave Hrc := tri_merge k _ _ $$ [$Hrds $Hcurs]
-    have hrS3 : sint.Z rS.len = 3 := hS.2.1.1
+    have hrS3 : sint.Z rS.len = model.nR := hS.2.1.1
     ihave IHr : iprop(∃ (n : w64) (rv : Loc) (rid : w64),
         "i" ∷ i_ptr ↦ n ∗ "reader" ∷ reader_ptr ↦ rv ∗ "rid" ∷ rid_ptr ↦ rid ∗
-        "%Hn3" ∷ ⌜0 ≤ sint.Z n ∧ sint.Z n ≤ 3⌝ ∗ "Hr" ∷ rS ↦* rds ∗
+        "%Hn3" ∷ ⌜0 ≤ sint.Z n ∧ sint.Z n ≤ model.nR⌝ ∗ "Hr" ∷ rS ↦* rds ∗
         "Hrc" ∷ tri (fun j => if j = k ∨ (j.val : Int) < sint.Z n then iprop(True) else
           iprop(peerReaderB γ j k (rds.getD j.val null) [] ∗ rxCurTok γ.proto j k 0)))
       $$ [i reader rid Hr Hrc]
@@ -236,9 +231,9 @@ theorem ConnectToPeers_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r 
       iframe
       isplitr
       · ipureintro; constructor <;> simp
-      have hf : (fun j : Fin 3 => if j = k ∨ (j.val : Int) < sint.Z (W64 0) then iprop(True) else
+      have hf : (fun j : Fin model.nR => if j = k ∨ (j.val : Int) < sint.Z (W64 0) then iprop(True) else
             iprop(peerReaderB γ j k (rds.getD j.val null) [] ∗ rxCurTok γ.proto j k 0)) =
-          (fun j : Fin 3 => if j = k then iprop(True) else
+          (fun j : Fin model.nR => if j = k then iprop(True) else
             iprop(peerReaderB γ j k (rds.getD j.val null) [] ∗ rxCurTok γ.proto j k 0)) := by
         funext j; congr 1; simp; omega
       rw [hf]; iexact Hrc
@@ -280,7 +275,7 @@ theorem ConnectToPeers_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r 
       iexists li, l, (ip ++ go!":" ++ port), o
       iframe Hlis Hli Hon Hnl Hlp HportK Hsh
       ipureintro; exact HmemK
-    obtain ⟨q, hqn⟩ : ∃ q : Fin 3, sint.Z n = (q.val : Int) :=
+    obtain ⟨q, hqn⟩ : ∃ q : Fin model.nR, sint.Z n = (q.val : Int) :=
       ⟨⟨(sint.Z n).toNat, by omega⟩, by simp; omega⟩
     have hget : rds[(sint.Z n).toNat]? = some (rds.getD q.val null) := by
       have hlt : q.val < rds.length := by rw [Hlens.1]; exact q.isLt
@@ -350,7 +345,7 @@ theorem ConnectToPeers_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r 
       iapply Hrc
       rw [if_pos (Or.inr (by omega))]; itrivial
   -- dial peer `q`
-  obtain ⟨q, hqv⟩ : ∃ q : Fin 3, sint.Z iv = (q.val : Int) :=
+  obtain ⟨q, hqv⟩ : ∃ q : Fin model.nR, sint.Z iv = (q.val : Int) :=
     ⟨⟨(sint.Z iv).toNat, by omega⟩, by simp; omega⟩
   have hbq : below k q = true := by
     unfold below; simp only [decide_eq_true_eq]; rw [Fin.lt_def]; omega
@@ -394,10 +389,10 @@ theorem ConnectToPeers_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r 
     icases Hc with ⟨%tc, %cid, %la, %ra, %Hcv, #Hown, Hsend, Hrecv⟩
     subst Hcv
     have hqZ : sint.Z iv = (q.val : Int) := hqv
-    have hpS3 : sint.Z pS.len = 3 := hS.1.1
-    have hrS3 : sint.Z rS.len = 3 := hS.2.1.1
-    have hwS3 : sint.Z wS.len = 3 := hS.2.2.1.1
-    have haS3 : sint.Z aS.len = 3 := hS.2.2.2.1
+    have hpS3 : sint.Z pS.len = model.nR := hS.1.1
+    have hrS3 : sint.Z rS.len = model.nR := hS.2.1.1
+    have hwS3 : sint.Z wS.len = model.nR := hS.2.2.1.1
+    have haS3 : sint.Z aS.len = model.nR := hS.2.2.2.1
     wp_auto
     rw [if_pos (show 0 ≤ sint.Z iv ∧ sint.Z iv < sint.Z aS.len from ⟨by omega, by omega⟩), hqZ]
     wp_auto
@@ -484,9 +479,9 @@ theorem ConnectToPeers_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r 
   subst hd
   have hqZ : sint.Z iv = (q.val : Int) := hqv
   ihave %Hpall := ownSlice_len _ _ _ $$ Hnodes
-  have hpal : sint.Z pal.len = 3 := by
+  have hpal : sint.Z pal.len = model.nR := by
     obtain ⟨h1, h2⟩ := Hpall; rw [Hn.1] at h1; unfold sint.nat at h1
-    simp only [sint.Z] at h2; show pal.len.toInt = 3; omega
+    simp only [sint.Z] at h2; show pal.len.toInt = model.nR; omega
   have hiv3 : 0 ≤ sint.Z iv ∧ sint.Z iv < sint.Z pal.len := ⟨by omega, by omega⟩
   rw [if_pos hiv3]
   wp_apply wp_load_slice_index pal (sint.Z iv) nodes _ aq (by omega) $$ [Hnodes] as -
@@ -610,7 +605,7 @@ theorem ConnectToPeers_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r 
   have hk4 : kw = 4 := by rw [hwnil rfl]; simp [u32Le_length]
   subst hk4
   wp_auto
-  have hpS3 : sint.Z pS.len = 3 := hS.1.1
+  have hpS3 : sint.Z pS.len = model.nR := hS.1.1
   rw [if_pos (show 0 ≤ sint.Z iv ∧ sint.Z iv < sint.Z pS.len from ⟨by omega, by omega⟩), hqZ]
   wp_auto
   wp_for_post

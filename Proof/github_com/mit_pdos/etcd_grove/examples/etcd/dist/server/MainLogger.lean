@@ -191,7 +191,9 @@ theorem MainLogger.wp_proof
       iPkgInit
     (try wp_auto)
     -- `proxyEnvSet()`: return if set
-    wp_apply wp_proxyEnvSet as %bp Hnp
+    ihave #Ptl : isPkgInit (PROP := IProp GF) pkg_id.internal.testlog $$ []
+    · iPkgInit
+    wp_apply wp_proxyEnvSet $$ [$Ptl] as %bp Hnp
     cases bp
     rotate_left
     · (try wp_auto)
@@ -266,7 +268,7 @@ theorem MainLogger.wp_proof
         (raftNode.bootCfg_of _ rfl) Hbc'
         (fun h => absurd h Bool.false_ne_true)
         (lease.bootCfg_of_run hslg (fun h => absurd h Bool.false_ne_true))
-        (bootCfgOk_of _ rfl rfl rfl rfl ⟨rfl, rfl⟩ rfl)
+        (bootCfgOk_of _ rfl rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl)
         ⟨rfl, discoveryZero_len, HU8, dirFits_memberDataDir m.name HnL⟩ HwbN)
       $$ [Htok Hnboot Hids Hwtok Hidx Hcok Hrev Hnk Hreg Hsdir Hwa Hls] as %srv %err Hres
     · iunfold bootPremiseDist at Hbp
@@ -311,7 +313,7 @@ theorem MainLogger.wp_proof
       isplitr
       · ipureintro; exact Hdbo
       isplitr
-      · ipureintro; exact storage.openMmapOk_of_quota_zero _ rfl
+      · ipureintro; exact storage.openMmapOk_of_quota_zero _ rfl rfl
       -- `Hγa` at auth off
       simp only [Bool.false_eq_true, ↓reduceIte]
       itrivial
@@ -490,7 +492,9 @@ theorem MainLogger.wp_proof
       iPkgInit
     (try wp_auto)
     -- `proxyEnvSet()`: return if set
-    wp_apply wp_proxyEnvSet as %bp Hnp
+    ihave #Ptl : isPkgInit (PROP := IProp GF) pkg_id.internal.testlog $$ []
+    · iPkgInit
+    wp_apply wp_proxyEnvSet $$ [$Ptl] as %bp Hnp
     cases bp
     rotate_left
     · (try wp_auto)
@@ -575,7 +579,7 @@ theorem MainLogger.wp_proof
         (raftNode.bootCfg_of _ rfl) Hbc'
         (fun _ => memberCfg_tokenOk _ _ _ _ _ _ rfl)
         (lease.bootCfg_of_run hslg (fun _ => hnoexp))
-        (bootCfgOk_of _ rfl rfl rfl rfl ⟨rfl, rfl⟩ rfl)
+        (bootCfgOk_of _ rfl rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl)
         ⟨rfl, discoveryZero_len, HU8, dirFits_memberDataDir m.name HnL⟩ HwbN)
       $$ [Htok Hnboot Hids Hwtok Hidx Hcok Hrev Hnk Hreg Hsdir Hwa Hls Hγa] as %srv %err Hres
     · iunfold bootPremiseDist at Hbp
@@ -620,7 +624,7 @@ theorem MainLogger.wp_proof
       isplitr
       · ipureintro; exact Hdbo
       -- (`Hγa`, the member's fresh auth names, framed above)
-      ipureintro; exact storage.openMmapOk_of_quota_zero _ rfl
+      ipureintro; exact storage.openMmapOk_of_quota_zero _ rfl rfl
     icases Hres with (⟨⟨%Hsn, %Herr⟩, Htok⟩ | ⟨%Herr, Htok, %γn, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %HE,
       Hstk, #Hwb, Hbuilt, Hgap, Hserve, Hsv, Hmon, Hrc, #Hnm, Htokp, HServeR, #Hlsrv, #Httl, #Hcca, #HBF,
       Hkeep⟩)

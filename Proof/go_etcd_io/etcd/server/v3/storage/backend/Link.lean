@@ -13,6 +13,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.backend.NewHooks
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.ValidateCalledInsideApply
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.ValidateCalledInsideUnittest
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.ValidateCalledOutSideApply
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.DefaultBackendConfig
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.New
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.backend__BatchTx
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.backend__Close
@@ -106,6 +107,8 @@ public import Proof.sort.swapRange
 public import Proof.sort.symMerge
 public import Proof.strings.ToLower
 public import Proof.syscall.Exit
+public import Proof.syscall.Getenv
+public import Proof.syscall.envGet
 public import Proof.time.Duration__Seconds
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.txBuffer__reset
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.txReadBuffer__ForEach
@@ -165,9 +168,17 @@ theorem wp_NewHooks :
     EtcdGrove.backend.NewHooks.spec (GF := GF) (hG := hG) :=
   EtcdGrove.backend.NewHooks.wp_proof hooks.wp_OnPreCommitUnsafe
 
+theorem syscall.wp_envGet :
+    EtcdGrove.syscall.envGet.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.syscall.envGet.wp_proof
+
+theorem syscall.wp_Getenv :
+    EtcdGrove.syscall.Getenv.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.syscall.Getenv.wp_proof syscall.wp_envGet _root_.Perennial.internal.gomodel.wp_Choose
+
 theorem os.wp_Getenv :
     EtcdGrove.os.Getenv.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.os.Getenv.wp_proof
+  EtcdGrove.os.Getenv.wp_proof syscall.wp_Getenv
 
 theorem strings.wp_ToLower :
     EtcdGrove.strings.ToLower.spec (GF := GF) (hG := hG) :=
@@ -631,6 +642,10 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
+
+theorem wp_DefaultBackendConfig :
+    EtcdGrove.backend.DefaultBackendConfig.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.backend.DefaultBackendConfig.wp_proof
 
 theorem backend.wp_run :
     EtcdGrove.backend.backend.run.spec (GF := GF) (hG := hG) :=

@@ -60,8 +60,8 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 /-- The workers' wait group's namespace. -/
 def wkN : Namespace := nroot.@"grpcdriver.workers"
 
-theorem drvAddr_passthrough :
-    dialPassthrough [GrpcDialOpt.transportCreds] go!"passthrough:///127.0.0.1:7301" [drvAddr] := by
+theorem drvAddr_passthrough (tc : GoInterface) :
+    dialPassthrough [GrpcDialOpt.transportCreds tc] go!"passthrough:///127.0.0.1:7301" [drvAddr] := by
   refine ⟨by simp, drvAddr, by decide, ?_, by decide, rfl⟩
   intro b hb
   simp only [drvAddr, List.mem_cons, List.not_mem_nil, or_false] at hb
@@ -143,7 +143,7 @@ theorem Client.wp_proof
   iunfold drvFacts at Hf'
   icases Hf' with ⟨%fr, #Hrg, #Hrf⟩
   try wp_auto
-  wp_apply wp_NewCredentials as %cr -
+  wp_apply wp_NewCredentials as %cr %Hcr
   wp_apply wp_WithTC cr as %o #Ho
   wp_apply wp_slice_literal (V := GoInterface) [o]
   isplitr
@@ -151,7 +151,7 @@ theorem Client.wp_proof
   iintro %osl ⟨Hosl, -⟩
   imod ownSlice_persist _ _ _ $$ Hosl with #Hosl
   try wp_auto
-  wp_apply wp_NewClient go!"passthrough:///127.0.0.1:7301" _ [GrpcDialOpt.transportCreds]
+  wp_apply wp_NewClient go!"passthrough:///127.0.0.1:7301" _ [GrpcDialOpt.transportCreds cr]
       GoInterface.nil [] [drvAddr] anyRes (fun _ => iprop(True)) $$ []
     as %conn %err Hd
   · iframe #
@@ -161,14 +161,16 @@ theorem Client.wp_proof
       iframe Hosl
       iapply BigSepL2.bigSepL2_singleton.2; iexact Ho
     isplitr
+    · ipureintro; exact dialCredsInsecure_of_last _ cr rfl Hcr
+    isplitr
     · iunfold dialTargetOk
       iright; ileft
-      ipureintro; exact drvAddr_passthrough
-    rw [show credsOfDial [GrpcDialOpt.transportCreds] = [] from rfl]
+      ipureintro; exact drvAddr_passthrough cr
+    rw [show credsOfDial [GrpcDialOpt.transportCreds cr] = [] from rfl]
     iapply BigSepL.bigSepL_nil.2; itrivial
   icases Hd with (⟨%He, Hfr, Hrel, -⟩ | %He)
-  simp only [show unaryIcsOf [GrpcDialOpt.transportCreds] = [] from rfl,
-    show credsOfDial [GrpcDialOpt.transportCreds] = [] from rfl]
+  simp only [show unaryIcsOf [GrpcDialOpt.transportCreds cr] = [] from rfl,
+    show credsOfDial [GrpcDialOpt.transportCreds cr] = [] from rfl]
   rotate_left
   · cases err with
     | nil => exact absurd rfl He.1
@@ -178,8 +180,10 @@ theorem Client.wp_proof
       iexact Htok
   subst He
   ispecialize Hrel $$ Hfr
-  icases Hrel with ⟨#Hconn, #Hcreds, #Hopts⟩
   try wp_auto
+  iapply fupd_wp
+  imod fupd_mask_mono CoPset.subseteq_top $$ Hrel with ⟨#Hconn, #Hcreds, #Hopts⟩
+  imodintro
   wp_apply wp_NewDriverClient as %c ⟨%dc, %Hc, #Hcc⟩
   subst Hc
   try wp_auto
@@ -205,7 +209,7 @@ theorem Client.wp_proof
   ihave #Hcli : drvCli γid γb (interface.mkOk (go.GoType.PointerType svc.driverClient.ty) #dc) cn $$ []
   · ihave #Hstub : drvStubAt (GF := GF) (interface.mkOk (go.GoType.PointerType svc.driverClient.ty) #dc) conn $$ []
     · unfold drvStubAt; iexists dc; iframe #; ipureintro; rfl
-    iapply (drvCli_of π σ γid γb _ cn conn (connOptsOf [GrpcDialOpt.transportCreds]) rfl)
+    iapply (drvCli_of π σ γid γb _ cn conn (connOptsOf [GrpcDialOpt.transportCreds cr]) rfl)
     iframe #
   -- the credits: 32 for the workers, 1 for the call after `Close`
   rw [show ctrBudget = 32 + 1 from rfl]

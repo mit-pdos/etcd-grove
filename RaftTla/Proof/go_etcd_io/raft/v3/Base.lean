@@ -17,9 +17,12 @@ module
 
 public import Perennial.Proof.strconv.Base
 public import Perennial.Proof.reflect.Base
+-- (ax-codec item 3) raftpb's `ConfState.JSONModel*` methods call jsoncodec: its instance
+public import Net.Proof.models_lab.jsoncodec.Base
 public import RaftTla.Code.go_etcd_io.raft.v3
 public import RaftTla.GeneratedProof.go_etcd_io.raft.v3
 public import GeneratedProof.go_etcd_io.raft.v3.raftpb
+public import RaftTla.Proof.go_etcd_io.raft.v3.InvPbCore
 public import Perennial.Code.reflect
 public import Perennial.Proof.ProofPrelude
 public import Perennial.Proof.context
@@ -246,7 +249,8 @@ def isInitialized : IProp GF :=
     -- representation the redesign settles, `notes/raft-retarget-plan.md`).
     -- (Stage R4 phase 3) As the read-only hard state `hsRO es ⟨0, 0, 0⟩` of `InvPb.lean`,
     -- unfolded (this file is below `InvPb`): non-`nil`, its three cells `nil` (frozen), its
-    -- hidden fields in the `protobuf` invariant (`pbMsg raftpb.HardState es []`), as
+    -- hidden fields `pbMsg raftpb.HardState es []` (`InvPbCore.lean`, imported here since
+    -- 2026-12-03: until then written out, which the size-cache flag would have duplicated), as
     -- `isHardStateEqual`'s getters need; `emptyState_hsRO` (`LemmasMiscR.lean`) folds it.
     -- (Until phase 3: `es ↦□ zero_val raftpb.HardState`, which no proof used and which the
     -- invariant's owned hidden fields exclude.)
@@ -254,10 +258,7 @@ def isInitialized : IProp GF :=
       (es.[raftpb.HardState, go!"Term"] ↦□ null : IProp GF) ∗
       (es.[raftpb.HardState, go!"Vote"] ↦□ null : IProp GF) ∗
       (es.[raftpb.HardState, go!"Commit"] ↦□ null : IProp GF) ∗
-      inv (nroot.@"protobuf") iprop(∃ (st : google_golang_org.protobuf.internal.impl.MessageState)
-          (sc : w32) (us : GoSlice),
-        es.[raftpb.HardState, go!"state"] ↦ st ∗ es.[raftpb.HardState, go!"sizeCache"] ↦ sc ∗
-          es.[raftpb.HardState, go!"unknownFields"] ↦ us ∗ us ↦* ([] : List w8))) ∗
+      EtcdGrove.pbMsg raftpb.HardState es []) ∗
     -- the tables behind `IsLocalMsg` and `IsResponseMsg` (`util.go`), read by
     -- `RawNode.Step`; nothing but the initializer writes them. (2026-11-24, #33 S4) `isLocalMsg`'s
     -- contents, the literal (`localMsgsV`): `IsLocalMsg`'s exact result, which `RawNode.Step`'s

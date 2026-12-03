@@ -1,0 +1,135 @@
+/-
+`storage.RecoverSnapshotBackend(cfg, oldbe, snapshot, beExist, hooks)` (`server/storage/backend.go`),
+for `recoverSnapshot`'s restart path (bootstrap restart S4-A, claim #34): translated with its body and
+proved (`Proof/go_etcd_io/etcd/server/v3/storage/RecoverSnapshotBackend.lean`, 2026-12-02; proposed
+earlier the same day, before the translation). Changed when proved: the recovery wand also returns a
+frame `Kr` (`RT -∗ rsbRecPre … ∗ Kr`), given back in the recovery post, so a caller whose `RT` carries
+more than the recovery spends gets the rest back.
+
+The Go (etcd fork, `backend.go`):
+
+    consistentIndex := uint64(0)
+    if beExist { consistentIndex, _ = schema.ReadConsistentIndex(oldbe.ReadTx()) }
+    if snapshot.Metadata.GetIndex() <= consistentIndex { lg.Info(...); return oldbe, nil }
+    lg.Info(...)
+    oldbe.Close()
+    return OpenSnapshotBackend(cfg, snap.New(cfg.Logger, cfg.SnapDir()), snapshot, hooks)
+
+Why the triple is provable over its callees' proved specs once translated: the read is
+`schema.ReadConsistentIndex.spec` at the backend's meta view (`isMetaBackend`'s `ReadTx` gives the
+`metaReadTx` it takes; the view's persistent read gives `readCIAU`'s two reads at the index `c`); the
+skip returns `oldbe`; the recovery branch spends what the caller's wand gives on `backend.Close.spec`
+(its error ignored, as Go ignores it) and `OpenSnapshotBackend.spec` at the snapshotter `snap.New.spec`
+makes (fresh, so its `dirReadOk` is the post's existential); `GetIndex` and the log lines as everywhere.
+-/
+module
+
+public import Proof.go_etcd_io.etcd.server.v3.storage.InvOpen
+public import Perennial.ProgramLogic.Bounds
+public import Proof.go_etcd_io.raft.v3.InvPb
+public import Proof.go_etcd_io.raft.v3.PbContentOwn
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Image
+public import Proof.go_etcd_io.etcd.server.v3.storage.SnapHeld
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvStop
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvCindex
+
+@[expose] public section
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+
+open Iris Iris.BI backend storage go_etcd_io.raft.v3
+
+section spec
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.storage.Assumptions]
+
+/-- **The backend `bo` as an interface value** (`backend.Backend`). -/
+abbrev rsbBe (bo : Loc) : GoInterface :=
+  interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #bo
+
+/-- **What the recovery branch spends** (`oldbe.Close()`, then `OpenSnapshotBackend`): the old
+backend's `Close` premises (`backend.Close.spec`'s, at its names `γo`, its whole open token, a stop
+request `X ⇒ Y`), the snapshot's database file held (`snapHeld`, the taker's `R'`), the claim on the
+backend path's name (`bPath γd`, the old backend's file) and `openPre` for the new backend over the
+file's data `D`, with the hooks `hk`. -/
+def rsbRecPre (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo hk : Loc) (md : SnapshotMetadataM)
+    (γo : BNames) (P0 : BParams) (W0 Pk0 X Y : IProp GF) (t : Option Fs.Ino)
+    (P : BParams) (D : Data) (W Pk K : BNames → IProp GF) (γd : DBNames) (R' : IProp GF) : IProp GF :=
+  iprop(isBackend γo P0 W0 Pk0 bo ∗ isStopChansM γo P0 W0 Pk0 bo t ∗ bOpen γo 1 ∗ X ∗
+    commitReq γo P0 Pk0 bo X Y ∗
+    snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') D R' ∗
+    bPath γd (config.backendPathOf cfg.DataDir') ∗
+    openPre cfg (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.BackendHooks.ty) #hk)
+      P D W Pk K)
+
+/-- `RecoverSnapshotBackend(cfg, oldbe,
+snapshot, beExist, hooks)` for the snapshot `sn` whose metadata is `md` (read, given back), the old
+backend `bo`, whose stored consistent index is `c`: when `beExist`, its meta view `View` (`isMetaBackend`,
+with the reader's token `RT`) reads `c` at every read (a persistent read, as `bootstrapWALFromSnapshot.spec`'s
+view premise); else `c = 0`. The recovery branch's resources (`rsbRecPre`) come from the caller's wand,
+which may only be applied when the branch is taken (`c < md.Index`), and which takes the reader's token
+back (it carries a share of the old backend's open token, which `Close` takes whole); what else the wand
+gives, `Kr`, comes back in the recovery post.
+
+The post: the metadata back, and either the skip (`md.Index ≤ c`: `oldbe` and `nil` returned, `RT` back),
+or the recovery (`c < md.Index`): the old backend's stop (`Close`'s post: `Y`, the stopped view at some
+data, closed or the close failed, `¬ dbCloseOk`) and `OpenSnapshotBackend`'s post at a fresh snapshotter
+of the data directory's snapshot directory (success: the new backend over `D`, with its hooks, the claim
+on the backend path, `R'`, its file and the durable rename; error: `nil`, the snapshotter's directory read
+or the rename failed, the file and the old claim back). (bootstrap restart S4-A, 2026-12-02) The metadata is
+held at its wire content `o` (`smOptCC`), whose model is `md`: `recoverSnapshot`'s conf state, a clone of a WAL
+record's, may carry unknown fields, which `smOpt` does not admit (`smOpt_smOptCC` and `smOptCC_smOpt` convert
+a metadata `smOpt` holds); until then `smOpt mp dq' md`. (S4-A, 2026-12-02, the recovery wand's leak) A
+held resource `Rh`, given beside the wand, which the wand takes on the recovery branch and the skip post
+returns: what the caller lends the recovery (the old backend's whole open token, its stop resources) is not
+lost when the recovery does not happen; until then the skip lost the wand and what it held. -/
+abbrev storage.RecoverSnapshotBackend.spec : Prop :=
+  ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo sn mp hk : Loc) (dq dq' : DFrac)
+    (md : SnapshotMetadataM) (o : Option SnapMetaC) (beExist : Bool) (c : w64)
+    (E : CoPset) (View : MetaCI → IProp GF) (RT BL : IProp GF)
+    (γo : BNames) (P0 : BParams) (W0 Pk0 X Y : IProp GF) (t : Option Fs.Ino)
+    (P : BParams) (D : Data) (W Pk K : BNames → IProp GF) (γd : DBNames) (R' Kr Rh : IProp GF),
+  cfg.DataDir'.length < 2 ^ 60 →
+  -- (bootstrap restart S4-A, 2026-12-02) the metadata at its wire content `o`, whose model is `md`
+  (o.map SnapMetaC.model).getD metaZero = md →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage ∗ zapLoggerOk cfg.Logger' ∗
+      sn.[raftpb.Snapshot, go!"Metadata"] ↦{dq} mp ∗ smOptCC mp dq' o ∗
+      (if beExist then
+        iprop(isMetaBackend (rsbBe bo) E View RT BL ∗ RT ∗
+          □ (|={⊤,E}=> ∃ m : MetaCI, View m ∗ ⌜m.1 = c⌝ ∗ (View m ={E,⊤}=∗ True)))
+       else iprop(⌜c = W64 0⌝)) ∗ Rh ∗
+      (⌜uint.Z c < uint.Z md.Index'⌝ -∗ (if beExist then RT else iprop(True)) -∗ Rh -∗
+        rsbRecPre cfg bo hk md γo P0 W0 Pk0 X Y t P D W Pk K γd R' ∗ Kr) }}
+    (App (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.RecoverSnapshotBackend))
+      (Val #cfg)) (Val #(rsbBe bo))) (Val #sn)) (Val #beExist)) (Val #hk))
+  {{ (be err : GoInterface), RET (PairV #be #err);
+      sn.[raftpb.Snapshot, go!"Metadata"] ↦{dq} mp ∗ smOptCC mp dq' o ∗
+      ((⌜uint.Z md.Index' ≤ uint.Z c ∧ be = rsbBe bo ∧ err = GoInterface.nil⌝ ∗
+          (if beExist then RT else iprop(True)) ∗ Rh) ∨
+       (⌜uint.Z c < uint.Z md.Index'⌝ ∗ Y ∗ Kr ∗
+          (∃ D0 : Data, bStopView γo P0 W0 Pk0 D0 ∗ (bClosedM γo.db t D0 ∨ ⌜¬ dbCloseOk⌝)) ∗
+          ((⌜err = GoInterface.nil⌝ ∗ ∃ (b : Loc) (γ : BNames),
+              ⌜be = rsbBe b⌝ ∗ newPostK γ P W Pk K b D ∗
+              hooksAt b (interface.mkOk (go.GoType.PointerType
+                go_etcd_io.etcd.server.v3.storage.BackendHooks.ty) #hk) ∗
+              bPath γ.db (config.backendPathOf cfg.DataDir') ∗ R' ∗
+              bFile γ (config.backendPathOf cfg.DataDir') ∗
+              renamedDur (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index')
+                (config.backendPathOf cfg.DataDir')) ∨
+           (⌜err ≠ GoInterface.nil ∧ be = GoInterface.nil ∧ ∃ ss : Loc,
+              ¬ (snap.dirReadOk ss ∧ renameOk (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index')
+                (config.backendPathOf cfg.DataDir'))⌝ ∗
+              snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') D R' ∗
+              bPath γd (config.backendPathOf cfg.DataDir'))))) }}
+
+end spec
+
+end EtcdGrove
+end Perennial

@@ -22,6 +22,8 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net proto
 open Perennial.gryff.model (RState Copy LB RecoveryInstance Proposal ReadOp WriteOp OngoingOp
   Msg Ev Ext Out Cmd Deps AMap StepRes)
 
+variable [model.GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section
@@ -33,7 +35,7 @@ variable [strconvA : strconv.Assumptions] -- N-5
 
 attribute [-instance] go.InterfaceSemantics.method_interface_ok in
 theorem GryffCoordinator.StartRead.wp_proof (ρ : Repl2Names) (co : Loc) (ic : GoInterface)
-    (k : Fin 3)
+    (k : Fin model.nR)
     (C : model.ValTag → List Out → IProp GF) (s s' : RState) (outs o : List Out)
     (rid cid : w32) (dp w : Loc) (gd : src.gryffproto.Dep)
     (hid : s.id = rid32 k)
@@ -212,14 +214,16 @@ theorem GryffCoordinator.StartRead.wp_proof (ρ : Repl2Names) (co : Loc) (ic : G
   simp only [show sint.nat (W64 0) = 0 from rfl, List.replicate_zero]
   ihave HI : (∃ (iv : w32) (rsl : GoSlice), "i" ∷ i_ptr ↦ iv ∗ "replicas" ∷ replicas_ptr ↦ rsl ∗
       "Hrsl" ∷ rsl ↦* replAfter (rid32 k) iv ∗ "Hrcap" ∷ ownSliceCap w32 rsl (DFrac.own 1) ∗
-      "%Hi" ∷ ⌜0 ≤ sint.Z iv ∧ sint.Z iv ≤ 3⌝ : IProp GF) $$ [i replicas Hrsl Hrcap]
+      "%Hi" ∷ ⌜0 ≤ sint.Z iv ∧ sint.Z iv ≤ model.nR⌝ : IProp GF) $$ [i replicas Hrsl Hrcap]
   · iexists W32 0, rsl0
     rw [show replAfter (rid32 k) (W32 0) = [] from rfl]
     iframe i replicas Hrsl Hrcap
-    ipureintro; decide
+    ipureintro; simp
   wp_for HI
   wp_if_destruct
-  · have hc : sint.Z iv < 3 := by word
+  · have hc : sint.Z iv < model.nR := by
+      have := Hif; simp only [sint_W32_sint_W64_nR] at this; exact this
+    have := model.nR_le_three
     by_cases hik : iv = rid32 k
     · rw [show decide (iv = rid32 k) = true by simpa using hik]
       wp_auto
@@ -248,10 +252,10 @@ theorem GryffCoordinator.StartRead.wp_proof (ρ : Repl2Names) (co : Loc) (ic : G
       rw [replAfter_succ _ _ Hi.1 hc, if_neg hik]
       iframe
       ipureintro; word
-  have hi3 : iv = W32 3 := by word
-  subst hi3
-  rw [replAfter_three]
-  have hsend : sendsTo (([0, 1, 2] : List w32).filter (fun x => x ≠ rid32 k))
+  have hi3 : sint.Z iv = model.nR := by
+    have := Hif; simp only [sint_W32_sint_W64_nR] at this; omega
+  rw [replAfter_end _ _ hi3]
+  have hsend : sendsTo (model.replicaIds.filter (fun x => x ≠ rid32 k))
       (.read1 (read1Msg k (⟨rid, cid, s.maxN + W32 1, none, none, 1, 0, 0, false, false, []⟩ :
         ReadOp) s.storeVT)) = some outs := by
     rw [← hs7, mapM_sendPeer_filter, hid]

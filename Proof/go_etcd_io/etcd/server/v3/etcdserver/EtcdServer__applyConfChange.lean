@@ -212,7 +212,7 @@ local macro "fail_tail" : tactic => `(tactic| (
     iright
     ipureintro; exact ⟨by simpa using hv, rfl⟩
   try simp only [↓reduceIte]
-  isplitl [Hmb Hcv Hnc Hcm Hal Hau Hle Hbef]
+  isplitl [Hmb Hcv Hnc Hcm Hal Hau Hle Hbef Hva]
   · iunfold srvRestOwnH; iunfold srvObjsOn; iunfold clusterBeOn
     isplitl [Hmb Hcv Hnc Hcm]
     · iunfold srvRestOwn
@@ -227,6 +227,8 @@ local macro "fail_tail" : tactic => `(tactic| (
       · iexact Hcm
       ipureintro; exact Hmi
     iframe Hal Hau Hle
+    iframe Hva
+    iunfold clusterBeField
     iexists mbl, lgm
     iframe Hbef Hmbe Hmlg
     ipureintro; exact Hlgmnn
@@ -376,7 +378,7 @@ local macro "succ_tail" : tactic => `(tactic| (
       iexists csm
       iframe Hcsok
       ipureintro; rw [← Hmb]; exact Hcsm
-    isplitl [Hrb Hnc Hcm Hal Hau Hle Hbef]
+    isplitl [Hrb Hnc Hcm Hal Hau Hle Hbef Hva]
     · iunfold srvRestOwnH; iunfold srvObjsOn; iunfold clusterBeOn
       isplitl [Hrb Hnc Hcm]
       · iunfold srvRestOwn
@@ -392,6 +394,8 @@ local macro "succ_tail" : tactic => `(tactic| (
         exact ⟨memIdOk_insert _ _ _ Hmi.1 rfl,
           by simpa only [apply.RestM.putIn_bk] using restPresent_putIn rs _ _ _ Hmi.2⟩
       iframe Hal Hau Hle
+      iframe Hva
+      iunfold clusterBeField
       iexists mbl, lgm
       iframe Hbef Hmbe Hmlg
       ipureintro; exact Hlgmnn
@@ -453,7 +457,7 @@ local macro "succ_tail" : tactic => `(tactic| (
       iexists csm
       iframe Hcsok
       ipureintro; rw [← Hmb]; exact Hcsm
-    isplitl [Hrb Hnc Hcm Hal Hau Hle Hbef]
+    isplitl [Hrb Hnc Hcm Hal Hau Hle Hbef Hva]
     · iunfold srvRestOwnH; iunfold srvObjsOn; iunfold clusterBeOn
       isplitl [Hrb Hnc Hcm]
       · iunfold srvRestOwn
@@ -469,6 +473,8 @@ local macro "succ_tail" : tactic => `(tactic| (
         exact ⟨memIdOk_insert _ _ _ Hmi.1 rfl,
           by simpa only [apply.RestM.putIn_bk] using restPresent_putIn rs _ _ _ Hmi.2⟩
       iframe Hal Hau Hle
+      iframe Hva
+      iunfold clusterBeField
       iexists mbl, lgm
       iframe Hbef Hmbe Hmlg
       ipureintro; exact Hlgmnn
@@ -524,7 +530,9 @@ theorem EtcdServer.applyConfChange.wp_proof
     iunfold srvRestOwn at HRS
     iunfold srvObjsOn at HRS
     iunfold clusterBeOn at HRS
-    icases HRS with ⟨⟨Hcb, Hnc, Hcm, %Hmi⟩, Hal, Hau, Hle, %mbl, %lgm, %Hlgmnn, Hbef, #Hmbe, #Hmlg⟩
+    iunfold clusterBeField at HRS
+    icases HRS with ⟨⟨Hcb, Hnc, Hcm, %Hmi⟩, Hal, Hau, Hle, ⟨%mbl, %lgm, %Hlgmnn, Hbef, #Hmbe, #Hmlg⟩,
+      Hva⟩
     ihave #Pmem : isPkgInit (PROP := IProp GF)
         pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership $$ []
     · iPkgInit
@@ -613,6 +621,8 @@ theorem EtcdServer.applyConfChange.wp_proof
       iframe Hcb Hnc Hcm Hal Hau Hle
       isplitr
       · ipureintro; exact Hmi
+      iframe Hva
+      iunfold clusterBeField
       iexists mbl, lgm
       iframe Hbef Hmbe Hmlg
       ipureintro; exact Hlgmnn
@@ -660,6 +670,8 @@ theorem EtcdServer.applyConfChange.wp_proof
       iframe Hcb Hnc Hcm Hal Hau Hle
       isplitr
       · ipureintro; exact Hmi
+      iframe Hva
+      iunfold clusterBeField
       iexists mbl, lgm
       iframe Hbef Hmbe Hmlg
       ipureintro; exact Hlgmnn
@@ -688,6 +700,8 @@ theorem EtcdServer.applyConfChange.wp_proof
       iframe Hcb Hnc Hcm Hal Hau Hle
       isplitr
       · ipureintro; exact Hmi
+      iframe Hva
+      iunfold clusterBeField
       iexists mbl, lgm
       iframe Hbef Hmbe Hmlg
       ipureintro; exact Hlgmnn
@@ -716,7 +730,9 @@ theorem EtcdServer.applyConfChange.wp_proof
   iunfold srvRestOwn at HRS
   iunfold srvObjsOn at HRS
   iunfold clusterBeOn at HRS
-  icases HRS with ⟨⟨Hcl, Hnc, Hcm, %Hmi⟩, Hal, Hau, Hle, %mbl, %lgm, %Hlgmnn, Hbef, #Hmbe, #Hmlg⟩
+  iunfold clusterBeField at HRS
+  icases HRS with ⟨⟨Hcl, Hnc, Hcm, %Hmi⟩, Hal, Hau, Hle, ⟨%mbl, %lgm, %Hlgmnn, Hbef, #Hmbe, #Hmlg⟩,
+    Hva⟩
   -- (2026-11-02, the backend-auth-split stage) the members' buckets idle, for the read
   icases (clusterBkts_split d.γB rs.bk).1 $$ Hcl with ⟨Hmb, Hcv⟩
   iunfold srvBeRO at HbeRO

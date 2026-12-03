@@ -6,7 +6,7 @@ counterpart).
 -/
 module
 
-public import Proof.google_golang_org.grpc.InvGrpc
+public import Proof.google_golang_org.grpc.InvDial
 
 @[expose] public section
 

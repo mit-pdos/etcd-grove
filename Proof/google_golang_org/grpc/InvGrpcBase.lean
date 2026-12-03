@@ -71,6 +71,8 @@ public import Proof.go_etcd_io.etcd.client.v3.ClientErr
 public import GeneratedProof.google_golang_org.grpc.peer
 public import Proof.google_golang_org.grpc.metadata.Outgoing
 public import Code.google_golang_org.grpc.credentials
+public import Code.google_golang_org.grpc.credentials.insecure
+public import GooseLang.Ext.Net.Ghost
 public import Proof.google_golang_org.protobuf.proto.Store
 
 @[expose] public section
@@ -272,7 +274,7 @@ its tracer's `Start` returns (an SDK span, or the no-op tracer's `Span`, over th
 well formed (`context.libCtxOk`, `Proof/context/LibKeys.lean`): grpc's server stores under
 `mdIncomingKey{}` the `MD` its transport read from the stream's headers (`metadata.transportMDRaw`, through
 `metadata.ctxInMD`; perheap step 0), under
-`peerKey{}` the transport's `*Peer` (`transportPeer`), nothing under `mdOutgoingKey{}` (only
+`peerKey{}` the transport's frozen `*Peer` (`peer.peerHeld`), nothing under `mdOutgoingKey{}` (only
 `NewOutgoingContext`/`AppendToOutgoingContext` store there, which no server code here calls on a
 run's context), and under otel's `currentSpanKey` nothing or otelgrpc's span (`otelSpan`; its
 tracer is etcd's provider, the only `otelgrpc.WithTracerProvider` etcd passes,
@@ -1220,7 +1222,8 @@ abbrev clientRes : IProp GF → Prop := fun R => R = levelTok 0
 
 end clientRes
 
-/-- **The client's connection `conn` reaches the servers at `addrs`, with the unary interceptors
+/-! **`grpcConn`** (#81 group D, 2026-12-03: defined in `InvDial.lean`, where its ingredients are;
+until then an axiom here). What a client reads of it: **the client's connection `conn` reaches the servers at `addrs`, with the unary interceptors
 `ics` and the default call options `dopts`** (persistent; an axiomatized predicate: a fact about
 grpc's `*ClientConn` dialed to a resolver of the addresses `addrs`; unit P3a, it was
 `isGrpcConn conn addr`, the interceptors inside the boundary; a list since 2026-10-21,
@@ -1231,14 +1234,6 @@ family of resources the connection's per-RPC credentials were dialed for (`perRP
 `grpc.NewClient`'s premise): a call on the connection (`Invoke`, `NewStream`, a stream's
 `SendMsg`/`RecvMsg`/`CloseSend`) is given some `R` with `Ok R` by its caller, which grpc's attempts
 lend the credentials (`grpcInvokerOk`, `cliStreamIs`). -/
-axiom grpcConn {GF : BundledGFunctors} [GooseExts] (conn : Loc) (addrs : List GoString)
-  (ics : List GoFunc) (dopts : List GoInterface) (Ok : IProp GF → Prop) : IProp GF
-
-axiom grpcConn_persistent {GF : BundledGFunctors} [GooseExts] (conn : Loc) (addrs : List GoString)
-    (ics : List GoFunc) (dopts : List GoInterface) (Ok : IProp GF → Prop) :
-  Persistent (grpcConn (GF := GF) conn addrs ics dopts Ok)
-
-attribute [instance] grpcConn_persistent
 
 /-- **`v` is grpc's call option `grpc.Peer(p)`**: `PeerCallOption{PeerAddr: p}` as a `CallOption`
 (grpc's `rpc_util.go`; `grpc.Peer`'s spec, `Spec/google_golang_org/grpc/Peer.lean`): after the call,
@@ -1248,9 +1243,28 @@ def grpcPeerOpt [GooseExts] [GoGlobalContext] (v : GoInterface) (p : Loc) : Prop
   v = interface.mkOk google_golang_org.grpc.PeerCallOption.ty
     #(google_golang_org.grpc.PeerCallOption.mk p)
 
-/-- **`pv` is a peer grpc's transport writes** for a call (an axiomatized property: its addresses
-are `net`'s, its auth info grpc's credentials', so its `String()` returns). -/
-axiom grpcWrotePeer [GooseExts] (pv : google_golang_org.grpc.peer.Peer) : Prop
+/-- **`pv` is a peer grpc's transport writes** for a call (#81 D7, 2026-12-02: a definition; until then
+an axiomatized property with no law). Its addresses are `nil` or `net`'s `*TCPAddr`s, whose `String()`
+is the net model's (`models/net/model.go`, over the net extension: the program has it, `HasExt
+netExt`), and its auth info is `nil` or the one `insecure`'s handshake returns,
+`info{CommonAuthInfo{SecurityLevel: NoSecurity}}` (`credentials/insecure/insecure.go:44,48`; `NoSecurity`
+is `1`): the transport's peer is `&peer.Peer{Addr: conn.RemoteAddr(), LocalAddr: conn.LocalAddr(),
+AuthInfo: authInfo}`, over a `net.Conn` that `net.Dial` made and the handshake of the connection's
+transport credentials (etcd's client dials with `insecure.NewCredentials()`). What `peer.Peer.String`
+needs: each `String()`/`AuthType()` it calls returns. Its producers are the posts of grpc's call
+axioms (`ClientConn.Invoke`'s attempt, `grpcInvokerOk`), which now claim exactly this of the peer
+they write. -/
+def grpcWrotePeer [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
+    (pv : google_golang_org.grpc.peer.Peer) : Prop :=
+  HasExt Net.netExt ∧
+  (pv.Addr' = GoInterface.nil ∨
+    ∃ a : Loc, pv.Addr' = interface.mkOk (go.GoType.PointerType _root_.Perennial.net.TCPAddr.ty) #a) ∧
+  (pv.LocalAddr' = GoInterface.nil ∨
+    ∃ a : Loc, pv.LocalAddr' = interface.mkOk (go.GoType.PointerType _root_.Perennial.net.TCPAddr.ty) #a) ∧
+  (pv.AuthInfo' = GoInterface.nil ∨
+    pv.AuthInfo' = interface.mkOk google_golang_org.grpc.credentials.insecure.info.ty
+      #(google_golang_org.grpc.credentials.insecure.info.mk
+        (google_golang_org.grpc.credentials.CommonAuthInfo.mk (W64 1))))
 
 /-! ## Metadata keys -/
 

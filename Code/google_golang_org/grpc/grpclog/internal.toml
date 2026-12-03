@@ -3,7 +3,9 @@
 # interface holding it (the k8s etcd3 store's `klogWrapper`, until then the trust-boundary axiom
 # `klogWrapper_toLoggerV2`). And its package variables' initializers, which importing it runs:
 # `severityName` (a slice literal) and the function values `sprintf`, `sprint`, `sprintln`, `exit`.
-translate = ["!*", "severityName", "sprintf", "sprint", "sprintln", "exit"]
+# (#81 D6, 2026-12-02) And the logger variables `LoggerV2Impl` and `DepthLoggerV2Impl` (no initializers),
+# which `grpclog.SetLoggerV2` stores in: allocated by the initializer, kept in hook cells (its fact).
+translate = ["!*", "severityName", "sprintf", "sprint", "sprintln", "exit", "LoggerV2Impl", "DepthLoggerV2Impl"]
 imports = ["!*", "fmt", "os"]
 
 # translate the definitions of all type declarations goose supports

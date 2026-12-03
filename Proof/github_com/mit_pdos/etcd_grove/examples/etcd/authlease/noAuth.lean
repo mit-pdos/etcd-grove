@@ -71,7 +71,7 @@ theorem noAuth.wp_proof
     iapply (grant_attempt_refuted s E ρ (mvcc.api.mvccLeases E.γ) γa who conn _ n grantTTLv Qg _ hout)
     iframe #
     isplitr
-    · iintro !> %tok %K %m Hs Hck; iapply Hno $$ Hs Hck
+    · iintro !> %tok %K %m Hs Hck; imod Hs with #Hs; iapply Hno $$ Hs Hck
     iintro !> %id'
     iapply HQg
   (try wp_auto)
@@ -94,7 +94,7 @@ theorem noAuth.wp_proof
     iapply (revoke_attempt_refuted s E ρ γa who conn _ n id Qr _ hout)
     iframe #
     isplitr
-    · iintro !> %tok %K %m Hs Hck; iapply Hno $$ Hs Hck
+    · iintro !> %tok %K %m Hs Hck; imod Hs with #Hs; iapply Hno $$ Hs Hck
     iintro !>
     iapply HQr
     · iexact Htok
@@ -119,7 +119,7 @@ theorem noAuth.wp_proof
   · iframe #
     iapply (ttl_attempt_refuted s E (mvcc.api.mvccLeases E.γ) γa who conn _ n ml _ _ hout)
     iframe #
-    iintro !> %tok %K %m Hs Hck; iapply Hno $$ Hs Hck
+    iintro !> %tok %K %m Hs Hck; imod Hs with #Hs; iapply Hno $$ Hs Hck
   (try wp_auto)
   wp_apply Hcancel
   (try wp_auto)
@@ -149,7 +149,7 @@ theorem noAuth.wp_proof
   · iframe #
     iapply (ttl_attempt_refuted s E (mvcc.api.mvccLeases E.γ) γa who conn _ n ml _ _ hout)
     iframe #
-    iintro !> %tok %K %m Hs Hck; iapply Hno $$ Hs Hck
+    iintro !> %tok %K %m Hs Hck; imod Hs with #Hs; iapply Hno $$ Hs Hck
   (try wp_auto)
   wp_apply Hcancel
   (try wp_auto)
@@ -169,7 +169,7 @@ theorem noAuth.wp_proof
   · iframe #
     iapply (leases_attempt_refuted s E (mvcc.api.mvccLeases E.γ) γa who conn _ n ml _ hout)
     iframe #
-    iintro !> %tok %K %m Hs Hck; iapply Hno $$ Hs Hck
+    iintro !> %tok %K %m Hs Hck; imod Hs with #Hs; iapply Hno $$ Hs Hck
   (try wp_auto)
   wp_apply Hcancel
   (try wp_auto)

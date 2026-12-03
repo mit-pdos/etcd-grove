@@ -44,7 +44,7 @@ LAB=$(cd "${DSV_LAB:?set DSV_LAB to the experiment directory}" && pwd)
 TOKEN=${DSV_TOKEN:-$LAB/token}
 # the environment the scripts started in tmux need (a tmux server started earlier has its own)
 export DSV_LAB=$LAB DSV_TOKEN=$TOKEN   # for loadlog.sh and snapshot.sh
-TENV="DSV_LAB=$(printf %q "$LAB") DSV_TOKEN=$(printf %q "$TOKEN") IMAGE=$(printf %q "${IMAGE:-}")${LEAN_TOOLCHAIN:+ LEAN_TOOLCHAIN=$(printf %q "$LEAN_TOOLCHAIN")}"
+TENV="DSV_LAB=$(printf %q "$LAB") DSV_TOKEN=$(printf %q "$TOKEN") IMAGE=$(printf %q "${IMAGE:-}")${LEAN_TOOLCHAIN:+ LEAN_TOOLCHAIN=$(printf %q "$LEAN_TOOLCHAIN")}${VERIFY_RUN:+ VERIFY_RUN=$(printf %q "$VERIFY_RUN")}"
 R="$LAB/runs/$run"; [ -d "$R" ] || { echo "no run $run"; exit 1; }
 S=/sys/fs/cgroup/machine.slice/dsverify-$run.scope
 screen() { tmux capture-pane -p -t "$run" -S -60 2>/dev/null; }
@@ -114,6 +114,14 @@ resume)
     msg=${3:?usage: experiment.sh resume RUN MESSAGE}
     tmux has-session -t "$run" 2>/dev/null && { log "a session $run exists already"; exit 1; }
     [ -d "$S" ] && { log "its container is running already"; exit 1; }
+    # a resumed run's next `finish` must verify the work done after the resume: a `final` tag left by an
+    # earlier finish is renamed (final-pre-resume-TIME), so that finish tags the newest branch again
+    # (swiftpaxos-s5-3, 2026-12-03: the kept tag had it verify the pre-resume solution)
+    if [ -d "$R/home/work/.git" ] && git -c safe.directory='*' -C "$R/home/work" rev-parse -q --verify refs/tags/final >/dev/null; then
+        t=final-pre-resume-$(date -u +%Y%m%dT%H%M%SZ)
+        git -c safe.directory='*' -C "$R/home/work" tag "$t" final && git -c safe.directory='*' -C "$R/home/work" tag -d final >/dev/null &&
+            { log "renamed the earlier tag final to $t"; echo "$(date -u +%FT%TZ) resume: tag final renamed to $t (finish re-tags)" >>"$R/interventions.log"; }
+    fi
     tmux new-session -d -s "$run" -x 220 -y 50 "$TENV $(printf %q "$HERE/run.sh") $run --continue; echo; echo \"run.sh exited \$?\"; exec bash"
     for _ in $(seq 120); do [ -d "$S" ] && screen | grep -q '❯' && break; sleep 5; done
     [ -d "$S" ] || { log "did not start:"; screen | grep -v '^\s*$' | tail -15; exit 1; }

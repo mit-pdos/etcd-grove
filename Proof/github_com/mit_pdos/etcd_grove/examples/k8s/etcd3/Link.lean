@@ -267,7 +267,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.workloadNo
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.workloadVals
 public import Proof.go_uber_org.zap.NewNop
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ApiResults
-public import Proof.google_golang_org.protobuf.proto.MarshalBootConfChange
+public import Proof.google_golang_org.protobuf.proto.MarshalBootConfChangeLinked
 public import Proof.go_etcd_io.etcd.client.v3.ClientPutGet
 public import Proof.k8s_io.apiserver.pkg.storage.etcd3.InProcLinked
 public import Perennial.Proof.bytes.Link
@@ -1325,7 +1325,7 @@ theorem wp_newStore [HasExt reflectExt] :
 
 theorem wp_Main [HasExt reflectExt] :
     EtcdGrove.k8s_etcd3.Main.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.k8s_etcd3.Main.wp_proof zap.wp_NewNop etcdstart.wp_StartServer etcdstart.wp_Serve kubernetes.wp_New wp_newStore context.wp_ErrAny client.v3.watcher.wp_Watch wp_Check mvcc.api.mvccApi_names_nonempty_law_holds mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds _root_.Perennial.EtcdGrove.proto.MarshalBootConfChange.wp_proof
+  EtcdGrove.k8s_etcd3.Main.wp_proof zap.wp_NewNop etcdstart.wp_StartServer etcdstart.wp_Serve kubernetes.wp_New wp_newStore context.wp_ErrAny client.v3.watcher.wp_Watch wp_Check mvcc.api.mvccApi_names_nonempty_law_holds mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds _root_.Perennial.EtcdGrove.proto.wp_MarshalBootConfChange
 
 theorem wp_callD [HasExt reflectExt] :
     EtcdGrove.k8s_etcd3.callD.spec (GF := GF) (hG := hG) :=

@@ -31,7 +31,7 @@ unmarshal it with the generic `proto.MarshalPb.spec`/`UnmarshalPb.spec` at `pbCl
   fills; `notes/axiom-review/dsv-fix6/quepaxa-pb.md`, counterexample C).
 - `cbOwnC l c`: the decoded object, owned whole: what `proto.Unmarshal` leaves.
 
-**Trusted, pending Upamanyu's review** (two axioms, as for every registered type):
+**Trusted, pending the trust-base review** (two axioms, as for every registered type):
 - `cbEncC_ok`: protobuf-go decodes `cbEnc c` back to `c`'s model when both levels' unknown fields
   are valid at their schemas and every string is valid UTF-8 (`batchOk`; protobuf-go refuses a proto3
   string that is not, both ways). Measured: `examples/dsverify/quepaxa/examples/raxospb/`
@@ -148,7 +148,7 @@ theorem cbEnc_cbOfBatch (b : Batch) (h : i64Ok b.sender) : cbEnc (cbOfBatch b) =
 /-- **Decoding a `ClientBatch`'s bytes** (opaque: `proto.Unmarshal`): the model, or `none`. -/
 opaque cbDecode (bs : List w8) : Option CbM
 
-/-- **The trust boundary: `ClientBatch`'s encoding** (pending Upamanyu's review; see the file
+/-- **The trust boundary: `ClientBatch`'s encoding** (pending the trust-base review; see the file
 header): with both levels' unknown fields valid at their schemas and every string valid UTF-8,
 protobuf-go decodes `cbEnc c` back to `c`'s model. -/
 axiom cbEncC_ok (c : CbC) : (∀ p ∈ c.levels, ufWire p.1 p.2) → cbSize c < 2 ^ 63 →
@@ -297,7 +297,7 @@ def pbClientBatchC : PbTypeC GF where
 
 end defs
 
-/-- **The registration** of `pbClientBatchC` (exact shape; pending Upamanyu's review): the one model
+/-- **The registration** of `pbClientBatchC` (exact shape; pending the trust-base review): the one model
 of the Go type `client.ClientBatch` at its wire content. -/
 axiom pbClientBatchC_reg [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
     [GoGlobalContext] {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [go.Semantics] :

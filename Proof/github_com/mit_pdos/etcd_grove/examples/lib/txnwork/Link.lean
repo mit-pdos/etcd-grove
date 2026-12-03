@@ -84,7 +84,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.withKVs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.withRes
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.workloadKeys
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ApiResults
-public import Proof.google_golang_org.protobuf.proto.MarshalBootConfChange
+public import Proof.google_golang_org.protobuf.proto.MarshalBootConfChangeLinked
 public import Proof.go_etcd_io.etcd.client.v3.ClientPutGet
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.CallsLinked
 public import Proof.context.Link

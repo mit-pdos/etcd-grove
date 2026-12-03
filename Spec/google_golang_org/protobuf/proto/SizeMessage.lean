@@ -27,9 +27,9 @@ variable [package_sem : go_etcd_io.raft.v3.Assumptions]
 
 /-- `proto.Size(m)` of a `*pb.Message`, in two forms:
 
-1. holding `ms` (`msgPtsC`, at any fractions, with or without its entries' capacity): some `int`,
-   the message back. Nothing is said of the result: `msgPtsC` admits an entry pointer repeated many
-   times (the entries are read-only, `entRoC`) and says nothing of what the responses point to.
+1. holding `ms` with no responses (`msgPtsC`, at any fractions, with or without its entries'
+   capacity): some `int`, the message back. Nothing is said of the result: `msgPtsC` admits an entry
+   pointer repeated many times (the entries are read-only, `entRoC`).
 2. at the content `c` with no responses (`msgPtsCC`): if `c`'s size (`msgSize`, protobuf's formula,
    as `proto.SizePb`'s) is below `2^63`, the result is it.
 
@@ -42,9 +42,15 @@ cache atomically: a write to the hidden fields only, which the hidden-field inva
 inside `msgPtsC`/`msgPtsCC`) owns. (Until rafthttpfix, 2026-11-20, form 1 only, with `0 ≤ n`: false,
 a message repeating one large entry `2^30` times sizes negative,
 `notes/axiom-review/proto-size-wrap.md`, `notes/axiom-review/proto-sizemessage-fix.md`,
-`examples/axiomcx/protosizewrap`.) -/
+`examples/axiomcx/protosizewrap`.) Both forms take a message without responses: `proto.Size` sizes
+every response (`(*Message).PbModelSize`: `for _, e := range m.Responses { e.PbModelSize(…) }`),
+reading its fields, and `msgPtsC`/`msgPtsCC` hold only the `Responses` slice's pointers, not what they
+point to. (Until 2026-12-03, #37 S3d, form 1 took any `ms`: false, it let a proof size a message
+while another thread held one of its responses at fraction 1 and wrote it, a racy read; the ledger,
+`notes/specs-only/ledger.md`. Its callers, `EtcdServer.Process` and `rafthttp.Transport.Send`, size
+messages with no responses: one decoded from the wire, one raft sends to a peer.) -/
 abbrev proto.SizeMessage.spec : Prop :=
-  (∀ (l : Loc) (dq dqe : DFrac) (cap : Bool) (ms : MsgSt),
+  (∀ (l : Loc) (dq dqe : DFrac) (cap : Bool) (ms : MsgSt), ms.resps = [] →
     {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto ∗ msgPtsC l dq dqe cap ms }}
       (App (Val (@! google_golang_org.protobuf.proto.Size)) (Val #(interface.mkOk (go.GoType.PointerType raftpb.Message.ty) #l)))
     {{ (n : w64), RET #n; msgPtsC l dq dqe cap ms }}) ∧

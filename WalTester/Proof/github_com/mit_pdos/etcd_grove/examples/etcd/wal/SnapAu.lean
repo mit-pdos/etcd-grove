@@ -253,15 +253,14 @@ theorem walSnapAt_litCs (l pi pt pc pa : Loc) (sv : GoSlice)
   ipersist AutoLeave
   ipersist Ha
   ipersist Hsv
-  imod inv_alloc (nroot.@"protobuf") ⊤ (iprop(∃ (st : google_golang_org.protobuf.internal.impl.MessageState)
-      (sc : w32) (us : GoSlice),
-    pc.[raftpb.ConfState, go!"state"] ↦ st ∗ pc.[raftpb.ConfState, go!"sizeCache"] ↦ sc ∗
-      pc.[raftpb.ConfState, go!"unknownFields"] ↦ us ∗ us ↦* ([] : List w8))) $$ [state sizeCache unknownFields]
-    with #Hinv2
-  · inext
-    iexists st2, sc2, slice.nil
-    iframe
-    iapply ownSlice_nil
+  ihave Hnil8c : (slice.nil : GoSlice) ↦* ([] : List w8) $$ []
+  · iapply ownSlice_nil
+  imod pbMsg_alloc raftpb.ConfState pc st2 sc2 slice.nil [] ⊤ (ufWire_nil _)
+      $$ [state sizeCache unknownFields Hnil8c] with #Hinv2
+  · iframe
+  ihave Hnil8 : (slice.nil : GoSlice) ↦* ([] : List w8) $$ []
+  · iapply ownSlice_nil
+  ipersist Hnil8
   ihave Hnil : (slice.nil : GoSlice) ↦* ([] : List w64) $$ []
   · iapply ownSlice_nil
   ipersist Hnil
@@ -281,9 +280,7 @@ theorem walSnapAt_litCs (l pi pt pc pa : Loc) (sv : GoSlice)
       iexists sv, slice.nil, slice.nil, slice.nil, pa
       simp only [recCell, walCsHidden]
       iframe #
-      isplitr
-      · ipureintro; exact Hcn
-      ipureintro; exact ufWire_nil _
+      ipureintro; exact Hcn
     ipureintro; exact ufWire_nil _
   ipureintro
   refine ⟨?_, rfl, rfl, rfl, ?_⟩

@@ -37,7 +37,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Adequa
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.WalAreas
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.BootOneLinked
 public import Proof.go_uber_org.zap.NewNop
-public import Proof.google_golang_org.protobuf.proto.MarshalBootConfChange
+public import Proof.google_golang_org.protobuf.proto.MarshalBootConfChangeLinked
 public import Perennial.Proof.time.Link
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ApiResults
 public import Net.Statement.DistBridgeExts
@@ -97,23 +97,23 @@ set_option maxHeartbeats 1600000 in
 theorem member_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.putget.Assumptions]
     [_root_.Perennial.errors.Assumptions]
-    (HEnv : EtcdVerifyOff)
     (peer client : GoString) (hlp : peer.length + 1 < 2 ^ 63) (hlc : client.length + 1 < 2 ^ 63)
     (id : w64) (ctxs : List (List w8)) (boot : List LogEntry) (Hbf : etcdstart.BootFacts id ctxs boot)
     (Haf : authRecordsFit) (Hbuq : apply.backendUnderQuota) (Hrf : grpcRepliesFit)
     (Hdbo : storage.diskOk)
     (Hbg : etcdstart.BootGo1 name peer client id ctxs boot) (Hfips : crypto.fips140.GodebugFips140Off)
     (σm : state) (Hm : MemberFiles σm)
+    (HEnv : σm.env go!"ETCD_VERIFY" = go!"") (Hbl : σm.env go!"GRPC_BINARY_LOG_FILTER" = go!"")
     [G : GooseGlobalGS .hasLC putgetGF] [π : NetProtoGS] (c : etcd_dist.ClusterNames) :
     DistBootWpST putgetThreads putgetSteps (bootMember peer client) σm
       (memberShareIf (GF := putgetGF) peer client c ctxs boot id) := by
-  intro hG hGG hL hrb hT
+  intro hG hGG hL hE hrb hT
   unfold putgetSteps at hrb
   unfold putgetThreads at hT
-  obtain ⟨G', ⟨fl, lc, nh, gs, th, cr⟩⟩ := hG
+  obtain ⟨G', ⟨fl, lc, ev, nh, gs, th, cr⟩⟩ := hG
   simp only at hGG hL
   subst hGG hL
-  letI hG : HeapGS .hasLC putgetGF := ⟨G', ⟨fl, lc, nh, gs, th, cr⟩⟩
+  letI hG : HeapGS .hasLC putgetGF := ⟨G', ⟨fl, lc, ev, nh, gs, th, cr⟩⟩
   haveI : ReceiptBoundLe putgetGF (2 ^ 62) := ⟨by omega⟩
   haveI : ReceiptBoundLe putgetGF (2 ^ 48) := ⟨hrb⟩
   haveI : ThreadBoundLe putgetGF (2 ^ 28) := ⟨Nat.le_of_eq hT⟩
@@ -128,8 +128,8 @@ theorem member_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantic
     github_com.mit_pdos.etcd_grove.examples.etcd.dist.putget.regQs $$ Hregs
   ihave Hown := ownInitializing_of_empty
     (github_com.mit_pdos.etcd_grove.examples.etcd.dist.putget.getIsPkgInit (GF := putgetGF)) $$ Hgs
-  ihave #Hvoff : ⌜EtcdVerifyOff⌝ $$ []
-  · ipureintro; exact HEnv
+  ihave #Hvoff : ⌜EtcdVerifyOff (GF := putgetGF)⌝ $$ []
+  · ipureintro; exact etcdVerifyOff_of_env ((congrFun hE _).trans HEnv)
   imod etcdNetFs_start σm Hm.1 $$ Hls with ⟨#Hos, -, Htree⟩
   imodintro
   -- the member's WAL area, from its machine's files
@@ -143,7 +143,7 @@ theorem member_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantic
   icases BigSepL.bigSepL_cons.1 $$ Hareas with ⟨Hwa, -⟩
   -- `putget.initialize' #()`
   unfold bootMember
-  wp_apply (github_com.mit_pdos.etcd_grove.examples.etcd.dist.putget.wp_initialize' Hfips _
+  wp_apply (github_com.mit_pdos.etcd_grove.examples.etcd.dist.putget.wp_initialize' Hfips ((congrFun hE _).trans Hbl) _
     github_com.mit_pdos.etcd_grove.examples.etcd.dist.putget.getIsPkgInit_wf) $$ [Hown Hns]
     as ⟨-, #Hpkg⟩
   · iframe
@@ -157,7 +157,7 @@ theorem member_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantic
   wp_apply (Member.wp_proof zap.NewNop.wp_proof etcdstart.wp_StartServerAt
       (holdForever.wp_proof time.Sleep.wp_proof) etcd_dist.Serve_dist.wp_proof
       (AddrOk.wp_proof decimal.wp_proof) mvcc.api.mvccApi_names_nonempty_law_holds
-      _root_.Perennial.EtcdGrove.proto.MarshalBootConfChange.wp_proof
+      _root_.Perennial.EtcdGrove.proto.wp_MarshalBootConfChange
       peer client id ctxs boot c Hbf hlp hlc
       (by unfold srvLevels srvLevelK srvRevokeK; rw [hT]; decide) Haf Hbuq Hrf Hdbo inferInstance)
     $$ [Htok Hwa Hshare]

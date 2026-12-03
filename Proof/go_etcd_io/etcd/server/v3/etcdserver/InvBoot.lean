@@ -415,8 +415,10 @@ def bootOk (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft) 
     -- (2026-11-01, the user's decision, "bootOk's boot metadata": until then also `γA.m0 = (0, 0)`,
     -- a literal; now the data's facts `Hm0` and `HmEmpty`)
     "%Hci" ∷ ⌜bk.ci' = ciIface cil⌝ ∗
-    -- (keepfix (c), step 1) the certificate-free triple predicate (step 2: `srvCITriple`)
-    "#HisCI" ∷ isCI cil γA.ci (srvCITriple0 γ.cl) ∗ "#Hcons" ∷ inv applyN (consInv γA Rw) ∗
+    -- (keepfix (c), step 1) the certificate-free triple predicate (step 2: `srvCITriple`); (bootstrap restart
+    -- S4-A, 2026-12-02) the pair predicate `srvCIP` (a boot index at raft term 0), the boot ended
+    "#HisCI" ∷ isCI cil γA.ci (srvCIP γ.cl γA.reg γA.dn) ∗ "#HbtEnd" ∷ bootEnded γA ∗
+    "#Hcons" ∷ inv applyN (consInv γA Rw) ∗
     -- (D43 M5e, 2026-10-26, the user's decision) the backend's hooks, as `NewBackendHooks(cfg.Logger,
     -- ci)` makes them (`bootstrapBackend`, `bootstrap.go:258`): the server's `s.beHooks`, whose
     -- `SetConfState` `applyConfChange` calls, and (D22 J1a, 2026-10-26) which the snapshot path's
@@ -629,7 +631,7 @@ def bootstrapContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U :
         (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
         -- (sweep repairs 1, B4) `ETCD_VERIFY` off: its backend's lock checks return (`bootOk`'s
         -- `isBackend` carries it)
-        ⌜EtcdVerifyOff⌝ ∗
+        ⌜EtcdVerifyOff (GF := GF)⌝ ∗
         bootCfgRO cfg U ∗ memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗
         wal.bootRes cfg ∗
         -- (keepfix (c), 2026-11-28) a committed entry of the cluster has a non-zero term (`bootstrap.spec`'s)
@@ -655,7 +657,7 @@ def bootstrapContractF (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.Se
           storage.dbOpensOk⌝ ∗
         zapLoggerOk cfg.Logger' ∗
         (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
-        ⌜EtcdVerifyOff⌝ ∗
+        ⌜EtcdVerifyOff (GF := GF)⌝ ∗
         bootCfgRO cfg U ∗ memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗
         wal.bootRes cfg ∗
         -- (keepfix (c), 2026-11-28) `bootstrapContract`'s premise (the merge of lean's frame form)

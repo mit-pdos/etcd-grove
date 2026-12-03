@@ -30,6 +30,8 @@ open Perennial.gryff.replica (XS rowOwn stackOwn euOwn nSlots)
 open Perennial.gryff.replica2 (Repl2Names tagOf vtOf depsOf cmdOf rid32 handlerIface)
 
 
+variable [model.GrN]
+
 section reps
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [Perennial.gryff.GryffCfg]
 variable [go_gctx : GoGlobalContext]
@@ -139,7 +141,7 @@ def ptrElems (ρ : Repl2Names) (s : RState) (M : GMap replica.Node Loc) : IProp 
 /-- The pure facts of `epaxosOwn`. -/
 def epFacts (xs : XS) (s : RState) (isp : List GoSlice) (cfs : List Loc)
     (M : GMap replica.Node Loc) (cu : GoArray w32 5) (pm : GMap w64 src.gryffproto.ValTag) : Prop :=
-  isp.length = 3 ∧ cfs.length = 3 ∧ s.crtInstance.length = model.nR ∧ depsOf cu = s.committedUpTo ∧
+  isp.length = model.nR ∧ cfs.length = model.nR ∧ s.crtInstance.length = model.nR ∧ depsOf cu = s.committedUpTo ∧
       (∀ kk, kk ≠ W64 0 → pm.lookup kk = none) ∧ (pm.lookup (W64 0)).map vtOf = s.prevValTag ∧
       (∀ q i : w32, model.inBox q i = true →
         (s.inst q i).isSome = (M.lookup (sint.Z q, sint.Z i)).isSome) ∧

@@ -48,7 +48,7 @@ theorem snapSt_ciEff (γ : ApplyNames) (π0 : ApplyPhys) (γB : backend.BNames) 
 
 /-- `srvSnapApplied`'s `loopOk` at the snapshot's index. -/
 theorem snapSt_loopOk (γ : ApplyNames) (π0 : ApplyPhys) (γB : backend.BNames) (i t : w64)
-    (hm : π0.m0 = (i, t)) : loopOk (snapγ γ π0 γB) (snapSt (snapγ γ π0 γB) i) i := by
+    (hm : π0.m0 = (i, t)) : loopOkL (snapγ γ π0 γB) (snapSt (snapγ γ π0 γB) i) i := by
   refine ⟨snapSt_pending _ i, ?_, by unfold snapSt stLoaded; split <;> simp_all⟩
   rw [snapSt_ciEff γ π0 γB i t hm]
   have : (snapSt (snapγ γ π0 γB) i).p = i := by unfold snapSt stLoaded; split <;> rfl

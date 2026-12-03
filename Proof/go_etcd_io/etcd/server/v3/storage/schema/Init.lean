@@ -21,6 +21,8 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.Base
 public import Perennial.Proof.bytes.Link
 public import Perennial.Proof.encoding.binary.Link
+public import Perennial.Proof.fmt.Link
+public import Proof.encoding.json.Init
 public import Proof.github_com.Masterminds.semver.v3.Init
 public import Proof.go_etcd_io.etcd.api.v3.authpb.Init
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.Init
@@ -28,6 +30,7 @@ public import Proof.go_etcd_io.etcd.api.v3.version.Init
 public import Proof.go_etcd_io.etcd.client.pkg.v3.types.Init
 public import Proof.go_etcd_io.etcd.client.pkg.v3.verify.Init
 public import Proof.go_etcd_io.etcd.server.v3.auth.Init
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.version.Init
 public import Proof.go_etcd_io.etcd.server.v3.lease.leasepb.Init
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.Init
 public import Proof.go_etcd_io.raft.v3.Init

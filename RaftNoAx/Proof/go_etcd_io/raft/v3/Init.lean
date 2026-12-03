@@ -38,6 +38,7 @@ public import Perennial.Proof.log
 public import RaftNoAx.Proof.os.Init
 public import RaftNoAx.Proof.google_golang_org.protobuf.reflect.protoreflect.Init
 public import RaftNoAx.Proof.google_golang_org.protobuf.runtime.protoimpl.Init
+public import RaftNoAx.Proof.google_golang_org.protobuf.encoding.protowire.Init
 
 @[expose] public section
 
@@ -73,12 +74,22 @@ theorem google_golang_org.protobuf.proto.wp_initialize' [HasExt reflectExt]
   iframe Hown
   iintro Hown
   wp_auto
+  -- (#37 stage S3b, 2026-12-02: `proto` from its model, the entry points with bodies) `emptyBuf`,
+  -- the `[0]byte` the model's `Marshal` slices
+  wp_apply wp_GlobalAlloc (V := GoArray w8 0) google_golang_org.protobuf.proto.emptyBuf _ as HemptyBuf
+  -- (#37 S3c-generic) `proto`'s fact: its address is not `nil`
+  ihave %HemptyBuf := typedPointsto_not_null _ _ _ $$ HemptyBuf
   -- (2026-10-22) `internal/pragma`, which `MarshalOptions` (translated since) names
-  wp_apply google_golang_org.protobuf.internal.pragma.wp_initialize' _ Hinit.2.2.1 $$ Hown
+  wp_apply google_golang_org.protobuf.internal.pragma.wp_initialize' _ Hinit.2.2.2.1 $$ Hown
     as ⟨Hown, #H0⟩
+  -- (#37 stage S3b) `encoding/protowire`, whose `DefaultRecursionLimit` the model's `Unmarshal` reads
+  wp_apply google_golang_org.protobuf.encoding.protowire.wp_initialize' _ Hinit.2.2.1 $$ Hown
+    as ⟨Hown, #H2⟩
   wp_apply google_golang_org.protobuf.reflect.protoreflect.wp_initialize' _ Hinit.2.1 $$ Hown
     as ⟨Hown, #H1⟩
-  -- errUnknown, errDecode, errRecursionDepth, wireTypes: their trusted initializers do nothing
+  -- errUnknown, errDecode, errRecursionDepth, wireTypes, errRequiredNotSet: their trusted
+  -- initializers do nothing
+  wp_call
   wp_call
   wp_call
   wp_call

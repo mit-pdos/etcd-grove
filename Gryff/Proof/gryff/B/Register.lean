@@ -31,7 +31,7 @@ open Perennial.gryff
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section proof
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.model.GrN] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [RA : RpcHttpAddr GF] [sem : go.Semantics]
 variable [net.rpc.Assumptions]
 variable (wp_Register : net.rpc.Register.spec_fresh (GF := GF) (hG := hG))

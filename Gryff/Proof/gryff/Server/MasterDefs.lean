@@ -7,10 +7,10 @@ lists, the registry's authority half) and the persistent facts of a master servi
 registrations (`masterReg`).
 
 **The lock invariant** (`masterLockInv δ m`): the registered replica nodes `ks` (distinct, each
-below 3, in registration order); `nodeList`, `addrList`, `portList` hold `ks`' `"addr:port"`s,
-IPs and ports, in slices of capacity 3 (made with `make(..., 0, 3)`) whose capacity the
+below `nR`, in registration order); `nodeList`, `addrList`, `portList` hold `ks`' `"addr:port"`s,
+IPs and ports, in slices of capacity `nR` (made with `make(..., 0, N)`) whose capacity the
 invariant owns; the registry's authority half over `ks.map addrOf`. Once the three replicas are
-registered (`ks.length = 3`), the fields and the slices are persistent (`dqOf ks`): no
+registered (`ks.length = model.nR`), the fields and the slices are persistent (`dqOf ks`): no
 registration changes them any more (every later call finds its address), so the master's `Run`
 reads `addrList` and `portList` without the lock, and every `Ready` reply shares `nodeList`.
 
@@ -42,32 +42,32 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net
 
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
-/-- The fraction of the master's registration state: persistent once all three replicas are
+/-- The fraction of the master's registration state: persistent once all `nR` replicas are
 registered. -/
-def dqOf (ks : List Nat) : DFrac := if ks.length = 3 then DFrac.discard else DFrac.own 1
+def dqOf [model.GrN] (ks : List Nat) : DFrac := if ks.length = model.nR then DFrac.discard else DFrac.own 1
 
-theorem dqOf_full (ks : List Nat) (h : ks.length = 3) : dqOf ks = DFrac.discard := by
+theorem dqOf_full [model.GrN] (ks : List Nat) (h : ks.length = model.nR) : dqOf ks = DFrac.discard := by
   unfold dqOf; rw [if_pos h]
 
-theorem dqOf_open (ks : List Nat) (h : ks.length ≠ 3) : dqOf ks = DFrac.own 1 := by
+theorem dqOf_open [model.GrN] (ks : List Nat) (h : ks.length ≠ model.nR) : dqOf ks = DFrac.own 1 := by
   unfold dqOf; rw [if_neg h]
 
 section defs
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext] [Perennial.gryff.GryffCfg]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext] [Perennial.gryff.model.GrN] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
 
 /-- The ownership of the slices' capacity, while a registration may still append. -/
 def capOwn (ks : List Nat) (nl al pl : GoSlice) : IProp GF :=
-  if ks.length = 3 then iprop(True)
+  if ks.length = model.nR then iprop(True)
   else iprop(ownSliceCap GoString nl (DFrac.own 1) ∗ ownSliceCap GoString al (DFrac.own 1) ∗
     ownSliceCap w64 pl (DFrac.own 1))
 
-theorem capOwn_open (ks : List Nat) (nl al pl : GoSlice) (h : ks.length ≠ 3) :
+theorem capOwn_open (ks : List Nat) (nl al pl : GoSlice) (h : ks.length ≠ model.nR) :
     capOwn (GF := GF) ks nl al pl ⊣⊢ (ownSliceCap GoString nl (DFrac.own 1) ∗
       ownSliceCap GoString al (DFrac.own 1) ∗ ownSliceCap w64 pl (DFrac.own 1)) := by
   unfold capOwn; rw [if_neg h]; exact .rfl
 
-theorem capOwn_full (ks : List Nat) (nl al pl : GoSlice) (h : ks.length = 3) :
+theorem capOwn_full (ks : List Nat) (nl al pl : GoSlice) (h : ks.length = model.nR) :
     ⊢ capOwn (GF := GF) ks nl al pl := by
   unfold capOwn; rw [if_pos h]; exact BI.true_intro
 
@@ -82,14 +82,14 @@ def masterLockInv (δ : DeployNames) (m : Loc) : IProp GF :=
     "Hpl" ∷ pl ↦*{dqOf ks} (ks.map portNum) ∗
     "Hcap" ∷ capOwn ks nl al pl ∗
     "Hreg" ∷ regAuth δ (1 : Qp).half (ks.map addrOf) ∗
-    "%Hks" ∷ ⌜ks.Nodup ∧ (∀ k ∈ ks, k < 3) ∧ sint.Z nl.cap = 3 ∧ sint.Z al.cap = 3 ∧
-      sint.Z pl.cap = 3⌝)
+    "%Hks" ∷ ⌜ks.Nodup ∧ (∀ k ∈ ks, k < model.nR) ∧ sint.Z nl.cap = model.nR ∧ sint.Z al.cap = model.nR ∧
+      sint.Z pl.cap = model.nR⌝)
 
-/-- A master serving registrations (persistent): `N` is 3, its lock guards `masterLockInv`,
+/-- A master serving registrations (persistent): `N` is `nR`, its lock guards `masterLockInv`,
 and the registry's invariant. -/
 def masterReg (γ : GryffNames GF) (m : Loc) : IProp GF :=
   iprop(∃ lk : Loc,
-    "#HN" ∷ structFieldRef src.masterlib.Master go!"N" m ↦□ (W64 3) ∗
+    "#HN" ∷ structFieldRef src.masterlib.Master go!"N" m ↦□ (W64 (model.nR : Int)) ∗
     "#Hlk" ∷ structFieldRef src.masterlib.Master go!"lock" m ↦□ lk ∗
     "#Hmu" ∷ sync.isMutex lk (masterLockInv γ.deploy m) ∗
     "#Hdep" ∷ inv deployN (deployInv γ.deploy γ.proto) ∗
@@ -143,12 +143,12 @@ def runPre (γ : GryffNames GF) (m : Loc) : IProp GF :=
     "Hnodes" ∷ structFieldRef src.masterlib.Master go!"nodes" m ↦ nsl ∗
     "Hleader" ∷ structFieldRef src.masterlib.Master go!"leader" m ↦ lsl ∗
     "Halive" ∷ structFieldRef src.masterlib.Master go!"alive" m ↦ asl ∗
-    "Hnsl" ∷ nsl ↦* (List.replicate 3 (null : Loc)) ∗
-    "Hlsl" ∷ lsl ↦* (List.replicate 3 false) ∗
-    "Hasl" ∷ asl ↦* (List.replicate 3 false) ∗
+    "Hnsl" ∷ nsl ↦* (List.replicate model.nR (null : Loc)) ∗
+    "Hlsl" ∷ lsl ↦* (List.replicate model.nR false) ∗
+    "Hasl" ∷ asl ↦* (List.replicate model.nR false) ∗
     "#Hcs" ∷ net.rpc.codecSet gryffCodec ∗
     "#Hde" ∷ dialEnv (GF := GF) ∗
-    "#Hras" ∷ (□ [∗list] k ∈ [0, 1, 2], replicaRpcOk γ k) ∗
+    "#Hras" ∷ (□ [∗list] k ∈ List.range model.nR, replicaRpcOk γ k) ∗
     "%Hw" ∷ ⌜worldOk γ⌝)
 
 end defs

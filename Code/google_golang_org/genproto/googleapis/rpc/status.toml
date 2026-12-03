@@ -1,8 +1,13 @@
 # (status-bodies, 2026-11-25) Types only: the message `Status` (`google.rpc.Status`, protoc-gen-go
 # output) grpc's `internal/status.Status` holds, whose fields `Code` and `Message` its accessors read.
-translate = ["!*", "Status"]
+translate = ["!*", "Status",
+  # (#37 stage S3b, 2026-12-02) the protobuf model's same-package methods (`PbModel*`, pbmodel_gen.go:
+  # etc/goose.py's pbmodel_roots and overlay), with their bodies, and what they call
+  "*.PbModel*"]
 imports = ["!*", "google.golang.org/protobuf/runtime/protoimpl",
-  "google.golang.org/protobuf/types/known/anypb"]
+  "google.golang.org/protobuf/types/known/anypb",
+  # (#37 stage S3b) what the PbModel* methods call
+  "models.lab/pbcodec", "sync/atomic"]
 
 # translate the definitions of all type declarations goose supports
 translate_types = true

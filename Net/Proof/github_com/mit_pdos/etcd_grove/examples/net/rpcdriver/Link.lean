@@ -90,7 +90,7 @@ theorem wp_HandleHTTP : net.rpc.HandleHTTP.spec (GF := GF) (hG := hG) :=
 theorem wp_Accept : net.rpc.Accept.spec (GF := GF) (hG := hG) :=
   net.rpc.Accept.wp_proof net.rpc.Server.Accept.wp
 
-theorem wp_Server : Server.spec (GF := GF) (hG := hG) :=
+theorem wp_Server [HasExt reflectExt] : Server.spec (GF := GF) (hG := hG) :=
   Server.wp_proof (svcRcv_holds drvCodecLaws service.Svc.Echo.wp_proof) noMethodsRcv_holds
     service.New.wp_proof net.rpc.Register.wp_fresh net.rpc.Register.wp_none wp_HandleHTTP
     net.Listen.wp_proof net.http.Serve.wp_rpc wp_Accept

@@ -8,6 +8,9 @@ module
 
 public import Proof.google_golang_org.grpc.InvGrpcWire
 public import Perennial.Proof.internal.strconv.FormatBasics
+public import Perennial.Proof.internal.strconv.ParseUintBasics
+public import Perennial.Proof.fmt.Base
+public import Perennial.Proof.github_com.mit_pdos.perennial.goose.model.strings.Base
 
 @[expose] public section
 
@@ -101,6 +104,75 @@ def encodeDurationOf (t : w64) : GoString :=
   else if sint.Z (durDiv t (W64 60000000000)) ≤ maxTimeoutValue then
     encDurUnit t (W64 60000000000) go!"M"
   else encDurUnit t (W64 3600000000000) go!"H"
+
+/-! ### The server's reading of a head (`operateHeaders`' callees, #81 group S, 2026-12-03) -/
+
+/-- The reserved keys `isWhitelistedHeader` lets into the server's metadata. -/
+def whitelistedHdrs : List GoString := [go!":authority", go!"user-agent"]
+
+/-- **`timeoutUnitToDuration(u)`**: the duration, in nanoseconds, of a `grpc-timeout` unit byte
+(`H` hour, `M` minute, `S` second, `m` millisecond, `u` microsecond, `n` nanosecond); `none` for
+any other byte. -/
+def timeoutUnitDur (u : w8) : Option w64 :=
+  if u = W8 72 then some (W64 3600000000000)
+  else if u = W8 77 then some (W64 60000000000)
+  else if u = W8 83 then some (W64 1000000000)
+  else if u = W8 109 then some (W64 1000000)
+  else if u = W8 117 then some (W64 1000)
+  else if u = W8 110 then some (W64 1)
+  else none
+
+/-- **`decodeTimeout(s)`**: a `grpc-timeout` value of 2 to 9 bytes, decimal digits (`ParseUint`'s,
+base 10) followed by a unit byte, as a `time.Duration`: the number times the unit (Go's `int64`
+product), clamped to `math.MaxInt64` for more than `MaxInt64 / time.Hour` hours; `none` (an error)
+otherwise. -/
+def timeoutOf (s : GoString) : Option w64 :=
+  if s.length < 2 ∨ 9 < s.length then none
+  else
+    match timeoutUnitDur (s.getLastD (W8 0)), internal.strconv.parseUint (s.take (s.length - 1)) 10 64 with
+    | some d, .ok t =>
+      some (if d = W64 3600000000000 ∧ 2562047 < t then W64 9223372036854775807 else d * W64 t)
+    | _, _ => none
+
+/-- **`decodeBinHeader(v)`** (#81 group S, 2026-12-03): a `-bin` header's value decoded as base64, by
+`StdEncoding` when its length is a multiple of four (padded, or needing none), else by
+`RawStdEncoding` (without padding); newlines skipped (`dropNL`); `none` (an error) when it is not
+base64 text. -/
+def binHdrDec (v : GoString) : Option (List w8) :=
+  if v.length % 4 = 0 then _root_.Perennial.encoding.base64.stdDec v
+  else _root_.Perennial.encoding.base64.rawStdDec v
+
+/-- **`decodeMetadataHeader(k, v)`** (#81 group S, 2026-12-03): a `-bin` key's value decoded
+(`binHdrDec`), any other value as it is; `none` (an error) when a `-bin` value does not decode. -/
+def mdHdrDec (k v : GoString) : Option GoString := if go!"-bin" <:+ k then binHdrDec v else some v
+
+/-- A byte `encodeGrpcMessage` writes as it is: printable ASCII (`' '` to `'~'`) other than `%`. -/
+def msgByteOk (b : w8) : Prop := printable b ∧ b ≠ W8 37
+
+instance (b : w8) : Decidable (msgByteOk b) := by unfold msgByteOk printable; infer_instance
+
+/-- **One byte of a `grpc-message` value** (#81 group S, 2026-12-03): a `msgByteOk` byte as it is,
+any other `%` and its two upper-case hexadecimal digits (`fmt.Fprintf(&sb, "%%%02X", b)`). -/
+def pctByte (b : w8) : GoString :=
+  if msgByteOk b then [b] else W8 37 :: _root_.Perennial.fmt.bytesHex true [b]
+
+/-- The runes of `s` as `utf8.DecodeRuneInString` reads them one after the other (`go.decodeRune`:
+an invalid byte is U+FFFD, of width 1), each encoded back in UTF-8 (`string(r)`, `go.runeString`):
+`s` with each byte that starts no valid UTF-8 sequence replaced by U+FFFD's three bytes. `fuel`
+bounds the runes read (`s.length` is enough: `utf8Fix`). -/
+def utf8FixN : Nat → GoString → GoString
+  | 0, _ => []
+  | n + 1, s => if s = [] then [] else
+      go.runeString (sint.Z (go.decodeRune s 0).1) ++ utf8FixN n (s.drop (go.decodeRune s 0).2)
+
+/-- `s` with its invalid UTF-8 replaced by U+FFFD (`utf8FixN`, with enough fuel). -/
+def utf8Fix (s : GoString) : GoString := utf8FixN s.length s
+
+/-- **`encodeGrpcMessage(msg)`** (#81 group S, 2026-12-03; grpc-go's `http_util.go`): the
+`grpc-message` value of a status message: `msg` with its invalid UTF-8 replaced by U+FFFD
+(`utf8Fix`), then each byte percent-encoded (`%XX`, upper-case) unless printable ASCII other than
+`%` (`pctByte`). A `msg` all of whose bytes are kept comes back as it is (the fast path). -/
+def grpcMsgEnc (msg : GoString) : GoString := (utf8Fix msg).flatMap pctByte
 
 end grpcHdr
 end EtcdGrove

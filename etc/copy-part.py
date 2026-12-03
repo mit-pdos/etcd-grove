@@ -3,7 +3,7 @@
 
 usage: etc/copy-part.py [--part NAME]... [--check] [--list]
 
-  --part    only this part (RaftNoAx, KvRaft, Hraft or EpaxosStar; repeatable; default: all).
+  --part    only this part (RaftNoAx, KvRaft, Hraft, EpaxosStar or GryffStar; repeatable; default: all).
   --check   write nothing; exit 1 if a copy differs from what is checked in (or is missing, or a
             copy is stale), listing the files.
   --list    print the modules of the closure that the part has (copied or generated), with why
@@ -243,11 +243,113 @@ def strip(mod, src):
 # (`ccTypeNames`, `ccTransitionNames`) nor the main raftpb's message decoding (`msgDecodeRaw`), so
 # these do not build in RaftNoAx (VM build, 2026-11-24); KvRaft uses none of them.
 NOT_NOAX = {"Proof.go_etcd_io.raft.v3.raftpb.CCEnumName", "Proof.go_etcd_io.raft.v3.PbMessage",
+            # (ax-codec item 3, 2026-12-03) `ConfState`'s jsongen methods' specs: only the main project
+            # raft has `jsonmodel_roots` (etc/goose.py), the part's raftpb no `JSONModel*`/`jenc*`
+            "Spec.go_etcd_io.raft.v3.raftpb.jenc_S_uint64", "Spec.go_etcd_io.raft.v3.raftpb.jenc_P_bool",
+            "Spec.go_etcd_io.raft.v3.raftpb.jencA_ConfState",
+            "Spec.go_etcd_io.raft.v3.raftpb.ConfState__JSONModelMarshalPtr",
             "Spec.go_etcd_io.raft.v3.raftpb.ConfChangeType__String",
             "Spec.go_etcd_io.raft.v3.raftpb.ConfChangeTransition__String",
             # (2026-11-25) `bootMarshal` from `proto.Marshal`'s boot axiom: the noax raft's `Bootstrap`
             # marshals with `raftpb.MarshalConfChangeV1`, not `proto.Marshal`
-            "Proof.go_etcd_io.raft.v3.BootMarshal"}
+            "Proof.go_etcd_io.raft.v3.BootMarshal",
+            # (#37 stage S3d, 2026-12-03) the `PbModel*` methods' specs: the part's raftpb has no such
+            # methods (`etc/goose.py`'s overlay is the main project's only), and its `entDecode` is
+            # opaque (no `entDecodeRaw`, which `PbEntryDec.lean` relates `entDecodeC` to);
+            # `HardState`'s are stated in the WAL's vocabulary (`RaftModel/PbHardStateDec.lean`)
+            "Proof.go_etcd_io.raft.v3.PbEntryDec",
+            "Spec.go_etcd_io.raft.v3.raftpb.Entry__PbModelDecode",
+            "Spec.go_etcd_io.raft.v3.raftpb.Entry__PbModelDecodeField",
+            "Spec.go_etcd_io.raft.v3.raftpb.Entry__PbModelIsInit",
+            "Spec.go_etcd_io.raft.v3.raftpb.Entry__PbModelUnmarshal",
+            "Spec.go_etcd_io.raft.v3.raftpb.HardState__PbModelDecode",
+            "Spec.go_etcd_io.raft.v3.raftpb.HardState__PbModelDecodeField",
+            "Spec.go_etcd_io.raft.v3.raftpb.HardState__PbModelIsInit",
+            "Spec.go_etcd_io.raft.v3.raftpb.HardState__PbModelUnmarshal",
+            # (pb37-hscar, 2026-12-03) `HardState`'s `PbModelIsNil` (for `pbHsC_codecOk`), the same reason
+            "Spec.go_etcd_io.raft.v3.raftpb.HardState__PbModelIsNil",
+            # (pb37-pbmsg, 2026-12-03) the encoder side, the same reason
+            "Proof.go_etcd_io.raft.v3.PbEntryEnc",
+            "Spec.go_etcd_io.raft.v3.raftpb.Entry__PbModelSize",
+            "Spec.go_etcd_io.raft.v3.raftpb.Entry__PbModelAppend",
+            "Spec.go_etcd_io.raft.v3.raftpb.Entry__PbModelMergeFrom",
+            "Spec.go_etcd_io.raft.v3.raftpb.Entry__PbModelClone",
+            "Spec.go_etcd_io.raft.v3.raftpb.HardState__PbModelSize",
+            "Spec.go_etcd_io.raft.v3.raftpb.HardState__PbModelAppend",
+            "Spec.go_etcd_io.raft.v3.raftpb.HardState__PbModelMergeFrom",
+            "Spec.go_etcd_io.raft.v3.raftpb.HardState__PbModelClone",
+            # (#37 stage S3d, helper pb37-h-s3d-msg) the other types' decoder methods (the same reason)
+            "Proof.go_etcd_io.raft.v3.PbConfChangeDec",
+            "Proof.go_etcd_io.raft.v3.PbConfStateDec",
+            "Proof.go_etcd_io.raft.v3.PbSnapDec",
+            "Proof.go_etcd_io.raft.v3.PbMsgDec",
+            "Proof.go_etcd_io.raft.v3.PbMsgDecCore",
+            "Proof.go_etcd_io.raft.v3.PbDecRaw",
+            "Spec.go_etcd_io.raft.v3.raftpb.Message__PbModelDecode",
+            "Spec.go_etcd_io.raft.v3.raftpb.Message__PbModelDecodeField",
+            "Spec.go_etcd_io.raft.v3.raftpb.Message__PbModelUnmarshal",
+            "Spec.go_etcd_io.raft.v3.raftpb.SnapshotMetadata__PbModelDecode",
+            "Spec.go_etcd_io.raft.v3.raftpb.SnapshotMetadata__PbModelDecodeField",
+            "Spec.go_etcd_io.raft.v3.raftpb.SnapshotMetadata__PbModelUnmarshal",
+            "Spec.go_etcd_io.raft.v3.raftpb.Snapshot__PbModelDecode",
+            "Spec.go_etcd_io.raft.v3.raftpb.Snapshot__PbModelDecodeField",
+            "Spec.go_etcd_io.raft.v3.raftpb.Snapshot__PbModelUnmarshal",
+            "Spec.go_etcd_io.raft.v3.raftpb.ConfState__PbModelDecode",
+            "Spec.go_etcd_io.raft.v3.raftpb.ConfState__PbModelDecodeField",
+            "Spec.go_etcd_io.raft.v3.raftpb.ConfState__PbModelUnmarshal",
+            "Spec.go_etcd_io.raft.v3.raftpb.ConfChange__PbModelDecode",
+            "Spec.go_etcd_io.raft.v3.raftpb.ConfChange__PbModelDecodeField",
+            "Spec.go_etcd_io.raft.v3.raftpb.ConfChange__PbModelUnmarshal",
+            "Spec.go_etcd_io.raft.v3.raftpb.ConfChangeSingle__PbModelDecode",
+            "Spec.go_etcd_io.raft.v3.raftpb.ConfChangeSingle__PbModelDecodeField",
+            "Spec.go_etcd_io.raft.v3.raftpb.ConfChangeSingle__PbModelUnmarshal",
+            "Spec.go_etcd_io.raft.v3.raftpb.ConfChangeV2__PbModelDecode",
+            "Spec.go_etcd_io.raft.v3.raftpb.ConfChangeV2__PbModelDecodeField",
+            "Spec.go_etcd_io.raft.v3.raftpb.ConfChangeV2__PbModelUnmarshal",
+            "Spec.go_etcd_io.raft.v3.raftpb.Message__PbModelIsInit",
+            "Spec.go_etcd_io.raft.v3.raftpb.Snapshot__PbModelIsInit",
+            "Spec.go_etcd_io.raft.v3.raftpb.SnapshotMetadata__PbModelIsInit",
+            "Spec.go_etcd_io.raft.v3.raftpb.ConfState__PbModelIsInit",
+            "Spec.go_etcd_io.raft.v3.raftpb.ConfChange__PbModelIsInit",
+            "Spec.go_etcd_io.raft.v3.raftpb.ConfChangeV2__PbModelIsInit",
+            # (#37 stage S3d, helper pb37-h-s3d-enc) the encoder side of the other types (the same reason)
+            "Proof.go_etcd_io.raft.v3.PbConfChangeEnc",
+            "Proof.go_etcd_io.raft.v3.PbSnapEnc",
+            "Spec.go_etcd_io.raft.v3.raftpb.ConfChangeSingle__PbModelSize",
+            "Spec.go_etcd_io.raft.v3.raftpb.ConfChangeSingle__PbModelAppend",
+            "Spec.go_etcd_io.raft.v3.raftpb.ConfChangeSingle__PbModelMergeFrom",
+            "Spec.go_etcd_io.raft.v3.raftpb.ConfChangeSingle__PbModelClone",
+            "Spec.go_etcd_io.raft.v3.raftpb.ConfChange__PbModelSize",
+            "Spec.go_etcd_io.raft.v3.raftpb.ConfChange__PbModelAppend",
+            "Spec.go_etcd_io.raft.v3.raftpb.ConfChange__PbModelMergeFrom",
+            "Spec.go_etcd_io.raft.v3.raftpb.ConfChange__PbModelClone",
+            "Spec.go_etcd_io.raft.v3.raftpb.ConfState__PbModelMergeFrom",
+            "Spec.go_etcd_io.raft.v3.raftpb.ConfState__PbModelClone",
+            "Spec.go_etcd_io.raft.v3.raftpb.SnapshotMetadata__PbModelMergeFrom",
+            "Spec.go_etcd_io.raft.v3.raftpb.SnapshotMetadata__PbModelClone",
+            "Spec.go_etcd_io.raft.v3.raftpb.Snapshot__PbModelMergeFrom",
+            "Spec.go_etcd_io.raft.v3.raftpb.Snapshot__PbModelClone",
+            "Spec.go_etcd_io.raft.v3.raftpb.ConfChange__PbModelIsNil",
+            # (#37 stage S3d, helper pb37-h-s3d-enc2) `Entry.PbModelIsNil`, for `PbCodecOk` at `pbEntryC`
+            "Spec.go_etcd_io.raft.v3.raftpb.Entry__PbModelIsNil",
+            "Proof.go_etcd_io.raft.v3.PbEncLoop",
+            "Spec.go_etcd_io.raft.v3.raftpb.ConfChangeV2__PbModelSize",
+            "Spec.go_etcd_io.raft.v3.raftpb.ConfChangeV2__PbModelAppend",
+            "Spec.go_etcd_io.raft.v3.raftpb.ConfChangeV2__PbModelMergeFrom",
+            "Spec.go_etcd_io.raft.v3.raftpb.ConfChangeV2__PbModelClone",
+            "Spec.go_etcd_io.raft.v3.raftpb.ConfState__PbModelSize",
+            "Spec.go_etcd_io.raft.v3.raftpb.ConfState__PbModelAppend",
+            "Spec.go_etcd_io.raft.v3.raftpb.SnapshotMetadata__PbModelSize",
+            "Spec.go_etcd_io.raft.v3.raftpb.SnapshotMetadata__PbModelAppend",
+            "Spec.go_etcd_io.raft.v3.raftpb.Snapshot__PbModelSize",
+            "Spec.go_etcd_io.raft.v3.raftpb.Snapshot__PbModelAppend",
+            # (#37 stage S3d, helper pb37-h-msgenc) `Message`'s encoder methods (`PbMsgEnc.lean`)
+            "Proof.go_etcd_io.raft.v3.PbMsgEnc",
+            "Spec.go_etcd_io.raft.v3.raftpb.Message__PbModelSize",
+            "Spec.go_etcd_io.raft.v3.raftpb.Message__PbModelAppend",
+            "Spec.go_etcd_io.raft.v3.raftpb.Message__PbModelIsNil",
+            "Spec.go_etcd_io.raft.v3.raftpb.Message__PbModelMergeFrom",
+            "Spec.go_etcd_io.raft.v3.raftpb.Message__PbModelClone"}
 
 
 def raft_api_roots():
@@ -336,8 +438,44 @@ EPAXOS_STAR_PKGS = ["rpc", "dlog", "config", "state", "replica.defs", "replica",
 EPAXOS_PKG = "github_com.imdea_software.swiftpaxos_epaxos"
 
 
+# (EPaxos* M3, group (a), 2026-12-02; notes/epaxos-optimized-quorum-plan.md §12) the modules of `Epaxos/`
+# that EPaxos* leaves unchanged: none reaches `Epaxos/`'s model (`Model/` but `KvScan`), whose names the
+# part's own model replaces. The rest of the client path, the replica framework, the master, the wire layer
+# and the epaxos package's proofs reach the model through a few modules (`Interface.PeerWire`'s
+# `Model.Msg`, `Interface.Net`'s and `EpCfg`'s `Model.State`, `Interface.EpaxosGhost`'s `Model.Inv`): they
+# come in once the part has its own versions of those (§12).
+EPAXOS_STAR_COPY = [
+    "Interface.IoReadFullPre", "Interface.Misc", "Interface.Names", "Interface.RpcHttpAddrNet",
+    "Interface.RpcHttpHyps", "Interface.State", "Interface.Treemap", "Interface.Wire", "Model.KvScan",
+    "NetRpc.Codec", "NetRpc.CodecProof", "NetRpc.CodecSrv", "NetRpc.CodecSrvProof", "NetRpc.Wire",
+    "epaxos.BigOpExtra", "replica.ClientWire", "replica.IoReadFull", "replica.SliceElems",
+    "wire.Binary16", "wire.Misc.Dlog", "wire.Misc.IsProxy", "wire.State.Concat", "wire.State.Conflict",
+    "wire.State.ConflictBatch", "wire.State.Execute", "wire.State.FormatUint10", "wire.State.InitState",
+    "wire.State.KeyComparator", "wire.State.Nil", "wire.State.Noop", "wire.State.ScanPure",
+    "wire.State.String",
+    # (§12.6 step 2) the wire layer: the part's own hinges (`Model.Msg`, `Model.Bound`,
+    # `Interface.PeerWire`, `Interface.Marshal`), its own codec of the changed and new messages
+    # (`wire.Marshal.Epaxos{Fixed,PrepareReply{M,U},Validate{M,U},ValidateOK{M,U}}`, `wire.Results`),
+    # and the rest of the wire layer, copied
+    "Model.Bound", "Model.Msg", "Interface.PeerWire", "Interface.Marshal",
+    "wire.Results",
+    # (§12.6 step 3) the E copies whose closure reaches neither the ghost bridge (`Interface.EpaxosGhost`,
+    # through `Interface.Registry`) nor the top-level statement (through `EpCfg`): see §12 (h130)
+    "Interface.Net", "epaxos.Tarjan",
+    # (M3 B3, h145) the client side, over the part's own `EpCfg` (its record `Deploy`: no statement);
+    # the replica framework, the master and the master's net/rpc, over the part's own
+    # `Interface.EpaxosGhost` (its `epRepStart`, `inChan`)
+    "Interface.Client", "replica.Results", "master.Results", "NetRpc.Bindings", "NetRpc.Calls",
+    "NetRpc.Methods", "NetRpc.Specs"]
+# Not yet: the deployment's functions (`examples.epaxosnet.{WellFormed,Deployment__Addrs,RPCAddr,host,
+# port,portAlone,itoa}`, their specs, `AddrFacts`, `DeployRepr`): the `Deployment` type they are about is
+# the top-level statement's (`Spec/.../examples/epaxosnet/TopLevelRobustness.lean`, through `DeployDefs`),
+# which M3 writes last (§12).
+
+
 def epaxosstar_roots(part):
-    return [f"Proof.{EPAXOS_PKG}.{p}.Base" for p in EPAXOS_STAR_PKGS]
+    return ([f"Proof.{EPAXOS_PKG}.{p}.Base" for p in EPAXOS_STAR_PKGS]
+            + [f"Proof.{EPAXOS_PKG}.{m}" for m in EPAXOS_STAR_COPY])
 
 
 def epaxosstar_gen_init_paths():
@@ -355,14 +493,66 @@ def epaxosstar_gen_init_paths():
     return sorted(out + list(k.programs.values()) + ["Proof/runtime/PkgInitDsv.lean"])
 
 
+# (gryff-star G1.0, 2026-12-02) `GryffStar/` (notes/epaxos-optimized-quorum-plan.md §7.1, §14): gryff's fork
+# with EPaxos*'s recovery, translated under `Gryff/`'s Go paths (project gryff-star). Its source is `Gryff/`
+# (then the main tree); its roots the package facts (`Base.lean`) of its translated packages, which its
+# generated initializers import, and gryff's model (`Model.Step`, `Model.Codec`: G1.1 makes them the part's
+# own), read with the part's own files first. The rest of `Gryff/`'s pure layer (`Pure*`, `Proto2*`, ...)
+# reaches the model, so it is copied as G1.2-G1.6 take it over (a root added here); a copy that changes
+# becomes the part's own.
+GRYFF_STAR_PKGS = ["src." + p for p in ["fastrpc", "dlog", "state", "stats", "clientproto", "genericsmrproto",
+                                        "masterproto", "epaxosproto", "gryffproto", "bitvec", "bloomfilter",
+                                        "genericsmr", "gryffcommon", "gryff", "masterlib", "serverlib"]] + \
+    ["examples.gryffnet"]
+
+
+def gryffstar_roots(part):
+    return [f"Proof.gryff.{p}.Base" for p in GRYFF_STAR_PKGS] + \
+        ["Proof.gryff.Model.Step", "Proof.gryff.Model.Codec"]
+
+
+def gryffstar_gen_init_paths():
+    """The files etc/gen-init.py writes for the part (PLAIN_PARTS' entry gryff-star), as for EpaxosStar."""
+    gi = gen_init()
+    k = [x for x in gi.PLAIN_PARTS if x.name == "gryff-star"][0]
+    out = []
+    for p in k.pkgs:
+        d = "Proof/" + p.replace(".", "/")
+        out.append(f"{d}/Init.lean")
+        if os.path.exists(os.path.join(ROOT, "Gryff", d, "InitLinked.lean")):
+            out.append(f"{d}/InitLinked.lean")
+    return sorted(out + list(k.programs.values()) + ["Proof/runtime/PkgInitDsv.lean"])
+
+
 PARTS = {
     "EpaxosStar": Part("EpaxosStar", ["Epaxos", ""], epaxosstar_roots, True, {}, epaxosstar_gen_init_paths),
+    "GryffStar": Part("GryffStar", ["Gryff", ""], gryffstar_roots, True, {}, gryffstar_gen_init_paths),
     "RaftNoAx": Part("RaftNoAx", [""], raftnoax_roots, False, {}, raftnoax_gen_init_paths),
     "Hraft": Part("Hraft", ["WalTester", ""], hraft_roots, True, {}, hraft_gen_init_paths),
     "KvRaft": Part("KvRaft", ["Net", "WalTester", "RaftNoAx", ""], own_roots, True, {},
                   kvraft_gen_init_paths),
 }
 
+
+# (EPaxos* M3, 2026-12-02; notes/epaxos-optimized-quorum-plan.md §12.2, §12.7) the text substitutions of
+# EpaxosStar's copies, applied in order to each copy's text (after its imports are rewritten; `--check`
+# compares the result like the rest). The part's own `Model/Msg.lean` declares the wire records in a
+# namespace of their own, `wmsg` (the part's model, `Model/State.lean`, declares records of the same names
+# in `model`): a copy's `open … model …` opens `model` without those names, and `wmsg`; its qualified
+# `model.<wire record or encoder>` becomes `wmsg.…`. The copies are written over `[EpN]`, whose old form
+# bounded `n` (`nR ≤ 7`): each `[EpN]` binder gets `[EpBound]` (`Model/Bound.lean`) beside it.
+EPAXOS_STAR_HIDE = ("Msg Prepare PrepareReply PreAccept PreAcceptReply Accept AcceptReply ValidateOK Waiting "
+                    "Msg.prepare Msg.prepareReply Msg.preAccept Msg.preAcceptReply Msg.accept Msg.acceptReply "
+                    "Msg.commit Msg.validate Msg.validateOK Msg.waiting")
+EPAXOS_STAR_OPEN = f"open model hiding {EPAXOS_STAR_HIDE}\nopen wmsg"
+PARTS["EpaxosStar"].subs = [
+    (r"(?m)^open model$", EPAXOS_STAR_OPEN),
+    (r"(?m)^open model (?!hiding\b)(.+)$", r"open \1\n" + EPAXOS_STAR_OPEN),
+    (r"(?m)^open (.+?) model((?: .*)?)$", r"open \1\2\n" + EPAXOS_STAR_OPEN),
+    (r"\bmodel\.(Prepare|PrepareReply|PreAccept|PreAcceptReply|Accept|AcceptReply|Commit|Validate|ValidateOK|"
+     r"Waiting|Msg|enc[A-Z]\w*)\b", r"wmsg.\1"),
+    (r"\[((?:[\w.]+\.)?EpN)\]", r"[\1] [Perennial.github_com.imdea_software.swiftpaxos_epaxos.model.EpBound]"),
+]
 
 PARTS["Hraft"].only_owned = {os.path.join("github_com", "mit_pdos", "etcd_grove", "examples", "lib", "durable")}
 
@@ -458,6 +648,8 @@ def compute(part):
                          f"does not have")
             return mm.group(1) + x
         txt = txt[:s] + IMPORT_RE.sub(imp, head) + txt[s + len(head):]
+        for rx, rep in getattr(part, "subs", ()):
+            txt = re.sub(rx, rep, txt)
         if part.renames:
             txt = rename(txt, part.renames)
         if part.renames and not part.own_first:

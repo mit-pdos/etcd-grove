@@ -4,17 +4,17 @@
 gryff-bump-1 fork of Gryff and our driver, `examples/dsverify/gryff`), **over every deployment** `d`
 (`gryff_dist.Deployment`, Go's `gryffnet.Deployment`: the master machine's address, each replica
 machine's address, each client machine's serve address), passed to every machine's program as a Go
-value (`deploymentLit d`, below). Every program first checks `d` (Go's `gryffnet.WellFormed`: exactly
+value (`deploymentLit d`, below). Every program first checks `d` (Go's `gryffnet.WellFormed`: 2 or
 3 replicas, 1 to `2 ^ 18` clients, every address and every replica's net/rpc address (its port plus
 1000) valid and distinct from the others, and the port of every address a server listens at on all
 local addresses (the master's, the replicas' and their net/rpc addresses) the port of no other
 address) and returns at once if the check fails, so the statement assumes nothing of `d`: on a
 malformed deployment every machine stops after its check. The bounds are the proof's: its model of
-Gryff is for three replicas (the code runs 2 to 5: its read-modify-write handler's dependency arrays
+Gryff is for two or three replicas (the code runs 2 to 5: its read-modify-write handler's dependency arrays
 have a fixed size of 5, `epaxosrmwhandler.go:21` `DS = 5`, indexed by replica id, and six replicas
 panic at the first compare-and-swap, `issues/gryff-epaxos-rmw-six-replicas-panic.md`; one replica never
-answers a read or a compare-and-swap; the proof's register is built on three, its frontier the median of
-the three replicas' tags, and the handler's branches for more than three replicas are not modelled, so
+answers a read or a compare-and-swap; the proof's register is built on two or three, its frontier the tag
+a majority of the replicas' tags reach, and the handler's branches for more than three replicas are not modelled, so
 another count needs a new protocol proof, a later item: `notes/gryff-general-plan.md`), and it bounds a run's requests (4 per client) so that every replica's
 instances stay within Gryff's instance rows (`2 ^ 21` slots) and every tag's timestamp within an
 `int32`. The machines (`gryff_dist.machines d σ`, from the local states `σ k`), none of which crashes:
@@ -24,10 +24,10 @@ instances stay within Gryff's instance rows (`2 ^ 21` slots) and every tag's tim
   `model.go`'s `Model()`, run to completion; below);
 * client `c`'s machine (`σ (1 + c)`, `gryffnet.Client(d, c)`): `remote.ServeClient` at its serve
   address, an operation one Gryff request (a read, a write or an RMW compare-and-swap, as Gryff's
-  client sends it in proxy mode) to replica `c mod 3`, over a connection it opens at its first
+  client sends it in proxy mode) to replica `c mod n` (`n` the number of replicas), over a connection it opens at its first
   operation and after a failure, each time under a fresh Gryff client id; at most `K` answered;
 * the master's machine (`σ (1 + m)`, `m` the number of clients, `gryffnet.Master(d)`): Gryff's master
-  for the 3 replicas, its net/rpc server under net/http at its port;
+  for the `n` replicas, its net/rpc server under net/http at its port;
 * replica `i`'s machine (`σ (2 + m + i)`, `gryffnet.Replica(d, i)`): registers its address with the
   master over net/rpc (which gives its Gryff id and the replicas' addresses), runs a Gryff replica
   (proxy mode, linearizable, the EPaxos RMW handler) for its peers and clients at its port, and serves
@@ -98,7 +98,7 @@ namespace gryff_dist
 /-- Go's `gryffnet.Deployment`: the master machine's address (where the replicas register), the
 replica machines' addresses (`replicas[i]` runs replica machine `i`: its peers and clients reach it
 there, the master its net/rpc server at its port plus 1000), the client machines' serve addresses
-(`clients[c]` is client `c`'s). Which deployments the programs run is Go's `gryffnet.WellFormed`: 3
+(`clients[c]` is client `c`'s). Which deployments the programs run is Go's `gryffnet.WellFormed`: 2 or 3
 replicas, 1 to `2 ^ 18` clients, every address and every replica's net/rpc address valid
 (`Net.addrOk`) and distinct from the others, every server's listening port no other address's; on any
 other deployment every machine's program returns at once. -/

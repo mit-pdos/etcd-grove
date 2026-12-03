@@ -20,6 +20,8 @@ namespace Perennial.gryff.replica2
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net proto
 
+variable [model.GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section
@@ -31,7 +33,7 @@ variable [strconvA : strconv.Assumptions] -- N-5
 
 variable [pD : GryffPartiDeps (GF := GF)] in
 /-- **`handlePreAccept.wp`** (`Replica2/Specs.lean`), same statement. -/
-theorem handlePreAccept_wp_link (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r h : Loc)
+theorem handlePreAccept_wp_link (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h : Loc)
     (m : model.PreAcceptM) : epHandlerSpec γ ρ k r h go!"handlePreAccept" (.preAccept m) := by
   intro p t s s' outs hstep
   iintro %Φ ⟨#Hpkg, #Hrep, Hown, Hpend, Hh, Hmsg⟩ HΦ

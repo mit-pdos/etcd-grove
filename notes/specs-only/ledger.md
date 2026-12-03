@@ -8,6 +8,490 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-03: grpc `mem`'s pool constructors return the pool's contract, not `True` (#81 K-a prerequisite, helper mb)
+
+- **Spec.** `Spec/google_golang_org/grpc/mem/NewBinaryTieredBufferPool.lean` and, under it, `internal/mem`'s
+  `NewBinaryTieredBufferPool`, `newBinaryTiered` and `newSizedBufferPool` (all proved, landed 2026-11-26 for `mem`'s
+  initializer). No SpecPlan counterpart.
+- **Defect.** Their posts were `True`: enough for `mem`'s `init` to run without panicking, not for anything that uses
+  the default pool. grpc's codec path (`codecV2.Marshal`, `MaterializeToBuffer`) calls `DefaultBufferPool().Get`/`Put`,
+  whose safety needs what the constructors built: the exponent maps' invariant (an entry of the next-largest map at
+  `bits.Len(n-1)` is a valid index of a tier of size `≥ n` when `n` is at most the largest tier; otherwise
+  `sizedPools[-1]` or `make([]byte, n, size)` with `n > size` panics) and each sized pool's `sync.Pool` of buffers of
+  capacity at least its size.
+- **Evidence.** The design of `mem`'s specs (`/shared/tmp/zeldovich-proving-3/grpc/mm/MEM-SPECS.md`, §6.3, posted to
+  #37), and the proofs of `BinaryTieredBufferPool.Get`/`Put` over the translated bodies (branch `grpc-mem/2026-12-03`).
+- **Change.** `newSizedBufferPool(size, zero)`: pre `isPkgInit sync` (was `True`), post `isSizedPool l size` (its
+  fields read-only and its `sync.Pool`'s `isPool`). `newBinaryTiered(f, fb, exps)`: the factory's calls at `n ≥ 0`
+  return `isTier i n` (a pool serving sizes up to `n`, was `True`), the pre adds `isTier fb fm` for a new parameter
+  `fm` (what the fallback serves), the post is `isBinaryTiered l fm` (fields, the exponent maps and sized pools
+  read-only, `tieredMapsOk`). `internal/mem` and `mem`'s `NewBinaryTieredBufferPool` take `fm` with the premise
+  `fm ≤ -1 ∨ (fm ≤ fallbackMax ∧ SimpleBufferPool__Get.spec)` and return `isBinaryTiered l fm`, resp.
+  `isPoolUpTo (*BinaryTieredBufferPool l) fm` (`grpc.mem.isBufferPool` at `fm = fallbackMax`). The premise stands
+  for `SimpleBufferPool.Get`'s proof, blocked by Perennial's semantics (no `^` on an untyped constant,
+  `notes/perennial-changes.md`); `mem`'s initializer uses `fm = -1` meanwhile. The one caller of the chain (`mem`'s
+  generated `InitLinked`) is unaffected but for those arguments.
+- **Decision.** grpc track lead (zeldovich-proving-3), design approved in principle on #37 (2026-12-03).
+
+## 2026-12-03: raftpb `HardState.PbModelSize` leaves the hard state fresh, a cached call of a fresh one returns the size, and its size premise moves into its post (#37 S5, helper pb37-h-hscar)
+
+- **Spec.** `Spec/go_etcd_io/raft/v3/raftpb/HardState__PbModelSize.lean` (a theorem, linked in the WAL's
+  `Link`, which links `raftpb.HardState`'s `PbModel*` methods). No SpecPlan counterpart.
+- **Defect.** In the cache mode `Any` (`HardState`'s carrier was `False`: the flag never set) a cached call
+  returned any value, and the size was claimed only under the premise `hsSize c < 2^63`, so `PbCodecOk`
+  (`PbFreshOk`'s cached size on a fresh hard state; the uncached size with no premise) could not be proved at
+  the registered `pbHsC`.
+- **Evidence.** `pbHsC_codecOk` (`RaftModel/PbHardStateCodecOk.lean`) over `PbCodecOk`.
+- **Change.** `HardState`'s carrier is real (`pbLevelCells_hardState`, `PbLevelCells.lean`: the three
+  optional scalars frozen, `hsFieldCells`, at size `hsSizeR`, which is `hsSize`, `hsSize_eq_R`).
+  `HardState.PbModelSize.spec` drops the premise `hsSize c < 2^63`, takes `fr : Bool` and, when `fr`,
+  `hsFresh l c` (`pbFresh`, the flag set to `hsSize c`); post `⌜(cached = false ∨ fr = true) → hsSize c <
+  2^63 → sint.Z n = hsSize c⌝ ∗ (⌜cached = false ∧ hsSize c < 2^63⌝ -∗ hsFresh l c)` (was `⌜cached = false →
+  sint.Z n = hsSize c⌝` under the premise), as `Entry.PbModelSize.spec` (entry below). With `fr = false` the
+  pre is the old one less a premise and the post stronger; it has no caller but the `Link` and
+  `pbHsC_codecOk`.
+- **Decision.** Brief of helper pb37-h-hscar (the pb37 lead): strengthening a method spec, no caller weakened.
+
+## 2026-12-03: `grpcConnOptsRaw`'s stream chain is forgeable from another connection's cells; `grpcConnCore` too weak for the remaining axioms (#81 group D, review r12, helper d5)
+
+- **Spec.** The definitions behind `grpc.NewClient.wp_proof`'s post and `grpc.ClientConn.{Invoke,NewStream,
+  Close,exitIdleMode}.wp_proof`'s pres (`Proof/google_golang_org/grpc/InvDial.lean`, stage 1 of #81 group D):
+  `streamChainIs` (in `grpcConnOptsRaw`), `connMuW`, `grpcConnCore`. A defect of this repository's own text.
+- **Defect.** (U1) `streamChainIs f (some si)` said only that some read-only cell holds `[si, default]`, not
+  that `f` (the connection's `dopts.streamInt`) is the closure over it: `grpcConnOpts conn1 d1 ∗ grpcConnOpts
+  conn2 d2 ⊢ grpcConnOpts conn1 {d1 with streamIc := d2.streamIc}`, and `NewStream`'s axiom then says
+  `conn1.NewStream` runs `conn2`'s interceptor. (Caveats 1, 3, 4) `getTransportConn` reads `cc.resolverWrapper`
+  under `cc.mu` alone and locks its mutex, but `ccrOk` was only in `cc.idleMu`'s invariant; nothing gave
+  `cc.ctx`/`cc.cancel` a contract; nothing stated the dial facts (insecure transport credentials, no bundle,
+  dialer, stats handler or compressor) `dialAddr` and `grpcWrotePeer` depend on. So the remaining axioms were
+  true only of connections `NewClient` built, not of every heap meeting the definitions.
+- **Evidence.** Review r12 (`notes/axiom-review/grpc-d3-conn-review.md`): a Go program
+  (`r12/streamforge/forge.go`) that panics under grpc-go v1.84.0 and the model, and the Lean core
+  (`r12/lean/StreamForge.lean`).
+- **Change.** `streamChainIs`'s `some` arm: `∃ il sl, ⌜f = chainStreamClientClosure il⌝ ∗ il ↦□ sl ∗ sl ↦*□
+  [si, default]`, `chainStreamClientClosure il` the translation's function literal of
+  `chainStreamClientInterceptors` (`chainStreamClientLam`, matched out of `.impl`; `chainStreamClientLam_isLam`
+  checks the match) with its captured `interceptors` substituted by `il`. `connMuW conn γ addrs` holds
+  `⌜rw = null⌝ ∨ ccrOk rw conn addrs` (and `connMuInv` takes `addrs`). `grpcConnCore` holds `connDialFactsOk d`
+  (pure) and `connCtxOk ctx cancel` (`isContext` of a no-value, no-deadline context, done only when canceled,
+  and `cancelSpec cancel γc True`: `wp_WithCancel_Background`'s post at `PDone' := True`). Caveats 2 (a retired
+  wrapper's `resolver` field after `Close`) and 5 (the reader-token stock any holder can drain) documented in
+  `grpcConnCore`'s docstring for group C. No statement text of any spec changes; nothing added to the trust base.
+- **Decision.** The lead's task to helper d5 (zeldovich-proving-3 grpc track, #81 7370816601). Applied (helper
+  d5, branch `grpc-d3/2026-12-03`); the forgery's re-run fails at `o1.streamInt' = chainStreamClientClosure p`.
+
+## 2026-12-03: `grpc.NewClient`'s release is a plain wand to persistent facts, which gives no exclusivity: `F ∗ (F -∗ G) ⊢ G ∗ F` (#81 group D, helper d4)
+
+- **Spec.** `Spec/google_golang_org/grpc/NewClient.lean` (the axiom `grpc.NewClient.wp_proof`): its success
+  post `grpcConnFresh conn n ∗ (grpcConnFresh conn n -∗ grpcConn … ∗ connCredsOk … ∗ grpcConnOpts …)`, with
+  `ClientConn.exitIdleMode.spec` (from `grpcConnFresh conn n`, `n → err = nil`) and `ClientConn.Close.spec`
+  (from `grpcConn`). A defect of this repository's own axiom text.
+- **Defect.** A persistent post behind a wand gives no exclusivity: with `G` persistent, `F ∗ (F -∗ G) ⊢ G ∗ F
+  ∗ (F -∗ G)` (wand elimination, then `persistent_entails_right`), for any `F`, persistent or not. So a
+  client can call `Close` (from `G`) and then `exitIdleMode` (from `F`), which the specs promise returns `nil`
+  on a passthrough dial, while the model returns `errConnClosing` (`model_clientconn.go:162-164`, its test
+  `model_exitidle_test.go:43-45`). The three axioms are jointly false, over any definition of
+  `grpcConnFresh`/`grpcConn` (the token's consumption cannot be recorded without an update).
+- **Evidence.** Lean accepts, against the then-current text (VM, 0 errors; axioms `grpcConn`,
+  `grpcConn_persistent` only): `theorem fresh_and_conn : (grpcConnFresh conn n ∗ (grpcConnFresh conn n -∗ G))
+  ⊢ G ∗ grpcConnFresh conn n ∗ (grpcConnFresh conn n -∗ G) := persistent_entails_right wand_elim_right`
+  (`/shared/tmp/zeldovich-proving-3/grpc/d4/FreshDup.lean`, STOP.md there).
+- **Change.** The release is an update: `grpcConnFresh conn n ={↑grpcConnN}=∗ grpcConn … ∗ connCredsOk … ∗
+  grpcConnOpts …`. `grpcConnFresh` is an exclusive pending token, turned into a persistent shot token that
+  `grpcConn` holds; the connection's invariant says closed ⇒ shot, so a holder of the pending token knows the
+  connection is not closed. Consumers (each inside a WP, `imod`): `DialContext`, etcd's `Client.dial`, the
+  grpc driver's `Client`. QuePaxa dials through `Dial`/`DialContext` only.
+- **Decision.** Approved (#81 7368216112). Applied (helper d4, branch `grpc-d3/2026-12-03`).
+
+## 2026-12-03: `dialTargetOk`'s resolver arm admits targets grpc resolves through the global `dns` resolver (#81 group D, helper d4)
+
+- **Spec.** `Spec/google_golang_org/grpc/NewClient.lean`'s premise `dialTargetOk` (`InvDial.lean`), its first
+  arm (the dial's own resolver `rb`, `grpcResolverAt rb scheme addrs`); through it `Client.dial.spec`'s proof
+  (etcd's target).
+- **Defect.** The arm asked only `dialOk ds rb ∧ (scheme ++ "://") <+: target`. When `url.Parse(target)`
+  fails, `initParsedTargetAndResolverBuilder` falls back to `dopts.defaultScheme + ":///" + target`
+  (`"dns"` by default, registered globally by `clientconn.go`'s import of `resolver/dns`), which usually
+  parses (the bad authority is now in the path): `NewClient` then returns no error with the dns resolver,
+  whose addresses are not `addrs`, against its post `grpcConn conn addrs …`.
+- **Evidence.** `/shared/tmp/zeldovich-proving-3/grpc/d4/dnsfb/fb_test.go`, identical against grpc-go v1.84.0
+  and the model (`models/grpc/gomodel.py`): `"etcd-endpoints://ho st/x"` and `"etcd-endpoints://h:port/x"`
+  dial with canonical target `dns:///…`; `"etcd-endpoints://0xc000/a"` keeps its scheme. etcd was safe (its
+  host is `0x` + hex: a parse failure then comes from the path, which the fallback repeats).
+- **Change.** Option (a): the arm requires `target = scheme ++ "://" ++ h ++ "/" ++ p` with `h` non-empty over
+  `[A-Za-z0-9._-]` (`grpcHostOk`): then `url.Parse` fails only on bytes of `p` (a control byte, a bad `%`
+  escape), which the fallback's path repeats, so the fallback fails too. etcd's `Client.dial` meets it
+  (`"%s://0x%x/%s"`: `h = "0x" ++` lowercase hex digits).
+- **Decision.** Approved (#81 7368209507). Applied (helper d4, branch `grpc-d3/2026-12-03`).
+## 2026-12-03: raftpb `Entry.PbModelSize` and `ConfChangeSingle.PbModelSize` leave the level fresh, and a cached call of a fresh level returns the size (#37 S5, helper pb37-h-cacheghost2)
+
+- **Spec.** `Spec/go_etcd_io/raft/v3/raftpb/Entry__PbModelSize.lean` and
+  `Spec/go_etcd_io/raft/v3/raftpb/ConfChangeSingle__PbModelSize.lean` (theorems, linked in raft's `Link`). No
+  SpecPlan counterpart.
+- **Defect.** In the cache mode `Any` (raft's `pbMsg` invariant said nothing of the cache) a cached call returned
+  any value, so `PbCodecOk`'s cached-size contract (`PbFreshOk`, entry of helper pb37-h-cacheghost below) could
+  not be proved at `raftpb.Entry` (`pbEntryC_codecOk`'s witness `True` no longer met it), nor could a
+  `ConfChangeV2`'s cached append read its changes' sizes (`proto.MarshalConfChangeV2`).
+- **Evidence.** `pbEntryC_codecOk` (`PbEntryCodecOk.lean`) over the new `PbCodecOk`.
+- **Change.** `pbMsg`'s invariant gains a monotone flag (`pbCacheSt`, `InvPbCore.lean`) whose carrier is a
+  per-type class (`PbLevelCells`, `PbLevelCells.lean`: real at `Entry` and `ConfChangeSingle`, `False`
+  elsewhere for now); definitions only, `pbMsg_alloc`'s statement unchanged but for the instance argument.
+  `Entry.PbModelSize.spec` takes `fr : Bool` and, when `fr`, `entFresh l c` (`pbFresh`, the flag set to
+  `entrySize c`); post `⌜(cached = false ∨ fr = true) → entrySize c < 2^63 → sint.Z n = entrySize c⌝ ∗
+  (⌜cached = false ∧ entrySize c < 2^63⌝ -∗ entFresh l c)` (was `⌜cached = false → … ⌝`).
+  `ConfChangeSingle.PbModelSize.spec` likewise (`ccsFresh`), the witness given only when the change is frozen
+  (`⌜cached = false ∧ dq = DFrac.discard ∧ ccsSize c < 2^63⌝ -∗ ccsFresh l c`). With `fr = false` each pre is
+  the old one and each post stronger; the callers (`pbEntryC_codecOk`; `ConfChangeV2`'s `PbModelSize` and
+  `PbModelAppend`) pass `fr`.
+- **Decision.** Brief of helper pb37-h-cacheghost2 (the pb37 lead): strengthening a method spec, no caller
+  weakened. `PbCodecOk` itself is unchanged.
+
+## 2026-12-03: `PbCodecOk`'s freshness witness is persistent and has a cached-size contract; `pbCacheFresh` defined over it (#37 S3/S5, helper pb37-h-cacheghost)
+
+- **Spec.** `Proof/google_golang_org/protobuf/proto/PbCodecOk.lean` (`PbCodecOk`, the content of the interim
+  axiom `pbRegistryOk`; proved at `walpb.Record`, `pbRecordC_codecOk`) and `PbCacheFresh.lean` (`pbCacheFresh`,
+  the vocabulary of `proto.SizePbFresh`, `proto.MarshalAppendCachedPb`, `proto.MarshalCachedPb`). No SpecPlan
+  counterpart. The statements of the five proved `proto` theorems over `PbCodecOk` and of the three cached
+  specs are unchanged.
+- **Defect.** The three cached specs were axioms over an `opaque` witness that nothing in Lean defined, so they
+  could not be proved; `PbCodecOk`'s own witness (`∃ fresh`) was not persistent and had no contract for a cached
+  `PbModelSize(true)`, which the model's `UseCachedSize` marshal runs first (`modelMarshal`: the buffer's
+  size), so the cached specs could not be derived from it either.
+- **Evidence.** The proofs of the three cached specs over the model (branch `pb37-cacheghost/2026-12-03`):
+  `wp_modelMarshalCached_pb` (`PbCodecOkWp.lean`) needs the cached size to be the size (a larger value regrows a
+  buffer that fits, contradicting `MarshalAppendCachedPb`'s in-place clause).
+- **Change.** `PbFreshOk I fresh` (new): `fresh` persistent, a cached `PbModelSize(true)` on `roC ∗ fresh` returns
+  the size (below `2^63`), and the cached `PbModelAppend(b, true)` conjunct as before. `PbCodecOk I` := the two
+  type-set facts ∧ `∃ fresh, PbFreshOk I fresh ∧ PbModelSize(false) … ∧ IsInit ∧ IsNil ∧ Unmarshal ∧ Clone`;
+  `PbModelSize(false)`'s post gives the witness under the size bound (`⌜size c < 2^63⌝ -∗ fresh l c`; was
+  unconditional, a `size c ≥ 2^63` message having no fresh cache to give). `pbCacheFresh I l c :=
+  <pers> ∃ fresh, ⌜PbFreshOk I fresh⌝ ∗ fresh l c` (was `<pers> pbCacheFreshRaw`, `opaque`). `pbRegistryOk`
+  claims more (a persistent witness, the cached size); the three axioms it absorbs claimed exactly that.
+- **Decision.** Brief of helper pb37-h-cacheghost (the pb37 lead, on coordinator-E's approval #37 7370794823 of
+  the design #37 7370779391): retire the three cached axioms over `PbCodecOk`. An `opaque` replaced by a
+  definition: a trust change, listed in the helper's report.
+
+## 2026-12-03: `walpb.Record.PbModelSize.spec` leaves the record fresh, and a cached call of a fresh record returns the size (#37 S3/S5, helper pb37-h-cacheghost)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/storage/wal/walpb/Record__PbModelSize.lean` (a theorem). No SpecPlan
+  counterpart.
+- **Defect.** In the cache mode `Any` (`recHidden`'s invariant said nothing of the cache) a cached call returned
+  any value, so `PbCodecOk`'s new cached-size contract (entry above) could not be proved at `walpb.Record`.
+- **Evidence.** `pbRecordC_codecOk` (`PbRecordCodecOk.lean`) over the new `PbCodecOk`.
+- **Change.** `recHidden`'s invariant gains a monotone flag (`recCacheSt`, `PbRecord.lean`: unset, or set to a
+  size `n` with the cache `cacheStore n` and the visible fields frozen at a content of size `n`). The spec takes
+  `fr : Bool` and, when `fr`, `recFresh l c` (the flag set to `recSize c`); the post: `⌜(cached = false ∨ fr =
+  true) → recSize c < 2^63 → sint.Z n = recSize c⌝ ∗ (⌜cached = false ∧ recSize c < 2^63⌝ -∗ recFresh l c)` (was
+  `⌜cached = false → recSize c < 2^63 → sint.Z n = recSize c⌝`). With `fr = false` the pre is the old one and
+  the post stronger; its two callers (`pbRecordC_codecOk`, `proto.modelMarshalCachedRecord`) pass `fr`.
+- **Decision.** Same brief (a strengthening of a method spec; no caller weakened).
+
+## 2026-12-03: `grpc.Server.Serve.wp_proof` false of the translated model: a data race in `operateHeaders`' deadline timer (#81, S3.2 design F1, helper m1)
+
+- **Spec.** The trust-boundary axiom `grpc.Server.Serve.wp_proof` (`Proof/google_golang_org/grpc/Server__Serve.lean`,
+  over `Spec/google_golang_org/grpc/Server__Serve.lean`), whose claim is about the model's `Serve`
+  (`models/grpc`, translated). No spec text changes.
+- **Defect.** The model's `operateHeaders` (`models/grpc/model_transport.go`) set `t.stream = s`, released
+  `t.mu`, then armed the `grpc-timeout` timer (`time.AfterFunc`) and only then stored `s.cancel`. The timer's
+  callback (`closeStream`) and `Close` (through `t.stream`) load `s.cancel` with nothing ordering them after
+  that store: a data race. In GooseLang a load racing a non-atomic store is stuck, so the axiom's post (no
+  thread stuck) is false of the translated model for any client that sends `grpc-timeout`. Not an etcd or
+  grpc-go bug: grpc-go v1.84.0 arms the timer under `t.mu`, its callback waiting on `cancelUpdated`
+  (`internal/transport/http2_server.go:602-617`).
+- **Evidence.** `models/grpc/model_deadline_race_test.go` (`go test -race -run TestDeadlineTimerRace`):
+  on the old model the race detector reports the read in `closeStream` (`model_transport.go:1196`, from the
+  timer's callback) against the write in `operateHeaders` (`:1120`); passes on the fixed model. The
+  design study `/shared/tmp/zeldovich-proving-3/grpc/s6/S32-DESIGN.md` §1 F1, §4.1 E1.
+- **Change.** A model fix (no Lean text): the timer armed under `t.mu` with grpc-go's `cancelUpdated`
+  (`MODEL:` note); with it, F2's: `serverTransport.write` closes the connection under `wmu` after a failed
+  write. The proved laws `endClosedLb`, `close_closed_au`, `write_acc_closed` (`GooseLang/Ext/Net/Proto.lean`)
+  for the latter. Recorded in `notes/axiom-review/grpc-serve-timer-race.md` with the results that rest on
+  the axiom.
+- **Decision.** coordinator-E approved the fix (#81 7370745960). Applied.
+## 2026-12-03: raftpb `Entry.PbModelSize`'s size premise moved into its post (#37 S3d, helper pb37-h-s3d-enc2)
+
+- **Spec.** `Spec/go_etcd_io/raft/v3/raftpb/Entry__PbModelSize.lean` (a theorem, landed with S3d's encoder
+  side). No SpecPlan counterpart.
+- **Defect.** It took `entrySize c < 2^63` as a premise of the call. `PbCodecOk`'s `PbModelSize(false)` conjunct
+  (`Proof/google_golang_org/protobuf/proto/PbCodecOk.lean`) takes no bound: the generic `proto.SizePb` sizes any
+  registered message, so a premise of the call cannot be discharged there, and `PbCodecOk pbEntryC` could not be
+  proved from the method's spec. `walpb.Record`'s spec had the same premise and moved it the same way (S3c-generic).
+- **Evidence.** The proof of `pbEntryC_codecOk` (`Proof/go_etcd_io/raft/v3/PbEntryCodecOk.lean`, branch
+  `pb37-s3d-enc2/2026-12-03`).
+- **Change.** `∀ l c cached, {{ … }} … {{ n, RET n; ⌜cached = false → entrySize c < 2^63 → sint.Z n = entrySize c⌝ }}`:
+  the bound an implication of the post. The proof is unchanged but for where the bound is introduced (the code
+  never needs it: it sums in wrapping `int` arithmetic). Its only user is raft's `Link`.
+- **Decision.** Made by the pb37 lead with the stage (the brief's step 1; the precedent of `walpb.Record`'s).
+
+## 2026-12-03: `NewServer.specC` took the crash contract as a premise its caller cannot discharge (#34 bootstrap restart S5)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/NewServerCrash.lean` (`NewServer.specC`, proved WIP by
+  `NewServer.wp_proofC`, unlinked); the interim law `bootstrapCrashContract.law` (`CrashInterim.lean`). (SpecPlan has
+  no counterpart of the crash contract.)
+- **Defect.** `specC` took `#HbootC ∷ bootstrapCrashContract cfg U γ id N dir`, a statement about `bootstrap`'s code
+  that its caller (the crash image's producer, etcd-grove-03) could only take from the interim law, not from anything
+  it holds; since the twelfth S5 session the contract is proved from `bootstrap`'s code
+  (`bootstrapCrashContract_of_core`, the server Link's `wp_bootstrapCrashContract`), so the premise is a proof
+  obligation `specC`'s proof can meet itself.
+- **Evidence.** `notes/bootstrap-restart-s5.md`, Packet (S5), "`NewServer.specC` without `#HbootC`" (before/after).
+- **Change.** `specC` drops `#HbootC`; it takes instead the law's premises on the deployment's names at `ps := γ.vs`
+  (`γ.vs = bootGo.ps U cfg.InitialClusterToken'`, `γ.vs ≠ []`, `γ.vs.Nodup`, `W64 0 ∉ γ.vs`, `id ∈ γ.vs`,
+  `srvBootLogOk γ.vs γ.boot`, `id = bootGo.id cfg U`, `bootGo.idRaftOk cfg U`, the peer URLs `dir`); `wp_proofC` takes
+  `∀ [MemStorReg GF], bootstrap.specCrashContract` (the Link's `wp_bootstrapCrashContract`) and gets the contract from
+  `#Hpkg`. `bootstrapCrashContract.law` deleted (no users). `#HbootG` (the graceful contract) unchanged.
+- **Decision.** Approved, coordinator-E 7370266248 (etcd-grove-03 agreed, #50 7370252236).
+## 2026-12-03: raftpb `ConfChange`'s and `ConfChangeV2`'s `PbModelUnmarshal` failure post gives the message back (#37 S3d, helper pb37-h-s3d-enc)
+
+- **Spec.** `Spec/go_etcd_io/raft/v3/raftpb/ConfChange__PbModelUnmarshal.lean`,
+  `ConfChangeV2__PbModelUnmarshal.lean` (theorems, landed 2026-12-03 with S3d's decoders). No SpecPlan counterpart.
+- **Defect.** On a decoding error the post was only `err ≠ nil`: the message's ownership was lost, though the
+  code leaves it allocated, owned by the caller, in some decoding state. `proto.UnmarshalConfChange(V2).spec`'s
+  failure post (an axiom until this branch, its statement unchanged) gives the caller the message back, so its
+  proof over the method could not.
+- **Evidence.** The proofs of `proto.UnmarshalConfChange`/`UnmarshalConfChangeV2` over the model (branch
+  `pb37-s3d-enc/2026-12-03`).
+- **Change.** `none => ⌜err ≠ nil⌝ ∗ ∃ c', cc1DecSt l c'` (`cc2DecSt` for V2): a strengthening of the post.
+- **Decision.** Made by the pb37 lead with the stage (a strengthening of a method spec's post; no caller weakened).
+
+## 2026-12-03: `proto.SizeMessage`'s first form sized a message whose responses it does not own (#37 S3d, helper pb37-h-s3d-enc; narrowed by helper pb37-h-sizemsg)
+
+- **Spec.** `Spec/google_golang_org/protobuf/proto/SizeMessage.lean` (the axiom
+  `proto.SizeMessage.wp_proof`, main tree only: no part has a copy), its first conjunct: `{{ msgPtsC l dq
+  dqe cap ms }} proto.Size(l) {{ n, RET n; msgPtsC l dq dqe cap ms }}` for any `ms`, `ms.resps` included.
+  (SpecPlan's `proto/Size.lean` is over `msgAt`, the whole content owned; unchanged.)
+- **Defect.** False over the protobuf model: `proto.Size` is `Message.PbModelSize`, which sizes every
+  response (`for _, e := range m.Responses { k := e.PbModelSize(cached) ... }`), dereferencing each
+  response's fields; `msgPtsC` owns the `Responses` slice's elements (the pointers) but nothing they
+  point to (`MsgSt.resps : List Loc`, no predicate on the pointees). The axiom let a proof size a
+  message while another thread, holding a response at fraction 1, writes it: a data race (a stuck racy
+  load in GooseLang), so a racy program could be proved safe. Go does not panic on the race, so no
+  closed theorem exposed it. The second conjunct (`msgPtsCC`, `c.resps = []`) reads no response.
+- **Evidence.** The model's `pbmodel_gen.go` (`(*Message).PbModelSize`); `msgPtsC`'s definition
+  (`Proof/go_etcd_io/raft/v3/InvPb.lean`); found proving the raftpb encoders (S3d, helper
+  pb37-h-s3d-enc).
+- **Change.** The first conjunct takes `ms.resps = []` (as the second takes `c.resps = []`). Its two
+  callers have it: `EtcdServer.Process` from `netRecv` (`c.model`'s responses are `[]`, the copy
+  unmarshalled from the wire), `rafthttp.Transport.Send` from `sendMsg` (`st.resps = []`). No
+  intermediate or top-level statement changes; the axiom keeps its name (the trust base's count is
+  unchanged). (The request's alternative, the responses frozen, `[∗ list] r ∈ ms.resps, ∃ c, msgRoC r
+  c`, is not needed by any caller.)
+- **Decision.** Approved, #37 7369582580 (coordinator-E, on the request #37 7369566119).
+## 2026-12-03: `proto.MarshalConfChangeV2`'s no-error claim needs a fresh size cache in every change (#37 S3d, helper pb37-h-s3d-enc)
+
+- **Spec.** `Spec/google_golang_org/protobuf/proto/MarshalConfChangeV2.lean` (the axiom
+  `proto.MarshalConfChangeV2.wp_proof`, main tree, RaftTla's generated copy, RaftWitness's own).
+- **Defect.** Not provable as stated over the protobuf model: the model's `Marshal` runs
+  `modelMarshal`, which sizes the message uncached (`PbModelSize(false)`, storing each change's
+  size + 1 into its cache) and then appends **cached** (`PbModelAppend(b, true)`). `ConfChangeV2`'s
+  append writes each change's length prefix from `e.PbModelSize(true)` (the change's size cache minus
+  one, if above 0) and returns `&pbcodec.Error{"size mismatch"}` when the change's bytes have another
+  length. The changes are frozen (`ccsRoC`), their caches in `pbMsg`'s invariant, which says nothing of
+  them (the cache mode `Any`): between the sizing and the append another holder of the frozen change may
+  store into its cache, and the logic knows no constraint on what. The real program only ever stores
+  the change's true size + 1 (or 0), so the claim is true of Go; the invariant is too weak to show it.
+- **Evidence.** The proof attempt (branch pb37-s3d-enc/2026-12-03): `ConfChangeV2.PbModelAppend`'s spec, uncached
+  correct, cached "the encoding or a non-nil error" (`Spec/.../raftpb/ConfChangeV2__PbModelAppend.lean`,
+  parked at `/shared/tmp/zeldovich-proving-3/pb37/pb37-h-s3d-enc/parked/`); `PbCache.lean`'s header
+  (the mode `frozen n`, `cacheFresh`) names exactly the missing fact.
+- **Change (proposed).** Not to the axiom's statement: to the hidden-field invariant of a frozen
+  raftpb level, `pbMsg`'s `∃ sc, sizeCache ↦ sc` strengthened to the `PbCache` mode `frozen`
+  (`cacheFresh (size of the level's content) sc`) for levels whose content is frozen (the changes of a
+  `ConfChangeV2`; likewise a `Snapshot`'s metadata/conf state and a `Message`'s entries, snapshot and
+  responses, for their cached marshals). That is `PbCache`'s design (D-A), owned by the generic proto
+  work (helper pb37-h-s3cgen, `PbCacheFresh.lean`); with it, `MarshalConfChangeV2` follows as
+  `MarshalConfChange` did. Until then the axiom stays.
+- **Decision.** Stays an axiom until S5's per-level cache ghost state (coordinator-E, #37 7369582580).
+## 2026-12-03: `walpb.Record.PbModelSize.spec`'s size bound moved from the call to the post (#37 S3c-generic)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/storage/wal/walpb/Record__PbModelSize.lean` (a theorem; the
+  generated `PbModelSize` method). No SpecPlan counterpart.
+- **Defect.** The spec took `recSize c < 2^63` as a premise of the call, though the Go method never fails
+  for any size (it sums `int`s and stores the cache); the generic `proto.SizePb.spec` (whose statement is
+  fixed for #81's K-a) takes no bound, so its proof over `PbCodecOk` could not call it.
+- **Evidence.** The proof of `proto.SizePb` from `pbRegistryOk` (branch `pb37-s3cgen/2026-12-03`, helper
+  pb37-h-s3cgen), and `PbCodecOk`'s size conjunct, `size c < 2^63 → sint.Z n = size c`.
+- **Change.** The bound moves into the post: `cached = false → recSize c < 2^63 → sint.Z n = recSize c`.
+  A strengthening of the spec (callable at every size); its callers (`proto.modelMarshalCachedRecord`,
+  `PbRecordCodecOk`) re-proved.
+- **Decision.** Made by the pb37 lead with the stage (no statement of a proved result's public API moves;
+  the post is the same when the bound holds).
+## 2026-12-03: `grpcResolverAt`'s three gaps: `Metadata` nil, a service config from grpc's parse, a lower-case scheme (#81 group D, review r9, helper d3)
+
+- **Spec.** The vocabulary of `Spec/google_golang_org/grpc/NewClient.lean` and `Client.dial.spec`
+  (`grpcResolverAt`, through `grpcResolverCCOk`/`grpcStateOk`: `grpcAddrIn`, `grpcScOk`, new
+  `grpcSchemeOk`, `Proof/google_golang_org/grpc/InvDial.lean`), and of `EtcdManualResolver.state.spec`
+  and `etcdResolverOwn`/`etcdResolverSt` (`grpcScOk`, `grpcStateOk`). No spec text changes.
+- **Defect.** The definition (entry below) admitted resolvers that break what `NewClient`/`Invoke` promise:
+  (1) `grpcAddrIn` left `Address.Metadata` free, and the model's `ccResolverWrapper.update` dedups with
+  `Address.Equal`, comparing `Metadata` with `==`: an uncomparable one (`[]int`) panics; (2) `grpcScOk`
+  admitted any `*ServiceConfig`, and a user-built `&grpc.ServiceConfig{}` crashes grpc-go v1.84.0
+  (`gracefulswitch.ChildName`, on the balancer serializer), while a user-built `Methods` entry would be
+  applied, against `Invoke`'s "no method config"; (3) the scheme's case was free, and grpc lowers the
+  target's scheme (`url.Parse`) before comparing it with `Scheme()`, so an upper-case scheme is never
+  chosen (grpc falls back to the default scheme's resolver).
+- **Evidence.** Review r9 (`/shared/tmp/zeldovich-proving-3/grpc/r9/review.md`): (1) `model_r9_metadata_test.go`
+  panics against the model (`comparing uncomparable type []int`), (2) `r9c_test.go` panics against grpc-go
+  v1.84.0, (3) `model_r9_scheme_test.go` (Build never called). etcd's resolver meets all three (its
+  addresses are `{Addr, ServerName}`, its config `ParseServiceConfig`'s, its scheme `etcd-endpoints`).
+- **Change.** `grpcAddrIn` adds `a.Metadata' = GoInterface.nil`; `grpcScOk p` is `p = nil` or `p ↦□
+  ParseResult{Config: *ServiceConfig sc, Err: nil}` with `sc ↦□ ServiceConfig{rawJSONString: js}` (every
+  other field zero) and `grpcScJsonOk js`: the model's `parseServiceConfig`'s result, which no code outside
+  package grpc can build (`rawJSONString` is unexported); `grpcResolverAt` adds `⌜grpcSchemeOk scheme⌝`
+  (non-empty, a lower-case letter then lower-case letters, digits, `+`, `-`, `.`: what `url.Parse` gives).
+  Re-proved: `etcdResolver_grpc` (`decide` on `etcd-endpoints`), `EtcdManualResolver.Build`,
+  `EtcdManualResolver.state`.
+- **Decision.** The lead's task to d3 (r9's recommendations 1-3; the optional model change, `UpdateState`
+  `stuck()` on a config it did not parse, not made: the definition alone excludes such configs). Applied.
+
+## 2026-12-03: `grpcResolverAt` defined; `etcdResolverOwn` widened, `etcdResolverCloser`'s callback read-only (#81 group D, helper d2)
+
+- **Spec.** The vocabulary of `Spec/google_golang_org/grpc/NewClient.lean` (`dialTargetOk`'s
+  `grpcResolverAt`, `InvDial.lean`), `Client.dial.spec` (`grpcResolverAt`), and of `resolver.New.spec`,
+  `EtcdManualResolver.SetEndpoints.spec`, `EtcdManualResolver.Close.spec`, `Client.SetEndpoints.spec`,
+  `Client.dialWithBalancer.spec` (`etcdResolverOwn`, `etcdResolverCloser`, `InvClientNew.lean`). No spec text
+  changes.
+- **Defect.** `grpcResolverAt` was an axiomatized `IProp` with no law, produced only by the axiom
+  `etcdResolver_grpc`; proving that axiom needs a contract to prove, and etcd's `Build` writes
+  `serviceConfig` and the manual resolver's `lastSeenState` without the lock and calls its callbacks, which
+  `etcdResolverOwn` did not hold (d1's STOP.md).
+- **Change.** `grpcResolverAt rb scheme addrs` is the builder contract: a state `S` of the builder's, `rb` no
+  `AuthorityOverrider`, `Scheme()` returns `scheme` (given `S`), and, for good, `Build(target, ccv, opts)`
+  given `S` and a wrapper accepting states of addresses among `addrs` with grpc's parse of round robin's
+  config (`grpcResolverCCOk`) returns a built resolver whose `ResolveNow` returns and whose `Close` gives
+  `S` back (`grpcResolverBuilt`), or an error and `S`. `etcdResolverOwn` holds the manual resolver's
+  callbacks and scheme read-only (`manualResolverFix`) and its `lastSeenState` (out of the lock invariant,
+  which keeps half of `cc`), and any parsed `serviceConfig`; `etcdResolverSt` is its state once built;
+  `etcdResolverCloser`'s `CloseCallback` is read-only (`↦□`, shared with grpc's `Close`).
+- **Decision.** #81 7365215800 (items "the resolver contract", "`etcdResolverOwn` widened"). Applied
+  (`etcdResolver_grpc` proved, `resolver.New` re-proved); fresh axiom review of the definitions pending (the
+  lead's).
+
+## 2026-12-03: `grpc.NewClient`'s `connCredsOk` is unprovable as a plain wand; the approved fix (A) cascades into `attemptTokOk` (#81 group D, helpers d1, d2)
+
+- **Spec.** `Spec/google_golang_org/grpc/NewClient.lean` (the axiom `grpc.NewClient.wp_proof`): its post's
+  `connCredsOk conn (credsOfDial ds) Q` (`InvGrpc.lean`), for one per-RPC credential
+  `□ ∀ cm, credsYield conn cm -∗ □ Q cm`; through `connTokOk_one` the etcd client's `connTokOk`
+  (`client/v3/InvClientAuth.lean`, named by `Client.dial.spec`, `Client.dialWithBalancer.spec`), and through
+  `attemptTokOk_of` (`connTokOk ⊢ attemptTokOk`) `attemptTokOk`, named by the authlease specs
+  (`Spec/.../examples/etcd/authlease/{grantPut,noAuth,foreign}.lean`).
+- **Defect.** `credsYield conn cm` names no `Q`; any definition of `credsYieldRaw` must carry the caller's
+  `Q` from the connection's state to the wand, and in step-indexed Iris an agreement on an `IProp`-valued
+  `Q` is under `▷` (saved predicates), and pinning ghost names to the `*ClientConn` needs an update (no
+  per-location ghost names on Perennial's Go heap). So the plain, later-free wand is unprovable over any
+  definition (d1, `/shared/tmp/zeldovich-proving-3/grpc/d1/STOP.md`).
+- **Evidence.** d1's analysis (above); d2 (2026-12-03): with (A), `connTokOk` becomes
+  `□ ∀ cm, credsYield conn cm ={↑grpcConnN}=∗ ▷ tokMdOk P cm`, and `attemptTokOk_of` (a plain entailment
+  to `attemptTokOk`, a plain wand `clientAttemptMd conn m md -∗ …`) no longer holds. `attemptTokOk` is
+  consumed by plain entailments (`WorkAuth.akTokSeen_attempt`, `AuthLeaseAttempts`, `AuthLeaseRefusalFacts`,
+  `LeaseAttempts`, `WorkCalls`, `SetupInv`, `ClientUser`, `WatchCheck.watchCheckOk_tok`,
+  `watcher_of_clientTokAt`, `newClient`, `WatchOnDist`) and appears in the authlease specs' premises
+  (`□ ∀ conn ctx, attemptTokOk conn P -∗ ⌜ctx = none⌝ -∗ clientOpAuOn …`), whose producers would have to
+  build an atomic update from `|={↑grpcConnN}=> ▷ …`. The change is not local.
+- **Proposed change.** (A) as approved, extended: `attemptTokOk` also becomes
+  `□ ∀ m md, clientAttemptMd conn m md ={↑grpcConnN}=∗ ▷ (…)`, and its consumers take the step (each under a
+  WP with a later credit or a program step), a meaning change of the authlease specs' premise; or (B)
+  (`grpcConn`/`credsYield` indexed by the credentials' `Q`, no later), which the decision rejected.
+- **Decision.** (A) approved for `connCredsOk`/`connTokOk` (#81 7365215800); **not applied**: the cascade into
+  `attemptTokOk` and the authlease specs is beyond it. Pending a new decision. **(A+) approved** (coordinator-E,
+  #81 7366829038, on 7366810715; applied by helper d3, branch `grpc-d2/2026-12-03`):
+  `connCredsOk conn [_] Q := □ ∀ cm, credsYield conn cm ={↑grpcConnN}=∗ ▷ □ Q cm`,
+  `connTokOk conn P := □ ∀ cm, credsYield conn cm ={↑grpcConnN}=∗ ▷ tokMdOk P cm`,
+  `attemptTokOk conn P := □ ∀ m md, clientAttemptMd conn m md ={↑grpcConnN}=∗ ▷ (…same body…)`, with
+  `grpcConnN := nroot.@"grpcConn"` (`InvGrpc.lean`). One deviation, toward the stronger text: the
+  no-credential arm stays the plain `□ ∀ cm, credsYield conn cm -∗ ⌜cm = none⌝`, because its one consumer,
+  the grpc driver's `meta` (`grpcdriver/meta_.lean`), reads it inside `Invoke`'s attempt obligation
+  (`∀ md, grpcAttemptMd conn om md -∗ Spec md m Φ Ψe`), whose `metaSpec` has a pure precondition (the
+  joined values' length) that needs `cm = none` with no update; it stays provable over a `credsYieldRaw`
+  pinned to the connection's read-only credentials slice (`conn.dopts.copts.PerRPCCredentials ↦□ sl`,
+  `sl ↦*□ []`: points-to agreement needs no update and no later). The deviation was approved (coordinator-E
+  for Upamanyu, #81 7368049516), with its constraint: `credsYieldRaw` must be defined so that, with no
+  per-RPC credential, `cm = none` follows from the read-only credentials slice alone (no invariant opening,
+  no later). **Masks**: `↑grpcConnN` is disjoint
+  from every namespace of the authlease and authwork proofs (`nroot.@"grpcConn"` against `srvRaftN =
+  nroot.@"raft_commit"`, `kvN = nroot.@"server_kv"`, `cellN = nroot.@"authlease_cell"`, `authHistN =
+  nroot.@"auth_hist"`, `akHistN = nroot.@"authkv_hist"`, `setupN = nroot.@"authkv_setup"`: distinct
+  first components, `ndot_ne_disjoint`), so it is inside each mask a consumer updates at:
+  `grpcConnN_cellM` (`cellM`), `grpcConnN_akMask`, `grpcConnN_setupM`, and `⊤`. **Consumers**: P is
+  timeless for every client (`akTokP`: an issued token's ghost map element or `False`; `SetUp`'s `False`;
+  `auth.tokIssued`), so `attemptTokOk_elim` (`InvClientAuth.lean`) takes the step inside the update
+  (`▷` of a timeless proposition under `|={E}=>`); `akTokSeen_attempt`, `akTokSeen_md`, `setupHdr_anon`,
+  `watchCheckOk_tok` become updates at a mask containing `↑grpcConnN` (their callers are in the cell's
+  atomic updates at `cellM`, `SetUp`'s at its two invariants' mask, or after a call at `⊤`); the five
+  `LeaseAttempts` lemmas, whose token fact was used inside a server spec's reply obligation (no update
+  there), hand the reply's continuation `|={⊤}=> akTokSeen …` instead, and `noAuth`/`foreign` open it
+  after the call, in their WP (`noAuth`'s continuation is already `|={⊤}=> False`). No top-level
+  statement, and no spec file's text, changed.
+
+## 2026-12-02: `grpc.NewClient` covered a dial with any transport credentials (#81 review r3, helper cr)
+
+- **Spec.** `Spec/google_golang_org/grpc/NewClient.lean` (the axiom `grpc.NewClient.wp_proof`),
+  `Spec/google_golang_org/grpc/WithTransportCredentials.lean` (a theorem), the descriptor `GrpcDialOpt`
+  (`Proof/google_golang_org/grpc/InvDial.lean`: `.transportCreds`, `dialOptSets`, `credsSetOf`,
+  `dialInsecure`, new `dialCredsInsecure`), and the etcd client's `Client.dialSetupOpts.spec`,
+  `Client.dial.spec`, `Client.dialWithBalancer.spec`. (SpecPlan's `grpc/NewClient.lean` and
+  `WithTransportCredentials.lean` are the plan's own, over opaque predicates with no peer claim; unchanged.)
+- **Defect.** `WithTransportCredentials(c)`'s descriptor `.transportCreds` named no credentials and
+  `NewClient` accepted it with no premise, while `ClientConn.Invoke`'s axiom claims the peer grpc writes
+  is insecure credentials' (`grpcInvokerOk` → `grpcPeerBuf` → `grpcWrotePeer`): false for a dial with
+  other credentials, whose handshake chooses the `AuthInfo` (and may wrap the conn).
+- **Evidence.** Review r3 (`/shared/tmp/zeldovich-proving-3/grpc/r3/review.md`), recorded in
+  `notes/axiom-review/grpc-creds-peer.md`; its counterexample `peercx` (Go, panics with custom
+  credentials at grpc-go v1.84.0 and against the model), kept in
+  `notes/axiom-review/grpc-creds-peer-gotest/`.
+- **Change.** `.transportCreds (c : GoInterface)`, whose closure sets `copts.TransportCredentials` to `c`
+  (`dialOptSets`); `WithTransportCredentials(creds)`'s post `.transportCreds creds`; `credsSetOf :
+  GrpcDialOpt → Option (Option GoInterface)` (`dialInsecure`: last is `some none`); `NewClient.spec`'s
+  premise `⌜dialCredsInsecure ds⌝` (the last credentials option is `WithInsecure()`, or
+  `WithTransportCredentials(c)` with `insecureCredsIs c`). etcd's client: `dialSetupOpts`'s post names
+  the credentials (`creds`, or insecure if nil); `dial` and `dialWithBalancer` take `creds` nil or
+  insecure (`newClient` passes nil). No top-level statement changed; the closed results re-prove.
+- **Decision.** #81 7355829404 (coordinator-E on Upamanyu's behalf): the preferred form, with the premise on
+  the last credentials option (grpc's semantics) rather than every one, so that `grpc.Dial`/`DialContext`'s
+  premise `dialInsecure` gives it unchanged. Fresh independent review of the new text pending (the lead's).
+## 2026-12-02: `proto.UnmarshalWalRecordE.spec` is not provable as stated: `t` is unconstrained (#37 S3c2, helper pb37-h-s3c2)
+
+- **Spec.** `Spec/google_golang_org/protobuf/proto/UnmarshalWalRecordE.lean` (the axiom
+  `proto.UnmarshalWalRecordE.wp_proof`, interim since 2026-11-14).
+- **Defect.** Its failure post promises `errIsNot err t ∗ errIsTerm err` for the `t` of the premise
+  `globalAddr io.EOF ↦□ t`, and nothing else in the premise says what `t` is: `isPkgInit` of `proto` does
+  not reach `io` (`proto` imports `protoreflect`, `protowire`, `pragma`; none imports `io`), so `t` may be
+  any value. `errIsNot err t` holds `⌜err ≠ t⌝` and a triple `errors.Is(err, t)` returning `false`; for an
+  arbitrary `t` neither follows (a non-pointer, non-comparable `t` makes `errors.Is` panic; the fresh
+  `*pbcodec.Error` the model returns, `&pbcodec.Error{"cannot parse invalid wire-format data"}`, cannot be
+  shown distinct from a `t` of the same type: a persistent points-to of the global says nothing about the
+  freshly allocated pointer). True of the real program (`io.EOF` is an `*errors.errorString`), not of the
+  statement. Also: `Record.PbModelUnmarshal.spec`'s (and `PbModelDecode`'s) failure post says only
+  `err ≠ nil`, not which error.
+- **Evidence.** Proving it over the model's bodies (S3c2): `UnmarshalWalRecord` (without `E`) is proved;
+  `E` stops at `errIsNot`.
+- **Change (proposed, not made).** Add `isPkgInit pkg_id.io` to the premise (the WAL decoder, its one
+  caller, has it: `decoder__decodeRecord`'s proof already shows `io.EOF` an `*errorString`, `errorString_target`), so `eofVar_es` (`Proof/errors/IsPathErrnoEof.lean`)
+  makes `t` an `*errorString`, distinct from a `*pbcodec.Error` by type; and strengthen
+  `Record.PbModelUnmarshal.spec`'s failure post to `err = &pbcodec.Error{..}` for a fresh pointer (a leaf
+  error: no `Is`/`Unwrap`, from `pbcodec.Assumptions`' method set), from which `errTreeNot`/`errTreeTerm`
+  follow as for `errorString` (`Proof/errors/ErrTree.lean`). A premise change of an axiom used by the
+  WAL's top-level results: for the lead's and the user's decision.
+- **Decision.** Made 2026-12-03 as proposed (approved by coordinator-E, #37 7361624251; helper pb37-h-walE,
+  branch `pb37-walE/2026-12-03`): `proto.UnmarshalWalRecordE.spec` takes `isPkgInit pkg_id.io` (its post
+  unchanged); `Record.PbModelUnmarshal.spec`'s failure post (and `proto.modelUnmarshalRecord.spec`'s, which
+  is it) is `∃ e, err = &pbcodec.Error{..} at e ∗ e ↦ {Msg: "cannot parse invalid wire-format data"}`.
+  `proto.UnmarshalWalRecordE.wp_proof` is a theorem over `modelUnmarshalRecord`
+  (`pbcodecError_leaf`, `errTreeNot_leaf`/`errTreeTerm_leaf`), linked in the WAL's `Link`; its one caller,
+  `decoder.decodeRecord`, already held `isPkgInit io`. One axiom fewer; no top-level statement changed.
+
+## 2026-12-02: `pbcodec.Append{Varint,Tag,Bytes}` and `Record.PbModelAppend` lost what the append keeps of its input (#37 S3c2, helper pb37-h-s3c2)
+
+- **Spec.** `Net/Spec/models_lab/pbcodec/AppendVarint.lean`, `AppendTag.lean`, `AppendBytes.lean`,
+  `Spec/go_etcd_io/etcd/server/v3/storage/wal/walpb/Record__PbModelAppend.lean` (no SpecPlan counterpart).
+- **Defect.** Their posts gave the result slice and its capacity only, so `proto.MarshalAppendCachedRecord`'s
+  in-place clause (the result in `b`'s array with `b`'s capacity, or `b`'s array given back) could not be
+  derived from them: `encode` needs it to keep its 1 MiB buffer.
+- **Evidence.** Proving `proto.MarshalAppendCachedRecord.wp_proof` over the model's `modelMarshal`.
+- **Change.** Each post gains `sliceKeep w8 b b'` (`Net/Proof/models_lab/pbcodec/SliceKeep.lean`: `b'` is
+  `b[0:N]`, or `b`'s array and capacity are owned again), from a local `wp_slice_append_keep`
+  (Perennial's `wp_slice_append_undo` with that post; proposed for Perennial in
+  `notes/perennial-changes.md`). A stronger post: callers unchanged but for their destructuring patterns.
+- **Decision.** Made (a strengthening, no premise added), for the lead's review.
+
 ## 2026-12-01: `grpc.Dial`'s credentials premise admitted nil credentials; `NewClient` widened for `DialContext` (quepaxa-dial, helper h61)
 
 - **Spec.** `Spec/google_golang_org/grpc/Dial.lean` (`grpc.Dial.spec`, until now the axiom of
@@ -1014,6 +1498,7 @@ One entry per defect, newest first, in this format:
   callers' and callees' specs and proof sketches, the open questions it touches.
 - **Decision.** Pending / accepted (by whom, date; the commit that applied it) / rejected (why).
 ```
+
 
 A change that needs the user's approval (a spec's statement at the client boundary, new
 client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
@@ -13135,3 +13620,122 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   `openWALFiles`' and the decoder's error facts); `wal.errVar` carries `errTreeTerm` (`etc/gen-init.py`).
   `ReadAll`'s `fmt.Errorf` calls go through `fmt.ErrorfErrsTerm.spec` (its `wp_Errorf` hypothesis dropped).
 - **Decision.** coordinator-E, 2026-12-02 (#50 7342748408: one canonical spec, no twin). Untrusted; no axiom or `sorry`.
+## 2026-12-02: `grpclog.SetLoggerV2`'s pre names the logger cells (#81 D6)
+
+- **Spec.** `Spec/google_golang_org/grpc/grpclog/SetLoggerV2.lean` (`grpclog.SetLoggerV2.spec`).
+- **Defect.** Its pre is `True`, but its body (grpc-go `grpclog/loggerv2.go:35`) writes
+  `internal.LoggerV2Impl` and `internal.DepthLoggerV2Impl`. With no ownership of those package variables,
+  it cannot be proved over the translated body. So the axiom states a triple no proof can give.
+- **Evidence.** Helper g1 of track grpc (2026-12-02). Package variables that initializers write live in
+  the init-time invariant (`hookCell`, `Proof/runtime/InitInv.lean`), and are reached by lending
+  `ownInitLb` (`grpcInternal.wp_store_hookAny`, `grpclog.Component.spec`).
+  `SpecPlan/Spec/google_golang_org/grpc/grpclog/SetLoggerV2.lean` already takes `isPkgInit grpclog`.
+- **Proposed change.** The pre becomes `isPkgInit grpclog ∗ EtcdGrove.ownInitLb g σ0`, and the post
+  returns `ownInitLb g σ0`. The non-`*componentData` premise is kept. grpclog/internal's package fact
+  holds the two cells as `hookCell`s. The one caller, k8s's `etcd3` package init
+  (`Proof/k8s_io/apiserver/pkg/storage/etcd3/InitLinked.lean`), has both. No top-level statement changes.
+- **Decision.** Upamanyu via coordinator-E, #81 7353359872 (D6).
+
+## 2026-12-02: `peer.Peer.String`'s pre gives `isPkgInit fmt` (#81 D7)
+
+- **Spec.** `Spec/google_golang_org/grpc/peer/Peer__String.lean` (`peer.Peer.String.spec`, pre `grpcPeerBuf p`),
+  and `grpcPeerBuf`/`grpcPeerBuf_zero` (`InvGrpcBase.lean`).
+- **Defect.** `grpcPeerBuf p` admits the zero peer. On it, `String` (grpc-go `peer/peer.go:46`) still calls
+  `fmt.Fprintf` (`"Addr: <nil>, "`), whose spec needs `isPkgInit fmt`, and nothing in the pre supplies it.
+  So the triple is unprovable as stated, for the zero peer and for a written one alike.
+- **Evidence.** Helper c1 of track grpc (2026-12-02), branch `grpc-c1-transport/2026-12-02`.
+- **Proposed change.** `grpcPeerBuf` (and `grpcPeerBuf_zero`'s conclusion) also gives `isPkgInit fmt`
+  (persistent; or `isPkgInit peer`, whose closure includes fmt once `peer.toml` translates `String`).
+  `grpcWrotePeer` is defined (D2): `Addr`/`LocalAddr` are `*net.TCPAddr`, and `AuthInfo` is nil or
+  insecure's `info{CommonAuthInfo{NoSecurity}}`. Callers (`client/v3`'s unary interceptor) obtain
+  `grpcPeerBuf` from `grpc.Peer`'s option and the attempt, which can carry the fact. No top-level
+  statement changes.
+- **Decision.** Upamanyu via coordinator-E, #81 7353359872 (D7).
+
+## 2026-12-02: `metadata.transportMDRaw` defined (#81 S1, D2)
+
+- **Spec.** `metadata.transportMDRaw` (`Proof/context/LibKeys.lean`), the leaf of `metadata.incomingHeld`
+  and `metadata.ctxInMD`, which `metadata.FromIncomingContext.spec` and the server's trust-boundary axioms
+  (`Serve`'s `srvRawStreamIs`) are stated over.
+- **Defect.** None in the statements: the opaque, trusted leaf (no law) is replaced by its definition, as
+  decided for the server's opaques (D2), so that `FromIncomingContext` can be proved over its body.
+- **Evidence.** Helper s1 of track grpc, branch `grpc-s1/2026-12-02`: `FromIncomingContext.wp_proof` is a
+  theorem over the definition and `strings.ToLower`'s spec, its spec text unchanged.
+- **Proposed change (made).** `transportMDRaw v f := □ ∃ mp ms, ⌜v = MD mp⌝ ∗ ownMap mp DFrac.discard ms ∗
+  ⌜dom ms = dom f⌝ ∗ [∗map] k ↦ sl ∈ ms, sl ↦*□ (f k).getD [] ∗ ⌜∀ k vs, f k = some vs → rawKeyLower k ∧
+  vs ≠ []⌝`. Its producers are still the model's posts (`Serve`'s axiom) until `operateHeaders` is proved;
+  then it must hold of what the model makes, which needs the lower-case keys (next entry).
+- **Decision.** D2 (#81 7353359872); a fresh axiom review of the definition's text is asked for.
+
+## 2026-12-02: `transportMDRaw`'s lower-case keys are not known of the client's head (#81 S1)
+
+- **Spec.** `metadata.transportMDRaw` (above), `callHeadIs`/`grpcCliP` (`InvGrpcCallLib.lean`).
+- **Defect.** The model's server (`operateHeaders`) keys the `MD` by the head's field names as read, and
+  `grpcCliP` says nothing of their case. So `operateHeaders` cannot prove `rawKeyLower` of the keys, which
+  `FromIncomingContext`'s post needs (it lower-cases each key; a key that changes would merge or move).
+  grpc-go's server cannot see an upper-case name (x/net/http2 refuses it: `validWireHeaderFieldName`), and
+  grpc-go's client lower-cases the metadata keys (`createHeaderFields`).
+- **Evidence.** Helper s1 of track grpc, reading `models/grpc/model_transport.go` and `InvGrpcCallLib.lean`.
+- **Proposed change.** Either `callHeadIs` (or `grpcCliP`'s head) carries `∀ f ∈ fs, rawKeyLower f.1`,
+  proved where `createHeaderFields` builds the head (its keys are literals and `ToLower`'s); or a `MODEL:`
+  edit has the model's reader refuse a head with an upper-case name, as x/net/http2 does (with a
+  `grpcdifftest` case).
+- **Decision.** The grpc lead (under Upamanyu's standing rule 7357657342, prefer proving real code): no
+  model edit; the client's head carries the fact. Made by helper s2 (2026-12-02): `headKeysLower fs`
+  (`InvGrpcWire.lean`) is a conjunct of `grpcCliP`'s head (internal, sealed; `grpcCliP_head` takes it,
+  `cli_read_head` gives it to the server); `grpcHdr.headKeysLower_of_fields` (`InvHeader.lean`) proves it
+  of the head `createHeaderFields` returns, from its spec's post and `grpcHdr.outKeysLower o`, which
+  `outRawIs_of_outMD` now also gives (from `metadata.rawOk`). Every name the client writes is a literal,
+  a credentials key (`credKeysOk`) or an outgoing-metadata key (`rawOk`), so no reachable head has an
+  upper-case name.
+
+## 2026-12-02: `peer.transportPeer` cannot be defined as a pure proposition (#81 S1)
+
+- **Spec.** `peer.transportPeer : GoInterface → Prop` (`Proof/context/LibKeys.lean`), inside `peer.peerRes`
+  and `peer.peerCtxOk := context.valueAt ctx peerKeyAny peerRes` (and `context.libCtxOkC`'s `ctxValue …
+  peerRes`), which the specs of `logUnaryRequestStats` and `auth.authStore.AuthInfoFromTLS` (both axioms) take.
+- **Defect.** What the transport's peer is (a non-nil `*Peer` whose `Addr`, `LocalAddr` are non-nil
+  `*net.TCPAddr`, `AuthInfo` nil or insecure's) is a fact of the heap, which a `Prop` over the value cannot
+  state. A pure definition (any non-nil `*Peer`) would hold of a program's own `peer.NewContext(ctx,
+  &peer.Peer{})` (translated with its body since this branch), and the two axioms reading `Addr` would then
+  be refutable (a nil `Addr`'s `String` panics).
+- **Evidence.** Helper s1 of track grpc, branch `grpc-s1/2026-12-02` (not changed there).
+- **Proposed change.** As `metadata.ctxInMD` (perheap step 0): `peer.peerHeld v : IProp` (not a `*Peer`, or
+  `□ ∃ l pv, ⌜v = *Peer l⌝ ∗ l ↦□ pv ∗` the fields' facts), `peer.peerCtxOk ctx := ∃ v, context.valueAt
+  ctx peerKeyAny (· = v) ∗ peer.peerHeld v`, `libCtxOkC`'s peer part `∃ v, ctxValue ctx peerKeyAny (· = v)
+  ∗ peerHeld v`; the laws of `LibKeys`/`LibKeysChain` (`libCtxOk_of_libCtxOkC`, `libCtxOkC_from`, the
+  producers) follow. Spec texts unchanged; the two axioms' review sees the new `peerCtxOk`.
+- **Decision.** The grpc lead (decision 1 to helper s2, under rule 7357657342), made by s2 (2026-12-02):
+  `peer.peerHeld v : IProp` (`LibKeys.lean`): not a `*Peer`, or `*Peer l` with `l ↦□ pv`, both addresses
+  non-nil `*net.TCPAddr`s and `AuthInfo` nil or insecure's (`grpcWrotePeer`'s shape, without its
+  `HasExt netExt`, a fact of the program); `peer.peerCtxOk ctx := ∃ v,
+  valueAt ctx peerKeyAny (· = v) ∗ peerHeld v` (as `outgoingCtxOk`); `libCtxOkC`'s peer part `∃ v,
+  ctxValue ctx peerKeyAny (· = v) ∗ peerHeld v` (the chain form, as `ctxInMD`). `peerRes` and the
+  opaque `transportPeer` are gone. Narrower than the opaque's docstring: no `TLSInfo` (the server has no
+  credentials, `grpcSrvNew`), so `AuthInfoFromTLS`'s premise is stronger (its docstring says so). Texts
+  for review: `/shared/tmp/zeldovich-proving-3/grpc/s2/REVIEW-INPUT.md`.
+- **Implemented** (helper lv, branch `grpc-leaves/2026-12-02`): `grpcPeerBuf` holds `isPkgInit fmt`;
+  `grpcWrotePeer pv` is defined as `HasExt netExt` ∧ each address `nil` or a `*net.TCPAddr` ∧ the auth info
+  `nil` or `insecure`'s `info{CommonAuthInfo{1}}`. Two additions to the text above, for the axiom review:
+  `nil` addresses (a weaker claim), and `HasExt netExt` (the net model's `TCPAddr.String` is an operation
+  of the net extension; carried in the definition so that no linked theorem gains the instance).
+## 2026-12-02: `storage.openMmapOk` gains `cfg.MemoryMlock' = false`; bbolt's `Open.spec` and `backend.New`'s posts give `boltSyncs`/`dbOpts` (KC-15)
+
+- **Spec.** `Proof/go_etcd_io/etcd/server/v3/storage/InvOpen.lean` (`openMmapOk`, a conjunct of `openPre`, hence of
+  `storage.OpenBackend.spec`'s and `OpenSnapshotBackend.spec`'s pre, and of `bootCfgOk`); `Spec/go_etcd_io/bbolt/Open.lean`
+  (`Open.spec`); `Spec/.../storage/backend/{New,newBackend}.lean` (`newOutM`).
+- **Defect.** (1) `newBackend` sets `bcfg.Mlock = cfg.MemoryMlock`, and `backend.New.spec` (over bbolt's proved `Open`,
+  which does not model `mlock`) needs it false; `openPre` left `MemoryMlock` to the opaque `dbOpensOk`, which no proof
+  can use, so `OpenBackend` was unprovable with its body (KC-14). (2) `OpenBackend`'s plain post gives `dbOpts` (the
+  `DB`'s `NoSync`/`NoGrowSync` false), which neither bbolt's `Open.spec` nor `New`'s post gave.
+- **Evidence.** `notes/k8s-crash-scope.md` § KC-14.
+- **Change.** (1) `openMmapOk cfg` gains `∧ cfg.MemoryMlock' = false` (`openMmapOk_of_quota_zero` and
+  `etcdstart.bootCfgOk_of` take it; every caller discharges it by `rfl` from the workloads' fixed configuration literal,
+  etcd's default; no top-level statement's text changes). (2) bbolt's `Open.spec` takes the options' sync fields
+  (`optsAtNoErrS … sy`: when `sy`, `NoSync` and `NoGrowSync` are off) and its success arm gains
+  `⌜sy = true⌝ -∗ boltSyncs γ` (OptsM records neither field, so the brief's `o.noSync` became the index `sy`);
+  `newOutM` takes `noFsync` and its plain arm is `⌜noFsync = false⌝ -∗ dbOpts γ.db` (stronger posts of `newBackend`
+  and `New`). (3) `openPre`'s pure part gains `cfg.DataDir'.length < 2 ^ 60`, the premise of `cfg.BackendPath()`'s
+  spec (`filepath.Join`'s), which `OpenBackend`'s body calls; both callers (`bootstrapBackend`, `applySnapshot`'s
+  walk) already hold it. Then `storage.OpenBackend` is proved with its body and its axiom deleted.
+- **Decision.** etcd-grove-03, 2026-12-02 (#50). Untrusted; no axiom or `sorry`.

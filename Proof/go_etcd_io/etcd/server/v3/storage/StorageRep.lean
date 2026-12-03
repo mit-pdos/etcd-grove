@@ -105,8 +105,7 @@ theorem optCell_recCell {V : Type} [ZeroVal V] [TypedPointsto (GF := GF) V] (p :
 
 theorem pbMsg_walCsHidden (p : Loc) (uf : List w8) :
     pbMsg (GF := GF) raftpb.ConfState p uf ⊢ walCsHidden p uf := by
-  unfold pbMsg walCsHidden
-  simp only [pbN, PbGoType.goTy, pbSchemaOf_confState]
+  unfold walCsHidden
   exact .rfl
 
 /-- **A frozen raft conf state is the WAL's** (the same fields; raft's `pbMsg` at the conf state's schema is

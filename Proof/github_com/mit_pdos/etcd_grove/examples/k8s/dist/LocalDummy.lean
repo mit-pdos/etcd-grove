@@ -28,6 +28,7 @@ attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp
     · exact ⟨etcd_dist.etcdDistGF_allG, default, default⟩
     · exact ()
   goose_go_local_context := lctx
+  goose_env := fun _ => go!""
   goose_na_heapGS := ⟨etcd_dist.etcdDistGF_gooseGpreS.goose_preG_heap.na_heap_preG_inG, default⟩
   goose_go_stateGS := goStateGSUpdatePre _ etcd_dist.etcdDistGF_gooseGpreS.goose_preG_go_state
     etcd_dist.etcdDistGF_allG default default

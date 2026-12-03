@@ -327,8 +327,8 @@ theorem NewServer.wp_proofRAt_keeps
   -- revived WAL snapshot's file, at its index `j = σ.b`, a longer committed log `A'`)
   ihave Hbc : iprop(∀ Φ, (zapLoggerOk cfg.Logger' ∗
         (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
-        ⌜EtcdVerifyOff⌝ ∗ bootCfgRO cfg U) -∗
-      ▷ (∀ (b : Loc) (err : GoInterface), (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗
+        ⌜EtcdVerifyOff (GF := GF)⌝ ∗ bootCfgRO cfg U ∗ threadTok) -∗
+      ▷ (∀ (b : Loc) (err : GoInterface), threadTok ∗ (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗
         ∃ (i' : w64) (A' : List EntryModel) (D' : backend.Data) (mb' : Membership) (ct' : Nat) (u' : Bool),
           ⌜σ.b ≤ uint.nat i' ∧ uint.nat i' ≤ σ.commit ∧ γ.cl.bootLen ≤ uint.nat i' ∧
             uint.nat i' = A'.length ∧ imageRestAt ρo.rd.kv γ.boot i' A' D' ∧
@@ -344,7 +344,7 @@ theorem NewServer.wp_proofRAt_keeps
           monoNatAuthOwn γt 1 ct' ∗
           bootOkR cfg γ id N dir σ Hs i' A' D' M b (Kw := Kw aw)) -∗ Φ (PairV #b #err)) -∗
       WP (App (Val (@! bootstrap)) (Val #cfg)) {{ Φ }}) $$ [Hrow Hrauth Hfiles HPw Hγt Hlc1]
-  · iintro %Φ ⟨Hz, Hf, Hv, Hcr⟩ HΦ
+  · iintro %Φ ⟨Hz, Hf, Hv, Hcr, Htk⟩ HΦ
     icases Hrow with (%Hrow | Hrow)
     · -- the first case: the WAL's snapshot at or below the backend's index; the image restarts as it is
       obtain ⟨Hsb, Hct⟩ := Hrow
@@ -359,16 +359,17 @@ theorem NewServer.wp_proofRAt_keeps
       rw [HρRaft] at Hpurl
       ihave Hc1 := Hboot1 $$ %Hs %aw [] [] []
       · ipureintro
-        exact ⟨Hsb, Hsw.2, Hbl, Hbco, Hfnc, Hdwd, Hdisk.1, Hbwb, Hpurl, Hcvl, Hwrf, Hterm i₀ Hsw.2⟩
+        exact ⟨Hsb, Hsw.2, Hbl, Hbco, Hfnc, Hdwd, Hdisk.1, Hbwb, Hpurl, Hcvl, Hwrf, Hterm i₀ Hsw.2, Hbnd⟩
       · iexists ρo.rd.kv, A₀, u₀
         iframe Hmvi
         ipureintro; exact ⟨Himr.2, Himg, Hist⟩
       · iexact Hpair
-      iapply Hc1 $$ [Hz Hf Hv Hcr Hrauth Hfiles HPw]
+      iapply Hc1 $$ [Hz Hf Hv Hcr Hrauth Hfiles HPw Htk]
       · iframe
       inext
-      iintro %b %err Hb
+      iintro %b %err ⟨Htk, Hb⟩
       iapply HΦ
+      iframe Htk
       icases Hb with (%Herr | ⟨%Herr, Hb⟩)
       · ileft; ipureintro; exact Herr
       -- (CS-23) the relay `Kw aw` kept, for the restart's keep (`srvKeepRaw`)
@@ -381,11 +382,14 @@ theorem NewServer.wp_proofRAt_keeps
       exact ⟨Hsb, Hsw.2, Hbl, HiA, Himg, Hist, Hcsm, Hct, Hpurl, Or.inl rfl⟩
     · -- the second case: the WAL's snapshot `j = σ.b` above the backend's index, its `.snap.db` saved
       icases Hrow with ⟨%j, %Hj, #Hsv, Hcf⟩
-      -- the snapshot's file: out of the directory (`snapDir_take`, the counter raised to `j + 1`), or,
-      -- the install having taken it before the stop or crash, given back by the row
+      -- the snapshot's file, sealed with the counter at `j + 1` (`storage.snapHeld`; AR-7: never opened
+      -- here, the contract's `OpenSnapshotBackend` opens it): out of the directory (`snapDir_take`, the
+      -- counter raised to `j + 1`), or, the install having taken it before the stop or crash, given back
+      -- by the row as a plain file, sealed here (`snapHeld_intro`) with the counter, already at `j + 1`
       ihave Hft : iprop(|NC={⊤}=> ∃ Ds : backend.Data,
-          backend.fileAt (snap.snapDBPath (config.snapDirOf cfg.DataDir') j) Ds ∗
-          □ srvImageM γ.authOn γ j Ds ∗ monoNatAuthOwn γt 1 (uint.nat j + 1)) $$ [Hcf Hγt Hlc1]
+          storage.snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') j) Ds
+            (monoNatAuthOwn γt 1 (uint.nat j + 1)) ∗
+          □ srvImageM γ.authOn γ j Ds) $$ [Hcf Hγt Hlc1]
       · iintro Hnc
         icases Hcf with (%Hcle' | ⟨%Hceq, %Ds, Hfa, #HimgS⟩)
         · ihave #Hsdir' : snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ)
@@ -396,20 +400,21 @@ theorem NewServer.wp_proofRAt_keeps
           imod snapDir_take (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ) (snapRmM γt) j
               (monoNatAuthOwn γt 1 ct₀) (monoNatAuthOwn γt 1 (uint.nat j + 1))
               $$ Hlc1 Hsdir' Hsv Hγt Hno Hup Hnc with ⟨Hnc, %Ds, Hheld, #HimgS⟩
-          icases storage.snapHeld_restart _ _ _ $$ Hheld with ⟨Hfa, Hγt⟩
           imodintro
           iframe Hnc
           iexists Ds
-          iframe Hfa HimgS Hγt
+          iframe Hheld HimgS
         · imodintro
           iframe Hnc
           iexists Ds
-          iframe Hfa HimgS
+          iframe HimgS
+          iapply storage.snapHeld_intro
+          iframe Hfa
           rw [Hj.1, ← Hceq]
           iexact Hγt
       iapply (wp_ncfupd _ _ rfl)
       iintro Hnc
-      imod Hft $$ Hnc with ⟨Hnc, %Ds, Hfa, #HimgS, Hγt⟩
+      imod Hft $$ Hnc with ⟨Hnc, %Ds, Hfa, #HimgS⟩
       imodintro
       iframe Hnc
       -- its image certificate, at the KV names' start values (the cluster's auth mode off)
@@ -457,21 +462,22 @@ theorem NewServer.wp_proofRAt_keeps
       · rw [HρRaft]; iexact HA'
       rw [HρRaft] at HpurlJ
       have Hjc : uint.nat j ≤ σ.commit := by rw [Hj.1]; exact Hwrf.2.2.1
-      ihave Hc2 := Hboot2 $$ %Hs %j %A' %Ds %aw [] [] []
+      ihave Hc2 := Hboot2 $$ %Hs %j %A' %Ds %(monoNatAuthOwn γt 1 (uint.nat j + 1)) %aw [] [] []
       · ipureintro
         exact ⟨Hj.2, Hj.1, Himg.1, Hwrf, by omega, Hbco, Hfnc, Hdwd, Hdisk.1, Hbwb, HpurlJ, HcvlJ,
-          Hterm j Hjc⟩
+          Hterm j Hjc, Hbnd⟩
       · iexists ρo.rd.kv, A', u'
         iframe HmviS
         ipureintro; exact ⟨Himr.2, HimgJ, HstJ⟩
       · iexact HpairS
       -- (CS-22, tie 7b) the second case at the area `aw` with its row `Pw aw`, as the first
-      iapply Hc2 $$ [Hz Hf Hv Hcr Hrauth Hfiles HPw Hfa]
+      iapply Hc2 $$ [Hz Hf Hv Hcr Hrauth Hfiles HPw Hfa Htk]
       · iframe
       inext
-      iintro %b %err Hb
+      iintro %b %err ⟨Htk, Hb⟩
       iapply HΦ
-      icases Hb with (%Herr | ⟨%Herr, Hb⟩)
+      iframe Htk
+      icases Hb with (%Herr | ⟨%Herr, Hb, Hγt⟩)
       · ileft; ipureintro; exact Herr
       -- (CS-23) the relay `Kw aw` kept, as in the first case
       iright
@@ -482,8 +488,8 @@ theorem NewServer.wp_proofRAt_keeps
       ipureintro
       exact ⟨by omega, Hjc, by omega, HjA', HimgJ, HstJ, HcsJ, Nat.le_refl _, HpurlJ, Or.inr HAA⟩
   -- the restarted image, at its witnesses (`i A D mb ct u`; the image's are `i₀ A₀ D₀ mb₀ ct₀ u₀`): what the rest reads
-  wp_apply Hbc $$ [] as %b %err Hb
-  · iframe Hcfgro Hzlg Hvoff
+  wp_apply Hbc $$ [Htok] as %b %err ⟨Htok, Hb⟩
+  · iframe Hcfgro Hzlg Hvoff Htok
     iright; iexact Hfg
   icases Hb with (%Herr | ⟨%Herr, Hb⟩)
   · -- `bootstrap` failed
@@ -1290,7 +1296,7 @@ theorem NewServer.wp_proofRAt_keeps
   ihave #HsCI : isServerCI s γA cil γ.cl $$ []
   · iunfold isServerCI
     rw [← Hci]
-    iframe consistIndex Hcons HisCI
+    iframe consistIndex Hcons HisCI HbtEnd
   wp_apply (h34 s γA cil γ.cl (metaTMR γ.cl γA.ph d.γB d.P)) as %hook ⟨%Hhknn, #Hhks⟩
   · iframe HsCI
   (try wp_auto)
@@ -2519,18 +2525,26 @@ theorem NewServer.wp_proofRAt_keeps
     · iExactEq HsnapB; rfl
     -- the apply thread's resources at the image's log `A` (`applyBuiltR .off`, P3's table)
     iunfold applyBuiltR
-    have hci : ciEff γA γA.m0.1 = i := by unfold ciEff; split <;> exact Hm0.2.1
-    iexists ⟨γA.m0.1, γA.m0.1, W64 0, false⟩, W64 0, W64 0, false, i, srvAuthSt0
+    -- (AR-9) the state loaded or not, with its load supply
+    icases Hthr with ⟨%kth, Hthr, %Hkth, #HsupT⟩
+    ihave #HsupT' : ciLoadSup ρ.rd.raft.raft.cl γA ⟨kth, γA.m0.1, W64 0, false⟩ $$ []
+    · rw [show ρ.rd.raft.raft = γ by rw [HρRaft]]; iexact HsupT
+    have hci : ciEff γA kth = i := by
+      unfold ciEff
+      rcases Hkth with h | h
+      · split <;> (try rw [h]) <;> exact Hm0.2.1
+      · rw [if_pos h]; exact Hm0.2.1
+    iexists ⟨kth, γA.m0.1, W64 0, false⟩, W64 0, W64 0, false, i, srvAuthSt0
     -- (keepfix (c)) the apply thread's mirror, `bootOkR`'s seed
     -- (T3) nonzero when the restored term `γrn.t0` (the same `σ.hs.Term'`) is
     ihave Hrt' : iprop(∃ rt : w64, ciRaftTerm (GF := GF) γA.ci rt ∗ ⌜γrn.t0 ≠ W64 0 → rt ≠ W64 0⌝) $$ [Hrt]
     · iexists _; iframe Hrt; ipureintro; intro h; rw [Hrnt0] at h; exact h
-    iframe Hthr Happ Hrt' Hlr5 HrdApp Haown forceDiskSnapshot
+    iframe Hthr Happ Hrt' Hlr5 HrdApp Haown forceDiskSnapshot HsupT'
     isplitr
     · ipureintro
       have hlt := List.length_take_le σ.b A
       unfold loopOk
-      refine ⟨⟨rfl, ?_, stLoaded_self_of_k0 _ _ (fun h => h)⟩, hci.symm, ?_⟩
+      refine ⟨⟨rfl, ?_⟩, hci.symm, ?_⟩
       · dsimp only
         rw [hci, Hm0.2.1]
         word
@@ -2837,11 +2851,12 @@ theorem NewServer.wp_proofRAt_keeps
   isplitr
   · iapply (idCred_supply ρ.ids Hrb)
   isplitr
-  · icases Hcvm with ⟨%γcv, #Hcvm⟩
-    iunfold clusterVersionOk
-    iexists γcv
-    iintro !> %known %Φ' !> Hk HΦ'
-    iapply (h84 s bc.cl' γcv known) $$ [Hk] [HΦ']
+  · iunfold clusterVersionOk
+    iexists bc.cl'
+    isplitr
+    · iexact cluster
+    iintro !> %h %Φ' !> Hk HΦ'
+    iapply (h84 s bc.cl' h) $$ [Hk] [HΦ']
     · iframe Hcvm Hpkg cluster; iframe Hk
     inext; iintro %v Hv; iapply HΦ' $$ Hv
   isplitr

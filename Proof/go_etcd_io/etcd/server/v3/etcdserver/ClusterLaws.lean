@@ -30,33 +30,28 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-/-- **`Hcvm`**: the cluster's `Version()` is monotone, of the lock at its version name. -/
+/-- **`Hcvm`**: the cluster's `Version()` contract (`clusterVersionMono`; AR-8: with the apply thread's
+share of the version slot, if lent), of the lock. -/
 theorem clusterVersionMono_of
-    (hV : membership.RaftCluster.Version.spec (GF := GF) (hG := hG)) (c : Loc) (γcv : GName)
-    (hnn : c ≠ null) :
+    (hV : membership.RaftCluster.Version.spec (GF := GF) (hG := hG)) (c : Loc) (hnn : c ≠ null) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership ∗
-      membership.isRaftClusterV c γcv ⊢ clusterVersionMono c γcv := by
+      membership.isRaftCluster c ⊢ clusterVersionMono c := by
   iintro ⟨#Hpi, #Hrc⟩
   iunfold clusterVersionMono
   isplitr
   · ipureintro; exact hnn
-  iintro !> %known %Φ !> Hk HΦ
-  wp_apply hV c γcv known $$ [Hk] as %v Hv
+  iintro !> %h %Φ !> Hk HΦ
+  wp_apply hV c h $$ [Hk] as %v Hv
   · iframe #; iexact Hk
   iapply HΦ
   iexact Hv
 
-/-- **`Hcvm`, at some name**: of `isRaftCluster`. -/
+/-- **`Hcvm`** (the name of the monotone contract's existential form, kept): `clusterVersionMono_of`. -/
 theorem clusterVersionMono_ex
     (hV : membership.RaftCluster.Version.spec (GF := GF) (hG := hG)) (c : Loc) (hnn : c ≠ null) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership ∗
-      membership.isRaftCluster c ⊢ ∃ γcv : GName, clusterVersionMono c γcv := by
-  iintro ⟨#Hpi, #Hrc⟩
-  iunfold membership.isRaftCluster at Hrc
-  icases Hrc with ⟨%γcv, #Hrc⟩
-  iexists γcv
-  iapply clusterVersionMono_of hV c γcv hnn
-  iframe #
+      membership.isRaftCluster c ⊢ clusterVersionMono c :=
+  clusterVersionMono_of hV c hnn
 
 /-- **`Hclok`**: the lessor's contract of the cluster's interface. -/
 theorem clusterOk_of
@@ -66,17 +61,15 @@ theorem clusterOk_of
     lease.clusterOk (interface.mkOk (go.GoType.PointerType
       go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster.ty) #c) := by
   iintro ⟨#Hpi, #Hrc⟩
-  iunfold membership.isRaftCluster at Hrc
-  icases Hrc with ⟨%γcv, #Hrc⟩
   iunfold lease.clusterOk
   iexists _
   isplitr
   · ipureintro; rfl
   iintro !> %Φ !> - HΦ
-  wp_apply hV c γcv false $$ [] as %v Hv
-  · iframe #; simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
+  wp_apply hV c none $$ [] as %v Hv
+  · iframe #; simp only [membership.rcVerTok]; itrivial
   iapply HΦ
-  icases Hv with (%Hn | ⟨-, ⟨%x, #Hx⟩, -⟩)
+  icases Hv with ⟨(%Hn | ⟨-, ⟨%x, #Hx⟩⟩), -, -⟩
   · ileft; ipureintro; exact Hn
   · iright; iexists x; iexact Hx
 
@@ -92,17 +85,15 @@ theorem isCluster_of
   iintro ⟨#Hpi, #Hrc, #Hcid, #Hrest⟩
   iunfold apply.isClusterRest at Hrest
   icases Hrest with ⟨#HSV, #HUA, #HSD⟩
-  iunfold membership.isRaftCluster at Hrc
-  icases Hrc with ⟨%γcv, #Hrc⟩
   iunfold apply.isCluster
   isplitr
   · ipureintro; exact hnn
   isplitr
   · iintro !> %Φ !> - HΦ
-    wp_apply hV c γcv false $$ [] as %v Hv
-    · iframe #; simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
+    wp_apply hV c none $$ [] as %v Hv
+    · iframe #; simp only [membership.rcVerTok]; itrivial
     iapply HΦ
-    icases Hv with (%Hn | ⟨-, ⟨%x, #Hx⟩, -⟩)
+    icases Hv with ⟨(%Hn | ⟨-, ⟨%x, #Hx⟩⟩), -, -⟩
     · ileft; ipureintro; exact Hn
     · iright; iexists x; iexact Hx
   isplitr

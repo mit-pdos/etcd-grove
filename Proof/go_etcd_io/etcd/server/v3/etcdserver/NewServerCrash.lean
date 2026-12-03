@@ -10,7 +10,8 @@ Over `NewServer.specRAtK` (`NewServerRAt.lean`: the graceful restart's proof `Ne
 * the image is a graceful one (`i ≤ σ.commit`, `bootLen ≤ i`, the stored `confState` the index's):
   **proved**. The crash image is then turned into the graceful one (the vacancy armed,
   `wal.stopImage`), and the crash contract at it, with the WAL's read facts the image carries, is the
-  restart contract's instance (`bootstrapAtR_of_crash`). (CS-25, 2026-12-03) This includes the
+  restart contract's instance (`bootstrapAtR_of_crash`; T7-M2, 2026-12-03: over S5's proved crash contract with its relay,
+  its rows beyond the image's from the `srvCrashRows_*` WIP `sorry`s). (CS-25, 2026-12-03) This includes the
   received-snapshot window (`i < σ.b`, `snapRowB2`'s second case): the graceful image keeps the snapshot row
   in both cases and the graceful restart's proof already covers its second one (`bootstrap`'s `.snap.db`
   recovery, the contract's second case, at `j = σ.b` and the snapshot file's data); `i ≤ σ.commit` follows
@@ -35,6 +36,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NewServerRAt
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.NewServerCanonical
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapRestartBranch
 
 @[expose] public section
 
@@ -98,7 +100,7 @@ theorem NewServer.wp_proofArmC (hRAtK : NewServer.specRAtK (GF := GF) (hG := hG)
     NewServer.specArmC (GF := GF) (hG := hG) ρo S σ i A D mb M := by
   intro cfg U γ id ρ E₀ N Φs γn dir m HρRaft HrN Hrule Hnsm Hc0 Hch0 Hlog0 Hkcmp Hcbl
     Hmrb Hmto Hcb Hcmp0 HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hdirs Hlbc Hbco Hfnc
-    Hdwd Hbwb
+    Hdwd Hbwb HM0 HD0
   letI : MemStorReg GF := ⟨γ.reg⟩
   iintro %Φ Hpre HΦ
   iNamed Hpre
@@ -111,7 +113,21 @@ theorem NewServer.wp_proofArmC (hRAtK : NewServer.specRAtK (GF := GF) (hG := hG)
       (srvCrashRows cfg.DataDir') (fun a a' => iprop(⌜a' = a⌝ ∗ srvCrashRows cfg.DataDir' a)) HρRaft HrN Hrule Hnsm Hc0 Hch0
       Hlog0 Hkcmp Hcbl Hmrb Hmto Hcb Hcmp0 HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc
       Hdirs Hlbc Hbco Hfnc Hdwd Hbwb
-    ihave #HbootR := bootstrapAtR_of_crash cfg U γ id N dir σ i A D M Hw $$ HbootC
+    -- (T7-M2) the contract's premises beyond `bootstrapAtR`'s: G13 from the server's raft-log invariant, AR-10 and G7
+    -- `specArmC`'s (`specC`'s); B4, G14 and G5 not yet carried by the crash image (WIP `sorry`s, `notes/etcd-crash-t7.md`
+    -- § T7-M2)
+    icases srvRaftLogInv_bootLen_pos _ $$ Hsrl with %Hbp
+    have hpos : 0 < γ.cl.bootLen := by rw [HρRaft] at Hbp; exact Hbp
+    have hB4 : σ.b = 0 → σ.base.term' = W64 0 := by
+      sorry -- WIP (T7-M2): B4, the crash image's base at index 0 has term 0 (`Create`'s snapshot record)
+    have hmeta : uint.nat i < σ.b → metaIs D (i, metaTermOf D) := by
+      sorry -- WIP (T7-M2): G14, `imageRestAt_metaIs` of the crash image's row (`srvCrashImageAt`'s `imageRestAt`)
+    have hso : storage.snapOpensOk := by
+      sorry -- WIP (T7-M2): G5, the recovery's open and rename (a world premise `specC` does not carry)
+    ihave #HpairC : (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) $$ []
+    · sorry -- WIP (T7-M2): the image's pair row (`srvDiskImageAt`'s), not yet split off the image
+    ihave #HbootR := bootstrapAtR_of_crash cfg U γ id N dir σ i A D M hB4 hpos HM0 hmeta HD0 hso $$ [HbootC HpairC]
+    · iframe HbootC HpairC
     iapply h' $$ [-HΦ HsK]
     · iframe
       iframe %Hγn
@@ -143,9 +159,10 @@ theorem NewServer.wp_proofArmC (hRAtK : NewServer.specRAtK (GF := GF) (hG := hG)
 
 /-- **`NewServer(cfg)` on a crash image** (`NewServer.specC`): the crash arm `wp_proofArmC`, its keep weakened
 (`NewServer.specCanon_C`). WIP, **unlinked**: it inherits `wp_proofArmC`'s `sorry`. -/
-theorem NewServer.wp_proofC (hRAtK : NewServer.specRAtK (GF := GF) (hG := hG)) :
+theorem NewServer.wp_proofC (hRAtK : NewServer.specRAtK (GF := GF) (hG := hG))
+    (hCC : ∀ [MemStorReg GF], bootstrap.specCrashContract (GF := GF) (hG := hG)) :
     NewServer.specC (GF := GF) (hG := hG) :=
-  NewServer.specCanon_C (fun ρo S σ i A D mb M _ _ => NewServer.wp_proofArmC hRAtK ρo S σ i A D mb M)
+  NewServer.specCanon_C hCC (fun ρo S σ i A D mb M _ _ => NewServer.wp_proofArmC hRAtK ρo S σ i A D mb M)
 
 /-- (CS-24) **The canonical `NewServer` spec** (`NewServer.specCanon`): the fresh arm from its proof
 (`NewServer.wp_proofArmF`, `NewServer.lean`, passed as `hF`, as a `Link` would), the crash arm from

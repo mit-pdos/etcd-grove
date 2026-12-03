@@ -107,9 +107,6 @@ def RState.overwrite (s : RState) (v : w64) (t : Tag) : RState :=
 /-- `startPhase1`'s `var deps [DS]int32` with `deps[q] = -1` for `q < N`. -/
 def initDeps : Deps := List.replicate nR (-1) ++ List.replicate (5 - nR) 0
 
-/-- **Temporary** (`Model/GrN.lean`'s transition). -/
-@[simp] theorem initDeps_three : @initDeps GrN.three = [-1, -1, -1, 0, 0] := rfl
-
 theorem initDeps_length : (initDeps).length = 5 := by
   have := nR_le_three; simp [initDeps]; omega
 

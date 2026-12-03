@@ -1,0 +1,19 @@
+# (grpc-model, 2026-12-02, #81 G0) names only: what the grpc model's call path, translated with its
+# bodies, names; its functions are given bodies when a proof reaches them.
+# (env80, 2026-12-02, #80 + binarylog (d), decision R1 of #81 7361614500) the package's initializer
+# with its bodies: `init` (`binLogger = NewLoggerFromConfigString(os.Getenv("GRPC_BINARY_LOG_FILTER"))`)
+# and two of the five variables whose initializers use no regexp (`grpclogLogger =
+# grpclog.Component(...)`, `AllLogger = NewLoggerFromConfigString("*")`), and what they call on the
+# paths they take: the parser's entry, its `*{...}` case and the empty suffix's case. The four
+# `regexp.MustCompile(<constant>)` variables stay untranslated (`opaqueInitsOk`, narrowed:
+# etc/gen-init.py), and so do three whose types name `binarylog/grpc_binarylog_v1`'s messages, a
+# protobuf package not translated (its initializer builds the file descriptor): the test-only function
+# values `MdToMetadataProto = mdToMetadataProto` and `AddrToProto = addrToProto` (and
+# `metadata.MD`/`net.Addr`), and `DefaultSink = &noopSink{}` (the interface `Sink`'s method set names
+# `*grpc_binarylog_v1.GrpcLogEntry`, so its type is opaque here and has no `IntoValTyped`).
+translate = ["!*", "init.0", "binLogger", "grpclogLogger", "AllLogger",
+  "NewLoggerFromConfigString", "newEmptyLogger", "logger.fillMethodLoggerWithConfigString",
+  "logger.setDefaultMethodLogger", "parseHeaderMessageLengthConfig", "maxUInt"]
+imports = ["!*", "os", "strings", "errors", "fmt", "strconv", "regexp", "google.golang.org/grpc/grpclog"]
+
+translate_types = true

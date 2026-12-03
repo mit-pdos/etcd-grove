@@ -49,14 +49,14 @@ theorem EtcdServer.getTxPostLockInsideApplyHook.wp_proof
   ihave #Hcipkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex $$ []
   · iPkgInit
   iunfold isServerCI at Hsrv
-  icases Hsrv with ⟨#Hfld, #Hci, #Hinv⟩
+  icases Hsrv with ⟨#Hfld, #Hci, #Hinv, -⟩
   wp_auto
   wp_apply hA ci i t $$ [$Happ] as Happ
   (try wp_auto)
   -- the batch lock's token, which the load's unlocked reads hold (`applyMeta`)
   iunfold batchLockInv at HL
   icases HL with ⟨%mm, Hmt, HTM, Htok, #Hreg⟩
-  wp_apply_core (wp_ci_unsafeGet (Rw := TRow.triv) hU (srvCITriple0 cl) γ ci b rt st hp)
+  wp_apply_core (wp_ci_unsafeGet (Rw := TRow.triv) hU (srvCIP cl γ.reg γ.dn) γ ci b rt st hp)
       $$ [Hst Hbe Hrt Htok] [HΦ Hmt HTM Happ applyingIdx applyingTerm]
   · iframe Hcipkg Hci Hinv Hst Hbe Hrt Htok
     -- (keepfix, route (i)) the state is loaded: no load of a non-zero index
@@ -67,11 +67,11 @@ theorem EtcdServer.getTxPostLockInsideApplyHook.wp_proof
   wp_if_destruct
   · have hlst : (stLoaded γ st).pending = false ∧ i = (stLoaded γ st).p + 1 := by
       unfold stLoaded; split <;> exact ⟨hp, hi⟩
-    wp_apply_core (wp_ci_hookSet (Rw := TRow.triv) hS (srvCITriple0 cl) γ ci (stLoaded γ st) i t rt hlst.1
+    wp_apply_core (wp_ci_hookSet (Rw := TRow.triv) hS (srvCIP cl γ.reg γ.dn) γ ci (stLoaded γ st) i t rt hlst.1
         hlst.2 (by unfold stLoaded; split <;> exact hlt)) $$ [Hst Htok Hrt] [HΦ Hmt HTM Happ Hbe]
     · iframe Hcipkg Hci Hinv Hst Htok Hrt
       -- (keepfix (c)) the applying triple's predicate, the caller's
-      iright; iexact HP
+      iright; imodintro; iapply (srvCIP_of_triple0 cl γ.reg γ.dn i t rt); iexact HP
     iintro Hst Hrt
     (try wp_auto)
     iapply HΦ

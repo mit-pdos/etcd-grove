@@ -28,15 +28,16 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net proto
 open Perennial.gryff.model (RState Copy LB RecoveryInstance Proposal ReadOp WriteOp OngoingOp
   Msg Ev Ext Out Cmd Deps AMap StepRes)
 
+variable [model.GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 /-- A send to replica `q` is to a replica id. -/
 theorem sendTo_some (q : w32) (m : Msg) (o : Out) (hs : model.sendTo q m = some o) :
-    ∃ d : Fin 3, o = .send d m ∧ q = rid32 d := by
+    ∃ d : Fin model.nR, o = .send d m ∧ q = rid32 d := by
   unfold model.sendTo model.dstOf at hs
   split at hs
   · rename_i hb
-    have _hn3 : ((model.nR : Nat) : Int) = 3 := rfl
     simp only [Option.map_some, Option.some.injEq] at hs
     refine ⟨⟨(sint.Z q).toNat, by omega⟩, hs.symm, ?_⟩
     simp only [rid32]
@@ -44,9 +45,12 @@ theorem sendTo_some (q : w32) (m : Msg) (o : Out) (hs : model.sendTo q m = some 
     rw [this]; simp only [W32]; exact BitVec.ofInt_toInt.symm
   · cases hs
 
-theorem rid32_inj (a b : Fin 3) (h : rid32 a = rid32 b) : a = b := by
-  rcases a with ⟨_ | _ | _ | _, ha⟩ <;> rcases b with ⟨_ | _ | _ | _, hb⟩ <;>
-    first | rfl | omega | (exfalso; simp [rid32] at h) | (exfalso; cases h)
+theorem rid32_inj (a b : Fin model.nR) (h : rid32 a = rid32 b) : a = b := by
+  have := model.nR_le_three; have := a.isLt; have := b.isLt
+  apply Fin.ext
+  have h' := congrArg BitVec.toNat h
+  simp only [rid32, W32, BitVec.toNat_ofInt] at h'
+  omega
 
 /-- One step of `sendsTo`. -/
 theorem sendsTo_cons (q : w32) (rs : List w32) (m : Msg) (outs : List Out)
@@ -85,7 +89,7 @@ set_option goose.wp.extras true
 
 /-- `sendRead1To(q)`: the owed `Read1Proxied` (the scratch `r.read1`) goes to `q` (itself: a copy
 on its channel). -/
-theorem wp_sendRead1To (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR h : Loc)
+theorem wp_sendRead1To (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h : Loc)
     (t : List Ev) (q : w32) (p : Loc) (mm : model.Read1ProxiedM) (o : Out)
     (outs : List Out) (ho : model.sendTo q (.read1 mm) = some o) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ isReplica γ ρ k r ∗
@@ -146,7 +150,7 @@ theorem wp_sendRead1To (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR 
 
 /-- `sendRead2To(q)`: the owed `Read2Proxied` (the scratch `r.read2`) goes to `q` (itself: a copy
 on its channel). -/
-theorem wp_sendRead2To (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR h : Loc)
+theorem wp_sendRead2To (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h : Loc)
     (t : List Ev) (q : w32) (p : Loc) (mm : model.Read2ProxiedM) (o : Out)
     (outs : List Out) (ho : model.sendTo q (.read2 mm) = some o) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ isReplica γ ρ k r ∗
@@ -208,7 +212,7 @@ theorem wp_sendRead2To (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR 
 
 /-- `sendWrite1To(q)`: the owed `Write1Proxied` (the scratch `r.write1`) goes to `q` (itself: a copy
 on its channel). -/
-theorem wp_sendWrite1To (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR h : Loc)
+theorem wp_sendWrite1To (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h : Loc)
     (t : List Ev) (q : w32) (p : Loc) (mm : model.Write1ProxiedM) (o : Out)
     (outs : List Out) (ho : model.sendTo q (.write1 mm) = some o) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ isReplica γ ρ k r ∗
@@ -270,7 +274,7 @@ theorem wp_sendWrite1To (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR
 
 /-- `sendWrite2To(q)`: the owed `Write2Proxied` (the scratch `r.write2`) goes to `q` (itself: a copy
 on its channel). -/
-theorem wp_sendWrite2To (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR h : Loc)
+theorem wp_sendWrite2To (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h : Loc)
     (t : List Ev) (q : w32) (p : Loc) (mm : model.Write2ProxiedM) (o : Out)
     (outs : List Out) (ho : model.sendTo q (.write2 mm) = some o) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ isReplica γ ρ k r ∗
@@ -332,7 +336,7 @@ theorem wp_sendWrite2To (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r gR
 
 variable [pD : GryffPartiDeps (GF := GF)] in
 /-- **`SendRead1(rop, replicas)`** on `coordCtx`. -/
-theorem wp_Replica_SendRead1 (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r pa : Loc)
+theorem wp_Replica_SendRead1 (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r pa : Loc)
     (t : List Ev) (ong : AMap 32 w32) (rop : Loc) (ro : ReadOp) (sl : GoSlice) (rs : List w32)
     (vt : model.ValTag) (outs o : List Out)
     (hs : sendsTo rs (.read1 (read1Msg k ro vt)) = some outs) :
@@ -443,7 +447,7 @@ theorem wp_Replica_SendRead1 (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) 
   done
 
 /-- **`SendRead2(rop, replicas)`** on `coordCtx`. -/
-theorem wp_Replica_SendRead2 (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r pa : Loc)
+theorem wp_Replica_SendRead2 (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r pa : Loc)
     (t : List Ev) (ong : AMap 32 w32) (rop : Loc) (ro : ReadOp) (rv : model.ValTag) (sl : GoSlice)
     (rs : List w32) (vt : model.ValTag) (outs o : List Out) (hrv : ro.readValTag = some rv)
     (hs : sendsTo rs (.read2 (read2Msg k ro rv)) = some outs) :
@@ -558,7 +562,7 @@ theorem wp_load_maxAppliedTag (l co : Loc) (mat : src.gryffproto.Tag) :
 
 set_option maxHeartbeats 1600000 in
 /-- **`SendWrite1(wop, replicas)`** on `coordCtx`. -/
-theorem wp_Replica_SendWrite1 (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r pa : Loc)
+theorem wp_Replica_SendWrite1 (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r pa : Loc)
     (t : List Ev) (ong : AMap 32 w32) (co wop : Loc) (wo : WriteOp) (mat : src.gryffproto.Tag)
     (sl : GoSlice) (rs : List w32) (vt : model.ValTag) (outs o : List Out)
     (hs : sendsTo rs (.write1 (write1Msg k wo)) = some outs) :
@@ -652,7 +656,7 @@ theorem wp_Replica_SendWrite1 (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3)
 
 set_option maxHeartbeats 1600000 in
 /-- **`SendWrite2(wop, replicas)`** on `coordCtx`. -/
-theorem wp_Replica_SendWrite2 (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 3) (r pa : Loc)
+theorem wp_Replica_SendWrite2 (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r pa : Loc)
     (t : List Ev) (ong : AMap 32 w32) (co wop : Loc) (wo : WriteOp) (wt : model.Tag)
     (sl : GoSlice) (rs : List w32) (vt : model.ValTag) (outs o : List Out)
     (hwt : wo.writeTag = some wt)

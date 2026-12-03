@@ -320,9 +320,9 @@ theorem server.wp_proof
   imodintro
   iunfold srvPs at Hps
   icases Hps with ⟨#Hinv, #Hch, #Hfr, #Hls, #Hai, #Hext⟩
-  ihave Harm := harmP hG.goose_localGS.gooseExtsLocalGS hG.goose_localGS.goose_na_heapGS hG.goose_localGS.goose_go_stateGS hG.goose_localGS.goose_threadGS hG.goose_localGS.goose_crashGS $$ [Hinv Hai]
+  ihave Harm := harmP hG.goose_localGS.gooseExtsLocalGS hG.goose_localGS.goose_env hG.goose_localGS.goose_na_heapGS hG.goose_localGS.goose_go_stateGS hG.goose_localGS.goose_threadGS hG.goose_localGS.goose_crashGS $$ [Hinv Hai]
   · iframe Hinv Hai
-  ihave #Hlaws := hlawsP hG.goose_localGS.gooseExtsLocalGS hG.goose_localGS.goose_na_heapGS hG.goose_localGS.goose_go_stateGS hG.goose_localGS.goose_threadGS hG.goose_localGS.goose_crashGS $$ [Hinv Hai Hext]
+  ihave #Hlaws := hlawsP hG.goose_localGS.gooseExtsLocalGS hG.goose_localGS.goose_env hG.goose_localGS.goose_na_heapGS hG.goose_localGS.goose_go_stateGS hG.goose_localGS.goose_threadGS hG.goose_localGS.goose_crashGS $$ [Hinv Hai Hext]
   · iframe Hinv Hai Hext
   iunfold srvPiece at Hpc
   icases Hpc with ⟨#Hisrv, Hown, Hdur, Htc, Hlcp, Hcc, Hq1, HR0, Hrole0, Hfl0, Hmir, Hready, HrcI, HapH0⟩

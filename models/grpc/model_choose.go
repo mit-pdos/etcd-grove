@@ -31,15 +31,21 @@ import (
 
 var modelChooseRandom = os.Getenv("GRPC_MODEL_CHOOSE") == "random"
 
-// notModelled is the value the model panics with where it does not model grpc-go's behavior
-// (models/README.md: a model's panics outside its scope have a NotModelled method), so that a
-// proof that the program does not panic shows it never gets there: TLS and transport credentials
-// other than insecure, a service config other than round robin's, compression, stats handlers,
-// binary logging, an InTapHandle, Server.ServeHTTP, a unix address with a custom dialer.
-type notModelled string
-
-// NotModelled marks the value as the models' panic.
-func (notModelled) NotModelled() {}
+// stuck is the model's not-modelled point (MODEL: not in grpc-go; models/README.md, "Not modelled:
+// stuck"): where the model does not model grpc-go's behavior it calls stuck (after a comment
+// `MODEL: not modelled (stuck): ...`), which has no behavior. Its Lean model is Perennial's
+// internal/gomodel.Stuck, `Panic "not modelled"`: a stuck panic, which no recover catches and no
+// WP rule steps, so a proof of the program shows that it never gets here. Not a value panic, which
+// a program could recover and so observe a behavior grpc-go does not have; not a bare `select {}`,
+// whose WP has the precondition True and so would prove anything after it. Its Go body blocks
+// forever, which the tests detect (models/internal/stuck).
+//
+// Its points: TLS and transport credentials other than insecure, a service config other than
+// round robin's, compression, stats handlers, binary logging, an InTapHandle, Server.ServeHTTP, a
+// unix address with a custom dialer.
+func stuck() {
+	select {}
+}
 
 // modelChoose is an arbitrary boolean.
 func modelChoose() bool {
@@ -68,12 +74,14 @@ func modelChooseLength(n int) int {
 	return n
 }
 
-// modelChooseMessage is an arbitrary string (trusted, as modelChooseN: its GooseLang body is any
-// string): the message of a transport failure whose text grpc-go takes from the kernel's error,
-// which varies with timing (a client head over the server's limit: the server closes the
-// connection with the head unread, so Linux sends a RST and grpc-go's reader reports io.EOF,
-// "connection reset by peer" or a write's "broken pipe"). Its Go body is def, or with
-// GRPC_MODEL_CHOOSE=random one of those variants.
+// modelChooseMessage is def or one of variants, arbitrarily (trusted, as modelChooseN: its
+// GooseLang body is def or any element of variants; until 2026-12-02 any string, which allowed
+// texts grpc-go never reports): the message of a transport failure whose text grpc-go takes from
+// the kernel's error, which varies with timing (a client head over the server's limit: the server
+// closes the connection with the head unread, so Linux sends a RST and grpc-go's reader reports
+// io.EOF, "connection reset by peer" or a write's "broken pipe"); a call site lists every text
+// grpc-go reports there. Its Go body is def, or with GRPC_MODEL_CHOOSE=random one of those
+// variants.
 func modelChooseMessage(def string, variants ...string) string {
 	if modelChooseRandom {
 		if i := rand.IntN(len(variants) + 1); i < len(variants) {

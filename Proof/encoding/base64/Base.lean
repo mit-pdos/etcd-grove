@@ -80,6 +80,48 @@ def b64Ok (α : List w8) : List w8 → Prop
   | a :: b :: c :: d :: e :: rest => a ∈ α ∧ b ∈ α ∧ c ∈ α ∧ d ∈ α ∧ b64Ok α (e :: rest)
   | _ => False
 
+/-- `NewEncoding`'s `decodeMap` after `i` rounds of its loop over the alphabet `s`: the inverse
+of `s`'s first `i` symbols, `0xff` elsewhere. (In `Defs.lean` until 2026-12-03.) -/
+def dmAfter (s : List w8) (i : Nat) : List w8 :=
+  (List.range i).foldl (fun m j => m.set (s.getD j 0).toNat (W8 (j : Int))) (List.replicate 256 (W8 255))
+
+/-- **The 6-bit value of the symbol `x`** of the alphabet `α`: its entry in `NewEncoding(α)`'s decode
+map (`dmAfter`; its index in `α`, for an alphabet without repeats). -/
+def symVal (α : List w8) (x : w8) : w8 := (dmAfter α 64).getD x.toNat 0
+
+/-- **The three bytes of a quantum** of the four 6-bit values `v0`..`v3` (`decodeQuantum`: `val :=
+v0<<18 | v1<<12 | v2<<6 | v3`, then `byte(val>>16)`, `byte(val>>8)`, `byte(val)`). -/
+def grpBytes (v0 v1 v2 v3 : w8) : List w8 :=
+  [BitVec.ofNat 8 ((v0.toNat * 2 ^ 18 + v1.toNat * 2 ^ 12 + v2.toNat * 2 ^ 6 + v3.toNat) / 2 ^ 16),
+   BitVec.ofNat 8 ((v0.toNat * 2 ^ 18 + v1.toNat * 2 ^ 12 + v2.toNat * 2 ^ 6 + v3.toNat) / 2 ^ 8),
+   BitVec.ofNat 8 (v0.toNat * 2 ^ 18 + v1.toNat * 2 ^ 12 + v2.toNat * 2 ^ 6 + v3.toNat)]
+
+/-- **Base64 decoding** (#81 group S, 2026-12-03), as a not strict `Encoding` of the alphabet `α`
+decodes a text without newlines: groups of four symbols give three bytes each (`grpBytes` of their
+values, `symVal`); the last group may be shorter: with padding (`padded`, `=`), two symbols and `==`
+give one byte, three symbols and `=` two; without, two symbols give one byte and three two. The bits
+of a short group's last symbol that no byte holds are not checked (not strict). Anything else (another
+byte, a lone symbol, a missing or misplaced `=`, anything after the padding) is not decodable: `none`. -/
+def b64Dec (α : List w8) (padded : Bool) : List w8 → Option (List w8)
+  | a :: b :: c :: d :: rest =>
+    if a ∈ α ∧ b ∈ α ∧ c ∈ α ∧ d ∈ α then
+      (fun r => grpBytes (symVal α a) (symVal α b) (symVal α c) (symVal α d) ++ r) <$>
+        b64Dec α padded rest
+    else if padded = true ∧ a ∈ α ∧ b ∈ α ∧ c ∈ α ∧ d = 61 ∧ rest = [] then
+      some ((grpBytes (symVal α a) (symVal α b) (symVal α c) 0).take 2)
+    else if padded = true ∧ a ∈ α ∧ b ∈ α ∧ c = 61 ∧ d = 61 ∧ rest = [] then
+      some ((grpBytes (symVal α a) (symVal α b) 0 0).take 1)
+    else none
+  | [a, b, c] =>
+    if padded = false ∧ a ∈ α ∧ b ∈ α ∧ c ∈ α then
+      some ((grpBytes (symVal α a) (symVal α b) (symVal α c) 0).take 2)
+    else none
+  | [a, b] =>
+    if padded = false ∧ a ∈ α ∧ b ∈ α then some ((grpBytes (symVal α a) (symVal α b) 0 0).take 1)
+    else none
+  | [_] => none
+  | [] => some []
+
 end EtcdGrove.base64
 
 namespace encoding.base64
@@ -95,6 +137,16 @@ without its newlines is padded base64 text over the standard alphabet (`b64Ok`: 
 symbols, the last of which may end in `==` after two symbols or `=` after three; the unused bits of the
 last symbol are not checked). Every other text gives a `CorruptInputError`. -/
 def stdDecOk (s : GoString) : Prop := EtcdGrove.base64.b64Ok stdAlphabet (dropNL s)
+
+/-- **What `StdEncoding.DecodeString(s)` returns** (#81 group S, 2026-12-03): `s` without its newlines
+decoded as padded base64 over the standard alphabet (`b64Dec`); `none` (a `CorruptInputError`) when it
+is not base64 text. -/
+def stdDec (s : GoString) : Option (List w8) := EtcdGrove.base64.b64Dec stdAlphabet true (dropNL s)
+
+/-- **What `RawStdEncoding.DecodeString(s)` returns** (#81 group S, 2026-12-03: grpc's
+`decodeBinHeader`): `s` without its newlines decoded as unpadded base64 over the standard alphabet
+(`b64Dec`; no `=` accepted); `none` (a `CorruptInputError`) when it is not. -/
+def rawStdDec (s : GoString) : Option (List w8) := EtcdGrove.base64.b64Dec stdAlphabet false (dropNL s)
 
 section init
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -148,8 +200,36 @@ abbrev stdDecInit : IProp GF :=
       WP (App (Val #(methods (go.GoType.PointerType Encoding.ty) go!"DecodeString" #e)) (Val #s))
         {{ Φ }})
 
-/-- **`encoding/base64`'s fact**: the four parts. -/
-abbrev base64Init : IProp GF := iprop(stdEncInit ∗ rawUrlEncInit ∗ stdDecInit ∗ rawStdEncInit)
+/-- **`encoding/base64`'s fact, `StdEncoding`'s decoder with its bytes** (#81 group S, 2026-12-03:
+grpc's `decodeBinHeader`): on `StdEncoding`'s fixed pointer, `DecodeString(s)` returns a fresh slice and
+an error, the error `nil` exactly when `s` decodes (`stdDec s` is some bytes), and then the slice holds
+those bytes. -/
+abbrev stdDecBInit : IProp GF :=
+  iprop(∃ e : Loc, globalAddr StdEncoding ↦□ e ∗
+    □ ∀ (s : GoString) (Φ : val → IProp GF),
+      ▷ (∀ (b : GoSlice) (err : GoInterface) (bs : List w8), b ↦* bs -∗
+          ⌜(err = GoInterface.nil ↔ (stdDec s).isSome) ∧ ∀ out, stdDec s = some out → bs = out⌝ -∗
+          Φ (PairV #b #err)) -∗
+      WP (App (Val #(methods (go.GoType.PointerType Encoding.ty) go!"DecodeString" #e)) (Val #s))
+        {{ Φ }})
+
+/-- **`encoding/base64`'s fact, `RawStdEncoding`'s decoder** (#81 group S, 2026-12-03: grpc's
+`decodeBinHeader`): on `RawStdEncoding`'s fixed pointer, `DecodeString(s)` returns a fresh slice and
+an error, the error `nil` exactly when `s` decodes without padding (`rawStdDec s` is some bytes), and
+then the slice holds those bytes. -/
+abbrev rawStdDecInit : IProp GF :=
+  iprop(∃ e : Loc, globalAddr RawStdEncoding ↦□ e ∗
+    □ ∀ (s : GoString) (Φ : val → IProp GF),
+      ▷ (∀ (b : GoSlice) (err : GoInterface) (bs : List w8), b ↦* bs -∗
+          ⌜(err = GoInterface.nil ↔ (rawStdDec s).isSome) ∧ ∀ out, rawStdDec s = some out → bs = out⌝ -∗
+          Φ (PairV #b #err)) -∗
+      WP (App (Val #(methods (go.GoType.PointerType Encoding.ty) go!"DecodeString" #e)) (Val #s))
+        {{ Φ }})
+
+/-- **`encoding/base64`'s fact**: the four parts, and (#81 group S, 2026-12-03) the two decoders with
+their bytes. -/
+abbrev base64Init : IProp GF :=
+  iprop(stdEncInit ∗ rawUrlEncInit ∗ stdDecInit ∗ rawStdEncInit ∗ stdDecBInit ∗ rawStdDecInit)
 
 instance encoding_base64_is_pkg_init_inst :
     IsPkgInit (IProp GF) pkg_id.encoding.base64 :=
@@ -184,8 +264,20 @@ theorem stdDecInit_access :
 theorem rawStdEncInit_access :
     isPkgInit (PROP := IProp GF) pkg_id.encoding.base64 ⊢ rawStdEncInit (GF := GF) := by
   iintro #H
-  ihave ⟨-, -, -, #H4⟩ := base64Init_access $$ H
+  ihave ⟨-, -, -, #H4, -⟩ := base64Init_access $$ H
   iexact H4
+
+theorem stdDecBInit_access :
+    isPkgInit (PROP := IProp GF) pkg_id.encoding.base64 ⊢ stdDecBInit (GF := GF) := by
+  iintro #H
+  ihave ⟨-, -, -, -, #H5, -⟩ := base64Init_access $$ H
+  iexact H5
+
+theorem rawStdDecInit_access :
+    isPkgInit (PROP := IProp GF) pkg_id.encoding.base64 ⊢ rawStdDecInit (GF := GF) := by
+  iintro #H
+  ihave ⟨-, -, -, -, -, #H6⟩ := base64Init_access $$ H
+  iexact H6
 
 end init
 

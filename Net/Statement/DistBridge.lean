@@ -57,13 +57,13 @@ variable [GoGlobalContext]
 global one `G` whose Go context is `lctx` (the statement's, `Robust`'s `Fresh`), from no package
 initialized, it returns `#()` (a Go `main`'s result) and is not stuck. (A proof destructs `hG` and substitutes the context, so that the program's instances over
 `lctx`, `[go.Semantics]` and its packages' `Assumptions`, apply.) -/
-def DistBootWp [lctx : GoLocalContext] [G : GooseGlobalGS .hasLC netGF] (e : Expr)
+def DistBootWp [lctx : GoLocalContext] [G : GooseGlobalGS .hasLC netGF] (e : Expr) (σ : state)
     (P : IProp netGF) : Prop :=
-  DistBootWpE e P
+  DistBootWpE e σ P
 
 /-- A machine's obligation in `goose_dist_adequacy` (`nodeWp`) from `DistBootWp`. -/
 theorem nodeWp_of_distBoot [lctx : GoLocalContext] [G : GooseGlobalGS .hasLC netGF] (T : Nat)
-    (e : Expr) (σ : state) (P : IProp netGF) (hf : Fresh lctx σ) (H : DistBootWp e P) :
+    (e : Expr) (σ : state) (P : IProp netGF) (hf : Fresh lctx σ) (H : DistBootWp e σ P) :
     P ⊢ nodeWp T e σ (fun v => v = #()) :=
   nodeWp_of_distBootE T e σ P hf H
 
@@ -76,7 +76,7 @@ theorem robust_of_distBoot [lctx : GoLocalContext] (addrs : List GoString)
     (Hstart : ∀ [GooseGlobalGS .hasLC netGF],
       ⊢ ([∗list] a ∈ addrs, addrUnset a) ={⊤}=∗
         ∃ Ps : Nat → IProp netGF,
-          ⌜∀ (i : Nat) (m : Expr × state), nodes[i]? = some m → DistBootWp m.1 (Ps i)⌝ ∗
+          ⌜∀ (i : Nat) (m : Expr × state), nodes[i]? = some m → DistBootWp m.1 m.2 (Ps i)⌝ ∗
           [∗list] i ↦ _m ∈ nodes, Ps i) :
     DistDeploy addrs nodes g → Robust [] nodes g threads bound :=
   robust_of_distBootE (GF := netGF) ⟨net_init_compat, reflect_init_compat, trivial⟩ addrs nodes g threads bound
@@ -90,7 +90,7 @@ theorem robust_of_distProto [lctx : GoLocalContext] (addrs : List GoString)
     (Hstart : ∀ [GooseGlobalGS .hasLC netGF] [NetProtoGS],
       ⊢ regCtx -∗ ([∗list] a ∈ addrs, addrUnset a) ={⊤}=∗
         ∃ Ps : Nat → IProp netGF,
-          ⌜∀ (i : Nat) (m : Expr × state), nodes[i]? = some m → DistBootWp m.1 (Ps i)⌝ ∗
+          ⌜∀ (i : Nat) (m : Expr × state), nodes[i]? = some m → DistBootWp m.1 m.2 (Ps i)⌝ ∗
           [∗list] i ↦ _m ∈ nodes, Ps i) :
     DistDeploy addrs nodes g → Robust [] nodes g threads bound := by
   refine robust_of_distBoot addrs nodes g threads bound ?_
@@ -114,12 +114,12 @@ section bridgeGF
 variable [GoGlobalContext] {GF : BundledGFunctors} [hPre : GooseGpreS GF]
 
 /-- `DistBootWp` over the bundle `GF`. -/
-def DistBootWpG [lctx : GoLocalContext] [G : GooseGlobalGS .hasLC GF] (e : Expr)
+def DistBootWpG [lctx : GoLocalContext] [G : GooseGlobalGS .hasLC GF] (e : Expr) (σ : state)
     (P : IProp GF) : Prop :=
-  DistBootWpE e P
+  DistBootWpE e σ P
 
 theorem nodeWp_of_distBootG [lctx : GoLocalContext] [G : GooseGlobalGS .hasLC GF] (T : Nat)
-    (e : Expr) (σ : state) (P : IProp GF) (hf : Fresh lctx σ) (H : DistBootWpG e P) :
+    (e : Expr) (σ : state) (P : IProp GF) (hf : Fresh lctx σ) (H : DistBootWpG e σ P) :
     P ⊢ nodeWp T e σ (fun v => v = #()) :=
   nodeWp_of_distBootE T e σ P hf H
 
@@ -129,7 +129,7 @@ theorem robust_of_distBootRB [lctx : GoLocalContext] (addrs : List GoString)
     (Hstart : ∀ [GooseGlobalGS .hasLC GF], receiptBound GF ≤ bound →
       ⊢ ([∗list] a ∈ addrs, addrUnset a) ={⊤}=∗
         ∃ Ps : Nat → IProp GF,
-          ⌜∀ (i : Nat) (m : Expr × state), nodes[i]? = some m → DistBootWpG m.1 (Ps i)⌝ ∗
+          ⌜∀ (i : Nat) (m : Expr × state), nodes[i]? = some m → DistBootWpG m.1 m.2 (Ps i)⌝ ∗
           [∗list] i ↦ _m ∈ nodes, Ps i) :
     DistDeploy addrs nodes g → Robust [] nodes g threads bound :=
   robust_of_distBootE (GF := GF) ⟨net_init_compat, reflect_init_compat, trivial⟩ addrs nodes g threads bound Hstart
@@ -140,7 +140,7 @@ theorem robust_of_distProtoRB [lctx : GoLocalContext] (addrs : List GoString)
     (Hstart : ∀ [GooseGlobalGS .hasLC GF] [NetProtoGS], receiptBound GF ≤ bound →
       ⊢ regCtx -∗ ([∗list] a ∈ addrs, addrUnset a) ={⊤}=∗
         ∃ Ps : Nat → IProp GF,
-          ⌜∀ (i : Nat) (m : Expr × state), nodes[i]? = some m → DistBootWpG m.1 (Ps i)⌝ ∗
+          ⌜∀ (i : Nat) (m : Expr × state), nodes[i]? = some m → DistBootWpG m.1 m.2 (Ps i)⌝ ∗
           [∗list] i ↦ _m ∈ nodes, Ps i) :
     DistDeploy addrs nodes g → Robust [] nodes g threads bound := by
   refine robust_of_distBootRB (GF := GF) addrs nodes g threads bound ?_

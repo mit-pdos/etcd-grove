@@ -3,7 +3,13 @@ module
 
 public import GeneratedProof.google_golang_org.grpc.resolver
 public import SpecPlan.Spec.PkgInit.Base
+public import Perennial.Proof.strings.Base
+public import Perennial.Proof.context.Base
+public import SpecPlan.Spec.PkgInit.net
+public import SpecPlan.Spec.PkgInit.net.url
 public import SpecPlan.Spec.PkgInit.google_golang_org.grpc.attributes
+public import SpecPlan.Spec.PkgInit.google_golang_org.grpc.credentials
+public import SpecPlan.Spec.PkgInit.google_golang_org.grpc.experimental.stats
 public import SpecPlan.Spec.PkgInit.google_golang_org.grpc.serviceconfig
 
 @[expose] public section

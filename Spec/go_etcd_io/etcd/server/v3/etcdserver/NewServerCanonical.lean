@@ -21,6 +21,8 @@ deviation, or the same guard here once checked). The section takes the file exte
 -/
 module
 
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapRestartBranch
+
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.NewServerCrash
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.DataDir
 
@@ -205,12 +207,16 @@ abbrev NewServer.specArmCK (ρo : ReqNames) (S : RaftState) (σ : StorContents) 
   -- dedicated WAL directory (wal-link P2)
   bootCfgOk cfg → cfg.ForceNewCluster' = false → cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' →
   N + 7 + bootWB ≤ backend.wbInit →
+  -- (T7-M2, 2026-12-03, `specC`'s since bootstrap restart S5: AR-10, G7) the image's storage registry empty, the
+  -- backend file existing in the `.snap.db` recovery's window (`bootstrapCrashContract`'s premises)
+  M = ∅ → (uint.nat i < σ.b → D ≠ ∅) →
   letI : MemStorReg GF := ⟨γ.reg⟩
   {{ "#Hpkg" ∷ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       "Htok" ∷ threadTok ∗
       "#Hfg" ∷ isFeatureGate cfg.ServerFeatureGate' ∗
       "#Hlcp" ∷ featureIs cfg.ServerFeatureGate' go!"LeaseCheckpoint" false ∗
-      -- `bootstrap`'s contract on a data directory a crash (or a stop) left
+      -- `bootstrap`'s contract on a data directory a crash (or a stop) left (T7-M2: `specC` derives it from
+      -- `bootstrap.specCrashContract`, `NewServer.specCanon_C`)
       "#HbootC" ∷ bootstrapCrashContract cfg U γ id N dir ∗
       "#Hzlg" ∷ zapLoggerOk cfg.Logger' ∗
       "#Hvoff" ∷ ⌜EtcdVerifyOff⌝ ∗
@@ -348,16 +354,27 @@ theorem NewServer.specCanon_GAtA (on cmp : Bool)
 /-- **`specC` is an instance of the crash arm**, its keep weakened: raft's crash token and the snapshot directory's
 come from the keep row on success (`srvKeepRow_stop`, with the stop's token for `srvBuiltRK_unkeep`). -/
 theorem NewServer.specCanon_C
+    (hCC : ∀ [MemStorReg GF], bootstrap.specCrashContract (GF := GF) (hG := hG))
     (h : ∀ ρo S σ i A D mb M, NewServer.specCanon (GF := GF) (hG := hG) (.crash ρo S σ i A D mb M) false false) :
     NewServer.specC (GF := GF) (hG := hG) := by
   intro cfg U γ id ρ ρo E₀ N Φs γn dir m S σ i A D mb M
-  intro H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 H16 H17 H18 H19 H20 H21 H22 H23 H24 H25 H26 H27 H28 H29 H30 H31 H32
-  have h' := h ρo S σ i A D mb M rfl rfl cfg U γ id ρ E₀ N Φs γn dir m H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 H16 H17 H18 H19 H20 H21 H22 H23 H24 H25 H26 H27 H28 H29 H30 H31 H32
+  intro H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 H16 H17 H18 H19 H20 H21 H22 H23 H24 H25 H26 H27 H28 H29 H30 H31 H32 H33 H34
+    Hvsb Hpsne Hpsnd Hps0 Hidps Hblog Hid HidOk Hdir
+  have h' := h ρo S σ i A D mb M rfl rfl cfg U γ id ρ E₀ N Φs γn dir m H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 H16 H17 H18 H19 H20 H21 H22 H23 H24 H25 H26 H27 H28 H29 H30 H31 H32 H33 H34
   letI : MemStorReg GF := ⟨γ.reg⟩
-  wp_start_folded as Hpre
-  iapply h' $$ [Hpre]
-  · isplitr; · iassumption
-    iexact Hpre
+  haveI : ReceiptBoundLe GF (2 ^ 60) := ⟨Nat.le_trans H16 (Nat.pow_le_pow_right (by decide) (by decide))⟩
+  iintro %Φ Hpre HΦ
+  iNamed Hpre
+  -- (T7-M2, bootstrap restart S5's twelfth session) `bootstrap`'s crash contract from the package's initialization
+  ihave #HbootC := (hCC cfg U γ id N dir γ.vs rfl Hvsb Hpsne Hpsnd Hps0 Hidps Hblog Hid HidOk Hdir) $$ Hpkg
+  iapply h' $$ [-HΦ]
+  · iframe
+    iframe %Hγn
+    iframe %Haufit
+    iframe %Hbuq
+    iframe %Hdisk
+    iframe %Hmmap
+    iframe #
   iintro !> %srv %err Hpost
   iapply HΦ
   icases Hpost with (⟨%Hl, Htok, Hct, Hsk⟩ | ⟨%He, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %at₀, %A', %D', %Hq,

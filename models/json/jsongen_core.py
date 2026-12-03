@@ -48,7 +48,7 @@ THE SUBSET (accepted):
   - a type with its own MarshalJSON and/or UnmarshalJSON method (OWN METHODS below);
   - `any` (the empty interface) as a field or element type: encoded by its dynamic type
     (v2_encode.go:175-176), which must be one of the codec's types, a pointer to one, or a basic
-    type above; decoding into it is not modelled (a panic);
+    type above; decoding into it is not modelled (stuck);
   - encoding/json.RawMessage (a field, element or root).
   Struct fields: unexported fields are ignored (as encoding/json ignores them, `v2/fields.go`:427-433);
   an exported field's `json` tag is `-` (the field ignored, v2_encode.go:89), or a name followed by
@@ -80,8 +80,8 @@ promotion (`v.X`), after checking (`Schema.selector_ok`) that the selector denot
 POINTERS (`v2/arshal_default.go`:1718-1795 makePointerArshaler). Encoding: nil is null, else the
 pointee's encoding, the pointee addressable (line 1752). From depth 1000 the real encoder records
 the pointers and slices it is inside and fails on a cycle (lines 1729-1735, 1479-1485, 62-83
-visitPointer, startDetectingCyclesAfter = 1000 at line 50): not reproduced, the codec panics
-(NotModelled) on a pointer or slice nested 1000 deep (at or before where the real one starts
+visitPointer, startDetectingCyclesAfter = 1000 at line 50): not reproduced, the codec is stuck
+(not modelled) on a pointer or slice nested 1000 deep (at or before where the real one starts
 tracking), so a cyclic value never reaches the 10000 nesting limit in the codec. Decoding: null sets the pointer to nil
 (1757-1763, also under v1's merge semantics); any other value allocates a pointee if the pointer is
 nil (1775-1777, before decoding: a value that fails leaves the new pointee) and decodes into it
@@ -95,12 +95,12 @@ type, lines 171-175; CallMethodsWithLegacySemantics, `v2_options.go`:237-255):
     addressable struct (1147); not a non-pointer argument of Marshal (`arshal.go`:232-240, copied:
     forcedAddr), nor a field of one, nor an `any`'s value (`arshal_any.go`:51,
     `arshal_default.go`:1846). The emitted code: `jenc_T(b, v, d)` for a copy, and for the types
-    whose encoding depends on it (`Schema.sensitive`) `jencA_T(b, p, d)`, the method called on the
-    real location. A nil pointer is null, never a call (the pointer arshaler, above). The
+    whose encoding depends on it (`Schema.sensitive`, which also holds by READS) `jencA_T(b, p, d)`,
+    the method called on the real location. A nil pointer is null, never a call (the pointer arshaler, above). The
     method's error fails Marshal (line 238-246); its output is written as encoding/json's
     Encoder.WriteValue writes it (line 248; `jsontext/encode.go`:527-552): an error if it is not one
     valid JSON value (nil and empty among them) or nests beyond 10000 with the containers around it,
-    else without its whitespace (jencValue; jsoncodec.AppendCompact, NotModelled where real
+    else without its whitespace (jencValue; jsoncodec.AppendCompact, stuck (not modelled) where real
     encoding/json would escape).
   - Unmarshal: UnmarshalJSON (either receiver; decoding targets are always addressable) is called
     with the value's bytes (`arshal_methods.go`:342-345; `jsontext/decode.go`:777
@@ -118,6 +118,18 @@ type, lines 171-175; CallMethodsWithLegacySemantics, `v2_options.go`:237-255):
   - The text methods (MarshalText, AppendText, UnmarshalText) are accepted only where shadowed:
     MarshalText/AppendText with a value-receiver MarshalJSON (wrapped by it, lines 230-254, never
     falling back), UnmarshalText with an UnmarshalJSON (lines 337-341).
+
+READS (which memory the encoder reads; `v2/arshal_default.go` makeStructArshaler reads a struct's
+encoded fields one by one, `va.Field(f.index0)`/`fieldByIndex`, and nothing else of it: not its
+unexported fields, nor its `json:"-"` or dominated ones). Where the value has an address (a pointee, a
+slice element, a field of an addressable struct, a Marshal argument of pointer type), the codec reads
+the same: a struct type whose copy would read more (`Schema.exact` false: an unexported, ignored or
+dominated field, an embedded pointer no encoded field is reached through), or that has such a field
+type, is `Schema.sensitive`, and is encoded at its address (`jencA_T(b, p, d)`, its fields read as
+`p.F`), never copied (`*p`). A copy is made only where Go encodes a copy (a non-pointer Marshal
+argument, an `any`'s value: the program's own copy) or of a struct that is exact (the same memory).
+So a field the encoder does not read may be written concurrently with Marshal (protobuf's `sizeCache`
+or `state`), as with real encoding/json, and the codec reads no cell real encoding/json does not.
 
 REFUSED, by `Schema` (exit status 2, every reason printed, naming the type and field):
 float32, float64 (their formatting and parsing are not reproduced); complex, chan, func (an
@@ -156,19 +168,19 @@ THE EMITTED CODE. Marshal (jsonMarshal; jencAny on the argument, by its dynamic 
     (v2_encode.go:84-87; isLegacyEmpty, `v2/arshal_default.go`:1449-1466);
   - RawMessage: `null` if nil (its MarshalJSON, `jsontext/value.go`:234-240), else an error if it is
     not one valid JSON value, else the value without its whitespace outside strings
-    (jsoncodec.AppendCompact, which panics, NotModelled, on a string with `<`, `>`, `&`, an escape or
+    (jsoncodec.AppendCompact, which is stuck (not modelled) on a string with `<`, `>`, `&`, an escape or
     a non-ASCII byte: real encoding/json escapes or rewrites those);
   - no whitespace anywhere; nesting: an array or object inside 10000 others, or a RawMessage whose
     nesting (jsoncodec.Nesting) with the containers around it exceeds 10000, is an error, as the
     encoder's nesting limit (`jsontext` maxNestingDepth; measured: jsoncodec_test.go, TestNesting).
-  Any value of another type panics (NotModelled; real encoding/json would encode it by
+  Any value of another type is stuck (not modelled; real encoding/json would encode it by
   reflection or return an UnsupportedTypeError).
 
 Unmarshal (the model's Unmarshal first checks that the input is one valid JSON value with only
 whitespace around it, jsoncodec.Scan, and returns a syntax error with nothing decoded otherwise, as
 the real one, v2_decode.go:91; then jsonUnmarshal) decodes into `*p`, p a non-nil pointer to one of
 the codec's types (a nil pointer, or a non-pointer value of one of the codec's types, or nil: an
-error, the real InvalidUnmarshalError, v2_decode.go:24-26; anything else panics, NotModelled):
+error, the real InvalidUnmarshalError, v2_decode.go:24-26; anything else is stuck, not modelled):
   - null into a slice sets it to nil; null into anything else (bool, string, integer, struct)
     leaves it (v2_decode.go:100-105; `MergeWithLegacySemantics`, `v2/arshal_default.go`:504-509);
   - a value of the wrong kind, or a number out of range or with a fraction or exponent for an
@@ -178,15 +190,15 @@ error, the real InvalidUnmarshalError, v2_decode.go:24-26; anything else panics,
     (`v2/arshal_default.go`:531-554, 632-647); with the `string` option a JSON string holding
     strconv.ParseInt/ParseUint(s, 10, bits) syntax (a `+` or `-` sign for signed kinds, leading
     zeros allowed) or the string "null" (the field left), and nothing else
-    (`v2/arshal_default.go`:510-528, 609-627); a string with an escape sequence panics
-    (NotModelled: the real one unescapes first);
-  - strings: a JSON string without escape sequences or non-ASCII bytes (else a panic, NotModelled:
+    (`v2/arshal_default.go`:510-528, 609-627); a string with an escape sequence is stuck
+    (not modelled: the real one unescapes first);
+  - strings: a JSON string without escape sequences or non-ASCII bytes (else stuck, not modelled:
     unescaping and invalid UTF-8 replacement are not reproduced);
   - slices: a JSON array; `[]` gives a new empty slice (v2_decode.go:75-76); a non-empty array into
     a nil slice gives a new slice of the decoded elements (an element of the wrong kind is left
     its zero value), each decoded in place in a slice grown one element at a time from capacity 0
     as reflect.Value.Grow(1) grows the real one (`v2/arshal_default.go`:1565-1588: the same
-    capacities, and an element's address while it is decoded is the real one's); a non-empty array into a non-nil slice panics (NotModelled: the
+    capacities, and an element's address while it is decoded is the real one's); a non-empty array into a non-nil slice is stuck (not modelled: the
     real one decodes into the existing elements in place, v2_decode.go:71-74);
   - structs: a JSON object; each member's key matched to the field of that JSON name, else to the
     one equal to it ignoring ASCII case (v2_decode.go:55-59; `v2/fields.go`:367-386 with
@@ -194,10 +206,10 @@ error, the real InvalidUnmarshalError, v2_decode.go:24-26; anything else panics,
     ASCII case folding; among several, the first breadth-first: EMBEDDED FIELDS); its value decoded
     into that field (merging: the other fields stay; a repeated
     key decodes again, so the last wins); members matching no field skipped; a key with an escape
-    or a non-ASCII byte panics (NotModelled);
+    or a non-ASCII byte is stuck (not modelled: jsoncodec.Stuck);
   - RawMessage: a copy of the value's bytes (without the whitespace around it), also for null
     (its UnmarshalJSON, `jsontext/value.go`:242-251, reusing the target's storage);
-  - `any`: panics (NotModelled);
+  - `any`: stuck (not modelled: jsoncodec.Stuck);
   - a pointer, a type with UnmarshalJSON: POINTERS, OWN METHODS.
 
 THE SAME-PACKAGE METHODS (`Schema(..., home=PATH)`, `pkgmodel_go`; mit-pdos/etcd-grove#24, J3). The
@@ -210,24 +222,25 @@ source stays upstream's). Its roots are named non-interface types of PATH (unexp
 code names PATH's types unqualified); the types they reach in other packages are named through
 aliases of their own (pN_<last element>). It holds the functions above for the roots' closure
 (jencAny, jenc_/jencA_/jdec_ and the helpers, with no jsonMarshal, jsonUnmarshal or registration:
-jencAny's default is a panic, NotModelled) and, per root T:
+jencAny's default is stuck: not modelled) and, per root T:
   - `func (T) JSONModelMarshal(v any) ([]byte, error)`: for v of dynamic type exactly T, jsonMarshal's
     case T: `jenc_T(make([]byte, 0), v, 0)`, nil and the error on an error;
   - `func (*T) JSONModelMarshalPtr(v any) ([]byte, error)`: for v of dynamic type exactly *T,
     jsonMarshal's case *T: nil gives `null`, else the pointee's encoding, addressable
-    (`jencA_T(.., x, 0)`) where that matters (`Schema.sensitive`), else `jenc_T(.., *x, 0)`; the
+    (`jencA_T(.., x, 0)`) where that matters (`Schema.sensitive`: OWN METHODS, READS), else
+    `jenc_T(.., *x, 0)`; the
     model asserts this method first, since a nil *T has T's value-receiver method too, which Go's
     wrapper would dereference;
   - `func (*T) JSONModelUnmarshal(data []byte, v any) error`: for v of dynamic type exactly *T, the
     model's Unmarshal with jsonUnmarshal's case *T: a syntax error, nothing decoded, unless
     jsoncodec.Valid(data) (the model's own check before a codec, `valid`: the same scan); an error
     for a nil pointer; else `jdec_T(data, 0, p, &err)` and its error.
-  Any other v panics (NotModelled): a type that embeds T (or *T) has T's methods by promotion, and
+  Any other v is stuck (not modelled: jsoncodec.Stuck): a type that embeds T (or *T) has T's methods by promotion, and
   real encoding/json would encode it by its own structure, which these methods do not know. So the
   methods are exactly the program-wide codec's cases for T and *T, reached by T's method set instead
   of a type switch: the same emitted functions, the same claim. A non-pointer T given to Unmarshal
   has no JSONModelUnmarshal (pointer receiver) and goes to the registered codec (an error there, or
-  a panic if it has none), as nil does. The names JSONModel* are reserved: a root (or its pointer)
+  stuck if it has none), as nil does. The names JSONModel* are reserved: a root (or its pointer)
   that already has a method of such a name is refused, and the gates check that no other code
   declares or calls one. A clash of the emitted identifiers (j*, JSONModel*, the aliases) with the
   package's own is a compile error, never a different program.
@@ -244,9 +257,35 @@ WHERE THE CLAIM STOPS (documented deviations, outside "behaves as encoding/json"
     (above), but RawMessage copies and the slices a method builds are the method's or append's. (The bytes an UnmarshalJSON method gets are a slice of
     the input with capacity cut at the value's end, as the real one's for Unmarshal; for a Decoder,
     of the model's buffer, which the method must not retain, as encoding/json documents.)
+  - a JSON method (MarshalJSON, UnmarshalJSON) of the codec's types that reaches the value being
+    encoded or decoded other than through its own receiver and arguments (reads or writes it, or
+    synchronizes with a goroutine that does). The real encoder reads a struct's fields and a
+    slice's header in turn, each when it gets to it; the codec reads an exact struct (READS) at
+    once and a slice's header once, so such a method (or a writer it releases) can see a
+    difference (notes/axiom-review/jsongen-reads.md, F1 and F2). The real decoder grows a target
+    slice in place (`reflect.Value.Grow`, `SetLen`); the codec stores the decoded slice at its end
+    (F3). Without such a method nothing inside the call orders a concurrent write between the
+    reads, so the write races with the real encoder's too. The real library's own synchronization
+    (its sync.Pool of encoders and its type cache) happens at the call's start and end, and it can
+    hide a race there that the codec reports: the codec is the stricter side. To check it for a set
+    of roots: the methods concerned are those the generated file calls (`.MarshalJSON()` and
+    `.UnmarshalJSON(` in it: `Schema.menc`, `Schema.mdec`; a type without one is not concerned),
+    with the `Is`/`Unwrap` methods of the errors they return. Each method (with everything it calls;
+    for a promoted method, the embedded type's declaration) must: as a MarshalJSON, write no memory
+    the value being encoded reaches, its pointer receiver's pointee included (it may alias a field
+    the codec has already copied; reading is free); as an UnmarshalJSON, read and write only its
+    argument and its receiver and what only the receiver reaches. Each must also return only
+    errors whose `Is` and `Unwrap` methods, if any, only return or compare stored values. Real
+    encoding/json calls `errors.Is(err, errors.ErrUnsupported)` on a method's error
+    (`v2/errors.go`:315-320); the codec does not. And it must not synchronize (lock, channel,
+    atomic, WaitGroup, a call that does) with a goroutine that, directly or through others, writes
+    or reads that value. A method that calls encoding/json or fmt, which synchronize through
+    sync.Pool and sync.Map (go-vsr's `log.Logs`), meets this when no other goroutine writes the
+    value being encoded, or reads the value being decoded, while Marshal or Unmarshal runs
+    (notes/axiom-review/jsongen-reads-rereview.md, A-C).
   - only the API the encoding/json model covers (`models/encoding/json`, its doc): Marshal,
     Unmarshal, Valid, Encoder.Encode, Decoder.Decode and their companions; MarshalIndent, Indent,
-    Compact, HTMLEscape, Token-level decoding and DisallowUnknownFields panic there.
+    Compact, HTMLEscape, Token-level decoding and DisallowUnknownFields are stuck there.
 
 The evidence (untrusted, jsongen.py --help): the generator's differential test over random Go
 types of the subset (`models/internal/jsongenrand`), the regression test generated beside each
@@ -372,6 +411,7 @@ class Schema:
                 self.reasons.append(f"type {self.t[i]['string']}: its generated name {n} collides")
             self.idents[i] = n
         self._sens = {}
+        self._exact = {}
         if self.reasons:
             raise JsonRefused(self.reasons)
 
@@ -725,11 +765,12 @@ class Schema:
         self.closure.append(i)
 
     def sensitive(self, i):
-        """Whether type i encodes differently addressable (`jencA_`) and not (`jenc_`): it has a
-        pointer-receiver MarshalJSON (called only on an addressable value, `arshal_methods.go`
-        `needAddr && va.forcedAddr`), or it is a struct encoded by default with such a field
-        reached without an embedded pointer (a struct's fields inherit its addressability;
-        pointees and slice elements are always addressable)."""
+        """Whether type i is encoded at its address (`jencA_`) wherever it has one, not from a copy
+        (`jenc_`): it has a pointer-receiver MarshalJSON (called only on an addressable value,
+        `arshal_methods.go` `needAddr && va.forcedAddr`), or it is a struct encoded by default with
+        such a field reached without an embedded pointer (a struct's fields inherit its
+        addressability; pointees and slice elements are always addressable), or a struct encoded by
+        default a copy of which reads memory encoding/json's encoder does not (not `exact`: READS)."""
         if i in self._sens:
             return self._sens[i]
         self._sens[i] = False
@@ -737,8 +778,44 @@ class Schema:
         if self.menc.get(i) == "ptr":
             r = True
         elif i not in self.menc and self.t[i]["kind"] == "struct":
-            r = any(self.sensitive(f.typ) for f in self.fields[i] if not any(s.kind == "eptr" for s in f.steps))
+            r = (not self.exact(i) or
+                 any(self.sensitive(f.typ) for f in self.fields[i] if not any(s.kind == "eptr" for s in f.steps)))
         self._sens[i] = r
+        return r
+
+    def exact(self, i):
+        """Whether a copy of a value of struct type i (encoded by default) reads no memory
+        encoding/json's encoder does not read of it at its own level (READS): every leaf of its
+        by-value embedding tree (a field; an embedded struct without a JSON name is walked instead)
+        is a field the codec encodes, or an embedded pointer one of them is reached through (read to
+        test nil), or an embedded empty struct (no memory). Not exact: a struct with an unexported
+        field, a `json:"-"` one, an unexported embedded non-struct, a field dropped by name
+        dominance, or an embedded pointer no encoded field is reached through. (An encoded field of
+        a struct type that is not exact makes i `sensitive` by that field.)"""
+        if i in self._exact:
+            return self._exact[i]
+        read = {tuple(s.fi for s in f.steps) for f in self.fields[i]}
+        through = {p[:n] for p in read for n in range(1, len(p))}
+
+        def walk(ti, pre):
+            for fi, fd in enumerate(self.t[ti]["fields"]):
+                p = pre + (fi,)
+                if p in read:
+                    continue
+                if fd["type"] < 0:
+                    return False  # a type the dump does not describe: never one the codec reads
+                tid, isptr = self.indirect(fd["type"])
+                if p in through:
+                    if isptr or walk(tid, p):
+                        continue
+                    return False
+                if fd["embedded"] and not isptr and self.t[tid]["kind"] == "struct" and not self.t[tid]["fields"]:
+                    continue
+                return False
+            return True
+
+        r = walk(i, ())
+        self._exact[i] = r
         return r
 
     # -- names -----------------------------------------------------------------------------
@@ -799,7 +876,16 @@ class Schema:
 # The emitter
 
 def nm(msg):
-    return f"panic(jsoncodec.NotModelled({go_str('json model: ' + msg)}))"
+    """A not-modelled point: a call of jsoncodec.Stuck, which has no behavior (its Lean model is the
+    stuck `Panic "not modelled"`; models/README.md, "Not modelled: stuck"). In a function with
+    results, the statement after it is `nm_ret`'s unreached return."""
+    return f"jsoncodec.Stuck() // MODEL: not modelled (stuck): json model: {msg}"
+
+
+def nm_ret(ret):
+    """The return after a not-modelled point at the end of a function with results (never reached:
+    jsoncodec.Stuck does not return), for Go's terminating-statement rule."""
+    return f"return {ret} // (not reached)"
 
 
 def int_append(S, i, expr, quoted):
@@ -955,7 +1041,8 @@ def gen_encoder(S, i):
             what = "by its MarshalJSON method (pointer receiver: called on an addressable value)"
         else:
             body = struct_enc_body(S, i, "p", True)
-            what = "at *p (addressable: its fields' pointer-receiver MarshalJSON methods are called)"
+            what = ("at *p (addressable: only its encoded fields are read, in place; their "
+                    "pointer-receiver MarshalJSON methods are called)")
         out += [f"// jencA_{I} appends the encoding of the {g} {what}.",
                 f"func jencA_{I}(b []byte, p *{g}, d uint64) ([]byte, error) {{"]
         out += ["\t" + l for l in body] + ["}", ""]
@@ -1021,7 +1108,7 @@ def gen_decoder(S, i):
                 "empty, k := jsoncodec.Empty(b, j)", "if empty {", f"\t*p = make({g}, 0)", "\treturn k", "}",
                 "if *p != nil {", "\t" + nm("decoding a non-empty array into a non-nil slice"), "}"]
         if S.kind(et) == "interface":
-            body += [nm("decoding into an interface (any)")]
+            body += [nm("decoding into an interface (any)"), nm_ret("k")]
         else:
             # each element decoded in place, the slice grown by one zero element at a time as
             # reflect.Value.Grow(1) grows it (`v2/arshal_default.go`:1577-1588): the same backing
@@ -1137,7 +1224,7 @@ def codec_entry(S, ids):
     body = [
         "// jsonMarshal is the codec's Marshal: v's encoding as real encoding/json's Marshal writes it,",
         "// for v nil, a value of one of the codec's types or a basic type, or a pointer to one; any",
-        "// other v panics (NotModelled).",
+        "// other v is stuck (not modelled: jsoncodec.Stuck).",
         "func jsonMarshal(v any) ([]byte, error) {",
         "\tb, err := jencAny(make([]byte, 0), v, 0)",
         "\tif err != nil {",
@@ -1149,7 +1236,7 @@ def codec_entry(S, ids):
         "// jsonUnmarshal is the codec's Unmarshal: decodes data (one valid JSON value, whitespace",
         "// around it) into *v as real encoding/json's Unmarshal does, v a non-nil pointer to one of the",
         "// codec's types; real encoding/json's error for a nil pointer, a non-pointer of one of its",
-        "// types, or nil; any other v panics (NotModelled).",
+        "// types, or nil; any other v is stuck (not modelled: jsoncodec.Stuck).",
         "func jsonUnmarshal(data []byte, v any) error {"]
     uc = unmarshal_cases(S, ids)
     if uc:
@@ -1162,7 +1249,7 @@ def codec_entry(S, ids):
 def codec_body(S, ids):
     """The codec's functions of the types ids: jencAny, the helpers, jenc_/jencA_/jdec_ per type."""
     body = ["// jencAny appends the encoding of v by its dynamic type (nil: null) inside d arrays and",
-             "// objects; a type the codec does not know panics (NotModelled).",
+             "// objects; a type the codec does not know is stuck (not modelled: jsoncodec.Stuck).",
              "func jencAny(b []byte, v any, d uint64) ([]byte, error) {",
              "\tif v == nil {", "\t\treturn jsoncodec.AppendRaw(b, \"null\"), nil", "\t}",
              "\tswitch x := v.(type) {"]
@@ -1170,7 +1257,8 @@ def codec_body(S, ids):
     if S.home is None:
         body += ["\t}", "\treturn jencAnyExtra(b, v, d)", "}", ""]
     else:
-        body += ["\t}", "\t" + nm("encoding a value of a type the codec does not know"), "}", ""]
+        body += ["\t}", "\t" + nm("encoding a value of a type the codec does not know"),
+                 "\t" + nm_ret("nil, nil"), "}", ""]
     for g in ANY_BASICS:
         if g in INTS:
             enc = f"jsoncodec.{'AppendInt' if INTS[g][0] else 'AppendUint'}(b, {'int64' if INTS[g][0] else 'uint64'}(*x))"
@@ -1190,7 +1278,7 @@ def codec_body(S, ids):
         "",
         "// jsonCycleDepth: the depth from which real encoding/json tracks the pointers and slices it",
         "// encodes, failing on a cycle (startDetectingCyclesAfter); the codec does not reproduce that",
-        "// and panics (NotModelled) on a pointer or slice nested that deep.",
+        "// and is stuck (not modelled: jsoncodec.Stuck) on a pointer or slice nested that deep.",
         "const jsonCycleDepth uint64 = 1000",
         "",
         "// jsonDepthErr is the error of a value nested deeper than encoding/json's encoder allows.",
@@ -1303,14 +1391,16 @@ def extra_go(S, header, pkg):
     sees (json_extra_goose_gen.go); without unnamed roots, json_extra_gen.go is the stub."""
     stub = [
         "// jencAnyExtra: under Goose the codec has no unnamed type; encoding a value of a type it does",
-        "// not know panics (NotModelled).",
+        "// not know is stuck (not modelled: jsoncodec.Stuck).",
         "func jencAnyExtra(b []byte, v any, d uint64) ([]byte, error) {",
         "\t" + nm("encoding a value of a type the codec does not know"),
+        "\t" + nm_ret("nil, nil"),
         "}",
         "",
-        "// jsonUnmarshalExtra: decoding into a type the codec does not know panics (NotModelled).",
+        "// jsonUnmarshalExtra: decoding into a type the codec does not know is stuck (not modelled: jsoncodec.Stuck).",
         "func jsonUnmarshalExtra(data []byte, v any) error {",
         "\t" + nm("decoding into a type the codec does not know"),
+        "\t" + nm_ret("nil"),
         "}"]
     stub_text = "\n".join(stub) + "\n"
 
@@ -1324,13 +1414,14 @@ def extra_go(S, header, pkg):
     body = ["// jencAnyExtra appends the encoding of a value of an unnamed root type (outside Goose).",
             "func jencAnyExtra(b []byte, v any, d uint64) ([]byte, error) {", "\tswitch x := v.(type) {"]
     body += ["\t" + l for l in any_cases(S, ids, [])]
-    body += ["\t}", "\t" + nm("encoding a value of a type the codec does not know"), "}", "",
+    body += ["\t}", "\t" + nm("encoding a value of a type the codec does not know"),
+             "\t" + nm_ret("nil, nil"), "}", "",
              "// jsonUnmarshalExtra decodes into an unnamed root type (outside Goose).",
              "func jsonUnmarshalExtra(data []byte, v any) error {"]
     uc = unmarshal_cases(S, ids)
     if uc:
         body += ["\tvar err error", "\tswitch p := v.(type) {"] + ["\t" + l for l in uc] + ["\t}"]
-    body += ["\t" + nm("decoding into a type the codec does not know"), "}", ""]
+    body += ["\t" + nm("decoding into a type the codec does not know"), "\t" + nm_ret("nil"), "}", ""]
     for i in ids:
         body += gen_encoder(S, i) + gen_decoder(S, i)
     return {"json_extra_gen.go": file("!goose", "\n".join(body)),

@@ -625,10 +625,11 @@ abbrev clusterBkIface (mbl : Loc) : GoInterface :=
   interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.schema.membershipBackend.ty)
     #mbl
 
-/-- **The cluster `c` is on the real backend at `be`** (D22 receiver epochs, S7e, 2026-10-23; not
-persistent): its `be` field, owned (no lock guards it: the apply thread is its only reader and
-writer, `SetBackend` included), a schema membership backend over `be` with a logger (read-only). -/
-def clusterBeOn (c be : Loc) : IProp GF :=
+/-- **The cluster `c`'s `be` field is on the real backend at `be`** (D22 receiver epochs, S7e,
+2026-10-23, then named `clusterBeOn`; not persistent): its `be` field, owned (no lock guards it: the
+apply thread is its only reader and writer, `SetBackend` included), a schema membership backend over
+`be` with a logger (read-only). -/
+def clusterBeField (c be : Loc) : IProp GF :=
   iprop(∃ (mbl lg : Loc), ⌜lg ≠ null⌝ ∗
     structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster go!"be" c ↦
       clusterBkIface mbl ∗
@@ -636,6 +637,14 @@ def clusterBeOn (c be : Loc) : IProp GF :=
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty)
         #be : GoInterface) ∗
     structFieldRef go_etcd_io.etcd.server.v3.storage.schema.membershipBackend go!"lg" mbl ↦□ lg)
+
+/-- **The cluster `c` is on the real backend at `be`, with the apply thread's share of its version
+slot** (not persistent): its `be` field (`clusterBeField`) and (AR-8, 2026-12-02,
+`notes/axiom-review/recover-translated.md`) the apply thread's half of the lock's version ghost variable
+(`membership.rcVerApp`), which the writers of `c.version` (`SetVersion`, `Recover`) take with the
+field. -/
+def clusterBeOn (c be : Loc) : IProp GF :=
+  iprop(clusterBeField c be ∗ membership.rcVerApp c)
 
 /-- **The membership buckets of an image good for the cluster `c`** (opaque, a premise about the
 images a member applies; D22 receiver epochs, S8d, W6, 2026-10-25): the `members`,
@@ -649,13 +658,11 @@ member and are the static cluster's (those of `bootOk`'s `Members()` contract, w
 peer URLs), none removed, and the cluster version is one `MustDetectDowngrade` accepts for this
 server (no downgrade); (2026-10-25, the user's decision) the members it decodes to are `ms`
 (`c.members` after `UnsafeLoad`, each as the record its JSON unmarshals to, `clusterMem`'s).
-**Widened** (prove-ps2-bootstage1, 2026-11-23, #34 stage 1, D2; stage 5 removes it with the
-`Recover` axiom): the `cluster` bucket holds a version whenever `c.version` is set (its lock's
-version slot, `rcVerSlot`, at `1`), so `Recover` keeps the slot, never loading nil once the
-version is known. True of the images the axiom `clusterImageOk_restModel` claims it of: a fresh cluster's (`c0 = 0`, every
-`ClusterVersionSet` applied with `shouldApplyV3`), where the cluster's version came from a
-`ClusterVersionSet` of the applied log `L` (`SetVersion`, which saves it) or from an earlier image's
-`cluster` bucket, and `restModel` keeps the saved version along `L <+: L'` (no entry deletes it). -/
+(AR-8, 2026-12-02, `notes/axiom-review/recover-translated.md`: from prove-ps2-bootstage1, 2026-11-23,
+until then it was also **widened** to "the `cluster` bucket holds a version whenever `c.version` is
+set", a clause of the cluster's mutable state that a pure predicate of `c` cannot express: refuted,
+`Recover` with a boot-log image. The version slot is now a ghost variable whose apply-thread half
+`Recover` hands back at the loaded value, so no clause on the version's presence is needed.) -/
 opaque membership.memBucketsOk (c : Loc) (ms : GMap w64 apply.MemberM)
   (mem rem cl : Option backend.BktData) : Prop
 

@@ -11,7 +11,7 @@ specification" and "The retry interceptor proved: the gRPC boundary below it".
 -/
 module
 
-public import Proof.google_golang_org.grpc.InvGrpc
+public import Proof.google_golang_org.grpc.InvDial
 
 @[expose] public section
 

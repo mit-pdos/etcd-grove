@@ -2,32 +2,57 @@
 module
 
 public import Perennial.Proof.ProofPrelude
+public import ManualProof.google_golang_org.grpc
+public import Perennial.GeneratedProof.bytes
+public import GeneratedProof.compress.gzip
 public import Perennial.GeneratedProof.context
 public import GeneratedProof.encoding.base64
 public import Perennial.GeneratedProof.encoding.binary
+public import Perennial.GeneratedProof.errors
+public import Perennial.GeneratedProof.fmt
+public import GeneratedProof.google_golang_org.grpc.backoff
+public import GeneratedProof.google_golang_org.grpc.channelz
 public import GeneratedProof.google_golang_org.grpc.codes
+public import GeneratedProof.google_golang_org.grpc.connectivity
 public import GeneratedProof.google_golang_org.grpc.credentials
 public import GeneratedProof.google_golang_org.grpc.credentials.insecure
+public import GeneratedProof.google_golang_org.grpc.encoding
+public import GeneratedProof.google_golang_org.grpc.encoding.proto
 public import GeneratedProof.google_golang_org.grpc.grpclog
 public import GeneratedProof.google_golang_org.grpc.internal
+public import GeneratedProof.google_golang_org.grpc.internal.backoff
+public import GeneratedProof.google_golang_org.grpc.internal.binarylog
 public import GeneratedProof.google_golang_org.grpc.internal.grpcsync
 public import GeneratedProof.google_golang_org.grpc.internal.grpcutil
 public import GeneratedProof.google_golang_org.grpc.internal.metadata
+public import GeneratedProof.google_golang_org.grpc.internal.resolver.passthrough
+public import GeneratedProof.google_golang_org.grpc.internal.resolver.unix
+public import GeneratedProof.google_golang_org.grpc.internal.serviceconfig
 public import GeneratedProof.google_golang_org.grpc.internal.stats
+public import GeneratedProof.google_golang_org.grpc.internal.status
+public import GeneratedProof.google_golang_org.grpc.internal.transport.networktype
 public import GeneratedProof.google_golang_org.grpc.keepalive
 public import GeneratedProof.google_golang_org.grpc.mem
 public import GeneratedProof.google_golang_org.grpc.metadata
 public import GeneratedProof.google_golang_org.grpc.peer
 public import GeneratedProof.google_golang_org.grpc.resolver
+public import GeneratedProof.google_golang_org.grpc.resolver.dns
+public import GeneratedProof.google_golang_org.grpc.serviceconfig
 public import GeneratedProof.google_golang_org.grpc.stats
 public import GeneratedProof.google_golang_org.grpc.status
+public import GeneratedProof.google_golang_org.grpc.tap
+public import GeneratedProof.google_golang_org.protobuf.proto
 public import Perennial.GeneratedProof.io
 public import Perennial.GeneratedProof.math
 public import Net.GeneratedProof.net
+public import GeneratedProof.net.url
+public import GeneratedProof.os
 public import Perennial.GeneratedProof.strconv
 public import Perennial.GeneratedProof.strings
 public import Perennial.GeneratedProof.sync
+public import Perennial.GeneratedProof.sync.atomic
 public import Perennial.GeneratedProof.time
+public import Perennial.GeneratedProof.unicode.utf8
 public import Perennial.Golang.Theory
 public import Code.google_golang_org.grpc
 
@@ -91,12 +116,50 @@ variable [sem : go.Semantics]
 variable [package_sem' : google_golang_org.grpc.Assumptions]
 
 noncomputable instance ConnectParams_typed_pointsto :
-    TypedPointsto (GF := GF) google_golang_org.grpc.ConnectParams :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) google_golang_org.grpc.ConnectParams where
+  typedPointstoDef l v dq := iprop(
+    "Backoff" ∷ typedPointsto (structFieldRef google_golang_org.grpc.ConnectParams go!"Backoff" l) v.Backoff' dq ∗
+    "MinConnectTimeout" ∷ typedPointsto (structFieldRef google_golang_org.grpc.ConnectParams go!"MinConnectTimeout" l) v.MinConnectTimeout' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance ConnectParams_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) google_golang_org.grpc.ConnectParams google_golang_org.grpc.ConnectParams.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) google_golang_org.grpc.ConnectParams google_golang_org.grpc.ConnectParams.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance ConnectParams_access_load_Backoff (l : Loc) (v : google_golang_org.grpc.ConnectParams) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.ConnectParams go!"Backoff" l) v.Backoff' dq)
+      (typedPointsto (structFieldRef google_golang_org.grpc.ConnectParams go!"Backoff" l) v.Backoff' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ConnectParams_access_store_Backoff (l : Loc) (v : google_golang_org.grpc.ConnectParams) (Backoff' : _root_.Perennial.google_golang_org.grpc.backoff.Config) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.ConnectParams go!"Backoff" l) v.Backoff' (DFrac.own 1))
+      (typedPointsto (structFieldRef google_golang_org.grpc.ConnectParams go!"Backoff" l) Backoff' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Backoff' := Backoff' } : google_golang_org.grpc.ConnectParams) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ConnectParams_access_load_MinConnectTimeout (l : Loc) (v : google_golang_org.grpc.ConnectParams) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.ConnectParams go!"MinConnectTimeout" l) v.MinConnectTimeout' dq)
+      (typedPointsto (structFieldRef google_golang_org.grpc.ConnectParams go!"MinConnectTimeout" l) v.MinConnectTimeout' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ConnectParams_access_store_MinConnectTimeout (l : Loc) (v : google_golang_org.grpc.ConnectParams) (MinConnectTimeout' : _root_.Perennial.time.Duration) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.ConnectParams go!"MinConnectTimeout" l) v.MinConnectTimeout' (DFrac.own 1))
+      (typedPointsto (structFieldRef google_golang_org.grpc.ConnectParams go!"MinConnectTimeout" l) MinConnectTimeout' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with MinConnectTimeout' := MinConnectTimeout' } : google_golang_org.grpc.ConnectParams) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end ConnectParams
@@ -110,12 +173,67 @@ variable [sem : go.Semantics]
 variable [package_sem' : google_golang_org.grpc.Assumptions]
 
 noncomputable instance connectivityStateManager_typed_pointsto :
-    TypedPointsto (GF := GF) google_golang_org.grpc.connectivityStateManager :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) google_golang_org.grpc.connectivityStateManager where
+  typedPointstoDef l v dq := iprop(
+    "mu" ∷ typedPointsto (structFieldRef google_golang_org.grpc.connectivityStateManager go!"mu" l) v.mu' dq ∗
+    "state" ∷ typedPointsto (structFieldRef google_golang_org.grpc.connectivityStateManager go!"state" l) v.state' dq ∗
+    "notifyChan" ∷ typedPointsto (structFieldRef google_golang_org.grpc.connectivityStateManager go!"notifyChan" l) v.notifyChan' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance connectivityStateManager_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) google_golang_org.grpc.connectivityStateManager google_golang_org.grpc.connectivityStateManager.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) google_golang_org.grpc.connectivityStateManager google_golang_org.grpc.connectivityStateManager.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance connectivityStateManager_access_load_mu (l : Loc) (v : google_golang_org.grpc.connectivityStateManager) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.connectivityStateManager go!"mu" l) v.mu' dq)
+      (typedPointsto (structFieldRef google_golang_org.grpc.connectivityStateManager go!"mu" l) v.mu' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance connectivityStateManager_access_store_mu (l : Loc) (v : google_golang_org.grpc.connectivityStateManager) (mu' : _root_.Perennial.sync.Mutex) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.connectivityStateManager go!"mu" l) v.mu' (DFrac.own 1))
+      (typedPointsto (structFieldRef google_golang_org.grpc.connectivityStateManager go!"mu" l) mu' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with mu' := mu' } : google_golang_org.grpc.connectivityStateManager) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance connectivityStateManager_access_load_state (l : Loc) (v : google_golang_org.grpc.connectivityStateManager) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.connectivityStateManager go!"state" l) v.state' dq)
+      (typedPointsto (structFieldRef google_golang_org.grpc.connectivityStateManager go!"state" l) v.state' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance connectivityStateManager_access_store_state (l : Loc) (v : google_golang_org.grpc.connectivityStateManager) (state' : _root_.Perennial.google_golang_org.grpc.connectivity.State) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.connectivityStateManager go!"state" l) v.state' (DFrac.own 1))
+      (typedPointsto (structFieldRef google_golang_org.grpc.connectivityStateManager go!"state" l) state' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with state' := state' } : google_golang_org.grpc.connectivityStateManager) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance connectivityStateManager_access_load_notifyChan (l : Loc) (v : google_golang_org.grpc.connectivityStateManager) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.connectivityStateManager go!"notifyChan" l) v.notifyChan' dq)
+      (typedPointsto (structFieldRef google_golang_org.grpc.connectivityStateManager go!"notifyChan" l) v.notifyChan' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance connectivityStateManager_access_store_notifyChan (l : Loc) (v : google_golang_org.grpc.connectivityStateManager) (notifyChan' : GoChan) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.connectivityStateManager go!"notifyChan" l) v.notifyChan' (DFrac.own 1))
+      (typedPointsto (structFieldRef google_golang_org.grpc.connectivityStateManager go!"notifyChan" l) notifyChan' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with notifyChan' := notifyChan' } : google_golang_org.grpc.connectivityStateManager) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end connectivityStateManager
@@ -511,25 +629,6 @@ noncomputable instance codecV0Bridge_access_store_codec (l : Loc) (v : google_go
 
 end def_
 end codecV0Bridge
-
-namespace perTargetDialOption
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : google_golang_org.grpc.Assumptions]
-
-noncomputable instance perTargetDialOption_typed_pointsto :
-    TypedPointsto (GF := GF) google_golang_org.grpc.perTargetDialOption :=
-  sorry -- axiomatized type
-
-noncomputable instance perTargetDialOption_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) google_golang_org.grpc.perTargetDialOption google_golang_org.grpc.perTargetDialOption.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end perTargetDialOption
 
 namespace EmptyDialOption
 section def_
@@ -1356,137 +1455,6 @@ noncomputable instance connectionError_access_store_Desc (l : Loc) (v : google_g
 
 end def_
 end connectionError
-
-namespace newStreamError
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : google_golang_org.grpc.Assumptions]
-
-noncomputable instance newStreamError_typed_pointsto :
-    TypedPointsto (GF := GF) google_golang_org.grpc.newStreamError where
-  typedPointstoDef l v dq := iprop(
-    "Err" ∷ typedPointsto (structFieldRef google_golang_org.grpc.newStreamError go!"Err" l) v.Err' dq ∗
-    "AllowTransparentRetry" ∷ typedPointsto (structFieldRef google_golang_org.grpc.newStreamError go!"AllowTransparentRetry" l) v.AllowTransparentRetry' dq ∗
-    "_" ∷ True)
-  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
-  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
-  typedPointsto_agree := by solve_typed_pointsto_agree
-
-noncomputable instance newStreamError_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) google_golang_org.grpc.newStreamError google_golang_org.grpc.newStreamError.underlying := by
-  solve_into_val_typed_struct
-
-noncomputable instance newStreamError_access_load_Err (l : Loc) (v : google_golang_org.grpc.newStreamError) (dq : DFrac) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef google_golang_org.grpc.newStreamError go!"Err" l) v.Err' dq)
-      (typedPointsto (structFieldRef google_golang_org.grpc.newStreamError go!"Err" l) v.Err' dq)
-      (typedPointsto l v dq) (typedPointsto l v dq) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance newStreamError_access_store_Err (l : Loc) (v : google_golang_org.grpc.newStreamError) (Err' : GoError) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef google_golang_org.grpc.newStreamError go!"Err" l) v.Err' (DFrac.own 1))
-      (typedPointsto (structFieldRef google_golang_org.grpc.newStreamError go!"Err" l) Err' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Err' := Err' } : google_golang_org.grpc.newStreamError) (DFrac.own 1)) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance newStreamError_access_load_AllowTransparentRetry (l : Loc) (v : google_golang_org.grpc.newStreamError) (dq : DFrac) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef google_golang_org.grpc.newStreamError go!"AllowTransparentRetry" l) v.AllowTransparentRetry' dq)
-      (typedPointsto (structFieldRef google_golang_org.grpc.newStreamError go!"AllowTransparentRetry" l) v.AllowTransparentRetry' dq)
-      (typedPointsto l v dq) (typedPointsto l v dq) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance newStreamError_access_store_AllowTransparentRetry (l : Loc) (v : google_golang_org.grpc.newStreamError) (AllowTransparentRetry' : Bool) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef google_golang_org.grpc.newStreamError go!"AllowTransparentRetry" l) v.AllowTransparentRetry' (DFrac.own 1))
-      (typedPointsto (structFieldRef google_golang_org.grpc.newStreamError go!"AllowTransparentRetry" l) AllowTransparentRetry' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with AllowTransparentRetry' := AllowTransparentRetry' } : google_golang_org.grpc.newStreamError) (DFrac.own 1)) :=
- by
-  solve_pointsto_access_struct
-
-end def_
-end newStreamError
-
-namespace recvQueue
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : google_golang_org.grpc.Assumptions]
-
-noncomputable instance recvQueue_typed_pointsto :
-    TypedPointsto (GF := GF) google_golang_org.grpc.recvQueue where
-  typedPointstoDef l v dq := iprop(
-    "mu" ∷ typedPointsto (structFieldRef google_golang_org.grpc.recvQueue go!"mu" l) v.mu' dq ∗
-    "items" ∷ typedPointsto (structFieldRef google_golang_org.grpc.recvQueue go!"items" l) v.items' dq ∗
-    "signal" ∷ typedPointsto (structFieldRef google_golang_org.grpc.recvQueue go!"signal" l) v.signal' dq ∗
-    "_" ∷ True)
-  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
-  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
-  typedPointsto_agree := by solve_typed_pointsto_agree
-
-noncomputable instance recvQueue_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) google_golang_org.grpc.recvQueue google_golang_org.grpc.recvQueue.underlying := by
-  solve_into_val_typed_struct
-
-noncomputable instance recvQueue_access_load_mu (l : Loc) (v : google_golang_org.grpc.recvQueue) (dq : DFrac) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef google_golang_org.grpc.recvQueue go!"mu" l) v.mu' dq)
-      (typedPointsto (structFieldRef google_golang_org.grpc.recvQueue go!"mu" l) v.mu' dq)
-      (typedPointsto l v dq) (typedPointsto l v dq) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance recvQueue_access_store_mu (l : Loc) (v : google_golang_org.grpc.recvQueue) (mu' : _root_.Perennial.sync.Mutex) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef google_golang_org.grpc.recvQueue go!"mu" l) v.mu' (DFrac.own 1))
-      (typedPointsto (structFieldRef google_golang_org.grpc.recvQueue go!"mu" l) mu' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with mu' := mu' } : google_golang_org.grpc.recvQueue) (DFrac.own 1)) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance recvQueue_access_load_items (l : Loc) (v : google_golang_org.grpc.recvQueue) (dq : DFrac) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef google_golang_org.grpc.recvQueue go!"items" l) v.items' dq)
-      (typedPointsto (structFieldRef google_golang_org.grpc.recvQueue go!"items" l) v.items' dq)
-      (typedPointsto l v dq) (typedPointsto l v dq) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance recvQueue_access_store_items (l : Loc) (v : google_golang_org.grpc.recvQueue) (items' : GoSlice) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef google_golang_org.grpc.recvQueue go!"items" l) v.items' (DFrac.own 1))
-      (typedPointsto (structFieldRef google_golang_org.grpc.recvQueue go!"items" l) items' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with items' := items' } : google_golang_org.grpc.recvQueue) (DFrac.own 1)) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance recvQueue_access_load_signal (l : Loc) (v : google_golang_org.grpc.recvQueue) (dq : DFrac) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef google_golang_org.grpc.recvQueue go!"signal" l) v.signal' dq)
-      (typedPointsto (structFieldRef google_golang_org.grpc.recvQueue go!"signal" l) v.signal' dq)
-      (typedPointsto l v dq) (typedPointsto l v dq) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance recvQueue_access_store_signal (l : Loc) (v : google_golang_org.grpc.recvQueue) (signal' : GoChan) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef google_golang_org.grpc.recvQueue go!"signal" l) v.signal' (DFrac.own 1))
-      (typedPointsto (structFieldRef google_golang_org.grpc.recvQueue go!"signal" l) signal' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with signal' := signal' } : google_golang_org.grpc.recvQueue) (DFrac.own 1)) :=
- by
-  solve_pointsto_access_struct
-
-end def_
-end recvQueue
 
 end google_golang_org.grpc
 end

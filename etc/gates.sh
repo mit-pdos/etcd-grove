@@ -339,12 +339,40 @@ fi
 # (examples/models/{pbetcd,jsonetcd})
 nm=0
 : > "$tmp/nm.log"
+# (a third field --pbmodel: the same-package methods, written into the packages under the
+# second; pbdifftest's are committed, etcd's are made in a scratch copy of the forks, below)
 pbinputs="models/internal/pbdifftest/protobuf.toml:models/internal/pbdifftest/codec:codec
+models/internal/pbdifftest/protobuf.toml:models/internal/pbdifftest:--pbmodel
 examples/models/pbetcd/protobuf.toml:examples/models/pbetcd:pbetcd"
 for x in $pbinputs; do
   IFS=: read -r t o p <<< "$x"
-  python3 models/protobuf/pbgen.py "$t" "$o" --pkg "$p" --check >> "$tmp/nm.log" 2>&1 || nm=1
+  if [ "$p" = --pbmodel ]; then
+    python3 models/protobuf/pbgen.py "$t" "$o" --pbmodel --check >> "$tmp/nm.log" 2>&1 || nm=1
+  else
+    python3 models/protobuf/pbgen.py "$t" "$o" --pkg "$p" --check >> "$tmp/nm.log" 2>&1 || nm=1
+  fi
 done
+# the same-package methods' prefix: no Go code names it but the generated files, the proto model and
+# their tests (#37, D1's condition 1: no other code may reach the methods); also not pbdesc (which
+# refuses a type that has the prefix), pbgenrand's tests of that refusal and of the methods, embedcheck
+# and the S1 vectors' test (which name it in comments)
+if git grep -n -E '\bPbModel\w*|\bpbmodel(codec|atomic)\b' -- '*.go' ':!*pbmodel_gen.go' ':!*pbmodel_gen_test.go' \
+     ':!models/protobuf-go/' ':!models/internal/pbmodeltest/' ':!models/internal/pbgenrand/cache_test.go' \
+     ':!models/pbdesc/pbdesc.go' ':!models/internal/pbgenrand/orders_test.go' \
+     ':!models/internal/pbgenrand/pbgenrand_test.go' ':!examples/models/pbetcd/embedcheck/main.go' \
+     ':!examples/pbschema/d1post_test.go' ':!old/' >> "$tmp/nm.log" 2>&1; then
+  echo "models: Go code outside the generated files names the PbModel prefix (above)" >> "$tmp/nm.log"; nm=1
+fi
+# not modelled is stuck (models/README.md, "Not modelled: stuck"; #37, the S3 review's item 1, and
+# the 2026-11-23 decision): no model, generated codec or generator panics with a not-modelled value
+# (a panic can be recovered, which would add behaviors the library does not have), and every
+# not-modelled point calls a stuck stub, whose Lean model is Perennial's `internal.gomodel.Stuck.impl`
+# (a stuck `Panic`), never a bare `select {}` (whose WP proves anything after it)
+if git grep -n -E '\b[Nn]otModelled\b' -- 'models/*.go' 'models/*.py' 'examples/*.go' ':!*_test.go' \
+     >> "$tmp/nm.log" 2>&1; then
+  echo "models: a not-modelled point is a NotModelled panic, not stuck (above)" >> "$tmp/nm.log"; nm=1
+fi
+python3 etc/models-stuck-check.py >> "$tmp/nm.log" 2>&1 || nm=1
 for t in $(git ls-files '*protobuf.toml' ':!old/'); do  # old/: reference copies, not built
   grep -q "^$t:" <<< "$pbinputs" || { echo "models: $t is not checked by the gates (add it)" >> "$tmp/nm.log"; nm=1; }
 done
@@ -370,6 +398,10 @@ if git grep -nE '\bJSONModel[A-Za-z]*' -- '*.go' ':!old/' ':!**/json_model_gen.g
   echo "models: Go code other than the generated methods names JSONModel* (above)" >> "$tmp/nm.log"; nm=1
 fi
 (cd models && GOWORK=off gotest -tags netmodel -run '^TestJSON' ./internal/jsonpkgtest/) >> "$tmp/nm.log" 2>&1 || nm=1
+# (jsongen_core.py, READS) the generated methods read only the encoded fields, through the value's
+# address, as encoding/json does: concurrent stores of unexported fields under -race (reads_test.go)
+(cd models && GOWORK=off gotest -race -tags netmodel -run '^TestJSONReads' ./internal/jsonpkgtest/) \
+  >> "$tmp/nm.log" 2>&1 || nm=1
 python3 examples/models/jsonetcd/jsonmodel_forks.py >> "$tmp/nm.log" 2>&1 || nm=1
 # (swiftpaxos-plain, craq-plain, epaxos-plain, gryff-plain, hraft-plain, 2026-12-01) net/rpc codecs of the
 # plain examples (the kits' are kitgen's `codecs`; hraft's driver and its traced deployment: until
@@ -379,6 +411,7 @@ for x in "examples/dsverify/swiftpaxos/examples/swiftnet/rpc.toml:examples/dsver
          "examples/dsverify/epaxos/examples/epaxosnet/rpc.toml:examples/dsverify/epaxos/examples/epaxosnet:epaxosnet" \
          "examples/dsverify/epaxos-star/examples/epaxosnet/rpc.toml:examples/dsverify/epaxos-star/examples/epaxosnet:epaxosnet" \
          "examples/dsverify/gryff/examples/gryffnet/rpc.toml:examples/dsverify/gryff/examples/gryffnet:gryffnet" \
+         "examples/dsverify/gryff-star/examples/gryffnet/rpc.toml:examples/dsverify/gryff-star/examples/gryffnet:gryffnet" \
          "examples/dsverify/hraft/examples/hraftnet/rpc.toml:examples/dsverify/hraft/examples/hraftnet:hraftnet" \
          "examples/dsverify/hraft/examples/antithesis/rpc.toml:examples/dsverify/hraft/examples/antithesis:antithesis"; do
   IFS=: read -r t o p <<< "$x"
@@ -391,6 +424,19 @@ done
 # overlays of net/rpc, net/http and encoding/json are of that release, not of the gates' go1.27.1)
 (cd models && export GOTOOLCHAIN=go1.27.3 && GOWORK=off go vet ./... && GOWORK=off gotest ./...) \
   >> "$tmp/nm.log" 2>&1 || nm=1
+# protobuf-go's size cache (models/internal/pbcachetest, #37's S3 design): its characterisation tests
+# run above; again under -race, for the concurrent Size/Marshal of a shared message
+(cd models && export GOTOOLCHAIN=go1.27.3 && GOWORK=off gotest -race ./internal/pbcachetest/) \
+  >> "$tmp/nm.log" 2>&1 || nm=1
+# pbgen's same-package methods (#37 S3; their random-schema test runs in pbgenrand above): pbdifftest's
+# generated tests (tag pbmodel), the size cache's fixed cases (pbgenrand/cache_test.go) and the
+# concurrent tests under -race; the proto model (models/protobuf-go) against protobuf-go, equal
+# transcripts; and the methods on etcd's and raft's message packages, in a scratch copy of the forks
+(cd models && export GOTOOLCHAIN=go1.27.3 && GOWORK=off gotest -tags pbmodel ./internal/pbdifftest/... &&
+  GOWORK=off gotest -race -tags pbmodel -run 'TestCache|TestPbModelConcurrent' ./internal/pbgenrand/ \
+    ./internal/pbdifftest/...) >> "$tmp/nm.log" 2>&1 || nm=1
+GOTOOLCHAIN=go1.27.3 models/internal/pbmodeltest/run.sh >> "$tmp/nm.log" 2>&1 || nm=1
+GOTOOLCHAIN=go1.27.3 python3 examples/models/pbetcd/pbmodel_forks.py >> "$tmp/nm.log" 2>&1 || nm=1
 # the net/rpc and net/http models (models/net/; phase 5.2): rpcgen's codec is its output for the
 # derived input (--check, inside run.sh), and the differential tests pass against the real packages
 # and against the models (an overlay of the toolchain's source, models/goroot.py)
@@ -409,7 +455,7 @@ models/internal/tpdifftest/run.sh >> "$tmp/nm.log" 2>&1 || nm=1
 # the log/slog model (models/log/slog): the same tests against Go's log/slog and the model (an
 # overlay: goroot.py), with equal transcripts
 models/internal/slogdifftest/run.sh >> "$tmp/nm.log" 2>&1 || nm=1
-if [ $nm = 0 ]; then echo "models: ok"; else echo "models: FAILED"; tail -20 "$tmp/nm.log"; fail=1; fi
+if [ $nm = 0 ]; then echo "models: ok"; else echo "models: FAILED"; grep -n -E "^(FAIL|---)|FAIL[: ]|panic:|timed out|differs|out of date|not checked|names the|is not|error" "$tmp/nm.log" | head -40; tail -20 "$tmp/nm.log"; fail=1; fi
 # clients on machines of their own (examples/lib/remote, notes/remote-port-plan.md): the library's and
 # its counter instance's tests over real sockets (fault proxy, the four commands as processes, a
 # double-apply control), and lintest's per-client driver; and scw's (the self-checking workloads'
@@ -465,6 +511,9 @@ python3 etc/exit-check.py || fail=1
 # no statement assumes a model of log.New beside log.Assumptions's unfolding to the translated body
 # (the retired log.NewModel; both would make a statement vacuous: etc/log-new-check.py)
 python3 etc/log-new-check.py || fail=1
+# every UseCachedSize use of the trust base (translated code, models, specs) is a reviewed one: the size-
+# cache freshness witness's global argument (#37 S3, PbCacheFresh.lean; etc/cachedsize-allow.txt)
+python3 etc/cachedsize-check.py || fail=1
 return $fail
 }
 

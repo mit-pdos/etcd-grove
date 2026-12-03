@@ -24,12 +24,20 @@ open Perennial.gryff.replica2 (Repl2Names rid32 scFacts2)
 open Perennial.gryff.pure (stOf)
 open github_com.goose_lang.primitive (ProphId)
 
+variable [model.GrN]
+
+theorem idx_bound {q : Int} {l : w64} {n : Nat} (h : n = sint.nat l) (h0 : 0 ≤ q) (hq : q < n) :
+    0 ≤ q ∧ q < sint.Z l := by
+  simp only [sint.nat, sint.Z] at h ⊢; omega
+
+theorem toNat_lt_nat {a : Int} {n : Nat} (h0 : 0 ≤ a) (h : a < n) : a.toNat < n := by omega
+
 section
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [π : NetProtoGS]
 variable [sem : go.Semantics] [gryff_sem : src.gryff.Assumptions]
 variable [time_sem : time.Assumptions]
-variable {k : Fin 3} {ρ : Repl2Names} {r h : Loc} {p : ProphId}
+variable {k : Fin model.nR} {ρ : Repl2Names} {r h : Loc} {p : ProphId}
 
 set_option goose.wp.extras true
 
@@ -70,7 +78,7 @@ macro "open_slot" : tactic => `(tactic| (
   ihave %Hrowlen := ownSlice_len _ _ _ $$ Hrow;
   have hsq : isp[(sint.Z qv).toNat]? = some sq := by rw [← hq32]; exact Hsl.1;
   have hql : 0 ≤ sint.Z qv ∧ sint.Z qv < sint.Z ispS.len := by
-    have := HispSlen.1; rw [Hsl.2.2.1] at this; simp only [sint.nat, sint.Z] at *; omega;
+    have := HispSlen.1; rw [Hsl.2.2.1] at this; exact idx_bound this hq0 hq3';
   have hil : 0 ≤ sint.Z (W64 (sint.Z iv)) ∧ sint.Z (W64 (sint.Z iv)) < sint.Z sq.len := by
     rw [hiw]; have := Hrowlen.1; rw [Hsl.2.2.2] at this; unfold replica.nSlots at this;
     unfold model.SLOTS at hcrt; simp only [sint.nat, sint.Z] at *; omega;
@@ -110,7 +118,8 @@ theorem wp_executeCommands (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc
       (App (Val (h @!! go.GoType.PointerType src.gryff.EPaxosRMWHandler.ty @!!
         go!"executeCommands")) (Val #()))
     {{ RET #(); True }} := by
-  have _hn3 : ((model.nR : Nat) : Int) = 3 := rfl
+  have _hn3 := model.nR_le_three
+  have _hn2 := model.nR_two_le
   iintro %Φ Hpre HΦ
   icases Hpre with ⟨#Hpkg, #Hfix, #HrSd, Hpriv, %Hpre⟩
   wp_method_call
@@ -118,29 +127,29 @@ theorem wp_executeCommands (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc
   icases (L.isExecG_open ..).1 $$ Hfix with ⟨#Hr, #Hh, #Hm, #Hpp, #HR, #Hex, #Hexr, #HId, #HN,
     #HSd, #Hlock, #Heo, #Hrec, #HInv, #Hdlog⟩
   wp_auto
-  wp_apply wp_slice_make2 (V := w32) (t := go.int32) (W64 3) as %pis ⟨Hpis, -⟩
-  · ipureintro; decide
-  wp_apply wp_slice_make2 (V := w64) (t := go.uint64) (W64 3) as %tos ⟨Htos, -⟩
-  · ipureintro; decide
+  wp_apply wp_slice_make2 (V := w32) (t := go.int32) (W64 model.nR) as %pis ⟨Hpis, -⟩
+  · ipureintro; rw [replica2.sint_W64_nR]; omega
+  wp_apply wp_slice_make2 (V := w64) (t := go.uint64) (W64 model.nR) as %tos ⟨Htos, -⟩
+  · ipureintro; rw [replica2.sint_W64_nR]; omega
   -- the slices' initialization
   ihave HI : (∃ (q : w64) (l1 : List w32) (l2 : List w64), "q" ∷ q_ptr ↦ q ∗
       "Hpis" ∷ pis ↦* l1 ∗ "Htos" ∷ tos ↦* l2 ∗
-      "%HI" ∷ ⌜0 ≤ sint.Z q ∧ sint.Z q ≤ 3 ∧ l1.length = 3 ∧ l2.length = 3⌝ : IProp GF)
+      "%HI" ∷ ⌜0 ≤ sint.Z q ∧ sint.Z q ≤ model.nR ∧ l1.length = model.nR ∧ l2.length = model.nR⌝ : IProp GF)
     $$ [q Hpis Htos]
   · iexists (W64 0), _, _; iframe; ipureintro; simp
   wp_for HI
   wp_if_destruct
   · ihave %Hl1 := ownSlice_len _ _ _ $$ Hpis
     ihave %Hl2 := ownSlice_len _ _ _ $$ Htos
-    have hq3 : sint.Z q < 3 := by have := Hif; word
+    have hq3 : sint.Z q < model.nR := by have := Hif; (try simp only [replica2.sint_W64_nR, replica2.sint_W32_sint_W64_nR] at this); omega
     rw [ite_eq_left (show 0 ≤ sint.Z q ∧ sint.Z q < sint.Z pis.len by
-      have := Hl1.1; rw [HI.2.2.1] at this; simp only [sint.nat, sint.Z] at *; omega)]
+      have := Hl1.1; rw [HI.2.2.1] at this; exact idx_bound this HI.1 hq3)]
     wp_apply wp_store_slice_index (t := go.int32) pis (sint.Z q) l1 _ $$ [$Hpis] as Hpis
-    · ipureintro; rw [HI.2.2.1]; omega
+    · ipureintro; rw [HI.2.2.1]; exact ⟨HI.1, hq3⟩
     rw [ite_eq_left (show 0 ≤ sint.Z q ∧ sint.Z q < sint.Z tos.len by
-      have := Hl2.1; rw [HI.2.2.2] at this; simp only [sint.nat, sint.Z] at *; omega)]
+      have := Hl2.1; rw [HI.2.2.2] at this; exact idx_bound this HI.1 hq3)]
     wp_apply wp_store_slice_index (t := go.uint64) tos (sint.Z q) l2 _ $$ [$Htos] as Htos
-    · ipureintro; rw [HI.2.2.2]; omega
+    · ipureintro; rw [HI.2.2.2]; exact ⟨HI.1, hq3⟩
     wp_for_post
     iframe
     iexists (q + W64 1), _, _
@@ -148,11 +157,11 @@ theorem wp_executeCommands (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc
     ipureintro
     refine ⟨by word, by word, by simp [HI.2.2.1], by simp [HI.2.2.2]⟩
   · -- the main loop
-    have hq3 : 3 ≤ sint.Z q := by have := Hif; word
+    have hq3 : model.nR ≤ sint.Z q := by have := Hif; (try simp only [replica2.sint_W64_nR, replica2.sint_W32_sint_W64_nR] at this); omega
     ihave %Hl1 := ownSlice_len _ _ _ $$ Hpis
     ihave %Hl2 := ownSlice_len _ _ _ $$ Htos
     ihave HM : (∃ (xs : XS) (l1 : List w32) (l2 : List w64), "Hpis" ∷ pis ↦* l1 ∗
-        "Htos" ∷ tos ↦* l2 ∗ "%HM" ∷ ⌜l1.length = 3 ∧ l2.length = 3⌝ ∗
+        "Htos" ∷ tos ↦* l2 ∗ "%HM" ∷ ⌜l1.length = model.nR ∧ l2.length = model.nR⌝ ∗
         "Hex" ∷ ExecutorInv L xs : IProp GF) $$ [Hpis Htos Hpriv]
     · iexists xs, l1, l2
       iframe
@@ -186,17 +195,17 @@ theorem wp_executeCommands (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc
           "q" ∷ q_ptr ↦ qv ∗ "executed" ∷ executed_ptr ↦ b ∗ "Hpis" ∷ pis ↦* l1 ∗
           "Htos" ∷ tos ↦* l2 ∗ "Hown" ∷ sync.ownMutex mtx ∗ "HLA" ∷ L.LA t xs ∗
           "Hpriv" ∷ execPrivG ρ h xs [] ∗
-          "%HQ" ∷ ⌜0 ≤ sint.Z qv ∧ sint.Z qv ≤ 3 ∧ l1.length = 3 ∧ l2.length = 3 ∧
+          "%HQ" ∷ ⌜0 ≤ sint.Z qv ∧ sint.Z qv ≤ model.nR ∧ l1.length = model.nR ∧ l2.length = model.nR ∧
             ExecInv (stOf k t) xs⌝ : IProp GF) $$ [q executed Hpis Htos Hown HLA Hpriv]
       · iexists (W64 0), t, xs, false, l1, l2
         iframe
         ipureintro
-        exact ⟨by decide, by decide, HM.1, HM.2, Hvis, HXc⟩
+        exact ⟨by decide, by simp, HM.1, HM.2, Hvis, HXc⟩
       wp_for HQ
       wp_if_destruct
       · -- replica `q`'s instances
         obtain ⟨hq0, -, hl1, hl2, hinv⟩ := HQ
-        have hq3' : sint.Z qv < 3 := by have := Hif; word
+        have hq3' : sint.Z qv < model.nR := by have := Hif; (try simp only [replica2.sint_W64_nR, replica2.sint_W32_sint_W64_nR] at this); omega
         ihave ⟨HLA, %Hok⟩ := L.LA_ok t xs $$ HLA
         icases (execPrivG_open ..).1 $$ Hpriv with ⟨Hxs, Hstk, %euS', #HeuS', Heu⟩
         icombine HeuS HeuS' gives %Heu'
@@ -204,9 +213,9 @@ theorem wp_executeCommands (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc
         icases (euOwn_open ..).1 $$ Heu with ⟨%euv, Heuv, %Heuf⟩
         ihave %Heulen := ownSlice_len _ _ _ $$ Heuv
         obtain ⟨e0, he0⟩ : ∃ e0, euv[(sint.Z qv).toNat]? = some e0 :=
-          ⟨_, List.getElem?_eq_getElem (by rw [Heuf.1]; omega)⟩
+          ⟨_, List.getElem?_eq_getElem (by rw [Heuf.1]; exact toNat_lt_nat hq0 hq3')⟩
         rw [ite_eq_left (show 0 ≤ sint.Z qv ∧ sint.Z qv < sint.Z euS.len by
-          have := Heulen.1; rw [Heuf.1] at this; simp only [sint.nat, sint.Z] at *; omega)]
+          have := Heulen.1; rw [Heuf.1] at this; exact idx_bound this hq0 hq3')]
         wp_apply wp_load_slice_index (t := go.int32) euS (sint.Z qv) euv _ e0 hq0 $$ [$Heuv]
           as Heuv
         · ipureintro; exact he0
@@ -231,7 +240,7 @@ theorem wp_executeCommands (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc
             "inst" ∷ inst_ptr ↦ iv ∗ "q" ∷ q_ptr ↦ qv ∗ "executed" ∷ executed_ptr ↦ b ∗
             "Hpis" ∷ pis ↦* l1 ∗ "Htos" ∷ tos ↦* l2 ∗ "Hown" ∷ sync.ownMutex mtx ∗
             "HLA" ∷ L.LA t xs ∗ "Hpriv" ∷ execPrivG ρ h xs [] ∗
-            "%HJ" ∷ ⌜0 ≤ sint.Z iv ∧ sint.Z iv ≤ model.SLOTS ∧ l1.length = 3 ∧ l2.length = 3 ∧
+            "%HJ" ∷ ⌜0 ≤ sint.Z iv ∧ sint.Z iv ≤ model.SLOTS ∧ l1.length = model.nR ∧ l2.length = model.nR ∧
               ExecInv (stOf k t) xs⌝ : IProp GF) $$ [inst q executed Hpis Htos Hown HLA Hpriv]
         · iexists (e0 + W32 1), t, xs, b, l1, l2
           iframe
@@ -245,10 +254,10 @@ theorem wp_executeCommands (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc
         icases L.LA_crt t xs $$ HLA with ⟨%crtS, #Hcrt, Hcrtv, %Hcrtl, HLAc⟩
         ihave %Hcrtlen := ownSlice_len _ _ _ $$ Hcrtv
         obtain ⟨cv, hcv⟩ : ∃ cv, (stOf k t).crtInstance[(sint.Z qv).toNat]? = some cv :=
-          ⟨_, List.getElem?_eq_getElem (by rw [Hcrtl]; omega)⟩
+          ⟨_, List.getElem?_eq_getElem (by rw [Hcrtl]; exact toNat_lt_nat hq0 hq3')⟩
         wp_auto
         rw [ite_eq_left (show 0 ≤ sint.Z qv ∧ sint.Z qv < sint.Z crtS.len by
-          have := Hcrtlen.1; rw [Hcrtl] at this; simp only [sint.nat, sint.Z] at *; omega)]
+          have := Hcrtlen.1; rw [Hcrtl] at this; exact idx_bound this hq0 hq3')]
         wp_apply wp_load_slice_index (t := go.int32) crtS (sint.Z qv) _ _ cv hq0 $$ [$Hcrtv]
           as Hcrtv
         · ipureintro; exact hcv
@@ -275,7 +284,7 @@ theorem wp_executeCommands (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc
           ihave %Hrowlen := ownSlice_len _ _ _ $$ Hrow
           have hsq : isp[(sint.Z qv).toNat]? = some sq := by rw [← hq32]; exact Hsl.1
           have hql : 0 ≤ sint.Z qv ∧ sint.Z qv < sint.Z ispS.len := by
-            have := HispSlen.1; rw [Hsl.2.2.1] at this; simp only [sint.nat, sint.Z] at *; omega
+            have := HispSlen.1; rw [Hsl.2.2.1] at this; exact idx_bound this hq0 hq3'
           wp_auto
           rw [ite_eq_left hql]
           wp_apply wp_load_slice_index
@@ -409,9 +418,9 @@ theorem wp_executeCommands (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc
                 icases (euOwn_open ..).1 $$ Heu with ⟨%euv, Heuv, %Heuf⟩
                 ihave %Heulen := ownSlice_len _ _ _ $$ Heuv
                 obtain ⟨e1, he1⟩ : ∃ e1, euv[(sint.Z qv).toNat]? = some e1 :=
-                  ⟨_, List.getElem?_eq_getElem (by rw [Heuf.1]; omega)⟩
+                  ⟨_, List.getElem?_eq_getElem (by rw [Heuf.1]; exact toNat_lt_nat hq0 hq3')⟩
                 have hqe : 0 ≤ sint.Z qv ∧ sint.Z qv < sint.Z euS.len := by
-                  have := Heulen.1; rw [Heuf.1] at this; simp only [sint.nat, sint.Z] at *; omega
+                  have := Heulen.1; rw [Heuf.1] at this; exact idx_bound this hq0 hq3'
                 rw [ite_eq_left hqe]
                 wp_apply wp_load_slice_index (t := go.int32) euS (sint.Z qv) euv _ e1 hq0
                   $$ [$Heuv] as Heuv
@@ -421,9 +430,9 @@ theorem wp_executeCommands (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc
                   rw [ite_eq_left hqe]
                   wp_apply wp_store_slice_index (t := go.int32) euS (sint.Z qv) euv _ $$ [$Heuv]
                     as Heuv
-                  · ipureintro; rw [Heuf.1]; omega
-                  have hs1 : sint.Z (e1 + W32 1) = sint.Z e1 + 1 := by
-                    unfold model.SLOTS at hiS; have := (Heuf.2 _ e1 he1).1; word
+                  · ipureintro; rw [Heuf.1]; exact ⟨hq0, hq3'⟩
+                  have hs1 : sint.Z (e1 + W32 1) = sint.Z e1 + 1 :=
+                    sint32_succ_of e1 (by omega) (Heuf.2 _ e1 he1).1
                   ihave Hpriv : execPrivG ρ h xs' [] $$ [Hxs Hstk Heuv]
                   · iapply (execPrivG_open ..).2
                     iframe
@@ -467,15 +476,15 @@ theorem wp_executeCommands (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc
               ihave %Hpl := ownSlice_len _ _ _ $$ Hpis
               ihave %Htl := ownSlice_len _ _ _ $$ Htos
               have hqp : 0 ≤ sint.Z qv ∧ sint.Z qv < sint.Z pis.len := by
-                have := Hpl.1; rw [hl1] at this; simp only [sint.nat, sint.Z] at *; omega
+                have := Hpl.1; rw [hl1] at this; exact idx_bound this hq0 hq3'
               have hqt : 0 ≤ sint.Z qv ∧ sint.Z qv < sint.Z tos.len := by
-                have := Htl.1; rw [hl2] at this; simp only [sint.nat, sint.Z] at *; omega
+                have := Htl.1; rw [hl2] at this; exact idx_bound this hq0 hq3'
               obtain ⟨pv1, hpv1⟩ : ∃ x, l1[(sint.Z qv).toNat]? = some x :=
-                ⟨_, List.getElem?_eq_getElem (by rw [hl1]; omega)⟩
+                ⟨_, List.getElem?_eq_getElem (by rw [hl1]; exact toNat_lt_nat hq0 hq3')⟩
               obtain ⟨tv1, htv1⟩ : ∃ x, l2[(sint.Z qv).toNat]? = some x :=
-                ⟨_, List.getElem?_eq_getElem (by rw [hl2]; omega)⟩
+                ⟨_, List.getElem?_eq_getElem (by rw [hl2]; exact toNat_lt_nat hq0 hq3')⟩
               wp_join iprop(∃ (l1' : List w32) (l2' : List w64), pis ↦* l1' ∗ tos ↦* l2' ∗
-                  ⌜l1'.length = 3 ∧ l2'.length = 3⌝ ∗ L.LA t xs ∗ execPrivG ρ h xs [] ∗
+                  ⌜l1'.length = model.nR ∧ l2'.length = model.nR⌝ ∗ L.LA t xs ∗ execPrivG ρ h xs [] ∗
                   inst_ptr ↦ iv ∗ q_ptr ↦ qv ∗ e_ptr ↦ h ∗ problemInstance_ptr ↦ pis ∗
                   timeout_ptr ↦ tos) at next
                 with [Hpis Htos HLA Hpriv inst q e problemInstance timeout]
@@ -494,12 +503,12 @@ theorem wp_executeCommands (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc
                   · ipureintro; exact htv1
                   wp_apply wp_store_slice_index (t := go.uint64) tos (sint.Z qv) l2 _ $$ [$Htos]
                     as Htos
-                  · ipureintro; rw [hl2]; omega
+                  · ipureintro; rw [hl2]; exact ⟨hq0, hq3'⟩
                   rw [ite_eq_left hqt]
                   wp_apply wp_load_slice_index (t := go.uint64) tos (sint.Z qv) _ _ _ hq0
                     $$ [$Htos] as Htos
                   · ipureintro
-                    rw [List.getElem?_set_self (by rw [hl2]; omega)]
+                    rw [List.getElem?_set_self (by rw [hl2]; exact toNat_lt_nat hq0 hq3')]
                   wp_if_destruct
                   · -- the grace period is over: a recovery's trigger
                     -- `crtInstance[q]`
@@ -507,7 +516,7 @@ theorem wp_executeCommands (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc
                     icombine Hcrt Hcrt' gives %Hce
                     subst Hce
                     rw [ite_eq_left (show 0 ≤ sint.Z qv ∧ sint.Z qv < sint.Z crtS.len by
-                      have := Hcrtlen.1; rw [Hcrtl] at this; simp only [sint.nat, sint.Z] at *; omega)]
+                      have := Hcrtlen.1; rw [Hcrtl] at this; exact idx_bound this hq0 hq3')]
                     wp_apply wp_load_slice_index (t := go.int32) crtS (sint.Z qv) _ _ cv hq0
                       $$ [$Hcrtv] as Hcrtv
                     · ipureintro; exact hcv
@@ -519,9 +528,9 @@ theorem wp_executeCommands (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc
                     icases (euOwn_open ..).1 $$ Heu with ⟨%euv, Heuv, %Heuf⟩
                     ihave %Heulen := ownSlice_len _ _ _ $$ Heuv
                     obtain ⟨e1, he1⟩ : ∃ e1, euv[(sint.Z qv).toNat]? = some e1 :=
-                      ⟨_, List.getElem?_eq_getElem (by rw [Heuf.1]; omega)⟩
+                      ⟨_, List.getElem?_eq_getElem (by rw [Heuf.1]; exact toNat_lt_nat hq0 hq3')⟩
                     have hqe : 0 ≤ sint.Z qv ∧ sint.Z qv < sint.Z euS.len := by
-                      have := Heulen.1; rw [Heuf.1] at this; simp only [sint.nat, sint.Z] at *; omega
+                      have := Heulen.1; rw [Heuf.1] at this; exact idx_bound this hq0 hq3'
                     try wp_auto
                     rw [ite_eq_left hqe]
                     wp_apply wp_load_slice_index (t := go.int32) euS (sint.Z qv) euv _ e1 hq0
@@ -547,7 +556,7 @@ theorem wp_executeCommands (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc
                     wp_apply wp_load_slice_index (t := go.uint64) tos (sint.Z qv) _ _ _ hq0
                       $$ [$Htos] as Htos
                     · ipureintro
-                      rw [List.getElem?_set_self (by rw [hl2]; omega)]
+                      rw [List.getElem?_set_self (by rw [hl2]; exact toNat_lt_nat hq0 hq3')]
                     -- `InstanceSpace[q][inst]`
                     reload_slot
                     ihave HLA := HLAc' $$ Hrow' Hv'
@@ -558,17 +567,17 @@ theorem wp_executeCommands (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc
                     wp_auto
                     wp_apply wp_dlog_Printf $$ [$Hdlog]
                     icases (bagAtG_open ..).1 $$ Hrec with ⟨%ch, #Hch, #Hbag⟩
-                    ihave ⟨HLA, #Hlb⟩ := L.LA_crtLb t xs ⟨(sint.Z qv).toNat, by omega⟩ $$ HLA
+                    ihave ⟨HLA, #Hlb⟩ := L.LA_crtLb t xs ⟨(sint.Z qv).toNat, toNat_lt_nat hq0 hq3'⟩ $$ HLA
                     wp_auto
-                    have hcrtv : (sint.Z ((stOf k t).crt (rid32 ⟨(sint.Z qv).toNat, by omega⟩))).toNat =
+                    have hcrtv : (sint.Z ((stOf k t).crt (rid32 ⟨(sint.Z qv).toNat, toNat_lt_nat hq0 hq3'⟩))).toNat =
                         (sint.Z cv).toNat := by
                       unfold model.RState.crt rid32
                       have h1 : (W32 ((sint.Z qv).toNat : Nat) : w32).toNat = (sint.Z qv).toNat := by
                         have := hq0; have := hq3'; word
                       rw [h1, List.getD_eq_getElem?_getD, hcv]; rfl
                     wp_apply wp_bag_send (ρ.chans "recover") ch _ (recoverChanPG ρ) $$ [$Hbag «$v»]
-                    · iapply recover_elem ρ _ (W32 (sint.Z qv)) iv ⟨(sint.Z qv).toNat, by omega⟩
-                        (sint.Z ((stOf k t).crt (rid32 ⟨(sint.Z qv).toNat, by omega⟩))).toNat
+                    · iapply recover_elem ρ _ (W32 (sint.Z qv)) iv ⟨(sint.Z qv).toNat, toNat_lt_nat hq0 hq3'⟩
+                        (sint.Z ((stOf k t).crt (rid32 ⟨(sint.Z qv).toNat, toNat_lt_nat hq0 hq3'⟩))).toNat
                         (by simp [hq32]) (by omega) hi0 (by rw [hcrtv]; omega)
                       iframe
                       iexact Hlb
@@ -588,11 +597,11 @@ theorem wp_executeCommands (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc
                   rw [ite_eq_left hqp]
                   wp_apply wp_store_slice_index (t := go.int32) pis (sint.Z qv) l1 _ $$ [$Hpis]
                     as Hpis
-                  · ipureintro; rw [hl1]; omega
+                  · ipureintro; rw [hl1]; exact ⟨hq0, hq3'⟩
                   rw [ite_eq_left hqt]
                   wp_apply wp_store_slice_index (t := go.uint64) tos (sint.Z qv) l2 _ $$ [$Htos]
                     as Htos
-                  · ipureintro; rw [hl2]; omega
+                  · ipureintro; rw [hl2]; exact ⟨hq0, hq3'⟩
                   wp_join_done
                   iexists _, _
                   iframe
@@ -627,9 +636,9 @@ theorem wp_executeCommands (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc
             icases (euOwn_open ..).1 $$ Heu with ⟨%euv, Heuv, %Heuf⟩
             ihave %Heulen := ownSlice_len _ _ _ $$ Heuv
             obtain ⟨e1, he1⟩ : ∃ e1, euv[(sint.Z qv).toNat]? = some e1 :=
-              ⟨_, List.getElem?_eq_getElem (by rw [Heuf.1]; omega)⟩
+              ⟨_, List.getElem?_eq_getElem (by rw [Heuf.1]; exact toNat_lt_nat hq0 hq3')⟩
             have hqe : 0 ≤ sint.Z qv ∧ sint.Z qv < sint.Z euS'.len := by
-              have := Heulen.1; rw [Heuf.1] at this; simp only [sint.nat, sint.Z] at *; omega
+              have := Heulen.1; rw [Heuf.1] at this; exact idx_bound this hq0 hq3'
             wp_auto
             rw [ite_eq_left hqe]
             wp_apply wp_load_slice_index (t := go.int32) euS' (sint.Z qv) euv _ e1 hq0 $$ [$Heuv]
@@ -651,9 +660,9 @@ theorem wp_executeCommands (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc
               rw [ite_eq_left hqe]
               wp_apply wp_store_slice_index (t := go.int32) euS' (sint.Z qv) euv _ $$ [$Heuv]
                 as Heuv
-              · ipureintro; rw [Heuf.1]; omega
-              have hs1 : sint.Z (e1 + W32 1) = sint.Z e1 + 1 := by
-                unfold model.SLOTS at he0s hiS; have := he0f.1; have := (Heuf.2 _ e1 he1).1; word
+              · ipureintro; rw [Heuf.1]; exact ⟨hq0, hq3'⟩
+              have hs1 : sint.Z (e1 + W32 1) = sint.Z e1 + 1 :=
+                sint32_succ_of e1 (by omega) (Heuf.2 _ e1 he1).1
               ihave Hpriv : execPrivG ρ h xs [] $$ [Hxs Hstk Heuv]
               · iapply (execPrivG_open ..).2
                 iframe
@@ -743,25 +752,26 @@ theorem wp_executeCommands (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc
         split at h1 <;> simp_all [model.RState.init]
       ihave HQB : (∃ (qv : w64) (b : Bool), "q" ∷ q_ptr ↦ qv ∗ "executed" ∷ executed_ptr ↦ b ∗
           "HEP" ∷ epaxosOwnG ρ h r xs (model.RState.init k.val) ∗ "Heu" ∷ euOwn euS xs.1 ∗
-          "%HQB" ∷ ⌜0 ≤ sint.Z qv ∧ sint.Z qv ≤ 3⌝ : IProp GF) $$ [q executed HEP Heu]
+          "%HQB" ∷ ⌜0 ≤ sint.Z qv ∧ sint.Z qv ≤ model.nR⌝ : IProp GF) $$ [q executed HEP Heu]
       · iexists (W64 0), false
         iframe
-        ipureintro; exact ⟨by decide, by decide⟩
+        ipureintro; exact ⟨by decide, by simp⟩
       wp_for HQB
       wp_if_destruct
       · -- replica `q`: `inst := ExecedUpTo[q] + 1 = 0`, not below `crtInstance[q] = 0`
-        have hq3' : sint.Z qv < 3 := by have := Hif; word
+        have hq3' : sint.Z qv < model.nR := by have := Hif; (try simp only [replica2.sint_W64_nR, replica2.sint_W32_sint_W64_nR] at this); omega
+        have hq0 : 0 ≤ sint.Z qv := HQB.1
         icases (euOwn_open ..).1 $$ Heu with ⟨%euv, Heuv, %Heuf⟩
         ihave %Heulen := ownSlice_len _ _ _ $$ Heuv
         obtain ⟨e1, he1⟩ : ∃ e1, euv[(sint.Z qv).toNat]? = some e1 :=
-          ⟨_, List.getElem?_eq_getElem (by rw [Heuf.1]; omega)⟩
+          ⟨_, List.getElem?_eq_getElem (by rw [Heuf.1]; exact toNat_lt_nat hq0 hq3')⟩
         have he1m : sint.Z e1 = -1 := by
           have h1 := Heuf.2 _ e1 he1
           rcases Int.lt_or_le (sint.Z e1) 0 with hneg | hnn
           · omega
           · exact absurd (h1.2 0 (Int.le_refl _) hnn) (hX0 _)
         have hqe : 0 ≤ sint.Z qv ∧ sint.Z qv < sint.Z euS.len := by
-          have := Heulen.1; rw [Heuf.1] at this; simp only [sint.nat, sint.Z] at *; omega
+          have := Heulen.1; rw [Heuf.1] at this; exact idx_bound this hq0 hq3'
         try wp_auto
         rw [ite_eq_left hqe]
         wp_apply wp_load_slice_index (t := go.int32) euS (sint.Z qv) euv _ e1 HQB.1 $$ [$Heuv]
@@ -776,17 +786,15 @@ theorem wp_executeCommands (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc
         · iexists _; iframe; ipureintro; exact he0
         wp_for HJB
         icases EP_crt xs (model.RState.init k.val) $$ HEP with ⟨%crtS, #Hcrt, Hcrtv, %Hcrtl, HEPc⟩
-        rw [show (model.RState.init k.val).crtInstance = [W32 0, W32 0, W32 0] from rfl] at Hcrtl ⊢
+        rw [show (model.RState.init k.val).crtInstance = List.replicate model.nR (W32 0) from rfl] at Hcrtl ⊢
         ihave %Hcrtlen := ownSlice_len _ _ _ $$ Hcrtv
         try wp_auto
         rw [ite_eq_left (show 0 ≤ sint.Z qv ∧ sint.Z qv < sint.Z crtS.len by
-          have := Hcrtlen.1; rw [Hcrtl] at this; simp only [sint.nat, sint.Z] at *; omega)]
+          have := Hcrtlen.1; rw [Hcrtl] at this; exact idx_bound this hq0 hq3')]
         wp_apply wp_load_slice_index (t := go.int32) crtS (sint.Z qv)
-          [W32 0, W32 0, W32 0] _ (W32 0) HQB.1 $$ [$Hcrtv] as Hcrtv
+          (List.replicate model.nR (W32 0)) _ (W32 0) HQB.1 $$ [$Hcrtv] as Hcrtv
         · ipureintro
-          have hn : (sint.Z qv).toNat = 0 ∨ (sint.Z qv).toNat = 1 ∨ (sint.Z qv).toNat = 2 := by
-            omega
-          rcases hn with hn | hn | hn <;> rw [hn] <;> rfl
+          rw [List.getElem?_replicate, if_pos (by omega)]
         ihave HEP := HEPc $$ Hcrtv
         wp_if_destruct
         · exfalso

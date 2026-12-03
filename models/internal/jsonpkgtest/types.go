@@ -27,11 +27,18 @@ type Ctx struct {
 }
 
 // Wrap embeds Rec and is not a root: it has Rec's methods by promotion, so the model's dispatch
-// reaches Rec's methods with a Wrap, which are not modelled there (a panic); real encoding/json
+// reaches Rec's methods with a Wrap, which are not modelled there (stuck); real encoding/json
 // encodes it by its own structure.
 type Wrap struct {
 	Rec
 	Extra int `json:"extra"`
+}
+
+// Batch is a root whose Recs sit in a slice and behind a pointer: encoded at their addresses, only
+// their encoded fields read (jsongen_core.py, READS; reads_test.go).
+type Batch struct {
+	Recs []Rec `json:"recs"`
+	Ptr  *Rec  `json:"ptr,omitempty"`
 }
 
 // token is an unexported root (as k8s's storage.continueToken).

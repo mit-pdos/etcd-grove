@@ -22,6 +22,8 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net proto
 open Perennial.gryff.model (RState Copy LB RecoveryInstance Proposal ReadOp WriteOp OngoingOp
   Msg Ev Ext Out Cmd Deps AMap StepRes)
 
+variable [model.GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section
@@ -72,7 +74,7 @@ local macro "w1_prog" : tactic => `(tactic| (
   wp_printf HPr))
 
 attribute [-instance] go.InterfaceSemantics.method_interface_ok in
-theorem GryffParticipant.wp_HandleWrite1_int (pa : Loc) (ip : GoInterface) (k : Fin 3)
+theorem GryffParticipant.wp_HandleWrite1_int (pa : Loc) (ip : GoInterface) (k : Fin model.nR)
     (smR owR : Loc) (sm : GMap w64 Loc) (ow : GMap w32 Loc) (V : w64 → IProp GF)
     (vt : model.ValTag) (ong : AMap 32 w32) (val : w64) (n : w32) (dp mp : Loc)
     (gd : src.gryffproto.Dep) (gmt : src.gryffproto.Tag) (rid cid fw coord : w32)

@@ -28,7 +28,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section specs
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.model.GrN] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem : go.Semantics]
 variable [mA : gryff.src.masterlib.Assumptions] [sA : gryff.src.serverlib.Assumptions]
 variable [kA : examples.gryffnet.Assumptions]
@@ -47,30 +47,17 @@ omit mA sA kA nS in
 theorem rpcAddrs_of_share (γ : GryffNames GF) :
     rpcLises γ ⊢ net.rpc.rpcAddrP (Gg := hG.goose_globalGS) γ.rpc masterRpcAddr
         (net.rpc.connectReq net.rpc.defaultRPCPath) net.rpc.connectAns ∗
-      □ [∗list] k ∈ [0, 1, 2], replicaRpcOk γ k := by
+      □ [∗list] k ∈ List.range model.nR, replicaRpcOk γ k := by
   unfold rpcLises
   iintro #⟨Hm, Hrs⟩
-  ihave ⟨#H0, #Hrs⟩ := BigSepL.bigSepL_cons.1 $$ Hrs
-  ihave ⟨#H1, #Hrs⟩ := BigSepL.bigSepL_cons.1 $$ Hrs
-  ihave ⟨#H2, -⟩ := BigSepL.bigSepL_cons.1 $$ Hrs
   isplitr
   · iapply RA.rpcLisP_addr _ _ _ _ _ masterRpcAddr_lis.2 masterRpcAddr_lis.1 $$ Hm
   iintro !>
   unfold replicaRpcOk
-  iapply BigSepL.bigSepL_cons.2
-  isplitr
-  · iapply RA.rpcLisP_addr _ _ _ _ _ (replicaRpcAddr_ok 0 (by decide))
-      (replicaRpcAddr_lis 0 (by decide)).1 $$ H0
-  iapply BigSepL.bigSepL_cons.2
-  isplitr
-  · iapply RA.rpcLisP_addr _ _ _ _ _ (replicaRpcAddr_ok 1 (by decide))
-      (replicaRpcAddr_lis 1 (by decide)).1 $$ H1
-  iapply BigSepL.bigSepL_cons.2
-  isplitr
-  · iapply RA.rpcLisP_addr _ _ _ _ _ (replicaRpcAddr_ok 2 (by decide))
-      (replicaRpcAddr_lis 2 (by decide)).1 $$ H2
-  iapply BigSepL.bigSepL_nil.2
-  iempintro
+  iapply (BigSepL.bigSepL_mono (Φ := fun _ k => RA.rpcLisP γ.rpc (replicaRpcLis k)
+      (net.rpc.connectReq net.rpc.defaultRPCPath) net.rpc.connectAns) (fun {i k} hk => by
+    have hk' : k < model.nR := List.mem_range.1 (List.mem_of_getElem? hk)
+    exact RA.rpcLisP_addr _ _ _ _ _ (replicaRpcAddr_ok k hk') (replicaRpcAddr_lis k hk').1)) $$ Hrs
 
 include wp_Serve in
 theorem Master.Serve.wp_req (γ : GryffNames GF) (m : Loc) :
@@ -89,7 +76,7 @@ theorem NewMaster.wp_req (γ : GryffNames GF) :
         net.http.httpSrvEnv ∗ globalAddr net.rpc.connected ↦□ net.rpc.connectedStatus ∗ dialEnv (GF := GF) ∗ ⌜threadBound GF ≤ 2 ^ 31⌝ ∗
         isPkgInit (PROP := IProp GF) pkg_id.gryff.examples.gryffnet ∗
         isPkgInit (PROP := IProp GF) pkg_id.net.rpc ∗ isPkgInit (PROP := IProp GF) pkg_id.net.http }}
-      (App (App (Val (@! gryff.src.masterlib.NewMaster)) (Val #(W64 3))) (Val #masterPort))
+      (App (App (Val (@! gryff.src.masterlib.NewMaster)) (Val #(W64 (model.nR : Int)))) (Val #masterPort))
     {{ (m : Loc), RET #m; masterOk γ m }} := by
   iintro %Φ ⟨#Hpkg, #Hinv, #Hsh, Hstart, #Hcs, #Hse, Hmux, #Hhe, #Hcon, #Hde, %Hth, #Hkit, #Hrpc,
     #Hhttp⟩ HΦ
@@ -115,7 +102,7 @@ theorem NewMaster.wp_req (γ : GryffNames GF) :
   iexact Hm
 
 include L wp_Call wp_DialHTTP in
-theorem RegisterWithMaster.wp_req (γ : GryffNames GF) (k : Nat) (ws : List w64) (hk : k < 3) :
+theorem RegisterWithMaster.wp_req (γ : GryffNames GF) (k : Nat) (ws : List w64) (hk : k < model.nR) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.serverlib ∗ netShare γ ∗
         replicaRegRes γ k ∗ predIs γ.proto k ws ∗ net.rpc.codecSet gryffCodec ∗
         dialEnv (GF := GF) }}
@@ -144,7 +131,7 @@ theorem RegisterWithMaster.wp_req (γ : GryffNames GF) (k : Nat) (ws : List w64)
   ipureintro; exact hk
 
 include wp_HandleHTTP wp_Serve in
-theorem Serve.wp_req (γ : GryffNames GF) (k : Nat) (port : w64) (γs : GName) (hk : k < 3)
+theorem Serve.wp_req (γ : GryffNames GF) (k : Nat) (port : w64) (γs : GName) (hk : k < model.nR)
     (hport : sint.Z port = gryff_dist.portNat (portAddr k) + 1000) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.serverlib ∗ netShare γ ∗
         net.rpc.codecSet gryffCodec ∗ net.rpc.srvEnv ∗
@@ -164,14 +151,9 @@ theorem Serve.wp_req (γ : GryffNames GF) (k : Nat) (port : w64) (γs : GName) (
       net.rpc.connectAns $$ [Hrl]
   · unfold rpcLises
     icases Hrl with ⟨-, #Hrs⟩
-    ihave ⟨#H0, #Hrs⟩ := BigSepL.bigSepL_cons.1 $$ Hrs
-    ihave ⟨#H1, #Hrs⟩ := BigSepL.bigSepL_cons.1 $$ Hrs
-    ihave ⟨#H2, -⟩ := BigSepL.bigSepL_cons.1 $$ Hrs
-    rcases k with _|_|_|k
-    · iexact H0
-    · iexact H1
-    · iexact H2
-    · omega
+    iapply (BigSepL.bigSepL_mem (Φ := fun k => RA.rpcLisP γ.rpc (replicaRpcLis k)
+      (net.rpc.connectReq net.rpc.defaultRPCPath) net.rpc.connectAns)
+      (List.mem_range.2 hk)) $$ Hrs
   iapply (wp_Serve' wp_HandleHTTP wp_Serve γ k hk port hport γs) $$ [Hmux Htok]
   · iframe
     iframe #

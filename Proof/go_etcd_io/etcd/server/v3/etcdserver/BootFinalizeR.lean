@@ -1,0 +1,129 @@
+/-
+**`Finalize`'s restart arm: the cluster rows it leaves, and the version slot after `Recover`** (bootstrap
+restart S4-B, 2026-12-02; GitHub #34's restart plan). Lean-first. A defs module: the vocabulary of
+`bootstrappedCluster.Finalize.spec`'s restart case and lemmas of its proof.
+
+- `bootClusterDoneR c be cid mem`: the rows of `bootOkR` (`InvRestart.lean`) that `Finalize` makes of the
+  cluster on a restart: `Hcl Hrc Hcid Hclg Hvcn HclBe Hmem` (the members `mem` those `Recover` read from
+  the backend). Not `Hmembers` (`srvMembersDir`) nor `Hisc` (`clusterApplyRest`): at a first start
+  `Finalize` takes them from the law `bootClusterRows.spec`, over the boot members; a restart's needs its
+  own law over the recovered members, which `bootstrap`'s restart (S5) applies to these rows;
+- `bootGo.withMemBkts_of_present`: `Finalize`'s data `bootGo.withMemBkts D` is `D` when its three
+  membership buckets are present (a restart's image);
+- `membership.rcVerSlot_recovered`: the lock's version slot of a version `Recover` loaded (nil, or a
+  read-only version whose rendering parses), at a fresh counter.
+-/
+module
+
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootParts
+
+@[expose] public section
+
+set_option linter.unusedSectionVars false
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+
+open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver
+
+/-- **Creating the membership's buckets changes nothing when they are present** (a restart's image):
+`MustCreateBackendBuckets` keeps a present bucket (`bootGo.withMemBkts`), so `Finalize`'s post over
+`bootGo.withMemBkts D` is over `D`. -/
+theorem bootGo.withMemBkts_of_present [GooseExts] (D : backend.Data)
+    (hc : D.lookup go!"cluster" ≠ none) (hr : D.lookup go!"members_removed" ≠ none)
+    (hm : D.lookup go!"members" ≠ none) : bootGo.withMemBkts D = D := by
+  apply GMap.ext
+  intro n
+  rw [bootGo.withMemBkts_lookup]
+  split
+  · rename_i h
+    unfold backend.bktOf
+    rcases h with rfl | rfl | rfl
+    · cases h' : D.lookup go!"cluster" with
+      | none => exact absurd h' hc
+      | some b => rfl
+    · cases h' : D.lookup go!"members_removed" with
+      | none => exact absurd h' hr
+      | some b => rfl
+    · cases h' : D.lookup go!"members" with
+      | none => exact absurd h' hm
+      | some b => rfl
+  · rfl
+
+section defs
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+
+/-- **The cluster `c` after a restart's `Finalize`, as `bootOkR` names it** (see the file header): its
+rows `Hcl Hrc Hcid Hclg Hvcn HclBe Hmem`, at the cluster id `cid`, on the backend at `be`, its in-memory
+members `mem`. -/
+def bootClusterDoneR (c be : Loc) (cid : w64) (mem : GMap w64 apply.MemberM) : IProp GF :=
+  iprop("#Hcl" ∷ rnClusterOk c ∗ "#Hrc" ∷ membership.isRaftCluster c ∗
+    "#Hcid" ∷ membership.clusterCid c cid ∗
+    "#Hclg" ∷ (∃ lgc : Loc, membership.rcLgAddr c ↦□ lgc ∗ zapLoggerOk lgc) ∗
+    "Hvcn" ∷ (∃ v : Loc, membership.rcVersionChangedAddr c ↦ v) ∗
+    "HclBe" ∷ clusterBeOn c be ∗
+    "Hmem" ∷ membership.clusterMem c mem)
+
+/-- (bootstrap restart S5, 2026-12-03, sixth session) **The constructor's post with the tracked buckets idle**
+(`backend.newPostK` with `rbOwnIn` of every bucket in place of `rbOwn`): what `Finalize` leaves (its `SetBackend`
+and `Recover` hand the idle part back), so that a restart's `bootstrap` can read the membership buckets after it
+(`buildConfStateFromV3store`, whose read takes them idle). `bootNewPostIn_newPostK` forgets the idleness. -/
+def bootNewPostIn (γ : backend.BNames) (P : backend.BParams) (W Pk K : backend.BNames → IProp GF) (b : Loc)
+    (D : backend.Data) : IProp GF :=
+  iprop(backend.isBackend γ P (W γ) (Pk γ) b ∗ backend.isStopChansM γ P (W γ) (Pk γ) b none ∗ K γ ∗
+    backend.bViewC γ 1 (backend.vData P (D, ⟨∅, W64 0⟩)) true ∗ backend.plHook γ func.nil ∗
+    backend.rbOwnIn γ (fun _ => True) (backend.rbData P D) ∗
+    ([∗list] _x ∈ List.replicate backend.rdSlotsN (), backend.rdTok γ P b) ∗
+    backend.dlInit γ ∗ backend.fkCl γ P D ∗ backend.srSlot b ∗ backend.rbClaimToks γ P (fun _ => True))
+
+theorem bootNewPostIn_newPostK (γ : backend.BNames) (P : backend.BParams) (W Pk K : backend.BNames → IProp GF)
+    (b : Loc) (D : backend.Data) :
+    bootNewPostIn (GF := GF) γ P W Pk K b D ⊢ backend.newPostK γ P W Pk K b D := by
+  iunfold bootNewPostIn
+  iunfold backend.newPostK
+  iunfold backend.newPostKM
+  iintro ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11⟩
+  iframe H1 H2 H3 H4 H5 H7 H8 H9 H10 H11
+  iunfold backend.rbOwn
+  iapply backend.rbOwnIn_part
+  iexact H6
+
+/-- **The version slot of a loaded version**: `c.version` nil (the ghost variable at `false`) or a
+read-only version whose rendering parses (at `true`), at a fresh ghost variable; (AR-8) with the apply
+thread's half of it at the same value. -/
+theorem membership.rcVerSlot_recovered (c vp : Loc) :
+    membership.rcVersionAddr c ↦ vp ∗
+      (⌜vp = null⌝ ∨ ∃ x : github_com.Masterminds.semver.v3.Version,
+        vp ↦□ x ∗ ⌜apply.semverValid (semver.render x)⌝) ⊢
+    |==> ∃ (γcv : GName) (b : Bool),
+      membership.rcVerSlot (GF := GF) c γcv ∗ ghostVar γcv (1 : Qp).half b := by
+  iintro ⟨Hv, Hor⟩
+  icases Hor with (%Hn | Hx)
+  · subst Hn
+    imod membership.rcVerSlot_boot c $$ Hv with ⟨%γcv, Hslot, Ha⟩
+    imodintro
+    iexists γcv, false
+    iframe Hslot Ha
+  · imod ghostVar_alloc (GF := GF) true with ⟨%γcv, Ha⟩
+    ihave ⟨Ha, Ha'⟩ := (ghostVar_split_half γcv 1 true).1 $$ Ha
+    imodintro
+    iexists γcv, true
+    iframe Ha'
+    unfold membership.rcVerSlot
+    iexists vp, true
+    iframe Hv Ha
+    iright
+    isplitr
+    · ipureintro; rfl
+    iexact Hx
+
+end defs
+
+end EtcdGrove
+end Perennial

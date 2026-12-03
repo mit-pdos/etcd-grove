@@ -14,7 +14,7 @@ import (
 
 // jsonMarshal is the codec's Marshal: v's encoding as real encoding/json's Marshal writes it,
 // for v nil, a value of one of the codec's types or a basic type, or a pointer to one; any
-// other v panics (NotModelled).
+// other v is stuck (not modelled: jsoncodec.Stuck).
 func jsonMarshal(v any) ([]byte, error) {
 	b, err := jencAny(make([]byte, 0), v, 0)
 	if err != nil {
@@ -26,7 +26,7 @@ func jsonMarshal(v any) ([]byte, error) {
 // jsonUnmarshal is the codec's Unmarshal: decodes data (one valid JSON value, whitespace
 // around it) into *v as real encoding/json's Unmarshal does, v a non-nil pointer to one of the
 // codec's types; real encoding/json's error for a nil pointer, a non-pointer of one of its
-// types, or nil; any other v panics (NotModelled).
+// types, or nil; any other v is stuck (not modelled: jsoncodec.Stuck).
 func jsonUnmarshal(data []byte, v any) error {
 	var err error
 	switch p := v.(type) {
@@ -208,7 +208,7 @@ func jsonUnmarshal(data []byte, v any) error {
 }
 
 // jencAny appends the encoding of v by its dynamic type (nil: null) inside d arrays and
-// objects; a type the codec does not know panics (NotModelled).
+// objects; a type the codec does not know is stuck (not modelled: jsoncodec.Stuck).
 func jencAny(b []byte, v any, d uint64) ([]byte, error) {
 	if v == nil {
 		return jsoncodec.AppendRaw(b, "null"), nil
@@ -384,21 +384,21 @@ func jencAny(b []byte, v any, d uint64) ([]byte, error) {
 		if x == nil {
 			return jsoncodec.AppendRaw(b, "null"), nil
 		}
-		return jenc_raftpb_ConfState(b, *x, d)
+		return jencA_raftpb_ConfState(b, x, d)
 	case etcdserverpb.HashKVRequest:
 		return jenc_etcdserverpb_HashKVRequest(b, x, d)
 	case *etcdserverpb.HashKVRequest:
 		if x == nil {
 			return jsoncodec.AppendRaw(b, "null"), nil
 		}
-		return jenc_etcdserverpb_HashKVRequest(b, *x, d)
+		return jencA_etcdserverpb_HashKVRequest(b, x, d)
 	case etcdserverpb.ResponseHeader:
 		return jenc_etcdserverpb_ResponseHeader(b, x, d)
 	case *etcdserverpb.ResponseHeader:
 		if x == nil {
 			return jsoncodec.AppendRaw(b, "null"), nil
 		}
-		return jenc_etcdserverpb_ResponseHeader(b, *x, d)
+		return jencA_etcdserverpb_ResponseHeader(b, x, d)
 	case **etcdserverpb.ResponseHeader:
 		if x == nil {
 			return jsoncodec.AppendRaw(b, "null"), nil
@@ -410,7 +410,7 @@ func jencAny(b []byte, v any, d uint64) ([]byte, error) {
 		if x == nil {
 			return jsoncodec.AppendRaw(b, "null"), nil
 		}
-		return jenc_etcdserverpb_HashKVResponse(b, *x, d)
+		return jencA_etcdserverpb_HashKVResponse(b, x, d)
 	}
 	return jencAnyExtra(b, v, d)
 }
@@ -473,7 +473,7 @@ func jsonSetErr(e *error) {
 
 // jsonCycleDepth: the depth from which real encoding/json tracks the pointers and slices it
 // encodes, failing on a cycle (startDetectingCyclesAfter); the codec does not reproduce that
-// and panics (NotModelled) on a pointer or slice nested that deep.
+// and is stuck (not modelled: jsoncodec.Stuck) on a pointer or slice nested that deep.
 const jsonCycleDepth uint64 = 1000
 
 // jsonDepthErr is the error of a value nested deeper than encoding/json's encoder allows.
@@ -527,7 +527,7 @@ func jenc_S_string(b []byte, v []string, d uint64) ([]byte, error) {
 		return jsoncodec.AppendRaw(b, "null"), nil
 	}
 	if d >= jsonCycleDepth {
-		panic(jsoncodec.NotModelled("json model: a slice nested 1000 deep (encoding/json's cycle detection)"))
+		jsoncodec.Stuck() // MODEL: not modelled (stuck): json model: a slice nested 1000 deep (encoding/json's cycle detection)
 	}
 	var err error
 	_ = err
@@ -559,7 +559,7 @@ func jdec_S_string(b []byte, i uint64, p *[]string, e *error) uint64 {
 		return k
 	}
 	if *p != nil {
-		panic(jsoncodec.NotModelled("json model: decoding a non-empty array into a non-nil slice"))
+		jsoncodec.Stuck() // MODEL: not modelled (stuck): json model: decoding a non-empty array into a non-nil slice
 	}
 	s := make([]string, 0)
 	for {
@@ -1181,7 +1181,7 @@ func jenc_P_membership_Member(b []byte, v *membership.Member, d uint64) ([]byte,
 		return jsoncodec.AppendRaw(b, "null"), nil
 	}
 	if d >= jsonCycleDepth {
-		panic(jsoncodec.NotModelled("json model: a pointer nested 1000 deep (encoding/json's cycle detection)"))
+		jsoncodec.Stuck() // MODEL: not modelled (stuck): json model: a pointer nested 1000 deep (encoding/json's cycle detection)
 	}
 	var err error
 	_ = err
@@ -1215,7 +1215,7 @@ func jenc_S_P_membership_Member(b []byte, v []*membership.Member, d uint64) ([]b
 		return jsoncodec.AppendRaw(b, "null"), nil
 	}
 	if d >= jsonCycleDepth {
-		panic(jsoncodec.NotModelled("json model: a slice nested 1000 deep (encoding/json's cycle detection)"))
+		jsoncodec.Stuck() // MODEL: not modelled (stuck): json model: a slice nested 1000 deep (encoding/json's cycle detection)
 	}
 	var err error
 	_ = err
@@ -1250,7 +1250,7 @@ func jdec_S_P_membership_Member(b []byte, i uint64, p *[]*membership.Member, e *
 		return k
 	}
 	if *p != nil {
-		panic(jsoncodec.NotModelled("json model: decoding a non-empty array into a non-nil slice"))
+		jsoncodec.Stuck() // MODEL: not modelled (stuck): json model: decoding a non-empty array into a non-nil slice
 	}
 	s := make([]*membership.Member, 0)
 	for {
@@ -1504,7 +1504,7 @@ func jenc_S_uint64(b []byte, v []uint64, d uint64) ([]byte, error) {
 		return jsoncodec.AppendRaw(b, "null"), nil
 	}
 	if d >= jsonCycleDepth {
-		panic(jsoncodec.NotModelled("json model: a slice nested 1000 deep (encoding/json's cycle detection)"))
+		jsoncodec.Stuck() // MODEL: not modelled (stuck): json model: a slice nested 1000 deep (encoding/json's cycle detection)
 	}
 	var err error
 	_ = err
@@ -1536,7 +1536,7 @@ func jdec_S_uint64(b []byte, i uint64, p *[]uint64, e *error) uint64 {
 		return k
 	}
 	if *p != nil {
-		panic(jsoncodec.NotModelled("json model: decoding a non-empty array into a non-nil slice"))
+		jsoncodec.Stuck() // MODEL: not modelled (stuck): json model: decoding a non-empty array into a non-nil slice
 	}
 	s := make([]uint64, 0)
 	for {
@@ -1566,7 +1566,7 @@ func jenc_P_bool(b []byte, v *bool, d uint64) ([]byte, error) {
 		return jsoncodec.AppendRaw(b, "null"), nil
 	}
 	if d >= jsonCycleDepth {
-		panic(jsoncodec.NotModelled("json model: a pointer nested 1000 deep (encoding/json's cycle detection)"))
+		jsoncodec.Stuck() // MODEL: not modelled (stuck): json model: a pointer nested 1000 deep (encoding/json's cycle detection)
 	}
 	var err error
 	_ = err
@@ -1658,6 +1658,74 @@ func jenc_raftpb_ConfState(b []byte, v raftpb.ConfState, d uint64) ([]byte, erro
 		first = false
 		b = jsoncodec.AppendRaw(b, "\"auto_leave\":")
 		b, err = jenc_P_bool(b, v.AutoLeave, d+1)
+		if err != nil {
+			return b, err
+		}
+	}
+	return append(b, '}'), nil
+}
+
+// jencA_raftpb_ConfState appends the encoding of the raftpb.ConfState at *p (addressable: only its encoded fields are read, in place; their pointer-receiver MarshalJSON methods are called).
+func jencA_raftpb_ConfState(b []byte, p *raftpb.ConfState, d uint64) ([]byte, error) {
+	if d >= jsoncodec.MaxDepth {
+		return b, jsonDepthErr()
+	}
+	var err error
+	_ = err
+	b = append(b, '{')
+	first := true
+	_ = first
+	if len(p.Voters) != 0 {
+		if !first {
+			b = append(b, ',')
+		}
+		first = false
+		b = jsoncodec.AppendRaw(b, "\"voters\":")
+		b, err = jenc_S_uint64(b, p.Voters, d+1)
+		if err != nil {
+			return b, err
+		}
+	}
+	if len(p.Learners) != 0 {
+		if !first {
+			b = append(b, ',')
+		}
+		first = false
+		b = jsoncodec.AppendRaw(b, "\"learners\":")
+		b, err = jenc_S_uint64(b, p.Learners, d+1)
+		if err != nil {
+			return b, err
+		}
+	}
+	if len(p.VotersOutgoing) != 0 {
+		if !first {
+			b = append(b, ',')
+		}
+		first = false
+		b = jsoncodec.AppendRaw(b, "\"voters_outgoing\":")
+		b, err = jenc_S_uint64(b, p.VotersOutgoing, d+1)
+		if err != nil {
+			return b, err
+		}
+	}
+	if len(p.LearnersNext) != 0 {
+		if !first {
+			b = append(b, ',')
+		}
+		first = false
+		b = jsoncodec.AppendRaw(b, "\"learners_next\":")
+		b, err = jenc_S_uint64(b, p.LearnersNext, d+1)
+		if err != nil {
+			return b, err
+		}
+	}
+	if p.AutoLeave != nil {
+		if !first {
+			b = append(b, ',')
+		}
+		first = false
+		b = jsoncodec.AppendRaw(b, "\"auto_leave\":")
+		b, err = jenc_P_bool(b, p.AutoLeave, d+1)
 		if err != nil {
 			return b, err
 		}
@@ -1790,6 +1858,27 @@ func jenc_etcdserverpb_HashKVRequest(b []byte, v etcdserverpb.HashKVRequest, d u
 	return append(b, '}'), nil
 }
 
+// jencA_etcdserverpb_HashKVRequest appends the encoding of the etcdserverpb.HashKVRequest at *p (addressable: only its encoded fields are read, in place; their pointer-receiver MarshalJSON methods are called).
+func jencA_etcdserverpb_HashKVRequest(b []byte, p *etcdserverpb.HashKVRequest, d uint64) ([]byte, error) {
+	if d >= jsoncodec.MaxDepth {
+		return b, jsonDepthErr()
+	}
+	var err error
+	_ = err
+	b = append(b, '{')
+	first := true
+	_ = first
+	if p.Revision != 0 {
+		if !first {
+			b = append(b, ',')
+		}
+		first = false
+		b = jsoncodec.AppendRaw(b, "\"revision\":")
+		b = jsoncodec.AppendInt(b, int64(p.Revision))
+	}
+	return append(b, '}'), nil
+}
+
 // jdec_etcdserverpb_HashKVRequest decodes the value at b[i:] (valid JSON, after whitespace) into *p as real
 // encoding/json does; the first error is kept in *e. It returns the index after the value.
 func jdec_etcdserverpb_HashKVRequest(b []byte, i uint64, p *etcdserverpb.HashKVRequest, e *error) uint64 {
@@ -1895,6 +1984,59 @@ func jenc_etcdserverpb_ResponseHeader(b []byte, v etcdserverpb.ResponseHeader, d
 		first = false
 		b = jsoncodec.AppendRaw(b, "\"leader_id\":")
 		b = jsoncodec.AppendUint(b, uint64(v.LeaderId))
+	}
+	return append(b, '}'), nil
+}
+
+// jencA_etcdserverpb_ResponseHeader appends the encoding of the etcdserverpb.ResponseHeader at *p (addressable: only its encoded fields are read, in place; their pointer-receiver MarshalJSON methods are called).
+func jencA_etcdserverpb_ResponseHeader(b []byte, p *etcdserverpb.ResponseHeader, d uint64) ([]byte, error) {
+	if d >= jsoncodec.MaxDepth {
+		return b, jsonDepthErr()
+	}
+	var err error
+	_ = err
+	b = append(b, '{')
+	first := true
+	_ = first
+	if p.ClusterId != 0 {
+		if !first {
+			b = append(b, ',')
+		}
+		first = false
+		b = jsoncodec.AppendRaw(b, "\"cluster_id\":")
+		b = jsoncodec.AppendUint(b, uint64(p.ClusterId))
+	}
+	if p.MemberId != 0 {
+		if !first {
+			b = append(b, ',')
+		}
+		first = false
+		b = jsoncodec.AppendRaw(b, "\"member_id\":")
+		b = jsoncodec.AppendUint(b, uint64(p.MemberId))
+	}
+	if p.Revision != 0 {
+		if !first {
+			b = append(b, ',')
+		}
+		first = false
+		b = jsoncodec.AppendRaw(b, "\"revision\":")
+		b = jsoncodec.AppendInt(b, int64(p.Revision))
+	}
+	if p.RaftTerm != 0 {
+		if !first {
+			b = append(b, ',')
+		}
+		first = false
+		b = jsoncodec.AppendRaw(b, "\"raft_term\":")
+		b = jsoncodec.AppendUint(b, uint64(p.RaftTerm))
+	}
+	if p.LeaderId != 0 {
+		if !first {
+			b = append(b, ',')
+		}
+		first = false
+		b = jsoncodec.AppendRaw(b, "\"leader_id\":")
+		b = jsoncodec.AppendUint(b, uint64(p.LeaderId))
 	}
 	return append(b, '}'), nil
 }
@@ -2049,11 +2191,11 @@ func jenc_P_etcdserverpb_ResponseHeader(b []byte, v *etcdserverpb.ResponseHeader
 		return jsoncodec.AppendRaw(b, "null"), nil
 	}
 	if d >= jsonCycleDepth {
-		panic(jsoncodec.NotModelled("json model: a pointer nested 1000 deep (encoding/json's cycle detection)"))
+		jsoncodec.Stuck() // MODEL: not modelled (stuck): json model: a pointer nested 1000 deep (encoding/json's cycle detection)
 	}
 	var err error
 	_ = err
-	b, err = jenc_etcdserverpb_ResponseHeader(b, *v, d)
+	b, err = jencA_etcdserverpb_ResponseHeader(b, v, d)
 	if err != nil {
 		return b, err
 	}
@@ -2141,6 +2283,54 @@ func jenc_etcdserverpb_HashKVResponse(b []byte, v etcdserverpb.HashKVResponse, d
 		first = false
 		b = jsoncodec.AppendRaw(b, "\"hash_revision\":")
 		b = jsoncodec.AppendInt(b, int64(v.HashRevision))
+	}
+	return append(b, '}'), nil
+}
+
+// jencA_etcdserverpb_HashKVResponse appends the encoding of the etcdserverpb.HashKVResponse at *p (addressable: only its encoded fields are read, in place; their pointer-receiver MarshalJSON methods are called).
+func jencA_etcdserverpb_HashKVResponse(b []byte, p *etcdserverpb.HashKVResponse, d uint64) ([]byte, error) {
+	if d >= jsoncodec.MaxDepth {
+		return b, jsonDepthErr()
+	}
+	var err error
+	_ = err
+	b = append(b, '{')
+	first := true
+	_ = first
+	if p.Header != nil {
+		if !first {
+			b = append(b, ',')
+		}
+		first = false
+		b = jsoncodec.AppendRaw(b, "\"header\":")
+		b, err = jenc_P_etcdserverpb_ResponseHeader(b, p.Header, d+1)
+		if err != nil {
+			return b, err
+		}
+	}
+	if p.Hash != 0 {
+		if !first {
+			b = append(b, ',')
+		}
+		first = false
+		b = jsoncodec.AppendRaw(b, "\"hash\":")
+		b = jsoncodec.AppendUint(b, uint64(p.Hash))
+	}
+	if p.CompactRevision != 0 {
+		if !first {
+			b = append(b, ',')
+		}
+		first = false
+		b = jsoncodec.AppendRaw(b, "\"compact_revision\":")
+		b = jsoncodec.AppendInt(b, int64(p.CompactRevision))
+	}
+	if p.HashRevision != 0 {
+		if !first {
+			b = append(b, ',')
+		}
+		first = false
+		b = jsoncodec.AppendRaw(b, "\"hash_revision\":")
+		b = jsoncodec.AppendInt(b, int64(p.HashRevision))
 	}
 	return append(b, '}'), nil
 }

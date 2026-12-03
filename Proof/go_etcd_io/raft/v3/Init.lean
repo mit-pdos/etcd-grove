@@ -38,6 +38,10 @@ public import Perennial.Proof.log
 public import Proof.os.Init
 public import Proof.google_golang_org.protobuf.reflect.protoreflect.Init
 public import Proof.google_golang_org.protobuf.runtime.protoimpl.Init
+public import Proof.google_golang_org.protobuf.encoding.protowire.Init
+public import Proof.models_lab.pbcodec.Init
+public import Proof.models_lab.jsoncodec.Init
+public import Perennial.Proof.sync.atomic.Link
 
 @[expose] public section
 
@@ -73,12 +77,22 @@ theorem google_golang_org.protobuf.proto.wp_initialize' [HasExt reflectExt]
   iframe Hown
   iintro Hown
   wp_auto
+  -- (#37 stage S3b, 2026-12-02: `proto` from its model, the entry points with bodies) `emptyBuf`,
+  -- the `[0]byte` the model's `Marshal` slices
+  wp_apply wp_GlobalAlloc (V := GoArray w8 0) google_golang_org.protobuf.proto.emptyBuf _ as HemptyBuf
+  -- (#37 S3c-generic) `proto`'s fact: its address is not `nil`
+  ihave %HemptyBuf := typedPointsto_not_null _ _ _ $$ HemptyBuf
   -- (2026-10-22) `internal/pragma`, which `MarshalOptions` (translated since) names
-  wp_apply google_golang_org.protobuf.internal.pragma.wp_initialize' _ Hinit.2.2.1 $$ Hown
+  wp_apply google_golang_org.protobuf.internal.pragma.wp_initialize' _ Hinit.2.2.2.1 $$ Hown
     as ⟨Hown, #H0⟩
+  -- (#37 stage S3b) `encoding/protowire`, whose `DefaultRecursionLimit` the model's `Unmarshal` reads
+  wp_apply google_golang_org.protobuf.encoding.protowire.wp_initialize' _ Hinit.2.2.1 $$ Hown
+    as ⟨Hown, #H2⟩
   wp_apply google_golang_org.protobuf.reflect.protoreflect.wp_initialize' _ Hinit.2.1 $$ Hown
     as ⟨Hown, #H1⟩
-  -- errUnknown, errDecode, errRecursionDepth, wireTypes: their trusted initializers do nothing
+  -- errUnknown, errDecode, errRecursionDepth, wireTypes, errRequiredNotSet: their trusted
+  -- initializers do nothing
+  wp_call
   wp_call
   wp_call
   wp_call
@@ -112,8 +126,13 @@ theorem go_etcd_io.raft.v3.raftpb.wp_initialize' [HasExt reflectExt]
   wp_apply wp_GlobalAlloc (V := Loc) go_etcd_io.raft.v3.raftpb.EntryType_value _ as HEntryType_value
   wp_apply wp_GlobalAlloc (V := Loc) go_etcd_io.raft.v3.raftpb.EntryType_name _ as HEntryType_name
   repeat (first
-    | wp_apply google_golang_org.protobuf.runtime.protoimpl.wp_initialize' _ Hinit.2.2.2.2.2.2.2.1 $$ Hown as ⟨Hown, #H7⟩
-    | wp_apply google_golang_org.protobuf.reflect.protoreflect.wp_initialize' _ Hinit.2.2.2.2.2.2.1 $$ Hown as ⟨Hown, #H6⟩
+    | wp_apply google_golang_org.protobuf.runtime.protoimpl.wp_initialize' _ Hinit.2.2.2.2.2.2.2.2.2.2.1 $$ Hown as ⟨Hown, #H10⟩
+    | wp_apply google_golang_org.protobuf.reflect.protoreflect.wp_initialize' _ Hinit.2.2.2.2.2.2.2.2.2.1 $$ Hown as ⟨Hown, #H9⟩
+    -- (#37 stage S3b) `sync/atomic` and `models.lab/pbcodec`, which the `PbModel*` methods call
+    | wp_apply sync.atomic.wp_initialize' _ Hinit.2.2.2.2.2.2.2.2.1 $$ Hown as ⟨Hown, #H8⟩
+    | wp_apply models_lab.pbcodec.wp_initialize' _ Hinit.2.2.2.2.2.2.2.1 $$ Hown as ⟨Hown, #H7⟩
+    -- (ax-codec item 3) `models.lab/jsoncodec`, which `ConfState`'s `JSONModel*` methods call
+    | wp_apply models_lab.jsoncodec.wp_initialize' _ Hinit.2.2.2.2.2.2.1 $$ Hown as ⟨Hown, #H6⟩
     | wp_apply slices.wp_initialize' _ Hinit.2.2.2.2.2.1 $$ Hown as ⟨Hown, #H5⟩
     | wp_apply google_golang_org.protobuf.proto.wp_initialize' _ Hinit.2.2.2.2.1 $$ Hown as ⟨Hown, #H4⟩
     | wp_apply strings.wp_initialize' _ Hinit.2.2.2.1 $$ Hown as ⟨Hown, #H3⟩
@@ -361,21 +380,16 @@ theorem wp_initialize' [HasExt reflectExt]
     iexists _
     iframe HraftLogger
   -- (stage R4 phase 3) `emptyState`'s struct: its cells (all `nil`) frozen, its hidden fields
-  -- made into the `protobuf` invariant (`hsRO es ⟨0, 0, 0⟩` unfolded, `Base.lean`)
+  -- `pbMsg` (`hsRO es ⟨0, 0, 0⟩` unfolded, `Base.lean`; `pbMsg_alloc`)
   ihave %HesNN := typedPointsto_not_null $$ «$r0»
   icases typedPointsto_split _ _ _ $$ «$r0» with Hes
   simp only [TypedPointsto.typedPointstoDef]
   icases Hes with ⟨Hst, HeT, HeV, HeC, Heuf, Hesc, -⟩
   ihave Hnil : (slice.nil ↦* ([] : List w8) : IProp GF) $$ []
   · iapply ownSlice_nil
-  imod inv_alloc (nroot.@"protobuf") ⊤
-      iprop(∃ (st : google_golang_org.protobuf.internal.impl.MessageState) (sc : w32) (us : GoSlice),
-        _.[raftpb.HardState, go!"state"] ↦ st ∗ _.[raftpb.HardState, go!"sizeCache"] ↦ sc ∗
-          _.[raftpb.HardState, go!"unknownFields"] ↦ us ∗ us ↦* ([] : List w8))
-      $$ [Hst Heuf Hesc Hnil] with #HesPb
-  · inext
-    iexists _, _, _
-    iframe Hst Hesc Heuf Hnil
+  imod EtcdGrove.pbMsg_alloc raftpb.HardState _ _ _ _ [] ⊤ (EtcdGrove.ufWire_nil _) $$ [Hst Hesc Heuf Hnil]
+    with #HesPb
+  · iframe
   ipersist HES
   ipersist HEPD
   ipersist HGR
@@ -414,10 +428,7 @@ theorem wp_initialize' [HasExt reflectExt]
       (es.[raftpb.HardState, go!"Term"] ↦□ null : IProp GF) ∗
       (es.[raftpb.HardState, go!"Vote"] ↦□ null : IProp GF) ∗
       (es.[raftpb.HardState, go!"Commit"] ↦□ null : IProp GF) ∗
-      inv (nroot.@"protobuf") iprop(∃ (st : google_golang_org.protobuf.internal.impl.MessageState)
-          (sc : w32) (us : GoSlice),
-        es.[raftpb.HardState, go!"state"] ↦ st ∗ es.[raftpb.HardState, go!"sizeCache"] ↦ sc ∗
-          es.[raftpb.HardState, go!"unknownFields"] ↦ us ∗ us ↦* ([] : List w8)))
+      EtcdGrove.pbMsg raftpb.HardState es [])
       $$ [HEmpty HeT HeV HeC HesPb]
   · iexists _
     iframe HEmpty HeT HeV HeC HesPb

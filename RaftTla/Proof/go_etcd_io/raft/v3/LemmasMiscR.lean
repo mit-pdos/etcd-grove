@@ -59,10 +59,7 @@ theorem emptyState_hsRO :
   · iunfold cellRO; ileft; ipureintro; exact ⟨rfl, rfl⟩
   isplitr
   · iunfold cellRO; ileft; ipureintro; exact ⟨rfl, rfl⟩
-  unfold pbMsg pbN
-  isplitl
-  · iexact Hpb
-  · ipureintro; exact ufWire_nil _
+  iexact Hpb
 
 /-- The getters of a `nil`-or-read-only hard state. -/
 theorem wp_hsOpt_GetTerm (wp_GetTerm : raftpb.HardState.GetTerm.spec (GF := GF) (hG := hG))

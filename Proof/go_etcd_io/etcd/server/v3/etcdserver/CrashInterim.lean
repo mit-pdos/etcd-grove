@@ -3,11 +3,14 @@
 # C-I2, C-I3: `bootstrap` after a crash (interim axioms' statements, etcd-dist D6)
 
 `notes/etcd-dist-d6.md`, "Crash interim axioms". **Statements, not yet axioms** (`abbrev <name>.law :
-Prop`, used by nothing): two laws on `bootstrap` (names-only in
+Prop`, used by nothing): laws on `bootstrap` (names-only in
 the translation: its behavior is what its contracts say), retired by #34's proof of `bootstrap`
 (`Proof/.../etcdserver/bootstrap.lean`, `BootParts.lean`) extended to the restart branch (T9) and to a
-first start's leftovers (T3). No proof uses them yet: `NewServer.specC`'s proof (T4) takes
-`bootstrapCrashContract`, the member's first start (T7) `bootstrapLeftContract`.
+first start's leftovers (T3). No proof uses them yet: the member's first start (T7) takes
+`bootstrapLeftContract`. (Bootstrap restart S5, 2026-12-03, twelfth session) C-I2's law
+`bootstrapCrashContract.law` is gone: `bootstrapCrashContract` is proved from `bootstrap`'s code
+(`bootstrapCrashContract_of_core`, `Spec/.../etcdserver/bootstrapRestartBranch.lean`; the server Link's
+`wp_bootstrapCrashContract`), and `NewServer.specC` no longer takes it (`notes/bootstrap-restart-s5.md`, Packet).
 
 **Both are about the fork with the torn-`Save` fix** (`upamanyus/etcd` branch
 `goose-lean-fmt1c-crashfixes`, the etcd_safe pin `e94f33b50`, which carries it (first as `768ecf158` on `bc2b5f4d0`); `notes/etcd-dist-d6.md` §10, branch
@@ -27,6 +30,7 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvCrashImage
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvBoot
 public import Proof.go_etcd_io.etcd.server.v3.storage.WalAreaFresh
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootValues
 
 @[expose] public section
 
@@ -93,7 +97,7 @@ def bootstrapLeftContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) 
           storage.dbOpensOk⌝ ∗
         zapLoggerOk cfg.Logger' ∗
         (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
-        ⌜EtcdVerifyOff⌝ ∗
+        ⌜EtcdVerifyOff (GF := GF)⌝ ∗
         bootCfgRO cfg U ∗ memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗
         wal.bootResLeft cfg ∗
         -- (keepfix (c), 2026-11-28) as `bootstrapContract`'s
@@ -101,48 +105,6 @@ def bootstrapLeftContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) 
       (App (Val (@! bootstrap)) (Val #cfg))
     {{ (b : Loc) (err : GoInterface), RET (PairV #b #err);
         ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOk cfg γ id ctxs N dir b }}))
-
-/-- (C-I2, the interim axiom's statement) **`bootstrap`'s restart branch on a data directory a crash left**
-(`bootstrapCrashContract`, `InvCrashImage.lean`: the graceful restart contract with the backend's index
-`i` only above the WAL's base, not below its commit, and the WAL's read facts `walReadFacts σ` the
-caller's premise). Why it holds of the fixed fork (see the file header): `bootstrap` reads `haveWAL`
-(`wal.Exist`), finds a WAL that is not unsaved (`bootstrap` does not `Discard` it: its records `σ` are those of
-complete `Save`s), opens the backend (`bootstrapBackend`: `recoverSnapshot` with `beExist`, the backend's
-index `i ≥ σ.b`, so no `.snap.db` is opened), and `bootstrapWALFromSnapshot` opens the WAL at the
-snapshot and `ReadAll`s exactly `σ` (the trailing entry run of an unfinished `Save` dropped, the fix's
-`readAll`); raft's `RestartNode` on a `MemoryStorage` holding `σ` (I1-I4 by `walReadFacts σ`: raft's
-`loadState` does not panic on `σ.commit ≤ σ.last`). A backend ahead of the WAL's commit (`i > σ.commit`,
-the apply thread's synced commits beside an unsynced commit-only `Save`) is what `bootOkR` already
-covers at `i` (the apply thread skips entries at or below the consistent index). (Review 2026-11-24,
-`notes/axiom-review/c-i2-bootstrap-crash.md`: refuted as first stated) Only for the deployment's names:
-`γ.vs` the cluster's members `ps` (sorted out by `bootOkR`'s `Hraft`: non-empty, distinct, no `0`, `id`
-among them), `γ.boot` their bootstrap log, and `dir` their peer URLs as the bootstrap log's members
-record them (`bootOkR`'s `memberDirIs`), as `bootPremiseR` guards the graceful contract; quantified over
-every `γ` the law gave `bootOkR`'s `γ.vs = ps` at `γ.vs := []`, i.e. `False` on success. And the contract
-now asks `γ.cl.bootLen ≤ σ.commit` (an unsaved WAL beside an applied backend goes to the first-start
-branch). Retired by #34's
-`bootstrap` proof extended to the restart branch over the fixed `ReadAll` (T9). The premise
-`walReadFacts σ` of a crash image, and the claim that `ReadAll` reads back exactly `σ`, rest on the WAL's
-`W1` (`walInv_crash`'s premise `hQ`, not yet part of `etcdFsSem`'s crash premise `etcdCQ`, which is bbolt's `BoltCrashDb` since C★: adding `W1` is
-branch `etcd-safe-crash-w1/2026-11-27`, D6 Q2; target: no CRC-32C collision on the `Data` of a frame whose bytes
-under it were zero, `nonissues/etcd-wal-record-type-outside-crc.md`), through `walInv_crash` (T5); the fixed
-`Save` writes no frame over stale bytes (`notes/etcd-dist-d6.md`, "The WAL crash facts rest on `W1`"). (P8, 2026-11-25) The
-contract's files are `srvFilesC` (the WAL's files without their synced mark, what a crash leaves:
-`SrvCrash.lean`); `bootstrap`'s `Open` and `ReadAll` take no synced mark, and write-mode `ReadAll` syncs.
-(T10, 2026-11-25, approved by coordinator-E, #50 comment 2026-11-25T15:22:46Z, item 2) The contract no longer
-asks `bootLen ≤ i`, and has a second case, the `.snap.db` recovery (`i < σ.b`: `recoverSnapshot` opens
-`<σ.b>.snap.db`, which the caller gives, and the post is at the snapshot's index). In the second case
-(`i < σ.b = j`), `recoverSnapshot` takes `j` (the newest valid snapshot record, `σ.b`),
-`RecoverSnapshotBackend` finds the old backend's index `i` (or `0` without `db`) below it and
-`OpenSnapshotBackend` renames the caller's `<j>.snap.db` onto `db`, syncs the directory and opens it; the
-`kvindex` check reads `Ds`'s index `j`; the rest is the first case's at `(σ, j, Ds)`. Review
-`notes/axiom-review/c-i2-snapdb.md` (2026-11-25): sound. -/
-abbrev bootstrapCrashContract.law : Prop :=
-  ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
-    (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) (ps : List w64),
-    γ.vs = ps → ps ≠ [] → ps.Nodup → W64 0 ∉ ps → id ∈ ps → srvBootLogOk ps γ.boot →
-    (∀ f ∈ ps, ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs = some (dir f)) →
-    ⊢ bootstrapCrashContract (GF := GF) cfg U γ id N dir
 
 /-- (C-I3, the interim axiom's statement) **`bootstrap`'s first-start branch on a first start's leftovers**
 (`bootstrapLeftContract`). Why it holds of the fixed fork (see the file header): an unsaved WAL is

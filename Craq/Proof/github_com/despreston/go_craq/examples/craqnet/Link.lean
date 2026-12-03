@@ -111,7 +111,7 @@ theorem wp_WellFormed : WellFormed.spec (GF := GF) (hG := hG) :=
   WellFormed.wp_proof Deployment.Addrs.wp_proof EtcdGrove.scw.wp_AddrOk
 
 /-- The coordinator's machine. -/
-theorem wp_Coordinator [LogSpecs GF] [craq_dist.DeployCfg] : Coordinator.spec (GF := GF) (hG := hG) :=
+theorem wp_Coordinator [LogSpecs GF] [craq_dist.DeployCfg] [HasExt reflectExt] : Coordinator.spec (GF := GF) (hG := hG) :=
   Coordinator.wp_proof wp_WellFormed net.rpc.RegisterName.wp_fresh
     (net.rpc.HandleHTTP.wp_proof
       (net.rpc.Server.HandleHTTP.wp_proof net.http.Handle.wp net.rpc.Server.ServeHTTP.wp))
@@ -119,7 +119,7 @@ theorem wp_Coordinator [LogSpecs GF] [craq_dist.DeployCfg] : Coordinator.spec (G
     (coordinator.coord_svc assign.holds collect.holds) factory net.http.ListenAndServe.wp_rpc
 
 /-- Every chain machine (F1 discharged, `cnewArg_RemoveNode`; F3 discharged, `nodeSpec_errOk`). -/
-theorem wp_Node [LogSpecs GF] [craq_dist.DeployCfg] : Node.spec (GF := GF) (hG := hG) :=
+theorem wp_Node [LogSpecs GF] [craq_dist.DeployCfg] [HasExt reflectExt] : Node.spec (GF := GF) (hG := hG) :=
   Node.wp_proof wp_WellFormed net.rpc.RegisterName.wp_fresh
     (net.rpc.HandleHTTP.wp_proof
       (net.rpc.Server.HandleHTTP.wp_proof net.http.Handle.wp net.rpc.Server.ServeHTTP.wp))

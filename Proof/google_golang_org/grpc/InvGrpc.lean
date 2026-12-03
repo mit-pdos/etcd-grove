@@ -10,6 +10,8 @@ configuration (`grpcGoSvc`, `InvGrpcRun.lean`), so `grpc.serve` stays a theorem.
 module
 
 public import Proof.google_golang_org.grpc.InvGrpcWire
+public import Perennial.Ghost.SavedProp
+public import Perennial.Ghost.DGhostVar
 
 @[expose] public section
 
@@ -289,15 +291,18 @@ section client
 variable [peer_sem : google_golang_org.grpc.peer.Assumptions]
 
 /-- **The `*peer.Peer` `p`, owned, holding the zero peer or one grpc wrote** (what a `grpc.Peer(p)`
-call option's attempt leaves there). -/
+call option's attempt leaves there), and `fmt` initialized (#81 D7, 2026-12-02: `Peer.String` calls
+`fmt.Fprintf` on every path, the zero peer's too). -/
 def grpcPeerBuf (p : Loc) : IProp GF :=
-  iprop(∃ pv : google_golang_org.grpc.peer.Peer, p ↦ pv ∗
+  iprop(isPkgInit (PROP := IProp GF) pkg_id.fmt ∗ ∃ pv : google_golang_org.grpc.peer.Peer, p ↦ pv ∗
     ⌜pv = zero_val google_golang_org.grpc.peer.Peer ∨ grpcWrotePeer pv⌝)
 
 theorem grpcPeerBuf_zero (p : Loc) :
-    p ↦ zero_val google_golang_org.grpc.peer.Peer ⊢ grpcPeerBuf (GF := GF) p := by
-  iintro Hp
+    isPkgInit (PROP := IProp GF) pkg_id.fmt ∗ p ↦ zero_val google_golang_org.grpc.peer.Peer ⊢
+      grpcPeerBuf (GF := GF) p := by
+  iintro ⟨#Hfmt, Hp⟩
   unfold grpcPeerBuf
+  iframe Hfmt
   iexists _
   iframe
   ipureintro; left; rfl
@@ -573,14 +578,66 @@ the attempt contract (`grpcInvokerOk`) is to read it with the auth refusals' ide
 server's error branches (`notes/auth-mode-merge-plan.md`, F-S2 part 2). -/
 opaque noOtherRefusalAt : GoString → Prop
 
-include hG in
+/-- **The namespace of a client connection's invariant** (#81 group D, decision (A+), 2026-12-03):
+where `grpcConn`'s ghost record of what the connection's per-RPC credentials returned lives; reading
+the credentials' contract back from an attempt's `credsYield` opens it (`connCredsOk`). No other namespace of this repository is it or below it (each is
+`nroot.@` another name, or below one), so it is disjoint from theirs (`ndot_ne_disjoint`). -/
+def grpcConnN : Namespace := nroot .@ "grpcConn"
+
+/-- **The ghost names of a client connection** (#81 group D, 2026-12-03; `grpcConn`, `InvDial.lean`):
+`fresh`, `NewClient`'s token (`dghostVar fresh (own 1) ()` while the connection is not handed out,
+`grpcConnFresh`; `discard` once released, held by `grpcConn`, and by the closed connection's state:
+closing needs it, so a holder of the token knows the connection is open); `creds`, the saved contract
+of the connection's one per-RPC credential (`credsYieldRaw`); `wrap`, the current resolver wrapper,
+halves in `cc.mu`'s and `cc.idleMu`'s invariants. -/
+structure GrpcConnNames where
+  fresh : GName
+  creds : GName
+  wrap : GName
+
+/-- The namespace of a connection's pin (`grpcConnPin`): below `grpcConnN`, one per pair of names. -/
+def grpcConnPinN (γ : GrpcConnNames) : Namespace := ndot (ndot (ndot grpcConnN "pin") γ.fresh) γ.creds
+
+/-- **The ghost names `γ` are the connection `conn`'s** (persistent; #81 group D, 2026-12-03): an
+invariant, in a namespace of `γ`'s own, holding three quarters of `conn`'s `target` field (read-only
+from `NewClient` on; the last quarter is `grpcConn`'s `↦□`). Two pins of one connection at names
+whose namespaces are disjoint cannot both be opened (a field's fractions sum to at most one), so the
+names a fact of `conn` carries are the dial's: what carries the credentials' contract `Q`, a saved
+predicate whose agreement is under `▷`, from the dial to an attempt's `credsYield` (`connCredsOk`,
+which opens `↑grpcConnN`). Perennial's Go heap has no per-location ghost names (`meta`); this is the
+substitute. -/
+def grpcConnPin (conn : Loc) (γ : GrpcConnNames) : IProp GF :=
+  inv (grpcConnPinN γ) iprop(∃ t : GoString,
+    structFieldRef google_golang_org.grpc.ClientConn go!"target" conn ↦{DFrac.own Qp.threeQuarters} t)
+
+/-- **The metadata of a credentials' map** (`credsMapIs`'s form): none for no map, else each key with
+its one value. A countable code of the metadata the per-RPC credentials return, so that their contract
+can be saved (`savedPredOwn` needs a countable domain; `GrpcMd` is not). -/
+def credsMdOf (c : Option (GMap GoString GoString)) : GrpcMd :=
+  c.map fun m k => (m !! k).map fun v => [v]
+
 /-- **The per-RPC credentials of the connection `conn` returned the metadata `cm` to an attempt**
-(raw, opaque; in the end state a definition over `grpcConn`'s ghost record of the credentials'
-outputs): `none` if it has none or they returned none; what is known of `cm` is the
-credentials' contract at the dial (`grpc.NewClient`'s `connCredsOk`). Trusted text with no law. Its
-signature carries the heap's instance (`hG`), which its definition over `grpcConn`'s ghost state will
-need. -/
-opaque credsYieldRaw (conn : Loc) (cm : GrpcMd) : IProp GF := iprop(True)
+(raw; #81 group D, 2026-12-03, a definition; until then an opaque): the connection's options
+(`conn.dopts`, read-only from `NewClient` on) have the credentials `pcs` (read-only), and:
+* with none, `cm = none`: read off the read-only slice alone, with no invariant and no step (the
+  plain no-credential arm of `connCredsOk`, #81 7368049516);
+* with one, `cm` is the code `c`'s metadata, and `□ Q c` holds for the predicate `Q` saved at the
+  connection's names (`grpcConnPin`): the dial's contract `fun c => Q₀ (credsMdOf c)` (`grpcConn`), as
+  the attempt read it off the connection when the credentials returned `c` (`perRPCCredsOk`);
+* with more, nothing is stated. -/
+def credsYieldRaw (conn : Loc) (cm : GrpcMd) : IProp GF :=
+  iprop(∃ (d : google_golang_org.grpc.dialOptions) (pcs : List GoInterface),
+    structFieldRef google_golang_org.grpc.ClientConn go!"dopts" conn ↦□ d ∗
+    d.copts'.PerRPCCredentials' ↦*□ pcs ∗
+    (⌜pcs = [] ∧ cm = none⌝ ∨
+      (⌜pcs.length = 1⌝ ∗ ∃ (γ : GrpcConnNames) (c : Option (GMap GoString GoString))
+          (Q : Option (GMap GoString GoString) → IProp GF),
+        ⌜cm = credsMdOf c⌝ ∗ grpcConnPin conn γ ∗ savedPredOwn γ.creds DFrac.discard Q ∗ □ Q c) ∨
+      ⌜2 ≤ pcs.length⌝))
+
+instance credsYieldRaw_persistent (conn : Loc) (cm : GrpcMd) :
+    Persistent (credsYieldRaw (GF := GF) conn cm) := by
+  unfold credsYieldRaw grpcConnPin; infer_instance
 
 /-- **The per-RPC credentials of `conn` returned `cm` to an attempt** (persistent by construction). -/
 def credsYield (conn : Loc) (cm : GrpcMd) : IProp GF := iprop(□ credsYieldRaw conn cm)
@@ -616,11 +673,13 @@ instance streamAttemptMd_persistent (conn : Loc) (F : GrpcMd → GrpcMd → Prop
     Persistent (streamAttemptMd (GF := GF) conn F om md) := by
   unfold streamAttemptMd; infer_instance
 
-include hG in
-/-- The raw fact behind `grpcConnClosed` (opaque, interim: made only by `ClientConn.Close`'s axiom,
-`Spec/google_golang_org/grpc/ClientConn__Close.lean`; S2d's proof of `Close` over the model defines it
-from the connection's state, which its signature's heap instance, `hG`, will need). -/
-opaque grpcConnClosedRaw (conn : Loc) : IProp GF := iprop(True)
+/-- The raw fact behind `grpcConnClosed` (#81 group D, 2026-12-03, a definition; until then an opaque
+made only by `ClientConn.Close`'s axiom): the connection's `streams` field holds `nil`, read-only.
+`Close` sets it to `nil` under `cc.mu` and nothing sets it again (`NewClient` alone makes the map), so
+`cc.mu`'s invariant (`grpcConn`) persists it there; a holder of the lock then reads `nil` by agreement.
+Physical, with no ghost name: it needs no pin to the connection. -/
+def grpcConnClosedRaw (conn : Loc) : IProp GF :=
+  iprop(structFieldRef google_golang_org.grpc.ClientConn go!"streams" conn ↦□ (zero_val GoMap))
 
 /-- **The connection `conn` is closed** (persistent; grpc-trusted-T, T8, 2026-11-24): a
 `conn.Close()` returned. Closing is for good: grpc-go v1.84 `ClientConn.Close` cancels `cc.ctx` and
@@ -876,11 +935,19 @@ instance perRPCCredsOk_persistent (pc : GoInterface) (Ok : IProp GF → Prop) (Q
 /-- **What the per-RPC credentials `pcs` of the connection `conn` returned to its attempts**
 (persistent; the auth plan's C1, 2026-10-28; `grpc.NewClient`'s post, from the credentials'
 contract at the dial, `perRPCCredsOk`): with no credentials, nothing (`none`); with one, metadata
-meeting `Q`; with more, nothing is stated. -/
+meeting `Q`, after an update opening the connection's invariant (`grpcConnN`) and a step; with more,
+nothing is stated. (#81 group D, decision (A+), 2026-12-03, ledger "`grpc.NewClient`'s `connCredsOk`
+is unprovable as a plain wand": the one-credential arm was the plain, later-free
+`□ ∀ cm, credsYield conn cm -∗ □ Q cm`, unprovable over any definition of `credsYield`: the dial's
+`Q` is carried from the connection's ghost state, a saved proposition, whose agreement is under `▷`,
+under a ghost name pinned to the connection only by opening its invariant. The no-credential arm
+stays a plain wand: `credsYield` there is pinned by the connection's read-only credentials slice, a
+points-to whose agreement needs neither, and a handler's pure precondition reads it (the grpc
+driver's `meta`, at no credentials).) -/
 def connCredsOk (conn : Loc) (pcs : List GoInterface) (Q : GrpcMd → IProp GF) : IProp GF :=
   match pcs with
   | [] => iprop(□ ∀ cm, credsYield conn cm -∗ ⌜cm = none⌝)
-  | [_] => iprop(□ ∀ cm, credsYield conn cm -∗ □ Q cm)
+  | [_] => iprop(□ ∀ cm, credsYield conn cm ={↑grpcConnN}=∗ ▷ □ Q cm)
   | _ => iprop(True)
 
 instance connCredsOk_persistent (conn : Loc) (pcs : List GoInterface) (Q : GrpcMd → IProp GF) :

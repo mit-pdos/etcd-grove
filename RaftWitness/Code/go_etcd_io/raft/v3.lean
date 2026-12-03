@@ -933,7 +933,7 @@ noncomputable def raftLog.maybeAppend.impl [GooseExts] [GoGlobalContext] : val :
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
   (Let "$a0" (Let "$s" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))))) (App (Val (GoInstruction (StructFieldRef logSlice.ty go!"entries"))) (Var "a")))
-  (App (Val (GoInstruction (Slice (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))))) (Pair (Pair (Var "$s") (App (Val (GoInstruction (GoOp GoSub go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "ci")) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "offset"))))) (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))]))) (Val #())) (Var "$s")))))
+  (App (Val (GoInstruction (Slice (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))))) (Pair (Pair (Var "$s") (App (Val (GoInstruction (Convert go.uint64 go.int))) (App (Val (GoInstruction (GoOp GoSub go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "ci")) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "offset")))))) (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))]))) (Val #())) (Var "$s")))))
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType raftLog.ty) go!"append"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType raftLog.ty)))) (Var "l"))) (Var "$a0"))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt go.uint64))) (Pair (App (Val (GoInstruction (GoOp GoSub go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "ci")) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "offset")))) (App (Val (GoInstruction (Convert go.int go.uint64))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))))) (App (Val (GoInstruction (StructFieldRef logSlice.ty go!"entries"))) (Var "a")))
   (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))]))) (Val #())) (Var "$a0")))))))
@@ -3173,7 +3173,7 @@ noncomputable def unstable.slice.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "lo" (App (Val (GoInstruction (GoAlloc go.uint64))) (Var "lo"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$s" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))))) (App (Val (GoInstruction (StructFieldRef unstable.ty go!"entries"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType unstable.ty)))) (Var "u"))))
-  (App (Val (GoInstruction (FullSlice (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))))) (Pair (Pair (Pair (Var "$s") (App (Val (GoInstruction (GoOp GoSub go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "lo")) (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef unstable.ty go!"offset"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType unstable.ty)))) (Var "u"))))))) (App (Val (GoInstruction (GoOp GoSub go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "hi")) (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef unstable.ty go!"offset"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType unstable.ty)))) (Var "u"))))))) (App (Val (GoInstruction (GoOp GoSub go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "hi")) (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef unstable.ty go!"offset"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType unstable.ty)))) (Var "u")))))))))
+  (App (Val (GoInstruction (FullSlice (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))))) (Pair (Pair (Pair (Var "$s") (App (Val (GoInstruction (Convert go.uint64 go.int))) (App (Val (GoInstruction (GoOp GoSub go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "lo")) (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef unstable.ty go!"offset"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType unstable.ty)))) (Var "u")))))))) (App (Val (GoInstruction (Convert go.uint64 go.int))) (App (Val (GoInstruction (GoOp GoSub go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "hi")) (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef unstable.ty go!"offset"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType unstable.ty)))) (Var "u")))))))) (App (Val (GoInstruction (Convert go.uint64 go.int))) (App (Val (GoInstruction (GoOp GoSub go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "hi")) (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef unstable.ty go!"offset"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType unstable.ty)))) (Var "u"))))))))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -10686,11 +10686,11 @@ noncomputable def readOnly.maybeAdvance.impl [GooseExts] [GoGlobalContext] : val
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$s" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType readIndexRequest.ty))))) (App (Val (GoInstruction (StructFieldRef readOnly.ty go!"unconfirmedReads"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType readOnly.ty)))) (Var "ro"))))
-  (App (Val (GoInstruction (Slice (go.GoType.SliceType (go.GoType.PointerType readIndexRequest.ty))))) (Pair (Pair (Var "$s") (Val #(W64 0))) (App (Val (GoInstruction (GoOp GoSub go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "newConfirmedReads")) (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef readOnly.ty go!"confirmedReads"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType readOnly.ty)))) (Var "ro")))))))))
+  (App (Val (GoInstruction (Slice (go.GoType.SliceType (go.GoType.PointerType readIndexRequest.ty))))) (Pair (Pair (Var "$s") (Val #(W64 0))) (App (Val (GoInstruction (Convert go.uint64 go.int))) (App (Val (GoInstruction (GoOp GoSub go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "newConfirmedReads")) (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef readOnly.ty go!"confirmedReads"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType readOnly.ty)))) (Var "ro"))))))))))
   (Let "readStates" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType (go.GoType.PointerType readIndexRequest.ty))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType (go.GoType.PointerType readIndexRequest.ty))))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$s" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType readIndexRequest.ty))))) (App (Val (GoInstruction (StructFieldRef readOnly.ty go!"unconfirmedReads"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType readOnly.ty)))) (Var "ro"))))
-  (App (Val (GoInstruction (Slice (go.GoType.SliceType (go.GoType.PointerType readIndexRequest.ty))))) (Pair (Pair (Var "$s") (App (Val (GoInstruction (GoOp GoSub go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "newConfirmedReads")) (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef readOnly.ty go!"confirmedReads"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType readOnly.ty)))) (Var "ro"))))))) (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType (go.GoType.PointerType readIndexRequest.ty))]))) (Val #())) (Var "$s")))))
+  (App (Val (GoInstruction (Slice (go.GoType.SliceType (go.GoType.PointerType readIndexRequest.ty))))) (Pair (Pair (Var "$s") (App (Val (GoInstruction (Convert go.uint64 go.int))) (App (Val (GoInstruction (GoOp GoSub go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "newConfirmedReads")) (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef readOnly.ty go!"confirmedReads"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType readOnly.ty)))) (Var "ro")))))))) (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType (go.GoType.PointerType readIndexRequest.ty))]))) (Val #())) (Var "$s")))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "newConfirmedReads"))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -11209,7 +11209,7 @@ noncomputable def MemoryStorage.Entries.impl [GooseExts] [GoGlobalContext] : val
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (Let "$s" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))))) (App (Val (GoInstruction (StructFieldRef MemoryStorage.ty go!"ents"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType MemoryStorage.ty)))) (Var "ms"))))
-  (App (Val (GoInstruction (Slice (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))))) (Pair (Pair (Var "$s") (App (Val (GoInstruction (GoOp GoSub go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "lo")) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "offset"))))) (App (Val (GoInstruction (GoOp GoSub go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "hi")) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "offset")))))))
+  (App (Val (GoInstruction (Slice (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))))) (Pair (Pair (Var "$s") (App (Val (GoInstruction (Convert go.uint64 go.int))) (App (Val (GoInstruction (GoOp GoSub go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "lo")) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "offset")))))) (App (Val (GoInstruction (Convert go.uint64 go.int))) (App (Val (GoInstruction (GoOp GoSub go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "hi")) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "offset"))))))))
   (Let "$a1" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "maxSize"))
   (App (App (App (Val (GoInstruction (FuncResolve limitSize []))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (Let "ents" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))))) (Val #())))
@@ -11680,8 +11680,8 @@ noncomputable def MemoryStorage.Compact.impl [GooseExts] [GoGlobalContext] : val
   (Let "$r0" (App (Val (GoInstruction (GoOp GoSub go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "compactIndex")) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "offset"))))
   (Let "i" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (App (App (Val (GoInstruction (FuncResolve go.make3 [(go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))]))) (Val #())) (Val #(W64 1))) (App (Val (GoInstruction (GoOp GoSub go.uint64))) (Pair (App (Val (GoInstruction (Convert go.int go.uint64))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))))) (App (Val (GoInstruction (StructFieldRef MemoryStorage.ty go!"ents"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType MemoryStorage.ty)))) (Var "ms"))))
-  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))]))) (Val #())) (Var "$a0")))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "i")))))
+  (Let "$r0" (App (App (App (Val (GoInstruction (FuncResolve go.make3 [(go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))]))) (Val #())) (Val #(W64 1))) (App (Val (GoInstruction (Convert go.uint64 go.int))) (App (Val (GoInstruction (GoOp GoSub go.uint64))) (Pair (App (Val (GoInstruction (Convert go.int go.uint64))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))))) (App (Val (GoInstruction (StructFieldRef MemoryStorage.ty go!"ents"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType MemoryStorage.ty)))) (Var "ms"))))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))]))) (Val #())) (Var "$a0")))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "i"))))))
   (Let "ents" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))) (Let "$v0" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty) go!"GetIndex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty)))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))))) (App (Val (GoInstruction (StructFieldRef MemoryStorage.ty go!"ents"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType MemoryStorage.ty)))) (Var "ms")))) (App (Val (GoInstruction (Convert go.uint64 go.int))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "i"))))))) (Val #())))
@@ -11691,7 +11691,7 @@ noncomputable def MemoryStorage.Compact.impl [GooseExts] [GoGlobalContext] : val
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))))) (Var "ents"))
   (Let "$a1" (Let "$s" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))))) (App (Val (GoInstruction (StructFieldRef MemoryStorage.ty go!"ents"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType MemoryStorage.ty)))) (Var "ms"))))
-  (App (Val (GoInstruction (Slice (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))))) (Pair (Pair (Var "$s") (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "i")) (Val #(W64 1))))) (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))]))) (Val #())) (Var "$s")))))
+  (App (Val (GoInstruction (Slice (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))))) (Pair (Pair (Var "$s") (App (Val (GoInstruction (Convert go.uint64 go.int))) (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "i")) (Val #(W64 1)))))) (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))]))) (Val #())) (Var "$s")))))
   (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))]))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))))) (Var "ents"))
@@ -11792,7 +11792,7 @@ noncomputable def MemoryStorage.Append.impl [GooseExts] [GoGlobalContext] : val 
   (If (App (Val (GoInstruction (GoOp GoEquals go.bool))) (Pair (Var "$sw") (App (Val (GoInstruction (GoOp GoGt go.uint64))) (Pair (App (Val (GoInstruction (Convert go.int go.uint64))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))))) (App (Val (GoInstruction (StructFieldRef MemoryStorage.ty go!"ents"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType MemoryStorage.ty)))) (Var "ms"))))
   (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))]))) (Val #())) (Var "$a0")))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "offset"))))))
   (Let "$r0" (Let "$a0" (Let "$s" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))))) (App (Val (GoInstruction (StructFieldRef MemoryStorage.ty go!"ents"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType MemoryStorage.ty)))) (Var "ms"))))
-  (App (Val (GoInstruction (FullSlice (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))))) (Pair (Pair (Pair (Var "$s") (Val #(W64 0))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "offset"))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "offset")))))
+  (App (Val (GoInstruction (FullSlice (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))))) (Pair (Pair (Pair (Var "$s") (Val #(W64 0))) (App (Val (GoInstruction (Convert go.uint64 go.int))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "offset")))) (App (Val (GoInstruction (Convert go.uint64 go.int))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "offset"))))))
   (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))))) (Var "entries"))
   (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))]))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (App (Val doExecute)
@@ -11814,7 +11814,7 @@ noncomputable def MemoryStorage.Append.impl [GooseExts] [GoGlobalContext] : val 
   (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "offset") (Var "$r0")))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "first")) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty) go!"GetIndex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty)))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))))) (Var "entries")) (Val #(W64 0)))))) (Val #())))))
   (Let "$r0" (Let "$s" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))))) (Var "entries"))
-  (App (Val (GoInstruction (Slice (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))))) (Pair (Pair (Var "$s") (App (Val (GoInstruction (GoOp GoSub go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "first")) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty) go!"GetIndex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty)))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))))) (Var "entries")) (Val #(W64 0)))))) (Val #()))))) (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))]))) (Val #())) (Var "$s")))))
+  (App (Val (GoInstruction (Slice (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))))) (Pair (Pair (Var "$s") (App (Val (GoInstruction (Convert go.uint64 go.int))) (App (Val (GoInstruction (GoOp GoSub go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "first")) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty) go!"GetIndex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty)))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))))) (Var "entries")) (Val #(W64 0)))))) (Val #())))))) (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))]))) (Val #())) (Var "$s")))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))))) (Pair (Var "entries") (Var "$r0")))))
   (App (Val doExecute)
@@ -14677,8 +14677,8 @@ class Ready.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSe
   set_MustSync : ∀ (x : Ready) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet Ready.underlying go!"MustSync") (PairV #x #y) (Val #(({ x with MustSync' := y } : Ready)))
   get_WitnessMessages : ∀ (x : Ready), go.IsGoStepPureDetTagged under (StructFieldGet Ready.underlying go!"WitnessMessages") #x (Val #(x.WitnessMessages'))
   set_WitnessMessages : ∀ (x : Ready) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet Ready.underlying go!"WitnessMessages") (PairV #x #y) (Val #(({ x with WitnessMessages' := y } : Ready)))
-  method_set : go.MethodSetIs Ready.ty [(go!"Descriptor", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.int)]))), (go!"GetCommit", (some (go.signature.Signature [] false [go.uint64]))), (go!"GetTerm", (some (go.signature.Signature [] false [go.uint64]))), (go!"GetVote", (some (go.signature.Signature [] false [go.uint64]))), (go!"ProtoMessage", (some (go.signature.Signature [] false []))), (go!"ProtoReflect", (some (go.signature.Signature [] false [(go.GoType.Named go!"google.golang.org/protobuf/reflect/protoreflect.Message" [])]))), (go!"Reset", (some (go.signature.Signature [] false []))), (go!"String", (some (go.signature.Signature [] false [go.string]))), (go!"go.etcd.io/raft/v3.equal", (some (go.signature.Signature [(go.GoType.PointerType SoftState.ty)] false [go.bool])))]
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType Ready.ty) [(go!"Descriptor", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.int)]))), (go!"GetCommit", (some (go.signature.Signature [] false [go.uint64]))), (go!"GetTerm", (some (go.signature.Signature [] false [go.uint64]))), (go!"GetVote", (some (go.signature.Signature [] false [go.uint64]))), (go!"ProtoMessage", (some (go.signature.Signature [] false []))), (go!"ProtoReflect", (some (go.signature.Signature [] false [(go.GoType.Named go!"google.golang.org/protobuf/reflect/protoreflect.Message" [])]))), (go!"Reset", (some (go.signature.Signature [] false []))), (go!"String", (some (go.signature.Signature [] false [go.string]))), (go!"go.etcd.io/raft/v3.equal", (some (go.signature.Signature [(go.GoType.PointerType SoftState.ty)] false [go.bool])))]
+  method_set : go.MethodSetIs Ready.ty [(go!"Descriptor", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.int)]))), (go!"GetCommit", (some (go.signature.Signature [] false [go.uint64]))), (go!"GetTerm", (some (go.signature.Signature [] false [go.uint64]))), (go!"GetVote", (some (go.signature.Signature [] false [go.uint64]))), (go!"PbModelAppend", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.bool] false [(go.GoType.SliceType go.byte), go.error]))), (go!"PbModelClone", (some (go.signature.Signature [] false [(go.GoType.InterfaceType [])]))), (go!"PbModelDecode", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.uint64] false [go.bool]))), (go!"PbModelDecodeField", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.uint64, go.uint64, go.uint64] false [go.uint64, go.bool]))), (go!"PbModelIsInit", (some (go.signature.Signature [] false [go.bool]))), (go!"PbModelIsNil", (some (go.signature.Signature [] false [go.bool]))), (go!"PbModelMerge", (some (go.signature.Signature [(go.GoType.InterfaceType [])] false [go.bool]))), (go!"PbModelMergeFrom", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)] false []))), (go!"PbModelReset", (some (go.signature.Signature [] false []))), (go!"PbModelSelf", (some (go.signature.Signature [] false [(go.GoType.InterfaceType [])]))), (go!"PbModelSize", (some (go.signature.Signature [go.bool] false [go.int]))), (go!"PbModelUnmarshal", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.error]))), (go!"ProtoMessage", (some (go.signature.Signature [] false []))), (go!"ProtoReflect", (some (go.signature.Signature [] false [(go.GoType.Named go!"google.golang.org/protobuf/reflect/protoreflect.Message" [])]))), (go!"Reset", (some (go.signature.Signature [] false []))), (go!"String", (some (go.signature.Signature [] false [go.string]))), (go!"go.etcd.io/raft/v3.equal", (some (go.signature.Signature [(go.GoType.PointerType SoftState.ty)] false [go.bool])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType Ready.ty) [(go!"Descriptor", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.int)]))), (go!"GetCommit", (some (go.signature.Signature [] false [go.uint64]))), (go!"GetTerm", (some (go.signature.Signature [] false [go.uint64]))), (go!"GetVote", (some (go.signature.Signature [] false [go.uint64]))), (go!"PbModelAppend", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.bool] false [(go.GoType.SliceType go.byte), go.error]))), (go!"PbModelClone", (some (go.signature.Signature [] false [(go.GoType.InterfaceType [])]))), (go!"PbModelDecode", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.uint64] false [go.bool]))), (go!"PbModelDecodeField", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.uint64, go.uint64, go.uint64] false [go.uint64, go.bool]))), (go!"PbModelIsInit", (some (go.signature.Signature [] false [go.bool]))), (go!"PbModelIsNil", (some (go.signature.Signature [] false [go.bool]))), (go!"PbModelMerge", (some (go.signature.Signature [(go.GoType.InterfaceType [])] false [go.bool]))), (go!"PbModelMergeFrom", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)] false []))), (go!"PbModelReset", (some (go.signature.Signature [] false []))), (go!"PbModelSelf", (some (go.signature.Signature [] false [(go.GoType.InterfaceType [])]))), (go!"PbModelSize", (some (go.signature.Signature [go.bool] false [go.int]))), (go!"PbModelUnmarshal", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.error]))), (go!"ProtoMessage", (some (go.signature.Signature [] false []))), (go!"ProtoReflect", (some (go.signature.Signature [] false [(go.GoType.Named go!"google.golang.org/protobuf/reflect/protoreflect.Message" [])]))), (go!"Reset", (some (go.signature.Signature [] false []))), (go!"String", (some (go.signature.Signature [] false [go.string]))), (go!"go.etcd.io/raft/v3.equal", (some (go.signature.Signature [(go.GoType.PointerType SoftState.ty)] false [go.bool])))]
   Descriptor_unfold : MethodUnfold Ready.ty go!"Descriptor" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"Descriptor"))) (App (Val (GoInstruction (StructFieldGet Ready.ty go!"HardState"))) (Var "$r"))))
   GetCommit_unfold : MethodUnfold Ready.ty go!"GetCommit" (LamV "$r"
@@ -14687,6 +14687,30 @@ class Ready.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSe
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"GetTerm"))) (App (Val (GoInstruction (StructFieldGet Ready.ty go!"HardState"))) (Var "$r"))))
   GetVote_unfold : MethodUnfold Ready.ty go!"GetVote" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"GetVote"))) (App (Val (GoInstruction (StructFieldGet Ready.ty go!"HardState"))) (Var "$r"))))
+  PbModelAppend_unfold : MethodUnfold Ready.ty go!"PbModelAppend" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"PbModelAppend"))) (App (Val (GoInstruction (StructFieldGet Ready.ty go!"HardState"))) (Var "$r"))))
+  PbModelClone_unfold : MethodUnfold Ready.ty go!"PbModelClone" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"PbModelClone"))) (App (Val (GoInstruction (StructFieldGet Ready.ty go!"HardState"))) (Var "$r"))))
+  PbModelDecode_unfold : MethodUnfold Ready.ty go!"PbModelDecode" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"PbModelDecode"))) (App (Val (GoInstruction (StructFieldGet Ready.ty go!"HardState"))) (Var "$r"))))
+  PbModelDecodeField_unfold : MethodUnfold Ready.ty go!"PbModelDecodeField" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"PbModelDecodeField"))) (App (Val (GoInstruction (StructFieldGet Ready.ty go!"HardState"))) (Var "$r"))))
+  PbModelIsInit_unfold : MethodUnfold Ready.ty go!"PbModelIsInit" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"PbModelIsInit"))) (App (Val (GoInstruction (StructFieldGet Ready.ty go!"HardState"))) (Var "$r"))))
+  PbModelIsNil_unfold : MethodUnfold Ready.ty go!"PbModelIsNil" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"PbModelIsNil"))) (App (Val (GoInstruction (StructFieldGet Ready.ty go!"HardState"))) (Var "$r"))))
+  PbModelMerge_unfold : MethodUnfold Ready.ty go!"PbModelMerge" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"PbModelMerge"))) (App (Val (GoInstruction (StructFieldGet Ready.ty go!"HardState"))) (Var "$r"))))
+  PbModelMergeFrom_unfold : MethodUnfold Ready.ty go!"PbModelMergeFrom" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"PbModelMergeFrom"))) (App (Val (GoInstruction (StructFieldGet Ready.ty go!"HardState"))) (Var "$r"))))
+  PbModelReset_unfold : MethodUnfold Ready.ty go!"PbModelReset" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"PbModelReset"))) (App (Val (GoInstruction (StructFieldGet Ready.ty go!"HardState"))) (Var "$r"))))
+  PbModelSelf_unfold : MethodUnfold Ready.ty go!"PbModelSelf" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"PbModelSelf"))) (App (Val (GoInstruction (StructFieldGet Ready.ty go!"HardState"))) (Var "$r"))))
+  PbModelSize_unfold : MethodUnfold Ready.ty go!"PbModelSize" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"PbModelSize"))) (App (Val (GoInstruction (StructFieldGet Ready.ty go!"HardState"))) (Var "$r"))))
+  PbModelUnmarshal_unfold : MethodUnfold Ready.ty go!"PbModelUnmarshal" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"PbModelUnmarshal"))) (App (Val (GoInstruction (StructFieldGet Ready.ty go!"HardState"))) (Var "$r"))))
   ProtoMessage_unfold : MethodUnfold Ready.ty go!"ProtoMessage" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"ProtoMessage"))) (App (Val (GoInstruction (StructFieldGet Ready.ty go!"HardState"))) (Var "$r"))))
   ProtoReflect_unfold : MethodUnfold Ready.ty go!"ProtoReflect" (LamV "$r"
@@ -14705,6 +14729,30 @@ class Ready.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSe
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"GetTerm"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (App (Val (GoInstruction (StructFieldRef Ready.ty go!"HardState"))) (Var "$r")))))
   ptr_GetVote_unfold : MethodUnfold (go.GoType.PointerType Ready.ty) go!"GetVote" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"GetVote"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (App (Val (GoInstruction (StructFieldRef Ready.ty go!"HardState"))) (Var "$r")))))
+  ptr_PbModelAppend_unfold : MethodUnfold (go.GoType.PointerType Ready.ty) go!"PbModelAppend" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"PbModelAppend"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (App (Val (GoInstruction (StructFieldRef Ready.ty go!"HardState"))) (Var "$r")))))
+  ptr_PbModelClone_unfold : MethodUnfold (go.GoType.PointerType Ready.ty) go!"PbModelClone" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"PbModelClone"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (App (Val (GoInstruction (StructFieldRef Ready.ty go!"HardState"))) (Var "$r")))))
+  ptr_PbModelDecode_unfold : MethodUnfold (go.GoType.PointerType Ready.ty) go!"PbModelDecode" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"PbModelDecode"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (App (Val (GoInstruction (StructFieldRef Ready.ty go!"HardState"))) (Var "$r")))))
+  ptr_PbModelDecodeField_unfold : MethodUnfold (go.GoType.PointerType Ready.ty) go!"PbModelDecodeField" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"PbModelDecodeField"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (App (Val (GoInstruction (StructFieldRef Ready.ty go!"HardState"))) (Var "$r")))))
+  ptr_PbModelIsInit_unfold : MethodUnfold (go.GoType.PointerType Ready.ty) go!"PbModelIsInit" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"PbModelIsInit"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (App (Val (GoInstruction (StructFieldRef Ready.ty go!"HardState"))) (Var "$r")))))
+  ptr_PbModelIsNil_unfold : MethodUnfold (go.GoType.PointerType Ready.ty) go!"PbModelIsNil" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"PbModelIsNil"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (App (Val (GoInstruction (StructFieldRef Ready.ty go!"HardState"))) (Var "$r")))))
+  ptr_PbModelMerge_unfold : MethodUnfold (go.GoType.PointerType Ready.ty) go!"PbModelMerge" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"PbModelMerge"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (App (Val (GoInstruction (StructFieldRef Ready.ty go!"HardState"))) (Var "$r")))))
+  ptr_PbModelMergeFrom_unfold : MethodUnfold (go.GoType.PointerType Ready.ty) go!"PbModelMergeFrom" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"PbModelMergeFrom"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (App (Val (GoInstruction (StructFieldRef Ready.ty go!"HardState"))) (Var "$r")))))
+  ptr_PbModelReset_unfold : MethodUnfold (go.GoType.PointerType Ready.ty) go!"PbModelReset" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"PbModelReset"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (App (Val (GoInstruction (StructFieldRef Ready.ty go!"HardState"))) (Var "$r")))))
+  ptr_PbModelSelf_unfold : MethodUnfold (go.GoType.PointerType Ready.ty) go!"PbModelSelf" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"PbModelSelf"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (App (Val (GoInstruction (StructFieldRef Ready.ty go!"HardState"))) (Var "$r")))))
+  ptr_PbModelSize_unfold : MethodUnfold (go.GoType.PointerType Ready.ty) go!"PbModelSize" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"PbModelSize"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (App (Val (GoInstruction (StructFieldRef Ready.ty go!"HardState"))) (Var "$r")))))
+  ptr_PbModelUnmarshal_unfold : MethodUnfold (go.GoType.PointerType Ready.ty) go!"PbModelUnmarshal" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"PbModelUnmarshal"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (App (Val (GoInstruction (StructFieldRef Ready.ty go!"HardState"))) (Var "$r")))))
   ptr_ProtoMessage_unfold : MethodUnfold (go.GoType.PointerType Ready.ty) go!"ProtoMessage" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"ProtoMessage"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (App (Val (GoInstruction (StructFieldRef Ready.ty go!"HardState"))) (Var "$r")))))
   ptr_ProtoReflect_unfold : MethodUnfold (go.GoType.PointerType Ready.ty) go!"ProtoReflect" (LamV "$r"
@@ -14742,6 +14790,18 @@ attribute [instance] Ready.TypeAssumptions.type_repr
   Ready.TypeAssumptions.GetCommit_unfold
   Ready.TypeAssumptions.GetTerm_unfold
   Ready.TypeAssumptions.GetVote_unfold
+  Ready.TypeAssumptions.PbModelAppend_unfold
+  Ready.TypeAssumptions.PbModelClone_unfold
+  Ready.TypeAssumptions.PbModelDecode_unfold
+  Ready.TypeAssumptions.PbModelDecodeField_unfold
+  Ready.TypeAssumptions.PbModelIsInit_unfold
+  Ready.TypeAssumptions.PbModelIsNil_unfold
+  Ready.TypeAssumptions.PbModelMerge_unfold
+  Ready.TypeAssumptions.PbModelMergeFrom_unfold
+  Ready.TypeAssumptions.PbModelReset_unfold
+  Ready.TypeAssumptions.PbModelSelf_unfold
+  Ready.TypeAssumptions.PbModelSize_unfold
+  Ready.TypeAssumptions.PbModelUnmarshal_unfold
   Ready.TypeAssumptions.ProtoMessage_unfold
   Ready.TypeAssumptions.ProtoReflect_unfold
   Ready.TypeAssumptions.Reset_unfold
@@ -14751,6 +14811,18 @@ attribute [instance] Ready.TypeAssumptions.type_repr
   Ready.TypeAssumptions.ptr_GetCommit_unfold
   Ready.TypeAssumptions.ptr_GetTerm_unfold
   Ready.TypeAssumptions.ptr_GetVote_unfold
+  Ready.TypeAssumptions.ptr_PbModelAppend_unfold
+  Ready.TypeAssumptions.ptr_PbModelClone_unfold
+  Ready.TypeAssumptions.ptr_PbModelDecode_unfold
+  Ready.TypeAssumptions.ptr_PbModelDecodeField_unfold
+  Ready.TypeAssumptions.ptr_PbModelIsInit_unfold
+  Ready.TypeAssumptions.ptr_PbModelIsNil_unfold
+  Ready.TypeAssumptions.ptr_PbModelMerge_unfold
+  Ready.TypeAssumptions.ptr_PbModelMergeFrom_unfold
+  Ready.TypeAssumptions.ptr_PbModelReset_unfold
+  Ready.TypeAssumptions.ptr_PbModelSelf_unfold
+  Ready.TypeAssumptions.ptr_PbModelSize_unfold
+  Ready.TypeAssumptions.ptr_PbModelUnmarshal_unfold
   Ready.TypeAssumptions.ptr_ProtoMessage_unfold
   Ready.TypeAssumptions.ptr_ProtoReflect_unfold
   Ready.TypeAssumptions.ptr_Reset_unfold
@@ -15995,8 +16067,8 @@ class BasicStatus.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext]
   set_Applied : ∀ (x : BasicStatus) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet BasicStatus.underlying go!"Applied") (PairV #x #y) (Val #(({ x with Applied' := y } : BasicStatus)))
   get_LeadTransferee : ∀ (x : BasicStatus), go.IsGoStepPureDetTagged under (StructFieldGet BasicStatus.underlying go!"LeadTransferee") #x (Val #(x.LeadTransferee'))
   set_LeadTransferee : ∀ (x : BasicStatus) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet BasicStatus.underlying go!"LeadTransferee") (PairV #x #y) (Val #(({ x with LeadTransferee' := y } : BasicStatus)))
-  method_set : go.MethodSetIs BasicStatus.ty [(go!"Descriptor", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.int)]))), (go!"GetCommit", (some (go.signature.Signature [] false [go.uint64]))), (go!"GetTerm", (some (go.signature.Signature [] false [go.uint64]))), (go!"GetVote", (some (go.signature.Signature [] false [go.uint64]))), (go!"ProtoMessage", (some (go.signature.Signature [] false []))), (go!"ProtoReflect", (some (go.signature.Signature [] false [(go.GoType.Named go!"google.golang.org/protobuf/reflect/protoreflect.Message" [])]))), (go!"Reset", (some (go.signature.Signature [] false []))), (go!"String", (some (go.signature.Signature [] false [go.string])))]
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType BasicStatus.ty) [(go!"Descriptor", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.int)]))), (go!"GetCommit", (some (go.signature.Signature [] false [go.uint64]))), (go!"GetTerm", (some (go.signature.Signature [] false [go.uint64]))), (go!"GetVote", (some (go.signature.Signature [] false [go.uint64]))), (go!"ProtoMessage", (some (go.signature.Signature [] false []))), (go!"ProtoReflect", (some (go.signature.Signature [] false [(go.GoType.Named go!"google.golang.org/protobuf/reflect/protoreflect.Message" [])]))), (go!"Reset", (some (go.signature.Signature [] false []))), (go!"String", (some (go.signature.Signature [] false [go.string]))), (go!"go.etcd.io/raft/v3.equal", (some (go.signature.Signature [(go.GoType.PointerType SoftState.ty)] false [go.bool])))]
+  method_set : go.MethodSetIs BasicStatus.ty [(go!"Descriptor", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.int)]))), (go!"GetCommit", (some (go.signature.Signature [] false [go.uint64]))), (go!"GetTerm", (some (go.signature.Signature [] false [go.uint64]))), (go!"GetVote", (some (go.signature.Signature [] false [go.uint64]))), (go!"PbModelAppend", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.bool] false [(go.GoType.SliceType go.byte), go.error]))), (go!"PbModelClone", (some (go.signature.Signature [] false [(go.GoType.InterfaceType [])]))), (go!"PbModelDecode", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.uint64] false [go.bool]))), (go!"PbModelDecodeField", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.uint64, go.uint64, go.uint64] false [go.uint64, go.bool]))), (go!"PbModelIsInit", (some (go.signature.Signature [] false [go.bool]))), (go!"PbModelIsNil", (some (go.signature.Signature [] false [go.bool]))), (go!"PbModelMerge", (some (go.signature.Signature [(go.GoType.InterfaceType [])] false [go.bool]))), (go!"PbModelMergeFrom", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)] false []))), (go!"PbModelReset", (some (go.signature.Signature [] false []))), (go!"PbModelSelf", (some (go.signature.Signature [] false [(go.GoType.InterfaceType [])]))), (go!"PbModelSize", (some (go.signature.Signature [go.bool] false [go.int]))), (go!"PbModelUnmarshal", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.error]))), (go!"ProtoMessage", (some (go.signature.Signature [] false []))), (go!"ProtoReflect", (some (go.signature.Signature [] false [(go.GoType.Named go!"google.golang.org/protobuf/reflect/protoreflect.Message" [])]))), (go!"Reset", (some (go.signature.Signature [] false []))), (go!"String", (some (go.signature.Signature [] false [go.string])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType BasicStatus.ty) [(go!"Descriptor", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.int)]))), (go!"GetCommit", (some (go.signature.Signature [] false [go.uint64]))), (go!"GetTerm", (some (go.signature.Signature [] false [go.uint64]))), (go!"GetVote", (some (go.signature.Signature [] false [go.uint64]))), (go!"PbModelAppend", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.bool] false [(go.GoType.SliceType go.byte), go.error]))), (go!"PbModelClone", (some (go.signature.Signature [] false [(go.GoType.InterfaceType [])]))), (go!"PbModelDecode", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.uint64] false [go.bool]))), (go!"PbModelDecodeField", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.uint64, go.uint64, go.uint64] false [go.uint64, go.bool]))), (go!"PbModelIsInit", (some (go.signature.Signature [] false [go.bool]))), (go!"PbModelIsNil", (some (go.signature.Signature [] false [go.bool]))), (go!"PbModelMerge", (some (go.signature.Signature [(go.GoType.InterfaceType [])] false [go.bool]))), (go!"PbModelMergeFrom", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)] false []))), (go!"PbModelReset", (some (go.signature.Signature [] false []))), (go!"PbModelSelf", (some (go.signature.Signature [] false [(go.GoType.InterfaceType [])]))), (go!"PbModelSize", (some (go.signature.Signature [go.bool] false [go.int]))), (go!"PbModelUnmarshal", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.error]))), (go!"ProtoMessage", (some (go.signature.Signature [] false []))), (go!"ProtoReflect", (some (go.signature.Signature [] false [(go.GoType.Named go!"google.golang.org/protobuf/reflect/protoreflect.Message" [])]))), (go!"Reset", (some (go.signature.Signature [] false []))), (go!"String", (some (go.signature.Signature [] false [go.string]))), (go!"go.etcd.io/raft/v3.equal", (some (go.signature.Signature [(go.GoType.PointerType SoftState.ty)] false [go.bool])))]
   Descriptor_unfold : MethodUnfold BasicStatus.ty go!"Descriptor" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"Descriptor"))) (App (Val (GoInstruction (StructFieldGet BasicStatus.ty go!"HardState"))) (Var "$r"))))
   GetCommit_unfold : MethodUnfold BasicStatus.ty go!"GetCommit" (LamV "$r"
@@ -16005,6 +16077,30 @@ class BasicStatus.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext]
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"GetTerm"))) (App (Val (GoInstruction (StructFieldGet BasicStatus.ty go!"HardState"))) (Var "$r"))))
   GetVote_unfold : MethodUnfold BasicStatus.ty go!"GetVote" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"GetVote"))) (App (Val (GoInstruction (StructFieldGet BasicStatus.ty go!"HardState"))) (Var "$r"))))
+  PbModelAppend_unfold : MethodUnfold BasicStatus.ty go!"PbModelAppend" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"PbModelAppend"))) (App (Val (GoInstruction (StructFieldGet BasicStatus.ty go!"HardState"))) (Var "$r"))))
+  PbModelClone_unfold : MethodUnfold BasicStatus.ty go!"PbModelClone" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"PbModelClone"))) (App (Val (GoInstruction (StructFieldGet BasicStatus.ty go!"HardState"))) (Var "$r"))))
+  PbModelDecode_unfold : MethodUnfold BasicStatus.ty go!"PbModelDecode" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"PbModelDecode"))) (App (Val (GoInstruction (StructFieldGet BasicStatus.ty go!"HardState"))) (Var "$r"))))
+  PbModelDecodeField_unfold : MethodUnfold BasicStatus.ty go!"PbModelDecodeField" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"PbModelDecodeField"))) (App (Val (GoInstruction (StructFieldGet BasicStatus.ty go!"HardState"))) (Var "$r"))))
+  PbModelIsInit_unfold : MethodUnfold BasicStatus.ty go!"PbModelIsInit" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"PbModelIsInit"))) (App (Val (GoInstruction (StructFieldGet BasicStatus.ty go!"HardState"))) (Var "$r"))))
+  PbModelIsNil_unfold : MethodUnfold BasicStatus.ty go!"PbModelIsNil" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"PbModelIsNil"))) (App (Val (GoInstruction (StructFieldGet BasicStatus.ty go!"HardState"))) (Var "$r"))))
+  PbModelMerge_unfold : MethodUnfold BasicStatus.ty go!"PbModelMerge" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"PbModelMerge"))) (App (Val (GoInstruction (StructFieldGet BasicStatus.ty go!"HardState"))) (Var "$r"))))
+  PbModelMergeFrom_unfold : MethodUnfold BasicStatus.ty go!"PbModelMergeFrom" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"PbModelMergeFrom"))) (App (Val (GoInstruction (StructFieldGet BasicStatus.ty go!"HardState"))) (Var "$r"))))
+  PbModelReset_unfold : MethodUnfold BasicStatus.ty go!"PbModelReset" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"PbModelReset"))) (App (Val (GoInstruction (StructFieldGet BasicStatus.ty go!"HardState"))) (Var "$r"))))
+  PbModelSelf_unfold : MethodUnfold BasicStatus.ty go!"PbModelSelf" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"PbModelSelf"))) (App (Val (GoInstruction (StructFieldGet BasicStatus.ty go!"HardState"))) (Var "$r"))))
+  PbModelSize_unfold : MethodUnfold BasicStatus.ty go!"PbModelSize" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"PbModelSize"))) (App (Val (GoInstruction (StructFieldGet BasicStatus.ty go!"HardState"))) (Var "$r"))))
+  PbModelUnmarshal_unfold : MethodUnfold BasicStatus.ty go!"PbModelUnmarshal" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"PbModelUnmarshal"))) (App (Val (GoInstruction (StructFieldGet BasicStatus.ty go!"HardState"))) (Var "$r"))))
   ProtoMessage_unfold : MethodUnfold BasicStatus.ty go!"ProtoMessage" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"ProtoMessage"))) (App (Val (GoInstruction (StructFieldGet BasicStatus.ty go!"HardState"))) (Var "$r"))))
   ProtoReflect_unfold : MethodUnfold BasicStatus.ty go!"ProtoReflect" (LamV "$r"
@@ -16021,6 +16117,30 @@ class BasicStatus.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext]
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"GetTerm"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (App (Val (GoInstruction (StructFieldRef BasicStatus.ty go!"HardState"))) (Var "$r")))))
   ptr_GetVote_unfold : MethodUnfold (go.GoType.PointerType BasicStatus.ty) go!"GetVote" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"GetVote"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (App (Val (GoInstruction (StructFieldRef BasicStatus.ty go!"HardState"))) (Var "$r")))))
+  ptr_PbModelAppend_unfold : MethodUnfold (go.GoType.PointerType BasicStatus.ty) go!"PbModelAppend" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"PbModelAppend"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (App (Val (GoInstruction (StructFieldRef BasicStatus.ty go!"HardState"))) (Var "$r")))))
+  ptr_PbModelClone_unfold : MethodUnfold (go.GoType.PointerType BasicStatus.ty) go!"PbModelClone" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"PbModelClone"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (App (Val (GoInstruction (StructFieldRef BasicStatus.ty go!"HardState"))) (Var "$r")))))
+  ptr_PbModelDecode_unfold : MethodUnfold (go.GoType.PointerType BasicStatus.ty) go!"PbModelDecode" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"PbModelDecode"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (App (Val (GoInstruction (StructFieldRef BasicStatus.ty go!"HardState"))) (Var "$r")))))
+  ptr_PbModelDecodeField_unfold : MethodUnfold (go.GoType.PointerType BasicStatus.ty) go!"PbModelDecodeField" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"PbModelDecodeField"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (App (Val (GoInstruction (StructFieldRef BasicStatus.ty go!"HardState"))) (Var "$r")))))
+  ptr_PbModelIsInit_unfold : MethodUnfold (go.GoType.PointerType BasicStatus.ty) go!"PbModelIsInit" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"PbModelIsInit"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (App (Val (GoInstruction (StructFieldRef BasicStatus.ty go!"HardState"))) (Var "$r")))))
+  ptr_PbModelIsNil_unfold : MethodUnfold (go.GoType.PointerType BasicStatus.ty) go!"PbModelIsNil" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"PbModelIsNil"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (App (Val (GoInstruction (StructFieldRef BasicStatus.ty go!"HardState"))) (Var "$r")))))
+  ptr_PbModelMerge_unfold : MethodUnfold (go.GoType.PointerType BasicStatus.ty) go!"PbModelMerge" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"PbModelMerge"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (App (Val (GoInstruction (StructFieldRef BasicStatus.ty go!"HardState"))) (Var "$r")))))
+  ptr_PbModelMergeFrom_unfold : MethodUnfold (go.GoType.PointerType BasicStatus.ty) go!"PbModelMergeFrom" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"PbModelMergeFrom"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (App (Val (GoInstruction (StructFieldRef BasicStatus.ty go!"HardState"))) (Var "$r")))))
+  ptr_PbModelReset_unfold : MethodUnfold (go.GoType.PointerType BasicStatus.ty) go!"PbModelReset" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"PbModelReset"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (App (Val (GoInstruction (StructFieldRef BasicStatus.ty go!"HardState"))) (Var "$r")))))
+  ptr_PbModelSelf_unfold : MethodUnfold (go.GoType.PointerType BasicStatus.ty) go!"PbModelSelf" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"PbModelSelf"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (App (Val (GoInstruction (StructFieldRef BasicStatus.ty go!"HardState"))) (Var "$r")))))
+  ptr_PbModelSize_unfold : MethodUnfold (go.GoType.PointerType BasicStatus.ty) go!"PbModelSize" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"PbModelSize"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (App (Val (GoInstruction (StructFieldRef BasicStatus.ty go!"HardState"))) (Var "$r")))))
+  ptr_PbModelUnmarshal_unfold : MethodUnfold (go.GoType.PointerType BasicStatus.ty) go!"PbModelUnmarshal" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"PbModelUnmarshal"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (App (Val (GoInstruction (StructFieldRef BasicStatus.ty go!"HardState"))) (Var "$r")))))
   ptr_ProtoMessage_unfold : MethodUnfold (go.GoType.PointerType BasicStatus.ty) go!"ProtoMessage" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"ProtoMessage"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (App (Val (GoInstruction (StructFieldRef BasicStatus.ty go!"HardState"))) (Var "$r")))))
   ptr_ProtoReflect_unfold : MethodUnfold (go.GoType.PointerType BasicStatus.ty) go!"ProtoReflect" (LamV "$r"
@@ -16050,6 +16170,18 @@ attribute [instance] BasicStatus.TypeAssumptions.type_repr
   BasicStatus.TypeAssumptions.GetCommit_unfold
   BasicStatus.TypeAssumptions.GetTerm_unfold
   BasicStatus.TypeAssumptions.GetVote_unfold
+  BasicStatus.TypeAssumptions.PbModelAppend_unfold
+  BasicStatus.TypeAssumptions.PbModelClone_unfold
+  BasicStatus.TypeAssumptions.PbModelDecode_unfold
+  BasicStatus.TypeAssumptions.PbModelDecodeField_unfold
+  BasicStatus.TypeAssumptions.PbModelIsInit_unfold
+  BasicStatus.TypeAssumptions.PbModelIsNil_unfold
+  BasicStatus.TypeAssumptions.PbModelMerge_unfold
+  BasicStatus.TypeAssumptions.PbModelMergeFrom_unfold
+  BasicStatus.TypeAssumptions.PbModelReset_unfold
+  BasicStatus.TypeAssumptions.PbModelSelf_unfold
+  BasicStatus.TypeAssumptions.PbModelSize_unfold
+  BasicStatus.TypeAssumptions.PbModelUnmarshal_unfold
   BasicStatus.TypeAssumptions.ProtoMessage_unfold
   BasicStatus.TypeAssumptions.ProtoReflect_unfold
   BasicStatus.TypeAssumptions.Reset_unfold
@@ -16058,6 +16190,18 @@ attribute [instance] BasicStatus.TypeAssumptions.type_repr
   BasicStatus.TypeAssumptions.ptr_GetCommit_unfold
   BasicStatus.TypeAssumptions.ptr_GetTerm_unfold
   BasicStatus.TypeAssumptions.ptr_GetVote_unfold
+  BasicStatus.TypeAssumptions.ptr_PbModelAppend_unfold
+  BasicStatus.TypeAssumptions.ptr_PbModelClone_unfold
+  BasicStatus.TypeAssumptions.ptr_PbModelDecode_unfold
+  BasicStatus.TypeAssumptions.ptr_PbModelDecodeField_unfold
+  BasicStatus.TypeAssumptions.ptr_PbModelIsInit_unfold
+  BasicStatus.TypeAssumptions.ptr_PbModelIsNil_unfold
+  BasicStatus.TypeAssumptions.ptr_PbModelMerge_unfold
+  BasicStatus.TypeAssumptions.ptr_PbModelMergeFrom_unfold
+  BasicStatus.TypeAssumptions.ptr_PbModelReset_unfold
+  BasicStatus.TypeAssumptions.ptr_PbModelSelf_unfold
+  BasicStatus.TypeAssumptions.ptr_PbModelSize_unfold
+  BasicStatus.TypeAssumptions.ptr_PbModelUnmarshal_unfold
   BasicStatus.TypeAssumptions.ptr_ProtoMessage_unfold
   BasicStatus.TypeAssumptions.ptr_ProtoReflect_unfold
   BasicStatus.TypeAssumptions.ptr_Reset_unfold
@@ -16097,8 +16241,8 @@ class Status.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoS
   set_Config : ∀ (x : Status) (y : _root_.Perennial.go_etcd_io.raft.v3.tracker.Config), go.IsGoStepPureDetTagged under (StructFieldSet Status.underlying go!"Config") (PairV #x #y) (Val #(({ x with Config' := y } : Status)))
   get_Progress : ∀ (x : Status), go.IsGoStepPureDetTagged under (StructFieldGet Status.underlying go!"Progress") #x (Val #(x.Progress'))
   set_Progress : ∀ (x : Status) (y : GoMap), go.IsGoStepPureDetTagged under (StructFieldSet Status.underlying go!"Progress") (PairV #x #y) (Val #(({ x with Progress' := y } : Status)))
-  method_set : go.MethodSetIs Status.ty [(go!"Descriptor", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.int)]))), (go!"GetCommit", (some (go.signature.Signature [] false [go.uint64]))), (go!"GetTerm", (some (go.signature.Signature [] false [go.uint64]))), (go!"GetVote", (some (go.signature.Signature [] false [go.uint64]))), (go!"MarshalJSON", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), go.error]))), (go!"ProtoMessage", (some (go.signature.Signature [] false []))), (go!"ProtoReflect", (some (go.signature.Signature [] false [(go.GoType.Named go!"google.golang.org/protobuf/reflect/protoreflect.Message" [])]))), (go!"Reset", (some (go.signature.Signature [] false []))), (go!"String", (some (go.signature.Signature [] false [go.string])))]
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType Status.ty) [(go!"Descriptor", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.int)]))), (go!"GetCommit", (some (go.signature.Signature [] false [go.uint64]))), (go!"GetTerm", (some (go.signature.Signature [] false [go.uint64]))), (go!"GetVote", (some (go.signature.Signature [] false [go.uint64]))), (go!"MarshalJSON", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), go.error]))), (go!"ProtoMessage", (some (go.signature.Signature [] false []))), (go!"ProtoReflect", (some (go.signature.Signature [] false [(go.GoType.Named go!"google.golang.org/protobuf/reflect/protoreflect.Message" [])]))), (go!"Reset", (some (go.signature.Signature [] false []))), (go!"String", (some (go.signature.Signature [] false [go.string]))), (go!"go.etcd.io/raft/v3.equal", (some (go.signature.Signature [(go.GoType.PointerType SoftState.ty)] false [go.bool])))]
+  method_set : go.MethodSetIs Status.ty [(go!"Descriptor", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.int)]))), (go!"GetCommit", (some (go.signature.Signature [] false [go.uint64]))), (go!"GetTerm", (some (go.signature.Signature [] false [go.uint64]))), (go!"GetVote", (some (go.signature.Signature [] false [go.uint64]))), (go!"MarshalJSON", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), go.error]))), (go!"PbModelAppend", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.bool] false [(go.GoType.SliceType go.byte), go.error]))), (go!"PbModelClone", (some (go.signature.Signature [] false [(go.GoType.InterfaceType [])]))), (go!"PbModelDecode", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.uint64] false [go.bool]))), (go!"PbModelDecodeField", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.uint64, go.uint64, go.uint64] false [go.uint64, go.bool]))), (go!"PbModelIsInit", (some (go.signature.Signature [] false [go.bool]))), (go!"PbModelIsNil", (some (go.signature.Signature [] false [go.bool]))), (go!"PbModelMerge", (some (go.signature.Signature [(go.GoType.InterfaceType [])] false [go.bool]))), (go!"PbModelMergeFrom", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)] false []))), (go!"PbModelReset", (some (go.signature.Signature [] false []))), (go!"PbModelSelf", (some (go.signature.Signature [] false [(go.GoType.InterfaceType [])]))), (go!"PbModelSize", (some (go.signature.Signature [go.bool] false [go.int]))), (go!"PbModelUnmarshal", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.error]))), (go!"ProtoMessage", (some (go.signature.Signature [] false []))), (go!"ProtoReflect", (some (go.signature.Signature [] false [(go.GoType.Named go!"google.golang.org/protobuf/reflect/protoreflect.Message" [])]))), (go!"Reset", (some (go.signature.Signature [] false []))), (go!"String", (some (go.signature.Signature [] false [go.string])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType Status.ty) [(go!"Descriptor", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.int)]))), (go!"GetCommit", (some (go.signature.Signature [] false [go.uint64]))), (go!"GetTerm", (some (go.signature.Signature [] false [go.uint64]))), (go!"GetVote", (some (go.signature.Signature [] false [go.uint64]))), (go!"MarshalJSON", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), go.error]))), (go!"PbModelAppend", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.bool] false [(go.GoType.SliceType go.byte), go.error]))), (go!"PbModelClone", (some (go.signature.Signature [] false [(go.GoType.InterfaceType [])]))), (go!"PbModelDecode", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.uint64] false [go.bool]))), (go!"PbModelDecodeField", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.uint64, go.uint64, go.uint64] false [go.uint64, go.bool]))), (go!"PbModelIsInit", (some (go.signature.Signature [] false [go.bool]))), (go!"PbModelIsNil", (some (go.signature.Signature [] false [go.bool]))), (go!"PbModelMerge", (some (go.signature.Signature [(go.GoType.InterfaceType [])] false [go.bool]))), (go!"PbModelMergeFrom", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)] false []))), (go!"PbModelReset", (some (go.signature.Signature [] false []))), (go!"PbModelSelf", (some (go.signature.Signature [] false [(go.GoType.InterfaceType [])]))), (go!"PbModelSize", (some (go.signature.Signature [go.bool] false [go.int]))), (go!"PbModelUnmarshal", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.error]))), (go!"ProtoMessage", (some (go.signature.Signature [] false []))), (go!"ProtoReflect", (some (go.signature.Signature [] false [(go.GoType.Named go!"google.golang.org/protobuf/reflect/protoreflect.Message" [])]))), (go!"Reset", (some (go.signature.Signature [] false []))), (go!"String", (some (go.signature.Signature [] false [go.string]))), (go!"go.etcd.io/raft/v3.equal", (some (go.signature.Signature [(go.GoType.PointerType SoftState.ty)] false [go.bool])))]
   Descriptor_unfold : MethodUnfold Status.ty go!"Descriptor" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve BasicStatus.ty go!"Descriptor"))) (App (Val (GoInstruction (StructFieldGet Status.ty go!"BasicStatus"))) (Var "$r"))))
   GetCommit_unfold : MethodUnfold Status.ty go!"GetCommit" (LamV "$r"
@@ -16108,6 +16252,30 @@ class Status.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoS
   GetVote_unfold : MethodUnfold Status.ty go!"GetVote" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve BasicStatus.ty go!"GetVote"))) (App (Val (GoInstruction (StructFieldGet Status.ty go!"BasicStatus"))) (Var "$r"))))
   MarshalJSON_unfold : MethodUnfold Status.ty go!"MarshalJSON" Status.MarshalJSON.impl
+  PbModelAppend_unfold : MethodUnfold Status.ty go!"PbModelAppend" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve BasicStatus.ty go!"PbModelAppend"))) (App (Val (GoInstruction (StructFieldGet Status.ty go!"BasicStatus"))) (Var "$r"))))
+  PbModelClone_unfold : MethodUnfold Status.ty go!"PbModelClone" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve BasicStatus.ty go!"PbModelClone"))) (App (Val (GoInstruction (StructFieldGet Status.ty go!"BasicStatus"))) (Var "$r"))))
+  PbModelDecode_unfold : MethodUnfold Status.ty go!"PbModelDecode" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve BasicStatus.ty go!"PbModelDecode"))) (App (Val (GoInstruction (StructFieldGet Status.ty go!"BasicStatus"))) (Var "$r"))))
+  PbModelDecodeField_unfold : MethodUnfold Status.ty go!"PbModelDecodeField" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve BasicStatus.ty go!"PbModelDecodeField"))) (App (Val (GoInstruction (StructFieldGet Status.ty go!"BasicStatus"))) (Var "$r"))))
+  PbModelIsInit_unfold : MethodUnfold Status.ty go!"PbModelIsInit" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve BasicStatus.ty go!"PbModelIsInit"))) (App (Val (GoInstruction (StructFieldGet Status.ty go!"BasicStatus"))) (Var "$r"))))
+  PbModelIsNil_unfold : MethodUnfold Status.ty go!"PbModelIsNil" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve BasicStatus.ty go!"PbModelIsNil"))) (App (Val (GoInstruction (StructFieldGet Status.ty go!"BasicStatus"))) (Var "$r"))))
+  PbModelMerge_unfold : MethodUnfold Status.ty go!"PbModelMerge" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve BasicStatus.ty go!"PbModelMerge"))) (App (Val (GoInstruction (StructFieldGet Status.ty go!"BasicStatus"))) (Var "$r"))))
+  PbModelMergeFrom_unfold : MethodUnfold Status.ty go!"PbModelMergeFrom" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve BasicStatus.ty go!"PbModelMergeFrom"))) (App (Val (GoInstruction (StructFieldGet Status.ty go!"BasicStatus"))) (Var "$r"))))
+  PbModelReset_unfold : MethodUnfold Status.ty go!"PbModelReset" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve BasicStatus.ty go!"PbModelReset"))) (App (Val (GoInstruction (StructFieldGet Status.ty go!"BasicStatus"))) (Var "$r"))))
+  PbModelSelf_unfold : MethodUnfold Status.ty go!"PbModelSelf" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve BasicStatus.ty go!"PbModelSelf"))) (App (Val (GoInstruction (StructFieldGet Status.ty go!"BasicStatus"))) (Var "$r"))))
+  PbModelSize_unfold : MethodUnfold Status.ty go!"PbModelSize" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve BasicStatus.ty go!"PbModelSize"))) (App (Val (GoInstruction (StructFieldGet Status.ty go!"BasicStatus"))) (Var "$r"))))
+  PbModelUnmarshal_unfold : MethodUnfold Status.ty go!"PbModelUnmarshal" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve BasicStatus.ty go!"PbModelUnmarshal"))) (App (Val (GoInstruction (StructFieldGet Status.ty go!"BasicStatus"))) (Var "$r"))))
   ProtoMessage_unfold : MethodUnfold Status.ty go!"ProtoMessage" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve BasicStatus.ty go!"ProtoMessage"))) (App (Val (GoInstruction (StructFieldGet Status.ty go!"BasicStatus"))) (Var "$r"))))
   ProtoReflect_unfold : MethodUnfold Status.ty go!"ProtoReflect" (LamV "$r"
@@ -16125,6 +16293,30 @@ class Status.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoS
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType BasicStatus.ty) go!"GetVote"))) (App (Val (GoInstruction (StructFieldRef Status.ty go!"BasicStatus"))) (Var "$r"))))
   ptr_MarshalJSON_unfold : MethodUnfold (go.GoType.PointerType Status.ty) go!"MarshalJSON" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve Status.ty go!"MarshalJSON"))) (App (Val (GoInstruction (GoLoad Status.ty))) (Var "$r"))))
+  ptr_PbModelAppend_unfold : MethodUnfold (go.GoType.PointerType Status.ty) go!"PbModelAppend" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType BasicStatus.ty) go!"PbModelAppend"))) (App (Val (GoInstruction (StructFieldRef Status.ty go!"BasicStatus"))) (Var "$r"))))
+  ptr_PbModelClone_unfold : MethodUnfold (go.GoType.PointerType Status.ty) go!"PbModelClone" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType BasicStatus.ty) go!"PbModelClone"))) (App (Val (GoInstruction (StructFieldRef Status.ty go!"BasicStatus"))) (Var "$r"))))
+  ptr_PbModelDecode_unfold : MethodUnfold (go.GoType.PointerType Status.ty) go!"PbModelDecode" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType BasicStatus.ty) go!"PbModelDecode"))) (App (Val (GoInstruction (StructFieldRef Status.ty go!"BasicStatus"))) (Var "$r"))))
+  ptr_PbModelDecodeField_unfold : MethodUnfold (go.GoType.PointerType Status.ty) go!"PbModelDecodeField" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType BasicStatus.ty) go!"PbModelDecodeField"))) (App (Val (GoInstruction (StructFieldRef Status.ty go!"BasicStatus"))) (Var "$r"))))
+  ptr_PbModelIsInit_unfold : MethodUnfold (go.GoType.PointerType Status.ty) go!"PbModelIsInit" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType BasicStatus.ty) go!"PbModelIsInit"))) (App (Val (GoInstruction (StructFieldRef Status.ty go!"BasicStatus"))) (Var "$r"))))
+  ptr_PbModelIsNil_unfold : MethodUnfold (go.GoType.PointerType Status.ty) go!"PbModelIsNil" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType BasicStatus.ty) go!"PbModelIsNil"))) (App (Val (GoInstruction (StructFieldRef Status.ty go!"BasicStatus"))) (Var "$r"))))
+  ptr_PbModelMerge_unfold : MethodUnfold (go.GoType.PointerType Status.ty) go!"PbModelMerge" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType BasicStatus.ty) go!"PbModelMerge"))) (App (Val (GoInstruction (StructFieldRef Status.ty go!"BasicStatus"))) (Var "$r"))))
+  ptr_PbModelMergeFrom_unfold : MethodUnfold (go.GoType.PointerType Status.ty) go!"PbModelMergeFrom" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType BasicStatus.ty) go!"PbModelMergeFrom"))) (App (Val (GoInstruction (StructFieldRef Status.ty go!"BasicStatus"))) (Var "$r"))))
+  ptr_PbModelReset_unfold : MethodUnfold (go.GoType.PointerType Status.ty) go!"PbModelReset" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType BasicStatus.ty) go!"PbModelReset"))) (App (Val (GoInstruction (StructFieldRef Status.ty go!"BasicStatus"))) (Var "$r"))))
+  ptr_PbModelSelf_unfold : MethodUnfold (go.GoType.PointerType Status.ty) go!"PbModelSelf" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType BasicStatus.ty) go!"PbModelSelf"))) (App (Val (GoInstruction (StructFieldRef Status.ty go!"BasicStatus"))) (Var "$r"))))
+  ptr_PbModelSize_unfold : MethodUnfold (go.GoType.PointerType Status.ty) go!"PbModelSize" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType BasicStatus.ty) go!"PbModelSize"))) (App (Val (GoInstruction (StructFieldRef Status.ty go!"BasicStatus"))) (Var "$r"))))
+  ptr_PbModelUnmarshal_unfold : MethodUnfold (go.GoType.PointerType Status.ty) go!"PbModelUnmarshal" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType BasicStatus.ty) go!"PbModelUnmarshal"))) (App (Val (GoInstruction (StructFieldRef Status.ty go!"BasicStatus"))) (Var "$r"))))
   ptr_ProtoMessage_unfold : MethodUnfold (go.GoType.PointerType Status.ty) go!"ProtoMessage" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType BasicStatus.ty) go!"ProtoMessage"))) (App (Val (GoInstruction (StructFieldRef Status.ty go!"BasicStatus"))) (Var "$r"))))
   ptr_ProtoReflect_unfold : MethodUnfold (go.GoType.PointerType Status.ty) go!"ProtoReflect" (LamV "$r"
@@ -16151,6 +16343,18 @@ attribute [instance] Status.TypeAssumptions.type_repr
   Status.TypeAssumptions.GetTerm_unfold
   Status.TypeAssumptions.GetVote_unfold
   Status.TypeAssumptions.MarshalJSON_unfold
+  Status.TypeAssumptions.PbModelAppend_unfold
+  Status.TypeAssumptions.PbModelClone_unfold
+  Status.TypeAssumptions.PbModelDecode_unfold
+  Status.TypeAssumptions.PbModelDecodeField_unfold
+  Status.TypeAssumptions.PbModelIsInit_unfold
+  Status.TypeAssumptions.PbModelIsNil_unfold
+  Status.TypeAssumptions.PbModelMerge_unfold
+  Status.TypeAssumptions.PbModelMergeFrom_unfold
+  Status.TypeAssumptions.PbModelReset_unfold
+  Status.TypeAssumptions.PbModelSelf_unfold
+  Status.TypeAssumptions.PbModelSize_unfold
+  Status.TypeAssumptions.PbModelUnmarshal_unfold
   Status.TypeAssumptions.ProtoMessage_unfold
   Status.TypeAssumptions.ProtoReflect_unfold
   Status.TypeAssumptions.Reset_unfold
@@ -16160,6 +16364,18 @@ attribute [instance] Status.TypeAssumptions.type_repr
   Status.TypeAssumptions.ptr_GetTerm_unfold
   Status.TypeAssumptions.ptr_GetVote_unfold
   Status.TypeAssumptions.ptr_MarshalJSON_unfold
+  Status.TypeAssumptions.ptr_PbModelAppend_unfold
+  Status.TypeAssumptions.ptr_PbModelClone_unfold
+  Status.TypeAssumptions.ptr_PbModelDecode_unfold
+  Status.TypeAssumptions.ptr_PbModelDecodeField_unfold
+  Status.TypeAssumptions.ptr_PbModelIsInit_unfold
+  Status.TypeAssumptions.ptr_PbModelIsNil_unfold
+  Status.TypeAssumptions.ptr_PbModelMerge_unfold
+  Status.TypeAssumptions.ptr_PbModelMergeFrom_unfold
+  Status.TypeAssumptions.ptr_PbModelReset_unfold
+  Status.TypeAssumptions.ptr_PbModelSelf_unfold
+  Status.TypeAssumptions.ptr_PbModelSize_unfold
+  Status.TypeAssumptions.ptr_PbModelUnmarshal_unfold
   Status.TypeAssumptions.ptr_ProtoMessage_unfold
   Status.TypeAssumptions.ptr_ProtoReflect_unfold
   Status.TypeAssumptions.ptr_Reset_unfold

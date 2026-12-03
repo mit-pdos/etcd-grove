@@ -29,40 +29,70 @@ came from the trust-boundary axiom `DefaultBackoffConfig_init`.) No translated c
 `EnableTracing`; a program that writes it (etcd's `embed` at log level debug, grpc-proxy `--debug`)
 gets no proof: it would need the cell, which `finish` makes persistent; it runs its translated initializer of `logger`, `grpclog.Component(...)` (phase7-inits batch 2,
 2026-11-25, until then the trust-boundary axiom `opaqueInitsOk`; `Component`'s proof, through
-`grpclog`'s fact).
+`grpclog`'s fact). Since the grpc model's whole package is translated with its
+bodies (grpc-model, 2026-12-02, #81 G0), it also runs the translated initializers of its other
+variables: `errors.New` of constants (Perennial's `errors.wp_New_errorString`), `status.Error` of
+constant codes other than `OK` (`status.Error.wp_linked`; the messages of `context.Canceled` and
+`context.DeadlineExceeded` from `context`'s fact), `status.New(codes.OK, "")` (`status.wp_New_statusAt`),
+and literals.
 -/
 module
 
 public import Proof.go_etcd_io.etcd.cache.v3.Base
+public import Perennial.Proof.bytes.Link
 public import Perennial.Proof.context.Link
 public import Perennial.Proof.encoding.binary.Link
+public import Perennial.Proof.errors.Link
+public import Perennial.Proof.fmt.Link
 public import Perennial.Proof.io.Link
 public import Perennial.Proof.math.Link
 public import Perennial.Proof.strconv.Link
 public import Perennial.Proof.strings.Link
 public import Perennial.Proof.sync.Link
+public import Perennial.Proof.sync.atomic.Link
 public import Perennial.Proof.time.Link
+public import Perennial.Proof.unicode.utf8.Link
+public import Proof.compress.gzip.Init
 public import Proof.encoding.base64.Init
+public import Proof.go_etcd_io.raft.v3.Init
+public import Proof.google_golang_org.grpc.backoff.Init
+public import Proof.google_golang_org.grpc.channelz.Init
 public import Proof.google_golang_org.grpc.codes.Init
+public import Proof.google_golang_org.grpc.connectivity.Init
 public import Proof.google_golang_org.grpc.credentials.Init
 public import Proof.google_golang_org.grpc.credentials.insecure.Init
+public import Proof.google_golang_org.grpc.encoding.Init
+public import Proof.google_golang_org.grpc.encoding.proto.Init
 public import Proof.google_golang_org.grpc.grpclog.Init
 public import Proof.google_golang_org.grpc.internal.Init
+public import Proof.google_golang_org.grpc.internal.backoff.Init
+public import Proof.google_golang_org.grpc.internal.binarylog.Init
 public import Proof.google_golang_org.grpc.internal.grpcsync.Init
 public import Proof.google_golang_org.grpc.internal.grpcutil.Init
 public import Proof.google_golang_org.grpc.internal.metadata.Init
+public import Proof.google_golang_org.grpc.internal.resolver.passthrough.Init
+public import Proof.google_golang_org.grpc.internal.resolver.unix.Init
+public import Proof.google_golang_org.grpc.internal.serviceconfig.Init
 public import Proof.google_golang_org.grpc.internal.stats.Init
+public import Proof.google_golang_org.grpc.internal.status.Init
+public import Proof.google_golang_org.grpc.internal.transport.networktype.Init
 public import Proof.google_golang_org.grpc.keepalive.Init
 public import Proof.google_golang_org.grpc.mem.Init
 public import Proof.google_golang_org.grpc.metadata.Init
 public import Proof.google_golang_org.grpc.peer.Init
 public import Proof.google_golang_org.grpc.resolver.Init
+public import Proof.google_golang_org.grpc.resolver.dns.Init
+public import Proof.google_golang_org.grpc.serviceconfig.Init
 public import Proof.google_golang_org.grpc.stats.Init
 public import Proof.google_golang_org.grpc.status.Init
+public import Proof.google_golang_org.grpc.tap.Init
 public import Proof.net.Init
+public import Proof.net.url.Init
+public import Proof.os.Init
 public import Perennial.Proof.errors.NewVar
 public import Proof.google_golang_org.grpc.internal.FromOutRaw
 public import Proof.google_golang_org.grpc.internal.Hooks
+public import Proof.google_golang_org.grpc.internal.status.Methods
 
 @[expose] public section
 

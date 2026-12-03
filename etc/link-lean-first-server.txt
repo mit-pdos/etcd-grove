@@ -5,7 +5,9 @@
 # verify.Verify calls (proved, etcdstorage 2026-11-20).
 binary_bigEndian__Uint64:
 binary_bigEndian__PutUint64:
-os_Getenv:
+os_Getenv: syscall_Getenv
+syscall_Getenv: syscall_envGet =_root_.Perennial.internal.gomodel.wp_Choose
+syscall_envGet:
 strings_ToLower:
 verify_IsVerificationEnabled: os_Getenv strings_ToLower
 verify_Verify: verify_IsVerificationEnabled
@@ -79,7 +81,14 @@ consistentIndex__UnsafeConsistentIndex: consistentIndex__SetConsistentIndex sche
 # storage/InvHooks.lean: the confState save is the trust boundary (it encodes with
 # encoding/json); the backend's put is linked in the backend's Link.lean (`@`), schema's bucket
 # methods in mvcc's.
-schema_MustUnsafeSaveConfStateToBackend:
+# (ax-codec item 3, 2026-12-03) proved over the encoding/json model's `Marshal` and raftpb's generated
+# `ConfState.JSONModelMarshalPtr` (jsongen, `json_model_gen.go`; encoded at the conf state's address)
+raftpb_jenc_S_uint64: =_root_.Perennial.models_lab.jsoncodec.AppendUint.wp =_root_.Perennial.models_lab.jsoncodec.AppendRaw.wp
+raftpb_jenc_P_bool: =_root_.Perennial.models_lab.jsoncodec.AppendBool.wp =_root_.Perennial.models_lab.jsoncodec.AppendRaw.wp
+raftpb_jencA_ConfState: raftpb_jenc_S_uint64 raftpb_jenc_P_bool =_root_.Perennial.models_lab.jsoncodec.AppendRaw.wp
+ConfState__JSONModelMarshalPtr: raftpb_jencA_ConfState =_root_.Perennial.models_lab.jsoncodec.AppendRaw.wp
+json_MarshalConfStatePtr: =_root_.Perennial.encoding.json.Marshal.wp ConfState__JSONModelMarshalPtr
+schema_MustUnsafeSaveConfStateToBackend: json_MarshalConfStatePtr
 storage_NewBackendHooks:
 storage_BackendHooks__OnPreCommitUnsafe: schema_MustUnsafeSaveConfStateToBackend batchTxBuffered__UnsafePut schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket
 # (D43 M5b′, 2026-10-26) `applyConfChange`'s `SetConfState`, with its body
@@ -129,7 +138,20 @@ heap_down:
 heap_Push: heap_up
 heap_Fix: heap_down heap_up
 version_LessThan: v3_Version__LessThan
-schema_MustUnsafePutLease:
+# (ax-codec, 2026-12-03) the lease's protobuf encoding over the model (proto.Marshal, pbgen's Lease)
+proto_growcap:
+pbcodec_SizeVarint:
+pbcodec_AppendVarint:
+pbcodec_AppendTag: pbcodec_AppendVarint
+leasepb_Lease__PbModelSize: pbcodec_SizeVarint =_root_.Perennial.sync.atomic.wp_LoadInt32 =_root_.Perennial.sync.atomic.wp_StoreInt32
+leasepb_Lease__PbModelAppend: pbcodec_AppendTag pbcodec_AppendVarint
+leasepb_Lease__PbModelIsInit:
+leasepb_Lease__PbModelIsNil:
+proto_modelOfLease:
+proto_modelEmptyBytesLease: leasepb_Lease__PbModelIsNil
+proto_modelMarshalLease: proto_growcap leasepb_Lease__PbModelSize leasepb_Lease__PbModelAppend leasepb_Lease__PbModelIsInit
+proto_MarshalLease: proto_modelOfLease proto_modelMarshalLease proto_modelEmptyBytesLease
+schema_MustUnsafePutLease: schema_leaseIDToBytes proto_MarshalLease
 lease_LeaseQueue__Len:
 lease_LeaseQueue__Less:
 lease_LeaseQueue__Swap:
@@ -266,6 +288,9 @@ Message__GetFrom: @
 Message__GetType: @
 Snapshot__GetMetadata: @
 SnapshotMetadata__GetIndex: @
+# (bootstrap restart S4-A, 2026-12-02) at the metadata's wire content (`smOptCC`), for `OpenSnapshotBackend`'s
+# and `RecoverSnapshotBackend`'s metadata, whose conf state may carry unknown fields
+SnapshotMetadata__GetIndex+CC:
 isHardStateEqual: @
 IsEmptyHardState: @
 IsEmptySnap: @
@@ -638,7 +663,7 @@ traceutil_Trace__LogWithStepThreshold: traceutil_Trace__logInfo zap_Logger__Info
 # proved since S4b, 2026-10-24, over Perennial's sort.SearchStrings).
 zap_ByteString:
 zap_Logger__Error: zap_Logger__check zapcore_CheckedEntry__Write
-metadata_FromIncomingContext:
+metadata_FromIncomingContext: strings_ToLower
 auth_hasRootRole:
 auth_redactToken:
 auth_authStore__AuthInfoFromTLS:
@@ -833,7 +858,22 @@ v3alarm_NewAlarmStore:
 # schema's `MustUnsafeGetAllLeases` (`UnsafeForEach` over the batch transaction and
 # `proto.Unmarshal`, a contract over the locked transaction's state); `UnsafeCreateLeaseBucket`
 # proved from its body (premise-style, over the caller's `UnsafeCreateBucket`).
-schema_MustUnsafeGetAllLeases:
+# (ax-codec, 2026-12-03) the lease's protobuf decoding over the model (proto.Unmarshal, pbgen's Lease)
+batchTxBuffered__UnsafeForEach: @
+pbcodec_ConsumeVarint:
+pbcodec_ConsumeFieldTag: pbcodec_ConsumeVarint
+pbcodec_ConsumeBytes: pbcodec_ConsumeVarint
+pbcodec_ConsumeTag: pbcodec_ConsumeVarint
+pbcodec_ConsumeFixed32:
+pbcodec_ConsumeFixed64:
+pbcodec_skipScalar: pbcodec_ConsumeVarint pbcodec_ConsumeFixed32 pbcodec_ConsumeFixed64 pbcodec_ConsumeBytes
+pbcodec_SkipField: pbcodec_ConsumeTag pbcodec_skipScalar
+leasepb_Lease__PbModelDecodeField: pbcodec_ConsumeVarint pbcodec_SkipField pbcodec_AppendTag
+leasepb_Lease__PbModelDecode: pbcodec_ConsumeFieldTag leasepb_Lease__PbModelDecodeField
+leasepb_Lease__PbModelUnmarshal: leasepb_Lease__PbModelDecode
+proto_modelUnmarshalLease: proto_modelOfLease leasepb_Lease__PbModelUnmarshal
+proto_UnmarshalLease: proto_modelUnmarshalLease
+schema_MustUnsafeGetAllLeases: batchTxBuffered__UnsafeForEach proto_UnmarshalLease
 schema_UnsafeCreateLeaseBucket:
 lease_lessor__initAndRecover: backend__BatchTx batchTxBuffered__LockOutsideApply batchTxBuffered__UnsafeCreateBucket schema_UnsafeCreateLeaseBucket schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket schema_MustUnsafeGetAllLeases batchTxBuffered__Unlock lease_LeaseQueue__Len lease_LeaseQueue__Less lease_LeaseQueue__Swap lease_LeaseQueue__Push heap_Init_ lease_LeaseExpiredNotifier__Init backend__ForceCommit
 lease_lessor__Recover: lease_lessor__initAndRecover
@@ -851,7 +891,7 @@ apply_NewUberApplier: @
 # the cluster's `IsIDRemoved` with its body; the trust boundary (D21h (A)): the stats'
 # `RecvAppendReq` and `proto.Size` of a raft message.
 v2stats_ServerStats__RecvAppendReq: =_root_.Perennial.time.wp_Now v2stats_statsQueue__Insert
-proto_SizeMessage:
+proto_SizeMessage: @
 RaftCluster__IsIDRemoved:
 EtcdServer__Process: EtcdServer__Logger RaftCluster__IsIDRemoved EtcdServer__MemberID Message__GetFrom raftpb_Message__GetTo Message__GetType types_ID__String proto_SizeMessage v2stats_ServerStats__RecvAppendReq
 EtcdServer__IsIDRemoved: RaftCluster__IsIDRemoved
@@ -941,7 +981,10 @@ membership_NewClusterFromURLsMap: membership_NewCluster membership_NewMember mem
 membership_RaftCluster__MemberByName: Member__Clone
 etcdserver_isMemberBootstrapped: ?
 etcdserver_bootstrapNewClusterNoWAL: config_ServerConfig__VerifyBootstrap membership_WithMaxLearners membership_NewClusterFromURLsMap membership_RaftCluster__MemberByName config_ServerConfig__BootstrapTimeoutEffective etcdserver_isMemberBootstrapped config_ServerConfig__ShouldDiscover types_ID__String fmt_Errorf
-etcdserver_bootstrapCluster: etcdserver_bootstrapNewClusterNoWAL
+# (bootstrap restart S4-B, 2026-12-02) one spec of `bootstrapCluster` for both cases: the restart's
+# `bootstrapClusterWithWAL` (proved) is a hypothesis here (`?`), its `IsDirWriteable` proved in the WAL Link only
+etcdserver_bootstrapClusterWithWAL: ?
+etcdserver_bootstrapCluster: etcdserver_bootstrapNewClusterNoWAL etcdserver_bootstrapClusterWithWAL
 membership_RaftCluster__ID+O:
 membership_RaftCluster__buildMembershipMetric: types_ID__String_ptr prometheus_GaugeVec__WithLabelValues prometheus_gauge__Set
 membership_RaftCluster__SetID: membership_RaftCluster__buildMembershipMetric
@@ -949,7 +992,6 @@ membership_ValidateMaxLearnerConfig:
 schema_membershipBackend__MustCreateBackendBuckets+Fresh: backend__BatchTx batchTxBuffered__LockOutsideApply batchTxBuffered__UnsafeCreateBucket batchTxBuffered__Unlock schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket
 membership_RaftCluster__SetBackend+Fresh: schema_membershipBackend__MustCreateBackendBuckets+Fresh
 etcdserver_bootClusterRows: ?
-bootstrappedCluster__Finalize: membership_RaftCluster__ID+O membership_RaftCluster__SetID schema_NewMembershipBackend membership_RaftCluster__SetBackend+Fresh RaftCluster__Members membership_ValidateMaxLearnerConfig RaftCluster__IsIDRemoved etcdserver_bootClusterRows
 # (restart S3, D2 (b), 2026-11-11) the restarted raft storage (bootstrap.go), with its body, over
 # raft's storage methods: the restart contract's `memStorRestarted` is its post
 bootstrappedWAL__MemoryStorage: =srvApi_wp_NewMemoryStorage MemoryStorage__ApplySnapshot =srvApi_wp_MemSetHardState =srvApi_wp_MemAppend
@@ -979,6 +1021,11 @@ bootstrapStorage: bootstrapNewWAL
 buildConfStateFromV3store: schema_NewMembershipBackend schema_membershipBackend__MustReadMembersFromBackend
 newestSnapshotEntry: =go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetIndex.wp_proof
 bootstrappedCluster__databaseFileMissing: semver_v3_New v3_Version__LessThan
+# (bootstrap restart S4-B, 2026-12-02) one spec of `Finalize` for both cases (moved here from above, after
+# `databaseFileMissing`): the restart's `Recover` on the cluster not yet shared, the PROPOSED folded spec of
+# `Recover` (a hypothesis), the cluster's `Version` (for `databaseFileMissing`'s `clusterVersionMono`)
+membership_RaftCluster__Recover+Folded: ?
+bootstrappedCluster__Finalize: membership_RaftCluster__ID+O membership_RaftCluster__SetID schema_NewMembershipBackend membership_RaftCluster__SetBackend+Fresh RaftCluster__Members membership_ValidateMaxLearnerConfig RaftCluster__IsIDRemoved etcdserver_bootClusterRows membership_RaftCluster__Recover+Folded RaftCluster__Version bootstrappedCluster__databaseFileMissing
 # (bootstrap restart S3, 2026-11-30) the haveWAL branch's raft record over `MemoryStorage`'s restart arm, and
 # the owned cluster's `Members()` (`bootstrapClusterWithWAL`'s, before any lock invariant). Not linked here:
 # `bootstrapClusterWithWAL` itself (proved), whose `IsDirWriteable` callee is proved at every file-extension
@@ -990,6 +1037,11 @@ bootstrappedWAL__catchUpWithBackend: schema_ReadConsistentIndex HardState__GetCo
 # (bootstrap restart S2, 2026-12-02) `openWALFromSnapshot` (proved) is not linked here either: its WAL callees
 # (`Open`, `ReadAll`, `Close`, `Repair`, `Repair.specHeld`, `RecordSnapshotDrop`) are proved at the
 # file-extension instances, in the WAL Link; S5 links it with `bootstrapClusterWithWAL`
+# (bootstrap restart S2, 2026-12-02) nor is `bootstrapWALFromSnapshot` (proved, over `openWALFromSnapshot.spec`,
+# `catchUpWithBackend`, the log line's callees, `GetTerm` and `SetRaftTerm`): S5 links it with `openWALFromSnapshot`
+# (bootstrap restart S4-A, 2026-12-02) nor is `recoverSnapshot` (proved, over `ValidSnapshotEntries.specFilesR`,
+# walpb's `GetTerm`/`GetIndex`, which are proved in the WAL Link, and `RecoverSnapshotBackend`, `SetBackend`,
+# `ConsistentIndex`): S5 links it with `bootstrapBackend`'s restart arm (notes/bootstrap-restart-s4a.md)
 zap_Logger__Named: ?
 raftConfig: zap_Logger__Named NewRaftLoggerZap
 membership_RaftCluster__MemberIDs+Mem: ?
@@ -997,7 +1049,7 @@ membership_RaftCluster__MemberByName+Mem: ?
 membership_RaftCluster__Member+Mem: ?
 bootstrappedWAL__MemoryStorage+Fresh: =srvApi_wp_NewMemoryStorage
 bootstrapRaftFromCluster: membership_RaftCluster__MemberByName+Mem membership_RaftCluster__Member+Mem json_MarshalMemberPtr types_ID__String_ptr types_ID__String membership_RaftCluster__ID zap_String zap_Logger__Info zap_Logger__Panic zap_Error bootstrappedWAL__MemoryStorage+Fresh raftConfig
-bootstrapRaft: membership_RaftCluster__MemberIDs+Mem bootstrapRaftFromCluster
+bootstrapRaft: membership_RaftCluster__MemberIDs+Mem bootstrapRaftFromCluster bootstrapRaftFromWAL
 # (claim #34 step 4, 2026-11-25) `bootstrap` itself at a first start (bootstrap.go), over stages 2-4's
 # callees. Pending (`?`), each a hypothesis of `wp_bootstrap`: `bootstrapSnapshot` (proved, but its
 # `TouchDirAll`/`RemoveMatchFile` callees are linked only in the WAL Link, whose results also take
@@ -1010,7 +1062,14 @@ etcdserver_bootstrapSnapshot: ?
 etcdserver_bootstrapBackendExistFree: ?
 etcdserver_bootstrapBackendMetaSnap: ?
 schema_CreateMetaBucket: batchTxBuffered__LockOutsideApply batchTxBuffered__UnsafeCreateBucket batchTxBuffered__Unlock schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket
-etcdserver_bootstrapBackend: config_ServerConfig__BackendPath etcdserver_bootstrapBackendExistFree NewConsistentIndex storage_NewBackendHooks storage_OpenBackend consistentIndex__SetBackend backend__BatchTx schema_CreateMetaBucket consistentIndex__ConsistentIndex zap_Logger__Info zap_Uint64 storage_BackendHooks__OnPreCommitUnsafe consistentIndex__UnsafeSave batchTxBuffered__UnsafePut batchTxBuffered__UnsafeRange schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket =mvcc.api.mvccApi_mvccW_alloc_law_holds etcdserver_bootstrapBackendMetaSnap
+# (bootstrap restart S4-A, 2026-12-02) one spec of `bootstrapBackend` for both cases (split on `haveWAL`): the
+# restart arm's callees pending (`?`), each a hypothesis here: `bootstrapBackend`'s law `existHolds` (a gap:
+# `fileutil.Exist` on a name holding a database, `BootBackendLaws.lean`), `recoverSnapshot` (proved, not linked
+# here: its WAL callees are linked in the WAL Link only, above) and `schema.Validate` (PROPOSED)
+etcdserver_bootstrapBackendExistHolds: ?
+etcdserver_recoverSnapshot: ?
+schema_Validate: ?
+etcdserver_bootstrapBackend: config_ServerConfig__BackendPath etcdserver_bootstrapBackendExistFree NewConsistentIndex storage_NewBackendHooks storage_OpenBackend consistentIndex__SetBackend backend__BatchTx schema_CreateMetaBucket consistentIndex__ConsistentIndex zap_Logger__Info zap_Uint64 storage_BackendHooks__OnPreCommitUnsafe consistentIndex__UnsafeSave batchTxBuffered__UnsafePut batchTxBuffered__UnsafeRange schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket =mvcc.api.mvccApi_mvccW_alloc_law_holds etcdserver_bootstrapBackendMetaSnap etcdserver_bootstrapBackendExistHolds etcdserver_recoverSnapshot backend__Size backend__SizeInUse go_humanize_Bytes zap_Int64 zap_String backend__ReadTx schema_Validate zap_Logger__Error zap_Error backend__Close
 etcdserver_bootFsTouchData: ?
 etcdserver_bootFsTouchMember: ?
 etcdserver_bootFsWalExist: ?
@@ -1018,6 +1077,41 @@ config_ServerConfig__MemberDir: datadir_ToMemberDir
 zap_Uint:
 fmt_ErrorfWrap:
 etcdserver_bootstrap: etcdserver_bootstrapSnapshot etcdserver_bootstrapBackend etcdserver_bootstrapCluster bootstrapStorage bootstrappedCluster__Finalize bootstrapRaft bootstrappedBackend__Close etcdserver_bootFsTouchData etcdserver_bootFsTouchMember etcdserver_bootFsWalExist config_ServerConfig__MemberDir config_ServerConfig__WALDir config_ServerConfig__PeerDialTimeout rafthttp_NewRoundTripper go_humanize_Bytes zap_Logger__Warn zap_Logger__Info zap_Uint zap_String zap_Int fmt_ErrorfWrap
+# (bootstrap restart S5, 2026-12-03, the tenth session) `bootstrap` at a crash restart whose backend is at or above
+# the WAL's base (the crash contract's case 1, `bootstrap.specRestartBranch`, the files not torn), over the restart's
+# callees. Pending (`?`), each a hypothesis of `wp_bootstrapRestartBranch`: `bootstrapWALFromSnapshot` (proved, over
+# `openWALFromSnapshot.spec`, not linked here: its WAL callees are linked in the WAL Link only), `bootstrapWalDirWriteable`
+# (likewise), `ConfState.String` (PROPOSED, as for `recoverSnapshot`), and the decided laws
+# (notes/bootstrap-restart-s5.md, Packet (S5)): `bootClusterRowsR` (the restart's rows of the static cluster),
+# `bootClusterImageR` (G12, option (a): the restart's image tie), `wal.Reopen.specSrv.law` (the reopened WAL's slot), and
+# the WAL probes and `TouchDirAll` on existing directories at the file extension's instances (proved in the WAL Link,
+# whose results take the extension's instances, which this Link has not)
+?(h_touchExisting : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt], fileutil.TouchDirAll.specExisting (GF := GF) (hG := hG))
+?(h_walExistFiles : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF] [go.BasicIntoValInj], wal.Exist.spec (GF := GF) walCodec walSrvMr)
+?(h_walUnsavedFiles : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF] [go.BasicIntoValInj], wal.Unsaved.spec (GF := GF) walSrvMr)
+?(h_walReopenSrv : wal.Reopen.specSrv.law (GF := GF) (hG := hG))
+etcdserver_bootstrapWALFromSnapshot: ?
+etcdserver_bootstrapWalDirWriteable: ?
+etcdserver_bootClusterRowsR: ?
+etcdserver_bootClusterImageR: ?
+ConfState__String: ?
+SnapshotMetadata__GetTerm+CC:
+etcdserver_bootstrap+RestartBranch: =h_touchExisting etcdserver_bootstrapSnapshot =h_walExistFiles =h_walUnsavedFiles etcdserver_bootstrapBackend etcdserver_bootstrapWalDirWriteable etcdserver_bootstrapWALFromSnapshot etcdserver_bootstrapCluster bootstrapStorage etcdserver_bootClusterImageR bootstrappedCluster__Finalize buildConfStateFromV3store SnapshotMetadata__GetIndex+CC SnapshotMetadata__GetTerm+CC ConfState__String bootstrapRaft =h_walReopenSrv etcdserver_bootClusterRowsR bootstrappedBackend__Close config_ServerConfig__MemberDir config_ServerConfig__WALDir config_ServerConfig__PeerDialTimeout rafthttp_NewRoundTripper go_humanize_Bytes zap_Logger__Warn zap_Logger__Info zap_Uint zap_Uint64 zap_String zap_Int zap_Error fmt_ErrorfWrap
+# (bootstrap restart S5, 2026-12-03, the eleventh session) the core's second case (the `.snap.db` recovery,
+# `bootstrap.specRestartRecover`, the files not torn), over the same callees; and both cases at the crash contract's
+# files (`walFilesRT`, maybe torn: `bootstrap.specRestartBranchT`/`specRestartRecoverT`), over the torn arm's
+# obligation `bootstrapBackend.tornObl` (`bootstrapBackend`'s restart arm on files that may be torn; (W)/(S)'s, not
+# proved), the one hypothesis they add. The crash contract's first case follows from `wp_bootstrapRestartBranchT` by
+# `bootstrapCrashContract.kept_of_core`, its second case (G14 applied, twelfth session) from
+# `wp_bootstrapRestartRecoverT` by `bootstrapCrashContract.recover_of_core` (notes/bootstrap-restart-s5.md)
+?(h_tornObl : bootstrapBackend.tornObl (GF := GF) (hG := hG))
+etcdserver_bootstrap+RestartRecover: =h_touchExisting etcdserver_bootstrapSnapshot =h_walExistFiles =h_walUnsavedFiles etcdserver_bootstrapBackend etcdserver_bootstrapWalDirWriteable etcdserver_bootstrapWALFromSnapshot etcdserver_bootstrapCluster bootstrapStorage etcdserver_bootClusterImageR bootstrappedCluster__Finalize buildConfStateFromV3store SnapshotMetadata__GetIndex+CC SnapshotMetadata__GetTerm+CC ConfState__String bootstrapRaft =h_walReopenSrv etcdserver_bootClusterRowsR bootstrappedBackend__Close config_ServerConfig__MemberDir config_ServerConfig__WALDir config_ServerConfig__PeerDialTimeout rafthttp_NewRoundTripper go_humanize_Bytes zap_Logger__Warn zap_Logger__Info zap_Uint zap_Uint64 zap_String zap_Int zap_Error fmt_ErrorfWrap
+etcdserver_bootstrap+RestartBranchT: =h_touchExisting etcdserver_bootstrapSnapshot =h_walExistFiles =h_walUnsavedFiles =h_tornObl etcdserver_bootstrapWalDirWriteable etcdserver_bootstrapWALFromSnapshot etcdserver_bootstrapCluster bootstrapStorage etcdserver_bootClusterImageR bootstrappedCluster__Finalize buildConfStateFromV3store SnapshotMetadata__GetIndex+CC SnapshotMetadata__GetTerm+CC ConfState__String bootstrapRaft =h_walReopenSrv etcdserver_bootClusterRowsR bootstrappedBackend__Close config_ServerConfig__MemberDir config_ServerConfig__WALDir config_ServerConfig__PeerDialTimeout rafthttp_NewRoundTripper go_humanize_Bytes zap_Logger__Warn zap_Logger__Info zap_Uint zap_Uint64 zap_String zap_Int zap_Error fmt_ErrorfWrap
+etcdserver_bootstrap+RestartRecoverT: =h_touchExisting etcdserver_bootstrapSnapshot =h_walExistFiles =h_walUnsavedFiles =h_tornObl etcdserver_bootstrapWalDirWriteable etcdserver_bootstrapWALFromSnapshot etcdserver_bootstrapCluster bootstrapStorage etcdserver_bootClusterImageR bootstrappedCluster__Finalize buildConfStateFromV3store SnapshotMetadata__GetIndex+CC SnapshotMetadata__GetTerm+CC ConfState__String bootstrapRaft =h_walReopenSrv etcdserver_bootClusterRowsR bootstrappedBackend__Close config_ServerConfig__MemberDir config_ServerConfig__WALDir config_ServerConfig__PeerDialTimeout rafthttp_NewRoundTripper go_humanize_Bytes zap_Logger__Warn zap_Logger__Info zap_Uint zap_Uint64 zap_String zap_Int zap_Error fmt_ErrorfWrap
+# (bootstrap restart S5, 2026-12-03, the twelfth session) the crash contract, both cases, for the deployment's names
+# (`bootstrap.specCrashContract`: `bootstrapCrashContract.law`'s statement from the package's initialization), from
+# the core's two cases at the crash contract's files: a linked result over `h_tornObl` and the pending entries above
+etcdserver_bootstrap+CrashContract: etcdserver_bootstrap+RestartBranchT etcdserver_bootstrap+RestartRecoverT
 # (the import tiers, 2026-11-18) the node's start over raft's linked results, a hypothesis of the
 # proof since (`NodeStartLaws.lean`): `=`, `NodeStartLinked.lean`'s law
 etcdserver_NewServer: zap_Logger__Error zap_Error zap_Logger__Info zap_Logger__Warn v2stats_NewServerStats membership_RaftCluster__String v2stats_NewLeaderStats types_ID__String_ptr bootstrappedRaft__newRaftNode =srvApi_wp_Ready =srvApi_wp_Advance =srvApi_wp_Stop =srvApi_wp_Tick =srvApi_wp_ReadIndex types_URLs__StringSlice idutil_NewGenerator NewNotifier addFeatureGateMetrics prometheus_GaugeVec__With membership_RaftCluster__SetVersionChangedNotifier EtcdServer__Logger config_ServerConfig__ReqTimeout EtcdServer__FeatureEnabled time_Duration__Seconds_ptr math_Ceil lease_NewLessor+At auth_NewTokenProvider =mvcc.api.mvccApi_New_wp_proof =mvcc.api.mvccApi_persistent_law_holds =mvcc.api.mvccApi_mvccState_reachable_law_holds =mvcc.api.mvccApi_shapes_law =mvcc.api.mvccApi_mvccImage_fresh_law_holds =mvcc.api.mvccApi_etcdStorage_open_law_holds =mvcc.api.mvccApi_backendRest_open_law_holds =mvcc.api.mvccApi_mvccReaders_split_law_holds =mvcc.api.mvccApi_mvccClosed_rest_law_holds =mvcc.api.mvccApi_mvccStorageFor_rest_law_holds newCorruptionChecker =mvcc.api.mvccApi_watchableStore_HashStorage_wp_api schema_NewAuthBackend auth_NewAuthStore v3compactor_New EtcdServer__restoreAlarms EtcdServer__NewUberApplier EtcdServer__getTxPostLockInsideApplyHook backend__SetTxPostLockInsideApplyHook config_ServerConfig__PeerDialTimeout membership_RaftCluster__ID RaftCluster__Version rafthttp_Transport__Start rafthttp_Transport__AddRemote rafthttp_Transport__AddPeer rafthttp_peer__stop rafthttp_remote__stop =mvcc.api.mvccApi_watchableStore_Close_wp_api schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket lease_lessor__GetLease lease_lessor__Attach lease_lessor__Detach lease_lessor__SetRangeDeleter lease_lessor__Lookup lease_lessor__Grant lease_lessor__Checkpoint lease_Lease__TTL lease_lessor__Promote lease_lessor__Demote lease_lessor__ExpiredLeasesC backend__ConcurrentReadTx backend__ReadTx backend__BatchTx backend__ForceCommit backend__Size backend__SizeInUse concurrentReadTx__RLock concurrentReadTx__RUnlock concurrentReadTx__UnsafeRange readTx__RLock readTx__RUnlock readTx__UnsafeRange batchTxBuffered__LockInsideApply batchTxBuffered__LockOutsideApply batchTxBuffered__UnsafeSeqPut batchTxBuffered__Unlock batchTxBuffered__UnsafeRange batchTxBuffered__UnsafeCreateBucket =srvApi_wp_Propose EtcdServer__MemberID EtcdServer__Leader EtcdServer__Term EtcdServer__ForceSnapshot consistentIndex__ConsistentIndex EtcdServer__ClusterVersion =srvApi_wp_MemSnapshot =srvApi_wp_ApplyConfChange =srvApi_wp_MemInitialState =srvApi_wp_MemLastIndex =srvApi_wp_MemFirstIndex =srvApi_wp_MemTerm =srvApi_wp_MemEntries =srvApi_wp_Step =srvApi_wp_ReportUnreachable =srvApi_wp_ReportSnapshot EtcdServer__Process EtcdServer__IsIDRemoved EtcdServer__ReportUnreachable EtcdServer__ReportSnapshot batchTxBuffered__UnsafeDelete backend__LockForSafeRangeDelete backend__UnlockForSafeRangeDelete batchTxBuffered__UnsafePut EtcdServer__Compact lease_lessor__Revoke AlarmStore__Get bootstrappedServer__Close =raftNode_of_StartNode_law_holds =srvTermPos_of_cluster_holds
@@ -1031,8 +1125,8 @@ etcdserver_NewServer+AtA: zap_Logger__Error zap_Error zap_Logger__Info zap_Logge
 etcdserver_NewServer+R: zap_Logger__Error zap_Error zap_Logger__Info zap_Logger__Warn v2stats_NewServerStats membership_RaftCluster__String v2stats_NewLeaderStats types_ID__String_ptr bootstrappedRaft__newRaftNode =srvApi_wp_Ready =srvApi_wp_Advance =srvApi_wp_Stop =srvApi_wp_Tick =srvApi_wp_ReadIndex types_URLs__StringSlice idutil_NewGenerator NewNotifier addFeatureGateMetrics prometheus_GaugeVec__With membership_RaftCluster__SetVersionChangedNotifier EtcdServer__Logger config_ServerConfig__ReqTimeout EtcdServer__FeatureEnabled time_Duration__Seconds_ptr math_Ceil lease_NewLessor auth_NewTokenProvider =mvcc.api.mvccApi_New_wp_proof =mvcc.api.mvccApi_persistent_law_holds =mvcc.api.mvccApi_mvccState_reachable_law_holds =mvcc.api.mvccApi_shapes_law =mvcc.api.mvccApi_mvccImage_fresh_law_holds =mvcc.api.mvccApi_etcdStorage_open_law_holds =mvcc.api.mvccApi_backendRest_open_law_holds =mvcc.api.mvccApi_mvccReaders_split_law_holds =mvcc.api.mvccApi_mvccClosed_rest_law_holds =mvcc.api.mvccApi_mvccStorageFor_rest_law_holds newCorruptionChecker =mvcc.api.mvccApi_watchableStore_HashStorage_wp_api schema_NewAuthBackend auth_NewAuthStore v3compactor_New EtcdServer__restoreAlarms EtcdServer__NewUberApplier EtcdServer__getTxPostLockInsideApplyHook backend__SetTxPostLockInsideApplyHook config_ServerConfig__PeerDialTimeout membership_RaftCluster__ID RaftCluster__Version rafthttp_Transport__Start rafthttp_Transport__AddRemote rafthttp_Transport__AddPeer rafthttp_peer__stop rafthttp_remote__stop =mvcc.api.mvccApi_watchableStore_Close_wp_api schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket lease_lessor__GetLease lease_lessor__Attach lease_lessor__Detach lease_lessor__SetRangeDeleter lease_lessor__Lookup lease_lessor__Grant lease_lessor__Checkpoint lease_Lease__TTL lease_lessor__Promote lease_lessor__Demote lease_lessor__ExpiredLeasesC backend__ConcurrentReadTx backend__ReadTx backend__BatchTx backend__ForceCommit backend__Size backend__SizeInUse concurrentReadTx__RLock concurrentReadTx__RUnlock concurrentReadTx__UnsafeRange readTx__RLock readTx__RUnlock readTx__UnsafeRange batchTxBuffered__LockInsideApply batchTxBuffered__LockOutsideApply batchTxBuffered__UnsafeSeqPut batchTxBuffered__Unlock batchTxBuffered__UnsafeRange batchTxBuffered__UnsafeCreateBucket =srvApi_wp_Propose EtcdServer__MemberID EtcdServer__Leader EtcdServer__Term EtcdServer__ForceSnapshot consistentIndex__ConsistentIndex EtcdServer__ClusterVersion =srvApi_wp_MemSnapshot =srvApi_wp_ApplyConfChange =srvApi_wp_MemInitialState =srvApi_wp_MemLastIndex =srvApi_wp_MemFirstIndex =srvApi_wp_MemTerm =srvApi_wp_MemEntries =srvApi_wp_Step =srvApi_wp_ReportUnreachable =srvApi_wp_ReportSnapshot EtcdServer__Process EtcdServer__IsIDRemoved EtcdServer__ReportUnreachable EtcdServer__ReportSnapshot batchTxBuffered__UnsafeDelete lease_lessor__Revoke AlarmStore__Get bootstrappedServer__Close
 etcdserver_NewServer+RAt: zap_Logger__Error zap_Error zap_Logger__Info zap_Logger__Warn v2stats_NewServerStats membership_RaftCluster__String v2stats_NewLeaderStats types_ID__String_ptr bootstrappedRaft__newRaftNode =srvApi_wp_Ready =srvApi_wp_Advance =srvApi_wp_Stop =srvApi_wp_Tick =srvApi_wp_ReadIndex types_URLs__StringSlice idutil_NewGenerator NewNotifier addFeatureGateMetrics prometheus_GaugeVec__With membership_RaftCluster__SetVersionChangedNotifier EtcdServer__Logger config_ServerConfig__ReqTimeout EtcdServer__FeatureEnabled time_Duration__Seconds_ptr math_Ceil lease_NewLessor auth_NewTokenProvider =mvcc.api.mvccApi_New_wp_proof =mvcc.api.mvccApi_persistent_law_holds =mvcc.api.mvccApi_mvccState_reachable_law_holds =mvcc.api.mvccApi_shapes_law =mvcc.api.mvccApi_mvccImage_fresh_law_holds =mvcc.api.mvccApi_etcdStorage_open_law_holds =mvcc.api.mvccApi_backendRest_open_law_holds =mvcc.api.mvccApi_mvccReaders_split_law_holds =mvcc.api.mvccApi_mvccClosed_rest_law_holds =mvcc.api.mvccApi_mvccStorageFor_rest_law_holds newCorruptionChecker =mvcc.api.mvccApi_watchableStore_HashStorage_wp_api schema_NewAuthBackend auth_NewAuthStore v3compactor_New EtcdServer__restoreAlarms EtcdServer__NewUberApplier EtcdServer__getTxPostLockInsideApplyHook backend__SetTxPostLockInsideApplyHook config_ServerConfig__PeerDialTimeout membership_RaftCluster__ID RaftCluster__Version rafthttp_Transport__Start rafthttp_Transport__AddRemote rafthttp_Transport__AddPeer rafthttp_peer__stop rafthttp_remote__stop =mvcc.api.mvccApi_watchableStore_Close_wp_api schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket lease_lessor__GetLease lease_lessor__Attach lease_lessor__Detach lease_lessor__SetRangeDeleter lease_lessor__Lookup lease_lessor__Grant lease_lessor__Checkpoint lease_Lease__TTL lease_lessor__Promote lease_lessor__Demote lease_lessor__ExpiredLeasesC backend__ConcurrentReadTx backend__ReadTx backend__BatchTx backend__ForceCommit backend__Size backend__SizeInUse concurrentReadTx__RLock concurrentReadTx__RUnlock concurrentReadTx__UnsafeRange readTx__RLock readTx__RUnlock readTx__UnsafeRange batchTxBuffered__LockInsideApply batchTxBuffered__LockOutsideApply batchTxBuffered__UnsafeSeqPut batchTxBuffered__Unlock batchTxBuffered__UnsafeRange batchTxBuffered__UnsafeCreateBucket =srvApi_wp_Propose EtcdServer__MemberID EtcdServer__Leader EtcdServer__Term EtcdServer__ForceSnapshot consistentIndex__ConsistentIndex EtcdServer__ClusterVersion =srvApi_wp_MemSnapshot =srvApi_wp_ApplyConfChange =srvApi_wp_MemInitialState =srvApi_wp_MemLastIndex =srvApi_wp_MemFirstIndex =srvApi_wp_MemTerm =srvApi_wp_MemEntries =srvApi_wp_Step =srvApi_wp_ReportUnreachable =srvApi_wp_ReportSnapshot EtcdServer__Process EtcdServer__IsIDRemoved EtcdServer__ReportUnreachable EtcdServer__ReportSnapshot batchTxBuffered__UnsafeDelete lease_lessor__Revoke AlarmStore__Get bootstrappedServer__Close
 # (D22 S-f, 2026-10-19) opening a received database snapshot (server/storage/backend.go,
-# storage/InvOpen.lean): `OpenSnapshotBackend` with its body; the trust boundary: `OpenBackend`
-# (its goroutine can panic: `dbOpensOk`), the snapshotter's `DBFilePath`, `os.Rename` and the
+# storage/InvOpen.lean): `OpenSnapshotBackend` with its body (`OpenBackend` too since KC-16, below;
+# until then the trust boundary), the snapshotter's `DBFilePath`, `os.Rename` and the
 # configuration's `BackendPath`; raft's metadata getter and `fmt.Errorf` are linked elsewhere (`@`).
 fmt_Errorf: @
 snap_Snapshotter__DBFilePath:
@@ -1057,7 +1151,12 @@ datadir_ToMemberDir: filepath_Join
 datadir_ToSnapDir: filepath_Join datadir_ToMemberDir
 datadir_ToBackendFileName: filepath_Join datadir_ToSnapDir
 config_ServerConfig__BackendPath: datadir_ToBackendFileName
-storage_OpenBackend:
+# (KC-16, 2026-12-02) `OpenBackend` proved with its body (until then the trust boundary): storage's
+# `newBackend` over the backend's `DefaultBackendConfig` and `New` (`@`), and the timer's `select`
+backend_DefaultBackendConfig: @
+backend_New: @
+storage_newBackend: backend_DefaultBackendConfig config_ServerConfig__BackendPath zap_Logger__Info zap_Int zap_Duration backend_New
+storage_OpenBackend: config_ServerConfig__BackendPath =_root_.Perennial.time.wp_Now =_root_.Perennial.time.wp_Since =_root_.Perennial.time.wp_After zap_String zap_Duration zap_Logger__Info storage_newBackend
 # (pin e94f33b50, 2026-11-25) the directory sync after the rename (`storage.syncDir`, the fork's; no
 # error, over `fileutil.OpenDir.specNE`, `Fsync.specDirS` and the os proofs, taken as terms: their
 # specs bind the file extension's instances) and `filepath.Dir` of the backend's path
@@ -1065,7 +1164,13 @@ filepathlite_VolumeName: filepathlite_volumeNameLen filepathlite_FromSlash
 filepathlite_Dir: filepathlite_VolumeName filepathlite_IsPathSeparator filepathlite_Clean
 filepath_Dir: filepathlite_Dir
 storage_syncDir: =go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir.wp_proofNE =go_etcd_io.etcd.client.pkg.v3.fileutil.Fsync.wp_proofDirS~os.File.Sync.wp_proofDirS
-storage_OpenSnapshotBackend: SnapshotMetadata__GetIndex snap_Snapshotter__DBFilePath fmt_Errorf os_Rename config_ServerConfig__BackendPath filepath_Dir storage_syncDir storage_OpenBackend
+storage_OpenSnapshotBackend: SnapshotMetadata__GetIndex+CC snap_Snapshotter__DBFilePath fmt_Errorf os_Rename config_ServerConfig__BackendPath filepath_Dir storage_syncDir storage_OpenBackend
+# (bootstrap restart S4-A, 2026-12-02, #34) the restart's choice between the old backend and the
+# snapshot's (`RecoverSnapshotBackend`, backend.go, with its body), over the consistent index's read, the
+# backend's `Close`, the configuration's `SnapDir` (proved over `MemberDir` and `filepath.Join`), the
+# snapshotter's constructor and `OpenSnapshotBackend`
+config_ServerConfig__SnapDir: filepath_Join config_ServerConfig__MemberDir
+storage_RecoverSnapshotBackend: schema_ReadConsistentIndex SnapshotMetadata__GetIndex+CC zap_Uint64 zap_Logger__Info backend__Close config_ServerConfig__SnapDir snap_New storage_OpenSnapshotBackend
 # (D22 S-h, 2026-10-20) the merged snapshot's sender (snapshot_merge.go, server.go; InvSnapSend.lean,
 # SnapSendBranch.lean): `newSnapshotReaderCloser`, `createMergedSnapshotMessage`
 # and `sendMergedSnap` with their bodies; the trust boundary: `io.Pipe` and its writer's

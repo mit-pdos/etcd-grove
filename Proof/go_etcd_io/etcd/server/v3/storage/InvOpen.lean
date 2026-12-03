@@ -3,7 +3,7 @@
 `OpenSnapshotBackend`; D22 S-f, 2026-10-19; `notes/decisions.md`, "D22 S-f carried out"): what
 their specs share. Lean-first (no Rocq counterpart).
 
-* `dbOpensOk` (opaque `Prop`, a named premise about the program's environment, D19a's first
+* `dbOpensOk` (`True` since KC-17, 2026-12-02; until then an opaque `Prop`, a named premise about the program's environment, D19a's first
   kind, as `apply.backendUnderQuota`): bbolt's `Open` succeeds on every database file the server
   opens: `bootstrap`'s (2026-11-03, the final whole-`bootOk` review's M1: `newBackend`'s `lg.Panic`,
   `backend/backend.go:235`, on `OpenBackend`'s goroutine; until then only the files opened after
@@ -20,7 +20,8 @@ their specs share. Lean-first (no Rocq counterpart).
   backend's default `10000` if it is 0).
 * `openPre cfg h P D W Pk`: what opening a file holding bbolt's data `D` needs besides the file:
   `dbOpensOk`, the configuration's mmap size (`openMmapOk`: its quota's, which the process must be able to
-  map; 2026-10-29, bound tightened 2026-10-30), the configuration's logger (its `Info` at the end), its feature gate (nil, or one
+  map; 2026-10-29, bound tightened 2026-10-30; and `MemoryMlock` off, KC-15), the data directory's length
+  bound (`cfg.BackendPath()`'s spec's, KC-15, 2026-12-02), the configuration's logger (its `Info` at the end), its feature gate (nil, or one
   that answers `NonBlockingDefrag`), the parameters `P` (`P.Wf`, the batch limit `openLimit`),
   and, as `backend.New`'s spec, the hooks' contract of `h` and the creator's batch-lock resources
   `W γ ∗ Pk γ` from the hook's own keys of `D` and (D22 receiver epochs, S8a, 2026-10-24) the fresh
@@ -51,8 +52,11 @@ namespace storage
 
 open Iris Iris.BI backend
 
-/-- **bbolt opens the server's database files** (opaque; see the file header). -/
-opaque dbOpensOk : Prop
+/-- **bbolt opens the server's database files** (see the file header). (KC-17, 2026-12-02) `True`: since
+`storage.OpenBackend` is proved over `backend.New` (whose panic arm needs `¬ dbOpenOk`, `True` since
+2026-11-08), no spec or axiom gives its negation; until then an opaque `Prop` that `OpenBackend`'s axiom
+took. -/
+def dbOpensOk : Prop := True
 
 /-- **The file system cooperates for an applied snapshot's files** (a named premise about the
 program's environment, as `dbOpensOk`; D22 receiver epochs, S8d, 2026-10-24): the snapshot
@@ -87,14 +91,20 @@ user address space; the largest single map measured in a Go process about 105 Ti
 panics (`backend/backend.go:235`). A premise about the configuration, not the environment
 (`dbOpensOk`'s): the quota is not positive, the default, or `q + q/10` (as an integer, so without
 `int64` overflow) at most `2^46` (64 TiB, measured to open; the user's choice, 2026-10-30). The
-address-space limits of the process itself (`ulimit -v`) are `dbOpensOk`'s. -/
+address-space limits of the process itself (`ulimit -v`) are `dbOpensOk`'s.
+(KC-15, 2026-12-02, decided by etcd-grove-03 on #50; ledger 2026-12-02) And the map not locked in memory
+(`cfg.MemoryMlock` false, etcd's default): `newBackend` copies it into the backend's `Mlock`
+(`server/storage/backend.go`), which `backend.New`'s spec (over bbolt's proved `Open`, which does not model
+`mlock(2)`) needs false; until then `dbOpensOk` was said to cover it, which no proof could use. -/
 def openMmapOk [GooseExts] (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop :=
-  sint.Z cfg.QuotaBackendBytes' ≤ 0 ∨ sint.Z cfg.QuotaBackendBytes' = 2147483648 ∨
-    sint.Z cfg.QuotaBackendBytes' + sint.Z cfg.QuotaBackendBytes' / 10 ≤ 2 ^ 46
+  (sint.Z cfg.QuotaBackendBytes' ≤ 0 ∨ sint.Z cfg.QuotaBackendBytes' = 2147483648 ∨
+    sint.Z cfg.QuotaBackendBytes' + sint.Z cfg.QuotaBackendBytes' / 10 ≤ 2 ^ 46) ∧
+  cfg.MemoryMlock' = false
 
-/-- The default configuration's quota (`0`) is mappable. -/
+/-- The default configuration's quota (`0`) is mappable, with `MemoryMlock` off (its default). -/
 theorem openMmapOk_of_quota_zero [GooseExts] (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
-    (h : cfg.QuotaBackendBytes' = W64 0) : openMmapOk cfg := by
+    (h : cfg.QuotaBackendBytes' = W64 0) (hm : cfg.MemoryMlock' = false) : openMmapOk cfg := by
+  refine ⟨?_, hm⟩
   left; rw [h]; decide
 
 /-- The batch limit `newBackend(cfg, hooks)` configures (`DefaultBackendConfig`'s
@@ -112,19 +122,19 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 /-- **What opening a database file holding `D` needs besides the file** (see the file header). -/
 def openPre (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (h : GoInterface) (P : BParams)
     (D : Data) (W Pk K : BNames → IProp GF) : IProp GF :=
-  iprop(⌜dbOpensOk ∧ openMmapOk cfg ∧ P.Wf ∧ P.limit = openLimit cfg⌝ ∗ zapLoggerOk cfg.Logger' ∗
+  iprop(⌜dbOpensOk ∧ openMmapOk cfg ∧ P.Wf ∧ P.limit = openLimit cfg ∧ cfg.DataDir'.length < 2 ^ 60⌝ ∗ zapLoggerOk cfg.Logger' ∗
     (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
     hooksOk P W Pk h ∗ (∀ γ : BNames, hkOwn γ (hkData P D) ∗ bFresh γ ={⊤}=∗ W γ ∗ Pk γ ∗ K γ) ∗
     -- (sweep repairs 1, B4) `ETCD_VERIFY` off (the new backend's `isBackend` carries it)
-    ⌜EtcdVerifyOff⌝)
+    ⌜EtcdVerifyOff (GF := GF)⌝)
 
 /-- A creator that keeps the fresh backend's payment rights (`K := bFresh`, `newPost_of_K`). -/
 theorem openPre_keep (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (h : GoInterface)
     (P : BParams) (D : Data) (W Pk : BNames → IProp GF) :
-    iprop(⌜dbOpensOk ∧ openMmapOk cfg ∧ P.Wf ∧ P.limit = openLimit cfg⌝ ∗ zapLoggerOk cfg.Logger' ∗
+    iprop(⌜dbOpensOk ∧ openMmapOk cfg ∧ P.Wf ∧ P.limit = openLimit cfg ∧ cfg.DataDir'.length < 2 ^ 60⌝ ∗ zapLoggerOk cfg.Logger' ∗
       (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
       hooksOk P W Pk h ∗ (∀ γ : BNames, hkOwn γ (hkData P D) ={⊤}=∗ W γ ∗ Pk γ) ∗
-      ⌜EtcdVerifyOff⌝) ⊢
+      ⌜EtcdVerifyOff (GF := GF)⌝) ⊢
       openPre (GF := GF) cfg h P D W Pk bFresh := by
   iintro ⟨%Hc, #Hzl, Hg, #Hh, Hmk, #Hvoff⟩
   iunfold openPre

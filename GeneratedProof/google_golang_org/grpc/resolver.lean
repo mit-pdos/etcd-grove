@@ -2,8 +2,14 @@
 module
 
 public import Perennial.Proof.ProofPrelude
+public import Perennial.GeneratedProof.context
 public import GeneratedProof.google_golang_org.grpc.attributes
+public import GeneratedProof.google_golang_org.grpc.credentials
+public import GeneratedProof.google_golang_org.grpc.experimental.stats
 public import GeneratedProof.google_golang_org.grpc.serviceconfig
+public import Net.GeneratedProof.net
+public import GeneratedProof.net.url
+public import Perennial.GeneratedProof.strings
 public import Perennial.Golang.Theory
 public import Code.google_golang_org.grpc.resolver
 
@@ -386,12 +392,118 @@ variable [sem : go.Semantics]
 variable [package_sem' : google_golang_org.grpc.resolver.Assumptions]
 
 noncomputable instance BuildOptions_typed_pointsto :
-    TypedPointsto (GF := GF) google_golang_org.grpc.resolver.BuildOptions :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) google_golang_org.grpc.resolver.BuildOptions where
+  typedPointstoDef l v dq := iprop(
+    "DisableServiceConfig" ∷ typedPointsto (structFieldRef google_golang_org.grpc.resolver.BuildOptions go!"DisableServiceConfig" l) v.DisableServiceConfig' dq ∗
+    "DialCreds" ∷ typedPointsto (structFieldRef google_golang_org.grpc.resolver.BuildOptions go!"DialCreds" l) v.DialCreds' dq ∗
+    "CredsBundle" ∷ typedPointsto (structFieldRef google_golang_org.grpc.resolver.BuildOptions go!"CredsBundle" l) v.CredsBundle' dq ∗
+    "Dialer" ∷ typedPointsto (structFieldRef google_golang_org.grpc.resolver.BuildOptions go!"Dialer" l) v.Dialer' dq ∗
+    "Authority" ∷ typedPointsto (structFieldRef google_golang_org.grpc.resolver.BuildOptions go!"Authority" l) v.Authority' dq ∗
+    "MetricsRecorder" ∷ typedPointsto (structFieldRef google_golang_org.grpc.resolver.BuildOptions go!"MetricsRecorder" l) v.MetricsRecorder' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance BuildOptions_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) google_golang_org.grpc.resolver.BuildOptions google_golang_org.grpc.resolver.BuildOptions.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) google_golang_org.grpc.resolver.BuildOptions google_golang_org.grpc.resolver.BuildOptions.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance BuildOptions_access_load_DisableServiceConfig (l : Loc) (v : google_golang_org.grpc.resolver.BuildOptions) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.resolver.BuildOptions go!"DisableServiceConfig" l) v.DisableServiceConfig' dq)
+      (typedPointsto (structFieldRef google_golang_org.grpc.resolver.BuildOptions go!"DisableServiceConfig" l) v.DisableServiceConfig' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance BuildOptions_access_store_DisableServiceConfig (l : Loc) (v : google_golang_org.grpc.resolver.BuildOptions) (DisableServiceConfig' : Bool) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.resolver.BuildOptions go!"DisableServiceConfig" l) v.DisableServiceConfig' (DFrac.own 1))
+      (typedPointsto (structFieldRef google_golang_org.grpc.resolver.BuildOptions go!"DisableServiceConfig" l) DisableServiceConfig' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with DisableServiceConfig' := DisableServiceConfig' } : google_golang_org.grpc.resolver.BuildOptions) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance BuildOptions_access_load_DialCreds (l : Loc) (v : google_golang_org.grpc.resolver.BuildOptions) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.resolver.BuildOptions go!"DialCreds" l) v.DialCreds' dq)
+      (typedPointsto (structFieldRef google_golang_org.grpc.resolver.BuildOptions go!"DialCreds" l) v.DialCreds' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance BuildOptions_access_store_DialCreds (l : Loc) (v : google_golang_org.grpc.resolver.BuildOptions) (DialCreds' : _root_.Perennial.google_golang_org.grpc.credentials.TransportCredentials) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.resolver.BuildOptions go!"DialCreds" l) v.DialCreds' (DFrac.own 1))
+      (typedPointsto (structFieldRef google_golang_org.grpc.resolver.BuildOptions go!"DialCreds" l) DialCreds' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with DialCreds' := DialCreds' } : google_golang_org.grpc.resolver.BuildOptions) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance BuildOptions_access_load_CredsBundle (l : Loc) (v : google_golang_org.grpc.resolver.BuildOptions) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.resolver.BuildOptions go!"CredsBundle" l) v.CredsBundle' dq)
+      (typedPointsto (structFieldRef google_golang_org.grpc.resolver.BuildOptions go!"CredsBundle" l) v.CredsBundle' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance BuildOptions_access_store_CredsBundle (l : Loc) (v : google_golang_org.grpc.resolver.BuildOptions) (CredsBundle' : _root_.Perennial.google_golang_org.grpc.credentials.Bundle) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.resolver.BuildOptions go!"CredsBundle" l) v.CredsBundle' (DFrac.own 1))
+      (typedPointsto (structFieldRef google_golang_org.grpc.resolver.BuildOptions go!"CredsBundle" l) CredsBundle' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with CredsBundle' := CredsBundle' } : google_golang_org.grpc.resolver.BuildOptions) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance BuildOptions_access_load_Dialer (l : Loc) (v : google_golang_org.grpc.resolver.BuildOptions) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.resolver.BuildOptions go!"Dialer" l) v.Dialer' dq)
+      (typedPointsto (structFieldRef google_golang_org.grpc.resolver.BuildOptions go!"Dialer" l) v.Dialer' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance BuildOptions_access_store_Dialer (l : Loc) (v : google_golang_org.grpc.resolver.BuildOptions) (Dialer' : GoFunc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.resolver.BuildOptions go!"Dialer" l) v.Dialer' (DFrac.own 1))
+      (typedPointsto (structFieldRef google_golang_org.grpc.resolver.BuildOptions go!"Dialer" l) Dialer' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Dialer' := Dialer' } : google_golang_org.grpc.resolver.BuildOptions) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance BuildOptions_access_load_Authority (l : Loc) (v : google_golang_org.grpc.resolver.BuildOptions) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.resolver.BuildOptions go!"Authority" l) v.Authority' dq)
+      (typedPointsto (structFieldRef google_golang_org.grpc.resolver.BuildOptions go!"Authority" l) v.Authority' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance BuildOptions_access_store_Authority (l : Loc) (v : google_golang_org.grpc.resolver.BuildOptions) (Authority' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.resolver.BuildOptions go!"Authority" l) v.Authority' (DFrac.own 1))
+      (typedPointsto (structFieldRef google_golang_org.grpc.resolver.BuildOptions go!"Authority" l) Authority' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Authority' := Authority' } : google_golang_org.grpc.resolver.BuildOptions) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance BuildOptions_access_load_MetricsRecorder (l : Loc) (v : google_golang_org.grpc.resolver.BuildOptions) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.resolver.BuildOptions go!"MetricsRecorder" l) v.MetricsRecorder' dq)
+      (typedPointsto (structFieldRef google_golang_org.grpc.resolver.BuildOptions go!"MetricsRecorder" l) v.MetricsRecorder' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance BuildOptions_access_store_MetricsRecorder (l : Loc) (v : google_golang_org.grpc.resolver.BuildOptions) (MetricsRecorder' : _root_.Perennial.google_golang_org.grpc.experimental.stats.MetricsRecorder) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.resolver.BuildOptions go!"MetricsRecorder" l) v.MetricsRecorder' (DFrac.own 1))
+      (typedPointsto (structFieldRef google_golang_org.grpc.resolver.BuildOptions go!"MetricsRecorder" l) MetricsRecorder' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with MetricsRecorder' := MetricsRecorder' } : google_golang_org.grpc.resolver.BuildOptions) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end BuildOptions
@@ -496,12 +608,33 @@ variable [sem : go.Semantics]
 variable [package_sem' : google_golang_org.grpc.resolver.Assumptions]
 
 noncomputable instance Target_typed_pointsto :
-    TypedPointsto (GF := GF) google_golang_org.grpc.resolver.Target :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) google_golang_org.grpc.resolver.Target where
+  typedPointstoDef l v dq := iprop(
+    "URL" ∷ typedPointsto (structFieldRef google_golang_org.grpc.resolver.Target go!"URL" l) v.URL' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance Target_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) google_golang_org.grpc.resolver.Target google_golang_org.grpc.resolver.Target.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) google_golang_org.grpc.resolver.Target google_golang_org.grpc.resolver.Target.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance Target_access_load_URL (l : Loc) (v : google_golang_org.grpc.resolver.Target) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.resolver.Target go!"URL" l) v.URL' dq)
+      (typedPointsto (structFieldRef google_golang_org.grpc.resolver.Target go!"URL" l) v.URL' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Target_access_store_URL (l : Loc) (v : google_golang_org.grpc.resolver.Target) (URL' : _root_.Perennial.net.url.URL) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.resolver.Target go!"URL" l) v.URL' (DFrac.own 1))
+      (typedPointsto (structFieldRef google_golang_org.grpc.resolver.Target go!"URL" l) URL' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with URL' := URL' } : google_golang_org.grpc.resolver.Target) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end Target

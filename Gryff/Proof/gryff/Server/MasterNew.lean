@@ -3,7 +3,7 @@ Ported from dsverify-lab examples/gryff/proof/GryffProof/Server/MasterNew.lean (
 master 915f964; notes/dsv-gryff.md); the lab's `Server/RawServer.lean` (its own net/rpc server
 model) is folded in, over `Net/`'s net/rpc and net/http.
 
-`masterlib.NewMaster(3, 7501)` (U2): the master with its own `rpc.Server` (a fresh server with an
+`masterlib.NewMaster(N, port)` (`N = nR`, the deployment's replicas) (U2): the master with its own `rpc.Server` (a fresh server with an
 owned registry, Net's `NewServer.spec_owned`; the master registered on it, `Server.Register.spec_fresh`
 with `master_rcv`; `Server.HandleHTTP` at `defaultRPCPath`, on the machine's `DefaultServeMux` with
 nothing registered), its listener at
@@ -33,7 +33,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net fmt
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section pure
-variable [GooseExts] [GoGlobalContext] [Perennial.gryff.GryffCfg]
+variable [GooseExts] [GoGlobalContext] [Perennial.gryff.model.GrN] [Perennial.gryff.GryffCfg]
 
 /-- `Sprintf(":%d", port)`. -/
 theorem sprintf_colon_port (pv : w64) (s : GoString)
@@ -49,7 +49,7 @@ theorem colon_7501 : W8 58 :: decimalPad 0 (sint.Z masterPort) = masterRpcLis :=
 end pure
 
 section proof
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.model.GrN] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem : go.Semantics]
 variable [mA : gryff.src.masterlib.Assumptions] [kA : examples.gryffnet.Assumptions]
 variable [net.rpc.Assumptions] [net.http.Assumptions] [RA : RpcHttpAddr GF]
@@ -89,7 +89,7 @@ theorem rpcServices_master (γ : GryffNames GF) (hw : worldOk γ) (a : GoString)
   by_cases h1 : lisAccepts masterRpcLis a ∧ svc = go!"Master"
   · rw [if_pos h1] at h; exact ⟨h1.2, (Option.some.inj h).symm⟩
   · rw [if_neg h1] at h
-    have h2 : ¬ ((∃ k, k < 3 ∧ lisAccepts (replicaRpcLis k) a) ∧ svc = go!"Replica") := by
+    have h2 : ¬ ((∃ k, k < model.nR ∧ lisAccepts (replicaRpcLis k) a) ∧ svc = go!"Replica") := by
       rintro ⟨⟨k, hk, hr⟩, -⟩; exact master_not_replica_lis k hk a ha hr
     rw [if_neg h2] at h; cases h
 
@@ -111,26 +111,27 @@ theorem wp_NewMaster' (γ : GryffNames GF) :
         net.http.httpSrvEnv ∗ globalAddr net.rpc.connected ↦□ net.rpc.connectedStatus ∗
         RA.rpcLisP γ.rpc masterRpcLis (net.rpc.connectReq net.rpc.defaultRPCPath)
           net.rpc.connectAns ∗
-        dialEnv (GF := GF) ∗ (□ [∗list] k ∈ [0, 1, 2], replicaRpcOk γ k) ∗
+        dialEnv (GF := GF) ∗ (□ [∗list] k ∈ List.range model.nR, replicaRpcOk γ k) ∗
         regAuth γ.deploy (1 : Qp).half [] ∗ inv deployN (deployInv γ.deploy γ.proto) ∗
         gryffInv2 γ.proto ∗ ⌜worldOk γ ∧ threadBound GF ≤ 2 ^ 31⌝ ∗
         isPkgInit (PROP := IProp GF) pkg_id.gryff.examples.gryffnet ∗
         isPkgInit (PROP := IProp GF) pkg_id.net.rpc ∗ isPkgInit (PROP := IProp GF) pkg_id.net.http }}
-      (App (App (Val (@! gryff.src.masterlib.NewMaster)) (Val #(W64 3))) (Val #masterPort))
+      (App (App (Val (@! gryff.src.masterlib.NewMaster)) (Val #(W64 (model.nR : Int)))) (Val #masterPort))
     {{ (m : Loc), RET #m; masterOkDef γ m }} := by
   wp_start as ⟨#Hcs, #Hse, Hmux, #Hhe, #Hcon, #Hrl, #Hde, #Hras, Hreg, #Hdep, #Hg, %Hw, #Hkit,
     #Hrpc, #Hhttp⟩
+  have _hn3 := model.nR_le_three; have _hn2 := model.nR_two_le
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   wp_auto
-  wp_apply (wp_slice_make3 (V := GoString) (W64 0) (W64 3) (by decide)) as %nl0 ⟨Hnl0, Hcnl0, %Hc1⟩
-  wp_apply (wp_slice_make3 (V := GoString) (W64 0) (W64 3) (by decide)) as %al0 ⟨Hal0, Hcal0, %Hc2⟩
-  wp_apply (wp_slice_make3 (V := w64) (W64 0) (W64 3) (by decide)) as %pl0 ⟨Hpl0, Hcpl0, %Hc3⟩
-  wp_apply (wp_slice_make2 (V := Loc) (W64 3)) as %nsl ⟨Hnsl, -⟩
+  wp_apply (wp_slice_make3 (V := GoString) (W64 0) (W64 (model.nR : Int)) (by have := model.nR_le_three; word)) as %nl0 ⟨Hnl0, Hcnl0, %Hc1⟩
+  wp_apply (wp_slice_make3 (V := GoString) (W64 0) (W64 (model.nR : Int)) (by have := model.nR_le_three; word)) as %al0 ⟨Hal0, Hcal0, %Hc2⟩
+  wp_apply (wp_slice_make3 (V := w64) (W64 0) (W64 (model.nR : Int)) (by have := model.nR_le_three; word)) as %pl0 ⟨Hpl0, Hcpl0, %Hc3⟩
+  wp_apply (wp_slice_make2 (V := Loc) (W64 (model.nR : Int))) as %nsl ⟨Hnsl, -⟩
   · ipureintro; word
-  wp_apply (wp_slice_make2 (V := Bool) (W64 3)) as %lsl ⟨Hlsl, -⟩
+  wp_apply (wp_slice_make2 (V := Bool) (W64 (model.nR : Int))) as %lsl ⟨Hlsl, -⟩
   · ipureintro; word
-  wp_apply (wp_slice_make2 (V := Bool) (W64 3)) as %asl ⟨Hasl, -⟩
+  wp_apply (wp_slice_make2 (V := Bool) (W64 (model.nR : Int))) as %asl ⟨Hasl, -⟩
   · ipureintro; word
   wp_apply wp_NewServer as %s ⟨%γs, %γf, #Hsv, Hfr⟩
   try wp_auto
@@ -144,13 +145,13 @@ theorem wp_NewMaster' (γ : GryffNames GF) :
   · inext
     unfold masterLockInv
     iexists [], nl0, al0, pl0
-    rw [dqOf_open [] (by simp)]
+    rw [dqOf_open [] (by have := model.nR_pos; simp; omega)]
     simp only [List.map_nil, List.replicate_zero]
     iframe
     isplitl [Hcnl0 Hcal0 Hcpl0]
-    · iapply (capOwn_open [] nl0 al0 pl0 (by simp)).2; iframe
+    · iapply (capOwn_open [] nl0 al0 pl0 (by have := model.nR_pos; simp; omega)).2; iframe
     ipureintro
-    refine ⟨List.nodup_nil, by simp, by rw [Hc1]; rfl, by rw [Hc2]; rfl, by rw [Hc3]; rfl⟩
+    refine ⟨List.nodup_nil, by simp, by rw [Hc1]; word, by rw [Hc2]; word, by rw [Hc3]; word⟩
   ipersist HN
   ipersist Hlkf
   ipersist Hsrvf
@@ -290,6 +291,9 @@ theorem wp_NewMaster' (γ : GryffNames GF) :
   wp_apply wp_fork $$ [Hnodes Hleader Halive Hnsl Hlsl Hasl]
   · wp_apply (wp_Master_Run' L wp_Call wp_DialHTTP γ «$r0_ptr») $$ [Hnodes Hleader Halive Hnsl Hlsl Hasl]
     · unfold runPre
+      have hu : uint.nat (W64 (model.nR : Int)) = model.nR := by have := model.nR_le_three; word
+      have hs : sint.nat (W64 (model.nR : Int)) = model.nR := by have := model.nR_le_three; word
+      try simp only [hu, hs]
       iexists nsl, lsl, asl
       iframe
       iframe #

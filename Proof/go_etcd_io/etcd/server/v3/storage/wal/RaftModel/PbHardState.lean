@@ -10,13 +10,18 @@ option (a), approved by the user 2026-11-20 via etcd-grove-03: the pattern of `w
   in raft's `protobuf` invariant (`pbMsg`, at `pbSchemaOf raftpb.HardState.ty = hsSchema`).
 - `hsDecC l c`: the decoded object, owned whole (`hsOwnC`), its unknown fields valid at `hsSchema`.
 - **The encoder is a transparent Lean function** (`hsEnc`, `RaftModel/Codec.lean`), the decoder
-  `hsDecode` opaque, the size `hsSize c` the encoding's length.
+  `hsDecode` too: the model of `hsDecodeC`, `Wire.lean`'s decoder at `hsSchema` merged into the empty
+  hard state (#37, 2026-12-03: until then `hsDecode` was opaque and its round trip `hsEncC_ok` an
+  axiom); the size `hsSize c` the encoding's length.
+- `hsEncC_ok`: protobuf-go decodes `hsEnc c` back to `c`'s model when the unknown fields are valid at
+  `hsSchema`, now a theorem (`hsDecodeC_hsEnc`, from `Wire.decode_encode`). What it rests on is
+  `Wire.lean`'s decoder being protobuf-go's, as for `Entry`/`Record`/`Message`. The tests that
+  measured the axiom still check the encoder and decoder against protobuf-go:
 
 **Trusted** (as for every registered type):
 - `hsSchema` (`PbSchema.lean`, `raft.proto:101-105`: `term` 1, `vote` 2, `commit` 3, varints), in
   `pbSchemaOf`'s table;
-- `hsEncC_ok`: protobuf-go decodes `hsEnc c` back to `c`'s model when the unknown fields are valid at
-  `hsSchema`. Measured: `examples/stdlib/walpb/hardstate_test.go` (`TestHardStateEncoder`: 200,000
+- (measured, formerly for the axiom `hsEncC_ok`) `examples/stdlib/walpb/hardstate_test.go` (`TestHardStateEncoder`: 200,000
   random contents, `proto.Marshal`/`proto.Size` against `hsEnc` and its length, `proto.Unmarshal(hsEnc c)`
   giving back exactly `c`, its getters `WalHsC.model`, the unknown fields from `genUFAt`: numbers 1-40,
   minimal tags, no groups; `TestHardStateSchema`: the descriptor against `hsSchema`;
@@ -30,6 +35,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.RaftModel.Pb
 public import Proof.google_golang_org.protobuf.proto.Store
+public import Proof.google_golang_org.protobuf.proto.Wire
 
 @[expose] public section
 
@@ -45,12 +51,82 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.raft.v3 WalEnc
 /-- **The size of a hard state's encoding**: its length (`proto.Size`, tested against it). -/
 def hsSize [GooseExts] (c : WalHsC) : Nat := (hsEnc c).length
 
-/-- **Decoding a `raftpb.HardState`'s bytes** (opaque: `proto.Unmarshal`): the model, or `none`. -/
-opaque hsDecode [GooseExts] (bs : List w8) : Option HardStateM
+/-! ## The pure decoder (`PbHardStateDec.lean` has its step lemmas) -/
 
-/-- **The trust boundary: `raftpb.HardState`'s encoding** (see the file header). -/
-axiom hsEncC_ok [GooseExts] (c : WalHsC) : ufWire hsSchema c.uf → hsSize c < 2 ^ 63 →
-    hsDecode (hsEnc c) = some c.model
+section pure
+variable [GooseExts]
+
+/-- A known record's value written into the hard state (`PbModelDecodeField`'s three known cases: a
+varint numbered 1 (`Term`), 2 (`Vote`) or 3 (`Commit`)). -/
+def hsApplyK (c : WalHsC) (p : Nat × Wire.FVal) : WalHsC :=
+  { c with
+    term := ((Wire.lastVarint [p] 1).map (BitVec.ofNat 64)).or c.term
+    vote := ((Wire.lastVarint [p] 2).map (BitVec.ofNat 64)).or c.vote
+    commit := ((Wire.lastVarint [p] 3).map (BitVec.ofNat 64)).or c.commit }
+
+/-- **Decoded records and unknown fields merged into `c`**: the records in order, the unknown fields
+appended. -/
+def hsMerge (c : WalHsC) (p : List (Nat × Wire.FVal) × List w8) : WalHsC :=
+  { p.1.foldl hsApplyK c with uf := c.uf ++ p.2 }
+
+/-- **`bs` decoded into a hard state holding `c`** (protobuf-go's `unmarshalPointer`, merging), or
+`none` where it errs. -/
+def hsDecodeInto (c : WalHsC) (bs : List w8) : Option WalHsC :=
+  (Wire.decode hsSchema bs).map (hsMerge c)
+
+/-- The empty hard state (`HardState{}`). -/
+def hsEmpty : WalHsC := ⟨none, none, none, []⟩
+
+/-- **`proto.Unmarshal` into a `raftpb.HardState`**: what the hard state then holds exactly, or `none` where
+it returns an error. -/
+def hsDecodeC (bs : List w8) : Option WalHsC := hsDecodeInto hsEmpty bs
+
+/-- **Decoding a `raftpb.HardState`'s bytes** (`proto.Unmarshal`): the model (what the getters read)
+of `hsDecodeC bs`, or `none`. (Until 2026-12-03 opaque, its round trip the axiom `hsEncC_ok`.) -/
+def hsDecode (bs : List w8) : Option HardStateM := (hsDecodeC bs).map WalHsC.model
+
+/-- A hard state's records (`hsEnc`'s, as `Wire.lean`'s). -/
+def hsRecs (c : WalHsC) : List (Nat × Wire.FVal) :=
+  Wire.optF 1 (fun x : w64 => .varint (uint.nat x)) c.term ++
+  Wire.optF 2 (fun x : w64 => .varint (uint.nat x)) c.vote ++
+  Wire.optF 3 (fun x : w64 => .varint (uint.nat x)) c.commit
+
+theorem optVarintField_wire (num : Nat) (o : Option w64) :
+    optVarintField num (o.map uint.nat) =
+      Wire.encFields (Wire.optF num (fun x : w64 => .varint (uint.nat x)) o) := by
+  cases o <;>
+    simp [optVarintField, Wire.optF, Wire.encFields, Wire.record, Wire.tag, Wire.FVal.wt,
+      Wire.FVal.payload]
+
+theorem hsEnc_wire (c : WalHsC) : hsEnc c = Wire.encode (hsRecs c) c.uf := by
+  simp only [hsEnc, Wire.encode, hsRecs, Wire.encFields_append, optVarintField_wire]
+
+/-- **A hard state's encoding decodes back to exactly it** (`Wire.decode_encode`). -/
+theorem hsDecodeC_hsEnc (c : WalHsC) (hu : ufWire hsSchema c.uf) : hsDecodeC (hsEnc c) = some c := by
+  have hf : ∀ x : w64, uint.nat x < 2 ^ 64 := fun x => by word
+  have hok : ∀ p ∈ hsRecs c, Wire.RecOk hsSchema p := by
+    intro p hp
+    simp only [hsRecs, List.mem_append] at hp
+    rcases hp with (hp | hp) | hp
+    · cases ht : c.term <;> simp [ht, Wire.optF] at hp; subst hp
+      exact ⟨by simp, by simp, rfl, hf _⟩
+    · cases ht : c.vote <;> simp [ht, Wire.optF] at hp; subst hp
+      exact ⟨by simp, by simp, rfl, hf _⟩
+    · cases ht : c.commit <;> simp [ht, Wire.optF] at hp; subst hp
+      exact ⟨by simp, by simp, rfl, hf _⟩
+  rw [hsDecodeC, hsDecodeInto, hsEnc_wire, Wire.decode_encode hok hu]
+  rcases c with ⟨t, v, m, uf⟩
+  cases t <;> cases v <;> cases m <;>
+    simp [hsRecs, Wire.optF, hsMerge, hsApplyK, hsEmpty, uint.nat, Wire.lastVarint]
+
+end pure
+
+/-- **`raftpb.HardState`'s encoding round-trips** (until 2026-12-03 the axiom at the trust boundary;
+now a theorem, from `hsDecodeC_hsEnc`; statement unchanged, the size premise unused). -/
+theorem hsEncC_ok [GooseExts] (c : WalHsC) : ufWire hsSchema c.uf → hsSize c < 2 ^ 63 →
+    hsDecode (hsEnc c) = some c.model := by
+  intro hu _
+  simp only [hsDecode, hsDecodeC_hsEnc c hu, Option.map_some]
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -115,7 +191,7 @@ def pbHsM : PbModelC GF where
     ipureintro; rfl
 
 /-- **`raftpb.HardState` at its wire content** (the registered instance): the data and the encoder
-`hsEnc`, whose `enc_ok` is `hsEncC_ok`. -/
+`hsEnc`, whose `enc_ok` is `hsEncC_ok` (a theorem since 2026-12-03). -/
 def pbHsC : PbTypeC GF where
   data := pbHsM
   encd := { enc := hsEnc
@@ -132,7 +208,11 @@ def pbHsC : PbTypeC GF where
 
 end defs
 
-/-- **The registration** of `pbHsC` (exact shape). -/
+/-- **The registration** of `pbHsC` (exact shape). Its decoded object `decC` is `hsDecC`, which owns the
+unknown fields (`unknownFields ↦ us ∗ us ↦* uf` at 1), not raft's `pbMsg` (frozen `↦□`): the WAL's
+`readAll` resets its `state` and `verifyRange` decodes into one `state` again and again, which is sound
+only because of that ownership. Moving `HardState`'s `decC` onto `pbMsg` would make those writes into a
+handed-out message (review of 2026-12-03, target 2; `notes/axiom-review/pbmsg-uf-frozen.md`). -/
 axiom pbHsC_reg [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
     {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [go.Semantics] :
     pbModelOf GF raftpb.HardState.ty = some (pbHsC (GF := GF))

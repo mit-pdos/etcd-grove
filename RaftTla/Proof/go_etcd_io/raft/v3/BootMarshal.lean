@@ -3,9 +3,11 @@
 **`bootMarshal` from `proto.Marshal`'s spec** (premises to axioms, item B, 2026-11-24). `bootMarshal ps
 ctxs bootLog` (`ApiVocab.lean`), what raft's `Bootstrap` needs of `proto.Marshal` (the `k`-th peer's conf
 change marshals to the `k`-th boot entry's bytes), was a premise of every closed theorem that bootstraps
-a cluster. It follows from the trust-boundary spec `proto.MarshalBootConfChange.spec` and a pure fact of
-the bootstrap log: its entries' bytes are the boot conf changes' (`bootWire`). A defs module: it takes the
-spec as a hypothesis (the linking modules pass `proto.MarshalBootConfChange.wp_proof`).
+a cluster. It follows from the spec `proto.MarshalBootConfChange.spec` and a pure fact of the bootstrap
+log: its entries' bytes are the boot conf changes' (`bootWire`). A defs module: it takes the spec as a
+hypothesis (the linking modules pass `proto.wp_MarshalBootConfChange`,
+`MarshalBootConfChangeLinked.lean`: the spec proved over the protobuf model since 2026-12-03, #37 S3d;
+until then the trust-boundary axiom `proto.MarshalBootConfChange.wp_proof`).
 -/
 module
 

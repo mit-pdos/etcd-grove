@@ -34,12 +34,17 @@ theorem resolver.EtcdManualResolver.SetEndpoints.wp_proof :
   intro r eps0 sl eps
   wp_start as ⟨Hown, #Hsl⟩
   iunfold etcdResolverOwn at Hown
-  icases Hown with ⟨%mr, %sl0, %Hrnn, HR, Hend, -, Hsc, #Hmu, Hcc⟩
+  icases Hown with ⟨%mr, %sl0, %sc, %ls, %Hrnn, HR, Hend, -, Hsc, #Hsco, #Hfix, Hcc, Hls⟩
+  ihave #Hmu : sync.isMutex mr.[google_golang_org.grpc.resolver.manual.Resolver, go!"mu"]
+      (manualResolverLockInv mr) $$ [Hfix]
+  · iunfold manualResolverFix at Hfix
+    icases Hfix with ⟨#Hmu, -⟩
+    iexact Hmu
   wp_auto
   icases (typedPointsto_half_split _ _ 1).1 $$ Hend with ⟨Hend1, Hend2⟩
   icases (typedPointsto_half_split _ _ 1).1 $$ Hsc with ⟨Hsc1, Hsc2⟩
   ihave Hst : r ↦{DFrac.own (Qp.half 1)}
-      ({ Resolver' := mr, endpoints' := sl, serviceConfig' := null } :
+      ({ Resolver' := mr, endpoints' := sl, serviceConfig' := sc } :
         go_etcd_io.etcd.client.v3.internal.resolver.EtcdManualResolver) $$ [HR Hend1 Hsc1]
   · iapply typedPointsto_combine _ _ _ Hrnn
     simp only [TypedPointsto.typedPointstoDef]
@@ -64,20 +69,20 @@ theorem resolver.EtcdManualResolver.SetEndpoints.wp_proof :
   wp_apply wp_with_defer as %defer2 defer2
   wp_apply sync.Mutex.wp_Lock _ _ $$ [$Hmu] as ⟨Hlocked, HR⟩
   iunfold manualResolverLockInv at HR
-  icases HR with ⟨%cc0, %ls, Hcc', Hls⟩
+  icases HR with ⟨%cc0, Hcc'⟩
   icombine Hcc Hcc' gives %Hcceq
   subst Hcceq
   wp_apply wp_panic
-  wp_apply sync.Mutex.wp_Unlock _ _ $$ [Hlocked Hcc' Hls]
+  wp_apply sync.Mutex.wp_Unlock _ _ $$ [Hlocked Hcc']
   · iframe Hmu Hlocked
     iunfold manualResolverLockInv
-    iexists _, _
+    iexists _
     iframe
   wp_apply wp_recoverPanic $$ [$pnc] as pnc
   iapply HΦ
   iunfold etcdResolverOwn
-  iexists mr, sl
-  iframe Resolver Hend Hsc Hsl Hmu Hcc
+  iexists mr, sl, sc, ls
+  iframe Resolver Hend Hsc Hsl Hcc Hls Hsco Hfix
   ipureintro; exact Hrnn
 
 end proof

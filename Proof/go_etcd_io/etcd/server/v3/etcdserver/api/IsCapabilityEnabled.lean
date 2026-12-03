@@ -33,7 +33,8 @@ theorem api.IsCapabilityEnabled.wp_proof : api.IsCapabilityEnabled.spec (GF := G
   ihave Hi : (capInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
   iunfold capInit at Hi
-  icases Hi $$ %Hb with ⟨%γ, -, #HP⟩
+  icases Hi with ⟨-, -, #Hpool⟩
+  icases Hpool $$ %Hb with ⟨%γ, #HP⟩
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   iapply fupd_wp
@@ -45,14 +46,14 @@ theorem api.IsCapabilityEnabled.wp_proof : api.IsCapabilityEnabled.spec (GF := G
   wp_apply wp_with_defer as %defer defer
   wp_apply (sync.RWMutex.wp_RLock (globalAddr enableMapMu) capMapP) $$ [$Hslot] as ⟨Hlk, HR⟩
   iunfold capMapP at HR
-  icases HR with ⟨%m, Hm, #Hc⟩
+  icases HR with ⟨%m, %cv, Hm, Hcv, #Hc, #Hv⟩
   wp_auto
   wp_if_destruct
   · -- `enabledMap == nil`: `false`
     try wp_auto
     iapply wp_fupd
-    wp_apply (sync.RWMutex.wp_RUnlock (globalAddr enableMapMu) capMapP) $$ [$Hlk Hm] as Hslot
-    · inext; iunfold capMapP; iexists _; iframe Hm; ileft; ipureintro; rfl
+    wp_apply (sync.RWMutex.wp_RUnlock (globalAddr enableMapMu) capMapP) $$ [$Hlk Hm Hcv] as Hslot
+    · inext; iunfold capMapP; iexists _, cv; iframe Hm Hcv; iframe #; ileft; ipureintro; rfl
     imod threadPool.giveBackL capPoolN 0 γ (sync.ownRWMutex (globalAddr enableMapMu) capMapP) ⊤
       (fun _ _ => CoPset.mem_full) $$ [HP Hloan Hslot] with Htok
     · iframe #; iframe
@@ -69,8 +70,8 @@ theorem api.IsCapabilityEnabled.wp_proof : api.IsCapabilityEnabled.spec (GF := G
       $$ Hmm as -
     try wp_auto
     iapply wp_fupd
-    wp_apply (sync.RWMutex.wp_RUnlock (globalAddr enableMapMu) capMapP) $$ [$Hlk Hm] as Hslot
-    · inext; iunfold capMapP; iexists m; iframe Hm; iexact Hc
+    wp_apply (sync.RWMutex.wp_RUnlock (globalAddr enableMapMu) capMapP) $$ [$Hlk Hm Hcv] as Hslot
+    · inext; iunfold capMapP; iexists m, cv; iframe Hm Hcv; iframe #
     imod threadPool.giveBackL capPoolN 0 γ (sync.ownRWMutex (globalAddr enableMapMu) capMapP) ⊤
       (fun _ _ => CoPset.mem_full) $$ [HP Hloan Hslot] with Htok
     · iframe #; iframe

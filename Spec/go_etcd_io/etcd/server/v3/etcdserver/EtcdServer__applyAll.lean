@@ -122,7 +122,9 @@ abbrev EtcdServer.applyAll.specBatch : Prop :=
       -- ghost applied index `g` (until then Go's `ai`)
       srvSnapOwn s ci E γr γ g ∗
       -- the rights to issue tokens at the consistent index
-      acTok C (ciEff γ st.k) }}
+      acTok C (ciEff γ st.k) ∗
+      -- (AR-9, 2026-12-02) the consistent index's load supply, beside `loopOk` (`applyEntries`')
+      ciLoadSup γr.raft.raft.cl γ st }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"applyAll")) (Val #ep))
       (Val #ap))
   {{ RET #();
@@ -146,7 +148,7 @@ abbrev EtcdServer.applyAll.specBatch : Prop :=
           srvRestRM C.isOn E' γr rp (A ++ unapplied ai ms)) ∗
         (∃ kv : GoInterface, srvKVAddr s ↦□ kv ∗ □ mvcc.api.isMvcc kv E'.γ ∗ ⌜kv = E'.kv⌝) ∗ rnWalTokA γn (srvRAddr s) q ∗
         -- (D22 J1b) the snapshot resources, at the batch's end (route (C): at the ghost index `g'`)
-        srvSnapOwn s ci E' γr γ' g' ∗
+        srvSnapOwn s ci E' γr γ' g' ∗ ciLoadSup γr.raft.raft.cl γ' st' ∗
         ⌜uint.Z g' = uint.Z γr.raft.ai0 + (ghostOf rp (A ++ unapplied ai ms)).length ∧ loopOk γ' st' ai' ∧
           uint.Z ai' = max (uint.Z ai) (((ms.getLast?).map (fun m => uint.Z m.index)).getD 0) ∧
           (ciEff γ' st'.k = ciEff γ st.k ∨
@@ -300,7 +302,8 @@ abbrev EtcdServer.applyAll.specSnapM : Prop :=
           kvAppliedM E.authOn γr.raft γr.kv A' x' (kvAuth γr.kv A') ∗ srvRestM E.authOn E' γr A') ∗
         (∃ kv : GoInterface, srvKVAddr s ↦□ kv ∗ □ mvcc.api.isMvcc kv E'.γ ∗ ⌜kv = E'.kv⌝) ∗ rnWalTokA γn (srvRAddr s) q ∗
         srvSnapOwn s ci E' γr γ' sv.Metadata'.Index' ∗
-        ⌜loopOk γ' st' sv.Metadata'.Index' ∧ ciEff γ' st'.k = sv.Metadata'.Index' ∧
+        -- (AR-9, 2026-12-02) loaded (`loopOkL`: the swap's load, `snapSt`)
+        ⌜loopOkL γ' st' sv.Metadata'.Index' ∧ ciEff γ' st'.k = sv.Metadata'.Index' ∧
           A <+: A' ∧ (γr.raft.pre ++ A').length = uint.nat sv.Metadata'.Index' ∧
           lastTermIs A' sv.Metadata'.Term'⌝ }}
 

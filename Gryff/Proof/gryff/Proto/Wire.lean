@@ -68,7 +68,7 @@ theorem lisAddrOf_addrOk {a : GoString} (h : addrOk a = true) :
   simp
 
 /-- Replica `k`'s wildcard listener takes its address. -/
-theorem lisAddrOf_portAddr [GryffCfg] {k : Nat} (hk : k < 3) :
+theorem lisAddrOf_portAddr [GryffCfg] {k : Nat} (hk : k < model.nR) :
     lisAddrOf (portAddr k) = go!":" ++ fmt.decimalNat (gryff_dist.portNat (portAddr k)) :=
   lisAddrOf_addrOk (portAddr_ok hk)
 

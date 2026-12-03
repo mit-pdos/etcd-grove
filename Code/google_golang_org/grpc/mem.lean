@@ -156,6 +156,23 @@ noncomputable def init.«0».impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore BufferPool.ty))) (Pair (App (Val (GoInstruction (GlobalVarAddr defaultBufferPool))) (Val #())) (Var "$r0"))))))))))))
   (Val #())))
 
+/-- DefaultBufferPool returns the current default buffer pool. It is a BufferPool
+    created with NewBufferPool that uses a set of default sizes optimized for
+    expected workflows.
+
+    go: buffer_pool.go:67:6 -/
+noncomputable def DefaultBufferPool.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc BufferPool.ty))) (App (Val (GoInstruction (GoZeroVal BufferPool.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "$r0" (App (Val (GoInstruction (GoLoad BufferPool.ty))) (App (Val (GoInstruction (GlobalVarAddr defaultBufferPool))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore BufferPool.ty))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val (GoInstruction (GoLoad BufferPool.ty))) (Var "$res0")))))
+
 /-- NewBinaryTieredBufferPool returns a BufferPool backed by multiple sub-pools.
     This structure enables O(1) lookup time for Get and Put operations.
 
@@ -185,6 +202,549 @@ noncomputable def NewBinaryTieredBufferPool.impl [GooseExts] [GoGlobalContext] :
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore BufferPool.ty))) (Pair (Var "$res0") (Var "$r0"))))))))))))
   (Pair (App (Val (GoInstruction (GoLoad BufferPool.ty))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))
+
+/-- Len returns the sum of the length of all the Buffers in this slice.
+
+    # Warning
+
+    Invoking the built-in len on a BufferSlice will return the number of buffers
+    in the slice, and *not* the value returned by this function.
+
+    go: buffer_slice.go:53:22 -/
+noncomputable def BufferSlice.Len.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "s"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "s" (App (Val (GoInstruction (GoAlloc BufferSlice.ty))) (Var "s"))
+  (Let "length" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.int))) (Var "length"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (Let "$range" (App (Val (GoInstruction (GoLoad BufferSlice.ty))) (Var "s"))
+  (Let "b" (App (Val (GoInstruction (GoAlloc Buffer.ty))) (App (Val (GoInstruction (GoZeroVal Buffer.ty))) (Val #())))
+  (App (App (Val (slice.forRange Buffer.ty)) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "length") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "length")) (App (App (Val (GoInstruction (MethodResolve Buffer.ty go!"Len"))) (App (Val (GoInstruction (GoLoad Buffer.ty))) (Var "b"))) (Val #())))))))))
+  (App (Val doExecute)
+  (Var "$key")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Buffer.ty))) (Pair (Var "b") (Var "$value"))))))))))))))
+  (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0"))))))
+
+/-- Ref invokes Ref on each buffer in the slice.
+
+    go: buffer_slice.go:62:22 -/
+noncomputable def BufferSlice.Ref.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "s"
+  (Lam BAnon
+  (Seq (App (Val exceptionDo)
+  (Let "s" (App (Val (GoInstruction (GoAlloc BufferSlice.ty))) (Var "s"))
+  (Let "$range" (App (Val (GoInstruction (GoLoad BufferSlice.ty))) (Var "s"))
+  (Let "b" (App (Val (GoInstruction (GoAlloc Buffer.ty))) (App (Val (GoInstruction (GoZeroVal Buffer.ty))) (Val #())))
+  (App (App (Val (slice.forRange Buffer.ty)) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve Buffer.ty go!"Ref"))) (App (Val (GoInstruction (GoLoad Buffer.ty))) (Var "b"))) (Val #())))))
+  (App (Val doExecute)
+  (Var "$key")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Buffer.ty))) (Pair (Var "b") (Var "$value"))))))))))))
+  (Val #()))))
+
+/-- Free invokes Buffer.Free() on each Buffer in the slice.
+
+    go: buffer_slice.go:69:22 -/
+noncomputable def BufferSlice.Free.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "s"
+  (Lam BAnon
+  (Seq (App (Val exceptionDo)
+  (Let "s" (App (Val (GoInstruction (GoAlloc BufferSlice.ty))) (Var "s"))
+  (Let "$range" (App (Val (GoInstruction (GoLoad BufferSlice.ty))) (Var "s"))
+  (Let "b" (App (Val (GoInstruction (GoAlloc Buffer.ty))) (App (Val (GoInstruction (GoZeroVal Buffer.ty))) (Val #())))
+  (App (App (Val (slice.forRange Buffer.ty)) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve Buffer.ty go!"Free"))) (App (Val (GoInstruction (GoLoad Buffer.ty))) (Var "b"))) (Val #())))))
+  (App (Val doExecute)
+  (Var "$key")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Buffer.ty))) (Pair (Var "b") (Var "$value"))))))))))))
+  (Val #()))))
+
+/-- CopyTo copies each of the underlying Buffer's data into the given buffer,
+    returning the number of bytes copied. Has the same semantics as the copy
+    builtin in that it will copy as many bytes as it can, stopping when either dst
+    is full or s runs out of data, returning the minimum of s.Len() and len(dst).
+
+    go: buffer_slice.go:79:22 -/
+noncomputable def BufferSlice.CopyTo.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "s"
+  (Lam "dst"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "s" (App (Val (GoInstruction (GoAlloc BufferSlice.ty))) (Var "s"))
+  (Let "dst" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "dst"))
+  (Let "$r0" (Val #(W64 0))
+  (Let "off" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.int))) (Var "off"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (Let "$range" (App (Val (GoInstruction (GoLoad BufferSlice.ty))) (Var "s"))
+  (Let "b" (App (Val (GoInstruction (GoAlloc Buffer.ty))) (App (Val (GoInstruction (GoZeroVal Buffer.ty))) (Val #())))
+  (App (App (Val (slice.forRange Buffer.ty)) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "off") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "off")) (Let "$a0" (Let "$s" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "dst"))
+  (App (Val (GoInstruction (Slice (go.GoType.SliceType go.byte)))) (Pair (Pair (Var "$s") (App (Val (GoInstruction (GoLoad go.int))) (Var "off"))) (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$s")))))
+  (Let "$a1" (App (App (Val (GoInstruction (MethodResolve Buffer.ty go!"ReadOnlyData"))) (App (Val (GoInstruction (GoLoad Buffer.ty))) (Var "b"))) (Val #()))
+  (App (App (App (Val (GoInstruction (FuncResolve go.copy [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0")) (Var "$a1")))))))))))
+  (App (Val doExecute)
+  (Var "$key")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Buffer.ty))) (Pair (Var "b") (Var "$value")))))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "off") (Var "$r0"))))))))))
+  (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0"))))))
+
+/-- Materialize concatenates all the underlying Buffer's data into a single
+    contiguous buffer using CopyTo.
+
+    go: buffer_slice.go:89:22 -/
+noncomputable def BufferSlice.Materialize.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "s"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.byte)))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "s" (App (Val (GoInstruction (GoAlloc BufferSlice.ty))) (Var "s"))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType BufferSlice.ty) go!"Len"))) (Var "s")) (Val #()))
+  (Let "l" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make2 [(go.GoType.SliceType go.byte)]))) (Val #())) (App (Val (GoInstruction (GoLoad go.int))) (Var "l")))
+  (Let "out" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.byte)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "out"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "out"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType BufferSlice.ty) go!"CopyTo"))) (Var "s")) (Var "$a0")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "out") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "l")) (Val #(W64 0)))))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.SliceType go.byte)))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "l") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0"))))))
+
+/-- MaterializeToBuffer functions like Materialize except that it writes the data
+    to a single Buffer pulled from the given BufferPool.
+
+    As a special case, if the input BufferSlice only actually has one Buffer, this
+    function simply increases the refcount before returning said Buffer. Freeing this
+    buffer won't release it until the BufferSlice is itself released.
+
+    go: buffer_slice.go:105:22 -/
+noncomputable def BufferSlice.MaterializeToBuffer.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "s"
+  (Lam "pool"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc Buffer.ty))) (App (Val (GoInstruction (GoZeroVal Buffer.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "s" (App (Val (GoInstruction (GoAlloc BufferSlice.ty))) (Var "s"))
+  (Let "pool" (App (Val (GoInstruction (GoAlloc BufferPool.ty))) (Var "pool"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType BufferSlice.ty) go!"Len"))) (Var "s")) (Val #()))
+  (Let "sLen" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.int))) (Var "sLen"))
+  (App (App (Val (GoInstruction (MethodResolve BufferPool.ty go!"Get"))) (App (Val (GoInstruction (GoLoad BufferPool.ty))) (Var "pool"))) (Var "$a0")))
+  (Let "buf" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (go.GoType.SliceType go.byte))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType (go.GoType.SliceType go.byte))))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (go.GoType.SliceType go.byte))))) (Var "buf"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad BufferPool.ty))) (Var "pool"))
+  (App (App (App (Val (GoInstruction (FuncResolve NewBuffer []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Buffer.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (go.GoType.SliceType go.byte))))) (Var "buf")))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType BufferSlice.ty) go!"CopyTo"))) (Var "s")) (Var "$a0")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType (go.GoType.SliceType go.byte))))) (Pair (Var "buf") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "sLen")) (Val #(W64 0)))))
+  (Let "$r0" (App (Val (GoInstruction (Convert emptyBuffer.ty Buffer.ty))) (App (Val (GoInstruction (CompositeLiteral emptyBuffer.ty))) (LiteralValue [])))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Buffer.ty))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "sLen") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad BufferSlice.ty))) (Var "s"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [BufferSlice.ty]))) (Val #())) (Var "$a0"))) (Val #(W64 1)))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad Buffer.ty))) (App (Val (GoInstruction (IndexRef BufferSlice.ty))) (Pair (App (Val (GoInstruction (GoLoad BufferSlice.ty))) (Var "s")) (Val #(W64 0)))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Buffer.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve Buffer.ty go!"Ref"))) (App (Val (GoInstruction (GoLoad Buffer.ty))) (App (Val (GoInstruction (IndexRef BufferSlice.ty))) (Pair (App (Val (GoInstruction (GoLoad BufferSlice.ty))) (Var "s")) (Val #(W64 0)))))) (Val #()))))
+  (App (Val doExecute)
+  (Val #())))))))
+  (App (Val (GoInstruction (GoLoad Buffer.ty))) (Var "$res0"))))))
+
+/-- IsBelowBufferPoolingThreshold returns true if the given size is less than or
+    equal to the threshold for buffer pooling. This is used to determine whether
+    to pool buffers or allocate them directly.
+
+    go: buffers.go:74:6 -/
+noncomputable def IsBelowBufferPoolingThreshold.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "size"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "size" (App (Val (GoInstruction (GoAlloc go.int))) (Var "size"))
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoLe go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "size")) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.google_golang_org.grpc.internal.mem.BufferPoolingThreshold))) (Val #())))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")))))
+
+/-- go: buffers.go:95:6 -/
+noncomputable def newBuffer.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType buffer.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType buffer.ty)))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "$r0" (App (Val (GoInstruction (TypeAssert (go.GoType.PointerType buffer.ty)))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Pool.ty) go!"Get"))) (App (Val (GoInstruction (GlobalVarAddr bufferObjectPool))) (Val #()))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType buffer.ty)))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.PointerType buffer.ty)))) (Var "$res0")))))
+
+/-- NewBuffer creates a new Buffer from the given data, initializing the reference
+    counter to 1. The data will then be returned to the given pool when all
+    references to the returned Buffer are released. As a special case to avoid
+    additional allocations, if the given buffer pool is nil, the returned buffer
+    will be a "no-op" Buffer where invoking Buffer.Free() does nothing and the
+    underlying data is never freed.
+
+    Note that the backing array of the given data is not copied.
+
+    go: buffers.go:107:6 -/
+noncomputable def NewBuffer.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "data"
+  (Lam "pool"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc Buffer.ty))) (App (Val (GoInstruction (GoZeroVal Buffer.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "pool" (App (Val (GoInstruction (GoAlloc BufferPool.ty))) (Var "pool"))
+  (Let "data" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (go.GoType.SliceType go.byte))))) (Var "data"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve newBuffer []))) (Val #())) (Val #()))
+  (Let "b" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType buffer.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType buffer.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (go.GoType.SliceType go.byte))))) (Var "data"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (go.GoType.SliceType go.byte))))) (Var "data")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad BufferPool.ty))) (Var "pool"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType buffer.ty)))) (Var "b"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.PointerType buffer.ty) Buffer.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType buffer.ty)))) (Var "b")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Buffer.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (Val #(W32 1))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.atomic.Int32.ty) go!"Store"))) (App (Val (GoInstruction (StructFieldRef buffer.ty go!"refs"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType buffer.ty)))) (Var "b")))) (Var "$a0")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType buffer.ty)))) (Pair (App (Val (GoInstruction (StructFieldRef buffer.ty go!"rootBuf"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType buffer.ty)))) (Var "b"))) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore BufferPool.ty))) (Pair (App (Val (GoInstruction (StructFieldRef buffer.ty go!"pool"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType buffer.ty)))) (Var "b"))) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (App (Val (GoInstruction (StructFieldRef buffer.ty go!"data"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType buffer.ty)))) (Var "b"))) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType (go.GoType.SliceType go.byte))))) (Pair (App (Val (GoInstruction (StructFieldRef buffer.ty go!"origData"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType buffer.ty)))) (Var "b"))) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType buffer.ty)))) (Pair (Var "b") (Var "$r0")))))))))
+  (If (If (App (Val (GoInstruction (GoOp GoEquals BufferPool.ty))) (Pair (App (Val (GoInstruction (GoLoad BufferPool.ty))) (Var "pool")) (App (Val (GoInstruction (Convert go.untypedNil BufferPool.ty))) (Val UntypedNil)))) (Val #true) (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (go.GoType.SliceType go.byte))))) (Var "data")))
+  (App (App (Val (GoInstruction (FuncResolve go.cap [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0")))
+  (App (App (Val (GoInstruction (FuncResolve IsBelowBufferPoolingThreshold []))) (Val #())) (Var "$a0"))))
+  (Let "$r0" (App (Val (GoInstruction (Convert SliceBuffer.ty Buffer.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (go.GoType.SliceType go.byte))))) (Var "data"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Buffer.ty))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #())))))))
+  (App (Val (GoInstruction (GoLoad Buffer.ty))) (Var "$res0"))))))
+
+/-- go: buffers.go:142:18 -/
+noncomputable def buffer.ReadOnlyData.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "b"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.byte)))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "b" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType buffer.ty)))) (Var "b"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (StructFieldRef buffer.ty go!"data"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType buffer.ty)))) (Var "b"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType buffer.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType buffer.ty)))) (App (Val (GoInstruction (StructFieldRef buffer.ty go!"rootBuf"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType buffer.ty)))) (Var "b")))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType buffer.ty)))) (Val UntypedNil)))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (Convert go.string (go.GoType.InterfaceType [])))) (Val #(go!"Cannot read freed buffer")))
+  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0"))))))
+
+/-- go: buffers.go:149:18 -/
+noncomputable def buffer.Ref.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "b"
+  (Lam BAnon
+  (Seq (App (Val exceptionDo)
+  (Let "b" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType buffer.ty)))) (Var "b"))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoLe go.int32))) (Pair (Let "$a0" (Val #(W32 1))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.atomic.Int32.ty) go!"Add"))) (App (Val (GoInstruction (StructFieldRef buffer.ty go!"refs"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType buffer.ty)))) (Var "b")))) (Var "$a0"))) (Val #(W32 1)))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (Convert go.string (go.GoType.InterfaceType [])))) (Val #(go!"Cannot ref freed buffer")))
+  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
+  (App (Val doExecute)
+  (Val #())))))
+  (Val #()))))
+
+/-- go: buffers.go:155:18 -/
+noncomputable def buffer.Free.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "b"
+  (Lam BAnon
+  (Seq (App (Val exceptionDo)
+  (Let "b" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType buffer.ty)))) (Var "b"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (Convert go.untypedInt go.int32))) (App (Val (GoInstruction (GoUnOp GoNeg go.untypedInt))) (Val #(1 : Int))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.atomic.Int32.ty) go!"Add"))) (App (Val (GoInstruction (StructFieldRef buffer.ty go!"refs"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType buffer.ty)))) (Var "b")))) (Var "$a0")))
+  (Let "refs" (App (Val (GoInstruction (GoAlloc go.int32))) (App (Val (GoInstruction (GoZeroVal go.int32))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.SliceType go.byte)))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType buffer.ty)))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (Convert (go.GoType.PointerType buffer.ty) go.any))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType buffer.ty)))) (Var "b")))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Pool.ty) go!"Put"))) (App (Val (GoInstruction (GlobalVarAddr bufferObjectPool))) (Val #()))) (Var "$a0"))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType buffer.ty)))) (Pair (App (Val (GoInstruction (StructFieldRef buffer.ty go!"rootBuf"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType buffer.ty)))) (Var "b"))) (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType buffer.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType buffer.ty)))) (App (Val (GoInstruction (StructFieldRef buffer.ty go!"rootBuf"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType buffer.ty)))) (Var "b")))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType buffer.ty)))) (Var "b")))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType (go.GoType.SliceType go.byte))))) (Val UntypedNil))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType (go.GoType.SliceType go.byte))))) (Pair (App (Val (GoInstruction (StructFieldRef buffer.ty go!"origData"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType buffer.ty)))) (Var "b"))) (Var "$r0")))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals BufferPool.ty))) (Pair (App (Val (GoInstruction (GoLoad BufferPool.ty))) (App (Val (GoInstruction (StructFieldRef buffer.ty go!"pool"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType buffer.ty)))) (Var "b")))) (App (Val (GoInstruction (Convert go.untypedNil BufferPool.ty))) (Val UntypedNil))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil BufferPool.ty))) (Val UntypedNil))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore BufferPool.ty))) (Pair (App (Val (GoInstruction (StructFieldRef buffer.ty go!"pool"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType buffer.ty)))) (Var "b"))) (Var "$r0")))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (go.GoType.SliceType go.byte))))) (App (Val (GoInstruction (StructFieldRef buffer.ty go!"origData"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType buffer.ty)))) (Var "b"))))
+  (App (App (Val (GoInstruction (MethodResolve BufferPool.ty go!"Put"))) (App (Val (GoInstruction (GoLoad BufferPool.ty))) (App (Val (GoInstruction (StructFieldRef buffer.ty go!"pool"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType buffer.ty)))) (Var "b"))))) (Var "$a0")))))
+  (App (Val doExecute)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType buffer.ty) go!"Free"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType buffer.ty)))) (App (Val (GoInstruction (StructFieldRef buffer.ty go!"rootBuf"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType buffer.ty)))) (Var "b"))))) (Val #())))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (App (Val (GoInstruction (StructFieldRef buffer.ty go!"data"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType buffer.ty)))) (Var "b"))) (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt go.int32))) (Pair (App (Val (GoInstruction (GoLoad go.int32))) (Var "refs")) (Val #(W32 0)))))
+  (App (Val doReturn)
+  (Val #()))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoLt go.int32))) (Pair (App (Val (GoInstruction (GoLoad go.int32))) (Var "refs")) (Val #(W32 0)))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (Convert go.string (go.GoType.InterfaceType [])))) (Val #(go!"Cannot free freed buffer")))
+  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int32))) (Pair (Var "refs") (Var "$r0")))))))))
+  (Val #()))))
+
+/-- go: buffers.go:183:18 -/
+noncomputable def buffer.Len.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "b"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "b" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType buffer.ty)))) (Var "b"))
+  (Let "$r0" (Let "$a0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType buffer.ty) go!"ReadOnlyData"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType buffer.ty)))) (Var "b"))) (Val #()))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0"))))))
+
+/-- go: buffers.go:262:22 -/
+noncomputable def emptyBuffer.ReadOnlyData.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "e"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.byte)))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "e" (App (Val (GoInstruction (GoAlloc emptyBuffer.ty))) (Var "e"))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.SliceType go.byte)))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0"))))))
+
+/-- go: buffers.go:266:22 -/
+noncomputable def emptyBuffer.Ref.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "e"
+  (Lam BAnon
+  (Seq (App (Val exceptionDo)
+  (Let "e" (App (Val (GoInstruction (GoAlloc emptyBuffer.ty))) (Var "e"))
+  (App (Val doExecute)
+  (Val #()))))
+  (Val #()))))
+
+/-- go: buffers.go:267:22 -/
+noncomputable def emptyBuffer.Free.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "e"
+  (Lam BAnon
+  (Seq (App (Val exceptionDo)
+  (Let "e" (App (Val (GoInstruction (GoAlloc emptyBuffer.ty))) (Var "e"))
+  (App (Val doExecute)
+  (Val #()))))
+  (Val #()))))
+
+/-- go: buffers.go:269:22 -/
+noncomputable def emptyBuffer.Len.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "e"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "e" (App (Val (GoInstruction (GoAlloc emptyBuffer.ty))) (Var "e"))
+  (Let "$r0" (Val #(W64 0))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0"))))))
+
+/-- ReadOnlyData returns the byte slice.
+
+    go: buffers.go:293:22 -/
+noncomputable def SliceBuffer.ReadOnlyData.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "s"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.byte)))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "s" (App (Val (GoInstruction (GoAlloc SliceBuffer.ty))) (Var "s"))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad SliceBuffer.ty))) (Var "s"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0"))))))
+
+/-- Ref is a noop implementation of Ref.
+
+    go: buffers.go:296:22 -/
+noncomputable def SliceBuffer.Ref.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "s"
+  (Lam BAnon
+  (Seq (App (Val exceptionDo)
+  (Let "s" (App (Val (GoInstruction (GoAlloc SliceBuffer.ty))) (Var "s"))
+  (App (Val doExecute)
+  (Val #()))))
+  (Val #()))))
+
+/-- Free is a noop implementation of Free.
+
+    go: buffers.go:299:22 -/
+noncomputable def SliceBuffer.Free.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "s"
+  (Lam BAnon
+  (Seq (App (Val exceptionDo)
+  (Let "s" (App (Val (GoInstruction (GoAlloc SliceBuffer.ty))) (Var "s"))
+  (App (Val doExecute)
+  (Val #()))))
+  (Val #()))))
+
+/-- Len is a noop implementation of Len.
+
+    go: buffers.go:302:22 -/
+noncomputable def SliceBuffer.Len.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "s"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "s" (App (Val (GoInstruction (GoAlloc SliceBuffer.ty))) (Var "s"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad SliceBuffer.ty))) (Var "s"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [SliceBuffer.ty]))) (Val #())) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0"))))))
 
 /-- The package variables goose does not translate (the `skip` entries of the package's
 goose config): no Lean name, allocation or initialization step, so no translated code names
@@ -316,10 +876,40 @@ class BufferSlice.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext]
   underlying : go.UnderlyingDirectedEq BufferSlice.ty BufferSlice.underlying
   method_set : go.MethodSetIs BufferSlice.ty [(go!"CopyTo", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int]))), (go!"Free", (some (go.signature.Signature [] false []))), (go!"Len", (some (go.signature.Signature [] false [go.int]))), (go!"Materialize", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte)]))), (go!"MaterializeToBuffer", (some (go.signature.Signature [BufferPool.ty] false [Buffer.ty]))), (go!"Reader", (some (go.signature.Signature [] false [(go.GoType.PointerType Reader.ty)]))), (go!"Ref", (some (go.signature.Signature [] false [])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType BufferSlice.ty) [(go!"CopyTo", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int]))), (go!"Free", (some (go.signature.Signature [] false []))), (go!"Len", (some (go.signature.Signature [] false [go.int]))), (go!"Materialize", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte)]))), (go!"MaterializeToBuffer", (some (go.signature.Signature [BufferPool.ty] false [Buffer.ty]))), (go!"Reader", (some (go.signature.Signature [] false [(go.GoType.PointerType Reader.ty)]))), (go!"Ref", (some (go.signature.Signature [] false [])))]
+  CopyTo_unfold : MethodUnfold BufferSlice.ty go!"CopyTo" BufferSlice.CopyTo.impl
+  Free_unfold : MethodUnfold BufferSlice.ty go!"Free" BufferSlice.Free.impl
+  Len_unfold : MethodUnfold BufferSlice.ty go!"Len" BufferSlice.Len.impl
+  Materialize_unfold : MethodUnfold BufferSlice.ty go!"Materialize" BufferSlice.Materialize.impl
+  MaterializeToBuffer_unfold : MethodUnfold BufferSlice.ty go!"MaterializeToBuffer" BufferSlice.MaterializeToBuffer.impl
+  Ref_unfold : MethodUnfold BufferSlice.ty go!"Ref" BufferSlice.Ref.impl
+  ptr_CopyTo_unfold : MethodUnfold (go.GoType.PointerType BufferSlice.ty) go!"CopyTo" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve BufferSlice.ty go!"CopyTo"))) (App (Val (GoInstruction (GoLoad BufferSlice.ty))) (Var "$r"))))
+  ptr_Free_unfold : MethodUnfold (go.GoType.PointerType BufferSlice.ty) go!"Free" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve BufferSlice.ty go!"Free"))) (App (Val (GoInstruction (GoLoad BufferSlice.ty))) (Var "$r"))))
+  ptr_Len_unfold : MethodUnfold (go.GoType.PointerType BufferSlice.ty) go!"Len" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve BufferSlice.ty go!"Len"))) (App (Val (GoInstruction (GoLoad BufferSlice.ty))) (Var "$r"))))
+  ptr_Materialize_unfold : MethodUnfold (go.GoType.PointerType BufferSlice.ty) go!"Materialize" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve BufferSlice.ty go!"Materialize"))) (App (Val (GoInstruction (GoLoad BufferSlice.ty))) (Var "$r"))))
+  ptr_MaterializeToBuffer_unfold : MethodUnfold (go.GoType.PointerType BufferSlice.ty) go!"MaterializeToBuffer" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve BufferSlice.ty go!"MaterializeToBuffer"))) (App (Val (GoInstruction (GoLoad BufferSlice.ty))) (Var "$r"))))
+  ptr_Ref_unfold : MethodUnfold (go.GoType.PointerType BufferSlice.ty) go!"Ref" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve BufferSlice.ty go!"Ref"))) (App (Val (GoInstruction (GoLoad BufferSlice.ty))) (Var "$r"))))
 
 attribute [instance] BufferSlice.TypeAssumptions.underlying
   BufferSlice.TypeAssumptions.method_set
   BufferSlice.TypeAssumptions.ptr_method_set
+  BufferSlice.TypeAssumptions.CopyTo_unfold
+  BufferSlice.TypeAssumptions.Free_unfold
+  BufferSlice.TypeAssumptions.Len_unfold
+  BufferSlice.TypeAssumptions.Materialize_unfold
+  BufferSlice.TypeAssumptions.MaterializeToBuffer_unfold
+  BufferSlice.TypeAssumptions.Ref_unfold
+  BufferSlice.TypeAssumptions.ptr_CopyTo_unfold
+  BufferSlice.TypeAssumptions.ptr_Free_unfold
+  BufferSlice.TypeAssumptions.ptr_Len_unfold
+  BufferSlice.TypeAssumptions.ptr_Materialize_unfold
+  BufferSlice.TypeAssumptions.ptr_MaterializeToBuffer_unfold
+  BufferSlice.TypeAssumptions.ptr_Ref_unfold
 
 structure Reader [GooseExts] where
   mk ::
@@ -466,6 +1056,10 @@ class buffer.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoS
   set_pool : ∀ (x : buffer) (y : BufferPool), go.IsGoStepPureDetTagged under (StructFieldSet buffer.underlying go!"pool") (PairV #x #y) (Val #(({ x with pool' := y } : buffer)))
   method_set : go.MethodSetIs buffer.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType buffer.ty) [(go!"Free", (some (go.signature.Signature [] false []))), (go!"Len", (some (go.signature.Signature [] false [go.int]))), (go!"ReadOnlyData", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte)]))), (go!"Ref", (some (go.signature.Signature [] false []))), (go!"Slice", (some (go.signature.Signature [go.int, go.int] false [Buffer.ty]))), (go!"String", (some (go.signature.Signature [] false [go.string]))), (go!"google.golang.org/grpc/mem.read", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, Buffer.ty]))), (go!"google.golang.org/grpc/mem.split", (some (go.signature.Signature [go.int] false [Buffer.ty, Buffer.ty])))]
+  ptr_Free_unfold : MethodUnfold (go.GoType.PointerType buffer.ty) go!"Free" buffer.Free.impl
+  ptr_Len_unfold : MethodUnfold (go.GoType.PointerType buffer.ty) go!"Len" buffer.Len.impl
+  ptr_ReadOnlyData_unfold : MethodUnfold (go.GoType.PointerType buffer.ty) go!"ReadOnlyData" buffer.ReadOnlyData.impl
+  ptr_Ref_unfold : MethodUnfold (go.GoType.PointerType buffer.ty) go!"Ref" buffer.Ref.impl
 
 attribute [instance] buffer.TypeAssumptions.type_repr
   buffer.TypeAssumptions.underlying
@@ -481,6 +1075,10 @@ attribute [instance] buffer.TypeAssumptions.type_repr
   buffer.TypeAssumptions.set_pool
   buffer.TypeAssumptions.method_set
   buffer.TypeAssumptions.ptr_method_set
+  buffer.TypeAssumptions.ptr_Free_unfold
+  buffer.TypeAssumptions.ptr_Len_unfold
+  buffer.TypeAssumptions.ptr_ReadOnlyData_unfold
+  buffer.TypeAssumptions.ptr_Ref_unfold
 
 structure emptyBuffer [GooseExts] where
   mk ::
@@ -506,11 +1104,31 @@ class emptyBuffer.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext]
   underlying : go.UnderlyingDirectedEq emptyBuffer.ty emptyBuffer.underlying
   method_set : go.MethodSetIs emptyBuffer.ty [(go!"Free", (some (go.signature.Signature [] false []))), (go!"Len", (some (go.signature.Signature [] false [go.int]))), (go!"ReadOnlyData", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte)]))), (go!"Ref", (some (go.signature.Signature [] false []))), (go!"Slice", (some (go.signature.Signature [go.int, go.int] false [Buffer.ty]))), (go!"google.golang.org/grpc/mem.read", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, Buffer.ty]))), (go!"google.golang.org/grpc/mem.split", (some (go.signature.Signature [go.int] false [Buffer.ty, Buffer.ty])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType emptyBuffer.ty) [(go!"Free", (some (go.signature.Signature [] false []))), (go!"Len", (some (go.signature.Signature [] false [go.int]))), (go!"ReadOnlyData", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte)]))), (go!"Ref", (some (go.signature.Signature [] false []))), (go!"Slice", (some (go.signature.Signature [go.int, go.int] false [Buffer.ty]))), (go!"google.golang.org/grpc/mem.read", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, Buffer.ty]))), (go!"google.golang.org/grpc/mem.split", (some (go.signature.Signature [go.int] false [Buffer.ty, Buffer.ty])))]
+  Free_unfold : MethodUnfold emptyBuffer.ty go!"Free" emptyBuffer.Free.impl
+  Len_unfold : MethodUnfold emptyBuffer.ty go!"Len" emptyBuffer.Len.impl
+  ReadOnlyData_unfold : MethodUnfold emptyBuffer.ty go!"ReadOnlyData" emptyBuffer.ReadOnlyData.impl
+  Ref_unfold : MethodUnfold emptyBuffer.ty go!"Ref" emptyBuffer.Ref.impl
+  ptr_Free_unfold : MethodUnfold (go.GoType.PointerType emptyBuffer.ty) go!"Free" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve emptyBuffer.ty go!"Free"))) (App (Val (GoInstruction (GoLoad emptyBuffer.ty))) (Var "$r"))))
+  ptr_Len_unfold : MethodUnfold (go.GoType.PointerType emptyBuffer.ty) go!"Len" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve emptyBuffer.ty go!"Len"))) (App (Val (GoInstruction (GoLoad emptyBuffer.ty))) (Var "$r"))))
+  ptr_ReadOnlyData_unfold : MethodUnfold (go.GoType.PointerType emptyBuffer.ty) go!"ReadOnlyData" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve emptyBuffer.ty go!"ReadOnlyData"))) (App (Val (GoInstruction (GoLoad emptyBuffer.ty))) (Var "$r"))))
+  ptr_Ref_unfold : MethodUnfold (go.GoType.PointerType emptyBuffer.ty) go!"Ref" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve emptyBuffer.ty go!"Ref"))) (App (Val (GoInstruction (GoLoad emptyBuffer.ty))) (Var "$r"))))
 
 attribute [instance] emptyBuffer.TypeAssumptions.type_repr
   emptyBuffer.TypeAssumptions.underlying
   emptyBuffer.TypeAssumptions.method_set
   emptyBuffer.TypeAssumptions.ptr_method_set
+  emptyBuffer.TypeAssumptions.Free_unfold
+  emptyBuffer.TypeAssumptions.Len_unfold
+  emptyBuffer.TypeAssumptions.ReadOnlyData_unfold
+  emptyBuffer.TypeAssumptions.Ref_unfold
+  emptyBuffer.TypeAssumptions.ptr_Free_unfold
+  emptyBuffer.TypeAssumptions.ptr_Len_unfold
+  emptyBuffer.TypeAssumptions.ptr_ReadOnlyData_unfold
+  emptyBuffer.TypeAssumptions.ptr_Ref_unfold
 
 abbrev SliceBuffer [GooseExts] : Type := GoSlice
 
@@ -521,10 +1139,30 @@ class SliceBuffer.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext]
   underlying : go.UnderlyingDirectedEq SliceBuffer.ty SliceBuffer.underlying
   method_set : go.MethodSetIs SliceBuffer.ty [(go!"Free", (some (go.signature.Signature [] false []))), (go!"Len", (some (go.signature.Signature [] false [go.int]))), (go!"ReadOnlyData", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte)]))), (go!"Ref", (some (go.signature.Signature [] false []))), (go!"Slice", (some (go.signature.Signature [go.int, go.int] false [Buffer.ty]))), (go!"google.golang.org/grpc/mem.read", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, Buffer.ty]))), (go!"google.golang.org/grpc/mem.split", (some (go.signature.Signature [go.int] false [Buffer.ty, Buffer.ty])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType SliceBuffer.ty) [(go!"Free", (some (go.signature.Signature [] false []))), (go!"Len", (some (go.signature.Signature [] false [go.int]))), (go!"ReadOnlyData", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte)]))), (go!"Ref", (some (go.signature.Signature [] false []))), (go!"Slice", (some (go.signature.Signature [go.int, go.int] false [Buffer.ty]))), (go!"google.golang.org/grpc/mem.read", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, Buffer.ty]))), (go!"google.golang.org/grpc/mem.split", (some (go.signature.Signature [go.int] false [Buffer.ty, Buffer.ty])))]
+  Free_unfold : MethodUnfold SliceBuffer.ty go!"Free" SliceBuffer.Free.impl
+  Len_unfold : MethodUnfold SliceBuffer.ty go!"Len" SliceBuffer.Len.impl
+  ReadOnlyData_unfold : MethodUnfold SliceBuffer.ty go!"ReadOnlyData" SliceBuffer.ReadOnlyData.impl
+  Ref_unfold : MethodUnfold SliceBuffer.ty go!"Ref" SliceBuffer.Ref.impl
+  ptr_Free_unfold : MethodUnfold (go.GoType.PointerType SliceBuffer.ty) go!"Free" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve SliceBuffer.ty go!"Free"))) (App (Val (GoInstruction (GoLoad SliceBuffer.ty))) (Var "$r"))))
+  ptr_Len_unfold : MethodUnfold (go.GoType.PointerType SliceBuffer.ty) go!"Len" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve SliceBuffer.ty go!"Len"))) (App (Val (GoInstruction (GoLoad SliceBuffer.ty))) (Var "$r"))))
+  ptr_ReadOnlyData_unfold : MethodUnfold (go.GoType.PointerType SliceBuffer.ty) go!"ReadOnlyData" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve SliceBuffer.ty go!"ReadOnlyData"))) (App (Val (GoInstruction (GoLoad SliceBuffer.ty))) (Var "$r"))))
+  ptr_Ref_unfold : MethodUnfold (go.GoType.PointerType SliceBuffer.ty) go!"Ref" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve SliceBuffer.ty go!"Ref"))) (App (Val (GoInstruction (GoLoad SliceBuffer.ty))) (Var "$r"))))
 
 attribute [instance] SliceBuffer.TypeAssumptions.underlying
   SliceBuffer.TypeAssumptions.method_set
   SliceBuffer.TypeAssumptions.ptr_method_set
+  SliceBuffer.TypeAssumptions.Free_unfold
+  SliceBuffer.TypeAssumptions.Len_unfold
+  SliceBuffer.TypeAssumptions.ReadOnlyData_unfold
+  SliceBuffer.TypeAssumptions.Ref_unfold
+  SliceBuffer.TypeAssumptions.ptr_Free_unfold
+  SliceBuffer.TypeAssumptions.ptr_Len_unfold
+  SliceBuffer.TypeAssumptions.ptr_ReadOnlyData_unfold
+  SliceBuffer.TypeAssumptions.ptr_Ref_unfold
 
 class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   BufferPool_instance : BufferPool.TypeAssumptions
@@ -537,7 +1175,11 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   emptyBuffer_instance : emptyBuffer.TypeAssumptions
   SliceBuffer_instance : SliceBuffer.TypeAssumptions
   «init.0_unfold» : FuncUnfold init.«0» [] init.«0».impl
+  DefaultBufferPool_unfold : FuncUnfold DefaultBufferPool [] DefaultBufferPool.impl
   NewBinaryTieredBufferPool_unfold : FuncUnfold NewBinaryTieredBufferPool [] NewBinaryTieredBufferPool.impl
+  IsBelowBufferPoolingThreshold_unfold : FuncUnfold IsBelowBufferPoolingThreshold [] IsBelowBufferPoolingThreshold.impl
+  newBuffer_unfold : FuncUnfold newBuffer [] newBuffer.impl
+  NewBuffer_unfold : FuncUnfold NewBuffer [] NewBuffer.impl
   import_fmt_Assumption : _root_.Perennial.fmt.Assumptions
   import_internal_Assumption : _root_.Perennial.google_golang_org.grpc.internal.Assumptions
   import_mem_Assumption : _root_.Perennial.google_golang_org.grpc.internal.mem.Assumptions
@@ -555,7 +1197,11 @@ attribute [instance] Assumptions.BufferPool_instance
   Assumptions.emptyBuffer_instance
   Assumptions.SliceBuffer_instance
   Assumptions.«init.0_unfold»
+  Assumptions.DefaultBufferPool_unfold
   Assumptions.NewBinaryTieredBufferPool_unfold
+  Assumptions.IsBelowBufferPoolingThreshold_unfold
+  Assumptions.newBuffer_unfold
+  Assumptions.NewBuffer_unfold
   Assumptions.import_fmt_Assumption
   Assumptions.import_internal_Assumption
   Assumptions.import_mem_Assumption

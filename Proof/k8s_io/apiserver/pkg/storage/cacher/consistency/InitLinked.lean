@@ -10,7 +10,7 @@ public import Proof.k8s_io.apiserver.pkg.storage.cacher.consistency.Init
 public import Perennial.Proof.strconv.Link
 public import Proof.k8s_io.apiserver.pkg.storage.cacher.metrics.Init
 public import Proof.os.Init
-public import Proof.os.Getenv
+public import Proof.os.GetenvLinked
 public import Proof.strconv.ParseBool
 public import Proof.runtime.PkgInitExt
 
@@ -61,7 +61,8 @@ theorem wp_initialize'_lb [HasExt reflectExt] (get_is_pkg_init : GoString → IP
   wp_func_call
   wp_call
   try wp_auto
-  wp_apply EtcdGrove.os.Getenv.wp_proof as %_ -
+  ihave #Htl := _root_.Perennial.os.testlog_of_isPkgInit $$ Hd1
+  wp_apply EtcdGrove.os.Getenv.wp_linked $$ [$Htl]
   try wp_auto
   wp_apply EtcdGrove.strconv.ParseBool.wp_proof as %_ %_ -
   try wp_auto

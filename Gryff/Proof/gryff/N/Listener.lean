@@ -28,6 +28,8 @@ namespace Perennial.gryff.replica2
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net proto
 open Perennial.gryff.model (Msg Out)
 
+variable [model.GrN]
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section
@@ -39,7 +41,7 @@ variable [wire.BinaryVarintHyps GF]
 
 /-- A reader whose underlying stream's bytes after `hdr` are a prefix of peer `q`'s stream: so are
 the bytes it has returned. -/
-theorem ownReader_peer (γ : GryffNames GF) (q k : Fin 3) (br : Loc) (rd : wire.RSt GF)
+theorem ownReader_peer (γ : GryffNames GF) (q k : Fin model.nR) (br : Loc) (rd : wire.RSt GF)
     (I : List w8 → IProp GF) (hdr Y : List w8) (hY : Y ≠ []) :
     wire.ownReader br rd I (hdr ++ Y) ∗
         □ (∀ Y', ⌜Y' ≠ []⌝ -∗ wire.ownReader br rd I (hdr ++ Y') ={⊤}=∗
@@ -56,7 +58,7 @@ theorem dec_ft : decide ((#false : val) = #true) = false :=
 theorem dec_tt : decide ((#true : val) = #true) = true := decide_eq_true rfl
 theorem dec_ff : decide ((#false : val) = #false) = true := decide_eq_true rfl
 
-theorem replicaListener_wp (γ : GryffNames GF) (ρ : Repl2Names) (k q : Fin 3)
+theorem replicaListener_wp (γ : GryffNames GF) (ρ : Repl2Names) (k q : Fin model.nR)
     (r gR rd : Loc) (ms : List Msg) (hq : q ≠ k) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.genericsmr ∗ isReplica γ ρ k r ∗
         r.[src.gryff.Replica, go!"Replica"] ↦□ gR ∗ netN.peerReaderB γ q k rd ms ∗
