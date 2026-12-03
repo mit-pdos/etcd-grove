@@ -465,7 +465,9 @@ directories' rights (a row of `srvCrashImageAt`, not yet there) and the handle (
 
 ## Handoff (2026-12-03, fourth session): the core proof's inventory; stopped on four decisions
 
-**Head** unchanged in Lean (this session adds only this section). The core `haveWAL` proof was not started: going
+**Head**: this section, L2 (`RestartUnsaved.lean`, built on the VM, exit 0) and the merge of `origin/lean` (AR-11
+landed; conflicts kept this branch's side: one `bootLen ≤ i` in case 1, `bootstrapAtR_of_crash` deleted; the merge's
+targets InvCrashImage, NewServerRAt, NewServerCrash, CrashInterim and the server Link built, exit 0). The core `haveWAL` proof was not started: going
 through Go's steps against the callee specs and the existing lemmas found obligations that need a new `?` law, a
 callee spec change or a premise of the law, none of them on the decided list, so (per the rules) they are reported
 here before anything is added. `bootstrapCrashContract.law` stands (interim, used by nothing; not in
@@ -522,8 +524,8 @@ here before anything is added. `bootstrapCrashContract.law` stands (interim, use
   σ.hs.Term')` = `σ.hs.Term'` (`bootOkR`'s `Hrt`); the `P` monotonicity premise from `srvCIP`'s shape (to write).
 - Steps 6/8: `wal.Exist`/`wal.Unsaved` at `a`'s instances, the AU by `au_own` on `walDiskAtI a.dir i d`; the whole call
   permission from `walAreaHeld`'s half and `walFilesRT`'s half (both `callKey a.R _`, the root's); `Unsaved = true`
-  excluded by a pure lemma (L2: `walBlank (d.H.map toM)` and `walSrvHist d.H = Hs`, `walRead Hs = some σ` give
-  `σ.commit = 0`, against `0 < bootLen ≤ σ.commit`), to write.
+  excluded by L2, **done**: `walFilesFactsC_not_blank` (`RestartUnsaved.lean`, defs; `walRead_blank_commit`: a blank
+  history reads as commit `0`), against `0 < bootLen ≤ σ.commit`.
 - Step 20: `beExist` by `imageRestAt_ne_empty` (case 1) / `D ≠ ∅` (case 2); `clusterImageOk` by
   `clusterImageOk_of_bkRestAt` (`SnapRecvFacts.lean`); `bootGo.withMemBkts_of_present` for `Finalize`'s data.
 - Step 28: registration by `memStorReg_register` with `M = ∅` (the freshness premise of the core lemma, so the
@@ -537,7 +539,7 @@ here before anything is added. `bootstrapCrashContract.law` stands (interim, use
   `Hmembers` is a WP, so the lemma takes the `Members` spec as a hypothesis).
 
 **What's left, in order** (replaces the third session's item 1; its items 2-4 stand):
-1. The decisions B1-B4. Then the leaves: L2 (not unsaved), the snapshot conf-state lemma, `v3ConfStateIs` from the
+1. The decisions B1-B4. Then the leaves: the snapshot conf-state lemma, `v3ConfStateIs` from the
    keys, L3 (`Hmembers`), `bootOkR_of_parts` (inputs: the records, `%Hprt`, `wal.restartOk`, `#Hss`, `bootRaftBuiltR … cs
    bv` with `⌜v3ConfStateIs D cs⌝`, `memStorRegAuth M` with `⌜M !! bv.storage' = none⌝`, `bootClusterDoneR`, the ids'
    facts, `bootBackendRowsR`'s rows with `Hrt` at `σ.hs.Term'`, `bootBackendNew`; output `|==> bootOkR`).
