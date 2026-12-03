@@ -27,29 +27,6 @@ variable [package_sem : raxos.proto.client.Assumptions]
 
 set_option goose.wp.extras true
 
-open Iris.ProofMode in
-/-- An empty batch being decoded into, from its zero struct. -/
-theorem cbDecSt_empty (l : Loc) (v : raxos.proto.client.ClientBatch) (h1 : v.Sender' = 0) (h2 : v.Id' = [])
-    (h3 : v.Messages' = slice.nil) (h4 : v.unknownFields' = slice.nil)
-    (h5 : stateOk (clientMI 0) v.state') :
-    (l ↦ v : IProp GF) ⊢ cbDecSt l cbEmpty := by
-  iintro Hl
-  unfold cbDecSt cbEmpty
-  iexists v, []
-  iframe Hl
-  rw [h3, h4]
-  isplitr
-  · ipureintro; exact ⟨h1, h2, h5⟩
-  isplitr
-  · iapply ownSlice_nil
-  isplitr
-  · iapply ownSliceCap_nil
-  isplitr
-  · simp only [cbEmpty]; iapply BigSepL2.bigSepL2_nil.2; iempintro
-  isplitr
-  · iapply ownSlice_nil
-  · iapply ownSliceCap_nil
-
 theorem raxos.proto.client.ClientBatch.PbModelUnmarshal.wp_proof
     (wp_Decode : raxos.proto.client.ClientBatch.PbModelDecode.spec (GF := GF) (hG := hG)) :
     raxos.proto.client.ClientBatch.PbModelUnmarshal.spec (GF := GF) (hG := hG) := by

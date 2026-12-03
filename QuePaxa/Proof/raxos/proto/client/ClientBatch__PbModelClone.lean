@@ -6,7 +6,6 @@ module
 
 public import QuePaxa.Spec.raxos.proto.client.ClientBatch__PbModelClone
 public import QuePaxa.Spec.raxos.proto.client.ClientBatch__PbModelMergeFrom
-public import QuePaxa.Proof.raxos.proto.client.ClientBatch__PbModelUnmarshal
 
 @[expose] public section
 

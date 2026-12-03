@@ -409,6 +409,86 @@ theorem cbDecSt_own (l : Loc) (c : CbC) (hu : c.ufOk) : cbDecSt (GF := GF) l c �
     iapply cbSingleDecSt_own $$ H
   ipureintro; exact hu
 
+open Iris.ProofMode in
+/-- The caller's witness split: the batch's own flag, and its messages' witnesses at the frozen slice. -/
+theorem cbFresh_split (l : Loc) (c : CbC) (ms : GoSlice) (ps : List Loc) (fr : Bool) :
+    (l.[raxos.proto.client.ClientBatch, go!"Messages"] ↦□ ms : IProp GF) -∗ ms ↦*□ ps -∗
+      (if fr then cbFresh l c else True) -∗
+      (if fr then pbFresh raxos.proto.client.ClientBatch l c.uf (cbSize c) else True) ∗
+      (if fr then [∗list] s;p ∈ c.msgs;ps, cbSingleFresh p s else True) := by
+  iintro #HM #HMs Hfr
+  cases fr
+  · simp only [Bool.false_eq_true, ↓reduceIte]
+    iframe
+  · simp only [↓reduceIte]
+    iunfold cbFresh at Hfr
+    icases Hfr with ⟨#H1, #H2⟩
+    iframe H1
+    iapply (cbMsgsFresh_at l c ms ps) $$ HM HMs H2
+
+open Iris.ProofMode in
+/-- One message's witness, from the messages' (if the caller holds them). -/
+theorem cbFresh_lookup (ps : List Loc) (ms : List CbSingleC) (j : Nat) (p : Loc) (s : CbSingleC)
+    (hp : ps[j]? = some p) (hs : ms[j]? = some s) (fr : Bool) :
+    (if fr then [∗list] s;p ∈ ms;ps, cbSingleFresh (GF := GF) p s else True) ⊢
+      if fr then cbSingleFresh p s else True := by
+  cases fr
+  · simp only [Bool.false_eq_true, ↓reduceIte]; iintro _; itrivial
+  · simp only [↓reduceIte]
+    iintro #H
+    iapply (BigSepL2.bigSepL2_lookup (Φ := fun _ s p => cbSingleFresh (GF := GF) p s) hs hp) $$ H
+
+open Iris.ProofMode in
+/-- The witnesses of the first `j` messages, and the next one's: the first `j + 1`. -/
+theorem cbFresh_snoc (P : Prop) (ps : List Loc) (ms : List CbSingleC) (j : Nat) (p : Loc) (s : CbSingleC)
+    (hp : ps[j]? = some p) (hs : ms[j]? = some s) (hP : P → cbSingleSize s < 2 ^ 63) :
+    (⌜P⌝ -∗ [∗list] s;p ∈ ms.take j;ps.take j, cbSingleFresh (GF := GF) p s) -∗
+      (⌜cbSingleSize s < 2 ^ 63⌝ -∗ cbSingleFresh p s) -∗
+      ⌜P⌝ -∗ [∗list] s;p ∈ ms.take (j + 1);ps.take (j + 1), cbSingleFresh (GF := GF) p s := by
+  iintro Hw Hk %h
+  rw [List.take_add_one, List.take_add_one, hp, hs]
+  simp only [Option.toList_some]
+  iapply (BigSepL2.bigSepL2_snoc (Φ := fun _ s p => cbSingleFresh (GF := GF) p s)).2
+  isplitl [Hw]
+  · iapply Hw; ipureintro; exact h
+  · iapply Hk; ipureintro; exact hP h
+
+open Iris.ProofMode in
+/-- A message's witness after its size call: its own (uncached), or the caller's (cached, under the witness). -/
+theorem cbSingleFresh_either (p : Loc) (s : CbSingleC) (CB fr : Bool) (hcf : CB = true → fr = true) :
+    (⌜CB = false ∧ cbSingleSize s < 2 ^ 63⌝ -∗ cbSingleFresh (GF := GF) p s) -∗
+      (if fr then cbSingleFresh p s else True) -∗ ⌜cbSingleSize s < 2 ^ 63⌝ -∗ cbSingleFresh p s := by
+  iintro Hw Hf %h
+  cases CB
+  · iapply Hw; ipureintro; exact ⟨rfl, h⟩
+  · rw [hcf rfl]
+    simp only [↓reduceIte]
+    iexact Hf
+
+open Iris.ProofMode in
+/-- An empty batch being decoded into, from its zero struct. -/
+theorem cbDecSt_empty (l : Loc) (v : raxos.proto.client.ClientBatch) (h1 : v.Sender' = 0) (h2 : v.Id' = [])
+    (h3 : v.Messages' = slice.nil) (h4 : v.unknownFields' = slice.nil)
+    (h5 : stateOk (clientMI 0) v.state') :
+    (l ↦ v : IProp GF) ⊢ cbDecSt l cbEmpty := by
+  iintro Hl
+  unfold cbDecSt cbEmpty
+  iexists v, []
+  iframe Hl
+  rw [h3, h4]
+  isplitr
+  · ipureintro; exact ⟨h1, h2, h5⟩
+  isplitr
+  · iapply ownSlice_nil
+  isplitr
+  · iapply ownSliceCap_nil
+  isplitr
+  · simp only [cbEmpty]; iapply BigSepL2.bigSepL2_nil.2; iempintro
+  isplitr
+  · iapply ownSlice_nil
+  · iapply ownSliceCap_nil
+
+
 /-! ## The registered instance -/
 
 /-- **The store of a single message** (a fresh pointer to its struct). -/

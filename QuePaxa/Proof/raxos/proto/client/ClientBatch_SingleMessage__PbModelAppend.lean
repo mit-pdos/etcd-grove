@@ -73,8 +73,10 @@ theorem raxos.proto.client.ClientBatch_SingleMessage.PbModelAppend.wp_proof
     wp_apply wp_slice_append_keep $$ [$Hb $Hcap $HUs] as %b3 ⟨Hb, Hcap, -, Hk3⟩
     (try wp_auto)
     ihave Hk := sliceKeep_trans b b1 b2 Hwf.1 $$ [$Hk1 $Hk2]
-    ihave %Hwf1 := ownSlice_wf _ _ _ $$ Hb
-    sorry
+    ihave Hk := sliceKeep_trans b b2 b3 Hwf.1 $$ [$Hk $Hk3]
+    iapply HΦ
+    simp only [List.append_assoc]
+    iframe
   · have he : s.str = [] := by
       have : s.str.length = 0 := by word
       exact List.eq_nil_of_length_eq_zero this

@@ -33,11 +33,6 @@ variable [sem : go.Semantics]
 variable [package_sem : raxos.proto.client.Assumptions]
 variable [models_lab.pbcodec.Assumptions]
 
-theorem varintSize_le10 (n : Nat) (h : n < 2 ^ 64) : varintSize n ≤ 10 :=
-  varintSize_le_of_lt128 9 n (by
-    have : (2 : Nat) ^ 64 ≤ 128 ^ 10 := by decide
-    omega)
-
 /-- The size a non-empty string and the unknown fields add up to, as the code sums it. -/
 theorem cbSingleSizeW_ne (s : CbSingleC) (lu : w64) (hul : s.uf.length = sint.nat lu ∧ 0 ≤ sint.Z lu)
     (hsl : s.str.length < 2 ^ 63) (hne : s.str ≠ []) (hsz : cbSingleSize s < 2 ^ 63) :

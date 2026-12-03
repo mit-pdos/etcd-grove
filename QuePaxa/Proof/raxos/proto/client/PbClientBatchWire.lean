@@ -320,6 +320,11 @@ theorem cbSingleSize_le_cbSize (c : CbC) (s : CbSingleC) (h : s ∈ c.msgs) : cb
   have h3 := cbSize_eq c
   omega
 
+theorem varintSize_le10 (n : Nat) (h : n < 2 ^ 64) : varintSize n ≤ 10 :=
+  varintSize_le_of_lt128 9 n (by
+    have : (2 : Nat) ^ 64 ≤ 128 ^ 10 := by decide
+    omega)
+
 /-! ## The decoding -/
 
 /-- A single message's known record merged into it (`PbModelDecodeField`'s known case: the string,
