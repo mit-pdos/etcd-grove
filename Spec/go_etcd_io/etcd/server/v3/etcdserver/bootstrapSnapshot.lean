@@ -6,6 +6,7 @@
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootParts
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Net
 
 @[expose] public section
 
@@ -23,7 +24,9 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-/-- **`bootstrapSnapshot(cfg)` at a first start**: on the fresh member directory `DataDir/member`
+/-- **`bootstrapSnapshot(cfg)`, at a first start (`fresh`) or at a restart (`¬ fresh`)**.
+
+*First start*: on the fresh member directory `DataDir/member`
 (`bootFs.dirFresh`, the member state's, `bootFs.memberDir`) of a data directory that fits
 (`bootCfgFresh`'s `Fs.DirFits`), the snapshotter of the snapshot directory (`bootOk`'s `Hss`), the
 claims on every index's `.snap.db` name there, free (`Hsfree`), and the backend file's name, free
@@ -32,24 +35,36 @@ claims on every index's `.snap.db` name there, free (`Hsfree`), and the backend 
 (`snap.snapDirOwn`, `Hsdo`): the claim on all its other names, which the directory's invariant keeps
 (until then `Hsdo` was the member state's, over an opaque predicate).
 
+*Restart* (bootstrap restart S5, 2026-12-03, folded into this spec, the coordinator's decision): the snapshot
+directory's invariant (`snapDirInvH` of `config.snapDirOf DataDir`, at some ghost names: what a restart's image
+holds) and the file system's above-root invariant; the snapshotter of the snapshot directory.
+
 Why it is true of Go: `TouchDirAll(cfg.SnapDir())` (`:215`) makes `DataDir/member/snap` (`SnapDir()`
 is `filepath.Join(MemberDir(), "snap")`, `config.go:309`: `config.snapDirOf DataDir`), new and empty,
 or fails, and then `lg.Fatal` does not return; the three `RemoveMatchFile`s (`:223-254`) list the
 empty directory and remove nothing (an error only logs); `snap.New(cfg.Logger, cfg.SnapDir())`
 (`:256`) returns the snapshotter with `dir` the snapshot directory and `lg` the configuration's
 logger. So every name of the new directory, the `<16 hex>.snap.db` ones, `db` and the rest, names nothing,
-and the paths fit (`config.pathFits_snapDir_child`, `config.pathFits_backendPathOf`). No error result. -/
+and the paths fit (`config.pathFits_snapDir_child`, `config.pathFits_backendPathOf`). At a restart the
+directory exists: `TouchDirAll` and the three `RemoveMatchFile`s touch only names outside the canonical ones,
+which the invariant's right claims (`bootstrapSnapDirClean.spec`, the law of this prefix), and `snap.New` is as
+at a first start. No error result. -/
 abbrev bootstrapSnapshot.spec : Prop :=
-  ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig),
+  ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (fresh : Bool),
   Fs.DirFits cfg.DataDir' →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      zapLoggerOk cfg.Logger' ∗ bootFs.dirFresh (path.joinModel [cfg.DataDir', go!"member"]) }}
+      zapLoggerOk cfg.Logger' ∗
+      (if fresh then bootFs.dirFresh (path.joinModel [cfg.DataDir', go!"member"])
+       else (∃ (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF),
+          snapDirInvH (config.snapDirOf cfg.DataDir') γd img Rm) ∗ backend.onFs Fs.osAboveInv) }}
     (App (Val (@! bootstrapSnapshot)) (Val #cfg))
   {{ (ss : Loc), RET #ss;
       snap.isSnapshotter ss (config.snapDirOf cfg.DataDir') ∗
-      snapFreeAll (snap.snapDBPath (config.snapDirOf cfg.DataDir')) ∗
-      backend.fileFree (config.backendPathOf cfg.DataDir') ∗
-      snap.snapDirOwn (snap.snapDBPath (config.snapDirOf cfg.DataDir')) }}
+      (if fresh then
+        snapFreeAll (snap.snapDBPath (config.snapDirOf cfg.DataDir')) ∗
+        backend.fileFree (config.backendPathOf cfg.DataDir') ∗
+        snap.snapDirOwn (snap.snapDBPath (config.snapDirOf cfg.DataDir'))
+       else True) }}
 
 end spec
 

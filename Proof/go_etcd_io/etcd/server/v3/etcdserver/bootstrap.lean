@@ -188,7 +188,9 @@ theorem bootstrap.wp_proof
   iunfold bootFs.memberDir at Hmd
   icases Hmd with ⟨Hwp, Hdf⟩
   -- `bootstrapSnapshot(cfg)`
-  wp_apply (hSnap cfg Hfits) $$ [Hdf] as %ss ⟨#Hss, Hsfree, Hff, Hsdo⟩
+  have hSnapT := hSnap cfg true Hfits
+  simp only [↓reduceIte] at hSnapT
+  wp_apply hSnapT $$ [Hdf] as %ss ⟨#Hss, Hsfree, Hff, Hsdo⟩
   · iframe Hdf; iframe #
   -- `rafthttp.NewRoundTripper(cfg.PeerTLSInfo, cfg.PeerDialTimeout())`
   wp_apply (hPDT cfg_ptr cfg.ElectionTicks' cfg.TickMs') as %dt -
