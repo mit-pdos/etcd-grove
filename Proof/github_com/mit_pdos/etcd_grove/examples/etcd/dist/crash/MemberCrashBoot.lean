@@ -95,6 +95,7 @@ abbrev memberFirst_of_share.law [GoGlobalContext] [lctx : GoLocalContext] [sem :
       ownGoState (hG := L.goose_go_stateGS) ∅ ={⊤}=∗
       memberPcD c d boot i L
 
+set_option maxHeartbeats 6400000 in
 /-- **P4: member `i`'s machine's crash boot** (`sorry`; design §4.1-4.3; restated P4-3, 2026-12-02, per
 `notes/etcd-crash-t7.md` § "P4-2"): at `EtcdBootC`'s premises, for a deployment of the first class (auth off, lease
 mode `.none`, no compaction mode), member `i`'s boot program `serverProg d i` is safe in every generation
@@ -300,6 +301,10 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
             imodintro
             iframe Hnc
             -- (P4-25) `bootstrap`'s contract at the member's registry `r` (`bootPremiseDist`, as `MainLogger.wp_proof`)
+            -- (P4-31) `bootstrap`'s spec at the ambient instance `hG` (not `atCtx ⟨fl, lctx, …⟩`)
+            have wpBD : ∀ [MemStorReg etcdDistGF],
+                _root_.Perennial.EtcdGrove.bootstrap.specDist (GF := etcdDistGF) (hG := hG) :=
+              wp_bootstrap_dist ⟨fl, lctx, nh, gs, th, cr⟩
             letI : MemStorReg etcdDistGF := ⟨r⟩
             haveI : ThreadBoundLe etcdDistGF (2 ^ 29) := ⟨by rw [h3]; unfold etcdThreads; omega⟩
             haveI : ReceiptBoundLe etcdDistGF (2 ^ 60) := ⟨by unfold etcdSteps at h2; omega⟩
@@ -307,14 +312,318 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
               (by rw [hidm']; exact gms_zip_mem d i m hm)
             ihave #Pesrv : isPkgInit (PROP := IProp etcdDistGF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
             · iPkgInit
-            ihave #Hbp := bootPremiseDist_of_specDist (wp_bootstrap_dist ⟨fl, lctx, nh, gs, th, cr⟩) (2 ^ 48 - 1)
+            ihave #Hbp := bootPremiseDist_of_specDist wpBD (2 ^ 48 - 1)
                 (distPs d) (LogEntry.toEntries boot 0) (distCtxs d) (dirD d) d.token (gmOf m).Name'
                 (urlsN (gmsD d) (gmOf m)) (memberIdD d i) Hfips Hidr HU ⟨boot, Hbf.boot, rfl⟩ $$ Pesrv
-            -- P4's remaining goal (P4-24), first start: `hNS … .fresh` (`specArmF_distK`) at the cfg `cfg`, the
-            -- raft names `{ c.γ with reg := r }`, the key `srvKeyF ρ`, from `Hpre`, the rows of `memberBoot`, `Hwbk`
-            -- (`wal.bootResK (memberCfgD d i)`, its `DataDir'` the cfg's), `Hva`, `Hkinv`, `Hph`, the lessor
-            -- half/slot `Hlh Hls`; the post through `isServerBuiltC_of_gapK` to `memberBuiltLK true` (`HΦ'`)
-            sorry
+            -- (P4-26) the configuration: member `i`'s, auth off (as `MainLogger.wp_proof`)
+            iunfold configRepr at Hcfg
+            icases Hcfg with ⟨%m', %Hm', -⟩
+            obtain ⟨Hm'', Hcv⟩ := Hm'
+            obtain rfl : m = m' := Option.some.inj (hm.symm.trans Hm'')
+            generalize hcl : cv.Cluster' = cl at Hcv
+            subst Hcv
+            icases Hpre with ⟨%Hsc, #Hclm, #Hsls, #Hpu, #Hcu, #Hfg, #Hfgc, #Hflc, #Hnp, Htok⟩
+            obtain ⟨Hcfgeq, Hfgp, Hdom⟩ := Hsc
+            rw [memberCfg_off (configOf d m cl) lg cluster pu cu _ Hcls.1] at Hcfgeq
+            have hdd : cfg.DataDir' = (memberCfgD d i).DataDir' := by
+              rw [Hcfgeq]; simp only [memberCfgD, memberDirCfg, members_getD d i m hm]; rfl
+            have hwd : cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' := by
+              rw [Hcfgeq]; unfold memberCfg; exact srvWalDirOf_lit _
+            subst Hcfgeq
+            -- the deployment's pure facts (`MainLogger.lean:107-142`)
+            have Hbgo := BootGoD.of_wf Hd
+            obtain ⟨-, -, Hnok, Hmlen, Hnlen⟩ := Hd.members
+            simp only [typed.maxMembers] at Hmlen
+            have HnL : m.name.length ≤ 200 := by
+              have h := Hnlen m (List.mem_of_getElem? hm); unfold typed.maxNameLen at h; exact h
+            have Hdok : netDirOk (dirD d) := dirD_ok Hd
+            have Hmm : m ∈ d.members := List.mem_of_getElem? hm
+            have Hpf : addrFits m.peer := by
+              refine etcd_dist.addrOk_addrFits (Hd.addrs.2 m.peer ?_)
+              unfold Deployment.addrs
+              exact List.mem_append_left _ (List.mem_flatMap.2 ⟨m, Hmm, by simp⟩)
+            have Hcfit : addrFits m.client := by
+              refine etcd_dist.addrOk_addrFits (Hd.addrs.2 m.client ?_)
+              unfold Deployment.addrs
+              exact List.mem_append_left _ (List.mem_flatMap.2 ⟨m, Hmm, by simp⟩)
+            have Hbc : rafthttp.bootCfg (dirD d) (distPs d) := rafthttp.bootCfg_of_le _ (distPs d)
+              (fun f => by rw [dirD_ne_nil Hd, Hbgo.perm.mem_iff])
+              (by rw [Hbgo.perm.length_eq, ids_length]; unfold peersMax; exact Nat.le_trans Hmlen (by decide))
+            have hblen : boot.length = d.ids.length := by rw [Hbf.boot.1, Hbgo.perm.length_eq]
+            have Hbl : (LogEntry.toEntries boot 0).length ≤ 2 ^ 60 := by
+              simp [LogEntry.toEntries, hblen, ids_length]; omega
+            have Hret : d.cfg.retention = W64 0 := by
+              have h := Hcls.2.2
+              by_cases h2 : sint.Z d.cfg.retention = 0
+              · word
+              · exfalso
+                unfold cmpOf at h
+                simp only [h2, ↓reduceIte] at h
+                split at h <;> (try split at h) <;> simp at h
+            have Htb : threadBound etcdDistGF ≤ 2 ^ 28 := by rw [h3]; unfold etcdThreads; omega
+            have HrbN : receiptBound etcdDistGF ≤ (2 ^ 48 - 1) + 1 := by have := Hrb48; omega
+            have HwbN : (2 ^ 48 - 1) + 7 + bootWB ≤ backend.wbInit := by unfold bootWB backend.wbInit; omega
+            have HU8 : ∀ k, (M.lookup k).isSome → utf8Valid k := by
+              intro k hk
+              have h := (Hdom k).1 hk
+              rw [peerOf_names] at h
+              obtain ⟨mm, hmm, rfl⟩ := List.mem_map.1 h
+              exact utf8Valid_of_ascii _ (nameOk_ascii _ (Hnok mm hmm))
+            have Hurls : urlsN (gmsD d) (gmOf m) ⟨[httpURL m.peer], [httpURL m.client], M, iuOf (gmsD d)⟩ :=
+              ⟨rfl, rfl, fun n => by rw [Hdom n, peerOf_names, ← gms_names], rfl⟩
+            ihave #Hsls' : [∗map] n ↦ sl ∈ M, sl ↦*□ iuOf (gmsD d) n $$ []
+            · rw [← iuP_peerOf]; iexact Hsls
+            obtain ⟨hraft, hc0', hch', hlog', hpfx, hΦs, hcmp0, hkcmp, hNx, hslg⟩ := Hρb
+            ihave #Hpeers : □ ∀ (pid : w64) (a : GoString),
+                ⌜pid ∈ ({ (memberClD c d boot).γ with reg := r } : SrvRaft).vs ∧ pid ≠ memberIdD d i ∧
+                  go!"http://" ++ a ∈ dirD d pid⌝ -∗
+                httpAddrAt (Gg := hG.goose_globalGS) { (memberClD c d boot).γ with reg := r } pid a $$ []
+            · imodintro
+              iintro %pid %a %ha
+              iapply (peerFactAt c.γ { (memberClD c d boot).γ with reg := r } rfl d pid a ha.2.2)
+              iexact Hpaf
+            ihave #Hcci : context.isClosedchanInit (GF := etcdDistGF) $$ []
+            · iapply context.isClosedchanInit_of_init
+              iPkgInit
+            -- the WAL's fresh slot and the keep slot at the configuration's data directory
+            iunfold wal.bootResK at Hwbk
+            icases Hwbk with ⟨-, Hwa, Hda⟩
+            rw [← hdd]
+            -- `NewServer` by the crash-aware law's fresh arm, at auth off and no compaction, the key `srvKeyF ρ`
+            -- (P4-31) the law at the ambient instance `hG` (`atCtx ⟨fl, lctx, …⟩` is it only up to unfolding, which the
+            -- precondition's `isPkgInit` against `Pesrv` does not finish)
+            have hNSa : NewServer.crashAware_dist.law (GF := etcdDistGF) (hG := hG) .fresh false false
+                (memberCrash.memberKbOf (memberIdD d i) KeepB) (memberCrash.memberKbcOf (memberIdD d i) KeepBc) :=
+              hNS ⟨fl, lctx, nh, gs, th, cr⟩ .fresh false false
+            have wpNS := hNSa ⟨fl, lctx, nh, gs, th, cr⟩ γph γt (srvKeyF ρ)
+            simp only [NewServer.specArmF_distK, kvInvM_false, srvErM_false, bootKVOf_false] at wpNS
+            (try wp_auto)
+            -- (P4-29) back to the hypotheses' form of the configuration (`wp_auto` reduced `configOf`'s fields):
+            -- at the reduced form, `wp_apply`'s unification with the spec runs out of memory
+            rw [show memberCfg
+                  { Name' := m.name, Peer' := m.peer, Client' := m.client, Cluster' := cl, Token' := d.token,
+                    CompactorMode' := d.cfg.compactorMode, Retention' := d.cfg.retention, SnapCount' := d.cfg.snapCount,
+                    CatchUp' := d.cfg.catchUp, Auth' := false } lg cluster pu cu
+                  (interface.mkOk go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty.PointerType #fgp) =
+                memberCfg
+                  { Name' := (configOf d m cl).Name', Peer' := (configOf d m cl).Peer',
+                    Client' := (configOf d m cl).Client', Cluster' := (configOf d m cl).Cluster',
+                    Token' := (configOf d m cl).Token', CompactorMode' := (configOf d m cl).CompactorMode',
+                    Retention' := (configOf d m cl).Retention', SnapCount' := (configOf d m cl).SnapCount',
+                    CatchUp' := (configOf d m cl).CatchUp', Auth' := false } lg cluster pu cu
+                  (interface.mkOk go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty.PointerType #fgp) from rfl]
+            have wpNS2 := wpNS (memberCfg
+                  { Name' := (configOf d m cl).Name', Peer' := (configOf d m cl).Peer',
+                    Client' := (configOf d m cl).Client', Cluster' := (configOf d m cl).Cluster',
+                    Token' := (configOf d m cl).Token', CompactorMode' := (configOf d m cl).CompactorMode',
+                    Retention' := (configOf d m cl).Retention', SnapCount' := (configOf d m cl).SnapCount',
+                    CatchUp' := (configOf d m cl).CatchUp', Auth' := false } lg cluster pu cu
+                  (interface.mkOk go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty.PointerType #fgp)) ⟨[httpURL m.peer], [httpURL m.client], M, iuOf (gmsD d)⟩
+                { (memberClD c d boot).γ with reg := r } (memberIdD d i) (distCtxs d) ρ E₀ (2 ^ 48 - 1) Φs
+                (dirD d) γd .none (c.au (memberIdD d i)) γl
+                hraft Hγb.2 (fun h => absurd h Hnsn) hc0' hch' hlog' hkcmp
+                (show mvcc.batchLimitOk (W64 0) from ⟨by simp, by simp [mvcc.rangeLimitMax]⟩)
+                (show v3rpc.etcdMaxRequestBytesOk (uint.nat (W64 1572864)) by
+                  simp [v3rpc.etcdMaxRequestBytesOk, v3rpc.etcdMaxRecvMsgSize, v3rpc.grpcOverheadBytes])
+                v3rpc.maxTxnOpsOk_default (v3compactor.bootCfg_off _ _ _ _ Hret) (fun _ => trivial) hcmp0 hNx Htb
+                Hrb48 HrbN (by show c.γ.boot.length ≤ 2 ^ 60; rw [Hγb.1]; exact Hbl) hpfx hΦs
+                ⟨fgp, Hfgp, rfl⟩ Hdok (peerURLsDir_httpURL _ (memberIdD d i) m.peer Hdok Hdir)
+                (etcdURLsFit_httpURL m.peer Hpf) (etcdURLsFit_httpURL m.client Hcfit)
+                (raftNode.bootCfg_of _ rfl) (by show rafthttp.bootCfg (dirD d) (memberClD c d boot).γ.vs; rw [Hcok.2.2.2.2.2.2.2.1]; exact Hbc)
+                (fun h => absurd h Bool.false_ne_true)
+                (lease.bootCfg_of_run hslg (fun h => absurd h Bool.false_ne_true))
+                (bootCfgOk_of _ rfl rfl rfl rfl ⟨rfl, rfl⟩ rfl)
+                ⟨rfl, discoveryZero_len, HU8, dirFits_memberDataDir m.name HnL⟩ HwbN
+            -- (P4-30) the configuration an atom, so that `wp_apply`'s unification does not unfold its value
+            generalize hcfgv : memberCfg
+                    { Name' := (configOf d m cl).Name', Peer' := (configOf d m cl).Peer',
+                      Client' := (configOf d m cl).Client', Cluster' := (configOf d m cl).Cluster',
+                      Token' := (configOf d m cl).Token', CompactorMode' := (configOf d m cl).CompactorMode',
+                      Retention' := (configOf d m cl).Retention', SnapCount' := (configOf d m cl).SnapCount',
+                      CatchUp' := (configOf d m cl).CatchUp', Auth' := false } lg cluster pu cu
+                    (interface.mkOk go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty.PointerType #fgp) = cfgv at wpNS2 ⊢
+            iapply wpNS2 $$ [Htok Hnb Hids Hwtok Hidx Hcokm Hrev Hnk Hreg Hwa Hda Hva Hph Hlh Hls]
+            · iunfold bootPremiseDist at Hbp
+              subst hcfgv
+              -- (P4-30) framed one by one (a bare `iframe` on this context does not finish)
+              isplitr
+              · iexact Pesrv
+              isplitl [Htok]
+              · iexact Htok
+              isplitr
+              · iExactEq Hfg; rfl
+              isplitr
+              · iExactEq Hflc; rfl
+              isplitr
+              · iapply Hbp
+                · ipureintro
+                  exact ⟨⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩, Hurls, Hcok.2.2.2.2.2.2.2.1,
+                    (by show c.γ.rule = _; rw [Hγb.2, Hγb.1]), Hγb.1⟩
+                · iunfold bootRTOk
+                  isplitr
+                  · iexact Hpeers
+                  · iexact Hnp
+              isplitr
+              · iExactEq Hzlg; rfl
+              isplitr
+              · ipureintro; exact HEnv
+              isplitr
+              · iunfold bootCfgRO
+                isplitr
+                · iExactEq Hpu; rfl
+                isplitr
+                · iExactEq Hcu; rfl
+                isplitr
+                · iExactEq Hclm; rfl
+                iExactEq Hsls'; rfl
+              isplitl [Hreg]
+              · iunfold memStorRegAuth; iExactEq Hreg; rfl
+              isplitl [Hwa Hda Hva Hph]
+              · isplitr
+                · ipureintro; rfl
+                isplitl [Hwa Hda]
+                · iunfold wal.bootResK
+                  isplitr
+                  · ipureintro; exact hwd
+                  isplitl [Hwa]
+                  · iExactEq Hwa; rfl
+                  iExactEq Hda; rfl
+                isplitl [Hva]
+                · iexact Hva
+                isplitr
+                · iExactEq Hkinv; rfl
+                iexact Hph
+              isplitl [Hnb]
+              · iExactEq Hnb; rfl
+              isplitr
+              · iexact Hsrl
+              isplitr
+              · iexact Hidc
+              isplitr
+              · iexact Hpfxi
+              isplitr
+              · iexact Hidk
+              isplitr
+              · iexact HNZ0
+              isplitr
+              · iexact Hpmint
+              isplitr
+              · iexact Hrdctx
+              isplitl [Hids]
+              · iexact Hids
+              isplitl [Hwtok]
+              · iexact Hwtok
+              isplitl [Hidx]
+              · iexact Hidx
+              isplitl [Hcokm]
+              · iexact Hcokm
+              isplitl [Hrev]
+              · iexact Hrev
+              isplitl [Hnk]
+              · iexact Hnk
+              isplitr
+              · iexact Hkvinv
+              isplitr
+              · iexact Hpeers
+              isplitr
+              · iexact Hnp
+              isplitr
+              · ipureintro; exact Hsloc
+              isplitr
+              · ipureintro; exact fun _ => Henv.authRecords
+              isplitr
+              · ipureintro; exact Henv.underQuota
+              isplitr
+              · ipureintro; exact Henv.disk
+              isplitr
+              · ipureintro; exact storage.openMmapOk_of_quota_zero _ rfl
+              isplitr
+              · iexact Hcci
+              simp only [Bool.false_eq_true, ↓reduceIte]
+              isplitl [Hlh Hls]
+              · isplitl [Hlh]
+                · iexact Hlh
+                iexact Hls
+              itrivial
+            subst hcfgv
+            iintro !> %srv %err Hres
+            -- (P4-26) the post: the error arm as is; on success, `isServerBuiltC_of_gapK` at the stop's slot
+            -- (`srvStop.slot_intro`), into `memberBuiltLK true` (the keep's phase half and row facts dropped)
+            icases Hres with (⟨⟨%Hsn, %Herr⟩, Htok, -⟩ | ⟨%Herr, Htok, %γn, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ,
+              %HE, Hstk, #Hwb, Hbuilt, Hgap, Hserve, Hsv, Hmon, Hrc, #Hnm, Htokp, HServeR, #Hlsrv, -, -, -, Hkeep,
+              -, -⟩)
+            · iapply HΦ'
+              ileft
+              isplitr
+              · ipureintro; exact Herr
+              iexact Htok
+            subst Herr
+            obtain ⟨HγnN, Hγndir, HEa, HEon, -, HEl⟩ := HE
+            have hmo : E.authMode = AuthC.off.mode := authMode_off_of E HEon
+            ihave Hsb := isServerBuiltC_of_gapK .off srv γA ci TM E ρ ρ.rd
+                (srvEr ρ E₀ (W64 0) (W64 0) bootKV (memberIdD d i) (srvTrKey γn γk) (srvTrStopK γk))
+                γrn b (W64 0) (W64 0) (W64 0) bootKV (2 ^ 48 - 1) hmo $$ [Hbuilt Hgap Hkeep]
+            · isplitl [Hbuilt]
+              · iExactEq Hbuilt; rfl
+              isplitl [Hgap]
+              · iexact Hgap
+              iapply (srvStop.slot_intro srv _ E γrn γk _ rfl) $$ Hkeep
+            iunfold srvMonitorCfg at Hmon
+            icases Hmon with ⟨#Hmc, #Hmd, #Hmf, Hlgm, #Hmw⟩
+            ihave #Hoff : srvMonitorsOff srv $$ []
+            · iunfold srvMonitorsOff
+              isplitr
+              · iExactEq Hmc; rfl
+              isplitr
+              · iExactEq Hmd; rfl
+              isplitr
+              · iexists (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp)
+                isplitr
+                · iExactEq Hmf; rfl
+                iexact Hfgc
+              iExactEq Hmw; rfl
+            ihave #Hlr : srvLeaseRd srv E .none $$ []
+            · iapply srvLeaseRd_of_srvInv srv E .none _ $$ Hlsrv
+            iapply HΦ'
+            iright
+            isplitr
+            · ipureintro; rfl
+            isplitl [Htok]
+            · iexact Htok
+            iexists ρ, E₀, γn
+            isplitr
+            · ipureintro; exact ⟨by rw [HγnN]; rfl, Hγndir, Hkc⟩
+            iunfold memberBuiltLK
+            iexists γA, ci, TM, E, γrn, b, memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
+                (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp), τ,
+              (srvEr ρ E₀ (W64 0) (W64 0) bootKV (memberIdD d i) (srvTrKey γn γk) (srvTrStopK γk)), (W64 0), (W64 0),
+              bootKV
+            isplitr
+            · ipureintro; exact ⟨HEa, HEon, rfl, rfl, rfl, HEl, hmo⟩
+            isplitl [Hstk]
+            · iexact Hstk
+            isplitr
+            · iexact Hwb
+            isplitl [Hsb]
+            · iexact Hsb
+            isplitl [Hserve]
+            · iExactEq Hserve; rfl
+            isplitl [Hsv]
+            · iexact Hsv
+            isplitr
+            · iexact Hoff
+            isplitl [Hlgm]
+            · iexact Hlgm
+            isplitl [Hrc]
+            · iexact Hrc
+            isplitr
+            · iexact Hnm
+            isplitl [Htokp]
+            · iexact Htokp
+            isplitl [HServeR]
+            · simp only [memberPeerServeRes, Bool.false_eq_true, ↓reduceIte]
+              iexact HServeR
+            iexact Hlr
           · -- P4's remaining goal (P4-24), restart: from `Hb` (`memberRestartBoot γ' ρ E₀ Φs id ∗ srvCrashImage γ' ρo
             -- id (memberCfgD d i).DataDir'`, `γ' = { c.γ with reg := r }`, `restartNames ρo ρ`, `kvCongr`), `Hlc3`,
             -- `Htkb`, `Hnc`, `Hclose`, the lessor half/slot: `srvCrashImage_splitK`, `srvKeepRestart_alloc` at

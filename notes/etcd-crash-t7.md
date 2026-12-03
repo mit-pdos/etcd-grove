@@ -1274,3 +1274,23 @@ memory / >10 min in either cfg form. The full arm as P4-26 left it: `/shared/tmp
   hcfgv` inside it: move it into the `iExactEq …; rfl` leaves if `isplitr` gets slow after it) and the post (P4-26's,
   after `subst hcfgv; iintro !> %srv %err Hres`; the post's `iexact`s against ambient hyps may hit the same instance
   issue). Restart arm: still its one `sorry`.
+
+## P4-31 (2026-12-03, agent P4-31 of etcd-grove-03): the first start's arm proved
+
+**START HERE.** The first-start arm of `member_crash_boot` (`MemberCrashBoot.lean`) is proved. The restart arm keeps
+its one `sorry` (the comment beside it gives the plan: `srvCrashImage_splitK`, `srvKeepRestart_alloc` at `srvKeyR ρo γm D`,
+`Hclose` at the booted arm, `hNS … .crash`, `isServerBuiltC_of_gapK`).
+- **The fix**: the laws are stated under `hG := ⟨G, atCtx L⟩`, and the proof's ambient instance is
+  `letI hG := ⟨G, ⟨fl, lctx, nh, gs, th, cr⟩⟩`. `atCtx ⟨fl, lctx, …⟩` equals it only after unfolding
+  (`{ L with goose_go_local_context := lctx }`), and unifying `isPkgInit` across the two forms did not finish. The
+  proof now restates each law once, as a Lean `have` at `(hG := hG)`, checked by definitional unfolding (fast):
+  `hNSa : NewServer.crashAware_dist.law (hG := hG) .fresh false false …` (`:= hNS ⟨…⟩ .fresh false false`), and
+  `wpBD : ∀ [MemStorReg etcdDistGF], bootstrap.specDist (hG := hG)` (`:= wp_bootstrap_dist ⟨…⟩`; the binder stays,
+  since `bootPremiseDist_of_specDist` takes the `∀ [MemStorReg]` form: fixing the instance to `⟨r⟩` gave a mismatch
+  that timed out). Afterwards `iexact Pesrv`, the hand-framed precondition block and P4-26's post
+  (`/shared/tmp/p4/p429-full-arm.lean` 471-545, unchanged) check as written.
+- The restart arm's `hNS … .crash` and `hServe`/`wp_MarshalBoot` (`atCtx` form) should get the same treatment
+  wherever an ambient fact meets them.
+- Checked: `etc/lean-check.py -a` with 0 errors; leaf build 20261203-025722-3759012 (exit 0); `etc/tcb-report.py --check`
+  in the commit message. The sorries are P4's restart arm and A (`etcdBootCOff_holds`), as before; no axiom, opaque or
+  premise added.
