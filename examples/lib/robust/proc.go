@@ -25,7 +25,7 @@ type Proc struct {
 // relaunched after a crash with the environment it was first launched with (when its caller
 // passes the same env, as run.go and the drivers do: a run's command line is fixed), whatever
 // changes the harness's own environment meanwhile: the deployment assumption of Perennial's
-// `Crash.env` (`σ'.env = σ.env`), which the statements' environment premises rely on
+// `Crash.env` (`σ'.env = σ.env`), which the statements' initial-state assumptions on the environment rely on
 // (notes/robustness.md, "The environment across restarts"; env80, 2026-12-02).
 var (
 	runEnvOnce sync.Once

@@ -59,7 +59,7 @@ def RobustStart [GoGlobalContext] [lctx : GoLocalContext] (crashing stable : Lis
 
 /-- A fresh process with the context `lctx` and the extensions' local state `w`, launched with the
 empty environment (`env`: every key unset; `Fresh` leaves the environment free, and the statements'
-environment premises, `ETCD_VERIFY` and `GRPC_BINARY_LOG_FILTER` unset, hold of it). -/
+initial-state assumptions, `ETCD_VERIFY` and `GRPC_BINARY_LOG_FILTER` unset, hold of it). -/
 def freshState [lctx : GoLocalContext] (w : ExtsLocalState exts) : state :=
   { heap := ∅, goState := ⟨lctx, ∅⟩, world := w, threads := 1, env := fun _ => go!"" }
 

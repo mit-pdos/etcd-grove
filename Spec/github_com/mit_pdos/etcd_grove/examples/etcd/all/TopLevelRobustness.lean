@@ -52,8 +52,8 @@ This file only states it (to audit); the proof is to be in
 
 **The premises** are the union of the two drivers' theorems': each cluster's member ids and bootstrap
 log (`BootFacts`), the server's opaque workload and environment premises once (`Haf`, `Hbuq`, `Hdbo`),
-the program's addresses and data directories (both clusters', concatenated), `ETCD_VERIFY` off, the
-file system's initial state and the members' WAL areas (`HWal`, both clusters'); and one
+the program's addresses and data directories (both clusters', concatenated), the
+file system's initial state and the members' WAL areas (`HWal`, both clusters'); two initial-state assumptions, plain conditions on the machine's initial state written in the statement (`HEnv`: `ETCD_VERIFY` unset or empty; `Hbinlog`: `GRPC_BINARY_LOG_FILTER` unset or empty, gRPC's binary logging off); and one
 premise of the composition, `Hlow`: the 16 low bits of the ids of the process's every member (both
 clusters') are distinct, the precondition of the trusted model of etcd's request-id generator
 (`TrustedCode/go_etcd_io/etcd/pkg/v3/idutil.lean`: no two generators of the process issue one id),
@@ -139,9 +139,9 @@ def etcd_restart_robust_single_process.spec : Prop :=
     (Hfips : crypto.fips140.godebugFips140 = go!"" ∨
       crypto.fips140.godebugFips140 = go!"off")
     (σ : state) (g : GlobalState) (Hfs : Fs.FsInit (extLocal Fs.fsExt σ.world))
-    -- `ETCD_VERIFY` unset or empty (its value enables no check)
+    -- initial-state assumption: `ETCD_VERIFY` unset or empty (its value enables no check)
     (HEnv : σ.env go!"ETCD_VERIFY" = go!"")
-    -- the environment does not set `GRPC_BINARY_LOG_FILTER` (gRPC's binary logging off)
+    -- initial-state assumption: the environment does not set `GRPC_BINARY_LOG_FILTER` (gRPC's binary logging off)
     (Hbinlog : σ.env go!"GRPC_BINARY_LOG_FILTER" = go!"")
     -- (wal-link P2) the members' WAL areas exist at start and hold no WAL
     (HWal : etcdWalAreasInit (extLocal Fs.fsExt σ.world) (etcdProgDirs k₅)),

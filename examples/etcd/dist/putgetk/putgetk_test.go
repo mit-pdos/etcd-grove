@@ -47,7 +47,7 @@ func TestMain(m *testing.M) {
 		fmt.Fprintln(os.Stderr, "usage: member I PEERS CLIENTS | client CLIENT")
 		os.Exit(2)
 	}
-	// The machines inherit this process's environment: give them the one the theorems' premises
+	// The machines inherit this process's environment: give them the one the theorems' initial-state assumptions
 	// describe (verifyEnvOff: ETCD_VERIFY off; no proxy variable set: examples/premisefix/proxyenv).
 	for _, k := range []string{"ETCD_VERIFY", "GRPC_BINARY_LOG_FILTER", "HTTP_PROXY", "http_proxy", "HTTPS_PROXY", "https_proxy", "NO_PROXY", "no_proxy"} {
 		os.Unsetenv(k)

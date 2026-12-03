@@ -21,7 +21,7 @@ establishes about exactly those runs. First user: `examples/raft/kvraft`. Branch
 its process environment (`state.env`, read by `os.Getenv` through the step `GetEnv`), and `Robust` assumes
 that a restart relaunches the machine's program with the environment it was launched with (Perennial's
 `Crash.env : σ'.env = σ.env`, a trusted assumption about the deployment, not a property of Go). The
-statements' environment premises (`ETCD_VERIFY`, `GRPC_BINARY_LOG_FILTER` empty) are on the machines' initial
+statements' initial-state assumptions on the environment (`ETCD_VERIFY`, `GRPC_BINARY_LOG_FILTER` empty) are on the machines' initial
 states and hold of every generation by it. The harness passes the same `r.cmd.Env` to every start
 (`examples/lib/robust/run.go:153`), and `Machine.Start` (`proc.go`) appends it to the harness's own environment
 as read once, at the first start (`runEnv`; `RerunInUserns` the same: after the drivers' `TestMain` has

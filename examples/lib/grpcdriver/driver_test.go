@@ -65,7 +65,7 @@ func TestMain(m *testing.M) {
 		os.Exit(0)
 	}
 	// The machines inherit this process's environment: GRPC_BINARY_LOG_FILTER unset, as the
-	// theorem's premise says (grpc's binary logging off).
+	// theorem's initial-state assumption says (grpc's binary logging off).
 	os.Unsetenv("GRPC_BINARY_LOG_FILTER")
 	os.Exit(m.Run())
 }

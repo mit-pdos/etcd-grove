@@ -234,7 +234,7 @@ read; the setters `os.Setenv`, ... are not
 translated, `models/syscall/model.go`, so no verified program changes it);
 a restart relaunches with the environment of the first launch (Perennial's `Crash.env`), which the
 harness makes hold by construction: it reads its own environment once per run, at its first start
-(`examples/lib/robust/proc.go`, `runEnv`). That is all the harness establishes: the premises on the
+(`examples/lib/robust/proc.go`, `runEnv`). That is all the harness establishes: the initial-state assumptions on the
 environment's values (`ETCD_VERIFY`, `GRPC_BINARY_LOG_FILTER` empty) are the deployment's, which the
 drivers' `TestMain` meet by clearing those variables before the first start. -/
 axiom goose_adequacy_start [hPre : GooseGpreS GF] (N T : Nat)

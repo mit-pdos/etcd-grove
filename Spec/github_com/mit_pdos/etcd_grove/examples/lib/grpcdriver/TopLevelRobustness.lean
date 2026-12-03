@@ -17,8 +17,8 @@ machine keeps fewer than `grpcThreads` live threads (the two bounds, with why, i
 panics when a property of gRPC fails, this says each holds, under every fault the net extension
 allows (cut, reset or delayed connections, refused dials).
 
-**Premises**: the deployment's start (`DistDeploy`), the machines' environment (`GRPC_BINARY_LOG_FILTER`
-empty on both, `σ.env`, env80 2026-12-02: gRPC's binary logging off, the path on which grpc's
+**Premises**: the deployment's start (`DistDeploy`), an initial-state assumption (a plain condition on
+the machines' initial state, written in the statement: `GRPC_BINARY_LOG_FILTER` empty on both, `σ.env`, env80 2026-12-02: gRPC's binary logging off, the path on which grpc's
 `internal/binarylog` `init` is proved; a restart keeps the environment, Perennial's `Crash.env`) and the
 program's typing facts (the
 commands' `Assumptions`, `go.BasicIntoValInj`; `net.FieldAssumptions` went with the Go-model net). What it rests on beyond the
@@ -51,7 +51,7 @@ def grpcdriver_robust.spec : Prop :=
     [go.BasicIntoValInj]
     (σs σc : state) (g : GlobalState),
     DistDeploy grpcAddrs (system σs σc) g →
-    -- on every machine, the environment does not set `GRPC_BINARY_LOG_FILTER` (gRPC's binary logging off)
+    -- initial-state assumption: on every machine, the environment does not set `GRPC_BINARY_LOG_FILTER` (gRPC's binary logging off)
     (∀ m ∈ system σs σc, m.2.env go!"GRPC_BINARY_LOG_FILTER" = go!"") →
     Robustness.Robust [] (system σs σc) g grpcThreads grpcSteps
 
