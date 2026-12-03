@@ -41,7 +41,6 @@ axiom dataDirsApart
 axiom fmt.SscanfWalName.wp_proof
 axiom go_humanize.Bytes.wp_proof
 axiom goose_adequacy_start
-axiom hsEncC_ok
 axiom http.CloseIdleConnections_ok
 axiom http.Error_ok
 axiom http.Flush_ok
@@ -141,7 +140,6 @@ opaque apply.semverNorm
 opaque apply.semverValid
 opaque authRecordsFit
 opaque backend.readerStreams
-opaque hsDecode
 opaque http.bodyReader
 opaque http.bodyStreamRaw
 opaque http.httpListenerAt

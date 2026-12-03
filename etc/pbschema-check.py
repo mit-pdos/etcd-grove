@@ -32,8 +32,8 @@ trip (D2). This check:
    descriptors against `recSchema`/`walSnapSchema`/`csSchema`), `TestMarshalAppendOwnership`/
    `TestMarshalAppendStaleCache` (`proto.MarshalAppendCachedRecord`'s trust boundary). The roots
    `walpb.Record`/`walpb.Snapshot` (`pbRecordC_reg`, `pbSnapC_reg`) are read by step 3 like raftpb's;
-   (wal-item3, 2026-11-21) `TestHardStateEncoder`/`TestHardStateSchema` (the encoder axiom
-   `hsEncC_ok`, `hsSize` against `proto.Size`, the descriptor against `hsSchema`),
+   (wal-item3, 2026-11-21) `TestHardStateEncoder`/`TestHardStateSchema` (the encoder's
+   round trip `hsEncC_ok`, an axiom until 2026-12-03, `hsSize` against `proto.Size`, the descriptor against `hsSchema`),
    `TestHardStateD1`/`TestHardStateEncoderAllUf` (the decoder's post D1 at HardState on adversarial inputs,
    `hsEncC_ok` at any `ufWire`-valid unknown fields), whose root
    `raftpb.HardState` (`pbHsC_reg`) step 3 reads too.

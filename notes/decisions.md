@@ -43349,3 +43349,19 @@ they are. `EtcdServer.Process` sizes a received `MsgApp`, a copy decoded from th
 `MsgApp` (`sendMsg`: `st.resps = []`). The frozen-responses form would be the general one; no caller
 needs it, and with it a proof of the axiom would need `Message.PbModelSize` over frozen responses as
 well. No other statement changes; the axiom keeps its name.
+
+## The protobuf boundary: `raftpb.HardState`'s registered decoder defined, `hsEncC_ok` a theorem (2026-12-03 · #37 · branch `pb37-hsenc/2026-12-03`)
+
+As S2 did for `Entry`/`Message`/`Record`: the registered instance `pbHsC`'s `wire` was the opaque
+`hsDecode`, its round trip the axiom `hsEncC_ok`; S3d had proved the decoder `hsDecodeC`
+(`Wire.decode hsSchema` merged into the empty hard state) without relating them. Now `hsDecode bs :=
+(hsDecodeC bs).map WalHsC.model` (`RaftModel/PbHardState.lean`; the pure decoder `hsApplyK`, `hsMerge`,
+`hsDecodeInto`, `hsEmpty`, `hsDecodeC` moved there from `PbHardStateDec.lean`, unchanged, so that the
+registration's module can name it), and `hsEncC_ok` is a theorem with its statement unchanged (the size
+premise is unused): `hsEnc c = Wire.encode (hsRecs c) c.uf` (`hsEnc_wire`), and `hsDecodeC (hsEnc c) =
+some c` at `ufWire`-valid unknown fields (`hsDecodeC_hsEnc`, from `Wire.decode_encode`). Trust: one axiom
+and one opaque fewer (`hsEncC_ok`, `hsDecode`; the baseline and the collections server, wal-safe,
+putget-dist, etcd-all-single-process, k8s-all-single-process); what remains trusted of `HardState` is
+`hsSchema`, the registration `pbHsC_reg` and, as for every type, `Wire.lean`'s decoder being protobuf-go's
+(`examples/stdlib/walpb/hardstate_test.go` keeps checking `hsEnc` and the decoder against protobuf-go).
+`PbCodecOk` at `HardState` is not attempted: it waits for `PbCodecOk`'s new shape (the size-cache carrier).

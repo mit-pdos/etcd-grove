@@ -2,8 +2,8 @@ package walpb
 
 // Checks the Lean model of raftpb.HardState's wire format, hsEnc of
 // Proof/go_etcd_io/etcd/server/v3/storage/wal/RaftModel/Codec.lean (the encoder of the registered
-// instance pbHsC, Proof/go_etcd_io/etcd/server/v3/storage/wal/RaftModel/PbHardState.lean, whose trusted
-// fact is hsEncC_ok), against protobuf-go (the version examples/go.mod selects) and raftpb at the
+// instance pbHsC, Proof/go_etcd_io/etcd/server/v3/storage/wal/RaftModel/PbHardState.lean, whose round
+// trip hsEncC_ok was trusted until 2026-12-03 and is now proved over Wire.lean's decoder), against protobuf-go (the version examples/go.mod selects) and raftpb at the
 // raft fork's pin. hsEnc below transcribes the Lean definition one for one. For random wire contents
 // (Term, Vote, Commit nil or set, zero included; unknown fields routed to the unknown fields at
 // hsSchema) TestHardStateEncoder compares proto.Marshal with hsEnc, proto.Size with hsEnc's length,
