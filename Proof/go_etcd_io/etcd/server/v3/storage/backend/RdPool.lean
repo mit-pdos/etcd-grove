@@ -200,6 +200,15 @@ theorem bOpen_one_pool (γ : BNames) :
   rewrite [← rdPoolN_add_rdStockN]
   exact sep_congr .rfl (bigSepL_replicate_add _ (rdPoolN + authRdN) rdStockN)
 
+/-- **The open shares a boot holds besides the pool's constructors' half and one stock share**
+(2026-12-03, the bootstrap restart): the pool's and the auth share's `rdPoolN + authRdN` shares and
+the stock's other `rdStockN - 1`, which a boot carries across `recoverSnapshot` and gathers back
+(with the half and the share it lent, `bigSepL_replicate_pred`, `bOpen_one_pool`) to close the
+backend. Named so that the counts stay with their owner (`notes/bounds-plan.md`). -/
+def rdOpenRest (γ : BNames) : IProp GF :=
+  iprop(([∗list] _x ∈ List.replicate (rdPoolN + authRdN) (), bOpen γ rdOpen) ∗
+    [∗list] _x ∈ List.replicate (rdStockN - 1) (), bOpen γ rdOpen)
+
 end pool
 
 section poolLC
