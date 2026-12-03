@@ -179,6 +179,36 @@ Proof gaps (no statement change):
 - **A3: the assembly takes `[ReceiptBoundLe GF (2^60)]` as an instance binder** (callers derive it from `2^48`,
   `NewServerR.lean:1004`).
 
+### The leaves of steps 16 and 22-27 (2026-12-03, eighth session; defs, built)
+
+- `BootRestartWal.lean`: `bootRestart.walFromSnap_wp`, step 16 whole: from `bootstrapBackend`'s restart post (the
+  snapshot `ownSnapCC … ⟨none, some ⟨co, base⟩, []⟩`, `bootBackendRowsR`, `bootBackendNew`), the files `walFilesRT`, the
+  area's share and `γA.m0.1 ≤ σ.hs.Commit'`, `bootstrapWALFromSnapshot.spec`'s post with the rows at the files' term
+  (`bootBackendRowsRAt … σ.hs.Term'`) and `bootBackendNew` back. The reader's slot is borrowed from `bootBackendNew`
+  (`bootBackendNew_metaSlot`: one of the `rdSlotsN` tokens and one `rdOpen` share of `bootLeft`'s `bOpen 1`), the
+  meta reads gated (`bootMetaAt_gate` at `Hthr`'s window state), the view opened (`pureMeta_open_le`), the pair
+  predicate carried up from term `0` (`srvCIP_rt0_mono`), `rtMax 0 t = t` (`rtMax_zero_left`).
+- `BootRestartSnap.lean`: the snapshot store (`snapCC_meta_open`, `smCC_setCS`, `csOptCC_of_ownCSM`, `snapArg_of_cc`:
+  `ownSnapCC` at the fresh conf state ⊢ `snapArg … (walSnapCS σ cc.model)`), and the read entries for `bootstrapRaft`
+  (`entsPtsZ_of_walEntsIn`: `esl ↦*□ esL ∗ walEntsIn walSrvP esL σr.ents ⊢ entsPtsZ true esl □ σ.ents`, from
+  `walReadAllOk` (`walReadAllOk_ents_mem`), protobuf's round trip (`entryEncC_entBytes`) and `walEntsSizedW` (below)).
+
+### G10 (found 2026-12-03, eighth session): the read entries' size needs `ufWire` in `walEntsSized` (reported, not changed)
+
+`bootstrapRaft.spec`'s WAL arm takes the entries sized (`entsPtsZ true bw.ents' edq σ.ents`: each object a content
+with `entSizeOk`, for `memStorRestarted`'s sized storage). `bootstrapWALFromSnapshot` returns them as `walEntsIn
+walSrvP esL σr.ents` (`walEntInW`: a content `c` at the object, `e = walEntW c`, `ufWire c.uf`, `entrySize c < 2^48`:
+no `entSizeOk`). The files' facts say every `Save` record's entry is `walEntW c'` with `entSizeOk c'`
+(`walEntsSized`, `WalRecs.lean:110`), and the read's entries are those (`walReadAllOk_ents_mem`), so `entryEncC c =
+entryEncC c'`. The sizes transfer only if both contents' unknown fields are valid (`entryEncC_entBytes`, by
+`Wire.decode_encode`); `walEntsSized` does not give `ufWire c'.uf`. Without it the bound is lost (a `c'` whose
+unknown fields hold known-field records decodes into a `c` with up to twice the bytes). **Proposed:** `walEntsSized`
+states `∃ c, e = walEntW c ∧ ufWire entrySchema c.uf ∧ entSizeOk c` (= `walEntsSizedW`, `BootRestartSnap.lean`). Its two
+producers, `walRecs_saveAU` (`WalRecs.lean:369`) and `walHistH_saveAU` (`WalRecsH.lean:189`), have `ufWire` in their
+`hc`; `walEntsSized_take` is unchanged. It strengthens a pure fact inside `walFilesC`/`walRecs`/`walHistH`, which the
+restart contracts' files name, so the crash image's producer must give it too (from the same `Save`s). Not done: a
+change to what the contracts' preconditions mean.
+
 ### Sortedness: the crash law takes `γ.vs = bootGo.ps` (2026-12-03, sixth session; the coordinator's decision)
 
 - `bootstrapCrashContract.law` (`CrashInterim.lean`). Before: `… → γ.vs = ps → ps ≠ [] → ps.Nodup → …`. After: `… →
@@ -588,6 +618,36 @@ directories' rights (a row of `srvCrashImageAt`, not yet there) and the handle (
   slot, the pool only supplies one). Awaiting the coordinator's confirmation before changing it; then
   `buildConfStateFromV3store.spec` (proved, 99 lines) gets the same folded case and its proof, callers
   `EtcdServer__applyConfChange`, `InvRest`, the server Link.
+
+## Handoff (2026-12-03, eighth session)
+
+**Done (built on the VM, exit 0; tier-check, bounds-check 383 = baseline):** A1 (`walAreaFacts` in `walAreaHeld`,
+Packet "A1-A3 decided"); step 16's leaf (`BootRestartWal.lean`); the snapshot store and the read entries
+(`BootRestartSnap.lean`). Commits `6b296f11a8`, `2f9aa44749`, `679cba16e5`.
+
+**Found: G10** (Packet): `bootstrapRaft`'s sized entries need `ufWire` in `walEntsSized`. Proposed fix written there
+(two producer proofs, a definition). Until decided, case 1 cannot be closed at step 27: the core can be stated over a
+files form `Fw` with `Fw ⊢ walFilesRT` whose `Save` records are `walEntsSizedW` (e.g. `walFilesRT` once `walEntsSized`
+is strengthened), so no work is lost.
+
+**Not started:** `bootstrap.specRestartBranch` / `wp_proofRestartBranch`, the Link entries, case 2, the assembly.
+`bootstrapCrashContract.law` stands; server Link unchanged.
+
+**Next, in order:** (0) G10's decision (if yes: strengthen `walEntsSized`, re-prove `walRecs_saveAU`/`walHistH_saveAU`,
+`walEntsSizedW` becomes `walEntsSized`; build the leaves of `WalRecs`). (1) The spec `bootstrap.specRestartBranch Fw`
+(case 1's binders and pure premise, `[ReceiptBoundLe GF (2^60)]`, `Fw ⊢ walFilesRT`, `bootstrapBackend.specRestartAt Fw`
+as a binder of the proof) and its proof in `Proof/.../etcdserver/bootstrapRestartBranch.lean`, template `bootstrap.lean`.
+The leaves, in Go's order: steps 2-3 `bootFs.restartDir_touch` (`BootRestartFs`; step 3's output is step 18's
+`memberProbe`), step 4 `bootstrapSnapshot.spec` at `fresh = false` (G3's law), step 5 as the first start, steps 6/8
+`wal.Exist.wp_filesRT`/`wal.Unsaved.wp_filesRT` (`RestartWalProbe`; their area premises from `walAreaHeld_facts`),
+step 12 `specRestartAt Fw` (skip arm: `σ.b ≤ i = m0.1`; `metaIs D m0` from the contract's `D`; `beExist` by
+`imageRestAt_ne_empty`), step 14 `bootstrapWalDirWriteable.spec` (G9; error: no `Close`), step 16
+`bootRestart.walFromSnap_wp`, steps 18-20 `bootstrapCluster`/`bootstrapStorage`/`Finalize` restart arms, steps 22-25
+(the store: `snapCC_meta_open`, `smCC_setCS`, `bootRestart.confState_wp`, `csOwn_of_struct`, `csOptCC_of_ownCSM`; the
+log line over `GetIndex.specCC`/`GetTerm.specCC`/`ConfState.String.spec`/`zap.Uint64`), step 27 `bootstrapRaft` (WAL
+arm: `snapArg_of_cc`, `hsOpt`, `entsPtsZ_of_walEntsIn` with G10's fact from `walReopened`'s pure facts), the end
+`wal.Reopen.specSrv.law` (B1) to `wal.restartOk`, `bootClusterRowsR.spec` (R1), `bootOkR_of_parts` with `M = ∅`.
+(2) The Link entries. (3) Case 2. (4) The assembly with `tornObl` explicit.
 
 ## Handoff (2026-12-03, seventh session)
 
