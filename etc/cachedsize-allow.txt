@@ -14,3 +14,7 @@ spec Spec/google_golang_org/protobuf/proto/MarshalAppendCachedRecord.lean cached
 spec Spec/google_golang_org/protobuf/proto/MarshalAppendCachedRecord.lean proto.MarshalAppendCachedRecord.spec 2
 spec Spec/google_golang_org/protobuf/proto/MarshalCachedPb.lean proto.MarshalCachedPb.spec 2
 spec Spec/google_golang_org/protobuf/proto/modelMarshalCachedRecord.lean proto.modelMarshalCachedRecord.spec 1
+# leasepb.Lease's model marshal (ax-codec, 2026-12-03): the spec's only mention is the premise
+# `o.UseCachedSize' = false`, which excludes the cached path (no cache is read); and Lease has no
+# message field (three int64s), so even a cached pass would read only its own top-level cache
+spec Spec/google_golang_org/protobuf/proto/modelMarshalLease.lean proto.modelMarshalLease.spec 1
