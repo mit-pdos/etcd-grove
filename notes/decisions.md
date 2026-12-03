@@ -44043,6 +44043,52 @@ grpc's touched; `PbCodecOk`/`pbRegistryOk`/`PbModelC`/`PbOwned`/`PbOwnedOk` text
   brief excludes (oneofs, maps, recursion: `TxnRequest`, `RequestOp`, `ResponseOp`, `Compare`, `WatchRequest`).
 - **The size-cache argument** (`etc/cachedsize-allow.txt`): batch A's, unchanged; the new specs listed with it.
 
+## The protobuf boundary's stage S4.3 batch D: the shapes batch B skipped (no field, repeated `LeaseStatus`, strings in flat types), by S4.1's recipe and renaming (2026-12-03 · #37 S4.3 · branch `pb37-s43d/2026-12-03`, helper pb37-h-s43d)
+
+Continues batch B (above). `PbCodecOk` and `PbOwnedOk` proved and closed over the methods' proofs (`Pb<T>CodecOkLinked.lean`,
+`#print axioms`: Lean's only) at 26 more etcd gRPC types. None registered in `pbModelOf`; nothing of grpc's touched;
+`PbCodecOk`/`PbModelC`/`PbOwned`/`PbOwnedOk` text unchanged; no axiom, `sorry`, opaque, `TrustedCode` or premise added.
+
+- **No field** (`LeaseLeasesRequest`, then `AuthEnableRequest` by renaming): `LeaseKeepAliveRequest`'s files without its
+  `ID`. The visible fields are `True` (the carrier's agreement is the unknown fields'); the encoding is the unknown
+  fields; every record is skipped into them (the decoder's known-field branch is gone, `known_…` is `false`). The
+  method proofs lose the callee specs they no longer call (`SizeVarint`, `AppendTag`, `AppendVarint`, `ConsumeVarint`).
+  `AuthDisableRequest`, `AuthStatusRequest`, `AuthUserListRequest`, `AuthRoleListRequest` have no struct in the
+  translation (etcdserverpb's configuration translates only the listed types): skipped, a Goose configuration change.
+- **`LeaseStatus`** (`int64 ID = 1`) is `LeaseKeepAliveRequest`'s files renamed. **`LeaseLeasesResponse`** (`Header`,
+  `repeated LeaseStatus leases = 2`) is `DeleteRangeResponse`'s files without its varint, the elements `LeaseStatus`es:
+  the element-level pieces `KeyValue` had elsewhere (`kvFz` in `PbPutResponse.lean`, `kvDecSt_freeze` in
+  `PbKeyValue.lean`) are written for `LeaseStatus` in `PbLeaseLeasesResponse.lean` (`leaseStatusFz`,
+  `leaseStatusRoC_fz`, `leaseStatusDecSt_freeze`, `pbSchemaOf_leaseStatus`), so that `LeaseStatus`'s own files stay a
+  pure renaming; the round trip uses `leaseStatusDecodeC_enc` (no bytes bound needed, unlike `KeyValue`'s).
+- **Header-only responses** (`AuthEnableResponse`, `AuthDisableResponse`, `AuthUserDeleteResponse`,
+  `AuthUserChangePasswordResponse`, `AuthUserGrantRoleResponse`, `AuthUserRevokeRoleResponse`, `AuthRoleDeleteResponse`,
+  `AuthRoleGrantPermissionResponse`, `AuthRoleRevokePermissionResponse`, `LeaseCheckpointResponse`): `AuthUserAddResponse`'s
+  files renamed.
+- **`AuthenticateResponse`** (`Header`, `string token = 2`) is `LeaseGrantResponse`'s files without its two `int64`s:
+  one join (`wp_join`) where `LeaseGrantResponse` had three; its `Append` keeps `AppendVarint` (the header's length).
+- **Strings in a flat type** (`AuthRoleAddRequest`, `string name = 1`, the template): `LeaseStatus`'s objects, specs and
+  `PbCodecOk` proof with the `int64` a string, and `AuthenticateResponse`'s wire model (the decoder's `Option` fold: an
+  invalid UTF-8 string fails the decode) without its `Header`. A content **marshals** iff its strings are valid UTF-8
+  (`PbModelC.marshals`, the `PbModelAppend` spec's premise, the round trip's), as `LeaseGrantResponse`'s; the decoded
+  content's strings are valid (`…DecodeC_valid`). Size joins each string's part into the running sum; **the owned
+  proof's join must carry the field's points-to** (`with [n m Name]`): the join's branches see only the framed and the
+  persistent hypotheses, so a field read inside a branch is stuck without it (the frozen proof's fields are
+  persistent). Renamed: `AuthUserGetRequest`, `AuthUserDeleteRequest` (`Name`), `AuthRoleGetRequest`,
+  `AuthRoleDeleteRequest` (`Role`).
+- **Two and three strings**: `AuthenticateRequest` (`name`, `password`) adds a second string field by field (wire,
+  objects, a second join, a second `DecodeField` branch); `…StrOk c` is the conjunction of the strings' validity;
+  `AuthUserGrantRoleRequest` (`user`, `role`) and `AuthUserRevokeRoleRequest` (`name`, `role`) are its files renamed;
+  `AuthUserChangePasswordRequest` (`name`, `password`, `hashedPassword`) adds a third. In the second join, `word` did not
+  close `w.length = 0` from the guard `¬ sint.Z (W64 0) < sint.Z (W64 ↑w.length)` in context (it did in the first);
+  stated once as `…_lenPos`/`…_len0` (proved by `word`) and applied, the joins close.
+- **Not done**: `LeaseTimeToLiveResponse` (`repeated bytes keys`: no template, a loop over byte slices),
+  `AuthUserAddRequest` (three strings and the sub-message `authpb.UserAddOptions`, which needs its own wire model, in
+  another package), and the four untranslated no-field requests. Their schemas are not generated (TYPES_ETCD).
+- **Schemas**: `etc/gen-pbschema.py` writes "no fields" in an empty schema's doc (the generated `: .` before).
+- **The size-cache argument** (`etc/cachedsize-allow.txt`): each new spec listed with its template's argument
+  (batch A's flat and one-sub-message ones, `DeleteRangeResponse`'s nested one, `LeaseGrantResponse`'s), unchanged.
+
 ## The protobuf boundary: `PbCodecOk` at QuePaxa's `ClientBatch` (2026-12-03 · #37 S5 · branch `pb37-cb/2026-12-03`, helper pb37-h-cb)
 
 The last registered type `pbRegistryOk` claimed `PbCodecOk` of without a proof: QuePaxa's `client.ClientBatch`
@@ -44204,3 +44250,75 @@ does not become a definition. Design note `/shared/tmp/zeldovich-proving-3/pb37/
   axiom, `sorry`, opaque or `TrustedCode` added; no top-level statement changed (two top-level docstrings, the
   Antithesis `TopLevelRobustness`'s "Trust" paragraph and etcdserver `Results.lean`'s `new_storage_contract`, lost
   the registration names).
+
+## The protobuf boundary's stage S4.3 batch C: the oneof shape (`Compare`), `WatchCancelRequest`; the mutual recursion stopped at a design question (2026-12-03 · #37 S4.3 · branch `pb37-s43c/2026-12-03`, helper pb37-h-s43c)
+
+Continues batches A and B (above). Two more types get `PbTypeC`/`PbOwned` instances with `PbCodecOk` and
+`PbOwnedOk` proved and closed (`Pb<T>CodecOkLinked.lean`, `#print axioms`: Lean's only): `Compare` (`pbCmpC`,
+`pbCmpO`: the first oneof) and `WatchCancelRequest` (`pbWatchCancelReqC`: one `int64`, `LeaseRevokeRequest`'s files
+renamed). Nothing registered, nothing of grpc's touched; no axiom, `sorry`, opaque, `TrustedCode` or premise added;
+`PbCodecOk`/`PbModelC`/`PbOwned`/`PbOwnedOk` unchanged. The schemas of the batch's eleven types (`Compare`,
+`RequestOp`, `ResponseOp`, `TxnRequest`, `TxnResponse`, the four watch requests, `WatchResponse`, `mvccpb.Event`) are
+generated (`TYPES_ETCD`). Built on batch B's gated head (`4923ef556f`), then `origin/lean` (S5 landed) merged.
+
+- **The oneof's content** (the shape for every oneof of the batch): which member is set, with its value, as an
+  `Option` of an inductive of the members (`targetUnion : Option CmpTU`, `CmpTU.version v | … | value bs | lease v`);
+  `none` is the unset oneof. protobuf-go writes a set member whatever its value (a zero `version`, an empty `value`:
+  presence is the member, not the value: `cmpTURecs`, `cmpTUSize`) and writes every oneof after the fields outside
+  oneofs (`internal/impl/codec_message.go` 177-184, "marshal oneofs last", `order.LegacyFieldOrder`; the generator
+  agrees, so `Compare`'s `range_end = 64` precedes `version = 4` on the wire). The decoder sets the oneof to the
+  record's member, the last record of any member winning (`cmpApplyK`); a merge copies `src`'s member if set
+  (`Option.or`). A member that is a message (`RequestOp`'s, `WatchRequest`'s) would merge into the current member when
+  it is the same one (the generated decoder decodes into `o.RequestRange` when `m.Request` already holds a
+  `*RequestOp_RequestRange`), so its `ApplyK` arm decodes into `match cur with some (.range r) => r | _ => empty`.
+- **The oneof's object** (`cmpTUAt iv dq db t`, `PbCompare.lean`): the interface field holds `interface.nil` for
+  `none`, else `interface.mkOk (*Compare_<Member>) #p` with `p ≠ null` and the wrapper's field `p.[…] ↦{dq}` (a
+  `value`'s slice and bytes at `db`). Frozen: `□`/`□` (persistent and timeless, so the carrier `cmpCells` keeps it and
+  `PbLevelCells.cells_agree` holds: `cmpTUAt_agree`, by the member types' distinct pointer types `cmpTy_*` and
+  `go.intoVal_inj`); owned: some fractions (`∃ dt db`, as the bytes fields); while decoded: `1`/`1`, since the
+  generated decoder and `MergeFrom` write into the current wrapper in place when it holds the same member (else
+  allocate one, which `cmpTUAt_*_intro` turns into the member; `cmpTUAt_*_field` the in-place one; `cmpTUAt_*_elim`
+  the destructors). A typed-nil wrapper (an interface holding a nil `*Compare_Version`, which the encoder skips) is
+  the object of no content: no decoder or `Clone` makes one, and `cmpOwnC_intro` takes the member's `cmpTUAt`.
+  Field points-to, not the wrapper's struct points-to: `wp_auto` reads and writes a wrapper's field through a field
+  points-to but not through the struct's (tried: the size proof stalls at `o.Version`).
+- **The proofs.** `wp_auto` evaluates the type switch (`TypeAssert2` at each member's pointer type) once the
+  interface value is known: rewrite it (`rw [hiv]`) after `wp_auto` has loaded it. `Size`, `Append` and `MergeFrom`
+  join the `switch` (`wp_join R at next`, case split on the member inside the join's goal), so the code after it is
+  proved once; `DecodeField` dispatches on the record's member and, inside, on the current member (in-place or new).
+  A member's case is chosen by `have : N = k := by word` per `first` alternative, never by `first` over the member
+  lemmas (a lemma of the wrong member applied to a struct of another type type-checks far enough to mislead). Inside
+  an Iris goal, `simp only [cmpTUAt]` unfolds a constructor case (`iunfold … at H` leaves the `match` when the case
+  came from `rcases h : c.targetUnion`), but it also unfolds the join's own `cmpTUAt`, so `MergeFrom` destructs with
+  the `_elim` lemmas instead. Field 64's tag is two bytes (`cmpLenSize64`, `cmp_stepBytes64`).
+- **The store** (`cmpTree`) leaves the oneof unset: `VTree` has no node for a conversion to an interface, so `Sat` at
+  a model with a member set is not provable, as at one with unknown fields (S5's registration decides whether it
+  must be; a `VTree` interface node would be a change to `Store.lean`).
+- **Generated** from batch B's `genrr.py` (made field-number driven: a field's tag number, not its position; bytes
+  fields anywhere) for the four plain fields, then the oneof added by edit scripts (scratch
+  `/shared/tmp/zeldovich-proving-3/pb37/pb37-h-s43c/edit_*.py`, `df_oneof.txt`). About 6,300 lines.
+- **Stopped: `RequestOp`/`ResponseOp`/`TxnRequest`/`TxnResponse` (the design question).** The content is expressible
+  (a mutual nested inductive `ReqOpC`/`TxnReqC` with `List` children; `levels`, `roC`, the size by structural
+  recursion; `PbModelC` needs no change), but the proofs are not, in this repository's layout: the generated methods
+  are mutually recursive across two types (`RequestOp.PbModelSize` calls `TxnRequest.PbModelSize` through
+  `request_txn`, which calls `RequestOp.PbModelSize` per element of `success`/`failure`; likewise `Append`, `Decode`
+  (with `depth-1`), `MergeFrom`), so each one-function `wp_proof` would take the other's spec as a callee, and the
+  `Link` would be circular. raft's `Message` is self-recursive only (its proofs take their own spec by induction on
+  the content inside one `wp_proof`). Options for the lead: (a) one joint proof per method pair
+  (`RequestOp_TxnRequest.PbModelSize.wp_proof : RequestOp.PbModelSize.spec ∧ TxnRequest.PbModelSize.spec`, by
+  induction on the content's size or the decoder's depth), a layout exception to record (`etc/api` layout check,
+  `gen-link.py` linking a pair); (b) depth-indexed specs (`spec_n`: contents of nesting below `n`), each proof taking
+  the other's `spec_n` for `spec_(n+1)`, and the linking module proving `∀ n` by induction (no layout exception, but
+  specs a client must instantiate at a bound, and the decoder's 10,000 limit as the bound); (c) as `Message`: claim
+  the round trip only of contents without nested transactions (`marshals` excludes `request_txn`, the decoded model
+  forgets nested transactions' contents), which leaves the methods' recursion in the proofs anyway (a nested
+  transaction still runs the recursive call), so it needs (a) or (b) too. The decoder also needs a depth parameter in
+  the Lean decoder (`DecodeInto d`: the generated decoder fails at depth 0, reachable by 10,000 nested transactions),
+  absent from every non-recursive type so far. Recommendation: (a), the pair proved together by induction on the
+  content (the methods' only recursive calls are on sub-contents), with `ReqOpC`/`TxnReqC` one mutual inductive.
+- **Not reached**: `WatchCreateRequest` (its `filters` is a packed repeated enum: a new shape, records of either wire
+  type 0 or 2), `WatchProgressRequest` (no field: genflat/genrr do not handle the zero-field case), `WatchRequest`
+  (a oneof of three message members, needs the two), `mvccpb.Event` and `WatchResponse` (a proto3 string and repeated
+  `Event`). None is blocked by the recursion question.
+- **cachedsize allow-list**: batch A's flat argument for both types (no message field; `Compare`'s members are read
+  through their wrappers' fields, no cache).
