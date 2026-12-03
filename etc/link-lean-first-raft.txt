@@ -401,6 +401,7 @@ raftpb_Entry__PbModelSize: pbcodec_SizeVarint =_root_.Perennial.sync.atomic.wp_L
 raftpb_Entry__PbModelAppend: pbcodec_AppendTag pbcodec_AppendVarint pbcodec_AppendBytes
 raftpb_Entry__PbModelMergeFrom:
 raftpb_Entry__PbModelClone: raftpb_Entry__PbModelMergeFrom
+raftpb_Entry__PbModelIsNil:
 # (#37 stage S3d, 2026-12-03, helper pb37-h-s3d-msg) the decoder side of raftpb's other messages:
 # `PbModelIsInit` of `Message`, `Snapshot`, `SnapshotMetadata`, `ConfState`, `ConfChange`,
 # `ConfChangeV2` (the constant `true`); `PbModelDecodeField`, `PbModelDecode`, `PbModelUnmarshal` of
@@ -453,6 +454,22 @@ raftpb_ConfChange__PbModelAppend: pbcodec_AppendTag pbcodec_AppendVarint pbcodec
 raftpb_ConfChange__PbModelMergeFrom:
 raftpb_ConfChange__PbModelClone: raftpb_ConfChange__PbModelMergeFrom
 raftpb_ConfChange__PbModelIsNil:
+# (#37 stage S3d, helper pb37-h-s3d-enc2) `ConfChangeV2`'s size and append (a loop over the changes,
+# each by `ConfChangeSingle`'s own method; `PbEncLoop.lean`)
+raftpb_ConfChangeV2__PbModelSize: pbcodec_SizeVarint =_root_.Perennial.sync.atomic.wp_LoadInt32 =_root_.Perennial.sync.atomic.wp_StoreInt32 raftpb_ConfChangeSingle__PbModelSize
+raftpb_ConfChangeV2__PbModelAppend: pbcodec_AppendTag pbcodec_AppendVarint pbcodec_AppendBytes raftpb_ConfChangeSingle__PbModelSize raftpb_ConfChangeSingle__PbModelAppend
+raftpb_ConfChangeV2__PbModelMergeFrom: raftpb_ConfChangeSingle__PbModelMergeFrom
+raftpb_ConfChangeV2__PbModelClone: raftpb_ConfChangeV2__PbModelMergeFrom
+# `ConfState`'s size and append (four unpacked repeated `uint64`s, `AutoLeave` through `pbcodec.EncodeBool`)
+pbcodec_EncodeBool:
+raftpb_ConfState__PbModelSize: pbcodec_SizeVarint pbcodec_EncodeBool =_root_.Perennial.sync.atomic.wp_LoadInt32 =_root_.Perennial.sync.atomic.wp_StoreInt32
+raftpb_ConfState__PbModelAppend: pbcodec_AppendTag pbcodec_AppendVarint pbcodec_EncodeBool
+# `SnapshotMetadata`'s and `Snapshot`'s size and append (a nested message by its own methods; cached,
+# the append claims the encoding or a non-nil error)
+raftpb_SnapshotMetadata__PbModelSize: pbcodec_SizeVarint =_root_.Perennial.sync.atomic.wp_LoadInt32 =_root_.Perennial.sync.atomic.wp_StoreInt32 raftpb_ConfState__PbModelSize
+raftpb_SnapshotMetadata__PbModelAppend: pbcodec_AppendTag pbcodec_AppendVarint raftpb_ConfState__PbModelSize raftpb_ConfState__PbModelAppend
+raftpb_Snapshot__PbModelSize: pbcodec_SizeVarint =_root_.Perennial.sync.atomic.wp_LoadInt32 =_root_.Perennial.sync.atomic.wp_StoreInt32 raftpb_SnapshotMetadata__PbModelSize
+raftpb_Snapshot__PbModelAppend: pbcodec_AppendTag pbcodec_AppendVarint pbcodec_AppendBytes raftpb_SnapshotMetadata__PbModelSize raftpb_SnapshotMetadata__PbModelAppend
 raftpb_ConfState__PbModelMergeFrom:
 raftpb_ConfState__PbModelClone: raftpb_ConfState__PbModelMergeFrom
 raftpb_SnapshotMetadata__PbModelMergeFrom: raftpb_ConfState__PbModelMergeFrom

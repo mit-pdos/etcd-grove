@@ -45,6 +45,7 @@ module
 public import RaftTla.Proof.go_etcd_io.raft.v3.PbEntryType
 public import RaftTla.Proof.go_etcd_io.raft.v3.PbMessage
 public import RaftTla.Proof.go_etcd_io.raft.v3.PbContentOwn
+public import RaftTla.Proof.go_etcd_io.raft.v3.PbEncLoop
 
 @[expose] public section
 
@@ -61,17 +62,8 @@ open Iris Iris.BI go_etcd_io.raft.v3 Wire
 /-! ## The encoding (protobuf stage S2, 2026-11-23: until then `msgEncC` was opaque and
 `msgEncC_ok` an axiom) -/
 
-/-- **The encoding of a `ConfState`'s wire content** (`csEncRaw`, `PbWireRaft.lean`). -/
-def csEncC (c : CSC) : List w8 :=
-  csEncRaw c.voters c.learners c.votersOutgoing c.learnersNext c.autoLeave c.uf
-
-/-- **The encoding of a `SnapshotMetadata`'s wire content.** -/
-def metaEncC [GooseExts] (m : SnapMetaC) : List w8 :=
-  metaEncRaw (m.confState.map csEncC) m.index m.term m.uf
-
-/-- **The encoding of a `Snapshot`'s wire content.** -/
-def snapEncC [GooseExts] (s : SnapC) : List w8 :=
-  snapEncRaw s.data (s.metadata.map metaEncC) s.uf
+-- `csEncC`, `metaEncC`, `snapEncC` and their `…_length` lemmas: `Proof/go_etcd_io/raft/v3/PbEncLoop.lean`
+-- (raft's, since 2026-12-03: the generated encoder methods' specs name them).
 
 mutual
 /-- **The encoding of a `Message`'s wire content**: protobuf-go's `Marshal`, `msgEncRaw`
@@ -164,24 +156,6 @@ theorem optSub_length {α : Type} (o : Option α) (enc : α → List w8) (sz : �
       (match o with | none => 0 | some a => lenSize (sz a)) := by
   rw [encFields_optF_length]
   cases o <;> simp [lenSize, record_length_small _ _ h, payload_len, he] <;> omega
-
-theorem csEncC_length (c : CSC) : (csEncC c).length = csSize c := by
-  simp only [csEncC, csEncRaw, Wire.encode_length, csRecs, Wire.encFields_append, List.length_append,
-    repW64_length _ _ (by decide : 1 < 16), repW64_length _ _ (by decide : 2 < 16),
-    repW64_length _ _ (by decide : 3 < 16), repW64_length _ _ (by decide : 4 < 16),
-    optBool_length _ _ (by decide : 5 < 16), csSize]
-
-theorem metaEncC_length [GooseExts] (m : SnapMetaC) : (metaEncC m).length = metaSize m := by
-  simp only [metaEncC, metaEncRaw, Wire.encode_length, metaRecs, Wire.encFields_append,
-    List.length_append, optSub_length _ _ _ csEncC_length _ (by decide : 1 < 16),
-    optW64_length _ _ (by decide : 2 < 16), optW64_length _ _ (by decide : 3 < 16), metaSize]
-  cases m.confState <;> rfl
-
-theorem snapEncC_length [GooseExts] (s : SnapC) : (snapEncC s).length = snapSize s := by
-  simp only [snapEncC, snapEncRaw, Wire.encode_length, snapRecs, Wire.encFields_append,
-    List.length_append, optLen_length _ _ (by decide : 1 < 16),
-    optSub_length _ _ _ metaEncC_length _ (by decide : 2 < 16), snapSize]
-  cases s.metadata <;> rfl
 
 theorem enumVarint_eq [GooseExts] (t : raftpb.MessageType) :
     (uint.Z (W64 (sint.Z t))).toNat = enumVarint t := by
