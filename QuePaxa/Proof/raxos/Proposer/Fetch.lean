@@ -205,7 +205,7 @@ theorem wp_handleFetchRequest (γ : QNames) (cf : QConf) (k : Nat) (p : Loc) (ms
     unfold peerOk
     icases Hpr with ⟨%l, %cc, ⟨%Hj, %Hprc⟩, #Hl, #Hccc⟩
     wp_apply context.wp_Background
-    wp_apply context.wp_WithTimeout_Background as %ctx %γctx %cancel %dl ⟨#Hcancel, #Hctx, #Hfrom⟩
+    wp_apply context.wp_WithTimeout_Background as %ctx %γctx %cancel %dl ⟨#Hcancel, #Hctx, #Hfrom, -⟩
     ihave #Hoc := EtcdGrove.metadata.outgoingCtxOkC_bgFrom ctx $$ Hfrom
     ihave #Hom := EtcdGrove.metadata.outMD_bgFrom ctx $$ Hfrom
     ihave #Hcok := EtcdGrove.ctxOk_of_isContext ctx _ $$ [$Hctx $Hoc]
@@ -439,7 +439,7 @@ theorem wp_handleDecisionRequest (γ : QNames) (cf : QConf) (k : Nat) (p : Loc) 
   icases Hd with ⟨#Hd, -⟩
   wp_auto
   wp_apply context.wp_Background
-  wp_apply context.wp_WithTimeout_Background as %ctx %γctx %cancel %dl ⟨#Hcancel, #Hctx, #Hfrom⟩
+  wp_apply context.wp_WithTimeout_Background as %ctx %γctx %cancel %dl ⟨#Hcancel, #Hctx, #Hfrom, -⟩
   ihave #Hoc := EtcdGrove.metadata.outgoingCtxOkC_bgFrom ctx $$ Hfrom
   ihave #Hom := EtcdGrove.metadata.outMD_bgFrom ctx $$ Hfrom
   ihave #Hcok := EtcdGrove.ctxOk_of_isContext ctx _ $$ [$Hctx $Hoc]

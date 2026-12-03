@@ -95,6 +95,30 @@ def bootRaftBuiltR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w
     "Hrest" ∷ memStorRestarted bv.storage' γs σ cs ∗
     "Hpeers" ∷ bv.peers' ↦* ([] : List Peer))
 
+/-- (AR-10 graceful, 2026-12-03) **The rebuilt storage is not one the registry `M` had** (`bootOkR`'s
+`M !! bv.storage' = none`): its `memStorMeta` (inside `memStorRestarted`) owns its own cell, which no registered
+storage's cell (`memStorCells M`) can be (`memStorMeta_fresh`). Both given back. -/
+theorem bootRaftBuiltR_fresh (M : GMap Loc MemStorNamesRec) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (id : w64) (σ : StorContents) (cs : ConfStateM) (bv : bootstrappedRaft) :
+    memStorCells (GF := GF) M ⊢ bootRaftBuiltR cfg id σ cs bv -∗
+      ⌜M.lookup bv.storage' = none⌝ ∗ memStorCells M ∗ bootRaftBuiltR cfg id σ cs bv := by
+  iintro HM Hb
+  iunfold bootRaftBuiltR at Hb
+  icases Hb with ⟨%cv, %lok, %γs, Hb⟩
+  iNamed Hb
+  iunfold memStorRestarted at Hrest
+  icases Hrest with ⟨Hf, Hm, Hrest⟩
+  icases memStorMeta_fresh M _ _ _ $$ HM Hm with ⟨%h, HM, Hm⟩
+  iframe HM
+  isplitr
+  · ipureintro; exact h
+  ihave Hrest : memStorRestarted (GF := GF) bv.storage' γs σ cs $$ [Hf Hm Hrest]
+  · iunfold memStorRestarted; iframe Hf Hm Hrest
+  iunfold bootRaftBuiltR
+  iexists cv, lok, γs
+  iframe Hc Hlok Hmlock Hpeers Hrest
+  ipureintro; exact ⟨Hraft, Hγsz⟩
+
 end defs
 
 end EtcdGrove

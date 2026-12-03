@@ -393,13 +393,14 @@ noncomputable def get.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0"))))))
 
-/-- Check is the checker's machine: while a goroutine of its own makes random configuration
-    changes forever, it writes "x" := "1", reads "x" back, and panics unless the read returns "1".
+/-- Check is the checker's machine: while a goroutine of its own forks, forever, a thread per
+    random configuration change (so the changes run concurrently with each other), it writes
+    "x" := "1", reads "x" back, and panics unless the read returns "1".
 
     That one comparison is a linearizability check: the checker is the only client that writes,
     and its Get starts after its Put has been answered, so a linearizable store returns "1".
 
-    go: kvsimple.go:147:6 -/
+    go: kvsimple.go:148:6 -/
 noncomputable def Check.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Seq (App (Val exceptionDo)
@@ -409,10 +410,12 @@ noncomputable def Check.impl [GooseExts] [GoGlobalContext] : val :=
   (Seq (App (Val exceptionDo)
   (App (App (App (Val doFor) (Lam BAnon
   (Val #true))) (Lam BAnon
-  (App (Val doExecute)
   (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad Deployment.ty))) (Var "d"))
   (App (App (Val (GoInstruction (FuncResolve randomConfiguration []))) (Val #())) (Var "$a0")))
-  (App (App (Val (GoInstruction (FuncResolve reconfigure []))) (Val #())) (Var "$a0"))))))
+  (Let "$go" (App (Val (GoInstruction (FuncResolve reconfigure []))) (Val #()))
+  (App (Val doExecute)
+  (Fork
+  (App (Var "$go") (Var "$a0"))))))))
   (Lam BAnon
   (Val #()))))
   (Val #())))

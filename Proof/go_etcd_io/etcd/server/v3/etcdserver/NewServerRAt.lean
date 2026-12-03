@@ -167,7 +167,10 @@ token, `srvSnapKeep`, D-T7-2: the graceful image keeps only the handle), the WAL
 restatement, 2026-11-25, weakened those rows). -/
 theorem srvCrashImageAt_disk (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) (S : RaftState)
     (σ : StorContents) (i : w64) (A : List EntryModel) (D : backend.Data) (m : Membership)
-    (M : GMap Loc MemStorNamesRec) (E : CoPset) (hC : ↑srvConfN ⊆ E) (hL : ↑srvLogN ⊆ E) :
+    (M : GMap Loc MemStorNamesRec) (E : CoPset) (hC : ↑srvConfN ⊆ E) (hL : ↑srvLogN ⊆ E)
+    -- (AR-10 graceful, 2026-12-03) the crash image's registry empty (`NewServer.specC`'s premise), so
+    -- that the graceful image's cells (`memStorCells`) are the empty map's
+    (hM : M = ∅) :
     srvRaftLogInv (GF := GF) ⟨γ, [], W64 0⟩ ∗ srvCrashImageAt (GF := GF) γ ρ id dd S σ i A D m M ⊢
       |={E}=> (srvDiskImageAt γ ρ id dd S σ i A D m M ∗ ⌜walReadFacts σ⌝ ∗
         (∃ x, nodeCrashTok γ.cl id x) ∗ srvSnapKeep γ id dd) ∨
@@ -205,10 +208,12 @@ theorem srvCrashImageAt_disk (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoS
   imod nodeVacant_arm γ.cl id E $$ Hvac with ⟨%x, Hvac, Hct⟩
   ihave Hws := wal.stopImage_intro γ.cl S σ i Hw.1 hc Hw.2 $$ [Hcert Hl]
   · iframe Hcert Hl
+  ihave HMc : memStorCells (GF := GF) M $$ []
+  · subst hM; iapply memStorCells_empty
   imodintro
   ileft
-  isplitl [Hvac HrS Hmv Hws Hreg Hfiles Hmn]
-  · iframe Hvac HrS HA Hmv Hpair Hconf Hws Hreg Hfiles
+  isplitl [Hvac HrS Hmv Hws Hreg HMc Hfiles Hmn]
+  · iframe Hvac HrS HA Hmv Hpair Hconf Hws Hreg HMc Hfiles
     isplitr
     · ipureintro; exact Hρ
     isplitr

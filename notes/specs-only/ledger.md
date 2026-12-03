@@ -35,6 +35,99 @@ One entry per defect, newest first, in this format:
   top-level statement changes.
 - **Decision.** Coordinator-E, #37 7390178391 (S5 approved, option B of the design note).
 
+## 2026-12-03: `grpc.NewClient.spec` is unprovable for a dial resolver's target that `url.Parse` rejects and a default scheme `url.Parse`'s model excludes (#81, helper nc of the grpc lead)
+
+- **Spec.** `Spec/google_golang_org/grpc/NewClient.lean` (the axiom `grpc.NewClient.wp_proof`), its resolver arm
+  (`dialTargetOk`'s first disjunct: `dialOk ds rb ∧ grpcTargetHostOk scheme target`), which says nothing of the dial's
+  default scheme (`.defaultScheme s`, `withDefaultScheme(s)`'s descriptor, any `s`). A defect of this repository's own
+  text (a missing premise), found by the proof; true of grpc-go, false of the translated model.
+- **Defect.** `grpcTargetHostOk` admits `scheme://h/p` with any `p`, and `url.Parse` fails on some (`p = "%zz"`: a bad
+  escape in the path). `initParsedTargetAndResolverBuilder` then parses `defaultScheme + ":///" + target`; for a default
+  scheme such as `http://[` that string's authority is `[:` and `url.Parse` reaches the IP-literal branch, which the
+  model leaves untranslated (`net/netip` names only: `parseURL` is `excluded`, `url.Parse.spec`'s premise `parseOk`
+  fails), so the call is stuck in the translation and the axiom's triple (a return) is false of it. grpc-go returns an
+  error there (`missing ']' in host`). Only `withDefaultScheme`, unexported, makes the descriptor, and grpc's only
+  caller passes `"passthrough"` (`DialContext`), so no Go program reaches it; but `NewClient.spec` quantifies over
+  every `ds`.
+- **Evidence.** The proof of `initParsedTargetAndResolverBuilder` (helper nc, 2026-12-03):
+  `Proof/google_golang_org/grpc/ParseTargetDial.lean`'s `parseURL_hostTarget` shows that for a lower-case default
+  scheme (`grpcSchemeOk`) the fallback is `parseOk` and fails exactly when the target does, which is what the resolver
+  arm needs; without it, `parseOk` of the fallback is false for the scheme above.
+- **Change (proposed).** `NewClient.spec`'s pre gains `⌜∀ s, GrpcDialOpt.defaultScheme s ∈ ds → grpcSchemeOk s⌝`
+  (every default scheme the dial sets is a lower-case scheme). Weaker spec (a premise added). Its callers discharge it
+  at once: `DialContext`'s proof (its prefix sets `"passthrough"`, `grpcSchemeOk_passthrough`), `clientv3`'s
+  `Client.dial`, grpcdriver's client and QuePaxa's (no `.defaultScheme` descriptor). The spec of
+  `initParsedTargetAndResolverBuilder` (new, `Spec/google_golang_org/grpc/ClientConn__initParsedTargetAndResolverBuilder.lean`)
+  already takes `grpcSchemeOk d.defaultScheme'` in its resolver arm.
+- **Decision.** Pending (helper nc, branch `grpc-registry/2026-12-03`; not applied: the brief kept `NewClient`'s spec
+  text unchanged).
+
+## 2026-12-03: `grpcInit` does not say what grpc's `logger` holds, which `NewClient` reads (#81, helper nc of the grpc lead)
+
+- **Spec.** grpc's package fact `grpcInit` (`Proof/go_etcd_io/etcd/cache/v3/Base.lean`), read by every spec with
+  `isPkgInit` of grpc. A defect of this repository's own text (a missing fact).
+- **Defect.** `initParsedTargetAndResolverBuilder` (so `NewClient`) calls `logger.Infof(...)` through grpc's package
+  variable `logger`, whose value no fact gave.
+- **Evidence.** The proof of `initParsedTargetAndResolverBuilder` (helper nc, 2026-12-03).
+- **Change.** `grpcInit` gains `∃ c, globalAddr grpc.logger ↦□ interface.mkOk (*grpclog.componentData) #c` (its
+  initializer, `grpclog.Component("core")`, whose spec gives the type; nothing writes `logger` after it), proved by
+  grpc's generated initializer (`etc/gen-init.py`). Stronger; no spec's text changes (two proofs' patterns of
+  `grpcInit`'s conjuncts shifted: `NewServer`, `validateTransportCredentials`). With the grpc model's no-op
+  `componentData.Infof` (`models/README.md`, "Known limitation: logging"), the call returns.
+- **Decision.** Applied under the brief (coordinator-E for Upamanyu, #81 7389882852: logging entry points made
+  no-ops; the logger's cell is what the call needs to reach them).
+
+## 2026-12-03: `resolver`'s registry cannot be read at run time; grpc's initializer freezes it (#81 grpc registry, helper rg)
+
+- **Spec.** The package facts `resolverInit` (`resolver`), `passthrough`'s (`True`) and `grpcInit` (grpc), in
+  `Proof/go_etcd_io/etcd/cache/v3/Base.lean`; the facts every spec with `isPkgInit` of those packages reads. A
+  defect of this repository's own text (a missing fact, not a false one).
+- **Defect.** `NewClient`'s passthrough arms read `resolver`'s map `m` at run time (`getResolver` → `resolver.Get`),
+  but `resolverInit` keeps its contents in an init-time invariant (`initInv`), which only a holder of a package
+  initializer's state can open, and a map lookup is two steps: no run-time proof can read the map
+  (`/shared/tmp/zeldovich-proving-3/grpc/d7/REGISTRY.md`).
+- **Evidence.** d7's attempt at `NewClient`'s proof (REGISTRY.md); option (1) approved (#81 7385117866, 7387031279),
+  over Perennial 6c01aa531's `pkgInitOff`/`wp_package_init_self` (pi's DESIGN.md).
+- **Change.** (a) `resolverInit`'s invariant resource is `regR mp γW` instead of `∃ M, mp ↦$ M`: open (the map
+  whole, `regKeysOk`: no builder at `""`, `passthrough`'s builder if any at `"passthrough"`; a ghost `γW` whole at
+  `false` until `passthrough`'s registration, discarded at `true` after it) or frozen (the map read-only,
+  `regFrozen`, with lower bounds of `passthrough` and `unix` initialized). Every opener of the old invariant got the
+  map whole; an opener of the new one gets it whole only while open. The openers are the two registering
+  initializers (`passthrough`'s and `unix`'s `init`), which refute the frozen state (they run knowing their own
+  package is not initialized: `wp_package_init_lb_self`); no spec reads `resolverInit`. (b) `passthrough`'s fact,
+  `True` until now, is `passthroughInit`: a registry invariant of `m`'s map with `γW` discarded at `true` (its
+  builder is registered). Stronger. (c) `grpcInit` gains `∃ M, resolverRegistry M ∗ ⌜regFrozen M⌝`: `m` holds `M`
+  read-only for good, with grpc's `passthrough` builder at `"passthrough"` and none at `""`. Stronger; grpc's
+  initializer freezes the map after its imports `passthrough` and `unix` (`resolver_freeze`,
+  `Proof/google_golang_org/grpc/resolver/Registry.lean`). (d) New spec `resolver.Get.spec` over
+  `resolverRegistry M`: `(M !! scheme).getD nil`. (e) `grpc.ClientConn.getResolver.spec`
+  (`Spec/google_golang_org/grpc/ClientConn__getResolver.lean`, d7's, unlinked: only `NewClient`'s future proof
+  reads it) becomes a conjunction: its triple unchanged, and a second for a dial with no resolvers (the
+  passthrough arms), over `resolverRegistry M`: `(M !! sch).getD nil`. Stronger (a case added); its proof
+  takes `resolver.Get.spec`. No other spec's statement text changes; no axiom.
+- **Decision.** Accepted: coordinator-E under the standing rule, #81 7389882852 (applied on branch
+  `grpc-registry/2026-12-03`, helper rg).
+
+## 2026-12-03: `context.WithTimeoutBackgroundMd`'s post does not give the context's innermost `*cancelCtx` (`innerCancelCtx`), so no `*valueCtx` built on it can be shown a context (#81, helper ao of the grpc lead)
+
+- **Spec.** `Spec/context/WithTimeoutBackgroundMd.lean` (a theorem, `Proof/context/WithTimeoutBackgroundMd.lean`, over
+  Perennial's `wp_WithTimeout_Background`). Proved callers: `client.wp_WithTimeout_bgMd`
+  (`Proof/go_etcd_io/etcd/client/v3/TimeoutCtx.lean`), and through it the `reqCtx`s of authwork, authlease and
+  `dist/client`. No SpecPlan counterpart.
+- **Defect.** Too weak for its callers' next step: a caller that puts a value on the context
+  (`metadata.AppendToOutgoingContext`, etcd's `context.WithValue`) gets a `*valueCtx`, which is an `isContext`
+  only over a parent whose innermost `*cancelCtx` is known (Perennial `isContext_valueCtx`, `wp_WithValue_ctx`:
+  `innerCancelCtx parent s`). `isContext` alone does not give it (`context.value(parent, &cancelCtxKey)` inspects
+  the parent's dynamic type, which `isContext` does not describe).
+- **Evidence.** The attempt to prove `metadata.AppendToOutgoingContext.wp_proof` (helper ao, 2026-12-03): no
+  premise of its spec or of `WithTimeoutBackgroundMd`'s post gives `innerCancelCtx`; Perennial `8ca9f0245`
+  (`context-deadline-inner`) now gives it in `wp_WithTimeout_Background`'s post (`innerCancelCtx_timer`).
+- **Change.** The post gains `context.innerCancelCtx ctx' cd` (persistent), passed on from Perennial's post;
+  a new wrapper `client.wp_WithTimeout_bgMdI` passes it on (`client.wp_WithTimeout_bgMd`'s post unchanged: its ~25
+  call sites need none of it; approved by the grpc lead). Pre unchanged; a strengthened post of a proved spec. It serves
+  both `metadata.AppendToOutgoingContext` (whose pre will take `innerCancelCtx ctx cd`, the next entry) and etcd's
+  `context.WithValue` (Upamanyu's worker).
+- **Decision.** grpc track lead under #81's standing rule 7357657342.
 ## 2026-12-03: `proto.MarshalConfChangeV2` takes `ccSize < 2^48`, carried up to raft's `ProposeConfChange` (folded into its `maxData` conjunct); raftpb `ConfChangeV2.PbModelSize` leaves the changes fresh and `PbModelAppend` succeeds cached with them (#37 S5, helper pb37-h-cc2)
 
 - **Spec.** `Spec/google_golang_org/protobuf/proto/MarshalConfChangeV2.lean` (the trust-boundary axiom, to be
@@ -14094,6 +14187,26 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   spec (`filepath.Join`'s), which `OpenBackend`'s body calls; both callers (`bootstrapBackend`, `applySnapshot`'s
   walk) already hold it. Then `storage.OpenBackend` is proved with its body and its axiom deleted.
 - **Decision.** etcd-grove-03, 2026-12-02 (#50). Untrusted; no axiom or `sorry`.
+
+## 2026-12-03: the bootstrap cores take the registered storages' cells in place of `M = ∅` (AR-10 graceful)
+
+- **Spec.** `bootstrap.specRestartBranchAt`, `bootstrap.specRestartRecoverAt`
+  (`Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapRestartBranch.lean`); the graceful image `srvDiskImageAt`
+  and the stop slot `srvStop.imagePart` (`InvRestart.lean`, `StopApi.lean`).
+- **Defect.** The cores' post `bootOkR … M b` registers the rebuilt storage, which needs `M !! bv.storage' = none`;
+  the cores got it from the pure premise `M = ∅`, true only after a crash (a fresh heap). The graceful restart's
+  registry is the stopped incarnation's, never empty, so the cores could not serve `bootstrapRestartContract`
+  (whose proof is the axiom `bootstrap.wp_proofRestart`).
+- **Evidence.** `notes/bootstrap-restart-s5.md`, "AR-10 graceful". Each `MemoryStorage`'s `callStats.initialState`
+  cell is owned wholly by its `memStorMeta`; `NewServer` got it back from `NodeStart` and dropped it.
+- **Change.** `memStorCells M` (`Proof/go_etcd_io/raft/v3/MemstorageInstance.lean`: the cells of `M`'s keys;
+  `memStorCells_fresh`, `memStorMeta_fresh`). The stop slot's registry row is `∃ M, memStorRegAuth M ∗ memStorCells M`
+  (a conjunct added); `srvDiskImageAt` gains the row `memStorCells M` after `memStorRegAuth M` (etcd-grove-03's
+  terms, #50 7375741699: no existing row rewritten); `srvCrashImageAt_disk` takes `M = ∅`. The cores: the premise
+  `M = ∅` dropped, the pre gains `memStorCells M`, the success disjunct gives it back (`bootRaftBuiltR_fresh`
+  gives the freshness). `bootstrapCrashContract` unchanged (its `M = ∅` gives `memStorCells ∅`).
+- **Decision.** Approved on #50: 94365971 (7386880973), coordinator-E (7386901545). Untrusted (specs and image
+  rows); no axiom, `sorry` or opaque added; `bootstrap.wp_proofRestart` unchanged.
 ## 2026-12-03: QuePaxa's `cbHidden`/`cbSingleHidden` become raft's `pbMsg` (the unknown fields frozen beside the invariant, a real size-cache carrier), so `client.ClientBatch`'s generated methods can be specified (#37 S5, helper pb37-h-cb)
 
 - **Spec.** `QuePaxa/Proof/raxos/proto/client/PbClientBatch.lean` (`cbHidden`, `cbSingleHidden`, inside `cbRoC`, the
@@ -14119,6 +14232,63 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   witness (the protobuf model's cached size is `PbFreshOk`'s).
 - **Decision.** The pb37 lead's brief (`brief-cb.md`), on coordinator-E's condition for reshaping a hidden-field
   invariant (#37 7365093280 item 3). Untrusted; no axiom or `sorry` added (one axiom and one opaque removed).
+## 2026-12-03: `streamChainIs` reads `some nil` as no stream interceptor (r13's N1; #81 group D stage 3)
+
+- **Spec.** `Proof/google_golang_org/grpc/InvDial.lean`: `streamChainIs`, through `grpcConnOptsRaw`. It is part of
+  `grpc.NewClient.spec`'s post (`grpcConnOpts conn (connOptsOf ds)`) and of `ClientConn.NewStream`'s pre.
+- **Defect.** For `WithStreamInterceptor(nil)`, `streamIcOf ds = some nil`, and `streamChainIs f (some nil)` claimed
+  the chaining closure over a cell holding `[nil, defaultStreamInterceptor]`. The model (`clientconn.go:360-369`)
+  tests `dopts.streamInt != nil`, so it keeps `defaultStreamInterceptor` alone. The definition was false of the heap,
+  which blocks NewClient's proof (`notes/axiom-review/grpc-d3-conn-rereview.md`, N1). It was not exploitable:
+  NewStream with `some nil` asks for the WP of a call of `nil`.
+- **Evidence.** r13's `nilic` test (`/shared/tmp/zeldovich-proving-3/grpc/r13/nilic/`). Real grpc-go v1.84.0 and
+  the model agree.
+- **Change.** `streamChainIs f (some si)` := (`si = nil` ∧ `f = defaultStreamInterceptor`) ∨ (`si ≠ nil` ∧ the
+  closure over `[si, default]`, as before). This is a definition change; no spec text changes. Two other fixes were
+  rejected:
+  - `streamIcOf` returning `none` on a last `nil`: etcd's `Client.dial` would then need its interceptor non-nil,
+    which `Client.dialSetupOpts.spec`'s post does not state, so that would be a spec text change.
+  - `f ≠ func.nil` on `WithStreamInterceptor.spec`: a spec text change.
+  As with the unary side (`unaryIntOf [] = unaryIntOf [nil]`), `some nil` and `none` describe the same heap.
+- **Decision.** Accepted: Upamanyu via coordinator-E, #81 7385117866 (2026-12-03). Applied by helper d7 on `grpc-d5/2026-12-03`; fresh review r16 SOUND (`notes/axiom-review/grpc-d5-newclient-callees-review.md`).
+## 2026-12-03: `insecureCredsIs` says its payload is a value (#81 group D stage 3)
+
+- **Spec.** `Proof/google_golang_org/grpc/InvDial.lean`: `insecureCredsIs`. It appears in `NewCredentials.spec`'s post,
+  in `NewClient.spec`'s premise (through `dialCredsInsecure`), and in `Client.dial`, `dialWithBalancer` and
+  `dialSetupOpts`.
+- **Defect.** `∃ v : val, c = interface.mkOk insecureTC.ty v` admitted a panic payload `v`. A call of the credentials'
+  `Info()` (in `validateTransportCredentials` and `initAuthority`) then does not step: the beta step needs a value.
+  So NewClient's callees could not be proved from it.
+- **Evidence.** The proof of `validateTransportCredentials`: wp_auto made no progress on `Info.impl v #()` with `v`
+  unconstrained.
+- **Change.** The definition is now `∃ v : val, v.isPanic = false ∧ c = interface.mkOk insecureTC.ty v`. It is true of
+  every producer: `NewCredentials` returns `#insecureTC{}` (`isPanic_intoVal`). No spec text changes, and the only
+  proof touched is `NewCredentials`.
+- **Decision.** Accepted: Upamanyu via coordinator-E, #81 7385117866 (2026-12-03). Applied by helper d7 on `grpc-d5/2026-12-03`; fresh review r16 SOUND (`notes/axiom-review/grpc-d5-newclient-callees-review.md`).
+## 2026-12-03: `perRPCCredsOk` is stated over the unresolved interface call (#81 group D stage 3; found, not changed)
+
+- **Spec.** `Proof/google_golang_org/grpc/InvGrpc.lean`: `perRPCCredsOk`. It is `NewClient.spec`'s premise for each of
+  `credsOfDial ds`, and appears in `connCredsOk`.
+- **Defect.** Both of its WPs are stated over `MethodResolve PerRPCCredentials.ty m #pc` applied to arguments. A
+  caller's `wp_auto` steps that expression (`go.InterfaceSemantics.method_interface_ok`) to a `match pc` (`nil`
+  panics, `ok i` gives `#(methods i.ty m i.v)`) before any spec can be applied. Stepping only up to the call
+  (`wp_pure`/`wp_load`) cannot be controlled through `exceptionSeq`/`doExecute`. So no proof of grpc's model can
+  apply it. This is the same defect as bbolt's U0b (`Proof/go_etcd_io/bbolt/internal/freelist/Lemmas/IfaceCall.lean`).
+- **Evidence.** `validateTransportCredentials`' proof (helper d7). Its spec takes `pcRtsOk` (`InvDial.lean`, the
+  resolved form) instead.
+- **Proposed change.** State `perRPCCredsOk` over the resolved form, `∃ i, pc = ok i ∗ □ … WP (#(methods i.ty m i.v) …)`,
+  as bbolt's `ifaceCall`. Its producer (`perRPCCredentialBundle.PerRPCCredentials`' proof) already ends with a
+  `wp_auto` that resolves the call. Then `pcRtsOk pc` follows from `perRPCCredsOk pc Ok Q`, which NewClient's proof
+  needs.
+- **Change** (helper d8 of the grpc track, 2026-12-03). `perRPCCredsOk pc Ok Q` is now
+  `∃ i : GoInterfaceOk, ⌜pc = GoInterface.ok i⌝ ∗ □ (∀ ctx sl R, {{ ⌜Ok R⌝ ∗ R }} #(methods i.ty "GetRequestMetadata" i.v) #ctx #sl {{ … }}) ∗
+  □ {{ True }} #(methods i.ty "RequireTransportSecurity" i.v) #() {{ b, RET #b; True }}`, the posts unchanged. It
+  implies the old form (the call steps to the resolved one), so as a premise (`NewClient.spec`, `Client.dial`'s
+  options) it is no weaker. Its one producer, `perRPCCredentialBundle.PerRPCCredentials`' proof, gives
+  `i = ⟨perRPCCredential.ty.PointerType, #rc⟩` and applies the method specs directly (its two `wp_auto`s, which
+  resolved the call, dropped). `InvDial.lean`: `perRPCCredsOk_pcRtsOk` (`perRPCCredsOk pc Ok Q ⊢ pcRtsOk pc`), for
+  NewClient's proof. No spec text changes; no axiom or `sorry` added.
+- **Decision.** Decided by the grpc lead under the standing rule 7357657342 (a definition fix; no spec text change); OK by coordinator-E after its fresh review (#81 7385117866); review r17 SOUND (`notes/axiom-review/grpc-d6-perrpccreds-review.md`).
 ## 2026-12-03: RaftWitness's conf-change API restricted to v1 changes; its `proto.MarshalConfChangeV2` axiom deleted (#37 S5, helper pb37-h-rw)
 
 - **Spec.** `RaftWitness/Spec/go_etcd_io/raft/v3/raftpb/MarshalConfChange.lean`,

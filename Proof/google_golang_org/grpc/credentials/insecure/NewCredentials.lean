@@ -28,7 +28,7 @@ theorem insecure.NewCredentials.wp_proof : insecure.NewCredentials.spec (GF := G
   wp_auto
   iapply HΦ
   ipureintro
-  exact ⟨_, rfl⟩
+  exact ⟨_, isPanic_intoVal _, rfl⟩
 
 end proof
 

@@ -4,15 +4,18 @@ Package initialization of `google_golang_org.grpc.internal.resolver.unix`
 `InitLinked.lean` (2026-11-19: the proof applies other packages' `wp_initialize'` and
 functions' proofs, so it is a linking module, CLAUDE.md "Import tiers").
 
-Its fact is `True`. Its initializer initializes its import (`resolver`) and runs its translated
-`init` function (grpc-model, 2026-12-02, #81 G0), `resolver.Register(&builder{})`, whose insert in
-`resolver`'s registry goes through `resolver`'s init-time invariant (`wp_initMap_insert`).
+Its fact is `True`. Its initializer initializes its imports and runs its translated `init` function
+(grpc-model, 2026-12-02, #81 G0), `resolver.Register(&builder{scheme: unixScheme})` and the same at
+`unixAbstractScheme`, whose inserts in `resolver`'s registry go through `resolver`'s init-time invariant
+(`wp_reg_insert_other`), knowing its own package is not initialized (`wp_package_init_lb_self`: the
+registry is not frozen yet; #81 grpc registry, 2026-12-03).
 -/
 module
 
 public import Proof.go_etcd_io.etcd.cache.v3.Base
 public import Proof.google_golang_org.grpc.resolver.Init
 public import Proof.google_golang_org.grpc.internal.Hooks
+public import Proof.google_golang_org.grpc.resolver.Registry
 
 @[expose] public section
 
