@@ -1070,6 +1070,14 @@ etcdserver_bootstrapBackendExistHolds: ?
 etcdserver_recoverSnapshot: ?
 schema_Validate: ?
 etcdserver_bootstrapBackend: config_ServerConfig__BackendPath etcdserver_bootstrapBackendExistFree NewConsistentIndex storage_NewBackendHooks storage_OpenBackend consistentIndex__SetBackend backend__BatchTx schema_CreateMetaBucket consistentIndex__ConsistentIndex zap_Logger__Info zap_Uint64 storage_BackendHooks__OnPreCommitUnsafe consistentIndex__UnsafeSave batchTxBuffered__UnsafePut batchTxBuffered__UnsafeRange schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket =mvcc.api.mvccApi_mvccW_alloc_law_holds etcdserver_bootstrapBackendMetaSnap etcdserver_bootstrapBackendExistHolds etcdserver_recoverSnapshot backend__Size backend__SizeInUse go_humanize_Bytes zap_Int64 zap_String backend__ReadTx schema_Validate zap_Logger__Error zap_Error backend__Close
+# (bootstrap restart S6, 2026-12-03, P1/P2) `bootstrapBackend`'s restart arm on the crash contract's files, maybe
+# torn (`bootstrapBackend.specRestartT`), over `recoverSnapshot.specT` (pending, as `recoverSnapshot`: proved,
+# `recoverSnapshot.wp_proofT`, over the `?` law `wal.ValidSnapshotEntries.tornLaw` and `recoverSnapshot`'s callees, which
+# this Link does not link); no linked result uses it yet (the core's case 1 takes it at P3, notes/bootstrap-restart-s6.md).
+# (S6, the fold of P1) `bootstrapBackend.wp_proofRestartT` is `bootstrapBackend.wp_proofRestartAt`'s instance, beside
+# `wp_proof` in `bootstrapBackend.lean` (one proof of the restart arm)
+etcdserver_recoverSnapshot+T: ?
+etcdserver_bootstrapBackend+RestartT: config_ServerConfig__BackendPath etcdserver_bootstrapBackendExistFree NewConsistentIndex storage_NewBackendHooks storage_OpenBackend consistentIndex__SetBackend backend__BatchTx schema_CreateMetaBucket consistentIndex__ConsistentIndex zap_Logger__Info zap_Uint64 storage_BackendHooks__OnPreCommitUnsafe consistentIndex__UnsafeSave batchTxBuffered__UnsafePut batchTxBuffered__UnsafeRange schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket =mvcc.api.mvccApi_mvccW_alloc_law_holds etcdserver_bootstrapBackendMetaSnap etcdserver_bootstrapBackendExistHolds etcdserver_recoverSnapshot+T backend__Size backend__SizeInUse go_humanize_Bytes zap_Int64 zap_String backend__ReadTx schema_Validate zap_Logger__Error zap_Error backend__Close
 etcdserver_bootFsTouchData: ?
 etcdserver_bootFsTouchMember: ?
 etcdserver_bootFsWalExist: ?
@@ -1091,6 +1099,7 @@ etcdserver_bootstrap: etcdserver_bootstrapSnapshot etcdserver_bootstrapBackend e
 ?(h_walUnsavedFiles : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF] [go.BasicIntoValInj], wal.Unsaved.spec (GF := GF) walSrvMr)
 ?(h_walReopenSrv : wal.Reopen.specSrv.law (GF := GF) (hG := hG))
 etcdserver_bootstrapWALFromSnapshot: ?
+etcdserver_bootstrapWALFromSnapshot+Torn: ?
 etcdserver_bootstrapWalDirWriteable: ?
 etcdserver_bootClusterRowsR: ?
 etcdserver_bootClusterImageR: ?
@@ -1099,18 +1108,20 @@ SnapshotMetadata__GetTerm+CC:
 etcdserver_bootstrap+RestartBranch: =h_touchExisting etcdserver_bootstrapSnapshot =h_walExistFiles =h_walUnsavedFiles etcdserver_bootstrapBackend etcdserver_bootstrapWalDirWriteable etcdserver_bootstrapWALFromSnapshot etcdserver_bootstrapCluster bootstrapStorage etcdserver_bootClusterImageR bootstrappedCluster__Finalize buildConfStateFromV3store SnapshotMetadata__GetIndex+CC SnapshotMetadata__GetTerm+CC ConfState__String bootstrapRaft =h_walReopenSrv etcdserver_bootClusterRowsR bootstrappedBackend__Close config_ServerConfig__MemberDir config_ServerConfig__WALDir config_ServerConfig__PeerDialTimeout rafthttp_NewRoundTripper go_humanize_Bytes zap_Logger__Warn zap_Logger__Info zap_Uint zap_Uint64 zap_String zap_Int zap_Error fmt_ErrorfWrap
 # (bootstrap restart S5, 2026-12-03, the eleventh session) the core's second case (the `.snap.db` recovery,
 # `bootstrap.specRestartRecover`, the files not torn), over the same callees; and both cases at the crash contract's
-# files (`walFilesRT`, maybe torn: `bootstrap.specRestartBranchT`/`specRestartRecoverT`), over the torn arm's
-# obligation `bootstrapBackend.tornObl` (`bootstrapBackend`'s restart arm on files that may be torn; (W)/(S)'s, not
-# proved), the one hypothesis they add. The crash contract's first case follows from `wp_bootstrapRestartBranchT` by
+# files (`walFilesRT`, maybe torn: `bootstrap.specRestartBranchT`/`specRestartRecoverT`), (S6, 2026-12-03) over
+# `bootstrapBackend.specRestartT` and `bootstrapWALFromSnapshot.specTorn` (until S6 over the torn arm's obligation
+# `bootstrapBackend.tornObl`, false of Go, deleted). The crash contract's first case follows from `wp_bootstrapRestartBranchT` by
 # `bootstrapCrashContract.kept_of_core`, its second case (G14 applied, twelfth session) from
 # `wp_bootstrapRestartRecoverT` by `bootstrapCrashContract.recover_of_core` (notes/bootstrap-restart-s5.md)
-?(h_tornObl : bootstrapBackend.tornObl (GF := GF) (hG := hG))
 etcdserver_bootstrap+RestartRecover: =h_touchExisting etcdserver_bootstrapSnapshot =h_walExistFiles =h_walUnsavedFiles etcdserver_bootstrapBackend etcdserver_bootstrapWalDirWriteable etcdserver_bootstrapWALFromSnapshot etcdserver_bootstrapCluster bootstrapStorage etcdserver_bootClusterImageR bootstrappedCluster__Finalize buildConfStateFromV3store SnapshotMetadata__GetIndex+CC SnapshotMetadata__GetTerm+CC ConfState__String bootstrapRaft =h_walReopenSrv etcdserver_bootClusterRowsR bootstrappedBackend__Close config_ServerConfig__MemberDir config_ServerConfig__WALDir config_ServerConfig__PeerDialTimeout rafthttp_NewRoundTripper go_humanize_Bytes zap_Logger__Warn zap_Logger__Info zap_Uint zap_Uint64 zap_String zap_Int zap_Error fmt_ErrorfWrap
-etcdserver_bootstrap+RestartBranchT: =h_touchExisting etcdserver_bootstrapSnapshot =h_walExistFiles =h_walUnsavedFiles =h_tornObl etcdserver_bootstrapWalDirWriteable etcdserver_bootstrapWALFromSnapshot etcdserver_bootstrapCluster bootstrapStorage etcdserver_bootClusterImageR bootstrappedCluster__Finalize buildConfStateFromV3store SnapshotMetadata__GetIndex+CC SnapshotMetadata__GetTerm+CC ConfState__String bootstrapRaft =h_walReopenSrv etcdserver_bootClusterRowsR bootstrappedBackend__Close config_ServerConfig__MemberDir config_ServerConfig__WALDir config_ServerConfig__PeerDialTimeout rafthttp_NewRoundTripper go_humanize_Bytes zap_Logger__Warn zap_Logger__Info zap_Uint zap_Uint64 zap_String zap_Int zap_Error fmt_ErrorfWrap
-etcdserver_bootstrap+RestartRecoverT: =h_touchExisting etcdserver_bootstrapSnapshot =h_walExistFiles =h_walUnsavedFiles =h_tornObl etcdserver_bootstrapWalDirWriteable etcdserver_bootstrapWALFromSnapshot etcdserver_bootstrapCluster bootstrapStorage etcdserver_bootClusterImageR bootstrappedCluster__Finalize buildConfStateFromV3store SnapshotMetadata__GetIndex+CC SnapshotMetadata__GetTerm+CC ConfState__String bootstrapRaft =h_walReopenSrv etcdserver_bootClusterRowsR bootstrappedBackend__Close config_ServerConfig__MemberDir config_ServerConfig__WALDir config_ServerConfig__PeerDialTimeout rafthttp_NewRoundTripper go_humanize_Bytes zap_Logger__Warn zap_Logger__Info zap_Uint zap_Uint64 zap_String zap_Int zap_Error fmt_ErrorfWrap
+# (S6, 2026-12-03, notes/bootstrap-restart-s6.md) both cases at the crash contract's files over
+# `bootstrapBackend.specRestartT` (in place of `h_tornObl`) and `bootstrapWALFromSnapshot.specTorn` (P4: proved, over
+# `openWALFromSnapshot.spec`, pending here as `bootstrapWALFromSnapshot` is: its WAL callees are linked in the WAL Link only)
+etcdserver_bootstrap+RestartBranchT: =h_touchExisting etcdserver_bootstrapSnapshot =h_walExistFiles =h_walUnsavedFiles etcdserver_bootstrapBackend+RestartT etcdserver_bootstrapWalDirWriteable etcdserver_bootstrapWALFromSnapshot etcdserver_bootstrapWALFromSnapshot+Torn etcdserver_bootstrapCluster bootstrapStorage etcdserver_bootClusterImageR bootstrappedCluster__Finalize buildConfStateFromV3store SnapshotMetadata__GetIndex+CC SnapshotMetadata__GetTerm+CC ConfState__String bootstrapRaft =h_walReopenSrv etcdserver_bootClusterRowsR bootstrappedBackend__Close config_ServerConfig__MemberDir config_ServerConfig__WALDir config_ServerConfig__PeerDialTimeout rafthttp_NewRoundTripper go_humanize_Bytes zap_Logger__Warn zap_Logger__Info zap_Uint zap_Uint64 zap_String zap_Int zap_Error fmt_ErrorfWrap
+etcdserver_bootstrap+RestartRecoverT: =h_touchExisting etcdserver_bootstrapSnapshot =h_walExistFiles =h_walUnsavedFiles etcdserver_bootstrapBackend+RestartT etcdserver_bootstrapWalDirWriteable etcdserver_bootstrapWALFromSnapshot etcdserver_bootstrapWALFromSnapshot+Torn etcdserver_bootstrapCluster bootstrapStorage etcdserver_bootClusterImageR bootstrappedCluster__Finalize buildConfStateFromV3store SnapshotMetadata__GetIndex+CC SnapshotMetadata__GetTerm+CC ConfState__String bootstrapRaft =h_walReopenSrv etcdserver_bootClusterRowsR bootstrappedBackend__Close config_ServerConfig__MemberDir config_ServerConfig__WALDir config_ServerConfig__PeerDialTimeout rafthttp_NewRoundTripper go_humanize_Bytes zap_Logger__Warn zap_Logger__Info zap_Uint zap_Uint64 zap_String zap_Int zap_Error fmt_ErrorfWrap
 # (bootstrap restart S5, 2026-12-03, the twelfth session) the crash contract, both cases, for the deployment's names
 # (`bootstrap.specCrashContract`: `bootstrapCrashContract.law`'s statement from the package's initialization), from
-# the core's two cases at the crash contract's files: a linked result over `h_tornObl` and the pending entries above
+# the core's two cases at the crash contract's files: a linked result over the pending entries above
 etcdserver_bootstrap+CrashContract: etcdserver_bootstrap+RestartBranchT etcdserver_bootstrap+RestartRecoverT
 # (the import tiers, 2026-11-18) the node's start over raft's linked results, a hypothesis of the
 # proof since (`NodeStartLaws.lean`): `=`, `NodeStartLinked.lean`'s law
