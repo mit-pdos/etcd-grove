@@ -37,6 +37,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRestart
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvCrash
+public import Spec.os.OpenFileTruncS
 
 @[expose] public section
 
@@ -69,6 +70,26 @@ theorem srvFilesRA_RTA (dd : GoString) (id : w64) (σ : StorContents) (Hs : WalH
   iintro ⟨⟨%cid, Hd, Hw⟩, Hb⟩
   iframe Hb; iexists cid; iframe Hd
   iapply walFilesR_RT $$ Hw
+
+/-- (bootstrap restart S5, 2026-12-03, the coordinator's decision: `notes/bootstrap-restart-s5.md`, Packet)
+**An existing directory `d` of a restarting member, its probe name `.touch` in any state**: `d` (shorter than
+`2^60` bytes), the file system's invariants (the above-root one included), a spine to `d` and its call permission at
+some fractions, and the claim on its name `.touch` whole, which names nothing or a regular file with any contents,
+given whole (`trFile i False`: what a crash between an earlier `IsDirWriteable`'s `WriteFile` and `Remove` leaves).
+What `TouchDirAll(d)` takes (`fileutil.TouchDirAll.specExisting`) and, on success, gives back with `.touch` naming
+nothing. (A `.touch` directory is not covered: nothing creates one.) -/
+def bootFs.restartDir (d : GoString) : IProp GF :=
+  backend.onFs iprop(∃ (R : Fs.Roots) (J : Fs.Ino) (dq : DFrac) (hJ : Fs.NamesH) (qc : Qp),
+    ⌜d.length < 2 ^ 60⌝ ∗ Fs.osInv ∗ Fs.osSharedInv R ∗ Fs.osAboveInv ∗ Fs.osPathS R d dq J ∗
+    Fs.osCallPerm (Fs.callKey R d) qc ∗ Fs.osNames J (.only [go!".touch"]) (DFrac.own 1) hJ ∗
+    (⌜hJ.cur !! go!".touch" = none⌝ ∨
+      ∃ i, ⌜hJ.cur !! go!".touch" = some (.file i)⌝ ∗ trFile i False))
+
+/-- (bootstrap restart S5, 2026-12-03, the coordinator's decision) **The data and member directories of a restarting
+member** (`bootFs.restartDir` of each): what `bootstrap`'s two `TouchDirAll`s (`bootstrap.go`, `cfg.DataDir` and
+`cfg.MemberDir()`) take. A crash may leave either's `.touch` behind, so neither requires it absent. -/
+def srvRestartDirs (dd : GoString) : IProp GF :=
+  iprop(bootFs.restartDir dd ∗ bootFs.restartDir (path.joinModel [dd, go!"member"]))
 
 /-- **The WAL's slot of a crash image** (D6; `wal.stopImage` without `σ.b ≤ i ≤ σ.commit`, with the
 WAL's read facts): the records `σ` hold the durable state `S` (`StorageHoldsHF`), they meet the WAL
@@ -232,7 +253,12 @@ def bootstrapCrashContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
         bootCfgRO cfg U ∗ memStorRegAuth M ∗
         -- (G1/G2/G4, bootstrap restart S5, 2026-12-03) the files at the named area `a`, nothing purged, maybe
         -- torn (`srvFilesRTA`), the area's share, and the cluster's positive committed terms
-        srvFilesRTA cfg.DataDir' id σ Hs D a ∗ (∃ qp, walAreaHeld a qp) ∗ srvTermPos γ.cl }}
+        srvFilesRTA cfg.DataDir' id σ Hs D a ∗ (∃ qp, walAreaHeld a qp) ∗ srvTermPos γ.cl ∗
+        -- (bootstrap restart S5, 2026-12-03, the coordinator's decision) the data and member directories, their
+        -- `.touch` in any state, and the snapshot directory's invariant (its handle)
+        srvRestartDirs cfg.DataDir' ∗
+        (∃ (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF),
+          snapDirInvH (config.snapDirOf cfg.DataDir') γd img Rm) }}
       (App (Val (@! bootstrap)) (Val #cfg))
     {{ (b : Loc) (err : GoInterface), RET (PairV #b #err);
         ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs i L D M b }}) ∗
@@ -269,7 +295,10 @@ def bootstrapCrashContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
         ⌜EtcdVerifyOff⌝ ∗
         bootCfgRO cfg U ∗ memStorRegAuth M ∗
         srvFilesRTA cfg.DataDir' id σ Hs D a ∗ (∃ qp, walAreaHeld a qp) ∗ srvTermPos γ.cl ∗
-        storage.snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') j) Ds R' }}
+        storage.snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') j) Ds R' ∗
+        srvRestartDirs cfg.DataDir' ∗
+        (∃ (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF),
+          snapDirInvH (config.snapDirOf cfg.DataDir') γd img Rm) }}
       (App (Val (@! bootstrap)) (Val #cfg))
     {{ (b : Loc) (err : GoInterface), RET (PairV #b #err);
         ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs j Ls Ds M b ∗ R' }}))

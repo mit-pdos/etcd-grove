@@ -416,6 +416,90 @@ gives `beExist' = true`, which `Finalize.spec`'s restart arm takes. `Finalize.sp
   backend's index with no `.snap.db` held. The torn case is not harmless there; (W) (VSE's strengthened torn post)
   and (S) (the dangling arm) make it so.
 
+### The data and member directories' `.touch`, any state (2026-12-03, third session)
+
+The coordinator's ruling: `srvRestartDirs` must not require `.touch` absent (a crash between `IsDirWriteable`'s
+`WriteFile` and `Remove` leaves the file), and `TouchDirAll`'s one spec takes it. Done, folded (no twin):
+- `fileutil.TouchDirAll.specExisting`. Before: premise `hJ.cur !! ".touch" = none`, pre `… ∗ osNames J (.only
+  [".touch"]) (own 1) hJ`. After: no premise; pre `… ∗ osNames J (.only [".touch"]) (own 1) hJ ∗ (⌜hJ.cur !! ".touch" =
+  none⌝ ∨ ∃ i, ⌜hJ.cur !! ".touch" = some (.file i)⌝ ∗ trFile i False)`; post unchanged. Proof: the probe branches on
+  the disjunct, `IsDirWriteable.spec` or `IsDirWriteable.specFile` (a new binder of `wp_proofExisting`). Callers:
+  `BootFsLaws` (`bootFs.touchData_law_holds`, the left disjunct), the WAL Link (regenerated, `--walfs`).
+- `os.WriteFile.specTruncS`'s post gains `fmtErrorOkOrNil err` (as `specEmptyS`'s), which `TouchDirAll`'s `%w`
+  needs: proved from `os.OpenFile.wp_truncS`'s error disjunct (it already had `fmtErrorOkOrNil`), `Write.wp_empty`'s and
+  `Close`'s. No os spec was missing: the truncating open existed with a printable error; only `WriteFile`'s
+  restatement dropped it. `IsDirWriteable.specFile`'s post gains `fmtErrorOkOrNil err` too, and its file disjunct
+  is now `∃ i'` (any inode, as `specExisting`'s pre).
+- **The first start has the same exclusion** (etcd-grove-03's area, recorded, not changed): `bootFs.memberProbe`
+  (`BootRestartParts.lean`, `bootstrapCluster`'s and `bootstrapClusterWithWAL`'s) and the first start's
+  `bootFs.dirFresh`/`dataAreaFresh` require `.touch` absent. `IsDirWriteable.specFile` now has the printable error,
+  so a widening of `memberProbe` to "absent or a file" is provable the same way (its docstring says so).
+
+### G3 widened: the snapshot directory's restart prefix (2026-12-03, third session; option (i))
+
+`bootstrapSnapDirClean.spec` (name kept). Before: one triple, `RemoveMatchFile(lg, sd, mf)` over `snapDirInvH sd γd
+img Rm` and `□ ∀ s, {{ True }} mf s {{ RET #(p s); True }}` with `p` rejecting `snapDirNames`. After: two triples,
+(1) `TouchDirAll(lg, sd)` over `isPkgInit fileutil ∗ zapLoggerOk lg ∗ backend.onFs osAboveInv ∗ snapDirInvH sd γd img
+Rm`, post `True`; (2) `RemoveMatchFile(lg, sd, mf)` over the handle and `□ ∀ s, {{ True }} mf s {{ (b : Bool), RET #b;
+⌜b = true → s ∉ snap.snapDirNames⌝ }}` (relational: `strings.ToLower`'s spec does not make the closures' result a
+function of `s`), post `True`. Docstring: why Go meets it, and that F1 plus a shared-mode `WriteFile` discharge it.
+snap's sealed invariant unchanged.
+
+`bootstrapSnapshot.spec` folded with its restart arm. Before: `∀ cfg, DirFits → {{ pkg ∗ zapLoggerOk ∗ bootFs.dirFresh
+member }} … {{ ss, isSnapshotter ss sd ∗ snapFreeAll … ∗ fileFree … ∗ snapDirOwn … }}`. After: `∀ cfg (fresh : Bool),
+DirFits → {{ pkg ∗ zapLoggerOk ∗ (if fresh then bootFs.dirFresh member else (∃ γd img Rm, snapDirInvH sd γd img Rm) ∗
+backend.onFs osAboveInv) }} … {{ ss, isSnapshotter ss sd ∗ (if fresh then (the three as before) else True) }}`.
+Proved (`bootstrapSnapshot.wp_proof`, new binders: the law, `strings.ToLower`, Perennial's `HasPrefix`/`HasSuffix`);
+the closures by `BootSnapNames.lean` (pure: no cleanup predicate accepts `db` or `<16 hex>.snap.db`, each its own
+lower case). `bootstrap.wp_proof` calls it at `fresh = true`. `bootstrapSnapshot` stays `?` in the server Link.
+
+### The crash contract's directories (2026-12-03, third session)
+
+`bootFs.restartDir d` and `srvRestartDirs dd` (`InvCrashImage.lean`): `restartDir d` is `TouchDirAll.specExisting`'s
+pre with `.touch` in any state (`d.length < 2^60`, `osInv`, `osSharedInv R`, `osAboveInv`, spine, call permission,
+the `.touch` claim, `none ∨ file i ∗ trFile i False`), under `backend.onFs`; `srvRestartDirs dd` is it at `dd` and
+`dd/member`. `bootstrapCrashContract`, both cases. Before: `{{ … ∗ srvFilesRTA … a ∗ (∃ qp, walAreaHeld a qp) ∗
+srvTermPos γ.cl (∗ storage.snapHeld … in case 2) }}`. After: the same `∗ srvRestartDirs cfg.DataDir' ∗ (∃ γd img Rm,
+snapDirInvH (config.snapDirOf cfg.DataDir') γd img Rm)`. Producer (etcd-grove-03's crash image): the data and member
+directories' rights (a row of `srvCrashImageAt`, not yet there) and the handle (the image's `snapDirKeep` gives it).
+
+## Handoff (2026-12-03, third session, end)
+
+**Head** `s5-bootstrap/2026-12-02` (`git log`; last commit "crash contract: srvRestartDirs and the snapshot
+directory's handle"). VM builds of the changed modules and their direct importers, exit 0; tier-check and bounds-check
+pass. The second session's handoff (below) is superseded where this says so.
+
+**Done this session** (Packet above): `TouchDirAll.specExisting` takes `.touch` absent or a file (proved, folded);
+`WriteFile.specTruncS`/`IsDirWriteable.specFile` give a printable error; G3's law widened to the snapshot directory's
+restart prefix; `bootstrapSnapshot.spec` folded with its restart arm, proved; `srvRestartDirs` and the `snapDirInvH`
+handle in both cases of the crash contract. Obligations 1, 2 and 5 of the second session's list are met at the
+statement level (the contract holds the resources; the specs take them).
+
+**Not done: the core `haveWAL` proof (item 3).** No proof module yet; nothing added to the server Link (the `?`
+entries for `wal.Exist`/`wal.Unsaved`, the G3/G9 laws and L1's `openWALFromSnapshot`/`recoverSnapshot`/
+`bootstrapWALFromSnapshot` go in with the proof that takes them as binders: an entry is a binder of a `wp_proof`).
+`bootstrapCrashContract.law` stands (interim, used by nothing). **The exact remaining obligation**: a theorem
+`bootstrap.wp_proofCrashCore` (a new proof module, `bootstrapRestartBranch.lean`) stating, for case 1's binders
+with `walFilesR` in place of `walFilesRT` (the non-torn core; the torn arm an explicit hypothesis of the lemma that
+assembles the contract), the triple of `bootstrap` from the contract's pre, over: `TouchDirAll.specExisting` (both
+directories, from `srvRestartDirs`; on success `.touch` none gives `bootFs.memberProbe` of the member directory for
+step 18), `bootstrapSnapshot.spec` at `fresh = false` (its `osAboveInv` from `restartDir`'s), `NewRoundTripper`,
+`wal.Exist`/`wal.Unsaved` at the area (`?`), `bootstrapBackend.spec`'s restart arm, `bootstrapWalDirWriteable.spec`
+(G9, `?`), `bootstrapWALFromSnapshot.spec` (`?`, L1), `bootstrapCluster.spec`'s WAL arm, `bootstrapStorage`,
+`Finalize`'s restart arm (`beExist` by `imageRestAt_ne_empty`), `buildConfStateFromV3store` and the log line,
+`bootstrapRaft`'s WAL arm, then `bootOkR` from the parts (no `bootOkR_of_parts` lemma exists yet: the analogue of
+`bootOk_of_parts`, sized like it) with `M = ∅` for the registration. Then case 2 the same with the recovery, and the
+contract's assembly; then the law retired.
+
+**What's left, in order** (replaces the second session's list's item 1; its items 2-5 stand):
+1. The core proof above, with `bootOkR_of_parts`; the `?` entries and `python3 etc/gen-link.py --server`.
+2. The torn arm ((W), (S)); the crash contract from `walFilesRT`; the law retired.
+3. etcd-grove-03's side: the crash image's rows for `srvFilesRTA … a ∗ (∃ qp, walAreaHeld a qp)` and now
+   `srvRestartDirs` (the data and member directories' rights; the handle is the image's); `memberProbe`'s widening
+   (above) if the first start's coverage is wanted.
+4. AR-11's excluded cases; etcd-grove-03's third case; F1 (discharges G3's widened law); AR-10 graceful;
+   `bootstrap.wp_proofRestart` from the same core proof.
+
 ## Handoff (2026-12-03, second session, end)
 
 **Head** `s5-bootstrap/2026-12-02` (see `git log`; last commit names "wp_proofC graceful case restored"). VM builds: the
