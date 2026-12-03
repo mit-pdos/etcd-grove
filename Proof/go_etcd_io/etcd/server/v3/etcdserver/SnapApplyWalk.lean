@@ -360,7 +360,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     iunfold storage.openPre
     iframe Hfg Hhooks Hvoff Hcfgl
     isplitr
-    · ipureintro; exact ⟨hdbo, hmmap, hP.1, hP.2.1⟩
+    · ipureintro; exact ⟨hdbo, hmmap, hP.1, hP.2.1, hdd⟩
     iexact Hcreate
   icases Hres with (⟨%Herr, %nb, %γB, %Hbe, Hnew, #HhkAt, Hdbp, Hγt, #HnFile, -⟩ | ⟨%Herr, -, -⟩)
   rotate_left

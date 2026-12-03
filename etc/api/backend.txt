@@ -54,6 +54,7 @@ importable Spec.go_etcd_io.etcd.server.v3.storage.backend.VerifyBackendConsisten
 # (mvcc-api, 2026-11-07) the constructor's spec, for a client that calls `backend.New` itself
 # (`examples/mvccfull`'s `runner.openBackend`, and until 2026-11-25 `examples/mvccrand`'s; the server
 # opens its backend through `storage.OpenBackend`)
+importable Spec.go_etcd_io.etcd.server.v3.storage.backend.DefaultBackendConfig
 importable Spec.go_etcd_io.etcd.server.v3.storage.backend.New
 importable Spec.go_etcd_io.etcd.server.v3.storage.backend.backend__BatchTx
 importable Spec.go_etcd_io.etcd.server.v3.storage.backend.backend__Close
