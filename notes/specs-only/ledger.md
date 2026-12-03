@@ -8,6 +8,25 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-03: raftpb `HardState.PbModelSize` leaves the hard state fresh, a cached call of a fresh one returns the size, and its size premise moves into its post (#37 S5, helper pb37-h-hscar)
+
+- **Spec.** `Spec/go_etcd_io/raft/v3/raftpb/HardState__PbModelSize.lean` (a theorem, linked in the WAL's
+  `Link`, which links `raftpb.HardState`'s `PbModel*` methods). No SpecPlan counterpart.
+- **Defect.** In the cache mode `Any` (`HardState`'s carrier was `False`: the flag never set) a cached call
+  returned any value, and the size was claimed only under the premise `hsSize c < 2^63`, so `PbCodecOk`
+  (`PbFreshOk`'s cached size on a fresh hard state; the uncached size with no premise) could not be proved at
+  the registered `pbHsC`.
+- **Evidence.** `pbHsC_codecOk` (`RaftModel/PbHardStateCodecOk.lean`) over `PbCodecOk`.
+- **Change.** `HardState`'s carrier is real (`pbLevelCells_hardState`, `PbLevelCells.lean`: the three
+  optional scalars frozen, `hsFieldCells`, at size `hsSizeR`, which is `hsSize`, `hsSize_eq_R`).
+  `HardState.PbModelSize.spec` drops the premise `hsSize c < 2^63`, takes `fr : Bool` and, when `fr`,
+  `hsFresh l c` (`pbFresh`, the flag set to `hsSize c`); post `⌜(cached = false ∨ fr = true) → hsSize c <
+  2^63 → sint.Z n = hsSize c⌝ ∗ (⌜cached = false ∧ hsSize c < 2^63⌝ -∗ hsFresh l c)` (was `⌜cached = false →
+  sint.Z n = hsSize c⌝` under the premise), as `Entry.PbModelSize.spec` (entry below). With `fr = false` the
+  pre is the old one less a premise and the post stronger; it has no caller but the `Link` and
+  `pbHsC_codecOk`.
+- **Decision.** Brief of helper pb37-h-hscar (the pb37 lead): strengthening a method spec, no caller weakened.
+
 ## 2026-12-03: raftpb `Entry.PbModelSize` and `ConfChangeSingle.PbModelSize` leave the level fresh, and a cached call of a fresh level returns the size (#37 S5, helper pb37-h-cacheghost2)
 
 - **Spec.** `Spec/go_etcd_io/raft/v3/raftpb/Entry__PbModelSize.lean` and
