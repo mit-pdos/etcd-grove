@@ -196,3 +196,4 @@ opaque snap.dirReadOk
 opaque snapDecode
 opaque trace.otelSpan
 opaque v3rpc.ctxCauseOkRaw
+axiom backend.newBoltLoggerZap.wp_proof

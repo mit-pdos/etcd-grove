@@ -29,6 +29,7 @@ axiom WithRequireLeader.wp_proof
 axiom apimeta.GetItemsPtr.wp_proof
 axiom apply.memberEnc_id_learner
 axiom audit.GetAuditIDTruncated.wp_proof
+axiom backend.newBoltLoggerZap.wp_proof
 axiom binary.WriteUint8.wp_proof
 axiom bootstrap.wp_proof_dist
 axiom context.WithValue.wp_proof
