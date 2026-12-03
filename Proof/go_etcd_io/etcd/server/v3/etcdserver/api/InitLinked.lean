@@ -161,8 +161,50 @@ theorem wp_initialize'_res [HasExt reflectExt]
   wp_apply (wp_mapInsert (K := GoString) (V := Bool) go_etcd_io.etcd.server.v3.etcdserver.api.Capability.ty) $$ He as He
   try wp_auto
   ipersist He
-  imod (go_etcd_io.etcd.server.v3.etcdserver.api.capInit_alloc ⊤ _ _) $$ [HenabledMap HenableMapMu] with #HCI
-  · iframe HenabledMap HenableMapMu; iexact He
+  ipersist Hcm
+  ipersist Hc0
+  ipersist Hc1
+  ipersist Hc2
+  ipersist Hc3
+  ipersist Hc4
+  ipersist Hc5
+  ipersist Hc6
+  ipersist Hc7
+  ipersist Hc8
+  imod (go_etcd_io.etcd.server.v3.etcdserver.api.capInit_alloc ⊤ _ _ _ _) $$ [HenabledMap HenableMapMu HcurVersion HcapabilityMaps] with #HCI
+  · iframe HenabledMap HenableMapMu HcurVersion HcapabilityMaps
+    isplitr
+    · iexact He
+    isplitr
+    · iexact Hcm
+    iapply go_etcd_io.etcd.server.v3.etcdserver.api.capMapsAcc_ins
+    isplitr
+    · iexact Hc8
+    iapply go_etcd_io.etcd.server.v3.etcdserver.api.capMapsAcc_ins
+    isplitr
+    · iexact Hc7
+    iapply go_etcd_io.etcd.server.v3.etcdserver.api.capMapsAcc_ins
+    isplitr
+    · iexact Hc6
+    iapply go_etcd_io.etcd.server.v3.etcdserver.api.capMapsAcc_ins
+    isplitr
+    · iexact Hc5
+    iapply go_etcd_io.etcd.server.v3.etcdserver.api.capMapsAcc_ins
+    isplitr
+    · iexact Hc4
+    iapply go_etcd_io.etcd.server.v3.etcdserver.api.capMapsAcc_ins
+    isplitr
+    · iexact Hc3
+    iapply go_etcd_io.etcd.server.v3.etcdserver.api.capMapsAcc_ins
+    isplitr
+    · iexact Hc2
+    iapply go_etcd_io.etcd.server.v3.etcdserver.api.capMapsAcc_ins
+    isplitr
+    · iexact Hc1
+    iapply go_etcd_io.etcd.server.v3.etcdserver.api.capMapsAcc_ins
+    isplitr
+    · iexact Hc0
+    iapply go_etcd_io.etcd.server.v3.etcdserver.api.capMapsAcc_empty
   iframe Hown
   imodintro
   isplitr
