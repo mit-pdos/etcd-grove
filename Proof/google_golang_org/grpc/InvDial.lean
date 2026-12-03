@@ -877,6 +877,10 @@ instance connBuilderOk_persistent (rb : GoInterface) (pt : Target) (addrs : List
 instance csMgrOk_persistent (csm : Loc) : Persistent (csMgrOk (GF := GF) csm) := by
   unfold csMgrOk; infer_instance
 
+instance ccrOk_persistent (ccr conn : Loc) (addrs : List GoString) :
+    Persistent (ccrOk (GF := GF) ccr conn addrs) := by
+  unfold ccrOk; infer_instance
+
 instance connMuInv_persistent (conn : Loc) (γ : GrpcConnNames) (addrs : List GoString) :
     Persistent (connMuInv (GF := GF) conn γ addrs) := by
   unfold connMuInv; infer_instance
