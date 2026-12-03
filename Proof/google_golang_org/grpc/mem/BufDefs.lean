@@ -303,6 +303,47 @@ theorem grpc.mem.credit_init (γc : GName) :
   icases ghostVar_split γc () _ _ $$ H with ⟨H1, H2⟩
   iframe
 
+/-- A reference's credits can be dropped. -/
+theorem grpc.mem.creditTok_mono (γc : GName) (k k' : Nat) (h : k ≤ k') :
+    grpc.mem.creditTok (GF := GF) γc k' ⊢ grpc.mem.creditTok γc k := by
+  rcases Nat.eq_or_lt_of_le h with h | h
+  · subst h; exact .rfl
+  · obtain ⟨j, rfl⟩ : ∃ j, k' = k + j + 1 := ⟨k' - k - 1, by omega⟩
+    refine (grpc.mem.creditTok_split γc k j).1.trans ?_
+    iintro ⟨-, H, -⟩; iexact H
+
+/-- **Credits can be dropped** (`memBuf_mono`). -/
+theorem grpc.mem.memBuf_mono (b : GoInterfaceOk) (k k' : Nat) (bs : List w8) (h : k ≤ k') :
+    grpc.mem.memBuf (GF := GF) b k' bs ⊢ grpc.mem.memBuf b k bs := by
+  unfold grpc.mem.memBuf
+  iintro (H | H | ⟨%l, %Hb, Hr⟩)
+  · ileft; iexact H
+  · iright; ileft; iexact H
+  · iright; iright
+    iexists l
+    isplitr
+    · ipureintro; exact Hb
+    rw [grpc.mem.memRootBuf_unseal]
+    unfold grpc.mem.memRootBufDef
+    icases Hr with ⟨%γa, %γc, %sl, %d, %p, %Hnn, #Hinv, Hsh, Hc, #Hpool, #Hm, #Ha, #Hs⟩
+    ihave Hc := grpc.mem.creditTok_mono γc k k' h $$ Hc
+    iexists γa, γc, sl, d, p
+    isplitr
+    · ipureintro; exact Hnn
+    iframe
+    iframe #
+
+/-- Credits can be dropped, on every buffer of a slice. -/
+theorem grpc.mem.memSlice_mono (s : GoSlice) (k k' : Nat) (cs : List (List w8)) (h : k ≤ k') :
+    grpc.mem.memSlice (GF := GF) s k' cs ⊢ grpc.mem.memSlice s k cs := by
+  unfold grpc.mem.memSlice
+  iintro ⟨%bufs, %dq, Hs, %Hl, Hb⟩
+  iexists bufs, dq
+  iframe Hs
+  isplitr
+  · ipureintro; exact Hl
+  iapply (BigSepL.bigSepL_mono (fun {i b} _ => grpc.mem.memBuf_mono b k k' (cs.getD i []) h)) $$ Hb
+
 end defs
 
 end EtcdGrove
