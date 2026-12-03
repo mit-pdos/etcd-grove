@@ -1409,3 +1409,5 @@ laws) was possible with less change). Nothing uses it yet; nothing added to the 
   `hcrash` (P6 `memberGenS_crash_law_holds` at `etcdCQ`, over its own named hypotheses), `hNS` (A's crash-aware
   `NewServer`), `hServe`, `wp_MarshalBoot`, `wp_bootstrap_dist` (linked), `hCrashC` (C-I2), `hFirst` (P3), and choose
   `KeepB`/`KeepBc` (T10).
+- Checked: leaf build `20261203-034101-4107766`, full build `20261203-034153-4108151` green (0 errors);
+  `etc/tcb-report.py --check` matches (370/0/89); `etc/tier-check.py --check` ok. No WIP left.
