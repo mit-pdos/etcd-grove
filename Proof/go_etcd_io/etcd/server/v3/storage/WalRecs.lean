@@ -106,10 +106,12 @@ records are the checked fold of the unwrapped history (`walSrvHist`). -/
 def walSrvHist [GooseExts] (H : List (WalOpG WalEnt)) : WalHist :=
   (H.map WalOpG.toM).map (walOpMapE walEntUnwrap)
 
-/-- **Every entry record of the history is the wrap of a content of bounded size** (`walRecs`' `sized`). -/
+/-- **Every entry record of the history is the wrap of a content of bounded size, with valid unknown fields**
+(`walRecs`' `sized`; the unknown fields since 2026-12-03, bootstrap restart S5's G10: a read entry's size is the saved
+content's only through protobuf's round trip, which needs them valid). -/
 def walEntsSized [GooseExts] (H : List (WalOpG WalEnt)) : Prop :=
   ∀ (hs : HardStateM) (es : List EntryM), WalOpG.save hs es ∈ H.map WalOpG.toM →
-    ∀ e ∈ es, ∃ c : EntryC, e = walEntW c ∧ entSizeOk c
+    ∀ e ∈ es, ∃ c : EntryC, e = walEntW c ∧ ufWire entrySchema c.uf ∧ entSizeOk c
 
 /-- **The metadata bytes of the member `id` of the cluster `cid`**: protobuf-go's encoding of
 `&etcdserverpb.Metadata{NodeID: &id, ClusterID: &cid}` (`bootstrap.go:712-715`: both fields set, so both
@@ -427,7 +429,7 @@ theorem walRecs_saveAU (h : WalH GF) (sized : Bool) (hs : HardStateM) (cs : List
       · injection heq with h1 h2
         subst h2
         obtain ⟨c, hcm, rfl⟩ := List.mem_map.mp he
-        exact ⟨c, rfl, (hc c hcm).2.2 hsz⟩
+        exact ⟨c, rfl, (hc c hcm).1, (hc c hcm).2.2 hsz⟩
 
 /-- **`SaveSnap`'s update of the records as layer 1's** (the snapshot record appended), committing with a
 lower bound of the history ending in the record (`walSnapRec_intro` makes the witness once it is synced). -/

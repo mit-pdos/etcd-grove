@@ -38,6 +38,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRestart
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvCrash
+public import Spec.os.OpenFileTruncS
 
 @[expose] public section
 
@@ -53,6 +54,43 @@ variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
+
+/-- (bootstrap restart S5, 2026-12-03, G1/G2 for the crash contract: `notes/bootstrap-restart-s5.md`, Packet)
+**The files of a crashed member's data directory at the named WAL area `a`, nothing purged, maybe torn**:
+`srvFilesCHA` (etcd-grove-03's, `InvRestart.lean`) with `walFilesRT` in place of `walFilesC` (`d.cut = 0`: nothing
+purges a WAL file while `MaxWALFiles = 0`; a crash mid-`Save` may have torn the last record), what
+`bootstrapCrashContract` takes. The graceful restart's `srvFilesRA` is an instance (`srvFilesRA_RTA`). -/
+def srvFilesRTA (dd : GoString) (id : w64) (σ : StorContents) (Hs : WalHist) (D : backend.Data)
+    (a : WalA GF) : IProp GF :=
+  iprop((∃ cid : w64, ⌜a.dir = srvWalDirOf dd⌝ ∗ walFilesRT a id cid σ Hs) ∗
+    backend.fileHolds (config.backendPathOf dd) D)
+
+theorem srvFilesRA_RTA (dd : GoString) (id : w64) (σ : StorContents) (Hs : WalHist) (D : backend.Data)
+    (a : WalA GF) : srvFilesRA (GF := GF) dd id σ Hs D a ⊢ srvFilesRTA dd id σ Hs D a := by
+  unfold srvFilesRA srvFilesRTA
+  iintro ⟨⟨%cid, Hd, Hw⟩, Hb⟩
+  iframe Hb; iexists cid; iframe Hd
+  iapply walFilesR_RT $$ Hw
+
+/-- (bootstrap restart S5, 2026-12-03, the coordinator's decision: `notes/bootstrap-restart-s5.md`, Packet)
+**An existing directory `d` of a restarting member, its probe name `.touch` in any state**: `d` (shorter than
+`2^60` bytes), the file system's invariants (the above-root one included), a spine to `d` and its call permission at
+some fractions, and the claim on its name `.touch` whole, which names nothing or a regular file with any contents,
+given whole (`trFile i False`: what a crash between an earlier `IsDirWriteable`'s `WriteFile` and `Remove` leaves).
+What `TouchDirAll(d)` takes (`fileutil.TouchDirAll.specExisting`) and, on success, gives back with `.touch` naming
+nothing. (A `.touch` directory is not covered: nothing creates one.) -/
+def bootFs.restartDir (d : GoString) : IProp GF :=
+  backend.onFs iprop(∃ (R : Fs.Roots) (J : Fs.Ino) (dq : DFrac) (hJ : Fs.NamesH) (qc : Qp),
+    ⌜d.length < 2 ^ 60⌝ ∗ Fs.osInv ∗ Fs.osSharedInv R ∗ Fs.osAboveInv ∗ Fs.osPathS R d dq J ∗
+    Fs.osCallPerm (Fs.callKey R d) qc ∗ Fs.osNames J (.only [go!".touch"]) (DFrac.own 1) hJ ∗
+    (⌜hJ.cur !! go!".touch" = none⌝ ∨
+      ∃ i, ⌜hJ.cur !! go!".touch" = some (.file i)⌝ ∗ trFile i False))
+
+/-- (bootstrap restart S5, 2026-12-03, the coordinator's decision) **The data and member directories of a restarting
+member** (`bootFs.restartDir` of each): what `bootstrap`'s two `TouchDirAll`s (`bootstrap.go`, `cfg.DataDir` and
+`cfg.MemberDir()`) take. A crash may leave either's `.touch` behind, so neither requires it absent. -/
+def srvRestartDirs (dd : GoString) : IProp GF :=
+  iprop(bootFs.restartDir dd ∗ bootFs.restartDir (path.joinModel [dd, go!"member"]))
 
 /-- **The WAL's slot of a crash image** (D6; `wal.stopImage` without `σ.b ≤ i ≤ σ.commit`, with the
 WAL's read facts): the records `σ` hold the durable state `S` (`StorageHoldsHF`), they meet the WAL
@@ -127,6 +165,117 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [MemStorReg GF]
 
+/-- **The crash contract's first case, the backend kept** (`σ.b ≤ i`; `bootstrapCrashContract`, whose docstring
+says why each conjunct is there). (Bootstrap restart S5, 2026-12-03, eleventh session) A definition of its own so that
+the restart's core gives it alone (`bootstrapCrashContract.kept_of_core`) while the second case waits (G14). -/
+def bootstrapCrashContract.kept (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
+    (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) : IProp GF :=
+  iprop(□ ∀ (σ : StorContents) (Hs : WalHist) (i : w64) (L : List EntryModel) (D : backend.Data)
+      (M : GMap Loc MemStorNamesRec) (a : WalA GF),
+    -- (row 3's F2, 2026-11-28) the backend's index at or below the WAL's commit: above it, the fork's
+    -- `catchUpWithBackend` writes a `Save` (or a `SaveSnapshot` and a `Save`) during `bootstrap`, so the
+    -- history would not pass through to `bootOkR`'s `wal.restartOk`
+    ⌜σ.b ≤ uint.nat i ∧ uint.nat i ≤ σ.commit ∧ walReadFacts σ ∧ γ.cl.bootLen ≤ σ.commit ∧
+      -- (B4, bootstrap restart S5, 2026-12-03) a base at index 0 has term 0 (`bootstrapRaft`'s; see the docstring)
+      (σ.b = 0 → σ.base.term' = W64 0) ∧
+      -- (AR-11, bootstrap restart S5, 2026-12-03, #50 7363636702/7363659020; etcd-grove-03's fix on lean) the
+      -- bootstrap log applied: below it Go's `Members()` returns only the backend's prefix of the members
+      γ.cl.bootLen ≤ uint.nat i ∧
+      -- (G13, bootstrap restart S5, 2026-12-03, the coordinator's decision) the bootstrap log not empty (see the
+      -- docstring): `wal.Exist`/`wal.Unsaved` answer as a restart needs only on files whose commit is above `0`
+      0 < γ.cl.bootLen ∧
+      bootCfgOk cfg ∧ cfg.ForceNewCluster' = false ∧ cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' ∧
+      storage.dbOpensOk ∧
+      N + 7 + bootWB ≤ backend.wbInit ∧
+      (∀ f, ((restModel (W64 0) γ.boot L).mem.lookup f).map apply.MemberM.peerURLs =
+        ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs) ∧
+      clusterVerLogOk L ∧
+      -- (A-1, 2026-11-28) as `bootstrapRestartContract`'s: `bootOkR` asserts it
+      (uint.nat i = 0 ∨ σ.hs.Term' ≠ W64 0) ∧
+      -- (AR-10, S5, 2026-12-03) a fresh storage registry: after a crash the heap is new, so an old
+      -- registry's keys could be the new storage's address (`notes/bootstrap-restart-s5.md`, AR-10)
+      M = ∅ ∧
+      -- (B2, bootstrap restart S5, 2026-12-03) the thread bound within the backend's reader pool, which
+      -- `bootstrap` builds (`bootNewPool`; `NewServer.specC`'s premise)
+      threadBound GF ≤ backend.rdPoolN⌝ -∗
+    (∃ (γk : KVNames) (A : List EntryModel) (u : Bool),
+      ⌜γk.c0 = W64 0 ∧ imageRestAt γk γ.boot i L D ∧ imageStOk (kvModel γk A) (crevOf γk A)⌝ ∗
+      mvcc.api.mvccImage D (kvModel γk A) (crevOf γk A) u) -∗
+    -- (keepfix-d) the stored term is the committed term of the stored index (T10's `bkTermRow`)
+    (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) -∗
+    {{ zapLoggerOk cfg.Logger' ∗
+        (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
+        ⌜EtcdVerifyOff (GF := GF)⌝ ∗
+        bootCfgRO cfg U ∗ memStorRegAuth M ∗
+        -- (G1/G2/G4, bootstrap restart S5, 2026-12-03) the files at the named area `a`, nothing purged, maybe
+        -- torn (`srvFilesRTA`), the area's share, and the cluster's positive committed terms
+        srvFilesRTA cfg.DataDir' id σ Hs D a ∗ (∃ qp, walAreaHeld a qp) ∗ srvTermPos γ.cl ∗
+        -- (bootstrap restart S5, 2026-12-03, the coordinator's decision) the data and member directories, their
+        -- `.touch` in any state, and the snapshot directory's invariant (its handle)
+        srvRestartDirs cfg.DataDir' ∗
+        (∃ (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF),
+          snapDirInvH (config.snapDirOf cfg.DataDir') γd img Rm) ∗
+        -- (B2, bootstrap restart S5, 2026-12-03) the boot thread's token, lent and given back
+        threadTok }}
+      (App (Val (@! bootstrap)) (Val #cfg))
+    {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); threadTok ∗
+        (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs i L D M b) }})
+
+/-- **The crash contract's second case, the `.snap.db` recovery** (`i < σ.b`; `bootstrapCrashContract`). (Bootstrap
+restart S5, 2026-12-03, eleventh session) A definition of its own, as the first case's. -/
+def bootstrapCrashContract.recover (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
+    (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) : IProp GF :=
+  iprop(□ ∀ (σ : StorContents) (Hs : WalHist) (i : w64) (D : backend.Data) (j : w64) (Ls : List EntryModel)
+      (Ds : backend.Data) (M : GMap Loc MemStorNamesRec) (R' : IProp GF) (a : WalA GF),
+    ⌜uint.nat i < σ.b ∧ uint.nat j = σ.b ∧
+      -- (G14, bootstrap restart S5, 2026-12-03, the coordinator's decision) the old backend's meta keys at its stored
+      -- term (see the docstring): `bootstrapBackend` opens it, and reads its pair, before the recovery replaces it
+      metaIs D (i, metaTermOf D) ∧
+      walReadFacts σ ∧ γ.cl.bootLen ≤ σ.commit ∧
+      -- (B4, bootstrap restart S5, 2026-12-03) as case 1's
+      (σ.b = 0 → σ.base.term' = W64 0) ∧
+      bootCfgOk cfg ∧ cfg.ForceNewCluster' = false ∧ cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' ∧
+      storage.dbOpensOk ∧
+      -- (G5, bootstrap restart S5, 2026-12-03) the recovery's open and rename succeed (`recoverSnapshot`'s)
+      storage.snapOpensOk ∧
+      N + 7 + bootWB ≤ backend.wbInit ∧
+      (∀ f, ((restModel (W64 0) γ.boot Ls).mem.lookup f).map apply.MemberM.peerURLs =
+        ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs) ∧
+      clusterVerLogOk Ls ∧
+      -- (A-1, 2026-11-28) as case 1's, at the snapshot file's index `j` (`bootOkR`'s)
+      (uint.nat j = 0 ∨ σ.hs.Term' ≠ W64 0) ∧
+      -- (G7, bootstrap restart S5, 2026-12-03, the coordinator's decision (b)) the backend file exists (`D ≠ ∅`):
+      -- with none (`beExist` false) `Finalize` would `RemoveAll` the recovered snapshot database
+      -- (`databaseFileMissing`); an invariant of reachable images (see the docstring)
+      D ≠ ∅ ∧
+      -- (AR-10, S5, 2026-12-03) a fresh storage registry: after a crash the heap is new, so an old
+      -- registry's keys could be the new storage's address (`notes/bootstrap-restart-s5.md`, AR-10)
+      M = ∅ ∧
+      -- (B2, bootstrap restart S5, 2026-12-03) as case 1's
+      threadBound GF ≤ backend.rdPoolN⌝ -∗
+    -- (G14) the old backend's stored term is the committed term of its stored index (as case 1's at `D`)
+    (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) -∗
+    (∃ (γk : KVNames) (A : List EntryModel) (u : Bool),
+      ⌜γk.c0 = W64 0 ∧ imageRestAt γk γ.boot j Ls Ds ∧ imageStOk (kvModel γk A) (crevOf γk A)⌝ ∗
+      mvcc.api.mvccImage Ds (kvModel γk A) (crevOf γk A) u) -∗
+    -- (keepfix-d) the snapshot file's stored term is the committed term of its index (its image
+    -- certificate's row, `srvImage`)
+    (⌜j = W64 0⌝ ∨ srvCIPair γ.cl j (metaTermOf Ds)) -∗
+    {{ zapLoggerOk cfg.Logger' ∗
+        (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
+        ⌜EtcdVerifyOff (GF := GF)⌝ ∗
+        bootCfgRO cfg U ∗ memStorRegAuth M ∗
+        srvFilesRTA cfg.DataDir' id σ Hs D a ∗ (∃ qp, walAreaHeld a qp) ∗ srvTermPos γ.cl ∗
+        storage.snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') j) Ds R' ∗
+        srvRestartDirs cfg.DataDir' ∗
+        (∃ (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF),
+          snapDirInvH (config.snapDirOf cfg.DataDir') γd img Rm) ∗
+        -- (B2, bootstrap restart S5, 2026-12-03) the boot thread's token, lent and given back
+        threadTok }}
+      (App (Val (@! bootstrap)) (Val #cfg))
+    {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); threadTok ∗
+        (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs j Ls Ds M b ∗ R') }})
+
 /-- **`bootstrap`'s contract on a data directory a crash left** (D6; a premise until #34's stage 5
 proves it, `notes/etcd-dist-d6.md` §2): `bootstrapRestartContract` with the crash image's changes, in two
 cases (conjuncts):
@@ -166,68 +315,57 @@ the fork's `catchUpWithBackend` (`bootstrap.go:761-818`) writes one when the bac
 WAL's commit, so the first case now asks `i ≤ σ.commit` (the only instance used, `bootstrapAtR_of_crash`,
 has it; a crash image with the backend ahead is returned with its reason, `NewServer.specC`). The second
 case needs no premise: its backend is the snapshot's file at `j = σ.b ≤ σ.commit` (`walReadFacts`), so
-`catchUpWithBackend` returns at once. -/
+`catchUpWithBackend` returns at once.
+
+(G7, bootstrap restart S5, 2026-12-03, the coordinator's decision (b)) The second case takes the backend's file
+existing (`D ≠ ∅`; `fileHolds` admits no file only at `D = ∅`): with no file `beExist` is false, and once the
+recovery has renamed the snapshot's database onto the backend's path `Finalize` finds a cluster version ≥ 3.0
+(`databaseFileMissing`), `RemoveAll`s it and fails. An invariant of reachable images: the first start opens the
+backend (creating `db`) before it creates the WAL, and the only Go path removing `db` is that `RemoveAll`, which
+runs only when `db` is already absent. (A `db` deleted from outside with a WAL snapshot left wedges the member: its
+next restart panics. Outside etcd's usage.) The crash image's producer must give it.
+
+(AR-10, bootstrap restart S5, 2026-12-03, the coordinator's decision) Both cases take the storage registry
+empty (`M = ∅`): `bootOkR` registers the new storage at a key absent from `M`, and after a crash the heap is
+new, so a key of an older registry could be the new storage's address (the claim false, not only
+unprovable). The crash image's producer (etcd-grove-03's `crashImage_of`) allocates a fresh registry.
+
+(G1/G2/G4/G5/AR-11, bootstrap restart S5, 2026-12-03; `notes/bootstrap-restart-s5.md`, Packet) Both cases take the
+files at a named WAL area `a`, the last binder (etcd-grove-03's ties 7/7b shape), as `srvFilesRTA` (the WAL's files
+nothing purged, `d.cut = 0`: nothing purges while `MaxWALFiles = 0`; maybe torn: a crash mid-`Save`), the area's share
+(`walAreaHeld a qp`: what `wal.Exist`, `Unsaved`, `IsDirWriteable` and `openWALFromSnapshot` take), and `srvTermPos
+γ.cl` (`bootstrapBackend`'s; the caller has it from the cluster, `srvTermPos_of_cluster.law`); the second case also
+`storage.snapOpensOk` (its recovery's open). The first case takes the bootstrap log applied (`bootLen ≤ i`, AR-11:
+below it the backend's `members` bucket holds only a prefix of the members, which `bootOkR`'s `Hmembers` would
+contradict). The crash image's producer must give the files in this form and the share (etcd-grove-03's rows).
+
+(B4, bootstrap restart S5, 2026-12-03, the coordinator's decision) Both cases take a base at index 0 to have term 0
+(`σ.b = 0 → σ.base.term' = 0`): `bootstrapRaft`'s WAL arm needs it (raft's `MemoryStorage` and `RestartNode` at a
+zero base), and neither `walReadFacts` nor `walFilesFactsC` constrains a snapshot record's term (`walSaveSnap` at
+index 0 sets the base to the record's term). An invariant of reachable images: the only snapshot record at index 0
+is `Create`'s `walpb.Snapshot{}` (term 0), every `SaveSnapshot` record is a raft snapshot's, at an index above 0.
+The crash image's producer must give it.
+
+(G13, bootstrap restart S5, 2026-12-03, the coordinator's decision) The first case takes the cluster's bootstrap log
+non-empty (`0 < γ.cl.bootLen`): with `bootLen ≤ σ.commit` it makes the files' commit positive, which `wal.Exist` and
+`wal.Unsaved` need to answer `true` and not-unsaved (files at commit `0` may be blank, and then `Exist` answers
+`false`: `walFilesFactsC_not_blank`). True of every reachable state: each cluster boots with at least one member, and
+`srvRaftLogInv_bootLen_pos` derives it from the server's raft invariant, which the crash image's producer holds. (The
+second case needs no such conjunct: `i < σ.b ≤ σ.commit` makes the commit positive.)
+
+(G14, bootstrap restart S5, 2026-12-03, the coordinator's decision; until then the second case was false of Go) The
+second case takes the old backend's meta keys at its stored term (`metaIs D (i, metaTermOf D)`, in place of the
+consistent index alone, `dget D meta consistent_index = encMeta i`, which it implies) and its stored pair committed or
+its index `0` (`⌜i = 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)`, as the first case's at `D`). `bootstrapBackend` opens the old
+backend before `recoverSnapshot` replaces it: `OpenBackend` with the consistent index's hooks (whose batch-lock
+resource keeps the pair, `metaTMR`), and "restore consistentIndex" reads the stored pair through
+`schema.UnsafeReadConsistentIndex` (`schema/cindex.go:39-51`), whose `binary.BigEndian.Uint64` panics on a `term`
+value shorter than 8 bytes. With only the consistent index, a `D` at `i ≠ 0` with such a term value met the case and
+panicked. Reachable images carry both: the crash image's producer (`srvCrashImageAt`) has `imageRestAt … i … D`
+(hence `metaIs`, `imageRestAt_metaIs`) and its pair row `⌜i = 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)`. -/
 def bootstrapCrashContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
     (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) : IProp GF :=
-  iprop((□ ∀ (σ : StorContents) (Hs : WalHist) (i : w64) (L : List EntryModel) (D : backend.Data)
-      (M : GMap Loc MemStorNamesRec),
-    -- (row 3's F2, 2026-11-28) the backend's index at or below the WAL's commit: above it, the fork's
-    -- `catchUpWithBackend` writes a `Save` (or a `SaveSnapshot` and a `Save`) during `bootstrap`, so the
-    -- history would not pass through to `bootOkR`'s `wal.restartOk`
-    -- (AR-11, 2026-12-03) and the bootstrap log applied (`γ.cl.bootLen ≤ i`), restored: below it Go's
-    -- restart recovers the members from the backend's `members` bucket, which holds only the first `i`
-    -- conf changes' members, while `bootOkR` claims all of them (`notes/axiom-review/ar-11-crash-bootlen.md`)
-    ⌜σ.b ≤ uint.nat i ∧ uint.nat i ≤ σ.commit ∧ γ.cl.bootLen ≤ uint.nat i ∧ walReadFacts σ ∧
-      γ.cl.bootLen ≤ σ.commit ∧
-      bootCfgOk cfg ∧ cfg.ForceNewCluster' = false ∧ cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' ∧
-      storage.dbOpensOk ∧
-      N + 7 + bootWB ≤ backend.wbInit ∧
-      (∀ f, ((restModel (W64 0) γ.boot L).mem.lookup f).map apply.MemberM.peerURLs =
-        ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs) ∧
-      clusterVerLogOk L ∧
-      -- (A-1, 2026-11-28) as `bootstrapRestartContract`'s: `bootOkR` asserts it
-      (uint.nat i = 0 ∨ σ.hs.Term' ≠ W64 0)⌝ -∗
-    (∃ (γk : KVNames) (A : List EntryModel) (u : Bool),
-      ⌜γk.c0 = W64 0 ∧ imageRestAt γk γ.boot i L D ∧ imageStOk (kvModel γk A) (crevOf γk A)⌝ ∗
-      mvcc.api.mvccImage D (kvModel γk A) (crevOf γk A) u) -∗
-    -- (keepfix-d) the stored term is the committed term of the stored index (T10's `bkTermRow`)
-    (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) -∗
-    {{ zapLoggerOk cfg.Logger' ∗
-        (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
-        ⌜EtcdVerifyOff (GF := GF)⌝ ∗
-        bootCfgRO cfg U ∗ memStorRegAuth M ∗
-        srvFilesCH cfg.DataDir' id σ Hs D }}
-      (App (Val (@! bootstrap)) (Val #cfg))
-    {{ (b : Loc) (err : GoInterface), RET (PairV #b #err);
-        ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs i L D M b }}) ∗
-  (□ ∀ (σ : StorContents) (Hs : WalHist) (i : w64) (D : backend.Data) (j : w64) (Ls : List EntryModel)
-      (Ds : backend.Data) (M : GMap Loc MemStorNamesRec) (R' : IProp GF),
-    ⌜uint.nat i < σ.b ∧ uint.nat j = σ.b ∧
-      backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName go_etcd_io.etcd.server.v3.storage.schema.ciKeyBytes = encMeta i ∧
-      walReadFacts σ ∧ γ.cl.bootLen ≤ σ.commit ∧
-      bootCfgOk cfg ∧ cfg.ForceNewCluster' = false ∧ cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' ∧
-      storage.dbOpensOk ∧
-      N + 7 + bootWB ≤ backend.wbInit ∧
-      (∀ f, ((restModel (W64 0) γ.boot Ls).mem.lookup f).map apply.MemberM.peerURLs =
-        ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs) ∧
-      clusterVerLogOk Ls ∧
-      -- (A-1, 2026-11-28) as case 1's, at the snapshot file's index `j` (`bootOkR`'s)
-      (uint.nat j = 0 ∨ σ.hs.Term' ≠ W64 0)⌝ -∗
-    (∃ (γk : KVNames) (A : List EntryModel) (u : Bool),
-      ⌜γk.c0 = W64 0 ∧ imageRestAt γk γ.boot j Ls Ds ∧ imageStOk (kvModel γk A) (crevOf γk A)⌝ ∗
-      mvcc.api.mvccImage Ds (kvModel γk A) (crevOf γk A) u) -∗
-    -- (keepfix-d) the snapshot file's stored term is the committed term of its index (its image
-    -- certificate's row, `srvImage`)
-    (⌜j = W64 0⌝ ∨ srvCIPair γ.cl j (metaTermOf Ds)) -∗
-    {{ zapLoggerOk cfg.Logger' ∗
-        (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
-        ⌜EtcdVerifyOff (GF := GF)⌝ ∗
-        bootCfgRO cfg U ∗ memStorRegAuth M ∗
-        srvFilesCH cfg.DataDir' id σ Hs D ∗
-        storage.snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') j) Ds R' }}
-      (App (Val (@! bootstrap)) (Val #cfg))
-    {{ (b : Loc) (err : GoInterface), RET (PairV #b #err);
-        ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs j Ls Ds M b ∗ R' }}))
+  iprop(bootstrapCrashContract.kept cfg U γ id N dir ∗ bootstrapCrashContract.recover cfg U γ id N dir)
 
 end boot
 

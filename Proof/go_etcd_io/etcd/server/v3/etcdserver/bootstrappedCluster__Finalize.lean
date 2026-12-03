@@ -216,8 +216,7 @@ theorem bootstrappedCluster.Finalize.wp_proof
     isplitl [Hbw]
     · iexact Hbw
     isplitl [Htoks Ho HV HH HRB HRd HDl HFk HSr HTok]
-    · iunfold backend.newPostK
-      iunfold backend.newPostKM
+    · iunfold bootNewPostIn
       isplitr
       · iexact HB
       isplitr
@@ -232,13 +231,9 @@ theorem bootstrappedCluster.Finalize.wp_proof
       isplitl [HH]
       · iexact HH
       isplitl [HRB]
-      · iunfold backend.rbOwn
-        iapply (backend.rbPart_congr d.γB (fun _ => True)
+      · iapply (backend.rbOwnIn_congr d.γB (fun _ => True)
           (backend.rbData d.P (bootGo.withMemBkts D)) (schema.withMemBkts (backend.rbData d.P D))
           (fun n _ => bootGo.rbData_withMemBkts d D n)).2
-        iunfold backend.rbPart
-        iexists (fun _ => false)
-        iunfold backend.rbOwnIn at HRB
         iexact HRB
       isplitl [HRd]
       · iexact HRd
@@ -448,8 +443,7 @@ theorem bootstrappedCluster.Finalize.wp_proof
     isplitl [Hbw]
     · iexact Hbw
     isplitl [Htoks Ho HV HH HRB HRd HDl HFk HSr HTok]
-    · iunfold backend.newPostK
-      iunfold backend.newPostKM
+    · iunfold bootNewPostIn
       isplitr
       · iexact HB
       isplitr
@@ -464,11 +458,9 @@ theorem bootstrappedCluster.Finalize.wp_proof
       isplitl [HH]
       · iexact HH
       isplitl [HRB]
-      · iunfold backend.rbOwn
-        iapply (backend.rbPart_congr d.γB (fun _ => True)
+      · iapply (backend.rbOwnIn_congr d.γB (fun _ => True)
           (backend.rbData d.P (bootGo.withMemBkts D)) (schema.withMemBkts (backend.rbData d.P D))
           (fun n _ => bootGo.rbData_withMemBkts d D n)).2
-        iapply backend.rbOwnIn_part
         iexact HRB
       isplitl [HRd]
       · iexact HRd
