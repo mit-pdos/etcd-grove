@@ -4,6 +4,46 @@ Goal: discharge `bootstrapBackend.tornObl` (`Spec/.../etcdserver/bootstrapBacken
 `bootstrapBackend.specRestartAt walFilesRT`), the one hypothesis (`h_tornObl`, server `Link.lean:3977`) of
 `wp_bootstrapCrashContract`. Cut from S5's head `63f87cba34`.
 
+## Handoff (2026-12-03, fourth session)
+
+**Done (branch `s6-torn/2026-12-03`, built on the VM, exit 0):**
+- **The fold of P1** (`68755121e8`): `bootstrapBackend.specRestartAt nt Fw Ph Tk`, parametrized as
+  `recoverSnapshot.specAt` (premise `nt = false → D ≠ ∅ ∧ DedicatedWALDir = srvWalDirOf DataDir ∧ snapOpensOk`; pre
+  `□ Ph DataDir` and the take wand `∀ j, ⌜m0.1 < j ∧ σ.base.index < j⌝ -∗ Tk j -∗ £ 1 -∗ |NC={⊤}=> ∃ Dj Rj,
+  snapHeld (snapDBPath … j) Dj Rj ∗ ⌜metaIs Dj (j, metaTermOf Dj)⌝ ∗ (⌜j = 0⌝ ∨ □ srvCIPair cl j …)`; post: a third
+  disjunct, `⌜err = nil ∧ nt = false⌝ ∗ walAreaHeld ∗ walFilesTorn ∗ ∃ bk s, bkl ↦ bk ∗ ⌜σ.base.index < s.1⌝ ∗
+  ownSnapCC … s`). One proof, `bootstrapBackend.wp_proofRestartAt` (`bootstrapBackend.lean`); `bootstrapBackend.spec`'s
+  restart arm (text unchanged) and `specRestartAt_R` are its instance at `nt`, `walFilesR`, `Ph`/`Tk` trivial;
+  `specRestartT` is an abbrev (the instance at `nt` false, `walFilesRT`, the handle, `snapSaved`), proved by
+  `wp_proofRestartT`. `bootstrapBackendRestartT.lean` (spec and proof) deleted. `tornObl`'s text is now the instance at
+  `nt`, `walFilesRT`, `Ph`/`Tk` trivial: the same meaning (take free, torn post refuted by `nt`). Link entries
+  unchanged (the regenerated Link only drops the deleted import).
+- **Case 1 preparation** (`aa7d8cc6af`): P5(b)/(d) in `bootstrapCrashContract.kept` (Packet (S6) below);
+  `SnapTakeRestart.lean` (defs): `srvImageM_meta` (the image law) and `srvSnapTake` (the take wand from the handle and
+  `monoNatAuthOwn γm 1 c`, `c ≤ i + 1`); P4: `bootstrapWALFromSnapshot.specTorn` and `wp_proofTorn` (over
+  `openWALFromSnapshot.spec`, by `torn_false`; not linked yet). `kept_of_core` passes the handle on; `snapOpensOk` unused.
+
+**Blocked (reported):** the core's case 1 over the torn instance. Step 14, `bootstrapWalDirWriteable.spec` (a `?` law),
+takes and gives back `walFilesRT` (∃ incarnation, `d.cut = 0`); the torn outcome holds `walFilesTorn` (no `cut = 0`), and
+even with it the law's post would lose the incarnation `walTornI a.dir i` that step 16 (`specTorn`) needs. A fix is `?`
+law text (the law over `walFilesTorn` too, or over a generic files form at the same incarnation, as the probes'
+`walFilesOpens`), a STOP condition: the coordinator's decision. Case 2 (F2, approved 16:36) runs through the same step 14,
+so it is blocked by the same law. `?h_tornObl` still feeds `+RestartBranchT` and `+RestartRecoverT`.
+
+**Next, once step 14 is decided:** the core's torn branch (after `hBack` at the torn instance: step 14 on
+`walFilesTorn`, step 16 by `specTorn`), case 1's `kept_of_core` from it (take by `srvSnapTake`, `D ≠ ∅` by
+`imageRestAt_ne_empty`), then case 2 with F2's disjunction, then `tornObl` deleted.
+
+## Packet (S6)
+
+- **P5(d)**, `bootstrapCrashContract.kept`'s premises. Before: `… storage.dbOpensOk ∧ N + 7 + bootWB ≤ …`. After:
+  `… storage.dbOpensOk ∧ storage.snapOpensOk ∧ N + 7 + bootWB ≤ …`.
+- **P5(b)** with F1, `kept`'s pre. Before: `(∃ γd img Rm, snapDirInvH (config.snapDirOf cfg.DataDir') γd img Rm)`.
+  After: `(∃ γd γm c, ⌜γ.snapLoc id = some γd ∧ c ≤ uint.nat i + 1⌝ ∗ snapDirInvH (config.snapDirOf cfg.DataDir') γd
+  (srvImageM γ.authOn γ) (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗ monoNatAuthOwn γm 1 c)`.
+- **The fold**, `bootstrapBackend.specRestartAt`. Before: `specRestartAt Fw`. After: `specRestartAt nt Fw Ph Tk` (above);
+  `tornObl` before `specRestartAt walFilesRT`, after `specRestartAt true walFilesRT (fun _ => True) (fun _ => False)`.
+
 ## Handoff (2026-12-03, third session)
 
 **Done (branch `s6-torn/2026-12-03`):**
