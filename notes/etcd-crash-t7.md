@@ -866,3 +866,25 @@ at these: `⌜h.toWalA = a⌝` and `srvCrashRows dd h.toWalA` give `walCrashTok 
 `srvWalKeep`) and the geometry/spine (`srvKeepGeo`, via `srvKeepGeo_eq`); raft's pieces are `srvDurKeep` (rewrite
 `γ`/`id` by the facts); the crash image's `snapDirKeep` (`srvCrashImageAt_disk`'s `HsK`) is `srvSnapKeep`; together
 `srvKeepRowP … (srvWalDirOf dd)` and `srvKeepRowP_rowG` → `srvKeepRow`. Check `srvCrashRows`'s exact content first.
+
+## CS-24 (2026-12-02, agent CS-24 of etcd-grove-03): `specArmC` and `specCanon` proved over `wp_proofC`'s `sorry`
+
+**START HERE.** Done (`NewServerCrash.lean`, proof tier, unlinked; it now imports `Spec/.../NewServerCanonical`):
+- `srvKeepRaw_crashRow`: `srvKeepRaw γ id (srvWalDirOf dd) (nodeCrashTok γ.cl id) (fun a' => ⌜a' = a⌝ ∗ srvCrashRows dd a) γrn
+  ∗ srvSnapKeep γ id dd ⊢ srvKeepRow γ id dd γrn` (`subst` the relay's equation; `srvWalArea_keep` with the relay's
+  `walCrashTok`; the relay's geometry/spine as `srvKeepGeo`; `srvKeepRowP_rowG`). `WalH extends WalA`: no instance
+  rewriting needed.
+- `NewServer.wp_proofArmC (hRAtK : specRAtK) ρo S σ i A D mb M : specArmC …`: the former `wp_proofC` body over
+  `specRAtK` at `ct := nodeCrashTok γ.cl id`, `P := srvCrashRows dd`, `Kw := fun a a' => ⌜a' = a⌝ ∗ srvCrashRows dd a`;
+  error arm: `specRAtK`'s `∃ x, ct x` + the image's `HsK`; success: `srvBuiltRK` is the arm's `srvBuiltRC .off …
+  rnWalTokLK` (abbrev), the keep row from `srvKeepRaw_crashRow`. (`dsimp only` after `iapply HΦ`: the arm's `Ok`/`Err`
+  lambdas are not beta-reduced.) **The one `sorry` (the non-graceful image) moved here from `wp_proofC`; no new token.**
+- `NewServer.wp_proofC (hRAtK : specRAtK) : specC` is now its corollary via `specCanon_C` (no twin; it gains the Fs
+  instance arguments `specCanon_C` has; its hypothesis was `specRAt`, now `specRAtK`; nothing uses it).
+- `NewServer.wp_proofCanon ds on cmp (hF : specArmF on cmp) (hRAtK : specRAtK) : specCanon ds on cmp` (`hF` is
+  `wp_proofArmF`'s, passed as a Link would: a proof file cannot import `NewServer.lean`). Inherits the `sorry`.
+
+Verified: full build 20261203-000101-2297681 (green), `tcb-report --check` matches (370/0/89). No WIP.
+
+**Next:** retire the `sorry` (T10 / D6 T4: `i < σ.b`, `i < bootLen`, `σ.commit < i`); link `wp_proofCanon`
+(`specRAtK` from `wp_proofRAt_keeps`, `specArmF` from `wp_proofArmF`) once wanted; the dist arm `specArmC_dist`.
