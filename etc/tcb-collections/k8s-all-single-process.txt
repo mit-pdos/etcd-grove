@@ -128,7 +128,6 @@ axiom pbCompactionRequestT_reg
 axiom pbCompactionResponseT_reg
 axiom pbDeleteRangeRequestT_reg
 axiom pbDeleteRangeResponseT_reg
-axiom pbEntryC_reg
 axiom pbMessageC_reg
 axiom pbPutRequestT_reg
 axiom pbPutResponseT_reg

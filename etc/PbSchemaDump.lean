@@ -116,9 +116,9 @@ def main (args : List String) : IO UInt32 := do
     unless t.isAppOf `Perennial.EtcdGrove.PbCodecOk do continue
     let some i := t.appArg!.consumeMData.getAppFn.constName? | continue
     let some tyc := env.find? (i.appendAfter "_ty") | continue
-    let mut e := tyc.type
-    while e.isForall do e := e.bindingBody!
-    let e := e.consumeMData
+    let mut e0 := tyc.type
+    while e0.isForall do e0 := e0.bindingBody!
+    let e := e0.consumeMData
     unless e.isAppOfArity ``Eq 3 do continue
     let some k := (e.getArg! 2).consumeMData.getAppFn.constName? | continue
     unless keys.contains k do continue

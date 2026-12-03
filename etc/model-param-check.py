@@ -73,7 +73,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.join(ROOT, "etc"))
 import proof_roots  # noqa: E402
 
-MIN_REGS = 47  # (#37 S5, 2026-12-03) - pbRecordC_reg, pbSnapC_reg, pbHsC_reg (deleted: the specs take PbCodecOk, proved;
+MIN_REGS = 46  # (#37 S5, 2026-12-03) - pbRecordC_reg, pbSnapC_reg, pbHsC_reg, pbEntryC_reg (deleted: the specs take PbCodecOk, proved;
 # rule 7 at pbModelOf goes with its registrations, notes/decisions.md "The protobuf registry retired")
 # + the WAL pbRecordC_reg, pbSnapC_reg (2026-11-15); + pbHsC_reg (wal-item3, 2026-11-21); + the gRPC driver's
 # StringValue pbStringValueT_reqReg, pbStringValueRT_repReg, pbStringValueST_reqReg, pbStringValueST_repReg (2026-11-25);

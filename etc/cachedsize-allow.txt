@@ -380,6 +380,9 @@ spec Spec/go_etcd_io/etcd/server/v3/storage/wal/walpb/Record__PbModelAppend.lean
 spec Spec/go_etcd_io/etcd/server/v3/storage/wal/walpb/Record__PbModelSize.lean go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.PbModelSize.spec 1
 spec Spec/go_etcd_io/raft/v3/raftpb/Entry__PbModelAppend.lean raftpb.Entry.PbModelAppend.spec 1
 spec Spec/go_etcd_io/raft/v3/raftpb/Entry__PbModelSize.lean raftpb.Entry.PbModelSize.spec 1
+# (#37 S5, 2026-12-03) RaftTla's generated copies of the two (raft's link list links Entry's methods, for its PbCodecOk)
+spec RaftTla/Spec/go_etcd_io/raft/v3/raftpb/Entry__PbModelAppend.lean raftpb.Entry.PbModelAppend.spec 1
+spec RaftTla/Spec/go_etcd_io/raft/v3/raftpb/Entry__PbModelSize.lean raftpb.Entry.PbModelSize.spec 1
 spec Spec/go_etcd_io/raft/v3/raftpb/HardState__PbModelAppend.lean raftpb.HardState.PbModelAppend.spec 1
 spec Spec/go_etcd_io/raft/v3/raftpb/HardState__PbModelSize.lean raftpb.HardState.PbModelSize.spec 1
 spec Spec/go_etcd_io/etcd/server/v3/lease/leasepb/Lease__PbModelAppend.lean leasepb.Lease.PbModelAppend.spec 1
