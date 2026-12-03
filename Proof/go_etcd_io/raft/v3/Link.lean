@@ -260,7 +260,10 @@ public import Proof.go_etcd_io.raft.v3.raftpb.ConfState__GetLearners
 public import Proof.go_etcd_io.raft.v3.raftpb.ConfState__GetLearnersNext
 public import Proof.go_etcd_io.raft.v3.raftpb.ConfState__GetVoters
 public import Proof.go_etcd_io.raft.v3.raftpb.ConfState__GetVotersOutgoing
+public import Proof.go_etcd_io.raft.v3.raftpb.ConfState__PbModelDecode
+public import Proof.go_etcd_io.raft.v3.raftpb.ConfState__PbModelDecodeField
 public import Proof.go_etcd_io.raft.v3.raftpb.ConfState__PbModelIsInit
+public import Proof.go_etcd_io.raft.v3.raftpb.ConfState__PbModelUnmarshal
 public import Proof.go_etcd_io.raft.v3.raftpb.EnsureConfState
 public import Proof.go_etcd_io.raft.v3.raftpb.EnsureSnapshot
 public import Proof.go_etcd_io.raft.v3.raftpb.EnsureSnapshotMetadata
@@ -1536,9 +1539,21 @@ theorem raftpb.ConfState.wp_GetVotersOutgoing :
     raftpb.ConfState.GetVotersOutgoing.spec (GF := GF) (hG := hG) :=
   raftpb.ConfState.GetVotersOutgoing.wp_proof
 
+theorem raftpb.ConfState.wp_PbModelDecodeField :
+    raftpb.ConfState.PbModelDecodeField.spec (GF := GF) (hG := hG) :=
+  raftpb.ConfState.PbModelDecodeField.wp_proof models_lab.pbcodec.wp_ConsumeVarint models_lab.pbcodec.wp_ConsumeBytes models_lab.pbcodec.wp_SkipField models_lab.pbcodec.wp_AppendTag
+
+theorem raftpb.ConfState.wp_PbModelDecode :
+    raftpb.ConfState.PbModelDecode.spec (GF := GF) (hG := hG) :=
+  raftpb.ConfState.PbModelDecode.wp_proof models_lab.pbcodec.wp_ConsumeFieldTag raftpb.ConfState.wp_PbModelDecodeField
+
 theorem raftpb.ConfState.wp_PbModelIsInit :
     raftpb.ConfState.PbModelIsInit.spec (GF := GF) (hG := hG) :=
   raftpb.ConfState.PbModelIsInit.wp_proof
+
+theorem raftpb.ConfState.wp_PbModelUnmarshal :
+    raftpb.ConfState.PbModelUnmarshal.spec (GF := GF) (hG := hG) :=
+  raftpb.ConfState.PbModelUnmarshal.wp_proof raftpb.ConfState.wp_PbModelDecode
 
 theorem raftpb.Entry.wp_PbModelDecodeField :
     raftpb.Entry.PbModelDecodeField.spec (GF := GF) (hG := hG) :=

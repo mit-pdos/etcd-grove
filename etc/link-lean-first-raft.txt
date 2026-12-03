@@ -413,3 +413,8 @@ raftpb_ConfChangeSingle__PbModelUnmarshal: raftpb_ConfChangeSingle__PbModelDecod
 raftpb_ConfChangeV2__PbModelDecodeField: pbcodec_ConsumeVarint pbcodec_ConsumeBytes pbcodec_CopyBytes raftpb_ConfChangeSingle__PbModelDecode pbcodec_SkipField pbcodec_AppendTag
 raftpb_ConfChangeV2__PbModelDecode: pbcodec_ConsumeFieldTag raftpb_ConfChangeV2__PbModelDecodeField
 raftpb_ConfChangeV2__PbModelUnmarshal: raftpb_ConfChangeV2__PbModelDecode
+# (#37 stage S3d, helper pb37-h-s3d-msg) `ConfState`'s decoder (`PbConfStateDec.lean`: the repeated
+# `uint64`s unpacked or packed, `csLen c + bs.length < 2^63` for the packed case's `make`)
+raftpb_ConfState__PbModelDecodeField: pbcodec_ConsumeVarint pbcodec_ConsumeBytes pbcodec_SkipField pbcodec_AppendTag
+raftpb_ConfState__PbModelDecode: pbcodec_ConsumeFieldTag raftpb_ConfState__PbModelDecodeField
+raftpb_ConfState__PbModelUnmarshal: raftpb_ConfState__PbModelDecode

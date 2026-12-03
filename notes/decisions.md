@@ -42470,7 +42470,7 @@ under its own `StorageModel` instance).
   into `RaftNoAx/` (`copy-part.py`'s `NOT_NOAX`: the part's raftpb has no `PbModel*` methods, and its
   `entDecode` is opaque).
 
-## The protobuf boundary's stage S3d, continued: the decoders of raftpb's conf changes, and `PbModelIsInit` of the other types (2026-12-03 · #37 · branch `pb37-s3d-msg/2026-12-03`, helper pb37-h-s3d-msg)
+## The protobuf boundary's stage S3d, continued: the decoders of raftpb's conf changes and `ConfState`, and `PbModelIsInit` of the other types (2026-12-03 · #37 · branch `pb37-s3d-msg/2026-12-03`, helper pb37-h-s3d-msg)
 
 - **`PbModelIsInit`** of `Message`, `Snapshot`, `SnapshotMetadata`, `ConfState`, `ConfChange`, `ConfChangeV2`
   and `walpb.Snapshot`: the constant `true` (proto2, no required field in them or in a message they hold,
@@ -42495,13 +42495,27 @@ under its own `StorageModel` instance).
 - **Generated proofs.** The flat types' specs and proofs were written by a generator over the field table (the
   helper's, not kept): one branch per known field, as `Entry`'s text. The decoder loop's proof is `Entry`'s,
   renamed.
-- **Left** (in dependency order): `ConfState` (its repeated `uint64`s also take the packed form, a loop over
-  the bytes counting varint ends, a `make`/`copy`, a loop of `ConsumeVarint`; `make(len, len+count)` needs
-  `len(m.Voters) + count` not to overflow `int`, a bound the spec must carry, e.g. the lists' lengths plus the
-  input's below `2^63`), then `SnapshotMetadata`, `Snapshot`, `walpb.Snapshot` (whose `ConfState` the WAL
-  states in its own vocabulary, `walCsOwnC`) and `Message` (`Entries` through `Entry.PbModelDecode`,
-  `Snapshot` merged into, `Responses` recursively; `PbModelUnmarshal`'s post the registered `pbMessageC`'s
-  `msgPtsCC`, which freezes the entries, `entDecSt_freeze`, and pins the responses as pointers only).
+- **`ConfState`: repeated `uint64`s, unpacked or packed, and a length bound.** The content is raft's `CSC`
+  (`PbContent.lean`); `csDecodeInto`/`csDecodeC`/`csDecStep`/`csDecSt` (`PbConfStateDec.lean`), a record
+  `csApplyK` an `Option` (`none` where a packed record's varints do not parse: `packedVarints`,
+  `packedVarints_step` the code's loop body). The packed case counts the bytes below `0x80`, then
+  `make([]uint64, len(m.Voters), len(m.Voters)+count)`: an `int` capacity, so the specs of
+  `PbModelDecodeField` and `PbModelDecode` take `csLen c + bs.length < 2^63` (the four lists' lengths and the
+  input's), which the decoder keeps (`csDecStep_len`: a record adds at most as many values as it has bytes)
+  and `PbModelUnmarshal` discharges (the input is a slice, the lists empty). The loop of `ConsumeVarint`
+  appends to a local slice; on a failure the field still holds the list before the record, recovered through
+  `wp_slice_append_undo`'s wand, so the failure post is the decoding state as for the other types. The four
+  packed branches are one text (generated), each proved twice (count above zero or not).
+- **A Lean quirk.** With the `make`/`copy` branch's arithmetic facts in context, the declaration's nested
+  `word`/`omega` proofs were abstracted into auxiliary lemmas that the kernel refused ("application type
+  mismatch" on `wp_proof._proof_…`, after elaboration had succeeded); clearing those facts before the loop
+  (`clear hrep Hnc Hgc hcap h1`) avoids it. Not investigated further.
+- **Left** (in dependency order): `SnapshotMetadata` (its `ConfState` through `ConfState.PbModelDecode` at
+  depth − 1, merged into: the bound must then hold of the nested conf state), `Snapshot`, `walpb.Snapshot`
+  (whose `ConfState` the WAL states in its own vocabulary, `walCsOwnC`) and `Message` (`Entries` through
+  `Entry.PbModelDecode`, `Snapshot` merged into, `Responses` recursively; `PbModelUnmarshal`'s post the
+  registered `pbMessageC`'s `msgPtsCC`, which freezes the entries, `entDecSt_freeze`, and pins the responses as
+  pointers only).
 
 ## encoding/json per-type dispatch (J3) and the model's bodies (J2) (2026-11-23 · proving session 2, #24 · branch `prove-ps2-jsonj2/2026-11-23`)
 
