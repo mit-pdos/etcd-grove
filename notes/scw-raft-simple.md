@@ -84,12 +84,12 @@ is no premise on `d`: every program checks `WellFormed(d)` first and returns if 
   `opTimeout` (300 ms), which it needs to return from a replica that is down or partitioned. Each
   thread's request waits for the replica's `ProposeConfChange` to return; the loop itself waits for
   none of them, so it forks as fast as the process runs, each thread ending once its request is
-  answered, refused or timed out. Measured (2026-12-03, loopback, this machine): that flood starves
-  the checker's own Put. `TestDeployment`'s 3-replica, 3-voter run never returned (the test kills the
-  checker at 5 min; the sequential loop's whole test took 3.3s): the checker held ~9k open sockets and
-  the host 50-100k connections in TIME-WAIT, against 28k ephemeral ports per replica address. 1-1
-  passed. The safety theorem allows this (an operation never answered keeps the checker retrying);
-  the Go test's non-vacuity check does not. Open: how to keep the forks and let the Put through. The change has zero to three steps, each adding a voter or a learner or removing a
+  answered, refused or timed out. Measured (2026-12-03, loopback, this machine): that flood usually
+  starves the checker's own Put (~9k open sockets in the checker, 50-100k connections in TIME-WAIT
+  on the host, against 28k ephemeral ports per replica address), so with more than one replica
+  `Check` rarely returns. The safety theorem allows this (an operation never answered keeps the
+  checker retrying). Upamanyu kept the unbounded forking ("it makes for a strong scw", 2026-12-03),
+  and the tests were reworked not to wait for `Check` (below). The change has zero to three steps, each adding a voter or a learner or removing a
   replica (any replica id), at any replica, with any transition (automatic, joint left
   automatically, joint left explicitly), each choice uniform. Compared with kvcheck's distribution it drops
   `UpdateNode`, the V1 `ConfChange` and the ids taken from the last reported configuration. kvraft's proof already
@@ -115,29 +115,35 @@ is no premise on `d`: every program checks `WellFormed(d)` first and returns if 
 - **Bounds**: `kvsimpleStepBound = 2^61` (kvraft's proof's cap, `readyFits_intro`) and
   `kvsimpleThreads = kvsimpleStepBound + 1`, which excludes nothing. Both are named.
 
-## Tests (`go test ./kvsimple` in `examples/raft/kvraft`, 2-10 s)
+## Tests (`go test ./kvsimple` in `examples/raft/kvraft`, about 35-40 s)
+
+Since the fork per change (2026-12-03) no test waits for `Check` to return: a deployment runs for a
+window (`window`, 10 s), then its checker is killed. Every process the tests start is killed with the
+test binary (`Pdeathsig`, `proc_linux_test.go`), and a killed replica is waited for, so no case leaves
+a flooding checker or a replica behind for the next (an orphaned checker of an earlier run had filled
+the host's TIME-WAIT table); each case also takes a fresh /24 of 127/8 and port.
 
 - `TestDeployment` runs real deployments on loopback with (replicas, voters) of (1,1), (3,3),
   (3,1) and (5,3). Every machine is a process of the test binary running `Replica` or `Check`.
   - Once there is a leader, the checker starts. The leader is killed as soon as the checker
     starts, so its operations wait for a new leader while the reconfigurations go on. Random
     replicas are then SIGKILLed and restarted 50 ms later from their files.
-  - The checker's process must exit normally, so the comparison passed. Afterwards a replica must
-    hold `x = 1`.
-  - A run counts only if, while the checker ran, a replica reported a configuration other than
-    the bootstrap one (only the checker's goroutine changes it) and a replica crashed. With one
-    replica no change can apply, so the configuration condition is waived there. Otherwise the
-    run is repeated with a fresh deployment, up to 20 times. With the loop unpaced, `-count=8`
-    (32 subtests, 47 runs) all passed in 32 s: average subtest times 0.1 s (1,1), 0.7 s (3,3),
-    1.8 s (3,1) and 1.4 s (5,3). The unpaced loop did not flood raft to the point of stalling the
-    checker. Most subtests need one run, (3,1) sometimes about five.
+  - A run passes if no machine's program exits by itself (a panic or a refused deployment: what the
+    theorem excludes) before the window ends. If the checker returned (its comparison passed), a
+    replica must then hold `x = 1`. Whether the Put and Get completed is logged, as information.
+  - A run counts only if, while the checker ran, a replica reported a committed configuration other
+    than the bootstrap one (only the checker's threads change it) and, with more than one replica, a
+    replica crashed and restarted. Otherwise the run is repeated with a fresh deployment, up to 5
+    times. Measured (`-count=2`): every subtest counted at its first run, (1,1) in 0.1-10 s, the
+    others in 10.2 s; the Put and Get completed in one (1,1) run of two, and in none of the others.
 - `TestWellFormed`: the deployments it accepts (including an empty `Dir`), and each clause
   rejecting (no replica, no voter, too many voters, a duplicate address, a malformed address, an
   ephemeral port).
 - `TestBrokenStore`: fake replicas speaking kvraft's client protocol over one unreplicated map
   (configuration changes answered and ignored), with the checker's process run against them.
-  Against the correct map, the checker exits normally. Against a map that loses every Put, it
-  panics ("a Get did not return the value of the Put before it").
+  Against the correct map, the checker returns within the window (the fake answers at once, so the
+  Put and Get get through the flood; measured 0.01 s). Against a map that loses every Put, it panics
+  ("a Get did not return the value of the Put before it").
 
 ## The proof plan (spec-first; 2026-12-02)
 
