@@ -3,8 +3,12 @@
 # for `slices.Compact`), the sized pools they build (`newSizedBufferPool`); this package's own
 # initializer: `init` (the hook `internal.SetBufferPoolingThresholdForTesting`) and the variables
 # `BufferPoolingThreshold` and `uintSize`. The rest: types and names only.
+# (grpc-mem, 2026-12-03, #81 K-a) with their bodies, the pools' `Get`/`Put` the default pool reaches.
 translate = ["!*", "init.0", "BufferPoolingThreshold", "uintSize", "NewBinaryTieredBufferPool",
-  "newBinaryTiered", "compactExponents", "newSizedBufferPool"]
+  "newBinaryTiered", "compactExponents", "newSizedBufferPool",
+  "BinaryTieredBufferPool.Get", "BinaryTieredBufferPool.Put", "BinaryTieredBufferPool.poolForGet",
+  "BinaryTieredBufferPool.poolForPut", "sizedBufferPool.Get", "sizedBufferPool.Put",
+  "SimpleBufferPool.Get", "SimpleBufferPool.Put", "NopBufferPool.Get", "NopBufferPool.Put"]
 imports = ["!*", "fmt", "math/bits", "slices", "sync", "google.golang.org/grpc/internal"]
 
 # translate the definitions of all type declarations goose supports
