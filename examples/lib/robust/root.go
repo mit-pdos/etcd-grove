@@ -65,7 +65,7 @@ func RerunAsRoot(args, env []string, out io.Writer) error {
 // own namespaces: the way a process that is root without CAP_NET_ADMIN (a container's root) makes
 // network namespaces (NewNetwork, the bridge variant). The arguments args (the binary's name
 // excluded) and the environment variables env are added (to runEnv, the environment as it was
-// when the harness started); /run/netns is a fresh tmpfs inside, so
+// at the harness's first start); /run/netns is a fresh tmpfs inside, so
 // that its namespaces are invisible to the host's ip netns. Disks (power losses) are not
 // available there: the device mapper needs the host's root.
 func RerunInUserns(args, env []string, out io.Writer) error {
