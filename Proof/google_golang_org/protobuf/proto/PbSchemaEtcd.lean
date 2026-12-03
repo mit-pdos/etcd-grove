@@ -126,11 +126,6 @@ def EtcdPb.leaseStatusSchema : FieldSchema := [(1, [0])]
 etcdserverpb.ResponseHeader), 2 `leases` (repeated etcdserverpb.LeaseStatus). -/
 def EtcdPb.leaseLeasesRespSchema : FieldSchema := [(1, [2]), (2, [2])]
 
-/-- `etcdserverpb.LeaseTimeToLiveResponse` (`rpc.proto`, proto3): 1 `header` (optional
-etcdserverpb.ResponseHeader), 2 `ID` (optional int64), 3 `TTL` (optional int64), 4 `grantedTTL`
-(optional int64), 5 `keys` (repeated bytes). -/
-def EtcdPb.leaseTTLRespSchema : FieldSchema := [(1, [2]), (2, [0]), (3, [0]), (4, [0]), (5, [2])]
-
 /-- `etcdserverpb.AuthenticateRequest` (`rpc.proto`, proto3): 1 `name` (optional string), 2
 `password` (optional string). -/
 def EtcdPb.authenticateReqSchema : FieldSchema := [(1, [2]), (2, [2])]
@@ -141,11 +136,6 @@ def EtcdPb.authenticateRespSchema : FieldSchema := [(1, [2]), (2, [2])]
 
 /-- `etcdserverpb.AuthRoleAddRequest` (`rpc.proto`, proto3): 1 `name` (optional string). -/
 def EtcdPb.authRoleAddReqSchema : FieldSchema := [(1, [2])]
-
-/-- `etcdserverpb.AuthUserAddRequest` (`rpc.proto`, proto3): 1 `name` (optional string), 2
-`password` (optional string), 3 `options` (optional authpb.UserAddOptions), 4 `hashedPassword`
-(optional string). -/
-def EtcdPb.authUserAddReqSchema : FieldSchema := [(1, [2]), (2, [2]), (3, [2]), (4, [2])]
 
 /-- `etcdserverpb.AuthUserGetRequest` (`rpc.proto`, proto3): 1 `name` (optional string). -/
 def EtcdPb.authUserGetReqSchema : FieldSchema := [(1, [2])]
@@ -170,9 +160,6 @@ def EtcdPb.authUserRevokeRoleReqSchema : FieldSchema := [(1, [2]), (2, [2])]
 /-- `etcdserverpb.AuthUserChangePasswordRequest` (`rpc.proto`, proto3): 1 `name` (optional string),
 2 `password` (optional string), 3 `hashedPassword` (optional string). -/
 def EtcdPb.authUserChangePasswordReqSchema : FieldSchema := [(1, [2]), (2, [2]), (3, [2])]
-
-/-- `authpb.UserAddOptions` (`auth.proto`, proto3): 1 `no_password` (optional bool). -/
-def EtcdPb.userAddOptsSchema : FieldSchema := [(1, [0])]
 
 /-- `etcdserverpb.AuthEnableRequest` (`rpc.proto`, proto3): no fields. -/
 def EtcdPb.authEnableReqSchema : FieldSchema := []
