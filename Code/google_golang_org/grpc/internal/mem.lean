@@ -55,7 +55,9 @@ noncomputable def SimpleBufferPool.ty [GooseExts] [GoGlobalContext] : go.GoType 
 
 attribute [irreducible] SimpleBufferPool.ty
 
-opaque goPageSize [GooseExts] [GoGlobalContext] : val
+/-- 4KiB. N.B. this must be a power of 2. -/
+@[reducible] noncomputable def goPageSize [GooseExts] [GoGlobalContext] : val :=
+  #(4096 : Int)
 
 noncomputable def BufferPoolingThreshold [GooseExts] [GoGlobalContext] : GoString :=
   go!"google.golang.org/grpc/internal/mem.BufferPoolingThreshold"

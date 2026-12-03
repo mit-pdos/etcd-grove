@@ -8,7 +8,7 @@ translate = ["!*", "init.0", "BufferPoolingThreshold", "uintSize", "NewBinaryTie
   "newBinaryTiered", "compactExponents", "newSizedBufferPool",
   "BinaryTieredBufferPool.Get", "BinaryTieredBufferPool.Put", "BinaryTieredBufferPool.poolForGet",
   "BinaryTieredBufferPool.poolForPut", "sizedBufferPool.Get", "sizedBufferPool.Put",
-  "SimpleBufferPool.Get", "SimpleBufferPool.Put", "NopBufferPool.Get", "NopBufferPool.Put"]
+  "SimpleBufferPool.Get", "SimpleBufferPool.Put", "NopBufferPool.Get", "NopBufferPool.Put", "goPageSize"]
 imports = ["!*", "fmt", "math/bits", "slices", "sync", "google.golang.org/grpc/internal"]
 
 # translate the definitions of all type declarations goose supports

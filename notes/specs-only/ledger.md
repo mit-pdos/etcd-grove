@@ -8,6 +8,31 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-03: grpc `mem`'s pool constructors return the pool's contract, not `True` (#81 K-a prerequisite, helper mb)
+
+- **Spec.** `Spec/google_golang_org/grpc/mem/NewBinaryTieredBufferPool.lean` and, under it, `internal/mem`'s
+  `NewBinaryTieredBufferPool`, `newBinaryTiered` and `newSizedBufferPool` (all proved, landed 2026-11-26 for `mem`'s
+  initializer). No SpecPlan counterpart.
+- **Defect.** Their posts were `True`: enough for `mem`'s `init` to run without panicking, not for anything that uses
+  the default pool. grpc's codec path (`codecV2.Marshal`, `MaterializeToBuffer`) calls `DefaultBufferPool().Get`/`Put`,
+  whose safety needs what the constructors built: the exponent maps' invariant (an entry of the next-largest map at
+  `bits.Len(n-1)` is a valid index of a tier of size `≥ n` when `n` is at most the largest tier; otherwise
+  `sizedPools[-1]` or `make([]byte, n, size)` with `n > size` panics) and each sized pool's `sync.Pool` of buffers of
+  capacity at least its size.
+- **Evidence.** The design of `mem`'s specs (`/shared/tmp/zeldovich-proving-3/grpc/mm/MEM-SPECS.md`, §6.3, posted to
+  #37), and the proofs of `BinaryTieredBufferPool.Get`/`Put` over the translated bodies (branch `grpc-mem/2026-12-03`).
+- **Change.** `newSizedBufferPool(size, zero)`: pre `isPkgInit sync` (was `True`), post `isSizedPool l size` (its
+  fields read-only and its `sync.Pool`'s `isPool`). `newBinaryTiered(f, fb, exps)`: the factory's calls at `n ≥ 0`
+  return `isTier i n` (a pool serving sizes up to `n`, was `True`), the pre adds `isTier fb fm` for a new parameter
+  `fm` (what the fallback serves), the post is `isBinaryTiered l fm` (fields, the exponent maps and sized pools
+  read-only, `tieredMapsOk`). `internal/mem` and `mem`'s `NewBinaryTieredBufferPool` take `fm` with the premise
+  `fm ≤ -1 ∨ (fm ≤ fallbackMax ∧ SimpleBufferPool__Get.spec)` and return `isBinaryTiered l fm`, resp.
+  `isPoolUpTo (*BinaryTieredBufferPool l) fm` (`grpc.mem.isBufferPool` at `fm = fallbackMax`). The premise stands
+  for `SimpleBufferPool.Get`'s proof, blocked by Perennial's semantics (no `^` on an untyped constant,
+  `notes/perennial-changes.md`); `mem`'s initializer uses `fm = -1` meanwhile. The one caller of the chain (`mem`'s
+  generated `InitLinked`) is unaffected but for those arguments.
+- **Decision.** grpc track lead (zeldovich-proving-3), design approved in principle on #37 (2026-12-03).
+
 ## 2026-12-03: raftpb `Entry.PbModelSize`'s size premise moved into its post (#37 S3d, helper pb37-h-s3d-enc2)
 
 - **Spec.** `Spec/go_etcd_io/raft/v3/raftpb/Entry__PbModelSize.lean` (a theorem, landed with S3d's encoder

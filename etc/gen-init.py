@@ -4268,7 +4268,16 @@ _GMEM_POOL = ('(EtcdGrove.grpc.mem.NewBinaryTieredBufferPool.wp_proof (hG := hG)
               '      (EtcdGrove.grpc.internal.mem.NewBinaryTieredBufferPool.wp_proof (hG := hG)\n'
               '        (EtcdGrove.grpc.internal.mem.newBinaryTiered.wp_proof (hG := hG)\n'
               '          EtcdGrove.grpc.internal.mem.compactExponents.wp_proof _root_.Perennial.slices.wp_Repeat)\n'
-              '        EtcdGrove.grpc.internal.mem.newSizedBufferPool.wp_proof))')
+              '        EtcdGrove.grpc.internal.mem.newSizedBufferPool.wp_proof\n'
+              '        EtcdGrove.grpc.internal.mem.sizedBufferPool__Get.wp_proof\n'
+              '        EtcdGrove.grpc.internal.mem.sizedBufferPool__Put.wp_proof\n'
+              '        EtcdGrove.grpc.internal.mem.SimpleBufferPool__Put.wp_proof)\n'
+              '      (EtcdGrove.grpc.internal.mem.BinaryTieredBufferPool__Get.wp_proof\n'
+              '        EtcdGrove.grpc.internal.mem.BinaryTieredBufferPool__poolForGet.wp_proof)\n'
+              '      (EtcdGrove.grpc.internal.mem.BinaryTieredBufferPool__Put.wp_proof\n'
+              '        (EtcdGrove.grpc.internal.mem.BinaryTieredBufferPool__poolForPut.wp_proof\n'
+              '          EtcdGrove.grpc.internal.mem.NopBufferPool__Get.wp_proof\n'
+              '          EtcdGrove.grpc.internal.mem.NopBufferPool__Put.wp_proof)))')
 SPECIAL[_GMEM] = dict(
     doc='''Its fact is `True` (no translated code reads its variables). Its initializer allocates
 `defaultBufferPoolSizeExponents`, `defaultBufferPool` and `bufferObjectPool`, initializes its imports, runs
@@ -4291,9 +4300,19 @@ and stores a closure in `internal.SetDefaultBufferPool`, through `internal`'s in
              'Proof.google_golang_org.grpc.internal.mem.NewBinaryTieredBufferPool',
              'Proof.google_golang_org.grpc.internal.mem.newBinaryTiered',
              'Proof.google_golang_org.grpc.internal.mem.compactExponents',
-             'Proof.google_golang_org.grpc.internal.mem.newSizedBufferPool', 'Perennial.Proof.slices.Link'],
+             'Proof.google_golang_org.grpc.internal.mem.newSizedBufferPool',
+             'Proof.google_golang_org.grpc.internal.mem.sizedBufferPool__Get',
+             'Proof.google_golang_org.grpc.internal.mem.sizedBufferPool__Put',
+             'Proof.google_golang_org.grpc.internal.mem.SimpleBufferPool__Put',
+             'Proof.google_golang_org.grpc.internal.mem.BinaryTieredBufferPool__Get',
+             'Proof.google_golang_org.grpc.internal.mem.BinaryTieredBufferPool__poolForGet',
+             'Proof.google_golang_org.grpc.internal.mem.BinaryTieredBufferPool__Put',
+             'Proof.google_golang_org.grpc.internal.mem.BinaryTieredBufferPool__poolForPut',
+             'Proof.google_golang_org.grpc.internal.mem.NopBufferPool__Get',
+             'Proof.google_golang_org.grpc.internal.mem.NopBufferPool__Put', 'Perennial.Proof.slices.Link'],
     after={'init.«0»': ['try wp_auto',
-                        f'wp_apply {_GMEM_POOL} _ [W8 8, W8 12, W8 14, W8 15, W8 20] (by decide) (by decide) $$ [SExp] as %lpool -',
+                        f'wp_apply {_GMEM_POOL} _ [W8 8, W8 12, W8 14, W8 15, W8 20] (-1) (by decide) (by decide)'
+                        ' (Or.inl (Int.le_refl _)) $$ [SExp] as %lpool -',
                         '· iframe SExp; try iexact {Hd:google_golang_org.grpc.internal.mem}',
                         'try wp_auto'] + hook_fact_steps() + hook_store_steps(['SetDefaultBufferPool'])},
 )
