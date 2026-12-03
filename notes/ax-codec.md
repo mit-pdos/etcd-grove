@@ -50,6 +50,15 @@ handoff.
   `hsEncC_ok`, unused here (not in the results' axioms). The schema proof is over
   `batchTxBuffered.UnsafeForEach.spec` (visitor: `txBytes_acc` on `ownWTxG`, `UnmarshalLease`, append;
   the error branch dead).
+- `MustUnsafeSaveConfStateToBackend`: **retired** (2026-12-03, branch `ax-confstate-proof/2026-12-03`, after the
+  jsongen READS fix landed, lean `6014910483`). raft's `jsonmodel_roots` gains `raftpb.ConfState`; the generated
+  `JSONModelMarshalPtr` calls `jencA_ConfState(.., x, 0)`, which reads only the five exported fields through
+  `x`, so `csOkN`'s `ownCSM` cells suffice and `pbMsg`'s invariant is never opened. Chain, all proved, no axiom:
+  `schema.MustUnsafeSaveConfStateToBackend` (translated with its body) <- `encoding.json.MarshalConfStatePtr`
+  (the model's `Marshal`, at most `25 n + 128` bytes) <- `raftpb.ConfState.JSONModelMarshalPtr` <-
+  `raftpb.jencA_ConfState` (at most `21 n + 94` bytes) <- `raftpb.jenc_S_uint64`, `raftpb.jenc_P_bool`, jsoncodec's
+  `AppendRaw`/`AppendUint`/`AppendBool`. The axiom leaves the baseline and seven collections; its spec is
+  unchanged. The history of the blocked attempt follows.
 - `MustUnsafeSaveConfStateToBackend`: **blocked, not retired** (2026-12-03, branch `ax-confstate/2026-12-03`).
   The spec, as stated, cannot be proved over jsongen's model. What was tried: jsongen accepts
   `raftpb.ConfState` (it is already a root of `examples/models/jsonetcd`); with
