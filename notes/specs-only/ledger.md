@@ -85,7 +85,32 @@ One entry per defect, newest first, in this format:
   WP with a later credit or a program step), a meaning change of the authlease specs' premise; or (B)
   (`grpcConn`/`credsYield` indexed by the credentials' `Q`, no later), which the decision rejected.
 - **Decision.** (A) approved for `connCredsOk`/`connTokOk` (#81 7365215800); **not applied**: the cascade into
-  `attemptTokOk` and the authlease specs is beyond it. Pending a new decision.
+  `attemptTokOk` and the authlease specs is beyond it. Pending a new decision. **(A+) approved** (coordinator-E,
+  #81 7366829038, on 7366810715; applied by helper d3, branch `grpc-d2/2026-12-03`):
+  `connCredsOk conn [_] Q := □ ∀ cm, credsYield conn cm ={↑grpcConnN}=∗ ▷ □ Q cm`,
+  `connTokOk conn P := □ ∀ cm, credsYield conn cm ={↑grpcConnN}=∗ ▷ tokMdOk P cm`,
+  `attemptTokOk conn P := □ ∀ m md, clientAttemptMd conn m md ={↑grpcConnN}=∗ ▷ (…same body…)`, with
+  `grpcConnN := nroot.@"grpcConn"` (`InvGrpc.lean`). One deviation, toward the stronger text: the
+  no-credential arm stays the plain `□ ∀ cm, credsYield conn cm -∗ ⌜cm = none⌝`, because its one consumer,
+  the grpc driver's `meta` (`grpcdriver/meta_.lean`), reads it inside `Invoke`'s attempt obligation
+  (`∀ md, grpcAttemptMd conn om md -∗ Spec md m Φ Ψe`), whose `metaSpec` has a pure precondition (the
+  joined values' length) that needs `cm = none` with no update; it stays provable over a `credsYieldRaw`
+  pinned to the connection's read-only credentials slice (`conn.dopts.copts.PerRPCCredentials ↦□ sl`,
+  `sl ↦*□ []`: points-to agreement needs no update and no later). **Masks**: `↑grpcConnN` is disjoint
+  from every namespace of the authlease and authwork proofs (`nroot.@"grpcConn"` against `srvRaftN =
+  nroot.@"raft_commit"`, `kvN = nroot.@"server_kv"`, `cellN = nroot.@"authlease_cell"`, `authHistN =
+  nroot.@"auth_hist"`, `akHistN = nroot.@"authkv_hist"`, `setupN = nroot.@"authkv_setup"`: distinct
+  first components, `ndot_ne_disjoint`), so it is inside each mask a consumer updates at:
+  `grpcConnN_cellM` (`cellM`), `grpcConnN_akMask`, `grpcConnN_setupM`, and `⊤`. **Consumers**: P is
+  timeless for every client (`akTokP`: an issued token's ghost map element or `False`; `SetUp`'s `False`;
+  `auth.tokIssued`), so `attemptTokOk_elim` (`InvClientAuth.lean`) takes the step inside the update
+  (`▷` of a timeless proposition under `|={E}=>`); `akTokSeen_attempt`, `akTokSeen_md`, `setupHdr_anon`,
+  `watchCheckOk_tok` become updates at a mask containing `↑grpcConnN` (their callers are in the cell's
+  atomic updates at `cellM`, `SetUp`'s at its two invariants' mask, or after a call at `⊤`); the five
+  `LeaseAttempts` lemmas, whose token fact was used inside a server spec's reply obligation (no update
+  there), hand the reply's continuation `|={⊤}=> akTokSeen …` instead, and `noAuth`/`foreign` open it
+  after the call, in their WP (`noAuth`'s continuation is already `|={⊤}=> False`). No top-level
+  statement, and no spec file's text, changed.
 
 ## 2026-12-02: `grpc.NewClient` covered a dial with any transport credentials (#81 review r3, helper cr)
 
