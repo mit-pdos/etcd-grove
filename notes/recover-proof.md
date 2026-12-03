@@ -8,7 +8,16 @@ bootstrap restart S4-A translated (`Code/go_etcd_io/etcd/server/v3/etcdserver/ap
 `etc/tcb-baseline.txt` and the collections `server`, `snapshot`, `etcd-dist`, `putget-dist`, `k8s-dist`,
 `etcd-all-single-process`, `k8s-all-single-process`.
 
-**State (2026-12-03, second session, fourth stop, handoff):** the coordinator's package of rulings
+**State (2026-12-03, third session, fifth stop, handoff):** coordinator-E's final package (#50 7368519976,
+7368975889: R-B3 option (a), R-B1, B6, R-B2, B5) was checked against the whole proof before any statement
+change, and **a new blocker B7 was found: two semver facts the Recover proof needs follow from no spec or axiom,
+only from a new trust-boundary statement** ("Third session" below). Per the rules (no new axiom; anything beyond
+the rulings: stop), **nothing was changed**: no statement, no axiom, no baseline or collection line. The ruled
+statement changes were not applied either. They would strengthen an axiom (R-B3) and the bootstrap posts (R-B2)
+while the axiom they are meant to retire stays (the second session's precedent). Three smaller findings
+(B8-B10) go with B7.
+
+**Fourth stop (second session), handoff:** the coordinator's package of rulings
 (#50 7368519976: R-B1, R-B2 second form, B5, B6, R-B3 option (b)) was taken up in its order. Done: B5's
 check (passes, below); `api.UpdateCapability` and its four callees specified and proved, no trust
 (commit `b4d470af12`, "Second session" below). **Stopped at R-B3**: option (b) as ruled (the
@@ -313,6 +322,73 @@ model change that dispatches `**T` without a registered codec.
 Next once decided (unchanged order): R-B1 (`memBucketsOk` defined, the opaque retired) + B6 + R-B2 + B5 statement
 changes; `ClusterVersionFromBackend`/`DowngradeInfoFromBackend` (pattern: `schema.alarmBackend.GetAllAlarms`,
 with `readTx.UnsafeRange.spec` of one key over `rtHeld_rbOwnIn_idle`'s view); the Recover proof; link.
+
+## Third session (2026-12-03): stopped before the statement changes, blocker B7
+
+Before editing, every step of the body was checked against the specs it would use, under the rulings.
+
+**B7 (blocks retirement; needs a new trust-boundary fact).** Two facts about the versions `semver.MustParse`
+returns. Neither follows from any spec or axiom in the tree:
+
+1. **`MustDetectDowngrade`'s premise.** `Recover` calls `MustDetectDowngrade(c.lg, sv, c.version)`, where
+   `sv := semver.MustParse(version.Version)` and `c.version` is `ClusterVersionFromBackend()`'s
+   `MustParse(stored)`. Its proved spec (second session) needs `version.svAccepts xs xc` between the two
+   **values**. But `semver.NewVersion.wp_proof`, the axiom that `MustParse`'s proof rests on, says only
+   `∃ x, v ↦□ x ∗ apply.semverIs v s`, where `semverIs` has an opaque core (`apply.semverIsCore`) and no law.
+   Nothing relates `x` to `s`. R-B1's "the stored version passes `MustDetectDowngrade`" can only be said over
+   the string (the opaque `apply.semverAtMostServer s`, as `clusterVerLogOk` says it). Nothing turns that into
+   `svAccepts` of the parsed values. (`svAccepts` occurs only in `MustDetectDowngrade.lean`.)
+2. **The version slot.** `rcVerSlot` (AR-8) needs `semverValid (semver.render x)` for the loaded version `x`.
+   `Version.wp_proof`'s `MustParse(c.version.String())` relies on it. Today only `SetVersion`'s trusted row
+   provides it. For `Recover`'s `x` (a fresh `MustParse` value) nothing does: no lemma says that the rendering
+   of a parsed version parses.
+
+Routes, each a decision for the coordinator:
+- **(a) Two named law axioms** over the existing opaques. This is the smallest route, and each law has a Go
+  test to try to refute it:
+  - `semverIs v s ∗ v ↦□ x ⊢ ⌜semverValid (semver.render x)⌝`: Masterminds' `String()` of a parsed version
+    is accepted by `NewVersion`.
+  - `semverAtMostServer s → semverIs v s ∗ v ↦□ x ∗ semverIs v' go!"3.8.0-alpha.0" ∗ v' ↦□ x' ⊢
+    ⌜version.svAccepts x' x⌝`: exactly the opaque's docstring meaning.
+- **(b) Strengthen `semver.NewVersion.wp_proof`'s post** so that it says which value `x` it returns (a pure
+  parse model, at least on `semverSimple` strings). Then both facts become lemmas. But the stored string
+  reaches `Recover` through the opaques `semverNorm`/`semverAtMostServer`, so this route also needs those
+  related to the model. It is larger.
+- **(c) Define `semverAtMostServer`** as the `svAccepts` law above (this retires an opaque, but changes what
+  the trusted `clusterVerLogOk`/monitor premises claim; needs a review). This covers item 1 only. Item 2 still
+  needs (a)'s first law, or (b).
+
+**B8 (small; a pure premise, unruled).** The proved reads `ClusterVersionFromBackend` and
+`DowngradeInfoFromBackend` go through `readTx.UnsafeRange.spec`, which needs `P.has mvcc.clusterBI`. The idle
+law `rtHeld_rbOwnIn_idle` also needs the table entry. `Recover.spec` quantifies over any `d : mvcc.KBReal` and
+does not take the premise, so `Recover.spec` would also take `d.P.has mvcc.clusterBI`.
+`MustReadMembersFromBackend` is an axiom and does not need it. The callers have it: `applySnapshot`'s `hmbP`;
+for `Finalize`, `BootKB.lean`'s `bootKB_P`. Same class as B5.
+
+**B9 (for `Recover.specFolded`, PROPOSED, not trust).** B6 drops `c` from `memBucketsOk`. The owned case of
+`specFolded` (bootstrap restart) claims `ms' !! lid ≠ none ∧ size ms' ≤ 2^62`. Until now its only basis was
+`memBucketsOk c`'s local-member clause. With B6, the owned case needs a premise of its own too (`(mem' !! lid)
+.isSome` and the size). `Finalize`'s restart arm would discharge it. This is for the bootstrap-restart session.
+In the shared case, B6's ids premise plus the old lock's `rcLocalIn` and `memDom` give both.
+
+**B10 (plumbing, costly).** The package fact `schemaInit` (`etcdserver/Base.lean`) does not keep
+`ClusterClusterVersionKeyName`/`ClusterDowngradeKeyName` (`InitLinked.lean:229` drops the `"clusterVersion"`
+bytes). The two backend-read proofs need those bytes, so `schemaInit` gains two rows: the `etc/gen-init.py`
+schema entry and `Base.lean`. Appending them keeps the positional `icases` patterns, which end in `-`. But
+`Base.lean` sits under nearly all of the etcd tree, so this rebuilds it. Do it once, with the statement changes.
+
+**Order once B7 is decided** (unchanged otherwise): the B7 laws (with an `axiom`-skill review in the same entry
+as the three ruled items), then the statement changes R-B3/R-B1/B6/R-B2/B5 (+B8) and their callers, B10, the two
+backend reads, the Recover proof, link, baselines. Pieces ready for it:
+- the read pattern: `schema.alarmBackend.GetAllAlarms.wp_proof`, with `rtRange_single` + `kvsOutRd_nil`/
+  `kvsOutRd_single` as in `mvcc/BackendBridge.lean`'s `rt_metaWf`;
+- R-B3's post: `memberAt l 1 mm` per record (it implies the old `memberReadAt`, so the callers
+  `applyConfChange` and `buildConfStateFromV3store` change by one lemma);
+- `memBucketsOk`'s members clause: the bucket's entries exactly `memberKey mm.id ↦ memberEnc mm` for `mm ∈
+  mem'`, with `mem' !! id = some mm → mm.id = id`, and **every string valid UTF-8** (name, peer and client URLs:
+  `json.Marshal` coerces invalid UTF-8, `notes/axiom-review/members-decode.md`). R-B3's strengthened post can
+  hold only under that;
+- the size bound `size ms' ≤ 2^62` follows from B6's ids premise and the old lock's `memDom`. No new clause.
 
 ## If decided
 
