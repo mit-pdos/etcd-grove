@@ -138,11 +138,11 @@ theorem openPre_keep (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (h : 
 
 /-- (G1 (β), 2026-11-29) **What `OpenBackend` gives beyond `newPostKM`, in the backend's mode `md`**: plain, the
 crash laws' token when the database syncs (`dbOpts`, as before); in crash mode, the commit invariant holding
-bbolt's crash record and the payload (`cmtInvK`), and the caller's `Qc` (`backend.New.spec`'s `newOutM`). -/
+bbolt's crash record and the payload (`cmtInvKc`), and the caller's `Qc` (`backend.New.spec`'s `newOutM`). -/
 def openOutM (γ : BNames) (P : BParams) (W Pk : BNames → IProp GF) (noFsync : Bool) (Qc : IProp GF) :
     BMode HasLC.hasLC GF → IProp GF
   | .plain => iprop(⌜noFsync = false⌝ -∗ backend.dbOpts γ.db)
-  | .crash i0 KB _ _ _ => iprop(cmtInvK γ P (W γ) (Pk γ) i0 KB ∗ Qc)
+  | .crash i0 KB γt _ _ _ => iprop(cmtInvKc γ P (W γ) (Pk γ) i0 KB γt ∗ Qc)
 
 end preds
 

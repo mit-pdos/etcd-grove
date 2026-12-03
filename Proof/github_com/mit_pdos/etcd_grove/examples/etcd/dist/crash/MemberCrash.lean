@@ -746,7 +746,7 @@ directory's invariant with its token (`snapDirKeep`), the snapshot directory's d
 `TouchDirAll`s, as `osPathDur_child` does; session 5: the spine and not `osPathDur`, so that the crash law
 knows `J`'s parent is no root), the program's file-system context (B7: `snapDir_crash.law` and `onFs` are at
 `theFs`), and the backend's keep `KeepB k` (T10's: open or closed; K-2, 2026-12-03: the backend's open crash
-record `dbCrashKeep` is no row here, since the running backend's commit invariant `cmtInvK` owns it and moves its
+record `dbCrashKeep` is no row here, since the running backend's commit invariant `cmtInvKc` owns it and moves its
 data at every commit: it lives inside the open keep, and a stopped run's keep is this definition at the closed
 keep). Pure geometry (session 5, T8's from the boot's roots):
 the data directory `dd` is a root at `jd`, the WAL area `h.r` a root at `h.jr`, other than `dd`, the WAL

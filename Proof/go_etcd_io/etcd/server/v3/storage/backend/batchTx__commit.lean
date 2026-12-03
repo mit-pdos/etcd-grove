@@ -300,7 +300,7 @@ private theorem bbolt.kvGlue_Tx__Commit_kvM (h : ∀ [ExtSemantics Fs.fsExt] [Fs
   | plain =>
     simp only [cmtInvM, stopOutM, BMode.tagOf]
     exact bbolt.kvGlue_Tx__Commit_kv h
-  | crash i0 KB hh hKBt hKB =>
+  | crash i0 KB γt hh hKBt hKB =>
     simp only [cmtInvM, stopOutM, BMode.tagOf]
     subst hh
     intro db tx γ P W Pk path stop D S n F hA hns
@@ -317,8 +317,8 @@ private theorem bbolt.kvGlue_Tx__Commit_kvM (h : ∀ [ExtSemantics Fs.fsExt] [Fs
       cases stop
       · -- an ordinary commit: through the record
         simp only [Bool.false_eq_true, ↓reduceIte]
-        ihave Hau := cmtK_commitAU nex hfs γ P W Pk i0 KB hKBt hKB D S n F hA hE $$ [$Hinv $Hfk $Hs $Hopn $Hsp]
-        have h' := h false tx γ.db (wView D S G)
+        ihave Hau := cmtK_commitAU nex hfs γ P W Pk i0 KB hKBt hKB γt D S n F hA hE $$ [$Hinv $Hfk $Hs $Hopn $Hsp]
+        have h' := h true tx γ.db (wView D S G)
           (iprop(bbolt.boltState γ.db (1 : Qp).half S ∗
             dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ F ∗ cntLb γ (n + 1)))
         try simp only [bbolt.ncAU, wView.proj_rw, wView.proj_base, wView.proj_cur, wView.proj_gen, TxView.ro.proj_rw, TxView.ro.proj_base, TxView.ro.proj_cur, TxView.ro.proj_gen, wView_setBkt, wView_dropBkt] at h'
@@ -332,8 +332,8 @@ private theorem bbolt.kvGlue_Tx__Commit_kvM (h : ∀ [ExtSemantics Fs.fsExt] [Fs
         · iright; ipureintro; exact He
       · -- the stop's commit: the backend stopped there, the record kept in the invariant
         simp only [↓reduceIte]
-        ihave Hau := cmtK_stopAU nex hfs γ P W Pk i0 KB hKBt hKB D S hE $$ [$Hinv $Hs $Hopn $Hsp]
-        have h' := h false tx γ.db (wView D S G) (iprop(bbolt.boltState γ.db (1 : Qp).half S ∗ bStopped γ ∗ recTok γ))
+        ihave Hau := cmtK_stopAU nex hfs γ P W Pk i0 KB hKBt hKB γt D S hE $$ [$Hinv $Hs $Hopn $Hsp]
+        have h' := h true tx γ.db (wView D S G) (iprop(bbolt.boltState γ.db (1 : Qp).half S ∗ bStopped γ ∗ recTok γ))
         try simp only [bbolt.ncAU, wView.proj_rw, wView.proj_base, wView.proj_cur, wView.proj_gen, TxView.ro.proj_rw, TxView.ro.proj_base, TxView.ro.proj_cur, TxView.ro.proj_gen, wView_setBkt, wView_dropBkt] at h'
         wp_apply h' $$ [$Hl $Hau] as %err ⟨#Hdn, Hr⟩
         all_goals try (ipureintro; first | trivial | rfl)
@@ -351,13 +351,13 @@ private theorem cmt_arm_noopM (γ : BNames) (P : BParams) (W Pk : IProp GF) (db 
     (hns : γ.db.ns = dbNs path) (md : BMode hlc GF) :
     cmtInvM γ P W Pk md ∗ ownDB db γ.db C ∗ dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗
       F ∗ cntLb γ n ⊢
-    |={⊤}=> ownDB db γ.db C ∗ dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗
+    |NC={⊤}=> ownDB db γ.db C ∗ dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗
       F ∗ cntLb γ (n + 1) := by
   cases md with
   | plain =>
     simp only [cmtInvM]
-    exact cmt_arm_noop γ P W Pk db path C n F hA hns
-  | crash i0 KB hh hKBt hKB =>
+    exact (cmt_arm_noop γ P W Pk db path C n F hA hns).trans ncfupd_of_fupd
+  | crash i0 KB γt hh hKBt hKB =>
     simp only [cmtInvM]
     subst hh
     rcases hfs : theFs GF with _ | ⟨Sx, okx, hasx, nex⟩
@@ -365,10 +365,11 @@ private theorem cmt_arm_noopM (γ : BNames) (P : BParams) (W Pk : IProp GF) (db 
       iintro ⟨-, H, -⟩
       iexfalso; iexact H
     · simp only [backend.ownDB, onFs_some hfs]
-      iintro ⟨#Hinv, ⟨#Hdb, Hs, Hrest⟩, Hopn, Hi, #Hlb⟩
-      imod cmtK_arm_noop nex hfs γ P W Pk i0 KB C n F hA $$ [$Hinv $Hs $Hopn $Hi $Hlb] with ⟨Hs, Hopn, Hi, #Hlb'⟩
+      iintro ⟨#Hinv, ⟨#Hdb, Hs, Hrest⟩, Hopn, Hi, #Hlb⟩ Hnc
+      imod cmtK_arm_noop nex hfs γ P W Pk i0 KB γt C n F hA $$ [$Hinv $Hs $Hopn $Hi $Hlb] Hnc with
+        ⟨Hnc, Hs, Hopn, Hi, #Hlb'⟩
       imodintro
-      iframe Hdb Hs Hrest Hopn Hi Hlb'
+      iframe Hnc Hdb Hs Hrest Hopn Hi Hlb'
 
 theorem backend.batchTx.commit.wp_proof
     (hCommit : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
@@ -408,7 +409,11 @@ theorem backend.batchTx.commit.wp_proof
     icases Hsp with ⟨Hi, #Hlb⟩
     have hSC' := hSC hA1
     rw [hSC']
-    imod cmt_arm_noopM γ P W Pk db path st.C n F (by rw [← hSC']; exact hArm) hns md $$ [$Hcmt $Hown $Hopn $Hi $Hlb] with ⟨Hown, Hopn, Hi, #Hlb'⟩
+    iapply wp_ncfupd _ _ rfl
+    iintro Hnc
+    imod cmt_arm_noopM γ P W Pk db path st.C n F (by rw [← hSC']; exact hArm) hns md $$ [$Hcmt $Hown $Hopn $Hi $Hlb] Hnc with ⟨Hnc, Hown, Hopn, Hi, #Hlb'⟩
+    imodintro
+    iframe Hnc
     rw [hA1]
     wp_auto
     iapply HΦ

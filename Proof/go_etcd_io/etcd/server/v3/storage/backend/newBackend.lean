@@ -539,18 +539,18 @@ theorem backend.newBackend.wp_proof
       iframe Hh Hbf Hbp Ht Hpost
       ipureintro; exact Hr
     · iright; iexact Hbad
-  | crash i0 KB hh hKBt hKB =>
+  | crash i0 KB γt hh hKBt hKB =>
     simp only [newFileM, newOutM]
     iintro %Φ ⟨#Hpkg, #Hzl, ⟨%hu, Hnm, Hau, HKB⟩, %HP, #Hhk, #Hvoff, Hmk, Htok⟩ HΦ
     iapply (backend.newBackend.wp_core hLog hMmap hNop hStr hErr hPanic hNew hRun cfg P D W Pk K
-      (BMode.crash i0 KB hh hKBt hKB)
+      (BMode.crash i0 KB γt hh hKBt hKB)
       iprop(onFs (nameAtF cfg.Path' i0) ∗
         AU <{ onFs (bbolt.fileHoldsMDurC i0 D) }> @ ⊤ \ ↑(dbNs cfg.Path'), ∅ <{ ⌜True⌝, COMM Qc }> ∗ KB D D)
       Qc (fun γd => iprop(∃ gh : GName, recInv γd i0 D KB gh ∗ ghostVar gh 1 ()))
       (bbolt.kvGlue_OpenC hOpenC cfg.Path' cfg.UnsafeNoFsync' hu D i0 KB hKBt hKB Qc)
       (fun γ => by
         iintro ⟨⟨%gh, #Hri, Hgh⟩, Hf⟩
-        iapply cmt_alloc_crash γ P (W γ) (Pk γ) D i0 KB hKBt hKB gh
+        iapply cmt_alloc_crash γ P (W γ) (Pk γ) D i0 KB γt hKBt hKB gh
         iframe Hri Hgh Hf)) $$ [Hnm Hau HKB Hmk Htok]
     · iframe Hpkg Hzl Hnm Hau HKB Hhk Hvoff Hmk Htok
       ipureintro; exact HP

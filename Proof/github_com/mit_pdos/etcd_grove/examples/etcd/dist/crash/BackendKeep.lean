@@ -17,14 +17,12 @@ restatement is the next step).
   (`osNames`, exclusive) with its crash promise `nameCrash … (durNamed k.i0)`, as `fileAtCrashF` holds them
   (`backend/FileDur.lean`), so that `nameCrash_crash` gives the crashed tree's `db` entry. Never `False`: every
   piece is what a closed durable file under a durable name owns (`fileAtCrashF`'s own rows, at `durNamed`).
-* `KeepB L k`: the **open** backend keep (`.first … true`, `.restart true true`), at the statement level: the
-  backend's crash-mode commit invariant with a crashed side (`cmtBodyK … ∨ (crashed ∗ token γt)`, the shape of
-  `srvKeepInv`'s P4-4 option 1), its token, and the name `db` as in `KeepBc`. The record `dbCrashKeep` is inside
-  `cmtBodyK` (both its running and its stopped side), whose data the commits move; the crash handler opens the
-  invariant with `crashed`, takes the body and closes it on the crashed side with the token. Inlined here: the
-  backend's own invariant is `cmtInvK` (`inv cmtN (cmtBodyK …)`, no crashed side), and making the backend run with
-  this one (`cmtInvKc`, every opener of `cmtInvK` refuting the crashed side with `notCrashed`) is the next step's
-  (`notes/etcd-crash-t7.md` § "K-2", its plan).
+* `KeepB L k`: the **open** backend keep (`.first … true`, `.restart true true`): the backend's crash-mode commit
+  invariant `cmtInvKc` (`cmtBodyK … ∨ (crashed ∗ token γt)`, the shape of `srvKeepInv`'s P4-4 option 1; K-10, by
+  name: the backend runs with it, every opener refuting the crashed side with `notCrashed`), its token, and the
+  name `db` as in `KeepBc`. The record `dbCrashKeep` is inside `cmtBodyK` (both its running and its stopped side),
+  whose data the commits move; the crash handler opens the invariant with `crashed`, takes the body and closes it
+  on the crashed side with the token.
 -/
 module
 
@@ -105,13 +103,13 @@ def KeepBc (L : GooseLocalGS GF) (k : SrvKN GF) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
   iprop(fileHoldsMDur k.i0 k.Dn ∗ srvKB k k.Dn k.Dn ∗ srvDbName k)
 
-/-- **The open backend keep** at generation `L` (statement-level shape): the backend's crash-mode commit
-invariant at the server's payload, with the crashed side (its token held here), and the name `db`. -/
+/-- **The open backend keep** at generation `L` (K-10: by name): the backend's own crash-mode commit invariant
+`cmtInvKc` at the server's payload (the one a backend run in crash mode `.crash k.i0 (srvKB k) γt` keeps), the
+token `γt` of its crashed side held here, and the name `db`. -/
 def KeepB (L : GooseLocalGS GF) (k : SrvKN GF) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
   iprop(∃ (γ : BNames) (P : BParams) (W Pk : IProp GF) (γt : GName), ⌜γ.db = k.γb⌝ ∗
-    inv cmtN iprop(cmtBodyK γ P W Pk k.i0 (srvKB k) ∨ (crashed (hC := L.goose_crashGS) ∗ token γt)) ∗
-    token γt ∗ srvDbName k)
+    cmtInvKc γ P W Pk k.i0 (srvKB k) γt ∗ token γt ∗ srvDbName k)
 
 end keeps
 

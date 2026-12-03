@@ -558,11 +558,12 @@ instance recInv_persistent (γd : DBNames) (i0 : Fs.Ino) (D : Data) (KB : Data �
 
 /-- (G1 (β)) **The crash-mode commit invariant** from the record's handoff (with its token) and the fresh
 parts, in one ghost step: the record and the payload move from `recInv` (the token in their place) into
-`cmtInvK`'s running branch, at the committed data `D` with the fallback `D`. -/
+`cmtInvKc`'s running branch, at the committed data `D` with the fallback `D`. -/
 theorem cmt_alloc_crash (γ : BNames) (P : BParams) (W Pk : IProp GF) (D : Data) (i0 : Fs.Ino)
-    (KB : Data → Data → IProp GF) (hKBt : ∀ Dl Dn, Timeless (KB Dl Dn)) (hKB : kbStepK KB) (gh : GName) :
+    (KB : Data → Data → IProp GF) (γt : GName) (hKBt : ∀ Dl Dn, Timeless (KB Dl Dn)) (hKB : kbStepK KB)
+    (gh : GName) :
     (recInv γ.db i0 D KB gh ∗ ghostVar gh 1 ()) ∗ cmtFresh γ P D ⊢
-      |={⊤}=> cmtInvM γ P W Pk (BMode.crash i0 KB rfl hKBt hKB : BMode HasLC.hasLC GF) := by
+      |={⊤}=> cmtInvM γ P W Pk (BMode.crash i0 KB γt rfl hKBt hKB : BMode HasLC.hasLC GF) := by
   iintro ⟨⟨#Hri, Htok⟩, Hf⟩
   iunfold cmtFresh at Hf
   icases Hf with ⟨%gm, %gc, #Hn, Hregm, Hregc, #Hfkr, Hrt⟩
@@ -577,10 +578,11 @@ theorem cmt_alloc_crash (γ : BNames) (P : BParams) (W Pk : IProp GF) (D : Data)
     grind
   imod Hclose $$ [Htok] with -
   · inext; iright; iexact Htok
-  unfold cmtInvM cmtInvK
-  iapply inv_alloc cmtN ⊤ (cmtBodyK γ P W Pk i0 KB)
+  unfold cmtInvM cmtInvKc
+  iapply inv_alloc cmtN ⊤ iprop(cmtBodyK γ P W Pk i0 KB ∨ (crashed ∗ token γt))
   inext
   icases Hb with ⟨Hrec, HK⟩
+  ileft
   unfold cmtBodyK
   ileft
   iexists D, D

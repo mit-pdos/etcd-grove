@@ -146,11 +146,11 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.bbolt backend Fs in
 quarter is given to bbolt's read update (unversioned) and a quarter kept, whose agreement recovers the version when
 the quarter comes back, so that the record is put back whole (`_putSame`). -/
 private theorem bbolt.snapGlue_DBBeginK (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
-, bbolt.DB.Begin.spec (GF := GF) (hG := hG)) (i0 : Fs.Ino) (KB : Data → Data → IProp GF) :
+, bbolt.DB.Begin.spec (GF := GF) (hG := hG)) (i0 : Fs.Ino) (KB : Data → Data → IProp GF) (γt : GName) :
   ∀ (db : Loc) (γ : BNames) (P : BParams) (W Pk : IProp GF) (path : GoString) (qo : Qp) (i n : Nat)
     (R : IProp GF) (Q : ObsQ),
   γ.db.ns = dbNs path →
-  {{ isDB db γ.db ∗ threadTok ∗ cmtInvK γ P W Pk i0 KB ∗ bOpen γ qo ∗ regTok γ P i n R Q ∗
+  {{ isDB db γ.db ∗ threadTok ∗ cmtInvKc γ P W Pk i0 KB γt ∗ bOpen γ qo ∗ regTok γ P i n R Q ∗
       cntLb γ (n + 1) ∗ £ 1 ∗ £ 1 }}
     (App (Val (db @!! go.GoType.PointerType go_etcd_io.bbolt.DB.ty @!! go!"Begin")) (Val #false))
   {{ (tx : Loc) (err : GoInterface), RET (PairV #tx #err);
@@ -170,15 +170,17 @@ private theorem bbolt.snapGlue_DBBeginK (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsS
       intro X μ
       conv => lhs; rw [← Qp.half_add_half ((1 : Qp).half)]
       exact (bbolt.boltStateV_fractional γ.db X μ).fractional _ _
-    ihave Hau : AU <{ ∃∃ (q : Qp) (D : backend.Data), bbolt.boltState γ.db q D }> @ ⊤ \ ↑γ.db.ns, ∅
+    ihave Hau : iprop(notCrashed -∗ AU <{ ∃∃ (q : Qp) (D : backend.Data), bbolt.boltState γ.db q D }> @ ⊤ \ ↑γ.db.ns, ∅
         <{ bbolt.boltState γ.db q D,
-           COMM bOpen γ qo ∗ R ∗ fkRd γ P (D, ⟨∅, W64 0⟩) ∗ ⌜obsAt P Q D⌝ }> $$
+           COMM notCrashed ∗ bOpen γ qo ∗ R ∗ fkRd γ P (D, ⟨∅, W64 0⟩) ∗ ⌜obsAt P Q D⌝ }>) $$
         [Hopen Hrg Hlc1 Hlc2]
-    · iauintro
+    · iintro Hnc
+      iauintro
       unfold atomic_acc
-      iunfold cmtInvK at Hinv
+      iunfold cmtInvKc at Hinv
       iinv Hinv with Hb Hclose
       try exact hE
+      imod notCrashed_or_crashed $$ [$Hnc $Hb] with ⟨Hnc, Hb⟩
       iunfold cmtBodyK at Hb
       icases Hb with (⟨%Dc, %Dl, Hk, HK, >#Hfk, Hregs, Hct⟩ | ⟨>#Hst, -⟩)
       rotate_left
@@ -208,6 +210,7 @@ private theorem bbolt.snapGlue_DBBeginK (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsS
         · iframe Hq1 Hq2
         imod Hclose $$ [Hh Hhole HK Hregs Hct] with -
         · inext
+          ileft
           iunfold cmtBodyK
           ileft
           iexists Dc, Dl
@@ -217,7 +220,7 @@ private theorem bbolt.snapGlue_DBBeginK (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsS
           isimp only [backend.dbHalfV, onFs_some hfs]
           iexact Hh
         imodintro
-        iframe Hopen Hrg Hlc1 Hlc2
+        iframe Hnc Hopen Hrg Hlc1 Hlc2
       · iintro Hq1
         imod Hcl with -
         icases (bbolt.boltState_eq_V γ.db (1 : Qp).half.half Dc).1 $$ Hq1 with ⟨%ν', Hq1⟩
@@ -229,6 +232,7 @@ private theorem bbolt.snapGlue_DBBeginK (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsS
         imod (reg_take γ P W Pk i n R Q Dc _) $$ [$Hrg $Hlb $Hlc1 $Hlc2 $Hregs] with ⟨Hregs, HR, %HQ⟩
         imod Hclose $$ [Hh Hhole HK Hregs Hct] with -
         · inext
+          ileft
           iunfold cmtBodyK
           ileft
           iexists Dc, Dl
@@ -238,9 +242,9 @@ private theorem bbolt.snapGlue_DBBeginK (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsS
           isimp only [backend.dbHalfV, onFs_some hfs]
           iexact Hh
         imodintro
-        iframe Hopen HR Hfk
+        iframe Hnc Hopen HR Hfk
         ipureintro; exact HQ
-    have h' := h false db γ.db false (fun D => iprop(bOpen γ qo ∗ R ∗ fkRd γ P (D, ⟨∅, W64 0⟩) ∗
+    have h' := h true db γ.db false (fun D => iprop(bOpen γ qo ∗ R ∗ fkRd γ P (D, ⟨∅, W64 0⟩) ∗
       ⌜obsAt P Q D⌝))
     simp only [bbolt.ncAUd, Bool.false_eq_true, ↓reduceIte] at h'
     wp_apply h' $$ [$Hdb $Htok $Hau] as %tx %err Hr
@@ -269,7 +273,7 @@ private theorem bbolt.snapGlue_DBBeginM (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsS
       ⌜err ≠ GoInterface.nil⌝ }} := by
   cases md with
   | plain => simp only [cmtInvM]; exact bbolt.snapGlue_DBBegin h
-  | crash i0 KB _ _ _ => simp only [cmtInvM]; exact bbolt.snapGlue_DBBeginK h i0 KB
+  | crash i0 KB γt _ _ _ => simp only [cmtInvM]; exact bbolt.snapGlue_DBBeginK h i0 KB γt
 
 open Iris Iris.BI Iris.ProofMode go_etcd_io.bbolt backend Fs in
 /-- bbolt's `Tx.Size` of a read transaction in the backend's vocabulary, at `theFs`
@@ -331,7 +335,11 @@ theorem backend.backend.Snapshot.wp_proof
   icases Hi with ⟨-, -, -, -, -, -, -, -, ⟨%hst, #Hgst, #Hsst⟩, #Hmin⟩
   unfold histSpec
   -- (1) the registration
-  imod (reg_registerM γ P W Pk qo R Q) $$ [$Hcmt $Hopen $HR $Hw] with ⟨Hopen, %i, %n, Hrg, #Hlb⟩
+  iapply wp_ncfupd _ _ rfl
+  iintro Hnc
+  imod (reg_registerM γ P W Pk qo R Q) $$ [$Hcmt $Hopen $HR $Hw] Hnc with ⟨Hnc, Hopen, %i, %n, Hrg, #Hlb⟩
+  imodintro
+  iframe Hnc
   wp_auto
   wp_apply wp_with_defer as %defer defer
   -- (2) `b.batchTx.Commit()`, which arms it

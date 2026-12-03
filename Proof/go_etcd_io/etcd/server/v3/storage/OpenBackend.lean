@@ -65,7 +65,7 @@ bounds where `New`'s proof gives nothing, and so was false there (ledger 2026-11
 `notes/axiom-review/openbackend-crash.md`, SOUND): at `.plain` its text is as above, word for word
 (`storage.OpenBackend.spec_plain`); in crash mode its pre is `New.spec`'s crash file (`newFileM (.crash …)`:
 `UnsafeNoFsync` off, the claim on the name, the caller's atomic update over bbolt's durable file, the payload)
-and its post `New.spec`'s crash post (`newPostKM … (some i0)`, the commit invariant `cmtInvK` holding bbolt's
+and its post `New.spec`'s crash post (`newPostKM … (some i0)`, the commit invariant `cmtInvKc` holding bbolt's
 crash record and the payload, the caller's `Qc`), without `dbOpts`: the same wrapper argument, `New`'s proved
 post passed through the goroutine. -/
 axiom storage.OpenBackend.wp_proof : storage.OpenBackend.spec (GF := GF) (hG := hG)

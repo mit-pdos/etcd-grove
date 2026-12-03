@@ -1,6 +1,6 @@
 /-
 (G1, 2026-11-28) **The commit point in crash mode**: bbolt's commit update fired through the crash-mode commit
-invariant `cmtInvK` (`InvBackend.lean`, "The crash mode"), whose committed half is bbolt's crash record
+invariant `cmtInvKc` (`InvBackend.lean`, "The crash mode"), whose committed half is bbolt's crash record
 `dbCrashKeep` (C-I1). The record lends its half at its version (`dbCrashKeep_take`), bbolt's `Tx.Commit` gives the
 data back at the next version, and the record takes it back (`dbCrashKeep_putStep`; `_putSame` on an abort), the
 client payload `KB` moved by its step law (`hKB`; T10's `kbStep.law` without the batch lock's view, which a payload
@@ -41,19 +41,20 @@ theorem cmtK_commitAU [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt f
     (hfs : theFs GF = some ⟨Sx, okx, hasx, nex⟩)
     (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino) (KB : Data → Data → IProp GF)
     (hKBt : ∀ Dl Dn, Timeless (KB Dl Dn)) (hKB : kbStepK KB)
-    (D S : Data) (n : Nat) (F : IProp GF) (hA : armStep γ P W Pk γ.db.ns F S n)
+    (γt : GName) (D S : Data) (n : Nat) (F : IProp GF) (hA : armStep γ P W Pk γ.db.ns F S n)
     (hE : (↑cmtN : CoPset) ⊆ ⊤ \ ↑γ.db.ns) :
-    cmtInvK γ P W Pk i0 KB ∗ fkRd γ P (S, ⟨∅, W64 0⟩) ∗ bbolt.boltState γ.db (1 : Qp).half D ∗
+    cmtInvKc γ P W Pk i0 KB γt ∗ fkRd γ P (S, ⟨∅, W64 0⟩) ∗ bbolt.boltState γ.db (1 : Qp).half D ∗
         dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ F ∗ cntLb γ n ⊢
-      AU <{ ∃∃ (D' : Data) (ν : Nat), bbolt.boltStateV γ.db 1 D' ν }> @ ⊤ \ ↑γ.db.ns, ∅
+      notCrashed -∗ AU <{ ∃∃ (D' : Data) (ν : Nat), bbolt.boltStateV γ.db 1 D' ν }> @ ⊤ \ ↑γ.db.ns, ∅
         <{ ⌜D' = D⌝ ∗ bbolt.boltStateV γ.db 1 S (ν + 1),
-           COMM bbolt.boltState γ.db (1 : Qp).half S ∗
+           COMM notCrashed ∗ bbolt.boltState γ.db (1 : Qp).half S ∗
              dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ F ∗ cntLb γ (n + 1) }> := by
-  iintro ⟨#Hinv, #Hfk, Hs, Hopn, Hsp⟩
+  iintro ⟨#Hinv, #Hfk, Hs, Hopn, Hsp⟩ Hnc
   iauintro
   unfold atomic_acc
-  iunfold cmtInvK at Hinv
+  iunfold cmtInvKc at Hinv
   iinv Hinv with Hb Hclose <;> try exact hE
+  imod notCrashed_or_crashed $$ [$Hnc $Hb] with ⟨Hnc, Hb⟩
   iunfold cmtBodyK at Hb
   icases Hb with (⟨%Dc, %Dl, Hk, HK, #Hfk0, Hregs, >Hct⟩ | ⟨>#Hst, -⟩)
   rotate_left
@@ -89,6 +90,7 @@ theorem cmtK_commitAU [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt f
     icases (hfr D ν').1 $$ Hw with ⟨Hs, Hh⟩
     imod Hclose $$ [Hh Hhole HK Hregs Hct] with -
     · inext
+      ileft
       iunfold cmtBodyK
       ileft
       iexists D, Dl
@@ -99,7 +101,7 @@ theorem cmtK_commitAU [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt f
       isimp only [backend.dbHalfV, onFs_some hfs]
       iexact Hh
     imodintro
-    iframe Hopn Hsp
+    iframe Hopn Hsp Hnc
     iapply (bbolt.boltState_eq_V γ.db (1 : Qp).half D).2
     iexists ν'
     iexact Hs
@@ -112,6 +114,7 @@ theorem cmtK_commitAU [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt f
     imod (hKB Dl D S) $$ HK with HK
     imod Hclose $$ [Hh Hhole HK Hregs Hct] with -
     · inext
+      ileft
       iunfold cmtBodyK
       ileft
       iexists S, (if S = D then Dl else D)
@@ -122,7 +125,7 @@ theorem cmtK_commitAU [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt f
       isimp only [backend.dbHalfV, onFs_some hfs]
       iexact Hh
     imodintro
-    iframe Hopn Hi Hlb'
+    iframe Hnc Hopn Hi Hlb'
     iapply (bbolt.boltState_eq_V γ.db (1 : Qp).half S).2
     iexists (ν' + 1)
     iexact Hs
@@ -134,14 +137,15 @@ record's. -/
 theorem cmtK_arm_noop [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt fsExt] (nex : FsNoErrAll)
     (hfs : theFs GF = some ⟨Sx, okx, hasx, nex⟩)
     (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino) (KB : Data → Data → IProp GF)
-    (C : Data) (n : Nat) (F : IProp GF) (hA : armStep γ P W Pk γ.db.ns F C n) :
-    cmtInvK γ P W Pk i0 KB ∗ bbolt.boltState γ.db (1 : Qp).half C ∗
+    (γt : GName) (C : Data) (n : Nat) (F : IProp GF) (hA : armStep γ P W Pk γ.db.ns F C n) :
+    cmtInvKc γ P W Pk i0 KB γt ∗ bbolt.boltState γ.db (1 : Qp).half C ∗
         dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ F ∗ cntLb γ n ⊢
-      |={⊤}=> bbolt.boltState γ.db (1 : Qp).half C ∗ dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗
+      |NC={⊤}=> bbolt.boltState γ.db (1 : Qp).half C ∗ dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗
         F ∗ cntLb γ (n + 1) := by
-  iintro ⟨#Hinv, Hs, Hopn, Hi, #Hlb⟩
-  iunfold cmtInvK at Hinv
+  iintro ⟨#Hinv, Hs, Hopn, Hi, #Hlb⟩ Hnc
+  iunfold cmtInvKc at Hinv
   iinv Hinv with Hb Hclose
+  imod notCrashed_or_crashed $$ [$Hnc $Hb] with ⟨Hnc, Hb⟩
   iunfold cmtBodyK at Hb
   icases Hb with (⟨%Dc, %Dl, Hk, HK, #Hfk0, Hregs, >Hct⟩ | ⟨>#Hst, -⟩)
   rotate_left
@@ -164,6 +168,7 @@ theorem cmtK_arm_noop [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt f
   imod ((hA C).trans (fupd_mask_mono hsub)) $$ [$Hi $Hregs $Hlb] with ⟨Hi, Hregs, #Hlb'⟩
   imod Hclose $$ [Hh Hhole HK Hregs Hct] with -
   · inext
+    ileft
     iunfold cmtBodyK
     ileft
     iexists C, Dl
@@ -174,7 +179,7 @@ theorem cmtK_arm_noop [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt f
     isimp only [backend.dbHalfV, onFs_some hfs]
     iexact Hh
   imodintro
-  iframe Hopn Hi Hlb'
+  iframe Hnc Hopn Hi Hlb'
   iapply (bbolt.boltState_eq_V γ.db (1 : Qp).half C).2
   iexists ν'
   iexact Hs
@@ -187,18 +192,19 @@ The batch lock's half at `S` is given back, with the record's token (`recTok`, f
 theorem cmtK_stopAU [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt fsExt] (nex : FsNoErrAll)
     (hfs : theFs GF = some ⟨Sx, okx, hasx, nex⟩)
     (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino) (KB : Data → Data → IProp GF)
-    (hKBt : ∀ Dl Dn, Timeless (KB Dl Dn)) (hKB : kbStepK KB) (D S : Data)
+    (hKBt : ∀ Dl Dn, Timeless (KB Dl Dn)) (hKB : kbStepK KB) (γt : GName) (D S : Data)
     (hE : (↑cmtN : CoPset) ⊆ ⊤ \ ↑γ.db.ns) :
-    cmtInvK γ P W Pk i0 KB ∗ bbolt.boltState γ.db (1 : Qp).half D ∗
+    cmtInvKc γ P W Pk i0 KB γt ∗ bbolt.boltState γ.db (1 : Qp).half D ∗
         dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ stopPay γ ⊢
-      AU <{ ∃∃ (D' : Data) (ν : Nat), bbolt.boltStateV γ.db 1 D' ν }> @ ⊤ \ ↑γ.db.ns, ∅
+      notCrashed -∗ AU <{ ∃∃ (D' : Data) (ν : Nat), bbolt.boltStateV γ.db 1 D' ν }> @ ⊤ \ ↑γ.db.ns, ∅
         <{ ⌜D' = D⌝ ∗ bbolt.boltStateV γ.db 1 S (ν + 1),
-           COMM bbolt.boltState γ.db (1 : Qp).half S ∗ bStopped γ ∗ recTok γ }> := by
-  iintro ⟨#Hinv, Hs, Hopn, Hsp⟩
+           COMM notCrashed ∗ bbolt.boltState γ.db (1 : Qp).half S ∗ bStopped γ ∗ recTok γ }> := by
+  iintro ⟨#Hinv, Hs, Hopn, Hsp⟩ Hnc
   iauintro
   unfold atomic_acc
-  iunfold cmtInvK at Hinv
+  iunfold cmtInvKc at Hinv
   iinv Hinv with Hb Hclose <;> try exact hE
+  imod notCrashed_or_crashed $$ [$Hnc $Hb] with ⟨Hnc, Hb⟩
   iunfold cmtBodyK at Hb
   icases Hb with (⟨%Dc, %Dl, Hk, HK, #Hfk0, Hregs, >Hct⟩ | ⟨>#Hst, -⟩)
   rotate_left
@@ -234,6 +240,7 @@ theorem cmtK_stopAU [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt fsE
     icases (hfr D ν').1 $$ Hw with ⟨Hs, Hh⟩
     imod Hclose $$ [Hh Hhole HK Hregs Hct] with -
     · inext
+      ileft
       iunfold cmtBodyK
       ileft
       iexists D, Dl
@@ -244,7 +251,7 @@ theorem cmtK_stopAU [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt fsE
       isimp only [backend.dbHalfV, onFs_some hfs]
       iexact Hh
     imodintro
-    iframe Hopn Hsp
+    iframe Hopn Hsp Hnc
     iapply (bbolt.boltState_eq_V γ.db (1 : Qp).half D).2
     iexists ν'
     iexact Hs
@@ -256,6 +263,7 @@ theorem cmtK_stopAU [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt fsE
     imod (hKB Dl D S) $$ HK with HK
     imod Hclose $$ [Hh Hhole HK] with -
     · inext
+      ileft
       iunfold cmtBodyK
       iright
       iframe Hbs
@@ -267,7 +275,7 @@ theorem cmtK_stopAU [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt fsE
       isimp only [backend.dbHalfV, onFs_some hfs]
       iexact Hh
     imodintro
-    iframe Hbs Hct
+    iframe Hnc Hbs Hct
     iapply (bbolt.boltState_eq_V γ.db (1 : Qp).half S).2
     iexists (ν' + 1)
     iexact Hs

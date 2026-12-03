@@ -54,6 +54,7 @@ public import Perennial.Ghost.GhostVar
 public import Perennial.Ghost.GhostMap
 public import Perennial.Ghost.DGhostVar
 public import Perennial.Ghost.MonoNat
+public import Perennial.Ghost.Token
 public import Perennial.Proof.TokSet
 public import Perennial.Proof.sync
 public import Proof.go_etcd_io.etcd.client.pkg.v3.verify.Env
@@ -1901,7 +1902,7 @@ specs are instances. A stopping commit keeps the record there (`bStopped` beside
 `DB.Close.specC`) reaches it in the invariant.
 
 `isBackend` is `isBackendX` (the backend's text, its last conjunct the commit invariant) at today's (plain)
-`cmtInv`; `isBackend … md` is `isBackendX` at the mode's (`cmtInvM`: `cmtInv` or `cmtInvK`), the mode defaulting
+`cmtInv`; `isBackend … md` is `isBackendX` at the mode's (`cmtInvM`: `cmtInv` or `cmtInvKc`), the mode defaulting
 to `plain`, so that every spec stating `isBackend γ P W Pk b` is the plain one and a spec generic in the mode binds
 `md`. **The default is to be retired** once every backend user is in
 crash mode (the clean end state): the mode is then the one the opens choose. -/
@@ -1914,10 +1915,12 @@ abbrev kbStepK (KB : Data → Data → IProp GF) : Prop :=
 
 /-- **The backend's mode** (G1): `plain` (today's: `dbHalf` in the commit invariant), or `crash i0 KB`: bbolt's
 crash record of the file `i0` holds the half, with the client's payload `KB Dl Dn`: timeless (the invariant's
-content is opened under a later), with its step law, at the program's later credits (the crash laws'). -/
+content is opened under a later), with its step law, at the program's later credits (the crash laws'); and the
+name `γt` of the token that closes the commit invariant on its crashed side (`cmtInvKc`; K-10: the generation's
+crash handler holds it, the caller chooses the name). -/
 inductive BMode (hlc : HasLC) (GF : BundledGFunctors) where
   | plain : BMode hlc GF
-  | crash (i0 : Fs.Ino) (KB : Data → Data → IProp GF) (hlc_eq : hlc = HasLC.hasLC)
+  | crash (i0 : Fs.Ino) (KB : Data → Data → IProp GF) (γt : GName) (hlc_eq : hlc = HasLC.hasLC)
       (hKBt : ∀ Dl Dn, Timeless (KB Dl Dn)) (hKB : kbStepK KB) : BMode hlc GF
 
 /-- **The commit invariant's content in crash mode**: the record at the committed data `Dc` (fallback `Dl`) with
@@ -1930,19 +1933,22 @@ def cmtBodyK (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino) (KB : D
     (bStopped γ ∗ ((∃ Dl Dn : Data, dbCrashKeep γ.db i0 Dl Dn ∗ KB Dl Dn) ∨
       (recTok γ ∗ ∃ Dl Dn : Data, KB Dl Dn))))
 
-/-- **The commit invariant in crash mode**. -/
-def cmtInvK (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino) (KB : Data → Data → IProp GF) :
-    IProp GF :=
-  inv cmtN (cmtBodyK γ P W Pk i0 KB)
+/-- **The commit invariant in crash mode** (K-10, 2026-12-03): the content, or the crashed side `crashed ∗ token γt`
+(`srvKeepInv`'s P4-4 option 1): the generation's crash handler, which holds `token γt`, takes the content and closes
+the invariant on the crashed side; every opener in the generation refutes that side with `notCrashed` (the commit
+points through bbolt's crash-aware updates, `ncAU true`; the ghost steps as `|NC=>` updates). -/
+def cmtInvKc (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino) (KB : Data → Data → IProp GF)
+    (γt : GName) : IProp GF :=
+  inv cmtN iprop(cmtBodyK γ P W Pk i0 KB ∨ (crashed ∗ token γt))
 
-instance cmtInvK_persistent (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino)
-    (KB : Data → Data → IProp GF) : Persistent (cmtInvK (GF := GF) γ P W Pk i0 KB) := by
-  unfold cmtInvK; infer_instance
+instance cmtInvKc_persistent (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino)
+    (KB : Data → Data → IProp GF) (γt : GName) : Persistent (cmtInvKc (GF := GF) γ P W Pk i0 KB γt) := by
+  unfold cmtInvKc; infer_instance
 
 /-- **The commit invariant in the mode `md`** (G1). -/
 def cmtInvM (γ : BNames) (P : BParams) (W Pk : IProp GF) : BMode hlc GF → IProp GF
   | .plain => cmtInv γ P W Pk
-  | .crash i0 KB _ _ _ => cmtInvK γ P W Pk i0 KB
+  | .crash i0 KB γt _ _ _ => cmtInvKc γ P W Pk i0 KB γt
 
 instance cmtInvM_persistent (γ : BNames) (P : BParams) (W Pk : IProp GF) (md : BMode hlc GF) :
     Persistent (cmtInvM γ P W Pk md) := by
@@ -1951,7 +1957,7 @@ instance cmtInvM_persistent (γ : BNames) (P : BParams) (W Pk : IProp GF) (md : 
 /-- (G1 (β)) **The mode's tag**: `none` plain, the file `i0` in crash mode. -/
 def BMode.tagOf : BMode hlc GF → Option Fs.Ino
   | .plain => none
-  | .crash i0 _ _ _ _ => some i0
+  | .crash i0 _ _ _ _ _ => some i0
 
 /-- **What a stopping commit hands out at the mode tag `t`** (G1 (β): the tag, not the mode): the commit invariant's half at the closed data
 (plain: `Close` closes bbolt with it), or the record's token (crash: the record stays in the invariant, `Close`
@@ -2001,7 +2007,7 @@ instance isBackendX_persistent (γ : BNames) (P : BParams) (W Pk : IProp GF) (b 
 /-- `b` is a backend with parameters `P`, ghost names `γ`, the client's batch-lock resources
 `W` (the lock holder's) and `Pk` (the hooks') (persistent): `isBackendX` at the (plain) commit invariant.
 (G1, 2026-11-28: the text moved to `isBackendX`, whose last conjunct is the commit invariant `C`, so that the
-crash mode is the same predicate at `cmtInvK`: the mode `md`, default `plain`.) -/
+crash mode is the same predicate at `cmtInvKc`: the mode `md`, default `plain`.) -/
 def isBackend (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) : IProp GF :=
   isBackendX γ P W Pk b iprop(∃ md : BMode hlc GF, cmtInvM γ P W Pk md ∗ bModeTag γ md.tagOf)
 
