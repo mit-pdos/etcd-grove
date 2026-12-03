@@ -228,7 +228,9 @@ def bootstrapCrashContract.recover (cfg : go_etcd_io.etcd.server.v3.config.Serve
   iprop(□ ∀ (σ : StorContents) (Hs : WalHist) (i : w64) (D : backend.Data) (j : w64) (Ls : List EntryModel)
       (Ds : backend.Data) (M : GMap Loc MemStorNamesRec) (R' : IProp GF) (a : WalA GF),
     ⌜uint.nat i < σ.b ∧ uint.nat j = σ.b ∧
-      backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName go_etcd_io.etcd.server.v3.storage.schema.ciKeyBytes = encMeta i ∧
+      -- (G14, bootstrap restart S5, 2026-12-03, the coordinator's decision) the old backend's meta keys at its stored
+      -- term (see the docstring): `bootstrapBackend` opens it, and reads its pair, before the recovery replaces it
+      metaIs D (i, metaTermOf D) ∧
       walReadFacts σ ∧ γ.cl.bootLen ≤ σ.commit ∧
       -- (B4, bootstrap restart S5, 2026-12-03) as case 1's
       (σ.b = 0 → σ.base.term' = W64 0) ∧
@@ -251,6 +253,8 @@ def bootstrapCrashContract.recover (cfg : go_etcd_io.etcd.server.v3.config.Serve
       M = ∅ ∧
       -- (B2, bootstrap restart S5, 2026-12-03) as case 1's
       threadBound GF ≤ backend.rdPoolN⌝ -∗
+    -- (G14) the old backend's stored term is the committed term of its stored index (as case 1's at `D`)
+    (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) -∗
     (∃ (γk : KVNames) (A : List EntryModel) (u : Bool),
       ⌜γk.c0 = W64 0 ∧ imageRestAt γk γ.boot j Ls Ds ∧ imageStOk (kvModel γk A) (crevOf γk A)⌝ ∗
       mvcc.api.mvccImage Ds (kvModel γk A) (crevOf γk A) u) -∗
@@ -347,7 +351,18 @@ non-empty (`0 < γ.cl.bootLen`): with `bootLen ≤ σ.commit` it makes the files
 `wal.Unsaved` need to answer `true` and not-unsaved (files at commit `0` may be blank, and then `Exist` answers
 `false`: `walFilesFactsC_not_blank`). True of every reachable state: each cluster boots with at least one member, and
 `srvRaftLogInv_bootLen_pos` derives it from the server's raft invariant, which the crash image's producer holds. (The
-second case needs no such conjunct: `i < σ.b ≤ σ.commit` makes the commit positive.) -/
+second case needs no such conjunct: `i < σ.b ≤ σ.commit` makes the commit positive.)
+
+(G14, bootstrap restart S5, 2026-12-03, the coordinator's decision; until then the second case was false of Go) The
+second case takes the old backend's meta keys at its stored term (`metaIs D (i, metaTermOf D)`, in place of the
+consistent index alone, `dget D meta consistent_index = encMeta i`, which it implies) and its stored pair committed or
+its index `0` (`⌜i = 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)`, as the first case's at `D`). `bootstrapBackend` opens the old
+backend before `recoverSnapshot` replaces it: `OpenBackend` with the consistent index's hooks (whose batch-lock
+resource keeps the pair, `metaTMR`), and "restore consistentIndex" reads the stored pair through
+`schema.UnsafeReadConsistentIndex` (`schema/cindex.go:39-51`), whose `binary.BigEndian.Uint64` panics on a `term`
+value shorter than 8 bytes. With only the consistent index, a `D` at `i ≠ 0` with such a term value met the case and
+panicked. Reachable images carry both: the crash image's producer (`srvCrashImageAt`) has `imageRestAt … i … D`
+(hence `metaIs`, `imageRestAt_metaIs`) and its pair row `⌜i = 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)`. -/
 def bootstrapCrashContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
     (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) : IProp GF :=
   iprop(bootstrapCrashContract.kept cfg U γ id N dir ∗ bootstrapCrashContract.recover cfg U γ id N dir)

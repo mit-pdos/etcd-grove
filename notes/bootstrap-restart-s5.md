@@ -163,7 +163,35 @@ Proof gaps (no statement change):
 
 (Before/after of each contract change: written as each lands.)
 
-### G14 (found 2026-12-03, eleventh session): case 2 holds nothing of the old backend's meta term and pair (reported, not changed)
+### G14 applied (2026-12-03, twelfth session; the coordinator's decision) and the contract assembled
+
+- `bootstrapCrashContract.recover` (`InvCrashImage.lean`), the second case only. Before: pure premise `⌜uint.nat i < σ.b ∧
+  uint.nat j = σ.b ∧ backend.dget D meta ciKeyBytes = encMeta i ∧ walReadFacts σ ∧ …⌝ -∗ (image at j, Ls, Ds) -∗ (⌜j = 0⌝ ∨
+  srvCIPair γ.cl j (metaTermOf Ds)) -∗ {{…}}`. After: `⌜uint.nat i < σ.b ∧ uint.nat j = σ.b ∧ metaIs D (i, metaTermOf D) ∧
+  walReadFacts σ ∧ …⌝ -∗ (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) -∗ (image at j, Ls, Ds) -∗ (⌜j = 0⌝ ∨ …) -∗ {{…}}`
+  (`metaIs D (i, _)` implies the old conjunct, `.1`; the new wand mirrors case 1's at `D`, placed before the image as in
+  the core's statement). Docstring paragraph (G14): the Go path (`OpenBackend` with the hooks, `UnsafeReadConsistentIndex`'s
+  `binary.BigEndian.Uint64` on a short `term` value) and that reachable images carry both (`srvCrashImageAt`'s `imageRestAt`,
+  `imageRestAt_metaIs`, and its pair row).
+- **A false statement found and fixed** (the same class as AR-11): as stated, the second case promised a safe run on a `D`
+  at `i ≠ 0` whose `term` value is shorter than 8 bytes, where Go panics. **In no trust base**: `bootstrapCrashContract.law`
+  is an `abbrev` with no users (no axiom, no `sorry`, no baseline entry), and the contract is otherwise only
+  `NewServer.specC`'s premise `#HbootC`, so no proved result rested on the false case.
+- The core's second case (`bootstrap.specRestartRecoverAt`) unchanged (its docstring now says the contract carries G14's two
+  premises). Users of the contract: `bootstrapCrashContract_persistent` (unchanged proof), `CrashInterim`'s law (unchanged
+  text), `NewServer.specC` (unchanged).
+- Assembly (`Spec/.../bootstrapRestartBranch.lean`): `bootstrapCrashContract.recover_of_core` (from
+  `bootstrap.specRestartRecoverT`, as `kept_of_core`), `bootstrapCrashContract_of_core : [ReceiptBoundLe GF (2^60)] →
+  specRestartBranchT → specRestartRecoverT → (the law's premises) → isPkgInit etcdserver ⊢ bootstrapCrashContract …`, and
+  `bootstrap.specCrashContract : Prop` (the law's statement with `isPkgInit` for `emp`, `∀ [ReceiptBoundLe …]` inside);
+  proved by `bootstrap.wp_proofCrashContract` (`Proof/.../bootstrapRestartBranch.lean`) over the core's two cases.
+- Server Link (`etc/link-lean-first-server.txt`): `etcdserver_bootstrap+CrashContract: etcdserver_bootstrap+RestartBranchT
+  etcdserver_bootstrap+RestartRecoverT`, giving `wp_bootstrapCrashContract [MemStorReg GF] : bootstrap.specCrashContract`,
+  a linked result resting on `h_tornObl` and the decided pending entries (`h_touchExisting`, `h_walExistFiles`,
+  `h_walUnsavedFiles`, `h_walReopenSrv`, `bootstrapWALFromSnapshot`, `bootstrapWalDirWriteable`, `bootClusterRowsR`,
+  `bootClusterImageR`, `ConfState.String`, and the Link's earlier pending entries).
+
+### G14 (found 2026-12-03, eleventh session): case 2 holds nothing of the old backend's meta term and pair (reported; applied in the twelfth session, above)
 
 `bootstrapBackend.spec`'s restart arm (and `specRestartAt Fw`) takes, for the data `D` the backend's name holds,
 `metaIs D m0` (the consistent index **and** the term key at `m0`) and `⌜m0.1 = 0⌝ ∨ □ srvCIPair cl m0.1 m0.2`,

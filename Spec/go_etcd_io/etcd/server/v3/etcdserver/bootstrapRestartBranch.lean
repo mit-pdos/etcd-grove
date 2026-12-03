@@ -94,11 +94,12 @@ for a form `Fw` of the WAL's files, as `bootstrap.specRestartBranchAt` for the f
 (`bootstrapBackend.specRestartAt Fw`) takes its recovery arm (`recoverSnapshot` opens `<j>.snap.db` in place of the
 backend), the rest at `(σ, j, Ls, Ds)`.
 
-The statement is the crash contract's second case, word for word, with `srvFilesRTA`'s files at `Fw` and the interim
-law's premises on the raft names (as the first case's core), and **two premises beyond the contract's (G14,
-reported)**: the old backend's meta keys well formed at the stored term (`metaIs D (i, metaTermOf D)`, which implies
-the contract's `dget … ciKeyBytes = encMeta i`) and its stored pair committed or its index `0` (`⌜i = 0⌝ ∨ srvCIPair
-γ.cl i (metaTermOf D)`). `bootstrapBackend` opens the old backend before `recoverSnapshot` replaces it, and its spec
+The statement is the crash contract's second case, with `srvFilesRTA`'s files at `Fw` and the interim law's premises
+on the raft names (as the first case's core), and G14's two premises (written when G14 was reported; the contract's
+second case has carried them since G14's decision, 2026-12-03, twelfth session): the old backend's meta keys well
+formed at the stored term (`metaIs D (i, metaTermOf D)`, here a separate premise beside the consistent index
+`dget … ciKeyBytes = encMeta i` it implies; `bootstrapCrashContract.recover_of_core` passes `.1`) and its stored pair
+committed or its index `0` (`⌜i = 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)`, the contract's wand at the same place). `bootstrapBackend` opens the old backend before `recoverSnapshot` replaces it, and its spec
 takes both for the data it opens (the open's hooks keep `metaTMR`, and `UnsafeReadConsistentIndex` panics on a term
 value shorter than 8 bytes); the contract's second case gives only the consistent index of `D`. The crash image has
 both (`srvCrashImageAt`: `imageRestAt … i … D` and its pair row). No `0 < γ.cl.bootLen` (G13): `i < σ.b ≤ σ.commit`
@@ -114,7 +115,7 @@ abbrev bootstrap.specRestartRecoverAt (Fw : WalA GF → w64 → w64 → StorCont
     ps ≠ [] → ps.Nodup → W64 0 ∉ ps → id ∈ ps → srvBootLogOk ps γ.boot →
     id = bootGo.id cfg U → bootGo.idRaftOk cfg U →
     (∀ f ∈ ps, ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs = some (dir f)) →
-    -- (G14, eleventh session; reported, see the docstring) the old backend's meta keys at its stored term
+    -- (G14, eleventh session; the contract's since its decision) the old backend's meta keys at its stored term
     metaIs D (i, metaTermOf D) →
     -- the crash contract's second case
     uint.nat i < σ.b ∧ uint.nat j = σ.b ∧
@@ -166,8 +167,8 @@ crash contract's files (`walFilesRT`): for the deployment's names (the interim l
 premises), from the package's initialization (as `bootstrap.specRestart`) and `[ReceiptBoundLe GF (2 ^ 60)]` (A3).
 The contract's G13 conjunct (`0 < γ.cl.bootLen`) is the core's extra premise; `srvFilesRTA` unfolds to the core's
 files at `walFilesRT`. With the server link's `wp_bootstrapRestartBranchT` (over `bootstrapBackend.tornObl`), this is
-the first case of `bootstrapCrashContract`; the second (`bootstrapCrashContract.recover`) waits for G14
-(`notes/bootstrap-restart-s5.md`). -/
+the first case of `bootstrapCrashContract`; the second is `bootstrapCrashContract.recover_of_core`, both
+`bootstrapCrashContract_of_core` (`notes/bootstrap-restart-s5.md`). -/
 theorem bootstrapCrashContract.kept_of_core [ReceiptBoundLe GF (2 ^ 60)]
     (h : bootstrap.specRestartBranchT (GF := GF) (hG := hG))
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
@@ -188,6 +189,74 @@ theorem bootstrapCrashContract.kept_of_core [ReceiptBoundLe GF (2 ^ 60)]
   ihave Hc := hc $$ Hpkg
   unfold srvFilesRTA
   iexact Hc
+
+/-- (bootstrap restart S5, 2026-12-03, twelfth session) **The crash contract's second case from the core** at the crash
+contract's files (`walFilesRT`), as `bootstrapCrashContract.kept_of_core` for the first: the contract's G14 conjunct
+`metaIs D (i, metaTermOf D)` is the core's separate premise (and its `.1` the core's consistent-index conjunct), the
+contract's G14 wand the core's. With the server link's `wp_bootstrapRestartRecoverT` (over
+`bootstrapBackend.tornObl`), this is the second case of `bootstrapCrashContract`. -/
+theorem bootstrapCrashContract.recover_of_core [ReceiptBoundLe GF (2 ^ 60)]
+    (h : bootstrap.specRestartRecoverT (GF := GF) (hG := hG))
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
+    (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) (ps : List w64)
+    (Hvs : γ.vs = ps) (Hvsb : γ.vs = bootGo.ps U cfg.InitialClusterToken')
+    (Hpsne : ps ≠ []) (Hpsnd : ps.Nodup) (Hps0 : W64 0 ∉ ps) (Hidps : id ∈ ps) (Hlog : srvBootLogOk ps γ.boot)
+    (Hid : id = bootGo.id cfg U) (HidOk : bootGo.idRaftOk cfg U)
+    (Hdir : ∀ f ∈ ps, ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs = some (dir f)) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ⊢
+      bootstrapCrashContract.recover cfg U γ id N dir := by
+  iintro #Hpkg
+  unfold bootstrapCrashContract.recover
+  imodintro
+  iintro %σ %Hs %i %D %j %Ls %Ds %M %R' %a %Hp
+  obtain ⟨h1, h2, hmeta, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18⟩ := Hp
+  have hc := h cfg U γ id N dir ps σ Hs i D j Ls Ds M R' a walFilesRT_opens Hvs Hvsb Hpsne Hpsnd Hps0 Hidps Hlog
+    Hid HidOk Hdir hmeta
+    ⟨h1, h2, hmeta.1, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18⟩
+  ihave Hc := hc $$ Hpkg
+  unfold srvFilesRTA
+  iexact Hc
+
+/-- (bootstrap restart S5, 2026-12-03, twelfth session) **The crash contract from the core**, both cases: for the
+deployment's names (the interim law `bootstrapCrashContract.law`'s premises), from the package's initialization and
+`[ReceiptBoundLe GF (2 ^ 60)]` (A3), over the core's two cases at the crash contract's files (`walFilesRT`). The
+server's link proves the two from `bootstrapBackend.tornObl` (`wp_bootstrapRestartBranchT`,
+`wp_bootstrapRestartRecoverT`) and links this as `wp_bootstrapCrashContract` (`bootstrap.specCrashContract`). -/
+theorem bootstrapCrashContract_of_core [ReceiptBoundLe GF (2 ^ 60)]
+    (hk : bootstrap.specRestartBranchT (GF := GF) (hG := hG))
+    (hr : bootstrap.specRestartRecoverT (GF := GF) (hG := hG))
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
+    (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) (ps : List w64)
+    (Hvs : γ.vs = ps) (Hvsb : γ.vs = bootGo.ps U cfg.InitialClusterToken')
+    (Hpsne : ps ≠ []) (Hpsnd : ps.Nodup) (Hps0 : W64 0 ∉ ps) (Hidps : id ∈ ps) (Hlog : srvBootLogOk ps γ.boot)
+    (Hid : id = bootGo.id cfg U) (HidOk : bootGo.idRaftOk cfg U)
+    (Hdir : ∀ f ∈ ps, ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs = some (dir f)) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ⊢
+      bootstrapCrashContract cfg U γ id N dir := by
+  iintro #Hpkg
+  unfold bootstrapCrashContract
+  ihave Hk := (bootstrapCrashContract.kept_of_core hk cfg U γ id N dir ps Hvs Hvsb Hpsne Hpsnd Hps0 Hidps Hlog Hid
+    HidOk Hdir) $$ Hpkg
+  ihave Hr := (bootstrapCrashContract.recover_of_core hr cfg U γ id N dir ps Hvs Hvsb Hpsne Hpsnd Hps0 Hidps Hlog Hid
+    HidOk Hdir) $$ Hpkg
+  isplitl [Hk]
+  · iexact Hk
+  · iexact Hr
+
+/-- (bootstrap restart S5, 2026-12-03, twelfth session) **The crash contract, as the server's link proves it**
+(`wp_bootstrapCrashContract`, from `bootstrap.wp_proofCrashContract` over the core's two cases at `walFilesRT`): for
+every deployment's names satisfying the interim law `bootstrapCrashContract.law`'s premises, `bootstrapCrashContract`
+from the package's initialization (the law's statement with `isPkgInit` in place of `emp`, and
+`[ReceiptBoundLe GF (2 ^ 60)]`). -/
+abbrev bootstrap.specCrashContract : Prop :=
+  ∀ [ReceiptBoundLe GF (2 ^ 60)] (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
+    (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) (ps : List w64),
+    γ.vs = ps → γ.vs = bootGo.ps U cfg.InitialClusterToken' →
+    ps ≠ [] → ps.Nodup → W64 0 ∉ ps → id ∈ ps → srvBootLogOk ps γ.boot →
+    id = bootGo.id cfg U → bootGo.idRaftOk cfg U →
+    (∀ f ∈ ps, ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs = some (dir f)) →
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ⊢
+      bootstrapCrashContract cfg U γ id N dir
 
 end spec
 

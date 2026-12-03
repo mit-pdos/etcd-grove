@@ -1179,6 +1179,15 @@ theorem bootstrap.wp_proofRestartRecoverT
     bootstrap.specRestartRecoverT (GF := GF) (hG := hG) :=
   bootstrap.wp_proofRestartRecoverAt walFilesRT hTouch hSnap hEx hUn hBack hWD hBW hClus hStor hImg hFin hBCS hGI hGT hCSS hRaft hReo hRows hClose hMemberDir hWALDir hPDT hNRT hBytes hWarn hInfo hUint hUint64 hStr hInt hErr hWrap
 
+/-- (bootstrap restart S5, 2026-12-03, twelfth session) **The crash contract from the core's two cases** at the crash
+contract's files (`walFilesRT`): `bootstrapCrashContract_of_core`, stated as `bootstrap.specCrashContract` for the
+server's link (`wp_bootstrapCrashContract`, over `wp_bootstrapRestartBranchT` and `wp_bootstrapRestartRecoverT`). -/
+theorem bootstrap.wp_proofCrashContract
+    (hk : bootstrap.specRestartBranchT (GF := GF) (hG := hG))
+    (hr : bootstrap.specRestartRecoverT (GF := GF) (hG := hG)) :
+    bootstrap.specCrashContract (GF := GF) (hG := hG) := by
+  intro _ cfg U γ id N dir ps Hvs Hvsb Hpsne Hpsnd Hps0 Hidps Hlog Hid HidOk Hdir
+  exact bootstrapCrashContract_of_core hk hr cfg U γ id N dir ps Hvs Hvsb Hpsne Hpsnd Hps0 Hidps Hlog Hid HidOk Hdir
 
 end proof
 
