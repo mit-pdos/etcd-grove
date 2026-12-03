@@ -619,7 +619,7 @@ theorem bootstrap.wp_proofRestartBranchAt (Fw : WalA GF → w64 → w64 → Stor
   icases bootRaftBuiltR_fresh M _ _ _ _ _ $$ HMc Hraft with ⟨%hM, HMc, Hraft⟩
   ihave Hok := bootRestart.okR hReo hRows cfg γ id N dir σ Hs i L D M _ _ (bootstrappedStorage.mk bkl bwl) bk
     (bootstrappedWAL.mk cfg.Logger' true w hp esl bk.snapshot' mp) bc bv γA cil d cid cc.model ps a (basePair σ) σr
-    qp Hadir' Hrf hM ⟨Hpsne, Hpsnd, Hps0, Hidps, Hvs, Hlog⟩ hsort (restMem_dir γ.boot L ps dir Hst Hdir) Hbcid Hbcrm
+    qp Hadir' Hrf Hia Hca hM ⟨Hpsne, Hpsnd, Hps0, Hidps, Hvs, Hlog⟩ hsort (restMem_dir γ.boot L ps dir Hst Hdir) Hbcid Hbcrm
     hcs HbD (by rw [Hm0eq]) $$ [«$r0» Hs Hbk Hbw Hc Hr Hreo Harea Hraft Hrauth Hdone Hrows Hnew]
   · iframe «$r0» Hs Hbk Hbw Hc Hr Hreo Harea Hraft Hrauth Hdone Hrows Hnew; iframe Hss
     ipureintro; exact Htr
@@ -1102,7 +1102,7 @@ theorem bootstrap.wp_proofRestartRecoverAt (Fw : WalA GF → w64 → w64 → Sto
   icases bootRaftBuiltR_fresh M _ _ _ _ _ $$ HMc Hraft with ⟨%hM, HMc, Hraft⟩
   ihave Hok := bootRestart.okR hReo hRows cfg γ id N dir σ Hs σ.base.index' Ls Ds M _ _ (bootstrappedStorage.mk bkl bwl) bk
     (bootstrappedWAL.mk cfg.Logger' true w hp esl bk.snapshot' mp) bc bv γA cil d cid cc.model ps a (basePair σ) σr
-    qp Hadir' Hrf hM ⟨Hpsne, Hpsnd, Hps0, Hidps, Hvs, Hlog⟩ hsort (restMem_dir γ.boot Ls ps dir Hst Hdir) Hbcid Hbcrm
+    qp Hadir' Hrf Hia Hca hM ⟨Hpsne, Hpsnd, Hps0, Hidps, Hvs, Hlog⟩ hsort (restMem_dir γ.boot Ls ps dir Hst Hdir) Hbcid Hbcrm
     hcs HbD (by rw [Hm0eq]) $$ [«$r0» Hs Hbk Hbw Hc Hr Hreo Harea Hraft Hrauth Hdone Hrows Hnew]
   · iframe «$r0» Hs Hbk Hbw Hc Hr Hreo Harea Hraft Hrauth Hdone Hrows Hnew; iframe Hss
     ipureintro; exact Htr

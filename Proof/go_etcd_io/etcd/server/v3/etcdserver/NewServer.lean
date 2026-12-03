@@ -572,7 +572,8 @@ theorem NewServer.wp_proofGAtA_keeps (on cmp : Bool)
   -- are not used yet: R2b-1's stage 4)
   -- (P5, 2026-11-25: until then the WAL's durability allocated here, `wal.bootOk_start`) the opened
   -- WAL's fresh records, for the crash-aware durability `bootstrappedRaft.newRaftNode` allocates
-  icases wal.bootOk_startK _ _ _ _ $$ Hwal with ⟨%hw, %Hhw, Hwrec, -, Hwalo, Hwmeta, Hwpurge, %HwDir, Hwct, %Hwgeo⟩
+  icases wal.bootOk_startK _ _ _ _ $$ Hwal with ⟨%hw, %Hhw, Hwrec, -, Hwalo, Hwmeta, Hwpurge, %HwDir, Hwct, %Hwgeo,
+    Hwarea⟩
   -- (CS-6, 2026-12-02) the WAL area's keep (`srvWalKeep`): the open share's area facts with the crash token
   ihave Hwk := storage_walOpen_keep (GF := GF) hw 1 $$ [Hwalo Hwct]
   · iframe Hwalo Hwct
@@ -2216,7 +2217,7 @@ theorem NewServer.wp_proofGAtA_keeps (on cmp : Bool)
       · iright; iexact HrdC
   ihave HStopK : srvStop.keep (GF := GF) s cfg
       (({ kv := interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #ws, γ := γm, γs := E₀.γs, Nx := srvApi.kvNx ρ.rd on, Pk := fun _ => batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P), f := hook, RD := RD, γrev := E₀.γrev, authMode := M, FS := srvFS s, ciC := srvCiC γA cil, RO := srvRestOwnH M d.γB bc.cl' (srvObjsOn alst astl lp bc.cl' d.be), RW := srvRestRWH d.γB (srvObjsOn alst astl lp bc.cl' d.be), γbe := γbe, Cp := kvCpOk ρ.rd.kv, BkTie := srvBkTie ({ d with cm := true } : mvcc.KBReal), cmp := E₀.cmp, cret := ρ.rd.kv.cret, lm := ρ.rd.kv.lm, γlt := γlt, Wt := srvApi.winTok γwt, stq := (1 : Qp).half.half } : apply.AEnv GF) : apply.AEnv GF)
-      γrn γk $$ [Hrsc Hrauth Hmsmeta Hlstop HrdKeep HcpK]
+      γrn γk $$ [Hrsc Hrauth Hmsmeta Hlstop HrdKeep HcpK Hwarea]
   · iapply srvStop.keep_intro
     iframe Hrsc
     isplitr
@@ -2247,10 +2248,13 @@ theorem NewServer.wp_proofGAtA_keeps (on cmp : Bool)
       iframe Hcell
       iapply memStorCells_empty
     iframe DataDirS DedicatedWALDirS
-    iexists rvr.raftNodeConfig'.storage'
-    iframe storageC
-    ipureintro
-    rw [Hrnν]; exact HwDir
+    isplitr [Hwarea]
+    · iexists rvr.raftNodeConfig'.storage'
+      iframe storageC
+      ipureintro
+      rw [Hrnν]; exact HwDir
+    -- (AR-10 graceful rows, 2026-12-03) the WAL area's share (`wal.bootOk_startK`'s), at the wrapper's WAL
+    rw [Hrnν]; iexact Hwarea
   -- (revoke-open, 2026-11-06) the revocation's inner pool: `srvRevokePoolN` of `leadTimeMu`'s rest
   -- and of the auth store's stock of tickets (`authRdN`'s `2 ^ 28`), paired, at level 1
   icases replicate_takeN _ srvRevokePoolN _ (by

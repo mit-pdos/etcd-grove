@@ -155,6 +155,18 @@ theorem srvFilesCH_A (dd : GoString) (id : w64) (σ : StorContents) (Hs : WalHis
   · iintro ⟨%a, ⟨%cid, Hd, Hw⟩, Hb⟩
     iframe Hb; iexists a, cid; iframe Hd Hw
 
+/-- (AR-10 graceful rows, 2026-12-03) **A pure fact of `srvFilesCH`, of `srvFilesCHA` at its area** (kept): for the
+`srvFilesCH` fact lemmas (`srvFilesCH_idxLe`, ...) at a named area. -/
+theorem srvFilesCHA_pure {φ : Prop} (dd : GoString) (id : w64) (σ : StorContents) (Hs : WalHist)
+    (D : backend.Data) (a : WalA GF) (h : srvFilesCH (GF := GF) dd id σ Hs D ⊢ ⌜φ⌝) :
+    srvFilesCHA (GF := GF) dd id σ Hs D a ⊢ srvFilesCHA dd id σ Hs D a ∗ ⌜φ⌝ := by
+  have h1 : srvFilesCHA (GF := GF) dd id σ Hs D a ⊢ ⌜φ⌝ := by
+    iintro H
+    iapply h
+    iapply (srvFilesCH_A dd id σ Hs D).2
+    iexists a; iexact H
+  exact persistent_entails_left h1
+
 /-- (bootstrap restart S5, 2026-12-03, G1/G2: `notes/bootstrap-restart-s5.md`) **`srvFilesCHA` with the restart's
 files nothing purged and not torn** (`walFilesR`, `OpenWalDefs.lean`: `d.cut = 0` and `□ (walTornI a.dir i -∗ False)`
 of `walFilesC`'s own incarnation `i` and durable state `d`). Those two facts are about `walFilesC`'s existential
@@ -357,7 +369,10 @@ def srvDiskImageAt (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) (S 
     memStorCells M ∗
     -- (item 3, 2026-11-28, approved by coordinator-E on #50 22:57:17Z) the files at their history `Hs`,
     -- and its dangling snapshot records valid snapshots of the cluster (`walDanglingValid`)
-    (∃ Hs : WalHist, srvFilesCH dd id σ Hs D ∗ walDanglingValid γ.cl (γ.snapLoc id) Hs) ∗
+    -- (AR-10 graceful rows, 2026-12-03; etcd-grove-03's form, coordinator-E #50 7392699907) at a named WAL
+    -- area `a`, with the area's share (the stopped WAL's, `srvStop.imagePart`'s), which the restart lends `bootstrap`
+    (∃ (Hs : WalHist) (a : WalA GF), srvFilesCHA dd id σ Hs D a ∗ (∃ qp, walAreaHeld a qp) ∗
+      walDanglingValid γ.cl (γ.snapLoc id) Hs) ∗
     -- (restart S6a, (b′)) the member's snapshot directory: the invariant its first start allocated
     -- (at raft's names for the member, its images' certificate the cluster's auth mode's), and the
     -- member's removal counter, at most one past the image's index; (S6a-2) the invariant's
@@ -958,7 +973,7 @@ it, the bootstrap log being non-empty (`bootPremiseR`'s members, `ps ≠ []`). -
 def bootstrapRestartContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
     (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) : IProp GF :=
   iprop((□ ∀ (σ : StorContents) (Hs : WalHist) (i : w64) (L : List EntryModel) (D : backend.Data)
-      (M : GMap Loc MemStorNamesRec),
+      (M : GMap Loc MemStorNamesRec) (a : WalA GF),
     ⌜σ.b ≤ uint.nat i ∧ uint.nat i ≤ σ.commit ∧ γ.cl.bootLen ≤ uint.nat i ∧
       bootCfgOk cfg ∧ cfg.ForceNewCluster' = false ∧ cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' ∧
       -- (2026-11-03, the final whole-`bootOk` review's M1) bbolt opens the backend file (else
@@ -999,7 +1014,9 @@ def bootstrapRestartContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
         -- (S5, 2026-11-18: no longer also the opaque `pathOwn` of the backend path, the claim on
         -- its name being `srvFiles`' file's)
         -- (row 3, 2026-11-28) at the files' history `Hs` (F1: its reader's fold's commit-le, in `walFilesC`)
-        srvFilesCH cfg.DataDir' id σ Hs D ∗
+        -- (AR-10 graceful rows, option A, 2026-12-03; coordinator-E #50 7392699907) at a named WAL area `a`,
+        -- with the area's share (lent to `bootstrap`; `bootOkR`'s `wal.restartOk` holds it at the reopened WAL)
+        srvFilesCHA cfg.DataDir' id σ Hs D a ∗ (∃ qp, walAreaHeld a qp) ∗
         -- (B2, bootstrap restart S5, 2026-12-03) the boot thread's token, lent for the backend pool's read
         -- (`buildConfStateFromV3store`) and given back
         threadTok }}
@@ -1012,7 +1029,7 @@ def bootstrapRestartContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
   -- `storage.snapHeld` with the taker's `R'` (returned on success), so that only `OpenSnapshotBackend`'s
   -- proof opens the token: a public opener with `ReleaseSnapDBs.wp_proof` refuted the seal
   (□ ∀ (σ : StorContents) (Hs : WalHist) (i : w64) (D : backend.Data) (j : w64) (Ls : List EntryModel)
-      (Ds : backend.Data) (M : GMap Loc MemStorNamesRec) (R' : IProp GF),
+      (Ds : backend.Data) (M : GMap Loc MemStorNamesRec) (R' : IProp GF) (a : WalA GF),
     ⌜uint.nat i < σ.b ∧ uint.nat j = σ.b ∧
       backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName go_etcd_io.etcd.server.v3.storage.schema.ciKeyBytes = encMeta i ∧
       walReadFacts σ ∧ γ.cl.bootLen ≤ σ.commit ∧
@@ -1036,7 +1053,8 @@ def bootstrapRestartContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
         (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
         ⌜EtcdVerifyOff (GF := GF)⌝ ∗
         bootCfgRO cfg U ∗ memStorRegAuth M ∗
-        srvFilesCH cfg.DataDir' id σ Hs D ∗
+        -- (AR-10 graceful rows, option A) as case 1's
+        srvFilesCHA cfg.DataDir' id σ Hs D a ∗ (∃ qp, walAreaHeld a qp) ∗
         storage.snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') j) Ds R' ∗ threadTok }}
       (App (Val (@! bootstrap)) (Val #cfg))
     {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); threadTok ∗
