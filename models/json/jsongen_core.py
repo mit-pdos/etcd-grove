@@ -264,14 +264,25 @@ WHERE THE CLAIM STOPS (documented deviations, outside "behaves as encoding/json"
     once and a slice's header once, so such a method (or a writer it releases) can see a
     difference (notes/axiom-review/jsongen-reads.md, F1 and F2). The real decoder grows a target
     slice in place (`reflect.Value.Grow`, `SetLen`); the codec stores the decoded slice at its end
-    (F3). Without such a method nothing orders a concurrent write between the reads, which then
-    races with the real encoder's too. To check it for a set of roots: the methods concerned are
-    exactly those the generated file calls (`.MarshalJSON()` and `.UnmarshalJSON(` in it:
-    `Schema.menc`, `Schema.mdec`; a type without one is not concerned). Each must read and write
-    only its receiver (a value receiver is a copy, a pointer receiver the field itself), its
-    argument, and memory the value being encoded or decoded does not reach; and it must not
-    synchronize (lock, channel, atomic, WaitGroup, a call that does) with a goroutine that writes
-    or reads that value.
+    (F3). Without such a method nothing inside the call orders a concurrent write between the
+    reads, so the write races with the real encoder's too. The real library's own synchronization
+    (its sync.Pool of encoders and its type cache) happens at the call's start and end, and it can
+    hide a race there that the codec reports: the codec is the stricter side. To check it for a set
+    of roots: the methods concerned are those the generated file calls (`.MarshalJSON()` and
+    `.UnmarshalJSON(` in it: `Schema.menc`, `Schema.mdec`; a type without one is not concerned),
+    with the `Is`/`Unwrap` methods of the errors they return. Each method (with everything it calls;
+    for a promoted method, the embedded type's declaration) must: as a MarshalJSON, write no memory
+    the value being encoded reaches, its pointer receiver's pointee included (it may alias a field
+    the codec has already copied; reading is free); as an UnmarshalJSON, read and write only its
+    argument and its receiver and what only the receiver reaches. Each must also return only
+    errors whose `Is` and `Unwrap` methods, if any, only return or compare stored values. Real
+    encoding/json calls `errors.Is(err, errors.ErrUnsupported)` on a method's error
+    (`v2/errors.go`:315-320); the codec does not. And it must not synchronize (lock, channel,
+    atomic, WaitGroup, a call that does) with a goroutine that, directly or through others, writes
+    or reads that value. A method that calls encoding/json or fmt, which synchronize through
+    sync.Pool and sync.Map (go-vsr's `log.Logs`), meets this when no other goroutine writes the
+    value being encoded, or reads the value being decoded, while Marshal or Unmarshal runs
+    (notes/axiom-review/jsongen-reads-rereview.md, A-C).
   - only the API the encoding/json model covers (`models/encoding/json`, its doc): Marshal,
     Unmarshal, Valid, Encoder.Encode, Decoder.Decode and their companions; MarshalIndent, Indent,
     Compact, HTMLEscape, Token-level decoding and DisallowUnknownFields are stuck there.
