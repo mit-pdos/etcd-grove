@@ -88,7 +88,7 @@ theorem quepaxa_robust : quepaxa_robust.spec := by
       haveI : ThreadBoundLe remoteGF (2 ^ 30) := ⟨by unfold quepaxaThreads at hT; exact hT⟩
       haveI : hyp.PbSpecs remoteGF :=
         ⟨EtcdGrove.proto.MarshalPb.wp_proof, EtcdGrove.proto.UnmarshalPb.wp_proof,
-          msg.pbClientBatchC_codecOk_linked⟩
+          _root_.Perennial.pbClientBatchC_codecOk_linked⟩
       haveI : hyp.RandHyp remoteGF := ⟨math.rand.Seed.wp_proof⟩
       haveI : hyp.UtcHyp remoteGF := ⟨hyp.time.Time.UTC.wp_proof⟩
       haveI : hyp.SortHyp remoteGF := ⟨hyp.sort.Ints.wp_proof⟩
