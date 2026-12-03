@@ -43682,6 +43682,67 @@ registered decoder defined" (its "`PbCodecOk` at `HardState` is not attempted").
 - **Left.** Carriers for the types with message fields (`Message`, recursive; `walpb.Snapshot`'s `snapHidden`; QuePaxa's
   `cbHidden`), with the cached-call restriction of the section above.
 
+## The protobuf boundary's stage S4.3 batch A: more etcd gRPC message types by S4.1's recipe (2026-12-03 · #37 S4.3 · branch `pb37-s43a/2026-12-03`, helper pb37-h-s43a)
+
+Continues stage S4.1 (above). Six more types (seven with `DeleteRangeResponse`, below) get `PbTypeC`/`PbOwned` instances with `PbCodecOk` and `PbOwnedOk`
+proved and closed over their methods' proofs (`Pb<T>CodecOkLinked.lean`, `#print axioms`: Lean's only): the flat
+`CompactionRequest` (`pbCompactReqC`), `LeaseGrantRequest` (`pbLeaseGrantReqC`), `LeaseRevokeRequest`
+(`pbLeaseRevokeReqC`), `DeleteRangeRequest` (`pbDelRangeReqC`), and the one-sub-message `CompactionResponse`
+(`pbCompactRespC`), `LeaseRevokeResponse` (`pbLeaseRevokeRespC`). None registered in `pbModelOf`; nothing of
+grpc's touched. The schemas of the batch's ten types are generated (`TYPES_ETCD`, `PbSchemaEtcd.lean`).
+
+- **Review F1 of S4.1 fixed**: `putRespTree` ignored its argument (every model stored as `Header = PrevKv = nil`),
+  so `PbModelC.Sat` at `pbPutRespM` was false at any model with a sub-message, and a grpc wire type built from it
+  would have said that the bytes encode the empty response. Now each present sub-message is a pointer to its own
+  store (`hdrTree`, `optHdrTree` beside `ResponseHeader`'s carrier, `kvTree`, `optKvTree` beside `KeyValue`'s);
+  the new types' trees are the same shape. A tree stores no unknown fields (a literal cannot set them), so `Sat`
+  at a model with unknown fields stays false (the model is the content, uf included, as `PutResponse`'s): the
+  registration step (S5) decides whether `Sat` must hold there.
+- **Review F2 fixed**: `etc/gen-pbschema.py --print-dump` prints one JSON object (target name to its pbdesc dump),
+  which `--dump` reads back; `--dump` of one raw dump needs `--target raft|etcd`; `--target` selects one target.
+- **Model = content** for the new flat types too (as `PutResponse`'s, not `PutRequest`'s separate getter model):
+  `wire m bs := <t>DecodeC bs = some m`, `modelOf := id`. A client that wants the getter view projects.
+- **The flat types are generated** from `PutRequest`'s files by a field-list templater (the helper's scratch
+  `genflat.py`; field kinds `bytes`, `int64`/`uint64`, `bool`): the wire file (content, records, encoder, size,
+  decoder, round trip, size bound, merge), the objects (carrier, frozen, owned, decoded), the ten method specs and
+  proofs, `CodecOk`, `Linked`. What needed fixing in the templates beyond `PutRequest`'s text: a single field
+  (no `++` to simplify, one-element patterns), several `int64` fields (the encoding length's case split per field;
+  a zero field's `if` already rewritten by an earlier field's simp), and pure goals `iframe` already closes.
+  The per-schema lemmas (`lenF_ok`, ...) are generated per type (`<t>LenF_ok`), the schema-free ones (`lenF`,
+  `lenSize`, `uint_nat_eq_zero`) shared from `PbPutRequestWire.lean`.
+- **The one-sub-message responses** are `PutResponse`'s files with `PrevKv` removed (`CompactionResponse`), then
+  renamed (`LeaseRevokeResponse`): owned/fresh objects take one sub-message pointer (`ph`), the sub-witness is
+  `hdrFresh` alone. `PutResponse`'s schema-free helpers (`optHdr`, `hdrFz`, `optHdrFz`, `optHdrDec`, `optLenSize`,
+  `varintSize_add_le`, `optLenSize_le`, ...) are imported, not copied, and `ResponseHeader`'s linked method
+  proofs are reused from `PbPutResponseCodecOkLinked.lean` (a linking module importing a linking module).
+- **The size-cache argument** (`etc/cachedsize-allow.txt`): S4.1's, unchanged; the new specs listed with it.
+- **Skipped**: `LeaseGrantResponse` (its `error` is a proto3 `string`: protobuf-go validates UTF-8 on marshal and
+  unmarshal, so `marshals` is not `True` and the decoder fails on invalid UTF-8; `pbcodec`'s `AppendString`,
+  `ValidString`, `ValidUTF8` have no specs, and `ValidUTF8` reaches `unicode/utf8.Valid`: a new shape).
+- **Skipped**: `RangeRequest` (13 fields: the recipe's per-field case splits, in the size and append proofs and
+  the wire lemmas, are exponential, 2^13 paths; it needs the joined-branch shape of `raftpb.Message`'s encoder
+  proofs (`wp_join`, a size part per field), and its two `int32` enums are a scalar kind the templater lacks:
+  sign-extended to 64-bit varints on the wire, truncated to 32 bits by the decoder).
+- **Repeated message fields: `DeleteRangeResponse` closed** (`pbDelRangeRespC`, `pbDelRangeRespO`; `PbCodecOk` and
+  `PbOwnedOk` proved, `PbDeleteRangeResponseCodecOkLinked.lean`). The content holds the elements' contents in order
+  (`prevKvs : List KvC`); the encoder writes one record per element (`kvRepF`, `kvRec`, `kvRepSize`, shared from
+  `PbDeleteRangeResponseWire.lean`), the decoder appends a fresh element per record (`consumeMessageSliceInfo`: an
+  element decoded from its record alone, unlike a singular field's merge). Frozen and owned messages hold the slice's
+  element pointers `↦□`/at a fraction and every element frozen (`[∗list] p;k ∈ ps;ks, kvRoC p k`); the carrier
+  holds their frozen fields (`kvFz`, timeless; `kvsFz_agree`); the decoded message owns the slice with its capacity
+  and every element whole (`kvDecSt`), frozen element by element (`kvsDec_freeze`). The witness collects every
+  element's (`delRangeRespSubFresh`). `Size`/`Append` loop over the elements as `raftpb.ConfChangeV2`'s
+  (`PbEncLoop.lean`: `rangeIdx_lt`, `sizeStep`); `Append`'s per-element size check passes because the element's size
+  is exact (uncached, or under its witness). Two Lean notes: `PbEncLoop.lean` brings raft's `optLenSize` into scope
+  (write `EtcdPb.optLenSize`, as `EtcdPb.lenSize` after pb37-msgcar); a loop invariant's `wp_for` after
+  `iStructNamed` needs the struct's `"_" ∷ True` hypothesis cleared first (`irename`/`iclear`, as grpc's
+  `createHeaderFields`).
+- **`RangeResponse` not closed**: its wire model (round trip, size bound) and objects are in (`PbRangeResponseWire.lean`,
+  `PbRangeResponse.lean`, built); its method proofs, adapted from `DeleteRangeResponse`'s (the loop before two scalars
+  instead of after one), are parked in the helper's scratch (`pb37-h-s43a/rangeresp-wip/`): the `PbModelSize` proof
+  ran over 15 minutes without finishing (two theorems of 32 tail branches each, after the loop), so it needs
+  `wp_join` on the scalars (as `raftpb.Message`'s) before it is worth building.
+
 ## walpb's `snapHidden` as raft's `pbMsg`; `walpb.Snapshot`'s encoder methods; its registered decoder defined, `snapEncC_ok` a theorem (2026-12-03 · #37 S3d · branch `pb37-snaphid/2026-12-03`, helper pb37-h-snaphid)
 
 **2026-12-03 · accepted** (the pb37 lead's brief; coordinator-E's condition for reshaping raft's `pbMsg`, #37
