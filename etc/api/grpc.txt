@@ -17,6 +17,9 @@ root google_golang_org.grpc
 
 ## The root package: the per-function specs, and the vocabulary they are written in
 importable Spec.google_golang_org.grpc.*
+# ... but the server transport's specs (#81 S3.2 stage A) are internal: they are written in the sealed
+# per-connection invariant (`InvGrpcSrvConn`, over the call library) and only grpc's own `Serve` proof uses them
+internal ^Spec\.google_golang_org\.grpc\.(serverTransport(Stream)?__\w+|newServerTransport|contextErr|appendHeaderFieldsFromMD)$
 importable Proof.google_golang_org.grpc.InvGrpcBase
 importable Proof.google_golang_org.grpc.InvGrpcCall
 # the service table, the address facts (sealed) and their laws

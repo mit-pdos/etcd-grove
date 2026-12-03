@@ -455,7 +455,7 @@ theorem wp_handleProposeRequest (γ : QNames) (c : QConf) (k : Nat) (p : Loc) (m
   wp_apply chan.wp_make2 (V := Loc) (W64 c.n) as %rch %γr ⟨#Hrch, %Hcap, Hroc⟩
   · ipureintro; rw [Hcn.1]; omega
   wp_apply context.wp_Background
-  wp_apply context.wp_WithTimeout_Background as %ctx %γctx %cancel %dl ⟨#Hcancel, #Hctx, #Hfrom⟩
+  wp_apply context.wp_WithTimeout_Background as %ctx %γctx %cancel %dl ⟨#Hcancel, #Hctx, #Hfrom, -⟩
   ihave #Hoc := EtcdGrove.metadata.outgoingCtxOkC_bgFrom ctx $$ Hfrom
   ihave #Hom := EtcdGrove.metadata.outMD_bgFrom ctx $$ Hfrom
   ihave #Hcok := EtcdGrove.ctxOk_of_isContext ctx _ $$ [$Hctx $Hoc]
