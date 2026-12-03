@@ -134,10 +134,30 @@ func (e *enc) result(r Result) {
 	e.str(r.Val)
 	e.u64(uint64(len(r.Pairs)))
 	for _, p := range r.Pairs {
-		e.str(p.Key)
-		e.bool1(p.Bucket)
-		e.str(p.Val)
+		e.pair(p)
 	}
+	e.u64(uint64(len(r.Dump)))
+	for _, en := range r.Dump {
+		e.u64(uint64(len(en.Path)))
+		for _, p := range en.Path {
+			e.str(p)
+		}
+		e.pair(en.Pair)
+	}
+}
+
+func (e *enc) pair(p Pair) {
+	e.str(p.Key)
+	e.bool1(p.Bucket)
+	e.str(p.Val)
+}
+
+func (d *dec) pair() Pair {
+	var p Pair
+	p.Key = d.str()
+	p.Bucket = d.bool1()
+	p.Val = d.str()
+	return p
 }
 
 func (d *dec) result() Result {
@@ -147,11 +167,17 @@ func (d *dec) result() Result {
 	r.Val = d.str()
 	n := d.u64()
 	for i := uint64(0); i < n && d.ok; i++ {
-		var p Pair
-		p.Key = d.str()
-		p.Bucket = d.bool1()
-		p.Val = d.str()
-		r.Pairs = append(r.Pairs, p)
+		r.Pairs = append(r.Pairs, d.pair())
+	}
+	m := d.u64()
+	for i := uint64(0); i < m && d.ok; i++ {
+		var en Entry
+		k := d.u64()
+		for j := uint64(0); j < k && d.ok; j++ {
+			en.Path = append(en.Path, d.str())
+		}
+		en.Pair = d.pair()
+		r.Dump = append(r.Dump, en)
 	}
 	return r
 }

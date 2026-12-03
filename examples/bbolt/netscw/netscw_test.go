@@ -17,7 +17,7 @@ import (
 
 // The tests run every machine's program as a process of the test binary itself: NETSCW_PROC set,
 // the arguments ROLE ADDRESS DIR. Role "server" runs Server; role "check" runs Check's rounds
-// (checkRound, as Check does), printing a summary of each round's history (what the deployment
+// (checkRound, as Check does: the same loop), printing a summary of each round's history (what the deployment
 // test reads); the roles "broken-*" run a broken server (broken_test.go).
 func TestMain(m *testing.M) {
 	if os.Getenv("NETSCW_PROC") == "" {
@@ -39,9 +39,11 @@ func TestMain(m *testing.M) {
 			os.Exit(3)
 		}
 		w := bufio.NewWriter(os.Stdout)
-		for r := uint64(0); ; r++ {
-			s := summarize(checkRound(d, r))
-			fmt.Fprintf(w, "round %d: %s\n", r, s)
+		r := round{start: emptyTree()}
+		for i := 0; ; i++ {
+			var ops []porcupine.Operation
+			r, ops = checkRound(d, r)
+			fmt.Fprintf(w, "round %d: %s\n", i, summarize(ops))
 			w.Flush()
 		}
 	default:
@@ -173,7 +175,8 @@ func TestWellFormed(t *testing.T) {
 // TestModel checks the model against bbolt itself, in this process, with no network: random
 // transactions of the checker's generator, one after the other (as a linearization orders them),
 // each run on a bbolt database and by runTxn on the model's, with the same results and ends, and
-// databases that stay equal (a read of the whole database after every transaction). So a
+// databases that stay equal (a read of the whole database after every transaction, which a dump
+// rebuilds: what a round's audit relies on). So a
 // deployment's panic is a failure of strict serializability or durability, not a gap between the
 // model and bbolt's API.
 func TestModel(t *testing.T) {
@@ -183,14 +186,13 @@ func TestModel(t *testing.T) {
 	}
 	defer db.Close()
 	model := emptyTree()
-	prefix := roundPrefix(7)
 	var seen []string
 	kinds := map[byte]int{}
 	errs := map[byte]int{}
 	for n := 0; n < 3000; n++ {
 		txn := Txn{Writable: rand.Intn(2) == 0, Commit: rand.Intn(2) == 0}
 		for k := rand.Intn(6); k > 0; k-- {
-			txn.Ops = append(txn.Ops, randomOp(prefix, seen))
+			txn.Ops = append(txn.Ops, randomOp(seen))
 		}
 		tx, err := db.Begin(txn.Writable)
 		if err != nil {
@@ -218,12 +220,15 @@ func TestModel(t *testing.T) {
 			t.Fatalf("transaction %d %+v: bbolt %+v end %d, model %+v end %d", n, txn, rs, end, want, wantEnd)
 		}
 		model = next
-		if got := dump(t, db); !sameTree(got, model) {
+		if got := dbTree(t, db); !sameTree(got, model) {
 			t.Fatalf("after transaction %d the databases differ", n)
+		}
+		if !sameTree(treeOf(dump(model, nil)), model) {
+			t.Fatalf("after transaction %d the model's dump does not rebuild it", n)
 		}
 	}
 	t.Logf("operations by kind %v, results by code %v", kinds, errs)
-	for k := byte(0); k <= opDeleteBucket; k++ {
+	for k := byte(0); k <= opDump; k++ {
 		if kinds[k] == 0 {
 			t.Errorf("no operation of kind %d", k)
 		}
@@ -236,8 +241,8 @@ func TestModel(t *testing.T) {
 	}
 }
 
-// dump is db's whole contents, as a model tree.
-func dump(t *testing.T, db *bolt.DB) *tree {
+// dbTree is db's whole contents, as a model tree.
+func dbTree(t *testing.T, db *bolt.DB) *tree {
 	root := emptyTree()
 	var walk func(b *bolt.Bucket, into *tree)
 	walk = func(b *bolt.Bucket, into *tree) {
@@ -275,24 +280,18 @@ func window() time.Duration {
 	return 40 * time.Second
 }
 
-// TestDeployment runs the deployment for real, for the window (non-vacuity of the top-level
-// theorem): the server on a machine of its own, crashed at random (SIGKILL, then its files synced,
-// or, where dm-flakey disks can be made, at random a power loss of its disk) and restarted; the
-// checker on another, its rounds' summaries in its log; in the namespace mode, network faults
-// (partitions, delays, losses) between them. It passes if no machine's program exits by itself (a
-// panic, which the theorem excludes) and the run exercised what the checker is for: commits, of
-// sessions too; rollbacks; a read-only transaction open across a commit; values on overflow pages,
-// written and read back; operations' errors; scans; an unknown outcome; the server's crashes and
-// restarts while the checker ran.
-func TestDeployment(t *testing.T) {
-	if robust.RerunTest(t, "TestDeployment", "10m", testing.Short(), nil) {
-		return
-	}
+// deploy runs the deployment for real, for the window, with the server's machine running role
+// ("server", or a broken one): the server on a machine of its own, crashed at random (SIGKILL, then its
+// files synced, or, where dm-flakey disks can be made, at random a power loss of its disk) and
+// restarted; the checker on another, its rounds' summaries in its log; in the namespace mode, network
+// faults (partitions, delays, losses) between them. It returns the run's first failure (a machine's
+// program exiting by itself), the summaries' total and their number, and the crash mode.
+func deploy(t *testing.T, role string) (error, summary, int, *robust.Run, string) {
 	n, err := robust.NewNetworkOrLocal(robust.NetnsAvailable() == nil, "nsw")
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer n.Close()
+	t.Cleanup(n.Close)
 	srvM, err := n.AddMachine("server")
 	if err != nil {
 		t.Fatal(err)
@@ -320,18 +319,17 @@ func TestDeployment(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer r.Stop()
-	g := r.NewGroup()
-	srv, err := g.Add("server", srvM)
-	if err != nil {
-		t.Fatal(err)
-	}
-	srv.Args = []string{"server", addr, srv.Dir}
-	if err := g.Start(); err != nil {
-		t.Fatal(err)
-	}
-	// the checker: never crashed; it must not exit (Check never returns)
+	t.Cleanup(r.Stop)
+	// the checker first: never crashed; it must not exit (Check never returns), and it waits for the
+	// server (its dials are tried again). Started before the server's disk is made and mounted: a
+	// process started by ip netns exec gets a copy of the mounts there are then (the work directory's
+	// mount is private, so a later umount does not reach the copy), and its copy of the disk's mount
+	// would keep the file system, and its page cache, through a power loss
+	// (notes/robustness.md, "Power losses and the machines' mount namespaces").
 	logPath := filepath.Join(work, "check.log")
+	if k := os.Getenv("NETSCW_KEEP_LOG"); k != "" {
+		logPath = k
+	}
 	lf, err := os.Create(logPath)
 	if err != nil {
 		t.Fatal(err)
@@ -341,6 +339,15 @@ func TestDeployment(t *testing.T) {
 		r.Fail(fmt.Errorf("the checker exited (%v); its log:\n%s", err, robust.Tail(logPath, 30)))
 	})
 	if err != nil {
+		t.Fatal(err)
+	}
+	g := r.NewGroup()
+	srv, err := g.Add("server", srvM)
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv.Args = []string{role, addr, srv.Dir}
+	if err := g.Start(); err != nil {
 		t.Fatal(err)
 	}
 	stop := make(chan struct{})
@@ -357,9 +364,6 @@ func TestDeployment(t *testing.T) {
 	<-faults
 	failure := r.Err()
 	cli.Kill()
-	if failure != nil {
-		t.Fatal(failure)
-	}
 
 	var total summary
 	rounds := 0
@@ -379,8 +383,24 @@ func TestDeployment(t *testing.T) {
 			}
 		}
 	}
-	t.Logf("crash mode %s, namespaces %v: %s; %s; %d rounds checked: %s", crash, n.Namespaces(), r.Stats.String(),
-		r.NetStats(), rounds, total)
+	return failure, total, rounds, r, fmt.Sprintf("crash mode %s, namespaces %v", crash, n.Namespaces())
+}
+
+// TestDeployment runs the deployment (deploy) with the real server, for the window (non-vacuity of
+// the top-level theorem). It passes if no machine's program exits by itself (a panic, which the
+// theorem excludes) and the run exercised what the checker is for: commits, of sessions too;
+// rollbacks; a read-only session's refused commit; a read-only session open across a commit; values on
+// overflow pages, written and read back; operations' errors; scans; an unknown outcome; the server's
+// crashes and restarts while the checker ran.
+func TestDeployment(t *testing.T) {
+	if robust.RerunTest(t, "TestDeployment", "10m", testing.Short(), keepLogEnv()) {
+		return
+	}
+	failure, total, rounds, r, mode := deploy(t, "server")
+	if failure != nil {
+		t.Fatal(failure)
+	}
+	t.Logf("%s: %s; %s; %d rounds checked: %s", mode, r.Stats.String(), r.NetStats(), rounds, total)
 	restarts := r.Stats.Restarts.Load()
 	for _, c := range []struct {
 		what string
@@ -403,4 +423,13 @@ func TestDeployment(t *testing.T) {
 			t.Errorf("the run had no %s", c.what)
 		}
 	}
+}
+
+// keepLogEnv passes NETSCW_KEEP_LOG (a path the checker's log is written to, kept after the test)
+// to a test RerunTest runs again.
+func keepLogEnv() []string {
+	if k := os.Getenv("NETSCW_KEEP_LOG"); k != "" {
+		return []string{"NETSCW_KEEP_LOG=" + k}
+	}
+	return nil
 }

@@ -15,9 +15,11 @@
 // per transaction: one-shot transactions (db.Update, db.View) of random operations, and
 // interactive sessions (db.Begin, then operations, then Commit or Rollback, each a round trip),
 // so that read transactions stay open while writers commit and the writer's lock is held across
-// round trips. The operations: Get, Put, Delete, a conditional Put, a cursor's range scan (forward
-// or backward), creating and deleting buckets at any depth (top-level ones included), on a few
-// names, with values of random sizes up to several pages (overflow pages).
+// round trips. The operations (model.go): Get, Put, Delete, a conditional Put, a cursor's range
+// scan (forward or backward), a dump by ForEach, creating and deleting buckets at any depth
+// (top-level ones included), on a few names, with values of random sizes up to several pages
+// (overflow pages). It checks in rounds (Check): each round's history, from the database the
+// previous round's audit read, by porcupine against bbolt's model.
 package netscw
 
 import "github.com/mit-pdos/etcd-grove/examples/lib/scw"

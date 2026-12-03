@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mit-pdos/etcd-grove/examples/lib/robust"
 	bolt "go.etcd.io/bbolt"
 )
 
@@ -24,9 +25,15 @@ var errLose = errors.New("netscw test: lose the update")
 //   - "lose": a writable transaction is rolled back but answered as committed (an acknowledged
 //     commit lost);
 //   - "split": a one-shot Update runs each operation in a transaction of its own (not atomic), and a
-//     session's operations each in one too (so its reads are not of one moment).
+//     session's operations each in one too (so its reads are not of one moment);
+//   - "nosync": the real server over a database opened with NoSync (a commit is acknowledged before
+//     it is durable: a power loss loses it).
 func brokenServer(d Deployment, mode string) {
-	db, err := bolt.Open(filepath.Join(d.Dir, "db"), 0o600, nil)
+	var opts *bolt.Options
+	if mode == "nosync" {
+		opts = &bolt.Options{NoSync: true}
+	}
+	db, err := bolt.Open(filepath.Join(d.Dir, "db"), 0o600, opts)
 	if err != nil {
 		return
 	}
@@ -36,7 +43,12 @@ func brokenServer(d Deployment, mode string) {
 	}
 	for {
 		c, err := l.Accept()
-		if err == nil {
+		if err != nil {
+			continue
+		}
+		if mode == "nosync" {
+			go serve(db, c)
+		} else {
 			go serveBroken(db, c, mode)
 		}
 	}
@@ -242,4 +254,23 @@ func tail(s string) string {
 		lines = lines[len(lines)-30:]
 	}
 	return strings.Join(lines, "\n")
+}
+
+// TestDeploymentNoSync shows that the durability check has teeth: the deployment (deploy) with a
+// server whose database skips fsync (NoSync), under power losses of its disk, makes the checker
+// panic within the window (a round's acknowledged commit lost by a power loss, then not read back).
+// It needs dm-flakey disks (root): it is skipped without them.
+func TestDeploymentNoSync(t *testing.T) {
+	if robust.RerunTest(t, "TestDeploymentNoSync", "10m", testing.Short(), keepLogEnv()) {
+		return
+	}
+	if robust.NetnsAvailable() != nil || robust.PowerAvailable() != nil {
+		t.Skip("no namespaces or no dm-flakey disks: no power loss")
+	}
+	failure, total, rounds, r, mode := deploy(t, "broken-nosync")
+	t.Logf("%s: %s; %d rounds checked: %s", mode, r.Stats.String(), rounds, total)
+	if failure == nil || !strings.Contains(failure.Error(), panicMsg) {
+		t.Fatalf("the checker did not panic against a NoSync server under power losses (%v)", failure)
+	}
+	t.Logf("the checker panicked, as it should, after %d power losses", r.Stats.PowerLosses.Load())
 }

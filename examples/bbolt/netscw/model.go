@@ -13,6 +13,7 @@ const (
 	opCreateBucket                // CreateBucket(Key)
 	opCreateIfMissing             // CreateBucketIfNotExists(Key)
 	opDeleteBucket                // DeleteBucket(Key)
+	opDump                        // every entry below the bucket, by ForEach (nested buckets recursively)
 )
 
 // Op is one operation of a transaction.
@@ -50,13 +51,21 @@ type Pair struct {
 	Val    string
 }
 
+// Entry is an entry a dump visits: its bucket's path below the dumped bucket, and the entry.
+type Entry struct {
+	Path []string
+	Pair Pair
+}
+
 // Result is an operation's result: its code; for Get, whether the key holds a value and the value;
-// for CondPut, whether it wrote (Found); for a scan, the entries in the scan's order.
+// for CondPut, whether it wrote (Found); for a scan, the entries in the scan's order; for a dump, the
+// entries below the bucket, each bucket's in key order, a nested bucket's after its own entry.
 type Result struct {
 	Code  byte
 	Found bool
 	Val   string
 	Pairs []Pair
+	Dump  []Entry
 }
 
 // Txn is a porcupine operation's input: a transaction, read-write (Writable) or read-only, its
@@ -167,6 +176,39 @@ func onKey(k byte) bool {
 	return k == opGet || k == opPut || k == opDelete || k == opCondPut
 }
 
+// dump is the entries below b (path: b's path below the dumped bucket), in a dump's order.
+func dump(b *tree, path []string) []Entry {
+	var es []Entry
+	for _, k := range sortedNames(b) {
+		kid, isBucket := b.kids[k]
+		es = append(es, Entry{Path: path, Pair: Pair{Key: k, Bucket: isBucket, Val: b.vals[k]}})
+		if isBucket {
+			sub := append(append([]string{}, path...), k)
+			es = append(es, dump(kid, sub)...)
+		}
+	}
+	return es
+}
+
+// treeOf is the tree whose dump is es (a dump's result).
+func treeOf(es []Entry) *tree {
+	t := emptyTree()
+	for _, e := range es {
+		b, ok := lookup(t, e.Path)
+		if !ok {
+			continue
+		}
+		nb := copyTree(b)
+		if e.Pair.Bucket {
+			nb.kids[e.Pair.Key] = emptyTree()
+		} else {
+			nb.vals[e.Pair.Key] = e.Pair.Val
+		}
+		t = replace(t, e.Path, nb)
+	}
+	return t
+}
+
 // apply is the result of op in a transaction (writable or not) whose database is t, and the
 // database after it: bbolt's checks, in bbolt's order.
 func apply(t *tree, writable bool, op Op) (*tree, Result) {
@@ -181,6 +223,8 @@ func apply(t *tree, writable bool, op Op) (*tree, Result) {
 		return t, Result{Found: isVal, Val: v}
 	case opScan:
 		return t, Result{Pairs: scan(b, op)}
+	case opDump:
+		return t, Result{Dump: dump(b, nil)}
 	case opCondPut:
 		if isVal != op.ExpectFound || (isVal && v != op.Expect) {
 			return t, Result{}
@@ -265,8 +309,33 @@ func samePairs(a, b []Pair) bool {
 	return true
 }
 
+func samePath(a, b []string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
+}
+
+func sameDump(a, b []Entry) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if !samePath(a[i].Path, b[i].Path) || a[i].Pair != b[i].Pair {
+			return false
+		}
+	}
+	return true
+}
+
 func sameResult(a, b Result) bool {
-	return a.Code == b.Code && a.Found == b.Found && a.Val == b.Val && samePairs(a.Pairs, b.Pairs)
+	return a.Code == b.Code && a.Found == b.Found && a.Val == b.Val && samePairs(a.Pairs, b.Pairs) &&
+		sameDump(a.Dump, b.Dump)
 }
 
 // allowed says whether got is a result bbolt may give for op where the model gives want: want
@@ -334,8 +403,9 @@ func hashTree(t *tree) uint64 {
 	return h
 }
 
-// Model is bbolt's sequential specification, as a porcupine model whose operations are whole
-// transactions: the state is the database (a tree of buckets, empty at first); a transaction runs
+// modelFrom is bbolt's sequential specification, as a porcupine model whose operations are whole
+// transactions: the state is the database (a tree of buckets, start at first: the database the
+// previous round's audit read); a transaction runs
 // its operations in order (runTxn) and, if it commits, its writes take effect at once. Its outcome,
 // if known, must be the results and end runTxn gives; an unknown outcome may be anything, and the
 // transaction takes effect if it was sent its Commit (if it did not commit after all, porcupine
@@ -345,9 +415,9 @@ func hashTree(t *tree) uint64 {
 // is strictly serializable: every transaction takes effect at one point within its interval (a
 // read-only one sees one moment's database), in an order consistent with real time, and every
 // acknowledged commit stays, through the server's crashes.
-func Model() porcupine.Model {
+func modelFrom(start *tree) porcupine.Model {
 	return porcupine.Model{
-		Init: func() any { return emptyTree() },
+		Init: func() any { return start },
 		Step: func(state, input, output any) (bool, any) {
 			t := state.(*tree)
 			txn := input.(Txn)

@@ -8,35 +8,48 @@ import (
 	"github.com/anishathalye/porcupine"
 )
 
-// Check is the checker's machine. It runs rounds, forever: in each, a random number of clients
-// (any number, at least one), forked at once, each running a random number of random
-// transactions, concurrently; once all of them are done, porcupine checks the round's history
-// against bbolt's model, and Check panics unless the history is linearizable, that is, unless
-// the transactions are strictly serializable and every acknowledged commit survived the server's
-// crashes (Model).
+// Check is the checker's machine. It runs rounds, forever. In each, a random number of clients
+// (any number, at least one), forked at once, run a random number of random transactions each,
+// concurrently; once all of them are done, an audit reads the whole database (a View, tried again
+// until it is answered); then porcupine checks the round's history, the audit included, against
+// bbolt's model started from the database the previous round's audit read (empty before the first
+// round), and Check panics unless the history is linearizable: unless the transactions are
+// strictly serializable and every acknowledged commit, of this round or an earlier one, survived
+// the server's crashes (Model).
 //
-// Each round's transactions name only the round's own top-level buckets (roundPrefix), so a
-// round's history is checked from the empty database: a transaction of an earlier round whose
-// outcome is unknown, which may still commit at any later time, touches none of them.
+// A writable transaction whose outcome is unknown may still commit at any later time (its Commit
+// may be in flight to a server that has not crashed): it stays in every later round's history,
+// pending (called before the round, never answered), so that porcupine may put it anywhere, after
+// the round's audit included (where it does nothing the round sees).
 func Check(d Deployment) {
 	if !WellFormed(d) {
 		return
 	}
-	for r := uint64(0); ; r++ {
-		checkRound(d, r)
+	r := round{start: emptyTree()}
+	for {
+		r, _ = checkRound(d, r)
 	}
 }
 
-// checkRound runs round r's clients, waits for them, and panics unless porcupine accepts their
-// history; it returns the history.
-func checkRound(d Deployment, r uint64) []porcupine.Operation {
+// round is what a round starts from: the database as the previous round's audit read it, and the
+// earlier rounds' writable transactions whose outcome is unknown.
+type round struct {
+	start   *tree
+	pending []Txn
+}
+
+// checkRound runs a round from r: its clients, then the audit; it panics unless porcupine accepts
+// the round's history, and returns what the next round starts from and the history.
+func checkRound(d Deployment, r round) (round, []porcupine.Operation) {
 	h := &history{}
-	prefix := roundPrefix(r)
+	for _, txn := range r.pending {
+		h.add(txn, 0, Outcome{}, never)
+	}
 	var wg sync.WaitGroup
 	for {
 		wg.Add(1)
 		go func() {
-			client(d, h, prefix)
+			client(d, h)
 			wg.Done()
 		}()
 		if rand.Intn(4) == 0 {
@@ -44,20 +57,29 @@ func checkRound(d Deployment, r uint64) []porcupine.Operation {
 		}
 	}
 	wg.Wait()
-	if !porcupine.CheckOperations(Model(), h.ops) {
+	end := audit(d, h)
+	if !porcupine.CheckOperations(modelFrom(r.start), h.ops) {
 		panic("netscw: bbolt's transactions are not strictly serializable, or lost an acknowledged commit")
 	}
-	return h.ops
+	next := round{start: end}
+	for _, o := range h.ops {
+		txn, out := o.Input.(Txn), o.Output.(Outcome)
+		if !out.Known && txn.Writable && txn.Commit {
+			next.pending = append(next.pending, txn)
+		}
+	}
+	return next, h.ops
 }
 
-// roundPrefix is the prefix of round r's top-level bucket names: "R" and r's 8 bytes, big-endian.
-// A name of another round is outside [prefix, prefix+"\xff").
-func roundPrefix(r uint64) string {
-	b := []byte{'R'}
-	for i := 7; i >= 0; i-- {
-		b = append(b, byte(r>>(8*i)))
+// audit reads the whole database by a View of one dump of the root, tried again until it is
+// answered (each try recorded), and returns what it read.
+func audit(d Deployment, h *history) *tree {
+	for {
+		out := oneShot(d, h, Txn{Ops: []Op{{Kind: opDump}}})
+		if out.Known {
+			return treeOf(out.Results[0].Dump)
+		}
 	}
-	return string(b)
 }
 
 // never is the return time of an operation whose outcome is unknown: porcupine may place it
@@ -65,7 +87,7 @@ func roundPrefix(r uint64) string {
 const never = int64(1<<63 - 1)
 
 // history is a round's history: its operations, timed by a logical clock (each reading one more
-// than the one before).
+// than the one before; the earlier rounds' pending transactions are called at 0, before all).
 type history struct {
 	mu    sync.Mutex
 	clock int64
@@ -89,18 +111,18 @@ func (h *history) add(txn Txn, call int64, out Outcome, ret int64) {
 
 // client runs a random number of transactions (at least one), one after the other, each at random
 // one of the four kinds. Its own reads (seen) give the values its conditional Puts expect.
-func client(d Deployment, h *history, prefix string) {
+func client(d Deployment, h *history) {
 	var seen []string
 	for {
 		switch rand.Intn(4) {
 		case 0:
-			oneShot(d, h, prefix, &seen, true) // db.Update
+			randomOneShot(d, h, &seen, true) // db.Update
 		case 1:
-			oneShot(d, h, prefix, &seen, false) // db.View
+			randomOneShot(d, h, &seen, false) // db.View
 		case 2:
-			interactive(d, h, prefix, &seen, true) // db.Begin(true), operations, Commit or Rollback
+			session(d, h, &seen, true) // db.Begin(true), operations, Commit or Rollback
 		default:
-			interactive(d, h, prefix, &seen, false) // db.Begin(false), operations, Commit or Rollback
+			session(d, h, &seen, false) // db.Begin(false), operations, Commit or Rollback
 		}
 		if rand.Intn(8) == 0 {
 			return
@@ -120,6 +142,17 @@ func remember(seen *[]string, r Result) {
 	}
 }
 
+// dial connects to the server, trying again until it answers (while it is down, after a crash): a
+// transaction waits for the server, so a round's transactions go on across the server's restarts.
+func dial(d Deployment) net.Conn {
+	for {
+		c, err := net.DialTimeout("tcp", d.Server, ioTimeout)
+		if err == nil {
+			return c
+		}
+	}
+}
+
 // roundTrip sends the request b on c and reads the answer.
 func roundTrip(c net.Conn, b []byte) (dec, bool) {
 	if !send(c, b) {
@@ -128,21 +161,26 @@ func roundTrip(c net.Conn, b []byte) (dec, bool) {
 	return recv(c)
 }
 
-// oneShot runs a random list of operations (possibly none) as one Update (writable) or one View,
-// over a connection of its own, and records it. If the server is not reached, nothing is sent and
-// nothing recorded; if the answer is not a success, the outcome is unknown.
-func oneShot(d Deployment, h *history, prefix string, seen *[]string, writable bool) {
+// randomOneShot runs a random list of operations (possibly none) as one Update (writable) or one
+// View (oneShot).
+func randomOneShot(d Deployment, h *history, seen *[]string, writable bool) {
 	txn := Txn{Writable: writable, Commit: writable}
 	for rand.Intn(4) != 0 {
-		txn.Ops = append(txn.Ops, randomOp(prefix, *seen))
+		txn.Ops = append(txn.Ops, randomOp(*seen))
 	}
-	c, err := net.DialTimeout("tcp", d.Server, ioTimeout)
-	if err != nil {
-		return
+	out := oneShot(d, h, txn)
+	for _, r := range out.Results {
+		remember(seen, r)
 	}
+}
+
+// oneShot runs txn (an Update if writable, else a View) over a connection of its own, records it
+// and returns its outcome: unknown unless the answer is a success.
+func oneShot(d Deployment, h *history, txn Txn) Outcome {
+	c := dial(d)
 	defer c.Close()
 	var e enc
-	if writable {
+	if txn.Writable {
 		e.byte1(reqUpdate)
 	} else {
 		e.byte1(reqView)
@@ -160,26 +198,22 @@ func oneShot(d Deployment, h *history, prefix string, seen *[]string, writable b
 		rs = append(rs, a.result())
 	}
 	ret := h.now()
-	if !ok || !a.ok || end != codeOK {
+	if !ok || !a.ok || end != codeOK || uint64(len(txn.Ops)) != n {
 		h.add(txn, call, Outcome{}, never)
-		return
+		return Outcome{}
 	}
-	for _, r := range rs {
-		remember(seen, r)
-	}
-	h.add(txn, call, Outcome{Known: true, Results: rs, End: end}, ret)
+	out := Outcome{Known: true, Results: rs, End: end}
+	h.add(txn, call, out, ret)
+	return out
 }
 
-// interactive runs a session over a connection of its own: Begin (writable or read-only), then a
-// random number of random operations, each a round trip, chosen as it goes (a conditional Put may
-// expect a value the session just read), then, at random, Commit or Rollback; and records it. If
-// the server is not reached, nothing is recorded; if any answer is missing, or the end of a
-// writable session that commits is not a success, the outcome is unknown.
-func interactive(d Deployment, h *history, prefix string, seen *[]string, writable bool) {
-	c, err := net.DialTimeout("tcp", d.Server, ioTimeout)
-	if err != nil {
-		return
-	}
+// session runs a session over a connection of its own: Begin (writable or read-only), then a random
+// number of random operations, each a round trip, chosen as it goes (a conditional Put may expect a
+// value the session just read), then, at random, Commit or Rollback; and records it. If any answer
+// is missing, or the end of a writable session that commits is not a success, the outcome is
+// unknown.
+func session(d Deployment, h *history, seen *[]string, writable bool) {
+	c := dial(d)
 	defer c.Close()
 	txn := Txn{Writable: writable, Session: true}
 	call := h.now()
@@ -193,7 +227,7 @@ func interactive(d Deployment, h *history, prefix string, seen *[]string, writab
 	}
 	var rs []Result
 	for rand.Intn(4) != 0 {
-		op := randomOp(prefix, *seen)
+		op := randomOp(*seen)
 		txn.Ops = append(txn.Ops, op)
 		var e enc
 		e.byte1(reqOp)
@@ -230,8 +264,8 @@ func letter() string {
 	return letters[i : i+1]
 }
 
-// name is a random name in a bucket: a letter, or, one time in eight, "" (bbolt refuses it as a key
-// or a bucket's name).
+// name is a random key or bucket name: a letter, or, one time in eight, "" (bbolt refuses it as a
+// key or a bucket's name).
 func name() string {
 	if rand.Intn(8) == 0 {
 		return ""
@@ -239,27 +273,14 @@ func name() string {
 	return letter()
 }
 
-// topName is a random top-level bucket's name of the round: the prefix and a letter, or, one time
-// in eight, "".
-func topName(prefix string) string {
-	if rand.Intn(8) == 0 {
-		return ""
-	}
-	return prefix + letter()
-}
-
-// randomPath is a path of a random length from min to 2: a top-level bucket of the round, then
-// letters.
-func randomPath(prefix string, min int) []string {
+// randomPath is a path of buckets of a random length from min to 2, of letters.
+func randomPath(min int) []string {
 	n := rand.Intn(3)
 	if n < min {
 		n = min
 	}
 	var p []string
-	if n > 0 {
-		p = append(p, prefix+letter())
-	}
-	for i := 1; i < n; i++ {
+	for i := 0; i < n; i++ {
 		p = append(p, letter())
 	}
 	return p
@@ -287,33 +308,15 @@ func randomValue() string {
 	return string(b)
 }
 
-// scanBound is a random bound of a scan at path's bucket: a name; at the root, a name of the
-// round's (prefix and a letter, or "" or "\xff" after the prefix: the round's whole range).
-func scanBound(prefix string, path []string) string {
-	if len(path) > 0 {
-		return name()
-	}
-	ends := []string{"", "\xff"}
-	if rand.Intn(2) == 0 {
-		return prefix + ends[rand.Intn(2)]
-	}
-	return prefix + letter()
-}
-
-// randomOp is a random operation of one of the eight kinds, on a random bucket of the round (a key
-// operation's in a bucket, the others' also at the root), with random names, values and bounds. A
+// randomOp is a random operation of one of the nine kinds, on a random bucket (a key operation's
+// below the root, the others' also at the root), with random names, values and bounds. A
 // conditional Put expects, one time in two, a value from seen (if any), else no value.
-func randomOp(prefix string, seen []string) Op {
-	op := Op{Kind: byte(rand.Intn(8))}
+func randomOp(seen []string) Op {
+	op := Op{Kind: byte(rand.Intn(9)), Key: name()}
 	if onKey(op.Kind) {
-		op.Path = randomPath(prefix, 1)
+		op.Path = randomPath(1)
 	} else {
-		op.Path = randomPath(prefix, 0)
-	}
-	if len(op.Path) == 0 {
-		op.Key = topName(prefix)
-	} else {
-		op.Key = name()
+		op.Path = randomPath(0)
 	}
 	switch op.Kind {
 	case opPut:
@@ -325,11 +328,9 @@ func randomOp(prefix string, seen []string) Op {
 			op.Expect = seen[rand.Intn(len(seen))]
 		}
 	case opScan:
-		// at the root, always bounded by the round's range
-		op.Key = scanBound(prefix, op.Path)
-		op.HasHi = len(op.Path) == 0 || rand.Intn(2) == 0
+		op.HasHi = rand.Intn(2) == 0
 		if op.HasHi {
-			op.Hi = scanBound(prefix, op.Path)
+			op.Hi = name()
 		}
 		op.Reverse = rand.Intn(2) == 0
 	}

@@ -24,6 +24,63 @@ open Iris Iris.BI
 noncomputable section
 namespace github_com.mit_pdos.etcd_grove.examples.bbolt.netscw
 
+namespace round
+section def_
+
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem' : github_com.mit_pdos.etcd_grove.examples.bbolt.netscw.Assumptions]
+
+noncomputable instance round_typed_pointsto :
+    TypedPointsto (GF := GF) github_com.mit_pdos.etcd_grove.examples.bbolt.netscw.round where
+  typedPointstoDef l v dq := iprop(
+    "start" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.bbolt.netscw.round go!"start" l) v.start' dq ∗
+    "pending" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.bbolt.netscw.round go!"pending" l) v.pending' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
+
+noncomputable instance round_into_val_typed :
+    IntoValTypedUnderlying (GF := GF) github_com.mit_pdos.etcd_grove.examples.bbolt.netscw.round github_com.mit_pdos.etcd_grove.examples.bbolt.netscw.round.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance round_access_load_start (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.bbolt.netscw.round) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.bbolt.netscw.round go!"start" l) v.start' dq)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.bbolt.netscw.round go!"start" l) v.start' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance round_access_store_start (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.bbolt.netscw.round) (start' : Loc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.bbolt.netscw.round go!"start" l) v.start' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.bbolt.netscw.round go!"start" l) start' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with start' := start' } : github_com.mit_pdos.etcd_grove.examples.bbolt.netscw.round) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance round_access_load_pending (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.bbolt.netscw.round) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.bbolt.netscw.round go!"pending" l) v.pending' dq)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.bbolt.netscw.round go!"pending" l) v.pending' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance round_access_store_pending (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.bbolt.netscw.round) (pending' : GoSlice) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.bbolt.netscw.round go!"pending" l) v.pending' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.bbolt.netscw.round go!"pending" l) pending' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with pending' := pending' } : github_com.mit_pdos.etcd_grove.examples.bbolt.netscw.round) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+end def_
+end round
+
 namespace history
 section def_
 
@@ -348,6 +405,63 @@ noncomputable instance Pair'_access_store_Val (l : Loc) (v : github_com.mit_pdos
 end def_
 end Pair'
 
+namespace Entry
+section def_
+
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem' : github_com.mit_pdos.etcd_grove.examples.bbolt.netscw.Assumptions]
+
+noncomputable instance Entry_typed_pointsto :
+    TypedPointsto (GF := GF) github_com.mit_pdos.etcd_grove.examples.bbolt.netscw.Entry where
+  typedPointstoDef l v dq := iprop(
+    "Path" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.bbolt.netscw.Entry go!"Path" l) v.Path' dq ∗
+    "Pair" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.bbolt.netscw.Entry go!"Pair" l) v.Pair' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
+
+noncomputable instance Entry_into_val_typed :
+    IntoValTypedUnderlying (GF := GF) github_com.mit_pdos.etcd_grove.examples.bbolt.netscw.Entry github_com.mit_pdos.etcd_grove.examples.bbolt.netscw.Entry.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance Entry_access_load_Path (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.bbolt.netscw.Entry) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.bbolt.netscw.Entry go!"Path" l) v.Path' dq)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.bbolt.netscw.Entry go!"Path" l) v.Path' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Entry_access_store_Path (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.bbolt.netscw.Entry) (Path' : GoSlice) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.bbolt.netscw.Entry go!"Path" l) v.Path' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.bbolt.netscw.Entry go!"Path" l) Path' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Path' := Path' } : github_com.mit_pdos.etcd_grove.examples.bbolt.netscw.Entry) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Entry_access_load_Pair (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.bbolt.netscw.Entry) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.bbolt.netscw.Entry go!"Pair" l) v.Pair' dq)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.bbolt.netscw.Entry go!"Pair" l) v.Pair' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Entry_access_store_Pair (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.bbolt.netscw.Entry) (Pair' : github_com.mit_pdos.etcd_grove.examples.bbolt.netscw.Pair') :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.bbolt.netscw.Entry go!"Pair" l) v.Pair' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.bbolt.netscw.Entry go!"Pair" l) Pair' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Pair' := Pair' } : github_com.mit_pdos.etcd_grove.examples.bbolt.netscw.Entry) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+end def_
+end Entry
+
 namespace Result
 section def_
 
@@ -363,6 +477,7 @@ noncomputable instance Result_typed_pointsto :
     "Found" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.bbolt.netscw.Result go!"Found" l) v.Found' dq ∗
     "Val" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.bbolt.netscw.Result go!"Val" l) v.Val' dq ∗
     "Pairs" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.bbolt.netscw.Result go!"Pairs" l) v.Pairs' dq ∗
+    "Dump" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.bbolt.netscw.Result go!"Dump" l) v.Dump' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
@@ -433,6 +548,22 @@ noncomputable instance Result_access_store_Pairs (l : Loc) (v : github_com.mit_p
       (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.bbolt.netscw.Result go!"Pairs" l) v.Pairs' (DFrac.own 1))
       (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.bbolt.netscw.Result go!"Pairs" l) Pairs' (DFrac.own 1))
       (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Pairs' := Pairs' } : github_com.mit_pdos.etcd_grove.examples.bbolt.netscw.Result) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Result_access_load_Dump (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.bbolt.netscw.Result) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.bbolt.netscw.Result go!"Dump" l) v.Dump' dq)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.bbolt.netscw.Result go!"Dump" l) v.Dump' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Result_access_store_Dump (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.bbolt.netscw.Result) (Dump' : GoSlice) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.bbolt.netscw.Result go!"Dump" l) v.Dump' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.bbolt.netscw.Result go!"Dump" l) Dump' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Dump' := Dump' } : github_com.mit_pdos.etcd_grove.examples.bbolt.netscw.Result) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 

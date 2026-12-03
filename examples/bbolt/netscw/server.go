@@ -91,6 +91,32 @@ func scanCursor(c *bolt.Cursor, op Op) []Pair {
 	return ps
 }
 
+// dumpBucket is the entries below b (path: b's path below the dumped bucket), by ForEach, in key
+// order, each nested bucket's after its own entry.
+func dumpBucket(b *bolt.Bucket, path []string) []Entry {
+	var es []Entry
+	b.ForEach(func(k, v []byte) error {
+		es = append(es, Entry{Path: path, Pair: Pair{Key: string(k), Bucket: v == nil, Val: string(v)}})
+		if v == nil {
+			sub := append(append([]string{}, path...), string(k))
+			es = append(es, dumpBucket(b.Bucket(k), sub)...)
+		}
+		return nil
+	})
+	return es
+}
+
+// dumpRoot is the entries of tx's whole database, by tx.ForEach, as dumpBucket's.
+func dumpRoot(tx *bolt.Tx) []Entry {
+	var es []Entry
+	tx.ForEach(func(name []byte, b *bolt.Bucket) error {
+		es = append(es, Entry{Pair: Pair{Key: string(name), Bucket: true}})
+		es = append(es, dumpBucket(b, []string{string(name)})...)
+		return nil
+	})
+	return es
+}
+
 // runOp runs op in tx and returns its result. Values are never empty (the checker writes none),
 // so a nil value is a nested bucket's or an absent key's.
 func runOp(tx *bolt.Tx, op Op) Result {
@@ -98,6 +124,8 @@ func runOp(tx *bolt.Tx, op Op) Result {
 		switch op.Kind {
 		case opScan:
 			return Result{Pairs: scanCursor(tx.Cursor(), op)}
+		case opDump:
+			return Result{Dump: dumpRoot(tx)}
 		case opCreateBucket:
 			_, err := tx.CreateBucket([]byte(op.Key))
 			return Result{Code: code(err)}
@@ -130,6 +158,8 @@ func runOp(tx *bolt.Tx, op Op) Result {
 		return Result{Code: c, Found: c == codeOK}
 	case opScan:
 		return Result{Pairs: scanCursor(b.Cursor(), op)}
+	case opDump:
+		return Result{Dump: dumpBucket(b, nil)}
 	case opCreateBucket:
 		_, err := b.CreateBucket([]byte(op.Key))
 		return Result{Code: code(err)}
@@ -205,18 +235,18 @@ func serve(db *bolt.DB, c net.Conn) {
 			return
 		}
 		if send(c, e.b) {
-			session(tx, c)
+			serveSession(tx, c)
 		} else {
 			tx.Rollback()
 		}
 	}
 }
 
-// session serves a session's requests on c with its transaction tx until its end: each
+// serveSession serves a session's requests on c with its transaction tx until its end: each
 // operation is run and answered; the end commits (or rolls back) tx and is answered with its
 // code. A read-only transaction's Commit fails (bbolt's ErrTxNotWritable), and it is then
 // rolled back. On any other request, or a failed or idle connection, tx is rolled back.
-func session(tx *bolt.Tx, c net.Conn) {
+func serveSession(tx *bolt.Tx, c net.Conn) {
 	for {
 		d, ok := recv(c)
 		if !ok {
