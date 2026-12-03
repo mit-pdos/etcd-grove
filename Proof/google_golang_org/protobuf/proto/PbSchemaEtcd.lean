@@ -97,6 +97,25 @@ etcdserverpb.ResponseHeader), 2 `kvs` (repeated mvccpb.KeyValue), 3 `more` (opti
 `count` (optional int64). -/
 def EtcdPb.rangeRespSchema : FieldSchema := [(1, [2]), (2, [2]), (3, [0]), (4, [0])]
 
+/-- `etcdserverpb.LeaseTimeToLiveRequest` (`rpc.proto`, proto3): 1 `ID` (optional int64), 2 `keys`
+(optional bool). -/
+def EtcdPb.leaseTTLReqSchema : FieldSchema := [(1, [0]), (2, [0])]
+
+/-- `etcdserverpb.LeaseKeepAliveRequest` (`rpc.proto`, proto3): 1 `ID` (optional int64). -/
+def EtcdPb.leaseKeepAliveReqSchema : FieldSchema := [(1, [0])]
+
+/-- `etcdserverpb.LeaseKeepAliveResponse` (`rpc.proto`, proto3): 1 `header` (optional
+etcdserverpb.ResponseHeader), 2 `ID` (optional int64), 3 `TTL` (optional int64). -/
+def EtcdPb.leaseKeepAliveRespSchema : FieldSchema := [(1, [2]), (2, [0]), (3, [0])]
+
+/-- `etcdserverpb.AuthUserAddResponse` (`rpc.proto`, proto3): 1 `header` (optional
+etcdserverpb.ResponseHeader). -/
+def EtcdPb.authUserAddRespSchema : FieldSchema := [(1, [2])]
+
+/-- `etcdserverpb.AuthRoleAddResponse` (`rpc.proto`, proto3): 1 `header` (optional
+etcdserverpb.ResponseHeader). -/
+def EtcdPb.authRoleAddRespSchema : FieldSchema := [(1, [2])]
+
 -- END etc/gen-pbschema.py
 
 end EtcdGrove
