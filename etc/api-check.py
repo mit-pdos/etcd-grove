@@ -21,6 +21,9 @@ The configuration, one directive per line, `#` comments:
     importable MODULE     a module other directories may import (repeatable; `MODULE.*` for every
                           module below MODULE)
     exempt REGEX          a regex on a file path for the linking files
+    internal REGEX        a regex on a module name: a module it matches is not importable, even
+                          under an `importable MODULE.*` (a package's internal specs, written in its
+                          sealed vocabulary, below a glob of its public ones)
     root MODULE           the Go package's module path below `Spec.`/`Proof.` (for
                           `etc/gen-interface.py --layout`: a spec's name is the file's path below it)
     vocab MODULE          an API module of vocabulary under `Spec/`, not one function's spec (for
@@ -57,8 +60,12 @@ SRC_DIRS = lean_lib_dirs()
 IMPORT = re.compile(r"^(public\s+)?(meta\s+)?import\s+(all\s+)?(\S+)", re.M)
 
 
+INTERNAL = []  # `internal REGEX` directives
+
+
 def load_config(path):
     inside, importable, exempt = [], [], []
+    global INTERNAL
     for line in pathlib.Path(path).read_text().splitlines():
         line = line.split("#", 1)[0].strip()
         if not line:
@@ -71,6 +78,8 @@ def load_config(path):
             importable.append(val)
         elif key == "exempt":
             exempt.append(re.compile(val))
+        elif key == "internal":
+            INTERNAL.append(re.compile(val))
         elif key in ("root", "vocab"):
             pass  # etc/gen-interface.py's (the layout checks)
         else:
@@ -110,6 +119,8 @@ def main():
         return any(r.search(rel) for r in exempt)
 
     def is_importable(m):
+        if any(r.search(m) for r in INTERNAL):
+            return False
         return any(m == i or (i.endswith(".*") and m.startswith(i[:-1])) for i in importable)
 
     listed = sorted(m for m in imports if is_inside(m) and is_importable(m))

@@ -8,6 +8,26 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-03: `context.WithTimeoutBackgroundMd`'s post does not give the context's innermost `*cancelCtx` (`innerCancelCtx`), so no `*valueCtx` built on it can be shown a context (#81, helper ao of the grpc lead)
+
+- **Spec.** `Spec/context/WithTimeoutBackgroundMd.lean` (a theorem, `Proof/context/WithTimeoutBackgroundMd.lean`, over
+  Perennial's `wp_WithTimeout_Background`). Proved callers: `client.wp_WithTimeout_bgMd`
+  (`Proof/go_etcd_io/etcd/client/v3/TimeoutCtx.lean`), and through it the `reqCtx`s of authwork, authlease and
+  `dist/client`. No SpecPlan counterpart.
+- **Defect.** Too weak for its callers' next step: a caller that puts a value on the context
+  (`metadata.AppendToOutgoingContext`, etcd's `context.WithValue`) gets a `*valueCtx`, which is an `isContext`
+  only over a parent whose innermost `*cancelCtx` is known (Perennial `isContext_valueCtx`, `wp_WithValue_ctx`:
+  `innerCancelCtx parent s`). `isContext` alone does not give it (`context.value(parent, &cancelCtxKey)` inspects
+  the parent's dynamic type, which `isContext` does not describe).
+- **Evidence.** The attempt to prove `metadata.AppendToOutgoingContext.wp_proof` (helper ao, 2026-12-03): no
+  premise of its spec or of `WithTimeoutBackgroundMd`'s post gives `innerCancelCtx`; Perennial `8ca9f0245`
+  (`context-deadline-inner`) now gives it in `wp_WithTimeout_Background`'s post (`innerCancelCtx_timer`).
+- **Change.** The post gains `context.innerCancelCtx ctx' cd` (persistent), passed on from Perennial's post;
+  a new wrapper `client.wp_WithTimeout_bgMdI` passes it on (`client.wp_WithTimeout_bgMd`'s post unchanged: its ~25
+  call sites need none of it; approved by the grpc lead). Pre unchanged; a strengthened post of a proved spec. It serves
+  both `metadata.AppendToOutgoingContext` (whose pre will take `innerCancelCtx ctx cd`, the next entry) and etcd's
+  `context.WithValue` (Upamanyu's worker).
+- **Decision.** grpc track lead under #81's standing rule 7357657342.
 ## 2026-12-03: `proto.MarshalConfChangeV2` takes `ccSize < 2^48`, carried up to raft's `ProposeConfChange` (folded into its `maxData` conjunct); raftpb `ConfChangeV2.PbModelSize` leaves the changes fresh and `PbModelAppend` succeeds cached with them (#37 S5, helper pb37-h-cc2)
 
 - **Spec.** `Spec/google_golang_org/protobuf/proto/MarshalConfChangeV2.lean` (the trust-boundary axiom, to be
