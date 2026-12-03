@@ -64,9 +64,11 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.PbModelUnmarshal.wp_p
     iapply HΦ
     rw [show recDecodeC bs = none from hd]
     simp only
-    iframe
+    iframe Hb
+    iexists e
+    iframe He
     ipureintro
-    simp [interface.mkOk]
+    rfl
   | some c'' =>
     rw [hd] at Hok
     obtain ⟨rfl, rfl⟩ := Hok

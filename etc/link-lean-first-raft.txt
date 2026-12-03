@@ -371,3 +371,24 @@ RawNode__ApplyConfChange: raftpb_ConfChange__AsV2 raftpb_ConfChangeV2__AsV2 raft
 RawNode__Advance: raft__Step
 RawNode__HasReady: SoftState__equal IsEmptyHardState isHardStateEqual raftLog__hasNextUnstableSnapshot raftLog__hasNextUnstableEnts raftLog__hasNextCommittedEnts raft__softState raft__hardState
 NewRawNode: newRaft raft__softState raft__hardState
+# (#37 stage S3d, 2026-12-03) the protobuf model's generated decoder methods of `Entry`
+# (`pbmodel_gen.go`, over the part Net/'s `models.lab/pbcodec`, whose specs this mode reads from
+# `Net/Spec/`): `PbModelIsInit`, `PbModelDecodeField`, `PbModelDecode`, `PbModelUnmarshal`.
+# `HardState`'s are linked in the WAL's Link (`etc/link_walfs.py`), whose vocabulary they are stated
+# in. Their `PbModelSize`, `PbModelAppend`, `PbModelMergeFrom`, `PbModelClone` read a frozen message's
+# unknown fields, which raft's `pbMsg` keeps in its invariant: not proved (notes/decisions.md, S3d).
+pbcodec_ConsumeVarint:
+pbcodec_ConsumeFieldTag: pbcodec_ConsumeVarint
+pbcodec_ConsumeBytes: pbcodec_ConsumeVarint
+pbcodec_CopyBytes:
+pbcodec_ConsumeTag: pbcodec_ConsumeVarint
+pbcodec_ConsumeFixed32:
+pbcodec_ConsumeFixed64:
+pbcodec_skipScalar: pbcodec_ConsumeVarint pbcodec_ConsumeFixed32 pbcodec_ConsumeFixed64 pbcodec_ConsumeBytes
+pbcodec_SkipField: pbcodec_ConsumeTag pbcodec_skipScalar
+pbcodec_AppendVarint:
+pbcodec_AppendTag: pbcodec_AppendVarint
+raftpb_Entry__PbModelIsInit:
+raftpb_Entry__PbModelDecodeField: pbcodec_ConsumeVarint pbcodec_ConsumeBytes pbcodec_CopyBytes pbcodec_SkipField pbcodec_AppendTag
+raftpb_Entry__PbModelDecode: pbcodec_ConsumeFieldTag raftpb_Entry__PbModelDecodeField
+raftpb_Entry__PbModelUnmarshal: raftpb_Entry__PbModelDecode

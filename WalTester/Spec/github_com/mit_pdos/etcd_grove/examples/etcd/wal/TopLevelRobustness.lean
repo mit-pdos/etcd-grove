@@ -26,7 +26,8 @@ execution within the step bound never has that many live threads).
 
 Trusted: the translations of the tester, `durable`, the WAL and the packages they call; the packages'
 `Assumptions`; the file extension's semantics with `tSQ` and `tQ`; and the axioms `#print axioms
-etcd_wal_safe` lists (`etc/tcb-collections/wal-safe.txt`), among them `proto.UnmarshalWalRecordE.wp_proof`.
+etcd_wal_safe` lists (`etc/tcb-collections/wal-safe.txt`; `proto.UnmarshalWalRecordE.wp_proof` no more
+since 2026-12-03, a theorem over the protobuf model's code).
 
 This file only states it (to audit); the proof is in
 `WalTester/Proof/github_com/mit_pdos/etcd_grove/examples/etcd/wal/TopLevelRobustness.lean`.
