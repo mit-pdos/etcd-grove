@@ -482,6 +482,16 @@ directories' rights (a row of `srvCrashImageAt`, not yet there) and the handle (
   ≤ σ.commit ∧ (σ.b = 0 → σ.base.term' = W64 0) ∧ …⌝`. Docstring: an invariant of reachable images (the only index-0
   snapshot record is `Create`'s `walpb.Snapshot{}`, term 0). **etcd-grove-03's crash image must give it.** Nothing
   else uses the contract's premise (`specC` passes `#HbootC` through), so nothing else changed.
+- **B2, the no-trust-change route (evaluated 2026-12-03, the coordinator's ask): does not work as a contract
+  conjunct.** `threadTok`: available, `NewServer.specC`'s `"Htok"` can be lent to `bootstrap` and given back (a pre and
+  post conjunct of the contract). The pool: not available at that point. `NewServer` builds the reader pool itself, after
+  `bootstrap`, from `bootOkR`'s `Hnew` (`newPostK`'s `rdSlotsN` `rdTok`s, `backend.newPost_pool`/`rdPool_init`), and a
+  pool is a thread-pool invariant (`rdPool`: `threadPool.isThreadPool`, persistent) that absorbs its slots for good: no
+  lemma gives them back, so `bootstrap` cannot build a pool for step 23 and still return `Hnew` with the slots
+  (`bkRPool_shares` returns only the `bOpen` shares). The only route without a trust change is a restatement of
+  `bootOkR`'s `Hnew` (the pool built inside `bootstrap`, `bootOkR` carrying `newPostP`-like rows) with `NewServer.wp_proofR`
+  and `wp_proofC` adapted: a change of `bootOkR`'s rows (etcd-grove-03's area). Reported; the coordinator takes the axiom
+  widening or that restatement.
 - **B2: not done; reported.** `schema.membershipBackend.MustReadMembersFromBackend.wp_proof` is an **axiom** (the
   trust boundary, `Proof/.../storage/schema/membershipBackend__MustReadMembersFromBackend.lean`), so folding an
   owned-slot case into its spec strengthens an axiom (a trust change, though the same Go read: `ReadTx`'s `RLock` on a
