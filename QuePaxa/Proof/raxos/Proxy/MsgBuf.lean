@@ -15,7 +15,6 @@ public import QuePaxa.Proof.raxos.Hyp
 public import Perennial.Proof.encoding.binary
 public import QuePaxa.Proof.raxos.Replica
 public import QuePaxa.Proof.raxos.proto.client.PbClientBatch
-public import Proof.google_golang_org.protobuf.proto.PbRegistry
 
 @[expose] public section
 
@@ -107,7 +106,7 @@ theorem marshal_buf (t : Loc) (b : Batch) (mb : Loc) (bs : List w8)
   ihave #Hpb : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto $$ []
   · iPkgInit
   wp_auto
-  have Hm := ps.MarshalPb pbClientBatchC (_root_.Perennial.EtcdGrove.pbRegistryOk _ pbClientBatchC_reg) t (cbOfBatch b)
+  have Hm := ps.MarshalPb pbClientBatchC ps.cbOk t (cbOfBatch b)
     (by show batchOk (cbOfBatch b).model.batch; rw [cbOfBatch_batch b Hbok.1]; exact Hbok)
     (by show (cbEnc (cbOfBatch b)).length < 2 ^ 48; rw [cbEnc_cbOfBatch b Hbok.1]; exact Hsz)
   rw [pbClientBatchC_ty, pbEncC_pbClientBatchC, cbEnc_cbOfBatch b Hbok.1] at Hm
