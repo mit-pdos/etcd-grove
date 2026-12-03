@@ -42517,7 +42517,7 @@ under its own `StorageModel` instance).
   registered `pbMessageC`'s `msgPtsCC`, which freezes the entries, `entDecSt_freeze`, and pins the responses as
   pointers only).
 
-## The protobuf boundary's stage S3d, continued (2): the decoders of `SnapshotMetadata`, `Snapshot` and `walpb.Snapshot` (2026-12-03 · #37 · branch `pb37-s3d-snap/2026-12-03`, helper pb37-h-s3d-snap)
+## The protobuf boundary's stage S3d, completed: the decoders of `SnapshotMetadata`, `Snapshot`, `walpb.Snapshot` and `Message` (2026-12-03 · #37 · branch `pb37-s3d-snap/2026-12-03`, helper pb37-h-s3d-snap)
 
 - **A nested message merged into, at depth − 1.** `SnapshotMetadata.conf_state`, `Snapshot.metadata` and
   `walpb.Snapshot.conf_state` are singular message fields: each record allocates the field if nil
@@ -42547,13 +42547,37 @@ under its own `StorageModel` instance).
   `walCsOwnC` by `csDecSt_walCsOwnC`), its failure the fresh `*pbcodec.Error`, as `walpb.Record`'s. As
   `HardState`'s, `wsnapDecodeC` is not related to the registered decoder `snapDecode`, still opaque (its
   round trip the axiom `snapEncC_ok`).
-- **Not related to S1's codec** (yet): `metaDecodeD`/`snapDecodeD` (`PbWireRaft.lean`) decode a field's
-  occurrences merged (`decodeMerged`), and `ConfState`'s `csDecodeD` is not related to `csDecodeInto` either;
-  the relation (a fold of `csApplyK` against `repW64`, merges against `decodeMerged`) is left, with
-  `Message`'s, which needs it for `msgDecodeRaw`.
-- **Generated proofs.** The three `PbModelDecodeField` proofs were written by a generator over the field
-  table (the helper's, not kept), the nested field's branch new; `PbModelDecode`'s and
-  `PbModelUnmarshal`'s are `ConfState`'s, renamed.
+- **`Message`: fresh sub-messages, a merged one, and recursion.** `PbMsgDec.lean`: the content while
+  decoded is `MsgT` (`MsgFC` and the responses' `MsgT`s, a nested inductive; the decoding state
+  `msgDecSt`/`respsDecSt` mutually recursive over it); `msgDecodeInto cd` appends a fresh entry per
+  `entries` record (`entDecodeC`), merges `snapshot` records (`snapDecodeInto (cd - 1)`) and appends a fresh
+  response per `responses` record (`msgDecodeInto (cd - 1)`, by structural recursion on the depth:
+  `msgDecodeWith` takes the response decoder, `msgRec cd`). The bound is the snapshot's (`msgLen`).
+- **Mutual recursion by Löb.** `PbModelDecodeField` calls `PbModelDecode` (a response) and
+  `PbModelDecode` calls `PbModelDecodeField`, so neither proof can take the other's spec as a callee (the
+  `Link` would be cyclic). `PbMsgDecCore.lean` proves `PbModelDecodeField`'s branches with
+  `PbModelDecode`'s triple as an Iris proposition in the precondition (`msgDecodeT`, persistent);
+  `PbModelDecode`'s proof (`msgDecode_loeb`) establishes `msgDecodeT` by Löb induction (`wp_start` strips
+  the later), so it takes `PbModelDecodeField`'s callees, not its spec; `PbModelDecodeField.wp_proof` takes
+  `PbModelDecode`'s spec (`msgDecodeT_of_spec`). The `Link` lists them in that order.
+- **`Message.PbModelUnmarshal`'s post is the registered `pbMessageC`'s `decC`**: `∃ c, msgPtsCC l (own 1)
+  (own 1) true c ∗ ⌜c.f = t.f ∧ c.resps.length = t.resps.length⌝` for `msgDecodeC bs = some t`
+  (`msgDecSt_freeze`: cells and `Context` persisted, entries frozen (`entDecSt_freeze`, then `entRoC`), the
+  snapshot owned at its content (`ownSnapCC`, each level's hidden fields into `pbMsg` by `pbMsg_alloc`, the
+  conf state as `csOptCC`'s left disjunct), the message's own hidden fields into `pbMsg`, the responses'
+  pointers kept with contents `MsgC.blank` and their objects dropped: `msgPtsCC` pins responses as
+  pointers only, so the post says nothing of them but their number). The unknown fields of every kept
+  level are `ufWire` (`msgDecodeC_ufOk`).
+- **Not related to S1's codec** (yet): `metaDecodeD`/`snapDecodeD`/`msgDecodeD` (`PbWireRaft.lean`) decode a
+  field's occurrences merged (`decodeMerged`), and `ConfState`'s `csDecodeD` is not related to
+  `csDecodeInto` either. The relation (a fold of `csApplyK` against `repW64`, merges against
+  `decodeMerged`, `Message`'s fold against `allLen`'s `mapM`s, by induction on the depth for the
+  responses) is left: with it, `Message.PbModelUnmarshal`'s post would give `MsgDecOk c.model bs`
+  (`pbMessageM`'s `wire`), as `entDecode_eq` does for `Entry`.
+- **Generated proofs.** The four `PbModelDecodeField` proofs (`Message`'s: `msgDecodeField_core`, 2000
+  lines, `maxHeartbeats` 4000000) were written by a generator over the field table (the helper's, not
+  kept), the nested, fresh and recursive fields' branches new; `PbModelDecode`'s and `PbModelUnmarshal`'s
+  are `ConfState`'s, renamed.
 
 ## encoding/json per-type dispatch (J3) and the model's bodies (J2) (2026-11-23 · proving session 2, #24 · branch `prove-ps2-jsonj2/2026-11-23`)
 
