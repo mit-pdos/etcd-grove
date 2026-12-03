@@ -479,7 +479,6 @@ public import Proof.google_golang_org.protobuf.proto.UnmarshalLease
 public import Proof.google_golang_org.protobuf.proto.UnmarshalPb
 public import Proof.google_golang_org.protobuf.proto.UnmarshalRole
 public import Proof.google_golang_org.protobuf.proto.UnmarshalUser
-public import Proof.google_golang_org.protobuf.proto.growcap
 public import Proof.google_golang_org.protobuf.proto.modelEmptyBytesLease
 public import Proof.google_golang_org.protobuf.proto.modelMarshalLease
 public import Proof.google_golang_org.protobuf.proto.modelOfLease
@@ -1587,10 +1586,6 @@ theorem lease.Lease.wp_forever :
 theorem schema.wp_leaseIDToBytes :
     schema.leaseIDToBytes.spec (GF := GF) (hG := hG) :=
   schema.leaseIDToBytes.wp_proof binary.bigEndian.wp_PutUint64
-
-theorem proto.wp_growcap :
-    proto.growcap.spec (GF := GF) (hG := hG) :=
-  proto.growcap.wp_proof
 
 theorem leasepb.Lease.wp_PbModelSize :
     leasepb.Lease.PbModelSize.spec (GF := GF) (hG := hG) :=
