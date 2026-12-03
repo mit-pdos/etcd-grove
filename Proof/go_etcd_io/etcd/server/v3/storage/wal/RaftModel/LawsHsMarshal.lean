@@ -11,6 +11,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.wal.RaftModel.PbHardState
 public import Spec.google_golang_org.protobuf.proto.MarshalPb
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.RaftModel.LawsHs
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.RaftModel.LawsHsPb
+public import Proof.google_golang_org.protobuf.proto.PbCodecOk
 
 @[expose] public section
 
@@ -41,7 +42,8 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 
 /-- **`MarshalHsLaw`** of the raftpb instance, over `proto.Marshal`'s trust-boundary spec at the
 registered `raftpb.HardState`. -/
-theorem walRaftP_marshalHs (wp_Marshal : proto.MarshalPb.spec (GF := GF) (hG := hG)) :
+theorem walRaftP_marshalHs (hHs : PbCodecOk (pbHsC (GF := GF)))
+    (wp_Marshal : proto.MarshalPb.spec (GF := GF) (hG := hG)) :
     WalPbIn.MarshalHsLaw (walRaftP (GF := GF)) walRaftMr := by
   intro hp hs hne
   simp only [walRaftP]
@@ -55,7 +57,7 @@ theorem walRaftP_marshalHs (wp_Marshal : proto.MarshalPb.spec (GF := GF) (hG := 
   have hlen := walHsCanon_enc_len hs
   have hpos := walHsCanon_enc_pos hs hne
   wp_auto
-  have wpM := wp_Marshal pbHsC pbHsC_reg hp (walHsCanon hs) trivial
+  have wpM := wp_Marshal pbHsC hHs hp (walHsCanon hs) trivial
     (by simp only [pbHsC_size, hsSize]; omega)
   simp only [pbHsC_ty, pbHsC_roC, pbEncC_pbHsC] at wpM
   wp_apply wpM $$ [] as %d ⟨Hd, Hcap, -⟩
@@ -72,13 +74,15 @@ theorem walRaftP_marshalHs (wp_Marshal : proto.MarshalPb.spec (GF := GF) (hG := 
 
 /-- **`MarshalHsLaw`** of the server's instance (its hard states and state codec are the raftpb
 instance's). -/
-theorem walSrvP_marshalHs (wp_Marshal : proto.MarshalPb.spec (GF := GF) (hG := hG)) :
+theorem walSrvP_marshalHs (hHs : PbCodecOk (pbHsC (GF := GF)))
+    (wp_Marshal : proto.MarshalPb.spec (GF := GF) (hG := hG)) :
     WalPbIn.MarshalHsLaw (walSrvP (GF := GF)) walSrvMr :=
-  walRaftP_marshalHs wp_Marshal
+  walRaftP_marshalHs hHs wp_Marshal
 
 /-- **A canonical hard state marshals to its encoding, non-nil** (`walStMarsh`, P6), over the
 trust-boundary `proto.MarshalPb.spec` (non-nil for a non-nil message). -/
-theorem walRaftP_marshSt (wp_Marshal : proto.MarshalPb.spec (GF := GF) (hG := hG)) (hp : Loc)
+theorem walRaftP_marshSt (hHs : PbCodecOk (pbHsC (GF := GF)))
+    (wp_Marshal : proto.MarshalPb.spec (GF := GF) (hG := hG)) (hp : Loc)
     (hs : HardStateM) (hn : hp ≠ null) :
     hsRoC (GF := GF) hp (walHsCanon hs) ⊢ walStMarsh walRaftMr hp hs := by
   iintro #Hro
@@ -87,7 +91,7 @@ theorem walRaftP_marshSt (wp_Marshal : proto.MarshalPb.spec (GF := GF) (hG := hG
   have hlen := walHsCanon_enc_len hs
   wp_func_call
   wp_auto
-  have wpM := wp_Marshal pbHsC pbHsC_reg hp (walHsCanon hs) trivial
+  have wpM := wp_Marshal pbHsC hHs hp (walHsCanon hs) trivial
     (by simp only [pbHsC_size, hsSize]; omega)
   simp only [pbHsC_ty, pbHsC_roC, pbEncC_pbHsC] at wpM
   wp_apply wpM $$ [] as %d ⟨Hd, -, %Hdn⟩
@@ -98,7 +102,8 @@ theorem walRaftP_marshSt (wp_Marshal : proto.MarshalPb.spec (GF := GF) (hG := hG
   iexact HΦ
 
 /-- **`ZeroStLaw`** of the raftpb instance: a fresh zero hard state is canonical. -/
-theorem walRaftP_zeroSt (wp_Marshal : proto.MarshalPb.spec (GF := GF) (hG := hG)) :
+theorem walRaftP_zeroSt (hHs : PbCodecOk (pbHsC (GF := GF)))
+    (wp_Marshal : proto.MarshalPb.spec (GF := GF) (hG := hG)) :
     WalPbIn.ZeroStLaw (walRaftP (GF := GF)) walRaftMr := by
   intro p E
   iintro Hp
@@ -114,13 +119,14 @@ theorem walRaftP_zeroSt (wp_Marshal : proto.MarshalPb.spec (GF := GF) (hG := hG)
     iframe Hc
     ipureintro
     exact ⟨rfl, Or.inl ⟨rfl, rfl, rfl⟩⟩
-  · iapply walRaftP_marshSt wp_Marshal p hsZero hn
+  · iapply walRaftP_marshSt hHs wp_Marshal p hsZero hn
     rw [hc0]; iexact Hc
 
 /-- **`ZeroStLaw`** of the server's instance. -/
-theorem walSrvP_zeroSt (wp_Marshal : proto.MarshalPb.spec (GF := GF) (hG := hG)) :
+theorem walSrvP_zeroSt (hHs : PbCodecOk (pbHsC (GF := GF)))
+    (wp_Marshal : proto.MarshalPb.spec (GF := GF) (hG := hG)) :
     WalPbIn.ZeroStLaw (walSrvP (GF := GF)) walSrvMr :=
-  walRaftP_zeroSt wp_Marshal
+  walRaftP_zeroSt hHs wp_Marshal
 
 /-- A read-only hard state is not nil. -/
 theorem hsRoC_notNull (l : Loc) (c : WalHsC) : hsRoC (GF := GF) l c ⊢ ⌜l ≠ null⌝ := by
@@ -130,7 +136,8 @@ theorem hsRoC_notNull (l : Loc) (c : WalHsC) : hsRoC (GF := GF) l c ⊢ ⌜l ≠
 
 /-- **A clone of a frozen canonical hard state** (`CloneStLaw`'s and `walStSrc`'s): canonical too
 (`proto.ClonePb.spec`: the same content), so it marshals to its encoding (`walRaftP_marshSt`). -/
-theorem walRaftP_cloneRo (wp_Clone : proto.ClonePb.spec (GF := GF) (hG := hG))
+theorem walRaftP_cloneRo (hHs : PbCodecOk (pbHsC (GF := GF)))
+    (wp_Clone : proto.ClonePb.spec (GF := GF) (hG := hG))
     (wp_Marshal : proto.MarshalPb.spec (GF := GF) (hG := hG)) (p : Loc) (h : HardStateM) :
     hsRoC (GF := GF) p (walHsCanon h) ⊢ walStSrc (walRaftP (GF := GF)) walRaftMr p h := by
   iintro #Hro
@@ -139,7 +146,7 @@ theorem walRaftP_cloneRo (wp_Clone : proto.ClonePb.spec (GF := GF) (hG := hG))
   · imodintro
     iintro %Φ #Hpkg HΦ
     rw [show (walRaftP (GF := GF)).hsIn = walHsIn from rfl]
-    have hC := wp_Clone pbHsC pbHsC_reg p (walHsCanon h)
+    have hC := wp_Clone pbHsC hHs p (walHsCanon h)
     simp only [pbHsC_ty, pbHsC_roC] at hC
     iapply wp_fupd
     wp_apply hC $$ [] as %l' ⟨%c', Hd, %Hp⟩
@@ -156,7 +163,7 @@ theorem walRaftP_cloneRo (wp_Clone : proto.ClonePb.spec (GF := GF) (hG := hG))
     · ipureintro; exact hln
     · unfold walHsIn; iright; iexists (walHsCanon h); iframe Hro'
       ipureintro; exact ⟨walHsCanon_model h, Or.inr rfl⟩
-    · iapply walRaftP_marshSt wp_Marshal l' h hln
+    · iapply walRaftP_marshSt hHs wp_Marshal l' h hln
       iexact Hro'
   · imodintro
     iintro %Φ HΦ
@@ -169,7 +176,8 @@ theorem walRaftP_cloneRo (wp_Clone : proto.ClonePb.spec (GF := GF) (hG := hG))
 
 /-- **`CloneStLaw`** of the raftpb instance (P6): the owned source is canonical (`walRaftHsO`), so is
 its clone (`walRaftP_cloneRo`), and the frozen source can be cloned again. -/
-theorem walRaftP_cloneSt (wp_Clone : proto.ClonePb.spec (GF := GF) (hG := hG))
+theorem walRaftP_cloneSt (hHs : PbCodecOk (pbHsC (GF := GF)))
+    (wp_Clone : proto.ClonePb.spec (GF := GF) (hG := hG))
     (wp_Marshal : proto.MarshalPb.spec (GF := GF) (hG := hG)) :
     WalPbIn.CloneStLaw (walRaftP (GF := GF)) walRaftMr walRaftHsO := by
   intro p h
@@ -177,9 +185,9 @@ theorem walRaftP_cloneSt (wp_Clone : proto.ClonePb.spec (GF := GF) (hG := hG))
   unfold walRaftHsO
   have hu : ufWire hsSchema (walHsCanon h).uf := by rw [walHsCanon_uf]; exact ufWire_nil _
   imod hsOwnC_freeze p (walHsCanon h) ⊤ hu $$ Hh with #Hro
-  ihave #Hre := walRaftP_cloneRo wp_Clone wp_Marshal p h $$ Hro
+  ihave #Hre := walRaftP_cloneRo hHs wp_Clone wp_Marshal p h $$ Hro
   rw [show (walRaftP (GF := GF)).hsIn = walHsIn from rfl]
-  have hC := wp_Clone pbHsC pbHsC_reg p (walHsCanon h)
+  have hC := wp_Clone pbHsC hHs p (walHsCanon h)
   simp only [pbHsC_ty, pbHsC_roC] at hC
   iapply wp_fupd
   wp_apply hC $$ [] as %l' ⟨%c', Hd, %Hp⟩
@@ -203,7 +211,7 @@ theorem walRaftP_cloneSt (wp_Clone : proto.ClonePb.spec (GF := GF) (hG := hG))
   · unfold walHsIn; iright; iexists (walHsCanon h); iframe Hro'
     ipureintro; exact ⟨walHsCanon_model h, Or.inr rfl⟩
   iframe Hre
-  iapply walRaftP_marshSt wp_Marshal l' h hln
+  iapply walRaftP_marshSt hHs wp_Marshal l' h hln
   iexact Hro'
 
 end laws

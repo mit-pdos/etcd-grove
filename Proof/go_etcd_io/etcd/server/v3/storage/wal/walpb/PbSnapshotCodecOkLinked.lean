@@ -1,9 +1,10 @@
 /-
 **`PbCodecOk` at `walpb.Snapshot`, closed** (#37 S5, 2026-12-03): `pbSnapC_codecOk`
 (`PbSnapshotCodecOk.lean`) applied to the linked proofs of `walpb.Snapshot`'s generated methods (the WAL's
-`Link.lean`, which links them): the contract `pbRegistryOk` claims of every registered type holds at
-`walpb.Snapshot` without that axiom (`#print axioms pbSnapC_codecOk_linked` lists no `pbRegistryOk`). A
-linking module (it imports `Link`); nothing imports it.
+`Link.lean`, which links them): the contract the generic `proto` specs take holds at `walpb.Snapshot`
+(`#print axioms pbSnapC_codecOk_linked`: Lean's only; until #37 S5 the axiom `pbRegistryOk` claimed it). A
+linking module (it imports `Link`): the WAL's proofs take the methods' specs and apply `pbSnapC_codecOk`;
+nothing imports this module.
 -/
 module
 
@@ -68,7 +69,7 @@ theorem pbSnapC_codecOk_linked : PbCodecOk (pbSnapC (GF := GF)) :=
 
 end linked
 
--- the axioms of the check: no `pbRegistryOk`
+-- the axioms of the check: Lean's only
 #print axioms pbSnapC_codecOk_linked
 
 end EtcdGrove

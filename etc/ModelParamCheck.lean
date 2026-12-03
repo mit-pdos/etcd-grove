@@ -11,8 +11,9 @@ normally through `etc/model-param-check.py`, which picks the modules as `etc/tcb
 **What it guards.** A trusted statement (an axiom, or a theorem resting on `sorryAx`) must not let
 its user choose a message model: a record whose fields are the model (a carrier `M : Type`, a
 wire relation, a receive predicate) bound by the statement with nothing tying it to its Go type.
-The tie is the registry (`pbModelOf`, `grpcReqModelOf`, `grpcRepModelOf`, `streamReqModelOf`,
-`streamRepModelOf`): one model per Go type, by one registration axiom each.
+The tie is the registry (`grpcReqModelOf`, `grpcRepModelOf`, `streamReqModelOf`, `streamRepModelOf`; until
+#37 S5, 2026-12-03, also protobuf's `pbModelOf`, deleted: the generic `proto` specs take the type's proved
+`PbCodecOk`, so no protobuf model is trusted): one model per Go type, by one registration axiom each.
 
 The walk (the dry run's, `2ed37d8e22`): every axiom declared in this repository's `Spec.*`/`Proof.*`
 modules (and a part's) whose type is a `Prop` is walked through the δ-closure of this
@@ -42,7 +43,7 @@ user supplies what is negative and receives what is positive; `→`, `-∗`, `�
   (registry, key's constant) (rule 3).
 - **Rule 7** (`Sat` per registration): in the registration's module, a theorem whose type is
   exactly the role's `Sat` at the registered value (`ProtoMsgT.ReqSat`/`RepSat`,
-  `StreamMsgT.ReqSat`/`RepSat`; for `pbModelOf`, `PbModelC.Sat` at the instance's `data`, a
+  `StreamMsgT.ReqSat`/`RepSat`; until #37 S5 for `pbModelOf`, `PbModelC.Sat` at the instance's `data`, a
   constant), and for a request role also a theorem `∃ m, X.wireLen m < grpcMsgMax` (`[v6a]` 5);
   their axioms are printed (`{"t":"satax",...}`), for the driver's allowlist: Lean's three and
   the generated type-declaration axioms of `Code/` (checked there by module, file line and shape:
@@ -85,7 +86,7 @@ def isProject (parts : List Name) (env : Environment) (n : Name) : Bool :=
   | some _ => isProjectMod parts (modOf env n)
 
 def REGISTRIES : List Name :=
-  [`Perennial.EtcdGrove.pbModelOf, `Perennial.EtcdGrove.grpcReqModelOf,
+  [`Perennial.EtcdGrove.grpcReqModelOf,
    `Perennial.EtcdGrove.grpcRepModelOf, `Perennial.EtcdGrove.streamReqModelOf,
    `Perennial.EtcdGrove.streamRepModelOf]
 

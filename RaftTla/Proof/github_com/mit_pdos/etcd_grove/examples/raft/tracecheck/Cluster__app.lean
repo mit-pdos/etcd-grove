@@ -79,7 +79,8 @@ theorem Cluster.app.wp_proof
     (wp_below : below.spec (GF := GF) (hG := hG))
     (wp_Clone : proto.ClonePb.spec (GF := GF) (hG := hG))
     (wp_Ready : node.Ready.spec (GF := GF) (hG := hG))
-    (wp_Tick : node.Tick.spec (GF := GF) (hG := hG)) :
+    (wp_Tick : node.Tick.spec (GF := GF) (hG := hG))
+    (hMsg : PbCodecOk (pbMessageC (GF := GF))) :
     Cluster.app.spec (GF := GF) (hG := hG) := by
   intro _ c W r n ms γs id st v hs0 q Hh Hst Hv
   wp_start as ⟨#Hw, #Hri, Hown, Hmeta, Hdrv, Hrs, Hcfg, Hrun, Hdone, Had, Htt⟩
@@ -272,7 +273,7 @@ theorem Cluster.app.wp_proof
         have hr : qm.st.resps = [] := by
           have := Hsh.1; unfold SentMsgShape at this; exact this.2.2.2.2.2.2.2
         imod msgOwn_persist qm.loc (readyDq qm.st) qm.st $$ Hmo with #Hro
-        have Hcln := ProbeA.wp_Clone_msg wp_Clone qm.loc qm.st hr
+        have Hcln := ProbeA.wp_Clone_msg wp_Clone hMsg qm.loc qm.st hr
         ihave #Hproto : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto $$ []
         · iPkgInit
         wp_apply Hcln $$ [$Hproto $Hro] as %l' ⟨%st', Hdec, %Heqv⟩

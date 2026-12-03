@@ -103,9 +103,10 @@ The bound returns to `2 ^ 31` once Perennial has thread ids separate from thread
 (mit-pdos/perennial#716; `notes/perennial-changes.md`, "Thread ids separate from thread tokens").
 
 **Trust.** The Goose translations of the harness, `check`, raft and the standard library; the
-package assumptions above; the axioms the proof reaches (`etc/tcb-collections/antithesis.txt`):
-protobuf-go's `proto` boundary under raft (`proto.ClonePb` and the others' `.wp_proof`) and the
-raftpb codec registrations `pbEntryC_reg`, `pbMessageC_reg`. -/
+package assumptions above; the axioms the proof reaches (`etc/tcb-collections/antithesis.txt`): none
+of this repository's since #37 S5 (2026-12-03; `#print axioms` in `Results.lean`: Lean's three). Until then
+protobuf-go's `proto` boundary under raft and the raftpb codec registrations `pbEntryC_reg`, `pbMessageC_reg`
+with `pbRegistryOk`: the `proto` specs now take the types' proved `PbCodecOk`. -/
 def raft_antithesis_robust_durable.spec : Prop :=
   ∀ [lctx : GoLocalContext] [sem : go.Semantics]
     [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Assumptions]
