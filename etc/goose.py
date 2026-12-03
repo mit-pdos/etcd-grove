@@ -890,6 +890,9 @@ PROJECTS = [
             "google.golang.org/grpc/internal/serviceconfig",
             "google.golang.org/grpc/internal/transport/networktype",
             "google.golang.org/grpc/resolver/dns", "google.golang.org/grpc/tap",
+            # (grpc-model M2, 2026-12-02) types only but `logger` and `init`: `MetricsRecorder`, the type of
+            # `resolver.BuildOptions`' last field (Code/google_golang_org/grpc/experimental/stats.toml)
+            "google.golang.org/grpc/experimental/stats",
             # the types of protobuf messages' fields (protoimpl.MessageState, ...)
             "google.golang.org/protobuf/runtime/protoimpl",
             "google.golang.org/protobuf/internal/impl",

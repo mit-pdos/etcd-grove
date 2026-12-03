@@ -388,6 +388,27 @@ That check agrees with the groups and the total. It adds three amendments, adopt
   on `sorryAx` (`notes/perennial-changes.md` on `quepaxa-recvown`; `DialContext.lean`'s
   `attribute [-instance]` workaround). G0's gate greps for zero such types on the path. G0 becomes
   1.5-2 sessions.
+
+  **The gate** (2026-12-02, helper m2; `notes/axiom-review/grpc-g0-inventory.md`, M2): from the core
+  axioms' entry points, the axiomatized types (`opaque T.underlying` in `Code/`, `sorry -- axiomatized
+  type` in `GeneratedProof/`) the reachable functions' bodies name, directly or through the fields of
+  the struct types they name:
+
+  ```
+  etc/grpc-callgraph.py . google_golang_org.grpc.NewClient google_golang_org.grpc.ClientConn.Invoke \
+    google_golang_org.grpc.ClientConn.NewStream google_golang_org.grpc.ClientConn.Close \
+    google_golang_org.grpc.ClientConn.Target google_golang_org.grpc.ClientConn.exitIdleMode \
+    google_golang_org.grpc.Server.Serve google_golang_org.grpc.WithKeepaliveParams --axiomatized --check
+  ```
+
+  It prints `## axiomatized types named on the path …: 0` and exits 0 since 2026-12-02 (until then
+  `resolver.BuildOptions`, built by `exitIdleMode`, and `net.Dialer`, built by `dialAddr`: both now
+  translated, `resolver.toml`'s imports and `Net/Code/net.toml`'s `Dialer`). With `CHA=1` (every grpc
+  method of an interface call's name) it adds `compress/gzip`'s `Reader` and `Writer`, on the
+  compression paths, which `stuck()` excludes. The other types of the list above were translated by G0
+  itself (`Target`, `connectivityStateManager`, `ServiceConfig`, the streams) or are off the path
+  (`balancer.*`, `grpcsync.{CallbackSerializer,PubSub}`: the model does not use them). Static: a type
+  named on an unreached branch counts; a closure call is not followed (the inventory's caveat).
 - **D is 4-5 sessions** (with `url.Parse`, about 1k Lean).
 - **S1 (the server transport: `transportMDRaw`, `transportPeer`, `FromIncomingContext`) moves ahead
   of K and C.** It reaches the most collections (22), the server-only theorems among them. It costs
@@ -398,3 +419,29 @@ That check agrees with the groups and the total. It adds three amendments, adopt
 - **The wildcard form of `Serve`** (quepaxa) goes through `grpcLisAt_addr`, per accepted
   connection's local address. Check first that the net extension's `Accept` reports an address in
   `lisAccepts`.
+
+## 9. What each core axiom still trusts (names-only callees)
+
+From the G0 inventory (`notes/axiom-review/grpc-g0-inventory.md`, M4, 2026-12-02). A names-only function
+or method (no `FuncUnfold`/`MethodUnfold` fact) is an unconstrained `GoFunc` of the semantics, not a stuck
+term: each core axiom's WP is a claim about the model's translated code composed with the real Go
+behavior of these callees, a trust no axiom names. The group that retires an axiom must first translate
+(with bodies) the callees of its row; the order below is the groups' (§5). Most have their Go source in
+`models/grpc` (`mem`, `grpcsync`, `encoding/proto`, `internal/resolver/passthrough`, `credentials/insecure`,
+`internal/metadata`, `internal/grpcutil`, `peer`, `internal/status`); `net/url.Parse`, `strings`'
+functions and `(*net.Dialer).DialContext` are the standard library's (Perennial's or `Net/`).
+
+| order | axiom (group) | names-only callees it trusts, to translate first |
+|---|---|---|
+| 1 | `WithKeepaliveParams` (L) | `grpclog`'s `componentData.Warningf` (only for `kp.Time` < 10 s) |
+| 2 | `NewClient` (D) | `net/url.Parse`; `resolver.Get`, `resolver.GetDefaultScheme`; `resolver.Target.Endpoint`; insecure's `insecureTC.Info`; `grpclog`'s `componentData.Infof`; `strings.Fields` (only on a default service config, never set) |
+| 3 | `ClientConn.exitIdleMode` (D) | `internal/resolver/passthrough`'s `passthroughBuilder.Build` and its resolver's methods; `resolver.Address.Equal` |
+| 4 | `ClientConn.Close`, `ClientConn.Target` (D, C) | none of their own (`Close` calls the resolver's `Close`: translated for etcd's manual resolver, names only for passthrough's, row 3) |
+| 5 | `Server.Serve` (S; S1 first: the transport) | `grpcsync.Event.HasFired`/`Done`; `metadata.NewIncomingContext`; `peer.NewContext`; `grpcutil.ContentSubtype`; `strings.CutPrefix`; `metadata.MD.Copy`/`Join`/`Len`; `internal/status.RawStatusProto` and genproto's `Status.GetDetails`; `status.Newf`, `status.FromContextError`; `mem.BufferSlice`'s methods, `mem.DefaultBufferPool`; `logger.Warningf` (an unknown content-subtype); the etcd codec's methods (K); `internal/stats.combinedHandler`'s methods (2 or more stats handlers) and otelgrpc's handler's; `encoding.GetCompressor` (compressed requests only) |
+| 6 | `ClientConn.Invoke` (C), `ClientConn.NewStream` (St) | `mem.BufferSlice.{Len,Free,Ref,Materialize}`, `mem.DefaultBufferPool`; `encoding.GetCodecV2`/`GetCodec` and `encoding/proto`'s `codecV2.Marshal`/`Unmarshal` (K); `internal/metadata.Validate`; `peer.NewContext`; `grpcutil.ContentSubtype`; `networktype.Get`; `(*net.Dialer).DialContext`; insecure's `Info`/`ClientHandshake`; `internal/backoff.Exponential.Backoff` (after a failed dial); `status.Newf`, `status.FromContextError`; `internal/status.{FromProto,NewWithProto}`, `Status.Proto`; `resolver.Address.Equal` |
+
+Only on paths `stuck()` or the preconditions exclude (no translation needed for these axioms):
+`compress/gzip` (compression), binarylog, channelz and tap (options no descriptor admits),
+`resolver/dns` and `internal/resolver/dns` (M3's fallback only), `encoding.GetCompressor` on the client.
+Cheapest with the most reach: `mem`, `grpcsync.Event`, `peer.NewContext`, `metadata.NewIncomingContext`,
+`internal/metadata.Validate`, `grpcutil.ContentSubtype`, `networktype.Get`, insecure.

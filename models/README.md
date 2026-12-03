@@ -146,10 +146,15 @@ marked `MODEL:`, and its difference from grpc-go is computed, never stored: `dif
 (what handlers run with which requests, metadata, deadlines and contexts; what calls and streams
 return; which program callbacks run: dialers, resolvers, credentials, interceptors, codecs), is a
 behavior of the model. Not wire compatibility: both ends run the model. Its choice points are
-`modelChoose`/`modelChooseN`/`modelChooseLength` (`model_choose.go`, the only declarations with a
-hand-written GooseLang body: any value; in Go the common side, or random with `GRPC_MODEL_CHOOSE=random`;
-`modelChooseLength` is the wire length the model reports where grpc-go reports an HPACK size, a
-server stats handler's `InHeader.WireLength`).
+`modelChoose`/`modelChooseN`/`modelChooseLength`/`modelChooseMessage`/`modelChooseAddr`
+(`model_choose.go`, the only declarations with a hand-written GooseLang body,
+`TrustedCode/google_golang_org/grpc.lean`: any boolean, any index below `n`, any non-negative length,
+`def` or one of the listed `variants` (until 2026-12-02 any string, M1 of
+`notes/axiom-review/grpc-g0-inventory.md`), any index of the reported addresses; in Go the common side,
+or random with `GRPC_MODEL_CHOOSE=random`; `modelChooseLength` is the wire length the model reports
+where grpc-go reports an HPACK size, a server stats handler's `InHeader.WireLength`). Each call site is
+audited against grpc-go's outcomes there and against the posts of the axioms over the model in that
+note's "Choice points" table.
 *Over-approximations* (more behaviors than grpc-go): a stream not yet dispatched may be refused
 (REFUSED_STREAM; grpc-go's MaxConcurrentStreams and GOAWAY), and a refused first attempt is retried
 transparently, as grpc-go does; a connection failure before a stream's status ends it with any
@@ -158,8 +163,8 @@ with Unavailable at its pick; the ClientConn may enter idleness whenever no RPC 
 list over the receiver's 16 MiB limit (x/net/http2's count; grpc-go's default, with
 `GRPC_GO_EXPERIMENTAL_ENABLE_8KB_DEFAULT_HEADER_LIST_SIZE` not `true`: with it `true`, grpc-go refuses at
 8 KB, outside the claim) ends its stream in any of the ways grpc-go's does (a FRAME_SIZE_ERROR reset,
-or a connection error whose message is any string, as the kernel's EOF, reset or broken pipe is
-by timing: `modelChooseMessage`), without the model writing it (a
+or a connection error whose message is grpc-go's for the kernel's EOF, reset or broken pipe, any
+of the three, as by timing: `modelChooseMessage`), without the model writing it (a
 head is not written, a server's header or trailer is replaced by a marker: `model_wire.go`,
 `headerListTooLarge`; the receiver's program never sees it, in grpc-go either). The
 `MaxHeaderListSize` options are accepted and ignored: a program that sets a limit other than the

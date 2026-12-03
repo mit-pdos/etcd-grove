@@ -4193,7 +4193,7 @@ _GI_ANY = ['SetDefaultBufferPool', 'SetBufferPoolingThresholdForTesting',
            'AddGlobalServerOptions', 'JoinServerOptions', 'XDSFilterWrapperOption',
            'RegisterClientHealthCheckListener']
 _GI_FUNC = ['ClearGlobalDialOptions', 'ClearGlobalPerTargetDialOptions', 'ClearGlobalServerOptions',
-            'HealthCheckFunc', 'BalancerUnregister']
+            'HealthCheckFunc', 'BalancerUnregister', 'SnapshotMetricRegistryForTesting']
 _GI_BASE = '_root_.Perennial.go_etcd_io.etcd.cache.v3.google_golang_org.grpc.internal'
 
 
@@ -4418,6 +4418,19 @@ imports (`grpclog`, grpc's `internal`), allocates `logger`, ''' + _LOGGER_DOC + 
 SPECIAL['google_golang_org.grpc.balancer']['imports'].append('Proof.google_golang_org.grpc.internal.Hooks')
 SPECIAL['google_golang_org.grpc.balancer']['after'] = {
     'init.«0»': hook_fact_steps() + hook_store_steps(['BalancerUnregister'])}
+# (grpc-model M2, 2026-12-02) `experimental/stats`, imported by `resolver` since `resolver.BuildOptions`
+# (built on the dial path) names `stats.MetricsRecorder`: types only but `logger` and its `init`
+# (`metricregistry.go:29`), which stores `snapshotMetricsRegistryForTesting` in
+# `internal.SnapshotMetricRegistryForTesting`; as `balancer`
+_GES = SPECIAL.setdefault('google_golang_org.grpc.experimental.stats', {})
+_GES.setdefault('alloc_types', {})['logger'] = 'GoInterface'
+_GES.setdefault('before', {})['logger'] = logger_steps()
+_GES['imports'] = ['Proof.google_golang_org.grpc.grpclog.Component', 'Proof.google_golang_org.grpc.internal.Hooks']
+_GES['doc'] = '''Its fact is `True`. Its initializer initializes its imports (`grpclog`, grpc's `internal`,
+grpc's `stats`), allocates `logger`, ''' + _LOGGER_DOC + ''', and runs its translated `init`
+(`metricregistry.go:29`, grpc-model M2, 2026-12-02), which stores `snapshotMetricsRegistryForTesting` in
+`internal.SnapshotMetricRegistryForTesting`, through `internal`'s invariants (`grpc/internal/Hooks.lean`).'''
+_GES['after'] = {'init.«0»': hook_fact_steps() + hook_store_steps(['SnapshotMetricRegistryForTesting'])}
 SPECIAL['google_golang_org.grpc.connectivity']['doc'] = '''Its fact is `True`. Its initializer initializes its
 import (`grpclog`), allocates `logger` and ''' + _LOGGER_DOC + '.'
 # `health`: its `logger` and its two `init`s (until then `initFuncsOk`): `client.go`'s stores
