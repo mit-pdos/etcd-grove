@@ -16,8 +16,11 @@ axiom conversion.EnforcePtr.wp_proof
 axiom encoding.json.Marshal.wp_proof
 axiom endpoint.RequiresCredentials.wp_proof
 axiom grpc.ClientConn.Invoke.wp_proof
+axiom grpc.ClientConn.Target.wp_proof
 axiom grpc.NewClient.wp_proof
 axiom grpc.WithKeepaliveParams.wp_proof
+axiom grpcConn
+axiom grpcConn_persistent
 axiom klog.Errorf.wp_proof
 axiom klog.Verbose.InfoS.wp_proof
 axiom klog.Verbose.Infof.wp_proof
@@ -60,8 +63,11 @@ opaque Perennial.encoding.json.tokJson
 opaque apply.irrDecodeRest
 opaque apply.semverAtMostServer
 opaque apply.semverValid
-opaque etcdVerifyEnv
+opaque credsYieldRaw
 opaque grpcCliPI
+opaque grpcConnClosedRaw
+opaque grpcConnFresh
+opaque grpcConnOptsRaw
 opaque grpcRepModelOf
 opaque grpcReqModelOf
 opaque grpcSrvPI

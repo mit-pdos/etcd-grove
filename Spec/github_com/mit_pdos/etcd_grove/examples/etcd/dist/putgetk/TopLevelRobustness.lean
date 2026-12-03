@@ -41,7 +41,9 @@ colliding id prefixes); `TestMemberIDEtcd`: `MemberID` is etcd's id on 3000.
   configuration, not yet evaluated in Lean. (Until 2026-11-25 the members' named Iris premises `Hprem`, every
   member's `bootstrap` contract at every ghost-state instance; now the interim axiom
   `bootstrap.wp_proof_dist`, from which the member boot derives the contract);
-- `ETCD_VERIFY` off (`HEnv : EtcdVerifyOff`, the run's value enables no check), as `putget_safe`'s
+- initial-state assumptions (plain conditions on each machine's initial state, written in the statement):
+  `ETCD_VERIFY` unset or empty on every member (`HEnv`, over `σs i`'s environment) and gRPC's binary logging
+  off on every machine (`Hbinlog`), as `putget_safe`'s (env80, 2026-12-02: until then `EtcdVerifyOff`)
   (until 2026-11-25 `verifyEnvOff` of each machine's program and its token `HEnvTok`);
 - **new**: the `fips140` GODEBUG setting unset or `off` (`Hfips`, a condition on the machines' initial
   state, written plainly: Go reads it once, at `crypto/internal/fips140`'s `init`, which raft's
@@ -101,8 +103,10 @@ def putgetK_safe.spec : Prop :=
     (σs : Nat → state) (σc : state) (g : GlobalState)
     (Hm : ∀ i < peers.length, MemberFiles i (σs i)) (Hc : ClientFiles σc)
     (Hd : Net.DistDeploy (addrs peers clients) (system peers clients σs σc) g)
-    -- `ETCD_VERIFY` off (the deployment's value of the variable enables no check; putget_safe's)
-    (HEnv : EtcdVerifyOff)
+    -- initial-state assumption: `ETCD_VERIFY` unset or empty on every member (its value enables no check)
+    (HEnv : ∀ i < peers.length, (σs i).env go!"ETCD_VERIFY" = go!"")
+    -- initial-state assumption: on every machine, the environment does not set `GRPC_BINARY_LOG_FILTER` (gRPC's binary logging off)
+    (Hbinlog : ∀ m ∈ system peers clients σs σc, m.2.env go!"GRPC_BINARY_LOG_FILTER" = go!"")
     -- the `fips140` GODEBUG setting unset or `off` (raft's `crypto/rand` initializer; `crypto/sha1`, the members' check)
     (Hfips : crypto.fips140.godebugFips140 = go!"" ∨
       crypto.fips140.godebugFips140 = go!"off"),

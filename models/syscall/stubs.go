@@ -59,3 +59,27 @@ func fsRmdir(path string) uintptr { return modelGcErrno(unlinkat(_AT_FDCWD, path
 // fsPathKind is what path is: 1 strictly below a root, 0 a root, 2 a strict ancestor of a root.
 // GooseLang: the extension's PathKind, a query of its environment. Go: 1.
 func fsPathKind(path string) uintptr { return 1 }
+
+// envGet is the value of key in the environment the process was launched with: a primitive stub
+// (trusted, TrustedCode/syscall.lean: the GooseLang step GetEnv, which reads the machine's
+// state.env), as Perennial's (goose/model/overlay/syscall/env.go, its Go evidence
+// goose/model/runtime/env_test.go). This Go body is for gc builds and difftests only: the value
+// Go's Getenv reads, the text after the first '=' of the first entry of runtime_envs() that
+// contains '=' and whose text before its first '=' is key (copyenv keeps the first of duplicate
+// keys and ignores entries without '='), and "" when there is none or key is empty.
+func envGet(key string) string {
+	if len(key) == 0 {
+		return ""
+	}
+	for _, s := range runtime_envs() {
+		for j := 0; j < len(s); j++ {
+			if s[j] == '=' {
+				if s[:j] == key {
+					return s[j+1:]
+				}
+				break
+			}
+		}
+	}
+	return ""
+}

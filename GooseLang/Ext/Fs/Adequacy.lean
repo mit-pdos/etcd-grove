@@ -127,6 +127,7 @@ theorem fs_adequacy [hPre : GooseGpreS GF] (N T : Nat) (e : Expr) (σ : state)
       receiptBound GF = N →
       threadBound GF = T →
       hG.goose_localGS.goose_go_local_context = σ.goState.goLctx →
+      hG.goose_localGS.goose_env = σ.env →
       ⊢ osInv (L := hG.goose_localGS) -∗
         ([∗map] i ↦ f ∈ (extLocal fsExt σ.world).fs.files,
           osFileStart (L := hG.goose_localGS) i f) -∗
@@ -142,10 +143,10 @@ theorem fs_adequacy [hPre : GooseGpreS GF] (N T : Nat) (e : Expr) (σ : state)
       (∀ e2, e2 ∈ t2 → ¬ UnrecoveredPanic e2) := by
   refine goose_adequacy (GF := GF) N T e σ g φ hφ ⟨trivial, trivial, trivial⟩ ⟨Hinit, trivial, trivial⟩ ?_
     n κs t2 σ2 Hsteps Hbound Hthreads Hlive
-  intro hG HN HT Hlctx
+  intro hG HN HT Hlctx Henv
   iintro _ Hs Hgs Htok
   imod fs_start σ Hinit $$ Hs with ⟨#Hinv, Hfs, Hd⟩
-  iapply Hwp HN HT Hlctx $$ Hinv Hfs Hd Hgs Htok
+  iapply Hwp HN HT Hlctx Henv $$ Hinv Hfs Hd Hgs Htok
 
 /-- **Crash adequacy for a program with Linux files** (`goose_crash_adequacy` for `[fsExt]`): the
 boot program `e` runs at the start and after every crash (of the machine, or of the process alone).
@@ -163,6 +164,7 @@ theorem fs_crash_adequacy [hPre : GooseGpreS GF] (N T : Nat) (e : Expr) (σ : st
       receiptBound GF = N →
       threadBound GF = T →
       hG.goose_localGS.goose_go_local_context = σ.goState.goLctx →
+      hG.goose_localGS.goose_env = σ.env →
       ⊢ osInv (L := hG.goose_localGS) -∗
         ([∗map] i ↦ f ∈ (extLocal fsExt σ.world).fs.files,
           osFileStart (L := hG.goose_localGS) i f) -∗
@@ -173,6 +175,7 @@ theorem fs_crash_adequacy [hPre : GooseGpreS GF] (N T : Nat) (e : Expr) (σ : st
       receiptBound GF = N →
       threadBound GF = T →
       hG.goose_localGS.goose_go_local_context = σ.goState.goLctx →
+      hG.goose_localGS.goose_env = σ.env →
       ⊢ P hG.goose_localGS -∗ threadTok ={⊤}=∗
         WP e @ Stuckness.NotStuck; ⊤ {{ v, ⌜φ v⌝ }} ∗
         ∀ (L' : GooseLocalGS GF) (V' : Hist), crashed (hC := hG.goose_localGS.goose_crashGS) -∗
@@ -189,13 +192,13 @@ theorem fs_crash_adequacy [hPre : GooseGpreS GF] (N T : Nat) (e : Expr) (σ : st
       (∀ e2, e2 ∈ t2 → ¬ UnrecoveredPanic e2) := by
   refine goose_crash_adequacy (GF := GF) N T e σ g φ hφ ⟨trivial, trivial, trivial⟩ ⟨Hinit, trivial, trivial⟩ P
     ?_ ?_ n κs t2 σ2 b Hsteps Hbound Hthreads Hlive
-  · intro hG HN HT Hlctx
+  · intro hG HN HT Hlctx Henv
     iintro _ Hs Hgs
     imod fs_start σ Hinit $$ Hs with ⟨#Hinv, Hfs, Hd⟩
-    iapply Hstart HN HT Hlctx $$ Hinv Hfs Hd Hgs
-  · intro hG HN HT Hlctx
+    iapply Hstart HN HT Hlctx Henv $$ Hinv Hfs Hd Hgs
+  · intro hG HN HT Hlctx Henv
     iintro HP Htok
-    imod Hwp HN HT Hlctx $$ HP Htok with ⟨Hwp, Hcrash⟩
+    imod Hwp HN HT Hlctx Henv $$ HP Htok with ⟨Hwp, Hcrash⟩
     imodintro
     iframe Hwp
     iintro %L' Hcr Hcs Hgs Hlc
@@ -251,6 +254,7 @@ theorem fsQ_crash_adequacy (Q : OsState → OsState → Prop) [hPre : GooseGpreS
       receiptBound GF = N →
       threadBound GF = T →
       hG.goose_localGS.goose_go_local_context = σ.goState.goLctx →
+      hG.goose_localGS.goose_env = σ.env →
       ⊢ osInv (L := hG.goose_localGS) -∗
         ([∗map] i ↦ f ∈ (extLocal fsExt σ.world).fs.files,
           osFileStart (L := hG.goose_localGS) i f) -∗
@@ -261,6 +265,7 @@ theorem fsQ_crash_adequacy (Q : OsState → OsState → Prop) [hPre : GooseGpreS
       receiptBound GF = N →
       threadBound GF = T →
       hG.goose_localGS.goose_go_local_context = σ.goState.goLctx →
+      hG.goose_localGS.goose_env = σ.env →
       ⊢ P hG.goose_localGS -∗ threadTok ={⊤}=∗
         WP e @ Stuckness.NotStuck; ⊤ {{ v, ⌜φ v⌝ }} ∗
         ∀ (L' : GooseLocalGS GF) (V' : Hist), crashed (hC := hG.goose_localGS.goose_crashGS) -∗
@@ -279,16 +284,16 @@ theorem fsQ_crash_adequacy (Q : OsState → OsState → Prop) [hPre : GooseGpreS
   refine @goose_crash_adequacy fsExts fsExtsInterp (fsExtsSemanticsWith Q) _
     (fsExtsCrashInterpWith Q) GF hPre N T e σ g φ hφ ⟨trivial, trivial, trivial⟩ ⟨Hinit, trivial, trivial⟩ P
     ?_ ?_ n κs t2 σ2 b Hsteps Hbound Hthreads Hlive
-  · intro hG HN HT Hlctx
+  · intro hG HN HT Hlctx Henv
     iintro _ Hs Hgs
     imod fs_start σ Hinit $$ Hs with ⟨#Hinv, Hfs, Hd⟩
-    iapply Hstart HN HT Hlctx $$ Hinv Hfs Hd Hgs
-  · intro hG HN HT Hlctx
+    iapply Hstart HN HT Hlctx Henv $$ Hinv Hfs Hd Hgs
+  · intro hG HN HT Hlctx Henv
     have hw := wp_sem_congr (hlc := .hasLC) (GF := GF) (Sa := fsExtsSemantics)
       (Sb := fsExtsSemanticsWith Q) (fsWith_extStep_iff Q) Stuckness.NotStuck ⊤ e
       (fun v => iprop(⌜φ v⌝))
     iintro HP Htok
-    imod Hwp HN HT Hlctx $$ HP Htok with ⟨Hwp, Hcrash⟩
+    imod Hwp HN HT Hlctx Henv $$ HP Htok with ⟨Hwp, Hcrash⟩
     imodintro
     isplitl [Hwp]
     · rw [← hw]; iexact Hwp

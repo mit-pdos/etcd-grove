@@ -19,7 +19,6 @@ axiom NewRaftLoggerZap.wp_proof
 axiom Perennial.go_etcd_io.etcd.client.v3.initFuncsOk
 axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.initFuncsOk
 axiom Perennial.google_golang_org.grpc.grpclog.initFuncsOk
-axiom Perennial.google_golang_org.grpc.internal.binarylog.initFuncsOk
 axiom Perennial.google_golang_org.grpc.internal.binarylog.opaqueInitsOk
 axiom Perennial.net.http.initFuncsOk
 axiom Perennial.runtime.GOARCH_amd64
@@ -40,8 +39,11 @@ axiom etcd_dist.etcdSvcRest
 axiom fmt.SscanfWalName.wp_proof
 axiom go_humanize.Bytes.wp_proof
 axiom grpc.ClientConn.Invoke.wp_proof
+axiom grpc.ClientConn.Target.wp_proof
 axiom grpc.NewClient.wp_proof
 axiom grpc.WithKeepaliveParams.wp_proof
+axiom grpcConn
+axiom grpcConn_persistent
 axiom hsEncC_ok
 axiom http.CloseIdleConnections_ok
 axiom http.Flush_ok
@@ -68,7 +70,6 @@ axiom membership.RaftCluster.String.wp_proof
 axiom membership.clusterImageOk_restModel.wp_proof
 axiom membership.membersOfBk_empty
 axiom membership.membersOf_decode
-axiom os.Getenv.wp_proof
 axiom os.Getpagesize.wp_proof
 axiom pbAuthenticateRequestT_reg
 axiom pbAuthenticateResponseT_reg
@@ -156,8 +157,11 @@ opaque auth.userEncode
 opaque authRecordsFit
 opaque backend.readerStreams
 opaque backend.renameOk
-opaque etcdVerifyEnv
+opaque credsYieldRaw
 opaque grpcCliPI
+opaque grpcConnClosedRaw
+opaque grpcConnFresh
+opaque grpcConnOptsRaw
 opaque grpcRepModelOf
 opaque grpcRepliesFit
 opaque grpcReqModelOf

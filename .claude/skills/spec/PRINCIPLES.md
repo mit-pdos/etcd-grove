@@ -259,6 +259,13 @@ A spec that breaks one of these is wrong, whatever else it does well, and is not
 
 ## Preferences: shape
 
+- **A condition on a machine's initial state is an *initial-state assumption*, not a "premise".** A
+  plain, pure condition on each machine's initial state (`σ.env go!"ETCD_VERIFY" = go!""`, the
+  `GRPC_BINARY_LOG_FILTER` and `GODEBUG` `fips140` lines), written directly in the top-level statement,
+  is called an initial-state assumption in the statement's comments and docstring, in the notes and in
+  the land request: it is something the deployment arranges before the run, not a hypothesis the
+  proof is free to need. Reserve "premise" for the other hypotheses. (#80 env80, 2026-12-03, Upamanyu
+  via coordinator-E on #81, 7367653828.)
 - **TaDa, not HoCAP**: no caller-provided predicate as a parameter of a library's predicate (a
   cluster predicate taking "what a snapshot's data means"); such a parameter changes every use of the
   predicate when it changes. Instead the library's specs take and give back ghost state the client

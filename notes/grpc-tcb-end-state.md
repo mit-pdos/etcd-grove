@@ -334,3 +334,28 @@ The goose slice-bounds fix (approved, Perennial `ef47b5178`) and `context.WithVa
 - **Not #81's:** `context.WithValue.wp_proof` (the main tree's, not the landed Perennial one) stays an
   axiom. Retiring it needs a statement change (its `Value` clause), which comes back to Upamanyu
   separately.
+
+## Decisions after the approval (2026-12-02/03)
+
+All are from coordinator-E for Upamanyu on #81 unless noted.
+
+- **D3, binarylog → (d) with #80** (7357023897, 7361614500).
+  - The environment is part of each machine's state: Perennial `3d7ac3016`, landed.
+  - binarylog's `init` is proved on the path where `GRPC_BINARY_LOG_FILTER` is `""`, a plain statement line in 10 statements.
+  - `opaqueInitsOk` narrows to 7 entries (7364495166): the four constant `regexp.MustCompile` patterns, and three initializers whose types name the untranslated `grpc_binarylog_v1`. Those three are retired when that package's descriptor initializer is translated (#37's route).
+  - `ETCD_VERIFY` becomes `σ.env go!"ETCD_VERIFY" = go!""`.
+  - `Crash.env` is a deployment assumption, which the harness meets by snapshotting the environment once per run.
+- **D4: `strings.EqualFold` is a goto-free Go model in Perennial** (`ba342df2e`). The goose `goto` translation was declined (7354280843).
+- **D5: `url.Parse` is proved over real code** (landed). The premise `parseOk raw` sits on its spec, and a no-op initializer for `urlstrictcolons` replaces its skip (decided by the track under the standing rule 7357657342).
+- **The credentials gap** (landed, 7355829404). `NewClient` requires the last credentials option to be insecure. It was a defect in our axioms, not in grpc-go: `notes/axiom-review/grpc-creds-peer.md`.
+- **M1** (landed, 7362838555). `modelChooseMessage` narrows to `def` or one of `variants`, because "any string" made `Invoke`'s error arm false. The inventory and the fresh review are `notes/axiom-review/grpc-g0-inventory.md` and `grpc-g0-invoke-review.md`.
+  - **Latent hole to keep closed:** a handler setting the `grpc-status-details-bin` trailer can replace the client's message.
+- **K (7365045591): K-a follows #37's S5.**
+  - The gRPC message types (etcd's ~32, `StringValue`, QuePaxa's 6) get per-type `PbModelC` models in S5.
+  - S5 also adds the owned-message `Size` and cached-marshal variants, `UnmarshalPb` into a reused message, `protoadapt.MessageV2Of`, and `mem`'s buffer specs. `send` is not frozen.
+  - `grpcProtoCodec` becomes a semantic definition: the codec's `Marshal`/`Unmarshal` meet the Pb specs.
+  - **`v3rpc.codec_proto` stays a simple axiom** about etcd's v0 codec. Its retirement route: translate golang/protobuf v1's `Marshal`, or move etcd's codec onto `codecV2`, a fork change that needs a demonstrated reason.
+- **D2 is rescoped to three definitions:** `grpcSrvAtLis`, `grpcStatsHandlerOk`, and `grpcWrotePeer` (landed).
+  - **`grpcRepliesFit` stays opaque.** Its meaning is "the served table's replies fit". A closed definition would be false of etcd (`issues/etcd-txn-keysonly-reply-alloc-panic.md`).
+  - When the core `Serve` proof is done, its parameterized replacement (over the served table) goes to Upamanyu as a statement change.
+- **What each core axiom still trusts until its group lands:** the names-only callees on its path (`notes/grpc-model-proof-plan.md` §9). They are part of this end state's interim trust.

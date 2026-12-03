@@ -891,7 +891,7 @@ instance srvBeRO_persistent (d : mvcc.KBReal) : Persistent (srvBeRO (GF := GF) d
 
 /-- (Sweep repairs 1, B4) **The server's backend's `ETCD_VERIFY` off** (`isBackend`'s; what
 `VerifyBackendConsistency` takes). -/
-theorem srvBeRO_etcdVerifyOff (d : mvcc.KBReal) : srvBeRO (GF := GF) d ⊢ ⌜EtcdVerifyOff⌝ := by
+theorem srvBeRO_etcdVerifyOff (d : mvcc.KBReal) : srvBeRO (GF := GF) d ⊢ ⌜EtcdVerifyOff (GF := GF)⌝ := by
   iintro #H
   iunfold srvBeRO at H
   icases H with ⟨%gx, %Pk, #Hb⟩

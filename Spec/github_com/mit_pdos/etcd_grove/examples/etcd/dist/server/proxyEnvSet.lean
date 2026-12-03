@@ -2,12 +2,14 @@
 
 `server.proxyEnvSet()` (`examples/etcd/dist/server`): whether one of the four proxy variables net/http reads
 is nonempty; when it returns `false`, the process has none set (`noProxyEnv`, `S5Interim.lean`, from
-`os.Getenv.specEnv`: the value read is the process's for the run).
+`os.Getenv`'s spec: the value read is the process's environment's, `goEnv`). It takes `internal/testlog`'s
+`isPkgInit`, as `os.Getenv` does (env80, 2026-12-02).
 -/
 module
 
 public import GeneratedProof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.S5Interim
+public import Perennial.Proof.internal.testlog.Base
 
 @[expose] public section
 
@@ -29,7 +31,7 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server
 
 /-- See the file header. -/
 abbrev proxyEnvSet.spec : Prop :=
-  {{ (True : IProp GF) }}
+  {{ isPkgInit (PROP := IProp GF) pkg_id.internal.testlog }}
     (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.proxyEnvSet)) (Val #()))
   {{ (b : Bool), RET #b; if b then iprop(True) else noProxyEnv (hG := hG) }}
 

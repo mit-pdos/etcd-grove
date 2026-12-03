@@ -41,15 +41,15 @@ set_option maxHeartbeats 1600000 in
 theorem client_bootK [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.putgetk.Assumptions]
     (Hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
-    (ep : GoString) (σc : state)
+    (ep : GoString) (σc : state) (Hbl : σc.env go!"GRPC_BINARY_LOG_FILTER" = go!"")
     [G : GooseGlobalGS .hasLC putgetGF] [π : NetProtoGS] (Γ : etcd_dist.DistView) (mid : w64) :
     DistBootWpSL srvLevelK (2 ^ 28 - 1) (bootClient ep) σc
       (iprop(⌜ep ≠ []⌝ -∗ ⌜Net.addrOk ep = true⌝ ∗ clientShare (GF := putgetGF) ep Γ mid)) := by
-  intro hG hGG hL hlo hrb hT
-  obtain ⟨G', ⟨fl, lc, nh, gs, th, cr⟩⟩ := hG
+  intro hG hGG hL hE hlo hrb hT
+  obtain ⟨G', ⟨fl, lc, ev, nh, gs, th, cr⟩⟩ := hG
   simp only at hGG hL
   subst hGG hL
-  letI hG : HeapGS .hasLC putgetGF := ⟨G', ⟨fl, lc, nh, gs, th, cr⟩⟩
+  letI hG : HeapGS .hasLC putgetGF := ⟨G', ⟨fl, lc, ev, nh, gs, th, cr⟩⟩
   haveI := etcdFsSemOk
   haveI : ThreadBoundLe putgetGF (2 ^ 30) := ⟨by rw [hT]; omega⟩
   iintro Hshare - Hgs Htok
@@ -64,7 +64,7 @@ theorem client_bootK [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semanti
   imodintro
   -- `putgetk.initialize' #()`
   unfold bootClient
-  wp_apply (github_com.mit_pdos.etcd_grove.examples.etcd.dist.putgetk.wp_initialize' Hfips _
+  wp_apply (github_com.mit_pdos.etcd_grove.examples.etcd.dist.putgetk.wp_initialize' Hfips ((congrFun hE _).trans Hbl) _
     github_com.mit_pdos.etcd_grove.examples.etcd.dist.putgetk.getIsPkgInit_wf) $$ [Hown Hns]
     as ⟨-, #Hpkg⟩
   · iframe

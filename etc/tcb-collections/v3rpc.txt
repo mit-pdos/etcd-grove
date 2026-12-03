@@ -38,7 +38,6 @@ axiom grpc_prometheus.ServerMetrics.StreamServerInterceptor.wp_proof
 axiom grpc_prometheus.ServerMetrics.UnaryServerInterceptor.wp_proof
 axiom leasehttp.RenewHTTP.wp_proof
 axiom metadata.FromIncomingContext.wp_proof
-axiom os.Getenv.wp_proof
 axiom otelgrpc.NewServerHandler.wp_proof
 axiom pbAuthEnableRequestT_reg
 axiom pbAuthEnableResponseT_reg
@@ -82,7 +81,6 @@ opaque apply.semverIsCore
 opaque apply.semverNorm
 opaque apply.semverValid
 opaque context.madeCancelCtxRaw
-opaque etcdVerifyEnv
 opaque grpcCliPI
 opaque grpcRepModelOf
 opaque grpcReqModelOf

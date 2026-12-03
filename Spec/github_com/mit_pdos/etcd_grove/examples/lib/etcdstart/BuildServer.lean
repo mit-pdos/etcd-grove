@@ -183,7 +183,7 @@ abbrev BuildServer.specRestart : Prop :=
       -- (restart S7.4, P4-a) the cluster's persistent facts at the stopped names
       memberRestartFacts γ ρ id ∗
       -- (restart S7.4, 2026-11-14, approved by etcd-grove-81) `ETCD_VERIFY` off for the run
-      ⌜EtcdVerifyOff⌝ }}
+      ⌜EtcdVerifyOff (GF := GF)⌝ }}
     (App (App (App (App (App (App (App (App
       (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.BuildServer))
       (Val #name)) (Val #peer)) (Val #client)) (Val #cluster)) (Val #token))

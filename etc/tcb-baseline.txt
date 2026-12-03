@@ -33,7 +33,6 @@ axiom Perennial.github_com.rs.zerolog.Event.Uint32.wp_proof
 axiom Perennial.go_etcd_io.etcd.client.v3.initFuncsOk
 axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.initFuncsOk
 axiom Perennial.google_golang_org.grpc.grpclog.initFuncsOk
-axiom Perennial.google_golang_org.grpc.internal.binarylog.initFuncsOk
 axiom Perennial.google_golang_org.grpc.internal.binarylog.opaqueInitsOk
 axiom Perennial.gopkg_in.yaml_v2.wp_initialize'
 axiom Perennial.k8s_io.apimachinery.pkg.apis.meta.v1.initFuncsOk
@@ -140,10 +139,13 @@ axiom goose_adequacy_start
 axiom grpc.ClientConn.Close.wp_proof
 axiom grpc.ClientConn.Invoke.wp_proof
 axiom grpc.ClientConn.NewStream.wp_proof
+axiom grpc.ClientConn.Target.wp_proof
 axiom grpc.ClientConn.exitIdleMode.wp_proof
 axiom grpc.NewClient.wp_proof
 axiom grpc.Server.Serve.wp_proof
 axiom grpc.WithKeepaliveParams.wp_proof
+axiom grpcConn
+axiom grpcConn_persistent
 axiom grpcProtoCodec
 axiom grpcSrvAtLis
 axiom grpcStatsHandlerOk
@@ -208,8 +210,6 @@ axiom metrics.RecordEtcdEvent.wp_proof
 axiom metrics.RecordEtcdRequest.wp_proof
 axiom metrics.RecordListLatency.wp_proof
 axiom metrics.RecordStorageListMetrics.wp_proof
-axiom os.Getenv.wp_proof
-axiom os.Getenv.wp_proofEnv
 axiom os.Getpagesize.wp_proof
 axiom otelgrpc.NewServerHandler.wp_proof
 axiom pbAuthEnableRequestT_reg
@@ -384,10 +384,13 @@ opaque backend.renameOk
 opaque ccDecodeV1
 opaque ccDecodeV2
 opaque context.madeCancelCtxRaw
-opaque etcdVerifyEnv
+opaque credsYieldRaw
 opaque etcd_dist.httpPeerSvc
 opaque etcd_dist.peerHandlerRaw
 opaque grpcCliPI
+opaque grpcConnClosedRaw
+opaque grpcConnFresh
+opaque grpcConnOptsRaw
 opaque grpcRepModelOf
 opaque grpcRepliesFit
 opaque grpcReqModelOf
@@ -427,7 +430,6 @@ opaque metrics.latencyTrackerOk
 opaque mvcc.kvEncode
 opaque mvcc.viewFk
 opaque noRefusalAt
-opaque osEnvRaw
 opaque pbModelOf
 opaque pbUnmarshalLeft
 opaque peer.transportPeer

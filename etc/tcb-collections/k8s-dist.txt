@@ -16,7 +16,6 @@ axiom EtcdServer.monitorStorageVersion.wp_proof
 axiom Perennial.go_etcd_io.etcd.client.v3.initFuncsOk
 axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.initFuncsOk
 axiom Perennial.google_golang_org.grpc.grpclog.initFuncsOk
-axiom Perennial.google_golang_org.grpc.internal.binarylog.initFuncsOk
 axiom Perennial.google_golang_org.grpc.internal.binarylog.opaqueInitsOk
 axiom Perennial.k8s_io.apimachinery.pkg.apis.meta.v1.initFuncsOk
 axiom Perennial.k8s_io.apiserver.pkg.features.init_0_ok
@@ -67,8 +66,11 @@ axiom etcd_dist.view.Lease_LeasesLive_dist.wp_proof
 axiom fmt.ErrorfStrs.wp_proof
 axiom go_humanize.Bytes.wp_proof
 axiom grpc.ClientConn.Invoke.wp_proof
+axiom grpc.ClientConn.Target.wp_proof
 axiom grpc.NewClient.wp_proof
 axiom grpc.WithKeepaliveParams.wp_proof
+axiom grpcConn
+axiom grpcConn_persistent
 axiom http.Flush_ok
 axiom http.NewRequest_ok
 axiom http.ReadAll_resp_ok
@@ -100,8 +102,6 @@ axiom metrics.RecordEtcdEvent.wp_proof
 axiom metrics.RecordEtcdRequest.wp_proof
 axiom metrics.RecordListLatency.wp_proof
 axiom metrics.RecordStorageListMetrics.wp_proof
-axiom os.Getenv.wp_proof
-axiom os.Getenv.wp_proofEnv
 axiom os.Getpagesize.wp_proof
 axiom pbAuthenticateRequestT_reg
 axiom pbAuthenticateResponseT_reg
@@ -196,10 +196,13 @@ opaque auth.userEncode
 opaque authRecordsFit
 opaque backend.readerStreams
 opaque backend.renameOk
-opaque etcdVerifyEnv
+opaque credsYieldRaw
 opaque etcd_dist.httpPeerSvc
 opaque etcd_dist.peerHandlerRaw
 opaque grpcCliPI
+opaque grpcConnClosedRaw
+opaque grpcConnFresh
+opaque grpcConnOptsRaw
 opaque grpcRepModelOf
 opaque grpcRepliesFit
 opaque grpcReqModelOf
@@ -230,7 +233,6 @@ opaque metrics.latencyTrackerOk
 opaque mvcc.kvEncode
 opaque mvcc.viewFk
 opaque noRefusalAt
-opaque osEnvRaw
 opaque pbModelOf
 opaque peer.transportPeer
 opaque prometheus.vecLabels

@@ -64,6 +64,10 @@ translate = ["!*", "O_RDONLY", "O_WRONLY", "O_RDWR", "O_APPEND", "O_CREATE", "O_
   # `zap.Logger.Fatal`), over the trusted `syscall.Exit` (`AngelicExit`) and `runtime_beforeExit`
   # (below); it reads `internal/testlog`'s flag (Perennial's translation)
   "Exit",
+  # (env80, 2026-12-02, as Perennial's os.toml since `3d7ac3016`) `Getenv` with its body:
+  # `testlog.Getenv(key)` (Perennial's translation; its logger is nil in its `isPkgInit`), then
+  # syscall's `Getenv` (its Go model over the environment primitive `envGet`, Code/syscall.toml)
+  "Getenv",
   # the model's own declarations (its Go, translated)
   "modelCloseFd", "modelCopyFileRangeRound", "modelErrno", "modelGcErrno",
   "modelHandleCopyFileRangeErr", "modelMaxRW", "modelMode", "modelOffMax", "modelOpenFlags",

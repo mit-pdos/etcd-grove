@@ -44,9 +44,10 @@ theorem kvraft_crashStart_split (L L' : GooseLocalGS GF) :
 
 /-- kvnet's crash obligation gives the general one (no use of the bounds, nothing taken from `X`). -/
 theorem crashBootWpG_of_crashBoot [lctx : GoLocalContext] [G : GooseGlobalGS .hasLC GF]
-    (lo bound : Nat) (e : Expr) (P : GooseLocalGS GF → IProp GF) (H : CrashBootWp e P) :
-    CrashBootWpG (fun _ _ => True) (fun _ _ => iprop(True)) lo bound e P := by
-  intro L hL _ _ _
+    (lo bound : Nat) (e : Expr) (env : GoString → GoString) (P : GooseLocalGS GF → IProp GF)
+    (H : CrashBootWp e P) :
+    CrashBootWpG (fun _ _ => True) (fun _ _ => iprop(True)) lo bound e env P := by
+  intro L hL _ _ _ _
   iintro HP Htok
   imod H L hL $$ HP Htok with ⟨Hwp, Hcr⟩
   imodintro
@@ -90,7 +91,7 @@ theorem robust_of_netFsBoot_addrs_of_adequacy [lctx : GoLocalContext] (addrs : L
   iframe Hst
   isplitr
   · ipureintro
-    exact fun i m hm => crashBootWpG_of_crashBoot 0 bound m.1 (Pc i) (HPc i m hm)
+    exact fun i m hm => crashBootWpG_of_crashBoot 0 bound m.1 m.2.env (Pc i) (HPc i m hm)
   isplitr
   · ipureintro
     exact fun j m hm => distBootWpSL_of_stableBootG 0 bound m.1 m.2 (Ps j)

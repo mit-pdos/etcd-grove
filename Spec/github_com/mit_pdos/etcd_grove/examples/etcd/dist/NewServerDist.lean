@@ -14,7 +14,7 @@ U.client →` included; `etc/dist-axiom-diff.py` checks this list against the tw
   through the single-process `http.reserve`) is replaced by `httpAddrAt γ pid a` (`S5Interim.lean`: the deployment's start set `a` to etcd's peer protocols of `γ`'s cluster `γ.cl` and member `pid`; `httpAddrAt` reads `γ`
   only through `γ.cl`) for every other peer `pid`'s address
   `a` in the directory;
-* `noProxyEnv` (this process has no HTTP proxy variable set; the program's check, `os.Getenv.specEnv`) is added;
+* `noProxyEnv` (this process has no HTTP proxy variable set; the program's check, through `os.Getenv`'s spec) is added;
 * (F7, P-A1, 2026-11-26) the member's auth names `γa` are the caller's (the start's per-member allocation,
   `DistView.au mid`): the binder `γa`, the premise `"Hγa"` (with auth on, `authNamesFreshD γa`: the fresh
   authorities `NewServer` allocates in one process, `auth.authBoot_alloc`, `tokAlloc`, `srvTpInv_alloc`), and in the
@@ -189,7 +189,7 @@ abbrev NewServer.specG_dist [π : Net.NetProtoGS] (on cmp : Bool) : Prop :=
       "#Hzlg" ∷ zapLoggerOk cfg.Logger' ∗
       -- (sweep repairs 1, R1-4b, B4) `ETCD_VERIFY` off for the run, from program start (what
       -- `bootstrap`'s contract and the snapshot path's `OpenSnapshotBackend` take)
-      "#Hvoff" ∷ ⌜EtcdVerifyOff⌝ ∗
+      "#Hvoff" ∷ ⌜EtcdVerifyOff (GF := GF)⌝ ∗
       -- (D19r (B), (F)) what `bootstrap` takes: the configuration's URLs, read-only, and the
       -- storage registry's authority, empty (the caller allocates it)
       "#Hcfgro" ∷ bootCfgRO cfg U ∗ "Hrauth" ∷ memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗
