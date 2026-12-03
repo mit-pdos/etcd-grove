@@ -8,7 +8,12 @@ bootstrap restart S4-A translated (`Code/go_etcd_io/etcd/server/v3/etcdserver/ap
 `etc/tcb-baseline.txt` and the collections `server`, `snapshot`, `etcd-dist`, `putget-dist`, `k8s-dist`,
 `etcd-all-single-process`, `k8s-all-single-process`.
 
-**State (2026-12-03, second stop): the coordinator ruled on B1-B4 (below, "Rulings"); R-B2's first
+**State (2026-12-03, third stop, handoff):** R-B4 translated, `MustDetectDowngrade` proved; stopped on
+R-B2's approved form (it still strengthens the bootstrap posts), R-B3 (`**Member` outside the json model),
+and two new blockers B5, B6 ("New blockers" below). Next without a decision: `UpdateCapability`'s proof
+(no trust). The axiom stands; no baseline changed.
+
+**Earlier (second stop): the coordinator ruled on B1-B4 (below, "Rulings"); R-B2's first
 check found that moving `downgradeInfo` into `rcLockInv` makes the bootstrap axioms claim more, so the
 work stopped again for that decision.** First stop: at the plan (step 1). The proof needs things the task's rules reserve for a decision
 (new axioms, a change to trusted text, or a change to the lock invariant that the bootstrap axioms'
