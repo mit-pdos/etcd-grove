@@ -74,11 +74,12 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 /-- **A member's first generation, before `NewServer`** (D6.1): its slice of the cluster's allocation
 (`memberSlice`: its prefix's first key, its node's boot token, durable state `RaftState.init` and
 vacancy, its snapshot directory's map, its wait slot, its store's fresh names), at some store index
-names, and its WAL area fresh (`wal.bootRes cfg`, from the file extension's start resources: the
+names, its prefix's first key at the store's log name (`x = γs.slog`, `memberBoot_of_slice`'s `Hx`; P3-2), and
+its WAL area fresh (`wal.bootRes cfg`, from the file extension's start resources: the
 `WalAreasInit` start). `memberBoot_of_slice` turns the slice into `NewServer.specG`'s rows. -/
 def memberFirst (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64) :
     IProp GF :=
-  iprop(∃ (x : GName) (γs : srvApi.KVSNames) (cok rev reg : GName),
+  iprop(∃ (x : GName) (γs : srvApi.KVSNames) (cok rev reg : GName), ⌜x = γs.slog⌝ ∗
     etcdstart.memberSlice C.γ C.ps C.ctxs C.bl C.cnt C.wn C.fs C.gen x γs cok rev reg id ∗
     wal.bootRes cfg)
 

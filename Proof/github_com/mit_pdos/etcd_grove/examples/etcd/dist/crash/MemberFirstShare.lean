@@ -9,7 +9,7 @@ bound up to `etcdSteps` (`clusterStartDCC`'s `Hrb`): `clusterStartDCC`'s `hFirst
 
 * the cluster's facts: the share's `clusterFactsOf c d.cfg.auth`, at auth off `memberGen`'s `clusterFacts`;
 * `memberFirst`'s slice: the share's `memberSliceOf` (its store index `xsOf d.ids c.idx …` and names `c.idx id`,
-  `c.cok id`, `c.rev id`, `c.reg id`);
+  `c.cok id`, `c.rev id`, `c.reg id`), the index the store's log name by `xsOf_at` (the prefixes distinct, `Hd`);
 * `memberFirst`'s `wal.bootRes`: the member's areas fresh, `walAreasFresh_boot` over the machine's file start
   resources (`fsStartResG`, the body of `wp_walAreas` as an update) at its data directory (`ServerStart`);
 * `memberDistFacts`: the share's address facts. The share's `memberNamesShare` is dropped (the law's note).
@@ -113,6 +113,13 @@ theorem memberFirst_of_share_law_holds [GoGlobalContext] [lctx : GoLocalContext]
     have := hnames m (List.mem_of_getElem? hm); unfold typed.maxNameLen at this; exact this
   have hgetD : d.members.getD i ⟨go!"", go!"", go!""⟩ = m := by
     rw [List.getD_eq_getElem?_getD, hm]; rfl
+  -- the member's id among the deployment's, whose prefixes are distinct: its store index is its log name
+  have hidmem : d.ids.getD i (W64 0) ∈ d.ids := by
+    rw [ids_getD d i m hm]; exact List.mem_of_getElem? (ids_getElem? d i m hm)
+  obtain ⟨Hpfxnd, -, -⟩ := idPfxsOf_ok d.ids Hd.idsLow.1 Hd.idsLow.2
+  have Hx : xsOf d.ids c.idx (idPfxOf (W16 (uint.Z (d.ids.getD i (W64 0))))) =
+      (c.idx (d.ids.getD i (W64 0))).slog :=
+    xsOf_at _ _ Hpfxnd _ hidmem
   unfold memberShareD memberPcD memberPc memberGen memberDistFacts
   rw [Hauth]
   iintro Hshare Hfs Hgs
@@ -135,7 +142,10 @@ theorem memberFirst_of_share_law_holds [GoGlobalContext] [lctx : GoLocalContext]
     · iexact Hcf
     ileft
     unfold memberFirst
-    iexists _, _, _, _, _
+    iexists xsOf d.ids c.idx (idPfxOf (W16 (uint.Z (d.ids.getD i (W64 0))))), c.idx (d.ids.getD i (W64 0)),
+      c.cok (d.ids.getD i (W64 0)), c.rev (d.ids.getD i (W64 0)), c.reg (d.ids.getD i (W64 0))
+    isplitr [Hslice Hboot]
+    · ipureintro; exact Hx
     isplitl [Hslice]
     · iexact Hslice
     · iexact Hboot
