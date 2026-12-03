@@ -40,7 +40,7 @@ theorem raftpb.Entry.PbModelSize.wp_proof
     (wp_LoadInt32 : sync.atomic.LoadInt32.spec (GF := GF) (hG := hG))
     (wp_StoreInt32 : sync.atomic.StoreInt32.spec (GF := GF) (hG := hG)) :
     raftpb.Entry.PbModelSize.spec (GF := GF) (hG := hG) := by
-  intro l c cached hsz
+  intro l c cached
   wp_start as #Hro
   iunfold entRoC at Hro
   icases Hro with ⟨%pt, %pi, %pty, %ds, %Hl, #HT, #HTc, #HI, #HIc, #HY, #HYc, #HD, #HDc, #Hpb⟩
@@ -70,7 +70,7 @@ theorem raftpb.Entry.PbModelSize.wp_proof
     | skip
   -- the size, field by field (both the uncached call and a cached one whose cache is 0)
   all_goals rcases c with ⟨_ | t, _ | k, _ | y, _ | d, u⟩
-  all_goals simp only at Huf hsz ⊢
+  all_goals simp only at Huf ⊢
   all_goals (iunfold optCell at HYc; simp only)
   all_goals first
     | (icases HYc with %Hpy; subst Hpy; wp_auto)
@@ -120,7 +120,7 @@ theorem raftpb.Entry.PbModelSize.wp_proof
     wp_auto
     iapply HΦ
     ipureintro
-    intro _
+    intro _ hsz
   all_goals
     try clear Hif
     have e : ∀ x : w64, (uint.Z x).toNat = uint.nat x := fun _ => rfl

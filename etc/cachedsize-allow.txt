@@ -14,6 +14,10 @@ spec Spec/google_golang_org/protobuf/proto/MarshalAppendCachedRecord.lean cached
 spec Spec/google_golang_org/protobuf/proto/MarshalAppendCachedRecord.lean proto.MarshalAppendCachedRecord.spec 2
 spec Spec/google_golang_org/protobuf/proto/MarshalCachedPb.lean proto.MarshalCachedPb.spec 2
 spec Spec/google_golang_org/protobuf/proto/modelMarshalCachedRecord.lean proto.modelMarshalCachedRecord.spec 1
+# leasepb.Lease's model marshal (ax-codec, 2026-12-03): the spec's only mention is the premise
+# `o.UseCachedSize' = false`, which excludes the cached path (no cache is read); and Lease has no
+# message field (three int64s), so even a cached pass would read only its own top-level cache
+spec Spec/google_golang_org/protobuf/proto/modelMarshalLease.lean proto.modelMarshalLease.spec 1
 # (#37 S3c-generic) the generic default marshal's lemma: it requires `UseCachedSize` unset (the one
 # mention, `o.UseCachedSize' = false`): the size pass recomputes every level, then the append reads only
 # levels that pass refreshed (PbCodecOk's `fresh`), a default marshal; the RaftTla copy is the same text
@@ -358,6 +362,8 @@ spec Spec/go_etcd_io/raft/v3/raftpb/Entry__PbModelAppend.lean raftpb.Entry.PbMod
 spec Spec/go_etcd_io/raft/v3/raftpb/Entry__PbModelSize.lean raftpb.Entry.PbModelSize.spec 1
 spec Spec/go_etcd_io/raft/v3/raftpb/HardState__PbModelAppend.lean raftpb.HardState.PbModelAppend.spec 1
 spec Spec/go_etcd_io/raft/v3/raftpb/HardState__PbModelSize.lean raftpb.HardState.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/server/v3/lease/leasepb/Lease__PbModelAppend.lean leasepb.Lease.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/server/v3/lease/leasepb/Lease__PbModelSize.lean leasepb.Lease.PbModelSize.spec 1
 # (#37 S3d, branch pb37-s3d-enc) the specs of raftpb ConfChange's/ConfChangeSingle's own PbModelSize/PbModelAppend (and RaftTla's copies): specs of the methods, no other caller
 spec RaftTla/Spec/go_etcd_io/raft/v3/raftpb/ConfChange__PbModelAppend.lean raftpb.ConfChange.PbModelAppend.spec 1
 spec RaftTla/Spec/go_etcd_io/raft/v3/raftpb/ConfChange__PbModelSize.lean raftpb.ConfChange.PbModelSize.spec 1
@@ -365,3 +371,12 @@ spec Spec/go_etcd_io/raft/v3/raftpb/ConfChangeSingle__PbModelAppend.lean raftpb.
 spec Spec/go_etcd_io/raft/v3/raftpb/ConfChangeSingle__PbModelSize.lean raftpb.ConfChangeSingle.PbModelSize.spec 1
 spec Spec/go_etcd_io/raft/v3/raftpb/ConfChange__PbModelAppend.lean raftpb.ConfChange.PbModelAppend.spec 1
 spec Spec/go_etcd_io/raft/v3/raftpb/ConfChange__PbModelSize.lean raftpb.ConfChange.PbModelSize.spec 1
+# (#37 S3d, branch pb37-s3d-enc2) the specs of raftpb ConfChangeV2's own PbModelSize/PbModelAppend: specs of the methods, no other caller (the cached append over frozen changes claims only the encoding or a non-nil error)
+spec Spec/go_etcd_io/raft/v3/raftpb/ConfChangeV2__PbModelAppend.lean raftpb.ConfChangeV2.PbModelAppend.spec 1
+spec Spec/go_etcd_io/raft/v3/raftpb/ConfChangeV2__PbModelSize.lean raftpb.ConfChangeV2.PbModelSize.spec 1
+spec Spec/go_etcd_io/raft/v3/raftpb/ConfState__PbModelAppend.lean raftpb.ConfState.PbModelAppend.spec 1
+spec Spec/go_etcd_io/raft/v3/raftpb/ConfState__PbModelSize.lean raftpb.ConfState.PbModelSize.spec 1
+spec Spec/go_etcd_io/raft/v3/raftpb/SnapshotMetadata__PbModelAppend.lean raftpb.SnapshotMetadata.PbModelAppend.spec 1
+spec Spec/go_etcd_io/raft/v3/raftpb/SnapshotMetadata__PbModelSize.lean raftpb.SnapshotMetadata.PbModelSize.spec 1
+spec Spec/go_etcd_io/raft/v3/raftpb/Snapshot__PbModelAppend.lean raftpb.Snapshot.PbModelAppend.spec 1
+spec Spec/go_etcd_io/raft/v3/raftpb/Snapshot__PbModelSize.lean raftpb.Snapshot.PbModelSize.spec 1

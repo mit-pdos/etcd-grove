@@ -74,11 +74,19 @@ theorem bootstrapBackend.specRestartAt_R (h : bootstrapBackend.spec (GF := GF) (
   intro _ _ cfg N cl a id cid σ Hs qp D m0 Ds ms R' h1 h2 h3 h4
   exact h cfg true (some ⟨a, id, cid, σ, Hs, qp, D, m0, Ds, ms, R'⟩) N cl h1 h2 h3 h4
 
-/-- **The torn arm's obligation** (see the file header): `bootstrapBackend`'s restart arm on files that may be torn,
-as `specRestartAt` states it. False of Go as stated (`notes/bootstrap-restart-s6.md`, "Inventory", T3: its post has
-no torn outcome). (S6) Its replacement for the crash contract's case 1 is `bootstrapBackend.specRestartT`
-(`bootstrapBackendRestartT.lean`, proved), which the core takes at P3; until then both cases still take this
-hypothesis, and case 2 keeps it until its handle is decided (F2). -/
+/-- **The torn arm's obligation** (see the file header): `bootstrapBackend`'s restart arm on files that may be torn.
+Not proved; what is left of the crash contract's case 1 besides its WAL area's facts
+(`notes/bootstrap-restart-s5.md`, the seventh session's handoff).
+
+**False of Go as stated; nothing may discharge it** (S6's inventory, 2026-12-03, #50 7372079009,
+`notes/bootstrap-restart-s6.md`): a received snapshot at `j` above the commit is saved (`SaveSnapshot`, synced), the
+next `Save` (commit ≥ `j`) is torn; on restart `ValidSnapshotEntries` keeps `j`, `recoverSnapshot` renames
+`<j>.snap.db` onto `db`, and `bootstrapBackend` succeeds with the snapshot at `j`, not at `σ.base` as this post says
+(the restart then `Fatal`s in `openWALFromSnapshot`: a safe run, so the crash contract is not refuted). Until S6
+restates it (P1: a torn success case at a dangling pair; approved, #50 7372090987), `wp_bootstrapCrashContract`,
+proved over it, says nothing about torn crashes. (S6) Its replacement for the crash contract's case 1 is
+`bootstrapBackend.specRestartT` (`bootstrapBackendRestartT.lean`, proved), which the core takes at P3; until then both
+cases still take this hypothesis, and case 2 keeps it until its handle is decided (F2). -/
 abbrev bootstrapBackend.tornObl : Prop := bootstrapBackend.specRestartAt (GF := GF) (hG := hG) walFilesRT
 
 end spec

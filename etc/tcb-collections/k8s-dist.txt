@@ -29,6 +29,7 @@ axiom WithRequireLeader.wp_proof
 axiom apimeta.GetItemsPtr.wp_proof
 axiom apply.memberEnc_id_learner
 axiom audit.GetAuditIDTruncated.wp_proof
+axiom backend.newBoltLoggerZap.wp_proof
 axiom binary.WriteUint8.wp_proof
 axiom bootstrap.wp_proof_dist
 axiom context.WithValue.wp_proof
@@ -152,8 +153,6 @@ axiom reflect.Value.Len.wp_proof
 axiom reflect.Value.Set.wp_proof
 axiom reflect.Zero.wp_proof
 axiom reflect.rtype.String.wp_proof
-axiom schema.MustUnsafeGetAllLeases.wp_proof
-axiom schema.MustUnsafePutLease.wp_proof
 axiom schema.MustUnsafeSaveConfStateToBackend.wp_proof
 axiom schema.membershipBackend.MustReadMembersFromBackend.wp_proof
 axiom schema.membershipBackend.MustSaveMemberToBackend.wp_proof
@@ -163,7 +162,6 @@ axiom snap.NewMessage.wp_proof
 axiom snap.Snapshotter.DBFilePath.wp_proof
 axiom sort.SliceIsSorted.wp_proof
 axiom storage.NewBackendQuota.wp_proof
-axiom storage.OpenBackend.wp_proof
 axiom strings.SplitN.wp_proof
 axiom strings.ToLower.wp_proof
 axiom traceutil.Tracer.Start.wp_proof
@@ -188,7 +186,6 @@ opaque auth.roleEncode
 opaque auth.userEncode
 opaque authRecordsFit
 opaque backend.readerStreams
-opaque backend.renameOk
 opaque credsYieldRaw
 opaque etcd_dist.httpPeerSvc
 opaque etcd_dist.peerHandlerRaw
@@ -215,7 +212,6 @@ opaque http.urlOf
 opaque io.pipeW
 opaque k8sfeature.featureOffRaw
 opaque k8sfeature.featureOnRaw
-opaque lease.leaseEnc
 opaque lease.leasesNoExpiry
 opaque leasePeersOk
 opaque membership.memBucketsOk
@@ -230,7 +226,6 @@ opaque prometheus.vecLabels
 opaque reflectM.reflSliceV
 opaque reflectM.reflZero
 opaque snap.dirReadOk
-opaque storage.dbOpensOk
 opaque streamRepModelOf
 opaque streamReqModelOf
 opaque trace.otelSpan
