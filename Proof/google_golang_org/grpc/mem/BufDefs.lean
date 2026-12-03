@@ -97,8 +97,12 @@ abbrev grpc.mem.memRefMax : Nat := 2 ^ 31 - 2
 holding a slice of length `n` with its whole capacity owned (contents unspecified); `Put` takes any such
 pointer back, whatever its slice's length and capacity (`internal/mem.isPoolUpTo` at `fallbackMax`: the
 bound is the fallback pool's page rounding, `(n + 4095) &^ 4095` must not wrap). -/
-abbrev grpc.mem.isBufferPool (p : GoInterfaceOk) : IProp GF :=
+def grpc.mem.isBufferPool (p : GoInterfaceOk) : IProp GF :=
   grpc.internal.mem.isPoolUpTo p grpc.internal.mem.fallbackMax
+
+instance grpc.mem.isBufferPool_persistent (p : GoInterfaceOk) :
+    Persistent (grpc.mem.isBufferPool (GF := GF) p) := by
+  unfold grpc.mem.isBufferPool; infer_instance
 
 /-- A reference's (or the invariant's) share `q` of a live `*buffer` at `l` holding `bs` in `sl`. -/
 def grpc.mem.memShare (γa : GName) (l : Loc) (sl : GoSlice) (bs : List w8) (q : Qp) : IProp GF :=
@@ -106,6 +110,10 @@ def grpc.mem.memShare (γa : GName) (l : Loc) (sl : GoSlice) (bs : List w8) (q :
     l.[google_golang_org.grpc.mem.buffer, go!"data"] ↦{DFrac.own q} sl ∗
     l.[google_golang_org.grpc.mem.buffer, go!"rootBuf"] ↦{DFrac.own q} l ∗
     sl ↦*{DFrac.own q} bs)
+
+instance grpc.mem.memShare_timeless (γa : GName) (l : Loc) (sl : GoSlice) (bs : List w8) (q : Qp) :
+    Timeless (grpc.mem.memShare (GF := GF) γa l sl bs q) := by
+  unfold grpc.mem.memShare; infer_instance
 
 theorem grpc.mem.memShare_split (γa : GName) (l : Loc) (sl : GoSlice) (bs : List w8) (q1 q2 : Qp) :
     grpc.mem.memShare (GF := GF) γa l sl bs (q1 + q2) ⊣⊢
@@ -256,6 +264,22 @@ theorem grpc.mem.ghostVar_fracN_valid (M : Nat) (hM : 0 < M) (γ : GName) (a b :
   rw [grpc.mem.fracN_add] at Hq
   have := grpc.mem.fracN_le M hM _ Hq
   omega
+
+theorem grpc.mem.ghostVar_fracC_merge (γc : GName) (a b c : Nat) (h : a + b + 1 = c) :
+    ghostVar (GF := GF) γc (grpc.mem.fracC a) () ∗ ghostVar γc (grpc.mem.fracC b) () ⊢
+      ghostVar γc (grpc.mem.fracC c) () := by
+  subst h
+  rw [← grpc.mem.fracC_add]
+  iintro ⟨H1, H2⟩
+  icombine H1 H2 as H; iexact H
+
+theorem grpc.mem.memShare_fracA_split (γa : GName) (l : Loc) (sl : GoSlice) (bs : List w8) (a b c : Nat)
+    (h : a + b + 1 = c) :
+    grpc.mem.memShare (GF := GF) γa l sl bs (grpc.mem.fracA c) ⊣⊢
+      grpc.mem.memShare γa l sl bs (grpc.mem.fracA a) ∗ grpc.mem.memShare γa l sl bs (grpc.mem.fracA b) := by
+  subst h
+  rw [← grpc.mem.fracA_add]
+  exact grpc.mem.memShare_split γa l sl bs _ _
 
 end defs
 
