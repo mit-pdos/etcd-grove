@@ -1470,3 +1470,35 @@ laws) was possible with less change). Nothing uses it yet; nothing added to the 
     either (already so before P3-2), so its prover must find both in the same place (unproved, B4's open question).
 - No `sorry`, axiom or opaque added. Checked: full build `20261203-040708-106619` green; `etc/tcb-report.py --check`
   (370/0/89); `etc/tier-check.py --check` ok. Next: wire `hboot` into `clusterStartDCC` (ClusterStartCC.lean).
+
+## A-1 (2026-12-03, agent A-1 of etcd-grove-03): A (`etcdBootCOff_holds`) proved over the open laws
+
+**START HERE.**
+- **What A claims.** `EtcdBootCAt P`'s body (`MemberCrashBoot.lean`: `EtcdBootC`, `BootSkel.lean:147`, at the
+  deployments of a class) for the first class `P d := d.cfg.auth = false ∧ lmOf d = .none ∧ (cmpOf d).1 = false`: from
+  every address unset, `Pc`/`Ps` with each member's `Net.CrashBootWpGT` from `Pc i`, each stable machine's
+  `DistBootWpSLT` from `Ps j`, each member's first generation's `Pc i L` and the stable machines' `Ps j`. Internal: the
+  S0 stub had no hypotheses and no user (`etcd_safe_of_boot` takes all of `EtcdBootC`; `etcd_safe` is not stated over A).
+- **Done:** the stub left `MemberCrashBoot.lean`; new linking module `crash/EtcdBootCOff.lean` (listed in
+  `etc/tier-linking.txt`) proves `etcdBootCOff_holds` at `EtcdBootCAt`'s binders made explicit (instances, `d`, `Hd`,
+  the class, `σs σc σn`, `BootPremises`, FIPS; then `∀ [G]`, the receipt bound), at binder keeps `KeepB`/`KeepBc` (T10
+  has no definitions: `MemberCrash.lean:748`, `MemberBoot.lean:131` take them abstract), over four hypotheses, each
+  quantified over the registry `π` (allocated in the proof) and `boot` (from `BootPremises`) where it mentions them:
+  | `clusterStartDCC` hyp. | source in A |
+  |---|---|
+  | `hboot` | proved: `memberGen_boot_law_holds` (P3-2) |
+  | `hFirst` | proved: `memberFirst_of_share_law_holds Hd ha hb` (P3-1) |
+  | `wp_MarshalBoot` | existing axiom `proto.MarshalBootConfChange.wp_proof` (in the TCB already) |
+  | `wp_bootstrap_dist` | existing axiom `bootstrap.wp_proof_dist` (in the TCB already) |
+  | `hcrash` | **hypothesis** (P6's `memberGenS_crash_law_holds` gives it at `etcdCQ` from W1 `hQ`, B4, B1, `hB1n`, `hBc`; `hA1` is `etcdCQ` itself) |
+  | `hNS` | **hypothesis** `NewServer.crashAware_dist.law` (law now, crash-aware later: the user's decision) |
+  | `hServe` | **hypothesis** `Serve_dist.specCanon`: NOT linked (the brief said so): a DRAFT definition, no axiom or proof asserts it (`ServeDistCanonical.lean` header; `Serve_dist.wp_proof` is of `Serve_dist.spec`) |
+  | `hCrashC` | **hypothesis** C-I2 `bootstrapCrashContract.law` (S5 retires it) |
+  The stable machines: `etcd_start` split (`Start.lean`, statement unchanged) into `clusterStartDC` and the new
+  `etcd_start_stable` (the orchestrators' and client machines' shares from `clusterStartDC`'s facts at `lmOf d`, any
+  members' part), which A applies after `clusterStartDCC`; then `orchBoot`/`nodeBoot` (at the non-crash interp, as
+  `etcdBootCBad_holds` does).
+- **Not done (next):** `EtcdBootCAt P` itself needs the four laws at concrete keeps: T10's `Kb`/`Kbc` definitions,
+  then P6's hypotheses, `hNS` (A's crash-aware `NewServer`), `hServe` (a proof or a decision for `specCanon`), S5 for
+  `hCrashC`. Gap 2 (§ P4-34/35: binder keeps let `False` keeps satisfy `hcrash` trivially) stays until T10 fixes them.
+- No `sorry`, axiom or opaque added. Checked: full build `20261203-041940-255502` green; `etc/tier-check.py --check` ok; `etc/tcb-report.py --check` (370/0/89).

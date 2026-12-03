@@ -4,7 +4,7 @@
 
 `plans/etcd-safe-restart-design.md` §4.2-4.5. **Statements only** (S0, 2026-11-26): definitions, one law
 (`memberFirst_of_share.law`, P3's) and two theorems, `member_crash_boot` (P4's, proved over named hypotheses, P4-34)
-and `etcdBootCOff_holds` (A's, a labeled `sorry`). Nothing here is reached by a result.
+and, until A-1, `etcdBootCOff_holds` (A's; now `EtcdBootCOff.lean`). Nothing here is reached by a result.
 
 (Ported to `lean` 2026-12-01, `notes/etcd-crash-t7.md`: `memberDistFacts`, `memberPcD` and their pieces moved
 verbatim to `ClusterStartC.lean`, so that the crash cluster start's statement imports no crash law; listed here
@@ -21,8 +21,8 @@ for the reading order.)
 * `member_crash_boot` (P4): member `i`'s boot program is safe in every generation from `memberPcD`, over P3's
   `memberGen_boot.law`, P5's `memberStop.law` and the crash law at the keep with the stopped case
   (`memberGenS_crash_law_holds`, P6).
-* `EtcdBootCAt P`, `etcdBootCOff_holds` (A): `EtcdBootC` at the deployments of a class, and its proof for the class
-  `etcd_safe` closes first: auth off, lease mode `.none`, no compaction mode (the restart specs' scope:
+* `EtcdBootCAt P` (A): `EtcdBootC` at the deployments of a class; its proof for the class (`etcdBootCOff_holds`,
+  `EtcdBootCOff.lean`, over the open laws) is for the class `etcd_safe` closes first: auth off, lease mode `.none`, no compaction mode (the restart specs' scope:
   `NewServer.specC`'s `ρ.rd.kv.cmp = false`, `memberRestartFacts`' lease mode `.none`).
 -/
 module
@@ -1061,16 +1061,6 @@ def EtcdBootCAt (P : Deployment → Prop) : Prop :=
             Net.fsStartResG L (extLocal Fs.fsExt m.2.world) -∗
             ownGoState (hG := L.goose_go_stateGS) ∅ ={⊤}=∗ Pc i L) ∗
           [∗list] j ↦ _m ∈ clients d σc ++ nodeMachines d σn, Ps j
-
-/-- **A: the first class boots with crashing members** (S0 stub, `sorry`; design §4.5, task A): auth off, lease
-mode `.none`, no compaction mode. The start as `etcdBootNCOff_holds`'s (`netProto_alloc`, `etcd_start`), each
-member's `Pc i := memberPcD c d boot i` with its first generation by `memberFirst_of_share.law` (P3) and its
-generations by `member_crash_boot` (P4, over P3, P5, P6), the stable machines by `orchBoot`/`nodeBoot` as in
-`etcdBootNCOff_holds`. The other classes (lease-granting, auth, compaction) stay named hypotheses of the interim
-`etcd_safe` (design D4). -/
-theorem etcdBootCOff_holds :
-    EtcdBootCAt (fun d => d.cfg.auth = false ∧ lmOf d = .none ∧ (cmpOf d).1 = false) := by
-  sorry -- S0 stub (A): see the docstring
 
 end crash
 

@@ -87,3 +87,4 @@ Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.MemberCrashBoot  #
 Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.ClusterStartCC  # clusterStartDCC: composes clusterStartDC with member_crash_boot (a linking module) per member, over its named hypotheses
 Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.MemberFirstShare  # memberFirst_of_share_law_holds: proves P3's law, stated in the linking module MemberCrashBoot
 Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.MemberBootHolds  # memberGen_boot_law_holds: proves P3's law over mvcc's linked mvccApi_names_nonempty_law_holds
+Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.EtcdBootCOff  # etcdBootCOff_holds (A): applies the linking modules' clusterStartDCC, memberGen_boot_law_holds, memberFirst_of_share_law_holds
