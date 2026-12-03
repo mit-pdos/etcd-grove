@@ -1874,3 +1874,27 @@ everything is in `/shared/tmp/p4/k-8c-wip.patch` (apply on `d94001b4cd`). First 
 `TailMeta.lean:149`) take `notCrashed` and give it back; `commitStep`'s two inner `={⊤}=∗` to `|NC={⊤}=>`, with
 `wp_ncfupd` at `Tx__writeMeta.lean:236/287/380`; `Commit_err.lean:996`'s `hA` by `cases nc`; callers pass `false`
 (`bk/batchTx__commit.lean:133,196,321`, `B/Tx__Commit.lean`, `Open.lean`'s internal `Commit`).
+
+## K-8d (2026-12-03, agent K-8d of etcd-grove-03): (a) committed; `Tx.Commit`'s `nc` done
+
+**START HERE.** (a) committed (`05f7af1f53`, full build 20261203-064204-904896, TCB 370/0/89).
+The `nc` strengthening (approved: the exported `Tx.wp_Commit` takes the stronger statement) is in:
+- `Spec/go_etcd_io/bbolt/Api.lean`: `ncAU nc A Q` (`false`: `A Q`; `true`: `notCrashed -∗ A (notCrashed ∗ Q)`);
+  `Tx.Commit.spec` takes `nc : Bool` (first binder after the instances), its update and its error
+  branch's returned update are `ncAU nc (fun Q' => AU … COMM Q') Q` (ledger 2026-12-03).
+- `Tx.Commit_err.spec` (internal): `nc` binder, `hP : P ⊢ ncAU nc (…) Q`.
+- `Commit/Fire.lean`: `au_commit_fire_nc` (the fire as `|NC={E}=>`); `Commit/PoolR.lean`: `poolR_of_au nc`
+  (`cases nc`, the `true` side opens with the NC update's `notCrashed`).
+- `Commit/Step.lean`: `ncAU_commitAU` (unfolding helper); `cpFired_intro`, `cpFired_land` now `|NC={⊤}=>`;
+  `cp_fire_crash` takes `notCrashed` and returns it in `bMeta_commit`'s `X`; `commitStep_commit`,
+  `cm_meta_step` (`TailMeta`) take `{nc}` and `hA : A ⊢ ncAU nc (commitAU …) Q`.
+- `Tx__writeMeta.lean`: `commitStep`'s two inner updates are `|NC={⊤}=>`; `wp_ncfupd` at its three
+  eliminations (the commit point, the two landings).
+- Callers: `Tx__Commit.lean` passes `nc`; the backend (`batchTx__commit.lean`, 4 sites) passes `false`
+  (`bbolt.ncAU` added to its `try simp only` there). `Open`'s `hCommit` is unused (type changed only).
+Verified: full build 20261203-072232-1155746, TCB `--check` 370/0/89, tier ok.
+Forms decided: `nc` implicit (`{nc}`) on the internal lemmas, inferred from `hA`.
+**Next (K-9, per K-7's split):** the backend's crash-mode commit passes `nc = true` with the update
+from `cmtInvKc` (`cmtK_commitAU` to an NC form); then `DB.Begin`, `DB.Close.specC` the same way.
+`SpecPlan/Spec/go_etcd_io/bbolt/Tx__Commit.lean` has no `nc` yet (convergence: ledger entry's
+proposed change).

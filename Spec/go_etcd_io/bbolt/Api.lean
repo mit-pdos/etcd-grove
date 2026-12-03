@@ -511,6 +511,16 @@ theorem commitAU_of_unversioned (γ : BoltName) (Db Dn : Data) (Q : IProp GF) :
         <{ ⌜D' = Db⌝ ∗ boltStateV γ 1 Dn (ν + 1), COMM Q }> := by
   unfold boltState boltStateV; exact commitAU_versioned _ _ _ _ _
 
+/-- **A commit update, crash-aware or not** (K-8c, `notes/specs-only/ledger.md` 2026-12-03): with
+`nc = false` the update `A Q` itself; with `nc = true` an update that opens only given the
+generation's `notCrashed`, which its commit gives back (`A (notCrashed ∗ Q)`): what a caller whose
+update rests on a crash-aware invariant can give (the backend in crash mode). `Tx.Commit` fires it
+at its commit point, where it holds the token. -/
+abbrev ncAU (nc : Bool) (A : IProp GF → IProp GF) (Q : IProp GF) : IProp GF :=
+  match nc with
+  | true => iprop(notCrashed -∗ A iprop(notCrashed ∗ Q))
+  | false => A Q
+
 /-- **bbolt's `Close` succeeds** (opaque, a named premise about the program's environment, moved
 from the backend's `InvBbolt.lean`): `db.Close()` does not fail for the environment's reasons
 (unmapping the file, unlocking it, closing it). Not used by `DB.Close.spec`, which is proved over

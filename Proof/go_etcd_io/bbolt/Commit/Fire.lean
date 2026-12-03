@@ -6,6 +6,7 @@ data moves from `D` (the transaction's base) to `Dn` (its contents).
 module
 
 public import Proof.go_etcd_io.bbolt.Inv.State
+public import Spec.go_etcd_io.bbolt.Api
 
 @[expose] public section
 
@@ -71,6 +72,29 @@ theorem au_commit_fire (B : BNs) (N : Namespace) (D Dn : Data) (ν : Nat) (Q Y :
     iexists o; iframe; iframe #
   imodintro
   iframe
+
+/-- **`au_commit_fire` for a crash-aware update** (K-8d, `ncAU`): with `nc = true` the update opens
+given the generation's `notCrashed`, which its commit gives back, so the fire is a crash-token
+update. -/
+theorem au_commit_fire_nc (nc : Bool) (B : BNs) (N : Namespace) (D Dn : Data) (ν : Nat) (Q Y : IProp GF)
+    (E : CoPset) (hE : ⊤ \ ↑N ⊆ E) :
+    ghostVar B.st (1 : Qp).half.half (D, ν) ∗ ghostVar B.st (1 : Qp).half.half (D, ν) ∗
+      iprop(∀ o, cnReg B o -∗ cpart o 1 D ν ==∗ cpart o 1 Dn (ν + 1) ∗ Y) ∗
+      ncAU nc (fun Q' => iprop(AU <{ ∃∃ (D' : Data) (ν' : Nat), boltStateVDef B 1 D' ν' }> @ ⊤ \ ↑N, ∅
+        <{ ⌜D' = D⌝ ∗ boltStateVDef B 1 Dn (ν' + 1), COMM Q' }>)) Q ⊢
+    |NC={E}=> ghostVar B.st (1 : Qp).half.half (Dn, ν + 1) ∗
+      ghostVar B.st (1 : Qp).half.half (Dn, ν + 1) ∗ Q ∗ Y := by
+  cases nc
+  · iintro H
+    iapply ncfupd_of_fupd
+    iapply au_commit_fire B N D Dn ν Q Y E hE $$ H
+  · iintro ⟨H1, H2, HU, Hau⟩ Hnc
+    ihave Hau := Hau $$ Hnc
+    imod au_commit_fire B N D Dn ν iprop(notCrashed ∗ Q) Y E hE $$ [H1 H2 HU Hau]
+      with ⟨H1, H2, ⟨Hnc, HQ⟩, HY⟩
+    · iframe
+    imodintro
+    iframe
 
 /-- **Outside crash mode the crash part does not move** (`au_commit_fire`'s `U`, registered names
 `none`). -/

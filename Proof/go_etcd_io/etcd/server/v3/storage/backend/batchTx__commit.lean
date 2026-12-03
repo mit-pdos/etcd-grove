@@ -130,10 +130,10 @@ private theorem bbolt.kvGlue_Tx__Commit_kv (h : ∀ [ExtSemantics Fs.fsExt] [Fs.
             iframe #
           imodintro
           iframe Hs Hopn Hi Hlb'
-      have h' := h tx γ.db (wView D S G)
+      have h' := h false tx γ.db (wView D S G)
         (iprop(bbolt.boltState γ.db (1 : Qp).half S ∗
           dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ F ∗ cntLb γ (n + 1)))
-      try simp only [wView.proj_rw, wView.proj_base, wView.proj_cur, wView.proj_gen, TxView.ro.proj_rw, TxView.ro.proj_base, TxView.ro.proj_cur, TxView.ro.proj_gen, wView_setBkt, wView_dropBkt] at h'
+      try simp only [bbolt.ncAU, wView.proj_rw, wView.proj_base, wView.proj_cur, wView.proj_gen, TxView.ro.proj_rw, TxView.ro.proj_base, TxView.ro.proj_cur, TxView.ro.proj_gen, wView_setBkt, wView_dropBkt] at h'
       ihave Hau := bbolt.commitAU_of_unversioned γ.db D S _ $$ Hau
       wp_apply h' $$ [$Hl $Hau] as %err ⟨#Hdn, Hr⟩
       all_goals try (ipureintro; first | trivial | rfl)
@@ -193,8 +193,8 @@ private theorem bbolt.kvGlue_Tx__Commit_kv (h : ∀ [ExtSemantics Fs.fsExt] [Fs.
             iexact Hbs
           imodintro
           iframe Hw Hbs
-      have h' := h tx γ.db (wView D S G) (iprop(bbolt.boltState γ.db 1 S ∗ bStopped γ))
-      try simp only [wView.proj_rw, wView.proj_base, wView.proj_cur, wView.proj_gen, TxView.ro.proj_rw, TxView.ro.proj_base, TxView.ro.proj_cur, TxView.ro.proj_gen, wView_setBkt, wView_dropBkt] at h'
+      have h' := h false tx γ.db (wView D S G) (iprop(bbolt.boltState γ.db 1 S ∗ bStopped γ))
+      try simp only [bbolt.ncAU, wView.proj_rw, wView.proj_base, wView.proj_cur, wView.proj_gen, TxView.ro.proj_rw, TxView.ro.proj_base, TxView.ro.proj_cur, TxView.ro.proj_gen, wView_setBkt, wView_dropBkt] at h'
       ihave Hau := bbolt.commitAU_of_unversioned γ.db D S _ $$ Hau
       wp_apply h' $$ [$Hl $Hau] as %err ⟨#Hdn, Hr⟩
       all_goals try (ipureintro; first | trivial | rfl)
@@ -318,10 +318,10 @@ private theorem bbolt.kvGlue_Tx__Commit_kvM (h : ∀ [ExtSemantics Fs.fsExt] [Fs
       · -- an ordinary commit: through the record
         simp only [Bool.false_eq_true, ↓reduceIte]
         ihave Hau := cmtK_commitAU nex hfs γ P W Pk i0 KB hKBt hKB D S n F hA hE $$ [$Hinv $Hfk $Hs $Hopn $Hsp]
-        have h' := h tx γ.db (wView D S G)
+        have h' := h false tx γ.db (wView D S G)
           (iprop(bbolt.boltState γ.db (1 : Qp).half S ∗
             dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ F ∗ cntLb γ (n + 1)))
-        try simp only [wView.proj_rw, wView.proj_base, wView.proj_cur, wView.proj_gen, TxView.ro.proj_rw, TxView.ro.proj_base, TxView.ro.proj_cur, TxView.ro.proj_gen, wView_setBkt, wView_dropBkt] at h'
+        try simp only [bbolt.ncAU, wView.proj_rw, wView.proj_base, wView.proj_cur, wView.proj_gen, TxView.ro.proj_rw, TxView.ro.proj_base, TxView.ro.proj_cur, TxView.ro.proj_gen, wView_setBkt, wView_dropBkt] at h'
         wp_apply h' $$ [$Hl $Hau] as %err ⟨#Hdn, Hr⟩
         all_goals try (ipureintro; first | trivial | rfl)
         iapply HΦ; iframe Hdn
@@ -333,8 +333,8 @@ private theorem bbolt.kvGlue_Tx__Commit_kvM (h : ∀ [ExtSemantics Fs.fsExt] [Fs
       · -- the stop's commit: the backend stopped there, the record kept in the invariant
         simp only [↓reduceIte]
         ihave Hau := cmtK_stopAU nex hfs γ P W Pk i0 KB hKBt hKB D S hE $$ [$Hinv $Hs $Hopn $Hsp]
-        have h' := h tx γ.db (wView D S G) (iprop(bbolt.boltState γ.db (1 : Qp).half S ∗ bStopped γ ∗ recTok γ))
-        try simp only [wView.proj_rw, wView.proj_base, wView.proj_cur, wView.proj_gen, TxView.ro.proj_rw, TxView.ro.proj_base, TxView.ro.proj_cur, TxView.ro.proj_gen, wView_setBkt, wView_dropBkt] at h'
+        have h' := h false tx γ.db (wView D S G) (iprop(bbolt.boltState γ.db (1 : Qp).half S ∗ bStopped γ ∗ recTok γ))
+        try simp only [bbolt.ncAU, wView.proj_rw, wView.proj_base, wView.proj_cur, wView.proj_gen, TxView.ro.proj_rw, TxView.ro.proj_base, TxView.ro.proj_cur, TxView.ro.proj_gen, wView_setBkt, wView_dropBkt] at h'
         wp_apply h' $$ [$Hl $Hau] as %err ⟨#Hdn, Hr⟩
         all_goals try (ipureintro; first | trivial | rfl)
         iapply HΦ; iframe Hdn
