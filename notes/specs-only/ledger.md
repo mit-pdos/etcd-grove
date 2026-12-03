@@ -8,6 +8,29 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-03: `grpc.Server.Serve.wp_proof` false of the translated model: a data race in `operateHeaders`' deadline timer (#81, S3.2 design F1, helper m1)
+
+- **Spec.** The trust-boundary axiom `grpc.Server.Serve.wp_proof` (`Proof/google_golang_org/grpc/Server__Serve.lean`,
+  over `Spec/google_golang_org/grpc/Server__Serve.lean`), whose claim is about the model's `Serve`
+  (`models/grpc`, translated). No spec text changes.
+- **Defect.** The model's `operateHeaders` (`models/grpc/model_transport.go`) set `t.stream = s`, released
+  `t.mu`, then armed the `grpc-timeout` timer (`time.AfterFunc`) and only then stored `s.cancel`. The timer's
+  callback (`closeStream`) and `Close` (through `t.stream`) load `s.cancel` with nothing ordering them after
+  that store: a data race. In GooseLang a load racing a non-atomic store is stuck, so the axiom's post (no
+  thread stuck) is false of the translated model for any client that sends `grpc-timeout`. Not an etcd or
+  grpc-go bug: grpc-go v1.84.0 arms the timer under `t.mu`, its callback waiting on `cancelUpdated`
+  (`internal/transport/http2_server.go:602-617`).
+- **Evidence.** `models/grpc/model_deadline_race_test.go` (`go test -race -run TestDeadlineTimerRace`):
+  on the old model the race detector reports the read in `closeStream` (`model_transport.go:1196`, from the
+  timer's callback) against the write in `operateHeaders` (`:1120`); passes on the fixed model. The
+  design study `/shared/tmp/zeldovich-proving-3/grpc/s6/S32-DESIGN.md` §1 F1, §4.1 E1.
+- **Change.** A model fix (no Lean text): the timer armed under `t.mu` with grpc-go's `cancelUpdated`
+  (`MODEL:` note); with it, F2's: `serverTransport.write` closes the connection under `wmu` after a failed
+  write. The proved laws `endClosedLb`, `close_closed_au`, `write_acc_closed` (`GooseLang/Ext/Net/Proto.lean`)
+  for the latter. Recorded in `notes/axiom-review/grpc-serve-timer-race.md` with the results that rest on
+  the axiom.
+- **Decision.** coordinator-E approved the fix (#81 7370745960). Applied.
+
 ## 2026-12-03: `grpcResolverAt`'s three gaps: `Metadata` nil, a service config from grpc's parse, a lower-case scheme (#81 group D, review r9, helper d3)
 
 - **Spec.** The vocabulary of `Spec/google_golang_org/grpc/NewClient.lean` and `Client.dial.spec`
