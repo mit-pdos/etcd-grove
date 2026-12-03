@@ -2310,3 +2310,39 @@ facts, else W1.
 - **Next:** the server's `IC` and its proof of `kbIcLaw` (it must certify a window commit from `obsInW`: `Pk` and
   persistent facts, without `W`, as the K-17 recommendation required for W2); nothing instantiates the crash mode
   with an `IC` yet.
+
+## K-19 (2026-12-03, agent K-19 of etcd-grove-03): STOPPED after the survey: `cmtBodyK`'s closed side has no file, so `hB` is unprovable at `KeepB`
+
+**START HERE.** No Lean changed (the brief's stop: "law false at `KeepB` for some run"). `bk/` =
+`Proof/go_etcd_io/etcd/server/v3/storage/backend/`, `cr/` = `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/`.
+- **The plan for `memberBackend_law_KeepB`** (all lemmas exist, for two of the body's three sides): phase 1:
+  `nameCrash_crash` on `srvDbName` at `⊤` (entry `V'.now.entry k.J db = file k.i0`, so `bbolt.DbNamed V'.now k.i0`
+  with `j := k.J`); open `cmtInvKc`'s `inv cmtN`; the crashed side `crashed ∗ token γt` is refuted by `KeepB`'s
+  `token γt`; take the record `dbCrashKeep γ.db k.i0 Dl Dc` and `srvKB k Dl Dc` from the body; close the invariant on
+  its crashed side (`crashed` and the token); then, at `⊤` again (so no `γ.db.ns = dbNs path` fact is needed for the
+  mask: `KeepB` does not carry it), `backend.dbCrash` (`bk/CrashLaws.lean`; `hQ` is the law's `BoltCrashDb` premise,
+  `Dx = []`) gives `D' = Dl ∨ D' = Dc`, `bbolt.fileHoldsMDurC k.i0 D'` already at `L'`, and the crash rest at `[k.i0]`.
+  Phase 2 as `memberBackend_law_KeepBc` with `D'` for `k.Dn` and without `fileHoldsMDur_crash`: `fileHoldsMDurC_dur`
+  then `fileHoldsMDur_holds` (`Spec/go_etcd_io/bbolt/ApiCrash.lean`); the image from `bkPayload`'s `□ bkImgAny`
+  of `Dl` or `Dc` (both held); `srvKB`'s counter and floor bounds hold at both data, so `snapRowB2` goes through
+  unchanged. ~150 lines.
+- **The gap**: `cmtBodyK` (`bk/InvBackend.lean:1991`) has a third side, `bStopped γ ∗ recTok γ ∗ ∃ Dl Dn, KB Dl Dn`:
+  after the crash-mode `Close` took the record (`kvGlue_DB__CloseK`, `bk/backend__Close.lean:70`), the file
+  `fileHoldsMDurC i0 C` goes to the closer (`bClosedM γ.db (some i0) C`, `bk/InvStop.lean:170`; the server's
+  shutdown consumes it, `etcdserver/StopShutdown.lean:726`), not into the invariant. `KeepB` holds nothing that
+  refutes this side (only the persistent `cmtInvKc`, `token γt`, `srvDbName`), and with the record gone nothing
+  gives a file at `L'` (the crash rest yields an inode only through a crash promise or record). A run reaches it:
+  a crash after the shutdown's `Close` and before the keep slot leaves `.restart true true`/`.first … true`. (Also,
+  the third side's payload `∃ Dl Dn, KB Dl Dn` is not tied to `C`, which the move to `KeepBc`'s `srvKB k Dn Dn` will
+  need.)
+- **Ways out (for etcd-grove-03)**: (a) `Close`'s update leaves the file in the invariant: the third side becomes
+  `bStopped γ ∗ recTok γ ∗ ∃ Dl Dn, fileHoldsMDurC i0 Dn ∗ KB Dl Dn` (or the `KB Dn Dn` it needs) and
+  `bClosedM`'s crash arm gives the closer only `boltIno`; then `hB`'s third case is `fileHoldsMDurC_crash`
+  (`bk/CrashLaws.lean`) + phase 2, and the shutdown/`KeepBc` path takes the file back out of the invariant with
+  `token γt` (who holds it then: the slot, which is moving to the closed keep anyway). Changes `backend.Close`'s
+  crash post (internal spec; users `StopShutdown`, `runner__shut`, `recoverSnapshot`'s old backend). (b) `Close`
+  takes `token γt` and puts it into the third side (refuted by the keep's token): the slot must hand the token to
+  the closer at the shutdown's `Close`, and the closer then owns the file under the closed keep. (c) restrict
+  `KeepB` (e.g. a fraction of a ghost "open" flag that the third side excludes) — the same coupling as (b).
+  Recommendation: (a), since the crash handler, not the closer, is where the file is needed after a crash in the
+  window, and the slot's move to `KeepBc` can take it from the invariant.
