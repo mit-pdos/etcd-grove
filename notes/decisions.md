@@ -43539,3 +43539,58 @@ putget-dist, etcd-all-single-process, k8s-all-single-process); what remains trus
   (the text of `proto`'s), `protoiface`'s `MessageV1` types-only, `MessageV2Of` with its body; (b) a model change
   making `protoadapt`'s non-V2 branch reach an already-trusted stuck point (changes the trusted model's text);
   (c) leave it names-only and specify grpc's `messageV2Of` V1 arm at the trust boundary (an axiom).
+## The protobuf boundary's stage S4.1: the first two etcd gRPC message types' wire models (2026-12-03 · #37 S4.1 · branch `pb37-s41/2026-12-03`, helper pb37-h-s41)
+
+`etcdserverpb.PutRequest` (flat, proto3) and `etcdserverpb.PutResponse` (two message fields:
+`ResponseHeader`, `mvccpb.KeyValue`) get what raft's and walpb's registered types have, plus S4.0's owned
+contracts: `pbPutReqC`/`pbPutRespC` (`PbTypeC`), `pbPutReqO`/`pbPutRespO` (`PbOwned`), and the theorems
+`PbCodecOk` and `PbOwnedOk` at both, closed over their methods' proofs in `PbPutRequestCodecOkLinked.lean`,
+`PbPutResponseCodecOkLinked.lean` (`#print axioms`: Lean's only). Not registered in `pbModelOf` (S5).
+
+- **proto3 content**: a field's presence is its value's non-zero-ness, so the wire content holds the values
+  (`List w8` for `bytes`: a nil and an empty slice marshal alike); the encoder writes a field iff non-zero
+  (`lenF`/`varF`/`boolF`), the decoder overwrites (`putReqApplyK`, the last record wins). The decoded object
+  owns its copies (`CopyBytesOrNil`), the owned object holds its bytes at any fraction.
+- **Schemas, a second target of `etc/gen-pbschema.py`** (`TYPES_ETCD` → `PbSchemaEtcd.lean`, constants only):
+  adding them to `PbSchema.lean`'s `pbSchemaOf` would make it import `Code.go_etcd_io.etcd.api.v3.etcdserverpb`
+  (and grpc's translation), loaded by every raft module that imports `PbSchema`. So `pbSchemaOf` gives these
+  types `[]`, `pbMsg` of them claims `ufWire []` (the weakest), and each frozen object (`putReqRoC`, ...) states
+  validity at its own schema. The schemas add no trust for these instances: the `DecodeField` proofs check
+  that the generated decoder's known `(number, wire type)` pairs are the schema's (`putReqStep` uses
+  `Wire.known putReqSchema`).
+- **Reuse of raft's `pbMsg` machinery** (no move needed: `InvPbCore` and `PbLevelCells` are importable): a
+  `PbGoType` and a `PbLevelCells` instance per type. A flat type's carrier is its frozen visible fields.
+- **The nested carrier** (pb37-h-hscar's sketch): `PutResponse`'s cells hold its two pointer fields `↦□` and
+  each present sub-message's frozen visible fields and unknown fields (`hdrFz`, `kvFz`), not its `pbMsg`
+  (an invariant is not timeless, and `PbLevelCells.cells_timeless` is required) and not its witness (whose
+  ghost name is hidden): two carriers agree structurally. The frozen object (`putRespRoC`) holds the
+  sub-messages' full frozen objects (`hdrRoC`/`kvRoC`, with `pbMsg`) beside it.
+- **The restriction on the nested size spec**: `PutResponse.PbModelSize.spec` takes `cached = true → fr = true`
+  (a cached recompute sums its sub-messages' cached sizes; without their witnesses it could store a stale-derived
+  size into a flagged cache). `PbCodecOk` calls the cached size only under the witness, so nothing it needs is
+  lost. The sub-messages' own size specs keep `raftpb.Entry`'s form (flat).
+- **Owned with frozen sub-messages** (s4-design amendment 1): `putRespOwnP l c sc ph pk` owns the struct and
+  holds `hdrRoC`/`kvRoC` (or nil); the decoder and `Clone` build owned sub-messages (`hdrDecSt`, `kvDecSt`) and
+  freeze them before returning (`putRespDecSt_freeze`: `pbMsg_alloc` and persisting the fields, an update inside
+  the WP), so `decC ⊢ ownC` is the identity.
+- **The witnesses carry `isPkgInit sync/atomic`**: the nested `PbModelAppend(b, true)` sizes its sub-messages
+  (`LoadInt32`, which needs the package's initialization), and `PbFreshOk`'s and `PbOwnedOk`'s append contracts
+  have no `isPkgInit` in their precondition (enough for flat types, whose append reads no cache). The size calls
+  that make the witnesses (`PbModelSize(false)`) have it, so `putRespFresh` and `putRespOwnFresh` carry it
+  (persistent, true once the program runs). No change to `PbCodecOk`/`PbOwnedOk`'s text.
+- **A spec per method, a second for the owned size** (`specOwned`/`wp_proofOwned`, the variant convention):
+  `Append`, `IsInit`, `IsNil` are stated over the fields at any fraction (or over nothing), so one spec serves
+  the frozen and the owned message; only `PbModelSize` touches the hidden fields differently (an invariant vs
+  the struct).
+- **Tactic notes for the next types**: in a proof of many `wp_if_destruct` branches, the default heartbeat
+  budget runs out silently inside `iinv`'s side-condition solver (`solve_ndisj` caught by `tryCloseWith`), which
+  then leaves `↑pbN ⊆ ⊤` as a goal that the next tactic meets ("istart: … is not an emp valid"); close it after
+  `iinv` (`all_goals (try (show (_ : CoPset) ⊆ _; first | solve_ndisj | simp))`) and raise `maxHeartbeats`.
+  Repeated identical `(by word)` arguments inside `all_goals` blocks hit a kernel "application type mismatch"
+  of a shared auxiliary proof; pass named facts (`by assumption`) instead. `lean-check`'s incremental mode
+  reported "0 errors" on proofs that `lake env lean` then rejected (an `all_goals` block stopped early): check
+  with `-a` or `lake env lean` before relying on a file.
+- **Cost** (S4.2's input; `/shared/tmp/zeldovich-proving-3/pb37/pb37-h-s41/NOTES.md`, `RECIPE.md`): about 85
+  minutes for `PutRequest` written by adapting `walpb.Record`'s and `raftpb.Entry`'s files, 15 for each flat
+  sub-message templated from it (the `KeyValue` method proofs checked on the first try), 45 for `PutResponse`
+  itself; about 10,000 lines in all, more than 90% of them per-field instances of a few shapes.
