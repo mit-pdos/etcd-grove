@@ -146,6 +146,26 @@ theorem memStorCells_fresh (M : GMap Loc MemStorNamesRec) (l : Loc) (n : w64) :
     iexfalso
     iapply memStorCell_excl l n' n $$ Hl' Hl
 
+/-- **A storage whose `memStorMeta` one holds is not in `M`** (the graceful restart's fresh storage:
+`bootRaftBuiltR_fresh`), both given back. -/
+theorem memStorMeta_fresh (M : GMap Loc MemStorNamesRec) (ms : Loc) (γs : MemStorNames) (hs : HardStateM) :
+    memStorCells (GF := GF) M ⊢ memStorMeta ms γs hs -∗
+      ⌜M.lookup ms = none⌝ ∗ memStorCells M ∗ memStorMeta ms γs hs := by
+  iintro HM Hm
+  iunfold memStorMeta at Hm
+  icases Hm with ⟨%n, %hp, Hm⟩
+  iNamed Hm
+  ihave Hc : memStorCell (GF := GF) ms n $$ [Hcs_initialState]
+  · iunfold memStorCell; iexact Hcs_initialState
+  icases memStorCells_fresh M ms n $$ HM Hc with ⟨%h, HM, Hc⟩
+  iunfold memStorCell at Hc
+  iframe HM
+  isplitr
+  · ipureintro; exact h
+  iunfold memStorMeta
+  iexists n, hp
+  iframe Hinit Hmu HhardState Hhs Hc
+
 /-- The cell out of a storage's `memStorMeta`. -/
 theorem memStorMeta_cell (ms : Loc) (γs : MemStorNames) (hs : HardStateM) :
     memStorMeta (GF := GF) ms γs hs ⊢ ∃ n : w64, memStorCell ms n := by
