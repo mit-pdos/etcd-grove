@@ -1,12 +1,13 @@
 # etcd-dist (examples/etcd/dist, notes/etcd-dist-plan.md §11-13): the top-level robustness theorem of etcd
 # deployed across machines, `etcd_safe` (`etcd_robust.spec`, members crash and restart) and its interim
 # `etcd_safe_nocrash` (`etcd_robust_nocrash.spec`), stated in
-# Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/TopLevelRobustness.lean; today only the skeletons
-# `etcd_safe_nocrash_of_boot` and `etcd_safe_of_boot` are proved, from the named hypotheses `EtcdBootNC`/
-# `EtcdBootNCBad` and `EtcdBootC`/`EtcdBootCBad`, so the baseline is empty (written by `--check --update` after
-# the full VM build of round 4, 2026-11-25: 0 axioms, 0 sorries). Each interim axiom of the distributed
-# proof (S2/S5 transport, membership.NewMember's id, the crash interims) appears here once a boot hypothesis
-# is discharged and its proof reaches it; the baseline is then to be driven back to empty.
+# Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/TopLevelRobustness.lean. At first only the skeletons
+# `etcd_safe_nocrash_of_boot` and `etcd_safe_of_boot` were proved, from the named hypotheses `EtcdBootNC`/
+# `EtcdBootNCBad` and `EtcdBootC`/`EtcdBootCBad` (the baseline was then empty: round 4, 2026-11-25). Since boot
+# hypotheses were discharged (F8, M1, below; those left are named hypotheses, not listed) the roots
+# reach the whole server, client and raft proofs, and the baseline lists every axiom, `sorry` and trusted opaque they rest on (the trust-boundary axioms of the
+# libraries and the interim axioms of the distributed proof), to be driven back down; it is rewritten by
+# `--check --update` after a full build (by hand, removing exactly the retired lines, when one is not at hand).
 #
 #   etc/tcb-report.py --collection etc/tcb-collections/etcd-dist.txt            what it rests on
 #   etc/tcb-report.py --collection etc/tcb-collections/etcd-dist.txt --check    against the lines below
@@ -124,7 +125,6 @@ axiom proto.Size.wp_proof
 axiom proto.Unmarshal.wp_proof
 axiom rafthttp.addPeerToProber.wp_proof
 axiom rand.Float64.wp_proof
-axiom rand.Int31.wp_proof
 axiom reflect.DeepEqual.wp_proof_pgidSet
 axiom schema.membershipBackend.MustReadMembersFromBackend.wp_proof
 axiom schema.membershipBackend.MustSaveMemberToBackend.wp_proof
