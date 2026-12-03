@@ -104,7 +104,7 @@ abbrev NewServer.specArmFK (on cmp : Bool)
       "#Hlcp" ∷ featureIs cfg.ServerFeatureGate' go!"LeaseCheckpoint" false ∗
       "#Hboot" ∷ bootstrapContractF R cfg U γ id ctxs N dir ∗ "HR" ∷ R ∗
       "#Hzlg" ∷ zapLoggerOk cfg.Logger' ∗
-      "#Hvoff" ∷ ⌜EtcdVerifyOff⌝ ∗
+      "#Hvoff" ∷ ⌜EtcdVerifyOff (GF := GF)⌝ ∗
       "#Hcfgro" ∷ bootCfgRO cfg U ∗ "Hrauth" ∷ memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗
       -- (CS-8) the keep-dependent rows (today's: `wal.bootRes cfg`, `raftState … init ∗ nodeVacant`, the map)
       "Hrows" ∷ Pre cfg γ id ρ γd ∗
@@ -219,7 +219,7 @@ abbrev NewServer.specArmCK (ρo : ReqNames) (S : RaftState) (σ : StorContents) 
       -- `bootstrap.specCrashContract`, `NewServer.specCanon_C`)
       "#HbootC" ∷ bootstrapCrashContract cfg U γ id N dir ∗
       "#Hzlg" ∷ zapLoggerOk cfg.Logger' ∗
-      "#Hvoff" ∷ ⌜EtcdVerifyOff⌝ ∗
+      "#Hvoff" ∷ ⌜EtcdVerifyOff (GF := GF)⌝ ∗
       "#Hcfgro" ∷ bootCfgRO cfg U ∗
       -- the image the crash left, in the configuration's data directory
       -- (CS-8) the keep-dependent rows `Pre` (today's: the whole image `srvCrashImageAt`)
@@ -363,6 +363,9 @@ theorem NewServer.specCanon_C
   have h' := h ρo S σ i A D mb M rfl rfl cfg U γ id ρ E₀ N Φs γn dir m H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 H16 H17 H18 H19 H20 H21 H22 H23 H24 H25 H26 H27 H28 H29 H30 H31 H32 H33 H34
   letI : MemStorReg GF := ⟨γ.reg⟩
   haveI : ReceiptBoundLe GF (2 ^ 60) := ⟨Nat.le_trans H16 (Nat.pow_le_pow_right (by decide) (by decide))⟩
+  -- (T7-M3) `specC`'s `#HbootG` is persistent (the instance is in `NewServerRAt.lean`, a proof module)
+  haveI : Persistent (bootstrapRestartContract (GF := GF) cfg U γ id N dir) := by
+    unfold bootstrapRestartContract; infer_instance
   iintro %Φ Hpre HΦ
   iNamed Hpre
   -- (T7-M2, bootstrap restart S5's twelfth session) `bootstrap`'s crash contract from the package's initialization

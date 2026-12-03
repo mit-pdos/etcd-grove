@@ -224,7 +224,11 @@ theorem bootstrapAtR_of_crash (cfg : go_etcd_io.etcd.server.v3.config.ServerConf
     ihave ⟨Hrows, Hdirs⟩ := srvCrashRows_restartDirs cfg.DataDir' a $$ Hrows
     ihave ⟨Hrows, Hsd⟩ := srvCrashRows_snapDirInvH cfg.DataDir' a $$ Hrows
     iapply Hc $$ [Hz Hf Hv Hcr Hreg Hfa Hah Htp Hdirs Hsd Htk Hrows] HΦ
-    iframe Hz Hf Hv Hcr Hreg Hfa Hah Htp Hdirs Hsd Htk Hrows
+    iframe Hz Hf Hv Hcr Hreg Hfa Hah Htp Hdirs Hsd Htk
+    dsimp only
+    isplitl []
+    · ipureintro; rfl
+    iexact Hrows
   · imodintro
     iintro %Hs %j %Ls %Ds %R' %a %Hp Hst Hpr
     obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14⟩ := Hp
@@ -243,7 +247,11 @@ theorem bootstrapAtR_of_crash (cfg : go_etcd_io.etcd.server.v3.config.ServerConf
     ihave ⟨Hrows, Hdirs⟩ := srvCrashRows_restartDirs cfg.DataDir' a $$ Hrows
     ihave ⟨Hrows, Hsd⟩ := srvCrashRows_snapDirInvH cfg.DataDir' a $$ Hrows
     iapply Hc $$ [Hz Hf Hv Hcr Hreg Hfa Hah Htp Hsn Hdirs Hsd Htk Hrows] HΦ
-    iframe Hz Hf Hv Hcr Hreg Hfa Hah Htp Hsn Hdirs Hsd Htk Hrows
+    iframe Hz Hf Hv Hcr Hreg Hfa Hah Htp Hsn Hdirs Hsd Htk
+    dsimp only
+    isplitl []
+    · ipureintro; rfl
+    iexact Hrows
 end boot
 
 section image
@@ -515,7 +523,7 @@ abbrev NewServer.specRAtK : Prop :=
       -- `bootstrap`'s contract on the stopped member's data directory
       "#HbootR" ∷ bootstrapAtR cfg U γ id N dir σ i A D M P Kw ∗
       "#Hzlg" ∷ zapLoggerOk cfg.Logger' ∗
-      "#Hvoff" ∷ ⌜EtcdVerifyOff⌝ ∗
+      "#Hvoff" ∷ ⌜EtcdVerifyOff (GF := GF)⌝ ∗
       "#Hcfgro" ∷ bootCfgRO cfg U ∗
       -- the stopped member's image, in the configuration's data directory
       "Himg" ∷ srvDiskImageAt γ ρo id cfg.DataDir' S σ i A D mb M ct P ∗
