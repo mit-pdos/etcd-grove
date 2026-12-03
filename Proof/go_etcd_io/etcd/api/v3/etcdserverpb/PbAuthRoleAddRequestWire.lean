@@ -1,6 +1,6 @@
 /-
 **The wire format of an `etcdserverpb.AuthRoleAddRequest`** (#37 S4.3 batch D, 2026-12-03; by the S4.1 recipe:
-`PbAuthRoleAddRequestWire.lean` without its `Header`): `name` (a proto3 `string`).
+`PbAuthenticateResponseWire.lean` without its `Header`): `name` (a proto3 `string`).
 
 `api/etcdserverpb/rpc.proto` (proto3):
 `string name = 1;`
