@@ -1846,11 +1846,23 @@ constants (until then a goose `[[skip]]`).''')
 assert '(W1,\n2026-11-26)' in _G['doc']
 _G['alloc_types']['defaultServerOptions'] = 'google_golang_org.grpc.serverOptions'
 _G['before']['defaultServerOptions'] = ['try wp_auto']
+# (#81 group D stage 3, 2026-12-03) and `globalDialOptions`, `globalPerTargetDialOptions` (nil, no
+# initializer; written only by the closures in `internal`'s write-only hooks), read by `NewClient`
 _G['finish'] = (['ipersist HEnableTracing', 'ipersist HmetadataFromOutgoingContextRaw',
-                 'ipersist HglobalServerOptions', 'ipersist HdefaultServerOptions'] + FIN_PRE +
+                 'ipersist HglobalServerOptions', 'ipersist HdefaultServerOptions',
+                 'ipersist HglobalDialOptions', 'ipersist HglobalPerTargetDialOptions',
+                 'ipersist HerrNoTransportSecurity', 'ipersist HerrTransportCredsAndBundle',
+                 'ipersist HerrNoTransportCredsInBundle', 'ipersist HerrTransportCredentialsMissing'] + FIN_PRE +
                 # (the fact's first conjunct may be split off by FIN_PRE's `try (isplitl []; …)`)
                 [f'try unfold {_CB}.grpcInit', 'try iframe HEnableTracing',
                  'iframe HmetadataFromOutgoingContextRaw HglobalServerOptions',
+                 'iframe HglobalDialOptions HglobalPerTargetDialOptions',
+                 'isplitl [HerrNoTransportSecurity HerrTransportCredsAndBundle HerrNoTransportCredsInBundle '
+                 'HerrTransportCredentialsMissing]',
+                 '· iexists xerrNoTransportSecurity, xerrTransportCredsAndBundle, xerrNoTransportCredsInBundle, '
+                 'xerrTransportCredentialsMissing',
+                 '  iframe HerrNoTransportSecurity HerrTransportCredsAndBundle HerrNoTransportCredsInBundle '
+                 'HerrTransportCredentialsMissing',
                  'iexists _; iframe HdefaultServerOptions', 'ipureintro',
                  f'unfold {_CB}.grpcDefaultSrvOpts',
                  'refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> rfl'])
@@ -4242,6 +4254,8 @@ other variables with initializers are goose `[[skip]]`s (literals), the rest nam
     imports=['Proof.google_golang_org.grpc.internal.Hooks', 'Proof.google_golang_org.grpc.internal.FromOutRaw'],
     finish=_hook_alloc_steps('GoInterface', _GI_ANY) + _hook_alloc_steps('GoFunc', _GI_FUNC)
         + ['imod (EtcdGrove.grpcInternal.fromOutRaw_alloc (hG := hG) _) $$ HFromOutgoingContextRaw with #CFromOutRaw']
+        # (#81 group D stage 3, 2026-12-03) `UserSetDefaultScheme` holds `false` for good (`NewClient` reads it)
+        + ['ipersist HUserSetDefaultScheme']
         + FIN_PRE[:6] + ['try imodintro',
                          f'unfold {_GI_BASE}.internalInit {_GI_BASE}.hooksAny {_GI_BASE}.hooksFunc',
                          f'simp only [{_GI_BASE}.hookCells]', 'iframe #', 'try (imodintro; itrivial)'],

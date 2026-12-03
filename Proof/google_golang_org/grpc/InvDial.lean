@@ -316,6 +316,39 @@ def grpcResolverAt (rb : GoInterface) (scheme : GoString) (addrs : List GoString
           (⌜err = GoInterface.nil⌝ ∗ grpcResolverBuilt res S) ∨
           (∃ e : GoInterfaceOk, ⌜err = GoInterface.ok e⌝ ∗ fmt.stringMethodSpec e go!"Error" ∗ S) }}))
 
+/-- **The fields of grpc's `defaultDialOptions()` that `NewClient` reads** (pure; #81 group D stage 3,
+2026-12-03; `dialoptions.go:727-741`): no interceptor, no chained interceptors, no (de)compressor, not
+blocking, no authority, no call options, no default service config, no resolvers, the default scheme
+`"dns"`; in `copts`, no transport credentials, credentials bundle, dialer, stats handlers or per-RPC
+credentials. -/
+def dialOptsDefault (d : google_golang_org.grpc.dialOptions) : Prop :=
+  d.unaryInt' = zero_val GoFunc ∧ d.streamInt' = zero_val GoFunc ∧ d.chainUnaryInts' = slice.nil ∧
+    d.chainStreamInts' = slice.nil ∧ d.compressorV0' = GoInterface.nil ∧ d.dc' = GoInterface.nil ∧
+    d.block' = false ∧ d.authority' = [] ∧ d.callOptions' = slice.nil ∧
+    d.defaultServiceConfigRawJSON' = null ∧ d.resolvers' = slice.nil ∧ d.defaultScheme' = go!"dns" ∧
+    d.copts'.TransportCredentials' = GoInterface.nil ∧ d.copts'.CredsBundle' = GoInterface.nil ∧
+    d.copts'.Dialer' = zero_val GoFunc ∧ d.copts'.StatsHandlers' = slice.nil ∧
+    d.copts'.PerRPCCredentials' = slice.nil
+
+/-- **The per-RPC credentials `pc`'s `RequireTransportSecurity()` returns** (persistent; #81 group D stage 3,
+2026-12-03): `pc` is not `nil`, and the call of its dynamic type's method returns. Stated over the method
+the interface call resolves to (`#(methods i.ty "RequireTransportSecurity" i.v)`, what a caller's
+`wp_auto` leaves after `MethodResolve`'s step), as bbolt's `ifaceCall`: `perRPCCredsOk`'s second part is
+stated over the unresolved `MethodResolve`, which a caller cannot apply after `wp_auto` resolved it
+(ledger, "`perRPCCredsOk` is stated over the unresolved interface call"). -/
+def pcRtsOk (pc : GoInterface) : IProp GF :=
+  iprop(∃ i : GoInterfaceOk, ⌜pc = GoInterface.ok i⌝ ∗
+    □ ∀ Ψ : val → IProp GF, ▷ (∀ b : Bool, Ψ #b) -∗
+      WP (App (Val #(methods i.ty go!"RequireTransportSecurity" i.v)) (Val #())) {{ Ψ }})
+
+instance pcRtsOk_persistent (pc : GoInterface) : Persistent (pcRtsOk (GF := GF) pc) := by
+  unfold pcRtsOk; infer_instance
+
+/-- **The resolver builder `ii`'s `Scheme()` returns `sch`**, given its state `S` and giving it back
+(`grpcResolverAt`'s first contract, at the dynamic type's method). -/
+def builderSchemeOk (ii : GoInterfaceOk) (sch : GoString) (S : IProp GF) : IProp GF :=
+  iprop({{ S }} (App (Val #(methods ii.ty go!"Scheme" ii.v)) (Val #())) {{ RET #sch; S }})
+
 /-- **`o` with the fields of grpc's `dialOptions` a descriptor `d` may set taken from `o'`**: the one
 field its option's closure assigns in grpc-go v1.84.0 (`dialoptions.go`; `WithInsecure` and
 `WithTransportCredentials`: `copts.TransportCredentials`, `WithKeepaliveParams`:
@@ -348,9 +381,12 @@ def dialOptsKeep (d : GrpcDialOpt) (o o' : google_golang_org.grpc.dialOptions) :
 
 /-- **`c` is grpc's insecure transport credentials** (pure; quepaxa-dial, 2026-12-01): a value of
 `credentials/insecure`'s type `insecureTC` (what `insecure.NewCredentials()` returns), whose `Info()`
-is `{SecurityProtocol: "insecure"}` (no server name) and whose handshakes do nothing. -/
+is `{SecurityProtocol: "insecure"}` (no server name) and whose handshakes do nothing. The payload is a
+value, not a panic (#81 group D stage 3, 2026-12-03, ledger: a call of its `Info()` steps only on one;
+`insecure.NewCredentials()`'s `insecureTC{}` is). -/
 def insecureCredsIs (c : GoInterface) : Prop :=
-  ∃ v : val, c = interface.mkOk google_golang_org.grpc.credentials.insecure.insecureTC.ty v
+  ∃ v : val, v.isPanic = false ∧
+    c = interface.mkOk google_golang_org.grpc.credentials.insecure.insecureTC.ty v
 
 /-- What an interceptor option sets (`unaryInt`, `streamInt`), what `WithNoProxy` sets (`useProxy`
 false), what `WithInsecure` sets (the transport credentials, grpc's insecure ones), what
@@ -652,11 +688,16 @@ with no stream interceptor `streamInt` is it; with one, `si`, `streamInt` is the
 (`chainStreamClientClosure p`) over its own captured cell `p`, which holds, read-only, the slice
 `[si, defaultStreamInterceptor]`. (#81 group D, 2026-12-03, r12's U1: the closure's identity ties the
 cell to `f`, the connection's own `dopts.streamInt`; without it the cells of another connection's
-chain could be substituted, `notes/axiom-review/grpc-d3-conn-review.md`.) -/
+chain could be substituted, `notes/axiom-review/grpc-d3-conn-review.md`.) A `nil` interceptor
+(`WithStreamInterceptor(nil)`, `some nil`) is no interceptor: `chainStreamClientInterceptors` tests
+`dopts.streamInt != nil`, so `streamInt` is `defaultStreamInterceptor` (#81 group D stage 3, 2026-12-03,
+r13's N1, ledger; until then `some nil` claimed the chaining closure, false of the heap). -/
 def streamChainIs (f : GoFunc) : Option GoFunc → IProp GF
   | none => iprop(⌜f = (functions google_golang_org.grpc.defaultStreamInterceptor [] : GoFunc)⌝)
-  | some si => iprop(∃ (p : Loc) (sl : GoSlice), ⌜f = chainStreamClientClosure p⌝ ∗ p ↦□ sl ∗
-      sl ↦*□ [si, (functions google_golang_org.grpc.defaultStreamInterceptor [] : GoFunc)])
+  | some si => iprop((⌜si = zero_val GoFunc⌝ ∗
+        ⌜f = (functions google_golang_org.grpc.defaultStreamInterceptor [] : GoFunc)⌝) ∨
+      (⌜si ≠ zero_val GoFunc⌝ ∗ ∃ (p : Loc) (sl : GoSlice), ⌜f = chainStreamClientClosure p⌝ ∗ p ↦□ sl ∗
+        sl ↦*□ [si, (functions google_golang_org.grpc.defaultStreamInterceptor [] : GoFunc)]))
 
 /-- The raw fact behind `grpcConnOpts` (#81 group D, 2026-12-03, a definition; until then an opaque
 made only by `grpc.NewClient`'s axiom): the connection's options (`conn.dopts`, read-only from
