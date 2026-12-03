@@ -147,6 +147,30 @@ def EtcdPb.authRoleAddReqSchema : FieldSchema := [(1, [2])]
 (optional string). -/
 def EtcdPb.authUserAddReqSchema : FieldSchema := [(1, [2]), (2, [2]), (3, [2]), (4, [2])]
 
+/-- `etcdserverpb.AuthUserGetRequest` (`rpc.proto`, proto3): 1 `name` (optional string). -/
+def EtcdPb.authUserGetReqSchema : FieldSchema := [(1, [2])]
+
+/-- `etcdserverpb.AuthUserDeleteRequest` (`rpc.proto`, proto3): 1 `name` (optional string). -/
+def EtcdPb.authUserDeleteReqSchema : FieldSchema := [(1, [2])]
+
+/-- `etcdserverpb.AuthRoleGetRequest` (`rpc.proto`, proto3): 1 `role` (optional string). -/
+def EtcdPb.authRoleGetReqSchema : FieldSchema := [(1, [2])]
+
+/-- `etcdserverpb.AuthRoleDeleteRequest` (`rpc.proto`, proto3): 1 `role` (optional string). -/
+def EtcdPb.authRoleDeleteReqSchema : FieldSchema := [(1, [2])]
+
+/-- `etcdserverpb.AuthUserGrantRoleRequest` (`rpc.proto`, proto3): 1 `user` (optional string), 2
+`role` (optional string). -/
+def EtcdPb.authUserGrantRoleReqSchema : FieldSchema := [(1, [2]), (2, [2])]
+
+/-- `etcdserverpb.AuthUserRevokeRoleRequest` (`rpc.proto`, proto3): 1 `name` (optional string), 2
+`role` (optional string). -/
+def EtcdPb.authUserRevokeRoleReqSchema : FieldSchema := [(1, [2]), (2, [2])]
+
+/-- `etcdserverpb.AuthUserChangePasswordRequest` (`rpc.proto`, proto3): 1 `name` (optional string),
+2 `password` (optional string), 3 `hashedPassword` (optional string). -/
+def EtcdPb.authUserChangePasswordReqSchema : FieldSchema := [(1, [2]), (2, [2]), (3, [2])]
+
 /-- `authpb.UserAddOptions` (`auth.proto`, proto3): 1 `no_password` (optional bool). -/
 def EtcdPb.userAddOptsSchema : FieldSchema := [(1, [0])]
 
