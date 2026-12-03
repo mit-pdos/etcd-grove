@@ -162,3 +162,22 @@ Proof gaps (no statement change):
 ## Packet (S5)
 
 (Before/after of each contract change: written as each lands.)
+
+### G6 (brief item 3): the snapshot argument at its wire content (2026-12-03, done)
+
+- `openWALFromSnapshot.spec`: `(so : Option SnapshotM)`, `snapOpt sp dq so`, `snapPairOf so` →
+  `(so : Option SnapC)`, `snapOptCC sp dq so`, `snapPairOf (so.map SnapC.model)` (pre and post). A weakening:
+  the conf state may carry unknown fields. Its proof reads the index and term through the getters' content
+  specs `raftpb.SnapshotMetadata.GetIndex.specCC` and the new `GetTerm.specCC`
+  (`Spec/go_etcd_io/raft/v3/raftpb/SnapshotMetadata__GetTermCC.lean`, proved from the code).
+- `bootstrapWALFromSnapshot.spec`: the same change of its snapshot (`snapOptCC bb.snapshot' sdq so`).
+- So no `c.uf = []` premise is needed: `bootstrapBackend`'s `ownSnapCC` snapshot is `snapOptCC (some …)`.
+
+### G5 (brief item 1): `snapOpensOk` only for the recovery (2026-12-03, done)
+
+- `recoverSnapshot.spec`: premise `storage.snapOpensOk` → `uint.Z γA.m0.1 < uint.Z σ.base.index' →
+  storage.snapOpensOk` (its proof uses it only in the recovery branch).
+- `bootstrapBackend.spec`'s restart pre: `storage.snapOpensOk` → `uint.Z m0.1 < uint.Z σ.base.index' →
+  storage.snapOpensOk`.
+- So case 1 of the contracts (`σ.b ≤ i`, with the files not torn and nothing purged: base = newest) needs no
+  `snapOpensOk`; case 2 (`i < σ.b`) gains `storage.snapOpensOk` as a conjunct of its pure premise.

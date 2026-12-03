@@ -109,7 +109,8 @@ committed or its index `0` (the restart contract's `srvCIPair` row), the WAL's f
 `recoverSnapshot`'s) with their area's share, and, when the files' base index is above the backend's, the
 snapshot's database `<base>.snap.db` (held, `snapHeld`, the taker's `R'`) over the data `Ds` whose meta keys are
 `ms`, at the base index, with its stored pair committed; premises `recoverSnapshot`'s (the WAL area's and
-`storage.snapOpensOk`, named there). The post: an error (`recoverSnapshot`'s, `ValidSnapshotEntries`', or
+`storage.snapOpensOk`, named there, only for the recovery, `m0.1` below the base index: bootstrap restart S5,
+2026-12-03). The post: an error (`recoverSnapshot`'s, `ValidSnapshotEntries`', or
 `schema.Validate`'s; the deferred `be.Close()` has closed the backend), or the record `bk` with the snapshot at
 the files' base pair and the restart's backend rows (`bootBackendRowsR`), the constructor's post over the data
 `Dn` the backend holds (`bootBackendNew`), one write-back token, the WAL's files back, `bk.beExist'` (`false`
@@ -140,7 +141,7 @@ abbrev bootstrapBackend.spec : Prop :=
       | false, none => iprop(backend.fileFree (config.backendPathOf cfg.DataDir'))
       | true, some ⟨a, id, cid, σ, Hs, qp, D, m0, Ds, ms, R'⟩ => iprop(
         ⌜a.dir = cfg.DedicatedWALDir' ∧ a.dir ≠ [] ∧ WalFs.InArea a.r a.dir go!"wal" ∧ cleanAbsPath a.r ∧
-          Fs.PathFits a.dir ∧ storage.snapOpensOk ∧ metaIs D m0 ∧ ms.1 = σ.base.index' ∧
+          Fs.PathFits a.dir ∧ (uint.Z m0.1 < uint.Z σ.base.index' → storage.snapOpensOk) ∧ metaIs D m0 ∧ ms.1 = σ.base.index' ∧
           (uint.Z m0.1 < uint.Z σ.base.index' → metaIs Ds ms)⌝ ∗
         backend.fileHolds (config.backendPathOf cfg.DataDir') D ∗
         (⌜m0.1 = W64 0⌝ ∨ □ srvCIPair cl m0.1 m0.2) ∗
