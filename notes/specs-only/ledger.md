@@ -13974,7 +13974,7 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
     which `Client.dialSetupOpts.spec`'s post does not state, so that would be a spec text change.
   - `f ≠ func.nil` on `WithStreamInterceptor.spec`: a spec text change.
   As with the unary side (`unaryIntOf [] = unaryIntOf [nil]`), `some nil` and `none` describe the same heap.
-- **Decision.** Pending (helper d7 of the grpc track, 2026-12-03).
+- **Decision.** Accepted: Upamanyu via coordinator-E, #81 7385117866 (2026-12-03). Applied by helper d7 on `grpc-d5/2026-12-03`; fresh review r16 SOUND (`notes/axiom-review/grpc-d5-newclient-callees-review.md`).
 ## 2026-12-03: `insecureCredsIs` says its payload is a value (#81 group D stage 3)
 
 - **Spec.** `Proof/google_golang_org/grpc/InvDial.lean`: `insecureCredsIs`. It appears in `NewCredentials.spec`'s post,
@@ -13988,7 +13988,7 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Change.** The definition is now `∃ v : val, v.isPanic = false ∧ c = interface.mkOk insecureTC.ty v`. It is true of
   every producer: `NewCredentials` returns `#insecureTC{}` (`isPanic_intoVal`). No spec text changes, and the only
   proof touched is `NewCredentials`.
-- **Decision.** Pending (helper d7 of the grpc track, 2026-12-03).
+- **Decision.** Accepted: Upamanyu via coordinator-E, #81 7385117866 (2026-12-03). Applied by helper d7 on `grpc-d5/2026-12-03`; fresh review r16 SOUND (`notes/axiom-review/grpc-d5-newclient-callees-review.md`).
 ## 2026-12-03: `perRPCCredsOk` is stated over the unresolved interface call (#81 group D stage 3; found, not changed)
 
 - **Spec.** `Proof/google_golang_org/grpc/InvGrpc.lean`: `perRPCCredsOk`. It is `NewClient.spec`'s premise for each of
