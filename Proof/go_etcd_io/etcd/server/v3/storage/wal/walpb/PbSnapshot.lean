@@ -101,11 +101,95 @@ variable [sem : go.Semantics]
 /-- **`walpb.Snapshot`'s Go type, for raft's `pbMsg`** (its schema `walSnapSchema`, `pbSchemaOf`). -/
 instance : PbGoType walpb.Snapshot := ⟨walpb.Snapshot.ty⟩
 
-/-- **The size cache's carrier at `walpb.Snapshot`: never there** (`pbLevelCellsFalse`, as raft's
-`ConfState`, `SnapshotMetadata`, `Snapshot` and `Message`): the flag of `snapHidden`'s invariant is never
-set. A real carrier must hold the nested conf state's cells too (a cached `PbModelSize` reads its cache),
-whose raft carrier is `False` as well. -/
-instance pbLevelCells_walSnapshot : PbLevelCells GF walpb.Snapshot := pbLevelCellsFalse _
+/-- **A conf state pointer's fields frozen** (in a snapshot's carrier): nil, or a non-nil `*ConfState`
+whose fields are frozen at `c` (raft's `csFieldCells`: the conf state's own carrier held structurally, not
+its witness, so that two of them agree). -/
+def walCsOptCells (p : Loc) : Option WalCsC → IProp GF
+  | none => iprop(⌜p = null⌝)
+  | some c => iprop(⌜p ≠ null⌝ ∗ csFieldCells p c.toCSC)
+
+instance walCsOptCells_persistent (p : Loc) (o : Option WalCsC) :
+    Persistent (walCsOptCells (GF := GF) p o) := by
+  cases o <;> unfold walCsOptCells <;> infer_instance
+
+instance walCsOptCells_timeless (p : Loc) (o : Option WalCsC) :
+    Timeless (walCsOptCells (GF := GF) p o) := by
+  cases o <;> unfold walCsOptCells <;> infer_instance
+
+open Iris.ProofMode in
+theorem walCsOptCells_agree (p : Loc) : ∀ o1 o2 : Option WalCsC,
+    walCsOptCells (GF := GF) p o1 ⊢ walCsOptCells p o2 -∗ ⌜o1 = o2⌝
+  | none, none => by unfold walCsOptCells; iintro _ _; ipureintro; rfl
+  | none, some _ => by unfold walCsOptCells; iintro %h ⟨%h', -⟩; exact absurd h h'
+  | some _, none => by unfold walCsOptCells; iintro ⟨%h', -⟩ %h; exact absurd h h'
+  | some a, some b => by
+    unfold walCsOptCells
+    iintro ⟨-, H1⟩ ⟨-, H2⟩
+    ihave %h := csFieldCells_agree _ _ _ $$ H1 H2
+    ipureintro
+    rw [← WalCsC.ofCSC_toCSC a, ← WalCsC.ofCSC_toCSC b, h]
+
+/-- **A `*walpb.Snapshot`'s visible fields frozen at `c`'s**: `Index`, `Term`, and the conf state pointer
+with the conf state's fields (`walCsOptCells`). -/
+def snapFieldCells (l : Loc) (c : WalSnapC) : IProp GF :=
+  iprop(∃ (pi pt pc : Loc),
+    l.[walpb.Snapshot, go!"Index"] ↦□ pi ∗ recCell pi c.index ∗
+    l.[walpb.Snapshot, go!"Term"] ↦□ pt ∗ recCell pt c.term ∗
+    l.[walpb.Snapshot, go!"ConfState"] ↦□ pc ∗ walCsOptCells pc c.confState)
+
+set_option synthInstance.maxSize 512 in
+set_option synthInstance.maxHeartbeats 200000 in
+instance snapFieldCells_persistent (l : Loc) (c : WalSnapC) :
+    Persistent (snapFieldCells (GF := GF) l c) := by
+  unfold snapFieldCells; infer_instance
+
+set_option synthInstance.maxSize 512 in
+set_option synthInstance.maxHeartbeats 200000 in
+instance snapFieldCells_timeless (l : Loc) (c : WalSnapC) :
+    Timeless (snapFieldCells (GF := GF) l c) := by
+  unfold snapFieldCells; infer_instance
+
+open Iris.ProofMode in
+/-- Two frozen views of a snapshot's visible fields agree. -/
+theorem snapFieldCells_agree (l : Loc) (c1 c2 : WalSnapC) :
+    snapFieldCells (GF := GF) l c1 ⊢ snapFieldCells l c2 -∗
+      ⌜c1.index = c2.index ∧ c1.term = c2.term ∧ c1.confState = c2.confState⌝ := by
+  unfold snapFieldCells
+  iintro ⟨%pi, %pt, %pc, HI, HIc, HT, HTc, HC, HCc⟩ ⟨%pi', %pt', %pc', HI', HIc', HT', HTc', HC', HCc'⟩
+  ihave %h1 := typedPointsto_agree_wand _ _ _ _ _ $$ HI HI'
+  ihave %h2 := typedPointsto_agree_wand _ _ _ _ _ $$ HT HT'
+  ihave %h3 := typedPointsto_agree_wand _ _ _ _ _ $$ HC HC'
+  subst h1 h2 h3
+  ihave %e1 := recCell_agree _ _ _ $$ HIc HIc'
+  ihave %e2 := recCell_agree _ _ _ $$ HTc HTc'
+  ihave %e3 := walCsOptCells_agree _ _ _ $$ HCc HCc'
+  ipureintro; exact ⟨e1, e2, e3⟩
+
+open Iris.ProofMode in
+/-- **The size cache's carrier at `walpb.Snapshot`** (since 2026-12-03; until then `pbLevelCellsFalse`):
+its visible fields frozen, the conf state's among them (`snapFieldCells`), at a content of size `n` with
+unknown fields `uf`. A cached `PbModelSize` that recomputes reads the conf state's cache, so it is
+specified only for a caller holding the witness (`snapFresh`, `PbSnapshotEnc.lean`; `notes/decisions.md`,
+"raft's `pbMsg` with a size-cache flag"). -/
+instance pbLevelCells_walSnapshot : PbLevelCells GF walpb.Snapshot where
+  cells l uf n := iprop(∃ c : WalSnapC, snapFieldCells l c ∗ ⌜c.uf = uf ∧ walSnapSize c = n⌝)
+  cells_persistent _ _ _ := by infer_instance
+  cells_timeless _ _ _ := by infer_instance
+  cells_agree l uf n m := by
+    iintro ⟨%c1, H1, %h1⟩ ⟨%c2, H2, %h2⟩
+    ihave %Ha := snapFieldCells_agree l c1 c2 $$ H1 H2
+    ipureintro
+    obtain ⟨e1, e2, e3⟩ := Ha
+    rw [← h1.2, ← h2.2]
+    rcases c1 with ⟨_, _, _, _⟩
+    rcases c2 with ⟨_, _, _, _⟩
+    simp only at e1 e2 e3 h1 h2
+    subst e1 e2 e3
+    rw [h1.1, h2.1]
+
+theorem pbCells_walSnapshot (l : Loc) (uf : List w8) (n : Nat) :
+    pbCells (GF := GF) walpb.Snapshot l uf n =
+      iprop(∃ c : WalSnapC, snapFieldCells l c ∗ ⌜c.uf = uf ∧ walSnapSize c = n⌝) := rfl
 
 theorem pbSchemaOf_walSnapshot : pbSchemaOf walpb.Snapshot.ty = walSnapSchema := by
   unfold pbSchemaOf raftpb.Entry.ty raftpb.Message.ty raftpb.Snapshot.ty raftpb.SnapshotMetadata.ty
@@ -240,6 +324,52 @@ theorem snapRoC_uf (l : Loc) (c : WalSnapC) :
     rcases hp with rfl | rfl
     · exact Hu
     · exact Hcu
+
+/-- A frozen conf state's fields are its carrier's (`csFieldCells`, the unknown fields from its
+`pbMsg`). -/
+theorem walCsRoC_cells (p : Loc) (c : WalCsC) :
+    walCsRoC (GF := GF) p c ⊢ ⌜p ≠ null⌝ ∗ csFieldCells p c.toCSC := by
+  unfold walCsRoC walCsHidden pbMsg
+  iintro ⟨%sv, %sl, %so, %sn, %pa, %Hn, #H1, #H2, #H3, #H4, #H5, #H6, #H7, #H8, #H9, #Ha, -,
+    ⟨%us, #HU, #Hu⟩, -⟩
+  isplitr
+  · ipureintro; exact Hn
+  unfold csFieldCells
+  iexists sv, sl, so, sn, pa, us
+  rcases c with ⟨v, l, vo, ln, al, uf⟩
+  have hc : ∀ o : Option Bool, recCell (GF := GF) pa o = optCell pa o := by
+    intro o; cases o <;> rfl
+  rw [hc] at *
+  simp only [WalCsC.toCSC]
+  iframe H1 H2 H3 H4 H5 H6 H7 H8 H9 Ha HU Hu
+
+theorem walCsOptRoC_cells (p : Loc) (o : Option WalCsC) :
+    walCsOptRoC (GF := GF) p o ⊢ walCsOptCells p o := by
+  cases o with
+  | none => unfold walCsOptRoC walCsOptCells; exact .rfl
+  | some c => unfold walCsOptRoC walCsOptCells; exact walCsRoC_cells p c
+
+/-- **A frozen snapshot's fields are a carrier at its size** (what its recomputing `PbModelSize` stores
+under, `pbCacheSt_store_set`). -/
+theorem snapRoC_cells (l : Loc) (c : WalSnapC) :
+    walSnapRoC (GF := GF) l c ⊢ pbCells walpb.Snapshot l c.uf (walSnapSize c) := by
+  rw [pbCells_walSnapshot]
+  unfold walSnapRoC
+  iintro ⟨%pi, %pt, %pc, -, #HI, #HIc, #HT, #HTc, #HC, #Hc, -⟩
+  ihave #Hc' := walCsOptRoC_cells pc c.confState $$ Hc
+  iexists c
+  isplitl
+  · unfold snapFieldCells
+    iexists pi, pt, pc
+    iframe HI HIc HT HTc HC Hc'
+  · ipureintro; exact ⟨rfl, rfl⟩
+
+/-- A frozen snapshot's hidden fields. -/
+theorem snapRoC_hidden (l : Loc) (c : WalSnapC) :
+    walSnapRoC (GF := GF) l c ⊢ snapHidden l c.uf := by
+  unfold walSnapRoC
+  iintro ⟨%pi, %pt, %pc, -, -, -, -, -, -, -, #Hh⟩
+  iexact Hh
 
 /-! ## The decoded object -/
 

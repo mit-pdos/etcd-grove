@@ -1,9 +1,12 @@
 /-
 The proof of `Spec/go_etcd_io/raft/v3/raftpb/ConfState__PbModelSize.lean`: cached, the size cache is loaded
-from the conf state's `protobuf` invariant (`pbMsg`, the cache mode `Any`) and, if above 0, returned less
-one; otherwise each element of the four lists adds its tag and varint (a loop each, whose invariant is the
-sum so far, claimed under the size bound), `AutoLeave` its tag and varint, then the unknown fields' length:
-`csSize`; the cache is stored into the invariant. As `ConfChangeV2`'s.
+from the conf state's `protobuf` invariant (`pbMsg`; the caller's witness's invariant, `pbFresh_opt`, if it
+holds one, whose flag says the cache holds the size) and, if above 0, returned less one; otherwise each
+element of the four lists adds its tag and varint (a loop each, whose invariant is the sum so far, claimed
+under the size bound), `AutoLeave` its tag and varint, then the unknown fields' length: `csSize`; the cache
+is stored into the invariant, which keeps the flag's claim (the fields at `dq` agree with any carrier,
+`csFieldsAt_agree`) and, when the conf state is frozen, sets it (`pbCacheSt_store`). As
+`ConfChangeSingle`'s.
 -/
 module
 
@@ -42,40 +45,61 @@ theorem raftpb.ConfState.PbModelSize.wp_proof
     (wp_LoadInt32 : sync.atomic.LoadInt32.spec (GF := GF) (hG := hG))
     (wp_StoreInt32 : sync.atomic.StoreInt32.spec (GF := GF) (hG := hG)) :
     raftpb.ConfState.PbModelSize.spec (GF := GF) (hG := hG) := by
-  intro l dq c al cached
-  obtain ⟨Q, hQ⟩ : ∃ Q : Prop, Q = (cached = false) := ⟨_, rfl⟩
-  rw [← hQ]
-  wp_start as Hm
+  intro l dq c al cached fr
+  obtain ⟨Q, hQ⟩ : ∃ Q : Prop, Q = True := ⟨_, rfl⟩
+  have hq0 : Q := by rw [hQ]; trivial
+  wp_start as ⟨Hm, Hfr⟩
   iunfold csPtsCC at Hm
   icases Hm with ⟨%sv, %sl, %so, %sn, %pa, %Hl, HV, Hv, HL, Hl2, HO, Ho, HN, Hn2, HA, #HAc, %Hal, #Hpb⟩
+  -- the invariant this call uses: the caller's witness's, if it holds one, else the conf state's own
+  iunfold csFresh at Hfr
+  ihave ⟨%γ, #Hinv, Hset⟩ := pbFresh_opt raftpb.ConfState l c.uf (csSize c) fr $$ Hpb Hfr
   ihave #Hpb0 := Hpb
   iunfold pbMsg at Hpb0
-  icases Hpb0 with ⟨⟨%γ, #Hinv⟩, ⟨%us, #HU, #HUs⟩, %Huf⟩
-  wp_auto
-  simp only [decide_eq_false Hl]
+  icases Hpb0 with ⟨-, ⟨%us, #HU, #HUs⟩, %Huf⟩
+  iunfold pbCacheInv at Hinv
+  cases cached
+  all_goals (wp_auto; simp only [decide_eq_false Hl]; wp_auto)
+  rotate_left
+  -- cached: the size cache, from the invariant (the size, for a caller holding the witness)
+  wp_apply (wp_LoadInt32 _ (DFrac.own 1))
+  iinv Hinv with >Hi Hclose
+  icases Hi with ⟨%st, %sc, %o, Hst, Hsc, Hg⟩
+  ihave ⟨Hg, %Hfsc⟩ := pbCacheSt_opt raftpb.ConfState l c.uf γ sc o (csSize c) fr $$ Hg Hset
+  iapply fupd_mask_intro (show (∅ : CoPset) ⊆ ⊤ \ ↑pbN from Std.LawfulSet.empty_subset)
+  iintro Hclose2
+  inext
+  iexists sc
+  iframe Hsc
+  iintro Hsc
+  imod Hclose2 with -
+  imod Hclose $$ [Hst Hsc Hg] with -
+  · inext; iexists st, sc, o; iframe
+  imodintro
   wp_auto
   wp_if_destruct
-  -- cached: the size cache, from the invariant (the other goal: uncached)
-  all_goals try (
-    wp_apply (wp_LoadInt32 _ (DFrac.own 1))
-    iinv Hinv with >Hi Hclose
-    icases Hi with ⟨%st, %sc0, %o, Hst, Hsc, Ho⟩
-    iapply fupd_mask_intro (show (∅ : CoPset) ⊆ ⊤ \ ↑pbN from Std.LawfulSet.empty_subset)
-    iintro Hclose2
-    inext
-    iexists sc0
-    iframe Hsc
-    iintro Hsc
-    imod Hclose2 with -
-    imod Hclose $$ [Hst Hsc Ho] with -
-    · inext; iexists st, sc0, o; iframe
-    imodintro
-    wp_auto
-    wp_if_destruct
-    · iapply HΦ
-      isplitl
-      · iapply (csPtsCC_fold l dq c al sv sl so sn pa Hl Hal) $$ HV Hv HL Hl2 HO Ho HN Hn2 HA HAc Hpb
-      ipureintro; intro h; subst hQ; cases h)
+  · iapply HΦ
+    isplitl
+    · iapply (csPtsCC_fold l dq c al sv sl so sn pa Hl Hal) $$ HV Hv HL Hl2 HO Ho HN Hn2 HA HAc Hpb
+    isplitr
+    · ipureintro
+      intro h hsz
+      have hfr : fr = true := by
+        rcases h with h | h
+        · cases h
+        · exact h
+      obtain ⟨hsc, -⟩ := Hfsc hfr
+      subst hsc
+      unfold cacheStore at Hif ⊢
+      split
+      · rename_i hgt
+        simp only [hgt, ↓reduceIte] at Hif
+        exact absurd Hif (by simp)
+      · rename_i hle
+        simp only [hle, ↓reduceIte] at Hif
+        word
+    · iintro %h; cases h.1
+  -- the size, list by list (both the uncached call and a cached one whose cache is 0)
   all_goals have Hn0 : Q → csSize c < 2 ^ 63 → sint.Z (W64 0) = ((0 : Nat) : Int) := fun _ _ => rfl
   -- `voters`
   all_goals
@@ -305,51 +329,82 @@ theorem raftpb.ConfState.PbModelSize.wp_proof
        wp_apply wp_EncodeBool
        wp_apply wp_SizeVarint)
   all_goals ihave %Hul := ownSlice_len _ _ _ $$ HUs
-  -- the cache stored (into the invariant), the size returned
+  -- the cache stored (into the invariant, which keeps the flag's claim, and sets it when the conf state
+  -- is frozen), the size returned
   all_goals wp_if_destruct
   all_goals
+    first
+      | obtain ⟨M, hM⟩ := w64_name_lt Hif
+      | obtain ⟨M, hM⟩ := w64_name_nlt Hif
+    -- the size computed: `csSize`, list by list, when it fits an `int`
+    have key : csSize c < 2 ^ 63 → sint.Z M = csSize c := by
+      intro hsz
+      have hn := Hn0 hq0 hsz
+      subst hM
+      try clear Hif
+      have hcs : csSize c = repW64Size c.voters + repW64Size c.learners + repW64Size c.votersOutgoing +
+          repW64Size c.learnersNext + optBoolSize c.autoLeave + c.uf.length := rfl
+      rw [hal] at hcs
+      simp only [optBoolSize] at hcs
+      rw [hcs] at hsz ⊢
+      rw [models_lab.pbcodec.w64OfNat us.len c.uf.length (models_lab.pbcodec.uintOfSint _ _ Hul)]
+      first
+        | (rw [sizeAdd nv _ c.uf.length (by rw [hn]; push_cast; rfl) (by omega)]; push_cast; omega)
+        | (rw [sizeAdd _ (repW64Size c.voters + repW64Size c.learners + repW64Size c.votersOutgoing +
+              repW64Size c.learnersNext + 2) c.uf.length
+              (sizeStepBool nv _ bl (by rw [hn]; push_cast; rfl) (by omega)) (by omega)]
+           push_cast; omega)
+    rw [← hM] at Hif ⊢
+    first
+      | (ihave #HAc2 : optCell pa c.autoLeave $$ []
+         · rw [hal]; iexact HAc
+         ihave HR : csFieldsAt l dq sv sl so sn pa c $$ [HV Hv HL Hl2 HO Ho HN Hn2 HA]
+         · unfold csFieldsAt
+           iframe HV Hv HL Hl2 HO Ho HN Hn2 HA HAc2
+           iexists us
+           iframe HU HUs)
+      | (ihave #HAc2 : optCell null c.autoLeave $$ []
+         · rw [hal]; iexact HAc
+         ihave HR : csFieldsAt l dq sv sl so sn null c $$ [HV Hv HL Hl2 HO Ho HN Hn2 HA]
+         · unfold csFieldsAt
+           iframe HV Hv HL Hl2 HO Ho HN Hn2 HA HAc2
+           iexists us
+           iframe HU HUs)
     wp_apply (wp_StoreInt32 _ _)
     iinv Hinv with >Hi Hclose
     try (exact CoPset.subseteq_top)
-    icases Hi with ⟨%st, %sc1, %o, Hst, Hsc, Ho⟩
+    icases Hi with ⟨%st', %sc', %o', Hst, Hsc, Hg⟩
     iapply fupd_mask_intro (show (∅ : CoPset) ⊆ ⊤ \ ↑pbN from Std.LawfulSet.empty_subset)
     iintro Hclose2
     inext
-    iexists sc1
+    iexists sc'
     iframe Hsc
     iintro Hsc
     imod Hclose2 with -
-    imod Hclose $$ [Hst Hsc Ho] with -
-    · inext; iexists st, _, o; iframe Hst Hsc
-      iapply pbCacheSt_false_any _ (fun _ _ _ => .rfl); iexact Ho
+    imod pbCacheSt_store raftpb.ConfState l _ γ sc' o' _ _
+        (fun hsz => cacheStore_of_sum M _ _ (by first | exact Or.inl ⟨rfl, Hif⟩ | exact Or.inr ⟨rfl, Hif⟩)
+          (key hsz))
+        _ (csFieldsAt_agree l dq _ _ _ _ _ c) (dq = DFrac.discard)
+        (fun h => by subst h; exact csFieldsAt_cells l _ _ _ _ _ c) $$ Hg HR with ⟨⟨%o'', Hg⟩, HR, Hrf⟩
+    imod Hclose $$ [Hst Hsc Hg] with -
+    · inext; iexists st', _, o''; iframe
     imodintro
     wp_auto
+    iunfold csFieldsAt at HR
+    icases HR with ⟨HV, Hv, HL, Hl2, HO, Ho, HN, Hn2, HA, -, -⟩
     iapply HΦ
-    isplitl
-    · first
-        | (ihave #HAc2 : optCell pa c.autoLeave $$ []
-           · rw [hal]; iexact HAc
-           iapply (csPtsCC_fold l dq c al sv sl so sn pa Hl Hal) $$ HV Hv HL Hl2 HO Ho HN Hn2 HA HAc2 Hpb)
-        | (ihave #HAc2 : optCell null c.autoLeave $$ []
-           · rw [hal]; iexact HAc
-           iapply (csPtsCC_fold l dq c al sv sl so sn null Hl Hal) $$ HV Hv HL Hl2 HO Ho HN Hn2 HA HAc2 Hpb)
-    ipureintro
-    intro hq hsz
-  all_goals
-    have hn := Hn0 hq hsz
-    try clear Hif
-    have hcs : csSize c = repW64Size c.voters + repW64Size c.learners + repW64Size c.votersOutgoing +
-        repW64Size c.learnersNext + optBoolSize c.autoLeave + c.uf.length := rfl
-    rw [hal] at hcs
-    simp only [optBoolSize] at hcs
-    rw [hcs] at hsz ⊢
-    rw [models_lab.pbcodec.w64OfNat us.len c.uf.length (models_lab.pbcodec.uintOfSint _ _ Hul)]
-    first
-      | (rw [sizeAdd nv _ c.uf.length (by rw [hn]; push_cast; rfl) (by omega)]; push_cast; omega)
-      | (rw [sizeAdd _ (repW64Size c.voters + repW64Size c.learners + repW64Size c.votersOutgoing +
-            repW64Size c.learnersNext + 2) c.uf.length
-            (sizeStepBool nv _ bl (by rw [hn]; push_cast; rfl) (by omega)) (by omega)]
-         push_cast; omega)
+    isplitl [HV Hv HL Hl2 HO Ho HN Hn2 HA]
+    · iapply (csPtsCC_fold l dq c al sv sl so sn _ Hl Hal) $$ HV Hv HL Hl2 HO Ho HN Hn2 HA HAc2 Hpb
+    isplitr
+    · ipureintro
+      intro _ hsz
+      exact key hsz
+    · iintro %Hc
+      unfold csFresh pbFresh pbCacheInv
+      iexists γ
+      iframe Hinv
+      iapply Hrf
+      ipureintro; exact ⟨Hc.2.1, Hc.2.2⟩
 
 end proof
 

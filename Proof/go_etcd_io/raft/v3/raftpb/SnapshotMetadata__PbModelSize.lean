@@ -87,7 +87,8 @@ theorem raftpb.SnapshotMetadata.PbModelSize.wp_proof
     ihave %Hpc := csPtsCC_ne_null _ _ _ _ $$ Hc
     simp only [decide_eq_false Hpc, Bool.not_false]
     wp_auto
-    wp_apply (wp_SizeCS pc _ c _ _) $$ [$Hc] as %k ⟨Hc, %Hk⟩
+    wp_apply (wp_SizeCS pc _ c _ _ false) $$ [$Hc] as %k ⟨Hc, %Hk, -⟩
+    · simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
     try wp_auto
     wp_apply wp_SizeVarint
     try wp_auto)
@@ -144,7 +145,7 @@ theorem raftpb.SnapshotMetadata.PbModelSize.wp_proof
     try clear Hif
     have e : ∀ x : w64, (uint.Z x).toNat = uint.nat x := fun _ => rfl
     simp only [metaSize, optW64Size, optVarintSize, lenSize, Option.map, e] at hsz ⊢
-    try (obtain ⟨hkw, hku⟩ := eqW64OfSint k _ (Hk (by subst hQ; exact hq) (by omega))
+    try (obtain ⟨hkw, hku⟩ := eqW64OfSint k _ (Hk (Or.inl (by subst hQ; exact hq)) (by omega))
          subst hkw
          rw [hku])
     rw [models_lab.pbcodec.w64OfNat us.len u.length (models_lab.pbcodec.uintOfSint _ _ Hul)]

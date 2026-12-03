@@ -2,7 +2,8 @@
 The proof of `Spec/go_etcd_io/etcd/server/v3/storage/wal/walpb/Snapshot__PbModelAppend.lean`: each set
 `Index`/`Term` appends its tag and varint; a set conf state (raft's `csPtsCC` at `DFrac.discard`,
 `walCsRoC_csPtsCC`) its tag, its `PbModelSize(cached)`'s varint, then its encoding (raft's
-`ConfState.PbModelAppend`), checked against that size (uncached it is exact: no mismatch); then the
+`ConfState.PbModelAppend`), checked against that size (exact uncached, and cached with the snapshot's witness, which holds the
+conf state's: no mismatch); then the
 unknown fields (frozen beside `snapHidden`'s invariant). The result is `snapEnc c` (`snapEnc_unfold`). As
 raft's `SnapshotMetadata`'s.
 -/
@@ -43,9 +44,10 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelAppend.wp_pr
     (wp_SizeCS : raftpb.ConfState.PbModelSize.spec (GF := GF) (hG := hG))
     (wp_AppendCS : raftpb.ConfState.PbModelAppend.spec (GF := GF) (hG := hG)) :
     go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelAppend.spec (GF := GF) (hG := hG) := by
-  intro l c b bs cached hsz
+  intro l c b bs cached fr hsz
   rcases c with ⟨ix, tm, cs, u⟩
-  wp_start as ⟨Hm, Hb, Hcap⟩
+  wp_start as ⟨Hm, Hfr, Hb, Hcap⟩
+  ihave ⟨-, HfrC⟩ := snapFresh_split l _ fr $$ Hfr
   ihave %Hwf := ownSlice_wf _ _ _ $$ Hb
   ihave Hk := sliceKeep_refl (V := w8) b Hwf
   iunfold walSnapRoC at Hm
@@ -92,7 +94,8 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelAppend.wp_pr
        ihave %Hpc := csPtsCC_ne_null _ _ _ _ $$ Hcc
        simp only [decide_eq_false Hpc, Bool.not_false]
        wp_auto
-       wp_apply (wp_SizeCS pc _ w.toCSC _ _) $$ [$Hcc] as %k ⟨Hcc, %Hkk⟩
+       ihave HfrW := snapCsFresh_child l _ fr w pc rfl $$ HC HfrC
+       wp_apply (wp_SizeCS pc _ w.toCSC _ _ fr) $$ [$Hcc $HfrW] as %k ⟨Hcc, %Hkk, -⟩
        try wp_auto
        wp_apply (wp_AppendTag _ _ _ _ (by word) (by word)) $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap, Hk1⟩
        ihave Hk := sliceKeep_trans b _ b1 Hwf.1 $$ [$Hk $Hk1]
@@ -121,12 +124,13 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelAppend.wp_pr
          iapply HΦ
          iright
          ipureintro
-         refine ⟨?_, by simp [interface.mkOk]⟩
-         cases cached
-         · exfalso
-           have hk := Hkk rfl (by simp only [WalSnapC.csC, Option.map, lenSize] at hsz; omega)
-           exact hm (lenCheck_ne b3.len b2.len k _ hlb Hb2l.2 (by rw [csEncC_length]; exact hk))
-         · rfl
+         refine ⟨?_, ?_, by simp [interface.mkOk]⟩
+         all_goals cases cached <;> cases fr
+         all_goals first
+           | rfl
+           | (exfalso
+              have hk := Hkk (by simp) (by simp only [WalSnapC.csC, Option.map, lenSize] at hsz; omega)
+              exact hm (lenCheck_ne b3.len b2.len k _ hlb Hb2l.2 (by rw [csEncC_length]; exact hk)))
        have huk := lenCheck b3.len b2.len k _ hlb Hb2l.2 hm
        simp only [hm, _root_.decide_true, Bool.not_true]
        wp_auto

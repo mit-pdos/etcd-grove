@@ -126,6 +126,73 @@ theorem csPtsCC_ne_null (p : Loc) (dq : DFrac) (c : CSC) (al : Bool) :
   iintro ⟨%sv, %sl, %so, %sn, %pa, %Hnn, -⟩
   ipureintro; exact Hnn
 
+/-- **A conf state's size cache is fresh, for good** (persistent): the flag of its `pbMsg` invariant set to
+its size (`pbFresh`). Left by an uncached `PbModelSize` of the frozen conf state (2026-12-03). -/
+def csFresh (l : Loc) (c : CSC) : IProp GF :=
+  pbFresh raftpb.ConfState l c.uf (csSize c)
+
+instance csFresh_persistent (l : Loc) (c : CSC) : Persistent (csFresh (GF := GF) l c) := by
+  unfold csFresh; infer_instance
+
+/-- A conf state's fields at `dq`, and its unknown fields frozen (what its size proof holds when it
+stores the cache). -/
+def csFieldsAt (l : Loc) (dq : DFrac) (sv sl so sn : GoSlice) (pa : Loc) (c : CSC) : IProp GF :=
+  iprop(l.[raftpb.ConfState, go!"Voters"] ↦{dq} sv ∗ sv ↦*{dq} c.voters ∗
+    l.[raftpb.ConfState, go!"Learners"] ↦{dq} sl ∗ sl ↦*{dq} c.learners ∗
+    l.[raftpb.ConfState, go!"VotersOutgoing"] ↦{dq} so ∗ so ↦*{dq} c.votersOutgoing ∗
+    l.[raftpb.ConfState, go!"LearnersNext"] ↦{dq} sn ∗ sn ↦*{dq} c.learnersNext ∗
+    l.[raftpb.ConfState, go!"AutoLeave"] ↦{dq} pa ∗ optCell pa c.autoLeave ∗
+    (∃ us : GoSlice, l.[raftpb.ConfState, go!"unknownFields"] ↦□ us ∗ us ↦*□ c.uf))
+
+/-- **The fields at any fraction agree with every carrier of the conf state** (`pbCacheSt_store`'s
+`hag`). -/
+theorem csFieldsAt_agree (l : Loc) (dq : DFrac) (sv sl so sn : GoSlice) (pa : Loc) (c : CSC) :
+    csFieldsAt (GF := GF) l dq sv sl so sn pa c ⊢
+      ∀ n, pbCells raftpb.ConfState l c.uf n -∗ ⌜n = csSize c⌝ ∗ csFieldsAt l dq sv sl so sn pa c := by
+  simp only [pbCells_confState]
+  unfold csFieldsAt csFieldCells
+  iintro ⟨HV, Hv, HL, Hl, HO, Ho, HN, Hn, HA, #HAc, #HUu⟩ %n
+    ⟨%c', ⟨%sv', %sl', %so', %sn', %pa', %us', #HV', #Hv', #HL', #Hl', #HO', #Ho', #HN', #Hn', #HA',
+      #HAc', -, -⟩, %Hc'⟩
+  icombine HV' HV gives %h1
+  icombine HL' HL gives %h2
+  icombine HO' HO gives %h3
+  icombine HN' HN gives %h4
+  icombine HA' HA gives %h5
+  subst h1 h2 h3 h4 h5
+  icombine Hv' Hv gives %e1
+  icombine Hl' Hl gives %e2
+  icombine Ho' Ho gives %e3
+  icombine Hn' Hn gives %e4
+  ihave %e5 := optCell_agree _ _ _ $$ HAc' HAc
+  iframe HV Hv HL Hl HO Ho HN Hn HA HAc HUu
+  ipureintro
+  obtain ⟨hu, hn⟩ := Hc'
+  subst hn
+  obtain ⟨_, _, _, _, _, u'⟩ := c'
+  obtain ⟨_, _, _, _, _, u⟩ := c
+  simp only at e1 e2 e3 e4 e5 hu
+  subst e1 e2 e3 e4 e5 hu
+  rfl
+
+/-- **Frozen fields are a carrier of the conf state** (`pbCacheSt_store`'s `hset`). -/
+theorem csFieldsAt_cells (l : Loc) (sv sl so sn : GoSlice) (pa : Loc) (c : CSC) :
+    csFieldsAt (GF := GF) l DFrac.discard sv sl so sn pa c ⊢
+      pbCells raftpb.ConfState l c.uf (csSize c) ∗ csFieldsAt l DFrac.discard sv sl so sn pa c := by
+  rw [pbCells_confState]
+  unfold csFieldsAt
+  iintro ⟨#HV, #Hv, #HL, #Hl, #HO, #Ho, #HN, #Hn, #HA, #HAc, ⟨%us, #HU, #Hu⟩⟩
+  isplitl
+  · iexists c
+    isplitl
+    · unfold csFieldCells
+      iexists sv, sl, so, sn, pa, us
+      iframe HV Hv HL Hl HO Ho HN Hn HA HAc HU Hu
+    · ipureintro; exact ⟨rfl, rfl⟩
+  · iframe HV Hv HL Hl HO Ho HN Hn HA HAc
+    iexists us
+    iframe HU Hu
+
 theorem smPtsCC_ne_null (p : Loc) (dq : DFrac) (m : SnapMetaC) :
     smPtsCC (GF := GF) p dq m ⊢ ⌜p ≠ null⌝ := by
   unfold smPtsCC

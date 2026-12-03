@@ -73,16 +73,6 @@ end entDefs
 
 /-! ## The wire content -/
 
-/-- **A `ConfState`'s wire content.** The repeated fields need no presence: an empty list encodes
-to nothing, `nil` or not. -/
-structure CSC where
-  voters : List w64
-  learners : List w64
-  votersOutgoing : List w64
-  learnersNext : List w64
-  autoLeave : Option Bool
-  uf : List w8
-
 /-- **A `SnapshotMetadata`'s wire content.** -/
 structure SnapMetaC [GooseExts] where
   confState : Option CSC
@@ -200,18 +190,7 @@ def optBytesSize : Option (List w8) → Nat
   | none => 0
   | some bs => lenSize bs.length
 
-def optBoolSize : Option Bool → Nat
-  | none => 0
-  | some _ => 2
-
 def optW64Size (o : Option w64) : Nat := optVarintSize (o.map fun v => (uint.Z v).toNat)
-
-/-- An unpacked repeated `uint64`: a tag and a varint per element. -/
-def repW64Size (xs : List w64) : Nat := (xs.map fun v => 1 + varintSize (uint.Z v).toNat).sum
-
-def csSize (c : CSC) : Nat :=
-  repW64Size c.voters + repW64Size c.learners + repW64Size c.votersOutgoing +
-  repW64Size c.learnersNext + optBoolSize c.autoLeave + c.uf.length
 
 def metaSize (m : SnapMetaC) : Nat :=
   (match m.confState with | none => 0 | some c => lenSize (csSize c)) +
