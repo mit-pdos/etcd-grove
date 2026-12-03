@@ -21,6 +21,17 @@ witness. The server's, putget's, putget3's and linkv's witness-free adjustments 
 `subterm` field of the server's `EntryModel`, the `IsWitness = false` premises) were not kept:
 those trees use the main raft.
 
+**Out of scope: proposing a `ConfChangeV2` (2026-12-03, #37).** The part's `ProposeConfChange`
+(`RawNode`, `node`), `confChangeToMsg` and `raftpb.MarshalConfChange` specs admit only a legacy
+`ConfChange` (premise `o.isV1`, `CCMsg.isV1` in `CCModel.lean`; for the latter two
+`∀ cc, o = some cc → cc.isV1`). Encoding a `ConfChangeV2` with `proto.Marshal` needs a size premise
+(the main tree's `ccSize cc < 2^48`), which this part's vocabulary cannot state (`ownCCV2` hides the
+unknown fields), and the axiom that claimed it without one was false: it is deleted. The one
+caller, kvwitness's `KV.RemoveMember`, proposes a `v1` change. Applying a `ConfChangeV2` (decoded by
+`stepLeader`, `ApplyConfChange`) is unaffected. Lifting this means porting the main tree's content form
+(`ccPtsCC`, `PbConfChangeV2Enc.lean`) here (`notes/decisions.md`, "RaftWitness's conf-change
+proposals restricted to v1").
+
 ## What #133 is
 
 etcd-io/raft#133 proposes an "extended Raft" for clusters of regular servers plus at most one

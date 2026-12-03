@@ -14112,3 +14112,80 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   witness (the protobuf model's cached size is `PbFreshOk`'s).
 - **Decision.** The pb37 lead's brief (`brief-cb.md`), on coordinator-E's condition for reshaping a hidden-field
   invariant (#37 7365093280 item 3). Untrusted; no axiom or `sorry` added (one axiom and one opaque removed).
+## 2026-12-03: `streamChainIs` reads `some nil` as no stream interceptor (r13's N1; #81 group D stage 3)
+
+- **Spec.** `Proof/google_golang_org/grpc/InvDial.lean`: `streamChainIs`, through `grpcConnOptsRaw`. It is part of
+  `grpc.NewClient.spec`'s post (`grpcConnOpts conn (connOptsOf ds)`) and of `ClientConn.NewStream`'s pre.
+- **Defect.** For `WithStreamInterceptor(nil)`, `streamIcOf ds = some nil`, and `streamChainIs f (some nil)` claimed
+  the chaining closure over a cell holding `[nil, defaultStreamInterceptor]`. The model (`clientconn.go:360-369`)
+  tests `dopts.streamInt != nil`, so it keeps `defaultStreamInterceptor` alone. The definition was false of the heap,
+  which blocks NewClient's proof (`notes/axiom-review/grpc-d3-conn-rereview.md`, N1). It was not exploitable:
+  NewStream with `some nil` asks for the WP of a call of `nil`.
+- **Evidence.** r13's `nilic` test (`/shared/tmp/zeldovich-proving-3/grpc/r13/nilic/`). Real grpc-go v1.84.0 and
+  the model agree.
+- **Change.** `streamChainIs f (some si)` := (`si = nil` ∧ `f = defaultStreamInterceptor`) ∨ (`si ≠ nil` ∧ the
+  closure over `[si, default]`, as before). This is a definition change; no spec text changes. Two other fixes were
+  rejected:
+  - `streamIcOf` returning `none` on a last `nil`: etcd's `Client.dial` would then need its interceptor non-nil,
+    which `Client.dialSetupOpts.spec`'s post does not state, so that would be a spec text change.
+  - `f ≠ func.nil` on `WithStreamInterceptor.spec`: a spec text change.
+  As with the unary side (`unaryIntOf [] = unaryIntOf [nil]`), `some nil` and `none` describe the same heap.
+- **Decision.** Accepted: Upamanyu via coordinator-E, #81 7385117866 (2026-12-03). Applied by helper d7 on `grpc-d5/2026-12-03`; fresh review r16 SOUND (`notes/axiom-review/grpc-d5-newclient-callees-review.md`).
+## 2026-12-03: `insecureCredsIs` says its payload is a value (#81 group D stage 3)
+
+- **Spec.** `Proof/google_golang_org/grpc/InvDial.lean`: `insecureCredsIs`. It appears in `NewCredentials.spec`'s post,
+  in `NewClient.spec`'s premise (through `dialCredsInsecure`), and in `Client.dial`, `dialWithBalancer` and
+  `dialSetupOpts`.
+- **Defect.** `∃ v : val, c = interface.mkOk insecureTC.ty v` admitted a panic payload `v`. A call of the credentials'
+  `Info()` (in `validateTransportCredentials` and `initAuthority`) then does not step: the beta step needs a value.
+  So NewClient's callees could not be proved from it.
+- **Evidence.** The proof of `validateTransportCredentials`: wp_auto made no progress on `Info.impl v #()` with `v`
+  unconstrained.
+- **Change.** The definition is now `∃ v : val, v.isPanic = false ∧ c = interface.mkOk insecureTC.ty v`. It is true of
+  every producer: `NewCredentials` returns `#insecureTC{}` (`isPanic_intoVal`). No spec text changes, and the only
+  proof touched is `NewCredentials`.
+- **Decision.** Accepted: Upamanyu via coordinator-E, #81 7385117866 (2026-12-03). Applied by helper d7 on `grpc-d5/2026-12-03`; fresh review r16 SOUND (`notes/axiom-review/grpc-d5-newclient-callees-review.md`).
+## 2026-12-03: `perRPCCredsOk` is stated over the unresolved interface call (#81 group D stage 3; found, not changed)
+
+- **Spec.** `Proof/google_golang_org/grpc/InvGrpc.lean`: `perRPCCredsOk`. It is `NewClient.spec`'s premise for each of
+  `credsOfDial ds`, and appears in `connCredsOk`.
+- **Defect.** Both of its WPs are stated over `MethodResolve PerRPCCredentials.ty m #pc` applied to arguments. A
+  caller's `wp_auto` steps that expression (`go.InterfaceSemantics.method_interface_ok`) to a `match pc` (`nil`
+  panics, `ok i` gives `#(methods i.ty m i.v)`) before any spec can be applied. Stepping only up to the call
+  (`wp_pure`/`wp_load`) cannot be controlled through `exceptionSeq`/`doExecute`. So no proof of grpc's model can
+  apply it. This is the same defect as bbolt's U0b (`Proof/go_etcd_io/bbolt/internal/freelist/Lemmas/IfaceCall.lean`).
+- **Evidence.** `validateTransportCredentials`' proof (helper d7). Its spec takes `pcRtsOk` (`InvDial.lean`, the
+  resolved form) instead.
+- **Proposed change.** State `perRPCCredsOk` over the resolved form, `∃ i, pc = ok i ∗ □ … WP (#(methods i.ty m i.v) …)`,
+  as bbolt's `ifaceCall`. Its producer (`perRPCCredentialBundle.PerRPCCredentials`' proof) already ends with a
+  `wp_auto` that resolves the call. Then `pcRtsOk pc` follows from `perRPCCredsOk pc Ok Q`, which NewClient's proof
+  needs.
+- **Change** (helper d8 of the grpc track, 2026-12-03). `perRPCCredsOk pc Ok Q` is now
+  `∃ i : GoInterfaceOk, ⌜pc = GoInterface.ok i⌝ ∗ □ (∀ ctx sl R, {{ ⌜Ok R⌝ ∗ R }} #(methods i.ty "GetRequestMetadata" i.v) #ctx #sl {{ … }}) ∗
+  □ {{ True }} #(methods i.ty "RequireTransportSecurity" i.v) #() {{ b, RET #b; True }}`, the posts unchanged. It
+  implies the old form (the call steps to the resolved one), so as a premise (`NewClient.spec`, `Client.dial`'s
+  options) it is no weaker. Its one producer, `perRPCCredentialBundle.PerRPCCredentials`' proof, gives
+  `i = ⟨perRPCCredential.ty.PointerType, #rc⟩` and applies the method specs directly (its two `wp_auto`s, which
+  resolved the call, dropped). `InvDial.lean`: `perRPCCredsOk_pcRtsOk` (`perRPCCredsOk pc Ok Q ⊢ pcRtsOk pc`), for
+  NewClient's proof. No spec text changes; no axiom or `sorry` added.
+- **Decision.** Decided by the grpc lead under the standing rule 7357657342 (a definition fix; no spec text change); OK by coordinator-E after its fresh review (#81 7385117866); review r17 SOUND (`notes/axiom-review/grpc-d6-perrpccreds-review.md`).
+## 2026-12-03: RaftWitness's conf-change API restricted to v1 changes; its `proto.MarshalConfChangeV2` axiom deleted (#37 S5, helper pb37-h-rw)
+
+- **Spec.** `RaftWitness/Spec/go_etcd_io/raft/v3/raftpb/MarshalConfChange.lean`,
+  `RaftWitness/Spec/go_etcd_io/raft/v3/confChangeToMsg.lean`,
+  `RaftWitness/Spec/go_etcd_io/raft/v3/RawNode__ProposeConfChange.lean`,
+  `RaftWitness/Spec/go_etcd_io/raft/v3/node__ProposeConfChange.lean` (the witness experiment's own copies; the main
+  tree's took the size premise instead, ledger entry and decisions section of pb37-h-cc2, 2026-12-03).
+- **Defect.** `raftpb.MarshalConfChange.spec` rested, at a `ConfChangeV2`, on RaftWitness's axiom
+  `proto.MarshalConfChangeV2.wp_proof`, which is false: no size premise (over the model, a `Changes` slice repeating one
+  frozen pointer `2^62` times wraps the size and `append` panics), and none is stateable over `ownCCV2 p dq m`, which
+  hides the message's and the changes' unknown fields.
+- **Evidence.** The main tree's counterexample and proof (pb37-h-cc2, `notes/decisions.md`, "`proto.MarshalConfChangeV2`
+  proved, under the size premise ...", bullet "Left: RaftWitness").
+- **Change.** The four specs admit only a legacy `ConfChange`: `MarshalConfChange.spec` and `confChangeToMsg.spec`
+  take `∀ cc, o = some cc → cc.isV1` (`CCMsg.isV1`, `CCModel.lean`), `RawNode.ProposeConfChange.spec` and
+  `node.ProposeConfChange.spec` take `o.isV1`. The posts are unchanged. Their one caller, kvwitness's
+  `KV.RemoveMember`, proposes `.v1 (rmCC id)` (discharged by `rfl`); the experiment's top-level statement
+  (`raft_kvwitness_porcupine_safe`) is unchanged. `raftpb.MarshalConfChange.wp_proof` no longer takes
+  `proto.MarshalConfChangeV2.spec` (nor `ConfChangeV2.AsV1`/`AsV2`'s), and the axiom is deleted.
+- **Decision.** Coordinator-E, #37 7388769097, option (b) (context 7388654286). One axiom fewer; none added.

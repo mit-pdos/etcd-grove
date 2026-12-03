@@ -124,7 +124,7 @@ theorem wp_store_fromOutRaw (g : GoString → IProp GF) (σ0 : GMap GoString Boo
     {{ RET #(); EtcdGrove.ownInitLb g σ0 ∗ metadataInit (hG := hG) }} := by
   wp_start as ⟨Hi, Hown⟩
   unfold internalInit
-  icases Hi with ⟨-, -, %γI, %γS, #Hinv⟩
+  icases Hi with ⟨-, -, ⟨%γI, %γS, #Hinv⟩, -⟩
   unfold EtcdGrove.ownInitLb
   icases Hown with ⟨%σ, Hg, #Hok, %Hle⟩
   iapply fupd_wp

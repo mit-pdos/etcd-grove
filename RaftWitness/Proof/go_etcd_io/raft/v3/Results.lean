@@ -89,7 +89,6 @@ namespace EtcdGrove
 #print axioms proto.wp_CloneEntry
 #print axioms proto.wp_CloneSnapshot
 #print axioms proto.wp_MarshalConfChange
-#print axioms proto.wp_MarshalConfChangeV2
 #print axioms proto.wp_SizeEntry
 #print axioms proto.wp_UnmarshalConfChange
 #print axioms proto.wp_UnmarshalConfChangeV2
