@@ -4,8 +4,8 @@
 flag** (#37 S5, 2026-12-03; `notes/decisions.md`, "raft's `pbMsg` with a size-cache flag").
 
 `pbMsg T l uf` (`InvPbCore.lean`) holds the level's `sizeCache` in an invariant with a monotone flag:
-unset until a recomputing `PbModelSize` of the frozen level sets it to the size `n` it stored, from then
-on the cache holds `cacheStore n`. Every later store must keep that claim, so the storer must know that
+unset until any recomputing `PbModelSize` of the frozen level (uncached, or cached reading 0) sets it to
+the size `n` it stored, from then on the cache holds `cacheStore n`. Every later store must keep that claim, so the storer must know that
 the size it computed is `n`; what fixes the size is the level's frozen visible fields. The flag
 therefore carries them: `PbLevelCells.cells T l uf n`, the visible fields of the level at `l` frozen
 (`↦□`) at a content of size `n` with unknown fields `uf`, persistent and timeless, two of which agree
@@ -14,15 +14,18 @@ on `n` (`cells_agree`). `pbMsg` is generic over the Go type `T` and defined befo
 over the pure contents moved here from `PbContentCore.lean` (`EntryC`, `entrySize`, `optCell`,
 `bytesC`).
 
-- **Real carriers**: `Entry` (`entCells`, at `EntryC`) and `ConfChangeSingle` (`ccsCells`, its two
-  optional scalars). A frozen level of these types can be made fresh (`pbFresh`, `InvPbCore.lean`) by
-  its uncached `PbModelSize`.
+- **Real carriers**: `Entry` (`entCells`, at `EntryC`), `ConfChangeSingle` (`ccsCells`, its two
+  optional scalars) and `HardState` (`hsFieldCells`, its three optional scalars, at size `hsSizeR`, since
+  2026-12-03). A frozen level of these types can be made fresh (`pbFresh`,
+  `InvPbCore.lean`) by its uncached `PbModelSize`; `PbCodecOk` is proved at the registered `Entry` and
+  `HardState` (`pbEntryC_codecOk`, `pbHsC_codecOk`).
 - **`False` carriers** (the flag is never set; every store keeps the invariant): the other raftpb types,
-  `HardState`, `ConfChange`, `ConfState`, `ConfChangeV2`, `SnapshotMetadata`, `Snapshot`, `Message`.
-  Their `PbCodecOk` is not proved (it rests on `pbRegistryOk`, as before). A real carrier for a type with
-  message fields must also hold its nested levels' cells (a recursive cells form for `Message`), and its
-  cached `PbModelSize` without the witness would then have to be excluded (a cached recompute reads the
-  children's caches: see the decisions section).
+  `ConfChange`, `ConfState`, `ConfChangeV2`, `SnapshotMetadata`, `Snapshot`, `Message`. Of these only
+  `Message` is a registered type, whose `PbCodecOk` is claimed by `pbRegistryOk` and not proved (until
+  2026-12-03 `HardState` was the other); the rest are not registered and have no `PbCodecOk` at all. A
+  real carrier for a type with message fields must also hold its nested levels' cells (a recursive cells
+  form for `Message`), and its cached `PbModelSize` without the witness would then have to be excluded (a
+  cached recompute reads the children's caches: see the decisions section).
 -/
 module
 
@@ -71,6 +74,12 @@ def entrySize [GooseExts] (c : EntryC) : Nat :=
 (`ccsSize c` is `ccsSizeR c.type c.nodeId c.uf`, by definition). -/
 def ccsSizeR [GooseExts] (t : Option w32) (nd : Option w64) (uf : List w8) : Nat :=
   optVarintSize (t.map enumVarint) + optVarintSize (nd.map fun v => (uint.Z v).toNat) + uf.length
+
+/-- **`HardState.PbModelSize`'s value** over the three fields' presence and the unknown fields (the
+WAL's `hsSize c`, the length of `hsEnc c`, is `hsSizeR c.term c.vote c.commit c.uf`: `hsSize_eq_R`). -/
+def hsSizeR (t v c : Option w64) (uf : List w8) : Nat :=
+  optVarintSize (t.map fun x => uint.nat x) + optVarintSize (v.map fun x => uint.nat x) +
+    optVarintSize (c.map fun x => uint.nat x) + uf.length
 
 /-- **A level's frozen visible fields, at a content of size `n`** (see the file header): the carrier of
 `pbMsg`'s size-cache flag at the Go type `T`. -/
@@ -277,9 +286,59 @@ theorem pbCells_ccs (l : Loc) (uf : List w8) (n : Nat) :
     pbCells (GF := GF) raftpb.ConfChangeSingle l uf n =
       iprop(∃ (t : Option w32) (nd : Option w64), ccsCells l t nd ∗ ⌜ccsSizeR t nd uf = n⌝) := rfl
 
+/-! ## `HardState` -/
+
+/-- **A `*HardState`'s visible fields frozen** at `Term` `t`, `Vote` `v` and `Commit` `c` (each's
+presence; the WAL's `hsCells l c` is this at `c`'s three fields, with `l ≠ null`). -/
+def hsFieldCells (l : Loc) (t v c : Option w64) : IProp GF :=
+  iprop(∃ (pt pv pc : Loc),
+    l.[raftpb.HardState, go!"Term"] ↦□ pt ∗ optCell pt t ∗
+    l.[raftpb.HardState, go!"Vote"] ↦□ pv ∗ optCell pv v ∗
+    l.[raftpb.HardState, go!"Commit"] ↦□ pc ∗ optCell pc c)
+
+instance hsFieldCells_persistent (l : Loc) (t v c : Option w64) :
+    Persistent (hsFieldCells (GF := GF) l t v c) := by
+  unfold hsFieldCells; infer_instance
+
+instance hsFieldCells_timeless (l : Loc) (t v c : Option w64) :
+    Timeless (hsFieldCells (GF := GF) l t v c) := by
+  unfold hsFieldCells; infer_instance
+
+open Iris.ProofMode in
+/-- Two frozen views of a hard state's visible fields agree. -/
+theorem hsFieldCells_agree (l : Loc) (t1 t2 v1 v2 c1 c2 : Option w64) :
+    hsFieldCells (GF := GF) l t1 v1 c1 ⊢ hsFieldCells l t2 v2 c2 -∗ ⌜t1 = t2 ∧ v1 = v2 ∧ c1 = c2⌝ := by
+  unfold hsFieldCells
+  iintro ⟨%pt, %pv, %pc, HT, HTc, HV, HVc, HC, HCc⟩ ⟨%pt', %pv', %pc', HT', HTc', HV', HVc', HC', HCc'⟩
+  ihave %h1 := typedPointsto_agree_wand _ _ _ _ _ $$ HT HT'
+  ihave %h2 := typedPointsto_agree_wand _ _ _ _ _ $$ HV HV'
+  ihave %h3 := typedPointsto_agree_wand _ _ _ _ _ $$ HC HC'
+  subst h1 h2 h3
+  ihave %e1 := optCell_agree _ _ _ $$ HTc HTc'
+  ihave %e2 := optCell_agree _ _ _ $$ HVc HVc'
+  ihave %e3 := optCell_agree _ _ _ $$ HCc HCc'
+  ipureintro; exact ⟨e1, e2, e3⟩
+
+open Iris.ProofMode in
+/-- **`HardState`'s carrier**: its three optional scalars frozen at a content of size `n` with unknown
+fields `uf`. -/
+instance pbLevelCells_hardState : PbLevelCells GF raftpb.HardState where
+  cells l uf n := iprop(∃ (t v c : Option w64), hsFieldCells l t v c ∗ ⌜hsSizeR t v c uf = n⌝)
+  cells_persistent _ _ _ := by infer_instance
+  cells_timeless _ _ _ := by infer_instance
+  cells_agree l uf n m := by
+    iintro ⟨%t1, %v1, %c1, H1, %h1⟩ ⟨%t2, %v2, %c2, H2, %h2⟩
+    ihave %Ha := hsFieldCells_agree l t1 t2 v1 v2 c1 c2 $$ H1 H2
+    obtain ⟨e1, e2, e3⟩ := Ha
+    subst e1 e2 e3
+    ipureintro; rw [← h1, ← h2]
+
+theorem pbCells_hardState (l : Loc) (uf : List w8) (n : Nat) :
+    pbCells (GF := GF) raftpb.HardState l uf n =
+      iprop(∃ (t v c : Option w64), hsFieldCells l t v c ∗ ⌜hsSizeR t v c uf = n⌝) := rfl
+
 /-! ## The other types: no carrier yet -/
 
-instance pbLevelCells_hardState : PbLevelCells GF raftpb.HardState := pbLevelCellsFalse _
 instance pbLevelCells_confChange : PbLevelCells GF raftpb.ConfChange := pbLevelCellsFalse _
 instance pbLevelCells_confChangeV2 : PbLevelCells GF raftpb.ConfChangeV2 := pbLevelCellsFalse _
 instance pbLevelCells_confState : PbLevelCells GF raftpb.ConfState := pbLevelCellsFalse _
