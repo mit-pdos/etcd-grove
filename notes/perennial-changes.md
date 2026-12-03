@@ -17,22 +17,6 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
-### No `^` (bitwise complement) on an untyped integer constant (2026-12-03, grpc-mem, helper mb)
-
-- **Limitation.** Goose translates `^c` on an untyped constant as `GoUnOp GoComplement go.untypedInt #c`, and
-  `PredeclaredSemantics` (`Golang/Defn/Predeclared.lean`) has `neg_untyped_int` and `pos_untyped_int` but no
-  complement rule for `untypedInt`: the WP is stuck. grpc's `internal/mem.SimpleBufferPool.Get` rounds an
-  allocation up to a page, `(size + goPageSize - 1) & ^(goPageSize - 1)`, so its allocation path (every `Get`
-  that finds no pooled buffer large enough) cannot be proved, nor, through it, the default buffer pool's `Get`
-  of `0` or of more than 1 MiB.
-- **Workaround.** None in the semantics. `SimpleBufferPool__Get.spec` is stated and not proved; the specs that
-  need it take it as a premise: `internal/mem.NewBinaryTieredBufferPool.spec` and `mem.NewBinaryTieredBufferPool.spec`
-  (`fm ≤ -1 ∨ (fm ≤ fallbackMax ∧ SimpleBufferPool__Get.spec)`: the fallback serves no `Get` until it is proved;
-  `mem`'s initializer uses `fm = -1`). No axiom.
-- **Proposed change.** `complement_untyped_int (v : Int) : ⟦GoUnOp GoComplement go.untypedInt, #v⟧ ⤳ #(-v-1)`
-  (Go's `^x` on an untyped constant is `-x-1`), beside `neg_untyped_int`.
-- **Status.** Open; the grpc lead takes it to Perennial (2026-12-03).
-
 ### `math/bits.Len`'s spec leaves `Len(0)` free (2026-12-03, grpc-mem, helper mb)
 
 - **Limitation.** `math.bits.Len.spec`/`Len64.spec` say `uint.Z x < 2^l ∧ (x = 0 ∨ 2^l ≤ 2x)` (and `l ≤ 64`), so
@@ -2603,6 +2587,28 @@ non-empty separator that is no infix of a field and does not overlap them) in Pe
 - **Status.** Recorded only.
 
 ## Landed
+
+### No `^` (bitwise complement) on an untyped integer constant (landed `547c21084`, pin `grpc-pin-ucomp/2026-12-03`; found 2026-12-03, grpc-mem, helper mb)
+
+- **Limitation.** Goose translates `^c` on an untyped constant as `GoUnOp GoComplement go.untypedInt #c`, and
+  `PredeclaredSemantics` (`Golang/Defn/Predeclared.lean`) has `neg_untyped_int` and `pos_untyped_int` but no
+  complement rule for `untypedInt`: the WP is stuck. grpc's `internal/mem.SimpleBufferPool.Get` rounds an
+  allocation up to a page, `(size + goPageSize - 1) & ^(goPageSize - 1)`, so its allocation path (every `Get`
+  that finds no pooled buffer large enough) cannot be proved, nor, through it, the default buffer pool's `Get`
+  of `0` or of more than 1 MiB.
+- **Workaround.** None in the semantics. `SimpleBufferPool__Get.spec` is stated and not proved; the specs that
+  need it take it as a premise: `internal/mem.NewBinaryTieredBufferPool.spec` and `mem.NewBinaryTieredBufferPool.spec`
+  (`fm ≤ -1 ∨ (fm ≤ fallbackMax ∧ SimpleBufferPool__Get.spec)`: the fallback serves no `Get` until it is proved;
+  `mem`'s initializer uses `fm = -1`). No axiom.
+- **Proposed change.** `complement_untyped_int (v : Int) : ⟦GoUnOp GoComplement go.untypedInt, #v⟧ ⤳ #(-v-1)`
+  (Go's `^x` on an untyped constant is `-x-1`), beside `neg_untyped_int`.
+- **Landed.** Perennial `547c21084` (`UntypedIntSemantics.complement_untyped_int`, exactly the proposed rule).
+  Here (branch `grpc-memget/2026-12-03`, over the pin bump): `SimpleBufferPool.Get` proved
+  (`Proof/google_golang_org/grpc/internal/mem/SimpleBufferPool__Get.lean`; the page mask `x & ^4095` is
+  `x >>> 12 <<< 12`, a lemma by bits, no `bv_decide`), and `mem`'s initializer (`etc/gen-init.py`, its generated
+  `InitLinked`) now applies `NewBinaryTieredBufferPool` at `fm = fallbackMax` with it, so the default pool it builds
+  is a full `grpc.mem.isBufferPool` (the specs' premise `fm ≤ -1 ∨ ...` stays, statements unchanged). The
+  initializer still drops that fact: `mem`'s package fact (`memInit`) says nothing of `defaultBufferPool` yet.
 
 ### fmt: `%02X` (width, upper-case hex) and a write spec for `*strings.Builder` (landed `a8bbc4845`, pin `grpc-pin-fmt/2026-12-03`; found grpc-s3)
 
