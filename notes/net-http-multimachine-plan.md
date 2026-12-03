@@ -475,6 +475,9 @@ Against G1 `register` still takes `netListenerOpen l a`, with the `lisAt` tie. *
      lease request⌝ → P.req R γk)`. That needs `EtcdServer.LeaseRenew`'s callers to know the leader's peer
      URL, the obstacle §17.3 records.
    - Out of #84's done criterion, but it limits what the review can certify.
+   - **Reviewed 2026-12-03: confirmed unsound today** (server side: `handlerOk`'s `□ P.req`), Go counterexample and
+     fixes in `notes/axiom-review/renewhttp-anyurl.md`; the `/members` attack (7) is reviewed there too. The options
+     are in `notes/net-http-multimachine-axioms.md` §1.6 and §1.8.
 6. **Duplicate clusters/members** (2026-11-24 attack). The peer address carries `raftProto (netRh γn)` of
    one `γn`. A second ghost cluster `γ'` cannot meet `netHttpOk γn' id` at these addresses. Recheck now that
    the member index of `httpPeerSvc` is gone.
