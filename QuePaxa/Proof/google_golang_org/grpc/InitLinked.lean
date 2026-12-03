@@ -382,6 +382,12 @@ theorem wp_initialize'_lb [HasExt reflectExt]
   ipersist HmetadataFromOutgoingContextRaw
   ipersist HglobalServerOptions
   ipersist HdefaultServerOptions
+  ipersist HglobalDialOptions
+  ipersist HglobalPerTargetDialOptions
+  ipersist HerrNoTransportSecurity
+  ipersist HerrTransportCredsAndBundle
+  ipersist HerrNoTransportCredsInBundle
+  ipersist HerrTransportCredentialsMissing
   iframe Hown
   imodintro
   isplitr
@@ -393,6 +399,10 @@ theorem wp_initialize'_lb [HasExt reflectExt]
   try unfold _root_.Perennial.go_etcd_io.etcd.cache.v3.grpcInit
   try iframe HEnableTracing
   iframe HmetadataFromOutgoingContextRaw HglobalServerOptions
+  iframe HglobalDialOptions HglobalPerTargetDialOptions
+  isplitl [HerrNoTransportSecurity HerrTransportCredsAndBundle HerrNoTransportCredsInBundle HerrTransportCredentialsMissing]
+  · iexists xerrNoTransportSecurity, xerrTransportCredsAndBundle, xerrNoTransportCredsInBundle, xerrTransportCredentialsMissing
+    iframe HerrNoTransportSecurity HerrTransportCredsAndBundle HerrNoTransportCredsInBundle HerrTransportCredentialsMissing
   iexists _; iframe HdefaultServerOptions
   ipureintro
   unfold _root_.Perennial.go_etcd_io.etcd.cache.v3.grpcDefaultSrvOpts
