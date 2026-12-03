@@ -1789,3 +1789,41 @@ non-stop commit's frame already yields (`armStep_of_obsIn`'s `hF : F ⊢ |==> ob
   `kbStep.law srvKB (obsIn …)` (`…/dist/crash/BackendImage.lean`, `BackendKeep.lean`).
 - Order: K-8 and K-9 in parallel (both bbolt, disjoint files except `Api.lean`); K-11's probe can run beside them;
   K-10 after K-8/K-9; K-11's threading after K-10. Total ~850-1400 lines.
+
+## K-8 (2026-12-03, agent K-8 of etcd-grove-03): STOPPED before Lean: a ninth opener, the page pool's lease (`au_excl_bq`)
+
+**START HERE.** No Lean edited, no ledger entry yet (the spec change it records is unchanged; add it with the edit).
+K-7 §1's "no path opens an update and aborts" is **false**: `Tx.Commit_err` lends its carrier `P` to `spill` and
+`commitFreelist` as the page pool's lease, `poolR B.bq N P := P ∗ □ (∀ q, P ∗ ghostVar B.bq q () ={⊤ \ ↑N}=∗ False)`
+(`B/Inv/Bolt.lean:69`), built by `poolR_of_au` (`B/Commit/PoolR.lean:52`, used at `B/Tx__Commit_err.lean:478` from
+`hPK`, `:243`) from `au_excl_bq` (`PoolR.lean:24`), which **opens the update** (`aupd_aacc`) and refutes a second
+share of `B.bq`, never committing. With `nc = true` the carrier gives only `notCrashed -∗ AU`, and a plain
+`={⊤ \ ↑N}=∗ False` has no token: `poolR_of_au` is unprovable for `nc = true`.
+
+**Where the exclusion is used** (all in `Open`'s page-pool protocol, `B/Open/PoolNew.lean`): stored in a borrow's
+slot (`dpSlot0`, `:97-101`), applied by `dp_borrow` (`:162`, `:212`: a lender against `Open`'s whole token, state 1),
+`dp_collect` (`:293`, `:321`) inside `dp_lock` (`:361`). Callers: `dp_borrow` at `B/Open.lean:1057` and `:1749` (the
+pool's `New` closure, WP level after `wp_auto`, before a load: `wp_ncfupd` fits); `dp_lock` via `open_lock`
+(`Open.lean:204`), whose post is an atomic-step accessor `|={⊤,⊤ \ ↑(dpN N)}=> ▷ |={…,⊤}=> …` around `open_step`
+(would need `wp_atomic_nc`, Perennial `NotCrashed.lean:172`, at `open_step`'s users).
+
+**Options** (recommendation: (a)).
+- (a) `poolR`'s exclusion an NC update, `□ (∀ q, P ∗ ghostVar γ q () -∗ |NC={⊤ \ ↑N}=> False)`: `poolR_of_au` takes
+  `P ⊢ ncAU nc (…) Q` (`cases nc`; `false` via `ncfupd_of_fupd`); `dpSlot0`, `dp_borrow`, `dp_collect`, `dp_lock` take
+  `notCrashed` and give it back; `open_lock`'s accessor becomes `|NC={⊤, ⊤ \ ↑(dpN N)}=>` and `open_step`'s site uses
+  `wp_atomic_nc`; the two `dp_borrow` sites `wp_ncfupd`. `poolR`'s other users (`Spill/*`, `Mmap/*`, `Tx__allocate`,
+  `Bucket__spill` specs) only pass it along: unchanged. Estimate +60-120 lines in `Inv/Bolt`, `Commit/PoolR`,
+  `Open/PoolNew`, `Open.lean` (all internal; `Open.spec` unchanged), on top of K-7's ~250-400.
+- (b) Lend a different lease for `nc = true`: none found; the writer holds no resource exclusive with a share of
+  `B.bq` but the update itself.
+
+**The rest of K-7's K-8 design checked in Lean text, sound:** fire points `cpFired_intro`/`cpFired_land`/
+`cp_fire_crash` (`B/Commit/Step.lean:93/115/145`), run from `Hstep` and the landing inside `commitStep`
+(`B/Tx__writeMeta.lean:71`) whose two inner `={⊤}=∗` become `|NC={⊤}=>`; at `Tx__writeMeta.lean:236/287/380`
+`iapply wp_ncfupd _ _ rfl; iintro Hnc; imod Hk… $$ … Hnc with ⟨Hnc, …⟩; imodintro; iframe Hnc`. Planned forms:
+`ncAU (nc) (A : IProp GF → IProp GF) (Q) := match nc with | true => notCrashed -∗ A (notCrashed ∗ Q) | false => A Q`
+(abbrev, in `Spec/go_etcd_io/bbolt/Api.lean`; `Step.commitAU K N' Db Dn` is already the function `A`); `nc` the first
+explicit binder of `Tx.Commit.spec` and `Tx.Commit_err.spec` (callers `h false tx …`: `bk/batchTx__commit.lean:133,
+196, 321`, `B/Tx__Commit.lean`; `Open.lean:370/2045`'s `hCommit` is unused there); `au_commit_fire_nc` beside
+`au_commit_fire` (`cases nc`; `true` instantiates `Q := notCrashed ∗ Q`); `cp_fire_crash`'s `X := notCrashed ∗ cpFired …`
+in `bMeta_commit`; `Commit_err.lean:996`'s `hA` from `hP` by `cases nc` (both arms the existing rewrite).
