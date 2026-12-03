@@ -243,6 +243,58 @@ theorem walFilesR_RT (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalH
   iframe Hd Hn Hu Hc
   ipureintro; exact hf
 
+/-- (S5, 2026-12-03, eighth session) **A form of the files that opens at an incarnation and closes back at it**: the
+pieces of `walFilesRT` at some `i`, `d`, and the wand that gives the form back from the pieces a probe returns
+(`wal.Exist`, `wal.Unsaved` keep `i` and `d`). What `bootstrap.specRestartBranch` asks of its files' form, so that the
+probes before `bootstrapBackend` (steps 6, 8) give the form back for it; `walFilesR` and `walFilesRT` have it. -/
+def walFilesOpens (Fw : WalA GF → w64 → w64 → StorContents → WalHist → IProp GF) : Prop :=
+  ∀ (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist),
+    Fw a id cid σ Hs ⊢ (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+      iprop(∃ (i : Nat) (d : WalDur), WalFs.walDiskAtI a.dir i d ∗ WalFs.walNamed a.dir i ∗
+        WalFs.walUnlockedTok ∗ Fs.osCallPerm (Fs.callKey a.R a.dir) (1 : Qp).half ∗
+        ⌜walFilesFactsC id cid σ Hs d ∧ d.cut = 0⌝ ∗
+        (WalFs.walDiskAtI a.dir i d -∗ WalFs.walUnlockedTok -∗
+          Fs.osCallPerm (Fs.callKey a.R a.dir) (1 : Qp).half -∗ Fw a id cid σ Hs)))
+
+theorem walFilesRT_opens : walFilesOpens (GF := GF) walFilesRT := by
+  intro a id cid σ Hs
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  unfold walFilesRT
+  iintro ⟨%i, %d, Hd, #Hn, Hu, Hc, %hf⟩
+  iexists i, d
+  iframe Hd Hu Hc Hn
+  isplitr
+  · ipureintro; exact hf
+  iintro Hd Hu Hc
+  iexists i, d
+  iframe Hd Hu Hc Hn
+  ipureintro; exact hf
+
+theorem walFilesR_opens : walFilesOpens (GF := GF) walFilesR := by
+  intro a id cid σ Hs
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  unfold walFilesR
+  iintro ⟨%i, %d, Hd, #Hn, Hu, Hc, %hf, #Ht⟩
+  iexists i, d
+  iframe Hd Hu Hc Hn
+  isplitr
+  · ipureintro; exact hf
+  iintro Hd Hu Hc
+  iexists i, d
+  iframe Hd Hu Hc Hn Ht
+  ipureintro; exact hf
+
+/-- An opening form gives the files nothing purged, maybe torn. -/
+theorem walFilesOpens_RT {Fw : WalA GF → w64 → w64 → StorContents → WalHist → IProp GF} (h : walFilesOpens Fw)
+    (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist) : Fw a id cid σ Hs ⊢ walFilesRT a id cid σ Hs := by
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  refine (h a id cid σ Hs).trans ?_
+  unfold walFilesRT
+  iintro ⟨%i, %d, Hd, #Hn, Hu, Hc, %hf, -⟩
+  iexists i, d
+  iframe Hd Hu Hc Hn
+  ipureintro; exact hf
+
 section reopened
 variable [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 

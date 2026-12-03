@@ -193,7 +193,18 @@ Proof gaps (no statement change):
   (`entsPtsZ_of_walEntsIn`: `esl ↦*□ esL ∗ walEntsIn walSrvP esL σr.ents ⊢ entsPtsZ true esl □ σ.ents`, from
   `walReadAllOk` (`walReadAllOk_ents_mem`), protobuf's round trip (`entryEncC_entBytes`) and `walEntsSizedW` (below)).
 
-### G10 (found 2026-12-03, eighth session): the read entries' size needs `ufWire` in `walEntsSized` (reported, not changed)
+### G10 (found 2026-12-03, eighth session; approved by the coordinator the same day, applied): the read entries' size needs `ufWire` in `walEntsSized`
+
+**Applied (2026-12-03), in place (one predicate, no twin):**
+- Before: `walEntsSized H := ∀ hs es, save hs es ∈ H.map toM → ∀ e ∈ es, ∃ c, e = walEntW c ∧ entSizeOk c`.
+- After: `… ∃ c, e = walEntW c ∧ ufWire entrySchema c.uf ∧ entSizeOk c` (`WalRecs.lean`). Producers
+  `walRecs_saveAU`/`walHistH_saveAU` give `(hc c hcm).1`; `walEntsSized_take` unchanged; the draft twin
+  `walEntsSizedW` (`BootRestartSnap.lean`) removed, `entsPtsZ_of_walEntsIn` takes `walEntsSized`. No part copies
+  `WalRecs` (none under `*/Proof`). Built: `WalRecs`, `WalRecsH`, `WalRecsCrash`, `WalRecsHGen`, `OpenWalDefs`,
+  `BootRestartSnap`, then every leaf of `etc/importers.py --leaves` of `WalRecs.lean` (65 modules but the three
+  `notes.*`, not a Lake target), the server Link and the WAL Link.
+
+The finding, as reported:
 
 `bootstrapRaft.spec`'s WAL arm takes the entries sized (`entsPtsZ true bw.ents' edq σ.ents`: each object a content
 with `entSizeOk`, for `memStorRestarted`'s sized storage). `bootstrapWALFromSnapshot` returns them as `walEntsIn
@@ -208,6 +219,17 @@ producers, `walRecs_saveAU` (`WalRecs.lean:369`) and `walHistH_saveAU` (`WalRecs
 `hc`; `walEntsSized_take` is unchanged. It strengthens a pure fact inside `walFilesC`/`walRecs`/`walHistH`, which the
 restart contracts' files name, so the crash image's producer must give it too (from the same `Save`s). Not done: a
 change to what the contracts' preconditions mean.
+
+### G11 (found 2026-12-03, eighth session): step 14's error path needs `fmtErrorOkOrNil err` from G9's law (reported, not changed)
+
+On `IsDirWriteable(cfg.WALDir())`'s error, Go returns `fmt.Errorf("cannot write to WAL directory: %w", err)`
+(`bootstrap.go`, step 14). `fmt.Errorf.spec`'s `fmt.argsOk` for `%w` needs `fmtErrorOkOrNil err`
+(`fmt.argOkAt_of_fmtErrorOkOrNil`, as `bootstrapClusterWithWAL`'s proof does for the member directory). The `?` law
+`bootstrapWalDirWriteable.spec` (G9, `Spec/.../etcdserver/bootstrapWalDirWriteable.lean`) returns only `walFilesRT ∗
+walAreaHeld`, nothing on `err`, so the core cannot pass the error path. **Proposed:** its post `fmtErrorOkOrNil err ∗
+walFilesRT a id cid σ Hs ∗ walAreaHeld a qp`. That is what `fileutil.IsDirWriteable.spec` already gives (its post's first
+conjunct), so the law's eventual proof (from the generic spec at the WAL area's directory) is not harder. Not done: a
+change to a `?` law's text.
 
 ### Sortedness: the crash law takes `γ.vs = bootGo.ps` (2026-12-03, sixth session; the coordinator's decision)
 
@@ -623,34 +645,45 @@ directories' rights (a row of `srvCrashImageAt`, not yet there) and the handle (
 
 **Done (built on the VM, exit 0; tier-check, bounds-check 383 = baseline):** A1 (`walAreaFacts` in `walAreaHeld`,
 Packet "A1-A3 decided"); step 16's leaf (`BootRestartWal.lean`); the snapshot store and the read entries
-(`BootRestartSnap.lean`). Commits `6b296f11a8`, `2f9aa44749`, `679cba16e5`, `e626758d29` (the spec).
+(`BootRestartSnap.lean`); the core's statement `bootstrap.specRestartBranch Fw` (`Spec/.../etcdserver/
+bootstrapRestartBranch.lean`: the crash contract's first case word for word, files at `Fw`, premises `∀ …, Fw ⊢
+walFilesRT` and the interim law's, from `isPkgInit`, `[ReceiptBoundLe GF (2^60)]`; its B2 premise needed a
+`spec-thread` entry in `etc/bounds-allow.txt`, the contract's bound restated); G10 applied after the coordinator's
+approval (`walEntsSized` with `ufWire`, in place; Packet "G10").
 
-**Found: G10** (Packet): `bootstrapRaft`'s sized entries need `ufWire` in `walEntsSized`. Proposed fix written there
-(two producer proofs, a definition). Until decided, case 1 cannot be closed at step 27: the core can be stated over a
-files form `Fw` with `Fw ⊢ walFilesRT` whose `Save` records are `walEntsSizedW` (e.g. `walFilesRT` once `walEntsSized`
-is strengthened), so no work is lost.
+**Stopped on G11** (Packet): step 14's error path calls `fmt.Errorf(… %w, err)`, which needs `fmtErrorOkOrNil err`;
+the `?` law `bootstrapWalDirWriteable.spec` gives nothing on `err`. Proposed: add `fmtErrorOkOrNil err ∗` to its post (the
+generic `IsDirWriteable.spec` gives it). A change to a `?` law's text, so reported, not made. No other new gap was found
+going through steps 1-28 against the specs (below). One defect of my own statement was found and fixed: the probes
+(steps 6, 8) run before `bootstrapBackend` and return `walFilesRT` at a fresh existential incarnation, so with only `Fw ⊢
+walFilesRT` the form `Fw` (`walFilesR`'s not-torn fact is about one incarnation) was lost before step 12. The premise is
+now `walFilesOpens Fw` (`OpenWalDefs.lean`: `Fw` opens to `walFilesRT`'s pieces at `i`, `d` with a wand closing it at
+them; `walFilesRT_opens`, `walFilesR_opens`, `walFilesOpens_RT`) and the probes are stated over such an `Fw`
+(`wal.Exist.wp_filesFw`, `wal.Unsaved.wp_filesFw`, renamed from `wp_filesRT`, no other users).
 
-**Stated, not proved:** `bootstrap.specRestartBranch Fw` (`Spec/.../etcdserver/bootstrapRestartBranch.lean`, built):
-the crash contract's first case word for word, its files `srvFilesRTA`'s shape at `Fw`, premises `∀ …, Fw ⊢ walFilesRT`
-and the interim law's on the raft names, from `isPkgInit`, `[ReceiptBoundLe GF (2^60)]`. Its B2 premise needed a
-`spec-thread` entry in `etc/bounds-allow.txt` (the contract's bound restated, not a new one). If G10 is refused, `hFw`
-becomes `Fw ⊢` a files form with `walEntsSizedW`. **Not started:** `bootstrap.wp_proofRestartBranch`, the Link
-entries, case 2, the assembly. `bootstrapCrashContract.law` stands; server Link unchanged.
+**Not started:** `bootstrap.wp_proofRestartBranch`, the Link entries (`?` entries are hypotheses of the results that
+reach them: they come with the core's Link line), case 2, the assembly. `bootstrapCrashContract.law` stands; server
+Link unchanged.
 
-**Next, in order:** (0) G10's decision (if yes: strengthen `walEntsSized`, re-prove `walRecs_saveAU`/`walHistH_saveAU`,
-`walEntsSizedW` becomes `walEntsSized`; build the leaves of `WalRecs`). (1) The proof of `bootstrap.specRestartBranch Fw`
-(`bootstrapBackend.specRestartAt Fw` a binder; `ThreadBoundLe GF (2^29)` built from `threadBound ≤ rdPoolN`) in `Proof/.../etcdserver/bootstrapRestartBranch.lean`, template `bootstrap.lean`.
-The leaves, in Go's order: steps 2-3 `bootFs.restartDir_touch` (`BootRestartFs`; step 3's output is step 18's
-`memberProbe`), step 4 `bootstrapSnapshot.spec` at `fresh = false` (G3's law), step 5 as the first start, steps 6/8
-`wal.Exist.wp_filesRT`/`wal.Unsaved.wp_filesRT` (`RestartWalProbe`; their area premises from `walAreaHeld_facts`),
-step 12 `specRestartAt Fw` (skip arm: `σ.b ≤ i = m0.1`; `metaIs D m0` from the contract's `D`; `beExist` by
-`imageRestAt_ne_empty`), step 14 `bootstrapWalDirWriteable.spec` (G9; error: no `Close`), step 16
-`bootRestart.walFromSnap_wp`, steps 18-20 `bootstrapCluster`/`bootstrapStorage`/`Finalize` restart arms, steps 22-25
-(the store: `snapCC_meta_open`, `smCC_setCS`, `bootRestart.confState_wp`, `csOwn_of_struct`, `csOptCC_of_ownCSM`; the
-log line over `GetIndex.specCC`/`GetTerm.specCC`/`ConfState.String.spec`/`zap.Uint64`), step 27 `bootstrapRaft` (WAL
-arm: `snapArg_of_cc`, `hsOpt`, `entsPtsZ_of_walEntsIn` with G10's fact from `walReopened`'s pure facts), the end
-`wal.Reopen.specSrv.law` (B1) to `wal.restartOk`, `bootClusterRowsR.spec` (R1), `bootOkR_of_parts` with `M = ∅`.
-(2) The Link entries. (3) Case 2. (4) The assembly with `tornObl` explicit.
+**Next, in order:** (0) G11's decision. (1) The proof of `bootstrap.specRestartBranch Fw` in
+`Proof/.../etcdserver/bootstrapRestartBranch.lean` (template `bootstrap.lean`; `bootstrapBackend.specRestartAt Fw` a
+binder; `ThreadBoundLe GF (2^29)` built from `threadBound ≤ rdPoolN`). The steps, in Go's order (`chunk0.lean:645`):
+1 Warn as the first start; 2-3 `bootFs.restartDir_touch` (A2's `TouchDirAll.specExisting`) on `DataDir` and
+`member` (`srvRestartDirs`; error: `hWrap` with its `fmtErrorOk`; member's output `memberProbe` is step 18's, each gives
+`onFs osAboveInv`); 4 `bootstrapSnapshot.spec cfg false` (`snapDirInvH`, persistent, and an `onFs osAboveInv`; G3's
+`bootstrapSnapDirClean` inside its proof); 5 as the first start; 6 `wal.Exist.wp_filesFw` (area facts from `walAreaHeld_facts`, `0 < σ.commit` from `0 < bootLen ≤ σ.commit`; on `Fw`
+itself, `walFilesOpens Fw`: the probes give the form back for step 12, and `walFilesOpens_RT` turns it into `walFilesRT`
+after step 12); 8 `wal.Unsaved.wp_filesFw` (b = false; `Warn` with `zap.Error` on `uerr`); 12 `specRestartAt Fw` skip arm
+(`uint.Z σ.base.index' ≤ uint.Z m0.1`, `m0 := metaOf D`, `metaIs D m0`, `beExist` by `imageRestAt_ne_empty`); 14
+`bootstrapWalDirWriteable.spec` (G9; G11); 16 `bootRestart.walFromSnap_wp`; 18 `bootstrapCluster` (`w ≠ null`); 19
+`bootstrapStorage` (`wl ≠ null`); 20 `Finalize` haveWAL arm (`clusterImageOk_of_bkRestAt`,
+`bootGo.withMemBkts_of_present`); 22-25 `snapCC_meta_open`, `smCC_setCS`, `bootRestart.confState_wp` (the contract's
+`threadTok`), `csOwn_of_struct`, `csOptCC_of_ownCSM`, log line over `GetIndex.specCC`/`GetTerm.specCC`/
+`ConfState.String.spec`/`zap.Uint64`/`zap.String`; 27 `bootstrapRaft` WAL arm (`snapArg_of_cc`, `hsOpt`,
+`entsPtsZ_of_walEntsIn` with `walEntsSized` from the files' facts, `v3ConfStateIs_of_keys`); the end
+`wal.Reopen.specSrv.law` (B1) to `wal.restartOk`, `bootClusterRowsR.spec` (R1), `bootOkR_of_parts` with `M = ∅`
+(`memStorReg_register`). (2) The Link entries for the decided `?` laws with the core's line. (3) Case 2. (4) The
+assembly with `tornObl` explicit.
 
 ## Handoff (2026-12-03, seventh session)
 

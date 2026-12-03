@@ -5,7 +5,9 @@ two probes of the WAL on a restart's files**: `wal.Exist(cfg.WALDir())` and `wal
 torn) and the area's share (`walAreaHeld`), derived from the proved WAL specs at the files' area's instances (as
 `wal.ValidSnapshotEntries.specFilesR_of_spec`). On files whose commit is above `0` (the restart's: `0 < bootLen ≤
 σ.commit`) `Exist` answers `true` (a `false` answer means no WAL or an empty unnamed one, whose history is blank) and
-`Unsaved` does not answer `true` (`true` only on a blank history, `walFilesFactsC_not_blank`). Lean-first; defs tier.
+`Unsaved` does not answer `true` (`true` only on a blank history, `walFilesFactsC_not_blank`). (Eighth session) Stated
+for any form of the files that opens and closes at one incarnation (`walFilesOpens`: `walFilesRT`, `walFilesR`), so that
+the probes give the form back for `bootstrapBackend`. Lean-first; defs tier.
 -/
 module
 
@@ -41,19 +43,19 @@ theorem walArea_callKey_dir (a : WalA GF) (hia : WalFs.InArea a.r a.dir go!"wal"
   rw [hd]; simpa [slashB, List.append_assoc] using this
 
 /-- **`Exist(a.dir)` on a restart's files**: `true`, the files and the share back. -/
-theorem wal.Exist.wp_filesRT
+theorem wal.Exist.wp_filesFw
     (hEx : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF] [go.BasicIntoValInj],
       wal.Exist.spec (GF := GF) walCodec walSrvMr)
-    [go.BasicIntoValInj] (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist) (qp : Qp)
+    [go.BasicIntoValInj] (Fw : WalA GF → w64 → w64 → StorContents → WalHist → IProp GF) (hFw : walFilesOpens Fw)
+    (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist) (qp : Qp)
     (hia : WalFs.InArea a.r a.dir go!"wal") (hc : 0 < σ.commit) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗
-        walFilesRT a id cid σ Hs ∗ walAreaHeld a qp }}
+        Fw a id cid σ Hs ∗ walAreaHeld a qp }}
       (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Exist)) (Val #a.dir))
-    {{ (b : Bool), RET #b; ⌜b = true⌝ ∗ walFilesRT a id cid σ Hs ∗ walAreaHeld a qp }} := by
+    {{ (b : Bool), RET #b; ⌜b = true⌝ ∗ Fw a id cid σ Hs ∗ walAreaHeld a qp }} := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iintro %Φ ⟨#Hpkg, Hfiles, Harea⟩ HΦ
-  iunfold walFilesRT at Hfiles
-  icases Hfiles with ⟨%i, %d, Hdisk, #Hn, Htok, Hcp1, %hf⟩
+  icases hFw a id cid σ Hs $$ Hfiles with ⟨%i, %d, Hdisk, #Hn, Htok, Hcp1, %hf, Hcl⟩
   iunfold walAreaHeld at Harea
   icases Harea with ⟨#Hao, Hpath, Hres, Hcp2, %har⟩
   icases Fs.osPathS_callKey a.R a.r _ a.jr $$ Hpath with ⟨Hpath, %hkc⟩
@@ -85,31 +87,28 @@ theorem wal.Exist.wp_filesRT
       · rw [ho] at h0; cases h0
       · rw [ho] at hd'; cases hd'
         exact walFilesFactsC_not_blank hf.1 hc (by rw [hH]; intro o ho'; simp at ho')
-  isplitl [Hdisk Htok Hcp1]
-  · iunfold walFilesRT
-    iexists i, d
-    iframe; iframe #
-    ipureintro; exact hf
+  isplitl [Hdisk Htok Hcp1 Hcl]
+  · iapply Hcl $$ Hdisk Htok Hcp1
   iunfold walAreaHeld
   iframe; iframe #
   try (ipureintro; exact har)
 
 /-- **`Unsaved(lg, a.dir)` on a restart's files**: not `true`, the files and the share back. -/
-theorem wal.Unsaved.wp_filesRT
+theorem wal.Unsaved.wp_filesFw
     (hUn : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF] [go.BasicIntoValInj],
       wal.Unsaved.spec (GF := GF) walSrvMr)
-    [go.BasicIntoValInj] (lg : Loc) (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist) (qp : Qp)
+    [go.BasicIntoValInj] (Fw : WalA GF → w64 → w64 → StorContents → WalHist → IProp GF) (hFw : walFilesOpens Fw)
+    (lg : Loc) (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist) (qp : Qp)
     (hia : WalFs.InArea a.r a.dir go!"wal") (hca : cleanAbsPath a.r) (hpf : Fs.PathFits a.dir)
     (hc : 0 < σ.commit) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk lg ∗
-        walFilesRT a id cid σ Hs ∗ walAreaHeld a qp }}
+        Fw a id cid σ Hs ∗ walAreaHeld a qp }}
       (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Unsaved)) (Val #lg)) (Val #a.dir))
     {{ (b : Bool) (err : GoInterface), RET (PairV #b #err);
-        ⌜b = false⌝ ∗ walFilesRT a id cid σ Hs ∗ walAreaHeld a qp }} := by
+        ⌜b = false⌝ ∗ Fw a id cid σ Hs ∗ walAreaHeld a qp }} := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iintro %Φ ⟨#Hpkg, #Hzap, Hfiles, Harea⟩ HΦ
-  iunfold walFilesRT at Hfiles
-  icases Hfiles with ⟨%i, %d, Hdisk, #Hn, Htok, Hcp1, %hf⟩
+  icases hFw a id cid σ Hs $$ Hfiles with ⟨%i, %d, Hdisk, #Hn, Htok, Hcp1, %hf, Hcl⟩
   iunfold walAreaHeld at Harea
   icases Harea with ⟨#Hao, Hpath, Hres, Hcp2, %har⟩
   icases Fs.osPathS_callKey a.R a.r _ a.jr $$ Hpath with ⟨Hpath, %hkc⟩
@@ -140,11 +139,8 @@ theorem wal.Unsaved.wp_filesRT
       obtain ⟨-, d', hd', hbl⟩ := hb rfl
       rw [ho] at hd'; cases hd'
       exact walFilesFactsC_not_blank hf.1 hc hbl
-  isplitl [Hdisk Htok Hcp1]
-  · iunfold walFilesRT
-    iexists i, d
-    iframe; iframe #
-    ipureintro; exact hf
+  isplitl [Hdisk Htok Hcp1 Hcl]
+  · iapply Hcl $$ Hdisk Htok Hcp1
   iunfold walAreaHeld
   iframe; iframe #
   try (ipureintro; exact har)

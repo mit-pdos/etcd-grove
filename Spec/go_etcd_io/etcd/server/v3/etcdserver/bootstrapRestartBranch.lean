@@ -4,7 +4,8 @@
 case), for a form `Fw` of the WAL's files: the core the crash contract's first case is assembled from. Not a separate
 Go function: `bootstrap`'s `haveWAL` branch (`bootstrap.go:53-160` at the etcd pin), stated so that only
 `bootstrapBackend` (`bootstrapBackend.specRestartAt Fw`, a binder of the proof) depends on the files' form: the other
-callees take the files nothing purged, maybe torn (`walFilesRT`, which `Fw` must give, `hFw`). The crash contract's
+callees take the files nothing purged, maybe torn (`walFilesRT`, which `Fw` must open to, and close back from at the
+same incarnation for the probes before `bootstrapBackend`: `walFilesOpens Fw`, which `walFilesRT` and `walFilesR` meet). The crash contract's
 first case is its instance at `Fw := walFilesRT` with `bootstrapBackend.tornObl`; the graceful restart's at
 `walFilesR`.
 
@@ -41,8 +42,8 @@ abbrev bootstrap.specRestartBranch (Fw : WalA GF → w64 → w64 → StorContent
     (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) (ps : List w64)
     (σ : StorContents) (Hs : WalHist) (i : w64) (L : List EntryModel) (D : backend.Data)
     (M : GMap Loc MemStorNamesRec) (a : WalA GF),
-    -- the files' form gives the files nothing purged, maybe torn
-    (∀ (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist), Fw a id cid σ Hs ⊢ walFilesRT a id cid σ Hs) →
+    -- the files' form opens to the files nothing purged, maybe torn, and closes back at the same incarnation
+    walFilesOpens Fw →
     -- the interim law's premises on the raft names
     γ.vs = ps → γ.vs = bootGo.ps U cfg.InitialClusterToken' →
     ps ≠ [] → ps.Nodup → W64 0 ∉ ps → id ∈ ps → srvBootLogOk ps γ.boot →
