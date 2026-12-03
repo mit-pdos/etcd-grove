@@ -62,6 +62,40 @@ noncomputable def NewPubSub [GooseExts] [GoGlobalContext] : GoString :=
 noncomputable def NewRefCounted [GooseExts] [GoGlobalContext] : GoString :=
   go!"google.golang.org/grpc/internal/grpcsync.NewRefCounted"
 
+/-- Done returns a channel that will be closed when Fire is called.
+
+    go: event.go:46:17 -/
+noncomputable def Event.Done.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "e"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.ChannelType go.ChanDir.recvonly (go.GoType.StructType []))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.ChannelType go.ChanDir.recvonly (go.GoType.StructType []))))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "e" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Event.ty)))) (Var "e"))
+  (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType [])) (go.GoType.ChannelType go.ChanDir.recvonly (go.GoType.StructType []))))) (App (Val (GoInstruction (GoLoad (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType []))))) (App (Val (GoInstruction (StructFieldRef Event.ty go!"c"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Event.ty)))) (Var "e")))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.ChannelType go.ChanDir.recvonly (go.GoType.StructType []))))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.ChannelType go.ChanDir.recvonly (go.GoType.StructType []))))) (Var "$res0"))))))
+
+/-- HasFired returns true if Fire has been called.
+
+    go: event.go:51:17 -/
+noncomputable def Event.HasFired.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "e"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "e" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Event.ty)))) (Var "e"))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.atomic.Bool'.ty) go!"Load"))) (App (Val (GoInstruction (StructFieldRef Event.ty go!"fired"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Event.ty)))) (Var "e")))) (Val #()))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
+
 /-- NewEvent returns a new, ready-to-use Event.
 
     go: event.go:56:6 -/
@@ -155,6 +189,8 @@ class Event.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSe
   set_c : ∀ (x : Event) (y : GoChan), go.IsGoStepPureDetTagged under (StructFieldSet Event.underlying go!"c") (PairV #x #y) (Val #(({ x with c' := y } : Event)))
   method_set : go.MethodSetIs Event.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType Event.ty) [(go!"Done", (some (go.signature.Signature [] false [(go.GoType.ChannelType go.ChanDir.recvonly (go.GoType.StructType []))]))), (go!"Fire", (some (go.signature.Signature [] false [go.bool]))), (go!"HasFired", (some (go.signature.Signature [] false [go.bool])))]
+  ptr_Done_unfold : MethodUnfold (go.GoType.PointerType Event.ty) go!"Done" Event.Done.impl
+  ptr_HasFired_unfold : MethodUnfold (go.GoType.PointerType Event.ty) go!"HasFired" Event.HasFired.impl
 
 attribute [instance] Event.TypeAssumptions.type_repr
   Event.TypeAssumptions.underlying
@@ -164,6 +200,8 @@ attribute [instance] Event.TypeAssumptions.type_repr
   Event.TypeAssumptions.set_c
   Event.TypeAssumptions.method_set
   Event.TypeAssumptions.ptr_method_set
+  Event.TypeAssumptions.ptr_Done_unfold
+  Event.TypeAssumptions.ptr_HasFired_unfold
 
 abbrev Subscriber [GooseExts] : Type := GoInterface
 

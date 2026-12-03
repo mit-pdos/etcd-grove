@@ -159,14 +159,12 @@ axiom prometheus.NewHistogramVec.wp_proof
 axiom proto.Clone.wp_proof
 axiom proto.EqualStatus.wp_proof
 axiom proto.Marshal.wp_proof
-axiom proto.MarshalConfChangeV2.wp_proof
 axiom proto.MarshalIRR.wp_proof
 axiom proto.Size.wp_proof
 axiom proto.Unmarshal.wp_proof
 axiom rafthttp.addPeerToProber.wp_proof
 axiom rafthttp.netErrNotRemoved_ok
 axiom rand.Float64.wp_proof
-axiom rand.Int31.wp_proof
 axiom rand.Int63n.wp_proof
 axiom reflect.Append.wp_proof
 axiom reflect.Copy.wp_proof

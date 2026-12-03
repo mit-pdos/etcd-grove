@@ -132,7 +132,7 @@ instance grpc.internal.mem.isTier_persistent (p : GoInterface) (t : Int) :
 /-- **A `*BinaryTieredBufferPool` whose fallback pool serves sizes up to `fm`** (persistent): its fields,
 read-only; its two exponent maps and its sized pools (each serving up to its size), read-only, with
 `tieredMapsOk`; its fallback pool, serving up to `fm` (`fallbackMax` for the `SimpleBufferPool` of
-`NewBinaryTieredBufferPool`, once its `Get` is proved: `SimpleBufferPool__Get`); and `math/bits`
+`NewBinaryTieredBufferPool`, its `Get` being proved: `SimpleBufferPool__Get`); and `math/bits`
 initialized (`poolForGet`/`poolForPut` call `bits.Len`). -/
 def grpc.internal.mem.isBinaryTiered (l : Loc) (fm : Int) : IProp GF :=
   iprop(□ ∃ (t1 t2 ps : GoSlice) (fb : GoInterface) (mt : w64) (u1 u2 : List w64)

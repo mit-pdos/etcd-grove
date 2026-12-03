@@ -1016,6 +1016,31 @@ noncomputable def Status.PbModelMerge.impl [GooseExts] [GoGlobalContext] : val :
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType Status.ty)))) (Pair (Var "o") (Var "$r0")))))))))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
 
+/-- go: status.pb.go:110:18 -/
+noncomputable def Status.GetDetails.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "x"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.google_golang_org.protobuf.types.known.anypb.Any.ty))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.google_golang_org.protobuf.types.known.anypb.Any.ty))))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "x" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Status.ty)))) (Var "x"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.google_golang_org.protobuf.types.known.anypb.Any.ty))))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.google_golang_org.protobuf.types.known.anypb.Any.ty))))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType Status.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Status.ty)))) (Var "x")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType Status.ty)))) (Val UntypedNil))))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.google_golang_org.protobuf.types.known.anypb.Any.ty))))) (App (Val (GoInstruction (StructFieldRef Status.ty go!"Details"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Status.ty)))) (Var "x"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.google_golang_org.protobuf.types.known.anypb.Any.ty))))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.google_golang_org.protobuf.types.known.anypb.Any.ty))))) (Var "$res0"))))))
+
 /-- The package variables goose does not translate (the `skip` entries of the package's
 goose config): no Lean name, allocation or initialization step, so no translated code names
 them. Trusted: not running each one's Go initializer is unobservable (it terminates, cannot
@@ -1120,6 +1145,7 @@ class Status.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoS
   set_Details : ∀ (x : Status) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet Status.underlying go!"Details") (PairV #x #y) (Val #(({ x with Details' := y } : Status)))
   method_set : go.MethodSetIs Status.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType Status.ty) [(go!"Descriptor", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.int)]))), (go!"GetCode", (some (go.signature.Signature [] false [go.int32]))), (go!"GetDetails", (some (go.signature.Signature [] false [(go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.google_golang_org.protobuf.types.known.anypb.Any.ty))]))), (go!"GetMessage", (some (go.signature.Signature [] false [go.string]))), (go!"PbModelAppend", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.bool] false [(go.GoType.SliceType go.byte), go.error]))), (go!"PbModelClone", (some (go.signature.Signature [] false [(go.GoType.InterfaceType [])]))), (go!"PbModelDecode", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.uint64] false [go.bool]))), (go!"PbModelDecodeField", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.uint64, go.uint64, go.uint64] false [go.uint64, go.bool]))), (go!"PbModelIsInit", (some (go.signature.Signature [] false [go.bool]))), (go!"PbModelIsNil", (some (go.signature.Signature [] false [go.bool]))), (go!"PbModelMerge", (some (go.signature.Signature [(go.GoType.InterfaceType [])] false [go.bool]))), (go!"PbModelMergeFrom", (some (go.signature.Signature [(go.GoType.PointerType Status.ty)] false []))), (go!"PbModelReset", (some (go.signature.Signature [] false []))), (go!"PbModelSelf", (some (go.signature.Signature [] false [(go.GoType.InterfaceType [])]))), (go!"PbModelSize", (some (go.signature.Signature [go.bool] false [go.int]))), (go!"PbModelUnmarshal", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.error]))), (go!"ProtoMessage", (some (go.signature.Signature [] false []))), (go!"ProtoReflect", (some (go.signature.Signature [] false [(go.GoType.Named go!"google.golang.org/protobuf/reflect/protoreflect.Message" [])]))), (go!"Reset", (some (go.signature.Signature [] false []))), (go!"String", (some (go.signature.Signature [] false [go.string])))]
+  ptr_GetDetails_unfold : MethodUnfold (go.GoType.PointerType Status.ty) go!"GetDetails" Status.GetDetails.impl
   ptr_PbModelAppend_unfold : MethodUnfold (go.GoType.PointerType Status.ty) go!"PbModelAppend" Status.PbModelAppend.impl
   ptr_PbModelClone_unfold : MethodUnfold (go.GoType.PointerType Status.ty) go!"PbModelClone" Status.PbModelClone.impl
   ptr_PbModelDecode_unfold : MethodUnfold (go.GoType.PointerType Status.ty) go!"PbModelDecode" Status.PbModelDecode.impl
@@ -1149,6 +1175,7 @@ attribute [instance] Status.TypeAssumptions.type_repr
   Status.TypeAssumptions.set_Details
   Status.TypeAssumptions.method_set
   Status.TypeAssumptions.ptr_method_set
+  Status.TypeAssumptions.ptr_GetDetails_unfold
   Status.TypeAssumptions.ptr_PbModelAppend_unfold
   Status.TypeAssumptions.ptr_PbModelClone_unfold
   Status.TypeAssumptions.ptr_PbModelDecode_unfold

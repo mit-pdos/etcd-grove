@@ -1,9 +1,9 @@
 /-
-`os.Getpagesize()` (names-only in Perennial's `os`): the system's memory page size,
-`syscall.Getpagesize()`, which is the constant 4096 on linux/amd64 (`syscall/syscall_linux_amd64.go`:
-`func Getpagesize() int { return 4096 }`), the platform this repository's models assume. bbolt's
-`internal/common` initializes `DefaultPageSize` with it (`page.go`). The trust boundary: an axiom,
-`Proof/os/Getpagesize.lean`.
+`os.Getpagesize()` (names-only in our `os`, `Code/os.toml`): the system's memory page size,
+`syscall.Getpagesize()`, which has no Go body (go1.27 `syscall/syscall.go`: "provided by the runtime",
+`runtime.syscall_Getpagesize`, `physPageSize`, the kernel's `AT_PAGESZ`): 4096 on linux/amd64, the
+platform this repository's models assume. bbolt's `internal/common` initializes `DefaultPageSize`
+with it (`page.go`). The trust boundary: an axiom, `Proof/os/Getpagesize.lean`.
 -/
 module
 

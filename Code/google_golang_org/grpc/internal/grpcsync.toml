@@ -2,7 +2,8 @@
 # `atomic.Bool` and a channel), the type of `grpc.Server`'s `quit` and `done` fields, so that goose
 # translates `Server`; `NewEvent`'s name.
 # (W1, 2026-11-26) `NewEvent` with its body (`&Event{c: make(chan struct{})}`): what `grpc.NewServer` calls
-translate = ["!*", "NewEvent"]
+# (grpc-s0, 2026-12-03, #81 group S stage 0) `Event.HasFired` and `Event.Done` with their bodies (the server's `Serve`/`handleRawConn`).
+translate = ["!*", "NewEvent", "Event.HasFired", "Event.Done"]
 imports = ["!*", "sync/atomic"]
 translate_types = true
 

@@ -3,6 +3,8 @@ module
 
 public import GeneratedProof.google_golang_org.grpc.attributes
 public import SpecPlan.Spec.PkgInit.Base
+public import Perennial.Proof.iter.Base
+public import Perennial.Proof.maps.Base
 
 @[expose] public section
 noncomputable section
