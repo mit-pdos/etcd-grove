@@ -325,6 +325,59 @@ theorem ccsPtsC_fold (l : Loc) (dq : DFrac) (c : CCSC) (pt pn : Loc) (hl : l ≠
   iframe
   ipureintro; exact hl
 
+/-- **A change's size cache is fresh, for good** (persistent): the flag of its `pbMsg` invariant set to
+its size (`pbFresh`). Left by an uncached `PbModelSize` of the frozen change. -/
+def ccsFresh (l : Loc) (c : CCSC) : IProp GF :=
+  pbFresh raftpb.ConfChangeSingle l c.uf (ccsSize c)
+
+instance ccsFresh_persistent (l : Loc) (c : CCSC) : Persistent (ccsFresh (GF := GF) l c) := by
+  unfold ccsFresh; infer_instance
+
+theorem ccsSize_eq (c : CCSC) : ccsSize c = ccsSizeR c.type c.nodeId c.uf := rfl
+
+/-- A change's two field cells at `dq` (what its size proof holds when it stores the cache). -/
+def ccsFieldsAt (l : Loc) (dq : DFrac) (pt pn : Loc) (t : Option w32) (nd : Option w64) : IProp GF :=
+  iprop(l.[raftpb.ConfChangeSingle, go!"Type"] ↦{dq} pt ∗ optCell pt t ∗
+    l.[raftpb.ConfChangeSingle, go!"NodeId"] ↦{dq} pn ∗ optCell pn nd)
+
+theorem ccsFieldsAt_mk (l : Loc) (dq : DFrac) (pt pn : Loc) (t : Option w32) (nd : Option w64) :
+    (l.[raftpb.ConfChangeSingle, go!"Type"] ↦{dq} pt : IProp GF) -∗ optCell pt t -∗
+      l.[raftpb.ConfChangeSingle, go!"NodeId"] ↦{dq} pn -∗ optCell pn nd -∗
+      ccsFieldsAt l dq pt pn t nd := by
+  iintro HT HTc HN HNc
+  unfold ccsFieldsAt
+  iframe
+
+/-- **The fields at any fraction agree with every carrier of the change** (`pbCacheSt_store`'s `hag`). -/
+theorem ccsFieldsAt_agree (l : Loc) (dq : DFrac) (pt pn : Loc) (t : Option w32) (nd : Option w64)
+    (uf : List w8) :
+    ccsFieldsAt (GF := GF) l dq pt pn t nd ⊢
+      ∀ n, pbCells raftpb.ConfChangeSingle l uf n -∗ ⌜n = ccsSizeR t nd uf⌝ ∗ ccsFieldsAt l dq pt pn t nd := by
+  simp only [pbCells_ccs]
+  unfold ccsFieldsAt
+  iintro ⟨HT, #HTc, HN, #HNc⟩ %n Hc
+  icases Hc with ⟨%t', %nd', Hc, %Hn⟩
+  ihave ⟨HT, HN, %Ha⟩ := ccsCells_agree_dq l t' t nd' nd dq pt pn $$ Hc HT HTc HN HNc
+  obtain ⟨e1, e2⟩ := Ha
+  subst e1 e2
+  iframe HT HN HTc HNc
+  ipureintro; exact Hn.symm
+
+/-- **Frozen fields are a carrier of the change** (`pbCacheSt_store`'s `hset`). -/
+theorem ccsFieldsAt_cells (l : Loc) (pt pn : Loc) (t : Option w32) (nd : Option w64) (uf : List w8) :
+    ccsFieldsAt (GF := GF) l DFrac.discard pt pn t nd ⊢
+      pbCells raftpb.ConfChangeSingle l uf (ccsSizeR t nd uf) ∗ ccsFieldsAt l DFrac.discard pt pn t nd := by
+  rw [pbCells_ccs]
+  unfold ccsFieldsAt
+  iintro ⟨#HT, #HTc, #HN, #HNc⟩
+  iframe HT HTc HN HNc
+  iexists t, nd
+  isplitl
+  · unfold ccsCells
+    iexists pt, pn
+    iframe HT HTc HN HNc
+  · ipureintro; rfl
+
 /-- Folding `cc1PtsC` back from its fields. -/
 theorem cc1PtsC_fold (l : Loc) (dq : DFrac) (c : CC1C) (pi pt pn : Loc) (cs : GoSlice)
     (hl : l ≠ null) :

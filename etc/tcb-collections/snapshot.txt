@@ -59,7 +59,6 @@ axiom proto.UnmarshalConfChange.wp_proof
 axiom proto.UnmarshalConfChangeV2.wp_proof
 axiom rafthttp.addPeerToProber.wp_proof
 axiom reflect.DeepEqual.wp_proof_pgidSet
-axiom schema.MustUnsafeSaveConfStateToBackend.wp_proof
 axiom semver.NewVersion.wp_proof
 axiom semver.semverValid_simple
 axiom snap.NewMessage.wp_proof

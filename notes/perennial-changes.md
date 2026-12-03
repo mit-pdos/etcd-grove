@@ -2604,6 +2604,22 @@ non-empty separator that is no infix of a field and does not overlap them) in Pe
 
 ## Landed
 
+### fmt: `%02X` (width, upper-case hex) and a write spec for `*strings.Builder` (landed `a8bbc4845`, pin `grpc-pin-fmt/2026-12-03`; found grpc-s3)
+
+- **Was missing.** grpc's `encodeGrpcMessage` (the server's `grpc-message` header) writes
+  `fmt.Fprintf(&sb, "%%%02X", b)` into a `strings.Builder`. Perennial's `fmt` model has no width or
+  upper-case `X` case, so `SprintfOut` falls to its `other` case, whose output is arbitrary. It also has
+  no `fmt.writeSpec` for `*strings.Builder`, only for `bytes.Buffer`.
+- **Workaround here (until the pin):** `encodeGrpcMessage` was left unproved (#81 group S). It sits on the server's
+  error path (`writeEarlyAbort`, `WriteStatus`) and needs no trusted text in the meantime.
+- **Proposed change (Perennial, fmt):** the verb `X` with a zero-padded width, which `x` already has
+  without the width, and a `writeSpec` instance for `*strings.Builder`. Both are general.
+- **Landed.** Perennial `66760ca41` (`strings.Builder.writeSpec`) and `a8bbc4845` (the model printer formats
+  `%X`, `%0Nx`, `%0NX` of integers exactly; `SprintfOut.pct_02X_uint8`). Here (pin bump
+  `grpc-pin-fmt/2026-12-03`): `encodeGrpcMessage` and `encodeGrpcMessageUnchecked` specified
+  (`grpcHdr.grpcMsgEnc`, `HeaderFields.lean`) and proved over `Fprintf`'s, `DecodeRuneInString`'s and
+  `strings.Builder`'s specs; unlinked, like the other header leaves.
+
 ### The process environment: `state.env`, `GetEnv`, `Crash.env`, `os.Getenv` over it (landed `3d7ac3016`, pin env80 2026-12-02; #80, #81 decision 7361614500)
 
 - **Was missing.** No process environment in the semantics: `os.Getenv` was names-only, its spec the axiom
@@ -5325,14 +5341,3 @@ the hypotheses `h_Cut`/`h_TrimLeft` are deleted.
   `grpc.toml` excludes the import (`"!math/rand/v2"`).
 - **Proposed change (Perennial, goose):** a names-only generic function's signature uses its
   constraint or `go.any` for type parameters, or the function is left out of the table.
-
-### fmt: `%02X` (width, upper-case hex) and a write spec for `*strings.Builder` (2026-12-03, grpc-s3)
-
-- **What.** grpc's `encodeGrpcMessage` (the server's `grpc-message` header) writes
-  `fmt.Fprintf(&sb, "%%%02X", b)` into a `strings.Builder`. Perennial's `fmt` model has no width or
-  upper-case `X` case, so `SprintfOut` falls to its `other` case, whose output is arbitrary. It also has
-  no `fmt.writeSpec` for `*strings.Builder`, only for `bytes.Buffer`.
-- **Workaround here:** `encodeGrpcMessage` is left unproved (#81 group S). It sits on the server's
-  error path (`writeEarlyAbort`, `WriteStatus`) and needs no trusted text in the meantime.
-- **Proposed change (Perennial, fmt):** the verb `X` with a zero-padded width, which `x` already has
-  without the width, and a `writeSpec` instance for `*strings.Builder`. Both are general.

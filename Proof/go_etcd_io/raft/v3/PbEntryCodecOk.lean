@@ -2,8 +2,9 @@
 **`PbCodecOk` at `raftpb.Entry`'s registered instance** (#37 S3d, 2026-12-03): the contract
 `pbRegistryOk` claims of every registered type (`PbCodecOk.lean`), proved at `pbEntryC` from its
 generated methods' proved specs (`raftpb/Entry__PbModel*.lean`), as `walpb.Record`'s
-(`wal/walpb/PbRecordCodecOk.lean`). The size-cache witness is `True` (an `Entry` has no message field:
-its append reads no cache); the decoded entry's size bound is `entDecodeC_size` (at most twice the
+(`wal/walpb/PbRecordCodecOk.lean`). The size-cache witness is `entFresh` (the flag of `pbMsg`'s invariant
+set to the entry's size, left by the uncached `PbModelSize`; until 2026-12-03 `True`, which the
+strengthened `PbFreshOk`, a cached `PbModelSize` exact, no longer admits); the decoded entry's size bound is `entDecodeC_size` (at most twice the
 bytes: an enum's re-encoding); the round trip `entDecodeC_enc` (`PbEntryDecSize.lean`). Closed over the
 linked method proofs in `PbEntryCodecOkLinked.lean`.
 -/
@@ -45,25 +46,40 @@ theorem pbEntryC_codecOk
     (wp_Unmarshal : raftpb.Entry.PbModelUnmarshal.spec (GF := GF) (hG := hG))
     (wp_Clone : raftpb.Entry.PbModelClone.spec (GF := GF) (hG := hG)) :
     PbCodecOk (pbEntryC (GF := GF)) := by
-  unfold PbCodecOk
+  unfold PbCodecOk PbFreshOk
   simp only [pbEntryC_ty, pbEntryC_roC, pbEntryC_blank, pbEntryC_size]
-  refine ⟨by go_type_set, by go_type_set, fun _ _ => iprop(True), ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- PbModelSize(false)
-  · intro l (c : EntryC)
-    wp_start_folded as #Hro
+  refine ⟨by go_type_set, by go_type_set, entFresh,
+    ⟨fun l c => entFresh_persistent l c, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_⟩
+  -- PbModelSize(true), fresh: the size
+  · intro l (c : EntryC) hsz
+    wp_start_folded as ⟨#Hro, #Hfr⟩
     ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
     · iPkgInit
-    wp_apply (wp_Size l c false) $$ [$Hat $Hro] as %n %Hn
+    wp_apply (wp_Size l c true true) $$ [$Hat $Hro] as %n ⟨%Hn, -⟩
+    · simp only [↓reduceIte]
+      iexact Hfr
     iapply HΦ
-    isplitl
-    · ipureintro; exact Hn rfl
-    · itrivial
+    ipureintro; exact Hn (Or.inr rfl) hsz
   -- PbModelAppend(b, true)
   · intro l (c : EntryC) b bs _ _
     wp_start_folded as ⟨#Hro, -, Hb, Hcap⟩
     wp_apply (wp_Append l c b bs true) $$ [$Hro $Hb $Hcap] as %b' ⟨Hb', Hcap', Hk⟩
     iapply HΦ
     iframe
+  -- PbModelSize(false): the size, and the entry fresh
+  · intro l (c : EntryC)
+    wp_start_folded as #Hro
+    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
+    wp_apply (wp_Size l c false false) $$ [$Hat $Hro] as %n ⟨%Hn, Hfr⟩
+    · simp only [Bool.false_eq_true, ↓reduceIte]
+      itrivial
+    iapply HΦ
+    isplitr
+    · ipureintro; exact Hn (Or.inl rfl)
+    · iintro %h
+      iapply Hfr
+      ipureintro; first | exact ⟨rfl, h⟩ | exact h
   -- PbModelIsInit()
   · intro l (c : EntryC)
     wp_start_folded as #Hro

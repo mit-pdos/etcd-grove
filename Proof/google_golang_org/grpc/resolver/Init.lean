@@ -15,6 +15,7 @@ module
 
 public import Proof.go_etcd_io.etcd.cache.v3.Base
 public import Perennial.Proof.context.Link
+public import Perennial.Proof.strings.Link
 public import Proof.google_golang_org.grpc.attributes.Init
 public import Proof.google_golang_org.grpc.credentials.Init
 public import Proof.google_golang_org.grpc.experimental.stats.Init

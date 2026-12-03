@@ -97,9 +97,11 @@ theorem grpc.DialContext.wp_proof
   wp_apply wp_exitIdleMode cc _ $$ [$Hfr] as %ie ⟨%Hie, Hfr⟩
   have Hie' := Hie hne
   subst Hie'
-  (try wp_auto)
   ispecialize Hrel $$ Hfr
-  icases Hrel with ⟨#Hconn, #Hcc, #Hco⟩
+  iapply fupd_wp
+  imod fupd_mask_mono CoPset.subseteq_top $$ Hrel with ⟨#Hconn, #Hcc, #Hco⟩
+  imodintro
+  (try wp_auto)
   rw [unaryIcsOf_dialContextPrefix, credsOfDial_dialContextPrefix, hcreds,
     connOptsOf_dialContextPrefix] at *
   (try wp_auto)

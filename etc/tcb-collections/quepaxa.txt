@@ -50,8 +50,6 @@ axiom grpc.ClientConn.Invoke.wp_proof
 axiom grpc.ClientConn.exitIdleMode.wp_proof
 axiom grpc.NewClient.wp_proof
 axiom grpc.Server.Serve.wp_proof
-axiom grpcConn
-axiom grpcConn_persistent
 axiom grpcProtoCodec
 axiom grpcSrvAtLis
 axiom grpcStatsHandlerOk
@@ -68,11 +66,7 @@ axiom syncMap_own_zero
 opaque Perennial.raxos.msg.cbDecode
 opaque Perennial.raxos.msg.clientMI
 opaque Perennial.raxos.msg.replicaMI
-opaque credsYieldRaw
 opaque grpcCliPI
-opaque grpcConnClosedRaw
-opaque grpcConnFresh
-opaque grpcConnOptsRaw
 opaque grpcRepModelOf
 opaque grpcRepliesFit
 opaque grpcReqModelOf
