@@ -1386,3 +1386,26 @@ proof attempted; read off the statements):
 - `hCrashC` (`bootstrapCrashContract.law`, C-I2): no proof (false of today's pin, retired by S5); it can only be a
   hypothesis of `clusterStartDCC`, passed on by its linking module as `NewServer.specC`'s callers do: a trust-base
   decision for etcd-grove-03 when `clusterStartDCC`'s statement gains it.
+
+## P4-35 (2026-12-03, agent P4-35 of etcd-grove-03): `clusterStartDCC` proved
+
+**START HERE.** `clusterStartDCC` has no `sorry`; it moved, with its proof, from `ClusterStartC.lean` (now only the
+definitions `memberDistFacts` … `memberPcD`) to the new module `crash/ClusterStartCC.lean`, listed in
+`etc/tier-linking.txt` (it applies P4 `member_crash_boot`, whose linking module `MemberCrashBoot` imports
+`ClusterStartC` for `memberPcD`: so neither listing `ClusterStartC` (a cycle) nor a `.law` of P4 in a module below
+`MemberCrashBoot` (P4's statement names `MemberCrashBoot`'s `memberFirst_of_share.law` neighbours and the crash
+laws) was possible with less change). Nothing uses it yet; nothing added to the trust base.
+- **Statement (internal, forms decided):** P4's hypotheses quantified over the start's names `c` and the member
+  `i` where they mention them: `hboot : ∀ c i L`, `hcrash : ∀ c i`, `hNS : ∀ i L ds on cmp`; `hServe`,
+  `wp_MarshalBoot`, `wp_bootstrap_dist`, `hCrashC` (C-I2, docstring: S5 retires it) as in P4; **plus `hFirst : ∀ c i,
+  memberFirst_of_share.law c d boot i`** (P3's law, not in the brief's list but needed for the post's per-member
+  first generation; not proved anywhere: P3); `KeepB KeepBc` binders (no instance exists: P4 and P6 take them as
+  binders too); `[etcdstart_sem]` instance added (P4's).
+- **`clusterStartDC`'s post not widened:** `Hcok`/`Hγb` come from member 0's share's `ClusterOk` (new lemmas
+  `memberShareD_ok`, `memberShares_ok`, the share kept), with `c.γk.cmp = false` from the post's pure part.
+- Proof: `clusterStartDC` at `.none`, `(cmpOf d)` (`cmpOf_bootCfg`, `cmpOf_auth`), `simp only [ha, hcmp, …] at`;
+  the pure `∀ i m` by `member_crash_boot`; the big sep by `bigSepL_mono` and `hFirst`.
+- **What A needs** (`etcdBootCOff_holds`, its linking module): pass the nine hypotheses: `hboot` (P3, not proved),
+  `hcrash` (P6 `memberGenS_crash_law_holds` at `etcdCQ`, over its own named hypotheses), `hNS` (A's crash-aware
+  `NewServer`), `hServe`, `wp_MarshalBoot`, `wp_bootstrap_dist` (linked), `hCrashC` (C-I2), `hFirst` (P3), and choose
+  `KeepB`/`KeepBc` (T10).

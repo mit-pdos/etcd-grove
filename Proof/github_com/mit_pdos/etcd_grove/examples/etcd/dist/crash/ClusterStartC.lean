@@ -2,22 +2,16 @@
 
 # The crash cluster start (etcd_safe D6 T7; `notes/etcd-crash-t7.md`)
 
-The crash analogue of `clusterStartDC` (`etcd/dist/server/ClusterStartD.lean`), for etcd_safe's `EtcdBootC` and for
-k8s's `K8sBootC` (`notes/k8s-crash-scope.md` on `k8s-crash-scope/2026-12-01`, "Interface check": option (a), the
-lemma called `clusterStartDCC` there). **Statement only**: its proof is a labeled `sorry` (it composes
-`clusterStartDC`, P3's `memberFirst_of_share.law` and P4's `member_crash_boot`, which are not on `lean` yet).
+The member's precondition of its generations, for the crash cluster start `clusterStartDCC` (stated here at S0,
+moved with its proof to `ClusterStartCC.lean` at P4-35: its proof applies P4's `member_crash_boot`, whose module
+imports this one for `memberPcD`), the crash analogue of `clusterStartDC` (`etcd/dist/server/ClusterStartD.lean`),
+for etcd_safe's `EtcdBootC` and for k8s's `K8sBootC` (`notes/k8s-crash-scope.md` on `k8s-crash-scope/2026-12-01`,
+"Interface check": option (a)).
 
 * `memberDistFacts`, `memberClOf`, `memberDirCfg`, `memberClD`, `memberCfgD`, `memberIdD`, `memberPcD`: member `i`'s
   precondition of its generations (design §4.2's `Pc i L`), moved verbatim from `MemberCrashBoot.lean` (branch
-  `row3-reader/2026-11-28`) so that the statement needs neither the crash assembly nor the backend's interim
+  `row3-reader/2026-11-28`) so that they need neither the crash assembly nor the backend's interim
   crash axioms (C-I1) that assembly rests on.
-* `clusterStartDCC` (`sorry`): at the first class (auth off, lease mode `.none`, no compaction mode, as
-  `etcdBootCOff_holds`), `clusterStartDC`'s post with each member's share `memberShareD` replaced by its crash
-  boot: the member program `serverProg d i` safe in every generation from `memberPcD c d boot i`
-  (`Net.CrashBootWpGT`, at `EtcdBootC`'s crash premise, crash rest, thread and step bounds), and its first
-  generation's `memberPcD` from its machine's file start (`ServerStart`) and the empty package state. Every other
-  piece (`c`, `clusterFactsOf c false`, `etcdKV c.γk …`, `clientSvcFacts`, the lessor slots) is global ghost state
-  fixed at the start, the same as `clusterStartDC`'s: what k8s's client machines keep.
 -/
 module
 
@@ -92,54 +86,6 @@ def memberPcD (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Na
   iprop(memberPc (memberClD c d boot) (memberCfgD d i) (memberIdD d i) L ∗ memberDistFacts c d i)
 
 end facts
-
-/-! ## The crash cluster start -/
-
-section crash
-attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp etcdNetExts_hasIdIssue
-  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSem GooseGlobalGS.gooseInvGS etcdFsSemOk
-
-/-- **The cluster's start with crashing members** (S0 stub, `sorry`; see the file header): for a well-formed
-deployment `d` of the first class (auth off, lease mode `.none`, no compaction mode) at the bootstrap log `boot`
-(`BootFacts`), in `EtcdBootC`'s environment, from the protocol registry and every member's peer and client
-addresses unset: the cluster's names `c` (their KV start log the empty one, lease mode `.none`, no compaction,
-their lessor and auth names injective), the cluster's persistent facts (`clusterFactsOf c false`), the client's
-`etcdKV` at the boot state, every member's client address fact at the view `c.view false`, every member's lessor
-slot (all as `clusterStartDC`'s post at these parameters), and, per member `i` (`m = d.members[i]`), its program
-`serverProg d i` safe in every generation from `memberPcD c d boot i` (`EtcdBootC`'s `Net.CrashBootWpGT`) and its
-first generation's `memberPcD c d boot i L` from a start state `σ` with `ServerStart m σ`, the machine's file start
-resources and the empty package state (`EtcdBootC`'s third conjunct, at the generation's context and thread
-bound). -/
-theorem clusterStartDCC [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
-    [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
-    [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
-    [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
-    [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
-    [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
-    [cache_sem : go_etcd_io.etcd.cache.v3.Assumptions]
-    (d : Deployment) (Hd : d.WellFormed) (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ (cmpOf d).1 = false)
-    (boot : List LogEntry) (Hbf : BootFacts d boot) (Henv : EtcdEnv d) (HEnv : EtcdVerifyOff)
-    (Hfips : crypto.fips140.GodebugFips140Off)
-    [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS] (Hrb : receiptBound etcdDistGF ≤ etcdSteps) :
-    letI := etcdNetExtsCrashInterpD4b; (⊢ regCtx -∗ ([∗list] a ∈ d.members.flatMap (fun m => [m.peer, m.client]), addrUnset a) ={⊤}=∗
-      ∃ c : ClusterNames, ⌜c.γk.log0 = [[], []] ∧ c.γk.lm = .none ∧ c.γk.cmp = false ∧
-          c.γk.cret = (cmpOf d).2 ∧ c.NamesInj⌝ ∗
-        clusterFactsOf (GF := etcdDistGF) c false ∗
-        etcdKV c.γk (kvModelSt c.γk (bootEntries (LogEntry.toEntries boot 0))) ∗
-        clientSvcFacts (cmsD d) (c.view false) ∗
-        ([∗list] id ∈ d.ids, lease.lessorSlot (GF := etcdDistGF) (c.ls id)) ∗
-        ⌜∀ (i : Nat) (m : Member), d.members[i]? = some m →
-          Net.CrashBootWpGT etcdCQ (etcdIdCrashRest idIssue_crash_interp) etcdThreads 0 etcdSteps
-            (serverProg d i) (memberPcD (GF := etcdDistGF) c d boot i)⌝ ∗
-        [∗list] i ↦ m ∈ d.members, ∀ (L : GooseLocalGS etcdDistGF) (σ : state),
-          ⌜L.goose_go_local_context = lctx⌝ -∗
-          ⌜@ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads⌝ -∗
-          ⌜ServerStart m σ⌝ -∗
-          Net.fsStartResG L (extLocal Fs.fsExt σ.world) -∗
-          ownGoState (hG := L.goose_go_stateGS) ∅ ={⊤}=∗ memberPcD (GF := etcdDistGF) c d boot i L) := by
-  sorry -- S0 stub (T7): clusterStartDC at (.none, false, (cmpOf d).2), then per member P3 and P4
-
-end crash
 
 end etcd_dist
 end EtcdGrove
