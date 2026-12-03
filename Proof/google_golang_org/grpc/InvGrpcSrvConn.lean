@@ -25,6 +25,7 @@ parameter, so that nothing here waits for `grpcAddrAt` to point at the call libr
   (`srvEndErr`: a `connectionError` or a `*status.Error`, never `io.EOF`) may be queued and the state
   set to `streamDone`. What the queue's items and the state mean is the stream's (stage A's
   `operateHeaders`, §1.3-§1.4 of the design).
+* `srvBlockFrame kind fs f`: the frame `writeHeaderBlock` writes (the block, or its over-limit marker).
 -/
 module
 
@@ -246,6 +247,22 @@ instance srvTransIs_persistent (t : Loc) (Svc : GrpcSvc GF) (Ps : Proto GF) (sc 
 def srvWriteErr (err : GoInterface) : Prop :=
   ∃ d : GoString, err = interface.mkOk google_golang_org.grpc.connectionError.ty
     #(google_golang_org.grpc.connectionError.mk d)
+
+/-- **The frame `writeHeaderBlock(kind, fields)` writes** for the fields `fs`: their header block
+(`kind` `frameHeader`) or trailer block (`frameTrailer`) when within the client's limit, its
+over-limit marker otherwise. -/
+def srvBlockFrame (kind : w8) (fs : List (GoString × GoString)) (f : SrvFrame) : Prop :=
+  (headerListOk fs ∧ ((kind = frameHeader ∧ f = .header fs) ∨ (kind = frameTrailer ∧ f = .trailer fs))) ∨
+  (¬ headerListOk fs ∧ f = .oversized kind)
+
+/-- The block a `writeHeaderBlock` writes is well formed and its bytes are `appendHeaderBlock`'s. -/
+theorem srvBlockFrame_ok {kind : w8} {fs : List (GoString × GoString)} {f : SrvFrame}
+    (hk : kind = frameHeader ∨ kind = frameTrailer) (h : srvBlockFrame kind fs f) :
+    srvFrameWf f ∧ (headerListOk fs → srvFrameBytes f = headerBlock kind fs) := by
+  rcases h with ⟨hok, (⟨rfl, rfl⟩ | ⟨rfl, rfl⟩)⟩ | ⟨hno, rfl⟩
+  · exact ⟨hok, fun _ => rfl⟩
+  · exact ⟨hok, fun _ => rfl⟩
+  · exact ⟨hk, fun h => absurd h hno⟩
 
 /-- **The writer's step under `t.wmu`** (`serverTransport.write`): from the lock's contents and the
 caller's update for the frame `f`, the update's `Q`, the writer's token, the accessor the `Write` takes
