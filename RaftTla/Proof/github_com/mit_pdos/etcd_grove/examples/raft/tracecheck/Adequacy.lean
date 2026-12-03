@@ -31,8 +31,9 @@ package initialization (`Init.lean`, `PkgTable.lean`, generated) and `Main`'s sp
 - **No premise** (2026-11-28). Until then (Q32) the theorem took, at every `HeapGS`, `proto.Marshal`'s
   contract at the bootstrap log's conf changes (`tracecheck.premises`, `Defs.lean`) at the log
   `tracecheck.bootLog nv` of every size `Main` can draw; now `Main`'s proof derives it from
-  `proto.Marshal`'s trust-boundary spec (`tracecheck.premises_of_spec`), whose axiom `Results.lean`
-  passes (the main tree's `proto.MarshalBootConfChange.wp_proof`, copied).
+  `proto.Marshal`'s spec (`tracecheck.premises_of_spec`), whose linked proof `Results.lean` passes
+  (`proto.wp_MarshalBootConfChange`, copied; until 2026-12-03 the trust-boundary axiom
+  `proto.MarshalBootConfChange.wp_proof`).
 - **The Go semantics** is a parameter, as in every Perennial result: `GoGlobalContext`,
   `GoLocalContext`, `go.Semantics`, and the package assumptions `tracecheck.Assumptions`.
 -/

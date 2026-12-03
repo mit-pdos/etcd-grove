@@ -157,7 +157,7 @@ theorem rafthttp.Transport.Send.wp_proof
       by_cases ha : st.msg.Type' = MsgApp
       · rw [_root_.decide_eq_true ha]
         (try wp_auto)
-        wp_apply hSize.1 ml _ _ _ st $$ [] as %sz -
+        wp_apply hSize.1 ml _ _ _ st Hst.2.2.1 $$ [] as %sz -
         · iframe #
         wp_apply hSendApp ss sz $$ []
         · iframe #; ipureintro; exact Hssnn

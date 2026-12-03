@@ -1,8 +1,9 @@
 # (status-bodies, 2026-11-25) With bodies: `New`, `Error`, `Errorf`, `FromError`, `Convert` and
 # `Code` (`clientv3.WatchResponse.Err`, `client/v3/leasing`, the client's `ContextError`, the
 # server's `togRPCError`, ...), over `internal/status`'s; the alias `Status`. Until then names only,
-# their specs axioms (`Spec/google_golang_org/grpc/status/`).
-translate = ["!*", "Status", "New", "Error", "Errorf", "FromError", "Convert", "Code"]
+# their specs axioms (`Spec/google_golang_org/grpc/status/`). (#81 group S, 2026-12-03) And `Newf`
+# (the server's header path, `operateHeaders`).
+translate = ["!*", "Status", "New", "Newf", "Error", "Errorf", "FromError", "Convert", "Code"]
 imports = ["!*", "errors", "fmt", "google.golang.org/grpc/codes",
   "google.golang.org/grpc/internal/status"]
 

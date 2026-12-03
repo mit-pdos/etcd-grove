@@ -79,6 +79,8 @@ theorem google_golang_org.protobuf.proto.wp_initialize' [HasExt reflectExt]
   -- (#37 stage S3b, 2026-12-02: `proto` from its model, the entry points with bodies) `emptyBuf`,
   -- the `[0]byte` the model's `Marshal` slices
   wp_apply wp_GlobalAlloc (V := GoArray w8 0) google_golang_org.protobuf.proto.emptyBuf _ as HemptyBuf
+  -- (#37 S3c-generic) `proto`'s fact: its address is not `nil`
+  ihave %HemptyBuf := typedPointsto_not_null _ _ _ $$ HemptyBuf
   -- (2026-10-22) `internal/pragma`, which `MarshalOptions` (translated since) names
   wp_apply google_golang_org.protobuf.internal.pragma.wp_initialize' _ Hinit.2.2.2.1 $$ Hown
     as ⟨Hown, #H0⟩

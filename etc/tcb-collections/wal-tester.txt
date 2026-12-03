@@ -15,11 +15,8 @@
 roots ^WalTester/Proof/github_com/mit_pdos/etcd_grove/examples/etcd/wal/Link\.lean$
 axiom fmt.SscanfWalName.wp_proof
 axiom pbRecordC_reg
+axiom pbRegistryOk
 axiom pbSnapC_reg
-axiom proto.ClonePb.wp_proof
-axiom proto.MarshalPb.wp_proof
-axiom proto.SizePb.wp_proof
-axiom proto.UnmarshalPb.wp_proof
 axiom snapEncC_ok
 axiom time.Time.Format.wp_proofBroken
 opaque pbModelOf
