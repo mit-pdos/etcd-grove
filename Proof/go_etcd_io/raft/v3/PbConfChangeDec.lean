@@ -428,6 +428,327 @@ theorem ccsDecStep_drop {c c' : CCSC} {num wt : Nat} {bs r : List w8}
 end pure
 
 
+/-! ## `ConfChangeV2`: the pure decoder
+
+Its `changes` are sub-messages: each record numbered 2 is decoded, by the change's own
+`PbModelDecode` at the recursion depth `cd` (the message's minus one; `0` an error), from an empty
+`ConfChangeSingle`, and appended; a change that does not decode fails the whole message. -/
+
+/-- **A `ConfChangeV2`'s wire content**: `transition`'s and `context`'s presence, the changes'
+contents (`CCSC`, their unknown fields included), the unknown fields. -/
+structure CC2C [GooseExts] where
+  transition : Option w32
+  changes : List CCSC
+  context : Option (List w8)
+  uf : List w8
+
+theorem PbDec.optBind_some {α β : Type} (a : α) (f : α → Option β) : (some a >>= f) = f a := rfl
+
+theorem PbDec.optBind_none {α β : Type} (f : α → Option β) : ((none : Option α) >>= f) = none := rfl
+
+section pure2
+variable [GooseExts]
+
+/-- A known record's value written into the conf change, its sub-messages decoded at depth `cd`
+(`PbModelDecodeField`'s known cases): `none` where a change does not decode. -/
+def cc2ApplyK (cd : Nat) (c : CC2C) (pr : Nat × Wire.FVal) : Option CC2C :=
+  if pr.1 = 2 then
+    match pr.2 with
+    | .len bs =>
+      if cd = 0 then none else (ccsDecodeC bs).map fun ch => { c with changes := c.changes ++ [ch] }
+    | _ => some c
+  else
+    some { c with
+      transition := ((Wire.lastVarint [pr] 1).map (BitVec.ofNat 32)).or c.transition
+      context := (Wire.lastLen [pr] 3).or c.context }
+
+/-- **`bs` decoded into a `ConfChangeV2` holding `c`**, its changes at depth `cd` (protobuf-go's
+`unmarshalPointer`, merging), or `none` where it errs. -/
+def cc2DecodeInto (cd : Nat) (c : CC2C) (bs : List w8) : Option CC2C :=
+  (Wire.decode cc2Schema bs).bind fun pr =>
+    (pr.1.foldlM (cc2ApplyK cd) c).map fun c' => { c' with uf := c.uf ++ pr.2 }
+
+/-- The empty `ConfChangeV2`. -/
+def cc2Empty : CC2C := ⟨none, [], none, []⟩
+
+/-- **`proto.Unmarshal` into a `ConfChangeV2`** (the recursion limit 10000: its changes at 9999):
+what it then holds exactly, or `none` where it returns an error. -/
+def cc2DecodeC (bs : List w8) : Option CC2C := cc2DecodeInto 9999 cc2Empty bs
+
+/-- One record's value, after its tag numbered `num` of wire type `wt` (`PbModelDecodeField`, its
+sub-message at depth `cd`). -/
+def cc2DecStep (cd : Nat) (c : CC2C) (num wt : Nat) (bs : List w8) : Option (CC2C × List w8) :=
+  if Wire.known cc2Schema num wt then
+    (Wire.readKnown wt bs).bind fun q => (cc2ApplyK cd c (num, q.1)).map fun c' => (c', q.2)
+  else
+    (Wire.skipE 10001 num wt bs).map fun r =>
+      ({ c with uf := c.uf ++ Wire.tag num wt ++ bs.take (bs.length - r.length) }, r)
+
+theorem cc2ApplyK_uf {cd : Nat} {c c' : CC2C} {pr : Nat × Wire.FVal} (h : cc2ApplyK cd c pr = some c') :
+    c'.uf = c.uf := by
+  unfold cc2ApplyK at h
+  split at h
+  · split at h
+    · split at h
+      · simp at h
+      · simp at h
+        obtain ⟨a, -, rfl⟩ := h; rfl
+    · simp at h; subst h; rfl
+  · simp at h; subst h; rfl
+
+theorem cc2ApplyK_withUf (cd : Nat) (c : CC2C) (u : List w8) (pr : Nat × Wire.FVal) :
+    cc2ApplyK cd { c with uf := u } pr = (cc2ApplyK cd c pr).map fun c' => { c' with uf := u } := by
+  unfold cc2ApplyK
+  split
+  · split
+    · split
+      · rfl
+      · cases ccsDecodeC _ <;> rfl
+    · rfl
+  · rfl
+
+theorem foldlM_cc2ApplyK_uf (cd : Nat) (ks : List (Nat × Wire.FVal)) : ∀ (c : CC2C) (u : List w8),
+    ks.foldlM (cc2ApplyK cd) { c with uf := u } =
+      (ks.foldlM (cc2ApplyK cd) c).map fun c' => { c' with uf := u } := by
+  induction ks with
+  | nil => intro c u; rfl
+  | cons q ks ih =>
+    intro c u
+    rw [List.foldlM_cons, List.foldlM_cons, cc2ApplyK_withUf]
+    cases h : cc2ApplyK cd c q with
+    | none => rfl
+    | some c1 => simp only [Option.map_some, optBind_some]; exact ih c1 u
+
+theorem cc2DecodeInto_nil (cd : Nat) (c : CC2C) : cc2DecodeInto cd c [] = some c := by
+  simp [cc2DecodeInto, Wire.decode_nil]
+
+/-- **The decoder's loop body** (`PbModelDecode`'s), on a non-empty input. -/
+theorem cc2DecodeInto_step (cd : Nat) (c : CC2C) (bs : List w8) (hne : bs ≠ []) :
+    cc2DecodeInto cd c bs =
+      match Wire.readTag (2 ^ 29) bs with
+      | none => none
+      | some (num, wt, r) =>
+        if wt = 4 then none
+        else
+          match cc2DecStep cd c num wt r with
+          | none => none
+          | some (c', r') => cc2DecodeInto cd c' r' := by
+  unfold cc2DecodeInto
+  rw [Wire.decode_step _ _ hne]
+  cases ht : Wire.readTag (2 ^ 29) bs with
+  | none => rfl
+  | some t =>
+    obtain ⟨num, wt, r⟩ := t
+    simp only
+    split
+    · rfl
+    unfold cc2DecStep
+    split
+    · cases hk : Wire.readKnown wt r with
+      | none => rfl
+      | some q =>
+        obtain ⟨v, r'⟩ := q
+        simp only [Option.bind_some]
+        cases ha : cc2ApplyK cd c (num, v) with
+        | none =>
+          simp only [Option.map_none]
+          cases hd : Wire.decode cc2Schema r' with
+          | none => rfl
+          | some p =>
+            simp only [Option.map_some, Option.bind_some, List.foldlM_cons, ha, optBind_none,
+              Option.map_none]
+        | some c1 =>
+          have hu := cc2ApplyK_uf ha
+          simp only [Option.map_some]
+          cases hd : Wire.decode cc2Schema r' with
+          | none => rfl
+          | some p =>
+            simp only [Option.map_some, Option.bind_some, List.foldlM_cons, ha, optBind_some, hu]
+    · cases hk : Wire.skipE 10001 num wt r with
+      | none => rfl
+      | some r' =>
+        simp only [Option.map_some]
+        cases hd : Wire.decode cc2Schema r' with
+        | none => rfl
+        | some p =>
+          simp only [Option.map_some, Option.bind_some]
+          rw [foldlM_cc2ApplyK_uf cd p.1 c (c.uf ++ Wire.tag num wt ++ List.take (r.length - r'.length) r),
+            Option.map_map]
+          congr 1
+          funext c'
+          simp [List.append_assoc]
+
+theorem known_cc2 (num wt : Nat) :
+    Wire.known cc2Schema num wt = true ↔ (num = 1 ∧ wt = 0) ∨ (num = 2 ∧ wt = 2) ∨ (num = 3 ∧ wt = 2) := by
+  simp only [Wire.known, cc2Schema, List.any_cons, List.any_nil, Bool.or_false, Bool.or_eq_true,
+    Bool.and_eq_true, beq_iff_eq, List.contains_cons, List.contains_nil]
+  constructor <;> intro h <;> omega
+
+theorem cc2DecStep_transition (cd : Nat) (c : CC2C) (bs : List w8) :
+    cc2DecStep cd c 1 0 bs =
+      (Wire.readVarint bs).map fun q => ({ c with transition := some (BitVec.ofNat 32 q.1) }, q.2) := by
+  unfold cc2DecStep
+  simp only [show Wire.known cc2Schema 1 0 = true by decide, ite_true, Wire.readKnown]
+  cases Wire.readVarint bs <;> simp [cc2ApplyK, Wire.lastVarint, Wire.lastLen]
+
+theorem cc2DecStep_changes (cd : Nat) (c : CC2C) (bs : List w8) :
+    cc2DecStep cd c 2 2 bs =
+      (Wire.readLen bs).bind fun q =>
+        if cd = 0 then none
+        else (ccsDecodeC q.1).map fun ch => ({ c with changes := c.changes ++ [ch] }, q.2) := by
+  unfold cc2DecStep
+  simp only [show Wire.known cc2Schema 2 2 = true by decide, ite_true, Wire.readKnown]
+  cases Wire.readLen bs with
+  | none => rfl
+  | some q =>
+    simp only [Option.map_some, Option.bind_some, cc2ApplyK, ite_true]
+    split
+    · rfl
+    · cases ccsDecodeC q.1 <;> rfl
+
+theorem cc2DecStep_context (cd : Nat) (c : CC2C) (bs : List w8) :
+    cc2DecStep cd c 3 2 bs = (Wire.readLen bs).map fun q => ({ c with context := some q.1 }, q.2) := by
+  unfold cc2DecStep
+  simp only [show Wire.known cc2Schema 3 2 = true by decide, ite_true, Wire.readKnown]
+  cases Wire.readLen bs <;> simp [cc2ApplyK, Wire.lastVarint, Wire.lastLen]
+
+theorem cc2DecStep_unknown (cd : Nat) (c : CC2C) (num wt : Nat) (bs : List w8)
+    (h : ¬ ((num = 1 ∧ wt = 0) ∨ (num = 2 ∧ wt = 2) ∨ (num = 3 ∧ wt = 2))) :
+    cc2DecStep cd c num wt bs =
+      (Wire.skipE 10001 num wt bs).map fun r =>
+        ({ c with uf := c.uf ++ Wire.tag num wt ++ bs.take (bs.length - r.length) }, r) := by
+  unfold cc2DecStep
+  have : Wire.known cc2Schema num wt = false := by
+    cases hk : Wire.known cc2Schema num wt
+    · rfl
+    · exact absurd ((known_cc2 num wt).1 hk) h
+  simp only [this, Bool.false_eq_true, ite_false]
+
+/-- What `cc2DecStep` leaves is a suffix of its input. -/
+theorem cc2DecStep_drop {cd : Nat} {c c' : CC2C} {num wt : Nat} {bs r : List w8}
+    (h : cc2DecStep cd c num wt bs = some (c', r)) :
+    r = bs.drop (bs.length - r.length) ∧ r.length ≤ bs.length := by
+  unfold cc2DecStep at h
+  split at h
+  · cases hk : Wire.readKnown wt bs with
+    | none => simp [hk] at h
+    | some q =>
+      cases ha : cc2ApplyK cd c (num, q.1) with
+      | none => simp [hk, ha] at h
+      | some c1 =>
+        simp only [hk, ha, Option.bind_some, Option.map_some, Option.some.injEq, Prod.mk.injEq] at h
+        obtain ⟨-, rfl⟩ := h
+        exact ⟨Wire.readKnown_drop (v := q.1) (by rw [hk]),
+          Nat.le_of_lt (Wire.readKnown_suffix (v := q.1) (by rw [hk]))⟩
+  · cases hk : Wire.skipE 10001 num wt bs with
+    | none => simp [hk] at h
+    | some r' =>
+      simp only [hk, Option.map_some, Option.some.injEq, Prod.mk.injEq] at h
+      obtain ⟨-, rfl⟩ := h
+      exact ⟨Wire.skip_drop hk, Wire.skip_suffix _ _ _ _ _ _ hk⟩
+
+/-- The folded records, field by field: `transition`'s and `context`'s last records, the changes
+decoded from every record numbered 2 (`allLen`), in order; `none` iff one does not decode. -/
+theorem foldlM_cc2ApplyK (cd : Nat) (hcd : cd ≠ 0) (ks : List (Nat × Wire.FVal)) : ∀ (c : CC2C),
+    ks.foldlM (cc2ApplyK cd) c =
+      ((Wire.allLen ks 2).mapM ccsDecodeC).map fun chs =>
+        { c with
+          transition := ((Wire.lastVarint ks 1).map (BitVec.ofNat 32)).or c.transition
+          changes := c.changes ++ chs
+          context := (Wire.lastLen ks 3).or c.context } := by
+  induction ks with
+  | nil => intro c; simp [Wire.allLen, Wire.lastVarint, Wire.lastLen]
+  | cons q ks ih =>
+    intro c
+    obtain ⟨n, v⟩ := q
+    rw [List.foldlM_cons]
+    have hv1 := lastVarint_cons (n, v) ks 1
+    have hl3 := lastLen_cons (n, v) ks 3
+    by_cases h2 : n = 2 ∧ ∃ bs, v = .len bs
+    · obtain ⟨rfl, bs, rfl⟩ := h2
+      have e1 : Wire.lastVarint [(2, Wire.FVal.len bs)] 1 = none := by simp [Wire.lastVarint]
+      have e3 : Wire.lastLen [(2, Wire.FVal.len bs)] 3 = none := by simp [Wire.lastLen]
+      have ea : Wire.allLen ((2, Wire.FVal.len bs) :: ks) 2 = bs :: Wire.allLen ks 2 := by
+        simp [Wire.allLen]
+      have hk : cc2ApplyK cd c (2, .len bs) =
+          (ccsDecodeC bs).map fun ch => { c with changes := c.changes ++ [ch] } := by
+        simp [cc2ApplyK, hcd]
+      rw [hk, ea, hv1, hl3, e1, e3]
+      cases hc : ccsDecodeC bs with
+      | none => rw [List.mapM_cons, hc]; rfl
+      | some ch =>
+        rw [Option.map_some, optBind_some, ih, List.mapM_cons, hc, optBind_some]
+        cases (Wire.allLen ks 2).mapM ccsDecodeC with
+        | none => rfl
+        | some chs =>
+          simp only [optBind_some, Option.map_some, List.append_assoc, List.singleton_append,
+            Option.or_none]
+          rfl
+    · have hk : cc2ApplyK cd c (n, v) = some { c with
+          transition := ((Wire.lastVarint [(n, v)] 1).map (BitVec.ofNat 32)).or c.transition
+          context := (Wire.lastLen [(n, v)] 3).or c.context } := by
+        unfold cc2ApplyK
+        by_cases hn : n = 2
+        · subst hn
+          cases v with
+          | len bs => exact absurd ⟨rfl, bs, rfl⟩ h2
+          | _ => simp [Wire.lastVarint, Wire.lastLen]
+        · simp [hn]
+      have ea : Wire.allLen ((n, v) :: ks) 2 = Wire.allLen ks 2 := by
+        cases v <;> by_cases hn : n = 2 <;> simp_all [Wire.allLen]
+      rw [hk, optBind_some, ih, ea, hv1, hl3]
+      cases (Wire.allLen ks 2).mapM ccsDecodeC with
+      | none => rfl
+      | some chs => simp only [Option.map_some, map_or_or, or_or]
+
+theorem mapM_ccsDecodeRaw (xs : List (List w8)) :
+    xs.mapM ccsDecodeRaw = (xs.mapM ccsDecodeC).map fun chs =>
+      chs.map fun ch => (ch.type.getD 0, ch.nodeId.getD 0) := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih =>
+    simp only [List.mapM_cons, ccsDecodeRaw_eq, ih]
+    cases ccsDecodeC x <;> cases xs.mapM ccsDecodeC <;> rfl
+
+/-- **`proto.Unmarshal`'s `ConfChangeV2`, read through the getters, is `cc2DecodeRaw`'s**
+(`PbWireRaft.lean`). -/
+theorem cc2DecodeRaw_eq (bs : List w8) :
+    cc2DecodeRaw bs = (cc2DecodeC bs).map fun c =>
+      (c.transition.getD 0, c.changes.map (fun ch => (ch.type.getD 0, ch.nodeId.getD 0)),
+        c.context.getD []) := by
+  unfold cc2DecodeRaw cc2DecodeC cc2DecodeInto
+  cases hd : Wire.decode cc2Schema bs with
+  | none => rfl
+  | some p =>
+    obtain ⟨ks, uf⟩ := p
+    simp only [Option.bind_some]
+    rw [foldlM_cc2ApplyK 9999 (by decide), mapM_ccsDecodeRaw]
+    cases (Wire.allLen ks 2).mapM ccsDecodeC with
+    | none => rfl
+    | some chs =>
+      simp only [Option.map_some, Option.some.injEq, cc2Empty]
+      congr 1
+      · cases Wire.lastVarint ks 1 <;> rfl
+      · congr 1
+        cases Wire.lastLen ks 3 <;> rfl
+
+/-- The decoded conf change's unknown fields are `ufWire` (`Wire.decode_ufWire`). -/
+theorem cc2DecodeC_uf {bs : List w8} {c : CC2C} (h : cc2DecodeC bs = some c) :
+    ufWire cc2Schema c.uf := by
+  unfold cc2DecodeC cc2DecodeInto at h
+  cases hd : Wire.decode cc2Schema bs with
+  | none => simp [hd] at h
+  | some q =>
+    simp only [hd, Option.bind_some] at h
+    cases hf : q.1.foldlM (cc2ApplyK 9999) cc2Empty with
+    | none => simp [hf] at h
+    | some c' =>
+      simp only [hf, Option.map_some, Option.some.injEq] at h
+      subst h
+      simpa [cc2Empty] using Wire.decode_ufWire (ks := q.1) (uf := q.2) (by rw [hd])
+
+end pure2
+
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -476,6 +797,39 @@ theorem ccsDecSt_zero (l : Loc) :
   simp only [ccsEmpty, PbDec.cellOwn]
   isplitr
   · ipureintro; rfl
+  isplitr
+  · ipureintro; rfl
+  isplitr
+  · iapply ownSlice_nil
+  · iapply ownSliceCap_nil
+
+/-- **A `*raftpb.ConfChangeV2` at `l` holding `c` while it is decoded**, owned whole: its cells and
+`Context` owned, its `Changes` slice with its capacity, each change owned at its content
+(`ccsDecSt`), the unknown fields with their capacity; also what `PbModelUnmarshal` leaves. -/
+def cc2DecSt (l : Loc) (c : CC2C) : IProp GF :=
+  iprop(∃ (v : raftpb.ConfChangeV2) (ls : List Loc),
+    l ↦ v ∗ PbDec.cellOwn v.Transition' c.transition ∗
+    v.Changes' ↦* ls ∗ ownSliceCap Loc v.Changes' (DFrac.own 1) ∗
+      ([∗list] q;ch ∈ ls;c.changes, ccsDecSt q ch) ∗
+    PbDec.bytesOwn v.Context' c.context ∗
+    v.unknownFields' ↦* c.uf ∗ ownSliceCap w8 v.unknownFields' (DFrac.own 1))
+
+/-- The empty `ConfChangeV2`, from a zero struct. -/
+theorem cc2DecSt_zero (l : Loc) :
+    (l ↦ (zero_val raftpb.ConfChangeV2) : IProp GF) ⊢ cc2DecSt l cc2Empty := by
+  iintro Hl
+  unfold cc2DecSt
+  iexists _, []
+  iframe Hl
+  simp only [cc2Empty, PbDec.cellOwn, PbDec.bytesOwn]
+  isplitr
+  · ipureintro; rfl
+  isplitr
+  · iapply ownSlice_nil
+  isplitr
+  · iapply ownSliceCap_nil
+  isplitr
+  · iapply BigSepL2.bigSepL2_nil.2; itrivial
   isplitr
   · ipureintro; rfl
   isplitr

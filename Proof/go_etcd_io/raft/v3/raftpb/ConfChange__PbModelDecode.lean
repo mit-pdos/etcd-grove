@@ -1,7 +1,7 @@
 /-
 The proof of `Spec/go_etcd_io/raft/v3/raftpb/ConfChange__PbModelDecode.lean`: the loop over the input, each
 iteration a tag (`pbcodec.ConsumeFieldTag`) and its value (`PbModelDecodeField`), is
-`cc1DecodeInto_step`; the invariant: what is left to decode merged into the entry so far gives the
+`cc1DecodeInto_step`; the invariant: what is left to decode merged into the message so far gives the
 whole input's result. As `walpb.Record`'s.
 -/
 module
