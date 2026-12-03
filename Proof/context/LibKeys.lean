@@ -227,7 +227,15 @@ conn.LocalAddr()}` over a `net.Conn` its listener accepted; `server.go`, `handle
 = authInfo`, `nil` without server credentials, which `grpcSrvNew` excludes; `serveStreams`:
 `peer.NewContext(ctx, st.Peer())`, nothing writing the peer after), as grpc-go v1.84.0's
 (`internal/transport/http2_server.go`, `NewServerTransport`, `operateHeaders`). Being read-only, it is a
-fact no code can invalidate. -/
+fact no code can invalidate. What keeps it true of the producers (r7 review,
+`notes/axiom-review/grpc-s1-review.md`, caveats 1, 2, 4): the server has no `InTapHandle` (`stuck()` in
+the model, `server.go:535-539`; in grpc-go a tap handle's returned context becomes the stream's, and
+it can store any `*Peer`, e.g. `&peer.Peer{}` with a nil `Addr`) and no binary logging (stuck in the
+model too); `Serve` only: grpc-go's `ServeHTTP` (stuck in the model) makes `Addr: strAddr(r.RemoteAddr)`,
+not a `*TCPAddr`, and over TLS a `TLSInfo` `AuthInfo` (`handler_server.go:83-90`), which this definition
+excludes; no server credentials (`grpcSrvNew`). It admits typed-nil `*TCPAddr` addresses and insecure's
+`info`, which no producer makes: a consumer that needs `Addr` non-nil as a pointer, or a real address,
+must strengthen it. -/
 def peer.peerHeld (v : GoInterface) : IProp GF :=
   iprop(⌜∀ vi : GoInterfaceOk, v = GoInterface.ok vi →
       vi.ty ≠ go.GoType.PointerType google_golang_org.grpc.peer.Peer.ty⌝ ∨
@@ -298,10 +306,16 @@ read-only (`↦$□`, each key's slice `↦*□`) whose contents are `f`, every 
 (`rawKeyLower`) with at least one value. What the model's server transport makes
 (`models/grpc/model_transport.go`, `operateHeaders`: `mdata[hf.Name] = append(mdata[hf.Name], v)` for
 each header field, then `metadata.NewIncomingContext(s.ctx, mdata)`, nothing writing the map after),
-as grpc-go v1.84.0's (`internal/transport/http2_server.go`, `operateHeaders`; HTTP/2 header names are
-lower case) and its `ServeHTTP` transport's (`handler_server.go:116-135, 413`, `metadata.Pairs`) do.
-Being read-only, it is a fact no code can invalidate: a program's own context type can be handed the
-map by `Value` (`/shared/tmp/perheap/c1a/attack-fic.md`), but nothing can write a discarded map. -/
+as grpc-go v1.84.0's `Serve` transport (`internal/transport/http2_server.go`, `operateHeaders`; x/net's
+framer refuses a head whose names are not lower case, r7 review) does. `ServeHTTP` is out of scope
+(stuck in the model). Being read-only, it is a fact no code can invalidate: a program's own context
+type can be handed the map by `Value` (`/shared/tmp/perheap/c1a/attack-fic.md`), but nothing can write
+a discarded map. What keeps it true of the producers (r7 review, `notes/axiom-review/grpc-s1-review.md`,
+caveats 1, 3): the server has no `InTapHandle` (`stuck()` in the model, `server.go:535-539`; in grpc-go
+the tap handle gets `tap.Info{Header: mdata}`, the very map put in the context, and can write it: an
+empty value list, an upper-case key) and no binary logging (stuck in the model too); the keys are lower
+case only because grpc's client writes such heads (`headKeysLower`, carried by `grpcCliP`), the model's
+server checking no name itself. -/
 def metadata.transportMDRaw [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
     {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [go.Semantics] (v : GoInterface)
     (f : GoString → Option (List GoString)) : IProp GF :=

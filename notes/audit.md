@@ -750,6 +750,12 @@ The remaining baseline and the two generated admissions have not been discharged
 |---|---|---|
 | etcd's `pb*T_reg` (`client/v3/PerTypeKV.lean`, `PerTypeKVRest.lean`, `PerTypeTxn.lean`, `PerTypeLease.lean`, `PerTypeAuth.lean`; `etcdserverpb/PerTypeLeaseKeepAlive.lean`; `v3rpc/PerTypeWatch.lean`) | ok | Each fixes one value of the opaque `grpcReqModelOf`/`grpcRepModelOf` at a distinct Go message type: no type is registered twice among the 41 registration axioms, so they are jointly consistent (read the registry as the function they define). The registered model is the message's generated codec model (`pb*T`), the one the client and server specs use at that type; reviewed in `notes/axiom-review/s2-interface.md` (the row on wrong message types: "the `pb*T_reg` axioms fix the same model") and per type in stage A. Stage B′ makes the dist collections reach those of Put, Range, DeleteRange, Txn and Compaction through the client specs; they were already in the baseline. |
 
+### Found by review r7 of the grpc track (2026-12-02, #81; review `notes/axiom-review/grpc-s1-review.md`)
+
+| axiom | verdict | reason |
+|---|---|---|
+| `metadata.FromIncomingContext.wp_proof` (with the opaques `metadata.transportMDRaw`, `peer.transportPeer`) | **proved** (branch `grpc-s1/2026-12-02`); the definitions replacing the opaques **sound with caveats** | `transportMDRaw` is now a frozen `MD` (lower-case ASCII keys, at least one value each), `peerHeld` a frozen `*Peer` with `*TCPAddr` addresses and `AuthInfo` nil or insecure's; both trusted in their producers only (the `Serve` axiom's `libCtxOk`). True of the model's server and of grpc-go's `Serve` without `InTapHandle` (in grpc-go it aliases the MD and can replace the peer), binary logging, `ServeHTTP` (a `strAddr` peer) or server credentials: all stuck or excluded in the model, and said in the docstrings. Lower-case keys rest on `grpcCliP`'s `headKeysLower` (the model's server does not check names; x/net does). The two consumers taking `peerCtxOk` (`v3rpc.logUnaryRequestStats`, `auth.authStore.AuthInfoFromTLS`) get a stronger premise and the same post. |
+
 ### Found by review r3 of the grpc track (2026-12-02, #81; review `notes/axiom-review/grpc-creds-peer.md`; Go: `notes/axiom-review/grpc-creds-peer-gotest/`, grpc-go v1.84.0)
 
 | axiom | verdict | reason |
