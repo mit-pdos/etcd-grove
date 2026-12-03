@@ -379,3 +379,11 @@ What was reviewed:
 
 **Verdict after AR-8:** the refutation no longer applies. With the ghost-variable slot, `Recover.spec`
 survives the attacks above.
+
+## Proof attempt (2026-12-03, branch `recover-proof/2026-12-03`): stopped at the plan
+
+Not retired. `notes/recover-proof.md` has the body step by step against its callees and what blocks a
+proof: `memBucketsOk` is opaque with no laws (B1), `c.downgradeInfo` is written but owned by neither
+`Recover.spec` nor `rcLockInv` (B2, point 8 above: `Recover.spec` is unprovable as stated until it is),
+`MustReadMembersFromBackend`'s axiom gives no `Name`/`ClientURLs` (B3), and four names-only callees
+have no spec (B4). Each needs a decision (a new axiom, trusted text, or the lock invariant).
