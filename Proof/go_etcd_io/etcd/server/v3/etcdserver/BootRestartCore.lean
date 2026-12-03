@@ -165,6 +165,7 @@ theorem bootRestart.okR [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumpt
     (bv : bootstrappedRaft) (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal) (cid : w64) (cs : ConfStateM)
     (ps : List w64) (a : WalA GF) (s : w64 × w64) (σr : StorContents) (qp : Qp)
     (hadir : a.dir = cfg.DedicatedWALDir') (hσ : walReadFacts σ)
+    (hia : WalFs.InArea a.r a.dir go!"wal") (hca : cleanAbsPath a.r)
     (hM : M.lookup bv.storage' = none)
     (hps : ps ≠ [] ∧ ps.Nodup ∧ W64 0 ∉ ps ∧ id ∈ ps ∧ γ.vs = ps ∧ srvBootLogOk ps γ.boot)
     (hsort : membership.idsSorted (restModel (W64 0) γ.boot L).mem ps)
@@ -186,7 +187,7 @@ theorem bootRestart.okR [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumpt
         (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P)) (bootLeft N) d.be D ⊢
     |={⊤}=> bootOkR cfg γ id N dir σ Hs i L D M b := by
   iintro ⟨Hb, Hsto, Hbk, Hbw, Hbc, Hbv, %Hprt, Hreo, Harea, #Hss, Hr, Hrauth, Hcl, Hbe, Hnew⟩
-  ihave Hwal := hReo cfg a id cid bw.w' σ σr Hs s qp hadir hσ $$ [Hreo Harea]
+  ihave Hwal := hReo cfg a id cid bw.w' σ σr Hs s qp hadir hσ hia hca $$ [Hreo Harea]
   · iframe Hreo Harea
   imod Hwal
   iunfold bootClusterDoneR at Hcl

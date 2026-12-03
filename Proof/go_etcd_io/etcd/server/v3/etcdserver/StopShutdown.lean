@@ -684,7 +684,7 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
     $$ [Hrl HA] with ⟨#Hconf, %hconf⟩
   · iframe Hrl HA
   -- the registry's authority and the WAL's files
-  icases srvStop.image_inputs C.s cfg C.rn dd $$ [Himp Hdd] with ⟨⟨%M, HM, HMc⟩, %st', #Hst', %hwd⟩
+  icases srvStop.image_inputs C.s cfg C.rn dd $$ [Himp Hdd] with ⟨⟨%M, HM, HMc⟩, ⟨%st', #Hst', %hwd⟩, Hwarea⟩
   · iframe Himp Hdd
   iunfold rnWalClosed at Hwc
   icases Hwc with ⟨%st2, #Hst2, Hw⟩
@@ -709,9 +709,11 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   -- (wal-link L3) the WAL's files at its directory, (P2) the data directory's dedicated one (`srvFiles`' form)
   -- (P8, 2026-11-25) as the image takes them (`srvFilesC`: the WAL's files without the synced mark)
   ihave Hw := walFilesAt_walFilesC _ _ _ _ _ _ Hidx Hcl Hcm $$ Hw
-  ihave Hw : iprop(∃ (a : WalA GF) (cid : w64), ⌜a.dir = srvWalDirOf dd⌝ ∗
-      walFilesC a C.rn.id cid σ Hsw true) $$ [Hw]
-  · iexists C.rn.wal.h.toWalA, cidw
+  -- (AR-10 graceful rows, 2026-12-03) named at the raft wrapper's WAL area, where the stop's slot keeps the
+  -- area's share
+  ihave Hw : iprop(∃ cid : w64, ⌜C.rn.wal.h.toWalA.dir = srvWalDirOf dd⌝ ∗
+      walFilesC C.rn.wal.h.toWalA C.rn.id cid σ Hsw true) $$ [Hw]
+  · iexists cidw
     isplitr
     · ipureintro; exact hwd
     iexact Hw
@@ -729,10 +731,11 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   · iframe Hpath Hcd
   -- (row 3, 2026-11-28) the files at their history
   -- (item 3, 2026-11-28) with the history's dangling snapshot records valid (`rnWalClosedW`'s)
-  ihave Hfc : iprop(∃ Hs : WalHist, srvFilesCH dd C.rn.id σ Hs D ∗
-    walDanglingValid C.rn.node.cl (C.rn.node.snapLoc C.rn.id) Hs)
-    $$ [Hw Hfh]
-  · iexists Hsw; iframe Hdang; iunfold srvFilesCH; iframe Hw Hfh
+  -- (AR-10 graceful rows, 2026-12-03) at the WAL's area, with the area's share (the stop's slot's)
+  ihave Hfc : iprop(∃ (Hs : WalHist) (a : WalA GF), srvFilesCHA dd C.rn.id σ Hs D a ∗
+    (∃ qp, walAreaHeld a qp) ∗ walDanglingValid C.rn.node.cl (C.rn.node.snapLoc C.rn.id) Hs)
+    $$ [Hw Hfh Hwarea]
+  · iexists Hsw, C.rn.wal.h.toWalA; iframe Hdang Hwarea; iunfold srvFilesCHA; iframe Hw Hfh
   -- the image
   imodintro
   iapply HΦ

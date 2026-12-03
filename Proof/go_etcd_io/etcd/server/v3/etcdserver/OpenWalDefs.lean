@@ -24,6 +24,7 @@ no spec of `ReadAll` or `RecordSnapshotDrop` gives: as `Create`'s item 2, `Creat
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.WalRecsCrash
+public import Proof.go_etcd_io.etcd.server.v3.storage.WalAreaFresh
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.RaftModel.Srv
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.ReadDefs
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.CreateDefs
@@ -163,37 +164,8 @@ theorem walFilesSnapT_cases (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs
     · ipureintro; exact hf
     iexact Ht
 
-/-- **The WAL area's pure facts** (S5, 2026-12-03, A1): the WAL directory `wal` in the area's root, the root a clean
-absolute path, the directory's path within the file system's bounds: what the restart's callees
-(`bootstrapBackend`'s restart arm, `wal.Exist`/`Unsaved`, `bootstrapWALFromSnapshot`) take as premises, and what the
-first start's `walAreaFresh` states. -/
-def walAreaFacts (a : WalA GF) : Prop :=
-  WalFs.InArea a.r a.dir go!"wal" ∧ cleanAbsPath a.r ∧ Fs.PathFits a.dir
-
-/-- **The area's share a restart holds beside its files** (see the file header). Its last conjunct, the area's pure
-facts (`walAreaFacts`), added by S5 (2026-12-03, A1): the restart's callees take them; a producer has them from the
-area's creation (`walAreaFresh`). -/
-def walAreaHeld (a : WalA GF) (qp : Qp) : IProp GF :=
-  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-  iprop(WalFs.walAreaOk walCodec walSrvMr a.R a.jr a.r ∗ Fs.osPathS a.R a.r (DFrac.own qp) a.jr ∗
-    WalFs.walAreaRes a.jr ∗ Fs.osCallPerm (Fs.callKey a.R a.r) (1 : Qp).half ∗ ⌜walAreaFacts a⌝)
-
-/-- **The area's pure facts, from its share** (kept). -/
-theorem walAreaHeld_facts (a : WalA GF) (qp : Qp) :
-    walAreaHeld a qp ⊢ walAreaHeld a qp ∗ ⌜walAreaFacts a⌝ := by
-  unfold walAreaHeld
-  iintro ⟨#Hao, Hpath, Hres, Hcp, %h⟩
-  isplitl [Hpath Hres Hcp]
-  · isplitr
-    · iexact Hao
-    isplitl [Hpath]
-    · iexact Hpath
-    isplitl [Hres]
-    · iexact Hres
-    isplitl [Hcp]
-    · iexact Hcp
-    ipureintro; exact h
-  · ipureintro; exact h
+-- (AR-10 graceful rows, 2026-12-03) `walAreaFacts`, `walAreaHeld` and `walAreaHeld_facts` moved to
+-- `storage/WalAreaFresh.lean`, so that the WAL's boot slot (`wal.bootOk`) can name the share.
 
 /-- (bootstrap restart S4-A, 2026-12-02; moved here from `RestartSnaps.lean` by S5, 2026-12-03) **A restart's files, nothing purged and not torn** (exclusive):
 `walFilesC`'s parts at the incarnation `i` and durable state `d`, with two premises `walFilesC` does not give, each
