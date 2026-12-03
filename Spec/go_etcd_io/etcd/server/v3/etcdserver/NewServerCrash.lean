@@ -97,6 +97,10 @@ abbrev NewServer.specC : Prop :=
       "#Hlcp" ∷ featureIs cfg.ServerFeatureGate' go!"LeaseCheckpoint" false ∗
       -- `bootstrap`'s contract on a data directory a crash (or a stop) left
       "#HbootC" ∷ bootstrapCrashContract cfg U γ id N dir ∗
+      -- (bootstrap restart S5, 2026-12-03) and on one a stop left, the graceful contract: a crash image that is a
+      -- graceful one carries the graceful files (`srvFilesCH`), not the crash contract's (`srvFilesRTA` at a named
+      -- area with its share), so that case restarts through this one (`NewServer.wp_proofC`)
+      "#HbootG" ∷ bootstrapRestartContract cfg U γ id N dir ∗
       "#Hzlg" ∷ zapLoggerOk cfg.Logger' ∗
       "#Hvoff" ∷ ⌜EtcdVerifyOff⌝ ∗
       "#Hcfgro" ∷ bootCfgRO cfg U ∗

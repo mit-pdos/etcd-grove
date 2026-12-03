@@ -7,10 +7,10 @@ Over `NewServer.specRAt` (`NewServerRAt.lean`: the graceful restart's proof `New
 `bootstrap`'s contract at the image), taken as a callee. Two cases on the image (`srvCrashImageAt_disk`):
 
 * the image is a graceful one (`σ.b ≤ i ≤ σ.commit`, `bootLen ≤ i`, the stored `confState` the index's):
-  proved until bootstrap restart S5 (2026-12-03), **now WIP**: the crash contract's files are `srvFilesRTA`
-  with the WAL area's share, which the graceful image does not carry (see the proof). The crash image is then turned into the graceful one (the vacancy armed,
-  `wal.stopImage`), and the crash contract at it, with the WAL's read facts the image carries, is the
-  restart contract's instance (`bootstrapAtR_of_crash`).
+  **proved**. The crash image is then turned into the graceful one (the vacancy armed,
+  `wal.stopImage`), and the graceful contract (`specC`'s `#HbootG`, since bootstrap restart S5, 2026-12-03:
+  until then the crash contract, through `bootstrapAtR_of_crash`) at it is `bootstrapAtR_of_restart`'s
+  instance.
 * otherwise: **`sorry` (WIP)**. Since T10's restatement of `srvCrashImageAt` (2026-11-25) this case
   holds, beside the one below, the received-snapshot window (`i < σ.b`, `snapRowB2`: `bootstrap`'s
   `.snap.db` recovery, the contract's second case), a backend index inside the bootstrap batch
@@ -52,9 +52,8 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **`NewServer(cfg)` on a crash image** (`NewServer.specC`), over the restart at one image
 (`NewServer.specRAt`). WIP, **unlinked** (no `Link` passes it, so no exported result reaches it:
-checked with `tcb-report --collection` on every collection at row 3's landing, 2026-11-29). Proved until S5
-(2026-12-03): the graceful-image case (`bootstrapAtR_of_crash`, gone with the crash contract's restated files).
-`sorry`: that case, the received-snapshot window (`i < σ.b`), a
+checked with `tcb-report --collection` on every collection at row 3's landing, 2026-11-29). Proved: the
+graceful-image case (`bootstrapAtR_of_restart` of `#HbootG`; until S5 `bootstrapAtR_of_crash`). `sorry`: the received-snapshot window (`i < σ.b`), a
 backend index inside the bootstrap batch (`i < bootLen`) and the backend ahead of the WAL's commit
 (`σ.commit < i`) (see the file header). Retired by T10 / etcd-dist D6 (`notes/etcd-dist-d6.md` §4, T4),
 scheduled after row 3. -/
@@ -71,11 +70,23 @@ theorem NewServer.wp_proofC (hRAt : NewServer.specRAt (GF := GF) (hG := hG)) :
   · isplitr
     · rw [← HρRaft]; iexact Hsrl
     iexact Himg
-  · -- WIP (bootstrap restart S5, 2026-12-03): proved until S5 through `bootstrapAtR_of_crash`, gone since the
-    -- crash contract takes the files as `srvFilesRTA` at a named area with the area's share (G1/G2), which the
-    -- graceful image `srvDiskImageAt` (`srvFilesCH`) does not carry: the crash image must carry them (etcd-grove-03's
-    -- rows), then this case goes through the crash contract directly. `notes/bootstrap-restart-s5.md`, Packet.
-    sorry
+  · have h' := hRAt cfg U γ id ρ ρo E₀ N Φs γn dir m S σ i A D mb M HρRaft HrN Hrule Hnsm Hc0 Hch0
+      Hlog0 Hkcmp Hcbl Hmrb Hmto Hcb Hcmp0 HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc
+      Hdirs Hlbc Hbco Hfnc Hdwd Hbwb
+    ihave #HbootR := bootstrapAtR_of_restart cfg U γ id N dir σ i A D M $$ HbootG
+    icases HcT with ⟨HcT, HsK⟩
+    iapply h' $$ [-HΦ HcT HsK]
+    · iframe
+      iframe %Hγn
+      iframe %Haufit
+      iframe %Hbuq
+      iframe %Hdisk
+      iframe %Hmmap
+      iframe #
+    inext
+    iintro %srv %err Hq
+    iapply HΦ
+    iframe HcT HsK Hq
   · -- WIP (etcd-dist D6 T4): the image not a graceful one; see the file header.
     sorry
 

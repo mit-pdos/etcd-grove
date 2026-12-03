@@ -399,13 +399,18 @@ gives `beExist' = true`, which `Finalize.spec`'s restart arm takes. `Finalize.sp
   (`isCluster`); the caller has it by `srvTermPos_of_cluster.law` (`CIPair.lean`; `0 < bootLen` by
   `srvRaftLogInv_bootLen_pos`).
 - **Threading.** `bootstrapAtR_of_crash` (`NewServerRAt.lean`) is deleted: `bootstrapAtR` (the graceful form,
-  unchanged) gives only `srvFilesCH`, from which neither `walFilesRT`'s `d.cut = 0` nor the area's share follows. Its
-  one user, `NewServer.wp_proofC` (`Proof/.../NewServerCrash.lean`: WIP, unlinked, already a labeled `sorry`), loses
-  its proved graceful-image case, which now ends in a `sorry` of the same declaration (no new `sorry` declaration;
-  `etc/tcb-baseline.txt` unchanged). `NewServer.specC`'s statement is unchanged; its image row (`srvCrashImageAt`'s
-  `srvFilesCH`) no longer feeds the contract: **etcd-grove-03's crash image must give `srvFilesRTA … a ∗ (∃ qp,
-  walAreaHeld a qp)`** (with `M = ∅` and `D ≠ ∅` in the window, as before), and `wp_proofC` then supplies
-  `srvTermPos` (`srvTermPos_of_cluster.law`) and `snapOpensOk` (case 2).
+  unchanged) gives only `srvFilesCH`, from which neither `walFilesRT`'s `d.cut = 0` nor the area's share follows.
+  `NewServer.specC`'s image row (`srvCrashImageAt`'s `srvFilesCH`) no longer feeds the crash contract:
+  **etcd-grove-03's crash image must give `srvFilesRTA … a ∗ (∃ qp, walAreaHeld a qp)`** (with `M = ∅` and `D ≠ ∅` in
+  the window, as before), and `wp_proofC` then supplies `srvTermPos` (`srvTermPos_of_cluster.law`) and `snapOpensOk`
+  (case 2).
+- **`NewServer.specC` gains the graceful contract** (the coordinator's decision, same day, restoring
+  `NewServer.wp_proofC`'s graceful-image case, which the deletion had left in a `sorry`). Before: `{{ … ∗ "#HbootC" ∷
+  bootstrapCrashContract cfg U γ id N dir ∗ "#Hzlg" ∷ … }}`. After: `{{ … ∗ "#HbootC" ∷ bootstrapCrashContract cfg U γ
+  id N dir ∗ "#HbootG" ∷ bootstrapRestartContract cfg U γ id N dir ∗ "#Hzlg" ∷ … }}`. The graceful-image case is
+  `bootstrapAtR_of_restart` of `#HbootG` (the proof as before otherwise); only the non-graceful case is the WIP
+  `sorry`. The caller provides the graceful contract as the graceful restart's callers do (today from the axiom
+  `bootstrap.wp_proofRestart`; later from the same core proof).
 - **The S4-A callees stay at `walFilesR`** (not weakened to `walFilesRT`): on a torn incarnation
   `ValidSnapshotEntries`'s post is any list, so `recoverSnapshot` may take the recovery branch at a pair above the
   backend's index with no `.snap.db` held. The torn case is not harmless there; (W) (VSE's strengthened torn post)
@@ -413,7 +418,7 @@ gives `beExist' = true`, which `Finalize.spec`'s restart arm takes. `Finalize.sp
 
 ## Handoff (2026-12-03, second session, end)
 
-**Head** `s5-bootstrap/2026-12-02` (see `git log`; last commit names "crash contract restated"). VM builds: the
+**Head** `s5-bootstrap/2026-12-02` (see `git log`; last commit names "wp_proofC graceful case restored"). VM builds: the
 changed modules and every leaf of `InvCrashImage`/`ImageNonEmpty` (`etc/importers.py --leaves`), exit 0;
 tier-check and bounds-check pass.
 
@@ -442,9 +447,30 @@ steps whose resources the restated crash contract does not hold and whose additi
 The other steps (14, 16, 19, 20, 22-27, 28) have their specs or `?` laws: step 20's `beExist` is
 `imageRestAt_ne_empty` (case 1) and `D ≠ ∅` (case 2); step 28's freshness is `M = ∅`.
 
+**Decisions of 2026-12-03 (the coordinator, after the above) and what the first of them meets.** Decided: the crash
+contract gains a restart-area conjunct (`srvRestartDirs …`: the data, member and snapshot directories' resources) and
+the `snapDirInvH` handle as another conjunct; `bootstrapSnapshot.spec` gains its restart arm (folded); `wal.Exist` and
+`wal.Unsaved` become `?` entries of the server Link; the torn arm an explicit hypothesis of the core lemma. **Found
+before adding them (reported, not done): the snapshot directory's `.touch` claim cannot be in `srvRestartDirs`.**
+`bootstrapSnapshot`'s restart arm starts with `TouchDirAll(cfg.SnapDir())` (`bootstrap.go:247`; on error `Fatal`),
+whose spec (`TouchDirAll.specExisting`) takes the whole claim on the directory's name `.touch`. In the restart's image
+that claim is inside the snapshot directory's invariant: `snapDirInvK` keeps `snap.snapDirOwn`
+(`snap/Defs.lean:185`), `osNames J (.except snapDirNames) (own 1)`, and `snapDirNames` (`db` and the
+`<16 hex>.snap.db` names) does not contain `.touch`. So, as with G3's `RemoveMatchFile`, no separate conjunct can
+own it. Options: (i) widen G3's `?` law to the snapshot directory's whole restart prefix (`TouchDirAll(SnapDir)` and
+the three `RemoveMatchFile`s over `snapDirInvH`, one law), or add a second named `?` law for `TouchDirAll(SnapDir)`
+over the handle (true of Go: the probe writes and removes `.touch`, a name no holder of the invariant reads; F1's
+shared-mode `os.Remove` and a shared-mode `WriteFile` would discharge it); (ii) carve `.touch` out of `snapDirOwn`
+(`.except (".touch" :: snapDirNames)`) and give it to `srvRestartDirs`: a change of snap's sealed invariant and of
+the first start's `bootstrapSnapshot` post. The data and member directories' `.touch` claims are unclaimed elsewhere
+and fit `srvRestartDirs` as planned (a predicate like `bootFs.memberProbe` with `osAboveInv`, which `TouchDirAll`
+gives back on success). A coverage note for the crash image's producer: a crash between `IsDirWriteable`'s
+`WriteFile` and `Remove` leaves a `.touch` file, which `srvRestartDirs`' "`.touch` names nothing" excludes (as
+`bootFs.memberProbe`'s docstring says of the first start).
+
 **What's left, in order:**
-1. Decide the restart directories' resource (obligations 1, 2, 5: a contract conjunct and a crash-image row) and
-   the `?` entries for `wal.Exist`/`Unsaved` (obligation 3). Then `bootstrapSnapshot`'s restart arm (folded into its
+1. Decide the snapshot directory's `.touch` (options (i)/(ii) above); the rest of obligations 1-3, 5 is decided.
+   Then `srvRestartDirs` and the `snapDirInvH` conjunct (before/after in the Packet), `bootstrapSnapshot`'s restart arm (folded into its
    one spec), and the core `haveWAL` proof over `walFilesR` (the new storage key's freshness a premise), adding the
    `?` laws to `etc/link-lean-first-server.txt` as used (`python3 etc/gen-link.py --server`).
 2. The torn arm: (W) (VSE's canonical torn post: snapshot records of the synced history; W1's `Typ89`; the post
@@ -452,8 +478,8 @@ The other steps (14, 16, 19, 20, 22-27, 28) have their specs or `?` laws: step 2
    dangling arm into `recoverSnapshot`/`bootstrapBackend`; `openWALFromSnapshot`'s `Fatal` by `walFilesSnapT`'s torn
    disjunct). Then the crash contract from `walFilesRT`, and `bootstrapCrashContract.law` retired (delete the
    `abbrev`).
-3. etcd-grove-03's side: the crash image's files row `srvFilesRTA … a ∗ (∃ qp, walAreaHeld a qp)`, and
-   `NewServer.wp_proofC`'s graceful-image case through the crash contract directly.
+3. etcd-grove-03's side: the crash image's files row `srvFilesRTA … a ∗ (∃ qp, walAreaHeld a qp)` (the graceful-image
+   case of `NewServer.wp_proofC` goes through `specC`'s `#HbootG`, restored).
 4. Later, AR-11's excluded cases (not started): `i < bootLen ≤ σ.commit` (the backend's prefix membership) and
    `σ.commit < bootLen` (Go's first-start branch after `wal.Discard`).
 5. etcd-grove-03's third case (below), F1 (discharges G3's `?`), AR-10 graceful (the `memStorMeta`-return route),
