@@ -25,8 +25,10 @@ This first version has what `walpb.Record`'s methods use (the mode `any`) and th
 general case is stated in; the modes' ghost state (an `excl` level's points-to, a `frozen` level's
 invariant) comes with the first type with message fields. The generic, persistent form of `frozen`
 reached by sizing (`pbCacheFresh`, `PbCacheFresh.lean`: every level fresh for good once `proto.Size`
-has walked it) and the specs over it (`proto.SizePbFresh`, `proto.MarshalAppendCachedPb`, `proto.MarshalCachedPb`) are a draft
-for review (branch `pb37-cached`, design (B), 2026-12-02).
+has walked it) and the specs over it (`proto.SizePbFresh`, `proto.MarshalAppendCachedPb`, `proto.MarshalCachedPb`) are
+design (B), 2026-12-02; theorems since 2026-12-03, `pbCacheFresh` a definition over `PbCodecOk`'s witness. The
+first per-level ghost state is `walpb.Record`'s (`recCacheSt`, `walpb/PbRecord.lean`): a monotone flag in the
+hidden-field invariant, set to the size by a recomputing `PbModelSize`, with the frozen fields that fix it.
 -/
 module
 

@@ -22,10 +22,13 @@ entry point's contract with the model's composition (`modelMarshal`, `modelUnmar
 evidence that the generated methods agree with protobuf-go is the model's (`model.go`'s header:
 `models/internal/pbgenrand`, the per-package generated tests, `models/internal/pbmodeltest`), and
 that the instance's encoder is protobuf-go's is the instance's (`enc_ok`, its vectors). The size-cache
-witness `fresh` is the one point not restated from an axiom. **It cannot be defined over the
-instances' `roC`**, whose invariants (raft's `pbMsg`, `snapHidden`, QuePaxa's `cbHidden`) leave each
-`sizeCache` unconstrained: a GooseLang term that opened one and stored a wrong nested cache would refute
-the cached append's `err = nil`. The conjunct is true of every program whose only stores to a
+witness `fresh` (with its contract `PbFreshOk`: persistent, the cached `PbModelSize(true)` the size, the
+cached append the encoding) is restated from the three cached axioms it replaced (`proto.SizePbFresh`,
+`MarshalAppendCachedPb`, `MarshalCachedPb`, theorems since 2026-12-03). At `walpb.Record` it is defined
+(`recFresh`, a flag in `recHidden`'s invariant). **It cannot be defined over the other instances' `roC`
+yet**, whose invariants (raft's `pbMsg`, `snapHidden`, QuePaxa's `cbHidden`) leave each `sizeCache`
+unconstrained: a GooseLang term that opened one and stored a wrong nested cache would refute the cached
+append's `err = nil`. The conjunct is true of every program whose only stores to a
 `sizeCache` are the generated `PbModelSize`'s, reached through the shapes `PbCacheFresh.lean` lists
 (its global argument: a `PbModelSize(false)` refreshes every level of a frozen message, which then
 stays fresh), kept by `etc/cachedsize-check.py`: `sizeCache` is unexported, and in the translations
@@ -36,9 +39,10 @@ hidden-field invariant (review of 2026-12-03, F1: `/shared/tmp/zeldovich-proving
 `walpb.Record`'s registered instance from its methods' proved specs, without this axiom.
 
 **Retirement (S5).** Once every registered type's `PbCodecOk` is proved (S3d: one theorem per type,
-from its methods' proofs, as `walpb.Record`'s; at a type with message fields, `Message`, `walpb.Snapshot`,
-`ClientBatch`, only after its `roC`'s invariant gains per-level cache ghost state, a refresh witness, since
-`fresh` cannot be built over today's: F1 above), `pbModelOf` becomes a definition (a match on the Go
+from its methods' proofs, as `walpb.Record`'s; at every other type only after its `roC`'s invariant gains
+per-level cache ghost state, a refresh witness with what fixes the level's size, as `recHidden`'s: the cached
+`PbModelSize(true)` reads even a type's top level; `notes/decisions.md`, "protobuf-go's size cache:
+`pbCacheFresh` defined", for the design and why raft's `pbMsg` needs a per-type carrier), `pbModelOf` becomes a definition (a match on the Go
 type over the proved instances), each registration `rfl`, and `pbRegistryOk` a theorem by cases.
 -/
 module

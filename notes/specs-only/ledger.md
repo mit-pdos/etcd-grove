@@ -8,6 +8,46 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-03: `PbCodecOk`'s freshness witness is persistent and has a cached-size contract; `pbCacheFresh` defined over it (#37 S3/S5, helper pb37-h-cacheghost)
+
+- **Spec.** `Proof/google_golang_org/protobuf/proto/PbCodecOk.lean` (`PbCodecOk`, the content of the interim
+  axiom `pbRegistryOk`; proved at `walpb.Record`, `pbRecordC_codecOk`) and `PbCacheFresh.lean` (`pbCacheFresh`,
+  the vocabulary of `proto.SizePbFresh`, `proto.MarshalAppendCachedPb`, `proto.MarshalCachedPb`). No SpecPlan
+  counterpart. The statements of the five proved `proto` theorems over `PbCodecOk` and of the three cached
+  specs are unchanged.
+- **Defect.** The three cached specs were axioms over an `opaque` witness that nothing in Lean defined, so they
+  could not be proved; `PbCodecOk`'s own witness (`∃ fresh`) was not persistent and had no contract for a cached
+  `PbModelSize(true)`, which the model's `UseCachedSize` marshal runs first (`modelMarshal`: the buffer's
+  size), so the cached specs could not be derived from it either.
+- **Evidence.** The proofs of the three cached specs over the model (branch `pb37-cacheghost/2026-12-03`):
+  `wp_modelMarshalCached_pb` (`PbCodecOkWp.lean`) needs the cached size to be the size (a larger value regrows a
+  buffer that fits, contradicting `MarshalAppendCachedPb`'s in-place clause).
+- **Change.** `PbFreshOk I fresh` (new): `fresh` persistent, a cached `PbModelSize(true)` on `roC ∗ fresh` returns
+  the size (below `2^63`), and the cached `PbModelAppend(b, true)` conjunct as before. `PbCodecOk I` := the two
+  type-set facts ∧ `∃ fresh, PbFreshOk I fresh ∧ PbModelSize(false) … ∧ IsInit ∧ IsNil ∧ Unmarshal ∧ Clone`;
+  `PbModelSize(false)`'s post gives the witness under the size bound (`⌜size c < 2^63⌝ -∗ fresh l c`; was
+  unconditional, a `size c ≥ 2^63` message having no fresh cache to give). `pbCacheFresh I l c :=
+  <pers> ∃ fresh, ⌜PbFreshOk I fresh⌝ ∗ fresh l c` (was `<pers> pbCacheFreshRaw`, `opaque`). `pbRegistryOk`
+  claims more (a persistent witness, the cached size); the three axioms it absorbs claimed exactly that.
+- **Decision.** Brief of helper pb37-h-cacheghost (the pb37 lead, on coordinator-E's approval #37 7370794823 of
+  the design #37 7370779391): retire the three cached axioms over `PbCodecOk`. An `opaque` replaced by a
+  definition: a trust change, listed in the helper's report.
+
+## 2026-12-03: `walpb.Record.PbModelSize.spec` leaves the record fresh, and a cached call of a fresh record returns the size (#37 S3/S5, helper pb37-h-cacheghost)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/storage/wal/walpb/Record__PbModelSize.lean` (a theorem). No SpecPlan
+  counterpart.
+- **Defect.** In the cache mode `Any` (`recHidden`'s invariant said nothing of the cache) a cached call returned
+  any value, so `PbCodecOk`'s new cached-size contract (entry above) could not be proved at `walpb.Record`.
+- **Evidence.** `pbRecordC_codecOk` (`PbRecordCodecOk.lean`) over the new `PbCodecOk`.
+- **Change.** `recHidden`'s invariant gains a monotone flag (`recCacheSt`, `PbRecord.lean`: unset, or set to a
+  size `n` with the cache `cacheStore n` and the visible fields frozen at a content of size `n`). The spec takes
+  `fr : Bool` and, when `fr`, `recFresh l c` (the flag set to `recSize c`); the post: `⌜(cached = false ∨ fr =
+  true) → recSize c < 2^63 → sint.Z n = recSize c⌝ ∗ (⌜cached = false ∧ recSize c < 2^63⌝ -∗ recFresh l c)` (was
+  `⌜cached = false → recSize c < 2^63 → sint.Z n = recSize c⌝`). With `fr = false` the pre is the old one and
+  the post stronger; its two callers (`pbRecordC_codecOk`, `proto.modelMarshalCachedRecord`) pass `fr`.
+- **Decision.** Same brief (a strengthening of a method spec; no caller weakened).
+
 ## 2026-12-03: raftpb `ConfChange`'s and `ConfChangeV2`'s `PbModelUnmarshal` failure post gives the message back (#37 S3d, helper pb37-h-s3d-enc)
 
 - **Spec.** `Spec/go_etcd_io/raft/v3/raftpb/ConfChange__PbModelUnmarshal.lean`,

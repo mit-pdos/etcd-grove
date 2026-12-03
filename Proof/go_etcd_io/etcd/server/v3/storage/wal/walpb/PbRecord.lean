@@ -40,6 +40,8 @@ against the Go descriptor, as raftpb's (and `examples/stdlib/walpb`'s `TestRecor
 module
 
 public import Proof.google_golang_org.protobuf.proto.InvProto
+public import Proof.google_golang_org.protobuf.proto.PbCache
+public import Perennial.Ghost.DGhostVar
 public import GeneratedProof.go_etcd_io.etcd.server.v3.storage.wal.walpb
 public import Proof.go_etcd_io.etcd.server.v3.storage.WalPbWire
 
@@ -78,20 +80,6 @@ variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
-/-- **The hidden fields of a `*walpb.Record`** (see the file header): `state` and `sizeCache` in an
-invariant (protobuf-go, and the protobuf model's `PbModelSize`, store the size cache atomically into a
-frozen message: the cache mode `Any` of `PbCache.lean`), the unknown fields frozen with the other
-fields (read, never written, by `Marshal`; #37 stage S3, 2026-11-23: until then in the invariant too,
-which a non-atomic load of the slice could not open). -/
-def recHidden (l : Loc) (uf : List w8) : IProp GF :=
-  iprop(inv (nroot.@"protobuf") iprop(∃ (st : google_golang_org.protobuf.internal.impl.MessageState)
-      (sc : w32),
-    l.[walpb.Record, go!"state"] ↦ st ∗ l.[walpb.Record, go!"sizeCache"] ↦ sc) ∗
-    (∃ us : GoSlice, l.[walpb.Record, go!"unknownFields"] ↦□ us ∗ us ↦*□ uf) ∗ ⌜ufWire recSchema uf⌝)
-
-instance recHidden_persistent (l : Loc) (uf : List w8) : Persistent (recHidden (GF := GF) l uf) := by
-  unfold recHidden; infer_instance
-
 /-- A proto2 optional scalar's cell, frozen: `nil`, or set (possibly to zero). -/
 def recCell {V : Type} [ZeroVal V] [TypedPointsto (GF := GF) V] (p : Loc) : Option V → IProp GF
   | none => iprop(⌜p = null⌝)
@@ -109,6 +97,99 @@ instance recCell_persistent {V : Type} [ZeroVal V] [TypedPointsto (GF := GF) V] 
 instance recBytes_persistent (ds : GoSlice) (o : Option (List w8)) :
     Persistent (recBytes (GF := GF) ds o) := by
   cases o <;> unfold recBytes <;> infer_instance
+
+/-- **The visible fields of a frozen `*walpb.Record` holding `c`'s** (`Type`, `Crc`, `Data`; not the hidden
+fields): what a recomputing `PbModelSize` reads, so what fixes the size its store records
+(`recCacheSt`). -/
+def recFieldsRO (l : Loc) (c : RecC) : IProp GF :=
+  iprop(∃ (pt pc : Loc) (ds : GoSlice),
+    l.[walpb.Record, go!"Type"] ↦□ pt ∗ recCell pt c.typ ∗
+    l.[walpb.Record, go!"Crc"] ↦□ pc ∗ recCell pc c.crc ∗
+    l.[walpb.Record, go!"Data"] ↦□ ds ∗ recBytes ds c.data)
+
+instance recFieldsRO_persistent (l : Loc) (c : RecC) : Persistent (recFieldsRO (GF := GF) l c) := by
+  unfold recFieldsRO; infer_instance
+
+instance recCell_timeless {V : Type} [ZeroVal V] [TypedPointsto (GF := GF) V] (p : Loc)
+    (o : Option V) : Timeless (recCell (GF := GF) p o) := by
+  cases o <;> unfold recCell <;> infer_instance
+
+instance recBytes_timeless (ds : GoSlice) (o : Option (List w8)) :
+    Timeless (recBytes (GF := GF) ds o) := by
+  cases o <;> unfold recBytes <;> infer_instance
+
+instance recFieldsRO_timeless (l : Loc) (c : RecC) : Timeless (recFieldsRO (GF := GF) l c) := by
+  unfold recFieldsRO; infer_instance
+
+/-- **The size cache's ghost state** (`notes/decisions.md`, "protobuf-go's size cache: `pbCacheFresh`
+defined"): a monotone flag `γ`, unset (`none`, owned by the invariant) until a recomputing `PbModelSize`
+of the frozen record sets it to the size `n` it stored (`some n`, persistent); from then on the cache
+holds `cacheStore n` and the record's visible fields are frozen at a content of size `n` (below
+`2^63`) with the record's unknown fields `uf`, which every later store agrees with (`recFieldsRO_agree`). -/
+def recCacheSt (l : Loc) (uf : List w8) (γ : GName) (sc : w32) : Option Nat → IProp GF
+  | none => iprop(dghostVar γ (DFrac.own 1) (none : Option Nat))
+  | some n => iprop(dghostVar γ DFrac.discard (some n) ∗ ⌜sc = cacheStore n⌝ ∗
+      ∃ c, recFieldsRO l c ∗ ⌜c.uf = uf ∧ recSize c = n ∧ n < 2 ^ 63⌝)
+
+instance recCacheSt_timeless (l : Loc) (uf : List w8) (γ : GName) (sc : w32) (o : Option Nat) :
+    Timeless (recCacheSt (GF := GF) l uf γ sc o) := by
+  cases o
+  · simp only [recCacheSt]; infer_instance
+  · simp only [recCacheSt]; infer_instance
+
+/-- **The invariant of a `*walpb.Record`'s runtime-written hidden fields** (`state`, `sizeCache`), with
+the size cache's flag `γ`. -/
+def recCacheInv (l : Loc) (uf : List w8) (γ : GName) : IProp GF :=
+  iprop(inv (nroot.@"protobuf") iprop(∃ (st : google_golang_org.protobuf.internal.impl.MessageState)
+      (sc : w32) (o : Option Nat),
+    l.[walpb.Record, go!"state"] ↦ st ∗ l.[walpb.Record, go!"sizeCache"] ↦ sc ∗ recCacheSt l uf γ sc o))
+
+instance recCacheInv_persistent (l : Loc) (uf : List w8) (γ : GName) :
+    Persistent (recCacheInv (GF := GF) l uf γ) := by
+  unfold recCacheInv; infer_instance
+
+/-- **The hidden fields of a `*walpb.Record`** (see the file header): `state` and `sizeCache` in an
+invariant with the size cache's flag (`recCacheInv`: protobuf-go, and the protobuf model's `PbModelSize`,
+store the size cache atomically into a frozen message), the unknown fields frozen with the other
+fields (read, never written, by `Marshal`; #37 stage S3, 2026-11-23: until then in the invariant too,
+which a non-atomic load of the slice could not open). (Until 2026-12-03 the invariant said nothing of the
+cache: the cache mode `Any` of `PbCache.lean`.) -/
+def recHidden (l : Loc) (uf : List w8) : IProp GF :=
+  iprop((∃ γ, recCacheInv l uf γ) ∗
+    (∃ us : GoSlice, l.[walpb.Record, go!"unknownFields"] ↦□ us ∗ us ↦*□ uf) ∗ ⌜ufWire recSchema uf⌝)
+
+instance recHidden_persistent (l : Loc) (uf : List w8) : Persistent (recHidden (GF := GF) l uf) := by
+  unfold recHidden recCacheInv; infer_instance
+
+/-- **The record's size cache is fresh, for good** (`walpb.Record`'s `PbCodecOk` witness, persistent):
+its flag is set to `c`'s size, so the cache holds `cacheStore (recSize c)` now and in every later state.
+Left by a recomputing `PbModelSize` of the frozen record (`Record__PbModelSize.lean`). -/
+def recFresh (l : Loc) (c : RecC) : IProp GF :=
+  iprop(∃ γ, recCacheInv l c.uf γ ∗ dghostVar γ DFrac.discard (some (recSize c)))
+
+instance recFresh_persistent (l : Loc) (c : RecC) : Persistent (recFresh (GF := GF) l c) := by
+  unfold recFresh recCacheInv; infer_instance
+
+/-- **Allocating the hidden fields' invariant**, the flag unset (at freezing). -/
+theorem recCacheInv_alloc (l : Loc) (uf : List w8) (st : google_golang_org.protobuf.internal.impl.MessageState)
+    (sc : w32) (E : CoPset) :
+    ⊢ (l.[walpb.Record, go!"state"] ↦ st : IProp GF) -∗ l.[walpb.Record, go!"sizeCache"] ↦ sc -∗
+      |={E}=> ∃ γ, recCacheInv l uf γ := by
+  iintro Hst Hsc
+  imod dghostVar_alloc (GF := GF) (none : Option Nat) with ⟨%γ, Hγ⟩
+  imod inv_alloc (nroot.@"protobuf") E (iprop(∃ (st : google_golang_org.protobuf.internal.impl.MessageState)
+      (sc : w32) (o : Option Nat),
+    l.[walpb.Record, go!"state"] ↦ st ∗ l.[walpb.Record, go!"sizeCache"] ↦ sc ∗
+      recCacheSt l uf γ sc o)) $$ [Hst Hsc Hγ] with #Hinv
+  · inext
+    iexists st, sc, none
+    iframe
+    simp only [recCacheSt]
+    iexact Hγ
+  imodintro
+  iexists γ
+  unfold recCacheInv
+  iexact Hinv
 
 /-- **A `*walpb.Record` at `l` holding exactly `c`**, its fields at `dq`. -/
 def recPtsCC (l : Loc) (dq : DFrac) (c : RecC) : IProp GF :=
@@ -143,6 +224,190 @@ theorem recRoC_uf (l : Loc) (c : RecC) : recRoC (GF := GF) l c ⊢ ⌜ufWire rec
   unfold recRoC recPtsCC recHidden
   iintro ⟨%pt, %pc, %ds, -, -, -, -, -, -, -, -, -, %Hu⟩
   ipureintro; exact Hu
+
+/-- A frozen record's visible fields. -/
+theorem recRoC_fields (l : Loc) (c : RecC) : recRoC (GF := GF) l c ⊢ recFieldsRO l c := by
+  unfold recRoC recPtsCC recFieldsRO
+  iintro ⟨%pt, %pc, %ds, -, #HT, #HTc, #HC, #HCc, #HD, #HDc, -⟩
+  iexists pt, pc, ds
+  iframe #
+
+theorem recCell_agree {V : Type} [ZeroVal V] [TypedPointsto (GF := GF) V] (p : Loc)
+    (o1 o2 : Option V) : recCell (GF := GF) p o1 ⊢ recCell p o2 -∗ ⌜o1 = o2⌝ := by
+  cases o1 <;> cases o2 <;> unfold recCell
+  · iintro _ _; ipureintro; rfl
+  · iintro %h H
+    ihave %hn := typedPointsto_not_null _ _ _ $$ H
+    exact absurd h hn
+  · iintro H %h
+    ihave %hn := typedPointsto_not_null _ _ _ $$ H
+    exact absurd h hn
+  · iintro H1 H2
+    ihave %h := typedPointsto_agree_wand _ _ _ _ _ $$ H1 H2
+    ipureintro; rw [h]
+
+theorem recBytes_agree (ds : GoSlice) (o1 o2 : Option (List w8)) :
+    recBytes (GF := GF) ds o1 ⊢ recBytes ds o2 -∗ ⌜o1 = o2⌝ := by
+  cases o1 <;> cases o2 <;> unfold recBytes
+  · iintro _ _; ipureintro; rfl
+  · iintro %h ⟨%h', -⟩
+    exact absurd h h'
+  · iintro ⟨%h', -⟩ %h
+    exact absurd h h'
+  · iintro ⟨-, H1⟩ ⟨-, H2⟩
+    ihave %h := ownSlice_agree _ _ _ _ _ $$ H1 H2
+    ipureintro; rw [h]
+
+/-- **Two frozen views of a record's visible fields agree** (the frozen fields fix the size a
+recomputation stores: `recCacheSt`). -/
+theorem recFieldsRO_agree (l : Loc) (c1 c2 : RecC) :
+    recFieldsRO (GF := GF) l c1 ⊢ recFieldsRO l c2 -∗
+      ⌜c1.typ = c2.typ ∧ c1.crc = c2.crc ∧ c1.data = c2.data⌝ := by
+  unfold recFieldsRO
+  iintro ⟨%pt, %pc, %ds, HT, HTc, HC, HCc, HD, HDc⟩ ⟨%pt', %pc', %ds', HT', HTc', HC', HCc', HD', HDc'⟩
+  ihave %h1 := typedPointsto_agree_wand _ _ _ _ _ $$ HT HT'
+  ihave %h2 := typedPointsto_agree_wand _ _ _ _ _ $$ HC HC'
+  ihave %h3 := typedPointsto_agree_wand _ _ _ _ _ $$ HD HD'
+  subst h1 h2 h3
+  ihave %e1 := recCell_agree _ _ _ $$ HTc HTc'
+  ihave %e2 := recCell_agree _ _ _ $$ HCc HCc'
+  ihave %e3 := recBytes_agree _ _ _ $$ HDc HDc'
+  ipureintro; exact ⟨e1, e2, e3⟩
+
+theorem recSize_congr (c1 c2 : RecC) (h : c1.typ = c2.typ ∧ c1.crc = c2.crc ∧ c1.data = c2.data)
+    (hu : c1.uf = c2.uf) : recSize c1 = recSize c2 := by
+  obtain ⟨h1, h2, h3⟩ := h
+  unfold recSize
+  rw [h1, h2, h3, hu]
+
+/-- **The invariant a size call uses**: the caller's witness's when it holds one (`fr`), with the flag
+set to the size, else the frozen record's own. -/
+theorem recFresh_opt (l : Loc) (c : RecC) (fr : Bool) :
+    recRoC (GF := GF) l c ⊢ (if fr then recFresh l c else iprop(True)) -∗
+      ∃ γ, recCacheInv l c.uf γ ∗
+        (if fr then dghostVar γ DFrac.discard (some (recSize c)) else iprop(True)) := by
+  cases fr
+  · simp only [Bool.false_eq_true, ↓reduceIte]
+    unfold recRoC recPtsCC recHidden
+    iintro ⟨%pt, %pc, %ds, -, -, -, -, -, -, -, ⟨%γ, #Hinv⟩, -, -⟩ -
+    iexists γ
+    iframe Hinv
+  · simp only [↓reduceIte]
+    unfold recFresh
+    iintro - ⟨%γ, #Hinv, #Hg⟩
+    iexists γ
+    iframe Hinv Hg
+
+/-- **What the flag says of the cache**, to a caller holding the witness: it holds `cacheStore` of the
+size, below `2^63`. -/
+theorem recCacheSt_opt (l : Loc) (uf : List w8) (γ : GName) (sc : w32) (o : Option Nat) (n : Nat)
+    (fr : Bool) :
+    recCacheSt (GF := GF) l uf γ sc o ⊢
+      (if fr then dghostVar γ DFrac.discard (some n) else iprop(True)) -∗
+      recCacheSt l uf γ sc o ∗ ⌜fr = true → sc = cacheStore n ∧ n < 2 ^ 63⌝ := by
+  cases fr
+  · simp only [Bool.false_eq_true, ↓reduceIte]
+    iintro Ho -
+    iframe Ho
+    ipureintro; intro h; cases h
+  · simp only [↓reduceIte]
+    cases o
+    · simp only [recCacheSt]
+      iintro Ho #Hg
+      ihave %h := dghostVar_agree _ _ _ _ _ $$ Ho Hg
+      cases h
+    · simp only [recCacheSt]
+      iintro ⟨#Ho, %Hsc, #Hc⟩ #Hg
+      ihave %h := dghostVar_agree _ _ _ _ _ $$ Ho Hg
+      cases h
+      icases Hc with ⟨%c', #Hf, %Hc'⟩
+      iframe Ho
+      isplitr
+      · isplitr
+        · ipureintro; exact Hsc
+        iexists c'
+        iframe Hf
+        ipureintro; exact Hc'
+      ipureintro
+      intro _
+      exact ⟨Hsc, Hc'.2.2⟩
+
+/-- **A store by a recomputing size call keeps the flag's claim** (every store into a frozen record's
+cache, `Record__PbModelSize.lean`): a record holding `c`, whose visible fields are frozen, stores `v`,
+which is `cacheStore (recSize c)` when the size fits an `int`. If the flag was set, the frozen fields
+agree with those it recorded, so it was set to this size; if not, it is set now (when the size fits). Either
+way the flag is then the size (`refreshed`). -/
+theorem recCacheSt_store (l : Loc) (uf : List w8) (γ : GName) (sc : w32) (o : Option Nat) (c : RecC)
+    (hu : c.uf = uf) (v : w32) (hv : recSize c < 2 ^ 63 → v = cacheStore (recSize c)) :
+    recCacheSt (GF := GF) l uf γ sc o ⊢ recFieldsRO l c -∗
+      |==> ∃ o', recCacheSt l uf γ v o' ∗
+        (⌜recSize c < 2 ^ 63⌝ -∗ dghostVar γ DFrac.discard (some (recSize c))) := by
+  cases o
+  · simp only [recCacheSt]
+    iintro Ho #Hf
+    by_cases hs : recSize c < 2 ^ 63
+    · imod dghostVar_update (some (recSize c)) γ none $$ Ho with Ho
+      imod dghostVar_persist γ 1 _ $$ Ho with #Ho
+      imodintro
+      iexists some (recSize c)
+      isplitl
+      · dsimp only
+        iframe Ho
+        isplitr
+        · ipureintro; exact hv hs
+        iexists c
+        iframe Hf
+        ipureintro; exact ⟨hu, rfl, hs⟩
+      · iintro _; iexact Ho
+    · imodintro
+      iexists none
+      dsimp only
+      iframe Ho
+      iintro %h
+      exact absurd h hs
+  · rename_i n
+    simp only [recCacheSt]
+    iintro ⟨#Ho, -, ⟨%c', #Hc', %Hc'⟩⟩ #Hf
+    ihave %Ha := recFieldsRO_agree _ _ _ $$ Hc' Hf
+    obtain ⟨hu', hn, hs⟩ := Hc'
+    have he : recSize c = n := by
+      rw [← hn]; exact (recSize_congr c' c Ha (by rw [hu', hu])).symm
+    imodintro
+    iexists some n
+    isplitl
+    · dsimp only
+      iframe Ho
+      isplitr
+      · ipureintro; rw [← he]; exact hv (by omega)
+      iexists c'
+      iframe Hc'
+      ipureintro; exact ⟨hu', hn, hs⟩
+    · iintro _; rw [he]; iexact Ho
+
+/-- Names a size computed by a generated `PbModelSize` (the proofs' `obtain`, before the store). -/
+theorem w64_name_lt {a : Int} {N : w64} (_ : a < sint.Z N) : ∃ M : w64, M = N := ⟨N, rfl⟩
+
+theorem w64_name_nlt {a : Int} {N : w64} (_ : ¬ a < sint.Z N) : ∃ M : w64, M = N := ⟨N, rfl⟩
+
+/-- **The value a generated `PbModelSize` stores is `cacheStore` of the size** it computed (`M`, its
+`int` sum: 0 past `MaxInt32 - 1`, else `int32(M + 1)`), when that sum is the size. -/
+theorem cacheStore_of_sum (M : w64) (n : Nat) (v : w32)
+    (hv : v = W32 0 ∧ sint.Z (W64 2147483646) < sint.Z M ∨
+      v = W32 (sint.Z (M + W64 1)) ∧ ¬ sint.Z (W64 2147483646) < sint.Z M)
+    (hM : sint.Z M = n) : v = cacheStore n := by
+  unfold cacheStore
+  have e : sint.Z (W64 2147483646) = 2147483646 := by rfl
+  rcases hv with ⟨rfl, h⟩ | ⟨rfl, h⟩
+  · rw [hM, e] at h
+    have hgt : n > 2147483646 := by omega
+    simp only [hgt, ↓reduceIte]
+  · rw [e] at h
+    have hgt : ¬ n > 2147483646 := by omega
+    simp only [hgt, ↓reduceIte]
+    have h1 : sint.Z (M + W64 1) = sint.Z M + 1 := by word
+    rw [h1, hM]
+    push_cast
+    rfl
 
 /-- **The store of a record** (`Store.lean`): each scalar `nil` if zero, `Data` `nil` if empty. -/
 def recTree (r : WalRec) : VTree :=

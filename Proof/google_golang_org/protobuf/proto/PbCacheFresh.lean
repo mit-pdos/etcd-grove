@@ -1,17 +1,27 @@
 /-
-**The size-cache freshness witness of a frozen message** (#37 S3; DRAFT for review, branch
-`pb37-cached`, design (B), 2026-12-02, reworked after the axiom review
-`/shared/tmp/zeldovich-proving-3/pb37/review-cached/review.md`): the vocabulary of
-`proto.SizePbFresh.spec`, `proto.MarshalAppendCachedPb.spec` and `proto.MarshalCachedPb.spec`. (Design (A), an exclusive owner's
-token, is the branch's first commit; (B)'s first version, a per-instance field `PbModelC.cacheFreshW`,
-its second: unsound, the review's findings 1-2, since an instance could define a witness that `roC`
-implies, or one owning the cache cells `roC`'s invariant already holds.)
+**The size-cache freshness witness of a frozen message** (#37 S3, design (B) of 2026-12-02; a
+definition since 2026-12-03, branch `pb37-cacheghost/2026-12-03`: `notes/decisions.md`, "protobuf-go's
+size cache: `pbCacheFresh` defined"): the vocabulary of `proto.SizePbFresh.spec`,
+`proto.MarshalAppendCachedPb.spec` and `proto.MarshalCachedPb.spec`, all three theorems over the
+registry's law `pbRegistryOk` (`PbRegistry.lean`).
 
-- `pbCacheFresh I l c` (persistent): every level of the frozen message at `l` holding `c` holds
-  `cacheStore` of its size, now and in every later state. **Generic and opaque**: no instance defines
-  it and nothing in Lean says what it is, so no proof can make one; **only `proto.SizePbFresh`'s post
-  introduces it**, and only `proto.MarshalAppendCachedPb` and `proto.MarshalCachedPb` consume it. Its meaning is the Go argument
-  below, trusted with those two axioms.
+- `pbCacheFresh I l c` (persistent): some witness meeting `PbFreshOk I` (`PbCodecOk.lean`: a cached
+  `PbModelSize(true)` of the message returns its size, a cached `PbModelAppend(b, true)` its encoding)
+  holds of `l` and `c`. **Generic**: no instance defines it; it is made only from a witness whose
+  contract is proved (or, at a type whose `PbCodecOk` is not yet proved, claimed by `pbRegistryOk`),
+  so a proof cannot forge it: `PbFreshOk` is the very property a consumer uses. `proto.SizePbFresh`
+  introduces it (from `PbCodecOk`'s `PbModelSize(false)`, which leaves the type's witness);
+  `proto.MarshalAppendCachedPb` and `proto.MarshalCachedPb` consume it. (Until 2026-12-03 the `<pers>`
+  form of an `opaque pbCacheFreshRaw` that nothing in Lean defined, trusted with the three axioms;
+  `PbCodecOk`'s witness was not persistent and had no `PbModelSize(true)` contract.)
+
+At a registered type whose `PbCodecOk` is proved, the witness is the type's own ghost state:
+`walpb.Record`'s `recFresh` (`walpb/PbRecord.lean`: the record's level `refreshed`, a monotone flag
+in its hidden-field invariant `recHidden`, which ties the cache to the frozen fields' size once a
+recomputing `PbModelSize` has set it). At the other registered types it is what `pbRegistryOk`
+claims exists, true of Go by the argument below; per-level flags in raft's `pbMsg`, `snapHidden` and
+QuePaxa's `cbHidden` make it provable there (`notes/decisions.md`, the same section: the design and
+what is left).
 
 **Why freshness, once reached, is forever (the global argument).** Fix a frozen message and one of its
 levels `L` (any object reachable from it through message fields, possibly shared with other messages).
@@ -89,16 +99,15 @@ refreshed it (`models/internal/pbcachetest`: `TestConcurrentDefaultMarshalOverSt
 `TestCachedSizeConcurrentStaleExcluded`; the review's `cx/cx_test.go`: a cached `MarshalAppend` of a
 `raftpb.Message` sized, written, then frozen panics with a size mismatch).
 
-**Why opaque, not a field of the instance or ghost state in `roC`**: the review's findings 1-2. Any
-witness an instance could define over today's `roC` is either implied by `roC` (then the cached marshal
-runs on `roC` alone: the counterexample) or owns the cache cells `roC`'s invariants already hold (then
-`SizePbFresh`'s post is `False`). Ghost state in `pbMsg`/`recHidden`/... (a per-level "refreshed"
-witness) is S3c's job, when the two axioms become theorems; until then the opaque predicate keeps the
-data/encoder split (`InvProto.lean`) as it was.
+**Why an existential over `PbFreshOk`, not an instance's field** (the first review's findings 1-2,
+`/shared/tmp/zeldovich-proving-3/pb37/review-cached/review.md`): a witness an instance could define
+freely could be implied by `roC` (the cached marshal then runs on `roC` alone: the counterexample at
+`raftpb.Message`). Here the witness carries its contract: a predicate is a witness only if the cached
+size and append hold under it, so `roC` alone yields one only at a type where they hold on `roC` alone.
 -/
 module
 
-public import Proof.google_golang_org.protobuf.proto.InvProto
+public import Proof.google_golang_org.protobuf.proto.PbCodecOk
 public import Proof.google_golang_org.protobuf.proto.PbCache
 
 @[expose] public section
@@ -116,22 +125,27 @@ variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
-/-- **The raw witness** (opaque: see the file header; `pbCacheFresh` is its persistent form). Its
-binders are explicit, as `pbModelOf`'s, so that it is one constant per heap and type. -/
-opaque pbCacheFreshRaw {hlc : HasLC} (GF : BundledGFunctors) [GooseExts] [GooseSemantics]
-    [GooseInterp] [GoGlobalContext] [hG : HeapGS hlc GF] [go.Semantics]
-    (I : PbTypeC GF) (l : Loc) (c : I.data.C) : IProp GF :=
-  iprop(False)
-
-/-- **Every level of the frozen message at `l` holding `c` is fresh, for good** (see the file header):
-introduced only by `proto.SizePbFresh`, consumed by `proto.MarshalAppendCachedPb` and
+/-- **Some witness meeting `PbFreshOk I` holds of the message at `l` holding `c`** (see the file
+header): introduced by `proto.SizePbFresh`, consumed by `proto.MarshalAppendCachedPb` and
 `proto.MarshalCachedPb`. -/
 def pbCacheFresh (I : PbTypeC GF) (l : Loc) (c : I.data.C) : IProp GF :=
-  iprop(<pers> pbCacheFreshRaw GF I l c)
+  iprop(<pers> ∃ fresh : Loc → I.data.C → IProp GF, ⌜PbFreshOk I fresh⌝ ∗ fresh l c)
 
 instance pbCacheFresh_persistent (I : PbTypeC GF) (l : Loc) (c : I.data.C) :
     Persistent (pbCacheFresh I l c) := by
   unfold pbCacheFresh; infer_instance
+
+/-- A witness meeting `PbFreshOk` makes `pbCacheFresh`. -/
+theorem pbCacheFresh_intro (I : PbTypeC GF) (fresh : Loc → I.data.C → IProp GF)
+    (hf : PbFreshOk I fresh) (l : Loc) (c : I.data.C) :
+    fresh l c ⊢ pbCacheFresh I l c := by
+  haveI := hf.1 l c
+  iintro #H
+  unfold pbCacheFresh
+  imodintro
+  iexists fresh
+  iframe H
+  ipureintro; exact hf
 
 end defs
 

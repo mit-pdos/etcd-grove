@@ -51,9 +51,10 @@ at their wire content:
   a registration does not equate models across ghost heaps; one registration axiom per instance,
   of the exact shape `pbModelOf GF X.ty = some x`. **A registered instance's `roC` freezes every level** (every object
   reachable through message fields, its fields and slices `↦□`: nothing can change what `Marshal` reads
-  there), reviewed with the registration: the size-cache freshness witness's axioms
-  (`proto.SizePbFresh`, `proto.MarshalAppendCachedPb`, `proto.MarshalCachedPb`; `PbCacheFresh.lean`)
-  are false at a type whose `roC` leaves a level writable. The specs at a registered type
+  there), reviewed with the registration: the size-cache freshness witness `pbRegistryOk` claims
+  (`PbCodecOk`'s `PbFreshOk`, through which `proto.SizePbFresh`, `proto.MarshalAppendCachedPb` and
+  `proto.MarshalCachedPb` are proved; `PbCacheFresh.lean`) is false at a type whose `roC` leaves a level
+  writable. The specs at a registered type
   (`proto.UnmarshalPb.spec`, ...) quantify the registered pair only under the registration premise
   (`∀ I, pbModelOf GF I.data.ty = some I → …`): a caller never passes a model of its own.
 - **`PbModelC.Sat`**: the decoded model `dec` is satisfiable by the generic store (`Store.lean`) of
