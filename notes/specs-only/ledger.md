@@ -8,6 +8,26 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-03: raftpb `ConfState.PbModelSize` leaves a frozen conf state fresh, and a cached call of a fresh one returns the size (#37 S5, helper pb37-h-snapcar)
+
+- **Spec.** `Spec/go_etcd_io/raft/v3/raftpb/ConfState__PbModelSize.lean` (a theorem, linked in raft's and the WAL's
+  `Link`; called by raft's `SnapshotMetadata.PbModelSize`/`PbModelAppend` and walpb's `Snapshot.PbModelSize`/
+  `PbModelAppend`). No SpecPlan counterpart.
+- **Defect.** `ConfState`'s carrier was `False` (the size cache's flag never set: the cache mode `Any`), so a cached call
+  returned any value: `PbCodecOk` at walpb's registered `pbSnapC` (`PbFreshOk`'s cached size and append of a fresh
+  snapshot, which read the nested conf state's cache when the snapshot's own reads 0) could not be proved.
+- **Evidence.** `pbSnapC_codecOk` (`walpb/PbSnapshotCodecOk.lean`) over `PbCodecOk`.
+- **Change.** `ConfState`'s carrier is real (`pbLevelCells_confState`, `PbLevelCells.lean`: its four lists,
+  `AutoLeave`'s presence and its unknown fields frozen, `csFieldCells`, at size `csSize`; `CSC`, `csSize`,
+  `repW64Size`, `optBoolSize` moved there from `PbContent.lean`, names unchanged). A flat type: no restriction on the
+  cached call. `ConfState.PbModelSize.spec` takes `fr : Bool` and, when `fr`, `csFresh l c` (`pbFresh`, the flag set to
+  `csSize c`); post `csPtsCC l dq c al ∗ ⌜(cached = false ∨ fr = true) → csSize c < 2^63 → sint.Z n = csSize c⌝ ∗
+  (⌜cached = false ∧ dq = DFrac.discard ∧ csSize c < 2^63⌝ -∗ csFresh l c)` (was `csPtsCC l dq c al ∗ ⌜cached = false →
+  csSize c < 2^63 → sint.Z n = csSize c⌝`), as `ConfChangeSingle.PbModelSize.spec`. With `fr = false` the pre is the
+  old one and the post stronger; its four callers pass `fr = false` (walpb's `Snapshot` methods `fr` of their own
+  witness, entry above).
+- **Decision.** Brief of helper pb37-h-snapcar (the pb37 lead): strengthening a method spec, no caller weakened.
+
 ## 2026-12-03: walpb's `snapHidden` becomes raft's `pbMsg walpb.Snapshot` (the unknown fields frozen beside the invariant), so `walpb.Snapshot`'s encoder methods can be specified (#37 S3d, helper pb37-h-snaphid)
 
 - **Spec.** `Proof/go_etcd_io/etcd/server/v3/storage/wal/walpb/PbSnapshot.lean` (`snapHidden`, inside `walSnapRoC`,
