@@ -3,10 +3,9 @@
 `pbRegistryOk` claims of every registered type (`PbCodecOk.lean`), proved at `pbSnapC` (`PbSnapshot.lean`)
 from its generated methods' proved specs (`walpb/Snapshot__PbModel*.lean`), as `walpb.Record`'s
 (`pbRecordC_codecOk`) and `raftpb.HardState`'s (`pbHsC_codecOk`); the first registered type with a message
-field. The size-cache witness is `snapCodecFresh`: `snapFresh` (the flag of the snapshot's `pbMsg` invariant set to its size,
+field. The size-cache witness is `snapFresh` (the flag of the snapshot's `pbMsg` invariant set to its size,
 and its conf state's to the conf state's, left by the uncached `PbModelSize`; the carriers
-`pbLevelCells_walSnapshot` and raft's `pbLevelCells_confState`), with `sync/atomic`'s initialization
-(a cached append reads the conf state's cache atomically); the decoded snapshot's size bound is
+`pbLevelCells_walSnapshot` and raft's `pbLevelCells_confState`); the decoded snapshot's size bound is
 `wsnapDecodeC_size` (at most twice its bytes, `PbSnapshotDecSize.lean`); the round trip
 `wsnapDecodeC_snapEnc` (`PbSnapshotDecCore.lean`). Closed over the linked method proofs (the WAL's `Link`) in
 `PbSnapshotCodecOkLinked.lean`.
@@ -60,17 +59,6 @@ theorem wsnapDecodeC_levels {bs : List w8} {c : WalSnapC} (h : wsnapDecodeC bs =
     · exact hu
     · exact hcu w hc
 
-/-- **`PbCodecOk`'s witness at `pbSnapC`**: the snapshot fresh (`snapFresh`), and `sync/atomic`
-initialized. A cached `PbModelAppend` of a snapshot reads its conf state's size cache (an atomic load), and
-`PbFreshOk`'s append takes no package's initialization; the uncached `PbModelSize` that leaves the witness
-has it. -/
-def snapCodecFresh (l : Loc) (c : WalSnapC) : IProp GF :=
-  iprop(snapFresh l c ∗ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic)
-
-instance snapCodecFresh_persistent (l : Loc) (c : WalSnapC) :
-    Persistent (snapCodecFresh (GF := GF) l c) := by
-  unfold snapCodecFresh; infer_instance
-
 set_option synthInstance.maxSize 512 in
 set_option synthInstance.maxHeartbeats 200000 in
 /-- **`walpb.Snapshot`'s generated methods meet `PbCodecOk`** (see the file header). -/
@@ -89,13 +77,13 @@ theorem pbSnapC_codecOk
     PbCodecOk (pbSnapC (GF := GF)) := by
   unfold PbCodecOk PbFreshOk
   simp only [pbSnapC_ty, pbSnapC_roC, pbSnapC_blank, pbSnapC_size]
-  refine ⟨by go_type_set, by go_type_set, snapCodecFresh,
-    ⟨fun l c => snapCodecFresh_persistent l c, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨by go_type_set, by go_type_set, snapFresh,
+    ⟨fun l c => snapFresh_persistent l c, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_⟩
   -- PbModelSize(true), fresh: the size
   · intro l (c : WalSnapC) hsz
     wp_start_folded as ⟨#Hro, #Hfr⟩
-    iunfold snapCodecFresh at Hfr
-    icases Hfr with ⟨#Hfr, #Hat⟩
+    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
     wp_apply (wp_Size l c true true (fun _ => rfl)) $$ [$Hat $Hro] as %n ⟨%Hn, -⟩
     · simp only [↓reduceIte]
       iexact Hfr
@@ -104,8 +92,8 @@ theorem pbSnapC_codecOk
   -- PbModelAppend(b, true), fresh: the encoding
   · intro l (c : WalSnapC) b bs _ hlen
     wp_start_folded as ⟨#Hro, #Hfr, Hb, Hcap⟩
-    iunfold snapCodecFresh at Hfr
-    icases Hfr with ⟨#Hfr, #Hat⟩
+    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
     ihave #Hfr' : iprop(if true then snapFresh l c else True) $$ []
     · simp only [↓reduceIte]
       iexact Hfr
@@ -127,8 +115,6 @@ theorem pbSnapC_codecOk
     isplitr
     · ipureintro; exact Hn
     · iintro %h
-      iunfold snapCodecFresh
-      iframe Hat
       iapply Hfr
       ipureintro; first | exact ⟨rfl, h⟩ | exact h
   -- PbModelIsInit()

@@ -68,7 +68,7 @@ theorem wp_modelMarshalCached_owned (I : PbTypeC GF) (O : PbOwned I) (hown : PbO
         List.drop xs.length (List.replicate (sint.nat b.len) (zero_val w8)) = xs := by
       rw [List.length_replicate, ← Hlen.1]; simp
     rw [hx]
-    wp_apply (wp_Append l c nb xs hm (by omega)) $$ [$Hown $Hnb $Hnbcap] as %b' ⟨Hown, Hb', Hcap', -⟩
+    wp_apply (wp_Append l c nb xs hm (by omega)) $$ [$Hat $Hown $Hnb $Hnbcap] as %b' ⟨Hown, Hb', Hcap', -⟩
     (try wp_auto)
     wp_apply (wp_IsInit l c) $$ [$Hown] as %r ⟨Hown, %Hr⟩
     rw [Hr hm]
@@ -83,7 +83,7 @@ theorem wp_modelMarshalCached_owned (I : PbTypeC GF) (O : PbOwned I) (hown : PbO
     word
   · rw [decide_eq_false hg]
     wp_auto
-    wp_apply (wp_Append l c b xs hm (by omega)) $$ [$Hown $Hb $Hcap] as %b' ⟨Hown, Hb', Hcap', Hk⟩
+    wp_apply (wp_Append l c b xs hm (by omega)) $$ [$Hat $Hown $Hb $Hcap] as %b' ⟨Hown, Hb', Hcap', Hk⟩
     ihave %Hlen' := ownSlice_len _ _ _ $$ Hb'
     ihave %Hk := sliceKeep_fit b b' ?_ $$ Hk
     · rw [List.length_append, hel] at Hlen'

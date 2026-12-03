@@ -27,10 +27,10 @@ cached append the encoding) is restated from the three cached axioms it replaced
 `MarshalAppendCachedPb`, `MarshalCachedPb`, theorems since 2026-12-03). At `walpb.Record` it is defined
 (`recFresh`, a flag in `recHidden`'s invariant), and at `raftpb.Entry` and `raftpb.HardState` (`entFresh`,
 `hsFresh`: the flag in raft's `pbMsg`, whose carrier these types have, `PbLevelCells.lean`; `HardState`'s
-since 2026-12-03), and at `walpb.Snapshot` (`snapCodecFresh`: the flag of `snapHidden`, raft's `pbMsg`, and
-its conf state's, with `sync/atomic` initialized; the first type with a message field, its carrier holding
-the conf state's, since 2026-12-03), and at `raftpb.Message` (`msgCodecFresh`: `msgFresh`, the flag of the
-message's `pbMsg` with its recursive carrier and every nested level's, with `sync/atomic` initialized; since
+since 2026-12-03), and at `walpb.Snapshot` (`snapFresh`: the flag of `snapHidden`, raft's `pbMsg`, and
+its conf state's; the first type with a message field, its carrier holding
+the conf state's, since 2026-12-03), and at `raftpb.Message` (`msgFresh`: the flag of the
+message's `pbMsg` with its recursive carrier and every nested level's; since
 2026-12-03, pb37-h-msgcar). **It cannot be defined at the other registered type yet**: QuePaxa's `ClientBatch`
 (`cbHidden`), whose invariant leaves the `sizeCache` unconstrained. The cached
 `PbModelSize(true)` reads the top level's own cache, so even a type with no message field was in this set

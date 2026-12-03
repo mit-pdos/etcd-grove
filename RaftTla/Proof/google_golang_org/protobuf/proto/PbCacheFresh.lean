@@ -25,10 +25,10 @@ At a registered type whose `PbCodecOk` is proved, the witness is the type's own 
 in its hidden-field invariant `recHidden`, which ties the cache to the frozen fields' size once a
 recomputing `PbModelSize` has set it), and `raftpb.Entry`'s `entFresh` (the same flag in raft's `pbMsg`,
 `InvPbCore.lean`, with `Entry`'s carrier, `PbLevelCells.lean`), `raftpb.HardState`'s `hsFresh` (the
-same, with `HardState`'s carrier) and `walpb.Snapshot`'s `snapCodecFresh` (`walpb/PbSnapshotEnc.lean`:
-`snapFresh`, the flag of `snapHidden = pbMsg walpb.Snapshot` with its nested carrier, which holds its
+same, with `HardState`'s carrier) and `walpb.Snapshot`'s `snapFresh` (`walpb/PbSnapshotEnc.lean`:
+the flag of `snapHidden = pbMsg walpb.Snapshot` with its nested carrier, which holds its
 `ConfState`'s carrier, and the conf state's `csFresh`). At `raftpb.Message` (since 2026-12-03,
-pb37-h-msgcar) it is defined too, `msgCodecFresh` (rafthttp's `PbMessageCodecOk.lean`: `msgFresh`, the flag of
+pb37-h-msgcar) it is defined too, `msgFresh` (the flag of
 the message's `pbMsg` with its recursive carrier and every nested level's, entries, snapshot, metadata, conf
 state and responses, `PbMsgEnc.lean`), and meets `PbFreshOk` there (`pbMessageC_codecOk_of`; `Message`'s
 `PbCodecOk` is proved, `pbMessageC_codecOk`, its decoder conjunct too since 2026-12-03, pb37-h-msgdec). At the other registered types (QuePaxa's `ClientBatch`, whose
