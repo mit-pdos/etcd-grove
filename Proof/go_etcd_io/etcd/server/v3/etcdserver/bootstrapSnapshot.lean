@@ -24,6 +24,7 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapSnapDirClean
 public import Spec.strings.ToLower
 public import Perennial.Spec.strings.HasPrefix
 public import Perennial.Spec.strings.HasSuffix
+public import GooseLang.Ext.Fs.TreeSharedRoots
 
 @[expose] public section
 
@@ -224,12 +225,14 @@ theorem bootstrapSnapshot.wp_proof
   simp only [↓reduceIte]
   rcases hfs : backend.theFs GF with _ | ⟨Sx, okx, hasx, nex⟩
   · simp only [bootFs.dirFresh, backend.onFs_none hfs]
-    wp_start as ⟨-, H⟩
+    wp_start as ⟨-, H, -⟩
     iexfalso; iexact H
-  simp only [bootFs.dirFresh, snapFreeAll, backend.fileFree, backend.fileFreeDur, snap.snapDirOwn,
-    backend.onFs_some hfs]
-  wp_start as ⟨#Hzlg, Hdf⟩
-  icases Hdf with ⟨%R, %j, %h, ⟨%hclean, -, %hcur⟩, #Hinv, #Hsh, #Hab, Hp, Hc, Hn⟩
+  simp only [bootFs.dirFresh, bootFs.dataLeft, snapFreeAll, backend.fileFree, backend.fileFreeDur, snap.snapDirOwn,
+    srvRestartDirs, bootFs.restartDir, backend.onFs_some hfs]
+  wp_start as ⟨#Hzlg, Hdf, Hdl⟩
+  icases Hdf with ⟨%R, %j, %h, ⟨%hclean, %hmlen, %hcur⟩, #Hinv, #Hsh, #Hab, Hp, Hc, Hn⟩
+  -- (AR-10 graceful rows, 2026-12-03) the data directory's leftover (`bootFs.dataLeft`)
+  icases Hdl with ⟨%R', %Jd, %dqd, %hJd, ⟨%hdclean, %hdlen, %hdn⟩, #Hsh', Hpd, Hnd⟩
   wp_auto
   ipersist cfg
   ihave #Hcf := cfg
@@ -249,10 +252,20 @@ theorem bootstrapSnapshot.wp_proof
   -- `TouchDirAll(cfg.Logger, cfg.SnapDir())`
   wp_apply (hSnapDir cfg_ptr DFrac.discard cfg.DataDir' Hlen) as #HDD
   · iframe DataDirF
-  imod Fs.osNames_split R j (.except []) [go!"snap"] h CoPset.subseteq_top $$ Hsh Hn with ⟨Hs, -⟩
+  imod Fs.osNames_split R j (.except []) [go!"snap"] h CoPset.subseteq_top $$ Hsh Hn with ⟨Hs, Hn⟩
   have hb : (Fs.NameSet.except []).inter [go!"snap"] = .only [go!"snap"] := by
     simp [Fs.NameSet.inter]
   rw [hb]
+  -- (AR-10 graceful rows, 2026-12-03) the member directory's `.touch`, split off the rest of its names, for its
+  -- `bootFs.restartDir`
+  imod Fs.osNames_split R j ((Fs.NameSet.except []).diff [go!"snap"]) [go!".touch"]
+    (h.restrict j ((Fs.NameSet.except []).diff [go!"snap"])) CoPset.subseteq_top $$ Hsh Hn with ⟨Hmt, -⟩
+  have hb2 : ((Fs.NameSet.except []).diff [go!"snap"]).inter [go!".touch"] = .only [go!".touch"] := by
+    first
+      | decide
+      | simp [Fs.NameSet.inter, Fs.NameSet.diff]
+      | (simp [Fs.NameSet.inter, Fs.NameSet.diff]; decide)
+  rw [hb2]
   wp_apply (hTouch cfg.Logger' R j (config.snapDirOf cfg.DataDir')
       (path.joinModel [cfg.DataDir', go!"member"]) go!"snap" 1 (h.restrict j (.only [go!"snap"]))
       hsd bootSnap.nameOk_snap Hslen (bootSnap.restrictN_none _ _ hcur _)) $$ [Hp Hc Hs]
@@ -278,15 +291,28 @@ theorem bootstrapSnapshot.wp_proof
     iexfalso; iexact Hf
   subst Heq
   wp_auto
-  icases Fs.osCallPerm_child R _ go!"snap" _ j 1 $$ Hp Hc with ⟨Hp, Hc⟩
-  ihave HpJ := Fs.osPathS_child R _ go!"snap" (DFrac.own 1) j J h' bootSnap.nameOk_snap hJ1 $$ Hp Hs
+  -- (AR-10 graceful rows, 2026-12-03) half the call permission and half the spine kept for the two directories'
+  -- `bootFs.restartDir`s; the snapshot directory takes the other halves
+  have hsC := (Fs.osCallPerm_split (GF := GF) (Fs.callKey R (path.joinModel [cfg.DataDir', go!"member"]))
+    (1 : Qp).half (1 : Qp).half).1
+  rw [Qp.half_add_half] at hsC
+  icases hsC $$ Hc with ⟨Hc, Hck⟩
+  icases Fs.osCallPerm_child R _ go!"snap" _ j (1 : Qp).half $$ Hp Hc with ⟨Hp, Hc⟩
+  have hsP := (Fs.osPathS_frac (GF := GF) R (path.joinModel [cfg.DataDir', go!"member"])
+    (1 : Qp).half (1 : Qp).half j).1
+  rw [Qp.half_add_half] at hsP
+  icases hsP $$ Hp with ⟨Hp, Hpm⟩
+  have hsN := (Fs.osNames_frac (GF := GF) j (.only [go!"snap"]) (1 : Qp).half (1 : Qp).half h').1
+  rw [Qp.half_add_half] at hsN
+  icases hsN $$ Hs with ⟨Hs, -⟩
+  ihave HpJ := Fs.osPathS_child R _ go!"snap" (DFrac.own (1 : Qp).half) j J h' bootSnap.nameOk_snap hJ1 $$ Hp Hs
   rw [← hsd]
   have hJn : ∀ b, hJ.cur !! b = none := fun b => by rw [hJ3]; rfl
   -- `RemoveMatchFile(cfg.Logger, cfg.SnapDir(), tmp)`
   wp_apply (hSnapDir cfg_ptr DFrac.discard cfg.DataDir' Hlen) as #HDDr
   · iframe DataDirF
-  wp_apply (hRemove cfg.Logger' (config.snapDirOf cfg.DataDir') _ R J (DFrac.own 1) 1 (DFrac.own 1) hJ
-      hJn) $$ [HpJ Hc HJ] as %rerr ⟨HpJ, Hc, HJ⟩
+  wp_apply (hRemove cfg.Logger' (config.snapDirOf cfg.DataDir') _ R J (DFrac.own (1 : Qp).half) (1 : Qp).half
+      (DFrac.own 1) hJ hJn) $$ [HpJ Hc HJ] as %rerr ⟨HpJ, Hc, HJ⟩
   · iframe HpJ Hc HJ; iframe #
   (try wp_auto)
   -- the branches: `err == nil` first (the split is on `decide (err = nil)`), then `err != nil`, which
@@ -309,8 +335,8 @@ theorem bootstrapSnapshot.wp_proof
   -- `RemoveMatchFile(cfg.Logger, cfg.SnapDir(), db.tmp)`
   wp_apply (hSnapDir cfg_ptr DFrac.discard cfg.DataDir' Hlen) as #HDDr
   · iframe DataDirF
-  wp_apply (hRemove cfg.Logger' (config.snapDirOf cfg.DataDir') _ R J (DFrac.own 1) 1 (DFrac.own 1) hJ
-      hJn) $$ [HpJ Hc HJ] as %rerr ⟨HpJ, Hc, HJ⟩
+  wp_apply (hRemove cfg.Logger' (config.snapDirOf cfg.DataDir') _ R J (DFrac.own (1 : Qp).half) (1 : Qp).half
+      (DFrac.own 1) hJ hJn) $$ [HpJ Hc HJ] as %rerr ⟨HpJ, Hc, HJ⟩
   · iframe HpJ Hc HJ; iframe #
   (try wp_auto)
   -- the branches: `err == nil` first (the split is on `decide (err = nil)`), then `err != nil`, which
@@ -333,8 +359,8 @@ theorem bootstrapSnapshot.wp_proof
   -- `RemoveMatchFile(cfg.Logger, cfg.SnapDir(), .snap)`
   wp_apply (hSnapDir cfg_ptr DFrac.discard cfg.DataDir' Hlen) as #HDDr
   · iframe DataDirF
-  wp_apply (hRemove cfg.Logger' (config.snapDirOf cfg.DataDir') _ R J (DFrac.own 1) 1 (DFrac.own 1) hJ
-      hJn) $$ [HpJ Hc HJ] as %rerr ⟨HpJ, Hc, HJ⟩
+  wp_apply (hRemove cfg.Logger' (config.snapDirOf cfg.DataDir') _ R J (DFrac.own (1 : Qp).half) (1 : Qp).half
+      (DFrac.own 1) hJ hJn) $$ [HpJ Hc HJ] as %rerr ⟨HpJ, Hc, HJ⟩
   · iframe HpJ Hc HJ; iframe #
   (try wp_auto)
   -- the branches: `err == nil` first (the split is on `decide (err = nil)`), then `err != nil`, which
@@ -358,8 +384,22 @@ theorem bootstrapSnapshot.wp_proof
     wp_join_done
     try (ipureintro; trivial)
   -- the snapshot directory's claims
-  imod bootSnap.snapDir_carve R cfg.DataDir' J 1 1 hJ n Hfits hJn hJ4 $$ Hinv Hsh Hcm HpJ Hc HJ
-    with ⟨Hdb, ⟨%F, %hF, HF⟩, %q', %qc', %h', Hp', Hc', Hrest⟩
+  imod bootSnap.snapDir_carve R cfg.DataDir' J (1 : Qp).half (1 : Qp).half hJ n Hfits hJn hJ4
+    $$ Hinv Hsh Hcm HpJ Hc HJ with ⟨Hdb, ⟨%F, %hF, HF⟩, %q', %qc', %h', Hp', Hc', Hrest⟩
+  -- (AR-10 graceful rows, 2026-12-03) the two directories' `bootFs.restartDir`s: the data directory's leftover is at
+  -- the member directory's roots (the shared invariants agree, at the next step), and the kept call permission is
+  -- split between them (the data directory's key is the member directory's: one root)
+  iapply Fs.wp_osSharedAgree (L := hG.goose_localGS) R R' _ rfl CoPset.subseteq_top _ $$ Hsh Hsh'
+  iintro %hR
+  subst R'
+  have hsK := (Fs.osCallPerm_split (GF := GF) (Fs.callKey R (path.joinModel [cfg.DataDir', go!"member"]))
+    (1 : Qp).half.half (1 : Qp).half.half).1
+  rw [Qp.half_add_half] at hsK
+  icases hsK $$ Hck with ⟨Hck, Hckd⟩
+  have hmem := bootSnap.memberDir_child hdclean
+  ihave Hckd : Fs.osCallPerm (Fs.callKey R (Fs.child cfg.DataDir' go!"member")) (1 : Qp).half.half $$ [Hckd]
+  · iapply Fs.osCallPerm_congr _ (congrArg (Fs.callKey R) hmem) $$ Hckd
+  icases Fs.osCallPerm_unchild R cfg.DataDir' go!"member" dqd Jd _ $$ Hpd Hckd with ⟨Hpd, Hckd⟩
   -- `snap.New(cfg.Logger, cfg.SnapDir())`
   wp_apply (hSnapDir cfg_ptr DFrac.discard cfg.DataDir' Hlen) as #HDDn
   · iframe DataDirF
@@ -369,14 +409,28 @@ theorem bootstrapSnapshot.wp_proof
   (try wp_auto)
   iapply HΦ
   iframe Hss Hdb
-  isplitr [Hp' Hc' Hrest]
+  isplitl [HF]
   · iexists F
     iframe HF
     ipureintro
     exact hF
-  iexists config.snapDirOf cfg.DataDir', R, J, q', qc', h'
-  iframe Hinv Hsh Hp' Hc' Hrest
-  ipureintro; rfl
+  isplitl [Hp' Hc' Hrest]
+  · iexists config.snapDirOf cfg.DataDir', R, J, q', qc', h'
+    iframe Hinv Hsh Hp' Hc' Hrest
+    ipureintro; rfl
+  isplitl [Hpd Hckd Hnd]
+  · iexists R, Jd, dqd, hJd, (1 : Qp).half.half
+    iframe Hpd Hckd Hnd; iframe #
+    isplitr
+    · ipureintro; exact hdlen
+    ileft; ipureintro; exact hdn
+  iexists R, j, DFrac.own (1 : Qp).half,
+    ((h.restrict j ((Fs.NameSet.except []).diff [go!"snap"])).restrict j (.only [go!".touch"])), (1 : Qp).half.half
+  iframe Hpm Hck Hmt; iframe #
+  isplitr
+  · ipureintro; omega
+  ileft; ipureintro
+  exact bootSnap.restrictN_none _ _ (bootSnap.restrictN_none _ _ hcur) _
 
 end proof
 

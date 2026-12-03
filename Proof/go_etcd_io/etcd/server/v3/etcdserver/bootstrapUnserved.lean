@@ -81,7 +81,13 @@ Go: a restart with a backend file reloads the index from it (`recoverSnapshot`: 
 swap only `if beExist`), the loaded state `k = γA.m0.1`; one without swaps in the snapshot's backend and
 loads nothing, and nothing loads it before the apply loop, so `k = 0`, with the stored pair (`srvCIPair`)
 and the boot index (`bootIdx`) that the boot minted for its load. A fresh start's `bootOk` is unchanged.
-No statement changes beyond what `bootOk` and `bootOkR` carry. -/
+No statement changes beyond what `bootOk` and `bootOkR` carry. **The restart directories' row** (AR-10 graceful
+rows, step 2, 2026-12-03; coordinator-E's OK #50 7394149881; review `notes/axiom-review/restartdirs-bootstrap-posts.md`):
+`bootOk`'s post now also gives `srvRestartDirs cfg.DataDir'`, both directories' claims (`bootFs.restartDir`). True of Go:
+at a first start `bootstrap` creates and touches the data and member directories (`TouchDirAll`), `IsDirWriteable`
+removes both `.touch` files, and nothing after writes them again or needs the whole call key (only a mkdir, rmdir or
+directory rename would); the claims come from the fresh data directory's whole claim by proved splits, the shared call
+key divided 1/2 + 1/4 + 1/4. -/
 axiom bootstrap.wp_proofUnserved : bootstrap.specUnserved (GF := GF) (hG := hG)
 
 end proof
