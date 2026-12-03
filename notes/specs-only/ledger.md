@@ -31,6 +31,81 @@ One entry per defect, newest first, in this format:
   the axiom.
 - **Decision.** coordinator-E approved the fix (#81 7370745960). Applied.
 
+## 2026-12-03: raftpb `ConfChange`'s and `ConfChangeV2`'s `PbModelUnmarshal` failure post gives the message back (#37 S3d, helper pb37-h-s3d-enc)
+
+- **Spec.** `Spec/go_etcd_io/raft/v3/raftpb/ConfChange__PbModelUnmarshal.lean`,
+  `ConfChangeV2__PbModelUnmarshal.lean` (theorems, landed 2026-12-03 with S3d's decoders). No SpecPlan counterpart.
+- **Defect.** On a decoding error the post was only `err ≠ nil`: the message's ownership was lost, though the
+  code leaves it allocated, owned by the caller, in some decoding state. `proto.UnmarshalConfChange(V2).spec`'s
+  failure post (an axiom until this branch, its statement unchanged) gives the caller the message back, so its
+  proof over the method could not.
+- **Evidence.** The proofs of `proto.UnmarshalConfChange`/`UnmarshalConfChangeV2` over the model (branch
+  `pb37-s3d-enc/2026-12-03`).
+- **Change.** `none => ⌜err ≠ nil⌝ ∗ ∃ c', cc1DecSt l c'` (`cc2DecSt` for V2): a strengthening of the post.
+- **Decision.** Made by the pb37 lead with the stage (a strengthening of a method spec's post; no caller weakened).
+
+## 2026-12-03: `proto.SizeMessage`'s first form sized a message whose responses it does not own (#37 S3d, helper pb37-h-s3d-enc; narrowed by helper pb37-h-sizemsg)
+
+- **Spec.** `Spec/google_golang_org/protobuf/proto/SizeMessage.lean` (the axiom
+  `proto.SizeMessage.wp_proof`, main tree only: no part has a copy), its first conjunct: `{{ msgPtsC l dq
+  dqe cap ms }} proto.Size(l) {{ n, RET n; msgPtsC l dq dqe cap ms }}` for any `ms`, `ms.resps` included.
+  (SpecPlan's `proto/Size.lean` is over `msgAt`, the whole content owned; unchanged.)
+- **Defect.** False over the protobuf model: `proto.Size` is `Message.PbModelSize`, which sizes every
+  response (`for _, e := range m.Responses { k := e.PbModelSize(cached) ... }`), dereferencing each
+  response's fields; `msgPtsC` owns the `Responses` slice's elements (the pointers) but nothing they
+  point to (`MsgSt.resps : List Loc`, no predicate on the pointees). The axiom let a proof size a
+  message while another thread, holding a response at fraction 1, writes it: a data race (a stuck racy
+  load in GooseLang), so a racy program could be proved safe. Go does not panic on the race, so no
+  closed theorem exposed it. The second conjunct (`msgPtsCC`, `c.resps = []`) reads no response.
+- **Evidence.** The model's `pbmodel_gen.go` (`(*Message).PbModelSize`); `msgPtsC`'s definition
+  (`Proof/go_etcd_io/raft/v3/InvPb.lean`); found proving the raftpb encoders (S3d, helper
+  pb37-h-s3d-enc).
+- **Change.** The first conjunct takes `ms.resps = []` (as the second takes `c.resps = []`). Its two
+  callers have it: `EtcdServer.Process` from `netRecv` (`c.model`'s responses are `[]`, the copy
+  unmarshalled from the wire), `rafthttp.Transport.Send` from `sendMsg` (`st.resps = []`). No
+  intermediate or top-level statement changes; the axiom keeps its name (the trust base's count is
+  unchanged). (The request's alternative, the responses frozen, `[∗ list] r ∈ ms.resps, ∃ c, msgRoC r
+  c`, is not needed by any caller.)
+- **Decision.** Approved, #37 7369582580 (coordinator-E, on the request #37 7369566119).
+## 2026-12-03: `proto.MarshalConfChangeV2`'s no-error claim needs a fresh size cache in every change (#37 S3d, helper pb37-h-s3d-enc)
+
+- **Spec.** `Spec/google_golang_org/protobuf/proto/MarshalConfChangeV2.lean` (the axiom
+  `proto.MarshalConfChangeV2.wp_proof`, main tree, RaftTla's generated copy, RaftWitness's own).
+- **Defect.** Not provable as stated over the protobuf model: the model's `Marshal` runs
+  `modelMarshal`, which sizes the message uncached (`PbModelSize(false)`, storing each change's
+  size + 1 into its cache) and then appends **cached** (`PbModelAppend(b, true)`). `ConfChangeV2`'s
+  append writes each change's length prefix from `e.PbModelSize(true)` (the change's size cache minus
+  one, if above 0) and returns `&pbcodec.Error{"size mismatch"}` when the change's bytes have another
+  length. The changes are frozen (`ccsRoC`), their caches in `pbMsg`'s invariant, which says nothing of
+  them (the cache mode `Any`): between the sizing and the append another holder of the frozen change may
+  store into its cache, and the logic knows no constraint on what. The real program only ever stores
+  the change's true size + 1 (or 0), so the claim is true of Go; the invariant is too weak to show it.
+- **Evidence.** The proof attempt (branch pb37-s3d-enc/2026-12-03): `ConfChangeV2.PbModelAppend`'s spec, uncached
+  correct, cached "the encoding or a non-nil error" (`Spec/.../raftpb/ConfChangeV2__PbModelAppend.lean`,
+  parked at `/shared/tmp/zeldovich-proving-3/pb37/pb37-h-s3d-enc/parked/`); `PbCache.lean`'s header
+  (the mode `frozen n`, `cacheFresh`) names exactly the missing fact.
+- **Change (proposed).** Not to the axiom's statement: to the hidden-field invariant of a frozen
+  raftpb level, `pbMsg`'s `∃ sc, sizeCache ↦ sc` strengthened to the `PbCache` mode `frozen`
+  (`cacheFresh (size of the level's content) sc`) for levels whose content is frozen (the changes of a
+  `ConfChangeV2`; likewise a `Snapshot`'s metadata/conf state and a `Message`'s entries, snapshot and
+  responses, for their cached marshals). That is `PbCache`'s design (D-A), owned by the generic proto
+  work (helper pb37-h-s3cgen, `PbCacheFresh.lean`); with it, `MarshalConfChangeV2` follows as
+  `MarshalConfChange` did. Until then the axiom stays.
+- **Decision.** Stays an axiom until S5's per-level cache ghost state (coordinator-E, #37 7369582580).
+## 2026-12-03: `walpb.Record.PbModelSize.spec`'s size bound moved from the call to the post (#37 S3c-generic)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/storage/wal/walpb/Record__PbModelSize.lean` (a theorem; the
+  generated `PbModelSize` method). No SpecPlan counterpart.
+- **Defect.** The spec took `recSize c < 2^63` as a premise of the call, though the Go method never fails
+  for any size (it sums `int`s and stores the cache); the generic `proto.SizePb.spec` (whose statement is
+  fixed for #81's K-a) takes no bound, so its proof over `PbCodecOk` could not call it.
+- **Evidence.** The proof of `proto.SizePb` from `pbRegistryOk` (branch `pb37-s3cgen/2026-12-03`, helper
+  pb37-h-s3cgen), and `PbCodecOk`'s size conjunct, `size c < 2^63 → sint.Z n = size c`.
+- **Change.** The bound moves into the post: `cached = false → recSize c < 2^63 → sint.Z n = recSize c`.
+  A strengthening of the spec (callable at every size); its callers (`proto.modelMarshalCachedRecord`,
+  `PbRecordCodecOk`) re-proved.
+- **Decision.** Made by the pb37 lead with the stage (no statement of a proved result's public API moves;
+  the post is the same when the bound holds).
 ## 2026-12-03: `grpcResolverAt`'s three gaps: `Metadata` nil, a service config from grpc's parse, a lower-case scheme (#81 group D, review r9, helper d3)
 
 - **Spec.** The vocabulary of `Spec/google_golang_org/grpc/NewClient.lean` and `Client.dial.spec`

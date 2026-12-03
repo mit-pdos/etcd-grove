@@ -18,6 +18,10 @@ Scanned (sources only, `git ls-files`; seconds):
 - `spec`: specs and proofs, `Spec/**.lean`, `Proof/**.lean` and the parts' (`<Part>/{Spec,Proof}/`), but
   for the witness's own files (`PbCacheFresh.lean`): every non-comment line naming `cachedSizeOpts`
   (the options `{UseCachedSize: true}`) or the field (`UseCachedSize'`, `go!"UseCachedSize"`).
+Since #37 S3c-generic (review F3, /shared/tmp/zeldovich-proving-3/pb37/review-pbreg/review.md) also a direct
+use of the generated methods `PbModelSize`/`PbModelAppend` (whose `cached = true` reads the caches) in each
+kind: the generated bodies, their method sets and the specs and proofs of them are listed; a new call
+outside them fails until reviewed.
 Each match is keyed by its kind, file and enclosing declaration (Lean `def`/`abbrev`/`theorem`/...,
 Go `func`), with a count; the allow list has one `KIND FILE DECL COUNT` line per key.
 
@@ -31,9 +35,9 @@ ALLOW = ROOT / 'etc' / 'cachedsize-allow.txt'
 LEAN_DECL = re.compile(r'^(?:@\[[^\]]*\]\s*)*(?:(?:noncomputable|private|protected|partial|unsafe)\s+)*'
                        r'(?:def|abbrev|theorem|lemma|axiom|instance|opaque|structure|class)\s+([^\s:(\[{]+)')
 GO_DECL = re.compile(r'^func\s+(?:\([^)]*\)\s*)?([A-Za-z_][A-Za-z0-9_]*)')
-CODE_PAT = re.compile(r'go!"UseCachedSize"|MarshalUseCachedSize')
-MODEL_PAT = re.compile(r'\bUseCachedSize\b')
-SPEC_PAT = re.compile(r'\bcachedSizeOpts\b|UseCachedSize\'|go!"UseCachedSize"')
+CODE_PAT = re.compile(r'go!"UseCachedSize"|MarshalUseCachedSize|go!"PbModel(?:Size|Append)"')
+MODEL_PAT = re.compile(r'\bUseCachedSize\b|\bPbModel(?:Size|Append)\b')
+SPEC_PAT = re.compile(r'\bcachedSizeOpts\b|UseCachedSize\'|go!"UseCachedSize"|go!"PbModel(?:Size|Append)"')
 
 
 def files():

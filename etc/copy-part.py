@@ -304,7 +304,25 @@ NOT_NOAX = {"Proof.go_etcd_io.raft.v3.raftpb.CCEnumName", "Proof.go_etcd_io.raft
             "Spec.go_etcd_io.raft.v3.raftpb.SnapshotMetadata__PbModelIsInit",
             "Spec.go_etcd_io.raft.v3.raftpb.ConfState__PbModelIsInit",
             "Spec.go_etcd_io.raft.v3.raftpb.ConfChange__PbModelIsInit",
-            "Spec.go_etcd_io.raft.v3.raftpb.ConfChangeV2__PbModelIsInit"}
+            "Spec.go_etcd_io.raft.v3.raftpb.ConfChangeV2__PbModelIsInit",
+            # (#37 stage S3d, helper pb37-h-s3d-enc) the encoder side of the other types (the same reason)
+            "Proof.go_etcd_io.raft.v3.PbConfChangeEnc",
+            "Proof.go_etcd_io.raft.v3.PbSnapEnc",
+            "Spec.go_etcd_io.raft.v3.raftpb.ConfChangeSingle__PbModelSize",
+            "Spec.go_etcd_io.raft.v3.raftpb.ConfChangeSingle__PbModelAppend",
+            "Spec.go_etcd_io.raft.v3.raftpb.ConfChangeSingle__PbModelMergeFrom",
+            "Spec.go_etcd_io.raft.v3.raftpb.ConfChangeSingle__PbModelClone",
+            "Spec.go_etcd_io.raft.v3.raftpb.ConfChange__PbModelSize",
+            "Spec.go_etcd_io.raft.v3.raftpb.ConfChange__PbModelAppend",
+            "Spec.go_etcd_io.raft.v3.raftpb.ConfChange__PbModelMergeFrom",
+            "Spec.go_etcd_io.raft.v3.raftpb.ConfChange__PbModelClone",
+            "Spec.go_etcd_io.raft.v3.raftpb.ConfState__PbModelMergeFrom",
+            "Spec.go_etcd_io.raft.v3.raftpb.ConfState__PbModelClone",
+            "Spec.go_etcd_io.raft.v3.raftpb.SnapshotMetadata__PbModelMergeFrom",
+            "Spec.go_etcd_io.raft.v3.raftpb.SnapshotMetadata__PbModelClone",
+            "Spec.go_etcd_io.raft.v3.raftpb.Snapshot__PbModelMergeFrom",
+            "Spec.go_etcd_io.raft.v3.raftpb.Snapshot__PbModelClone",
+            "Spec.go_etcd_io.raft.v3.raftpb.ConfChange__PbModelIsNil"}
 
 
 def raft_api_roots():

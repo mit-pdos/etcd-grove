@@ -5299,3 +5299,14 @@ the hypotheses `h_Cut`/`h_TrimLeft` are deleted.
   `grpc.toml` excludes the import (`"!math/rand/v2"`).
 - **Proposed change (Perennial, goose):** a names-only generic function's signature uses its
   constraint or `go.any` for type parameters, or the function is left out of the table.
+
+### fmt: `%02X` (width, upper-case hex) and a write spec for `*strings.Builder` (2026-12-03, grpc-s3)
+
+- **What.** grpc's `encodeGrpcMessage` (the server's `grpc-message` header) writes
+  `fmt.Fprintf(&sb, "%%%02X", b)` into a `strings.Builder`. Perennial's `fmt` model has no width or
+  upper-case `X` case, so `SprintfOut` falls to its `other` case, whose output is arbitrary. It also has
+  no `fmt.writeSpec` for `*strings.Builder`, only for `bytes.Buffer`.
+- **Workaround here:** `encodeGrpcMessage` is left unproved (#81 group S). It sits on the server's
+  error path (`writeEarlyAbort`, `WriteStatus`) and needs no trusted text in the meantime.
+- **Proposed change (Perennial, fmt):** the verb `X` with a zero-padded width, which `x` already has
+  without the width, and a `writeSpec` instance for `*strings.Builder`. Both are general.

@@ -9,6 +9,9 @@
 inside Proof/go_etcd_io/raft/
 inside Spec/go_etcd_io/raft/
 exempt (^|/)(Link|MainLinked|Results|Adequacy\w*)\.lean$
+# (#37 S3d, 2026-12-03) `proto.MarshalBootConfChange`'s linked theorem for the examples (a linking module
+# of its own, applying the proof to raftpb `ConfChange`'s methods' proofs: raft's `Link` does not link it)
+exempt (^|/)google_golang_org/protobuf/proto/MarshalBootConfChangeLinked\.lean$
 # the Go package's module path: a spec's name is the file's path below it (`__` as `.`)
 root go_etcd_io.raft.v3
 
@@ -335,6 +338,12 @@ importable Proof.go_etcd_io.raft.v3.PbConfStateDec
 # (#37 stage S3d) the decoder's vocabulary of `SnapshotMetadata`'s and `Snapshot`'s `PbModel*` specs
 # (`smDecodeC`, `smDecSt`, `smLen`, `snap…`)
 importable Proof.go_etcd_io.raft.v3.PbSnapDec
+# (#37 stage S3d) the encoder side's vocabulary of `ConfChangeSingle`'s and `ConfChange`'s `PbModel*` specs
+# (`ccsPtsC`, `cc1PtsC`, `ccsEncC`, `cc1EncC`, `ccsMergeC`, `cc1MergeC`, the fold lemmas)
+importable Proof.go_etcd_io.raft.v3.PbConfChangeEnc
+# (#37 stage S3d) the merge and clone vocabulary of `ConfState`'s, `SnapshotMetadata`'s and `Snapshot`'s
+# `PbModel*` specs (`csMergeC`, `smMergeC`, `snapMergeC`, the fold lemmas)
+importable Proof.go_etcd_io.raft.v3.PbSnapEnc
 # (#37 stage S3d) the decoder's vocabulary of `Message`'s `PbModel*` specs (`MsgT`, `msgDecodeC`,
 # `msgDecSt`, `msgLen`, `msgDecSt_freeze`)
 importable Proof.go_etcd_io.raft.v3.PbMsgDec
