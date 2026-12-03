@@ -544,10 +544,10 @@ def bufObj (x : GoAny) : IProp GF :=
     l ↦ v)
 
 /-- **`mem`'s package fact** (grpc-mem, 2026-12-03; `True` until then): `bufferObjectPool` is a
-`sync.Pool` of owned `*buffer`s (`bufObj`), whose `New` (`new(buffer)`) needs nothing. -/
+`sync.Pool` of owned `*buffer`s (`bufObj`), whose `New` (`new(buffer)`, not `nil`) needs nothing. -/
 def memInit : IProp GF :=
-  iprop(∃ f : GoFunc, sync.isPool (globalAddr _root_.Perennial.google_golang_org.grpc.mem.bufferObjectPool) f
-    iprop(True) bufObj)
+  iprop(∃ f : GoFunc, ⌜f ≠ func.nil⌝ ∗
+    sync.isPool (globalAddr _root_.Perennial.google_golang_org.grpc.mem.bufferObjectPool) f iprop(True) bufObj)
 
 instance memInit_persistent : Persistent (memInit (GF := GF)) := by
   unfold memInit; infer_instance

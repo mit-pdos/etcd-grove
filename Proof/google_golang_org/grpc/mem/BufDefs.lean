@@ -76,6 +76,12 @@ abbrev grpc.mem.fracA (n : Nat) : Qp := grpc.mem.fracN (2 ^ 32) (by decide) n
 /-- The credits: `(n + 1) / 2^31`. -/
 abbrev grpc.mem.fracC (n : Nat) : Qp := grpc.mem.fracN (2 ^ 31) (by decide) n
 
+theorem grpc.mem.fracA_add (a b : Nat) : grpc.mem.fracA a + grpc.mem.fracA b = grpc.mem.fracA (a + b + 1) :=
+  grpc.mem.fracN_add _ _ a b
+theorem grpc.mem.fracC_add (a b : Nat) : grpc.mem.fracC a + grpc.mem.fracC b = grpc.mem.fracC (a + b + 1) :=
+  grpc.mem.fracN_add _ _ a b
+theorem grpc.mem.fracA_full : grpc.mem.fracA (2 ^ 32 - 1) = 1 := grpc.mem.fracN_full _ _
+
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -144,7 +150,7 @@ def grpc.mem.memN : Namespace := nroot .@ "grpcMemBuf"
 
 def grpc.mem.memRootBufDef (l : Loc) (k : Nat) (bs : List w8) : IProp GF :=
   iprop(∃ (γa γc : GName) (sl : GoSlice) (d : Loc) (p : GoInterfaceOk),
-    inv grpc.mem.memN (grpc.mem.memInv l γa γc sl bs d p) ∗
+    ⌜l ≠ null⌝ ∗ inv grpc.mem.memN (grpc.mem.memInv l γa γc sl bs d p) ∗
     grpc.mem.memShare γa l sl bs (grpc.mem.fracA 0) ∗ grpc.mem.creditTok γc k ∗
     grpc.mem.isBufferPool p ∗
     isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.mem ∗
@@ -204,6 +210,52 @@ theorem grpc.mem.memSlice_intro (s : GoSlice) (dq : DFrac) (bufs : List GoInterf
   iexists bufs, dq
   iframe
   ipureintro; exact h
+
+/-- Splitting a reference's credits at a `Ref`: one goes to the invariant. -/
+theorem grpc.mem.creditTok_split (γc : GName) (k1 k2 : Nat) :
+    grpc.mem.creditTok (GF := GF) γc (k1 + k2 + 1) ⊣⊢
+      ghostVar γc (grpc.mem.fracC 0) () ∗ grpc.mem.creditTok γc k1 ∗ grpc.mem.creditTok γc k2 := by
+  rcases k1 with _ | k1 <;> rcases k2 with _ | k2 <;> simp only [grpc.mem.creditTok]
+  · constructor
+    · iintro H; isplitl [H]; · iexact H
+      isplit <;> itrivial
+    · iintro ⟨H, -, -⟩; iexact H
+  · rw [show 0 + (k2 + 1) = 0 + k2 + 1 by omega, ← grpc.mem.fracC_add]
+    constructor
+    · iintro H
+      icases ghostVar_split γc () _ _ $$ H with ⟨H1, H2⟩
+      iframe
+    · iintro ⟨H1, -, H2⟩
+      icombine H1 H2 as H; iexact H
+  · rw [show k1 + 1 = 0 + k1 + 1 by omega, ← grpc.mem.fracC_add]
+    constructor
+    · iintro H
+      icases ghostVar_split γc () _ _ $$ H with ⟨H1, H2⟩
+      iframe
+    · iintro ⟨H1, H2, -⟩
+      icombine H1 H2 as H; iexact H
+  · rw [show k1 + 1 + (k2 + 1) = 0 + (k1 + k2 + 1) + 1 by omega, ← grpc.mem.fracC_add,
+      ← grpc.mem.fracC_add]
+    constructor
+    · iintro H
+      icases ghostVar_split γc () _ _ $$ H with ⟨H1, H2⟩
+      icases ghostVar_split γc () _ _ $$ H2 with ⟨H2, H3⟩
+      iframe
+    · iintro ⟨H1, H2, H3⟩
+      icombine H2 H3 as H23
+      icombine H1 H23 as H; iexact H
+
+/-- A ghost variable at two fractions `(a+1)/M + (b+1)/M`: `a + b + 2 ≤ M`. -/
+theorem grpc.mem.ghostVar_fracN_valid (M : Nat) (hM : 0 < M) (γ : GName) (a b : Nat) :
+    ghostVar (GF := GF) γ (grpc.mem.fracN M hM a) () ∗ ghostVar γ (grpc.mem.fracN M hM b) () ⊢
+      ⌜a + b + 2 ≤ M⌝ := by
+  iintro ⟨H1, H2⟩
+  icombine H1 H2 gives %H
+  ipureintro
+  obtain ⟨Hq, -⟩ := H
+  rw [grpc.mem.fracN_add] at Hq
+  have := grpc.mem.fracN_le M hM _ Hq
+  omega
 
 end defs
 

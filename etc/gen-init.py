@@ -4334,7 +4334,7 @@ and stores a closure in `internal.SetDefaultBufferPool`, through `internal`'s in
             '    iframe',
             '    ipureintro; rfl',
             '  · ipureintro; rfl'] + FIN_PRE[:6] + ['try imodintro', 'unfold _root_.Perennial.go_etcd_io.etcd.cache.v3.google_golang_org.grpc.mem.memInit',
-                                                 'iexists _', 'iexact Hbop'],
+                                                 'iexists _', 'iframe Hbop', 'ipureintro', 'intro h; cases h'],
 )
 _GC = 'google_golang_org.grpc.codes'
 SPECIAL[_GC] = dict(
