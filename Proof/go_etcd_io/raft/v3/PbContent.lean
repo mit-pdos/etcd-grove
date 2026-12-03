@@ -70,50 +70,7 @@ theorem entRoC_entRO (l : Loc) (c : EntryC) : entRoC (GF := GF) l c ⊢ entRO l 
 
 end entDefs
 
-/-! ## The wire content -/
-
-/-- **A `SnapshotMetadata`'s wire content.** -/
-structure SnapMetaC [GooseExts] where
-  confState : Option CSC
-  index : Option w64
-  term : Option w64
-  uf : List w8
-
-/-- **A `Snapshot`'s wire content.** -/
-structure SnapC [GooseExts] where
-  data : Option (List w8)
-  metadata : Option SnapMetaC
-  uf : List w8
-
-/-- **A `Message`'s own fields' wire content** (all but `Responses`). -/
-structure MsgFC [GooseExts] where
-  type : Option raftpb.MessageType
-  to : Option w64
-  frm : Option w64
-  term : Option w64
-  logTerm : Option w64
-  index : Option w64
-  entries : List EntryC
-  commit : Option w64
-  vote : Option w64
-  snapshot : Option SnapC
-  reject : Option Bool
-  rejectHint : Option w64
-  context : Option (List w8)
-  uf : List w8
-
-/-- **A `Message`'s wire content**: its own fields and its responses (each response's pointer and
-content; see the file header). -/
-inductive MsgC [GooseExts] where
-  | mk (f : MsgFC) (resps : List (Loc × MsgC))
-
-/-- The message's own fields. -/
-def MsgC.f [GooseExts] : MsgC → MsgFC
-  | .mk f _ => f
-
-/-- The message's responses. -/
-def MsgC.resps [GooseExts] : MsgC → List (Loc × MsgC)
-  | .mk _ rs => rs
+/-! ## The wire content (since 2026-12-03 in `PbLevelCells.lean`, the carriers' vocabulary) -/
 
 section model
 variable [GooseExts]
@@ -180,41 +137,6 @@ def MsgC.levels : MsgC → List (FieldSchema × List w8)
 def respsLevels : List (Loc × MsgC) → List (FieldSchema × List w8)
   | [] => []
   | (_, c) :: rs => c.levels ++ respsLevels rs
-end
-
-/-- A length-delimited field's size: its tag (one byte), its length, its bytes. -/
-def lenSize (n : Nat) : Nat := 1 + varintSize n + n
-
-def optBytesSize : Option (List w8) → Nat
-  | none => 0
-  | some bs => lenSize bs.length
-
-def optW64Size (o : Option w64) : Nat := optVarintSize (o.map fun v => (uint.Z v).toNat)
-
-def metaSize (m : SnapMetaC) : Nat :=
-  (match m.confState with | none => 0 | some c => lenSize (csSize c)) +
-  optW64Size m.index + optW64Size m.term + m.uf.length
-
-def snapSize (s : SnapC) : Nat :=
-  optBytesSize s.data + (match s.metadata with | none => 0 | some m => lenSize (metaSize m)) +
-  s.uf.length
-
-/-- A message's own fields' size (an enum is an `int32`, sign-extended to 64 bits). -/
-def MsgFC.size (f : MsgFC) : Nat :=
-  optVarintSize (f.type.map fun t => (uint.Z (W64 (sint.Z t))).toNat) +
-  optW64Size f.to + optW64Size f.frm + optW64Size f.term + optW64Size f.logTerm +
-  optW64Size f.index + (f.entries.map fun e => lenSize (entrySize e)).sum +
-  optW64Size f.commit + optW64Size f.vote +
-  (match f.snapshot with | none => 0 | some s => lenSize (snapSize s)) +
-  optBoolSize f.reject + optW64Size f.rejectHint + optBytesSize f.context + f.uf.length
-
-mutual
-/-- **protobuf's size of a message**, its responses' included. -/
-def msgSize : MsgC → Nat
-  | .mk f rs => f.size + respsSize rs
-def respsSize : List (Loc × MsgC) → Nat
-  | [] => 0
-  | (_, c) :: rs => lenSize (msgSize c) + respsSize rs
 end
 
 end levels
