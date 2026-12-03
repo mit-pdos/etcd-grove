@@ -1,10 +1,11 @@
 /-
-`NewServer(cfg)` on a data directory a crash left: `NewServer.wp_proofC`, the proof of
-`NewServer.specC` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/NewServerCrash.lean`; etcd-dist D6, T4,
-2026-11-24, `notes/etcd-dist-d6.md` §4). **WIP: one labeled `sorry`, not linked.**
+`NewServer(cfg)` on a data directory a crash left: `NewServer.wp_proofArmC`, the proof of the canonical spec's
+crash arm `NewServer.specArmC` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/NewServerCanonical.lean`; CS-24), and
+its corollary `NewServer.wp_proofC`, the proof of `NewServer.specC` (`NewServerCrash.lean`'s spec; etcd-dist D6,
+T4, 2026-11-24, `notes/etcd-dist-d6.md` §4). **WIP: one labeled `sorry`, not linked.**
 
-Over `NewServer.specRAt` (`NewServerRAt.lean`: the graceful restart's proof `NewServer.wp_proofRAt_keeps`,
-`bootstrap`'s contract at the image), taken as a callee. Two cases on the image (`srvCrashImageAt_disk`):
+Over `NewServer.specRAtK` (`NewServerRAt.lean`: the graceful restart's proof `NewServer.wp_proofRAt_keeps`,
+`bootstrap`'s contract at the image, with the restart's keep), taken as a callee. Two cases on the image (`srvCrashImageAt_disk`):
 
 * the image is a graceful one (`σ.b ≤ i ≤ σ.commit`, `bootLen ≤ i`, the stored `confState` the index's):
   **proved**. The crash image is then turned into the graceful one (the vacancy armed,
@@ -30,6 +31,7 @@ Over `NewServer.specRAt` (`NewServerRAt.lean`: the graceful restart's proof `New
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NewServerRAt
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.NewServerCanonical
 
 @[expose] public section
 
@@ -44,21 +46,54 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver go_etcd_io
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-/-- **`NewServer(cfg)` on a crash image** (`NewServer.specC`), over the restart at one image
-(`NewServer.specRAt`). WIP, **unlinked** (no `Link` passes it, so no exported result reaches it:
-checked with `tcb-report --collection` on every collection at row 3's landing, 2026-11-29). Proved: the
-graceful-image case (`bootstrapAtR_of_crash`). `sorry`: the received-snapshot window (`i < σ.b`), a
-backend index inside the bootstrap batch (`i < bootLen`) and the backend ahead of the WAL's commit
-(`σ.commit < i`) (see the file header). Retired by T10 / etcd-dist D6 (`notes/etcd-dist-d6.md` §4, T4),
-scheduled after row 3. -/
-theorem NewServer.wp_proofC (hRAt : NewServer.specRAt (GF := GF) (hG := hG)) :
-    NewServer.specC (GF := GF) (hG := hG) := by
-  intro cfg U γ id ρ ρo E₀ N Φs γn dir m S σ i A D mb M HρRaft HrN Hrule Hnsm Hc0 Hch0 Hlog0 Hkcmp Hcbl
+/-- (CS-24, 2026-12-02) **A crash restart's raw keep is the keep row**: `srvKeepRaw` at the crash image's arm
+(`ct := nodeCrashTok γ.cl id`) and relay (`srvCrashRows` at the files' area `a`, which is the opened WAL's), with the
+image's snapshot keep: the relay's crash token completes the area's facts to `srvWalKeep` (`srvWalArea_keep`), its
+geometry and spine are `srvKeepGeo`, and `srvKeepRowP_rowG` assembles the row. -/
+theorem srvKeepRaw_crashRow (γ : SrvRaft) (id : w64) (dd : GoString) (a : WalA GF) (γrn : RNNames GF) :
+    srvKeepRaw γ id (srvWalDirOf dd) (nodeCrashTok γ.cl id)
+        (fun a' => iprop(⌜a' = a⌝ ∗ srvCrashRows dd a)) γrn ∗ srvSnapKeep γ id dd ⊢
+      srvKeepRow γ id dd γrn := by
+  iintro ⟨Hraw, Hsk⟩
+  iapply srvKeepRowP_rowG γ id dd γrn
+  unfold srvKeepRaw
+  icases Hraw with ⟨%cid, %Hq, Hdi, Htk, Hct, Hst, Harea, %He, Hcr⟩
+  subst He
+  unfold srvCrashRows
+  icases Hcr with ⟨Hctok, %jd, %J, %Hg, Hsp⟩
+  ihave Hwk := srvWalArea_keep γrn.wal.h $$ [Harea Hctok]
+  · iframe Harea Hctok
+  isplitl [Hsk Hdi Htk Hct Hst Hwk]
+  · unfold srvKeepRowP srvDurKeep
+    iframe Hsk
+    iexists γrn.walK, γrn.wal.h, cid
+    iframe Hdi Htk Hct Hst Hwk
+    obtain ⟨Hn, Hi, Hd, Hm⟩ := Hq
+    ipureintro; exact ⟨Hn, Hi, rfl, rfl, Hd, Hm⟩
+  · unfold srvKeepGeo
+    iexists jd, J
+    iframe Hsp
+    ipureintro; exact Hg
+
+set_option maxHeartbeats 0 in
+/-- **The canonical spec's crash arm `NewServer.specArmC`** (CS-24, 2026-12-02), over the restart at one image
+with its keep (`NewServer.specRAtK`). WIP, **unlinked** (no `Link` passes it). Two cases on the image
+(`srvCrashImageAt_disk`): the graceful-image case is proved: `specRAtK` at the crash image's arm and relay
+(`bootstrapAtR_of_crash`), its raw keep with the image's snapshot keep turned into the keep row
+(`srvKeepRaw_crashRow`); the error arm keeps raft's crash token and the snapshot keep. `sorry`: the received-snapshot
+window (`i < σ.b`), a backend index inside the bootstrap batch (`i < bootLen`) and the backend ahead of the WAL's
+commit (`σ.commit < i`) (see the file header). Retired by T10 / etcd-dist D6 (`notes/etcd-dist-d6.md` §4, T4). -/
+theorem NewServer.wp_proofArmC (hRAtK : NewServer.specRAtK (GF := GF) (hG := hG))
+    (ρo : ReqNames) (S : RaftState) (σ : StorContents) (i : w64) (A : List EntryModel) (D : backend.Data)
+    (mb : Membership) (M : GMap Loc MemStorNamesRec) :
+    NewServer.specArmC (GF := GF) (hG := hG) ρo S σ i A D mb M := by
+  intro cfg U γ id ρ E₀ N Φs γn dir m HρRaft HrN Hrule Hnsm Hc0 Hch0 Hlog0 Hkcmp Hcbl
     Hmrb Hmto Hcb Hcmp0 HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hdirs Hlbc Hbco Hfnc
     Hdwd Hbwb
   letI : MemStorReg GF := ⟨γ.reg⟩
@@ -69,7 +104,7 @@ theorem NewServer.wp_proofC (hRAt : NewServer.specRAt (GF := GF) (hG := hG)) :
   · isplitr
     · rw [← HρRaft]; iexact Hsrl
     iexact Himg
-  · have h' := hRAt cfg U γ id ρ ρo E₀ N Φs γn dir m S σ i A D mb M (nodeCrashTok γ.cl id)
+  · have h' := hRAtK cfg U γ id ρ ρo E₀ N Φs γn dir m S σ i A D mb M (nodeCrashTok γ.cl id)
       (srvCrashRows cfg.DataDir') (fun a a' => iprop(⌜a' = a⌝ ∗ srvCrashRows cfg.DataDir' a)) HρRaft HrN Hrule Hnsm Hc0 Hch0
       Hlog0 Hkcmp Hcbl Hmrb Hmto Hcb Hcmp0 HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc
       Hdirs Hlbc Hbco Hfnc Hdwd Hbwb
@@ -83,11 +118,41 @@ theorem NewServer.wp_proofC (hRAt : NewServer.specRAt (GF := GF) (hG := hG)) :
       iframe %Hmmap
       iframe #
     inext
-    iintro %srv %err ⟨HcT, Hq⟩
+    iintro %srv %err Hq
     iapply HΦ
-    iframe HcT HsK Hq
+    dsimp only
+    icases Hq with (⟨%He, Htok, Hct⟩ | ⟨%He, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %at₀, %A', %D', %Hq,
+      Hstk, Hwb, Hbuilt, H1, H2, H3, H4, H5, H6, H7, H8, H9, Hsk, %a, Hkr⟩)
+    · ileft
+      iframe Htok Hct HsK
+      ipureintro; exact He
+    ihave Hrow := srvKeepRaw_crashRow γ id cfg.DataDir' a γrn $$ [Hkr HsK]
+    · iframe Hkr HsK
+    iright
+    iframe Htok
+    isplitr; · ipureintro; exact He
+    iexists γA, ci, TM, E, γrn, b, γk, τ, at₀, A', D'
+    isplitr; · ipureintro; exact Hq
+    iframe Hstk Hwb Hbuilt H1 H2 H3 H4 H5 H6 H7 H8 H9 Hsk Hrow
   · -- WIP (etcd-dist D6 T4): the image not a graceful one; see the file header.
     sorry
+
+/-- **`NewServer(cfg)` on a crash image** (`NewServer.specC`): the crash arm `wp_proofArmC`, its keep weakened
+(`NewServer.specCanon_C`). WIP, **unlinked**: it inherits `wp_proofArmC`'s `sorry`. -/
+theorem NewServer.wp_proofC (hRAtK : NewServer.specRAtK (GF := GF) (hG := hG)) :
+    NewServer.specC (GF := GF) (hG := hG) :=
+  NewServer.specCanon_C (fun ρo S σ i A D mb M _ _ => NewServer.wp_proofArmC hRAtK ρo S σ i A D mb M)
+
+/-- (CS-24) **The canonical `NewServer` spec** (`NewServer.specCanon`): the fresh arm from its proof
+(`NewServer.wp_proofArmF`, `NewServer.lean`, passed as `hF`, as a `Link` would), the crash arm from
+`wp_proofArmC`. WIP, **unlinked**: it inherits `wp_proofArmC`'s `sorry`. -/
+theorem NewServer.wp_proofCanon (ds : DataDir) (on cmp : Bool)
+    (hF : NewServer.specArmF (GF := GF) (hG := hG) on cmp)
+    (hRAtK : NewServer.specRAtK (GF := GF) (hG := hG)) :
+    NewServer.specCanon (GF := GF) (hG := hG) ds on cmp := by
+  cases ds with
+  | fresh => exact hF
+  | crash ρo S σ i A D mb M => exact fun _ _ => NewServer.wp_proofArmC hRAtK ρo S σ i A D mb M
 
 end proof
 
