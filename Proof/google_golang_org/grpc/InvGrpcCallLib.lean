@@ -1591,11 +1591,12 @@ instance cliFramesOk_persistent γ Wq rest : Persistent (cliFramesOk (GF := GF) 
   unfold cliFramesOk; infer_instance
 
 /-- **What a client writes** on a connection to an address serving `Svc`: a prefix of the preface,
-or the preface, a well-formed head that opens a call of an entry of `Svc`, and the call's frames. -/
+or the preface, a well-formed head with lower-case names (`headKeysLower`, #81 S2) that opens a call
+of an entry of `Svc`, and the call's frames. -/
 @[no_expose] def grpcCliP (Svc : GrpcSvc GF) : Net.Proto GF := fun cn W =>
   iprop(⌜W <+: clientPrefaceBytes⌝ ∨
     ∃ (fs : List (GoString × GoString)) (κ : CallNames) (ent : GrpcSvcEntry GF) (rest : List w8),
-      ⌜W = clientPrefaceBytes ++ headFrame fs ++ rest ∧ headOk fs⌝ ∗
+      ⌜W = clientPrefaceBytes ++ headFrame fs ++ rest ∧ headOk fs ∧ headKeysLower fs⌝ ∗
       callHeadIs Svc cn fs κ ent ∗ cliFramesOk κ.s ent.wq rest)
 
 instance grpcCliP_persistent Svc cn W : Persistent (grpcCliP (GF := GF) Svc cn W) := by
@@ -1648,14 +1649,14 @@ instance grpcSrvP_persistent Svc cn W : Persistent (grpcSrvP (GF := GF) Svc cn W
 
 /-- A client that wrote nothing but its preface and a head meets its protocol. -/
 theorem grpcCliP_head (Svc : GrpcSvc GF) (cn : Nat) (fs : List (GoString × GoString))
-    (κ : CallNames) (ent : GrpcSvcEntry GF) (hok : headOk fs) :
+    (κ : CallNames) (ent : GrpcSvcEntry GF) (hok : headOk fs) (hlow : headKeysLower fs) :
     callHeadIs Svc cn fs κ ent ⊢ grpcCliP Svc cn (clientPrefaceBytes ++ headFrame fs) := by
   unfold grpcCliP cliFramesOk
   iintro #H
   iright
   iexists fs, κ, ent, []
   isplitr
-  · ipureintro; exact ⟨by simp, hok⟩
+  · ipureintro; exact ⟨by simp, hok, hlow⟩
   iframe H
   imodintro
   iexists [], [], []
@@ -1684,13 +1685,14 @@ theorem cli_read_core (Svc : GrpcSvc GF) (cn : Nat) (fs : List (GoString × GoSt
     (Y : List w8) (hok : headOk fs) :
     protoPrefix (grpcCliP Svc) cn (clientPrefaceBytes ++ headFrame fs ++ Y) ⊢
       ∃ (κ : CallNames) (ent : GrpcSvcEntry GF) (rest : List w8),
-        callHeadIs Svc cn fs κ ent ∗ cliFramesOk κ.s ent.wq rest ∗ ⌜Y <+: rest⌝ := by
+        callHeadIs Svc cn fs κ ent ∗ cliFramesOk κ.s ent.wq rest ∗ ⌜Y <+: rest⌝ ∗
+          ⌜headKeysLower fs⌝ := by
   unfold protoPrefix
   iintro (%h0 | ⟨%ext, %hext, #HP⟩)
   · exfalso
     simp [headFrame, headerBlock] at h0
   unfold grpcCliP
-  icases HP with (%hpre | ⟨%fs0, %κ, %ent, %rest, ⟨%hW, %hok0⟩, #Hh, #Hf⟩)
+  icases HP with (%hpre | ⟨%fs0, %κ, %ent, %rest, ⟨%hW, %hok0, %hlow⟩, #Hh, #Hf⟩)
   · exfalso
     have h1 := (hext.trans hpre).length_le
     simp only [List.length_append, headFrame, headerBlock, List.length_cons] at h1
@@ -1702,18 +1704,23 @@ theorem cli_read_core (Svc : GrpcSvc GF) (cn : Nat) (fs : List (GoString × GoSt
   have hY : Y <+: rest := (List.prefix_append_right_inj _).1 hext
   iexists κ, ent, rest
   iframe Hh Hf
-  ipureintro; exact hY
+  isplitl
+  · ipureintro; exact hY
+  · ipureintro; exact hlow
 
-/-- **The server reads a head** (whole): the call it opens. -/
+/-- **The server reads a head** (whole): the call it opens, and its names are lower case. -/
 theorem cli_read_head (Svc : GrpcSvc GF) (cn : Nat) (fs : List (GoString × GoString))
     (hok : headOk fs) :
     protoPrefix (grpcCliP Svc) cn (clientPrefaceBytes ++ headFrame fs) ⊢
-      ∃ (κ : CallNames) (ent : GrpcSvcEntry GF), callHeadIs Svc cn fs κ ent := by
+      (∃ (κ : CallNames) (ent : GrpcSvcEntry GF), callHeadIs Svc cn fs κ ent) ∗
+        ⌜headKeysLower fs⌝ := by
   iintro #H
   rw [← List.append_nil (clientPrefaceBytes ++ headFrame fs)]
-  icases cli_read_core Svc cn fs [] hok $$ H with ⟨%κ, %ent, %rest, #Hh, -, -⟩
-  iexists κ, ent
-  iexact Hh
+  icases cli_read_core Svc cn fs [] hok $$ H with ⟨%κ, %ent, %rest, #Hh, -, -, %hlow⟩
+  isplitl
+  · iexists κ, ent
+    iexact Hh
+  · ipureintro; exact hlow
 
 /-- **The server reads data frames after a head**: the call, and each frame's request at its
 position. -/
@@ -1724,7 +1731,7 @@ theorem cli_read_data (Svc : GrpcSvc GF) (cn : Nat) (fs : List (GoString × GoSt
         [∗list] i ↦ bs ∈ A, ∃ m : ent.wq.M, upAt (Req := ProtoWire.msg (GF := GF) ent.wq) κ.s i m ∗
           ⌜protoEncodes ent.wq.ty (ent.wq.tree m) bs⌝ := by
   iintro #H
-  icases cli_read_core Svc cn fs _ hok $$ H with ⟨%κ, %ent, %rest, #Hh, #Hf, %hY⟩
+  icases cli_read_core Svc cn fs _ hok $$ H with ⟨%κ, %ent, %rest, #Hh, #Hf, %hY, -⟩
   unfold cliFramesOk
   icases Hf with ⟨%ds, %c, %x, ⟨%hr, %hds, %hx⟩, #Hds, #Hc⟩
   ihave %hc := cl_ctl_cases c _ $$ Hc
@@ -1744,7 +1751,7 @@ theorem cli_read_close (Svc : GrpcSvc GF) (cn : Nat) (fs : List (GoString × GoS
         ∃ L : List ent.wq.M, upClosed (Req := ProtoWire.msg (GF := GF) ent.wq) κ.s L ∗
           upLb (Req := ProtoWire.msg (GF := GF) ent.wq) κ.s L ∗ ⌜L.length = A.length⌝ := by
   iintro #H
-  icases cli_read_core Svc cn fs _ hok $$ H with ⟨%κ, %ent, %rest, #Hh, #Hf, %hY⟩
+  icases cli_read_core Svc cn fs _ hok $$ H with ⟨%κ, %ent, %rest, #Hh, #Hf, %hY, -⟩
   unfold cliFramesOk
   icases Hf with ⟨%ds, %c, %x, ⟨%hr, %hds, %hx⟩, -, #Hc⟩
   ihave %hc := cl_ctl_cases c _ $$ Hc

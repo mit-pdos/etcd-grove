@@ -10,6 +10,7 @@ variable).
 module
 
 public import Proof.go_etcd_io.etcd.cache.v3.Base
+public import Proof.go_etcd_io.etcd.client.v3.internal.endpoint.Init
 public import Proof.google_golang_org.grpc.resolver.Init
 public import Proof.google_golang_org.grpc.resolver.manual.Init
 public import Proof.google_golang_org.grpc.serviceconfig.Init

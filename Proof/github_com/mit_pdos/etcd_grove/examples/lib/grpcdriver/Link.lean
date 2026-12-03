@@ -206,7 +206,8 @@ theorem wp_sFail : server.Fail.spec (GF := GF) (hG := hG) :=
   server.Fail.wp_proof _root_.Perennial.strings.wp_HasPrefix status.Error.wp_linked
 
 theorem wp_sMeta : server.Meta.spec (GF := GF) (hG := hG) :=
-  server.Meta.wp_proof metadata.FromIncomingContext.wp_proof
+  server.Meta.wp_proof
+    (metadata.FromIncomingContext.wp_proof _root_.Perennial.EtcdGrove.strings.ToLower.wp_proof)
     (metadata.MD.Get.wp_proof _root_.Perennial.EtcdGrove.strings.ToLower.wp_proof) _root_.Perennial.strings.wp_Join
     wp_String
 

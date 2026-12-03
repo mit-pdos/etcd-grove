@@ -24,10 +24,8 @@ axiom zap.Stack.wp_proof
 opaque apply.irrDecodeRest
 opaque apply.semverAtMostServer
 opaque apply.semverValid
-opaque metadata.transportMDRaw
 opaque mvcc.kvEncode
 opaque mvcc.viewFk
-opaque peer.transportPeer
 opaque prometheus.vecLabels
 opaque trace.otelSpan
 opaque v3rpc.ctxCauseOkRaw

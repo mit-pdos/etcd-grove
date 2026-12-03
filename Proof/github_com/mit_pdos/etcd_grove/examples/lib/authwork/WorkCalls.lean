@@ -750,7 +750,7 @@ theorem akWriteAu (s : Loc) (E : apply.AEnv GF) (γa : auth.AuthNames) (ρ : Req
     (fun _ => iprop(⌜akOpGranted who op⌝)) $$ [Hinv]
   · iframe Hinv
     iintro !> %σ Hg
-    imod (akOpGranted_of_grant s E γa ρ Lset n who conn op σ _ hγa authHistN_akMask)
+    imod (akOpGranted_of_grant s E γa ρ Lset n who conn op σ _ hγa authHistN_akMask grpcConnN_akMask)
       $$ [] Hg with %Hok
     · iframe #
     imodintro

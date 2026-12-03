@@ -379,3 +379,32 @@ What was reviewed:
 
 **Verdict after AR-8:** the refutation no longer applies. With the ghost-variable slot, `Recover.spec`
 survives the attacks above.
+
+## Proof attempt (2026-12-03, branch `recover-proof/2026-12-03`): stopped at the plan
+
+Not retired. `notes/recover-proof.md` has the body step by step against its callees and what blocks a
+proof: `memBucketsOk` is opaque with no laws (B1), `c.downgradeInfo` is written but owned by neither
+`Recover.spec` nor `rcLockInv` (B2, point 8 above: `Recover.spec` is unprovable as stated until it is),
+`MustReadMembersFromBackend`'s axiom gives no `Name`/`ClientURLs` (B3), and four names-only callees
+have no spec (B4). Each needs a decision (a new axiom, trusted text, or the lock invariant).
+
+## Proof attempt, second session (2026-12-03): stopped at R-B3
+
+Still not retired. Done: `api.UpdateCapability` proved (point 5 above, now a theorem: no trust), with the
+package fact `capInit` holding `curVersion` and the capability table. Point 8 (`c.downgradeInfo`) stays open:
+its fix (R-B2's second form, `Recover.spec` taking the field) waits with the other statement changes for a
+provable Recover. Stopped because R-B3's option (b) needs a codec registered at run time (the encoding/json
+model reaches a `**Member` target only through `SetCodec`'s codec), which a jsongen core change alone cannot
+give; `notes/recover-proof.md`, "R-B3, second session".
+
+## Proof attempt, third session (2026-12-03): stopped at B7, nothing changed
+
+Still not retired. Point 8 stays open (R-B2 not applied). R-B3 option (a), R-B1, B6, R-B2 and B5 were ruled, but
+before applying them the whole body was checked against them. Two needs fail:
+- `MustDetectDowngrade`'s premise `svAccepts` (point 4);
+- the version slot's `semverValid (semver.render x)` (AR-8's `rcVerSlot`).
+
+Both need facts about the values `semver.MustParse` returns that no spec gives: `NewVersion`'s axiom relates its
+value to the string only through the opaque `semverIs`. So retiring the axiom needs a new trust-boundary fact;
+`notes/recover-proof.md`, "Third session", has the routes. No review entry was written, because no statement
+changed.

@@ -127,14 +127,24 @@ theorem akOut_cases (who : GoString) :
     rw [metadata.mdVals_mdAdd]; rfl
   · left; rfl
 
+/-- `akTokP`'s propositions are timeless (an issued token's ghost map element, or `False`). -/
+instance akTokP_timeless (γa : auth.AuthNames) (who t : GoString) :
+    Timeless (akTokP (GF := GF) γa who t) := by
+  unfold akTokP
+  split
+  · unfold auth.tokIssued; infer_instance
+  · infer_instance
+
 /-- **The token of an attempt of `who`'s client** with a context of outgoing metadata
-`akOut who`. -/
-theorem akTokSeen_attempt (γa : auth.AuthNames) (who : GoString) (conn : Loc) (md : GrpcMd) :
+`akOut who`, in an update containing the connection's namespace (#81 group D, decision (A+),
+2026-12-03: `attemptTokOk` opens the connection's invariant; until then a plain wand). -/
+theorem akTokSeen_attempt (γa : auth.AuthNames) (who : GoString) (conn : Loc) (md : GrpcMd)
+    (Em : CoPset) (hEc : (↑grpcConnN : CoPset) ⊆ Em) :
     clientAttemptMd conn (akOut who) md ⊢
-      attemptTokOk (GF := GF) conn (akTokP γa who) -∗ akTokSeen γa who (auth.mdTokenOf md) := by
+      attemptTokOk (GF := GF) conn (akTokP γa who) ={Em}=∗ akTokSeen γa who (auth.mdTokenOf md) := by
   iintro #Hmd #Ht
-  unfold attemptTokOk
-  ihave Hc := Ht $$ %(akOut who) %md Hmd
+  imod (attemptTokOk_elim conn (akTokP γa who) Em hEc (akOut who) md) $$ Ht Hmd with Hc
+  imodintro
   iapply (akTokSeen_of γa who (akOut who) _ (akOut_cases who)) $$ Hc
 
 /-- **The token of `who`'s watch stream**: the stream's metadata has the stream key of `who`'s
@@ -308,6 +318,14 @@ theorem authHistN_akMask : (↑authHistN : CoPset) ⊆ ((⊤ \ ↑srvRaftN) \ �
     fun h => ndot_ne_disjoint nroot (by decide) p ⟨hp, h⟩⟩,
     fun h => ndot_ne_disjoint nroot (by decide) p ⟨hp, h⟩⟩
 
+/-- The connection's namespace is in the history's mask (#81 group D, decision (A+)). -/
+theorem grpcConnN_akMask : (↑grpcConnN : CoPset) ⊆ ((⊤ \ ↑srvRaftN) \ ↑kvN) \ ↑akHistN := by
+  intro p hp
+  rw [Iris.Std.LawfulSet.mem_diff, Iris.Std.LawfulSet.mem_diff, Iris.Std.LawfulSet.mem_diff]
+  exact ⟨⟨⟨CoPset.mem_full, fun h => ndot_ne_disjoint nroot (by decide) p ⟨hp, h⟩⟩,
+    fun h => ndot_ne_disjoint nroot (by decide) p ⟨hp, h⟩⟩,
+    fun h => ndot_ne_disjoint nroot (by decide) p ⟨hp, h⟩⟩
+
 /-- **A grant at an attempt of `who`'s** (`writeGrantG` at the set-up's log `Lset`, its header
 bound to a token `akTokSeen` admits) **is at `setupSt`**: the grant's log extends `Lset`, so its auth
 state is `setupSt` (`akAuthFixed_write`), and the header's user is one of `who`'s
@@ -338,14 +356,14 @@ metadata (`akTokSeen_attempt`, `akGranted_of_writeGrantG`). -/
 theorem akOpGranted_of_grant (s : Loc) (E : apply.AEnv GF) (γa : auth.AuthNames) (ρ : ReqNames)
     (Lset : List EntryModel) (n : Nat) (who : GoString) (conn : Loc)
     (op : KVOp) (σ : KVState) (Em : CoPset) (hγa : E.authMode = .on γa)
-    (hE : ↑authHistN ⊆ Em) :
+    (hE : ↑authHistN ⊆ Em) (hEc : (↑grpcConnN : CoPset) ⊆ Em) :
     akAuthFixed (GF := GF) γa ρ Lset n ∗ attemptTokOk conn (akTokP γa who) ∗
       □ (srvTLSId s -∗ False) ⊢
       client.clientGrant (srvTLSId s) E ρ conn (akOut who) op Lset σ ={Em}=∗ ⌜akOpGranted who op⌝ := by
   iintro ⟨#Hf, #Hat, #Htls⟩ Hg
   unfold client.clientGrant
   icases Hg with ⟨%md, #Hmd, Hg⟩
-  ihave #Hseen := akTokSeen_attempt γa who conn md $$ Hmd Hat
+  imod (akTokSeen_attempt γa who conn md Em hEc) $$ Hmd Hat with #Hseen
   cases op with
   | put o =>
     simp only [v3rpc.opGrantT, akOpGranted]
@@ -412,8 +430,8 @@ theorem akWatch_c_refused (γ : GName) (s conn : Loc)
       auth.modeTag γ (.on γa) ∗ □ (srvTLSId s -∗ False) ⊢
       watchCheckOk γ s conn (akOut who) n go!"c/" go!"c0" ={⊤}=∗ False := by
   iintro ⟨#Hf, #Hat, #Htag, #Htls⟩ #Hw
-  ihave ⟨%m, %tok, %M, %info, %Hk, #Ht, #HtagM, #Hcl, #Hb⟩ :=
-    watchCheckOk_tok γ s conn (akOut who) n _ _ (akTokP γa who) $$ [Hw Hat]
+  imod (watchCheckOk_tok γ s conn (akOut who) n _ _ (akTokP γa who) ⊤ CoPset.subseteq_top
+     ) $$ [Hw Hat] with ⟨%m, %tok, %M, %info, %Hk, #Ht, #HtagM, #Hcl, #Hb⟩
   · iframe Hw Hat
   ihave %HM := auth.modeTag_agree γ (.on γa) M $$ Htag HtagM
   subst HM

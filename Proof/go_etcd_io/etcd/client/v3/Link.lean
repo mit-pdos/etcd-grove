@@ -85,6 +85,7 @@ public import Proof.go_etcd_io.etcd.client.v3.credentials.perRPCCredentialBundle
 public import Proof.go_etcd_io.etcd.client.v3.credentials.perRPCCredential__GetRequestMetadata
 public import Proof.go_etcd_io.etcd.client.v3.credentials.perRPCCredential__RequireTransportSecurity
 public import Proof.go_etcd_io.etcd.client.v3.credentials.perRPCCredential__UpdateAuthToken
+public import Proof.go_etcd_io.etcd.client.v3.internal.endpoint.Interpret
 public import Proof.go_etcd_io.etcd.client.v3.internal.endpoint.RequiresCredentials
 public import Proof.go_etcd_io.etcd.client.v3.ensureWatchHeader
 public import Proof.errors.Is
@@ -148,8 +149,10 @@ public import Proof.go_etcd_io.etcd.client.v3.progressRequest__toPB
 public import Proof.google_golang_org.protobuf.proto.Clone
 public import Proof.google_golang_org.protobuf.proto.EqualStatus
 public import Proof.math.rand.Float64
+public import Proof.go_etcd_io.etcd.client.v3.internal.resolver.EtcdManualResolver__Build
 public import Proof.go_etcd_io.etcd.client.v3.internal.resolver.EtcdManualResolver__Close
 public import Proof.go_etcd_io.etcd.client.v3.internal.resolver.EtcdManualResolver__SetEndpoints
+public import Proof.go_etcd_io.etcd.client.v3.internal.resolver.EtcdManualResolver__state
 public import Proof.go_etcd_io.etcd.client.v3.internal.resolver.New
 public import Proof.go_etcd_io.etcd.client.v3.retryAuthClient__AuthEnable
 public import Proof.go_etcd_io.etcd.client.v3.retryAuthClient__Authenticate
@@ -693,9 +696,21 @@ theorem grpc.wp_WithResolvers :
     EtcdGrove.grpc.WithResolvers.spec (GF := GF) (hG := hG) :=
   EtcdGrove.grpc.WithResolvers.wp_proof
 
+theorem endpoint.wp_Interpret :
+    EtcdGrove.endpoint.Interpret.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.endpoint.Interpret.wp_proof _root_.Perennial.strings.wp_HasPrefix _root_.Perennial.strings.wp_Contains
+
+theorem resolver.EtcdManualResolver.wp_state :
+    EtcdGrove.resolver.EtcdManualResolver.state.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.resolver.EtcdManualResolver.state.wp_proof endpoint.wp_Interpret
+
+theorem resolver.EtcdManualResolver.wp_Build :
+    EtcdGrove.resolver.EtcdManualResolver.Build.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.resolver.EtcdManualResolver.Build.wp_proof resolver.EtcdManualResolver.wp_state
+
 theorem v3.Client.wp_dialWithBalancer [HasExt reflectExt] :
     EtcdGrove.Client.dialWithBalancer.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.Client.dialWithBalancer.wp_proof v3.Client.wp_Endpoints v3.Client.wp_credentialsForEndpoint grpc.wp_WithResolvers v3.Client.wp_dial
+  EtcdGrove.Client.dialWithBalancer.wp_proof v3.Client.wp_Endpoints v3.Client.wp_credentialsForEndpoint grpc.wp_WithResolvers v3.Client.wp_dial resolver.EtcdManualResolver.wp_Build
 
 theorem v3.CompactOp.wp_applyCompactOpts :
     EtcdGrove.CompactOp.applyCompactOpts.spec (GF := GF) (hG := hG) :=
