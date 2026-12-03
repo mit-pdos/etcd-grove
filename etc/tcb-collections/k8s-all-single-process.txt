@@ -286,7 +286,6 @@ opaque metrics.latencyTrackerOk
 opaque mvcc.kvEncode
 opaque noRefusalAt
 opaque pbModelOf
-opaque peer.transportPeer
 opaque promUnaryIc
 opaque prometheus.vecLabels
 opaque reflectM.reflSliceV

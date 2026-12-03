@@ -44,7 +44,6 @@ opaque grpcRepliesFit
 opaque grpcReqModelOf
 opaque grpcSrvPI
 opaque noRefusalAt
-opaque peer.transportPeer
 opaque streamRepModelOf
 opaque streamReqModelOf
 opaque trace.otelSpan

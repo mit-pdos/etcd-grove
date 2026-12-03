@@ -29,7 +29,6 @@ opaque etcdVerifyEnv
 opaque lease.leaseEnc
 opaque mvcc.kvEncode
 opaque mvcc.viewFk
-opaque peer.transportPeer
 opaque prometheus.vecLabels
 opaque trace.otelSpan
 opaque v3rpc.ctxCauseOkRaw

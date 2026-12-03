@@ -21,6 +21,5 @@ axiom zap.Stack.wp_proof
 opaque etcdVerifyEnv
 opaque mvcc.kvEncode
 opaque mvcc.viewFk
-opaque peer.transportPeer
 opaque prometheus.vecLabels
 opaque trace.otelSpan

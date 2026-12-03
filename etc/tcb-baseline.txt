@@ -437,7 +437,6 @@ opaque noRefusalAt
 opaque osEnvRaw
 opaque pbModelOf
 opaque pbUnmarshalLeft
-opaque peer.transportPeer
 opaque promUnaryIc
 opaque prometheus.vecLabels
 opaque reflectM.reflSliceV

@@ -195,7 +195,7 @@ theorem v3rpc.libCtxOk_cc (l : Loc) (c : GoInterfaceOk) :
   iintro ⟨#Hpkg, #Hf, #H⟩
   unfold context.libCtxOk metadata.incomingCtxOk metadata.outgoingCtxOk peer.peerCtxOk
     trace.spanValOk
-  icases H with ⟨⟨%md, #Hi⟩, ⟨%vo, %omd, #Ho, #Hho⟩, #Hp, #Hs⟩
+  icases H with ⟨⟨%md, #Hi⟩, ⟨%vo, %omd, #Ho, #Hho⟩, ⟨%vp, #Hp, #Hhp⟩, #Hs⟩
   isplitl []
   · iexists md
     iapply v3rpc.ctxInMD_cc; iframe #
@@ -203,7 +203,8 @@ theorem v3rpc.libCtxOk_cc (l : Loc) (c : GoInterfaceOk) :
   · iexists vo, omd; iframe Hho
     iapply v3rpc.valueAt_cc; iframe #
   isplitl []
-  · iapply v3rpc.valueAt_cc; iframe #
+  · iexists vp; iframe Hhp
+    iapply v3rpc.valueAt_cc; iframe #
   · iapply v3rpc.valueAt_cc; iframe #
 
 /-- **The library facts of etcd's stream wrapper** (step 3): the `*cancellableContext` `l` whose

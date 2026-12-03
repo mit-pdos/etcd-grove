@@ -274,7 +274,7 @@ its tracer's `Start` returns (an SDK span, or the no-op tracer's `Span`, over th
 well formed (`context.libCtxOk`, `Proof/context/LibKeys.lean`): grpc's server stores under
 `mdIncomingKey{}` the `MD` its transport read from the stream's headers (`metadata.transportMDRaw`, through
 `metadata.ctxInMD`; perheap step 0), under
-`peerKey{}` the transport's `*Peer` (`transportPeer`), nothing under `mdOutgoingKey{}` (only
+`peerKey{}` the transport's frozen `*Peer` (`peer.peerHeld`), nothing under `mdOutgoingKey{}` (only
 `NewOutgoingContext`/`AppendToOutgoingContext` store there, which no server code here calls on a
 run's context), and under otel's `currentSpanKey` nothing or otelgrpc's span (`otelSpan`; its
 tracer is etcd's provider, the only `otelgrpc.WithTracerProvider` etcd passes,

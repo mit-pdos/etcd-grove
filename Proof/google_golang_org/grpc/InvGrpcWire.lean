@@ -219,6 +219,14 @@ termination_by l => l.length
 def headOk (fs : List (GoString × GoString)) : Prop :=
   4 + (fs.map fun f => 8 + f.1.length + f.2.length).sum < 2 ^ 32
 
+/-- **A head whose field names are lower case** (#81 S2, 2026-12-02): every name an ASCII word with no
+upper-case letter (`metadata.rawKeyLower`). grpc's client writes only such heads (its names are
+literals, the credentials' keys and the outgoing metadata's, all lower case:
+`grpcHdr.headKeysLower_of_fields`); HTTP/2 refuses any other (x/net/http2's `validWireHeaderFieldName`),
+so grpc-go's server never sees one. What the server's `MD` keys rest on (`metadata.transportMDRaw`). -/
+def headKeysLower (fs : List (GoString × GoString)) : Prop :=
+  ∀ f ∈ fs, metadata.rawKeyLower f.1
+
 theorem be32_inj {n m : Nat} (hn : n < 2 ^ 32) (hm : m < 2 ^ 32) (h : be32 n = be32 m) :
     n = m := by
   simp only [be32, List.cons.injEq, and_true] at h

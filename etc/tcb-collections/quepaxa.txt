@@ -82,7 +82,6 @@ opaque grpcReqModelOf
 opaque grpcSrvPI
 opaque noRefusalAt
 opaque pbModelOf
-opaque peer.transportPeer
 opaque streamRepModelOf
 opaque streamReqModelOf
 opaque syncMapOwn

@@ -12,12 +12,13 @@ and `TestContradictions`).
 * `context.valueAt ctx k R` (persistent): `ctx.Value(k)` returns, from any goroutine, a value
   satisfying the pure `R` (the pattern of `context.startTimeOk`; pure, so that Perennial's
   `ctxValue` laws and `WithValue`'s `Value` wand carry it).
-* The results the libraries accept (`peer.peerRes`, `trace.spanRes`; at grpc's outgoing key
-  `metadata.outgoingHeld`, an `IProp` since errdesc stage 1): a value of another type than the library
-  stores (nothing to misuse: the library's type assertion fails), or one the library made (the opaque,
-  trusted predicates `peer.transportPeer`, `trace.otelSpan`, and `metadata.builtRawMDRaw`, a definition
-  over the `rawMD`'s contents since 2026-11-23; D4: only the
-  owning package can store a value under its unexported key).
+* The results the libraries accept (`trace.spanRes`; at grpc's outgoing key `metadata.outgoingHeld`,
+  an `IProp` since errdesc stage 1; at `peerKey{}` `peer.peerHeld`, an `IProp` since #81 S2): a value of
+  another type than the library stores (nothing to misuse: the library's type assertion fails), or one
+  the library made (the opaque, trusted predicate `trace.otelSpan`; `metadata.builtRawMDRaw`, a
+  definition over the `rawMD`'s contents since 2026-11-23; a frozen `*Peer` grpc's server made,
+  since 2026-12-02; D4: only the owning package can store a value under its
+  unexported key).
 * (perheap step 0, 2026-11-18; `notes/perheap-scope.md` §2) **The incoming metadata as a per-heap
   relation**: `metadata.ctxInMD ctx md` (persistent), "`ctx`'s incoming metadata is `md`", over
   Perennial's chain (`context.ctxValue`) at `mdIncomingKey{}`: the value there is not an `MD` and
@@ -39,6 +40,7 @@ public import Perennial.Proof.context
 public import Proof.go_opentelemetry_io.otel.trace.Defs
 public import GeneratedProof.google_golang_org.grpc.metadata
 public import GeneratedProof.google_golang_org.grpc.peer
+public import Code.google_golang_org.grpc.credentials.insecure
 
 @[expose] public section
 
@@ -52,14 +54,6 @@ namespace EtcdGrove
 open Iris Iris.BI
 
 /-! ### The opaque "made by the library" predicates (TRUSTED; D4) -/
-
-/-- (opaque; TRUSTED) **A `*Peer` grpc's server transport made**: the value `peer.NewContext` stores
-under `peerKey{}` for a server stream (grpc v1.84.0 `internal/transport/http2_server.go`,
-`operateHeaders`: `peer.NewContext(s.ctx, t.peer)`, `t.peer` set in `NewServerTransport` from the
-connection): not nil; its `Addr` is the connection's non-nil `net.Addr`, whose `String()` returns;
-its `AuthInfo` is nil (insecure) or the server credentials' handshake information, a
-`credentials.TLSInfo` holding the chains `crypto/tls` verified, which contain no nil certificate. -/
-opaque peer.transportPeer [GooseExts] : GoInterface → Prop
 
 /-- (opaque; TRUSTED) **A span otel made, of a provider built from otel's own components**: the value
 `trace.ContextWithSpan` stores under `currentSpanKey` for a span returned by otel's SDK tracer
@@ -220,11 +214,36 @@ instance metadata.outgoingHeld_persistent (v : GoInterface)
     Persistent (metadata.outgoingHeld (GF := GF) v md) := by
   unfold metadata.outgoingHeld; infer_instance
 
-/-- What `peer.FromContext`'s callers accept at `peerKey{}`: not a `*Peer`, or the transport's. -/
-def peer.peerRes (v : GoInterface) : Prop :=
-  (∀ vi : GoInterfaceOk, v = GoInterface.ok vi →
-      vi.ty ≠ go.GoType.PointerType google_golang_org.grpc.peer.Peer.ty) ∨
-    peer.transportPeer v
+/-- (TRUSTED in its producers only; #81 S2, 2026-12-02: until then the pure `peerRes v`, over the opaque,
+trusted `Prop` `transportPeer v` with no law) **The value `v` at `peerKey{}` is what `peer.FromContext`'s
+callers accept** (persistent): not a `*Peer` (`FromContext`'s `, ok` assertion fails); or a `*Peer`
+grpc's server transport made, never written after: a non-nil `*peer.Peer` frozen read-only (`↦□`)
+whose `Addr` and `LocalAddr` are non-nil `*net.TCPAddr` interfaces and whose `AuthInfo` is `nil` or
+insecure's `info{CommonAuthInfo{NoSecurity}}` (the shape of the client's `grpcWrotePeer`,
+`InvGrpcBase.lean`, with both addresses present; `HasExt netExt`, a fact of the program, is left to
+the readers that call `TCPAddr.String`). What the model's server makes
+(`models/grpc/model_transport.go`, `newServerTransport`: `&peer.Peer{Addr: conn.RemoteAddr(), LocalAddr:
+conn.LocalAddr()}` over a `net.Conn` its listener accepted; `server.go`, `handleRawConn`: `st.peer.AuthInfo
+= authInfo`, `nil` without server credentials, which `grpcSrvNew` excludes; `serveStreams`:
+`peer.NewContext(ctx, st.Peer())`, nothing writing the peer after), as grpc-go v1.84.0's
+(`internal/transport/http2_server.go`, `NewServerTransport`, `operateHeaders`). Being read-only, it is a
+fact no code can invalidate. -/
+def peer.peerHeld (v : GoInterface) : IProp GF :=
+  iprop(⌜∀ vi : GoInterfaceOk, v = GoInterface.ok vi →
+      vi.ty ≠ go.GoType.PointerType google_golang_org.grpc.peer.Peer.ty⌝ ∨
+    ∃ (l : Loc) (pv : google_golang_org.grpc.peer.Peer) (a la : Loc),
+      ⌜v = interface.mkOk (go.GoType.PointerType google_golang_org.grpc.peer.Peer.ty) #l ∧
+        pv.Addr' = interface.mkOk (go.GoType.PointerType _root_.Perennial.net.TCPAddr.ty) #a ∧
+        pv.LocalAddr' = interface.mkOk (go.GoType.PointerType _root_.Perennial.net.TCPAddr.ty) #la ∧
+        (pv.AuthInfo' = GoInterface.nil ∨
+          pv.AuthInfo' = interface.mkOk google_golang_org.grpc.credentials.insecure.info.ty
+            #(google_golang_org.grpc.credentials.insecure.info.mk
+              (google_golang_org.grpc.credentials.CommonAuthInfo.mk (W64 1))))⌝ ∗
+      l ↦□ pv)
+
+instance peer.peerHeld_persistent (v : GoInterface) :
+    Persistent (peer.peerHeld (GF := GF) v) := by
+  unfold peer.peerHeld; infer_instance
 
 /-- What `trace.SpanFromContext`'s callers accept at `currentSpanKey`: `nil` or otel's span. -/
 def trace.spanRes (v : GoInterface) : Prop :=
@@ -237,9 +256,11 @@ def metadata.outgoingCtxOk (ctx : GoInterfaceOk) : IProp GF :=
   iprop(∃ (v : GoInterface) (md : Option (GoString → Option (List GoString))),
     context.valueAt ctx metadata.mdOutgoingKeyAny (· = v) ∗ metadata.outgoingHeld v md)
 
-/-- **`ctx`'s peer is the transport's** (persistent). -/
+/-- **`ctx`'s peer is the transport's** (persistent; #81 S2, 2026-12-02: as `outgoingCtxOk`, until then
+`valueAt ctx peerKeyAny peerRes`): `Value(peerKey{})` returns one value `v` on every call, which
+`peer.FromContext`'s callers accept (`peerHeld`). -/
 def peer.peerCtxOk (ctx : GoInterfaceOk) : IProp GF :=
-  context.valueAt ctx peer.peerKeyAny peer.peerRes
+  iprop(∃ v : GoInterface, context.valueAt ctx peer.peerKeyAny (· = v) ∗ peer.peerHeld v)
 
 /-- **`ctx`'s span is otel's** (persistent). -/
 def trace.spanValOk (ctx : GoInterfaceOk) : IProp GF :=
@@ -396,6 +417,14 @@ theorem metadata.incomingHeld_nil :
   ipureintro
   exact ⟨rfl, fun vi h => by cases h⟩
 
+/-- `nil` at `peerKey{}` is no `*Peer`. -/
+theorem peer.peerHeld_nil :
+    ⊢ peer.peerHeld (GF := GF) GoInterface.nil := by
+  unfold peer.peerHeld
+  ileft
+  ipureintro
+  intro vi h; cases h
+
 /-- `nil` at `mdOutgoingKey{}` holds no outgoing metadata. -/
 theorem metadata.outgoingHeld_nil :
     ⊢ metadata.outgoingHeld (GF := GF) GoInterface.nil none := by
@@ -440,9 +469,10 @@ theorem context.libCtxOk_of_nil (ctx : GoInterfaceOk)
     · iapply H; ipureintro; simp
     iapply metadata.outgoingHeld_nil
   isplitl []
-  · iapply context.valueAt_mono _ _ (· = GoInterface.nil)
-    · intro v hv; subst hv; left; intro vi h; cases h
-    iapply H; ipureintro; simp
+  · iexists GoInterface.nil
+    isplitl []
+    · iapply H; ipureintro; simp
+    iapply peer.peerHeld_nil
   · iapply context.valueAt_mono _ _ (· = GoInterface.nil)
     · intro v hv; left; exact hv
     iapply H; ipureintro; simp
@@ -498,11 +528,12 @@ theorem context.libCtxOk_of_ctxValueNil (ctx : GoInterfaceOk) :
       iapply H; ipureintro; exact context.libKeys_notIntPtr _ (by simp)
     iapply metadata.outgoingHeld_nil
   isplitl []
-  · iapply context.valueAt_mono _ _ (· = GoInterface.nil)
-    · intro v hv; subst hv; left; intro vi h; cases h
-    iapply context.valueAt_of_ctxValue
-    iframe #
-    iapply H; ipureintro; exact context.libKeys_notIntPtr _ (by simp)
+  · iexists GoInterface.nil
+    isplitl []
+    · iapply context.valueAt_of_ctxValue
+      iframe #
+      iapply H; ipureintro; exact context.libKeys_notIntPtr _ (by simp)
+    iapply peer.peerHeld_nil
   · iapply context.valueAt_mono _ _ (· = GoInterface.nil)
     · intro v hv; left; exact hv
     iapply context.valueAt_of_ctxValue
@@ -608,7 +639,7 @@ theorem context.libCtxOk_of_valueWand (parent c' key : GoInterfaceOk) (v : GoInt
   iintro #Hw #Htr #Hp
   unfold context.libCtxOk metadata.incomingCtxOk metadata.outgoingCtxOk peer.peerCtxOk
     trace.spanValOk
-  icases Hp with ⟨⟨%md, #Hi⟩, ⟨%vo, %omd, #Ho, #Hho⟩, #Hpe, #Hsp⟩
+  icases Hp with ⟨⟨%md, #Hi⟩, ⟨%vo, %omd, #Ho, #Hho⟩, ⟨%vp, #Hpe, #Hhp⟩, #Hsp⟩
   isplitl []
   · iexists md
     iapply Htr; iexact Hi
@@ -616,7 +647,8 @@ theorem context.libCtxOk_of_valueWand (parent c' key : GoInterfaceOk) (v : GoInt
   · iexists vo, omd; iframe Hho
     iapply context.valueAt_of_valueWand parent c' key v _ _ (hk _ (by simp)) $$ Hw Ho
   isplitl []
-  · iapply context.valueAt_of_valueWand parent c' key v _ _ (hk _ (by simp)) $$ Hw Hpe
+  · iexists vp; iframe Hhp
+    iapply context.valueAt_of_valueWand parent c' key v _ _ (hk _ (by simp)) $$ Hw Hpe
   · iapply context.valueAt_of_valueWand parent c' key v _ _ (hk _ (by simp)) $$ Hw Hsp
 
 end laws

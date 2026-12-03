@@ -209,7 +209,6 @@ opaque mvcc.viewFk
 opaque noRefusalAt
 opaque osEnvRaw
 opaque pbModelOf
-opaque peer.transportPeer
 opaque prometheus.vecLabels
 opaque snap.dirReadOk
 opaque storage.dbOpensOk

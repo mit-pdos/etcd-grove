@@ -61,7 +61,6 @@ opaque grpcConnOptsRaw
 opaque grpcSrvPI
 opaque mvcc.kvEncode
 opaque mvcc.viewFk
-opaque peer.transportPeer
 opaque prometheus.vecLabels
 opaque streamRepModelOf
 opaque streamReqModelOf

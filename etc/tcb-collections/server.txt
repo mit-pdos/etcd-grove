@@ -180,7 +180,6 @@ opaque membership.peerURLsOk
 opaque mvcc.kvEncode
 opaque mvcc.viewFk
 opaque pbModelOf
-opaque peer.transportPeer
 opaque prometheus.vecLabels
 opaque snap.dirReadOk
 opaque snapDecode

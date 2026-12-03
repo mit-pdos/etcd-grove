@@ -13266,7 +13266,14 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   proved where `createHeaderFields` builds the head (its keys are literals and `ToLower`'s); or a `MODEL:`
   edit has the model's reader refuse a head with an upper-case name, as x/net/http2 does (with a
   `grpcdifftest` case).
-- **Decision.** Pending (the grpc lead).
+- **Decision.** The grpc lead (under Upamanyu's standing rule 7357657342, prefer proving real code): no
+  model edit; the client's head carries the fact. Made by helper s2 (2026-12-02): `headKeysLower fs`
+  (`InvGrpcWire.lean`) is a conjunct of `grpcCliP`'s head (internal, sealed; `grpcCliP_head` takes it,
+  `cli_read_head` gives it to the server); `grpcHdr.headKeysLower_of_fields` (`InvHeader.lean`) proves it
+  of the head `createHeaderFields` returns, from its spec's post and `grpcHdr.outKeysLower o`, which
+  `outRawIs_of_outMD` now also gives (from `metadata.rawOk`). Every name the client writes is a literal,
+  a credentials key (`credKeysOk`) or an outgoing-metadata key (`rawOk`), so no reachable head has an
+  upper-case name.
 
 ## 2026-12-02: `peer.transportPeer` cannot be defined as a pure proposition (#81 S1)
 
@@ -13284,7 +13291,15 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   ctx peerKeyAny (· = v) ∗ peer.peerHeld v`, `libCtxOkC`'s peer part `∃ v, ctxValue ctx peerKeyAny (· = v)
   ∗ peerHeld v`; the laws of `LibKeys`/`LibKeysChain` (`libCtxOk_of_libCtxOkC`, `libCtxOkC_from`, the
   producers) follow. Spec texts unchanged; the two axioms' review sees the new `peerCtxOk`.
-- **Decision.** Pending (the grpc lead; touches trusted vocabulary).
+- **Decision.** The grpc lead (decision 1 to helper s2, under rule 7357657342), made by s2 (2026-12-02):
+  `peer.peerHeld v : IProp` (`LibKeys.lean`): not a `*Peer`, or `*Peer l` with `l ↦□ pv`, both addresses
+  non-nil `*net.TCPAddr`s and `AuthInfo` nil or insecure's (`grpcWrotePeer`'s shape, without its
+  `HasExt netExt`, a fact of the program); `peer.peerCtxOk ctx := ∃ v,
+  valueAt ctx peerKeyAny (· = v) ∗ peerHeld v` (as `outgoingCtxOk`); `libCtxOkC`'s peer part `∃ v,
+  ctxValue ctx peerKeyAny (· = v) ∗ peerHeld v` (the chain form, as `ctxInMD`). `peerRes` and the
+  opaque `transportPeer` are gone. Narrower than the opaque's docstring: no `TLSInfo` (the server has no
+  credentials, `grpcSrvNew`), so `AuthInfoFromTLS`'s premise is stronger (its docstring says so). Texts
+  for review: `/shared/tmp/zeldovich-proving-3/grpc/s2/REVIEW-INPUT.md`.
 - **Implemented** (helper lv, branch `grpc-leaves/2026-12-02`): `grpcPeerBuf` holds `isPkgInit fmt`;
   `grpcWrotePeer pv` is defined as `HasExt netExt` ∧ each address `nil` or a `*net.TCPAddr` ∧ the auth info
   `nil` or `insecure`'s `info{CommonAuthInfo{1}}`. Two additions to the text above, for the axiom review:

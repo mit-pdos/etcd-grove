@@ -80,7 +80,6 @@ opaque metrics.latencyTrackerOk
 opaque mvcc.kvEncode
 opaque mvcc.viewFk
 opaque noRefusalAt
-opaque peer.transportPeer
 opaque reflectM.reflSliceV
 opaque reflectM.reflZero
 opaque streamRepModelOf

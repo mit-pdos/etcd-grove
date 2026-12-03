@@ -114,7 +114,6 @@ opaque mvcc.kvEncode
 opaque mvcc.viewFk
 opaque pbModelOf
 opaque pbUnmarshalLeft
-opaque peer.transportPeer
 opaque prometheus.vecLabels
 opaque snap.dirReadOk
 opaque storage.dbOpensOk

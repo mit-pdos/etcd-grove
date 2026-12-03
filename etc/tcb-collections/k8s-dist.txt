@@ -240,7 +240,6 @@ opaque mvcc.viewFk
 opaque noRefusalAt
 opaque osEnvRaw
 opaque pbModelOf
-opaque peer.transportPeer
 opaque prometheus.vecLabels
 opaque reflectM.reflSliceV
 opaque reflectM.reflZero
