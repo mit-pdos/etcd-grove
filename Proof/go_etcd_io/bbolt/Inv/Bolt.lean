@@ -65,9 +65,10 @@ excludes any share of `boltState`'s validity token `γ` (the database's `B.bq`; 
 the whole state: opening it gives the state, its token whole); `Open`, while it writes its named result `db`
 (which `New` reads), holds a share of the token itself (all of `boltState`, or, in the crash-mode
 `Open`, the client's half: W6), so no `New` runs then (`Open.lean`). The
-caller gets `P` back (`Get` returns `R`). -/
+caller gets `P` back (`Get` returns `R`). The refutation is a crash-token update (K-8b): a
+crash-aware `Commit`'s update needs `notCrashed` to open. -/
 def poolR (γ : GName) (N : Namespace) (P : IProp GF) : IProp GF :=
-  iprop(P ∗ □ (∀ q : Qp, P ∗ ghostVar γ q () ={⊤ \ ↑N}=∗ False))
+  iprop(P ∗ □ (∀ q : Qp, P ∗ ghostVar γ q () -∗ |NC={⊤ \ ↑N}=> False))
 
 /-- A logger whose dynamic type is a pointer type holds a location (batch 34: Go's `lg !=
 discardLogger` compares at the dynamic type, a pointer type's `==` on locations; the model's

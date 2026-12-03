@@ -170,7 +170,7 @@ theorem bootstrapBackend.wp_proof
       iframe Hfg Hhooks Hvoff Hzlg
       isplitr
       · ipureintro; exact ⟨hdbo, hcfg.1, hWf, rfl, hdd⟩
-      iexact Hcreate
+      iapply storage.freshK_plain $$ Hcreate
     (try wp_auto)
     iunfold backend.newPostK at Hnew
     iunfold backend.newPostKM at Hnew
@@ -394,7 +394,7 @@ theorem bootstrapBackend.wp_proof
       iframe Hfg Hhooks Hvoff Hzlg
       isplitr
       · ipureintro; exact ⟨hdbo, hcfg.1, hWf, rfl, hdd⟩
-      iexact Hcreate
+      iapply storage.freshK_plain $$ Hcreate
     (try wp_auto)
     iunfold backend.newPostK at Hnew
     iunfold backend.newPostKM at Hnew
@@ -578,12 +578,12 @@ theorem bootstrapBackend.wp_proof
           (fun _ => mvcc.api.mvccW gx2)
           (fun γB' => batchLockInv (γA.withPh (futPhys πN γB'))
             (metaTMR cl (futPhys πN γB') γB' (bootP (storage.openLimit cfg))))
-          (snapOpenK cl γA πN (bootP (storage.openLimit cfg))) $$ [HcreateN]
+          (snapOpenK cl γA πN (bootP (storage.openLimit cfg))) .plain $$ [HcreateN]
       · iunfold storage.openPre
         iframe Hfg HhooksN Hvoff Hzlg
         isplitr
         · ipureintro; exact ⟨hdbo, hcfg.1, hWf, rfl, hdd⟩
-        iexact HcreateN
+        iapply storage.freshK_plain $$ HcreateN
       ihave #Hsp : iprop(□ (bootIdx (GF := GF) γA.reg γA.dn πN.m0.1 -∗
           ⌜πN.m0.1 = W64 0⌝ ∨ □ srvCIP cl γ0.reg γ0.dn πN.m0.1 πN.m0.2 (W64 0))) $$ []
       · iintro !> #Hb

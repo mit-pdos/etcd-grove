@@ -165,11 +165,12 @@ abbrev isStopChans (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) : IPr
   isStopChansM γ P W Pk b none
 
 /-- (G1 (β)) **What `Close` gives back at the mode tag `t`**: the plain file (`bClosed`: its inode holds a
-database with the data `D`), or in crash mode the file `i0` durable (bbolt's `fileHoldsMDurC`, W5: every byte
-durable, its size settled, what the crash-mode `Open` takes). -/
+database with the data `D`), or in crash mode the database's inode `i0` only (K-20, option (a) decided by
+etcd-grove-03): the durable file (bbolt's `fileHoldsMDurC`, W5) stays in the commit invariant's stopped side
+(`cmtBodyK`), where a crash after `Close` finds it; whoever holds the invariant's token takes it out. -/
 def bClosedM (γ : DBNames) : Option Fs.Ino → Data → IProp GF
   | none, D => bClosed γ D
-  | some i0, D => onFs iprop(bbolt.boltIno γ i0 ∗ bbolt.fileHoldsMDurC i0 D)
+  | some i0, _ => onFs iprop(bbolt.boltIno γ i0)
 
 /-- (2026-11-04, R2b-3c part 2) **The backend `b` with its stop channels, at some client resources**
 (persistent): what `Close` takes besides the open token, the batch lock's resources `W ∗ Pk`

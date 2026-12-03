@@ -60,10 +60,10 @@ theorem wp_Start_builtR (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG))
     iapply (srvStop.slot_intro s cfg E γrn γk
       (srvEr ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A) id (srvTrKey γn γk) (srvTrStopK γk))
       rfl) $$ Hkeep
-  have h' := wp_Start s γA ci TM .off E ρ ρ.rd
+  have h' := wp_Start false s γA ci TM .off E ρ ρ.rd
     (srvEr ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A) id (srvTrKey γn γk) (srvTrStopK γk))
     γrn b (W64 0) at₀ (W64 0) (restartKV ρ.rd.kv A) N
-  simp only [AuthC.isOn, isServerReqM_false, isServerReadM_false] at h'
+  simp only [srvStopReqK, rnWalTokLM, cond_false, AuthC.isOn, isServerReqM_false, isServerReadM_false] at h'
   -- the server's member id is the member's (`srvNetMember`'s)
   icases isServerBuiltC_mid .off s γA ci TM E ρ ρ.rd
     (srvEr ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A) id (srvTrKey γn γk) (srvTrStopK γk))

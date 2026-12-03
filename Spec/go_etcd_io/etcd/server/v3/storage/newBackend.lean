@@ -38,7 +38,7 @@ abbrev storage.newBackend.spec : Prop :=
   ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)] (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (h : GoInterface) (P : BParams)
     (D : Data) (W Pk K : BNames → IProp GF) (md : BMode HasLC.hasLC GF) (Qc : IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage ∗
-      newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' D Qc md ∗ openPre cfg h P D W Pk K ∗
+      newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' D Qc md ∗ openPre cfg h P D W Pk K md ∗
       threadTok }}
     (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.newBackend)) (Val #cfg)) (Val #h))
   {{ (b : Loc) (γ : BNames),

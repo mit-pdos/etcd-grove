@@ -88,7 +88,7 @@ theorem raftNode.start.wp_proof
   intro E γ r rh L R
   letI := srvStor (GF := GF) γ.node
   wp_start as ⟨#Hr, #Hrh, HR, Htok, Hdone, HS, Hwt, #Hmsinv, #Hslb0⟩
-  iunfold rnWalTokL at Hwt
+  iunfold rnWalTokLK at Hwt
   icases Hwt with ⟨Hwt, Hwl⟩
   ihave #Hr' := Hr
   iunfold isRaftNode at Hr'
@@ -110,13 +110,13 @@ theorem raftNode.start.wp_proof
   obtain ⟨si, Hsieq⟩ := Hsok
   subst Hsieq
   -- (wal-link L3) the loop's reader token of the storage's lock, out of its WAL share
-  icases Hwl with ⟨Hwstop, %stl, %cidl, #Hstl, #Hmeta0, Hpurge0, Hrd⟩
+  icases Hwl with ⟨%stl, %cidl, #Hstl, #Hmeta0, Hpurge0, Hrd⟩
   icombine Hst Hstl gives %Hstleq
   have Hstleq' : stl = GoInterface.ok si := by first | exact Hstleq.symm | exact Hstleq.2.symm
   subst Hstleq'
-  ihave Hwl : iprop(token γ.wal.stop ∗ ∃ (st : GoInterface) (cid : w64), rnStorageAddr r ↦□ st ∗
-      walMetaIs γ.wal.h γ.id cid ∗ walPurgeRight γ.wal.h) $$ [Hwstop Hpurge0]
-  · iframe Hwstop; iexists _, cidl; iframe Hstl Hmeta0 Hpurge0
+  ihave Hwl : iprop(∃ (st : GoInterface) (cid : w64), rnStorageAddr r ↦□ st ∗
+      walMetaIs γ.wal.h γ.id cid ∗ walPurgeRight γ.wal.h) $$ [Hpurge0]
+  · iexists _, cidl; iframe Hstl Hmeta0 Hpurge0
   ihave #Hzap : isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap $$ []
   · iPkgInit
   ihave #Hrpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 $$ []
@@ -163,7 +163,7 @@ theorem raftNode.start.wp_proof
         -- (2026-10-31) the loop's half of the WAL's open token; (2026-11-03, R2b-1 stage 6) the
         -- stop's claim, the metadata and the purge's right, for `onStop`'s `Close`
         "Hwt" ∷ rnWalTok γ r (1 : Qp).half ∗
-        "Hwl" ∷ (token γ.wal.stop ∗ ∃ (st : GoInterface) (cid : w64), rnStorageAddr r ↦□ st ∗
+        "Hwl" ∷ (∃ (st : GoInterface) (cid : w64), rnStorageAddr r ↦□ st ∗
           walMetaIs γ.wal.h γ.id cid ∗ walPurgeRight γ.wal.h) ∗
         -- (wal-link L3) the loop's reader token of the storage's lock (its `Save`s, `SaveSnap`, `Sync`)
         "Hrd" ∷ walStorRd (GoInterface.ok si) γ.wal.h)
@@ -340,7 +340,7 @@ theorem raftNode.start.wp_proof
         icases Hrsci' with ⟨%γrs, #Hrsb⟩
         wp_join (Q := fun v => iprop((⌜v = executeVal⌝ ∗ rd_ptr ↦ rd ∗ r_ptr ↦ r) ∨
             (⌜v = returnVal #()⌝ ∗ E.ST ∗ nodeRunning γ.nl γ.node.cl srvClusterN (1 : Qp).half ∗
-              storage.walOpen γ.wal.h (1 : Qp).half ∗ token γ.wal.app)))
+              storage.walOpen γ.wal.h (1 : Qp).half ∗ (token γ.wal.app ∗ token γ.wal.stop))))
           with [rd r]
         · -- no read states
           ileft
@@ -445,8 +445,8 @@ theorem raftNode.start.wp_proof
           ihave Hrun := rnRun_join γ.nl γ.node.cl srvClusterN $$ [$Hrun $Hrun2]
           ihave Hwt := rnWalTok_join γ r _ $$ [$Hst $Hwt $Hwo2]
           wp_apply wp_onStop E γ r $$ [$Hpkg $Hr $Hdone $HST $Hrun $Hwt Hwl Hwap Hwv Hpend Hprod Hauth]
-          · icases Hwl with ⟨Hws, Hwm⟩
-            iframe Hws Hwap Hwm
+          · icases Hwap with ⟨Hwap, Hws⟩
+            iframe Hws Hwap Hwl
             ihave #Hidx := cum_idx_last γ.cum cums L' sent.length Hcums.1 Hcums.2 $$ Hauth
             iexists S, p, L', sent
             iframe Hwv Hprod Hidx HcL0
@@ -1110,8 +1110,8 @@ theorem raftNode.start.wp_proof
           ihave Hrun := rnRun_join γ.nl γ.node.cl srvClusterN $$ [$Hrun $Hrun2]
           ihave Hwt := rnWalTok_join γ r _ $$ [$Hst $Hwt $Hwo2]
           wp_apply wp_onStop E γ r $$ [$Hpkg $Hr $Hdone $HST $Hrun $Hwt Hwl Hwap Hwv Hpend Hprod]
-          · icases Hwl with ⟨Hws, Hwm⟩
-            iframe Hws Hwap Hwm
+          · icases Hwap with ⟨Hwap, Hws⟩
+            iframe Hws Hwap Hwl
             iexists S, p, L', sent
             iframe Hwv Hprod Hcn HcL0
             ipureintro; exact Ha0p
@@ -1204,7 +1204,7 @@ theorem raftNode.start.wp_proof
       icases Hrsci' with ⟨%γrs, #Hrsb⟩
       wp_join (Q := fun v => iprop((⌜v = executeVal⌝ ∗ rd_ptr ↦ rd ∗ r_ptr ↦ r) ∨
           (⌜v = returnVal #()⌝ ∗ E.ST ∗ nodeRunning γ.nl γ.node.cl srvClusterN (1 : Qp).half ∗
-            storage.walOpen γ.wal.h (1 : Qp).half ∗ token γ.wal.app)))
+            storage.walOpen γ.wal.h (1 : Qp).half ∗ (token γ.wal.app ∗ token γ.wal.stop))))
         with [rd r]
       · -- no read states
         ileft
@@ -1309,8 +1309,8 @@ theorem raftNode.start.wp_proof
         ihave Hrun := rnRun_join γ.nl γ.node.cl srvClusterN $$ [$Hrun $Hrun2]
         ihave Hwt := rnWalTok_join γ r _ $$ [$Hst $Hwt $Hwo2]
         wp_apply wp_onStop E γ r $$ [$Hpkg $Hr $Hdone $HST $Hrun $Hwt Hwl Hwap Hwv Hpend Hprod Hauth]
-        · icases Hwl with ⟨Hws, Hwm⟩
-          iframe Hws Hwap Hwm
+        · icases Hwap with ⟨Hwap, Hws⟩
+          iframe Hws Hwap Hwl
           ihave #Hidx := cum_idx_last γ.cum cums L' sent.length Hcums.1 Hcums.2 $$ Hauth
           iexists S, p, L', sent
           iframe Hwv Hprod Hidx HcL0
@@ -1886,8 +1886,8 @@ theorem raftNode.start.wp_proof
               ihave Hrun := rnRun_join γ.nl γ.node.cl srvClusterN $$ [$Hrun $Hrun2]
               ihave Hwt := rnWalTok_join γ r _ $$ [$Hst $Hwt $Hwo2]
               wp_apply wp_onStop E γ r $$ [$Hpkg $Hr $Hdone $HST $Hrun $Hwt Hwl Hwap Hwv Hbusy Hprod]
-              · icases Hwl with ⟨Hws, Hwm⟩
-                iframe Hws Hwap Hwm
+              · icases Hwap with ⟨Hwap, Hws⟩
+                iframe Hws Hwap Hwl
                 iexists S', p', L' ++ ce, _
                 iframe Hwv Hprod
                 simp only [List.length_append, List.length_singleton]
@@ -2026,8 +2026,8 @@ theorem raftNode.start.wp_proof
               ihave Hrun := rnRun_join γ.nl γ.node.cl srvClusterN $$ [$Hrun $Hrun2]
               ihave Hwt := rnWalTok_join γ r _ $$ [$Hst $Hwt $Hwo2]
               wp_apply wp_onStop E γ r $$ [$Hpkg $Hr $Hdone $HST $Hrun $Hwt Hwl Hwap Hwv Hbusy Hprod]
-              · icases Hwl with ⟨Hws, Hwm⟩
-                iframe Hws Hwap Hwm
+              · icases Hwap with ⟨Hwap, Hws⟩
+                iframe Hws Hwap Hwl
                 iexists S', p', L' ++ ce, _
                 iframe Hwv Hprod
                 simp only [List.length_append, List.length_singleton]
@@ -2055,8 +2055,8 @@ theorem raftNode.start.wp_proof
         ihave Hrun := rnRun_join γ.nl γ.node.cl srvClusterN $$ [$Hrun $Hrun2]
         ihave Hwt := rnWalTok_join γ r _ $$ [$Hst $Hwt $Hwo2]
         wp_apply wp_onStop E γ r $$ [$Hpkg $Hr $Hdone $HST $Hrun $Hwt Hwl Hwap Hwv Hpend Hprod]
-        · icases Hwl with ⟨Hws, Hwm⟩
-          iframe Hws Hwap Hwm
+        · icases Hwap with ⟨Hwap, Hws⟩
+          iframe Hws Hwap Hwl
           iexists S, p, L', sent
           iframe Hwv Hprod Hcn HcL0
           ipureintro; exact Ha0p
@@ -2085,8 +2085,8 @@ theorem raftNode.start.wp_proof
       ihave Hrun := rnRun_join γ.nl γ.node.cl srvClusterN $$ [$Hrun $Hrun2]
       ihave Hwt := rnWalTok_join γ r _ $$ [$Hst $Hwt $Hwo2]
       wp_apply wp_onStop E γ r $$ [$Hpkg $Hr $Hdone $HST $Hrun $Hwt Hwl Hwap Hwv Hdrv Hprod Hauth]
-      · icases Hwl with ⟨Hws, Hwm⟩
-        iframe Hws Hwap Hwm
+      · icases Hwap with ⟨Hwap, Hws⟩
+        iframe Hws Hwap Hwl
         ihave #Hidx := cum_idx_last γ.cum cums L' sent.length Hcums.1 Hcums.2 $$ Hauth
         iexists S, p, L', sent
         iframe Hwv Hprod Hidx HcL0

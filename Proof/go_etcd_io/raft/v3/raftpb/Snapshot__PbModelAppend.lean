@@ -2,8 +2,8 @@
 The proof of `Spec/go_etcd_io/raft/v3/raftpb/Snapshot__PbModelAppend.lean`: `Data`, if set, as a
 length-delimited record; the metadata, if set, as its size `k` (`SnapshotMetadata.PbModelSize(cached)`),
 its tag, `k` as a varint, its append (`SnapshotMetadata.PbModelAppend`, whose own error is returned as is)
-and the check that its encoding has `k` bytes (uncached it passes, by the premise; cached a mismatch is the
-size-mismatch error); then the unknown fields: `snapEncC` (`snapEncC_unfold`). As `SnapshotMetadata`'s.
+and the check that its encoding has `k` bytes (it passes, by the premise: uncached, or cached with the
+metadata's witness from the snapshot's); then the unknown fields: `snapEncC` (`snapEncC_unfold`). As `SnapshotMetadata`'s.
 -/
 module
 
@@ -42,9 +42,11 @@ theorem raftpb.Snapshot.PbModelAppend.wp_proof
     (wp_SizeSM : raftpb.SnapshotMetadata.PbModelSize.spec (GF := GF) (hG := hG))
     (wp_AppendSM : raftpb.SnapshotMetadata.PbModelAppend.spec (GF := GF) (hG := hG)) :
     raftpb.Snapshot.PbModelAppend.spec (GF := GF) (hG := hG) := by
-  intro l dq s b bs cached hsz
+  intro l dq s b bs cached fr hcf hsz
   rcases s with ⟨dt, md, u⟩
-  wp_start as ⟨Hm, Hb, Hcap⟩
+  wp_start as ⟨Hm, Hfr, Hb, Hcap⟩
+  iunfold rsnapFresh at Hfr
+  ihave ⟨-, Hfr2⟩ := if_sep fr _ _ $$ Hfr
   ihave %Hwf := ownSlice_wf _ _ _ $$ Hb
   ihave Hk := sliceKeep_refl (V := w8) b Hwf
   iunfold ownSnapCC at Hm
@@ -84,7 +86,8 @@ theorem raftpb.Snapshot.PbModelAppend.wp_proof
     simp only [decide_eq_false Hpm, Bool.not_false]
     wp_auto
     have hms : metaSize mm < 2 ^ 63 := metaSize_lt_of_snap _ mm rfl hsz
-    wp_apply (wp_SizeSM pm _ mm _) $$ [$Hm] as %k ⟨Hm, %Hkk⟩
+    ihave ⟨HM, #Hmw⟩ := rsnapMetaFresh_at l pm dq ⟨_, some mm, u⟩ mm rfl fr $$ HM Hfr2
+    wp_apply (wp_SizeSM pm _ mm _ fr hcf) $$ [$Hm $Hmw] as %k ⟨Hm, %Hkk, -⟩
     try wp_auto
     wp_apply (wp_AppendTag _ _ _ _ (by word) (by word)) $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, Hk1⟩
     ihave Hk := sliceKeep_trans b _ b3 Hwf.1 $$ [$Hk $Hk1]
@@ -92,21 +95,7 @@ theorem raftpb.Snapshot.PbModelAppend.wp_proof
     ihave Hk := sliceKeep_trans b _ b4 Hwf.1 $$ [$Hk $Hk1]
     ihave %Hb4l := ownSlice_len _ _ _ $$ Hb
     try wp_auto
-    wp_apply (wp_AppendSM pm _ mm b4 _ _ hms) $$ [$Hm $Hb $Hcap] as %b5 %err ⟨Hm, Hr⟩
-    icases Hr with (⟨%Herr, Hb, Hcap, Hk1⟩ | %Herr)
-    rotate_left
-    · -- the metadata's own error (cached only), returned as is
-      obtain ⟨hc, hne⟩ := Herr
-      cases err
-      all_goals try (exact absurd rfl hne)
-      simp only
-      wp_auto
-      iapply HΦ
-      isplitl [HD Hd HM Hm]
-      · iapply (ownSnapCC_fold l dq ⟨_, some mm, u⟩ _ _ Hl) $$ HD Hd HM [Hm] Hpb
-        iunfold smOptCC; iexact Hm
-      iright
-      ipureintro; exact ⟨hc, hne⟩
+    wp_apply (wp_AppendSM pm _ mm b4 _ _ fr hcf hms) $$ [$Hm $Hmw $Hb $Hcap] as %b5 %err ⟨Hm, %Herr, Hb, Hcap, Hk1⟩
     subst Herr
     ihave Hk := sliceKeep_trans b _ b5 Hwf.1 $$ [$Hk $Hk1]
     ihave %Hb5l := ownSlice_len _ _ _ $$ Hb
@@ -120,23 +109,10 @@ theorem raftpb.Snapshot.PbModelAppend.wp_proof
       omega
     by_cases hm : b5.len - b4.len = k
     rotate_left
-    · -- a mismatch: only cached
-      simp only [hm, _root_.decide_false, Bool.not_false]
-      wp_auto
-      wp_alloc er as Her
-      wp_auto
-      iapply HΦ
-      isplitr [Hb Hcap Hk]
-      · iapply (ownSnapCC_fold l dq ⟨_, some mm, u⟩ _ _ Hl) $$ HD Hd HM [Hm] Hpb
-        iunfold smOptCC; iexact Hm
-      iright
-      ipureintro
-      refine ⟨?_, by simp [interface.mkOk]⟩
-      cases cached
-      · exfalso
-        have hk := Hkk rfl hms
-        exact hm (lenCheck_ne b5.len b4.len k _ hlb Hb4l.2 (by rw [metaEncC_length]; exact hk))
-      · rfl
+    · -- a mismatch: excluded (the size `k` is the metadata's, uncached or under the witness)
+      exfalso
+      have hk := Hkk hms
+      exact hm (lenCheck_ne b5.len b4.len k _ hlb Hb4l.2 (by rw [metaEncC_length]; exact hk))
     have huk := lenCheck b5.len b4.len k _ hlb Hb4l.2 hm
     simp only [hm, _root_.decide_true, Bool.not_true]
     wp_auto
@@ -150,7 +126,8 @@ theorem raftpb.Snapshot.PbModelAppend.wp_proof
     iapply HΦ
     isplitr [Hb Hcap Hk]
     · iapply (ownSnapCC_fold l dq ⟨_, _, u⟩ _ _ Hl) $$ HD Hd HM Hm Hpb
-    ileft
+    isplitr
+    · ipureintro; rfl
     rw [snapEncC_unfold]
     simp only [Wire.tag, Wire.FVal.payload, List.append_assoc, List.nil_append, List.append_nil]
     iframe

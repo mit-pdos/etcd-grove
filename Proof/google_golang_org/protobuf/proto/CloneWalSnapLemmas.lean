@@ -67,19 +67,12 @@ theorem snapOwnC_freeze (l : Loc) (c : WalSnapC) :
   ipersist Term
   ipersist ConfState
   imod walCsOwnC_freeze v.ConfState' c.confState $$ Hc with #Hc
-  imod inv_alloc (nroot.@"protobuf") ⊤ (iprop(∃ (st : google_golang_org.protobuf.internal.impl.MessageState)
-      (sc : w32) (us : GoSlice),
-    l.[walpb.Snapshot, go!"state"] ↦ st ∗ l.[walpb.Snapshot, go!"sizeCache"] ↦ sc ∗
-      l.[walpb.Snapshot, go!"unknownFields"] ↦ us ∗ us ↦* c.uf)) $$ [state sizeCache unknownFields Huf]
-    with #Hinv
-  · inext
-    iexists v.state', v.sizeCache', v.unknownFields'
-    iframe
+  imod snapHidden_alloc l v.state' v.sizeCache' v.unknownFields' c.uf ⊤ Hu
+      $$ state sizeCache unknownFields Huf with #Hinv
   imodintro
   iexists v.Index', v.Term', v.ConfState'
   isplitr
   · ipureintro; exact Hn
-  unfold snapHidden
   isplitl []
   · iexact Index
   isplitl []
@@ -92,9 +85,7 @@ theorem snapOwnC_freeze (l : Loc) (c : WalSnapC) :
   · iexact ConfState
   isplitl []
   · iexact Hc
-  isplitl []
-  · iexact Hinv
-  ipureintro; exact Hu
+  iexact Hinv
 
 end freeze
 section proof

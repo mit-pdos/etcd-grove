@@ -98,7 +98,7 @@ def dpSlot0 (N : Namespace) (γbq γm : GName) (dp db : Loc) (i : Nat) : IProp G
   iprop(∃ γk γp : GName, i ↪[γm]□ ((γk, γp) : GName × GName) ∗
     ((ghostVar γk 1 () ∗ dp ↦{DFrac.own (dyad (i + 1))} db) ∨
       (∃ P : IProp GF, savedPropOwn γp DFrac.discard P ∗ P ∗
-        □ (∀ q : Qp, P ∗ ghostVar γbq q () ={⊤ \ ↑N}=∗ False))))
+        □ (∀ q : Qp, P ∗ ghostVar γbq q () -∗ |NC={⊤ \ ↑N}=> False))))
 
 /-- **Borrow `i`'s record once collected** (states `1`, `2`): the borrower has come back. -/
 def dpSlot1 (γm : GName) (i : Nat) : IProp GF :=
@@ -160,10 +160,10 @@ is persistent (state `2`: `P` back at once), or (state `0`) the reader is lent a
 the cell, `P` deposited as collateral (`dp_return` gives both back). State `1` (`Open` holds the
 whole token) is refuted by `P`. -/
 theorem dp_borrow (N : Namespace) (γs γbq : GName) (qb : Qp) (dp db : Loc) (P : IProp GF) :
-    dpProt N γs γbq qb dp db ∗ P ∗ □ (∀ q : Qp, P ∗ ghostVar γbq q () ={⊤ \ ↑N}=∗ False) ⊢
-    |={⊤}=> (dp ↦□ db ∗ P) ∨ (∃ q : Qp, dp ↦{DFrac.own q} db ∗ dpLoan N γs γbq qb dp db P q) := by
+    dpProt N γs γbq qb dp db ∗ P ∗ □ (∀ q : Qp, P ∗ ghostVar γbq q () -∗ |NC={⊤ \ ↑N}=> False) ⊢
+    |NC={⊤}=> (dp ↦□ db ∗ P) ∨ (∃ q : Qp, dp ↦{DFrac.own q} db ∗ dpLoan N γs γbq qb dp db P q) := by
   unfold dpProt
-  iintro ⟨⟨%γm, #Hinv⟩, HP, #Href⟩
+  iintro ⟨⟨%γm, #Hinv⟩, HP, #Href⟩ Hnc
   iinv Hinv with Hi Hclose
   unfold dpInv
   icases Hi with ⟨%s, %c, %m, >Hs', >Hm, >%Hfr, Hc⟩
@@ -197,6 +197,7 @@ theorem dp_borrow (N : Namespace) (γs γbq : GName) (qb : Qp) (dp db : Loc) (P 
       iexists P
       iframe HP; iframe #
     imodintro
+    iframe Hnc
     iright
     iexists dyad (c + 1)
     iframe Hdp'
@@ -207,9 +208,9 @@ theorem dp_borrow (N : Namespace) (γs γbq : GName) (qb : Qp) (dp db : Loc) (P 
     isplitr
     · ipureintro; rfl
     iframe Hk; iframe #
-  · ihave Hf := Href $$ %qb [HP Hbq]
+  · ihave Hf := Href $$ %qb [HP Hbq] Hnc
     · iframe
-    imod (fupd_mask_mono (P := iprop(False)) (dp_mask_dp N)) $$ Hf with Hf
+    imod (fupd_mask_mono (P := iprop(notCrashed ∗ False)) (dp_mask_dp N)) $$ Hf with ⟨-, Hf⟩
     iexfalso; iexact Hf
   · imod Hclose $$ [Hs' Hm Hsl] with -
     · inext
@@ -221,6 +222,7 @@ theorem dp_borrow (N : Namespace) (γs γbq : GName) (qb : Qp) (dp db : Loc) (P 
       iframe Hsl; iframe #
       ipureintro; exact h
     imodintro
+    iframe Hnc
     ileft
     iframe HP; iframe #
 
@@ -293,32 +295,32 @@ still out, its lease refuted by the whole token `γbq`. -/
 theorem dp_collect (N : Namespace) (γbq γm : GName) (qb : Qp) (dp db : Loc) (c : Nat) :
     ghostVar (GF := GF) γbq qb () ∗ dpSlots (dpSlot0 N γbq γm dp db) c ∗
         dp ↦{DFrac.own (dyad c)} db ⊢
-      |={⊤ \ ↑(dpN N)}=> ghostVar γbq qb () ∗ dp ↦{DFrac.own (1 : Qp).half} db ∗
+      |NC={⊤ \ ↑(dpN N)}=> ghostVar γbq qb () ∗ dp ↦{DFrac.own (1 : Qp).half} db ∗
         dpSlots (dpSlot1 γm) c := by
   induction c with
   | zero =>
     rw [dyad_zero]
-    iintro ⟨Hbq, -, Hdp⟩
+    iintro ⟨Hbq, -, Hdp⟩ Hnc
     imodintro
-    iframe Hbq Hdp
+    iframe Hnc Hbq Hdp
     unfold dpSlots
     itrivial
   | succ c ih =>
     rw [dpSlots_succ, dpSlots_succ, dpSlot0]
-    iintro ⟨Hbq, ⟨Hsl, %γk, %γp, #Hel, Hor⟩, Hdp⟩
+    iintro ⟨Hbq, ⟨Hsl, %γk, %γp, #Hel, Hor⟩, Hdp⟩ Hnc
     icases Hor with (⟨Hk, Hdp'⟩ | ⟨%P, -, HP, #Href⟩)
     · ihave Hdp := (dyad_split dp db c).2 $$ [Hdp Hdp']
       · iframe
-      imod ih $$ [Hbq Hsl Hdp] with ⟨Hbq, Hdp, Hsl⟩
+      imod ih $$ [Hbq Hsl Hdp] Hnc with ⟨Hnc, Hbq, Hdp, Hsl⟩
       · iframe
       imodintro
-      iframe Hbq Hdp Hsl
+      iframe Hnc Hbq Hdp Hsl
       unfold dpSlot1
       iexists γk, γp
       iframe Hk; iframe #
-    · ihave Hf := Href $$ %qb [HP Hbq]
+    · ihave Hf := Href $$ %qb [HP Hbq] Hnc
       · iframe
-      imod (fupd_mask_mono (P := iprop(False)) (dp_mask_dp N)) $$ Hf with Hf
+      imod (fupd_mask_mono (P := iprop(notCrashed ∗ False)) (dp_mask_dp N)) $$ Hf with ⟨-, Hf⟩
       iexfalso; iexact Hf
 
 /-- **`New`'s read of `db` under a loan**: the load, then (`dp_return`) the fraction back and the
@@ -355,18 +357,61 @@ theorem init_Pool_all (p : Loc) (v : sync.Pool) (R : IProp GF → IProp GF) (P :
   iframe H0
   iapply HN
 
+/-- **`wp_step_fupd` with a crash-token update after the step** (K-8b): the update opened before
+the first step of a non-value `e` may use the generation's `notCrashed` when it closes, after the
+step (the state interpretation that step holds owns the token). A general fact about Perennial's
+`wp` (`notes/perennial-changes.md`: belongs beside `wp_atomic_nc` in `NotCrashed.lean`). -/
+theorem wp_step_ncfupd {s : Stuckness} {E1 E2 : CoPset} (e : Expr) (P : IProp GF)
+    (Φ : val → IProp GF) (h : toVal e = none) (hE : E2 ⊆ E1) :
+    (|={E1,E2}=> ▷ |NC={E2,E1}=> P) ⊢ WP e @ s; E2 {{ v, P ={E1}=∗ Φ v }} -∗
+      WP e @ s; E1 {{ Φ }} := by
+  have h' : Iris.ProgramLogic.ToVal.toVal (Val := val) e = none := h
+  iintro Hp Hwp
+  iapply wp_unfold.2
+  unfold wp.pre
+  rw [h']
+  dsimp only
+  iintro %σ₁ %ns %obs %obs' %nt Hσ
+  imod Hp
+  ihave Hwp := wp_unfold.1 $$ Hwp
+  unfold wp.pre
+  rw [h']
+  dsimp only
+  imod Hwp $$ Hσ with ⟨$, H⟩
+  imodintro
+  iintro %e2 %σ2 %efs %Hstep Hcred
+  ihave H := H $$ %e2 %σ2 %efs %Hstep Hcred
+  dsimp only [step_fupdN]
+  imod H
+  iintro !> !>
+  imod H
+  imodintro
+  iapply step_fupdN_wand $$ H
+  iintro >(⟨Hσ, Hwp, $⟩)
+  rcases σ2 with ⟨σ2, c⟩
+  icases (goose_bstateInterp_eq σ2 c _ _ _).1 $$ Hσ with ⟨Hσ, Hc, Ht, Hnc⟩
+  imod Hp $$ Hnc with ⟨Hnc, Hp⟩
+  imodintro
+  isplitl [Hσ Hc Ht Hnc]
+  · iapply (goose_bstateInterp_eq σ2 c _ _ _).2
+    iframe
+  iapply wp_strong_mono (Std.IsPreorder.le_refl s) hE $$ Hwp
+  iintro %v HΦ
+  iapply HΦ $$ Hp
+
 /-- **`Open`'s last write begins**, around one step of `Open`'s (so that a lease deposited under
 the protocol's later can refute its borrow): the whole token in, the cell's other half out
 (every borrow's fraction collected, `dp_collect`). -/
 theorem dp_lock (N : Namespace) (γs γbq : GName) (qb : Qp) (dp db : Loc) :
     dpProt (GF := GF) N γs γbq qb dp db ∗ ghostVar γs (1 : Qp).half 0 ∗ ghostVar γbq qb () ⊢
-    |={⊤, ⊤ \ ↑(dpN N)}=> ▷ |={⊤ \ ↑(dpN N), ⊤}=>
+    |={⊤, ⊤ \ ↑(dpN N)}=> ▷ |NC={⊤ \ ↑(dpN N), ⊤}=>
       ghostVar γs (1 : Qp).half 1 ∗ dp ↦{DFrac.own (1 : Qp).half} db := by
   unfold dpProt
   iintro ⟨⟨%γm, #Hinv⟩, Hs, Hbq⟩
   imod inv_acc (E := ⊤) (CoPset.subseteq_top) $$ Hinv with ⟨Hi, Hclose⟩
   imodintro
   inext
+  iintro Hnc
   unfold dpInv
   icases Hi with ⟨%s, %c, %m, Hs', Hm, %Hfr, Hc⟩
   ihave %Hag := ghostVar_valid_2 γs (0 : Nat) _ s _ $$ Hs Hs'
@@ -375,7 +420,7 @@ theorem dp_lock (N : Namespace) (γs γbq : GName) (qb : Qp) (dp db : Loc) :
   rotate_left
   · cases h
   · cases h
-  imod dp_collect N γbq γm qb dp db c $$ [Hbq Hsl Hdp'] with ⟨Hbq, Hdp', Hsl⟩
+  imod dp_collect N γbq γm qb dp db c $$ [Hbq Hsl Hdp'] Hnc with ⟨Hnc, Hbq, Hdp', Hsl⟩
   · iframe
   ihave Hall := (ghostVar_split_half γs 1 (0 : Nat)).2 $$ [Hs Hs']
   · iframe
@@ -391,7 +436,7 @@ theorem dp_lock (N : Namespace) (γs γbq : GName) (qb : Qp) (dp db : Loc) :
     iframe Hbq Hsl
     ipureintro; rfl
   imodintro
-  iframe Hs Hdp'
+  iframe Hnc Hs Hdp'
 
 /-- **`Open`'s last write done, on success**: the token back, the cell persistent. -/
 theorem dp_unlock (N : Namespace) (γs γbq : GName) (qb : Qp) (dp db : Loc) :
