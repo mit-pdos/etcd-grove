@@ -85,7 +85,6 @@ opaque grpcRepModelOf
 opaque grpcReqModelOf
 opaque grpcSrvPI
 opaque http.urlHostOk
-opaque lease.leaseEnc
 opaque leasePeersOk
 opaque mvcc.kvEncode
 opaque mvcc.viewFk

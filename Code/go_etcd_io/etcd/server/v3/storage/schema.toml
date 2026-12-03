@@ -56,6 +56,11 @@ translate = ["!*", "UnsafeReadConsistentIndex", "ReadConsistentIndex", "UnsafeUp
   # `newMigrationStep`, schema.go's `schemaChangesForVersion`)
   "Validate", "unsafeValidate", "UnsafeDetectSchemaVersion", "UnsafeReadStorageVersion",
   "localBinaryVersion", "newPlan", "trimToMinor", "newMigrationStep", "schemaChangesForVersion",
+  # (ax-codec, 2026-12-03) the lease records' write and read (lease.go: `MustUnsafePutLease`,
+  # `MustUnsafeGetAllLeases` with its closure's `bytesToLeaseID`), with bodies: proved over the protobuf
+  # model's `proto.Marshal`/`Unmarshal` (dispatching to leasepb's generated `PbModel*` methods) instead
+  # of trust-boundary axioms (notes/ax-codec.md)
+  "MustUnsafePutLease", "MustUnsafeGetAllLeases", "bytesToLeaseID",
   # (recover-proof, 2026-12-03, notes/recover-proof.md R-B4) the cluster's version and downgrade record
   # read back by `RaftCluster.UnsafeLoad`, with their bodies
   "membershipBackend.ClusterVersionFromBackend", "membershipBackend.DowngradeInfoFromBackend"]

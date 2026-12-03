@@ -106,7 +106,8 @@ def recSnapNew (γ' : ApplyNames) (γB : BNames) (Pn : BParams) (W Pk : BNames �
 data directory's length (`RecoverSnapshotBackend`'s); the WAL area `a` the configuration's dedicated WAL
 directory, named `wal` in its root (`ValidSnapshotEntries`'s); a boot-window state; no backend file (`!beExist`)
 only at index `0`; **`storage.snapOpensOk`** (named: the snapshot directory reads, the rename and the old
-database's close succeed); the recovery's physical names at the files' base index. (bootstrap restart S4-A,
+database's close succeed), when the recovery is taken (`γA.m0.1` below the base index; bootstrap restart S5,
+2026-12-03: until then unconditional); the recovery's physical names at the files' base index. (bootstrap restart S4-A,
 2026-12-02) The protocol in the boot (`bootTok γA`, given back), and a way to take the old backend's batch-lock
 half of its mirror out of its lock resource `Pk0` (the server's `batchLockInv` holds it): the recovery's
 `ci.SetBackend` is a boot swap (`ci_swap_bootR`), which makes the old names dead with it, so the old backend's
@@ -135,7 +136,8 @@ abbrev recoverSnapshot.spec : Prop :=
   WalFs.InArea a.r a.dir go!"wal" → cleanAbsPath a.r → Fs.PathFits a.dir →
   bootWinSt γA s →
   (beExist = false → γA.m0.1 = W64 0) →
-  storage.snapOpensOk →
+  -- (bootstrap restart S5, 2026-12-03, G5) only for the recovery: until then unconditional
+  (uint.Z γA.m0.1 < uint.Z σ.base.index' → storage.snapOpensOk) →
   π0.m0.1 = σ.base.index' →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
       walFilesR a id cid σ Hs ∗ walAreaHeld a qp ∗
