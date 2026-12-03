@@ -330,19 +330,23 @@ public import Proof.go_etcd_io.raft.v3.raftpb.Message__PbModelUnmarshal
 public import Proof.go_etcd_io.raft.v3.raftpb.SnapshotMetadata__GetConfState
 public import Proof.go_etcd_io.raft.v3.raftpb.SnapshotMetadata__GetIndex
 public import Proof.go_etcd_io.raft.v3.raftpb.SnapshotMetadata__GetTerm
+public import Proof.go_etcd_io.raft.v3.raftpb.SnapshotMetadata__PbModelAppend
 public import Proof.go_etcd_io.raft.v3.raftpb.SnapshotMetadata__PbModelClone
 public import Proof.go_etcd_io.raft.v3.raftpb.SnapshotMetadata__PbModelDecode
 public import Proof.go_etcd_io.raft.v3.raftpb.SnapshotMetadata__PbModelDecodeField
 public import Proof.go_etcd_io.raft.v3.raftpb.SnapshotMetadata__PbModelIsInit
 public import Proof.go_etcd_io.raft.v3.raftpb.SnapshotMetadata__PbModelMergeFrom
+public import Proof.go_etcd_io.raft.v3.raftpb.SnapshotMetadata__PbModelSize
 public import Proof.go_etcd_io.raft.v3.raftpb.SnapshotMetadata__PbModelUnmarshal
 public import Proof.go_etcd_io.raft.v3.raftpb.Snapshot__GetData
 public import Proof.go_etcd_io.raft.v3.raftpb.Snapshot__GetMetadata
+public import Proof.go_etcd_io.raft.v3.raftpb.Snapshot__PbModelAppend
 public import Proof.go_etcd_io.raft.v3.raftpb.Snapshot__PbModelClone
 public import Proof.go_etcd_io.raft.v3.raftpb.Snapshot__PbModelDecode
 public import Proof.go_etcd_io.raft.v3.raftpb.Snapshot__PbModelDecodeField
 public import Proof.go_etcd_io.raft.v3.raftpb.Snapshot__PbModelIsInit
 public import Proof.go_etcd_io.raft.v3.raftpb.Snapshot__PbModelMergeFrom
+public import Proof.go_etcd_io.raft.v3.raftpb.Snapshot__PbModelSize
 public import Proof.go_etcd_io.raft.v3.raftpb.Snapshot__PbModelUnmarshal
 public import Proof.go_etcd_io.raft.v3.raftpb.boolOf
 public import Proof.go_etcd_io.raft.v3.raftpb.confStatesEqual
@@ -1776,6 +1780,10 @@ theorem raftpb.Message.wp_PbModelUnmarshal :
     raftpb.Message.PbModelUnmarshal.spec (GF := GF) (hG := hG) :=
   raftpb.Message.PbModelUnmarshal.wp_proof raftpb.Message.wp_PbModelDecode
 
+theorem raftpb.SnapshotMetadata.wp_PbModelAppend :
+    raftpb.SnapshotMetadata.PbModelAppend.spec (GF := GF) (hG := hG) :=
+  raftpb.SnapshotMetadata.PbModelAppend.wp_proof models_lab.pbcodec.wp_AppendTag models_lab.pbcodec.wp_AppendVarint raftpb.ConfState.wp_PbModelSize raftpb.ConfState.wp_PbModelAppend
+
 theorem raftpb.SnapshotMetadata.wp_PbModelClone :
     raftpb.SnapshotMetadata.PbModelClone.spec (GF := GF) (hG := hG) :=
   raftpb.SnapshotMetadata.PbModelClone.wp_proof raftpb.SnapshotMetadata.wp_PbModelMergeFrom
@@ -1783,6 +1791,10 @@ theorem raftpb.SnapshotMetadata.wp_PbModelClone :
 theorem raftpb.SnapshotMetadata.wp_PbModelIsInit :
     raftpb.SnapshotMetadata.PbModelIsInit.spec (GF := GF) (hG := hG) :=
   raftpb.SnapshotMetadata.PbModelIsInit.wp_proof
+
+theorem raftpb.SnapshotMetadata.wp_PbModelSize :
+    raftpb.SnapshotMetadata.PbModelSize.spec (GF := GF) (hG := hG) :=
+  raftpb.SnapshotMetadata.PbModelSize.wp_proof models_lab.pbcodec.wp_SizeVarint _root_.Perennial.sync.atomic.wp_LoadInt32 _root_.Perennial.sync.atomic.wp_StoreInt32 raftpb.ConfState.wp_PbModelSize
 
 theorem raftpb.SnapshotMetadata.wp_PbModelUnmarshal :
     raftpb.SnapshotMetadata.PbModelUnmarshal.spec (GF := GF) (hG := hG) :=
@@ -1792,9 +1804,17 @@ theorem raftpb.Snapshot.wp_GetData :
     raftpb.Snapshot.GetData.spec (GF := GF) (hG := hG) :=
   raftpb.Snapshot.GetData.wp_proof
 
+theorem raftpb.Snapshot.wp_PbModelAppend :
+    raftpb.Snapshot.PbModelAppend.spec (GF := GF) (hG := hG) :=
+  raftpb.Snapshot.PbModelAppend.wp_proof models_lab.pbcodec.wp_AppendTag models_lab.pbcodec.wp_AppendVarint models_lab.pbcodec.wp_AppendBytes raftpb.SnapshotMetadata.wp_PbModelSize raftpb.SnapshotMetadata.wp_PbModelAppend
+
 theorem raftpb.Snapshot.wp_PbModelIsInit :
     raftpb.Snapshot.PbModelIsInit.spec (GF := GF) (hG := hG) :=
   raftpb.Snapshot.PbModelIsInit.wp_proof
+
+theorem raftpb.Snapshot.wp_PbModelSize :
+    raftpb.Snapshot.PbModelSize.spec (GF := GF) (hG := hG) :=
+  raftpb.Snapshot.PbModelSize.wp_proof models_lab.pbcodec.wp_SizeVarint _root_.Perennial.sync.atomic.wp_LoadInt32 _root_.Perennial.sync.atomic.wp_StoreInt32 raftpb.SnapshotMetadata.wp_PbModelSize
 
 theorem raftpb.Snapshot.wp_PbModelUnmarshal :
     raftpb.Snapshot.PbModelUnmarshal.spec (GF := GF) (hG := hG) :=

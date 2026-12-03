@@ -370,3 +370,7 @@ spec Spec/go_etcd_io/raft/v3/raftpb/ConfChangeV2__PbModelAppend.lean raftpb.Conf
 spec Spec/go_etcd_io/raft/v3/raftpb/ConfChangeV2__PbModelSize.lean raftpb.ConfChangeV2.PbModelSize.spec 1
 spec Spec/go_etcd_io/raft/v3/raftpb/ConfState__PbModelAppend.lean raftpb.ConfState.PbModelAppend.spec 1
 spec Spec/go_etcd_io/raft/v3/raftpb/ConfState__PbModelSize.lean raftpb.ConfState.PbModelSize.spec 1
+spec Spec/go_etcd_io/raft/v3/raftpb/SnapshotMetadata__PbModelAppend.lean raftpb.SnapshotMetadata.PbModelAppend.spec 1
+spec Spec/go_etcd_io/raft/v3/raftpb/SnapshotMetadata__PbModelSize.lean raftpb.SnapshotMetadata.PbModelSize.spec 1
+spec Spec/go_etcd_io/raft/v3/raftpb/Snapshot__PbModelAppend.lean raftpb.Snapshot.PbModelAppend.spec 1
+spec Spec/go_etcd_io/raft/v3/raftpb/Snapshot__PbModelSize.lean raftpb.Snapshot.PbModelSize.spec 1
