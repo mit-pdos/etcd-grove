@@ -1993,3 +1993,31 @@ real `γB` it needs a law that does not exist: mvcc's `mvccImage_commit.law` (pr
    crash-mode pre and `cacheInv`'s window (the window protocol changes; today it is untouched by design).
    Recommended: 1 + 2 together (2 removes the window obstacle, 1 the `∀ γ` one); both need mvcc's image law for T10.
 Hard stop reached: a design step false in Lean (K-7 §3's `∀ γ` law over `obsIn`, and `armStepK` at the window).
+
+## K-12 (2026-12-03, agent K-12 of etcd-grove-03): STOPPED before Lean: the decided form changes `OpenBackend`'s axiom
+
+**START HERE.** No Lean changed. `bk/` = `Proof/go_etcd_io/etcd/server/v3/storage/backend/`.
+**Finding (trust base).** `storage.OpenBackend.wp_proof` (`Proof/…/storage/OpenBackend.lean:71`) is an axiom generic in the
+backend's mode (`notes/axiom-review/openbackend-crash.md`): pre `newFileM … md ∗ openPre … W Pk K` (`InvOpen.lean:113`,
+the fresh-names update `∀ γ, hkOwn ∗ bFresh ={⊤}=∗ W γ ∗ Pk γ ∗ K γ`, mode-free), post `newOutM`'s `cmtInvKc`. Its
+argument is "`New`'s proved post passed through the goroutine". If `New.spec`'s update yields `□ kbStepI γ` (decision 1)
+and `cmtInvKc` keeps it, the axiom, text unchanged, gives `cmtInvKc` holding a step law the caller never supplied:
+**unsound** in crash mode (a persistent bogus `KB` update inside the invariant). Dropping `hKB` from `BMode` alone has the
+same effect. So decision 1 needs the axiom's pre to carry the law too, a trust-base change: hard stop.
+**Two forms (recommendation: A for the step law, B only for the `obsIn → IC` law).**
+- A. The step law in `newFileM`'s crash case (`InvNew.lean:197`, `… ∗ KB D D ∗ kbStepI KB IC`), with `IC : Data → IProp GF`
+  a field of `BMode.crash` (so `Unlock`'s crash pre can name `□ IC (sData P L')`). γ-free: the law with an explicit
+  certificate needs no γ (K-11 (b) failed because `obsIn γ` carried the image; `IC` carries it now). The axiom's text is
+  unchanged, its meaning changes soundly (its caller supplies the law; review note to extend). Plain callers untouched.
+- B. The ordinary commit's `□ IC S` from `F` needs a γ-dependent client law (`obsIn γ P (W γ) (Pk γ) S ==∗ obsIn … ∗ □ IC S`,
+  false for every γ as K-11 (b)), so it must come from the fresh-names update: `New.spec`'s and `openPre`'s update gain
+  `∗ kbIcM md γ` (plain: `emp`); `openPre` takes `md`: **the axiom's text changes** (and every `openPre` user:
+  `bootstrapBackend.lean:246`, `OpenSnapshotBackend.lean:121`, `OpenBackendPlain`, `openPre_keep`). Plus K-11's unbuilt
+  exact split `F ⊢ obsIn S ∗ (obsIn S -∗ F)` (`RegLemmas.lean:126`; `rbSide_rbOwn` drops `rbSide`'s other parts: not
+  invertible as is, needs a keep-variant).
+**Sites for (1) (sized):** `InvBackend.lean:1913-1951` (`kbStepK`, `BMode`, `cmtBodyK`/`cmtInvKc`), `InvNew.lean:197-209`,
+`InvOpen.lean:145`, `NewAlloc.lean:563` (`cmt_alloc_crash`), `newBackend.lean:397,542-553` (`kvGlue_OpenC` takes `hKB`),
+`CommitK.lean:43,114,195,263` (the two consumers), `batchTx__commit.lean:303,360`, `backend__Close.lean:235`,
+`RegSnap.lean:199`, `backend__Snapshot.lean:276`. No server site builds `BMode.crash` (nothing to pass up).
+Asks for etcd-grove-03: approve A (axiom meaning, text unchanged) for (1) and the step law of (2); decide B (axiom text) or
+another source of the ordinary commit's `IC` (e.g. the batch lock's free state carrying `□ IC` deposited at every `Unlock`).
