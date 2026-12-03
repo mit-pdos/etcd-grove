@@ -504,6 +504,16 @@ spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseGrantResponse__PbModelSize.le
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/RangeRequest__PbModelAppend.lean RangeRequest.PbModelAppend.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/RangeRequest__PbModelSize.lean RangeRequest.PbModelSize.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/RangeRequest__PbModelSize.lean RangeRequest.PbModelSize.specOwned 1
+# Compare (#37 S4.3 batch C: no message field; its oneof's members are scalars and bytes, read through the
+# wrapper's field): batch A's flat argument, unchanged: its frozen Size claims nothing of a cached result
+# without its witness, a recompute stores the exact size, its Append reads no cache.
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/Compare__PbModelAppend.lean Compare.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/Compare__PbModelSize.lean Compare.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/Compare__PbModelSize.lean Compare.PbModelSize.specOwned 1
+# WatchCancelRequest (flat: one int64; LeaseRevokeRequest's files renamed): batch A's flat argument, unchanged.
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/WatchCancelRequest__PbModelAppend.lean WatchCancelRequest.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/WatchCancelRequest__PbModelSize.lean WatchCancelRequest.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/WatchCancelRequest__PbModelSize.lean WatchCancelRequest.PbModelSize.specOwned 1
 # LeaseTimeToLiveRequest, LeaseKeepAliveRequest (flat) and AuthUserAddResponse, AuthRoleAddResponse,
 # LeaseKeepAliveResponse (Header and scalars): batch A's flat and one-sub-message arguments, unchanged.
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseTimeToLiveRequest__PbModelAppend.lean LeaseTimeToLiveRequest.PbModelAppend.spec 1

@@ -97,6 +97,66 @@ etcdserverpb.ResponseHeader), 2 `kvs` (repeated mvccpb.KeyValue), 3 `more` (opti
 `count` (optional int64). -/
 def EtcdPb.rangeRespSchema : FieldSchema := [(1, [2]), (2, [2]), (3, [0]), (4, [0])]
 
+/-- `etcdserverpb.Compare` (`rpc.proto`, proto3): 1 `result` (optional enum
+etcdserverpb.Compare.CompareResult), 2 `target` (optional enum etcdserverpb.Compare.CompareTarget),
+3 `key` (optional bytes), 4 `version` (optional int64, oneof target_union), 5 `create_revision`
+(optional int64, oneof target_union), 6 `mod_revision` (optional int64, oneof target_union), 7
+`value` (optional bytes, oneof target_union), 8 `lease` (optional int64, oneof target_union), 64
+`range_end` (optional bytes). -/
+def EtcdPb.cmpSchema : FieldSchema :=
+  [(1, [0]), (2, [0]), (3, [2]), (4, [0]), (5, [0]), (6, [0]), (7, [2]), (8, [0]), (64, [2])]
+
+/-- `etcdserverpb.RequestOp` (`rpc.proto`, proto3): 1 `request_range` (optional
+etcdserverpb.RangeRequest, oneof request), 2 `request_put` (optional etcdserverpb.PutRequest, oneof
+request), 3 `request_delete_range` (optional etcdserverpb.DeleteRangeRequest, oneof request), 4
+`request_txn` (optional etcdserverpb.TxnRequest, oneof request). -/
+def EtcdPb.reqOpSchema : FieldSchema := [(1, [2]), (2, [2]), (3, [2]), (4, [2])]
+
+/-- `etcdserverpb.ResponseOp` (`rpc.proto`, proto3): 1 `response_range` (optional
+etcdserverpb.RangeResponse, oneof response), 2 `response_put` (optional etcdserverpb.PutResponse,
+oneof response), 3 `response_delete_range` (optional etcdserverpb.DeleteRangeResponse, oneof
+response), 4 `response_txn` (optional etcdserverpb.TxnResponse, oneof response). -/
+def EtcdPb.respOpSchema : FieldSchema := [(1, [2]), (2, [2]), (3, [2]), (4, [2])]
+
+/-- `etcdserverpb.TxnRequest` (`rpc.proto`, proto3): 1 `compare` (repeated etcdserverpb.Compare), 2
+`success` (repeated etcdserverpb.RequestOp), 3 `failure` (repeated etcdserverpb.RequestOp). -/
+def EtcdPb.txnReqSchema : FieldSchema := [(1, [2]), (2, [2]), (3, [2])]
+
+/-- `etcdserverpb.TxnResponse` (`rpc.proto`, proto3): 1 `header` (optional
+etcdserverpb.ResponseHeader), 2 `succeeded` (optional bool), 3 `responses` (repeated
+etcdserverpb.ResponseOp). -/
+def EtcdPb.txnRespSchema : FieldSchema := [(1, [2]), (2, [0]), (3, [2])]
+
+/-- `etcdserverpb.WatchCreateRequest` (`rpc.proto`, proto3): 1 `key` (optional bytes), 2 `range_end`
+(optional bytes), 3 `start_revision` (optional int64), 4 `progress_notify` (optional bool), 5
+`filters` (repeated enum etcdserverpb.WatchCreateRequest.FilterType, packed), 6 `prev_kv` (optional
+bool), 7 `watch_id` (optional int64), 8 `fragment` (optional bool). -/
+def EtcdPb.watchCreateReqSchema : FieldSchema :=
+  [(1, [2]), (2, [2]), (3, [0]), (4, [0]), (5, [0, 2]), (6, [0]), (7, [0]), (8, [0])]
+
+/-- `etcdserverpb.WatchCancelRequest` (`rpc.proto`, proto3): 1 `watch_id` (optional int64). -/
+def EtcdPb.watchCancelReqSchema : FieldSchema := [(1, [0])]
+
+/-- `etcdserverpb.WatchProgressRequest` (`rpc.proto`, proto3): . -/
+def EtcdPb.watchProgressReqSchema : FieldSchema := []
+
+/-- `etcdserverpb.WatchRequest` (`rpc.proto`, proto3): 1 `create_request` (optional
+etcdserverpb.WatchCreateRequest, oneof request_union), 2 `cancel_request` (optional
+etcdserverpb.WatchCancelRequest, oneof request_union), 3 `progress_request` (optional
+etcdserverpb.WatchProgressRequest, oneof request_union). -/
+def EtcdPb.watchReqSchema : FieldSchema := [(1, [2]), (2, [2]), (3, [2])]
+
+/-- `etcdserverpb.WatchResponse` (`rpc.proto`, proto3): 1 `header` (optional
+etcdserverpb.ResponseHeader), 2 `watch_id` (optional int64), 3 `created` (optional bool), 4
+`canceled` (optional bool), 5 `compact_revision` (optional int64), 6 `cancel_reason` (optional
+string), 7 `fragment` (optional bool), 11 `events` (repeated mvccpb.Event). -/
+def EtcdPb.watchRespSchema : FieldSchema :=
+  [(1, [2]), (2, [0]), (3, [0]), (4, [0]), (5, [0]), (6, [2]), (7, [0]), (11, [2])]
+
+/-- `mvccpb.Event` (`kv.proto`, proto3): 1 `type` (optional enum mvccpb.Event.EventType), 2 `kv`
+(optional mvccpb.KeyValue), 3 `prev_kv` (optional mvccpb.KeyValue). -/
+def EtcdPb.eventSchema : FieldSchema := [(1, [0]), (2, [2]), (3, [2])]
+
 /-- `etcdserverpb.LeaseTimeToLiveRequest` (`rpc.proto`, proto3): 1 `ID` (optional int64), 2 `keys`
 (optional bool). -/
 def EtcdPb.leaseTTLReqSchema : FieldSchema := [(1, [0]), (2, [0])]
