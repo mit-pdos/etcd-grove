@@ -391,6 +391,13 @@ spec Spec/go_etcd_io/raft/v3/raftpb/ConfChange__PbModelSize.lean raftpb.ConfChan
 # (#37 S3d, branch pb37-s3d-enc2) the specs of raftpb ConfChangeV2's own PbModelSize/PbModelAppend: specs of the methods, no other caller (the cached append over frozen changes claims only the encoding or a non-nil error)
 spec Spec/go_etcd_io/raft/v3/raftpb/ConfChangeV2__PbModelAppend.lean raftpb.ConfChangeV2.PbModelAppend.spec 1
 spec Spec/go_etcd_io/raft/v3/raftpb/ConfChangeV2__PbModelSize.lean raftpb.ConfChangeV2.PbModelSize.spec 1
+# (#37 S5, pb37-h-cc2) the RaftTla copies of ConfChangeSingle's and ConfChangeV2's PbModelSize/PbModelAppend specs (generated
+# since proto.MarshalConfChangeV2 is proved in RaftTla too: the same text). ConfChangeV2's carrier stays False; its cached
+# append reads each change's cache, exact under the changes' witnesses (`cc2PtsCF … true`), else may fail
+spec RaftTla/Spec/go_etcd_io/raft/v3/raftpb/ConfChangeSingle__PbModelAppend.lean raftpb.ConfChangeSingle.PbModelAppend.spec 1
+spec RaftTla/Spec/go_etcd_io/raft/v3/raftpb/ConfChangeSingle__PbModelSize.lean raftpb.ConfChangeSingle.PbModelSize.spec 1
+spec RaftTla/Spec/go_etcd_io/raft/v3/raftpb/ConfChangeV2__PbModelAppend.lean raftpb.ConfChangeV2.PbModelAppend.spec 1
+spec RaftTla/Spec/go_etcd_io/raft/v3/raftpb/ConfChangeV2__PbModelSize.lean raftpb.ConfChangeV2.PbModelSize.spec 1
 spec Spec/go_etcd_io/raft/v3/raftpb/ConfState__PbModelAppend.lean raftpb.ConfState.PbModelAppend.spec 1
 spec Spec/go_etcd_io/raft/v3/raftpb/ConfState__PbModelSize.lean raftpb.ConfState.PbModelSize.spec 1
 # (#37 S5, pb37-msgcar) since 2026-12-03 SnapshotMetadata's, Snapshot's and Message's carriers are real: a cached call
