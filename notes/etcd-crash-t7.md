@@ -1245,3 +1245,32 @@ the three open items (WAL area tie, the image's split, the stop token in the slo
   `Hγb.1` and `Hbf.boot`; the rest per P4-24's list. Then the post (P4-24's plan).
 - Restart arm: unchanged (P4-23's route).
 - Build 20261202-234921-2183219 (leaf MemberCrashBoot) green; TCB `--check` 370/0/89 unchanged. WIP patch (same as the commit) `/shared/tmp/p4/p425-wip.patch`.
+
+## P4-26..P4-29 (2026-12-03, summary)
+
+P4-26 wrote the first start's arm in full (precondition block, post via `isServerBuiltC_of_gapK` /
+`srvStop.slot_intro` into `memberBuiltLK true`); it never finished elaborating. P4-27/P4-29 bisected: arguments of
+`wpNS` elaborate in 1.4 s once the cfg is given explicitly; `wp_apply (wpNS …)` alone (goals `sorry`) runs out of
+memory / >10 min in either cfg form. The full arm as P4-26 left it: `/shared/tmp/p4/p429-full-arm.lean`.
+
+## P4-30 (2026-12-03, agent P4-30 of etcd-grove-03): `wp_apply` replaced; the cost is in the precondition's `isPkgInit`
+
+**START HERE** (nothing committed but this note; the Lean file is `b267a785b4` + `/shared/tmp/p4/p430-wip.patch`).
+- **Fixed**: `have wpNS2 := wpNS <cfg> … HwbN`, `generalize hcfgv : <cfg> = cfgv at wpNS2 ⊢`, then
+  `iapply wpNS2 $$ [Htok Hnb … Hlh Hls]` (not `wp_apply`): with both goals `sorry` the file checks fresh in 81 s.
+  (`generalize` alone does not save `wp_apply`: still >8 min. `wp_apply` also runs `wp_intro_simp` on the post and
+  retries `wp_apply_raw` up to 4 times on failure.) After it: the precondition goal, and `▷ ∀ srv err, Q -∗ Φ' …`
+  (`iintro !> %srv %err Hres`); `subst hcfgv` in a goal is cheap (checked) where a field must reduce.
+- **Bisected the precondition** (each `-a`, 40G cap; files `/shared/tmp/p4/p430-*.lean`):
+  `isplitr; all_goals sorry` fine (77 s fresh); `isplitr; · sorry; isplitl [Htok]; · iexact Htok; sorry` fine;
+  **`· iexact Pesrv` (and `· iPkgInit`) on the first conjunct `"#Hpkg" ∷ isPkgInit pkg_id…etcdserver` does not
+  finish (>170 s)**. So P4-26's bare `iframe #` was slow for the same reason: the law's `isPkgInit` (under
+  `hG := ⟨G, atCtx L⟩`, the law's instances) against `Pesrv` (line 309, the ambient `letI hG := ⟨G, ⟨fl, lctx, …⟩⟩`)
+  — presumably their `IsPkgInit` instances differ syntactically and the unifier unfolds the package-init predicates.
+- **Next**: compare the two `isPkgInit` terms with `pp.explicit` (a small `have` with each type) and make them
+  syntactically equal: state `Pesrv` under the law's instance (`ihave #Pesrv : isPkgInit (hG := ⟨G, atCtx L⟩) …`
+  or by `iPkgInit` inside a goal of that instance), or `rw` the instance in `wpNS` to the ambient one before the
+  `have`. Then the explicit framing block in the patch (no `iframe`; one `isplitr`/`isplitl` per conjunct, `subst
+  hcfgv` inside it: move it into the `iExactEq …; rfl` leaves if `isplitr` gets slow after it) and the post (P4-26's,
+  after `subst hcfgv; iintro !> %srv %err Hres`; the post's `iexact`s against ambient hyps may hit the same instance
+  issue). Restart arm: still its one `sorry`.
