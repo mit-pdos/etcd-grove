@@ -675,11 +675,11 @@ theorem getIsPkgInit_wf : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove
   have h102 : GetIsPkgInitProp pkg_id.google_golang_org.grpc.resolver (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h58, h59, h52, h98, h99, h100, h101, True.intro⟩
+    exact ⟨h49, h58, h59, h52, h98, h99, h100, h101, True.intro⟩
   have h103 : GetIsPkgInitProp pkg_id.google_golang_org.grpc.internal.resolver.passthrough (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h102, True.intro⟩
+    exact ⟨h6, h102, True.intro⟩
   have h104 : GetIsPkgInitProp pkg_id.google_golang_org.grpc.internal.resolver.unix (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl

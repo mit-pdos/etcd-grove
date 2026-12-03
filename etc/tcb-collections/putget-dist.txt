@@ -40,11 +40,8 @@ axiom etcd_dist.etcdSvcRest
 axiom fmt.SscanfWalName.wp_proof
 axiom go_humanize.Bytes.wp_proof
 axiom grpc.ClientConn.Invoke.wp_proof
-axiom grpc.ClientConn.Target.wp_proof
 axiom grpc.NewClient.wp_proof
 axiom grpc.WithKeepaliveParams.wp_proof
-axiom grpcConn
-axiom grpcConn_persistent
 axiom hsEncC_ok
 axiom http.CloseIdleConnections_ok
 axiom http.Flush_ok
@@ -159,12 +156,8 @@ opaque auth.userEncode
 opaque authRecordsFit
 opaque backend.readerStreams
 opaque backend.renameOk
-opaque credsYieldRaw
 opaque etcdVerifyEnv
 opaque grpcCliPI
-opaque grpcConnClosedRaw
-opaque grpcConnFresh
-opaque grpcConnOptsRaw
 opaque grpcRepModelOf
 opaque grpcRepliesFit
 opaque grpcReqModelOf

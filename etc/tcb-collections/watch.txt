@@ -33,8 +33,6 @@ roots \bclient\.(client_watcher_rangeWatcher|client_newWatcher_rangeWatcher|clie
 axiom context.WithCancelValCtx.wp_proof
 axiom go_humanize.Bytes.wp_proof
 axiom grpc.ClientConn.NewStream.wp_proof
-axiom grpcConn
-axiom grpcConn_persistent
 axiom metadata.FromIncomingContext.wp_proof
 axiom os.Getenv.wp_proof
 axiom promSrvMetrics
@@ -55,10 +53,8 @@ axiom zap.Stack.wp_proof
 opaque apply.irrDecodeRest
 opaque apply.semverAtMostServer
 opaque apply.semverValid
-opaque credsYieldRaw
 opaque etcdVerifyEnv
 opaque grpcCliPI
-opaque grpcConnOptsRaw
 opaque grpcSrvPI
 opaque metadata.transportMDRaw
 opaque mvcc.kvEncode

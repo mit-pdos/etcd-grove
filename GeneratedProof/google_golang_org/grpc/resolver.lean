@@ -9,6 +9,7 @@ public import GeneratedProof.google_golang_org.grpc.experimental.stats
 public import GeneratedProof.google_golang_org.grpc.serviceconfig
 public import Net.GeneratedProof.net
 public import GeneratedProof.net.url
+public import Perennial.GeneratedProof.strings
 public import Perennial.Golang.Theory
 public import Code.google_golang_org.grpc.resolver
 
