@@ -2216,7 +2216,7 @@ theorem NewServer.wp_proofGAtA_keeps (on cmp : Bool)
       · iright; iexact HrdC
   ihave HStopK : srvStop.keep (GF := GF) s cfg
       (({ kv := interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #ws, γ := γm, γs := E₀.γs, Nx := srvApi.kvNx ρ.rd on, Pk := fun _ => batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P), f := hook, RD := RD, γrev := E₀.γrev, authMode := M, FS := srvFS s, ciC := srvCiC γA cil, RO := srvRestOwnH M d.γB bc.cl' (srvObjsOn alst astl lp bc.cl' d.be), RW := srvRestRWH d.γB (srvObjsOn alst astl lp bc.cl' d.be), γbe := γbe, Cp := kvCpOk ρ.rd.kv, BkTie := srvBkTie ({ d with cm := true } : mvcc.KBReal), cmp := E₀.cmp, cret := ρ.rd.kv.cret, lm := ρ.rd.kv.lm, γlt := γlt, Wt := srvApi.winTok γwt, stq := (1 : Qp).half.half } : apply.AEnv GF) : apply.AEnv GF)
-      γrn γk $$ [Hrsc Hrauth Hlstop HrdKeep HcpK]
+      γrn γk $$ [Hrsc Hrauth Hmsmeta Hlstop HrdKeep HcpK]
   · iapply srvStop.keep_intro
     iframe Hrsc
     isplitr
@@ -2236,10 +2236,16 @@ theorem NewServer.wp_proofGAtA_keeps (on cmp : Bool)
     isplitl [HcpK]
     · iexists cpv
       iframe compactor HcpK
-    isplitl [Hrauth]
+    isplitl [Hrauth Hmsmeta]
     · rw [show γrn.node.reg = MemStorReg.memStorRegName (GF := GF) by rw [Hrn1]; rfl]
       iexists _
-      iexact Hrauth
+      iframe Hrauth
+      -- (AR-10 graceful, 2026-12-03) the fresh storage's cell, out of its `memStorMeta` (until then
+      -- dropped here), the registry's only key's
+      icases memStorMeta_cell _ _ _ $$ Hmsmeta with ⟨%n, Hcell⟩
+      iapply memStorCells_insert _ _ _ n (by simp) $$ [Hcell]
+      iframe Hcell
+      iapply memStorCells_empty
     iframe DataDirS DedicatedWALDirS
     iexists rvr.raftNodeConfig'.storage'
     iframe storageC

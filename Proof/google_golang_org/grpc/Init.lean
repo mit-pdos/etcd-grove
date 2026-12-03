@@ -4,7 +4,11 @@ Package initialization of `google_golang_org.grpc`
 `InitLinked.lean` (2026-11-19: the proof applies other packages' `wp_initialize'` and
 functions' proofs, so it is a linking module, CLAUDE.md "Import tiers").
 
-Its fact (`grpcInit`, `cache/v3/Base.lean`): `EnableTracing` holds `false` for good; and (W1,
+Its fact (`grpcInit`, `cache/v3/Base.lean`): `EnableTracing` holds `false` for good; (#81 grpc
+registry, 2026-12-03) (#81 nc, 2026-12-03) `logger` holds a
+`*componentData` (`Component`'s result), read-only for good; `resolver`'s registry is frozen (`resolverRegistry`, `regFrozen`): its initializer
+calls `internal/resolver/passthrough`'s and `unix`'s through their `_done` forms and, at its end, takes the
+map out of `resolver`'s init-time invariant for good (`resolver_freeze`); and (W1,
 2026-11-26) `metadataFromOutgoingContextRaw` holds `metadata.fromOutgoingContextRaw`,
 `globalServerOptions` the nil slice and `defaultServerOptions` its literal (`grpcDefaultSrvOpts`), each
 read-only for good. It runs `defaultServerOptions`' translated initializer, a struct literal of
@@ -91,6 +95,7 @@ public import Proof.net.url.Init
 public import Proof.os.Init
 public import Perennial.Proof.errors.NewVar
 public import Proof.google_golang_org.grpc.internal.FromOutRaw
+public import Proof.google_golang_org.grpc.resolver.Registry
 public import Proof.google_golang_org.grpc.internal.Hooks
 public import Proof.google_golang_org.grpc.internal.status.Methods
 
