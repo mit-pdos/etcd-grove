@@ -12,7 +12,6 @@ roots ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/Results\.l
 axiom Client.Close.wp_proof
 axiom WithRequireLeader.wp_proof
 axiom endpoint.RequiresCredentials.wp_proof
-axiom etcdResolver_grpc
 axiom etcd_dist.etcdSvcRest
 axiom etcd_dist.view.Client_LeaseLeases_dist.wp_proof
 axiom etcd_dist.view.Client_LeaseTimeToLive_dist.wp_proof
@@ -26,7 +25,6 @@ axiom grpc.NewClient.wp_proof
 axiom grpc.WithKeepaliveParams.wp_proof
 axiom grpcConn
 axiom grpcConn_persistent
-axiom grpcResolverAt
 axiom pbAuthenticateRequestT_reg
 axiom pbAuthenticateResponseT_reg
 axiom promSrvMetrics

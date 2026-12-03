@@ -79,7 +79,8 @@ the axiomatized property `streamIcMdIs si F` (grpc-trusted-T, T7) and `streamMdO
 **The passthrough resolver** (`dialPassthrough`, T7): a dial to `passthrough:///a` with no resolver
 option reaches the one address `a`.
 
-**The resolver** (`grpcResolverAt rb scheme addrs`, exclusive, axiomatized): the resolver builder
+**The resolver** (`grpcResolverAt rb scheme addrs`, exclusive; a definition since #81 group D,
+2026-12-03, the contract below the file's definitions, axiomatized until then): the resolver builder
 `rb` (a `resolver.Builder`), for the scheme `scheme`, resolves to the addresses `addrs`, for good
 (a list since 2026-10-21, `notes/decisions.md` D27; one address until then):
 the resolver's state is grpc's once it is dialed with (`NewClient` takes it), and its service
@@ -181,16 +182,111 @@ theorem unaryIcsOf_perRPCCreds (ds : List GrpcDialOpt) (pc : GoInterface) :
 
 end defs
 
-/-- **The resolver builder `rb` resolves the scheme `scheme` to the addresses `addrs`** (exclusive; an
-axiomatized predicate; see the file header). -/
-axiom grpcResolverAt {GF : BundledGFunctors} [GooseExts] (rb : GoInterface) (scheme : GoString)
-  (addrs : List GoString) : IProp GF
-
 section defs2
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
+
+open google_golang_org.grpc.resolver (Address Endpoint State Target BuildOptions ResolveNowOptions)
+
+/-! ## The resolver contract (#81 group D, 2026-12-03: `grpcResolverAt` defined; until then an
+axiomatized predicate) -/
+
+/-- **The service configurations a resolver may ask grpc to parse** (pure): round robin's (etcd's
+`{"loadBalancingPolicy": "round_robin"}`, or the same without the space) and the empty one. The
+model's `parseServiceConfig` (`models/grpc/service_config.go:137`) compacts the JSON's white space and
+accepts exactly these two compacted forms (anything else is `stuck()`, not modelled). -/
+def grpcScJsonOk (js : GoString) : Prop :=
+  js = go!"{\"loadBalancingPolicy\": \"round_robin\"}" ∨
+    js = go!"{\"loadBalancingPolicy\":\"round_robin\"}" ∨ js = go!"{}"
+
+/-- **A service config grpc parsed, or none** (persistent): `nil`, or a read-only
+`serviceconfig.ParseResult` with no error whose config is grpc's `*ServiceConfig`: what the
+model's `ccResolverWrapper.ParseServiceConfig` returns (`&ParseResult{Config: &ServiceConfig{...}}`),
+and what its `UpdateState` accepts (it is `stuck()` on a config with an error or of another type,
+`model_clientconn.go:105-112`). The model applies no service config (`cc.sc` stays `nil`), so no
+method config, retry policy, timeout or `waitForReady` reaches a call. -/
+def grpcScOk (p : Loc) : IProp GF :=
+  iprop(⌜p = null⌝ ∨ ∃ c : google_golang_org.grpc.serviceconfig.Config,
+    p ↦□ ({ Config' := c, Err' := GoInterface.nil } : google_golang_org.grpc.serviceconfig.ParseResult) ∗
+    ⌜∃ sc : Loc, c = interface.mkOk (go.GoType.PointerType google_golang_org.grpc.ServiceConfig.ty) #sc⌝)
+
+instance grpcScOk_persistent (p : Loc) : Persistent (grpcScOk (GF := GF) p) := by
+  unfold grpcScOk; infer_instance
+
+/-- **An address among `addrs`** (pure): its `Addr` is one of them, and it carries no attributes
+(etcd's and the passthrough resolver's addresses set only `Addr` and `ServerName`). -/
+def grpcAddrIn (addrs : List GoString) (a : Address) : Prop :=
+  a.Addr' ∈ addrs ∧ a.Attributes' = null ∧ a.BalancerAttributes' = null
+
+/-- **A resolver state whose addresses are among `addrs`** (persistent): its `Addresses`, and the
+`Addresses` of each of its `Endpoints`, read-only, each among `addrs` (`grpcAddrIn`), and its service
+config grpc's parse (`grpcScOk`). -/
+def grpcStateOk (addrs : List GoString) (st : State) : IProp GF :=
+  iprop(∃ (ads : List Address) (es : List Endpoint),
+    st.Addresses' ↦*□ ads ∗ ⌜∀ a ∈ ads, grpcAddrIn addrs a⌝ ∗ st.Endpoints' ↦*□ es ∗
+    ([∗list] e ∈ es, ∃ ads' : List Address, e.Addresses' ↦*□ ads' ∗ ⌜∀ a ∈ ads', grpcAddrIn addrs a⌝) ∗
+    grpcScOk st.ServiceConfig')
+
+instance grpcStateOk_persistent (addrs : List GoString) (st : State) :
+    Persistent (grpcStateOk (GF := GF) addrs st) := by
+  unfold grpcStateOk; infer_instance
+
+/-- **What grpc's `resolver.ClientConn` `ccv` (the connection's resolver wrapper) does for the resolver
+it builds** (persistent): `UpdateState(st)` of a state of addresses among `addrs` returns (any error),
+and `ParseServiceConfig(js)` of a config `grpcScJsonOk` returns a parse `grpcScOk` (non-nil). These are
+the wrapper's methods the resolvers of the dials grpc proves (etcd's `EtcdManualResolver`, through its
+manual resolver, and the passthrough resolver) call; they may call them from any goroutine. -/
+def grpcResolverCCOk (ccv : GoInterface) (addrs : List GoString) : IProp GF :=
+  iprop(∃ ii : GoInterfaceOk, ⌜ccv = GoInterface.ok ii⌝ ∗
+    (□ ∀ st : State, {{ grpcStateOk addrs st }}
+      (App (Val #(methods ii.ty go!"UpdateState" ii.v)) (Val #st))
+    {{ (err : GoInterface), RET #err; True }}) ∗
+    (□ ∀ js : GoString, {{ ⌜grpcScJsonOk js⌝ }}
+      (App (Val #(methods ii.ty go!"ParseServiceConfig" ii.v)) (Val #js))
+    {{ (p : Loc), RET #p; ⌜p ≠ null⌝ ∗ grpcScOk p }}))
+
+instance grpcResolverCCOk_persistent (ccv : GoInterface) (addrs : List GoString) :
+    Persistent (grpcResolverCCOk (GF := GF) ccv addrs) := by
+  unfold grpcResolverCCOk; infer_instance
+
+/-- **A built resolver `res`, whose builder's state `S` it gives back when closed**: `ResolveNow(o)`
+returns, any number of times (grpc calls it under the connection's `idleMu`, while the resolver is
+not closed), and `Close()` (once: grpc closes a resolver once, entering idleness or closing the
+connection) returns with `S`. -/
+def grpcResolverBuilt (res : GoInterface) (S : IProp GF) : IProp GF :=
+  iprop(∃ ii : GoInterfaceOk, ⌜res = GoInterface.ok ii⌝ ∗
+    (□ ∀ o : ResolveNowOptions, {{ True }}
+      (App (Val #(methods ii.ty go!"ResolveNow" ii.v)) (Val #o))
+    {{ RET #(); True }}) ∗
+    ∀ Φ : val → IProp GF, ▷ (S -∗ Φ #()) -∗
+      WP (App (Val #(methods ii.ty go!"Close" ii.v)) (Val #())) {{ Φ }})
+
+/-- **The resolver builder `rb` resolves the scheme `scheme` to the addresses `addrs`, for good**
+(exclusive; #81 group D, 2026-12-03: a definition, the contract grpc's dial needs of a resolver
+builder; until then an axiomatized predicate): for some state `S` of the builder's, held:
+* `rb` is not an `AuthorityOverrider` (`NewClient`'s `initAuthority` asks it for the authority
+  otherwise: the type assertion fails);
+* `rb.Scheme()` returns `scheme` (given `S`, given back): `NewClient` looks the target's scheme up in
+  the dial's resolvers by it;
+* `rb.Build(target, ccv, opts)`, given `S` and a resolver wrapper `ccv` that accepts states of
+  addresses among `addrs` (`grpcResolverCCOk`), returns a built resolver that gives `S` back when
+  closed (`grpcResolverBuilt`), or an error and `S`; persistent: grpc builds the resolver again each
+  time the connection leaves idleness (`exitIdleMode`, after an `enterIdleMode` closed it: the model
+  may enter idleness after any call), each `Build` after the previous resolver's `Close`, both under
+  the connection's `idleMu`.
+So every address the resolver reports, and so every address an attempt dials, is among `addrs`, and
+every service config it reports is grpc's parse of round robin's (no method config). -/
+def grpcResolverAt (rb : GoInterface) (scheme : GoString) (addrs : List GoString) : IProp GF :=
+  iprop(∃ (S : IProp GF) (ii : GoInterfaceOk), ⌜rb = GoInterface.ok ii⌝ ∗ S ∗
+    ⌜go.typeSetContains ii.ty google_golang_org.grpc.resolver.AuthorityOverrider.ty = false⌝ ∗
+    {{ S }} (App (Val #(methods ii.ty go!"Scheme" ii.v)) (Val #())) {{ RET #scheme; S }} ∗
+    (□ ∀ (tgt : Target) (ccv : GoInterface) (opts : BuildOptions),
+      {{ S ∗ grpcResolverCCOk ccv addrs }}
+        (App (App (App (Val #(methods ii.ty go!"Build" ii.v)) (Val #tgt)) (Val #ccv)) (Val #opts))
+      {{ (res err : GoInterface), RET (PairV #res #err);
+          (⌜err = GoInterface.nil⌝ ∗ grpcResolverBuilt res S) ∨ (⌜err ≠ GoInterface.nil⌝ ∗ S) }}))
 
 /-- **`o` with the fields of grpc's `dialOptions` a descriptor `d` may set taken from `o'`**: the one
 field its option's closure assigns in grpc-go v1.84.0 (`dialoptions.go`; `WithInsecure` and

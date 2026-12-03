@@ -36,7 +36,6 @@ axiom context.WithValue.wp_proof
 axiom conversion.EnforcePtr.wp_proof
 axiom encoding.json.Marshal.wp_proof
 axiom endpoint.RequiresCredentials.wp_proof
-axiom etcdResolver_grpc
 axiom etcd_dist.NewPeerHandler_dist.wp_proof
 axiom etcd_dist.NewServer_dist.wp_proof
 axiom etcd_dist.PeerServe_dist.wp_proof
@@ -73,7 +72,6 @@ axiom grpc.NewClient.wp_proof
 axiom grpc.WithKeepaliveParams.wp_proof
 axiom grpcConn
 axiom grpcConn_persistent
-axiom grpcResolverAt
 axiom http.Flush_ok
 axiom http.NewRequest_ok
 axiom http.ReadAll_resp_ok

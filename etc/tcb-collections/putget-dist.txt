@@ -35,7 +35,6 @@ axiom bootstrap.wp_proofOne
 axiom contention.NewTimeoutDetector.wp_proof
 axiom context.WithValue.wp_proof
 axiom endpoint.RequiresCredentials.wp_proof
-axiom etcdResolver_grpc
 axiom etcd_dist.Serve_dist.wp_proof
 axiom etcd_dist.etcdSvcRest
 axiom fmt.SscanfWalName.wp_proof
@@ -46,7 +45,6 @@ axiom grpc.NewClient.wp_proof
 axiom grpc.WithKeepaliveParams.wp_proof
 axiom grpcConn
 axiom grpcConn_persistent
-axiom grpcResolverAt
 axiom hsEncC_ok
 axiom http.CloseIdleConnections_ok
 axiom http.Flush_ok

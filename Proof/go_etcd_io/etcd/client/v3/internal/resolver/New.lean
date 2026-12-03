@@ -27,7 +27,8 @@ variable [manual_sem : google_golang_org.grpc.resolver.manual.Assumptions]
 /-- (prove-grpc3, 2026-11-21: until then a trust-boundary axiom) `New(eps...)` is
 `&EtcdManualResolver{Resolver: manual.NewBuilderWithScheme(Schema), endpoints: eps}`: the manual
 resolver's fields are fresh, its mutex gets the lock invariant, its `cc` (`nil`) is split between the
-invariant and `etcdResolverOwn`, its `CloseCallback` persisted for `etcdResolverCloser`. -/
+invariant and `etcdResolverOwn`, its scheme and callbacks persisted (`manualResolverFix`; the
+`CloseCallback` also for `etcdResolverCloser`). -/
 theorem resolver.New.wp_proof : resolver.New.spec (GF := GF) (hG := hG) := by
   intro sl eps
   wp_start as #Hsl
@@ -46,23 +47,54 @@ theorem resolver.New.wp_proof : resolver.New.spec (GF := GF) (hG := hG) := by
   icases (typedPointsto_half_split _ _ 1).1 $$ cc with ⟨cc1, cc2⟩
   icases (typedPointsto_half_split _ _ 1).1 $$ Resolver with ⟨R1, R2⟩
   imod sync.init_Mutex (manualResolverLockInv mr) ⊤
-    (mr.[google_golang_org.grpc.resolver.manual.Resolver, go!"mu"]) $$ mu [cc2 lastSeenState] with #Hmu
+    (mr.[google_golang_org.grpc.resolver.manual.Resolver, go!"mu"]) $$ mu [cc2] with #Hmu
   · inext
     iunfold manualResolverLockInv
-    iexists _, _
-    iframe cc2 lastSeenState
+    iexists _
+    iframe cc2
+  imod (typedPointsto_dfractional _ _).dfractional_persist (DFrac.own 1) $$ scheme with #Hsch
+  imod (typedPointsto_dfractional _ _).dfractional_persist (DFrac.own 1) $$ BuildCallback with #HfB
+  imod (typedPointsto_dfractional _ _).dfractional_persist (DFrac.own 1) $$ UpdateStateCallback with #HfU
+  imod (typedPointsto_dfractional _ _).dfractional_persist (DFrac.own 1) $$ ResolveNowCallback with #HfN
+  imod (typedPointsto_dfractional _ _).dfractional_persist (DFrac.own 1) $$ CloseCallback with #HfC
   imodintro
   iapply HΦ
   isplitr
   · ipureintro; exact Hrnn
-  isplitl [R1 endpoints serviceConfig cc1]
+  isplitl [R1 endpoints serviceConfig cc1 lastSeenState]
   · iunfold etcdResolverOwn
-    iexists mr, sl
-    iframe R1 endpoints serviceConfig cc1 Hsl Hmu
-    ipureintro; exact Hrnn
+    iexists mr, sl, _, _
+    iframe R1 endpoints serviceConfig cc1 lastSeenState Hsl
+    isplitr
+    · ipureintro; exact Hrnn
+    isplitr
+    · iunfold grpcScOk; ileft; ipureintro; rfl
+    iunfold manualResolverFix
+    iframe Hmu
+    simp only [go_etcd_io.etcd.client.v3.internal.resolver.Schema, etcdScheme]
+    iframe Hsch
+    isplitr
+    · iexists _; iframe HfB
+      iintro !> %t %c %o %Φ' HΦ'
+      wp_auto
+      iexact HΦ'
+    isplitr
+    · iexists _; iframe HfU
+      iintro !> %e %Φ' HΦ'
+      wp_auto
+      iexact HΦ'
+    isplitr
+    · iexists _; iframe HfN
+      iintro !> %o %Φ' HΦ'
+      wp_auto
+      iexact HΦ'
+    iexists _; iframe HfC
+    iintro !> %Φ' HΦ'
+    wp_auto
+    iexact HΦ'
   iunfold etcdResolverCloser
   iexists mr, _
-  iframe R2 CloseCallback
+  iframe R2 HfC
   iintro !> %Φ' HΦ'
   wp_auto
   iexact HΦ'

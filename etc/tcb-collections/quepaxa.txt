@@ -54,7 +54,6 @@ axiom grpc.Server.Serve.wp_proof
 axiom grpcConn
 axiom grpcConn_persistent
 axiom grpcProtoCodec
-axiom grpcResolverAt
 axiom grpcSrvAtLis
 axiom grpcStatsHandlerOk
 axiom proto.EqualStatus.wp_proof

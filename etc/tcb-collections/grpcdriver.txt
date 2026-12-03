@@ -24,7 +24,6 @@ axiom grpc.Server.Serve.wp_proof
 axiom grpcConn
 axiom grpcConn_persistent
 axiom grpcProtoCodec
-axiom grpcResolverAt
 axiom grpcSrvAtLis
 axiom grpcStatsHandlerOk
 axiom metadata.AppendToOutgoingContext.wp_proof
