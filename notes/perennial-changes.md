@@ -5188,3 +5188,11 @@ the hypotheses `h_Cut`/`h_TrimLeft` are deleted.
   lemmas and `wp_atomic_nc`-based introduction, so that any library's atomic update can be used by a crash-aware
   client; `ncAU` would then be an instance. Not needed for the local workaround; to be designed and reviewed on its
   own (CLAUDE.md, "Changes to Perennial").
+
+## `wp_step_ncfupd` (2026-12-03, K-8b, etcd-crash)
+
+`wp_step_fupd` whose closing update (after the step) is a crash-token update `|NC={E2,E1}=>`: the state
+interpretation the step holds owns `notCrashed`, as `wp_atomic_nc` uses before an atomic step. Needed by bbolt's
+page-pool lock (`Proof/go_etcd_io/bbolt/Open/PoolNew.lean`, `dp_lock`: leases under the invariant's later are refuted
+after the step, with the token), whose step is not atomic. Proved locally there (unfolds `wp.pre` once); belongs in
+Perennial's `GooseLang/NotCrashed.lean` beside `wp_atomic_nc`.

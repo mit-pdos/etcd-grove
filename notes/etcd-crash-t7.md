@@ -1827,3 +1827,50 @@ explicit binder of `Tx.Commit.spec` and `Tx.Commit_err.spec` (callers `h false t
 196, 321`, `B/Tx__Commit.lean`; `Open.lean:370/2045`'s `hCommit` is unused there); `au_commit_fire_nc` beside
 `au_commit_fire` (`cases nc`; `true` instantiates `Q := notCrashed ∗ Q`); `cp_fire_crash`'s `X := notCrashed ∗ cpFired …`
 in `bMeta_commit`; `Commit_err.lean:996`'s `hA` from `hP` by `cases nc` (both arms the existing rewrite).
+
+## K-8b (2026-12-03, agent K-8b of etcd-grove-03): (a) done; the `Tx.Commit` `nc` change not started
+
+**START HERE.** NOT COMMITTED: (a) is in the patch `/shared/tmp/p4/k-8b-wip.patch` (apply on `d94001b4cd`). `Inv/Bolt`,
+`Commit/PoolR`, `Open/PoolNew` check green (`lean-check -a`); `Open.lean` has one error: the `open_step` macro fails at
+`Open.lean:1834` ("tacticOpen_step has not been implemented", i.e. a tactic inside it fails: likely the
+`iapply (wp_step_ncfupd (E2 := ⊤ \ ↑(dpN N)) _ _ _ rfl CoPset.subseteq_top) $$ [$Hlk]` line; debug it by inlining the
+macro's steps at 1834 and `--goal`). The patch: `poolR`'s exclusion is `□ (∀ q, P ∗ ghostVar γ q () -∗ |NC={⊤ \ ↑N}=> False)`
+(`B/Inv/Bolt.lean`); `dpSlot0`, `dp_borrow` (post `|NC={⊤}=>`), `dp_collect` (`|NC={⊤ \ ↑(dpN N)}=>`), `dp_lock`
+(`|={⊤, ⊤ \ ↑(dpN N)}=> ▷ |NC={⊤ \ ↑(dpN N), ⊤}=>`) in `B/Open/PoolNew.lean`; `open_lock`'s accessor the same; the
+two `dp_borrow` sites in `B/Open.lean` take the token by `wp_ncfupd`. `poolR_of_au` still takes `P ⊢ AU …` (the
+`nc = false` form, via `ncfupd_of_fupd`); its `nc` split comes with `ncAU`. `Open.spec` unchanged.
+
+**Form decided (differs from the plan):** `wp_atomic_nc` does not fit `open_step`: its step is the first step of a
+`GoInstruction (GoLoad …)` application, not atomic, and `wp_atomic_nc` gives the token only before the step, while
+`dp_collect` needs it after (the leases are under the invariant's later). Later credits cannot strip that later
+either (bbolt is generic in `hlc`). So `PoolNew.lean` proves **`wp_step_ncfupd`**: `wp_step_fupd` whose closing update
+is `|NC={E2,E1}=>` (the state interpretation after the step owns `notCrashed`; proof by unfolding `wp.pre` once, as
+`wp_atomic_nc`'s). A general Perennial fact: recorded in `notes/perennial-changes.md` (belongs beside
+`wp_atomic_nc` in `NotCrashed.lean`); `open_step` applies it in place of `wp_step_fupd`.
+
+**Next (K-8's plan, unchanged):** ledger entry in `notes/specs-only/ledger.md` first (2026-12-03, `Tx.Commit.spec`,
+`nc` flag, approved by etcd-grove-03); `ncAU` abbrev in `Spec/go_etcd_io/bbolt/Api.lean`; `nc` the first explicit
+binder of `Tx.Commit.spec`/`Tx.Commit_err.spec` (the error post's returned AU becomes `ncAU nc` too); `poolR_of_au`
+takes `P ⊢ ncAU nc …` (`cases nc`; `true`: `iintro`, `Hnc` from the refutation's token); `commitStep`'s inner updates
+`|NC={⊤}=>` with `wp_ncfupd` at `Tx__writeMeta.lean:236,287,380`; callers `bk/batchTx__commit.lean:133,196,321`,
+`B/Tx__Commit.lean` pass `false`.
+
+## K-8c (2026-12-03, agent K-8c of etcd-grove-03): (a) fixed; `nc` started (ledger entry only)
+
+**START HERE.** (a): `Open.lean`'s `open_step` failure was `wp_step_ncfupd`'s premise shape: stated as
+`A ∗ WP ⊢ WP`, `iapply … $$ [$Hlk]` handed the whole context to the first premise. Now curried
+(`A ⊢ WP … -∗ WP …`, `B/Open/PoolNew.lean`) and the macro passes `$$ Hlk` as before. `Inv/Bolt`, `Commit/PoolR`,
+`Open/PoolNew`, `Open` check green (`lean-check -a`); the bbolt leaves build is in `/shared/tmp/p4/k8c-build1.log`.
+NOT COMMITTED: that build passed (build 20261203-063806-899877, the 4 bbolt leaves) and tier-check is ok, but
+`etc/tcb-report.py --check` needs a full build (refused: `Spec.go_etcd_io.bbolt.ApiIno`'s importers out of date);
+everything is in `/shared/tmp/p4/k-8c-wip.patch` (apply on `d94001b4cd`). First step: full build, TCB `--check`
+(370/0/89), commit (a).
+(2): the ledger entry is in `notes/specs-only/ledger.md` (2026-12-03). The spec edits (`ncAU` in
+`Spec/go_etcd_io/bbolt/Api.lean`, `nc` binder and both AUs of `Tx.Commit.spec`) are drafted in
+`/shared/tmp/p4/k8c-step2.patch`, NOT applied (taken out so the (a) build did not see them).
+**Next:** apply `k8c-step2.patch`; then K-8b's "Next" list unchanged: `Tx.Commit_err.spec`'s `hP` to
+`P ⊢ ncAU nc (commitAU-shape) Q`; `poolR_of_au` `cases nc`; `au_commit_fire_nc` (`B/Commit/Fire.lean`);
+`cpFired_intro`/`cpFired_land`/`cp_fire_crash` (`B/Commit/Step.lean:93/120/145`, their `hA` and `Step.lean:224`,
+`TailMeta.lean:149`) take `notCrashed` and give it back; `commitStep`'s two inner `={⊤}=∗` to `|NC={⊤}=>`, with
+`wp_ncfupd` at `Tx__writeMeta.lean:236/287/380`; `Commit_err.lean:996`'s `hA` by `cases nc`; callers pass `false`
+(`bk/batchTx__commit.lean:133,196,321`, `B/Tx__Commit.lean`, `Open.lean`'s internal `Commit`).

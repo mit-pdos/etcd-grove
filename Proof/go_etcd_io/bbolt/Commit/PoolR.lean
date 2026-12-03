@@ -59,6 +59,7 @@ theorem poolR_of_au (B : BNs) (N : Namespace) (β : Data → Nat → IProp GF) (
   imodintro
   iintro %q ⟨HP, Hbq⟩
   ihave Hau := hP $$ HP
+  iapply ncfupd_of_fupd
   iapply au_excl_bq B N β Q q $$ [Hau Hbq]
   iframe
 

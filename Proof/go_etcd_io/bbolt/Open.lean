@@ -206,7 +206,7 @@ theorem open_lock [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (B : BNs) (N : N
     dpProt (GF := GF) N γs B.bq q dp db ∗ ghostVar γs (1 : Qp).half 0 ∗
       boltState (GF := GF) ⟨mkGs B, N⟩ q D ⊢
     (∃ ν : Nat, ghostVar B.st q.half (D, ν) ∗ crashPart B q D ν) ∗
-      (|={⊤, ⊤ \ ↑(dpN N)}=> ▷ |={⊤ \ ↑(dpN N), ⊤}=>
+      (|={⊤, ⊤ \ ↑(dpN N)}=> ▷ |NC={⊤ \ ↑(dpN N), ⊤}=>
       ghostVar γs (1 : Qp).half 1 ∗ dp ↦{DFrac.own (1 : Qp).half} db) := by
   iintro ⟨#Hinv, Hs, Hst⟩
   unfold boltState boltStateDef boltStateVDef
@@ -235,12 +235,12 @@ theorem open_unlock [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (B : BNs) (N :
 
 set_option hygiene false in
 /-- `Open`'s next operation (before its write of `db`) with the page pool's lock `Hlk`
-(`open_lock`) taken around it (`wp_step_fupd`): the cell's other half back, joined to `Open`'s
+(`open_lock`) taken around it (`wp_step_ncfupd`: the lock's closing may use `notCrashed`): the cell's other half back, joined to `Open`'s
 (`db`), and the protocol's tag `Hs` at `1`. -/
 macro "open_step" : tactic => `(tactic| (
   try wp_pures
   wp_bind
-  iapply (wp_step_fupd (E₂ := ⊤ \ ↑(dpN N)) (by rfl) CoPset.subseteq_top) $$ Hlk
+  iapply (wp_step_ncfupd (E2 := ⊤ \ ↑(dpN N)) _ _ _ rfl CoPset.subseteq_top) $$ Hlk
   try wp_auto
   iintro ⟨Hs, Hdp'⟩
   ihave db := (typedPointsto_half_split db_ptr dbl 1).2 $$ [db Hdp']
@@ -1054,8 +1054,13 @@ private theorem Open.wp_proofG [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk]
       -- given back after the read (`wp_load_loan`, `P` under two laters the next steps take off)
       unfold poolR
       icases HR with ⟨HP, #Href⟩
-      imod dp_borrow N γs γbq 1 db_ptr dbl P $$ [HP] with (⟨#Hdp, HP⟩ | ⟨%q, Hdp, Hloan⟩)
+      iapply wp_ncfupd _ _ rfl
+      iintro Hnc
+      imod dp_borrow N γs γbq 1 db_ptr dbl P $$ [HP] Hnc with ⟨Hnc, Hb⟩
       · iframe; iframe #
+      imodintro
+      iframe Hnc
+      icases Hb with (⟨#Hdp, HP⟩ | ⟨%q, Hdp, Hloan⟩)
       · wp_auto
         wp_apply wp_slice_make2 (V := w8) $$ [] as %sl ⟨Hsl, -⟩
         · ipureintro; decide
@@ -1746,9 +1751,13 @@ private theorem Open.wp_proofGC [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk
       wp_auto
       unfold poolR
       icases HR with ⟨HP, #Href⟩
-      imod dp_borrow N γs B.bq (1 : Qp).half db_ptr dbl P $$ [HP] with
-        (⟨#Hdp, HP⟩ | ⟨%q, Hdp, Hloan⟩)
+      iapply wp_ncfupd _ _ rfl
+      iintro Hnc
+      imod dp_borrow N γs B.bq (1 : Qp).half db_ptr dbl P $$ [HP] Hnc with ⟨Hnc, Hb⟩
       · iframe; iframe #
+      imodintro
+      iframe Hnc
+      icases Hb with (⟨#Hdp, HP⟩ | ⟨%q, Hdp, Hloan⟩)
       · wp_auto
         wp_apply wp_slice_make2 (V := w8) $$ [] as %sl ⟨Hsl, -⟩
         · ipureintro; decide
