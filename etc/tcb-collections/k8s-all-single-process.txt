@@ -60,9 +60,12 @@ axiom go_humanize.Bytes.wp_proof
 axiom goose_adequacy_start
 axiom grpc.ClientConn.Invoke.wp_proof
 axiom grpc.ClientConn.NewStream.wp_proof
+axiom grpc.ClientConn.Target.wp_proof
 axiom grpc.NewClient.wp_proof
 axiom grpc.Server.Serve.wp_proof
 axiom grpc.WithKeepaliveParams.wp_proof
+axiom grpcConn
+axiom grpcConn_persistent
 axiom grpcProtoCodec
 axiom grpcSrvAtLis
 axiom grpcStatsHandlerOk
@@ -181,8 +184,6 @@ axiom reflect.Value.Len.wp_proof
 axiom reflect.Value.Set.wp_proof
 axiom reflect.Zero.wp_proof
 axiom reflect.rtype.String.wp_proof
-axiom schema.MustUnsafeGetAllLeases.wp_proof
-axiom schema.MustUnsafePutLease.wp_proof
 axiom schema.MustUnsafeSaveConfStateToBackend.wp_proof
 axiom schema.membershipBackend.MustReadMembersFromBackend.wp_proof
 axiom schema.membershipBackend.MustSaveMemberToBackend.wp_proof
@@ -195,7 +196,6 @@ axiom snap.Snapshotter.SaveDBFrom.wp_proof
 axiom snapEncC_ok
 axiom sort.SliceIsSorted.wp_proof
 axiom storage.NewBackendQuota.wp_proof
-axiom storage.OpenBackend.wp_proof
 axiom streamKeyFromCtx.wp_proof
 axiom strings.SplitN.wp_proof
 axiom strings.ToLower.wp_proof
@@ -226,8 +226,11 @@ opaque apply.semverNorm
 opaque apply.semverValid
 opaque authRecordsFit
 opaque backend.readerStreams
-opaque backend.renameOk
+opaque credsYieldRaw
 opaque grpcCliPI
+opaque grpcConnClosedRaw
+opaque grpcConnFresh
+opaque grpcConnOptsRaw
 opaque grpcRepModelOf
 opaque grpcRepliesFit
 opaque grpcReqModelOf
@@ -255,7 +258,6 @@ opaque http.urlOf
 opaque io.pipeW
 opaque k8sfeature.featureOffRaw
 opaque k8sfeature.featureOnRaw
-opaque lease.leaseEnc
 opaque lease.leasesNoExpiry
 opaque membership.memBucketsOk
 opaque membership.membersOf
@@ -270,9 +272,9 @@ opaque reflectM.reflSliceV
 opaque reflectM.reflZero
 opaque snap.dirReadOk
 opaque snapDecode
-opaque storage.dbOpensOk
 opaque streamRepModelOf
 opaque streamReqModelOf
 opaque trace.otelSpan
 opaque utiltrace.builtTrace
 opaque v3rpc.ctxCauseOkRaw
+axiom backend.newBoltLoggerZap.wp_proof

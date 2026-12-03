@@ -59,8 +59,6 @@ axiom proto.UnmarshalConfChange.wp_proof
 axiom proto.UnmarshalConfChangeV2.wp_proof
 axiom rafthttp.addPeerToProber.wp_proof
 axiom reflect.DeepEqual.wp_proof_pgidSet
-axiom schema.MustUnsafeGetAllLeases.wp_proof
-axiom schema.MustUnsafePutLease.wp_proof
 axiom schema.MustUnsafeSaveConfStateToBackend.wp_proof
 axiom semver.NewVersion.wp_proof
 axiom semver.semverValid_simple
@@ -68,7 +66,6 @@ axiom snap.NewMessage.wp_proof
 axiom snap.Snapshotter.DBFilePath.wp_proof
 axiom sort.SliceIsSorted.wp_proof
 axiom storage.NewBackendQuota.wp_proof
-axiom storage.OpenBackend.wp_proof
 axiom strings.ToLower.wp_proof
 axiom types.NewURLs.wp_proof
 axiom zap.Stack.wp_proof
@@ -82,7 +79,6 @@ opaque apply.semverValid
 opaque auth.roleEncode
 opaque auth.userEncode
 opaque backend.readerStreams
-opaque backend.renameOk
 opaque ccDecodeV1
 opaque ccDecodeV2
 opaque http.httpProtoAtRaw
@@ -98,7 +94,6 @@ opaque http.respWriter
 opaque http.urlHostOk
 opaque http.urlOf
 opaque io.pipeW
-opaque lease.leaseEnc
 opaque lease.leasesNoExpiry
 opaque membership.memBucketsOk
 opaque membership.membersOf
@@ -109,5 +104,5 @@ opaque pbModelOf
 opaque pbUnmarshalLeft
 opaque prometheus.vecLabels
 opaque snap.dirReadOk
-opaque storage.dbOpensOk
 opaque trace.otelSpan
+axiom backend.newBoltLoggerZap.wp_proof

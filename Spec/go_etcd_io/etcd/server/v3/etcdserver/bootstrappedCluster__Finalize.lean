@@ -91,7 +91,9 @@ abbrev bootstrappedCluster.Finalize.spec : Prop :=
       (Val #cfg)) (Val #s))
   {{ (err : GoInterface), RET #err;
       c ↦{dq} bc ∗ s ↦{dqs} sto ∗ sto.backend' ↦{dqb} bk ∗ sto.wal' ↦{dqw} bw ∗
-      backend.newPostK d.γB d.P W Pk (bootLeft N) d.be (bootGo.withMemBkts D) ∗
+      -- (bootstrap restart S5, 2026-12-03) the tracked buckets idle (`bootNewPostIn`), for the restart's read
+      -- of the membership buckets after it (`buildConfStateFromV3store`)
+      bootNewPostIn d.γB d.P W Pk (bootLeft N) d.be (bootGo.withMemBkts D) ∗
       (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗
         if bw.haveWAL' then bootClusterDoneR bc.cl' d.be cid mem'
         else bootClusterDone U cfg bc.cl' d.be) }}
@@ -124,7 +126,12 @@ theorem bootstrappedCluster.Finalize.spec_fresh
   have h' := h cfg U c s bc sto bk bw d W Pk N D dq dqs dqb dqw (W64 0) (W64 0) ∅
     (fun _ => ⟨Hok, HiOk, Hid⟩) (fun ht => absurd (Hhw.symm.trans ht) Bool.false_ne_true) Hbe Hm Hmr Hcl
   simp only [Hhw, Bool.false_eq_true, ↓reduceIte] at h'
-  exact h'
+  iintro %Φ Hpre HΦ
+  iapply h' $$ Hpre
+  iintro !> %err ⟨Hc, Hs, Hbk, Hbw, Hnew, Hr⟩
+  iapply HΦ
+  ihave Hnew := bootNewPostIn_newPostK _ _ _ _ _ _ _ $$ Hnew
+  iframe
 
 end spec
 

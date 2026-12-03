@@ -169,7 +169,7 @@ theorem bootstrapBackend.wp_proof
       iunfold storage.openPre
       iframe Hfg Hhooks Hvoff Hzlg
       isplitr
-      · ipureintro; exact ⟨hdbo, hcfg.1, hWf, rfl⟩
+      · ipureintro; exact ⟨hdbo, hcfg.1, hWf, rfl, hdd⟩
       iexact Hcreate
     (try wp_auto)
     iunfold backend.newPostK at Hnew
@@ -393,7 +393,7 @@ theorem bootstrapBackend.wp_proof
       iunfold storage.openPre
       iframe Hfg Hhooks Hvoff Hzlg
       isplitr
-      · ipureintro; exact ⟨hdbo, hcfg.1, hWf, rfl⟩
+      · ipureintro; exact ⟨hdbo, hcfg.1, hWf, rfl, hdd⟩
       iexact Hcreate
     (try wp_auto)
     iunfold backend.newPostK at Hnew
@@ -582,7 +582,7 @@ theorem bootstrapBackend.wp_proof
       · iunfold storage.openPre
         iframe Hfg HhooksN Hvoff Hzlg
         isplitr
-        · ipureintro; exact ⟨hdbo, hcfg.1, hWf, rfl⟩
+        · ipureintro; exact ⟨hdbo, hcfg.1, hWf, rfl, hdd⟩
         iexact HcreateN
       ihave #Hsp : iprop(□ (bootIdx (GF := GF) γA.reg γA.dn πN.m0.1 -∗
           ⌜πN.m0.1 = W64 0⌝ ∨ □ srvCIP cl γ0.reg γ0.dn πN.m0.1 πN.m0.2 (W64 0))) $$ []
@@ -688,6 +688,11 @@ theorem bootstrapBackend.wp_proof
               isplitl [Hsl]
               · iExactEq Hsl; rfl
               iexact Hmeta
+            isplitr
+            · iunfold bootMetaAt
+              isplitr
+              · ipureintro; exact Hbq
+              first | iexact Hmeta | (iExactEq Hmeta; rfl)
             isplitr
             · ipureintro; exact ⟨rfl, rfl⟩
             isplitr
@@ -813,6 +818,11 @@ theorem bootstrapBackend.wp_proof
               · iExactEq Hsl; rfl
               iexact Hmeta
             isplitr
+            · iunfold bootMetaAt
+              isplitr
+              · ipureintro; exact Hbq
+              first | iexact Hmeta | (iExactEq Hmeta; rfl)
+            isplitr
             · ipureintro; exact ⟨rfl, rfl⟩
             isplitr
             · iexact HmSA
@@ -928,6 +938,8 @@ theorem bootstrapBackend.wp_proof
               isplitl [Hsl]
               · iExactEq Hsl; rfl
               iexact HbmN
+            isplitr
+            · first | iexact HbmN | (iExactEq HbmN; rfl)
             isplitr
             · ipureintro; exact ⟨rfl, rfl⟩
             isplitr
@@ -1054,6 +1066,8 @@ theorem bootstrapBackend.wp_proof
               isplitl [Hsl]
               · iExactEq Hsl; rfl
               iexact HbmN
+            isplitr
+            · first | iexact HbmN | (iExactEq HbmN; rfl)
             isplitr
             · ipureintro; exact ⟨rfl, rfl⟩
             isplitr

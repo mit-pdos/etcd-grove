@@ -7,8 +7,8 @@ over every image) replaced by its instance at the image's witnesses `σ i A D M`
 only use `NewServer.wp_proofRG` makes of the contract. Both contracts give that instance:
 
 * the graceful one directly (`bootstrapAtR_of_restart`), so `specR` follows (`NewServer.specR_of_RAt`);
-* the crash one (`bootstrapCrashContract`) at an image whose records meet the WAL's read facts
-  (`bootstrapAtR_of_crash`, its first case), which the crash image carries (`wal.crashImageR`).
+* the crash one (`bootstrapCrashContract`) gave it too (`bootstrapAtR_of_crash`) until bootstrap restart S5
+  (2026-12-03) restated its files (`srvFilesRTA` at a named area, with the area's share): no longer.
 
 With the crash image turned into the graceful one when it is one (`srvCrashImageAt_disk`: the backend's
 index at or below the WAL's commit and at or above its snapshot and the bootstrap log, the stored
@@ -56,7 +56,10 @@ def bootstrapAtR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : Boot
         ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs) ∧
       clusterVerLogOk L ∧ walReadFacts σ ∧
       -- (A-1) as `bootstrapRestartContract`'s
-      (uint.nat i = 0 ∨ σ.hs.Term' ≠ W64 0)⌝ -∗
+      (uint.nat i = 0 ∨ σ.hs.Term' ≠ W64 0) ∧
+      -- (B2, bootstrap restart S5, 2026-12-03) the thread bound within the backend's reader pool, which
+      -- `bootstrap` now builds (`bootNewPool`; `NewServer.specR`'s premise)
+      threadBound GF ≤ backend.rdPoolN⌝ -∗
     (∃ (γk : KVNames) (A : List EntryModel) (u : Bool),
       ⌜γk.c0 = W64 0 ∧ imageRestAt γk γ.boot i L D ∧ imageStOk (kvModel γk A) (crevOf γk A)⌝ ∗
       mvcc.api.mvccImage D (kvModel γk A) (crevOf γk A) u) -∗
@@ -66,10 +69,10 @@ def bootstrapAtR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : Boot
         (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
         ⌜EtcdVerifyOff (GF := GF)⌝ ∗
         bootCfgRO cfg U ∗ memStorRegAuth M ∗
-        srvFilesCH cfg.DataDir' id σ Hs D }}
+        srvFilesCH cfg.DataDir' id σ Hs D ∗ threadTok }}
       (App (Val (@! bootstrap)) (Val #cfg))
-    {{ (b : Loc) (err : GoInterface), RET (PairV #b #err);
-        ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs i L D M b }})) ∗
+    {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); threadTok ∗
+        (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs i L D M b) }})) ∗
   (□ ∀ (Hs : WalHist) (j : w64) (Ls : List EntryModel) (Ds : backend.Data) (R' : IProp GF),
     ⌜uint.nat i < σ.b ∧ uint.nat j = σ.b ∧
       backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName go_etcd_io.etcd.server.v3.storage.schema.ciKeyBytes = encMeta i ∧
@@ -80,7 +83,9 @@ def bootstrapAtR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : Boot
       (∀ f, ((restModel (W64 0) γ.boot Ls).mem.lookup f).map apply.MemberM.peerURLs =
         ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs) ∧
       clusterVerLogOk Ls ∧
-      (uint.nat j = 0 ∨ σ.hs.Term' ≠ W64 0)⌝ -∗
+      (uint.nat j = 0 ∨ σ.hs.Term' ≠ W64 0) ∧
+      -- (B2, bootstrap restart S5, 2026-12-03) as case 1's
+      threadBound GF ≤ backend.rdPoolN⌝ -∗
     (∃ (γk : KVNames) (A : List EntryModel) (u : Bool),
       ⌜γk.c0 = W64 0 ∧ imageRestAt γk γ.boot j Ls Ds ∧ imageStOk (kvModel γk A) (crevOf γk A)⌝ ∗
       mvcc.api.mvccImage Ds (kvModel γk A) (crevOf γk A) u) -∗
@@ -90,10 +95,10 @@ def bootstrapAtR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : Boot
         ⌜EtcdVerifyOff (GF := GF)⌝ ∗
         bootCfgRO cfg U ∗ memStorRegAuth M ∗
         srvFilesCH cfg.DataDir' id σ Hs D ∗
-        storage.snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') j) Ds R' }}
+        storage.snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') j) Ds R' ∗ threadTok }}
       (App (Val (@! bootstrap)) (Val #cfg))
-    {{ (b : Loc) (err : GoInterface), RET (PairV #b #err);
-        ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs j Ls Ds M b ∗ R' }}))
+    {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); threadTok ∗
+        (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs j Ls Ds M b ∗ R') }}))
 
 instance bootstrapAtR_persistent (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
     (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) (σ : StorContents) (i : w64)
@@ -112,7 +117,7 @@ instance bootstrapRestartContract_persistent (cfg : go_etcd_io.etcd.server.v3.co
 instance bootstrapCrashContract_persistent (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (U : BootURLs) (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) :
     Persistent (bootstrapCrashContract (GF := GF) cfg U γ id N dir) := by
-  unfold bootstrapCrashContract; infer_instance
+  unfold bootstrapCrashContract bootstrapCrashContract.kept bootstrapCrashContract.recover; infer_instance
 
 /-- The graceful contract at an image. -/
 theorem bootstrapAtR_of_restart (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
@@ -135,30 +140,11 @@ theorem bootstrapAtR_of_restart (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
     · iexact Hst
     iapply Hc $$ Hpr
 
-/-- The crash contract at an image whose records meet the WAL's read facts (the restart contract's
-`i ≤ σ.commit` puts the bootstrap log, below the index, below the commit: the crash contract's
-`γ.cl.bootLen ≤ σ.commit`, C-I2's restatement). -/
-theorem bootstrapAtR_of_crash (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
-    (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) (σ : StorContents) (i : w64)
-    (L : List EntryModel) (D : backend.Data) (M : GMap Loc MemStorNamesRec) (hw : walReadFacts σ) :
-    bootstrapCrashContract (GF := GF) cfg U γ id N dir ⊢ bootstrapAtR cfg U γ id N dir σ i L D M := by
-  unfold bootstrapCrashContract bootstrapAtR
-  iintro ⟨#H, #H2⟩
-  isplitl
-  · imodintro
-    iintro %Hs %Hp Hst Hpr
-    ihave Hc := H $$ %σ %Hs %i %L %D %M [] [Hst]
-    · ipureintro
-      obtain ⟨a1, a2, a3, a4, a5, a6, a7, -, a9⟩ := Hp.2.2.2
-      exact ⟨Hp.1, Hp.2.1, Hp.2.2.1, hw, Nat.le_trans Hp.2.2.1 Hp.2.1, a1, a2, a3, a4, a5, a6, a7, a9⟩
-    · iexact Hst
-    iapply Hc $$ Hpr
-  · imodintro
-    iintro %Hs %j %Ls %Ds %R' %Hp Hst Hpr
-    ihave Hc := H2 $$ %σ %Hs %i %D %j %Ls %Ds %M %R' [] [Hst]
-    · ipureintro; exact Hp
-    · iexact Hst
-    iapply Hc $$ Hpr
+/- (bootstrap restart S5, 2026-12-03) `bootstrapAtR_of_crash` (the crash contract's instance at an image, in
+`bootstrapAtR`'s graceful form) is gone: the crash contract now takes the files as `srvFilesRTA` at a named area
+with the area's share and `srvTermPos` (G1/G2/G4, `notes/bootstrap-restart-s5.md`, Packet), which `bootstrapAtR`'s
+`srvFilesCH` does not give. The crash route (`NewServer.wp_proofC`) needs the crash image to carry the files in
+that form (etcd-grove-03's rows). -/
 
 end boot
 

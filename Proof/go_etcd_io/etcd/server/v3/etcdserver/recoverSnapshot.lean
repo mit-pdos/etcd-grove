@@ -442,6 +442,7 @@ theorem recoverSnapshot.wp_proof
       ipureintro
       exact ⟨hle, rfl⟩
   · -- the recovery: the new backend over the snapshot's database
+    have hsok := hsok (by simpa [SnapMetaC.model] using hlt)
     ihave Hst : applyThread γA s $$ [HstB HstF]
     · cases beExist
       · simp only [Bool.false_eq_true, ↓reduceIte]; iexact HstF

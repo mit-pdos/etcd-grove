@@ -18,6 +18,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvStop
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.DelKeys
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.DbOpts
 
 @[expose] public section
 
@@ -200,12 +201,13 @@ def newFileM (path : GoString) (noFsync : Bool) (D : Data) (Qc : IProp GF) :
   | .crash i0 KB _ _ _ => iprop(⌜noFsync = false⌝ ∗ onFs (nameAtF path i0) ∗
       AU <{ onFs (bbolt.fileHoldsMDurC i0 D) }> @ ⊤ \ ↑(dbNs path), ∅ <{ ⌜True⌝, COMM Qc }> ∗ KB D D)
 
-/-- (G1 (β)) **What a constructor in the mode `md` gives beyond `newPostKM`**: nothing (plain); in crash mode the
+/-- (G1 (β)) **What a constructor in the mode `md` gives beyond `newPostKM`**: plain, the crash laws' token
+when the database syncs (`dbOpts`, KC-15, 2026-12-02: until then nothing); in crash mode the
 commit invariant holding bbolt's crash record and the payload (`cmtInvK`, for the opener's keep), and the caller's
 `Qc`. -/
-def newOutM (γ : BNames) (P : BParams) (W Pk : BNames → IProp GF) (Qc : IProp GF) :
+def newOutM (γ : BNames) (P : BParams) (W Pk : BNames → IProp GF) (noFsync : Bool) (Qc : IProp GF) :
     BMode HasLC.hasLC GF → IProp GF
-  | .plain => iprop(True)
+  | .plain => iprop(⌜noFsync = false⌝ -∗ dbOpts γ.db)
   | .crash i0 KB _ _ _ => iprop(cmtInvK γ P (W γ) (Pk γ) i0 KB ∗ Qc)
 
 /-- The constructor's post with the payment rights kept is `newPost`. -/
