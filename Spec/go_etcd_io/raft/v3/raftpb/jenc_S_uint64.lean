@@ -5,7 +5,7 @@ item 3, 2026-12-03), at a small depth: `b` with at most `21 n + 4` bytes after i
 -/
 module
 
-public import Proof.go_etcd_io.raft.v3.raftpb.ConfStateJson
+public import Proof.go_etcd_io.raft.v3.InvPb
 public import GeneratedProof.go_etcd_io.raft.v3.raftpb
 
 @[expose] public section

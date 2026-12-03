@@ -6,6 +6,7 @@ number (`AppendUint`, at most 20 digits) after a comma but the first, `]`.
 module
 
 public import Spec.go_etcd_io.raft.v3.raftpb.jenc_S_uint64
+public import Proof.go_etcd_io.raft.v3.raftpb.ConfStateJson
 public import Net.Spec.models_lab.jsoncodec.AppendUint
 public import Net.Spec.models_lab.jsoncodec.AppendRaw
 
