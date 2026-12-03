@@ -48,6 +48,8 @@ theorem rangeIdx_end (j : Nat) (L : w64) (hL : 0 ≤ sint.Z L) (hj : ¬ j < sint
     (hj' : j ≤ sint.nat L) :
     ¬ sint.Z (W64 (j : Int)) < sint.Z L := by word
 
+theorem rangeIdx_eq (j n : Nat) (h1 : j ≤ n) (h2 : ¬ j < n) : j = n := by omega
+
 theorem uintOfSintZ (k : w64) (n : Nat) (h : sint.Z k = n) : uint.nat k = n := by word
 
 /-- One change's size added to the running sum. -/
@@ -70,6 +72,96 @@ theorem lenCheck (b2len before k : w64) (n : Nat) (hb : sint.Z before + n = sint
 theorem lenCheck_ne (b2len before k : w64) (n : Nat) (hb : sint.Z before + n = sint.Z b2len)
     (h0 : 0 ≤ sint.Z before) (hk : sint.Z k = n) :
     b2len - before = k := by word
+
+
+/-- One element's tag and varint added to the running size. -/
+theorem sizeStep1 (nv e : w64) (A : Nat) (hn : sint.Z nv = A)
+    (hb : A + (1 + varintSize (uint.Z e).toNat) < 2 ^ 63) :
+    sint.Z (nv + W64 1 + W64 (varintSize (uint.nat e) : Int)) = A + (1 + varintSize (uint.Z e).toNat) := by
+  have : (uint.Z e).toNat = uint.nat e := rfl
+  rw [this] at hb ⊢
+  word
+
+/-- The unknown fields' length added to the running size. -/
+theorem sizeAdd (nv : w64) (A L : Nat) (hn : sint.Z nv = A) (hb : A + L < 2 ^ 63) :
+    sint.Z (nv + W64 (L : Int)) = A + L := by word
+
+/-- A set `bool` field (`AutoLeave`) added to the running size: a tag and a one-byte varint. -/
+theorem sizeStepBool (nv : w64) (A : Nat) (b : Bool) (hn : sint.Z nv = A) (hb : A + 2 < 2 ^ 63) :
+    sint.Z (nv + W64 1 + W64 (varintSize (uint.nat (if b then W64 1 else W64 0)) : Int)) = A + 2 := by
+  have : varintSize (uint.nat (if b then W64 1 else W64 0)) = 1 := by
+    cases b <;> simp [varintSize, Wire.varintEnc_lt128]
+  rw [this]; word
+
+/-! ### `ConfState`: four unpacked repeated `uint64`s -/
+
+/-- An unpacked repeated `uint64` numbered `k`, as `PbModelAppend` writes it: each element's tag and
+varint. -/
+def repW64Enc (k : Nat) (xs : List w64) : List w8 :=
+  (xs.map fun v => Wire.tag k 0 ++ varintEnc v.toNat).flatten
+
+/-- **A `ConfState`'s encoding** (`csEncRaw`, `PbWireRaft.lean`). -/
+def csEncC (c : CSC) : List w8 :=
+  csEncRaw c.voters c.learners c.votersOutgoing c.learnersNext c.autoLeave c.uf
+
+theorem encFields_rep (k : Nat) (xs : List w64) :
+    Wire.encFields (xs.map fun v => (k, Wire.FVal.varint v.toNat)) = repW64Enc k xs := by
+  induction xs with
+  | nil => rfl
+  | cons v xs ih =>
+    simp only [List.map_cons, Wire.encFields, ih, repW64Enc, List.flatten_cons]
+    simp [Wire.record, Wire.FVal.wt, Wire.FVal.payload]
+
+/-- **`csEncC` field by field**, as `PbModelAppend` writes it. -/
+theorem csEncC_unfold (c : CSC) :
+    csEncC c =
+      repW64Enc 1 c.voters ++ repW64Enc 2 c.learners ++ repW64Enc 3 c.votersOutgoing ++
+      repW64Enc 4 c.learnersNext ++
+      (match c.autoLeave with | none => [] | some b => Wire.tag 5 0 ++ varintEnc (boolVarint b)) ++
+      c.uf := by
+  rcases c with ⟨v, l, vo, ln, al, uf⟩
+  simp only [csEncC, csEncRaw, csRecs, Wire.encode, Wire.encFields_append, encFields_rep]
+  cases al <;> simp [Wire.encFields, Wire.optF, Wire.record, Wire.FVal.wt, Wire.FVal.payload]
+
+theorem repW64Enc_take_succ (k : Nat) (xs : List w64) (j : Nat) (v : w64) (h : xs[j]? = some v) :
+    repW64Enc k (xs.take (j + 1)) = repW64Enc k (xs.take j) ++ (Wire.tag k 0 ++ varintEnc v.toNat) := by
+  unfold repW64Enc
+  rw [List.take_add_one, h]
+  simp
+
+theorem repW64Size_take_succ (xs : List w64) (j : Nat) (v : w64) (h : xs[j]? = some v) :
+    repW64Size (xs.take (j + 1)) = repW64Size (xs.take j) + (1 + varintSize (uint.Z v).toNat) := by
+  unfold repW64Size
+  rw [List.take_add_one, h]
+  simp
+
+theorem repW64Size_take_le (xs : List w64) (j : Nat) : repW64Size (xs.take j) ≤ repW64Size xs := by
+  unfold repW64Size
+  conv => rhs; rw [← List.take_append_drop j xs]
+  rw [List.map_append, List.sum_append]; omega
+
+theorem repW64Enc_length (k : Nat) (xs : List w64) (hk : k * 8 < 128) :
+    (repW64Enc k xs).length = repW64Size xs := by
+  induction xs with
+  | nil => rfl
+  | cons v xs ih =>
+    simp only [repW64Enc, List.map_cons, List.flatten_cons, List.length_append] at ih ⊢
+    rw [ih]
+    simp only [repW64Size, List.map_cons, List.sum_cons, Wire.tag, Wire.varintEnc_lt128 (by omega : k * 8 + 0 < 128)]
+    simp [varintSize, uint.Z]
+
+/-- **A `ConfState`'s encoding has `PbModelSize`'s length.** -/
+theorem csEncC_length (c : CSC) : (csEncC c).length = csSize c := by
+  rw [csEncC_unfold]
+  rcases c with ⟨v, l, vo, ln, al, uf⟩
+  simp only [List.length_append, repW64Enc_length _ _ (by decide : 1 * 8 < 128),
+    repW64Enc_length _ _ (by decide : 2 * 8 < 128), repW64Enc_length _ _ (by decide : 3 * 8 < 128),
+    repW64Enc_length _ _ (by decide : 4 * 8 < 128), csSize]
+  cases al with
+  | none => simp [optBoolSize]
+  | some b =>
+    simp only [optBoolSize, List.length_append, Wire.tag, Wire.varintEnc_lt128 (by decide : 5 * 8 + 0 < 128)]
+    cases b <;> simp [boolVarint, Wire.varintEnc_lt128]
 
 end pure
 

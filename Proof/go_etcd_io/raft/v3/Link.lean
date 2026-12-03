@@ -132,6 +132,7 @@ public import Net.Proof.models_lab.pbcodec.ConsumeFixed64
 public import Net.Proof.models_lab.pbcodec.ConsumeTag
 public import Net.Proof.models_lab.pbcodec.ConsumeVarint
 public import Net.Proof.models_lab.pbcodec.CopyBytes
+public import Net.Proof.models_lab.pbcodec.EncodeBool
 public import Net.Proof.models_lab.pbcodec.SizeVarint
 public import Net.Proof.models_lab.pbcodec.SkipField
 public import Net.Proof.models_lab.pbcodec.skipScalar
@@ -277,11 +278,13 @@ public import Proof.go_etcd_io.raft.v3.raftpb.ConfState__GetLearners
 public import Proof.go_etcd_io.raft.v3.raftpb.ConfState__GetLearnersNext
 public import Proof.go_etcd_io.raft.v3.raftpb.ConfState__GetVoters
 public import Proof.go_etcd_io.raft.v3.raftpb.ConfState__GetVotersOutgoing
+public import Proof.go_etcd_io.raft.v3.raftpb.ConfState__PbModelAppend
 public import Proof.go_etcd_io.raft.v3.raftpb.ConfState__PbModelClone
 public import Proof.go_etcd_io.raft.v3.raftpb.ConfState__PbModelDecode
 public import Proof.go_etcd_io.raft.v3.raftpb.ConfState__PbModelDecodeField
 public import Proof.go_etcd_io.raft.v3.raftpb.ConfState__PbModelIsInit
 public import Proof.go_etcd_io.raft.v3.raftpb.ConfState__PbModelMergeFrom
+public import Proof.go_etcd_io.raft.v3.raftpb.ConfState__PbModelSize
 public import Proof.go_etcd_io.raft.v3.raftpb.ConfState__PbModelUnmarshal
 public import Proof.go_etcd_io.raft.v3.raftpb.EnsureConfState
 public import Proof.go_etcd_io.raft.v3.raftpb.EnsureSnapshot
@@ -1577,6 +1580,10 @@ theorem StateType.wp_String :
     StateType.String.spec (GF := GF) (hG := hG) :=
   StateType.String.wp_proof
 
+theorem models_lab.pbcodec.wp_EncodeBool :
+    models_lab.pbcodec.EncodeBool.spec (GF := GF) (hG := hG) :=
+  models_lab.pbcodec.EncodeBool.wp_proof
+
 theorem quorum.mapAckIndexer.wp_AckedIndex :
     quorum.mapAckIndexer.AckedIndex.spec (GF := GF) (hG := hG) :=
   quorum.mapAckIndexer.AckedIndex.wp_proof
@@ -1665,6 +1672,10 @@ theorem raftpb.ConfState.wp_GetVotersOutgoing :
     raftpb.ConfState.GetVotersOutgoing.spec (GF := GF) (hG := hG) :=
   raftpb.ConfState.GetVotersOutgoing.wp_proof
 
+theorem raftpb.ConfState.wp_PbModelAppend :
+    raftpb.ConfState.PbModelAppend.spec (GF := GF) (hG := hG) :=
+  raftpb.ConfState.PbModelAppend.wp_proof models_lab.pbcodec.wp_AppendTag models_lab.pbcodec.wp_AppendVarint models_lab.pbcodec.wp_EncodeBool
+
 theorem raftpb.ConfState.wp_PbModelDecodeField :
     raftpb.ConfState.PbModelDecodeField.spec (GF := GF) (hG := hG) :=
   raftpb.ConfState.PbModelDecodeField.wp_proof models_lab.pbcodec.wp_ConsumeVarint models_lab.pbcodec.wp_ConsumeBytes models_lab.pbcodec.wp_SkipField models_lab.pbcodec.wp_AppendTag
@@ -1676,6 +1687,10 @@ theorem raftpb.ConfState.wp_PbModelDecode :
 theorem raftpb.ConfState.wp_PbModelIsInit :
     raftpb.ConfState.PbModelIsInit.spec (GF := GF) (hG := hG) :=
   raftpb.ConfState.PbModelIsInit.wp_proof
+
+theorem raftpb.ConfState.wp_PbModelSize :
+    raftpb.ConfState.PbModelSize.spec (GF := GF) (hG := hG) :=
+  raftpb.ConfState.PbModelSize.wp_proof models_lab.pbcodec.wp_SizeVarint models_lab.pbcodec.wp_EncodeBool _root_.Perennial.sync.atomic.wp_LoadInt32 _root_.Perennial.sync.atomic.wp_StoreInt32
 
 theorem raftpb.ConfState.wp_PbModelUnmarshal :
     raftpb.ConfState.PbModelUnmarshal.spec (GF := GF) (hG := hG) :=

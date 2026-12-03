@@ -368,3 +368,5 @@ spec Spec/go_etcd_io/raft/v3/raftpb/ConfChange__PbModelSize.lean raftpb.ConfChan
 # (#37 S3d, branch pb37-s3d-enc2) the specs of raftpb ConfChangeV2's own PbModelSize/PbModelAppend: specs of the methods, no other caller (the cached append over frozen changes claims only the encoding or a non-nil error)
 spec Spec/go_etcd_io/raft/v3/raftpb/ConfChangeV2__PbModelAppend.lean raftpb.ConfChangeV2.PbModelAppend.spec 1
 spec Spec/go_etcd_io/raft/v3/raftpb/ConfChangeV2__PbModelSize.lean raftpb.ConfChangeV2.PbModelSize.spec 1
+spec Spec/go_etcd_io/raft/v3/raftpb/ConfState__PbModelAppend.lean raftpb.ConfState.PbModelAppend.spec 1
+spec Spec/go_etcd_io/raft/v3/raftpb/ConfState__PbModelSize.lean raftpb.ConfState.PbModelSize.spec 1
