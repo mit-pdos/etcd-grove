@@ -231,7 +231,6 @@ axiom pbLeaseRevokeRequestT_reg
 axiom pbLeaseRevokeResponseT_reg
 axiom pbLeaseTimeToLiveRequestT_reg
 axiom pbLeaseTimeToLiveResponseT_reg
-axiom pbMessageC_reg
 axiom pbPutRequestT_reg
 axiom pbPutResponseT_reg
 axiom pbRangeRequestT_reg

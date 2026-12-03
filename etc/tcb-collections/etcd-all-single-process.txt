@@ -80,8 +80,6 @@ axiom membership.clusterImageOk_restModel.wp_proof
 axiom membership.membersOfBk_empty
 axiom membership.membersOf_decode
 axiom os.Getpagesize.wp_proof
-axiom pbMessageC_reg
-axiom pbRegistryOk
 axiom pbutil.MustUnmarshalMessage.wp_proof
 axiom probing.NewHandler.wp_proof
 axiom probing.NewProber.wp_proof
@@ -158,7 +156,6 @@ opaque membership.memBucketsOk
 opaque membership.membersOf
 opaque membership.peerURLsOk
 opaque mvcc.kvEncode
-opaque pbModelOf
 opaque prometheus.vecLabels
 opaque snap.dirReadOk
 opaque trace.otelSpan
