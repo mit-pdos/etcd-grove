@@ -1584,3 +1584,40 @@ commit), received ones `snapSavedAt`, as `walRecvSaved` already does. Alternativ
 `memberDurOut` (P6 and T2's `rnDurK_crash_law_holds`) or the law's text: not decided here. `hBc`'s proof after that is
 K-1's estimate (~200-300 lines); the open case at `KeepB` needs the same two rows.
 
+
+## K-4 (2026-12-03, agent K-4 of etcd-grove-03): `srvKB`'s two bounds defined; STOPPED before `hBc` (the law lacks the new generation's FS invariants)
+
+**START HERE.** One commit (`crash/BackendKeep.lean` only; nothing imports it yet, so no law, statement or trust
+base moved; build `20261203-045449-357699`, TCB check below).
+- **(a) done**: `srvKB k Dl Dn` holds the counter bound `c ≤ idx Dl + 1 ∧ c ≤ idx Dn + 1`, `idx D = uint.nat
+  (metaIdxOf D)` (new: the stored `consistent_index`, read as `metaTermOf` reads the term; `metaIdxOf_encMeta`:
+  `imageRestAt`'s first row gives `metaIdxOf D = i`).
+- **(b) done, in a different form (Forms decided)**: not a row in `memberDurOut`. The WAL's crash proof has nothing
+  on the apply thread's own snapshot records (`walRecvSaved`/`walDanglingValid` cover only records above the commit,
+  i.e. received ones), so a `memberDurOut` row would need a source the WAL does not have. The WAL already has the hook:
+  `WalNamesK.sd`, which `memberDurOut` carries as `walSnapDur νk.sd σ` (with `walReadFacts`: `σ.snap = none ∧ σ.b = 0`,
+  or `σ.b` the snapshot's index). So `srvKB` also holds the floor: `∃ γf f, ⌜k.νk.sd = srvSnapSd k.γd γf⌝ ∗
+  monoNatAuthOwn γf 1 f ∗ ⌜f ≤ idx Dl ∧ f ≤ idx Dn⌝`, with `srvSnapSd γd γf j := snapSaved γd j ∨ monoNatLbOwn γf j`.
+  In `hBc`: `σ.b ≤ fl ≤ f ≤ i`, or `snapSaved γd σ.b` (then `c ≤ i + 1 ≤ σ.b`: `snapRowB2`'s right side at `c ≤ σ.b`,
+  no `.snap.db` file needed). `memberDurOut`, `memberDur_crash`, `rnDurK_crash_law_holds` unchanged.
+- **The stop** (before `hBc`; no Lean written for it): `memberBackend.law`'s second phase must give
+  `backend.fileHolds (backendPathOf dd) D` at `L'`, and `fileHoldsF` needs `osInv ∗ osSharedInv R` at `L'`; the
+  law's inputs at `L'` are only `osPathS`, `osCallPerm`, `osNames`. Its first phase's `nameCrash_crash` needs
+  `osSharedInv R` at `L` (`KeepBc` can hold it: add it to `srvDbName`, as `fileAtCrashF` holds it — internal).
+  Fix for `L'`: add `osInv ∗ osSharedInv k.h.R` at `L'` to the second phase's inputs (a text change to our own law
+  `memberBackend.law`, P6's hypothesis; its user `memberKeepR_crash_law_holds` must have them at the new generation —
+  check `MemberBoot.lean:227`'s `osSharedInv_rootsOk` neighbourhood). Needs etcd-grove-03's go (law text).
+- **`hBc`'s proof after that** (~200 lines): phase 1: `nameCrash_crash` on `srvDbName` (`durNamed`: entry `file i0`),
+  `fileHoldsMDur_crash` (`[] → [i0]`, `Named` from the entry); phase 2: `fileHolds` from `fileHoldsMDur` at `L'` +
+  the inputs (the `db` claim at `namesOf V' k.J`, `h.cur !! db = file i0` from the entry), `bkImg` from `□ bkImgAny
+  k.Dn` (`i = metaIdxOf k.Dn` by `metaIdxOf_encMeta`), `snapRowB2` as in (b), the counter's authority from `srvKB`.
+- **Producers' obligations (sized plan; the backend side, not attempted)**: (1) `νk.sd := srvSnapSd γd γf` at
+  `bootstrappedRaft__newRaftNode.lean:77` (and the `Hsd` rows, `InvRaftNode.lean:1816,2523`, `NodeStart.lean:142,
+  802,924`), `γf` allocated with the backend's keep (~60 lines); (2) the received-snapshot site
+  (`raftNode__start.lean:660`) discharges `sd` by its `Hss` (left disjunct; ~10); (3) the own-snapshot site
+  (`EtcdServer__snapshot.lean:437`) needs `monoNatLbOwn γf ai` after `s.KV().Commit()`: `kbSync.law` raises the floor
+  to `idx Dn` (its comment already says so) and the commit's post returns the lower bound — the backend's crash
+  invariant (`cmtInvKc`, K-2's plan) must hold `srvKB` and hand out the lb (~150-300); (4) the counter bound:
+  `kbStep.law` keeps `c ≤ idx + 1` (index monotone at a commit, from `CV S`) and the apply thread's counter step
+  (`Release`, install) opens the backend's invariant for the authority instead of `srvSnapOwn` owning it, with
+  `StopShutdown.lean:765-790` re-derived (~200-400).
