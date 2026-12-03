@@ -201,8 +201,9 @@ theorem wp_RegisterConsensusServerG (gs gc : Loc) (ics sics : List GoFunc) (svcs
     decide
   iapply HΦ; iexact Hgs
 
-/-- `r.serve()`: serve `Consensus` at recorder `k`'s wildcard, for good. -/
-theorem wp_serveG (γ : QNames) (k : Nat) (r gc : Loc) :
+/-- `r.serve()`: serve `Consensus` at recorder `k`'s wildcard, for good (on a machine of at most `2 ^ 30`
+threads, `grpc.Server.Serve.spec`'s bound). -/
+theorem wp_serveG [ThreadBoundLe GF (2 ^ 30)] (γ : QNames) (k : Nat) (r gc : Loc) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗
         r.[Recorder, go!"address"] ↦□ recLis k ∗
         r.[Recorder, go!"connection"] ↦□ gc ∗ gc.[GRPCConnection, go!"Recorder"] ↦□ r ∗
@@ -267,7 +268,7 @@ theorem wp_serveG (γ : QNames) (k : Nat) (r gc : Loc) :
     iframe
 
 /-- `r.NetworkInit()`: the recorder's connection, and its serve loop forked. -/
-theorem wp_Recorder_NetworkInitG (γ : QNames) (k : Nat) (r : Loc) (c0 : Loc) :
+theorem wp_Recorder_NetworkInitG [ThreadBoundLe GF (2 ^ 30)] (γ : QNames) (k : Nat) (r : Loc) (c0 : Loc) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗
         r.[Recorder, go!"connection"] ↦ c0 ∗
         r.[Recorder, go!"address"] ↦□ recLis k ∗

@@ -299,9 +299,14 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **The WAL's part of the start** (`wal.bootRes`'s WAL conjuncts): the configuration's dedicated WAL
 directory the member's (`srvWalDirOf`), and that WAL area fresh (`walAreaFresh`: what `wal.Create`
-takes), handed through to `bootstrapStorage`'s `bootstrapNewWAL`. -/
+takes), handed through to `bootstrapStorage`'s `bootstrapNewWAL`. ((B'), 2026-12-02) The area named
+(`walAreaFreshA a`), with the data directory a root `(DataDir, jd)` of its roots other than its own root
+(`memberAreasFresh`'s (B) row), so that `bootstrapNewWAL` can hand them on at the WAL `wal.Create` opens over `a`
+(`h.toWalA = a`) in `wal.bootOk`. -/
 def bootFs.walPart (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : IProp GF :=
-  iprop(⌜cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir'⌝ ∗ walAreaFresh (srvWalDirOf cfg.DataDir'))
+  iprop(⌜cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir'⌝ ∗
+    ∃ a : WalA GF, walAreaFreshA a (srvWalDirOf cfg.DataDir') ∗
+      ⌜∃ jd, (cfg.DataDir', jd) ∈ a.R ∧ cfg.DataDir' ≠ a.r⌝)
 
 /-- **A fresh directory `d`, wholly the caller's**, at the program's file-extension instances
 (`backend.onFs`, where `backend.fileFree` and `backend.bPath` are): `dataAreaFresh`'s shape (a clean

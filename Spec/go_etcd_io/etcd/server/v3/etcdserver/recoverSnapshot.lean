@@ -58,6 +58,9 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RestartSnaps
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapApplyOpen
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootMetaView
 public import Spec.go_etcd_io.etcd.server.v3.storage.RecoverSnapshotBackend
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Net
+public import Proof.go_etcd_io.etcd.server.v3.storage.WalLayout
+public import Proof.go_etcd_io.etcd.server.v3.config.Defs
 
 @[expose] public section
 
@@ -102,27 +105,75 @@ def recSnapNew (γ' : ApplyNames) (γB : BNames) (Pn : BParams) (W Pk : BNames �
   iprop(newPostK γB Pn W Pk (fun γB => iprop(bOpen γB 1 ∗ ownToks γB.wb wbInit)) b D ∗
     bootMetaAt γ' γB Pn b (rsbBe b))
 
-/-- `recoverSnapshot(cfg, be, beExist, beHooks, ci)` on a restart's files: see the file header. Premises: the
-data directory's length (`RecoverSnapshotBackend`'s); the WAL area `a` the configuration's dedicated WAL
-directory, named `wal` in its root (`ValidSnapshotEntries`'s); a boot-window state; no backend file (`!beExist`)
-only at index `0`; **`storage.snapOpensOk`** (named: the snapshot directory reads, the rename and the old
-database's close succeed), when the recovery is taken (`γA.m0.1` below the base index; bootstrap restart S5,
-2026-12-03: until then unconditional); the recovery's physical names at the files' base index. (bootstrap restart S4-A,
-2026-12-02) The protocol in the boot (`bootTok γA`, given back), and a way to take the old backend's batch-lock
-half of its mirror out of its lock resource `Pk0` (the server's `batchLockInv` holds it): the recovery's
-`ci.SetBackend` is a boot swap (`ci_swap_bootR`), which makes the old names dead with it, so the old backend's
-stopped view comes back without `Pk0` (until 2026-12-02 `W0`, the write invariant, which in the server holds no mirror half: `isBackend`'s `W` is the store's `mvccW`, its `Pk` the batch lock's).
+/-- (bootstrap restart S6, 2026-12-03, P2: `notes/bootstrap-restart-s6.md`) **`ValidSnapshotEntries(lg, dir)` on a
+restart's files of the form `Fw`**, the hypothesis of `recoverSnapshot.wp_proofAt`: the share back, and an error with
+the files back, or the pairs returned (at least one) whose newest is `σ`'s base pair with the files back, or (only when
+`nt` is false: the files maybe torn) a pair `s` above `σ`'s base index with the files torn (`walFilesTorn`) and the
+revival's token `Tk s.1`, or `s.1` at or below the opened backend's stored index (`γA.m0.1`). Its inputs: the
+persistent `Ph dd` (at the data directory `dd` whose WAL directory the area is, when `nt` is false) and the opened
+backend's meta reads when it exists (`bootMetaAt`, which a torn instance needs: `beExist`). Its two instances:
+`specFilesAt_R` (`nt`, `walFilesR`, from `specFilesR`) and `specFilesAt_T` (not `nt`, `walFilesRT`, the member's
+snapshot directory's handle and `snapSaved`, from the server's `?` law `wal.ValidSnapshotEntries.tornLaw`,
+`ValidSnapshotEntriesTorn.lean`). -/
+abbrev wal.ValidSnapshotEntries.specFilesAt (nt : Bool)
+    (Fw : WalA GF → w64 → w64 → StorContents → WalHist → IProp GF) (Ph : GoString → IProp GF)
+    (Tk : w64 → IProp GF) : Prop :=
+  ∀ [go.BasicIntoValInj] (lg : Loc) (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist) (qp : Qp)
+    (dd : GoString) (beExist : Bool) (γA : ApplyNames) (γB : BNames) (P : BParams) (bl : Loc)
+    (be : GoInterface),
+  (nt = false → beExist = true ∧ a.dir = srvWalDirOf dd) →
+  WalFs.InArea a.r a.dir go!"wal" → cleanAbsPath a.r → Fs.PathFits a.dir →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk lg ∗
+      Fw a id cid σ Hs ∗ walAreaHeld a qp ∗ □ Ph dd ∗
+      (if beExist then bootMetaAt γA γB P bl be else iprop(True)) }}
+    (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.ValidSnapshotEntries)) (Val #lg)) (Val #(a.dir)))
+  {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err);
+      walAreaHeld a qp ∗
+      ((⌜err ≠ GoInterface.nil⌝ ∗ Fw a id cid σ Hs) ∨
+       ∃ (ps : List Loc) (snaps : List (w64 × w64)), sl ↦*□ ps ∗ walSnapsAt ps snaps ∗ ⌜snaps ≠ []⌝ ∗
+         ((⌜walNewestPair snaps = some (basePair σ)⌝ ∗ Fw a id cid σ Hs) ∨
+          ∃ s : w64 × w64, ⌜nt = false ∧ walNewestPair snaps = some s ∧ uint.Z σ.base.index' < uint.Z s.1⌝ ∗
+            walFilesTorn a id cid σ Hs ∗ (Tk s.1 ∨ ⌜uint.Z s.1 ≤ uint.Z γA.m0.1⌝))) }}
 
-The post: the area's share and the files back, and either `ValidSnapshotEntries`' error (`nil`, the old backend,
-everything else back), or the snapshot `sn` built at `basePair σ` (its conf state the record's, cloned) with the
-skip or the recovery. (2026-12-02, the coordinator's decision) The snapshot is owned at its wire content
-(`ownSnapCC`): no data, the metadata's index and term set, its conf state the clone's, whose unknown fields are
-the record's (`proto.CloneWalCs.spec`); until then `ownSnapM`, which admits none. (S4-A, 2026-12-02, the
-recovery wand's leak) A held resource `Rh` beside the wand, which the wand takes on the recovery and the error
-and skip posts return: what the caller lends the recovery (the boot backend's whole open token and stop
-resources, which `Close` takes) comes back where the recovery does not happen, for the deferred `Close` of an
-error and the kept backend of a skip. -/
-abbrev recoverSnapshot.spec : Prop :=
+/-- `recoverSnapshot(cfg, be, beExist, beHooks, ci)` on a restart's files of the form `Fw` (bootstrap restart S6,
+2026-12-03, P2: `notes/bootstrap-restart-s6.md`, "Plan after the correction"): see the file header, and below for what
+the form adds. `recoverSnapshot.spec` is its instance at the files not torn (`walFilesR`); `recoverSnapshot.specT` at the
+crash contract's files, maybe torn (`walFilesRT`). Premises: the data directory's length (`RecoverSnapshotBackend`'s);
+the WAL area `a` the configuration's dedicated WAL directory, named `wal` in its root (`ValidSnapshotEntries`'s); a
+boot-window state; no backend file (`!beExist`) only at index `0`; **`storage.snapOpensOk`** (named: the snapshot
+directory reads, the rename and the old database's close succeed), when the recovery is taken (`γA.m0.1` below the
+base index; bootstrap restart S5, 2026-12-03: until then unconditional); (S6) when the files may be torn (`nt` false):
+a backend file (`beExist`: `ValidSnapshotEntries`' torn law reads the opened backend's meta keys), the member's WAL
+directory, and `storage.snapOpensOk` (a revival's recovery); the recovery's physical names at the files' base index.
+(bootstrap restart S4-A, 2026-12-02) The protocol in the boot (`bootTok γA`, given back), and a way to take the old
+backend's batch-lock half of its mirror out of its lock resource `Pk0` (the server's `batchLockInv` holds it): the
+recovery's `ci.SetBackend` is a boot swap (`ci_swap_bootR`), which makes the old names dead with it, so the old
+backend's stopped view comes back without `Pk0` (until 2026-12-02 `W0`, the write invariant, which in the server holds
+no mirror half: `isBackend`'s `W` is the store's `mvccW`, its `Pk` the batch lock's).
+
+(S6) **The revival** (`nt` false): `ValidSnapshotEntries`' torn law may give a newest pair `p` above the files' base
+index; when `p.1` is above the opened backend's index too, `RecoverSnapshotBackend` recovers at `p`, from the
+`.snap.db` of index `p.1` (`Tk p.1`: the directory saved it). The caller's revival wand, given `Tk p.1`, the held
+resource `Rh` and a later credit, makes the recovery's resources at `p` under an update that may use the crash token
+(`|NC={⊤}=>`: the take of the file, `snapDir_take`, and the new backend's ghost names), run before
+`RecoverSnapshotBackend` (whose own wand is not an update). Its persistent input `Ph cfg.DataDir'` is the torn law's
+(the directory's handle).
+
+The post: the area's share back, the boot token back, and
+* `ValidSnapshotEntries`' error (`nil`, the old backend, everything else back; the files back, or torn when `nt` is
+  false: the torn law's success case with an error);
+* or the files back and the snapshot `sn` built at `basePair σ` (its conf state the record's, cloned) with the skip or
+  the recovery. (2026-12-02, the coordinator's decision) The snapshot is owned at its wire content (`ownSnapCC`): no
+  data, the metadata's index and term set, its conf state the clone's, whose unknown fields are the record's
+  (`proto.CloneWalCs.spec`); until then `ownSnapM`, which admits none. (S4-A, 2026-12-02, the recovery wand's leak) A
+  held resource `Rh` beside the wand, which the wand takes on the recovery and the error and skip posts return: what
+  the caller lends the recovery (the boot backend's whole open token and stop resources, which `Close` takes) comes
+  back where the recovery does not happen, for the deferred `Close` of an error and the kept backend of a skip;
+* or (S6, only when `nt` is false) the files torn and the snapshot built at a pair `p` above the base index, with the
+  skip (`p.1` at most the old backend's index: `Rh` back) or the recovery at `p` (the revival's names, existential). -/
+abbrev recoverSnapshot.specAt (nt : Bool)
+    (Fw : WalA GF → w64 → w64 → StorContents → WalHist → IProp GF) (Ph : GoString → IProp GF)
+    (Tk : w64 → IProp GF) : Prop :=
   ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)] [go.BasicIntoValInj]
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo hk cil : Loc) (beExist : Bool)
     (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist) (qp : Qp)
@@ -138,9 +189,11 @@ abbrev recoverSnapshot.spec : Prop :=
   (beExist = false → γA.m0.1 = W64 0) →
   -- (bootstrap restart S5, 2026-12-03, G5) only for the recovery: until then unconditional
   (uint.Z γA.m0.1 < uint.Z σ.base.index' → storage.snapOpensOk) →
+  -- (S6) the files maybe torn: a backend file, the member's WAL directory, the revival's open
+  (nt = false → beExist = true ∧ a.dir = srvWalDirOf cfg.DataDir' ∧ storage.snapOpensOk) →
   π0.m0.1 = σ.base.index' →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
-      walFilesR a id cid σ Hs ∗ walAreaHeld a qp ∗
+      Fw a id cid σ Hs ∗ walAreaHeld a qp ∗
       isCI cil γA.ci CP ∗ inv applyN (consInv γA) ∗ applyThread γA s ∗ ciOwner cil (rsbBe bo) ∗
       ciRaftTerm γA.ci rt ∗ bootTok γA ∗ □ (Pk0 -∗ ∃ x : w64, ghostVar γA.mt (1 : Qp).half x) ∗
       (⌜γA.m0.1 = W64 0⌝ ∨ □ CP γA.m0.1 γA.m0.2 rt) ∗
@@ -148,19 +201,30 @@ abbrev recoverSnapshot.spec : Prop :=
       (⌜uint.Z γA.m0.1 < uint.Z σ.base.index'⌝ -∗
         (if beExist then metaSlot γo Po bo else iprop(True)) -∗ Rh -∗
         ∀ md : SnapshotMetadataM, ⌜md.Index' = σ.base.index'⌝ -∗
-          recSnapPre cfg bo hk md γo P0 W0 Pk0 X Y t cl γA π0 Pn D W γd R' CP rt Kr) }}
+          recSnapPre cfg bo hk md γo P0 W0 Pk0 X Y t cl γA π0 Pn D W γd R' CP rt Kr) ∗
+      -- (S6) the torn law's input, and the revival: the recovery's resources at a torn pair `p`, made before the
+      -- recovery
+      □ Ph cfg.DataDir' ∗
+      (∀ (p : w64 × w64) (md : SnapshotMetadataM),
+        ⌜md.Index' = p.1 ∧ uint.Z γA.m0.1 < uint.Z p.1 ∧ uint.Z σ.base.index' < uint.Z p.1⌝ -∗
+        Tk p.1 -∗ Rh -∗ £ 1 -∗
+        |NC={⊤}=> ∃ (π1 : ApplyPhys) (D1 : Data) (W1 : BNames → IProp GF) (γd1 : DBNames)
+          (R1 K1 : IProp GF), ⌜π1.m0.1 = p.1⌝ ∗
+          ((if beExist then metaSlot γo Po bo else iprop(True)) -∗
+            recSnapPre cfg bo hk md γo P0 W0 Pk0 X Y t cl γA π1 Pn D1 W1 γd1 R1 CP rt K1)) }}
     (App (App (App (App (App (Val (@! recoverSnapshot)) (Val #cfg)) (Val #(rsbBe bo))) (Val #beExist))
       (Val #hk)) (Val #(ciIface cil)))
   {{ (sn : Loc) (be err : GoInterface), RET (PairV (PairV #sn #be) #err);
-      walAreaHeld a qp ∗ walFilesR a id cid σ Hs ∗ bootTok γA ∗
+      walAreaHeld a qp ∗ bootTok γA ∗
       ((⌜err ≠ GoInterface.nil ∧ sn = null ∧ be = rsbBe bo⌝ ∗
+          (Fw a id cid σ Hs ∨ ⌜nt = false⌝ ∗ walFilesTorn a id cid σ Hs) ∗
           applyThread γA s ∗ ciOwner cil (rsbBe bo) ∗ ciRaftTerm γA.ci rt ∗
           (if beExist then metaSlot γo Po bo else iprop(True)) ∗ Rh ∗
           (⌜uint.Z γA.m0.1 < uint.Z σ.base.index'⌝ -∗
             (if beExist then metaSlot γo Po bo else iprop(True)) -∗ Rh -∗
             ∀ md : SnapshotMetadataM, ⌜md.Index' = σ.base.index'⌝ -∗
               recSnapPre cfg bo hk md γo P0 W0 Pk0 X Y t cl γA π0 Pn D W γd R' CP rt Kr)) ∨
-       (⌜err = GoInterface.nil⌝ ∗
+       (⌜err = GoInterface.nil⌝ ∗ Fw a id cid σ Hs ∗
           (∃ co : Option CSC, ownSnapCC sn (DFrac.own 1)
             ⟨none, some ⟨co, some σ.base.index', some σ.base.term', []⟩, []⟩) ∗
           ((⌜uint.Z σ.base.index' ≤ uint.Z γA.m0.1 ∧ be = rsbBe bo⌝ ∗
@@ -180,7 +244,44 @@ abbrev recoverSnapshot.spec : Prop :=
                 bPath γB.db (config.backendPathOf cfg.DataDir') ∗ R' ∗
                 bFile γB (config.backendPathOf cfg.DataDir') ∗
                 renamedDur (snap.snapDBPath (config.snapDirOf cfg.DataDir') σ.base.index')
+                  (config.backendPathOf cfg.DataDir')))) ∨
+       (⌜err = GoInterface.nil ∧ nt = false⌝ ∗ walFilesTorn a id cid σ Hs ∗
+          ∃ p : w64 × w64, ⌜uint.Z σ.base.index' < uint.Z p.1⌝ ∗
+          (∃ co : Option CSC, ownSnapCC sn (DFrac.own 1) ⟨none, some ⟨co, some p.1, some p.2, []⟩, []⟩) ∗
+          ((⌜uint.Z p.1 ≤ uint.Z γA.m0.1 ∧ be = rsbBe bo⌝ ∗
+              applyThread γA { s with k := γA.m0.1 } ∗ ciOwner cil (rsbBe bo) ∗ ciRaftTerm γA.ci rt ∗
+              (if beExist then metaSlot γo Po bo else iprop(True)) ∗ Rh) ∨
+           (⌜uint.Z γA.m0.1 < uint.Z p.1⌝ ∗
+              ∃ (π1 : ApplyPhys) (D1 : Data) (W1 : BNames → IProp GF) (γd1 : DBNames)
+                (R1 K1 : IProp GF), ⌜π1.m0.1 = p.1⌝ ∗ Y ∗ K1 ∗
+              (∃ D0 : Data, bStopView γo P0 W0 iprop(True) D0 ∗ bClosedM γo.db t D0) ∗
+              ∃ (b : Loc) (γB : BNames), ⌜be = rsbBe b⌝ ∗
+                applyThread (γA.withPh (futPhys π1 γB))
+                  ⟨if beExist then π1.m0.1 else W64 0, π1.m0.1, W64 0, false⟩ ∗
+                applyRegd (γA.withPh (futPhys π1 γB)) ∗ ciOwner cil (rsbBe b) ∗ ciRaftTerm γA.ci rt ∗
+                recSnapNew (γA.withPh (futPhys π1 γB)) γB Pn W1
+                  (fun γB => batchLockInv (γA.withPh (futPhys π1 γB)) (metaTMR cl (futPhys π1 γB) γB Pn))
+                  b D1 ∗
+                hooksAt b (interface.mkOk (go.GoType.PointerType
+                  go_etcd_io.etcd.server.v3.storage.BackendHooks.ty) #hk) ∗
+                bPath γB.db (config.backendPathOf cfg.DataDir') ∗ R1 ∗
+                bFile γB (config.backendPathOf cfg.DataDir') ∗
+                renamedDur (snap.snapDBPath (config.snapDirOf cfg.DataDir') p.1)
                   (config.backendPathOf cfg.DataDir'))))) }}
+
+/-- **`recoverSnapshot` on a restart's files, nothing purged and not torn** (`walFilesR`): `recoverSnapshot.specAt`'s
+instance (the canonical spec; the torn input and token trivial, so the revival wand is given for free and the post's
+torn cases are refuted by `nt`). -/
+abbrev recoverSnapshot.spec : Prop :=
+  recoverSnapshot.specAt (GF := GF) (hG := hG) true walFilesR (fun _ => iprop(True)) (fun _ => iprop(False))
+
+/-- (S6, P2) **`recoverSnapshot` on the crash contract's files, maybe torn** (`walFilesRT`), for the member's snapshot
+directory of names `γd`: the torn input the directory's handle (at the data directory), the revival's token
+`snapSaved γd` (`recoverSnapshot.specAt`'s instance; `wal.ValidSnapshotEntries.tornLaw`'s). -/
+abbrev recoverSnapshot.specT : Prop :=
+  ∀ (γd : GName) (img : w64 → Data → IProp GF) (Rm : w64 → IProp GF),
+    recoverSnapshot.specAt (GF := GF) (hG := hG) false walFilesRT
+      (fun dd => snapDirInvH (config.snapDirOf dd) γd img Rm) (snapSaved γd)
 
 end spec
 

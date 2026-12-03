@@ -21,8 +21,6 @@ axiom pbRegistryOk
 axiom pbSnapC_reg
 axiom prometheus.NewGauge.wp_proof
 axiom prometheus.NewHistogram.wp_proof
-axiom snapEncC_ok
 axiom strings.ToLower.wp_proof
 axiom time.Time.Format.wp_proofBroken
 opaque pbModelOf
-opaque snapDecode

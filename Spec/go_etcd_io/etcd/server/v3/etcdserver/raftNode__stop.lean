@@ -48,7 +48,11 @@ abbrev raftNode.stop.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ isRaftNode E γ r ∗
       E.ST ∗
       (letI := srvStor (GF := GF) γ.node; nodeRunning γ.nl γ.node.cl srvClusterN (1 : Qp).half) ∗
-      rnWalTokA γ r (1 : Qp).half ∗ rnStopClaim γ ∗ rnApplyTok γ A }}
+      rnWalTokA γ r (1 : Qp).half ∗ rnStopClaim γ ∗ rnApplyTok γ A ∗
+      -- (G2 route (b), 2026-12-02) the stop's claim on the WAL, which it sends on `stopped` for `onStop`'s
+      -- `Close` (`rnStopBag`): in process `run` keeps it from the loop's share (`rnWalTokL_keep`), in keep
+      -- mode the member's stop request brings it
+      token γ.wal.stop }}
     (App (Val (r @!! go.GoType.PointerType raftNode.ty @!! go!"stop")) (Val #()))
   {{ RET #(); (∃ x, nodeVacantA γ.node.cl γ.id x) ∗
       ∃ (S : RaftState) (σ : StorContents), raftState γ.node.cl γ.id S ∗ rnWalClosed γ r σ ∗

@@ -6,7 +6,8 @@ import (
 	"os"
 )
 
-// W1: a client premise, assumed only for etcd's WAL.
+// W1: a client premise, assumed for etcd's WAL and, since 2026-12-03, for
+// every crash of the etcd examples' file semantics.
 //
 // Decision: not part of the semantics. etcd's WAL theorem (etcd_wal_safe)
 // assumes, of its crashes, the approved text (2026-11-29): "after a power
@@ -56,6 +57,26 @@ import (
 // the CRC does not reject: a frame whose unflushed rest is all zeros over the
 // last sync's zeros (W1.lean's header describes it). It is rare, and W1
 // excludes it by the user's decision.
+//
+// Decision (2026-12-03, the user's): W1 is also part of etcd's crash premise.
+// The etcd examples' file semantics etcdFsSem = Fs.fsSemWithS etcdSQ etcdCQ
+// restricts every crash by etcdCQ st st' = bbolt.BoltCrashDb st st' ∧
+// WalFs.W1 walCodec st st' (examples/lib/etcdstart/FsExts.lean), so the
+// theorems with crashing machines over it (etcd_safe's members) take W1 of
+// every .wal file of the crashed tree, whoever wrote it. Excluded there: the
+// crash images W1 excludes above, in any directory's .wal files. Still
+// satisfiable at every crash: etcdCQ_exists (the crash keeping every file as
+// of its last sync satisfies both conjuncts, w1_durCrash). Evidence: as above
+// for collisions (assumed, the CRC's; measured as support by the WAL
+// tester). Beyond collisions it excludes real crashes on C, argued, not
+// measured (notes/axiom-review/w1-etcdfssem.md): a frame whose unflushed
+// rest is zeros over the last sync's zeros, written back in part before a
+// power loss (attack 2: for etcd the image equals that of a crash after the
+// encoder's next flush, which W1 allows), and, for a program other than
+// etcd's, any .wal file written otherwise than by etcd's encoder (attack 4:
+// a program reading back such a frame can panic on C yet be provable). So
+// on etcdCQ W1 is a claim about the deployment's programs, as BoltCrashDb is:
+// a program run under etcdFsSem writes .wal files only through etcd's WAL.
 //
 // Client: etcd's WAL (Open, ReadAll, ValidSnapshotEntries, Repair).
 func W1OneMoment(dir string) {

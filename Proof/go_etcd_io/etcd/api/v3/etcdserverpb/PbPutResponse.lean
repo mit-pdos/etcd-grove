@@ -370,12 +370,14 @@ theorem putRespMergeC_empty (src : PutRespC) : putRespMergeC putRespEmpty src = 
   rcases src with ⟨_ | h, _ | k, u⟩ <;>
     simp [putRespMergeC, putRespEmpty, hdrMergeC_empty, kvMergeC_empty]
 
-/-- **The store of a `PutResponse`** (`Store.lean`): each sub-message a pointer to its store, or nil. -/
-def putRespTree (_m : PutRespC) : VTree :=
+/-- **The store of a `PutResponse`** (`Store.lean`): each present sub-message a pointer to its own
+store (`hdrTree`, `kvTree`), an absent one nil. The unknown fields are not stored (a program's literal
+cannot set them). -/
+def putRespTree (m : PutRespC) : VTree :=
   .strct etcdserverpb.PutResponse.ty
     [(go!"Header", go.GoType.PointerType etcdserverpb.ResponseHeader.ty),
      (go!"PrevKv", go.GoType.PointerType mvccpb.KeyValue.ty)]
-    [.leaf #(null : Loc), .leaf #(null : Loc)]
+    [optHdrTree m.header, optKvTree m.prevKv]
 
 /-- The levels of a `PutResponse`: its own, and each present sub-message's. -/
 def putRespLevels (c : PutRespC) : List (FieldSchema × List w8) :=

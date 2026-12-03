@@ -52,13 +52,14 @@ theorem proto.SizeMessage.wp_proof
     wp_call
     wp_auto
     wp_apply (wp_modelOf _ _ hT)
-    wp_apply (wp_Size l dq dqe cap c false) $$ [$Hat $Hc] as %n ⟨Hc, %Hn⟩
+    wp_apply (wp_Size l dq dqe cap c false false (fun h => by cases h)) $$ [$Hat $Hc] as %n ⟨Hc, %Hn, -⟩
+    · simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
     ihave Hc := (msgOwnCC_nil l dq dqe cap c hr).1 $$ Hc
     try wp_auto
     iapply HΦ
     iframe
     ipureintro
-    exact Hn rfl
+    exact Hn
   refine ⟨?_, core⟩
   intro l dq dqe cap ms hr
   iintro %Φ ⟨#Hpkg, H⟩ HΦ

@@ -33,6 +33,8 @@ public import GooseLang.Ext.Fs.NoIoErr
 public import GooseLang.Ext.Fs.NoMapLockErr
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvBbolt
 public import Spec.go_etcd_io.bbolt.CrashPremise
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.W1
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.Codec
 
 @[expose] public section
 
@@ -60,21 +62,59 @@ fail" premise), which bbolt's error-free `Open` and `Close` need (the backend's 
 `FsNoErrAll`). -/
 abbrev etcdSQ : Fs.StepPrem := Fs.StepPrem.and (Fs.NoIoErr allIo) (Fs.NoMapLockErr allIo)
 
-/-- `etcdFsSem`'s crash premise. (C★, 2026-11-29) **bbolt's crash premise for the files named `db`**
-(`bbolt.BoltCrashDb`: a meta page of such a file that validates after a crash is not torn; trusted, a property of
-etcd's programs, see its docstring and `notes/axiom-review/cstar-independent.md`). Until then none (`True`). The
-WAL's `W1` joins it as a conjunct once its restatement lands (D6 Q2; branch `etcd-safe-crash-w1/2026-11-27`).
-Satisfiable at every crash (`etcdCQ_exists`). **Guard (C★ review F4):** `BoltCrashDb`'s scope is a property of
-the programs run under `etcdFsSem`: a program run under it must name no file `db` but bbolt's database opened
-writable and syncing, or a file synced before it is renamed onto `db`. True of every program under it today
-(`mvccfull`'s files are `*-N.db`); a new program under `etcdFsSem` must be checked against it. -/
-abbrev etcdCQ : Fs.OsState → Fs.OsState → Prop := fun st st' => bbolt.BoltCrashDb st st'
+/-- `etcdFsSem`'s crash premise: two conjuncts.
+* (C★, 2026-11-29) **bbolt's crash premise for the files named `db`** (`bbolt.BoltCrashDb`: a meta page of such a
+  file that validates after a crash is not torn; trusted, a property of etcd's programs, see its docstring and
+  `notes/axiom-review/cstar-independent.md`).
+* (2026-12-03, the user's decision) **the WAL's `W1` at etcd's codec** (`WalFs.W1 walCodec`, `wal/W1.lean`): every
+  frame a fresh WAL reader accepts in the `.wal` files of a directory of the crashed tree has its core (but bytes
+  8-9, its record's `Type` field) as of one moment: the last sync, or one change since it (no CRC-32C collision on a
+  torn frame; the WAL theorem's crash filter `tQ`, `notes/axiom-review/w1-etcdfssem.md`). Semantics example:
+  `examples/osfs/semantics/premise_w1_one_moment.go`.
+Until C★ none (`True`). Satisfiable at every crash (`etcdCQ_exists`: the crash keeping every file as of its last
+sync satisfies both). **Guard (C★ review F4, and W1's):** both conjuncts are properties of the programs run under
+`etcdFsSem`: a program run under it must name no file `db` but bbolt's database opened writable and syncing, or a
+file synced before it is renamed onto `db`, and write no `.wal` file but through etcd's WAL encoder. True of every
+program under it today (`mvccfull`'s files are `*-N.db`); a new program under `etcdFsSem` must be checked against
+them. -/
+abbrev etcdCQ : Fs.OsState → Fs.OsState → Prop := fun st st' => bbolt.BoltCrashDb st st' ∧ WalFs.W1 walCodec st st'
+
+/-- **The crash that leaves every named file as of its last sync satisfies `W1`** (whatever the codec): an accepted
+frame's core lies in the file (`acceptsFiles_bound`), and below a file's size `Tests.durFile` holds each byte's
+candidate of stamp 0. -/
+theorem w1_durCrash (C : WalEnc.WalCodec) (st st' : Fs.OsState) : WalFs.W1 C st (Fs.Tests.durCrash st st') := by
+  intro j d _ k is fs p hp i f f' hi hf hf'
+  obtain ⟨x, hx, hb⟩ := WalFs.acceptsFiles_bound C _ _ p hp
+  rw [List.getElem?_map, hi] at hx
+  simp only [Option.map_some, Option.some.injEq] at hx
+  subst hx
+  have hd := hf'
+  rw [Fs.Tests.durCrash_files] at hd
+  split at hd
+  · rw [hf] at hd
+    simp only [Option.map_some, Option.some.injEq] at hd
+    subst hd
+    refine Or.inl (fun b hB => ?_)
+    have hlen : (WalFs.contentsOf (Fs.Tests.durCrash st st').fs.files i).length = f.size := by
+      simp [WalFs.contentsOf, hf', Fs.OsFile.contents, Fs.Tests.durFile, Fs.OsFile.ofDisk]
+    have hfs : fs.getD p.1 [] = WalFs.contentsOf (Fs.Tests.durCrash st st').fs.files i := by
+      simp only [fs, List.getD_eq_getElem?_getD, List.getElem?_map, hi, Option.map_some, Option.getD_some]
+    have hbs : b < f.size := by
+      obtain ⟨-, h2, -⟩ := hB
+      rw [hfs] at h2
+      omega
+    have hpg : Fs.pageIn f.size b = true := by
+      simp only [Fs.pageIn, decide_eq_true_eq]
+      omega
+    simp only [Fs.Tests.durFile, Fs.OsFile.ofDisk, Fs.diskByte, hpg, ite_true]
+  · cases hd
 
 /-- **`etcdCQ` is never vacuous at a crash** (C★'s F3): from every reachable state with a machine crash, some
-crash satisfies it (`bbolt.boltCrashDb_exists`, through `Tests.durCrash`). -/
+crash satisfies it (`Tests.durCrash`: `bbolt.boltCrashWhole_durCrash`, `w1_durCrash`). -/
 theorem etcdCQ_exists {st st' : Fs.OsState} (hok : Fs.Tests.CacheOk st) (hc : Fs.MachineCrash st st') :
     ∃ st'', Fs.OsCrash st st'' ∧ etcdCQ st st'' :=
-  bbolt.boltCrashDb_exists hok hc
+  ⟨Fs.Tests.durCrash st st', Fs.Tests.durCrash_machine hok hc, bbolt.boltCrashWhole_durCrash _,
+    w1_durCrash _ st st'⟩
 
 /-- The file extension's semantics here: its steps restricted by `etcdSQ`, its crashes by `etcdCQ` (C★,
 2026-11-29; until then not restricted). Until S3e the extension's own (`Fs.fs_semantics`, no premise). -/
