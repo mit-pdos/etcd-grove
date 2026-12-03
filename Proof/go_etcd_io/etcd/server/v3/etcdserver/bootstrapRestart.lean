@@ -75,7 +75,12 @@ Go: a restart with a backend file reloads the index from it (`recoverSnapshot`: 
 swap only `if beExist`), the loaded state `k = γA.m0.1`; one without swaps in the snapshot's backend and
 loads nothing, and nothing loads it before the apply loop, so `k = 0`, with the stored pair (`srvCIPair`)
 and the boot index (`bootIdx`) that the boot minted for its load. A fresh start's `bootOk` is unchanged.
-No statement changes beyond what `bootOk` and `bootOkR` carry. -/
+No statement changes beyond what `bootOk` and `bootOkR` carry. **The restart directories' row and the WAL area's
+share** (AR-10 graceful rows, 2026-12-03; coordinator-E's OKs #50 7391515618, 7394149881; reviews
+`notes/axiom-review/walarea-share-laws.md`, `restartdirs-bootstrap-posts.md`): the contract's pre lends the files at a
+named area with its share (`walAreaHeld`) and the two directories' claims (`srvRestartDirs`), and its post (`bootOkR`,
+whose WAL slot carries the share) gives them back: `bootstrap` only probes the directories (`TouchDirAll`,
+`IsDirWriteable`, which removes its `.touch`) and lends the area to `Reopen`. A stronger pre, so the axiom claims less. -/
 axiom bootstrap.wp_proofRestart : bootstrap.specRestart (GF := GF) (hG := hG)
 
 end proof
