@@ -1,9 +1,10 @@
 /-
 **`PbCodecOk` at `raftpb.Entry`, closed** (#37 S3d, 2026-12-03): `pbEntryC_codecOk`
 (`PbEntryCodecOk.lean`) applied to the linked proofs of `raftpb.Entry`'s generated methods (raft's
-`Link.lean`): the contract `pbRegistryOk` claims of every registered type holds at `raftpb.Entry`
-without that axiom (`#print axioms pbEntryC_codecOk_linked` lists no `pbRegistryOk`). A linking module
-(it imports `Link`); nothing imports it.
+`Link.lean`): the contract the generic `proto` specs take holds at `raftpb.Entry`
+(`#print axioms pbEntryC_codecOk_linked`: Lean's only; until #37 S5 the axiom `pbRegistryOk` claimed it). A
+linking module (it imports `Link`): raft's `limitSize`, `entsSize`, `raft.appendEntry` take it from raft's
+`Link` (inline); rafthttp's msgAppV2 codec, `RnNewStorageLinked` and the WAL tester's `Adequacy` from here.
 -/
 module
 
@@ -38,7 +39,7 @@ theorem pbEntryC_codecOk_linked : PbCodecOk (pbEntryC (GF := GF)) :=
 
 end linked
 
--- the axioms of the check: no `pbRegistryOk`
+-- the axioms of the check: Lean's only
 #print axioms pbEntryC_codecOk_linked
 
 end EtcdGrove

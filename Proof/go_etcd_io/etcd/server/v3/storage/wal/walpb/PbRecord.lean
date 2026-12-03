@@ -24,8 +24,8 @@ of raft's `PbEntryType.lean`, for the WAL: W6 of `notes/wal-fsext-plan.md`, §2.
   decoded message is fresh (`Data` copied out of the input), and protobuf-go keeps no reference to
   it after `Unmarshal` returns. A frozen record (`recRoC`, what `Marshal` reads) keeps the invariant.
 
-**Trusted, pending the user's review**: the registration `pbRecordC_reg`, of the exact shape
-`pbModelOf GF walpb.Record.ty = some …`. (Until 2026-11-23, protobuf stage S2, also `recEncC_ok`,
+**Trusted**: nothing (#37 S5, 2026-12-03; until then the registration `pbRecordC_reg`, `pbModelOf GF
+walpb.Record.ty = some …`: the generic `proto` specs take `PbCodecOk pbRecordC`, proved, `PbRecordCodecOk.lean`). (Until 2026-11-23, protobuf stage S2, also `recEncC_ok`,
 that protobuf-go decodes `recEnc c` back to `c`'s model when `c`'s unknown fields are valid at the
 schema; now a theorem, `recDecode` being `WalPbWire.lean`'s `recDecodeRaw`, so that the trusted
 `proto.UnmarshalWalRecord` claims agreement with that Lean decoder, checked against protobuf-go by
@@ -454,10 +454,8 @@ theorem pbRecordC_wire (r : WalRec) (bs : List w8) :
 
 end defs
 
-/-- **The registration** of `pbRecordC` (exact shape; pending the user's review). -/
-axiom pbRecordC_reg [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
-    {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [go.Semantics] :
-    pbModelOf GF walpb.Record.ty = some (pbRecordC (GF := GF))
+/-! (#37 S5, 2026-12-03) Until then the registration axiom `pbRecordC_reg` (`pbModelOf GF walpb.Record.ty = some pbRecordC`) stood
+here; the generic `proto` specs now take `PbCodecOk pbRecordC`, proved from the type's methods (`PbRecordCodecOk.lean`, `pbRecordC_codecOk`). -/
 
 /-! ## `Sat` (the model-param gate's rule 7) -/
 

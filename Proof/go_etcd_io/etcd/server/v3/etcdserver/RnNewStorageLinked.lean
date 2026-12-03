@@ -2,8 +2,8 @@
 **`NewStorage`'s contract, linked** (wal-item3, 2026-11-21; the linking module of `RnNewStorage.lean`, "Import
 tiers"): the storage methods' specs at every open WAL `h` (`walStorSpecs_holds`: each storage method's proof
 over the WAL's linked result at the server's message model `walSrvP`/`walSrvMr` and `h`'s file-system instances,
-the instance's laws from `walSrvPb_laws` and `walSrvP_marshalHs`, the latter over `proto.MarshalPb`'s trust
-boundary at the registered `raftpb.HardState`, `RaftModel/PbHardState.lean`), and from them and `NewStorage`'s
+the instance's laws from `walSrvPb_laws` and `walSrvP_marshalHs`, the latter over `proto.MarshalPb`'s proof
+at `raftpb.HardState`'s instance and its proved `PbCodecOk`, `pbHsC_codecOk_linked`), and from them and `NewStorage`'s
 proof the law `rnNewStorageOk.law` (`rnNewStorageOk_law_holds`). Both take `os`'s `fileStat`/`file` field
 assumptions, as the WAL `Link`'s results do, which the server's package assumptions do not include (goose emits
 no field steps for `os`'s trusted layouts): so the server `Link`'s `bootstrappedRaft.wp_newRaftNode`, which passes
@@ -19,6 +19,8 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RnNewStorage
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.Link
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.RaftModel.LawsHsMarshal
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.RaftModel.PbHardStateCodecOkLinked
+public import Proof.go_etcd_io.raft.v3.PbEntryCodecOkLinked
 public import Proof.go_etcd_io.etcd.server.v3.storage.NewStorage
 public import Proof.go_etcd_io.etcd.server.v3.storage.storage__Save
 public import Proof.go_etcd_io.etcd.server.v3.storage.storage__SaveSnap
@@ -54,12 +56,13 @@ theorem walStorSpecs_holds
     walStorSpecs h := by
   letI := h.ext; letI := h.semOk; letI := h.has; letI := h.W; letI := h.inj; haveI := h.sat
   haveI := h.satL
-  have L := walSrvPb_laws (GF := GF) (hG := hG)
-  have Lhs := walSrvP_marshalHs (GF := GF) (hG := hG) proto.MarshalPb.wp_proof
+  have L := walSrvPb_laws (GF := GF) (hG := hG) pbEntryC_codecOk_linked
+  have hHs := pbHsC_codecOk_linked (GF := GF) (hG := hG)
+  have Lhs := walSrvP_marshalHs (GF := GF) (hG := hG) hHs proto.MarshalPb.wp_proof
   exact
     ⟨storage.storage.Save.wp_proof walSrvP walSrvMr
         (walfs.go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_Save walSrvP walSrvMr L.getIndex L.isEmpty
-          L.marshalEnt Lhs L.mustSync L.size L.zero (walSrvP_zeroSt proto.MarshalPb.wp_proof)),
+          L.marshalEnt Lhs L.mustSync L.size L.zero (walSrvP_zeroSt hHs proto.MarshalPb.wp_proof)),
       storage.storage.SaveSnap.wp_proof walSrvP walSrvMr
         (walfs.go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_SaveSnapshot walSrvP walSrvMr L.isEmpty Lhs),
       storage.storage.Sync.wp_proof walSrvP walSrvMr

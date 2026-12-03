@@ -31,6 +31,7 @@ premises, to be discharged when each piece comes as one shared change:
 module
 
 public import QuePaxa.Proof.raxos.Msg
+public import QuePaxa.Proof.raxos.proto.client.PbClientBatch
 public import Proof.google_golang_org.grpc.Init
 public import Net.Proof.models_lab.pbcodec.Codec
 public import GooseLang.Ext.Net.Proto
@@ -76,13 +77,15 @@ def qpCodec : PbCodec GF := ⟨msg.marshalPre, msg.unmarshalPre⟩
 
 /-- **The protobuf specs** (the main tree's, over registered message types at their wire content,
 `Proof/google_golang_org/protobuf/proto/InvProto.lean`; quepaxa-plain plan §8 step 5 item 7):
-`proto.Marshal`/`proto.Unmarshal` of `client.ClientBatch` at its registration `pbClientBatchC`
-(`QuePaxa/Proof/raxos/proto/client/PbClientBatch.lean`, axioms 1-2 of the plan's §9). Not a
-premise: built in the top-level proof from their trust-boundary axioms. -/
+`proto.Marshal`/`proto.Unmarshal`, and `client.ClientBatch`'s proved contract `PbCodecOk pbClientBatchC`
+(`QuePaxa/Proof/raxos/proto/client/PbClientBatch.lean`; #37 S5, 2026-12-03: until then its registration
+`pbClientBatchC_reg`, through `pbRegistryOk`), at which the program calls them. Not a premise: built in the
+top-level proof from their proofs and `pbClientBatchC_codecOk_linked`. -/
 class PbSpecs [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
     (GF : BundledGFunctors) [hG : HeapGS HasLC.hasLC GF] [go.Semantics] : Prop where
   MarshalPb : EtcdGrove.proto.MarshalPb.spec (GF := GF) (hG := hG)
   UnmarshalPb : EtcdGrove.proto.UnmarshalPb.spec (GF := GF) (hG := hG)
+  cbOk : EtcdGrove.PbCodecOk (msg.pbClientBatchC (GF := GF))
 
 end pb
 

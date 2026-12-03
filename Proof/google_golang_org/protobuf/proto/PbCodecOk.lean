@@ -34,9 +34,11 @@ the level's own ghost state (`recFresh`: its hidden-field invariant's flag set t
 (`PbCacheFresh.lean`) is "some witness meeting `PbFreshOk` holds": the vocabulary of the cached specs.
 
 Generic: no instance and no axiom here. `proto.MarshalPb`, `UnmarshalPb`, `SizePb`, `MarshalAppendPb`,
-`ClonePb` and the cached `SizePbFresh`, `MarshalAppendCachedPb`, `MarshalCachedPb` are proved from it (their proofs, over `PbCodecOkWp.lean`) at every registered type,
-through the interim axiom `pbRegistryOk` (`PbRegistry.lean`); `pbRecordC_codecOk`
-(`wal/walpb/PbRecordCodecOk.lean`) proves it at `walpb.Record` from its methods' proved specs.
+`ClonePb` and the cached `SizePbFresh`, `MarshalAppendCachedPb`, `MarshalCachedPb` are proved from it (their
+proofs, over `PbCodecOkWp.lean`), their premise `PbCodecOk I` since #37 S5
+(2026-12-03; until then a registration, through the interim axiom `pbRegistryOk`, deleted); every instance
+proves it from its methods' proved specs (`X_codecOk`: `wal/walpb/PbRecordCodecOk.lean`, raft's
+`PbEntryCodecOk.lean`, ...).
 -/
 module
 

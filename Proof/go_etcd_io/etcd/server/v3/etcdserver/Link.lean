@@ -817,6 +817,8 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RnNewStorageLinked
 public import Proof.encoding.json.Results
 public import Net.Proof.models_lab.jsoncodec.Linked
 public import Proof.bytes.BufferLinked
+public import Proof.go_etcd_io.raft.v3.PbEntryCodecOkLinked
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.PbMessageCodecOkLinked
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot__GetIndex
 public import Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir
 public import Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.FsyncS
@@ -2702,7 +2704,7 @@ theorem errors.wp_AsLeaf [HasExt reflectExt] :
 
 theorem rafthttp.pipelineHandler.wp_ServeHTTP [HasExt reflectExt] :
     rafthttp.pipelineHandler.ServeHTTP.spec (GF := GF) (hG := hG) :=
-  rafthttp.pipelineHandler.ServeHTTP.wp_proof http.RespHeader_ok http.HeaderSet_ok http.Error_ok http.respWriteHeader_ok http.Flush_ok http.bodyRead_ok http.ReadAll_ok rafthttp.wp_checkClusterCompatibilityFromHeader ioutil.wp_NewLimitedBufferReader proto.wp_UnmarshalPb errors.wp_AsLeaf context.wp_TODO zap.Logger.wp_Warn zap.wp_String zap.wp_Error types.ID.wp_String types.ID.wp_String_ptr prometheus.CounterVec.wp_WithLabelValues raftpb.Message.wp_GetFrom rafthttp_writerToResponse_asTarget
+  rafthttp.pipelineHandler.ServeHTTP.wp_proof http.RespHeader_ok http.HeaderSet_ok http.Error_ok http.respWriteHeader_ok http.Flush_ok http.bodyRead_ok http.ReadAll_ok rafthttp.wp_checkClusterCompatibilityFromHeader ioutil.wp_NewLimitedBufferReader proto.wp_UnmarshalPb errors.wp_AsLeaf context.wp_TODO zap.Logger.wp_Warn zap.wp_String zap.wp_Error types.ID.wp_String types.ID.wp_String_ptr prometheus.CounterVec.wp_WithLabelValues raftpb.Message.wp_GetFrom rafthttp_writerToResponse_asTarget pbMessageC_codecOk_linked
 
 theorem path.lazybuf.wp_index :
     path.lazybuf.index.spec (GF := GF) (hG := hG) :=
@@ -2770,7 +2772,7 @@ theorem rafthttp.streamHandler.wp_ServeHTTP :
 
 theorem rafthttp.messageDecoder.wp_decodeLimit :
     rafthttp.messageDecoder.decodeLimit.spec (GF := GF) (hG := hG) :=
-  rafthttp.messageDecoder.decodeLimit.wp_proof binary.wp_ReadUint64 proto.wp_UnmarshalPb
+  rafthttp.messageDecoder.decodeLimit.wp_proof binary.wp_ReadUint64 proto.wp_UnmarshalPb pbMessageC_codecOk_linked
 
 theorem snap.Snapshotter.wp_SaveDBFrom :
     snap.Snapshotter.SaveDBFrom.spec (GF := GF) (hG := hG) :=
@@ -2854,7 +2856,7 @@ theorem v2stats.FollowerStats.wp_Fail :
 
 theorem rafthttp.pipeline.wp_handle :
     rafthttp.pipeline.handle.spec (GF := GF) (hG := hG) :=
-  rafthttp.pipeline.handle.wp_proof rafthttp.pipeline.wp_post rafthttp.peerStatus.wp_activate rafthttp.peerStatus.wp_deactivate rafthttp.wp_isMsgApp rafthttp.wp_isMsgSnap v2stats.FollowerStats.wp_Succ v2stats.FollowerStats.wp_Fail pbutil.wp_MustMarshalMessage proto.wp_SizePb raftpb.Message.wp_GetTo types.ID.wp_String prometheus.CounterVec.wp_WithLabelValues _root_.Perennial.time.wp_Now _root_.Perennial.time.Time.wp_Sub _root_.Perennial.sync.WaitGroup.wp_Done
+  rafthttp.pipeline.handle.wp_proof rafthttp.pipeline.wp_post rafthttp.peerStatus.wp_activate rafthttp.peerStatus.wp_deactivate rafthttp.wp_isMsgApp rafthttp.wp_isMsgSnap v2stats.FollowerStats.wp_Succ v2stats.FollowerStats.wp_Fail pbutil.wp_MustMarshalMessage proto.wp_SizePb raftpb.Message.wp_GetTo types.ID.wp_String prometheus.CounterVec.wp_WithLabelValues _root_.Perennial.time.wp_Now _root_.Perennial.time.Time.wp_Sub _root_.Perennial.sync.WaitGroup.wp_Done pbMessageC_codecOk_linked
 
 theorem rafthttp.pipeline.wp_start :
     rafthttp.pipeline.start.spec (GF := GF) (hG := hG) :=
@@ -3074,7 +3076,7 @@ theorem rafthttp.wp_newMsgAppV2Encoder :
 
 theorem rafthttp.messageEncoder.wp_encode :
     rafthttp.messageEncoder.encode.spec (GF := GF) (hG := hG) :=
-  rafthttp.messageEncoder.encode.wp_proof proto.wp_SizePb binary.wp_WriteUint64 pbutil.wp_MustMarshalMessage
+  rafthttp.messageEncoder.encode.wp_proof proto.wp_SizePb binary.wp_WriteUint64 pbutil.wp_MustMarshalMessage pbMessageC_codecOk_linked
 
 theorem rafthttp.wp_isLinkHeartbeatMessage :
     rafthttp.isLinkHeartbeatMessage.spec (GF := GF) (hG := hG) :=
@@ -3082,7 +3084,7 @@ theorem rafthttp.wp_isLinkHeartbeatMessage :
 
 theorem rafthttp.msgAppV2Encoder.wp_encode :
     rafthttp.msgAppV2Encoder.encode.spec (GF := GF) (hG := hG) :=
-  rafthttp.msgAppV2Encoder.encode.wp_proof _root_.Perennial.time.wp_Now _root_.Perennial.time.wp_Since rafthttp.wp_isLinkHeartbeatMessage raftpb.Message.wp_GetIndex raftpb.Message.wp_GetLogTerm raftpb.Message.wp_GetTerm raftpb.Message.wp_GetCommit raftpb.Entry.wp_GetIndex proto.wp_SizePb proto.wp_MarshalAppendPb pbutil.wp_MustMarshalMessage binary.wp_WriteUint8 binary.wp_WriteUint64 v2stats.FollowerStats.wp_Succ
+  rafthttp.msgAppV2Encoder.encode.wp_proof _root_.Perennial.time.wp_Now _root_.Perennial.time.wp_Since rafthttp.wp_isLinkHeartbeatMessage raftpb.Message.wp_GetIndex raftpb.Message.wp_GetLogTerm raftpb.Message.wp_GetTerm raftpb.Message.wp_GetCommit raftpb.Entry.wp_GetIndex proto.wp_SizePb proto.wp_MarshalAppendPb pbutil.wp_MustMarshalMessage binary.wp_WriteUint8 binary.wp_WriteUint64 v2stats.FollowerStats.wp_Succ pbEntryC_codecOk_linked pbMessageC_codecOk_linked
 
 theorem rafthttp.streamType.wp_String :
     rafthttp.streamType.String.spec (GF := GF) (hG := hG) :=
@@ -3094,7 +3096,7 @@ theorem rafthttp.streamType.wp_String_ptr :
 
 theorem rafthttp.streamWriter.wp_run :
     rafthttp.streamWriter.run.spec (GF := GF) (hG := hG) :=
-  rafthttp.streamWriter.run.wp_proof rafthttp.streamWriter.wp_close rafthttp.streamWriter.wp_closeUnlocked rafthttp.wp_newMsgAppV2Encoder rafthttp.messageEncoder.wp_encode rafthttp.msgAppV2Encoder.wp_encode http.respWrite_ok http.Flush_ok rafthttp.streamType.wp_String_ptr rafthttp.peerStatus.wp_activate rafthttp.peerStatus.wp_deactivate proto.wp_SizePb proto.wp_ClonePb raftpb.Message.wp_GetTo types.ID.wp_String_ptr prometheus.CounterVec.wp_WithLabelValues zap.Logger.wp_Info zap.Logger.wp_Warn zap.wp_String _root_.Perennial.time.wp_NewTicker _root_.Perennial.time.Ticker.wp_Stop
+  rafthttp.streamWriter.run.wp_proof rafthttp.streamWriter.wp_close rafthttp.streamWriter.wp_closeUnlocked rafthttp.wp_newMsgAppV2Encoder rafthttp.messageEncoder.wp_encode rafthttp.msgAppV2Encoder.wp_encode http.respWrite_ok http.Flush_ok rafthttp.streamType.wp_String_ptr rafthttp.peerStatus.wp_activate rafthttp.peerStatus.wp_deactivate proto.wp_SizePb proto.wp_ClonePb raftpb.Message.wp_GetTo types.ID.wp_String_ptr prometheus.CounterVec.wp_WithLabelValues zap.Logger.wp_Info zap.Logger.wp_Warn zap.wp_String _root_.Perennial.time.wp_NewTicker _root_.Perennial.time.Ticker.wp_Stop pbMessageC_codecOk_linked
 
 theorem rafthttp.wp_startStreamWriter :
     rafthttp.startStreamWriter.spec (GF := GF) (hG := hG) :=
@@ -3122,7 +3124,7 @@ theorem rafthttp.messageDecoder.wp_decode :
 
 theorem rafthttp.msgAppV2Decoder.wp_decode :
     rafthttp.msgAppV2Decoder.decode.spec (GF := GF) (hG := hG) :=
-  rafthttp.msgAppV2Decoder.decode.wp_proof raftpb.Message.wp_GetIndex raftpb.Message.wp_GetTerm raftpb.Entry.wp_GetIndex raftpb.MessageType.wp_Enum proto.wp_ClonePb pbutil.wp_MustUnmarshalMessagePb binary.wp_ReadUint64
+  rafthttp.msgAppV2Decoder.decode.wp_proof raftpb.Message.wp_GetIndex raftpb.Message.wp_GetTerm raftpb.Entry.wp_GetIndex raftpb.MessageType.wp_Enum proto.wp_ClonePb pbutil.wp_MustUnmarshalMessagePb binary.wp_ReadUint64 pbEntryC_codecOk_linked pbMessageC_codecOk_linked
 
 theorem rafthttp.peerStatus.wp_isActive :
     rafthttp.peerStatus.isActive.spec (GF := GF) (hG := hG) :=

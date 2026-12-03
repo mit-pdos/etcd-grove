@@ -8,6 +8,33 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-03: the generic `proto` specs and pbutil's take the type's proved contract `PbCodecOk I` instead of its registration `pbModelOf GF I.data.ty = some I`; `proto.MarshalAppendCachedRecord` stated at `pbRecordC` (#37 S5, helper pb37-h-s5)
+
+- **Spec.** `Spec/google_golang_org/protobuf/proto/{SizePb,MarshalPb,UnmarshalPb,ClonePb,MarshalAppendPb,SizePbFresh,
+  MarshalAppendCachedPb,MarshalCachedPb,MarshalAppendCachedRecord}.lean`, `Spec/go_etcd_io/etcd/pkg/v3/pbutil/
+  {MustMarshalMessage,MustUnmarshalMessagePb}.lean` (theorems; RaftTla's generated copies of `SizePb`, `ClonePb`
+  follow, and RaftNoAx's copies). SpecPlan: its pbutil and proto specs are stated over opaque message predicates,
+  with no registry; unchanged.
+- **Defect.** Their premise, the registration in the opaque registry `pbModelOf`, gives nothing by itself: every
+  proof turned it into the type's contract through the axiom `pbRegistryOk` (`∀ I, pbModelOf … = some I →
+  PbCodecOk I`), and every caller passed a registration axiom (`pbEntryC_reg`, `pbHsC_reg`, `pbRecordC_reg`,
+  `pbSnapC_reg`, `pbMessageC_reg`, `pbClientBatchC_reg`). With `PbCodecOk` proved at all six types (the
+  `…_codecOk` theorems), the registry is seven axioms standing for theorems; `pbRegistryOk` is unprovable as
+  stated (an opaque function says nothing at unregistered keys), and making `pbModelOf` a definition is
+  impossible below the instances (design note S5-DESIGN.md, section 1, option A). `MarshalAppendCachedRecord`
+  quantified over every `I` registered at `walpb.Record.ty` and recovered `pbRecordC` only through the
+  registration's uniqueness (`rw [hty, pbRecordC_reg] at hI`).
+- **Evidence.** Design note `/shared/tmp/zeldovich-proving-3/pb37/pb37-h-s5design/S5-DESIGN.md` (option B);
+  every generic proof used the premise only as `pbRegistryOk I hI`.
+- **Change.** In the 10 generic specs `pbModelOf GF I.data.ty = some I →` becomes `PbCodecOk I →` (`PbCodecOk.lean`),
+  the posts unchanged; their proofs use the premise directly. `MarshalAppendCachedRecord.spec` drops `∀ I`, the
+  registration and `I.data.ty = walpb.Record.ty`, and is stated at `pbRecordC` (the same pre and post with `I`
+  replaced). Step 1 (this commit): every caller passes `pbRegistryOk _ X_reg` where it passed `X_reg` (the axiom
+  set unchanged); steps 2-5 replace that by the law `PbCodecOk X` taken from the caller's `Link`
+  (`…_codecOk_linked`), retiring the `_reg` axioms, then `pbRegistryOk` and `pbModelOf` (steps 6-7). No
+  top-level statement changes.
+- **Decision.** Coordinator-E, #37 7390178391 (S5 approved, option B of the design note).
+
 ## 2026-12-03: `metadata.rawMDAt` gives no bound on a `rawMD`'s rows, so `AppendToOutgoingContext`'s `len(md.added)+1` cannot be shown not to overflow (#81, helper ao of the grpc lead)
 
 - **Spec.** `metadata.rawMDAt` (`Proof/context/LibKeys.lean`), the contents of `metadata.builtRawMDRaw`, through it of

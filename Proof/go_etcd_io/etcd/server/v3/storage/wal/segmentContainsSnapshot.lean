@@ -25,6 +25,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.wal.ReadAllInv
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.ReadAllExit
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.CloseOpeningFiles
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.VseAttemptLemmas
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.walpb.PbSnapshotCodecOk
 
 @[expose] public section
 
@@ -79,7 +80,13 @@ theorem wal.segmentContainsSnapshot.wp_proof
     (wp_Stat : os.File.Stat.spec (GF := GF) (hG := hG))
     (wp_Size : os.fileStat.Size.spec (GF := GF) (hG := hG))
     (wp_FName : os.fileStat.Name.spec (GF := GF) (hG := hG))
-    (wp_Unmarshal : proto.UnmarshalPb.spec (GF := GF) (hG := hG)) :
+    (wp_Unmarshal : proto.UnmarshalPb.spec (GF := GF) (hG := hG))
+    (wp_SSize : go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelSize.spec (GF := GF) (hG := hG))
+    (wp_SAppend : go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelAppend.spec (GF := GF) (hG := hG))
+    (wp_SIsInit : go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelIsInit.spec (GF := GF) (hG := hG))
+    (wp_SIsNil : go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelIsNil.spec (GF := GF) (hG := hG))
+    (wp_SUnmarshal : go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelUnmarshal.spec (GF := GF) (hG := hG))
+    (wp_SClone : go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelClone.spec (GF := GF) (hG := hG)) :
     wal.segmentContainsSnapshot.spec (GF := GF) U := by
   intro lg R dir j dq qc N dqn hj g index hdir hN hok hname hcur hsize hbelow
   have hdir' : dir.length < 4096 := hdir.1
@@ -242,7 +249,7 @@ theorem wal.segmentContainsSnapshot.wp_proof
         unfold ownRec
         icases Hr with ⟨%v, Hl, Ht, Hc, Hd⟩
         (try wp_auto)
-        have wpU := wp_Unmarshal pbSnapC pbSnapC_reg v.Data' r.data (DFrac.own 1) snap_ptr
+        have wpU := wp_Unmarshal pbSnapC (pbSnapC_codecOk wp_SSize wp_SAppend wp_SIsInit wp_SIsNil wp_SUnmarshal wp_SClone) v.Data' r.data (DFrac.own 1) snap_ptr
         simp only [pbSnapC_ty] at wpU
         wp_apply wpU $$ [Hd snap] as %errU ⟨Hd, %Hok, Hdecoded⟩
         · iframe Hd; simp only [pbSnapC, pbSnapM]; iexact snap

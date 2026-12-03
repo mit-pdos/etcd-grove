@@ -10,7 +10,7 @@
   (`pbMsg` records `ufWire` at the type's schema, `pbSchemaOf`: `pbMsg_uf_entry`).
 - `entryEncC` and `entryEncC_ok` (until 2026-11-23 opaque and its one trusted fact; since protobuf
   stage S1, #37, the wire codec `entryEncRaw` and a theorem, `PbWireRaft.lean`).
-- `pbEntryM` (the data, no axiom), `pbEntryC` (with the encoder), its registration `pbEntryC_reg`,
+- `pbEntryM` (the data, no axiom), `pbEntryC` (with the encoder; until #37 S5 its registration `pbEntryC_reg`),
   and `pbEntryC_sat : pbEntryM.Sat` (`pbEntryC.data` is `pbEntryM`).
 
 **Why `ro` is not today's `entRO`.** `entRO` (`InvPb.lean`) reads a `nil` cell and a zero one

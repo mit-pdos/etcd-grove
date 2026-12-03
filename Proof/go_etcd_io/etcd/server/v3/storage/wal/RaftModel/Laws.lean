@@ -61,16 +61,16 @@ structure WalPbLaws (P : WalPbIn GF) (Mr : WalMarshal) (U : WalUnmarshal) : Prop
   encState : ∀ hs, (Mr.encState hs).length < 2 ^ 32
 
 /-- **The raftpb instance's laws.** -/
-theorem walPb_laws : WalPbLaws (walRaftP (GF := GF)) walRaftMr walRaftU where
+theorem walPb_laws (hEnt : PbCodecOk (pbEntryC (GF := GF))) : WalPbLaws (walRaftP (GF := GF)) walRaftMr walRaftU where
   nil := walRaftP_nil
   zero := walRaftP_zero
   mustSync := walRaftP_mustSync
   isEmpty := walRaftP_isEmpty
   getIndex := walRaftP_getIndex
   getTerm := walRaftP_getTerm
-  marshalEnt := walRaftP_marshalEnt proto.MarshalPb.wp_proof
-  size := walRaftP_size proto.SizePb.wp_proof
-  unmarshalEnt := walRaftP_unmarshalEnt proto.UnmarshalPb.wp_proof
+  marshalEnt := walRaftP_marshalEnt hEnt proto.MarshalPb.wp_proof
+  size := walRaftP_size hEnt proto.SizePb.wp_proof
+  unmarshalEnt := walRaftP_unmarshalEnt hEnt proto.UnmarshalPb.wp_proof
   uOk := walRaftU_ok
   snapCoh := walRaftU_snapCoh
   createOk := walRaftMr_createOk
@@ -78,12 +78,13 @@ theorem walPb_laws : WalPbLaws (walRaftP (GF := GF)) walRaftMr walRaftU where
 
 /-- **The hard states `ReadAll` owns**, over `proto.Unmarshal`'s spec (and, for `reset`, the trusted model
 `HardState.Reset.impl`: `walRaftHsO_reset`). -/
-theorem walRaftHsO_own (wp_Unmarshal : proto.UnmarshalPb.spec (GF := GF) (hG := hG))
+theorem walRaftHsO_own (hHs : PbCodecOk (pbHsC (GF := GF)))
+    (wp_Unmarshal : proto.UnmarshalPb.spec (GF := GF) (hG := hG))
     (wp_HasPrefix : bytes.HasPrefix.spec (GF := GF) (hG := hG)) :
     WalHsOwn (walRaftP (GF := GF)) walRaftU walRaftHsO where
   zero := walRaftHsO_zero
-  unmarshal := walRaftHsO_unmarshal wp_Unmarshal
-  unmarshalDrop := walRaftHsO_unmarshalDrop wp_Unmarshal wp_HasPrefix
+  unmarshal := walRaftHsO_unmarshal hHs wp_Unmarshal
+  unmarshalDrop := walRaftHsO_unmarshalDrop hHs wp_Unmarshal wp_HasPrefix
   getCommit := walRaftHsO_getCommit
   reset := walRaftHsO_reset
   freeze := walRaftHsO_freeze
