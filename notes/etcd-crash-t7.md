@@ -925,3 +925,55 @@ in (`srvCIPair γ.cl i (metaTermOf D)` in image and contracts, keepfix-d); `catc
    shape problem as above (files row vs restart witnesses), so a parameter, not an instance.
 5. Then `σ.commit < i ∧ bootLen ≤ i` closes as the proved case at `σ'`; `i < bootLen` stays (CS-16's row 2: `specRAtK`
    generalized to drop `bootLen ≤ i`).
+
+## CS-26 (2026-12-03, agent CS-26 of etcd-grove-03): `i < bootLen` surveyed; STOPPED (a soundness finding in the trusted contract; no Lean changed)
+
+**START HERE.**
+- **No Lean changed.** The one `sorry` (`NewServerCrash.lean`, `wp_proofArmC`'s last bullet) still covers
+  `σ.commit < i ∨ i < bootLen`. Base unchanged: `d4f275cea7` (build 20261203-002612-2414168, TCB 370/0/89).
+- **Finding (hard stop, for etcd-grove-03): `bootstrapCrashContract`'s first case is false of Go at `i < bootLen`.**
+  T10 (2026-11-25) dropped `bootLen ≤ i` from it, keeping only `bootLen ≤ σ.commit`; its post `bootOkR` still says
+  the restarted cluster's in-memory members are `(restModel (W64 0) γ.boot L).mem` (`Hmem`, `InvRestart.lean`
+  ~l. 760) and that `Members()` returns all of `ps` (`Hmembers`). `restModel`'s members start from `memBoot γ.boot`
+  (`restBoot`, `InvRest.lean:327`: every boot member), whatever `L`. But Go's restart recovers the members from the
+  backend's `members` bucket (`bootstrappedCluster.Finalize` → `cl.Recover` → `UnsafeLoad` →
+  `MustReadMembersFromBackend`, fork `bootstrap.go:518`, `membership/cluster.go:258`; the bucket is written only by
+  `AddMember`/... at apply time, `cluster.go:403`), and the image's own `imageRestAt … i L D` says the bucket holds
+  `restBootBk`'s `members ∅` plus the `ccRest` of the first `i` entries: at `i < bootLen` only the first `i` boot
+  members. Reachable with the contract's pre met: `i = 0` after the first `Save` (commit `bootLen`) and before the
+  backend's first commit (`MemberCrash.lean`'s B3 note says this image exists); also a timer commit inside the
+  apply of the bootstrap batch. There Go's `Members()` returns `{}` (or a strict prefix), the contract says `ps`.
+  Not yet used by any proof (the proved case has `bootLen ≤ i`), so nothing proved rests on the false part today;
+  the `i < bootLen` case cannot honestly be proved from it. (`RaftCluster.Recover.spec` itself is right: its post is
+  the buckets' members `mem'`.)
+- **Second gap: `σ.commit < bootLen`.** The crash image does not carry `bootLen ≤ σ.commit` (neither
+  `wal.crashImageR`, `walReadFacts` nor `StorageHoldsHF`, which bounds `σ.commit` only above; `memberDurOut` the
+  same), and an unsaved WAL (crash before the first `Save`, `i = σ.commit = 0`) is in the `i < bootLen ∧ i ≤ σ.commit`
+  case. Go then discards the WAL and takes the first-start branch (the fork's `wal/unsaved.go`); both contract cases
+  ask `bootLen ≤ σ.commit`, so neither delivers anything there.
+- **Third (sub-case `i < σ.b ∧ i < bootLen`):** the contract's `.snap.db` case gives `bootOkR` at `j = σ.b`; that is
+  the proved shape only if `bootLen ≤ σ.b` (CS-16's (c), not in the image: `walSnapCert`'s `snapshotValid` would have
+  to give it), else the same prefix problem at `j`.
+
+**What the contract would need (exactly; S5's worker owns the texts, statement change + review + Upamanyu):**
+1. Case 1 back to `bootLen ≤ i` (as `bootstrapRestartContract`), so its `bootOkR` is true.
+2. A new case `σ.b ≤ i ≤ σ.commit ∧ i < bootLen ∧ bootLen ≤ σ.commit` whose post is a `bootOkR` variant with
+   `Hmem` at the bucket's members, `restModel`'s members replaced by the members of the image's buckets (the first
+   `i` boot entries' nodes, `(restModel …).bk`'s `members` decoded), and `Hmembers` returning those ids (the nodes of the first `i`
+   conf changes, sorted by id), not `ps`; and the raft side unchanged
+   (`RestartNode` replays entries `i+1..σ.commit`, which re-add the rest).
+3. A case (or an image row proved by the crash law) for `σ.commit < bootLen`: Go's first-start branch over the
+   discarded WAL, post the fresh arm's `bootOk`-shaped record (which `specRAtK` does not describe: the proof would go
+   through the fresh arm `specGAtA`'s construction instead), or `bootLen ≤ σ.commit` added to `wal.crashImageR` if
+   T2 can show every crash image is past the first `Save` (it cannot as the WAL is created by `NewServer`'s fresh
+   arm before raft's first `Ready`; needs checking against the crash-in-`NewServer` story, B4).
+
+**Then the proof (internal, after the contract):** `specRAtK`/`wp_proofRAt_keeps` generalized to an in-memory
+membership `mb ⊆ memBoot` (a parameter of `srvBuiltRestartR` and of the apply thread's `srvRestOwn`/rest invariant,
+which today fix `restModel … .mem`): `applyConfChange` on a replayed boot entry then adds a member not yet present
+(`AddMember`'s add branch, and rafthttp's `AddPeer` for a new peer, where today the add of an existing member is
+a no-op), the transport's peers start as the prefix (NewServer adds peers from `Members()`), and the invariant
+rejoins the graceful one at `bootLen`. Estimate: contract text + review 1 session; the generalization 3-5 sessions
+(the restart construction, the apply thread's membership invariant, the transport's peer set), well over this
+brief's 40k. Recommendation: fix the contract's case 1 now (restore `bootLen ≤ i`: a pure strengthening of the
+pre, no proof breaks, since `bootstrapAtR_of_crash` already passes `bootLen ≤ i`), and schedule (2)-(3) with T4.
