@@ -16,8 +16,8 @@ The entries (step 27): `bootstrapWALFromSnapshot` returns the read's entries as 
 unwrapped models (`entsPtsZ true`). `walReadAllOk_ents_mem`: the read's entries are entries of a `Save` record of the
 history; `entryEncC_entBytes`: two contents with valid unknown fields and the same encoding have the same bytes
 (protobuf's round trip, `Wire.decode_encode`); `entsPtsZ_of_walEntsIn`: so the read's objects are sized when every
-`Save` record's entry is the wrap of a sized content **with valid unknown fields** (`walEntsSizedW`). The files' fact
-`walEntsSized` does not say the latter (G10, `notes/bootstrap-restart-s5.md`): `walEntsSizedW_of` is where it enters.
+`Save` record's entry is the wrap of a sized content **with valid unknown fields** (the files' fact `walEntsSized`, which
+says the latter since G10, `notes/bootstrap-restart-s5.md`).
 Lean-first; defs tier.
 -/
 module
@@ -44,12 +44,6 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.raft.v3
 
 section pure
 variable [GooseExts]
-
-/-- **Every `Save` record's entry is the wrap of a sized content with valid unknown fields** (`walEntsSized` with
-`ufWire`: what a `Save` checks, `walSaveEntOk`). -/
-def walEntsSizedW (H : List (WalOpG WalEnt)) : Prop :=
-  ∀ (hs : HardStateM) (es : List EntryM), WalOpG.save hs es ∈ H.map WalOpG.toM →
-    ∀ e ∈ es, ∃ c : EntryC, e = walEntW c ∧ ufWire entrySchema c.uf ∧ entSizeOk c
 
 /-- **The read's entries are entries of the history's `Save` records** (`walReadAt`'s fold starts with none). -/
 theorem walReadAllOk_ents_mem {I : WalHist} {cut : Nat} {s : w64 × w64} {σr : StorContents}
@@ -214,7 +208,7 @@ theorem walEntsIn_entRZ (esL : List Loc) (es : List EntryM)
 /-- **The read's entries for `bootstrapRaft`** (see the file header): the read-only slice of the WAL's objects, sized
 at the files' entries, when the history's `Save` records are sized with valid unknown fields. -/
 theorem entsPtsZ_of_walEntsIn (esl : GoSlice) (esL : List Loc) (H : List (WalOpG WalEnt)) (cut : Nat)
-    (s : w64 × w64) (σr σ : StorContents) (hW : walEntsSizedW H)
+    (s : w64 × w64) (σr σ : StorContents) (hW : walEntsSized H)
     (hrd : WalEnc.walReadAllOk (H.map WalOpG.toM) cut s σr) (hents : σr.ents.map walEntUnwrap = σ.ents) :
     (esl ↦*□ esL ∗ WalFs.walEntsIn (GF := GF) walSrvP esL σr.ents : IProp GF) ⊢
       entsPtsZ true esl DFrac.discard σ.ents := by
