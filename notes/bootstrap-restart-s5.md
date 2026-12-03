@@ -678,6 +678,39 @@ directories' rights (a row of `srvCrashImageAt`, not yet there) and the handle (
   `buildConfStateFromV3store.spec` (proved, 99 lines) gets the same folded case and its proof, callers
   `EtcdServer__applyConfChange`, `InvRest`, the server Link.
 
+## Handoff (2026-12-03, ninth session)
+
+**Done (built on the VM, exit 0; tier-check, bounds-check 383 = baseline):** G11 applied (Packet "G11 applied");
+`bootstrapSnapshot.spec` takes `DirFits` only at a first start (Packet; found writing step 4, re-proved, the server
+`Link` built); `BootRestartImg.lean` (defs, the image's pure facts the core needs, all decision-independent:
+`imageRestAt_withMemBkts` (step 20's `bootGo.withMemBkts D = D`), `imageRestAt_metaIs` (step 12's `metaIs D (i,
+metaTermOf D)`; with `metaTermOf_of_metaIs` the contract's pair fact is at `m0 := (i, metaTermOf D)`),
+`membersDecode_rbData_of_image` (step 23's `hdec`, after rewriting `withMemBkts`), `rbData_members` (step 27's `hDm` for
+`v3ConfStateIs_of_keys` at `bk := rbData d.P D`), `dataDir_len_of_walDir` (the data directory's length from `a.fits`
+and `a.dir = srvWalDirOf dd`: `MemberDir()`, `bootstrapSnapshot`'s new premise, `bootstrapBackend`'s)).
+
+**Stopped on G12** (Packet): step 20 (`Finalize`'s restart arm) takes `clusterImageOk bc.cl' …` of the cluster
+`bootstrapCluster` just built, an opaque fact of that location with no source (the one axiom producing it needs the
+cluster's lock, its members and raft's log ghost state). Proposed: a named `?` law over `clusterBuiltR` (option (a)).
+Steps 1-19 have everything; steps 20-28 wait for G12. `bootstrap.wp_proofRestartBranch` not written; server Link
+unchanged; `bootstrapCrashContract.law` stands.
+
+**Also found while preparing the core (no decision needed; for the proof):**
+- `go.BasicIntoValInj` (the probes', step 16's leaf and `wal.Reopen.specSrv.law`'s instance) is `inferInstance` from
+  `hG`/`sem` (as `gods/.../redblacktree/Defs.lean:905`): no binder.
+- The WAL's `Assumptions` come from the server's (`etcdserver.Assumptions.import_wal_Assumption`).
+- Step 8's `uerr != nil` arm logs `zap.String("wal-dir", WALDir())`, `zap.Error(uerr)` (`zap.Error.spec`: any error).
+- Step 14's error: `fmt.ErrorfWrap.spec` with `fmtErrorOkOrNil_ne`; no `Close` on that path.
+- Step 18/19's `if w = null` / `if wl = null`: `bw ≠ null` from `bw ↦ …` (the leaf's post).
+- Step 20's `mem'`: `(restModel 0 γ.boot L).mem` (what `bootOkR_of_parts` names); the error arm closes the backend from
+  `bootNewPostIn_newPostK`'s `bOpen` as the first start does.
+- Step 22's `sn == nil` test: `bk.snapshot' ≠ null` from `snapCC_meta_open`.
+- Step 27's `walEntsSized d.H` is `walFilesFactsC`'s last conjunct, inside `walReopened` (open it for the pure facts,
+  close it again for `wal.Reopen.specSrv.law`).
+
+**Next, in order:** (0) G12's decision. (1) The core as planned in the eighth session's Handoff (below), with the
+above. (2) Link entries. (3) Case 2. (4) The assembly with `tornObl` explicit.
+
 ## Handoff (2026-12-03, eighth session)
 
 **Done (built on the VM, exit 0; tier-check, bounds-check 383 = baseline):** A1 (`walAreaFacts` in `walAreaHeld`,
