@@ -187,6 +187,22 @@ def srvEndErr (err : GoInterface) : Prop :=
   (∃ l : Loc, err = interface.mkOk
       (go.GoType.PointerType google_golang_org.grpc.internal.status.Error.ty) #l)
 
+/-- A `*status.Error` (`status.Error`'s and `status.Errorf`'s result: not `nil`, of that pointer type,
+a pointer value) is an end error. -/
+theorem srvEndErr_of_statusErr (e : GoInterface) (hne : e ≠ interface.nil)
+    (hty : ∀ ii, e = GoInterface.ok ii →
+      ii.ty = go.GoType.PointerType google_golang_org.grpc.internal.status.Error.ty)
+    (hl : ∀ ii, e = GoInterface.ok ii → ∃ l : Loc, ii.v = #l) : srvEndErr e := by
+  cases e with
+  | nil => exact absurd rfl hne
+  | ok ii =>
+    obtain ⟨l, hv⟩ := hl ii rfl
+    have ht := hty ii rfl
+    right
+    refine ⟨l, ?_⟩
+    cases ii
+    simp_all [interface.mkOk]
+
 /-- The queue item of a stream's end with the error `err` (`recvMsg{err: err}`). -/
 abbrev endItem (err : GoInterface) : google_golang_org.grpc.recvMsg :=
   google_golang_org.grpc.recvMsg.mk zeroValDef slice.nil err
