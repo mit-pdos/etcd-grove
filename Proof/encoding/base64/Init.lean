@@ -14,7 +14,9 @@ translated with their bodies since 2026-11-20, prove-b64clock; until then the tr
 `StdEncoding_init`, `RawURLEncoding_init` and `opaqueInitsOk`): `NewEncoding` of the two alphabets
 (`NewEncoding.wp_proof`; valid alphabets, `stdAlphabet_ok`, `urlAlphabet_ok`), and `WithPadding(NoPadding)`
 of each (`Encoding.WithPadding.wp_proof`); the fact's parts from `EncodeToString`'s spec
-(`stdEncInit_intro`, `rawUrlEncInit_intro`, `rawStdEncInit_intro`).
+(`stdEncInit_intro`, `rawUrlEncInit_intro`, `rawStdEncInit_intro`), and (#81 group S, 2026-12-03) the
+two decoders' parts with their bytes from `DecodeString`'s `spec_dec` (`stdDecBInit_intro`,
+`rawStdDecInit_intro`).
 -/
 module
 
