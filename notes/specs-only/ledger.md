@@ -51,6 +51,27 @@ One entry per defect, newest first, in this format:
   ∗ walAreaHeld a qp }}`, with `specAt Fw` (the old text at a form) proved at `walFilesRT` (`specAt_RT`, the old law)
   and `walFilesTorn` (`specAt_Torn`). Commit `493e0d0ef2`; Packet (S6) in `notes/bootstrap-restart-s6.md`.
 - **Decision.** Approved, coordinator-E 7385491003 (#50).
+## 2026-12-03: `grpc.Server.Serve.spec` needs a thread bound of `2^30`; `grpcdriver_robust` and `quepaxa_robust` take it (#81, S3.2 design F3, review r14)
+
+- **Spec.** `Spec/google_golang_org/grpc/Server__Serve.lean` (`grpc.Server.Serve.spec`, an axiom today); the top-level
+  statements `grpcdriver_robust` (`Spec/.../examples/lib/grpcdriver/TopLevelRobustness.lean`, through `grpcThreads` in
+  `Proof/.../grpcdriver/TopLevelDefs.lean`) and `quepaxa_robust` (`QuePaxa/Spec/raxos/examples/quepaxanet/TopLevelRobustness.lean`).
+- **Defect.** `Serve` runs `serveWG.Add(1)` once per accepted connection and `handlersWG.Add(1)` once per stream
+  (`models/grpc/server.go`). Their counters stay below `threadBound GF + 2` and `2 * threadBound GF` (S3.2 design §4.2),
+  and `WaitGroup.Add.spec` needs the new counter below `2^31`. With no bound on `threadBound GF`, both overflow in the
+  semantics, so the axiom is false of the translated model for a machine allowed more than `2^30` threads. The 29
+  results reached through `etcdstart`/`cluster3` are at `threadBound GF ≤ 2^28` and unaffected; `grpcdriver_robust`
+  (`grpcThreads = 2^31`) and `quepaxa_robust` (every `threads`) are not covered.
+- **Evidence.** Review r14 of `Serve` after the F1/F2 model fixes (`notes/axiom-review/grpc-serve-mfix-review.md`);
+  helper f3's call-site table (`/shared/tmp/zeldovich-proving-3/grpc/f3/STOP.md`).
+- **Change.** `grpc.Server.Serve.spec` takes `∀ [ThreadBoundLe GF (2 ^ 30)]` inside its body (so every
+  `wp_Serve : grpc.Server.Serve.spec` hypothesis, the `GrpcSpecs` field and the generated Links keep their form; call
+  sites supply the instance from their own bound). Top-level statements: `grpcThreads := 2 ^ 30` (was `2 ^ 31`);
+  `quepaxa_robust.spec` fixes its thread bound to the constant `2 ^ 30` in the same shape as grpcdriver's (was: for every
+  `threads`); since `Robust` at a bound covers every execution with fewer threads, this is the strongest form the
+  axiom allows. The two statements' docstrings say why.
+- **Decision.** Upamanyu, via coordinator-E, #81 7385186780 (approves `2^30`, the in-body form, and both statement
+  changes); QuePaxa's owner (this session, #76) informed.
 
 ## 2026-12-03: raftpb `SnapshotMetadata`, `Snapshot` and `Message` `PbModelSize` leave a frozen level fresh and refuse a cached call without the witness; their `PbModelAppend`s take the witness when cached and always succeed (#37 S5, helper pb37-h-msgcar)
 

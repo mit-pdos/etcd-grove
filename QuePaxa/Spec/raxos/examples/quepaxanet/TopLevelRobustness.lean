@@ -47,14 +47,18 @@ liveness: with epochs of one slot, from slot `2N` on every slot is an epoch's fi
 summaries are proposed, so few operations are answered; their outcome is then unknown.)
 
 In every execution of fewer than `remoteStepBound` (`2 ^ 63`) steps, along which every machine keeps
-fewer than `threads` live threads, for every `threads`, no thread of any machine is stuck and none has
+fewer than `quepaxaThreads` (`2 ^ 30`, `TopLevelDefs.lean`) live threads, no thread of any machine is stuck and none has
 a top-level panic (`Robust`, `Robustness/Statement.lean`). Since the orchestrator panics unless
 porcupine accepts the history, this says porcupine accepts every history, under every fault the net
 extension allows (connections cut at any read or write, any delay, a dial refused); QuePaxa's own
 panics (`panic("should not happen")`, an index out of range) are excluded too.
 
 **The bounds** are the proof's. Steps: remote's clock hands out one receipt per step and its
-counters must not wrap (`remoteStepBound`). Threads: none.
+counters must not wrap (`remoteStepBound`). Threads: fewer than `2 ^ 30` per machine
+(`quepaxaThreads`), what gRPC's `Server.Serve` (the recorders') needs: its `sync.WaitGroup`s count up to
+`threadBound + 2` connections and `2 * threadBound` streams in an `int32` (`grpc.Server.Serve.spec`;
+`notes/specs-only/ledger.md`, 2026-12-03). Since `Robust` at a bound covers every execution with
+fewer threads, this is the statement for every bound up to `2 ^ 30`.
 
 **The machines' initial state.** Every process is launched with `GODEBUG`'s `fips140` setting
 unset or `off` (`crypto.fips140.godebugFips140`, Perennial's opaque text of the setting, `""` or
@@ -84,6 +88,7 @@ public import QuePaxa.GeneratedProof.raxos.examples.quepaxanet
 public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.Bounds
 public import Robustness.Statement
 public import Perennial.TrustedCode.crypto.fips140
+public import QuePaxa.Proof.raxos.examples.quepaxanet.TopLevelDefs
 
 @[expose] public section
 
@@ -181,11 +186,11 @@ attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet
 def quepaxa_robust.spec : Prop :=
   ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [quepaxanet_sem : raxos.examples.quepaxanet.Assumptions]
-    (d : quepaxa_dist.Deployment) (σ : Nat → state) (g : GlobalState) (threads : Nat),
+    (d : quepaxa_dist.Deployment) (σ : Nat → state) (g : GlobalState),
     (crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off") →
     -- initial-state assumption: on every machine, the environment does not set `GRPC_BINARY_LOG_FILTER` (gRPC's binary logging off)
     (∀ m ∈ quepaxa_dist.machines d σ, m.2.env go!"GRPC_BINARY_LOG_FILTER" = go!"") →
-    Robustness.Robust [] (quepaxa_dist.machines d σ) g threads remoteStepBound
+    Robustness.Robust [] (quepaxa_dist.machines d σ) g quepaxaThreads remoteStepBound
 
 end raxos.examples.quepaxanet
 end Perennial

@@ -7,6 +7,7 @@ table, `grpcServeTok gs lis a Svc`, until S2 proves it over the model).
 module
 
 public import Proof.google_golang_org.grpc.InvGrpcRun
+public import Perennial.ProgramLogic.Bounds
 
 @[expose] public section
 
@@ -27,9 +28,16 @@ variable [sem : go.Semantics]
 
 /-- `gs.Serve(lis)`, with the right to serve `gs` on `lis` at `a` for `Svc` (`a` a valid address, or,
 since 2026-12-01, a wildcard every address of which serves `Svc`: `grpcServeTok`'s two forms), returns
-an error if it returns; every call it accepts runs on a goroutine of its own, as `Svc` says. -/
+an error if it returns; every call it accepts runs on a goroutine of its own, as `Svc` says.
+
+On a machine of at most `2 ^ 30` threads (`ThreadBoundLe GF (2 ^ 30)`, an instance binder inside the
+body, so a hypothesis `wp_Serve : grpc.Server.Serve.spec` keeps its form and a caller supplies the
+instance from its own bound): `Serve` adds to two `sync.WaitGroup`s, `serveWG` once per accepted
+connection and `handlersWG` once per stream (`models/grpc/server.go`), whose counters stay below
+`threadBound GF + 2` and `2 * threadBound GF`, and `WaitGroup.Add` needs the new counter below `2 ^ 31`:
+with no bound both overflow (review r14; `notes/specs-only/ledger.md`, 2026-12-03). -/
 abbrev grpc.Server.Serve.spec : Prop :=
-  ∀ (gs : Loc) (lis : GoInterface) (a : GoString) (Svc : GrpcSvc GF),
+  ∀ [ThreadBoundLe GF (2 ^ 30)] (gs : Loc) (lis : GoInterface) (a : GoString) (Svc : GrpcSvc GF),
   {{ grpcServeTok (GF := GF) gs lis a Svc }}
     (App (Val (gs @!! go.GoType.PointerType google_golang_org.grpc.Server.ty @!! go!"Serve")) (Val #lis))
   {{ (err : GoInterface), RET #err; True }}
