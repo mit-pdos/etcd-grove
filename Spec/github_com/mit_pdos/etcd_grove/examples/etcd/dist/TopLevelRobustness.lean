@@ -110,9 +110,10 @@ def etcd_robust.spec : Prop :=
     (Hσs : σs.length = d.members.length ∧ ∀ p ∈ d.members.zip σs, ServerStart p.1 p.2)
     (Hσc : σc.length = d.workloads.length ∧ ∀ σ ∈ σc, ClientStart σ)
     (Hσn : σn.length = d.nodeList.length ∧ ∀ σ ∈ σn, ClientStart σ)
-    -- `ETCD_VERIFY` off (the deployment's value of the variable enables no check; 2026-11-25, was
-    -- `verifyEnvOff` of each machine's program and its token `HEnvTok`: `putget_safe`'s, `EtcdVerifyOff`)
-    (HEnv : EtcdVerifyOff)
+    -- `ETCD_VERIFY` unset or empty on every member (its value enables no check)
+    (HEnv : ∀ σ ∈ σs, σ.env go!"ETCD_VERIFY" = go!"")
+    -- on every machine, the environment does not set `GRPC_BINARY_LOG_FILTER` (gRPC's binary logging off)
+    (Hbinlog : ∀ σ ∈ σs ++ σc ++ σn, σ.env go!"GRPC_BINARY_LOG_FILTER" = go!"")
     -- the run's `fips140` GODEBUG setting unset or off (raft's `crypto/rand` initializer; `crypto/sha1`, which
     -- the programs' check of the deployment computes the member ids with, panics in `fips140=only`)
     (Hfips : crypto.fips140.godebugFips140 = go!"" ∨
@@ -133,8 +134,10 @@ def etcd_robust_nocrash.spec : Prop :=
     (Hσs : σs.length = d.members.length ∧ ∀ p ∈ d.members.zip σs, ServerStart p.1 p.2)
     (Hσc : σc.length = d.workloads.length ∧ ∀ σ ∈ σc, ClientStart σ)
     (Hσn : σn.length = d.nodeList.length ∧ ∀ σ ∈ σn, ClientStart σ)
-    -- `ETCD_VERIFY` off (the deployment's value of the variable enables no check)
-    (HEnv : EtcdVerifyOff)
+    -- `ETCD_VERIFY` unset or empty on every member (its value enables no check)
+    (HEnv : ∀ σ ∈ σs, σ.env go!"ETCD_VERIFY" = go!"")
+    -- on every machine, the environment does not set `GRPC_BINARY_LOG_FILTER` (gRPC's binary logging off)
+    (Hbinlog : ∀ σ ∈ σs ++ σc ++ σn, σ.env go!"GRPC_BINARY_LOG_FILTER" = go!"")
     -- the run's `fips140` GODEBUG setting unset or off (raft's `crypto/rand` initializer; `crypto/sha1`, which
     -- the programs' check of the deployment computes the member ids with, panics in `fips140=only`)
     (Hfips : crypto.fips140.godebugFips140 = go!"" ∨

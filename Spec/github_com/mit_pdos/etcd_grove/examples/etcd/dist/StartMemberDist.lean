@@ -91,7 +91,7 @@ abbrev StartMember_dist.spec [π : Net.NetProtoGS] (S5 : S5Draft (G := hG.goose_
       (□ ∀ (pid : w64) (a : GoString), ⌜pid ∈ ps ∧ pid ≠ id ∧ go!"http://" ++ a ∈ dir pid⌝ -∗
         S5.httpAddrAt a) ∗
       -- the file part of `memberFreshRes`
-      ⌜EtcdVerifyOff⌝ ∗ memberAreasFresh (GF := GF) (memberDataDir name) }}
+      ⌜EtcdVerifyOff (GF := GF)⌝ ∗ memberAreasFresh (GF := GF) (memberDataDir name) }}
     (App (App (App (App (App (App (App
       (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.StartMember))
       (Val #name)) (Val #peer)) (Val #peerAddr)) (Val #client)) (Val #cluster)) (Val #token))

@@ -99,6 +99,7 @@ theorem fsSQ_crash_adequacy (SQ : StepPrem) (Q : OsState → OsState → Prop) (
       receiptBound GF = N →
       threadBound GF = T →
       hG.goose_localGS.goose_go_local_context = σ.goState.goLctx →
+      hG.goose_localGS.goose_env = σ.env →
       ⊢ osInv (L := hG.goose_localGS) -∗
         ([∗map] i ↦ f ∈ (extLocal fsExt σ.world).fs.files,
           osFileStart (L := hG.goose_localGS) i f) -∗
@@ -109,6 +110,7 @@ theorem fsSQ_crash_adequacy (SQ : StepPrem) (Q : OsState → OsState → Prop) (
       receiptBound GF = N →
       threadBound GF = T →
       hG.goose_localGS.goose_go_local_context = σ.goState.goLctx →
+      hG.goose_localGS.goose_env = σ.env →
       ⊢ P hG.goose_localGS -∗ threadTok ={⊤}=∗
         WP e @ Stuckness.NotStuck; ⊤ {{ v, ⌜φ v⌝ }} ∗
         ∀ (L' : GooseLocalGS GF) (V' : Hist), crashed (hC := hG.goose_localGS.goose_crashGS) -∗
@@ -130,13 +132,13 @@ theorem fsSQ_crash_adequacy (SQ : StepPrem) (Q : OsState → OsState → Prop) (
   refine @goose_crash_adequacy fsExts fsExtsInterp (fsExtsSemanticsWithS SQ Q) _
     (fsExtsCrashInterpWithS SQ Q) GF hPre N T e σ g φ hφ ⟨trivial, trivial, trivial⟩ ⟨Hinit, trivial, trivial⟩ P
     ?_ ?_ n κs t2 σ2 b Hsteps Hbound Hthreads Hlive
-  · intro hG HN HT Hlctx
+  · intro hG HN HT Hlctx Henv
     iintro _ Hs Hgs
     imod fs_startS SQ Q hk σ Hinit $$ Hs with ⟨#Hinv, Hfs, Hd⟩
-    iapply Hstart HN HT Hlctx $$ Hinv Hfs Hd Hgs
-  · intro hG HN HT Hlctx
+    iapply Hstart HN HT Hlctx Henv $$ Hinv Hfs Hd Hgs
+  · intro hG HN HT Hlctx Henv
     iintro HP Htok
-    imod Hwp HN HT Hlctx $$ HP Htok with ⟨Hwp, Hcrash⟩
+    imod Hwp HN HT Hlctx Henv $$ HP Htok with ⟨Hwp, Hcrash⟩
     imodintro
     iframe Hwp
     iintro %L' Hcr Hcs Hgs Hlc
@@ -166,6 +168,7 @@ theorem fsSQ_crash_adequacy_below (SQ : StepPrem) (Q : OsState → OsState → P
       receiptBound GF = N →
       threadBound GF = T →
       hG.goose_localGS.goose_go_local_context = σ.goState.goLctx →
+      hG.goose_localGS.goose_env = σ.env →
       ⊢ osInv (L := hG.goose_localGS) -∗
         ([∗map] i ↦ f ∈ (extLocal fsExt σ.world).fs.files,
           osFileStart (L := hG.goose_localGS) i f) -∗
@@ -176,6 +179,7 @@ theorem fsSQ_crash_adequacy_below (SQ : StepPrem) (Q : OsState → OsState → P
       receiptBound GF = N →
       threadBound GF = T →
       hG.goose_localGS.goose_go_local_context = σ.goState.goLctx →
+      hG.goose_localGS.goose_env = σ.env →
       ⊢ P hG.goose_localGS -∗ threadTok ={⊤}=∗
         WP e @ Stuckness.NotStuck; ⊤ {{ v, ⌜φ v⌝ }} ∗
         ∀ (L' : GooseLocalGS GF) (V' : Hist), crashed (hC := hG.goose_localGS.goose_crashGS) -∗
@@ -195,13 +199,13 @@ theorem fsSQ_crash_adequacy_below (SQ : StepPrem) (Q : OsState → OsState → P
   refine @goose_crash_adequacy_below fsExts fsExtsInterp (fsExtsSemanticsWithS SQ Q) _
     (fsExtsCrashInterpWithS SQ Q) GF hPre N T e σ g φ hφ ⟨trivial, trivial, trivial⟩ ⟨Hinit, trivial, trivial⟩ P
     ?_ ?_ n κs t2 σ2 b Hsteps Hbound Hthreads
-  · intro hG HN HT Hlctx
+  · intro hG HN HT Hlctx Henv
     iintro _ Hs Hgs
     imod fs_startS SQ Q hk σ Hinit $$ Hs with ⟨#Hinv, Hfs, Hd⟩
-    iapply Hstart HN HT Hlctx $$ Hinv Hfs Hd Hgs
-  · intro hG HN HT Hlctx
+    iapply Hstart HN HT Hlctx Henv $$ Hinv Hfs Hd Hgs
+  · intro hG HN HT Hlctx Henv
     iintro HP Htok
-    imod Hwp HN HT Hlctx $$ HP Htok with ⟨Hwp, Hcrash⟩
+    imod Hwp HN HT Hlctx Henv $$ HP Htok with ⟨Hwp, Hcrash⟩
     imodintro
     iframe Hwp
     iintro %L' Hcr Hcs Hgs Hlc

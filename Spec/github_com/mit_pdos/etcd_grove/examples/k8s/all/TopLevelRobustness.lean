@@ -112,13 +112,16 @@ def k8s_robust_single_process.spec : Prop :=
       (k8sProgAddrs k₁ k₂))
     (HDs : dataDirsAbsent (k8sProgram k₁ clients ops watchers wops n₁ k₂ n₂)
       (k8sProgDirs k₁ k₂))
-    (HEnv : EtcdVerifyOff)
     (Hprem₁ : ∀ n : Nat, n + 1 ≤ 2 ^ 48 → ∀ hG : HeapGS .hasLC k8sGF,
       ⊢ k8s_etcd3N.premises (GF := k8sGF) (hG := k8sHeapAt hG lctx) (uint.nat k₁) n ids ps ctxs boot)
     (Hprem₂ : ∀ n : Nat, n + 1 ≤ 2 ^ 48 → ∀ hG : HeapGS .hasLC k8sGF,
       ⊢ k8s_compactorN.premises (GF := k8sGF) (hG := k8sHeapAt hG lctx) (uint.nat k₂) n ids' ps'
           ctxs' boot')
     (σ : state) (g : GlobalState) (Hfs : Fs.FsInit (extLocal Fs.fsExt σ.world))
+    -- `ETCD_VERIFY` unset or empty (its value enables no check)
+    (HEnv : σ.env go!"ETCD_VERIFY" = go!"")
+    -- the environment does not set `GRPC_BINARY_LOG_FILTER` (gRPC's binary logging off)
+    (Hbinlog : σ.env go!"GRPC_BINARY_LOG_FILTER" = go!"")
     -- (wal-link P2) the members' WAL areas exist at start and hold no WAL
     (HWal : etcdWalAreasInit (extLocal Fs.fsExt σ.world) (k8sProgDirs k₁ k₂)),
     (crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off") →

@@ -219,7 +219,7 @@ local ghost state (the start's shares are made at the start's heap; what mention
 such heap instead of converted). -/
 abbrev heapAt (Lexts : Exts.LocalGS _ GooseInterp.interps GF) (Lheap : NaHeapGS Loc val GF) (Lgs : GoStateGS GF)
     (Lthr : ThreadGS GF) (Lcr : CrashGS GF) : HeapGS HasLC.hasLC GF :=
-  ⟨hG.goose_globalGS, ⟨Lexts, hG.goose_localGS.goose_go_local_context, Lheap, Lgs, Lthr, Lcr⟩⟩
+  ⟨hG.goose_globalGS, ⟨Lexts, hG.goose_localGS.goose_go_local_context, hG.goose_localGS.goose_env, Lheap, Lgs, Lthr, Lcr⟩⟩
 
 /-- (helper tp) **The arm, at every heap** (`srvArm` from raft's invariant and the report protocol's): pure, so the
 start's share holds it at any machine's heap (the arm's resources are heap-local, so it cannot be converted). -/

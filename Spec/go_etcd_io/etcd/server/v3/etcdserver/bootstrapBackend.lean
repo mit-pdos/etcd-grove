@@ -62,7 +62,7 @@ abbrev bootstrapBackend.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       zapLoggerOk cfg.Logger' ∗
       (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
-      ⌜EtcdVerifyOff⌝ ∗ backend.fileFree (config.backendPathOf cfg.DataDir') ∗
+      ⌜EtcdVerifyOff (GF := GF)⌝ ∗ backend.fileFree (config.backendPathOf cfg.DataDir') ∗
       -- (keepfix (c)) a committed entry's term is not 0: what the hooks need to keep `metaTMR`
       srvTermPos cl }}
     (App (App (Val (@! bootstrapBackend)) (Val #cfg)) (Val #false))

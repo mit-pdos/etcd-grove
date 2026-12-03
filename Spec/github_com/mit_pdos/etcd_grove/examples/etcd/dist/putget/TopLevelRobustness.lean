@@ -108,8 +108,10 @@ def putget_safe.spec : Prop :=
     (σm σc : state) (g : GlobalState) (Hm : MemberFiles σm) (Hc : ClientFiles σc)
     -- the addresses' lengths, those of Go strings (their validity the programs check)
     (Hlp : peer.length + 1 < 2 ^ 63) (Hlc : client.length + 1 < 2 ^ 63)
-    -- `ETCD_VERIFY` off (the deployment's value of the variable enables no check)
-    (HEnv : EtcdVerifyOff),
+    -- `ETCD_VERIFY` unset or empty on the member (its value enables no check)
+    (HEnv : σm.env go!"ETCD_VERIFY" = go!"")
+    -- on every machine, the environment does not set `GRPC_BINARY_LOG_FILTER` (gRPC's binary logging off)
+    (Hbinlog : ∀ σ ∈ [σm, σc], σ.env go!"GRPC_BINARY_LOG_FILTER" = go!""),
     Robust [] (system peer client σm σc) g (threads := putgetThreads) (bound := putgetSteps)
 
 end etcd_putget_dist

@@ -766,17 +766,6 @@ _ALLOC_ANY = _AnyType()
 # `codec`, zero (the registry's mutex and its nil `*Codec`), left to the program: a deployment that
 # registers a codec takes `codecMu`'s mutex and `codecUnset` (half of `codec` at nil) from its boot,
 # as net/rpc's (`Proof/encoding/json/Registry.lean`).
-# (grpc-model, 2026-12-02, #81 G0, decision (i) of 7361614500) grpc's `internal/binarylog`, names only:
-# its two init axioms are INTERIM, retired by #80 (the environment primitive) and binarylog's (d): its
-# `init` proved on the path `GRPC_BINARY_LOG_FILTER` unset, `opaqueInitsOk` narrowed to the four
-# constant `regexp.MustCompile` patterns (R1)
-SPECIAL['google_golang_org.grpc.internal.binarylog'] = dict(
-    opaque_doc_extra=['INTERIM (#81 G0, decision 7361614500): retired by #80 and binarylog (d), which prove',
-                      'all but the four constant `regexp.MustCompile` patterns (`opaqueInitsOk` narrowed to them).'],
-    initfuncs_doc_extra=['INTERIM (#81 G0, decision 7361614500): retired by #80 and binarylog (d) (its `init` proved',
-                         'on the path where the environment does not set `GRPC_BINARY_LOG_FILTER`).'],
-)
-
 SPECIAL['encoding.json'] = dict(
     doc='''Its fact is `True`. Its initializer allocates the codec registry's variables (`codecMu`, `codec`:
 zero) and initializes its imports (`sync`, `io`); a program that registers a codec takes the
@@ -1036,18 +1025,18 @@ newvars_cfg(SPECIAL.setdefault('k8s_io.apimachinery.pkg.api.«meta»', {}), ['er
 # snapshotter, so goose cannot skip it) translated, until then `opaqueInitsOk`
 # (k8s-inits-2, 2026-11-24, #32) and its `init` (`checker.go:50`) translated and proved, until then
 # `initFuncsOk`
-_GETENV_PARSEBOOL = ['wp_apply EtcdGrove.os.Getenv.wp_proof as %_ -', 'try wp_auto',
+_GETENV_PARSEBOOL = ['ihave #Htl := _root_.Perennial.os.testlog_of_isPkgInit $$ {Hd:os}', 'wp_apply EtcdGrove.os.Getenv.wp_linked $$ [$Htl]', 'try wp_auto',
                      'wp_apply EtcdGrove.strconv.ParseBool.wp_proof as %_ %_ -', 'try wp_auto']
 SPECIAL['k8s_io.apiserver.pkg.storage.cacher.consistency'] = dict(
     doc='''Its fact is `True` (its readers, the watch cache's snapshotter and `checkSnapshotResourceVersion`,
 are proved only where they do not reach the load). Its initializer allocates
 `PanicOnCacheInconsistency`, initializes its imports, runs the variable's translated initializer
 (`false`) and its translated `init` (`checker.go:50`), which stores in it whether
-`KUBE_WATCHCACHE_CONSISTENCY_CHECKER` parses as true (`os.Getenv`: the trust-boundary axiom
-`os.Getenv.wp_proof`; `strconv.ParseBool.wp_proof`, proved over Perennial's translation). (Until
+`KUBE_WATCHCACHE_CONSISTENCY_CHECKER` parses as true (`os.Getenv`: its linked proof,
+`os.Getenv.wp_linked`, the environment's value; `strconv.ParseBool.wp_proof`, proved over Perennial's translation). (Until
 2026-11-24 the `init` was names-only, the trust-boundary axiom `initFuncsOk`.)''',
     alloc_types=_ALLOC_ANY,
-    imports=['Proof.os.Getenv', 'Proof.strconv.ParseBool'],
+    imports=['Proof.os.GetenvLinked', 'Proof.os.PkgInit', 'Proof.strconv.ParseBool'],
     before={'$inits': ['try wp_auto']},
     after={'init.«0»': _GETENV_PARSEBOOL},
 )
@@ -2041,12 +2030,12 @@ variables (`informer_metrics.go`: `globalInformerMetricsProvider`, a
 other variables' untranslated initializers, which the trust-boundary axiom `opaqueInitsOk` says run
 without panicking, and the translated ones, and its translated `init` (`mutation_detector.go:35`),
 which stores in `mutationDetectionEnabled` whether `KUBE_CACHE_MUTATION_DETECTOR` parses as true
-(`os.Getenv`: the trust-boundary axiom `os.Getenv.wp_proof`; `strconv.ParseBool.wp_proof`). (Until
+(`os.Getenv`: its linked proof `os.Getenv.wp_linked`; `strconv.ParseBool.wp_proof`). (Until
 2026-11-24 the `init`, translated but in chunks, was the trust-boundary axiom `initFuncsOk`, and
 `mutationDetectionEnabled`'s initializer untranslated.)''',
     alloc_types={'setInformerMetricsProviderOnce': '_root_.Perennial.sync.Once',
                  'globalInformerMetricsProvider': 'GoInterface', 'mutationDetectionEnabled': 'Bool'},
-    imports=['Proof.os.Getenv', 'Proof.strconv.ParseBool'],
+    imports=['Proof.os.GetenvLinked', 'Proof.os.PkgInit', 'Proof.strconv.ParseBool'],
     # (k8s-inits-2, 2026-11-24, #32) the translated `init` (`mutation_detector.go:35`), until then
     # `initFuncsOk` (a translated `init` in chunks kept its axiom)
     after={'init.«0»': _GETENV_PARSEBOOL},
@@ -2119,7 +2108,7 @@ the translated initializers (`errTooMany`, an `errors.New` error; `typeToMessage
 `endpointsMap` (then the registry's mutex is made, with the map empty), `logger.go`'s sets grpc's logger (`grpclog.SetLoggerV2`, translated
 since #81 D6, 2026-12-02: its proof, through the package state), `watcher.go`'s stores in
 `fatalOnDecodeError` whether `KUBE_PANIC_WATCH_DECODE_ERROR` parses as true (`os.Getenv` and
-`strconv.ParseBool`: the trust-boundary axiom `os.Getenv.wp_proof`, and `strconv.ParseBool.wp_proof`, proved
+`strconv.ParseBool`: `os.Getenv`'s linked proof `os.Getenv.wp_linked`, and `strconv.ParseBool.wp_proof`, proved
 over Perennial's translation since 2026-11-20).''',
     pre=['section toLoggerV2',
          'variable [GooseExts] [GooseSemantics] [GooseInterp]',
@@ -2138,7 +2127,7 @@ over Perennial's translation since 2026-11-20).''',
          'end toLoggerV2',
          ''],
     imports=['Perennial.Proof.context.NewErrorString', 'Perennial.Proof.errors.NewVar', 'Perennial.Proof.sync.atomic.Link',
-             'Proof.google_golang_org.grpc.grpclog.SetLoggerV2', 'Proof.os.Getenv',
+             'Proof.google_golang_org.grpc.grpclog.SetLoggerV2', 'Proof.os.GetenvLinked', 'Proof.os.PkgInit',
              'Proof.strconv.ParseBool'],
     vars=['[reg : EtcdGrove.k8s.CompactorRegistry]'],
     table_vars=['[reg : EtcdGrove.k8s.CompactorRegistry]'],
@@ -2183,7 +2172,7 @@ over Perennial's translation since 2026-11-20).''',
                      '    (k8s_io.apiserver.pkg.storage.etcd3.klogWrapper_ne_componentData _)) $$ [Hown] as Hown',
                      '· iframe Hown; try iexact {Hd:google_golang_org.grpc.grpclog}',
                      'try wp_auto'],
-        'init.«2»': ['wp_apply EtcdGrove.os.Getenv.wp_proof as %_ -', 'try wp_auto',
+        'init.«2»': ['ihave #Htl := _root_.Perennial.os.testlog_of_isPkgInit $$ {Hd:os}', 'wp_apply EtcdGrove.os.Getenv.wp_linked $$ [$Htl]', 'try wp_auto',
                      'wp_apply EtcdGrove.strconv.ParseBool.wp_proof as %_ %_ -', 'try wp_auto',
                      'ihave Hfod : _root_.Perennial.sync.atomic.ownBool (GF := GF) (globalAddr fatalOnDecodeError) (DFrac.own 1) false $$ [HfatalOnDecodeError]',
                      '· rw [_root_.Perennial.sync.atomic.ownBool_unseal]',
@@ -4409,6 +4398,48 @@ for _p in ['google_golang_org.grpc', 'google_golang_org.grpc.credentials', 'goog
     _c.setdefault('imports', []).append('Proof.google_golang_org.grpc.grpclog.Component')
     if 'doc' in _c:
         _c['doc'] = _c['doc'].rstrip('.') + '; it ' + _LOGGER_DOC + '.'
+# (grpc-model, 2026-12-02, #81 G0, decision (i) of 7361614500) grpc's `internal/binarylog`, names only, its
+# two init axioms INTERIM; (env80, 2026-12-02, #80 + binarylog (d), decision R1) its initializer translated
+# with its bodies and proved on the path where the environment does not set `GRPC_BINARY_LOG_FILTER`
+# (`hbinlog`, `binlog_fix`): `init` proved, `initFuncsOk` retired, `opaqueInitsOk` narrowed to the four
+# constant `regexp.MustCompile` patterns and the two test-only function values whose types name the
+# untranslated `grpc_binarylog_v1` (Code/google_golang_org/grpc/internal/binarylog.toml)
+SPECIAL['google_golang_org.grpc.internal.binarylog'] = dict(
+    doc='''Its fact is `True`. Its initializer allocates its translated variables, initializes its imports
+(`fmt`, `os`, `grpclog`, `errors`, `regexp`, `strconv`, `strings`), runs its variables' initializers --
+`grpclogLogger = grpclog.Component("binarylog")` (`Component`'s proof), the untranslated ones (the
+trust-boundary axiom `opaqueInitsOk`: the four constant `regexp.MustCompile` patterns, the test-only
+function values `MdToMetadataProto`, `AddrToProto`, and `DefaultSink = &noopSink{}`, whose types name the
+untranslated `grpc_binarylog_v1`), `AllLogger = NewLoggerFromConfigString("*")` -- and its `init` (`binLogger =
+NewLoggerFromConfigString(os.Getenv("GRPC_BINARY_LOG_FILTER"))`), on the path where the process's
+environment does not set the variable (`hbinlog`: `os.Getenv` returns `""`, so no binary logger, `nil`;
+env80, 2026-12-02, #80 + binarylog (d); until then names only, its `init` the trust-boundary axiom
+`initFuncsOk`).''',
+    opaque_doc_extra=['Narrowed (env80, 2026-12-02, #80 + binarylog (d), decision R1 of #81 7361614500) to the four',
+                      'constant `regexp.MustCompile` patterns (`env_config.go`: `longMethodConfigRegexp`,',
+                      '`headerConfigRegexp`, `messageConfigRegexp`, `headerMessageConfigRegexp`; Go compiles them at',
+                      'every start of a program importing grpc, whatever its environment), the two test-only',
+                      'function values `MdToMetadataProto = mdToMetadataProto`, `AddrToProto = addrToProto`',
+                      '(`binarylog_testutil.go`) and `DefaultSink = &noopSink{}` (`sink.go`), whose types name',
+                      '`binarylog/grpc_binarylog_v1`\'s messages, a protobuf package not translated (each a',
+                      'function value or an allocation of an empty struct: it cannot panic).'],
+    alloc_types={'grpclogLogger': 'GoInterface', 'binLogger': 'GoInterface', 'AllLogger': 'GoInterface'},
+    imports=['Proof.google_golang_org.grpc.grpclog.Component', 'Proof.os.GetenvLinked', 'Proof.os.PkgInit',
+             'Proof.google_golang_org.grpc.internal.binarylog.NewLoggerFromConfigStringLinked'],
+    before={'grpclogLogger': logger_steps(),
+            'AllLogger': ['try wp_auto',
+                          'wp_apply (EtcdGrove.binarylog.NewLoggerFromConfigString.wp_linked go!"*" (Or.inr rfl)) $$ [] as %lAll -',
+                          '· iexact {Hd:strings}',
+                          'try wp_auto']},
+    after={'init.«0»': ['ihave #Htl := _root_.Perennial.os.testlog_of_isPkgInit $$ {Hd:os}',
+                        'wp_apply EtcdGrove.os.Getenv.wp_linked $$ [$Htl]',
+                        'rw [hbinlog]',
+                        'try wp_auto',
+                        'wp_apply (EtcdGrove.binarylog.NewLoggerFromConfigString.wp_linked go!"" (Or.inl rfl)) $$ [] as %lNil -',
+                        '· iexact {Hd:strings}',
+                        'try wp_auto']},
+)
+
 SPECIAL['google_golang_org.grpc.credentials']['doc'] = '''Its fact is `True`. Its initializer initializes its
 imports, allocates `logger` and ''' + _LOGGER_DOC + '.'
 SPECIAL['google_golang_org.grpc.balancer']['doc'] = '''Its fact is `True`. Its initializer initializes its
@@ -5210,6 +5241,25 @@ def slice_lit_steps(x):
             'try wp_auto']
 
 
+# (env80, 2026-12-02, #80 + binarylog (d)) `regexp` (Code/regexp.toml): names only but its initializer, with
+# its bodies (binarylog imports it): zero variables, slice and array literals of constants, and `init`'s loop
+# over `specialBytes` (`EtcdGrove.regexp.wp_init_specialBytes`, Proof/regexp/SpecialBytes.lean)
+SPECIAL['regexp'] = dict(
+    doc='''Its fact is `True`. Its initializer allocates its variables, initializes `sync`, runs its variables'
+translated initializers (slice literals of constants: `noRune`, `noNext`, `anyRuneNotNL`, `anyRune`; the array
+literal `matchSize`; the others zero) and its translated `init`, which sets the bits of `specialBytes` for
+`QuoteMeta`'s special characters (`Proof/regexp/SpecialBytes.lean`) (env80, 2026-12-02: binarylog imports it).''',
+    alloc_types={'specialBytes': 'GoArray w8 16', 'matchPool': 'GoArray _root_.Perennial.sync.Pool 5',
+                 'matchSize': 'GoArray w64 5', 'anyRune': 'GoSlice', 'anyRuneNotNL': 'GoSlice',
+                 'noNext': 'GoSlice', 'noRune': 'GoSlice', 'arrayNoInts': 'GoArray w64 0',
+                 'onePassPool': '_root_.Perennial.sync.Pool', 'bitStatePool': '_root_.Perennial.sync.Pool'},
+    imports=['Proof.regexp.SpecialBytes'],
+    before={x: slice_lit_steps(x) for x in ['noRune', 'noNext', 'anyRuneNotNL', 'anyRune']} | {
+        'matchSize': ['try wp_auto']},
+    initfn_apply={'init.«0»': ['wp_apply (EtcdGrove.regexp.wp_init_specialBytes _) $$ HspecialBytes as ⟨%sb, HspecialBytes⟩',
+                               'try wp_auto']},
+)
+
 _G = SPECIAL['google_golang_org.grpc']
 _G['doc'] = _G['doc'].rstrip('.') + """. Since the grpc model's whole package is translated with its
 bodies (grpc-model, 2026-12-02, #81 G0), it also runs the translated initializers of its other
@@ -5858,11 +5908,47 @@ def rand_fips_fix(p, txt):
     return txt
 
 
+# (env80, 2026-12-02, #80 + binarylog (d)) grpc's `internal/binarylog` initializer is proved on the path
+# where the process's environment does not set `GRPC_BINARY_LOG_FILTER` (`init` reads it: the empty value
+# configures no binary logger); a generated file whose package's closure holds binarylog: its
+# initialization theorems (`wp_initialize'`, `_lb`, `_res`) take that condition, over the process's
+# environment (`goEnv`, its machine's `state.env`), as the explicit hypothesis `hbinlog` (after `hfips`
+# when both are taken) and pass it on, as `rand_fips_fix` does `hfips`. The statements' premise
+# `σ.env go!"GRPC_BINARY_LOG_FILTER" = go!""` gives it, through the adequacy theorems' `goose_env = σ.env`.
+BINLOG_PKG = 'google_golang_org.grpc.internal.binarylog'
+BINLOG_COND = 'goEnv (GF := GF) go!"GRPC_BINARY_LOG_FILTER" = go!""'
+BINLOG_THMS = []  # hand-written `wp_initialize'`s taking `hbinlog`
+
+
+def binlog_fix(p, txt):
+    """`txt` (a generated file of `p`) with the hypothesis `hbinlog` when `p`'s closure holds
+    `internal/binarylog` (`BINLOG_PKG`)."""
+    if p not in inv or BINLOG_PKG not in closure(p):
+        return txt
+    if 'variable (hbinlog :' not in txt and '(hbinlog :' not in txt:
+        txt, k = re.subn(r"(?m)^(theorem wp_initialize'(?:_lb|_res)?(?: \[[^\]]*\])*(?:\n    \(hfips : [^\n]*\))?)(\n    | )(?=\(get_is_pkg_init)",
+                         lambda m: m.group(1) + f'\n    (hbinlog : {BINLOG_COND})\n    ', txt)
+        if not k:
+            return txt
+    # the calls of the initialization theorems of the packages whose closure holds binarylog
+    def call(m):
+        q, suf, hf = m.group(1), m.group(2), m.group(3) or ''
+        if q not in BINLOG_THMS and (q not in inv or BINLOG_PKG not in closure(q)):
+            return m.group(0)
+        return f"_root_.Perennial.{q}.wp_initialize'{suf} {hf}hbinlog _ "
+    txt = re.sub(r"_root_\.Perennial\.([\w.]+)\.wp_initialize'(_lb|_res|) (hfips )?_ ", call, txt)
+    txt = re.sub(r"\((_root_\.Perennial\.([\w.]+)\.wp_initialize'(?:_lb|_res|)) hfips\) _ ",
+                 lambda m: m.group(0) if (m.group(2) not in BINLOG_THMS and (m.group(2) not in inv or BINLOG_PKG not in closure(m.group(2))))
+                 else f"({m.group(1)} hfips hbinlog) _ ", txt)
+    txt = re.sub(r"\((wp_initialize'(?:_res|_lb)?) (hfips )?get_is_pkg_init", lambda m: f"({m.group(1)} {m.group(2) or ''}hbinlog get_is_pkg_init", txt)
+    return txt
+
+
 def gen(p, cfg=None):
     """`_gen`'s files, each that names a non-Perennial external initializer importing the tree's
     registrations (`EXT_LOCAL_MOD`) beside the shared ones."""
     _EXT_CALL.clear()
-    outs = [(path, rand_fips_fix(p, txt)) for path, txt in _gen(p, cfg)]
+    outs = [(path, binlog_fix(p, rand_fips_fix(p, txt))) for path, txt in _gen(p, cfg)]
     base = 'public import Proof.runtime.PkgInitExt\n'
     res = []
     for path, txt in outs:
@@ -7250,10 +7336,13 @@ def part_hyp_fix(root, path, txt, need):
                                   f"(_root_.Perennial.{q}.wp_initialize' hfips) _ ")
                 txt = txt.replace("(wp_initialize'_lb get_is_pkg_init Hinit)",
                                   "(wp_initialize'_lb hfips get_is_pkg_init Hinit)")
+                # (env80) after `binlog_fix`'s `hbinlog`: `hfips` comes first
+                txt = txt.replace("(wp_initialize'_lb hbinlog get_is_pkg_init Hinit)",
+                                  "(wp_initialize'_lb hfips hbinlog get_is_pkg_init Hinit)")
                 # the part's packages whose closure holds `q`: their `wp_initialize'_lb` takes `hfips`
-                txt = re.sub(r"_root_\.Perennial\.([\w.]+)\.wp_initialize'_lb _ ",
+                txt = re.sub(r"_root_\.Perennial\.([\w.]+)\.wp_initialize'_lb (hbinlog )?_ ",
                              lambda m: m.group(0) if q not in need.get(dirof(m.group(1)), [])
-                             else f"_root_.Perennial.{m.group(1)}.wp_initialize'_lb hfips _ ", txt)
+                             else f"_root_.Perennial.{m.group(1)}.wp_initialize'_lb hfips {m.group(2) or ''}_ ", txt)
         elif q in DSV_PREMISE_INITS:
             txt = re.sub(r'(?m)^(variable \[sem : go\.Semantics\].*)$',
                          lambda m: m.group(1) + f'\nvariable [_root_.Perennial.{q}.InitHyp GF]', txt)

@@ -124,8 +124,10 @@ def k8s_robust_nocrash.spec : Prop :=
       ∀ p ∈ d.cluster.members.zip σs, etcd_dist.ServerStart p.1 p.2)
     (Hσo : σo.length = orchCount ∧ ∀ σ ∈ σo, etcd_dist.ClientStart σ)
     (Hσn : σn.length = d.nodeCount ∧ ∀ σ ∈ σn, etcd_dist.ClientStart σ)
-    -- `ETCD_VERIFY` off (the deployment's value of the variable enables no check)
-    (HEnv : EtcdVerifyOff)
+    -- `ETCD_VERIFY` unset or empty on every member (its value enables no check)
+    (HEnv : ∀ σ ∈ σs, σ.env go!"ETCD_VERIFY" = go!"")
+    -- on every machine, the environment does not set `GRPC_BINARY_LOG_FILTER` (gRPC's binary logging off)
+    (Hbinlog : ∀ σ ∈ σs ++ σo ++ σn, σ.env go!"GRPC_BINARY_LOG_FILTER" = go!"")
     -- the run's `fips140` GODEBUG setting unset or off (raft's `crypto/rand` initializer; `crypto/sha1`, with which the programs' checks of the
     -- deployment compute the member ids, panics in `fips140=only`)
     (Hfips : crypto.fips140.godebugFips140 = go!"" ∨

@@ -48,6 +48,8 @@ def grpcdriver_robust.spec : Prop :=
     [go.BasicIntoValInj]
     (σs σc : state) (g : GlobalState),
     DistDeploy grpcAddrs (system σs σc) g →
+    -- on every machine, the environment does not set `GRPC_BINARY_LOG_FILTER` (gRPC's binary logging off)
+    (∀ m ∈ system σs σc, m.2.env go!"GRPC_BINARY_LOG_FILTER" = go!"") →
     Robustness.Robust [] (system σs σc) g grpcThreads grpcSteps
 
 end github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver

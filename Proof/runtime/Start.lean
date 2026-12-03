@@ -223,7 +223,10 @@ execution; the satisfiability argument of the file header carries over (rights r
 `goose_adequacy_below`, a theorem). The previous statement is `goose_adequacy_start_all`.
 (2026-11-25) Without its `ETCD_VERIFY` part (the premise `hEnv : verifyEnvOff e` and `envVerifyOff`
 in `startRights`): the previous axiom with both read as `True`, so it claims nothing about the
-environment. -/
+environment. (env80, 2026-12-02, Perennial `3d7ac3016`) The WP proof is also given the process's environment,
+`hG.goose_localGS.goose_env = σ.env`, as Perennial's `goose_adequacy_below` gives it since the process
+environment (`state.env`): the satisfiability argument is unchanged (rights read as `True`, it is
+`goose_adequacy_below`). -/
 axiom goose_adequacy_start [hPre : GooseGpreS GF] (N T : Nat)
     (e : Expr) (σ : state) (g : GlobalState) (φ : val → Prop) (hφ : ∀ p, ¬ φ (PanicV p))
     (Hinitg : extsInitgP g.globalWorld) (Hinit : extsInitP σ.world g.globalWorld)
@@ -235,6 +238,7 @@ axiom goose_adequacy_start [hPre : GooseGpreS GF] (N T : Nat)
       receiptBound GF = N →
       threadBound GF = T →
       hG.goose_localGS.goose_go_local_context = σ.goState.goLctx →
+      hG.goose_localGS.goose_env = σ.env →
       ⊢ extsGlobalStart (GF := GF) g.globalWorld -∗
         extsLocalStart (GF := GF) σ.world -∗
         ownGoState σ.goState.packageState -∗ threadTok -∗ startRights (GF := GF) As Ds ={⊤}=∗
@@ -258,6 +262,7 @@ theorem goose_adequacy_start_all [hPre : GooseGpreS GF] (N T : Nat)
       receiptBound GF = N →
       threadBound GF = T →
       hG.goose_localGS.goose_go_local_context = σ.goState.goLctx →
+      hG.goose_localGS.goose_env = σ.env →
       ⊢ extsGlobalStart (GF := GF) g.globalWorld -∗
         extsLocalStart (GF := GF) σ.world -∗
         ownGoState σ.goState.packageState -∗ threadTok -∗ startRights (GF := GF) As Ds ={⊤}=∗

@@ -54,13 +54,19 @@ theorem kvDeployment_scope : KvOnly kvDeployment ∧ kvDeployment.cfg.auth = fal
   rfl
 
 theorem etcd_kv_safe_nocrash.premisesSat :
-    premise_sat% etcd_kv_safe_nocrash.spec without [Henv, HEnv, Hfips] := by
+    premise_sat% etcd_kv_safe_nocrash.spec without [Henv, Hfips] := by
   intros
   refine ⟨kvDeployment, kvDeployment_scope, etcd_putget_dist.pgBoot, bootFacts_witness kvDeployment rfl rfl,
     [witnessMemberσ], [witnessClientσ], [witnessClientσ],
     ⟨((), (), (default : Net.NetGlobal), ((), ())), ∅⟩,
     ⟨rfl, fun p hp => ?_⟩, ⟨rfl, fun σ hσ => ?_⟩,
-    ⟨rfl, fun σ hσ => ?_⟩, ?_, by exts_init, ?_⟩
+    ⟨rfl, fun σ hσ => ?_⟩,
+    -- (env80) `HEnv` and `Hbinlog`: every state of the witness is a `freshState`, whose environment is empty
+    fun σ hσ => by simp only [List.mem_singleton] at hσ; subst hσ; rfl,
+    fun σ hσ => by
+      simp only [List.mem_append, List.mem_singleton] at hσ
+      rcases hσ with (h | h) | h <;> (subst h; rfl),
+    ?_, by exts_init, ?_⟩
   · simp only [kvDeployment, List.zip_cons_cons, List.zip_nil_right, List.mem_cons,
       List.not_mem_nil, or_false] at hp
     subst hp

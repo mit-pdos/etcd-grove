@@ -569,6 +569,12 @@ instance compress_gzip_is_pkg_init_inst : IsPkgInit (IProp GF) pkg_id.compress.g
 instance compress_gzip_get_is_pkg_init_wf_inst :
     GetIsPkgInitWf (IProp GF) pkg_id.compress.gzip :=
   build_get_is_pkg_init_wf
+-- (env80, 2026-12-02) `regexp`, names only but its initializer (binarylog imports it)
+instance regexp_is_pkg_init_inst : IsPkgInit (IProp GF) pkg_id.regexp :=
+  define_is_pkg_init iprop(True)
+instance regexp_get_is_pkg_init_wf_inst :
+    GetIsPkgInitWf (IProp GF) pkg_id.regexp :=
+  build_get_is_pkg_init_wf
 namespace google_golang_org.grpc.backoff
 
 /-- **`backoff`'s package fact** (grpc-model, 2026-12-02, #81 G0): `DefaultConfig` holds its literal for

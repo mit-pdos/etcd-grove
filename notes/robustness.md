@@ -17,6 +17,16 @@ establishes about exactly those runs. First user: `examples/raft/kvraft`. Branch
 | scheduling | the OS | any interleaving (a machine started late is one not scheduled before) |
 | what is checked | the driver's (kvraft: porcupine on the clients' history, convergence, the final whole-cluster crash) | no thread of any machine stuck or with a top-level panic; so whatever a program checks before panicking |
 
+**The environment across restarts** (env80, 2026-12-02, Perennial `3d7ac3016`): each machine's local state has
+its process environment (`state.env`, read by `os.Getenv` through the step `GetEnv`), and `Robust` assumes
+that a restart relaunches the machine's program with the environment it was launched with (Perennial's
+`Crash.env : σ'.env = σ.env`, a trusted assumption about the deployment, not a property of Go). The
+statements' environment premises (`ETCD_VERIFY`, `GRPC_BINARY_LOG_FILTER` empty) are on the machines' initial
+states and hold of every generation by it. The harness passes the same `r.cmd.Env` to every start
+(`examples/lib/robust/run.go:153`), but `Proc.Start` (`proc.go:31`, `root.go:78`) appends it to the harness's
+own `os.Environ()`, read again at each start: the harness should snapshot the environment once per run, so
+that a restart cannot see a change of the harness's own environment (not done yet).
+
 ## The Lean statement (`Robustness/Statement.lean`)
 
 One trusted definition (2026-11-17, the user's: "if you run machines running code [e1, ..., en] on

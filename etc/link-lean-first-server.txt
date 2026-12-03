@@ -5,7 +5,9 @@
 # verify.Verify calls (proved, etcdstorage 2026-11-20).
 binary_bigEndian__Uint64:
 binary_bigEndian__PutUint64:
-os_Getenv:
+os_Getenv: syscall_Getenv
+syscall_Getenv: syscall_envGet =_root_.Perennial.internal.gomodel.wp_Choose
+syscall_envGet:
 strings_ToLower:
 verify_IsVerificationEnabled: os_Getenv strings_ToLower
 verify_Verify: verify_IsVerificationEnabled

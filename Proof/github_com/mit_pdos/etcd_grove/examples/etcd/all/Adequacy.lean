@@ -128,9 +128,10 @@ theorem etcd_adequate_of [lctx : GoLocalContext] [sem : go.Semantics]
     -- the program's addresses, data directories and environment
     (HAs : addrsUnclaimed (etcdProgram k₅) (etcdProgAddrs k₅))
     (HDs : dataDirsAbsent (etcdProgram k₅) (etcdProgDirs k₅))
-    (HEnv : EtcdVerifyOff) (Hfips : crypto.fips140.GodebugFips140Off)
+    (Hfips : crypto.fips140.GodebugFips140Off)
     (n : Nat)
     (σ : state) (g : GlobalState) (Hg : extsInitGlobal g)
+    (HEnv : σ.env go!"ETCD_VERIFY" = go!"") (Hbinlog : σ.env go!"GRPC_BINARY_LOG_FILTER" = go!"")
     (Hfs : Fs.FsInit (extLocal Fs.fsExt σ.world))
     (HWal : etcdWalAreasInit (extLocal Fs.fsExt σ.world) (etcdProgDirs k₅))
     (Hlctx : σ.goState.goLctx = lctx) (Hinit : IsInit σ) (Hthreads : σ.threads = 1)
@@ -161,11 +162,12 @@ theorem etcd_adequate_of [lctx : GoLocalContext] [sem : go.Semantics]
       (etcd_all.etcdAddrs_perm _) (etcd_all.etcdDirs_perm _)
       σ g ⟨trivial, trivial, Hg.2.2.1, trivial, trivial⟩ ⟨trivial, Hfs, trivial, trivial, trivial⟩ Hlctx Hinit Hthreads
       github_com.mit_pdos.etcd_grove.examples.etcd.all.regQs etcd_regQsOk HAs HDs
-      (2 ^ 28) n κs t2 σ2 Hsteps' fun hG HN HT => ?_
+      (2 ^ 28) n κs t2 σ2 Hsteps' fun hG HN HT HE => ?_
     intro _
     letI : HeapGS .hasLC etcdGF := etcdHeapAt hG lctx
     unfold progOk
-    refine ⟨_, _, github_com.mit_pdos.etcd_grove.examples.etcd.all.wp_initialize' Hfips _
+    refine ⟨_, _, github_com.mit_pdos.etcd_grove.examples.etcd.all.wp_initialize' Hfips
+      ((congrFun HE _).trans Hbinlog) _
       github_com.mit_pdos.etcd_grove.examples.etcd.all.getIsPkgInit_wf, ?_⟩
     haveI : ThreadBoundLe etcdGF (2 ^ 28) := ⟨by rw [HT]; word⟩
     haveI : ThreadBoundLe etcdGF (2 ^ 29) := ⟨by rw [HT]; word⟩
@@ -209,11 +211,12 @@ theorem etcd_adequate_of [lctx : GoLocalContext] [sem : go.Semantics]
       σ g ⟨trivial, trivial, Hg.2.2.1, trivial, trivial⟩ ⟨trivial, Hfs, trivial, trivial, trivial⟩ Hlctx Hinit Hthreads
       github_com.mit_pdos.etcd_grove.examples.etcd.all.regQs etcd_regQsOk
       (fun a ha => by cases ha) ⟨fun d hd => (by cases hd), List.Pairwise.nil⟩
-      (2 ^ 28) n κs t2 σ2 Hsteps' fun hG HN HT => ?_
+      (2 ^ 28) n κs t2 σ2 Hsteps' fun hG HN HT HE => ?_
     intro _
     letI : HeapGS .hasLC etcdGF := etcdHeapAt hG lctx
     unfold progOk
-    refine ⟨_, _, github_com.mit_pdos.etcd_grove.examples.etcd.all.wp_initialize' Hfips _
+    refine ⟨_, _, github_com.mit_pdos.etcd_grove.examples.etcd.all.wp_initialize' Hfips
+      ((congrFun HE _).trans Hbinlog) _
       github_com.mit_pdos.etcd_grove.examples.etcd.all.getIsPkgInit_wf, ?_⟩
     haveI : ThreadBoundLe etcdGF (2 ^ 28) := ⟨by rw [HT]; word⟩
     haveI : ThreadBoundLe etcdGF (2 ^ 29) := ⟨by rw [HT]; word⟩

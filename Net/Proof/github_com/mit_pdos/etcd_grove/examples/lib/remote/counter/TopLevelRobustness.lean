@@ -138,10 +138,10 @@ theorem counter_remote_robust : counter_remote_robust.spec := by
   isplitr
   · ipureintro
     intro i m hm hG hGG hctx
-    obtain ⟨G', ⟨Lexts, Llctx, Lheap, Lgs, Lthr, Lcr⟩⟩ := hG
+    obtain ⟨G', ⟨Lexts, Llctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩ := hG
     dsimp only at hGG hctx
     subst hGG hctx
-    letI hG : HeapGS .hasLC remoteGF := ⟨G', ⟨Lexts, Llctx, Lheap, Lgs, Lthr, Lcr⟩⟩
+    letI hG : HeapGS .hasLC remoteGF := ⟨G', ⟨Lexts, Llctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩
     match i, hm with
     | 0, hm =>
       cases hm
