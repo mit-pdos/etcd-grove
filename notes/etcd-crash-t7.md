@@ -1111,3 +1111,13 @@ the decision; B4 (packet §5) decides the producer.
   Note: lean has since reworked the crash tree (`ClusterStartCC`, `MemberBootHolds`, `MemberKeepSlot`, ...): expect
   conflicts in `dist/crash/`.
 - **Next**: the S6 merge when it is on lean (above); then T7-M2's WIP sorries.
+
+## GC-1 (2026-12-03, agent GC-1 of etcd-grove-03): Go at `i < bootLen`: no bug; what CS-26 (2)'s contract case must say
+
+Read at the etcd pin `18ab647b0` (no test run). Restarting with the backend's consistent index `i < bootLen` (WAL commit ≥ bootLen) cannot panic or `Fatal`, and the replay ends in the crash-free membership. No issues/ file.
+- **Right after `Recover`, and when `NewServer` returns:** `members` = `mb` = the first `i` boot ConfChanges' members (the backend's `members` bucket; may be empty or lack the local member), `removed` = ∅, `version` = nil, `downgradeInfo` = nil; the transport's peers = `mb` minus self, no remotes.
+- **Raft is NOT unchanged** (correcting CS-26's "raft side unchanged"): `bootstrap.go:107-118` replaces the snapshot's ConfState with `buildConfStateFromV3store(be)` (`:132-153`), the voters of `mb`, at snapshot index 0 or a WAL snapshot index ≤ `i` (a larger one is refused, `:495-503`); `RestartNode` starts with that config, so entries `1..commit` are replayed. `ep.confState` = that ConfState.
+- **Replay:** entries ≤ `i`: `shouldApplyV3` false (`server.go:1936-1942`), validation skipped (`cluster.go:306-309`), raft's `ApplyConfChange` skipped (`server.go:2056-2058`), `AddMember` a logged no-op (`cluster.go:416-424`). Entries `i+1..bootLen`: validated against the backend (accepts: not removed, not present, distinct URLs), raft adds the voter, `AddMember` writes the backend and memory together (`cluster.go:402-415`), `transport.AddPeer`.
+- **Nil-safe reads of a missing local member:** `Member(id)` nil (`cluster.go:134-138`), `IsLocalMemberLearner` false (`:786-796`), `waitLeader` loops (`v3_server.go:818-831`); `MustDetectDowngrade` panics only for `cv ≠ nil` (`version/downgrade.go:42-55`); `adjustTicks` may fast-forward as for one node (harmless: the campaign gate holds).
+- **Atomicity:** `ci = k` and member `k` move under the batch tx lock (`LockInsideApply`, hook set at `server.go:415`), so the backend's members are exactly those of its `ci`.
+So the `mb ⊆ memBoot` generalization must also cover raft's restart config (voters of `mb`) and the replay of the boot entries through raft's `ApplyConfChange`, not only the server's membership and transport.
