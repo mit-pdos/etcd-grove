@@ -10,6 +10,7 @@ variable).
 module
 
 public import Proof.go_etcd_io.etcd.cache.v3.Base
+public import Perennial.Proof.context.Link
 public import Perennial.Proof.errors.Link
 public import Perennial.Proof.fmt.Link
 public import Proof.google_golang_org.grpc.codes.Init

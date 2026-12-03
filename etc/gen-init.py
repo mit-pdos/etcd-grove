@@ -4318,7 +4318,8 @@ is a `sync.Pool` of owned `*buffer`s, whose `New` (`new(buffer)`) needs nothing.
 the translated initializers of the first and the third (grpc-mem, 2026-11-26: a slice literal of the exponents
 `8, 12, 14, 15, 20`; a `sync.Pool` literal of a function literal) and its translated `init` function
 (`buffer_pool.go:52`), which builds the default pool (`NewBinaryTieredBufferPool`, proved over `internal/mem`'s
-translation: no error, every exponent being at most `62`, so no panic), stores it in `defaultBufferPool`
+translation: no error, every exponent being at most `62`, so no panic; a pool serving sizes up to `fallbackMax`,
+its fallback's `SimpleBufferPool.Get` being proved, 2026-12-03), stores it in `defaultBufferPool`
 and stores a closure in `internal.SetDefaultBufferPool`, through `internal`'s invariants
 (`grpc/internal/Hooks.lean`).''',
     alloc_types={'defaultBufferPoolSizeExponents': 'GoSlice', 'defaultBufferPool': 'GoInterface',
@@ -4338,6 +4339,7 @@ and stores a closure in `internal.SetDefaultBufferPool`, through `internal`'s in
              'Proof.google_golang_org.grpc.internal.mem.sizedBufferPool__Get',
              'Proof.google_golang_org.grpc.internal.mem.sizedBufferPool__Put',
              'Proof.google_golang_org.grpc.internal.mem.SimpleBufferPool__Put',
+             'Proof.google_golang_org.grpc.internal.mem.SimpleBufferPool__Get',
              'Proof.google_golang_org.grpc.internal.mem.BinaryTieredBufferPool__Get',
              'Proof.google_golang_org.grpc.internal.mem.BinaryTieredBufferPool__poolForGet',
              'Proof.google_golang_org.grpc.internal.mem.BinaryTieredBufferPool__Put',
@@ -4345,8 +4347,9 @@ and stores a closure in `internal.SetDefaultBufferPool`, through `internal`'s in
              'Proof.google_golang_org.grpc.internal.mem.NopBufferPool__Get',
              'Proof.google_golang_org.grpc.internal.mem.NopBufferPool__Put', 'Perennial.Proof.slices.Link'],
     after={'init.«0»': ['try wp_auto',
-                        f'wp_apply {_GMEM_POOL} _ [W8 8, W8 12, W8 14, W8 15, W8 20] (-1) (by decide) (by decide)'
-                        ' (Or.inl (Int.le_refl _)) $$ [SExp] as %lpool -',
+                        f'wp_apply {_GMEM_POOL} _ [W8 8, W8 12, W8 14, W8 15, W8 20] EtcdGrove.grpc.internal.mem.fallbackMax'
+                        ' (by decide) (by decide) (Or.inr ⟨Int.le_refl _,'
+                        ' EtcdGrove.grpc.internal.mem.SimpleBufferPool__Get.wp_proof⟩) $$ [SExp] as %lpool -',
                         '· iframe SExp; try iexact {Hd:google_golang_org.grpc.internal.mem}',
                         'try wp_auto'] + hook_fact_steps() + hook_store_steps(['SetDefaultBufferPool'])},
     # (grpc-mem, 2026-12-03) the fact: `bufferObjectPool`'s `isPool`, its `New` returning an owned `*buffer`

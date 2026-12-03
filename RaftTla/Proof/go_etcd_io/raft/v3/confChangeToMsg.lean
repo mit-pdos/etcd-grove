@@ -37,10 +37,10 @@ theorem confChangeToMsg.wp_proof
     (wp_MessageType_Enum : raftpb.MessageType.Enum.spec (GF := GF) (hG := hG))
     (wp_EntryType_Enum : raftpb.EntryType.Enum.spec (GF := GF) (hG := hG)) :
     confChangeToMsg.spec (GF := GF) (hG := hG) := by
-  intro c oc dq sz
+  intro c oc dq sz hsz48
   wp_start as ⟨Hc, %Hsz⟩
   wp_auto
-  wp_apply wp_raftpb_MarshalConfChange $$ [$Hc] as %data %bs ⟨Hc, Hdata, %Hbs, %Hlen⟩
+  wp_apply (wp_raftpb_MarshalConfChange c oc dq hsz48) $$ [$Hc] as %data %bs ⟨Hc, Hdata, %Hbs, %Hlen⟩
   -- (out_size C3, P5) the encoding within `entBytesMax` when sized: `ccLenMax_le`
   have Hbl : sz = true → (ccEntryM (oc.map ConfChangeIC.model) bs).Data'.length ≤ entBytesMax := by
     intro hs

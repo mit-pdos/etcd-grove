@@ -260,6 +260,21 @@ theorem walReopened_base (a : WalA GF) (inj : go.BasicIntoValInj) (id cid : w64)
   · ipureintro
     exact walFilesFacts_base_read hf.1 hf.2.2.2.2.2
 
+/-- (bootstrap restart S6, 2026-12-03, P4: `notes/bootstrap-restart-s6.md`) **`bootstrapWALFromSnapshot` does not return
+at a pair other than `σ`'s base**: its post's `walReopened … s σr` (`openWALFromSnapshot`'s) gives `σ.base = s`
+(`walReopened_base`). The torn arm's end: after a revival at a pair `s ≠ basePair σ` (`bootstrapBackend.specRestartT`'s
+torn case), `openWALFromSnapshot`'s `ReadAll` fails on the torn incarnation and it `Fatal`s, so the restart's core
+(`bootstrap.specRestartBranchAt`'s step 16) reaches `False` there. -/
+theorem bootstrapWALFromSnapshot.torn_false (a : WalA GF) (inj : go.BasicIntoValInj) (id cid : w64) (w : Loc)
+    (σ : StorContents) (Hs : WalHist) (s : w64 × w64) (σr : StorContents) (hs : s ≠ basePair σ) :
+    walReopened a inj id cid w σ Hs s σr ⊢ False := by
+  iintro H
+  ihave ⟨-, %hb⟩ := walReopened_base a inj id cid w σ Hs s σr $$ H
+  exfalso
+  apply hs
+  obtain ⟨s1, s2⟩ := s
+  simp only [basePair, hb]
+
 end reopened
 
 end defs

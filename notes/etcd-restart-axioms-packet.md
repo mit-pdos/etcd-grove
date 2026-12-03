@@ -199,6 +199,14 @@ snap] J` at the same `jd`: `bootFs.memberDir`'s `dirFresh (DataDir/member)` (the
 post) has roots and inode of its own, so `bootstrap`'s proof cannot tie the `TouchDirAll` posts to `jd` without
 `dirFresh` at `a.R`/`jd` too. So `srvKeepRow` (step 5, `srvKeepRowP_row`) and `specArmF` are not derived yet.
 
+**W1 in `etcdCQ` vs T1 (decided 2026-12-03).** `etcdCQ` became `BoltCrashDb ∧ WalFs.W1 walCodec` (commit
+2493ac3540; Frans approved the exact text). T1's approval (#50, 7247025472) had asked for one short definition
+saying exactly "no accidental CRC-32C collision on a torn WAL frame"; W1 is broader (it also excludes the
+unannounced zero tail and non-encoder writes; 03's summary #50 7382390412). Upamanyu's decision (via
+coordinator-E, #50 7385186410): Frans's approval of W1 as is stands, superseding T1's condition; `etcd-crash-p4`
+lands whole. Recorded in W1's header (`storage/wal/W1.lean`). Kept open as a later tightening: a CRC-only
+restatement of W1 (`notes/axiom-review/w1-etcdfssem.md`).
+
 ## 4. Recommendation
 
 **Route (c): no Go change now.** P4 (`member_crash_boot`) is proved over today's program from `specG_distK` (fixed, at

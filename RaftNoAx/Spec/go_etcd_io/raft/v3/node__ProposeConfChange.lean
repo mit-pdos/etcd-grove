@@ -1,4 +1,4 @@
--- The copy for the part `RaftNoAx/` of `Spec/go_etcd_io/raft/v3/node__ProposeConfChange.lean` (etc/copy-part.py; rerun it, do not edit).
+-- RaftNoAx's own since 2026-12-03 (#37 S5): the main tree's `Spec/go_etcd_io/raft/v3/node__ProposeConfChange.lean` with the conf change's size premise `ccSize cc < 2^48` (the axiom `proto.MarshalConfChangeV2` retired); here `raftpb.MarshalConfChangeV2` is proved code that needs none, and kvraft's `confLaw` could not supply it (notes/decisions.md).
 /- Lean-first (no Rocq counterpart).
 
 ## `node.ProposeConfChange`

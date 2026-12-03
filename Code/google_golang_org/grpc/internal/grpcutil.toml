@@ -2,8 +2,9 @@
 # attempt's `createHeaderFields` calls: `RegisteredCompressors`, `IsCompressorNameRegistered` (over
 # the variable `RegisteredCompressorNames`, no initializer: `nil` unless a compressor is registered,
 # which the model leaves outside: `models/README.md`), `ContentType`, `EncodeDuration` (with `div`).
+# (grpc-s0, 2026-12-03, #81 group S stage 0) `ContentSubtype` (the server transport's `operateHeaders`), over `strings.HasPrefix`.
 translate = ["!*", "RegisteredCompressorNames", "IsCompressorNameRegistered", "RegisteredCompressors",
-  "ContentType", "baseContentType", "EncodeDuration", "div", "maxTimeoutValue"]
+  "ContentType", "ContentSubtype", "baseContentType", "EncodeDuration", "div", "maxTimeoutValue"]
 imports = ["!*", "strings", "strconv", "time"]
 
 # translate the definitions of all type declarations goose supports (`mdExtraKey`)

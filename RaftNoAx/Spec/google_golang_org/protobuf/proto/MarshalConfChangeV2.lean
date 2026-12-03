@@ -58,10 +58,20 @@ message's and each change's), under which the claim above did not hold; they are
 `proto.Size`: at most `ccLenMax` (`PbContentOwn.lean`), every field counted present, an enum
 sign-extended, each `ConfChangeSingle` a length-delimited field 2, each length's minimal varint;
 the premise keeps every length below `2^63`. The precondition is the content form `ccPtsCC` (the
-unknown fields of the message and of each change pinned). Go: `TestA3CC2Len` (gated). -/
+unknown fields of the message and of each change pinned). Go: `TestA3CC2Len` (gated).
+
+**The size premise** (#37 S5, 2026-12-03, ledger; decided by coordinator-E): `ccSize cc < 2^48` (Go's
+`maxAlloc`, as `proto.MarshalPb`'s `size c < 2^48`). Without it the statement was false over the model:
+the changes are frozen, so a `Changes` slice may repeat one pointer `2^62` times, whose size wraps and
+whose `append` panics (no Go program can build it: `2^65` bytes of pointers). Its callers carry it from
+raft's `ProposeConfChange` (`ccSize cc + 64 ≤ γ.maxData.getD (2^48)`).
+
+Proved (no longer the trust boundary, 2026-12-03): `proto.MarshalConfChangeV2.wp_proof`, over the
+protobuf model's code (`MarshalConfChangeV2Lemma.lean`). -/
 abbrev proto.MarshalConfChangeV2.spec : Prop :=
   ∀ (p : Loc) (dq : DFrac) (t : raftpb.ConfChangeTransition)
     (chs : List (ConfChangeSingleM × List w8)) (ctx uf : List w8),
+  ccSize (.v2 t chs ctx uf) < 2 ^ 48 →
   {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto ∗
       ccPtsCC (interface.mkOk (go.GoType.PointerType raftpb.ConfChangeV2.ty) #p) dq (.v2 t chs ctx uf) }}
     (App (Val (@! google_golang_org.protobuf.proto.Marshal)) (Val #(interface.mkOk (go.GoType.PointerType raftpb.ConfChangeV2.ty) #p)))

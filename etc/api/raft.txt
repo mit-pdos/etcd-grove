@@ -342,6 +342,11 @@ importable Proof.go_etcd_io.raft.v3.PbSnapDec
 # (#37 stage S3d) the encoder side's vocabulary of `ConfChangeSingle`'s and `ConfChange`'s `PbModel*` specs
 # (`ccsPtsC`, `cc1PtsC`, `ccsEncC`, `cc1EncC`, `ccsMergeC`, `cc1MergeC`, the fold lemmas)
 importable Proof.go_etcd_io.raft.v3.PbConfChangeEnc
+# (#37 S5, 2026-12-03, helper pb37-h-cc2) `ConfChangeV2`'s encoder vocabulary beyond it (`cc2PtsCF`, the changes'
+# witnesses that `ConfChangeV2.PbModelSize`/`PbModelAppend`'s specs name; the bridge `ccPtsCC_cc2PtsC`, `cc2EncC_le`)
+# for `proto.MarshalConfChangeV2`'s proof, and the round trip it imports (`ccDecodeV2_encC`)
+importable Proof.go_etcd_io.raft.v3.PbConfChangeV2Enc
+importable Proof.go_etcd_io.raft.v3.PbConfChangeV2Wire
 # (#37 stage S3d) the merge and clone vocabulary of `ConfState`'s, `SnapshotMetadata`'s and `Snapshot`'s
 # `PbModel*` specs (`csMergeC`, `smMergeC`, `snapMergeC`, the fold lemmas)
 importable Proof.go_etcd_io.raft.v3.PbSnapEnc
