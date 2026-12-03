@@ -43935,3 +43935,48 @@ Finishes the previous entry's "Left": `pbMessageC_unmarshalOk` is proved (`pbMes
   supply them); that is one change for every type, not a gap at `Message`.
 - **Trust.** No axiom, `sorry`, opaque, `TrustedCode` or premise of a top-level statement added or removed; no
   statement of a proved result or axiom changed.
+
+## The protobuf boundary: `PbCodecOk` at QuePaxa's `ClientBatch` (2026-12-03 · #37 S5 · branch `pb37-cb/2026-12-03`, helper pb37-h-cb)
+
+The last registered type `pbRegistryOk` claimed `PbCodecOk` of without a proof: QuePaxa's `client.ClientBatch`
+(`pbClientBatchC`). Now proved (`pbClientBatchC_codecOk`, `QuePaxa/Proof/raxos/proto/client/PbClientBatchCodecOk.lean`)
+and closed over its callees' proofs (`pbClientBatchC_codecOk_linked`, `PbClientBatchCodecOkLinked.lean`; `#print axioms`:
+propext, Classical.choice, Quot.sound). `pbRegistryOk`'s text is unchanged; every type it claims now has its
+`PbCodecOk` proved (its retirement, S5's, still needs the packages' generated `Assumptions` in its statement, as noted
+at `pbMessageC`).
+
+- **`cbHidden` reshaped** (after the no-writer check `notes/axiom-review/cb-uf-frozen.md`, coordinator-E's condition
+  of #37 7365093280 item 3): `cbHidden := pbMsg ClientBatch`, `cbSingleHidden := pbMsg ClientBatch_SingleMessage`
+  (new `PbGoType` instances), with real carriers (`PbLevelCells`): a message's frozen `Message` and unknown fields
+  (`cbSingleFz`); a batch's frozen `Sender`, `Id`, unknown fields and its `Messages` slice with each message's
+  carrier, held structurally (`cbFz`; `cbFz_agree` by `cbSinglesFz_agree`), as raft's `Message` holds its entries'.
+  `pbSchemaOf` is the generated `[]` at QuePaxa's types (they are not in `etc/gen-pbschema.py`, and adding them would
+  make the main tree's `PbSchema` import QuePaxa's translation); `pbMsg`'s own `ufWire [] uf` is then weaker, and
+  `cbRoC` keeps its `∀ p ∈ c.levels, ufWire p.1 p.2` at the real schemas, so nothing a client reads changes. The
+  invariant no longer says `stateOk` of `state` (no method of the protobuf model reads `state`); the decoded `cbOwnC`
+  and `Msg.lean`'s representations keep it. `cbRoC`'s other text, `cbRoC_freeze` (now `pbMsg_alloc`), `cbRoC_sender`,
+  `cbRoC_uf`, `cbOwnC_repCB` are unchanged, and QuePaxa's proofs built without edits.
+- **The pure codec** (`PbClientBatchWire.lean`, imported by `PbClientBatch.lean`, names unchanged): `cbEnc` is
+  `Wire.lean`'s encoding (`cbEnc_wire`: `Msg.lean`'s `varint`/`tag` are `Wire.lean`'s, `varint_eq_varintEnc`), the
+  decoder `cbDecodeC` is `Wire.decode` with each record merged (`cbApplyK`: the sender's varint; a `messages` record
+  decoded into a new message, `cbSingleDecodeInto`, and appended; the id; a string that is not valid UTF-8 an error,
+  as the generated decoder's `ValidUTF8` check), the opaque `cbDecode` is `(cbDecodeC bs).map CbC.model`, and the
+  axiom `cbEncC_ok` a theorem with its statement unchanged (`cbDecodeC_enc`, the strings' validity from `batchOk`
+  through `strOk_iff`: `Msg.lean`'s `validUtf8` is `pbcodec`'s `utf8Valid`, `validUtf8_eq_utf8Valid`). The decoded
+  size bound `cbDecodeC_size` is `cbSize c ≤ bs.length` (a `messages` record's element costs at most the record).
+  The evidence that `cbEnc` is protobuf-go's encoding is unchanged (`examples/dsverify/quepaxa/examples/raxospb/`).
+- **`pbcodec`'s strings** (`Net/{Spec,Proof}/models_lab/pbcodec/{AppendString,ValidString,ValidUTF8,cont}.lean`;
+  `Utf8Defs.lean`, `utf8Valid`): the first proto3 strings of a proved type. `ValidUTF8`'s index loop is proved
+  against the structural `utf8Valid` one lead byte at a time (`utf8Valid_drop_*`); the proof's arithmetic runs `word`
+  with the byte indices' bound proofs cleared (`wd`/`wg`: a goal whose context holds `bs[i]'h` makes `word`'s
+  preprocessing build a term the kernel refuses, as noted for `PbEncLoop.lean`).
+- **The methods** (`QuePaxa/{Spec,Proof}/raxos/proto/client/ClientBatch{,_SingleMessage}__PbModel*.lean`, fourteen
+  pairs): over the frozen `cbRoC`/`cbSingleRoC` (Size, Append, Clone's source, MergeFrom's source) and the decoding
+  states `cbDecSt`/`cbSingleDecSt` (owned, with the slices' capacities). `ClientBatch.PbModelSize.spec` and
+  `PbModelAppend.spec` take walpb `Snapshot`'s restriction `cached = true → fr = true` (a cached recompute adds the
+  messages' cached sizes); the single message's size spec takes it too (its stale cache is possible before freezing).
+  The size proof's loop collects the messages' witnesses (`cbFresh_snoc`): uncached, each message's own; cached,
+  the caller's (`cbFresh_lookup`). The append's per-message length check passes because the prefix is the exact size
+  (`lenCheck_ne`). The witness is `cbCodecFresh := cbFresh ∗ isPkgInit sync/atomic` (`snapCodecFresh`'s reason).
+- **Trust.** One axiom (`cbEncC_ok`) and one opaque (`cbDecode`) removed; no axiom, `sorry`, opaque, `TrustedCode`
+  or premise of a top-level statement added; no statement of a proved top-level result or of an axiom changed.
