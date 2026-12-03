@@ -20,9 +20,10 @@ One entry per defect, newest first, in this format:
   is unprovable over the definitions, and false for such a builder (d4's stage-1 report, "exitIdleMode (stage 2)
   is blocked", (b)).
 - **Evidence.** Code reading (above); the proof of `exitIdleMode` (stage 2) needs the call to return.
-- **Change.** Both error arms: `∃ e : GoInterfaceOk, ⌜err = GoInterface.ok e⌝ ∗ go_etcd_io.etcd.cache.v3.errorStringSpec e ∗ S`
-  (`errorStringSpec`, `cache/v3/Base.lean`: `Error()` returns some string, persistent; the repository's existing
-  vocabulary for it). It asks more of a dial's resolver (`NewClient`'s premise): etcd's `EtcdManualResolver.Build`
+- **Change.** Both error arms: `∃ e : GoInterfaceOk, ⌜err = GoInterface.ok e⌝ ∗ fmt.stringMethodSpec e "Error" ∗ S`
+  (Perennial's `fmt.stringMethodSpec`, `Perennial/Proof/fmt/Args.lean`: `Error()` returns some string, needing
+  nothing, persistently; what `errors.New` and `fmt.Errorf` give, and the content of `fmtErrorOk`. First written
+  with the cache package's `errorStringSpec`, the same text; the general one keeps grpc off the cache's defs). It asks more of a dial's resolver (`NewClient`'s premise): etcd's `EtcdManualResolver.Build`
   never errs (`etcdResolver_grpc` re-proved, unchanged proof: it takes the no-error arm); grpc's passthrough
   builder errs with `errors.New(...)`, whose `Error()` returns its message. It claims more of `NewClient`'s
   `connBuilderOk` (true: it comes from the dial's `grpcResolverAt` or from the passthrough builder). No spec's
