@@ -3,7 +3,8 @@
 # Command `server`'s `main`
 
 `grpcdriver.Server()`, from the command's package fact (its imports' facts) and the server's start
-(its address's listening token in its invariant, the address set to serve the driver's table).
+(its address's listening token in its invariant, the address set to serve the driver's table), on a
+machine of at most `2 ^ 30` threads (`Server`'s, from `grpc.Server.Serve.spec`).
 -/
 module
 
@@ -31,7 +32,7 @@ variable [package_sem : Assumptions]
 
 theorem wp_main
     (wp_Server : github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver.Server.spec (GF := GF) (hG := hG))
-    [hX : HasExt netExt] (π : NetProtoGS) (σ : NetSlotGS) (γid : GName) :
+    [ThreadBoundLe GF (2 ^ 30)] [hX : HasExt netExt] (π : NetProtoGS) (σ : NetSlotGS) (γid : GName) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver.cmd.server ∗
         inv (lisTokN github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver.drvAddr)
           (netLisTok (NG (Gg := hG.goose_globalGS)) github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver.drvAddr) ∗

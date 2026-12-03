@@ -51,11 +51,14 @@ def system [GoGlobalContext] (σs σc : state) : List (Expr × state) :=
 /-- The deployment's address: the server's (`grpcdriver.go`'s constant `Addr`). -/
 def grpcAddrs : List GoString := [go!"127.0.0.1:7301"]
 
-/-- The statement's thread bound, `2 ^ 31`: every machine keeps fewer than `2 ^ 31` live threads
-(`Robust`'s `threads`). The client's `sync.WaitGroup` (its `int32` counter: Perennial's wait-group
-specs take `threadBound GF ≤ 2 ^ 31`) needs it. The bridge (`robust_of_distBootIT`, over Perennial's
-`goose_dist_adequacy_below`) gives each machine `threadBound GF = grpcThreads`. -/
-def grpcThreads : Nat := 2 ^ 31
+/-- The statement's thread bound, `2 ^ 30`: every machine keeps fewer than `2 ^ 30` live threads
+(`Robust`'s `threads`). The server's `grpc.Server.Serve` needs it (`grpc.Server.Serve.spec`'s
+`ThreadBoundLe GF (2 ^ 30)`: its `sync.WaitGroup`s count up to `threadBound GF + 2` connections and
+`2 * threadBound GF` streams in an `int32`; `notes/specs-only/ledger.md`, 2026-12-03); the client's
+`sync.WaitGroup` (Perennial's wait-group specs take `threadBound GF ≤ 2 ^ 31`) needs less. The bridge
+(`robust_of_distBootIT`, over Perennial's `goose_dist_adequacy_below`) gives each machine
+`threadBound GF = grpcThreads`. -/
+def grpcThreads : Nat := 2 ^ 30
 
 /-- The statement's step bound, `2 ^ 63 - 1`: executions of fewer than `2 ^ 63 - 1` steps (the
 bridge runs an execution of `n` steps at `n + 1` receipts). The client's call ids (`counter`, a
