@@ -96,7 +96,10 @@ One entry per defect, newest first, in this format:
   (`∀ md, grpcAttemptMd conn om md -∗ Spec md m Φ Ψe`), whose `metaSpec` has a pure precondition (the
   joined values' length) that needs `cm = none` with no update; it stays provable over a `credsYieldRaw`
   pinned to the connection's read-only credentials slice (`conn.dopts.copts.PerRPCCredentials ↦□ sl`,
-  `sl ↦*□ []`: points-to agreement needs no update and no later). **Masks**: `↑grpcConnN` is disjoint
+  `sl ↦*□ []`: points-to agreement needs no update and no later). The deviation was approved (coordinator-E
+  for Upamanyu, #81 7368049516), with its constraint: `credsYieldRaw` must be defined so that, with no
+  per-RPC credential, `cm = none` follows from the read-only credentials slice alone (no invariant opening,
+  no later). **Masks**: `↑grpcConnN` is disjoint
   from every namespace of the authlease and authwork proofs (`nroot.@"grpcConn"` against `srvRaftN =
   nroot.@"raft_commit"`, `kvN = nroot.@"server_kv"`, `cellN = nroot.@"authlease_cell"`, `authHistN =
   nroot.@"auth_hist"`, `akHistN = nroot.@"authkv_hist"`, `setupN = nroot.@"authkv_setup"`: distinct
