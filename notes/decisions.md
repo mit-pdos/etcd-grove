@@ -44030,6 +44030,17 @@ grpc's touched; `PbCodecOk`/`pbRegistryOk`/`PbModelC`/`PbOwned`/`PbOwnedOk` text
   now `RangeResponse`'s; otherwise as parked.
 - **After pb37-pbfix** (merged from `lean`): the new witnesses carry no `isPkgInit sync/atomic` (the append contracts
   take it), as the other etcd types'.
+- **Five more, by renaming**: `LeaseTimeToLiveRequest` (`pbLeaseTTLReqC`; `CompactionRequest`'s files: `int64 ID`, `bool
+  Keys`), `LeaseKeepAliveRequest` (`pbLeaseKeepAliveReqC`; `LeaseRevokeRequest`'s), `AuthUserAddResponse` and
+  `AuthRoleAddResponse` (`pbAuthUserAddRespC`, `pbAuthRoleAddRespC`; `CompactionResponse`'s), `LeaseKeepAliveResponse`
+  (`pbLeaseKeepAliveRespC`; `LeaseGrantResponse`'s without the string), with their schemas generated (`TYPES_ETCD`);
+  `PbCodecOk` and `PbOwnedOk` closed at each (Lean's axioms only).
+- **Not done** (the batch's list): `LeaseTimeToLiveResponse` (a `repeated bytes` field, `keys`: a shape the recipe lacks,
+  a slice of byte slices each owned), `LeaseLeasesRequest` (no field: the templates assume one), `LeaseLeasesResponse`
+  (a repeated `LeaseStatus`, whose own wire model comes first), `AuthenticateRequest`, `AuthenticateResponse`,
+  `AuthUserAddRequest`, `AuthRoleAddRequest` (proto3 strings in flat types or beside the header: `LeaseGrantResponse`'s
+  string shape, not yet templated; `AuthUserAddRequest` also has a sub-message, `UserAddOptions`), and the shapes the
+  brief excludes (oneofs, maps, recursion: `TxnRequest`, `RequestOp`, `ResponseOp`, `Compare`, `WatchRequest`).
 - **The size-cache argument** (`etc/cachedsize-allow.txt`): batch A's, unchanged; the new specs listed with it.
 
 ## The protobuf boundary: `PbCodecOk` at QuePaxa's `ClientBatch` (2026-12-03 · #37 S5 · branch `pb37-cb/2026-12-03`, helper pb37-h-cb)

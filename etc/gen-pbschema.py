@@ -98,6 +98,12 @@ TYPES_ETCD = [
     ("etcdserverpb.WatchRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.WatchRequest", "EtcdPb.watchReqSchema"),
     ("etcdserverpb.WatchResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.WatchResponse", "EtcdPb.watchRespSchema"),
     ("mvccpb.Event", "go.etcd.io/etcd/api/v3/mvccpb.Event", "EtcdPb.eventSchema"),
+    # (#37 S4.3 batch B)
+    ("etcdserverpb.LeaseTimeToLiveRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.LeaseTimeToLiveRequest", "EtcdPb.leaseTTLReqSchema"),
+    ("etcdserverpb.LeaseKeepAliveRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.LeaseKeepAliveRequest", "EtcdPb.leaseKeepAliveReqSchema"),
+    ("etcdserverpb.LeaseKeepAliveResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.LeaseKeepAliveResponse", "EtcdPb.leaseKeepAliveRespSchema"),
+    ("etcdserverpb.AuthUserAddResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.AuthUserAddResponse", "EtcdPb.authUserAddRespSchema"),
+    ("etcdserverpb.AuthRoleAddResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.AuthRoleAddResponse", "EtcdPb.authRoleAddRespSchema"),
 ]
 
 # The targets: name -> (file, types, whether it writes `pbSchemaOf`).
