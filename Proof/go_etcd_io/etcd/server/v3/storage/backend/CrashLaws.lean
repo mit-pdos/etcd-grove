@@ -65,6 +65,12 @@ instances. -/
 def dbCrashKeep [hG : HeapGS hlc GF] [sem : go.Semantics] (γ : DBNames) (i0 : Fs.Ino) (Dl Dn : Data) : IProp GF :=
   onFs (GF := GF) iprop(bbolt.boltCrashRec γ i0 Dl Dn)
 
+/-- (K-20) **The closed crash-mode database's file `i0`, durable at `D`** (bbolt's `fileHoldsMDurC`, what the
+crash-mode `DB.Close` leaves, W5) at the program's file-extension instances: the commit invariant's stopped side
+keeps it after `Close` (`cmtBodyK`), so that a crash after `Close` finds it there. -/
+def dbFileDurC [hG : HeapGS hlc GF] [sem : go.Semantics] (i0 : Fs.Ino) (D : Data) : IProp GF :=
+  onFs (GF := GF) iprop(bbolt.fileHoldsMDurC i0 D)
+
 /-- (C-I1) **The record with its half lent at version `ν`** (`dbCrashKeep_take`), for one update of
 `Tx.Commit`: bbolt's `boltCrashHole`. -/
 def dbCrashHole [hG : HeapGS hlc GF] [sem : go.Semantics] (γ : DBNames) (i0 : Fs.Ino) (Dl Dn : Data) (ν : Nat) :

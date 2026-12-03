@@ -1987,13 +1987,15 @@ inductive BMode (hlc : HasLC) (GF : BundledGFunctors) where
 
 /-- **The commit invariant's content in crash mode**: the record at the committed data `Dc` (fallback `Dl`) with
 the payload, the readers' lower bound and the registrations, as `cmtBody`'s; or the backend stopped, the record
-kept (for `Close`), and once `Close` took the record (bbolt's W5), the token back with the payload. -/
+kept (for `Close`), and once `Close` took the record (bbolt's W5), the token back with the payload and the durable
+file `Close` left, at the payload's committed data (K-20, option (a) decided by etcd-grove-03: a crash after `Close`
+finds the file here; the closer gets only the inode, `bClosedM`). -/
 def cmtBodyK (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino) (KB : Data → Data → IProp GF) :
     IProp GF :=
   iprop((∃ Dc Dl : Data, dbCrashKeep γ.db i0 Dl Dc ∗ KB Dl Dc ∗ fkRd γ P (Dc, ⟨∅, W64 0⟩) ∗
       cmtRegs γ P W Pk Dc ∗ recTok γ) ∨
     (bStopped γ ∗ ((∃ Dl Dn : Data, dbCrashKeep γ.db i0 Dl Dn ∗ KB Dl Dn) ∨
-      (recTok γ ∗ ∃ Dl Dn : Data, KB Dl Dn))))
+      (recTok γ ∗ ∃ Dl Dn : Data, dbFileDurC i0 Dn ∗ KB Dl Dn))))
 
 /-- **The commit invariant in crash mode** (K-10, 2026-12-03): the content, or the crashed side `crashed ∗ token γt`
 (`srvKeepInv`'s P4-4 option 1): the generation's crash handler, which holds `token γt`, takes the content and closes

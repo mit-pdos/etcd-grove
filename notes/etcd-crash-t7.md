@@ -2372,3 +2372,20 @@ committed (the coordinator's rule: commit only a green state). `bk/` = `Proof/go
 - **Not done:** the slot's move `KeepB → KeepBc` taking the file out with `token γt` (KeepB/KeepBc are still binders of
   theorem A, so no Lean site exists yet; it will also need to refute the two record sides of `cmtBodyK`, e.g. by
   `recTok`'s holder); full build, TCB `--check`, tier check, commit, STATUS entry.
+
+## K-21 (2026-12-03, agent K-21 of etcd-grove-03): `hB` green, K-20 + K-21 committed
+
+**START HERE.** `memberBackend_law_KeepB` (`cr/BackendKeep.lean`) is proved, no `sorry`; K-20's Lean (option (a)
+in `bk/`, `KeepB`'s `£ 1`, `srvKB_at`, `memberBackend_phase2`) and K-21's fixes are committed together.
+- **Form decided by etcd-grove-03:** `KeepB` carries `£ 1` (K-20's form; the future producer of `KeepB` supplies it).
+- **Fixes:** `srvKB_at`: the floor's pure side is `k.νk.sd = srvSnapSd k.γd γf ∧ …` (the equation is pure, inside
+  the `⌜⌝`), so `exact ⟨hsd, by omega⟩` (the counter's side was already fine); `memberBackend_phase2`'s statement:
+  no top-level `letI … ⊢`, the instance given locally to the one term that needs it,
+  `(letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩; srvKB k D D)` (everything else names `hG`/`L`
+  explicitly); the two `iapply memberBackend_phase2` then check, and the rest of `hB` checked without change.
+- **Verified:** `etc/lean-check.py -a` of `BackendKeep.lean` 0 errors; full build 20261203-120411-2475303 green
+  (65735 jobs; `Cleanup`, `recoverSnapshot`, `StopShutdown` build), `etc/tcb-report.py --check` (351/0/82),
+  `etc/tier-check.py --check`.
+- **Not done (no Lean site yet):** the slot's move `KeepB → KeepBc` taking the file out with `token γt` (also
+  refuting `cmtBodyK`'s two record sides, e.g. by `recTok`'s holder): needs the site where theorem A's binders
+  `KeepB`/`KeepBc` are produced.

@@ -89,6 +89,22 @@ def srvKB [HeapGS HasLC.hasLC GF] (k : SrvKN GF) (Dl Dn : Data) : IProp GF :=
     (∃ (γf : GName) (f : Nat), ⌜k.νk.sd = srvSnapSd k.γd γf⌝ ∗ monoNatAuthOwn γf 1 f ∗
       ⌜f ≤ uint.nat (metaIdxOf Dl) ∧ f ≤ uint.nat (metaIdxOf Dn)⌝))
 
+/-- (K-20) **The payload at one of its two data**: `srvKB k Dl Dn` holds at `(D, D)` for `D` either of them (its
+images and bounds are per data). -/
+theorem srvKB_at [HeapGS HasLC.hasLC GF] (k : SrvKN GF) (Dl Dn D : Data) (hD : D = Dl ∨ D = Dn) :
+    srvKB k Dl Dn ⊢ srvKB k D D := by
+  unfold srvKB bkPayload
+  iintro ⟨⟨#Hl, #Hn⟩, ⟨%c, Ha, %hc⟩, ⟨%γf, %f, %hsd, Hfa, %hf⟩⟩
+  rcases hD with rfl | rfl
+  · iframe Hl
+    isplitr [Hfa]
+    · iexists c; iframe Ha; ipureintro; omega
+    · iexists γf, f; iframe Hfa; ipureintro; exact ⟨hsd, by omega⟩
+  · iframe Hn
+    isplitr [Hfa]
+    · iexists c; iframe Ha; ipureintro; omega
+    · iexists γf, f; iframe Hfa; ipureintro; exact ⟨hsd, by omega⟩
+
 /-- **The name `db` of the snapshot directory `k.J` names the backend file `k.i0`, across a crash**: the name's
 claim and its crash promise at the claim's history (`fileAtCrashF`'s rows at `durNamed`), with the shared mode's
 invariant on the run's roots (`nameCrash_crash` opens it; K-5) and the program's file-system instances (`srvKNOk`'s
@@ -105,12 +121,13 @@ def KeepBc (L : GooseLocalGS GF) (k : SrvKN GF) : IProp GF :=
 
 /-- **The open backend keep** at generation `L` (K-10: by name): the backend's own crash-mode commit invariant
 `cmtInvKc` at the server's payload (the one a backend run in crash mode `.crash k.i0 (srvKB k) γt` keeps), the
-token `γt` of its crashed side held here, and the name `db`. (K-17: the mode's certificate predicate `IC` and its
-name `gic` existential, as `γ`, `P`, `W`, `Pk`: no server certificate is defined yet.) -/
+token `γt` of its crashed side held here, a later credit (K-20: the crash handler opens the invariant, whose
+content, bbolt's crash record, is not timeless), and the name `db`. (K-17: the mode's certificate predicate `IC`
+and its name `gic` existential, as `γ`, `P`, `W`, `Pk`: no server certificate is defined yet.) -/
 def KeepB (L : GooseLocalGS GF) (k : SrvKN GF) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
   iprop(∃ (γ : BNames) (P : BParams) (W Pk : IProp GF) (IC : Data → IProp GF) (gic γt : GName), ⌜γ.db = k.γb⌝ ∗
-    cmtInvKc γ P W Pk k.i0 (srvKB k) IC gic γt ∗ token γt ∗ srvDbName k)
+    cmtInvKc γ P W Pk k.i0 (srvKB k) IC gic γt ∗ token γt ∗ £ 1 ∗ srvDbName k)
 
 end keeps
 
@@ -124,31 +141,29 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 open go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver
 
-/-- **T10's law at the closed backend keep** (K-5, 2026-12-03; P6's `hBc`, `notes/etcd-crash-t7.md` § "K-4", the
-outline). First phase: the name `db`'s crash promise (`nameCrash_crash`) gives the crashed tree's entry, and the
-durable file moves to the new generation (`fileHoldsMDur_crash`). Second phase: the file under its claim is
-`fileHolds` at the new generation's invariants; the image is the payload's at `k.Dn`, whose stored index is the
-image's `i`; the snapshot row from the WAL's snapshot hook (`srvSnapSd`: saved, or at most the floor `f ≤ i`) and
-the counter's bound `c ≤ i + 1`. -/
-theorem memberBackend_law_KeepBc (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64) :
-    memberBackend.law cfg id (KeepBc (G := G)) := by
-  intro L L' V' k Q _hQ
-  iintro Hk #Hcr Hrest
-  iunfold KeepBc at Hk
-  icases Hk with ⟨Hf, HKB, Hdn⟩
-  iunfold srvDbName at Hdn
-  icases Hdn with ⟨%hfs, #Hsh, %h, Hn, #Hnc⟩
-  -- first phase: the crashed tree's entry, the file taken
-  imod nameCrash_crash Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') [] false V' k.h.R k.J go!"db" (DFrac.own 1) h
-      (durNamed k.i0) ⊤ (by simp) $$ Hsh Hrest Hn Hnc with ⟨%hdb, Hrest, -⟩
-  unfold durNamed at hdb
-  icases fileHoldsMDur_crash Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') [] false V' k.i0 (by simp)
-      ⟨k.J, go!"db", hdb⟩ k.Dn $$ Hrest Hf with ⟨Hf, Hrest⟩
-  imodintro
-  iexists k.i0
-  isplitr; · ipureintro; exact hdb
-  isplitl [Hrest]; · iexact Hrest
-  -- second phase
+/-- **T10's second phase at the backend file `k.i0` durable at `D`** (K-20, out of `memberBackend_law_KeepBc`, for
+both backend keeps): from the file at the new generation and the payload at `(D, D)`, under the name `db`'s entry
+(`hdb`) and the program's file-system instances (`hfs`): the file under its claim is `fileHolds` at the new
+generation's invariants; the image is the payload's at `D`, whose stored index is the image's `i`; the snapshot row
+from the WAL's snapshot hook (`srvSnapSd`: saved, or at most the floor `f ≤ i`) and the counter's bound
+`c ≤ i + 1`. -/
+theorem memberBackend_phase2 (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64)
+    (L L' : GooseLocalGS GF) (V' : Hist) (k : SrvKN GF) (D : Data) (hfs : ∃ c, theFs GF = some c)
+    (hdb : V'.now.entry k.J go!"db" = some (.file k.i0)) :
+    ⊢ fileHoldsMDur (hG := ⟨G, etcd_dist.atCtx L'⟩) k.i0 D -∗
+        (letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩; srvKB k D D) -∗
+        ∀ (S : RaftState) (σ : StorContents) (l : List LogEntry) (q qc : Qp),
+          memberCrash.memberDurOut (hG := ⟨G, etcd_dist.atCtx L⟩) k.γ id k.νk S σ l -∗
+          osPathS (L := etcd_dist.atCtx L') k.h.R (config.snapDirOf cfg.DataDir') (DFrac.own q) k.J -∗
+          osCallPerm (L := etcd_dist.atCtx L') (callKey k.h.R (config.snapDirOf cfg.DataDir')) qc -∗
+          osNames (L := etcd_dist.atCtx L') k.J (.only [go!"db"]) (DFrac.own 1)
+            (namesOf V' k.J (.only [go!"db"])) -∗
+          osInv (L := etcd_dist.atCtx L') -∗ osSharedInv (L := etcd_dist.atCtx L') k.h.R -∗
+          ⌜PathFits (config.backendPathOf cfg.DataDir')⌝ ={⊤}=∗
+          ∃ (i : w64) (A : List EntryModel) (D : backend.Data) (m : Membership),
+            memberCrash.memberDurOut (hG := ⟨G, etcd_dist.atCtx L⟩) k.γ id k.νk S σ l ∗
+            memberImageRowsR (hG := ⟨G, etcd_dist.atCtx L'⟩) k cfg.DataDir' σ i A D m := by
+  iintro Hf HKB
   iintro %S %σ %l %q %qc Hdo Hp Hc Hnm #Hosi #Hsh' %hfit
   iunfold srvKB at HKB
   icases HKB with ⟨HP, ⟨%c, Hauth, %hc⟩, ⟨%γf, %f, %hsd, Hfa, %hf⟩⟩
@@ -158,7 +173,7 @@ theorem memberBackend_law_KeepBc (cfg : go_etcd_io.etcd.server.v3.config.ServerC
   icases Himg with ⟨%i, %A, %m, #Hi⟩
   iunfold bkImg at Hi
   icases Hi with ⟨#Hlb, %hp, #Hmv, #Hconf, #Hrow⟩
-  have hidx : metaIdxOf k.Dn = i := metaIdxOf_encMeta hp.2.1.1
+  have hidx : metaIdxOf D = i := metaIdxOf_encMeta hp.2.1.1
   rw [hidx] at hc hf
   iunfold memberCrash.memberDurOut at Hdo
   icases Hdo with ⟨Hrs, Hnv, %hdo, Hcert, #Hsd, Hcl⟩
@@ -199,7 +214,7 @@ theorem memberBackend_law_KeepBc (cfg : go_etcd_io.etcd.server.v3.config.ServerC
   have hSc : Sf = Sc := Hf.sem_eq.symm.trans hasc.sem_eq
   subst hSc
   have hfs' := backend.theFs_eq GF (S := Sf) (ok := Of) (has := Hf) (ne := nec)
-  ihave Hfh : backend.fileHolds (hG := ⟨G, etcd_dist.atCtx L'⟩) (config.backendPathOf cfg.DataDir') k.Dn
+  ihave Hfh : backend.fileHolds (hG := ⟨G, etcd_dist.atCtx L'⟩) (config.backendPathOf cfg.DataDir') D
       $$ [Hf Hp Hc Hnm]
   · unfold backend.fileHolds
     rw [backend.onFs_some hfs']
@@ -210,12 +225,12 @@ theorem memberBackend_law_KeepBc (cfg : go_etcd_io.etcd.server.v3.config.ServerC
     unfold bbolt.nameHolds
     ileft
     iexists k.i0
-    ihave Hm := fileHoldsMDur_holds (hG := ⟨G, etcd_dist.atCtx L'⟩) k.i0 k.Dn $$ Hf
+    ihave Hm := fileHoldsMDur_holds (hG := ⟨G, etcd_dist.atCtx L'⟩) k.i0 D $$ Hf
     iframe Hm
     ipureintro
     rw [memberCrash.namesOf_only_cur]; exact hdb
   imodintro
-  iexists i, A, k.Dn, m
+  iexists i, A, D, m
   isplitl [Hrs Hnv Hcert Hcl]
   · iunfold memberCrash.memberDurOut
     iframe Hrs Hnv Hcert Hsd Hcl
@@ -228,14 +243,123 @@ theorem memberBackend_law_KeepBc (cfg : go_etcd_io.etcd.server.v3.config.ServerC
     isplitr
     · icases Hmv with ⟨%u, #Hu⟩
       iexists u
-      iapply (mvcc.api.mvccImage_gen G L L' k.Dn _ _ u).1
+      iapply (mvcc.api.mvccImage_gen G L L' D _ _ u).1
       iexact Hu
-    iapply (show confRowW (hG := ⟨G, etcd_dist.atCtx L⟩) k.γ.cl i k.Dn m ⊢
-      confRowW (hG := ⟨G, etcd_dist.atCtx L'⟩) k.γ.cl i k.Dn m from .rfl)
+    iapply (show confRowW (hG := ⟨G, etcd_dist.atCtx L⟩) k.γ.cl i D m ⊢
+      confRowW (hG := ⟨G, etcd_dist.atCtx L'⟩) k.γ.cl i D m from .rfl)
     iexact Hrow
   iframe Hfh
   iexists c
   iframe Hrow2 Hauth
+
+/-- **T10's law at the closed backend keep** (K-5, 2026-12-03; P6's `hBc`, `notes/etcd-crash-t7.md` § "K-4", the
+outline). First phase: the name `db`'s crash promise (`nameCrash_crash`) gives the crashed tree's entry, and the
+durable file moves to the new generation (`fileHoldsMDur_crash`). Second phase: `memberBackend_phase2` at
+`k.Dn`. -/
+theorem memberBackend_law_KeepBc (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64) :
+    memberBackend.law cfg id (KeepBc (G := G)) := by
+  intro L L' V' k Q _hQ
+  iintro Hk #Hcr Hrest
+  iunfold KeepBc at Hk
+  icases Hk with ⟨Hf, HKB, Hdn⟩
+  iunfold srvDbName at Hdn
+  icases Hdn with ⟨%hfs, #Hsh, %h, Hn, #Hnc⟩
+  -- first phase: the crashed tree's entry, the file taken
+  imod nameCrash_crash Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') [] false V' k.h.R k.J go!"db" (DFrac.own 1) h
+      (durNamed k.i0) ⊤ (by simp) $$ Hsh Hrest Hn Hnc with ⟨%hdb, Hrest, -⟩
+  unfold durNamed at hdb
+  icases fileHoldsMDur_crash Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') [] false V' k.i0 (by simp)
+      ⟨k.J, go!"db", hdb⟩ k.Dn $$ Hrest Hf with ⟨Hf, Hrest⟩
+  imodintro
+  iexists k.i0
+  isplitr; · ipureintro; exact hdb
+  isplitl [Hrest]; · iexact Hrest
+  -- second phase
+  iapply memberBackend_phase2 cfg id L L' V' k k.Dn hfs hdb $$ Hf HKB
+
+/-- **T10's law at the open backend keep** (K-20, 2026-12-03; P6's `hB`, `notes/etcd-crash-t7.md` § "K-19", the
+plan). First phase: the name `db`'s crash promise (`nameCrash_crash`) gives the crashed tree's entry; the keep's
+credit opens the backend's commit invariant, whose crashed side the keep's token refutes; the body gives the record
+(`dbCrashKeep`, running or stopped before `Close`) or, after the crash-mode `Close`, the durable file (K-20's
+`dbFileDurC`), with the payload; the invariant is closed on its crashed side with the token. Then bbolt's crash
+(`backend.dbCrash`, under the crash premise `hQ`) or the settled file's (`fileHoldsMDurC_crash`) gives the file at
+the new generation at some data `D'` the payload covers. Second phase: `memberBackend_phase2` at `D'`. -/
+theorem memberBackend_law_KeepB (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64) :
+    memberBackend.law cfg id (KeepB (G := G)) := by
+  intro L L' V' k Q hQ
+  letI hG : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
+  iintro Hk #Hcr Hrest
+  iunfold KeepB at Hk
+  icases Hk with ⟨%γ, %P, %W, %Pk, %IC, %gic, %γt, %hγ, #Hinv, Htok, Hlc, Hdn⟩
+  iunfold srvDbName at Hdn
+  icases Hdn with ⟨%hfs, #Hsh, %h, Hn, #Hnc⟩
+  -- first phase: the crashed tree's entry
+  imod nameCrash_crash Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') [] false V' k.h.R k.J go!"db" (DFrac.own 1) h
+      (durNamed k.i0) ⊤ (by simp) $$ Hsh Hrest Hn Hnc with ⟨%hdb, Hrest, -⟩
+  unfold durNamed at hdb
+  -- the body out of the commit invariant, closed on its crashed side
+  ihave Hbody : iprop(|={⊤}=> ((∃ Dl Dn : Data, dbCrashKeep γ.db k.i0 Dl Dn ∗ srvKB k Dl Dn) ∨
+      (∃ Dl Dn : Data, dbFileDurC k.i0 Dn ∗ srvKB k Dl Dn))) $$ [Htok Hlc]
+  · iunfold cmtInvKc at Hinv
+    icases Hinv with ⟨-, -, -, -, #Hinv⟩
+    iinv Hinv with Hb Hclose
+    imod lc_fupd_elim_later $$ Hlc Hb with Hb
+    icases Hb with (Hb | ⟨-, Ht⟩)
+    rotate_left
+    · iexfalso
+      iapply token_exclusive γt $$ Htok Ht
+    iunfold cmtBodyK at Hb
+    icases Hb with (⟨%Dc, %Dl, Hrec, HK, -, -, -⟩ | ⟨-, (⟨%Dl, %Dn, Hrec, HK⟩ | ⟨-, %Dl, %Dn, Hfd, HK⟩)⟩)
+    · imod Hclose $$ [Htok] with -
+      · inext; iright; iframe Hcr Htok
+      imodintro
+      ileft
+      iexists Dl, Dc
+      iframe Hrec HK
+    · imod Hclose $$ [Htok] with -
+      · inext; iright; iframe Hcr Htok
+      imodintro
+      ileft
+      iexists Dl, Dn
+      iframe Hrec HK
+    · imod Hclose $$ [Htok] with -
+      · inext; iright; iframe Hcr Htok
+      imodintro
+      iright
+      iexists Dl, Dn
+      iframe Hfd HK
+  imod Hbody with Hbody
+  -- the file at the new generation, at a data the payload covers
+  ihave Hfile : iprop(|={⊤}=> ∃ D' : Data, bbolt.fileHoldsMDurC (hG := ⟨G, etcd_dist.atCtx L'⟩) k.i0 D' ∗ srvKB k D' D' ∗
+      crashRest Q (gooseOsGS (L := etcd_dist.atCtx L)) (gooseOsGS (L := etcd_dist.atCtx L')) [k.i0] false V')
+      $$ [Hbody Hrest]
+  · obtain ⟨⟨Sc, okc, hasc, nec⟩, hfc⟩ := hfs
+    have hSc : Sf = Sc := Hf.sem_eq.symm.trans hasc.sem_eq
+    subst hSc
+    have hfs' := backend.theFs_eq GF (S := Sf) (ok := Of) (has := Hf) (ne := nec)
+    icases Hbody with (⟨%Dl, %Dn, Hrec, HK⟩ | ⟨%Dl, %Dn, Hfd, HK⟩)
+    · rw [hγ]
+      imod backend.dbCrash (S := Sf) (ok := Of) (has := Hf) Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') k.γb k.i0
+          Dl Dn hQ [] (by simp) V' ⟨k.J, hdb⟩ ⊤ $$ Hrec Hcr Hrest with ⟨%D', %hD', Hf', Hrest⟩
+      imodintro
+      iexists D'
+      iframe Hf' Hrest
+      iapply srvKB_at k Dl Dn D' hD' $$ HK
+    · isimp only [dbFileDurC, backend.onFs_some hfs'] at Hfd
+      icases fileHoldsMDurC_crash Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') [] false V' k.i0 (by simp)
+          ⟨k.J, go!"db", hdb⟩ Dn $$ Hrest Hfd with ⟨Hf', Hrest⟩
+      imodintro
+      iexists Dn
+      iframe Hf' Hrest
+      iapply srvKB_at k Dl Dn Dn (Or.inr rfl) $$ HK
+  imod Hfile with ⟨%D', Hf', HKB, Hrest⟩
+  imodintro
+  iexists k.i0
+  isplitr; · ipureintro; exact hdb
+  isplitl [Hrest]; · iexact Hrest
+  -- second phase
+  ihave Hf' := bbolt.fileHoldsMDurC_dur (hG := ⟨G, etcd_dist.atCtx L'⟩) k.i0 D' $$ Hf'
+  iapply memberBackend_phase2 cfg id L L' V' k D' hfs hdb $$ Hf' HKB
 
 end keepBc
 
