@@ -3,49 +3,46 @@
 `raxos/proto/client`, the one message QuePaxa sends with `proto.Marshal`/`proto.Unmarshal`:
 `clientwrapper.go`, between the clients and the proxies), in the pattern of `walpb.Snapshot`
 (`Proof/go_etcd_io/etcd/server/v3/storage/wal/walpb/PbSnapshot.lean`): step 1 of
-`notes/quepaxa-plain-plan.md` (§8), axioms 1 and 2 of its §9. The proxy and the client marshal and
-unmarshal it with the generic `proto.MarshalPb.spec`/`UnmarshalPb.spec` at `pbClientBatchC`
-(`Hyp.lean`'s `PbSpecs`; step 5, item 7).
+`notes/quepaxa-plain-plan.md` (§8). The proxy and the client marshal and unmarshal it with the generic
+`proto.MarshalPb.spec`/`UnmarshalPb.spec` at `pbClientBatchC` (`Hyp.lean`'s `PbSpecs`; step 5, item 7).
 
-`client.proto` (proto3):
-
-    message ClientBatch {
-      int64 sender = 1;
-      message SingleMessage { string message = 1; }
-      repeated SingleMessage messages = 2;
-      string id = 3;
-    }
-
-- **The wire content** `CbC`: `Sender`, the messages (each its `Message` and its own unknown fields,
-  `CbSingleC`), `Id`, the batch's unknown fields. Its model `CbM` (`CbC.model`): what the program reads,
-  `Sender`, the messages' strings, `Id` (`CbM.batch`: the consensus proof's `Batch`).
-- **The encoder** `cbEnc` is a transparent Lean function (`Msg.lean`'s `encBatch` with each level's
-  unknown fields appended, as protobuf-go appends them after the known fields: `cbEnc_noUF`), the
-  decoder `cbDecode` opaque. The schemas `cbSchema`, `cbSingleSchema`: each declared number with the
-  wire type its decoder takes.
+- **The wire content** `CbC`, its model `CbM`, the encoder `cbEnc`, the size `cbSize`, the decoder
+  `cbDecode` (a definition since 2026-12-03, `cbDecodeC`) and the round trip `cbEncC_ok` (a theorem since
+  2026-12-03): `PbClientBatchWire.lean`, names unchanged.
 - `cbRoC l c`: a frozen `*ClientBatch` holding exactly `c` (field-wise persistent points-tos, its
-  messages frozen too), each level's runtime fields (`state`, `sizeCache`, `unknownFields`) in an
-  invariant (`cbHidden`, `cbSingleHidden`: `state` unset or the type's own `MessageInfo`, `stateOk`, as
-  `Msg.lean`'s `rtCB` since dsv-fix6), and `isPkgInit pkg_id.raxos.proto.client` (dsv-fix6: the
-  generated `ProtoReflect` indexes the package's message-type table, which only its generated `init`
-  fills; `notes/axiom-review/dsv-fix6/quepaxa-pb.md`, counterexample C).
-- `cbOwnC l c`: the decoded object, owned whole: what `proto.Unmarshal` leaves.
+  messages frozen too), each level's runtime fields raft's `pbMsg` (`cbHidden`, `cbSingleHidden`, since
+  2026-12-03, pb37-h-cb; `notes/axiom-review/cb-uf-frozen.md`: `state` and `sizeCache` in `pbN`'s invariant
+  with the size cache's flag, the unknown fields frozen beside it), every level's unknown fields valid, and
+  `isPkgInit pkg_id.raxos.proto.client` (dsv-fix6: the generated `ProtoReflect` indexes the package's
+  message-type table, which only its generated `init` fills; `notes/axiom-review/dsv-fix6/quepaxa-pb.md`,
+  counterexample C). (Until 2026-12-03 the invariant kept the unknown fields at fraction 1 and `state`
+  unset or the type's own `MessageInfo`, `stateOk`, as `Msg.lean`'s `rtCB`; `pbMsg` keeps no `stateOk`: no
+  method of the protobuf model reads `state`, and the decoded object `cbOwnC` still says it.)
+- **The carriers** (`PbLevelCells`, `notes/decisions.md`, "raft's `pbMsg` with a size-cache flag"): a
+  message's frozen `Message` and unknown fields (`cbSingleFz`); a batch's frozen `Sender`, `Id`, unknown
+  fields and its messages' slice with each message's carrier, held structurally (`cbFz`), so that two
+  carriers of one frozen batch agree on its whole content.
+- **The witness** `cbFresh l c`: the batch's flag (`pbFresh`) and each message's (`cbSingleFresh`), at the
+  pointers its frozen `Messages` slice holds; `cbCodecFresh` adds `sync/atomic`'s initialization (as
+  `snapCodecFresh`: `PbFreshOk`'s append contract gives none, and the cached append sizes the messages).
+- `cbOwnC l c`: the decoded object, owned whole: what `proto.Unmarshal` leaves; `cbDecSt l c`, the object
+  while decoded or merged into (with its slices' capacities).
 
-**Trusted, pending the trust-base review** (two axioms, as for every registered type):
-- `cbEncC_ok`: protobuf-go decodes `cbEnc c` back to `c`'s model when both levels' unknown fields
-  are valid at their schemas and every string is valid UTF-8 (`batchOk`; protobuf-go refuses a proto3
-  string that is not, both ways). Measured: `examples/dsverify/quepaxa/examples/raxospb/`
-  (`clientbatch_test.go`: 200,000 random contents, `proto.Marshal`/`proto.Size` against
-  `cbEnc`/`cbSize`, `proto.Unmarshal(cbEnc c)` giving back exactly `c` at both levels, the descriptors
-  against the schemas, invalid UTF-8 refused both ways; `clientbatch_adv_test.go`: unknown fields with
-  groups, groups 10001 deep (10002 refused by both), large and reserved numbers, declared numbers
-  with other wire types, non-minimal values, at both levels).
-- `pbClientBatchC_reg`: the registration, of the exact shape `pbModelOf GF ClientBatch.ty = some …`.
+**Trusted, pending the trust-base review**: `pbClientBatchC_reg`, the registration, of the exact shape
+`pbModelOf GF ClientBatch.ty = some …`. (`cbEncC_ok` was an axiom until 2026-12-03.) The evidence that
+the registered encoder is protobuf-go's: `examples/dsverify/quepaxa/examples/raxospb/`
+(`clientbatch_test.go`: 200,000 random contents, `proto.Marshal`/`proto.Size` against `cbEnc`/`cbSize`,
+`proto.Unmarshal(cbEnc c)` giving back exactly `c` at both levels, the descriptors against the schemas,
+invalid UTF-8 refused both ways; `clientbatch_adv_test.go`: unknown fields with groups, groups 10001
+deep, large and reserved numbers, declared numbers with other wire types, non-minimal values, at both
+levels).
 -/
 module
 
 public import Proof.google_golang_org.protobuf.proto.InvProto
+public import Proof.go_etcd_io.raft.v3.InvPbCore
 public import QuePaxa.Proof.raxos.Msg
+public import QuePaxa.Proof.raxos.proto.client.PbClientBatchWire
 public import QuePaxa.Proof.raxos.replica.src.PerTypeConsensusDefs
 
 @[expose] public section
@@ -59,100 +56,134 @@ namespace Perennial.raxos.msg
 open Iris Iris.BI Perennial.EtcdGrove
 open Perennial.raxos.pure (Batch)
 
-/-! ## The wire content and its model -/
+instance [GooseExts] [GoGlobalContext] : PbGoType raxos.proto.client.ClientBatch :=
+  ⟨raxos.proto.client.ClientBatch.ty⟩
+instance [GooseExts] [GoGlobalContext] : PbGoType raxos.proto.client.ClientBatch_SingleMessage :=
+  ⟨raxos.proto.client.ClientBatch_SingleMessage.ty⟩
 
-/-- **A `ClientBatch_SingleMessage`'s wire content**: its `Message`, its unknown fields. -/
-structure CbSingleC where
-  str : GoString
-  uf : List w8
-deriving DecidableEq
+/-! ## The carriers -/
 
-/-- **A `ClientBatch`'s wire content**: `Sender`, the messages, `Id`, the unknown fields. -/
-structure CbC where
-  sender : w64
-  msgs : List CbSingleC
-  id : GoString
-  uf : List w8
-deriving DecidableEq
+section carriers
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
 
-/-- **A `ClientBatch`'s model**: what the program reads (`Sender`, the messages' strings, `Id`). -/
-structure CbM where
-  sender : w64
-  cmds : List GoString
-  id : GoString
-deriving DecidableEq
+/-- **A single message's frozen visible fields and unknown fields** (its carrier; timeless). -/
+def cbSingleFz (p : Loc) (s : CbSingleC) : IProp GF :=
+  iprop(⌜p ≠ null⌝ ∗ p.[raxos.proto.client.ClientBatch_SingleMessage, go!"Message"] ↦□ s.str ∗
+    ∃ us : GoSlice, p.[raxos.proto.client.ClientBatch_SingleMessage, go!"unknownFields"] ↦□ us ∗ us ↦*□ s.uf)
 
-/-- The model of a wire content. -/
-def CbC.model (c : CbC) : CbM := ⟨c.sender, c.msgs.map (·.str), c.id⟩
+/-- **A batch's frozen visible fields and unknown fields, with its messages' carriers** (its carrier). -/
+def cbFz (l : Loc) (c : CbC) : IProp GF :=
+  iprop(l.[raxos.proto.client.ClientBatch, go!"Sender"] ↦□ c.sender ∗
+    l.[raxos.proto.client.ClientBatch, go!"Id"] ↦□ c.id ∗
+    (∃ (ms : GoSlice) (ps : List Loc), l.[raxos.proto.client.ClientBatch, go!"Messages"] ↦□ ms ∗
+      ms ↦*□ ps ∗ [∗list] s;p ∈ c.msgs;ps, cbSingleFz p s) ∗
+    ∃ us : GoSlice, l.[raxos.proto.client.ClientBatch, go!"unknownFields"] ↦□ us ∗ us ↦*□ c.uf)
 
-/-- **A model as the consensus proof's `Batch`** (the sender as the `int64` it is). -/
-def CbM.batch (m : CbM) : Batch := ⟨m.id, sint.Z m.sender, m.cmds⟩
+instance cbSingleFz_persistent (p : Loc) (s : CbSingleC) : Persistent (cbSingleFz (GF := GF) p s) := by
+  unfold cbSingleFz; infer_instance
+instance cbSingleFz_timeless (p : Loc) (s : CbSingleC) : Timeless (cbSingleFz (GF := GF) p s) := by
+  unfold cbSingleFz; infer_instance
+instance cbFz_persistent (l : Loc) (c : CbC) : Persistent (cbFz (GF := GF) l c) := by
+  unfold cbFz; infer_instance
+instance cbFz_timeless (l : Loc) (c : CbC) : Timeless (cbFz (GF := GF) l c) := by
+  unfold cbFz; infer_instance
 
-/-- `ClientBatch`'s schema: `sender` (int64: varint), `messages` (a message: length-delimited), `id`
-(a string: length-delimited). Checked against the descriptor by `TestClientBatchSchema`. -/
-def cbSchema : FieldSchema := [(1, [0]), (2, [2]), (3, [2])]
+open Iris.ProofMode in
+theorem cbSingleFz_agree (p : Loc) (s1 s2 : CbSingleC) :
+    cbSingleFz (GF := GF) p s1 ⊢ cbSingleFz p s2 -∗ ⌜s1 = s2⌝ := by
+  unfold cbSingleFz
+  iintro ⟨-, H1, %us, HU, HUs⟩ ⟨-, H2, %us', HU', HUs'⟩
+  ihave %e1 := typedPointsto_agree_wand _ _ _ _ _ $$ H1 H2
+  ihave %e2 := typedPointsto_agree_wand _ _ _ _ _ $$ HU HU'
+  subst e2
+  ihave %e3 := ownSlice_agree _ _ _ _ _ $$ HUs HUs'
+  ipureintro
+  rcases s1 with ⟨_, _⟩; rcases s2 with ⟨_, _⟩
+  simp_all
 
-/-- `ClientBatch_SingleMessage`'s schema: `message` (a string). -/
-def cbSingleSchema : FieldSchema := [(1, [2])]
+open Iris.ProofMode in
+theorem cbSinglesFz_agree : ∀ (ps : List Loc) (ms1 ms2 : List CbSingleC),
+    ([∗list] s;p ∈ ms1;ps, cbSingleFz (GF := GF) p s) ⊢
+      ([∗list] s;p ∈ ms2;ps, cbSingleFz (GF := GF) p s) -∗ ⌜ms1 = ms2⌝
+  | [], ms1, ms2 => by
+    iintro H1 H2
+    ihave %l1 := BigSepL2.bigSepL2_length $$ H1
+    ihave %l2 := BigSepL2.bigSepL2_length $$ H2
+    ipureintro
+    simp at l1 l2
+    rw [l1, l2]
+  | p :: ps, ms1, ms2 => by
+    iintro H1 H2
+    ihave %l1 := BigSepL2.bigSepL2_length $$ H1
+    ihave %l2 := BigSepL2.bigSepL2_length $$ H2
+    rcases ms1 with _ | ⟨s1, ms1⟩
+    · simp at l1
+    rcases ms2 with _ | ⟨s2, ms2⟩
+    · simp at l2
+    icases BigSepL2.bigSepL2_cons.1 $$ H1 with ⟨Hs1, H1⟩
+    icases BigSepL2.bigSepL2_cons.1 $$ H2 with ⟨Hs2, H2⟩
+    ihave %e := cbSingleFz_agree p s1 s2 $$ Hs1 Hs2
+    ihave %e' := cbSinglesFz_agree ps ms1 ms2 $$ H1 H2
+    ipureintro; rw [e, e']
 
-/-- Each level's schema and unknown fields: the batch's, then each message's. -/
-def CbC.levels (c : CbC) : List (FieldSchema × List w8) :=
-  (cbSchema, c.uf) :: c.msgs.map (fun s => (cbSingleSchema, s.uf))
+open Iris.ProofMode in
+theorem cbFz_agree (l : Loc) (c1 c2 : CbC) : cbFz (GF := GF) l c1 ⊢ cbFz l c2 -∗ ⌜c1 = c2⌝ := by
+  unfold cbFz
+  iintro ⟨HS, HI, ⟨%ms, %ps, HM, HMs, Hss⟩, %us, HU, HUs⟩ ⟨HS', HI', ⟨%ms', %ps', HM', HMs', Hss'⟩, %us', HU', HUs'⟩
+  ihave %e1 := typedPointsto_agree_wand _ _ _ _ _ $$ HS HS'
+  ihave %e2 := typedPointsto_agree_wand _ _ _ _ _ $$ HI HI'
+  ihave %e3 := typedPointsto_agree_wand _ _ _ _ _ $$ HM HM'
+  subst e3
+  ihave %e4 := ownSlice_agree _ _ _ _ _ $$ HMs HMs'
+  subst e4
+  ihave %e5 := cbSinglesFz_agree ps c1.msgs c2.msgs $$ Hss Hss'
+  ihave %e6 := typedPointsto_agree_wand _ _ _ _ _ $$ HU HU'
+  subst e6
+  ihave %e7 := ownSlice_agree _ _ _ _ _ $$ HUs HUs'
+  ipureintro
+  rcases c1 with ⟨_, _, _, _⟩; rcases c2 with ⟨_, _, _, _⟩
+  simp_all
 
-/-- **A single message's encoding**: its string (omitted when empty), then its unknown fields. -/
-def cbSingleEnc (s : CbSingleC) : List w8 := fStr 1 s.str ++ s.uf
+end carriers
 
-/-- **A `ClientBatch`'s encoding** (`proto.Marshal`'s, deterministic for this type: fields in number
-order, a field at its zero value omitted, each message always written, each level's unknown fields
-last). Transcribed by `cbEnc` in `examples/dsverify/quepaxa/examples/raxospb/clientbatch_test.go`. -/
-def cbEnc (c : CbC) : List w8 :=
-  fVarint 1 (sint.Z c.sender) ++ (c.msgs.map (fun s => fBytes 2 (cbSingleEnc s))).flatten ++
-    fStr 3 c.id ++ c.uf
+open Iris.ProofMode in
+instance pbLevelCells_cbSingle [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
+    {hlc : HasLC} {GF : BundledGFunctors} [HeapGS hlc GF] [go.Semantics] :
+    PbLevelCells GF raxos.proto.client.ClientBatch_SingleMessage where
+  cells p uf n := iprop(∃ s : CbSingleC, cbSingleFz p s ∗ ⌜s.uf = uf ∧ cbSingleSize s = n⌝)
+  cells_persistent _ _ _ := by infer_instance
+  cells_timeless _ _ _ := by infer_instance
+  cells_agree p uf n m := by
+    iintro ⟨%s1, H1, %h1⟩ ⟨%s2, H2, %h2⟩
+    ihave %e := cbSingleFz_agree p s1 s2 $$ H1 H2
+    ipureintro
+    rw [← h1.2, ← h2.2, e]
 
-/-- **protobuf's size of a `ClientBatch`** (`proto.Size`): its encoding's length. -/
-def cbSize (c : CbC) : Nat := (cbEnc c).length
+open Iris.ProofMode in
+instance pbLevelCells_cb [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
+    {hlc : HasLC} {GF : BundledGFunctors} [HeapGS hlc GF] [go.Semantics] :
+    PbLevelCells GF raxos.proto.client.ClientBatch where
+  cells l uf n := iprop(∃ c : CbC, cbFz l c ∗ ⌜c.uf = uf ∧ cbSize c = n⌝)
+  cells_persistent _ _ _ := by infer_instance
+  cells_timeless _ _ _ := by infer_instance
+  cells_agree l uf n m := by
+    iintro ⟨%c1, H1, %h1⟩ ⟨%c2, H2, %h2⟩
+    ihave %e := cbFz_agree l c1 c2 $$ H1 H2
+    ipureintro
+    rw [← h1.2, ← h2.2, e]
 
-/-- With no unknown fields, the encoding is `Msg.lean`'s `encBatch` of the model. -/
-theorem cbEnc_noUF (c : CbC) (hu : c.uf = []) (hs : ∀ s ∈ c.msgs, s.uf = []) :
-    cbEnc c = encBatch c.model.batch := by
-  have hm : c.msgs.map (fun s => fBytes 2 (cbSingleEnc s)) =
-      (c.msgs.map (·.str)).map (fun m => fBytes 2 (encSingle m)) := by
-    rw [List.map_map]
-    apply List.map_congr_left
-    intro s h
-    simp [cbSingleEnc, encSingle, hs s h]
-  simp only [cbEnc, encBatch, CbC.model, CbM.batch, hu, List.append_nil, hm]
+theorem pbCells_cbSingle [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext] {hlc : HasLC}
+    {GF : BundledGFunctors} [HeapGS hlc GF] [go.Semantics] (p : Loc) (uf : List w8) (n : Nat) :
+    pbCells (GF := GF) raxos.proto.client.ClientBatch_SingleMessage p uf n =
+      iprop(∃ s : CbSingleC, cbSingleFz p s ∗ ⌜s.uf = uf ∧ cbSingleSize s = n⌝) := rfl
 
-/-- **The wire content of a batch with no unknown fields** (each command one message): what the
-program builds and what a decode of `encBatch b` gives back. -/
-def cbOfBatch (b : Batch) : CbC := ⟨W64 b.sender, b.cmds.map (fun m => ⟨m, []⟩), b.id, []⟩
-
-theorem cbOfBatch_batch (b : Batch) (h : i64Ok b.sender) : (cbOfBatch b).model.batch = b := by
-  obtain ⟨id, s, cmds⟩ := b
-  unfold i64Ok at h
-  have hs : sint.Z (W64 s) = s := by word
-  simp [cbOfBatch, CbC.model, CbM.batch, List.map_map, Function.comp_def, hs]
-
-theorem cbOfBatch_levels (b : Batch) : ∀ p ∈ (cbOfBatch b).levels, ufWire p.1 p.2 := by
-  intro p hp
-  simp only [cbOfBatch, CbC.levels, List.map_map, List.mem_cons, List.mem_map] at hp
-  rcases hp with rfl | ⟨s, -, rfl⟩ <;> exact ufWire_nil _
-
-theorem cbEnc_cbOfBatch (b : Batch) (h : i64Ok b.sender) : cbEnc (cbOfBatch b) = encBatch b := by
-  rw [cbEnc_noUF _ rfl (by
-    intro s hs
-    simp only [cbOfBatch, List.mem_map] at hs
-    obtain ⟨m, -, rfl⟩ := hs
-    rfl), cbOfBatch_batch b h]
-
-/-- **Decoding a `ClientBatch`'s bytes** (opaque: `proto.Unmarshal`): the model, or `none`. -/
-opaque cbDecode (bs : List w8) : Option CbM
-
-/-- **The trust boundary: `ClientBatch`'s encoding** (pending the trust-base review; see the file
-header): with both levels' unknown fields valid at their schemas and every string valid UTF-8,
-protobuf-go decodes `cbEnc c` back to `c`'s model. -/
-axiom cbEncC_ok (c : CbC) : (∀ p ∈ c.levels, ufWire p.1 p.2) → cbSize c < 2 ^ 63 →
-    batchOk c.model.batch → cbDecode (cbEnc c) = some c.model
+theorem pbCells_cb [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext] {hlc : HasLC}
+    {GF : BundledGFunctors} [HeapGS hlc GF] [go.Semantics] (l : Loc) (uf : List w8) (n : Nat) :
+    pbCells (GF := GF) raxos.proto.client.ClientBatch l uf n =
+      iprop(∃ c : CbC, cbFz l c ∗ ⌜c.uf = uf ∧ cbSize c = n⌝) := rfl
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -162,25 +193,14 @@ variable [sem : go.Semantics]
 
 /-! ## The frozen object -/
 
-/-- **The runtime fields of a frozen `*ClientBatch`** (protobuf writes `state` and `sizeCache` while
-marshalling, so they stay in an invariant; `unknownFields` with them, as `PbSnapshot.lean`'s
-`snapHidden`): `state` unset or `ClientBatch`'s `MessageInfo`. -/
-def cbHidden (l : Loc) (uf : List w8) : IProp GF :=
-  iprop(inv pbRtN iprop(∃ (st : google_golang_org.protobuf.internal.impl.MessageState)
-      (sc : w32) (us : GoSlice),
-    l.[raxos.proto.client.ClientBatch, go!"state"] ↦ st ∗
-      l.[raxos.proto.client.ClientBatch, go!"sizeCache"] ↦ sc ∗
-      l.[raxos.proto.client.ClientBatch, go!"unknownFields"] ↦ us ∗ us ↦* uf ∗
-      ⌜stateOk (clientMI 0) st⌝))
+/-- **The runtime fields of a frozen `*ClientBatch`** (raft's `pbMsg`: `state` and `sizeCache`, which
+protobuf writes while marshalling, in `pbN`'s invariant with the size cache's flag; the unknown fields
+frozen beside it; see the file header). -/
+def cbHidden (l : Loc) (uf : List w8) : IProp GF := pbMsg raxos.proto.client.ClientBatch l uf
 
 /-- The runtime fields of a frozen `*ClientBatch_SingleMessage`. -/
 def cbSingleHidden (l : Loc) (uf : List w8) : IProp GF :=
-  iprop(inv pbRtN iprop(∃ (st : google_golang_org.protobuf.internal.impl.MessageState)
-      (sc : w32) (us : GoSlice),
-    l.[raxos.proto.client.ClientBatch_SingleMessage, go!"state"] ↦ st ∗
-      l.[raxos.proto.client.ClientBatch_SingleMessage, go!"sizeCache"] ↦ sc ∗
-      l.[raxos.proto.client.ClientBatch_SingleMessage, go!"unknownFields"] ↦ us ∗ us ↦* uf ∗
-      ⌜stateOk (clientMI 2) st⌝))
+  pbMsg raxos.proto.client.ClientBatch_SingleMessage l uf
 
 /-- **A frozen `*ClientBatch_SingleMessage` holding exactly `s`.** -/
 def cbSingleRoC (p : Loc) (s : CbSingleC) : IProp GF :=
@@ -217,7 +237,139 @@ theorem cbRoC_uf (l : Loc) (c : CbC) : cbRoC (GF := GF) l c ⊢ ⌜∀ p ∈ c.l
   iintro ⟨%ms, %ps, -, -, -, -, -, -, -, %Hu, -⟩
   ipureintro; exact Hu
 
+open Iris.ProofMode in
+/-- A frozen message's carrier. -/
+theorem cbSingleRoC_fz (p : Loc) (s : CbSingleC) : cbSingleRoC (GF := GF) p s ⊢ cbSingleFz p s := by
+  unfold cbSingleRoC cbSingleFz cbSingleHidden pbMsg
+  iintro ⟨%Hp, #HM, -, ⟨%us, #HU, #HUs⟩, -⟩
+  iframe HM
+  isplitr
+  · ipureintro; exact Hp
+  iexists us; iframe HU HUs
+
+open Iris.ProofMode in
+theorem cbSinglesRoC_fz : ∀ (ms : List CbSingleC) (ps : List Loc),
+    ([∗list] s;p ∈ ms;ps, cbSingleRoC (GF := GF) p s) ⊢ [∗list] s;p ∈ ms;ps, cbSingleFz p s := by
+  intro ms ps
+  iintro H
+  iapply (BigSepL2.bigSepL2_impl (Φ := fun _ s p => cbSingleRoC (GF := GF) p s)) $$ H
+  imodintro
+  iintro %k %s %p %_ %_ H
+  iapply cbSingleRoC_fz $$ H
+
+open Iris.ProofMode in
+/-- A frozen batch's carrier. -/
+theorem cbRoC_fz (l : Loc) (c : CbC) : cbRoC (GF := GF) l c ⊢ cbFz l c := by
+  unfold cbRoC cbFz cbHidden pbMsg
+  iintro ⟨%ms, %ps, -, #HS, #HM, #HMs, #Hss, #HI, ⟨-, ⟨%us, #HU, #HUs⟩, -⟩, -, -⟩
+  iframe HS HI
+  isplitl
+  · iexists ms, ps
+    iframe HM HMs
+    iapply cbSinglesRoC_fz $$ Hss
+  iexists us; iframe HU HUs
+
+open Iris.ProofMode in
+theorem cbSingleRoC_cells (p : Loc) (s : CbSingleC) :
+    cbSingleRoC (GF := GF) p s ⊢ pbCells raxos.proto.client.ClientBatch_SingleMessage p s.uf (cbSingleSize s) := by
+  rw [pbCells_cbSingle]
+  iintro H
+  iexists s
+  isplitl
+  · iapply cbSingleRoC_fz $$ H
+  ipureintro; exact ⟨rfl, rfl⟩
+
+open Iris.ProofMode in
+theorem cbRoC_cells (l : Loc) (c : CbC) :
+    cbRoC (GF := GF) l c ⊢ pbCells raxos.proto.client.ClientBatch l c.uf (cbSize c) := by
+  rw [pbCells_cb]
+  iintro H
+  iexists c
+  isplitl
+  · iapply cbRoC_fz $$ H
+  ipureintro; exact ⟨rfl, rfl⟩
+
+/-! ## The size caches' witnesses -/
+
+/-- **A frozen message's size cache fresh, for good** (its flag set to its size). -/
+def cbSingleFresh (p : Loc) (s : CbSingleC) : IProp GF :=
+  pbFresh raxos.proto.client.ClientBatch_SingleMessage p s.uf (cbSingleSize s)
+
+/-- The messages' witnesses, at the pointers the frozen `Messages` slice holds. -/
+def cbMsgsFresh (l : Loc) (c : CbC) : IProp GF :=
+  iprop(∃ (ms : GoSlice) (ps : List Loc), l.[raxos.proto.client.ClientBatch, go!"Messages"] ↦□ ms ∗
+    ms ↦*□ ps ∗ [∗list] s;p ∈ c.msgs;ps, cbSingleFresh p s)
+
+/-- **A frozen batch's size caches fresh, for good**: its own flag set to its size, and each message's. -/
+def cbFresh (l : Loc) (c : CbC) : IProp GF :=
+  iprop(pbFresh raxos.proto.client.ClientBatch l c.uf (cbSize c) ∗ cbMsgsFresh l c)
+
+/-- **`pbClientBatchC`'s `PbCodecOk` witness**: `cbFresh` with `sync/atomic`'s initialization (persistent,
+true once the program runs): the cached `PbModelAppend` sizes the messages (`LoadInt32`), and `PbFreshOk`'s
+append contract has no `isPkgInit` of its own (as `snapCodecFresh`). -/
+def cbCodecFresh (l : Loc) (c : CbC) : IProp GF :=
+  iprop(cbFresh l c ∗ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic)
+
+instance cbSingleFresh_persistent (p : Loc) (s : CbSingleC) : Persistent (cbSingleFresh (GF := GF) p s) := by
+  unfold cbSingleFresh; infer_instance
+instance cbMsgsFresh_persistent (l : Loc) (c : CbC) : Persistent (cbMsgsFresh (GF := GF) l c) := by
+  unfold cbMsgsFresh; infer_instance
+instance cbFresh_persistent (l : Loc) (c : CbC) : Persistent (cbFresh (GF := GF) l c) := by
+  unfold cbFresh; infer_instance
+instance cbCodecFresh_persistent (l : Loc) (c : CbC) : Persistent (cbCodecFresh (GF := GF) l c) := by
+  unfold cbCodecFresh; infer_instance
+
+open Iris.ProofMode in
+/-- The messages' witnesses at the pointers a frozen `Messages` field holds. -/
+theorem cbMsgsFresh_at (l : Loc) (c : CbC) (ms : GoSlice) (ps : List Loc) :
+    (l.[raxos.proto.client.ClientBatch, go!"Messages"] ↦□ ms : IProp GF) -∗ ms ↦*□ ps -∗ cbMsgsFresh l c -∗
+      [∗list] s;p ∈ c.msgs;ps, cbSingleFresh p s := by
+  unfold cbMsgsFresh
+  iintro #HM #HMs ⟨%ms', %ps', #HM', #HMs', #Hf⟩
+  ihave %e1 := typedPointsto_agree_wand _ _ _ _ _ $$ HM HM'
+  subst e1
+  ihave %e2 := ownSlice_agree _ _ _ _ _ $$ HMs HMs'
+  subst e2
+  iexact Hf
+
 /-! ## The decoded object -/
+
+/-- **A `*ClientBatch_SingleMessage` at `p` holding `s` while it is decoded or merged into** (owned, its
+unknown fields' capacity too). -/
+def cbSingleDecSt (p : Loc) (s : CbSingleC) : IProp GF :=
+  iprop(∃ v : raxos.proto.client.ClientBatch_SingleMessage,
+    p ↦ v ∗ ⌜v.Message' = s.str ∧ stateOk (clientMI 2) v.state'⌝ ∗ v.unknownFields' ↦* s.uf ∗
+    ownSliceCap w8 v.unknownFields' (DFrac.own 1))
+
+/-- **A `*ClientBatch` at `l` holding `c` while it is decoded or merged into**, its messages too. -/
+def cbDecSt (l : Loc) (c : CbC) : IProp GF :=
+  iprop(∃ (v : raxos.proto.client.ClientBatch) (ps : List Loc),
+    l ↦ v ∗ ⌜v.Sender' = c.sender ∧ v.Id' = c.id ∧ stateOk (clientMI 0) v.state'⌝ ∗
+    v.Messages' ↦* ps ∗ ownSliceCap Loc v.Messages' (DFrac.own 1) ∗
+    ([∗list] s;p ∈ c.msgs;ps, cbSingleDecSt p s) ∗
+    v.unknownFields' ↦* c.uf ∗ ownSliceCap w8 v.unknownFields' (DFrac.own 1))
+
+/-- **`src` merged into a message holding `s`** (`PbModelMergeFrom`): a non-empty string copied, the
+unknown fields appended. -/
+def cbSingleMergeC (s src : CbSingleC) : CbSingleC :=
+  ⟨if src.str = [] then s.str else src.str, s.uf ++ src.uf⟩
+
+/-- **`src` merged into a batch holding `c`** (`PbModelMergeFrom`): a non-zero sender and a non-empty id
+copied, each message merged into a new one (so copied) and appended, the unknown fields appended. -/
+def cbMergeC (c src : CbC) : CbC :=
+  ⟨if src.sender = 0 then c.sender else src.sender, c.msgs ++ src.msgs,
+    if src.id = [] then c.id else src.id, c.uf ++ src.uf⟩
+
+theorem cbSingleMergeC_empty (src : CbSingleC) : cbSingleMergeC cbSingleEmpty src = src := by
+  rcases src with ⟨str, u⟩
+  by_cases h : str = [] <;> simp [cbSingleMergeC, cbSingleEmpty, h]
+
+theorem cbMergeC_empty (src : CbC) : cbMergeC cbEmpty src = src := by
+  rcases src with ⟨se, ms, id, u⟩
+  by_cases h1 : se = 0 <;> by_cases h2 : id = [] <;> simp [cbMergeC, cbEmpty, h1, h2] <;>
+    (try (intro h; exact absurd h h1))
+
+/-! ## The decoded object, owned -/
 
 /-- **A decoded `*ClientBatch_SingleMessage` holding exactly `s`, owned.** -/
 def cbSingleOwnC (p : Loc) (s : CbSingleC) : IProp GF :=
@@ -232,6 +384,30 @@ def cbOwnC (l : Loc) (c : CbC) : IProp GF :=
     l ↦ v ∗ ⌜v.Sender' = c.sender ∧ v.Id' = c.id ∧ stateOk (clientMI 0) v.state'⌝ ∗
     v.Messages' ↦* ps ∗ ([∗list] s;p ∈ c.msgs;ps, cbSingleOwnC p s) ∗
     v.unknownFields' ↦* c.uf ∗ ⌜∀ p ∈ c.levels, ufWire p.1 p.2⌝)
+
+open Iris.ProofMode in
+theorem cbSingleDecSt_own (p : Loc) (s : CbSingleC) : cbSingleDecSt (GF := GF) p s ⊢ cbSingleOwnC p s := by
+  unfold cbSingleDecSt cbSingleOwnC
+  iintro ⟨%v, Hp, %Hv, Hu, -⟩
+  iexists v
+  iframe Hp Hu
+  ipureintro; exact Hv
+
+open Iris.ProofMode in
+/-- **A decoded or merged-into batch, its levels' unknown fields valid, is the owned object.** -/
+theorem cbDecSt_own (l : Loc) (c : CbC) (hu : c.ufOk) : cbDecSt (GF := GF) l c ⊢ cbOwnC l c := by
+  unfold cbDecSt cbOwnC
+  iintro ⟨%v, %ps, Hl, %Hv, Hms, -, Hss, Hu, -⟩
+  iexists v, ps
+  iframe Hl Hms Hu
+  isplitr
+  · ipureintro; exact Hv
+  isplitl
+  · iapply (BigSepL2.bigSepL2_impl (Φ := fun _ s p => cbSingleDecSt (GF := GF) p s)) $$ Hss
+    imodintro
+    iintro %k %s %p %_ %_ H
+    iapply cbSingleDecSt_own $$ H
+  ipureintro; exact hu
 
 /-! ## The registered instance -/
 
@@ -450,22 +626,14 @@ theorem cbSingle_freeze (E : CoPset) (p : Loc) (x : raxos.proto.client.ClientBat
   iStructNamed Hx
   rw [hu]
   ihave Hnil := ownSlice_nil (V := w8) (GF := GF) (DFrac.own 1)
-  imod inv_alloc pbRtN E (iprop(∃ (st : google_golang_org.protobuf.internal.impl.MessageState)
-      (sc : w32) (us : GoSlice),
-    p.[raxos.proto.client.ClientBatch_SingleMessage, go!"state"] ↦ st ∗
-      p.[raxos.proto.client.ClientBatch_SingleMessage, go!"sizeCache"] ↦ sc ∗
-      p.[raxos.proto.client.ClientBatch_SingleMessage, go!"unknownFields"] ↦ us ∗ us ↦* ([] : List w8) ∗
-      ⌜stateOk (clientMI 2) st⌝)) $$ [state sizeCache unknownFields Hnil] with #Hi
-  · inext
-    iexists x.state', x.sizeCache', slice.nil
-    iframe
-    isplitl [Hnil]
-    · iexact Hnil
-    ipureintro; exact hst
+  imod pbMsg_alloc raxos.proto.client.ClientBatch_SingleMessage p x.state' x.sizeCache' slice.nil [] E
+    (ufWire_nil _) $$ [state sizeCache unknownFields Hnil] with #Hi
+  · iframe
+    iexact Hnil
   ipersist Message
   imodintro
   unfold cbSingleRoC cbSingleHidden
-  iframe #
+  iframe Message Hi
   ipureintro; exact Hnn
 
 /-- Freezing fresh single messages, one per command. -/
@@ -512,18 +680,10 @@ theorem cbRoC_freeze (E : CoPset) (l : Loc) (v : raxos.proto.client.ClientBatch)
   iStructNamed Hv
   rw [hu]
   ihave Hnil := ownSlice_nil (V := w8) (GF := GF) (DFrac.own 1)
-  imod inv_alloc pbRtN E (iprop(∃ (st : google_golang_org.protobuf.internal.impl.MessageState)
-      (sc : w32) (us : GoSlice),
-    l.[raxos.proto.client.ClientBatch, go!"state"] ↦ st ∗
-      l.[raxos.proto.client.ClientBatch, go!"sizeCache"] ↦ sc ∗
-      l.[raxos.proto.client.ClientBatch, go!"unknownFields"] ↦ us ∗ us ↦* ([] : List w8) ∗
-      ⌜stateOk (clientMI 0) st⌝)) $$ [state sizeCache unknownFields Hnil] with #Hi
-  · inext
-    iexists v.state', v.sizeCache', slice.nil
-    iframe
-    isplitl [Hnil]
-    · iexact Hnil
-    ipureintro; exact hst
+  imod pbMsg_alloc raxos.proto.client.ClientBatch l v.state' v.sizeCache' slice.nil [] E
+    (ufWire_nil _) $$ [state sizeCache unknownFields Hnil] with #Hi
+  · iframe
+    iexact Hnil
   ipersist Sender; ipersist Messages; ipersist Id
   imodintro
   unfold cbRoC cbHidden
