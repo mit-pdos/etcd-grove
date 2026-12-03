@@ -619,6 +619,10 @@ gives it, `Hrnν : γrn.wal.h = hw`; restart: the contract's post); `StopShutdow
 `srvDiskImageAt`, used by `NewServer.wp_proofC`'s proved case) would need the same rows from the crash image: (i) 03 adds
 them to `srvCrashImageAt` and its producers, (ii) we do, or (iii) `wp_proofC`'s graceful case goes through the crash
 contract's `kept` case instead (since S6/AR-10 it covers any registry). Wait for the answer before the image row.
+94365971 (#50 7392469507): (iii) only moves the rows; `srvCrashImageAt` lacks them on either route (that gap is
+`NewServerCrash.lean:99`'s `sorry`). Plan: `srvCrashImageAt_disk` takes the rows as explicit premises until 03's crash
+image carries them, which leaves a second labelled `sorry` in the unlinked `NewServer.wp_proofC`; asked coordinator-E
+for an explicit OK (#50, after 7392469507).
 
 **Maps** (explore agents, 2026-12-03): `walAreaHeld` is dropped by `wal.Create.specSrv` (fresh) and consumed into
 `wal.restartOk` by `wal.Reopen.specSrv.law` (restart); nothing in the running server uses it (`WAL.Close.wp_shared`
