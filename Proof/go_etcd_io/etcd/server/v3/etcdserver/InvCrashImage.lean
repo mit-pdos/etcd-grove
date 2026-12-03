@@ -277,8 +277,16 @@ def bootstrapCrashContract.recover (cfg : go_etcd_io.etcd.server.v3.config.Serve
         srvFilesRTA cfg.DataDir' id σ Hs D a ∗ (∃ qp, walAreaHeld a qp) ∗ srvTermPos γ.cl ∗
         storage.snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') j) Ds R' ∗
         srvRestartDirs cfg.DataDir' ∗
-        (∃ (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF),
-          snapDirInvH (config.snapDirOf cfg.DataDir') γd img Rm) ∗
+        -- (S6, F2, 2026-12-03, `notes/bootstrap-restart-s6.md`) the handle at the member's directory names, its images
+        -- (`srvImageM`) and its removal counter `γm`, with `snapRowB2`'s second case whole: the snapshot of index `j`
+        -- saved, and the counter at most `σ.b`, or `σ.b + 1` with `<j>.snap.db` outside the directory (`fileAt`, at
+        -- an image): what a torn restart's revival takes a `.snap.db` with (`snapDir_take`, `snapRmM_take`)
+        (∃ (γd γm : GName) (c : Nat), ⌜γ.snapLoc id = some γd⌝ ∗
+          snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ)
+            (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗
+          monoNatAuthOwn γm 1 c ∗ snapSaved γd j ∗
+          (⌜c ≤ σ.b⌝ ∨ ⌜c = σ.b + 1⌝ ∗ ∃ Ds' : backend.Data,
+            backend.fileAt (snap.snapDBPath (config.snapDirOf cfg.DataDir') j) Ds' ∗ □ srvImageM γ.authOn γ j Ds')) ∗
         -- (B2, bootstrap restart S5, 2026-12-03) the boot thread's token, lent and given back
         threadTok }}
       (App (Val (@! bootstrap)) (Val #cfg))

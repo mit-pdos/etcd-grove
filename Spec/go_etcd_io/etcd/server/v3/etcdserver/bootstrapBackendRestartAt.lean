@@ -8,9 +8,9 @@ outcome. One proof for every form: `bootstrapBackend.wp_proofRestartAt` (`Proof/
 
 At `nt`, `Fw := walFilesR` (nothing purged, not torn), `Ph`, `Tk` trivial it is `bootstrapBackend.spec`'s restart arm
 (`bootstrapBackend.specRestartAt_R`). At `nt`, `Fw := walFilesRT` (maybe torn: what the crash contract's files are) it is
-**the torn arm's obligation** of `bootstrap`'s restart (`bootstrapBackend.tornObl`, false of Go); at `nt` false,
-`walFilesRT`, the member's snapshot directory's handle and `snapSaved` it is its replacement,
-`bootstrapBackend.specRestartT` (proved). The one step of the restart that
+what was the torn arm's obligation `bootstrapBackend.tornObl` (false of Go; deleted by S6, 2026-12-03, once nothing
+used it); at `nt` false, `walFilesRT`, the member's snapshot directory's handle and `snapSaved` it is its replacement,
+`bootstrapBackend.specRestartT` (proved), which both cases of the crash contract's core take. The one step of the restart that
 needs the files not torn is `bootstrapBackend`'s `recoverSnapshot` (on a torn incarnation
 `ValidSnapshotEntries`' list is any list, so the recovery branch may be taken at a pair above the backend's index
 with no `.snap.db` held; `RestartSnaps.lean`'s header). Not a hypothesis of any linked result: the restart's core
@@ -119,29 +119,11 @@ theorem bootstrapBackend.specRestartAt_R (h : bootstrapBackend.spec (GF := GF) (
   · ileft; iexact Hr
   · iright; ileft; iexact Hr
 
-/-- **The torn arm's obligation** (see the file header): `bootstrapBackend`'s restart arm on files that may be torn.
-Not proved; what is left of the crash contract's case 1 besides its WAL area's facts
-(`notes/bootstrap-restart-s5.md`, the seventh session's handoff).
-
-**False of Go as stated; nothing may discharge it** (S6's inventory, 2026-12-03, #50 7372079009,
-`notes/bootstrap-restart-s6.md`): a received snapshot at `j` above the commit is saved (`SaveSnapshot`, synced), the
-next `Save` (commit ≥ `j`) is torn; on restart `ValidSnapshotEntries` keeps `j`, `recoverSnapshot` renames
-`<j>.snap.db` onto `db`, and `bootstrapBackend` succeeds with the snapshot at `j`, not at `σ.base` as this post says
-(the restart then `Fatal`s in `openWALFromSnapshot`: a safe run, so the crash contract is not refuted). Until S6
-restates it (P1: a torn success case at a dangling pair; approved, #50 7372090987), `wp_bootstrapCrashContract`,
-proved over it, says nothing about torn crashes. (S6) Its replacement for the crash contract's case 1 is
-`bootstrapBackend.specRestartT` (below, proved), which the core takes at P3; until then both cases still take this
-hypothesis, and case 2 keeps it until its handle is decided (F2). (S6, the fold of P1) `specRestartAt`'s instance at
-`nt` with the torn input and token trivial, as before the fold: the same statement (the take given for free, the
-torn outcome refuted by `nt`). -/
-abbrev bootstrapBackend.tornObl : Prop :=
-  bootstrapBackend.specRestartAt (GF := GF) (hG := hG) true walFilesRT (fun _ => iprop(True)) (fun _ => iprop(False))
-
 /-- (bootstrap restart S6, 2026-12-03, P1: `notes/bootstrap-restart-s6.md`) **`bootstrapBackend`'s restart arm on the
 crash contract's files, maybe torn** (`walFilesRT`), for the member's snapshot directory of names `γd`: the torn input
 the directory's handle (at the data directory), the revival's token `snapSaved γd` (`specRestartAt`'s instance, as
-`recoverSnapshot.specT` is `recoverSnapshot.specAt`'s). It replaces `bootstrapBackend.tornObl` (false of Go as stated)
-for the crash contract's first case. Proved: `bootstrapBackend.wp_proofRestartT`. -/
+`recoverSnapshot.specT` is `recoverSnapshot.specAt`'s). It replaced `bootstrapBackend.tornObl` (false of Go as stated,
+deleted) in both cases of the crash contract's core. Proved: `bootstrapBackend.wp_proofRestartT`. -/
 abbrev bootstrapBackend.specRestartT : Prop :=
   ∀ (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF),
     bootstrapBackend.specRestartAt (GF := GF) (hG := hG) false walFilesRT

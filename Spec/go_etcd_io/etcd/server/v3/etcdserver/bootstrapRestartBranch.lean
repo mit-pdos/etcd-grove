@@ -6,8 +6,8 @@ Go function: `bootstrap`'s `haveWAL` branch (`bootstrap.go:53-160` at the etcd p
 `bootstrapBackend` (`bootstrapBackend.specRestartAt Fw`, a binder of the proof) depends on the files' form: the other
 callees take the files nothing purged, maybe torn (`walFilesRT`, which `Fw` must open to, and close back from at the
 same incarnation for the probes before `bootstrapBackend`: `walFilesOpens Fw`, which `walFilesRT` and `walFilesR` meet). The crash contract's
-first case is its instance at `Fw := walFilesRT` with `bootstrapBackend.tornObl`; the graceful restart's at
-`walFilesR`.
+first case is its instance at `Fw := walFilesRT` (S6, 2026-12-03: at `nt` false, over `bootstrapBackend.specRestartT`;
+until then with `bootstrapBackend.tornObl`); the graceful restart's at `walFilesR`.
 
 The statement is the crash contract's first case, word for word, with `srvFilesRTA`'s files at `Fw`, its premises
 those of the interim law `bootstrapCrashContract.law` (`CrashInterim.lean`, deleted 2026-12-03 once the contract was
@@ -124,7 +124,8 @@ takes both for the data it opens (the open's hooks keep `metaTMR`, and `UnsafeRe
 value shorter than 8 bytes); the contract's second case gives only the consistent index of `D`. The crash image has
 both (`srvCrashImageAt`: `imageRestAt … i … D` and its pair row). No `0 < γ.cl.bootLen` (G13): `i < σ.b ≤ σ.commit`
 makes the commit positive. Proved in `Proof/.../bootstrapRestartBranch.lean`. -/
-abbrev bootstrap.specRestartRecoverAt (Fw : WalA GF → w64 → w64 → StorContents → WalHist → IProp GF) : Prop :=
+abbrev bootstrap.specRestartRecoverAt (nt : Bool) (Fw : WalA GF → w64 → w64 → StorContents → WalHist → IProp GF)
+    {X : Type u} (Ph : X → GoString → IProp GF) (Tk : X → w64 → IProp GF) : Prop :=
   ∀ [ReceiptBoundLe GF (2 ^ 60)] (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
     (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) (ps : List w64)
     (σ : StorContents) (Hs : WalHist) (i : w64) (D : backend.Data) (j : w64) (Ls : List EntryModel)
@@ -167,6 +168,12 @@ abbrev bootstrap.specRestartRecoverAt (Fw : WalA GF → w64 → w64 → StorCont
         srvRestartDirs cfg.DataDir' ∗
         (∃ (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF),
           snapDirInvH (config.snapDirOf cfg.DataDir') γd img Rm) ∗
+        -- (S6) the torn law's input and the revival's take (as the first case's, at the old backend's index `i`)
+        (∃ x : X, □ Ph x cfg.DataDir' ∗
+          (∀ j' : w64, ⌜uint.Z i < uint.Z j' ∧ uint.Z σ.base.index' < uint.Z j'⌝ -∗ Tk x j' -∗ £ 1 -∗
+            |NC={⊤}=> ∃ (Dj : backend.Data) (Rj : IProp GF),
+              storage.snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') j') Dj Rj ∗
+              ⌜metaIs Dj (j', metaTermOf Dj)⌝ ∗ (⌜j' = W64 0⌝ ∨ □ srvCIPair γ.cl j' (metaTermOf Dj)))) ∗
         threadTok }}
       (App (Val (@! bootstrap)) (Val #cfg))
     {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); threadTok ∗
@@ -182,16 +189,23 @@ abbrev bootstrap.specRestartBranchT : Prop :=
     (fun x dd => snapDirInvH (config.snapDirOf dd) x.1 x.2.1 x.2.2) (fun x => snapSaved x.1)
 
 /-- **The core's second case at the files not torn** (`walFilesR`), from `bootstrapBackend.spec`. -/
-abbrev bootstrap.specRestartRecover : Prop := bootstrap.specRestartRecoverAt (GF := GF) (hG := hG) walFilesR
+abbrev bootstrap.specRestartRecover : Prop :=
+  bootstrap.specRestartRecoverAt (GF := GF) (hG := hG) true walFilesR (X := Unit) (fun _ _ => iprop(True))
+    (fun _ _ => iprop(False))
 
-/-- **The core's second case at the files maybe torn** (`walFilesRT`), from `bootstrapBackend.tornObl`. -/
-abbrev bootstrap.specRestartRecoverT : Prop := bootstrap.specRestartRecoverAt (GF := GF) (hG := hG) walFilesRT
+/-- **The core's second case at the files maybe torn** (`walFilesRT`). (S6, 2026-12-03) As the first case's
+(`bootstrap.specRestartBranchT`): at `nt` false, indexed by a snapshot directory's handle. The server's link proves
+it from `bootstrapBackend.specRestartT` and `bootstrapWALFromSnapshot.specTorn`. -/
+abbrev bootstrap.specRestartRecoverT : Prop :=
+  bootstrap.specRestartRecoverAt (GF := GF) (hG := hG) false walFilesRT
+    (X := GName × (w64 → backend.Data → IProp GF) × (w64 → IProp GF))
+    (fun x dd => snapDirInvH (config.snapDirOf dd) x.1 x.2.1 x.2.2) (fun x => snapSaved x.1)
 
 /-- (bootstrap restart S5, 2026-12-03, eleventh session) **The crash contract's first case from the core** at the
 crash contract's files (`walFilesRT`): for the deployment's names (the former interim law `bootstrapCrashContract.law`'s
 premises), from the package's initialization (as `bootstrap.specRestart`) and `[ReceiptBoundLe GF (2 ^ 60)]` (A3).
 The contract's G13 conjunct (`0 < γ.cl.bootLen`) is the core's extra premise; `srvFilesRTA` unfolds to the core's
-files at `walFilesRT`. With the server link's `wp_bootstrapRestartBranchT` (over `bootstrapBackend.tornObl`), this is
+files at `walFilesRT`. With the server link's `wp_bootstrapRestartBranchT` (over `bootstrapBackend.specRestartT`; S6), this is
 the first case of `bootstrapCrashContract`; the second is `bootstrapCrashContract.recover_of_core`, both
 `bootstrapCrashContract_of_core` (`notes/bootstrap-restart-s5.md`). -/
 theorem bootstrapCrashContract.kept_of_core [ReceiptBoundLe GF (2 ^ 60)]
@@ -235,7 +249,7 @@ theorem bootstrapCrashContract.kept_of_core [ReceiptBoundLe GF (2 ^ 60)]
 contract's files (`walFilesRT`), as `bootstrapCrashContract.kept_of_core` for the first: the contract's G14 conjunct
 `metaIs D (i, metaTermOf D)` is the core's separate premise (and its `.1` the core's consistent-index conjunct), the
 contract's G14 wand the core's. With the server link's `wp_bootstrapRestartRecoverT` (over
-`bootstrapBackend.tornObl`), this is the second case of `bootstrapCrashContract`. -/
+`bootstrapBackend.specRestartT`; S6), this is the second case of `bootstrapCrashContract`. -/
 theorem bootstrapCrashContract.recover_of_core [ReceiptBoundLe GF (2 ^ 60)]
     (h : bootstrap.specRestartRecoverT (GF := GF) (hG := hG))
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
@@ -256,12 +270,36 @@ theorem bootstrapCrashContract.recover_of_core [ReceiptBoundLe GF (2 ^ 60)]
     ⟨h1, h2, hmeta.1, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18⟩
   ihave Hc := hc $$ Hpkg
   unfold srvFilesRTA
-  iexact Hc
+  -- (S6, F2) the contract's handle (at the images and the removal counter, the counter at most `σ.b + 1` in both
+  -- of `snapRowB2`'s second case's disjuncts) gives the core's, its torn law's input, and the revival's take
+  -- (`srvSnapTake` at the WAL's base index, below every pair the revival takes)
+  iintro HpairD Himg Hpair %Φ
+  ihave Hc2 := Hc $$ HpairD Himg Hpair %Φ
+  icases Hc2 with #Hc2
+  iintro !> ⟨Hzap, Hfg, Hvoff, Hro, Hreg, Hfiles, Harea, Htp, Hsh, Hdirs, Hsd, Htok⟩ HΦ
+  icases Hsd with ⟨%γd, %γm, %c, %hsd, #Hh, Hγm, -, Hcb⟩
+  have hcb : c ≤ σ.b + 1 → c ≤ uint.nat σ.base.index' + 1 := fun h => h
+  ihave %hc' : ⌜c ≤ uint.nat σ.base.index' + 1⌝ $$ [Hcb]
+  · icases Hcb with (%h | ⟨%h, -⟩)
+    · ipureintro; apply hcb; omega
+    · ipureintro; apply hcb; omega
+  ihave Htk0 := srvSnapTake (config.snapDirOf cfg.DataDir') γ γd γm c σ.base.index' σ.base.index' hc' $$ Hh Hγm
+  iapply Hc2 $$ [Hzap Hfg Hvoff Hro Hreg Hfiles Harea Htp Hsh Hdirs Htok Htk0] HΦ
+  iframe Hzap Hfg Hvoff Hro Hreg Hfiles Harea Htp Hsh Hdirs Htok
+  isplitr
+  · iexists γd, _, _
+    iexact Hh
+  iexists (γd, srvImageM γ.authOn γ, fun j => monoNatLbOwn γm (uint.nat j + 1))
+  isplitr
+  · iintro !>; iexact Hh
+  iintro %j' %hj'
+  iapply Htk0
+  ipureintro; exact ⟨hj'.2, hj'.2⟩
 
 /-- (bootstrap restart S5, 2026-12-03, twelfth session) **The crash contract from the core**, both cases: for the
 deployment's names (the former interim law `bootstrapCrashContract.law`'s premises), from the package's initialization and
 `[ReceiptBoundLe GF (2 ^ 60)]` (A3), over the core's two cases at the crash contract's files (`walFilesRT`). The
-server's link proves the two from `bootstrapBackend.tornObl` (`wp_bootstrapRestartBranchT`,
+server's link proves the two from `bootstrapBackend.specRestartT` (S6; `wp_bootstrapRestartBranchT`,
 `wp_bootstrapRestartRecoverT`) and links this as `wp_bootstrapCrashContract` (`bootstrap.specCrashContract`). -/
 theorem bootstrapCrashContract_of_core [ReceiptBoundLe GF (2 ^ 60)]
     (hk : bootstrap.specRestartBranchT (GF := GF) (hG := hG))
