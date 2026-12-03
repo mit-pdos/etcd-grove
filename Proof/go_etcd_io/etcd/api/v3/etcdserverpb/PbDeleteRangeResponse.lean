@@ -9,7 +9,7 @@ freeze the elements they build before handing the message out.
   element pointers `↦*□`, the present `Header`'s frozen fields and each element's (`hdrFz`, `kvFz`):
   timeless, and two carriers agree structurally (`kvsFz_agree`).
 - **The witness** `delRangeRespFresh l c`: the level's flag and each sub-message's (`Header`'s if present,
-  every element's: `delRangeRespSubFresh`), with `sync/atomic`'s initialization (as `PutResponse`'s).
+  every element's: `delRangeRespSubFresh`).
 - **Owned** (`delRangeRespOwnP l c sc ph ss ps`): the struct at `1`, its `Header` pointer `ph`, its slice `ss`
   holding the element pointers `ps` at some fraction (frozen elements), its unknown fields at some fraction.
 - **Decoded** (`delRangeRespDecSt`): the struct, the `Header` and every element owned whole (`hdrDecSt`,
@@ -237,10 +237,9 @@ instance delRangeRespSubFresh_persistent (ph : Loc) (ps : List Loc) (c : DelRang
   rcases c with ⟨_ | _, _, _, _⟩ <;> simp only <;> infer_instance
 
 /-- **The size caches of the frozen message and its sub-messages fresh, for good** (`pbDelRangeRespC`'s
-`PbCodecOk` witness), with `sync/atomic`'s initialization (as `putRespFresh`). -/
+`PbCodecOk` witness). -/
 def delRangeRespFresh (l : Loc) (c : DelRangeRespC) : IProp GF :=
-  iprop(isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗
-    pbFresh etcdserverpb.DeleteRangeResponse l c.uf (delRangeRespSize c) ∗
+  iprop(pbFresh etcdserverpb.DeleteRangeResponse l c.uf (delRangeRespSize c) ∗
     ∃ (ph : Loc) (ss : GoSlice) (ps : List Loc), l.[etcdserverpb.DeleteRangeResponse, go!"Header"] ↦□ ph ∗
       l.[etcdserverpb.DeleteRangeResponse, go!"PrevKvs"] ↦□ ss ∗ ss ↦*□ ps ∗ delRangeRespSubFresh ph ps c)
 
@@ -281,8 +280,7 @@ def delRangeRespOwnC (l : Loc) (c : DelRangeRespC) : IProp GF :=
 
 /-- An owned `*DeleteRangeResponse` holding `c`, fresh (`PbOwned`'s `ownCFresh`). -/
 def delRangeRespOwnFresh (l : Loc) (c : DelRangeRespC) : IProp GF :=
-  iprop(isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗
-    ∃ (ph : Loc) (ss : GoSlice) (ps : List Loc),
+  iprop(∃ (ph : Loc) (ss : GoSlice) (ps : List Loc),
       delRangeRespOwnP l c (cacheStore (delRangeRespSize c)) ph ss ps ∗ delRangeRespSubFresh ph ps c)
 
 /-- Any owned `*DeleteRangeResponse`. -/

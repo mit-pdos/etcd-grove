@@ -14112,3 +14112,23 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   witness (the protobuf model's cached size is `PbFreshOk`'s).
 - **Decision.** The pb37 lead's brief (`brief-cb.md`), on coordinator-E's condition for reshaping a hidden-field
   invariant (#37 7365093280 item 3). Untrusted; no axiom or `sorry` added (one axiom and one opaque removed).
+## 2026-12-03: RaftWitness's conf-change API restricted to v1 changes; its `proto.MarshalConfChangeV2` axiom deleted (#37 S5, helper pb37-h-rw)
+
+- **Spec.** `RaftWitness/Spec/go_etcd_io/raft/v3/raftpb/MarshalConfChange.lean`,
+  `RaftWitness/Spec/go_etcd_io/raft/v3/confChangeToMsg.lean`,
+  `RaftWitness/Spec/go_etcd_io/raft/v3/RawNode__ProposeConfChange.lean`,
+  `RaftWitness/Spec/go_etcd_io/raft/v3/node__ProposeConfChange.lean` (the witness experiment's own copies; the main
+  tree's took the size premise instead, ledger entry and decisions section of pb37-h-cc2, 2026-12-03).
+- **Defect.** `raftpb.MarshalConfChange.spec` rested, at a `ConfChangeV2`, on RaftWitness's axiom
+  `proto.MarshalConfChangeV2.wp_proof`, which is false: no size premise (over the model, a `Changes` slice repeating one
+  frozen pointer `2^62` times wraps the size and `append` panics), and none is stateable over `ownCCV2 p dq m`, which
+  hides the message's and the changes' unknown fields.
+- **Evidence.** The main tree's counterexample and proof (pb37-h-cc2, `notes/decisions.md`, "`proto.MarshalConfChangeV2`
+  proved, under the size premise ...", bullet "Left: RaftWitness").
+- **Change.** The four specs admit only a legacy `ConfChange`: `MarshalConfChange.spec` and `confChangeToMsg.spec`
+  take `∀ cc, o = some cc → cc.isV1` (`CCMsg.isV1`, `CCModel.lean`), `RawNode.ProposeConfChange.spec` and
+  `node.ProposeConfChange.spec` take `o.isV1`. The posts are unchanged. Their one caller, kvwitness's
+  `KV.RemoveMember`, proposes `.v1 (rmCC id)` (discharged by `rfl`); the experiment's top-level statement
+  (`raft_kvwitness_porcupine_safe`) is unchanged. `raftpb.MarshalConfChange.wp_proof` no longer takes
+  `proto.MarshalConfChangeV2.spec` (nor `ConfChangeV2.AsV1`/`AsV2`'s), and the axiom is deleted.
+- **Decision.** Coordinator-E, #37 7388769097, option (b) (context 7388654286). One axiom fewer; none added.

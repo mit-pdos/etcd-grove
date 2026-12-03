@@ -109,7 +109,7 @@ raftpb_Entry__GetType:
 raftpb_HardState__GetCommit:
 raftpb_HardState__GetTerm:
 raftpb_HardState__GetVote:
-raftpb_MarshalConfChange: raftpb_ConfChange__AsV1 raftpb_ConfChangeV2__AsV1 raftpb_ConfChangeV2__AsV2 proto_MarshalConfChange proto_MarshalConfChangeV2
+raftpb_MarshalConfChange: raftpb_ConfChange__AsV1 proto_MarshalConfChange
 raftpb_MessageType__Enum:
 # the witness's state (witness.go, 2026-10-20)
 raftpb_WitnessHardState__GetState:
@@ -154,7 +154,6 @@ proto_CloneConfState:
 proto_CloneEntry:
 proto_CloneSnapshot:
 proto_MarshalConfChange:
-proto_MarshalConfChangeV2:
 proto_SizeEntry:
 proto_UnmarshalConfChange:
 proto_UnmarshalConfChangeV2:

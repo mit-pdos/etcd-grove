@@ -35,9 +35,11 @@ variable [package_sem : go_etcd_io.raft.v3.Assumptions]
 
 /-- `confChangeToMsg(c)` for `c` holding `o`: a `MsgProp` (`propMsgM`) whose one entry is
 `ccEntryM o bs` (the entry type of `o` and the bytes carrying it, as `MarshalConfChange`
-returns them), and a `nil` error. (2026-10-16, stage R5: the message at `ml`, `msgIn ml 1`.) -/
+returns them), and a `nil` error. (2026-10-16, stage R5: the message at `ml`, `msgIn ml 1`.)
+(2026-12-03, #37) Only for a legacy `ConfChange` (`CCMsg.isV1`, or `nil`), as `MarshalConfChange`. -/
 abbrev confChangeToMsg.spec : Prop :=
   ∀ (c : GoInterface) (o : Option CCMsg) (dq : DFrac),
+  (∀ cc, o = some cc → cc.isV1) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗ ownCCI c dq o }}
     (App (Val #(functions confChangeToMsg [])) (Val #c))
   {{ (ml : Loc) (bs : List w8), RET (PairV #ml #interface.nil);

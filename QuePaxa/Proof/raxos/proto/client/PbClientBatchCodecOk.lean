@@ -2,8 +2,7 @@
 **`PbCodecOk` at QuePaxa's `client.ClientBatch`** (#37 S5, 2026-12-03, pb37-h-cb): `pbClientBatchC_codecOk`, from
 the specs of `ClientBatch`'s generated methods (`QuePaxa/Spec/raxos/proto/client/ClientBatch__PbModel*.lean`),
 as walpb `Snapshot`'s (`Proof/go_etcd_io/etcd/server/v3/storage/wal/walpb/PbSnapshotCodecOk.lean`). The witness
-is `cbCodecFresh` (`PbClientBatch.lean`: the batch's flag and its messages', with `sync/atomic`'s
-initialization); the round trip `cbDecodeC_enc` and the decoded size bound `cbDecodeC_size`
+is `cbFresh` (`PbClientBatch.lean`: the batch's flag and its messages'); the round trip `cbDecodeC_enc` and the decoded size bound `cbDecodeC_size`
 (`PbClientBatchWire.lean`). Closed over its callees' proofs in `PbClientBatchCodecOkLinked.lean`.
 -/
 module
@@ -62,13 +61,13 @@ theorem pbClientBatchC_codecOk
     PbCodecOk (pbClientBatchC (GF := GF)) := by
   unfold PbCodecOk PbFreshOk
   simp only [pbClientBatchC_ty, pbClientBatchC_roC, pbClientBatchC_blank, pbClientBatchC_size]
-  refine ⟨by go_type_set, by go_type_set, cbCodecFresh,
-    ⟨fun l c => cbCodecFresh_persistent l c, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨by go_type_set, by go_type_set, cbFresh,
+    ⟨fun l c => cbFresh_persistent l c, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_⟩
   -- PbModelSize(true), fresh: the size
   · intro l (c : CbC) hsz
     wp_start_folded as ⟨#Hro, #Hfr⟩
-    iunfold cbCodecFresh at Hfr
-    icases Hfr with ⟨#Hfr, #Hat⟩
+    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
     wp_apply (wp_Size l c true true (fun _ => rfl)) $$ [$Hat $Hro] as %n ⟨%Hn, -⟩
     · simp only [↓reduceIte]
       iexact Hfr
@@ -78,8 +77,8 @@ theorem pbClientBatchC_codecOk
   · intro l (c : CbC) b bs hm hlen
     have hv := batchOk_utf8 c hm
     wp_start_folded as ⟨#Hro, #Hfr, Hb, Hcap⟩
-    iunfold cbCodecFresh at Hfr
-    icases Hfr with ⟨#Hfr, #Hat⟩
+    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
     ihave Hfr' : iprop(if true then cbFresh l c else True) $$ [Hfr]
     · simp only [↓reduceIte]
       iexact Hfr
@@ -99,8 +98,6 @@ theorem pbClientBatchC_codecOk
     isplitr
     · ipureintro; exact Hn
     · iintro %h
-      iunfold cbCodecFresh
-      iframe Hat
       iapply Hfr
       ipureintro; first | exact ⟨rfl, h⟩ | exact h
   -- PbModelIsInit()
