@@ -4,6 +4,37 @@ Goal: discharge `bootstrapBackend.tornObl` (`Spec/.../etcdserver/bootstrapBacken
 `bootstrapBackend.specRestartAt walFilesRT`), the one hypothesis (`h_tornObl`, server `Link.lean:3977`) of
 `wp_bootstrapCrashContract`. Cut from S5's head `63f87cba34`.
 
+## Handoff (2026-12-03, third session)
+
+**Done (branch `s6-torn/2026-12-03`):**
+- **P2**: `recoverSnapshot.specAt nt Fw Ph Tk` (`Spec/.../etcdserver/recoverSnapshot.lean`), one canonical spec:
+  `recoverSnapshot.spec := specAt true walFilesR True False` (the Link's `etcdserver_recoverSnapshot` entry unchanged) and
+  `recoverSnapshot.specT := ∀ γd img Rm, specAt false walFilesRT (snapDirInvH … γd img Rm) (snapSaved γd)`. Proved once,
+  `recoverSnapshot.wp_proofAt` (over `wal.ValidSnapshotEntries.specFilesAt`), with the instances `wp_proof` (over
+  `specFilesR`, via `specFilesAt_R`) and `wp_proofT` (over `tornLaw`, via `specFilesAt_T`). The revival wand
+  (`∀ p md, ⌜md.Index' = p.1 ∧ m0.1 < p.1 ∧ σ.b < p.1⌝ -∗ Tk p.1 -∗ Rh -∗ £ 1 -∗ |NC={⊤}=> ∃ π1 D1 W1 γd1 R1 K1, …`)
+  runs before `RecoverSnapshotBackend` (`wp_auto_lc 1`, `wp_ncfupd`); `Pn` is the caller's (not existential: the
+  continuation's `Validate` needs the instance's key facts). Premise `nt = false → beExist ∧ a.dir = srvWalDirOf dd ∧
+  snapOpensOk`. `bootstrapBackend.lean`'s call adapted (trivial revival, torn case refuted by `nt`).
+- **P1**: `bootstrapBackend.specRestartT` (`Spec/.../bootstrapBackendRestartT.lean`, its own file so that the Link's
+  `+RestartT` entry finds it) and its proof
+  `bootstrapBackend.wp_proofRestartT` (`Proof/.../bootstrapBackendRestartT.lean`, the restart arm of `bootstrapBackend.lean`
+  copied, over `recoverSnapshot.specT`). `tornObl` kept (case 2, pending F2), its docstring says it is false of Go.
+  The image law (`img j Dj -∗ metaIs Dj (j, metaTermOf Dj) ∗ (j = 0 ∨ srvCIPair cl j …)`) is a pre conjunct (the core
+  derives it from `srvImageM` at P3); the counter is not given back.
+
+**Not done:** P3 (the core taking `specRestartT` for case 1, step 16's torn case by `torn_false`), P5(b)/(d) in
+`bootstrapCrashContract.kept`, the re-link of `RestartBranchT` without `h_tornObl`. `etcdserver_bootstrapBackend+RestartT`
+is linked (over `etcdserver_recoverSnapshot+T: ?`), used by no result yet.
+
+**Next:** P3 for case 1 needs, beyond the core's proof: the core's pre to carry P5(b)'s handle at `snapRmM γm` with
+the counter (`c ≤ i + 1`) and P5(d)'s `snapOpensOk` (contract edits, `bootstrapCrashContract.kept`), `D ≠ ∅` from
+`i ≥ bootLen > 0` (the image's meta keys), and the image law from `srvImageM γ.authOn γ` (`dbImage`/`dbImageOn` to
+`metaIs`, as `NewServerR.lean`'s second case does inline). The core's proof (`wp_proofRestartBranchAt`, generic in
+`Fw` over `specRestartAt Fw`) then needs a variant over `specRestartT` whose step 16 refutes the torn post
+(`bootstrapWALFromSnapshot.torn_false`). `bootstrapBackendRestartT.lean` copies `bootstrapBackend.lean`'s restart arm
+(about 950 lines); a later cleanup can make the restart arm generic and prove both from it.
+
 ## Handoff (2026-12-03, second session)
 
 **Done (branch `s6-torn/2026-12-03`):** this file committed; the corrected (W), the `?` law
