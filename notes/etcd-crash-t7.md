@@ -1411,3 +1411,34 @@ laws) was possible with less change). Nothing uses it yet; nothing added to the 
   `KeepB`/`KeepBc` (T10).
 - Checked: leaf build `20261203-034101-4107766`, full build `20261203-034153-4108151` green (0 errors);
   `etc/tcb-report.py --check` matches (370/0/89); `etc/tier-check.py --check` ok. No WIP left.
+
+## P3-1 (2026-12-03, agent P3-1 of etcd-grove-03): `memberFirst_of_share.law` proved; `memberGen_boot.law` blocked
+
+**START HERE.**
+- **Proved, commit below:** `memberFirst_of_share_law_holds` (new module `crash/MemberFirstShare.lean`, listed in
+  `etc/tier-linking.txt`: the law lives in the linking module `MemberCrashBoot`): `{d} (Hd : d.WellFormed)
+  (Hauth : d.cfg.auth = false) (Hrb : receiptBound etcdDistGF ≤ etcdSteps) (c boot i) : memberFirst_of_share.law c d
+  boot i`. A passes `hFirst := fun c i => memberFirst_of_share_law_holds Hd Hcls.1 Hrb c boot i` in
+  `clusterStartDCC` (not tried at the call; same section instances as `MemberCrashBoot`). Pieces: the share's
+  `clusterFactsOf c d.cfg.auth` (auth off: `memberGen`'s `clusterFacts`; **auth on is not provable**, `kvInvOn`
+  vs `kvInv`, hence `Hauth`), `memberSliceOf` as `memberFirst`'s slice, `wal.bootRes_intro` of
+  `memberAreasFresh` from `walAreas_upd` (new: `wp_walAreas`'s body as an update, over `fsStartResG`), the address
+  facts as `memberDistFacts`; `memberNamesShare` dropped. Forms decided: the hypotheses `Hd`, `Hauth`, `Hrb` on the
+  `_holds` theorem (the law unchanged).
+- **Survey of `memberGen_boot.law` (`MemberBoot.lean`): both arms blocked by a missing pure row of `memberGen`
+  (definition changes: STOPPED, not made).**
+  - First start: `memberBoot_of_slice` (`AllocN.lean`) fits exactly (mask: its `E`; `memberClOk` gives every
+    names hypothesis; `lm = .none`, `runCfg_none`; `cmp = false`; `Φs` chosen with `Φs pfx = srvFloorFacts
+    γs.slog`; `γm` any; `kvCongr` from its post) **except `Hx : x = γs.slog`**: `memberFirst` quantifies `x` and
+    `γs` apart. `memberBoot_of` uses it (the key fact at `x` against the floor facts of `γs.slog`). Proposed:
+    `memberFirst` gains `⌜x = γs.slog⌝`; producers: `memberFirst_of_share` (holds: `xsOf d.ids c.idx pfx =
+    (c.idx id).slog` by `AllocN.lean:174`, needs `id ∈ d.ids` and the prefixes' nodup, as `MainLogger.lean:143`;
+    `Hd` gives both), and `MemberCrash.lean:820` (passes `memberFirst` through). Estimate after the change:
+    ~40 lines for the arm, ~10 to amend `memberFirst_of_share_law_holds`.
+  - Restart: `memberRestartFacts_alloc` (`Restart.lean`) gives the new names with `restartNames ρo ρ`, so
+    `kvCongr ρ.rd.kv C.γk` needs `kvCongr ρo.rd.kv C.γk`, which neither `memberRestart` nor `memberRestartFacts`
+    carries (the law's own note). Proposed: `memberRestart` gains `⌜kvCongr ρo.rd.kv C.γk⌝`; T7's crash law must
+    then give it from `memberKeepR`'s names (`k.ρo`), whose keep must record it at the first boot. Estimate after
+    the change: ~60 lines for the arm, plus the crash law's side (P6/T7, unsized).
+- Checked: full build `20261203-035251-4168466` green; `etc/tcb-report.py --check` (370/0/89); `etc/tier-check.py
+  --check` ok. No WIP.
