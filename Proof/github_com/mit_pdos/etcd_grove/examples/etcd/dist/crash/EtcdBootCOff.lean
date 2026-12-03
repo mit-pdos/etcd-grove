@@ -42,7 +42,7 @@ deployment `d` of the first class (auth off, lease mode `.none`, no compaction m
 `KeepB`/`KeepBc` (binders: no instance exists yet), over the laws still open, quantified over the protocol registry
 `π` and the bootstrap log `boot` the proof chooses (and, as in `clusterStartDCC`, the names `c` and the member `i`):
 * `hcrash`: T7's crash law at the keep with the stopped case (P6's `memberGenS_crash_law_holds` gives it at
-  `etcdCQ` from its named hypotheses: W1 `hQ`, B4, B1, `hB1n`, T10's `memberBackend.law`);
+  `etcdCQ` from its named hypotheses: W1 `hQ`, B4, T10's `memberBackend.law` at both backend keeps);
 * `hNS`: `NewServer.crashAware_dist.law` (law now, crash-aware later: the user's decision);
 * `hServe`: `Serve_dist.specCanon` (a draft definition: no axiom or proof asserts it yet);
 * `hCrashC`: `bootstrapCrashContract.law` (C-I2, interim: S5 retires it).

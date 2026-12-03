@@ -13,17 +13,19 @@ here is reached by a result. The deployment-specific statements (`memberDistFact
   (`memberBoot`, with the WAL area fresh) or of a restart (`memberRestartBoot` at the restarted names, with the
   image the crash left), both with the KV names' agreement with the cluster's (`kvCongr`, what `Serve_dist`/
   `Serve_distR` take).
-* `memberKeepRc` (P5/P6's shared vocabulary): what a **stopped** restartable run keeps for its crash:
-  `memberKeepR`'s rows without the backend's open record (`dbCrashKeep`), the backend's closed state in the
-  abstract piece `KeepBc` (T10's, P6's), as `KeepB` is the open state's.
+* `memberKeepRK` (P5/P6's shared vocabulary): a restartable run's keep with the cluster's facts and the later
+  credit, at a backend keep: the open one `KeepB` (running) or the closed one `KeepBc` (stopped). (K-2,
+  2026-12-03: `memberKeepRc`, `memberKeepR` without the backend's open record, is `memberKeepR` at `KeepBc` since
+  that record left `memberKeepR`.)
 * `memberKeepS`: `memberKeep` (T7) or the stopped keep. `memberKeepInv`: the generation's keep slot, an invariant
   holding `memberKeepS` at every step of the run (design §4.3, "a slot allocated at boot"), which the crash
   obligation opens with its later credit.
 * `memberStop.law` (P5): `HardStop` on a started server, with the stop's request, keeps the slot valid: the
   crash-aware stop (design §4.3, row P3′). Its post is `True`: under R-A the process exits after the stop and the
   image comes back through the crash (`memberGenS_crash_law_holds`).
-* `memberGenS_crash_law_holds` (P6, proved): T7's crash law at the keep with the stopped case, from T7's named
-  hypotheses and T10's `memberBackend.law` at the closed backend keep `KeepBc`.
+* `memberKeepR_crash_law_holds`: the restart case of the crash law at any backend keep with T10's
+  `memberBackend.law`; `memberGen_crash_law_holds` (T7, moved here from `MemberCrash.lean` by K-2) and
+  `memberGenS_crash_law_holds` (P6) apply it at `KeepB` and at `KeepBc`.
 -/
 module
 
@@ -79,7 +81,7 @@ in both, the KV names agree with the cluster's (`kvCongr`).
 To be proved from `memberBoot_of_slice` (`etcdstart/AllocN.lean:360`) and `memberRestartFacts_alloc`
 (`etcdstart/Restart.lean:226`); proved as `memberGen_boot_law_holds` (`MemberBootHolds.lean`, P3-2). The restart
 case's `kvCongr ρ.rd.kv C.γk` comes from `memberRestart`'s `⌜kvCongr ρo.rd.kv C.γk⌝` (`restartNames` keeps it),
-which the crash laws give from the keeps' `kvCongr k.ρo.rd.kv C.γk` (`memberKeepR`/`memberKeepRc`), which the keep
+which the crash laws give from the keeps' `kvCongr k.ρo.rd.kv C.γk` (`memberKeepR`), which the keep
 slot's key gives (`memberKrOk`, recorded by the boot in the generation slot).
 **Its mask** (P4-20, decided by etcd-grove-03): `⊤ \ ↑memberCrash.memberGenN`, so that the run updates with the
 generation slot open (the slot holds `memberGen` until the keep slot is allocated, for a crash in between). Not
@@ -107,35 +109,6 @@ open Iris Iris.BI Fs backend
 
 /-! ## The stopped keep (P5, P6) -/
 
-section keepDefs
-variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [go_gctx : GoGlobalContext]
-variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics]
-variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
-
-open go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver
-
-/-- **What a stopped restartable run of member `id` keeps for a crash** (design §4.3, row P3′): `memberKeepR`'s
-rows verbatim but the backend's open record `dbCrashKeep`, with the abstract piece `KeepBc k` (T10's closed
-backend keep, P6's) in place of `KeepB k`. **Its intended instance** (the lead's decision, 2026-11-26, no new
-trust): the durable file `backend.fileHoldsMDur k.i0 k.Dn` (`FileDur.lean:114`), which the crash-mode `DB.Close`
-gives (bbolt-crash's atomic `<<dbCrashKeep γ i0 Dl Dn>> db.Close() <<fileHoldsMDur i0 Dn>>`, commit point at
-`bfile_out`), with T10's image payload of `k.Dn` (`bkPayload`'s `□ bkImgAny`) and the name's crash promise. Raft's durability
-(`srvDurKeep`, with the stop's token: the crash-aware stop leaves the records inside `rnDurInvK`, so D-T7-3's
-`rnTakenK_stop` still refutes the stop case), the WAL area (`srvWalKeep`, across `WAL.Close`) and the snapshot
-directory are unchanged by the stop. (Once T10 moves the open record into `KeepB`, as BackendImage.lean's header
-plans, `memberKeepRc C cfg id KeepBc` is `memberKeepR C cfg id KeepBc` and this definition goes.) -/
-def memberKeepRc (C : etcd_dist.MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64)
-    (KeepBc : SrvKN GF → IProp GF) : IProp GF :=
-  iprop(∃ k : SrvKN GF,
-    ⌜srvKNOk C.γ id cfg.DataDir' k ∧ kvCongr k.ρo.rd.kv C.γk⌝ ∗
-    etcdstart.memberRestartFacts k.γ k.ρo id ∗ srvDurKeep k.γ id k.νk k.h ∗ srvWalKeep k.h ∗
-    srvSnapKeepK k cfg.DataDir' ∗ osSpineDur k.jd [go!"member", go!"snap"] k.J ∗ KeepBc k)
-
-end keepDefs
-
 section keep
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext] [lctx : GoLocalContext]
@@ -146,17 +119,27 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 open go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver
 
+/-- **A restartable run's keep at the backend keep `KB`** (with the cluster's facts and the second later credit, as
+`memberKeep`'s): `memberKeepR` at `KB L`, the open backend keep `KeepB` while the backend runs, the closed one `KeepBc`
+once it is stopped (the stopped keep's intended closed instance, the lead's decision 2026-11-26: the durable file
+`backend.fileHoldsMDur k.i0 k.Dn`, which the crash-mode `DB.Close` gives, bbolt-crash's atomic
+`<<dbCrashKeep γ i0 Dl Dn>> db.Close() <<fileHoldsMDur i0 Dn>>`, with T10's image payload of `k.Dn` and the name's
+crash promise; raft's durability, the WAL area and the snapshot directory are unchanged by the stop). -/
+def memberKeepRK (C : etcd_dist.MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64)
+    (KB : GooseLocalGS GF → SrvKN GF → IProp GF) (L : GooseLocalGS GF) : IProp GF :=
+  letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
+  iprop(memberClusterFacts C ∗ £ 1 ∗ memberKeepR C cfg id (KB L))
+
 /-- **What the run of generation `L` keeps for its crash, the stopped case included**: T7's `memberKeep` (a first
 generation's `KeepF L`, or a running restartable run's `memberKeepR` with the open backend keep `KeepB L`), or a
-stopped run's (`memberKeepRc` with the closed backend keep `KeepBc L`), with the cluster's facts and the second
-later credit as `memberKeep`'s; or (P4-16, the pre-boot case) a bare first keep `KeepF L` with the cluster's
+stopped run's (`memberKeepRK` at the closed backend keep `KeepBc`); or (P4-16, the pre-boot case) a bare first keep `KeepF L` with the cluster's
 facts and no credit: a crash before the slot is allocated, whose crash law is B4 at the law's own credit. -/
 def memberKeepS (C : etcd_dist.MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64)
     (KeepF : GooseLocalGS GF → IProp GF) (KeepB KeepBc : GooseLocalGS GF → SrvKN GF → IProp GF)
     (L : GooseLocalGS GF) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
   iprop(memberKeep C cfg id KeepF KeepB L ∨
-    (memberClusterFacts C ∗ £ 1 ∗ memberKeepRc C cfg id (KeepBc L)) ∨
+    memberKeepRK C cfg id KeepBc L ∨
     (memberClusterFacts C ∗ KeepF L))
 
 /-- The namespace of a generation's keep slot. -/
@@ -205,47 +188,29 @@ variable [Sf : ExtSemantics fsExt] [Of : FsSemOk] [Hf : HasExt fsExt] [Hi : HasE
 
 open go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver
 
-/-- **P6: T7's crash law with the stopped case**: `memberGen_crash.law` at `memberKeepS`, from
-`memberGen_crash_law_holds`'s hypotheses (the crash premise's W1 `hQ` and bbolt's `hA1`, B4 `hB4`, B1 `hB1`,
-`hB1n`) for `memberKeep`'s cases, and for the stopped case T10's `memberBackend.law` at the closed backend keep
-`KeepBc` (`hBc`: the closed-backend case of design §4.4, to be proved at `KeepBc`'s instance through the proved
-`fileHoldsMDur_crash`, `FileDur.lean:244`: no axiom). The running cases are `memberGen_crash_law_holds`; the stopped
-case is its restart script with `hBc`'s first phase (the file taken) in place of `hB1n` and `dbCrash`, and its second
-phase (the image rows) in place of `hB1`: the same `srvDurKeep`, `srvWalKeep`, snapshot directory and spine steps
-(`memberDur_crash`, `memberWal_crash`, `snapDir_crash`), then `bkImage.crashImage_ofR`. -/
-theorem memberGenS_crash_law_holds (C : etcd_dist.MemberCl)
+/-- **The restart case of the member's crash law, at any backend keep** (K-2, 2026-12-03): `memberGen_crash.law` at
+`memberKeepRK … KB`, from the crash premise's W1 (`hQ`), bbolt's (`hA1`) and T10's `memberBackend.law` at `KB`
+(`hB`): the old generation's tree, T10's first phase (the backend file taken, A1 inside), the WAL area's crash
+(T5), the snapshot directory's (T6, its claims at the new generation), raft's durable state (T2), T10's second
+phase (the image rows) and `bkImage.crashImage_ofR`. The running case (`KB = KeepB`, the open backend keep) and the
+stopped case (`KB = KeepBc`) are this law. -/
+theorem memberKeepR_crash_law_holds (C : etcd_dist.MemberCl)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64)
-    (KeepF : GooseLocalGS GF → IProp GF) (KeepB KeepBc : GooseLocalGS GF → SrvKN GF → IProp GF)
-    (Q : OsState → OsState → Prop)
+    (KB : GooseLocalGS GF → SrvKN GF → IProp GF) (Q : OsState → OsState → Prop)
     (hQ : ∀ st st', Q st st' → WalFs.W1 walCodec st st')
     (hA1 : ∀ st st', Q st st' → bbolt.BoltCrashDb st st')
-    (hB4 : memberFirstCrash.law C cfg id KeepF Q) (hB1 : memberImage.law cfg id KeepB)
-    (hB1n : memberDbNamed.law KeepB) (hBc : bkImage.memberBackend.law cfg id KeepBc) :
-    etcd_dist.memberGen_crash.law C cfg id (memberKeepS C cfg id KeepF KeepB KeepBc) Q := by
+    (hB : bkImage.memberBackend.law cfg id KB) :
+    etcd_dist.memberGen_crash.law C cfg id (memberKeepRK C cfg id KB) Q := by
   intro L L' V' hL hL'
-  have hR := memberGen_crash_law_holds C cfg id KeepF KeepB Q hQ hA1 hB4 hB1 hB1n L L' V' hL hL'
   obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
   obtain ⟨fl', lc', nh', gs', th', cr'⟩ := L'
   simp only at hL hL'
   subst hL hL'
   letI hG : HeapGS .hasLC GF := ⟨G, ⟨fl, lc', nh, gs, th, cr⟩⟩
   iintro Hk Hlc #Hcr Hrest Hic #Hosi
-  iunfold memberKeepS at Hk
-  icases Hk with (Hk | ⟨Hcf, Hlc2, HR⟩ | ⟨Hcf, HF⟩)
-  · -- a running generation: T7's restart case and the first generation's (`memberGen_crash_law_holds`)
-    iapply hR $$ Hk Hlc Hcr Hrest Hic Hosi
-  rotate_left
-  · -- the pre-boot case (P4-16): B4 at the law's own credit
-    imod hB4 ⟨fl, lc', nh, gs, th, cr⟩ ⟨fl', lc', nh', gs', th', cr'⟩ V' rfl rfl $$ HF Hlc Hcr Hrest Hic Hosi
-      with Hm
-    imodintro
-    iunfold etcd_dist.memberGen
-    isplitl [Hcf]
-    · iunfold memberClusterFacts at Hcf; iexact Hcf
-    iexact Hm
-  -- the stopped case: T7's restart case with T10's two phases in place of `memberDbNamed.law`, `dbCrash` and
-  -- `memberImage.law`
-  iunfold memberKeepRc at HR
+  iunfold memberKeepRK at Hk
+  icases Hk with ⟨Hcf, Hlc2, HR⟩
+  iunfold memberKeepR at HR
   icases HR with ⟨%k, ⟨%hk, %hkc⟩, #Hrf, Hdur, Hwal, Hsnap, #Hsp, HKB⟩
   obtain ⟨γ, ρo, ⟨⟨ext, semOk, has, W, Sio, sat, satL, cov, R, jr, r, dir, fits, covP⟩, inj, w, γw, md, γh⟩,
     νk, cid, γb, ki0, Dl, Dn, J, γd, γm, jd⟩ := k
@@ -265,7 +230,7 @@ theorem memberGenS_crash_law_holds (C : etcd_dist.MemberCl)
     with ⟨%hw, Hrest⟩
   obtain ⟨jm, h1, h2⟩ := walk_two hw
   -- the backend file taken (T10's first phase, A1 inside)
-  imod hBc ⟨fl, lc', nh, gs, th, cr⟩ ⟨fl', lc', nh', gs', th', cr'⟩ V' ⟨γ, ρo, ⟨⟨Sc, semOk, has, W, Sio, sat, satL, cov, R, jr, r, dir, fits, covP⟩, inj, w, γw, md, γh⟩, νk, cid, γb, ki0, Dl, Dn, J, γd, γm, jd⟩ Q hA1 $$ HKB Hcr Hrest
+  imod hB ⟨fl, lc', nh, gs, th, cr⟩ ⟨fl', lc', nh', gs', th', cr'⟩ V' ⟨γ, ρo, ⟨⟨Sc, semOk, has, W, Sio, sat, satL, cov, R, jr, r, dir, fits, covP⟩, inj, w, γw, md, γh⟩, νk, cid, γb, ki0, Dl, Dn, J, γd, γm, jd⟩ Q hA1 $$ HKB Hcr Hrest
     with ⟨%i0, %hdb, Hrest, Hcont⟩
   -- the WAL area (T5's crash)
   have hDw : ∀ i ∈ [i0], ¬ WalFs.InAreaDir V'.now jr i := by
@@ -409,6 +374,80 @@ theorem memberGenS_crash_law_holds (C : etcd_dist.MemberCl)
     iexact Hsnap'
   iexact Hreg
 
+/-- **The member's crash law** (T7; `memberGen_crash.law` at `memberKeep`), over the named hypotheses of the tasks
+still open: the crash premise `Q`'s W1 (`hQ`) and bbolt's (`hA1`: `etcdCQ`'s `BoltCrashDb`, `dbCrash`'s premise), B4
+(`hB4`) and T10's `memberBackend.law` at the open backend keep (`hB`; K-2, 2026-12-03: in place of B1's
+`memberImage.law`, whose B2/B3 bounds were false in some runs, and `memberDbNamed.law`, with the backend's open
+record out of `memberKeepR`). The restart case is `memberKeepR_crash_law_holds` at `KeepB`. -/
+theorem memberGen_crash_law_holds (C : etcd_dist.MemberCl)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64)
+    (KeepF : GooseLocalGS GF → IProp GF) (KeepB : GooseLocalGS GF → SrvKN GF → IProp GF)
+    (Q : OsState → OsState → Prop)
+    (hQ : ∀ st st', Q st st' → WalFs.W1 walCodec st st')
+    (hA1 : ∀ st st', Q st st' → bbolt.BoltCrashDb st st')
+    (hB4 : memberFirstCrash.law C cfg id KeepF Q) (hB : bkImage.memberBackend.law cfg id KeepB) :
+    etcd_dist.memberGen_crash.law C cfg id (memberKeep C cfg id KeepF KeepB) Q := by
+  intro L L' V' hL hL'
+  have hR := memberKeepR_crash_law_holds C cfg id KeepB Q hQ hA1 hB L L' V' hL hL'
+  obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
+  obtain ⟨fl', lc', nh', gs', th', cr'⟩ := L'
+  simp only at hL hL'
+  subst hL hL'
+  letI hG : HeapGS .hasLC GF := ⟨G, ⟨fl, lc', nh, gs, th, cr⟩⟩
+  iintro Hk Hlc #Hcr Hrest Hic #Hosi
+  iunfold memberKeep at Hk
+  icases Hk with ⟨Hcf, Hlc2, (HF | HR)⟩
+  · imod hB4 ⟨fl, lc', nh, gs, th, cr⟩ ⟨fl', lc', nh', gs', th', cr'⟩ V' rfl rfl $$ HF Hlc Hcr Hrest Hic Hosi
+      with Hm
+    imodintro
+    iunfold etcd_dist.memberGen
+    isplitl [Hcf]
+    · iunfold memberClusterFacts at Hcf; iexact Hcf
+    iexact Hm
+  ihave Hk : memberKeepRK C cfg id KeepB ⟨fl, lc', nh, gs, th, cr⟩ $$ [Hcf Hlc2 HR]
+  · iunfold memberKeepRK; isplitl [Hcf]; · iexact Hcf
+    isplitl [Hlc2]; · iexact Hlc2
+    iexact HR
+  iapply hR $$ Hk Hlc Hcr Hrest Hic Hosi
+
+/-- **P6: T7's crash law with the stopped case**: `memberGen_crash.law` at `memberKeepS`, from
+`memberGen_crash_law_holds`'s hypotheses (the crash premise's W1 `hQ` and bbolt's `hA1`, B4 `hB4`, T10's
+`memberBackend.law` at the open backend keep `hB`) and the same law at the closed backend keep `KeepBc` (`hBc`: the
+closed-backend case of design §4.4, to be proved at `KeepBc`'s instance through the proved `fileHoldsMDur_crash`,
+`FileDur.lean:244`: no axiom). The running cases are `memberGen_crash_law_holds`, the stopped case
+`memberKeepR_crash_law_holds` at `KeepBc`, the pre-boot case B4. -/
+theorem memberGenS_crash_law_holds (C : etcd_dist.MemberCl)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64)
+    (KeepF : GooseLocalGS GF → IProp GF) (KeepB KeepBc : GooseLocalGS GF → SrvKN GF → IProp GF)
+    (Q : OsState → OsState → Prop)
+    (hQ : ∀ st st', Q st st' → WalFs.W1 walCodec st st')
+    (hA1 : ∀ st st', Q st st' → bbolt.BoltCrashDb st st')
+    (hB4 : memberFirstCrash.law C cfg id KeepF Q) (hB : bkImage.memberBackend.law cfg id KeepB)
+    (hBc : bkImage.memberBackend.law cfg id KeepBc) :
+    etcd_dist.memberGen_crash.law C cfg id (memberKeepS C cfg id KeepF KeepB KeepBc) Q := by
+  intro L L' V' hL hL'
+  have hR := memberGen_crash_law_holds C cfg id KeepF KeepB Q hQ hA1 hB4 hB L L' V' hL hL'
+  have hRc := memberKeepR_crash_law_holds C cfg id KeepBc Q hQ hA1 hBc L L' V' hL hL'
+  obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
+  obtain ⟨fl', lc', nh', gs', th', cr'⟩ := L'
+  simp only at hL hL'
+  subst hL hL'
+  letI hG : HeapGS .hasLC GF := ⟨G, ⟨fl, lc', nh, gs, th, cr⟩⟩
+  iintro Hk Hlc #Hcr Hrest Hic #Hosi
+  iunfold memberKeepS at Hk
+  icases Hk with (Hk | Hk | ⟨Hcf, HF⟩)
+  · -- a running generation: T7's restart case and the first generation's
+    iapply hR $$ Hk Hlc Hcr Hrest Hic Hosi
+  · -- a stopped generation: the restart case at the closed backend keep
+    iapply hRc $$ Hk Hlc Hcr Hrest Hic Hosi
+  -- the pre-boot case (P4-16): B4 at the law's own credit
+  imod hB4 ⟨fl, lc', nh, gs, th, cr⟩ ⟨fl', lc', nh', gs', th', cr'⟩ V' rfl rfl $$ HF Hlc Hcr Hrest Hic Hosi
+    with Hm
+  imodintro
+  iunfold etcd_dist.memberGen
+  isplitl [Hcf]
+  · iunfold memberClusterFacts at Hcf; iexact Hcf
+  iexact Hm
 
 end main
 

@@ -6,8 +6,10 @@ P4's gap 2 (§ "P4-1"): `member_crash_boot` quantified the keep pieces `KeepF Ke
 to what `NewServer` builds. Here they are tied to the etcdserver-level slot `srvKeepAt` (`SrvKeep.lean`):
 
 * `memberKbOf`/`memberKbcOf`: the slot's open/closed backend keeps at a member: the restart's facts at the run's
-  names, the backend's open record (`dbCrashKeep`, open keep only) and T10's piece (`KeepB`/`KeepBc`, still
-  abstract: T10's concrete keeps). So `srvKeepAt`'s `.restart true _`/`.stopped` phases are `memberKeepR`/`memberKeepRc`.
+  names and T10's piece (`KeepB`/`KeepBc`, still abstract: T10's concrete keeps; K-2, 2026-12-03: the backend's
+  open record `dbCrashKeep` is no longer a row of the open keep, it is the running backend's commit invariant's).
+  So `srvKeepAt`'s `.restart true true` phase is `memberKeepR` at `KeepB`, `.restart true false`/`.stopped`
+  `memberKeepR` at `KeepBc`.
 * `memberKeepFOf`: the keep before raft's durability is the slot's `.first` and `.restart false _` phases (B4 §6.2: `KeepF` stops being
   abstract).
 * `memberKeepS_of_srvKeepAt`: the slot's content at any phase, with the cluster's facts and a later credit, is
@@ -39,11 +41,12 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- The slot's open backend keep at member `id` (`srvKeepAt`'s `Kb`), at generation `L`: the restart's facts at the
-run's names, the backend's open record and T10's open piece `KeepB L k`. -/
+run's names and T10's open piece `KeepB L k` (which holds the backend's open record through the backend's
+invariant). -/
 def memberKbOf (id : w64) (KeepB : GooseLocalGS GF → SrvKN GF → IProp GF) (L : GooseLocalGS GF) (k : SrvKN GF) :
     IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
-  iprop(etcdstart.memberRestartFacts k.γ k.ρo id ∗ backend.dbCrashKeep k.γb k.i0 k.Dl k.Dn ∗ KeepB L k)
+  iprop(etcdstart.memberRestartFacts k.γ k.ρo id ∗ KeepB L k)
 
 /-- The slot's closed backend keep at member `id` (`srvKeepAt`'s `Kbc`): the restart's facts and T10's closed
 piece `KeepBc L k`. -/
@@ -90,8 +93,8 @@ theorem srvKNOk_reg {γ : SrvRaft} {r : GName} {id : w64} {dd : GoString} {k : S
   exact ⟨⟨r', hr⟩, rest⟩
 
 /-- **The slot's content is `memberKeepS`** at the fixed pieces: `.first` phases and `.restart false _` are
-`KeepF`, `.restart true true` is `memberKeepR` (open backend), `.restart true false` and `.stopped` are
-`memberKeepRc` (closed backend). -/
+`KeepF`, `.restart true true` is `memberKeepR` at the open backend keep, `.restart true false` and `.stopped`
+`memberKeepRK` at the closed one. -/
 theorem memberKeepS_of_srvKeepAt (C : etcd_dist.MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (id : w64) (r γd : GName) (Sr : RaftState) (KeepB KeepBc : GooseLocalGS GF → SrvKN GF → IProp GF)
     (kr : SrvKeepKey GF) (L : GooseLocalGS GF) (ph : SrvKeepPh) (hkr : memberKrOk C.γk kr) :
@@ -135,32 +138,34 @@ theorem memberKeepS_of_srvKeepAt (C : etcd_dist.MemberCl) (cfg : go_etcd_io.etcd
       simp only [srvKeepAt, ite_true]
       icases Hk with ⟨%k, ⟨%hk, %hkk⟩, ⟨Hdur, Hwal⟩, Hsnap, Hsp, Hkb⟩
       iunfold memberKbOf at Hkb
-      icases Hkb with ⟨Hrf, Hdb, Hb⟩
+      icases Hkb with ⟨Hrf, Hb⟩
       iunfold memberKeepR
       iexists k
-      iframe Hrf Hdur Hwal Hdb Hsnap Hsp Hb
+      iframe Hrf Hdur Hwal Hsnap Hsp Hb
       ipureintro; exact ⟨srvKNOk_reg hk, hkr _ _ hkk⟩
     | false =>
       iright
       ileft
+      iunfold memberKeepRK
       iframe Hcf Hlc
       simp only [srvKeepAt, Bool.false_eq_true, ite_false, ite_true]
       icases Hk with ⟨%k, ⟨%hk, %hkk⟩, ⟨Hdur, Hwal⟩, Hsnap, Hsp, Hkb⟩
       iunfold memberKbcOf at Hkb
       icases Hkb with ⟨Hrf, Hb⟩
-      iunfold memberKeepRc
+      iunfold memberKeepR
       iexists k
       iframe Hrf Hdur Hwal Hsnap Hsp Hb
       ipureintro; exact ⟨srvKNOk_reg hk, hkr _ _ hkk⟩
   | stopped =>
     iright
     ileft
+    iunfold memberKeepRK
     iframe Hcf Hlc
     simp only [srvKeepAt]
     icases Hk with ⟨%k, ⟨%hk, %hkk⟩, Hdur, Hwal, Hsnap, Hsp, Hkb⟩
     iunfold memberKbcOf at Hkb
     icases Hkb with ⟨Hrf, Hb⟩
-    iunfold memberKeepRc
+    iunfold memberKeepR
     iexists k
     iframe Hrf Hdur Hwal Hsnap Hsp Hb
     ipureintro; exact ⟨srvKNOk_reg hk, hkr _ _ hkk⟩

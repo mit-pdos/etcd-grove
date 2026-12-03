@@ -22,7 +22,9 @@ image from T10's rows (`crashImage_ofR`, 2026-12-01).
 * `memberImageRowsR`, `memberBackend.law`: T10's law for T7, in place of `memberImage.law`,
   `memberDbNamed.law` and T7's own `dbCrash` step (the record cannot sit in `memberKeepR`: the running
   backend needs it at every commit, so it lives in a crash-aware invariant, `KeepB`). In two phases since
-  2026-12-01 (take the file, then the image: `notes/etcd-crash-t7.md` § "MG-4").
+  2026-12-01 (take the file, then the image: `notes/etcd-crash-t7.md` § "MG-4"). Since K-2 (2026-12-03) the
+  only backend law of the member's crash law (P6), at the open keep and the closed one; the laws it replaced
+  are gone.
 * `crashImage_ofR`: `srvCrashImageAt` from `memberImageRowsR` (the committed-pair row from `bkTermRow`,
   `bkTermRow_pair`).
 -/
@@ -118,7 +120,7 @@ variable [sem : go.Semantics]
 
 open go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver
 
-/-- **The image rows T10 owes T7** (`memberCrash.memberImageRows` restated): the image facts
+/-- **The image rows T10 owes T7** (the former `memberCrash.memberImageRows` restated): the image facts
 (`bkImg`), the backend file holding `D` under its name, and the snapshot counter's authority with B2's
 row. -/
 def memberImageRowsR (k : SrvKN GF) (dd : GoString) (σ : StorContents) (i : w64)
@@ -181,7 +183,7 @@ theorem bkTermRow_pair (γ : ServerRaftNames) (A : List EntryModel) (D : backend
 /-- **The crash image** (`srvCrashImageAt`) at the fresh registry `r'`, from raft's durable state (T2), T10's
 image rows (`memberImageRowsR`: the committed-pair row from its term row, `bkTermRow_pair`), the WAL's files
 (T5), the snapshot directory's invariant with its crash token (T6; D-T7-2) and the fresh registry's
-authority (`memberCrash.crashImage_of` over T10's rows). -/
+authority (the former `memberCrash.crashImage_of` over T10's rows). -/
 theorem crashImage_ofR (k : SrvKN GF) (id : w64) (dd : GoString) (r' : GName) (S : RaftState)
     (σ : StorContents) (l : List LogEntry) (i : w64) (A : List EntryModel) (D : backend.Data)
     (m : Membership) (W' : WalFs.WalGS GF) (Hc : WalHist)
