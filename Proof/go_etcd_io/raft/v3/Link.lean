@@ -296,7 +296,10 @@ public import Proof.go_etcd_io.raft.v3.raftpb.Message__GetTerm
 public import Proof.go_etcd_io.raft.v3.raftpb.Message__GetTo
 public import Proof.go_etcd_io.raft.v3.raftpb.Message__GetType
 public import Proof.go_etcd_io.raft.v3.raftpb.Message__GetVote
+public import Proof.go_etcd_io.raft.v3.raftpb.Message__PbModelDecode
+public import Proof.go_etcd_io.raft.v3.raftpb.Message__PbModelDecodeField
 public import Proof.go_etcd_io.raft.v3.raftpb.Message__PbModelIsInit
+public import Proof.go_etcd_io.raft.v3.raftpb.Message__PbModelUnmarshal
 public import Proof.go_etcd_io.raft.v3.raftpb.SnapshotMetadata__GetConfState
 public import Proof.go_etcd_io.raft.v3.raftpb.SnapshotMetadata__GetIndex
 public import Proof.go_etcd_io.raft.v3.raftpb.SnapshotMetadata__GetTerm
@@ -1589,10 +1592,6 @@ theorem raftpb.Message.wp_GetVote :
     raftpb.Message.GetVote.spec (GF := GF) (hG := hG) :=
   raftpb.Message.GetVote.wp_proof
 
-theorem raftpb.Message.wp_PbModelIsInit :
-    raftpb.Message.PbModelIsInit.spec (GF := GF) (hG := hG) :=
-  raftpb.Message.PbModelIsInit.wp_proof
-
 theorem raftpb.SnapshotMetadata.wp_PbModelDecodeField :
     raftpb.SnapshotMetadata.PbModelDecodeField.spec (GF := GF) (hG := hG) :=
   raftpb.SnapshotMetadata.PbModelDecodeField.wp_proof models_lab.pbcodec.wp_ConsumeVarint models_lab.pbcodec.wp_ConsumeBytes raftpb.ConfState.wp_PbModelDecode models_lab.pbcodec.wp_SkipField models_lab.pbcodec.wp_AppendTag
@@ -1600,6 +1599,30 @@ theorem raftpb.SnapshotMetadata.wp_PbModelDecodeField :
 theorem raftpb.SnapshotMetadata.wp_PbModelDecode :
     raftpb.SnapshotMetadata.PbModelDecode.spec (GF := GF) (hG := hG) :=
   raftpb.SnapshotMetadata.PbModelDecode.wp_proof models_lab.pbcodec.wp_ConsumeFieldTag raftpb.SnapshotMetadata.wp_PbModelDecodeField
+
+theorem raftpb.Snapshot.wp_PbModelDecodeField :
+    raftpb.Snapshot.PbModelDecodeField.spec (GF := GF) (hG := hG) :=
+  raftpb.Snapshot.PbModelDecodeField.wp_proof models_lab.pbcodec.wp_ConsumeBytes models_lab.pbcodec.wp_CopyBytes raftpb.SnapshotMetadata.wp_PbModelDecode models_lab.pbcodec.wp_SkipField models_lab.pbcodec.wp_AppendTag
+
+theorem raftpb.Snapshot.wp_PbModelDecode :
+    raftpb.Snapshot.PbModelDecode.spec (GF := GF) (hG := hG) :=
+  raftpb.Snapshot.PbModelDecode.wp_proof models_lab.pbcodec.wp_ConsumeFieldTag raftpb.Snapshot.wp_PbModelDecodeField
+
+theorem raftpb.Message.wp_PbModelDecode :
+    raftpb.Message.PbModelDecode.spec (GF := GF) (hG := hG) :=
+  raftpb.Message.PbModelDecode.wp_proof models_lab.pbcodec.wp_ConsumeFieldTag models_lab.pbcodec.wp_ConsumeVarint models_lab.pbcodec.wp_ConsumeBytes models_lab.pbcodec.wp_CopyBytes raftpb.Entry.wp_PbModelDecode raftpb.Snapshot.wp_PbModelDecode models_lab.pbcodec.wp_SkipField models_lab.pbcodec.wp_AppendTag
+
+theorem raftpb.Message.wp_PbModelDecodeField :
+    raftpb.Message.PbModelDecodeField.spec (GF := GF) (hG := hG) :=
+  raftpb.Message.PbModelDecodeField.wp_proof models_lab.pbcodec.wp_ConsumeVarint models_lab.pbcodec.wp_ConsumeBytes models_lab.pbcodec.wp_CopyBytes raftpb.Entry.wp_PbModelDecode raftpb.Snapshot.wp_PbModelDecode raftpb.Message.wp_PbModelDecode models_lab.pbcodec.wp_SkipField models_lab.pbcodec.wp_AppendTag
+
+theorem raftpb.Message.wp_PbModelIsInit :
+    raftpb.Message.PbModelIsInit.spec (GF := GF) (hG := hG) :=
+  raftpb.Message.PbModelIsInit.wp_proof
+
+theorem raftpb.Message.wp_PbModelUnmarshal :
+    raftpb.Message.PbModelUnmarshal.spec (GF := GF) (hG := hG) :=
+  raftpb.Message.PbModelUnmarshal.wp_proof raftpb.Message.wp_PbModelDecode
 
 theorem raftpb.SnapshotMetadata.wp_PbModelIsInit :
     raftpb.SnapshotMetadata.PbModelIsInit.spec (GF := GF) (hG := hG) :=
@@ -1612,14 +1635,6 @@ theorem raftpb.SnapshotMetadata.wp_PbModelUnmarshal :
 theorem raftpb.Snapshot.wp_GetData :
     raftpb.Snapshot.GetData.spec (GF := GF) (hG := hG) :=
   raftpb.Snapshot.GetData.wp_proof
-
-theorem raftpb.Snapshot.wp_PbModelDecodeField :
-    raftpb.Snapshot.PbModelDecodeField.spec (GF := GF) (hG := hG) :=
-  raftpb.Snapshot.PbModelDecodeField.wp_proof models_lab.pbcodec.wp_ConsumeBytes models_lab.pbcodec.wp_CopyBytes raftpb.SnapshotMetadata.wp_PbModelDecode models_lab.pbcodec.wp_SkipField models_lab.pbcodec.wp_AppendTag
-
-theorem raftpb.Snapshot.wp_PbModelDecode :
-    raftpb.Snapshot.PbModelDecode.spec (GF := GF) (hG := hG) :=
-  raftpb.Snapshot.PbModelDecode.wp_proof models_lab.pbcodec.wp_ConsumeFieldTag raftpb.Snapshot.wp_PbModelDecodeField
 
 theorem raftpb.Snapshot.wp_PbModelIsInit :
     raftpb.Snapshot.PbModelIsInit.spec (GF := GF) (hG := hG) :=
