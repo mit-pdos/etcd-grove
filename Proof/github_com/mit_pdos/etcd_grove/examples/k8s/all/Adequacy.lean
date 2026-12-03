@@ -191,7 +191,7 @@ theorem k8s_adequate_below [lctx : GoLocalContext] [sem : go.Semantics]
     letI : EtcdGrove.k8s.CompactorRegistry := ⟨γ⟩
     unfold progOk
     refine ⟨_, _, github_com.mit_pdos.etcd_grove.examples.k8s.all.wp_initialize' hfips
-      ((congrFun HE _).trans Hbinlog) _
+      (show goEnv (hG := k8sHeapAt hG lctx) go!"GRPC_BINARY_LOG_FILTER" = go!"" from (congrFun HE _).trans Hbinlog) _
       github_com.mit_pdos.etcd_grove.examples.k8s.all.getIsPkgInit_wf, ?_⟩
     ihave #Hp1 := Hprem₁ hG
     ihave #Hp2 := Hprem₂ hG
@@ -237,7 +237,7 @@ theorem k8s_adequate_below [lctx : GoLocalContext] [sem : go.Semantics]
     letI : EtcdGrove.k8s.CompactorRegistry := ⟨γ⟩
     unfold progOk
     refine ⟨_, _, github_com.mit_pdos.etcd_grove.examples.k8s.all.wp_initialize' hfips
-      ((congrFun HE _).trans Hbinlog) _
+      (show goEnv (hG := k8sHeapAt hG lctx) go!"GRPC_BINARY_LOG_FILTER" = go!"" from (congrFun HE _).trans Hbinlog) _
       github_com.mit_pdos.etcd_grove.examples.k8s.all.getIsPkgInit_wf, ?_⟩
     ihave #Hp1 := Hprem₁ hG
     ihave #Hp2 := Hprem₂ hG

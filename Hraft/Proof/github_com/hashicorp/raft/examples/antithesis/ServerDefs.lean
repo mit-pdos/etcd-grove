@@ -215,28 +215,29 @@ def srvPs (T : SrvT GF) : IProp GF :=
     EtcdGrove.HraftAnt.antInv T.ac ∗ T.ext)
 
 /-- (helper tp) A machine's heap with the global ghost state and the Go local context of `hG`, and the given
-local ghost state (the start's shares are made at the start's heap; what mentions the heap is stated at every
+local ghost state and process environment (env80: the environment is quantified too, since a WP depends on it; the
+start's shares are made at the start's heap; what mentions the heap is stated at every
 such heap instead of converted). -/
-abbrev heapAt (Lexts : Exts.LocalGS _ GooseInterp.interps GF) (Lheap : NaHeapGS Loc val GF) (Lgs : GoStateGS GF)
+abbrev heapAt (Lexts : Exts.LocalGS _ GooseInterp.interps GF) (Lenv : GoString → GoString) (Lheap : NaHeapGS Loc val GF) (Lgs : GoStateGS GF)
     (Lthr : ThreadGS GF) (Lcr : CrashGS GF) : HeapGS HasLC.hasLC GF :=
-  ⟨hG.goose_globalGS, ⟨Lexts, hG.goose_localGS.goose_go_local_context, hG.goose_localGS.goose_env, Lheap, Lgs, Lthr, Lcr⟩⟩
+  ⟨hG.goose_globalGS, ⟨Lexts, hG.goose_localGS.goose_go_local_context, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩
 
 /-- (helper tp) **The arm, at every heap** (`srvArm` from raft's invariant and the report protocol's): pure, so the
 start's share holds it at any machine's heap (the arm's resources are heap-local, so it cannot be converted). -/
 def srvArmP (T : SrvT GF) (j : w64) : Prop :=
-  ∀ (Lexts : Exts.LocalGS _ GooseInterp.interps GF) (Lheap : NaHeapGS Loc val GF) (Lgs : GoStateGS GF)
+  ∀ (Lexts : Exts.LocalGS _ GooseInterp.interps GF) (Lenv : GoString → GoString) (Lheap : NaHeapGS Loc val GF) (Lgs : GoStateGS GF)
     (Lthr : ThreadGS GF) (Lcr : CrashGS GF),
-    (EtcdGrove.HraftAnt.antInv (hG := heapAt Lexts Lheap Lgs Lthr Lcr) T.ac ∗
-      Inv (hG := heapAt Lexts Lheap Lgs Lthr Lcr) T.γ ⊢ srvArm (hG := heapAt Lexts Lheap Lgs Lthr Lcr) T j)
+    (EtcdGrove.HraftAnt.antInv (hG := heapAt Lexts Lenv Lheap Lgs Lthr Lcr) T.ac ∗
+      Inv (hG := heapAt Lexts Lenv Lheap Lgs Lthr Lcr) T.γ ⊢ srvArm (hG := heapAt Lexts Lenv Lheap Lgs Lthr Lcr) T j)
 
 /-- (helper tp) **The laws, at every heap** (`srvLaws` from raft's invariant, the report protocol's and the start's
 `ext`): pure, as `srvArmP` (the laws mention the heap: request points-to in the receive laws). -/
 def srvLawsP (T : SrvT GF) (j : w64) : Prop :=
-  ∀ (Lexts : Exts.LocalGS _ GooseInterp.interps GF) (Lheap : NaHeapGS Loc val GF) (Lgs : GoStateGS GF)
+  ∀ (Lexts : Exts.LocalGS _ GooseInterp.interps GF) (Lenv : GoString → GoString) (Lheap : NaHeapGS Loc val GF) (Lgs : GoStateGS GF)
     (Lthr : ThreadGS GF) (Lcr : CrashGS GF),
-    (EtcdGrove.HraftAnt.antInv (hG := heapAt Lexts Lheap Lgs Lthr Lcr) T.ac ∗
-      Inv (hG := heapAt Lexts Lheap Lgs Lthr Lcr) T.γ ∗ □ T.ext ⊢
-      srvLaws (hG := heapAt Lexts Lheap Lgs Lthr Lcr) T j)
+    (EtcdGrove.HraftAnt.antInv (hG := heapAt Lexts Lenv Lheap Lgs Lthr Lcr) T.ac ∗
+      Inv (hG := heapAt Lexts Lenv Lheap Lgs Lthr Lcr) T.γ ∗ □ T.ext ⊢
+      srvLaws (hG := heapAt Lexts Lenv Lheap Lgs Lthr Lcr) T j)
 
 /-- **Server machine `j`'s share of the start** (`1 ≤ j ≤ n`), in the deployment `D` (its kit `T.K.D`):
 the world's services (`antSS`), the run's protocol (`runOk`), the collector's address serving the report

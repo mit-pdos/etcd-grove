@@ -167,7 +167,7 @@ theorem etcd_adequate_of [lctx : GoLocalContext] [sem : go.Semantics]
     letI : HeapGS .hasLC etcdGF := etcdHeapAt hG lctx
     unfold progOk
     refine ⟨_, _, github_com.mit_pdos.etcd_grove.examples.etcd.all.wp_initialize' Hfips
-      ((congrFun HE _).trans Hbinlog) _
+      (show goEnv (hG := this) go!"GRPC_BINARY_LOG_FILTER" = go!"" from (congrFun HE _).trans Hbinlog) _
       github_com.mit_pdos.etcd_grove.examples.etcd.all.getIsPkgInit_wf, ?_⟩
     haveI : ThreadBoundLe etcdGF (2 ^ 28) := ⟨by rw [HT]; word⟩
     haveI : ThreadBoundLe etcdGF (2 ^ 29) := ⟨by rw [HT]; word⟩
@@ -216,7 +216,7 @@ theorem etcd_adequate_of [lctx : GoLocalContext] [sem : go.Semantics]
     letI : HeapGS .hasLC etcdGF := etcdHeapAt hG lctx
     unfold progOk
     refine ⟨_, _, github_com.mit_pdos.etcd_grove.examples.etcd.all.wp_initialize' Hfips
-      ((congrFun HE _).trans Hbinlog) _
+      (show goEnv (hG := this) go!"GRPC_BINARY_LOG_FILTER" = go!"" from (congrFun HE _).trans Hbinlog) _
       github_com.mit_pdos.etcd_grove.examples.etcd.all.getIsPkgInit_wf, ?_⟩
     haveI : ThreadBoundLe etcdGF (2 ^ 28) := ⟨by rw [HT]; word⟩
     haveI : ThreadBoundLe etcdGF (2 ^ 29) := ⟨by rw [HT]; word⟩
