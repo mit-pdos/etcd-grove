@@ -335,6 +335,12 @@ importable Proof.go_etcd_io.raft.v3.PbConfStateDec
 # (#37 stage S3d) the decoder's vocabulary of `SnapshotMetadata`'s and `Snapshot`'s `PbModel*` specs
 # (`smDecodeC`, `smDecSt`, `smLen`, `snap…`)
 importable Proof.go_etcd_io.raft.v3.PbSnapDec
+# (#37 stage S3d) the encoder side's vocabulary of `ConfChangeSingle`'s and `ConfChange`'s `PbModel*` specs
+# (`ccsPtsC`, `cc1PtsC`, `ccsEncC`, `cc1EncC`, `ccsMergeC`, `cc1MergeC`, the fold lemmas)
+importable Proof.go_etcd_io.raft.v3.PbConfChangeEnc
+# (#37 stage S3d) the merge and clone vocabulary of `ConfState`'s, `SnapshotMetadata`'s and `Snapshot`'s
+# `PbModel*` specs (`csMergeC`, `smMergeC`, `snapMergeC`, the fold lemmas)
+importable Proof.go_etcd_io.raft.v3.PbSnapEnc
 # (#37 stage S3d) the decoder's vocabulary of `Message`'s `PbModel*` specs (`MsgT`, `msgDecodeC`,
 # `msgDecSt`, `msgLen`, `msgDecSt_freeze`)
 importable Proof.go_etcd_io.raft.v3.PbMsgDec

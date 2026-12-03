@@ -13,7 +13,7 @@ proved ones (`MainDeploymentLogger`, `ConfigOf`, `MainLogger` and its leaves, `d
 `EtcdServer.wp_Start`, `ReadyNotify`, `net.Listen.wp_proofProto` over Net's `Listen`, `holdForever` over
 `time.Sleep`, `zap.NewNop`) and the interim trust-boundary axioms `NewServer_dist.wp_proof`,
 `NewPeerHandler_dist.wp_proof`, `PeerServe_dist.wp_proof`, `Serve_dist.wp_proof`, `bootstrap.wp_proof_dist` and
-`os.Getenv.wp_proofEnv` (and `proto.MarshalBootConfChange.wp_proof`, as putgetK's). Each interim axiom enters
+`os.Getenv.wp_proofEnv` (and `proto.wp_MarshalBootConfChange`, as putgetK's). Each interim axiom enters
 here only, as its spec is a hypothesis of the proof that uses it.
 
 Its one hypothesis beyond `EtcdBootNC`'s premises: the scope `Hauth : d.cfg.auth = true → lm = .revocable →
@@ -41,7 +41,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__ReadyNotify
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapDist
 public import Proof.net.ListenProto
 public import Proof.os.GetenvEnv
-public import Proof.google_golang_org.protobuf.proto.MarshalBootConfChange
+public import Proof.google_golang_org.protobuf.proto.MarshalBootConfChangeLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.putget.AdequacyMember
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Link
 
@@ -140,7 +140,7 @@ theorem member_boot_dist [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sem
           (net.Listen.wp_proofProto _root_.Perennial.net.Listen.wp_proof)
           NewPeerHandler_dist.wp_proof PeerServe_dist.wp_proof EtcdServer.ReadyNotify.wp_proof
           Serve_dist.wp_proof (holdForever.wp_proof time.Sleep.wp_proof)
-          _root_.Perennial.EtcdGrove.proto.MarshalBootConfChange.wp_proof
+          _root_.Perennial.EtcdGrove.proto.wp_MarshalBootConfChange
           (fun {_} {_} => _root_.Perennial.EtcdGrove.bootstrap.wp_proof_dist)
           mvcc.api.mvccApi_names_nonempty_law_holds))
       v d i m (distPs d) (distCtxs d) boot lm hm Hauth Hfips Hbf (BootGoD.of_wf Hd) Hrun HLv
