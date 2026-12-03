@@ -1,0 +1,178 @@
+# Bootstrap restart S6: the torn arm, `bootstrapBackend.tornObl` (2026-12-03, #34)
+
+Goal: discharge `bootstrapBackend.tornObl` (`Spec/.../etcdserver/bootstrapBackendRestartAt.lean`,
+`bootstrapBackend.specRestartAt walFilesRT`), the one hypothesis (`h_tornObl`, server `Link.lean:3977`) of
+`wp_bootstrapCrashContract`. Cut from S5's head `63f87cba34`.
+
+## Handoff (2026-12-03, first session)
+
+**Nothing committed. No Lean changed. No build.** This session could not write to the worktree
+`.claude/worktrees/s6-torn`: the harness pinned it to another worktree (`bootrestart-s3`, S5's, which is in the land
+queue), so this file was drafted outside the repository. Its analysis was read off `63f87cba34`, which is the
+head of both worktrees.
+
+**Main finding: `tornObl` as stated is false of Go** ("Inventory", T3), so it cannot be discharged as it stands.
+Discharging it needs the statement changes in "Proposed changes" (the coordinator's decision), (W) from
+etcd-grove-03, and then the (S) proofs.
+
+**Next:** (0) the coordinator's decision on P1-P5, and (W) sent to etcd-grove-03. (1) `recoverSnapshot.specRT`
+and its proof (P2). (2) `bootstrapBackend`'s torn arm over (W) as a hypothesis (P1). (3) The core's branch
+(P3/P4). (4) The Link entry `?h_tornObl` replaced.
+
+## Inventory: what `tornObl` needs beyond `bootstrapBackend.spec`'s restart arm
+
+`specRestartAt Fw` is `bootstrapBackend.spec`'s `haveWAL` arm with `Fw` for `walFilesR`. Between `walFilesR` and
+`walFilesRT` the only difference is `□ (walTornI a.dir i -∗ False)`, and only one callee uses it:
+`recoverSnapshot` (`recoverSnapshot.spec` takes `walFilesR`), through `wal.ValidSnapshotEntries.specFilesR`
+(`RestartSnaps.lean`), which refutes VSE's torn disjunct with it. Step by step through `bootstrapBackend`:
+
+| Go step | at `walFilesR` | at `walFilesRT` |
+|---|---|---|
+| `Exist`, `NewConsistentIndex`, `OpenBackend`, `SetBackend`, `CreateMetaBucket`, defrag, log | no files used | the same |
+| `recoverSnapshot` → `ValidSnapshotEntries` | `specFilesR`: the list's newest is `basePair σ` | `specFiles`: `walFilesVS`, whose torn disjunct says the list is **any list** (T1) |
+| `newestSnapshotEntry`, build the snapshot | at `basePair σ` | at **any** pair `s` (T1), or none if the list is empty (T2) |
+| `RecoverSnapshotBackend` | skip (`σ.b ≤ m0`) or recovery at `σ.b` with the caller's `snapHeld` at `σ.b`; `Panic` excluded by `snapOpensOk` | recovery at `s`: needs `<s>.snap.db` (T4) and `snapOpensOk` (T5); with none, `Panic` (not a safe run) |
+| `kvindex < GetIndex()` check, `Size`, `schema.Validate` | as proved | the same at the backend recovered at `s` |
+| return | post: snapshot at `σ.base`, `Dn ∈ {D, Ds}` | **Go returns success with the snapshot at `s ≠ σ.base` and `db` replaced by `<s>.snap.db`** (T3) |
+
+- **T1 (W): what the list can be.** VSE has no `default` arm (`wal.go`, `validSnapshotEntries`' loop), so it
+  reads on past a `Type`-0 record. Past the history's frames it may accept the torn `Save`'s other frames:
+  entries and **its state record**, whose commit then filters the list. Today's spec gives `∃ L, walSnapsAt ps L`
+  (the WAL invariant knows only `RestEnc`: each record past the head is of type 0 or some encoding of its type).
+- **T2: empty list or none.** Excluded by (W): with nothing purged, `(0, 0)` is the first pair.
+- **T3: the dangling revival (reachable).** etcd's raft loop runs `SaveSnap` (WAL `SaveSnapshot`, synced) for a
+  received snapshot at index `j > commit`, and then `Save(hs)` with `hs.Commit ≥ j`. If a crash tears that `Save`
+  (an entry frame's type byte reads back 0, its state frame intact), VSE reads the state record and keeps `j`. The
+  newest pair is then `(j, t) ≠ basePair σ`, `j > (walLastHS Hs).Commit'`, and `RecoverSnapshotBackend` renames
+  `<j>.snap.db` onto `db` and returns. `openWALFromSnapshot` then `Fatal`s: `ReadAll` meets the type-0 record, its
+  `default` arm's error is not `ErrUnexpectedEOF`, so there is no `Repair`. That `Fatal` is the safe run, but
+  `specRestartAt`'s post requires `ownSnapCC bk.snapshot' … some σ.base.index'` and `Dn = D ∨ Dn = Ds` (at
+  `σ.b`). Both are false, so **`tornObl` is unprovable as stated**: its post needs a torn outcome (P1).
+- **T4 (S): the `.snap.db` at `s`.** `walDanglingValid γ.cl (γ.snapLoc id) Hs` (in `srvCrashImageAt`, not in the
+  crash contract) gives, for a snapshot record of `Hs` above the last saved commit, `snapshotValid` and
+  `snapSaved γd j`. With the directory's handle at the server's image and removal fact
+  (`srvImageM γ.authOn γ`, `monoNatLbOwn γm (·+1)`: `srvCrashImageAt`'s `snapDirKeep`) and the counter's
+  authority, `snapDir_take` (`rafthttp/Net.lean:669`) gives `snapHeld (snapDBPath sd j) Dj R'` and
+  `□ srvImageM … j Dj` (from which `metaIs`, `srvCIPair j (metaTermOf Dj)` follow, as `NewServerR.lean:380-420`
+  uses them for case 2). The crash contract's handle is `∃ γd img Rm`, with nothing tying `γd` to
+  `γ.snapLoc id`, no image and no counter, so the contract lacks the input (P5). **Case 2 conflict:** case 2's
+  caller has already taken `<σ.b>.snap.db` with the counter sealed inside it (`R'`). A torn case 2 that revives
+  `j > σ.b` needs the counter again, so it needs a put-back law of snap's API (P5c), or the take moved into
+  `bootstrap`.
+- **T5: `snapOpensOk` in case 1.** G5 made case 1's `snapOpensOk` conditional on `m0.1 < σ.base.index'`, which is
+  false in case 1. The torn revival recovers in case 1 too, and without it the open's error is a `Panic`.
+- **T6 (W) is needed even with P1's weak torn post.** If the list could truly be anything, the newest pair could
+  name no saved `.snap.db`, and Go would `Panic` (not just `Fatal`). (W) restricts the newest pair to
+  `basePair σ` or a dangling record of `Hs`.
+- **Already met:** `openWALFromSnapshot.spec` takes `walFilesSnapT` (newest or torn) and is proved. On a
+  return, `walReopened_base` gives `σ.base = s`, so after a torn revival (`s.1 > σ.base.index'`) it cannot
+  return. Repair: `Repair.spec` commits `o` unchanged, so the incarnation, and `walTornI`, survive it. The S5
+  "(W) item 3" (the post after `Repair`'s truncation) **needs nothing new**.
+- **The non-revival torn case is fine as stated:** with (W) and no revived record, the newest pair is
+  `basePair σ` and the restart arm's proof is unchanged (with `walFilesRT` given back). `IsDirWriteable` (G9 law)
+  and the probes already take `walFilesRT`.
+
+## (W) packet: the request to etcd-grove-03
+
+**Statement.** `Spec/go_etcd_io/etcd/server/v3/storage/wal/ValidSnapshotEntries.lean`, `wal.ValidSnapshotEntries.spec`,
+the post's torn disjunct.
+
+Before:
+```
+(walSnapsAt ps (walValidSnaps (d.H.map WalOpG.toM) d.cut) ∨
+ WalFs.walTornI dir ic ∗ ∃ L, walSnapsAt ps L)
+```
+After:
+```
+(walSnapsAt ps (walValidSnaps (d.H.map WalOpG.toM) d.cut) ∨
+ WalFs.walTornI dir ic ∗ ∃ c : w64,
+   ⌜uint.nat (walLastHS (d.H.map WalOpG.toM)).Commit' ≤ uint.nat c⌝ ∗
+   walSnapsAt ps (walValidSnapsAt (d.H.map WalOpG.toM) d.cut c))
+```
+with the new pure definition (`WalDisk.lean`, beside `walValidSnaps`) and its bridge lemma:
+```
+def walValidSnapsAt (I : WalHist) (k : Nat) (c : w64) : List (w64 × w64) :=
+  (if k = 0 then [(W64 0, W64 0)] else []) ++
+  (walLive (I.drop k)).filterMap (fun o => match o with
+    | .snap m _ => if uint.nat m.Index' ≤ uint.nat c then some (m.Index', m.Term') else none
+    | _ => none)
+theorem walValidSnaps_eq_at (I : WalHist) (k : Nat) :
+  walValidSnaps I k = walValidSnapsAt I k (walLastHS I).Commit' := rfl
+```
+In words: on a torn incarnation the pairs are the snapshot records **of the history** (`d.H`, live, from `cut`),
+filtered by some commit at least the history's last saved one.
+
+**Why Go meets it.**
+- `validSnapshotEntries` (`wal.go`) keeps a `SnapshotType` record's pair, and filters at the end by the **last**
+  `StateType` record's commit; type-0 records match no arm and are skipped.
+- Past the history's frames, the only bytes written are the torn `Save`'s frames. `TailTorn`/`PendStopT` give the
+  pending entry run, then the head. Below them the segment holds zeros: preallocated, or `ReadAll`'s `ZeroToEnd`
+  plus the fork's `Fdatasync`.
+- A crash leaves each byte old (0) or new, so each surviving frame past the head is one of that `Save`'s own
+  records, with its own type or 0. `Save` writes entries and one state record and **no snapshot record**:
+  `SaveSnapshot` syncs before returning, so its record is in `d.H` or absent.
+- Hence every `SnapshotType` record the reader accepts is a record of `d.H`, and the last state record read is
+  either the history's last (`c = walLastHS.Commit`) or the torn `Save`'s.
+- The torn `Save`'s commit is at least the history's last: raft never lowers `HardState.Commit`. This is the
+  WAL's `walCommitMono` extended over the pending `Save` (`rnDurK_save.law`'s premise), if the WAL invariant
+  records it.
+
+**What it may cost the WAL** (their call): `RestEnc` → "each record past the head is the pending `Save`'s, its
+own type or 0". With W1's `Typ89At`, which allows byte 9 to be any writer type (1..6 but 4), not necessarily the
+frame's own, this may need W1's trusted claim on bytes 8-9 sharpened to old-or-new. The evidence is the
+zeroed tail above.
+
+**Our uses.**
+- `wal.ValidSnapshotEntries.specFiles` (`RestartSnaps.lean`): `walFilesVS`'s torn disjunct gains the same form.
+- A new pure lemma (ours): `newest_of_validAt`. If `c ≥ (walLastHS I).Commit'`, `k = 0` and
+  `walNewestPair (walValidSnapsAt I 0 c) = some s`, then `s = newest of walValidSnaps I 0`, or `s` is the pair of
+  a live record `.snap m al ∈ I` with `(walLastHS I).Commit' < m.Index'`, i.e. a dangling record, which is
+  `walDanglingValid`'s domain.
+- `recoverSnapshot.specRT` (P2), then `bootstrapBackend`'s torn arm (P1).
+
+## Proposed changes (before/after; none applied: the coordinator's decision)
+
+- **P1, `tornObl`'s statement** (`bootstrapBackendRestartAt.lean`). Before:
+  `abbrev bootstrapBackend.tornObl : Prop := bootstrapBackend.specRestartAt walFilesRT`. After: a spec of its own,
+  `bootstrapBackend.specRestartT`, built as follows.
+  - Its pre is `specRestartAt walFilesRT`'s pre plus P5's inputs (the dangling validity at `Hs`, the directory
+    handle at a named `img`/`Rm` with the take's `R`, and `storage.snapOpensOk` when `Hs` has a dangling record).
+  - Its success disjunct gains a third case:
+    `walFilesTorn a id cid σ Hs ∗ walAreaHeld a qp ∗ ∃ (bk : bootstrappedBackend) (s : w64 × w64), bkl ↦ bk ∗
+    ⌜uint.Z σ.base.index' < uint.Z s.1⌝ ∗ ∃ co, ownSnapCC bk.snapshot' (DFrac.own 1) ⟨none, some ⟨co, some s.1,
+    some s.2, []⟩, []⟩`.
+  - The new backend's resources may be dropped: everything after it `Fatal`s or returns an error, and the
+    contract's error post is `threadTok` only.
+  - `tornObl := bootstrapBackend.specRestartT`.
+- **P2, `recoverSnapshot`** (a new spec `recoverSnapshot.specRT` beside `recoverSnapshot.spec`, which stays).
+  - Files `walFilesRT` in and out.
+  - The recovery wand is quantified over the pair. Before: `∀ md, ⌜md.Index' = σ.base.index'⌝ -∗ recSnapPre …
+    π0 …`, with `π0` a fixed binder. After: `∀ md, ⌜md.Index' = σ.base.index' ∨ dangling md Hs⌝ -∗ |==> ∃ π0 Pn D
+    W γd R' Kr, ⌜π0.m0.1 = md.Index'⌝ ∗ recSnapPre …`: the new backend's ghost names are allocated inside the
+    wand, since the pair is known only after VSE.
+  - The post is the current one plus P1's torn case (the recovery at a dangling `s`).
+  - `bootstrapBackend.lean:500-640` allocates `πN` before `recoverSnapshot`; the torn arm moves that allocation
+    into the wand.
+- **P3, the core** (`Spec/.../bootstrapRestartBranch.lean`, `bootstrap.specRestartBranchAt Fw`, hypothesis
+  `specRestartAt Fw`). It takes `specRestartT` at `Fw := walFilesRT` (or `specRestartAt` gains P1's disjunct for
+  every `Fw`, where `walFilesR` refutes it). In the proof, step 16 branches: the torn case calls P4 and ends in
+  `False`.
+- **P4, `bootstrapWALFromSnapshot.specTorn`** (new, server-owned; proved, no `?`): pre `isPkgInit ∗ zapLoggerOk ∗
+  snapOptCC sp dq so ∗ walFilesSnapT a id cid σ Hs (snapPairOf …) ∗ walAreaHeld a qp ∗ ⌜σ.base ≠ pair⌝` and the
+  cfg facts; post `False`. Proof: `openWALFromSnapshot.spec`, then `walReopened_base` contradicts `σ.base ≠
+  pair` (Go: `openWALFromSnapshot` is `bootstrapWALFromSnapshot`'s first statement).
+- **P5, crash contract conjuncts** (`InvCrashImage.lean`, `bootstrapCrashContract.kept`/`.recover`), each its own
+  conjunct; etcd-grove-03's crash image has all of them in `srvCrashImageAt`:
+  - (a) `walDanglingValid γ.cl (γ.snapLoc id) Hs`, at the contract's `Hs`. The image has it beside `srvFilesCH`
+    at its own `∃ Hs`, so the new `srvFilesRTA` row must share that `Hs`.
+  - (b) The handle. Before: `∃ γd img Rm, snapDirInvH (config.snapDirOf dd) γd img Rm`. After: `∃ γd γm c,
+    ⌜γ.snapLoc id = some γd⌝ ∗ snapDirInvH (config.snapDirOf dd) γd (srvImageM γ.authOn γ) (fun j =>
+    monoNatLbOwn γm (uint.nat j + 1)) ∗ monoNatAuthOwn γm 1 c ∗ ⌜c ≤ uint.nat (walLastHS Hs).Commit' + 1⌝`. The
+    last fact is that the removal counter never passes a dangling index; it is to be checked against
+    `snapRowB2`.
+  - (c) Case 2: the caller's `snapHeld … σ.b … R'` seals the counter. Either case 2 takes the handle and counter
+    instead (the take moved into `bootstrap`), or snap's API gains a put-back-and-retake law, `snapHeld_retake :
+    £ 1 -∗ snapDirInvH sd γd img Rm -∗ snapHeld (snapDBPath sd j) D R' -∗ snapSaved γd j' -∗ (R' -∗ Rm j' -∗ False)
+    -∗ (R' ==∗ R'' ∗ □ Rm j') -∗ |NC={⊤}=> ∃ D', snapHeld (snapDBPath sd j') D' R'' ∗ □ img j' D'`. That law is
+    proved in `rafthttp/Net.lean`, which seals `snapDirInvK`, and is an API change of snap's.
+  - (d) Case 1: `storage.snapOpensOk` when `Hs` has a dangling record. This partly reverts G5.
