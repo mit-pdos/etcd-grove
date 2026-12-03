@@ -13770,6 +13770,59 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   `openWALFiles`' and the decoder's error facts); `wal.errVar` carries `errTreeTerm` (`etc/gen-init.py`).
   `ReadAll`'s `fmt.Errorf` calls go through `fmt.ErrorfErrsTerm.spec` (its `wp_Errorf` hypothesis dropped).
 - **Decision.** coordinator-E, 2026-12-02 (#50 7342748408: one canonical spec, no twin). Untrusted; no axiom or `sorry`.
+## 2026-12-03: `Tx.Commit.spec` and `Tx.Commit_err.spec` take a crash-token flag `nc` (K-8c)
+
+- **Spec.** `Spec/go_etcd_io/bbolt/Tx__Commit.lean` (`Tx.Commit.spec`, exported as `Tx.wp_Commit`) and
+  `Proof/go_etcd_io/bbolt/Tx__Commit_err.lean` (`Tx.Commit_err.spec`, internal).
+- **Defect.** The client's commit update is a plain atomic update, fired inside bbolt's `writeMeta` under `metalock`.
+  The backend's crash-aware commit invariant (etcd-crash T7) can only give an update that needs the generation's
+  `notCrashed` to open, which no plain update can carry, so the backend's crash-mode `batchTx.commit` has no proof
+  over the spec.
+- **Evidence.** `notes/etcd-crash-t7.md` § K-6 to § K-8b: the fire points (`cpFired_intro`, `cpFired_land`,
+  `cp_fire_crash`) run inside `commitStep`'s updates, where `notCrashed` is available as a crash-token update
+  (`|NC={⊤}=>`, `wp_ncfupd`); the page pool's lease (`poolR_of_au`) refutes a share of the validity token with an
+  NC update (K-8b), so an `nc = true` carrier still excludes `New`.
+- **Change.** A first explicit binder `nc : Bool`; the update (and the error post's returned update) becomes
+  `ncAU nc (fun Q => AU <{…}> … <{…, COMM Q}>) Q` (`Spec/go_etcd_io/bbolt/Api.lean`): with `nc = false` exactly the
+  old update (the old spec is the `nc = false` instance), with `nc = true` `notCrashed -∗ AU … COMM (notCrashed ∗ Q)`.
+  Every existing caller passes `false`.
+- **Decision.** approved by etcd-grove-03, 2026-12-03 (the exported `Tx.wp_Commit` becomes the stronger statement).
+  Untrusted; no axiom or `sorry`.
+
+## 2026-12-03: `DB.Begin.spec` (and the internal `DB.Begin_err.spec`, `DB.beginTx.spec`) take a crash-token flag `nc` (K-9)
+
+- **Spec.** `Spec/go_etcd_io/bbolt/DB__Begin.lean` (`DB.Begin.spec`, exported as `DB.wp_Begin`);
+  `Proof/go_etcd_io/bbolt/DB__Begin_err.lean` (`DB.Begin_err.spec`) and `Proof/go_etcd_io/bbolt/DB__beginTx.lean`
+  (`DB.beginTx.spec`), internal.
+- **Defect.** A read `Begin`'s update is a plain atomic update, fired at the meta copy (`au_read_fire`). The backend's
+  crash-aware commit invariant (etcd-crash T7) can only give an update that needs the generation's `notCrashed` to
+  open, so the backend's crash-mode `Snapshot` (`backend__Snapshot.lean`, the `cmtInvK` opener) has no proof over the
+  spec. Same defect as `Tx.Commit.spec`'s (entry above).
+- **Evidence.** `notes/etcd-crash-t7.md` § K-7 item 1: the fire point (`DB__beginTx.lean`, `imod au_read_fire` after
+  `meta_return`) is a WP-level update before a step, where `wp_ncfupd` supplies `notCrashed`; the error returns give
+  the update back unopened.
+- **Change.** A first explicit binder `nc : Bool`; the read update (and the error post's returned one) becomes
+  `ncAUd nc (fun Q' => AU <{…}> … <{ boltState γ q D, COMM Q' D }>) Q` (`Spec/go_etcd_io/bbolt/Api.lean`, `ncAU` for
+  a family `Q : Data → IProp`): with `nc = false` exactly the old update (the old spec is the `nc = false`
+  instance), with `nc = true` `notCrashed -∗ AU … COMM (notCrashed ∗ Q D)`. Every existing caller passes `false`.
+- **Decision.** approved by etcd-grove-03, 2026-12-03 (the exported `DB.wp_Begin` becomes the stronger statement).
+  Untrusted; no axiom or `sorry`.
+
+## 2026-12-03: `DB.Close.specC` takes a crash-token flag `nc` (K-9)
+
+- **Spec.** `Spec/go_etcd_io/bbolt/DB__Close.lean` (`DB.Close.specC`, exported as `DB.wp_CloseC`).
+- **Defect.** The crash-mode `Close`'s update is a plain atomic update, opened at `Close`'s commit point
+  (`closeCommit`). The backend's crash-aware commit invariant (etcd-crash T7) can only give an update that needs the
+  generation's `notCrashed` to open, so the backend's crash-mode `Close` (`backend__Close.lean`) has no proof over the
+  spec once its invariant is crash-aware. Same defect as `Tx.Commit.spec`'s.
+- **Evidence.** `notes/etcd-crash-t7.md` § K-7 item 1: the commit point is reached from `imod HQ`
+  (`DB__Close.lean`, before `Mutex.Unlock`): a WP-level update before a step, where `wp_ncfupd` supplies
+  `notCrashed`; the `¬ FsNoErr` outcome returns before it, the update unopened.
+- **Change.** A first explicit binder `nc : Bool`; the update becomes `ncAU nc (fun Q' => AU <{…}> … <{…, COMM Q'}>) Q`:
+  with `nc = false` exactly the old update, with `nc = true` `notCrashed -∗ AU … COMM (notCrashed ∗ Q)`. Inside,
+  `closeCommit` takes the token and gives it back. Every existing caller passes `false`.
+- **Decision.** approved by etcd-grove-03, 2026-12-03 (the exported `DB.wp_CloseC` becomes the stronger statement).
+  Untrusted; no axiom or `sorry`.
 ## 2026-12-02: `grpclog.SetLoggerV2`'s pre names the logger cells (#81 D6)
 
 - **Spec.** `Spec/google_golang_org/grpc/grpclog/SetLoggerV2.lean` (`grpclog.SetLoggerV2.spec`).

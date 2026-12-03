@@ -8,6 +8,7 @@ excludes another whole token. `Commit` lends it to `spill` and `commitFreelist`,
 module
 
 public import Proof.go_etcd_io.bbolt.Inv.Bolt
+public import Spec.go_etcd_io.bbolt.Api
 
 @[expose] public section
 
@@ -48,10 +49,11 @@ theorem au_excl_bq (B : BNs) (N : Namespace) (β : Data → Nat → IProp GF) (Q
   rw [Qp.le_iff, Qp.val_add, Qp.val_one] at h1
   grind
 
-/-- **A carrier of a commit update is a page-pool lease** (`poolR`). -/
-theorem poolR_of_au (B : BNs) (N : Namespace) (β : Data → Nat → IProp GF) (Q P : IProp GF)
-    (hP : P ⊢ AU <{ ∃∃ (D' : Data) (ν : Nat), boltStateVDef (GF := GF) B 1 D' ν }> @ ⊤ \ ↑N, ∅
-        <{ β D' ν, COMM Q }>) :
+/-- **A carrier of a commit update is a page-pool lease** (`poolR`); a crash-aware update (`ncAU`,
+`nc = true`) opens with the crash-token update's `notCrashed`. -/
+theorem poolR_of_au (nc : Bool) (B : BNs) (N : Namespace) (β : Data → Nat → IProp GF) (Q P : IProp GF)
+    (hP : P ⊢ ncAU nc (fun Q' => iprop(AU <{ ∃∃ (D' : Data) (ν : Nat), boltStateVDef (GF := GF) B 1 D' ν }> @ ⊤ \ ↑N, ∅
+        <{ β D' ν, COMM Q' }>)) Q) :
     P ⊢ poolR B.bq N P := by
   iintro HP
   unfold poolR
@@ -59,8 +61,15 @@ theorem poolR_of_au (B : BNs) (N : Namespace) (β : Data → Nat → IProp GF) (
   imodintro
   iintro %q ⟨HP, Hbq⟩
   ihave Hau := hP $$ HP
-  iapply au_excl_bq B N β Q q $$ [Hau Hbq]
-  iframe
+  cases nc
+  · iapply ncfupd_of_fupd
+    iapply au_excl_bq B N β Q q $$ [Hau Hbq]
+    iframe
+  · iintro Hnc
+    ihave Hau := Hau $$ Hnc
+    imod au_excl_bq B N β iprop(notCrashed ∗ Q) q $$ [Hau Hbq] with H
+    · iframe
+    iexfalso; iexact H
 
 end poolr
 

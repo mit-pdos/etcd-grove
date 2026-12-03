@@ -43,19 +43,19 @@ variable [package_sem : go_etcd_io.bbolt.Assumptions]
 failed `Begin` with `%v`; and (maintainer 12, item 6) `tx = nil` on an error (`beginTx` and
 `beginRWTx` return `nil, err`; `Open` calls `tx.Commit()` only if `tx != nil`). The frozen `DB.Begin.spec` is its weakening. -/
 abbrev DB.Begin_err.spec : Prop :=
-  ∀ (db : Loc) (γ : BoltName) (w : Bool) (Q : Data → IProp GF),
+  ∀ (nc : Bool) (db : Loc) (γ : BoltName) (w : Bool) (Q : Data → IProp GF),
   {{ isBolt (GF := GF) db γ ∗
       (if w then emp else iprop(threadTok ∗
-        AU <{ ∃∃ (q : Qp) (D : Data), boltState γ q D }> @ ⊤ \ ↑γ.ns, ∅
-          <{ boltState γ q D, COMM Q D }>)) }}
+        ncAUd nc (fun Q' => iprop(AU <{ ∃∃ (q : Qp) (D : Data), boltState γ q D }> @ ⊤ \ ↑γ.ns, ∅
+          <{ boltState γ q D, COMM Q' D }>)) Q)) }}
     (App (Val (db @!! go.GoType.PointerType DB.ty @!! go!"Begin")) (Val #w))
   {{ (tx : Loc) (err : GoInterface), RET (PairV #tx #err);
       (⌜err = GoInterface.nil⌝ ∗ txDB tx γ db ∗ ∃ D : Data,
         (if w then boltTx tx γ 1 (TxView.wr D) else iprop(boltTx tx γ 1 (TxView.ro D) ∗ Q D))) ∨
       (⌜err ≠ GoInterface.nil ∧ tx = null⌝ ∗ fmtErrorOk err ∗
         (if w then emp else iprop(threadTok ∗
-          AU <{ ∃∃ (q : Qp) (D : Data), boltState γ q D }> @ ⊤ \ ↑γ.ns, ∅
-            <{ boltState γ q D, COMM Q D }>))) }}
+          ncAUd nc (fun Q' => iprop(AU <{ ∃∃ (q : Qp) (D : Data), boltState γ q D }> @ ⊤ \ ↑γ.ns, ∅
+            <{ boltState γ q D, COMM Q' D }>)) Q))) }}
 
 end spec
 
@@ -157,7 +157,7 @@ private theorem logArgOk_bool [go.bool ↓u go.bool] (R : IProp GF) (v : w8) (b 
 theorem DB.Begin_err.wp_proof (wp_beginTx : DB.beginTx.spec (GF := GF) (hG := hG))
     (wp_beginRWTx : DB.beginRWTx.spec (GF := GF) (hG := hG)) :
     DB.Begin_err.spec (GF := GF) (hG := hG) := by
-  intro db γ w Q
+  intro nc db γ w Q
   wp_start as ⟨#Hdb, Hpre⟩
   ihave #Hdb' : isBoltDef (bnsOf γ.gs) γ.ns db $$ []
   · unfold isBolt; iexact Hdb
@@ -193,7 +193,7 @@ theorem DB.Begin_err.wp_proof (wp_beginTx : DB.beginTx.spec (GF := GF) (hG := hG
     · simp only [Bool.false_eq_true, ↓reduceIte]
       icases Hpre with ⟨Htt, Hau⟩
       try wp_auto
-      wp_apply wp_beginTx ⟨bnsOf γ.gs, γ.ns, db, p, sp, t0⟩ Q $$ [Htt Hau] as %tx %err Hpost
+      wp_apply wp_beginTx nc ⟨bnsOf γ.gs, γ.ns, db, p, sp, t0⟩ Q $$ [Htt Hau] as %tx %err Hpost
       · iframe #; iframe
       try wp_auto
       iapply HΦ
@@ -261,7 +261,7 @@ theorem DB.Begin_err.wp_proof (wp_beginTx : DB.beginTx.spec (GF := GF) (hG := hG
     · simp only [Bool.false_eq_true, ↓reduceIte]
       icases Hpre with ⟨Htt, Hau⟩
       try wp_auto
-      wp_apply wp_beginTx ⟨bnsOf γ.gs, γ.ns, db, p, sp, t0⟩ Q $$ [Htt Hau] as %tx %err Hpost
+      wp_apply wp_beginTx nc ⟨bnsOf γ.gs, γ.ns, db, p, sp, t0⟩ Q $$ [Htt Hau] as %tx %err Hpost
       · iframe #; iframe
       try wp_auto
       icases Hpost with (⟨%He, %b, %C, Hrd, HQ⟩ | ⟨%Htx, #Herr, Htt, Hau⟩)
