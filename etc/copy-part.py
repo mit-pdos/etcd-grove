@@ -264,6 +264,13 @@ NOT_NOAX = {"Proof.go_etcd_io.raft.v3.raftpb.CCEnumName", "Proof.go_etcd_io.raft
             # (#37 stage S3d, helper pb37-h-s3d-msg) the other types' decoder methods (the same reason)
             "Proof.go_etcd_io.raft.v3.PbConfChangeDec",
             "Proof.go_etcd_io.raft.v3.PbConfStateDec",
+            "Proof.go_etcd_io.raft.v3.PbSnapDec",
+            "Spec.go_etcd_io.raft.v3.raftpb.SnapshotMetadata__PbModelDecode",
+            "Spec.go_etcd_io.raft.v3.raftpb.SnapshotMetadata__PbModelDecodeField",
+            "Spec.go_etcd_io.raft.v3.raftpb.SnapshotMetadata__PbModelUnmarshal",
+            "Spec.go_etcd_io.raft.v3.raftpb.Snapshot__PbModelDecode",
+            "Spec.go_etcd_io.raft.v3.raftpb.Snapshot__PbModelDecodeField",
+            "Spec.go_etcd_io.raft.v3.raftpb.Snapshot__PbModelUnmarshal",
             "Spec.go_etcd_io.raft.v3.raftpb.ConfState__PbModelDecode",
             "Spec.go_etcd_io.raft.v3.raftpb.ConfState__PbModelDecodeField",
             "Spec.go_etcd_io.raft.v3.raftpb.ConfState__PbModelUnmarshal",

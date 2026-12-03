@@ -418,3 +418,11 @@ raftpb_ConfChangeV2__PbModelUnmarshal: raftpb_ConfChangeV2__PbModelDecode
 raftpb_ConfState__PbModelDecodeField: pbcodec_ConsumeVarint pbcodec_ConsumeBytes pbcodec_SkipField pbcodec_AppendTag
 raftpb_ConfState__PbModelDecode: pbcodec_ConsumeFieldTag raftpb_ConfState__PbModelDecodeField
 raftpb_ConfState__PbModelUnmarshal: raftpb_ConfState__PbModelDecode
+# (#37 stage S3d, helper pb37-h-s3d-snap) `SnapshotMetadata`'s and `Snapshot`'s decoders (`PbSnapDec.lean`:
+# the nested `ConfState`/`SnapshotMetadata` merged into at `depth - 1`, the conf state's `csLen` bound carried)
+raftpb_SnapshotMetadata__PbModelDecodeField: pbcodec_ConsumeVarint pbcodec_ConsumeBytes raftpb_ConfState__PbModelDecode pbcodec_SkipField pbcodec_AppendTag
+raftpb_SnapshotMetadata__PbModelDecode: pbcodec_ConsumeFieldTag raftpb_SnapshotMetadata__PbModelDecodeField
+raftpb_SnapshotMetadata__PbModelUnmarshal: raftpb_SnapshotMetadata__PbModelDecode
+raftpb_Snapshot__PbModelDecodeField: pbcodec_ConsumeBytes pbcodec_CopyBytes raftpb_SnapshotMetadata__PbModelDecode pbcodec_SkipField pbcodec_AppendTag
+raftpb_Snapshot__PbModelDecode: pbcodec_ConsumeFieldTag raftpb_Snapshot__PbModelDecodeField
+raftpb_Snapshot__PbModelUnmarshal: raftpb_Snapshot__PbModelDecode
