@@ -295,6 +295,7 @@ public import Proof.go_etcd_io.bbolt.node__spill
 public import Proof.go_etcd_io.bbolt.node__write
 public import Perennial.Proof.bytes.Link
 public import Perennial.Proof.fmt.Link
+public import Perennial.Proof.internal.gomodel.Link
 public import Perennial.Proof.sort.Link
 public import Perennial.Proof.sync.Link
 public import Perennial.Proof.time.Link
@@ -330,6 +331,8 @@ public import Proof.sort.SortAnyLessLinked
 public import Proof.strings.ToLower
 public import Proof.syscall.Fdatasync
 public import Proof.syscall.Flock
+public import Proof.syscall.Getenv
+public import Proof.syscall.envGet
 
 @[expose] public section
 
@@ -533,9 +536,17 @@ theorem internal.common.Page.wp_Id :
     _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.Id.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.Id.wp_proof
 
+theorem syscall.wp_envGet :
+    _root_.Perennial.EtcdGrove.syscall.envGet.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.syscall.envGet.wp_proof
+
+theorem syscall.wp_Getenv :
+    _root_.Perennial.EtcdGrove.syscall.Getenv.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.syscall.Getenv.wp_proof _root_.Perennial.EtcdGrove.bbolt.syscall.wp_envGet _root_.Perennial.internal.gomodel.wp_Choose
+
 theorem os.wp_Getenv :
     _root_.Perennial.EtcdGrove.os.Getenv.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.os.Getenv.wp_proof
+  _root_.Perennial.EtcdGrove.os.Getenv.wp_proof _root_.Perennial.EtcdGrove.bbolt.syscall.wp_Getenv
 
 theorem strings.wp_ToLower :
     _root_.Perennial.EtcdGrove.strings.ToLower.spec (GF := GF) (hG := hG) :=

@@ -660,7 +660,10 @@ PROJECTS = [
                     # (grpc-model, 2026-12-02, #81 G0) names only: the standard-library packages
                     # the grpc model's call path names, which Perennial does not translate (and,
                     # until #81's D3, `golang.org/x/net/trace`, which the model no longer imports)
-                    "compress/gzip="],
+                    "compress/gzip=",
+                    # (env80, 2026-12-02, #80 + binarylog (d)) names only but its initializer:
+                    # `regexp`, which binarylog's translated parser names (Code/regexp.toml)
+                    "regexp="],
         packages=[
             # with bodies (cache/v3.toml)
             "go.etcd.io/etcd/cache/v3",
@@ -886,6 +889,8 @@ PROJECTS = [
             "google.golang.org/grpc/encoding", "google.golang.org/grpc/encoding/proto",
             "google.golang.org/grpc/encoding/internal",
             "google.golang.org/grpc/internal/backoff", "google.golang.org/grpc/internal/binarylog",
+            # (env80, 2026-12-02) names only but its initializer (Code/regexp.toml)
+            "regexp",
             "google.golang.org/grpc/internal/resolver/passthrough",
             "google.golang.org/grpc/internal/resolver/unix",
             "google.golang.org/grpc/internal/serviceconfig",
@@ -993,7 +998,9 @@ PROJECTS = [
                "bufio", os.path.join("path", "filepath"), os.path.join("internal", "filepathlite"),
                "flag",
                # (grpc-model, 2026-12-02) names only, what the grpc model's call path names
-               os.path.join("compress", "gzip")],
+               os.path.join("compress", "gzip"),
+               # (env80, 2026-12-02) names only but its initializer
+               "regexp"],
         # etcd itself: not its tests, tools or root module
         counted_modules=[
             "go.etcd.io/etcd/api/v3",

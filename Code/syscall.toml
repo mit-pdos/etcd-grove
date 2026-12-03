@@ -30,7 +30,10 @@ translate = ["!*", "Errno", "LOCK_SH", "LOCK_EX", "LOCK_NB", "LOCK_UN", "PROT_RE
   # the model's own declarations (its Go, translated)
   "modelGcErrno",
   # the declarations the model replaces (its Go, translated)
-  "errnoErr", "init.0", "Fdatasync", "Flock", "Fallocate", "FcntlFlock", "Mkdir", "Unlink", "Rmdir"]
+  "errnoErr", "init.0", "Fdatasync", "Flock", "Fallocate", "FcntlFlock", "Mkdir", "Unlink", "Rmdir",
+  # (env80, 2026-12-02, as Perennial's syscall.toml since `3d7ac3016`) `Getenv`, the Go model over
+  # the primitive stub `envGet` (trusted, below)
+  "Getenv"]
 imports = ["!*", "sync", "errors", "internal/oserror", "internal/strconv", "internal/gomodel"]
 # (2026-11-24, Go-model overlays S5, perennial#692) The functions minibolt, the WAL, fileutil and
 # os's Go code call are the Go model of the [model] table below (models/syscall/model.go, each
@@ -47,7 +50,14 @@ trusted = ["fsFsync", "fsFlock", "fsFalloc", "fsFallocKeep", "fsOfdLock", "fsMkd
   # (zap-z2, 2026-11-23, as Perennial's syscall.toml since `ca6df841b`) `Exit` (`syscall.go`, a body-less
   # declaration the runtime provides, `syscall_Exit`): the process exits, `AngelicExit`
   # (TrustedCode/syscall.lean); what `os.Exit` calls
-  "Exit"]
+  "Exit",
+  # (env80, 2026-12-02, as Perennial's syscall.toml since `3d7ac3016`) `envGet`, the primitive stub
+  # `Getenv`'s model reads the environment through (models/syscall/stubs.go): the GooseLang step
+  # `GetEnv`, the machine's `state.env` (TrustedCode/syscall.lean). Unrelated to `runtime_envs`'s
+  # list (`Environ` and `Getenv` may disagree in the model: more behaviours than Go, which no
+  # verified code relies on). `Setenv`, `Unsetenv`, `Clearenv` stay untranslated (a call is stuck):
+  # `state.env` is the launch environment for the whole run.
+  "envGet"]
 
 # (2026-11-07) every type declaration goose supports, as Perennial's: the initializers build
 # `mmapper` and `sync.Pool` literals
@@ -61,4 +71,4 @@ translate_types = true
 [model]
 dir = "models/syscall"
 replaces = ["errnoErr", "init.0", "Fdatasync", "Flock", "Fallocate",
-  "FcntlFlock", "Mkdir", "Unlink", "Rmdir"]
+  "FcntlFlock", "Mkdir", "Unlink", "Rmdir", "Getenv"]

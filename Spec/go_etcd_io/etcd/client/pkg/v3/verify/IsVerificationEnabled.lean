@@ -31,7 +31,7 @@ abbrev verify.IsVerificationEnabled.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.verify }}
     (App (Val (@! verify.IsVerificationEnabled)) (Val #t))
   {{ (b : Bool), RET #b;
-      ⌜EtcdVerifyOff → t = go!"assert" ∨ t = go!"lock" → b = false⌝ }}
+      ⌜EtcdVerifyOff (GF := GF) → t = go!"assert" ∨ t = go!"lock" → b = false⌝ }}
 
 end spec
 

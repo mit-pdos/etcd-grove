@@ -105,6 +105,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   pollFd_instance : pollFd.TypeAssumptions
   Termios_instance : Termios.TypeAssumptions
   runtime_envs_unfold : FuncUnfold runtime_envs [] runtime_envs.impl
+  Getenv_unfold : FuncUnfold Getenv [] Getenv.impl
   FcntlFlock_unfold : FuncUnfold FcntlFlock [] FcntlFlock.impl
   «init.0_unfold» : FuncUnfold init.«0» [] init.«0».impl
   Exit_unfold : FuncUnfold Exit [] Exit.impl
@@ -125,10 +126,11 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   fsUnlink_unfold : FuncUnfold fsUnlink [] fsUnlink.impl
   fsRmdir_unfold : FuncUnfold fsRmdir [] fsRmdir.impl
   fsPathKind_unfold : FuncUnfold fsPathKind [] fsPathKind.impl
+  envGet_unfold : FuncUnfold envGet [] envGet.impl
+  import_gomodel_Assumption : _root_.Perennial.internal.gomodel.Assumptions
   import_sync_Assumption : _root_.Perennial.sync.Assumptions
   import_errors_Assumption : _root_.Perennial.errors.Assumptions
   import_strconv_Assumption : _root_.Perennial.internal.strconv.Assumptions
-  import_gomodel_Assumption : _root_.Perennial.internal.gomodel.Assumptions
   import_oserror_Assumption : _root_.Perennial.internal.oserror.Assumptions
 
 attribute [instance] Assumptions.SysProcIDMap_instance
@@ -216,6 +218,7 @@ attribute [instance] Assumptions.SysProcIDMap_instance
   Assumptions.pollFd_instance
   Assumptions.Termios_instance
   Assumptions.runtime_envs_unfold
+  Assumptions.Getenv_unfold
   Assumptions.FcntlFlock_unfold
   Assumptions.«init.0_unfold»
   Assumptions.Exit_unfold
@@ -236,10 +239,11 @@ attribute [instance] Assumptions.SysProcIDMap_instance
   Assumptions.fsUnlink_unfold
   Assumptions.fsRmdir_unfold
   Assumptions.fsPathKind_unfold
+  Assumptions.envGet_unfold
+  Assumptions.import_gomodel_Assumption
   Assumptions.import_sync_Assumption
   Assumptions.import_errors_Assumption
   Assumptions.import_strconv_Assumption
-  Assumptions.import_gomodel_Assumption
   Assumptions.import_oserror_Assumption
 
 end syscall
