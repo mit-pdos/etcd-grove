@@ -28,7 +28,6 @@ axiom grpcConn_persistent
 axiom grpcProtoCodec
 axiom grpcSrvAtLis
 axiom grpcStatsHandlerOk
-axiom os.Getenv.wp_proof
 axiom pbAuthEnableRequestT_reg
 axiom pbAuthEnableResponseT_reg
 axiom pbAuthRoleAddRequestT_reg
@@ -90,7 +89,6 @@ opaque apply.semverIsCore
 opaque apply.semverNorm
 opaque apply.semverValid
 opaque credsYieldRaw
-opaque etcdVerifyEnv
 opaque grpcCliPI
 opaque grpcConnClosedRaw
 opaque grpcConnFresh

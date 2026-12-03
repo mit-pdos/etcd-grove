@@ -30,10 +30,10 @@ func TestMain(m *testing.M) {
 		}
 		os.Exit(0)
 	}
-	// The machines inherit this process's environment: give them the one the theorems' premises
+	// The machines inherit this process's environment: give them the one the theorems' initial-state assumptions
 	// describe (verifyEnvOff: ETCD_VERIFY off; no proxy variable set, so that no non-loopback
 	// dial or request goes through a proxy: examples/premisefix/proxyenv).
-	for _, k := range []string{"ETCD_VERIFY", "HTTP_PROXY", "http_proxy", "HTTPS_PROXY", "https_proxy", "NO_PROXY", "no_proxy"} {
+	for _, k := range []string{"ETCD_VERIFY", "GRPC_BINARY_LOG_FILTER", "HTTP_PROXY", "http_proxy", "HTTPS_PROXY", "https_proxy", "NO_PROXY", "no_proxy"} {
 		os.Unsetenv(k)
 	}
 	os.Exit(m.Run())

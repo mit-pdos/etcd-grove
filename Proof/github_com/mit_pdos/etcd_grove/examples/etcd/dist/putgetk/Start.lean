@@ -144,7 +144,6 @@ set_option maxHeartbeats 1600000 in
 /-- **Every machine's boot is safe from its share** (`member_bootK`, `client_bootK`). -/
 theorem system_boots [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.putgetk.Assumptions]
-    (HEnv : EtcdVerifyOff)
     (HSM : ∀ (hG : HeapGS .hasLC putgetGF) [π : NetProtoGS]
       (S5 : etcd_dist.S5Draft (G := (putgetHeapAt hG lctx).goose_globalGS) putgetGF),
       etcd_dist.StartMember_dist.spec (GF := putgetGF) (hG := putgetHeapAt hG lctx) S5)
@@ -154,6 +153,8 @@ theorem system_boots [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semanti
     (Hdbo : storage.diskOk)
     (Hbgo : BootGoK peers clients ps ctxs)
     (σs : Nat → state) (σc : state) (Hm : ∀ i < peers.length, MemberFiles i (σs i))
+    (HEnv : ∀ i < peers.length, (σs i).env go!"ETCD_VERIFY" = go!"")
+    (Hbinlog : ∀ m ∈ system peers clients σs σc, m.2.env go!"GRPC_BINARY_LOG_FILTER" = go!"")
     (Hfips : crypto.fips140.GodebugFips140Off)
     [G : GooseGlobalGS .hasLC putgetGF] [π : NetProtoGS] (S5 : etcd_dist.S5Draft putgetGF)
     (Γ : etcd_dist.DistView) (mid : w64) :
@@ -161,6 +162,7 @@ theorem system_boots [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semanti
       Net.DistBootWpSL srvLevelK (2 ^ 28 - 1) m.1 m.2
         (sharesK S5 peers clients ps ctxs boot Γ mid i) := by
   intro i m hm
+  have hbl := Hbinlog m (List.mem_of_getElem? hm)
   unfold system at hm
   have hlen : (peers.mapIdx (fun i _ => (bootMember peers clients i, σs i))).length = peers.length := by
     simp
@@ -169,8 +171,8 @@ theorem system_boots [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semanti
     obtain ⟨p, -, rfl⟩ := Option.map_eq_some_iff.1 hm
     unfold sharesK
     rw [if_pos hi]
-    exact member_bootK HEnv HSM peers clients ps ctxs boot Hbl Haf Hbuq Hrf Hdbo Hbgo Hfips i hi
-      (σs i) (Hm i hi) S5
+    exact member_bootK HSM peers clients ps ctxs boot Hbl Haf Hbuq Hrf Hdbo Hbgo Hfips i hi
+      (σs i) (Hm i hi) (HEnv i hi) hbl S5
   · rw [List.getElem?_append_right (by omega), hlen] at hm
     have hm' : m = (bootClient (clients.headD go!""), σc) := by
       rcases h : i - peers.length with _ | k
@@ -181,7 +183,7 @@ theorem system_boots [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semanti
     subst hm'
     unfold sharesK
     rw [if_neg hi]
-    exact client_bootK Hfips (clients.headD go!"") σc Γ mid
+    exact client_bootK Hfips (clients.headD go!"") σc hbl Γ mid
 
 set_option maxHeartbeats 3200000 in
 /-- **`PutgetKBoot` over S5's named hypotheses** (see the file header). -/
@@ -194,7 +196,7 @@ theorem putgetKBoot_of
       etcd_dist.StartMember_dist.spec (GF := putgetGF) (hG := putgetHeapAt hG lctx) S5) :
     PutgetKBoot := by
   intro _ lctx _ _ peers clients ps ctxs boot Hbl Haf Hbuq Hrf Hdbo Hbgo σs σc Hm Hc
-    Hfips Hnd Hok HEnv G hlo hb
+    Hfips Hnd Hok HEnv Hbinlog G hlo hb
   have hS5' : ∀ [G : GooseGlobalGS .hasLC putgetGF] [π : NetProtoGS],
       Nonempty (etcd_dist.S5Draft putgetGF) := HS5
   have HSM' : ∀ (hG : HeapGS .hasLC putgetGF) [π : NetProtoGS]
@@ -267,8 +269,8 @@ theorem putgetKBoot_of
     iexists sharesK S5 (p0 :: pr) (c0 :: cr) ps ctxs boot c.view (memberIdOf p0)
     isplitr
     · ipureintro
-      exact system_boots HEnv HSM' (p0 :: pr) (c0 :: cr) ps ctxs boot Hbl Haf Hbuq Hrf Hdbo
-        Hbgo σs σc Hm Hfips S5 c.view (memberIdOf p0)
+      exact system_boots HSM' (p0 :: pr) (c0 :: cr) ps ctxs boot Hbl Haf Hbuq Hrf Hdbo
+        Hbgo σs σc Hm HEnv Hbinlog Hfips S5 c.view (memberIdOf p0)
     unfold system
     iapply BigSepL.bigSepL_append.2
     isplitl [Hms]
@@ -327,8 +329,8 @@ theorem putgetKBoot_of
       iexists sharesK S5 peers [] ps ctxs boot (etcd_dist.DistView.ofKV γk0) (W64 0)
       isplitr
       · ipureintro
-        exact system_boots HEnv HSM' peers [] ps ctxs boot Hbl Haf Hbuq Hrf Hdbo Hbgo
-          σs σc Hm Hfips S5 (etcd_dist.DistView.ofKV γk0) (W64 0)
+        exact system_boots HSM' peers [] ps ctxs boot Hbl Haf Hbuq Hrf Hdbo Hbgo
+          σs σc Hm HEnv Hbinlog Hfips S5 (etcd_dist.DistView.ofKV γk0) (W64 0)
       unfold system
       iapply BigSepL.bigSepL_append.2
       isplitl []
@@ -354,8 +356,8 @@ theorem putgetKBoot_of
       iexists sharesK S5 peers (c0 :: cr) ps ctxs boot (etcd_dist.DistView.ofKV γk0) (W64 0)
       isplitr
       · ipureintro
-        exact system_boots HEnv HSM' peers (c0 :: cr) ps ctxs boot Hbl Haf Hbuq Hrf Hdbo
-          Hbgo σs σc Hm Hfips S5 (etcd_dist.DistView.ofKV γk0) (W64 0)
+        exact system_boots HSM' peers (c0 :: cr) ps ctxs boot Hbl Haf Hbuq Hrf Hdbo
+          Hbgo σs σc Hm HEnv Hbinlog Hfips S5 (etcd_dist.DistView.ofKV γk0) (W64 0)
       unfold system
       iapply BigSepL.bigSepL_append.2
       isplitl []

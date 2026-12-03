@@ -32,6 +32,8 @@ theorem grpcdriver_robust.premisesSat : premise_sat% grpcdriver_robust.spec := b
     (⟨((default : Net.NetGlobal), ((), ())), ∅⟩ : GlobalState),
     ⟨by unfold grpcAddrs; decide, by unfold grpcAddrs; decide, rfl,
       fun m hm => by rw [hs m (by simpa using hm)]; rfl⟩,
+    -- (env80) every machine is a `freshState`, whose environment is empty
+    fun m hm => by rw [hs m (by simpa using hm)]; rfl,
     robustStart_same hs (fresh_freshState _) (by exts_init) (by exts_init)⟩
 
 end github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver

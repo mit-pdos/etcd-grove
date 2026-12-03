@@ -183,7 +183,9 @@ txnReadWrite__DeleteRange:
 # (the wrapper's End seals the revision, notifies under the store's lock, then commits), the
 # registration and cancellation, the progress calls, see InvWatchStore.lean, InvWatchFrac.lean,
 # WatchClose.lean; `verify.Verify` is proved over `os.Getenv`'s and `strings.ToLower`'s trust-boundary specs.
-os_Getenv:
+os_Getenv: syscall_Getenv
+syscall_Getenv: syscall_envGet =_root_.Perennial.internal.gomodel.wp_Choose
+syscall_envGet:
 strings_ToLower:
 verify_IsVerificationEnabled: os_Getenv strings_ToLower
 verify_Verify: verify_IsVerificationEnabled

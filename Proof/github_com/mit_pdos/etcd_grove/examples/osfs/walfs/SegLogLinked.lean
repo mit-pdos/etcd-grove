@@ -81,7 +81,7 @@ theorem seglog_crash_safety_bounded [lctx : GoLocalContext] [sem : go.Semantics]
     (fun p h => intoVal_ne_PanicV () p h.symm) Hinit (fun L => bootPreLog R L) ?_ ?_
     n κs t2 σ2 b Hsteps Hbound Hthreads Hlive
   · -- the first generation: the tree as on disk
-    intro hG _ _ _
+    intro hG _ _ _ _
     rw [Hpkgs]
     iintro #Hos - Hh Hgs
     rw [hRdef]
@@ -92,11 +92,11 @@ theorem seglog_crash_safety_bounded [lctx : GoLocalContext] [sem : go.Semantics]
     iframe Hh
     ipureintro; rw [← hRdef]; exact Hinit.2.2.2.2.1
   · -- every generation: the program's claim, the boot program, and the next generation's
-    intro hG _ _ Hlctx'
+    intro hG _ _ Hlctx' _
     rw [Hlctx] at Hlctx'
-    obtain ⟨G, ⟨Lexts, Llctx, Lheap, Lgs, Lthr, Lcr⟩⟩ := hG
+    obtain ⟨G, ⟨Lexts, Llctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩ := hG
     subst Hlctx'
-    letI hG : HeapGS .hasLC GF := ⟨G, ⟨Lexts, Llctx, Lheap, Lgs, Lthr, Lcr⟩⟩
+    letI hG : HeapGS .hasLC GF := ⟨G, ⟨Lexts, Llctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩
     unfold bootPreLog
     iintro ⟨#Hos, Hgs, %m, Hsh, %hwf⟩ _
     imod log_start (L := hG.goose_localGS) R hR dir j hrj m hwf ⊤ CoPset.subseteq_top $$ Hsh

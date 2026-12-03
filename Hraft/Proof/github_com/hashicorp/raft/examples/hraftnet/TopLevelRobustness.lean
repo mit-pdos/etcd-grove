@@ -120,10 +120,10 @@ theorem hraft_nocrash_robust : hraft_nocrash_robust.spec := by
     isplitr
     · ipureintro
       intro i m hm hG hGG hctx hT
-      obtain ⟨G', ⟨Lexts, Llctx, Lheap, Lgs, Lthr, Lcr⟩⟩ := hG
+      obtain ⟨G', ⟨Lexts, Llctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩ := hG
       dsimp only at hGG hctx hT
       subst hGG hctx
-      letI hG : HeapGS .hasLC remoteGF := ⟨G', ⟨Lexts, Llctx, Lheap, Lgs, Lthr, Lcr⟩⟩
+      letI hG : HeapGS .hasLC remoteGF := ⟨G', ⟨Lexts, Llctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩
       haveI htb : ThreadBoundLe remoteGF (2 ^ 28) := ⟨hT⟩
       have hrb64 : receiptBound remoteGF ≤ 2 ^ 64 := by
         have := hRB.receiptBound_le; omega
@@ -135,20 +135,20 @@ theorem hraft_nocrash_robust : hraft_nocrash_robust.spec := by
         iintro HP Hgs -
         rw [← hKD]
         iapply (wp_orchProg EtcdGrove.hraftnet.wp_Orch K γp) $$ [HP] Hgs
-        iapply orchShare_at G' Lexts Lheap Lgs Lthr Lcr K γp $$ HP
+        iapply orchShare_at G' Lexts Lenv Lheap Lgs Lthr Lcr K γp $$ HP
       · simp only [clusterPs]
         rw [if_neg (by omega), if_pos (by omega), show 1 + c - 1 = c by omega]
         iintro HP Hgs -
         rw [← hKD] at hc ⊢
         iapply (wp_clientProg EtcdGrove.hraftnet.wp_Client K c hc hrb64) $$ [HP] Hgs
-        iapply cliShare_at G' Lexts Lheap Lgs Lthr Lcr K c $$ HP
+        iapply cliShare_at G' Lexts Lenv Lheap Lgs Lthr Lcr K c $$ HP
       · simp only [clusterPs]
         rw [if_neg (by omega), if_neg (by omega),
           show 1 + d.clients.length + k - d.clients.length = k + 1 by omega]
         iintro HP Hgs Htok
         rw [← hKD] at hk ⊢
         iapply (wp_serverProg EtcdGrove.hraftnet.wp_Server K k hk hb) $$ [HP] Hgs Htok
-        iapply srvShare_at G' Lexts Lheap Lgs Lthr Lcr K (k + 1) $$ HP
+        iapply srvShare_at G' Lexts Lenv Lheap Lgs Lthr Lcr K (k + 1) $$ HP
     · iapply clusterPs_split (hG := atStart lctx G) (ρ := ρ) K γp d σ
       iframe Ho Hcs Hss
   · refine Net.robust_of_distProtoLisRBTT
@@ -162,10 +162,10 @@ theorem hraft_nocrash_robust : hraft_nocrash_robust.spec := by
     isplitr
     · ipureintro
       intro i m hm hG hGG hctx hT
-      obtain ⟨G', ⟨Lexts, Llctx, Lheap, Lgs, Lthr, Lcr⟩⟩ := hG
+      obtain ⟨G', ⟨Lexts, Llctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩ := hG
       dsimp only at hGG hctx hT
       subst hGG hctx
-      letI hG : HeapGS .hasLC remoteGF := ⟨G', ⟨Lexts, Llctx, Lheap, Lgs, Lthr, Lcr⟩⟩
+      letI hG : HeapGS .hasLC remoteGF := ⟨G', ⟨Lexts, Llctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩
       rcases hraft_dist.machines_getElem? d σ i m hm with ⟨rfl, rfl⟩ | ⟨c, hc, rfl, rfl⟩ |
         ⟨k, hk, rfl, rfl⟩
       · iintro - Hgs -
@@ -226,20 +226,20 @@ theorem hraft_robust : hraft_robust.spec := by
       ipureintro
       intro j m hm
       refine StableBootWpT.of_stableBootWp _ _ _ _ (stableBootWp_of _ _ _ ?_)
-      intro Lexts Lheap Lgs Lthr Lcr
-      letI hG : HeapGS .hasLC kvraftGF := ⟨G, ⟨Lexts, lctx, Lheap, Lgs, Lthr, Lcr⟩⟩
+      intro Lexts Lenv Lheap Lgs Lthr Lcr
+      letI hG : HeapGS .hasLC kvraftGF := ⟨G, ⟨Lexts, lctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩
       rcases hraft_dist.stableMachines_getElem? d σ j m hm with ⟨rfl, rfl⟩ | ⟨c, hc, rfl, rfl⟩
       · simp only [↓reduceIte]
         iintro HP Hgs
         rw [← hKD]
         iapply (wp_orchProg EtcdGrove.hraftnet.wp_Orch K γp) $$ [HP] Hgs
-        iapply orchShare_atFs G Lexts Lheap Lgs Lthr Lcr K γp $$ HP
+        iapply orchShare_atFs G Lexts Lenv Lheap Lgs Lthr Lcr K γp $$ HP
       · dsimp only
         rw [if_neg (by omega), show 1 + c - 1 = c by omega]
         iintro HP Hgs
         rw [← hKD] at hc ⊢
         iapply (wp_clientProg EtcdGrove.hraftnet.wp_Client K c hc hrb64) $$ [HP] Hgs
-        iapply cliShare_atFs G Lexts Lheap Lgs Lthr Lcr K c $$ HP
+        iapply cliShare_atFs G Lexts Lenv Lheap Lgs Lthr Lcr K c $$ HP
     letI hG0 : HeapGS .hasLC kvraftGF := atStartFs lctx G
     isplitl [Hss]
     · -- every server's first generation
@@ -276,8 +276,8 @@ theorem hraft_robust : hraft_robust.spec := by
     · ipureintro
       intro j m hm
       refine StableBootWpT.of_stableBootWp _ _ _ _ (stableBootWp_of _ _ _ ?_)
-      intro Lexts Lheap Lgs Lthr Lcr
-      letI hG : HeapGS .hasLC kvraftGF := ⟨G, ⟨Lexts, lctx, Lheap, Lgs, Lthr, Lcr⟩⟩
+      intro Lexts Lenv Lheap Lgs Lthr Lcr
+      letI hG : HeapGS .hasLC kvraftGF := ⟨G, ⟨Lexts, lctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩
       rcases hraft_dist.stableMachines_getElem? d σ j m hm with ⟨rfl, rfl⟩ | ⟨c, -, rfl, rfl⟩
       · iintro - Hgs
         iapply (wp_orchProg_bad EtcdGrove.hraftnet.wp_WellFormed d hD) $$ Hgs

@@ -34,7 +34,7 @@ abbrev backend.VerifyBackendConsistency.spec : Prop :=
   ∀ (b : GoInterface) (lg : Loc) (skip : Bool) (bs : GoSlice),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       -- (sweep repairs 1, B4) `ETCD_VERIFY` off for the run
-      ⌜EtcdVerifyOff⌝ }}
+      ⌜EtcdVerifyOff (GF := GF)⌝ }}
     (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.backend.VerifyBackendConsistency))
       (Val #b)) (Val #lg)) (Val #skip)) (Val #bs))
   {{ RET #(); True }}
