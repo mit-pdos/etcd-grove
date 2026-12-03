@@ -43492,3 +43492,192 @@ putget-dist, etcd-all-single-process, k8s-all-single-process); what remains trus
 `hsSchema`, the registration `pbHsC_reg` and, as for every type, `Wire.lean`'s decoder being protobuf-go's
 (`examples/stdlib/walpb/hardstate_test.go` keeps checking `hsEnc` and the decoder against protobuf-go).
 `PbCodecOk` at `HardState` is not attempted: it waits for `PbCodecOk`'s new shape (the size-cache carrier).
+
+## The protobuf boundary's stage S3d: `raftpb.Message`'s encoder methods, `proto.SizeMessage` proved (2026-12-03 · #37 · branch `pb37-msgenc/2026-12-03`, helper pb37-h-msgenc)
+
+Continues "stage S3d, the rest of the encoder side" (its "Left: `Message`'s encoder methods").
+
+- **A content form with the responses owned: `msgOwnCC`.** `msgPtsCC` pins the responses as pointers
+  only, while `PbModelSize`/`PbModelAppend` size and append each response by its own method, which
+  reads it. `msgOwnCC l dq dqe cap c` (`Proof/go_etcd_io/raft/v3/PbMsgEnc.lean`) is `msgPtsCC` and each
+  response owned at `dq` at its own content, recursively (mutual over the nested inductive, as
+  `msgRoC`); with no responses it is `msgPtsCC` (`msgOwnCC_nil`), the form every caller has. The specs of
+  `PbModelSize`, `PbModelAppend`, `PbModelMergeFrom` (its source) and `PbModelClone` are over it.
+- **The recursion, by induction over the content** (not Löb): each proof restates the method's triple
+  for every content whose `sizeOf` is below `N` and inducts on `N` (a response is smaller:
+  `MsgC.sizeOf_resp`); the Link applies the proof as for any other method (no self-hypothesis).
+- **Fourteen optional fields without `2^14` cases.** The earlier proofs case-split each field and ran
+  the rest of the method once per case; here each field's step is joined (Perennial's `wp_join ... at
+  next`) into the running state, so the rest runs once: `PbModelSize`'s running sum
+  `((msgSizeParts c).take k).sum` (`partStep`, `loopStep`), `PbModelAppend`'s bytes so far
+  `bs ++ ((msgEncParts c).take k).flatten` (`msgEncPart2`, `msgEncLoopStep`; `msgEncC_unfold`),
+  `PbModelMergeFrom`'s merged field, the destination's struct split into its field points-tos for it
+  (`typedPointsto_split`, put back with `typedPointsto_combine`). The arithmetic and list facts are
+  standalone lemmas (the kernel quirk of "stage S3d, continued"). `PbModelAppend`'s snapshot step is a
+  plain case split (its errors return early; `on_goal`).
+- **The specs** (new; Lean-first): `PbModelSize` claims `msgSize c` uncached and below `2^63` (as
+  `Snapshot`'s); `PbModelAppend` takes `msgSize c < 2^63` and claims `msgEncC c`, or (cached only) a
+  non-nil error; `PbModelMergeFrom` merges into `msgDecSt` (`msgMergeC`: each entry and each response
+  merged into a fresh object, the snapshot into the destination's, `snapMergeOpt`); `PbModelClone` gives
+  `msgDecSt l' (msgMergeC msgEmpty c)`; `PbModelIsNil` as `Entry`'s. `Message`'s carrier stays `False`:
+  a cached call needs no witness and nothing is claimed of a cached size.
+- **`msgEncC` moved down** from rafthttp's `PerTypeMessage.lean` into `PbMsgEnc.lean` with the length
+  lemmas it uses (names unchanged), as `csEncC`/`metaEncC`/`snapEncC` were; new: `msgEncC_length` with
+  responses (`msgEncC_length_nil` kept).
+- **`proto.SizeMessage` proved, statement unchanged** (`modelOfTyped`, then `Message.PbModelSize` at a
+  message without responses; the first conjunct through `msgPtsC_iff_CC`). Linked in raft's `Link`; the
+  server's list takes it from there (`@`). One axiom fewer: the baseline and seven collections.
+- **Not provable as stated** (details: the helper's notes): `PbCodecOk` at `pbMessageC` (`pbRegistryOk`'s
+  claim at `Message`) needs a real, recursive carrier for `Message`, and then specs excluding a cached
+  size without a witness; `walpb.Snapshot`'s `PbModelAppend`/`PbModelMergeFrom` read the unknown fields'
+  bytes, which `snapHidden` keeps inside its invariant at full ownership: they need `snapHidden`
+  reshaped first (the unknown fields frozen outside, as `pbMsg`'s), a definition the WAL's specs use.
+- **Left:** `walpb.Snapshot`'s encoder methods (above); `Message`'s real carrier; `PbModelReset` (no
+  caller).
+
+## The protobuf boundary's stage S4.0: owned messages, `PbOwned`/`PbOwnedOk`, and the four owned specs (2026-12-03 · #37 S4.0 · branch `pb37-s40/2026-12-03`, helper pb37-h-s40; shapes agreed with the grpc lead, #37 7366837372, 7376210918)
+
+- **Owned contracts as a separate structure, not new `PbModelC` fields** (the lead's "Design refinement",
+  `s4-plan.md`): `PbOwned I` (`Proof/google_golang_org/protobuf/proto/PbOwned.lean`, a defs module beside
+  `PbCodecOk.lean`) holds three predicates, `ownC l c` (an owned `*T` holding `c`, its owned levels' caches
+  anything, its sub-messages owned or frozen `roC`), `ownCFresh l c` (every owned cache its size, every frozen
+  sub-message `pbCacheFresh`) and `anyC l` (owned, any state); `PbOwnedOk I O : Prop` their laws (`decC ⊢ ownC`,
+  `blank ⊢ anyC`, `ownC ⊢ anyC`, `ownCFresh ⊢ ownC`, `ownC ⊢ ⌜ufValid c⌝`) and the generated methods' contracts
+  on owned levels (`PbModelSize(false)` on `ownC` gives the size and `ownCFresh`; `PbModelSize(true)`,
+  `PbModelAppend(b, true)` (with `sliceKeep`: the in-place case), `PbModelIsInit`, `PbModelIsNil` on
+  `ownCFresh`, given back; `PbModelUnmarshal(b)` on `anyC`, `PbCodecOk`'s post on success and `anyC` back on
+  failure; `PbModelReset` on `anyC` gives `blank`). Each is `PbCodecOk`'s (or `PbFreshOk`'s) conjunct with
+  `roC`/`fresh` replaced by the owned predicate. `PbModelC`, `PbCodecOk` and `pbRegistryOk` are unchanged.
+- **Never asserted**: `PbOwnedOk` is proved per type (S4.1 on), so the four specs over it add nothing to the
+  trust base, and a type without the proof (raft's `Entry`, `Message`, `HardState`: coordinator-E's `pbMsg`
+  condition) gets none of them. Each instance also provides the introduction law from its struct's points-to
+  (sub-message pointers frozen or nil) to `ownC` (the grpc lead's requirement 1), which the generic part cannot
+  state; `ownC` being the instance's own predicate is what makes it provable.
+- **Two contracts the brief did not list, needed by the generic proofs**: `ownC ⊢ ⌜ufValid c⌝` (as
+  `roC_ufValid`: the cached marshal sizes its buffer by `size c` and needs the encoding's length to be it, which
+  the encoder's `enc_ok` gives only for valid unknown fields; `wp_modelMarshalCached_pb` gets it from `roC`), and
+  `PbModelIsInit`/`PbModelIsNil` on `ownCFresh` (the model's `modelMarshal` checks required fields after the
+  append, and `Marshal`'s `modelEmptyBytes` asks `PbModelIsNil` of an empty result; `PbCodecOk`'s are on `roC`).
+  The reuse decode is a contract of `PbModelUnmarshal` on `anyC` directly (the generated method resets with
+  `*m = T{}` itself, so the generic proof cannot split it into `PbModelReset` and the blank decode).
+- **The four specs** (`Spec/google_golang_org/protobuf/proto/{SizePbOwned,MarshalAppendCachedPbOwned,
+  MarshalCachedPbOwned,UnmarshalPbReuse}.lean`) are `SizePbFresh`, `MarshalAppendCachedPb`, `MarshalCachedPb`,
+  `UnmarshalPb` with `roC` (and `pbCacheFresh`) replaced by `ownC`/`ownCFresh` taken and given back, and
+  `blank` by `anyC` (failure: `⌜err ≠ nil⌝ -∗ anyC l`). All proved generically, no axiom
+  (`Proof/.../proto/PbOwnedWp.lean`: `wp_modelMarshalCached_owned`, as `wp_modelMarshalCached_pb`).
+- **Premise `PbCodecOk I`, not `pbModelOf GF I.data.ty = some I`**: the proofs use only its first conjunct (the
+  dispatch, `modelOf`'s type assertion). Taking the registration would make each proof rest on `pbRegistryOk`
+  (an axiom) and make the specs unusable at S4's types before their registration (S5); at a registered type
+  `pbRegistryOk` gives `PbCodecOk`, so nothing is lost. The specs being theorems, a caller's own `I` is harmless.
+- **The size-cache argument** (`PbCacheFresh.lean`) lists the two owned cached marshals, and
+  `etc/cachedsize-allow.txt` their four keys: the owned levels are levels of no frozen root, and each frozen
+  sub-message read is `pbCacheFresh`.
+- **`protoadapt.MessageV2Of` not translated (stopped)**: the model's `protoadapt` (`models/protobuf-go/protoadapt/
+  convert.go`) calls its own `stuck()` on a non-V2 message, which a translation must list `trusted` with a
+  `TrustedCode` model (`internal.gomodel.Stuck.impl`, as `proto`'s and grpc's), and its `MessageV1` is
+  `protoiface.MessageV1` (`runtime/protoiface`, not translated). A new `TrustedCode` file is outside the brief:
+  the options (the S4.0 report, `/shared/tmp/zeldovich-proving-3/pb37/pb37-h-s40/READY.txt`): (a) a
+  `TrustedCode/google_golang_org/protobuf/protoadapt.lean` whose `stuck.impl` is `internal.gomodel.Stuck.impl`
+  (the text of `proto`'s), `protoiface`'s `MessageV1` types-only, `MessageV2Of` with its body; (b) a model change
+  making `protoadapt`'s non-V2 branch reach an already-trusted stuck point (changes the trusted model's text);
+  (c) leave it names-only and specify grpc's `messageV2Of` V1 arm at the trust boundary (an axiom).
+## The protobuf boundary's stage S4.1: the first two etcd gRPC message types' wire models (2026-12-03 · #37 S4.1 · branch `pb37-s41/2026-12-03`, helper pb37-h-s41)
+
+`etcdserverpb.PutRequest` (flat, proto3) and `etcdserverpb.PutResponse` (two message fields:
+`ResponseHeader`, `mvccpb.KeyValue`) get what raft's and walpb's registered types have, plus S4.0's owned
+contracts: `pbPutReqC`/`pbPutRespC` (`PbTypeC`), `pbPutReqO`/`pbPutRespO` (`PbOwned`), and the theorems
+`PbCodecOk` and `PbOwnedOk` at both, closed over their methods' proofs in `PbPutRequestCodecOkLinked.lean`,
+`PbPutResponseCodecOkLinked.lean` (`#print axioms`: Lean's only). Not registered in `pbModelOf` (S5).
+
+- **proto3 content**: a field's presence is its value's non-zero-ness, so the wire content holds the values
+  (`List w8` for `bytes`: a nil and an empty slice marshal alike); the encoder writes a field iff non-zero
+  (`lenF`/`varF`/`boolF`), the decoder overwrites (`putReqApplyK`, the last record wins). The decoded object
+  owns its copies (`CopyBytesOrNil`), the owned object holds its bytes at any fraction.
+- **Schemas, a second target of `etc/gen-pbschema.py`** (`TYPES_ETCD` → `PbSchemaEtcd.lean`, constants only):
+  adding them to `PbSchema.lean`'s `pbSchemaOf` would make it import `Code.go_etcd_io.etcd.api.v3.etcdserverpb`
+  (and grpc's translation), loaded by every raft module that imports `PbSchema`. So `pbSchemaOf` gives these
+  types `[]`, `pbMsg` of them claims `ufWire []` (the weakest), and each frozen object (`putReqRoC`, ...) states
+  validity at its own schema. The schemas add no trust for these instances: the `DecodeField` proofs check
+  that the generated decoder's known `(number, wire type)` pairs are the schema's (`putReqStep` uses
+  `Wire.known putReqSchema`).
+- **Reuse of raft's `pbMsg` machinery** (no move needed: `InvPbCore` and `PbLevelCells` are importable): a
+  `PbGoType` and a `PbLevelCells` instance per type. A flat type's carrier is its frozen visible fields.
+- **The nested carrier** (pb37-h-hscar's sketch): `PutResponse`'s cells hold its two pointer fields `↦□` and
+  each present sub-message's frozen visible fields and unknown fields (`hdrFz`, `kvFz`), not its `pbMsg`
+  (an invariant is not timeless, and `PbLevelCells.cells_timeless` is required) and not its witness (whose
+  ghost name is hidden): two carriers agree structurally. The frozen object (`putRespRoC`) holds the
+  sub-messages' full frozen objects (`hdrRoC`/`kvRoC`, with `pbMsg`) beside it.
+- **The restriction on the nested size spec**: `PutResponse.PbModelSize.spec` takes `cached = true → fr = true`
+  (a cached recompute sums its sub-messages' cached sizes; without their witnesses it could store a stale-derived
+  size into a flagged cache). `PbCodecOk` calls the cached size only under the witness, so nothing it needs is
+  lost. The sub-messages' own size specs keep `raftpb.Entry`'s form (flat).
+- **Owned with frozen sub-messages** (s4-design amendment 1): `putRespOwnP l c sc ph pk` owns the struct and
+  holds `hdrRoC`/`kvRoC` (or nil); the decoder and `Clone` build owned sub-messages (`hdrDecSt`, `kvDecSt`) and
+  freeze them before returning (`putRespDecSt_freeze`: `pbMsg_alloc` and persisting the fields, an update inside
+  the WP), so `decC ⊢ ownC` is the identity.
+- **The witnesses carry `isPkgInit sync/atomic`**: the nested `PbModelAppend(b, true)` sizes its sub-messages
+  (`LoadInt32`, which needs the package's initialization), and `PbFreshOk`'s and `PbOwnedOk`'s append contracts
+  have no `isPkgInit` in their precondition (enough for flat types, whose append reads no cache). The size calls
+  that make the witnesses (`PbModelSize(false)`) have it, so `putRespFresh` and `putRespOwnFresh` carry it
+  (persistent, true once the program runs). No change to `PbCodecOk`/`PbOwnedOk`'s text.
+- **A spec per method, a second for the owned size** (`specOwned`/`wp_proofOwned`, the variant convention):
+  `Append`, `IsInit`, `IsNil` are stated over the fields at any fraction (or over nothing), so one spec serves
+  the frozen and the owned message; only `PbModelSize` touches the hidden fields differently (an invariant vs
+  the struct).
+- **Tactic notes for the next types**: in a proof of many `wp_if_destruct` branches, the default heartbeat
+  budget runs out silently inside `iinv`'s side-condition solver (`solve_ndisj` caught by `tryCloseWith`), which
+  then leaves `↑pbN ⊆ ⊤` as a goal that the next tactic meets ("istart: … is not an emp valid"); close it after
+  `iinv` (`all_goals (try (show (_ : CoPset) ⊆ _; first | solve_ndisj | simp))`) and raise `maxHeartbeats`.
+  Repeated identical `(by word)` arguments inside `all_goals` blocks hit a kernel "application type mismatch"
+  of a shared auxiliary proof; pass named facts (`by assumption`) instead. `lean-check`'s incremental mode
+  reported "0 errors" on proofs that `lake env lean` then rejected (an `all_goals` block stopped early): check
+  with `-a` or `lake env lean` before relying on a file.
+- **Cost** (S4.2's input; `/shared/tmp/zeldovich-proving-3/pb37/pb37-h-s41/NOTES.md`, `RECIPE.md`): about 85
+  minutes for `PutRequest` written by adapting `walpb.Record`'s and `raftpb.Entry`'s files, 15 for each flat
+  sub-message templated from it (the `KeyValue` method proofs checked on the first try), 45 for `PutResponse`
+  itself; about 10,000 lines in all, more than 90% of them per-field instances of a few shapes.
+
+
+## The protobuf boundary: `raftpb.HardState`'s real size-cache carrier, `PbCodecOk` at `pbHsC` (2026-12-03 · #37 S5 · branch `pb37-hscar/2026-12-03`, helper pb37-h-hscar)
+
+Continues "raft's `pbMsg` with a size-cache flag" (its "Left: real carriers for `HardState`") and "`raftpb.HardState`'s
+registered decoder defined" (its "`PbCodecOk` at `HardState` is not attempted").
+
+- **The carrier** (`PbLevelCells.lean`): `pbLevelCells_hardState` is no longer `pbLevelCellsFalse`: `cells l uf n :=
+  ∃ t v c, hsFieldCells l t v c ∗ ⌜hsSizeR t v c uf = n⌝`, `hsFieldCells` the three optional scalars' cells frozen
+  (`↦□` and `optCell`, as `ccsCells`), `hsSizeR` their size (tag + minimal varint each, then the unknown fields).
+  `HardState`'s content `WalHsC` and size `hsSize` (the length of `hsEnc`) live in the WAL's `RaftModel/`, which raft
+  may not import, so the carrier is written over the fields' presence (the `ConfChangeSingle` pattern, not `Entry`'s
+  `EntryC`) and the WAL proves `hsSize_eq_R : hsSize c = hsSizeR c.term c.vote c.commit c.uf` and `hsRoC_cells`
+  (`PbHardStateEnc.lean`). The name `hsCells` was taken (the WAL's `hsCells l c`, with `l ≠ null`); the carrier's
+  is `hsFieldCells`. Moving `WalHsC` into raft (as `EntryC` was moved) was not needed: the presence form keeps the
+  WAL's definitions where they are (`WalHsC` is also the lease decoder's content) and adds nothing to the parts'
+  copies of `PbLevelCells` (RaftNoAx, KvRaft) but the carrier.
+- **The size spec** (ledger 2026-12-03, before the edit): `HardState.PbModelSize.spec` as `Entry`'s: `fr` and
+  `hsFresh l c` (`pbFresh` at `hsSize c`) in, the size premise `hsSize c < 2^63` moved into the post, the witness
+  out when uncached. The proof stores through `pbCacheSt_store_set` with the cells on both recomputing paths (the
+  uncached call, and a cached one reading 0): `HardState` has no message field, so its recompute is exact and may
+  set the flag (the cached-call restriction of a nested type does not arise). No other proved statement changed;
+  the spec's only users are the WAL's `Link` and `pbHsC_codecOk`.
+- **`PbCodecOk` at `pbHsC`** (`RaftModel/PbHardStateCodecOk.lean`; closed over the WAL's `Link`, which links
+  `HardState`'s `PbModel*` methods, in `PbHardStateCodecOkLinked.lean`; `#print axioms`: propext,
+  Classical.choice, Quot.sound): `fresh := hsFresh`; `HardState.PbModelIsNil` specified and proved (new); the
+  decoded size `hsDecodeC_size` (at most the bytes: three `uint64`s re-encoded minimally, the unknown fields as
+  read; `PbHardStateDecSize.lean`); the round trip `hsDecodeC_hsEnc`. The brief said "closed over raft's `Link`":
+  raft's `Link` does not link `HardState`'s methods (they are stated in the WAL's vocabulary), so the closing is
+  the WAL's, as `walpb.Record`'s `pbRecordC_codecOk_linked`.
+- **Trust.** No axiom, `sorry`, opaque or premise added or removed: `pbRegistryOk` still claims `PbCodecOk` of every
+  registered type; `HardState`'s is now proved, so of raft's registered types only `Message`'s is not (with
+  `walpb.Snapshot`'s and QuePaxa's `ClientBatch`'s). `PbRegistry.lean`'s header says so; `pbRegistryOk`'s text is
+  unchanged.
+- **Parts.** RaftTla: generated copies. RaftNoAx/KvRaft: their copied `PbLevelCells` gains the carrier (unused: their
+  `pbMsg` is their own); `etc/copy-part.py` excludes the new `HardState__PbModelIsNil` spec from RaftNoAx (its raftpb
+  has no `PbModel*` methods), as the other `HardState` method specs.
+- **Text fixes** (review-carrier F2/F3, comments only): `PbLevelCells.lean`'s header (of the `False`-carrier types
+  only `Message` is registered; the others have no `PbCodecOk` at all), `InvPbCore`'s `pbCacheSt` and `PbCache.lean`
+  (the flag is set by any recompute, a cached call reading 0 included; the ghost state came first at types without
+  message fields); the docstrings that still called `proto.MarshalBootConfChange` an axiom (`BootMarshal.lean`,
+  RaftTla's tracecheck `Defs`/`TopLevelWitness`/`TopLevelRobustness`, putget-dist's `TopLevelRobustness`,
+  `AdequacyMember`), with the history kept; in the two `TopLevelRobustness` statement files only the docstring.
+- **Left.** Carriers for the types with message fields (`Message`, recursive; `walpb.Snapshot`'s `snapHidden`; QuePaxa's
+  `cbHidden`), with the cached-call restriction of the section above.

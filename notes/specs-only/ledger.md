@@ -66,6 +66,49 @@ One entry per defect, newest first, in this format:
   statement text changes.
 - **Decision.** #81 7370012615 (b), under the standing rule (the lead's task to helper d6). Applied (helper d6,
   branch `grpc-d4/2026-12-03`).
+## 2026-12-03: grpc `mem`'s pool constructors return the pool's contract, not `True` (#81 K-a prerequisite, helper mb)
+
+- **Spec.** `Spec/google_golang_org/grpc/mem/NewBinaryTieredBufferPool.lean` and, under it, `internal/mem`'s
+  `NewBinaryTieredBufferPool`, `newBinaryTiered` and `newSizedBufferPool` (all proved, landed 2026-11-26 for `mem`'s
+  initializer). No SpecPlan counterpart.
+- **Defect.** Their posts were `True`: enough for `mem`'s `init` to run without panicking, not for anything that uses
+  the default pool. grpc's codec path (`codecV2.Marshal`, `MaterializeToBuffer`) calls `DefaultBufferPool().Get`/`Put`,
+  whose safety needs what the constructors built: the exponent maps' invariant (an entry of the next-largest map at
+  `bits.Len(n-1)` is a valid index of a tier of size `≥ n` when `n` is at most the largest tier; otherwise
+  `sizedPools[-1]` or `make([]byte, n, size)` with `n > size` panics) and each sized pool's `sync.Pool` of buffers of
+  capacity at least its size.
+- **Evidence.** The design of `mem`'s specs (`/shared/tmp/zeldovich-proving-3/grpc/mm/MEM-SPECS.md`, §6.3, posted to
+  #37), and the proofs of `BinaryTieredBufferPool.Get`/`Put` over the translated bodies (branch `grpc-mem/2026-12-03`).
+- **Change.** `newSizedBufferPool(size, zero)`: pre `isPkgInit sync` (was `True`), post `isSizedPool l size` (its
+  fields read-only and its `sync.Pool`'s `isPool`). `newBinaryTiered(f, fb, exps)`: the factory's calls at `n ≥ 0`
+  return `isTier i n` (a pool serving sizes up to `n`, was `True`), the pre adds `isTier fb fm` for a new parameter
+  `fm` (what the fallback serves), the post is `isBinaryTiered l fm` (fields, the exponent maps and sized pools
+  read-only, `tieredMapsOk`). `internal/mem` and `mem`'s `NewBinaryTieredBufferPool` take `fm` with the premise
+  `fm ≤ -1 ∨ (fm ≤ fallbackMax ∧ SimpleBufferPool__Get.spec)` and return `isBinaryTiered l fm`, resp.
+  `isPoolUpTo (*BinaryTieredBufferPool l) fm` (`grpc.mem.isBufferPool` at `fm = fallbackMax`). The premise stands
+  for `SimpleBufferPool.Get`'s proof, blocked by Perennial's semantics (no `^` on an untyped constant,
+  `notes/perennial-changes.md`); `mem`'s initializer uses `fm = -1` meanwhile. The one caller of the chain (`mem`'s
+  generated `InitLinked`) is unaffected but for those arguments.
+- **Decision.** grpc track lead (zeldovich-proving-3), design approved in principle on #37 (2026-12-03).
+
+## 2026-12-03: raftpb `HardState.PbModelSize` leaves the hard state fresh, a cached call of a fresh one returns the size, and its size premise moves into its post (#37 S5, helper pb37-h-hscar)
+
+- **Spec.** `Spec/go_etcd_io/raft/v3/raftpb/HardState__PbModelSize.lean` (a theorem, linked in the WAL's
+  `Link`, which links `raftpb.HardState`'s `PbModel*` methods). No SpecPlan counterpart.
+- **Defect.** In the cache mode `Any` (`HardState`'s carrier was `False`: the flag never set) a cached call
+  returned any value, and the size was claimed only under the premise `hsSize c < 2^63`, so `PbCodecOk`
+  (`PbFreshOk`'s cached size on a fresh hard state; the uncached size with no premise) could not be proved at
+  the registered `pbHsC`.
+- **Evidence.** `pbHsC_codecOk` (`RaftModel/PbHardStateCodecOk.lean`) over `PbCodecOk`.
+- **Change.** `HardState`'s carrier is real (`pbLevelCells_hardState`, `PbLevelCells.lean`: the three
+  optional scalars frozen, `hsFieldCells`, at size `hsSizeR`, which is `hsSize`, `hsSize_eq_R`).
+  `HardState.PbModelSize.spec` drops the premise `hsSize c < 2^63`, takes `fr : Bool` and, when `fr`,
+  `hsFresh l c` (`pbFresh`, the flag set to `hsSize c`); post `⌜(cached = false ∨ fr = true) → hsSize c <
+  2^63 → sint.Z n = hsSize c⌝ ∗ (⌜cached = false ∧ hsSize c < 2^63⌝ -∗ hsFresh l c)` (was `⌜cached = false →
+  sint.Z n = hsSize c⌝` under the premise), as `Entry.PbModelSize.spec` (entry below). With `fr = false` the
+  pre is the old one less a premise and the post stronger; it has no caller but the `Link` and
+  `pbHsC_codecOk`.
+- **Decision.** Brief of helper pb37-h-hscar (the pb37 lead): strengthening a method spec, no caller weakened.
 
 ## 2026-12-03: `grpcConnOptsRaw`'s stream chain is forgeable from another connection's cells; `grpcConnCore` too weak for the remaining axioms (#81 group D, review r12, helper d5)
 

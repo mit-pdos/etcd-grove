@@ -14,6 +14,15 @@ spec Spec/google_golang_org/protobuf/proto/MarshalAppendCachedRecord.lean cached
 spec Spec/google_golang_org/protobuf/proto/MarshalAppendCachedRecord.lean proto.MarshalAppendCachedRecord.spec 2
 spec Spec/google_golang_org/protobuf/proto/MarshalCachedPb.lean proto.MarshalCachedPb.spec 2
 spec Spec/google_golang_org/protobuf/proto/modelMarshalCachedRecord.lean proto.modelMarshalCachedRecord.spec 1
+# (#37 S4.0, 2026-12-03) owned messages (PbOwned.lean): the cached marshals of an owned message holding
+# `ownCFresh` (its owned levels' caches its sizes, as an uncached Size of it left them, `PbOwnedOk`'s
+# PbModelSize(false) contract; its frozen sub-messages `pbCacheFresh`): the owned levels are levels of no
+# frozen root, and the frozen levels read are refreshed (their witness). PbOwnedOk is proved per type, never
+# asserted: its contracts (PbModelSize(false)/(true), PbModelAppend(b, true) on owned levels) are theorems.
+spec Proof/google_golang_org/protobuf/proto/PbOwned.lean PbOwnedOk 3
+spec Proof/google_golang_org/protobuf/proto/PbOwnedWp.lean wp_modelMarshalCached_owned 1
+spec Spec/google_golang_org/protobuf/proto/MarshalAppendCachedPbOwned.lean proto.MarshalAppendCachedPbOwned.spec 2
+spec Spec/google_golang_org/protobuf/proto/MarshalCachedPbOwned.lean proto.MarshalCachedPbOwned.spec 2
 # leasepb.Lease's model marshal (ax-codec, 2026-12-03): the spec's only mention is the premise
 # `o.UseCachedSize' = false`, which excludes the cached path (no cache is read); and Lease has no
 # message field (three int64s), so even a cached pass would read only its own top-level cache
@@ -388,3 +397,27 @@ spec Spec/go_etcd_io/raft/v3/raftpb/SnapshotMetadata__PbModelAppend.lean raftpb.
 spec Spec/go_etcd_io/raft/v3/raftpb/SnapshotMetadata__PbModelSize.lean raftpb.SnapshotMetadata.PbModelSize.spec 1
 spec Spec/go_etcd_io/raft/v3/raftpb/Snapshot__PbModelAppend.lean raftpb.Snapshot.PbModelAppend.spec 1
 spec Spec/go_etcd_io/raft/v3/raftpb/Snapshot__PbModelSize.lean raftpb.Snapshot.PbModelSize.spec 1
+# (#37 S3d, branch pb37-msgenc) the specs of raftpb Message's own PbModelSize/PbModelAppend, and their proofs, which
+# restate the method's triple for the induction over the responses (a response is sized and appended by the method
+# itself): specs of the methods, no other caller (the cached append claims only the encoding or a non-nil error)
+spec Proof/go_etcd_io/raft/v3/raftpb/Message__PbModelAppend.lean raftpb.Message.PbModelAppend.wp_proof 1
+spec Proof/go_etcd_io/raft/v3/raftpb/Message__PbModelSize.lean raftpb.Message.PbModelSize.wp_proof 1
+spec Spec/go_etcd_io/raft/v3/raftpb/Message__PbModelAppend.lean raftpb.Message.PbModelAppend.spec 1
+spec Spec/go_etcd_io/raft/v3/raftpb/Message__PbModelSize.lean raftpb.Message.PbModelSize.spec 1
+# (#37 S4.1, branch pb37-s41) the specs of the generated PbModelSize/PbModelAppend of etcdserverpb's PutRequest,
+# PutResponse, ResponseHeader and mvccpb.KeyValue: specs of the methods (proved), no other caller but their
+# PbCodecOk/PbOwnedOk proofs. A cached call reads a frozen level's cache only under its witness (the flat
+# types' frozen Size claims nothing of a cached result without it, and a flat recompute stores the exact size;
+# PutResponse.PbModelSize.spec refuses cached = true without the witness, whose sub-message witnesses cover
+# every cache it reads); specOwned's cached calls read owned levels (levels of no frozen root) and frozen
+# sub-messages under their witnesses.
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/PutRequest__PbModelAppend.lean PutRequest.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/PutRequest__PbModelSize.lean PutRequest.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/PutRequest__PbModelSize.lean PutRequest.PbModelSize.specOwned 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/PutResponse__PbModelAppend.lean PutResponse.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/PutResponse__PbModelSize.lean PutResponse.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/PutResponse__PbModelSize.lean PutResponse.PbModelSize.specOwned 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/ResponseHeader__PbModelAppend.lean ResponseHeader.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/ResponseHeader__PbModelSize.lean ResponseHeader.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/mvccpb/KeyValue__PbModelAppend.lean mvccpb.KeyValue.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/mvccpb/KeyValue__PbModelSize.lean mvccpb.KeyValue.PbModelSize.spec 1
