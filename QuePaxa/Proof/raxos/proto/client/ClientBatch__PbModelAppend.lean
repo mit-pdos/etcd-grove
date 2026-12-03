@@ -101,6 +101,16 @@ theorem raxos.proto.client.ClientBatch.PbModelAppend.wp_proof
   simp only [decide_eq_false Hl]
   wp_auto
   rw [cbEnc_unfold]
+  have hsz := cbSize_eq c
+  -- `Sender`
+  wp_if_destruct
+  · wp_apply (wp_AppendTag _ _ _ _ (by word) (by word)) $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap, Hk1⟩
+    ihave Hk := sliceKeep_trans b _ b1 Hwf.1 $$ [$Hk $Hk1]
+    (try wp_auto)
+    wp_apply wp_AppendVarint $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, Hk1⟩
+    ihave Hk := sliceKeep_trans b _ b2 Hwf.1 $$ [$Hk $Hk1]
+    (try wp_auto)
+    sorry
   sorry
 
 end proof

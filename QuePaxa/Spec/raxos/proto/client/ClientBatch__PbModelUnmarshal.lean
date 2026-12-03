@@ -25,7 +25,7 @@ variable [package_sem : raxos.proto.client.Assumptions]
 /-- See the file header. -/
 abbrev raxos.proto.client.ClientBatch.PbModelUnmarshal.spec : Prop :=
   ∀ (l : Loc) (b : GoSlice) (dq : DFrac) (bs : List w8),
-  {{ (l ↦ (zero_val raxos.proto.client.ClientBatch) : IProp GF) ∗ b ↦*{dq} bs }}
+  {{ typedPointsto (GF := GF) l (_root_.Perennial.zero_val raxos.proto.client.ClientBatch) (DFrac.own 1) ∗ b ↦*{dq} bs }}
     (App (Val (l @!! go.GoType.PointerType raxos.proto.client.ClientBatch.ty @!! go!"PbModelUnmarshal")) (Val #b))
   {{ (err : GoInterface), RET #err; b ↦*{dq} bs ∗
       match cbDecodeC bs with

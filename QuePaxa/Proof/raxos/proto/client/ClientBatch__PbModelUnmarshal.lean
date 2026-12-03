@@ -34,7 +34,7 @@ theorem cbDecSt_empty (l : Loc) (v : raxos.proto.client.ClientBatch) (h1 : v.Sen
     (h5 : stateOk (clientMI 0) v.state') :
     (l ↦ v : IProp GF) ⊢ cbDecSt l cbEmpty := by
   iintro Hl
-  unfold cbDecSt
+  unfold cbDecSt cbEmpty
   iexists v, []
   iframe Hl
   rw [h3, h4]
@@ -62,6 +62,8 @@ theorem raxos.proto.client.ClientBatch.PbModelUnmarshal.wp_proof
   | none =>
     rw [hd] at Hok; subst Hok
     wp_auto
+    wp_alloc e as He
+    (try wp_auto)
     iapply HΦ
     rw [show cbDecodeC bs = none from hd]
     simp only
@@ -78,7 +80,7 @@ theorem raxos.proto.client.ClientBatch.PbModelUnmarshal.wp_proof
     simp only
     iframe Hb
     isplitr
-    · ipureintro; rfl
+    · ipureintro; first | rfl | trivial
     iapply cbDecSt_own l c' huf $$ Hst
 
 end proof

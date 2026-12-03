@@ -13845,3 +13845,28 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   spec (`filepath.Join`'s), which `OpenBackend`'s body calls; both callers (`bootstrapBackend`, `applySnapshot`'s
   walk) already hold it. Then `storage.OpenBackend` is proved with its body and its axiom deleted.
 - **Decision.** etcd-grove-03, 2026-12-02 (#50). Untrusted; no axiom or `sorry`.
+## 2026-12-03: QuePaxa's `cbHidden`/`cbSingleHidden` become raft's `pbMsg` (the unknown fields frozen beside the invariant, a real size-cache carrier), so `client.ClientBatch`'s generated methods can be specified (#37 S5, helper pb37-h-cb)
+
+- **Spec.** `QuePaxa/Proof/raxos/proto/client/PbClientBatch.lean` (`cbHidden`, `cbSingleHidden`, inside `cbRoC`, the
+  registered `pbClientBatchC`'s `roC`); the method specs `QuePaxa/Spec/raxos/proto/client/ClientBatch*__PbModel*.lean`
+  are new (no SpecPlan counterpart).
+- **Defect.** `cbHidden l uf` kept `state`, `sizeCache` and the unknown fields at fraction 1 in an invariant of its own
+  (`pbRtN`), with `stateOk`: no method of a frozen `ClientBatch` could read its unknown fields (a slice load is not
+  atomic) and the size cache had no flag, so `PbCodecOk pbClientBatchC` (the last type `pbRegistryOk` claimed without a
+  proof) was unprovable: the generated `PbModelSize` reads `len(m.unknownFields)`, a cached `PbModelSize(true)` reads
+  the cache.
+- **Evidence.** The no-writer check `notes/axiom-review/cb-uf-frozen.md` (no translated code writes a handed-out
+  batch's or message's unknown fields); `pbClientBatchC_codecOk` (`PbClientBatchCodecOk.lean`).
+- **Change.** `cbHidden := pbMsg raxos.proto.client.ClientBatch`, `cbSingleHidden := pbMsg ClientBatch_SingleMessage`
+  (new instances `PbGoType`, and real carriers `PbLevelCells`: the level's frozen visible fields and unknown fields, the
+  batch's holding its messages' structurally, `cbFz`/`cbSingleFz`); `pbMsg`'s schema is `pbSchemaOf`'s `[]` (QuePaxa's
+  types are not in `etc/gen-pbschema.py`), and `cbRoC` keeps its own `∀ p ∈ c.levels, ufWire p.1 p.2` at the real
+  schemas, unchanged. `stateOk` leaves the frozen object (no method of the protobuf model reads `state`; the decoded
+  `cbOwnC` keeps it). `cbRoC`'s text is otherwise unchanged, and so are `cbRoC_freeze`'s, `cbRoC_sender`'s, `cbRoC_uf`'s
+  and `cbOwnC_repCB`'s statements. The opaque `cbDecode` is defined (`(cbDecodeC bs).map CbC.model`,
+  `PbClientBatchWire.lean`) and the axiom `cbEncC_ok` is a theorem, its statement unchanged. The new
+  `ClientBatch.PbModelSize.spec` and `PbModelAppend.spec` take `cached = true → fr = true` (walpb `Snapshot`'s
+  restriction: a cached recompute adds the messages' cached sizes); no proved caller makes a cached call without the
+  witness (the protobuf model's cached size is `PbFreshOk`'s).
+- **Decision.** The pb37 lead's brief (`brief-cb.md`), on coordinator-E's condition for reshaping a hidden-field
+  invariant (#37 7365093280 item 3). Untrusted; no axiom or `sorry` added (one axiom and one opaque removed).

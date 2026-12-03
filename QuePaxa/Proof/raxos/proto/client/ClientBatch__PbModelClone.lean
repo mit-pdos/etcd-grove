@@ -43,7 +43,7 @@ theorem raxos.proto.client.ClientBatch.PbModelClone.wp_proof
   ihave Hst := cbDecSt_empty (GF := GF) «$r0_ptr» _ rfl rfl rfl rfl (stateOk_zero _) $$ «$r0»
   wp_apply (wp_MergeFrom «$r0_ptr» l cbEmpty c) $$ [$Hst $Hro] as Hst
   rw [cbMergeC_empty]
-  wp_auto
+  (try wp_auto)
   iapply HΦ
   iapply cbDecSt_own _ c Huf $$ Hst
 

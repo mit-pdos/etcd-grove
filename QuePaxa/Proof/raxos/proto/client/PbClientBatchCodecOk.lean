@@ -80,7 +80,7 @@ theorem pbClientBatchC_codecOk
     wp_start_folded as ⟨#Hro, #Hfr, Hb, Hcap⟩
     iunfold cbCodecFresh at Hfr
     icases Hfr with ⟨#Hfr, #Hat⟩
-    ihave #Hfr' : iprop(if true then cbFresh l c else True) $$ []
+    ihave Hfr' : iprop(if true then cbFresh l c else True) $$ [Hfr]
     · simp only [↓reduceIte]
       iexact Hfr
     wp_apply (wp_Append l c b bs true true (fun _ => rfl) hv.1 hv.2 hlen) $$ [$Hat $Hro $Hfr' $Hb $Hcap]
@@ -102,7 +102,7 @@ theorem pbClientBatchC_codecOk
       iunfold cbCodecFresh
       iframe Hat
       iapply Hfr
-      ipureintro; exact ⟨rfl, h⟩
+      ipureintro; first | exact ⟨rfl, h⟩ | exact h
   -- PbModelIsInit()
   · intro l (c : CbC)
     wp_start_folded as #Hro
