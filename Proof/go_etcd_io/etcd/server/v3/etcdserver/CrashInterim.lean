@@ -27,6 +27,7 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvCrashImage
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvBoot
 public import Proof.go_etcd_io.etcd.server.v3.storage.WalAreaFresh
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootValues
 
 @[expose] public section
 
@@ -144,6 +145,9 @@ abbrev bootstrapCrashContract.law : Prop :=
   ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
     (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) (ps : List w64),
     γ.vs = ps → ps ≠ [] → ps.Nodup → W64 0 ∉ ps → id ∈ ps → srvBootLogOk ps γ.boot →
+    -- (B3, bootstrap restart S5, 2026-12-03, the coordinator's decision) at Go's id, not one of raft's local
+    -- targets (`bootstrap.specRestart`'s and the first start's `bootGo.idRaftOk`, from the deployment)
+    id = bootGo.id cfg U → bootGo.idRaftOk cfg U →
     (∀ f ∈ ps, ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs = some (dir f)) →
     ⊢ bootstrapCrashContract (GF := GF) cfg U γ id N dir
 

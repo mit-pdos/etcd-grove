@@ -226,7 +226,14 @@ nothing purged, `d.cut = 0`: nothing purges while `MaxWALFiles = 0`; maybe torn:
 γ.cl` (`bootstrapBackend`'s; the caller has it from the cluster, `srvTermPos_of_cluster.law`); the second case also
 `storage.snapOpensOk` (its recovery's open). The first case takes the bootstrap log applied (`bootLen ≤ i`, AR-11:
 below it the backend's `members` bucket holds only a prefix of the members, which `bootOkR`'s `Hmembers` would
-contradict). The crash image's producer must give the files in this form and the share (etcd-grove-03's rows). -/
+contradict). The crash image's producer must give the files in this form and the share (etcd-grove-03's rows).
+
+(B4, bootstrap restart S5, 2026-12-03, the coordinator's decision) Both cases take a base at index 0 to have term 0
+(`σ.b = 0 → σ.base.term' = 0`): `bootstrapRaft`'s WAL arm needs it (raft's `MemoryStorage` and `RestartNode` at a
+zero base), and neither `walReadFacts` nor `walFilesFactsC` constrains a snapshot record's term (`walSaveSnap` at
+index 0 sets the base to the record's term). An invariant of reachable images: the only snapshot record at index 0
+is `Create`'s `walpb.Snapshot{}` (term 0), every `SaveSnapshot` record is a raft snapshot's, at an index above 0.
+The crash image's producer must give it. -/
 def bootstrapCrashContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
     (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) : IProp GF :=
   iprop((□ ∀ (σ : StorContents) (Hs : WalHist) (i : w64) (L : List EntryModel) (D : backend.Data)
@@ -235,6 +242,8 @@ def bootstrapCrashContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     -- `catchUpWithBackend` writes a `Save` (or a `SaveSnapshot` and a `Save`) during `bootstrap`, so the
     -- history would not pass through to `bootOkR`'s `wal.restartOk`
     ⌜σ.b ≤ uint.nat i ∧ uint.nat i ≤ σ.commit ∧ walReadFacts σ ∧ γ.cl.bootLen ≤ σ.commit ∧
+      -- (B4, bootstrap restart S5, 2026-12-03) a base at index 0 has term 0 (`bootstrapRaft`'s; see the docstring)
+      (σ.b = 0 → σ.base.term' = W64 0) ∧
       -- (AR-11, bootstrap restart S5, 2026-12-03, #50 7363636702/7363659020; etcd-grove-03's fix on lean) the
       -- bootstrap log applied: below it Go's `Members()` returns only the backend's prefix of the members
       γ.cl.bootLen ≤ uint.nat i ∧
@@ -274,6 +283,8 @@ def bootstrapCrashContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     ⌜uint.nat i < σ.b ∧ uint.nat j = σ.b ∧
       backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName go_etcd_io.etcd.server.v3.storage.schema.ciKeyBytes = encMeta i ∧
       walReadFacts σ ∧ γ.cl.bootLen ≤ σ.commit ∧
+      -- (B4, bootstrap restart S5, 2026-12-03) as case 1's
+      (σ.b = 0 → σ.base.term' = W64 0) ∧
       bootCfgOk cfg ∧ cfg.ForceNewCluster' = false ∧ cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' ∧
       storage.dbOpensOk ∧
       -- (G5, bootstrap restart S5, 2026-12-03) the recovery's open and rename succeed (`recoverSnapshot`'s)

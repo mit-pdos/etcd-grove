@@ -463,6 +463,32 @@ srvTermPos γ.cl (∗ storage.snapHeld … in case 2) }}`. After: the same `∗ 
 snapDirInvH (config.snapDirOf cfg.DataDir') γd img Rm)`. Producer (etcd-grove-03's crash image): the data and member
 directories' rights (a row of `srvCrashImageAt`, not yet there) and the handle (the image's `snapDirKeep` gives it).
 
+### B1-B4 decided (2026-12-03, fourth session; the coordinator's decisions)
+
+- **B1 (a): `wal.Reopen.specSrv.law`** (`Proof/.../etcdserver/WalReopenLaw.lean`, new defs module; name by the WAL
+  owner, #15 7367015157). Before: nothing (no bridge). After: `∀ inj cfg a id cid w σ σr Hs s qp, a.dir =
+  cfg.DedicatedWALDir' → walReadFacts σ → walReopened a inj id cid w σ Hs s σr ∗ (osPathS a.R a.r qp a.jr ∗
+  walAreaRes a.jr) ⊢ |={⊤}=> wal.restartOk cfg id cid w σ Hs` (fancy, not basic: `walOpenWS_alloc` allocates an
+  invariant; `walReadFacts σ` because `wal.restartOk` carries it and `walReopened` does not). Docstring: why Go meets it,
+  discharged once `walInv` carries a per-file size bound (`ReadAll`/`Open` giving `walOpenWFR … walFreshRoom`). Not
+  yet a hypothesis of anything; enters the server Link with the core proof.
+- **B3: no new contract premise.** `bootstrapCrashContract.law` (`CrashInterim.lean`). Before: `… → id ∈ ps →
+  srvBootLogOk ps γ.boot → (dir) → ⊢ contract`. After: also `id = bootGo.id cfg U → bootGo.idRaftOk cfg U →`, the first
+  start's and `bootstrap.specRestart`'s fact (`BootValues.lean:182`, from the deployment, `RaftIdOk.lean`). The contract
+  itself is unchanged; its producer is the law.
+- **B4: a contract conjunct** (the WAL predicates do not constrain it: `walFilesFactsC`/`walReadFacts` say nothing of a
+  snapshot record's term, and `walSaveSnap` at index 0 sets the base to the record's term). `bootstrapCrashContract`,
+  both cases. Before: `⌜… ∧ walReadFacts σ ∧ γ.cl.bootLen ≤ σ.commit ∧ …⌝`. After: `⌜… ∧ walReadFacts σ ∧ γ.cl.bootLen
+  ≤ σ.commit ∧ (σ.b = 0 → σ.base.term' = W64 0) ∧ …⌝`. Docstring: an invariant of reachable images (the only index-0
+  snapshot record is `Create`'s `walpb.Snapshot{}`, term 0). **etcd-grove-03's crash image must give it.** Nothing
+  else uses the contract's premise (`specC` passes `#HbootC` through), so nothing else changed.
+- **B2: not done; reported.** `schema.membershipBackend.MustReadMembersFromBackend.wp_proof` is an **axiom** (the
+  trust boundary, `Proof/.../storage/schema/membershipBackend__MustReadMembersFromBackend.lean`), so folding an
+  owned-slot case into its spec strengthens an axiom (a trust change, though the same Go read: `ReadTx`'s `RLock` on a
+  slot, the pool only supplies one). Awaiting the coordinator's confirmation before changing it; then
+  `buildConfStateFromV3store.spec` (proved, 99 lines) gets the same folded case and its proof, callers
+  `EtcdServer__applyConfChange`, `InvRest`, the server Link.
+
 ## Handoff (2026-12-03, fourth session): the core proof's inventory; stopped on four decisions
 
 **Head**: this section, L2 (`RestartUnsaved.lean`, built on the VM, exit 0) and the merge of `origin/lean` (AR-11
@@ -473,7 +499,7 @@ callee spec change or a premise of the law, none of them on the decided list, so
 here before anything is added. `bootstrapCrashContract.law` stands (interim, used by nothing; not in
 `etc/tcb-baseline.txt` or any collection, so retiring it is deleting the `abbrev`). Server Link unchanged.
 
-**Blockers (each needs the coordinator's decision before the core proof can close).**
+**Blockers** (decided the same day: see "B1-B4 decided" above; B2 awaits confirmation of an axiom change).
 - **B1. `walReopened` to `wal.restartOk` (step 16 to `bootOkR`'s `Hwal`).** `bootstrapWALFromSnapshot.spec`'s post
   gives the reopened WAL at the area (`walReopened a inj id cid w σ Hs (snapPairOf …) σr`, `walOpenWFI` at the
   incarnation, the area's share back); `bootOkR` takes `wal.restartOk cfg id cid w σ Hs` (`WalApi.lean:888`, sealed),
