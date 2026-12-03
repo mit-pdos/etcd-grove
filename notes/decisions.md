@@ -43213,3 +43213,22 @@ no instance defines it and no proof can make it; only `SizePbFresh` introduces i
 - **Left** (the brief's step 1): `ConfChangeV2`'s four methods (specs drafted, parked: the cached append is
   "the encoding or an error"), `ConfState`'s, `SnapshotMetadata`'s and `Snapshot`'s `PbModelSize`/`PbModelAppend`,
   `Message`'s four, `walpb.Snapshot`'s.
+
+## `proto.SizeMessage` without responses (2026-12-03 · #37 · branch `pb37-sizemsg/2026-12-03`, helper pb37-h-sizemsg)
+
+`proto.SizeMessage.spec`'s first form (over `msgPtsC`, nothing said of the result) took any `ms`. It
+was false over the protobuf model: `proto.Size` of a `*pb.Message` is `(*Message).PbModelSize`, which
+sizes every response and so reads its fields, while `msgPtsC` holds the `Responses` slice's elements,
+the pointers, and nothing they point to (`MsgSt.resps : List Loc`). A proof could size a message whose
+response another thread holds at fraction 1 and writes: a racy read in GooseLang, which a false axiom
+admitted. Found while proving the raftpb encoders (S3d, helper pb37-h-s3d-enc); approved #37
+7369582580, ledger 2026-12-03.
+
+Of the two fixes the request offered, the responses frozen (`[∗ list] r ∈ ms.resps, ∃ c, msgRoC r c`)
+or none (`ms.resps = []`), the form takes the second, the same premise as the content form
+(`c.resps = []`): both callers size messages without responses and have the fact in their specs as
+they are. `EtcdServer.Process` sizes a received `MsgApp`, a copy decoded from the wire (`netRecv`:
+`c.model = ⟨…, []⟩`, the wire carries no responses); `rafthttp.Transport.Send` sizes an outgoing
+`MsgApp` (`sendMsg`: `st.resps = []`). The frozen-responses form would be the general one; no caller
+needs it, and with it a proof of the axiom would need `Message.PbModelSize` over frozen responses as
+well. No other statement changes; the axiom keeps its name.
