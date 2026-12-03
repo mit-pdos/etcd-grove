@@ -22,8 +22,8 @@ One entry per defect, newest first, in this format:
   `NewClient.spec`'s pre has it, so `NewClient`'s axiom's added claim is its own premise, and stage 3's proof gives
   it from there). No spec's statement text changes (the alternative, `isPkgInit` in `exitIdleMode`'s and
   `Close`'s pres, would change two spec texts and their consumers).
-- **Decision.** Pending (#81, the lead's open question). Applied on branch `grpc-d4/2026-12-03` (helper d6), at
-  the lead's direction (option (ii)), for review.
+- **Decision.** Accepted: Upamanyu via coordinator-E, #81 7385117866 (2026-12-03). Applied on branch
+  `grpc-d4/2026-12-03` (helper d6, option (ii)); fresh review r15 SOUND (`notes/axiom-review/grpc-d4-exitidle-review.md`).
 
 ## 2026-12-03: `grpcConnFresh`'s no-error part does not relate the passthrough endpoint to the connection's addresses (#81 group D stage 2, helper d6)
 
@@ -41,8 +41,8 @@ One entry per defect, newest first, in this format:
 - **Change.** The no-error part also states `⌜targetEndpoint pt ∈ addrs⌝` (the weaker of `∈` and `addrs =
   [targetEndpoint pt]`: all `exitIdleMode` needs, and the least `NewClient`'s axiom claims). `NewClient`'s proof
   (stage 3) establishes it. No spec's statement text changes.
-- **Decision.** Pending (#81 7376971477). Applied on branch `grpc-d4/2026-12-03` (helper d6), at the lead's
-  direction, for review.
+- **Decision.** Accepted: Upamanyu via coordinator-E, #81 7385117866 (2026-12-03; asked in 7376971477). Applied on
+  branch `grpc-d4/2026-12-03` (helper d6); fresh review r15 SOUND (`notes/axiom-review/grpc-d4-exitidle-review.md`).
 
 ## 2026-12-03: `grpcResolverAt`'s (and `connBuilderOk`'s) error arm gives no contract for the error, whose `Error()` `exitIdleMode` calls (#81 group D stage 2, helper d6)
 
