@@ -20,11 +20,8 @@ axiom endpoint.RequiresCredentials.wp_proof
 axiom go_humanize.Bytes.wp_proof
 axiom grpc.ClientConn.Invoke.wp_proof
 axiom grpc.ClientConn.NewStream.wp_proof
-axiom grpc.ClientConn.Target.wp_proof
 axiom grpc.NewClient.wp_proof
 axiom grpc.WithKeepaliveParams.wp_proof
-axiom grpcConn
-axiom grpcConn_persistent
 axiom grpcProtoCodec
 axiom grpcSrvAtLis
 axiom grpcStatsHandlerOk
@@ -88,11 +85,7 @@ opaque apply.semverAtMostServer
 opaque apply.semverIsCore
 opaque apply.semverNorm
 opaque apply.semverValid
-opaque credsYieldRaw
 opaque grpcCliPI
-opaque grpcConnClosedRaw
-opaque grpcConnFresh
-opaque grpcConnOptsRaw
 opaque grpcRepModelOf
 opaque grpcRepliesFit
 opaque grpcReqModelOf
