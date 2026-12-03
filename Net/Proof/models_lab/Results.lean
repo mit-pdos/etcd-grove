@@ -13,7 +13,8 @@ notes/dsverify-net-port-plan.md), restated, with `#print axioms` of each (none b
   and records (what the protobuf model's generated methods call); (stage S3c) the decoder's
   `ConsumeVarint`, `ConsumeTag`, `ConsumeFieldTag`, `ConsumeBytes`, `ConsumeFixed32`,
   `ConsumeFixed64`, `skipScalar`, `SkipField` (groups) and `CopyBytes`, against `Wire.lean`'s reader
-  (`readVarint`, `readTag`, `readLen`, `readFixed`, `skip`).
+  (`readVarint`, `readTag`, `readLen`, `readFixed`, `skip`); (#37 S4.1) `CopyBytesOrNil` (a proto3
+  `bytes` field's copy) and `EncodeBool`.
 
 The codec obligations (`pbcodec.PbCodec`, `marshalOk`, `unmarshalOk`; `jsoncodec.JsonCodec`,
 `jsonValid`, `marshalOk`, `unmarshalOk`, `scanOk`) are definitions, in `pbcodec/Codec.lean` and
@@ -42,6 +43,8 @@ public import Net.Proof.models_lab.pbcodec.ConsumeFixed64
 public import Net.Proof.models_lab.pbcodec.skipScalar
 public import Net.Proof.models_lab.pbcodec.SkipField
 public import Net.Proof.models_lab.pbcodec.CopyBytes
+public import Net.Proof.models_lab.pbcodec.CopyBytesOrNil
+public import Net.Proof.models_lab.pbcodec.EncodeBool
 
 @[expose] public section
 
@@ -126,6 +129,14 @@ theorem pbcodec.CopyBytes.wp [pbcodec.Assumptions] :
     pbcodec.CopyBytes.spec (GF := GF) (hG := hG) :=
   pbcodec.CopyBytes.wp_proof
 
+theorem pbcodec.CopyBytesOrNil.wp [pbcodec.Assumptions] :
+    pbcodec.CopyBytesOrNil.spec (GF := GF) (hG := hG) :=
+  pbcodec.CopyBytesOrNil.wp_proof pbcodec.CopyBytes.wp
+
+theorem pbcodec.EncodeBool.wp [pbcodec.Assumptions] :
+    pbcodec.EncodeBool.spec (GF := GF) (hG := hG) :=
+  pbcodec.EncodeBool.wp_proof
+
 /-- A kept `*jsoncodec.Error` is some error (`jsoncodec.Error_errAny`, linked). -/
 theorem jsoncodec.Error_errAny' [jsoncodec.Assumptions] (e : Loc) (v : jsoncodec.Error) :
     (e ↦□ v : IProp GF) ⊢
@@ -204,3 +215,5 @@ end Perennial
 #print axioms Perennial.models_lab.pbcodec.skipScalar.wp
 #print axioms Perennial.models_lab.pbcodec.SkipField.wp
 #print axioms Perennial.models_lab.pbcodec.CopyBytes.wp
+#print axioms Perennial.models_lab.pbcodec.CopyBytesOrNil.wp
+#print axioms Perennial.models_lab.pbcodec.EncodeBool.wp
