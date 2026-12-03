@@ -642,7 +642,7 @@ theorem getIsPkgInit_wf : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove
   have h109 : GetIsPkgInitProp pkg_id.google_golang_org.grpc.peer (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h27, h82, h29, h84, True.intro⟩
+    exact ⟨h13, h27, h82, h29, h84, True.intro⟩
   have h110 : GetIsPkgInitProp pkg_id.compress.gzip (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
