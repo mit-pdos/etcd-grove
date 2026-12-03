@@ -581,7 +581,7 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
     (batchLockInv B.γ (metaTMR C.γr.raft.raft.cl B.γ.ph d.γB d.P)) d.be (storage.hooksIface bh) $$ [HB HhkAt]
   · iframe #
   iunfold isServerCI at HCI
-  icases HCI with ⟨-, #Hci, #Hinv⟩
+  icases HCI with ⟨-, #Hci, #Hinv, -⟩
   ihave #Hreq := commitReq_freeze (Rw := TRow.triv) hOn hSave hPut hUR hID hName hSafe C.γr.raft.raft.cl B.γ C.ci
     d.γB d.P
     (mvcc.api.mvccW d.gx) d.be bh lgh hcK hhP st hp.1.1

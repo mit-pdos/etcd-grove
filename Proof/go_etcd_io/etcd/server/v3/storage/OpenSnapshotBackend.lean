@@ -5,7 +5,7 @@ Lean-first (no Rocq counterpart).
 module
 
 public import Spec.go_etcd_io.etcd.server.v3.storage.OpenSnapshotBackend
-public import Spec.go_etcd_io.raft.v3.raftpb.SnapshotMetadata__GetIndex
+public import Spec.go_etcd_io.raft.v3.raftpb.SnapshotMetadata__GetIndexCC
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter__DBFilePath
 public import Spec.fmt.Errorf
 public import Spec.os.Rename
@@ -49,7 +49,7 @@ instance (priority := high) osb_serverConfig_typeRepr_u :
   go.type_repr_underlying (u := go_etcd_io.etcd.server.v3.config.ServerConfig.underlying)
 
 theorem storage.OpenSnapshotBackend.wp_proof
-    (wp_GetIndex : raftpb.SnapshotMetadata.GetIndex.spec (GF := GF) (hG := hG))
+    (wp_GetIndex : raftpb.SnapshotMetadata.GetIndex.specCC (GF := GF) (hG := hG))
     (wp_DBFilePath : snap.Snapshotter.DBFilePath.spec (GF := GF) (hG := hG))
     (wp_Errorf : EtcdGrove.fmt.Errorf.spec (GF := GF) (hG := hG))
     (wp_Rename : os.Rename.spec (GF := GF) (hG := hG))
@@ -58,7 +58,7 @@ theorem storage.OpenSnapshotBackend.wp_proof
     (wp_syncDir : storage.syncDir.spec (GF := GF) (hG := hG))
     (wp_OpenBackend : storage.OpenBackend.spec (GF := GF) (hG := hG)) :
     storage.OpenSnapshotBackend.spec (GF := GF) (hG := hG) := by
-  intro _ _ cfg ss sn mp hk dq dq' md P D W Pk K γo R' hdd
+  intro _ _ cfg ss sn mp hk dq dq' md o P D W Pk K γo R' hdd hmo
   wp_start as ⟨#Hss, Hmdp, Hsm, Hhd, Hpo, Hpre⟩
   iunfold snapHeld at Hhd
   icases Hhd with ⟨Hf, HR'⟩
@@ -68,6 +68,7 @@ theorem storage.OpenSnapshotBackend.wp_proof
   · iPkgInit
   wp_auto
   wp_apply wp_GetIndex $$ [$Hraftpb $Hsm] as Hsm
+  rw [hmo]
   wp_apply wp_DBFilePath $$ [$Hss $Hf] as %p %err ⟨Hf, Hp⟩
   icases Hp with (%Hp | ⟨%Herr, Hok⟩)
   · obtain ⟨rfl, rfl⟩ := Hp
