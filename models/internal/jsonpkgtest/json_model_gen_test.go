@@ -35,6 +35,9 @@ var jtTypes = []struct {
 	{"*Attrs", reflect.TypeFor[*Attrs]()},
 	{"Rec", reflect.TypeFor[Rec]()},
 	{"Ctx", reflect.TypeFor[Ctx]()},
+	{"[]Rec", reflect.TypeFor[[]Rec]()},
+	{"*Rec", reflect.TypeFor[*Rec]()},
+	{"Batch", reflect.TypeFor[Batch]()},
 	{"int64", reflect.TypeFor[int64]()},
 	{"token", reflect.TypeFor[token]()},
 }
@@ -46,6 +49,7 @@ var jtTest = []struct {
 }{
 	{"Rec", reflect.TypeFor[Rec]()},
 	{"Ctx", reflect.TypeFor[Ctx]()},
+	{"Batch", reflect.TypeFor[Batch]()},
 	{"token", reflect.TypeFor[token]()},
 }
 
