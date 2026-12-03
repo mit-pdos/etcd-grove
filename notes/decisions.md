@@ -43169,3 +43169,47 @@ no instance defines it and no proof can make it; only `SizePbFresh` introduces i
 - Evidence: `models/internal/pbcachetest` (`fresh_test.go`; `shared_test.go`, the second review's shared
   levels: three roots sharing levels at different depths, an owned parent sent in `codecV2`'s shape, a
   struct copy, a monitor of every level's freshness; the excluded cases fail deterministically).
+
+## The protobuf boundary's stage S3d: the encoder side of the conf changes and snapshots, and six raftpb `proto` axioms proved (2026-12-03 · #37 · branch `pb37-s3d-enc/2026-12-03`, helper pb37-h-s3d-enc)
+
+- **The methods, at a fraction.** `Entry`'s encoder-side specs are over the frozen `entRoC`; the axioms these
+  methods retire take their messages at any fraction (`ownCSM p dq`, `ownSnapM p dq`, `ccPtsCC … dq`), so the
+  new specs are stated over content forms at a fraction, the frozen one at `DFrac.discard`, and give the
+  message back: `ConfChangeSingle`, `ConfChange` (`ccsPtsC`, `cc1PtsC`, new in `PbConfChangeEnc.lean`, with
+  each field's presence: the encoding depends on it, which `ccPtsCC`'s `cellRO` cells forget) and
+  `ConfState`, `SnapshotMetadata`, `Snapshot` (the existing `csPtsCC`, `smPtsCC`, `ownSnapCC`). Proved:
+  `PbModelSize`, `PbModelAppend`, `PbModelMergeFrom`, `PbModelClone` of `ConfChangeSingle` and `ConfChange`
+  (and `ConfChange.PbModelIsNil`), `PbModelMergeFrom` and `PbModelClone` of `ConfState`, `SnapshotMetadata`,
+  `Snapshot` (a nested message merged by its own `PbModelMergeFrom` into the destination's, allocated
+  empty if nil: `csMergeC`/`smMergeC`/`snapMergeC`, `PbSnapEnc.lean`). No registered instance for these
+  types, so `PbModelClone`'s result is the owned decoding state (`ccsDecSt`, `cc1DecSt`, `csDecSt`, `smDecSt`,
+  `snapDecSt`); the axioms freeze it (`cc1DecSt_own`, `cc2DecSt_own`, `csDecSt_freeze`, `snapDecSt_freeze`).
+- **`PbModelSize` without a size premise.** `ConfChange`'s and `ConfChangeSingle`'s claim the size only below
+  `2^63` (`cached = false → size < 2^63 → n = size`): `proto.Marshal` sizes any conf change, and a
+  wrapped size only skips the preallocation (the append grows the buffer itself).
+- **`PbModelUnmarshal`'s failure post** of `ConfChange` and `ConfChangeV2` gives back the message in some
+  decoding state (`∃ c', cc1DecSt l c'`; was nothing): `proto.UnmarshalConfChange`'s failure post returns
+  `∃ x', p ↦ x'`. A strengthening; the methods' only users are the `proto` proofs.
+- **The axioms, through the model's entry points**, as S3c2's: `proto.modelOfTyped` (`modelOf` at any type
+  whose method set has `pbModelMessage`'s, `go.typeSetContains`; the per-type `modelOfRecord`'s statement,
+  generic), then the type's methods. Proved, statements unchanged (main tree, and RaftTla's generated copies
+  with them): `proto.CloneConfState`, `proto.CloneSnapshot` (each of today's forms `ownSnapM`/`W`/`S`/`V` is
+  the content form at some content with the form's pointers set, and back: `CloneSnapshotLemmas.lean`),
+  `proto.UnmarshalConfChange`, `proto.UnmarshalConfChangeV2` (the decoded changes' unknown fields valid:
+  `cc2DecodeC_chUf`), `proto.MarshalConfChange` and `proto.MarshalBootConfChange` (both from the lemma
+  `proto.wp_MarshalCC1`, `MarshalConfChangeLemma.lean`: `ConfChange` has no message field, so the model's
+  cached append reads no size cache; an empty encoding is `modelEmptyBytes`' `emptyBuf[:]`, an empty slice
+  whether or not `emptyBuf`'s address is nil).
+- **`MarshalBootConfChange`'s callers.** Some 30 linking modules of the etcd and k8s examples (and RaftTla's
+  trace check) passed the axiom `proto.MarshalBootConfChange.wp_proof` as a closed term; it now takes its
+  callees, so `MarshalBootConfChangeLinked.lean` (a linking module of its own, not raft's `Link`, which the
+  examples do not import) applies it to them as `proto.wp_MarshalBootConfChange`, which they pass instead
+  (gen-link's `EXTRA_IMPORTS` and lists, and the hand-written `MainLinked`/`AdequacyMember` files).
+- **Not provable as stated (ledger text with the lead):** `proto.MarshalConfChangeV2` (its cached append reads
+  each change's size cache, of which raft's `pbMsg` invariant says nothing: the `PbCache` mode `frozen`
+  is missing) and `proto.SizeMessage`'s first conjunct (it sizes responses `msgPtsC` does not own).
+  `proto.SizeEntry`/`CloneEntry` exist only in RaftWitness, whose raftpb has no proved methods; its copies
+  of the six axioms stay too.
+- **Left** (the brief's step 1): `ConfChangeV2`'s four methods (specs drafted, parked: the cached append is
+  "the encoding or an error"), `ConfState`'s, `SnapshotMetadata`'s and `Snapshot`'s `PbModelSize`/`PbModelAppend`,
+  `Message`'s four, `walpb.Snapshot`'s.
