@@ -8,7 +8,7 @@ modules of `row3-reader/2026-11-28` (`8c61990f29`) onto `lean` (`dc0999fbb2`), t
 
 ## START HERE (handoff)
 
-**Current: § "T7-M3" at the end (build fixes; S6 not merged), then § "T7-M2" (the lean merge done, route (B); builds: see there), then § "T7-M" (the lean merge STOPPED on a design conflict; options there), then § "CS-26". Older: § "CS-9" ((B') in Lean; STOPPED on `(h.r, h.jr) ∈ h.R`), § "CS-8" (the crash-aware law in Lean), § "CS-7" (STOPPED: (B) needs (B')), § "CS-1" (the one-spec plan), § "TM-1" (state), § "T1-1" (the work and what is next).** (The bullets below are MG-1's, superseded.)
+**Current: § "T7-M4" at the end (merge of GitHub lean `4fc2033157` committed, NOT built), then § "T7-M3", § "T7-M2".** (Older pointers: **Current: § "T7-M3" at the end (build fixes; S6 not merged), then § "T7-M2" (the lean merge done, route (B); builds: see there), then § "T7-M" (the lean merge STOPPED on a design conflict; options there), then § "CS-26". Older: § "CS-9" ((B') in Lean; STOPPED on `(h.r, h.jr) ∈ h.R`), § "CS-8" (the crash-aware law in Lean), § "CS-7" (STOPPED: (B) needs (B')), § "CS-1" (the one-spec plan), § "TM-1" (state), § "T1-1" (the work and what is next).** (The bullets below are MG-1's, superseded.))
 
 - Committed, checked (`etc/lean-check.py -a`, 0 errors): `crash/MemberGen.lean` (ported unchanged) and
   `crash/ClusterStartC.lean` (new: `memberPcD` and its pieces, moved verbatim from `MemberCrashBoot.lean`, and the
@@ -3097,3 +3097,36 @@ ratchets are raised with their reasons inline, as lean's 6a8d74e095 did:
   `etc/mode-allow.txt`; they go when the drafts replace specC.
 `etc/gates.sh` (manifest-a8bb, PERENNIAL a8bbc4845): all passed (log `/shared/tmp/p4l3/gates.log`; TCB matches the
 baseline, 345 axioms, 0 sorries, 77 opaques). `examples/go.sum` drift reverted. Not pushed, not landed.
+
+## T7-M4 (2026-12-03, agent T7-M4 of etcd-grove-03): GitHub lean merged, NOT built (context stop)
+
+**START HERE.**
+- **Base**: merge commit `cc62534960` of GitHub lean `4fc2033157` (≥ `08f319bcc8`; Perennial `8ca9f0245`) into the branch
+  (`273d6d58c2`). `ar10-rows` was not on lean: not merged. **Not built, not lean-checked** (WIP until a build is green).
+- **Build next**: seed `wt-lean-8ca9` was still building (`/shared/tmp/remote-build.sh --status lean-8ca9`); the old
+  fk-lean1 worktree `~/grove/wt-etcd-crash-t7-2026-12-01` is already removed. When the seed is green:
+  `/shared/tmp/remote-build.sh --pin 8ca9 etcd-crash-t7/2026-12-01`; then `etc/tcb-report.py --check`, `etc/tier-check.py
+  --check` there (TCB should equal lean's baseline: the WIP sorries are unlinked).
+- **Resolutions**: `dist/crash/{ClusterStartC,MemberBoot,MemberCrash,MemberCrashBoot}`: lean's (P4) text, then the
+  branch's later changes re-applied: CS-12 step 1 (the durable-path lemmas out of `MemberCrash` into `SrvSpine`) and
+  CS-20 (in `memberKeepR_crash_law_holds`, `MemberBoot.lean`: `Hct'` from `memberWal_crash`, `snapClaims_new … hV2 …`
+  giving `Hspn`, `snapDir_split` at `(1 : Qp).half`, the `srvCrashRows` block after `Hwf`); `BackendImage`'s
+  `crashImage_ofR` auto-merged with CS-20's rows. `NewServerCanonical.lean`: ours (T7-M2's `specArmCK` with
+  `#HbootC`, `specCanon_C hCC`); `specC` is lean's word for word. Spec/Proof `bootstrapRestartBranch`: S6's `nt Fw Ph Tk`
+  form with the `Kw` binder after `a`, pre `… ∗ threadTok ∗ Kw a`, post `bootOkR … (Kw := Kw) ∗ memStorCells M`;
+  `kept_of_core`/`recover_of_core`: S6's tuples plus `%Kw`. `NewServerRAt` (image lemma: lean's `HMc` plus ours `Hct`),
+  `StopShutdown` (lean's `HMc` plus CS-17's vacancy), `NewServerCrash` (`srvCrashImageAt_disk … HM0`). Notes: both sides.
+- **S6's premises in `bootstrapAtR_of_crash`**: new hyps `hBootLenEq` (G12c; derived in `wp_proofArmC` from the new
+  `srvRaftLogInv_bootLen_eq`, `InvRaftNode.lean`, srvClusterOk's J8b) and `hbl : bootLen ≤ i` (`srvCrashImageAt_disk`'s
+  graceful case now also returns `⌜γ.cl.bootLen ≤ uint.nat i⌝`), giving G12b `bootLen ≤ σ.b` in case 2 (so no `hRecBoot`
+  sorry needed); `snapOpensOk` from `hso` in both cases.
+- **Sorries (all WIP, unlinked)**: `NewServerRAt.lean`: `srvCrashRows_filesRT`, `_areaHeld`, `_termPos`, `_restartDirs`,
+  `_snapDirInvH` (restated to S6's case-1 handle: `∃ γd γm c, ⌜snapLoc ∧ c ≤ i+1⌝ ∗ snapDirInvH … srvImageM … ∗
+  monoNatAuthOwn γm 1 c`), `_snapDirInvHR` (new, S6's case-2 handle with `snapSaved γd j` and the `c ≤ σ.b ∨ c = σ.b+1 ∗
+  fileAt` disjunct); each needs the crash image's rows split off (the image's snapshot row / `snapRowB2` for the
+  handles). `NewServerCrash.lean` `wp_proofArmC`: `hB4`, `hmeta`, `hso`, `HpairC`, and the last bullet (`σ.commit < i ∨
+  i < bootLen`, GC-1). No statement changed beyond the WIP lemmas, `bootstrapAtR_of_crash`'s hyps and
+  `srvCrashImageAt_disk`'s extra pure conjunct (both branch-local, unlinked).
+- **Likely first build errors**: the reapplied CS-20 hunks against P4's text (`MemberBoot` ~242-375), the
+  `bootstrapAtR_of_crash` tuples (field order of S6's kept/recover), `srvRaftLogInv_bootLen_eq`'s icases arity.
+
