@@ -463,3 +463,13 @@ spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseRevokeResponse__PbModelSize.l
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/DeleteRangeResponse__PbModelAppend.lean DeleteRangeResponse.PbModelAppend.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/DeleteRangeResponse__PbModelSize.lean DeleteRangeResponse.PbModelSize.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/DeleteRangeResponse__PbModelSize.lean DeleteRangeResponse.PbModelSize.specOwned 1
+# (#37 S5, branch pb37-cb) the specs of QuePaxa's client.ClientBatch and ClientBatch_SingleMessage generated
+# PbModelSize/PbModelAppend: specs of the methods (proved), no other caller but pbClientBatchC_codecOk and each other.
+# Both size specs refuse cached = true without the witness (`cached = true -> fr = true`), which covers the level's
+# own cache and, at the batch, every message's (cbFresh: cbMsgsFresh at the frozen Messages slice); a recompute
+# stores the exact size computed from the frozen fields and the messages' carriers (cbFz, cbSingleFz). The
+# appends never store; a cached one sizes each message under its witness, so every length prefix is exact.
+spec QuePaxa/Spec/raxos/proto/client/ClientBatch_SingleMessage__PbModelAppend.lean raxos.proto.client.ClientBatch_SingleMessage.PbModelAppend.spec 1
+spec QuePaxa/Spec/raxos/proto/client/ClientBatch_SingleMessage__PbModelSize.lean raxos.proto.client.ClientBatch_SingleMessage.PbModelSize.spec 1
+spec QuePaxa/Spec/raxos/proto/client/ClientBatch__PbModelAppend.lean raxos.proto.client.ClientBatch.PbModelAppend.spec 1
+spec QuePaxa/Spec/raxos/proto/client/ClientBatch__PbModelSize.lean raxos.proto.client.ClientBatch.PbModelSize.spec 1
