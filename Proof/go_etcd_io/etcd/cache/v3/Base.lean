@@ -799,7 +799,10 @@ write-only hooks `AddGlobalDialOptions`, `ClearGlobalDialOptions`, `AddGlobalPer
 hold their (non-nil) `*errorString`s. (#81 grpc registry, 2026-12-03) And `resolver`'s registry, frozen by
 grpc's initializer after the registrations of its imports `internal/resolver/passthrough` and `unix`
 (`resolverRegistry`, with `regFrozen`: grpc's `passthrough` builder at `"passthrough"`, none at the empty
-scheme), which `NewClient` reads (`resolver.Get`). -/
+scheme), which `NewClient` reads (`resolver.Get`). (#81 nc, 2026-12-03) And `logger` holds a
+`*componentData` (`grpclog.Component("core")`, its initializer; no translated code writes it), which
+`NewClient` reads (`logger.Infof`, a no-op in the grpc model, `models/grpc/grpclog/component.go`: a known
+limitation, `models/README.md`). -/
 abbrev grpcInit : IProp GF :=
   iprop(globalAddr google_golang_org.grpc.EnableTracing ↦□ false ∗
     globalAddr google_golang_org.grpc.metadataFromOutgoingContextRaw ↦□
@@ -809,6 +812,8 @@ abbrev grpcInit : IProp GF :=
     globalAddr google_golang_org.grpc.globalPerTargetDialOptions ↦□ (zero_val GoSlice) ∗
     (∃ M : GMap GoString GoInterface, google_golang_org.grpc.resolver.resolverRegistry M ∗
       ⌜google_golang_org.grpc.resolver.regFrozen M⌝) ∗
+    (∃ c : Loc, globalAddr google_golang_org.grpc.logger ↦□
+      interface.mkOk (go.GoType.PointerType google_golang_org.grpc.grpclog.componentData.ty) #c) ∗
     (∃ e1 e2 e3 e4 : Loc,
       globalAddr google_golang_org.grpc.errNoTransportSecurity ↦□
         interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #e1 ∗

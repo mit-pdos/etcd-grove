@@ -5,7 +5,8 @@ Package initialization of `google_golang_org.grpc`
 functions' proofs, so it is a linking module, CLAUDE.md "Import tiers").
 
 Its fact (`grpcInit`, `cache/v3/Base.lean`): `EnableTracing` holds `false` for good; (#81 grpc
-registry, 2026-12-03) `resolver`'s registry is frozen (`resolverRegistry`, `regFrozen`): its initializer
+registry, 2026-12-03) (#81 nc, 2026-12-03) `logger` holds a
+`*componentData` (`Component`'s result), read-only for good; `resolver`'s registry is frozen (`resolverRegistry`, `regFrozen`): its initializer
 calls `internal/resolver/passthrough`'s and `unix`'s through their `_done` forms and, at its end, takes the
 map out of `resolver`'s init-time invariant for good (`resolver_freeze`); and (W1,
 2026-11-26) `metadataFromOutgoingContextRaw` holds `metadata.fromOutgoingContextRaw`,

@@ -4488,6 +4488,22 @@ for _p in ['google_golang_org.grpc', 'google_golang_org.grpc.credentials', 'goog
     _c.setdefault('imports', []).append('Proof.google_golang_org.grpc.grpclog.Component')
     if 'doc' in _c:
         _c['doc'] = _c['doc'].rstrip('.') + '; it ' + _LOGGER_DOC + '.'
+# (#81 nc, 2026-12-03) grpc's fact gains its `logger` cell, read-only for good: a `*componentData`
+# (`Component`'s result; nothing writes `logger` after its initializer), which `NewClient` reads
+# (`logger.Infof`, a no-op in the grpc model: `models/grpc/grpclog/component.go`)
+_G = SPECIAL['google_golang_org.grpc']
+_G['before']['logger'] = [x.replace('as %llogger ⟨Hown, -⟩', 'as %llogger ⟨Hown, %Hllogger⟩')
+                          for x in _G['before']['logger']]
+assert any('%Hllogger' in x for x in _G['before']['logger'])
+_i = _G['finish'].index('iframe Hreg')
+_G['finish'][_i + 1:_i + 1] = ['isplitl [Hlogger]',
+                               '· obtain ⟨plogger, Hpl⟩ := Hllogger',
+                               '  rw [Hpl]; iexists plogger; iexact Hlogger']
+_j = _G['finish'].index('ipersist HEnableTracing')
+_G['finish'][_j + 1:_j + 1] = ['ipersist Hlogger']
+_G['doc'] = _G['doc'].replace('''`resolver`'s registry is frozen''', '''(#81 nc, 2026-12-03) `logger` holds a
+`*componentData` (`Component`'s result), read-only for good; `resolver`'s registry is frozen''')
+assert '(#81 nc, 2026-12-03) `logger`' in _G['doc']
 # (grpc-model, 2026-12-02, #81 G0, decision (i) of 7361614500) grpc's `internal/binarylog`, names only, its
 # two init axioms INTERIM; (env80, 2026-12-02, #80 + binarylog (d), decision R1) its initializer translated
 # with its bodies and proved on the path where the environment does not set `GRPC_BINARY_LOG_FILTER`

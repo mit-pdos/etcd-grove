@@ -282,7 +282,7 @@ theorem wp_initialize'_lb [HasExt reflectExt]
   try wp_auto
   -- translated initializer of logger))
   try wp_auto
-  wp_apply (EtcdGrove.grpclog.Component.wp_proof (hG := hG) _ _ _) $$ [Hown] as %llogger ⟨Hown, -⟩
+  wp_apply (EtcdGrove.grpclog.Component.wp_proof (hG := hG) _ _ _) $$ [Hown] as %llogger ⟨Hown, %Hllogger⟩
   · iframe Hown; try iexact Hd44
   try wp_auto
   -- translated initializer of defaultServerOptions))
@@ -382,6 +382,7 @@ theorem wp_initialize'_lb [HasExt reflectExt]
   · iapply isPkgInit_access $$ Hd17
   imod (EtcdGrove.grpcResolver.resolver_freeze _ _) $$ Hptf Hlb17 Hlb18 Hown with ⟨Hown, #Hreg⟩
   ipersist HEnableTracing
+  ipersist Hlogger
   ipersist HmetadataFromOutgoingContextRaw
   ipersist HglobalServerOptions
   ipersist HdefaultServerOptions
@@ -404,6 +405,9 @@ theorem wp_initialize'_lb [HasExt reflectExt]
   iframe HmetadataFromOutgoingContextRaw HglobalServerOptions
   iframe HglobalDialOptions HglobalPerTargetDialOptions
   iframe Hreg
+  isplitl [Hlogger]
+  · obtain ⟨plogger, Hpl⟩ := Hllogger
+    rw [Hpl]; iexists plogger; iexact Hlogger
   isplitl [HerrNoTransportSecurity HerrTransportCredsAndBundle HerrNoTransportCredsInBundle HerrTransportCredentialsMissing]
   · iexists xerrNoTransportSecurity, xerrTransportCredsAndBundle, xerrNoTransportCredsInBundle, xerrTransportCredentialsMissing
     iframe HerrNoTransportSecurity HerrTransportCredsAndBundle HerrNoTransportCredsInBundle HerrTransportCredentialsMissing

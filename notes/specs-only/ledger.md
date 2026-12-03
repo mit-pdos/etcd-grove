@@ -36,7 +36,8 @@ One entry per defect, newest first, in this format:
   reads it) becomes a conjunction: its triple unchanged, and a second for a dial with no resolvers (the
   passthrough arms), over `resolverRegistry M`: `(M !! sch).getD nil`. Stronger (a case added); its proof
   takes `resolver.Get.spec`. No other spec's statement text changes; no axiom.
-- **Decision.** Pending (helper rg, branch `grpc-registry/2026-12-03`).
+- **Decision.** Accepted: coordinator-E under the standing rule, #81 7389882852 (applied on branch
+  `grpc-registry/2026-12-03`, helper rg).
 
 ## 2026-12-03: `grpcConnCore` does not hold grpc's package initialization, which the connection's methods need (#81 group D stage 2, helper d6)
 
