@@ -24,8 +24,8 @@ pure `metadata.incomingOf` and `auth.ctxTokenOf`) and a call's outgoing metadata
   none or one issued to `u` (`auth.tokIssued`);
 - C2 and C4 (`deliversOutgoing`): the handler context `h` of an attempt of a client with no user
   name carries, as its incoming metadata `md`, its caller's outgoing metadata, as it is;
-- C3 is the spec `metadata.AppendToOutgoingContext.spec` (a trust-boundary axiom: grpc's
-  `metadata` is names-only), which `reqCtx`'s proof uses: the bad principal's context has the
+- C3 is the spec `metadata.AppendToOutgoingContext.spec` (proved over grpc's translated body since
+  2026-12-03, #81; until then a trust-boundary axiom), which `reqCtx`'s proof uses: the bad principal's context has the
   outgoing token values of its timeout context with `badtoken` appended.
 The bad principal's request is then unbound (`badCtx_unbound`): a handler context delivering
 outgoing metadata whose only token value is `badtoken` gives the server's `AuthInfoFromCtx` no

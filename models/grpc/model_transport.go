@@ -282,11 +282,16 @@ func newClientTransportStream(ctx context.Context, cc *ClientConn, conn net.Conn
 	b := appendHeaderBlock(nil, frameHead, fields)
 	s.wmu.Lock()
 	n, werr := conn.Write(b)
+	if werr != nil && n < len(b) {
+		// MODEL: closed under wmu (as Write and closeStream), so that nothing is written after a
+		// failed write, which may have written part of the head: grpc-go's bufWriter keeps its first
+		// error and writes nothing after it. Until 2026-12-03 closed after wmu's release.
+		conn.Close()
+	}
 	s.wmu.Unlock()
 	if werr != nil && n < len(b) {
 		// Nothing the server can have dispatched: the head is not whole.
 		cc.removeStream(s)
-		conn.Close()
 		return nil, &newStreamError{Err: connectionError{Desc: "transport: " + werr.Error()}, AllowTransparentRetry: true}
 	}
 	go s.reader()
@@ -657,12 +662,18 @@ func (s *clientTransportStream) closeStream(err error, rst bool, st *status.Stat
 	}
 	close(s.done)
 	s.mu.Unlock()
+	// MODEL: the RST_STREAM and the connection's close under wmu, so that no frame of a racing Write
+	// follows them on the wire: grpc-go's loopy writer drops a stream's data frames once the stream
+	// is cleaned up (internal/transport/controlbuf.go, cleanupStreamHandler deletes the stream before
+	// later dataFrames are processed), and its bufWriter writes nothing after a failed write. Until
+	// 2026-12-03 the close came after wmu's release, and a Write that had checked the state before
+	// this closeStream could append a data or close frame after the cancel.
+	s.wmu.Lock()
 	if rst {
-		s.wmu.Lock()
 		s.conn.Write([]byte{frameCancel})
-		s.wmu.Unlock()
 	}
 	s.conn.Close()
+	s.wmu.Unlock()
 	s.cc.removeStream(s)
 }
 
@@ -697,6 +708,13 @@ func (s *clientTransportStream) Write(hdr []byte, data mem.BufferSlice, opts *wr
 	}
 	s.wmu.Lock()
 	_, err := s.conn.Write(b)
+	if err != nil {
+		// MODEL: closed under wmu (as serverTransport.write since 2026-12-03), so that nothing is
+		// written after a failed write, which may have written part of its frame: grpc-go's bufWriter
+		// keeps its first error and writes nothing after it (internal/transport/http_util.go). Until
+		// 2026-12-03 the connection was closed only by the closeStream below, after wmu's release.
+		s.conn.Close()
+	}
 	s.wmu.Unlock()
 	if err != nil {
 		st := transportFailure(fmt.Sprintf("transport: %v", err))
