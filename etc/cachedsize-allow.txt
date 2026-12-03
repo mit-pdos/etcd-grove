@@ -521,6 +521,14 @@ spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleAddResponse__PbModelSize.l
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseKeepAliveResponse__PbModelAppend.lean LeaseKeepAliveResponse.PbModelAppend.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseKeepAliveResponse__PbModelSize.lean LeaseKeepAliveResponse.PbModelSize.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseKeepAliveResponse__PbModelSize.lean LeaseKeepAliveResponse.PbModelSize.specOwned 1
+# (#37 S4.3 batch D) LeaseLeasesRequest (no field) and LeaseStatus (flat: int64 ID): batch A's flat argument,
+# unchanged (LeaseStatus is LeaseKeepAliveRequest's files renamed; LeaseLeasesRequest the same without its field).
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseLeasesRequest__PbModelAppend.lean LeaseLeasesRequest.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseLeasesRequest__PbModelSize.lean LeaseLeasesRequest.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseLeasesRequest__PbModelSize.lean LeaseLeasesRequest.PbModelSize.specOwned 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseStatus__PbModelAppend.lean LeaseStatus.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseStatus__PbModelSize.lean LeaseStatus.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseStatus__PbModelSize.lean LeaseStatus.PbModelSize.specOwned 1
 # (#37 S5, branch pb37-cb) the specs of QuePaxa's client.ClientBatch and ClientBatch_SingleMessage generated
 # PbModelSize/PbModelAppend: specs of the methods (proved), no other caller but pbClientBatchC_codecOk and each other.
 # Both size specs refuse cached = true without the witness (`cached = true -> fr = true`), which covers the level's

@@ -116,6 +116,12 @@ def EtcdPb.authUserAddRespSchema : FieldSchema := [(1, [2])]
 etcdserverpb.ResponseHeader). -/
 def EtcdPb.authRoleAddRespSchema : FieldSchema := [(1, [2])]
 
+/-- `etcdserverpb.LeaseLeasesRequest` (`rpc.proto`, proto3): no fields. -/
+def EtcdPb.leaseLeasesReqSchema : FieldSchema := []
+
+/-- `etcdserverpb.LeaseStatus` (`rpc.proto`, proto3): 1 `ID` (optional int64). -/
+def EtcdPb.leaseStatusSchema : FieldSchema := [(1, [0])]
+
 -- END etc/gen-pbschema.py
 
 end EtcdGrove

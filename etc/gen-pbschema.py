@@ -92,6 +92,9 @@ TYPES_ETCD = [
     ("etcdserverpb.LeaseKeepAliveResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.LeaseKeepAliveResponse", "EtcdPb.leaseKeepAliveRespSchema"),
     ("etcdserverpb.AuthUserAddResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.AuthUserAddResponse", "EtcdPb.authUserAddRespSchema"),
     ("etcdserverpb.AuthRoleAddResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.AuthRoleAddResponse", "EtcdPb.authRoleAddRespSchema"),
+    # (#37 S4.3 batch D)
+    ("etcdserverpb.LeaseLeasesRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.LeaseLeasesRequest", "EtcdPb.leaseLeasesReqSchema"),
+    ("etcdserverpb.LeaseStatus", "go.etcd.io/etcd/api/v3/etcdserverpb.LeaseStatus", "EtcdPb.leaseStatusSchema"),
 ]
 
 # The targets: name -> (file, types, whether it writes `pbSchemaOf`).
@@ -175,7 +178,7 @@ def render(dump, TYPES=TYPES, dispatch=True):
         if len(set(nums)) != len(nums):
             raise GenError(f"{fn}: a field number twice")
         sch = ", ".join(f"({f['number']}, [{', '.join(str(w) for w in wire_types(f))}])" for f in fs)
-        doc = f"/-- `{fn}` (`{m['file']}`, {m['syntax']}): " + ", ".join(field_doc(f) for f in fs) + ". -/"
+        doc = f"/-- `{fn}` (`{m['file']}`, {m['syntax']}): " + (", ".join(field_doc(f) for f in fs) or "no fields") + ". -/"
         out.append(wrap_doc(doc))
         out.append(wrap_def(f"def {lean} : FieldSchema := [{sch}]"))
         out.append("")
