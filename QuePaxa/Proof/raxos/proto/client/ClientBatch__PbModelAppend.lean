@@ -49,7 +49,8 @@ theorem cbEnc_unfold (c : CbC) : cbEnc c = cbSenderEnc c.sender ++ cbMsgsEnc c.m
     by_cases h : c.sender = 0
     · simp [h, Wire.encFields]
     · have h' : ¬ uint.nat c.sender = 0 := fun e => h ((cb_uint_nat_eq_zero _).1 e)
-      simp [h, h', Wire.encFields, Wire.record, Wire.FVal.wt, Wire.FVal.payload]
+      rw [if_neg h', if_neg h]
+      simp only [Wire.encFields, Wire.record, Wire.FVal.wt, Wire.FVal.payload, List.append_nil]
   have h2 : (c.msgs.map (fun s => fBytes 2 (cbSingleEnc s))).flatten = cbMsgsEnc c.msgs := by
     unfold cbMsgsEnc
     congr 1
@@ -103,14 +104,136 @@ theorem raxos.proto.client.ClientBatch.PbModelAppend.wp_proof
   have hsz := cbSize_eq c
   -- `Sender`
   wp_if_destruct
-  · wp_apply (wp_AppendTag _ _ _ _ (by word) (by word)) $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap, Hk1⟩
-    ihave Hk := sliceKeep_trans b _ b1 Hwf.1 $$ [$Hk $Hk1]
-    (try wp_auto)
-    wp_apply wp_AppendVarint $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, Hk1⟩
-    ihave Hk := sliceKeep_trans b _ b2 Hwf.1 $$ [$Hk $Hk1]
-    (try wp_auto)
-    sorry
-  sorry
+  all_goals first
+    | (wp_apply (wp_AppendTag _ _ _ _ (by word) (by word)) $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap, Hk1⟩
+       ihave Hk := sliceKeep_trans b _ b1 Hwf.1 $$ [$Hk $Hk1]
+       (try wp_auto)
+       wp_apply wp_AppendVarint $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, Hk1⟩
+       ihave Hk := sliceKeep_trans b _ b2 Hwf.1 $$ [$Hk $Hk1]
+       (try wp_auto))
+    | (try wp_auto)
+  -- the messages
+  all_goals
+    ihave HI : (∃ (j : Nat) (bc : GoSlice) (ev : Loc), "i" ∷ i_ptr ↦ W64 j ∗ "b" ∷ b_ptr ↦ bc ∗
+        "e" ∷ e_ptr ↦ ev ∗ "%Hj" ∷ ⌜j ≤ c.msgs.length⌝ ∗
+        "Hb" ∷ bc ↦* (bs ++ cbSenderEnc c.sender ++ cbMsgsEnc (c.msgs.take j)) ∗
+        "Hcap" ∷ ownSliceCap w8 bc (DFrac.own 1) ∗ "Hk" ∷ sliceKeep w8 b bc : IProp GF)
+        $$ [i b e Hb Hcap Hk]
+    · first
+        | (have hs0 : c.sender = 0 := by
+             first | assumption | (rw [‹c.sender = W64 0›]; rfl)
+           iexists 0, b, _
+           simp only [List.take_zero, cbMsgsEnc, List.map_nil, List.flatten_nil, List.append_nil,
+             cbSenderEnc, hs0, ↓reduceIte]
+           iframe
+           isplitr
+           · ipureintro; omega
+           iexact Hk)
+        | (have hs0 : ¬ c.sender = 0 := by
+             first | assumption | (intro h; exact ‹¬ c.sender = W64 0› (by rw [h]; rfl))
+           iexists 0, _, _
+           simp only [List.take_zero, cbMsgsEnc, List.map_nil, List.flatten_nil, List.append_nil,
+             cbSenderEnc, hs0, ↓reduceIte, ← List.append_assoc]
+           try simp only [show uint.nat (W64 1) = 1 from rfl, show uint.nat (W64 0) = 0 from rfl]
+           iframe b
+           iframe
+           try (ipureintro; omega))
+    wp_for HI
+    by_cases hj : j < c.msgs.length
+    · obtain ⟨hc, h0, hsj, hw⟩ := rangeIdx_lt j ms.len Hsl.2 (by omega)
+      simp only [decide_eq_true hc]
+      try simp only [_root_.decide_true, ↓reduceIte]
+      wp_auto
+      simp only [h0, hc, _root_.and_self, ↓reduceIte]
+      obtain ⟨x, hx⟩ : ∃ x, ps[j]? = some x := ⟨_, List.getElem?_eq_getElem (by omega)⟩
+      obtain ⟨s, hs⟩ : ∃ s, c.msgs[j]? = some s := ⟨_, List.getElem?_eq_getElem hj⟩
+      ihave #Hx := BigSepL2.bigSepL2_lookup (Φ := fun _ s p => cbSingleRoC (GF := GF) p s) hs hx $$ Hss
+      wp_apply (wp_load_slice_index (V := Loc) ms (sint.Z (W64 (j : Int))) ps DFrac.discard x h0) $$ [] as -
+      · iframe HMs; ipureintro; rw [hsj]; exact hx
+      try wp_auto
+      ihave #Hxf := cbFresh_lookup ps c.msgs j x s hx hs fr $$ Hfrs
+      wp_apply (wp_SizeS x s _ fr hcf) $$ [$Hx $Hxf] as %k ⟨%Hkk, -⟩
+      have hsle := cbSingleSize_le_cbSize c s (List.mem_of_getElem? hs)
+      have hk : sint.Z k = cbSingleSize s := Hkk (by omega)
+      try wp_auto
+      wp_apply (wp_AppendTag _ _ _ _ (by word) (by word)) $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap, Hk1⟩
+      ihave Hk := sliceKeep_trans b _ b1 Hwf.1 $$ [$Hk $Hk1]
+      (try wp_auto)
+      wp_apply wp_AppendVarint $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, Hk1⟩
+      ihave Hk := sliceKeep_trans b _ b2 Hwf.1 $$ [$Hk $Hk1]
+      ihave %Hb2l := ownSlice_len _ _ _ $$ Hb
+      try wp_auto
+      wp_apply (wp_AppendS x s b2 _ _ (hvms s (List.mem_of_getElem? hs))) $$ [$Hx $Hb $Hcap]
+        as %b3 ⟨Hb, Hcap, Hk1⟩
+      ihave Hk := sliceKeep_trans b _ b3 Hwf.1 $$ [$Hk $Hk1]
+      ihave %Hb3l := ownSlice_len _ _ _ $$ Hb
+      try wp_auto
+      have hlb : sint.Z b2.len + (cbSingleEnc s).length = sint.Z b3.len := by
+        obtain ⟨h2, h2'⟩ := Hb2l
+        obtain ⟨h3, h3'⟩ := Hb3l
+        simp only [List.length_append] at h2 h3
+        have e2 : ((sint.nat b2.len : Nat) : Int) = sint.Z b2.len := Int.toNat_of_nonneg h2'
+        have e3 : ((sint.nat b3.len : Nat) : Int) = sint.Z b3.len := Int.toNat_of_nonneg h3'
+        omega
+      have hm : b3.len - b2.len = k := lenCheck_ne b3.len b2.len k _ hlb Hb2l.2
+        (by rw [cbSingleEnc_length]; exact hk)
+      have huk : uint.nat k = cbSingleSize s := uintOfSintZ k _ hk
+      simp only [hm, _root_.decide_true, Bool.not_true]
+      wp_auto
+      wp_for_post
+      iframe
+      iexists (j + 1), _, x
+      rw [hw]
+      have hlist : bs ++ cbSenderEnc c.sender ++ cbMsgsEnc (c.msgs.take (j + 1)) =
+          bs ++ cbSenderEnc c.sender ++ cbMsgsEnc (c.msgs.take j) ++ Wire.tag (uint.nat (W64 2)) (uint.nat (W64 2)) ++
+            varintEnc (uint.nat k) ++ cbSingleEnc s := by
+        rw [List.take_add_one, hs, Option.toList_some, cbMsgsEnc_snoc, huk]
+        simp only [List.append_assoc]
+        rfl
+      rw [hlist]
+      simp only [List.append_assoc, show uint.nat (W64 2) = 2 from rfl]
+      iframe
+      ipureintro; exact hj
+    · have hc := rangeIdx_end j ms.len Hsl.2 (by omega) (by omega)
+      simp only [decide_eq_false hc, Bool.false_eq_true, ↓reduceIte]
+      have hft : (#false : val) ≠ #true := fun h => absurd (GoGlobalContext.intoVal_inj_bool h) (by decide)
+      try simp only [hft, _root_.decide_false, Bool.false_eq_true, ↓reduceIte, _root_.decide_true]
+      have hjl : j = c.msgs.length := by omega
+      subst hjl
+      rw [List.take_length]
+      try wp_auto
+      -- `Id`
+      wp_apply github_com.mit_pdos.perennial.goose.model.strings.wp_string_len as %Hsl0
+      wp_if_destruct
+      all_goals first
+        | (have hid : c.id ≠ [] := by
+             have : c.id.length ≠ 0 := by word
+             intro h; rw [h] at this; exact this rfl
+           (try wp_auto)
+           wp_apply (wp_AppendTag _ _ _ _ (by word) (by word)) $$ [$Hb $Hcap] as %b7 ⟨Hb, Hcap, Hk1⟩
+           ihave Hk := sliceKeep_trans b _ b7 Hwf.1 $$ [$Hk $Hk1]
+           (try wp_auto)
+           wp_apply wp_AppendString $$ [$Hb $Hcap] as %b8 ⟨Hb, Hcap, Hk1⟩
+           ihave Hk := sliceKeep_trans b _ b8 Hwf.1 $$ [$Hk $Hk1]
+           (try wp_auto)
+           wp_apply wp_ValidString
+           rw [hvid]
+           (try wp_auto)
+           simp only [cbIdEnc, hid, ↓reduceIte, show uint.nat (W64 3) = 3 from rfl,
+             show uint.nat (W64 2) = 2 from rfl])
+        | (have hid : c.id = [] := by
+             have : c.id.length = 0 := by word
+             exact List.eq_nil_of_length_eq_zero this
+           (try wp_auto)
+           simp only [cbIdEnc, hid, ↓reduceIte, List.append_nil])
+      -- the unknown fields, then the result
+      all_goals
+        wp_apply wp_slice_append_keep $$ [$Hb $Hcap $HUs] as %b9 ⟨Hb, Hcap, -, Hk1⟩
+        ihave Hk := sliceKeep_trans b _ b9 Hwf.1 $$ [$Hk $Hk1]
+        (try wp_auto)
+        iapply HΦ
+        simp only [List.append_assoc]
+        iframe
 
 end proof
 
