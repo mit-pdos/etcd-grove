@@ -265,7 +265,13 @@ WHERE THE CLAIM STOPS (documented deviations, outside "behaves as encoding/json"
     difference (notes/axiom-review/jsongen-reads.md, F1 and F2). The real decoder grows a target
     slice in place (`reflect.Value.Grow`, `SetLen`); the codec stores the decoded slice at its end
     (F3). Without such a method nothing orders a concurrent write between the reads, which then
-    races with the real encoder's too.
+    races with the real encoder's too. To check it for a set of roots: the methods concerned are
+    exactly those the generated file calls (`.MarshalJSON()` and `.UnmarshalJSON(` in it:
+    `Schema.menc`, `Schema.mdec`; a type without one is not concerned). Each must read and write
+    only its receiver (a value receiver is a copy, a pointer receiver the field itself), its
+    argument, and memory the value being encoded or decoded does not reach; and it must not
+    synchronize (lock, channel, atomic, WaitGroup, a call that does) with a goroutine that writes
+    or reads that value.
   - only the API the encoding/json model covers (`models/encoding/json`, its doc): Marshal,
     Unmarshal, Valid, Encoder.Encode, Decoder.Decode and their companions; MarshalIndent, Indent,
     Compact, HTMLEscape, Token-level decoding and DisallowUnknownFields are stuck there.
