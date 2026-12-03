@@ -13802,4 +13802,12 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   as bbolt's `ifaceCall`. Its producer (`perRPCCredentialBundle.PerRPCCredentials`' proof) already ends with a
   `wp_auto` that resolves the call. Then `pcRtsOk pc` follows from `perRPCCredsOk pc Ok Q`, which NewClient's proof
   needs.
-- **Decision.** Pending.
+- **Change** (helper d8 of the grpc track, 2026-12-03). `perRPCCredsOk pc Ok Q` is now
+  `∃ i : GoInterfaceOk, ⌜pc = GoInterface.ok i⌝ ∗ □ (∀ ctx sl R, {{ ⌜Ok R⌝ ∗ R }} #(methods i.ty "GetRequestMetadata" i.v) #ctx #sl {{ … }}) ∗
+  □ {{ True }} #(methods i.ty "RequireTransportSecurity" i.v) #() {{ b, RET #b; True }}`, the posts unchanged. It
+  implies the old form (the call steps to the resolved one), so as a premise (`NewClient.spec`, `Client.dial`'s
+  options) it is no weaker. Its one producer, `perRPCCredentialBundle.PerRPCCredentials`' proof, gives
+  `i = ⟨perRPCCredential.ty.PointerType, #rc⟩` and applies the method specs directly (its two `wp_auto`s, which
+  resolved the call, dropped). `InvDial.lean`: `perRPCCredsOk_pcRtsOk` (`perRPCCredsOk pc Ok Q ⊢ pcRtsOk pc`), for
+  NewClient's proof. No spec text changes; no axiom or `sorry` added.
+- **Decision.** Decided by the grpc lead under the standing rule 7357657342 (a definition fix; no spec text change).
