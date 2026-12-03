@@ -44,14 +44,13 @@ deployment `d` of the first class (auth off, lease mode `.none`, no compaction m
 `bkImage.KeepB`/`bkImage.KeepBc` (`BackendKeep.lean`; A-2, 2026-12-03: until then binders), over the laws still open,
 quantified over the protocol registry `π` and the bootstrap log `boot` the proof chooses (and, as in
 `clusterStartDCC`, the names `c` and the member `i`):
-* `hQ`: the WAL's W1 at the crash premise `etcdCQ` (P6's; **false today**: `etcdCQ` is bbolt's `BoltCrashDb` alone,
-  W1 joins it as a conjunct once its restatement lands, `FsExts.lean`; then `hQ` is the projection);
 * `hB4`: B4, `memberFirstCrash.law` at the first generation's keep (named law, unproved);
 * `hNS`: `NewServer.crashAware_dist.law` at the concrete keeps (law now, crash-aware later: the user's decision);
 * `hServe`: `Serve_dist.specCanon` (a draft definition: no axiom or proof asserts it yet);
 * `hCrashC`: `bootstrap.specCrashContract` (proved by S5, the server Link's `wp_bootstrapCrashContract`).
-T7's crash law with the stopped case (`clusterStartDCC`'s `hcrash`) is P6 (`memberGenS_crash_law_holds`) from `hQ`,
-`hB4`, bbolt's `hA1` (`etcdCQ` itself) and T10's law at both keeps (proved: `memberBackend_law_KeepB`/`_KeepBc`).
+T7's crash law with the stopped case (`clusterStartDCC`'s `hcrash`) is P6 (`memberGenS_crash_law_holds`) from the
+WAL's W1 (`hQ`, `etcdCQ`'s second conjunct since 2026-12-03; until then a hypothesis of A, false), `hB4`, bbolt's
+`hA1` (`etcdCQ`'s first conjunct) and T10's law at both keeps (proved: `memberBackend_law_KeepB`/`_KeepBc`).
 P3's laws are proved (`memberGen_boot_law_holds`, `memberFirst_of_share_law_holds`); `proto.MarshalBootConfChange` is
 lean's linked `wp_MarshalBootConfChange` and `bootstrap`'s dist contract the existing axiom `bootstrap.wp_proof_dist`
 (already in the trust base). -/
@@ -64,7 +63,6 @@ theorem etcdBootCOff_holds [GoGlobalContext] [lctx : GoLocalContext] [sem : go.S
     (σs σc σn : List state) (Hp : BootPremises d σs σc σn) (Hfips : crypto.fips140.GodebugFips140Off) :
     letI := etcdNetExtsCrashInterpD4b
     ∀ [G : GooseGlobalGS .hasLC etcdDistGF], receiptBound etcdDistGF ≤ etcdSteps →
-    (∀ st st', etcdCQ st st' → WalFs.W1 walCodec st st') →
     (∀ [π : NetProtoGS] (boot : List LogEntry) (c : ClusterNames) (i : Nat),
       memberCrash.memberFirstCrash.law (memberClD c d boot) (memberCfgD d i) (memberIdD d i)
         (memberCrash.memberKeepFOf (memberClD c d boot) (memberCfgD d i) (memberIdD d i)
@@ -91,9 +89,9 @@ theorem etcdBootCOff_holds [GoGlobalContext] [lctx : GoLocalContext] [sem : go.S
             Net.fsStartResG L (extLocal Fs.fsExt m.2.world) -∗
             ownGoState (hG := L.goose_go_stateGS) ∅ ={⊤}=∗ Pc i L) ∗
           [∗list] j ↦ _m ∈ clients d σc ++ nodeMachines d σn, Ps j := by
-  intro G hb hQ hB4 hNS hServe hCrashC
-  -- P6 at the concrete keeps: `hB`/`hBc` are proved (`memberBackend_law_KeepB`/`_KeepBc`), bbolt's `hA1` is
-  -- `etcdCQ` itself
+  intro G hb hB4 hNS hServe hCrashC
+  -- P6 at the concrete keeps: `hB`/`hBc` are proved (`memberBackend_law_KeepB`/`_KeepBc`); bbolt's `hA1` and the
+  -- WAL's `hQ` are `etcdCQ`'s two conjuncts
   have hcrash : ∀ [π : NetProtoGS] (boot : List LogEntry) (c : ClusterNames) (i : Nat),
       memberGen_crash.law (memberClD c d boot) (memberCfgD d i) (memberIdD d i)
         (memberCrash.memberKeepS (memberClD c d boot) (memberCfgD d i) (memberIdD d i)
@@ -101,7 +99,7 @@ theorem etcdBootCOff_holds [GoGlobalContext] [lctx : GoLocalContext] [sem : go.S
             (bkImage.KeepB (G := G)) (bkImage.KeepBc (G := G)))
           (bkImage.KeepB (G := G)) (bkImage.KeepBc (G := G)))
         etcdCQ := fun boot c i =>
-    memberCrash.memberGenS_crash_law_holds _ _ _ _ _ _ etcdCQ hQ (fun _ _ h => h) (hB4 boot c i)
+    memberCrash.memberGenS_crash_law_holds _ _ _ _ _ _ etcdCQ (fun _ _ h => h.2) (fun _ _ h => h.1) (hB4 boot c i)
       (bkImage.memberBackend_law_KeepB _ _) (bkImage.memberBackend_law_KeepBc _ _)
   obtain ⟨boot, Hbf, Henv, Hσs, Hσc, Hσn, HEnv, Hbinlog⟩ := Hp
   obtain ⟨ha, hlm, hcmp⟩ := Hcls

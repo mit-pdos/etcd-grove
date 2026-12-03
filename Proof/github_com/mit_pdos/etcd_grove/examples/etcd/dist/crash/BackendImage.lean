@@ -283,7 +283,7 @@ which come only after the tree is taken; same content). **First phase**, from th
 (T10's crash-aware invariant holding the record `dbCrashKeep`, its payload `bkPayload`, the durable name of
 `db` and the snapshot counter's authority), the generation's `crashed` and the crash rest before any file was
 taken: the inode `i0` the crashed tree names `db`, taken out of the crash rest (bbolt's `dbCrash` inside,
-under the crash premise: `etcdCQ`'s `bbolt.BoltCrashDb`, `backend.dbCrash`'s since the port to `lean`), and
+under the crash premise: `etcdCQ`'s first conjunct `bbolt.BoltCrashDb`, `backend.dbCrash`'s since the port to `lean`), and
 the second phase. **Second phase**, from raft's durable outputs (`memberDurOut`, for `σ`) and the new
 generation's claim on `db`, shares of the snapshot directory's path and call permission, and (K-5, 2026-12-03,
 decided by etcd-grove-03; `notes/etcd-crash-t7.md` § "K-5") the new generation's file-system invariants

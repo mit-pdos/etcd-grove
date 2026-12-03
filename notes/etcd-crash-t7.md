@@ -8,7 +8,7 @@ modules of `row3-reader/2026-11-28` (`8c61990f29`) onto `lean` (`dc0999fbb2`), t
 
 ## START HERE (handoff)
 
-**Current: § "K-18" at the end (the backend step-law change K-15..K-18 done and committed); older: § "K-3" (STOPPED: `hBc` at `KeepBc` unprovable from the law's inputs; two missing sources); before it § "K-2" (the open record out of the keep slot; `KeepB`/`KeepBc` defined); § "P3-2" (`memberGen_boot.law` proved); older: § "P4-6" at the end (decision applied; image split; STOPPED at the crash-aware `MainLogger` run), § "P4-5" (two-step restart phase; restart slot alloc), § "P4-4" (option 1 done; fresh boot slot; STOPPED at the restart slot), § "P4-3" (P4 restated), § "P4-2" (gap 2 closed; P4's plan), § "CS-9" ((B') in Lean; STOPPED on `(h.r, h.jr) ∈ h.R`), § "CS-8" (the crash-aware law in Lean), § "CS-7", § "P4-1", § "CS-1" (the one-spec plan), § "TM-1" (state), § "T1-1".** (The bullets below are MG-1's, superseded.)
+**Current: § "W1Q-1" at the end (W1 in `etcdCQ`, awaiting Frans's text approval); before it § "A-2"; § "K-18" (the backend step-law change K-15..K-18 done and committed); older: § "K-3" (STOPPED: `hBc` at `KeepBc` unprovable from the law's inputs; two missing sources); before it § "K-2" (the open record out of the keep slot; `KeepB`/`KeepBc` defined); § "P3-2" (`memberGen_boot.law` proved); older: § "P4-6" at the end (decision applied; image split; STOPPED at the crash-aware `MainLogger` run), § "P4-5" (two-step restart phase; restart slot alloc), § "P4-4" (option 1 done; fresh boot slot; STOPPED at the restart slot), § "P4-3" (P4 restated), § "P4-2" (gap 2 closed; P4's plan), § "CS-9" ((B') in Lean; STOPPED on `(h.r, h.jr) ∈ h.R`), § "CS-8" (the crash-aware law in Lean), § "CS-7", § "P4-1", § "CS-1" (the one-spec plan), § "TM-1" (state), § "T1-1".** (The bullets below are MG-1's, superseded.)
 
 - Committed, checked (`etc/lean-check.py -a`, 0 errors): `crash/MemberGen.lean` (ported unchanged) and
   `crash/ClusterStartC.lean` (new: `memberPcD` and its pieces, moved verbatim from `MemberCrashBoot.lean`, and the
@@ -2409,3 +2409,24 @@ Discharged inside A: `hA1` (`etcdCQ` is `BoltCrashDb`), `hB`/`hBc` (proved), P3'
 Gap 2 (§ P4-34/35, binder keeps let `False` keeps satisfy `hcrash`) is closed: the keeps are fixed. Open as K-21 said: the slot's move `KeepB → KeepBc` (the stop path's producer of `KeepBc`) has no Lean site yet.
 **Verified:** `etc/lean-check.py -a` 0 errors; full build 20261203-123014-2640064 green (65735 jobs); `etc/tcb-report.py --check` (351/0/82); `etc/tier-check.py --check`.
 **Next:** W1 into `etcdCQ` (makes `hQ` provable, A non-vacuous); B4; `hNS` at the concrete keeps (needs the backend's crash-mode open producing `cmtInvKc`); `hServe`.
+
+## W1Q-1 (2026-12-03, agent W1Q-1 of etcd-grove-03): W1 into `etcdCQ`; A's `hQ` a projection (NOT for landing yet)
+
+**START HERE.** The user's decision (2026-12-03): "Add W1 to etcdCQ", on the condition that the exact before/after
+trusted text is shown to him **before it lands**: `/shared/tmp/coord-03/w1-etcdcq-text.md`. Committed on this
+branch, not queued.
+- `etcdCQ st st' := bbolt.BoltCrashDb st st' ∧ WalFs.W1 walCodec st st'` (`lib/etcdstart/FsExts.lean`; docstring:
+  both conjuncts, the guard widened to "write no `.wal` file but through etcd's WAL encoder"). New `w1_durCrash`
+  (the last-sync crash `Tests.durCrash` satisfies W1, any codec); `etcdCQ_exists` gives both conjuncts there.
+- A (`crash/EtcdBootCOff.lean`): hypothesis `hQ` dropped; P6 gets `(fun _ _ h => h.2)` (W1) and `(fun _ _ h => h.1)`
+  (bbolt's `hA1`). A is no longer vacuous through `hQ`; its open hypotheses: `hB4`, `hNS`, `hServe` (+ `hCrashC`,
+  proved on lean).
+- Semantics example `examples/osfs/semantics/premise_w1_one_moment.go` (+ `doc.go` row): the 2026-12-03 decision;
+  review `notes/axiom-review/w1-etcdfssem.md` § "2026-12-03". Docstrings updated: `NetExtsCrash`, `BootSkel`,
+  `MemberBoot`, `BackendImage`, `CrashLaws`.
+- **Not applied (asks Frans):** `etcd_robust.spec`'s docstring (`Spec/.../etcd/dist/TopLevelRobustness.lean`
+  l. 60-61) still says crashes are "unrestricted" (stale since C★); proposed text in the text file. Statement text
+  unchanged everywhere.
+**Verified:** `etc/lean-check.py -a` on both edited Lean files, 0 errors; full build 20261203-130347-2697906 green
+(65735 jobs); `etc/tcb-report.py --check` (see the commit); `etc/tier-check.py --check`.
+**Next:** Frans's approval of the text → queue with the branch; then B4, `hNS`, `hServe`.

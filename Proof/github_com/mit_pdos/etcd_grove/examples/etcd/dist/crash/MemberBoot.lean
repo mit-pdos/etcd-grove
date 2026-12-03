@@ -376,7 +376,7 @@ theorem memberKeepR_crash_law_holds (C : etcd_dist.MemberCl)
   iexact Hreg
 
 /-- **The member's crash law** (T7; `memberGen_crash.law` at `memberKeep`), over the named hypotheses of the tasks
-still open: the crash premise `Q`'s W1 (`hQ`) and bbolt's (`hA1`: `etcdCQ`'s `BoltCrashDb`, `dbCrash`'s premise), B4
+still open: the crash premise `Q`'s W1 (`hQ`: `etcdCQ`'s second conjunct) and bbolt's (`hA1`: `etcdCQ`'s `BoltCrashDb`, `dbCrash`'s premise), B4
 (`hB4`) and T10's `memberBackend.law` at the open backend keep (`hB`; K-2, 2026-12-03: in place of B1's
 `memberImage.law`, whose B2/B3 bounds were false in some runs, and `memberDbNamed.law`, with the backend's open
 record out of `memberKeepR`). The restart case is `memberKeepR_crash_law_holds` at `KeepB`. -/
