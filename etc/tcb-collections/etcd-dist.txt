@@ -124,7 +124,6 @@ axiom proto.EqualStatus.wp_proof
 axiom proto.Marshal.wp_proof
 axiom proto.MarshalIRR.wp_proof
 axiom proto.Size.wp_proof
-axiom proto.SizeMessage.wp_proof
 axiom proto.Unmarshal.wp_proof
 axiom rafthttp.addPeerToProber.wp_proof
 axiom rand.Float64.wp_proof

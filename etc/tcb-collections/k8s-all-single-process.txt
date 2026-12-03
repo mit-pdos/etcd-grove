@@ -38,6 +38,7 @@ axiom apply.memberEnc_id_learner
 axiom audit.GetAuditIDTruncated.wp_proof
 axiom auth.NewAuthStore.wp_proof
 axiom auth.newTokenProviderJWT.wp_proof
+axiom backend.newBoltLoggerZap.wp_proof
 axiom binary.WriteUint8.wp_proof
 axiom bridge.New.wp_proof
 axiom bridge.bridge.Blackhole.wp_proof
@@ -164,7 +165,6 @@ axiom proto.Marshal.wp_proof
 axiom proto.MarshalConfChangeV2.wp_proof
 axiom proto.MarshalIRR.wp_proof
 axiom proto.Size.wp_proof
-axiom proto.SizeMessage.wp_proof
 axiom proto.Unmarshal.wp_proof
 axiom rafthttp.addPeerToProber.wp_proof
 axiom rafthttp.netErrNotRemoved_ok
@@ -274,4 +274,3 @@ opaque streamReqModelOf
 opaque trace.otelSpan
 opaque utiltrace.builtTrace
 opaque v3rpc.ctxCauseOkRaw
-axiom backend.newBoltLoggerZap.wp_proof

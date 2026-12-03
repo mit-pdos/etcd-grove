@@ -43492,3 +43492,45 @@ putget-dist, etcd-all-single-process, k8s-all-single-process); what remains trus
 `hsSchema`, the registration `pbHsC_reg` and, as for every type, `Wire.lean`'s decoder being protobuf-go's
 (`examples/stdlib/walpb/hardstate_test.go` keeps checking `hsEnc` and the decoder against protobuf-go).
 `PbCodecOk` at `HardState` is not attempted: it waits for `PbCodecOk`'s new shape (the size-cache carrier).
+
+## The protobuf boundary's stage S3d: `raftpb.Message`'s encoder methods, `proto.SizeMessage` proved (2026-12-03 · #37 · branch `pb37-msgenc/2026-12-03`, helper pb37-h-msgenc)
+
+Continues "stage S3d, the rest of the encoder side" (its "Left: `Message`'s encoder methods").
+
+- **A content form with the responses owned: `msgOwnCC`.** `msgPtsCC` pins the responses as pointers
+  only, while `PbModelSize`/`PbModelAppend` size and append each response by its own method, which
+  reads it. `msgOwnCC l dq dqe cap c` (`Proof/go_etcd_io/raft/v3/PbMsgEnc.lean`) is `msgPtsCC` and each
+  response owned at `dq` at its own content, recursively (mutual over the nested inductive, as
+  `msgRoC`); with no responses it is `msgPtsCC` (`msgOwnCC_nil`), the form every caller has. The specs of
+  `PbModelSize`, `PbModelAppend`, `PbModelMergeFrom` (its source) and `PbModelClone` are over it.
+- **The recursion, by induction over the content** (not Löb): each proof restates the method's triple
+  for every content whose `sizeOf` is below `N` and inducts on `N` (a response is smaller:
+  `MsgC.sizeOf_resp`); the Link applies the proof as for any other method (no self-hypothesis).
+- **Fourteen optional fields without `2^14` cases.** The earlier proofs case-split each field and ran
+  the rest of the method once per case; here each field's step is joined (Perennial's `wp_join ... at
+  next`) into the running state, so the rest runs once: `PbModelSize`'s running sum
+  `((msgSizeParts c).take k).sum` (`partStep`, `loopStep`), `PbModelAppend`'s bytes so far
+  `bs ++ ((msgEncParts c).take k).flatten` (`msgEncPart2`, `msgEncLoopStep`; `msgEncC_unfold`),
+  `PbModelMergeFrom`'s merged field, the destination's struct split into its field points-tos for it
+  (`typedPointsto_split`, put back with `typedPointsto_combine`). The arithmetic and list facts are
+  standalone lemmas (the kernel quirk of "stage S3d, continued"). `PbModelAppend`'s snapshot step is a
+  plain case split (its errors return early; `on_goal`).
+- **The specs** (new; Lean-first): `PbModelSize` claims `msgSize c` uncached and below `2^63` (as
+  `Snapshot`'s); `PbModelAppend` takes `msgSize c < 2^63` and claims `msgEncC c`, or (cached only) a
+  non-nil error; `PbModelMergeFrom` merges into `msgDecSt` (`msgMergeC`: each entry and each response
+  merged into a fresh object, the snapshot into the destination's, `snapMergeOpt`); `PbModelClone` gives
+  `msgDecSt l' (msgMergeC msgEmpty c)`; `PbModelIsNil` as `Entry`'s. `Message`'s carrier stays `False`:
+  a cached call needs no witness and nothing is claimed of a cached size.
+- **`msgEncC` moved down** from rafthttp's `PerTypeMessage.lean` into `PbMsgEnc.lean` with the length
+  lemmas it uses (names unchanged), as `csEncC`/`metaEncC`/`snapEncC` were; new: `msgEncC_length` with
+  responses (`msgEncC_length_nil` kept).
+- **`proto.SizeMessage` proved, statement unchanged** (`modelOfTyped`, then `Message.PbModelSize` at a
+  message without responses; the first conjunct through `msgPtsC_iff_CC`). Linked in raft's `Link`; the
+  server's list takes it from there (`@`). One axiom fewer: the baseline and seven collections.
+- **Not provable as stated** (details: the helper's notes): `PbCodecOk` at `pbMessageC` (`pbRegistryOk`'s
+  claim at `Message`) needs a real, recursive carrier for `Message`, and then specs excluding a cached
+  size without a witness; `walpb.Snapshot`'s `PbModelAppend`/`PbModelMergeFrom` read the unknown fields'
+  bytes, which `snapHidden` keeps inside its invariant at full ownership: they need `snapHidden`
+  reshaped first (the unknown fields frozen outside, as `pbMsg`'s), a definition the WAL's specs use.
+- **Left:** `walpb.Snapshot`'s encoder methods (above); `Message`'s real carrier; `PbModelReset` (no
+  caller).
