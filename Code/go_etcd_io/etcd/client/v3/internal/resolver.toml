@@ -3,9 +3,12 @@
 # `clientv3`'s `dial` puts in the target.
 translate = ["!*", "Schema", "New", "EtcdManualResolver.SetEndpoints",
              "EtcdManualResolver.updateState", "getCC", "EtcdManualResolver.CC",
-             "EtcdManualResolver.Close"]
+             "EtcdManualResolver.Close",
+             # (#81 group D, 2026-12-03) what grpc runs of the resolver once dialed (`Build`,
+             # its `state`, the promoted `Scheme`): `etcdResolver_grpc` proved
+             "EtcdManualResolver.Build", "EtcdManualResolver.state", "EtcdManualResolver.Scheme"]
 imports = ["!*", "google.golang.org/grpc/resolver", "google.golang.org/grpc/resolver/manual",
-           "google.golang.org/grpc/serviceconfig"]
+           "google.golang.org/grpc/serviceconfig", "go.etcd.io/etcd/client/v3/internal/endpoint"]
 
 # translate the definitions of all type declarations goose supports
 translate_types = true
