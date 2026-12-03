@@ -338,6 +338,9 @@ importable Proof.go_etcd_io.raft.v3.PbSnapDec
 # (#37 stage S3d) the decoder's vocabulary of `Message`'s `PbModel*` specs (`MsgT`, `msgDecodeC`,
 # `msgDecSt`, `msgLen`, `msgDecSt_freeze`)
 importable Proof.go_etcd_io.raft.v3.PbMsgDec
+# (#37 stage S3d) the S3d decoders against S1's (`csDecodeD_eq` ... `msgDecodeRaw_eq`, `msgDecOk_of_decodeC`:
+# a message `PbModelUnmarshal` decodes has `msgDecode`'s wire content)
+importable Proof.go_etcd_io.raft.v3.PbDecRaw
 # (2026-11-23, protobuf stage S1, #37) the pure wire codecs of `Entry` and `ConfChangeV2` that
 # `entryEncC`/`entDecode` (`PbEntryTypeCore`) and `ccDecodeV2` (`CCModel`) are
 importable Proof.go_etcd_io.raft.v3.PbWireRaft

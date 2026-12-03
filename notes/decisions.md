@@ -42598,12 +42598,19 @@ under its own `StorageModel` instance).
   pointers kept with contents `MsgC.blank` and their objects dropped: `msgPtsCC` pins responses as
   pointers only, so the post says nothing of them but their number). The unknown fields of every kept
   level are `ufWire` (`msgDecodeC_ufOk`).
-- **Not related to S1's codec** (yet): `metaDecodeD`/`snapDecodeD`/`msgDecodeD` (`PbWireRaft.lean`) decode a
-  field's occurrences merged (`decodeMerged`), and `ConfState`'s `csDecodeD` is not related to
-  `csDecodeInto` either. The relation (a fold of `csApplyK` against `repW64`, merges against
-  `decodeMerged`, `Message`'s fold against `allLen`'s `mapM`s, by induction on the depth for the
-  responses) is left: with it, `Message.PbModelUnmarshal`'s post would give `MsgDecOk c.model bs`
-  (`pbMessageM`'s `wire`), as `entDecode_eq` does for `Entry`.
+- **Related to S1's codec** (`PbDecRaw.lean`): read through the getters, `csDecodeInto`, `smDecodeInto`,
+  `snapDecodeInto` and `msgDecodeInto` are S1's `csDecodeD`, `metaDecodeD`, `snapDecodeD`, `msgDecodeD`
+  (`…_eq`; `msgDecodeRaw_eq` for `proto.Unmarshal`). Each level's fold of records is S1's reading of its
+  fields: `foldlM_csApplyK_eq` (`repW64`'s lists, `auto_leave`'s last varint), `foldlM_smApplyK_eq` and
+  `foldlM_snapApplyK_eq` (a merged sub-message's occurrences, `subFold`), `foldlM_msgApplyKW_eq` (the
+  fresh entries' and responses' occurrences, `allLen`'s `mapM`; `foldl_msgScal` the scalars' last
+  records); decoding a merged field's occurrences one after the other is decoding them merged
+  (`foldlM_csDecodeInto`, `foldlM_smDecodeInto`, `foldlM_snapDecodeInto` against `Wire.decodeMerged`); the
+  responses by induction on the depth (`msgDecodeD_step`). Hence `msgDecOk_of_decodeC`: the content
+  `Message.PbModelUnmarshal`'s post names has `msgDecode`'s wire content, `MsgDecOk c.model bs`
+  (`pbMessageM`'s `wire`), as `entDecode_eq` gives `Entry`'s. (`walpb.Snapshot`'s and `HardState`'s
+  registered decoders, `snapDecode` and `hsDecode`, are still opaque, so `wsnapDecodeC`/`hsDecodeC` are not
+  related to them: S2's work.)
 - **Generated proofs.** The four `PbModelDecodeField` proofs (`Message`'s: `msgDecodeField_core`, 2000
   lines, `maxHeartbeats` 4000000) were written by a generator over the field table (the helper's, not
   kept), the nested, fresh and recursive fields' branches new; `PbModelDecode`'s and `PbModelUnmarshal`'s

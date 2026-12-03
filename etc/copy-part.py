@@ -277,6 +277,7 @@ NOT_NOAX = {"Proof.go_etcd_io.raft.v3.raftpb.CCEnumName", "Proof.go_etcd_io.raft
             "Proof.go_etcd_io.raft.v3.PbSnapDec",
             "Proof.go_etcd_io.raft.v3.PbMsgDec",
             "Proof.go_etcd_io.raft.v3.PbMsgDecCore",
+            "Proof.go_etcd_io.raft.v3.PbDecRaw",
             "Spec.go_etcd_io.raft.v3.raftpb.Message__PbModelDecode",
             "Spec.go_etcd_io.raft.v3.raftpb.Message__PbModelDecodeField",
             "Spec.go_etcd_io.raft.v3.raftpb.Message__PbModelUnmarshal",
