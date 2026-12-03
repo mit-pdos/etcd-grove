@@ -8,6 +8,28 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-03: `grpcResolverAt`'s (and `connBuilderOk`'s) error arm gives no contract for the error, whose `Error()` `exitIdleMode` calls (#81 group D stage 2, helper d6)
+
+- **Spec.** `grpcResolverAt` (`Proof/google_golang_org/grpc/InvDial.lean`; `NewClient.spec`'s premise through
+  `dialTargetOk`'s resolver arm) and `connBuilderOk` (`grpcConnCore`'s builder contract at the parsed target, in
+  `NewClient.spec`'s post and every `grpcConn` consumer's pre). A defect of this repository's own text.
+- **Defect.** Their `Build` post's error arm was `⌜err ≠ nil⌝ ∗ S`: nothing about `err`. On `Build`'s error the
+  model's `exitIdleMode` returns `errors.New("failed to start resolver: " + err.Error())`
+  (`models/grpc/model_clientconn.go:185-191`, as grpc-go v1.84.0's `ccResolverWrapper.start`), so a builder whose
+  error's `Error()` panics (a user error type) makes `exitIdleMode` panic: `exitIdleMode`'s axiom ("returns")
+  is unprovable over the definitions, and false for such a builder (d4's stage-1 report, "exitIdleMode (stage 2)
+  is blocked", (b)).
+- **Evidence.** Code reading (above); the proof of `exitIdleMode` (stage 2) needs the call to return.
+- **Change.** Both error arms: `∃ e : GoInterfaceOk, ⌜err = GoInterface.ok e⌝ ∗ go_etcd_io.etcd.cache.v3.errorStringSpec e ∗ S`
+  (`errorStringSpec`, `cache/v3/Base.lean`: `Error()` returns some string, persistent; the repository's existing
+  vocabulary for it). It asks more of a dial's resolver (`NewClient`'s premise): etcd's `EtcdManualResolver.Build`
+  never errs (`etcdResolver_grpc` re-proved, unchanged proof: it takes the no-error arm); grpc's passthrough
+  builder errs with `errors.New(...)`, whose `Error()` returns its message. It claims more of `NewClient`'s
+  `connBuilderOk` (true: it comes from the dial's `grpcResolverAt` or from the passthrough builder). No spec's
+  statement text changes.
+- **Decision.** #81 7370012615 (b), under the standing rule (the lead's task to helper d6). Applied (helper d6,
+  branch `grpc-d4/2026-12-03`).
+
 ## 2026-12-03: `grpcConnOptsRaw`'s stream chain is forgeable from another connection's cells; `grpcConnCore` too weak for the remaining axioms (#81 group D, review r12, helper d5)
 
 - **Spec.** The definitions behind `grpc.NewClient.wp_proof`'s post and `grpc.ClientConn.{Invoke,NewStream,

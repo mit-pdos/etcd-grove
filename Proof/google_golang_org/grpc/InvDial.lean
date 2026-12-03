@@ -296,7 +296,9 @@ builder; until then an axiomatized predicate): for some state `S` of the builder
   resolvers by it;
 * `rb.Build(target, ccv, opts)`, given `S` and a resolver wrapper `ccv` that accepts states of
   addresses among `addrs` (`grpcResolverCCOk`), returns a built resolver that gives `S` back when
-  closed (`grpcResolverBuilt`), or an error and `S`; persistent: grpc builds the resolver again each
+  closed (`grpcResolverBuilt`), or an error whose `Error()` returns (`errorStringSpec`: `exitIdleMode`
+  returns `"failed to start resolver: " + err.Error()`; #81 group D stage 2, 2026-12-03, until then
+  nothing about the error) and `S`; persistent: grpc builds the resolver again each
   time the connection leaves idleness (`exitIdleMode`, after an `enterIdleMode` closed it: the model
   may enter idleness after any call), each `Build` after the previous resolver's `Close`, both under
   the connection's `idleMu`.
@@ -311,7 +313,8 @@ def grpcResolverAt (rb : GoInterface) (scheme : GoString) (addrs : List GoString
       {{ S ∗ grpcResolverCCOk ccv addrs }}
         (App (App (App (Val #(methods ii.ty go!"Build" ii.v)) (Val #tgt)) (Val #ccv)) (Val #opts))
       {{ (res err : GoInterface), RET (PairV #res #err);
-          (⌜err = GoInterface.nil⌝ ∗ grpcResolverBuilt res S) ∨ (⌜err ≠ GoInterface.nil⌝ ∗ S) }}))
+          (⌜err = GoInterface.nil⌝ ∗ grpcResolverBuilt res S) ∨
+          (∃ e : GoInterfaceOk, ⌜err = GoInterface.ok e⌝ ∗ go_etcd_io.etcd.cache.v3.errorStringSpec e ∗ S) }}))
 
 /-- **`o` with the fields of grpc's `dialOptions` a descriptor `d` may set taken from `o'`**: the one
 field its option's closure assigns in grpc-go v1.84.0 (`dialoptions.go`; `WithInsecure` and
@@ -694,7 +697,8 @@ def connBuilderOk (rb : GoInterface) (pt : Target) (addrs : List GoString) (S : 
       {{ S ∗ grpcResolverCCOk ccv addrs }}
         (App (App (App (Val #(methods ii.ty go!"Build" ii.v)) (Val #pt)) (Val #ccv)) (Val #opts))
       {{ (res err : GoInterface), RET (PairV #res #err);
-          (⌜err = GoInterface.nil⌝ ∗ grpcResolverBuilt res S) ∨ (⌜err ≠ GoInterface.nil⌝ ∗ S) }})
+          (⌜err = GoInterface.nil⌝ ∗ grpcResolverBuilt res S) ∨
+          (∃ e : GoInterfaceOk, ⌜err = GoInterface.ok e⌝ ∗ go_etcd_io.etcd.cache.v3.errorStringSpec e ∗ S) }})
 
 /-- **The connectivity state manager `csm`** (persistent): its mutex guards its state and its
 notification channel, `nil` or a broadcast channel not closed yet (`updateState` closes it on a change;

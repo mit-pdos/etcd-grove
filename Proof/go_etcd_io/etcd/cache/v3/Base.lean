@@ -32,6 +32,7 @@ public import Perennial.Proof.io
 -- (phase 7 S2 core) grpc imports `encoding/binary` (the model's frame writers): its package fact
 public import Perennial.Proof.encoding.binary.Base
 public import Perennial.Proof.strings.Base
+public import Perennial.Proof.maps.Base
 public import Perennial.Proof.strconv.Base
 public import Proof.k8s_io.utils.third_party.forked.golang.btree.Init
 public import Spec.fmt.ErrorfWrap
@@ -391,7 +392,7 @@ instance grpc_experimental_stats_get_is_pkg_init_wf_inst :
     GetIsPkgInitWf (IProp GF) pkg_id.google_golang_org.grpc.experimental.stats :=
   build_get_is_pkg_init_wf
 
--- grpc's `serviceconfig`, `attributes` and `resolver` (types and names only; moved here, before
+-- grpc's `serviceconfig`, `attributes` (which imports `maps` and `iter` since #81 group D stage 2) and `resolver` (types and names only; moved here, before
 -- `grpc`, which imports `resolver` since phase 7 S1's dial side, 2026-11-22: `dialOptions.resolvers`)
 instance grpc_serviceconfig_is_pkg_init_inst : IsPkgInit (IProp GF) pkg_id.google_golang_org.grpc.serviceconfig :=
   define_is_pkg_init iprop(True)
