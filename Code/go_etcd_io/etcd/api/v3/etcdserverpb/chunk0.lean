@@ -862,8 +862,6 @@ attribute [irreducible] UnsafeAuthServer.ty
 
 opaque EmptyResponse.underlying [GooseExts] [GoGlobalContext] : go.GoType
 
-opaque DowngradeVersionTestRequest.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
 @[reducible] noncomputable def KV_RangeStreamClient.ty [GooseExts] [GoGlobalContext] : go.GoType :=
   (_root_.Perennial.google_golang_org.grpc.ServerStreamingClient.ty RangeStreamResponse.ty)
 
@@ -105471,11 +105469,31 @@ noncomputable instance equals_unfold_DowngradeResponse [GooseExts] [GoGlobalCont
 @[reducible] noncomputable def DowngradeResponse.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
   (go.GoType.StructType DowngradeResponse.fields)
 
-opaque DowngradeVersionTestRequest.nonempty_type : NonemptyType.{0}
-def DowngradeVersionTestRequest : Type := DowngradeVersionTestRequest.nonempty_type.type
-instance DowngradeVersionTestRequest.nonempty : Nonempty DowngradeVersionTestRequest := DowngradeVersionTestRequest.nonempty_type.property
-opaque DowngradeVersionTestRequest.zero_val : ZeroVal DowngradeVersionTestRequest := ⟨Classical.ofNonempty⟩
-attribute [instance] DowngradeVersionTestRequest.zero_val
+structure DowngradeVersionTestRequest [GooseExts] where
+  mk ::
+  state' : _root_.Perennial.google_golang_org.protobuf.internal.impl.MessageState
+  Ver' : GoString
+  unknownFields' : GoSlice
+  sizeCache' : w32
+
+noncomputable instance DowngradeVersionTestRequest.zero_val [GooseExts] : ZeroVal DowngradeVersionTestRequest :=
+  ⟨DowngradeVersionTestRequest.mk zeroValDef zeroValDef zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def DowngradeVersionTestRequest.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"state" _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.MessageState.ty),
+(go.field_decl.FieldDecl go!"Ver" go.string),
+(go.field_decl.FieldDecl go!"unknownFields" _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.UnknownFields.ty),
+(go.field_decl.FieldDecl go!"sizeCache" _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.SizeCache.ty)]
+
+@[irreducible] noncomputable def DowngradeVersionTestRequest.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  DowngradeVersionTestRequest.fieldsUnsealed
+
+noncomputable instance equals_unfold_DowngradeVersionTestRequest [GooseExts] [GoGlobalContext] :
+    EqualsUnfold DowngradeVersionTestRequest.fields DowngradeVersionTestRequest.fieldsUnsealed :=
+  ⟨by unfold DowngradeVersionTestRequest.fields; rfl⟩
+
+@[reducible] noncomputable def DowngradeVersionTestRequest.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType DowngradeVersionTestRequest.fields)
 
 structure StatusRequest [GooseExts] where
   mk ::
