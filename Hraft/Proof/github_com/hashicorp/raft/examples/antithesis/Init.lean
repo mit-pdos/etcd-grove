@@ -20,7 +20,7 @@ public import Hraft.Proof.github_com.hashicorp.raft.examples.antithesis.tracer.I
 public import Hraft.Proof.github_com.hashicorp.raft.examples.hraftnet.Init
 public import Hraft.Proof.github_com.hashicorp.raft.examples.hraftnet.rpctransport.Init
 public import Hraft.Proof.github_com.hashicorp.raft.examples.hraftnet.service.Init
-public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.scw.Init
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.scw.Init
 
 @[expose] public section
 
