@@ -549,7 +549,10 @@ def srvCrashImageRest (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) 
     confAt γ.cl (uint.nat i) m ∗ confRowW γ.cl i D m ∗
     wal.crashImageR γ.cl S σ ∗
     (letI : MemStorReg GF := ⟨γ.reg⟩; memStorRegAuth M) ∗
-    (∃ Hs : WalHist, srvFilesCH dd id σ Hs D ∗ walDanglingValid γ.cl (γ.snapLoc id) Hs) ∗
+    -- (T7-S1, 2026-12-04, packet §3 tie 7c) `srvCrashImageAt`'s files row (CS-20): at the WAL area `a`, with what
+    -- the crash left there (`srvCrashRows`), which the crash arm's `bootstrap` relay (`Kw`) carries to the keep row
+    (∃ (Hs : WalHist) (a : WalA GF), srvFilesCHA dd id σ Hs D a ∗ srvCrashRows dd a ∗
+      walDanglingValid γ.cl (γ.snapLoc id) Hs) ∗
     (∃ (γd : GName) (c : Nat), ⌜γ.snapLoc id = some γd⌝ ∗ snapRowB2 γ dd σ i γd c ∗ monoNatAuthOwn γm 1 c))
 
 /-- **The keep row's facts over the keep slot**: `srvKeepRow`'s pure facts tying the run's raft node names `γrn` to

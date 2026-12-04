@@ -333,6 +333,19 @@ coordinator-E, #50 7385186410): Frans's approval of W1 as is stands, superseding
 lands whole. Recorded in W1's header (`storage/wal/W1.lean`). Kept open as a later tightening: a CRC-only
 restatement of W1 (`notes/axiom-review/w1-etcdfssem.md`).
 
+**Tie 7c, the crash-aware law's crash arm carries `srvCrashRows` (2026-12-04, agent T7-S1; coordinator-E's
+standing approval as relayed by etcd-grove-03: resources added to an unproved law's precondition, no Go claim, no
+post).** `srvCrashImageRest` (`Spec/.../examples/etcd/dist/NewServerDistCanonical.lean`), the crash arm's pre of
+`NewServer.crashAware_dist.law` (theorem A's `hNS`, unproved), files row. Before:
+`(∃ Hs : WalHist, srvFilesCH dd id σ Hs D ∗ walDanglingValid γ.cl (γ.snapLoc id) Hs)`. After (`srvCrashImageAt`'s
+row, CS-20): `(∃ (Hs : WalHist) (a : WalA GF), srvFilesCHA dd id σ Hs D a ∗ srvCrashRows dd a ∗ walDanglingValid
+γ.cl (γ.snapLoc id) Hs)`. Producer: `srvCrashImage_splitK` (`crash/MemberSlotAlloc.lean`) now passes the image's
+files row through whole (T7-M5's stopgap had dropped `srvCrashRows` by `srvFilesCH_A`); the image itself is
+`memberKeepR_crash_law_holds`'s/`memberGen_crash_law_holds`'s, which already build the rows (CS-20). Why: proved over
+`specArmCK` and S6's relay, the law's crash arm passes `Kw := fun a' => ⌜a' = a⌝ ∗ srvCrashRows dd a` to `bootstrap`
+(`bootstrapAtR_of_crash`), which needs the rows in the pre. Only weakens the law (more in its pre); the law is a
+definition, so no axiom, sorry or opaque count changes.
+
 ## 4. Recommendation
 
 **Route (c): no Go change now.** P4 (`member_crash_boot`) is proved over today's program from `specG_distK` (fixed, at
