@@ -26,6 +26,7 @@ public import Proof.encoding.json.Codec.SetCodec
 public import Proof.encoding.json.Codec.isSpace
 public import Proof.encoding.json.Codec.skipSpace
 public import Proof.encoding.json.Codec.valid
+public import Proof.encoding.json.Codec.validBy
 public import Proof.encoding.json.Codec.marshalAny
 public import Proof.encoding.json.Codec.Marshal
 public import Proof.encoding.json.Codec.Unmarshal
@@ -67,6 +68,8 @@ theorem skipSpace.wp : skipSpace.spec (GF := GF) (hG := hG) := skipSpace.wp_proo
 
 theorem valid.wp : valid.spec (GF := GF) (hG := hG) := valid.wp_proof skipSpace.wp
 
+theorem validBy.wp : validBy.spec (GF := GF) (hG := hG) := validBy.wp_proof skipSpace.wp
+
 theorem marshalAny.wp : marshalAny.spec (GF := GF) (hG := hG) := marshalAny.wp_proof getCodec.wp
 
 theorem Marshal.wp : Marshal.spec (GF := GF) (hG := hG) := Marshal.wp_proof marshalAny.wp
@@ -80,7 +83,7 @@ theorem ptrCodec.wp : ptrCodec.spec (GF := GF) (hG := hG) :=
 
 theorem unmarshalElems.wp : unmarshalElems.spec (GF := GF) (hG := hG) :=
   unmarshalElems.wp_proof reflect.wp_ValueOf reflect.Value.wp_Kind reflect.Value.wp_Type
-    reflect.rtype.wp_Kind reflect.rtype.wp_Elem ptrCodec.wp elemCodec.wp
+    reflect.rtype.wp_Kind reflect.rtype.wp_Elem ptrCodec.wp
 
 theorem Unmarshal.wp : Unmarshal.spec (GF := GF) (hG := hG) :=
   Unmarshal.wp_proof getCodec.wp valid.wp unmarshalElems.wp
@@ -96,6 +99,7 @@ end Perennial
 #print axioms Perennial.encoding.json.SetCodec.wp
 #print axioms Perennial.encoding.json.isSpace.wp
 #print axioms Perennial.encoding.json.skipSpace.wp
+#print axioms Perennial.encoding.json.validBy.wp
 #print axioms Perennial.encoding.json.valid.wp
 #print axioms Perennial.encoding.json.marshalAny.wp
 #print axioms Perennial.encoding.json.Marshal.wp

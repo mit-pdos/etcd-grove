@@ -12,7 +12,7 @@ import (
 )
 
 // The encoding/json model's element dispatch (models/encoding/json/model.go, unmarshalElems):
-// Unmarshal into a **T, a *[]*T or a *[]T where *T has the generated methods, with no codec
+// Unmarshal into a **T or a *[]*T where *T has the generated methods, with no codec
 // registered. Each case is run in the real build and in the model's (internal/jsonstreamtest/run.sh
 // runs TestDispatch* in both); both must reproduce the transcript the real build wrote
 // (testdata/elems.golden, `go test -run TestDispatchElems -update` in the real build): the error's
@@ -23,8 +23,23 @@ var updateElems = flag.Bool("update", false, "write testdata/elems.golden (real 
 
 const elemsGolden = "testdata/elems.golden"
 
-// Members is a named slice type of *Member (the dispatch takes any slice type).
+// Members is a named slice type of *Member (the dispatch takes any slice type without decoding
+// methods of its own).
 type Members []*Member
+
+// Slice types with decoding methods of their own: Go's encoding/json calls them, so the dispatch
+// does not take them (stuck with no codec; the 2026-12-04 review's CX1).
+type msJSON []*Member
+
+func (s *msJSON) UnmarshalJSON(b []byte) error { *s = msJSON{{ID: 42}}; return nil }
+
+type msText []*Member
+
+func (s *msText) UnmarshalText(b []byte) error { *s = msText{{ID: 43}}; return nil }
+
+type msValJSON []*Member
+
+func (s msValJSON) UnmarshalJSON(b []byte) error { s[0].ID = 77; return nil }
 
 func errStr(err error) string {
 	if err != nil {
@@ -81,20 +96,6 @@ func ptrSliceStates() map[string]func() []*Member {
 			return s[:1]
 		},
 		"nilelem": func() []*Member { return []*Member{nil, {ID: 31}} },
-	}
-}
-
-func valSliceStates() map[string]func() []Member {
-	return map[string]func() []Member{
-		"nil":   func() []Member { return nil },
-		"empty": func() []Member { return []Member{} },
-		"len2": func() []Member {
-			return []Member{{ID: 10, MemberAttrs: MemberAttrs{Name: "a"}}, {ID: 11, RaftAttrs: RaftAttrs{PeerURLs: []string{"p"}}}}
-		},
-		"len1cap3": func() []Member {
-			s := []Member{{ID: 20}, {ID: 21, MemberAttrs: MemberAttrs{Name: "stale1"}}, {ID: 22, MemberAttrs: MemberAttrs{Name: "stale2"}}}
-			return s[:1]
-		},
 	}
 }
 
@@ -238,50 +239,13 @@ func elemsTranscript(t *testing.T) []string {
 		}
 		add("*Members len1 %q: %s nil=%v len=%d [%s]", in, errStr(err), ms == nil, len(ms), strings.Join(es, " "))
 	}
-	// a nil *[]*Member, a nil *[]Member
+	// a nil *[]*Member
 	{
 		var err error
 		run(t, "nil *[]*Member", func() { err = json.Unmarshal([]byte(`[]`), (*[]*Member)(nil)) })
 		add("nil *[]*Member: %s", errStr(err))
-		run(t, "nil *[]Member", func() { err = json.Unmarshal([]byte(`[]`), (*[]Member)(nil)) })
-		add("nil *[]Member: %s", errStr(err))
 	}
 
-	// *[]Member
-	vstates := valSliceStates()
-	for _, in := range sliceInputs {
-		for _, st := range sortedKeys(vstates) {
-			s := vstates[st]()
-			old := s
-			var err error
-			run(t, "*[]Member "+st+" "+in, func() { err = json.Unmarshal([]byte(in), &s) })
-			var es []string
-			for _, m := range s {
-				es = append(es, memberStr(m))
-			}
-			var stale []string
-			if cap(old) > 0 && cap(s) > 0 && &s[:cap(s)][0] == &old[:cap(old)][0] {
-				for _, m := range s[len(s):cap(s)] {
-					stale = append(stale, memberStr(m))
-				}
-			}
-			add("*[]Member %s %q: %s %s [%s] beyond=[%s]", st, in, errStr(err), sliceHead(s, old), strings.Join(es, " "), strings.Join(stale, " "))
-		}
-	}
-	// *[]Rec (Recs with an unexported field, kept) and *[]token (an unexported root)
-	{
-		rs := []Rec{{ID: 1, hidden: 5}}
-		var err error
-		run(t, "*[]Rec", func() { err = json.Unmarshal([]byte(`[{"name":"a"},{"id":2,"next":{}}]`), &rs) })
-		var es []string
-		for _, r := range rs {
-			es = append(es, fmt.Sprintf("{ID:%d Name:%q Next:%v hidden:%d}", r.ID, r.Name, r.Next != nil, r.hidden))
-		}
-		add("*[]Rec len1: %s [%s]", errStr(err), strings.Join(es, " "))
-		var ts []token
-		run(t, "*[]token", func() { err = json.Unmarshal([]byte(`[{"v":"a","rv":1},{"rv":"no"}]`), &ts) })
-		add("*[]token nil: %s %#v", errStr(err), ts)
-	}
 	return out
 }
 
@@ -329,21 +293,32 @@ func TestDispatchElems(t *testing.T) {
 // for a *Wrap (as in TestDispatchPromoted).
 func TestDispatchElemsStuck(t *testing.T) {
 	cases := []struct {
-		name string
-		f    func() error
+		name    string
+		f       func() error
+		realErr bool // the real encoding/json returns an error (else nil)
 	}{
-		{"***Member", func() error { var p **Member; return json.Unmarshal([]byte(`{"id":1}`), &p) }},
-		{"*[]**Member", func() error { var s []**Member; return json.Unmarshal([]byte(`[{"id":1}]`), &s) }},
-		{"*[][]Member", func() error { var s [][]Member; return json.Unmarshal([]byte(`[[{"id":1}]]`), &s) }},
-		{"*[]Wrap", func() error { var s []Wrap; return json.Unmarshal([]byte(`[{"id":1,"extra":2}]`), &s) }},
-		{"**Wrap", func() error { var p *Wrap; return json.Unmarshal([]byte(`{"id":1,"extra":2}`), &p) }},
-		{"*[]*Wrap", func() error { var s []*Wrap; return json.Unmarshal([]byte(`[{"id":1}]`), &s) }},
+		// a slice of T (not *T): decoded at a copy it would differ from Go's in-place decoding (an
+		// element pointing into itself, a panic recovered mid-element: the review's CX2, CX3), so
+		// not taken until reflect's Value.Addr is modelled
+		{"*[]Member", func() error { s := []Member{{ID: 1}}; return json.Unmarshal([]byte(`[{"id":2},{}]`), &s) }, false},
+		{"*[]Rec", func() error { rs := []Rec{{ID: 1}}; return json.Unmarshal([]byte(`[{"name":"a"}]`), &rs) }, false},
+		{"*[]token", func() error { var ts []token; return json.Unmarshal([]byte(`[{"v":"a","rv":1}]`), &ts) }, false},
+		{"nil *[]Member", func() error { return json.Unmarshal([]byte(`[]`), (*[]Member)(nil)) }, true},
+		{"*msJSON", func() error { var s msJSON; return json.Unmarshal([]byte(`[{"id":1}]`), &s) }, false},
+		{"*msText", func() error { var s msText; return json.Unmarshal([]byte(`[{"id":1}]`), &s) }, true},
+		{"*msValJSON", func() error { s := msValJSON{{ID: 1}}; return json.Unmarshal([]byte(`[{"id":1}]`), &s) }, false},
+		{"***Member", func() error { var p **Member; return json.Unmarshal([]byte(`{"id":1}`), &p) }, false},
+		{"*[]**Member", func() error { var s []**Member; return json.Unmarshal([]byte(`[{"id":1}]`), &s) }, false},
+		{"*[][]Member", func() error { var s [][]Member; return json.Unmarshal([]byte(`[[{"id":1}]]`), &s) }, false},
+		{"*[]Wrap", func() error { var s []Wrap; return json.Unmarshal([]byte(`[{"id":1,"extra":2}]`), &s) }, false},
+		{"**Wrap", func() error { var p *Wrap; return json.Unmarshal([]byte(`{"id":1,"extra":2}`), &p) }, false},
+		{"*[]*Wrap", func() error { var s []*Wrap; return json.Unmarshal([]byte(`[{"id":1}]`), &s) }, false},
 	}
 	for _, c := range cases {
 		var err error
 		o, p := stuck.Run(func() { err = c.f() })
 		if !modelBuild {
-			if o != stuck.Returned || err != nil {
+			if o != stuck.Returned || (err != nil) != c.realErr {
 				t.Errorf("real %s: %v %v %v", c.name, o, p, err)
 			}
 			continue

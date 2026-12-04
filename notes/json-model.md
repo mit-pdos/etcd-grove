@@ -14,8 +14,8 @@ request. Two halves on two branches:
 
 `models/encoding/json/model.go`, "The element dispatch" (`unmarshalElems`, called by `Unmarshal` and
 `Decoder.Decode` after a value's own `JSONModelUnmarshal` and before the registered codec): for `v` a
-pointer to an unnamed `*T`, or to a slice (any slice type) of `T` or of unnamed `*T`, where `*T` has
-jsongen's generated methods, the model decodes as Go's reflection does (encoding/json/v2's
+pointer to an unnamed `*T`, or to a slice (any slice type) of unnamed `*T`, where `*T` has jsongen's
+generated methods and `v` has no `UnmarshalJSON` or `UnmarshalText` of its own, the model decodes as Go's reflection does (encoding/json/v2's
 `makePointerArshaler` and `makeSliceArshaler` under the v1 options, transcribed with citations),
 through Perennial's `reflect` model: `New`, `Zero`, `Value.{Set, Elem, IsNil, Interface, Type,
 Kind, Len, Cap, Index, SetLen, Grow}`, and `MakeSlice(t, 0, 0)` for `[]` (Go's `emptySlice`). Not
@@ -41,15 +41,21 @@ uint64) { return jsoncodec.Scan(b, eof) }` (`jsongen_core.py`, THE SAME-PACKAGE 
 only generator change: the decoding stays in the model (not the generator workaround #50 7404355989
 rejected).
 
-**Deviation (documented in model.go)**: an element `T` (a `*[]T` target) is decoded at a new `*T`
-holding a copy of the element, copied back after (also after an error). Values agree; only an
-`UnmarshalJSON` of `T`'s closure that keeps its receiver pointer sees the copy's address instead of
-the slice element's. In-place decoding needs `reflect.Value.Addr`, which Perennial's reflect model
-does not have (still `gomodel.Stuck()` at `reflect-new-set`).
+**No `*[]T` of values (2026-12-04, the `axiom` review, `notes/axiom-review/json-model-2026-12-04.md`).**
+The first version decoded an element `T` of a `*[]T` at a new `*T` holding a copy, copied back after,
+as a documented deviation ("only the address differs"). The review refuted it: values differ too (an
+element whose pointer field points into the element itself, `s[0].P = &s[0].ID`: Go's in-place writes
+through `P` survive, the copy-back overwrites them, CX2; a panic recovered mid-element, CX3). So a
+slice of non-pointer `T` is no longer taken (the codec, or stuck) until Perennial models
+`reflect.Value.Addr` (decode at `sv.Index(i).Addr()`). etcd needs only `**T` and `*[]*T`.
+And a `v` with `UnmarshalJSON` or `UnmarshalText` (a named slice type with its own method, which Go
+calls first) is not taken either (CX1: the model decoded `*Ms` by its elements where Go calls
+`(*Ms).UnmarshalJSON`); v2's `UnmarshalJSONFrom` names `encoding/json/jsontext`'s `Decoder`, which
+no program of the model can name.
 
-**Stuck as before** (no codec: `getCodec`'s stuck; tested): `***T`, `*[]**T`, `*[][]T`, a named
-pointer type as `*T`, and `*T`'s methods by promotion (`*[]Wrap`, `**Wrap`, `*[]*Wrap`: the
-generated method is stuck for another type).
+**Stuck as before** (no codec: `getCodec`'s stuck; tested): `***T`, `*[]**T`, `*[][]T`, `*[]T` of
+values, a slice type with decoding methods, a named pointer type as `*T`, and `*T`'s methods by
+promotion (`*[]Wrap`, `**Wrap`, `*[]*Wrap`: the generated method is stuck for another type).
 
 **Evidence**: `models/internal/jsonpkgtest/dispatch_elems_test.go` (`TestDispatchElems`: 204 cases,
 `**Member` with a nil and a set inner pointer over 13 inputs (null, invalid, wrong kinds, an error
@@ -59,9 +65,12 @@ null elements, element errors, growth past capacity, non-arrays, invalid input),
 nil targets, `*[]Rec`, `*[]token`; the golden transcript written by the real build, reproduced by the
 model's; `TestDispatchElemsStuck`: the stuck shapes), run in both builds by
 `internal/jsonstreamtest/run.sh`. `Member` there is a copy of etcd's `membership.Member` (the generated
-methods of the real package exist only in `jsonmodel_forks.py`'s scratch module).
+methods of the real package exist only in `jsonmodel_forks.py`'s scratch module). (Since the
+review: the `*[]Member`, `*[]Rec`, `*[]token` cases moved to `TestDispatchElemsStuck`, with three
+slice types with their own `UnmarshalJSON`/`UnmarshalText`; the golden lost their 75 lines, the rest
+unchanged.)
 
-## Pending
+## Pending (superseded: see "Status of the Lean side" at the end)
 
 - **Merge `json-strdec/2026-12-04`** (T3a) into this branch.
 - **One `models/README.md` entry** for the combined change: the dispatch half's is written (the
@@ -107,3 +116,29 @@ The pin bump is needed: the reflect operations above are modelled only from Pere
    (`getClusterFromRemotePeers`, T2), each a spec in `Spec/encoding/json/` proved through the element
    route.
 8. `etc/tcb-report.py --check`, the collections, and the `axiom` review's verdict recorded.
+
+## Status of the Lean side (2026-12-04, branch `json-model-lean/2026-12-04`)
+
+Pin `ce844c5f4` (Perennial `lean` with `reflect-new-set` and `reflect-cap-grow`); `T3a` merged; the
+review's fixes (CX1, CX2) applied to the model, its test and the translation.
+
+Done (proved, linked in `Proof/encoding/json/Results.lean`, Lean's three axioms only):
+- `elemCodec`, `ptrCodec` (its three cases), `validBy` (`valid`'s proof over `JSONModelScan`'s
+  `scanOk`; the pure lemmas moved to `Proof/encoding/json/ValidLemmas.lean`);
+- `unmarshalElems`' **no-route case** (`unmarshalElems.spec` over `elemsNone`, the inductive
+  `ElemsNone` in `Registry.lean`: a pointer to a non-pointer non-slice, `**E` and `*[]*E` with `*E`
+  lacking the methods, `*[]E` of values), the step-4 lemma above;
+- `unmarshalVia`'s codec route takes `elemsNone ptr`; `Unmarshal` re-proved over it; vr's caller
+  (`*[]log.Log`, `log.logs_elemsNone`) discharges it. The method-route callers are unchanged.
+
+Left (not stated yet):
+- the **routes**: `isNull`, `unmarshalPtr`, `unmarshalSlice` (its loop invariant), `jsonKind`, and
+  `unmarshalElems`' route cases. Blocked on Perennial: `unmarshalPtr` calls `IsNil`, `Interface` and
+  `Set` on an addressable pointer `Value` (`rv.Elem()` of a `**T`, `sv.Index(i)`: `flagIndir`), and
+  Perennial's specs cover `IsNil` only with `flag &&& 640 = 0` and `Interface` only with
+  `flag &&& 736 = 0` (`notes/perennial-changes.md`, "`Value.IsNil` and `Value.Interface` of an
+  addressable pointer");
+- then `unmarshalVia`'s element route, `JSONModelScan` per root (`Member`'s), `Member__JSONModelUnmarshal`,
+  and etcd's two uses (`**Member` in `snapshotmeta.ReadMembers`; `*[]*Member` in
+  `getClusterFromRemotePeers`, whose callee spec is i85-boottrust's draft `UnmarshalMembers.spec`, not on
+  `lean` yet: to be proved, not restated).

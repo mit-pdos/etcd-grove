@@ -197,8 +197,10 @@ def marshalVia (J : models_lab.jsoncodec.JsonCodec GF) (F : List w8 → Bool →
 reflection `unmarshalElems` finds no `*E` with the generated methods (`modelElem`) to decode
 through, so it returns `false` having done nothing and the codec decodes: `T` neither a pointer
 nor a slice (a pointer to a struct: every target before the dispatch), an unnamed `*E` whose `*E`
-lacks them, or a slice of an unnamed `*E` or of a non-pointer `E` whose `*E` lacks them (`New(E)`:
-`E`'s Lean representation `V`). The shapes the dispatch decodes, and the ones not stated here
+lacks them, a slice of an unnamed `*E` whose `*E` lacks them, or a slice of a non-pointer `E` (not
+decoded by the dispatch since the 2026-12-04 review, `notes/axiom-review/json-model-2026-12-04.md`,
+CX2). (A target whose `P` has `UnmarshalJSON` or `UnmarshalText` takes no route either, CX1: true of
+every constructor, not needed by any caller.) The shapes the dispatch decodes, and the ones not stated here
 (a named pointer type `T` or element, whose `Interface` the reflect model's specs do not cover),
 are not in it. -/
 inductive ElemsNone : go.GoType → Prop
@@ -211,11 +213,8 @@ inductive ElemsNone : go.GoType → Prop
       go.typeSetContains (go.PointerType E) encoding.json.modelElem.ty = false →
       ElemsNone (go.PointerType T)
   | slice (T E uE : go.GoType) [T ↓u go.SliceType E] [E ↓u uE] [go.NotLayoutModelled T]
-      [go.NotLayoutModelled E] (kE : Nat) (V : Type) [ZeroVal V] [TypedPointsto (GF := GF) V]
-      [IntoValTyped (GF := GF) V E] :
-      go.kindOf uE = some kE → kE ≠ 22 →
-      go.typeSetContains (go.PointerType E) encoding.json.modelElem.ty = false →
-      ElemsNone (go.PointerType T)
+      [go.NotLayoutModelled E] (kE : Nat) :
+      go.kindOf uE = some kE → kE ≠ 22 → ElemsNone (go.PointerType T)
 
 /-- `ElemsNone` of a target (`nil`: `unmarshalElems` returns `false` at once). -/
 def elemsNone : GoInterface → Prop

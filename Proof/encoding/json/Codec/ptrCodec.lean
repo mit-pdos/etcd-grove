@@ -7,6 +7,7 @@ a pointer `*E`, `reflect.Zero(t).Interface()` is the nil `*E` (`Zero`, a direct 
 module
 
 public import Spec.encoding.json.Codec.ptrCodec
+public import Proof.encoding.json.ReflectLemmas
 public import Spec.encoding.json.Codec.elemCodec
 public import Perennial.Spec.reflect.Zero
 public import Perennial.Spec.reflect.Value__Interface
@@ -30,24 +31,6 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : encoding.json.Assumptions] [reflect.Assumptions]
-
-theorem kindOf_pointer (E : go.GoType) : go.kindOf (go.PointerType E) = some 22 := by
-  simp [go.kindOf]
-
-theorem directIfaceN_pointer (E : go.GoType) :
-    reflect.directIfaceN 1 (go.PointerType E) = some true := by
-  simpa [reflect.directKind] using
-    reflect.directIfaceN_of_kind (t := go.PointerType E) (u := go.PointerType E) 0
-      (kindOf_pointer E) (by omega) (by omega)
-
-theorem typeQuery_elem_pointer (E : go.GoType) :
-    go.typeQuery .elem (go.PointerType E) 0 = some #(go.tok E) := by
-  have h : underlying (go.PointerType E) = go.PointerType E := go.is_underlying
-  simp [go.typeQuery, h, go.layoutModelled]
-
-
-/-- `go.tok`, folded back. -/
-theorem tok_fold (t : go.GoType) : interface.mkOk (go.PointerType t) #null = go.tok t := rfl
 
 theorem ptrCodec.wp_proof (wp_Zero : reflect.Zero.spec (GF := GF) (hG := hG))
     (wp_Interface : reflect.Value.Interface.spec (GF := GF) (hG := hG))

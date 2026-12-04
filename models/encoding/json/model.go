@@ -128,8 +128,9 @@ type modelElem interface {
 
 // The element dispatch (MODEL: not in Go's encoding/json, which decodes every type by reflection:
 // encoding/json/v2's arshalers, `v2/arshal_default.go`). Unmarshal and Decoder.Decode of a v with
-// no JSONModelUnmarshal of its own, but a pointer to a *T or to a slice of T or of *T (any slice
-// type, named or not, an unnamed *T) where *T has the generated methods (modelElem), decode as Go's
+// no JSONModelUnmarshal, UnmarshalJSON or UnmarshalText of its own, but a pointer to a *T or to a
+// slice of *T (any slice type, named or not; an unnamed *T) where *T has the generated methods
+// (modelElem), decode as Go's
 // reflection does, through reflect's New, Zero, Set and the slice methods, and call *T's
 // JSONModelUnmarshal for each T: for those shapes the generated methods are the decoding of T, and
 // the rest is encoding/json/v2's pointer and slice arshalers under the v1 options
@@ -148,14 +149,22 @@ type modelElem interface {
 //     number of elements, or, for none, the slice set to a new empty one (reflect.MakeSlice(t, 0,
 //     0), Go's emptySlice); an element's error is kept (the first one) and decoding goes on (an
 //     element's error is never fatal: the input is valid, isFatalError, `v2/errors.go`:62-65);
-//   - an element *T as a pointer above; an element T decoded by *T's JSONModelUnmarshal at a new
-//     *T holding a copy of the element, the result (or what an error left) copied back (reflect's
-//     Value.Addr, which would give the element's own address, is not in Perennial's reflect model).
-// Every other shape goes on as before (a codec, or stuck). Observably different from Go only as the
-// generated methods are (jsongen_core.py, WHERE THE CLAIM STOPS: error values), and for an element
-// T, the address the element is decoded at (an UnmarshalJSON method of T's closure that keeps its
-// receiver sees the copy's, not the slice's): lift when Perennial's Value.Addr is modelled (decode
-// at sv.Index(i).Addr() in place).
+//   - an element *T as a pointer above.
+// Every other shape goes on as before (a codec, or stuck); in particular
+//   - a v with decoding methods of its own (a named slice type's UnmarshalJSON or UnmarshalText,
+//     which Go calls first, makeMethodArshaler; encoding/json/v2's UnmarshalJSONFrom names
+//     encoding/json/jsontext's Decoder, which no program of the model can: the 2026-12-04 review's
+//     CX1, notes/axiom-review/json-model-2026-12-04.md);
+//   - a slice of T (not *T): Go decodes each element in place, at sv.Index(i).Addr(), which
+//     Perennial's reflect model lacks (Value.Addr); decoding at a copy differs observably (an
+//     element pointing into itself, a panic recovered mid-element: CX2, CX3).
+// Observably different from Go only as the generated methods are (jsongen_core.py, WHERE THE CLAIM
+// STOPS: error values).
+
+// textUnmarshaler is encoding.TextUnmarshaler's method set (the model imports no encoding).
+type textUnmarshaler interface {
+	UnmarshalText([]byte) error
+}
 
 // elemCodec returns a new *T as a modelElem if *T has the generated methods.
 func elemCodec(t reflect.Type) (modelElem, bool) {
@@ -190,6 +199,12 @@ func unmarshalElems(data []byte, v any) (bool, error) {
 	if v == nil {
 		return false, nil
 	}
+	if _, ok := v.(Unmarshaler); ok {
+		return false, nil
+	}
+	if _, ok := v.(textUnmarshaler); ok {
+		return false, nil
+	}
 	rv := reflect.ValueOf(v)
 	if rv.Kind() != reflect.Pointer {
 		return false, nil
@@ -197,18 +212,11 @@ func unmarshalElems(data []byte, v any) (bool, error) {
 	t := rv.Type().Elem()
 	var m modelElem
 	var ok bool
-	elemPtr := false
 	switch t.Kind() {
 	case reflect.Pointer:
 		m, ok = ptrCodec(t)
 	case reflect.Slice:
-		et := t.Elem()
-		if et.Kind() == reflect.Pointer {
-			elemPtr = true
-			m, ok = ptrCodec(et)
-		} else {
-			m, ok = elemCodec(et)
-		}
+		m, ok = ptrCodec(t.Elem())
 	}
 	if !ok {
 		return false, nil
@@ -222,7 +230,7 @@ func unmarshalElems(data []byte, v any) (bool, error) {
 	if t.Kind() == reflect.Pointer {
 		return true, unmarshalPtr(rv.Elem(), data)
 	}
-	return true, unmarshalSlice(m, rv.Elem(), elemPtr, data)
+	return true, unmarshalSlice(m, rv.Elem(), data)
 }
 
 // isNull reports whether data, one valid JSON value with whitespace around it, is null.
@@ -244,23 +252,9 @@ func unmarshalPtr(pv reflect.Value, data []byte) error {
 	return p.(modelElem).JSONModelUnmarshal(data, p)
 }
 
-// unmarshalElem decodes data (valid) into ev, a settable element: a *T (elemPtr) as unmarshalPtr,
-// else a T through a new *T holding a copy of it.
-func unmarshalElem(ev reflect.Value, elemPtr bool, data []byte) error {
-	if elemPtr {
-		return unmarshalPtr(ev, data)
-	}
-	q := reflect.New(ev.Type())
-	q.Elem().Set(ev)
-	p := q.Interface()
-	err := p.(modelElem).JSONModelUnmarshal(data, p)
-	ev.Set(q.Elem())
-	return err
-}
-
-// unmarshalSlice decodes data (valid) into sv, a settable slice of T or *T, m a *T's methods
+// unmarshalSlice decodes data (valid) into sv, a settable slice of *T, m a *T's methods
 // (makeSliceArshaler).
-func unmarshalSlice(m modelElem, sv reflect.Value, elemPtr bool, data []byte) error {
+func unmarshalSlice(m modelElem, sv reflect.Value, data []byte) error {
 	i := skipSpace(data)
 	c := data[i]
 	if c == 'n' {
@@ -290,7 +284,7 @@ func unmarshalSlice(m modelElem, sv reflect.Value, elemPtr bool, data []byte) er
 				capacity = sv.Cap()
 				sv.SetLen(capacity)
 			}
-			err := unmarshalElem(sv.Index(n), elemPtr, data[k:end])
+			err := unmarshalPtr(sv.Index(n), data[k:end])
 			n++
 			if err != nil && first == nil {
 				first = err

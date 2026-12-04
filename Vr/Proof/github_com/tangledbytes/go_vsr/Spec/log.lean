@@ -211,10 +211,11 @@ a jsongen root), so the dispatch goes on to the registered codec. -/
 theorem log.logs_elemsNone (p : Loc) :
     encoding.json.elemsNone (GF := GF)
       (interface.mkOk (go.GoType.PointerType (go.GoType.SliceType log.Log.ty)) #p) := by
-  simp only [encoding.json.elemsNone, interface.mkOk]
+  haveI : go.NotLayoutModelled log.Log.ty :=
+    ⟨by simp [log.Log.ty, go.layoutModelled, go.layoutModelledNames]⟩
+  simp only [encoding.json.elemsNone]
   exact encoding.json.ElemsNone.slice (go.GoType.SliceType log.Log.ty) log.Log.ty
-    log.Log.underlying 25 log.Log (by simp [go.kindOf, log.Log.underlying]) (by omega)
-    (by go_type_set)
+    log.Log.underlying 25 (by simp [go.kindOf, log.Log.underlying]) (by omega)
 
 omit [models_lab.jsoncodec.JsonCodec GF] in
 /-- The registered codec's route is persistent (registered for good). -/

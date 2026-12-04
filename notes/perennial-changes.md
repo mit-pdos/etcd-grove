@@ -28,7 +28,7 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
   so an element `T` of a `*[]T` cannot be decoded at its own address.
 - **Workaround.** The dispatch's no-route case is proved and linked (`unmarshalElems.spec`, `elemsNone`:
   what every caller of `Unmarshal` needs today). The routes' specs are not stated yet: their proofs wait on
-  these two specs. The model decodes an element `T` at a copy (a documented deviation).
+  these two specs. A `*[]T` of values is not decoded by the dispatch (decoding at a copy differs from Go: `notes/axiom-review/json-model-2026-12-04.md`, CX2).
 - **Proposed change.** `Value.IsNil` and `Value.Interface` for an addressable (`flagIndir`) pointer `Value`
   (loading its `ptr`), over the existing primitives; `Value.Addr` for an addressable `Value`.
 - **Status.** Open (to propose on a branch off Perennial's `lean`).

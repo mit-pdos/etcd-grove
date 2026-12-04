@@ -49,6 +49,11 @@ noncomputable def modelElem.ty [GooseExts] [GoGlobalContext] : go.GoType :=
 
 attribute [irreducible] modelElem.ty
 
+noncomputable def textUnmarshaler.ty [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.Named go!"encoding/json.textUnmarshaler" [])
+
+attribute [irreducible] textUnmarshaler.ty
+
 noncomputable def Unmarshaler.ty [GooseExts] [GoGlobalContext] : go.GoType :=
   (go.GoType.Named go!"encoding/json.Unmarshaler" [])
 
@@ -171,9 +176,6 @@ noncomputable def isNull [GooseExts] [GoGlobalContext] : GoString :=
 
 noncomputable def unmarshalPtr [GooseExts] [GoGlobalContext] : GoString :=
   go!"encoding/json.unmarshalPtr"
-
-noncomputable def unmarshalElem [GooseExts] [GoGlobalContext] : GoString :=
-  go!"encoding/json.unmarshalElem"
 
 noncomputable def unmarshalSlice [GooseExts] [GoGlobalContext] : GoString :=
   go!"encoding/json.unmarshalSlice"
@@ -298,7 +300,7 @@ noncomputable def SetCodec.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- elemCodec returns a new *T as a modelElem if *T has the generated methods.
 
-    go: model.go:161:6 -/
+    go: model.go:170:6 -/
 noncomputable def elemCodec.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc modelElem.ty))) (App (Val (GoInstruction (GoZeroVal modelElem.ty))) (Val #())))
@@ -334,7 +336,7 @@ noncomputable def elemCodec.impl [GooseExts] [GoGlobalContext] : val :=
 /-- ptrCodec reports, for t a pointer type, whether it is an unnamed *T whose methods are modelElem's,
     and returns a new *T as a modelElem (a named pointer type has no methods).
 
-    go: model.go:168:6 -/
+    go: model.go:177:6 -/
 noncomputable def ptrCodec.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc modelElem.ty))) (App (Val (GoInstruction (GoZeroVal modelElem.ty))) (Val #())))
@@ -400,7 +402,7 @@ noncomputable def ptrCodec.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- validBy is valid over the scanner of a *T (modelElem.JSONModelScan).
 
-    go: model.go:179:6 -/
+    go: model.go:188:6 -/
 noncomputable def validBy.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "data"
@@ -447,7 +449,7 @@ noncomputable def validBy.impl [GooseExts] [GoGlobalContext] : val :=
 /-- unmarshalElems is the element dispatch (above) of Unmarshal and Decoder.Decode: it reports
     whether v is of a shape it decodes, and if so the decoding's error.
 
-    go: model.go:189:6 -/
+    go: model.go:198:6 -/
 noncomputable def unmarshalElems.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "data"
   (Lam "v"
@@ -456,6 +458,8 @@ noncomputable def unmarshalElems.impl [GooseExts] [GoGlobalContext] : val :=
   (Seq (App (Val exceptionDo)
   (Let "v" (App (Val (GoInstruction (GoAlloc go.any))) (Var "v"))
   (Let "data" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "data"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.any))) (Var "v"))
   (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.reflect.ValueOf []))) (Val #())) (Var "$a0")))
@@ -467,9 +471,6 @@ noncomputable def unmarshalElems.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "m" (App (Val (GoInstruction (GoAlloc modelElem.ty))) (App (Val (GoInstruction (GoZeroVal modelElem.ty))) (Val #())))
   (Let "ok" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
-  (Let "$r0" (Val #false)
-  (Let "elemPtr" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
-  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -478,9 +479,8 @@ noncomputable def unmarshalElems.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$r0" (Val #true)
   (Let "$r1" (Let "$a0" (App (Val (GoInstruction (GoLoad modelElem.ty))) (Var "m"))
   (Let "$a1" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.reflect.Value.ty) go!"Elem"))) (Var "rv")) (Val #()))
-  (Let "$a2" (App (Val (GoInstruction (GoLoad go.bool))) (Var "elemPtr"))
-  (Let "$a3" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "data"))
-  (App (App (App (App (App (Val (GoInstruction (FuncResolve unmarshalSlice []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3"))))))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "data"))
+  (App (App (App (App (Val (GoInstruction (FuncResolve unmarshalSlice []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
@@ -561,13 +561,7 @@ noncomputable def unmarshalElems.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore modelElem.ty))) (Pair (Var "m") (Var "$r0"))))))))))
   (If (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.reflect.Kind.ty))) (Pair (Var "$sw") (Val #(W64 23))))
-  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.reflect.Type'.ty go!"Elem"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.reflect.Type'.ty))) (Var "t"))) (Val #()))
-  (Let "et" (App (Val (GoInstruction (GoAlloc _root_.Perennial.reflect.Type'.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.reflect.Type'.ty))) (Val #())))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.reflect.Kind.ty))) (Pair (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.reflect.Type'.ty go!"Kind"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.reflect.Type'.ty))) (Var "et"))) (Val #())) (Val #(W64 22)))))
-  (Let "$r0" (Val #true)
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.reflect.Type'.ty))) (Var "et"))
+  (Let "__p" (Let "$a0" (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.reflect.Type'.ty go!"Elem"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.reflect.Type'.ty))) (Var "t"))) (Val #()))
   (App (App (Val (GoInstruction (FuncResolve ptrCodec []))) (Val #())) (Var "$a0")))
   (Let "$ret0" (Fst (Var "__p"))
   (Let "$ret1" (Snd (Var "__p"))
@@ -577,26 +571,9 @@ noncomputable def unmarshalElems.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "ok") (Var "$r1"))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore modelElem.ty))) (Pair (Var "m") (Var "$r0"))))))))))))
+  (App (Val (GoInstruction (GoStore modelElem.ty))) (Pair (Var "m") (Var "$r0"))))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "elemPtr") (Var "$r0"))))))
-  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.reflect.Type'.ty))) (Var "et"))
-  (App (App (Val (GoInstruction (FuncResolve elemCodec []))) (Val #())) (Var "$a0")))
-  (Let "$ret0" (Fst (Var "__p"))
-  (Let "$ret1" (Snd (Var "__p"))
-  (Let "$r0" (Var "$ret0")
-  (Let "$r1" (Var "$ret1")
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "ok") (Var "$r1"))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore modelElem.ty))) (Pair (Var "m") (Var "$r0")))))))))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore _root_.Perennial.reflect.Type'.ty))) (Pair (Var "et") (Var "$r0")))))))
-  (App (Val doExecute)
-  (Val #()))))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "elemPtr") (Var "$r0")))))))))))
+  (Val #()))))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore _root_.Perennial.reflect.Type'.ty))) (Pair (Var "t") (Var "$r0")))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.reflect.Kind.ty))) (Pair (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.reflect.Value.ty) go!"Kind"))) (Var "rv")) (Val #())) (Val #(W64 22))))))
@@ -614,6 +591,56 @@ noncomputable def unmarshalElems.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore _root_.Perennial.reflect.Value.ty))) (Pair (Var "rv") (Var "$r0")))))))))
+  (Let "__p" (App (Val (GoInstruction (TypeAssert2 textUnmarshaler.ty))) (App (Val (GoInstruction (GoLoad go.any))) (Var "v")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "ok" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok"))
+  (Let "$r0" (Val #false)
+  (Let "$r1" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "ok") (Var "$r1")))))))
+  (App (Val doExecute)
+  (Var "$r0"))))))))))))
+  (Let "__p" (App (Val (GoInstruction (TypeAssert2 Unmarshaler.ty))) (App (Val (GoInstruction (GoLoad go.any))) (Var "v")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "ok" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok"))
+  (Let "$r0" (Val #false)
+  (Let "$r1" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "ok") (Var "$r1")))))))
+  (App (Val doExecute)
+  (Var "$r0"))))))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.any))) (Pair (App (Val (GoInstruction (GoLoad go.any))) (Var "v")) (App (Val (GoInstruction (Convert go.untypedNil go.any))) (Val UntypedNil)))))
   (Let "$r0" (Val #false)
   (Let "$r1" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
@@ -631,7 +658,7 @@ noncomputable def unmarshalElems.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- isNull reports whether data, one valid JSON value with whitespace around it, is null.
 
-    go: model.go:229:6 -/
+    go: model.go:237:6 -/
 noncomputable def isNull.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "data"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -649,7 +676,7 @@ noncomputable def isNull.impl [GooseExts] [GoGlobalContext] : val :=
 /-- unmarshalPtr decodes data (valid) into pv, a settable *T whose type is modelElem's
     (makePointerArshaler).
 
-    go: model.go:235:6 -/
+    go: model.go:243:6 -/
 noncomputable def unmarshalPtr.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "pv"
   (Lam "data"
@@ -696,78 +723,17 @@ noncomputable def unmarshalPtr.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
 
-/-- unmarshalElem decodes data (valid) into ev, a settable element: a *T (elemPtr) as unmarshalPtr,
-    else a T through a new *T holding a copy of it.
-
-    go: model.go:249:6 -/
-noncomputable def unmarshalElem.impl [GooseExts] [GoGlobalContext] : val :=
-  (LamV "ev"
-  (Lam "elemPtr"
-  (Lam "data"
-  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
-  (Seq (App (Val exceptionDo)
-  (Let "data" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "data"))
-  (Let "elemPtr" (App (Val (GoInstruction (GoAlloc go.bool))) (Var "elemPtr"))
-  (Let "ev" (App (Val (GoInstruction (GoAlloc _root_.Perennial.reflect.Value.ty))) (Var "ev"))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (Let "$a0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.reflect.Value.ty) go!"Type"))) (Var "ev")) (Val #()))
-  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.reflect.New []))) (Val #())) (Var "$a0")))
-  (Let "q" (App (Val (GoInstruction (GoAlloc _root_.Perennial.reflect.Value.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.reflect.Value.ty))) (Val #())))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.reflect.Value.ty) go!"Interface"))) (Var "q")) (Val #()))
-  (Let "p" (App (Val (GoInstruction (GoAlloc go.any))) (App (Val (GoInstruction (GoZeroVal go.any))) (Val #())))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "data"))
-  (Let "$a1" (App (Val (GoInstruction (GoLoad go.any))) (Var "p"))
-  (App (App (App (Val (GoInstruction (MethodResolve modelElem.ty go!"JSONModelUnmarshal"))) (App (Val (GoInstruction (TypeAssert modelElem.ty))) (App (Val (GoInstruction (GoLoad go.any))) (Var "p")))) (Var "$a0")) (Var "$a1"))))
-  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (Val doReturn)
-  (Val #()))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
-  (App (Val doExecute)
-  (Let "$a0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.reflect.Value.ty) go!"Elem"))) (Var "q")) (Val #()))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.reflect.Value.ty) go!"Set"))) (Var "ev")) (Var "$a0")))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0")))))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.any))) (Pair (Var "p") (Var "$r0")))))))))
-  (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.reflect.Value.ty))) (Var "ev"))
-  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.reflect.Value.ty go!"Set"))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.reflect.Value.ty) go!"Elem"))) (Var "q")) (Val #()))) (Var "$a0")))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore _root_.Perennial.reflect.Value.ty))) (Pair (Var "q") (Var "$r0")))))))))
-  (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "elemPtr"))
-  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.reflect.Value.ty))) (Var "ev"))
-  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "data"))
-  (App (App (App (Val (GoInstruction (FuncResolve unmarshalPtr []))) (Val #())) (Var "$a0")) (Var "$a1"))))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (Val doReturn)
-  (Val #()))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))
-  (App (Val doExecute)
-  (Val #()))))))))
-  (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))))
-
-/-- unmarshalSlice decodes data (valid) into sv, a settable slice of T or *T, m a *T's methods
+/-- unmarshalSlice decodes data (valid) into sv, a settable slice of *T, m a *T's methods
     (makeSliceArshaler).
 
-    go: model.go:263:6 -/
+    go: model.go:257:6 -/
 noncomputable def unmarshalSlice.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "sv"
-  (Lam "elemPtr"
   (Lam "data"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
   (Seq (App (Val exceptionDo)
   (Let "data" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "data"))
-  (Let "elemPtr" (App (Val (GoInstruction (GoAlloc go.bool))) (Var "elemPtr"))
   (Let "sv" (App (Val (GoInstruction (GoAlloc _root_.Perennial.reflect.Value.ty))) (Var "sv"))
   (Let "m" (App (Val (GoInstruction (GoAlloc modelElem.ty))) (Var "m"))
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "data"))
@@ -831,10 +797,9 @@ noncomputable def unmarshalSlice.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.int))) (Var "n"))
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.reflect.Value.ty) go!"Index"))) (Var "sv")) (Var "$a0")))
-  (Let "$a1" (App (Val (GoInstruction (GoLoad go.bool))) (Var "elemPtr"))
-  (Let "$a2" (Let "$s" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "data"))
+  (Let "$a1" (Let "$s" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "data"))
   (App (Val (GoInstruction (Slice (go.GoType.SliceType go.byte)))) (Pair (Pair (Var "$s") (App (Val (GoInstruction (GoLoad go.int))) (Var "k"))) (App (Val (GoInstruction (GoLoad go.int))) (Var "end")))))
-  (App (App (App (App (Val (GoInstruction (FuncResolve unmarshalElem []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
+  (App (App (App (Val (GoInstruction (FuncResolve unmarshalPtr []))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -936,12 +901,12 @@ noncomputable def unmarshalSlice.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.byte))) (Pair (Var "c") (Var "$r0")))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (Var "$r0"))))))))))))
-  (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (Var "$r0")))))))))))
+  (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))))
 
 /-- jsonKind is the UnmarshalTypeError's description of a JSON value of first byte c (not an array).
 
-    go: model.go:314:6 -/
+    go: model.go:308:6 -/
 noncomputable def jsonKind.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
@@ -983,7 +948,7 @@ noncomputable def jsonKind.impl [GooseExts] [GoGlobalContext] : val :=
 /-- marshalAny is Marshal: by v's own method if its dynamic type has one (JSONModelMarshalPtr first:
     a *T has both, and only that one is nil-safe), else by the registered codec.
 
-    go: model.go:328:6 -/
+    go: model.go:322:6 -/
 noncomputable def marshalAny.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "v"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.byte)))) (Val #())))
@@ -1068,7 +1033,7 @@ noncomputable def marshalAny.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore modelMarshalerPtr.ty))) (Pair (Var "m") (Var "$r0")))))))))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))
 
-/-- go: model.go:338:6 -/
+/-- go: model.go:332:6 -/
 noncomputable def getCodec.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Codec.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType Codec.ty)))) (Val #())))
@@ -1098,7 +1063,7 @@ noncomputable def getCodec.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (GlobalVarAddr codecMu))) (Val #()))) (Val #())))))
   (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Codec.ty)))) (Var "$res0")))))
 
-/-- go: model.go:354:6 -/
+/-- go: model.go:348:6 -/
 noncomputable def isSpace.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -1114,7 +1079,7 @@ noncomputable def isSpace.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- skipSpace returns the number of whitespace bytes at the start of b.
 
-    go: model.go:359:6 -/
+    go: model.go:353:6 -/
 noncomputable def skipSpace.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
@@ -1144,7 +1109,7 @@ noncomputable def skipSpace.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- valid reports whether data is one JSON value with whitespace around it (Go's Valid).
 
-    go: model.go:368:6 -/
+    go: model.go:362:6 -/
 noncomputable def valid.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam "data"
@@ -2447,6 +2412,20 @@ attribute [instance] modelElem.TypeAssumptions.underlying
   modelElem.TypeAssumptions.method_set
   modelElem.TypeAssumptions.ptr_method_set
 
+abbrev textUnmarshaler [GooseExts] : Type := GoInterface
+
+@[reducible] noncomputable def textUnmarshaler.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.InterfaceType [(go.InterfaceElem.MethodElem go!"UnmarshalText" (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.error]))])
+
+class textUnmarshaler.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  underlying : go.UnderlyingDirectedEq textUnmarshaler.ty textUnmarshaler.underlying
+  method_set : go.MethodSetIs textUnmarshaler.ty [(go!"UnmarshalText", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.error])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType textUnmarshaler.ty) []
+
+attribute [instance] textUnmarshaler.TypeAssumptions.underlying
+  textUnmarshaler.TypeAssumptions.method_set
+  textUnmarshaler.TypeAssumptions.ptr_method_set
+
 abbrev Unmarshaler [GooseExts] : Type := GoInterface
 
 @[reducible] noncomputable def Unmarshaler.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
@@ -3039,6 +3018,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   modelMarshaler_instance : modelMarshaler.TypeAssumptions
   modelUnmarshaler_instance : modelUnmarshaler.TypeAssumptions
   modelElem_instance : modelElem.TypeAssumptions
+  textUnmarshaler_instance : textUnmarshaler.TypeAssumptions
   Unmarshaler_instance : Unmarshaler.TypeAssumptions
   UnmarshalTypeError_instance : UnmarshalTypeError.TypeAssumptions
   UnmarshalFieldError_instance : UnmarshalFieldError.TypeAssumptions
@@ -3064,7 +3044,6 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   unmarshalElems_unfold : FuncUnfold unmarshalElems [] unmarshalElems.impl
   isNull_unfold : FuncUnfold isNull [] isNull.impl
   unmarshalPtr_unfold : FuncUnfold unmarshalPtr [] unmarshalPtr.impl
-  unmarshalElem_unfold : FuncUnfold unmarshalElem [] unmarshalElem.impl
   unmarshalSlice_unfold : FuncUnfold unmarshalSlice [] unmarshalSlice.impl
   jsonKind_unfold : FuncUnfold jsonKind [] jsonKind.impl
   marshalAny_unfold : FuncUnfold marshalAny [] marshalAny.impl
@@ -3086,6 +3065,7 @@ attribute [instance] Assumptions.Codec_instance
   Assumptions.modelMarshaler_instance
   Assumptions.modelUnmarshaler_instance
   Assumptions.modelElem_instance
+  Assumptions.textUnmarshaler_instance
   Assumptions.Unmarshaler_instance
   Assumptions.UnmarshalTypeError_instance
   Assumptions.UnmarshalFieldError_instance
@@ -3111,7 +3091,6 @@ attribute [instance] Assumptions.Codec_instance
   Assumptions.unmarshalElems_unfold
   Assumptions.isNull_unfold
   Assumptions.unmarshalPtr_unfold
-  Assumptions.unmarshalElem_unfold
   Assumptions.unmarshalSlice_unfold
   Assumptions.jsonKind_unfold
   Assumptions.marshalAny_unfold

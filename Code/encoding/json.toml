@@ -19,7 +19,7 @@ translate = ["!*", "codecMu", "codec", "SetCodec", "getCodec", "marshalAny", "Ma
   "valid", "skipSpace", "isSpace", "scanDone", "scanMore", "NewEncoder", "Encoder.Encode",
   "NewDecoder", "Decoder.Decode", "Decoder.readValue", "Decoder.badStart", "Decoder.fetch",
   "endsInNumber", "SyntaxError.Error", "elemCodec", "ptrCodec", "validBy", "unmarshalElems",
-  "isNull", "unmarshalPtr", "unmarshalElem", "unmarshalSlice", "jsonKind"]
+  "isNull", "unmarshalPtr", "unmarshalSlice", "jsonKind"]
 imports = ["!*", "sync", "io", "reflect"]
 
 # translate the definitions of all type declarations goose supports
