@@ -1942,6 +1942,39 @@ noncomputable def Header.Get.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0"))))))
 
+/-- ServeHTTP calls f(w, r).
+
+    go: server.go:2357:22 -/
+noncomputable def HandlerFunc.ServeHTTP.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "f"
+  (Lam "w"
+  (Lam "r"
+  (Seq (App (Val exceptionDo)
+  (Let "f" (App (Val (GoInstruction (GoAlloc HandlerFunc.ty))) (Var "f"))
+  (Let "r" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Request.ty)))) (Var "r"))
+  (Let "w" (App (Val (GoInstruction (GoAlloc ResponseWriter.ty))) (Var "w"))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad ResponseWriter.ty))) (Var "w"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Request.ty)))) (Var "r"))
+  (App (App (App (Val (GoInstruction (GoLoad HandlerFunc.ty))) (Var "f")) (Var "$a0")) (Var "$a1")))))))))
+  (Val #())))))
+
+/-- NotFound replies to the request with an HTTP 404 not found error.
+
+    go: server.go:2394:6 -/
+noncomputable def NotFound.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "w"
+  (Lam "r"
+  (Seq (App (Val exceptionDo)
+  (Let "r" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Request.ty)))) (Var "r"))
+  (Let "w" (App (Val (GoInstruction (GoAlloc ResponseWriter.ty))) (Var "w"))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad ResponseWriter.ty))) (Var "w"))
+  (Let "$a1" (Val #(go!"404 page not found"))
+  (Let "$a2" (App (Val (GoInstruction (Convert go.untypedInt go.int))) (Val StatusNotFound))
+  (App (App (App (App (Val (GoInstruction (FuncResolve Error []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))))))
+  (Val #()))))
+
 /-- StatusText returns a text for the HTTP status code. It returns the empty
     string if the code is unknown.
 
@@ -5069,10 +5102,15 @@ class HandlerFunc.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext]
   underlying : go.UnderlyingDirectedEq HandlerFunc.ty HandlerFunc.underlying
   method_set : go.MethodSetIs HandlerFunc.ty [(go!"ServeHTTP", (some (go.signature.Signature [ResponseWriter.ty, (go.GoType.PointerType Request.ty)] false [])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType HandlerFunc.ty) [(go!"ServeHTTP", (some (go.signature.Signature [ResponseWriter.ty, (go.GoType.PointerType Request.ty)] false [])))]
+  ServeHTTP_unfold : MethodUnfold HandlerFunc.ty go!"ServeHTTP" HandlerFunc.ServeHTTP.impl
+  ptr_ServeHTTP_unfold : MethodUnfold (go.GoType.PointerType HandlerFunc.ty) go!"ServeHTTP" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve HandlerFunc.ty go!"ServeHTTP"))) (App (Val (GoInstruction (GoLoad HandlerFunc.ty))) (Var "$r"))))
 
 attribute [instance] HandlerFunc.TypeAssumptions.underlying
   HandlerFunc.TypeAssumptions.method_set
   HandlerFunc.TypeAssumptions.ptr_method_set
+  HandlerFunc.TypeAssumptions.ServeHTTP_unfold
+  HandlerFunc.TypeAssumptions.ptr_ServeHTTP_unfold
 
 structure redirectHandler [GooseExts] where
   mk ::
@@ -6693,6 +6731,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   tlsHandshakeTimeoutError_instance : tlsHandshakeTimeoutError.TypeAssumptions
   fakeLocker_instance : fakeLocker.TypeAssumptions
   connLRU_instance : connLRU.TypeAssumptions
+  NotFound_unfold : FuncUnfold NotFound [] NotFound.impl
   StatusText_unfold : FuncUnfold StatusText [] StatusText.impl
   import_textproto_Assumption : _root_.Perennial.net.textproto.Assumptions
 
@@ -6835,6 +6874,7 @@ attribute [instance] Assumptions.Client_instance
   Assumptions.tlsHandshakeTimeoutError_instance
   Assumptions.fakeLocker_instance
   Assumptions.connLRU_instance
+  Assumptions.NotFound_unfold
   Assumptions.StatusText_unfold
   Assumptions.import_textproto_Assumption
 
