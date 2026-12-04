@@ -4,6 +4,29 @@ Agent B4-1 of etcd-grove-03. Branch `etcd-crash-b4/2026-12-04` (off GitHub lean 
 Go read at the etcd pin of `etc/goose.py` (`d60ae0595`, clone `/shared/tmp/b4go/etcd`); paths below are under its
 `server/`. `P/` = `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/`.
 
+## START HERE (S25, agent B4-S25, 2026-12-04; S24 below)
+
+- **Task 1 done:** S24's `memberBackendF.law` (+ `_KeepB`/`_KeepBc`, `_hBF` in `EtcdBootCOff`) built green unchanged
+  (targeted build of b8ef63bac9, fk-lean1 17:59).
+- **Task 2 (the `blank = false`, `e = true` db bound) HARD STOP, false in Lean.** The tie "every datum of
+  `cmtInvKc`'s body is the empty or meta-only image while `blank = false`" contradicts the payload: each datum `D` of
+  the body has `srvKB k`, so `bkImgAny γ ρ D` (`bkPayload`), and **no image is empty or meta-only**:
+  `bkImgAny_not_fresh` (`BackendImage.lean`, proved, built green 18:03): `bkRestAtL` fixes every rest bucket to the
+  model's (`bkRestAtL_other`), and the model keeps `restBootBk`'s `members` bucket (`restModel_isSome`), absent from
+  `∅` and `{meta ↦ ∅}`. Consequence: the crash-mode backend's open (`newBackend.lean`: `KB D D` at the opened file's
+  `D`, `NewAlloc.lean:553`) at `KB = srvKB` needs the open's data to be an image, which a first start's data is not
+  until `NewServer`'s constructors commit the rest buckets, after `wal.Create` (GQ-1). So `.first false false true`
+  (`Kb k` = `KeepB` at `srvKB`, Go's backend open is before `Create`) is a row `hNS` cannot establish; F0 must not use
+  its vacuity. Options for the coordinator: (a) a first-start payload `srvKBF k Dl Dn := srvKB k Dl Dn ∨ (a ghost
+  pre-image flag ∗ ⌜Dl, Dn ∈ {∅, meta-only, …}⌝)` with the flag flipped once the constructors' commit makes an image
+  (its `kbStepI`'s certificate `IC` must then say what commits before the flip write: a server certificate, not
+  defined yet; and the window `Create` → constructors' commit holds non-image data at `blank = true`); or (b) move
+  `e`'s flip (the slot's `KeepB`) after the first image commit and keep the open backend's crash record in the
+  `e = false` row (`dbKeepF`) until then, which needs the backend's open in crash mode without `srvKB`.
+- **Task 3 done:** packet §3 (`notes/etcd-restart-axioms-packet.md`, end of §3): `dataSubRow`; the row's WAL pure
+  facts; `memberBackendF.law` with the open bound above.
+- **Not started:** F0 at `e = false`. Full build / tcb / tier of this session: see the report (S25 commit).
+
 ## START HERE (S24, agent B4-S24, 2026-12-04; S23 below)
 
 - **Task 3 (done; targeted build of c2c855e231 GREEN on fk-lean1, 17:55):** the slot's `.first false` row (`SrvKeep.lean`)
