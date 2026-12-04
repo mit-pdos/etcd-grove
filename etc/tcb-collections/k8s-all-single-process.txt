@@ -34,7 +34,6 @@ axiom WithRequireLeader.wp_proof
 axiom addrClaim
 axiom addrUnclaimed
 axiom apimeta.GetItemsPtr.wp_proof
-axiom apply.memberEnc_id_learner
 axiom audit.GetAuditIDTruncated.wp_proof
 axiom auth.NewAuthStore.wp_proof
 axiom auth.newTokenProviderJWT.wp_proof
@@ -105,7 +104,6 @@ axiom lease.Lease.expired.wp_proof
 axiom membership.RaftCluster.Recover.wp_proof
 axiom membership.RaftCluster.String.wp_proof
 axiom membership.clusterImageOk_restModel.wp_proof
-axiom membership.membersOf_decode
 axiom meta.SetList.wp_proof_objList
 axiom metrics.NewEtcdMetricsTracker.wp_proof
 axiom metrics.OperationLatencyTracker.Record.wp_proof
