@@ -35,11 +35,41 @@ Notes:
   consequence of the state the model admits, which is what the wand excludes.
 - Nothing contradicts the widening.
 
-## Still to run: on a host of configuration C (e.g. fk-lean2, where fs-link ran)
+## Run 2 (2026-12-04): every scenario, on checked C (fk-lean2)
+
+Host fk-lean2, kernel `7.0.0-1018-aws` (x86-64, no swap), e2fsprogs 1.47.2; the binary built with
+`GOTOOLCHAIN=go1.27.3` (`go version` of it: go1.27.3; the script's `host:` line prints the host's
+default `go`, 1.27.1, which only ran the toolchain switch). Sources: `git archive` of 139f727c25
+(`examples`, `third_party`, `models`, `notes/axiom-review/fs-config`). Run
+`run-on-c.sh ~/grove/ev/work` at 16:23 UTC, one fresh 1 GiB loop filesystem per scenario
+(`c_mkfs`/`c_mount`), each passing `check.sh` before use: `… is C (kernel 7.0.0-1018-aws, ext4, block
+size 4096, options …,dioread_nolock,…,delalloc,…,journal_checksum,barrier,…,commit=N,…,data=ordered,…)`,
+with `commit=5` (default) for K, wn1, wt1, `commit=300` for P0, `commit=1` for P1. Raw output:
+`out/run-on-c-2026-12-04.txt`.
+
+| scenario | crash state (after recovery, for P) | restart (`NewServer`) | verdict line |
+|---|---|---|---|
+| create-K | `member/wal` (blank WAL, `0.tmp`), `snap/db` | `exist(wal)=true`, `removeBackendDurably`, `Discard`, fresh | `VERDICT (on C: yes) create-K: PASS (fresh branch; final state equals a fresh start's)` |
+| create-P0 | `member/wal.tmp` (the rename not committed), `snap/db` | `exist(wal)=false`, fresh | `VERDICT (on C: yes) create-P0: PASS (…)` |
+| create-P1 | `member/wal` (the rename committed), `snap/db` | `exist(wal)=true`, `removeBackendDurably`, `Discard`, fresh | `VERDICT (on C: yes) create-P1: PASS (…)` |
+| discard-K | `member/wal.tmp`, db absent | `exist(wal)=false`, fresh | `VERDICT (on C: yes) discard-K: PASS (…)` |
+| discard-P0 | `member/wal` (the rename not committed), db absent (its removal committed before) | `exist(wal)=true`, `Discard`, fresh | `VERDICT (on C: yes) discard-P0: PASS (…)` |
+| discard-P1 | `member/wal.tmp` (the rename committed), db absent | `exist(wal)=false`, fresh | `VERDICT (on C: yes) discard-P1: PASS (…)` |
+| wn1 | `wal.tmp`, no `wal`, `db` with `key` 1 | `exist(wal)=false`, no removal, fresh | `VERDICT (on C: yes) wn1: COUNTEREXAMPLE REPRODUCED (Exist false, backend kept, Key bucket non-empty after a fresh-branch start)` |
+| wt1 | `Unsaved` = `unexpected block type 0`; `ValidSnapshotEntries` = [(0,0) (5,0)] | WAL kept, restart branch, `panic: failed to recover v3 backend from snapshot`, exit 2 | `VERDICT (on C: yes) wt1: COUNTEREXAMPLE REPRODUCED (WAL kept, restart branch, RecoverSnapshotBackend error, Logger.Panic)` |
+
+Every `create`/`discard` crash, kill or power loss, took the fresh branch and ended equal to a fresh
+start's state (tree, WAL sha, every bucket): nothing contradicts the widening. The P0/P1 pairs saw
+both sides of each window's rename (P0: the old name, P1: the new one), so both crash states of
+case (C) were reached on C. The two counterexamples reproduce on C as in run 1. (The create-K
+restart logged a `slow fdatasync`, 1.15 s: the host was running builds; no effect on the outcome.)
+The loop devices and mounts were released by the script's `dropfs`; the images were deleted after.
+
+## The C run's driver (kept for reruns)
 
 `examples/osfs/semantics/walcrash/run-on-c.sh WORKDIR` (no `NOLOOP`): needs sudo and loop devices; makes
 one C filesystem per scenario with `mkfs-mount.sh`, checks it with `check.sh` (stops if not C), and runs
 create-{K,P0,P1}, discard-{K,P0,P1}, wn1, wt1. P0 mounts `commit=300` and copies the image while the
 process is stopped at the fsync (the rename uncommitted); P1 mounts `commit=1` and copies 3 s into the
 stop (the rename committed); each copy is recovered by `c_recover` and mounted before the restart. Each
-scenario prints `VERDICT (on C: yes) …`. The P paths are untested (no loop device here).
+scenario prints `VERDICT (on C: yes) …`. Run 2 above is its first run (the P paths exercised).

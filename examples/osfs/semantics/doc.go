@@ -144,18 +144,18 @@
 //	walcrash: create-{K,P0,P1}    wal.Create killed between rename   allowed and covered: case (C), walAreaUnnamedA
 //	                              and the parent's fsync; the        (walAreaBlankA without WalFs.walNamed) with
 //	                              restart takes the fresh branch,    dataAreaLeftA … false; bootOk as at a fresh
-//	                              its state equal to a fresh start's start (measured: K; P0/P1 pending a C host)
+//	                              its state equal to a fresh start's start (measured on C, 2026-12-04: K, P0, P1)
 //	walcrash: discard-{K,P0,P1}   wal.Discard (bootstrap's) killed   allowed and covered: case (C) (Discard's AU₁,
 //	                              between rename and syncDir; the    unnamed at ic+1, db removed first); same
-//	                              same check                         (measured: K; P0/P1 pending a C host)
+//	                              same check                         (measured on C, 2026-12-04: K, P0, P1)
 //	walcrash: wn1                 WN-1: a populated db, Create, a    excluded: case (C) pairs walAreaUnnamedA with
 //	                              Discard killed after its rename:   dataAreaLeftA … false only; dropping walNamed
 //	                              Exist false, no removal, the       from walAreaBlankA (case (B), any db) would
-//	                              populated db kept by the fresh     admit it (measured, not on checked C: a
+//	                              populated db kept by the fresh     admit it (measured on C, 2026-12-04: a
 //	                              branch (Key bucket non-empty)      counterexample, the outcome is FS-independent)
 //	walcrash: wt1                 WT-1: a blank WAL whose first      excluded: walAreaBlankA's never-torn wand
-//	                              state record's Type byte is torn   □ (walTornI dir i -∗ False) stays (measured,
-//	                              (built: C's whole sectors and one  not on checked C: Unsaved errors, the WAL is
+//	                              state record's Type byte is torn   □ (walTornI dir i -∗ False) stays (measured
+//	                              (built: C's whole sectors and one  on C, 2026-12-04: Unsaved errors, the WAL is
 //	                              page never give this tear): the    kept, RecoverSnapshotBackend fails,
 //	                              restart branch, Logger.Panic       Logger.Panic, exit 2)
 //
