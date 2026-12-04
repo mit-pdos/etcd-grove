@@ -205,6 +205,28 @@ One entry per defect, newest first, in this format:
   - After: `v.applied ≤ k → (bootPend γ v.applied v.membership → v.applied = k) → l[k]? = some e → …` (a boot-pending
     view skips no entry before the one it applies; etcd applies every replayed bootstrap entry in order). Post unchanged.
   - Decision: the owner (approved, 2026-12-04); posted on #50 for etcd-grove-03 to confirm.
+## 2026-12-04: `memInit` does not keep the default buffer pool, so nothing can prove `mem.DefaultBufferPool` (#81 K-a1, helper ka1i of the grpc lead)
+
+- **Spec.** `memInit` (`Proof/go_etcd_io/etcd/cache/v3/Base.lean`, namespace `google_golang_org.grpc.mem`), `mem`'s
+  package fact (`isPkgInit` of `google.golang.org/grpc/mem`), which every `mem` spec's `isPkgInit` carries. No
+  SpecPlan counterpart.
+- **Defect.** It held only `bufferObjectPool`'s `sync.Pool`. `mem`'s `init` builds the default pool
+  (`NewBinaryTieredBufferPool`, whose proved post is `isPoolUpTo … fallbackMax`) and stores it in
+  `defaultBufferPool`, but the initializer's proof dropped both the cell and the pool's contract, so
+  `DefaultBufferPool()` (a load of the cell), which grpc's `encoding/proto` codec calls in both `Marshal` and
+  `Unmarshal`, had no provable spec.
+- **Evidence.** design `grpc/ka1/DESIGN.md` §0.2; `Proof/google_golang_org/grpc/mem/InitLinked.lean` (the
+  pool's post discarded with `-`, `HdefaultBufferPool` unused).
+- **Change.** A second conjunct: `defaultBufferPool ↦□ GoInterface.ok p` for some `p` with `defaultPoolOk p`, a
+  new definition beside `memInit` restating `isPoolUpTo p fallbackMax` (`grpc.mem.isBufferPool p`), which cannot be
+  named here (`PoolDefs`/`BufDefs` are at `HasLC.hasLC`, `Base` is generic in `hlc`, and `BufDefs` imports `Base`);
+  `BufDefs`' `isBufferPool_iff_defaultPoolOk` proves the two the same (`.rfl`). Proved in the
+  initializer (`etc/gen-init.py`: the pool's post kept, the cell persisted after `init`'s store). The cell's only
+  other writer is the closure `init` stores in `internal.SetDefaultBufferPool`, a write-only hook cell of
+  `internalInit` (`hooksAny`, `∃ v` with no fact of `v`: no proof can call it), and a persisted points-to cannot
+  be stored to anyway. Stronger for every user of the fact; the two users' `icases` patterns
+  (`newBuffer`, `buffer.Free`) take the first conjunct. New spec `mem.DefaultBufferPool` over it.
+- **Decision.** grpc lead 6 (zeldovich-proving-3, #81), task brief of helper ka1i, 2026-12-04.
 ## 2026-12-04: `proto.MarshalIRR` has no size premise, and its pre does not own the unknown fields `Marshal` reads (#37 IRR step 2, pb37 lead 5)
 
 - **Spec.** `proto.MarshalIRR.spec` (`Spec/google_golang_org/protobuf/proto/MarshalIRR.lean`), the axiom
@@ -15157,6 +15179,33 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   retired).
 - **Decision.** Approved by coordinator-E, #50 7399957543 (the restatement of
   `notes/axiom-review/semver-parse.md`, verbatim).
+## 2026-12-04: B3's approved restatements (`memberEnc`, `membersOf`, `ccValidOn`) not applied: `memberEnc := memberJson` is unsound, and the read is outside the model decoder's subset (Recover B3)
+
+- **Spec.** `apply.memberEnc` (opaque, `apply/RestModel.lean`) in `schema.membershipBackend.MustSaveMemberToBackend.spec`
+  (axiom) and `membership.membersDecode`; `membership.membersOf` (opaque, `InvRest.lean`) with the axioms
+  `membersOfBk_empty`, `membersOf_decode`, and through `membersOfBk` the definition `membership.ccValidOn`
+  (`ValidateConfigurationChange.spec`, `applyConfChange`, `buildConfStateFromV3store`);
+  `schema.membershipBackend.MustReadMembersFromBackend.spec` (axiom).
+- **Approved change (coordinator-E, #50 7404037429).** `apply.memberEnc := membership.memberJson`; `membersOf :=` the
+  decoder's fold over the `members`/`members_removed` buckets (retiring `membersOfBk_empty`, `membersOf_decode`; so
+  `ccValidOn` would become `ccValidM` of what the real decoding of the buckets gives, where today it is `ccValidM` of an
+  opaque function constrained only by the two axioms); the model's `json.Unmarshal` handling `**T`.
+- **Defect.** (1) The ledger's open entry of 2026-11-24 ("`MustSaveMemberToBackend.spec`'s post does not see the
+  peer-URL slice's nil-ness") still holds: `json.Marshal` writes `"peerURLs":null` or `"peerURLs":[]` for the same
+  `apply.MemberM`, so `memberEnc := memberJson` (any rendering) makes the writer axiom false at the triple level. (2)
+  Reading the members back over the encoding/json model is stuck on any string with an escape or a non-ASCII byte
+  (`jsoncodec.Str`'s plain subset), which `json.Marshal` produces for names and URLs the apply thread saves
+  (`ClusterMemberAttrSet`'s attributes): so neither the fold definition nor the read's proof covers the buckets
+  `membersDecode` admits, without a plain premise no caller has. (3) The `**T` dispatch (and #85's `*[]*T`) cannot be
+  written in the model with Perennial's `reflect` (no `New`, `Zero`, `Value.Set`).
+- **Evidence.** `examples/axiomcx/memberencnil` (`TestPeerURLsNilVsEmpty`, `TestNotPlainNames`, against etcd's real
+  `json.Marshal` of `*Member` and `snapshotmeta.ReadMembers`, go1.27.3: pass); `models/jsoncodec/jsoncodec.go:636-637`;
+  Perennial `c01dcf33b` `Perennial/Code/reflect.toml`; `notes/recover-proof.md`, "B3 implementation (2026-12-04)".
+- **Proposed change.** (1) Decide the 2026-11-24 entry's (a) or (b) first; then `memberEnc` is defined at that
+  entry's rendering. (2) Wait for #85's T3a (escape decoding), after which the fold is defined over the full decoder.
+  (3) A Perennial change modelling `reflect.New`/`Zero`/`Value.Set` (and a slice grow) over `reflectcore`, or jsongen
+  per-target methods (`JSONModelUnmarshalPtr` on `*T` for `**T`; nothing found for `*[]*T` without a registry).
+- **Decision.** Pending (coordinator-E). Nothing applied.
 ## 2026-12-04: `grpcFieldsMd`'s `-bin` clause stated through the server's decoder (H2)
 
 - **Spec.** `grpcFieldsMd` (`Proof/google_golang_org/grpc/InvGrpcWire.lean`), and through it `callDeposit`,
@@ -15435,3 +15484,28 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
     `isNullB bs = false` (`null` takes the model's nil route, not the method); pre gains `isPkgInit membership`; post
     `memDecPost l mm` → `memDecPostT l st`.
 - **Decision.** The owner (session 94365971's brief, 2026-12-04): premise, not model change; internal specs.
+
+## 2026-12-04 — B3: `memberEnc` defined over a peer-URL nil flag, the member read's whole records over `memDecodeT`, `membersOf` the fold (recover-b3; decided, coordinator-E #50 7419009237)
+
+- **Specs** (trusted). `apply.MemberM` (`apply/MemberModel.lean`), `membership.memberAt` (`api/membership/Defs.lean`),
+  `apply.memberEnc` (`apply/RestModel.lean`, opaque), `membership.membersOf` (`InvRest.lean`, opaque), the axioms
+  `schema.membershipBackend.MustReadMembersFromBackend.wp_proof` (its spec's post) and, through them,
+  `MustSaveMemberToBackend.wp_proof`, `membersOfBk_empty`, `membersOf_decode`, `memberEnc_id_learner`, `ccValidOn`'s meaning.
+- **Defect.** The 2026-11-24 entry (`MustSaveMemberToBackend`'s post does not see the peer-URL slice's nil-ness: no
+  `memberEnc : MemberM → GoString` makes it true); the read's post gives only peer URLs and learner flags, where
+  `Recover` needs whole members; `memberEnc`/`membersOf` opaque, with three pure axioms on them.
+- **Evidence.** `examples/axiomcx/memberencnil`: `TestPeerURLsNilVsEmpty` (two renderings of one `MemberM`),
+  `TestMemberEncBDiff` (`membership.memberEncB` equals real `json.Marshal` of a `*Member` on 20000 random members,
+  go1.27.3); `membership.memberJson_eq_encB` (proved: the model's encoder is `memberEncB`).
+- **Change (before → after).** `notes/recover-proof.md`, "B3 (recover-b3, 2026-12-04): packet", items 1-6:
+  `MemberM` gains `peerNil`; `memberAt` gains `peerNil ↔ pu = nil`; `memberEnc mm := memberEncB mm.peerNil mm`; the
+  read's post: each record `l` at `id` with `memDecPostT l st`, `memDecodeT ⟨id,…⟩ (members[memberKey id]) = some st`;
+  `membersOf` the fold of `memDecodeT` and of `members_removed`'s keys (`membersOfBk_empty` proved; `membersOf_decode`
+  kept until the round trip over escaped strings is proved). Closes the 2026-11-24 entry with option (b) (#50 7404355989).
+- **Decision.** Option (b): coordinator-E, #50 7404355989. The exact statements, items 1-6: "OK to 1-6",
+  coordinator-E #50 7419009237, on condition of fresh axiom reviews before landing (done 2026-12-04:
+  `notes/axiom-review/member-readt-b3.md`, `member-save-b3.md`, both survive, with `TestMemberSaveReadT`, real save and
+  read through a real backend against a Go mirror of `memDecodeT`); the interim widening of `membersOf_decode` refused.
+  Implemented on `recover-b3/2026-12-04` (branch `b3-impl`): the read's post is `membersReadT mp bk` (InvRest.lean),
+  `membersRead` its consequence `membersReadT_read`; the removed-map conjunct of `membersOf_decode` is the theorem
+  `membersOf_decodeRm`. Item 6, `ccValidOn`: text unchanged, its meaning now over the defined `membersOf` (the fold).
