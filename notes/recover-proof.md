@@ -8,7 +8,14 @@ bootstrap restart S4-A translated (`Code/go_etcd_io/etcd/server/v3/etcdserver/ap
 `etc/tcb-baseline.txt` and the collections `server`, `snapshot`, `etcd-dist`, `putget-dist`, `k8s-dist`,
 `etcd-all-single-process`, `k8s-all-single-process`.
 
-**State (2026-12-04, B1, stopped at the statement changes, for coordinator-E):** `memBucketsOk`'s definition is
+**State (2026-12-04, B1 applied, coordinator-E #50 7402647883):** `memBucketsOk` is the packet's definition (`c`
+dropped: `clusterImageOk r ms`); `Recover.spec` takes B6′ (named limit: static membership, in its docstring and
+`notes/membership-plan.md`), `Recover.specFolded` B6′ (shared) / B9 (owned); discharged without new trust:
+`committed_peerURLs_eq`, `restModel_local_size` (`RestPeers.lean`), `restReplay_memPeers`; `applySnapshot.specSnapM`
+gains `hpeer`, `applyAll.specSnapM`'s members premise is the peer-URL form, `Finalize.spec`'s restart premise gains B9.
+Trust: −1 opaque. Left for the proof: B3 (the members read's post), B5, B8, B10, the proof itself.
+
+**Earlier state (2026-12-04, B1, stopped at the statement changes, for coordinator-E):** `memBucketsOk`'s definition is
 written and type-checked (VM), with Go evidence, but **not applied**: a definition pure in the buckets is sound for
 `Recover.wp_proof` only together with B6's premise, and that premise has to be about the members' peer URLs, not only
 their ids (`bootOk`'s persistent `Members()` contract); its discharge at `applySnapshot` is proof work with spec
@@ -407,7 +414,7 @@ importing only the callees' `Spec` files; the server Link entry comes from
 from `etc/tcb-baseline.txt` and the seven collections above, and whatever new axioms B1/B3/B4 bring
 are added to them by `--check --update` with the decision recorded.
 
-## B1 (2026-12-04): `memBucketsOk` defined (packet; NOT applied, stopped at B6)
+## B1 (2026-12-04): `memBucketsOk` defined (packet; applied the same day, with B6′ and B9: see the head)
 
 Branch `recover-b1/2026-12-04` (off `b7-semver/2026-12-04`, with `i85-dgver/2026-12-04` and `lean` merged).
 Direction: coordinator-E, #50 7399466943 ("define it; if not reachable soon, laws; no new opaque").

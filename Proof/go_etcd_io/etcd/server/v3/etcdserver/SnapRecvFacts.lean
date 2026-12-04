@@ -196,11 +196,11 @@ theorem image_membBuckets [GooseExts] (d : mvcc.KBReal) {c0 : w64} {bootLog : Li
 
 /-- **The image's membership buckets are the model's** (for `specSnapM`'s `himg`): `clusterImageOk`
 reads only the three membership buckets, which the image holds at the model's values. -/
-theorem clusterImageOk_of_bkRestAt [GooseExts] (d : mvcc.KBReal) (c : Loc) (mem : GMap w64 apply.MemberM)
+theorem clusterImageOk_of_bkRestAt [GooseExts] (d : mvcc.KBReal) (mem : GMap w64 apply.MemberM)
     {c0 : w64} {bootLog : List EntryM} {L : List EntryModel} {D : backend.Data}
     (h : bkRestAt c0 bootLog L D)
-    (hc : membership.clusterImageOk c (restModel c0 bootLog L).bk mem) :
-    membership.clusterImageOk c (backend.rbData d.P D) mem := by
+    (hc : membership.clusterImageOk (restModel c0 bootLog L).bk mem) :
+    membership.clusterImageOk (backend.rbData d.P D) mem := by
   unfold membership.clusterImageOk at hc ⊢
   rw [rbData_real_lookup d D go!"members" (by decide),
     rbData_real_lookup d D go!"members_removed" (by decide),
@@ -286,11 +286,11 @@ theorem image_membBucketsNL [GooseExts] (d : mvcc.KBReal) {c0 : w64} {bootLog : 
     simp [restBoot, restBootBk]
 
 /-- `clusterImageOk_of_bkRestAt` for an image that is the model's but for its `lease` bucket. -/
-theorem clusterImageOk_of_NL [GooseExts] (d : mvcc.KBReal) (c : Loc) (mem : GMap w64 apply.MemberM)
+theorem clusterImageOk_of_NL [GooseExts] (d : mvcc.KBReal) (mem : GMap w64 apply.MemberM)
     {c0 : w64} {bootLog : List EntryM} {L : List EntryModel} {D : backend.Data}
     (h : ∀ n ∈ mvcc.restBuckets, n ≠ go!"lease" → D.lookup n = bkRestOf c0 bootLog L n)
-    (hc : membership.clusterImageOk c (restModel c0 bootLog L).bk mem) :
-    membership.clusterImageOk c (backend.rbData d.P D) mem := by
+    (hc : membership.clusterImageOk (restModel c0 bootLog L).bk mem) :
+    membership.clusterImageOk (backend.rbData d.P D) mem := by
   unfold membership.clusterImageOk at hc ⊢
   rw [rbData_real_lookup d D go!"members" (by decide),
     rbData_real_lookup d D go!"members_removed" (by decide),
@@ -330,7 +330,7 @@ structure SnapImageFacts [GooseExts] (γr : ReadNames) (d : mvcc.KBReal) (D : ba
   hmemb : ((backend.rbData d.P D).lookup go!"members").isSome ∧
     ((backend.rbData d.P D).lookup go!"members_removed").isSome ∧
     ((backend.rbData d.P D).lookup go!"cluster").isSome
-  himg : membership.clusterImageOk cl (backend.rbData d.P D) memI
+  himg : membership.clusterImageOk (backend.rbData d.P D) memI
   hA' : (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).bk =
       <[go!"alarm" := ∅]> (<[go!"lease" := ∅]> (backend.rbData d.P D)) ∧
     (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).mem = memI
@@ -564,7 +564,7 @@ theorem snapRecv_image (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (i a
       halarm := hb.1
       hauthb := hb.2
       hmemb := image_membBucketsNL d hrest
-      himg := clusterImageOk_of_NL d cl _ hrest Himg
+      himg := clusterImageOk_of_NL d _ hrest Himg
       hA' := ⟨restModel_bk_of_NL d hrest, rfl⟩ }
   rw [Hcm.2.2.2]
   iunfold kvCpOk

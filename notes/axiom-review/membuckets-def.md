@@ -3,7 +3,7 @@
 - **Axioms**: `membership.RaftCluster.Recover.wp_proof` (`Spec/.../membership/RaftCluster__Recover.lean`) and
   `membership.clusterImageOk_restModel.wp_proof` (`Spec/.../membership/clusterImageOk_restModel.lean`), reviewed
   against the PROPOSED definition of `membership.memBucketsOk` in `notes/recover-proof.md`, "B1 (2026-12-04)" (in
-  place of the opaque, `InvRest.lean:666`). Not applied.
+  place of the opaque, `InvRest.lean:666`). Applied 2026-12-04 with B6′ and B9 (coordinator-E, #50 7402647883).
 - **Revision**: branch `recover-b1/2026-12-04` (B7 and `i85-dgver` merged); etcd fork `d60ae05955c4` (the examples'
   pin), go1.27.3.
 - **Verdict**: `clusterImageOk_restModel` **survives** over the definition (it claims less than over the opaque's
