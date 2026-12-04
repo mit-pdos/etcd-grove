@@ -412,6 +412,35 @@ def srvFrameUpd (Svc : GrpcSvc GF) (sc : SrvConn) (γ : SrvConnNames) (f : SrvFr
       srvFrameOkOpt Svc sc.cn o f ∗
       dghostVar γ.dn (DFrac.own (1 : Qp).half) (dn + srvDataCount f) ∗ Q)
 
+
+/-! ## `WriteStatus`'s trailer (#81 stage A12) -/
+
+/-- **The status `st` carries no details** (persistent): its `*spb.Status` (`st.s`, non-nil, read-only)
+has an empty `Details` list. `WriteStatus` then sends no `grpc-status-details-bin` (its branch marshals the
+status with protobuf-go, which has no spec here); the statuses a handler returns through etcd's
+`v3rpc` (`status.Error`/`New`) have none. -/
+def srvStatusNoDetails (st : Loc) : IProp GF :=
+  iprop(∃ (p : Loc) (d : GoSlice),
+    st.[google_golang_org.grpc.internal.status.Status, go!"s"] ↦□ p ∗ ⌜p ≠ null⌝ ∗
+    p.[google_golang_org.genproto.googleapis.rpc.status.Status, go!"Details"] ↦□ d ∗
+    d ↦*□ ([] : List Loc))
+
+instance srvStatusNoDetails_persistent (st : Loc) : Persistent (srvStatusNoDetails (GF := GF) st) := by
+  unfold srvStatusNoDetails; infer_instance
+
+/-- `grpc-status`'s value of the code `c`: `strconv.Itoa(int(c))`. -/
+def srvCodeStr (c : w32) : GoString :=
+  _root_.Perennial.internal.strconv.fmtInt (W64 (uint.Z c)) (W64 10)
+
+/-- **The trailer fields `WriteStatus` writes** for the code `c` and message `m`: after `:status: 200` and
+the stream's `content-type` when the header was not sent (a trailers-only response, `first`),
+`grpc-status` and `grpc-message` (`encodeGrpcMessage`). -/
+def srvTrailerFields (first : Bool) (csub : GoString) (c : w32) (m : GoString) :
+    List google_golang_org.grpc.headerField :=
+  (if first then srvHdrFields csub else []) ++
+  [google_golang_org.grpc.headerField.mk go!"grpc-status" (srvCodeStr c),
+   google_golang_org.grpc.headerField.mk go!"grpc-message" (grpcHdr.grpcMsgEnc m)]
+
 end defs
 
 end EtcdGrove
