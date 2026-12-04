@@ -6,6 +6,7 @@ linking module; nothing imports it.
 -/
 module
 
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbOwnFreezeReq
 public import Proof.go_etcd_io.etcd.client.v3.LeaseRequestCodec
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbLeaseGrantRequestCodecOkLinked
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbLeaseRevokeRequestCodecOkLinked
@@ -36,10 +37,10 @@ theorem pbLeaseGrantRequestU_codecOkE : (pbLeaseGrantRequestU (GF := GF)).CodecO
     pbLeaseGrantRequestU_codecAt
 
 /-- **The lease-revoke request model, restated, is protobuf's codec** (given the instance's freeze law). -/
-theorem pbLeaseRevokeRequestU_codecOkE (hfz : leaseRevokeReqFreezeLaw (GF := GF)) :
+theorem pbLeaseRevokeRequestU_codecOkE :
     (pbLeaseRevokeRequestU (GF := GF)).CodecOkE leaseRevokeReqEncU :=
   ProtoMsg.codecOkE_of pbLeaseRevokeReqC_codecOk_linked pbLeaseRevokeReqC_ownedOk_linked
-    (pbLeaseRevokeRequestU_codecAt hfz)
+    (pbLeaseRevokeRequestU_codecAt (fun l c => leaseRevokeReqOwnC_freeze l c ⊤))
 
 /-- **The lease time-to-live request model, restated, is protobuf's codec.** -/
 theorem pbLeaseTimeToLiveRequestU_codecOkE :
@@ -48,10 +49,10 @@ theorem pbLeaseTimeToLiveRequestU_codecOkE :
     pbLeaseTimeToLiveRequestU_codecAt
 
 /-- **The lease-list request model, restated, is protobuf's codec** (given the instance's freeze law). -/
-theorem pbLeaseLeasesRequestU_codecOkE (hfz : leaseLeasesReqFreezeLaw (GF := GF)) :
+theorem pbLeaseLeasesRequestU_codecOkE :
     (pbLeaseLeasesRequestU (GF := GF)).CodecOkE leaseLeasesReqEncU :=
   ProtoMsg.codecOkE_of pbLeaseLeasesReqC_codecOk_linked pbLeaseLeasesReqC_ownedOk_linked
-    (pbLeaseLeasesRequestU_codecAt hfz)
+    (pbLeaseLeasesRequestU_codecAt (fun l c => leaseLeasesReqOwnC_freeze l c ⊤))
 
 end linked
 

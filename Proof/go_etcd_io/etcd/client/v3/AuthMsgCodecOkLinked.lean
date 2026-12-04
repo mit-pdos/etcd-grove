@@ -7,6 +7,7 @@ for the frozen requests' freeze laws (#37's, to come; `Authenticate`'s reply tak
 -/
 module
 
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbOwnFreezeReq
 public import Proof.go_etcd_io.etcd.client.v3.AuthMsgCodec
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthEnableRequestCodecOkLinked
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthUserGrantRoleRequestCodecOkLinked
@@ -37,20 +38,20 @@ variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 variable [pb_sem : go_etcd_io.etcd.api.v3.etcdserverpb.Assumptions]
 variable [models_lab.pbcodec.Assumptions]
 
-theorem pbAuthEnableRequestU_codecOkE (hfz : authEnableReqFreezeLaw (GF := GF)) :
+theorem pbAuthEnableRequestU_codecOkE :
     (pbAuthEnableRequestU (GF := GF)).CodecOkE authEnableReqEncU :=
   ProtoMsg.codecOkE_of pbAuthEnableReqC_codecOk_linked pbAuthEnableReqC_ownedOk_linked
-    (pbAuthEnableRequestU_codecAt hfz)
+    (pbAuthEnableRequestU_codecAt (fun l c => authEnableReqOwnC_freeze l c ⊤))
 
-theorem pbAuthUserGrantRoleRequestU_codecOkE (hfz : authUserGrantRoleReqFreezeLaw (GF := GF)) :
+theorem pbAuthUserGrantRoleRequestU_codecOkE :
     (pbAuthUserGrantRoleRequestU (GF := GF)).CodecOkE authUserGrantRoleReqEncU :=
   ProtoMsg.codecOkE_of pbAuthUserGrantRoleReqC_codecOk_linked pbAuthUserGrantRoleReqC_ownedOk_linked
-    (pbAuthUserGrantRoleRequestU_codecAt hfz)
+    (pbAuthUserGrantRoleRequestU_codecAt (fun l c => authUserGrantRoleReqOwnC_freeze l c ⊤))
 
-theorem pbAuthRoleAddRequestU_codecOkE (hfz : authRoleAddReqFreezeLaw (GF := GF)) :
+theorem pbAuthRoleAddRequestU_codecOkE :
     (pbAuthRoleAddRequestU (GF := GF)).CodecOkE authRoleAddReqEncU :=
   ProtoMsg.codecOkE_of pbAuthRoleAddReqC_codecOk_linked pbAuthRoleAddReqC_ownedOk_linked
-    (pbAuthRoleAddRequestU_codecAt hfz)
+    (pbAuthRoleAddRequestU_codecAt (fun l c => authRoleAddReqOwnC_freeze l c ⊤))
 
 theorem pbAuthenticateRequestU_codecOkE :
     (pbAuthenticateRequestU (GF := GF)).CodecOkE authenticateReqEncU :=
