@@ -451,7 +451,8 @@ theorem memberFirstCrash_split (C : etcd_dist.MemberCl)
     subst hL hL'
     letI hG : HeapGS .hasLC GF := ⟨G, ⟨fl, lc', ev, nh, gs, th, cr⟩⟩
     iintro Hk Hlc #Hcr Hrest Hic #Hosi
-    iunfold memberKeepFC memberKeepFOf at Hk
+    iunfold memberKeepFC at Hk
+    iunfold memberKeepFOf at Hk
     icases Hk with ⟨#Hcf, Hlc2, %r, %γd, %Sr, %kr, %ph, %hph, %hkr, Hk⟩
     cases ph with
     | first n s e =>
