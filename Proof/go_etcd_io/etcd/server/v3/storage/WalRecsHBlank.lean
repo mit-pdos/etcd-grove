@@ -65,6 +65,19 @@ theorem walHistH_crash_blank (h : WalH GF) (W' : WalFs.WalGS GF) :
     refine ⟨hI0, ?_, hm, hsz⟩
     subst hI0
     simpa using hk
+/-- (B4 S17, 2026-12-04) **An opened WAL's entry is durable** (`walHistH`'s `walNamed`, persistent). -/
+theorem walHistH_named (h : WalH GF) (Hs : WalHist) (sized : Bool) :
+    letI := h.ext; letI := h.semOk; letI := h.has
+    walHistH h Hs sized ⊢ walHistH h Hs sized ∗ WalFs.walNamed (W := h.W) h.dir h.γ.inc := by
+  letI := h.ext; letI := h.semOk; letI := h.has
+  unfold walHistH
+  iintro ⟨%d, Hd, Ha, #Hn, %hf⟩
+  isplitl [Hd Ha]
+  · iexists d
+    iframe Hd Ha Hn
+    ipureintro; exact hf
+  iexact Hn
+
 end blank
 
 end EtcdGrove

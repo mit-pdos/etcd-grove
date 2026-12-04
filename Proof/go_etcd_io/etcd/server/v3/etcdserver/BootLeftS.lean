@@ -222,7 +222,8 @@ def dataAreaLeftA0 (a : WalA GF) (d : GoString) (blank : Bool) : IProp GF :=
 def memberAreasLeft0 (d : GoString) : IProp GF :=
   iprop(∃ a : WalA GF,
     (walAreaFreshA a (srvWalDirOf d) ∗ dataAreaLeftA0 a d false) ∨
-    (walAreaBlankA a (srvWalDirOf d) ∗ dataAreaLeftA0 a d true))
+    (walAreaBlankA a (srvWalDirOf d) ∗ dataAreaLeftA0 a d true) ∨
+    (walAreaUnnamedA a (srvWalDirOf d) ∗ dataAreaLeftA0 a d false))
 
 /-- **`wal.bootResLeftD`, the data directory's claims settled** (B4 S10; what `memberFirstL` carries). -/
 def wal.bootResLeftD0 (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : IProp GF :=
@@ -257,13 +258,16 @@ theorem dataAreaLeftA0_A (a : WalA GF) (d : GoString) (blank : Bool) :
 theorem wal.bootResLeftD0_D (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) :
     wal.bootResLeftD0 (GF := GF) cfg ⊢ wal.bootResLeftD cfg := by
   unfold wal.bootResLeftD0 wal.bootResLeftD memberAreasLeft0 memberAreasLeft
-  iintro ⟨%hw, %a, (⟨Hf, Hd⟩ | ⟨Hf, Hd⟩)⟩
+  iintro ⟨%hw, %a, (⟨Hf, Hd⟩ | ⟨Hf, Hd⟩ | ⟨Hf, Hd⟩)⟩
   · isplitr
     · ipureintro; exact hw
     iexists a; ileft; iframe Hf; iapply dataAreaLeftA0_A $$ Hd
   · isplitr
     · ipureintro; exact hw
     iexists a; iright; ileft; iframe Hf; iapply dataAreaLeftA0_A $$ Hd
+  · isplitr
+    · ipureintro; exact hw
+    iexists a; iright; iright; iframe Hf; iapply dataAreaLeftA0_A $$ Hd
 
 theorem memberAreasFresh0_fresh (d : GoString) : memberAreasFresh0 (GF := GF) d ⊢ memberAreasFresh d := by
   unfold memberAreasFresh0 memberAreasFresh

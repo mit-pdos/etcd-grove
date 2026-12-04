@@ -40,16 +40,19 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **F0's WAL half** (B4 S15; B4 S16: one blank case, `walNoSaveD`): from the crash view to the new generation's
 WAL names `W'` and the slot's WAL row `walNoSaveF h blank`, the new generation's WAL directory `h.dir` at
-incarnation `0`: no WAL; or, at `blank = true`, a WAL `Create` wrote with nothing saved to it (the empty history,
-nothing purged, a server's metadata, sized), from either arm of the row. -/
+incarnation `0`: no WAL; or a WAL `Create` wrote with nothing saved to it (the empty history, nothing purged, a
+server's metadata, sized), from either arm of the row, and (B4 S17, WN-1 Q4) either `blank = true` with the old
+generation's `walNamed` of the WAL (case (B)'s source: `walCrash` keeps `named`), or `blank = false` (the row's unnamed
+arm: case (C)). -/
 theorem memberFirst_walCrash (h : WalH GF) (W' : WalFs.WalGS GF) (blank : Bool) :
     letI := h.ext; letI := h.semOk; letI := h.has
     WalFs.walCrashWal h.W W' ∗ walNoSaveF h blank ⊢
       WalFs.walAbsentI (W := W') h.dir 0 ∨
-      (⌜blank = true⌝ ∗ ∃ d' : WalDur, WalFs.walDiskAtI (W := W') h.dir 0 d' ∗ ⌜walNoSaveD d'⌝) := by
+      (∃ d' : WalDur, WalFs.walDiskAtI (W := W') h.dir 0 d' ∗ ⌜walNoSaveD d'⌝ ∗
+        ((⌜blank = true⌝ ∗ ∃ i : Nat, WalFs.walNamed (W := h.W) h.dir i) ∨ ⌜blank = false⌝)) := by
   letI := h.ext; letI := h.semOk; letI := h.has
   unfold walNoSaveF
-  iintro ⟨Hcs, (⟨%i, %o, Hd, %ho⟩ | ⟨Hh, %hb⟩)⟩
+  iintro ⟨Hcs, (⟨%i, %o, Hd, %ho, Hb⟩ | ⟨Hh, %hb⟩)⟩
   · cases o with
     | none =>
       have e1 : WalFs.walDirIsI (W := h.W) h.dir i none = WalFs.walAbsentI (W := h.W) h.dir i := rfl
@@ -57,7 +60,7 @@ theorem memberFirst_walCrash (h : WalH GF) (W' : WalFs.WalGS GF) (blank : Bool) 
       icases WalFs.walAbsent_crash_keep h.W W' h.dir i $$ Hcs Hd with ⟨-, Ha⟩
       ileft; iexact Ha
     | some d =>
-      obtain ⟨hd, hb⟩ := ho d rfl
+      have hd := ho d rfl
       have e1 : WalFs.walDirIsI (W := h.W) h.dir i (some d) = WalFs.walDiskAtI (W := h.W) h.dir i d := rfl
       irevert Hd; rw [e1]; iintro Hd
       have hbl : WalFs.walBlank (d.H.map WalOpG.toM) := by
@@ -66,30 +69,40 @@ theorem memberFirst_walCrash (h : WalH GF) (W' : WalFs.WalGS GF) (blank : Bool) 
         ⟨-, (⟨Ha, -⟩ | ⟨%I, %k, ⟨%hI, -, %hk⟩, Hd'⟩)⟩
       · ileft; iexact Ha
       · iright
-        isplitr
-        · ipureintro; exact hb
         iexists _
         iframe Hd'
-        ipureintro
-        have hI0 : I = [] := by
-          have hl := walImg_length_le hI
-          rw [hd.1] at hl
-          exact List.eq_nil_of_length_eq_zero (Nat.le_zero.1 hl)
-        subst hI0
-        refine ⟨rfl, ?_, hd.2.2.1, hd.2.2.2⟩
-        simpa using hk
+        isplitr
+        · ipureintro
+          have hI0 : I = [] := by
+            have hl := walImg_length_le hI
+            rw [hd.1] at hl
+            exact List.eq_nil_of_length_eq_zero (Nat.le_zero.1 hl)
+          subst hI0
+          refine ⟨rfl, ?_, hd.2.2.1, hd.2.2.2⟩
+          simpa using hk
+        icases Hb with (%hn | ⟨%hb, #Hn⟩ | %hb)
+        · cases hn
+        · ileft
+          isplitr
+          · ipureintro; exact hb
+          iexists i; iexact Hn
+        · iright; ipureintro; exact hb
   · obtain ⟨hb, hmd⟩ := hb
+    icases walHistH_named h [] true $$ Hh with ⟨Hh, #Hn⟩
     icases walHistH_crash_blank h W' $$ [Hcs Hh] with ⟨-, (Ha | ⟨%d', Hd, %hd⟩)⟩
     · iframe Hcs Hh
     · ileft; iexact Ha
     · iright
-      isplitr
-      · ipureintro; exact hb
       iexists d'
       iframe Hd
-      ipureintro
-      obtain ⟨id, cid, hm⟩ := hmd
-      exact ⟨hd.1, hd.2.1, ⟨id, cid, hd.2.2.1.trans hm⟩, hd.2.2.2⟩
+      isplitr
+      · ipureintro
+        obtain ⟨id, cid, hm⟩ := hmd
+        exact ⟨hd.1, hd.2.1, ⟨id, cid, hd.2.2.1.trans hm⟩, hd.2.2.2⟩
+      ileft
+      isplitr
+      · ipureintro; exact hb
+      iexists h.γ.inc; iexact Hn
 
 end walCrash
 
@@ -137,7 +150,9 @@ nothing produces such a wand (WT-1, `/shared/tmp/coord-03/wt1-nottorn.md`); to b
 "clean incarnation" ghost minted at the crash boot for a WAL with nothing written past `Create`'s frames, after the
 WAL stuck-handle unit. Route (1) also strengthens the row with the clean ghost, so this statement's premises may grow
 then. Stated over the slot's row, not over any blank WAL at a new generation: a WAL whose durable history is empty
-may still be torn (WT-1's attack: unsynced `Save`s cut by a crash). -/
+may still be torn (WT-1's attack: unsynced `Save`s cut by a crash). (B4 S17, 2026-12-04, WN-1 Q4) Over the row's
+three arms (no WAL; a named blank WAL at `blank = true`; a blank WAL, named or not, at `blank = false`), so its
+statement covers case (C)'s unnamed WAL as well: the wand is about the incarnation, not about its name. -/
 abbrev walNotTornBoot.law : Prop :=
   ∀ (h : WalH GF) (W' : WalFs.WalGS GF) (blank : Bool),
     letI := h.ext; letI := h.semOk; letI := h.has
@@ -197,6 +212,30 @@ theorem walAreaBlankA_intro (a : WalA GF) (dir : GoString) (d : WalDur)
   iunfold walFilesR
   iexists 0, d
   iframe Hd Hn Hu Hc Ht
+  ipureintro; exact ⟨hf, hc⟩
+
+/-- (B4 S17, 2026-12-04) **The WAL area holding a blank WAL whose name may not be durable, from its pieces** (case
+(C) at the new generation): `walAreaBlankA_intro` without `walNamed`. -/
+theorem walAreaUnnamedA_intro (a : WalA GF) (dir : GoString) (d : WalDur)
+    (hp : a.dir = dir ∧ WalFs.InArea a.r a.dir go!"wal" ∧ cleanAbsPath a.r ∧ a.Sio.path a.dir)
+    (hd : walNoSaveD d) :
+    letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+    iprop(WalFs.walAreaOk walCodec walSrvMr a.R a.jr a.r ∗ WalFs.dirDurable a.r ∗
+      Fs.osPathS a.R a.r (DFrac.own 1) a.jr ∗ WalFs.walAreaRes a.jr ∗
+      Fs.osCallPerm (Fs.callKey a.R a.r) (1 : Qp).half ∗ WalFs.walCrashTok ∗
+      WalFs.walDiskAtI a.dir 0 d ∗ WalFs.walUnlockedTok ∗
+      Fs.osCallPerm (Fs.callKey a.R a.dir) (1 : Qp).half ∗ □ (WalFs.walTornI a.dir 0 -∗ False)) ⊢
+    walAreaUnnamedA a dir := by
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  obtain ⟨id, cid, hf, hc⟩ := walFilesFactsC_noSave hd
+  iintro ⟨Hok, Hdur, Hp, Hres, Hcp, Hct, Hd, Hu, Hc, #Ht⟩
+  iunfold walAreaUnnamedA
+  isplitr [Hok Hdur Hp Hres Hcp Hct Hd Hu Hc]
+  · ipureintro; exact hp
+  isplitl [Hok Hdur Hp Hres Hcp Hct]
+  · iframe Hok Hdur Hp Hres Hcp Hct
+  iexists id, cid, 0, d
+  iframe Hd Hu Hc Ht
   ipureintro; exact ⟨hf, hc⟩
 
 end areaIntro

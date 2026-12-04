@@ -197,7 +197,8 @@ with the data row): `wal.bootResLeftD0 cfg` is the law's `wal.bootResLeftK cfg` 
 the WAL area's instances with half of each claim, but the area's crash token) and the slot's rows: the area's keep
 `srvWalKeep h` (`walInv` and `osSharedInv` out of the persistent `walAreaOk`, and the crash token), at an open-WAL
 witness `h` over the area whose other names are arbitrary, the no-save row (`walNoSaveF h blank`) and the data row
-(`dataKeepF h dd blank`: the other halves, at the bound `0`), `blank` false in case (A), true in case (B). -/
+(`dataKeepF h dd blank`: the other halves, at the bound `0`), `blank` false in case (A), true in case (B) (B4 S17: the
+row's WAL named, `walNamed`), false in case (C) (B4 S17: the row's unnamed arm, `walAreaUnnamedK`). -/
 theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (E : CoPset) :
     wal.bootResLeftD0 (GF := GF) cfg ⊢ |={E}=>
       wal.bootResLeftK cfg ∗
@@ -207,7 +208,7 @@ theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
   iunfold wal.bootResLeftD0 at Hb
   icases Hb with ⟨%hw, Ha⟩
   iunfold memberAreasLeft0 at Ha
-  icases Ha with ⟨%a, (⟨Hf, Hd⟩ | ⟨Hf, Hd⟩)⟩
+  icases Ha with ⟨%a, (⟨Hf, Hd⟩ | ⟨Hf, Hd⟩ | ⟨Hf, Hd⟩)⟩
   · -- (A) the WAL area fresh
     iunfold walAreaFreshA at Hf
     icases Hf with ⟨%hf, #Hok, Hdur, Hp, Hres, Hcp, Hut, Hct, Hab⟩
@@ -256,7 +257,9 @@ theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
           iexists M, I
           iframe HM HI
           ipureintro; exact ⟨hM, rfl⟩
-        ipureintro; intro d hd; cases hd
+        isplitr
+        · ipureintro; intro d hd; cases hd
+        ileft; ipureintro; rfl
       · -- (B4 S10) the data row: the other halves, settled, at the bound `0`
         iunfold dataKeepF
         iexists jd, nh, ms, 0
@@ -265,7 +268,7 @@ theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
   · -- (B) the WAL area holding a blank WAL
     iunfold walAreaBlankA at Hf
     icases Hf with ⟨%hf, ⟨#Hok, Hdur, Hp, Hres, Hcp, Hct⟩, %wid, %wcid, Hfl⟩
-    icases walFilesR_splitK a wid wcid walFresh [] $$ Hfl with ⟨Hfl, %wi, %wd, Hwd, %hwd⟩
+    icases walFilesR_splitK a wid wcid walFresh [] $$ Hfl with ⟨Hfl, %wi, %wd, Hwd, #Hwn, %hwd⟩
     iunfold dataAreaLeftA0 at Hd
     icases Hd with ⟨%jd, %nh, %hd, Hd⟩
     letI := a.ext; letI := a.semOk; letI := a.has
@@ -307,15 +310,82 @@ theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
         iexists wi, some wd
         isplitl [Hwd]
         · iunfold WalFs.walDiskAtI at Hwd; iexact Hwd
-        ipureintro
-        intro d hd
-        cases hd
-        have h0 : wd.H = [] := by
-          have := hwd.1.1
-          unfold walSrvHist at this
-          simpa using this
-        exact ⟨⟨h0, hwd.2, ⟨wid, wcid, hwd.1.2.2.2.2.2.1⟩, hwd.1.2.2.2.2.2.2.1⟩, rfl⟩
+        isplitr
+        · ipureintro
+          intro d hd
+          cases hd
+          have h0 : wd.H = [] := by
+            have := hwd.1.1
+            unfold walSrvHist at this
+            simpa using this
+          exact ⟨h0, hwd.2, ⟨wid, wcid, hwd.1.2.2.2.2.2.1⟩, hwd.1.2.2.2.2.2.2.1⟩
+        iright; ileft
+        isplitr
+        · ipureintro; rfl
+        iexact Hwn
       · -- (B4 S10) the data row: the other halves, settled, at the bound `0`
+        iunfold dataKeepF
+        iexists jd, nh, ms, 0
+        iframe Hdn2 Hms Hc0 Hrow
+        ipureintro; exact ⟨hd.1, hd.2.1, hd.2.2.1, hd.2.2.2.1, hms⟩
+  · -- (C) (B4 S17) the WAL area holding a blank WAL whose name may not be durable
+    iunfold walAreaUnnamedA at Hf
+    icases Hf with ⟨%hf, ⟨#Hok, Hdur, Hp, Hres, Hcp, Hct⟩, %wid, %wcid, %wi, %wd, Hwd, Hu, Hc, %hwd, #Ht⟩
+    iunfold dataAreaLeftA0 at Hd
+    icases Hd with ⟨%jd, %nh, %hd, Hd⟩
+    letI := a.ext; letI := a.semOk; letI := a.has
+    icases Hd with ⟨#Hosi, #Hsh, #Habv, Hdp, Hdcp, Hdn, Hdl⟩
+    icases osNames_halves jd _ nh $$ Hdn with ⟨Hdn1, Hdn2⟩
+    imod dataLeft0_splitK jd nh false hd.2.2.2.2 E $$ Hdl with ⟨Hdl, %ms, %hms, Hms, Hrow⟩
+    imod Fs.osCommitLb_zero (GF := GF) (L := hG.goose_localGS) with Hc0
+    imodintro
+    iunfold wal.bootResLeftK
+    isplitr [Hct Hwd Hdn2 Hms Hc0 Hrow]
+    · isplitr
+      · ipureintro; exact hw
+      iright; iright
+      isplitr [Hdp Hdcp Hdn1 Hdl]
+      · iunfold walAreaUnnamedK
+        iexists a
+        iframe Hok Hdur Hp Hres Hcp
+        isplitr [Hu Hc]
+        · ipureintro; exact hf
+        iexists wid, wcid, wi, wd
+        iframe Hu Hc Ht
+        ipureintro; exact hwd
+      · iunfold dataAreaLeftK
+        iexists a.ext, a.semOk, a.has, a.R, jd, nh
+        iframe Hosi Hsh Habv Hdp Hdcp Hdn1 Hdl
+        ipureintro; exact ⟨hd.2.2.1, hd.2.2.2.1⟩
+    · iexists (WalH.mk a inferInstance default ⟨default, default, 0⟩ [] default : WalH GF), false
+      isplitr
+      · ipureintro; exact hf.1
+      isplitl [Hct]
+      · iunfold srvWalKeep
+        letI := a.W
+        iunfold WalFs.walAreaOk at Hok
+        icases Hok with ⟨#Hwi, -, #Hsh', -⟩
+        iframe Hwi Hct Hsh'
+      isplitl [Hwd]
+      · -- the slot's no-save row, its unnamed arm: the blank WAL's disk fragment at `blank = false`
+        letI := a.W
+        iunfold walNoSaveF
+        ileft
+        iexists wi, some wd
+        isplitl [Hwd]
+        · iunfold WalFs.walDiskAtI at Hwd; iexact Hwd
+        isplitr
+        · ipureintro
+          intro d hd
+          cases hd
+          have h0 : wd.H = [] := by
+            have := hwd.1.1
+            unfold walSrvHist at this
+            simpa using this
+          exact ⟨h0, hwd.2, ⟨wid, wcid, hwd.1.2.2.2.2.2.1⟩, hwd.1.2.2.2.2.2.2.1⟩
+        iright; iright
+        ipureintro; rfl
+      · -- the data row: the other halves, settled, at the bound `0`
         iunfold dataKeepF
         iexists jd, nh, ms, 0
         iframe Hdn2 Hms Hc0 Hrow

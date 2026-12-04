@@ -126,11 +126,16 @@ durability with the slot's phase). The crash law reads the next generation's WAL
 `blank`, which the data row (`dataKeepF`) shares: true whenever a WAL may be in the directory, so that the data
 directory then holds a blank start's leftovers (`dataLeft _ true`). (B4 S16, 2026-12-04, gap 2) A WAL in the
 directory is one `Create` wrote with nothing saved (`walNoSaveD`, in place of `walBlank`), and the opened WAL's
-metadata a server's (`walMetaEnc`), so that the crash law finds `walAreaBlankA`'s facts. -/
+metadata a server's (`walMetaEnc`), so that the crash law finds `walAreaBlankA`'s facts. (B4 S17, 2026-12-04,
+WN-1 Q4) A WAL in the directory with `blank = true` is named (`walNamed`, the source of case (B)'s after a crash:
+`walCrash` keeps `named`); with `blank = false` (the unnamed arm: `Create` between its rename and its success, or its
+error-after-rename arm) it need not be, and the crash law finds case (C)'s `walAreaUnnamedA`: the data row's `blank`
+flips at `Create`'s success, not at its rename. -/
 def walNoSaveF (h : WalH GF) (blank : Bool) : IProp GF :=
   letI := h.ext; letI := h.semOk; letI := h.has
   iprop((∃ (i : Nat) (o : Option WalDur), WalFs.walDirIsI (W := h.W) h.dir i o ∗
-      ⌜∀ d, o = some d → walNoSaveD d ∧ blank = true⌝) ∨
+      ⌜∀ d, o = some d → walNoSaveD d⌝ ∗
+      (⌜o = none⌝ ∨ (⌜blank = true⌝ ∗ WalFs.walNamed (W := h.W) h.dir i) ∨ ⌜blank = false⌝)) ∨
     (walHistH h [] true ∗ ⌜blank = true ∧ ∃ id cid : w64, h.md = walMetaEnc id cid⌝))
 
 /-- (B4 S9, 2026-12-04, `notes/etcd-crash-b4.md` §7 option (b)) **The data directory's claims below the directory

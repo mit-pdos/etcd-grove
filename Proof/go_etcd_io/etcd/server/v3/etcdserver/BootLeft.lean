@@ -155,15 +155,16 @@ def walFilesRK (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist) :
 /-- **`walFilesR` is `walFilesRK` and the disk fragment** (B4 S4), at the same incarnation and durable state. -/
 theorem walFilesR_splitK (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist) :
     walFilesR a id cid σ Hs ⊢ walFilesRK a id cid σ Hs ∗
-      ∃ (i : Nat) (d : WalDur), WalFs.walDiskAtI (W := a.W) a.dir i d ∗ ⌜walFilesFactsC id cid σ Hs d ∧ d.cut = 0⌝ := by
+      ∃ (i : Nat) (d : WalDur), WalFs.walDiskAtI (W := a.W) a.dir i d ∗ WalFs.walNamed (W := a.W) a.dir i ∗
+        ⌜walFilesFactsC id cid σ Hs d ∧ d.cut = 0⌝ := by
   unfold walFilesR walFilesRK
-  iintro ⟨%i, %d, Hd, Hn, Hu, Hc, %hf, #Ht⟩
+  iintro ⟨%i, %d, Hd, #Hn, Hu, Hc, %hf, #Ht⟩
   isplitr [Hd]
   · iexists i, d
     iframe Hn Hu Hc Ht
     ipureintro; exact hf
   · iexists i, d
-    iframe Hd
+    iframe Hd Hn
     ipureintro; exact hf
 
 /-- **The WAL area holding a blank WAL, without its crash token and disk fragment** (B4 S3,
@@ -177,6 +178,20 @@ def walAreaBlankK (dir : GoString) : IProp GF :=
       Fs.osPathS a.R a.r (DFrac.own 1) a.jr ∗ WalFs.walAreaRes a.jr ∗
       Fs.osCallPerm (Fs.callKey a.R a.r) (1 : Qp).half)) ∗
     ∃ (id cid : w64), walFilesRK a id cid walFresh [])
+
+/-- **The WAL area holding a blank WAL whose name may not be durable, without its crash token and disk fragment** (B4
+S17, 2026-12-04, WN-1 Q4): `walAreaBlankK` with `walFilesRK`'s parts but `walNamed` (as `walAreaUnnamedA` is
+`walAreaBlankA`'s), the keep slot's form of case (C). -/
+def walAreaUnnamedK (dir : GoString) : IProp GF :=
+  iprop(∃ a : WalA GF, ⌜a.dir = dir ∧ WalFs.InArea a.r a.dir go!"wal" ∧ cleanAbsPath a.r ∧ a.Sio.path a.dir⌝ ∗
+    (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+     iprop(WalFs.walAreaOk walCodec walSrvMr a.R a.jr a.r ∗ WalFs.dirDurable a.r ∗
+      Fs.osPathS a.R a.r (DFrac.own 1) a.jr ∗ WalFs.walAreaRes a.jr ∗
+      Fs.osCallPerm (Fs.callKey a.R a.r) (1 : Qp).half)) ∗
+    ∃ (id cid : w64),
+      (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+       iprop(∃ (i : Nat) (d : WalDur), WalFs.walUnlockedTok ∗ Fs.osCallPerm (Fs.callKey a.R a.dir) (1 : Qp).half ∗
+        ⌜walFilesFactsC id cid walFresh [] d ∧ d.cut = 0⌝ ∗ □ (WalFs.walTornI a.dir i -∗ False))))
 
 /-- **The data directory `d` with a first start's leftovers, at instances and roots of its own** (B4 S3,
 `notes/etcd-crash-b4-trusted.md` §2.2): `dataAreaFresh` with `dataLeft h blank` in place of "no name" (the keep
