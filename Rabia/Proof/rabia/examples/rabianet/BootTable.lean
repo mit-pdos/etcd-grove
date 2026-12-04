@@ -365,7 +365,7 @@ theorem wf_rabia_internal_tcp {G : GoString → IProp GF} (h : BootG G) :
 
 theorem wf_encoding_json {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.encoding.json G :=
-  And.intro h.e_encoding_json ⟨wf_sync h, wf_io h, True.intro⟩
+  And.intro h.e_encoding_json ⟨wf_reflect h, wf_sync h, wf_io h, True.intro⟩
 
 theorem wf_path_filepath {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.path.filepath G :=
@@ -720,7 +720,7 @@ theorem wfO_rabia_internal_tcp {G : GoString → IProp GF} (h : BootG G) (S : Li
 theorem wfO_encoding_json {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.encoding.json (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.encoding.json ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_encoding_json) ⟨wfO_sync h S hS, wfO_io h S hS, True.intro⟩
+    h.e_encoding_json) ⟨wfO_reflect h S hS, wfO_sync h S hS, wfO_io h S hS, True.intro⟩
 
 theorem wfO_path_filepath {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.path.filepath (gOff S G) :=
