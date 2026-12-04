@@ -35,7 +35,7 @@ func handle(w http.ResponseWriter, r *http.Request) {
 	}
 	if p[3] != 0xAA {
 		go func() { panic("claim: maxBytesReader left p[3] unchanged") }()
-		select {} // the forked panic kills the process
+		<-make(chan struct{}) // block: the forked panic kills the process
 	}
 	w.WriteHeader(200)
 }
