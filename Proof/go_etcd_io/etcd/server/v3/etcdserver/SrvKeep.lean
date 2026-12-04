@@ -121,6 +121,62 @@ def walNoSaveF (h : WalH GF) : IProp GF :=
   iprop((∃ (i : Nat) (o : Option WalDur), WalFs.walDirIsI (W := h.W) h.dir i o ∗
       ⌜∀ d, o = some d → WalFs.walBlank (d.H.map WalOpG.toM)⌝) ∨ walHistH h [] true)
 
+/-- (B4 S9, 2026-12-04, `notes/etcd-crash-b4.md` §7 option (b)) **The data directory's claims below the directory
+`jd`**: the member directory `jm`'s claim and, below it, the snapshot directory `js`'s, each once the first start made
+the directory (a claim on a directory's names exists from its `Mkdir` on). -/
+abbrev DataSub := Option (Ino × NamesH × Option (Ino × NamesH))
+
+/-- The histories of the data directory's claims (`jd`'s, then those of `DataSub`). -/
+def dataHs (hd : NamesH) : DataSub → List NamesH
+  | none => [hd]
+  | some (_, hm, none) => [hd, hm]
+  | some (_, hm, some (_, hs)) => [hd, hm, hs]
+
+/-- The probe name `.touch` of a directory, as the entries `v` have it: nothing, or a regular file. -/
+def touchP (v : GoString → Option Node) : Prop :=
+  v go!".touch" = none ∨ ∃ i, v go!".touch" = some (.file i)
+
+/-- (B4 S9) **A first start's leftovers' names in the data directory, as a crash keeping the entries `K` of the claims'
+histories finds them** (`dataLeft`'s, `memberLeft`'s and `snapLeft`'s name shapes, at `valAfter K`): only `.touch`
+(nothing or a file) and `member`; `member` absent only when `blank` is false, else the directory `jm`, whose names
+are only `.touch` and `snap`; `snap` absent only when `blank` is false, else the directory `js`, whose names are only
+`.touch` and `db` (nothing or a file), and none a directory. -/
+def dataLeftP (jd : Ino) (hd : NamesH) (ms : DataSub) (blank : Bool) (K : Nat → Prop) : Prop :=
+  (∀ b, (hd.valAfter jd K b).isSome → b ∈ [go!".touch", go!"member"]) ∧ touchP (hd.valAfter jd K) ∧
+  ((hd.valAfter jd K go!"member" = none ∧ blank = false) ∨
+   ∃ jm hm ss, ms = some (jm, hm, ss) ∧ hd.valAfter jd K go!"member" = some (.dir jm) ∧
+    (∀ b, (hm.valAfter jm K b).isSome → b ∈ [go!".touch", go!"snap"]) ∧ touchP (hm.valAfter jm K) ∧
+    ((hm.valAfter jm K go!"snap" = none ∧ blank = false) ∨
+     ∃ js hs, ss = some (js, hs) ∧ hm.valAfter jm K go!"snap" = some (.dir js) ∧
+      (∀ b, (hs.valAfter js K b).isSome → b ∈ [go!".touch", go!"db"]) ∧ touchP (hs.valAfter js K) ∧
+      (hs.valAfter js K go!"db" = none ∨ ∃ i, hs.valAfter js K go!"db" = some (.file i)) ∧
+      ∀ b J', (NameSet.except snap.snapDirNames).Mem b → hs.valAfter js K b ≠ some (.dir J')))
+
+/-- (B4 S9) **The data directory's claims in a shape true at every crash point of their histories** (`dataLeftH`):
+every crash keeping the claims' entries below the committed bound `n` finds the names of a first start's leftovers
+(`dataLeftP`), so a crash at any prefix of the first start's steps leaves `dataLeft`'s names. -/
+def dataLeftH (jd : Ino) (hd : NamesH) (ms : DataSub) (n : Nat) (blank : Bool) : Prop :=
+  ∀ K : Nat → Prop, (∀ c ∈ dataHs hd ms, ∀ y e E, (y, e, E) ∈ c.ents → y < n → K y) → dataLeftP jd hd ms blank K
+
+/-- (B4 S9, §7 option (b)) **The data directory's row of a first start's slot** at the WAL area `h`'s instances and
+roots, for the data directory `dd`: `dd` a root `jd` of `h.R` other than the WAL area's, the whole claims on the
+names of `dd`, of `member` and of `member/snap` (once made), in a shape every crash keeping the entries below `n`
+leaves as a first start's leftovers (`dataLeftH`; `blank`: true once a WAL may be in the WAL directory, so the
+slot's `walNoSaveF` is to gain the flag), and `n` committed. The first start's steps that write the data directory
+(`bootstrap`) borrow the claims and put them back atomically. (B4 S9: defined, not yet in `srvKeepAt`'s `.first false`
+row: `srvKeepFirst_alloc` cannot establish `dataLeftH` from `wal.bootResLeftD`, `notes/etcd-crash-b4.md` §10.) -/
+def dataKeepF (h : WalH GF) (dd : GoString) (blank : Bool) : IProp GF :=
+  letI := h.ext; letI := h.semOk; letI := h.has
+  iprop(∃ (jd : Ino) (hd : NamesH) (ms : DataSub) (n : Nat),
+    ⌜(dd, jd) ∈ h.R ∧ dd ≠ h.r ∧ cleanAbsPath dd ∧ dd.length < 4096 ∧ dataLeftH jd hd ms n blank⌝ ∗
+    osNames jd (.except []) (DFrac.own 1) hd ∗
+    (match ms with
+     | none => iprop(True)
+     | some (jm, hm, none) => osNames jm (.except []) (DFrac.own 1) hm
+     | some (jm, hm, some (js, hs)) =>
+        iprop(osNames jm (.except []) (DFrac.own 1) hm ∗ osNames js (.except []) (DFrac.own 1) hs)) ∗
+    osCommitLb n)
+
 end durDefs
 
 /-! ## The run's names -/
