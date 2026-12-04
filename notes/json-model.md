@@ -64,8 +64,11 @@ methods of the real package exist only in `jsonmodel_forks.py`'s scratch module)
 ## Pending
 
 - **Merge `json-strdec/2026-12-04`** (T3a) into this branch.
-- **One `models/README.md` entry** for the combined change (the encoding/json row: the element
-  dispatch, `dispatch_elems_test.go`; the jsoncodec row: T3a's decoder).
+- **One `models/README.md` entry** for the combined change: the dispatch half's is written (the
+  json/ row: the reserved methods with `JSONModelScan`; the encoding/json row: the element dispatch,
+  the copy-back deviation "lift when Perennial's `Value.Addr` is modelled", `dispatch_elems_test.go`;
+  coordinator-E approved `JSONModelScan` and the deviation, #50 7406136486); the jsoncodec row's
+  T3a decoder comes with the merge.
 - **One `axiom` review** of the combined change (the model's new text, `JSONModelScan`, T3a's
   decoder), after the merge.
 - The Lean side, after the Perennial pin bump (below).

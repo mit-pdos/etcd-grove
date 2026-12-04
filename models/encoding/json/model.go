@@ -154,7 +154,8 @@ type modelElem interface {
 // Every other shape goes on as before (a codec, or stuck). Observably different from Go only as the
 // generated methods are (jsongen_core.py, WHERE THE CLAIM STOPS: error values), and for an element
 // T, the address the element is decoded at (an UnmarshalJSON method of T's closure that keeps its
-// receiver sees the copy's, not the slice's).
+// receiver sees the copy's, not the slice's): lift when Perennial's Value.Addr is modelled (decode
+// at sv.Index(i).Addr() in place).
 
 // elemCodec returns a new *T as a modelElem if *T has the generated methods.
 func elemCodec(t reflect.Type) (modelElem, bool) {
