@@ -565,8 +565,8 @@ theorem isRaftNodeIfc_of_isNode (E : RNEnv GF) (γ : RNNames GF) (s : Loc) (issu
         iexists ⟨max v.applied (srvLE γ.srv (d ++ ce)).length, v.membership⟩
         iframe Hcfg
         ipureintro
-        obtain ⟨Ho1, Ho3⟩ := Hok
-        refine ⟨Nat.max_le.2 ⟨Ho1, ?_⟩, Ho3⟩
+        obtain ⟨Ho1, Ho2, Ho3⟩ := Hok
+        refine ⟨Nat.max_le.2 ⟨Ho1, ?_⟩, Ho2, Ho3⟩
         simp only [List.nil_append] at Hlen ⊢; omega
       iapply nodeAppliedLb_mono γ.node.cl γ.key _ _ (by simp [srvLE]) $$ Hal
     · iexfalso
