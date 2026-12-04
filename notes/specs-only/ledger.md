@@ -15599,3 +15599,28 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Decision.** OK: coordinator-E, #50 7424510827, on condition of a fresh `axiom` review of the strengthened post
   (an addendum to `notes/axiom-review/member-readt-b3.md`, by a reviewer other than the author). Kept in its own
   commits on `recover-proof/2026-12-04`.
+
+## 2026-12-04 — `RaftCluster.Recover.spec` takes the cluster id read-only (recover-proof; decided, coordinator-E #50 7424945860)
+
+- **Spec** (trusted while the axiom `membership.RaftCluster.Recover.wp_proof` stands; then the statement its proof is
+  checked against). `membership.RaftCluster.Recover.spec` (`Spec/.../membership/RaftCluster__Recover.lean`); with it the
+  shared case of the hypothesis `Recover.specFolded` (`RaftCluster__RecoverFolded.lean`, `specFolded_shared`), and,
+  to discharge it, `EtcdServer.applySnapshot.specSnapM`'s precondition (`Spec/.../etcdserver/EtcdServer__applySnapshot.lean`)
+  and `applySnapshot_walk`'s (`SnapApplyWalk.lean`). SpecPlan: no counterpart of `Recover`.
+- **Defect.** Too weak a precondition: `Recover`'s member loop logs `zap.String("cluster-id", c.cid.String())` for each
+  member, and the members are never empty (the local member, the lock's `rcLocalIn`), but the precondition owns no
+  points-to of `c.cid` (not in `isRaftCluster`/`rcLockInv`, `clusterBeOn` or the logger clause): the body cannot be
+  proved from it. Sound as an axiom (a weaker precondition only makes the axiom claim more; Go's `cid` is written once,
+  by `SetID` at bootstrap, before the cluster is shared).
+- **Evidence.** `cluster.go:287-293` at the etcd pin (translated: `RaftCluster.Recover`'s body, `StructFieldRef
+  RaftCluster.ty go!"cid"` under `MethodResolve (PointerType ID) go!"String"`); `types.ID.String_ptr.spec`'s
+  precondition `p ↦{dq} id`.
+- **Change.** `Recover.spec`'s precondition gains `(∃ cid : w64, membership.clusterCid c cid)` (persistent) beside the
+  logger clause, as `Recover.specFolded`'s owned case already takes it; `specFolded`'s shared case the same (so
+  `specFolded_shared` stays a corollary). Discharged at `applySnapshot` from the apply thread's existing membership
+  resource (`InvApRes`'s `srvApRes`: `membership.rcCidAddr cl ↦□ cid`, no new predicate): `applySnapshot.specSnapM`'s
+  and `applySnapshot_walk`'s preconditions gain the same clause, which `applyAll`'s two `specSnapM` calls
+  (`ApplyAllSnap.lean`) give from `srvApRes`.
+- **Decision.** OK: coordinator-E, #50 7424945860, on condition that the entry comes first, `applySnapshot` takes the
+  fact from `InvApRes`'s `rcCidAddr` (no new predicate), and it lands together with `Recover.wp_proof` and the axiom's
+  retirement.
