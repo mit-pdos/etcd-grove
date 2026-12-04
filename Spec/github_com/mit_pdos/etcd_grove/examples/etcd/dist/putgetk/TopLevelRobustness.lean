@@ -104,9 +104,9 @@ def putgetK_safe.spec : Prop :=
     (Hm : ∀ i < peers.length, MemberFiles i (σs i)) (Hc : ClientFiles σc)
     (Hd : Net.DistDeploy (addrs peers clients) (system peers clients σs σc) g)
     -- initial-state assumption: `ETCD_VERIFY` unset or empty on every member (its value enables no check)
-    (HEnv : ∀ i < peers.length, (σs i).env go!"ETCD_VERIFY" = go!"")
+    (HEnv : ∀ i < peers.length, (extLocal Fs.fsExt (σs i).world).env go!"ETCD_VERIFY" = go!"")
     -- initial-state assumption: on every machine, the environment does not set `GRPC_BINARY_LOG_FILTER` (gRPC's binary logging off)
-    (Hbinlog : ∀ m ∈ system peers clients σs σc, m.2.env go!"GRPC_BINARY_LOG_FILTER" = go!"")
+    (Hbinlog : ∀ m ∈ system peers clients σs σc, (extLocal Fs.fsExt m.2.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
     -- the `fips140` GODEBUG setting unset or `off` (raft's `crypto/rand` initializer; `crypto/sha1`, the members' check)
     (Hfips : crypto.fips140.godebugFips140 = go!"" ∨
       crypto.fips140.godebugFips140 = go!"off"),

@@ -145,6 +145,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__snapshotIfN
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__start
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__waitAppliedIndex
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__waitLeader
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.HashKVResponse__JSONModelMarshalPtr
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseGrantRequest__GetTTL
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseRevokeRequest__GetID
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.Member__Clone
@@ -184,6 +185,7 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.TxnRequest__GetCompare
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.TxnRequest__GetFailure
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.TxnRequest__GetSuccess
 public import Proof.github_com.Masterminds.semver.v3.Version__String
+public import Proof.go_etcd_io.etcd.api.v3.version.Versions__JSONModelMarshalPtr
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.addFeatureGateMetrics
 public import Proof.go_opentelemetry_io.otel.attribute.Bool
 public import Proof.go_opentelemetry_io.otel.attribute.Int
@@ -301,6 +303,8 @@ public import Proof.errors.AsNoMatch
 public import Proof.errors.Is
 public import Proof.errors.IsCtxErr
 public import Proof.errors.IsStatusErr
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.allowMethod
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.serveVersion
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NewServer
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NewServerR
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootFsTouchData
@@ -322,6 +326,9 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.openWALFromSnapshot
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.recoverSnapshot
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.tickToDur
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest__String
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.jencA_HashKVResponse
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.jencA_ResponseHeader
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.jenc_P_ResponseHeader
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.exceedsRequestLimit
 public import Proof.path.filepath.Clean
 public import Proof.path.filepath.Dir
@@ -361,8 +368,10 @@ public import Proof.go_etcd_io.etcd.pkg.v3.ioutil.NewLimitedBufferReader
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.isPriorityRequest
 public import Proof.encoding.json.MarshalConfStatePtr
 public import Proof.encoding.json.MarshalConfigChangeContext
+public import Proof.encoding.json.MarshalHashKVResponsePtr
 public import Proof.encoding.json.MarshalMember
 public import Proof.encoding.json.MarshalMemberPtr
+public import Proof.encoding.json.MarshalVersionsPtr
 public import Proof.encoding.json.Unmarshal
 public import Proof.go_etcd_io.etcd.server.v3.lease.LeaseExpiredNotifier__Init
 public import Proof.go_etcd_io.etcd.server.v3.lease.LeaseExpiredNotifier__Len
@@ -683,6 +692,8 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.schema.authReadTx__UnsafeR
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.authReadTx__UnsafeReadAuthRevision
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.leaseIDToBytes
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.localBinaryVersion
+public import Proof.go_etcd_io.etcd.server.v3.storage.schema.membershipBackend__ClusterVersionFromBackend
+public import Proof.go_etcd_io.etcd.server.v3.storage.schema.membershipBackend__DowngradeInfoFromBackend
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.membershipBackend__MustCreateBackendBuckets
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.membershipBackend__MustDeleteMemberFromBackend
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.membershipBackend__MustReadMembersFromBackend
@@ -800,6 +811,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.newRevi
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.verifyConsistentIndexIsLatest
 public import Proof.go_etcd_io.etcd.api.v3.version.Cluster
 public import Proof.go_etcd_io.etcd.api.v3.version.LessThan
+public import Proof.go_etcd_io.etcd.api.v3.version.jenc_Versions
 public import Proof.go_etcd_io.etcd.pkg.v3.wait.New
 public import Proof.go_etcd_io.etcd.pkg.v3.wait.NewTimeList
 public import Proof.go_etcd_io.etcd.pkg.v3.wait.NewWithResponse
@@ -889,7 +901,7 @@ namespace EtcdGrove
 open Iris Iris.BI go_etcd_io.etcd.server.v3.etcdserver.cindex go_etcd_io.etcd.server.v3.storage go_etcd_io.etcd.server.v3.etcdserver go_etcd_io.etcd.server.v3 _root_.Perennial.go_etcd_io.etcd.pkg.v3 go_uber_org go_etcd_io.raft.v3
 
 section links
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt idIssueExt]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt]
 variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
@@ -1823,6 +1835,22 @@ theorem auth.authStore.wp_WithRoot :
     auth.authStore.WithRoot.spec (GF := GF) (hG := hG) :=
   auth.authStore.WithRoot.wp_proof
 
+theorem etcdserverpb.wp_jencA_ResponseHeader :
+    etcdserverpb.jencA_ResponseHeader.spec (GF := GF) (hG := hG) :=
+  etcdserverpb.jencA_ResponseHeader.wp_proof _root_.Perennial.models_lab.jsoncodec.AppendRaw.wp _root_.Perennial.models_lab.jsoncodec.AppendUint.wp _root_.Perennial.models_lab.jsoncodec.AppendInt.wp
+
+theorem etcdserverpb.wp_jenc_P_ResponseHeader :
+    etcdserverpb.jenc_P_ResponseHeader.spec (GF := GF) (hG := hG) :=
+  etcdserverpb.jenc_P_ResponseHeader.wp_proof etcdserverpb.wp_jencA_ResponseHeader
+
+theorem etcdserverpb.wp_jencA_HashKVResponse :
+    etcdserverpb.jencA_HashKVResponse.spec (GF := GF) (hG := hG) :=
+  etcdserverpb.jencA_HashKVResponse.wp_proof etcdserverpb.wp_jenc_P_ResponseHeader _root_.Perennial.models_lab.jsoncodec.AppendRaw.wp _root_.Perennial.models_lab.jsoncodec.AppendUint.wp _root_.Perennial.models_lab.jsoncodec.AppendInt.wp
+
+theorem etcdserverpb.HashKVResponse.wp_JSONModelMarshalPtr :
+    etcdserverpb.HashKVResponse.JSONModelMarshalPtr.spec (GF := GF) (hG := hG) :=
+  etcdserverpb.HashKVResponse.JSONModelMarshalPtr.wp_proof etcdserverpb.wp_jencA_HashKVResponse
+
 theorem membership.Member.wp_CloneVals :
     membership.Member.Clone.specVals (GF := GF) (hG := hG) :=
   membership.Member.Clone.wp_proofVals
@@ -1842,6 +1870,14 @@ theorem membership.RaftCluster.wp_Version :
 theorem raftpb.SnapshotMetadata.wp_GetTermCC :
     raftpb.SnapshotMetadata.GetTerm.specCC (GF := GF) (hG := hG) :=
   raftpb.SnapshotMetadata.GetTerm.wp_proofCC
+
+theorem version.wp_jenc_Versions :
+    version.jenc_Versions.spec (GF := GF) (hG := hG) :=
+  version.jenc_Versions.wp_proof _root_.Perennial.models_lab.jsoncodec.AppendString.wp _root_.Perennial.models_lab.jsoncodec.AppendRaw.wp
+
+theorem version.Versions.wp_JSONModelMarshalPtr :
+    version.Versions.JSONModelMarshalPtr.spec (GF := GF) (hG := hG) :=
+  version.Versions.JSONModelMarshalPtr.wp_proof version.wp_jenc_Versions
 
 theorem auth.wp_decomposeOpts :
     auth.decomposeOpts.spec (GF := GF) (hG := hG) :=
@@ -2288,7 +2324,7 @@ end links
 /-! The specs stated at `HeapGS HasLC.hasLC GF`: those using channels, `sync.Once` or
 `context` (Perennial states them there: their invariants need later credits). -/
 section links_hasLC
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt idIssueExt]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -3770,6 +3806,18 @@ theorem types.URLsMap.wp_String :
     types.URLsMap.String.spec (GF := GF) (hG := hG) :=
   types.URLsMap.String.wp_proof http.URLStringAny_ok _root_.Perennial.fmt.wp_Sprintf _root_.Perennial.sort.wp_Strings _root_.Perennial.strings.wp_Join
 
+theorem etcdhttp.wp_allowMethod [go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assumptions] :
+    etcdhttp.allowMethod.spec (GF := GF) (hG := hG) :=
+  etcdhttp.allowMethod.wp_proof http.RespHeader_ok http.HeaderSet_ok http.Error_ok
+
+theorem encoding.json.wp_MarshalVersionsPtr :
+    encoding.json.MarshalVersionsPtr.spec (GF := GF) (hG := hG) :=
+  encoding.json.MarshalVersionsPtr.wp_proof _root_.Perennial.encoding.json.Marshal.wp version.Versions.wp_JSONModelMarshalPtr
+
+theorem etcdhttp.wp_serveVersion [go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assumptions] :
+    etcdhttp.serveVersion.spec (GF := GF) (hG := hG) :=
+  etcdhttp.serveVersion.wp_proof http.RespHeader_ok http.HeaderSet_ok http.respWrite_ok etcdhttp.wp_allowMethod encoding.json.wp_MarshalVersionsPtr
+
 theorem v2stats.wp_NewServerStats :
     v2stats.NewServerStats.spec (GF := GF) (hG := hG) :=
   v2stats.NewServerStats.wp_proof _root_.Perennial.time.wp_Now
@@ -4142,6 +4190,10 @@ theorem wp_bootstrapWALFromSnapshotTorn :
     bootstrapWALFromSnapshot.specTorn (GF := GF) (hG := hG) :=
   bootstrapWALFromSnapshot.wp_proofTorn wp_openWALFromSnapshot
 
+theorem encoding.json.wp_MarshalHashKVResponsePtr :
+    encoding.json.MarshalHashKVResponsePtr.spec (GF := GF) (hG := hG) :=
+  encoding.json.MarshalHashKVResponsePtr.wp_proof _root_.Perennial.encoding.json.Marshal.wp etcdserverpb.HashKVResponse.wp_JSONModelMarshalPtr
+
 theorem mvcc.store.wp_HashStorage :
     mvcc.store.HashStorage.spec (GF := GF) (hG := hG) :=
   mvcc.store.HashStorage.wp_proof
@@ -4149,6 +4201,14 @@ theorem mvcc.store.wp_HashStorage :
 theorem rafthttp.wp_reportCriticalError :
     rafthttp.reportCriticalError.spec (GF := GF) (hG := hG) :=
   rafthttp.reportCriticalError.wp_proof
+
+theorem schema.membershipBackend.wp_ClusterVersionFromBackend :
+    schema.membershipBackend.ClusterVersionFromBackend.spec (GF := GF) (hG := hG) :=
+  schema.membershipBackend.ClusterVersionFromBackend.wp_proof backend.backend.wp_ReadTx backend.readTx.wp_RLock backend.readTx.wp_RUnlock backend.readTx.wp_UnsafeRange schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket semver.wp_MustParse
+
+theorem schema.membershipBackend.wp_DowngradeInfoFromBackend :
+    schema.membershipBackend.DowngradeInfoFromBackend.spec (GF := GF) (hG := hG) :=
+  schema.membershipBackend.DowngradeInfoFromBackend.wp_proof backend.backend.wp_ReadTx backend.readTx.wp_RLock backend.readTx.wp_RUnlock backend.readTx.wp_UnsafeRange schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket
 
 theorem wait.wp_NewWithResponse :
     wait.NewWithResponse.spec (GF := GF) (hG := hG) :=
@@ -4171,7 +4231,7 @@ end links_hasLC
 /-! The results that reach a function specified but not proved yet (a later unit's):
 its spec is a hypothesis (`h_<fn>`) of each of them. -/
 section links_pending
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt idIssueExt]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]

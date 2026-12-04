@@ -104,10 +104,10 @@ theorem swiftpaxos_robust : swiftpaxos_robust.spec := by
     isplitr
     · ipureintro
       intro i m hm hG hGG hctx hT
-      obtain ⟨G', ⟨Lexts, Llctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩ := hG
+      obtain ⟨G', ⟨Lexts, Llctx, Lheap, Lgs, Lthr, Lcr⟩⟩ := hG
       dsimp only at hGG hctx hT
       subst hGG hctx
-      letI hG : HeapGS .hasLC netDistGF := ⟨G', ⟨Lexts, Llctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩
+      letI hG : HeapGS .hasLC netDistGF := ⟨G', ⟨Lexts, Llctx, Lheap, Lgs, Lthr, Lcr⟩⟩
       letI : SwiftHyps netDistGF := swiftHyps_holds π
       letI : math.rand.Hyps netDistGF := math.rand.rng.hyps_holds
       letI : os.signal.NoSignals usr1Sigs netDistGF := ⟨os.signal.Notify.wp_proofUsr1Sigs⟩
@@ -160,10 +160,10 @@ theorem swiftpaxos_robust : swiftpaxos_robust.spec := by
     isplitr
     · ipureintro
       intro i m hm hG hGG hctx hT
-      obtain ⟨G', ⟨Lexts, Llctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩ := hG
+      obtain ⟨G', ⟨Lexts, Llctx, Lheap, Lgs, Lthr, Lcr⟩⟩ := hG
       dsimp only at hGG hctx hT
       subst hGG hctx
-      letI hG : HeapGS .hasLC netDistGF := ⟨G', ⟨Lexts, Llctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩
+      letI hG : HeapGS .hasLC netDistGF := ⟨G', ⟨Lexts, Llctx, Lheap, Lgs, Lthr, Lcr⟩⟩
       letI : SwiftHyps netDistGF := swiftHyps_holds π
       letI : math.rand.Hyps netDistGF := math.rand.rng.hyps_holds
       letI : os.signal.NoSignals usr1Sigs netDistGF := ⟨os.signal.Notify.wp_proofUsr1Sigs⟩

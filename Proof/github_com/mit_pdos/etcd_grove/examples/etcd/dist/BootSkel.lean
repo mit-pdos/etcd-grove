@@ -64,8 +64,8 @@ abbrev BootPremises [GoGlobalContext] [GoSemanticsFunctions] [lctx : GoLocalCont
     (σs.length = d.members.length ∧ ∀ p ∈ d.members.zip σs, ServerStart p.1 p.2) ∧
     (σc.length = d.workloads.length ∧ ∀ σ ∈ σc, ClientStart σ) ∧
     (σn.length = d.nodeList.length ∧ ∀ σ ∈ σn, ClientStart σ) ∧
-    (∀ σ ∈ σs, σ.env go!"ETCD_VERIFY" = go!"") ∧
-    (∀ σ ∈ σs ++ σc ++ σn, σ.env go!"GRPC_BINARY_LOG_FILTER" = go!"")
+    (∀ σ ∈ σs, (extLocal Fs.fsExt σ.world).env go!"ETCD_VERIFY" = go!"") ∧
+    (∀ σ ∈ σs ++ σc ++ σn, (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
 
 /-- **The machines' boot WPs, for a well-formed deployment** (see the file header): at
 `etcd_robust_nocrash.spec`'s premises, the start update from the deployment's addresses unset to a share
@@ -92,7 +92,7 @@ def EtcdBootNCBad : Prop :=
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions] [client_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Assumptions]
     (d : Deployment) (_Hd : ¬ d.WellFormed) (σs σc σn : List state)
     (_Hfips : crypto.fips140.GodebugFips140Off)
-    (_Hbl : ∀ σ ∈ σs ++ σc ++ σn, σ.env go!"GRPC_BINARY_LOG_FILTER" = go!""),
+    (_Hbl : ∀ σ ∈ σs ++ σc ++ σn, (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!""),
     ∀ [GooseGlobalGS .hasLC etcdDistGF], receiptBound etcdDistGF ≤ etcdSteps →
       ∀ (i : Nat) (m : Expr × state), (machines d σs σc σn)[i]? = some m →
         Net.DistBootWpSLT etcdThreads 0 etcdSteps m.1 m.2 (iprop(True) : IProp etcdDistGF)
@@ -160,7 +160,7 @@ def EtcdBootC : Prop :=
         ∃ (Pc : Nat → GooseLocalGS etcdDistGF → IProp etcdDistGF) (Ps : Nat → IProp etcdDistGF),
           ⌜∀ (i : Nat) (m : Expr × state), (servers d σs)[i]? = some m →
             Net.CrashBootWpGT etcdCQ (etcdIdCrashRest idIssue_crash_interp) etcdThreads 0 etcdSteps
-              m.1 m.2.env (Pc i)⌝ ∗
+              m.1 (extLocal Fs.fsExt m.2.world).env (Pc i)⌝ ∗
           ⌜∀ (j : Nat) (m : Expr × state), (clients d σc ++ nodeMachines d σn)[j]? = some m →
             Net.DistBootWpSLT etcdThreads 0 etcdSteps m.1 m.2 (Ps j)⌝ ∗
           ([∗list] i ↦ m ∈ servers d σs, ∀ L : GooseLocalGS etcdDistGF,
@@ -186,12 +186,12 @@ def EtcdBootCBad : Prop :=
     [go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Assumptions] [go_etcd_io.etcd.cache.v3.Assumptions]
     (d : Deployment) (_Hd : ¬ d.WellFormed) (σs σc σn : List state)
     (_Hfips : crypto.fips140.GodebugFips140Off)
-    (_Hbl : ∀ σ ∈ σs ++ σc ++ σn, σ.env go!"GRPC_BINARY_LOG_FILTER" = go!""),
+    (_Hbl : ∀ σ ∈ σs ++ σc ++ σn, (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!""),
     letI := etcdNetExtsCrashInterpD4b
     ∀ [GooseGlobalGS .hasLC etcdDistGF], receiptBound etcdDistGF ≤ etcdSteps →
       (∀ (i : Nat) (m : Expr × state), (servers d σs)[i]? = some m →
         Net.CrashBootWpGT etcdCQ (etcdIdCrashRest idIssue_crash_interp) etcdThreads 0 etcdSteps
-          m.1 m.2.env emptyPkgs) ∧
+          m.1 (extLocal Fs.fsExt m.2.world).env emptyPkgs) ∧
       ∀ (j : Nat) (m : Expr × state), (clients d σc ++ nodeMachines d σn)[j]? = some m →
         Net.DistBootWpSLT etcdThreads 0 etcdSteps m.1 m.2 (iprop(True) : IProp etcdDistGF)
 

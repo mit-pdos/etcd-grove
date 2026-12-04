@@ -210,7 +210,7 @@ theorem grpc.NewServer.wp_proof
   -- grpc's package fact: `globalServerOptions` nil, `defaultServerOptions` with no hook set
   ihave #Hi : (_root_.Perennial.go_etcd_io.etcd.cache.v3.grpcInit (hG := hG) : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
-  icases Hi with ⟨-, -, #Hgso, -, -, -, -, -, -, -, -, -, -, -, -, %dso, #Hdso, %Hdef⟩
+  icases Hi with ⟨-, -, #Hgso, -, -, -, -, -, -, -, -, -, -, -, -, -, -, %dso, #Hdso, %Hdef⟩
   ihave %Hsll := ownSlice_len _ _ _ $$ Hsl
   ihave %Hvk := BigSepL2.bigSepL2_length $$ Hopts
   obtain ⟨Hvl, -⟩ := Hsll

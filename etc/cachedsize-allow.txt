@@ -174,7 +174,7 @@ code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk2.lean SnapshotRequest.TypeAs
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk2.lean SnapshotResponse.TypeAssumptions 4
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk2.lean TxnRequest.TypeAssumptions 4
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk2.lean TxnResponse.TypeAssumptions 4
-code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk2.lean WatchCancelRequest.TypeAssumptions 4
+code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk3.lean WatchCancelRequest.TypeAssumptions 4
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk2.lean WatchCreateRequest.TypeAssumptions 4
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk2.lean WatchRequest.TypeAssumptions 4
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk3.lean LeaseCheckpoint.TypeAssumptions 4
@@ -193,15 +193,15 @@ code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk3.lean LeaseTimeToLiveRequest
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk3.lean LeaseTimeToLiveResponse.TypeAssumptions 4
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk3.lean Member.TypeAssumptions 4
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk3.lean MemberAddRequest.TypeAssumptions 4
-code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk3.lean MemberAddResponse.TypeAssumptions 4
+code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk4.lean MemberAddResponse.TypeAssumptions 4
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk3.lean WatchProgressRequest.TypeAssumptions 4
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk3.lean WatchResponse.TypeAssumptions 4
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk4.lean AlarmMember.TypeAssumptions 4
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk4.lean AlarmRequest.TypeAssumptions 4
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk4.lean AlarmResponse.TypeAssumptions 4
-code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk4.lean AuthDisableRequest.TypeAssumptions 4
+code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk5.lean AuthDisableRequest.TypeAssumptions 4
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk4.lean AuthEnableRequest.TypeAssumptions 4
-code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk4.lean AuthStatusRequest.TypeAssumptions 4
+code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk5.lean AuthStatusRequest.TypeAssumptions 4
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk4.lean DefragmentRequest.TypeAssumptions 4
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk4.lean DefragmentResponse.TypeAssumptions 4
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk4.lean DowngradeInfo.TypeAssumptions 4
@@ -233,9 +233,9 @@ code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk5.lean AuthUserAddRequest.Typ
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk5.lean AuthUserAddResponse.TypeAssumptions 4
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk5.lean AuthUserChangePasswordRequest.TypeAssumptions 4
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk5.lean AuthUserDeleteRequest.TypeAssumptions 4
-code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk5.lean AuthUserDeleteResponse.TypeAssumptions 4
+code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk6.lean AuthUserDeleteResponse.TypeAssumptions 4
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk5.lean AuthUserGetRequest.TypeAssumptions 4
-code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk5.lean AuthUserGetResponse.TypeAssumptions 4
+code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk6.lean AuthUserGetResponse.TypeAssumptions 4
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk5.lean AuthUserGrantRoleRequest.TypeAssumptions 4
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk5.lean AuthUserListRequest.TypeAssumptions 4
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk5.lean AuthUserRevokeRoleRequest.TypeAssumptions 4
@@ -766,6 +766,31 @@ spec QuePaxa/Spec/raxos/replica/src/DecideResponse__PbModelSize.lean QpxDecideRe
 spec QuePaxa/Spec/raxos/replica/src/RecorderResponse_Proposal__PbModelAppend.lean QpxRecorderResponse_Proposal.PbModelAppend.spec 1
 spec QuePaxa/Spec/raxos/replica/src/RecorderResponse_Proposal__PbModelSize.lean QpxRecorderResponse_Proposal.PbModelSize.spec 1
 spec QuePaxa/Spec/raxos/replica/src/RecorderResponse_Proposal__PbModelSize.lean QpxRecorderResponse_Proposal.PbModelSize.specOwned 1
+# RecorderResponse (an int64, two RecorderResponse.Proposal sub-messages and a bool: mvccpb.Event's files, pb37-qpx3):
+# Event's nested argument, unchanged: Size.spec refuses cached = true without the witness, whose sub-message
+# witnesses cover every cache it reads (the scalars read none); specOwned's cached calls read the owned level and
+# frozen Proposals under their witnesses; Append's cached calls are its Proposals' Size/Append under their witnesses.
+spec QuePaxa/Spec/raxos/replica/src/RecorderResponse__PbModelAppend.lean QpxRecorderResponse.PbModelAppend.spec 1
+spec QuePaxa/Spec/raxos/replica/src/RecorderResponse__PbModelSize.lean QpxRecorderResponse.PbModelSize.spec 1
+spec QuePaxa/Spec/raxos/replica/src/RecorderResponse__PbModelSize.lean QpxRecorderResponse.PbModelSize.specOwned 1
+# ProposerMessage.Proposal (three int64s, a repeated string and a repeated ProposerMessage.ClientBatch: pb37-qpx4):
+# DecideResponse's nested argument, unchanged (the scalars and strings read no cache): Size.spec refuses
+# cached = true without the witness, whose element witnesses (qpPmPropSubFresh) cover every cache a cached
+# recompute reads; specOwned's cached calls read the owned level and frozen elements under their witnesses;
+# Append's cached calls are the elements' Size/Append under their witnesses (qpPmBatchFresh_subIf).
+spec QuePaxa/Spec/raxos/replica/src/ProposerMessage_Proposal__PbModelAppend.lean QpxProposerMessage_Proposal.PbModelAppend.spec 1
+spec QuePaxa/Spec/raxos/replica/src/ProposerMessage_Proposal__PbModelSize.lean QpxProposerMessage_Proposal.PbModelSize.spec 1
+spec QuePaxa/Spec/raxos/replica/src/ProposerMessage_Proposal__PbModelSize.lean QpxProposerMessage_Proposal.PbModelSize.specOwned 1
+# ProposerMessage (three int64s, a ProposerMessage.Proposal sub-message and a repeated ProposerMessage.DecidedSlot:
+# RecorderResponse's files with Decisions' elements, pb37-qpx5): RecorderResponse's and Decisions' nested arguments,
+# unchanged (the int64s read no cache): Size.spec refuses cached = true without the witness, whose Proposal witness
+# (qpPmPropFresh, itself covering the Proposal's elements) and element witnesses (qpPmSubFresh) cover every cache a
+# cached recompute reads; specOwned's cached calls read the owned level and the frozen Proposal and elements under
+# their witnesses; Append's cached calls are the Proposal's Size/Append (its elements' witnesses from its own,
+# qpPm_propFresh_sub) and the elements' Size/Append, each under its witness.
+spec QuePaxa/Spec/raxos/replica/src/ProposerMessage__PbModelAppend.lean QpxProposerMessage.PbModelAppend.spec 1
+spec QuePaxa/Spec/raxos/replica/src/ProposerMessage__PbModelSize.lean QpxProposerMessage.PbModelSize.spec 1
+spec QuePaxa/Spec/raxos/replica/src/ProposerMessage__PbModelSize.lean QpxProposerMessage.PbModelSize.specOwned 1
 # (#37 S4.3 batch G, branch pb37-s43g) mvccpb.Event (an int32 enum and two KeyValue sub-messages, PutResponse's
 # files with the enum added): PutResponse's nested argument, unchanged: Size.spec refuses cached = true without
 # the witness, whose sub-message witnesses cover every cache it reads (the enum reads none); specOwned's cached
@@ -795,3 +820,16 @@ spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/WatchRequest__PbModelAppend.lean 
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/WatchRequest__PbModelAppend.lean WatchRequest.PbModelAppend.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/WatchRequest__PbModelSize.lean WatchRequest.PbModelSize.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/WatchRequest__PbModelSize.lean WatchRequest.PbModelSize.specOwned 1
+# (#37 S4.3 batch G) WatchResponse (Header, five scalars, a string, a repeated mvccpb.Event last): RangeResponse's
+# nested argument with nested elements: the frozen Size.spec refuses cached = true without the witness (cached =
+# true -> fr = true), which covers Header's cache and every element's (watchRespSubFresh: each event's eventFresh,
+# itself its own flag and its KeyValues'); the scalars and the string are read from the frozen fields; a recompute
+# stores the exact size computed from the frozen fields and the sub-messages' carriers (watchRespCells: hdrFz,
+# eventFz); Append's cached calls take the sub-messages' witnesses; specOwned's cached calls read the owned level
+# (sc = cacheStore of the size) and the frozen sub-messages under their witnesses. The proof file's
+# watchRespEventAppendRo derives Event's Append spec for a frozen element: it takes the element's own witness when
+# cached and passes its sub-messages' (watchRespEventFresh_sub) to Event's Append spec (Event's argument, above).
+spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/WatchResponse__PbModelAppend.lean watchRespEventAppendRo 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/WatchResponse__PbModelAppend.lean WatchResponse.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/WatchResponse__PbModelSize.lean WatchResponse.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/WatchResponse__PbModelSize.lean WatchResponse.PbModelSize.specOwned 1

@@ -1,6 +1,6 @@
 /-
 `verify.IsVerificationEnabled`'s proof (`client/pkg/verify/verify.go`; etcdstorage, 2026-11-20), over
-`os.Getenv`'s spec (`ETCD_VERIFY`'s value is the process's `goEnv`, which `EtcdVerifyOff` says
+`os.Getenv`'s spec (`ETCD_VERIFY`'s value is the process's `Fs.fsEnv`, which `EtcdVerifyOff` says
 is `etcdVerifyOffValue`; `internal/testlog`'s `isPkgInit` from `os`'s, a dependency of `verify`'s) and
 `strings.ToLower`'s (`strings.lowersTo`).
 -/
@@ -30,7 +30,7 @@ variable [package_sem : go_etcd_io.etcd.client.pkg.v3.verify.Assumptions]
 theorem verify.IsVerificationEnabled.wp_proof (hGetenv : os.Getenv.spec (GF := GF) (hG := hG))
     (hLower : strings.ToLower.spec (GF := GF) (hG := hG)) :
     verify.IsVerificationEnabled.spec (GF := GF) (hG := hG) := by
-  intro t
+  intro _S _ok _hX t
   wp_start
   ihave #Hdeps := isPkgInit_unfold_deps pkg_id.go_etcd_io.etcd.client.pkg.v3.verify $$ Hpkg
   isimp only [isPkgInitDeps] at Hdeps
@@ -48,7 +48,7 @@ theorem verify.IsVerificationEnabled.wp_proof (hGetenv : os.Getenv.spec (GF := G
     iapply HΦ
     ipureintro
     intro Hv
-    obtain ⟨h1, -, -⟩ : etcdVerifyOffValue _ := Hv
+    obtain ⟨h1, -, -⟩ : etcdVerifyOffValue _ := Hv.get
     have := (Hlv go!"all" (by decide)).1 hall
     simp [h1] at this
   · rw [decide_eq_false hall]
@@ -57,7 +57,7 @@ theorem verify.IsVerificationEnabled.wp_proof (hGetenv : os.Getenv.spec (GF := G
     iapply HΦ
     ipureintro
     intro Hv
-    obtain ⟨-, h2, h3⟩ : etcdVerifyOffValue _ := Hv
+    obtain ⟨-, h2, h3⟩ : etcdVerifyOffValue _ := Hv.get
     intro ht
     simp only [decide_eq_false_iff_not]
     intro heq

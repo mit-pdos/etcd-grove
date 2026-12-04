@@ -11,7 +11,11 @@ registry, 2026-12-03) (#81 nc, 2026-12-03) `logger` holds a
 `connectionError`, read-only for good; (#81 group C, 2026-12-04,
 second) `errStreamDone`, `errHeaderListTooLarge`, `errMalformedFrame` hold their `*errorString`s,
 `http2ErrConvTab` its literal's codes (`grpcHttp2ErrConvTab`) and `grpcStatusDetailsBinHeader` its constant,
-read-only for good; `resolver`'s registry is frozen (`resolverRegistry`, `regFrozen`): its initializer
+read-only for good; (#81 stage A11, 2026-12-04)
+`errIllegalHeaderWrite` holds a non-nil `*status.Error` with a gRPC status, read-only for good;
+(#81 group C, 2026-12-04,
+third) `http2ErrCodeNames` holds its literal's names (`grpcHttp2ErrCodeNames`), read-only for good;
+`resolver`'s registry is frozen (`resolverRegistry`, `regFrozen`): its initializer
 calls `internal/resolver/passthrough`'s and `unix`'s through their `_done` forms and, at its end, takes the
 map out of `resolver`'s init-time invariant for good (`resolver_freeze`); and (W1,
 2026-11-26) `metadataFromOutgoingContextRaw` holds `metadata.fromOutgoingContextRaw`,

@@ -62,11 +62,11 @@ theorem echo_dist_robust [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sem
   iexists fun _ => iprop(echoInvs (Gg := G) γm ∗ ⌜addrOk srvAddr = true⌝)
   isplitr
   · ipureintro
-    intro i m hm hG hGG hctx _
-    obtain ⟨G', ⟨Lexts, Llctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩ := hG
+    intro i m hm hG hGG hctx
+    obtain ⟨G', ⟨Lexts, Llctx, Lheap, Lgs, Lthr, Lcr⟩⟩ := hG
     dsimp only at hGG hctx
     subst hGG hctx
-    letI hG : HeapGS .hasLC netGF := ⟨G', ⟨Lexts, Llctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩
+    letI hG : HeapGS .hasLC netGF := ⟨G', ⟨Lexts, Llctx, Lheap, Lgs, Lthr, Lcr⟩⟩
     match i, hm with
     | 0, hm =>
       cases hm

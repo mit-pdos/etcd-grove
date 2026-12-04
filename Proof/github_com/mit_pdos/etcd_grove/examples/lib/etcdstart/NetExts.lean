@@ -113,7 +113,7 @@ variable [GoGlobalContext] {GF : BundledGFunctors}
 /-- The local start resources of `etcdNetExts`: the file extension's (`osStart`). -/
 theorem etcdNetExts_localStart [L : GooseLocalGS GF] (w : ExtsLocalState etcdNetExts.exts) :
     extsLocalStart (GF := GF) w ⊢ Fs.osStart (Fs.gooseOsGS (L := L)) (extLocal Fs.fsExt w) :=
-  (sep_elim_right (P := iprop(True))).trans sep_elim_left
+  (sep_elim_right (P := iprop(True))).trans (sep_elim_left.trans sep_elim_right)
 
 /-- The global start resources of `etcdNetExts`: the net extension's (`netStart`). -/
 theorem etcdNetExts_globalStart [G : GooseGlobalGS .hasLC GF] (g : ExtsGlobalState etcdNetExts.exts) :

@@ -20,7 +20,7 @@ def tree0 : Tree := {[1 := ∅]}
 def st0 : OsState :=
   { fs := { roots := [(rootP, 1)], treeDur := tree0, metaLog := [], committed := fun _ => False,
             files := ∅, nextIno := 2, stamp := 0 },
-    proc := ProcState.empty }
+    proc := ProcState.empty, env := fun _ => go!"" }
 
 def rB : GoString := go!"r"
 def dbB' : GoString := go!"db"

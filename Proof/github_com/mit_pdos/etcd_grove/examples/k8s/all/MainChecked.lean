@@ -33,7 +33,7 @@ theorem MainChecked.wp_proof
     (wp_Main : Main.spec (GF := GF) (hG := hG)) :
     MainChecked.spec (GF := GF) (hG := hG) := by
   intro SE RT SC ST SV k₁ N ids ps ctxs boot k₂ ids' ps' ctxs' boot' clients ops
-    watchers wops n₁ n₂ TB RB48 RBN HLv hlen Hbf hlen' Hbf' HwbN Haf Hbuq Hrf Hdbo Hms hAs Hse Hot
+    watchers wops n₁ n₂ TB RB48 RBN HLv hlen Hbf hlen' Hbf' HwbN Haf Hbuq Hrf Hdbo Hmux Hms hAs Hse Hot
   wp_start as ⟨Hbundle, Htok, #Hprem1, #Hprem2, Hreg⟩
   ihave #Pc3 : isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.cluster3 $$ []
   · iPkgInit
@@ -65,7 +65,7 @@ theorem MainChecked.wp_proof
   -- `Main`, at the member counts `uint.nat kᵢ`
   have hM := wp_Main (uint.nat k₁) N ids ps ctxs boot (uint.nat k₂) ids' ps' ctxs' boot' clients ops
     watchers wops sl₁ sl₂ steps₁ steps₂ HLv (by word) (by word) hlen Hbf (by word) (by word) hlen'
-    Hbf' HwbN Haf Hbuq Hrf Hdbo Hms hAs Hse Hot hc0 hw0 hc31 hops hwops hmul
+    Hbf' HwbN Haf Hbuq Hrf Hdbo Hmux Hms hAs Hse Hot hc0 hw0 hc31 hops hwops hmul
   have e : ∀ k : w64, W64 ((uint.nat k : Nat) : Int) = k := fun k => by word
   simp only [e] at hM
   wp_apply hM $$ [Hms1 Hbs1 Hms2 Hbs2 Htok Hreg]

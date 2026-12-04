@@ -71,8 +71,10 @@ describe. The deployment is checked by the programs (above); the configuration i
 orchestrator and checked by each machine on receipt. `Robust` itself requires every machine to
 be a fresh Go process and the machines and the network to start in their extensions' initial states
 (no listener, no connection). The class is the translation's package assumptions
-(`quepaxanet.Assumptions`); the extensions are the net extension's (`netExts`, with reflect, which
-grpc's initialization needs), closed world. Trusted besides: the Goose translation of the fork and the
+(`quepaxanet.Assumptions`); the extensions are the net extension's and the Linux file extension's
+(`NetFs.kvraftExts`, with reflect, which grpc's initialization needs; #80: the environment, which grpc's
+initialization reads, is the file extension's, so each machine's files start as `Fs.FsInit` says, `Robust`'s
+initial-state premise), closed world. Trusted besides: the Goose translation of the fork and the
 driver (`QuePaxa/Code/raxos/`), of protobuf-go and of grpc's model (`models/grpc`, the main tree's
 `Code/google_golang_org/grpc`), and the axioms the proof rests on, listed in
 `etc/tcb-collections/quepaxa.txt`: protobuf's and gRPC's trust boundary (`proto.MarshalPb`/
@@ -84,6 +86,7 @@ with `fips140` unset or `off`), `math/rand.Seed`, `fmt.Println`.
 module
 
 public import GooseLang.Ext.Net.Adequacy
+public import GooseLang.Ext.NetFs.Adequacy
 public import QuePaxa.GeneratedProof.raxos.examples.quepaxanet
 public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.Bounds
 public import Robustness.Statement
@@ -180,7 +183,8 @@ end quepaxa_dist
 
 namespace raxos.examples.quepaxanet
 
-attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet
+attribute [local instance] NetFs.kvraftExts NetFs.kvraftExtsSemantics NetFs.kvraftExtsInterp
+  NetFs.kvraftExts_hasNet NetFs.kvraftExts_hasFs
 
 /-- See the file header. -/
 def quepaxa_robust.spec : Prop :=
@@ -189,7 +193,7 @@ def quepaxa_robust.spec : Prop :=
     (d : quepaxa_dist.Deployment) (σ : Nat → state) (g : GlobalState),
     (crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off") →
     -- initial-state assumption: on every machine, the environment does not set `GRPC_BINARY_LOG_FILTER` (gRPC's binary logging off)
-    (∀ m ∈ quepaxa_dist.machines d σ, m.2.env go!"GRPC_BINARY_LOG_FILTER" = go!"") →
+    (∀ m ∈ quepaxa_dist.machines d σ, (extLocal Fs.fsExt m.2.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"") →
     Robustness.Robust [] (quepaxa_dist.machines d σ) g quepaxaThreads remoteStepBound
 
 end raxos.examples.quepaxanet

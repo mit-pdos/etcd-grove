@@ -40,6 +40,8 @@ abbrev Main.spec : Prop :=
   etcd_restart1.BootFacts rId ctxsR bootR →
   N + 7 + bootWB ≤ backend.wbInit →
   authRecordsFit → apply.backendUnderQuota → storage.diskOk →
+  -- (#85) the run's `httpmuxgo121` GODEBUG setting not `"1"` (`http.mux_handlerOk_spec`'s hypothesis)
+  net.http.godebugHttpmuxgo121 ≠ go!"1" →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.all ∗
       ([∗list] m ∈ etcd_restartN.members k₅,
         etcdstart.memberStartRes (GF := GF) m.Name' ⟨some m.Peer', none⟩) ∗

@@ -175,7 +175,7 @@ theorem Run.wp_proof
     -- (premises to axioms, 2026-11-24: until then the premise `bootMarshal`) `proto.Marshal`'s spec at a boot conf change
     (wp_MarshalBoot : proto.MarshalBootConfChange.spec (GF := GF) (hG := hG)) :
     Run.spec (GF := GF) (hG := hG) := by
-  intro lg N id₁ id₂ id₃ ps ctxs boot ThB RcB RcN Hbf HLv HwbN Haf Hbuq Hdbo
+  intro lg N id₁ id₂ id₃ ps ctxs boot ThB RcB RcN Hbf HLv HwbN Haf Hbuq Hdbo Hmux
   have Hrb48 := ReceiptBoundLe.le (GF := GF) (2 ^ 48)
   wp_start as ⟨#Hzlg, Hs₁, Hs₂, Hs₃, Htok, #Hprem⟩
   ihave %Hlg := zapLoggerOk_ne_null lg $$ Hzlg
@@ -351,7 +351,7 @@ theorem Run.wp_proof
   subst Herr
   wp_auto
   wp_apply (wp_newMember N s₁ name₁ peerAddr₁ clientAddr₁ (slice.mk peer₁ (W64 1) (W64 1)) ρ₁ E₁
-      lg γn id₁ (hown _ _ hd₁)) $$ [Htok Hmb₁ Ha₁ Ho₁] as %m₁ %err Hr
+      lg γn id₁ Hmux (hown _ _ hd₁)) $$ [Htok Hmb₁ Ha₁ Ho₁] as %m₁ %err Hr
   · iframe; iframe #
   icases Hr with (⟨%Herr, -⟩ | ⟨%Herr, %γS₁, Hup₁, Hrec₁⟩)
   · cases err with
@@ -366,7 +366,7 @@ theorem Run.wp_proof
   iunfold srvGoRes at Hgo₁
   icases Hgo₁ with ⟨-, Htok⟩
   wp_apply (wp_newMember N s₂ name₂ peerAddr₂ clientAddr₂ (slice.mk peer₂ (W64 1) (W64 1)) ρ₂ E₂
-      lg γn id₂ (hown _ _ hd₂)) $$ [Htok Hmb₂ Ha₂ Ho₂] as %m₂ %err Hr
+      lg γn id₂ Hmux (hown _ _ hd₂)) $$ [Htok Hmb₂ Ha₂ Ho₂] as %m₂ %err Hr
   · iframe; iframe #
   icases Hr with (⟨%Herr, -⟩ | ⟨%Herr, %γS₂, Hup₂, Hrec₂⟩)
   · cases err with
@@ -381,7 +381,7 @@ theorem Run.wp_proof
   iunfold srvGoRes at Hgo₂
   icases Hgo₂ with ⟨-, Htok⟩
   wp_apply (wp_newMember N s₃ name₃ peerAddr₃ clientAddr₃ (slice.mk peer₃ (W64 1) (W64 1)) ρ₃ E₃
-      lg γn id₃ (hown _ _ hd₃)) $$ [Htok Hmb₃ Ha₃ Ho₃] as %m₃ %err Hr
+      lg γn id₃ Hmux (hown _ _ hd₃)) $$ [Htok Hmb₃ Ha₃ Ho₃] as %m₃ %err Hr
   · iframe; iframe #
   icases Hr with (⟨%Herr, -⟩ | ⟨%Herr, %γS₃, Hup₃, Hrec₃⟩)
   · cases err with
@@ -524,7 +524,7 @@ theorem Run.wp_proof
   wp_apply (wp_restartMember N mm γS name peerAddr client pm lg M initURLs3 (urlsOk peerAddr client) ps
       (LogEntry.toEntries boot 0) ctxs (dir3 id₁ id₂ id₃) id { γ with reg := reg } ρ γn HwbN hvs hrule
       hboot hblen hγn1 hγn2 (dir3_ok id₁ id₂ id₃ ps ctxs boot Hbf) hd
-      (dir3_dirsOk id₁ id₂ id₃ ps ctxs boot Hbf) hU hpf hcf Haf Hbuq Hdbo) $$ [Htok Hrec Hrr] as %sR %err Hr
+      (dir3_dirsOk id₁ id₂ id₃ ps ctxs boot Hbf) hU hpf hcf Haf Hbuq Hdbo Hmux) $$ [Htok Hrec Hrr] as %sR %err Hr
   · iframe; iframe #
   icases Hr with (⟨%Herr, -⟩ | ⟨%Herr, %ρ', %E₀', %Hρ', HupR⟩)
   · cases err with

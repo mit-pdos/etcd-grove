@@ -368,7 +368,6 @@ theorem osFs_crash_adequacyT [hPre : GooseGpreS GF] (N T : Nat) (e : Expr) (σ :
       receiptBound GF = N →
       threadBound GF = T →
       hG.goose_localGS.goose_go_local_context = σ.goState.goLctx →
-      hG.goose_localGS.goose_env = σ.env →
       ⊢ osInv (L := hG.goose_localGS) -∗
         ([∗map] p ↦ fo ∈ (extLocal osFsExt σ.world).files,
           osFileStart (L := hG.goose_localGS) p fo) -∗
@@ -377,7 +376,6 @@ theorem osFs_crash_adequacyT [hPre : GooseGpreS GF] (N T : Nat) (e : Expr) (σ :
       receiptBound GF = N →
       threadBound GF = T →
       hG.goose_localGS.goose_go_local_context = σ.goState.goLctx →
-      hG.goose_localGS.goose_env = σ.env →
       ⊢ P hG.goose_localGS -∗ threadTok ={⊤}=∗
         WP e @ Stuckness.NotStuck; ⊤ {{ v, ⌜φ v⌝ }} ∗
         ∀ L' : GooseLocalGS GF, crashed (hC := hG.goose_localGS.goose_crashGS) -∗
@@ -393,13 +391,13 @@ theorem osFs_crash_adequacyT [hPre : GooseGpreS GF] (N T : Nat) (e : Expr) (σ :
       (∀ e2, e2 ∈ t2 → ¬ UnrecoveredPanic e2) := by
   refine goose_crash_adequacy (GF := GF) N T e σ g φ hφ ⟨trivial, trivial, trivial⟩ ⟨Hinit, trivial, trivial⟩ P
     ?_ ?_ n κs t2 σ2 b Hsteps Hbound Hthreads Hlive
-  · intro hG HN HT Hlctx Henv
+  · intro hG HN HT Hlctx
     iintro _ Hs Hgs
     imod osFs_start σ $$ Hs with ⟨#Hinv, Hfs⟩
-    iapply Hstart HN HT Hlctx Henv $$ Hinv Hfs Hgs
-  · intro hG HN HT Hlctx Henv
+    iapply Hstart HN HT Hlctx $$ Hinv Hfs Hgs
+  · intro hG HN HT Hlctx
     iintro HP Htok
-    imod Hwp HN HT Hlctx Henv $$ HP Htok with ⟨Hwp, Hcrash⟩
+    imod Hwp HN HT Hlctx $$ HP Htok with ⟨Hwp, Hcrash⟩
     imodintro
     iframe Hwp
     iintro %L' Hcr Hcs Hgs _
