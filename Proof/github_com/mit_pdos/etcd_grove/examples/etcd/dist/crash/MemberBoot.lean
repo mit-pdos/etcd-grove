@@ -295,9 +295,19 @@ theorem memberKeepR_crash_law_holds (C : etcd_dist.MemberCl)
       have hl := congrArg List.length hn
       rw [bootSnap.snapDBName_length] at hl
       simp at hl
+  -- (F1 option 2, phase B) nor at the probe's name `.touch`
+  have hDt : ∀ x ∈ Dw ++ [i0], V'.now.entry J go!".touch" ≠ some (.file x) := by
+    intro x hx hxi
+    rcases List.mem_append.1 hx with hx | hx
+    · exact notInArea hwf h1 h2 hrR hxi (hwp.2.2 x hx)
+    · simp only [List.mem_singleton] at hx
+      subst hx
+      obtain ⟨-, hn⟩ := hwf.2.2.2.2 J _ J _ _ hxi hdb
+      have hl := congrArg List.length hn
+      simp at hl
   have hlaw := snapCrash.snapDir_crash_law_holds (GF := GF) ⟨fl, lc', nh, gs, th, cr⟩ ⟨fl', lc', nh', gs', th', cr'⟩ _ _ Q true V' (Dw ++ [i0]) R J
     (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ) (srvImageM (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) γ.authOn γ)
-    (fun j => monoNatLbOwn γm (uint.nat j + 1)) (fun j => monoNatLbOwn γm (uint.nat j + 1)) hfs hfs' hV2 hJ hD
+    (fun j => monoNatLbOwn γm (uint.nat j + 1)) (fun j => monoNatLbOwn γm (uint.nat j + 1)) hfs hfs' hV2 hJ hD hDt
   have hslot : ∀ i, snapCrash.snapSlot (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) (config.snapDirOf cfg.DataDir') J V' i =
       snapCrash.snapSlotF (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) (config.snapDirOf cfg.DataDir') J V' i :=
     fun i => backend.onFs_some hfs' _
