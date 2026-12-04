@@ -124,6 +124,14 @@ One entry per defect, newest first, in this format:
   image fact `σ.b = 0 ∨ bootLen ≤ σ.b`, route F).
 - **Decision.** coordinator-E, #50 7410821361 (the shape, in place), 7411072702 (texts OK); etcd-grove-03's
   review #50 7411332634 (view = tracker; A-D applied).
+- **Revision (2026-12-04, session bp3): `node.ApplyConfChange.spec` gains a premise.** The `confAt γ k v.membership`
+  disjunct, with the view's own `confView` boot-pending at `v.applied < k`, needs `CfgKeep` over `(v.applied, k]` at the
+  bootstrap prefix: unprovable for generic raft (the policy may decide any change on the bootstrap entries).
+  - Before: `v.applied ≤ k → l[k]? = some e → …`.
+  - After: `v.applied ≤ k → (bootPend γ v.applied v.membership → v.applied = k) → l[k]? = some e → …` (a boot-pending
+    view skips no entry before the one it applies; etcd applies every replayed bootstrap entry in order). Post unchanged.
+  - Decision: the owner (approved, 2026-12-04); posted on #50 for etcd-grove-03 to confirm.
+
 ## 2026-12-04: `trace.isSpan` says nothing of `IsRecording`, `SetAttributes`, `SetStatus`, which otelgrpc's `HandleRPC` calls on the context's span (#81, helper isspan of the grpc lead)
 
 - **Spec.** The definition `trace.isSpan` (`Proof/go_opentelemetry_io/otel/trace/Defs.lean`), used by

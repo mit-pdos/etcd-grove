@@ -773,7 +773,7 @@ private theorem wp_StartNode_impl
       iframe Hcap2 Hcamlb
       iexists _
       iframe Hccq1 Hccq2
-    unfold confAtU
+    unfold EtcdGrove.confView EtcdGrove.confAt confAtU; ileft
     iexists [], ∅
     isplitr; · ihave H := isCommittedLogLb_nil_impl (GF := GF) γ; iExactEq H; rfl
     isplitr; · iapply decLb_empty

@@ -1121,14 +1121,22 @@ theorem NewRawNode_restartAt_impl (sc : Option RnMode)
   unfold raftStateU
   iframe Hdur HtS Hbinv
 
-/-- `NewRawNode.restartSpec`: `restartAtSpec` outside the scope, the protocol state forgotten. -/
+/-- `NewRawNode.restartSpec`: `restartAtSpec` outside the scope, the protocol state forgotten. (2026-12-04,
+boot-pending) **OPEN (`notes/raft-bootpend.md`, item 2)**: at a boot-pending view (`bootPend γ a m`) the
+node's tracker is the bootstrap log's prefix while its ghost configuration is the cluster's, which needs
+`ownRawNode`'s ghost configuration apart from `rs.cfg`; that case is a `sorry` on the work-in-progress
+branch only (never on `raft-bootpend/2026-12-04` or `lean`). -/
 theorem NewRawNode_restart_impl
     (wp_NewRawNode : NewRawNode.spec (GF := GF) (hG := hG)) :
     NewRawNode.restartSpec (GF := GF) (hG := hG) := by
   unfold NewRawNode.restartSpec
   intro γ N c cv lok si σ csm a m S F Cert hpCert hCert H1 H2 H3 H4 H5 H6 H7 H8 H9 Hmx Happ Ha1 Ha2
-    Hboot Hcs Hnsm Htlk HtrC HSh x
-  wp_start_folded as ⟨Hc, Hlg, Hcl, Hvac, Hfits, HrS, Hconf, Hrs⟩
+    Hboot Hbc Hcs Hnsm Htlk HtrC HSh x
+  wp_start_folded as ⟨Hc, Hlg, Hcl, Hvac, Hfits, HrS, #Hconf, Hrs⟩
+  iunfold confView at Hconf
+  icases Hconf with (#Hconf | %Hbp)
+  rotate_left
+  · sorry -- BOOTPEND item 2 (open): the restart at a boot-pending view
   wp_apply (NewRawNode_restartAt_impl none wp_NewRawNode γ N c cv lok si σ csm a m S F Cert hCert
       H1 H2 H3 H4 H5 H6 H7 H8 Hmx Happ Ha1 Ha2 Hboot Hcs Hnsm Htlk HtrC HSh
       (fun _ h => by cases h) H9 x)
@@ -1216,10 +1224,14 @@ theorem NewRawNode.wp_proofEmptyStart
   wp_apply (NewRawNode.wp_proofRestart wp_NewRawNode γ N c cv lok si emptyStorContents
       (votersConfState vs) 0 (Membership.simple (GMap.listToSet vs)) RaftState.init F SV hSV
       H1 H2 H3 H4 H5 H6 H7 H8 H9 Hmx (.inl HAn) (by rw [Hb, HAn]; omega) (Nat.zero_le _)
-      (by rw [Hb0]; exact Nat.zero_le _) (votersConfState_is vs Hnd) Hnsm Htlk HtrC emptyStorContents_holds x)
+      (by rw [Hb0]; exact Nat.zero_le _) (fun h => absurd h.1 (by rw [Hb0]; omega))
+      (votersConfState_is vs Hnd) Hnsm Htlk HtrC emptyStorContents_holds x)
     $$ [Hpre]
     as %rn %err ⟨%Herr, %l, %sn, %g, %K, Hrn, -, %Hl, Hgen, Hfree, HrS, HF⟩
-  · rw [HAn]; iexact Hpre
+  · rw [HAn]
+    icases Hpre with ⟨Hc, Hlg, Hcl, Hvac, Hfits, HrS, Hconf, Hrs⟩
+    iframe Hc Hlg Hcl Hvac Hfits HrS Hrs
+    unfold confView; ileft; iexact Hconf
   have Hl0 : l = [] := by
     apply List.eq_nil_of_length_eq_zero
     rw [Hl.1, Hb, HAn]; rfl

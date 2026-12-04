@@ -48,7 +48,11 @@ decision's effect is not asked (the tracker is not the cluster's membership). -/
 abbrev node.ApplyConfChange.spec : Prop :=
   ∀ (n : NodeH) (γ : Cluster) (N : Namespace) (id : w64) (c : GoInterface) (o o' : ConfChangeIM)
     (l : List LogEntry) (k : Nat) (e : LogEntry) (v : ConfigView) (m' : Membership),
-  v.applied ≤ k → l[k]? = some e → e.isConfChange →
+  v.applied ≤ k →
+  -- ((2026-12-04, boot-pending; ledger entry of that date) a boot-pending view skips no entry before
+  -- the one it applies)
+  (bootPend γ v.applied v.membership → v.applied = k) →
+  l[k]? = some e → e.isConfChange →
   -- (2026-11-12, trace-check step 4) at a traced cluster the change keeps the membership: the
   -- specification's `ApplySimpleConfChange` reapplies the log's configuration (its bootstrap
   -- `AddNode`s), so raft must stay at it; the recorded decision (`confDecided`) may be any
