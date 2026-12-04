@@ -330,6 +330,21 @@ content; no Go claim, no trusted text: `wal.bootResLeftD`, `dataLeft`, `memberAr
   callee's files (`touchLeft`, `dbLeft`, at the claims' current entries) to the slot's claims by `osNames_agree`; a
   write by the callee joins the halves (opening the slot) and re-establishes the slot's `dataLeftH`.
 
+**The `db` file in the first start's slot while the backend has not moved (B4 S14, 2026-12-04; internal: an unproved
+law's (`hNS`'s) fresh `Pre`, proved laws' statements and the slot's `.first false` content; no Go claim, no trusted
+text: `wal.bootResLeftD`, `dbLeft`, `snapLeft`, `memberLeft`, `dataLeft` unchanged).** `etcdserver/{DbKeep (new),
+BootLeftS,SrvKeep}.lean`, `crash/MemberSlotAlloc.lean`.
+- `memberLeftK` (inside `wal.bootResLeftK`'s `dataAreaLeftK`/`dataLeftK`): before `… ∗ osNames js _ ½ hs ∗ snapLeft js
+  hs blank`; after `… ∗ osNames js _ ½ hs ∗ snapLeftK js hs` (new: `snapLeft`'s pure parts and `touchLeft`, `db` absent
+  or a file, without `dbLeft`'s resources). `wal.bootResK ⊢ wal.bootResLeftK` still holds (`snapLeft_K` drops them).
+- `dataKeepF h dd blank` → `dataKeepF h dd blank e`: after, also `dataDbRow e ms n blank` (`dbKeepF js hs n blank`
+  when `e = false` and `ms` holds the snapshot directory's claim `(js, hs)`, else `True`); `srvKeepAt`'s `.first false
+  s e` holds `dataKeepF h dd blank e`.
+- `dataLeft0_splitK` (proved): before `⊢ dataLeftK hd blank ∗ ∃ ms, ⌜dataLeftH …⌝ ∗ dataSubClaims ½ ms`; after `(E) ⊢
+  |={E}=> … ∗ dataSubClaims ½ ms ∗ dataDbRow false ms 0 blank` (`dbKeepF_alloc` from `snapLeft`'s `dbLeft`).
+  `wal_bootResLeftD_splitK`: the slot's data row at `e = false`.
+- Why: B4-F0's crash of the `db` file at `e = false` (`dbKeepF_crash`) needs the file in the slot, crash-aware.
+
 ## 4. Recommendation
 
 **Route (c): no Go change now.** P4 (`member_crash_boot`) is proved over today's program from `specG_distK` (fixed, at

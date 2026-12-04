@@ -4,7 +4,24 @@ Agent B4-1 of etcd-grove-03. Branch `etcd-crash-b4/2026-12-04` (off GitHub lean 
 Go read at the etcd pin of `etc/goose.py` (`d60ae0595`, clone `/shared/tmp/b4go/etcd`); paths below are under its
 `server/`. `P/` = `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/`.
 
-## START HERE (S13, agent B4-S13, 2026-12-04; S12 below)
+## START HERE (S14, agent B4-S14, 2026-12-04; S13 below)
+
+- **`DbKeep.lean` builds, no sorry** (47fea6b9ac; fixes: `durSt` projections in `csStartRes`; `boltImageRcpt`'s
+  persistence needs `go.Semantics` at `L`; `dbKeepF_alloc` now `-∗ |={E}=>`: `|==>` in a statement is not a
+  modality for `imod`).
+- **Wired (6fc5865708; packet §3 entry "The `db` file in the first start's slot"):** `snapLeftK` (BootLeftS:
+  `snapLeft` without `dbLeft`), `memberLeftK` uses it (so `wal.bootResLeftK`, `hNS`'s fresh `Pre`, changes; trusted
+  `wal.bootResLeftD` unchanged); `SrvKeep.dataDbRow e ms n blank`, `dataKeepF h dd blank e`, `srvKeepAt .first false s
+  e` passes `e`; `MemberSlotAlloc.snapLeft_splitDb`, `dataLeft0_splitK (E) ⊢ |={E}=> … ∗ dataDbRow false ms 0 blank`.
+- **Built:** targeted remote build of `crash.MemberSlotAlloc` green at 6fc5865708 (fk-lean1). **Not run (budget):**
+  `etc/importers.py --leaves` of the changed files, the full remote build, `tcb-report --check` (expect 331/0/74),
+  `tier-check --check`. Next agent: run those first (MemberCrashBoot unfolds `wal.bootResLeftK` but only moves it whole).
+- **F0 (task 3), plan unchanged:** S13's bullet below (WAL half; data half with db at e=false from `dbKeepF_crash`,
+  at e=true from `fileHoldsMDur_crash`/T10; `namesOf_nil_settled`; `memberFirstL`'s rebuild, §8; open point: the
+  inode list `D` of `crashRest`, db's inode taken first or shown distinct).
+- A's hypotheses unchanged: `hF0`, `hR`, `hNS`, `hServe`, `hCrashC`.
+
+### S13 (agent B4-S13)
 
 - **§12 decided: (a)** (keep `BootLeftS`'s settled copies; trusted text unchanged; recorded in §12).
 - **Full build of aef27766ba green** on fk-lean1 (68797 jobs, report 20261204-131318-1435749). Checks at aef27766ba: `tcb-report --check` 331/0/74 matches; `tier-check --check` ok (204 known); `dist-axiom-diff --check` ok.
