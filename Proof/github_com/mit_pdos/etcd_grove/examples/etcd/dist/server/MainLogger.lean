@@ -9,10 +9,11 @@ return at once otherwise. Member `i`'s share of the start (`memberShareD`) unpac
 Go computes at its URLs `BootGoD`), the request names' KV names `kvCongr` to the cluster's view's (O1 option B,
 `notes/etcd-dist-plan.md` §18.3, no publication). `serverConfig(c, lg)`'s
 configuration (`memberCfg`, auth off) to `NewServer` on a member machine (`NewServer.specG_dist` at auth off and the
-share's compaction mode; every other peer's address from the start's `peerAddrFactsAt`, of the same cluster; the
+share's compaction mode; the member's network `memberNet c.net (dirD d) c.γ`, its HTTP side from the start's
+`peerAddrFactsAt`, `netHttpOk_of_facts`; the
 member's lessor at `c.ls id`, its half and slot from the share's `memberNamesShare`; `etcdURLsFit` from the
 deployment's `addrOk`), its post made `memberBuiltL` (as `etcdstart.newServerMode`) and split (`memberBuiltL_split`)
-before `s.Start()` (`wp_Start_builtL`); `net.Listen` at the member's own peer address (its `httpAddrAt`), etcd's peer handler served on
+before `s.Start()` (`wp_Start_builtL`); `net.Listen` at the member's own peer address (its `httpProtoAtG`), etcd's peer handler served on
 it by a goroutine (`NewPeerHandler_dist`, `PeerServe_dist`); `<-s.ReadyNotify()` (the broadcast idiom's receive);
 `etcdstart.Serve` on a member machine (`Serve_dist`, at the view's lessor `c.ls id` and the start's lease mode `lm`);
 `holdForever()` does not return.
@@ -81,7 +82,7 @@ theorem MainLogger.wp_proof
     (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG))
     (wp_ListenProto : net.Listen.specProto (GF := GF) (hG := hG))
     (wp_NewPeerHandler_dist : NewPeerHandler_dist.spec (GF := GF) (hG := hG))
-    (wp_PeerServe_dist : PeerServe_dist.spec (GF := GF) (hG := hG))
+    (wp_PeerServe_dist : PeerServe_dist.specG (GF := GF) (hG := hG))
     (wp_ReadyNotify : EtcdServer.ReadyNotify.spec (GF := GF) (hG := hG))
     (wp_Serve_dist : Serve_dist.spec (GF := GF) (hG := hG))
     (wp_holdForever : holdForever.spec (GF := GF) (hG := hG))
@@ -158,16 +159,24 @@ theorem MainLogger.wp_proof
   ihave #Hbp := bootPremiseDist_of_specDist wp_bootstrap_dist (2 ^ 48 - 1) ps
       (LogEntry.toEntries boot 0) ctxs (dirD d) d.token (gmOf m).Name' (urlsN (gmsD d) (gmOf m)) idm Hfips
       Hidr HU ⟨boot, Hbf.boot, rfl⟩ $$ Pesrv
-  -- the member's peer address and every other peer's, at its record
-  ihave #Hown : httpAddrAt (Gg := hG.goose_globalGS) { c.γ with reg := c.reg idm } idm m.peer $$ []
-  · iapply (peerFactAt c.γ { c.γ with reg := c.reg idm } rfl d idm m.peer Hdir)
+  -- (#84 S4) the member's network names: the cluster's stream registry `c.net`, the directory and its raft names
+  -- (`memberNet`), the start's peer address facts at them (`peerFactAt`): its own peer address and every other peer's
+  obtain ⟨γn, hγn⟩ : ∃ γn : NetNames GF, γn = memberNet (hG := hG) c.net (dirD d) c.γ := ⟨_, rfl⟩
+  have HγnN : γn.N = srvNet ({ c.γ with reg := c.reg idm } : SrvRaft) := by rw [hγn]; rfl
+  have Hγndir : γn.dir = dirD d := by rw [hγn]; rfl
+  have Hγn0 : γn.N = srvNet ({ c.γ with reg := c.reg idm } : SrvRaft) ∧ γn.dir = dirD d := ⟨HγnN, Hγndir⟩
+  ihave #Hown : http.httpProtoAtG (Gg := hG.goose_globalGS) m.peer (raftProto (netRh γn)) $$ []
+  · rw [hγn]
+    iapply (peerFactAt c.net c.γ d idm m.peer Hdir)
     iexact Hpaf
   ihave #Hpeers : □ ∀ (pid : w64) (a : GoString),
       ⌜pid ∈ ({ c.γ with reg := c.reg idm } : SrvRaft).vs ∧ pid ≠ idm ∧ go!"http://" ++ a ∈ dirD d pid⌝ -∗
-      httpAddrAt (Gg := hG.goose_globalGS) { c.γ with reg := c.reg idm } pid a $$ []
+      ∃ γn' : NetNames GF, http.httpProtoAtG (Gg := hG.goose_globalGS) a (raftProto (netRh γn')) $$ []
   · imodintro
     iintro %pid %a %ha
-    iapply (peerFactAt c.γ { c.γ with reg := c.reg idm } rfl d pid a ha.2.2)
+    iexists γn
+    rw [hγn]
+    iapply (peerFactAt c.net c.γ d pid a ha.2.2)
     iexact Hpaf
   -- the member's `memberBoot`, from its slice
   have γm : mvcc.api.MvccName := Classical.choice hne.1
@@ -210,7 +219,7 @@ theorem MainLogger.wp_proof
       iapply HΦ; itrivial
     iapply (MainLogger.wp_runC wp_proxyEnvSet wp_inCluster wp_serverConfig wp_Start wp_ListenProto
         wp_NewPeerHandler_dist wp_PeerServe_dist wp_ReadyNotify wp_holdForever Hrb48 false (· = c.ls idm)
-        (configOf d m cl) lg d i m { c.γ with reg := c.reg idm } idm lm c.view Hwf Hm Hdir hServe)
+        (configOf d m cl) lg d i m { c.γ with reg := c.reg idm } γn idm lm c.view HγnN Hγndir Hwf Hm Hdir hServe)
       $$ [Htok Hmb Hwa Hlh Hlslot]
     · isplitr
       · iexact Hpkg
@@ -268,6 +277,13 @@ theorem MainLogger.wp_proof
       · isplitl [Hlh]
         · iexact Hlh
         iexact Hlslot
+      -- (#84 S4) the member's network's HTTP side, from the start's peer facts
+      ihave #Hnet : netHttpOk γn idm $$ []
+      · rw [hγn]
+        iapply netHttpOk_of_facts c.net c.γ d idm Hdok.1
+        isplitr
+        · iexact Hpaf
+        iexact Hnp
       letI : MemStorReg GF := ⟨c.reg idm⟩
       have wpNS : NewServer.specG_dist (GF := GF) (hG := hG) false cmp := wp_NewServer_dist false cmp
       simp only [NewServer.specG_dist, kvInvM_false, srvErM_false, srvBuiltG_false, bootKVOf_false] at wpNS
@@ -275,7 +291,7 @@ theorem MainLogger.wp_proof
       wp_apply (wpNS _ ⟨[httpURL m.peer], [httpURL m.client], M, iuOf (gmsD d)⟩
           { c.γ with reg := c.reg idm } idm ctxs ρ
           (env₀ γm (c.idx idm) (c.rev idm) (srvApi.kvNx ρ.rd false) cmp) (2 ^ 48 - 1)
-          (fun _ => srvFloorFacts (GF := GF) (c.idx idm).slog) (dirD d) γd lm (c.au idm) (c.ls idm)
+          (fun _ => srvFloorFacts (GF := GF) (c.idx idm).slog) γn (dirD d) γd lm (c.au idm) (c.ls idm)
           hraft hrule' (fun h => absurd h Hnsn) hc0' hch' hlog' hkcmp
           (show mvcc.batchLimitOk (W64 0) from ⟨by simp, by simp [mvcc.rangeLimitMax]⟩)
           (show v3rpc.etcdMaxRequestBytesOk (uint.nat (W64 1572864)) by
@@ -292,6 +308,7 @@ theorem MainLogger.wp_proof
       · iunfold bootPremiseDist at Hbp
         iframe
         iframe #
+        iframe %Hγn0
         isplitr
         · iExactEq Hfg; rfl
         isplitr
@@ -335,7 +352,7 @@ theorem MainLogger.wp_proof
         -- `Hγa` at auth off
         simp only [Bool.false_eq_true, ↓reduceIte]
         itrivial
-      icases Hres with (⟨⟨%Hsn, %Herr⟩, Htok⟩ | ⟨%Herr, Htok, %γn, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %HE,
+      icases Hres with (⟨⟨%Hsn, %Herr⟩, Htok⟩ | ⟨%Herr, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %HE,
         Hstk, #Hwb, Hbuilt, Hgap, Hserve, Hsv, Hmon, Hrc, #Hnm, Htokp, HServeR, #Hlsrv, #Httl, -, -, Hkeep⟩)
       · -- `NewServer` failed
         (try wp_auto)
@@ -346,7 +363,7 @@ theorem MainLogger.wp_proof
         · ipureintro; exact Herr
         iexact Htok
       subst Herr
-      obtain ⟨HγnN, Hγndir, HEa, HEon, -, HEl⟩ := HE
+      obtain ⟨HEa, HEon, -, HEl⟩ := HE
       -- `NewServer`'s post as `memberBuilt` (as `etcdstart.newServerMode`)
       ihave Hsb := isServerBuilt_of_gap srv γA ci TM E ρ ρ.rd _ γrn b (W64 0) (W64 0) (W64 0) bootKV
           (2 ^ 48 - 1) $$ [Hbuilt Hgap]
@@ -411,9 +428,9 @@ theorem MainLogger.wp_proof
       · ipureintro; rfl
       isplitl [Htok]
       · iexact Htok
-      iexists ρ, _, γn, c.ls idm
+      iexists ρ, _, c.ls idm
       isplitr
-      · ipureintro; exact ⟨HγnN, Hγndir, Hcg, rfl⟩
+      · ipureintro; exact ⟨Hcg, rfl⟩
       iexact Hmb
     iexact HΦ
   · -- auth on (#50 F7 S2 step 4): the token provider, no compactor (`ClusterOk`'s last conjunct), the member's
@@ -505,6 +522,13 @@ theorem MainLogger.wp_proof
     ihave Hγa : authNamesFreshD (GF := GF) (c.au idm) $$ [Hau]
     · iapply (authNamesFreshG_iff (c.au idm)).1
       iexact Hau
+    -- (#84 S4) the member's network's HTTP side, from the start's peer facts
+    ihave #Hnet : netHttpOk γn idm $$ []
+    · rw [hγn]
+      iapply netHttpOk_of_facts c.net c.γ d idm Hdok.1
+      isplitr
+      · iexact Hpaf
+      iexact Hnp
     letI : MemStorReg GF := ⟨c.reg idm⟩
     have wpNS : NewServer.specG_dist (GF := GF) (hG := hG) true false := wp_NewServer_dist true false
     simp only [NewServer.specG_dist, ↓reduceIte] at wpNS
@@ -518,7 +542,7 @@ theorem MainLogger.wp_proof
         ⟨[httpURL m.peer], [httpURL m.client], M, iuOf (gmsD d)⟩
         { c.γ with reg := c.reg idm } idm ctxs ρ
         (env₀ γm (c.idx idm) (c.rev idm) (srvApi.kvNx ρ.rd true) false) (2 ^ 48 - 1)
-        (fun _ => srvFloorFacts (GF := GF) (c.idx idm).slog) (dirD d) γd lm (c.au idm) (c.ls idm)
+        (fun _ => srvFloorFacts (GF := GF) (c.idx idm).slog) γn (dirD d) γd lm (c.au idm) (c.ls idm)
         hraft hrule' (fun h => absurd h hns) hc0' hch' hlog' hkcmp
         (show mvcc.batchLimitOk (W64 0) from ⟨by simp, by simp [mvcc.rangeLimitMax]⟩)
         (show v3rpc.etcdMaxRequestBytesOk (uint.nat (W64 1572864)) by
@@ -535,6 +559,7 @@ theorem MainLogger.wp_proof
     · iunfold bootPremiseDist at Hbp
       iframe
       iframe #
+      iframe %Hγn0
       isplitr
       · iExactEq Hfg; rfl
       isplitr
@@ -575,7 +600,7 @@ theorem MainLogger.wp_proof
       · ipureintro; exact Hdbo
       -- (`Hγa`, the member's fresh auth names, framed above)
       ipureintro; exact storage.openMmapOk_of_quota_zero _ rfl rfl
-    icases Hres with (⟨⟨%Hsn, %Herr⟩, Htok⟩ | ⟨%Herr, Htok, %γn, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %HE,
+    icases Hres with (⟨⟨%Hsn, %Herr⟩, Htok⟩ | ⟨%Herr, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %HE,
       Hstk, #Hwb, Hbuilt, Hgap, Hserve, Hsv, Hmon, Hrc, #Hnm, Htokp, HServeR, #Hlsrv, #Httl, #Hcca, #HBF,
       Hkeep⟩)
     · -- `NewServer` failed: return
@@ -585,7 +610,7 @@ theorem MainLogger.wp_proof
       (try wp_auto)
       iapply HΦ; itrivial
     subst Herr
-    obtain ⟨HγnN, Hγndir, HEa, HEon, HEam, HEl⟩ := HE
+    obtain ⟨HEa, HEon, HEam, HEl⟩ := HE
     -- `NewServer`'s post as `memberBuiltOnL`
     ihave Hsb := isServerBuilt_of_gapM true srv γA ci TM E ρ ρ.rd _ γrn b (W64 0) (W64 0) (W64 0)
         _ (2 ^ 48 - 1) $$ [Hbuilt Hgap]
@@ -668,12 +693,11 @@ theorem MainLogger.wp_proof
     -- `net.Listen("tcp", c.Peer)`: at the member's own peer address
     ihave #HnetPk : isPkgInit (PROP := IProp GF) pkg_id.net $$ []
     · solve_pkg_init
-    wp_apply (wp_ListenProto go!"tcp" m.peer (httpPeerSvc (GF := GF) c.γ.cl idm).1
-        (httpPeerSvc (GF := GF) c.γ.cl idm).2) $$ [] as %pl %lerr Hl
+    wp_apply (wp_Listen_httpProtoAtG wp_ListenProto go!"tcp" m.peer (raftProto (netRh γn))) $$ [] as %pl %lerr Hl
     · (try iframe HnetPk)
       isplitr
       · ipureintro; rfl
-      iExactEq Hown; rfl
+      iexact Hown
     icases Hl with (⟨%Hle, Hlo⟩ | %Hle)
     rotate_left
     · cases lerr with
@@ -686,28 +710,23 @@ theorem MainLogger.wp_proof
     -- `go http.Serve(pl, etcdhttp.NewPeerHandler(lg, s))`, the request view at auth on
     icases memberUpOnL_req srv ρ (env₀ γm (c.idx idm) (c.rev idm) (srvApi.kvNx ρ.rd true) false) lg γn idm
       (c.au idm) lm (c.ls idm) $$ Hup with ⟨Hup, %onr, %Er, %ρr, #Hreq⟩
-    wp_apply (wp_NewPeerHandler_dist lg srv γn idm τ' onr Er ρr) $$ [] as %h #Hh
+    wp_apply (wp_NewPeerHandler_dist lg srv γn idm τ' onr Er ρr m.peer (by rw [Hγndir]; exact Hdir)) $$ [] as %h Hh
     · isplitr
       · iexact Hzlg
       isplitr
       · iexact Hnm'
       iexact Hreq
     (try wp_auto)
-    wp_apply wp_fork $$ [Hsr Hlo]
+    wp_apply wp_fork $$ [Hsr Hlo Hh]
     · (try wp_auto)
-      wp_apply (wp_PeerServe_dist pl h m.peer srv γn idm τ' onr Er ρr { c.γ with reg := c.reg idm } HγnN
-          (by rw [Hγndir]; exact Hdir)) $$ [Hsr Hlo] as %perr -
+      wp_apply (wp_PeerServe_dist pl h m.peer γn τ') $$ [Hsr Hlo Hh] as %perr -
       · isplitr
         · iexact Hown
         isplitl [Hlo]
         · iexact Hlo
-        isplitr
+        isplitl [Hh]
         · iexact Hh
-        isplitr
-        · iexact Hnm'
-        isplitr
-        · iexact Hreq
-        iexact Hsr
+        iExactEq Hsr; rfl
       ipureintro; exact isPanic_intoVal perr
     (try wp_auto)
     -- `<-s.ReadyNotify()`

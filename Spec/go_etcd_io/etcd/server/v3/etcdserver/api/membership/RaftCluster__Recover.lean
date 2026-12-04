@@ -67,7 +67,11 @@ stored string (a fresh version, whose rendering parses), which keeps the lock's 
 both halves, the lock's (under the mutex) and the apply thread's (in `clusterBeOn`, given back at the
 new value). (AR-8, 2026-12-02, `notes/axiom-review/recover-translated.md`: from 2026-11-23 the slot was
 a monotone counter and the axiom claimed `Recover` never loaded nil once the version was set, from
-`memBucketsOk`'s widened clause: false, `Recover` of a boot-log image after `SetVersion`.) Still an axiom: its post `clusterMem c mem'` needs every member's whole record, which
+`memBucketsOk`'s widened clause: false, `Recover` of a boot-log image after `SetVersion`.) (#85, 2026-12-04,
+coordinator-E #85 7398828516 Q1: the lock invariant now owns `c.downgradeInfo`, `rcDgSlot`; until then
+`UnsafeLoad` wrote it unowned.) `UnsafeLoad`'s `c.downgradeInfo = DowngradeInfoFromBackend()` stores nil
+or a fresh `&d` that `json.Unmarshal` filled and nothing writes afterwards, which keeps the slot (nil, or
+a read-only record). Still an axiom: its post `clusterMem c mem'` needs every member's whole record, which
 `MustReadMembersFromBackend`'s spec (`membersRead`: the IDs, peer URLs and learner flags only) does not give, and
 `DowngradeInfoFromBackend` is a `json.Unmarshal` (#24). -/
 abbrev membership.RaftCluster.Recover.spec : Prop :=

@@ -1,8 +1,9 @@
 /-
 `proto.Clone` of a WAL snapshot record's frozen `*raftpb.ConfState` (`recoverSnapshot`, `bootstrap.go`:
-`proto.Clone(walSnaps[idx].ConfState).(*raftpb.ConfState)`): **a PROPOSED hypothesis** of
-`recoverSnapshot`'s proof (bootstrap restart S4-A, 2026-12-02), not proved here and not an axiom, pending
-review.
+`proto.Clone(walSnaps[idx].ConfState).(*raftpb.ConfState)`): a hypothesis of `recoverSnapshot`'s proof
+(bootstrap restart S4-A, 2026-12-02), **proved** since 2026-12-04 (#37 crash line): `proto.CloneWalCs.wp_proof`
+(`Proof/.../proto/CloneWalCs.lean`, over raftpb `ConfState`'s `PbModelClone`), linked closed as
+`proto.CloneWalCs.wp_proof_linked` (`Proof/.../proto/ProtoWalSnapLinked.lean`).
 
 (bootstrap restart S4-A, 2026-12-02, the coordinator's decision) **At the wire content**: the clone holds
 the record's conf state `c` verbatim, its unknown fields `c.uf` included (protobuf-go v1.36.12,
@@ -10,8 +11,8 @@ the record's conf state `c` verbatim, its unknown fields `c.uf` included (protob
 (`WalCsC.csc`), unknown fields and the `AutoLeave` presence kept, owned (the clone is fresh), its `AutoLeave`
 cell frozen. Until then the post was `ownCSM p' 1 c.model`, which holds no unknown fields (`csPts`'s
 `pbMsg … []`) and was therefore false of a record carrying some (a member's conf state decoded from a newer
-leader's snapshot message). It should become an instance of `proto.ClonePb.spec` once `walpb`'s conf state is a
-registered type (`walpb/PbSnapshot.lean`). Lean-first.
+leader's snapshot message). Proved through the per-type model methods, as `proto.CloneConfState`, not as an
+instance of `proto.ClonePb.spec` (which would need a `PbTypeC` instance at the conf state). Lean-first.
 -/
 module
 
