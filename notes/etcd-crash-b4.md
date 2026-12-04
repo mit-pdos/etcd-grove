@@ -20,9 +20,10 @@ Go read at the etcd pin of `etc/goose.py` (`d60ae0595`, clone `/shared/tmp/b4go/
   row pins the backend file's txid or bytes (only `D`'s facts, which leftovers meet). §1/§2 unchanged.
 - **(D): D2** (a restart-contract case inside t7's case-2 `mb` work), text in the trusted note §5.
 - **No new `examples/osfs/semantics` example** needed (§6).
-- **Build: NOT yet confirmed.** `BootLeft.lean`/`ApiInitLeft.lean` were sent to fk-lean1 (`remote-build.sh --pin 8ca9
-  etcd-crash-b4/2026-12-04 Proof.go_etcd_io.etcd.server.v3.etcdserver.BootLeft`, commit 65a285398b); the worktree was still
-  seeding when B4-2 stopped (budget). First thing next: read `~/grove/build-etcd-crash-b4-2026-12-04.log` and fix errors.
+- **Build: confirmed (B4-3).** fk-lean1, `--pin 8ca9`, target `Proof.go_etcd_io.etcd.server.v3.etcdserver.BootLeft`
+  (builds `Spec.go_etcd_io.bbolt.ApiInitLeft`), commit 4d46736815, exit 0; no `sorry`. Fixes: `ApiInitLeft` imports
+  `Perennial.GooseLang.Ext`; the lemma goes through `(wal.bootRes_iff cfg).1.trans` and takes `wal.bootRes`'s
+  instances (`go.Semantics`, `etcdserver.Assumptions`). `api-check etc/api/bbolt.txt --check` and `tier-check --check`: 0.
 - **Next:** the user reviews the trusted note's §2; the Go claim (§3) to Upamanyu on #50. Then S2 (the
   `Unsaved` completeness, the raft law `bootLen ≤ σ.commit`), S3 (`memberFirstL`, `wal.bootResLeftK`).
 - The predecessor's design (B4-1) follows unchanged; §3.1's `dataAreaLeft` sketch is superseded by `BootLeft.lean`.

@@ -2,7 +2,7 @@
 
 Agent B4-2 of etcd-grove-03. **Nothing here is applied to a trusted file.** The user approved the direction on
 2026-12-04 and sees this exact text before it lands; the Go claim (§3) goes to Upamanyu. The definitions it names
-are in `Proof/go_etcd_io/etcd/server/v3/etcdserver/BootLeft.lean` (defs tier, compiled, used by nothing yet) and
+are in `Proof/go_etcd_io/etcd/server/v3/etcdserver/BootLeft.lean` (defs tier, compiled at 4d46736815, used by nothing yet) and
 `Spec/go_etcd_io/bbolt/ApiInitLeft.lean` (bbolt's API, sealed vocabulary: an additive API change,
 `etc/api/bbolt.txt`). Go: etcd fork `d60ae0595` (`/shared/tmp/b4go/etcd`), bbolt fork `c7bf5a9`.
 
