@@ -116,7 +116,7 @@ theorem walFilesFactsC_noSave {d : WalDur} (hd : walNoSaveD d) :
   · intro n τ' h
     simp [walLive, walFoldChkFrom] at h
     subst h
-    simp [walFresh, StorContents.last]
+    simp [walFresh, StorContents.last, StorContents.commit, StorContents.b]
   · intro j hj; simp at hj
   · unfold walIdxLe; exact ⟨fun _ _ _ h => by simp at h, fun _ _ h => by simp at h⟩
   · rw [hH]; intro hs es h; simp at h
@@ -137,8 +137,8 @@ at `walBootCrash`), after the WAL stuck-handle unit. -/
 abbrev walNotTornBoot.law : Prop :=
   ∀ (a : WalA GF) (d : WalDur), walNoSaveD d →
     letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-    WalFs.walAreaOk walCodec walSrvMr a.R a.jr a.r ∗ WalFs.walDiskAtI a.dir 0 d ⊢
-      WalFs.walDiskAtI a.dir 0 d ∗ □ (WalFs.walTornI a.dir 0 -∗ False)
+    iprop(WalFs.walAreaOk walCodec walSrvMr a.R a.jr a.r ∗ WalFs.walDiskAtI a.dir 0 d) ⊢
+      iprop(WalFs.walDiskAtI a.dir 0 d ∗ □ (WalFs.walTornI a.dir 0 -∗ False))
 
 /-- **`dir`, at incarnation `i`, names no WAL: `dir` names no WAL.** -/
 theorem walAbsentI_walAbsent (a : WalA GF) (dir : GoString) (i : Nat) :
@@ -175,11 +175,11 @@ theorem walAreaBlankA_intro (a : WalA GF) (dir : GoString) (d : WalDur)
     (hp : a.dir = dir ∧ WalFs.InArea a.r a.dir go!"wal" ∧ cleanAbsPath a.r ∧ a.Sio.path a.dir)
     (hd : walNoSaveD d) :
     letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-    WalFs.walAreaOk walCodec walSrvMr a.R a.jr a.r ∗ WalFs.dirDurable a.r ∗
+    iprop(WalFs.walAreaOk walCodec walSrvMr a.R a.jr a.r ∗ WalFs.dirDurable a.r ∗
       Fs.osPathS a.R a.r (DFrac.own 1) a.jr ∗ WalFs.walAreaRes a.jr ∗
       Fs.osCallPerm (Fs.callKey a.R a.r) (1 : Qp).half ∗ WalFs.walCrashTok ∗
       WalFs.walDiskAtI a.dir 0 d ∗ WalFs.walNamed a.dir 0 ∗ WalFs.walUnlockedTok ∗
-      Fs.osCallPerm (Fs.callKey a.R a.dir) (1 : Qp).half ∗ □ (WalFs.walTornI a.dir 0 -∗ False) ⊢
+      Fs.osCallPerm (Fs.callKey a.R a.dir) (1 : Qp).half ∗ □ (WalFs.walTornI a.dir 0 -∗ False)) ⊢
     walAreaBlankA a dir := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   obtain ⟨id, cid, hf, hc⟩ := walFilesFactsC_noSave hd
