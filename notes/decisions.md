@@ -44112,6 +44112,21 @@ or premise added.
   scalars before the loop are joined (`wp_join`) as `LeaseGrantResponse`'s. In the owned size proof, the struct's
   `iStructNamed` leaves a `"_" ∷ True` that `wp_for`'s framing cannot name (`"?"`): cleared first, as
   `LeaseLeasesResponse`'s.
+- **`authpb.UserAddOptions`** (`bool no_password = 1`): the flat recipe's files (pb37-h-s43f's generator, a
+  bool-only field list: `CompactionRequest`'s without its `int64`), in package `authpb`
+  (`Proof/.../authpb/`, `Spec/.../authpb/`). Its method proofs take `authpb.Assumptions`; its `PbCodecOk`/`PbOwnedOk`
+  proofs and their linking take `etcdserverpb.Assumptions`, as every etcd type's do: `authpb`'s own do not reach
+  `proto`'s `pbModelMessage` (whose underlying type `go_type_set` needs), `etcdserverpb`'s do (through `grpc`'s) and
+  give `authpb`'s as an instance.
+- **`AuthUserAddRequest`** (`string name = 1; string password = 2; authpb.UserAddOptions options = 3;
+  string hashedPassword = 4`): `LeaseGrantResponse`'s files with its `Header` the `Options` (at field 3, in field
+  order: the method proofs' blocks reordered) and its scalars strings (`AuthUserChangePasswordRequest`'s
+  `StrOk`: a content marshals iff its three strings are valid UTF-8). The sub-message's pieces `ResponseHeader`
+  had elsewhere (`optHdr`, `hdrFz`, `optHdrFz`, `optHdrDec`, `hdrDecSt_freeze`, `optHdrTree`, `hdrDecodeInto_uf`,
+  `hdrDecodeInto_size'`) are written for `UserAddOptions` in `PbAuthUserAddRequest.lean`/`…Wire.lean` (`optUao`,
+  `uaoFz`, `optUaoFz`, `optUaoDec`, `uaoDecSt_freeze`, `optUaoTree`, `userAddOptsDecodeInto_uf`, `…_size'`, `…_enc`,
+  `pbSchemaOf_userAddOpts`), so that `UserAddOptions`'s own files stay the flat recipe's. The size proof joins the
+  strings' parts and puts the sub-message's between them (`authUserAddReq_optsNone`/`_optsSome`).
 - **The size-cache argument** (`etc/cachedsize-allow.txt`): `LeaseGrantResponse`'s, unchanged; the keys have no cache.
 
 ## The protobuf boundary: `PbCodecOk` at QuePaxa's `ClientBatch` (2026-12-03 · #37 S5 · branch `pb37-cb/2026-12-03`, helper pb37-h-cb)
