@@ -4,7 +4,27 @@ Agent B4-1 of etcd-grove-03. Branch `etcd-crash-b4/2026-12-04` (off GitHub lean 
 Go read at the etcd pin of `etc/goose.py` (`d60ae0595`, clone `/shared/tmp/b4go/etcd`); paths below are under its
 `server/`. `P/` = `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/`.
 
-## START HERE (S5 partial, agent B4-S5, 2026-12-04; S4 below, §7 the n = false design)
+## START HERE (S6, agent B4-S6, 2026-12-04; S5 and S4 below, §7 the data row, §8 what `n = false` needs)
+
+- **S6 done (b61fb5cbf4, targeted remote build green: `EtcdBootCOff` and its cone).** `hB4` split (packet §3 entry):
+  `memberFirstCrashF.law` (keep `memberKeepFF`: facts ∗ `£ 1` ∗ slot at `.first n s e`), `memberFirstCrashF0.law`
+  (its `n = false` case), `memberFirstCrashR.law` (keep `memberKeepRF`: facts ∗ (slot at `.restart false o` ∨
+  `▷ memberGen`)). The pre-boot `▷ memberGen` left `memberKeepFOf` for `memberKeepS`'s third case (`memberKeepP`); P6
+  takes `hB4` at `memberKeepFC C KeepF` and `hP` at `memberKeepP`. Proved: `memberFirstCrashF_law_holds` (F from F0,
+  `n = true` by `memberFirstCrash_firstT_law_holds`), `memberFirstCrash_split` (F, R ⊢ P6's `hB4`, `hP`).
+  `MemberKeepSlot.lean`, `MemberBoot.lean`, `MemberCrash.lean`.
+- **A's hypotheses now:** `hF0` (B4-F at `n = false`), `hR` (B4-R), `hNS`, `hServe`, `hCrashC`.
+- **Next: F0** (§8). Missing beyond §7's data row: `idPfxInv` at `L`, `⌜C.γ.snapLoc id = some γd⌝` (and
+  `idPfxOk`), both available at the slot's allocation (`MemberCrashBoot.lean`, `#Hpfxi`, `%Hsloc`): add them to
+  `memberGenSlot`'s booted arm and `memberKeepFOf`'s `∃` beside `memberKrOk`; and `nodeBootG` of the member, which only
+  the cluster can give (`memberClusterFacts`, from `clusterStartDCC`'s slices). Then the rows: raft vacancy
+  (`nodeCrash`), ids (`idPfxInv_crash`, `idIncarnation_alloc`), names (`newServerNames_allocL`), the WAL half
+  (`walInv_crash`, `walNoSaveF`'s arms, a crash lemma for `walHistH h [] true`), §7's data row and its crash, the
+  backend at `e = true`.
+- **Checks (fk-lean1, ce8fe76fe4):** full build `20261204-044240-1078721` exit 0; `tcb-report.py --check` 0 (331/0/74,
+  baseline unchanged); `tier-check.py --check` 0 (204 known).
+
+### S5 (done and built, agent B4-S5)
 
 - **Trusted §2.1 applied** (fb6fe64d08, "trusted: B4 widening …"): `bootstrap.wp_proof_dist`'s pre takes
   `wal.bootResLeftD cfg` (spec file imports `BootLeft`); header, axiom docstring (§3's Go argument) and `audit.md`'s row
@@ -15,7 +35,7 @@ Go read at the etcd pin of `etc/goose.py` (`d60ae0595`, clone `/shared/tmp/b4go/
   Proved: `memberKeepRK_of_firstT` (`.first true true true` is `memberKeepRK`), `memberFirstCrash_firstT_law_holds`
   (`memberFirstCrash.law` at `memberKeepFT` = cluster facts ∗ `£ 1` ∗ slot at `.first true true true`, from
   `memberKeepR_crash_law_holds`). `MemberKeepSlot.lean`.
-- **Not done: B4-F's statement/split of `hB4`.** `memberKeepFOf` lacks the cluster facts and `£ 1` (`memberKeep` has
+- **(Done in S6.) B4-F's statement/split of `hB4`:** `memberKeepFOf` lacks the cluster facts and `£ 1` (`memberKeep` has
   them; the pre-boot case of `memberKeepS` has the facts, no credit): the split should state B4-F over
   `memberClusterFacts C ∗ £ 1 ∗ <slot .first>` (or take `memberKeep`) and keep `▷ memberGen` (pre-boot) and
   `.restart false _` (B4-R) separate.
@@ -408,3 +428,28 @@ claims, `wal.bootResLeftK`'s data half; packet §3 entry), one or two for the cr
 `crashRest_region'` + `osShared` + `fileStart`; the `.touch` and `db` conversions), the `e = false` `db` row depending
 on bbolt-crash's `Open` init promise (check it exists as a crash keep before stating; if not, that is a bbolt-side
 item). Coordinator's decision.
+
+## 8. S6: what B4-F's `n = false` case (`memberFirstCrashF0.law`) needs (agent B4-S6, 2026-12-04)
+
+The target `memberFirstL` at `L'` is `memberSliceK` at some key `(pfx, n')` ∗ `wal.bootResLeftD cfg`. Against
+`memberKeepF0` (facts ∗ `£ 1` ∗ slot at `.first false s e`), row by row:
+
+| `memberFirstL` row at `L'` | source | status |
+|---|---|---|
+| fresh key's entry, wait token, key fact at `x = γs.slog` | `idIncarnation_alloc` (needs `idClusterInv` from the facts, `idPfxOk pfx`) after allocating `γs` | provable (`idPfxOk`: a pure fact to carry, below) |
+| `idPfxTok ∨ idPfxInv` | `idPfxInv_crash` from `idPfxInv` at `L` + `idIssueCrashStart` | **missing at `L`**: the boot has `#Hpfxi` when it allocates the slot (`MemberCrashBoot.lean`, the `memberBoot` destructuring), but neither the slot nor `memberGenSlot` keeps it |
+| `nodeBootG C.γ.cl srvClusterN C.ps C.ctxs id C.bl` | persistent, in `memberFirstL`'s slice at the boot | **missing**: P3 turns it into `nodeBoot` (`memberBoot`), and nothing keeps `nodeBootG`; `hboot`'s first arm does not say the generation was `memberFirstL`, so it must come from the cluster: `memberClusterFacts` (or a per-member fact beside it) with `nodeBootG` from `clusterStartDCC`'s slices (§3.2 "raft" bullet, not done) |
+| `raftState init ∗ nodeVacant` | slot's `raftState init`, `nodeCrashTok` + `nodeCrash` (`isCluster` from `srvRaftLogInv` in the facts) | provable |
+| `∃ γd, ⌜C.γ.snapLoc id = some γd⌝ ∗ ghostMapAuth γd 1 ∅` | slot's `ghostMapAuth γd 1 ∅` | **missing pure fact**: the boot's `%Hsloc` at slot allocation, kept nowhere |
+| store names, `cok`/`rev`/`reg` maps | `newServerNames_allocL [id]` | provable |
+| `wal.bootResLeftD cfg`, WAL half | `srvWalKeep h` → `walInv_crash`; `walNoSaveF h`'s arms → `walAbsent_crash_keep`/`walDiskAt_crash_blank_keep`; `walHistH h [] true` needs its crash lemma (from `walHistH_crash`, `WalRecsH.lean:159`) | not started |
+| `wal.bootResLeftD cfg`, data half | §7's row (decided: option (b)) | not started: the row, `dataLeftH`, `srvKeepFirst_alloc` moving the claims, `wal.bootResLeftK`'s data half; then `crashRest_region'` |
+| backend at `e = true` | T10's `memberBackend.law` at `KeepB` (proved) → `fileHoldsMDur`, meta-only needs the row's `k.Dn` bound | not started |
+
+Proposed for the three missing facts (all class (a), no Go claim): `memberGenSlot`'s booted arm and `memberKeepFOf`'s
+`∃` gain, beside `⌜memberKrOk C.γk kr⌝`, the pure `⌜C.γ.snapLoc id = some γd ∧ idPfxOk pfx⌝` and the persistent
+`idPfxInv C.gen pfx` (the boot has both when it closes the generation slot), and `memberClusterFacts` gains `nodeBootG`
+of the member (persistent; `clusterAllocN`'s slices have it). These are statement changes to internal definitions;
+§7's data row is the larger part. bbolt: `Spec/go_etcd_io/bbolt/ApiInitLeft.lean` gives the `initLeft` image as a
+precondition shape, not a crash keep for `Open`'s `init`; whether the `e = false` `db` row needs a new bbolt crash
+promise is open until the row is written (if it does and it is not provable from bbolt's proved `Open`, hard stop).
