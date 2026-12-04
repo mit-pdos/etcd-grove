@@ -20,6 +20,15 @@ namespace EtcdGrove
 
 open Iris Iris.BI
 
+/-- Unknown fields valid at a schema are valid at the empty one (`pbSchemaOf` of every type but raft's and the
+WAL's: the freeze laws' `pbMsg_alloc_frac` premise; as `etcdserverpb`'s `ufWire_nilSchema`, which packages outside
+`etcdserverpb` do not import). -/
+theorem ufWire_toNil {s : FieldSchema} {uf : List w8} (h : ufWire s uf) : ufWire [] uf := by
+  induction h with
+  | nil => exact .nil
+  | cons num wt tag v rest ht hv _ _ ih =>
+    exact .cons num wt tag v rest ht hv (fun p hp => by simp at hp) ih
+
 section frac
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
