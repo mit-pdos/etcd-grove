@@ -179,6 +179,17 @@ TYPES_ETCD = [
     ("etcdserverpb.AuthRoleRevokePermissionRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.AuthRoleRevokePermissionRequest", "EtcdPb.authRoleRevokePermissionReqSchema"),
     ("etcdserverpb.AuthRoleGetResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.AuthRoleGetResponse", "EtcdPb.authRoleGetRespSchema"),
     ("etcdserverpb.AuthRoleGrantPermissionRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.AuthRoleGrantPermissionRequest", "EtcdPb.authRoleGrantPermissionReqSchema"),
+    # (#37 IRR step 1, 2026-12-04) InternalRaftRequest and its leaves (membershippb's three and Attributes)
+    ("etcdserverpb.RequestHeader", "go.etcd.io/etcd/api/v3/etcdserverpb.RequestHeader", "EtcdPb.reqHeaderSchema"),
+    ("etcdserverpb.InternalAuthenticateRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.InternalAuthenticateRequest", "EtcdPb.internalAuthReqSchema"),
+    ("etcdserverpb.LeaseCheckpoint", "go.etcd.io/etcd/api/v3/etcdserverpb.LeaseCheckpoint", "EtcdPb.leaseCheckpointSchema"),
+    ("etcdserverpb.LeaseCheckpointRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.LeaseCheckpointRequest", "EtcdPb.leaseCheckpointReqSchema"),
+    ("etcdserverpb.DowngradeVersionTestRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.DowngradeVersionTestRequest", "EtcdPb.downgradeVersionTestReqSchema"),
+    ("membershippb.Attributes", "go.etcd.io/etcd/api/v3/membershippb.Attributes", "EtcdPb.attrsSchema"),
+    ("membershippb.ClusterVersionSetRequest", "go.etcd.io/etcd/api/v3/membershippb.ClusterVersionSetRequest", "EtcdPb.clusterVersionSetReqSchema"),
+    ("membershippb.ClusterMemberAttrSetRequest", "go.etcd.io/etcd/api/v3/membershippb.ClusterMemberAttrSetRequest", "EtcdPb.clusterMemberAttrSetReqSchema"),
+    ("membershippb.DowngradeInfoSetRequest", "go.etcd.io/etcd/api/v3/membershippb.DowngradeInfoSetRequest", "EtcdPb.downgradeInfoSetReqSchema"),
+    ("etcdserverpb.InternalRaftRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.InternalRaftRequest", "EtcdPb.irrSchema"),
 ]
 
 # The targets: name -> (file, types, whether it writes `pbSchemaOf`).

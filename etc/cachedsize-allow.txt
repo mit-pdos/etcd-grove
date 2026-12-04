@@ -219,8 +219,8 @@ code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk4.lean MemberUpdateResponse.T
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk4.lean MoveLeaderRequest.TypeAssumptions 4
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk4.lean MoveLeaderResponse.TypeAssumptions 4
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk4.lean StatusRequest.TypeAssumptions 4
-code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk4.lean StatusResponse.TypeAssumptions 4
-code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk5.lean AuthDisableResponse.TypeAssumptions 4
+code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk5.lean StatusResponse.TypeAssumptions 4
+code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk6.lean AuthDisableResponse.TypeAssumptions 4
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk5.lean AuthEnableResponse.TypeAssumptions 4
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk5.lean AuthRoleAddRequest.TypeAssumptions 4
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk5.lean AuthRoleDeleteRequest.TypeAssumptions 4
@@ -228,7 +228,7 @@ code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk5.lean AuthRoleGetRequest.Typ
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk5.lean AuthRoleGrantPermissionRequest.TypeAssumptions 4
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk5.lean AuthRoleListRequest.TypeAssumptions 4
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk5.lean AuthRoleRevokePermissionRequest.TypeAssumptions 4
-code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk5.lean AuthStatusResponse.TypeAssumptions 4
+code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk6.lean AuthStatusResponse.TypeAssumptions 4
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk5.lean AuthUserAddRequest.TypeAssumptions 4
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk6.lean AuthUserAddResponse.TypeAssumptions 4
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk5.lean AuthUserChangePasswordRequest.TypeAssumptions 4
@@ -983,3 +983,21 @@ spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleGetResponse__PbModelSize.l
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleGrantPermissionRequest__PbModelAppend.lean AuthRoleGrantPermissionRequest.PbModelAppend.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleGrantPermissionRequest__PbModelSize.lean AuthRoleGrantPermissionRequest.PbModelSize.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleGrantPermissionRequest__PbModelSize.lean AuthRoleGrantPermissionRequest.PbModelSize.specOwned 1
+# (#37 IRR step 1, 2026-12-04) InternalRaftRequest's leaves.
+# DowngradeVersionTestRequest (string Ver): AuthRoleAddRequest's flat argument, unchanged (its files renamed).
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/DowngradeVersionTestRequest__PbModelAppend.lean DowngradeVersionTestRequest.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/DowngradeVersionTestRequest__PbModelSize.lean DowngradeVersionTestRequest.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/DowngradeVersionTestRequest__PbModelSize.lean DowngradeVersionTestRequest.PbModelSize.specOwned 1
+# InternalAuthenticateRequest (strings Name, Password, SimpleToken): AuthUserChangePasswordRequest's argument, unchanged
+# (its files renamed).
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/InternalAuthenticateRequest__PbModelAppend.lean InternalAuthenticateRequest.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/InternalAuthenticateRequest__PbModelSize.lean InternalAuthenticateRequest.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/InternalAuthenticateRequest__PbModelSize.lean InternalAuthenticateRequest.PbModelSize.specOwned 1
+# LeaseCheckpoint (int64 ID, Remaining_TTL): the flat generator's argument (PutRequest's), unchanged.
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseCheckpoint__PbModelAppend.lean LeaseCheckpoint.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseCheckpoint__PbModelSize.lean LeaseCheckpoint.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseCheckpoint__PbModelSize.lean LeaseCheckpoint.PbModelSize.specOwned 1
+# membershippb.ClusterVersionSetRequest (string Ver): AuthRoleAddRequest's flat argument, unchanged (its files renamed).
+spec Spec/go_etcd_io/etcd/api/v3/membershippb/ClusterVersionSetRequest__PbModelAppend.lean ClusterVersionSetRequest.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/membershippb/ClusterVersionSetRequest__PbModelSize.lean ClusterVersionSetRequest.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/membershippb/ClusterVersionSetRequest__PbModelSize.lean ClusterVersionSetRequest.PbModelSize.specOwned 1

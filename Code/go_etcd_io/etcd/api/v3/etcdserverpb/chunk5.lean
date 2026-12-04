@@ -16,6 +16,105 @@ noncomputable section
 
 namespace go_etcd_io.etcd.api.v3.etcdserverpb
 
+class StatusResponse.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : go.TypeReprUnderlying StatusResponse.underlying StatusResponse
+  underlying : go.UnderlyingDirectedEq StatusResponse.ty StatusResponse.underlying
+  get_state : ∀ (x : StatusResponse), go.IsGoStepPureDetTagged under (StructFieldGet StatusResponse.underlying go!"state") #x (Val #(x.state'))
+  set_state : ∀ (x : StatusResponse) (y : _root_.Perennial.google_golang_org.protobuf.internal.impl.MessageState), go.IsGoStepPureDetTagged under (StructFieldSet StatusResponse.underlying go!"state") (PairV #x #y) (Val #(({ x with state' := y } : StatusResponse)))
+  get_Header : ∀ (x : StatusResponse), go.IsGoStepPureDetTagged under (StructFieldGet StatusResponse.underlying go!"Header") #x (Val #(x.Header'))
+  set_Header : ∀ (x : StatusResponse) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet StatusResponse.underlying go!"Header") (PairV #x #y) (Val #(({ x with Header' := y } : StatusResponse)))
+  get_Version : ∀ (x : StatusResponse), go.IsGoStepPureDetTagged under (StructFieldGet StatusResponse.underlying go!"Version") #x (Val #(x.Version'))
+  set_Version : ∀ (x : StatusResponse) (y : GoString), go.IsGoStepPureDetTagged under (StructFieldSet StatusResponse.underlying go!"Version") (PairV #x #y) (Val #(({ x with Version' := y } : StatusResponse)))
+  get_DbSize : ∀ (x : StatusResponse), go.IsGoStepPureDetTagged under (StructFieldGet StatusResponse.underlying go!"DbSize") #x (Val #(x.DbSize'))
+  set_DbSize : ∀ (x : StatusResponse) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet StatusResponse.underlying go!"DbSize") (PairV #x #y) (Val #(({ x with DbSize' := y } : StatusResponse)))
+  get_Leader : ∀ (x : StatusResponse), go.IsGoStepPureDetTagged under (StructFieldGet StatusResponse.underlying go!"Leader") #x (Val #(x.Leader'))
+  set_Leader : ∀ (x : StatusResponse) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet StatusResponse.underlying go!"Leader") (PairV #x #y) (Val #(({ x with Leader' := y } : StatusResponse)))
+  get_RaftIndex : ∀ (x : StatusResponse), go.IsGoStepPureDetTagged under (StructFieldGet StatusResponse.underlying go!"RaftIndex") #x (Val #(x.RaftIndex'))
+  set_RaftIndex : ∀ (x : StatusResponse) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet StatusResponse.underlying go!"RaftIndex") (PairV #x #y) (Val #(({ x with RaftIndex' := y } : StatusResponse)))
+  get_RaftTerm : ∀ (x : StatusResponse), go.IsGoStepPureDetTagged under (StructFieldGet StatusResponse.underlying go!"RaftTerm") #x (Val #(x.RaftTerm'))
+  set_RaftTerm : ∀ (x : StatusResponse) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet StatusResponse.underlying go!"RaftTerm") (PairV #x #y) (Val #(({ x with RaftTerm' := y } : StatusResponse)))
+  get_RaftAppliedIndex : ∀ (x : StatusResponse), go.IsGoStepPureDetTagged under (StructFieldGet StatusResponse.underlying go!"RaftAppliedIndex") #x (Val #(x.RaftAppliedIndex'))
+  set_RaftAppliedIndex : ∀ (x : StatusResponse) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet StatusResponse.underlying go!"RaftAppliedIndex") (PairV #x #y) (Val #(({ x with RaftAppliedIndex' := y } : StatusResponse)))
+  get_Errors : ∀ (x : StatusResponse), go.IsGoStepPureDetTagged under (StructFieldGet StatusResponse.underlying go!"Errors") #x (Val #(x.Errors'))
+  set_Errors : ∀ (x : StatusResponse) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet StatusResponse.underlying go!"Errors") (PairV #x #y) (Val #(({ x with Errors' := y } : StatusResponse)))
+  get_DbSizeInUse : ∀ (x : StatusResponse), go.IsGoStepPureDetTagged under (StructFieldGet StatusResponse.underlying go!"DbSizeInUse") #x (Val #(x.DbSizeInUse'))
+  set_DbSizeInUse : ∀ (x : StatusResponse) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet StatusResponse.underlying go!"DbSizeInUse") (PairV #x #y) (Val #(({ x with DbSizeInUse' := y } : StatusResponse)))
+  get_IsLearner : ∀ (x : StatusResponse), go.IsGoStepPureDetTagged under (StructFieldGet StatusResponse.underlying go!"IsLearner") #x (Val #(x.IsLearner'))
+  set_IsLearner : ∀ (x : StatusResponse) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet StatusResponse.underlying go!"IsLearner") (PairV #x #y) (Val #(({ x with IsLearner' := y } : StatusResponse)))
+  get_StorageVersion : ∀ (x : StatusResponse), go.IsGoStepPureDetTagged under (StructFieldGet StatusResponse.underlying go!"StorageVersion") #x (Val #(x.StorageVersion'))
+  set_StorageVersion : ∀ (x : StatusResponse) (y : GoString), go.IsGoStepPureDetTagged under (StructFieldSet StatusResponse.underlying go!"StorageVersion") (PairV #x #y) (Val #(({ x with StorageVersion' := y } : StatusResponse)))
+  get_DbSizeQuota : ∀ (x : StatusResponse), go.IsGoStepPureDetTagged under (StructFieldGet StatusResponse.underlying go!"DbSizeQuota") #x (Val #(x.DbSizeQuota'))
+  set_DbSizeQuota : ∀ (x : StatusResponse) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet StatusResponse.underlying go!"DbSizeQuota") (PairV #x #y) (Val #(({ x with DbSizeQuota' := y } : StatusResponse)))
+  get_DowngradeInfo : ∀ (x : StatusResponse), go.IsGoStepPureDetTagged under (StructFieldGet StatusResponse.underlying go!"DowngradeInfo") #x (Val #(x.DowngradeInfo'))
+  set_DowngradeInfo : ∀ (x : StatusResponse) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet StatusResponse.underlying go!"DowngradeInfo") (PairV #x #y) (Val #(({ x with DowngradeInfo' := y } : StatusResponse)))
+  get_unknownFields : ∀ (x : StatusResponse), go.IsGoStepPureDetTagged under (StructFieldGet StatusResponse.underlying go!"unknownFields") #x (Val #(x.unknownFields'))
+  set_unknownFields : ∀ (x : StatusResponse) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet StatusResponse.underlying go!"unknownFields") (PairV #x #y) (Val #(({ x with unknownFields' := y } : StatusResponse)))
+  get_sizeCache : ∀ (x : StatusResponse), go.IsGoStepPureDetTagged under (StructFieldGet StatusResponse.underlying go!"sizeCache") #x (Val #(x.sizeCache'))
+  set_sizeCache : ∀ (x : StatusResponse) (y : w32), go.IsGoStepPureDetTagged under (StructFieldSet StatusResponse.underlying go!"sizeCache") (PairV #x #y) (Val #(({ x with sizeCache' := y } : StatusResponse)))
+  method_set : go.MethodSetIs StatusResponse.ty []
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType StatusResponse.ty) [(go!"Descriptor", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.int)]))), (go!"GetDbSize", (some (go.signature.Signature [] false [go.int64]))), (go!"GetDbSizeInUse", (some (go.signature.Signature [] false [go.int64]))), (go!"GetDbSizeQuota", (some (go.signature.Signature [] false [go.int64]))), (go!"GetDowngradeInfo", (some (go.signature.Signature [] false [(go.GoType.PointerType DowngradeInfo.ty)]))), (go!"GetErrors", (some (go.signature.Signature [] false [(go.GoType.SliceType go.string)]))), (go!"GetHeader", (some (go.signature.Signature [] false [(go.GoType.PointerType ResponseHeader.ty)]))), (go!"GetIsLearner", (some (go.signature.Signature [] false [go.bool]))), (go!"GetLeader", (some (go.signature.Signature [] false [go.uint64]))), (go!"GetRaftAppliedIndex", (some (go.signature.Signature [] false [go.uint64]))), (go!"GetRaftIndex", (some (go.signature.Signature [] false [go.uint64]))), (go!"GetRaftTerm", (some (go.signature.Signature [] false [go.uint64]))), (go!"GetStorageVersion", (some (go.signature.Signature [] false [go.string]))), (go!"GetVersion", (some (go.signature.Signature [] false [go.string]))), (go!"PbModelAppend", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.bool] false [(go.GoType.SliceType go.byte), go.error]))), (go!"PbModelClone", (some (go.signature.Signature [] false [(go.GoType.InterfaceType [])]))), (go!"PbModelDecode", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.uint64] false [go.bool]))), (go!"PbModelDecodeField", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.uint64, go.uint64, go.uint64] false [go.uint64, go.bool]))), (go!"PbModelIsInit", (some (go.signature.Signature [] false [go.bool]))), (go!"PbModelIsNil", (some (go.signature.Signature [] false [go.bool]))), (go!"PbModelMerge", (some (go.signature.Signature [(go.GoType.InterfaceType [])] false [go.bool]))), (go!"PbModelMergeFrom", (some (go.signature.Signature [(go.GoType.PointerType StatusResponse.ty)] false []))), (go!"PbModelReset", (some (go.signature.Signature [] false []))), (go!"PbModelSelf", (some (go.signature.Signature [] false [(go.GoType.InterfaceType [])]))), (go!"PbModelSize", (some (go.signature.Signature [go.bool] false [go.int]))), (go!"PbModelUnmarshal", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.error]))), (go!"ProtoMessage", (some (go.signature.Signature [] false []))), (go!"ProtoReflect", (some (go.signature.Signature [] false [(go.GoType.Named go!"google.golang.org/protobuf/reflect/protoreflect.Message" [])]))), (go!"Reset", (some (go.signature.Signature [] false []))), (go!"String", (some (go.signature.Signature [] false [go.string])))]
+  ptr_PbModelAppend_unfold : MethodUnfold (go.GoType.PointerType StatusResponse.ty) go!"PbModelAppend" StatusResponse.PbModelAppend.impl
+  ptr_PbModelClone_unfold : MethodUnfold (go.GoType.PointerType StatusResponse.ty) go!"PbModelClone" StatusResponse.PbModelClone.impl
+  ptr_PbModelDecode_unfold : MethodUnfold (go.GoType.PointerType StatusResponse.ty) go!"PbModelDecode" StatusResponse.PbModelDecode.impl
+  ptr_PbModelDecodeField_unfold : MethodUnfold (go.GoType.PointerType StatusResponse.ty) go!"PbModelDecodeField" StatusResponse.PbModelDecodeField.impl
+  ptr_PbModelIsInit_unfold : MethodUnfold (go.GoType.PointerType StatusResponse.ty) go!"PbModelIsInit" StatusResponse.PbModelIsInit.impl
+  ptr_PbModelIsNil_unfold : MethodUnfold (go.GoType.PointerType StatusResponse.ty) go!"PbModelIsNil" StatusResponse.PbModelIsNil.impl
+  ptr_PbModelMerge_unfold : MethodUnfold (go.GoType.PointerType StatusResponse.ty) go!"PbModelMerge" StatusResponse.PbModelMerge.impl
+  ptr_PbModelMergeFrom_unfold : MethodUnfold (go.GoType.PointerType StatusResponse.ty) go!"PbModelMergeFrom" StatusResponse.PbModelMergeFrom.impl
+  ptr_PbModelReset_unfold : MethodUnfold (go.GoType.PointerType StatusResponse.ty) go!"PbModelReset" StatusResponse.PbModelReset.impl
+  ptr_PbModelSelf_unfold : MethodUnfold (go.GoType.PointerType StatusResponse.ty) go!"PbModelSelf" StatusResponse.PbModelSelf.impl
+  ptr_PbModelSize_unfold : MethodUnfold (go.GoType.PointerType StatusResponse.ty) go!"PbModelSize" StatusResponse.PbModelSize.impl
+  ptr_PbModelUnmarshal_unfold : MethodUnfold (go.GoType.PointerType StatusResponse.ty) go!"PbModelUnmarshal" StatusResponse.PbModelUnmarshal.impl
+
+attribute [instance] StatusResponse.TypeAssumptions.type_repr
+  StatusResponse.TypeAssumptions.underlying
+  StatusResponse.TypeAssumptions.get_state
+  StatusResponse.TypeAssumptions.set_state
+  StatusResponse.TypeAssumptions.get_Header
+  StatusResponse.TypeAssumptions.set_Header
+  StatusResponse.TypeAssumptions.get_Version
+  StatusResponse.TypeAssumptions.set_Version
+  StatusResponse.TypeAssumptions.get_DbSize
+  StatusResponse.TypeAssumptions.set_DbSize
+  StatusResponse.TypeAssumptions.get_Leader
+  StatusResponse.TypeAssumptions.set_Leader
+  StatusResponse.TypeAssumptions.get_RaftIndex
+  StatusResponse.TypeAssumptions.set_RaftIndex
+  StatusResponse.TypeAssumptions.get_RaftTerm
+  StatusResponse.TypeAssumptions.set_RaftTerm
+  StatusResponse.TypeAssumptions.get_RaftAppliedIndex
+  StatusResponse.TypeAssumptions.set_RaftAppliedIndex
+  StatusResponse.TypeAssumptions.get_Errors
+  StatusResponse.TypeAssumptions.set_Errors
+  StatusResponse.TypeAssumptions.get_DbSizeInUse
+  StatusResponse.TypeAssumptions.set_DbSizeInUse
+  StatusResponse.TypeAssumptions.get_IsLearner
+  StatusResponse.TypeAssumptions.set_IsLearner
+  StatusResponse.TypeAssumptions.get_StorageVersion
+  StatusResponse.TypeAssumptions.set_StorageVersion
+  StatusResponse.TypeAssumptions.get_DbSizeQuota
+  StatusResponse.TypeAssumptions.set_DbSizeQuota
+  StatusResponse.TypeAssumptions.get_DowngradeInfo
+  StatusResponse.TypeAssumptions.set_DowngradeInfo
+  StatusResponse.TypeAssumptions.get_unknownFields
+  StatusResponse.TypeAssumptions.set_unknownFields
+  StatusResponse.TypeAssumptions.get_sizeCache
+  StatusResponse.TypeAssumptions.set_sizeCache
+  StatusResponse.TypeAssumptions.method_set
+  StatusResponse.TypeAssumptions.ptr_method_set
+  StatusResponse.TypeAssumptions.ptr_PbModelAppend_unfold
+  StatusResponse.TypeAssumptions.ptr_PbModelClone_unfold
+  StatusResponse.TypeAssumptions.ptr_PbModelDecode_unfold
+  StatusResponse.TypeAssumptions.ptr_PbModelDecodeField_unfold
+  StatusResponse.TypeAssumptions.ptr_PbModelIsInit_unfold
+  StatusResponse.TypeAssumptions.ptr_PbModelIsNil_unfold
+  StatusResponse.TypeAssumptions.ptr_PbModelMerge_unfold
+  StatusResponse.TypeAssumptions.ptr_PbModelMergeFrom_unfold
+  StatusResponse.TypeAssumptions.ptr_PbModelReset_unfold
+  StatusResponse.TypeAssumptions.ptr_PbModelSelf_unfold
+  StatusResponse.TypeAssumptions.ptr_PbModelSize_unfold
+  StatusResponse.TypeAssumptions.ptr_PbModelUnmarshal_unfold
+
 class DowngradeInfo.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying DowngradeInfo.underlying DowngradeInfo
   underlying : go.UnderlyingDirectedEq DowngradeInfo.ty DowngradeInfo.underlying
@@ -1012,116 +1111,6 @@ attribute [instance] AuthEnableResponse.TypeAssumptions.type_repr
   AuthEnableResponse.TypeAssumptions.ptr_PbModelSelf_unfold
   AuthEnableResponse.TypeAssumptions.ptr_PbModelSize_unfold
   AuthEnableResponse.TypeAssumptions.ptr_PbModelUnmarshal_unfold
-
-class AuthDisableResponse.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  type_repr : go.TypeReprUnderlying AuthDisableResponse.underlying AuthDisableResponse
-  underlying : go.UnderlyingDirectedEq AuthDisableResponse.ty AuthDisableResponse.underlying
-  get_state : ∀ (x : AuthDisableResponse), go.IsGoStepPureDetTagged under (StructFieldGet AuthDisableResponse.underlying go!"state") #x (Val #(x.state'))
-  set_state : ∀ (x : AuthDisableResponse) (y : _root_.Perennial.google_golang_org.protobuf.internal.impl.MessageState), go.IsGoStepPureDetTagged under (StructFieldSet AuthDisableResponse.underlying go!"state") (PairV #x #y) (Val #(({ x with state' := y } : AuthDisableResponse)))
-  get_Header : ∀ (x : AuthDisableResponse), go.IsGoStepPureDetTagged under (StructFieldGet AuthDisableResponse.underlying go!"Header") #x (Val #(x.Header'))
-  set_Header : ∀ (x : AuthDisableResponse) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet AuthDisableResponse.underlying go!"Header") (PairV #x #y) (Val #(({ x with Header' := y } : AuthDisableResponse)))
-  get_unknownFields : ∀ (x : AuthDisableResponse), go.IsGoStepPureDetTagged under (StructFieldGet AuthDisableResponse.underlying go!"unknownFields") #x (Val #(x.unknownFields'))
-  set_unknownFields : ∀ (x : AuthDisableResponse) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet AuthDisableResponse.underlying go!"unknownFields") (PairV #x #y) (Val #(({ x with unknownFields' := y } : AuthDisableResponse)))
-  get_sizeCache : ∀ (x : AuthDisableResponse), go.IsGoStepPureDetTagged under (StructFieldGet AuthDisableResponse.underlying go!"sizeCache") #x (Val #(x.sizeCache'))
-  set_sizeCache : ∀ (x : AuthDisableResponse) (y : w32), go.IsGoStepPureDetTagged under (StructFieldSet AuthDisableResponse.underlying go!"sizeCache") (PairV #x #y) (Val #(({ x with sizeCache' := y } : AuthDisableResponse)))
-  method_set : go.MethodSetIs AuthDisableResponse.ty []
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType AuthDisableResponse.ty) [(go!"Descriptor", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.int)]))), (go!"GetHeader", (some (go.signature.Signature [] false [(go.GoType.PointerType ResponseHeader.ty)]))), (go!"PbModelAppend", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.bool] false [(go.GoType.SliceType go.byte), go.error]))), (go!"PbModelClone", (some (go.signature.Signature [] false [(go.GoType.InterfaceType [])]))), (go!"PbModelDecode", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.uint64] false [go.bool]))), (go!"PbModelDecodeField", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.uint64, go.uint64, go.uint64] false [go.uint64, go.bool]))), (go!"PbModelIsInit", (some (go.signature.Signature [] false [go.bool]))), (go!"PbModelIsNil", (some (go.signature.Signature [] false [go.bool]))), (go!"PbModelMerge", (some (go.signature.Signature [(go.GoType.InterfaceType [])] false [go.bool]))), (go!"PbModelMergeFrom", (some (go.signature.Signature [(go.GoType.PointerType AuthDisableResponse.ty)] false []))), (go!"PbModelReset", (some (go.signature.Signature [] false []))), (go!"PbModelSelf", (some (go.signature.Signature [] false [(go.GoType.InterfaceType [])]))), (go!"PbModelSize", (some (go.signature.Signature [go.bool] false [go.int]))), (go!"PbModelUnmarshal", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.error]))), (go!"ProtoMessage", (some (go.signature.Signature [] false []))), (go!"ProtoReflect", (some (go.signature.Signature [] false [(go.GoType.Named go!"google.golang.org/protobuf/reflect/protoreflect.Message" [])]))), (go!"Reset", (some (go.signature.Signature [] false []))), (go!"String", (some (go.signature.Signature [] false [go.string])))]
-  ptr_PbModelAppend_unfold : MethodUnfold (go.GoType.PointerType AuthDisableResponse.ty) go!"PbModelAppend" AuthDisableResponse.PbModelAppend.impl
-  ptr_PbModelClone_unfold : MethodUnfold (go.GoType.PointerType AuthDisableResponse.ty) go!"PbModelClone" AuthDisableResponse.PbModelClone.impl
-  ptr_PbModelDecode_unfold : MethodUnfold (go.GoType.PointerType AuthDisableResponse.ty) go!"PbModelDecode" AuthDisableResponse.PbModelDecode.impl
-  ptr_PbModelDecodeField_unfold : MethodUnfold (go.GoType.PointerType AuthDisableResponse.ty) go!"PbModelDecodeField" AuthDisableResponse.PbModelDecodeField.impl
-  ptr_PbModelIsInit_unfold : MethodUnfold (go.GoType.PointerType AuthDisableResponse.ty) go!"PbModelIsInit" AuthDisableResponse.PbModelIsInit.impl
-  ptr_PbModelIsNil_unfold : MethodUnfold (go.GoType.PointerType AuthDisableResponse.ty) go!"PbModelIsNil" AuthDisableResponse.PbModelIsNil.impl
-  ptr_PbModelMerge_unfold : MethodUnfold (go.GoType.PointerType AuthDisableResponse.ty) go!"PbModelMerge" AuthDisableResponse.PbModelMerge.impl
-  ptr_PbModelMergeFrom_unfold : MethodUnfold (go.GoType.PointerType AuthDisableResponse.ty) go!"PbModelMergeFrom" AuthDisableResponse.PbModelMergeFrom.impl
-  ptr_PbModelReset_unfold : MethodUnfold (go.GoType.PointerType AuthDisableResponse.ty) go!"PbModelReset" AuthDisableResponse.PbModelReset.impl
-  ptr_PbModelSelf_unfold : MethodUnfold (go.GoType.PointerType AuthDisableResponse.ty) go!"PbModelSelf" AuthDisableResponse.PbModelSelf.impl
-  ptr_PbModelSize_unfold : MethodUnfold (go.GoType.PointerType AuthDisableResponse.ty) go!"PbModelSize" AuthDisableResponse.PbModelSize.impl
-  ptr_PbModelUnmarshal_unfold : MethodUnfold (go.GoType.PointerType AuthDisableResponse.ty) go!"PbModelUnmarshal" AuthDisableResponse.PbModelUnmarshal.impl
-
-attribute [instance] AuthDisableResponse.TypeAssumptions.type_repr
-  AuthDisableResponse.TypeAssumptions.underlying
-  AuthDisableResponse.TypeAssumptions.get_state
-  AuthDisableResponse.TypeAssumptions.set_state
-  AuthDisableResponse.TypeAssumptions.get_Header
-  AuthDisableResponse.TypeAssumptions.set_Header
-  AuthDisableResponse.TypeAssumptions.get_unknownFields
-  AuthDisableResponse.TypeAssumptions.set_unknownFields
-  AuthDisableResponse.TypeAssumptions.get_sizeCache
-  AuthDisableResponse.TypeAssumptions.set_sizeCache
-  AuthDisableResponse.TypeAssumptions.method_set
-  AuthDisableResponse.TypeAssumptions.ptr_method_set
-  AuthDisableResponse.TypeAssumptions.ptr_PbModelAppend_unfold
-  AuthDisableResponse.TypeAssumptions.ptr_PbModelClone_unfold
-  AuthDisableResponse.TypeAssumptions.ptr_PbModelDecode_unfold
-  AuthDisableResponse.TypeAssumptions.ptr_PbModelDecodeField_unfold
-  AuthDisableResponse.TypeAssumptions.ptr_PbModelIsInit_unfold
-  AuthDisableResponse.TypeAssumptions.ptr_PbModelIsNil_unfold
-  AuthDisableResponse.TypeAssumptions.ptr_PbModelMerge_unfold
-  AuthDisableResponse.TypeAssumptions.ptr_PbModelMergeFrom_unfold
-  AuthDisableResponse.TypeAssumptions.ptr_PbModelReset_unfold
-  AuthDisableResponse.TypeAssumptions.ptr_PbModelSelf_unfold
-  AuthDisableResponse.TypeAssumptions.ptr_PbModelSize_unfold
-  AuthDisableResponse.TypeAssumptions.ptr_PbModelUnmarshal_unfold
-
-class AuthStatusResponse.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  type_repr : go.TypeReprUnderlying AuthStatusResponse.underlying AuthStatusResponse
-  underlying : go.UnderlyingDirectedEq AuthStatusResponse.ty AuthStatusResponse.underlying
-  get_state : ∀ (x : AuthStatusResponse), go.IsGoStepPureDetTagged under (StructFieldGet AuthStatusResponse.underlying go!"state") #x (Val #(x.state'))
-  set_state : ∀ (x : AuthStatusResponse) (y : _root_.Perennial.google_golang_org.protobuf.internal.impl.MessageState), go.IsGoStepPureDetTagged under (StructFieldSet AuthStatusResponse.underlying go!"state") (PairV #x #y) (Val #(({ x with state' := y } : AuthStatusResponse)))
-  get_Header : ∀ (x : AuthStatusResponse), go.IsGoStepPureDetTagged under (StructFieldGet AuthStatusResponse.underlying go!"Header") #x (Val #(x.Header'))
-  set_Header : ∀ (x : AuthStatusResponse) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet AuthStatusResponse.underlying go!"Header") (PairV #x #y) (Val #(({ x with Header' := y } : AuthStatusResponse)))
-  get_Enabled : ∀ (x : AuthStatusResponse), go.IsGoStepPureDetTagged under (StructFieldGet AuthStatusResponse.underlying go!"Enabled") #x (Val #(x.Enabled'))
-  set_Enabled : ∀ (x : AuthStatusResponse) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet AuthStatusResponse.underlying go!"Enabled") (PairV #x #y) (Val #(({ x with Enabled' := y } : AuthStatusResponse)))
-  get_AuthRevision : ∀ (x : AuthStatusResponse), go.IsGoStepPureDetTagged under (StructFieldGet AuthStatusResponse.underlying go!"AuthRevision") #x (Val #(x.AuthRevision'))
-  set_AuthRevision : ∀ (x : AuthStatusResponse) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet AuthStatusResponse.underlying go!"AuthRevision") (PairV #x #y) (Val #(({ x with AuthRevision' := y } : AuthStatusResponse)))
-  get_unknownFields : ∀ (x : AuthStatusResponse), go.IsGoStepPureDetTagged under (StructFieldGet AuthStatusResponse.underlying go!"unknownFields") #x (Val #(x.unknownFields'))
-  set_unknownFields : ∀ (x : AuthStatusResponse) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet AuthStatusResponse.underlying go!"unknownFields") (PairV #x #y) (Val #(({ x with unknownFields' := y } : AuthStatusResponse)))
-  get_sizeCache : ∀ (x : AuthStatusResponse), go.IsGoStepPureDetTagged under (StructFieldGet AuthStatusResponse.underlying go!"sizeCache") #x (Val #(x.sizeCache'))
-  set_sizeCache : ∀ (x : AuthStatusResponse) (y : w32), go.IsGoStepPureDetTagged under (StructFieldSet AuthStatusResponse.underlying go!"sizeCache") (PairV #x #y) (Val #(({ x with sizeCache' := y } : AuthStatusResponse)))
-  method_set : go.MethodSetIs AuthStatusResponse.ty []
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType AuthStatusResponse.ty) [(go!"Descriptor", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.int)]))), (go!"GetAuthRevision", (some (go.signature.Signature [] false [go.uint64]))), (go!"GetEnabled", (some (go.signature.Signature [] false [go.bool]))), (go!"GetHeader", (some (go.signature.Signature [] false [(go.GoType.PointerType ResponseHeader.ty)]))), (go!"PbModelAppend", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.bool] false [(go.GoType.SliceType go.byte), go.error]))), (go!"PbModelClone", (some (go.signature.Signature [] false [(go.GoType.InterfaceType [])]))), (go!"PbModelDecode", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.uint64] false [go.bool]))), (go!"PbModelDecodeField", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.uint64, go.uint64, go.uint64] false [go.uint64, go.bool]))), (go!"PbModelIsInit", (some (go.signature.Signature [] false [go.bool]))), (go!"PbModelIsNil", (some (go.signature.Signature [] false [go.bool]))), (go!"PbModelMerge", (some (go.signature.Signature [(go.GoType.InterfaceType [])] false [go.bool]))), (go!"PbModelMergeFrom", (some (go.signature.Signature [(go.GoType.PointerType AuthStatusResponse.ty)] false []))), (go!"PbModelReset", (some (go.signature.Signature [] false []))), (go!"PbModelSelf", (some (go.signature.Signature [] false [(go.GoType.InterfaceType [])]))), (go!"PbModelSize", (some (go.signature.Signature [go.bool] false [go.int]))), (go!"PbModelUnmarshal", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.error]))), (go!"ProtoMessage", (some (go.signature.Signature [] false []))), (go!"ProtoReflect", (some (go.signature.Signature [] false [(go.GoType.Named go!"google.golang.org/protobuf/reflect/protoreflect.Message" [])]))), (go!"Reset", (some (go.signature.Signature [] false []))), (go!"String", (some (go.signature.Signature [] false [go.string])))]
-  ptr_PbModelAppend_unfold : MethodUnfold (go.GoType.PointerType AuthStatusResponse.ty) go!"PbModelAppend" AuthStatusResponse.PbModelAppend.impl
-  ptr_PbModelClone_unfold : MethodUnfold (go.GoType.PointerType AuthStatusResponse.ty) go!"PbModelClone" AuthStatusResponse.PbModelClone.impl
-  ptr_PbModelDecode_unfold : MethodUnfold (go.GoType.PointerType AuthStatusResponse.ty) go!"PbModelDecode" AuthStatusResponse.PbModelDecode.impl
-  ptr_PbModelDecodeField_unfold : MethodUnfold (go.GoType.PointerType AuthStatusResponse.ty) go!"PbModelDecodeField" AuthStatusResponse.PbModelDecodeField.impl
-  ptr_PbModelIsInit_unfold : MethodUnfold (go.GoType.PointerType AuthStatusResponse.ty) go!"PbModelIsInit" AuthStatusResponse.PbModelIsInit.impl
-  ptr_PbModelIsNil_unfold : MethodUnfold (go.GoType.PointerType AuthStatusResponse.ty) go!"PbModelIsNil" AuthStatusResponse.PbModelIsNil.impl
-  ptr_PbModelMerge_unfold : MethodUnfold (go.GoType.PointerType AuthStatusResponse.ty) go!"PbModelMerge" AuthStatusResponse.PbModelMerge.impl
-  ptr_PbModelMergeFrom_unfold : MethodUnfold (go.GoType.PointerType AuthStatusResponse.ty) go!"PbModelMergeFrom" AuthStatusResponse.PbModelMergeFrom.impl
-  ptr_PbModelReset_unfold : MethodUnfold (go.GoType.PointerType AuthStatusResponse.ty) go!"PbModelReset" AuthStatusResponse.PbModelReset.impl
-  ptr_PbModelSelf_unfold : MethodUnfold (go.GoType.PointerType AuthStatusResponse.ty) go!"PbModelSelf" AuthStatusResponse.PbModelSelf.impl
-  ptr_PbModelSize_unfold : MethodUnfold (go.GoType.PointerType AuthStatusResponse.ty) go!"PbModelSize" AuthStatusResponse.PbModelSize.impl
-  ptr_PbModelUnmarshal_unfold : MethodUnfold (go.GoType.PointerType AuthStatusResponse.ty) go!"PbModelUnmarshal" AuthStatusResponse.PbModelUnmarshal.impl
-
-attribute [instance] AuthStatusResponse.TypeAssumptions.type_repr
-  AuthStatusResponse.TypeAssumptions.underlying
-  AuthStatusResponse.TypeAssumptions.get_state
-  AuthStatusResponse.TypeAssumptions.set_state
-  AuthStatusResponse.TypeAssumptions.get_Header
-  AuthStatusResponse.TypeAssumptions.set_Header
-  AuthStatusResponse.TypeAssumptions.get_Enabled
-  AuthStatusResponse.TypeAssumptions.set_Enabled
-  AuthStatusResponse.TypeAssumptions.get_AuthRevision
-  AuthStatusResponse.TypeAssumptions.set_AuthRevision
-  AuthStatusResponse.TypeAssumptions.get_unknownFields
-  AuthStatusResponse.TypeAssumptions.set_unknownFields
-  AuthStatusResponse.TypeAssumptions.get_sizeCache
-  AuthStatusResponse.TypeAssumptions.set_sizeCache
-  AuthStatusResponse.TypeAssumptions.method_set
-  AuthStatusResponse.TypeAssumptions.ptr_method_set
-  AuthStatusResponse.TypeAssumptions.ptr_PbModelAppend_unfold
-  AuthStatusResponse.TypeAssumptions.ptr_PbModelClone_unfold
-  AuthStatusResponse.TypeAssumptions.ptr_PbModelDecode_unfold
-  AuthStatusResponse.TypeAssumptions.ptr_PbModelDecodeField_unfold
-  AuthStatusResponse.TypeAssumptions.ptr_PbModelIsInit_unfold
-  AuthStatusResponse.TypeAssumptions.ptr_PbModelIsNil_unfold
-  AuthStatusResponse.TypeAssumptions.ptr_PbModelMerge_unfold
-  AuthStatusResponse.TypeAssumptions.ptr_PbModelMergeFrom_unfold
-  AuthStatusResponse.TypeAssumptions.ptr_PbModelReset_unfold
-  AuthStatusResponse.TypeAssumptions.ptr_PbModelSelf_unfold
-  AuthStatusResponse.TypeAssumptions.ptr_PbModelSize_unfold
-  AuthStatusResponse.TypeAssumptions.ptr_PbModelUnmarshal_unfold
 
 end go_etcd_io.etcd.api.v3.etcdserverpb
 
