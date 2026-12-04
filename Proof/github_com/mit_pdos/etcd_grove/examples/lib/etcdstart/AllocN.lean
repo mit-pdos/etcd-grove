@@ -227,33 +227,6 @@ def memberSlice (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) (bl : Lis
       ghostMapAuth rev 1 (∅ : GMap w64 Unit) ∗ ghostMapAuth reg 1 (∅ : GMap Loc MemStorNamesRec)) ∗
     idPfxTok gen (idPfxOf (W16 (uint.Z id))))
 
-/-- **Member `id`'s slice at any incarnation key** (B4 S3, `notes/etcd-crash-b4.md` §3.1): `memberSlice` at the
-key `(pfx, n)` of its prefix `pfx` (a first start's `n = 0`; a first start after crashes of earlier first starts, a
-fresh key `idIncarnation_alloc` gave), and its prefix's names or its prefix's facts' invariant (`idPfxInv`, once an
-earlier generation allocated it from the token). -/
-def memberSliceK (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) (bl : List EntryM)
-    (cnt wn fs gen : GName) (n : Nat) (x : GName) (γs : srvApi.KVSNames) (cok rev reg : GName) (id : w64) :
-    IProp GF :=
-  iprop(((idPfxOf (W16 (uint.Z id)), n) ↪[cnt] ((([] : List w64), (none : Option Loc)) : IdKeyEntry) ∗
-      idKeyFactAt fs (idPfxOf (W16 (uint.Z id)), n) x ∗
-      (nodeBootG γ.cl srvClusterN ps ctxs id bl ∗ raftState γ.cl id RaftState.init ∗
-        nodeVacant γ.cl id) ∗
-      ∃ γd : GName, ⌜γ.snapLoc id = some γd⌝ ∗ ghostMapAuth γd 1 (∅ : GMap w64 Unit)) ∗
-    idWaitTokAt wn (idPfxOf (W16 (uint.Z id)), n) ∗
-    (srvApi.newServerStoreFreshA (GF := GF) γs ∗ ghostMapAuth cok 1 (∅ : GMap w64 mvcc.Log) ∗
-      ghostMapAuth rev 1 (∅ : GMap w64 Unit) ∗ ghostMapAuth reg 1 (∅ : GMap Loc MemStorNamesRec)) ∗
-    (idPfxTok gen (idPfxOf (W16 (uint.Z id))) ∨ idPfxInv gen (idPfxOf (W16 (uint.Z id)))))
-
-/-- `memberSlice` is `memberSliceK` at the first key, with the prefix's token. -/
-theorem memberSlice_K (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) (bl : List EntryM)
-    (cnt wn fs gen : GName) (x : GName) (γs : srvApi.KVSNames) (cok rev reg : GName) (id : w64) :
-    memberSlice (GF := GF) γ ps ctxs bl cnt wn fs gen x γs cok rev reg id ⊢
-      memberSliceK γ ps ctxs bl cnt wn fs gen 0 x γs cok rev reg id := by
-  unfold memberSlice memberSliceK
-  iintro ⟨Ha, Hw, Hs, Ht⟩
-  iframe Ha Hw Hs
-  ileft; iexact Ht
-
 /-- **The cluster's part of the allocation, for a cluster of any size, over the global ghost state**
 (D7, `notes/etcd-dist-plan.md`: what the deployment's start allocates once; no heap): each member's
 store names, certificate and revisions' maps and storage registry (`newServerNames_allocL`), then the
@@ -383,6 +356,33 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
+
+/-- **Member `id`'s slice at any incarnation key** (B4 S3, `notes/etcd-crash-b4.md` §3.1): `memberSlice` at the
+key `(pfx, n)` of its prefix `pfx` (a first start's `n = 0`; a first start after crashes of earlier first starts, a
+fresh key `idIncarnation_alloc` gave), and its prefix's names or its prefix's facts' invariant (`idPfxInv`, once an
+earlier generation allocated it from the token). -/
+def memberSliceK (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) (bl : List EntryM)
+    (cnt wn fs gen : GName) (n : Nat) (x : GName) (γs : srvApi.KVSNames) (cok rev reg : GName) (id : w64) :
+    IProp GF :=
+  iprop(((idPfxOf (W16 (uint.Z id)), n) ↪[cnt] ((([] : List w64), (none : Option Loc)) : IdKeyEntry) ∗
+      idKeyFactAt fs (idPfxOf (W16 (uint.Z id)), n) x ∗
+      (nodeBootG γ.cl srvClusterN ps ctxs id bl ∗ raftState γ.cl id RaftState.init ∗
+        nodeVacant γ.cl id) ∗
+      ∃ γd : GName, ⌜γ.snapLoc id = some γd⌝ ∗ ghostMapAuth γd 1 (∅ : GMap w64 Unit)) ∗
+    idWaitTokAt wn (idPfxOf (W16 (uint.Z id)), n) ∗
+    (srvApi.newServerStoreFreshA (GF := GF) γs ∗ ghostMapAuth cok 1 (∅ : GMap w64 mvcc.Log) ∗
+      ghostMapAuth rev 1 (∅ : GMap w64 Unit) ∗ ghostMapAuth reg 1 (∅ : GMap Loc MemStorNamesRec)) ∗
+    (idPfxTok gen (idPfxOf (W16 (uint.Z id))) ∨ idPfxInv gen (idPfxOf (W16 (uint.Z id)))))
+
+/-- `memberSlice` is `memberSliceK` at the first key, with the prefix's token. -/
+theorem memberSlice_K (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) (bl : List EntryM)
+    (cnt wn fs gen : GName) (x : GName) (γs : srvApi.KVSNames) (cok rev reg : GName) (id : w64) :
+    memberSlice (GF := GF) γ ps ctxs bl cnt wn fs gen x γs cok rev reg id ⊢
+      memberSliceK γ ps ctxs bl cnt wn fs gen 0 x γs cok rev reg id := by
+  unfold memberSlice memberSliceK
+  iintro ⟨Ha, Hw, Hs, Ht⟩
+  iframe Ha Hw Hs
+  ileft; iexact Ht
 
 /-- **A prefix's facts' invariant, from its names or itself** (B4 S3: `memberSliceK`'s prefix row). -/
 theorem idPfxInv_of_tokOrInv (gen : GName) (p : w64) (E : CoPset) :
