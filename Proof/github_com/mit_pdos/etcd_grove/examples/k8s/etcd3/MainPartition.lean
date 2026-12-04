@@ -56,7 +56,7 @@ theorem MainPartition.wp_proof
     (wp_Check : Check.spec (GF := GF) (hG := hG)) :
     MainPartition.spec (GF := GF) (hG := hG) := by
   intro EK RT SC ST VA k N ids ps ctxs boot clients ops watchers wops sched steps ThB RcB RcN HLv hk1 hk
-    Hlen Hbf HwbN Haf Hbuq Hrf Hdbo Hms hAs hse Hty H0 Hw0 H31 Hops Hwops Hmul
+    Hlen Hbf HwbN Haf Hbuq Hrf Hdbo Hmux Hms hAs hse Hty H0 Hw0 H31 Hops Hwops Hmul
   have Htb := ThreadBoundLe.le (GF := GF) (2 ^ 28)
   have Hrb48 := ReceiptBoundLe.le (GF := GF) (2 ^ 48)
   wp_start as ⟨Hstart, Hbrs, #Hsched, Htok, #Hprem⟩
@@ -82,7 +82,7 @@ theorem MainPartition.wp_proof
   (try wp_auto)
   -- the cluster and its client (`startCluster(k, lg)`)
   wp_apply (wp_startCluster k N ids ps ctxs boot lg hk1 hk Hlen Hbf HLv HwbN Haf
-      Hbuq Hrf Hdbo Hms) $$ [Hstart Hbrs Htok] as %srvs %brs %kc %ok Hup
+      Hbuq Hrf Hdbo Hmux Hms) $$ [Hstart Hbrs Htok] as %srvs %brs %kc %ok Hup
   · iframe; iframe #
   icases Hup with (%Hok | ⟨%Hok, Htok, Hup⟩)
   · subst Hok

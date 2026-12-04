@@ -243,6 +243,10 @@ SEM_PREMISES = [
     "EtcdGrove.ErrorStringLeaf",
     # (rafthttp stage 6f) a `*errorString` not a `writerToResponse` (`rafthttp/Pipe.lean`)
     "EtcdGrove.ErrorStringNotWriter",
+    # (#85, 2026-12-04) the assumptions of `etcdhttp`, which imports `etcdserver` (so the server
+    # mode's `etcdserver.Assumptions` does not include them): the peer handlers' proofs
+    # (`allowMethod`, `serveVersion`) take them as an instance binder, and so do their results
+    "go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assumptions",
 ]
 # The semantic premises a proof takes only as a section variable: `os`'s field assumptions also occur
 # inside the binders of a hypothesis (backend's `∀ [os.file.FieldAssumptions] ..., bbolt.Tx.Commit.spec`).
