@@ -3,13 +3,14 @@
 definition since 2026-12-03, branch `pb37-cacheghost/2026-12-03`: `notes/decisions.md`, "protobuf-go's
 size cache: `pbCacheFresh` defined"): the vocabulary of `proto.SizePbFresh.spec`,
 `proto.MarshalAppendCachedPb.spec` and `proto.MarshalCachedPb.spec`, all three theorems over the
-registry's law `pbRegistryOk` (`PbRegistry.lean`).
+type's proved contract `PbCodecOk I`, their premise (#37 S5; until then the registry's law `pbRegistryOk`).
 
 - `pbCacheFresh I l c` (persistent): some witness meeting `PbFreshOk I` (`PbCodecOk.lean`: a cached
   `PbModelSize(true)` of the message returns its size, a cached `PbModelAppend(b, true)` its encoding)
   holds of `l` and `c`. **Generic**: no instance defines it; holding it implies the cached contract by
-  definition, whoever built it (`PbFreshOk` is the very property a consumer uses). Its only trusted
-  source is `pbRegistryOk`'s witness at the types whose `PbCodecOk` is not proved. (Witnesses that need
+  definition, whoever built it (`PbFreshOk` is the very property a consumer uses). Its sources are the
+  witnesses of the proved `PbCodecOk`s (no trusted one since #37 S5; until then `pbRegistryOk`'s at the types
+  whose `PbCodecOk` was not proved). (Witnesses that need
   no size pass exist and are harmless: a vacuous one, e.g. `fresh l c := ⌜size c ≥ 2^63⌝`, gives it
   only at contents every consumer's size premise excludes; at a type with a flag, the flag can also be
   set by a cached recompute or by any proof that opens the invariant while the cache already holds

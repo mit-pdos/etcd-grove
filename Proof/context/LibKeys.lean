@@ -126,7 +126,9 @@ end metadata
 
 /-- **The value `v` is a `rawMD` with the map values `M` and the rows `rows`** (persistent): its map
 (`nil` and empty, or read-only, `ms`) has `M`'s keys, each key's slice read-only at `M`'s values; its
-`added` slice is read-only at the rows' slices, each read-only at its row; `rawOk M rows`. -/
+`added` slice is read-only at the rows' slices, each read-only at its row; `rawOk M rows`; fewer rows than
+`maxAddr` (#81, 2026-12-03, ledger: what `AppendToOutgoingContext`'s `len(md.added)+1` needs; a fresh `rawMD`
+has none, and the `added` slice `AppendToOutgoingContext` makes is fully owned, hence bounded, when made). -/
 def metadata.rawMDAt [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
     {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF] [go.Semantics] (v : GoInterface)
     (M : GMap GoString (List GoString)) (rows : List (List GoString)) : IProp GF :=
@@ -138,7 +140,7 @@ def metadata.rawMDAt [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext
     ([∗map] k ↦ sl ∈ ms, sl ↦*□ ((M !! k).getD [])) ∗
     r.added' ↦*□ rsl ∗ ⌜rsl.length = rows.length⌝ ∗
     ([∗list] i ↦ sl ∈ rsl, sl ↦*□ (rows.getD i [])) ∗
-    ⌜metadata.rawOk M rows⌝)
+    ⌜metadata.rawOk M rows⌝ ∗ ⌜(rows.length : Int) < maxAddr⌝)
 
 /-- (TRUSTED in its producers only; a definition since 2026-11-23, until then an opaque with no law)
 **A `rawMD` grpc's `metadata` made, with the outgoing metadata `f`**: the value

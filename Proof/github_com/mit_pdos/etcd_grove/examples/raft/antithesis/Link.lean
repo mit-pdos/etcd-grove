@@ -96,6 +96,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.with
 public import Perennial.Proof.sync.Link
 public import Perennial.Proof.time.Link
 public import Perennial.Proof.strconv.Link
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.PbMessageCodecOkLinked
 public import Proof.go_etcd_io.raft.v3.RawNodeApiLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.HarnessLaws
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.DrainB2SyncWp
@@ -255,11 +256,11 @@ theorem AntHarness.Cluster.wp_node [StorageModel GF] :
 
 theorem AntHarness.Cluster.wp_sendB2 [StorageModel GF] [AntHarness.AntStor GF] :
     AntHarness.Cluster.send.specB2 (GF := GF) (hG := hG) :=
-  AntHarness.Cluster.send.wp_proofB2 AntHarness.Cluster.wp_deliverB2 AntHarness.Cluster.wp_node AntHarness.wp_below raftpb.Message.wp_GetType raftpb.Message.wp_GetTo raftpb.Message.wp_GetFrom _root_.Perennial.sync.WaitGroup.wp_Add _root_.Perennial.sync.WaitGroup.wp_Done proto.wp_ClonePb rnTermLB_persistent
+  AntHarness.Cluster.send.wp_proofB2 AntHarness.Cluster.wp_deliverB2 AntHarness.Cluster.wp_node AntHarness.wp_below raftpb.Message.wp_GetType raftpb.Message.wp_GetTo raftpb.Message.wp_GetFrom _root_.Perennial.sync.WaitGroup.wp_Add _root_.Perennial.sync.WaitGroup.wp_Done proto.wp_ClonePb rnTermLB_persistent pbMessageC_codecOk_linked
 
 theorem AntHarness.node.wp_sendMsgB2 [StorageModel GF] [AntHarness.AntStor GF] :
     AntHarness.node.sendMsg.specB2 (GF := GF) (hG := hG) :=
-  AntHarness.node.sendMsg.wp_proofB2 AntHarness.Cluster.wp_sendB2 proto.wp_ClonePb
+  AntHarness.node.sendMsg.wp_proofB2 AntHarness.Cluster.wp_sendB2 proto.wp_ClonePb pbMessageC_codecOk_linked
 
 theorem AntHarness.node.wp_announceB2 [StorageModel GF] [AntHarness.AntStor GF] :
     AntHarness.node.announce.specB2 (GF := GF) (hG := hG) :=

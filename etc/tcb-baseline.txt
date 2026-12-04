@@ -49,7 +49,6 @@ axiom Perennial.net.http.wp_initialize'
 axiom Perennial.os.signal.Notify.wp_proofQuietSigs
 axiom Perennial.os.signal.Notify.wp_proofUsr1Sigs
 axiom Perennial.raxos.hyp.fmt.Println.wp_proof
-axiom Perennial.raxos.msg.pbClientBatchC_reg
 axiom Perennial.raxos.msg.pbDecideRequestT_reqReg
 axiom Perennial.raxos.msg.pbDecideResponseT_repReg
 axiom Perennial.raxos.msg.pbDecisionsT_reqReg
@@ -102,8 +101,6 @@ axiom dataDirsApart
 axiom encoding.json.Marshal.wp_proof
 axiom endpoint.RequiresCredentials.wp_proof
 axiom etcd_dist.NewPeerHandler_dist.wp_proof
-axiom etcd_dist.NewServer_dist.wp_proof
-axiom etcd_dist.PeerServe_dist.wp_proof
 axiom etcd_dist.RequestProgress_dist.wp_proof
 axiom etcd_dist.Serve_dist.wp_proof
 axiom etcd_dist.Watch_dist.wp_proof
@@ -138,9 +135,9 @@ axiom goose_adequacy_start
 axiom grpc.ClientConn.Close.wp_proof
 axiom grpc.ClientConn.Invoke.wp_proof
 axiom grpc.ClientConn.NewStream.wp_proof
-axiom grpc.NewClient.wp_proof
 axiom grpc.Server.Serve.wp_proof
 axiom grpc.WithKeepaliveParams.wp_proof
+axiom grpcCliPI_preface
 axiom grpcProtoCodec
 axiom grpcSrvAtLis
 axiom grpcStatsHandlerOk
@@ -168,13 +165,10 @@ axiom http.WithContext_ok
 axiom http.bodyRead_ok
 axiom http.bodyStreamRead_ok
 axiom http.mux_handlerOk_ok
-axiom http.register
 axiom http.reqURL_ok
-axiom http.reserve
 axiom http.respReadAny_of_ok
 axiom http.respWriteHeader_ok
 axiom http.respWrite_ok
-axiom httpProtoFree
 axiom httputil.GracefulClose.wp_proof
 axiom io.MultiReader.wp_proof
 axiom io.Pipe.wp_proof
@@ -195,7 +189,6 @@ axiom membership.clusterImageOk_restModel.wp_proof
 axiom membership.membersOfBk_empty
 axiom membership.membersOf_decode
 axiom meta.SetList.wp_proof_objList
-axiom metadata.AppendToOutgoingContext.wp_proof
 axiom metrics.NewEtcdMetricsTracker.wp_proof
 axiom metrics.OperationLatencyTracker.Record.wp_proof
 axiom metrics.RecordEtcdBookmark.wp_proof
@@ -221,8 +214,6 @@ axiom pbCompactionRequestT_reg
 axiom pbCompactionResponseT_reg
 axiom pbDeleteRangeRequestT_reg
 axiom pbDeleteRangeResponseT_reg
-axiom pbEntryC_reg
-axiom pbHsC_reg
 axiom pbLeaseGrantRequestT_reg
 axiom pbLeaseGrantResponseT_reg
 axiom pbLeaseKeepAliveRequestT_reg
@@ -233,14 +224,10 @@ axiom pbLeaseRevokeRequestT_reg
 axiom pbLeaseRevokeResponseT_reg
 axiom pbLeaseTimeToLiveRequestT_reg
 axiom pbLeaseTimeToLiveResponseT_reg
-axiom pbMessageC_reg
 axiom pbPutRequestT_reg
 axiom pbPutResponseT_reg
 axiom pbRangeRequestT_reg
 axiom pbRangeResponseT_reg
-axiom pbRecordC_reg
-axiom pbRegistryOk
-axiom pbSnapC_reg
 axiom pbStringValueRT_repReg
 axiom pbStringValueST_repReg
 axiom pbStringValueST_reqReg
@@ -362,8 +349,6 @@ opaque backend.readerStreams
 opaque ccDecodeV1
 opaque ccDecodeV2
 opaque context.madeCancelCtxRaw
-opaque etcd_dist.httpPeerSvc
-opaque etcd_dist.peerHandlerRaw
 opaque grpcCliPI
 opaque grpcRepModelOf
 opaque grpcRepliesFit
@@ -371,11 +356,8 @@ opaque grpcReqModelOf
 opaque grpcSrvPI
 opaque http.bodyReader
 opaque http.bodyStreamRaw
-opaque http.httpListenerAt
-opaque http.httpNetCliP
-opaque http.httpNetSrvP
-opaque http.httpProtoAtRaw
-opaque http.httpProtoOwn
+opaque http.httpCliP
+opaque http.httpSrvP
 opaque http.muxOwn
 opaque http.netErrRaw
 opaque http.reqCtxRaw
@@ -401,7 +383,6 @@ opaque metrics.latencyTrackerOk
 opaque mvcc.kvEncode
 opaque mvcc.viewFk
 opaque noRefusalAt
-opaque pbModelOf
 opaque pbUnmarshalLeft
 opaque promUnaryIc
 opaque prometheus.vecLabels

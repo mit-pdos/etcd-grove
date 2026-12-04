@@ -1673,6 +1673,11 @@ theorem grpcSrvP_preface (Svc : GrpcSvc GF) (cn : Nat) : ⊢ grpcSrvP Svc cn set
   unfold grpcSrvP
   ileft; ipureintro; exact List.prefix_refl _
 
+/-- A client that wrote its preface meets its protocol. -/
+theorem grpcCliP_preface (Svc : GrpcSvc GF) (cn : Nat) : ⊢ grpcCliP Svc cn clientPrefaceBytes := by
+  unfold grpcCliP
+  ileft; ipureintro; exact List.prefix_refl _
+
 theorem cl_ctl_cases (c : List w8) (X : IProp GF) :
     iprop(⌜c = []⌝ ∨ ⌜c = closeFrame⌝ ∗ X) ⊢ ⌜c = [] ∨ c = closeFrame⌝ := by
   iintro (%h | ⟨%h, -⟩)

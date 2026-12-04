@@ -800,10 +800,16 @@ def connIdleInv (conn : Loc) (γ : GrpcConnNames) (addrs : List GoString) (S : I
         ((⌜r = GoInterface.nil⌝ ∗ S) ∨ grpcResolverBuilt r S))))
 
 /-- **An attempt's open stream `k` can be closed** (persistent): `k.closeStream(err, false, st, nil)`
-returns, for any error and status (what `ClientConn.Close` does to each open stream). -/
+returns, for an error `err` that is `st.Err()` of a read-only status `st` of a code other than `OK`
+(`status.grpcStatusIs`: `&Error{s: st}`, what `(*Status).Err()` returns for such a status). What
+`ClientConn.Close` does to each open stream: `st := transportFailure(errConnClosing.Error())`, a code of
+`transportFailureCodes` (none is `OK`), and `err := st.Err()` (`models/grpc/clientconn.go:653-656`).
+(#81 group C, C-F2, 2026-12-03; ledger: until then for any error and status, `io.EOF` and `OK`
+included, so that the stream's end could carry no fact.) -/
 def streamCloseOk (k : Loc) : IProp GF :=
   iprop(□ ∀ (e : GoInterface) (st : Loc),
-    {{ True }}
+    {{ ∃ (ee : GoInterfaceOk) (c : w32) (m : GoString), ⌜e = GoInterface.ok ee⌝ ∗
+        status.grpcStatusIs ee st c m ∗ ⌜(#c : val) ≠ google_golang_org.grpc.codes.OK⌝ }}
       (App (App (App (App (Val (k @!! go.GoType.PointerType clientTransportStream.ty @!!
         go!"closeStream")) (Val #e)) (Val #false)) (Val #st)) (Val #(zero_val GoMap)))
     {{ RET #(); True }})
@@ -979,11 +985,13 @@ def targetEndpoint (pt : Target) : GoString :=
 token discarded), so the connection is open; and, if `noErr`, its resolver builder is grpc's
 `passthrough` builder (a `*passthroughBuilder`) and its parsed target's endpoint is not empty and among
 `addrs` (#81 group D stage 2, ledger: the passthrough resolver reports it to the wrapper, whose addresses are
-`addrs`'), so that `exitIdleMode`'s `Build` returns no error. Not persistent: `NewClient`'s release turns the token into
+`addrs`'), so that `exitIdleMode`'s `Build` returns no error. The connection's addresses `addrs` are a
+parameter (#81's F1, 2026-12-04, ledger; until then hidden): `exitIdleMode` asks of them that they admit
+the client preface (`ccDialOk`), which the model's eager dial writes. Not persistent: `NewClient`'s release turns the token into
 the discarded one `grpcConn` holds (an update, #81 7368216112: as a plain wand to persistent facts the
 release gave no exclusivity). -/
-def grpcConnFresh (conn : Loc) (noErr : Prop) : IProp GF :=
-  iprop(∃ (γ : GrpcConnNames) (addrs : List GoString) (ics : List GoFunc)
+def grpcConnFresh (conn : Loc) (addrs : List GoString) (noErr : Prop) : IProp GF :=
+  iprop(∃ (γ : GrpcConnNames) (ics : List GoFunc)
       (dopts : List GoInterface) (Ok : IProp GF → Prop),
     grpcConnCore conn γ addrs ics dopts Ok ∗ dghostVar γ.fresh (DFrac.own 1) () ∗
     □ (⌜noErr⌝ -∗ ∃ (p : Loc) (pt : Target),

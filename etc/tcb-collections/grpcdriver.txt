@@ -18,12 +18,10 @@ axiom Perennial.google_golang_org.grpc.internal.binarylog.opaqueInitsOk
 axiom grpc.ClientConn.Close.wp_proof
 axiom grpc.ClientConn.Invoke.wp_proof
 axiom grpc.ClientConn.NewStream.wp_proof
-axiom grpc.NewClient.wp_proof
 axiom grpc.Server.Serve.wp_proof
 axiom grpcProtoCodec
 axiom grpcSrvAtLis
 axiom grpcStatsHandlerOk
-axiom metadata.AppendToOutgoingContext.wp_proof
 axiom pbStringValueRT_repReg
 axiom pbStringValueST_repReg
 axiom pbStringValueST_reqReg

@@ -24,13 +24,18 @@ declarations along the way contain a `sorry` themselves (`#print axioms` only sa
                       defs (this repository's definitions its *statement* is
                       written in terms of, transitively through their bodies),
                       opaques (the trusted `opaque` constants its statement and
-                      the axioms it depends on reach: see `opaqueClosure`);
+                      the axioms it depends on reach: see `opaqueClosure`),
+                      requires (the constants it depends on whose name ends with
+                      a `--require=NAME`, by name: see "Criterion names" below);
                       axioms, defs and opaques as indices (`i`) of the axiom, def
                       and opaque lines below (written by name, each root repeated
                       some 900 axioms: 560 MB, a minute to write and two to parse,
                       2026-11-18); `etc/proof_roots.py`'s `load` gives them back as
                       names
-  {"t":"axiom", ...}  every axiom some root depends on: i, name, module, line, doc
+  {"t":"axiom", ...}  every axiom some root depends on: i, name, module, line, doc,
+                      mentions (the constants its statement mentions, definitions
+                      unfolded as for `opaques`, whose name ends with a
+                      `--mention=NAME`, by name)
   {"t":"sorry", ...}  every declaration containing a `sorry` some root depends on:
                       name, module, line, synthetic (an elaboration error)
   {"t":"def", ...}    every definition in some root's `defs`: i, name, module, line,
@@ -85,13 +90,34 @@ inductive Item where
   | sorry (n : Name)
   | errorf (n : Name)
   | opq (n : Name)
+  /-- a constant whose name ends with a `--require=NAME` (`closure`'s sets) -/
+  | req (n : Name)
+  /-- a constant whose name ends with a `--mention=NAME` (`opaqueClosure`'s sets) -/
+  | mention (n : Name)
   deriving Inhabited, BEq, Hashable
 
 def Item.tag : Item → Nat
-  | .ax _ => 0 | .sorry _ => 1 | .errorf _ => 2 | .opq _ => 3
+  | .ax _ => 0 | .sorry _ => 1 | .errorf _ => 2 | .opq _ => 3 | .req _ => 4 | .mention _ => 5
 
 def Item.name : Item → Name
-  | .ax n | .sorry n | .errorf n | .opq n => n
+  | .ax n | .sorry n | .errorf n | .opq n | .req n | .mention n => n
+
+/-! **Criterion names** (`etc/tcb-report.py`'s collection lines `require NAME` and `nomention NAME`,
+passed as `--require=NAME`, `--mention=NAME`). A constant matches `NAME` if its name ends with
+`NAME`'s components (`raft.Step.wp_proof` matches `Perennial.EtcdGrove.raft.Step.wp_proof`). The
+`--require` names reached are found by `closure` (what the proof depends on), the `--mention` names
+by `opaqueClosure` (what a statement's meaning reaches: types, definitions' bodies, constructors;
+not proofs). -/
+
+/-- Whether the components of `n` end with those of `pat`. -/
+def nameEndsWith : Name → Name → Bool
+  | .anonymous, _ => true
+  | .str p s, .str q t => s == t && nameEndsWith p q
+  | .num p i, .num q j => i == j && nameEndsWith p q
+  | _, _ => false
+
+def matchesAny (pats : List Name) (n : Name) : Bool :=
+  pats.any (nameEndsWith · n)
 
 /-- An `Item`'s order, for the sorted arrays that represent sets of them. -/
 def Item.lt (a b : Item) : Bool :=
@@ -216,7 +242,7 @@ def usedConstants (env : Environment) (roots : Array Name) :
 
 /-- Memoized transitive closure of `Item`s (iterative DFS; a constant on a cycle sees
 the partial result, as in `collectAxioms`). Each constant's set is an interned id. -/
-partial def closure (env : Environment) (roots : Array Name) :
+partial def closure (env : Environment) (roots : Array Name) (reqs : List Name := []) :
     IO (Std.HashMap Name (Array Item)) := do
   let t0 ← IO.monoMsNow
   let used ← usedConstants env roots
@@ -249,6 +275,7 @@ partial def closure (env : Environment) (roots : Array Name) :
         if isAx then own := own.push (.ax n)
         if deps.contains ``sorryAx then own := own.push (.sorry n)
         if isErrorfStep env idx n ci deps then own := own.push (.errorf n)
+        if matchesAny reqs n then own := own.push (.req n)
         let (t', i0) := t.intern own
         t := t'
         let mut acc := i0
@@ -438,7 +465,7 @@ def opaqueDeps (env : Environment) (ci : ConstantInfo) : Array Name :=
 `closure`; a constant on a cycle sees the partial result). The constants' `opaqueDeps` are
 computed first, level by level, in parallel tasks, as in `usedConstants`. -/
 partial def opaqueClosure (locals parts : List Name) (mn : Array Name) (env : Environment)
-    (starts : Array Name) : IO (Interned × Std.HashMap Name Nat) := do
+    (starts : Array Name) (mentions : List Name := []) : IO (Interned × Std.HashMap Name Nat) := do
   let isLocal (n : Name) := isLocalMod locals (modOf mn env n)
   let mut deps : Std.HashMap Name (Array Name) := {}
   let mut seen : NameSet := starts.foldl (·.insert ·) {}
@@ -486,6 +513,7 @@ partial def opaqueClosure (locals parts : List Name) (mn : Array Name) (env : En
           | some (.opaqueInfo _) =>
             if isLocalMod locals m && !isTranslation parts m then #[.opq n] else #[]
           | _ => #[]
+        let own := if matchesAny mentions n then own.push (.mention n) else own
         let (t', i0) := t.intern own
         t := t'
         let mut acc := i0
@@ -504,6 +532,10 @@ def main (args : List String) : IO UInt32 := do
     (a.dropPrefix? "--part=").map (·.toString.toName)
   let locals : List Name := args.filterMap fun a =>
     (a.dropPrefix? "--local=").map (·.toString.toName)
+  let reqs : List Name := args.filterMap fun a =>
+    (a.dropPrefix? "--require=").map (·.toString.toName)
+  let mentions : List Name := args.filterMap fun a =>
+    (a.dropPrefix? "--mention=").map (·.toString.toName)
   let mods : Array Name :=
     (args.filter (!·.startsWith "--")).toArray.map String.toName
   if mods.isEmpty then
@@ -526,7 +558,7 @@ def main (args : List String) : IO UInt32 := do
   roots := roots.qsort (·.toString < ·.toString)
   IO.eprintln s!"tcb: {roots.size} root theorems in {mods.toList}"
   let t1 ← IO.monoMsNow
-  let memo ← closure env roots
+  let memo ← closure env roots reqs
   IO.eprintln s!"tcb: closure in {(← IO.monoMsNow) - t1} ms"
   -- the trusted `opaque`s of the roots' statements and of the axioms they depend on
   let t3 ← IO.monoMsNow
@@ -536,7 +568,7 @@ def main (args : List String) : IO UInt32 := do
     let st := match env.find? r with | some ci => ci.type.getUsedConstants | none => #[]
     for n in st ++ ((memo.getD r #[]).filterMap fun | .ax a => some a | _ => none) do
       if !startSeen.contains n then startSeen := startSeen.insert n; starts := starts.push n
-  let (opqT, opqMemo) ← opaqueClosure locals parts mn env starts
+  let (opqT, opqMemo) ← opaqueClosure locals parts mn env starts mentions
   IO.eprintln s!"tcb: opaques of {starts.size} statement constants and axioms in {(← IO.monoMsNow) - t3} ms"
   let t2 ← IO.monoMsNow
   let out ← IO.getStdout
@@ -563,6 +595,7 @@ def main (args : List String) : IO UInt32 := do
     let mut axs : Array String := #[]
     let mut srs : Array String := #[]
     let mut efs : Array String := #[]
+    let mut rqs : Array String := #[]
     -- its statement's and its axioms' trusted `opaque`s
     let mut oid : Nat := 0
     let stc := match env.find? r with | some ci => ci.type.getUsedConstants | none => #[]
@@ -592,10 +625,11 @@ def main (args : List String) : IO UInt32 := do
         let prev := (sorries.get? u).map (·.2.2) |>.getD false
         sorries := sorries.insert u (modOf mn env s, line, prev || synth)
         if !srs.contains u.toString then srs := srs.push u.toString
-      | .opq _ => pure ()
+      | .req c => rqs := rqs.push c.toString
+      | .opq _ | .mention _ => pure ()
     let mut oks : Array String := #[]
     for it in opqT.sets[oid]! do
-      let o := it.name
+      let .opq o := it | continue
       let k ← match opqIdx.get? o with
         | some k => pure k
         | none =>
@@ -614,7 +648,7 @@ def main (args : List String) : IO UInt32 := do
           defIdx := defIdx.insert d defList.size; defList := defList.push d; pure (defList.size - 1)
       dks := dks.push (toString k)
     let jl (a : Array Name) := ",".intercalate (a.toList.map (jstr ·.toString))
-    out.putStrLn s!"\{\"t\":\"root\",\"name\":{jstr r.toString},\"module\":{jstr (modOf mn env r).toString},\"line\":{line},\"axioms\":[{",".intercalate axs.toList}],\"sorries\":[{",".intercalate (srs.toList.map jstr)}],\"uses\":[{jl uses}],\"defs\":[{",".intercalate dks.toList}],\"errorf\":[{",".intercalate (efs.toList.map jstr)}],\"opaques\":[{",".intercalate oks.toList}]}"
+    out.putStrLn s!"\{\"t\":\"root\",\"name\":{jstr r.toString},\"module\":{jstr (modOf mn env r).toString},\"line\":{line},\"axioms\":[{",".intercalate axs.toList}],\"sorries\":[{",".intercalate (srs.toList.map jstr)}],\"uses\":[{jl uses}],\"defs\":[{",".intercalate dks.toList}],\"errorf\":[{",".intercalate (efs.toList.map jstr)}],\"opaques\":[{",".intercalate oks.toList}],\"requires\":[{",".intercalate (rqs.toList.map jstr)}]}"
   -- (in the order of the names, as before the numbering: `etc/axiom-tok-check.py` walks them so)
   let axSorted := axList.qsort Name.quickLt
   let defSorted := defList.qsort Name.quickLt
@@ -622,7 +656,10 @@ def main (args : List String) : IO UInt32 := do
     let line := match declRangeExt.find? env a (level := .private) with
       | some d => d.range.pos.line | none => 0
     let doc := (← findDocString? env a).getD ""
-    out.putStrLn s!"\{\"t\":\"axiom\",\"i\":{axIdx.getD a 0},\"name\":{jstr a.toString},\"module\":{jstr (modOf mn env a).toString},\"line\":{line},\"doc\":{jstr doc}}"
+    let mens := opqT.sets[opqMemo.getD a 0]!.filterMap fun
+      | .mention c => if c != a then some (jstr c.toString) else none
+      | _ => none
+    out.putStrLn s!"\{\"t\":\"axiom\",\"i\":{axIdx.getD a 0},\"name\":{jstr a.toString},\"module\":{jstr (modOf mn env a).toString},\"line\":{line},\"doc\":{jstr doc},\"mentions\":[{",".intercalate mens.toList}]}"
   for o in opqList.qsort Name.quickLt do
     let line := match declRangeExt.find? env o (level := .private) with
       | some d => d.range.pos.line | none => 0

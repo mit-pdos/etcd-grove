@@ -40,7 +40,6 @@ axiom etcd_dist.etcdSvcRest
 axiom fmt.SscanfWalName.wp_proof
 axiom go_humanize.Bytes.wp_proof
 axiom grpc.ClientConn.Invoke.wp_proof
-axiom grpc.NewClient.wp_proof
 axiom grpc.WithKeepaliveParams.wp_proof
 axiom http.CloseIdleConnections_ok
 axiom http.Flush_ok
@@ -56,7 +55,6 @@ axiom http.WithContext_ok
 axiom http.reqURL_ok
 axiom http.respReadAny_of_ok
 axiom http.respWrite_ok
-axiom httpProtoFree
 axiom httputil.GracefulClose.wp_proof
 axiom io.MultiReader.wp_proof
 axiom io.Pipe.wp_proof
@@ -72,16 +70,10 @@ axiom pbAuthenticateRequestT_reg
 axiom pbAuthenticateResponseT_reg
 axiom pbDeleteRangeRequestT_reg
 axiom pbDeleteRangeResponseT_reg
-axiom pbEntryC_reg
-axiom pbHsC_reg
-axiom pbMessageC_reg
 axiom pbPutRequestT_reg
 axiom pbPutResponseT_reg
 axiom pbRangeRequestT_reg
 axiom pbRangeResponseT_reg
-axiom pbRecordC_reg
-axiom pbRegistryOk
-axiom pbSnapC_reg
 axiom pbutil.MustUnmarshalMessage.wp_proof
 axiom probing.NewProber.wp_proof
 axiom promSrvMetrics
@@ -140,7 +132,8 @@ opaque grpcRepModelOf
 opaque grpcRepliesFit
 opaque grpcReqModelOf
 opaque grpcSrvPI
-opaque http.httpProtoAtRaw
+opaque http.httpCliP
+opaque http.httpSrvP
 opaque http.netErrRaw
 opaque http.reqCtxRaw
 opaque http.reqRestRaw
@@ -160,7 +153,6 @@ opaque membership.peerURLsOk
 opaque mvcc.kvEncode
 opaque mvcc.viewFk
 opaque noRefusalAt
-opaque pbModelOf
 opaque prometheus.vecLabels
 opaque snap.dirReadOk
 opaque trace.otelSpan

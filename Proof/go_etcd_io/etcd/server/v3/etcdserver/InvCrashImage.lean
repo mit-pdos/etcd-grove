@@ -55,42 +55,11 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
-/-- (bootstrap restart S5, 2026-12-03, G1/G2 for the crash contract: `notes/bootstrap-restart-s5.md`, Packet)
-**The files of a crashed member's data directory at the named WAL area `a`, nothing purged, maybe torn**:
-`srvFilesCHA` (etcd-grove-03's, `InvRestart.lean`) with `walFilesRT` in place of `walFilesC` (`d.cut = 0`: nothing
-purges a WAL file while `MaxWALFiles = 0`; a crash mid-`Save` may have torn the last record), what
-`bootstrapCrashContract` takes. The graceful restart's `srvFilesRA` is an instance (`srvFilesRA_RTA`). -/
-def srvFilesRTA (dd : GoString) (id : w64) (σ : StorContents) (Hs : WalHist) (D : backend.Data)
-    (a : WalA GF) : IProp GF :=
-  iprop((∃ cid : w64, ⌜a.dir = srvWalDirOf dd⌝ ∗ walFilesRT a id cid σ Hs) ∗
-    backend.fileHolds (config.backendPathOf dd) D)
+-- (AR-10 graceful rows, step 4, 2026-12-03) `srvFilesRTA`, `srvFilesRA_RTA` and `srvFilesRTA_CHA` moved to
+-- `InvRestart.lean`, below `srvFilesRA`: the graceful image and contract take the files in that form too.
 
-theorem srvFilesRA_RTA (dd : GoString) (id : w64) (σ : StorContents) (Hs : WalHist) (D : backend.Data)
-    (a : WalA GF) : srvFilesRA (GF := GF) dd id σ Hs D a ⊢ srvFilesRTA dd id σ Hs D a := by
-  unfold srvFilesRA srvFilesRTA
-  iintro ⟨⟨%cid, Hd, Hw⟩, Hb⟩
-  iframe Hb; iexists cid; iframe Hd
-  iapply walFilesR_RT $$ Hw
-
-/-- (bootstrap restart S5, 2026-12-03, the coordinator's decision: `notes/bootstrap-restart-s5.md`, Packet)
-**An existing directory `d` of a restarting member, its probe name `.touch` in any state**: `d` (shorter than
-`2^60` bytes), the file system's invariants (the above-root one included), a spine to `d` and its call permission at
-some fractions, and the claim on its name `.touch` whole, which names nothing or a regular file with any contents,
-given whole (`trFile i False`: what a crash between an earlier `IsDirWriteable`'s `WriteFile` and `Remove` leaves).
-What `TouchDirAll(d)` takes (`fileutil.TouchDirAll.specExisting`) and, on success, gives back with `.touch` naming
-nothing. (A `.touch` directory is not covered: nothing creates one.) -/
-def bootFs.restartDir (d : GoString) : IProp GF :=
-  backend.onFs iprop(∃ (R : Fs.Roots) (J : Fs.Ino) (dq : DFrac) (hJ : Fs.NamesH) (qc : Qp),
-    ⌜d.length < 2 ^ 60⌝ ∗ Fs.osInv ∗ Fs.osSharedInv R ∗ Fs.osAboveInv ∗ Fs.osPathS R d dq J ∗
-    Fs.osCallPerm (Fs.callKey R d) qc ∗ Fs.osNames J (.only [go!".touch"]) (DFrac.own 1) hJ ∗
-    (⌜hJ.cur !! go!".touch" = none⌝ ∨
-      ∃ i, ⌜hJ.cur !! go!".touch" = some (.file i)⌝ ∗ trFile i False))
-
-/-- (bootstrap restart S5, 2026-12-03, the coordinator's decision) **The data and member directories of a restarting
-member** (`bootFs.restartDir` of each): what `bootstrap`'s two `TouchDirAll`s (`bootstrap.go`, `cfg.DataDir` and
-`cfg.MemberDir()`) take. A crash may leave either's `.touch` behind, so neither requires it absent. -/
-def srvRestartDirs (dd : GoString) : IProp GF :=
-  iprop(bootFs.restartDir dd ∗ bootFs.restartDir (path.joinModel [dd, go!"member"]))
+-- (AR-10 graceful rows, 2026-12-03) `bootFs.restartDir` and `srvRestartDirs` moved to `InvBoot.lean`, below
+-- `bootOk` and `bootOkR`, which carry the latter.
 
 /-- **The WAL's slot of a crash image** (D6; `wal.stopImage` without `σ.b ≤ i ≤ σ.commit`, with the
 WAL's read facts): the records `σ` hold the durable state `S` (`StorageHoldsHF`), they meet the WAL
@@ -173,7 +142,7 @@ the restart's core gives it alone (`bootstrapCrashContract.kept_of_core`) while 
 def bootstrapCrashContract.kept (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
     (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) : IProp GF :=
   iprop(□ ∀ (σ : StorContents) (Hs : WalHist) (i : w64) (L : List EntryModel) (D : backend.Data)
-      (M : GMap Loc MemStorNamesRec) (a : WalA GF)
+      (M : GMap Loc MemStorNamesRec) (a : WalA GF) (γd γm : GName) (c : Nat)
     (Kw : WalA GF → IProp GF),
     -- (row 3's F2, 2026-11-28) the backend's index at or below the WAL's commit: above it, the fork's
     -- `catchUpWithBackend` writes a `Save` (or a `SaveSnapshot` and a `Save`) during `bootstrap`, so the
@@ -224,8 +193,10 @@ def bootstrapCrashContract.kept (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
         -- (S6, P5(b) with F1, 2026-12-03, `notes/bootstrap-restart-s6.md`) the handle at the member's directory
         -- names, its images (`srvImageM`) and its removal counter `γm`, with the counter's authority at most the
         -- backend's index plus one (`snapRowB2`'s first case): what a torn restart's revival takes a `.snap.db` with
-        -- (`snapDir_take`, `snapRmM_take`)
-        (∃ (γd γm : GName) (c : Nat), ⌜γ.snapLoc id = some γd ∧ c ≤ uint.nat i + 1⌝ ∗
+        -- (`snapDir_take`, `snapRmM_take`). (AR-10 graceful, 2026-12-04, etcd-grove-03's t7, #50 7397346495) The names
+        -- and the counter's value are binders and the counter is given back on success, as `bootstrapRestartContract`'s:
+        -- only the torn revival spends it, and `bootstrap` does not return after it
+        (⌜γ.snapLoc id = some γd ∧ c ≤ uint.nat i + 1⌝ ∗
           snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ)
             (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗
           monoNatAuthOwn γm 1 c) ∗
@@ -233,14 +204,15 @@ def bootstrapCrashContract.kept (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
         threadTok ∗ Kw a }}
       (App (Val (@! bootstrap)) (Val #cfg))
     {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); threadTok ∗
-        (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs i L D M b (Kw := Kw)) }})
+        (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs i L D M b (Kw := Kw) ∗
+          monoNatAuthOwn γm 1 c) }})
 
 /-- **The crash contract's second case, the `.snap.db` recovery** (`i < σ.b`; `bootstrapCrashContract`). (Bootstrap
 restart S5, 2026-12-03, eleventh session) A definition of its own, as the first case's. -/
 def bootstrapCrashContract.recover (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
     (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) : IProp GF :=
   iprop(□ ∀ (σ : StorContents) (Hs : WalHist) (i : w64) (D : backend.Data) (j : w64) (Ls : List EntryModel)
-      (Ds : backend.Data) (M : GMap Loc MemStorNamesRec) (R' : IProp GF) (a : WalA GF)
+      (Ds : backend.Data) (M : GMap Loc MemStorNamesRec) (R' : IProp GF) (a : WalA GF) (γd γm : GName) (c : Nat)
     (Kw : WalA GF → IProp GF),
     ⌜uint.nat i < σ.b ∧ uint.nat j = σ.b ∧
       -- (G14, bootstrap restart S5, 2026-12-03, the coordinator's decision) the old backend's meta keys at its stored
@@ -289,20 +261,22 @@ def bootstrapCrashContract.recover (cfg : go_etcd_io.etcd.server.v3.config.Serve
         storage.snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') j) Ds R' ∗
         srvRestartDirs cfg.DataDir' ∗
         -- (S6, F2, 2026-12-03, `notes/bootstrap-restart-s6.md`) the handle at the member's directory names, its images
-        -- (`srvImageM`) and its removal counter `γm`, with `snapRowB2`'s second case whole: the snapshot of index `j`
-        -- saved, and the counter at most `σ.b`, or `σ.b + 1` with `<j>.snap.db` outside the directory (`fileAt`, at
-        -- an image): what a torn restart's revival takes a `.snap.db` with (`snapDir_take`, `snapRmM_take`)
-        (∃ (γd γm : GName) (c : Nat), ⌜γ.snapLoc id = some γd⌝ ∗
+        -- (`srvImageM`) and its removal counter `γm`: what a torn restart's revival takes a `.snap.db` with
+        -- (`snapDir_take`, `snapRmM_take`). (AR-10 graceful, 2026-12-04, etcd-grove-03's t7, #50 7397346495) As
+        -- `bootstrapRestartContract`'s second case: the counter at most the WAL's base plus one (all the revival's
+        -- take needs; until then `snapRowB2`'s second case whole, `snapSaved γd j` and `c ≤ σ.b` or `c = σ.b + 1` with
+        -- `<j>.snap.db` outside the directory, which a caller that has taken the file out itself, raising the counter
+        -- to `σ.b + 1`, cannot meet), the names and the counter's value binders, the counter given back on success
+        (⌜γ.snapLoc id = some γd ∧ c ≤ σ.b + 1⌝ ∗
           snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ)
             (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗
-          monoNatAuthOwn γm 1 c ∗ snapSaved γd j ∗
-          (⌜c ≤ σ.b⌝ ∨ ⌜c = σ.b + 1⌝ ∗ ∃ Ds' : backend.Data,
-            backend.fileAt (snap.snapDBPath (config.snapDirOf cfg.DataDir') j) Ds' ∗ □ srvImageM γ.authOn γ j Ds')) ∗
+          monoNatAuthOwn γm 1 c) ∗
         -- (B2, bootstrap restart S5, 2026-12-03) the boot thread's token, lent and given back
         threadTok ∗ Kw a }}
       (App (Val (@! bootstrap)) (Val #cfg))
     {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); threadTok ∗
-        (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs j Ls Ds M b (Kw := Kw) ∗ R') }})
+        (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs j Ls Ds M b (Kw := Kw) ∗ R' ∗
+          monoNatAuthOwn γm 1 c) }})
 
 /-- **`bootstrap`'s contract on a data directory a crash left** (D6; a premise until #34's stage 5
 proves it, `notes/etcd-dist-d6.md` §2): `bootstrapRestartContract` with the crash image's changes, in two

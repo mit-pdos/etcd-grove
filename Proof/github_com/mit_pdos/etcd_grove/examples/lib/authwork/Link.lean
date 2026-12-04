@@ -48,6 +48,9 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ApiResults
 public import Proof.google_golang_org.protobuf.proto.MarshalBootConfChangeLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.authwork.ClientOn
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.authwork.WorkCallsLinked
+public import Proof.strings.ToLower
+public import Perennial.Proof.context.Results
+public import Perennial.Proof.sync.atomic.Link
 public import Proof.context.Link
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Link
 public import Proof.go_etcd_io.etcd.client.v3.Link
@@ -204,11 +207,11 @@ theorem wp_SetUp [HasExt reflectExt] :
     EtcdGrove.etcd_auth.SetUp.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_auth.SetUp.wp_proof context.wp_WithTimeoutBackgroundMd context.wp_ErrAny wp_Principals wp_keyOf client.v3.authClient.wp_UserAdd client.v3.authClient.wp_UserGrantRole client.v3.authClient.wp_RoleAdd client.v3.authClient.wp_RoleGrantPermission client.v3.authClient.wp_AuthEnable client_Put_on_law_holds
 
-theorem metadata.wp_AppendToOutgoingContext :
+theorem metadata.wp_AppendToOutgoingContext [HasExt reflectExt] :
     EtcdGrove.metadata.AppendToOutgoingContext.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.metadata.AppendToOutgoingContext.wp_proof
+  EtcdGrove.metadata.AppendToOutgoingContext.wp_proof _root_.Perennial.EtcdGrove.strings.ToLower.wp_proof _root_.Perennial.context.wp_WithValue _root_.Perennial.sync.atomic.Value.wp_Load
 
-theorem wp_reqCtx :
+theorem wp_reqCtx [HasExt reflectExt] :
     EtcdGrove.etcd_auth.reqCtx.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_auth.reqCtx.wp_proof context.wp_WithTimeoutBackgroundMd context.wp_ErrAny metadata.wp_AppendToOutgoingContext
 

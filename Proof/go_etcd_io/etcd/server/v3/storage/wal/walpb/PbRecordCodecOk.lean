@@ -1,6 +1,7 @@
 /-
 **`PbCodecOk` at `walpb.Record`'s registered instance** (#37 S3c-generic, 2026-12-03): the contract
-`pbRegistryOk` claims of every registered type (`PbCodecOk.lean`), proved at `pbRecordC` from its
+the generic `proto` specs take (`PbCodecOk.lean`; until #37 S5 the axiom `pbRegistryOk` claimed it of every
+registered type), proved at `pbRecordC` from its
 generated methods' proved specs (`Record__PbModel*.lean`), without the axiom: the check that the
 contract's shape is one a type's methods can meet. The size-cache witness is `recFresh` (the
 record's flag set to its size, `PbRecord.lean`): its cached `PbModelSize(true)` reads the cache (its

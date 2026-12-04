@@ -243,7 +243,7 @@ theorem pipe_handlerFor (hServe : rafthttp.pipelineHandler.ServeHTTP.spec (GF :=
   ihave Hbody := http.reqBody_fixed (raftHttpNet Rh) a R γk rd (fun h => by
     simp only [raftHttpNet, raftProto, snapStreamed] at h
     rw [http.route_raft _ _ (http.route_of_muxRoute Hr.2)] at h
-    exact absurd h.2 (by decide)) $$ Hbody
+    exact absurd h.2.1 (by decide)) $$ Hbody
   iapply (hServe Rh a γd Rs hl wi r R γk rd Hr.1 (http.route_raft _ _ (http.route_of_muxRoute Hr.2))) $$ Hpkg Hh Hra Hreq Htk
     Hbody Hw Hhd %Hfl HRs
 
@@ -266,7 +266,7 @@ theorem stream_handlerFor (hServe : rafthttp.streamHandler.ServeHTTP.spec (GF :=
     iexact Hreq0
   ihave Hbody := http.reqBody_fixed (raftHttpNet Rh) a R γk rd (fun h => by
     simp only [raftHttpNet, raftProto, snapStreamed] at h
-    exact http.route_stream_snap _ _ (http.route_of_muxRoute Hr.2) h.2) $$ Hbody
+    exact http.route_stream_snap _ _ (http.route_of_muxRoute Hr.2) h.2.1) $$ Hbody
   iapply (hServe Rh a γd Rs hl wi r R γk rd Hr.1 (http.route_stream_pfx _ _ (http.route_of_muxRoute Hr.2))) $$ Hpkg Hh Hra Hreq
     Htk Hbody Hw Hhd %Hfl HRs
 
@@ -413,8 +413,11 @@ theorem rafthttp.Transport.Handler_core
     iintro !> %R' %γk %w %_ -
     rw [show (raftHttpNet Rh).proto a = raftProto Rh from rfl]
     isplitr
-    · iapply raftProto_resp_of <;> decide
-    · iapply raftProto_resp_of <;> decide
+    · iintro %hw
+      subst hw
+      iapply raftProto_resp_of' <;> first | decide | exact fun _ => membersBodyOk_notFound
+    · iintro %hw
+      iapply raftProto_resp_of' <;> first | decide | exact fun _ => membersBodyOk_redir w hw
   · ipureintro
     intro R' loc _
     exact ⟨verHdrOk_nil, verHdrOk_set _ _ _ (by decide) verHdrOk_nil⟩

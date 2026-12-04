@@ -24,6 +24,19 @@ approval) **With a relay `Kw`**: a resource `Kw a` at the files' area is handed 
 opened WAL's area (`h.toWalA`). The added claim is that the reopened WAL is at `a` (`walReopened a …`: `Open` on the
 area's directory returns a WAL over the area's own files, its instances the area's); `Kw := fun _ => emp` is the law
 before. The crash restart relays what the crash left at the area (`srvCrashRows`) through it to the keep row.
+
+(AR-10 graceful rows, option A, 2026-12-03; coordinator-E's explicit OKs, #50 7391591173 and 7392699907) The post's
+`wal.restartOk` now also holds the WAL area's share at the reopened handle's area (`∃ qp, walAreaHeld h.toWalA qp`,
+as `wal.bootOk` does on a first start), for the graceful image; the law takes the area's `InArea`/`cleanAbsPath`
+(the share's pure facts) as premises. Why it is true: `walReopened` is stated at the area `a`, and the reopened
+handle is built over `a` (its instances, ghost state and roots are `a`'s, so `h.toWalA = a`); the area's pieces (the
+root's path claim and reservation, the half call permission `walReopened` keeps, the persistent `walAreaOk` it
+holds) are lent to the reopen and returned; nothing in the running WAL uses them (`WAL.Close` neither takes nor
+returns them).
+
+(AR-10 graceful rows, step 3, 2026-12-03) `wal.restartOk`'s history (`walHistH`) now also says nothing is purged
+(`d.cut = 0`), and so does the premise `walReopened` (its files' `d.cut = 0`, from `walFilesSnapT`, from the restart's
+`walFilesRT`; the reopened state's `d'.cut = d.cut`): the post's new claim is the premise's, passed through.
 -/
 module
 
@@ -53,6 +66,8 @@ abbrev wal.Reopen.specSrv.law : Prop :=
     (id cid : w64) (w : Loc) (σ σr : StorContents) (Hs : WalHist) (s : w64 × w64) (qp : Qp)
     (Kw : WalA GF → IProp GF),
   a.dir = cfg.DedicatedWALDir' → walReadFacts σ →
+  -- (AR-10 graceful rows, option A) the area's pure facts, for the share in `wal.restartOk`
+  WalFs.InArea a.r a.dir go!"wal" → cleanAbsPath a.r →
   walReopened a inj id cid w σ Hs s σr ∗
     (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
      iprop(Fs.osPathS a.R a.r (DFrac.own qp) a.jr ∗ WalFs.walAreaRes a.jr)) ∗ Kw a ⊢

@@ -79,12 +79,6 @@ axiom membership.RaftCluster.String.wp_proof
 axiom membership.clusterImageOk_restModel.wp_proof
 axiom membership.membersOfBk_empty
 axiom membership.membersOf_decode
-axiom pbEntryC_reg
-axiom pbHsC_reg
-axiom pbMessageC_reg
-axiom pbRecordC_reg
-axiom pbRegistryOk
-axiom pbSnapC_reg
 axiom pbutil.MustUnmarshalMessage.wp_proof
 axiom probing.NewHandler.wp_proof
 axiom probing.NewProber.wp_proof
@@ -136,7 +130,8 @@ opaque backend.readerStreams
 opaque context.madeCancelCtxRaw
 opaque http.bodyReader
 opaque http.bodyStreamRaw
-opaque http.httpProtoAtRaw
+opaque http.httpCliP
+opaque http.httpSrvP
 opaque http.muxOwn
 opaque http.netErrRaw
 opaque http.reqCtxRaw
@@ -157,7 +152,6 @@ opaque membership.membersOf
 opaque membership.peerURLsOk
 opaque mvcc.kvEncode
 opaque mvcc.viewFk
-opaque pbModelOf
 opaque prometheus.vecLabels
 opaque snap.dirReadOk
 opaque trace.otelSpan

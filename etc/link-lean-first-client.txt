@@ -270,8 +270,8 @@ NewLeaseFromLeaseClient: WithRequireLeader Client__GetLogger
 # (`RequiresCredentials`), `streamClientInterceptor` (the API
 # constructors proved: `NewLease` since item 1, `NewAuth` since E2h, `NewCluster`/`NewMaintenance` since
 # 2026-11-22, over the generated stubs' constructors), `strings.SplitN`,
-# `context.WithCancel(TODO())`, `fmt.Sprintf` with a `*Client`.
-grpc_NewClient:
+# `context.WithCancel(TODO())`, `fmt.Sprintf` with a `*Client`. (#81 nc2, 2026-12-03) grpc's `NewClient` is
+# proved, linked in `Proof/google_golang_org/grpc/NewClientLinked.lean` (`=EtcdGrove.grpc.wp_NewClient`).
 grpc_WithUnaryInterceptor:
 grpc_WithStreamInterceptor:
 grpc_WithTransportCredentials:
@@ -322,7 +322,7 @@ Client__SetEndpoints: resolver_EtcdManualResolver__SetEndpoints
 Client__credentialsForEndpoint: endpoint_RequiresCredentials
 authority: strings_SplitN
 Client__dialSetupOpts: Client__roundRobinQuorumBackoff withBackoff withMax Client__streamClientInterceptor Client__unaryClientInterceptor insecure_NewCredentials grpc_WithKeepaliveParams grpc_WithTransportCredentials grpc_WithStreamInterceptor grpc_WithUnaryInterceptor
-Client__dial: Client__dialSetupOpts authority grpc_NewClient fmt_SprintfArgs credentials_perRPCCredentialBundle__PerRPCCredentials grpc_WithPerRPCCredentials
+Client__dial: Client__dialSetupOpts authority =EtcdGrove.grpc.wp_NewClient fmt_SprintfArgs credentials_perRPCCredentialBundle__PerRPCCredentials grpc_WithPerRPCCredentials
 Client__dialWithBalancer: Client__Endpoints Client__credentialsForEndpoint grpc_WithResolvers Client__dial resolver_EtcdManualResolver__Build
 Client__autoSync:
 newClient: context_TODO context_WithCancelTodo resolver_New Client__SetEndpoints resolver_EtcdManualResolver__Close Client__dialWithBalancer v3_NewCluster v3_NewKV v3_NewLease NewWatcher v3_NewAuth v3_NewMaintenance Client__getToken Client__autoSync Client__Close credentials_NewPerRPCCredentialBundle

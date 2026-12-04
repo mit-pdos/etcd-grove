@@ -11,7 +11,10 @@
 # (its unreachable odd-pairs panic's `Sprintf`).
 # (grpc-s1, 2026-12-02, #81 S1) `NewIncomingContext` (the server transport's `operateHeaders` calls it)
 # and `FromIncomingContext` with their bodies (its `wp_proof` a theorem over the defined `transportMDRaw`).
+# (grpc-appendmd, 2026-12-03, #81) `AppendToOutgoingContext` with its body (its `wp_proof` a theorem over
+# Perennial's `isContext_valueCtx`, until then a trust-boundary axiom).
 translate = ["!*", "MD.Get", "loggableMetadataKeys", "init.0", "fromOutgoingContextRaw", "FromOutgoingContext", "copyOf",
+  "AppendToOutgoingContext",
   "NewIncomingContext", "FromIncomingContext"]
 imports = ["!*", "strings", "context", "fmt", "google.golang.org/grpc/internal"]
 

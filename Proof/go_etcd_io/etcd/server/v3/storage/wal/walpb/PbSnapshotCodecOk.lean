@@ -1,6 +1,7 @@
 /-
 **`PbCodecOk` at `walpb.Snapshot`'s registered instance** (#37 S5, 2026-12-03): the contract
-`pbRegistryOk` claims of every registered type (`PbCodecOk.lean`), proved at `pbSnapC` (`PbSnapshot.lean`)
+the generic `proto` specs take (`PbCodecOk.lean`; until #37 S5 the axiom `pbRegistryOk` claimed it of every
+registered type), proved at `pbSnapC` (`PbSnapshot.lean`)
 from its generated methods' proved specs (`walpb/Snapshot__PbModel*.lean`), as `walpb.Record`'s
 (`pbRecordC_codecOk`) and `raftpb.HardState`'s (`pbHsC_codecOk`); the first registered type with a message
 field. The size-cache witness is `snapFresh` (the flag of the snapshot's `pbMsg` invariant set to its size,

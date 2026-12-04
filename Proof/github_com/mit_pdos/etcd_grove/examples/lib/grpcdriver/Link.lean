@@ -62,7 +62,7 @@ public import Proof.google_golang_org.grpc.GenericClientStream__Context
 public import Proof.google_golang_org.grpc.GenericServerStream__Send
 public import Proof.google_golang_org.grpc.GenericServerStream__Recv
 public import Proof.google_golang_org.grpc.GenericServerStream__Context
-public import Proof.google_golang_org.grpc.NewClient
+public import Proof.google_golang_org.grpc.NewClientLinked
 public import Proof.google_golang_org.grpc.NewServer
 public import Proof.google_golang_org.grpc.Server__RegisterService
 public import Proof.google_golang_org.grpc.Server__register
@@ -89,6 +89,8 @@ public import Perennial.Proof.github_com.goose_lang.primitive.Link
 public import Perennial.Proof.strings.Link
 public import Perennial.Proof.strconv.Link
 public import Perennial.Proof.context.Link
+public import Perennial.Proof.context.Results
+public import Perennial.Proof.sync.atomic.Link
 
 @[expose] public section
 
@@ -172,7 +174,9 @@ theorem wp_fail [HasExt reflectExt] : fail.spec (GF := GF) (hG := hG) :=
 theorem wp_meta [HasExt reflectExt] : «meta».spec (GF := GF) (hG := hG) :=
   «meta».wp_proof wp_below wp_randomWord wp_checkErr wp_MetaStub wp_String
     _root_.Perennial.context.wp_Background context.WithCancelBackground.wp_proof_canceled
-    metadata.AppendToOutgoingContext.wp_proof _root_.Perennial.strings.wp_Join
+    (metadata.AppendToOutgoingContext.wp_proof _root_.Perennial.EtcdGrove.strings.ToLower.wp_proof
+      _root_.Perennial.context.wp_WithValue _root_.Perennial.sync.atomic.Value.wp_Load)
+    _root_.Perennial.strings.wp_Join
 
 theorem wp_canceled [HasExt reflectExt] : canceled.spec (GF := GF) (hG := hG) :=
   canceled.wp_proof wp_freshValue wp_EchoStub_done wp_String _root_.Perennial.context.wp_Background
@@ -196,7 +200,7 @@ theorem wp_work [HasExt reflectExt] : work.spec (GF := GF) (hG := hG) :=
 theorem wp_Client [HasExt reflectExt] : Client.spec (GF := GF) (hG := hG) :=
   Client.wp_proof github_com.goose_lang.primitive.wp_RandomUint64 wp_below wp_work wp_freshValue
     wp_EchoStub_done svc.NewDriverClient.wp_proof wp_String _root_.Perennial.context.wp_Background
-    insecure.NewCredentials.wp_proof grpc.WithTransportCredentials.wp_proof grpc.NewClient.wp_proof
+    insecure.NewCredentials.wp_proof grpc.WithTransportCredentials.wp_proof grpc.wp_NewClient
     grpc.ClientConn.Close.wp_proof (status.Code.wp_proofNE status.FromError.wp_proofNE)
 
 theorem wp_sEcho : server.Echo.spec (GF := GF) (hG := hG) :=

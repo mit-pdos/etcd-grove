@@ -47,11 +47,14 @@ snapshot record above the last commit, and keeps it again once a later `Save` co
 The contract's `Save`/`SaveSnap` and the crash-aware invariant are over it (what `Hs` reads as is the
 invariant's, over `walRead`). -/
 
-/-- **The WAL `h`'s history (as the server reads it) is `Hs`** (sealed; exclusive, timeless). -/
+/-- **The WAL `h`'s history (as the server reads it) is `Hs`** (sealed; exclusive, timeless). (AR-10 graceful rows,
+2026-12-03) Nothing purged (`d.cut = 0`, the read position at the first record): `walDurFresh` has it, `Save`,
+`SaveSnapshot` and `ReleaseLockTo` keep it, only a purge (`walPurgeW`) moves it, and the etcd server never purges
+(`MaxWALFiles = 0`). What makes `Close`'s files `walFilesRT` (`walFilesAt_walFilesRT`). -/
 @[no_expose] def walHistH (h : WalH GF) (Hs : WalHist) (sized : Bool := false) : IProp GF :=
   letI := h.W
   iprop(∃ d : WalDur, WalFs.walDiskAtI h.dir h.γ.inc d ∗ monoListAuthOwn h.γh 1 d.H ∗ WalFs.walNamed h.dir h.γ.inc ∗
-    ⌜d.metadata = h.md ∧ d.sized = true ∧ (sized = true → walEntsSized d.H) ∧ walSrvHist d.H = Hs⌝)
+    ⌜d.metadata = h.md ∧ d.sized = true ∧ (sized = true → walEntsSized d.H) ∧ walSrvHist d.H = Hs ∧ d.cut = 0⌝)
 
 instance walHistH_timeless (h : WalH GF) (Hs : WalHist) (sized : Bool) :
     Timeless (walHistH (GF := GF) h Hs sized) := by
@@ -71,13 +74,13 @@ theorem walRecs_iff_hist (h : WalH GF) (σ : StorContents) (sized : Bool) :
     isplitl [Hd Ha Hn]
     · iexists d
       iframe Hd Ha Hn
-      ipureintro; exact ⟨hf.2.1, hf.2.2.1, hf.2.2.2.1, rfl⟩
-    · ipureintro; exact ⟨hf.1, hf.2.2.2.2⟩
+      ipureintro; exact ⟨hf.2.1, hf.2.2.1, hf.2.2.2.1, rfl, hf.2.2.2.2.2⟩
+    · ipureintro; exact ⟨hf.1, hf.2.2.2.2.1⟩
   · iintro ⟨%Hs, ⟨%d, Hd, Ha, Hn, %hf⟩, %hfo⟩
     iexists d
     iframe Hd Ha Hn
     ipureintro
-    exact ⟨by rw [hf.2.2.2]; exact hfo.1, hf.1, hf.2.1, hf.2.2.1, by rw [hf.2.2.2]; exact hfo.2⟩
+    exact ⟨by rw [hf.2.2.2.1]; exact hfo.1, hf.1, hf.2.1, hf.2.2.1, by rw [hf.2.2.2.1]; exact hfo.2, hf.2.2.2.2⟩
 
 /-- **The history with its eager fold, commit-le along it, is the records.** -/
 theorem walHistH_walRecs (h : WalH GF) (σ : StorContents) (Hs : WalHist) (sized : Bool) :
@@ -127,7 +130,7 @@ theorem walHistH_closeAU (h : WalH GF) (σ : StorContents) (Hs : WalHist) (sized
   icases Hm with %hm
   unfold walHistH
   icases Hr with ⟨%d, Hd, Ha, #Hn, %hf⟩
-  obtain ⟨hmd, hsz, hes, hH⟩ := hf
+  obtain ⟨hmd, hsz, hes, hH, hcut⟩ := hf
   iauintro
   unfold atomic_acc
   iapply fupd_mask_intro Iris.Std.LawfulSet.empty_subset
@@ -149,7 +152,7 @@ theorem walHistH_closeAU (h : WalH GF) (σ : StorContents) (Hs : WalHist) (sized
     iframe Hd Hs Hn Hu Hp
     ipureintro
     subst hH
-    exact ⟨rfl, walRead_of_fold hfold hb, hmd.trans hm, hsz, hes, hcl⟩
+    exact ⟨rfl, walRead_of_fold hfold hb, hmd.trans hm, hsz, hes, hcl, hcut⟩
 
 /-- **The history across a crash** (P8, 2026-11-25; T5's `walFilesC_crash` on the history): from the crash
 view (`walCrashWal`, whole operations since P8), the history `Hs` (given back), its synced mark `n`, the new
@@ -168,14 +171,14 @@ theorem walHistH_crash (h : WalH GF) (W' : WalFs.WalGS GF) (Hs : WalHist) (n : N
   letI := h.ext; letI := h.semOk; letI := h.has
   unfold walHistH
   iintro ⟨Hcs, ⟨%d, Hd, Ha, #Hn, %hf⟩, #Hs, Hu, Hc⟩
-  obtain ⟨hm, hsz, hes, hH⟩ := hf
+  obtain ⟨hm, hsz, hes, hH, hcut⟩ := hf
   icases walFilesC_crash h.toWalA W' h.γ.inc d n id cid (by rw [hm]; exact hmd) hsz (hes rfl) $$
     [Hcs Hd Hs Hn Hu Hc] with ⟨Hd, %j, %hj, Hf⟩
   · iframe Hcs Hd Hs Hn Hu Hc
   isplitl [Hd Ha]
   · iexists d
     iframe Hd Ha Hn
-    ipureintro; exact ⟨hm, hsz, hes, hH⟩
+    ipureintro; exact ⟨hm, hsz, hes, hH, hcut⟩
   iexists j
   isplitr
   · ipureintro; rw [← hH]; simpa [walSrvHist] using hj
@@ -205,7 +208,7 @@ theorem walHistH_saveAU (h : WalH GF) (sized : Bool) (hs : HardStateM) (cs : Lis
   icases Hacc with ⟨%Hs, Hr, Hcl⟩
   unfold walHistH
   icases Hr with ⟨%d, Hd, Ha, #Hn, %hf⟩
-  obtain ⟨hf2, hf3, hf4, hH⟩ := hf
+  obtain ⟨hf2, hf3, hf4, hH, hcut⟩ := hf
   subst hH
   imodintro
   isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
@@ -219,7 +222,7 @@ theorem walHistH_saveAU (h : WalH GF) (sized : Bool) (hs : HardStateM) (cs : Lis
     iapply Habort
     iexists d
     iframe Hd Ha Hn
-    ipureintro; exact ⟨hf2, hf3, hf4, rfl⟩
+    ipureintro; exact ⟨hf2, hf3, hf4, rfl, hcut⟩
   · iintro Hd
     icases Hcl with ⟨-, Hcommit⟩
     isimp only [tforall_nil, Std.Tele.app] at Hcommit
@@ -229,7 +232,7 @@ theorem walHistH_saveAU (h : WalH GF) (sized : Bool) (hs : HardStateM) (cs : Lis
     iframe Hd Ha Hn
     have hsh := walSrvHist_snoc_save d.H hs cs (fun c hcm => ⟨(hc c hcm).1, (hc c hcm).2.1⟩)
     ipureintro
-    refine ⟨hf2, hf3, ?_, hsh⟩
+    refine ⟨hf2, hf3, ?_, hsh, hcut⟩
     intro hsz hs' es' hmem e he
     have hmem' : WalOpG.save hs' es' ∈ d.H.map WalOpG.toM ∨
         WalOpG.save hs' es' = WalOpG.save hs (cs.map walEntW) := by
@@ -262,7 +265,7 @@ theorem walHistH_saveSnapAU (h : WalH GF) (sized : Bool) (m : SnapshotMetadataM)
   icases Hacc with ⟨%Hs, Hr, Hcl⟩
   unfold walHistH
   icases Hr with ⟨%d, Hd, Ha, #Hn, %hf⟩
-  obtain ⟨hf2, hf3, hf4, hH⟩ := hf
+  obtain ⟨hf2, hf3, hf4, hH, hcut⟩ := hf
   subst hH
   imodintro
   isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
@@ -276,7 +279,7 @@ theorem walHistH_saveSnapAU (h : WalH GF) (sized : Bool) (m : SnapshotMetadataM)
     iapply Habort
     iexists d
     iframe Hd Ha Hn
-    ipureintro; exact ⟨hf2, hf3, hf4, rfl⟩
+    ipureintro; exact ⟨hf2, hf3, hf4, rfl, hcut⟩
   · iintro Hd
     icases Hcl with ⟨-, Hcommit⟩
     isimp only [tforall_nil, Std.Tele.app] at Hcommit
@@ -285,7 +288,7 @@ theorem walHistH_saveSnapAU (h : WalH GF) (sized : Bool) (m : SnapshotMetadataM)
     · iexists { d with H := d.H ++ [WalOpG.snap m al] }
       iframe Hd Ha Hn
       ipureintro
-      refine ⟨hf2, hf3, ?_, walSrvHist_snoc_snap _ _ _⟩
+      refine ⟨hf2, hf3, ?_, walSrvHist_snoc_snap _ _ _, hcut⟩
       intro hsz hs' es' hmem e he
       have hmem' : WalOpG.save hs' es' ∈ d.H.map WalOpG.toM ∨
           WalOpG.save hs' es' = (WalOpG.snap m al : WalOpG WalEnt).toM := by

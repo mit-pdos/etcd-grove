@@ -179,6 +179,9 @@ ROOTS.append('github_com.mit_pdos.etcd_grove.examples.raft.antithesis')
 ROOTS += ['github_com.mit_pdos.etcd_grove.examples.osfs.crashlog',
           'github_com.mit_pdos.etcd_grove.examples.osfs.walfs',
           'github_com.mit_pdos.etcd_grove.examples.osfs.bboltfs']
+# (2026-12-03) bbolt's self-checking workload over the network (examples/bbolt/netscw): its server
+# and checker machines' package (no package variable: fact `True`)
+ROOTS.append('github_com.mit_pdos.etcd_grove.examples.bbolt.netscw')
 # (WAL W4c, 2026-11-12, until 2026-11-15) the WAL robustness tester was a root here; it is the part
 # `WalTester/`'s now (`wt_inits`), and the WAL reaches the closure through the server
 # Packages of the closure still without a `wp_initialize'` (their facts are assumed: notes/STATUS.md,
@@ -348,6 +351,14 @@ inv['github_com.mit_pdos.etcd_grove.examples.lib.remote'] = \
     inventory('Net/Code')['github_com.mit_pdos.etcd_grove.examples.lib.remote']
 inst['github_com.mit_pdos.etcd_grove.examples.lib.remote'] = \
     [('@Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.Base', 'iprop(True)')]
+# (2026-12-03) bbolt's network workload (`examples/bbolt/netscw`, a main-tree package) calls
+# `examples/lib/scw`, the part `Net/`'s translation, with its `IsPkgInit` instance in `Net/`'s
+# `Base.lean` (`True`); its main-tree `Init.lean` is generated here over the main tree's imports, as
+# remote's.
+inv['github_com.mit_pdos.etcd_grove.examples.lib.scw'] = \
+    inventory('Net/Code')['github_com.mit_pdos.etcd_grove.examples.lib.scw']
+inst['github_com.mit_pdos.etcd_grove.examples.lib.scw'] = \
+    [('@Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.scw.Base', 'iprop(True)')]
 
 # Per-package configuration of the packages with facts or translated initializers.
 SPECIAL = {}
@@ -490,12 +501,12 @@ trust-boundary axioms `<X>_init`).''',
                 'try wp_auto',
                 'imod (EtcdGrove.hbMsg_init _ _ ⊤) $$ [HlinkHeartbeatMessage Hphb] with #HlinkHeartbeatMessage',
                 '· iframe HlinkHeartbeatMessage Hphb'],
-            # (prove-misc, 2026-11-20) `proto.Size(&linkHeartbeatMessage)`: `SizePb` at the registered
-            # `raftpb.Message`, the heartbeat read-only at a content of bounded size (`hbMsg_msgRoC`)
+            # (prove-misc, 2026-11-20) `proto.Size(&linkHeartbeatMessage)`: `SizePb` at `raftpb.Message`'s instance
+            # and its proved `PbCodecOk` (#37 S5; until then the registration), the heartbeat read-only at a content of bounded size (`hbMsg_msgRoC`)
             'linkHeartbeatSize': ['try wp_auto',
                 'icases (EtcdGrove.hbMsg_msgRoC _) $$ [HlinkHeartbeatMessage] with ⟨%chb, #Hchb, %Hchb⟩',
                 '· iexact HlinkHeartbeatMessage',
-                'have wpShb := EtcdGrove.proto.SizePb.wp_proof (GF := GF) (hG := hG) EtcdGrove.pbMessageC EtcdGrove.pbMessageC_reg (globalAddr linkHeartbeatMessage) chb',
+                'have wpShb := EtcdGrove.proto.SizePb.wp_proof (GF := GF) (hG := hG) EtcdGrove.pbMessageC EtcdGrove.pbMessageC_codecOk_linked (globalAddr linkHeartbeatMessage) chb',
                 'simp only [EtcdGrove.pbMessageC_ty, EtcdGrove.pbMessageC_roC, EtcdGrove.pbMessageC_size] at wpShb',
                 'wp_apply wpShb $$ [$Hchb] as %nlinkHeartbeatSize %HnlinkHeartbeatSize',
                 'have BlinkHeartbeatSize : 0 ≤ sint.Z nlinkHeartbeatSize ∧ sint.Z nlinkHeartbeatSize < 2 ^ 50 := by',
@@ -514,7 +525,8 @@ trust-boundary axioms `<X>_init`).''',
              'Spec.go_etcd_io.raft.v3.raftpb.MessageType__Enum',
              'Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.MsgAppV2',
              'Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.PerTypeMessage',
-             'Proof.google_golang_org.protobuf.proto.SizePb'],
+             'Proof.google_golang_org.protobuf.proto.SizePb',
+             'Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.PbMessageCodecOkLinked'],
     finish=['ipersist HErrExceedSizeLimit', 'ipersist HerrIncompatibleVersion',
             'ipersist HErrClusterIDMismatch', 'ipersist HerrStopped', 'ipersist HerrMemberRemoved',
             'ipersist HRaftPrefix', 'ipersist HProbingPrefix', 'ipersist HRaftStreamPrefix',
@@ -5430,6 +5442,51 @@ _G['before'].update({
                  'try wp_auto'],
 })
 _G['imports'].append('Proof.google_golang_org.grpc.internal.status.Methods')
+
+# (#81 group C, helper c4, 2026-12-04) grpc's fact gains, read-only for good, `transportFailureCodes`' slice
+# (its literal's codes, `grpcTransportFailureCodes`), which `transportFailure` indexes, and `errTransportClosing`'s
+# `connectionError`, which `streamContextErr` returns (both translated initializers, never written after them)
+_G['doc'] = _G['doc'].replace('''`resolver`'s registry is frozen''', '''(#81 group C, 2026-12-04)
+`transportFailureCodes` holds its literal's codes (`grpcTransportFailureCodes`) and `errTransportClosing` its
+`connectionError`, read-only for good; `resolver`'s registry is frozen''')
+assert '(#81 group C, 2026-12-04)' in _G['doc']
+_j = _G['finish'].index('ipersist HEnableTracing')
+_G['finish'][_j + 1:_j + 1] = ['ipersist HtransportFailureCodes', 'ipersist StransportFailureCodes',
+                               'ipersist HerrTransportClosing']
+_i = _G['finish'].index('iexists _; iframe HdefaultServerOptions')
+_G['before']['transportFailureCodes'] = [
+    'try wp_auto',
+    f'wp_apply (wp_slice_literal (l := {_CB}.grpcTransportFailureCodes)); isplitr; (· ipureintro; rfl); '
+    'iintro %stransportFailureCodes ⟨StransportFailureCodes, -⟩',
+    'try wp_auto']
+_G['finish'][_i:_i] = ['isplitl []',
+                       '· iexists _; iframe HtransportFailureCodes StransportFailureCodes',
+                       'isplitl []',
+                       '· iexact HerrTransportClosing']
+
+# (#81 group C, helper c4, 2026-12-04, second; approved by the grpc lead) and, read-only for good, the client
+# transport's other variables: `errStreamDone`, `errHeaderListTooLarge`, `errMalformedFrame` (errors.New: the
+# cell, the `*errorString` and its `Error()`), `http2ErrConvTab` (its literal's codes, `grpcHttp2ErrConvTab`)
+# and `grpcStatusDetailsBinHeader` (a constant)
+_G['doc'] = _G['doc'].replace('''`resolver`'s registry is frozen''', '''(#81 group C, 2026-12-04,
+second) `errStreamDone`, `errHeaderListTooLarge`, `errMalformedFrame` hold their `*errorString`s,
+`http2ErrConvTab` its literal's codes (`grpcHttp2ErrConvTab`) and `grpcStatusDetailsBinHeader` its constant,
+read-only for good; `resolver`'s registry is frozen''')
+assert '(#81 group C, 2026-12-04,\nsecond)' in _G['doc']
+_G['before']['http2ErrConvTab'] = [
+    'try wp_auto',
+    f'wp_apply (wp_slice_literal (l := {_CB}.grpcHttp2ErrConvTab)); isplitr; (· ipureintro; rfl); '
+    'iintro %shttp2ErrConvTab ⟨Shttp2ErrConvTab, -⟩',
+    'try wp_auto']
+_j = _G['finish'].index('ipersist HEnableTracing')
+_G['finish'][_j + 1:_j + 1] = ['ipersist HerrStreamDone', 'ipersist HerrHeaderListTooLarge',
+                               'ipersist HerrMalformedFrame', 'ipersist Hhttp2ErrConvTab',
+                               'ipersist Shttp2ErrConvTab', 'ipersist HgrpcStatusDetailsBinHeader']
+_i = _G['finish'].index('iexists _; iframe HdefaultServerOptions')
+_G['finish'][_i:_i] = ([l for x in ['errStreamDone', 'errHeaderListTooLarge', 'errMalformedFrame']
+                        for l in ['isplitl []', f'· iexists x{x}; iframe H{x} M{x}']] +
+                       ['isplitl []', '· iexists _; iframe Hhttp2ErrConvTab Shttp2ErrConvTab',
+                        'isplitl []', '· iexact HgrpcStatusDetailsBinHeader'])
 
 _GIC = SPECIAL['google_golang_org.grpc.internal']
 _GIC['alloc_types'].update({'KeepaliveMinPingTime': 'w64', 'KeepaliveMinServerPingTime': 'w64',

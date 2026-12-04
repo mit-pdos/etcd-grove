@@ -41,6 +41,9 @@ layer 1 and the slot (found 2026-11-25, `notes/STATUS.md`, "`bootstrapNewWAL` an
 4. the glue: `walAbsent` as `Create`'s view (`Pv o := o = none`), the history's authority allocated at
    `walDurFresh md`'s (`monoListAuthOwn`, `walRecs`' sealed body, an intro law beside it), and the
    handle shared (`walOpenWS_alloc`).
+
+(AR-10 graceful rows, step 3, 2026-12-03) `walOpenedH`'s history (`walHistH`) now also says nothing is purged
+(`d.cut = 0`): true of `Create`, which leaves `walDurFresh md` (`cut := 0`).
 -/
 module
 
@@ -73,7 +76,13 @@ abbrev wal.Create.specSrv : Prop :=
   {{ (w : Loc) (err : GoInterface), RET (PairV #w #err);
       ⌜err = GoInterface.nil⌝ ∗
       ∃ h : WalH GF, ⌜h.w = w ∧ h.toWalA = a⌝ ∗ walOpenedH h dir id cid walFresh [] true ∗ walPurgeRight h ∗
-        (letI := h.ext; letI := h.semOk; letI := h.has; WalFs.walCrashTok (W := h.W)) }}
+        (letI := h.ext; letI := h.semOk; letI := h.has; WalFs.walCrashTok (W := h.W)) ∗
+        -- (AR-10 graceful rows, 2026-12-03, coordinator-E's explicit OK #50 7391591173) the area's pieces the
+        -- pre takes, given back: the root's path claim, its reservation, half of its call permission (the
+        -- layer-1 `Create.spec`'s; the running WAL never uses them), for the graceful image's `walAreaHeld`
+        (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+         iprop(Fs.osPathS a.R a.r (DFrac.own 1) a.jr ∗ WalFs.walAreaRes a.jr ∗
+           Fs.osCallPerm (Fs.callKey a.R a.r) (1 : Qp).half)) }}
 
 /-- **`wal.Create.specSrv` at an unnamed area** ((B'), 2026-12-02): its form until (B'), the area inside
 `walAreaFresh`'s `∃` and the WAL tied to it only by its directory, follows (a corollary, not a second spec). -/
@@ -92,7 +101,7 @@ theorem wal.Create.specSrv_exists (hC : wal.Create.specSrv (GF := GF) (hG := hG)
   icases Ha with ⟨%a, Ha⟩
   iapply (hC lg dir mp id cid a) $$ [Ha]
   · iframe Ha; iframe #
-  iintro %w %err !> ⟨%he, %h, %hw, Ho, Hp, Hc⟩
+  iintro %w %err !> ⟨%he, %h, %hw, Ho, Hp, Hc, -⟩
   iapply HΦ
   isplitr
   · ipureintro; exact he

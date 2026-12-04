@@ -665,12 +665,16 @@ lower bound): a `Rm` that a physical step or a pure fact could make true would e
 thread's resources change". The refutation `R -∗ Rm i -∗ False` is a plain wand: it is used only where
 the file is absent (it consumes `R` against the invariant's `Rm i`), and the other branch drops it and
 spends `R` on the update. A later credit strips the invariant's later (`fileAt` is not
-timeless). -/
-theorem snapDir_take (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF)
-    (Rm : w64 → IProp GF) (i : w64) (R R' : IProp GF) :
+timeless).
+
+(AR-10 graceful, 2026-12-04) `snapDir_takeQ` is the take whose update also makes a `Q` the taker keeps,
+outside the seal (a restart's take of the snapshot's file that keeps the raised removal counter for a later
+take); `snapDir_take` is it at `Q := True`. -/
+theorem snapDir_takeQ (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF)
+    (Rm : w64 → IProp GF) (i : w64) (R R' Q : IProp GF) :
     ⊢ £ 1 -∗ snapDirInvH sd γd img Rm -∗ snapSaved γd i -∗ R -∗
-      (R -∗ Rm i -∗ False) -∗ (R ==∗ R' ∗ □ Rm i) -∗
-      |NC={⊤}=> ∃ D : backend.Data, storage.snapHeld (snap.snapDBPath sd i) D R' ∗ □ img i D := by
+      (R -∗ Rm i -∗ False) -∗ (R ==∗ R' ∗ Q ∗ □ Rm i) -∗
+      |NC={⊤}=> Q ∗ ∃ D : backend.Data, storage.snapHeld (snap.snapDBPath sd i) D R' ∗ □ img i D := by
   iintro Hlc #Hh #Hsv HR Hno Hup Hnc
   iunfold snapDirInvH at Hh
   icases Hh with ⟨%γk, #Hinv⟩
@@ -693,7 +697,7 @@ theorem snapDir_take (sd : GoString) (γd : GName) (img : w64 → backend.Data �
     iexfalso
     iapply Hno $$ HR Hr
   | some D =>
-    imod Hup $$ HR with ⟨HR', #Hrm⟩
+    imod Hup $$ HR with ⟨HR', HQ, #Hrm⟩
     icases (BigSepM.bigSepM_delete (Φ := fun (j : w64) (D : backend.Data) => iprop(snapFileAt sd Es j D ∗
       □ img j D)) hMi).1 $$ HM with ⟨⟨Hf, #Himg⟩, HM⟩
     iunfold snapFileAt at Hf
@@ -725,12 +729,27 @@ theorem snapDir_take (sd : GoString) (γd : GName) (img : w64 → backend.Data �
       · rw [GMap.lookup_delete_ne M hji] at hj
         iapply HRm $$ %j %hj
     imodintro
-    iframe Hnc
+    iframe Hnc HQ
     iexists D
     iframe Himg
     iapply storage.snapHeld_intro
     iframe HR'
     iapply backend.fileAtDur_fileAt $$ Hf
+
+/-- **The snapshot's file taken from the directory, sealed**: `snapDir_takeQ` at `Q := True` (its docstring). -/
+theorem snapDir_take (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF)
+    (Rm : w64 → IProp GF) (i : w64) (R R' : IProp GF) :
+    ⊢ £ 1 -∗ snapDirInvH sd γd img Rm -∗ snapSaved γd i -∗ R -∗
+      (R -∗ Rm i -∗ False) -∗ (R ==∗ R' ∗ □ Rm i) -∗
+      |NC={⊤}=> ∃ D : backend.Data, storage.snapHeld (snap.snapDBPath sd i) D R' ∗ □ img i D := by
+  iintro Hlc #Hh #Hsv HR Hno Hup Hnc
+  imod (snapDir_takeQ sd γd img Rm i R R' iprop(True)) $$ Hlc Hh Hsv HR Hno [Hup] Hnc with ⟨Hnc, -, Ht⟩
+  · iintro HR
+    imod Hup $$ HR with ⟨HR', #Hrm⟩
+    imodintro
+    iframe HR' Hrm
+  imodintro
+  iframe Hnc Ht
 
 -- (2026-10-27) `snapLocal_of_saved` (`snapSaved` as raft's `snapLocal`, by `RaftNames.reSnapLoc`)
 -- deleted with the server's port onto raft's node API: the server's clusters send no snapshot.

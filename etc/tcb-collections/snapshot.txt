@@ -41,9 +41,6 @@ axiom httputil.GracefulClose.wp_proof
 axiom io.Pipe.wp_proof
 axiom io.PipeWriter.CloseWithError.wp_proof
 axiom membership.RaftCluster.Recover.wp_proof
-axiom pbEntryC_reg
-axiom pbMessageC_reg
-axiom pbRegistryOk
 axiom prometheus.CounterVec.WithLabelValues.wp_proof
 axiom prometheus.GaugeVec.WithLabelValues.wp_proof
 axiom prometheus.HistogramVec.WithLabelValues.wp_proof
@@ -79,7 +76,8 @@ opaque auth.userEncode
 opaque backend.readerStreams
 opaque ccDecodeV1
 opaque ccDecodeV2
-opaque http.httpProtoAtRaw
+opaque http.httpCliP
+opaque http.httpSrvP
 opaque http.netErrRaw
 opaque http.reqCtxRaw
 opaque http.reqRestRaw
@@ -98,7 +96,6 @@ opaque membership.membersOf
 opaque membership.peerURLsOk
 opaque mvcc.kvEncode
 opaque mvcc.viewFk
-opaque pbModelOf
 opaque pbUnmarshalLeft
 opaque prometheus.vecLabels
 opaque snap.dirReadOk

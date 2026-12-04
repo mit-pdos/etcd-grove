@@ -78,7 +78,7 @@ theorem rafthttp.createPostRequest.wp_proof
   wp_apply (hSet _ hm _ _ _) $$ [Hhm] as Hhm
   · iframe; iframe #
   (try wp_auto)
-  wp_apply (hIDStringPtr cid_ptr (DFrac.own 1) cid) $$ [cid] as %cs ⟨cid, -⟩
+  wp_apply (hIDStringPtr cid_ptr (DFrac.own 1) cid) $$ [cid] as %cs ⟨cid, %Hcs⟩
   · iframe; try iframe #
   (try wp_auto)
   wp_apply (hSet _ hm _ _ _) $$ [Hhm] as Hhm
@@ -98,19 +98,26 @@ theorem rafthttp.createPostRequest.wp_proof
   iapply HΦ
   iexists hs
   iframe Hreq Hstr
-  ipureintro
-  refine ⟨?_, Hpu, ?_⟩
-  rotate_left
-  · apply Hidem
+  isplitr
+  · ipureintro
+    refine ⟨?_, Hpu, ?_⟩
+    rotate_left
+    · apply Hidem
+      simp only
+      repeat (first
+        | exact http.noIdemKey_nil
+        | apply http.noIdemKey_hdrSet _ _ _ _ (by decide) (by decide))
+    rw [Hhs _ (by decide)]
     simp only
-    repeat (first
-      | exact http.noIdemKey_nil
-      | apply http.noIdemKey_hdrSet _ _ _ _ (by decide) (by decide))
-  rw [Hhs _ (by decide)]
-  simp only
-  rw [http.hdrGet_hdrSet_ne _ _ _ _ (by decide), http.hdrGet_hdrSet_ne _ _ _ _ (by decide),
-    http.hdrGet_hdrSet_ne _ _ _ _ (by decide), http.hdrGet_hdrSet_eq]
-  exact Hfs
+    rw [http.hdrGet_hdrSet_ne _ _ _ _ (by decide), http.hdrGet_hdrSet_ne _ _ _ _ (by decide),
+      http.hdrGet_hdrSet_ne _ _ _ _ (by decide), http.hdrGet_hdrSet_eq]
+    exact Hfs
+  · -- (renewhttp-fix, 2026-12-03) `X-Etcd-Cluster-ID`, the last `Set`
+    ipureintro
+    rw [Hhs _ (by decide)]
+    simp only
+    rw [http.hdrGet_hdrSet_eq]
+    exact Hcs
 
 end proof
 

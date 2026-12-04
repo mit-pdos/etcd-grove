@@ -7,8 +7,9 @@ over every image) replaced by its instance at the image's witnesses `σ i A D M`
 only use `NewServer.wp_proofRAt_keeps` makes of the contract. Both contracts give that instance:
 
 * the graceful one directly (`bootstrapAtR_of_restart`), so `specR` follows (`NewServer.specR_of_RAt`);
-* the crash one (`bootstrapCrashContract`) gave it too (`bootstrapAtR_of_crash`) until bootstrap restart S5
-  (2026-12-03) restated its files (`srvFilesRTA` at a named area, with the area's share): no longer.
+* the crash one (`bootstrapCrashContract`) at the crash rows `srvCrashRows` and their relay (`bootstrapAtR_of_crash`;
+  T7-M6, 2026-12-04: since the AR-10 graceful rows `bootstrapAtR` takes the crash contract's files, share, directories
+  and snapshot handle itself, which the graceful image carries and the crash image's rows give, `srvCrashRows_*`).
 
 With the crash image turned into the graceful one when it is one (`srvCrashImageAt_disk`: the backend's
 index at or below the WAL's commit and at or above the bootstrap log, in either case of the snapshot row
@@ -48,61 +49,110 @@ state in the same words; (AR-7, 2026-12-02) its file sealed (`storage.snapHeld` 
 returned on success), so that only `OpenSnapshotBackend`'s proof opens it. (CS-21, packet §3 tie 7, decided by
 etcd-grove-03 2026-12-02) Its first case takes the files at a named WAL area `a` with the image's row `P a` there, and
 gives `bootOkR`'s relay `Kw a`: `emp` by default (the graceful contract), `srvCrashRows` and its relay from the crash
-contract (`bootstrapAtR_of_crash`, T7-M2: over S5's contract with its relay). (CS-22, tie 7b) Its second case the same. -/def bootstrapAtR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
+contract (`bootstrapAtR_of_crash`, over S5's contract with its relay). (CS-22, tie 7b) Its second case the same. -/
+def bootstrapAtR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
     (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) (σ : StorContents) (i : w64)
     (L : List EntryModel) (D : backend.Data) (M : GMap Loc MemStorNamesRec)
     (P : WalA GF → IProp GF := fun _ => iprop(emp))
     (Kw : WalA GF → WalA GF → IProp GF := fun _ _ => iprop(emp)) : IProp GF :=
-  iprop((□ ∀ (Hs : WalHist) (a : WalA GF), (⌜σ.b ≤ uint.nat i ∧ uint.nat i ≤ σ.commit ∧ γ.cl.bootLen ≤ uint.nat i ∧
+  iprop((□ ∀ (Hs : WalHist) (a : WalA GF)
+      (γd γm : GName) (c : Nat),
+    ⌜σ.b ≤ uint.nat i ∧ uint.nat i ≤ σ.commit ∧ walReadFacts σ ∧ γ.cl.bootLen ≤ σ.commit ∧
+      -- (B4) a base at index 0 has term 0 (`bootstrapRaft`'s; the crash contract's)
+      (σ.b = 0 → σ.base.term' = W64 0) ∧
+      γ.cl.bootLen ≤ uint.nat i ∧
+      -- (G13) the bootstrap log not empty; (G12c) the cluster's bootstrap log the server's (the crash contract's)
+      0 < γ.cl.bootLen ∧ γ.cl.bootLen = γ.boot.length ∧
       bootCfgOk cfg ∧ cfg.ForceNewCluster' = false ∧ cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' ∧
-      storage.dbOpensOk ∧
+      -- (2026-11-03, the final whole-`bootOk` review's M1) bbolt opens the backend file (else
+      -- `newBackend`'s `lg.Panic`); (AR-10 graceful, 2026-12-04) and a torn restart's revival opens a `.snap.db`
+      -- (`snapOpensOk`, the crash contract's: the files' form, `srvFilesRTA`, does not say they are not torn)
+      storage.dbOpensOk ∧ storage.snapOpensOk ∧
       N + 7 + bootWB ≤ backend.wbInit ∧
       (∀ f, ((restModel (W64 0) γ.boot L).mem.lookup f).map apply.MemberM.peerURLs =
         ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs) ∧
-      clusterVerLogOk L ∧ walReadFacts σ ∧
-      -- (A-1) as `bootstrapRestartContract`'s
+      -- (restart S6, 2026-11-13, CP2) the image's committed log's cluster requests are ones `Recover` accepts
+      clusterVerLogOk L ∧
+      -- (A-1, 2026-11-28) the hard state's term is non-zero when the index is
       (uint.nat i = 0 ∨ σ.hs.Term' ≠ W64 0) ∧
-      -- (B2, bootstrap restart S5, 2026-12-03) the thread bound within the backend's reader pool, which
-      -- `bootstrap` now builds (`bootNewPool`; `NewServer.specR`'s premise)
+      -- (B2, bootstrap restart S5, 2026-12-03) the thread bound within the backend's reader pool
       threadBound GF ≤ backend.rdPoolN⌝ -∗
     (∃ (γk : KVNames) (A : List EntryModel) (u : Bool),
       ⌜γk.c0 = W64 0 ∧ imageRestAt γk γ.boot i L D ∧ imageStOk (kvModel γk A) (crevOf γk A)⌝ ∗
       mvcc.api.mvccImage D (kvModel γk A) (crevOf γk A) u) -∗
-    -- (keepfix-d) the stored term is the committed term of the stored index (the contracts'; the image's row)
+    -- (keepfix-d) the stored term is the committed term of the stored index (T10's `bkTermRow`)
     (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) -∗
     {{ zapLoggerOk cfg.Logger' ∗
         (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
         ⌜EtcdVerifyOff (GF := GF)⌝ ∗
-        bootCfgRO cfg U ∗ memStorRegAuth M ∗
-        srvFilesCHA cfg.DataDir' id σ Hs D a ∗ P a ∗ threadTok }}
+        -- (AR-10 graceful, 2026-12-03/04) the registered storages' cells: the rebuilt storage is not one of them
+        -- (`bootRaftBuiltR_fresh`), given back on success
+        bootCfgRO cfg U ∗ memStorRegAuth M ∗ memStorCells M ∗
+        -- the files at the named area `a`, nothing purged, maybe torn (`srvFilesRTA`), the area's share, and the
+        -- cluster's positive committed terms (`bootstrapBackend`'s)
+        srvFilesRTA cfg.DataDir' id σ Hs D a ∗ P a ∗ (∃ qp, walAreaHeld a qp) ∗ srvTermPos γ.cl ∗
+        -- the data and member directories, lent (`bootOkR`'s `HrDirs` gives them back)
+        srvRestartDirs cfg.DataDir' ∗
+        -- (AR-10 graceful, 2026-12-04; the crash contract's) the member's snapshot directory's handle, at its images
+        -- and removal counter `γm`, the counter's authority at most the backend's index plus one: what a torn
+        -- restart's revival takes a `.snap.db` with; given back on success
+        (⌜γ.snapLoc id = some γd ∧ c ≤ uint.nat i + 1⌝ ∗
+          snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ)
+            (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗
+          monoNatAuthOwn γm 1 c) ∗
+        -- (B2) the boot thread's token, lent and given back
+        threadTok }}
       (App (Val (@! bootstrap)) (Val #cfg))
     {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); threadTok ∗
-        (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs i L D M b (Kw := Kw a)) }})) ∗
-  (□ ∀ (Hs : WalHist) (j : w64) (Ls : List EntryModel) (Ds : backend.Data) (R' : IProp GF) (a : WalA GF),    ⌜uint.nat i < σ.b ∧ uint.nat j = σ.b ∧
-      backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName go_etcd_io.etcd.server.v3.storage.schema.ciKeyBytes = encMeta i ∧
-      walReadFacts σ ∧ γ.cl.bootLen ≤ σ.commit ∧
+        (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs i L D M b (Kw := Kw a) ∗
+          memStorCells M ∗ monoNatAuthOwn γm 1 c) }}) ∗
+  -- the `.snap.db` recovery (R3-34; `bootstrapCrashContract.recover`'s, with the changes of the first case)
+  (□ ∀ (Hs : WalHist) (j : w64) (Ls : List EntryModel) (Ds : backend.Data) (R' : IProp GF) (a : WalA GF)
+      (γd γm : GName) (c : Nat),
+    ⌜uint.nat i < σ.b ∧ uint.nat j = σ.b ∧
+      -- (G14) the old backend's meta keys at its stored term: `bootstrapBackend` opens it before the recovery
+      metaIs D (i, metaTermOf D) ∧
+      walReadFacts σ ∧ γ.cl.bootLen ≤ σ.commit ∧ γ.cl.bootLen = γ.boot.length ∧
+      -- (G12b) the bootstrap log inside the snapshot
+      γ.cl.bootLen ≤ σ.b ∧
+      (σ.b = 0 → σ.base.term' = W64 0) ∧
       bootCfgOk cfg ∧ cfg.ForceNewCluster' = false ∧ cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' ∧
-      storage.dbOpensOk ∧
+      storage.dbOpensOk ∧ storage.snapOpensOk ∧
       N + 7 + bootWB ≤ backend.wbInit ∧
       (∀ f, ((restModel (W64 0) γ.boot Ls).mem.lookup f).map apply.MemberM.peerURLs =
         ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs) ∧
       clusterVerLogOk Ls ∧
       (uint.nat j = 0 ∨ σ.hs.Term' ≠ W64 0) ∧
-      -- (B2, bootstrap restart S5, 2026-12-03) as case 1's
+      -- (G7) the backend file exists
+      D ≠ ∅ ∧
       threadBound GF ≤ backend.rdPoolN⌝ -∗
+    -- (G14) the old backend's stored pair committed, or its index `0`
+    (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) -∗
     (∃ (γk : KVNames) (A : List EntryModel) (u : Bool),
       ⌜γk.c0 = W64 0 ∧ imageRestAt γk γ.boot j Ls Ds ∧ imageStOk (kvModel γk A) (crevOf γk A)⌝ ∗
       mvcc.api.mvccImage Ds (kvModel γk A) (crevOf γk A) u) -∗
+    -- (keepfix-d) the snapshot file's stored term is the committed term of its index
     (⌜j = W64 0⌝ ∨ srvCIPair γ.cl j (metaTermOf Ds)) -∗
     {{ zapLoggerOk cfg.Logger' ∗
         (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
         ⌜EtcdVerifyOff (GF := GF)⌝ ∗
-        bootCfgRO cfg U ∗ memStorRegAuth M ∗
-        srvFilesCHA cfg.DataDir' id σ Hs D a ∗ P a ∗
-        storage.snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') j) Ds R' ∗ threadTok }}
+        bootCfgRO cfg U ∗ memStorRegAuth M ∗ memStorCells M ∗
+        srvFilesRTA cfg.DataDir' id σ Hs D a ∗ P a ∗ (∃ qp, walAreaHeld a qp) ∗ srvTermPos γ.cl ∗
+        -- (AR-7) the snapshot's file, sealed with the taker's `R'` (returned on success)
+        storage.snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') j) Ds R' ∗
+        srvRestartDirs cfg.DataDir' ∗
+        -- (AR-10 graceful, 2026-12-04) the handle as the first case's, the counter at most the WAL's base plus one
+        -- (the revival takes above it); given back on success
+        (⌜γ.snapLoc id = some γd ∧ c ≤ σ.b + 1⌝ ∗
+          snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ)
+            (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗
+          monoNatAuthOwn γm 1 c) ∗
+        threadTok }}
       (App (Val (@! bootstrap)) (Val #cfg))
     {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); threadTok ∗
-        (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs j Ls Ds M b (Kw := Kw a) ∗ R') }}))
+        (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs j Ls Ds M b (Kw := Kw a) ∗ R' ∗
+          memStorCells M ∗ monoNatAuthOwn γm 1 c) }}))
+
 instance bootstrapAtR_persistent (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
     (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) (σ : StorContents) (i : w64)
     (L : List EntryModel) (D : backend.Data) (M : GMap Loc MemStorNamesRec) (P : WalA GF → IProp GF)
@@ -123,7 +173,8 @@ instance bootstrapCrashContract_persistent (cfg : go_etcd_io.etcd.server.v3.conf
     Persistent (bootstrapCrashContract (GF := GF) cfg U γ id N dir) := by
   unfold bootstrapCrashContract bootstrapCrashContract.kept bootstrapCrashContract.recover; infer_instance
 
-/-- The graceful contract at an image. -/
+
+/-- The graceful contract at an image (the row `P` and the relay `Kw` both `emp`). -/
 theorem bootstrapAtR_of_restart (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
     (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) (σ : StorContents) (i : w64)
     (L : List EntryModel) (D : backend.Data) (M : GMap Loc MemStorNamesRec) :
@@ -132,34 +183,31 @@ theorem bootstrapAtR_of_restart (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
   iintro ⟨#H, #H2⟩
   isplitl
   · imodintro
-    iintro %Hs %a %Hp Hst Hpr
-    ihave Hc := H $$ %σ %Hs %i %L %D %M [] [Hst]
+    iintro %Hs %a %γd %γm %c %Hp Hst Hpr
+    ihave Hc := H $$ %σ %Hs %i %L %D %M %a %γd %γm %c [] [Hst]
     · ipureintro; exact Hp
     · iexact Hst
     ihave #Hc := Hc $$ Hpr
     imodintro
-    iintro %Φ ⟨Hz, Hf, Hv, Hcr, Hreg, Hfa, -, Htk⟩ HΦ
-    iapply Hc $$ [Hz Hf Hv Hcr Hreg Hfa Htk] HΦ
+    iintro %Φ ⟨Hz, Hf, Hv, Hcr, Hreg, HMc, Hfa, -, Harea, Htp, Hdirs, Hsd, Htk⟩ HΦ
+    iapply Hc $$ [Hz Hf Hv Hcr Hreg HMc Hfa Harea Htp Hdirs Hsd Htk] HΦ
     iframe
-    iapply (srvFilesCH_A cfg.DataDir' id σ Hs D).2
-    iexists a; iexact Hfa
   · imodintro
-    iintro %Hs %j %Ls %Ds %R' %a %Hp Hst Hpr
-    ihave Hc := H2 $$ %σ %Hs %i %D %j %Ls %Ds %M %R' [] [Hst]
+    iintro %Hs %j %Ls %Ds %R' %a %γd %γm %c %Hp HpD Hst Hpr
+    ihave Hc := H2 $$ %σ %Hs %i %D %j %Ls %Ds %M %R' %a %γd %γm %c [] [HpD] [Hst]
     · ipureintro; exact Hp
+    · iexact HpD
     · iexact Hst
     ihave #Hc := Hc $$ Hpr
     imodintro
-    iintro %Φ ⟨Hz, Hf, Hv, Hcr, Hreg, Hfa, -, Hsn, Htk⟩ HΦ
-    iapply Hc $$ [Hz Hf Hv Hcr Hreg Hfa Hsn Htk] HΦ
+    iintro %Φ ⟨Hz, Hf, Hv, Hcr, Hreg, HMc, Hfa, -, Harea, Htp, Hsn, Hdirs, Hsd, Htk⟩ HΦ
+    iapply Hc $$ [Hz Hf Hv Hcr Hreg HMc Hfa Harea Htp Hsn Hdirs Hsd Htk] HΦ
     iframe
-    iapply (srvFilesCH_A cfg.DataDir' id σ Hs D).2
-    iexists a; iexact Hfa
 
-/-- (T7-M2, 2026-12-03, 2026-12-03) **The crash restart's missing rows** (the crash image does not carry them yet;
-S5's contract takes them: `notes/etcd-crash-t7.md` § T7-M2). One `sorry` per row, each a producer obligation of the crash
-image (`srvCrashImageAt` / the crash law), stated beside what the image does give at the area (`srvFilesCHA` and
-`srvCrashRows`). WIP. -/
+/-- (T7-M2, 2026-12-03; T7-M6, 2026-12-04) **The crash image's missing rows** (the crash image does not carry them yet;
+the graceful image's files row (`srvDiskImageAt`, AR-10 graceful rows) takes them: `notes/etcd-crash-t7.md` § T7-M2,
+§ T7-M6). One `sorry` per row, each a producer obligation of the crash image (`srvCrashImageAt` / the crash law), stated
+beside what the image does give at the area (`srvFilesCHA` and `srvCrashRows`); `srvCrashImageAt_disk` uses them. WIP. -/
 theorem srvCrashRows_filesRT (dd : GoString) (id : w64) (σ : StorContents) (Hs : WalHist) (D : backend.Data)
     (a : WalA GF) :
     srvFilesCHA (GF := GF) dd id σ Hs D a ∗ srvCrashRows dd a ⊢ srvFilesRTA dd id σ Hs D a ∗ srvCrashRows dd a := by
@@ -176,98 +224,76 @@ theorem srvCrashRows_restartDirs (dd : GoString) (a : WalA GF) :
   -- WIP (T7-M2): the data and member directories with their `.touch` claims (`srvRestartDirs`)
   sorry
 
-/-- (T7-M4, S6's form of the contract's first case) The snapshot directory's handle at the member's names, images and
-removal counter, the counter at most the backend's index plus one (`snapRowB2`'s first case). WIP. -/
-theorem srvCrashRows_snapDirInvH (dd : GoString) (a : WalA GF) (γ : SrvRaft) (id i : w64) :
-    srvCrashRows (GF := GF) dd a ⊢ srvCrashRows dd a ∗
-      ∃ (γd γm : GName) (c : Nat), ⌜γ.snapLoc id = some γd ∧ c ≤ uint.nat i + 1⌝ ∗
-        snapDirInvH (config.snapDirOf dd) γd (srvImageM γ.authOn γ)
-          (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗
-        monoNatAuthOwn γm 1 c := by
-  -- WIP (T7-M2, T7-M4): the image's snapshot row (`srvCrashImageAt`'s `snapDirKeep`, `snapRowB2` and the counter's
-  -- authority) gives it; not yet split off without losing the keep the crash arm returns
-  sorry
 
-/-- (T7-M4, S6's form of the contract's second case) The handle with `snapRowB2`'s second case whole: the snapshot of
-index `j` saved and the counter at most `σ.b`, or `σ.b + 1` with `<j>.snap.db` outside the directory. WIP. -/
-theorem srvCrashRows_snapDirInvHR (dd : GoString) (a : WalA GF) (γ : SrvRaft) (id j : w64) (σ : StorContents) :
-    srvCrashRows (GF := GF) dd a ⊢ srvCrashRows dd a ∗
-      ∃ (γd γm : GName) (c : Nat), ⌜γ.snapLoc id = some γd⌝ ∗
-        snapDirInvH (config.snapDirOf dd) γd (srvImageM γ.authOn γ)
-          (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗
-        monoNatAuthOwn γm 1 c ∗ snapSaved γd j ∗
-        (⌜c ≤ σ.b⌝ ∨ ⌜c = σ.b + 1⌝ ∗ ∃ Ds' : backend.Data,
-          backend.fileAt (snap.snapDBPath (config.snapDirOf dd) j) Ds' ∗ □ srvImageM γ.authOn γ j Ds') := by
-  -- WIP (T7-M4): as `srvCrashRows_snapDirInvH`, at the image's `snapRowB2` second case
-  sorry
-
-/-- (T7-M2, 2026-12-03; was CS-21's over the contract before S5) **The crash contract at an image, relaying the
-crash rows** (`srvCrashRows` at the files' area `a`, back through `bootOkR`'s `Kw` at the opened WAL's area, S5's
-contract's relay): in `bootstrapAtR`'s form, with `P := srvCrashRows dd` and the relay `⌜a' = a⌝ ∗ srvCrashRows dd a`.
-The contract's premises beyond `bootstrapAtR`'s are the hypotheses (B4 `hB4`, G13 `hpos`, AR-10 `hM`, G14 `hmeta`
-and the old pair `HpairD`, G7 `hD`, G5 `hso`); its resources beyond the files and `srvCrashRows` come from the
-`srvCrashRows_*` rows (WIP `sorry`s); (T7-S1, 2026-12-04) the cluster's positive committed terms (`srvTermPos`) are a
-persistent premise (the caller's `srvRaftLogInv_termPos`). -/
+/-- (T7-M2, 2026-12-03; T7-M6, 2026-12-04: over the AR-10 graceful contract's form of `bootstrapAtR`) **The crash
+contract at an image, relaying the crash rows** (`srvCrashRows` at the files' area `a`, back through `bootOkR`'s `Kw` at
+the opened WAL's area, S5's contract's relay): in `bootstrapAtR`'s form, with `P := srvCrashRows dd` and the relay
+`⌜a' = a⌝ ∗ srvCrashRows dd a`. Since the AR-10 graceful rows `bootstrapAtR` takes the crash contract's antecedents
+and resources itself (the files nothing purged, the area's share, `srvTermPos`, the directories, the snapshot handle
+with its counter given back); beyond them the crash contract asks only a fresh registry (`hM`), whose cells
+(`memStorCells ∅`) the instance keeps and gives back. -/
 theorem bootstrapAtR_of_crash (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
     (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) (σ : StorContents) (i : w64)
-    (L : List EntryModel) (D : backend.Data) (M : GMap Loc MemStorNamesRec)
-    (hB4 : σ.b = 0 → σ.base.term' = W64 0) (hpos : 0 < γ.cl.bootLen) (hM : M = ∅)
-    -- (T7-M4, S6's G12c) the cluster's bootstrap log the server's (`srvRaftLogInv_bootLen_eq`); (G12b) the image's index
-    -- at or above it (`srvCrashImageAt_disk`'s graceful case), so `bootLen ≤ σ.b` in the second case
-    (hBootLenEq : γ.cl.bootLen = γ.boot.length) (hbl : γ.cl.bootLen ≤ uint.nat i)
-    (hmeta : uint.nat i < σ.b → metaIs D (i, metaTermOf D)) (hD : uint.nat i < σ.b → D ≠ ∅)
-    (hso : storage.snapOpensOk) :
-    bootstrapCrashContract (GF := GF) cfg U γ id N dir ∗ (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) ∗
-      srvTermPos γ.cl ⊢
+    (L : List EntryModel) (D : backend.Data) (M : GMap Loc MemStorNamesRec) (hM : M = ∅) :
+    bootstrapCrashContract (GF := GF) cfg U γ id N dir ⊢
       bootstrapAtR cfg U γ id N dir σ i L D M
       (srvCrashRows cfg.DataDir') (fun a a' => iprop(⌜a' = a⌝ ∗ srvCrashRows cfg.DataDir' a)) := by
   unfold bootstrapCrashContract bootstrapCrashContract.kept bootstrapCrashContract.recover bootstrapAtR
-  iintro ⟨⟨#H, #H2⟩, #HpairD, #Htp⟩
+  iintro ⟨#H, #H2⟩
   isplitl
   · imodintro
-    iintro %Hs %a %Hp Hst Hpr
-    obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13⟩ := Hp
-    ihave Hc := H $$ %σ %Hs %i %L %D %M %a %(fun a' => iprop(⌜a' = a⌝ ∗ srvCrashRows cfg.DataDir' a)) [] [Hst]
+    iintro %Hs %a %γd %γm %c %Hp Hst Hpr
+    obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18⟩ := Hp
+    ihave Hc := H $$ %σ %Hs %i %L %D %M %a %γd %γm %c
+      %(fun a' => iprop(⌜a' = a⌝ ∗ srvCrashRows cfg.DataDir' a)) [] [Hst]
     · ipureintro
-      exact ⟨h1, h2, h11, Nat.le_trans h3 h2, hB4, h3, hpos, hBootLenEq, h4, h5, h6, h7, hso, h8, h9, h10, h12, hM, h13⟩
+      exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, hM, h18⟩
     · iexact Hst
     ihave #Hc := Hc $$ Hpr
     imodintro
-    iintro %Φ ⟨Hz, Hf, Hv, Hcr, Hreg, Hfa, Hrows, Htk⟩ HΦ
-    ihave ⟨Hfa, Hrows⟩ := srvCrashRows_filesRT cfg.DataDir' id σ Hs D a $$ [Hfa Hrows]
-    · iframe Hfa Hrows
-    ihave ⟨Hrows, Hah⟩ := srvCrashRows_areaHeld cfg.DataDir' a $$ Hrows
-    ihave ⟨Hrows, Hdirs⟩ := srvCrashRows_restartDirs cfg.DataDir' a $$ Hrows
-    ihave ⟨Hrows, Hsd⟩ := srvCrashRows_snapDirInvH cfg.DataDir' a γ id i $$ Hrows
-    iapply Hc $$ [Hz Hf Hv Hcr Hreg Hfa Hah Hdirs Hsd Htk Hrows] HΦ
-    iframe Hz Hf Hv Hcr Hreg Hfa Hah Htp Hdirs Hsd Htk
-    dsimp only
-    isplitl []
-    · ipureintro; rfl
-    iexact Hrows
+    iintro %Φ ⟨Hz, Hf, Hv, Hcr, Hreg, HMc, Hfa, Hrows, Harea, Htp, Hdirs, Hsd, Htk⟩ HΦ
+    iapply Hc $$ [Hz Hf Hv Hcr Hreg Hfa Harea Htp Hdirs Hsd Htk Hrows]
+    · iframe Hz Hf Hv Hcr Hreg Hfa Harea Htp Hdirs Hsd Htk
+      dsimp only
+      isplitl []
+      · ipureintro; rfl
+      iexact Hrows
+    inext
+    iintro %b %err ⟨Htt, Hb⟩
+    iapply HΦ
+    iframe Htt
+    icases Hb with (%Herr | ⟨%Herr, Hok, Hγm⟩)
+    · ileft; ipureintro; exact Herr
+    iright
+    iframe Hok HMc Hγm
+    ipureintro; exact Herr
   · imodintro
-    iintro %Hs %j %Ls %Ds %R' %a %Hp Hst Hpr
-    obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14⟩ := Hp
-    ihave Hc := H2 $$ %σ %Hs %i %D %j %Ls %Ds %M %R' %a
-      %(fun a' => iprop(⌜a' = a⌝ ∗ srvCrashRows cfg.DataDir' a)) [] HpairD [Hst]
+    iintro %Hs %j %Ls %Ds %R' %a %γd %γm %c %Hp HpD Hst Hpr
+    obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18, h19⟩ := Hp
+    ihave Hc := H2 $$ %σ %Hs %i %D %j %Ls %Ds %M %R' %a %γd %γm %c
+      %(fun a' => iprop(⌜a' = a⌝ ∗ srvCrashRows cfg.DataDir' a)) [] [HpD] [Hst]
     · ipureintro
-      exact ⟨h1, h2, hmeta h1, h4, h5, hBootLenEq, Nat.le_of_lt (Nat.lt_of_le_of_lt hbl h1), hB4, h6, h7, h8, h9, hso,
-        h10, h11, h12, h13, hD h1, hM, h14⟩
+      exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18, hM, h19⟩
+    · iexact HpD
     · iexact Hst
     ihave #Hc := Hc $$ Hpr
     imodintro
-    iintro %Φ ⟨Hz, Hf, Hv, Hcr, Hreg, Hfa, Hrows, Hsn, Htk⟩ HΦ
-    ihave ⟨Hfa, Hrows⟩ := srvCrashRows_filesRT cfg.DataDir' id σ Hs D a $$ [Hfa Hrows]
-    · iframe Hfa Hrows
-    ihave ⟨Hrows, Hah⟩ := srvCrashRows_areaHeld cfg.DataDir' a $$ Hrows
-    ihave ⟨Hrows, Hdirs⟩ := srvCrashRows_restartDirs cfg.DataDir' a $$ Hrows
-    ihave ⟨Hrows, Hsd⟩ := srvCrashRows_snapDirInvHR cfg.DataDir' a γ id j σ $$ Hrows
-    iapply Hc $$ [Hz Hf Hv Hcr Hreg Hfa Hah Hsn Hdirs Hsd Htk Hrows] HΦ
-    iframe Hz Hf Hv Hcr Hreg Hfa Hah Htp Hsn Hdirs Hsd Htk
-    dsimp only
-    isplitl []
-    · ipureintro; rfl
-    iexact Hrows
+    iintro %Φ ⟨Hz, Hf, Hv, Hcr, Hreg, HMc, Hfa, Hrows, Harea, Htp, Hsn, Hdirs, Hsd, Htk⟩ HΦ
+    iapply Hc $$ [Hz Hf Hv Hcr Hreg Hfa Harea Htp Hsn Hdirs Hsd Htk Hrows]
+    · iframe Hz Hf Hv Hcr Hreg Hfa Harea Htp Hsn Hdirs Hsd Htk
+      dsimp only
+      isplitl []
+      · ipureintro; rfl
+      iexact Hrows
+    inext
+    iintro %b %err ⟨Htt, Hb⟩
+    iapply HΦ
+    iframe Htt
+    icases Hb with (%Herr | ⟨%Herr, Hok, HR', Hγm⟩)
+    · ileft; ipureintro; exact Herr
+    iright
+    iframe Hok HR' HMc Hγm
+    ipureintro; exact Herr
 end boot
 
 section image
@@ -334,10 +360,20 @@ theorem srvCrashImageAt_disk (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoS
   · iframe Hcert Hl
   ihave HMc : memStorCells (GF := GF) M $$ []
   · subst hM; iapply memStorCells_empty
+  -- (T7-M6, the AR-10 graceful rows) the files at their area nothing purged, the area's share and the data and member
+  -- directories, from what the crash left there (`srvCrashRows_*`, WIP)
+  icases Hfiles with ⟨%Hs, %a, Hfa, Hrows, #Hdg⟩
+  icases srvCrashRows_filesRT dd id σ Hs D a $$ [Hfa Hrows] with ⟨Hfa, Hrows⟩
+  · iframe Hfa Hrows
+  icases srvCrashRows_areaHeld dd a $$ Hrows with ⟨Hrows, Harea⟩
+  icases srvCrashRows_restartDirs dd a $$ Hrows with ⟨Hrows, Hrd⟩
+  ihave Hfiles : iprop(∃ (Hs : WalHist) (a : WalA GF), srvFilesRTA dd id σ Hs D a ∗ srvCrashRows dd a ∗
+      (∃ qp, walAreaHeld a qp) ∗ walDanglingValid γ.cl (γ.snapLoc id) Hs) $$ [Hfa Hrows Harea]
+  · iexists Hs, a; iframe Hfa Hrows Harea Hdg
   imodintro
   ileft
-  isplitl [Hvac Hct HrS Hmv Hws Hreg HMc Hfiles Hmn Hrow]
-  · iframe HrS HA Hmv Hpair Hconf Hws Hreg HMc Hfiles
+  isplitl [Hvac Hct HrS Hmv Hws Hreg HMc Hfiles Hrd Hmn Hrow]
+  · iframe HrS HA Hmv Hpair Hconf Hws Hreg HMc Hfiles Hrd
     -- (CS-17, the packet's §3 tie) the vacancy with raft's crash token at its arm
     isplitl [Hvac Hct]
     · iexists x; iframe Hvac Hct

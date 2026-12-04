@@ -24,6 +24,7 @@ public import Spec.go_uber_org.zap.String
 public import Perennial.Spec.time.NewTicker
 public import Perennial.Spec.time.Ticker__Stop
 public import Proof.github_com.mit_pdos.etcd_grove.FirstCallee
+public import Proof.google_golang_org.protobuf.proto.PbCodecOk
 
 @[expose] public section
 
@@ -211,7 +212,7 @@ local macro "run_msg" : tactic => `(tactic| (
     iframe #
     ipureintro
     exact ⟨rfl, Hst.2.1, Hst.2.2.1, Hst.2.2.2.1⟩
-  ihave #Hperm := stream_perm Rh ty lid pid a R γk γw fr s st Hc HR3.1 $$ Hreg Hfs Hdep
+  ihave #Hperm := stream_perm Rh ty lid pid a R γk γw fr s st Hc HR3.1 HR3.2.2 $$ Hreg Hfs Hdep
   ihave #Hwr := respWriter_writerAt (raftHttpNet Rh) (hWrite _) wi a R γk
   (try wp_auto)
   wp_apply (wp_stream_encode hMsgEnc hV2Enc True ty lid pid fs _ ei rfl wi s _ _ (chainBytes fr) ml st
@@ -227,7 +228,7 @@ local macro "run_msg" : tactic => `(tactic| (
       iframe #
     have Hc' := Hc.snoc Hf
     wp_auto
-    have wpS := hSize pbMessageC pbMessageC_reg ml cm
+    have wpS := hSize pbMessageC hMsg ml cm
     simp only [pbMessageC_ty, pbMessageC_roC, pbMessageC_size] at wpS
     wp_apply wpS $$ [] as %n %Hn
     · iexact Hcm
@@ -289,7 +290,7 @@ deposit: the reader drops it); flushed, or on an error the connection closed. -/
 local macro "run_hb" : tactic => `(tactic| (
   (try wp_auto)
   ihave ⟨%chb, #Hchb, %Hchbm⟩ := hbMsg_msgRoC _ $$ Hhb
-  have wpC := hClone pbMessageC pbMessageC_reg
+  have wpC := hClone pbMessageC hMsg
     (globalAddr go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.linkHeartbeatMessage) chb
   simp only [pbMessageC_ty, pbMessageC_roC, pbMessageC_decC, pbMessageC_eqv, pbMessageC_modelOf,
     pbMessageC_C] at wpC
@@ -324,7 +325,7 @@ local macro "run_hb" : tactic => `(tactic| (
   have Hmar : MsgMarshals m' := Heqv.2 rfl
   ihave #Hdep : frameDep Rh.γn.N γw pid fr.length (wireOf m') $$ []
   · iunfold frameDep; ileft; ipureintro; exact Hhb'
-  ihave #Hperm := stream_perm Rh ty lid pid a R γk γw fr s m' Hc HR3.1 $$ Hreg Hfs Hdep
+  ihave #Hperm := stream_perm Rh ty lid pid a R γk γw fr s m' Hc HR3.1 HR3.2.2 $$ Hreg Hfs Hdep
   ihave #Hwr := respWriter_writerAt (raftHttpNet Rh) (hWrite _) wi a R γk
   wp_apply (wp_stream_encode hMsgEnc hV2Enc True ty lid pid fs _ ei rfl wi s _ _ (chainBytes fr) l' m'
       ⟨Hmar, fun _ => ⟨Hmar, Or.inl ⟨Hhb', Hw'⟩⟩⟩) $$ [HencO Hrw Hl']
@@ -510,7 +511,8 @@ theorem rafthttp.streamWriter.run.wp_proof
     (hWarn : zap.Logger.Warn.spec (GF := GF) (hG := hG))
     (hZString : zap.String.spec (GF := GF) (hG := hG))
     (hNewTicker : time.NewTicker.spec (GF := GF) (hG := hG))
-    (hTickStop : time.Ticker.Stop.spec (GF := GF) (hG := hG)) :
+    (hTickStop : time.Ticker.Stop.spec (GF := GF) (hG := hG))
+    (hMsg : PbCodecOk (pbMessageC (GF := GF))) :
     rafthttp.streamWriter.run.spec (GF := GF) (hG := hG) := by
   intro Rh ty lid pid Rr cw mc
   wp_start as ⟨#Hf, Hrun, Hdone⟩

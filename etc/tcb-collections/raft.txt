@@ -19,6 +19,3 @@
 # node API's `ctx.Done()` case returns `ctx.Err()`, named (`Canceled`/`DeadlineExceeded`) for the
 # server's contract.
 roots ^Proof/go_etcd_io/raft/v3/(Link|Results)\.lean$
-axiom pbEntryC_reg
-axiom pbRegistryOk
-opaque pbModelOf

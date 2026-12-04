@@ -27,8 +27,8 @@
 - `cbOwnC l c`: the decoded object, owned whole: what `proto.Unmarshal` leaves; `cbDecSt l c`, the object
   while decoded or merged into (with its slices' capacities).
 
-**Trusted, pending the trust-base review**: `pbClientBatchC_reg`, the registration, of the exact shape
-`pbModelOf GF ClientBatch.ty = some …`. (`cbEncC_ok` was an axiom until 2026-12-03.) The evidence that
+**Trusted**: nothing (#37 S5, 2026-12-03; until then the registration `pbClientBatchC_reg`, `pbModelOf GF
+ClientBatch.ty = some …`: the specs take `PbCodecOk pbClientBatchC`, proved). (`cbEncC_ok` was an axiom until 2026-12-03.) The evidence that
 the registered encoder is protobuf-go's: `examples/dsverify/quepaxa/examples/raxospb/`
 (`clientbatch_test.go`: 200,000 random contents, `proto.Marshal`/`proto.Size` against `cbEnc`/`cbSize`,
 `proto.Unmarshal(cbEnc c)` giving back exactly `c` at both levels, the descriptors against the schemas,
@@ -560,11 +560,10 @@ def pbClientBatchC : PbTypeC GF where
 
 end defs
 
-/-- **The registration** of `pbClientBatchC` (exact shape; pending the trust-base review): the one model
-of the Go type `client.ClientBatch` at its wire content. -/
-axiom pbClientBatchC_reg [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
-    [GoGlobalContext] {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [go.Semantics] :
-    pbModelOf GF raxos.proto.client.ClientBatch.ty = some (pbClientBatchC (GF := GF))
+/-! (#37 S5, 2026-12-03) Until then the registration axiom `pbClientBatchC_reg` (`pbModelOf GF
+raxos.proto.client.ClientBatch.ty = some pbClientBatchC`) stood here; the generic `proto` specs now take
+`PbCodecOk pbClientBatchC`, proved from the type's methods (`PbClientBatchCodecOk.lean`,
+`pbClientBatchC_codecOk`), which `hyp.PbSpecs` carries (`Hyp.lean`). -/
 
 /-! ## `Sat` (the model-param gate's rule 7) -/
 

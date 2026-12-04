@@ -113,30 +113,10 @@ theorem NewServer.wp_proofArmC (hRAtK : NewServer.specRAtK (GF := GF) (hG := hG)
       (srvCrashRows cfg.DataDir') (fun a a' => iprop(⌜a' = a⌝ ∗ srvCrashRows cfg.DataDir' a)) HρRaft HrN Hrule Hnsm Hc0 Hch0
       Hlog0 Hkcmp Hcbl Hmrb Hmto Hcb Hcmp0 HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc
       Hdirs Hlbc Hbco Hfnc Hdwd Hbwb
-    -- (T7-M2) the contract's premises beyond `bootstrapAtR`'s: G13 from the server's raft-log invariant, AR-10 and G7
-    -- `specArmC`'s (`specC`'s); B4, G14 and G5 not yet carried by the crash image (WIP `sorry`s, `notes/etcd-crash-t7.md`
-    -- § T7-M2)
-    icases srvRaftLogInv_bootLen_pos _ $$ Hsrl with %Hbp
-    have hpos : 0 < γ.cl.bootLen := by rw [HρRaft] at Hbp; exact Hbp
-    -- (T7-M4, S6's G12c) the cluster's bootstrap log the server's, from the same invariant
-    icases srvRaftLogInv_bootLen_eq _ $$ Hsrl with %Hbe
-    have hBootLenEq : γ.cl.bootLen = γ.boot.length := by rw [HρRaft] at Hbe; exact Hbe
-    have hB4 : σ.b = 0 → σ.base.term' = W64 0 := by
-      sorry -- WIP (T7-M2): B4, the crash image's base at index 0 has term 0 (`Create`'s snapshot record)
-    have hmeta : uint.nat i < σ.b → metaIs D (i, metaTermOf D) := by
-      sorry -- WIP (T7-M2): G14, `imageRestAt_metaIs` of the crash image's row (`srvCrashImageAt`'s `imageRestAt`)
-    have hso : storage.snapOpensOk := by
-      sorry -- WIP (T7-M2): G5, the recovery's open and rename (a world premise `specC` does not carry)
-    ihave #HpairC : (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) $$ []
-    · sorry -- WIP (T7-M2): the image's pair row (`srvDiskImageAt`'s), not yet split off the image
-    -- (T7-S1) the cluster's positive committed terms, from the server's raft-log invariant
-    ihave #Htp : srvTermPos γ.cl $$ []
-    · have e : γ.cl = ρ.rd.raft.raft.cl := by rw [HρRaft]
-      rw [e]
-      iapply srvRaftLogInv_termPos srvTermPos_of_cluster_holds
-      iexact Hsrl
-    ihave #HbootR := bootstrapAtR_of_crash cfg U γ id N dir σ i A D M hB4 hpos HM0 hBootLenEq Hbli hmeta HD0 hso $$ [HbootC HpairC Htp]
-    · iframe HbootC HpairC Htp
+    -- (T7-M6, 2026-12-04) since the AR-10 graceful rows `bootstrapAtR` takes the crash contract's antecedents itself
+    -- (B4, G13, G12c, G14, G5, the pair row, `srvTermPos`: `specRAtK`'s proof gives them from the image and the
+    -- server's invariants, as the graceful restart's); beyond them only AR-10's fresh registry, `specArmC`'s `HM0`
+    ihave #HbootR := bootstrapAtR_of_crash cfg U γ id N dir σ i A D M HM0 $$ HbootC
     iapply h' $$ [-HΦ HsK]
     · iframe
       iframe %Hγn

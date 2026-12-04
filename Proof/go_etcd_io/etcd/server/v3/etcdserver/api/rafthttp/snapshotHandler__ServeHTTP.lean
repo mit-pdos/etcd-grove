@@ -128,12 +128,13 @@ theorem wp_app_panic (e : Expr) (q : val) (Φ : val → IProp GF) :
     Φ (PanicV q) ⊢ WP (App e (Val (PanicV q))) {{ Φ }} :=
   wp_unwind [EctxItem.AppRCtx e] (by simp [EctxItem.unwinds]) q Φ
 
-/-- A member's protocol of a `POST` to the snapshot path: a snapshot request. -/
+/-- A member's protocol of a `POST` to the snapshot path carrying a cluster id: a snapshot request. -/
 theorem raftProto_req_snap (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) :
-    (raftProto Rh).req R γk ⊢ ⌜R.meth = go!"POST" ∧ R.path = snapPath⌝ → snapReq Rh R γk := by
-  show iprop((⌜R.meth = go!"POST" ∧ R.path = go!"/raft"⌝ → pipeReq Rh R γk) ∗
-    (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamReq Rh R γk) ∗
-    (⌜R.meth = go!"POST" ∧ R.path = snapPath⌝ → snapReq Rh R γk)) ⊢ _
+    (raftProto Rh).req R γk ⊢
+      ⌜R.meth = go!"POST" ∧ R.path = snapPath ∧ clusterHdrOk R.hdr⌝ → snapReq Rh R γk := by
+  show iprop((⌜R.meth = go!"POST" ∧ R.path = go!"/raft" ∧ clusterHdrOk R.hdr⌝ → pipeReq Rh R γk) ∗
+    (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path ∧ clusterHdrOk R.hdr⌝ → streamReq Rh R γk) ∗
+    (⌜R.meth = go!"POST" ∧ R.path = snapPath ∧ clusterHdrOk R.hdr⌝ → snapReq Rh R γk)) ⊢ _
   iintro ⟨-, -, Hs⟩
   iexact Hs
 
@@ -153,7 +154,7 @@ set_option hygiene false in
 local macro "resp_ok" : tactic => `(tactic| (
   simp only [raftHttpNet]
   isplitr
-  · imodintro; iapply raftProto_resp_of <;> decide
+  · imodintro; iapply raftProto_resp_of <;> first | decide | exact Hnm
   isplitr
   · ipureintro; decide
   simp only [http.hdrsReady]
@@ -270,6 +271,7 @@ theorem rafthttp.snapshotHandler.ServeHTTP.wp_proof
     (hAsT : errors.AsTarget rafthttp.writerToResponse.ty) :
     rafthttp.snapshotHandler.ServeHTTP.spec (GF := GF) (hG := hG) := by
   intro Rh a γd Rs h wi r R γk rd Hhost Hpath
+  have Hnm : R.path ≠ membersPath := by rw [Hpath]; exact snapPath_ne_members
   iintro #Hpkg #Hh #HR #Hreq Htk Hbody Hw Hhd HRs
   iunfold snapHandlerOk at Hh
   icases Hh with ⟨%hv, %sd, %Rm, #Hhv, #Hhvlg, %Hhvok, #Hraft, #Hss, #Hdir, #Haddr⟩
@@ -302,12 +304,12 @@ theorem rafthttp.snapshotHandler.ServeHTTP.wp_proof
     -- the header check
     wp_apply hCheck hv.lg' hv.localID' hv.cid' hm hs $$ [$Hhs $Hhvlg] as %rv Hrv
     icases Hrv with (%Hrv | ⟨%e, %Hre, #He⟩)
-    · rcases Hrv with rfl | ⟨p, rfl⟩
+    · rcases Hrv with ⟨rfl, Hcid⟩ | ⟨p, rfl⟩
       · -- `nil`: `addRemoteFromRequest(h.tr, r)`
         wp_auto
         ihave #Hsr0 : snapReq Rh R γk $$ []
         · iapply raftProto_req_snap $$ Hreq
-          ipureintro; exact ⟨Hif, Hpath⟩
+          ipureintro; exact ⟨Hif, Hpath, clusterHdrOk_of_check Hview Hcid⟩
         iunfold snapReq at Hsr0
         icases Hsr0 with %Hfrom
         ihave Htk := http.reqTicketOnce_use R γk (http.onceOnly_post R Hif Hfrom.2) $$ Htk
@@ -316,7 +318,7 @@ theorem rafthttp.snapshotHandler.ServeHTTP.wp_proof
         -- the body: a stream of the protocol's contract
         iunfold http.reqBody at Hbody
         icases Hbody with (⟨%Hns, -⟩ | ⟨-, %Pre, %Φ, #Hsreq, %Hpc, Hbs⟩)
-        · exfalso; exact Hns ⟨Hif, Hpath⟩
+        · exfalso; exact Hns ⟨Hif, Hpath, clusterHdrOk_of_check Hview Hcid⟩
         rw [show ((raftHttpNet Rh).proto a).sreq R γk Pre Φ = snapSReq Rh R γk Pre Φ from rfl]
         iunfold snapSReq at Hsreq
         icases Hsreq with ⟨%st0, %bs0, %sn, %D, %Hs0, #HP, #Hdep, #Himg⟩

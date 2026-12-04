@@ -78,7 +78,11 @@ names follow the paths, e.g. `Spec.go_etcd_io.raft.v3.tracker.NewInflights`):
   `Spec/strings/Join.lean`);
 - `Proof/<pkg>/<fn>.lean`: `theorem <fn>.wp_proof (callee specs …) : <fn>.spec`
   (an `axiom` at the trust boundary, `sorry` if unfinished); it imports only the
-  `Spec` files of its callees;
+  `Spec` files of its callees. The one exception: functions that call each other (a mutually
+  recursive group, `RequestOp.PbModelSize` and `TxnRequest.PbModelSize`) are proved together in
+  their first member's proof file, which declares every member's `wp_proof`, each group listed in
+  `etc/recursive-groups.txt` (`etc/recursive_groups.py --check`; `notes/decisions.md`, "Mutually
+  recursive functions: one proof module per recursive group");
 - `Proof/go_etcd_io/raft/v3/` also holds what mirrors the rest of the Rocq directory
   `new/proof/go_etcd_io/raft/election_proof/`: the shared definitions (`Protocol`,
   `Defs`, `Inv*`, `StepLemmas`), outside the spec/proof discipline (predicates, pure
@@ -468,7 +472,12 @@ which roots reach a `sorry` (`--per-root`: every root). A collection
 `--check` compares, `--check --update` rewrites the baseline. Track a proof's progress
 by adding a collection for it. Its `axioms PATTERN` lines, if any, restrict the report and the
 baseline to the axioms, `sorry`s and opaques whose name or module file matches one: what one family of
-declarations contributes to the roots (`etc/tcb-collections/grpc.txt`).
+declarations contributes to the roots (`etc/tcb-collections/grpc.txt`). Its criterion lines gate
+what the roots use (a NAME matches a constant whose name ends with its components): `require NAME`,
+a constant their proofs must depend on; `nomention NAME`, a name no axiom of their trust base may
+mention in its statement, definitions unfolded as for the opaques; `allow-mention AXIOM NAME`, an
+exemption. Today's failures are its baseline (`missing NAME`, `mention AXIOM NAME` lines), which
+`--check --update` only shrinks (`etc/tcb-collections/etcd-safe-criterion.txt`, #84).
 
 ## How much is verified
 

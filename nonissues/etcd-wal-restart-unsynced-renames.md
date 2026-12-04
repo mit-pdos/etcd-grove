@@ -47,7 +47,9 @@ no: the Linux file extension assumes a restart follows a machine restart or a `s
 the old process left (`GooseLang/Ext/Fs/Impl.lean`, header "Restarts"), so a process restart is a
 machine crash and every generation boots on a durable state; this execution is outside the
 theorem, by that stated assumption. (The model's directories are POSIX's: a file's `fsync`
-commits no name, so without the assumption the theorem would be false here.)
+commits no rename (since 2026-12-04 it commits only the file's own creation,
+`examples/osfs/semantics/meta_file_fsync.go`), so without the assumption the theorem would be false
+here.)
 
 ## Fix
 

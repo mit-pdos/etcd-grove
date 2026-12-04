@@ -3,7 +3,8 @@
 # (#81 group D stage 2, 2026-12-03) `(*Attributes).Equal` and the iterator `all` it ranges over, with
 # their bodies: `resolver.Address.Equal` calls it, which the resolver wrapper's `update` dedups with
 # (`ClientConn.exitIdleMode`'s resolver contract).
-translate = ["!*", "Attributes.Equal", "Attributes.all"]
+# (#81 group C, C-F4, 2026-12-03) `(*Attributes).Value` with its body: `networktype.Get` calls it.
+translate = ["!*", "Attributes.Equal", "Attributes.all", "Attributes.Value"]
 imports = ["!*", "maps", "iter"]
 
 # translate the definitions of all type declarations goose supports

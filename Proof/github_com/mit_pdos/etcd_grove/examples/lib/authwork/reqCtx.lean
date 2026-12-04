@@ -1,6 +1,6 @@
 /-
 Proof of `Spec/github_com/mit_pdos/etcd_grove/examples/lib/authwork/reqCtx.lean`: the timeout context
-with no outgoing metadata (`client.wp_WithTimeout_bgMd`), and for the bad principal its token appended (C3); the appended
+with no outgoing metadata (`client.wp_WithTimeout_bgMdI`, with its innermost `*cancelCtx`), and for the bad principal its token appended (C3); the appended
 context's `Err()` returns client errors as every `isContext`'s does (`ctxErrClientAllW_of`).
 Lean-first (no Rocq counterpart).
 -/
@@ -40,8 +40,8 @@ theorem reqCtx.wp_proof
   wp_auto
   wp_apply context.wp_Background
   (try wp_auto)
-  wp_apply (client.wp_WithTimeout_bgMd hWT wp_ErrAny hAs _) $$ []
-    as %cctx %cd %cancel ⟨#Hcancel, #Hok, #Hce, #Hctx, #Hnone, #Hlib⟩
+  wp_apply (client.wp_WithTimeout_bgMdI hWT wp_ErrAny hAs _) $$ []
+    as %cctx %cd %cancel ⟨#Hcancel, #Hok, #Hce, #Hctx, #Hnone, #Hlib, #Hinner⟩
   (try wp_auto)
   wp_if_destruct
   · -- the bad principal: its token appended
@@ -56,7 +56,7 @@ theorem reqCtx.wp_proof
     (try wp_auto)
     ihave #Hout0 := context.outgoingCtxOk_of_libCtxOk cctx $$ Hlib
     wp_apply wp_Append cctx cd _ (DFrac.own 1) go!"token" badToken none (by unfold metadata.lowerKey; decide) $$ [Hksl]
-      as %c' ⟨%ci, %vs, %Hc', #Hctx', #Hout', #HoutC', #Hmd, -⟩
+      as %c' ⟨%ci, %vs, %Hc', #Hctx', -, #Hout', #HoutC', #Hmd, -⟩
     · iframe; iframe #
     (try wp_auto)
     ihave #Hall := client.ctxErrClientAllW_of wp_ErrAny hAs $$ Pctx

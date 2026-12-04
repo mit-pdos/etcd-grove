@@ -5,7 +5,7 @@
 -/
 module
 
-public import Proof.google_golang_org.protobuf.proto.InvProto
+public import Proof.google_golang_org.protobuf.proto.PbCodecOk
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.Base
 
 @[expose] public section
@@ -23,13 +23,13 @@ variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
-/-- **`MustMarshalMessage(m)` of a frozen `*T` of a registered type holding the wire content `c`**,
+/-- **`MustMarshalMessage(m)` of a frozen `*T` of a `PbCodecOk` type holding the wire content `c`**,
 which marshals, of size below `2^48` (`proto.Marshal`'s allocation, Go's `maxAlloc`): a fresh slice
 of its encoding (`pbEncC T c`, `proto.Marshal`'s; it never panics), an encoding of `c`'s model of
 exactly `c`'s size (stage A of the per-type models: until then over any `PbType`, at the address's
 encoding `pbEnc`). -/
 abbrev pbutil.MustMarshalMessage.spec : Prop :=
-  ∀ (T : PbTypeC GF), pbModelOf GF T.data.ty = some T →
+  ∀ (T : PbTypeC GF), PbCodecOk T →
   ∀ (l : Loc) (c : T.data.C), T.data.marshals (T.data.modelOf c) → T.data.size c < 2 ^ 48 →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.pbutil ∗ T.data.roC l c }}
     (App (Val (@! pbutil.MustMarshalMessage))

@@ -84,6 +84,15 @@ pair Perennial.EtcdGrove.bridge.New.wp_proof Perennial.EtcdGrove.grpc.ClientConn
 pair Perennial.EtcdGrove.bridge.New.wp_proof Perennial.EtcdGrove.grpc.ClientConn.NewStream.wp_proof Perennial.EtcdGrove.streamReqModelOf spec/Svc?.stream.e.Wq : bridge.New reads no entry; a stream entry is read by a NewStream at a or addr, which requires streamReqModelOf GF Req.ty = some Req of the model whose wire grpcStreamSvcAt puts there
 pair Perennial.EtcdGrove.bridge.New.wp_proof Perennial.EtcdGrove.grpc.ClientConn.NewStream.wp_proof Perennial.EtcdGrove.streamRepModelOf spec/Svc?.stream.e.Wp : as the request's, with NewStream's streamRepModelOf GF Rep.ty = some Rep
 
+# `grpcCliPI_preface` (#81's F1, 2026-12-04; the axiom approved by coordinator-E, #81 7397069790, review r21
+# `notes/axiom-review/grpc-clipi-preface.md`) states, of any table `Svc`, that its opaque client protocol admits
+# the client preface's bytes: it decodes no message and holds no model, so every entry is inert in it, tied where
+# it is read (as `bridge.New`'s, above). (These pairs: helper f1, for the grpc lead's and coordinator's review.)
+pair Perennial.EtcdGrove.grpcCliPI_preface Perennial.EtcdGrove.grpc.ClientConn.Invoke.wp_proof Perennial.EtcdGrove.grpcReqModelOf Svc?.unary.e.Wq : grpcCliPI_preface reads no entry (a fact of bytes, the preface); a unary entry is read by an Invoke at the address, whose grpcInvokerOk requires grpcReqModelOf GF Req.ty = some Req of the model whose wire grpcSvcAt puts there
+pair Perennial.EtcdGrove.grpcCliPI_preface Perennial.EtcdGrove.grpc.ClientConn.Invoke.wp_proof Perennial.EtcdGrove.grpcRepModelOf Svc?.unary.e.Wp : as the request's, with grpcInvokerOk's grpcRepModelOf GF Rep.ty = some Rep
+pair Perennial.EtcdGrove.grpcCliPI_preface Perennial.EtcdGrove.grpc.ClientConn.NewStream.wp_proof Perennial.EtcdGrove.streamReqModelOf Svc?.stream.e.Wq : grpcCliPI_preface reads no entry; a stream entry is read by a NewStream at the address, which requires streamReqModelOf GF Req.ty = some Req of the model whose wire grpcStreamSvcAt puts there
+pair Perennial.EtcdGrove.grpcCliPI_preface Perennial.EtcdGrove.grpc.ClientConn.NewStream.wp_proof Perennial.EtcdGrove.streamRepModelOf Svc?.stream.e.Wp : as the request's, with NewStream's streamRepModelOf GF Rep.ty = some Rep
+
 # --- putget-dist's interim client axioms (dist-putget-interim, 2026-11-25; for the coordinator's review) ---
 # `etcd_dist.Client_{Put,Get}_dist.wp_proof` take the client's `isNewClient cl [ep] V`, as the proved
 # `client_Put_own`/`client_Get_own` do. It holds, for each connection of the client, the retry interceptor's

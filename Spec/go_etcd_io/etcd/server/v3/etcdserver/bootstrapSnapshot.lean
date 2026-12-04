@@ -58,13 +58,22 @@ the member directory at the roots `R` with its inode `jm` named and half of its 
 member state's), until then `bootFs.dirFresh` (CS-13: deleted); and the name `snap` of the member directory durable
 (`osSpineDur jm [snap] J`): `TouchDirAll`'s claim on `snap` is halved, one half discarded with its commit
 bound, the other extends the spine `RemoveMatchFile` and the carve take. The tail of the spine `member/snap`
-that `srvKeepRow` needs. (`R` and `jm` are unused at a restart.) -/
+that `srvKeepRow` needs. (`R` and `jm` are unused at a restart.)
+
+(AR-10 graceful rows, 2026-12-03; coordinator-E #50 7394149881, lend-and-return) At a first start it also takes the
+data directory's leftover (`bootFs.dataLeft`: its spine's fraction and its `.touch` claim, no call permission) and
+gives back both directories as a restart's `TouchDirAll`s take them (`srvRestartDirs`): the member directory keeps a
+fraction of its spine, its `.touch` claim (split off its names, naming nothing: the new directory's only entry is
+`snap`), and a share of the call permission (the data directory's key, one root), of which a part is the data
+directory's. -/
 abbrev bootstrapSnapshot.spec : Prop :=
   ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (fresh : Bool) (R : Fs.Roots) (jm : Fs.Ino),
   (fresh = true → Fs.DirFits cfg.DataDir') → cfg.DataDir'.length < 2 ^ 60 →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       zapLoggerOk cfg.Logger' ∗
-      (if fresh then bootFs.dirFreshAt R (path.joinModel [cfg.DataDir', go!"member"]) jm
+      (if fresh then bootFs.dirFreshAt R (path.joinModel [cfg.DataDir', go!"member"]) jm ∗
+        -- (AR-10 graceful rows, 2026-12-03) the data directory's leftover, lent
+        bootFs.dataLeft cfg.DataDir'
        else (∃ (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF),
           snapDirInvH (config.snapDirOf cfg.DataDir') γd img Rm) ∗ backend.onFs Fs.osAboveInv) }}
     (App (Val (@! bootstrapSnapshot)) (Val #cfg))
@@ -74,7 +83,9 @@ abbrev bootstrapSnapshot.spec : Prop :=
         backend.onFs (∃ J, osSpineDur jm [go!"snap"] J) ∗
         snapFreeAll (snap.snapDBPath (config.snapDirOf cfg.DataDir')) ∗
         backend.fileFree (config.backendPathOf cfg.DataDir') ∗
-        snap.snapDirOwn (snap.snapDBPath (config.snapDirOf cfg.DataDir'))
+        snap.snapDirOwn (snap.snapDBPath (config.snapDirOf cfg.DataDir')) ∗
+        -- (AR-10 graceful rows, 2026-12-03) the data and member directories as a restart's `TouchDirAll`s take them
+        srvRestartDirs cfg.DataDir'
        else True) }}
 
 end spec

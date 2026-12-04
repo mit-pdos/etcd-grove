@@ -756,7 +756,10 @@ WAL's instances (`bootFs.walPart`'s, handed on): the keep row's spine. Old → n
     ⌜(∃ jd, (cfg.DataDir', jd) ∈ h.R) ∧ cfg.DataDir' ≠ h.r ∧ (h.r, h.jr) ∈ h.R ∧ IsUnder h.r h.dir ∧
       cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir'⌝ ∗
     (letI := h.ext; letI := h.semOk; letI := h.has;
-      iprop(∃ jd J, ⌜(cfg.DataDir', jd) ∈ h.R⌝ ∗ osSpineDur jd [go!"member", go!"snap"] J)))
+      iprop(∃ jd J, ⌜(cfg.DataDir', jd) ∈ h.R⌝ ∗ osSpineDur jd [go!"member", go!"snap"] J)) ∗
+    -- (AR-10 graceful rows, 2026-12-03) the WAL area's share (`wal.Create.specSrv` gives it back), for the
+    -- graceful image
+    (∃ qp, walAreaHeld h.toWalA qp))
 
 /-- **`wal.bootOk`'s intro** (claim #34 stage 4, 2026-11-25): the WAL `wal.Create` opened in the
 configuration's WAL directory (`wal.Create.specSrv`'s post), as `bootstrapNewWAL` hands it on, with ((B'),
@@ -768,7 +771,8 @@ theorem wal.bootOk_intro (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (
         ⌜(∃ jd, (cfg.DataDir', jd) ∈ h.R) ∧ cfg.DataDir' ≠ h.r ∧ (h.r, h.jr) ∈ h.R ∧ IsUnder h.r h.dir ∧
           cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir'⌝ ∗
         (letI := h.ext; letI := h.semOk; letI := h.has;
-      iprop(∃ jd J, ⌜(cfg.DataDir', jd) ∈ h.R⌝ ∗ osSpineDur jd [go!"member", go!"snap"] J))) ⊢
+      iprop(∃ jd J, ⌜(cfg.DataDir', jd) ∈ h.R⌝ ∗ osSpineDur jd [go!"member", go!"snap"] J)) ∗
+        (∃ qp, walAreaHeld h.toWalA qp)) ⊢
       wal.bootOk (GF := GF) cfg id cid w := by
   unfold wal.bootOk; exact .rfl
 
@@ -921,6 +925,9 @@ the server's history invariant) and re-proves the two laws. -/
   iprop((∃ (h : WalH GF), ⌜h.w = w⌝ ∗ storage.walOpen h 1 ∗ walHistH h (walRestartHist Hs) true ∗
       ⌜walRead Hs = some σ⌝ ∗ walMetaIs h id cid ∗ ⌜h.dir = cfg.DedicatedWALDir'⌝ ∗ walPurgeRight h ∗
       (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc (walRestartHist Hs).length) ∗
+      -- (AR-10 graceful rows, option A, 2026-12-03; coordinator-E #50 7392699907) the WAL area's share at the
+      -- reopened handle's area (`wal.Reopen.specSrv.law` gives it), for the graceful image (as `wal.bootOk`)
+      (∃ qp, walAreaHeld h.toWalA qp) ∗
       -- (CS-19, packet §3 tie 7) the caller's relay at the opened WAL's area (`bootstrap`'s crash contract:
       -- the crashed area's rows, `srvCrashRows`, at `h.toWalA`; `emp` by default)
       Kw h.toWalA) ∗
@@ -954,13 +961,15 @@ theorem wal.bootOk_startK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) 
           cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir'⌝ ∗
         -- (CS-13) the data directory's durable spine (for `srvKeepRow`)
         (letI := h.ext; letI := h.semOk; letI := h.has;
-      iprop(∃ jd J, ⌜(cfg.DataDir', jd) ∈ h.R⌝ ∗ osSpineDur jd [go!"member", go!"snap"] J)) := by
+      iprop(∃ jd J, ⌜(cfg.DataDir', jd) ∈ h.R⌝ ∗ osSpineDur jd [go!"member", go!"snap"] J)) ∗
+        -- (AR-10 graceful rows, 2026-12-03) the WAL area's share
+        (∃ qp, walAreaHeld h.toWalA qp) := by
   unfold wal.bootOk
-  iintro ⟨%h, %Hw, Hwo, Hp, Hc, %Hg, Hsp⟩
+  iintro ⟨%h, %Hw, Hwo, Hp, Hc, %Hg, Hsp, Ha⟩
   icases walOpenedH_elim _ _ _ _ _ _ _ $$ Hwo with ⟨Ho, Hr, -, Hm, %Hd⟩
   icases walHistH_synced0 h _ _ $$ Hr with ⟨Hr, #Hsy⟩
   iexists h
-  iframe Hr Hsy Ho Hm Hp Hc Hsp
+  iframe Hr Hsy Ho Hm Hp Hc Hsp Ha
   ipureintro; exact ⟨Hw, Hd, Hg⟩
 
 /-- (CS-21, tie 7) **The relay `Kw` is monotone** (a caller weakens the crash contract's relay, as
@@ -970,7 +979,7 @@ theorem wal.restartOk_monoK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig
     wal.restartOk (GF := GF) cfg id cid w σ Hs Kw ⊢ wal.restartOk cfg id cid w σ Hs Kw' := by
   unfold wal.restartOk
   refine sep_mono_left (exists_mono fun h => ?_)
-  iterate 8 refine sep_mono_right ?_
+  iterate 9 refine sep_mono_right ?_
   exact hK _
 
 /-- (P5, 2026-11-25) **What a restart's crash-aware durability takes from `wal.restartOk`**: the open WAL
@@ -984,12 +993,14 @@ theorem wal.restartOk_startK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
         (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc (walRestartHist Hs).length) ∗
         ⌜walRead (walRestartHist Hs) = some σ ∧ walReadFacts σ⌝ ∗
         storage.walOpen h 1 ∗ walMetaIs h id cid ∗ walPurgeRight h ∗ ⌜h.dir = cfg.DedicatedWALDir'⌝ ∗
+        -- (AR-10 graceful rows, option A, 2026-12-03) the WAL area's share
+        (∃ qp, walAreaHeld h.toWalA qp) ∗
         -- (CS-19, tie 7) the relay at the WAL's area
         Kw h.toWalA := by
   unfold wal.restartOk
-  iintro ⟨⟨%h, %Hw, Ho, Hr, %Hrd, Hm, %Hd, Hp, #Hsy, HKw⟩, %Hf⟩
+  iintro ⟨⟨%h, %Hw, Ho, Hr, %Hrd, Hm, %Hd, Hp, #Hsy, Ha, HKw⟩, %Hf⟩
   iexists h
-  iframe Hr Hsy Ho Hm Hp HKw
+  iframe Hr Hsy Ho Hm Hp Ha HKw
   ipureintro; exact ⟨Hw, ⟨by rw [walRead_restartHist]; exact Hrd, Hf⟩, Hd⟩
 
 end defs

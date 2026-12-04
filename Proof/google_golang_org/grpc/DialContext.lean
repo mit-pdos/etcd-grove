@@ -21,7 +21,7 @@ noncomputable section
 namespace Perennial
 namespace EtcdGrove
 
-open Iris Iris.BI Iris.ProofMode
+open Iris Iris.BI Iris.ProofMode Net
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -29,6 +29,7 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : google_golang_org.grpc.Assumptions]
+variable [HasExt netExt] [π : NetProtoGS]
 
 /- Not this instance: `ClientConn`'s generated `IntoValTyped` is built from its fields', among them
 `resolver.Target`'s, a type Goose does not translate (`sorry -- axiomatized type`). The `cc.dopts.block`
@@ -46,7 +47,7 @@ theorem grpc.DialContext.wp_proof
     (wp_exitIdleMode : grpc.ClientConn.exitIdleMode.spec (GF := GF) (hG := hG)) :
     grpc.DialContext.spec (GF := GF) (hG := hG) := by
   intro ctx target sl ds Ok
-  wp_start as ⟨#Hds, %Hp⟩
+  wp_start as ⟨#Hds, %Hp, #Hdok⟩
   obtain ⟨hres, hsch, hins, hcreds, hbytes, hdig⟩ := Hp
   obtain ⟨hne, hdp⟩ := dialNoErr_dialContextPrefix ds target hres hsch hins hcreds hbytes hdig
   iunfold dialOptsAt at Hds
@@ -84,6 +85,15 @@ theorem grpc.DialContext.wp_proof
   · isplitr
     · ipureintro; exact dialCredsInsecure_of_dialInsecure _ hne.1
     isplitr
+    · ipureintro
+      intro s hs
+      rcases List.mem_append.1 hs with h | h
+      · simp [dialContextPrefix] at h
+        subst h
+        unfold grpcSchemeOk
+        refine ⟨by simp, ?_, ?_⟩ <;> decide
+      · exact absurd h (hsch s)
+    isplitr
     · iunfold dialTargetOk
       iright; iright
       ipureintro; exact hdp
@@ -94,7 +104,9 @@ theorem grpc.DialContext.wp_proof
   · exact absurd hne Herr.2
   subst Herr
   (try wp_auto)
-  wp_apply wp_exitIdleMode cc _ $$ [$Hfr] as %ie ⟨%Hie, Hfr⟩
+  wp_apply wp_exitIdleMode cc [target] _ $$ [$Hfr] as %ie ⟨%Hie, Hfr⟩
+  · iapply BigSepL.bigSepL_singleton.2
+    iexact Hdok
   have Hie' := Hie hne
   subst Hie'
   ispecialize Hrel $$ Hfr

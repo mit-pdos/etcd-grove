@@ -680,7 +680,8 @@ EXTRA_IMPORTS = {"--consistency": ["Perennial.Proof.strings.Link"],
                  "--raft": ["Perennial.Proof.time.Link", "Perennial.Proof.strings.Link",
                             "Perennial.Proof.sync.atomic.Link"],
                  # (fmt stage 1, 2026-11-24) Perennial's `strings.Join` (raft's `strings.Join`, `=` callee)
-                 "--raft-tla": ["Perennial.Proof.strings.Link"],
+                 # (#37 S5, 2026-12-03) `pbEntryC_codecOk` (`raftpb.Entry`'s `PbCodecOk`, `=` callee, as `--raft`'s)
+                 "--raft-tla": ["Perennial.Proof.strings.Link", "RaftTla.Proof.go_etcd_io.raft.v3.PbEntryCodecOk"],
                  "--raft-witness": ["Perennial.Proof.strings.Link"],
                  # (prove-ps2-rqb, 2026-11-22) Perennial's `math.Float64bits` (zap's `Float64`, `=` callee)
                  "--client": ["Perennial.Proof.math.Link"],
@@ -769,11 +770,20 @@ EXTRA_IMPORTS["--k8s-etcd3"] += ["Proof.go_etcd_io.etcd.client.v3.ClientPutGet",
                                  "Proof.go_etcd_io.etcd.client.v3.LinkMembers"]
 # (the import tiers, 2026-11-18) the linking modules whose laws (`=*_law_holds`) the modes' proofs take
 EXTRA_IMPORTS["--k8setcd3"] += ["Proof.go_etcd_io.etcd.client.v3.ClientPutGet"]
+# (#37 S5, 2026-12-03) `pbEntryC_codecOk` (`raftpb.Entry`'s `PbCodecOk`, an `=` callee of `limitSize`,
+# `entsSize`, `raft.appendEntry`, over this Link's `Entry.PbModel*` results); not RaftNoAx's (its raft calls
+# `EntrySize`/`CloneEntry`, and the main tree's module would clash with the part's `InvProto`)
+if ALIAS is None:
+    EXTRA_IMPORTS["--raft"] += ["Proof.go_etcd_io.raft.v3.PbEntryCodecOk"]
 # K5: the in-process client's laws (`=k8s.inProcEtcd_laws_law_holds`, newStore)
 EXTRA_IMPORTS["--k8setcd3"] += ["Proof.k8s_io.apiserver.pkg.storage.etcd3.InProcLinked"]
 # (#26, 2026-11-24) `bytes.Buffer`'s `Write` and `Bytes` proved over Perennial's (`=_root_.Perennial.bytes.*`)
 EXTRA_IMPORTS["--k8setcd3"] += ["Perennial.Proof.bytes.Link"]
 EXTRA_IMPORTS["--server"] += ["Proof.bytes.BufferLinked"]
+# (#37 S5, 2026-12-03) `raftpb.Entry`'s proved `PbCodecOk` (the `msgAppV2` codec's `=pbEntryC_codecOk_linked`)
+# (#37 S5, 2026-12-03) `raftpb.Message`'s proved `PbCodecOk` (rafthttp's codecs' `=pbMessageC_codecOk_linked`)
+EXTRA_IMPORTS["--server"] += ["Proof.go_etcd_io.raft.v3.PbEntryCodecOkLinked",
+                              "Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.PbMessageCodecOkLinked"]
 # (bootstrap restart S1, 2026-11-29) walpb's `Snapshot.GetIndex` (no callees), which
 # `newestSnapshotEntry` takes (`=` callee)
 EXTRA_IMPORTS["--server"] += ["Proof.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot__GetIndex"]
@@ -782,6 +792,8 @@ EXTRA_IMPORTS["--server"] += ["Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.Open
                               "Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.FsyncS", "Proof.os.File__SyncS"]
 # (#26, 2026-11-24) `WithCancel(TODO())` over Perennial's context proofs (`=_root_.Perennial.context.*`)
 EXTRA_IMPORTS["--client"] += ["Perennial.Proof.context.Link", "Perennial.Proof.sync.atomic.Link"]
+# (#81 nc2, 2026-12-03) grpc's `NewClient`, proved (`=EtcdGrove.grpc.wp_NewClient`)
+EXTRA_IMPORTS["--client"] += ["Proof.google_golang_org.grpc.NewClientLinked"]
 # (net-swap, etcd-dist D2, 2026-11-22) `net.Listen`'s proof takes the part `Net/`'s `Listen` spec, its
 # proof over the net extension
 for _m in ["--common", "--cluster3"]:
@@ -802,6 +814,8 @@ EXTRA_IMPORTS["--antcheck"] = ["Proof.github_com.mit_pdos.etcd_grove.examples.ra
 # the Antithesis harness: Perennial's `sync`, `time` and `strconv` results (`=` callees)
 EXTRA_IMPORTS["--antithesis"] = ["Perennial.Proof.sync.Link", "Perennial.Proof.time.Link",
                                  "Perennial.Proof.strconv.Link",
+                                 # (#37 S5, 2026-12-03) `raftpb.Message`'s proved `PbCodecOk` (`=pbMessageC_codecOk_linked`)
+                                 "Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.PbMessageCodecOkLinked",
                                  # (2026-11-24) raft's `RawNode` API (its `wp_apiProof`s and laws)
                                  # and its start, `proto.Clone` at the message type
                                  "Proof.go_etcd_io.raft.v3.RawNodeApiLinked",
@@ -819,7 +833,11 @@ EXTRA_IMPORTS["--antithesis"] = ["Perennial.Proof.sync.Link", "Perennial.Proof.t
                                  "Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Sim.MemP",
                                  "Proof.go_etcd_io.raft.v3.MemstorageInstance"]
 EXTRA_IMPORTS["--authkv"] += ["Proof.github_com.mit_pdos.etcd_grove.examples.lib.authwork.ClientOn",
-                              "Proof.github_com.mit_pdos.etcd_grove.examples.lib.authwork.WorkCallsLinked"]
+                              "Proof.github_com.mit_pdos.etcd_grove.examples.lib.authwork.WorkCallsLinked",
+                              # (#81, 2026-12-03) `metadata.AppendToOutgoingContext`'s proof: `strings.ToLower`'s
+                              # trust-boundary spec, Perennial's `context.WithValue` and `sync/atomic` (`=` callees)
+                              "Proof.strings.ToLower", "Perennial.Proof.context.Results",
+                              "Perennial.Proof.sync.atomic.Link"]
 # The modes whose specs are stated over the clients' model of etcd (the class `EtcdModel`,
 # `cache/v3/EtcdModel.lean`, the vertical slice's unit V1): their sections take it as a variable.
 EM_MODES = {"--cache", "--concurrency", "--leasing", "--recipes", "--v3lock", "--v3election"}
@@ -1045,8 +1063,21 @@ def spec_file(fn):
     return os.path.join(root, prefix[fn].rstrip("."), "Spec", *where[fn].split(".")) + ".lean"
 
 
+# (#37 S4.3 batch E, 2026-12-03) mutually recursive functions: one proof module per recursive group
+# (`etc/recursive-groups.txt`, `etc/recursive_groups.py`): a member's `wp_proof` is in its group's
+# proof module, the proof module of the group's first member
+sys.path.insert(0, here)
+import recursive_groups  # noqa: E402
+_group_of = recursive_groups.proof_module_of()
+
+
 def proof_module(fn):
-    return f"{prefix[fn]}Proof.{where[fn]}"
+    return _group_of.get(f"{prefix[fn]}Spec.{where[fn]}", f"{prefix[fn]}Proof.{where[fn]}")
+
+
+def proof_path(fn):
+    """The proof file of `fn` (its group's, for a member of a recursive group)."""
+    return os.path.join(root, *proof_module(fn).split(".")) + ".lean"
 
 fns, callees, external, pending = [], {}, set(), set()
 # (2026-11-24, the Antithesis harness) a pending law: a line `?(<name> : <type>)` declares a hypothesis
@@ -1120,8 +1151,7 @@ for fn in list(fns) + [c for cs in callees.values() for c in cs]:
 skipped = set()
 if cache and "--skip-unproved" in sys.argv[2:]:
     def proved(fn):
-        return fn in where and os.path.exists(
-            os.path.join(root, prefix[fn].rstrip("."), "Proof", *where[fn].split(".")) + ".lean")
+        return fn in where and os.path.exists(proof_path(fn))
     skipped = {fn for fn in fns if not proved(fn)}
     changed = True
     while changed:
@@ -1156,7 +1186,7 @@ for fn in fns:
 def proved_at_haslc(fn):
     if fn in pending or fn in external or "+" in fn:
         return False
-    pf = os.path.join(root, prefix[fn].rstrip("."), "Proof", *where[fn].split(".")) + ".lean"
+    pf = proof_path(fn)
     return os.path.exists(pf) and "[hG : HeapGS HasLC.hasLC GF]" in open(pf).read()
 
 
@@ -1311,8 +1341,7 @@ if cache:
             link = (os.path.join(root, *reused[fn].split(".")) + ".lean" if fn in reused else
                     os.path.join(root, *external_link(fn).split(".")) + ".lean")
             return os.path.exists(link) and RAFT_ASM_VAR in open(link).read()
-        files = [spec_file(fn), os.path.join(root, prefix[fn].rstrip("."), "Proof",
-                                             *where[fn].split(".")) + ".lean"]
+        files = [spec_file(fn), proof_path(fn)]
         return any(os.path.exists(f) and RAFT_ASM_VAR in open(f).read() for f in files)
     def imports_assumptions(cls, target, seen=None):
         """Whether the package assumptions `cls` include `target`'s: Goose's class has a field
@@ -1522,7 +1551,7 @@ variable [sem : go.Semantics]
 
     # the semantic premises each result takes (`SEM_PREMISES`): its proof's, or a callee's
     def proof_file(fn):
-        return os.path.join(root, prefix[fn].rstrip("."), "Proof", *where[fn].split(".")) + ".lean"
+        return proof_path(fn)
 
     def premise_binder(p):
         return "[" + p + "]"

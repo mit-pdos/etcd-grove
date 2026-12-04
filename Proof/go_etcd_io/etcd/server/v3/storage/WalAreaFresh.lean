@@ -109,6 +109,67 @@ def memberAreasFresh (d : GoString) : IProp GF :=
 theorem srvWalDirOf_inArea (dd : GoString) : WalFs.InArea (walAreaOf dd) (srvWalDirOf dd) go!"wal" :=
   ⟨by unfold walNameOk; decide, by simp [srvWalDirOf, List.append_assoc]⟩
 
+/-- **The WAL area's pure facts** (S5, 2026-12-03, A1): the WAL directory `wal` in the area's root, the root a clean
+absolute path, the directory's path within the file system's bounds: what the restart's callees
+(`bootstrapBackend`'s restart arm, `wal.Exist`/`Unsaved`, `bootstrapWALFromSnapshot`) take as premises, and what the
+first start's `walAreaFresh` states. -/
+def walAreaFacts (a : WalA GF) : Prop :=
+  WalFs.InArea a.r a.dir go!"wal" ∧ cleanAbsPath a.r ∧ Fs.PathFits a.dir
+
+/-- **The area's share a restart holds beside its files** (see the file header). Its last conjunct, the area's pure
+facts (`walAreaFacts`), added by S5 (2026-12-03, A1): the restart's callees take them; a producer has them from the
+area's creation (`walAreaFresh`). -/
+def walAreaHeld (a : WalA GF) (qp : Qp) : IProp GF :=
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  iprop(WalFs.walAreaOk walCodec walSrvMr a.R a.jr a.r ∗ Fs.osPathS a.R a.r (DFrac.own qp) a.jr ∗
+    WalFs.walAreaRes a.jr ∗ Fs.osCallPerm (Fs.callKey a.R a.r) (1 : Qp).half ∗ ⌜walAreaFacts a⌝)
+
+/-- **The area's pure facts, from its share** (kept). -/
+theorem walAreaHeld_facts (a : WalA GF) (qp : Qp) :
+    walAreaHeld a qp ⊢ walAreaHeld a qp ∗ ⌜walAreaFacts a⌝ := by
+  unfold walAreaHeld
+  iintro ⟨#Hao, Hpath, Hres, Hcp, %h⟩
+  isplitl [Hpath Hres Hcp]
+  · isplitr
+    · iexact Hao
+    isplitl [Hpath]
+    · iexact Hpath
+    isplitl [Hres]
+    · iexact Hres
+    isplitl [Hcp]
+    · iexact Hcp
+    ipureintro; exact h
+  · ipureintro; exact h
+
+
+/-- (AR-10 graceful rows, 2026-12-03) **The area's persistent part, out of a fresh area** (kept). -/
+theorem walAreaFreshA_ok (a : WalA GF) (dir : GoString) :
+    walAreaFreshA a dir ⊢
+      (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+       iprop(□ WalFs.walAreaOk walCodec walSrvMr a.R a.jr a.r)) ∗ walAreaFreshA a dir := by
+  iintro Ha
+  iunfold walAreaFreshA at Ha
+  icases Ha with ⟨%hp, #Hao, Hr⟩
+  iframe Hao
+  iunfold walAreaFreshA
+  iframe Hr Hao
+  ipureintro; exact hp
+
+/-- (AR-10 graceful rows, 2026-12-03) **The area's share from its pieces**: the persistent `walAreaOk`, the root's
+path claim, reservation and half call permission (what `wal.Create.specSrv` gives back), and the area's
+`InArea`/`cleanAbsPath` (`walAreaFreshA`'s); its `PathFits` is the area's `fits`. -/
+theorem walAreaHeld_intro (a : WalA GF) (qp : Qp) (hia : WalFs.InArea a.r a.dir go!"wal")
+    (hca : cleanAbsPath a.r) :
+    (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+     iprop(□ WalFs.walAreaOk walCodec walSrvMr a.R a.jr a.r ∗ Fs.osPathS a.R a.r (DFrac.own qp) a.jr ∗
+       WalFs.walAreaRes a.jr ∗ Fs.osCallPerm (Fs.callKey a.R a.r) (1 : Qp).half)) ⊢
+      walAreaHeld a qp := by
+  iintro ⟨#Hao, Hp, Hr, Hc⟩
+  unfold walAreaHeld
+  iframe Hao Hp Hr Hc
+  ipureintro
+  exact ⟨hia, hca, ⟨by have := a.fits.1; omega, a.fits.2⟩⟩
+
 end defs
 
 end EtcdGrove

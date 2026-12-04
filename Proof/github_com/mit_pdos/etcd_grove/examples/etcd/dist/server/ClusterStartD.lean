@@ -5,12 +5,15 @@
 `clusterStartD`: the start of a well-formed deployment's cluster over the global ghost state (no heap), giving every
 member its share `memberShareD` (N5's, what `member_boot_dist` takes) and the client machines the members' client
 address facts. It is `etcdClusterStart` (`ClusterStart.lean`) with the peer addresses set **after** the allocation:
-`memberShareD`'s peer facts are `S5Interim.lean`'s `httpAddrAt`, indexed by the cluster's raft names `c.γ`
-(`peerAddrFactsAt`, §19), which exist only once `clusterAllocN` has chosen them. In order:
+`memberShareD`'s peer facts are `S5Interim.lean`'s `peerAddrG`, the raft protocol of the cluster's network names (of
+its raft names `c.γ` and stream registry `c.net`; `peerAddrFactsAt`, #84 S4), which exist only once `clusterAllocN`
+has chosen them. In order:
 - `clusterAllocN` over the members' ids, at `bootstrap`'s peers and contexts (`distPs d`, `distCtxs d`: `BootFacts`'s
   `BootCore`; the peers a permutation of the ids by `BootGoD.of_wf`), lease mode `none`, and the compaction mode and
   retention the deployment's compactor is configured for (`compactorCfg_of_wf`);
-- every member's peer address set to the cluster's peer protocols (`http_addr_set` at `c.γ`, `peersAt_start`);
+- the cluster's stream registry allocated (`peerRegInv_alloc`), and every member's peer address set to the
+  cluster's raft protocol (`peerAddrG_set` at it, the directory `dirD d` and `c.γ`, `peersAt_start`; the addresses'
+  `addrUnset` are the program start's, `clusterStartDC`'s precondition);
 - every member's client address set to serve etcd's table for its id at the cluster's view (`etcdAddr_set` at
   `c.view`, `clientsAt_start`);
 - member `i`'s share from its slice and the persistent facts (`memberShares_of`).
@@ -221,27 +224,38 @@ theorem clients_cms (d : Deployment) :
       [∗list] m ∈ cmsD d, addrUnset (Gg := G) m.client := by
   rw [cmsD_eq, BigSepL.bigSepL_map] <;> exact .rfl
 
-/-- **Every member's peer address set to the cluster's peer protocols** (`http_addr_set` at `γ`, per member). -/
-theorem peersAt_start (γ : SrvRaft) (ns : List ClusterMember) :
+/-- **Every member's peer address set to the cluster's raft protocol** (`peerAddrG_set` at the registry `gr`, the
+directory `dir` and `γ`, per member). -/
+theorem peersAt_set (gr : GName) (dir : w64 → List GoString) (γ : SrvRaft) (ns : List ClusterMember) :
     ⊢ regCtx (Gg := G) -∗ ([∗list] m ∈ ns, addrUnset (Gg := G) m.peer) ={⊤}=∗
-      peerAddrFactsAt (GF := GF) γ ns := by
+      [∗list] m ∈ ns, peerAddrG (Gg := G) gr dir γ m.peer := by
   induction ns with
   | nil =>
     iintro #_ _
     imodintro
-    iunfold peerAddrFactsAt
     iempintro
   | cons m ns ih =>
     iintro #Hreg Hs
     ihave Hs := BigSepL.bigSepL_cons.1 $$ Hs
     icases Hs with ⟨Ha, Hs⟩
-    imod (http_addr_set ⊤ γ m.id m.peer) $$ Hreg Ha with #Hp
+    imod (peerAddrG_set ⊤ gr dir γ m.peer) $$ Hreg Ha with #Hp
     imod ih $$ Hreg Hs with #Hps
     imodintro
-    iunfold peerAddrFactsAt
-    iunfold peerAddrFactsAt at Hps
     iapply BigSepL.bigSepL_cons.2
     iframe #
+
+/-- **The cluster's stream registry, and every member's peer address set to the cluster's raft protocol**
+(`peerRegInv_alloc`, `peersAt_set`). -/
+theorem peersAt_start (dir : w64 → List GoString) (γ : SrvRaft) (ns : List ClusterMember) :
+    ⊢ regCtx (Gg := G) -∗ ([∗list] m ∈ ns, addrUnset (Gg := G) m.peer) ={⊤}=∗
+      ∃ gr : GName, peerAddrFactsAt (GF := GF) gr dir γ ns := by
+  iintro #Hreg Hs
+  imod (peerRegInv_alloc (Gg := G) ⊤) with ⟨%gr, #Hr⟩
+  imod (peersAt_set gr dir γ ns) $$ Hreg Hs with #Hps
+  imodintro
+  iexists gr
+  iunfold peerAddrFactsAt
+  iframe #
 
 /-- **Every member's client address set to serve etcd's table for its id at the view `Γ`** (`etcdAddr_set`, per
 member). -/
@@ -418,7 +432,7 @@ configuration meets. -/
 theorem memberShares_of (d : Deployment) (boot : List LogEntry) (c : ClusterNames) (lm : lease.Mode) (cmp : Bool)
     (cret : Nat) (Hok : ClusterOk c (distPs d) boot lm cmp cret d.ids d.cfg.auth)
     (Hcmp : v3compactor.bootCfg d.cfg.compactorMode d.cfg.retention cmp cret) (Hinj : c.NamesInj) :
-    ⊢ clusterFactsOf (GF := GF) c d.cfg.auth -∗ peerAddrFactsAt (GF := GF) c.γ (cmsD d) -∗
+    ⊢ clusterFactsOf (GF := GF) c d.cfg.auth -∗ peerAddrFactsAt (GF := GF) c.net (dirD d) c.γ (cmsD d) -∗
       ([∗list] id ∈ d.ids, memberSliceOf (GF := GF) c d.ids (distPs d) (distCtxs d) (LogEntry.toEntries boot 0) id) -∗
       clientSvcFacts (GF := GF) (cmsD d) (c.view d.cfg.auth) -∗
       ([∗list] id ∈ d.ids, memberNamesShare (GF := GF) (c.ls id) (c.au id)) -∗
@@ -524,12 +538,12 @@ theorem clusterStartDC (d : Deployment) (Hd : d.WellFormed) (boot : List LogEntr
       lm hap cmp cret d.cfg.auth Hon)
     with ⟨%γ, %γk, %issued, %cnt, %wn, %fs, %gen, %idx, %cok, %rev, %reg, %Hγ, #Hf, Hsl, Hetcd⟩
   imod (memberNames_alloc (GF := GF) d.ids Hd.idsNodup.1) with ⟨%ls, %au, %Hinj, Hnm⟩
-  imod (peersAt_start γ (cmsD d)) $$ Hreg Hp with #Hpf
-  imod (clientsAt_start (ClusterNames.view ⟨γ, γk, issued, cnt, wn, fs, gen, idx, cok, rev, reg, ls, au⟩ d.cfg.auth)
+  imod (peersAt_start (dirD d) γ (cmsD d)) $$ Hreg Hp with ⟨%gr, #Hpf⟩
+  imod (clientsAt_start (ClusterNames.view ⟨γ, γk, issued, cnt, wn, fs, gen, idx, cok, rev, reg, ls, au, gr⟩ d.cfg.auth)
       (cmsD d))
     $$ Hreg Hc with #Hcs
   imodintro
-  iexists ⟨γ, γk, issued, cnt, wn, fs, gen, idx, cok, rev, reg, ls, au⟩
+  iexists ⟨γ, γk, issued, cnt, wn, fs, gen, idx, cok, rev, reg, ls, au, gr⟩
   isplitr
   · ipureintro
     exact ⟨Hγ.2.2.2.2.2.1, Hγ.2.2.2.2.2.2.2.2.2.2.2.2.1, Hγ.2.2.2.2.2.2.2.2.2.2.1,
@@ -544,7 +558,7 @@ theorem clusterStartDC (d : Deployment) (Hd : d.WellFormed) (boot : List LogEntr
   icases Hnm with ⟨Hnm, #Hsl8⟩
   isplitr
   · iexact Hsl8
-  iapply (memberShares_of d boot ⟨γ, γk, issued, cnt, wn, fs, gen, idx, cok, rev, reg, ls, au⟩ lm cmp cret Hγ Hcmp
+  iapply (memberShares_of d boot ⟨γ, γk, issued, cnt, wn, fs, gen, idx, cok, rev, reg, ls, au, gr⟩ lm cmp cret Hγ Hcmp
     Hinj) $$ Hf Hpf Hsl Hcs Hnm
 
 /-- **The cluster's facts give its KV invariant** with auth off (`kvInvM false` is `kvInv`): what the compact

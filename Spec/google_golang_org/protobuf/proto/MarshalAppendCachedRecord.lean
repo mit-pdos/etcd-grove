@@ -1,7 +1,7 @@
 /-
 `proto.MarshalOptions{UseCachedSize: true}.MarshalAppend` of a `walpb.Record` at its wire content
-(what the WAL's `encode` calls, `server/storage/wal/encoder.go:78-91`), at the registered pair of
-`walpb.Record` (`pbModelOf`, the part's `InvProto.lean`). Until 2026-12-02 an axiom at the trust boundary;
+(what the WAL's `encode` calls, `server/storage/wal/encoder.go:78-91`), at `walpb.Record`'s
+instance `pbRecordC` (`wal/walpb/PbRecord.lean`; until #37 S5 over its registered pair, `pbModelOf`). Until 2026-12-02 an axiom at the trust boundary;
 since #37 stage S3c2 a theorem over the protobuf model's code (`models/protobuf-go/proto`: `MarshalAppend`,
 `modelOf`, `modelMarshal`, `growcap`) and `walpb.Record`'s generated `PbModel*` methods
 (`Proof/google_golang_org/protobuf/proto/MarshalAppendCachedRecord.lean`), the model's agreement with
@@ -9,7 +9,7 @@ protobuf-go being D1's one trusted step. Lean-first.
 -/
 module
 
-public import Proof.google_golang_org.protobuf.proto.InvProto
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.walpb.PbRecord
 public import Proof.go_etcd_io.raft.v3.Base
 public import Code.go_etcd_io.etcd.server.v3.storage.wal.walpb
 
@@ -33,7 +33,7 @@ def cachedSizeOpts [GooseExts] : google_golang_org.protobuf.proto.MarshalOptions
   ⟨zero_val _, false, false, true⟩
 
 /-- **`o.MarshalAppend(b, m)`, `o` holding `{UseCachedSize: true}`, of a frozen `*walpb.Record` holding
-the wire content `c`** (the registered pair `I` of `walpb.Record`), with the result's length below
+the wire content `c`** (`walpb.Record`'s instance `pbRecordC`), with the result's length below
 `2^47`: appends `c`'s encoding to `b` and returns the result and `nil`. As
 `proto.MarshalAppendPb.spec` (the zero options), at this one type, with a weaker in-place clause: a
 stale cached size can make `marshal` reallocate though the result fits. **Ownership of `b`'s array**:
@@ -67,23 +67,22 @@ types in general: at a type with message fields a stale nested cache makes it fa
 "S3 design: protobuf-go's size cache"); there, on `roC` alone, it would also break other threads'
 freshness witnesses (`proto.MarshalAppendCachedPb`, a draft that takes one: `PbCacheFresh.lean`). Measured: `examples/stdlib/walpb` (`TestRecordEncoder`: after
 `proto.Size`, the bytes equal `recEnc`); `models/internal/pbcachetest` (`TestCachedTopLevelStale`,
-`TestCachedStaleNestedFails`: protobuf-go's cache behavior at nested types). The registration is keyed by `I.data.ty` (then `I.data.ty = walpb.Record.ty`), the
-form the model-param gate's rule 1 reads as tying `I` to its Go type (2026-11-15; until then keyed
-by `walpb.Record.ty` directly, the same statement). -/
+`TestCachedStaleNestedFails`: protobuf-go's cache behavior at nested types). Stated at `pbRecordC` itself (#37 S5, 2026-12-03; until then over every
+`I` registered at `walpb.Record.ty`, `pbModelOf GF I.data.ty = some I` and `I.data.ty = walpb.Record.ty`,
+which only the registration's uniqueness made `pbRecordC`: `notes/specs-only/ledger.md`). -/
 abbrev proto.MarshalAppendCachedRecord.spec : Prop :=
-  ∀ (I : PbTypeC GF), pbModelOf GF I.data.ty = some I →
-    I.data.ty = go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.ty →
-  ∀ (o : Loc) (dq : DFrac) (l : Loc) (c : I.data.C) (b : GoSlice) (xs : List w8),
-  I.data.marshals (I.data.modelOf c) → xs.length + I.data.size c < 2 ^ 47 →
+  ∀ (o : Loc) (dq : DFrac) (l : Loc) (c : (pbRecordC (GF := GF)).data.C) (b : GoSlice) (xs : List w8),
+  (pbRecordC (GF := GF)).data.marshals ((pbRecordC (GF := GF)).data.modelOf c) →
+  xs.length + (pbRecordC (GF := GF)).data.size c < 2 ^ 47 →
   {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto ∗
-      o ↦{dq} cachedSizeOpts ∗ I.data.roC l c ∗
+      o ↦{dq} cachedSizeOpts ∗ (pbRecordC (GF := GF)).data.roC l c ∗
       b ↦* xs ∗ ownSliceCap w8 b (DFrac.own 1) }}
     (App (App (Val (o @!! go.GoType.PointerType google_golang_org.protobuf.proto.MarshalOptions.ty
       @!! go!"MarshalAppend")) (Val #b))
-      (Val #(interface.mkOk (go.GoType.PointerType I.data.ty) #l)))
+      (Val #(interface.mkOk (go.GoType.PointerType (pbRecordC (GF := GF)).data.ty) #l)))
   {{ (b' : GoSlice), RET (PairV #b' #(GoInterface.nil));
       o ↦{dq} cachedSizeOpts ∗
-      b' ↦* (xs ++ pbEncC I c) ∗ ownSliceCap w8 b' (DFrac.own 1) ∗
+      b' ↦* (xs ++ pbEncC pbRecordC c) ∗ ownSliceCap w8 b' (DFrac.own 1) ∗
       (⌜b'.ptr = b.ptr ∧ b'.cap = b.cap⌝ ∨
         ∃ ys : List w8, b ↦* ys ∗ ownSliceCap w8 b (DFrac.own 1)) }}
 

@@ -4,13 +4,14 @@ stage A, `[v6a]` 1 and 6; `etc/pbschema-check.py`). Not part of the lakefile; ru
 
     lake env lean --run etc/PbSchemaDump.lean MODULE...
 
-on the modules declaring the registrations (`pbModelOf … = some …`). It prints, one per line:
+on the modules declaring the instances' proved contracts (`theorem X_codecOk : PbCodecOk I`; until #37 S5,
+2026-12-03, the registrations `pbModelOf … = some …`). It prints, one per line:
 
-- `root <Go type>`: the key of each `pbModelOf` registration (the message types whose wire content
-  the trust boundary models: their schemas are trusted, `PbSchema.lean`'s header);
+- `root <Go type> <theorem>`: the Go type of each such instance `I` (its `I_ty` lemma), when it is a key of
+  `pbSchemaOf`'s table (the message types whose wire content the generic `proto` specs model);
 - `schema <Go type> <num>:<wt>,<wt> ...`: `pbSchemaOf`'s table, read from its definition (its
   `if ty = X.ty then S else ...` chain), each schema constant's list literal evaluated;
-- `uses <registration> <schema constant>`: every `FieldSchema` constant the registered instance's
+- `uses <theorem> <schema constant>`: every `FieldSchema` constant the instance's
   definition reaches (through this repository's definitions), which must be one of `pbSchemaOf`'s.
 
 A Go type is printed as its last two name components (`raftpb.Entry`), the protobuf full name of
@@ -102,19 +103,26 @@ def main (args : List String) : IO UInt32 := do
       let fields := fs.map fun (n, ws) => s!"{n}:{",".intercalate (ws.map toString)}"
       IO.println s!"schema {lastTwo k} {s} {" ".intercalate fields}"
     | none => IO.eprintln s!"pbschema: {s} is not a list literal"; ok := false
-  -- the registrations: `pbModelOf … K = some I`
+  -- the roots (#37 S5, 2026-12-03; until then the registrations `pbModelOf … K = some I`): every
+  -- theorem `X_codecOk : PbCodecOk I` (an instance's proved contract, which the generic `proto` specs
+  -- take), `I` a constant whose `I_ty` lemma (`I.data.ty = K`) names a Go type `K` of `pbSchemaOf`'s table
+  let keys : NameSet := tbl.foldl (init := {}) fun acc (k, _) => acc.insert k
   for (n, ci) in env.constants.map₁.toList do
-    let .axiomInfo _ := ci | continue
+    let .thmInfo _ := ci | continue
+    unless (match n with | .str _ l => l.endsWith "_codecOk" | _ => false) do continue
     let mut t0 := ci.type
     while t0.isForall do t0 := t0.bindingBody!
     let t := t0.consumeMData
-    unless t.isAppOfArity ``Eq 3 do continue
-    let lhs := (t.getArg! 1).consumeMData
-    unless lhs.getAppFn.isConstOf `Perennial.EtcdGrove.pbModelOf do continue
-    let some k := lhs.appArg!.getAppFn.constName? | continue
+    unless t.isAppOf `Perennial.EtcdGrove.PbCodecOk do continue
+    let some i := t.appArg!.consumeMData.getAppFn.constName? | continue
+    let some tyc := env.find? (i.appendAfter "_ty") | continue
+    let mut e0 := tyc.type
+    while e0.isForall do e0 := e0.bindingBody!
+    let e := e0.consumeMData
+    unless e.isAppOfArity ``Eq 3 do continue
+    let some k := (e.getArg! 2).consumeMData.getAppFn.constName? | continue
+    unless keys.contains k do continue
     IO.println s!"root {lastTwo k} {n}"
-    let rhs := (t.getArg! 2).consumeMData
-    if let some i := rhs.appArg!.getAppFn.constName? then
-      let (_, acc) := schemaConsts env i {} {}
-      for s in acc.toList do IO.println s!"uses {n} {s}"
+    let (_, acc) := schemaConsts env i {} {}
+    for s in acc.toList do IO.println s!"uses {n} {s}"
   return (if ok then 0 else 1)
