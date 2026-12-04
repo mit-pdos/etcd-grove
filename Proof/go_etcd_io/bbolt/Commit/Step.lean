@@ -5,7 +5,8 @@ bytes (whole) and cells (its quarter), the new tree's slots and the client's upd
 write; given back with `j` bytes written,
 - `j = 4096` (the page whole, whatever `WriteAt` returned): the store publishes `C'`
   (`store_publish`), the update has fired (`au_commit_fire`), the meta cells and bytes are `C'`'s
-  (`meta_put`), and `metalock`'s resource holds `C'` (`metaOk_parity_write`);
+  (`meta_put`), and `metalock`'s resource holds `C'` (`metaOk_parity_write`), its synced mark the
+  weakened one, `ν = C'.txid` (B9: `writeMeta` restores it after the sync);
 - `j = 0`: everything as it was, the update unfired.
 
 **Where the update fires** (`cpFired`). When the file system does not fail (`FsNoErr`, which the
@@ -293,7 +294,7 @@ theorem commitStep_commit (K : BC) (N' : Namespace) (C : CommitSt) (fl : FLPg) (
   iintro HR
   iunfold metaR at HR
   icases HR with ⟨%C0, %F, %cl, %fli, %wa, Hcur, Hst, Hcls, Hop, Hfli, Hwa, Hmlk, Hfa, Hro, #Hrcm,
-    %Hok, %HF⟩
+    #Hsyn, %Hok, %HF⟩
   icombine Hcur Hcurq gives % ⟨_, hC0⟩
   subst C0
   icombine Hop Hopw gives %hop
@@ -386,10 +387,13 @@ theorem commitStep_commit (K : BC) (N' : Namespace) (C : CommitSt) (fl : FLPg) (
     imodintro
     iframe Hnc
     isplitl [Hcur Hst Hcls Hop Hfli Hwa Hmlk Hfa Hro]
-    · iunfold metaR
+    · ihave #Hsyn' : iprop(syncedB K.B C.txid ∨
+          ⌜C.txid = (C.publish (metaBuf mv) (metaSummed mv) pages).txid⌝) $$ []
+      · ileft; iexact Hsyn
+      iunfold metaR
       iexists C, F, false, fli, wa
       simp only [Bool.false_eq_true, ↓reduceIte, Bool.not_false]
-      iframe Hrcm
+      iframe Hrcm Hsyn'
       iframe
       ipureintro; exact ⟨fun _ => ⟨hmok, htok, htx1, hhwm0⟩, HF⟩
     iintro %ys' %hys' Hys
@@ -438,7 +442,9 @@ theorem commitStep_commit (K : BC) (N' : Namespace) (C : CommitSt) (fl : FLPg) (
       iexists (C.publish (metaBuf mv) (metaSummed mv) pages), F, false, fli, wa
       simp only [Bool.false_eq_true, ↓reduceIte, Bool.not_false]
       rw [hDn, htx']
-      iframe Hrc1
+      ihave #Hsyn' : iprop(syncedB K.B (C.txid + 1) ∨ True) $$ []
+      · iright; itrivial
+      iframe Hrc1 Hsyn'
       iframe
       ipureintro
       refine ⟨fun _ => ⟨hmeta, htree, by omega, hhwmb⟩, fun k t h => ?_⟩

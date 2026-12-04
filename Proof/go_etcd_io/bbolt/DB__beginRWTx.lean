@@ -174,7 +174,7 @@ theorem DB.beginRWTx.wp_proof (wp_meta : DB.meta.spec (GF := GF) (hG := hG))
   wp_apply sync.Mutex.wp_Lock $$ [$Hsync $Hml] as ⟨Hlk, HR⟩
   try wp_auto
   iunfold metaR at HR
-  icases HR with ⟨%C, %F, %cl, %fli, %wa, Hcur', Hst', Hcls', Hop', Hfl', Hwa', Hmlk, Hfa, Hro, #Hrcm,
+  icases HR with ⟨%C, %F, %cl, %fli, %wa, Hcur', Hst', Hcls', Hop', Hfl', Hwa', Hmlk, Hfa, Hro, #Hrcm, #Hsyn,
     %Hok, %HF⟩
   iunfold rwR at HW
   icases HW with (⟨%w, Hwo, %Hwok, Hcls⟩ | Hclo)
@@ -189,7 +189,7 @@ theorem DB.beginRWTx.wp_proof (wp_meta : DB.meta.spec (GF := GF) (hG := hG))
     · iunfold rwR; iright; iunfold closedR; iframe
     wp_apply sync.Mutex.wp_Unlock _ (metaR K.B K.db K.p) $$ [$Hsync $Hml $Hlk Hcur' Hst' Hcls' Hop'
       Hfl' Hwa' Hmlk Hfa Hro]
-    · iunfold metaR; iexists C, F, cl, fli, wa; iframe Hrcm; iframe; ipureintro; exact ⟨Hok, HF⟩
+    · iunfold metaR; iexists C, F, cl, fli, wa; iframe Hrcm Hsyn; iframe; ipureintro; exact ⟨Hok, HF⟩
     iapply HΦ
     iright
     isplitr
@@ -232,7 +232,7 @@ theorem DB.beginRWTx.wp_proof (wp_meta : DB.meta.spec (GF := GF) (hG := hG))
       try (ipureintro; exact Hwok)
     wp_apply sync.Mutex.wp_Unlock _ (metaR K.B K.db K.p) $$ [$Hsync $Hml $Hlk Hcur' Hst' Hcls' Hop'
       Hfl' Hwa' Hmlk Hfa Hro]
-    · iunfold metaR; iexists w.C, F, false, w.fli, wa; iframe Hrcm; iframe; ipureintro
+    · iunfold metaR; iexists w.C, F, false, w.fli, wa; iframe Hrcm Hsyn; iframe; ipureintro
       exact ⟨fun _ => ⟨hok, htree, htx1⟩, HF⟩
     iapply HΦ
     iright
@@ -383,7 +383,7 @@ theorem DB.beginRWTx.wp_proof (wp_meta : DB.meta.spec (GF := GF) (hG := hG))
   try wp_auto
   wp_apply sync.Mutex.wp_Unlock _ (metaR K.B K.db K.p) $$ [$Hsync $Hml $Hlk Hcur' Hst' Hcls' Hop'
     Hfl' Hwa' Hmlk Hfa Hspr Hro]
-  · iunfold metaR; iexists w.C, F, false, w.fli, wa; iunfold fltxAuth; iframe Hrcm; iframe; ipureintro
+  · iunfold metaR; iexists w.C, F, false, w.fli, wa; iunfold fltxAuth; iframe Hrcm Hsyn; iframe; ipureintro
     exact ⟨fun _ => ⟨hok, htree, htx1⟩, HF⟩
   iapply HΦ
   ileft

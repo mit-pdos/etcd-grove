@@ -81,6 +81,16 @@ abbrev Tx.Commit.specV : Prop :=
 
 ## B9: the reader's synced view
 
+**Status (2026-12-04): proved** on `i88-b9/2026-12-04`, as for B8 (#88 7410821635, one spec per function): not a
+variant `DB.Begin.specV` but `DB.Begin.spec` itself, generalized to the statement below (its docstring names the
+F1 fix `upamanyus/bbolt@9084601`). Its callers (the backend's `unsafeBegin` and `Snapshot`) take
+`Q (D, _) := Q₀ D` through the lemma `readAU_of_unversioned` (`Api.lean`) and drop the mark. Internally
+`metaR` carries `S C.txid` (default `syncedB B C.txid`); `commitStep`'s closer gives it back with `S` weakened to
+`syncedB ν ∨ ⌜ν = C'.txid⌝`, and `writeMeta` restores the mark after the meta's `fdatasync` (`metaR_synced`;
+`bMeta_syncedB` in crash mode, `cnReg none` outside), before `metalock.Unlock()`; `open_core_fl` mints it at
+`Open` (`bMeta_syncedB`); `beginTx` copies it out with the meta and fires the versioned update at
+`(treeData C, C.txid)`.
+
 **The spec** (new, `DB__Begin.lean`): the read update is versioned, and the post carries the mark of the version read.
 ```lean
 abbrev DB.Begin.specV : Prop :=

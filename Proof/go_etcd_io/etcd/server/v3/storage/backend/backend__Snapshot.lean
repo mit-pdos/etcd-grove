@@ -128,11 +128,12 @@ private theorem bbolt.snapGlue_DBBegin (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSe
         imodintro
         iframe Hopen HR Hfk
         ipureintro; exact HQ
-    have h' := h false db γ.db false (fun D => iprop(bOpen γ qo ∗ R ∗ fkRd γ P (D, ⟨∅, W64 0⟩) ∗
-      ⌜obsAt P Q D⌝))
+    ihave Hau := bbolt.readAU_of_unversioned γ.db _ $$ Hau
+    have h' := h false db γ.db false (fun p => iprop(bOpen γ qo ∗ R ∗ fkRd γ P (p.1, ⟨∅, W64 0⟩) ∗
+      ⌜obsAt P Q p.1⌝))
     simp only [bbolt.ncAUd, Bool.false_eq_true, ↓reduceIte] at h'
     wp_apply h' $$ [$Hdb $Htok $Hau] as %tx %err Hr
-    icases Hr with (⟨%He, -, %D, Htx, Hq⟩ | ⟨%He, -, -⟩)
+    icases Hr with (⟨%He, -, %D, Htx, %ν, Hq, -⟩ | ⟨%He, -, -⟩)
     · iapply HΦ
       ileft
       isplitr; · ipureintro; exact He
@@ -246,11 +247,16 @@ private theorem bbolt.snapGlue_DBBeginK (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsS
         imodintro
         iframe Hnc Hopen HR Hfk
         ipureintro; exact HQ
-    have h' := h true db γ.db false (fun D => iprop(bOpen γ qo ∗ R ∗ fkRd γ P (D, ⟨∅, W64 0⟩) ∗
-      ⌜obsAt P Q D⌝))
+    have h' := h true db γ.db false (fun p => iprop(bOpen γ qo ∗ R ∗ fkRd γ P (p.1, ⟨∅, W64 0⟩) ∗
+      ⌜obsAt P Q p.1⌝))
     simp only [bbolt.ncAUd, Bool.false_eq_true, ↓reduceIte] at h'
-    wp_apply h' $$ [$Hdb $Htok $Hau] as %tx %err Hr
-    icases Hr with (⟨%He, -, %D, Htx, Hq⟩ | ⟨%He, -, -⟩)
+    wp_apply h' $$ [$Hdb $Htok Hau] as %tx %err Hr
+    · iintro Hnc
+      iapply bbolt.readAU_of_unversioned γ.db (fun D => iprop(notCrashed ∗ bOpen γ qo ∗ R ∗
+        fkRd γ P (D, ⟨∅, W64 0⟩) ∗ ⌜obsAt P Q D⌝))
+      iapply Hau
+      iexact Hnc
+    icases Hr with (⟨%He, -, %D, Htx, %ν, Hq, -⟩ | ⟨%He, -, -⟩)
     · iapply HΦ
       ileft
       isplitr; · ipureintro; exact He

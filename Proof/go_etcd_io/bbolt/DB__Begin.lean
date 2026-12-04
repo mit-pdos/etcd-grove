@@ -1,11 +1,12 @@
 /-
 The proof of `Spec/go_etcd_io/bbolt/DB__Begin.lean` (U5, `notes/bbolt-proof-plan.md`): the
-internal `DB.Begin_err.spec` (the same function), its error branch's `fmtErrorOk` dropped.
+internal `DB.Begin_err.spec` (the same function), its read post's synced mark sealed as `boltSynced` (B9).
 -/
 module
 
 public import Spec.go_etcd_io.bbolt.DB__Begin
 public import Proof.go_etcd_io.bbolt.DB__Begin_err
+import all Spec.go_etcd_io.bbolt.ApiCrash
 
 @[expose] public section
 
@@ -30,7 +31,27 @@ theorem DB.Begin.wp_proof
     (wp_Begin_err : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], DB.Begin_err.spec (GF := GF) (hG := hG)) :
     DB.Begin.spec (GF := GF) (hG := hG) := by
   intro _ _ _ nc db γ w Q
-  exact wp_Begin_err nc db γ w Q
+  wp_start_folded as Hpre
+  wp_apply wp_Begin_err nc db γ w Q $$ [Hpre] as %tx %err Hpost
+  · iexact Hpre
+  iapply HΦ
+  cases w
+  · isimp only [Bool.false_eq_true, ↓reduceIte] at Hpost
+    isimp only [Bool.false_eq_true, ↓reduceIte]
+    icases Hpost with (⟨%He, #Htd, %D, Ht, %ν, HQ, #Hsy⟩ | Herr)
+    · ileft
+      isplitr
+      · ipureintro; exact He
+      iframe Htd
+      iexists D
+      iframe Ht
+      iexists ν
+      iframe HQ
+      unfold boltSynced; iexact Hsy
+    · iright; iexact Herr
+  · isimp only [↓reduceIte] at Hpost
+    isimp only [↓reduceIte]
+    iexact Hpost
 
 end proof
 

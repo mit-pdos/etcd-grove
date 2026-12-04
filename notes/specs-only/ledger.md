@@ -14769,10 +14769,18 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   copies is synced. A client that answers a read before any write is synced cannot use that fact. The client in
   question is `bbolt_etcd_robust`'s server: strict serializability across crashes needs a known read to be durable.
 - **Evidence.** `issues/bbolt-reader-sees-unsynced-commit.md` (the bug and the fix); `notes/bbolt-durability-core.md`, "B9".
-- **Proposed change.** Add a new variant `DB.Begin.specV`: the read update over `boltStateV` (`COMM Q' (D, ν)`), and the
-  read post `∃ ν, Q (D, ν) ∗ boltSynced γ ν`. `DB.Begin.spec` becomes its corollary. Internally, `metalock`'s resource
-  holds `syncedB` of the committed version.
-- **Decision.** Posted for review, #88 7404187727; proof before landing, no axiom.
+- **Proposed change.** The canonical `DB.Begin.spec` is generalized (one spec per function, no variant, no adapter
+  corollary; #88 7410821635): the read update over `boltStateV`, a family `ncAUd` with `COMM Q' (D, ν)`, and the read
+  post `∃ ν, Q (D, ν) ∗ boltSynced γ ν`; the error arm gives the update back; the write arm unchanged. The docstring
+  names the F1 fix `upamanyus/bbolt@9084601`. Callers move to `Q (D, _) := Q₀ D` (lemma `readAU_of_unversioned`)
+  and drop the mark (etcd's backend: `backend__unsafeBegin.lean`, `backend__Snapshot.lean`'s two glues). The
+  internal `DB.Begin_err.spec` and `DB.beginTx.spec` are generalized the same way (mark `syncedB`). Internally,
+  `metalock`'s resource holds `syncedB` of the committed version.
+- **Decision.** Posted for review, #88 7404187727; proof before landing, no axiom. Proved on `i88-b9/2026-12-04` (no
+  axiom, no `sorry`): `metaR` carries the mark (`S C.txid`, default `syncedB B`); `commitStep`'s closer gives it back
+  weakened (`syncedB ν ∨ ⌜ν = C'.txid⌝`) between the meta's `pwrite` and its `fdatasync`, and `writeMeta` restores it
+  after the sync, still under `metalock` (`metaR_synced`), which is where the F1 fix is used; `Open` mints it
+  (`open_core_fl`, now at mask `⊤`); `beginTx` copies it out at the meta copy.
 ## 2026-12-04: no crash-aware spec of a first `Open` (an absent or partly initialized file) (B7, #88, #50)
 
 - **Spec.** `Spec/go_etcd_io/bbolt/Open.lean` (`Open.specC` takes only a settled durable file, `fileHoldsMDurC`);
