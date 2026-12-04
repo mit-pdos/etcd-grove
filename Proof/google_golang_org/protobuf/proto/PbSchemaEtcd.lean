@@ -326,6 +326,19 @@ def EtcdPb.authUserListRespSchema : FieldSchema := [(1, [2]), (2, [2])]
 etcdserverpb.ResponseHeader), 2 `roles` (repeated string). -/
 def EtcdPb.authRoleListRespSchema : FieldSchema := [(1, [2]), (2, [2])]
 
+/-- `etcdserverpb.Member` (`rpc.proto`, proto3): 1 `ID` (optional uint64), 2 `name` (optional
+string), 3 `peerURLs` (repeated string), 4 `clientURLs` (repeated string), 5 `isLearner` (optional
+bool). -/
+def EtcdPb.memberSchema : FieldSchema := [(1, [0]), (2, [2]), (3, [2]), (4, [2]), (5, [0])]
+
+/-- `etcdserverpb.MemberAddRequest` (`rpc.proto`, proto3): 1 `peerURLs` (repeated string), 2
+`isLearner` (optional bool). -/
+def EtcdPb.memberAddReqSchema : FieldSchema := [(1, [2]), (2, [0])]
+
+/-- `etcdserverpb.MemberUpdateRequest` (`rpc.proto`, proto3): 1 `ID` (optional uint64), 2 `peerURLs`
+(repeated string). -/
+def EtcdPb.memberUpdReqSchema : FieldSchema := [(1, [0]), (2, [2])]
+
 -- END etc/gen-pbschema.py
 
 end EtcdGrove

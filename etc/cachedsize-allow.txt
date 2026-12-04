@@ -871,3 +871,9 @@ spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthUserListResponse__PbModelSize.
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleListResponse__PbModelAppend.lean AuthRoleListResponse.PbModelAppend.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleListResponse__PbModelSize.lean AuthRoleListResponse.PbModelSize.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleListResponse__PbModelSize.lean AuthRoleListResponse.PbModelSize.specOwned 1
+# MemberUpdateRequest (uint64 ID, repeated string PeerURLs): flat, QuePaxa's Decisions.DecidedSlot's specs without its
+# second int64, batch A's flat argument unchanged (the frozen Size.spec claims nothing of a cached result without its
+# witness, a flat recompute stores the exact size, Append reads no cache; no caller but PbCodecOk/PbOwnedOk) (batch H).
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberUpdateRequest__PbModelAppend.lean MemberUpdateRequest.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberUpdateRequest__PbModelSize.lean MemberUpdateRequest.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberUpdateRequest__PbModelSize.lean MemberUpdateRequest.PbModelSize.specOwned 1
