@@ -207,6 +207,19 @@ coordinator-E, #50 7385186410): Frans's approval of W1 as is stands, superseding
 lands whole. Recorded in W1's header (`storage/wal/W1.lean`). Kept open as a later tightening: a CRC-only
 restatement of W1 (`notes/axiom-review/w1-etcdfssem.md`).
 
+**`hNS`'s fresh `Pre` over a first start's leftovers (B4 S3, 2026-12-04; internal: `NewServer.crashAware_dist.law`
+is a `.law`, a hypothesis of A, proved nowhere).** `NewServerDistCanonical.lean`, the law's `.fresh` arm. Before:
+`iprop(⌜kr = srvKeyF ρ⌝ ∗ wal.bootResK cfg ∗ (∃ x, nodeVacantA γ.cl id x) ∗ srvKeepInv … ∗ srvKeepPh γph ½ (.first
+false false false))`. After: the same with `wal.bootResLeftK cfg` (new, beside `wal.bootResK`: `⌜cfg.DedicatedWALDir'
+= srvWalDirOf cfg.DataDir'⌝ ∗ ((walAreaFreshK wd ∗ dataAreaLeft dd false) ∨ (walAreaBlankK wd ∗ dataAreaLeft dd
+true))`, `walAreaBlankK`/`dataAreaLeft` in `BootLeft.lean`, exactly `notes/etcd-crash-b4-trusted.md` §2.2), with
+`wal.bootResK_bootResLeftK`. The law asks `NewServer` to start from more states (A's obligation grows; its fresh
+arm needs the trusted §2.1 widening of `bootstrap.wp_proof_dist`, not applied, or the prove-from-code route). P4
+passes it from P3's `wal.bootResLeftD` (`wal_bootResLeftD_splitK`). With it, internal: `memberGen`'s first disjunct is
+`memberFirstL` (any key, prefix token or invariant, `wal.bootResLeftD`), `memberGen_boot.law`'s first case gives
+`wal.bootResLeftD cfg` (was `wal.bootRes cfg`), `memberFirstCrash.law`'s target is `memberFirstL ∨ memberRestart`
+(was `memberFirst ∨ …`: F1, false as stated).
+
 ## 4. Recommendation
 
 **Route (c): no Go change now.** P4 (`member_crash_boot`) is proved over today's program from `specG_distK` (fixed, at

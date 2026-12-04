@@ -4,7 +4,26 @@ Agent B4-1 of etcd-grove-03. Branch `etcd-crash-b4/2026-12-04` (off GitHub lean 
 Go read at the etcd pin of `etc/goose.py` (`d60ae0595`, clone `/shared/tmp/b4go/etcd`); paths below are under its
 `server/`. `P/` = `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/`.
 
-## START HERE (S1 done, agent B4-2, 2026-12-04)
+## START HERE (S3 done, agent B4-S3, 2026-12-04; S1 below it)
+
+- **S3 (commit 261199f477, "B4 S3: memberFirstL ...").** Defined `memberSliceK` (any key `(pfx, n)`, `idPfxTok ∨
+  idPfxInv`; `memberSlice_K`), `memberFirstL` (`MemberGen.lean`; `memberFirst_L`), `memberGen`'s first disjunct is
+  `memberFirstL`. Re-proved: `memberBoot_of_sliceK` (`AllocN.lean`, over `memberBoot_ofK`, `srvMemberBoot_allocK`;
+  the old names are corollaries at `n = 0`), `memberGen_boot_law_holds` (P3; the law's first case now gives
+  `wal.bootResLeftD cfg`). `memberFirstCrash.law`'s target: `memberFirstL ∨ memberRestart` (F1).
+- **K forms** (trusted note §2.2, exactly): `walAreaBlankK`, `dataAreaLeft`, `dataAreaFresh_left` (`BootLeft.lean`);
+  `wal.bootResLeftK`, `wal.bootResK_bootResLeftK` (`NewServerDistCanonical.lean`). `hNS`'s fresh `Pre` is
+  `wal.bootResLeftK` (packet §3 entry). P4: `wal_bootResLeftD_splitK` (replaces `wal_bootRes_splitK`),
+  `srvKeepFirst_alloc` over `wal.bootResLeftD`; `MemberCrashBoot.lean` passes the disjunction whole.
+- **Trusted §2.1 not applied** (S3 does not need it: `crashAware_dist.law` is proved nowhere). A's fresh arm will.
+- **Build: see the report of B4-S3** (targeted remote build of `EtcdBootCOff`, `ClusterStartCC`, `MemberBootHolds`,
+  `MemberFirstShare`, `MemberCrashBoot`, `AllocN` at 261199f477; if it failed, the errors are listed under "Open"
+  below). No full build, `tcb-report --check` or `tier-check --check` run yet (budget).
+- **Next:** full remote build + checks; then S4 (slot rows `walNoSave`, "no snapshot in `.first`" in `srvKeepAt
+  .first`; needs the WAL's history ghost fragment: coordinate with B4-S2's WAL work), S2, S5.
+
+### S1 (agent B4-2)
+
 
 - **S1 decided the leftovers' text and drafted the trusted widening; nothing trusted changed.** Read
   `notes/etcd-crash-b4-trusted.md` (the definition, the exact before/after, the Go claim, the review, (D)).
