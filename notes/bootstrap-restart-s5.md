@@ -962,6 +962,14 @@ the seal), so the raised counter is kept for the contract. No premise of a top-l
 met when the caller takes the file out of the directory itself (the take raises the counter to `j + 1 = σ.b + 1`): the
 graceful form's `c ≤ σ.b + 1` is the satisfiable bound; the crash caller (`NewServer.wp_proofC`, WIP) will need the same.
 
+**Follow-up (2026-12-04, etcd-grove-03's t7, #50 7397346495)**: the crash contract's snapshot rows are now the graceful
+form's: `bootstrapCrashContract.kept`/`.recover` take the names `γd γm` and the counter's value `c` as binders (until then
+an `∃` inside the pre), the pre `⌜γ.snapLoc id = some γd ∧ c ≤ i + 1⌝` (kept) or `⌜… ∧ c ≤ σ.b + 1⌝` (recover; until then
+`snapSaved γd j ∗ (⌜c ≤ σ.b⌝ ∨ ⌜c = σ.b + 1⌝ ∗ fileAt …)`, unsatisfiable after the caller's own take) with the handle and
+`monoNatAuthOwn γm 1 c`, and the success post gives back `monoNatAuthOwn γm 1 c` (the same `c`, so `≤ i + 1`, resp.
+`≤ σ.b + 1 = j + 1` at the restart's index `j`); `kept_of_core`/`recover_of_core` pass the counter as `Rk`. Proved
+statement, unlinked users only; no trust change.
+
 ## Handoff (2026-12-03, twelfth session)
 
 **Done** (Packet: G14 applied and the contract assembled; `NewServer.specC` without `#HbootC`): G14 in the crash

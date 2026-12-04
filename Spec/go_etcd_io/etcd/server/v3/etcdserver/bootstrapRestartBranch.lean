@@ -234,10 +234,11 @@ theorem bootstrapCrashContract.kept_of_core [ReceiptBoundLe GF (2 ^ 60)]
   iintro #Hpkg
   unfold bootstrapCrashContract.kept
   imodintro
-  iintro %σ %Hs %i %L %D %M %a %Hp
+  iintro %σ %Hs %i %L %D %M %a %γd %γm %c %Hp
   obtain ⟨h1, h2, h3, h4, h5, h6, hpos, hbl, h7, h8, h9, h10, hso, h11, h12, h13, h14, h15, h16⟩ := Hp
-  have hc := h cfg U γ id N dir ps σ Hs i L D M a iprop(True) walFilesRT_opens Hvs Hvsb Hpsne Hpsnd Hps0 Hidps Hlog
-    hpos hbl Hid HidOk Hdir ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h16⟩ (fun _ => hso)
+  have hc := h cfg U γ id N dir ps σ Hs i L D M a (monoNatAuthOwn γm 1 c) walFilesRT_opens Hvs Hvsb Hpsne Hpsnd
+    Hps0 Hidps Hlog hpos hbl Hid HidOk Hdir ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h16⟩
+    (fun _ => hso)
   ihave Hc := hc $$ Hpkg
   unfold srvFilesRTA
   -- (S6, P5(b)/(d)) the contract's handle (at the images and the removal counter) gives the core's, its torn law's
@@ -245,32 +246,34 @@ theorem bootstrapCrashContract.kept_of_core [ReceiptBoundLe GF (2 ^ 60)]
   iintro Himg Hpair %Φ
   ihave Hc2 := Hc $$ Himg Hpair %Φ
   icases Hc2 with #Hc2
-  iintro !> ⟨Hzap, Hfg, Hvoff, Hro, Hreg, Hfiles, Harea, Htp, Hdirs, Hsd, Htok⟩ HΦ
-  icases Hsd with ⟨%γd, %γm, %c, %hsd, #Hh, Hγm⟩
-  ihave Htk := srvSnapTake (config.snapDirOf cfg.DataDir') γ γd γm c i σ.base.index' hsd.2 $$ Hh Hγm
+  iintro !> ⟨Hzap, Hfg, Hvoff, Hro, Hreg, Hfiles, Harea, Htp, Hdirs, ⟨%hsd, #Hh, Hγm⟩, Htok⟩ HΦ
   -- (AR-10 graceful, 2026-12-03) the core's cells: the crash contract's registry is empty (`M = ∅`)
   ihave HMc : memStorCells (GF := GF) M $$ []
   · rw [h15]; iapply memStorCells_empty
-  iapply Hc2 $$ [Hzap Hfg Hvoff Hro Hreg HMc Hfiles Harea Htp Hdirs Htok Htk]
+  -- (AR-10 graceful, 2026-12-04) the core's held resource `Rk` is the counter, which the revival's take spends
+  -- (`srvSnapTake`) and the core gives back on success
+  iapply Hc2 $$ [Hzap Hfg Hvoff Hro Hreg HMc Hfiles Harea Htp Hdirs Htok Hγm]
   · iframe Hzap Hfg Hvoff Hro Hreg HMc Hfiles Harea Htp Hdirs Htok
     isplitr
     · iexists γd, _, _
       iexact Hh
-    iexists (γd, srvImageM γ.authOn γ, fun j => monoNatLbOwn γm (uint.nat j + 1))
     isplitr
-    · iintro !>; iexact Hh
-    -- (AR-10 graceful, 2026-12-04) the core's held resource `Rk` is `True` here: the take keeps the counter
-    iintro %j' %hj' Hsv - Hlc
-    ihave H := Htk $$ %j' %hj' Hsv Hlc
-    iexact H
+    · iexists (γd, srvImageM γ.authOn γ, fun j => monoNatLbOwn γm (uint.nat j + 1))
+      isplitr
+      · iintro !>; iexact Hh
+      iintro %j' %hj' Hsv Hγm' Hlc
+      ihave Htk := srvSnapTake (config.snapDirOf cfg.DataDir') γ γd γm c i σ.base.index' hsd.2 $$ Hh Hγm'
+      ihave H := Htk $$ %j' %hj' Hsv Hlc
+      iexact H
+    iexact Hγm
   inext
   iintro %b %err ⟨Htt, Hb⟩
   iapply HΦ
   iframe Htt
-  icases Hb with (%Herr | ⟨%Herr, Hok, -⟩)
+  icases Hb with (%Herr | ⟨%Herr, Hok, -, Hγm⟩)
   · ileft; ipureintro; exact Herr
   iright
-  iframe Hok
+  iframe Hok Hγm
   ipureintro; exact Herr
 
 /-- (bootstrap restart S5, 2026-12-03, twelfth session) **The crash contract's second case from the core** at the crash
@@ -291,9 +294,9 @@ theorem bootstrapCrashContract.recover_of_core [ReceiptBoundLe GF (2 ^ 60)]
   iintro #Hpkg
   unfold bootstrapCrashContract.recover
   imodintro
-  iintro %σ %Hs %i %D %j %Ls %Ds %M %R' %a %Hp
+  iintro %σ %Hs %i %D %j %Ls %Ds %M %R' %a %γd %γm %c %Hp
   obtain ⟨h1, h2, hmeta, h4, h5, hbl, hbb, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18⟩ := Hp
-  have hc := h cfg U γ id N dir ps σ Hs i D j Ls Ds M R' a iprop(True) walFilesRT_opens Hvs Hvsb Hpsne Hpsnd Hps0
+  have hc := h cfg U γ id N dir ps σ Hs i D j Ls Ds M R' a (monoNatAuthOwn γm 1 c) walFilesRT_opens Hvs Hvsb Hpsne Hpsnd Hps0
     Hidps Hlog
     Hid HidOk Hdir hmeta hbl
     ⟨h1, h2, hmeta.1, h4, h5, hbb, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h18⟩
@@ -305,37 +308,35 @@ theorem bootstrapCrashContract.recover_of_core [ReceiptBoundLe GF (2 ^ 60)]
   iintro HpairD Himg Hpair %Φ
   ihave Hc2 := Hc $$ HpairD Himg Hpair %Φ
   icases Hc2 with #Hc2
-  iintro !> ⟨Hzap, Hfg, Hvoff, Hro, Hreg, Hfiles, Harea, Htp, Hsh, Hdirs, Hsd, Htok⟩ HΦ
-  icases Hsd with ⟨%γd, %γm, %c, %hsd, #Hh, Hγm, -, Hcb⟩
-  have hcb : c ≤ σ.b + 1 → c ≤ uint.nat σ.base.index' + 1 := fun h => h
-  ihave %hc' : ⌜c ≤ uint.nat σ.base.index' + 1⌝ $$ [Hcb]
-  · icases Hcb with (%h | ⟨%h, -⟩)
-    · ipureintro; apply hcb; omega
-    · ipureintro; apply hcb; omega
-  ihave Htk0 := srvSnapTake (config.snapDirOf cfg.DataDir') γ γd γm c σ.base.index' σ.base.index' hc' $$ Hh Hγm
+  iintro !> ⟨Hzap, Hfg, Hvoff, Hro, Hreg, Hfiles, Harea, Htp, Hsh, Hdirs, ⟨%hsd, #Hh, Hγm⟩, Htok⟩ HΦ
+  have hc' : c ≤ uint.nat σ.base.index' + 1 := hsd.2
   -- (AR-10 graceful, 2026-12-03) the core's cells: the crash contract's registry is empty (`M = ∅`)
   ihave HMc : memStorCells (GF := GF) M $$ []
   · rw [h17]; iapply memStorCells_empty
-  iapply Hc2 $$ [Hzap Hfg Hvoff Hro Hreg HMc Hfiles Harea Htp Hsh Hdirs Htok Htk0]
+  -- (AR-10 graceful, 2026-12-04) the core's held resource `Rk` is the counter, given back on success
+  iapply Hc2 $$ [Hzap Hfg Hvoff Hro Hreg HMc Hfiles Harea Htp Hsh Hdirs Htok Hγm]
   · iframe Hzap Hfg Hvoff Hro Hreg HMc Hfiles Harea Htp Hsh Hdirs Htok
     isplitr
     · iexists γd, _, _
       iexact Hh
-    iexists (γd, srvImageM γ.authOn γ, fun j => monoNatLbOwn γm (uint.nat j + 1))
     isplitr
-    · iintro !>; iexact Hh
-    iintro %j' %hj' Hsv - Hlc
-    ihave H := Htk0 $$ %j' [] Hsv Hlc
-    · ipureintro; exact ⟨hj'.2, hj'.2⟩
-    iexact H
+    · iexists (γd, srvImageM γ.authOn γ, fun j => monoNatLbOwn γm (uint.nat j + 1))
+      isplitr
+      · iintro !>; iexact Hh
+      iintro %j' %hj' Hsv Hγm' Hlc
+      ihave Htk0 := srvSnapTake (config.snapDirOf cfg.DataDir') γ γd γm c σ.base.index' σ.base.index' hc' $$ Hh Hγm'
+      ihave H := Htk0 $$ %j' [] Hsv Hlc
+      · ipureintro; exact ⟨hj'.2, hj'.2⟩
+      iexact H
+    iexact Hγm
   inext
   iintro %b %err ⟨Htt, Hb⟩
   iapply HΦ
   iframe Htt
-  icases Hb with (%Herr | ⟨%Herr, Hok, HR', -⟩)
+  icases Hb with (%Herr | ⟨%Herr, Hok, HR', -, Hγm⟩)
   · ileft; ipureintro; exact Herr
   iright
-  iframe Hok HR'
+  iframe Hok HR' Hγm
   ipureintro; exact Herr
 
 /-- (bootstrap restart S5, 2026-12-03, twelfth session) **The crash contract from the core**, both cases: for the
