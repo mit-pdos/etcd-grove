@@ -4,6 +4,22 @@ Agent B4-1 of etcd-grove-03. Branch `etcd-crash-b4/2026-12-04` (off GitHub lean 
 Go read at the etcd pin of `etc/goose.py` (`d60ae0595`, clone `/shared/tmp/b4go/etcd`); paths below are under its
 `server/`. `P/` = `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/`.
 
+## START HERE (S18, agent B4-S18, 2026-12-04; S17 below)
+
+- **Green.** (aa93e9e9e2: bootstrapDist rebuilt green after the docstring edit.) Targeted build of bfee4e2148 (MemberSlotAlloc, MemberCrashBoot, WalNoSaveCrash) green, no fix needed.
+  Full build of af7fadb222 = build 20261204-161847-1459998 (fk-lean1, pin 8ca9) green; `tcb-report --check` 331/0/74
+  matches; `tier-check --check` ok (204 known); `dist-axiom-diff --check` ok (25 compared, 3 nosource).
+- **Packet §3:** row "Case (C), a blank WAL whose name may not be durable": `wal.bootResLeftK` before/after,
+  `walNoSaveF`'s left arm before/after, the proved lemmas touched, why.
+- **Review merged** (`b4-axiom-review/2026-12-04`: `notes/axiom-review/b4-bootstrap-dist-three-case.md`, SOUND WITH
+  CAVEATS; README index row). Caveat 3 applied: `bootstrap.wp_proof_dist`'s docstring (trusted, docstring only, own
+  commit d8bfaab779) also names `renameWAL`'s `OpenDir` failure after the rename (`wal.go:376-379`, WAL left at
+  `dir`) besides `cleanupWAL`. Recorded in `notes/etcd-crash-b4-trusted.md` §2 and the `notes/audit.md` row (Go tests
+  of Upamanyu's condition 1 still pending). Caveats 1-2 are shared with (A)/(B): `NoIoErr`; #85 needs an `Unsaved`
+  no-error form (spec gap of `wal.Unsaved.spec`, not an axiom defect).
+- Next (unchanged): the old→new-generation `walNamed` transfer (`walCrash` keeps `named`; the row now carries the old
+  generation's `walNamed`), `memberWal_crashBoot`, F0's data half.
+
 ## START HERE (S17, agent B4-S17, 2026-12-04; S16 below)
 
 - **Trusted, own commit 0cc28fbe2d** (Frans 2026-12-04; Upamanyu #50 7416967665, conditional: Go tests and a fresh
