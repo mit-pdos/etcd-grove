@@ -254,6 +254,45 @@ theorem hdrDecSt_nn' (p : Loc) (h : HdrC) : hdrDecSt (GF := GF) p h ⊢ ⌜p ≠
   · ipureintro; exact Hn
   iexists v; iframe
 
+/-! ## A leaf's sub-messages' witnesses out of its witness (at any `HasLC`) -/
+
+theorem rangeRespFresh_subG (l : Loc) (c : RangeRespC) (ph : Loc) (ss : GoSlice) (ps : List Loc) :
+    (l.[etcdserverpb.RangeResponse, go!"Header"] ↦□ ph : IProp GF) -∗
+      l.[etcdserverpb.RangeResponse, go!"Kvs"] ↦□ ss -∗ ss ↦*□ ps -∗ rangeRespFresh l c -∗
+      rangeRespSubFresh ph ps c := by
+  unfold rangeRespFresh
+  iintro #HH #HP #HS ⟨-, %ph', %ss', %ps', #HH', #HP', #HS', #Hsf⟩
+  ihave %e1 := typedPointsto_agree_wand _ _ _ _ _ $$ HH HH'
+  ihave %e2 := typedPointsto_agree_wand _ _ _ _ _ $$ HP HP'
+  subst e1 e2
+  ihave %e3 := ownSlice_agree _ _ _ _ _ $$ HS HS'
+  subst e3
+  iexact Hsf
+
+theorem putRespFresh_subG (l : Loc) (c : PutRespC) (ph pk : Loc) :
+    (l.[etcdserverpb.PutResponse, go!"Header"] ↦□ ph : IProp GF) -∗
+      l.[etcdserverpb.PutResponse, go!"PrevKv"] ↦□ pk -∗ putRespFresh l c -∗
+      putRespSubFresh ph pk c := by
+  unfold putRespFresh
+  iintro #HH #HP ⟨-, %ph', %pk', #HH', #HP', #Hsf⟩
+  ihave %e1 := typedPointsto_agree_wand _ _ _ _ _ $$ HH HH'
+  ihave %e2 := typedPointsto_agree_wand _ _ _ _ _ $$ HP HP'
+  subst e1 e2
+  iexact Hsf
+
+theorem delRangeRespFresh_subG (l : Loc) (c : DelRangeRespC) (ph : Loc) (ss : GoSlice) (ps : List Loc) :
+    (l.[etcdserverpb.DeleteRangeResponse, go!"Header"] ↦□ ph : IProp GF) -∗
+      l.[etcdserverpb.DeleteRangeResponse, go!"PrevKvs"] ↦□ ss -∗ ss ↦*□ ps -∗ delRangeRespFresh l c -∗
+      delRangeRespSubFresh ph ps c := by
+  unfold delRangeRespFresh
+  iintro #HH #HP #HS ⟨-, %ph', %ss', %ps', #HH', #HP', #HS', #Hsf⟩
+  ihave %e1 := typedPointsto_agree_wand _ _ _ _ _ $$ HH HH'
+  ihave %e2 := typedPointsto_agree_wand _ _ _ _ _ $$ HP HP'
+  subst e1 e2
+  ihave %e3 := ownSlice_agree _ _ _ _ _ $$ HS HS'
+  subst e3
+  iexact Hsf
+
 /-! ## The member while decoded or merged -/
 
 theorem respOpUDec_range_elim (iv : GoInterface) (r : RangeRespC) :
