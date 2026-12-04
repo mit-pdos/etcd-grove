@@ -277,6 +277,81 @@ def EtcdPb.userAddOptsSchema : FieldSchema := [(1, [0])]
 (optional string). -/
 def EtcdPb.authUserAddReqSchema : FieldSchema := [(1, [2]), (2, [2]), (3, [2]), (4, [2])]
 
+/-- `etcdserverpb.AlarmRequest` (`rpc.proto`, proto3): 1 `action` (optional enum
+etcdserverpb.AlarmRequest.AlarmAction), 2 `memberID` (optional uint64), 3 `alarm` (optional enum
+etcdserverpb.AlarmType). -/
+def EtcdPb.alarmReqSchema : FieldSchema := [(1, [0]), (2, [0]), (3, [0])]
+
+/-- `etcdserverpb.AlarmMember` (`rpc.proto`, proto3): 1 `memberID` (optional uint64), 2 `alarm`
+(optional enum etcdserverpb.AlarmType). -/
+def EtcdPb.alarmMemSchema : FieldSchema := [(1, [0]), (2, [0])]
+
+/-- `etcdserverpb.AlarmResponse` (`rpc.proto`, proto3): 1 `header` (optional
+etcdserverpb.ResponseHeader), 2 `alarms` (repeated etcdserverpb.AlarmMember). -/
+def EtcdPb.alarmRespSchema : FieldSchema := [(1, [2]), (2, [2])]
+
+/-- `etcdserverpb.StatusRequest` (`rpc.proto`, proto3): no fields. -/
+def EtcdPb.statusReqSchema : FieldSchema := []
+
+/-- `etcdserverpb.DowngradeInfo` (`rpc.proto`, proto3): 1 `enabled` (optional bool), 2
+`targetVersion` (optional string). -/
+def EtcdPb.downgradeInfoSchema : FieldSchema := [(1, [0]), (2, [2])]
+
+/-- `etcdserverpb.StatusResponse` (`rpc.proto`, proto3): 1 `header` (optional
+etcdserverpb.ResponseHeader), 2 `version` (optional string), 3 `dbSize` (optional int64), 4 `leader`
+(optional uint64), 5 `raftIndex` (optional uint64), 6 `raftTerm` (optional uint64), 7
+`raftAppliedIndex` (optional uint64), 8 `errors` (repeated string), 9 `dbSizeInUse` (optional
+int64), 10 `isLearner` (optional bool), 11 `storageVersion` (optional string), 12 `dbSizeQuota`
+(optional int64), 13 `downgradeInfo` (optional etcdserverpb.DowngradeInfo). -/
+def EtcdPb.statusRespSchema : FieldSchema :=
+  [(1, [2]), (2, [2]), (3, [0]), (4, [0]), (5, [0]), (6, [0]), (7, [0]), (8, [2]), (9, [0]),
+   (10, [0]), (11, [2]), (12, [0]), (13, [2])]
+
+/-- `etcdserverpb.DefragmentRequest` (`rpc.proto`, proto3): no fields. -/
+def EtcdPb.defragReqSchema : FieldSchema := []
+
+/-- `etcdserverpb.DefragmentResponse` (`rpc.proto`, proto3): 1 `header` (optional
+etcdserverpb.ResponseHeader). -/
+def EtcdPb.defragRespSchema : FieldSchema := [(1, [2])]
+
+/-- `etcdserverpb.HashRequest` (`rpc.proto`, proto3): no fields. -/
+def EtcdPb.hashReqSchema : FieldSchema := []
+
+/-- `etcdserverpb.HashResponse` (`rpc.proto`, proto3): 1 `header` (optional
+etcdserverpb.ResponseHeader), 2 `hash` (optional uint32). -/
+def EtcdPb.hashRespSchema : FieldSchema := [(1, [2]), (2, [0])]
+
+/-- `etcdserverpb.HashKVRequest` (`rpc.proto`, proto3): 1 `revision` (optional int64). -/
+def EtcdPb.hashKVReqSchema : FieldSchema := [(1, [0])]
+
+/-- `etcdserverpb.HashKVResponse` (`rpc.proto`, proto3): 1 `header` (optional
+etcdserverpb.ResponseHeader), 2 `hash` (optional uint32), 3 `compact_revision` (optional int64), 4
+`hash_revision` (optional int64). -/
+def EtcdPb.hashKVRespSchema : FieldSchema := [(1, [2]), (2, [0]), (3, [0]), (4, [0])]
+
+/-- `etcdserverpb.MoveLeaderRequest` (`rpc.proto`, proto3): 1 `targetID` (optional uint64). -/
+def EtcdPb.moveLeaderReqSchema : FieldSchema := [(1, [0])]
+
+/-- `etcdserverpb.MoveLeaderResponse` (`rpc.proto`, proto3): 1 `header` (optional
+etcdserverpb.ResponseHeader). -/
+def EtcdPb.moveLeaderRespSchema : FieldSchema := [(1, [2])]
+
+/-- `etcdserverpb.SnapshotRequest` (`rpc.proto`, proto3): no fields. -/
+def EtcdPb.snapshotReqSchema : FieldSchema := []
+
+/-- `etcdserverpb.SnapshotResponse` (`rpc.proto`, proto3): 1 `header` (optional
+etcdserverpb.ResponseHeader), 2 `remaining_bytes` (optional uint64), 3 `blob` (optional bytes), 4
+`version` (optional string). -/
+def EtcdPb.snapshotRespSchema : FieldSchema := [(1, [2]), (2, [0]), (3, [2]), (4, [2])]
+
+/-- `etcdserverpb.DowngradeRequest` (`rpc.proto`, proto3): 1 `action` (optional enum
+etcdserverpb.DowngradeRequest.DowngradeAction), 2 `version` (optional string). -/
+def EtcdPb.downgradeReqSchema : FieldSchema := [(1, [0]), (2, [2])]
+
+/-- `etcdserverpb.DowngradeResponse` (`rpc.proto`, proto3): 1 `header` (optional
+etcdserverpb.ResponseHeader), 2 `version` (optional string). -/
+def EtcdPb.downgradeRespSchema : FieldSchema := [(1, [2]), (2, [2])]
+
 /-- `leasepb.LeaseInternalRequest` (`lease.proto`, proto3): 1 `LeaseTimeToLiveRequest` (optional
 etcdserverpb.LeaseTimeToLiveRequest). -/
 def EtcdPb.leaseInternalReqSchema : FieldSchema := [(1, [2])]
@@ -371,6 +446,74 @@ def EtcdPb.authRoleGetRespSchema : FieldSchema := [(1, [2]), (2, [2])]
 /-- `etcdserverpb.AuthRoleGrantPermissionRequest` (`rpc.proto`, proto3): 1 `name` (optional string),
 2 `perm` (optional authpb.Permission). -/
 def EtcdPb.authRoleGrantPermissionReqSchema : FieldSchema := [(1, [2]), (2, [2])]
+
+/-- `etcdserverpb.RequestHeader` (`raft_internal.proto`, proto3): 1 `ID` (optional uint64), 2
+`username` (optional string), 3 `auth_revision` (optional uint64). -/
+def EtcdPb.reqHeaderSchema : FieldSchema := [(1, [0]), (2, [2]), (3, [0])]
+
+/-- `etcdserverpb.InternalAuthenticateRequest` (`raft_internal.proto`, proto3): 1 `name` (optional
+string), 2 `password` (optional string), 3 `simple_token` (optional string). -/
+def EtcdPb.internalAuthReqSchema : FieldSchema := [(1, [2]), (2, [2]), (3, [2])]
+
+/-- `etcdserverpb.LeaseCheckpoint` (`rpc.proto`, proto3): 1 `ID` (optional int64), 2 `remaining_TTL`
+(optional int64). -/
+def EtcdPb.leaseCheckpointSchema : FieldSchema := [(1, [0]), (2, [0])]
+
+/-- `etcdserverpb.LeaseCheckpointRequest` (`rpc.proto`, proto3): 1 `checkpoints` (repeated
+etcdserverpb.LeaseCheckpoint). -/
+def EtcdPb.leaseCheckpointReqSchema : FieldSchema := [(1, [2])]
+
+/-- `etcdserverpb.DowngradeVersionTestRequest` (`rpc.proto`, proto3): 1 `ver` (optional string). -/
+def EtcdPb.downgradeVersionTestReqSchema : FieldSchema := [(1, [2])]
+
+/-- `membershippb.Attributes` (`membership.proto`, proto3): 1 `name` (optional string), 2
+`client_urls` (repeated string). -/
+def EtcdPb.attrsSchema : FieldSchema := [(1, [2]), (2, [2])]
+
+/-- `membershippb.ClusterVersionSetRequest` (`membership.proto`, proto3): 1 `ver` (optional string).
+-/
+def EtcdPb.clusterVersionSetReqSchema : FieldSchema := [(1, [2])]
+
+/-- `membershippb.ClusterMemberAttrSetRequest` (`membership.proto`, proto3): 1 `member_ID` (optional
+uint64), 2 `member_attributes` (optional membershippb.Attributes). -/
+def EtcdPb.clusterMemberAttrSetReqSchema : FieldSchema := [(1, [0]), (2, [2])]
+
+/-- `membershippb.DowngradeInfoSetRequest` (`membership.proto`, proto3): 1 `enabled` (optional
+bool), 2 `ver` (optional string). -/
+def EtcdPb.downgradeInfoSetReqSchema : FieldSchema := [(1, [0]), (2, [2])]
+
+/-- `etcdserverpb.InternalRaftRequest` (`raft_internal.proto`, proto3): 1 `ID` (optional uint64), 3
+`range` (optional etcdserverpb.RangeRequest), 4 `put` (optional etcdserverpb.PutRequest), 5
+`delete_range` (optional etcdserverpb.DeleteRangeRequest), 6 `txn` (optional
+etcdserverpb.TxnRequest), 7 `compaction` (optional etcdserverpb.CompactionRequest), 8 `lease_grant`
+(optional etcdserverpb.LeaseGrantRequest), 9 `lease_revoke` (optional
+etcdserverpb.LeaseRevokeRequest), 10 `alarm` (optional etcdserverpb.AlarmRequest), 11
+`lease_checkpoint` (optional etcdserverpb.LeaseCheckpointRequest), 100 `header` (optional
+etcdserverpb.RequestHeader), 1000 `auth_enable` (optional etcdserverpb.AuthEnableRequest), 1011
+`auth_disable` (optional etcdserverpb.AuthDisableRequest), 1012 `authenticate` (optional
+etcdserverpb.InternalAuthenticateRequest), 1013 `auth_status` (optional
+etcdserverpb.AuthStatusRequest), 1100 `auth_user_add` (optional etcdserverpb.AuthUserAddRequest),
+1101 `auth_user_delete` (optional etcdserverpb.AuthUserDeleteRequest), 1102 `auth_user_get`
+(optional etcdserverpb.AuthUserGetRequest), 1103 `auth_user_change_password` (optional
+etcdserverpb.AuthUserChangePasswordRequest), 1104 `auth_user_grant_role` (optional
+etcdserverpb.AuthUserGrantRoleRequest), 1105 `auth_user_revoke_role` (optional
+etcdserverpb.AuthUserRevokeRoleRequest), 1106 `auth_user_list` (optional
+etcdserverpb.AuthUserListRequest), 1107 `auth_role_list` (optional
+etcdserverpb.AuthRoleListRequest), 1200 `auth_role_add` (optional etcdserverpb.AuthRoleAddRequest),
+1201 `auth_role_delete` (optional etcdserverpb.AuthRoleDeleteRequest), 1202 `auth_role_get`
+(optional etcdserverpb.AuthRoleGetRequest), 1203 `auth_role_grant_permission` (optional
+etcdserverpb.AuthRoleGrantPermissionRequest), 1204 `auth_role_revoke_permission` (optional
+etcdserverpb.AuthRoleRevokePermissionRequest), 1300 `cluster_version_set` (optional
+membershippb.ClusterVersionSetRequest), 1301 `cluster_member_attr_set` (optional
+membershippb.ClusterMemberAttrSetRequest), 1302 `downgrade_info_set` (optional
+membershippb.DowngradeInfoSetRequest), 9900 `downgrade_version_test` (optional
+etcdserverpb.DowngradeVersionTestRequest). -/
+def EtcdPb.irrSchema : FieldSchema :=
+  [(1, [0]), (3, [2]), (4, [2]), (5, [2]), (6, [2]), (7, [2]), (8, [2]), (9, [2]), (10, [2]),
+   (11, [2]), (100, [2]), (1000, [2]), (1011, [2]), (1012, [2]), (1013, [2]), (1100, [2]),
+   (1101, [2]), (1102, [2]), (1103, [2]), (1104, [2]), (1105, [2]), (1106, [2]), (1107, [2]),
+   (1200, [2]), (1201, [2]), (1202, [2]), (1203, [2]), (1204, [2]), (1300, [2]), (1301, [2]),
+   (1302, [2]), (9900, [2])]
 
 -- END etc/gen-pbschema.py
 
