@@ -1108,3 +1108,12 @@ spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/SnapshotResponse__PbModelSize.lean
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/StatusResponse__PbModelAppend.lean StatusResponse.PbModelAppend.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/StatusResponse__PbModelSize.lean StatusResponse.PbModelSize.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/StatusResponse__PbModelSize.lean StatusResponse.PbModelSize.specOwned 1
+# (#37 for #81's attack F, 2026-12-04, pb37-h-failok) PbMarshalFailOk: PbModelAppend(b, cached) on roC (and on
+# ownC) at any caches, a contract proved per type, never asserted. It is provable only where such a call
+# stores nothing stale: at a type with no message-holding level below the root (its cached append's
+# PbModelSize(true) of a level recomputes from no cache). At a deeper type the clause is not provable (the
+# D-A race: a recomputation from a stale child stored after another thread's refresh; notes/decisions.md,
+# "`PbMarshalFailOk`: what is provable"), so no instance of it exists there.
+spec Proof/google_golang_org/protobuf/proto/PbMarshalFailOk.lean PbMarshalFailOk 2
+# its StringValue method spec: StringValue has no message field, so the method reads no size cache at all
+spec Spec/google_golang_org/protobuf/types/known/wrapperspb/StringValue__PbModelAppend.lean StringValue.PbModelAppend.specFail 1

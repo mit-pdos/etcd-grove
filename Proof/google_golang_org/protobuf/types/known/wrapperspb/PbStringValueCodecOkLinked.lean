@@ -12,6 +12,7 @@ module
 public import Net.Proof.models_lab.Results
 public import Perennial.Proof.sync.atomic.Link
 public import Proof.google_golang_org.protobuf.types.known.wrapperspb.PbStringValueCodecOk
+public import Proof.google_golang_org.protobuf.types.known.wrapperspb.PbStringValueMarshalFailOk
 public import Proof.google_golang_org.protobuf.types.known.wrapperspb.StringValue__PbModelSize
 public import Proof.google_golang_org.protobuf.types.known.wrapperspb.StringValue__PbModelAppend
 public import Proof.google_golang_org.protobuf.types.known.wrapperspb.StringValue__PbModelIsInit
@@ -81,11 +82,21 @@ theorem pbStrValC_ownedOk_linked : PbOwnedOk (pbStrValC (GF := GF)) pbStrValO :=
     StringValue.PbModelIsInit.wp_proof StringValue.PbModelIsNil.wp_proof StringValue.wp_PbModelUnmarshal
     StringValue.PbModelReset.wp_proof
 
+theorem StringValue.wp_PbModelAppendFail : StringValue.PbModelAppend.specFail (GF := GF) (hG := hG) :=
+  StringValue.PbModelAppend.wp_proofFail models_lab.pbcodec.AppendTag.wp
+    models_lab.pbcodec.AppendString.wp models_lab.pbcodec.ValidString.wp
+
+/-- **`wrapperspb.StringValue`'s generated marshal refuses a content that does not marshal**
+(`PbMarshalFailOk`), over its methods' linked proofs. -/
+theorem pbStrValC_marshalFailOk_linked : PbMarshalFailOk (pbStrValC (GF := GF)) pbStrValO :=
+  pbStrValC_marshalFailOk StringValue.wp_PbModelAppendFail StringValue.PbModelIsInit.wp_proof
+
 end linked
 
 -- the axioms of the checks: Lean's only
 #print axioms pbStrValC_codecOk_linked
 #print axioms pbStrValC_ownedOk_linked
+#print axioms pbStrValC_marshalFailOk_linked
 
 end EtcdGrove
 end Perennial
