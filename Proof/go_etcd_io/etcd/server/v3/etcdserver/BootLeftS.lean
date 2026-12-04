@@ -107,7 +107,81 @@ theorem dataLeft0_empty (h : Fs.NamesH) (hn : ∀ b, h.cur !! b = none) : ⊢ da
   · ileft; ipureintro; exact hn _
   ileft; ipureintro; exact ⟨hn _, rfl⟩
 
+/-- (B4 S10, `notes/etcd-crash-b4.md` §10.1's open point) **`memberLeft` with half of the snapshot directory's
+claim**, the callee's side of a first start's slot (the other half in the slot's `dataKeepF`). -/
+def memberLeftK (hm : Fs.NamesH) (blank : Bool) : IProp GF :=
+  iprop(⌜namesIn hm [go!".touch", go!"snap"]⌝ ∗ touchLeft hm ∗
+    (⌜hm.cur !! go!"snap" = none ∧ blank = false⌝ ∨
+     ∃ (js : Fs.Ino) (hs : Fs.NamesH), ⌜hm.cur !! go!"snap" = some (.dir js)⌝ ∗
+       Fs.osNames js (.except []) (DFrac.own (1 : Qp).half) hs ∗ snapLeft js hs blank))
+
+/-- (B4 S10) **`dataLeft` with half of the nested claims** (the callee's side; the slot holds the other halves). -/
+def dataLeftK (h : Fs.NamesH) (blank : Bool) : IProp GF :=
+  iprop(⌜namesIn h [go!".touch", go!"member"]⌝ ∗ touchLeft h ∗
+    (⌜h.cur !! go!"member" = none ∧ blank = false⌝ ∨
+     ∃ (jm : Fs.Ino) (hm : Fs.NamesH), ⌜h.cur !! go!"member" = some (.dir jm)⌝ ∗
+       Fs.osNames jm (.except []) (DFrac.own (1 : Qp).half) hm ∗ memberLeftK hm blank))
+
+/-- A whole claim is two halves. -/
+theorem osNames_halves (j : Fs.Ino) (N : Fs.NameSet) (h : Fs.NamesH) :
+    Fs.osNames j N (DFrac.own 1) h ⊢
+      Fs.osNames j N (DFrac.own (1 : Qp).half) h ∗
+      Fs.osNames j N (DFrac.own (1 : Qp).half) h := by
+  have e := (Fs.osNames_frac j N (1 : Qp).half (1 : Qp).half h).1
+  rwa [Qp.half_add_half] at e
+
+theorem memberLeft_K (hm : Fs.NamesH) (blank : Bool) : memberLeft (GF := GF) hm blank ⊢ memberLeftK hm blank := by
+  unfold memberLeft memberLeftK
+  iintro ⟨%hn, Ht, (%hs | ⟨%js, %hs, %h1, Hn, Hl⟩)⟩
+  · iframe Ht; isplitr
+    · ipureintro; exact hn
+    ileft; ipureintro; exact hs
+  · iframe Ht; isplitr
+    · ipureintro; exact hn
+    icases osNames_halves js _ hs $$ Hn with ⟨Hn, -⟩
+    iright; iexists js, hs; iframe Hn Hl; ipureintro; exact h1
+
+theorem dataLeft_K (h : Fs.NamesH) (blank : Bool) : dataLeft (GF := GF) h blank ⊢ dataLeftK h blank := by
+  unfold dataLeft dataLeftK
+  iintro ⟨%hn, Ht, (%hs | ⟨%jm, %hm, %h1, Hn, Hl⟩)⟩
+  · iframe Ht; isplitr
+    · ipureintro; exact hn
+    ileft; ipureintro; exact hs
+  · iframe Ht; isplitr
+    · ipureintro; exact hn
+    icases osNames_halves jm _ hm $$ Hn with ⟨Hn, -⟩
+    iright; iexists jm, hm; iframe Hn
+    isplitr [Hl]
+    · ipureintro; exact h1
+    iapply memberLeft_K $$ Hl
+
 end inst
+
+/-- (B4 S10, 2026-12-04; `notes/etcd-crash-b4.md` §10.1's open point) **The data directory's leftovers on the callee's
+side of a first start's slot**: `dataAreaLeft` with half of each claim on the data directory's names (`dd`'s and the
+nested ones, `dataLeftK`), the files (`.touch` probes, `db`) whole. The slot's `.first false` row holds the other
+halves (`dataKeepF`), so the files are tied to the slot's claims by agreement (`osNames_agree`). -/
+def dataAreaLeftK (d : GoString) (blank : Bool) : IProp GF :=
+  iprop(∃ (S : ExtSemantics Fs.fsExt) (ok : Fs.FsSemOk (S := S)) (has : HasExt Fs.fsExt) (R : Fs.Roots)
+      (j : Fs.Ino) (h : Fs.NamesH),
+    ⌜cleanAbsPath d ∧ d.length < 4096⌝ ∗
+    (letI := S; letI := ok; letI := has
+     iprop(Fs.osInv ∗ Fs.osSharedInv R ∗ Fs.osAboveInv ∗ Fs.osPathS R d (DFrac.own 1) j ∗
+      Fs.osCallPerm (Fs.callKey R d) 1 ∗ Fs.osNames j (.except []) (DFrac.own (1 : Qp).half) h ∗
+      dataLeftK h blank)))
+
+/-- The whole claims give the callee's halves (the other halves dropped). -/
+theorem dataAreaLeft_K (d : GoString) (blank : Bool) : dataAreaLeft (GF := GF) d blank ⊢ dataAreaLeftK d blank := by
+  unfold dataAreaLeft dataAreaLeftK
+  iintro ⟨%S, %ok, %has, %R, %j, %h, %hp, Hd⟩
+  iexists S, ok, has, R, j, h
+  isplitr [Hd]
+  · ipureintro; exact hp
+  letI := S; letI := ok; letI := has
+  icases Hd with ⟨Hinv, Hsh, Hab, Hp, Hc, Hn, Hl⟩
+  icases osNames_halves j _ h $$ Hn with ⟨Hn, -⟩
+  iframe Hinv Hsh Hab Hp Hc Hn
+  iapply dataLeft_K $$ Hl
 
 /-- `dataAreaLeftA`, the claims settled. -/
 def dataAreaLeftA0 (a : WalA GF) (d : GoString) (blank : Bool) : IProp GF :=
