@@ -110,20 +110,13 @@ theorem proxyAddrs_nodup : RbCfg.cfgD.proxyAddrs.Nodup :=
   nodup_of_count fun x => by have := count_le x; omega
 theorem netAddrs_nodup : RbCfg.cfgD.netAddrs.Nodup :=
   nodup_of_count fun x => by have := count_le x; omega
-theorem cfgAddrs_nodup : RbCfg.cfgD.cfgAddrs.Nodup :=
-  nodup_of_count fun x => by have := count_le x; omega
 theorem serveAddrs_nodup : RbCfg.cfgD.serveAddrs.Nodup :=
-  nodup_of_count fun x => by have := count_le x; omega
-theorem cliCfgAddrs_nodup : RbCfg.cfgD.cliCfgAddrs.Nodup :=
   nodup_of_count fun x => by have := count_le x; omega
 
 theorem count_protoAddrs (x : GoString) :
     protoAddrs.count x = RbCfg.cfgD.proxyAddrs.count x + RbCfg.cfgD.netAddrs.count x +
       RbCfg.cfgD.cfgAddrs.count x + RbCfg.cfgD.cliCfgAddrs.count x := by
   simp only [protoAddrs, List.count_append]
-
-theorem protoAddrs_nodup : protoAddrs.Nodup :=
-  nodup_of_count fun x => by have := count_le x; rw [count_protoAddrs]; omega
 
 theorem startAddrs_nodup : startAddrs.Nodup :=
   nodup_of_count fun x => by
@@ -182,13 +175,6 @@ theorem proxyAddr_idx {k : Nat} (hk : k < maxS) : RbCfg.cfgD.proxyAddrs.idxOf (p
 theorem netAddr_idx {k : Nat} (hk : k < maxS) : RbCfg.cfgD.netAddrs.idxOf (netAddr k) = k :=
   idxOf_getD netAddrs_nodup (by rw [Deployment.length_netAddrs]; exact hk)
 
-theorem proxyAddr_inj {i j : Nat} (hi : i < maxS) (hj : j < maxS) (h : proxyAddr i = proxyAddr j) :
-    i = j := by
-  rw [← proxyAddr_idx hi, ← proxyAddr_idx hj, h]
-theorem netAddr_inj {i j : Nat} (hi : i < maxS) (hj : j < maxS) (h : netAddr i = netAddr j) :
-    i = j := by
-  rw [← netAddr_idx hi, ← netAddr_idx hj, h]
-
 theorem proxyAddrs_eq : RbCfg.cfgD.proxyAddrs = (List.range maxS).map proxyAddr := by
   apply List.ext_getElem?
   intro i
@@ -205,14 +191,6 @@ theorem netAddrs_eq : RbCfg.cfgD.netAddrs = (List.range maxS).map netAddr := by
       List.getElem?_range hi]; rfl
   · rw [List.getElem?_eq_none (by rw [Deployment.length_netAddrs]; exact Nat.le_of_not_lt hi),
       List.getElem?_eq_none (by simp only [List.length_map, List.length_range]; exact Nat.le_of_not_lt hi)]
-theorem cfgAddrs_eq : RbCfg.cfgD.cfgAddrs = (List.range maxS).map cfgAddr := by
-  apply List.ext_getElem?
-  intro i
-  by_cases hi : i < maxS
-  · rw [getElem?_getD (by rw [Deployment.length_cfgAddrs]; exact hi), List.getElem?_map,
-      List.getElem?_range hi]; rfl
-  · rw [List.getElem?_eq_none (by rw [Deployment.length_cfgAddrs]; exact Nat.le_of_not_lt hi),
-      List.getElem?_eq_none (by simp only [List.length_map, List.length_range]; exact Nat.le_of_not_lt hi)]
 theorem serveAddrs_eq : RbCfg.cfgD.serveAddrs = (List.range nC).map cliAddr := by
   apply List.ext_getElem?
   intro i
@@ -220,14 +198,6 @@ theorem serveAddrs_eq : RbCfg.cfgD.serveAddrs = (List.range nC).map cliAddr := b
   · rw [getElem?_getD (by rw [Deployment.length_serveAddrs]; exact hi), List.getElem?_map,
       List.getElem?_range hi]; rfl
   · rw [List.getElem?_eq_none (by rw [Deployment.length_serveAddrs]; exact Nat.le_of_not_lt hi),
-      List.getElem?_eq_none (by simp only [List.length_map, List.length_range]; exact Nat.le_of_not_lt hi)]
-theorem cliCfgAddrs_eq : RbCfg.cfgD.cliCfgAddrs = (List.range nC).map cliCfgAddr := by
-  apply List.ext_getElem?
-  intro i
-  by_cases hi : i < nC
-  · rw [getElem?_getD (by rw [Deployment.length_cliCfgAddrs]; exact hi), List.getElem?_map,
-      List.getElem?_range hi]; rfl
-  · rw [List.getElem?_eq_none (by rw [Deployment.length_cliCfgAddrs]; exact Nat.le_of_not_lt hi),
       List.getElem?_eq_none (by simp only [List.length_map, List.length_range]; exact Nat.le_of_not_lt hi)]
 
 end addrs

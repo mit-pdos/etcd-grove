@@ -182,15 +182,6 @@ def scP (s s' : RState) (outs : List Out) (n : w32) (v : w64) (fo : Bool) (op : 
   st.1.maxN = s.maxN ∧ (st.1.wops = s.wops ∧ ropsKeyed st.1.rops) -- H1b-R1
 
 
-theorem scP_same (s s' : RState) (outs : List Out) (n : w32) (v : w64) (fo : Bool)
-    (op : OngoingOp) (pn : Loc) (i : Nat) (st : RState × List Out) (m : GMap w32 Loc)
-    (rmv : GMap w64 Loc) (rem : List Out) (h : scP s s' outs n v fo op pn i st m rmv rem)
-    (hi : i < (sc.scKeys op).length)
-    (hl : sc.loopF (sc.scF n v fo) ((sc.scKeys op).drop (i + 1)) st = (s', outs)) :
-    scP s s' outs n v fo op pn (i + 1) st m rmv rem := by
-  obtain ⟨-, -, h3, h4, h5, h6, h7, h8, h9⟩ := h
-  exact ⟨hi, hl, h3, h4, h5, h6, h7, h8, h9⟩
-
 theorem scP_del (s s' : RState) (outs : List Out) (n : w32) (v : w64) (fo : Bool)
     (op : OngoingOp) (pn : Loc) (i : Nat) (st : RState × List Out) (m : GMap w32 Loc)
     (rmv : GMap w64 Loc) (rem rem' : List Out) (kk : w32) (id : w64) (r : Out)

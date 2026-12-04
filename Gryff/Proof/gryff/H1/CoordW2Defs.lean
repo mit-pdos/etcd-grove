@@ -121,41 +121,6 @@ theorem wops_ne_nil {V : Type} (l : AMap 64 V) (k : w64) (v : V) (h : l.get? k =
     l ≠ [] := by
   rintro rfl; cases h
 
-/-- The write op after the reply's counters (`numWrite2Replies++`, `numWrite2Applies++`). -/
-theorem w2_wo (ρ : Repl2Names) (co p : Loc) (g : src.gryffcommon.WriteOp) (op : src.gryffcommon.Op)
-    (wr : Loc) (gd : src.gryffproto.Dep) (gt : src.gryffproto.Tag) (w : WriteOp) (applied : w32)
-    (wt : model.Tag) (hwt : w.writeTag = some wt) (hgt : tagOf gt = wt)
-    (hg : op.RequestId' = w.requestId ∧ op.ClientId' = w.clientId ∧ op.Key' = W64 0 ∧ g.N' = w.n ∧
-      depOf gd = w.dep ∧ g.WriteValue' = w.writeValue ∧ g.ForceWrite' = W32 1 ∧
-      g.numWrite1Applies' = w.numWrite1Applies ∧ g.numWrite1Replies' = w.numWrite1Replies ∧
-      g.numWrite2Applies' = w.numWrite2Applies ∧ g.numWrite2Replies' = w.numWrite2Replies ∧
-      g.sentWrite2Round' = w.sentWrite2Round ∧ g.startedShortcircuitTimeout' = false) :
-    writerIs (GF := GF) ρ w.clientId wr ∗
-      p ↦ { g with numWrite2Replies' := g.numWrite2Replies' + W64 1,
-                   numWrite2Applies' := if model.sgt applied 0 then g.numWrite2Applies' + W64 1
-                                        else g.numWrite2Applies' } ∗
-      g.Op' ↦ op ∗ op.Dep' ↦□ gd ∗
-      (⌜g.MaxAppliedTag' = co.[src.gryffcommon.GryffCoordinator, go!"maxAppliedTag"]⌝ ∨
-        ∃ gt : src.gryffproto.Tag, g.MaxAppliedTag' ↦□ gt) ∗
-      optVtRep g.maxValTag' (some w.maxValTag) ∗ g.WriteTag' ↦□ gt ⊢
-    writeOpRep ρ co p (w2Upd w applied) := by
-  obtain ⟨Hg1, Hg2, Hg3, Hg4, Hg5, Hg6, Hg7, Hg8, Hg9, Hg10, Hg11, Hg12, Hg13⟩ := hg
-  iintro ⟨#Hwr, Hp, Hop, #Hgd, Hmat, Hmvt, #Hgt⟩
-  iapply (writeOpRep_open ρ co p _).2
-  simp only [w2Upd]
-  iexists _, op, wr, gd
-  iframe Hwr Hp Hop Hgd Hmat Hmvt
-  rw [hwt]
-  isplitl []
-  · iexists gt; iframe Hgt; ipureintro; exact hgt
-  ipureintro
-  refine ⟨Hg1, Hg2, Hg3, Hg4, Hg5, Hg6, Hg7, Hg8, Hg9, ?_, by simp [Hg11], Hg12, Hg13⟩
-  simp only [Hg10]
-  split <;> rfl
-
-/-- The state with the write op at `id` updated in place. -/
-def sMid (s : RState) (id : w64) (w' : WriteOp) : RState := { s with wops := s.wops.put id w' }
-
 /-- Close `coordOwn` with the write op at `id` updated in place. -/
 theorem coordOwn_close_wput (ρ : Repl2Names) (co : Loc) (ic : GoInterface) (k : Fin model.nR)
     (s : RState) (ropsR wopsR orR mtR fkR : Loc) (arS : GoSlice) (wm : GMap w64 Loc) (id : w64)

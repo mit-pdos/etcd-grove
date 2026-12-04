@@ -72,11 +72,6 @@ theorem range'_split (nx s m : Nat) (h1 : nx ≤ s) (h2 : s < m) :
   simp only [Nat.one_mul, show nx + (s - nx) = s by omega]
   rfl
 
-theorem range'_pop (j m : Nat) (h : j < m) :
-    List.range' j (m - j) = j :: List.range' (j + 1) (m - (j + 1)) := by
-  rw [show m - j = (m - (j + 1)) + 1 by omega]
-  rfl
-
 set_option goose.wp.extras true
 
 theorem wp_ProxyTCP_recvLoop (D : TcpDeps (GF := GF)) (γ : Names) (cf : RCfg) (k : Nat) (γl : SrvNames) (p : Loc) (c : Nat)

@@ -16,12 +16,6 @@ theorem varint_eq (n : Nat) : varint n =
     if n < 128 then [BitVec.ofNat 8 n] else BitVec.ofNat 8 (n % 128 + 128) :: varint (n / 128) := by
   rw [varint]; simp
 
-theorem varint_cons (n : Nat) :
-    ∃ c r, varint n = c :: r ∧ (c.toNat < 128 ↔ n < 128) := by
-  rw [varint]; split
-  · refine ⟨_, _, rfl, ?_⟩; simp [BitVec.toNat_ofNat]; omega
-  · refine ⟨_, _, rfl, ?_⟩; simp [BitVec.toNat_ofNat]; omega
-
 theorem varint_inj {a b : Nat} {x y : List w8} (h : varint a ++ x = varint b ++ y) :
     a = b ∧ x = y := by
   induction a using Nat.strongRecOn generalizing b with
@@ -283,12 +277,5 @@ theorem frames_next {L : List (List w8)} {j : Nat} {bs X : List w8}
       simp only [List.getElem?_cons_succ]
       apply ih (fun q hq => hL q (by simp [hq]))
       simpa only [frames, List.append_assoc] using h
-
-theorem frames_next_pre {pre : List w8} {L : List (List w8)} {j : Nat} {bs X : List w8}
-    (hL : ∀ p ∈ L, p.length < 2^32) (hbs : bs.length < 2^32)
-    (h : pre ++ frames (L.take j) ++ frame bs ++ X <+: pre ++ frames L) : L[j]? = some bs := by
-  simp only [List.append_assoc] at h
-  rw [List.prefix_append_right_inj] at h
-  exact frames_next hL hbs (by simpa only [List.append_assoc] using h)
 
 end Perennial.rabia.model
