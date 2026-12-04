@@ -82,8 +82,10 @@ theorem mvcc.hashStorage.HashByRev.wp_proof
       wp_for_post
       iapply HΦ
       iframe Hhm
-      iunfold mvcc.storeReaderC
-      iframe
+      isplitl
+      · iunfold mvcc.storeReaderC
+        iframe
+      · iunfold mvcc.hashErrOk; ileft; ipureintro; rfl
     · wp_for_post
       iframe
       iexists (j + 1), x
@@ -101,11 +103,12 @@ theorem mvcc.hashStorage.HashByRev.wp_proof
       iframe
       ipureintro; exact Hlen
     (try wp_auto)
-    wp_apply (hHBR s γ rev) $$ [$Hrd] as %h %cur %err Hrd
+    wp_apply (hHBR s γ rev) $$ [$Hrd] as %h %cur %err ⟨Hrd, #Herr⟩
     · iframe #
     (try wp_auto)
     iapply HΦ
     iframe
+    iexact Herr
 
 end proof
 
