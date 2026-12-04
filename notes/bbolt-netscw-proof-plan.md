@@ -5,8 +5,9 @@ definitions in `Proof/.../examples/bbolt/netscw/TopLevelDefs.lean`; program `exa
 `bbolt-scw/2026-12-03` at `e8035a75f1`). No proof is written yet. The plan follows the `dsverify` skill's spec-first phases
 (`SPEC-FIRST.md`): decisions, then spikes on the riskiest steps, then the interface, review, freeze, and the proofs.
 
-**Summary.** The statement **cannot be proved as it stands**. Two findings make it false in the model (§1: F1, F2), and F1
-is probably false of real bbolt too. Each needs a decision before the interface is drafted. bbolt's proved API covers the
+**Summary.** The statement **cannot be proved as it stands**. Two findings make it false in the model (§1: F1, F2). F1 is a
+real bbolt bug, reproduced on ext4 with real power losses (2026-12-04). F2 is not a bug on configuration C (measured):
+the model is more conservative than ext4. Each needs a decision before the interface is drafted. bbolt's proved API covers the
 server only in part (§3). Its data model has top-level buckets only, while netscw nests buckets up to depth 3. That one gap,
 lifting bbolt's 190k-line proof to nested buckets, would more than double the cost. The recommended route is in stages:
 netscw over top-level buckets first, then nested buckets as bbolt's stage S3. Estimates are in §6, questions for
@@ -14,15 +15,30 @@ Upamanyu in §8.
 
 ## 1. Findings that block the statement as written
 
-**F1: a reader can see a commit that a power loss then undoes** (`nonissues/bbolt-reader-sees-unsynced-commit.md`,
-`blocks-proof: yes`). `Tx.writeMeta` releases `metalock` after the meta page's `writeAt` and before its `fdatasync`. A
+**F1: a reader can see a commit that a power loss then undoes** (`issues/bbolt-reader-sees-unsynced-commit.md`,
+`blocks-proof: yes`; reproduced 2026-12-04, below). `Tx.writeMeta` releases `metalock` after the meta page's `writeAt` and before its `fdatasync`. A
 `View` that begins in that window reads the new commit and its answer reaches the checker. A power loss before the
 `fdatasync` then brings the file back at the previous meta page. The writer `W` has an unknown outcome (pending), the known
 `View` saw `W`'s value, and the next audit does not see it. No linearization exists, so `Check` panics. The model allows
 this execution: `OsCrash` loses unsynced bytes, and `BoltCrashDb` only rules out a torn meta page. bbolt's frozen specs
 allow it too: `Tx.Commit.spec` fires its update at the meta write, and `boltCrashRec` falls back to `Dl` until the commit
-is synced. The netscw tests do not catch it: the window is a few milliseconds, and `notes/robustness.md` says the
-harness's power losses are often ineffective. **Fix options** (Q1):
+is synced. The netscw tests did not catch it: the window is a few milliseconds, and until `robust-powerloss/2026-12-03`
+the harness's power losses were ineffective (`notes/robustness.md`).
+
+**Reproduced** (2026-12-04, `TestReaderSeesUnsyncedCommit`, `issues/bbolt-reader-sees-unsynced-commit/`): a child process
+commits `k = 1, 2, ...` and runs `View`s, reporting each new value over a pipe to the test process; the test cuts power
+(dm-flakey drops writes, as the fixed harness does), kills the child, remounts, reopens and reads `k`. Results:
+- no widening, random cuts: 0 lost reads in 100 trials, although 67 of them held a value read before its `Update`
+  returned. dm-flakey cannot drop a write already submitted (`dmsetup suspend` waits for it), so this harness cannot cut
+  inside a fast disk's sync;
+- a slow disk (dm-delay on every write, bbolt unmodified): 19/100 at 5 ms, 23/100 at 20 ms (random cuts); 20/20 at
+  100 ms (cut at the first report); 10/10 on upstream `main` (`d0fa177`) and 10/10 on v1.5.0;
+- bbolt's own failpoint `beforeSyncMetaPage` at `sleep(3000)` (`make gofail-enable` in a copy of the fork): 5/5.
+
+No trial lost an acknowledged commit; every reopened database passed `Tx.Check`. Still on upstream `main`
+(`tx.go:606-615`). Not reported upstream (no matching issue; #1335 is a related but different bug).
+
+**Fix options** (Q1):
 - (a, recommended) the server makes a read-only transaction's view durable before answering it, in `serve` after `View`
   and in `serveSession` at a read-only session's end. Either `db.Sync()` (a new crash-mode `DB.Sync` spec: an
   `fdatasync` after the reader's `Begin` syncs the version it saw, because that meta write is no longer in flight), or a
@@ -37,12 +53,17 @@ harness's power losses are often ineffective. **Fix options** (Q1):
 `d.dir`. In the file extension, `Fsync` of a file "commits no name" (`GooseLang/Ext/Fs/Impl.lean`, `"Fsync"`). So after
 the first boot's acknowledged commits, a crash may leave no `db` at all. The next boot then creates an empty database, the
 audit reads `∅`, and the checker panics. On configuration C (ext4) a file's `fdatasync` commits the journal transaction
-that created it, so this is a gap in the model, not a bug of C. **Fix options** (Q2):
-- (a, recommended) the server creates `d.dir/db` (`os.OpenFile(O_CREATE)`), `fsync`s `d.dir`, and only then calls
+that created it, so this is a gap in the model, not a bug of C. **Measured** (2026-12-04, `TestNewFileNameSurvivesPowerLoss`,
+`nonissues/bbolt-create-dir-not-synced/`): after `bolt.Open` and one `Update`, power cut at once, directory never synced,
+the file and the commit survived 100/100 (after `Open` alone, the file 100/100); a plain unsynced file (the control) was
+gone 100/100. So F2 is the model's conservativeness, not a bbolt bug on C. **Fix options** (Q2):
+- (a) the server creates `d.dir/db` (`os.OpenFile(O_CREATE)`), `fsync`s `d.dir`, and only then calls
   `bolt.Open`, which initializes an empty file. This is the user-side fix the nonissue names. It needs `os` specs over
   `fsExt` that the WAL proof already has.
 - (b) a trusted change to `fsExt`: a successful `fsync`/`fdatasync` of a regular file commits its own creation (ext4's
-  behavior, to be measured on C with its semantics example). It costs no program change but adds trust.
+  behavior, measured above; it needs its semantics example in `examples/osfs/semantics/`). It costs no program change and
+  makes the model match C, but adds trust. With the measurement, either is defensible: (a) adds no trust, (b) keeps the
+  approved program.
 
 ## 2. The proof's shape
 
@@ -202,10 +223,7 @@ templates above.
 
 Spike in this order. Each spike is timeboxed and ends in a written result in this file.
 
-1. **F1 in Go** (half a session). A crash-recorder test, after `issues/bbolt-open-unsynced-meta-kill-then-power-loss`'s
-   `crashsim`: a reader that begins between `writeMeta`'s `writeAt` and its `fdatasync`, then a power-loss image without
-   the meta. Expected result: the reader saw data that the reopened database lacks. With a failing test the finding moves
-   to `issues/` (if it reaches the bug the way a documented user does) or stays a nonissue, and Q1 is decided on it.
+1. **F1 in Go**: done (2026-12-04), reproduced (§1); F2 measured, not a bug on C (§1).
 2. **The pure linearization theorem** (§2.3; one session). The flat history with infinite returns, durable-length bounds,
    read tie-breaking, rounds with pending carry-over, and a crash truncation, in pure Lean with no Iris. If it does not go
    through, the invariant is wrong. Cheap, and everything rests on it.
@@ -284,8 +302,8 @@ The ranges are wide because the bbolt-side items (B5, B7, B8) depend on what the
    (recommended for readability; a new crash-mode `DB.Sync` spec) or a `Begin(true)`/`Rollback` barrier (cheaper to prove
    from existing internals)? The statement's text would not change; the header would say the server syncs before
    answering a read.
-2. **F2** (§1): the program fix (the server creates `db` and syncs `d.dir` before `Open`; recommended, no added trust) or
-   a trusted `fsExt` change (a file's `fsync` commits its creation, as ext4 does)?
+2. **F2** (§1; measured: ext4 keeps the name, 100/100): the program fix (the server creates `db` and syncs `d.dir` before
+   `Open`; no added trust) or a trusted `fsExt` change matching C (a file's `fsync` commits its creation)?
 3. **Nested buckets**: route B first (restrict `randomOp` to key operations in top-level buckets and bucket operations at
    the root, prove netscw over bbolt's current model, then widen the workload once bbolt's S3 lands), or route A (S3 first,
    the approved workload unchanged)? Route B changes the approved program and statement header; route A roughly doubles

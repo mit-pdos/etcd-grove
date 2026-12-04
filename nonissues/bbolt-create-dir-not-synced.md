@@ -1,6 +1,6 @@
 ---
 upstream: none
-checked: 2026-11-09
+checked: 2026-12-04
 links: []
 blocks-proof: no
 ---
@@ -41,3 +41,19 @@ takes it, `named = true`; A11-provability F1, `notes/specs-only/verify/repair-bb
 A fix in bbolt would be an `fsync` of the parent directory after `Open` creates the file (or
 after `init` lays it out), as etcd's WAL does for its own files (`fileutil.Fsync` of the
 directory in `wal.Create`).
+
+**Measured on configuration C** (2026-12-04, `TestNewFileNameSurvivesPowerLoss` in
+[`bbolt-create-dir-not-synced/name_test.go`](bbolt-create-dir-not-synced/name_test.go), a module of
+its own at the goosed fork `upamanyus/bbolt@c7bf5a9`, go1.27.3, Linux 7.0, run as root): ext4 with
+mkfs's and mount's defaults on dm-flakey over a loop device; a fresh directory made durable, a child
+process creates `dir/db` by `bolt.Open` (default options) and commits one `Update`, then the power is
+cut at once (dm-flakey drops every later write, the child is killed, the filesystem unmounted and
+remounted), and the directory is never synced. The file and its commit survived in **100 of 100**
+trials (`BOLTNAME_MODE=commit`); after `Open` alone the file survived in 100 of 100 (`open`); the
+control, a plain file written with no sync at all, was gone in 100 of 100 (`unsynced`), so the power
+loss is real. ext4's `fdatasync` of the new file commits the journal transaction that created its
+name, as the paragraph above says: on C this is not a bug. It is a gap between C and the Linux file
+extension's model, whose `Fsync` of a file "commits no name" (`GooseLang/Ext/Fs/Impl.lean`): the
+model is more conservative than C here, which makes `netscw_robust` unprovable over the model
+without either the program syncing the directory itself or the extension modelling ext4's behavior
+(`notes/bbolt-netscw-proof-plan.md`, F2).
