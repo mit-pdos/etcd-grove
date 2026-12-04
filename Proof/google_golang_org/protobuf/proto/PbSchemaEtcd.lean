@@ -264,6 +264,11 @@ def EtcdPb.authRoleRevokePermissionRespSchema : FieldSchema := [(1, [2])]
 etcdserverpb.ResponseHeader). -/
 def EtcdPb.leaseCheckpointRespSchema : FieldSchema := [(1, [2])]
 
+/-- `etcdserverpb.LeaseTimeToLiveResponse` (`rpc.proto`, proto3): 1 `header` (optional
+etcdserverpb.ResponseHeader), 2 `ID` (optional int64), 3 `TTL` (optional int64), 4 `grantedTTL`
+(optional int64), 5 `keys` (repeated bytes). -/
+def EtcdPb.leaseTTLRespSchema : FieldSchema := [(1, [2]), (2, [0]), (3, [0]), (4, [0]), (5, [2])]
+
 -- END etc/gen-pbschema.py
 
 end EtcdGrove

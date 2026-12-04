@@ -14489,3 +14489,30 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   (`raft_kvwitness_porcupine_safe`) is unchanged. `raftpb.MarshalConfChange.wp_proof` no longer takes
   `proto.MarshalConfChangeV2.spec` (nor `ConfChangeV2.AsV1`/`AsV2`'s), and the axiom is deleted.
 - **Decision.** Coordinator-E, #37 7388769097, option (b) (context 7388654286). One axiom fewer; none added.
+## 2026-12-04: two of `bootstrap`'s pending fresh-path leaves are false as stated (#85, helper of the #85 lead)
+
+- **Spec.** `membership.RaftCluster.MemberIDs.specMem` and `zap.Logger.Named.spec` (pending hypotheses of the server
+  `Link`'s `links_pending`, used by `bootstrapRaft` and `raftConfig`; no proof, no axiom).
+- **Defect.** (1) `MemberIDs` collects each member's `m.ID` (`membership/cluster.go`), not the map key; nothing in
+  `isRaftCluster`/`clusterMem` equates them, so the post's "the keys, strictly ordered" does not follow. (2) `Named`
+  clones the whole `Logger` struct, but `zapLoggerOk` (`zap.nopLogger`) covers 7 of its 10 fields (`errorOutput`,
+  `addStack`, `callerSkip` missing), so the clone's `zapLoggerOk` is unprovable.
+- **Evidence.** The proof attempts on `i85-bootleaves/2026-12-04` (stopped at those points).
+- **Proposed change.** (1) `MemberIDs.specMem` takes `membership.memIdsOk mem` (every entry's `ID` is its key), which
+  `bootstrapRaft` discharges from `memMap_some` (`BootParts.lean`). (2) `nopLogger` gains the three fields: it is
+  reached from axioms' statements (`zapLoggerOk`), so it is trusted text: to coordinator-E.
+- **Decision.** Pending (#85 lead).
+## 2026-12-04: `PeerServe_dist` (and the restated `NewPeerHandler_dist`) excludes promotion (#85)
+
+- **Spec.** `etcd_dist.PeerServe_dist.spec` (axiom), and #84's restated `NewPeerHandler_dist.spec`.
+- **Defect.** A `POST /members/promote/<voter id>` (reachable through the names-only `RenewHTTP`/`promoteHTTPOk`, any
+  URL) makes the leader's `configure` commit a conf change at id `reqIDGen.Next() ≠ 0` with a registered waiter; the
+  KV invariant (`kvWork` → `entryShape`; `entryWaitOk`) keeps conf changes at id `0` with no waiter. So the axiom's
+  triple, which holds that invariant, is false of a run serving such a request.
+- **Evidence.** `notes/axiom-review/peerserve-promote-confid.md`; `server.go:1794-1795`; `WorkloadDefs.lean:357-360`;
+  `InvRequest.lean:2737`.
+- **Proposed change.** Option 2: the two axioms cover only deployments that send no promote request (`POST
+  /members/promote/…`, gRPC `MemberPromote`); the names-only promote client takes the target's protocol or is
+  excluded; docstrings and `audit.md` corrected now; M7 (`notes/membership-plan.md`) stays the route to covering it.
+- **Decision.** Upamanyu via coordinator-E, #85 7398355843 (option 2 + 3). Docstring and audit row: this branch; the
+  statement restatement: #84's dist step (`s4a-peer`); #85 drops the promote handler from its scope.
