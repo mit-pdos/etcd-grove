@@ -4,7 +4,37 @@ Agent B4-1 of etcd-grove-03. Branch `etcd-crash-b4/2026-12-04` (off GitHub lean 
 Go read at the etcd pin of `etc/goose.py` (`d60ae0595`, clone `/shared/tmp/b4go/etcd`); paths below are under its
 `server/`. `P/` = `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/`.
 
-## START HERE (S12, agent B4-S12, 2026-12-04; S11 below, §12 S12's hard stop, §11 S11's)
+## START HERE (S13, agent B4-S13, 2026-12-04; S12 below)
+
+- **§12 decided: (a)** (keep `BootLeftS`'s settled copies; trusted text unchanged; recorded in §12).
+- **Full build of aef27766ba green** on fk-lean1 (68797 jobs, report 20261204-131318-1435749). Checks at aef27766ba: `tcb-report --check` 331/0/74 matches; `tier-check --check` ok (204 known); `dist-axiom-diff --check` ok.
+- **Task 2 (`e = false` db row), started before the coordinator's stop, UNBUILT:** de47eb3049 adds
+  `etcdserver/DbKeep.lean` (defs tier, imported by nothing yet): `dbGoodI blank f` (a crash candidate is `initLeft`
+  while `blank = false`, or a `boltImage` at ∅/meta-only, any D if `blank`, with `boltImageRcpt`), `dbStOk` (□ every
+  `FileCrashedR` candidate of the `CState` is `dbGoodI`), `dbTie js hs n s` (at every K over `hs`'s entries below
+  `n`, `db` naming a file means it is `sIno s`), `dbKeepF js hs n blank` (`ghostVar γk ½ s ∗ invResS s ∗ dbStOk ∗
+  dbTie ∗ (thread half ∗ thrResS ∨ True)`), `dbKeepF_alloc` (from `dbLeft` at a settled claim, via
+  `csStartRes_split`, `durSt_crashed` = `fileCrashed_dur` through `RunsSub`) and `dbKeepF_crash` (`metaRes_take` →
+  `osFileStart` → `dbLeft i blank` at L'; receipt by `boltImageRcpt_gen`). First step: build target
+  `Proof.go_etcd_io.etcd.server.v3.etcdserver.DbKeep` and fix it. If it can't be made to build, revert it.
+- **Design choices for the row (to review):** keyed by the claim `(js, hs)`, not a path, so `csInv`'s `FileAt`
+  root restriction does not apply (`member/snap` is not a root; no change to Proof/os). The ghost-name tie: the
+  callee cannot share the row's existential `γk`, so the row holds the thread's half too (`∨ True` once it is lent
+  out), and the callee takes it the first time it opens the slot. Wiring, not done: `dataKeepF` gains `e` and holds
+  `dbKeepF js hs n blank` when `ms` has `js` and `e = false`. The callee's `dataLeftK`/`memberLeftK` then need a
+  `snapLeftK` without `dbLeft`'s resources: a change to `wal.bootResLeftK` (Spec, the pre of `hNS`), so a packet §3
+  entry. `dataLeft0_splitK` becomes `|==>` (it calls `dbKeepF_alloc`).
+- **F0 (task 3), not started.** Pieces: the WAL half (`walInv_crash`, `walAbsent_crash_keep`,
+  `walDiskAt_crash_blank_keep`, a crash lemma for `walHistH h [] true` from `walHistH_crash`); the data half
+  (`crashRest_region'` on `dataKeepF`'s halves → `dataLeftH` gives the names; `.touch` from `fileStart`, as
+  `trFile`; db at e=false from `dbKeepF_crash`, at e=true from `fileHoldsMDur_crash`/T10); `namesOf_nil_settled`
+  for the new settled claims; then `memberFirstL`'s rebuild (§8's table). Open point: the inode list `D` of
+  `crashRest` (db's inode must be taken before the others, or be shown distinct from them).
+- A's hypotheses unchanged: `hF0`, `hR`, `hNS`, `hServe`, `hCrashC`.
+- On fk-lean1 a `lean --server` (a `lean-check` of `MemberSlotAlloc` in our worktree, left by an earlier session)
+  was still running: stop it with `etc/lean-check.py --stop` in `~/grove/wt-etcd-crash-b4-2026-12-04`.
+
+### S12 (S12, agent B4-S12, 2026-12-04)
 
 - **Hard stop (§12), nothing in Lean changed.** Option 2 (narrow only `wal.bootResLeftD`'s parts) is false in Lean at
   step 2: `wal.bootRes_bootResLeftD` has a user the plan missed, `etcd_dist.bootstrapContract_of_specDist`
