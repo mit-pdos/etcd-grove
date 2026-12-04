@@ -14508,6 +14508,74 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   (`raft_kvwitness_porcupine_safe`) is unchanged. `raftpb.MarshalConfChange.wp_proof` no longer takes
   `proto.MarshalConfChangeV2.spec` (nor `ConfChangeV2.AsV1`/`AsV2`'s), and the axiom is deleted.
 - **Decision.** Coordinator-E, #37 7388769097, option (b) (context 7388654286). One axiom fewer; none added.
+
+## 2026-12-03: `RangeResponse`/`PutResponse`/`DeleteRangeResponse`'s `PbModelDecode` and `PbModelDecodeField` at every depth (#37 S4.3 batch E, helper pb37-h-s43e3)
+
+- **Spec.** `Spec/go_etcd_io/etcd/api/v3/etcdserverpb/{RangeResponse,PutResponse,DeleteRangeResponse}__PbModelDecode.lean`
+  and `…__PbModelDecodeField.lean`.
+- **Defect.** Too weak for their new caller: each premised `2 ≤ uint.nat depth` (their sub-messages, a
+  `ResponseHeader` and `KeyValue`s, decoded at `depth - 1`, which fails at 0), which `proto.Unmarshal` (depth 10000)
+  meets but `ResponseOp.PbModelDecodeField` does not: it decodes its member at `depth - 1`, any depth down to 0 (Go's
+  recursion limit, 10000 nested transactions). The request side's leaves (`RangeRequest`, ...) have no sub-message
+  and were stated at every depth from the start.
+- **Evidence.** The generated code (`PbModelDecodeField`: `m.Header.PbModelDecode(v, depth-1)`, `e.PbModelDecode(v,
+  depth-1)`; `PbModelDecode`: `false` at depth 0); `ResponseOp.PbModelDecodeField` calls
+  `m.Response.(*ResponseOp_ResponseRange).ResponseRange.PbModelDecode(v, depth-1)`.
+- **Change.** The premise dropped; the post is the depth-indexed decoder (`rangeRespDecodeD (uint.nat depth) c bs`:
+  `none` at 0, a sub-message's record failing at 1, `rangeRespDecodeInto` from 2 on, `rangeRespDecodeD_succ_succ`),
+  `PbModelDecodeField`'s at `1 ≤ uint.nat depth` the step at `depth - 1` (`rangeRespStepD`; `rangeRespStepD_succ`:
+  the old `rangeRespStep` from depth 2 on); likewise `putResp*`, `delRangeResp*`. It implies the old spec at depth ≥
+  2; the callers (`PbModelUnmarshal`'s proofs, at 10000) rewrite by `…DecodeD_succ_succ`. Proof-internal: no trusted
+  text, no axiom, `sorry` or premise of a top-level statement.
+- **Decision.** pb37 lead: proof-internal, no trusted text (brief `brief-s43e3.md`, item 1).
+## 2026-12-04: `raftProto.resp` gains a `/members` clause; `mux_handlerOk_spec` states the mux's real bodies; `NewPeerHandler_dist` restated with a `handlerOk` post, `PeerServe_dist` a theorem (#84 track A, O-2)
+
+- **Spec.** `Proof/go_etcd_io/etcd/server/v3/etcdserver/api/rafthttp/Stream.lean`: `raftProto.resp`;
+  `Proof/net/http/Boundary.lean`: `mux_handlerOk_spec` (the axiom `http.mux_handlerOk_ok`);
+  `Spec/.../examples/etcd/dist/NewPeerHandlerDist.lean` (`NewPeerHandler_dist.specH`, new) and
+  `Spec/.../examples/etcd/dist/PeerServeDist.lean` (`PeerServe_dist.specG`, new, proved by `PeerServe_dist.wp_proofG`).
+- **Defect.** `bootstrap`'s `getClusterFromRemotePeers` ignores the status of a peer's `GET /members` answer and crashes on a
+  `null` member (`nonissues/etcd-bootstrap-members-null-panic.md`); `raftProto` admitted any bytes at any non-`200`, so once
+  the peer address's protocol is `raftProto` (not the opaque `httpPeerSvc`) no `bootstrap` statement over it is true (a
+  `404` with `[null]`). `mux_handlerOk_spec` asked the protocol to admit the mux's `404`/`307` at every body, which a
+  protocol constraining a path's bodies cannot meet. `NewPeerHandler_dist`'s post (`peerHandlerOf`, opaque) said nothing.
+- **Evidence.** The plan's §1.8 and the review's `null404` test (`notes/net-http-multimachine-axioms.md`, plan84 branch);
+  Go's `NotFound`/`Redirect` bodies, `examples/premisefix/httpmux` `TestMuxBodies` (passes, go1.27.3).
+- **Change.** `raftProto.resp`'s pure conjunct gains `R.meth = GET ∧ R.path = membersPath ∧ st ∉ http.srvStatuses →
+  membersBodyOk w`, `membersBodyOk` a definition (not a JSON array whose top-level elements include `null`, lexically,
+  over the JSON model's whitespace `JsonScan.spB`); client law `raftProto_resp_members`. `mux_handlerOk_spec`'s obligation
+  is `(w = notFoundBody → resp 404 w) ∗ (muxRedirBody w → resp 307 w)` (was: both at every `w`; weaker in what it asks of
+  the protocol, so a stronger axiom, true of Go by the test). `raftProto_resp_of` takes `R.path ≠ membersPath` (the raft
+  handlers' paths); the transport mux's `404`/`307` are proved by `membersBodyOk_notFound`/`membersBodyOk_redir`.
+  `NewPeerHandler_dist.specH`: post `http.handlerOk (raftHttpNet (netRh γn)) pa (peerReqRes γn τ) h` for `pa` the
+  member's directory entry (`peerReqRes`, `InvPeerHandler.lean`, = `srvServeRes` for now, #85 R1). `PeerServe_dist.specG`:
+  `httpProtoAtG pa (raftProto (netRh γn)) ∗ netListenerOpen pl pa ∗ handlerOk … ∗ slots`, proved from `http.Serve_ok`. The
+  old axioms (`NewPeerHandler_dist.spec`, `PeerServe_dist.spec`, over `httpPeerSvc`/`peerHandlerOf`) stay until track B's
+  start gives `httpProtoAtG` and a binder `γn`, when the callers switch and they (and `peerHandlerRaw`) go. Known gap of
+  `specH` (#85 7397578144): the promote handler's conf-change proposal is not admitted by the KV invariant.
+- **Decision.** Upamanyu, #84 7396694380 (O-2: a `/members` clause keyed on path and method, `membersBodyOk` a
+  definition; `NewPeerHandler_dist` with a `handlerOk` post; `PeerServe_dist` a theorem).
+## 2026-12-04: `NewServer.specG_dist` takes `specGAtA`'s network (a binder `γn`, `netHttpOk`), proved; `bootRTOk` over `raftProto`; `NewPeerHandler_dist.spec` is `specH` (#84 S4 track B)
+
+- **Spec.** `Spec/.../examples/etcd/dist/NewServerDist.lean` (`NewServer.specG_dist`; the same change in
+  `NewServerDistK.lean`, `NewServerCDist.lean`, `NewServerDistCanonical.lean`); `Proof/.../examples/etcd/dist/S5Interim.lean`
+  (`bootRTOk`, read by the axiom `bootstrap.wp_proof_dist`); `Spec/.../examples/etcd/dist/NewPeerHandlerDist.lean`
+  (`NewPeerHandler_dist.spec`); `Spec/.../examples/etcd/dist/PeerServeDist.lean` (`PeerServe_dist.spec` deleted).
+- **Defect.** `NewServer_dist` was an axiom restating `specGAtA` with the network replaced by the peer addresses' opaque
+  `httpAddrAt` (`httpPeerSvc`) and `noProxyEnv`, and `γn` the post's: nothing tied the addresses' protocols to raft's, so
+  no proof could give it. Likewise `bootRTOk` and `PeerServe_dist` rested on the opaque.
+- **Evidence.** `wp_NewServerGAtA : ∀ on cmp, NewServer.specGAtA on cmp` (linked, `etcdserver/Results.lean`) proves the
+  restated statement (`NewServer_dist.wp_proof`, from `hNS`); the start can set each peer address to `raftProto (netRh γn)`
+  (`http_set_proto`, #84 S3) with one registry for the cluster.
+- **Change.** `specG_dist`: binder `(γn : NetNames GF)` before `dir`; precondition `#Hnet ∷ netHttpOk γn id ∗ %Hγn ∷
+  ⌜γn.N = srvNet γ ∧ γn.dir = dir⌝` in place of `#Hpeers` (`□ ∀ pid a, … -∗ httpAddrAt γ pid a`) and `#Hnoproxy`; post
+  without `∃ γn` and its facts. `bootRTOk γ id dir`: `□ ∀ pid a, ⌜…⌝ -∗ ∃ γn, httpProtoAtG a (raftProto (netRh γn))`, then
+  `noProxyEnv` (was `httpAddrAt γ pid a`). `NewPeerHandler_dist.spec`: track A's `specH` text (a binder `pa`, the premise
+  `"http://" ++ pa ∈ γn.dir id`, post `http.handlerOk (raftHttpNet (netRh γn)) pa (peerReqRes γn τ) h`). Deleted:
+  `PeerServe_dist.spec` and its axiom (the members use `specG`/`wp_proofG`), `httpPeerSvc`, `httpAddrAt`, `http_addr_set`,
+  `peerHandlerRaw`, `peerHandlerOf`.
+- **Decision.** Upamanyu approved the axiom set (`notes/net-http-multimachine-axioms.md`, plan84 branch); coordinator-E's
+  #84 S4 brief (tracks A and B).
 ## 2026-12-04: two of `bootstrap`'s pending fresh-path leaves are false as stated (#85, helper of the #85 lead)
 
 - **Spec.** `membership.RaftCluster.MemberIDs.specMem` and `zap.Logger.Named.spec` (pending hypotheses of the server

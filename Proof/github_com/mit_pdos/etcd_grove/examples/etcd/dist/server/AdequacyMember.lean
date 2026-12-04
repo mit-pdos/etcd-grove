@@ -11,7 +11,8 @@ cluster's start (`memberShareD`, `MemberDefs.lean`) and its whole start, as putg
 deployment's literal (`wp_deploymentLit`), then `MainDeployment.wp_proof` with every callee plugged in: the
 proved ones (`MainDeploymentLogger`, `ConfigOf`, `MainLogger` and its leaves, `deployment`'s `wp_WellFormed`,
 `EtcdServer.wp_Start`, `ReadyNotify`, `net.Listen.wp_proofProto` over Net's `Listen`, `holdForever` over
-`time.Sleep`, `zap.NewNop`) and the interim trust-boundary axioms `NewServer_dist.wp_proof`,
+`time.Sleep`, `zap.NewNop`; `NewServer_dist.wp_proof`, a theorem since #84 S4, over `wp_NewServerGAtA`) and the interim
+trust-boundary axioms
 `NewPeerHandler_dist.wp_proof`, `PeerServe_dist.wp_proof`, `Serve_dist.wp_proof`, `bootstrap.wp_proof_dist`
 (and `os.Getenv.wp_proofEnv` until env80; `proto.wp_MarshalBootConfChange`, as putgetK's, is passed too, an
 axiom until 2026-12-03 and since a theorem over the protobuf model, #37 S3d). Each interim axiom enters
@@ -34,6 +35,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.inC
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.proxyEnvSet
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.holdForever
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.NewServerDist
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.Results
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.NewPeerHandlerDist
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.PeerServeDist
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.ServeDist
@@ -138,9 +140,9 @@ theorem member_boot_dist [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sem
       (MainDeploymentLogger.wp_proof wp_WellFormed ConfigOf.wp_proof
         (MainLogger.wp_proof (proxyEnvSet.wp_proof os.Getenv.wp_linked) inCluster.wp_proof
           (serverConfig.wp_proof etcdstart.features.wp_NewDefaultServerFeatureGate)
-          (fun on cmp => NewServer_dist.wp_proof on cmp) EtcdServer.wp_Start
+          (fun on cmp => NewServer_dist.wp_proof wp_NewServerGAtA on cmp) EtcdServer.wp_Start
           (net.Listen.wp_proofProto _root_.Perennial.net.Listen.wp_proof)
-          NewPeerHandler_dist.wp_proof PeerServe_dist.wp_proof EtcdServer.ReadyNotify.wp_proof
+          NewPeerHandler_dist.wp_proof PeerServe_dist.wp_proofG EtcdServer.ReadyNotify.wp_proof
           Serve_dist.wp_proof (holdForever.wp_proof time.Sleep.wp_proof)
           _root_.Perennial.EtcdGrove.proto.wp_MarshalBootConfChange
           (fun {_} {_} => _root_.Perennial.EtcdGrove.bootstrap.wp_proof_dist)

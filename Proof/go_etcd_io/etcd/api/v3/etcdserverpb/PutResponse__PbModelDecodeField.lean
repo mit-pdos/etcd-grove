@@ -1,7 +1,7 @@
 /-
 The proof of `Spec/go_etcd_io/etcd/api/v3/etcdserverpb/PutResponse__PbModelDecodeField.lean`: a known record's
 bytes decoded into the sub-message (allocated empty if nil) by its `PbModelDecode` at `depth - 1`
-(non-zero: `depth ≥ 2`); any other record skipped and kept, as `PutRequest`'s.
+(failing at depth 0: `d = 0`); any other record skipped and kept, as `PutRequest`'s.
 -/
 module
 
@@ -59,6 +59,8 @@ theorem PutResponse.PbModelDecodeField.wp_proof
     (wp_KvDecode : mvccpb.KeyValue.PbModelDecode.spec (GF := GF) (hG := hG)) :
     PutResponse.PbModelDecodeField.spec (GF := GF) (hG := hG) := by
   intro l c b dq bs num typ depth hnum htyp hdepth
+  obtain ⟨d, hdd⟩ : ∃ d, uint.nat depth - 1 = d := ⟨_, rfl⟩
+  rw [hdd]
   wp_start as ⟨Hst, Hb⟩
   iunfold putRespDecSt at Hst
   icases Hst with ⟨%sv, Hl, Hh, Hk, Hu, Hucap⟩
@@ -80,7 +82,7 @@ theorem PutResponse.PbModelDecodeField.wp_proof
        have hT' : T = 2 := by word
        subst hN' hT'
        try simp only [hw1, hw2]
-       rw [putRespStep_len c 1 (by decide)]
+       rw [putRespStepD_len d c 1 (by decide)]
        wp_apply wp_ConsumeBytes $$ [$Hb] as %s %n %ok Hr
        cases hrl : EtcdGrove.Wire.readLen bs with
        | none =>
@@ -101,7 +103,6 @@ theorem PutResponse.PbModelDecodeField.wp_proof
          simp only [hrl]
          icases Hr with ⟨%Hok, Hbody, Hw⟩
          obtain ⟨rfl, hn⟩ := Hok
-         have hdn : depth - W64 1 ≠ W64 0 := by intro e; word
          cases hch : c.header with
          | none =>
            simp only [optHdrDec]
@@ -122,8 +123,26 @@ theorem PutResponse.PbModelDecodeField.wp_proof
            try wp_auto
            wp_apply (wp_HdrDecode «$r0_ptr» hdrEmpty s dq body (depth - W64 1)) $$ [$Hcs $Hbody]
              as %ok2 ⟨Hbody, %c2, Hcs, %Hok2⟩
-           rw [ite_eq_right_of_eq_false _ _ (eq_false hdn)] at Hok2
            ihave Hb := Hw $$ Hbody
+           by_cases hz : d = 0
+           · subst hz
+             rw [ite_eq_left_of_eq_true _ _ (eq_true (show depth - W64 1 = W64 0 by word))] at Hok2
+             subst Hok2
+             rw [putRespApplyKD_zero c 1 (by decide) body]
+             wp_auto
+             iapply HΦ
+             iframe Hb
+             simp only [Option.map_none]
+             isplitr
+             · ipureintro; first | rfl | trivial
+             iexists { c with header := some c2 }
+             unfold putRespDecSt
+             iexists _
+             iframe Hl
+             simp only [optHdrDec]
+             iframe
+           rw [ite_eq_right_of_eq_false _ _ (eq_false (show depth - W64 1 ≠ W64 0 by intro e; word))] at Hok2
+           rw [putRespApplyKD_pos hz]
            simp only [putRespApplyK, hch, Option.getD_none]
            cases hd : hdrDecodeInto hdrEmpty body with
            | none =>
@@ -162,8 +181,26 @@ theorem PutResponse.PbModelDecodeField.wp_proof
            wp_auto
            wp_apply (wp_HdrDecode _ c0 s dq body (depth - W64 1)) $$ [$Hh $Hbody]
              as %ok2 ⟨Hbody, %c2, Hh, %Hok2⟩
-           rw [ite_eq_right_of_eq_false _ _ (eq_false hdn)] at Hok2
            ihave Hb := Hw $$ Hbody
+           by_cases hz : d = 0
+           · subst hz
+             rw [ite_eq_left_of_eq_true _ _ (eq_true (show depth - W64 1 = W64 0 by word))] at Hok2
+             subst Hok2
+             rw [putRespApplyKD_zero c 1 (by decide) body]
+             wp_auto
+             iapply HΦ
+             iframe Hb
+             simp only [Option.map_none]
+             isplitr
+             · ipureintro; first | rfl | trivial
+             iexists { c with header := some c2 }
+             unfold putRespDecSt
+             iexists sv
+             iframe Hl
+             simp only [optHdrDec]
+             iframe
+           rw [ite_eq_right_of_eq_false _ _ (eq_false (show depth - W64 1 ≠ W64 0 by intro e; word))] at Hok2
+           rw [putRespApplyKD_pos hz]
            simp only [putRespApplyK, hch, Option.getD_some]
            cases hd : hdrDecodeInto c0 body with
            | none =>
@@ -199,7 +236,7 @@ theorem PutResponse.PbModelDecodeField.wp_proof
        have hT' : T = 2 := by word
        subst hN' hT'
        try simp only [hw2, hw2]
-       rw [putRespStep_len c 2 (by decide)]
+       rw [putRespStepD_len d c 2 (by decide)]
        wp_apply wp_ConsumeBytes $$ [$Hb] as %s %n %ok Hr
        cases hrl : EtcdGrove.Wire.readLen bs with
        | none =>
@@ -220,7 +257,6 @@ theorem PutResponse.PbModelDecodeField.wp_proof
          simp only [hrl]
          icases Hr with ⟨%Hok, Hbody, Hw⟩
          obtain ⟨rfl, hn⟩ := Hok
-         have hdn : depth - W64 1 ≠ W64 0 := by intro e; word
          cases hch : c.prevKv with
          | none =>
            simp only [optKvDec]
@@ -245,8 +281,26 @@ theorem PutResponse.PbModelDecodeField.wp_proof
            try wp_auto
            wp_apply (wp_KvDecode «$r0_ptr» kvEmpty s dq body (depth - W64 1)) $$ [$Hcs $Hbody]
              as %ok2 ⟨Hbody, %c2, Hcs, %Hok2⟩
-           rw [ite_eq_right_of_eq_false _ _ (eq_false hdn)] at Hok2
            ihave Hb := Hw $$ Hbody
+           by_cases hz : d = 0
+           · subst hz
+             rw [ite_eq_left_of_eq_true _ _ (eq_true (show depth - W64 1 = W64 0 by word))] at Hok2
+             subst Hok2
+             rw [putRespApplyKD_zero c 2 (by decide) body]
+             wp_auto
+             iapply HΦ
+             iframe Hb
+             simp only [Option.map_none]
+             isplitr
+             · ipureintro; first | rfl | trivial
+             iexists { c with prevKv := some c2 }
+             unfold putRespDecSt
+             iexists _
+             iframe Hl
+             simp only [optKvDec]
+             iframe
+           rw [ite_eq_right_of_eq_false _ _ (eq_false (show depth - W64 1 ≠ W64 0 by intro e; word))] at Hok2
+           rw [putRespApplyKD_pos hz]
            simp only [putRespApplyK, hch, Option.getD_none]
            cases hd : kvDecodeInto kvEmpty body with
            | none =>
@@ -285,8 +339,26 @@ theorem PutResponse.PbModelDecodeField.wp_proof
            wp_auto
            wp_apply (wp_KvDecode _ c0 s dq body (depth - W64 1)) $$ [$Hk $Hbody]
              as %ok2 ⟨Hbody, %c2, Hk, %Hok2⟩
-           rw [ite_eq_right_of_eq_false _ _ (eq_false hdn)] at Hok2
            ihave Hb := Hw $$ Hbody
+           by_cases hz : d = 0
+           · subst hz
+             rw [ite_eq_left_of_eq_true _ _ (eq_true (show depth - W64 1 = W64 0 by word))] at Hok2
+             subst Hok2
+             rw [putRespApplyKD_zero c 2 (by decide) body]
+             wp_auto
+             iapply HΦ
+             iframe Hb
+             simp only [Option.map_none]
+             isplitr
+             · ipureintro; first | rfl | trivial
+             iexists { c with prevKv := some c2 }
+             unfold putRespDecSt
+             iexists sv
+             iframe Hl
+             simp only [optKvDec]
+             iframe
+           rw [ite_eq_right_of_eq_false _ _ (eq_false (show depth - W64 1 ≠ W64 0 by intro e; word))] at Hok2
+           rw [putRespApplyKD_pos hz]
            simp only [putRespApplyK, hch, Option.getD_some]
            cases hd : kvDecodeInto c0 body with
            | none =>
@@ -322,7 +394,7 @@ theorem PutResponse.PbModelDecodeField.wp_proof
          intro h
          rcases h with ⟨h1 | h1, h2⟩ <;> word
        wp_apply wp_SkipField $$ [$Hb] as %k %ok ⟨Hb, %Hr⟩
-       have hU := putRespStep_unknown c N T bs hnk
+       have hU := (putRespStepD_other d c N T bs (by omega)).trans (putRespStep_unknown c N T bs hnk)
        rw [hN, hT] at Hr
        cases hsk : EtcdGrove.Wire.skipE 10001 N T bs with
        | none =>
