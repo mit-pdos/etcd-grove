@@ -15674,3 +15674,36 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
     `peerNil := v.isNull` with `strsOf .null = some []`, `withAttrs` keeping both fields). No consumer reads the
     clause's conjuncts by position.
 - **Decision.** OK: coordinator-E, #50 7424510827 (posted #50 7423479027; landing first as a soundness fix, 7423521438).
+
+## 2026-12-04 — `http.ReadAll_spec` gives back the reader's state (#85 hashkv3, h21; decided, coordinator-E #85 7426055636)
+
+- **Spec** (trusted). `http.ReadAll_spec` (`Proof/net/http/Boundary.lean`; the axiom `http.ReadAll_ok`,
+  `Proof/net/http/Axioms.lean`). Users: `rafthttp.pipelineHandler.ServeHTTP` (drops the extra resource). SpecPlan:
+  unchanged.
+- **Defect.** Its post, `⌜err ≠ nil⌝ ∨ ⌜err = nil⌝ ∗ sl ↦* B`, consumes the reader's state `Src`. A handler that
+  reads its whole request body with `io.ReadAll(r.Body)` and closes it after (`defer r.Body.Close()`,
+  `hashKVHandler.ServeHTTP`, `corrupt.go`) no longer holds `bodyReader rd R _`, which `ReqBodyClose_spec` takes.
+  Perennial's proved `io.ReadAll.spec` gives the state back but needs `∀ r, S r ⊢ ⌜r.length < 2^60⌝`, which an
+  unbounded request body does not give.
+- **Evidence.** Go's `io.ReadAll` (go1.27.3 `io/io.go`) only calls `Read` until an error; the reader's state after it
+  is what its last `Read` left (a prefix of `B` read; all of `B` when it returns `nil`). Review
+  `notes/axiom-review/http-readall-src.md`; Go check `examples/premisefix/readallclose/` (a deferred
+  `r.Body.Close()` after a failed and after a full `io.ReadAll`, on a real server).
+- **Change (before → after).** Post: `⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ sl ↦* B` →
+  `(⌜err ≠ GoInterface.nil⌝ ∗ ∃ ys, Src ys) ∨ (⌜err = GoInterface.nil⌝ ∗ sl ↦* B ∗ Src B)`.
+- **Decision.** coordinator-E, #85 7426055636 (on the lead's relay of h21's proposal, `notes/json-codecs-85.md`).
+
+## 2026-12-04 — mvcc's hash storage: `hashStoreOk` gains a `HashByRev` clause; `HashByRev`'s error constrained (#85 hashkv3, h21; decided, coordinator-E #85 7426055636)
+
+- **Spec.** `hashStoreOk` (`Spec/go_etcd_io/etcd/server/v3/storage/mvcc/Api.lean`, what `KV.HashStorage.contract`
+  gives); `mvcc.hashStorage.HashByRev.spec`, `mvcc.store.hashByRev.spec` (unproved). SpecPlan: unchanged.
+- **Defect.** (1) `hashStoreOk h` says only that `h.Store` does not panic: a client of the API (the peer handler
+  `hashKVHandler`, `h.server.KV().HashStorage().HashByRev(rev)`) cannot call `HashByRev`. (2) Both `HashByRev` specs
+  leave the returned error unconstrained (any `GoInterface`), while the handler formats it (`err.Error()`,
+  `zap.Error(err)`): true of the code is that it is `nil`, `ErrCompacted` or `ErrFutureRev` (`hash.go`,
+  `kvstore.go`'s `hashByRev`/`unsafeHashByRev`).
+- **Evidence.** `server/storage/mvcc/hash.go:140-155` (`hashStorage.HashByRev`: a stored hash and `nil`, else
+  `s.store.hashByRev(rev)`), `kvstore.go`'s `hashByRev` (returns `ErrCompacted`, `ErrFutureRev` or `nil`).
+- **Change.** (2) each spec's post gains `⌜err = nil ∨ err = ErrCompacted's value ∨ err = ErrFutureRev's value⌝`
+  (stated over the package variables); (1) `hashStoreOk` gains a persistent `HashByRev` triple with that post.
+- **Decision.** coordinator-E, #85 7426055636 (proof-internal, the lead's item 2).
