@@ -111,7 +111,7 @@ theorem rafthttp.pipelineHandler.ServeHTTP.wp_proof
           as %lr #Hlr
         wp_apply hReadAll lr (http.bodyReader rd R) R.body _ $$ [$Hlr $Hbody] as %sl %err Hres
         · unfold http.ioEOF; iexact Heof
-        icases Hres with (%Herr | ⟨%Herr, Hsl⟩)
+        icases Hres with (⟨%Herr, -⟩ | ⟨%Herr, Hsl, -⟩)
         · -- the read failed: `400`
           cases err with
           | nil => exact absurd rfl Herr

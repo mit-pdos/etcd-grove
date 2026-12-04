@@ -1453,13 +1453,16 @@ instance prefixReaderOk_persistent (rd : GoInterface) (Src : List w8 → IProp G
   unfold prefixReaderOk; infer_instance
 
 /-- `io.ReadAll(rd)` of a reader of `B` (D38b: over any reader keeping the prefix contract, a
-request body's or a wrapper's): the whole of `B`, or an error. -/
+request body's or a wrapper's): the whole of `B`, or an error; either way the reader's state back, at
+`B` or at what its last `Read` left (#85 hashkv3, 2026-12-04, coordinator-E #85 7426055636: until then
+the state was consumed, so a handler could not close the body it read, `hashKVHandler`'s
+`defer r.Body.Close()`; `notes/axiom-review/http-readall-src.md`). -/
 def ReadAll_spec : Prop :=
   ∀ (rd : GoInterface) (Src : List w8 → IProp GF) (B : List w8) (e : GoInterface),
     ⊢ {{ prefixReaderOk rd Src B e ∗ Src [] ∗ ioEOF e }}
         (App (Val (@! _root_.Perennial.io.ReadAll)) (Val #rd))
       {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err);
-          ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ sl ↦* B }}
+          (⌜err ≠ GoInterface.nil⌝ ∗ ∃ ys, Src ys) ∨ (⌜err = GoInterface.nil⌝ ∗ sl ↦* B ∗ Src B) }}
 
 /-- `io.ReadFull(rd, p)` of a response body: `len(p)` bytes, still a prefix of what the handler
 wrote, or fewer and an error (2026-10-23, stage 5c: the bound stated, and the error's `Error()`
