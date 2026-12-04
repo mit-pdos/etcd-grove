@@ -137,6 +137,27 @@ TYPES_ETCD = [
     # (#37 S4.3 batch F, 2026-12-04) the lease HTTP handler's carriers (leasepb)
     ("leasepb.LeaseInternalRequest", "go.etcd.io/etcd/server/v3/lease/leasepb.LeaseInternalRequest", "EtcdPb.leaseInternalReqSchema"),
     ("leasepb.LeaseInternalResponse", "go.etcd.io/etcd/server/v3/lease/leasepb.LeaseInternalResponse", "EtcdPb.leaseInternalRespSchema"),
+    # (#37 S4.3 batch H, 2026-12-04) the remaining Auth and the Cluster (Member) types
+    ("etcdserverpb.AuthDisableRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.AuthDisableRequest", "EtcdPb.authDisableReqSchema"),
+    ("etcdserverpb.AuthStatusRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.AuthStatusRequest", "EtcdPb.authStatusReqSchema"),
+    ("etcdserverpb.AuthUserListRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.AuthUserListRequest", "EtcdPb.authUserListReqSchema"),
+    ("etcdserverpb.AuthRoleListRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.AuthRoleListRequest", "EtcdPb.authRoleListReqSchema"),
+    ("authpb.Permission", "go.etcd.io/etcd/api/v3/authpb.Permission", "EtcdPb.permSchema"),
+    ("etcdserverpb.MemberRemoveRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.MemberRemoveRequest", "EtcdPb.memberRemoveReqSchema"),
+    ("etcdserverpb.MemberPromoteRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.MemberPromoteRequest", "EtcdPb.memberPromoteReqSchema"),
+    ("etcdserverpb.MemberListRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.MemberListRequest", "EtcdPb.memberListReqSchema"),
+    ("etcdserverpb.AuthStatusResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.AuthStatusResponse", "EtcdPb.authStatusRespSchema"),
+    ("etcdserverpb.AuthUserGetResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.AuthUserGetResponse", "EtcdPb.authUserGetRespSchema"),
+    ("etcdserverpb.AuthUserListResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.AuthUserListResponse", "EtcdPb.authUserListRespSchema"),
+    ("etcdserverpb.AuthRoleListResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.AuthRoleListResponse", "EtcdPb.authRoleListRespSchema"),
+    ("etcdserverpb.Member", "go.etcd.io/etcd/api/v3/etcdserverpb.Member", "EtcdPb.memberSchema"),
+    ("etcdserverpb.MemberAddRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.MemberAddRequest", "EtcdPb.memberAddReqSchema"),
+    ("etcdserverpb.MemberUpdateRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.MemberUpdateRequest", "EtcdPb.memberUpdReqSchema"),
+    ("etcdserverpb.MemberRemoveResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.MemberRemoveResponse", "EtcdPb.memberRemoveRespSchema"),
+    ("etcdserverpb.MemberUpdateResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.MemberUpdateResponse", "EtcdPb.memberUpdRespSchema"),
+    ("etcdserverpb.MemberListResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.MemberListResponse", "EtcdPb.memberListRespSchema"),
+    ("etcdserverpb.MemberPromoteResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.MemberPromoteResponse", "EtcdPb.memberPromoteRespSchema"),
+    ("etcdserverpb.MemberAddResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.MemberAddResponse", "EtcdPb.memberAddRespSchema"),
 ]
 
 # (#37 S4.3, 2026-12-04) protobuf's own well-known `wrapperspb` types: their schemas only (as TYPES_ETCD's, no
