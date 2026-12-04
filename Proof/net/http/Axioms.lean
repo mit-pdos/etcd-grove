@@ -56,21 +56,29 @@ it, listened at `a` with `net.Listen` (`netAddrFree a`), set `a`'s net protocols
 protocols of the program's own at `a`). A raw program may still listen at `a` (`listen_au`) and accept and read
 connections to it, but its connections meet `a`'s protocols, the opaque `httpNetSrvP` and `httpNetCliP`: a raw
 acceptor or dialer at `a` can write nothing a client or server of `a` reads (only the empty write), and what a raw
-reader reads tells it nothing. -/
-axiom reserve (a : GoString) (P : Proto GF) (hP : P.srvOk) :
+reader reads tells it nothing.
+
+(renewhttp-fix, 2026-12-03) Of a protocol that admits etcd's names-only clients' requests (`Proto.namesOnlyOk`):
+`leasehttp.RenewHTTP`'s spec (and `promoteHTTPOk`'s, the bootstrap contracts') lets a program send its `POST` to any
+URL with no protocol fact of the host, and `Serve_ok` promises the handler of every request the address's `req`.
+Without it a server whose protocol excluded `RenewHTTP`'s request (a `POST` with only `Content-Type`) was proved not
+to panic on it, and it panics (`examples/axiomcx/renewhttpanyurl/`, `notes/axiom-review/renewhttp-anyurl.md`); and a
+`RenewHTTP` to a path the protocol streams (raft's `/raft/snapshot`) would have handed the handler a streamed body of
+the protocol's contract for a fixed body. -/
+axiom reserve (a : GoString) (P : Proto GF) (hP : P.srvOk) (hN : P.namesOnlyOk) :
   ⊢ httpAddrNet (hG := hG) a -∗ httpProtoFree (GF := GF) a ==∗ httpProtoAt a P ∗ httpProtoOwn a P
 
 /-- **Reservation of an address and its net protocols** (2026-11-24; a theorem over `reserve` and
 `httpAddrFree_set`): the right to listen at `a` and to fix its HTTP protocol give `a`'s protocol `P`, the right to
 listen at `a` reserved for HTTP (`httpAddrFree`, what `net.Listen.specHttp` takes) and the right to serve it with
-`P`. -/
-theorem reserveAddr (E : CoPset) (a : GoString) (P : Proto GF) (hP : P.srvOk) :
+`P`. (renewhttp-fix, 2026-12-03) Of a protocol `reserve` takes (`srvOk`, `namesOnlyOk`). -/
+theorem reserveAddr (E : CoPset) (a : GoString) (P : Proto GF) (hP : P.srvOk) (hN : P.namesOnlyOk) :
     ⊢ netAddrFree (hG := hG) a -∗ httpProtoFree (GF := GF) a ={E}=∗
       httpProtoAt a P ∗ httpAddrFree (hG := hG) a ∗ httpProtoOwn a P := by
   iintro Ha Hf
   imod httpAddrFree_set E a $$ Ha with Ha
   icases httpAddrFree_net a $$ Ha with ⟨Ha, #Hn⟩
-  imod reserve a P hP $$ Hn Hf with ⟨#Hat, Ho⟩
+  imod reserve a P hP hN $$ Hn Hf with ⟨#Hat, Ho⟩
   imodintro
   iframe Hat Ha Ho
 

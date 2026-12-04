@@ -69,8 +69,8 @@ def bootstrapAtR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : Boot
         (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
         ⌜EtcdVerifyOff (GF := GF)⌝ ∗
         bootCfgRO cfg U ∗ memStorRegAuth M ∗
-        -- (AR-10 graceful rows, option A, 2026-12-03) as `bootstrapRestartContract`'s
-        srvFilesCHA cfg.DataDir' id σ Hs D a ∗ (∃ qp, walAreaHeld a qp) ∗
+        -- (AR-10 graceful rows, option A, 2026-12-03; step 4, `srvFilesRTA`) as `bootstrapRestartContract`'s
+        srvFilesRTA cfg.DataDir' id σ Hs D a ∗ (∃ qp, walAreaHeld a qp) ∗
         -- (AR-10 graceful rows, 2026-12-03) the data and member directories, lent (`bootOkR`'s `HrDirs` gives them back)
         srvRestartDirs cfg.DataDir' ∗ threadTok }}
       (App (Val (@! bootstrap)) (Val #cfg))
@@ -97,7 +97,7 @@ def bootstrapAtR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : Boot
         (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
         ⌜EtcdVerifyOff (GF := GF)⌝ ∗
         bootCfgRO cfg U ∗ memStorRegAuth M ∗
-        srvFilesCHA cfg.DataDir' id σ Hs D a ∗ (∃ qp, walAreaHeld a qp) ∗
+        srvFilesRTA cfg.DataDir' id σ Hs D a ∗ (∃ qp, walAreaHeld a qp) ∗
         -- (AR-10 graceful rows, 2026-12-03) the data and member directories, lent (`bootOkR`'s `HrDirs` gives them back)
         srvRestartDirs cfg.DataDir' ∗
         storage.snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') j) Ds R' ∗ threadTok }}
@@ -177,11 +177,15 @@ theorem srvCrashImageAt_disk (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoS
     -- that the graceful image's cells (`memStorCells`) are the empty map's
     (hM : M = ∅) :
     srvRaftLogInv (GF := GF) ⟨γ, [], W64 0⟩ ∗ srvCrashImageAt (GF := GF) γ ρ id dd S σ i A D m M ∗
+      -- (AR-10 graceful rows, step 4, 2026-12-03) the crash image's files nothing purged, maybe torn (`srvFilesRTA`,
+      -- the graceful image's files row), which the crash image does not carry yet (etcd-grove-03's
+      -- `srvCrashRows_filesRT` supplies it once it does): the caller's
+      (∀ (Hs : WalHist) (a : WalA GF), srvFilesCHA dd id σ Hs D a -∗ |={E}=> srvFilesRTA dd id σ Hs D a) ∗
       -- (AR-10 graceful rows, 2026-12-03; coordinator-E #50 7392527396, 7392699907) the WAL area's share at
       -- the crash image's files' area, which the crash image does not carry yet (etcd-grove-03's
       -- `srvCrashRows_areaHeld` supplies it once it does): the caller's
-      (∀ (Hs : WalHist) (a : WalA GF), srvFilesCHA dd id σ Hs D a -∗
-        |={E}=> srvFilesCHA dd id σ Hs D a ∗ ∃ qp, walAreaHeld a qp) ∗
+      (∀ (Hs : WalHist) (a : WalA GF), srvFilesRTA dd id σ Hs D a -∗
+        |={E}=> srvFilesRTA dd id σ Hs D a ∗ ∃ qp, walAreaHeld a qp) ∗
       -- (AR-10 graceful rows, 2026-12-03; coordinator-E #50 7394149881) the data and member directories as a
       -- restart's `TouchDirAll`s take them, which the crash image does not carry yet either (etcd-grove-03's
       -- `srvCrashRows_restartDirs` supplies them once it does): the caller's
@@ -200,7 +204,7 @@ theorem srvCrashImageAt_disk (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoS
   obtain ⟨hc, hb, hbl⟩ := hg
   unfold srvCrashImageAt srvDiskImageAt wal.crashImageR snapRowB2
   iintro ⟨#Hsrl, ⟨Hvac, HrS, %Hρ, #HA, %Himp, Hmv, #Hpair, #Hconf, Hcrow, ⟨%Hw, #Hcert, Hl⟩, Hreg, Hfiles,
-    ⟨%γd, %γm, %c, %Hsl, Hrow, Hsdi, Hmn⟩⟩, Hsh, Hrd⟩
+    ⟨%γd, %γm, %c, %Hsl, Hrow, Hsdi, Hmn⟩⟩, Hrt, Hsh, Hrd⟩
   -- (T10s3b B8) the stored `confState` is the index's in both cases of `confRowW`: the configurations
   -- at `i` and `i + 1` are both the boot one
   ihave Hcs : |={E}=> ⌜∀ cs, v3ConfStateIs D cs → confStateIs cs m⌝ $$ [Hcrow]
@@ -227,8 +231,10 @@ theorem srvCrashImageAt_disk (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoS
   -- (AR-10 graceful rows) the files at their area, with the area's share (the premise's)
   icases Hfiles with ⟨%Hs, Hfch, #Hdg⟩
   icases (srvFilesCH_A dd id σ Hs D).1 $$ Hfch with ⟨%a, Hfa⟩
+  -- (AR-10 graceful rows, step 4) nothing purged (the premise's)
+  imod Hrt $$ %Hs %a Hfa with Hfa
   imod Hsh $$ %Hs %a Hfa with ⟨Hfa, Harea⟩
-  ihave Hfiles : iprop(∃ (Hs : WalHist) (a : WalA GF), srvFilesCHA dd id σ Hs D a ∗
+  ihave Hfiles : iprop(∃ (Hs : WalHist) (a : WalA GF), srvFilesRTA dd id σ Hs D a ∗
       (∃ qp, walAreaHeld a qp) ∗ walDanglingValid γ.cl (γ.snapLoc id) Hs) $$ [Hfa Harea]
   · iexists Hs, a; iframe Hfa Harea Hdg
   -- (AR-10 graceful rows) the data and member directories (the premise's)

@@ -160,26 +160,8 @@ def walFilesVS (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist) (
     ⌜walFilesFactsC id cid σ Hs d⌝ ∗
     (⌜snaps = walValidSnaps (d.H.map WalOpG.toM) d.cut⌝ ∨ WalFs.walTornI a.dir i))
 
-/-- **The pairs' newest is the files' newest, or torn.** -/
-theorem walFilesVS_snapT (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist)
-    (snaps : List (w64 × w64)) (s : w64 × w64) (hs : walNewestPair snaps = some s) :
-    walFilesVS a id cid σ Hs snaps ⊢ walFilesSnapT a id cid σ Hs s := by
-  unfold walFilesVS walFilesSnapT
-  iintro ⟨%i, %d, Hd, Hn, Hu, Hc, %hf, Hor⟩
-  iexists i, d
-  iframe Hd Hn Hu Hc
-  isplitr
-  · ipureintro; exact hf
-  icases Hor with (%he | #Ht)
-  · ileft; ipureintro; rw [← he, hs]
-  · iright; iexact Ht
-
-/-- **At `newestSnapshotEntry`'s position** (`recoverSnapshot`'s `walSnaps[idx]`, for at least one record). -/
-theorem walFilesVS_newestIdx (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist)
-    (snaps : List (w64 × w64)) (h : snaps ≠ []) :
-    walFilesVS a id cid σ Hs snaps ⊢
-      walFilesSnapT a id cid σ Hs (snaps.getD (newestSnapIdx snaps) (W64 0, W64 0)) :=
-  walFilesVS_snapT a id cid σ Hs snaps _ (newestSnapIdx_pair snaps h)
+-- (AR-10 graceful rows, 2026-12-03) `walFilesVS_snapT`, `walFilesVS_newestIdx` (unused) are gone: `walFilesSnapT`
+-- now says nothing is purged (`d.cut = 0`), which `walFilesVS` (from `walFilesC`) does not.
 
 theorem walFilesVS_walFilesC (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist)
     (snaps : List (w64 × w64)) :
@@ -200,7 +182,7 @@ theorem walFilesSnapT_walFilesC (a : WalA GF) (id cid : w64) (σ : StorContents)
   iexists i, d
   iframe Hd Hn Hu Hc
   ipureintro
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩ := hf
+  obtain ⟨⟨h1, h2, h3, h4, h5, h6, h7, h8⟩, -⟩ := hf
   exact ⟨h1, h2, h3, h4, h5, h6, h7, fun _ => h8⟩
 
 theorem walFilesTorn_walFilesC (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist) :
@@ -210,7 +192,7 @@ theorem walFilesTorn_walFilesC (a : WalA GF) (id cid : w64) (σ : StorContents) 
   iexists i, d
   iframe Hd Hn Hu Hc
   ipureintro
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩ := hf
+  obtain ⟨⟨h1, h2, h3, h4, h5, h6, h7, h8⟩, -⟩ := hf
   exact ⟨h1, h2, h3, h4, h5, h6, h7, fun _ => h8⟩
 
 -- `walFilesR` (a restart's files, nothing purged and not torn): moved to `OpenWalDefs.lean` (bootstrap restart
@@ -258,7 +240,7 @@ theorem walReopened_base (a : WalA GF) (inj : go.BasicIntoValInj) (id cid : w64)
     iframe H1 H2 H3 H4 H5 H6 H7 H8 H9
     ipureintro; exact hf
   · ipureintro
-    exact walFilesFacts_base_read hf.1 hf.2.2.2.2.2
+    exact walFilesFacts_base_read hf.1 hf.2.2.2.2.2.1
 
 /-- (bootstrap restart S6, 2026-12-03, P4: `notes/bootstrap-restart-s6.md`) **`bootstrapWALFromSnapshot` does not return
 at a pair other than `σ`'s base**: its post's `walReopened … s σr` (`openWALFromSnapshot`'s) gives `σ.base = s`

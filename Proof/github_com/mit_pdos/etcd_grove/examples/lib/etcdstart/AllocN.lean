@@ -67,7 +67,7 @@ theorem netHttp_reserveL (γn : NetNames GF) (As : List GoString) (hd0 : γn.dir
       iintro Hfs
       ihave Hfs := BigSepL.bigSepL_cons.1 $$ Hfs
       icases Hfs with ⟨⟨Ha, Hf⟩, Hfs⟩
-      imod (http.reserveAddr ⊤ a (raftProto (netRh γn)) (raftProto_srvOk _)) $$ Ha Hf with ⟨#Hat, Ha, Ho⟩
+      imod (http.reserveAddr ⊤ a (raftProto (netRh γn)) (raftProto_srvOk _) (raftProto_namesOnlyOk _)) $$ Ha Hf with ⟨#Hat, Ha, Ho⟩
       imod ih $$ Hfs with ⟨#Hats, Hos⟩
       imodintro
       isplitr [Ha Ho Hos]

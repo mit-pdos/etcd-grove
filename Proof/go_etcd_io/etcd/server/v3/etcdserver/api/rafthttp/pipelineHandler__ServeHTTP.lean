@@ -89,12 +89,12 @@ theorem rafthttp.pipelineHandler.ServeHTTP.wp_proof
     · iapply isPkgInit_access $$ Hpkg
     icases Hri with ⟨-, -, -, -, -, -, #HIV, #HCM, #HES, -, ⟨%vRB, #HRB, %HRBl⟩, ⟨%vRF, #HRF, %HRFl⟩, -, -⟩
     icases Hrv with (%Hrv | ⟨%e, %Hre, #He⟩)
-    · rcases Hrv with rfl | ⟨p, rfl⟩
+    · rcases Hrv with ⟨rfl, Hcid⟩ | ⟨p, rfl⟩
       · -- `nil`: `addRemoteFromRequest(h.tr, r)`, then the body, read whole
         wp_auto
         ihave #Hpr0 : pipeReq Rh R γk $$ []
         · iapply raftProto_req_pipe $$ Hreq
-          ipureintro; exact ⟨Hif, Hpath⟩
+          ipureintro; exact ⟨Hif, Hpath, clusterHdrOk_of_check Hview Hcid⟩
         iunfold pipeReq at Hpr0
         icases Hpr0 with ⟨%st0, %Hst0, -, -⟩
         wp_apply Haddr $$ [$HR0]
@@ -155,7 +155,7 @@ theorem rafthttp.pipelineHandler.ServeHTTP.wp_proof
           -- the protocol: a `POST` to `/raft` carries a message
           ihave #Hpr : pipeReq Rh R γk $$ []
           · iapply raftProto_req_pipe $$ Hreq
-            ipureintro; exact ⟨Hif, Hpath⟩
+            ipureintro; exact ⟨Hif, Hpath, clusterHdrOk_of_check Hview Hcid⟩
           iunfold pipeReq at Hpr
           icases Hpr with ⟨%st, %Hst, #HP, #Hdep⟩
           wp_auto
