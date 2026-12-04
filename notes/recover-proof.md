@@ -1204,10 +1204,10 @@ and the change lands with the proof. Applied in `bf9561111a`. The pre now has th
 discharged in `ApplyAllSnap` (both `hS` calls, from `Hcidf`), threaded through `applySnapshot.specSnapM` and the walk,
 and in `specFolded_shared` from the owned case's.
 
-**A third pre defect, applied, decision pending.** `Recover`'s pre did not take `isPkgInit schema`. `UnsafeLoad`
+**A third pre defect, applied; decision: OK, coordinator-E #50 7426569313, 2026-12-04.** `Recover`'s pre did not take `isPkgInit schema`. `UnsafeLoad`
 calls `schema.membershipBackend`'s three readers, whose specs need it. Ledger entry `42b0a2e244` ("PENDING
 (coordinator-E)"). It is applied in `bf9561111a` beside the cid, and the callers discharge it trivially (`iframe #`
-from the schema init they already hold). It needs coordinator-E's OK before landing.
+from the schema init they already hold).
 
 **The proofs** (one commit, `ed3f3838ea`):
 - `Spec/.../membership/RaftCluster__UnsafeLoad.lean` (new): the four loaded fields from the image: the version

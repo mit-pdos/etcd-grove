@@ -15722,7 +15722,7 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   fact from `InvApRes`'s `rcCidAddr` (no new predicate), and it lands together with `Recover.wp_proof` and the axiom's
   retirement.
 
-## 2026-12-04 — `RaftCluster.Recover.spec` takes `schema`'s package initialization (recover-proof; PENDING coordinator-E)
+## 2026-12-04 — `RaftCluster.Recover.spec` takes `schema`'s package initialization (recover-proof)
 
 - **Spec** (as the entry above). `membership.RaftCluster.Recover.spec` and `Recover.specFolded` (both cases).
 - **Defect.** Too weak a precondition: `UnsafeLoad`'s three reads are `schema.membershipBackend`'s methods, whose specs
@@ -15735,4 +15735,4 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Change.** The precondition gains `isPkgInit schema` (persistent) beside the two package facts, in `Recover.spec` and in
   `Recover.specFolded`'s common part. Discharged where the callers already have it (package `etcdserver` imports
   `schema`: `applySnapshot_walk`'s `Hschpkg`, `Finalize`'s `Hspkg`), framed by `iframe #`. No new predicate.
-- **Decision.** PENDING (coordinator-E): the proof (`Recover.wp_proof`) is written over it, in commits after this entry.
+- **Decision.** OK, coordinator-E #50 7426569313, 2026-12-04. The proof (`Recover.wp_proof`) is written over it, in commits after this entry.
