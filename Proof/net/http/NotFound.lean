@@ -25,8 +25,9 @@ variable [package_sem : _root_.Perennial.net.http.Assumptions]
 theorem http.NotFound.wp_proof (H : http.HttpNet GF) (hError : http.Error_spec H) :
     http.NotFound.spec H := by
   intro wr r a R γk
-  rw [show http.notFoundBody = (go!"404 page not found" ++ [W8 10] : List w8) from by
-    unfold http.notFoundBody; decide]
+  have hbody : http.notFoundBody = go!"404 page not found" ++ [W8 10] := by
+    unfold http.notFoundBody; rfl
+  rw [hbody]
   wp_start as ⟨Hw, #Hresp, Hhd⟩
   wp_auto
   wp_apply hError wr a R γk $$ [$Hw $Hhd] as Hw
