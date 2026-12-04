@@ -473,6 +473,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.jdec_S_s
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.jenc_ConfigChangeContext
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.jenc_Member
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.jenc_S_string
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.jsonSetErr
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.newClusterOpts
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.newMember
 public import Proof.google_golang_org.grpc.metadata.FromIncomingContext
@@ -962,9 +963,13 @@ theorem membership.ConfigChangeContext.wp_JSONModelMarshal :
     membership.ConfigChangeContext.JSONModelMarshal.spec (GF := GF) (hG := hG) :=
   membership.ConfigChangeContext.JSONModelMarshal.wp_proof membership.wp_jenc_ConfigChangeContext
 
+theorem membership.wp_jsonSetErr :
+    membership.jsonSetErr.spec (GF := GF) (hG := hG) :=
+  membership.jsonSetErr.wp_proof
+
 theorem membership.wp_jdec_S_string :
     membership.jdec_S_string.spec (GF := GF) (hG := hG) :=
-  membership.jdec_S_string.wp_proof _root_.Perennial.models_lab.jsoncodec.At.wp _root_.Perennial.models_lab.jsoncodec.Empty.wp _root_.Perennial.models_lab.jsoncodec.Next.wp _root_.Perennial.models_lab.jsoncodec.String.wp
+  membership.jdec_S_string.wp_proof _root_.Perennial.models_lab.jsoncodec.At.wp _root_.Perennial.models_lab.jsoncodec.Empty.wp _root_.Perennial.models_lab.jsoncodec.Next.wp _root_.Perennial.models_lab.jsoncodec.String.wp _root_.Perennial.models_lab.jsoncodec.ValueEnd.wp membership.wp_jsonSetErr
 
 theorem membership.wp_jdecMember_ConfigChangeContext :
     membership.jdecMember_ConfigChangeContext.spec (GF := GF) (hG := hG) :=
@@ -1876,11 +1881,11 @@ theorem membership.Member.wp_JSONModelScan :
 
 theorem membership.wp_jdecMember_Member :
     membership.jdecMember_Member.spec (GF := GF) (hG := hG) :=
-  membership.jdecMember_Member.wp_proof _root_.Perennial.models_lab.jsoncodec.Uint.wp _root_.Perennial.models_lab.jsoncodec.String.wp _root_.Perennial.models_lab.jsoncodec.Bool.wp membership.wp_jdec_S_string
+  membership.jdecMember_Member.wp_proof _root_.Perennial.models_lab.jsoncodec.Uint.wp _root_.Perennial.models_lab.jsoncodec.String.wp _root_.Perennial.models_lab.jsoncodec.Bool.wp _root_.Perennial.models_lab.jsoncodec.ValueEnd.wp _root_.Perennial.models_lab.jsoncodec.SkipSpace.wp _root_.Perennial.models_lab.jsoncodec.FoldEq.wp membership.wp_jsonSetErr membership.wp_jdec_S_string
 
 theorem membership.wp_jdec_Member :
     membership.jdec_Member.spec (GF := GF) (hG := hG) :=
-  membership.jdec_Member.wp_proof _root_.Perennial.models_lab.jsoncodec.At.wp _root_.Perennial.models_lab.jsoncodec.Empty.wp _root_.Perennial.models_lab.jsoncodec.Member.wp _root_.Perennial.models_lab.jsoncodec.Next.wp membership.wp_jdecMember_Member
+  membership.jdec_Member.wp_proof _root_.Perennial.models_lab.jsoncodec.At.wp _root_.Perennial.models_lab.jsoncodec.Empty.wp _root_.Perennial.models_lab.jsoncodec.Member.wp _root_.Perennial.models_lab.jsoncodec.Next.wp _root_.Perennial.models_lab.jsoncodec.ValueEnd.wp membership.wp_jsonSetErr membership.wp_jdecMember_Member
 
 theorem membership.Member.wp_JSONModelUnmarshal :
     membership.Member.JSONModelUnmarshal.spec (GF := GF) (hG := hG) :=

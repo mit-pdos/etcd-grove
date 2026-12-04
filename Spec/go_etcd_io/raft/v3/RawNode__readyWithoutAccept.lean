@@ -98,7 +98,9 @@ abbrev RawNode.readyWithoutAccept.spec : Prop :=
       -- prefix; until then as `ps`), with the scope kept
       "Hrn" ∷ (∃ s : NState, ownRawNodeReadyS γ rn id rs rd ce es ms false L s ∗
         rnScopeAt γ id sc rs s ∗
-        ⌜toRState rs r.fp s = r ∧ uint.nat s.logst.inprogress = ip + 1 ∧
+        -- (session bp6) at `r`'s ghost configuration (`toRState`'s fourth argument: the tracker's but
+        -- at a boot-pending node), the tracker's in the scope
+        ⌜toRState rs r.fp s r.cfg = r ∧ uint.nat s.logst.inprogress = ip + 1 ∧
           ms.filterMap (fun q => absMsgOf q.st) ≡ₚ s.outbox.filter (fun m => decide (m.dst ≠ id)) ∧
           (∀ q ∈ ms, q.st.msg.To' ≠ id) ∧
           -- (antithesis parity B1, group E's S4) the read states handed out the node's, and a
@@ -109,7 +111,7 @@ abbrev RawNode.readyWithoutAccept.spec : Prop :=
             -- (#33 S4, 2026-11-24) every message reads as a protocol message: of a type the model
             -- describes (no transfer request stepped in the scope, `NGhost.xs`: `XfOk`'s last clause)
             -- (antithesis parity B1, step C4) at transfer off
-            (md.transfer = false → ∀ q ∈ ms, (absMsgOf q.st).isSome))⌝ ∗
+            (md.transfer = false → ∀ q ∈ ms, (absMsgOf q.st).isSome) ∧ r.cfg = rs.cfg)⌝ ∗
         ∃ ss : Option (w64 × StateType), softStateIs rd.SoftState' ss ∗
           ⌜roleAfter rs.role ss = stateW64 s.role⌝) ∗
       "#Hce" ∷ entsRO rd.CommittedEntries' ce ∗

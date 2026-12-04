@@ -205,6 +205,50 @@ abbrev stepBundle_traced.onG (Path : RaftNames → List EntryM → NState → Me
         (fun s' => iprop(⌜OutTyStep s s'⌝ ∗ ∃ bt' : Bool, ⌜bt = true → bt' = true⌝ ∗
           trCapB s.gh.tr γ r id c bt' (fun C => SimIdle C s') (stepLastEv Λ)))
 
+/-- (2026-12-04, raft boot-pending route (A)) **`stepBundle_traced.on` with the configuration tie**
+(`GMode.Tie`, `raft.Step.spec`'s premise, until then `ownStepGhost`'s), on paths that read the names,
+the batch and the configuration: the premises of `stepBundle_traced.on`, the tie after the path. The
+paths whose ghost steps read the tie (a candidate's win, `ghost_stepWin_reg`; a leader's commit,
+`ghost_stepAppCommit`) are over it, and the node API's bundles (`stepBundle_traced.on_of_statement`). -/
+abbrev stepBundle_traced.onMT (Path : RaftNames → List EntryM → CfgM → NState → MessageM → Prop) : Prop :=
+  ∀ (γ : RaftNames) (md : GMode) (c : CfgM) (r : Loc) (id : w64) (s : NState) (m : MessageM)
+    (ents : List EntryM) (sn : Option SnapshotM) (ctx : List w8) (rs : List Loc) (γd : GName)
+    (Λ : Option TraceEv → Prop) (bt : Bool),
+  Path γ ents c s m →
+  md.Tie c s →
+  s.gh.tr = some γd →
+  s.prevote = false → s.cq = false → TrStepTy m.Type' → NStateWf s →
+  (m.Type' = MsgHup ∨ m.Type' = MsgBeat ∨ m.Type' = MsgProp → m.Term' = W64 0) →
+  (m.Type' = MsgHup → s.role ≠ .leader) →
+  (∀ ty, mtypeOf m.Type' = some ty → ty.traced = true → m.To' = id) →
+  uint.Z s.term + 1 < traceNumBound → uint.Z m.Term' < traceNumBound →
+  (∀ ty, mtypeOf m.Type' = some ty → MsgTrOk γ (absMsg ty m ents ctx)) →
+  receiptBound GF + γ.reBoot.length ≤ traceNumBound →
+  c.learners = ∅ → domSet s.progress ⊆ c.voters ∪ c.learners →
+  s.role ≠ .preCandidate → TrRecvShape m ents →
+  (m.Type' = MsgHeartbeat ∨ m.Type' = MsgApp → γ.reBoot ≠ []) →
+  (trCapB s.gh.tr γ r id c bt (fun C => SimIdle C s) Λ ∗
+      (recvTokOf γd m ents ctx ∗
+        □ (∀ ty : MsgType, ⌜mtypeOf m.Type' = some ty ∧ ty.traced = true⌝ -∗
+          isMessageC γ (absMsg ty m ents ctx))) ∗
+      TrNoSnap s.gh.tr s.logst : IProp GF) ⊢
+    |={⊤}=> ∃ R : StepG GF, R.G ∗ stepGates c r id s m ents sn ctx rs (ghostIn γ md c id s R) ∗
+      stepClose γ md c id m ents ctx s R
+        (fun s' => iprop(⌜OutTyStep s s'⌝ ∗ ∃ bt' : Bool, ⌜bt = true → bt' = true⌝ ∗
+          trCapB s.gh.tr γ r id c bt' (fun C => SimIdle C s') (stepLastEv Λ)))
+
+/-- `stepBundle_traced.onMT` on a path of the state and the message. -/
+abbrev stepBundle_traced.onT (Path : NState → MessageM → Prop) : Prop :=
+  stepBundle_traced.onMT (GF := GF) (hG := hG) (fun _ _ _ => Path)
+
+/-- `stepBundle_traced.onMT` on a path of the names, the batch, the state and the message. -/
+abbrev stepBundle_traced.onGT (Path : RaftNames → List EntryM → NState → MessageM → Prop) : Prop :=
+  stepBundle_traced.onMT (GF := GF) (hG := hG) (fun γ ents _ => Path γ ents)
+
+/-- `stepBundle_traced.onMT` on a path of the configuration, the state and the message. -/
+abbrev stepBundle_traced.onCT (Path : CfgM → NState → MessageM → Prop) : Prop :=
+  stepBundle_traced.onMT (GF := GF) (hG := hG) (fun _ _ => Path)
+
 /-- A path that reads neither the names nor the batch. -/
 theorem stepBundle_traced.on_of_onG {Path : NState → MessageM → Prop}
     (h : stepBundle_traced.onG (GF := GF) (hG := hG) (fun _ _ => Path)) :
@@ -327,6 +371,8 @@ abbrev stepBundle_traced.statement : Prop :=
   ∀ (γ : RaftNames) (md : GMode) (c : CfgM) (r : Loc) (id : w64) (s : NState) (m : MessageM)
     (ents : List EntryM) (sn : Option SnapshotM) (ctx : List w8) (rs : List Loc) (γd : GName)
     (Λ : Option TraceEv → Prop) (bt : Bool),
+  -- (2026-12-04, raft boot-pending route (A)) the configuration tie (`stepBundle_traced.onMT`'s)
+  md.Tie c s →
   s.gh.tr = some γd →
   s.prevote = false → s.cq = false → (TrStepTy m.Type' ∨ AckTy m.Type') → NStateWf s →
   (m.Type' = MsgHup ∨ m.Type' = MsgBeat ∨ m.Type' = MsgProp ∨ m.Type' = MsgUnreachable ∨

@@ -43,7 +43,7 @@ theorem raft.tickElection.wp_proof
     (wp_MessageType_Enum : raftpb.MessageType.Enum.spec (GF := GF) (hG := hG)) :
     raft.tickElection.spec (GF := GF) (hG := hG) := by
   -- (2026-11-10, Q8 stage 1 slice 12) `Step`'s gated spec, the caller's resources passed through
-  intro c md γ r id s R Gout Hterm Htc Hwf Hfla Hpc
+  intro c md γ r id s R Gout Hterm Htc Hwf Hfla Hpc Htie
   wp_start as H
   iNamed H
   wp_auto_lc 1
@@ -116,7 +116,7 @@ theorem raft.tickElection.wp_proof
       (by msg_ne) (by msg_ne) (by msg_ne) (by msg_ne) (by msg_ne) (by msg_ne)
       (by msg_ne) (by msg_ne) (by msg_ne)
       (RestMsgOk.of_ne ⟨by msg_ne, by msg_ne, by msg_ne, by msg_ne, by msg_ne⟩) Hwf
-      (GMode.Pre.of_other (by msg_ne) Hpc (by msg_ne) (by msg_ne))
+      (GMode.Pre.of_other (by msg_ne) Hpc (by msg_ne) (by msg_ne) Htie)
       (fun h => absurd h (by msg_ne))
       (fun h => absurd h (by msg_ne)) (fun h => absurd h (by msg_ne)) (fun h => absurd h (by msg_ne))
       (fun h => absurd h (by msg_ne))

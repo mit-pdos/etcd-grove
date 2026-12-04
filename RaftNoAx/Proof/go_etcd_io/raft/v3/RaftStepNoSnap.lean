@@ -541,7 +541,7 @@ abbrev raft.Step.untracedNsTriple : Prop :=
   -- `RawNode` API), A1 at a `MsgStorageApplyResp` (no conf entry between the
   -- configuration index and the acknowledged index: `ApplyConfChange` before `Advance`), and a
   -- log short enough for a dropped proposal's `pendingConfIndex`; none in the static mode
-  md.Pre m ents s →
+  md.Pre c m ents s →
   -- (2026-10-19, D21 M3) no snapshot in the no-snapshot mode (`NGhost.ns`; `RawNode.Step` takes
   -- none)
   (m.Type' = MsgSnap → s.gh.ns = false) →

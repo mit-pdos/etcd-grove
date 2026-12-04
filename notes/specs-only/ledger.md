@@ -8,6 +8,203 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-04: `node.ApplyConfChange.spec`'s boot case does not tie the decision to the change, so a node that is not boot-pending can take it (raft-bootpend, session bp7)
+
+- **Spec.** `node.ApplyConfChange.spec` (`Spec/go_etcd_io/raft/v3/node__ApplyConfChange.lean`), the boot case. SpecPlan:
+  no counterpart.
+- **Defect.** The boot case (`bootPend γ k v.membership`, the change the bootstrap log's `AddNode`) leaves the decision
+  `o'` at `k` free. A node whose raft is not boot-pending (`RNState.bpend = false`: tracker = the decided configuration)
+  can hold a boot-pending view: the regular case moves the view to `(k+1, m')`, `m'` the cluster's membership, which can
+  be `bootPfx γ (k+1)` with `k+1 < bootLen` (decisions in the bootstrap range are the client's: with `c0 = {v0,v1,v2}`,
+  a decision at `0` removing `v1, v2` gives the view `(1, {v0}) = bootPfx 1`). Its next `ApplyConfChange` in the boot
+  case then steps the tracker by `o` and the ghost configuration by an unrelated `o'`, and the node cannot become
+  boot-pending (it need not be a follower; its applied index may exceed `capplied`).
+- **Evidence.** `node__ApplyConfChange.lean`'s boot case: the run loop's regular arm (`runCfg_confc`,
+  `wp_rn_raft_applyConfChange_dyn_g` at `bpend = false`) needs `ccStepB op' cfg = some cs'` (`DynCCPreOp`).
+- **Change.** The boot case also takes `Membership.applyChange o' v.membership = some m'` (the `o` half,
+  `applyChange o v.membership = some m'`, follows from the `AddNode` facts: `memApply_addNew`, `listToSet_take_succ`).
+  - Before: `⌜v.applied = k ∧ bootPend γ k v.membership ∧ m' = bootPfx γ (k + 1) ∧ ∃ cm, …⌝`.
+  - After: `⌜v.applied = k ∧ bootPend γ k v.membership ∧ m' = bootPfx γ (k + 1) ∧
+    Membership.applyChange o' v.membership = some m' ∧ ∃ cm, …⌝`.
+- **Decision.** The owner (approved 2026-12-04, session bp7; posted on #50 for etcd-grove-03 and coordinator-E). etcd
+  meets it: its decision is the entry's decoded `AddNode`, which maps `bootPfx γ k` to `bootPfx γ (k+1)`.
+
+## 2026-12-04: `RawNode.Advance` at a boot-pending node hands out nothing past the configuration index (raft-bootpend, session bp7)
+
+- **Spec.** `RawNode.Advance.spec` (`Spec/go_etcd_io/raft/v3/RawNode__Advance.lean`) and its scoped form
+  `RawNode.Advance.form` (`RawNodeAbsSpecs.lean`, internal). SpecPlan: no counterpart.
+- **Defect.** At a boot-pending node (`BootPendR`: `applied ≤ capplied`) the apply responses of a `Ready` without a
+  snapshot move `applied` to the committed log handed out, which may pass the configuration index.
+- **Evidence.** `TracedRawNodeAdvance.lean`'s apply-response loop re-derives `BootPendR` per step from
+  `applied ≤ applying = delivered.length ≤ capplied`.
+- **Change.** After `rs.unst = false →`: `(rs.bpend = true → rs.slent = none → rs.delivered.length ≤ rs.capplied) →`
+  (in `form`, guarded by the scope: `((∀ md, ¬ S md) → …)`; the harness's scope excludes boot-pending).
+  - Before: none. After: the premise above.
+- **Decision.** Pre-approved by the owner (session bp6's plan); `form`'s guard is proof work, reported. `node.run`
+  supplies it from `node.Advance`'s boot premise through the advance channel (`advanceP`'s
+  `L = none → bootPendV … → n ≤ x.1`) and `runCfg`'s new conjunct (`bpend → isDyn ∧ capplied = ca ∧ bootPendV γ.raft
+  ca rs.cfg`, `runCfgR_bpend`); `NodeAdvanceTraced`'s `specRaw` takes `(L = none → bootPendV γ.raft ca cfg →
+  ds.length ≤ ca)`.
+
+## 2026-12-04: `applyConfChange`'s boot arm takes the flag whether the node stays boot-pending (raft-bootpend, session bp7)
+
+- **Spec.** Internal: `applyConf_arms(_mono)`, `wp_applyConf_dyn(_g)`, `wp_rn_raft_applyConfChange_dyn(_g)`
+  (`InvNodeRun.lean`, `TracedNodeRun.lean`); `confcP`'s dynamic payload and `runCfg_confc` (`InvNodeChan.lean`,
+  `InvNodeRun.lean`); `node.ApplyConfChange`'s `specRaw`. SpecPlan: no counterpart.
+- **Defect.** bp6's boot arm ended in `(k + 1 < bootLen ∨ G' = cs')` and set `bpend := rs.bpend && decide (k + 1 <
+  bootLen)`. A boot-pending node applying the node API's regular case (the cluster's membership at `k` the prefix) has
+  `G' = cs'` but no boot-pending view after, so it must leave boot-pending even when `k + 1 < bootLen`.
+- **Evidence.** `runCfg`'s conjunct `bpend → bootPendV γ.raft ca rs.cfg` after the regular case.
+- **Change.** The boot arm takes `(b' : Bool)` with `(b' = true → k + 1 < bootLen) ∧ (b' = false → G' = cs')`, the post
+  `bpend := rs.bpend && b'`. `confcP`'s dynamic payload adds `DynCCBoot γ.raft (effDec dec M) c0 ds ca cfg k cs'` (at a
+  boot-pending view: `ca = k`, the decided fold through the entry `G'`, a flag `b'` that set leaves the view after
+  boot-pending, unset makes `G' = cs'`); `runCfg_confc` returns the arm and `b'`.
+- **Decision.** Proof work (session bp7), reported to the owner.
+
+## 2026-12-04: `confView`'s boot-pending disjunct carries no decisions, so raft's restart cannot build its ghost configuration (raft-bootpend, session bp4)
+
+- **Spec.** `confView` (`Proof/go_etcd_io/raft/v3/InvNodeRule.lean`, API vocabulary), read by `RestartNode.spec`,
+  `NewRawNode.restartSpec` and `nodeConfig`'s tie. SpecPlan: no counterpart.
+- **Defect.** The boot-pending disjunct `⌜bootPend γ a m⌝` is pure. Raft's ghost part at the restart needs
+  `RInv.cfg`, the fold of the node's decisions over the committed log up to `cidx ≥ applied`, and the fold is
+  undefined at an undecided conf entry (`decStep`). The decision map is the client's (`ownConfDecisions`):
+  `cluster_alloc_boot` records no boot decisions, and the policy may decide any change on a bootstrap entry.
+  So the restart at a boot-pending view has neither the decisions below `a` nor their value.
+- **Evidence.** `RawNodeStart.lean`'s `NewRawNode_restartAt_impl` builds the ghost from `confAt γ a m`'s
+  decision map (`HfoldA`); the bootPend disjunct has nothing in its place (the `sorry -- BOOTPEND item 2`
+  marks). `node.ApplyConfChange.spec`'s boot disjunct is not affected: its `confDecided γ k (.apply o')`
+  carries `confAt γ k M0`, whence `confAt γ (k+1) _` (`confAt_decided`).
+- **Change.** `confView γ a m := confAt γ a m ∨ (⌜bootPend γ a m⌝ ∗ ∃ M, confAt γ a M)`. The API texts are
+  unchanged; only `confView`'s meaning is.
+  - Before: `confAt γ a m ∨ ⌜bootPend γ a m⌝`.
+  - After: the above.
+- **Decision.** The owner (raft side; #50, session bp4), conditional on etcd-grove-03, who confirmed
+  (#50 7413554658) that the server supplies `confAt γ i (Membership.simple γ.raft.cfg)` at a crash restart
+  (`srv_confAt_simple`), and on coordinator-E's OK (pending).
+
+## 2026-12-04: `raft.tickElection.spec` and `raft.tickHeartbeat.spec` must pass the configuration tie on to the `Step`s they run (raft-bootpend, route (A))
+
+- **Spec.** `raft.tickElection.spec` (`Spec/go_etcd_io/raft/v3/raft__tickElection.lean`) and
+  `raft.tickHeartbeat.spec` (`Spec/go_etcd_io/raft/v3/raft__tickHeartbeat.lean`), internal to raft; their
+  untraced and `End` restatements (`TracedUntracedTick.lean`). SpecPlan: no counterpart (no ghost mode).
+- **Defect.** Under route (A) (entry below) the tie `g.cfg.cfg = c ∨ BootFol s` leaves `ownStepGhost` and becomes
+  part of `raft.Step.spec`'s pre (`GMode.Pre`). The two tick functions call `Step` (`MsgHup`; `MsgCheckQuorum`,
+  `MsgBeat`) with the caller's `ownStepGhost`, which no longer carries it: without a premise, they cannot meet
+  `Step`'s pre.
+- **Evidence.** The transitional step of route (A) (`notes/raft-bootpend.md`, item 1; branch
+  `raft-bootpend-wip/2026-12-04` @ `e67b5d004f`).
+- **Change.** In place (owner's approval, 2026-12-04).
+  - Before: `raft.tickElection.spec` took `md.Guard s →`; `raft.tickHeartbeat.spec` took `md.Guard s →`; the tie
+    came from `ownStepGhost`.
+  - After:
+    - `raft.tickElection.spec` also takes `md.Tie c s →` (`GMode.Tie`, the dynamic mode's
+      `g.cfg.cfg = c ∨ BootFol s`), at the state its `MsgHup` step runs from.
+    - `raft.tickHeartbeat.spec` also takes `(∀ dec c0 h0 g, md = .dyn dec c0 h0 g → g.cfg.cfg = c) →`: the
+      tie's left disjunct, since its steps run at states past `s` (the quorum check's end state), where
+      `BootFol` of `s` says nothing; a leader is never boot-pending.
+  - Post unchanged. Callers: `RawNode.Tick` (untraced and traced), from `ownRawNode`'s tie.
+- **Decision.** The owner (approved, 2026-12-04).
+
+## 2026-12-04: `raft.Step.spec`'s dynamic premise must carry the configuration tie, which a step cannot keep in `ownStepGhost` at a boot-pending node (raft-bootpend, route (A))
+
+- **Spec.** `raft.Step.spec` (`Spec/go_etcd_io/raft/v3/raft__Step.lean`), internal to raft. Its pre's
+  `md.Pre m ents s` (`GMode.Pre`, `StepGhostMode.lean`) and the mode predicate `ghostRestM` (inside its
+  `ownStepGhost`). SpecPlan: no counterpart (no ghost mode).
+- **Defect.** `ghostRestM`'s dynamic case ties the ghost configuration to the struct's (`g.cfg.cfg = c`). A
+  boot-pending node breaks the tie: its tracker is the bootstrap log's prefix, its ghost configuration the whole
+  log's (entry of this date below). The tie's boot-pending disjunct cannot be re-proved where a step updates
+  `ownStepGhost` (`ghost_stepCDM`). That needs the role (`RoleUp`) and the log facts of `raft.Step`'s post, which
+  each branch builds after the ghost update (`notes/raft-bootpend.md`, "Item 1 blocked").
+- **Evidence.** `notes/raft-bootpend.md`, "Item 1 blocked" (session c, `3f0fa5e2f5`).
+- **Change.** In place (coordinator-E, route (A)).
+  - Before:
+    - `ghostRestM γ (.dyn dec c0 h0 g) c id s` holds `γ.dyn = some … ∧ g.cfg.cfg = c ∧ RInv …`.
+    - The pre's `md.Pre m ents s`.
+  - After:
+    - `ghostRestM`'s dynamic case drops `g.cfg.cfg = c`.
+    - `GMode.Pre` takes the struct's configuration, and the pre reads `md.Pre c m ents s`. The dynamic case
+      gains the conjunct `g.cfg.cfg = c ∨ BootFol s` (`BootFol`: a physical follower with a committed, unapplied
+      conf entry, `StepLemmasR.lean`).
+    - `DynHyp` and `DynHypFor` carry it the same way, and `ghost_stepCDM` reads it from them.
+    - Post unchanged.
+  - The tie moves to `ownRawNode`: `gc.cfg = rs.cfg ∨ BootPend …`, stated over the node's own state.
+    `RawNode.Step`/`Advance` re-derive it after each `raft.Step` from the post (`RoleUp`, `AppTrunc`/`LogG`,
+    `commit_mono`) and `Advance`'s premise.
+  - Callers: `RawNode`'s, from `ownRawNode`.
+- **Decision.** coordinator-E (route (A) approved, 2026-12-04).
+
+## 2026-12-04: `node.Advance.spec` cannot advance a boot-pending node, and must not let it pass the next bootstrap entry (raft-bootpend)
+
+- **Spec.** `node.Advance.spec` (`Spec/go_etcd_io/raft/v3/node__Advance.lean`). SpecPlan: no counterpart.
+- **Defect.** With the boot-pending view of the entry below (`nodeConfig n γ N ⟨k, bootPfx γ k⟩`), the pre's
+  `confAt γ (max v.applied st.delivered.length) v.membership` never holds (the cluster's membership is the whole
+  bootstrap log's), so a restarted boot-pending node could not `Advance` at all. And a weaker pre that let
+  `applied` pass the bootstrap entry `k+1` would lose the campaign gate (`hasUnappliedConfChanges`) while the
+  tracker is still the prefix: `DynHyp`'s `CfgKeep` admits passing a conf entry whose decision keeps the ghost
+  configuration, which a bootstrap re-add does.
+- **Evidence.** The proof of the boot-pending generalization (`notes/raft-bootpend.md`, finding 3); #50 7411186835.
+  Go is correct: etcd applies every conf entry (`ApplyConfChange`) before `Advance` passes it.
+- **Change.** In place (etcd-grove-03's form, #50 7411332634 (C)): a new premise
+  `bootPend γ v.applied v.membership → st.delivered.length ≤ v.applied`, and the `L = none` case of the pre
+  `confAt γ (max v.applied st.delivered.length) v.membership` becomes
+  `confAt γ (max v.applied st.delivered.length) v.membership ∨ ⌜st.delivered.length ≤ v.applied⌝`
+  (reachable when a `Ready`'s committed entries stop below `bootLen`: then `max = v.applied`, and the view's own
+  `confView` carries over). Post unchanged. Callers: the `confAt` disjunct, the premise vacuous outside boot-pending.
+  - (Revised 2026-12-04, session bp3.) First posted as `confView γ (max v.applied st.delivered.length) v.membership`.
+    Its `bootPend` disjunct at `max > v.applied`, with the view `confAt` at `v.applied`, cannot be proved for generic
+    raft: the raw spec needs `cfgKeepIn` over `(v.applied, delivered]`, and the policy may decide any change on the
+    bootstrap entries. Before: that `confView`. After: the disjunction above (the owner, 2026-12-04; #50 7412876242,
+    etcd-grove-03 to confirm).
+- **Decision.** coordinator-E, #50 7411216856; etcd-grove-03, #50 7411332634 (their apply loop meets it).
+
+## 2026-12-04: raft's restart and `node.ApplyConfChange` cannot express a restart part-way through the bootstrap log (boot-pending; raft-bootpend)
+
+- **Spec.** `RestartNode.spec` (`Spec/go_etcd_io/raft/v3/RestartNode.lean`), `NewRawNode.restartSpec`
+  (`Proof/go_etcd_io/raft/v3/RawNodeStartSpec.lean`), `node.ApplyConfChange.spec`
+  (`Spec/go_etcd_io/raft/v3/node__ApplyConfChange.lean`); the API predicate `nodeConfig` and its law
+  `nodeConfig_confAt` (`InvNodeRule.lean`). New vocabulary: `Cluster.bootVoters` (sealed, `InvNode.lean`),
+  `bootPfx`, `bootPend`, `confView` (`InvNodeRule.lean`), with the laws `Cluster.bootVoters_length`,
+  `bootVoters_bootLog`, `nodeConfig_confView`. SpecPlan: no counterpart (its raft node API has no
+  configuration view).
+- **Defect.** The three specs tie the node's tracker to the cluster's membership at the view's index
+  (`confAt γ a m ∗ ⌜confStateIs csm m⌝`; `confAt γ k v.membership`), which is the whole bootstrap log's
+  voters at every index (`srv_confAt_simple`). After a crash with etcd's consistent index `i < bootLen`,
+  Go restarts raft with `buildConfStateFromV3store`'s conf state, the voters of the first `i` bootstrap
+  `ConfChange`s (none at `i = 0`), and replays the bootstrap entries `i+1..bootLen`, each adding a voter
+  that is absent. Go is correct (the node cannot campaign meanwhile: `hasUnappliedConfChanges`), but no
+  spec states the restart, nor the `ApplyConfChange` that adds an absent bootstrap voter.
+- **Evidence.** `notes/etcd-crash-pm.md` §2.4 and the probe `notes/etcd-crash-pm-r0.md` (branch
+  `etcd-crash-pm/2026-12-04` @ `d8ce08d22c`): CS-26's reachable `i = 0`; the protocol layer reads a
+  follower's configuration in no rule, so only the code-to-protocol bridge changes.
+- **Change.** In place, no variants (coordinator-E, #50 7410821361):
+  - `RestartNode.spec`, `NewRawNode.restartSpec`: the pre's `confAt γ a m` becomes `confView γ a m`
+    (`confAt γ a m ∨ ⌜bootPend γ a m⌝`; `bootPend γ a m := a < γ.bootLen ∧ m = bootPfx γ a`, `bootPfx γ a`
+    the simple membership of `γ.bootVoters.take a`). Everything else, the post included, unchanged: the
+    view `nodeConfig n γ N ⟨a, m⟩` is the tracker's (`confStateIs csm m`).
+  - `node.ApplyConfChange.spec`: the premise `applyChange o' v.membership = some m'` and the pre's
+    `confAt γ k v.membership` become the disjunction
+    `(confAt γ k v.membership ∗ ⌜applyChange o' v.membership = some m'⌝) ∨
+     (⌜v.applied = k ∧ bootPend γ k v.membership ∧ m' = bootPfx γ (k + 1)⌝ ∗ (⌜k + 1 < γ.bootLen⌝ ∨ confAt γ (k + 1) m'))`;
+    the post unchanged (`nodeConfig n γ N ⟨k + 1, m'⟩`, `confStateIs cs m'`).
+  - `nodeConfig`'s tie `confAt γ v.applied v.membership` becomes `confView γ v.applied v.membership`;
+    `nodeConfig_confAt` takes `γ.bootLen ≤ v.applied`; `nodeConfig_confView` is the general law.
+  Callers: every existing one passes the `confAt` disjunct.
+  Revised after etcd-grove-03's review (#50 7411332634): `NewRawNode.restartSpec` also takes
+  `bootPend γ a m → γ.bootLen ≤ σ.rcommit` (A); in `node.ApplyConfChange.spec` the premise
+  `applyChange o v.membership = some m'` moves into the `confAt` disjunct and the boot disjunct gives `o`'s
+  shape (`o = .v1 cm`, `cm.type = W32 0`, `γ.bootVoters[k]? = some cm.nodeId`, `cm.nodeId ≠ 0`) (B); new law
+  `bootPend_ne_full` (D). Scope: `σ.b > 0` (a WAL snapshot inside the boot prefix) is not covered: its
+  storage snapshot's `snapshotValid` needs the cluster's configuration at `σ.b` (etcd-grove-03 takes the
+  image fact `σ.b = 0 ∨ bootLen ≤ σ.b`, route F).
+- **Decision.** coordinator-E, #50 7410821361 (the shape, in place), 7411072702 (texts OK); etcd-grove-03's
+  review #50 7411332634 (view = tracker; A-D applied).
+- **Revision (2026-12-04, session bp3): `node.ApplyConfChange.spec` gains a premise.** The `confAt γ k v.membership`
+  disjunct, with the view's own `confView` boot-pending at `v.applied < k`, needs `CfgKeep` over `(v.applied, k]` at the
+  bootstrap prefix: unprovable for generic raft (the policy may decide any change on the bootstrap entries).
+  - Before: `v.applied ≤ k → l[k]? = some e → …`.
+  - After: `v.applied ≤ k → (bootPend γ v.applied v.membership → v.applied = k) → l[k]? = some e → …` (a boot-pending
+    view skips no entry before the one it applies; etcd applies every replayed bootstrap entry in order). Post unchanged.
+  - Decision: the owner (approved, 2026-12-04); posted on #50 for etcd-grove-03 to confirm.
 ## 2026-12-04: `proto.MarshalIRR` has no size premise, and its pre does not own the unknown fields `Marshal` reads (#37 IRR step 2, pb37 lead 5)
 
 - **Spec.** `proto.MarshalIRR.spec` (`Spec/google_golang_org/protobuf/proto/MarshalIRR.lean`), the axiom
@@ -15085,6 +15282,47 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   ptrUnmarshalRet …` (invalid bytes: an error, `*q` unchanged, the deposit back; `null`: `*q` nil; otherwise `*q` the
   existing or a fresh `T`, with `J`'s outcome). Stronger for every caller. The slice route (`*[]*T`) will be `.3`.
 - **Decision.** Coordinator's brief (json-routes, 2026-12-04): proof work, no trusted text changed.
+## 2026-12-04: raft boot-pending, session bp6: `RawNode.ApplyConfChange.spec`'s regular arm, the harness scope (`RnCfgIn`)
+
+- **Spec.** (1) `RawNode.ApplyConfChange.spec` (`Spec/go_etcd_io/raft/v3/RawNode__ApplyConfChange.lean`), its dynamic
+  premise. (2) `RnCfgIn` (`Proof/go_etcd_io/raft/v3/RawNodeAt.lean`), the harness scope of the `…Abs` specs
+  (`rnScopeAt`), and its flat form `RnCfgInBasic`.
+- **Defect.** Since `RNState.bpend` (session bp5) the ghost configuration `gc` is the tracker `rs.cfg` only outside
+  boot-pending (`RNTie`). (1) The dynamic premise `DynCCPre dec rs o k e cs'` reads the decision's effect at `rs.cfg`,
+  which at a boot-pending node is not the ghost configuration the step must move. (2) The scoped specs read the protocol
+  state `toRState rs fp s gc` and lift the struct's step to it at `rs.cfg` (`RecvEndR`, `TransferEndR`, ...): at a
+  boot-pending node the two differ.
+- **Evidence.** `wp_applyConf_dyn` (`InvNodeRun.lean`) needs `gc = rs.cfg` for the regular arm's ghost step;
+  `RawNode.TransferLeader.wp_absProof`'s `TransferEndR` (leader arm) needs `gc.cfg = cf`.
+- **Change.** (1) Before: `(∀ dec c0 h0 h1, rs.mode = .dyn dec c0 h0 h1 → DynCCPre dec rs o k e cs')`. After:
+  `(∀ dec c0 h0 h1, rs.mode = .dyn dec c0 h0 h1 → rs.bpend = false ∧ DynCCPre dec rs o k e cs')` (the owner's
+  pre-approval, 2026-12-04). (2) Before: `RnCfgIn md γ id rs := … ∧ γ.reTrace = none ∧ rs.mode.isDyn = true`. After:
+  `… ∧ γ.reTrace = none ∧ rs.mode.isDyn = true ∧ rs.bpend = false` (and `RnCfgInBasic … ∧ rs.bpend = false`): the
+  harness (bootstrapped nodes, `NewRawNode`'s empty start) never holds a boot-pending node; `RnCfgIn.keep` takes
+  `rs.bpend = false → rs'.bpend = false`.
+- **Decision.** (1) The owner, 2026-12-04 (pre-approved). (2) New internal premise, reported to the owner (session bp6).
+
+## 2026-12-04: raft boot-pending, session bp6: `raft.tickHeartbeat.spec`'s tie, the `Ready` specs at the ghost configuration
+
+- **Spec.** (1) `raft.tickHeartbeat.spec` (`Spec/go_etcd_io/raft/v3/raft__tickHeartbeat.lean`; its forms
+  `untracedTriple`, `untracedEndTriple`, `tracedTriple`). (2) `RawNode.readyWithoutAccept.spec`'s post.
+  (3) `RawNode.acceptReady.spec`'s post.
+- **Defect.** (1) The premise `∀ dec c0 h0 g, md = .dyn dec c0 h0 g → g.cfg.cfg = c` (the struct's configuration the
+  ghost's) cannot be given at a boot-pending follower, which ticks `tickHeartbeat` too: `TickFnOk` does not tie the
+  tick function to the role. (2), (3) Since `toRState`'s ghost configuration argument (session bp5) the posts read the
+  protocol state at the tracker (`toRState rs fp s`, default `rs.cfg`), which a boot-pending node's `ownRawNodeAt` does
+  not hold.
+- **Evidence.** `RawNode.Tick.wp_absProof` (`RawNode__TickAbs.lean`); `RawNode.readyWithoutAccept.wp_proof`,
+  `RawNode.acceptReady.wp_proof`.
+- **Change.** (1) Before: `(∀ dec c0 h0 g, md = .dyn dec c0 h0 g → g.cfg.cfg = c) →`. After: `md.Tie c s →` (weaker: the
+  proof's `MsgBeat` step runs at a leader, where the tie gives the configuration; the join carries `s2.role ≠
+  .follower → s.role ≠ .follower` from the check-quorum step's `RoleUp`). (2) Before: `⌜toRState rs r.fp s = r ∧ …
+  ∧ (∀ md, sc = some md → … ∧ (md.transfer = false → …))⌝`. After: `⌜toRState rs r.fp s r.cfg = r ∧ … ∧ (∀ md, sc =
+  some md → … ∧ (md.transfer = false → …) ∧ r.cfg = rs.cfg)⌝`. (3) Before: `∃ fp, ownRawNodeAt … { toRState rs fp s
+  with … } qs' ip' sc`. After: `∃ fp gc, ownRawNodeAt … { toRState rs fp s gc with … } qs' ip' sc ∗ ⌜∀ md, sc = some
+  md → gc = rs.cfg⌝`.
+- **Decision.** Proof work (session bp6): (1) weakens a premise; (2), (3) the posts at the state the node holds, the old
+  readings in the harness's scope (`RnCfgIn`'s `bpend = false`). Reported to the owner.
 ## 2026-12-04: `grpcInit` gains `errConnClosing` and `ErrClientConnClosing`
 
 - **Spec.** `grpcInit` (`Proof/go_etcd_io/etcd/cache/v3/Base.lean`), grpc's package fact (`isPkgInit` of
@@ -15107,6 +15345,26 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   QuePaxa). Stronger for every user of the fact; the users' `icases` patterns shifted accordingly.
 - **Decision.** grpc lead 5 (zeldovich-proving-3, #81), 2026-12-04 (on c7's ITEM2-STOP).
 
+## 2026-12-04 — `bootPend`: the bootstrap log's conf entries and no voter `0` (raft boot-pending, session bp8)
+
+- **Spec.** `bootPend` (`Proof/go_etcd_io/raft/v3/InvNodeRule.lean`), the vocabulary of `confView`, `RestartNode.spec`,
+  `NewRawNode.restartSpec`, `node.ApplyConfChange.spec`; raft's `bootPendV` (`InvNodeChan.lean`) the same at raft's names.
+- **Defect.** Raft's restart at a boot-pending view (the tracker the prefix `m`, the ghost configuration the cluster's
+  `M`) needs the tie's `BootPendR`: a conf entry past `a` committed and unapplied, so that the node cannot campaign
+  with the prefix as its tracker (`hasUnappliedConfChanges`). Nothing gave the bootstrap log's entries as conf entries:
+  `cluster_alloc_run` builds a dynamic cluster whose bootstrap entry is a normal entry, where `confView`'s second case at
+  `a = 0` (`m = simple ∅`, `M = simple vs`) was allowed with no conf entry to hold raft back. And the tracker's restore
+  (`restore_of_confStateIs`) needs `W64 0 ∉ m.ids`: Go's `confchange` skips node id `0`.
+- **Evidence.** Session bp8: `RestartNode.wp_proof` and `NewRawNode_restart_impl` at the boot-pending view.
+- **Change.** `bootPend γ k m := k < γ.bootLen ∧ m = bootPfx γ k ∧ γ.bootConf ∧ W64 0 ∉ γ.bootVoters` (new sealed
+  `Cluster.bootConf`: every bootstrap entry a conf entry); `bootPendV` gains the same two conjuncts. etcd has both from
+  `BootLogOk` and `nodeBootU`'s `W64 0 ∉ ps`; KvRaft refutes `bootPend` by `bootLen = 0` as before. Internal:
+  `NewRawNode.restartAtSpec` takes the cluster's membership `M` (pre `confAt γ a M`, premises `M = m ∨ bootPend γ a m`,
+  `bootPend γ a m → γ.bootLen ≤ σ.rcommit`; post at `stOf M`), its scope premise `¬ bootPend γ a m` beside
+  `RestartScopeOk`; `NewRawNode.restartAtApiSpec` (antithesis) takes `¬ bootPend γ a m` (scope change; the harness
+  discharges it at `a = 0` from its nonempty voters); `rawNodeRestarted` sets `bpend := decide (bootPend γ a m)`.
+- **Decision.** Owner (main), 2026-12-04, option (1) and the `0` addendum (posted on #50 for etcd-grove-03 and
+  coordinator-E); the antithesis scope change approved the same day.
 ## 2026-12-04 — `jsoncodec`'s decoding helpers over any bytes (json-member)
 
 - **Specs.** `models_lab.jsoncodec.{Valid,Member,String,Bool,Uint,Digits}.spec` (`Net/Spec/models_lab/jsoncodec/`),
@@ -15150,3 +15408,30 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   per-name ordering in the extension's shared mode, or a draining swap in the driver).
 - **Decision.** coordinator-E, #50 7420228192: stays a named `?` law; the extension change to be sized and proposed
   on its own; the driver change is Upamanyu's (drivers are fixed).
+## 2026-12-04 — the total `Member.JSONModelUnmarshal` spec, the stuck case a premise (json-member2)
+
+- **Specs** (internal, untrusted). `membership.Member.JSONModelUnmarshal.spec`, `membership.jdec_Member.spec`,
+  `membership.jdecMember_Member.spec` (replaced in place), `membership.jdec_S_string.spec` (now a conjunction: `.1` the
+  old subset triple, which `jdecMember_ConfigChangeContext` keeps using, `.2` the total one), the new
+  `membership.jsonSetErr.spec`, and `encoding.json.UnmarshalMemberPtrPtr.spec` (its caller).
+- **Defect.** The `Member` specs covered only `memDecode`'s subset (compact JSON, plain printable-ASCII strings, distinct
+  exact keys): the backend's bytes (`memberJson`: escapes, non-ASCII) are outside it, so B3 cannot use them.
+- **Evidence.** jsongen's `jdec_S_string` calls `jsoncodec.Stuck()` on a non-empty array into a non-nil slice: a repeated
+  URL key (`{"peerURLs":[],"peerURLs":["a"]}`, `{"peerURLs":["a"],"PeerURLs":["b"]}`) reaches it on valid JSON. So no spec
+  is "an error or a member for any bytes"; the owner's ruling (2026-12-04): the stuck case is a premise, not a model change.
+- **Change (before → after).**
+  - Before (`Member.JSONModelUnmarshal`): `v`'s URL lists nil, `memDecode (memberM0 v) bs = some m` ⇒
+    `{{ data ↦*{dq} bs ∗ p ↦ v }} … {{ RET #nil; data ↦*{dq} bs ∗ memDecPost p m }}`.
+  - After: `v`'s URL lists nil, `memNoStuck (memberM0 v) bs` (valid bytes do not get the pure decoder `memRunT` stuck) ⇒
+    `{{ isPkgInit membership ∗ data ↦*{dq} bs ∗ p ↦ v }} … {{ err, RET #err; data ↦*{dq} bs ∗
+    ((⌜¬ memValid bs ∧ err ≠ nil⌝ ∗ p ↦ v) ∨ (⌜memValid bs⌝ ∗ ∃ st, ⌜memRunT (memberM0 v) bs = some st ∧
+    (err = nil ↔ st.err = false)⌝ ∗ memDecPostT p st)) }}`. `memRunT` (`JsonDecMemberT.lean`) transcribes
+    `jdec_Member`/`jdecMember_Member`/`jdec_S_string` over the helpers' pure forms; `memDecPostT` adds the URL lists'
+    nil-ness (`st.peerNil → PeerURLs = nil`, B3 option (b)). `isPkgInit membership` is new: `jdecMember_Member` calls
+    `jsoncodec.FoldEq`, whose spec needs `isPkgInit strings`.
+  - `jdec_Member`/`jdecMember_Member`/`jdec_S_string.2`: over `decMember`/`memMember`/`decStrs` (`= some (st', k)`), from
+    `memOwnT p st ∗ errOwn e er` to `memOwnT p st' ∗ errOwn e st'.err` (the error slot owned: `jsonSetErr` writes it).
+  - `UnmarshalMemberPtrPtr`: premise `memDecode … = some mm` → `memDecodeT (memberM0 v) bs = some st` and
+    `isNullB bs = false` (`null` takes the model's nil route, not the method); pre gains `isPkgInit membership`; post
+    `memDecPost l mm` → `memDecPostT l st`.
+- **Decision.** The owner (session 94365971's brief, 2026-12-04): premise, not model change; internal specs.

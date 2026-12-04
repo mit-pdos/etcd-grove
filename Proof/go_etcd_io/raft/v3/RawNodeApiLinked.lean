@@ -613,13 +613,13 @@ theorem NewRawNode.wp_proofRestartAtApi
     NewRawNode.restartAtApiSpec (GF := GF) (hG := hG) := by
   unfold NewRawNode.restartAtApiSpec
   intro md Hsn _Hcc γ N c cv lok si σ csm a m S F SV hpSV hSV H1 H2 H3 H4 H5 H6 H7 H8 H9 Hmx Happ
-    Ha1 Ha2 Hboot Hcs Hnsm Htlk HtrC HSh Hsc x
+    Ha1 Ha2 Hboot Hcs Hnsm Htlk HtrC HSh Hsc Hnb x
   wp_start_folded as ⟨Hc, Hlg, Hcl, Hvac, Hfits, HrS, Hconf, Hrs, #Hcap⟩
   wp_apply (ApiImpl.RawNodeStart.NewRawNode_restartAt_impl (some md) wp_NewRawNode γ N c cv lok si
-      σ csm a m S F SV hSV H1 H2 H3 H4 H5 H6 H7 H8 Hmx
+      σ csm a m m S F SV hSV H1 H2 H3 H4 H5 H6 H7 H8 Hmx
       (Happ.imp_right fun h => ⟨h.1, Nat.le_trans h.2 σ.commit_le_rcommit⟩) Ha1
-      (Nat.le_trans Ha2 σ.commit_le_rcommit) Hboot Hcs Hnsm Htlk HtrC HSh
-      (fun md' h => by cases h; exact Hsc) H9 x)
+      (Nat.le_trans Ha2 σ.commit_le_rcommit) Hboot Hcs (.inl rfl) (fun h => absurd h Hnb) Hnsm Htlk
+      HtrC HSh (fun md' h => by cases h; exact ⟨Hsc, Hnb⟩) H9 x)
     $$ [Hc Hlg Hcl Hvac Hfits HrS Hconf Hrs]
     as %rn %err ⟨%Herr, %l, %sn, %g, %K, %fp, Hrn, %Hfp, #Hcm, %Hl, Hgen, Hfree, HrS, HF⟩
   · iframe Hc Hlg Hcl Hvac Hfits HrS Hconf Hrs

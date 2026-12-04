@@ -92,7 +92,7 @@ theorem membership.jdecMember_ConfigChangeContext.wp_proof
       subst hsp
       wp_if_destruct
       all_goals try (exact absurd rfl Hif)
-      wp_apply (wp_jdec_S_string b dq bs i _ e v xs (c :: rest) hs hb) $$ [$Hb $Hpu] as ⟨Hb, %s', Hpu, Hs'⟩
+      wp_apply (wp_jdec_S_string.1 b dq bs i _ e v xs (c :: rest) hs hb) $$ [$Hb $Hpu] as ⟨Hb, %s', Hpu, Hs'⟩
       try wp_auto
       iapply HΦ
       iframe
@@ -167,7 +167,7 @@ theorem membership.jdecMember_ConfigChangeContext.wp_proof
       subst hsc
       wp_if_destruct
       all_goals try (exact absurd rfl Hif)
-      wp_apply (wp_jdec_S_string b dq bs i _ e v xs (c :: rest) hs hb) $$ [$Hb $Hcu] as ⟨Hb, %s', Hcu, Hs'⟩
+      wp_apply (wp_jdec_S_string.1 b dq bs i _ e v xs (c :: rest) hs hb) $$ [$Hb $Hcu] as ⟨Hb, %s', Hcu, Hs'⟩
       try wp_auto
       iapply HΦ
       iframe
