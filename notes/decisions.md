@@ -44468,3 +44468,23 @@ allow-list entries as `PutResponse`'s nested argument. Nothing registered; no ax
 premise added. Stopped early for the crash line (#50): `WatchCreateRequest` (packed repeated enum `filters`, raft's
 `packedVarints`; its DecodeField/Decode specs take `watchCreateReqFLen c + bs.length < 2^63`, as `ConfState`'s) is
 partial outside the tree (the lead's scratch `pb37-h-s43g/wip/`); `WatchRequest`, `WatchResponse` not started.
+
+**`WatchCreateRequest`** (helper pb37-h-s43h, finishing pb37-h-s43g's WIP; `pbWatchCreateReqC`, `pbWatchCreateReqO`):
+`PbCodecOk` and `PbOwnedOk` closed (`PbWatchCreateRequestCodecOkLinked.lean`, `#print axioms`: Lean's three). Its packed
+repeated enum `filters` is the first packed field of an etcd type:
+- **Content and wire**: `filters : List w32`, written iff non-empty as one length-delimited record of its elements'
+  varints, each sign-extended to 64 bits (`wcrPack`); the decoder takes a varint record (its value appended) and a
+  packed record (raft's `packedVarints`, each value truncated to 32 bits; `none` if one does not parse), so a
+  known record's effect is an `Option` (`watchCreateReqApplyK`). An enum re-encodes in up to twice its bytes
+  (decoded size at most twice the input), and `DecodeField`/`Decode` take `watchCreateReqFLen c + bs.length < 2^63`
+  (the packed case's `make(len, len+count)`, as `ConfState`'s `csLen`), which `Unmarshal` discharges (the list empty).
+- **Proofs**: `Size` and `Append` loop over the filters inside the field's joined `if` (`wp_join`; the running sum
+  `(wcrPack (fs.take j)).length`, the buffer `p` holding `wcrPack (fs.take j)`), the rest generated from batch C's
+  `genrr.py` output by renumbering; `DecodeField`'s packed case is raft's `ConfState` `Voters` block at `int32`
+  (with the `j` loop's condition reduced by hand: `wp_if_destruct` leaves it unreduced there, as in
+  `RawNode__AdvanceAbs.lean`); `MergeFrom` appends a non-nil source list. Two more instances of the kernel's
+  auxiliary-lemma quirk ("stage S3d"): a `by omega` inside an `all_goals` block, and the unknown-record case's `word`s
+  once a new alternative precedes it; both moved to standalone lemmas (`wcr_bound9`, `wcr_unk_facts`). A path the
+  `if`s exclude (`¬ W64 5 = W64 5`, left by `repeat' wp_if_destruct`) is closed by `contradiction` first.
+- Cached-size allow-list: batch A's flat argument. Nothing registered; no axiom, `sorry`, opaque, `TrustedCode` or
+  premise added.
