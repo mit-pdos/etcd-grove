@@ -27,10 +27,11 @@ variable [package_sem : google_golang_org.grpc.Assumptions]
 set_option goose.wp.extras true in
 theorem grpc.StatsHandler.wp_proof : grpc.StatsHandler.spec (GF := GF) (hG := hG) := by
   intro hv
-  wp_start as %Hh
-  obtain ⟨Hnn, Hok⟩ := Hh
+  wp_start as #Hok
   cases hv with
-  | nil => exact absurd rfl Hnn
+  | nil =>
+    ihave %Hnn := grpcStatsHandlerOk_ne_nil _ $$ Hok
+    exact absurd rfl Hnn
   | ok hi =>
     iapply wp_fupd
     wp_auto
@@ -49,7 +50,7 @@ theorem grpc.StatsHandler.wp_proof : grpc.StatsHandler.spec (GF := GF) (hG := hG
     isplitr
     · iexact «$r0»
     isplitr
-    · ipureintro; exact Hok
+    · iexact Hok
     imodintro
     iintro %p %so %hs %Ψ Hp Hhs Hcap HΨ
     wp_auto

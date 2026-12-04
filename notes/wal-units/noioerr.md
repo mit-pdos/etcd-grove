@@ -634,3 +634,40 @@ option (A), b744596bd8: a blocking lock request in conflict waits, `locks_blocki
 `check.sh` confirms C (kernel 7.0.0-1014-aws, ext4, block size 4096, the default options); `TestLocksBlocking`
 passes (0.41 s): the waiting `F_OFD_SETLKW` and `flock(LOCK_EX)` return nil once the holder's fd is closed, and
 the signals meanwhile never made them return. `locks_blocking.go`'s "measured on configuration C" now has its run.
+
+## Decision (2026-12-04, etcd-grove-03, #50 7402275073): `EFBIG` under coverage, the stuck handle (unit `wal-stuck`)
+
+This closes "A premise that is not an I/O error: `EFBIG` at `maxBytes`" (session 2) for the reopened WAL
+(`wal.Reopen.specSrv.law`, `h_walReopenSrv` in the server's link). Worked out by upamanyus worker fd2397cc
+(#50 7402169752, 7402252751), decided by etcd-grove-03.
+
+**Why no bound holds.** The reopened tail can be arbitrarily long in the model. A crash between `SaveSnapshot`'s
+sync and its size check (and `cut`) leaves the snapshot record durable in a tail past `SegmentSizeBytes`. The
+restart's `RecordSnapshotDrop` then appends a drop (it writes one only for an undropped snapshot record, so the
+drops alone are bounded, but each cycle brings a new record), and the cycle repeats. `Robust` quantifies over every
+step bound, so neither a fixed bound nor one indexed by the restart count holds, and `EFBIG` at `maxBytes` is
+reachable under `walCov`. It is real Go behaviour, not an etcd bug: the server `Fatal`s on the error, and `Robust`
+counts that as a safe exit (no `issues/` file).
+
+**Why the three options of session 2 all fall short.** (1) Room laws, or a third `walHdl` arm giving the
+error-allowing specs past a threshold; (2) a bound modulo trailing drops, with the restart count; (3) a public tail
+measure. Each still meets `EFBIG` under `walCov`. Under coverage the specs allow partial shares (`⌜walCov Sio ∨ q =
+1⌝`: the raft loop and the apply thread), and the error arm loses the handle. A writer failing with `q < 1` would
+leave `walShInv` with no handle for the other thread, which acquires `w.mu` before the failing thread's `Fatal`
+runs.
+
+**The decision: a stuck handle.** `fsExt` lands nothing at or past `maxBytes` and cuts a crossing write short. So
+after the first `EFBIG` the tail file is full, and no later write lands anything. The unit, in this order (each
+step's statements posted for review before the proofs):
+1. `walShInv`'s handle arm holds `walHdl ∨ walStuckWF`.
+2. A writer's `EFBIG` arm under `walCov` gives the handle back stuck, not lost.
+3. `Sync`/`ReleaseLockTo`, then `Save`/`SaveSnapshot`/`Close`, are proved on a stuck handle: no panic, and an
+   error or a success with no durable effect.
+4. The crash side: a tail torn at `maxBytes` is admitted by `walFilesTorn` and by S6's torn arm
+   (`wal.ValidSnapshotEntries.tornLaw`); the crash keep laws (`walInv_crash`, `memberWal_crash`) accept a stuck
+   handle, or the crash side adds an arm.
+5. `wal.Reopen.specSrv.law`: a reopened tail at most `2^43` gives `walOpenWFR … walFreshRoom`; otherwise
+   `walHdl`'s new arm, `⌜walCov⌝ ∗ walOpenWFI` with no room, on which a writer may go stuck.
+
+`specNoErr`'s statements for the non-stuck handle stay as they are where possible. `h_walReopenSrv` stays `?`
+until step 5.
