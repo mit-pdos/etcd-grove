@@ -686,3 +686,17 @@ spec QuePaxa/Spec/raxos/proto/client/ClientBatch_SingleMessage__PbModelAppend.le
 spec QuePaxa/Spec/raxos/proto/client/ClientBatch_SingleMessage__PbModelSize.lean raxos.proto.client.ClientBatch_SingleMessage.PbModelSize.spec 1
 spec QuePaxa/Spec/raxos/proto/client/ClientBatch__PbModelAppend.lean raxos.proto.client.ClientBatch.PbModelAppend.spec 1
 spec QuePaxa/Spec/raxos/proto/client/ClientBatch__PbModelSize.lean raxos.proto.client.ClientBatch.PbModelSize.spec 1
+# (#37 S4 QuePaxa, branch pb37-qpx/2026-12-04) the specs of the generated PbModelSize/PbModelAppend of QuePaxa's
+# Consensus messages Empty (no field), DecideRequest (a repeated string) and Decisions.DecidedSlot (two int64s and a
+# repeated string): flat (no message field), batch A's flat argument unchanged: the frozen Size.spec claims nothing
+# of a cached result without its witness, a flat recompute stores the exact size, and Append reads no cache; specs
+# of the methods (proved), no other caller but their PbCodecOk/PbOwnedOk proofs.
+spec QuePaxa/Spec/raxos/replica/src/Empty__PbModelAppend.lean QpxEmpty.PbModelAppend.spec 1
+spec QuePaxa/Spec/raxos/replica/src/Empty__PbModelSize.lean QpxEmpty.PbModelSize.spec 1
+spec QuePaxa/Spec/raxos/replica/src/Empty__PbModelSize.lean QpxEmpty.PbModelSize.specOwned 1
+spec QuePaxa/Spec/raxos/replica/src/DecideRequest__PbModelAppend.lean QpxDecideRequest.PbModelAppend.spec 1
+spec QuePaxa/Spec/raxos/replica/src/DecideRequest__PbModelSize.lean QpxDecideRequest.PbModelSize.spec 1
+spec QuePaxa/Spec/raxos/replica/src/DecideRequest__PbModelSize.lean QpxDecideRequest.PbModelSize.specOwned 1
+spec QuePaxa/Spec/raxos/replica/src/Decisions_DecidedSlot__PbModelAppend.lean QpxDecisions_DecidedSlot.PbModelAppend.spec 1
+spec QuePaxa/Spec/raxos/replica/src/Decisions_DecidedSlot__PbModelSize.lean QpxDecisions_DecidedSlot.PbModelSize.spec 1
+spec QuePaxa/Spec/raxos/replica/src/Decisions_DecidedSlot__PbModelSize.lean QpxDecisions_DecidedSlot.PbModelSize.specOwned 1
