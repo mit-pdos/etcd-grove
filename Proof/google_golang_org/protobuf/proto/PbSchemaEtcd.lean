@@ -339,6 +339,27 @@ def EtcdPb.memberAddReqSchema : FieldSchema := [(1, [2]), (2, [0])]
 (repeated string). -/
 def EtcdPb.memberUpdReqSchema : FieldSchema := [(1, [0]), (2, [2])]
 
+/-- `etcdserverpb.MemberRemoveResponse` (`rpc.proto`, proto3): 1 `header` (optional
+etcdserverpb.ResponseHeader), 2 `members` (repeated etcdserverpb.Member). -/
+def EtcdPb.memberRemoveRespSchema : FieldSchema := [(1, [2]), (2, [2])]
+
+/-- `etcdserverpb.MemberUpdateResponse` (`rpc.proto`, proto3): 1 `header` (optional
+etcdserverpb.ResponseHeader), 2 `members` (repeated etcdserverpb.Member). -/
+def EtcdPb.memberUpdRespSchema : FieldSchema := [(1, [2]), (2, [2])]
+
+/-- `etcdserverpb.MemberListResponse` (`rpc.proto`, proto3): 1 `header` (optional
+etcdserverpb.ResponseHeader), 2 `members` (repeated etcdserverpb.Member). -/
+def EtcdPb.memberListRespSchema : FieldSchema := [(1, [2]), (2, [2])]
+
+/-- `etcdserverpb.MemberPromoteResponse` (`rpc.proto`, proto3): 1 `header` (optional
+etcdserverpb.ResponseHeader), 2 `members` (repeated etcdserverpb.Member). -/
+def EtcdPb.memberPromoteRespSchema : FieldSchema := [(1, [2]), (2, [2])]
+
+/-- `etcdserverpb.MemberAddResponse` (`rpc.proto`, proto3): 1 `header` (optional
+etcdserverpb.ResponseHeader), 2 `member` (optional etcdserverpb.Member), 3 `members` (repeated
+etcdserverpb.Member). -/
+def EtcdPb.memberAddRespSchema : FieldSchema := [(1, [2]), (2, [2]), (3, [2])]
+
 -- END etc/gen-pbschema.py
 
 end EtcdGrove

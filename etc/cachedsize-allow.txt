@@ -887,3 +887,8 @@ spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/Member__PbModelSize.lean Member.Pb
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberAddRequest__PbModelAppend.lean MemberAddRequest.PbModelAppend.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberAddRequest__PbModelSize.lean MemberAddRequest.PbModelSize.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberAddRequest__PbModelSize.lean MemberAddRequest.PbModelSize.specOwned 1
+# MemberRemoveResponse (Header, repeated Member): LeaseLeasesResponse's nested argument, unchanged (its files with the
+# elements Member, frozen as LeaseStatus's are; Member's strings are Go strings with no size cache) (batch H).
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberRemoveResponse__PbModelAppend.lean MemberRemoveResponse.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberRemoveResponse__PbModelSize.lean MemberRemoveResponse.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberRemoveResponse__PbModelSize.lean MemberRemoveResponse.PbModelSize.specOwned 1

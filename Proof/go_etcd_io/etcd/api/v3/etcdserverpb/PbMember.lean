@@ -14,6 +14,7 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbMemberWire
 public import Proof.go_etcd_io.raft.v3.InvPbCore
 public import Proof.google_golang_org.protobuf.proto.PbOwned
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbPutRequest
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbRespHeader
 
 @[expose] public section
 
@@ -28,6 +29,16 @@ open Iris Iris.BI go_etcd_io.etcd.api.v3
 
 instance [GooseExts] [GoGlobalContext] : PbGoType etcdserverpb.Member :=
   ⟨etcdserverpb.Member.ty⟩
+
+theorem pbSchemaOf_member [GooseExts] [GoGlobalContext] :
+    pbSchemaOf etcdserverpb.Member.ty = [] := by
+  unfold pbSchemaOf etcdserverpb.Member.ty go_etcd_io.raft.v3.raftpb.Entry.ty
+    go_etcd_io.raft.v3.raftpb.Message.ty go_etcd_io.raft.v3.raftpb.Snapshot.ty
+    go_etcd_io.raft.v3.raftpb.SnapshotMetadata.ty go_etcd_io.raft.v3.raftpb.ConfState.ty
+    go_etcd_io.raft.v3.raftpb.HardState.ty go_etcd_io.raft.v3.raftpb.ConfChange.ty
+    go_etcd_io.raft.v3.raftpb.ConfChangeSingle.ty go_etcd_io.raft.v3.raftpb.ConfChangeV2.ty
+    go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.ty go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty
+  simp
 
 namespace EtcdPb
 
@@ -312,6 +323,172 @@ theorem memberDecSt_any (l : Loc) (c : MemberC) : memberDecSt (GF := GF) l c ⊢
   unfold memberDecSt memberAny
   iintro ⟨%v, Hl, -⟩
   iexists v; iexact Hl
+
+/-! ### A `Member` element (as `PbLeaseLeasesResponse.lean`'s `leaseStatusFz`: the elements of the Cluster responses' repeated `Member` fields) -/
+
+/-- **A `Member`'s frozen fields and unknown fields** (its frozen object without the hidden-field
+invariant: timeless, what the parent's carrier holds). -/
+def memberFz (p : Loc) (k : MemberC) : IProp GF :=
+  iprop(⌜p ≠ null⌝ ∗ memberCells p k ∗
+    ∃ us : GoSlice, p.[etcdserverpb.Member, go!"unknownFields"] ↦□ us ∗ us ↦*□ k.uf)
+
+open Iris.ProofMode in
+theorem memberRoC_fz (p : Loc) (k : MemberC) : memberRoC (GF := GF) p k ⊢ memberFz p k := by
+  unfold memberRoC memberFz pbMsg
+  iintro ⟨%Hp, #Hc, ⟨-, ⟨%us, #HU, #HUs⟩, -⟩, -⟩
+  isplitr
+  · ipureintro; exact Hp
+  isplitr
+  · iexact Hc
+  iexists us
+  isplitr
+  · iexact HU
+  iexact HUs
+
+open Iris.ProofMode in
+/-- **A decoded `Member`, frozen** (its unknown fields valid). -/
+theorem memberDecSt_freeze (l : Loc) (c : MemberC) (hu : ufWire memberSchema c.uf) (E : CoPset) :
+    memberDecSt (GF := GF) l c ⊢ |={E}=> memberRoC l c := by
+  unfold memberDecSt memberRoC memberCells memberFields
+  iintro ⟨%v, Hl, %Hv, HB1, -, HB2, -, HUs, -⟩
+  icases typedPointsto_not_null_dup _ _ _ $$ Hl with ⟨Hl, %Hl0⟩
+  rcases v with ⟨st, a1, a2, peers, clients, a5, us, sc⟩
+  simp only at Hv ⊢
+  obtain ⟨h1, h2, h5⟩ := Hv
+  subst h1 h2 h5
+  iStructNamed Hl
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ ID with #H1
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Name with #H2
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ PeerURLs with #H3
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ ClientURLs with #H4
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ IsLearner with #H5
+  imod ownSlice_persist _ _ _ $$ HB1 with #HB1
+  imod ownSlice_persist _ _ _ $$ HB2 with #HB2
+  imod pbMsg_alloc etcdserverpb.Member l st sc us c.uf E
+    (by show ufWire (pbSchemaOf etcdserverpb.Member.ty) c.uf
+        rw [pbSchemaOf_member]; exact ufWire_nilSchema hu) $$ [state sizeCache unknownFields HUs]
+    with #Hpb
+  · iframe
+  imodintro
+  isplitr
+  · ipureintro; exact Hl0
+  isplitr
+  · iexists peers, clients
+    iframe H1 H2 H3 H4 H5 HB1 HB2
+  isplitr
+  · iexact Hpb
+  ipureintro; exact hu
+
+/-! ### Lists of `Member`s (as `LeaseLeasesResponse`'s lists of `LeaseStatus`es) -/
+
+instance memberFz_persistent (p : Loc) (k : MemberC) : Persistent (memberFz (GF := GF) p k) := by
+  unfold memberFz; infer_instance
+
+instance memberFz_timeless (p : Loc) (k : MemberC) : Timeless (memberFz (GF := GF) p k) := by
+  unfold memberFz memberCells memberFields; infer_instance
+
+open Iris.ProofMode in
+theorem memberFz_agree (p : Loc) (k1 k2 : MemberC) : memberFz (GF := GF) p k1 ⊢ memberFz p k2 -∗ ⌜k1 = k2⌝ := by
+  unfold memberFz
+  iintro ⟨-, H1, %us, HU, HUs⟩ ⟨-, H2, %us', HU', HUs'⟩
+  ihave %Ha := memberCells_agree _ k1 k2 $$ H1 H2
+  ihave %hu := typedPointsto_agree_wand _ _ _ _ _ $$ HU HU'
+  subst hu
+  ihave %hu := ownSlice_agree _ _ _ _ _ $$ HUs HUs'
+  ipureintro
+  obtain ⟨a1, a2, a3, a4, a5⟩ := Ha
+  rcases k1 with ⟨_, _, _, _, _, _⟩
+  rcases k2 with ⟨_, _, _, _, _, _⟩
+  simp_all
+
+open Iris.ProofMode in
+/-- Two frozen element lists at the same pointers agree. -/
+theorem membersFz_agree (ps : List Loc) : ∀ ks1 ks2 : List MemberC,
+    ([∗list] p;k ∈ ps;ks1, memberFz (GF := GF) p k) ⊢ ([∗list] p;k ∈ ps;ks2, memberFz p k) -∗ ⌜ks1 = ks2⌝ := by
+  induction ps with
+  | nil =>
+    intro ks1 ks2
+    iintro H1 H2
+    ihave %h1 := BigSepL2.bigSepL2_nil_inv_left $$ H1
+    ihave %h2 := BigSepL2.bigSepL2_nil_inv_left $$ H2
+    ipureintro; rw [h1, h2]
+  | cons p ps ih =>
+    intro ks1 ks2
+    iintro H1 H2
+    icases BigSepL2.bigSepL2_cons_inv_left.1 $$ H1 with ⟨%k1, %ks1', %e1, H1, H1s⟩
+    icases BigSepL2.bigSepL2_cons_inv_left.1 $$ H2 with ⟨%k2, %ks2', %e2, H2, H2s⟩
+    ihave %a := memberFz_agree p k1 k2 $$ H1 H2
+    ihave %b := ih ks1' ks2' $$ H1s H2s
+    ipureintro; subst e1 e2 a b; rfl
+
+open Iris.ProofMode in
+/-- Frozen elements give their frozen fields. -/
+theorem membersRoC_fz (ps : List Loc) (ks : List MemberC) :
+    ([∗list] p;k ∈ ps;ks, memberRoC (GF := GF) p k) ⊢ [∗list] p;k ∈ ps;ks, memberFz p k := by
+  apply BigSepL2.bigSepL2_mono
+  intro _ p k _ _
+  exact memberRoC_fz p k
+
+open Iris.ProofMode in
+/-- Frozen elements' unknown fields are valid. -/
+theorem membersRoC_valid (ps : List Loc) : ∀ ks : List MemberC,
+    ([∗list] p;k ∈ ps;ks, memberRoC (GF := GF) p k) ⊢ ⌜∀ k ∈ ks, ufWire memberSchema k.uf⌝ := by
+  induction ps with
+  | nil =>
+    intro ks
+    iintro H
+    ihave %h := BigSepL2.bigSepL2_nil_inv_left $$ H
+    ipureintro; subst h; intro k hk; cases hk
+  | cons p ps ih =>
+    intro ks
+    iintro H
+    icases BigSepL2.bigSepL2_cons_inv_left.1 $$ H with ⟨%k, %ks', %e, H1, Hs⟩
+    ihave %a := ih ks' $$ Hs
+    iunfold memberRoC at H1
+    icases H1 with ⟨-, -, -, %Hu⟩
+    ipureintro; subst e
+    intro k' hk'
+    rcases List.mem_cons.1 hk' with rfl | hk'
+    · exact Hu
+    · exact a k' hk'
+
+open Iris.ProofMode in
+/-- **Decoded elements frozen** (an update, as `memberDecSt_freeze`). -/
+theorem membersDec_freeze (ps : List Loc) (E : CoPset) : ∀ ks : List MemberC, (∀ k ∈ ks, ufWire memberSchema k.uf) →
+    ([∗list] p;k ∈ ps;ks, memberDecSt (GF := GF) p k) ⊢ |={E}=> [∗list] p;k ∈ ps;ks, memberRoC p k := by
+  induction ps with
+  | nil =>
+    intro ks _
+    iintro H
+    ihave %h := BigSepL2.bigSepL2_nil_inv_left $$ H
+    subst h
+    imodintro
+    iapply BigSepL2.bigSepL2_nil.2; itrivial
+  | cons p ps ih =>
+    intro ks hu
+    iintro H
+    icases BigSepL2.bigSepL2_cons_inv_left.1 $$ H with ⟨%k, %ks', %e, H1, Hs⟩
+    subst e
+    imod (memberDecSt_freeze p k (hu k (List.mem_cons_self ..)) E) $$ H1 with H1
+    imod (ih ks' (fun k' hk' => hu k' (List.mem_cons_of_mem _ hk'))) $$ Hs with Hs
+    imodintro
+    iapply BigSepL2.bigSepL2_cons.2
+    iframe
+
+open Iris.ProofMode in
+/-- The collected witnesses, one element more. -/
+theorem memberFresh_acc_step (ps : List Loc) (ks : List MemberC) (j : Nat) (p : Loc) (k : MemberC) (P : Prop)
+    (hp : ps[j]? = some p) (hk : ks[j]? = some k) (hP : P → memberSize k < 2 ^ 63) :
+    (⌜P⌝ -∗ [∗list] q;e ∈ ps.take j;ks.take j, memberFresh (GF := GF) q e) -∗
+      (⌜P⌝ -∗ memberFresh p k) -∗
+      (⌜P⌝ -∗ [∗list] q;e ∈ ps.take (j + 1);ks.take (j + 1), memberFresh q e) := by
+  iintro Hacc Hel %h
+  ihave A := Hacc $$ %h
+  ihave B := Hel $$ %h
+  rw [List.take_add_one, List.take_add_one, hp, hk]
+  simp only [Option.toList_some]
+  iapply BigSepL2.bigSepL2_snoc.2
+  iframe
 
 end defs2
 

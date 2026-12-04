@@ -85,7 +85,7 @@ theorem memberEnc_unfold (c : MemberC) :
   rw [Wire.encFields_append, Wire.encFields_append, Wire.encFields_append, Wire.encFields_append,
     encFields_varF_w64, h2, encFields_bytesRepF, encFields_bytesRepF, h5]
 
-theorem memberRepSize_take_le (ks : List (List w8)) (j : Nat) : bytesRepSize (ks.take j) ≤ bytesRepSize ks := by
+theorem memberStrRepSize_take_le (ks : List (List w8)) (j : Nat) : bytesRepSize (ks.take j) ≤ bytesRepSize ks := by
   unfold bytesRepSize
   conv => rhs; rw [← List.take_append_drop j ks]
   rw [List.map_append, List.sum_append]; omega
@@ -602,6 +602,73 @@ def memberMergeC (c src : MemberC) : MemberC :=
 theorem memberMergeC_empty (src : MemberC) : memberMergeC memberEmpty src = src := by
   rcases src with ⟨x, e, ks, ks2, b, u⟩
   simp only [memberMergeC, memberEmpty, List.nil_append, memberIte0, memberIteNil, Bool.or_false]
+
+/-! ### A repeated `Member` field (`memberRep*`, as `LeaseLeasesResponse`'s `leaseStatusRep*`: the repeated `Member` fields of the Cluster responses) -/
+
+/-- A repeated `Member` field numbered `num`: one record per element, in order. -/
+def memberRepF (num : Nat) (ks : List MemberC) : List (Nat × Wire.FVal) := ks.map fun k => (num, .len (memberEnc k))
+
+/-- One element's record size. -/
+def memberRecSize (k : MemberC) : Nat := 1 + varintSize (memberSize k) + memberSize k
+
+/-- A repeated `Member` field's size (a small field number: a one-byte tag). -/
+def memberRepSize (ks : List MemberC) : Nat := (ks.map memberRecSize).sum
+
+/-- One element's record, as the generated `PbModelAppend` writes it. -/
+def memberRec (num : Nat) (k : MemberC) : List w8 := Wire.tag num 2 ++ (varintEnc (memberSize k) ++ memberEnc k)
+
+theorem encFields_memberRepF (num : Nat) (ks : List MemberC) :
+    Wire.encFields (memberRepF num ks) = ks.flatMap (memberRec num) := by
+  induction ks with
+  | nil => rfl
+  | cons k ks ih =>
+    simp only [memberRepF, List.map_cons] at ih ⊢
+    simp only [Wire.encFields, List.flatMap_cons, ih, Wire.record, Wire.FVal.wt, Wire.FVal.payload,
+      memberRec, memberEnc_length]
+
+theorem memberRec_length (num : Nat) (h : num * 8 + 2 < 128) (k : MemberC) : (memberRec num k).length = memberRecSize k := by
+  simp [memberRec, memberRecSize, Wire.tag_length_small _ _ h, memberEnc_length, varintSize]
+  omega
+
+theorem flatMap_memberRec_length (num : Nat) (h : num * 8 + 2 < 128) (ks : List MemberC) :
+    (ks.flatMap (memberRec num)).length = memberRepSize ks := by
+  induction ks with
+  | nil => rfl
+  | cons k ks ih =>
+    simp only [List.flatMap_cons, List.length_append, ih, memberRec_length num h, memberRepSize, List.map_cons,
+      List.sum_cons]
+
+theorem memberRepSize_take_succ (ks : List MemberC) (j : Nat) (k : MemberC) (hk : ks[j]? = some k) :
+    memberRepSize (ks.take (j + 1)) = memberRepSize (ks.take j) + memberRecSize k := by
+  unfold memberRepSize
+  rw [List.take_succ, hk]
+  simp
+
+theorem flatMap_memberRec_take_succ (num : Nat) (ks : List MemberC) (j : Nat) (k : MemberC) (hk : ks[j]? = some k) :
+    (ks.take (j + 1)).flatMap (memberRec num) = (ks.take j).flatMap (memberRec num) ++ memberRec num k := by
+  rw [List.take_succ, hk]
+  simp
+
+theorem memberRepSize_mem_le (ks : List MemberC) (k : MemberC) (hk : k ∈ ks) : memberRecSize k ≤ memberRepSize ks := by
+  induction ks with
+  | nil => cases hk
+  | cons k' ks ih =>
+    simp only [memberRepSize, List.map_cons, List.sum_cons] at ih ⊢
+    rcases List.mem_cons.1 hk with rfl | hk
+    · omega
+    · have := ih hk; omega
+
+theorem memberRepSize_append (ks : List MemberC) (k : MemberC) : memberRepSize (ks ++ [k]) = memberRepSize ks + memberRecSize k := by
+  simp [memberRepSize]
+
+theorem memberRecSize_of_mem_le (ks : List MemberC) (j : Nat) (k : MemberC) (hk : ks[j]? = some k) :
+    memberRecSize k ≤ memberRepSize ks :=
+  memberRepSize_mem_le ks k (List.mem_of_getElem? hk)
+
+theorem memberRepSize_take_le (ks : List MemberC) (j : Nat) : memberRepSize (ks.take j) ≤ memberRepSize ks := by
+  unfold memberRepSize
+  conv => rhs; rw [← List.take_append_drop j ks]
+  rw [List.map_append, List.sum_append]; omega
 
 end EtcdPb
 end EtcdGrove

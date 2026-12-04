@@ -103,7 +103,7 @@ theorem member_loopStep3 (c : MemberC) (j : Nat) (k : List w8) (hk : c.peerURLs[
       sint.Z (nv + W64 1 + W64 (varintSize (uint.nat (W64 k.length)) : Int) + W64 k.length) =
         (varSize c.id + EtcdPb.lenSize c.name + bytesRepSize (c.peerURLs.take (j + 1)) : Nat) := by
   intro hb
-  have hle := memberRepSize_take_le c.peerURLs (j + 1)
+  have hle := memberStrRepSize_take_le c.peerURLs (j + 1)
   rw [bytesRepSize_take_succ c.peerURLs j k hk] at hle ⊢
   have hkr : bytesRecSize k = 1 + varintSize k.length + k.length := rfl
   rw [hkr] at hle ⊢
@@ -123,7 +123,7 @@ theorem member_loopStep4 (c : MemberC) (j : Nat) (k : List w8) (hk : c.clientURL
         (varSize c.id + EtcdPb.lenSize c.name + bytesRepSize c.peerURLs +
           bytesRepSize (c.clientURLs.take (j + 1)) : Nat) := by
   intro hb
-  have hle := memberRepSize_take_le c.clientURLs (j + 1)
+  have hle := memberStrRepSize_take_le c.clientURLs (j + 1)
   rw [bytesRepSize_take_succ c.clientURLs j k hk] at hle ⊢
   have hkr : bytesRecSize k = 1 + varintSize k.length + k.length := rfl
   rw [hkr] at hle ⊢
