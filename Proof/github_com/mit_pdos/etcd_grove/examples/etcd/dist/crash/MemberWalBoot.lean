@@ -1,0 +1,92 @@
+/- Lean-first (no Rocq counterpart).
+
+# The WAL area's crash boot at a first start's crash (B4 S19, 2026-12-04)
+
+`notes/etcd-crash-b4.md` (F0, the WAL half): `memberWal_crash` (`MemberCrash.lean`) drops the new generation's area
+resources, since the restart case needs only the files. A crash inside a member's first start needs them: the next
+boot's `bootstrap` takes `wal.bootResLeftD`'s WAL area at the new generation. `memberWal_crashBoot` keeps them:
+`walInv_crash`, then the tree's crash (`crashRest_treeS'`: the new generation's shared mode, every directory's whole
+claim, every root's call permission), then the area's crash boot (`walBootCrash`, with `bootFo_of` from the crash's
+facts). `memberWalArea_left` (`WalNoSaveCrash.lean`) turns its outputs, with the slot's row, into the three-case form.
+-/
+module
+
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.MemberCrash
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.BootCrash
+
+@[expose] public section
+
+set_option linter.unusedSectionVars false
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+namespace memberCrash
+
+open Iris Iris.BI Iris.ProofMode Fs
+
+section walBoot
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext] [lctx : GoLocalContext]
+variable {GF : BundledGFunctors} {G : GooseGlobalGS HasLC.hasLC GF}
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+
+/-- **The WAL area's crash boot** (B4 S19): `memberWal_crash` keeping the new generation's area. From `srvWalKeep` at
+the old generation `L`, its `crashed`, the new generation's `osInv` and the crash rest (premise `Q` giving W1, the
+files `D` taken before, none under the area): a new generation `W'` of the WAL's names with the crash view, its lock
+and crash tokens, the area's invariant and resources at `W'` (`walBootCrash`), the area root's claim on its other
+names and every directory's whole claim but the area's (`bootRest`), the new generation's shared mode, every root's
+call permission, and the crash rest with the area's files taken, switched (`crashRest_treeS'`). -/
+theorem memberWal_crashBoot (L L' : GooseLocalGS GF) (h : WalH GF) (Q : Fs.OsState → Fs.OsState → Prop)
+    (hQ : ∀ st st', Q st st' → WalFs.W1 walCodec st st') (V' : Fs.Hist) (D : List Fs.Ino)
+    (hD : ∀ i ∈ D, ¬ WalFs.InAreaDir V'.now h.jr i) (hr : (h.r, h.jr) ∈ h.R)
+    (hrb : ReceiptBoundLe GF (2 ^ 62)) (henc : ∀ hs, (walSrvMr.encState hs).length < 2 ^ 32)
+    (E : CoPset) (hE : ↑WalFs.walN ⊆ E) (hE' : ↑Fs.osShN ⊆ E) :
+    letI := h.ext; letI := h.semOk; letI := h.has;
+    ⊢ srvWalKeep (hG := ⟨G, etcd_dist.atCtx L⟩) h -∗
+      crashed (hC := (etcd_dist.atCtx L).goose_crashGS) -∗
+      Fs.osInv (L := etcd_dist.atCtx L') -∗
+      Fs.crashRest Q (Fs.gooseOsGS (L := etcd_dist.atCtx L)) (Fs.gooseOsGS (L := etcd_dist.atCtx L'))
+        D false V' ={E}=∗
+      ∃ (W' : WalFs.WalGS GF) (D' : List Fs.Ino),
+        WalFs.walCrashWal h.W W' ∗ WalFs.walUnlockedTok (W := W') ∗ WalFs.walCrashTok (W := W') ∗
+        WalFs.walAreaOk (L := etcd_dist.atCtx L') (W := W') walCodec walSrvMr h.R h.jr h.r ∗
+        WalFs.walAreaRes (L := etcd_dist.atCtx L') (W := W') h.jr ∗
+        Fs.osNames (L := etcd_dist.atCtx L') h.jr ((Fs.NameSet.except []).inter (WalFs.bootOthers V'.now h.jr))
+          (DFrac.own 1) (Fs.namesOf V' h.jr ((Fs.NameSet.except []).inter (WalFs.bootOthers V'.now h.jr))) ∗
+        ([∗list] j ∈ WalFs.bootRest V'.now h.jr,
+          Fs.osNames (L := etcd_dist.atCtx L') j (.except []) (DFrac.own 1) (Fs.namesOf V' j (.except []))) ∗
+        Fs.osSharedInv (L := etcd_dist.atCtx L') h.R ∗ Fs.osAboveInv (L := etcd_dist.atCtx L') ∗
+        Fs.osCallPerms (L := etcd_dist.atCtx L') h.R ∗
+        ⌜W'.roots = h.R ∧ Fs.TreeWf h.R V'.now ∧ V'.2 = [] ∧ ∀ i ∈ D', WalFs.InAreaDir V'.now h.jr i⌝ ∗
+        Fs.crashRest Q (Fs.gooseOsGS (L := etcd_dist.atCtx L)) (Fs.gooseOsGS (L := etcd_dist.atCtx L'))
+          (D' ++ D) true V' := by
+  letI := h.ext; letI := h.semOk; letI := h.has
+  iintro Hk Hcr #Hos Hrest
+  iunfold srvWalKeep at Hk
+  icases Hk with ⟨Hinv, Hct, #Hsh⟩
+  imod Fs.osSharedInv_rootsOk (L := etcd_dist.atCtx L) h.R (E := E) hE' $$ Hsh with %hRok
+  imod WalFs.walInv_crash walCodec walCodec_ok walSrvMr Q hQ ⟨G.gooseAllG⟩ (etcd_dist.atCtx L)
+    (etcd_dist.atCtx L') h.W h.R h.jr h.r V' D hD E hE hE' $$
+    Hinv Hcr Hct Hsh Hrest with ⟨%W', %s', %D', Hcw, %hp, Hst, -, Hu, Hct', Hbf, Hrest⟩
+  obtain ⟨hWR, -, -, hbd, hdr, hwf, hx, hfr, hD'⟩ := hp
+  imod Fs.crashRest_treeS' Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') (D' ++ D) V' h.R E hE' $$ Hsh Hrest
+    with ⟨%hV2, Hsh', Hrest⟩
+  iunfold Fs.osShared at Hsh'
+  icases Hsh' with ⟨#Hsh1, #Hab, Hperms, -, Hall⟩
+  imod WalFs.walBootCrash walCodec walCodec_ok walSrvMr (etcd_dist.atCtx L') W' h.R h.jr h.r s' V' hV2 hRok hr hwf
+    hbd hdr (WalFs.bootFo_of hx hfr) hrb henc hWR E hE' $$ Hos Hsh1 Hab Hst Hbf Hall with ⟨Hok, Hres, Hjr, Hrest'⟩
+  imodintro
+  iexists W', D'
+  iframe Hcw Hu Hct' Hok Hres Hjr Hrest' Hsh1 Hab Hperms Hrest
+  ipureintro; exact ⟨hWR, hwf, hV2, hD'⟩
+
+end walBoot
+
+end memberCrash
+end EtcdGrove
+end Perennial
+
+end

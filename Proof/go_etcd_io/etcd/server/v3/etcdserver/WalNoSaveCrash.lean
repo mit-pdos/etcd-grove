@@ -256,7 +256,7 @@ permission, the lock and crash tokens): (A) the area fresh (no WAL), (B) at `bla
 named WAL, or (C) at `blank = false` the area holding a blank WAL whose name may not be durable. The never-torn wand
 is the named hypothesis `walNotTornBoot.law`; the call permission's halves are the area's and the WAL directory's
 (`hkey`: the directory's key is the root's). -/
-theorem memberWalArea_left (hNT : walNotTornBoot.law (GF := GF)) (h : WalH GF) (W' : WalFs.WalGS GF) (blank : Bool)
+theorem memberWalArea_left [go_etcd_io.etcd.server.v3.etcdserver.Assumptions] (hNT : walNotTornBoot.law (GF := GF)) (h : WalH GF) (W' : WalFs.WalGS GF) (blank : Bool)
     (dir : GoString) (hp : h.dir = dir ∧ WalFs.InArea h.r h.dir go!"wal" ∧ cleanAbsPath h.r ∧ h.Sio.path h.dir)
     (hkey : Fs.callKey h.R h.dir = Fs.callKey h.R h.r) :
     letI := h.ext; letI := h.semOk; letI := h.has
