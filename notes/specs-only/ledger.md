@@ -15513,3 +15513,18 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   Implemented on `recover-b3/2026-12-04` (branch `b3-impl`): the read's post is `membersReadT mp bk` (InvRest.lean),
   `membersRead` its consequence `membersReadT_read`; the removed-map conjunct of `membersOf_decode` is the theorem
   `membersOf_decodeRm`. Item 6, `ccValidOn`: text unchanged, its meaning now over the defined `membersOf` (the fold).
+
+## 2026-12-04 — `peerMembersHandler.ServeHTTP`: the package's `isPkgInit`, and the canonical `X-Etcd-Cluster-Id` key (peermembers, worker-b57933be)
+
+- **Spec.** `etcdhttp.peerMembersHandler.ServeHTTP.spec`; `etcdhttp.peerMembersProtoOk`, `peerPromoteProtoOk` (`PeerMuxDefs.lean`).
+- **Defect.** (1) The handler's body calls package-level functions of `etcdhttp` (`allowMethod`) and its dependencies
+  (`membership`, `types`, `net/http`), whose specs take their package's `isPkgInit`; the spec gave none, so no proof
+  could call them. (2) The two protocols admitted the header key `X-Etcd-Cluster-ID`, but `http.hdrSet` stores
+  `canonKey k` (Go's `Header.Set` canonicalizes), `X-Etcd-Cluster-Id`: the handler's own header was never admitted.
+- **Evidence.** The proof (`Proof/.../etcdhttp/peerMembersHandler__ServeHTTP.lean`) stops at both: the callee
+  specs' `isPkgInit` premise, and `rhdr` on `hdrSet [] "X-Etcd-Cluster-ID" sid`. Go: `http.CanonicalHeaderKey("X-Etcd-Cluster-ID")
+  == "X-Etcd-Cluster-Id"`.
+- **Change (before → after).** (1) The spec's first premise `isPkgInit pkg_id…etcdhttp` (the caller, the mux, holds it).
+  (2) The key lists name `go!"X-Etcd-Cluster-Id"`. Neither predicate has another user (`etc/importers.py --uses`).
+- **Decision.** Spec repair inside the OK'd `peerMembersHandler` scope (#85); no trusted text, axiom or premise of a
+  closed result changes (the spec is unlinked).

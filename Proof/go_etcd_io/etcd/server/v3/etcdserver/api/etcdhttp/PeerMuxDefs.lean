@@ -40,17 +40,18 @@ def peerMuxProtoOk (P : http.Proto GF) : Prop :=
   protoAdmits P [W64 404, W64 307] [go!"Location"]
 
 /-- What `peerMembersHandler.ServeHTTP` writes: `405` (`allowMethod`, `Allow`), `400` (bad path),
-`200` (the members' JSON, `Content-Type`), with `X-Etcd-Cluster-ID`. -/
+`200` (the members' JSON, `Content-Type`), with `X-Etcd-Cluster-ID`. The keys are as `Header().Set` stores
+them, canonical (2026-12-04: `X-Etcd-Cluster-Id`; was `X-Etcd-Cluster-ID`, which no header list holds). -/
 def peerMembersProtoOk (P : http.Proto GF) : Prop :=
   protoAdmits P [W64 405, W64 400, W64 200]
-    [go!"Allow", go!"X-Etcd-Cluster-ID", go!"Content-Type"]
+    [go!"Allow", go!"X-Etcd-Cluster-Id", go!"Content-Type"]
 
 /-- What `peerMemberPromoteHandler.ServeHTTP` writes: `405`, `400`, `404` (unparsable id, or
 `ErrIDNotFound`), `412` (not a learner, or not ready), `500` (`writeError`'s default), `200`.
 (Open: `writeError` of a `v2error.Error` or an `httptypes.HTTPError` writes that error's code.) -/
 def peerPromoteProtoOk (P : http.Proto GF) : Prop :=
   protoAdmits P [W64 405, W64 400, W64 404, W64 412, W64 500, W64 200]
-    [go!"Allow", go!"X-Etcd-Cluster-ID", go!"Content-Type"]
+    [go!"Allow", go!"X-Etcd-Cluster-Id", go!"Content-Type"]
 
 /-- What the `/version` handler (`versionHandler(s, serveVersion)`) writes: `405`, `200` (implicit,
 by `Write`), `Content-Type`. -/
