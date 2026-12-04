@@ -638,8 +638,9 @@ func At(b []byte, i uint64) (uint64, byte) {
 // the end of b, and len(b)+1).
 func Str(b []byte, i uint64) (string, uint64) {
 	j := i + 1
-	for j < uint64(len(b)) && b[j] != '"' {
-		if b[j] == '\\' || b[j] >= 0x80 {
+	for j < uint64(len(b)) && byteAt(b, j) != '"' {
+		c := byteAt(b, j)
+		if c == '\\' || c >= 0x80 {
 			return unquote(b, i)
 		}
 		j++
@@ -654,7 +655,7 @@ func Str(b []byte, i uint64) (string, uint64) {
 func unquote(b []byte, i uint64) (string, uint64) {
 	out := make([]byte, 0)
 	j := i + 1
-	for j < uint64(len(b)) && b[j] != '"' {
+	for j < uint64(len(b)) && byteAt(b, j) != '"' {
 		out, j = unqStep(out, b, j)
 	}
 	return string(out), j + 1
@@ -665,14 +666,14 @@ func unquote(b []byte, i uint64) (string, uint64) {
 // ASCII byte as it is, a valid UTF-8 sequence as it is, a byte that starts none (seqLenAt) as
 // U+FFFD (EF BF BD).
 func unqStep(out []byte, b []byte, j uint64) ([]byte, uint64) {
-	c := b[j]
+	c := byteAt(b, j)
 	if c == '\\' {
 		return unqEsc(out, b, j)
 	}
 	if c < 0x80 {
 		return append(out, c), j + 1
 	}
-	k := seqLenAt(b, j)
+	k := seqLenBytes(b, j)
 	if k == 1 {
 		return append(out, 0xef, 0xbf, 0xbd), j + 1
 	}
@@ -690,7 +691,7 @@ func unqEsc(out []byte, b []byte, j uint64) ([]byte, uint64) {
 	if j+1 >= uint64(len(b)) {
 		return append(out, '\\'), j + 1
 	}
-	e := b[j+1]
+	e := byteAt(b, j+1)
 	if e == '"' || e == '\\' || e == '/' {
 		return append(out, e), j + 2
 	}
@@ -719,10 +720,10 @@ func unqEsc(out []byte, b []byte, j uint64) ([]byte, uint64) {
 	if v1 < 0xd800 || v1 > 0xdfff {
 		return appendRune(out, v1), j + 6
 	}
-	if v1 <= 0xdbff && j+7 < uint64(len(b)) && b[j+6] == '\\' && b[j+7] == 'u' {
+	if v1 <= 0xdbff && j+7 < uint64(len(b)) && byteAt(b, j+6) == '\\' && byteAt(b, j+7) == 'u' {
 		v2, ok2 := hex4(b, j+8)
 		if ok2 && 0xdc00 <= v2 && v2 <= 0xdfff {
-			return appendRune(out, 0x10000+((v1-0xd800)<<10)+(v2-0xdc00)), j + 12
+			return appendRune(out, 0x10000+(v1-0xd800)*1024+(v2-0xdc00)), j + 12
 		}
 	}
 	return append(out, 0xef, 0xbf, 0xbd), j + 6
@@ -748,8 +749,12 @@ func hex4(b []byte, k uint64) (uint64, bool) {
 	if k+4 > uint64(len(b)) {
 		return 0, false
 	}
-	ok := isHex(b[k]) && isHex(b[k+1]) && isHex(b[k+2]) && isHex(b[k+3])
-	v := (hexVal(b[k]) << 12) + (hexVal(b[k+1]) << 8) + (hexVal(b[k+2]) << 4) + hexVal(b[k+3])
+	c0 := byteAt(b, k)
+	c1 := byteAt(b, k+1)
+	c2 := byteAt(b, k+2)
+	c3 := byteAt(b, k+3)
+	ok := isHex(c0) && isHex(c1) && isHex(c2) && isHex(c3)
+	v := hexVal(c0)*4096 + hexVal(c1)*256 + hexVal(c2)*16 + hexVal(c3)
 	return v, ok
 }
 
@@ -769,23 +774,19 @@ func appendRune(out []byte, r uint64) []byte {
 		byte(0x80|(r&0x3f)))
 }
 
-// seqLenAt is seqLen on bytes: the length of the valid UTF-8 sequence starting at b[i] (a byte
-// of 0x80 or above), 2, 3 or 4, or 1 if none does (seqLenOf; a byte past the end of b is 0).
-func seqLenAt(b []byte, i uint64) uint64 {
-	n := uint64(len(b))
-	c1 := byte(0)
-	c2 := byte(0)
-	c3 := byte(0)
-	if i+1 < n {
-		c1 = b[i+1]
+// seqLenBytes is seqLen on bytes: the length of the valid UTF-8 sequence starting at b[i] (a byte
+// of 0x80 or above), 2, 3 or 4, or 1 if none does (seqLenOf; a byte past the end of b is 0,
+// byteAt).
+func seqLenBytes(b []byte, i uint64) uint64 {
+	return seqLenOf(byteAt(b, i), byteAt(b, i+1), byteAt(b, i+2), byteAt(b, i+3))
+}
+
+// byteAt is b[k], or 0 past the end of b.
+func byteAt(b []byte, k uint64) byte {
+	if k < uint64(len(b)) {
+		return b[k]
 	}
-	if i+2 < n {
-		c2 = b[i+2]
-	}
-	if i+3 < n {
-		c3 = b[i+3]
-	}
-	return seqLenOf(b[i], c1, c2, c3)
+	return 0
 }
 
 // Member reads an object member's key at or after i (after whitespace; b[i..] is `"key" :`):

@@ -153,8 +153,11 @@ noncomputable def hex4 [GooseExts] [GoGlobalContext] : GoString :=
 noncomputable def appendRune [GooseExts] [GoGlobalContext] : GoString :=
   go!"models.lab/jsoncodec.appendRune"
 
-noncomputable def seqLenAt [GooseExts] [GoGlobalContext] : GoString :=
-  go!"models.lab/jsoncodec.seqLenAt"
+noncomputable def seqLenBytes [GooseExts] [GoGlobalContext] : GoString :=
+  go!"models.lab/jsoncodec.seqLenBytes"
+
+noncomputable def byteAt [GooseExts] [GoGlobalContext] : GoString :=
+  go!"models.lab/jsoncodec.byteAt"
 
 noncomputable def Member [GooseExts] [GoGlobalContext] : GoString :=
   go!"models.lab/jsoncodec.Member"
@@ -2313,11 +2316,18 @@ noncomputable def Str.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (App (App (Val doFor) (Lam BAnon
   (If (App (Val (GoInstruction (GoOp GoLt go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "j")) (App (Val (GoInstruction (Convert go.int go.uint64))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
-  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0")))))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.byte))) (Pair (App (Val (GoInstruction (GoLoad go.byte))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.byte)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b")) (App (Val (GoInstruction (Convert go.uint64 go.int))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "j")))))) (Val #(W8 34))))) (Val #false)))) (Lam BAnon
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0")))))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.byte))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "j"))
+  (App (App (App (Val (GoInstruction (FuncResolve byteAt []))) (Val #())) (Var "$a0")) (Var "$a1")))) (Val #(W8 34))))) (Val #false)))) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "j"))
+  (App (App (App (Val (GoInstruction (FuncResolve byteAt []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "c" (App (Val (GoInstruction (GoAlloc go.byte))) (App (Val (GoInstruction (GoZeroVal go.byte))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "j") (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "j")) (Val #(W64 1)))))))))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (App (Val (GoInstruction (GoOp GoEquals go.byte))) (Pair (App (Val (GoInstruction (GoLoad go.byte))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.byte)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b")) (App (Val (GoInstruction (Convert go.uint64 go.int))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "j")))))) (Val #(W8 92)))) (Val #true) (App (Val (GoInstruction (GoOp GoGe go.byte))) (Pair (App (Val (GoInstruction (GoLoad go.byte))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.byte)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b")) (App (Val (GoInstruction (Convert go.uint64 go.int))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "j")))))) (Val #(W8 128))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (App (Val (GoInstruction (GoOp GoEquals go.byte))) (Pair (App (Val (GoInstruction (GoLoad go.byte))) (Var "c")) (Val #(W8 92)))) (Val #true) (App (Val (GoInstruction (GoOp GoGe go.byte))) (Pair (App (Val (GoInstruction (GoLoad go.byte))) (Var "c")) (Val #(W8 128))))))
   (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
   (Let "$a1" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "i"))
   (App (App (App (Val (GoInstruction (FuncResolve unquote []))) (Val #())) (Var "$a0")) (Var "$a1"))))
@@ -2335,6 +2345,8 @@ noncomputable def Str.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))))))
   (App (Val doExecute)
   (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.byte))) (Pair (Var "c") (Var "$r0")))))))))
   (Lam BAnon
   (Val #()))))))
   (App (Val doExecute)
@@ -2346,7 +2358,7 @@ noncomputable def Str.impl [GooseExts] [GoGlobalContext] : val :=
     options): each piece by unqStep, up to the closing quote; the decoded bytes and the index after
     the quote. Never panics (unqStep checks its indices).
 
-    go: jsoncodec.go:654:6 -/
+    go: jsoncodec.go:655:6 -/
 noncomputable def unquote.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "i"
@@ -2374,7 +2386,9 @@ noncomputable def unquote.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (App (App (Val doFor) (Lam BAnon
   (If (App (Val (GoInstruction (GoOp GoLt go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "j")) (App (Val (GoInstruction (Convert go.int go.uint64))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
-  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0")))))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.byte))) (Pair (App (Val (GoInstruction (GoLoad go.byte))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.byte)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b")) (App (Val (GoInstruction (Convert go.uint64 go.int))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "j")))))) (Val #(W8 34))))) (Val #false)))) (Lam BAnon
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0")))))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.byte))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "j"))
+  (App (App (App (Val (GoInstruction (FuncResolve byteAt []))) (Val #())) (Var "$a0")) (Var "$a1")))) (Val #(W8 34))))) (Val #false)))) (Lam BAnon
   (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "out"))
   (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
   (Let "$a2" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "j"))
@@ -2401,7 +2415,7 @@ noncomputable def unquote.impl [GooseExts] [GoGlobalContext] : val :=
     ASCII byte as it is, a valid UTF-8 sequence as it is, a byte that starts none (seqLenAt) as
     U+FFFD (EF BF BD).
 
-    go: jsoncodec.go:667:6 -/
+    go: jsoncodec.go:668:6 -/
 noncomputable def unqStep.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "out"
   (Lam "b"
@@ -2412,14 +2426,16 @@ noncomputable def unqStep.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "j" (App (Val (GoInstruction (GoAlloc go.uint64))) (Var "j"))
   (Let "b" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "b"))
   (Let "out" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "out"))
-  (Let "$r0" (App (Val (GoInstruction (GoLoad go.byte))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.byte)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b")) (App (Val (GoInstruction (Convert go.uint64 go.int))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "j"))))))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "j"))
+  (App (App (App (Val (GoInstruction (FuncResolve byteAt []))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (Let "c" (App (Val (GoInstruction (GoAlloc go.byte))) (App (Val (GoInstruction (GoZeroVal go.byte))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
   (Let "$a1" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "j"))
-  (App (App (App (Val (GoInstruction (FuncResolve seqLenAt []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (App (Val (GoInstruction (FuncResolve seqLenBytes []))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (Let "k" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -2503,7 +2519,7 @@ noncomputable def unqStep.impl [GooseExts] [GoGlobalContext] : val :=
     an escape sequence of JSON (not met in valid JSON; the scanner rejects it) it appends the
     backslash and goes on after it.
 
-    go: jsoncodec.go:689:6 -/
+    go: jsoncodec.go:690:6 -/
 noncomputable def unqEsc.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "out"
   (Lam "b"
@@ -2515,7 +2531,9 @@ noncomputable def unqEsc.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "b" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "b"))
   (Let "out" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "out"))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoLoad go.byte))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.byte)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b")) (App (Val (GoInstruction (Convert go.uint64 go.int))) (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "j")) (Val #(W64 1))))))))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
+  (Let "$a1" (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "j")) (Val #(W64 1))))
+  (App (App (App (Val (GoInstruction (FuncResolve byteAt []))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (Let "e" (App (Val (GoInstruction (GoAlloc go.byte))) (App (Val (GoInstruction (GoZeroVal go.byte))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -2555,7 +2573,11 @@ noncomputable def unqEsc.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0")))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (If (If (App (Val (GoInstruction (GoOp GoLe go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "v1")) (Val #(W64 56319)))) (App (Val (GoInstruction (GoOp GoLt go.uint64))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "j")) (Val #(W64 7)))) (App (Val (GoInstruction (Convert go.int go.uint64))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
-  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0")))))) (Val #false)) (App (Val (GoInstruction (GoOp GoEquals go.byte))) (Pair (App (Val (GoInstruction (GoLoad go.byte))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.byte)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b")) (App (Val (GoInstruction (Convert go.uint64 go.int))) (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "j")) (Val #(W64 6)))))))) (Val #(W8 92)))) (Val #false)) (App (Val (GoInstruction (GoOp GoEquals go.byte))) (Pair (App (Val (GoInstruction (GoLoad go.byte))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.byte)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b")) (App (Val (GoInstruction (Convert go.uint64 go.int))) (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "j")) (Val #(W64 7)))))))) (Val #(W8 117)))) (Val #false)))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0")))))) (Val #false)) (App (Val (GoInstruction (GoOp GoEquals go.byte))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
+  (Let "$a1" (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "j")) (Val #(W64 6))))
+  (App (App (App (Val (GoInstruction (FuncResolve byteAt []))) (Val #())) (Var "$a0")) (Var "$a1")))) (Val #(W8 92)))) (Val #false)) (App (Val (GoInstruction (GoOp GoEquals go.byte))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
+  (Let "$a1" (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "j")) (Val #(W64 7))))
+  (App (App (App (Val (GoInstruction (FuncResolve byteAt []))) (Val #())) (Var "$a0")) (Var "$a1")))) (Val #(W8 117)))) (Val #false)))
   (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
   (Let "$a1" (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "j")) (Val #(W64 8))))
   (App (App (App (Val (GoInstruction (FuncResolve hex4 []))) (Val #())) (Var "$a0")) (Var "$a1"))))
@@ -2569,7 +2591,7 @@ noncomputable def unqEsc.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (If (If (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok2")) (App (Val (GoInstruction (GoOp GoLe go.uint64))) (Pair (Val #(W64 56320)) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "v2")))) (Val #false)) (App (Val (GoInstruction (GoOp GoLe go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "v2")) (Val #(W64 57343)))) (Val #false))
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "out"))
-  (Let "$a1" (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (Val #(W64 65536)) (App (Val (GoInstruction (GoOp GoShiftl go.uint64))) (Pair (App (Val (GoInstruction (GoOp GoSub go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "v1")) (Val #(W64 55296)))) (App (Val (GoInstruction (Convert go.untypedInt go.uint64))) (Val #(10 : Int))))))) (App (Val (GoInstruction (GoOp GoSub go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "v2")) (Val #(W64 56320))))))
+  (Let "$a1" (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (Val #(W64 65536)) (App (Val (GoInstruction (GoOp GoMul go.uint64))) (Pair (App (Val (GoInstruction (GoOp GoSub go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "v1")) (Val #(W64 55296)))) (Val #(W64 1024)))))) (App (Val (GoInstruction (GoOp GoSub go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "v2")) (Val #(W64 56320))))))
   (App (App (App (Val (GoInstruction (FuncResolve appendRune []))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (Let "$r1" (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "j")) (Val #(W64 12))))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -2758,7 +2780,7 @@ noncomputable def unqEsc.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- hexVal is the value of the hexadecimal digit c (0 if c is not one).
 
-    go: jsoncodec.go:732:6 -/
+    go: jsoncodec.go:733:6 -/
 noncomputable def hexVal.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
@@ -2806,7 +2828,7 @@ noncomputable def hexVal.impl [GooseExts] [GoGlobalContext] : val :=
 /-- hex4 is the value of the four hexadecimal digits at b[k:k+4], and whether there are four
     hexadecimal digits there (in b).
 
-    go: jsoncodec.go:747:6 -/
+    go: jsoncodec.go:748:6 -/
 noncomputable def hex4.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "k"
@@ -2816,17 +2838,37 @@ noncomputable def hex4.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "k" (App (Val (GoInstruction (GoAlloc go.uint64))) (Var "k"))
   (Let "b" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "b"))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (If (If (If (Let "$a0" (App (Val (GoInstruction (GoLoad go.byte))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.byte)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b")) (App (Val (GoInstruction (Convert go.uint64 go.int))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "k"))))))
-  (App (App (Val (GoInstruction (FuncResolve isHex []))) (Val #())) (Var "$a0"))) (Let "$a0" (App (Val (GoInstruction (GoLoad go.byte))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.byte)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b")) (App (Val (GoInstruction (Convert go.uint64 go.int))) (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "k")) (Val #(W64 1))))))))
-  (App (App (Val (GoInstruction (FuncResolve isHex []))) (Val #())) (Var "$a0"))) (Val #false)) (Let "$a0" (App (Val (GoInstruction (GoLoad go.byte))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.byte)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b")) (App (Val (GoInstruction (Convert go.uint64 go.int))) (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "k")) (Val #(W64 2))))))))
-  (App (App (Val (GoInstruction (FuncResolve isHex []))) (Val #())) (Var "$a0"))) (Val #false)) (Let "$a0" (App (Val (GoInstruction (GoLoad go.byte))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.byte)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b")) (App (Val (GoInstruction (Convert go.uint64 go.int))) (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "k")) (Val #(W64 3))))))))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "k"))
+  (App (App (App (Val (GoInstruction (FuncResolve byteAt []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "c0" (App (Val (GoInstruction (GoAlloc go.byte))) (App (Val (GoInstruction (GoZeroVal go.byte))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
+  (Let "$a1" (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "k")) (Val #(W64 1))))
+  (App (App (App (Val (GoInstruction (FuncResolve byteAt []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "c1" (App (Val (GoInstruction (GoAlloc go.byte))) (App (Val (GoInstruction (GoZeroVal go.byte))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
+  (Let "$a1" (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "k")) (Val #(W64 2))))
+  (App (App (App (Val (GoInstruction (FuncResolve byteAt []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "c2" (App (Val (GoInstruction (GoAlloc go.byte))) (App (Val (GoInstruction (GoZeroVal go.byte))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
+  (Let "$a1" (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "k")) (Val #(W64 3))))
+  (App (App (App (Val (GoInstruction (FuncResolve byteAt []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "c3" (App (Val (GoInstruction (GoAlloc go.byte))) (App (Val (GoInstruction (GoZeroVal go.byte))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (If (If (If (Let "$a0" (App (Val (GoInstruction (GoLoad go.byte))) (Var "c0"))
+  (App (App (Val (GoInstruction (FuncResolve isHex []))) (Val #())) (Var "$a0"))) (Let "$a0" (App (Val (GoInstruction (GoLoad go.byte))) (Var "c1"))
+  (App (App (Val (GoInstruction (FuncResolve isHex []))) (Val #())) (Var "$a0"))) (Val #false)) (Let "$a0" (App (Val (GoInstruction (GoLoad go.byte))) (Var "c2"))
+  (App (App (Val (GoInstruction (FuncResolve isHex []))) (Val #())) (Var "$a0"))) (Val #false)) (Let "$a0" (App (Val (GoInstruction (GoLoad go.byte))) (Var "c3"))
   (App (App (Val (GoInstruction (FuncResolve isHex []))) (Val #())) (Var "$a0"))) (Val #false))
   (Let "ok" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoOp GoShiftl go.uint64))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad go.byte))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.byte)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b")) (App (Val (GoInstruction (Convert go.uint64 go.int))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "k"))))))
-  (App (App (Val (GoInstruction (FuncResolve hexVal []))) (Val #())) (Var "$a0"))) (App (Val (GoInstruction (Convert go.untypedInt go.uint64))) (Val #(12 : Int))))) (App (Val (GoInstruction (GoOp GoShiftl go.uint64))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad go.byte))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.byte)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b")) (App (Val (GoInstruction (Convert go.uint64 go.int))) (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "k")) (Val #(W64 1))))))))
-  (App (App (Val (GoInstruction (FuncResolve hexVal []))) (Val #())) (Var "$a0"))) (App (Val (GoInstruction (Convert go.untypedInt go.uint64))) (Val #(8 : Int))))))) (App (Val (GoInstruction (GoOp GoShiftl go.uint64))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad go.byte))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.byte)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b")) (App (Val (GoInstruction (Convert go.uint64 go.int))) (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "k")) (Val #(W64 2))))))))
-  (App (App (Val (GoInstruction (FuncResolve hexVal []))) (Val #())) (Var "$a0"))) (App (Val (GoInstruction (Convert go.untypedInt go.uint64))) (Val #(4 : Int))))))) (Let "$a0" (App (Val (GoInstruction (GoLoad go.byte))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.byte)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b")) (App (Val (GoInstruction (Convert go.uint64 go.int))) (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "k")) (Val #(W64 3))))))))
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoOp GoMul go.uint64))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad go.byte))) (Var "c0"))
+  (App (App (Val (GoInstruction (FuncResolve hexVal []))) (Val #())) (Var "$a0"))) (Val #(W64 4096)))) (App (Val (GoInstruction (GoOp GoMul go.uint64))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad go.byte))) (Var "c1"))
+  (App (App (Val (GoInstruction (FuncResolve hexVal []))) (Val #())) (Var "$a0"))) (Val #(W64 256)))))) (App (Val (GoInstruction (GoOp GoMul go.uint64))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad go.byte))) (Var "c2"))
+  (App (App (Val (GoInstruction (FuncResolve hexVal []))) (Val #())) (Var "$a0"))) (Val #(W64 16)))))) (Let "$a0" (App (Val (GoInstruction (GoLoad go.byte))) (Var "c3"))
   (App (App (Val (GoInstruction (FuncResolve hexVal []))) (Val #())) (Var "$a0")))))
   (Let "v" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -2844,6 +2886,14 @@ noncomputable def hex4.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "v") (Var "$r0")))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "ok") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.byte))) (Pair (Var "c3") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.byte))) (Pair (Var "c2") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.byte))) (Pair (Var "c1") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.byte))) (Pair (Var "c0") (Var "$r0")))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt go.uint64))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "k")) (Val #(W64 4)))) (App (Val (GoInstruction (Convert go.int go.uint64))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
   (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0")))))))
   (Let "$r0" (Val #(W64 0))
@@ -2863,7 +2913,7 @@ noncomputable def hex4.impl [GooseExts] [GoGlobalContext] : val :=
 /-- appendRune appends the UTF-8 encoding of the code point r (below 0x110000, not a surrogate) to
     out (utf8.AppendRune): one byte below 0x80, two below 0x800, three below 0x10000, else four.
 
-    go: jsoncodec.go:758:6 -/
+    go: jsoncodec.go:763:6 -/
 noncomputable def appendRune.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "out"
   (Lam "r"
@@ -2927,75 +2977,71 @@ noncomputable def appendRune.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0"))))))
 
-/-- seqLenAt is seqLen on bytes: the length of the valid UTF-8 sequence starting at b[i] (a byte
-    of 0x80 or above), 2, 3 or 4, or 1 if none does (seqLenOf; a byte past the end of b is 0).
+/-- seqLenBytes is seqLen on bytes: the length of the valid UTF-8 sequence starting at b[i] (a byte
+    of 0x80 or above), 2, 3 or 4, or 1 if none does (seqLenOf; a byte past the end of b is 0,
+    byteAt).
 
-    go: jsoncodec.go:774:6 -/
-noncomputable def seqLenAt.impl [GooseExts] [GoGlobalContext] : val :=
+    go: jsoncodec.go:780:6 -/
+noncomputable def seqLenBytes.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "i"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
   (Seq (App (Val exceptionDo)
   (Let "i" (App (Val (GoInstruction (GoAlloc go.uint64))) (Var "i"))
   (Let "b" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "b"))
-  (Let "$r0" (App (Val (GoInstruction (Convert go.int go.uint64))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
-  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0"))))
-  (Let "n" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (Val #(W8 0))
-  (Let "c1" (App (Val (GoInstruction (GoAlloc go.byte))) (App (Val (GoInstruction (GoZeroVal go.byte))) (Val #())))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (Val #(W8 0))
-  (Let "c2" (App (Val (GoInstruction (GoAlloc go.byte))) (App (Val (GoInstruction (GoZeroVal go.byte))) (Val #())))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (Val #(W8 0))
-  (Let "c3" (App (Val (GoInstruction (GoAlloc go.byte))) (App (Val (GoInstruction (GoZeroVal go.byte))) (Val #())))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.byte))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.byte)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b")) (App (Val (GoInstruction (Convert go.uint64 go.int))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "i"))))))
-  (Let "$a1" (App (Val (GoInstruction (GoLoad go.byte))) (Var "c1"))
-  (Let "$a2" (App (Val (GoInstruction (GoLoad go.byte))) (Var "c2"))
-  (Let "$a3" (App (Val (GoInstruction (GoLoad go.byte))) (Var "c3"))
+  (Let "$r0" (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "i"))
+  (App (App (App (Val (GoInstruction (FuncResolve byteAt []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$a1" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
+  (Let "$a1" (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "i")) (Val #(W64 1))))
+  (App (App (App (Val (GoInstruction (FuncResolve byteAt []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$a2" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
+  (Let "$a1" (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "i")) (Val #(W64 2))))
+  (App (App (App (Val (GoInstruction (FuncResolve byteAt []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$a3" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
+  (Let "$a1" (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "i")) (Val #(W64 3))))
+  (App (App (App (Val (GoInstruction (FuncResolve byteAt []))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (App (App (App (App (App (Val (GoInstruction (FuncResolve seqLenOf []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3"))))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "$res0") (Var "$r0"))))))))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoLt go.uint64))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "i")) (Val #(W64 3)))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "n")))))
-  (Let "$r0" (App (Val (GoInstruction (GoLoad go.byte))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.byte)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b")) (App (Val (GoInstruction (Convert go.uint64 go.int))) (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "i")) (Val #(W64 3))))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.byte))) (Pair (Var "c3") (Var "$r0")))))
-  (App (Val doExecute)
-  (Val #()))))))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoLt go.uint64))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "i")) (Val #(W64 2)))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "n")))))
-  (Let "$r0" (App (Val (GoInstruction (GoLoad go.byte))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.byte)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b")) (App (Val (GoInstruction (Convert go.uint64 go.int))) (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "i")) (Val #(W64 2))))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.byte))) (Pair (Var "c2") (Var "$r0")))))
-  (App (Val doExecute)
-  (Val #()))))))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoLt go.uint64))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "i")) (Val #(W64 1)))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "n")))))
-  (Let "$r0" (App (Val (GoInstruction (GoLoad go.byte))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.byte)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b")) (App (Val (GoInstruction (Convert go.uint64 go.int))) (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "i")) (Val #(W64 1))))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.byte))) (Pair (Var "c1") (Var "$r0")))))
-  (App (Val doExecute)
-  (Val #()))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.byte))) (Pair (Var "c3") (Var "$r0")))))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.byte))) (Pair (Var "c2") (Var "$r0")))))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.byte))) (Pair (Var "c1") (Var "$r0")))))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "n") (Var "$r0"))))))))))
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad go.uint64))) (Var "$res0"))))))
+
+/-- byteAt is b[k], or 0 past the end of b.
+
+    go: jsoncodec.go:785:6 -/
+noncomputable def byteAt.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "b"
+  (Lam "k"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.byte))) (App (Val (GoInstruction (GoZeroVal go.byte))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "k" (App (Val (GoInstruction (GoAlloc go.uint64))) (Var "k"))
+  (Let "b" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "b"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Val #(W8 0))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.byte))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoLt go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "k")) (App (Val (GoInstruction (Convert go.int go.uint64))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0")))))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.byte))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.byte)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b")) (App (Val (GoInstruction (Convert go.uint64 go.int))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "k"))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.byte))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #())))))))
+  (App (Val (GoInstruction (GoLoad go.byte))) (Var "$res0"))))))
 
 /-- Member reads an object member's key at or after i (after whitespace; b[i..] is `"key" :`):
     the key and the index after the ':'.
 
-    go: jsoncodec.go:793:6 -/
+    go: jsoncodec.go:794:6 -/
 noncomputable def Member.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "i"
@@ -3049,7 +3095,7 @@ noncomputable def Member.impl [GooseExts] [GoGlobalContext] : val :=
     or the closing bracket: (true, the index after ',') if another follows, (false, the index
     after the bracket) otherwise.
 
-    go: jsoncodec.go:803:6 -/
+    go: jsoncodec.go:804:6 -/
 noncomputable def Next.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "i"
@@ -3080,7 +3126,7 @@ noncomputable def Next.impl [GooseExts] [GoGlobalContext] : val :=
 /-- Empty reports whether the array or object whose opening bracket is at b[i] is empty, and the
     index after its closing bracket if so (else after the opening one).
 
-    go: jsoncodec.go:810:6 -/
+    go: jsoncodec.go:811:6 -/
 noncomputable def Empty.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "i"
@@ -3128,7 +3174,7 @@ noncomputable def Empty.impl [GooseExts] [GoGlobalContext] : val :=
     MatchCaseSensitiveDelimiter, i.e. strings.EqualFold; the generated decoders try the fields
     breadth-first, as its byFoldedName lists them).
 
-    go: jsoncodec.go:823:6 -/
+    go: jsoncodec.go:824:6 -/
 noncomputable def FoldEq.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "k"
   (Lam "name"
@@ -3150,7 +3196,7 @@ noncomputable def FoldEq.impl [GooseExts] [GoGlobalContext] : val :=
     is empty, has a byte other than a digit, or is above max (real encoding/json's
     strconv.ParseUint(s, 10, bits) and range check for an unsigned field).
 
-    go: jsoncodec.go:830:6 -/
+    go: jsoncodec.go:831:6 -/
 noncomputable def Digits.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "i"
@@ -3253,7 +3299,7 @@ noncomputable def Digits.impl [GooseExts] [GoGlobalContext] : val :=
     number with no sign, fraction or exponent, in range. It returns the number, the status and the
     index after the value.
 
-    go: jsoncodec.go:863:6 -/
+    go: jsoncodec.go:864:6 -/
 noncomputable def Uint.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "i"
@@ -3379,7 +3425,7 @@ noncomputable def Uint.impl [GooseExts] [GoGlobalContext] : val :=
     string of decimal digits (leading zeros allowed) in range; null and the string "null" leave
     the field unchanged.
 
-    go: jsoncodec.go:882:6 -/
+    go: jsoncodec.go:883:6 -/
 noncomputable def QuotedUint.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "i"
@@ -3528,7 +3574,7 @@ noncomputable def QuotedUint.impl [GooseExts] [GoGlobalContext] : val :=
     unescapes a ",string" field's string before parsing it (an escaped digit is a digit), which the
     model does not.
 
-    go: jsoncodec.go:905:6 -/
+    go: jsoncodec.go:906:6 -/
 noncomputable def noEscape.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "i"
@@ -3560,7 +3606,7 @@ noncomputable def noEscape.impl [GooseExts] [GoGlobalContext] : val :=
     power of two): a number with no fraction or exponent, '-' allowed. It returns the number, the
     status and the index after the value.
 
-    go: jsoncodec.go:918:6 -/
+    go: jsoncodec.go:919:6 -/
 noncomputable def Int.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "i"
@@ -3642,7 +3688,7 @@ noncomputable def Int.impl [GooseExts] [GoGlobalContext] : val :=
     string holding an optional sign ('+' or '-') and decimal digits (leading zeros allowed), in
     range (strconv.ParseInt(s, 10, bits)); null and the string "null" leave the field unchanged.
 
-    go: jsoncodec.go:930:6 -/
+    go: jsoncodec.go:931:6 -/
 noncomputable def QuotedInt.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "i"
@@ -3765,7 +3811,7 @@ noncomputable def QuotedInt.impl [GooseExts] [GoGlobalContext] : val :=
 /-- signedParts splits b[i:j] into its sign and digits: (negative, the index of the first digit,
     ok). A '-' is allowed; a '+' only if plus (strconv.ParseInt's syntax; a JSON number has none).
 
-    go: jsoncodec.go:948:6 -/
+    go: jsoncodec.go:949:6 -/
 noncomputable def signedParts.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "i"
@@ -3871,7 +3917,7 @@ noncomputable def signedParts.impl [GooseExts] [GoGlobalContext] : val :=
 /-- statusOf is Set if b[i:j] is a signed integer in [-max-1, max] (signedParts' syntax, then
     Digits), else TypeErr.
 
-    go: jsoncodec.go:966:6 -/
+    go: jsoncodec.go:967:6 -/
 noncomputable def statusOf.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "i"
@@ -3966,7 +4012,7 @@ noncomputable def statusOf.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- signed is the value of b[i:j] when statusOf says Set (else 0).
 
-    go: jsoncodec.go:983:6 -/
+    go: jsoncodec.go:984:6 -/
 noncomputable def signed.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "i"
@@ -4072,7 +4118,7 @@ noncomputable def signed.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- String decodes the value at or after i into a string.
 
-    go: jsoncodec.go:1004:6 -/
+    go: jsoncodec.go:1005:6 -/
 noncomputable def String.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "i"
@@ -4173,7 +4219,7 @@ noncomputable def String.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- Bool decodes the value at or after i into a bool.
 
-    go: jsoncodec.go:1018:6 -/
+    go: jsoncodec.go:1019:6 -/
 noncomputable def Bool.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "i"
@@ -4358,7 +4404,8 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   hexVal_unfold : FuncUnfold hexVal [] hexVal.impl
   hex4_unfold : FuncUnfold hex4 [] hex4.impl
   appendRune_unfold : FuncUnfold appendRune [] appendRune.impl
-  seqLenAt_unfold : FuncUnfold seqLenAt [] seqLenAt.impl
+  seqLenBytes_unfold : FuncUnfold seqLenBytes [] seqLenBytes.impl
+  byteAt_unfold : FuncUnfold byteAt [] byteAt.impl
   Member_unfold : FuncUnfold Member [] Member.impl
   Next_unfold : FuncUnfold Next [] Next.impl
   Empty_unfold : FuncUnfold Empty [] Empty.impl
@@ -4411,7 +4458,8 @@ attribute [instance] Assumptions.Error_instance
   Assumptions.hexVal_unfold
   Assumptions.hex4_unfold
   Assumptions.appendRune_unfold
-  Assumptions.seqLenAt_unfold
+  Assumptions.seqLenBytes_unfold
+  Assumptions.byteAt_unfold
   Assumptions.Member_unfold
   Assumptions.Next_unfold
   Assumptions.Empty_unfold
