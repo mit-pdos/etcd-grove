@@ -8,7 +8,7 @@ modules of `row3-reader/2026-11-28` (`8c61990f29`) onto `lean` (`dc0999fbb2`), t
 
 ## START HERE (handoff)
 
-**Current: § "T7-M4" at the end (merge of GitHub lean `4fc2033157` committed, NOT built), then § "T7-M3", § "T7-M2".** (Older pointers: **Current: § "T7-M3" at the end (build fixes; S6 not merged), then § "T7-M2" (the lean merge done, route (B); builds: see there), then § "T7-M" (the lean merge STOPPED on a design conflict; options there), then § "CS-26". Older: § "CS-9" ((B') in Lean; STOPPED on `(h.r, h.jr) ∈ h.R`), § "CS-8" (the crash-aware law in Lean), § "CS-7" (STOPPED: (B) needs (B')), § "CS-1" (the one-spec plan), § "TM-1" (state), § "T1-1" (the work and what is next).** (The bullets below are MG-1's, superseded.))
+**Current: § "T7-M5" at the end (the merge of GitHub lean `4fc2033157` built green, TCB = lean's), then § "T7-M4" (the merge's resolutions).** (Before: **Current: § "T7-M4" at the end (merge of GitHub lean `4fc2033157` committed, NOT built), then § "T7-M3", § "T7-M2".**) (Older pointers: **Current: § "T7-M3" at the end (build fixes; S6 not merged), then § "T7-M2" (the lean merge done, route (B); builds: see there), then § "T7-M" (the lean merge STOPPED on a design conflict; options there), then § "CS-26". Older: § "CS-9" ((B') in Lean; STOPPED on `(h.r, h.jr) ∈ h.R`), § "CS-8" (the crash-aware law in Lean), § "CS-7" (STOPPED: (B) needs (B')), § "CS-1" (the one-spec plan), § "TM-1" (state), § "T1-1" (the work and what is next).** (The bullets below are MG-1's, superseded.))
 
 - Committed, checked (`etc/lean-check.py -a`, 0 errors): `crash/MemberGen.lean` (ported unchanged) and
   `crash/ClusterStartC.lean` (new: `memberPcD` and its pieces, moved verbatim from `MemberCrashBoot.lean`, and the
@@ -3129,4 +3129,29 @@ baseline, 345 axioms, 0 sorries, 77 opaques). `examples/go.sum` drift reverted. 
   `srvCrashImageAt_disk`'s extra pure conjunct (both branch-local, unlinked).
 - **Likely first build errors**: the reapplied CS-20 hunks against P4's text (`MemberBoot` ~242-375), the
   `bootstrapAtR_of_crash` tuples (field order of S6's kept/recover), `srvRaftLogInv_bootLen_eq`'s icases arity.
+
+## T7-M5 (2026-12-04, agent T7-M5 of etcd-grove-03): the merge built green
+
+**START HERE.**
+- **Base**: branch `etcd-crash-t7/2026-12-01` = T7-M4's merge `cc62534960` of GitHub lean `4fc2033157` (Perennial
+  `8ca9f0245`) plus `4198c4a727` (the one build fix). Seed: fk-lean1's `wt-lean-8ca9` (build green, 23:13Z).
+- **Build**: full build green on fk-lean1 (`remote-build.sh --pin 8ca9`), build ID `20261204-002135-881967` (66999 jobs;
+  the first attempt, `20261203-233116-733691`, failed only in `MemberSlotAlloc`). T7-M4's guessed errors (MemberBoot's
+  CS-20 hunks, S6's tuples, `srvRaftLogInv_bootLen_eq`'s arity) did not occur.
+- **The fix** (`dist/crash/MemberSlotAlloc.lean`, a lean P4 file the branch had not seen): `wal_bootRes_splitK`'s
+  pure tuple shifted by CS-10's `(a.r, a.jr) ∈ a.R` conjunct of `memberAreasFresh`; `srvCrashImage_splitK`: the image's
+  files row is CS-20's (`∃ Hs a, srvFilesCHA … a ∗ srvCrashRows dd a ∗ walDanglingValid …`) while the law's
+  `srvCrashImageRest` (lean's text, `NewServerDistCanonical.lean`) has `∃ Hs, srvFilesCH … ∗ walDanglingValid …`: the
+  split now **drops `srvCrashRows`** (`srvFilesCH_A`). No law text changed.
+- **Open point (a law text change, not decided)**: the crash-aware law `NewServer.crashAware_dist.law` (unproved, `hNS`)
+  needs `srvCrashRows` in its crash arm's pre once it is proved over `specArmCK`/S6's relay (`Kw`): `srvCrashImageRest`'s
+  files row should become CS-20's (adds pre resources only, no Go claim). Coordinator's call.
+- **Checks** (fk-lean1, under the lock): `etc/tcb-report.py --check`: matches `etc/tcb-baseline.txt` (340 axioms,
+  0 sorries, 75 opaques); `etc/tier-check.py --check`: ok (204 known violations).
+- **Sorries (all WIP, unlinked; unchanged from T7-M4)**: `NewServerRAt.lean`: `srvCrashRows_filesRT`, `_areaHeld`,
+  `_termPos`, `_restartDirs`, `_snapDirInvH`, `_snapDirInvHR`; `NewServerCrash.lean` `wp_proofArmC`: B4 (`hB4`, l. 125),
+  G14 (`hmeta`, l. 127), G5 (`hso`, l. 129), the pair row (`HpairC`, l. 131), the last case (`σ.commit < i ∨ i <
+  bootLen`, GC-1, l. 161). No sorry added.
+- **Next**: discharge the `srvCrashRows_*` sorries from the crash image's rows (snapshot row / `snapRowB2` for the
+  handles); the arm's B4/G14/G5/pair-row facts; decide the `srvCrashImageRest` point above.
 
