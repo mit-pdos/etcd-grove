@@ -132,6 +132,13 @@ own `TagRPC` stores only its tracer's spans). Any future spec that stores a span
 The fix, tracked as a follow-up with the trace vocabulary's owner: strengthen `trace.isSpan` with the
 three methods (found by helper otelopt; decision (b) now, (a) later, coordinator-E #81 7401163764).
 
+**Closed (2026-12-04, branch `grpc-isspan/2026-12-04`, ledger entry of that date):** `trace.isSpan`
+(`Proof/go_opentelemetry_io/otel/trace/Defs.lean`) gains the three triples (`IsRecording()` returns some
+boolean, `SetAttributes(kv)` and `SetStatus(c, d)` return), proved of the no-op span (`trace.isSpan_noopSpan`,
+noop.go's methods translated) and claimed, in addition, by the posts that produce a span (`Tracer.Start`,
+`grpc.Server.Serve`'s run contexts, `NewServerHandler`'s `TagRPC`). The latency condition above no longer
+matters for this caveat; the claim itself awaits the separate axiom review.
+
 ## Files
 
 `otelgrpc-newserverhandler-options/`: `go.mod.txt` (the pins), `cx_test.go.txt` (`TestNilOption`,
