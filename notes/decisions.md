@@ -44959,6 +44959,7 @@ Two more of `InternalRaftRequest`'s leaves get `PbCodecOk` and `PbOwnedOk`, prov
   `attrs*`, `optPermission` -> `optAttributes`), the strings' validity taken from `MemberAddResponse`'s `member`
   pieces. Then step 2, IRR itself.
 
+
 ## The protobuf boundary's stage S4.3: `wrapperspb.StringValue` by S4.1's recipe and renaming (2026-12-04 · #37 S4.3 · branch `pb37-s43p/2026-12-04`, helper pb37-h-s43p)
 
 `PbCodecOk` and `PbOwnedOk` at protobuf's own `google.protobuf.StringValue` (`wrapperspb`, the message gRPC's robustness
