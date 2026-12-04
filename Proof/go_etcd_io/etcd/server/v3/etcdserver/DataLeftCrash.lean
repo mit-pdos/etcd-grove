@@ -104,11 +104,11 @@ theorem roots_snd_inj {R : List (GoString × Ino)} (h : (R.map (·.2)).Nodup) {a
   | nil => cases ha
   | cons x R ih =>
     simp only [List.map_cons, List.nodup_cons] at h
-    rcases List.mem_cons.1 ha with e | ha <;> rcases List.mem_cons.1 hb with e' | hb
+    rcases List.mem_cons.1 ha with e | ha' <;> rcases List.mem_cons.1 hb with e' | hb'
     · rw [← e] at e'; cases e'; rfl
-    · subst e; exact h.1 (List.mem_map_of_mem (f := fun x => x.snd) hb)
-    · subst e'; exact h.1 (List.mem_map_of_mem (f := fun x => x.snd) ha)
-    · exact ih h.2 ha hb
+    · subst e; exact h.1 (List.mem_map_of_mem (f := fun x => x.snd) hb')
+    · subst e'; exact h.1 (List.mem_map_of_mem (f := fun x => x.snd) ha')
+    · exact ih h.2 ha' hb'
 
 end pure
 
@@ -344,7 +344,7 @@ theorem dataLeft0_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS 
   rcases hdb3 with hdn | ⟨i, hdi⟩
   · imodintro
     iexists D3 ++ D2 ++ D1
-    rw [List.append_assoc, List.append_assoc]
+    simp only [List.append_assoc]
     iframe Hjd Hr
     unfold dataLeft0
     isplitr [Ht1 Ht2 Ht3 Hjm Hjs]
@@ -386,7 +386,7 @@ theorem dataLeft0_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS 
     (fun y e E' hy hlt => hK2 _ hjsc y e E' hy hlt) hent hdi hiD $$ Hr Hdb with ⟨Hdbl, Hr⟩
   imodintro
   iexists i :: D3 ++ D2 ++ D1
-  rw [List.cons_append, List.append_assoc, List.append_assoc]
+  simp only [List.cons_append, List.append_assoc]
   iframe Hjd Hr
   unfold dataLeft0
   isplitr [Ht1 Ht2 Ht3 Hjm Hjs Hdbl]
