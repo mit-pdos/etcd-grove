@@ -73,7 +73,7 @@ theorem snapLeft_pure (js : Fs.Ino) (hs : Fs.NamesH)
   · isplitl [Ht Hdl]
     · iframe Ht; isplitr
       · ipureintro; exact hn
-      isplitr [Hdl]
+      isplitl [Hdl]
       · iright; iexists i; iframe Hdl; ipureintro; exact hi
       ipureintro; exact hnd
     ipureintro; exact ⟨hn, ht, .inr ⟨i, hi⟩, hnd⟩
@@ -125,8 +125,10 @@ theorem dataLeft0_splitK (jd : Fs.Ino) (hd : Fs.NamesH)
         intro K _
         have e1 : hd.valAfter jd K = fun b => hd.cur !! b := funext (hsd K)
         have e2 : hm.valAfter jm K = fun b => hm.cur !! b := funext (hjm.2 K)
-        unfold dataLeftP; rw [e1, e2]
-        exact ⟨hn, ht, .inr ⟨jm, hm, none, rfl, hjm.1, hn2, ht2, .inl hs0⟩⟩
+        unfold dataLeftP; rw [e1]
+        refine ⟨hn, ht, .inr ⟨jm, hm, none, rfl, hjm.1, ?_⟩⟩
+        rw [e2]
+        exact ⟨hn2, ht2, .inl hs0⟩
       · unfold dataSubClaims; iexact Hn2
     · icases osNames_halves js _ hs $$ Hsn with ⟨Hs1, Hs2⟩
       icases snapLeft_pure js hs blank $$ Hsl with ⟨Hsl, %hsp⟩
@@ -149,14 +151,18 @@ theorem dataLeft0_splitK (jd : Fs.Ino) (hd : Fs.NamesH)
         have e2 : hm.valAfter jm K = fun b => hm.cur !! b := funext (hjm.2 K)
         have e3 : ∀ b, hs.valAfter js K b = hs.cur !! b := hjs.2 K
         obtain ⟨hn3, ht3, hdb, hnd⟩ := hsp
-        unfold dataLeftP; rw [e1, e2]
-        refine ⟨hn, ht, .inr ⟨jm, hm, some (js, hs), rfl, hjm.1, hn2, ht2, .inr ⟨js, hs, rfl, hjs.1, ?_, ?_, ?_,
-          fun b J' hb => hnd b K J' hb⟩⟩⟩
+        unfold dataLeftP; rw [e1]
+        refine ⟨hn, ht, .inr ⟨jm, hm, some (js, hs), rfl, hjm.1, ?_⟩⟩
+        rw [e2]
+        refine ⟨hn2, ht2, .inr ⟨js, hs, rfl, hjs.1, ?_, ?_, ?_, fun b J' hb => hnd b K J' hb⟩⟩
         · intro b hb; rw [e3] at hb; exact hn3 b hb
         · have e3' : hs.valAfter js K = fun b => hs.cur !! b := funext e3
           rw [e3']; exact ht3
-        · rw [e3, e3]; exact hdb
-      · unfold dataSubClaims; iframe Hn2 Hs2
+        · rw [e3]; exact hdb
+      · iapply (show iprop(Fs.osNames jm (.except []) (DFrac.own (1 : Qp).half) hm ∗
+            Fs.osNames js (.except []) (DFrac.own (1 : Qp).half) hs) ⊢
+            dataSubClaims (GF := GF) (1 : Qp).half (some (jm, hm, some (js, hs))) from by simp only [dataSubClaims]; try exact BI.entails_refl)
+        iframe Hn2 Hs2
 
 /-- **The WAL's slot over a first start's settled leftovers, the slot's rows split out** (B4 S3, 2026-12-04; until
 then `wal_bootResLeftD_splitK`, from the fresh areas `wal.bootRes`; B4 S10: from the settled `wal.bootResLeftD0`,
@@ -165,8 +171,8 @@ the WAL area's instances with half of each claim, but the area's crash token) an
 `srvWalKeep h` (`walInv` and `osSharedInv` out of the persistent `walAreaOk`, and the crash token), at an open-WAL
 witness `h` over the area whose other names are arbitrary, the no-save row (`walNoSaveF h blank`) and the data row
 (`dataKeepF h dd blank`: the other halves, at the bound `0`), `blank` false in case (A), true in case (B). -/
-theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) :
-    wal.bootResLeftD0 (GF := GF) cfg ⊢ |==>
+theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (E : CoPset) :
+    wal.bootResLeftD0 (GF := GF) cfg ⊢ |={E}=>
       wal.bootResLeftK cfg ∗
         ∃ (h : WalH GF) (blank : Bool), ⌜h.dir = srvWalDirOf cfg.DataDir'⌝ ∗ srvWalKeep h ∗ walNoSaveF h blank ∗
           dataKeepF h cfg.DataDir' blank := by
@@ -184,7 +190,7 @@ theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
     icases Hd with ⟨#Hosi, #Hsh, #Habv, Hdp, Hdcp, Hdn, Hdl⟩
     icases osNames_halves jd _ nh $$ Hdn with ⟨Hdn1, Hdn2⟩
     icases dataLeft0_splitK jd nh false hd.2.2.2.2 $$ Hdl with ⟨Hdl, %ms, %hms, Hms⟩
-    imod Fs.osCommitLb_zero with Hc0
+    imod Fs.osCommitLb_zero (GF := GF) (L := hG.goose_localGS) with Hc0
     imodintro
     iunfold wal.bootResLeftK
     isplitr [Hct Hab Hdn2 Hms Hc0]
@@ -239,7 +245,7 @@ theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
     icases Hd with ⟨#Hosi, #Hsh, #Habv, Hdp, Hdcp, Hdn, Hdl⟩
     icases osNames_halves jd _ nh $$ Hdn with ⟨Hdn1, Hdn2⟩
     icases dataLeft0_splitK jd nh true hd.2.2.2.2 $$ Hdl with ⟨Hdl, %ms, %hms, Hms⟩
-    imod Fs.osCommitLb_zero with Hc0
+    imod Fs.osCommitLb_zero (GF := GF) (L := hG.goose_localGS) with Hc0
     imodintro
     iunfold wal.bootResLeftK
     isplitr [Hct Hwd Hdn2 Hms Hc0]
@@ -301,7 +307,7 @@ theorem srvKeepFirst_alloc (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
           hG.goose_localGS ∗
         srvKeepPh γph (1 : Qp).half (.first false false false) ∗ token (GF := GF) γt := by
   iintro ⟨Hlc, Hb, Hrs, Hv, Hm⟩
-  imod wal_bootResLeftD_splitK cfg $$ Hb with ⟨Hb, %h, %blank, %hdir, Hwk, Hns, Hdk⟩
+  imod wal_bootResLeftD_splitK (GF := GF) cfg E $$ Hb with ⟨Hb, %h, %blank, %hdir, Hwk, Hns, Hdk⟩
   imod nodeVacant_arm γ.cl id E $$ Hv with ⟨%x, Hva, Hct⟩
   imod srvKeepInv_alloc (lctx := hG.goose_localGS.goose_go_local_context) γ id cfg.DataDir' γd RaftState.init Kb Kbc kr
     hG.goose_localGS (.first false false false) E $$ Hlc [Hwk Hns Hdk Hrs Hct Hm] with ⟨%γph, %γt, Hinv, Hph, Htk⟩

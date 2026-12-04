@@ -80,6 +80,41 @@ Go read at the etcd pin of `etc/goose.py` (`d60ae0595`, clone `/shared/tmp/b4go/
 - **§8's proposal does not go through as written (§9).** Not started: `memberGenSlot`/`memberKeepFOf` additions,
   `nodeBootG`, §7's data row, F0. A's hypotheses unchanged: `hF0`, `hR`, `hNS`, `hServe`, `hCrashC`.
 
+## 11. S11 hard stop: narrowing `wal.bootRes` in place makes a proved law false (agent B4-S11, 2026-12-04)
+
+Frans's decision (2026-12-04): put `namesSettled` into the trusted definitions in place (`dataLeft`/`memberLeft`/
+`dataAreaLeftA` under `wal.bootResLeftD`; `memberAreasFresh` under `wal.bootRes`), drop `BootLeftS`'s copies, keep
+`wal.bootRes_bootResLeftD`. The `wal.bootResLeftD` half is consistent (its only producers are `memberAreasFresh_left`
+and S10's settled copies). **The `wal.bootRes` half is false in Lean at one place:**
+
+- `bootFs.touchData.law` (`BootParts.lean:347`, proved by `bootFs.touchData_law_holds`, `BootFsLaws.lean:39`; a
+  hypothesis `h_etcdserver_bootFsTouchData` of the server's `Link`, through `bootstrap.wp_proof`, the proved
+  non-crash `bootstrap`) has `wal.bootRes cfg` as **both** pre and post: after `TouchDirAll(cfg.DataDir)` the
+  start again. The post's data-directory claim is the merge of `.touch`'s claim after `IsDirWriteable`'s
+  `WriteFile`+`Remove` (`hM`): its log holds the create and the remove, so at a kept set `K` holding the create
+  only, `hM.valAfter jd K ".touch" = some (.file _) ≠ none = hM.cur !! ".touch"`: **not `namesSettled`**. (True of
+  Go: a crash between the two leaves `.touch`; that is why `touchLeft` exists.) Narrowing `memberAreasFresh` makes
+  the law's post false, `touchData_law_holds` stop proving, and the `Link` hypothesis false (vacuous linked results).
+- Nothing else breaks: the other producers of `memberAreasFresh`/`wal.bootRes` are the adequacy's
+  (`lib/etcdstart/WalAreas.lean`, which already proves the settled form from `V.2 = []`) and `wal.bootRes_intro`
+  users (`StartRes`, `MemberSplit`), which pass a `memberAreasFresh` through. The axioms over `wal.bootRes`
+  (`bootstrap.wp_proofOne`, `wp_proofUnserved`) would only claim less; `bootstrap.wp_proof_dist` takes
+  `wal.bootResLeftD`.
+
+Options (decision needed; none applied):
+1. Narrow both in place as decided, and restate the non-crash `bootstrap`'s after-touch state: `touchData.law`'s
+   post and `touchMember.law`'s pre (an unproved hypothesis: a weaker pre, so it claims more, still true of Go) over
+   a predicate for "the fresh areas after `TouchDirAll(d)`" = today's `memberAreasFresh` text without the settled
+   conjunct, with `memberAreasFresh d ⊢` it. Honest (a different program point), but a second predicate beside
+   `memberAreasFresh` differing by one conjunct (the "no parallel predicates" rule).
+2. Narrow only `wal.bootResLeftD`'s parts in place; leave `wal.bootRes`/`memberAreasFresh` as they are; the
+   deployment start (`walAreasFresh_boot`) gives `memberFirst` the narrowed `wal.bootResLeftD` directly (from the
+   fresh facts and `namesOf_nil_settled`), so no fresh copy exists. Cost: `wal.bootRes_bootResLeftD` no longer
+   holds as stated (a fresh claim with a non-empty log is not settled); the axiom's docstring "`wal.bootRes` is an
+   instance" becomes "the deployment's fresh areas (empty logs) are an instance", proved at the start.
+3. Narrow both, and let `TouchDirAll(d)`'s law consume the settled fact differently: no candidate found that keeps
+   `wal.bootRes` as the after-touch state (any `∀ K` settledness fails on the probe's log).
+
 ## 10. S9 findings (agent B4-S9, 2026-12-04)
 
 **10.1 `srvKeepFirst_alloc` cannot put the data claims in a `dataLeftH` row as §7 has it.** `dataLeft h blank`
