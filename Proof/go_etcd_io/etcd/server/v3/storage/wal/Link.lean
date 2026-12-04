@@ -358,88 +358,108 @@ variable [FsStepSat (NoMapLockErr Sio)]
 variable [time.Assumptions]
 variable [go_etcd_io.raft.v3.raftpb.Assumptions]
 
+omit W in
 theorem binary.wp_ReadInt64LE :
     _root_.Perennial.EtcdGrove.binary.ReadInt64LE.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.binary.ReadInt64LE.wp_proof
     _root_.Perennial.encoding.binary.littleEndian.wp_Uint64
 
+omit W in
 theorem bufio.wp_NewReaderSizeE :
     _root_.Perennial.EtcdGrove.bufio.NewReaderSize.specE (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bufio.NewReaderSize.wp_proofE
 
+omit W in
 theorem bufio.wp_NewReaderE :
     _root_.Perennial.EtcdGrove.bufio.NewReader.specE (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bufio.NewReader.wp_proofE
     _root_.Perennial.EtcdGrove.walfs.bufio.wp_NewReaderSizeE
 
+omit W in
 theorem bufio.wp_NewReader :
     _root_.Perennial.EtcdGrove.bufio.NewReader.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bufio.NewReader.wp_proof
     _root_.Perennial.EtcdGrove.walfs.bufio.wp_NewReaderE
 
+omit W in
 theorem bufio.Reader.wp_ReadE :
     _root_.Perennial.EtcdGrove.bufio.Reader.Read.specE (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bufio.Reader.Read.wp_proofE
 
+omit W in
 theorem bufio.Reader.wp_Read :
     _root_.Perennial.EtcdGrove.bufio.Reader.Read.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bufio.Reader.Read.wp_proof
     _root_.Perennial.EtcdGrove.walfs.bufio.Reader.wp_ReadE
 
+omit W in
 theorem errors.wp_IsErrno :
     _root_.Perennial.EtcdGrove.errors.IsErrno.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.errors.IsErrno.wp_proof
 
+omit W in
 theorem errors.wp_IsPathErrnoEof :
     _root_.Perennial.EtcdGrove.errors.IsPathErrnoEof.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.errors.IsPathErrnoEof.wp_proof
 
+omit W in
 theorem errors.wp_IsPathErrnoNotExist :
     _root_.Perennial.EtcdGrove.errors.IsPathErrnoNotExist.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.errors.IsPathErrnoNotExist.wp_proof
 
+omit W in
 theorem errors.wp_IsPathErrnoTerm :
     _root_.Perennial.EtcdGrove.errors.IsPathErrnoTerm.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.errors.IsPathErrnoTerm.wp_proof
 
+omit W in
 theorem filepathlite.wp_IsAbs :
     _root_.Perennial.EtcdGrove.filepathlite.IsAbs.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.filepathlite.IsAbs.wp_proof
     _root_.Perennial.internal.stringslite.wp_HasPrefix
 
+omit W in
 theorem filepath.wp_IsAbs :
     _root_.Perennial.EtcdGrove.filepath.IsAbs.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.filepath.IsAbs.wp_proof
     _root_.Perennial.EtcdGrove.walfs.filepathlite.wp_IsAbs
 
+omit W in
 theorem filepathlite.lazybuf.wp_index :
     _root_.Perennial.EtcdGrove.filepathlite.lazybuf.index.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.filepathlite.lazybuf.index.wp_proof
 
+omit W in
 theorem filepathlite.lazybuf.wp_append :
     _root_.Perennial.EtcdGrove.filepathlite.lazybuf.append.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.filepathlite.lazybuf.append.wp_proof
 
+omit W in
 theorem filepathlite.lazybuf.wp_string :
     _root_.Perennial.EtcdGrove.filepathlite.lazybuf.string.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.filepathlite.lazybuf.string.wp_proof
 
+omit W in
 theorem filepathlite.wp_IsPathSeparator :
     _root_.Perennial.EtcdGrove.filepathlite.IsPathSeparator.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.filepathlite.IsPathSeparator.wp_proof
 
+omit W in
 theorem filepathlite.wp_volumeNameLen :
     _root_.Perennial.EtcdGrove.filepathlite.volumeNameLen.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.filepathlite.volumeNameLen.wp_proof
 
+omit W in
 theorem filepathlite.wp_postClean :
     _root_.Perennial.EtcdGrove.filepathlite.postClean.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.filepathlite.postClean.wp_proof
 
+omit W in
 theorem filepathlite.wp_FromSlash :
     _root_.Perennial.EtcdGrove.filepathlite.FromSlash.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.filepathlite.FromSlash.wp_proof
 
+omit W in
 theorem filepathlite.wp_Clean :
     _root_.Perennial.EtcdGrove.filepathlite.Clean.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.filepathlite.Clean.wp_proof
@@ -451,34 +471,40 @@ theorem filepathlite.wp_Clean :
     _root_.Perennial.EtcdGrove.walfs.filepathlite.wp_postClean
     _root_.Perennial.EtcdGrove.walfs.filepathlite.wp_FromSlash
 
+omit W in
 theorem filepath.wp_Clean :
     _root_.Perennial.EtcdGrove.filepath.Clean.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.filepath.Clean.wp_proof
     _root_.Perennial.EtcdGrove.walfs.filepathlite.wp_Clean
 
+omit W in
 theorem filepath.wp_Abs :
     _root_.Perennial.EtcdGrove.filepath.Abs.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.filepath.Abs.wp_proof
     _root_.Perennial.EtcdGrove.walfs.filepath.wp_IsAbs
     _root_.Perennial.EtcdGrove.walfs.filepath.wp_Clean
 
+omit W in
 theorem filepathlite.wp_VolumeName :
     _root_.Perennial.EtcdGrove.filepathlite.VolumeName.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.filepathlite.VolumeName.wp_proof
     _root_.Perennial.EtcdGrove.walfs.filepathlite.wp_volumeNameLen
     _root_.Perennial.EtcdGrove.walfs.filepathlite.wp_FromSlash
 
+omit W in
 theorem filepathlite.wp_Base :
     _root_.Perennial.EtcdGrove.filepathlite.Base.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.filepathlite.Base.wp_proof
     _root_.Perennial.EtcdGrove.walfs.filepathlite.wp_IsPathSeparator
     _root_.Perennial.EtcdGrove.walfs.filepathlite.wp_VolumeName
 
+omit W in
 theorem filepath.wp_Base :
     _root_.Perennial.EtcdGrove.filepath.Base.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.filepath.Base.wp_proof
     _root_.Perennial.EtcdGrove.walfs.filepathlite.wp_Base
 
+omit W in
 theorem filepathlite.wp_Dir :
     _root_.Perennial.EtcdGrove.filepathlite.Dir.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.filepathlite.Dir.wp_proof
@@ -486,57 +512,69 @@ theorem filepathlite.wp_Dir :
     _root_.Perennial.EtcdGrove.walfs.filepathlite.wp_IsPathSeparator
     _root_.Perennial.EtcdGrove.walfs.filepathlite.wp_Clean
 
+omit W in
 theorem filepath.wp_Dir :
     _root_.Perennial.EtcdGrove.filepath.Dir.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.filepath.Dir.wp_proof
     _root_.Perennial.EtcdGrove.walfs.filepathlite.wp_Dir
 
+omit W in
 theorem filepathlite.wp_Ext :
     _root_.Perennial.EtcdGrove.filepathlite.Ext.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.filepathlite.Ext.wp_proof
     _root_.Perennial.EtcdGrove.walfs.filepathlite.wp_IsPathSeparator
 
+omit W in
 theorem filepath.wp_Ext :
     _root_.Perennial.EtcdGrove.filepath.Ext.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.filepath.Ext.wp_proof
     _root_.Perennial.EtcdGrove.walfs.filepathlite.wp_Ext
 
+omit W in
 theorem filepath.wp_join :
     _root_.Perennial.EtcdGrove.filepath.join.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.filepath.join.wp_proof
     _root_.Perennial.EtcdGrove.walfs.filepath.wp_Clean
 
+omit W in
 theorem filepath.wp_Join :
     _root_.Perennial.EtcdGrove.filepath.Join.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.filepath.Join.wp_proof
     _root_.Perennial.EtcdGrove.walfs.filepath.wp_join
 
+omit W in
 theorem go_etcd_io.etcd.client.pkg.v3.fileutil.wp_Exist :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.Exist.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.Exist.wp_proof
 
+omit W in
 theorem os.wp_MkdirAllS :
     _root_.Perennial.EtcdGrove.os.MkdirAll.specS (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.os.MkdirAll.wp_proofS
 
+omit W in
 theorem os.wp_OpenFileCreateTruncS :
     _root_.Perennial.EtcdGrove.os.OpenFile.specCreateTruncS (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.os.OpenFile.wp_proofCreateTruncS
 
+omit W in
 theorem os.File.wp_Close :
     _root_.Perennial.EtcdGrove.os.File.Close.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.os.File.Close.wp_proof
 
+omit W in
 theorem os.wp_WriteFileEmptyS :
     _root_.Perennial.EtcdGrove.os.WriteFile.specEmptyS (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.os.WriteFile.wp_proofEmptyS
     _root_.Perennial.EtcdGrove.walfs.os.wp_OpenFileCreateTruncS
     _root_.Perennial.EtcdGrove.walfs.os.File.wp_Close
 
+omit W in
 theorem os.wp_RemoveFileS :
     _root_.Perennial.EtcdGrove.os.Remove.specFileS (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.os.Remove.wp_proofFileS
 
+omit W in
 theorem go_etcd_io.etcd.client.pkg.v3.fileutil.wp_IsDirWriteable :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable.wp_proof
@@ -545,43 +583,52 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.wp_IsDirWriteable :
     _root_.Perennial.EtcdGrove.walfs.os.wp_WriteFileEmptyS
     _root_.Perennial.EtcdGrove.walfs.os.wp_RemoveFileS
 
+omit W in
 theorem go_etcd_io.etcd.client.pkg.v3.fileutil.wp_OpenDir :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir.wp_proof
 
+omit W in
 theorem os.File.wp_SyncDirS :
     _root_.Perennial.EtcdGrove.os.File.Sync.specDirS (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.os.File.Sync.wp_proofDirS
 
+omit W in
 theorem go_etcd_io.etcd.client.pkg.v3.fileutil.wp_FsyncDirS :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.Fsync.specDirS (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.Fsync.wp_proofDirS
     _root_.Perennial.EtcdGrove.walfs.os.File.wp_SyncDirS
 
+omit W in
 theorem go_etcd_io.etcd.client.pkg.v3.fileutil.wp_syncDir :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.syncDir.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.syncDir.wp_proof
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_OpenDir
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_FsyncDirS
 
+omit W in
 theorem go_etcd_io.etcd.client.pkg.v3.fileutil.wp_OpenDirAboveRoot :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir.specAboveRoot (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir.wp_proofAboveRoot
 
+omit W in
 theorem go_etcd_io.etcd.client.pkg.v3.fileutil.wp_FsyncOutS :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.Fsync.specOutS (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.Fsync.wp_proofOutS
 
+omit W in
 theorem go_etcd_io.etcd.client.pkg.v3.fileutil.wp_syncDirAboveRoot :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.syncDir.specAboveRoot (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.syncDir.wp_proofAboveRoot
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_OpenDirAboveRoot
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_FsyncOutS
 
+omit W in
 theorem os.wp_StatAboveRoot :
     _root_.Perennial.EtcdGrove.os.Stat.specAboveRoot (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.os.Stat.wp_proofAboveRoot
 
+omit W in
 theorem fileutil.wp_TouchDirAll :
     _root_.Perennial.EtcdGrove.fileutil.TouchDirAll.spec (GF := GF) :=
   _root_.Perennial.EtcdGrove.fileutil.TouchDirAll.wp_proof
@@ -594,73 +641,87 @@ theorem fileutil.wp_TouchDirAll :
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_syncDirAboveRoot
     _root_.Perennial.EtcdGrove.walfs.os.wp_StatAboveRoot
 
+omit W in
 theorem go_etcd_io.etcd.client.pkg.v3.fileutil.wp_ReadDir :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.ReadDir.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.ReadDir.wp_proof
     _root_.Perennial.sort.wp_Strings _root_.Perennial.EtcdGrove.walfs.filepath.wp_Ext
     _root_.Perennial.EtcdGrove.walfs.errors.wp_IsPathErrnoTerm
 
+omit W in
 theorem fileutil.wp_CreateDirAll :
     _root_.Perennial.EtcdGrove.fileutil.CreateDirAll.spec (GF := GF) :=
   _root_.Perennial.EtcdGrove.fileutil.CreateDirAll.wp_proof
     _root_.Perennial.EtcdGrove.walfs.fileutil.wp_TouchDirAll
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_ReadDir
 
+omit W in
 theorem fileutil.wp_ReadDirAbsentErr :
     _root_.Perennial.EtcdGrove.fileutil.ReadDir.specAbsentErr (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.fileutil.ReadDir.wp_proofAbsentErr _root_.Perennial.sort.wp_Strings
     _root_.Perennial.EtcdGrove.walfs.filepath.wp_Ext
 
+omit W in
 theorem fileutil.wp_ReadDirAbsentIs :
     _root_.Perennial.EtcdGrove.fileutil.ReadDir.specAbsentIs (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.fileutil.ReadDir.wp_specAbsentIs
     _root_.Perennial.EtcdGrove.walfs.fileutil.wp_ReadDirAbsentErr
     _root_.Perennial.EtcdGrove.walfs.errors.wp_IsPathErrnoNotExist
 
+omit W in
 theorem fileutil.wp_ReadDirChildIs :
     _root_.Perennial.EtcdGrove.fileutil.ReadDir.specChildIs (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.fileutil.ReadDir.wp_specChildIs _root_.Perennial.sort.wp_Strings
     _root_.Perennial.EtcdGrove.walfs.filepath.wp_Ext
     _root_.Perennial.EtcdGrove.walfs.errors.wp_IsPathErrnoNotExist
 
+omit W in
 theorem fmt.wp_ErrorfStrs :
     _root_.Perennial.EtcdGrove.fmt.ErrorfStrs.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.fmt.ErrorfStrs.wp_proof
 
+omit W in
 theorem go_etcd_io.etcd.client.pkg.v3.fileutil.wp_CheckDirPermission :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.CheckDirPermission.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.CheckDirPermission.wp_proof
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_Exist
     _root_.Perennial.EtcdGrove.walfs.fmt.wp_ErrorfStrs
 
+omit W in
 theorem zap.wp_Error :
     _root_.Perennial.EtcdGrove.zap.Error.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.zap.Error.wp_proof
 
+omit W in
 theorem zap.Logger.wp_check :
     _root_.Perennial.EtcdGrove.zap.Logger.check.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.zap.Logger.check.wp_proof
 
+omit W in
 theorem zap.internal.pool.Pool.wp_Put :
     _root_.Perennial.EtcdGrove.zap.internal.pool.Pool.Put.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.zap.internal.pool.Pool.Put.wp_proof
 
+omit W in
 theorem zapcore.CheckedEntry.wp_Write :
     _root_.Perennial.EtcdGrove.zapcore.CheckedEntry.Write.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.zapcore.CheckedEntry.Write.wp_proof
     _root_.Perennial.EtcdGrove.walfs.zap.internal.pool.Pool.wp_Put
 
+omit W in
 theorem zap.Logger.wp_Warn :
     _root_.Perennial.EtcdGrove.zap.Logger.Warn.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.zap.Logger.Warn.wp_proof
     _root_.Perennial.EtcdGrove.walfs.zap.Logger.wp_check
     _root_.Perennial.EtcdGrove.walfs.zapcore.CheckedEntry.wp_Write
 
+omit W in
 theorem os.wp_WriteFileTruncS :
     _root_.Perennial.EtcdGrove.os.WriteFile.specTruncS (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.os.WriteFile.wp_proofTruncS
     _root_.Perennial.EtcdGrove.walfs.os.File.wp_Close
 
+omit W in
 theorem go_etcd_io.etcd.client.pkg.v3.fileutil.wp_IsDirWriteableFile :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable.specFile (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable.wp_proofFile
@@ -669,6 +730,7 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.wp_IsDirWriteableFile :
     _root_.Perennial.EtcdGrove.walfs.os.wp_WriteFileTruncS
     _root_.Perennial.EtcdGrove.walfs.os.wp_RemoveFileS
 
+omit W in
 theorem fileutil.wp_TouchDirAllExisting :
     _root_.Perennial.EtcdGrove.fileutil.TouchDirAll.specExisting (GF := GF) :=
   _root_.Perennial.EtcdGrove.fileutil.TouchDirAll.wp_proofExisting
@@ -684,38 +746,47 @@ theorem fileutil.wp_TouchDirAllExisting :
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_syncDirAboveRoot
     _root_.Perennial.EtcdGrove.walfs.os.wp_StatAboveRoot
 
+omit W in
 theorem fmt.wp_ErrorfErrs :
     _root_.Perennial.EtcdGrove.fmt.ErrorfErrs.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.fmt.ErrorfErrs.wp_proof
 
+omit W in
 theorem fmt.wp_ErrorfErrsNot :
     _root_.Perennial.EtcdGrove.fmt.ErrorfErrsNot.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.fmt.ErrorfErrsNot.wp_proof
 
+omit W in
 theorem fmt.wp_ErrorfErrsTerm :
     _root_.Perennial.EtcdGrove.fmt.ErrorfErrsTerm.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.fmt.ErrorfErrsTerm.wp_proof
 
+omit W in
 theorem fmt.wp_SprintfBroken :
     _root_.Perennial.EtcdGrove.fmt.SprintfBroken.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.fmt.SprintfBroken.wp_proof
 
+omit W in
 theorem fmt.wp_SprintfWalName :
     _root_.Perennial.EtcdGrove.fmt.SprintfWalName.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.fmt.SprintfWalName.wp_proof
 
+omit W in
 theorem fmt.wp_SscanfWalName :
     _root_.Perennial.EtcdGrove.fmt.SscanfWalName.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.fmt.SscanfWalName.wp_proof
 
+omit W in
 theorem os.File.wp_Fd :
     _root_.Perennial.EtcdGrove.os.File.Fd.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.os.File.Fd.wp_proof
 
+omit W in
 theorem syscall.wp_Fdatasync :
     _root_.Perennial.EtcdGrove.syscall.Fdatasync.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.syscall.Fdatasync.wp_proof
 
+omit W in
 theorem go_etcd_io.etcd.client.pkg.v3.fileutil.wp_Fdatasync :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.Fdatasync.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.Fdatasync.wp_proof
@@ -734,23 +805,28 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.wp_FdatasyncWalPend
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.Fdatasync.wp_specWalPend
     _root_.Perennial.EtcdGrove.walfs.os.File.wp_Fd Mr
 
+omit W in
 theorem go_etcd_io.etcd.client.pkg.v3.fileutil.FileBufReader.wp_Err :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.FileBufReader.Err.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.FileBufReader.Err.wp_proof
 
+omit W in
 theorem go_etcd_io.etcd.client.pkg.v3.fileutil.FileBufReader.wp_FileInfo :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.FileBufReader.FileInfo.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.FileBufReader.FileInfo.wp_proof
 
+omit W in
 theorem go_etcd_io.etcd.client.pkg.v3.fileutil.FileBufReader.wp_Read :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.FileBufReader.Read.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.FileBufReader.Read.wp_proof
     _root_.Perennial.EtcdGrove.walfs.bufio.Reader.wp_Read
 
+omit W in
 theorem os.File.wp_Sync :
     _root_.Perennial.EtcdGrove.os.File.Sync.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.os.File.Sync.wp_proof
 
+omit W in
 theorem go_etcd_io.etcd.client.pkg.v3.fileutil.wp_Fsync :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.Fsync.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.Fsync.wp_proof
@@ -761,10 +837,12 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.wp_FsyncRepTail
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.Fsync.specRepTail (hG := hG) (W := W) Mr :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.Fsync.wp_specRepTail Mr
 
+omit W in
 theorem syscall.wp_Flock :
     _root_.Perennial.EtcdGrove.syscall.Flock.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.syscall.Flock.wp_proof
 
+omit W in
 theorem go_etcd_io.etcd.client.pkg.v3.fileutil.wp_LockFile :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.LockFile.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.LockFile.wp_proof
@@ -773,75 +851,90 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.wp_LockFile :
     _root_.Perennial.EtcdGrove.walfs.syscall.wp_Flock
     _root_.Perennial.EtcdGrove.walfs.fmt.wp_ErrorfErrs
 
+omit W in
 theorem go_etcd_io.etcd.client.pkg.v3.fileutil.wp_NewFileBufReader :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.NewFileBufReader.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.NewFileBufReader.wp_proof
     _root_.Perennial.EtcdGrove.walfs.bufio.wp_NewReader
 
+omit W in
 theorem go_etcd_io.etcd.client.pkg.v3.fileutil.wp_NewFileReader :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.NewFileReader.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.NewFileReader.wp_proof
 
+omit W in
 theorem go_etcd_io.etcd.client.pkg.v3.fileutil.wp_OpenDirNE :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir.specNE (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir.wp_proofNE
 
+omit W in
 theorem go_etcd_io.etcd.client.pkg.v3.fileutil.wp_OpenDirOk :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir.specOk (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir.wp_proofOk
 
+omit W in
 theorem os.File.wp_Truncate :
     _root_.Perennial.EtcdGrove.os.File.Truncate.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.os.File.Truncate.wp_proof
 
+omit W in
 theorem go_etcd_io.etcd.client.pkg.v3.fileutil.wp_preallocExtendTrunc :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.preallocExtendTrunc.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.preallocExtendTrunc.wp_proof
     _root_.Perennial.EtcdGrove.walfs.os.File.wp_Truncate
 
+omit W in
 theorem go_etcd_io.etcd.client.pkg.v3.fileutil.wp_preallocExtend :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.preallocExtend.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.preallocExtend.wp_proof
     _root_.Perennial.EtcdGrove.walfs.os.File.wp_Fd
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_preallocExtendTrunc
 
+omit W in
 theorem go_etcd_io.etcd.client.pkg.v3.fileutil.wp_preallocFixed :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.preallocFixed.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.preallocFixed.wp_proof
     _root_.Perennial.EtcdGrove.walfs.os.File.wp_Fd
 
+omit W in
 theorem go_etcd_io.etcd.client.pkg.v3.fileutil.wp_Preallocate :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.Preallocate.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.Preallocate.wp_proof
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_preallocExtend
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_preallocFixed
 
+omit W in
 theorem os.File.wp_TruncateAu :
     _root_.Perennial.EtcdGrove.os.File.Truncate.specAu (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.os.File.Truncate.wp_proofAu
 
+omit W in
 theorem go_etcd_io.etcd.client.pkg.v3.fileutil.wp_preallocExtendTruncAu :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.preallocExtendTrunc.specAu (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.preallocExtendTrunc.wp_proofAu
     _root_.Perennial.EtcdGrove.walfs.os.File.wp_TruncateAu
 
+omit W in
 theorem go_etcd_io.etcd.client.pkg.v3.fileutil.wp_preallocExtendAu :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.preallocExtend.specAu (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.preallocExtend.wp_proofAu
     _root_.Perennial.EtcdGrove.walfs.os.File.wp_Fd
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_preallocExtendTruncAu
 
+omit W in
 theorem go_etcd_io.etcd.client.pkg.v3.fileutil.wp_PreallocateAu :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.Preallocate.specAu (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.Preallocate.wp_proofAu
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_preallocExtendAu
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_preallocFixed
 
+omit W in
 theorem go_etcd_io.etcd.client.pkg.v3.fileutil.wp_ReadDirAbsent :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.ReadDir.specAbsent (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.ReadDir.wp_proofAbsent
     _root_.Perennial.EtcdGrove.walfs.errors.wp_IsPathErrnoTerm
 
+omit W in
 theorem go_etcd_io.etcd.client.pkg.v3.fileutil.wp_RemoveMatchFile :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.RemoveMatchFile.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.RemoveMatchFile.wp_proof
@@ -849,6 +942,7 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.wp_RemoveMatchFile :
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_ReadDir
     _root_.Perennial.EtcdGrove.walfs.fmt.wp_ErrorfStrs
 
+omit W in
 theorem go_etcd_io.etcd.client.pkg.v3.fileutil.wp_TryLockFile :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.TryLockFile.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.TryLockFile.wp_proof
@@ -858,16 +952,19 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.wp_TryLockFile :
     _root_.Perennial.EtcdGrove.walfs.fmt.wp_ErrorfErrs
     _root_.Perennial.EtcdGrove.walfs.errors.wp_IsErrno
 
+omit W in
 theorem go_etcd_io.etcd.client.pkg.v3.fileutil.wp_WithExt :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.WithExt.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.WithExt.wp_proof
 
+omit W in
 theorem go_etcd_io.etcd.client.pkg.v3.fileutil.wp_ZeroToEnd :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.ZeroToEnd.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.ZeroToEnd.wp_proof
     _root_.Perennial.EtcdGrove.walfs.os.File.wp_Truncate
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_Preallocate
 
+omit W in
 theorem go_etcd_io.etcd.client.pkg.v3.fileutil.wp_ZeroToEndAu :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.ZeroToEnd.specAu (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.ZeroToEnd.wp_proofAu
@@ -880,63 +977,77 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.wp_ZeroToEndWalTail
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.ZeroToEnd.wp_specWalTail Mr
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_ZeroToEndAu
 
+omit W in
 theorem go_etcd_io.etcd.pkg.v3.crc.wp_New :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.pkg.v3.crc.New.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.pkg.v3.crc.New.wp_proof
 
+omit W in
 theorem go_etcd_io.etcd.pkg.v3.crc.digest.wp_Sum32 :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.pkg.v3.crc.digest.Sum32.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.pkg.v3.crc.digest.Sum32.wp_proof
 
+omit W in
 theorem hash.crc32.wp_simpleUpdate :
     _root_.Perennial.EtcdGrove.hash.crc32.simpleUpdate.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.hash.crc32.simpleUpdate.wp_proof
 
+omit W in
 theorem hash.crc32.wp_update :
     _root_.Perennial.EtcdGrove.hash.crc32.update.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.hash.crc32.update.wp_proof
     _root_.Perennial.EtcdGrove.walfs.hash.crc32.wp_simpleUpdate
 
+omit W in
 theorem hash.crc32.wp_Update :
     _root_.Perennial.EtcdGrove.hash.crc32.Update.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.hash.crc32.Update.wp_proof
     _root_.Perennial.EtcdGrove.walfs.hash.crc32.wp_update
 
+omit W in
 theorem go_etcd_io.etcd.pkg.v3.crc.digest.wp_Write :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.pkg.v3.crc.digest.Write.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.pkg.v3.crc.digest.Write.wp_proof
     _root_.Perennial.EtcdGrove.walfs.hash.crc32.wp_Update
 
+omit W in
 theorem go_etcd_io.etcd.pkg.v3.ioutil.wp_NewPageWriter :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.pkg.v3.ioutil.NewPageWriter.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.pkg.v3.ioutil.NewPageWriter.wp_proof
 
+omit W in
 theorem go_etcd_io.etcd.pkg.v3.ioutil.PageWriter.wp_flushNE :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.pkg.v3.ioutil.PageWriter.flush.specNE (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.pkg.v3.ioutil.PageWriter.flush.wp_proofNE
 
+omit W in
 theorem go_etcd_io.etcd.pkg.v3.ioutil.PageWriter.wp_FlushNE :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.pkg.v3.ioutil.PageWriter.Flush.specNE (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.pkg.v3.ioutil.PageWriter.Flush.wp_proofNE
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.pkg.v3.ioutil.PageWriter.wp_flushNE
 
+omit W in
 theorem go_etcd_io.etcd.pkg.v3.ioutil.PageWriter.wp_WriteNE :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.pkg.v3.ioutil.PageWriter.Write.specNE (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.pkg.v3.ioutil.PageWriter.Write.wp_proofNE
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.pkg.v3.ioutil.PageWriter.wp_FlushNE
 
+omit W in
 theorem proto.wp_MarshalPb :
     _root_.Perennial.EtcdGrove.proto.MarshalPb.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.proto.MarshalPb.wp_proof
 
+omit W in
 theorem models_lab.pbcodec.wp_SizeVarint :
     _root_.Perennial.models_lab.pbcodec.SizeVarint.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.models_lab.pbcodec.SizeVarint.wp_proof
 
+omit W in
 theorem models_lab.pbcodec.wp_EncodeBool :
     _root_.Perennial.models_lab.pbcodec.EncodeBool.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.models_lab.pbcodec.EncodeBool.wp_proof
 
+omit W in
 theorem raftpb.ConfState.wp_PbModelSize :
     _root_.Perennial.EtcdGrove.raftpb.ConfState.PbModelSize.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.raftpb.ConfState.PbModelSize.wp_proof
@@ -944,6 +1055,7 @@ theorem raftpb.ConfState.wp_PbModelSize :
     _root_.Perennial.EtcdGrove.walfs.models_lab.pbcodec.wp_EncodeBool
     _root_.Perennial.sync.atomic.wp_LoadInt32 _root_.Perennial.sync.atomic.wp_StoreInt32
 
+omit W in
 theorem go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.wp_PbModelSize :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelSize.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelSize.wp_proof
@@ -951,15 +1063,18 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.wp_PbModelSize :
     _root_.Perennial.sync.atomic.wp_LoadInt32 _root_.Perennial.sync.atomic.wp_StoreInt32
     _root_.Perennial.EtcdGrove.walfs.raftpb.ConfState.wp_PbModelSize
 
+omit W in
 theorem models_lab.pbcodec.wp_AppendVarint :
     _root_.Perennial.models_lab.pbcodec.AppendVarint.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.models_lab.pbcodec.AppendVarint.wp_proof
 
+omit W in
 theorem models_lab.pbcodec.wp_AppendTag :
     _root_.Perennial.models_lab.pbcodec.AppendTag.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.models_lab.pbcodec.AppendTag.wp_proof
     _root_.Perennial.EtcdGrove.walfs.models_lab.pbcodec.wp_AppendVarint
 
+omit W in
 theorem raftpb.ConfState.wp_PbModelAppend :
     _root_.Perennial.EtcdGrove.raftpb.ConfState.PbModelAppend.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.raftpb.ConfState.PbModelAppend.wp_proof
@@ -967,6 +1082,7 @@ theorem raftpb.ConfState.wp_PbModelAppend :
     _root_.Perennial.EtcdGrove.walfs.models_lab.pbcodec.wp_AppendVarint
     _root_.Perennial.EtcdGrove.walfs.models_lab.pbcodec.wp_EncodeBool
 
+omit W in
 theorem go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.wp_PbModelAppend :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelAppend.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelAppend.wp_proof
@@ -975,41 +1091,50 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.wp_PbModelAppend :
     _root_.Perennial.EtcdGrove.walfs.raftpb.ConfState.wp_PbModelSize
     _root_.Perennial.EtcdGrove.walfs.raftpb.ConfState.wp_PbModelAppend
 
+omit W in
 theorem go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.wp_PbModelIsInit :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelIsInit.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelIsInit.wp_proof
 
+omit W in
 theorem go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.wp_PbModelIsNil :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelIsNil.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelIsNil.wp_proof
 
+omit W in
 theorem models_lab.pbcodec.wp_ConsumeVarint :
     _root_.Perennial.models_lab.pbcodec.ConsumeVarint.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.models_lab.pbcodec.ConsumeVarint.wp_proof
 
+omit W in
 theorem models_lab.pbcodec.wp_ConsumeFieldTag :
     _root_.Perennial.models_lab.pbcodec.ConsumeFieldTag.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.models_lab.pbcodec.ConsumeFieldTag.wp_proof
     _root_.Perennial.EtcdGrove.walfs.models_lab.pbcodec.wp_ConsumeVarint
 
+omit W in
 theorem models_lab.pbcodec.wp_ConsumeBytes :
     _root_.Perennial.models_lab.pbcodec.ConsumeBytes.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.models_lab.pbcodec.ConsumeBytes.wp_proof
     _root_.Perennial.EtcdGrove.walfs.models_lab.pbcodec.wp_ConsumeVarint
 
+omit W in
 theorem models_lab.pbcodec.wp_ConsumeTag :
     _root_.Perennial.models_lab.pbcodec.ConsumeTag.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.models_lab.pbcodec.ConsumeTag.wp_proof
     _root_.Perennial.EtcdGrove.walfs.models_lab.pbcodec.wp_ConsumeVarint
 
+omit W in
 theorem models_lab.pbcodec.wp_ConsumeFixed32 :
     _root_.Perennial.models_lab.pbcodec.ConsumeFixed32.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.models_lab.pbcodec.ConsumeFixed32.wp_proof
 
+omit W in
 theorem models_lab.pbcodec.wp_ConsumeFixed64 :
     _root_.Perennial.models_lab.pbcodec.ConsumeFixed64.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.models_lab.pbcodec.ConsumeFixed64.wp_proof
 
+omit W in
 theorem models_lab.pbcodec.wp_skipScalar :
     _root_.Perennial.models_lab.pbcodec.skipScalar.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.models_lab.pbcodec.skipScalar.wp_proof
@@ -1018,12 +1143,14 @@ theorem models_lab.pbcodec.wp_skipScalar :
     _root_.Perennial.EtcdGrove.walfs.models_lab.pbcodec.wp_ConsumeFixed64
     _root_.Perennial.EtcdGrove.walfs.models_lab.pbcodec.wp_ConsumeBytes
 
+omit W in
 theorem models_lab.pbcodec.wp_SkipField :
     _root_.Perennial.models_lab.pbcodec.SkipField.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.models_lab.pbcodec.SkipField.wp_proof
     _root_.Perennial.EtcdGrove.walfs.models_lab.pbcodec.wp_ConsumeTag
     _root_.Perennial.EtcdGrove.walfs.models_lab.pbcodec.wp_skipScalar
 
+omit W in
 theorem raftpb.ConfState.wp_PbModelDecodeField :
     _root_.Perennial.EtcdGrove.raftpb.ConfState.PbModelDecodeField.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.raftpb.ConfState.PbModelDecodeField.wp_proof
@@ -1032,12 +1159,14 @@ theorem raftpb.ConfState.wp_PbModelDecodeField :
     _root_.Perennial.EtcdGrove.walfs.models_lab.pbcodec.wp_SkipField
     _root_.Perennial.EtcdGrove.walfs.models_lab.pbcodec.wp_AppendTag
 
+omit W in
 theorem raftpb.ConfState.wp_PbModelDecode :
     _root_.Perennial.EtcdGrove.raftpb.ConfState.PbModelDecode.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.raftpb.ConfState.PbModelDecode.wp_proof
     _root_.Perennial.EtcdGrove.walfs.models_lab.pbcodec.wp_ConsumeFieldTag
     _root_.Perennial.EtcdGrove.walfs.raftpb.ConfState.wp_PbModelDecodeField
 
+omit W in
 theorem go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.wp_PbModelDecodeField :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelDecodeField.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelDecodeField.wp_proof
@@ -1047,31 +1176,37 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.wp_PbModelDecodeFie
     _root_.Perennial.EtcdGrove.walfs.models_lab.pbcodec.wp_SkipField
     _root_.Perennial.EtcdGrove.walfs.models_lab.pbcodec.wp_AppendTag
 
+omit W in
 theorem go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.wp_PbModelDecode :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelDecode.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelDecode.wp_proof
     _root_.Perennial.EtcdGrove.walfs.models_lab.pbcodec.wp_ConsumeFieldTag
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.wp_PbModelDecodeField
 
+omit W in
 theorem go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.wp_PbModelUnmarshal :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelUnmarshal.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelUnmarshal.wp_proof
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.wp_PbModelDecode
 
+omit W in
 theorem raftpb.ConfState.wp_PbModelMergeFrom :
     _root_.Perennial.EtcdGrove.raftpb.ConfState.PbModelMergeFrom.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.raftpb.ConfState.PbModelMergeFrom.wp_proof
 
+omit W in
 theorem go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.wp_PbModelMergeFrom :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelMergeFrom.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelMergeFrom.wp_proof
     _root_.Perennial.EtcdGrove.walfs.raftpb.ConfState.wp_PbModelMergeFrom
 
+omit W in
 theorem go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.wp_PbModelClone :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelClone.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelClone.wp_proof
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.wp_PbModelMergeFrom
 
+omit W in
 theorem go_etcd_io.etcd.pkg.v3.pbutil.wp_MustMarshalMessageWalSnap
     (Mr : WalMarshal) :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.pkg.v3.pbutil.MustMarshalMessage.specWalSnap (GF := GF) Mr :=
@@ -1084,10 +1219,12 @@ theorem go_etcd_io.etcd.pkg.v3.pbutil.wp_MustMarshalMessageWalSnap
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.wp_PbModelUnmarshal
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.wp_PbModelClone
 
+omit W in
 theorem proto.wp_UnmarshalPb :
     _root_.Perennial.EtcdGrove.proto.UnmarshalPb.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.proto.UnmarshalPb.wp_proof
 
+omit W in
 theorem go_etcd_io.etcd.pkg.v3.pbutil.wp_MustUnmarshalMessageWalSnap
     (U : WalUnmarshal) :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.pkg.v3.pbutil.MustUnmarshalMessage.specWalSnap (GF := GF) (hG := hG) U :=
@@ -1100,16 +1237,19 @@ theorem go_etcd_io.etcd.pkg.v3.pbutil.wp_MustUnmarshalMessageWalSnap
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.wp_PbModelUnmarshal
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.wp_PbModelClone
 
+omit W in
 theorem go_etcd_io.etcd.server.v3.storage.wal.wp_NewDecoder :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.NewDecoder.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.NewDecoder.wp_proof
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_NewFileBufReader
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.pkg.v3.crc.wp_New
 
+omit W in
 theorem proto.wp_ClonePb :
     _root_.Perennial.EtcdGrove.proto.ClonePb.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.proto.ClonePb.wp_proof
 
+omit W in
 theorem proto.wp_CloneWalSnap :
     _root_.Perennial.EtcdGrove.proto.CloneWalSnap.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.proto.CloneWalSnap.wp_proof
@@ -1121,25 +1261,30 @@ theorem proto.wp_CloneWalSnap :
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.wp_PbModelUnmarshal
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.wp_PbModelClone
 
+omit W in
 theorem go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.wp_Clone :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.Clone.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.Clone.wp_proof
     _root_.Perennial.EtcdGrove.walfs.proto.wp_CloneWalSnap
 
+omit W in
 theorem strings.wp_HasSuffix :
     _root_.Perennial.EtcdGrove.strings.HasSuffix.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.strings.HasSuffix.wp_proof
 
+omit W in
 theorem go_etcd_io.etcd.server.v3.storage.wal.wp_parseWALName :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.parseWALName.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.parseWALName.wp_proof
     _root_.Perennial.EtcdGrove.walfs.strings.wp_HasSuffix
     _root_.Perennial.EtcdGrove.walfs.fmt.wp_SscanfWalName
 
+omit W in
 theorem zap.wp_String :
     _root_.Perennial.EtcdGrove.zap.String.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.zap.String.wp_proof
 
+omit W in
 theorem go_etcd_io.etcd.server.v3.storage.wal.wp_checkWALNames :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.checkWALNames.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.checkWALNames.wp_proof
@@ -1148,6 +1293,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.wp_checkWALNames :
     _root_.Perennial.EtcdGrove.walfs.zap.wp_String
     _root_.Perennial.EtcdGrove.walfs.zap.Logger.wp_Warn
 
+omit W in
 theorem go_etcd_io.etcd.server.v3.storage.wal.wp_readWALNames :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.readWALNames.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.readWALNames.wp_proof
@@ -1155,20 +1301,24 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.wp_readWALNames :
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.wp_checkWALNames
     _root_.Perennial.EtcdGrove.walfs.fmt.wp_ErrorfErrsTerm
 
+omit W in
 theorem go_etcd_io.etcd.server.v3.storage.wal.wp_searchIndex :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.searchIndex.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.searchIndex.wp_proof
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.wp_parseWALName
 
+omit W in
 theorem go_etcd_io.etcd.server.v3.storage.wal.wp_isValidSeq :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.isValidSeq.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.isValidSeq.wp_proof
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.wp_parseWALName
 
+omit W in
 theorem go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.wp_GetIndex :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetIndex.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetIndex.wp_proof
 
+omit W in
 theorem go_etcd_io.etcd.server.v3.storage.wal.wp_selectWALFiles :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.selectWALFiles.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.selectWALFiles.wp_proof
@@ -1178,22 +1328,26 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.wp_selectWALFiles :
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.wp_GetIndex
     _root_.Perennial.EtcdGrove.walfs.fmt.wp_ErrorfErrs
 
+omit W in
 theorem go_etcd_io.etcd.server.v3.storage.wal.wp_readWALNamesAbsent :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.readWALNames.specAbsent (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.readWALNames.wp_proofAbsent
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_ReadDirAbsent
     _root_.Perennial.EtcdGrove.walfs.fmt.wp_ErrorfErrsTerm
 
+omit W in
 theorem go_etcd_io.etcd.server.v3.storage.wal.wp_selectWALFilesAbsent :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.selectWALFiles.specAbsent (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.selectWALFiles.wp_proofAbsent
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.wp_readWALNamesAbsent
     _root_.Perennial.EtcdGrove.walfs.fmt.wp_ErrorfErrs
 
+omit W in
 theorem os.File.wp_CloseLe :
     _root_.Perennial.EtcdGrove.os.File.Close.specLe (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.os.File.Close.wp_proofLe
 
+omit W in
 theorem go_etcd_io.etcd.server.v3.storage.wal.wp_closeAll :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.closeAll.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.closeAll.wp_proof
@@ -1201,6 +1355,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.wp_closeAll :
     _root_.Perennial.EtcdGrove.walfs.zap.wp_Error
     _root_.Perennial.EtcdGrove.walfs.zap.Logger.wp_Warn _root_.Perennial.strings.wp_Join
 
+omit W in
 theorem go_etcd_io.etcd.server.v3.storage.wal.wp_openWALFiles :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.openWALFiles.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.openWALFiles.wp_proof
@@ -1212,23 +1367,28 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.wp_openWALFiles :
     _root_.Perennial.EtcdGrove.walfs.fmt.wp_ErrorfErrsTerm
     _root_.Perennial.EtcdGrove.walfs.errors.wp_IsPathErrnoTerm
 
+omit W in
 theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_tail :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.WAL.tail.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.WAL.tail.wp_proof
 
+omit W in
 theorem go_etcd_io.etcd.server.v3.storage.wal.wp_createNewWALFileLocked :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.createNewWALFile.specLocked (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.createNewWALFile.wp_proofLocked
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_LockFile
 
+omit W in
 theorem os.wp_OpenFileCreateTruncSnc :
     _root_.Perennial.EtcdGrove.os.OpenFile.specCreateTruncSnc (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.os.OpenFile.wp_proofCreateTruncSnc
 
+omit W in
 theorem zap.wp_Int64 :
     _root_.Perennial.EtcdGrove.zap.Int64.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.zap.Int64.wp_proof
 
+omit W in
 theorem zap.Logger.wp_Error :
     _root_.Perennial.EtcdGrove.zap.Logger.Error.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.zap.Logger.Error.wp_proof
@@ -1246,10 +1406,12 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.filePipeline.wp_alloc :
     _root_.Perennial.EtcdGrove.walfs.zap.wp_Int64 _root_.Perennial.EtcdGrove.walfs.zap.wp_Error
     _root_.Perennial.EtcdGrove.walfs.zap.Logger.wp_Error
 
+omit W in
 theorem os.wp_RemoveFileSnc :
     _root_.Perennial.EtcdGrove.os.Remove.specFileSnc (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.os.Remove.wp_proofFileSnc
 
+omit W in
 theorem os.File.wp_Name :
     _root_.Perennial.EtcdGrove.os.File.Name.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.os.File.Name.wp_proof
@@ -1267,28 +1429,34 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.wp_newFilePipeline :
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.newFilePipeline.wp_proof
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.filePipeline.wp_run
 
+omit W in
 theorem os.File.wp_Stat :
     _root_.Perennial.EtcdGrove.os.File.Stat.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.os.File.Stat.wp_proof
 
+omit W in
 theorem os.fileStat.wp_Size :
     _root_.Perennial.EtcdGrove.os.fileStat.Size.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.os.fileStat.Size.wp_proof
 
+omit W in
 theorem os.fileStat.wp_Name :
     _root_.Perennial.EtcdGrove.os.fileStat.Name.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.os.fileStat.Name.wp_proof
 
+omit W in
 theorem go_etcd_io.etcd.server.v3.storage.wal.encoder.wp_flushP :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.encoder.flush.specP (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.encoder.flush.wp_proofP
     _root_.Perennial.sync.Mutex.wp_Lock _root_.Perennial.sync.Mutex.wp_Unlock
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.pkg.v3.ioutil.PageWriter.wp_FlushNE
 
+omit W in
 theorem time.Duration.wp_Seconds_ptr :
     _root_.Perennial.EtcdGrove.time.Duration.Seconds_ptr.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.time.Duration.Seconds_ptr.wp_proof
 
+omit W in
 theorem zap.wp_Duration :
     _root_.Perennial.EtcdGrove.zap.Duration.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.zap.Duration.wp_proof
@@ -1304,6 +1472,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_syncC
     _root_.Perennial.EtcdGrove.walfs.zap.wp_Duration
     _root_.Perennial.EtcdGrove.walfs.zap.Logger.wp_Warn
 
+omit W in
 theorem go_etcd_io.etcd.server.v3.storage.wal.encoder.wp_flushPNE :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.encoder.flush.specPNE (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.encoder.flush.wp_proofPNE
@@ -1368,6 +1537,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.filePipeline.wp_Close :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.filePipeline.Close.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.filePipeline.Close.wp_proof
 
+omit W in
 theorem os.File.wp_CloseNil :
     _root_.Perennial.EtcdGrove.os.File.Close.specNil (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.os.File.Close.wp_proofNil
@@ -1390,14 +1560,17 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_Close
     _root_.Perennial.EtcdGrove.walfs.zap.wp_Error
     _root_.Perennial.EtcdGrove.walfs.zap.Logger.wp_Error
 
+omit W in
 theorem proto.wp_modelOfRecord :
     _root_.Perennial.EtcdGrove.proto.modelOfRecord.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.proto.modelOfRecord.wp_proof
 
+omit W in
 theorem models_lab.pbcodec.wp_CopyBytes :
     _root_.Perennial.models_lab.pbcodec.CopyBytes.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.models_lab.pbcodec.CopyBytes.wp_proof
 
+omit W in
 theorem go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.wp_PbModelDecodeField :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.PbModelDecodeField.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.PbModelDecodeField.wp_proof
@@ -1407,64 +1580,77 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.wp_PbModelDecodeField
     _root_.Perennial.EtcdGrove.walfs.models_lab.pbcodec.wp_SkipField
     _root_.Perennial.EtcdGrove.walfs.models_lab.pbcodec.wp_AppendTag
 
+omit W in
 theorem go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.wp_PbModelDecode :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.PbModelDecode.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.PbModelDecode.wp_proof
     _root_.Perennial.EtcdGrove.walfs.models_lab.pbcodec.wp_ConsumeFieldTag
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.wp_PbModelDecodeField
 
+omit W in
 theorem go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.wp_PbModelUnmarshal :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.PbModelUnmarshal.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.PbModelUnmarshal.wp_proof
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.wp_PbModelDecode
 
+omit W in
 theorem proto.wp_modelUnmarshalRecord :
     _root_.Perennial.EtcdGrove.proto.modelUnmarshalRecord.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.proto.modelUnmarshalRecord.wp_proof
     _root_.Perennial.EtcdGrove.walfs.proto.wp_modelOfRecord
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.wp_PbModelUnmarshal
 
+omit W in
 theorem proto.wp_UnmarshalWalRecordE :
     _root_.Perennial.EtcdGrove.proto.UnmarshalWalRecordE.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.proto.UnmarshalWalRecordE.wp_proof
     _root_.Perennial.EtcdGrove.walfs.proto.wp_modelUnmarshalRecord
 
+omit W in
 theorem go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.wp_Reset :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.Reset.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.Reset.wp_proof
 
+omit W in
 theorem go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.wp_GetType :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.GetType.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.GetType.wp_proof
 
+omit W in
 theorem go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.wp_GetCrc :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.GetCrc.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.GetCrc.wp_proof
 
+omit W in
 theorem go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.wp_Validate :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.Validate.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.Validate.wp_proof
     _root_.Perennial.EtcdGrove.walfs.fmt.wp_ErrorfErrsNot
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.wp_GetCrc
 
+omit W in
 theorem go_etcd_io.etcd.server.v3.storage.wal.decoder.wp_isTornEntry :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.decoder.isTornEntry.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.decoder.isTornEntry.wp_proof
 
+omit W in
 theorem io.wp_ReadFull :
     _root_.Perennial.EtcdGrove.io.ReadFull.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.io.ReadFull.wp_proof
 
+omit W in
 theorem go_etcd_io.etcd.server.v3.storage.wal.wp_readInt64 :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.readInt64.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.readInt64.wp_proof
     _root_.Perennial.EtcdGrove.walfs.io.wp_ReadFull
     _root_.Perennial.EtcdGrove.walfs.binary.wp_ReadInt64LE
 
+omit W in
 theorem go_etcd_io.etcd.server.v3.storage.wal.wp_decodeFrameSize :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.decodeFrameSize.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.decodeFrameSize.wp_proof
 
+omit W in
 theorem go_etcd_io.etcd.server.v3.storage.wal.decoder.wp_decodeRecord :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.decoder.decodeRecord.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.decoder.decodeRecord.wp_proof
@@ -1483,6 +1669,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.decoder.wp_decodeRecord :
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.pkg.v3.crc.digest.wp_Write
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.pkg.v3.crc.digest.wp_Sum32
 
+omit W in
 theorem go_etcd_io.etcd.server.v3.storage.wal.decoder.wp_Decode :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.decoder.Decode.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.decoder.Decode.wp_proof
@@ -1490,51 +1677,61 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.decoder.wp_Decode :
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.wp_Reset
     _root_.Perennial.sync.Mutex.wp_Lock _root_.Perennial.sync.Mutex.wp_Unlock
 
+omit W in
 theorem go_etcd_io.etcd.server.v3.storage.wal.decoder.wp_LastCRC :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.decoder.LastCRC.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.decoder.LastCRC.wp_proof
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.pkg.v3.crc.digest.wp_Sum32
 
+omit W in
 theorem go_etcd_io.etcd.server.v3.storage.wal.decoder.wp_UpdateCRC :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.decoder.UpdateCRC.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.decoder.UpdateCRC.wp_proof
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.pkg.v3.crc.wp_New
 
+omit W in
 theorem go_etcd_io.etcd.server.v3.storage.wal.decoder.wp_LastOffset :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.decoder.LastOffset.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.decoder.LastOffset.wp_proof
 
+omit W in
 theorem go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.wp_GetTerm :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetTerm.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetTerm.wp_proof
 
+omit W in
 theorem go_etcd_io.etcd.server.v3.storage.wal.wp_syncDir :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.syncDir.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.syncDir.wp_proof
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_OpenDir
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_FsyncDirS
 
+omit W in
 theorem wal.wp_snapshotPrefix :
     _root_.Perennial.EtcdGrove.wal.snapshotPrefix.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.wal.snapshotPrefix.wp_proof
 
+omit W in
 theorem wal.wp_reopenAtRecord :
     _root_.Perennial.EtcdGrove.wal.reopenAtRecord.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.wal.reopenAtRecord.wp_proof
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.wp_GetIndex
     _root_.Perennial.EtcdGrove.walfs.wal.wp_snapshotPrefix
 
+omit W in
 theorem go_etcd_io.etcd.server.v3.storage.wal.wp_newEncoder :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.newEncoder.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.newEncoder.wp_proof
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.pkg.v3.ioutil.wp_NewPageWriter
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.pkg.v3.crc.wp_New
 
+omit W in
 theorem go_etcd_io.etcd.server.v3.storage.wal.wp_newFileEncoder :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.newFileEncoder.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.newFileEncoder.wp_proof
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.wp_newEncoder
 
+omit W in
 theorem go_etcd_io.etcd.server.v3.storage.wal.wp_dropStart :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.dropStart.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.dropStart.wp_proof
@@ -1552,25 +1749,30 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_sync
     _root_.Perennial.EtcdGrove.walfs.zap.wp_Duration
     _root_.Perennial.EtcdGrove.walfs.zap.Logger.wp_Warn
 
+omit W in
 theorem proto.wp_SizePb :
     _root_.Perennial.EtcdGrove.proto.SizePb.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.proto.SizePb.wp_proof
 
+omit W in
 theorem proto.wp_growcap :
     _root_.Perennial.EtcdGrove.proto.growcap.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.proto.growcap.wp_proof
 
+omit W in
 theorem go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.wp_PbModelSize :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.PbModelSize.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.PbModelSize.wp_proof
     _root_.Perennial.EtcdGrove.walfs.models_lab.pbcodec.wp_SizeVarint
     _root_.Perennial.sync.atomic.wp_LoadInt32 _root_.Perennial.sync.atomic.wp_StoreInt32
 
+omit W in
 theorem models_lab.pbcodec.wp_AppendBytes :
     _root_.Perennial.models_lab.pbcodec.AppendBytes.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.models_lab.pbcodec.AppendBytes.wp_proof
     _root_.Perennial.EtcdGrove.walfs.models_lab.pbcodec.wp_AppendVarint
 
+omit W in
 theorem go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.wp_PbModelAppend :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.PbModelAppend.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.PbModelAppend.wp_proof
@@ -1578,10 +1780,12 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.wp_PbModelAppend :
     _root_.Perennial.EtcdGrove.walfs.models_lab.pbcodec.wp_AppendVarint
     _root_.Perennial.EtcdGrove.walfs.models_lab.pbcodec.wp_AppendBytes
 
+omit W in
 theorem go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.wp_PbModelIsInit :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.PbModelIsInit.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.PbModelIsInit.wp_proof
 
+omit W in
 theorem proto.wp_modelMarshalCachedRecord :
     _root_.Perennial.EtcdGrove.proto.modelMarshalCachedRecord.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.proto.modelMarshalCachedRecord.wp_proof
@@ -1590,25 +1794,30 @@ theorem proto.wp_modelMarshalCachedRecord :
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.wp_PbModelAppend
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.wp_PbModelIsInit
 
+omit W in
 theorem proto.wp_MarshalAppendCachedRecord :
     _root_.Perennial.EtcdGrove.proto.MarshalAppendCachedRecord.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.proto.MarshalAppendCachedRecord.wp_proof
     _root_.Perennial.EtcdGrove.walfs.proto.wp_modelOfRecord
     _root_.Perennial.EtcdGrove.walfs.proto.wp_modelMarshalCachedRecord
 
+omit W in
 theorem go_etcd_io.etcd.server.v3.storage.wal.wp_encodeFrameSize :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.encodeFrameSize.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.encodeFrameSize.wp_proof
 
+omit W in
 theorem go_etcd_io.etcd.server.v3.storage.wal.wp_prepareDataWithPadding :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.prepareDataWithPadding.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.prepareDataWithPadding.wp_proof
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.wp_encodeFrameSize
 
+omit W in
 theorem time.Duration.wp_Seconds :
     _root_.Perennial.EtcdGrove.time.Duration.Seconds.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.time.Duration.Seconds.wp_proof
 
+omit W in
 theorem go_etcd_io.etcd.server.v3.storage.wal.wp_writeNE :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.write.specNE (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.write.wp_proofNE
@@ -1616,19 +1825,23 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.wp_writeNE :
     _root_.Perennial.encoding.binary.littleEndian.wp_PutUint64 _root_.Perennial.time.wp_Now
     _root_.Perennial.time.wp_Since _root_.Perennial.EtcdGrove.walfs.time.Duration.wp_Seconds
 
+omit W in
 theorem go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.wp_PbModelIsNil :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.PbModelIsNil.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.PbModelIsNil.wp_proof
 
+omit W in
 theorem go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.wp_PbModelMergeFrom :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.PbModelMergeFrom.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.PbModelMergeFrom.wp_proof
 
+omit W in
 theorem go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.wp_PbModelClone :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.PbModelClone.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.PbModelClone.wp_proof
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.wp_PbModelMergeFrom
 
+omit W in
 theorem go_etcd_io.etcd.server.v3.storage.wal.encoder.wp_encodeG :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.encoder.encode.specG (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.encoder.encode.wp_proofG
@@ -1679,6 +1892,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_syncNoErr
     _root_.Perennial.EtcdGrove.walfs.zap.wp_Duration
     _root_.Perennial.EtcdGrove.walfs.zap.Logger.wp_Warn
 
+omit W in
 theorem go_etcd_io.etcd.server.v3.storage.wal.encoder.wp_encodeGNE :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.encoder.encode.specGNE (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.encoder.encode.wp_proofGNE
@@ -1729,6 +1943,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_syncCut
     _root_.Perennial.EtcdGrove.walfs.zap.wp_Duration
     _root_.Perennial.EtcdGrove.walfs.zap.Logger.wp_Warn
 
+omit W in
 theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_saveCrcNE :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.WAL.saveCrc.specNE (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.WAL.saveCrc.wp_proofNE
@@ -1738,20 +1953,24 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.filePipeline.wp_Open :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.filePipeline.Open.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.filePipeline.Open.wp_proof
 
+omit W in
 theorem os.wp_RenameFileSnc :
     _root_.Perennial.EtcdGrove.os.Rename.specFileSnc (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.os.Rename.wp_proofFileSnc
 
+omit W in
 theorem zap.Logger.wp_Info :
     _root_.Perennial.EtcdGrove.zap.Logger.Info.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.zap.Logger.Info.wp_proof
     _root_.Perennial.EtcdGrove.walfs.zap.Logger.wp_check
     _root_.Perennial.EtcdGrove.walfs.zapcore.CheckedEntry.wp_Write
 
+omit W in
 theorem os.File.wp_WriteAtLong :
     _root_.Perennial.EtcdGrove.os.File.WriteAt.specLong (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.os.File.WriteAt.wp_proof_long
 
+omit W in
 theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_syncPreL :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.specPreL (GF := GF) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_proofPreL
@@ -1762,6 +1981,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_syncPreL :
     _root_.Perennial.EtcdGrove.walfs.zap.wp_Duration
     _root_.Perennial.EtcdGrove.walfs.zap.Logger.wp_Warn
 
+omit W in
 theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_syncPre :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.specPre (GF := GF) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_proofPre
@@ -1772,6 +1992,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_syncPre :
     _root_.Perennial.EtcdGrove.walfs.zap.wp_Duration
     _root_.Perennial.EtcdGrove.walfs.zap.Logger.wp_Warn
 
+omit W in
 theorem go_etcd_io.etcd.server.v3.storage.wal.encoder.wp_encode :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.encoder.encode.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.encoder.encode.wp_proof
@@ -1790,6 +2011,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.encoder.wp_encode :
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.wp_PbModelUnmarshal
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.wp_PbModelClone
 
+omit W in
 theorem go_etcd_io.etcd.server.v3.storage.wal.walpb.wp_ValidateSnapshotForWrite :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.walpb.ValidateSnapshotForWrite.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.walpb.ValidateSnapshotForWrite.wp_proof
@@ -1802,14 +2024,17 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_Sync
     (_root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_sync P Mr)
     (_root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_syncNoErr P Mr)
 
+omit W in
 theorem time.wp_NowLoc :
     _root_.Perennial.EtcdGrove.time.Now.specLoc (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.time.Now.wp_proofLoc _root_.Perennial.time.wp_runtimeNow
 
+omit W in
 theorem time.Time.wp_FormatBroken :
     _root_.Perennial.EtcdGrove.time.Time.Format.specBroken (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.time.Time.Format.wp_proofBroken
 
+omit W in
 theorem os.wp_RenameDirAnySnc :
     _root_.Perennial.EtcdGrove.os.Rename.specDirAnySnc (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.os.Rename.wp_proofDirAnySnc
@@ -1830,6 +2055,7 @@ theorem os.wp_RemoveAllAbsentN :
     _root_.Perennial.EtcdGrove.os.RemoveAll.specAbsentN (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.os.RemoveAll.wp_proofAbsentN
 
+omit W in
 theorem os.wp_RenameDirSnc :
     _root_.Perennial.EtcdGrove.os.Rename.specDirSnc (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.os.Rename.wp_proofDirSnc
@@ -1843,6 +2069,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_renameWAL
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.wp_newFilePipeline
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_OpenDir
 
+omit W in
 theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_saveCrc :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.WAL.saveCrc.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.WAL.saveCrc.wp_proof
@@ -1859,15 +2086,18 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_syncIn
     _root_.Perennial.EtcdGrove.walfs.zap.wp_Duration
     _root_.Perennial.EtcdGrove.walfs.zap.Logger.wp_Warn
 
+omit W in
 theorem go_etcd_io.etcd.server.v3.storage.wal.wp_createNewWALFile :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.createNewWALFile.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.createNewWALFile.wp_proof
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_LockFile
 
+omit W in
 theorem go_etcd_io.etcd.server.v3.storage.wal.wp_createNewWALFileFile :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.createNewWALFile.specFile (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.createNewWALFile.wp_proofFile
 
+omit W in
 theorem go_etcd_io.etcd.server.v3.storage.wal.encoder.wp_flush :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.encoder.flush.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.encoder.flush.wp_proof
@@ -1895,6 +2125,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.wp_validSnapshotEntriesAbsent :
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.validSnapshotEntries.wp_proofAbsent
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.wp_readWALNamesAbsent
 
+omit W in
 theorem go_etcd_io.etcd.server.v3.storage.wal.wp_write :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.write.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.write.wp_proof
@@ -1902,11 +2133,13 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.wp_write :
     _root_.Perennial.encoding.binary.littleEndian.wp_PutUint64 _root_.Perennial.time.wp_Now
     _root_.Perennial.time.wp_Since _root_.Perennial.EtcdGrove.walfs.time.Duration.wp_Seconds
 
+omit W in
 theorem io.wp_CopyFiles :
     _root_.Perennial.EtcdGrove.io.CopyFiles.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.io.CopyFiles.wp_proof
     _root_.Perennial.EtcdGrove.walfs.os.File.wp_WriteAtLong
 
+omit W in
 theorem os.File.wp_CloseClosed :
     _root_.Perennial.EtcdGrove.os.File.Close.specClosed (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.os.File.Close.wp_proofClosed
@@ -1923,37 +2156,45 @@ theorem os.File.wp_TruncateWalTail
   _root_.Perennial.EtcdGrove.os.File.Truncate.wp_specWalTail Mr
     _root_.Perennial.EtcdGrove.walfs.os.File.wp_TruncateAu
 
+omit W in
 theorem os.wp_OpenFileCreateSnc :
     _root_.Perennial.EtcdGrove.os.OpenFile.specCreateSnc (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.os.OpenFile.wp_proofCreateSnc
 
+omit W in
 theorem os.wp_OpenFileCreateTruncSncN :
     _root_.Perennial.EtcdGrove.os.OpenFile.specCreateTruncSncN (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.os.OpenFile.wp_proofCreateTruncSncN
 
+omit W in
 theorem os.wp_RemoveAllAbsentS :
     _root_.Perennial.EtcdGrove.os.RemoveAll.specAbsentS (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.os.RemoveAll.wp_proofAbsentS
 
+omit W in
 theorem os.wp_RemoveAllSubS :
     _root_.Perennial.EtcdGrove.os.RemoveAll.specSubS (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.os.RemoveAll.wp_proofSubS
 
+omit W in
 theorem raftpb.HardState.wp_PbModelAppend :
     _root_.Perennial.EtcdGrove.raftpb.HardState.PbModelAppend.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.raftpb.HardState.PbModelAppend.wp_proof
     _root_.Perennial.EtcdGrove.walfs.models_lab.pbcodec.wp_AppendTag
     _root_.Perennial.EtcdGrove.walfs.models_lab.pbcodec.wp_AppendVarint
 
+omit W in
 theorem raftpb.HardState.wp_PbModelMergeFrom :
     _root_.Perennial.EtcdGrove.raftpb.HardState.PbModelMergeFrom.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.raftpb.HardState.PbModelMergeFrom.wp_proof
 
+omit W in
 theorem raftpb.HardState.wp_PbModelClone :
     _root_.Perennial.EtcdGrove.raftpb.HardState.PbModelClone.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.raftpb.HardState.PbModelClone.wp_proof
     _root_.Perennial.EtcdGrove.walfs.raftpb.HardState.wp_PbModelMergeFrom
 
+omit W in
 theorem raftpb.HardState.wp_PbModelDecodeField :
     _root_.Perennial.EtcdGrove.raftpb.HardState.PbModelDecodeField.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.raftpb.HardState.PbModelDecodeField.wp_proof
@@ -1961,26 +2202,31 @@ theorem raftpb.HardState.wp_PbModelDecodeField :
     _root_.Perennial.EtcdGrove.walfs.models_lab.pbcodec.wp_SkipField
     _root_.Perennial.EtcdGrove.walfs.models_lab.pbcodec.wp_AppendTag
 
+omit W in
 theorem raftpb.HardState.wp_PbModelDecode :
     _root_.Perennial.EtcdGrove.raftpb.HardState.PbModelDecode.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.raftpb.HardState.PbModelDecode.wp_proof
     _root_.Perennial.EtcdGrove.walfs.models_lab.pbcodec.wp_ConsumeFieldTag
     _root_.Perennial.EtcdGrove.walfs.raftpb.HardState.wp_PbModelDecodeField
 
+omit W in
 theorem raftpb.HardState.wp_PbModelIsInit :
     _root_.Perennial.EtcdGrove.raftpb.HardState.PbModelIsInit.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.raftpb.HardState.PbModelIsInit.wp_proof
 
+omit W in
 theorem raftpb.HardState.wp_PbModelIsNil :
     _root_.Perennial.EtcdGrove.raftpb.HardState.PbModelIsNil.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.raftpb.HardState.PbModelIsNil.wp_proof
 
+omit W in
 theorem raftpb.HardState.wp_PbModelSize :
     _root_.Perennial.EtcdGrove.raftpb.HardState.PbModelSize.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.raftpb.HardState.PbModelSize.wp_proof
     _root_.Perennial.EtcdGrove.walfs.models_lab.pbcodec.wp_SizeVarint
     _root_.Perennial.sync.atomic.wp_LoadInt32 _root_.Perennial.sync.atomic.wp_StoreInt32
 
+omit W in
 theorem raftpb.HardState.wp_PbModelUnmarshal :
     _root_.Perennial.EtcdGrove.raftpb.HardState.PbModelUnmarshal.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.raftpb.HardState.PbModelUnmarshal.wp_proof
@@ -2019,6 +2265,7 @@ theorem wal.wp_RepairHeld :
   _root_.Perennial.EtcdGrove.wal.Repair.wp_specHeld
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.wp_openLastHeld
 
+omit W in
 theorem zap.wp_Int' :
     _root_.Perennial.EtcdGrove.zap.Int'.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.zap.Int'.wp_proof

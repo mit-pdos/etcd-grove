@@ -625,6 +625,41 @@ def main(root, perennial, argv0, check=False, cfg=None):
         r = f"_root_.{NS}.{short(b[2])}"
         return f"({r} {' '.join(args + hs)})" if args or hs else r
 
+    # (B1 bridge, 2026-12-04) the results that need no WAL ghost names: a result with no hypothesis
+    # whose proof's and spec's modules name no `WalGS` and whose callees are such results or
+    # Perennial's. It is stated with the section's `[W : WalGS GF]` omitted (`omit W in`), so that a
+    # client with the file extension's instances but no WAL generation (the server's restart callees:
+    # `TouchDirAll.specExisting`, `IsDirWriteable`) can use it; a section instance variable is otherwise
+    # included in every theorem.
+    w_src = {}
+
+    def names_w(mod):
+        if mod not in w_src:
+            rel = mod.replace(".", os.sep) + ".lean"
+            p = next((q for q in (os.path.join(root, rel), os.path.join(perennial, rel))
+                      if os.path.exists(q)), None)
+            w_src[mod] = p is None or bool(re.search(r"\bWalGS\b", link_bbolt.strip_comments(
+                open(p, encoding="utf-8").read())))
+        return w_src[mod]
+
+    w_free = {}
+
+    def wfree(s):
+        if s in w_free:
+            return w_free[s]
+        w_free[s] = False  # (a cycle: not free)
+        x = how[s][1]
+        ok = ("[W : WalGS GF]" in SEC_VARS and not x["ext"] and not hyps_of[s]
+              and not names_w(x["mod"]) and not names_w(specs[s]["mod"]))
+        for b in x["binders"]:
+            if not ok:
+                break
+            if b[0] == "spec":
+                h = how[b[2]]
+                ok = not (len(b) > 5 and b[5]) and (h[0] == "linked" or (h[0] == "result" and wfree(b[2])))
+        w_free[s] = ok
+        return ok
+
     def emit(s):
         x = how[s][1]
         binders = [f"({p[1]} : {p[2]})" for p in x["params"] + extras(s)] + \
@@ -637,7 +672,7 @@ def main(root, perennial, argv0, check=False, cfg=None):
                 args.append(hyp_names[norm(b[2])])
             else:
                 args.append(term(b))
-        head = f"theorem {short(s)}"
+        head = ("omit W in\n" if wfree(s) else "") + f"theorem {short(s)}"
         bl = textwrap.wrap(" ".join(binders), 92, break_on_hyphens=False, break_long_words=False)
         stmt = head + ("\n    " + "\n    ".join(bl) if bl else "") + " :\n    " + \
             spec_ty(s, x["named"], x["args"]) + " :=\n"
