@@ -42,6 +42,9 @@ definitions). The CS-1..CS-8 plan (`specCanon`, a `match` of arms) is superseded
   The triple's text does not change. Only `srvMemberDir`'s crashed case and the backend keep's definition do.
 - **For Upamanyu** (§5): the triple and the predicate list, ready to post. Not posted.
 - Open checks, before M2: §1.5.
+- **Modes** (§Modes, 2026-12-04, for Upamanyu's #50 7420414025): none of `on`/`cmp`/`m` is cheap to remove now (`on`:
+  no-mode N3–N5 in progress; `m`'s `mono`: #89; `cmp`: 3–5 weeks, no owner). The triple binds none of them: they are read
+  off the cluster names, `srvModeOk` becomes `srvScopeOk ds γ ρ`, and `Haf`/`Hbuq` stay out (#89's approval).
 
 ## 1. The single triple
 
@@ -436,6 +439,216 @@ bodies.
 >
 > One proof by Go's two `bootstrap` branches. The arms not yet proved (the crash image's windows, the crash-aware
 > boots) are a gated law that solo users discharge vacuously, so no result gains a `sorry`.
+
+## Modes (2026-12-04)
+
+Upamanyu's question (#50 7420414025, via coordinator-E): do we need the run-wide modes `on`, `cmp` and `m` in
+the triple? Why is auth state not just part of the replicated state? Read-only survey of `lean` at `8197ab3e07`.
+Sources: the no-mode plan's notes (`notes/nomode-{n1,n1b,n2,n3,x}.md`; packet `handoff/nomode-packet.md` on
+dsverify-lab's branch `handoff/coordinator-E-2026-11-28`), #89's plan as approved (#89 7420524559, 18:32Z), and
+`notes/decisions.md`. Entries marked [I] are inference.
+
+**Short answer.** None of the three is a fact about Go. Each is a proof-scope limit that the cluster's ghost names
+carry (`SrvRaft.authOn`, `KVNames.cmp`, `KVNames.lm`). None can be removed cheaply now. Two are already being
+removed under approved plans: `on` by the no-mode plan's N3–N5, and `m`'s `mono` by #89. The cheap thing is to keep
+them out of the triple's text. The triple binds no mode, reads each one off the cluster names inside the bundles,
+and states the restart restriction as a named scope premise. When a removal lands, it then edits bundle bodies and
+deletes a field, never the triple. Separately, per #89's approval, `authRecordsFit` and `apply.backendUnderQuota`
+(`Haf`/`Hbuq`) stay out of the triple from the start.
+
+### M.1 `on`: auth enabled for the whole run, or never
+
+**Why it's a mode.** The server has two KV invariants and two apply stacks: `kvInvM on` = `kvInv` (on = false)
+or `kvInvOn` (on = true) (`KVAuthModel.lean:888`). Each pins `γ.raft.authOn` (`InvRequest.lean:1025`,
+`KVAuthModel.lean:879`).
+- `kvInv`'s logs exclude every admin entry (`plainLogM`, `noAuthEnable_of_plainLogM`). So with `on = false`,
+  `AuthEnable` has no law: the auth-off apply proof (`apply.wp_proofOff`, `applyEntryNormal`'s off proof) never meets
+  one.
+- `kvInvOn` tracks the auth history (`KVNames.hist`, `kvAuth`), and its apply proof (`wp_proofOn`) carries the auth
+  applier.
+- Other things also branch on `on`:
+  - the token provider (`on → AuthToken = "simple"`);
+  - the auth names (`auth.namesFresh on γa`);
+  - the post's `E.authMode = .on γa`;
+  - `Serve_dist`'s `memberUpL`/`memberUpOnL` (Condition C);
+  - the lease tie `on → m = .revocable → leasesNoExpiry`;
+  - `cmp → ¬ on`: the compaction arm was proved only on the off stack.
+- `etc/mode-check.py` counts 445 such findings today (match-mode 84, twin 9, lit-mode 352).
+- The restart restriction `srvModeOk`'s `on = false` has a separate cause. `auth.NewAuthStore`'s axiom only accepts
+  auth buckets that are empty or `authBoot` (`Spec/.../auth/NewAuthStore.lean:140`). An image whose log enabled auth
+  or added users cannot be reopened, and `Serve_dist` covers first incarnations only (Condition C).
+
+**What removing it takes: the no-mode plan (Upamanyu's D1–D3, 2026-11-27).** This plan is exactly his proposal:
+- the auth state is the fold of the replicated log (`kvFold`/`kvAuth`, start `srvAuthSt0`);
+- `AuthEnable`/`AuthDisable` and the six other admin kinds are modelled steps (D3);
+- the verdict is `auth.coversX` over the auth state at the apply index: Go's own verdict, including the
+  interval tree's shape (`nomode-x.md`);
+- while auth is disabled, every request is granted.
+
+Done so far:
+- N1, N1b-1..4, N2: the model has one fold and no shape premises;
+- N3 m1: `st₀` dropped;
+- N3 m2: the examples' Go configs set `AuthToken "simple"`, TTL 300;
+- N3 m3a: the compaction arm and the leased-restore facts, stated over the auth-on model.
+
+Left (`nomode-n3.md`, "The remaining milestones"):
+- m3b–3d: the auth-on stack takes the auth-off logs, with the compaction arm ported (~350 lines);
+- m4: `kvShareInv`, the lessor's revoke with no client update; decided option (B);
+- m5: one `kvInv` and one apply stack. The off proofs are deleted, along with `NewServer.wp_proofM`/`specM` and
+  `SrvRaft.authOn`. `memberUpL`/`memberUpOnL` are merged in `Serve_dist`/`NewServer_dist` and Condition C is restated
+  (D1: the etcd_safe lead's sign-off);
+- m6: one lease/applied table over the fold;
+- N4: one client spec per method;
+- N5: one dist axiom per function.
+
+The estimate accepted on 2026-11-28 was 3–4 weeks for one lead in total (m1, m2 and m3a are small). Left: about
+2.5–3 weeks [I]. Trusted texts change at m3 (`kvInvOn`'s meaning), m4 and m5, each with a before/after and an axiom
+review. Files: `KVAuthModel*.lean`, `InvRequest.lean`, `apply/*`, `applyEntryNormal`, `NewServer*.lean`,
+`RevokeCtx.lean`, `LeaseApi.lean`, `etcdstart/MemberLessor.lean`, the dist `ServeDist`/`NewServerDist`/`ClusterStartD`,
+`client/v3/KVServiceOn.lean`.
+
+After m5, the restart restriction is no longer a mode. It is a fact about the image's state: the image's auth state
+is the boot state (`kvAuth γk A = srvAuthSt0`). Removing that fact takes:
+- `NewAuthStore` restated for any auth buckets (enabled flag, revision, users and roles decoded by
+  `refreshRangePermCache`), with an axiom review;
+- the auth-on restore in `wp_proofRG`;
+- Condition C dropped, so that a restarted member serves with its recovered auth store.
+
+That is about 1–2 weeks [I], on the restart line, after m5.
+
+**Cheapest end state.** Not cheap now, but in progress. Don't add a parallel removal. The one triple binds no `on`.
+It reads it as `γ.authOn` in the bundles (`kvInvM γ.authOn`, `auth.namesFresh`'s guard, the post's auth tie), which
+is equivalent today: `kvInvM_authOn` gives `γ.raft.authOn = on`, and `ρ.rd.raft = ⟨γ, [], 0⟩`. When N3 m5 drops the
+field, only those bodies change. N3 m5's own deliverable "one `NewServer.spec`" is then the one-spec plan's triple,
+so only one of the two plans writes it.
+
+**Effect on the triple, after m5.**
+- Goes: `on`, `(cmp = true → on = false)`, `(on = true → cfg.AuthToken' = "simple" ∧ TTL)` (becomes unconditional:
+  m2 made every config meet it), and `E.authOn = on`.
+- `auth.namesFresh γa`: the names are always allocated (Go always builds the auth store).
+- The post: `E.authMode = .on γa` and the auth store's contract hold unconditionally.
+- `srvKVMember ρ E₀`: the merged `kvInv`, `ch0 = alarmChain true`.
+- `srvModeOk`'s auth half: becomes the image fact above, then goes with the auth-on restart.
+
+### M.2 `cmp`: compaction admitted in the cluster, or never
+
+**Why it's a mode.** `cmp` is not the compactor's configuration: `v3compactor.bootCfg` allows the compactor to be off
+in either mode. It is the cluster-wide promise that no compaction entry is ever committed. `cmpEntryOk` requires
+`cmp = true` for any compaction entry, client `Compact`s included (`InvRequest.lean:571`). What depends on it:
+- **mvcc's physical mode.** `StoreNames.cm`/`kbCmpM` (`InvStore.lean:2165`) gate the compaction machinery: the
+  scheduler queue, `compactJobResM`, frozen readers (`wsFrozenM`) and `crevRightM`.
+- **Clients that rely on "never compacted".** The watch laws `isWatchServer_noCompactor(_env)`, and the `hoff :
+  V.R.E.γ.cm = false` premises of `etcd_cache_served`, watchkv's `wk_served` and linkv3p (about 25 files). Their
+  watches and old-revision reads never meet `ErrCompacted`.
+- **Snapshot restore.** It happens only with the mode off: D22's received backends have `cm = false` ("no restore in
+  compaction mode", backend-cmp Q5-4 (a)). M2's step 2, restore in compaction mode, was drafted on 2026-10-30 and never
+  started. `SnapSendBranch.srvBeSnapOk_cmpRecs` is a `sorry` (#7-cmp), and its fix F2 (a restated `backend.Snapshot`)
+  is drafted.
+- **Restart.** `NewServerR` is proved at `cmp = false` only (`srvModeOk`'s cmp half).
+- `cmp → ¬ on`: compaction was proved on the auth-off stack only. N3 m3 ports it.
+
+**What removing it takes.** The compaction revision is already replicated state in the model (`crevOf γk A`, from the
+compaction entries in the log). What has to go is the promise. Steps:
+1. Compaction with auth on: N3 m3, already planned.
+2. Restore in compaction mode: M2 step 2 and #7-cmp's F2. About 1.5–2 weeks [I], with a restated `backend.Snapshot`
+   axiom.
+3. Restart in compaction mode: `wp_proofRG` at `cmp = true`. About 1 week [I].
+4. The store always in compaction mode (`cm` always true; mvcc's `New`/`NewStore` posts lose the mode).
+5. The `cm = false` clients take "no compaction yet" from state or resources, not from a mode. The KV invariant already
+   admits a compaction only with a permit (`kvCmpPermit`, `Cp`). A deployment whose compactor is off and whose drivers
+   never compact owns every permit, and from that derives `crevOf γk A = 0`. About 1 week [I].
+
+Total: 3–5 weeks. No plan or owner today. The M2, image-cmp and k8s-compactor stages were Frans's sessions.
+
+**Cheapest end state.** Keep it as a documented proof-scope limit, carried as the cluster names' `ρ.rd.kv.cmp` and not
+as a parameter of the triple, with steps 1–5 as the removal plan. Step 1 comes free with N3. Steps 2–3 go with the
+restart/snapshot line. Steps 4–5 come last.
+
+**Effect on the triple.** Now: the `cmp` binder goes. `srvCfgOk` reads `ρ.rd.kv.cmp`, and `v3compactor.bootCfg`'s
+argument becomes `ρ.rd.kv.cmp`. After N3: `(cmp → ¬ on)` goes. After steps 2–5: `KVNames.cmp`, `srvModeOk`'s cmp
+half and `v3compactor.bootCfg`'s `cmp` argument all go (the slot keeps only the retention against `cret`).
+
+### M.3 `m : lease.Mode` (none, monotone, revocable)
+
+**Why it's a mode** (`InvLessor.lean:61`, `LeaseApi.lean:69`, `KVNames.lm`).
+- **What the log may hold.** Each mode admits different requests (`plainReqL lm`, `logShape γk.lm`). With `none`, no
+  lease request at all. With `revocable`, puts and transactions with leases.
+- **`mono`** means leases are granted but never expire (`lease.bootCfg`'s `m = .mono → leasesNoExpiry`). The lessor is
+  monotone: live leases stay live, there is no revocation or restore, and `LeaseLeases` reads rely on it. Users: k8s
+  (`k8s/{all,compactor,dist}`), leasegrant, leasecatchup, txnwork, cluster3.
+- **`revocable`** adds the server's expiry revoke (`srvRevokeOpen`, `srvRevokeLevels`). With auth on it also needs
+  `leasesNoExpiry` (auth-lease S3c). Users: leaseexpiry, authlease, authN, dist.
+- **`none` vs a granting mode.** This decides who holds the KV state's ghost variable (`kvStQ`): the whole of it in a
+  granting cluster, so that the server's revoke can step it with no client update.
+- **Restarts** are proved only at `.none` (theorem A's class, §1.5 item 3).
+
+**What removing it takes.**
+1. **#89 retires `leasesNoExpiry`**, approved 2026-12-04 (zeldovich-coordinator). The target is expiry proved in
+   every mode. `Lease.expired`'s axiom becomes a theorem, the driver TTLs get short, and `WellFormed` widens.
+   Estimate: L, 2–4 weeks. That deletes `mono`'s reason to exist (`mono` = revocable minus expiry). Its users move to
+   `revocable`: the `LeaseLeases`/TTL read laws are restated over a model where leases expire, and k8s's lease use
+   counts too [I]. The auth-on expiry conjunct goes with it. That needs the revoke proved with auth possibly enabled
+   (`WithRoot`'s root token), which is N3 m4's open point.
+2. **N3 m4** (`kvShareInv`: the KV state is always half-and-half, plus a trivial-invariant third holder) removes
+   `kvStQ`'s case split on `lg`.
+3. **N3's decided (ii), leased restore** (+2–3 days; 3d-i done), plus a restart at `revocable`, removes the `.none`
+   restart scope.
+4. **One log shape** admitting every lease request (`plainReqL`'s revocable form, always), with the lessor always
+   revocable (Go's only lessor). `none` then means only that the state's lease table is empty, a fact a client
+   derives from its own keys' ownership, not a mode. About 1 week after 1–3 [I].
+
+**Cheapest end state.** Not cheap now. Its biggest piece, #89's expiry target, is approved and has an owner. Keep it as
+`ρ.rd.kv.lm`, not as a parameter of the triple. `mono` disappears with #89. `none` vs `revocable` disappears with N3
+m4, the leased restore and step 4.
+
+**Effect on the triple.**
+- Now: the `m` binder goes, and `srvCfgOk`/`srvLeaseRun` read `ρ.rd.kv.lm`.
+- After #89: `lease.bootCfg` loses `(on → m = .revocable → leasesNoExpiry)` and `(m = .mono → leasesNoExpiry)`.
+- After step 4: `lease.bootCfg` is `srvRevokeLevels ∧ srvRevokeOpen` with no mode argument. The first is a
+  logic-constant bound, the second a law hypothesis that a proof discharges. `srvLeaseRun srv E γ.vs D'` is mode-free,
+  and `lease.lessorFresh γl` is unchanged (it never had a mode).
+
+### M.4 The triple, mode-free in its text (proposed for M0/M1, before the bundles freeze)
+
+```lean
+NewServer.spec := ∀ κ ds cfg U γ id ρ E₀ N γn dir γl γa R,
+  srvScopeOk ds γ ρ →                     -- proof-scope limit (was `srvModeOk ds on cmp`): `.fresh` → True; an image →
+                                          --   γ.authOn = false ∧ ρ.rd.kv.cmp = false ∧ ρ.rd.kv.lm = .none
+  {{ srvEnvOk ∗ srvCfgOk cfg U γ id dir ρ N ∗ threadTok ∗ srvMemberDir κ γ ρ id dd ds ∗ srvRaftLogInv ρ.rd.raft ∗
+     srvReqIds ρ E₀ id ∗ srvKVMember ρ E₀ ∗ lease.lessorFresh γl ∗ auth.namesFresh γ γa ∗
+     rafthttp.memberNet γn γ id dir R ∗ R }}
+    NewServer cfg
+  {{ … ⌜envAgree E E₀ ∧ srvAuthTie E γ γa ∧ …⌝ ∗ srvBuiltS γa srv … ∗ srvServed srv E cfg ∗
+       srvLeaseRun srv E γ.vs D' ∗ … }}
+```
+
+- **Gone from the text.** The binders `on`, `cmp`, `m`. Every `on`/`cmp`/`m` argument of a bundle, which now reads the
+  field. `srvAuthTie E γ γa := E.authOn = γ.authOn ∧ (γ.authOn → E.authMode = .on γa)`, the post's auth tie, bundled.
+  `srvModeOk`, which becomes `srvScopeOk`: one named scope premise that each removal above weakens, and nothing else
+  in the text changes.
+- **`srvEnvOk` without `authRecordsFit` and `apply.backendUnderQuota`** (#89's approval: "leave `Haf`/`Hbuq` out from
+  the start"). Until #89 retires them, they are hypotheses of `NewServer.wp_proof (hAF : authRecordsFit) (hBQ :
+  apply.backendUnderQuota)`, passed by the `Link` from the callers that hold them today. They are the premises of
+  `NewAuthStore`'s and `NewBackendQuota`'s axioms. Once #89 retires them (`NewBackendQuota` a theorem; `NewAuthStore`
+  keeping only bbolt's per-put bound), the hypotheses go and no statement changes. This supersedes §1.5 item 4 and
+  §2.9's `authRecordsFit ∧ apply.backendUnderQuota`.
+- **`lease.bootCfg`'s `leasesNoExpiry` conjuncts** stay inside `srvCfgOk`'s sealed body until #89's target lands.
+  They are not in the triple's text, and the interim marked premise is approved for etcd/dist only.
+- **Cost.** Inside M1/M2's budget (definitional: the fields are tied to the old parameters by `kvInvM_authOn`,
+  `lease.bootCfg_lm` and the `ρ.rd.kv.cmp = cmp` premise). M4's callers already build `ρ` with these fields.
+- **Coordination.** N3 m5 (zeldovich-coordinator) and the one-spec M2 both write `NewServer.spec`/`srvKVMember`. N3 m5
+  adopts this triple and edits only `srvKVMember`'s body and `SrvRaft.authOn`. #89's `authRecordsFit` route uses
+  "`.off` means never enabled" (`stepOk_of_fuel` at `.on γa`). After N3 m5 every server is `.on γa`, and the cap
+  argument holds over the one history [I]; check this with the #89 lead.
+
+### M.5 Owners
+
+| Mode | Removal | Owner (whom to ask) |
+|---|---|---|
+| `on` | no-mode N3 m3b–m7, N4, N5 | zeldovich-coordinator (N3 lead since 2026-11-29, with dsverify-net), under coordinator-E. D1/Condition C: the etcd_safe lead (upamanyus worker 3ed02d4d). N3 m3b–6 waited on etcd-grove-03's row3 integration (row3 branches merged into lean 2026-11-30); nothing landed since m3a (11-28): ask whether it resumes |
+| `on` (restart) | `NewAuthStore` for any auth buckets, auth-on restore, Condition C | the restart/crash line (etcd-grove-03's B4/B4-R) after m5; an axiom review |
+| `cmp` | restore and restart in compaction mode, store always `cm`, permit-based clients | none active (M2, image-cmp and the k8s compactor were Frans's sessions) |
+| `m` | #89's expiry target; N3 m4; leased restore; one log shape | zeldovich-coordinator (#89 claimed 18:14Z; N3 m4). The auth-lease/lease-expiry stages were Frans's etcd-grove-81/82 |
 
 ## Superseded: the CS-1..CS-8 plan (2026-12-02), verbatim
 
