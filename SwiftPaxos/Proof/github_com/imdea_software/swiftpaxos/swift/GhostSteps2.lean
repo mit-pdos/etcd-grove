@@ -48,15 +48,6 @@ instance swift.ackObjB_persistent (p : Loc) (bl : w32) (a : Nat × sp.Report) :
     Persistent (swift.ackObjB p bl a) := by
   unfold swift.ackObjB; infer_instance
 
-theorem swift.ackObjB_ackObj (p : Loc) (bl : w32) (a : Nat × sp.Report) :
-    swift.ackObjB p bl a ⊢ swift.ackObj p a := by
-  iintro H
-  iunfold swift.ackObjB at H
-  icases H with ⟨%rep, %cb, %ids, %ph, %cm, %dp, %cmL, %dpL, H⟩
-  iunfold swift.ackObj
-  iexists rep, bl, cb, ids, ph, cm, dp, cmL, dpL
-  iexact H
-
 end defs
 
 section proof

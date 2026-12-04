@@ -194,15 +194,6 @@ theorem iterTrace_visits (n : Nat) (obs : List (GMap GoString GoInterface))
   have hin' : (k, v) ∈ l := (hperm _ _ _ hM hl).mem_iff.mpr hin
   exact List.mem_flatten.mpr ⟨l, List.mem_of_getElem? hl, hin'⟩
 
-/-- (1') with the value: an entry present at every observation is visited. -/
-theorem iterTrace_visits_entry (n : Nat) (obs : List (GMap GoString GoInterface))
-    (vis : List (GoString × GoInterface)) (k : GoString) (v : GoInterface)
-    (h : iterTrace n obs vis) (hk : ∀ M ∈ obs, M !! k = some v) : (k, v) ∈ vis := by
-  obtain ⟨v', hv', M, hM, hMk⟩ := iterTrace_visits n obs vis k h (fun M hM => by simp [hk M hM])
-  rw [hk M hM] at hMk
-  cases hMk
-  exact hv'
-
 /-- The parts of `M` in the shards below `i`. -/
 private def belowPart (n i : Nat) (M : GMap GoString GoInterface) : GMap GoString GoInterface :=
   M.filter (fun k _ => decide (shardOf n k < i))

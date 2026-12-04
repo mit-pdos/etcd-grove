@@ -52,14 +52,6 @@ variable [sync.Assumptions]
 
 omit [SwiftNetPkgState netDistGF] [SwCfg] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwiftKitDeps] [replica.Assumptions] [replica.defs.Assumptions]
   [rpc.Assumptions] [sync.Assumptions] in
-/-- No sequential state: `sqOk` holds trivially. -/
-theorem swift.sqOk_false (γ : sp.Names) (DR : Loc → IProp netDistGF)
-    (MP : swift.CommandId → GoInterface → IProp netDistGF) :
-    swift.sqOk γ DR (fun _ _ => iprop(False)) MP := by
-  refine ⟨?_, ?_, ?_⟩
-  · intro d y; iintro H; iexfalso; iexact H
-  · intro d y; iintro H; iexfalso; iexact H
-  · intro d y; iintro H; iexfalso; iexact H
 
 omit [SwiftNetPkgState netDistGF] [SwCfg] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwiftKitDeps] [replica.Assumptions] [replica.defs.Assumptions]
   [rpc.Assumptions] [sync.Assumptions] in

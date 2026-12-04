@@ -271,8 +271,6 @@ theorem replica_port_ne {w1 w2 : GoString} (h1 : w1 ∈ replicaAddrs) (h2 : w2 �
 from here. -/
 instance toSwCounts : SwCounts := ⟨nClients, SwCfg.cfgWF.nc_pos, SwCfg.cfgWF.nc_le⟩
 
-theorem swCounts_nc : SwCounts.nc = nClients := rfl
-
 /-- Replica `k`'s address is its host, `:`, its port (`master/Addr.lean`'s `replicaAddrs_eq`, for
 every deployment). -/
 theorem replicaAddrs_shape {k : Nat} {a : GoString} (h : replicaAddrs[k]? = some a) :
@@ -285,18 +283,6 @@ theorem replicaAddrs_shape {k : Nat} {a : GoString} (h : replicaAddrs[k]? = some
 theorem replicaRpcAddrs_get {k : Nat} {a : GoString} (h : replicaAddrs[k]? = some a) :
     replicaRpcAddrs[k]? = some (hostOf a ++ (58 : w8) :: fmt.decimalNat (portNat a + rpcOff)) := by
   rw [show replicaRpcAddrs = replicaAddrs.map rpcAddrOf from rfl, List.getElem?_map, h, Option.map_some, rpcAddrOf_eq]
-
-/-- **`addrPort ip port` is replica `k`'s address only for its host and port** (`master/Addr.lean`'s
-`addrPort_replica`). -/
-theorem replicaAddrs_hostPort {k : Nat} {a ip : GoString} {n : Nat} (h : replicaAddrs[k]? = some a)
-    (hip : (58 : w8) ∉ ip) (he : a = ip ++ (58 : w8) :: fmt.decimalNat n) :
-    ip = hostOf a ∧ n = portNat a :=
-  eq_hostPort (replicaAddrs_ok a (List.mem_of_getElem? h)) hip he
-
-/-- **The master's address determines its port** (`client/ConnectSpecs.lean`'s `masterAddr_port`). -/
-theorem masterAddr_hostPort {ip : GoString} {n : Nat} (hip : (58 : w8) ∉ ip)
-    (he : masterAddr = ip ++ (58 : w8) :: fmt.decimalNat n) : ip = hostOf masterAddr ∧ n = portNat masterAddr :=
-  eq_hostPort masterAddr_ok hip he
 
 /-- A prefix `ip ++ ":"` of a replica's address is its host (`replica/ConnAddr.lean`'s `addr_split`). -/
 theorem replica_addr_split {a ip : GoString} (ha : a ∈ replicaAddrs) (hip : ip ++ [(58 : w8)] <+: a) :
