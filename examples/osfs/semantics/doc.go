@@ -134,6 +134,31 @@
 //	model_os_copy_file_range.go   io.Copy of files: copy_file_range  os.lean: model.copyFileRangeRound,
 //	                              as PRead + PWrite (pending review) pollCopyFileRange, File.copyFileRange.impl
 //
+// etcd's first start over a crashed WAL (2026-12-04): the trace-level assumptions of the interim
+// trust-boundary axiom bootstrap.wp_proof_dist over wal.bootResLeftD (BootLeft.lean's
+// memberAreasLeft, three cases; notes/etcd-crash-b4-trusted.md, "Case (C)"), condition 1 of #50
+// comment 7416967665. Measured by walcrash/ (main.go: etcd's real NewServer, a ptrace kill at the
+// entry of the first fsync after the first rename; run-on-c.sh: kills K, power losses P0/P1 on
+// fs-config's C filesystems); results in notes/axiom-review/b4-walcrash/results.md:
+//
+//	walcrash: create-{K,P0,P1}    wal.Create killed between rename   allowed and covered: case (C), walAreaUnnamedA
+//	                              and the parent's fsync; the        (walAreaBlankA without WalFs.walNamed) with
+//	                              restart takes the fresh branch,    dataAreaLeftA … false; bootOk as at a fresh
+//	                              its state equal to a fresh start's start (measured on C, 2026-12-04: K, P0, P1)
+//	walcrash: discard-{K,P0,P1}   wal.Discard (bootstrap's) killed   allowed and covered: case (C) (Discard's AU₁,
+//	                              between rename and syncDir; the    unnamed at ic+1, db removed first); same
+//	                              same check                         (measured on C, 2026-12-04: K, P0, P1)
+//	walcrash: wn1                 WN-1: a populated db, Create, a    excluded: case (C) pairs walAreaUnnamedA with
+//	                              Discard killed after its rename:   dataAreaLeftA … false only; dropping walNamed
+//	                              Exist false, no removal, the       from walAreaBlankA (case (B), any db) would
+//	                              populated db kept by the fresh     admit it (measured on C, 2026-12-04: a
+//	                              branch (Key bucket non-empty)      counterexample, the outcome is FS-independent)
+//	walcrash: wt1                 WT-1: a blank WAL whose first      excluded: walAreaBlankA's never-torn wand
+//	                              state record's Type byte is torn   □ (walTornI dir i -∗ False) stays (measured
+//	                              (built: C's whole sectors and one  on C, 2026-12-04: Unsaved errors, the WAL is
+//	                              page never give this tear): the    kept, RecoverSnapshotBackend fails,
+//	                              restart branch, Logger.Panic       Logger.Panic, exit 2)
+//
 // Client premises (not part of the semantics; a theorem states them):
 //
 //	premise_sector_whole.go       WAL sectors come back whole        SectorWhole, valAt (a known limitation)
