@@ -15,6 +15,14 @@ Upamanyu in §8.
 
 ## 1. Findings that block the statement as written
 
+**Decided 2026-12-04 (Upamanyu; branch `bbolt-f1f2/2026-12-04`).** F1: fixed in the goosed fork
+(`upamanyus/bbolt@9084601`, `writeMeta` holds `metalock` across the meta sync; the pin of project
+`bbolt`); `Tx.writeMeta`'s proof re-checked, its spec unchanged, so the reader's "synced only" fact is
+still to be stated in bbolt's specs (B9 becomes that law, no server barrier). F2: the file extension
+now models ext4 (a file's `fsync` commits its own creation, `OsState.commitCreated`;
+`examples/osfs/semantics/meta_file_fsync.go`, pending review), so no program change. The text below
+is the plan as of 2026-12-03.
+
 **F1: a reader can see a commit that a power loss then undoes** (`issues/bbolt-reader-sees-unsynced-commit.md`,
 `blocks-proof: yes`; reproduced 2026-12-04, below). `Tx.writeMeta` releases `metalock` after the meta page's `writeAt` and before its `fdatasync`. A
 `View` that begins in that window reads the new commit and its answer reaches the checker. A power loss before the

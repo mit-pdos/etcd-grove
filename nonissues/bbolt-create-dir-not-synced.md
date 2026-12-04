@@ -52,8 +52,17 @@ remounted), and the directory is never synced. The file and its commit survived 
 trials (`BOLTNAME_MODE=commit`); after `Open` alone the file survived in 100 of 100 (`open`); the
 control, a plain file written with no sync at all, was gone in 100 of 100 (`unsynced`), so the power
 loss is real. ext4's `fdatasync` of the new file commits the journal transaction that created its
-name, as the paragraph above says: on C this is not a bug. It is a gap between C and the Linux file
-extension's model, whose `Fsync` of a file "commits no name" (`GooseLang/Ext/Fs/Impl.lean`): the
-model is more conservative than C here, which makes `netscw_robust` unprovable over the model
-without either the program syncing the directory itself or the extension modelling ext4's behavior
+name, as the paragraph above says: on C this is not a bug. It was a gap between C and the Linux file
+extension's model, whose `Fsync` of a file "committed no name", which made `netscw_robust`
+unprovable over the model without the program syncing the directory itself
 (`notes/bbolt-netscw-proof-plan.md`, F2).
+
+**The model now matches C** (decided by Upamanyu, 2026-12-04; pending the review of the trusted
+change): a successful `fsync`/`fdatasync` of a file commits the file's own creation (`Fsync`'s
+`OsState.commitCreated` in `GooseLang/Ext/Fs/Impl.lean`; `examples/osfs/semantics/meta_file_fsync.go`),
+measured at every crash point under dm-log-writes (`notes/axiom-review/fs-newname/results.md`: the
+new name with all its bytes at the sync's own flush, 5 runs each of `fsync`, `fdatasync`, an empty
+file and a file in an unsynced new directory; never without a sync). So bbolt's `Open` of a new file,
+whose first `fdatasync` follows the create, makes the name durable in the model too; the statement
+of the "Proof" section above (`named = false` until the client syncs the directory) is now weaker
+than the model allows, and the netscw proof may use the creation's commit instead.

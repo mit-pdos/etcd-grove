@@ -348,7 +348,10 @@ PROJECTS = [
         # Then (T1b / C★, 2026-11-28) c7bf5a9 (branch `goose-lean-poison-meta`): a writable, syncing `Open`
         # whose file has exactly one valid meta poisons the other (its checksum set to `^sum`, written
         # before Open's early `fdatasync`), so that a crash can never revive a stale meta slot.
-        rev="c7bf5a98691519fc5860c1e46ca9473ecc1763b5",
+        # Then (2026-12-04) 9084601 (branch `goose-lean-metasync`): `writeMeta` holds `metalock` across
+        # the meta page's `fdatasync`, so no read-only transaction sees a commit before its meta page is
+        # synced (issues/bbolt-reader-sees-unsynced-commit.md; TestFailpoint_ViewWaitsForMetaSync).
+        rev="908460147c6091b81a1997eba9ce5317744f666f",
         lean_roots=["go.etcd.io/bbolt=", "golang.org/x/sys=", "syscall=", "hash/fnv=",
                     "encoding/hex=", "os=", "io/fs="],
         packages=[

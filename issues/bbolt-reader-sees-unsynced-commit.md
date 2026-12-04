@@ -64,19 +64,72 @@ previous meta page on disk, and `Open` uses it.
 
 ## Proof
 
-yes: `examples/bbolt/netscw`'s checker requires every answered read-only transaction to be
+yes (fixed on the fork, 2026-12-04: see "Fix"): `examples/bbolt/netscw`'s checker requires every answered read-only transaction to be
 linearizable with the audits that follow it, so `netscw_robust` is false as stated
 (`notes/bbolt-netscw-proof-plan.md`, F1). bbolt's frozen specs record the behavior:
 `Tx.Commit.spec` fires its update at the meta write, and `boltCrashRec` falls back to `Dl` until the
-commit is synced. The plan's proposed sidestep is a program change: the server makes a read-only
-transaction's view durable (`db.Sync()`, or a `Begin(true)`/`Rollback` barrier) before answering it.
+commit is synced. The plan's proposed sidestep was a program change (the server makes a read-only
+transaction's view durable before answering it); with the fork's fix it is not needed, but bbolt's
+specs do not say yet that a reader sees only synced commits: `Tx.writeMeta`'s proof now holds
+`metalock` across the sync (spec unchanged), and stating it (`Tx.Commit.spec`/`beginTx`, the
+commit's synced mark) is part of the netscw proof (`notes/bbolt-netscw-proof-plan.md`).
 
 ## Fix
 
-Not written. Either keep the new meta invisible to readers until its `fdatasync` returned (hold
-`metalock` across the sync, which delays every `Begin` by one sync per commit, or have `beginTx`
-take the meta of the last synced txid), or document that a read may see a commit that is not yet
-durable and that a caller needing otherwise must call `DB.Sync` before acting on a read.
+On the goosed fork (decided by Upamanyu, 2026-12-04; not filed upstream): `upamanyus/bbolt@9084601`
+(branch `goose-lean-metasync`, on `c7bf5a9`), `etc/goose.py`'s project `bbolt` pin since then.
+`writeMeta` keeps `metalock` from the meta page's `writeAt` through its `fdatasync`, releasing it
+before logging a failed sync (as on a failed write):
+
+```diff
+ 	tx.db.metalock.Lock()
+ 	if _, err := tx.db.ops.writeAt(buf, int64(p.Id())*int64(tx.db.pageSize)); err != nil {
+ 		tx.db.metalock.Unlock()
+ 		lg.Errorf("writeAt failed, pgid: %d, pageSize: %d, error: %v", p.Id(), tx.db.pageSize, err)
+ 		return err
+ 	}
+-	tx.db.metalock.Unlock()
+ 	if !tx.db.NoSync || common.IgnoreNoSync {
+ 		// gofail: var beforeSyncMetaPage struct{}
+ 		if err := fdatasync(tx.db); err != nil {
++			tx.db.metalock.Unlock()
+ 			lg.Errorf("[GOOS: %s, GOARCH: %s] fdatasync failed: %v", runtime.GOOS, runtime.GOARCH, err)
+ 			return err
+ 		}
+ 	}
++	tx.db.metalock.Unlock()
+```
+
+Why this one: it is the smallest change that makes the new meta invisible until its sync returned
+(`beginTx` copies the meta under `metalock`). The alternative, `beginTx` taking the meta of the last
+synced txid, needs a new field kept in step with both meta slots. Cost: a `Begin`, and a read
+transaction's `Rollback` (`removeTx` takes `metalock`), waits for at most one meta sync; readers
+already running are not delayed (they hold only `mmaplock`). No deadlock: while holding `metalock`
+the writer takes no other lock (the order `metalock` before `mmaplock` of `beginTx`, `Close` and
+`beginRWTx` is unchanged; a remap takes `mmaplock` in the writer's own `allocate`, before
+`writeMeta`). With `NoSync` there is no sync, as before. Out of scope: after a *failed* meta sync the
+lock is released and the page cache still holds the new meta (`etcd-io/bbolt#1335`).
+
+Regression test in the fork: `TestFailpoint_ViewWaitsForMetaSync` (`tests/failpoint`, with gofail's
+`beforeSyncMetaPage` at `sleep(2000)`, built after `make gofail-enable`): a `View` loop beside an
+`Update` must not see the new value before the sleep ends. It fails at `c7bf5a9` (the new value seen
+10 ms after the `Update` began) and passes at `9084601`. bbolt's own suite at `9084601`: `make test`
+(both freelist types) and `make test ENABLE_RACE=true` pass, and the whole `tests/failpoint` package
+passes with the failpoints enabled (go1.27.1 linux/amd64, `GOTOOLCHAIN=local`).
+
+This issue's test against the fix (2026-12-04, the same harness and machine as below, `replace`
+pointed at a checkout of `9084601`, and at a gofail-enabled copy of it for the failpoint):
+
+| setup | trials | lost reads |
+|---|---|---|
+| 100 ms per write (dm-delay), cut at the first new `View` | 20 | 0 |
+| bbolt's failpoint `beforeSyncMetaPage=sleep(3000)` | 5 | 0 |
+| random cuts, 5 ms per write | 100 | 0 |
+| random cuts, 20 ms per write | 100 | 0 |
+| random cuts, no delay | 100 | 0 |
+| contrast: unfixed `c7bf5a9`, 100 ms per write | 5 | 5 |
+
+No lost acknowledged commit, every reopened database passed `Tx.Check`.
 
 ## Notes
 
