@@ -479,7 +479,7 @@ theorem grpc.NewClient.wp_proof
         · ipureintro; rfl
         isplitl [Hfresh]
         · iunfold grpcConnFresh
-          iexists ⟨γf, γcr, γw⟩, addrs, unaryIcsOf ds, [], Ok
+          iexists ⟨γf, γcr, γw⟩, unaryIcsOf ds, [], Ok
           iframe Hfresh
           iframe #
           iintro !> %Hne
