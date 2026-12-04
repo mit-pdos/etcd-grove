@@ -288,7 +288,8 @@ private theorem node.wp_Advance_impl
         cfgKeepIn γn.raft γn.mode ds v.applied ds.length (stOf v.membership)) ∗
       □ (∀ l, ⌜L = some l⌝ -∗ snapshotCert γ N (snapTrip l.snap l.snap.Metadata'.ConfState'.lists)) ∗
       □ (⌜L = none⌝ -∗ (ApiImpl.confAtU γ (max v.applied st.delivered.length) v.membership ∨
-        ⌜bootPend γ (max v.applied st.delivered.length) v.membership⌝)))
+        (⌜bootPend γ (max v.applied st.delivered.length) v.membership⌝ ∗
+          ∃ M, ApiImpl.confAtU γ (max v.applied st.delivered.length) M))))
     $$ [Hsk]
   · cases L with
     | some l0 =>
@@ -312,7 +313,7 @@ private theorem node.wp_Advance_impl
         · have Hmx : max v.applied st.delivered.length = ds.length := by
             rw [Hdl]; exact Nat.max_eq_right h
           icases Hsk with (#Hsk | %Hle)
-          · icases Hcat with (#Hcat | %Hbp1)
+          · icases Hcat with (#Hcat | ⟨%Hbp1, -⟩)
             · ihave #Hsk' : ApiImpl.confAtU γ ds.length v.membership $$ []
               · rw [← Hmx]; iexact Hsk
               ihave #Hlbs : ApiImpl.isCommittedLogLb γ (strip ds) $$ []

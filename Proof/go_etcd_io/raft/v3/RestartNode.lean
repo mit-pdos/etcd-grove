@@ -401,7 +401,7 @@ private theorem wp_RestartNode_impl
   -- boot-pending view needs `ownRawNode`'s ghost configuration apart from `rs.cfg`; a `sorry` on the
   -- work-in-progress branch only (never on `raft-bootpend/2026-12-04` or `lean`)
   iunfold EtcdGrove.confView at Hconf
-  icases Hconf with (#Hconf | %Hbp)
+  icases Hconf with (#Hconf | ⟨%Hbp, %M, #HcM⟩)
   rotate_left
   · sorry -- BOOTPEND item 2 (open): the restart at a boot-pending view
   -- the configuration point: the cluster's mode, a valid restorable membership

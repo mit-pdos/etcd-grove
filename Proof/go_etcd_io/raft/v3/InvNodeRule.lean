@@ -104,9 +104,12 @@ def bootPend (γ : Cluster) (k : Nat) (m : Membership) : Prop :=
   k < γ.bootLen ∧ m = bootPfx γ k
 
 /-- **A configuration view a node may hold at `(a, m)`** (persistent): the membership after the first
-`a` committed entries (`confAt`), or boot-pending at `a` (`bootPend`). -/
+`a` committed entries (`confAt`), or boot-pending at `a` (`bootPend`) with the cluster's membership at
+`a`, whatever it is (`∃ M, confAt γ a M`). (2026-12-04, session bp4; ledger entry of that date: until then
+the boot-pending disjunct was pure, which left raft's restart without the decisions below `a` that its
+ghost configuration at `a` needs.) -/
 def confView (γ : Cluster) (a : Nat) (m : Membership) : IProp GF :=
-  iprop(confAt γ a m ∨ ⌜bootPend γ a m⌝)
+  iprop(confAt γ a m ∨ (⌜bootPend γ a m⌝ ∗ ∃ M, confAt γ a M))
 
 /-- (2026-12-04, boot-pending) **The bootstrap log's voters are its peers**: a committed log of the
 bootstrap log's length that is a bootstrap log of the peers `ps` (`BootLog`, `cluster_alloc`'s
@@ -235,7 +238,7 @@ theorem nodeConfig_confAt (n : NodeH) (γ : Cluster) (N : Namespace) (v : Config
   intro hb
   unfold nodeConfig confView
   iintro ⟨H, #Hc⟩
-  icases Hc with (#Hc | %Hp)
+  icases Hc with (#Hc | ⟨%Hp, -⟩)
   · isplitl [H]
     · iframe H; ileft; iexact Hc
     · iexact Hc

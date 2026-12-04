@@ -357,7 +357,7 @@ private theorem node.wp_ApplyConfChange_impl
   -- the view at `v.applied` the cluster's, or boot-pending there at `k` itself (`Hbk`)
   ihave #Hca : ApiImpl.confAtU γ v.applied v.membership $$ []
   · iunfold EtcdGrove.confView at Hca
-    icases Hca with (#Hca | %Hbp)
+    icases Hca with (#Hca | ⟨%Hbp, -⟩)
     · iunfold EtcdGrove.confAt at Hca; iexact Hca
     · rw [Hbk Hbp]; iunfold EtcdGrove.confAt at Hsk; iexact Hsk
   -- (2026-10-30, stage R3) the configuration after the entry

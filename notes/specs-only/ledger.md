@@ -8,6 +8,27 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-04: `confView`'s boot-pending disjunct carries no decisions, so raft's restart cannot build its ghost configuration (raft-bootpend, session bp4)
+
+- **Spec.** `confView` (`Proof/go_etcd_io/raft/v3/InvNodeRule.lean`, API vocabulary), read by `RestartNode.spec`,
+  `NewRawNode.restartSpec` and `nodeConfig`'s tie. SpecPlan: no counterpart.
+- **Defect.** The boot-pending disjunct `⌜bootPend γ a m⌝` is pure. Raft's ghost part at the restart needs
+  `RInv.cfg`, the fold of the node's decisions over the committed log up to `cidx ≥ applied`, and the fold is
+  undefined at an undecided conf entry (`decStep`). The decision map is the client's (`ownConfDecisions`):
+  `cluster_alloc_boot` records no boot decisions, and the policy may decide any change on a bootstrap entry.
+  So the restart at a boot-pending view has neither the decisions below `a` nor their value.
+- **Evidence.** `RawNodeStart.lean`'s `NewRawNode_restartAt_impl` builds the ghost from `confAt γ a m`'s
+  decision map (`HfoldA`); the bootPend disjunct has nothing in its place (the `sorry -- BOOTPEND item 2`
+  marks). `node.ApplyConfChange.spec`'s boot disjunct is not affected: its `confDecided γ k (.apply o')`
+  carries `confAt γ k M0`, whence `confAt γ (k+1) _` (`confAt_decided`).
+- **Change.** `confView γ a m := confAt γ a m ∨ (⌜bootPend γ a m⌝ ∗ ∃ M, confAt γ a M)`. The API texts are
+  unchanged; only `confView`'s meaning is.
+  - Before: `confAt γ a m ∨ ⌜bootPend γ a m⌝`.
+  - After: the above.
+- **Decision.** The owner (raft side; #50, session bp4), conditional on etcd-grove-03, who confirmed
+  (#50 7413554658) that the server supplies `confAt γ i (Membership.simple γ.raft.cfg)` at a crash restart
+  (`srv_confAt_simple`), and on coordinator-E's OK (pending).
+
 ## 2026-12-04: `raft.tickElection.spec` and `raft.tickHeartbeat.spec` must pass the configuration tie on to the `Step`s they run (raft-bootpend, route (A))
 
 - **Spec.** `raft.tickElection.spec` (`Spec/go_etcd_io/raft/v3/raft__tickElection.lean`) and

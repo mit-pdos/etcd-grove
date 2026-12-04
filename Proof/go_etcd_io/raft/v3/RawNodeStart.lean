@@ -1134,7 +1134,7 @@ theorem NewRawNode_restart_impl
     Hboot Hbc Hcs Hnsm Htlk HtrC HSh x
   wp_start_folded as ⟨Hc, Hlg, Hcl, Hvac, Hfits, HrS, #Hconf, Hrs⟩
   iunfold confView at Hconf
-  icases Hconf with (#Hconf | %Hbp)
+  icases Hconf with (#Hconf | ⟨%Hbp, %M, #HcM⟩)
   rotate_left
   · sorry -- BOOTPEND item 2 (open): the restart at a boot-pending view
   wp_apply (NewRawNode_restartAt_impl none wp_NewRawNode γ N c cv lok si σ csm a m S F Cert hCert
