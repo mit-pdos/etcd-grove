@@ -41,8 +41,10 @@ driver's, not etcd's (a real restart is a new process). So moving the claim out 
 (option 1) or pinning its history during the prefix (option 2) covers only the crash route
 (`notes/specs-only/ledger.md`, 2026-12-04). The fixes: the extension's shared mode ordering writes per name (a
 step's `hnext` asking only about its own slots, the spec tolerating a same-name write in between: `notes/STATUS.md`,
-"F1's clean of the snapshot directory"), or a driver whose swap drains the stopped generation's handlers (the
-driver is fixed: Upamanyu's call). Lean-first.
+"F1's clean of the snapshot directory"), or a driver whose swap drains the stopped generation's handlers (done:
+`examples/etcd/restart`'s `raftSwap.close`, Upamanyu's approval #50 7420300151; with it the crash route is proved
+by a history pin during the prefix, coordinator-E's option 2, 7420468359, and the graceful route stays a named `?`:
+sequential in Go after the drain, unproved because its open witness is persistent). Lean-first.
 -/
 module
 
