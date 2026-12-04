@@ -89,6 +89,7 @@ private theorem stepCD_propDrop (c : CfgM) (id : w64) (m : MessageM) (s : NState
     (rOf { s with pci := (leaderPropConf s ents cs c.joint).2 } g)
   have Hnw := hd.2.2.2.2 Hty
   have Hrl : (rOf s g).p.role = .leader := by simp [rOf, toPState, Hr, proleRole]
+  have hc : g.cfg.cfg = c := BootFol.cfg_of hc (by rw [Hr]; decide)
   have Hpb : propBatch (rOf s g) ents cs = leaderPropConf s ents cs c.joint := by
     show propConf s.logst.applied (plastIndex (toPState s)) (pciR s) ents cs
         (CfgM.joint g.cfg.cfg) = propConf s.logst.applied (logLast s.logst) s.pci ents cs c.joint
@@ -158,7 +159,8 @@ theorem stepCD_sendApps [GoSemanticsFunctions] (c : CfgM) (id : w64) (B : Int) (
   · rw [HP]
     exact StepC.sendApps _ _ Hrl (fun m hm => (Hms m hm).1)
       (fun m hm _ => (GMap.elem_of_subseteq _ _).1 Hpc _ ((Hms m hm).2.2.1))
-  · have Hr : rOf { sendMsgs s1 ms with prvals := pvs } { g with cidx := g.cidx } =
+  · have hc : g.cfg.cfg = c := BootFol.cfg_of hc (by rw [hrole]; decide)
+    have Hr : rOf { sendMsgs s1 ms with prvals := pvs } { g with cidx := g.cidx } =
         { rOf s1 g with p := psendMsgs (rOf s1 g).p ms } := by
       unfold rOf pciR
       rw [HP]
@@ -189,13 +191,14 @@ theorem outTrStep_proposed (id : w64) (s : NState) (ents : List EntryM) (s' : NS
   · right; exact h1
 
 /-- (slice 23a) The dynamic premises of a leader's proposal, at a state with room for a batch. -/
-theorem gmodePre_prop_leader {md : GMode} {m : MessageM} {ents : List EntryM} {s1 : NState}
+theorem gmodePre_prop_leader {md : GMode} {c : CfgM} {m : MessageM} {ents : List EntryM} {s1 : NState}
     (hty : m.Type' = MsgProp) (hrole : s1.role = .leader)
-    (hb : plogLastIndexZ (toPState s1).base (toPState s1).log + 2 ^ 61 < 2 ^ 64) : md.Pre m ents s1 := by
+    (hb : plogLastIndexZ (toPState s1).base (toPState s1).log + 2 ^ 61 < 2 ^ 64)
+    (ht : md.Tie c s1) : md.Pre c m ents s1 := by
   cases md with
   | static => trivial
   | dyn dec c0 h0 g =>
-    exact ⟨fun _ hp => absurd (hrole.symm.trans hp) (by decide),
+    exact ⟨ht, fun _ hp => absurd (hrole.symm.trans hp) (by decide),
       fun h => absurd (hty.symm.trans h) (by w32_ne), fun _ => hb⟩
 
 /-- (slice 23a) A proposal's step keeps the mode (`GMove`: no ghost part moves). -/
@@ -215,7 +218,8 @@ theorem stepOut_prop_md {md md' : GMode} {c : CfgM} {id : w64} {m : MessageM} {s
 dynamic premises at `s`). -/
 theorem stepOut_of_stepCD_prop {md : GMode} {c : CfgM} {id : w64} {m : MessageM} {s s' : NState}
     {B : Int} {recv : List Msg} (Hstep : StepCD c id B m s recv s') (hty : m.Type' = MsgProp)
-    (Hdyn : ∀ dec c0 h0 g, md = .dyn dec c0 h0 g → g.cfg.cfg = c ∧ DynHyp (effDec dec g.decs) m s s' g) :
+    (Hdyn : ∀ dec c0 h0 g, md = .dyn dec c0 h0 g →
+      (g.cfg.cfg = c ∨ BootFol s) ∧ DynHyp (effDec dec g.decs) m s s' g) :
     md.StepOut c id m s s' md := by
   cases md with
   | static => exact ⟨rfl, B, recv, Hstep.1⟩
@@ -229,10 +233,11 @@ theorem stepOut_of_stepCD_prop {md : GMode} {c : CfgM} {id : w64} {m : MessageM}
     subst hci
     exact ⟨g, .inr (.inl rfl), rfl, B, recv, HR⟩
 
-/-- (slice 23a) The dynamic mode's facts at `s`, read off (its configuration and invariant). -/
+/-- (slice 23a) The dynamic mode's facts at `s`, read off (its invariant; until 2026-12-04, route
+(A), also its configuration). -/
 theorem ghostRest_dynFacts (γ : RaftNames) (md : GMode) (c : CfgM) (id : w64) (s : NState) :
     ghostRest (GF := GF) γ md c id s ⊢
-      ⌜∀ dec c0 h0 g, md = .dyn dec c0 h0 g → g.cfg.cfg = c ∧ RInv (effDec dec g.decs) c0 (rOf s g)⌝ ∗
+      ⌜∀ dec c0 h0 g, md = .dyn dec c0 h0 g → RInv (effDec dec g.decs) c0 (rOf s g)⌝ ∗
         ghostRest γ md c id s := by
   cases md with
   | static =>
@@ -244,7 +249,7 @@ theorem ghostRest_dynFacts (γ : RaftNames) (md : GMode) (c : CfgM) (id : w64) (
     simp only [ghostRestM]
     iintro ⟨%Hn, ⟨%Hd, H0, H1⟩, H2⟩
     isplitr
-    · ipureintro; intro dec' c0' h0' g' h; cases h; exact ⟨Hd.2.1, Hd.2.2⟩
+    · ipureintro; intro dec' c0' h0' g' h; cases h; exact Hd.2
     iframe H0 H1 H2
     isplitr
     · ipureintro; exact Hn
@@ -663,6 +668,7 @@ theorem wp_Step_MsgProp {nc : Bool}
           change StepR Adm dec id _ (rOf s g) ([absMsg .propose m ents ctx] ++ [])
             (rOf { sendMsgs (proposed id sp (leaderPropConf s ents cs' c.joint).1) ms with
               prvals := pvs } g)
+          have hc : g.cfg.cfg = c := BootFol.cfg_of hc (by rw [Hrole]; decide)
           have Hpb : propBatch (rOf s g) ents cs' = leaderPropConf s ents cs' c.joint := by
             show propConf s.logst.applied (plastIndex (toPState s)) (pciR s) ents cs'
                 (CfgM.joint g.cfg.cfg) =

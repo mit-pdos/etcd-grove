@@ -281,7 +281,7 @@ theorem io.wp_copyGeneric (wp_WriteAt : os.File.WriteAt.specLong (GF := GF) (hG 
     rw [hvl]
     have hjN := (os.cfr_natZ j (by omega)).2
     have hjI := os.cfr_natInt j (by omega)
-    have hW := os.File.Write.wp_long wp_WriteAt bf fdd nd (DFrac.own 1)
+    have hW := os.File.Write.wp_long (GF := GF) (hG := hG) bf fdd nd (DFrac.own 1)
       (slice.slice sl w8 (W64 0) (W64 (k : Int))) (((bs.map Prod.fst).drop (o + j)).take k)
       (DFrac.own 1) (W64 j) (DFrac.own 1) dd md [] hfdd hwr (by omega) (by rw [hjN]; omega) hok.2.2.1
       (by omega) (by rw [hjN, hdl, hms]; simp) (by rw [hjI, hdl]; omega)
@@ -328,7 +328,7 @@ theorem io.wp_copyGeneric (wp_WriteAt : os.File.WriteAt.specLong (GF := GF) (hG 
       simp only [List.length_append, List.length_drop, List.length_take, List.length_map, hsk]
       omega
     · -- the write failed: the copy ends with its error
-      obtain ⟨hew, hjA, hAk, hpw, -, -⟩ := hs
+      obtain ⟨hew, hjA, hAk, -, -, hpw, -, -⟩ := hs
       have hcw := io.copyDst_wrote (GF := GF) dd.ino md (os.pwPostE md j A j1 E) j xsd ys
         (((bs.map Prod.fst).drop (o + j)).take k) A j1 hms hok hxl hjA (by omega) (Or.inr ⟨E, rfl⟩)
         hpw.1 (fun i hi => (hpw.2 i hi).1)

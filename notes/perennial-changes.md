@@ -17,6 +17,19 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
+### `io.ReadAll`'s spec asks more of the reader than Go does (2026-12-04, #85 leasehttp)
+
+- **Limitation.** `io.ReadAll.spec` takes `io.readerOk`, whose `Read` leaves the bytes of `p` past `n`
+  unchanged. Go's `io.Reader` allows them to be scratch (`io/io.go`, "may use all of p as scratch space"),
+  and `http.MaxBytesReader`'s reader writes one past its limit (`notes/axiom-review/http-maxbytes.md`,
+  `examples/axiomcx/maxbytes`). Perennial already has the contract (`io.readerOkOut io.scratchOut`),
+  but no `ReadAll` spec over it.
+- **Workaround.** `Spec/io/ReadAllScratch.lean`, `Proof/io/ReadAllScratch.lean`: Perennial's proof of
+  `ReadAll` copied, with `Read`'s buffer as `scratchOut` says (`ReadAll` keeps only the delivered prefix).
+- **Proposed change.** State `io.ReadAll.spec` over `io.readerOkOut io.scratchOut` (any `io.readerOk`
+  reader meets it: `readerOkOut_of_readerOk`, `readerOkOut_mono`, `keepOut_scratchOut`); or add it beside
+  the current spec and derive the latter.
+### `reflect` cannot allocate or assign: `New`, `Zero`, `Value.Set`, slice growth (2026-12-04, #50, B3/T2)
 ### reflect: `Value.Set` of an unnamed slice type; a model of `Value.Addr` (2026-12-04, json-model-lean, json-routes)
 ### A thread token without its top level, and a shared-adder leveled join (2026-12-04, grpc F4, helper f4i)
 

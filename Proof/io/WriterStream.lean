@@ -7,16 +7,16 @@ through (encoder.go: `write`, `e.bw.Flush()`), over a `*os.File`.
   has accepted so far), either accepts all of `p`'s bytes `xs`, leaves `W (out ++ xs)` and returns
   `(len(p), nil)`, or returns an error, leaving the writer broken: `B out xs`, the client's
   predicate of a failed write of `xs` after `out` (what the bytes become then: a file's content
-  with some prefix of `xs` written and its offset lost, ...), and any count; `p` is only read. The
+  with some prefix of `xs` written, ...), and any count; `p` is only read. The
   client chooses `W` and `B`. A client that stops at a write error (the WAL: its encoder's
   error ends the `Save`, and the WAL is not written again) loses nothing: `B` is what the writer's
   own spec says of a failed write. The writer accepts at most `lim` bytes in all
   (`out ++ xs`): a file's model does not go past `2^62`. (`io.Writer`'s contract, "Write must return a non-nil error if
   it returns n < len(p)", allows the count of an error to be the bytes written; `os.File`'s
-  trusted model does not keep it, `LinuxFs/TrustedCode/os.lean`'s `File.Write.impl`, so the
-  stream says nothing of it.) Until 2026-11-13 (`wal-bridge`) the error left `W (out ++ ys)`,
-  `ys` a prefix of `xs` and `n = len(ys)`, which a file whose offset a failed `Write` loses (the
-  model's `-1`) cannot give. The error is `errOkOrNil` (an error `fmt` formats by its `Error()`
+  model returns them since 2026-12-04, `models/os/model.go`'s `(*File).Write`, but the stream
+  says nothing of the count.) Until 2026-11-13 (`wal-bridge`) the error left `W (out ++ ys)`,
+  `ys` a prefix of `xs` and `n = len(ys)`, which a file whose offset a failed `Write` lost (the
+  model's `-1` until 2026-12-04) could not give. The error is `errOkOrNil` (an error `fmt` formats by its `Error()`
   alone: fmt soundness, 2026-11-18, so that the WAL's `fmt.Errorf("%w (after: %v)", ...)` of a
   sync's error meets `fmt.ErrorfErrs.spec`'s premise); `*os.File`'s errors (`*fs.PathError`) are.
 Lean-first.

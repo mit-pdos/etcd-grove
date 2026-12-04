@@ -1046,6 +1046,41 @@ spec Spec/go_etcd_io/etcd/api/v3/membershippb/ClusterMemberAttrSetRequest__PbMod
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/InternalRaftRequest__PbModelAppend.lean InternalRaftRequest.PbModelAppend.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/InternalRaftRequest__PbModelSize.lean InternalRaftRequest.PbModelSize.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/InternalRaftRequest__PbModelSize.lean InternalRaftRequest.PbModelSize.specOwned 1
+# (pb37-h-irr6) specRo: PbCodecOk's frozen append (the frozen message, its cache read only under its witness
+# irrFresh when cached, as the frozen Size's); the 31 irrAp_ro_<F>: each field type's frozen object appended
+# under its fresh witness when cached, over its own Append spec (as RequestOp's rangeReqAppendRo, txnReqAppendRo).
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/InternalRaftRequest__PbModelAppend.lean InternalRaftRequest.PbModelAppend.specRo 1
+spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/InternalRaftRequest__PbModelAppend.lean irrAp_ro_Alarm 1
+spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/InternalRaftRequest__PbModelAppend.lean irrAp_ro_AuthDisable 1
+spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/InternalRaftRequest__PbModelAppend.lean irrAp_ro_AuthEnable 1
+spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/InternalRaftRequest__PbModelAppend.lean irrAp_ro_AuthRoleAdd 1
+spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/InternalRaftRequest__PbModelAppend.lean irrAp_ro_AuthRoleDelete 1
+spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/InternalRaftRequest__PbModelAppend.lean irrAp_ro_AuthRoleGet 1
+spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/InternalRaftRequest__PbModelAppend.lean irrAp_ro_AuthRoleGrantPermission 1
+spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/InternalRaftRequest__PbModelAppend.lean irrAp_ro_AuthRoleList 1
+spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/InternalRaftRequest__PbModelAppend.lean irrAp_ro_AuthRoleRevokePermission 1
+spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/InternalRaftRequest__PbModelAppend.lean irrAp_ro_AuthStatus 1
+spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/InternalRaftRequest__PbModelAppend.lean irrAp_ro_AuthUserAdd 1
+spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/InternalRaftRequest__PbModelAppend.lean irrAp_ro_AuthUserChangePassword 1
+spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/InternalRaftRequest__PbModelAppend.lean irrAp_ro_AuthUserDelete 1
+spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/InternalRaftRequest__PbModelAppend.lean irrAp_ro_AuthUserGet 1
+spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/InternalRaftRequest__PbModelAppend.lean irrAp_ro_AuthUserGrantRole 1
+spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/InternalRaftRequest__PbModelAppend.lean irrAp_ro_AuthUserList 1
+spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/InternalRaftRequest__PbModelAppend.lean irrAp_ro_AuthUserRevokeRole 1
+spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/InternalRaftRequest__PbModelAppend.lean irrAp_ro_Authenticate 1
+spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/InternalRaftRequest__PbModelAppend.lean irrAp_ro_ClusterMemberAttrSet 1
+spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/InternalRaftRequest__PbModelAppend.lean irrAp_ro_ClusterVersionSet 1
+spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/InternalRaftRequest__PbModelAppend.lean irrAp_ro_Compaction 1
+spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/InternalRaftRequest__PbModelAppend.lean irrAp_ro_DeleteRange 1
+spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/InternalRaftRequest__PbModelAppend.lean irrAp_ro_DowngradeInfoSet 1
+spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/InternalRaftRequest__PbModelAppend.lean irrAp_ro_DowngradeVersionTest 1
+spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/InternalRaftRequest__PbModelAppend.lean irrAp_ro_Header 1
+spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/InternalRaftRequest__PbModelAppend.lean irrAp_ro_LeaseCheckpoint 1
+spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/InternalRaftRequest__PbModelAppend.lean irrAp_ro_LeaseGrant 1
+spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/InternalRaftRequest__PbModelAppend.lean irrAp_ro_LeaseRevoke 1
+spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/InternalRaftRequest__PbModelAppend.lean irrAp_ro_Put 1
+spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/InternalRaftRequest__PbModelAppend.lean irrAp_ro_Range 1
+spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/InternalRaftRequest__PbModelAppend.lean irrAp_ro_Txn 1
 # DowngradeRequest (enum Action, string Version): AuthenticateRequest's flat argument, unchanged (its files with the
 # first string an int32 enum; Append under the string's UTF-8 premise) (batch I).
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/DowngradeRequest__PbModelAppend.lean DowngradeRequest.PbModelAppend.spec 1

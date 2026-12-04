@@ -970,6 +970,27 @@ def capAns (γ : NodeNames) : Option (Nat × CCState) → IProp GF
 (`reqOf`) and the view it expects back (`loanReq`). -/
 abbrev AdvReq := Option (List EntryM) × Option (Nat × CCState)
 
+/-- (2026-12-04, raft boot-pending, session bp7) **A boot-pending view** at raft's names (pure): the
+configuration index `k` short of the bootstrap log, the configuration the log's first `k` voters, and
+(session bp8) the log's entries conf entries, no voter `0` (the cluster's `bootPend` of the membership,
+`bootPend_V`/`bootPend_of_V`, `InvNodeRule.lean`). -/
+def bootPendV (ρ : RaftNames) (k : Nat) (c : CCState) : Prop :=
+  k < ρ.reBoot.length ∧
+    c = cfgState (GMap.listToSet ((ρ.reBoot.map fun e =>
+      ((ccDecodeV1 e.Data').map (·.nodeId)).getD (W64 0)).take k)) ∅ ∧
+    (∀ e ∈ ρ.reBoot, IsConfEnt e) ∧
+    W64 0 ∉ ρ.reBoot.map fun e => ((ccDecodeV1 e.Data').map (·.nodeId)).getD (W64 0)
+
+/-- (2026-12-04, raft boot-pending, session bp7) **A conf change at a boot-pending view** (pure): the
+view's index `ca` is the entry's `k`, and the decided fold of the committed log through the entry is
+some `G'`; with a flag `b'` (whether the node stays boot-pending) that, set, leaves the view after
+boot-pending, and unset makes `G'` the change's result (`runCfg_confc`'s boot arm). -/
+def DynCCBoot (ρ : RaftNames) (d : CCDec) (c0 : CCState) (ds : List EntryM) (ca : Nat) (cfg : CCState)
+    (k : Nat) (cs' : CCState) : Prop :=
+  bootPendV ρ ca cfg → ca = k ∧ ∃ (G' : CCState) (b' : Bool),
+    cfgFold d c0 (ds.take (k + 1)) = some G' ∧
+    (b' = true → k + 1 < ρ.reBoot.length ∧ bootPendV ρ (k + 1) cs') ∧ (b' = false → G' = cs')
+
 /-- An `Advance` on `advancec`: a `dlv` half after the last `Ready`, `run`'s record back,
 and the receipt of the append of the `Ready`'s entries. (D22 S-d4, 2026-10-21) For the `Ready`'s
 loan `L`: the committed log handed out after it (`dlvAfter`), and the receipt for it
@@ -977,8 +998,9 @@ loan `L`: the committed log handed out after it (`dlvAfter`), and the receipt fo
 @[no_expose] def advanceP (γ : NodeNames) (L : Option SnapLoan) (x : Nat × CCState) (n : Nat) :
     IProp GF :=
   iprop(∃ (d ce es : List EntryM) (p' : HardStateM),
-    -- (2026-11-24, option D) `n` the length of the committed log handed out, where the view moves
-    ⌜(dlvAfter d ce L).length = n⌝ ∗
+    -- (2026-11-24, option D) `n` the length of the committed log handed out, where the view moves;
+    -- (session bp7) at a boot-pending view not past the view (`node.Advance`'s boot premise)
+    ⌜(dlvAfter d ce L).length = n ∧ (L = none → bootPendV γ.raft x.1 x.2 → n ≤ x.1)⌝ ∗
     dghostVar γ.dlv (DFrac.own (1 : Qp).half) (dlvAfter d ce L, p') ∗
     dghostVar γ.rof (DFrac.own (1 : Qp).half) (d, ce, es, p', L) ∗ advReceipt γ.stor (dlvAfter d ce L).length es L ∗
     -- (2026-10-28, stage U3d) after a snapshot `Ready`, the driver's view of the configuration
@@ -1077,7 +1099,10 @@ only within the committed log handed out, over entries that keep the configurati
       monoNatAuthOwn γ.cam 1 ca ∗ ⌜rs.capplied ≤ ca ∧ (rs.capplied < ca → ca ≤ (rsDlv rs).length)⌝ ∗
       -- (2026-11-24, option D) over entries that keep the configuration (until then `undecFree`
       -- from `ca` to `capplied`: skipped ones; until 2026-10-28 none, `NoConfIn`)
-      cfgKeepIn γ.raft γ.mode (rsDlv rs) rs.capplied ca rs.cfg)
+      cfgKeepIn γ.raft γ.mode (rsDlv rs) rs.capplied ca rs.cfg ∗
+      -- (2026-12-04, raft boot-pending, session bp7) a boot-pending node (`RNState.bpend`) at the
+      -- driver's view, which is boot-pending too
+      ⌜rs.bpend = true → rs.mode.isDyn = true ∧ rs.capplied = ca ∧ bootPendV γ.raft ca rs.cfg⌝)
 
 /-- (2026-10-28, stage U3d) `run`'s side of the configuration after the `advancec` rendezvous of a
 snapshot `Ready` in the dynamic mode (the loan `l`): the shared configuration already at the
@@ -1118,10 +1143,10 @@ theorem runCfgR_loan (γ : NodeNames) (rs : RNState) (l : SnapLoan) (hl : rs.sle
 theorem runCfg_congr (γ : NodeNames) {rs rs' : RNState} (hm : rs'.mode = rs.mode)
     (hc : rs'.capplied = rs.capplied) (hd : rs'.delivered = rs.delivered) (hf : rs'.flw = rs.flw)
     (hp : rs'.psnap = rs.psnap) (hs : rs'.slent = rs.slent) (hcfg : rs'.cfg = rs.cfg)
-    (hsn : rs'.sn = rs.sn := by rfl) :
+    (hsn : rs'.sn = rs.sn := by rfl) (hb : rs'.bpend = rs.bpend := by rfl) :
     runCfg (GF := GF) γ rs ⊢ runCfg γ rs' := by
   unfold runCfg rsDlv
-  rw [hm, hc, hd, hf, hs, hcfg, hsn]
+  rw [hm, hc, hd, hf, hs, hcfg, hsn, hb]
 
 /-! ### `advancec` (D19i part 1): the floor raised at the rendezvous
 
@@ -1249,7 +1274,9 @@ of the next conf entry of `ds`, at position `k` (`DynCCPreOp`). (2026-10-16, sta
         (cs' : CCState) (M : DecMap),
         -- (2026-10-28, the decision switch) over decisions recorded (`decLb`)
         ⌜γ.mode.isDyn = true ∧ ∀ dec c0 h0 h1, γ.mode = .dyn dec c0 h0 h1 →
-          DynCCPreOp (effDec dec M) ds ca cfg (ccm.transition, ccm.changes) k e cs'⌝ ∗
+          DynCCPreOp (effDec dec M) ds ca cfg (ccm.transition, ccm.changes) k e cs' ∧
+          -- (session bp7) at a boot-pending view, the boot facts
+          DynCCBoot γ.raft (effDec dec M) c0 ds ca cfg k cs'⌝ ∗
         decLb γ.raft M ∗ monoListLbOwn γ.dlm ds ∗ dghostVar γ.cap (DFrac.own (1 : Qp).half) (ca, cfg) ∗
         dghostVar γ.ccq (DFrac.own (1 : Qp).half) (k + 1, cs') ∗
         -- (2026-11-12, trace-check step 4) at a traced node the change keeps the configuration

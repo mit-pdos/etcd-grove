@@ -226,7 +226,7 @@ theorem wp_Segment (wp_CreateS : os.OpenFile.specCreateS (GF := GF) (hG := hG))
       ((W64 0).toNat + dataC.length) $$ []
   · unfold mcellsAny; rw [hmaps0]
     iapply BigSepM.bigSepM_empty.2; iempintro
-  wp_apply os.File.Write.wp_spec wp_WriteAt f fd (child dir logB) (DFrac.own 1) sl dataC dqs (W64 0)
+  wp_apply os.File.Write.wp_spec f fd (child dir logB) (DFrac.own 1) sl dataC dqs (W64 0)
       (DFrac.own 1) ⟨i, true, true, some true, none⟩ (rsPost false newMeta 65536 65536) (List.replicate (min 8 65536) xb)
       hfd0 rfl (by decide) (by simp only [rsPost]; decide) (by decide) (by decide)
       (by rw [List.length_replicate]; simp only [rsPost]; decide) (by decide)
