@@ -35,8 +35,9 @@ of `confView`/the new `ApplyConfChange` pre: pass the `confAt` disjunct with `Hc
 becomes `simple V` outside it and `bootPfx γ (max i |G|)` inside, in `srvCfgOk` and the two
 `raftApplyCC`/`dvCCPre` copies.
 
-**State (WIP):** written, not built (no local environment at this pin; fk-lean2's seed `lean-e50b`
-was still running). Left: full build on fk-lean2 (`/shared/tmp/remote-build.sh --host fk-lean2 --pin e50b
-apply-viewrow/2026-12-04`), fix what fails (likeliest: `dvView_cc`'s `isplitr` order after `iframe`,
-the `iframe #` sub-goals at the old sites, defeq of `γ.srv.raft.cfg` vs `γ.node.cfg`), then
-`etc/tcb-report.py --check`, `etc/tier-check.py --check`, `etc/gates.sh`, and the STATUS line.
+**State (2026-12-04, ROW-2): built and gated, green.** Two fixes after the first build: the
+no-snapshot `Advance` passes the row on (`⟨Ho1, Ho2, Ho3⟩`), and `dvView_cc` proves the row and the
+delivered log as one frame goal (after `iframe` they are grouped). Full build on fk-lean2 at Perennial
+e50b44ef2, build `20261204-162446-740745` (commit `64d368b513`): green. `etc/gates.sh` there: all passed
+(trust base and collections equal to the baseline, tier 204 known, bounds 384, mode 462). Not merged
+with lean: its pin moved to ce844c5f4 (lean 3ad3301c28); the merge and a rebuild at that pin come next.
