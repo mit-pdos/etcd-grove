@@ -1,5 +1,5 @@
 /-
-**`StringValue`'s grpc request model (with the switch's `send`) is protobuf's codec, closed** (#81 K-a2,
+**`StringValue`'s grpc request model restated over the instance, is protobuf's codec, closed but for the instance's freeze law** (#81 K-a2,
 step S5, 2026-12-04): `pbStringValueU_codecAt` (`StringValueCodec.lean`) with the instance's linked
 contracts (`PbStringValueCodecOkLinked.lean`). A linking module; nothing imports it.
 -/
@@ -26,9 +26,11 @@ variable [package_sem : google_golang_org.protobuf.types.known.wrapperspb.Assump
 variable [proto_sem : google_golang_org.protobuf.proto.Assumptions]
 variable [models_lab.pbcodec.Assumptions]
 
-/-- **The unary `StringValue` request model (with the switch's `send`) is protobuf's codec.** -/
-theorem pbStringValueU_codecOkE : (pbStringValueU (GF := GF)).CodecOkE stringValueReqEnc :=
-  ProtoMsg.codecOkE_of pbStrValC_codecOk_linked pbStrValC_ownedOk_linked pbStringValueU_codecAt
+/-- **The unary `StringValue` request model, restated, is protobuf's codec** (given the instance's freeze
+law, #37's, to come). -/
+theorem pbStringValueU_codecOkE (hfz : strValFreezeLaw (GF := GF)) :
+    (pbStringValueU (GF := GF)).CodecOkE stringValueReqEnc :=
+  ProtoMsg.codecOkE_of pbStrValC_codecOk_linked pbStrValC_ownedOk_linked (pbStringValueU_codecAt hfz)
 
 end linked
 

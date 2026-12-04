@@ -3,17 +3,19 @@
 `grpc/ka1/DESIGN.md` §2.2, §2.5): the bridge `CodecAtE` from the unary request model to the instance
 `pbStrValC`/`pbStrValO` (`PbStringValue.lean`), read through the content's `value`.
 
-**Not for `pbStringValueT` as it stands.** Its `send` (`stringValueSendB`) pins the unknown fields' slice
-to `slice.nil` and leaves the `Value` unconstrained, and `CodecAtE`'s send clause cannot be met by it:
-- the codec gives the message back as the instance's owned predicate (`strValOwnC`, the unknown fields'
-  slice holding `[]` at some fraction), from which `unknownFields' = slice.nil` does not follow, so the
-  wand back to `send` is not provable;
-- the codec marshals only a content that `marshals` (a `Value` of valid UTF-8, protobuf-go's proto3 check),
-  which `send` does not say.
-So the bridge is proved for `pbStringValueU`, `pbStringValue` with the `send` the switch (S6) would give
-it (`stringValueSendU`: the unknown fields `[]` at some fraction in place of `nil`, and the `Value` valid
-UTF-8); `recv`, `blank`, `own` and `wireLen` are `pbStringValue`'s own. The wire's encodings
-`stringValueReqEnc` are heap-free (`wireEncRel` over `StrValC`, `strValEnc` and pure predicates).
+**The template of S6's restated models** (lead 7, 2026-12-04; direction approved by coordinator-E, #81
+7421090393): a model's `send` and `recv` are written over the instance's exported predicates, never over the
+generated struct's fields or protobuf's runtime:
+- `send` (an owned message): `∃ c, O.ownC l c ∗ ⌜toM c = m ∧ c.uf = [] ∧ bounds⌝` (`stringValueSendU`). No
+  UTF-8 conjunct: a content that does not marshal makes `Marshal` fail (question B, answer (ii)).
+- `recv` (persistent): `∃ c, I.data.roC l c ∗ ⌜toM c = m ∧ bounds⌝` (`stringValueRecvU`). The decoded
+  message is owned (`decC ⊢ ownC`, `PbOwnedOk`), so the receive clause freezes it: the instance's freeze law
+  `ownC l c ⊢ |={⊤}=> roC l c`, #37's (#81 7421134676), is a hypothesis (`hfz`) until it lands.
+`blank`, `own` and `wireLen` stay `pbStringValue`'s. The old `send` implies the new one
+(`stringValueSendB_sendU`: a literal's nil unknown fields hold `[]`) and the new `recv` the old one
+(`stringValueRecvU_recv`: the frozen cells), so at the switch the producers of `send` and the consumers of
+`recv` keep their proofs through these two lemmas. The wire's encodings `stringValueReqEnc` are heap-free
+(`wireEncRel` over `StrValC`, `strValEnc` and pure predicates).
 -/
 module
 
@@ -60,39 +62,81 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [pkg_wr : google_golang_org.protobuf.types.known.wrapperspb.Assumptions]
 
-/-- **A sender's `*wrapperspb.StringValue` holding `s`, as the switch would pin it** (proposed): its
-`Value`, valid UTF-8 and below the bound `b`, and no unknown fields (their slice holding `[]`). -/
+/-- **A sender's `*wrapperspb.StringValue` holding `s`** (S6's restated `send`): an owned message
+(the instance's `ownC`) whose `Value` is `s`, below the bound `b`, with no unknown fields. -/
 def stringValueSendU (b : Nat) (l : Loc) (s : GoString) : IProp GF :=
-  iprop(∃ v : wrapperspb.StringValue, l ↦ v ∗ (∃ du, v.unknownFields' ↦*{du} ([] : List w8)) ∗
-    ⌜v.Value' = s ∧ models_lab.pbcodec.utf8Valid s = true ∧ s.length < b⌝)
+  iprop(∃ c : StrValC, (pbStrValO (GF := GF)).ownC l c ∗ ⌜c.value = s ∧ c.uf = [] ∧ s.length < b⌝)
 
-/-- **`pbStringValue` with the `send` the switch would give it** (`stringValueSendU`). -/
+/-- **A received `*wrapperspb.StringValue` holding `s`** (S6's restated `recv`): a frozen message (the
+instance's `roC`) whose `Value` is `s`, below the bound `b`. -/
+def stringValueRecvU (b : Nat) (l : Loc) (s : GoString) : IProp GF :=
+  iprop(∃ c : StrValC, (pbStrValC (GF := GF)).data.roC l c ∗ ⌜c.value = s ∧ s.length < b⌝)
+
+instance stringValueRecvU_persistent (b : Nat) (l : Loc) (s : GoString) :
+    Persistent (stringValueRecvU (GF := GF) b l s) := by
+  unfold stringValueRecvU; simp only [pbStrValC_roC]; infer_instance
+
+/-- **`pbStringValue` restated over the instance** (`stringValueSendU`, `stringValueRecvU`). -/
 def pbStringValueU : ProtoMsg GF :=
-  { pbStringValue with send := stringValueSendU stringValueReqMax }
+  { pbStringValue with send := stringValueSendU stringValueReqMax,
+                       recv := stringValueRecvU stringValueReqMax,
+                       recv_persistent := fun l m => stringValueRecvU_persistent _ l m }
 
 theorem pbHeld_strVal_own (l : Loc) (c : StrValC) :
     pbHeld (pbStrValC (GF := GF)) pbStrValO PbHold.own l c = strValOwnC l c := rfl
 
+theorem pbStrValO_ownC_eq : (pbStrValO (GF := GF)).ownC = strValOwnC := rfl
+
 theorem pbStringValueU_send : (pbStringValueU (GF := GF)).send = stringValueSendU stringValueReqMax := rfl
 
-open Iris.ProofMode in
-/-- The owned `StringValue` holding `s` and no unknown fields is a sender's message again. -/
-theorem strValOwnC_sendU (l : Loc) (s : GoString) (hu8 : models_lab.pbcodec.utf8Valid s = true)
-    (hlen : s.length < stringValueReqMax) :
-    strValOwnC (GF := GF) l ⟨s, []⟩ ⊢ stringValueSendU stringValueReqMax l s := by
-  unfold strValOwnC strValOwnAt strValOwnV stringValueSendU
-  iintro ⟨%sc, %v', Hl', ⟨⟨%du', Hu'⟩, %Hv'⟩, -⟩
-  iexists v'
-  iframe Hl'
-  isplitl [Hu']
-  · iexists du'; iexact Hu'
-  ipureintro
-  exact ⟨Hv'.1, hu8, hlen⟩
+theorem pbStringValueU_recv : (pbStringValueU (GF := GF)).recv = stringValueRecvU stringValueReqMax := rfl
 
 open Iris.ProofMode in
-/-- **The unary `StringValue` request model (with the switch's `send`) is protobuf's codec at
-`pbStrValC`.** -/
-theorem pbStringValueU_codecAt :
+/-- **The old `send` gives the restated one** (a producer's proof is kept at the switch): a literal's nil
+unknown fields hold `[]`. -/
+theorem stringValueSendB_sendU (b : Nat) (l : Loc) (s : GoString) :
+    stringValueSendB (GF := GF) b l s ⊢ stringValueSendU b l s := by
+  unfold stringValueSendB stringValueSendU
+  simp only [pbStrValO_ownC_eq]
+  iintro ⟨%v, Hl, %Hv⟩
+  obtain ⟨rfl, hnil, hlen⟩ := Hv
+  ihave Hu := ownSlice_nil (V := w8) (GF := GF) (DFrac.own 1)
+  rw [← hnil]
+  iexists (⟨v.Value', []⟩ : StrValC)
+  isplitl [Hl Hu]
+  · iapply (strValOwnC_intro l v (DFrac.own 1) [] (ufWire_nil _))
+    isplitl [Hl]
+    · iexact Hl
+    · iexact Hu
+  · ipureintro; exact ⟨rfl, rfl, hlen⟩
+
+open Iris.ProofMode in
+/-- **The restated `recv` gives the old one** (a consumer's proof is kept at the switch): the frozen
+message's `Value` cell. -/
+theorem stringValueRecvU_recv (b : Nat) (l : Loc) (s : GoString) :
+    stringValueRecvU (GF := GF) b l s ⊢
+      iprop(⌜l ≠ null⌝ ∗ ⌜s.length < b⌝ ∗ structFieldRef wrapperspb.StringValue go!"Value" l ↦□ s) := by
+  unfold stringValueRecvU
+  simp only [pbStrValC_roC]
+  unfold strValRoC strValCells strValFields
+  iintro ⟨%c, ⟨%Hnn, #Hc, -, -⟩, %Hc⟩
+  obtain ⟨rfl, hlen⟩ := Hc
+  isplitr
+  · ipureintro; exact Hnn
+  isplitr
+  · ipureintro; exact hlen
+  iexact Hc
+
+/-- **The instance's freeze law** (#37's, to come: #81 7421134676): an owned `StringValue` can be frozen.
+A hypothesis of the bridge until it lands. -/
+abbrev strValFreezeLaw : Prop :=
+  ∀ (l : Loc) (c : StrValC),
+    (pbStrValO (GF := GF)).ownC l c ⊢ |={⊤}=> (pbStrValC (GF := GF)).data.roC l c
+
+open Iris.ProofMode in
+/-- **The unary `StringValue` request model, restated, is protobuf's codec at `pbStrValC`** (given the
+instance's freeze law). -/
+theorem pbStringValueU_codecAt (hfz : strValFreezeLaw (GF := GF)) :
     (pbStringValueU (GF := GF)).CodecAtE stringValueReqEnc pbStrValC pbStrValO (fun c => c.value) := by
   refine ⟨rfl, ?_, ?_, ?_, ?_, ?_⟩
   · -- soundness
@@ -100,22 +144,26 @@ theorem pbStringValueU_codecAt :
     exact ⟨c, rfl, hu8, (pbStrValC_ufValid c).2 huf, rfl⟩
   · -- the sender's message
     intro l s
-    change stringValueSendU stringValueReqMax l s ⊢ _
+    rw [pbStringValueU_send]
     unfold stringValueSendU
-    iintro ⟨%v, Hl, ⟨%du, Hu⟩, %Hv⟩
-    obtain ⟨rfl, hu8, hlen⟩ := Hv
-    iexists PbHold.own, (⟨v.Value', []⟩ : StrValC)
-    rw [pbHeld_strVal_own, pbStringValueU_send]
+    simp only [pbStrValO_ownC_eq]
+    iintro ⟨%c, Hc, %Hv⟩
+    obtain ⟨rfl, huf, hlen⟩ := Hv
+    iexists PbHold.own, c
+    rw [pbHeld_strVal_own]
     isplitr
     · ipureintro
-      refine ⟨rfl, hu8, ⟨⟨v.Value', []⟩, rfl, ⟨hu8, ufWire_nil _, rfl, hlen⟩, rfl⟩, fun _ => ?_⟩
-      exact strValSize_le_wireLen v.Value' (by simp only [stringValueReqMax] at hlen; omega)
-    isplitl [Hl Hu]
-    · iapply (strValOwnC_intro l v du [] (ufWire_nil _))
-      iframe
+      refine ⟨rfl, fun hm => ⟨c, rfl, ⟨hm, ?_, huf, hlen⟩, rfl⟩, fun _ => ?_⟩
+      · rw [huf]; exact ufWire_nil _
+      · have hc : c = ⟨c.value, []⟩ := by cases c; simp only at huf ⊢; rw [huf]
+        rw [hc]
+        exact strValSize_le_wireLen c.value (by simp only [stringValueReqMax] at hlen; omega)
+    isplitl [Hc]
+    · iexact Hc
     · iintro H
-      iapply (strValOwnC_sendU l v.Value' hu8 hlen)
-      iexact H
+      iexists c
+      iframe H
+      ipureintro; exact ⟨rfl, huf, hlen⟩
   · -- a blank message is any owned message
     intro l
     change iprop(l ↦ (zero_val wrapperspb.StringValue)) ⊢ strValAny l
@@ -124,28 +172,23 @@ theorem pbStringValueU_codecAt :
   · -- an owned message is any owned message
     intro l
     exact .rfl
-  · -- the decoded message
+  · -- the decoded message: owned, frozen by the instance's law
     intro l c _ _ henc
     obtain ⟨c', hc'v, ⟨-, -, -, hlen⟩, -⟩ := henc
-    have hcv : (c : StrValC).value = c'.value := hc'v.symm
-    have hlenc : List.length (StrValC.value c) < stringValueReqMax := by rw [hcv]; exact hlen
-    change strValOwnC l c ⊢ |={⊤}=> (iprop(⌜l ≠ null⌝ ∗ ⌜c.value.length < stringValueReqMax⌝ ∗
-      structFieldRef wrapperspb.StringValue go!"Value" l ↦□ c.value) ∗ iprop(True))
-    unfold strValOwnC strValOwnAt strValOwnV
-    iintro ⟨%sc, %v, Hl, ⟨-, %Hv⟩, -⟩
-    ihave %Hnn := typedPointsto_not_null $$ Hl
-    icases typedPointsto_split _ _ _ $$ Hl with Hl
-    simp only [TypedPointsto.typedPointstoDef]
-    icases Hl with ⟨-, HN, -, -, -⟩
-    imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HN with #HN
+    have hcv : c'.value = c.value := hc'v
+    have hlenc : List.length (StrValC.value c) < stringValueReqMax := by rw [← hcv]; exact hlen
+    have hfz' : strValOwnC l c ⊢ |={⊤}=> strValRoC l c := hfz l c
+    change strValOwnC l c ⊢ |={⊤}=> stringValueRecvU stringValueReqMax l c.value ∗ iprop(True)
+    iintro H
+    ihave Hr := hfz' $$ H
+    imod Hr with Hr
     imodintro
-    rw [← Hv.1]
-    isplitr
-    · isplitr
-      · ipureintro; exact Hnn
-      isplitr
-      · ipureintro; rw [Hv.1]; exact hlenc
-      iframe HN
+    isplitl
+    · unfold stringValueRecvU
+      simp only [pbStrValC_roC]
+      iexists c
+      iframe Hr
+      ipureintro; exact ⟨rfl, hlenc⟩
     · ipureintro; trivial
 
 end defs
