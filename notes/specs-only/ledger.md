@@ -14783,6 +14783,25 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   excluded; docstrings and `audit.md` corrected now; M7 (`notes/membership-plan.md`) stays the route to covering it.
 - **Decision.** Upamanyu via coordinator-E, #85 7398355843 (option 2 + 3). Docstring and audit row: this branch; the
   statement restatement: #84's dist step (`s4a-peer`); #85 drops the promote handler from its scope.
+## 2026-12-04: base64's decoders give `DecodeString`'s error shape; the `spec_dec` chain says so (#81 stage A7, helper sa5)
+
+- **Spec.** `encoding.base64`'s package fact, its parts `stdDecBInit` and `rawStdDecInit`
+  (`Proof/encoding/base64/Base.lean`); the posts of `base64.Encoding.{decodeQuantum,Decode,DecodeString}.spec_dec`
+  (`Spec/encoding/base64/`), from which the two parts are proved.
+- **Defect.** Nothing says what `DecodeString`'s non-nil error is, so no caller can format it: grpc's server transport
+  (`operateHeaders`) does, `status.Newf(codes.Internal, "malformed binary metadata %q in header %q: %v", ..., err)`
+  with `err` from `decodeMetadataHeader` → `decodeBinHeader` → `DecodeString`, reachable from any peer (a `-bin`
+  header that is not base64). `fmt`'s `%v` of an error needs its `Error()` spec (`fmtErrorOk`).
+- **Evidence.** `/shared/tmp/zeldovich-proving-3/grpc/sa5/A7-PROPOSAL.md`; Go's `encoding/base64`: every error
+  `decodeQuantum` returns is a `CorruptInputError(n)`, `Decode` and `DecodeString` return it unchanged;
+  `CorruptInputError.Error` is `"illegal base64 data at input byte " + strconv.FormatInt(int64(e), 10)` (translated
+  with its body since `95b9a35f3d`).
+- **Proposed change.** The three `spec_dec` posts gain `base64.corruptOrNil err` (`nil`, or a `CorruptInputError`
+  value); `stdDecBInit`/`rawStdDecInit` gain `fmtErrorOkOrNil err` (proved in `InitFacts.lean` from the translated
+  `Error` and Perennial's `FormatInt`). Posts only grow; the one proof outside base64 that opens the parts
+  (`grpc.decodeBinHeader`) drops the new conjunct. `stdDecInit` (the auth store's) is unchanged. New variant specs
+  `grpc.decodeBinHeaderE`/`grpc.decodeMetadataHeaderE` carry it to `operateHeaders`; the existing two are unchanged.
+- **Decision.** grpc lead 5 (zeldovich-proving-3, #81), option (A) of A7-PROPOSAL.md, 2026-12-04.
 ## 2026-12-04: `monitorReq` and `semverAtMostServer` gain the rendering's length bound (B7, `semver.NewVersion` restated)
 
 - **Spec.** `apply.semverAtMostServer` (`apply/InvRequest.lean`; an opaque until this entry, now a definition over
