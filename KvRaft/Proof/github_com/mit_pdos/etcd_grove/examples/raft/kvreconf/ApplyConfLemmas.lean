@@ -97,7 +97,7 @@ of `nodeRunning` refutes the stopped answer. -/
 theorem wp_conf_apply (wp_ACC : node.ApplyConfChange.spec (GF := GF) (hG := hG)) (γr : RNames) (vs : List w64) (id : w64)
     (n : NodeH) (q : Qp) (l : List LogEntry) (e : LogEntry) (o : ConfChangeIM) (c : GoInterface)
     (cs0 : ConfStateM) (m : Membership) (k : Nat) (hk : l[k]? = some e)
-    (hd : ccDecode e = some o) (hok : ConfOk o m) :
+    (hd : ccDecode e = some o) (hok : ConfOk o m) (hb : γr.cluster.bootLen = 0) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗ isNode n γr.cluster kvrRaftN id ∗
         kvrCluster γr vs ∗ isCommittedLogLb γr.cluster l ∗ ownConfChangeI c DFrac.discard (some o) ∗
         cfgAt γr cs0 m k ∗ appNode γr n l k m ∗ nodeRunning n γr.cluster kvrRaftN q }}
@@ -123,16 +123,23 @@ theorem wp_conf_apply (wp_ACC : node.ApplyConfChange.spec (GF := GF) (hG := hG))
   obtain ⟨Hvm, Hva⟩ := Hvm
   ihave %Huntr := kvrCluster_untraced γr vs $$ Hcl
   -- (2026-11-24, option D) the view's membership at `k`, past the skipped entries
-  icases nodeConfig_confAt n γr.cluster kvrRaftN v $$ Hv with ⟨Hv, #Hcav⟩
+  icases nodeConfig_confAt n γr.cluster kvrRaftN v (by rw [hb]; exact Nat.zero_le _) $$ Hv with ⟨Hv, #Hcav⟩
   ihave #Hck : confAt γr.cluster k v.membership $$ []
   · iapply confAt_skipped γr.cluster l v.applied k v.membership Hva
       (Nat.le_of_lt (List.getElem?_eq_some_iff.mp hk).1)
     iframe Hl Hcav Hsk
+  ihave #Hpre : ((confAt γr.cluster k v.membership ∗ ⌜Membership.applyChange o v.membership = some m' ∧
+          Membership.applyChange o v.membership = some m'⌝) ∨
+       (⌜v.applied = k ∧ bootPend γr.cluster k v.membership ∧ m' = bootPfx γr.cluster (k + 1) ∧
+          ∃ cm : ConfChangeM, o = .v1 cm ∧ cm.type = W32 0 ∧ γr.cluster.bootVoters[k]? = some cm.nodeId ∧
+            cm.nodeId ≠ W64 0⌝ ∗
+         (⌜k + 1 < γr.cluster.bootLen⌝ ∨ confAt γr.cluster (k + 1) m'))) $$ []
+  · ileft; iframe Hck; ipureintro; rw [Hvm]; exact ⟨Hstep, Hstep⟩
   iapply wp_fupd
-  wp_apply wp_ACC n γr.cluster kvrRaftN id c o o l k e v m' Hva hk
-    (ccDecode_isConfChange hd) (by rw [Hvm]; exact Hstep) (by rw [Hvm]; exact Hstep)
-    (fun h => absurd Huntr h)
-    $$ [$Hraft $Hnode $Hic $Hd $Hcc $Hv $Hdl $Hck] as %csp' %cs Hr
+  wp_apply wp_ACC n γr.cluster kvrRaftN id c o o l k e v m' Hva
+    (fun h => by have h1 := h.1; rw [hb] at h1; omega) hk
+    (ccDecode_isConfChange hd) (fun h => absurd Huntr h)
+    $$ [$Hraft $Hnode $Hic $Hd $Hcc $Hv $Hdl $Hpre] as %csp' %cs Hr
   icases Hr with (⟨Hcs', Hv', %Hcsm⟩ | ⟨%Hnull, #Hst⟩)
   · imod csPts_persist csp' (DFrac.own 1) cs true $$ Hcs' with #Hcs'
     imodintro
