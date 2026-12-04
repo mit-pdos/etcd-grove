@@ -44429,10 +44429,12 @@ nothing of grpc's touched; no axiom, `sorry`, opaque, `TrustedCode` or premise a
   the content; the proof files' abbreviations restate the specs at one content.
 
 
-## The protobuf boundary's stage S4.3 batch E, the response side: the leaves at every depth and the `ResponseOp`/`TxnResponse` wire model (2026-12-03 · #37 S4.3 · branch `pb37-s43e/2026-12-03`, helper pb37-h-s43e3)
+## The protobuf boundary's stage S4.3 batch E, the response side: the leaves at every depth, `ResponseOp` and `TxnResponse` (2026-12-03 · #37 S4.3 · branch `pb37-s43e/2026-12-03`, helpers pb37-h-s43e3 and pb37-h-s43e4)
 
-Continues the entry above (item 2 of the lead's brief, `brief-s43e3.md`); partial: the objects, specs, method
-proofs and `PbCodecOk`/`PbOwnedOk` of `ResponseOp`/`TxnResponse` are not started.
+Continues the entry above (item 2 of the lead's briefs). `PbCodecOk` and `PbOwnedOk` proved and closed at
+`ResponseOp` (`pbRespOpC`, `pbRespOpO`) and `TxnResponse` (`pbTxnRespC`, `pbTxnRespO`) in
+`PbTxnResponseCodecOkLinked.lean` (`#print axioms`: Lean's only). Nothing registered, nothing of grpc's touched; no
+axiom, `sorry`, opaque, `TrustedCode` or premise added; `PbCodecOk`/`PbModelC`/`PbOwned`/`PbOwnedOk` unchanged.
 
 - **The leaves at every depth** (ledger entry 2026-12-03). `RangeResponse`, `PutResponse` and
   `DeleteRangeResponse` hold sub-messages (a `ResponseHeader`, `KeyValue`s) that their generated
@@ -44459,8 +44461,22 @@ proofs and `PbCodecOk`/`PbOwnedOk` of `ResponseOp`/`TxnResponse` are not started
   include the leaves' own levels (`rangeRespLevels`, ...: a response leaf has sub-levels, so the wire file imports
   the leaves' object modules). Generated from the request side's file by renaming (scratch `gen/ren.py`) with the
   `TxnResponse`-specific parts written anew.
-- **Left** (the request side's files to mirror): `PbTxnResponse.lean` (carrier and frozen objects; a response
-  leaf's carrier view is its `…Cells`, which already holds its frozen sub-messages), `PbTxnResponseFresh.lean`,
-  `PbTxnResponseOwn.lean`, the twenty specs, the four recursive groups (to be listed in
-  `etc/recursive-groups.txt`), Clone/Unmarshal/IsInit/IsNil/Reset, `PbResponseOpCodecOk.lean`,
-  `PbTxnResponseCodecOk.lean`, `PbTxnResponseCodecOkLinked.lean`, the cachedsize allow-list entries.
+- **The objects** (`PbTxnResponse.lean`, `PbTxnResponseOwn.lean`, `PbTxnResponseFresh.lean`), as the request
+  side's: a response leaf member's carrier view (`rangeRespFz`, ...) is its `…Cells` (its frozen sub-messages'
+  fields included) with its unknown fields, so two views agree on the content itself; a decoded leaf member is
+  frozen to its `roC` by freezing its sub-messages first (`rangeRespDecSt_freezeRo`, `optHdrDec_freeze`, then
+  `pbMsg_alloc`), where the leaves' own `…DecSt_freeze` gives their owned object. `TxnResponse`'s header is
+  `RangeResponse`'s (`optHdrFz`/`optHdr`/`optHdrDec`, its witness `hdrOptFresh`), its flag a frozen `bool`, its
+  operations the request side's list predicates (`respOpsFz`, `respOpsRoC`, `respOpsFresh`, `respOpsDecSt`). The
+  generic list lemmas (`txnSz_*`) and `mkOk_inj` come from the request side's modules, which these import.
+- **The proofs** (the four groups, generated from the request side's by `ren.py` with `TxnResponse`'s level written
+  anew, scratch `/shared/tmp/zeldovich-proving-3/pb37/pb37-h-s43e4/gen/`): the response leaves' size and decode specs
+  take `cached → fr` and the depth-indexed decoder, so the member's leaf cases follow the request side's transaction
+  case (the leaf's spec at `depth - 1`, `respOpDec_depth1`); a response leaf's cached append runs under its own
+  witness (`rangeRespAppendRo` takes `rangeRespFresh`, `…Fresh_subG` hands its sub-messages' witnesses to the leaf's
+  `PbModelAppend`). `TxnResponse`'s header and flag are each one `wp_join … at next` with the case split inside
+  (`cases` on `t.header`, `t.succeeded`), so the loop over the operations is proved once per `cached`; in
+  `PbModelSize` the `cached` pointer is kept at a variable `cb` across the join (the join's assertion cannot name the
+  `cases`'d `cached`), substituted back after it. `PbModelMergeFrom` merges the header in place or into a new empty one
+  (`txnRespMergeC`: `src`'s flag set wins, as `RangeResponse`'s `More`). Each group checks in under a minute.
+- **The size-cache argument** (`etc/cachedsize-allow.txt`, 15 entries): the request side's.
