@@ -99,9 +99,9 @@ theorem netHttp_reserve3 (γn : NetNames GF) (a₁ a₂ a₃ : GoString) (hd0 : 
         (http.httpAddrFree a₂ ∗ http.httpProtoOwn a₂ (raftProto (netRh γn))) ∗
         (http.httpAddrFree a₃ ∗ http.httpProtoOwn a₃ (raftProto (netRh γn))) := by
   iintro #Hreg ⟨Ha₁, Hf₁⟩ ⟨Ha₂, Hf₂⟩ ⟨Ha₃, Hf₃⟩
-  imod (http.reserveAddr ⊤ a₁ (raftProto (netRh γn)) (raftProto_srvOk _)) $$ Ha₁ Hf₁ with ⟨#Hat₁, Ha₁, Ho₁⟩
-  imod (http.reserveAddr ⊤ a₂ (raftProto (netRh γn)) (raftProto_srvOk _)) $$ Ha₂ Hf₂ with ⟨#Hat₂, Ha₂, Ho₂⟩
-  imod (http.reserveAddr ⊤ a₃ (raftProto (netRh γn)) (raftProto_srvOk _)) $$ Ha₃ Hf₃ with ⟨#Hat₃, Ha₃, Ho₃⟩
+  imod (http.reserveAddr ⊤ a₁ (raftProto (netRh γn)) (raftProto_srvOk _) (raftProto_namesOnlyOk _)) $$ Ha₁ Hf₁ with ⟨#Hat₁, Ha₁, Ho₁⟩
+  imod (http.reserveAddr ⊤ a₂ (raftProto (netRh γn)) (raftProto_srvOk _) (raftProto_namesOnlyOk _)) $$ Ha₂ Hf₂ with ⟨#Hat₂, Ha₂, Ho₂⟩
+  imod (http.reserveAddr ⊤ a₃ (raftProto (netRh γn)) (raftProto_srvOk _) (raftProto_namesOnlyOk _)) $$ Ha₃ Hf₃ with ⟨#Hat₃, Ha₃, Ho₃⟩
   imodintro
   iframe Ha₁ Ho₁ Ha₂ Ho₂ Ha₃ Ho₃
   iintro !> %lid

@@ -180,7 +180,7 @@ theorem rafthttp.snapshotSender.send.wp_proof
   wp_apply hPick pk (peerURL Rh pid) $$ [$Hpick] as %u %Hu
   (try wp_auto)
   wp_apply hCreate lg u go!"/raft/snapshot" _ (.stream (snapPre bs) (snapPhi bs (fun t => backend.boltImage t D)))
-      _ urls uvs lid cid Hlgnn Hu.1 rfl Hturls.fit $$ [Hbody $Huvs] as %req ⟨%hdrs, Hreq, Hstr, %Hfrom⟩
+      _ urls uvs lid cid Hlgnn Hu.1 rfl Hturls.fit $$ [Hbody $Huvs] as %req ⟨%hdrs, Hreq, Hstr, %Hfrom, %Hcl⟩
   · unfold http.bodyHas; iexact Hbody
   (try wp_auto)
   wp_apply hBytes as %ssz -
@@ -213,7 +213,8 @@ theorem rafthttp.snapshotSender.send.wp_proof
       (.stream (snapPre bs) (snapPhi bs (fun t => backend.boltImage t D))) $$ []
   · simp only [http.reqSendOk, raftHttpNet, raftProto, snapStreamed]
     isplitr
-    · ipureintro; simp [snapPath]
+    · ipureintro
+      simp [snapPath, clusterHdrOk_of_idStr Hcl]
     imodintro; iexact Hsr
   ihave #Hrq : (raftProto Rh).req ⟨go!"POST", u.Host', go!"/raft/snapshot", hdrs, []⟩ γk $$ []
   · iapply raftProto_req_of_snap _ _ _ rfl rfl

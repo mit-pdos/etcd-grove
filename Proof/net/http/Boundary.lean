@@ -49,6 +49,10 @@ The model (the note's points 1-6):
 * (http-boundary-fix, 2026-11-14) **A response's status is a handler's or the server's own**: Go's
   server answers some requests itself (`srvStatuses`: `400`, `417`, `431`, `501`, `505`), and every
   registered protocol admits those answers (`Proto.srvOk`).
+* (renewhttp-fix, 2026-12-03) **Every registered protocol admits etcd's names-only clients' requests**
+  (`Proto.namesOnlyOk`): `leasehttp.RenewHTTP` and the other names-only peer clients may send to any URL,
+  with no protocol fact of its host, so a server's handler is promised `req` of their requests only if
+  every protocol admits them (`namesOnlyReq`; `notes/axiom-review/renewhttp-anyurl.md`).
 * (2026-10-24, D42, rafthttp stage 7b) **A request's body is fixed or streamed.** A fixed body's
   bytes are the request's (`HReq.body`, from `NewRequest`'s reader at its bytes). A streamed body
   is a reader whose bytes the client does not hold (rafthttp's snapshot: the envelope, then the
@@ -497,6 +501,39 @@ def owsTrim (v : GoString) : GoString :=
 bytes or a value with CR, LF or another control byte but tab: `RoundTrip` fails). -/
 def reqHdrView (hc hs : List (GoString × GoString)) : Prop :=
   ∀ k, canonKey k ∉ reqTpKeys → hdrGet hs k = owsTrim (hdrGet hc k)
+
+/-- (renewhttp-fix, 2026-12-03) **The header keys etcd's names-only peer clients set** (canonical):
+`Content-Type` (`leasehttp.RenewHTTP`, `TimeToLiveHTTP`: `application/protobuf`) and `Authorization`
+(`promoteMemberHTTP`, when the gRPC request carries a token). -/
+def namesOnlyHdrKeys : List GoString := [go!"Content-Type", go!"Authorization"]
+
+/-- (renewhttp-fix, 2026-12-03) **A request etcd's names-only peer clients may send to any URL**:
+`leasehttp.RenewHTTP` and `TimeToLiveHTTP` (`POST`, the header `Content-Type: application/protobuf`),
+`promoteMemberHTTP` (`POST`, at most `Authorization`), and the names-only `GET`s (bootstrap's `/members`
+and `/version`, no header), at any host and path, with a fixed body (`notes/axiom-review/renewhttp-anyurl.md`):
+a `POST` or a `GET` whose header keys are among `namesOnlyHdrKeys`. Their specs (`RenewHTTP.spec`,
+`promoteHTTPOk`, the bootstrap contracts) take no protocol fact of the URL's host, so every registered
+protocol must admit these requests (`Proto.namesOnlyOk`). -/
+def namesOnlyReq (R : HReq) : Prop :=
+  (R.meth = go!"POST" ∨ R.meth = go!"GET") ∧ ∀ kv ∈ R.hdr, kv.1 ∈ namesOnlyHdrKeys
+
+/-- (renewhttp-fix, 2026-12-03) **A protocol admits the names-only clients' requests** at any path: none
+is streamed (each is sent with a fixed body), and the request knowledge of each holds with no premise.
+`reserve` asks it of the protocol it registers, beside `srvOk`: until then `RenewHTTP.spec` let a program
+`POST` to an address whose protocol excluded the request, and `Serve_ok` promised the handler the
+protocol's `req` of it (`examples/axiomcx/renewhttpanyurl/`). -/
+def Proto.namesOnlyOk (P : Proto GF) : Prop :=
+  ∀ R, namesOnlyReq R → ¬ P.streamed R ∧ ∀ γk, ⊢ P.req R γk
+
+/-- `Get` of a key no pair of the headers has (every key among `ks`, `k`'s canonical key not): `""`. -/
+theorem hdrGet_of_keys (hs : List (GoString × GoString)) (k : GoString) (ks : List GoString)
+    (hks : ∀ kv ∈ hs, kv.1 ∈ ks) (hk : canonKey k ∉ ks) : hdrGet hs k = "" := by
+  unfold hdrGet
+  rw [List.find?_eq_none.2]
+  · rfl
+  · intro kv hkv h
+    simp only [decide_eq_true_eq] at h
+    exact hk (h ▸ hks kv hkv)
 
 /-- Trimming a value that neither starts nor ends with a space or a tab leaves it. -/
 theorem owsTrim_ends (v : GoString) (hh : ∀ c, v.head? = some c → owsByte c = false)
