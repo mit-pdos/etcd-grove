@@ -14427,3 +14427,24 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   `specH` (#85 7397578144): the promote handler's conf-change proposal is not admitted by the KV invariant.
 - **Decision.** Upamanyu, #84 7396694380 (O-2: a `/members` clause keyed on path and method, `membersBodyOk` a
   definition; `NewPeerHandler_dist` with a `handlerOk` post; `PeerServe_dist` a theorem).
+## 2026-12-04: `NewServer.specG_dist` takes `specGAtA`'s network (a binder `γn`, `netHttpOk`), proved; `bootRTOk` over `raftProto`; `NewPeerHandler_dist.spec` is `specH` (#84 S4 track B)
+
+- **Spec.** `Spec/.../examples/etcd/dist/NewServerDist.lean` (`NewServer.specG_dist`; the same change in
+  `NewServerDistK.lean`, `NewServerCDist.lean`, `NewServerDistCanonical.lean`); `Proof/.../examples/etcd/dist/S5Interim.lean`
+  (`bootRTOk`, read by the axiom `bootstrap.wp_proof_dist`); `Spec/.../examples/etcd/dist/NewPeerHandlerDist.lean`
+  (`NewPeerHandler_dist.spec`); `Spec/.../examples/etcd/dist/PeerServeDist.lean` (`PeerServe_dist.spec` deleted).
+- **Defect.** `NewServer_dist` was an axiom restating `specGAtA` with the network replaced by the peer addresses' opaque
+  `httpAddrAt` (`httpPeerSvc`) and `noProxyEnv`, and `γn` the post's: nothing tied the addresses' protocols to raft's, so
+  no proof could give it. Likewise `bootRTOk` and `PeerServe_dist` rested on the opaque.
+- **Evidence.** `wp_NewServerGAtA : ∀ on cmp, NewServer.specGAtA on cmp` (linked, `etcdserver/Results.lean`) proves the
+  restated statement (`NewServer_dist.wp_proof`, from `hNS`); the start can set each peer address to `raftProto (netRh γn)`
+  (`http_set_proto`, #84 S3) with one registry for the cluster.
+- **Change.** `specG_dist`: binder `(γn : NetNames GF)` before `dir`; precondition `#Hnet ∷ netHttpOk γn id ∗ %Hγn ∷
+  ⌜γn.N = srvNet γ ∧ γn.dir = dir⌝` in place of `#Hpeers` (`□ ∀ pid a, … -∗ httpAddrAt γ pid a`) and `#Hnoproxy`; post
+  without `∃ γn` and its facts. `bootRTOk γ id dir`: `□ ∀ pid a, ⌜…⌝ -∗ ∃ γn, httpProtoAtG a (raftProto (netRh γn))`, then
+  `noProxyEnv` (was `httpAddrAt γ pid a`). `NewPeerHandler_dist.spec`: track A's `specH` text (a binder `pa`, the premise
+  `"http://" ++ pa ∈ γn.dir id`, post `http.handlerOk (raftHttpNet (netRh γn)) pa (peerReqRes γn τ) h`). Deleted:
+  `PeerServe_dist.spec` and its axiom (the members use `specG`/`wp_proofG`), `httpPeerSvc`, `httpAddrAt`, `http_addr_set`,
+  `peerHandlerRaw`, `peerHandlerOf`.
+- **Decision.** Upamanyu approved the axiom set (`notes/net-http-multimachine-axioms.md`, plan84 branch); coordinator-E's
+  #84 S4 brief (tracks A and B).

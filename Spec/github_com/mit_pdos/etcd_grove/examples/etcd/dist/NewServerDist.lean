@@ -15,7 +15,7 @@ the binders `γa γl` and of the precondition's conjuncts aside):
 `netHttpOk γn id` with `γn.N = srvNet γ` and `γn.dir = dir`, which a member builds from the start's peer address facts
 (`etcd_dist.netHttpOk_of_facts`: every peer address set once to `raftProto (netRh γn)` by `http.http_set_proto`).
 Until then the precondition had, in their place, every other peer's address set to the opaque `httpPeerSvc γ.cl pid`
-(`httpAddrAt`) and `noProxyEnv`, and the post `∃ γn` (`etc/dist-axiom-diff.py` checked that list; retired).
+(`httpAddrAt`) and `noProxyEnv`, and the post `∃ γn` (`etc/dist-axiom-diff.py` checked that list; its pair is retired with the axiom).
 History of the other differences, which `specGAtA` has since taken:
 * (F7, P-A1, 2026-11-26) the member's auth names `γa` are the caller's (the start's per-member allocation,
   `DistView.au mid`): the binder `γa`, the premise `"Hγa"` (with auth on, `authNamesFreshD γa`: the fresh
