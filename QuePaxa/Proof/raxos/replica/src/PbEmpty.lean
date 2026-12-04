@@ -3,7 +3,7 @@
 S4.1 recipe from `PbPutRequest.lean`, a proto3 type without fields: `LeaseKeepAliveRequest`'s files
 without its `ID`, the visible fields `True`): its frozen, owned and
 decoded objects, its `PbModelC` data (its model its content, as `PutResponse`'s), encoder and `PbTypeC`
-instance `pbQpEmptyC`, and its owned predicates `pbQpEmptyO` (`PbOwned`). Not registered (`pbModelOf`);
+instance `pbQpEmptyC`, and its owned predicates `pbQpEmptyO` (`PbOwned`). Nothing is registered (there is no registry since #37 S5);
 `PbCodecOk pbQpEmptyC` and `PbOwnedOk pbQpEmptyC pbQpEmptyO` are proved (`PbEmptyCodecOk.lean`).
 
 - **Frozen** (`qpEmptyRoC l c`): the visible fields `↦□` (`qpEmptyCells`, the carrier of the size cache's

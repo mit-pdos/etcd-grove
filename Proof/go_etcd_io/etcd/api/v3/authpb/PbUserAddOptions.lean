@@ -2,7 +2,7 @@
 **`authpb.UserAddOptions` as a protobuf message type at its wire content** (#37 S4.3 batch F, 2026-12-03; by the
 S4.1 recipe from `PbPutRequest.lean`, a proto3 type without message fields): its frozen, owned and
 decoded objects, its `PbModelC` data (its model its content, as `PutResponse`'s), encoder and `PbTypeC`
-instance `pbUserAddOptsC`, and its owned predicates `pbUserAddOptsO` (`PbOwned`). Not registered (`pbModelOf`);
+instance `pbUserAddOptsC`, and its owned predicates `pbUserAddOptsO` (`PbOwned`). Nothing is registered (there is no registry since #37 S5);
 `PbCodecOk pbUserAddOptsC` and `PbOwnedOk pbUserAddOptsC pbUserAddOptsO` are proved (`PbUserAddOptionsCodecOk.lean`).
 
 - **Frozen** (`userAddOptsRoC l c`): the visible fields `↦□` (`userAddOptsCells`, the carrier of the size cache's
