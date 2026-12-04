@@ -55,6 +55,12 @@ def memberKbcOf (id : w64) (KeepBc : GooseLocalGS GF → SrvKN GF → IProp GF) 
   letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
   iprop(etcdstart.memberRestartFacts k.γ k.ρo id ∗ KeepBc L k)
 
+/-- **The keep slot's key names KV names `kvCongr` to the cluster's `γk`** (P3-2): every witness the key holds of
+was written by names `kvCongr` to `γk`. The boot records it in the generation slot (a first start's key `srvKeyF ρ`
+and a restart's `srvKeyR ρo γm D`, at `memberGen_boot.law`'s `kvCongr`), and the keep passes it to `memberRestart`. -/
+def memberKrOk (γk : KVNames) (kr : SrvKeepKey GF) : Prop :=
+  ∀ ph (k : SrvKN GF), kr ph k → kvCongr k.ρo.rd.kv γk
+
 /-- **The keep before raft's durability, fixed** (B4 §6.2; P4-5: a restart's before `newRaftNode` too): the slot's
 content at one of its phases before raft's state moved (`SrvKeepPh.preRaft`: the `.first` phases and
 `.restart false _`), at the member's raft names `C.γ` with the generation's fresh registry `r` (P4-23: every
@@ -62,20 +68,16 @@ generation boots with a fresh registry, decided by etcd-grove-03), data director
 at some snapshot map `γd`, restart raft state `Sr` and key `kr` (the generation's: fixed per run, so not
 parameters of a keep shared by every generation); or (P4-15, the pre-boot case) the generation's untouched
 `memberGen`: a crash before the slot exists (package init, `MainDeployment`, `serverConfig`, before `NewServer`)
-leaves the files the generation started from. B4 (`memberFirstCrash.law`) is its crash law, both cases. -/
+leaves the files the generation started from. B4 (`memberFirstCrash.law`) is its crash law, both cases. (B4 S5,
+2026-12-04) The slot's key names KV names `kvCongr` to the cluster's (`memberKrOk`, which `memberGenSlot` records):
+the `.first true true true` case's restart keep `memberKeepR` needs it. -/
 def memberKeepFOf (C : etcd_dist.MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64)
     (KeepB KeepBc : GooseLocalGS GF → SrvKN GF → IProp GF)
     (L : GooseLocalGS GF) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
   iprop((∃ (r γd : GName) (Sr : RaftState) (kr : SrvKeepKey GF) (ph : SrvKeepPh), ⌜ph.preRaft⌝ ∗
-    srvKeepAt { C.γ with reg := r } id cfg.DataDir' γd Sr (memberKbOf id KeepB L) (memberKbcOf id KeepBc L) kr ph) ∨
+    ⌜memberKrOk C.γk kr⌝ ∗ srvKeepAt { C.γ with reg := r } id cfg.DataDir' γd Sr (memberKbOf id KeepB L) (memberKbcOf id KeepBc L) kr ph) ∨
     ▷ etcd_dist.memberGen C cfg id)
-
-/-- **The keep slot's key names KV names `kvCongr` to the cluster's `γk`** (P3-2): every witness the key holds of
-was written by names `kvCongr` to `γk`. The boot records it in the generation slot (a first start's key `srvKeyF ρ`
-and a restart's `srvKeyR ρo γm D`, at `memberGen_boot.law`'s `kvCongr`), and the keep passes it to `memberRestart`. -/
-def memberKrOk (γk : KVNames) (kr : SrvKeepKey GF) : Prop :=
-  ∀ ph (k : SrvKN GF), kr ph k → kvCongr k.ρo.rd.kv γk
 
 theorem memberKrOk_keyF {γk : KVNames} {ρ : ReqNames} (h : kvCongr ρ.rd.kv γk) :
     memberKrOk (GF := GF) γk (srvKeyF ρ) := by
@@ -114,8 +116,11 @@ theorem memberKeepS_of_srvKeepAt (C : etcd_dist.MemberCl) (cfg : go_etcd_io.etcd
     iunfold memberKeepFOf
     ileft
     iexists r, γd, Sr, kr, .first n s e
-    iframe Hk
-    ipureintro; trivial
+    isplitr
+    · ipureintro; trivial
+    isplitr
+    · ipureintro; exact hkr
+    iexact Hk
   | restart n o =>
     cases n with
     | false =>
@@ -126,8 +131,11 @@ theorem memberKeepS_of_srvKeepAt (C : etcd_dist.MemberCl) (cfg : go_etcd_io.etcd
       iunfold memberKeepFOf
       ileft
       iexists r, γd, Sr, kr, .restart false o
-      iframe Hk
-      ipureintro; rfl
+      isplitr
+      · ipureintro; rfl
+      isplitr
+      · ipureintro; exact hkr
+      iexact Hk
     | true =>
     cases o with
     | true =>
@@ -169,6 +177,31 @@ theorem memberKeepS_of_srvKeepAt (C : etcd_dist.MemberCl) (cfg : go_etcd_io.etcd
     iexists k
     iframe Hrf Hdur Hwal Hsnap Hsp Hb
     ipureintro; exact ⟨srvKNOk_reg hk, hkr _ _ hkk⟩
+
+/-- **The slot after raft's durability moved, in a first start, is a restart keep** (B4 S5): at `.first true true
+true` the slot holds `.restart true true`'s content at a witness `k` (`srvKeepAt`, route 1), so with the cluster's facts
+and a later credit it is `memberKeepRK` at the open backend keep, as `memberKeepS_of_srvKeepAt`'s `.restart true true`
+case. -/
+theorem memberKeepRK_of_firstT (C : etcd_dist.MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (id : w64) (r γd : GName) (Sr : RaftState) (KeepB KeepBc : GooseLocalGS GF → SrvKN GF → IProp GF)
+    (kr : SrvKeepKey GF) (L : GooseLocalGS GF) (hkr : memberKrOk C.γk kr) :
+    letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
+    memberClusterFacts C ∗ £ 1 ∗
+      srvKeepAt { C.γ with reg := r } id cfg.DataDir' γd Sr (memberKbOf id KeepB L) (memberKbcOf id KeepBc L) kr
+        (.first true true true) ⊢
+    memberKeepRK C cfg id KeepB L := by
+  letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
+  iintro ⟨Hcf, Hlc, Hk⟩
+  iunfold memberKeepRK
+  iframe Hcf Hlc
+  simp only [srvKeepAt, ite_true]
+  icases Hk with ⟨-, %k, ⟨%hk, %hkk⟩, ⟨Hdur, Hwal⟩, Hsnap, Hsp, Hkb⟩
+  iunfold memberKbOf at Hkb
+  icases Hkb with ⟨Hrf, Hb⟩
+  iunfold memberKeepR
+  iexists k
+  iframe Hrf Hdur Hwal Hsnap Hsp Hb
+  ipureintro; exact ⟨srvKNOk_reg hk, hkr _ _ hkk⟩
 
 /-- **The crash handler's step on the slot** (P4-4, option 1): with the handler's later credit, the slot's crash
 token and `crashed` of `L`, the slot opened (its content: `srvKeepInv_crash`, the later stripped by the handler's
@@ -252,6 +285,60 @@ theorem memberKeepS_of_genSlot (C : etcd_dist.MemberCl) (cfg : go_etcd_io.etcd.s
     iapply token_exclusive (GF := GF) γh $$ Htk Htk2
 
 end defs
+
+section firstCrash
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext] [lctx : GoLocalContext]
+variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] [HasExt idIssueExt]
+variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+
+/-- **B4-F's keep piece at `.first true true true`** (B4 S5): the cluster's facts, a later credit (both for the
+restart crash law, which `memberKeepRK` carries: START HERE note 2 of `notes/etcd-crash-b4.md`) and the slot after
+raft's durability moved, at a key `memberKrOk` to the cluster's KV names. -/
+def memberKeepFT (C : etcd_dist.MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64)
+    (KeepB KeepBc : GooseLocalGS GF → SrvKN GF → IProp GF) (L : GooseLocalGS GF) : IProp GF :=
+  letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
+  iprop(memberClusterFacts C ∗ £ 1 ∗ ∃ (r γd : GName) (Sr : RaftState) (kr : SrvKeepKey GF),
+    ⌜memberKrOk C.γk kr⌝ ∗
+    srvKeepAt { C.γ with reg := r } id cfg.DataDir' γd Sr (memberKbOf id KeepB L) (memberKbcOf id KeepBc L) kr
+      (.first true true true))
+
+/-- **B4-F, the `n = true` case** (B4 S5): `memberFirstCrash.law` at `memberKeepFT`, from the restart crash law
+`memberKeepR_crash_law_holds` at the open backend keep (its hypotheses: the crash premise's W1 `hQ`, bbolt's `hA1`,
+T10's `memberBackend.law` at `KeepB` `hB`), whose `memberGen` gives the target without the cluster's facts. -/
+theorem memberFirstCrash_firstT_law_holds (C : etcd_dist.MemberCl)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64)
+    (KeepB KeepBc : GooseLocalGS GF → SrvKN GF → IProp GF) (Q : OsState → OsState → Prop)
+    (hQ : ∀ st st', Q st st' → WalFs.W1 walCodec st st')
+    (hA1 : ∀ st st', Q st st' → bbolt.BoltCrashDb st st')
+    (hB : bkImage.memberBackend.law cfg id KeepB) :
+    memberFirstCrash.law C cfg id (memberKeepFT C cfg id KeepB KeepBc) Q := by
+  intro L L' V' hL hL'
+  have hR := memberKeepR_crash_law_holds C cfg id KeepB Q hQ hA1 hB L L' V' hL hL'
+  obtain ⟨fl, lc, ev, nh, gs, th, cr⟩ := L
+  obtain ⟨fl', lc', ev', nh', gs', th', cr'⟩ := L'
+  simp only at hL hL'
+  subst hL hL'
+  letI hG : HeapGS .hasLC GF := ⟨G, ⟨fl, lc', ev, nh, gs, th, cr⟩⟩
+  iintro Hk Hlc #Hcr Hrest Hic #Hosi
+  iunfold memberKeepFT at Hk
+  icases Hk with ⟨Hcf, Hlc2, %r, %γd, %Sr, %kr, %hkr, Hk⟩
+  ihave Hk : memberKeepRK C cfg id KeepB ⟨fl, lc', ev, nh, gs, th, cr⟩ $$ [Hcf Hlc2 Hk]
+  · iapply (memberKeepRK_of_firstT C cfg id r γd Sr KeepB KeepBc kr ⟨fl, lc', ev, nh, gs, th, cr⟩ hkr)
+    isplitl [Hcf]
+    · iexact Hcf
+    isplitl [Hlc2]
+    · iexact Hlc2
+    iexact Hk
+  imod hR $$ Hk Hlc Hcr Hrest Hic Hosi with Hm
+  iunfold etcd_dist.memberGen at Hm
+  icases Hm with ⟨-, Hm⟩
+  imodintro
+  iexact Hm
+
+end firstCrash
 
 end memberCrash
 end EtcdGrove
