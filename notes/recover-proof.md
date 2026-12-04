@@ -8,6 +8,13 @@ bootstrap restart S4-A translated (`Code/go_etcd_io/etcd/server/v3/etcdserver/ap
 `etc/tcb-baseline.txt` and the collections `server`, `snapshot`, `etcd-dist`, `putget-dist`, `k8s-dist`,
 `etcd-all-single-process`, `k8s-all-single-process`.
 
+**State (2026-12-04, recover-proof: STOPPED before the proof, the statement false):** checking the recover-b7l plan
+against B3/member-rt found `Recover.spec` false for a member of `mem'` with `peerNil = true` and non-empty peer URLs
+(`memberEnc` ignores the flag then, `Recover` loads a non-nil slice, the post's `memberAt` needs nil), and the
+`peerNil = false`, `[]` case needs the members read's axiom to claim the converse nil-ness (trusted). Ledger draft and
+the next session's plan: "recover-proof (2026-12-04)" at the end. Nothing in Lean, the baseline or the collections
+changed; the axiom stands.
+
 **State (2026-12-04, recover-b7l: B7's lemmas proved, `Recover`'s other callees linked; only B3 and the proof left):**
 B7's three lemmas are proved, untrusted (`Proof/github_com/Masterminds/semver/v3/ParseLemmas.lean`: L1
 `semver.parseFields_wf`/`parse_wf`, L2 `semver.parseFields_render`/`parse_render`/`parse_render_of_parse`, L3
@@ -1044,3 +1051,77 @@ Branch `member-rt/2026-12-04` (recover-b3 `2deca962ff` and json-member2 merged i
   plus `apply`, `client`, `server-raft`, `snapshot`, `v3rpc`) updated, removals only: the two axioms, and
   B3's stale entries (`axiom membership.membersOfBk_empty`, `opaque apply.memberEnc`, `opaque
   membership.membersOf`, all defined or proved since B3 but still listed).
+
+## recover-proof (2026-12-04): STOPPED before the proof: `Recover.spec` is false at a non-canonical `peerNil`
+
+Branch `recover-proof/2026-12-04` (off `member-rt/2026-12-04`, `715ebf31ca`). Checking the plan of "The proof of
+`Recover.wp_proof` (recover-b7l)" against the B3 definitions, before writing the proof, found the statement false
+in one corner. Per the brief (a false spec: stop, ledger draft, report), **no Lean, axiom, baseline or collection
+changed**; the axiom `membership.RaftCluster.Recover.wp_proof` stands.
+
+**The defect.** `memberAt m q mm` (B3 item 2) has `⌜mm.peerNil = true ↔ pu = slice.nil⌝`, so `mm.peerNil = true`
+forces `pu = nil`, hence `mm.peerURLs = []` (`pu ↦*{q} mm.peerURLs`, and the nil slice has length 0). But
+`memBucketsOk`'s members clause (values `memberEnc mm = memberEncB mm.peerNil mm`) does not exclude a member with
+`peerNil = true` and non-empty peer URLs, and `memberEncB` reads the flag only on an empty list
+(`jsonStrSlice (pn && decide (mm.peerURLs = [])) …`): such a member's bytes are those of `{ mm with peerNil := false }`.
+
+**Counterexample to the statement** (every premise satisfiable): `mem` a static cluster whose members have non-empty
+peer URLs (`peerNil = false`, as `clusterMem c mem` forces), `mem' := mem` with one member's `peerNil` set to `true`,
+`r` the buckets of `mem` (`memberEncB false mm = memberEncB true mm` for that member, so `clusterImageOk r mem'`), B6′
+holds (peer URLs unchanged), B8 and the resources as at `applySnapshot`. `Recover` runs and loads, for that member, a
+record whose `PeerURLs` is a fresh non-nil slice (decoded from a non-empty array). The post `clusterMem c mem'` asks
+`memberAt m ½ (mem' !! k)` with `peerNil = true`, i.e. `pu = nil`, while `pu ↦*{½}` a non-empty list: false. So the
+axiom, as stated, lets a caller choosing such an `mem'` derive `False` (its post is unsatisfiable while its
+precondition is satisfiable). No caller does today: `applySnapshot`'s `memI` comes from
+`clusterImageOk_restModel`'s `restModel` members, which are canonical (boot members `peerNil = false`; `ccSet`'s
+`peerURLs` case sets `peerNil := v.isNull` with `strsOf .null = some []`; `memberM0`/`ccZero` `true` with `[]`).
+
+**The rest of the plan checks.** Every other step of the recover-b7l table has what it needs from the B3/member-rt
+definitions: `memDecodeT_encB`/`encSt_m`/`quoteDec_utf8_0` give each loaded record's id, learner flag, name, peer and
+client URLs equal to `mem'`'s; `rcLocalIn` and the size bound from B6′ (`mem'` has `mem`'s keys); the removed map
+`∅` from clause 3; the version and downgrade slots from `clusterVersion_load` and clause 5. The one other gap is the
+known one: `peerNil = false` with `peerURLs = []` (encoded `[]`) needs the decoded slice non-nil, part 2 of
+`jdec_S_string`'s spec, provable from the model, **and trusted text**: `MustReadMembersFromBackend` is an axiom
+(`membershipBackend__MustReadMembersFromBackend.lean`, in `etc/tcb-baseline.txt`), whose post is `membersReadT`, over
+`memDecPostT`; the converse (`st.peerNil = false → PeerURLs ≠ nil`) has to enter `memDecPostT` (or `membersReadT`),
+which strengthens that axiom. Its Go basis is the real decoder (`[]` gives `[]string{}`, `TestMemberSaveReadT`'s
+mirror), so the strengthening is true; it is a second item for coordinator-E (draft below, item 2).
+
+**Ledger entry draft** (for `notes/specs-only/ledger.md`, once decided):
+
+> ## 2026-12-04 — `memBucketsOk`: the members' peer-URL nil flag canonical (recover-proof)
+>
+> - **Spec** (trusted). `membership.memBucketsOk` (`InvRest.lean`), the members clause; through it
+>   `membership.clusterImageOk`, the axioms `RaftCluster.Recover.wp_proof` (made true),
+>   `clusterImageOk_restModel.wp_proof` and the bootstrap image's (`bootClusterImageR`), which claim the new conjunct.
+> - **Defect.** `RaftCluster.Recover.spec` is false: for a member of `mem'` with `peerNil = true` and non-empty
+>   `peerURLs`, `memberEnc` writes the array (the flag is read only on an empty list), `Recover` loads a non-nil
+>   slice, and the post's `memberAt` (`peerNil = true ↔ pu = nil`) fails.
+> - **Evidence.** `memberEncB`'s definition (`JsonMemberEnc.lean:31`: `pn && decide (mm.peerURLs = [])`) and
+>   `memberAt`'s (`api/membership/Defs.lean:113`); the counterexample in `notes/recover-proof.md`, "recover-proof
+>   (2026-12-04)". The Go side needs no test: `json.Marshal` of a non-empty slice never depends on nil-ness.
+> - **Proposed change.** The members clause's per-member conjunct gains `(mm.peerNil = true → mm.peerURLs = [])`
+>   (`mm.id = id ∧ lookup … = some (memberEnc mm) ∧ mm.utf8Ok ∧ (mm.peerNil = true → mm.peerURLs = [])`).
+>   The axioms claiming `clusterImageOk` of `restModel`'s members stay true (`restModel`'s members are canonical, above);
+>   consumers only destructure one more conjunct (`ApplyAllSnapLemmas`, `SnapRecvFacts`, `SnapRecvOn`,
+>   `SnapApplyWalk`, `ClusterVersionLoad`, `InvRestart`). Alternatives: (b) the same as a premise of `Recover.spec`
+>   (and of `Recover.specFolded`) on `mem'`, then of `applySnapshot` and `Finalize` up to `restModel`, with a proved
+>   lemma that `restModel`'s members are canonical (no trusted claim grows, more proof work); (c) B6′ widened to the
+>   flag (`(mem' !! k).map (fun m => (m.peerURLs, m.peerNil)) = …`), discharged at `applySnapshot` like `hpeer`.
+>   Not proposed: weakening `memberAt`'s iff to `(mm.peerNil && mm.peerURLs = []) ↔ pu = nil` (breaks
+>   `memberAt_agree`, which joins the two halves of a member).
+> - **Item 2 (also trusted): the members read's converse.** `membership.memDecPostT` (`JsonDecMemberT.lean`) gains
+>   `(st.peerNil = false → v'.RaftAttributes'.PeerURLs' ≠ slice.nil)`, so the axiom
+>   `MustReadMembersFromBackend.wp_proof`'s post (`membersReadT`) claims it. Evidence: Go's decoder gives a non-nil
+>   `[]string{}` for `[]` and a non-empty slice for an array (`TestMemberSaveReadT`, `examples/axiomcx/memberencnil/memberreadt_test.go`,
+>   `sameRecord`: `(m.PeerURLs == nil) == st.peerNil`, both directions, on 20000 random members read back through the
+>   real `MustReadMembersFromBackend`). Needed for a
+>   member of `mem'` with `peerNil = false` and no peer URLs (`memberAt`'s `pu ≠ nil`). The decode specs under it
+>   (`jdec_S_string` part 2, `jdec_Member`, `UnmarshalMemberPtrPtr`) are untrusted and prove it from the model.
+> - **Decision.** Pending (coordinator-E).
+
+**Next session, once decided** (option (a)): apply the conjunct and fix the destructures; prove part 2 of
+`jdec_S_string` (`¬ v.isNull → s ≠ nil` for an array) and carry it to `memDecPostT` (`st.peerNil = false → PeerURLs ≠
+nil`, item 2) through `jdec_Member`, `memDecodeT` and `UnmarshalMemberPtrPtr`, the read's axiom gaining it; then the recover-b7l table, in
+`RaftCluster__Recover.lean` (`UnsafeLoad` inline: it has no spec of its own, and a separate one gains nothing), and
+the Link entry and baseline removals of "If decided".
