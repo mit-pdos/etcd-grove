@@ -131,14 +131,30 @@ Done (proved, linked in `Proof/encoding/json/Results.lean`, Lean's three axioms 
 - `unmarshalVia`'s codec route takes `elemsNone ptr`; `Unmarshal` re-proved over it; vr's caller
   (`*[]log.Log`, `log.logs_elemsNone`) discharges it. The method-route callers are unchanged.
 
-Left (not stated yet):
-- the **routes**: `isNull`, `unmarshalPtr`, `unmarshalSlice` (its loop invariant), `jsonKind`, and
-  `unmarshalElems`' route cases. Blocked on Perennial: `unmarshalPtr` calls `IsNil`, `Interface` and
-  `Set` on an addressable pointer `Value` (`rv.Elem()` of a `**T`, `sv.Index(i)`: `flagIndir`), and
-  Perennial's specs cover `IsNil` only with `flag &&& 640 = 0` and `Interface` only with
-  `flag &&& 736 = 0` (`notes/perennial-changes.md`, "`Value.IsNil` and `Value.Interface` of an
-  addressable pointer");
-- then `unmarshalVia`'s element route, `JSONModelScan` per root (`Member`'s), `Member__JSONModelUnmarshal`,
-  and etcd's two uses (`**Member` in `snapshotmeta.ReadMembers`; `*[]*Member` in
-  `getClusterFromRemotePeers`, whose callee spec is i85-boottrust's draft `UnmarshalMembers.spec`, not on
-  `lean` yet: to be proved, not restated).
+Superseded by "Status (json-routes, 2026-12-04)" below.
+
+## Status (json-routes, 2026-12-04, branch `json-routes/2026-12-04`)
+
+Pin `4dcb86039` (Perennial `reflect-indir-ptr`: `Value.IsNil`, `Value.Interface` of an addressable pointer).
+
+Done (proved, linked; no axiom, `sorry` or premise added):
+- the **pointer route**: `isNull`, `unmarshalPtr` (its three cases: nil `*q` gets a `reflect.New` `T`,
+  non-nil `*q` decoded in place, `null` sets `*q` nil), `unmarshalElems.spec.2` and `Unmarshal.spec.2`
+  (conjunctions: `.1` the old triple; ledger 2026-12-04). Vocabulary in `Proof/encoding/json/Elems.lean`
+  (`elemOk`, `ptrDec`, `ptrRet`, `ptrUnmarshalRet`, `isNullB`, `scanNonSpace`); `ElemsScan.lean`:
+  `JsonScan.scanF` meets `scanNonSpace`. `unmarshalVia` needed no change (its codec route calls
+  `unmarshalElems`, whose `.2` is the route).
+- `Member`'s generated `JSONModelScan` (translated: `*.JSONModelScan` added to `membership.toml`) and
+  `JSONModelUnmarshal` (over `jdec_Member`/`jdecMember_Member`, the `ConfigChangeContext` proofs' copy),
+  on `memDecode`'s subset (`JsonDecMember.lean`: plain strings, compact, distinct exact keys);
+- etcd's `**Member` instance `EtcdGrove.encoding.json.UnmarshalMemberPtrPtr.spec` (the contract
+  `membership.memberJ`, `member_elemOk`), linked in the server's `Link.lean`.
+
+Left:
+- the **slice route** (`*[]*T`, `unmarshalSlice` and its loop, `jsonKind`), to be `Unmarshal.spec.3`; its
+  statement was sent to #85 (2026-12-04). Needs Perennial `reflect-set-unnamed` (`fce958def`,
+  `Value.wp_Set_reflElem_slice`) and the pure `scanL` array-split lemma.
+- the **total** `Member.JSONModelUnmarshal` spec (an error or some member, any input), replacing the subset
+  spec in place with `memDecPost` its success arm (coordinator-E, #85 7412079532), over the `jsoncodec`
+  helper specs #85's helper writes. B3 needs it: `memberJson` escapes `<`, `>`, `&`, `"`, `\`, controls and
+  U+2028/9, and writes non-ASCII raw, all outside `memDecode`'s plain strings.
