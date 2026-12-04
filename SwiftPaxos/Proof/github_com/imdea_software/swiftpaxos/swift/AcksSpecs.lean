@@ -788,29 +788,6 @@ theorem swift.shOwn_open (c : swift.DC) (d : Loc) (b : Nat) (q : Qp) :
   iframe HFQ HqF
   ipureintro; exact HAQ
 
-/-- **E7** (table rev 3-5): `b`'s leader is a member of `FQ`'s quorum (`shOwnR`'s fact). -/
-theorem swift.shOwnR_E7 (c : swift.DC) (d : Loc) (b : Nat) (q : Qp) :
-    swift.shOwnR c d b q ⊢
-      ∃ (fq : GoInterface) (szF : Nat) (memF : w32 → Prop),
-        typedPointsto (swift.fld c.rp go!"FQ") fq (DFrac.own q) ∗
-        replica.mset.quorumIs fq szF memF ∗
-        ⌜(∀ i : w32, memF i → sp.rid i ∈ sp.AQ c.N b) ∧
-          (∀ i : w32, 0 ≤ sint.Z i → sp.rid i = sp.leaderOf c.N b → memF i)⌝ ∗
-        (typedPointsto (swift.fld c.rp go!"FQ") fq (DFrac.own q) -∗ swift.shOwnR c d b q) := by
-  iintro HR
-  iunfold swift.shOwnR at HR
-  icases HR with ⟨Hst, ⟨%fq, %szF, %memF, HFQ, #HqF, %HAQ⟩, Hrd, Henv, Hpin⟩
-  iexists fq, szF, memF
-  iframe HFQ HqF
-  isplitr
-  · ipureintro; exact HAQ
-  iintro HFQ
-  iunfold swift.shOwnR
-  iframe Hst Hrd Henv Hpin
-  iexists fq, szF, memF
-  iframe HFQ HqF
-  ipureintro; exact HAQ
-
 /-- `shOwnR`'s reader bundle out, and back. -/
 theorem swift.shOwnR_rdr (c : swift.DC) (d : Loc) (b : Nat) (q : Qp) :
     swift.shOwnR c d b q ⊢
@@ -820,17 +797,6 @@ theorem swift.shOwnR_rdr (c : swift.DC) (d : Loc) (b : Nat) (q : Qp) :
   icases H with ⟨Hst, HFQ, Hrd, Henv, Hpin⟩
   iframe Hrd
   iintro Hrd
-  iunfold swift.shOwnR
-  iframe
-
-/-- `shOwnR`'s loan environment out, and back. -/
-theorem swift.shOwnR_env (c : swift.DC) (d : Loc) (b : Nat) (q : Qp) :
-    swift.shOwnR c d b q ⊢ c.env d q ∗ (c.env d q -∗ swift.shOwnR c d b q) := by
-  iintro H
-  iunfold swift.shOwnR at H
-  icases H with ⟨Hst, HFQ, Hrd, Henv, Hpin⟩
-  iframe Henv
-  iintro Henv
   iunfold swift.shOwnR
   iframe
 
@@ -875,24 +841,6 @@ theorem swift.setR_rdr (c : swift.DC) (RC : Loc → w32 → IProp netDistGF)
         (swift.ownRdr c.rp c.γdl -∗ swift.setR c RC MP γd d x b Do s f qO szO memO hd slow) := by
   unfold swift.setR
   exact swift.descSt_rdr c RC MP γd d x b _
-
-/-- `descGone`'s reader bundle out, and back (round 25, SW4). -/
-theorem swift.descGone_rdr (c : swift.DC) (b : Nat) (x : swift.CommandId) (d : Loc) :
-    swift.descGone c b x d ⊢
-      swift.ownRdr c.rp c.γdl ∗ (swift.ownRdr c.rp c.γdl -∗ swift.descGone c b x d) := by
-  iintro H
-  iunfold swift.descGone at H
-  icases H with ⟨%Hsq, #Hex, Hret, %q, %bw, %stp, %rcp, Hrd, Hsh⟩
-  ihave ⟨HrdR, Hshr⟩ := swift.shOwnR_rdr c d b q $$ Hsh
-  iframe HrdR
-  iintro HrdR
-  ihave Hsh := Hshr $$ HrdR
-  iunfold swift.descGone
-  iframe Hex Hret
-  isplitr
-  · ipureintro; exact Hsq
-  iexists q, bw, stp, rcp
-  iframe
 
 /-- `descOwn`'s reader bundle out, and back (round 25, SW4). -/
 theorem swift.descOwn_rdr (c : swift.DC) (RC : Loc → w32 → IProp netDistGF)
@@ -943,22 +891,6 @@ theorem swift.shOwn_openR (c : swift.DC) (d : Loc) (b : Nat) (q : Qp) :
   iframe HFQ HqF
   ipureintro; exact HAQ
 
-/-- A retired descriptor's epoch part's reader bundle out, and back (round 25, SW4; round 33:
-over `shOwnR`). -/
-theorem swift.grd_rdr (c : swift.DC) (b : Nat) (d : Loc) :
-    (∃ (q : Qp) (bw : w32) (stp rcp : Loc), swift.epochRd c.γe c.γxe c.rp c.rr q b bw stp rcp ∗
-      swift.shOwnR c d b q) ⊢
-      swift.ownRdr c.rp c.γdl ∗ (swift.ownRdr c.rp c.γdl -∗
-        ∃ (q : Qp) (bw : w32) (stp rcp : Loc), swift.epochRd c.γe c.γxe c.rp c.rr q b bw stp rcp ∗
-          swift.shOwnR c d b q) := by
-  iintro ⟨%q, %bw, %stp, %rcp, Hrd, Hsh⟩
-  ihave ⟨HrdR, Hshr⟩ := swift.shOwnR_rdr c d b q $$ Hsh
-  iframe HrdR
-  iintro HrdR
-  ihave Hsh := Hshr $$ HrdR
-  iexists q, bw, stp, rcp
-  iframe
-
 
 /-! ### The pin with the reader (round 43, table §3R11b, D51 (c))
 
@@ -991,80 +923,6 @@ theorem swift.shOwnR_rdrP (c : swift.DC) (d : Loc) (b : Nat) (q : Qp) :
   iintro Hrd Hpin
   iunfold swift.shOwnR
   iframe
-
-/-- `descSt`'s reader bundle and pin out at its `q`, and back. -/
-theorem swift.descSt_rdrP (c : swift.DC) (RC : Loc → w32 → IProp netDistGF)
-    (MP : GoInterface → IProp netDistGF) (γd : ChanNames) (d : Loc) (x : swift.CommandId) (b : Nat)
-    (Rs : IProp netDistGF) :
-    swift.descSt c RC MP γd d x b Rs ⊢
-      ∃ q : Qp, swift.ownRdr c.rp c.γdl ∗ swift.epochPinQ c.γxp q b ∗
-        (swift.ownRdr c.rp c.γdl -∗ swift.epochPinQ c.γxp q b -∗ swift.descSt c RC MP γd d x b Rs) := by
-  iintro H
-  iunfold swift.descSt at H
-  icases H with ⟨%q, %bw, %stp, %rcp, %dv, %rv, Hrd, Hsh, Hrest⟩
-  iunfold swift.shOwn at Hsh
-  icases Hsh with ⟨He, HR⟩
-  ihave ⟨HrdR, Hpin, Hshr⟩ := swift.shOwnR_rdrP c d b q $$ HR
-  iexists q
-  iframe HrdR Hpin
-  iintro HrdR Hpin
-  ihave HR := Hshr $$ HrdR Hpin
-  iunfold swift.descSt
-  iexists q, bw, stp, rcp, dv, rv
-  iframe
-  iunfold swift.shOwn
-  iframe
-
-/-- `setR`'s reader bundle and pin out, and back. -/
-theorem swift.setR_rdrP (c : swift.DC) (RC : Loc → w32 → IProp netDistGF)
-    (MP : GoInterface → IProp netDistGF) (γd : ChanNames) (d : Loc) (x : swift.CommandId) (b : Nat)
-    (Do : IProp netDistGF) (s f : Loc) (qO : GoInterface) (szO : Nat) (memO : w32 → Prop)
-    (hd : GoFunc) (slow : Bool) :
-    swift.setR c RC MP γd d x b Do s f qO szO memO hd slow ⊢
-      ∃ q : Qp, swift.ownRdr c.rp c.γdl ∗ swift.epochPinQ c.γxp q b ∗
-        (swift.ownRdr c.rp c.γdl -∗ swift.epochPinQ c.γxp q b -∗
-          swift.setR c RC MP γd d x b Do s f qO szO memO hd slow) := by
-  unfold swift.setR
-  exact swift.descSt_rdrP c RC MP γd d x b _
-
-/-- `descGone`'s reader bundle and pin out at its `q`, and back. -/
-theorem swift.descGone_rdrP (c : swift.DC) (b : Nat) (x : swift.CommandId) (d : Loc) :
-    swift.descGone c b x d ⊢
-      ∃ q : Qp, swift.ownRdr c.rp c.γdl ∗ swift.epochPinQ c.γxp q b ∗
-        (swift.ownRdr c.rp c.γdl -∗ swift.epochPinQ c.γxp q b -∗ swift.descGone c b x d) := by
-  iintro H
-  iunfold swift.descGone at H
-  icases H with ⟨%Hsq, #Hex, Hret, %q, %bw, %stp, %rcp, Hrd, Hsh⟩
-  ihave ⟨HrdR, Hpin, Hshr⟩ := swift.shOwnR_rdrP c d b q $$ Hsh
-  iexists q
-  iframe HrdR Hpin
-  iintro HrdR Hpin
-  ihave Hsh := Hshr $$ HrdR Hpin
-  iunfold swift.descGone
-  iframe Hex Hret
-  isplitr
-  · ipureintro; exact Hsq
-  iexists q, bw, stp, rcp
-  iframe
-
-/-- `descOwn`'s reader bundle and pin out at its `q`, and back. -/
-theorem swift.descOwn_rdrP (c : swift.DC) (RC : Loc → w32 → IProp netDistGF)
-    (MP : GoInterface → IProp netDistGF) (γd : ChanNames) (d : Loc) (x : swift.CommandId) (b : Nat)
-    (Do : IProp netDistGF) :
-    swift.descOwn c RC MP γd d x b Do ⊢
-      ∃ q : Qp, swift.ownRdr c.rp c.γdl ∗ swift.epochPinQ c.γxp q b ∗
-        (swift.ownRdr c.rp c.γdl -∗ swift.epochPinQ c.γxp q b -∗ swift.descOwn c RC MP γd d x b Do) := by
-  iintro H
-  iunfold swift.descOwn at H
-  icases H with ⟨%s, %f, %qS, %qF, %szS, %szF, %memS, %memF, %hd, #HhS, #HhF, HdS, HR⟩
-  ihave ⟨%q, HrdR, Hpin, HRr⟩ := swift.setR_rdrP c RC MP γd d x b Do s f qF szF memF hd true $$ HR
-  iexists q
-  iframe HrdR Hpin
-  iintro HrdR Hpin
-  ihave HR := HRr $$ HrdR Hpin
-  iunfold swift.descOwn
-  iexists s, f, qS, qF, szS, szF, memS, memF, hd
-  iframe HhS HhF HdS HR
 
 /-- A retired descriptor's epoch part's reader bundle and pin out, and back. -/
 theorem swift.grd_rdrP (c : swift.DC) (b : Nat) (d : Loc) :
@@ -1385,13 +1243,6 @@ theorem swift.msetF_of (ms : Loc) (q : GoInterface) (sz : Nat) (mem : w32 → Pr
   iunfold swift.msetF
   iexists q, sz, mem, P, A, PL, hd
   iexact H
-
-/-- `msetF` forgets to `ownAny` (round 42, D48 (3)). -/
-theorem swift.msetF_ownAny (ms : Loc) : swift.msetF ms ⊢ replica.mset.ownAny ms := by
-  iintro H
-  iunfold swift.msetF at H
-  icases H with ⟨%q, %sz, %mem, %P, %A, %PL, %hd, H⟩
-  iapply replica.mset.ownD_ownAny $$ H
 
 /-- **The handler-level capability from `descOwn`'s** (G-cap; table rev 5 C3): any frame `Rs`
 that, with the set the handler is lent, gives back the sets' fields, both sets' data, an

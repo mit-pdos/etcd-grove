@@ -84,25 +84,6 @@ theorem swift.bigSepM_frame_mono (R : IProp netDistGF)
     iapply (BigSepM.bigSepM_insert hk).2
     iframe
 
-/-- The same for the sub-pool's loans (`Nat ↦ Qp`). -/
-theorem swift.bigSepM_frame_mono_nq (R : IProp netDistGF) (Φ Ψ : Nat → Qp → IProp netDistGF)
-    (h : ∀ k v, R ∗ Φ k v ⊢ R ∗ Ψ k v) :
-    ∀ m : GMap Nat Qp, R ∗ ([∗map] k ↦ v ∈ m, Φ k v) ⊢ R ∗ [∗map] k ↦ v ∈ m, Ψ k v := by
-  apply GMap.map_ind
-  · iintro ⟨HR, -⟩
-    iframe HR
-    iapply BigSepM.bigSepM_empty.2; itrivial
-  · intro k v m hk ih
-    iintro ⟨HR, Hm⟩
-    icases (BigSepM.bigSepM_insert hk).1 $$ Hm with ⟨Hx, Hm⟩
-    ihave ⟨HR, Hy⟩ := h k v $$ [HR Hx]
-    · iframe
-    ihave ⟨HR, Hm⟩ := ih $$ [HR Hm]
-    · iframe
-    iframe HR
-    iapply (BigSepM.bigSepM_insert hk).2
-    iframe
-
 /-- The frozen registry (`cntL`'s authority with no loan, the run loop's flag at `true`)
 refutes any share of a loan's element at `false`. -/
 theorem swift.frozen_no_elem (γn : GName) (L : GMap Nat Bool) (f : Bool) (hL : swift.cntLMap L f [])
@@ -274,20 +255,6 @@ theorem swift.descEnt_home_of (γ : sp.Names) (γd γn : GName) (g : swift.DescG
     iexfalso
     iapply swift.frozen_no_elem γn L f hL i q $$ [Ha Hf Hel]
     iframe
-
-/-- The sub-pool's records refute themselves once frozen: every loan back. -/
-theorem swift.loanRec_frozen (γn γlj : GName) (ep : swift.EpN) (ev : swift.EpV)
-    (L0 : GMap Nat Bool) (f : Bool) (hL : swift.cntLMap L0 f []) (L : GMap Nat Qp) :
-    (ghostMapAuth γn 1 L0 ∗ swift.cntFrozen γn true) ∗ swift.loanRec γn γlj L ⊢
-      (ghostMapAuth γn 1 L0 ∗ swift.cntFrozen γn true) ∗
-        [∗map] _i ↦ q ∈ L, swift.epochShare ep ev q := by
-  iunfold swift.loanRec
-  iapply swift.bigSepM_frame_mono_nq _ _ _ _ L
-  intro i q
-  iintro ⟨⟨Ha, Hf⟩, ⟨%j, %qj, Hel, -⟩⟩
-  iexfalso
-  iapply swift.frozen_no_elem γn L0 f hL j qj $$ [Ha Hf Hel]
-  iframe
 
 /-- Once frozen, the sub-pool has no loan (round 24: each loan's record is a registry element,
 refuted by the frozen flag). -/

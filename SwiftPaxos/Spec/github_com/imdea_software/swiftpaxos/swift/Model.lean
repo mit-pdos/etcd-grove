@@ -194,14 +194,6 @@ theorem sync_result (hI : S.PInv N fr) {b b' : Nat} {x : CmdId} (hb : b < b')
     x ∈ S.base b' ∧ resultIn (S.seqOf (S.base b')) x = resultIn (S.ordSeq N b) x :=
   let h := ballot_safety hI hb hs hx; ⟨h.1, h.2.1⟩
 
-/-- **Real time**: a command after a possibly chosen `x` in the leader's order (in particular
-one invoked after `x`'s client returned) never precedes `x` in a later `MSync`, if they
-conflict. -/
-theorem chosen_realtime (hI : S.PInv N fr) {b b' : Nat} {x y : CmdId} (hb : b < b')
-    (hs : S.sync b' ≠ none) (hx : S.possiblyChosen N b x) (hy : S.conflicts y x)
-    (hyx : ¬ precedes (S.ord N b) y x) : ¬ precedes (S.base b') y x :=
-  fun h => hyx ((ballot_safety hI hb hs hx).2.2 y hy h)
-
 end PState
 
 end sp

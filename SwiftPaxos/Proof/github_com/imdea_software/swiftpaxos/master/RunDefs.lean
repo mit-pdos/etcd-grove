@@ -45,10 +45,4 @@ theorem master.rpc_of_reg [SwCfg] {N : Nat} {nodes addrs : List GoString} {ports
   rw [this, decimal_natCast]
   simp [List.append_assoc]
 
-theorem master.signExtend_inj {x y : w32} (h : BitVec.signExtend 64 x = BitVec.signExtend 64 y) :
-    x = y := by
-  ext i hi
-  have := congrArg (fun z => z[i]'(by omega)) h
-  simpa [BitVec.getElem_signExtend, hi] using this
-
 end Perennial.github_com.imdea_software.swiftpaxos

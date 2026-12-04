@@ -76,22 +76,6 @@ theorem nil_srvs (n : Nat) :
     · ileft; ipureintro; rfl
     · iapply ih
 
-theorem getD_replicate_null (n idx : Nat) : (List.replicate n null).getD idx null = null := by
-  rw [List.getD_eq_getElem?_getD, List.getElem?_replicate]
-  split <;> rfl
-
-theorem endI_init (γ : sp.Names) (γc γm : GName) (cid : w32) (n : Nat) :
-    ⊢ [∗list] idx ↦ s ∈ List.replicate n (interface.nil : GoInterface),
-      endI γ γc γm cid s ((List.replicate n null).getD idx null)
-        ((List.replicate n null).getD idx null) := by
-  refine BigSepL.bigSepL_intro (P := (emp : IProp netDistGF)) fun k x hx => ?_
-  have hx' : x = interface.nil := List.eq_of_mem_replicate (List.mem_of_getElem? hx)
-  subst hx'
-  rw [getD_replicate_null]
-  unfold endI
-  iintro -
-  ileft; ipureintro; exact ⟨rfl, rfl, rfl⟩
-
 /-- A replica's end, as a triple (connection, reader, writer). -/
 abbrev endT (γ : sp.Names) (γc γm : GName) (cid : w32) (t : GoInterface × Loc × Loc) :
     IProp netDistGF :=
