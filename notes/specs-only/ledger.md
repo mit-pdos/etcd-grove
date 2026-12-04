@@ -14754,7 +14754,7 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Proposed change.** No frozen text changes. Add a new variant `Tx.Commit.specV`: the update is the family `ncAUd`
   with `COMM Q' (ν+1)`, and the success post is `∃ ν, Q ν ∗ boltSynced γ ν`. `Tx.Commit.spec` becomes its corollary.
   Add `boltSynced` (sealed: `syncedB` at γ's names) and the law `boltCrashRec_synced`.
-- **Decision.** Posted for review, #88 7404187727; proof before landing, no axiom.
+- **Decision.** Design OK'd, coordinator-E #88 7404206710, corrected by #88 7410821635: no variant beside the spec. The canonical spec itself is generalized and its callers moved. Proof before landing, no axiom.
 ## 2026-12-04: `DB.Begin.spec`'s read update gives no durability of the version read (B9, #88)
 
 - **Spec.** `Spec/go_etcd_io/bbolt/DB__Begin.lean` (`DB.Begin.spec`'s read arm).
@@ -14766,7 +14766,7 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Proposed change.** Add a new variant `DB.Begin.specV`: the read update over `boltStateV` (`COMM Q' (D, ν)`), and the
   read post `∃ ν, Q (D, ν) ∗ boltSynced γ ν`. `DB.Begin.spec` becomes its corollary. Internally, `metalock`'s resource
   holds `syncedB` of the committed version.
-- **Decision.** Posted for review, #88 7404187727; proof before landing, no axiom.
+- **Decision.** Design OK'd, coordinator-E #88 7404206710, corrected by #88 7410821635: no variant beside the spec. The canonical spec itself is generalized and its callers moved. Proof before landing, no axiom.
 ## 2026-12-04: no crash-aware spec of a first `Open` (an absent or partly initialized file) (B7, #88, #50)
 
 - **Spec.** `Spec/go_etcd_io/bbolt/Open.lean` (`Open.specC` takes only a settled durable file, `fileHoldsMDurC`);
@@ -14780,4 +14780,4 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   phase), and new variants `Open.specCI` (over `fileHoldsMDurCI`) and `Open.specCN` (the name absent: the record
   allocated at the create, phase `init`), with a law that drops a record whose inode the crash does not name.
   `Open.specC` is unchanged and is a corollary.
-- **Decision.** Posted for review, #88 7404187727 (cc etcd-grove-03 on #50 7404187993); proof before landing, no axiom.
+- **Decision.** Design OK'd, coordinator-E #88 7404206710, corrected by #88 7410821635: `Open.spec`/`Open.specC` themselves are generalized (over `fileHoldsMDurCI` and the absent name) and their callers moved; no variant. Proof before landing, no axiom. The record-dropping law must be proved over the file extension's semantics; an assumption goes to coordinator-E first.

@@ -10,8 +10,10 @@ The gaps are netscw's (`notes/bbolt-netscw-proof-plan.md` §3) and are mapped in
 **Nothing here is built or proved yet.** The specs are posted for review before any proof.
 
 Design rules:
-- **No frozen text changes.** Each change is a new variant beside a frozen spec (`Open.specC`, `Tx.Commit.spec`,
-  `DB.Begin.spec`), proved by the same proof, with the frozen spec a corollary. So no caller breaks.
+- **One canonical spec per function** (Upamanyu's standing rule; coordinator-E's correction, #88 7410821635). The
+  specs below generalize `Tx.Commit.spec`, `DB.Begin.spec` and `Open.specC`/`Open.spec` themselves. Their callers move
+  to the new statements, and no variant or adapter corollary stays beside them. The names `…specV`/`…specCI`/`…specCN`
+  below are the drafts' and are replaced by the canonical names when written.
 - **The crash vocabulary is `ApiCrash.lean`'s**, extended by two predicates and three laws.
 - **Each addition gets a ledger entry** (`notes/specs-only/ledger.md`) before it is written.
 
