@@ -88,8 +88,6 @@ theorem nClients_pos : 1 ≤ nClients := GryffCfg.cfgWF.nc_pos
 
 theorem nClients_le : nClients ≤ 2 ^ 18 := GryffCfg.cfgWF.nc_le
 
-theorem clientAddrs_length : clientAddrs.length = nClients := rfl
-
 theorem portAddr_get {k : Nat} (hk : k < model.nR) : GryffCfg.cfgD.replicas[k]? = some (portAddr k) := by
   have hl := cfg_nr
   unfold portAddr
@@ -202,10 +200,6 @@ theorem portNum_ne_zero {k : Nat} (hk : k < model.nR) : portNum k ≠ W64 0 := b
   have : sint.Z (W64 0) = 0 := rfl
   omega
 
-/-- Replica node `k`'s IP has no colon. -/
-theorem ipOf_colon {k : Nat} (hk : k < model.nR) : (58 : w8) ∉ ipOf k :=
-  (addrOk_shape (portAddr_ok hk)).2.1
-
 /-- The master's port, as the driver passes it (`atoi(hp[1])`). -/
 def masterPort : w64 := W64 (portNat masterRpcAddr : Int)
 
@@ -313,14 +307,9 @@ theorem replicaRpcLis_wild {k : Nat} (hk : k < model.nR) :
   rw [(replicaRpcAddr_host_port hk).2]
   exact wildPort_any _
 
-theorem masterRpcLis_ok : listenOk masterRpcLis = true := listenOk_any masterRpcAddr_ok
-
 theorem replicaRpcLis_eq {k : Nat} (hk : k < model.nR) :
     replicaRpcLis k = go!":" ++ fmt.decimalNat (portNat (replicaRpcAddr k)) := by
   unfold replicaRpcLis; rw [(replicaRpcAddr_host_port hk).2]
-
-theorem replicaRpcLis_ok {k : Nat} (hk : k < model.nR) : listenOk (replicaRpcLis k) = true := by
-  rw [replicaRpcLis_eq hk]; exact listenOk_any (replicaRpcAddr_ok _ hk)
 
 /-- A wildcard at an address's port takes it. -/
 theorem lisAccepts_own {la a : GoString} (ha : addrOk a = true)

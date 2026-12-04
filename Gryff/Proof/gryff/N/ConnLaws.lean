@@ -123,10 +123,6 @@ instance clientReplyOk_pers (γ : GryffNames GF) (cid : w32) (m : List w8) :
     Persistent (clientReplyOk γ cid m) := by
   unfold clientReplyOk; infer_instance
 
-theorem replicaAddrs_idx {a : GoString} (ha : a ∈ replicaAddrs) :
-    ∃ j, j < model.nR ∧ portAddr j = a :=
-  mem_replicaAddrs.1 ha
-
 /-- A replica port's id is persistent (it is its node's registered id). -/
 theorem portId_pers (γ : GryffNames GF) (a : GoString) (id : w32) (_ha : a ∈ replicaAddrs) :
     portId γ a id ⊢ □ portId γ a id := by

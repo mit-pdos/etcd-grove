@@ -88,8 +88,6 @@ theorem dgSet_le {q i : w32} {D : Deps} (h : dg q i = none) : DgLe dg (dgSet dg 
     · rename_i e; obtain ⟨rfl, rfl⟩ := e; rw [h] at hD; cases hD
     · exact hD
 
-theorem sint_m1 : sint.Z (-1 : w32) = -1 := by decide
-
 theorem sint_sub1 {x : w32} (h0 : 1 ≤ sint.Z x) (h1 : sint.Z x < SLOTS) :
     sint.Z (x - 1) = sint.Z x - 1 := by
   unfold SLOTS at h1; word
