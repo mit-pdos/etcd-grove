@@ -13,6 +13,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReqOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvApplyAll
 public import Proof.net.InvNet
 public import Proof.net.http.Boundary
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvPeerHandler
 
 @[expose] public section
 
@@ -45,6 +46,21 @@ abbrev PeerServe_dist.spec : Prop :=
   {{ httpAddrAt (Gg := hG.goose_globalGS) γ id pa ∗ netListenerOpen pl pa ∗ peerHandlerOf h s ∗
       srvNetMember γn s id τ ∗ isServerReqM on s E ρ ∗
       ([∗list] _x ∈ List.replicate http.httpProcSlots (), srvServeRes γn τ) }}
+    (App (App (Val (@! _root_.Perennial.net.http.Serve)) (Val #pl)) (Val #h))
+  {{ (err : GoInterface), RET #err; True }}
+
+/-- **`http.Serve(pl, h)` of a member's peer handler at its peer address, over the address's HTTP protocol** (#84
+track A, 2026-12-04, `notes/net-http-multimachine-axioms.md` §1.7; a theorem, `PeerServe_dist.wp_proofG`, from
+`http.Serve_ok`): `pa`'s HTTP protocol is the raft network's (`httpProtoAtG pa (raftProto (netRh γn))`, global, what the
+distributed start sets for every peer address of the cluster's one `γn`), `pl` a listener open at `pa`, `h` a handler
+of `pa` over that protocol lending each request `peerReqRes γn τ` (`NewPeerHandler_dist.specH`'s post), with
+`httpProcSlots` copies of it. It replaces `PeerServe_dist.spec` (its axiom, over the opaque `httpPeerSvc` and
+`peerHandlerOf`) once the start gives `httpProtoAtG` (track B). -/
+abbrev PeerServe_dist.specG : Prop :=
+  ∀ (pl h : GoInterface) (pa : GoString) (γn : NetNames GF) (τ : SrvTr GF),
+  {{ http.httpProtoAtG (Gg := hG.goose_globalGS) pa (raftProto (netRh γn)) ∗ netListenerOpen pl pa ∗
+      http.handlerOk (raftHttpNet (netRh γn)) pa (peerReqRes γn τ) h ∗
+      ([∗list] _x ∈ List.replicate http.httpProcSlots (), peerReqRes γn τ) }}
     (App (App (Val (@! _root_.Perennial.net.http.Serve)) (Val #pl)) (Val #h))
   {{ (err : GoInterface), RET #err; True }}
 

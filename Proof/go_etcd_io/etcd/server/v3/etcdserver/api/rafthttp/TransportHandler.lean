@@ -413,8 +413,11 @@ theorem rafthttp.Transport.Handler_core
     iintro !> %R' %γk %w %_ -
     rw [show (raftHttpNet Rh).proto a = raftProto Rh from rfl]
     isplitr
-    · iapply raftProto_resp_of <;> decide
-    · iapply raftProto_resp_of <;> decide
+    · iintro %hw
+      subst hw
+      iapply raftProto_resp_of' <;> first | decide | exact fun _ => membersBodyOk_notFound
+    · iintro %hw
+      iapply raftProto_resp_of' <;> first | decide | exact fun _ => membersBodyOk_redir w hw
   · ipureintro
     intro R' loc _
     exact ⟨verHdrOk_nil, verHdrOk_set _ _ _ (by decide) verHdrOk_nil⟩
