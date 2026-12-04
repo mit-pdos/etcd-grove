@@ -6,6 +6,7 @@ contracts (`PbStringValueCodecOkLinked.lean`). A linking module; nothing imports
 module
 
 public import Proof.google_golang_org.protobuf.types.known.wrapperspb.StringValueCodec
+public import Proof.google_golang_org.protobuf.types.known.wrapperspb.StringValueReplyCodec
 public import Proof.google_golang_org.protobuf.types.known.wrapperspb.PbStringValueCodecOkLinked
 
 @[expose] public section
@@ -32,10 +33,23 @@ theorem pbStringValueU_codecOkE (hfz : strValFreezeLaw (GF := GF)) :
     (pbStringValueU (GF := GF)).CodecOkE stringValueReqEnc :=
   ProtoMsg.codecOkE_of pbStrValC_codecOk_linked pbStrValC_ownedOk_linked (pbStringValueU_codecAt hfz)
 
+/-- **The unary `StringValue` reply model, restated, is protobuf's codec** (S6; given the instance's freeze
+law). -/
+theorem pbStringValueRU_codecOkE (hfz : strValFreezeLaw (GF := GF)) :
+    (pbStringValueRU (GF := GF)).CodecOkE stringValueRepEnc :=
+  ProtoMsg.codecOkE_of pbStrValC_codecOk_linked pbStrValC_ownedOk_linked (pbStringValueRU_codecAt hfz)
+
+/-- **The `StringValue` stream model, restated, is protobuf's codec** (S6; no freeze law: its received
+message is owned). -/
+theorem pbStringValueSU_codecOkE : (pbStringValueSU (GF := GF)).CodecOkE stringValueRepEnc :=
+  StreamMsg.codecOkE_of pbStrValC_codecOk_linked pbStrValC_ownedOk_linked pbStringValueSU_codecAt
+
 end linked
 
 -- the axioms of the check: Lean's only
 #print axioms pbStringValueU_codecOkE
+#print axioms pbStringValueRU_codecOkE
+#print axioms pbStringValueSU_codecOkE
 
 end EtcdGrove
 end Perennial
