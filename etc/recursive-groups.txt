@@ -14,3 +14,4 @@ Proof/go_etcd_io/etcd/api/v3/etcdserverpb/RequestOp__PbModelMergeFrom.lean: TxnR
 Proof/go_etcd_io/etcd/api/v3/etcdserverpb/RequestOp__PbModelDecode.lean: RequestOp__PbModelDecodeField TxnRequest__PbModelDecode TxnRequest__PbModelDecodeField
 Proof/go_etcd_io/etcd/api/v3/etcdserverpb/ResponseOp__PbModelSize.lean: TxnResponse__PbModelSize
 Proof/go_etcd_io/etcd/api/v3/etcdserverpb/ResponseOp__PbModelAppend.lean: TxnResponse__PbModelAppend
+Proof/go_etcd_io/etcd/api/v3/etcdserverpb/ResponseOp__PbModelMergeFrom.lean: TxnResponse__PbModelMergeFrom
