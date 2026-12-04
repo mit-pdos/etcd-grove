@@ -203,12 +203,14 @@ reads (`walRead_of_fold`). **`sized`**: every entry record is the wrap of a cont
 `entSizeOk c` (`walEntsSized`); `false` claims nothing more. (walcommitle, 2026-11-28) Every prefix of the
 history's eager fold has its commit within its last index (`walCommitLeFrom walFresh`: raft's
 `committed ≤ lastIndex`, which `Save`'s law requires of each `Save`, `WalSaveCommitLe`, and `SaveSnapshot`
-keeps); what `walFiles` carries to a restart. -/
+keeps); what `walFiles` carries to a restart. (AR-10 graceful rows, 2026-12-03) Nothing purged (`d.cut = 0`, the
+read position at the first record): `walDurFresh` has it, `Save`/`SaveSnapshot`/`ReleaseLockTo` keep it, and only a
+purge (`walPurgeW`, which the etcd server never runs: `MaxWALFiles = 0`) moves it. -/
 @[no_expose] def walRecs (h : WalH GF) (σ : StorContents) (sized : Bool := false) : IProp GF :=
   letI := h.W
   iprop(∃ d : WalDur, WalFs.walDiskAtI h.dir h.γ.inc d ∗ monoListAuthOwn h.γh 1 d.H ∗ WalFs.walNamed h.dir h.γ.inc ∗
     ⌜walFoldChkFrom walFresh (walLive (walSrvHist d.H)) = some σ ∧ d.metadata = h.md ∧ d.sized = true ∧
-      (sized = true → walEntsSized d.H) ∧ walCommitLeFrom walFresh (walLive (walSrvHist d.H))⌝)
+      (sized = true → walEntsSized d.H) ∧ walCommitLeFrom walFresh (walLive (walSrvHist d.H)) ∧ d.cut = 0⌝)
 
 /-- **The WAL `h`'s records' base is at least `i`** (persistent): a prefix of the history folds to records
 of base at least `i`. -/
@@ -417,7 +419,7 @@ theorem walRecs_saveAU (h : WalH GF) (sized : Bool) (hs : HardStateM) (cs : List
     refine ⟨hfold, hf.2.1, hf.2.2.1, ?_, ?_⟩
     rotate_left
     · rw [hsnoc, walLive_snoc_save] at hfold ⊢
-      exact walCommitLeFrom_snoc hf.2.2.2.2 hfold hok.2
+      exact ⟨walCommitLeFrom_snoc hf.2.2.2.2.1 hfold hok.2, hf.2.2.2.2.2⟩
     · intro hsz hs' es' hmem e he
       have hmem' : WalOpG.save hs' es' ∈ d.H.map WalOpG.toM ∨
           WalOpG.save hs' es' = WalOpG.save hs (cs.map walEntW) := by
@@ -478,9 +480,9 @@ theorem walRecs_saveSnapAU (h : WalH GF) (sized : Bool) (m : SnapshotMetadataM) 
         rw [walSrvHist_snoc_snap, walLive_snoc_snap]
         exact walFoldChkFrom_snoc_snap hf.1
       rotate_left
-      · show walCommitLeFrom walFresh (walLive (walSrvHist (d.H ++ _)))
+      · show walCommitLeFrom walFresh (walLive (walSrvHist (d.H ++ _))) ∧ _
         rw [walSrvHist_snoc_snap, walLive_snoc_snap]
-        exact walCommitLeFrom_snoc_snap hf.2.2.2.2 hf.1
+        exact ⟨walCommitLeFrom_snoc_snap hf.2.2.2.2.1 hf.1, hf.2.2.2.2.2⟩
       · intro hsz hs' es' hmem e he
         have hmem' : WalOpG.save hs' es' ∈ d.H.map WalOpG.toM ∨
             WalOpG.save hs' es' = (WalOpG.snap m al : WalOpG WalEnt).toM := by
@@ -593,7 +595,7 @@ theorem walRecs_closeAU (h : WalH GF) (σ : StorContents) (sized : Bool) (id cid
     iexists h.γ.inc, d
     iframe Hd Hs Hn Hu Hp
     ipureintro
-    refine ⟨?_, hf.1, hf.2.1.trans hm, hf.2.2.1, hf.2.2.2⟩
+    refine ⟨?_, hf.1, hf.2.1.trans hm, hf.2.2.1, hf.2.2.2.1, hf.2.2.2.2.1⟩
     exact walRead_of_fold hf.1 hb
 
 /-- **What a restart reads from closed files is consecutive from its base, and its snapshot record is

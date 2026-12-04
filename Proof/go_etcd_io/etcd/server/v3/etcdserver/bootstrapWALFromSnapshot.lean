@@ -97,7 +97,7 @@ private theorem walReopened_read [inj : go.BasicIntoValInj] (a : WalA GF) (id ci
   · iexists i, d, d'
     iframe
     ipureintro; exact hf
-  · ipureintro; exact walReopenRead_eq hf.1 hf.2.2.2.2.2
+  · ipureintro; exact walReopenRead_eq hf.1 hf.2.2.2.2.2.1
 
 theorem bootstrapWALFromSnapshot.wp_proof
     (hOpen : openWALFromSnapshot.spec (GF := GF) (hG := hG))
