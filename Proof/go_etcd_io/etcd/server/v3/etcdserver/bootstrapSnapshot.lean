@@ -26,6 +26,7 @@ public import Spec.strings.ToLower
 public import Perennial.Spec.strings.HasPrefix
 public import Perennial.Spec.strings.HasSuffix
 public import GooseLang.Ext.Fs.TreeSharedRoots
+public import Proof.path.CleanIdem
 
 @[expose] public section
 
@@ -78,14 +79,22 @@ theorem bootstrapSnapshot.wp_proof
     wp_start as ⟨#Hzlg, Hsd0, Hab⟩
     -- (F1 option 2, 2026-12-04) the handle, the prefix's (`b`, a crash image's) or the open one (a graceful stop's),
     -- and the prefix's two triples over it: `bootstrapSnapDirClean.spec` or the graceful route's named `?` law
-    ihave Hsd : iprop(∃ b : Bool, cond b (snapDirPre (config.snapDirOf cfg.DataDir') γd img Rm)
+    -- (2026-12-04) the prefix's handle carries the snapshot directory's length bound (`bootstrapSnapDirClean.spec`)
+    have hsdl : (config.snapDirOf cfg.DataDir').length + 2 ^ 9 ≤ _root_.Perennial.strings.joinMax := by
+      have hl := path.joinModel_triple_length cfg.DataDir' go!"member" go!"snap" (by decide) (by decide)
+      have hl0 : cfg.DataDir'.length < 2 ^ 60 := Hlen0
+      unfold config.snapDirOf
+      simp [_root_.Perennial.strings.joinMax] at hl ⊢; omega
+    ihave Hsd : iprop(∃ b : Bool, cond b (iprop(snapDirPre (config.snapDirOf cfg.DataDir') γd img Rm ∗
+          ⌜(config.snapDirOf cfg.DataDir').length + 2 ^ 9 ≤ _root_.Perennial.strings.joinMax⌝))
         (snapDirInvH (config.snapDirOf cfg.DataDir') γd img Rm)) $$ [Hsd0]
     · icases Hsd0 with (Hsd0 | Hsd0)
-      · iexists true; simp only [cond_true]; iexact Hsd0
+      · iexists true; simp only [cond_true]; iframe Hsd0; ipureintro; exact hsdl
       · iexists false; simp only [cond_false]; iexact Hsd0
     icases Hsd with ⟨%b, Hsd⟩
     have hC : bootstrapSnapDirClean.specAt (GF := GF) (hG := hG)
-        (fun sd γd img Rm => cond b (snapDirPre sd γd img Rm) (snapDirInvH sd γd img Rm)) := by
+        (fun sd γd img Rm => cond b (iprop(snapDirPre sd γd img Rm ∗
+          ⌜sd.length + 2 ^ 9 ≤ _root_.Perennial.strings.joinMax⌝)) (snapDirInvH sd γd img Rm)) := by
       cases b
       · exact hCleanO
       · exact hClean
@@ -249,7 +258,7 @@ theorem bootstrapSnapshot.wp_proof
     · irevert Hsd
       cases b <;> simp only [cond_true, cond_false]
       · iintro Hsd; imodintro; iexact Hsd
-      · iintro Hsd; iapply (snapDirPre_open _ _ _ _ ⊤ CoPset.subseteq_top); iexact Hsd
+      · iintro ⟨Hsd, -⟩; iapply (snapDirPre_open _ _ _ _ ⊤ CoPset.subseteq_top); iexact Hsd
     imod Hsdo with #Hsdo
     wp_apply (hNew cfg.Logger' (config.snapDirOf cfg.DataDir') ⟨cfg.DataDir', rfl⟩) as %ss #Hss
     · iframe #

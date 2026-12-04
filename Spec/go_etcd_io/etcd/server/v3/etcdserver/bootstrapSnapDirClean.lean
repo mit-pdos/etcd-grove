@@ -32,7 +32,11 @@ touched. `os.Remove` (this repository's model, `TrustedCode/os.lean`: `unlink(2)
 retried on `EINTR`) of such a name: a file is unlinked; a directory is removed if empty (else `ENOTEMPTY`, an error);
 a name gone meanwhile fails with `ENOENT`. Each step is atomic on the claim inside the invariant.
 
-Not proved yet (phase B of F1 option 2). Over the open handle (`snapDirInvH`, the graceful route's
+Phase B of F1 option 2 (2026-12-04, session fd2397cc): the first triple is proved
+(`snapSteps.bootstrapSnapDirClean.touch_holds`, `Proof/.../etcdserver/SnapDirCleanTouch.lean`, over the pinned steps of
+`SnapDirSteps.lean`, `SnapDirTouch.lean`, `SnapDirRemove.lean`, `SnapDirProbe.lean`); the second is not: `RemoveMatchFile`'s
+`filepath.Join(sd, name)` of a name `ReadDir` returns needs `name`'s length bounded (`filepath.Join.spec`), and nothing
+bounds it (the file extension lets a name of any length exist). The law stays a `?` hypothesis. Over the open handle (`snapDirInvH`, the graceful route's
 `bootstrapSnapDirCleanOpen.spec`) it is not provable over today's file extension (#50 7417929881, coordinator-E's
 decision 7420228192: a named `?` law in the server's link). The steps that change nothing (`Stat`, the sync,
 `ReadDir` at a split-off `.only []`, an `unlink`/`rmdir` of an absent name) go through inside one opening each; a
@@ -56,6 +60,7 @@ public import GeneratedProof.go_etcd_io.etcd.client.pkg.v3.fileutil
 public import Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.PkgInit
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Net
 public import Spec.go_uber_org.zap.Defs
+public import Spec.path.filepath.Join
 
 @[expose] public section
 
@@ -92,9 +97,12 @@ abbrev bootstrapSnapDirClean.specAt
         (Val #sd)) (Val #mf))
     {{ (err : GoInterface), RET #err; H sd γd img Rm }})
 
-/-- See the file header: the two triples over the prefix's handle. -/
+/-- See the file header: the two triples over the prefix's handle, with `sd` short enough that `filepath.Join(sd,
+name)` of a name fits the model's string bound (`filepath.Join.spec`; ledger 2026-12-04, "the crash route's prefix law
+bounds the snapshot directory's length"). -/
 abbrev bootstrapSnapDirClean.spec : Prop :=
-  bootstrapSnapDirClean.specAt (GF := GF) (hG := hG) (fun sd γd img Rm => snapDirPre sd γd img Rm)
+  bootstrapSnapDirClean.specAt (GF := GF) (hG := hG)
+    (fun sd γd img Rm => iprop(snapDirPre sd γd img Rm ∗ ⌜sd.length + 2 ^ 9 ≤ _root_.Perennial.strings.joinMax⌝))
 
 end spec
 
