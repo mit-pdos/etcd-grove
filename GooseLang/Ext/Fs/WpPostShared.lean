@@ -88,12 +88,14 @@ theorem wp_fs_postSh (o : String) (v : val) (hv : v.isPanic = false) (R : Roots)
   icases (goose_stateInterp_eq σ ns (obs ++ obs') nt).1 $$ Hσ with
     ⟨Hheap, Hext, Hgs, %Hlctx, Hgext, Hproph⟩
   icases HasExt.localCtx_acc (X := fsExt) _ $$ Hext with ⟨Hl, Hlclose⟩
-  icases (os_local_ctx_eq _).mp $$ Hl with Hl
+  icases (os_local_ctx_eq _).mp $$ Hl with ⟨%HenvL, Hl⟩
   unfold osCtx
   icases Hl with ⟨Hf, Htr, Hof, Hlk⟩
   imod treeCtx_readS R F QP hF _ hE' $$ Hsi HP Htr with ⟨%hR, HP, Htr⟩
   ihave Hl := (os_local_ctx_eq _).mpr $$ [Hf Htr Hof Hlk]
-  · unfold osCtx; iframe
+  · isplitl []
+    · ipureintro; exact HenvL
+    unfold osCtx; iframe
   ihave Hσ : stateInterp (GF := GF) ((σ, c) : BcfgState) ns (obs ++ obs') nt $$
     [Hheap Hl Hlclose Hgs Hgext Hproph Hc Ht Hnc]
   · iapply (goose_bstateInterp_eq σ c ns (obs ++ obs') nt).2

@@ -89,7 +89,7 @@ theorem httpdriver_robust : httpdriver_robust.spec := by
   iexists fun _ => iprop(net.http.protoLis (Gg := G) (hπ := hπ) addrS drvP)
   isplitr
   · ipureintro
-    intro i m hm hG hGG hctx _ hrb' hT
+    intro i m hm hG hGG hctx hrb' hT
     obtain ⟨G', L⟩ := hG
     dsimp only at hGG hctx
     subst hGG hctx

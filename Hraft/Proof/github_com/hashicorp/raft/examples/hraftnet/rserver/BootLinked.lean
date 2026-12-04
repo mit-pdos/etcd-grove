@@ -60,11 +60,11 @@ theorem rsrvPc_first [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS] (K : HClust
     srvShare (hG := atStartFs lctx G) K j ⊢ ∀ L : GooseLocalGS GF, ⌜L.goose_go_local_context = lctx⌝ -∗
       fsStartRes L st -∗ ownGoState (hG := L.goose_go_stateGS) ∅ ={⊤}=∗ rsrvPc K j L := by
   iintro Hsh %L %hL Hfs Hgs
-  obtain ⟨Lexts, Llctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩ := L
+  obtain ⟨Lexts, Llctx, Lheap, Lgs, Lthr, Lcr⟩ := L
   dsimp only at hL
   subst hL
-  ihave Hsh := srvShare_atFs G Lexts Lenv Lheap Lgs Lthr Lcr K j $$ Hsh
-  letI hG : HeapGS .hasLC GF := ⟨G, ⟨Lexts, Llctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩
+  ihave Hsh := srvShare_atFs G Lexts Lheap Lgs Lthr Lcr K j $$ Hsh
+  letI hG : HeapGS .hasLC GF := ⟨G, ⟨Lexts, Llctx, Lheap, Lgs, Lthr, Lcr⟩⟩
   unfold fsStartRes
   icases Hfs with ⟨#Hos, -, Ht⟩
   imod rsrvGen_first K j st hst hroot hempty $$ Hsh Hos Ht with Hg
@@ -80,18 +80,18 @@ abbrev atCtx (L : GooseLocalGS GF) : GooseLocalGS GF := { L with goose_go_local_
 the generation's resources `Hwp` (`wp_rserverProg`), the crash wand (`rg_crash`). -/
 theorem rsrvPc_crashBoot_of [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS] [hRB : ReceiptBoundLe GF (2 ^ 62)]
     (K : HCluster GF) (j : Nat) (e : Expr)
-    (Hwp : ∀ (Lexts : Exts.LocalGS _ GooseInterp.interps GF) (Lenv : GoString → GoString) (Lheap : NaHeapGS Loc val GF)
+    (Hwp : ∀ (Lexts : Exts.LocalGS _ GooseInterp.interps GF) (Lheap : NaHeapGS Loc val GF)
         (Lgs : GoStateGS GF) (Lthr : ThreadGS GF) (Lcr : CrashGS GF) (rg : RG),
-      letI : HeapGS .hasLC GF := ⟨G, ⟨Lexts, lctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩
+      letI : HeapGS .hasLC GF := ⟨G, ⟨Lexts, lctx, Lheap, Lgs, Lthr, Lcr⟩⟩
       ThreadBoundLe GF (2 ^ 28) → receiptBound GF ≤ 2 ^ 64 ∧ threadBound GF ≤ 2 ^ 31 →
       ⊢ srvShareP K j ∗ threadTok ∗ rgInv K j rg ∗ rgMain rg -∗ ownGoState ∅ -∗
         WP e @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }}) :
     CrashBootWpT hraftThreadBound e (rsrvPc K j) := by
   intro L hL hT
-  obtain ⟨Lexts, Llctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩ := L
+  obtain ⟨Lexts, Llctx, Lheap, Lgs, Lthr, Lcr⟩ := L
   dsimp only at hL
   subst hL
-  letI hG : HeapGS .hasLC GF := ⟨G, ⟨Lexts, Llctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩
+  letI hG : HeapGS .hasLC GF := ⟨G, ⟨Lexts, Llctx, Lheap, Lgs, Lthr, Lcr⟩⟩
   haveI htb : ThreadBoundLe GF (2 ^ 28) := ⟨hT⟩
   have hb : receiptBound GF ≤ 2 ^ 64 ∧ threadBound GF ≤ 2 ^ 31 := by
     have := hRB.receiptBound_le
@@ -102,7 +102,7 @@ theorem rsrvPc_crashBoot_of [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS] [hRB
   imod rg_boot K j $$ Hgen with ⟨%rg, #Hsh, #Hinv, Hmain, Hkeep⟩
   imodintro
   isplitl [Hgs Hmain Htok]
-  · iapply (Hwp Lexts Lenv Lheap Lgs Lthr Lcr rg htb hb) $$ [Htok Hmain] Hgs
+  · iapply (Hwp Lexts Lheap Lgs Lthr Lcr rg htb hb) $$ [Htok Hmain] Hgs
     iframe Hsh Hinv Hmain Htok
   · iintro %L' %V' #Hcr Hos' Hrest Hgs' Hlc
     imod rg_crash K j rg L' V' $$ [Hkeep Hsh Hlc Hcr Hrest Hos'] with Hg'
@@ -206,36 +206,36 @@ set_option maxHeartbeats 4000000 in
 spec at every heap of the statement's Go context (the kit's Link). -/
 theorem rsrvPc_crashBoot_spec [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS] [hRB : ReceiptBoundLe GF (2 ^ 62)]
     (K : HCluster GF) (i : Nat) (hi : i < K.D.ns)
-    (HS : ∀ (Lexts : Exts.LocalGS _ GooseInterp.interps GF) (Lenv : GoString → GoString) (Lheap : NaHeapGS Loc val GF)
+    (HS : ∀ (Lexts : Exts.LocalGS _ GooseInterp.interps GF) (Lheap : NaHeapGS Loc val GF)
         (Lgs : GoStateGS GF) (Lthr : ThreadGS GF) (Lcr : CrashGS GF),
-      letI : HeapGS .hasLC GF := ⟨G, ⟨Lexts, lctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩
+      letI : HeapGS .hasLC GF := ⟨G, ⟨Lexts, lctx, Lheap, Lgs, Lthr, Lcr⟩⟩
       ThreadBoundLe GF (2 ^ 28) → ServerR.spec (GF := GF)) :
     CrashBootWpT hraftThreadBound (hraft_dist.rserverProg K.D i) (rsrvPc K (i + 1)) := by
   refine rsrvPc_crashBoot_of K (i + 1) _ ?_
-  intro Lexts Lenv Lheap Lgs Lthr Lcr rg htb hb
-  letI : HeapGS .hasLC GF := ⟨G, ⟨Lexts, lctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩
+  intro Lexts Lheap Lgs Lthr Lcr rg htb hb
+  letI : HeapGS .hasLC GF := ⟨G, ⟨Lexts, lctx, Lheap, Lgs, Lthr, Lcr⟩⟩
   iintro ⟨Hs, Ht, Hi, Hm⟩ Hgs
-  iapply (wp_rserverProg (HS Lexts Lenv Lheap Lgs Lthr Lcr htb) K i hi rg hb) $$ Hs Ht Hi Hm Hgs
+  iapply (wp_rserverProg (HS Lexts Lheap Lgs Lthr Lcr htb) K i hi rg hb) $$ Hs Ht Hi Hm Hgs
 
 /-- **Every generation of server `i`'s machine on a malformed deployment** (see the file header), given
 `WellFormed`'s spec at every heap of the statement's Go context (the kit's Link). -/
 theorem rserverBad_crashBoot_of [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS]
     (d : hraft_dist.Deployment) (hd : ¬ d.WF) (i : Nat)
-    (HW : ∀ (Lexts : Exts.LocalGS _ GooseInterp.interps GF) (Lenv : GoString → GoString) (Lheap : NaHeapGS Loc val GF)
+    (HW : ∀ (Lexts : Exts.LocalGS _ GooseInterp.interps GF) (Lheap : NaHeapGS Loc val GF)
         (Lgs : GoStateGS GF) (Lthr : ThreadGS GF) (Lcr : CrashGS GF),
-      letI : HeapGS .hasLC GF := ⟨G, ⟨Lexts, lctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩
+      letI : HeapGS .hasLC GF := ⟨G, ⟨Lexts, lctx, Lheap, Lgs, Lthr, Lcr⟩⟩
       hraftnet.WellFormed.spec (GF := GF)) :
     CrashBootWpT hraftThreadBound (hraft_dist.rserverProg d i)
       (fun L : GooseLocalGS GF => ownGoState (hG := L.goose_go_stateGS) ∅) := by
   intro L hL _
-  obtain ⟨Lexts, Llctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩ := L
+  obtain ⟨Lexts, Llctx, Lheap, Lgs, Lthr, Lcr⟩ := L
   dsimp only at hL
   subst hL
-  letI hG : HeapGS .hasLC GF := ⟨G, ⟨Lexts, Llctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩
+  letI hG : HeapGS .hasLC GF := ⟨G, ⟨Lexts, Llctx, Lheap, Lgs, Lthr, Lcr⟩⟩
   iintro Hgs -
   imodintro
   isplitl [Hgs]
-  · iapply (wp_rserverProg_bad_of (HW Lexts Lenv Lheap Lgs Lthr Lcr) d hd i) $$ Hgs
+  · iapply (wp_rserverProg_bad_of (HW Lexts Lheap Lgs Lthr Lcr) d hd i) $$ Hgs
   · iintro %L' %V' - - - Hgs' -
     imodintro
     iexact Hgs'
@@ -252,8 +252,8 @@ variable [rsrv_sem : github_com.hashicorp.raft.examples.hraftnet.rserver.Assumpt
 theorem rsrvPc_crashBoot [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS] [hRB : ReceiptBoundLe GF (2 ^ 62)]
     (K : HCluster GF) (i : Nat) (hi : i < K.D.ns) :
     CrashBootWpT hraftThreadBound (hraft_dist.rserverProg K.D i) (rsrvPc K (i + 1)) :=
-  rsrvPc_crashBoot_spec K i hi (fun Lexts Lenv Lheap Lgs Lthr Lcr htb =>
-    letI : HeapGS .hasLC GF := ⟨G, ⟨Lexts, lctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩
+  rsrvPc_crashBoot_spec K i hi (fun Lexts Lheap Lgs Lthr Lcr htb =>
+    letI : HeapGS .hasLC GF := ⟨G, ⟨Lexts, lctx, Lheap, Lgs, Lthr, Lcr⟩⟩
     EtcdGrove.hraftnet.rserver.wp_ServerR)
 
 /-- **Every generation of server `i`'s machine on a malformed deployment** (`CrashBootWpT`, over the kit's linked
@@ -262,8 +262,8 @@ theorem rserverBad_crashBoot [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS]
     (d : hraft_dist.Deployment) (hd : ¬ d.WF) (i : Nat) :
     CrashBootWpT hraftThreadBound (hraft_dist.rserverProg d i)
       (fun L : GooseLocalGS GF => ownGoState (hG := L.goose_go_stateGS) ∅) :=
-  rserverBad_crashBoot_of d hd i (fun Lexts Lenv Lheap Lgs Lthr Lcr =>
-    letI : HeapGS .hasLC GF := ⟨G, ⟨Lexts, lctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩
+  rserverBad_crashBoot_of d hd i (fun Lexts Lheap Lgs Lthr Lcr =>
+    letI : HeapGS .hasLC GF := ⟨G, ⟨Lexts, lctx, Lheap, Lgs, Lthr, Lcr⟩⟩
     EtcdGrove.hraftnet.wp_WellFormed)
 
 end final

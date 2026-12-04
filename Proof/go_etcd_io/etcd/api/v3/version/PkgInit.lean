@@ -10,6 +10,8 @@ module
 public import Code.go_etcd_io.etcd.api.v3.version
 public import GeneratedProof.go_etcd_io.etcd.api.v3.version
 public import Proof.github_com.Masterminds.semver.v3.PkgInit
+-- (#85, 2026-12-04) `Versions.JSONModel*` (jsongen's same-package methods) call jsoncodec: its instance
+public import Net.Proof.models_lab.jsoncodec.Base
 
 @[expose] public section
 

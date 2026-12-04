@@ -28,8 +28,8 @@ P12's lemmas, for every deployment or the run's environment (#50):
 - `initGlobal`, `robustStart_nocrash`, `robustStart_crash`: `Robust`'s antecedents at those start states.
 - `etcdEnv_iff`, `etcdEnv_of`: at a deployment with no `AuthLease`/`LeaseCatchup` workload, `EtcdEnv` is
   exactly the opaque environment propositions below (its `noExpiry` and `peerRequests` hold).
-- `godebugFips140Off_unset`: `Hfips` holds when the variable is unset; `freshState_env_unset`: `HEnv` (and
-  the `GRPC_BINARY_LOG_FILTER` premise) hold of fresh states, whose environment is empty.
+- `godebugFips140Off_unset`: `Hfips` holds when the variable is unset; `fsRoots_env_unset`: `HEnv` (and
+  the `GRPC_BINARY_LOG_FILTER` premise) hold of machines whose files start as `fsRoots`, whose environment is empty.
 - `witnessDeployment` (the witness member, one KV workload, two client machines; its `BootFacts`
   `witnessDeployment_boot`) and `pwDeployment` (`dist_test.go`'s shape, three members; its names valid).
 
@@ -231,18 +231,18 @@ root `/tmp`, no listener, no connection, an empty issue record (`witnessClientσ
 
 def clientStates [GoLocalContext] (n : Nat) : List state := List.replicate n witnessClientσ
 
-/-- (env80) The witness's member states launch with the empty environment (`freshState`): `HEnv` and the
+/-- (env80) The witness's member states launch with the empty environment (`fsRoots`'s, #80): `HEnv` and the
 `GRPC_BINARY_LOG_FILTER` premise hold of them. -/
 theorem serverStates_env [GoLocalContext] (d : Deployment) (k : GoString) :
-    ∀ σ ∈ serverStates d, σ.env k = go!"" := by
+    ∀ σ ∈ serverStates d, (extLocal Fs.fsExt σ.world).env k = go!"" := by
   intro σ hσ
   simp only [serverStates, List.mem_map] at hσ
   obtain ⟨m, -, rfl⟩ := hσ
   rfl
 
-/-- (env80) The witness's client states launch with the empty environment (`freshState`). -/
+/-- (env80) The witness's client states launch with the empty environment (`fsOneRoot`'s, #80). -/
 theorem clientStates_env [GoLocalContext] (n : Nat) (k : GoString) :
-    ∀ σ ∈ clientStates n, σ.env k = go!"" := by
+    ∀ σ ∈ clientStates n, (extLocal Fs.fsExt σ.world).env k = go!"" := by
   intro σ hσ
   simp only [clientStates] at hσ
   rw [List.eq_of_mem_replicate hσ]
@@ -250,7 +250,7 @@ theorem clientStates_env [GoLocalContext] (n : Nat) (k : GoString) :
 
 /-- (env80) Every state of `σs ++ σc ++ σn` at the witness's states has the empty environment. -/
 theorem witnessStates_env [GoLocalContext] (d : Deployment) (n₁ n₂ : Nat) (k : GoString) :
-    ∀ σ ∈ serverStates d ++ clientStates n₁ ++ clientStates n₂, σ.env k = go!"" := by
+    ∀ σ ∈ serverStates d ++ clientStates n₁ ++ clientStates n₂, (extLocal Fs.fsExt σ.world).env k = go!"" := by
   intro σ hσ
   simp only [List.mem_append] at hσ
   rcases hσ with (h | h) | h
@@ -357,11 +357,15 @@ theorem godebugFips140Off_unset (h : crypto.fips140.godebugFips140 = go!"") :
     crypto.fips140.GodebugFips140Off :=
   Or.inl h
 
-/-- **`HEnv`** (and `GRPC_BINARY_LOG_FILTER`'s premise) hold of every machine started in a
-`freshState`: its environment is empty (env80, 2026-12-02; until then `HEnv` was `EtcdVerifyOff`, over the
-opaque `etcdVerifyEnv`). -/
-theorem freshState_env_unset [lctx : GoLocalContext] (w : ExtsLocalState exts) (k : GoString) :
-    (Robustness.freshState w).env k = go!"" :=
+/-- **`HEnv`** (and `GRPC_BINARY_LOG_FILTER`'s premise) hold of every machine whose files start as
+`fsRoots rs`: its environment (the Linux extension's, #80; until 2026-12-04 a `freshState`'s core
+`state.env`) is empty (env80, 2026-12-02; until then `HEnv` was `EtcdVerifyOff`, over the opaque
+`etcdVerifyEnv`). -/
+theorem fsRoots_env_unset (rs : List GoString) (k : GoString) : (fsRoots rs).env k = go!"" :=
+  rfl
+
+/-- As `fsRoots_env_unset`, for `fsOneRoot r`. -/
+theorem fsOneRoot_env_unset (r : GoString) (k : GoString) : (fsOneRoot r).env k = go!"" :=
   rfl
 
 /-! ## A concrete deployment -/

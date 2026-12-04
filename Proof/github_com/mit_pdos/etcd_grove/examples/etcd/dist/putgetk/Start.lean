@@ -153,8 +153,8 @@ theorem system_boots [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semanti
     (Hdbo : storage.diskOk)
     (Hbgo : BootGoK peers clients ps ctxs)
     (σs : Nat → state) (σc : state) (Hm : ∀ i < peers.length, MemberFiles i (σs i))
-    (HEnv : ∀ i < peers.length, (σs i).env go!"ETCD_VERIFY" = go!"")
-    (Hbinlog : ∀ m ∈ system peers clients σs σc, m.2.env go!"GRPC_BINARY_LOG_FILTER" = go!"")
+    (HEnv : ∀ i < peers.length, (extLocal Fs.fsExt (σs i).world).env go!"ETCD_VERIFY" = go!"")
+    (Hbinlog : ∀ m ∈ system peers clients σs σc, (extLocal Fs.fsExt m.2.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
     (Hfips : crypto.fips140.GodebugFips140Off)
     [G : GooseGlobalGS .hasLC putgetGF] [π : NetProtoGS] (S5 : etcd_dist.S5Draft putgetGF)
     (Γ : etcd_dist.DistView) (mid : w64) :
