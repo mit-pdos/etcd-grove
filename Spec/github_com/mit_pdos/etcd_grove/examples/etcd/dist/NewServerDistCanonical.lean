@@ -518,15 +518,15 @@ The keep-dependent rows of a run whose crash keeps live in the keep slot `srvKee
 `NewServer.crashAware_dist.law`: the dist arms `specArmF_distK`/`specArmC_distK` at those rows. A `.law` (a `Prop`),
 not an axiom: P4 takes it as a hypothesis; the crash-aware canonical proof (A) discharges it. -/
 
-/-- **The fresh WAL area without its crash token** (`walAreaFresh`'s rows but `WalFs.walCrashTok`, which a run over
-the keep slot finds in the slot's `srvWalKeep`, at the slot's `.first false false false`). -/
+/-- **The fresh WAL area without its crash token and disk fragment** (`walAreaFresh`'s rows but `WalFs.walCrashTok`,
+which a run over the keep slot finds in the slot's `srvWalKeep`, at the slot's `.first false false false`; B4 S4,
+2026-12-04: and but `WalFs.walAbsent a.dir`, which the slot's `walNoSaveF` holds). -/
 def walAreaFreshK (dir : GoString) : IProp GF :=
   iprop(∃ a : WalA GF, ⌜a.dir = dir ∧ WalFs.InArea a.r a.dir go!"wal" ∧ cleanAbsPath a.r ∧ a.Sio.path a.dir⌝ ∗
     (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
      iprop(WalFs.walAreaOk walCodec walSrvMr a.R a.jr a.r ∗ WalFs.dirDurable a.r ∗
       Fs.osPathS a.R a.r (DFrac.own 1) a.jr ∗ WalFs.walAreaRes a.jr ∗
-      Fs.osCallPerm (Fs.callKey a.R a.r) 1 ∗ WalFs.walUnlockedTok ∗
-      WalFs.walAbsent a.dir)))
+      Fs.osCallPerm (Fs.callKey a.R a.r) 1 ∗ WalFs.walUnlockedTok)))
 
 /-- **The WAL's fresh slot over the keep slot** (`wal.bootRes cfg`'s rows, `wal.bootRes_iff`, with the WAL area's
 crash token in the keep slot: `walAreaFreshK`). -/

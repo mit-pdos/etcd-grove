@@ -120,16 +120,40 @@ def walAreaBlankA (a : WalA GF) (dir : GoString) : IProp GF :=
       Fs.osCallPerm (Fs.callKey a.R a.r) (1 : Qp).half ∗ WalFs.walCrashTok)) ∗
     ∃ (id cid : w64), walFilesR a id cid walFresh [])
 
-/-- **The WAL area holding a blank WAL, without its crash token** (B4 S3, `notes/etcd-crash-b4-trusted.md` §2.2):
-`walAreaBlankA`'s body at some area but `WalFs.walCrashTok`, which a run over the keep slot finds in the slot's
-`srvWalKeep` (as `walAreaFreshK` of `walAreaFreshA`). -/
+/-- **A blank WAL's files without their disk fragment** (B4 S4, 2026-12-04): `walFilesR` but `walDiskAtI a.dir i d`,
+which a first start's keep slot holds (`walNoSaveF`) from its allocation on; `d` is the files' durable state at the
+allocation, through its facts only. -/
+def walFilesRK (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist) : IProp GF :=
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  iprop(∃ (i : Nat) (d : WalDur), WalFs.walNamed a.dir i ∗
+    WalFs.walUnlockedTok ∗ Fs.osCallPerm (Fs.callKey a.R a.dir) (1 : Qp).half ∗
+    ⌜walFilesFactsC id cid σ Hs d ∧ d.cut = 0⌝ ∗ □ (WalFs.walTornI a.dir i -∗ False))
+
+/-- **`walFilesR` is `walFilesRK` and the disk fragment** (B4 S4), at the same incarnation and durable state. -/
+theorem walFilesR_splitK (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist) :
+    walFilesR a id cid σ Hs ⊢ walFilesRK a id cid σ Hs ∗
+      ∃ (i : Nat) (d : WalDur), WalFs.walDiskAtI (W := a.W) a.dir i d ∗ ⌜walFilesFactsC id cid σ Hs d⌝ := by
+  unfold walFilesR walFilesRK
+  iintro ⟨%i, %d, Hd, Hn, Hu, Hc, %hf, #Ht⟩
+  isplitr [Hd]
+  · iexists i, d
+    iframe Hn Hu Hc Ht
+    ipureintro; exact hf
+  · iexists i, d
+    iframe Hd
+    ipureintro; exact hf.1
+
+/-- **The WAL area holding a blank WAL, without its crash token and disk fragment** (B4 S3,
+`notes/etcd-crash-b4-trusted.md` §2.2; B4 S4, 2026-12-04: without the WAL directory's disk fragment, `walFilesRK`):
+`walAreaBlankA`'s body at some area but `WalFs.walCrashTok` and `walDiskAtI`, which a run over the keep slot finds in
+the slot (`srvWalKeep`, `walNoSaveF`; as `walAreaFreshK` of `walAreaFreshA`). -/
 def walAreaBlankK (dir : GoString) : IProp GF :=
   iprop(∃ a : WalA GF, ⌜a.dir = dir ∧ WalFs.InArea a.r a.dir go!"wal" ∧ cleanAbsPath a.r ∧ a.Sio.path a.dir⌝ ∗
     (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
      iprop(WalFs.walAreaOk walCodec walSrvMr a.R a.jr a.r ∗ WalFs.dirDurable a.r ∗
       Fs.osPathS a.R a.r (DFrac.own 1) a.jr ∗ WalFs.walAreaRes a.jr ∗
       Fs.osCallPerm (Fs.callKey a.R a.r) (1 : Qp).half)) ∗
-    ∃ (id cid : w64), walFilesR a id cid walFresh [])
+    ∃ (id cid : w64), walFilesRK a id cid walFresh [])
 
 /-- **The data directory `d` with a first start's leftovers, at instances and roots of its own** (B4 S3,
 `notes/etcd-crash-b4-trusted.md` §2.2): `dataAreaFresh` with `dataLeft h blank` in place of "no name" (the keep

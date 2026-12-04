@@ -17,6 +17,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvWalCrash
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvCrashImage
 public import Spec.go_etcd_io.raft.v3.Api
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.Inv
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.UnsavedDefs
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.FileDur
 public import GooseLang.Ext.Fs.CrashTok
 public import Perennial.Ghost.GhostVar
@@ -108,6 +109,17 @@ def srvWalKeep (h : WalH GF) : IProp GF :=
   letI := h.ext; letI := h.semOk; letI := h.has
   iprop(WalFs.walInv (W := h.W) walCodec walSrvMr h.R h.jr h.r ∗ WalFs.walCrashTok (W := h.W) ∗
     Fs.osSharedInv h.R)
+
+/-- (B4 S4, 2026-12-04, `notes/etcd-crash-b4.md` §6, route 3) **No save yet in the WAL directory `h.dir`** (a first
+start's slot row before `newRaftNode`): the directory's disk fragment at some incarnation, holding no WAL or a blank
+one (`walBlank`: `Create`'s records, nothing a `Save` wrote), before `wal.Create` and while `Discard` runs; or the
+opened WAL `h` at `Create`'s history `[]` (between `Create` and `newRaftNode`, which moves the WAL into raft's
+durability with the slot's phase). The crash law reads the next generation's WAL area off it
+(`walAbsent_crash_keep`, `walDiskAt_crash_blank_keep`). -/
+def walNoSaveF (h : WalH GF) : IProp GF :=
+  letI := h.ext; letI := h.semOk; letI := h.has
+  iprop((∃ (i : Nat) (o : Option WalDur), WalFs.walDirIsI (W := h.W) h.dir i o ∗
+      ⌜∀ d, o = some d → WalFs.walBlank (d.H.map WalOpG.toM)⌝) ∨ walHistH h [] true)
 
 end durDefs
 
@@ -220,19 +232,22 @@ open and closed keeps `Kb`/`Kbc` (T10's: fixed definitions in the specs, never b
 a restart's raft state (the image's), which a restart's slot holds until `newRaftNode` moves it (P4-5). -/
 def srvKeepAt (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName) (Sr : RaftState)
     (Kb Kbc : SrvKN GF → IProp GF) (kr : SrvKeepKey GF) : SrvKeepPh → IProp GF
-  | .first n s e => iprop(∃ (h : WalH GF) (νk : WalNamesK GF) (γm : GName),
-      ⌜h.dir = srvWalDirOf dd⌝ ∗ srvWalKeep h ∗
-      (if n then srvDurKeep γ id νk h
-       else raftState γ.cl id RaftState.init ∗ ∃ x, nodeCrashTok γ.cl id x) ∗
-      (if s then snapDirKeep (config.snapDirOf dd) γd (srvImageM γ.authOn γ)
-                   (fun j => monoNatLbOwn γm (uint.nat j + 1))
-       else ghostMapAuth γd 1 (∅ : GMap w64 Unit)) ∗
-      -- (G3) from the backend's move on: the backend's crash keep and the durable spine, at one witness
-      -- agreeing with the arms above
-      (if e then ∃ k : SrvKN GF,
-          ⌜srvKNOk γ id dd k ∧ kr (.first n s e) k ∧ k.h = h ∧ k.νk = νk ∧ k.γm = γm⌝ ∗
-          osSpineDur k.jd [go!"member", go!"snap"] k.J ∗ Kb k
-       else True))
+  -- (B4 S4, 2026-12-04, route 1) the phase rule: the snapshot map moves into `snapDirKeep` in the same update as
+  -- raft's durability (`s = n`), and the backend's keep is in place by then (`n = true → e = true`). After the move
+  -- (`.first true true true`) the content is a restart's (`.restart true true`'s, at a witness `k`: B4-F's `n = true`
+  -- case is the restart crash law, route 2); before it, the WAL area's keep with no save yet (`walNoSaveF`, route
+  -- 3), raft's initial state with the vacancy's crash token, the empty snapshot map, and (G3) from the backend's
+  -- move on the backend's crash keep and the durable spine, at a witness agreeing with the WAL arm.
+  | .first n s e => iprop(⌜s = n ∧ (n = true → e = true)⌝ ∗
+      if n then iprop(∃ k : SrvKN GF, ⌜srvKNOk γ id dd k ∧ kr (.first n s e) k⌝ ∗
+        (srvDurKeep k.γ id k.νk k.h ∗ srvWalKeep k.h) ∗ srvSnapKeepK k dd ∗
+        osSpineDur k.jd [go!"member", go!"snap"] k.J ∗ Kb k)
+      else iprop(∃ h : WalH GF, ⌜h.dir = srvWalDirOf dd⌝ ∗ srvWalKeep h ∗ walNoSaveF h ∗
+        raftState γ.cl id RaftState.init ∗ (∃ x, nodeCrashTok γ.cl id x) ∗
+        ghostMapAuth γd 1 (∅ : GMap w64 Unit) ∗
+        (if e then ∃ k : SrvKN GF, ⌜srvKNOk γ id dd k ∧ kr (.first n s e) k ∧ k.h = h⌝ ∗
+            osSpineDur k.jd [go!"member", go!"snap"] k.J ∗ Kb k
+         else True)))
   | .restart true o => iprop(∃ k : SrvKN GF, ⌜srvKNOk γ id dd k ∧ kr (.restart true o) k⌝ ∗
       (srvDurKeep k.γ id k.νk k.h ∗ srvWalKeep k.h) ∗
       srvSnapKeepK k dd ∗
