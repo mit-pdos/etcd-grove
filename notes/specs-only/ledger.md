@@ -14975,3 +14975,21 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   returns `Qr ∨ Qd` (`Qr` exactly when the refusal was written). Stronger for every caller (`Qd := True` recovers
   the old reading up to the dropped update).
 - **Decision.** grpc lead 5 (zeldovich-proving-3, #81), 2026-12-04.
+## 2026-12-04: `metadata.MD.Copy.spec` stated for the value receiver
+
+- **Spec.** `metadata.MD.Copy.spec` (`Spec/google_golang_org/grpc/metadata/MD__Copy.lean`, #81 stage A11; proved
+  over the real body, internal, unlinked; its callers `serverTransportStream.writeHeaderLocked` and `.WriteStatus`
+  are unlinked too; no axiom states or takes it).
+- **Defect.** Stated only for the pointer form, `l @!! *MD @!! "Copy"` with `l ↦{dl} md`: the call Goose emits for
+  an addressable `s.header.Copy()`. The client stream's `Header` and `Trailer` (`model_transport.go:756, 771`) call
+  `metadata.MD(s.header).Copy()`: the conversion is not addressable, so Goose emits the value form
+  (`MethodResolve MD.ty "Copy"` on the loaded map). The pointer form reduces to the value form by pure steps
+  (`ptr_Copy_unfold`: load, then the value method), not the other way, so the spec could not be used there.
+- **Evidence.** helper c6's survey (`grpc/c6/SURVEY.md`, row 17's rest), the translation (`Code/google_golang_org/
+  grpc/chunk0.lean`, `clientTransportStream.Header.impl`/`Trailer.impl`).
+- **Change.** The spec is the value form, `md @!! MD.ty @!! "Copy"`, the same pre and post less `l ↦{dl} md`
+  (as the SpecPlan's `MD.Copy.spec`, which is the value form). The pointer form is a lemma of it,
+  `metadata.MD.Copy.wp_ptr` (`Proof/google_golang_org/grpc/metadata/CopyPtr.lean`, a defs module: the
+  method's unfolding and the load), with exactly the old statement; the two server callers apply it to the
+  spec they take, their statements unchanged.
+- **Decision.** grpc lead 5 (zeldovich-proving-3, #81), 2026-12-04 (c7's brief).

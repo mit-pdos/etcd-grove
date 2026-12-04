@@ -1,6 +1,6 @@
 /-
 Proof of `Spec/google_golang_org/grpc/metadata/MD__Copy.lean` over the real body (#81 stage A11,
-2026-12-04): `out := make(MD, len(md)); for k, v := range md { out[k] = copyOf(v) }`, `copyOf`'s
+2026-12-04; the value receiver since c7, the same day): `out := make(MD, len(md)); for k, v := range md { out[k] = copyOf(v) }`, `copyOf`'s
 body inline (`make` and `copy`). As `FromIncomingContext`'s proof, without the key's lowering.
 Lean-first.
 -/
@@ -35,12 +35,10 @@ private theorem md_wp_map_nil_for_range (body : GoFunc) (key_type elem_type : go
   itrivial
 
 theorem metadata.MD.Copy.wp_proof : metadata.MD.Copy.spec (GF := GF) (hG := hG) := by
-  intro l dl md m dq V dv
-  wp_start as ⟨Hl, Hm, Hvs⟩
+  intro md m dq V dv
+  wp_start as ⟨Hm, Hvs⟩
   haveI : go.NotInterface (go.GoType.MapType go.string (go.GoType.SliceType go.string)) :=
     ⟨trivial⟩
-  wp_auto
-  wp_method_call; wp_call
   wp_auto
   icases Hm with (⟨%Hnil, %Hm0⟩ | Hm)
   · subst Hnil Hm0
