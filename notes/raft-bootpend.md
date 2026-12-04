@@ -421,3 +421,51 @@ now takes the arms disjunction; the run loop's regular arm `Hp'` needs `rs.bpend
    `RestartNode.lean`'s close (`RNTie.of_eq … rfl`) then takes `BootPendR` in the boot branch.
 4. Then the three `sorry`s, the regenerations (`gen-raft-tla`, `copy-part` RaftNoAx/KvRaft, `gen-link` all modes,
    `gen-init`) and the gates.
+
+**Session bp7 (2026-12-04; supersedes bp6's plan where they differ).** Branch `raft-bootpend-wip/2026-12-04` @
+`aa900a30b7` (on `origin/lean` merged at `3927b204a4`). Raft's `Link`, `Linked`, `TracedLinked` build; one `sorry
+-- BOOTPEND` site left in each restart (`RawNodeStart.lean`'s `NewRawNode_restart_impl`, `RestartNode.lean`'s
+`RestartNode.wp_proof`). Ledger entries of 2026-12-04 (session bp7): three.
+
+- **Item 1 done (`RawNode.Advance`).** The spec's boot premise (pre-approved; `form` scope-guarded, `(∀ md, ¬ S md) →`).
+  `TracedRawNodeAdvance`: the snapshot loop carries `RNTie γ rs gc cf s1` before the acknowledgement (re-derived per
+  step: `ownRawNode_bootPendR` + `BootPendR.local_step`, a follower kept: `wp_step_pending(_g)`'s new post
+  `s.role = .follower → s'.role = .follower`, `RoleUp.fol_keep`); the acknowledgement's mode at `rs.cfg` by
+  `snapack_fold` (`wp_step_snapack`'s fold-is-some); the no-loan branch: in boot-pending `cj = capplied` (the premise),
+  so the ghost index stays, otherwise `gc = rs.cfg`; the apply-response loop re-derives the tie per step
+  (`ownRawNode_bootPendR_g`: `applied ≤ applying = delivered ≤ capplied`). `node.run` supplies the premise:
+  `advanceP` carries `node.Advance`'s boot premise (`L = none → bootPendV γ.raft ca cfg → n ≤ ca`), and `runCfg`
+  gains `rs.bpend = true → rs.mode.isDyn ∧ rs.capplied = ca ∧ bootPendV γ.raft ca rs.cfg` (`runCfgR_bpend`).
+  `bootPendV` (`InvNodeChan`) is `bootPend` at raft's names (`bootPend_V`, `bootPend_of_V`, private in
+  `InvNodeRule`, used through `import all`).
+- **Item 2 done (`node.ApplyConfChange`).** A node not boot-pending in raft can hold a boot-pending view (the
+  regular case lands on a prefix when the decisions in the bootstrap range remove voters). So the boot case takes
+  `applyChange o' v.membership = some m'` (owner's approval, posted on #50; the `o` half derived:
+  `memApply_addNew`, `listToSet_take_succ`). Raft's boot arm takes a flag `b'` (stays boot-pending: `b' = true →
+  k+1 < bootLen`, `b' = false → G' = cs'`; post `bpend := rs.bpend && b'`); `confcP`'s payload adds `DynCCBoot`
+  (at a boot-pending view: `ca = k`, the decided fold through the entry, the flag); `runCfg_confc` returns the arm
+  (`bpend = false`: the regular one; `bpend = true`: the boot one, `capplied = ca = k` from `runCfg`);
+  `headRest_cfg`'s wand is over any `bpend`. The node API proof: both cases give the decisions to `k`, the two
+  effects, a membership `m''` at `k+1` (`confAt_fold_impl` gives the fold) and the view after; the regular case at a
+  boot-pending view has `v.applied = k` (its premise) and `G' = stOf m'`, `b' = false`.
+- **Left: item 3, the restart** (both `sorry`s: same work twice, `RestartNode.wp_proof` repeats
+  `NewRawNode_restartAt_impl`'s construction). Plan:
+  1. `rawNodeRestarted` (`RawNodeStartSpec.lean`) gets `bpend := decide (bootPend γ a m)` (or a parameter `b` the
+     callers set). `restartAtSpec`'s pre `confAt γ a m` becomes `confAt γ a M ∗ ⌜M = m ∨ bootPend γ a m⌝`
+     (ghost configuration `stOf M`, tracker `stOf m`, from `confStateIs csm m`); the scoped callers
+     (`sc = some md`) pass `M = m` and need `¬ bootPend γ a m` for `bpend = false` (`RestartScopeOk` gives the
+     simple configuration over the names' voters: the whole bootstrap set, so `bootPend_ne_full`), or the scope
+     takes the premise (ledger).
+  2. In `NewRawNode_restartAt_impl`: `g := ⟨a, stOf M, fp, MA⟩` with `MA`/`HfoldA` from `confAt γ a M`; the record's
+     `cfg := stOf m`; `ownRawNodeAt_intro`'s `Hcftie`: `M = m` and not boot-pending, `RNTie.of_eq`; boot-pending,
+     `BootPendR` (follower; `applied = max b Applied ≤ a`; `a < bootLen ≤ σ.last ≤ commit`? check `Hboot`
+     `γ.bootLen ≤ σ.last` against the restart commit `σ.rcommit`, which `BootPendR` needs (`bootLen ≤ committed`);
+     the bootstrap entries conf entries; an unapplied conf entry at `bootLen - 1 ≥ a`): `ownRawNode_bootPendR`.
+  3. The tracker's validity (`Hval`, `Hres`, `restore_of_confStateIs`) came from `confAt γ a m`; at `m = bootPfx γ a`
+     take it from the simple membership (`memValid_simple`, `a > 0`), and for `a = 0` (the empty conf state:
+     `bootPfx γ 0 = simple ∅`, not `memValid`) the empty restore (`confchange.Restore.spec_empty`, `newRaft.lean:84`,
+     `ConfStateOk`'s other disjunct): check that `NewRawNode.spec`'s raw triple admits it, else a ledger entry.
+  4. The post's `restartR … (stOf m)` reads the protocol state at the ghost configuration: `stOf M` (as bp6's `Ready`
+     specs, `toRState rs fp s gc`); `NewRawNode_restart_impl` then wraps both cases, and `RestartNode` the same.
+  Then the regenerations (`gen-raft-tla`, `copy-part` RaftNoAx/KvRaft, `gen-link` all modes, `gen-init`), the full VM
+  build and the gates. `apply-viewrow` was not on `lean` at bp7: the etcd sites wait.
