@@ -1091,6 +1091,8 @@ private theorem wp_step_snapack
          -- (the `RawNode`'s tie after the acknowledgement)
          (∀ dec c0 h0 g, md = .dyn dec c0 h0 g →
             ((cfgFold (effDec dec Ml) c0 D).getD g.cfg).cfg = snapCfg sv sv.Metadata'.ConfState'.lists) ∧
+         -- (session bp6) and the fold some (the ghost and the tracker meet whatever `getD`'s default)
+         (∀ dec c0 h0 g, md = .dyn dec c0 h0 g → ∃ cs, cfgFold (effDec dec Ml) c0 D = some cs) ∧
          ∃ (prs : GMap w64 Loc) (pvs : GMap w64 Progress) (il : Bool), s' = { s with
            logst := ackSnapLog s.logst (appendAckM id t (e.getD ⟨W64 0, W64 0⟩)) s.term sv,
            progress := prs, prvals := pvs, isLearner := il }⌝ }} := by
@@ -1292,7 +1294,8 @@ private theorem wp_step_snapack
     iapply HΦ $$ %err %s' %md'
     iframe Hphys Hghost
     ipureintro
-    refine ⟨Hwf', Hslg.2 (by msg_ne) (by msg_ne), fun h => by subst h; exact Hstp.1, Hmd2, ?_, Hs'⟩
+    refine ⟨Hwf', Hslg.2 (by msg_ne) (by msg_ne), fun h => by subst h; exact Hstp.1, Hmd2, ?_,
+      fun dec c0 h0 g hmd => (fun ⟨_, cs, HcM, _⟩ => ⟨cs, HcM⟩) (HcsD dec c0 h0 g hmd), Hs'⟩
     intro dec c0 h0 g hmd
     obtain ⟨-, cs, HcM, -, Hcc⟩ := HcsD dec c0 h0 g hmd
     rw [HcM]; exact Hcc
@@ -1489,7 +1492,7 @@ theorem ackSnapLog_facts_miss (ls : LogState) (m : MessageM) (t : w64) (sv : Sna
 private theorem advRS_some {rs : RNState} (t : w64) (ca : Nat) {l : SnapLoan} (h : rs.slent = some l) :
     advRS rs t ca = { rs with steps := [], term := t, capplied := ca, flw := false, slent := none,
                               unpersisted := [], delivered := l.dlv,
-                              cfg := rs.mode.foldCfg l.decs l.dlv rs.cfg } := by
+                              cfg := rs.mode.foldCfg l.decs l.dlv rs.cfg, bpend := false } := by
   unfold advRS; rw [h]
 
 /-- (2026-10-28, stage U3c) A follower's campaign guard holds (it is a pre-candidate's). -/
@@ -1919,7 +1922,7 @@ theorem RawNode.Advance.tracedSpec_proof
             (fun hd => ⟨Happ1, fun _ => by rw [Hpv1]; rfl, Hdlen', Hdlast, Hcm1⟩)
             l.decs HlDf (subDecs_of Hsub) (RNMode.toG_tie Hcftie)
             (by tr_none) $$ [$Hphys $Hghost $Hmin $Hlc1 $Hdl] as %err %s2 %md2 ⟨Hphys, Hghost, %Hst2⟩
-          obtain ⟨Hwf2, Hlg2, Hmds, Hmdd, Hmdc, prs2, pvs2, il2, Hs2⟩ := Hst2
+          obtain ⟨Hwf2, Hlg2, Hmds, Hmdd, Hmdc, Hmdf, prs2, pvs2, il2, Hs2⟩ := Hst2
           have Hmd2 := snapack_mode Hmds Hmdd
           have Hl2 : s2.logst =
               ackSnapLog s1.logst (appendAckM id tA (eA.getD ⟨W64 0, W64 0⟩)) s1.term l.snap := by
@@ -2070,7 +2073,7 @@ theorem RawNode.Advance.tracedSpec_proof
             (fun hd => ⟨Happ1, Hsnb1, Hdlen', Hdlast, Hcm1⟩)
             l.decs HlDf (subDecs_of Hsub) (RNMode.toG_tie Hcftie)
             (by tr_none) $$ [$Hphys $Hghost $Hmin $Hlc1 $Hdl] as %err %s2' %md2 ⟨Hphys, Hghost, %Hst2⟩
-          obtain ⟨Hwf2, Hlg2, Hmds, Hmdd, Hmdc, prs2, pvs2, il2, Hs2'⟩ := Hst2
+          obtain ⟨Hwf2, Hlg2, Hmds, Hmdd, Hmdc, Hmdf, prs2, pvs2, il2, Hs2'⟩ := Hst2
           have Hmd2 := snapack_mode Hmds Hmdd
           have Hl2' : s2'.logst =
               ackSnapLog s1.logst (appendAckM id tA (eA.getD ⟨W64 0, W64 0⟩)) s1.term l.snap := by

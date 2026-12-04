@@ -443,10 +443,14 @@ theorem wp_rn_raft_Step_net_tr (wp_raft_Step : raft.Step.spec (GF := GF) (hG := 
       (fun _ => ⟨.inl Hsn, Hfl', logStoreRec_stored Hsd, Hu, Ha, Hc⟩) ⟨Hsn, Hc⟩
     simpa only [Bool.or_false] using h
   try wp_auto
+  -- (session bp6) a boot-pending node stays one (`RoleUp`)
+  icases ownRawNode_bootPendR γ rs gc fp _ cf rnv.raft' id s'
+      (fun hd hb => BootPendR.pre_step ((Hcftie hd).2.2 hb) rfl Hpcs.2.2 Hc) $$ Hphys Hghost
+    with ⟨%Hbpd, Hphys, Hghost⟩
   iapply HΦ $$ %err %s'.term
   isplitl
   · iapply ownRawNode_intro_tr γ rn id { rs with term := s'.term } s' cf fp
-        rnv sv hprev steps Hwf' Hin
+        rnv sv hprev steps (Hcftie := RNTie.mono Hcftie rfl rfl rfl rfl fun hd hb _ => Hbpd hd hb) Hwf' Hin
         Hasync (by rw [Ha]; exact Hdlen) (by rw [Hu]; exact Hunp)
         (fun h => by rw [Hsn]; exact Hsnap h)
         Hstok' rfl (by rw [Hsg]; exact ⟨Hstor.1, by rw [Hsn1.2, Hsneq, ← Hns0.2]; exact Hstor.2⟩)
@@ -634,7 +638,12 @@ theorem wp_rn_raft_Step_hup_tr (wp_raft_Step : raft.Step.spec (GF := GF) (hG := 
     (logStoreRec_ksn Hsd) (by first | exact Href.commit_mono | exact Hcv.commit | exact Hc) (by first | exact Href.snapQueue | exact Hcv.queue | exact Hcv.1.snapQueue) $$ Hledger
   ihave #Hsloc' := snapLocOk_keep γ id (.inl Hsn) $$ Hsloc
   isplitl
-  · iapply ownRawNode_intro_tr γ rn id { rs with term := s'.term } s' cf fp rnv sv hprev steps Hwf' Hin
+  -- (session bp6) a boot-pending node stays one (`RoleUp`)
+  icases ownRawNode_bootPendR γ rs gc fp _ cf rnv.raft' id s'
+      (fun hd hb => BootPendR.pre_step ((Hcftie hd).2.2 hb) rfl Hpcs.2.2 Hc) $$ Hphys Hghost
+    with ⟨%Hbpd, Hphys, Hghost⟩
+  · iapply ownRawNode_intro_tr γ rn id { rs with term := s'.term } s' cf fp rnv sv hprev steps
+      (Hcftie := RNTie.mono Hcftie rfl rfl rfl rfl fun hd hb _ => Hbpd hd hb) Hwf' Hin
       Hasync (by rw [Ha]; exact Hdlen) (by rw [Hu]; exact Hunp) (by rw [Hsn]; exact Hsnap)
       (stepsOk_mono_le s s' _ Ht1 ⟨Hpv, (logStoreRec_stored Hsd)⟩ Hc Ha (tc_le_of_gh Hgh) Hstok) rfl Hstor'
       (Hpvoff.step rfl rfl Hpre Hgh (by have := Ht2 rfl; omega) Hpcs (fun _ => Htc1))
@@ -833,6 +842,10 @@ theorem wp_applyConf_dyn_g
   imod ownStepGhost_ccNums γ _ cf id s (fun h => (Htr h).2.1.le) $$ Hghost with ⟨%Hnums, Hghost⟩
   icases (entails_wand (persistent_entails_left (ownStepGhost_inv γ _ cf id s))) $$ Hghost with ⟨Hghost, #Hci⟩
   imod isCommitted_trNoConfG γ ⊤ D (fun _ _ => CoPset.mem_full) $$ Hci HDd with %Hg3
+  have HkD : k < D.length := by
+    rcases Hpre with ⟨-, h⟩ | ⟨-, -, -, -, h, -⟩
+    · exact h.2.1
+    · exact h
   icases rnTrace_cc γ rnv.raft' id cf rs.delivered s (fun hs => by
       obtain ⟨-, -, hsl⟩ := Htr (Hgtr ▸ hs)
       have := HDn hsl

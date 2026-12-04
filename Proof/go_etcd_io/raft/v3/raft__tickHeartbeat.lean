@@ -87,7 +87,7 @@ theorem raft.tickHeartbeat.wp_proof
           iframe Hphys Hghost r
           isplitr
           · ipureintro
-            exact ⟨⟨Hwf, TickProgress.refl _, fun _ h => h⟩, rfl, .inl rfl, fun h => h⟩
+            exact ⟨⟨Hwf, TickProgress.refl _, fun _ h => h⟩, rfl, .inl rfl, by intro h; first | trivial | exact h⟩
           ileft; iframe HG; ipureintro; rfl
         · rw [decide_eq_false Hlt]
           try wp_auto
@@ -99,7 +99,7 @@ theorem raft.tickHeartbeat.wp_proof
           iframe Hphys Hghost r
           isplitr
           · ipureintro
-            exact ⟨⟨Hwf, ⟨Int.le_refl _, PVoteLe.refl _, fun _ h _ => .inl h⟩, fun _ h => h⟩, rfl, .inr rfl, fun h => h⟩
+            exact ⟨⟨Hwf, ⟨Int.le_refl _, PVoteLe.refl _, fun _ h _ => .inl h⟩, fun _ h => h⟩, rfl, .inr rfl, by intro h; first | trivial | exact h⟩
           ileft; iframe HG; ipureintro; rfl
       all_goals
         wp_join_done
@@ -107,7 +107,7 @@ theorem raft.tickHeartbeat.wp_proof
         iframe Hphys Hghost r
         isplitr
         · ipureintro
-          exact ⟨⟨Hwf, TickProgress.refl _, fun _ h => h⟩, rfl, .inl rfl, fun h => h⟩
+          exact ⟨⟨Hwf, TickProgress.refl _, fun _ h => h⟩, rfl, .inl rfl, by intro h; first | trivial | exact h⟩
         ileft; iframe HG; ipureintro; rfl
     · -- (2026-10-17) `checkQuorum` on: `r.Step(&pb.Message{From: new(r.id), Type:
       -- pb.MsgCheckQuorum.Enum()})`, built as the `MsgBeat` below; the leader may step down
@@ -255,7 +255,7 @@ theorem raft.tickHeartbeat.wp_proof
     iframe Hphys Hghost r
     isplitr
     · ipureintro
-      exact ⟨⟨Hwf, TickProgress.refl _, fun _ h => h⟩, rfl, .inl rfl, fun h => h⟩
+      exact ⟨⟨Hwf, TickProgress.refl _, fun _ h => h⟩, rfl, .inl rfl, by intro h; first | trivial | exact h⟩
     ileft; iframe HG; ipureintro; rfl
   obtain ⟨⟨Hwf1, Hcm1, Htr⟩, Hgh2, Hs12, Hs1r⟩ := Hs1
   -- no quorum check: the caller's `Gm s` (`"Hskip"`)

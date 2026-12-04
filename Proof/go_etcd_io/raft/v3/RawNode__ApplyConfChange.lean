@@ -75,8 +75,8 @@ theorem RawNode.ApplyConfChange.wp_proof
       iright
       isplitr
       · ipureintro; rw [hm]; rfl
-      rw [← RNState.with_bpend_false rs Hpre.1 (c := cs') (k := k + 1)
-        (b := decide (k + 1 < γ.reBoot.length))]
+      rw [← RNState.with_bpend_false rs Hpre.1 (c := cs0) (k := k0 + 1)
+        (b := decide (k0 + 1 < γ.reBoot.length))]
       iframe Hrn
       ipureintro; exact ⟨Hcs0.1, Hcs0.2.1, Hcs0.2.2.1, Hcs0.2.2.2, trivial⟩
     · simp only [ownConfChangeI]
@@ -103,8 +103,8 @@ theorem RawNode.ApplyConfChange.wp_proof
       iright
       isplitr
       · ipureintro; rw [hm]; rfl
-      rw [← RNState.with_bpend_false rs Hpre.1 (c := cs') (k := k + 1)
-        (b := decide (k + 1 < γ.reBoot.length))]
+      rw [← RNState.with_bpend_false rs Hpre.1 (c := cs0) (k := k0 + 1)
+        (b := decide (k0 + 1 < γ.reBoot.length))]
       iframe Hrn
       ipureintro; exact ⟨Hcs0.1, Hcs0.2.1, Hcs0.2.2.1, Hcs0.2.2.2, trivial⟩
   have Hm := hm

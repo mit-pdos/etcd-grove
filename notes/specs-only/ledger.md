@@ -15154,3 +15154,25 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   harness (bootstrapped nodes, `NewRawNode`'s empty start) never holds a boot-pending node; `RnCfgIn.keep` takes
   `rs.bpend = false → rs'.bpend = false`.
 - **Decision.** (1) The owner, 2026-12-04 (pre-approved). (2) New internal premise, reported to the owner (session bp6).
+
+## 2026-12-04: raft boot-pending, session bp6: `raft.tickHeartbeat.spec`'s tie, the `Ready` specs at the ghost configuration
+
+- **Spec.** (1) `raft.tickHeartbeat.spec` (`Spec/go_etcd_io/raft/v3/raft__tickHeartbeat.lean`; its forms
+  `untracedTriple`, `untracedEndTriple`, `tracedTriple`). (2) `RawNode.readyWithoutAccept.spec`'s post.
+  (3) `RawNode.acceptReady.spec`'s post.
+- **Defect.** (1) The premise `∀ dec c0 h0 g, md = .dyn dec c0 h0 g → g.cfg.cfg = c` (the struct's configuration the
+  ghost's) cannot be given at a boot-pending follower, which ticks `tickHeartbeat` too: `TickFnOk` does not tie the
+  tick function to the role. (2), (3) Since `toRState`'s ghost configuration argument (session bp5) the posts read the
+  protocol state at the tracker (`toRState rs fp s`, default `rs.cfg`), which a boot-pending node's `ownRawNodeAt` does
+  not hold.
+- **Evidence.** `RawNode.Tick.wp_absProof` (`RawNode__TickAbs.lean`); `RawNode.readyWithoutAccept.wp_proof`,
+  `RawNode.acceptReady.wp_proof`.
+- **Change.** (1) Before: `(∀ dec c0 h0 g, md = .dyn dec c0 h0 g → g.cfg.cfg = c) →`. After: `md.Tie c s →` (weaker: the
+  proof's `MsgBeat` step runs at a leader, where the tie gives the configuration; the join carries `s2.role ≠
+  .follower → s.role ≠ .follower` from the check-quorum step's `RoleUp`). (2) Before: `⌜toRState rs r.fp s = r ∧ …
+  ∧ (∀ md, sc = some md → … ∧ (md.transfer = false → …))⌝`. After: `⌜toRState rs r.fp s r.cfg = r ∧ … ∧ (∀ md, sc =
+  some md → … ∧ (md.transfer = false → …) ∧ r.cfg = rs.cfg)⌝`. (3) Before: `∃ fp, ownRawNodeAt … { toRState rs fp s
+  with … } qs' ip' sc`. After: `∃ fp gc, ownRawNodeAt … { toRState rs fp s gc with … } qs' ip' sc ∗ ⌜∀ md, sc = some
+  md → gc = rs.cfg⌝`.
+- **Decision.** Proof work (session bp6): (1) weakens a premise; (2), (3) the posts at the state the node holds, the old
+  readings in the harness's scope (`RnCfgIn`'s `bpend = false`). Reported to the owner.
