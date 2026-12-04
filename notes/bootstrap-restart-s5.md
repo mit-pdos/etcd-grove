@@ -908,6 +908,60 @@ directories' rights (a row of `srvCrashImageAt`, not yet there) and the handle (
   `buildConfStateFromV3store.spec` (proved, 99 lines) gets the same folded case and its proof, callers
   `EtcdServer__applyConfChange`, `InvRest`, the server Link.
 
+## Remaining: B1 (2026-12-04, AR-10 graceful)
+
+The axiom `bootstrap.wp_proofRestart` is now implied by the server `Link`'s `wp_bootstrapRestartContract :
+bootstrap.specRestartContract` (its statement; `bootstrapRestartContract_of_core` over `wp_bootstrapRestartBranchT` and
+`wp_bootstrapRestartRecoverT`), which sits in `links_pending`. What it rests on transitively, the pending entries of
+`etc/link-lean-first-server.txt` (`?`) and the pending laws (`=h_…`), computed from the list (the entries the three
+theorems reach; the Link's `include` passes the section's other hypotheses too, which they do not use). Once all are
+proved and linked, the axiom goes and `etcd_restart_safe_single_process` takes the linked theorem:
+
+- `ConfState__String`: `raftpb.ConfState.String.spec`, `Spec/go_etcd_io/raft/v3/raftpb/ConfState__String.lean`
+- `config_ServerConfig__advertiseMatchesCluster`: `config.ServerConfig.advertiseMatchesCluster.spec`, `Spec/go_etcd_io/etcd/server/v3/config/ServerConfig__advertiseMatchesCluster.lean`
+- `etcdserver_bootClusterImageR`: `bootClusterImageR.spec`, `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootClusterImageR.lean`
+- `etcdserver_bootClusterRows`: `bootClusterRows.spec`, `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootClusterRows.lean`
+- `etcdserver_bootClusterRowsR`: `bootClusterRowsR.spec`, `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootClusterRowsR.lean`
+- `etcdserver_bootstrapBackendExistFree`: `bootstrapBackendExistFree.spec`, `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapBackendExistFree.lean`
+- `etcdserver_bootstrapBackendExistHolds`: `bootstrapBackendExistHolds.spec`, `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapBackendExistHolds.lean`
+- `etcdserver_bootstrapBackendMetaSnap`: `bootstrapBackendMetaSnap.spec`, `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapBackendMetaSnap.lean`
+- `etcdserver_bootstrapClusterWithWAL`: `bootstrapClusterWithWAL.spec`, `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapClusterWithWAL.lean`
+- `etcdserver_bootstrapSnapshot`: `bootstrapSnapshot.spec`, `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapSnapshot.lean`
+- `etcdserver_bootstrapWALFromSnapshot`: `bootstrapWALFromSnapshot.spec`, `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapWALFromSnapshot.lean`
+- `etcdserver_bootstrapWALFromSnapshot+Torn`: `bootstrapWALFromSnapshot.specTorn`, `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapWALFromSnapshotTorn.lean`
+- `etcdserver_bootstrapWalDirWriteable`: `bootstrapWalDirWriteable.spec`, `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapWalDirWriteable.lean`
+- `etcdserver_isMemberBootstrapped`: `isMemberBootstrapped.spec`, `Spec/go_etcd_io/etcd/server/v3/etcdserver/isMemberBootstrapped.lean`
+- `etcdserver_recoverSnapshot+T`: `recoverSnapshot.specT`, `Spec/go_etcd_io/etcd/server/v3/etcdserver/recoverSnapshot.lean`
+- `membership_RaftCluster__Member+Mem`: `membership.RaftCluster.Member.specMem`, `Spec/go_etcd_io/etcd/server/v3/etcdserver/api/membership/RaftCluster__MemberMem.lean`
+- `membership_RaftCluster__MemberByName+Mem`: `membership.RaftCluster.MemberByName.specMem`, `Spec/go_etcd_io/etcd/server/v3/etcdserver/api/membership/RaftCluster__MemberByNameMem.lean`
+- `membership_RaftCluster__MemberIDs+Mem`: `membership.RaftCluster.MemberIDs.specMem`, `Spec/go_etcd_io/etcd/server/v3/etcdserver/api/membership/RaftCluster__MemberIDsMem.lean`
+- `membership_RaftCluster__Recover+Folded`: `membership.RaftCluster.Recover.specFolded`, `Spec/go_etcd_io/etcd/server/v3/etcdserver/api/membership/RaftCluster__RecoverFolded.lean`
+- `schema_Validate`: `schema.Validate.spec`, `Spec/go_etcd_io/etcd/server/v3/storage/schema/Validate.lean`
+- `wal_Create+Srv`: `wal.Create.specSrv`, `Spec/go_etcd_io/etcd/server/v3/storage/wal/CreateSrv.lean`
+- `zap_Logger__Named`: `zap.Logger.Named.spec`, `Spec/go_uber_org/zap/Logger__Named.lean`
+- `=h_touchExisting`: `fileutil.TouchDirAll.specExisting`, `Spec/go_etcd_io/etcd/client/pkg/v3/fileutil/TouchDirAllExisting.lean`
+- `=h_walExistFiles`: `wal.Exist.spec` (at the file extension), `Spec/go_etcd_io/etcd/server/v3/storage/wal/Exist.lean`
+- `=h_walReopenSrv`: `wal.Reopen.specSrv.law`, `Proof/go_etcd_io/etcd/server/v3/etcdserver/WalReopenLaw.lean`
+- `=h_walUnsavedFiles`: `wal.Unsaved.spec` (at the file extension), `Spec/go_etcd_io/etcd/server/v3/storage/wal/Unsaved.lean`
+
+## Handoff (2026-12-04, AR-10 graceful: the graceful contract in the cores' form)
+
+**Done**: the cores (`bootstrap.specRestartBranchAt`/`specRestartRecoverAt`, their `…T` and plain instances) take a held
+resource `Rk`, lent to the revival's take (`Tk x j -∗ Rk -∗ £ 1 -∗ …`) and given back on success; `bootstrapBackend.
+specRestartAt` threads it (`recoverSnapshot`'s `Kr`). The crash contract's `_of_core`s use `Rk := True` (statement
+unchanged). `bootstrapRestartContract` restated as kept/recover's statements without `M = ∅`, with `memStorCells M` and
+the snapshot handle and removal counter lent and given back (recovery: counter at most `σ.b + 1`);
+`bootstrapRestartContract.kept_of_core`/`recover_of_core`/`bootstrapRestartContract_of_core` (Rk := the counter),
+`bootGo.restartNamesOk`, `bootstrap.wp_proofRestartContract`, the Link's `wp_bootstrapRestartContract` (pending). The
+axiom kept, its statement the new contract. `NewServer.wp_proofRG` supplies the new pre from `srvDiskImageAt` and the raft
+log invariant (B4 by raft's durable log view, `baseTerm0_of_full`; `srvTermPos` by `srvTermPos_of_cluster_holds`); its
+`.snap.db` branch takes the file with `snapDir_takeQ` (new, `Net.lean`: the take whose update also keeps a `Q` outside
+the seal), so the raised counter is kept for the contract. No premise of a top-level statement or of etcdstart changed.
+
+**Note**: the crash contract's recovery case (`snapHeld j … R'` and, separately, the counter with `c ≤ σ.b`) cannot be
+met when the caller takes the file out of the directory itself (the take raises the counter to `j + 1 = σ.b + 1`): the
+graceful form's `c ≤ σ.b + 1` is the satisfiable bound; the crash caller (`NewServer.wp_proofC`, WIP) will need the same.
+
 ## Handoff (2026-12-03, twelfth session)
 
 **Done** (Packet: G14 applied and the contract assembled; `NewServer.specC` without `#HbootC`): G14 in the crash
