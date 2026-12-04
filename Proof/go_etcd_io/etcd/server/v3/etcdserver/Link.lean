@@ -152,6 +152,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.Member__
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.Member__JSONModelMarshalPtr
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.MembersByID__Len
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.MembersByID__Less
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.MembersByID__LessVals
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.MembersByID__Swap
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.cindex.NewConsistentIndex
 public import Proof.go_etcd_io.etcd.pkg.v3.notify.NewNotifier
@@ -343,6 +344,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.firstOpLease
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.firstOpType
 public import Proof.fmt.ErrorfPlain
 public import Proof.fmt.SprintfArgs
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.getRemotePeerURLs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.getRequestType
 public import Proof.container.heap.Fix
 public import Proof.container.heap.Init_
@@ -441,6 +443,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftClus
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__MemberByNameMem
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__MemberIDs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__MembersOwned
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__MembersOwnedVals
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__Recover
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__SetBackend
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__SetID
@@ -1831,6 +1834,10 @@ theorem membership.Member.wp_JSONModelMarshalPtr :
     membership.Member.JSONModelMarshalPtr.spec (GF := GF) (hG := hG) :=
   membership.Member.JSONModelMarshalPtr.wp_proof membership.wp_jenc_Member
 
+theorem membership.MembersByID.wp_LessVals :
+    membership.MembersByID.Less.specVals (GF := GF) (hG := hG) :=
+  membership.MembersByID.Less.wp_proofVals
+
 theorem wp_NewConsistentIndex :
     NewConsistentIndex.spec (GF := GF) (hG := hG) :=
   NewConsistentIndex.wp_proof
@@ -2122,6 +2129,14 @@ theorem membership.RaftCluster.wp_MembersOwned :
 theorem zap.wp_Uint :
     zap.Uint.spec (GF := GF) (hG := hG) :=
   zap.Uint.wp_proof
+
+theorem membership.RaftCluster.wp_MembersOwnedVals :
+    membership.RaftCluster.Members.specOwnedVals (GF := GF) (hG := hG) :=
+  membership.RaftCluster.Members.wp_proofOwnedVals membership.Member.wp_CloneVals sort.wp_Sort membership.MembersByID.wp_Len membership.MembersByID.wp_LessVals membership.MembersByID.wp_Swap
+
+theorem wp_getRemotePeerURLs :
+    getRemotePeerURLs.spec (GF := GF) (hG := hG) :=
+  getRemotePeerURLs.wp_proof membership.RaftCluster.wp_MembersOwnedVals _root_.Perennial.sort.wp_Strings
 
 theorem proto.wp_MarshalRole :
     proto.MarshalRole.spec (GF := GF) (hG := hG) :=

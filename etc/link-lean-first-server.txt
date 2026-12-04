@@ -1056,6 +1056,12 @@ membership_RaftCluster__MemberIDs+Mem: ?
 Member__Clone+Vals:
 membership_RaftCluster__MemberByName+Mem: Member__Clone
 membership_RaftCluster__Member+Mem: Member__Clone+Vals
+# (#85 imb leg, 2026-12-04, notes/bootstrap-imb-leg.md P1) the owned cluster's `Members()` with its clones'
+# values (over `Clone.specVals` and `Less.specVals`), and `getRemotePeerURLs` over it (`isMemberBootstrapped`'s
+# first callee; not linked into `bootstrap`: `isMemberBootstrapped` stays a pending hypothesis)
+MembersByID__Less+Vals:
+membership_RaftCluster__Members+OwnedVals: Member__Clone+Vals sort_Sort MembersByID__Len MembersByID__Less+Vals MembersByID__Swap
+getRemotePeerURLs: membership_RaftCluster__Members+OwnedVals =_root_.Perennial.sort.wp_Strings
 bootstrappedWAL__MemoryStorage+Fresh: =srvApi_wp_NewMemoryStorage
 bootstrapRaftFromCluster: membership_RaftCluster__MemberByName+Mem membership_RaftCluster__Member+Mem json_MarshalMemberPtr types_ID__String_ptr types_ID__String membership_RaftCluster__ID zap_String zap_Logger__Info zap_Logger__Panic zap_Error bootstrappedWAL__MemoryStorage+Fresh raftConfig
 bootstrapRaft: membership_RaftCluster__MemberIDs+Mem bootstrapRaftFromCluster bootstrapRaftFromWAL

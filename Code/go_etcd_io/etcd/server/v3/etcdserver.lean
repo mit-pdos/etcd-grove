@@ -76,6 +76,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   bootstrapWALFromSnapshot_unfold : FuncUnfold bootstrapWALFromSnapshot [] bootstrapWALFromSnapshot.impl
   openWALFromSnapshot_unfold : FuncUnfold openWALFromSnapshot [] openWALFromSnapshot.impl
   bootstrapNewWAL_unfold : FuncUnfold bootstrapNewWAL [] bootstrapNewWAL.impl
+  getRemotePeerURLs_unfold : FuncUnfold getRemotePeerURLs [] getRemotePeerURLs.impl
   newCorruptionChecker_unfold : FuncUnfold newCorruptionChecker [] newCorruptionChecker.impl
   monitorFileDescriptor_unfold : FuncUnfold monitorFileDescriptor [] monitorFileDescriptor.impl
   «init.1_unfold» : FuncUnfold init.«1» [] init.«1».impl
@@ -136,6 +137,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_wal_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.Assumptions
   import_raft_Assumption : _root_.Perennial.go_etcd_io.raft.v3.Assumptions
   import_raftpb_Assumption : _root_.Perennial.go_etcd_io.raft.v3.raftpb.Assumptions
+  import_sort_Assumption : _root_.Perennial.sort.Assumptions
   import_strconv_Assumption : _root_.Perennial.strconv.Assumptions
   import_sync_Assumption : _root_.Perennial.sync.Assumptions
   import_mvcc_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions
@@ -227,6 +229,7 @@ attribute [instance] Assumptions.serverVersionAdapter_instance
   Assumptions.bootstrapWALFromSnapshot_unfold
   Assumptions.openWALFromSnapshot_unfold
   Assumptions.bootstrapNewWAL_unfold
+  Assumptions.getRemotePeerURLs_unfold
   Assumptions.newCorruptionChecker_unfold
   Assumptions.monitorFileDescriptor_unfold
   Assumptions.«init.1_unfold»
@@ -287,6 +290,7 @@ attribute [instance] Assumptions.serverVersionAdapter_instance
   Assumptions.import_wal_Assumption
   Assumptions.import_raft_Assumption
   Assumptions.import_raftpb_Assumption
+  Assumptions.import_sort_Assumption
   Assumptions.import_strconv_Assumption
   Assumptions.import_sync_Assumption
   Assumptions.import_mvcc_Assumption

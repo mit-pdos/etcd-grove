@@ -134,9 +134,11 @@ clause without `st ∉ srvStatuses` (`raftProto_srvOk` then proved from `members
 
 ## 3. Provable without trusted text
 
-* **P1** `getRemotePeerURLs` (this branch): translated; `Members.specOwnedVals` (the owned cluster's
-  `Members()` with its clones' values, over `Clone.specVals`) and `getRemotePeerURLs.spec` (the sorted
-  permutation of the other members' peer URLs), linked.
+* **P1, done** `getRemotePeerURLs` (this branch): translated (`Code/.../etcdserver.toml`, with `sort`
+  imported); `MembersByID.Less.specVals` and `Members.specOwnedVals` (the owned cluster's `Members()` with
+  its clones' values, over `Clone.specVals`: `membership.memberOwnV`, `memVals`, `MemberVals.lean`,
+  `MembersSortVals.lean`) and `getRemotePeerURLs.spec` (a sorted permutation of `remotePeerURLsOf` of an
+  enumeration of the members map, `RemotePeers.lean`), proved and linked in the server `Link.lean`.
 * **P2** `NewClusterFromMembers` over a list of owned, non-nil decoded members: needs `NewCluster`'s spec
   with no option (the variadic is empty: `newClusterOpts()` gives `maxLearners = 1`), then map inserts:
   post `clusterOwned c 1 ms mem id` (last member of each id wins). And an owned `RaftCluster.Member` (the
