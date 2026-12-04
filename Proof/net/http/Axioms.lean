@@ -105,6 +105,9 @@ axiom bodyStreamRead_ok : bodyStreamRead_spec (GF := GF)
 /-- `http.MaxBytesReader` (`MaxBytesReader_spec`; #85 R4, pending Upamanyu's approval). -/
 axiom MaxBytesReader_ok : MaxBytesReader_spec (GF := GF)
 
+/-- A request body's `Close()` (`ReqBodyClose_spec`; #85 R4, pending Upamanyu's approval). -/
+axiom ReqBodyClose_ok : ReqBodyClose_spec (GF := GF)
+
 /-- `ResponseWriter.WriteHeader` of a final status (`respWriteHeader_spec`). -/
 axiom respWriteHeader_ok (H : HttpNet GF) : respWriteHeader_spec H
 

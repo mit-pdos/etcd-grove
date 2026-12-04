@@ -1148,6 +1148,19 @@ def MaxBytesReader_spec : Prop :=
               ⌜r <+: r'⌝ ∗ S r' ∗ respHdrs wr hs' ∗
               ⌜hs' = hs ∨ hs' = hdrSet hs go!"Connection" go!"close"⌝) }}
 
+/-- **A request body's `Close()`** (#85 R4, pending Upamanyu's approval: a handler's
+`defer r.Body.Close()`) from its reader's state, at any point of the body: an error whose `Error()`
+returns. HTTP/1's (`transfer.go`'s `(*body).Close`) reads and discards at most 256 KiB of the rest
+or marks the connection to close after the response, HTTP/2's (`(*requestBody).Close`) returns `nil`:
+neither changes the response (`respWriter`). Reviewed: `notes/axiom-review/http-maxbytes.md`,
+"Revision 3" (`examples/axiomcx/maxbytes/close_test.go`). -/
+def ReqBodyClose_spec : Prop :=
+  ∀ (rd : GoInterface) (ri : GoInterfaceOk) (R : HReq) (r : List w8),
+    rd = GoInterface.ok ri →
+    ⊢ {{ bodyReader (GF := GF) rd R r }}
+        (App (Val #(methods ri.ty go!"Close" ri.v)) (Val #()))
+      {{ (err : GoInterface), RET #err; errStrOk err }}
+
 /-- (D42) A streamed request body's `Read(p)`: some `n` bytes `ys` (into `p`'s first `n`), with
 what has been read in `Pre`; `EOF` only at a complete stream, in `Φ`. The physical assumption of
 the file header: a chunked body's bytes the server reads are a prefix of what the client's reader
