@@ -54,10 +54,14 @@ theorem memberFirst_walCrash (h : WalH GF) (W' : WalFs.WalGS GF) (blank : Bool) 
   iintro ⟨Hcs, (⟨%i, %o, Hd, %ho⟩ | ⟨Hh, %hb⟩)⟩
   · cases o with
     | none =>
+      have e1 : WalFs.walDirIsI (W := h.W) h.dir i none = WalFs.walAbsentI (W := h.W) h.dir i := rfl
+      irevert Hd; rw [e1]; iintro Hd
       icases WalFs.walAbsent_crash_keep h.W W' h.dir i $$ Hcs Hd with ⟨-, Ha⟩
       ileft; iexact Ha
     | some d =>
       obtain ⟨hbl, hb⟩ := ho d rfl
+      have e1 : WalFs.walDirIsI (W := h.W) h.dir i (some d) = WalFs.walDiskAtI (W := h.W) h.dir i d := rfl
+      irevert Hd; rw [e1]; iintro Hd
       icases WalFs.walDiskAt_crash_blank_keep h.W W' h.dir i d hbl $$ Hcs Hd with
         ⟨-, (⟨Ha, -⟩ | ⟨%I, %k, ⟨-, %hI, -⟩, Hd'⟩)⟩
       · ileft; iexact Ha
