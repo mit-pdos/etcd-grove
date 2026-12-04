@@ -347,7 +347,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
               · rw [show (memberClD c d boot).gen = ρ.ids.gen from (Hkc.2.trans Hcok.2.2.2.1).symm,
                   ← Hρb.2.2.2.2.1]
                 iexact Hpfxi
-              iexact Hnbg
+              iExactEq Hnbg; rfl
             imod Hclose $$ [Hl1 Htkb Htkt] with -
             · inext; iright; ileft
               iframe Hl1 Htkb
@@ -648,7 +648,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
             · iexact Htok
             iexists ρ, E₀, γn, γl
             isplitr
-            · ipureintro; exact ⟨by rw [HγnN]; rfl, Hγndir, Hkc, trivial⟩
+            · ipureintro; exact ⟨by rw [HγnN]; rfl, Hγndir, Hkc.1, trivial⟩
             iunfold memberBuiltLK
             iexists γA, ci, TM, E, γrn, b, memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
                 (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp), τ,
@@ -718,7 +718,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
               · rw [show (memberClD c d boot).gen = ρ.ids.gen from (Hkc.2.trans Hcok.2.2.2.1).symm,
                   ← Hρb.2.2.2.2.1]
                 iexact Hpfxi
-              iexact Hnbg
+              iExactEq Hnbg; rfl
             imod Hclose $$ [Hl1 Htkb Htkt] with -
             · inext; iright; ileft
               iframe Hl1 Htkb
@@ -984,7 +984,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
             · iexact Htok
             iexists ρ, E₀, γn, mvcc.api.mvccLeases E.γ
             isplitr
-            · ipureintro; exact ⟨by rw [HγnN]; rfl, Hγndir, Hkc, trivial⟩
+            · ipureintro; exact ⟨by rw [HγnN]; rfl, Hγndir, Hkc.1, trivial⟩
             iunfold memberBuiltLK
             iexists γA, ci, TM, E, γrn, b, memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
                 (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp), τ,
