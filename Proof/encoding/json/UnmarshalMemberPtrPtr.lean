@@ -120,7 +120,7 @@ theorem encoding.json.UnmarshalMemberPtrPtr.wp_proof
   have hnull : _root_.Perennial.encoding.json.isNullB bs = false := by
     rw [← hobj]; exact _root_.Perennial.encoding.json.isNullB_brace _
   ihave Hok := membership.member_elemOk wp_method wp_scan
-  wp_apply (wp_Unmarshal.2 membership.memberJ JsonScan.scanF (V := membership.Member)
+  wp_apply (wp_Unmarshal.2.1 membership.memberJ JsonScan.scanF (V := membership.Member)
       (T := membership.Member.ty) q l sl dq bs
       (fun p ok => iprop(⌜p = l ∧ ok = true⌝ ∗ membership.memDecPost l mm)) hT hid
       _root_.Perennial.encoding.json.scanNonSpace_scanF)

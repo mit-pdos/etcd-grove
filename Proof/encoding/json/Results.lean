@@ -39,6 +39,7 @@ public import Proof.encoding.json.Codec.ptrCodec
 public import Proof.encoding.json.Codec.unmarshalElems
 public import Proof.encoding.json.Codec.isNull
 public import Proof.encoding.json.Codec.unmarshalPtr
+public import Proof.encoding.json.Codec.unmarshalSlice
 public import Proof.encoding.json.Codec.jsonKind
 public import Perennial.Proof.sync.Link
 public import Perennial.Proof.reflect.Link
@@ -93,9 +94,13 @@ theorem unmarshalPtr.wp [HasExt reflectExt] : unmarshalPtr.spec (GF := GF) (hG :
 
 theorem jsonKind.wp : jsonKind.spec (GF := GF) (hG := hG) := jsonKind.wp_proof
 
+theorem unmarshalSlice.wp [HasExt reflectExt] : unmarshalSlice.spec (GF := GF) (hG := hG) :=
+  unmarshalSlice.wp_proof skipSpace.wp jsonKind.wp unmarshalPtr.wp
+
 theorem unmarshalElems.wp [HasExt reflectExt] : unmarshalElems.spec (GF := GF) (hG := hG) :=
   unmarshalElems.wp_proof reflect.wp_ValueOf reflect.Value.wp_Kind reflect.Value.wp_Type
     reflect.rtype.wp_Kind reflect.rtype.wp_Elem ptrCodec.wp validBy.wp unmarshalPtr.wp
+    unmarshalSlice.wp
 
 theorem Unmarshal.wp [HasExt reflectExt] : Unmarshal.spec (GF := GF) (hG := hG) :=
   Unmarshal.wp_proof getCodec.wp valid.wp unmarshalElems.wp
@@ -120,6 +125,7 @@ end Perennial
 #print axioms Perennial.encoding.json.isNull.wp
 #print axioms Perennial.encoding.json.unmarshalPtr.wp
 #print axioms Perennial.encoding.json.jsonKind.wp
+#print axioms Perennial.encoding.json.unmarshalSlice.wp
 #print axioms Perennial.encoding.json.unmarshalElems.wp
 #print axioms Perennial.encoding.json.Unmarshal.wp
 #print axioms Perennial.encoding.json.endsInNumber.wp

@@ -229,3 +229,18 @@ once the loop is done.
 
 **The total `Member.JSONModelUnmarshal` spec and B3: not started.** No reply on #85 to 7413735027 (the
 `jsoncodec` helper statements) as of this session; the plan stands as there and in `notes/recover-proof.md`.
+
+## Status (js3, 2026-12-04, branch `json-slice/2026-12-04`)
+
+Pin `e52e4905b` (unchanged). **The slice route is proved and linked**: `unmarshalSlice.wp_proof` has
+no `sorry` (the js2 plan above, "The loop body, left", is done as written, with these differences:
+the `n == capacity` join's postcondition also carries `sv_ptr ↦ …`, which the branch's method calls
+load; `elemOk` is rebuilt for `unmarshalPtr_elem` after unfolding `scanOk` and `JsonScan.scanF` the way
+the loop body's `simp only [JsonScan.scanF, hscan]` left `Hsc`; the first-error join also carries
+`err_ptr ↦ err`; the next `k < bs.length` comes from `arrLoop_step` at the next element). The `.3`
+conjuncts of commit `2f7082a4c1` are restored: `unmarshalElems.spec`'s slice case and
+`Unmarshal.spec.3` (`Unmarshal.spec` is now `.1 ∧ .2.1 ∧ .2.2`; `UnmarshalMemberPtrPtr` uses `.2.1`),
+their proofs, and `Results` linking `unmarshalSlice.wp`. No axiom, no linked `sorry`.
+
+Left: into a non-nil slice (the model decodes into the old elements in place) is not stated; the total
+`Member.JSONModelUnmarshal` spec and B3 (another session's).
