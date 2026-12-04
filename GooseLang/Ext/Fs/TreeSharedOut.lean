@@ -119,7 +119,7 @@ theorem wp_fs_stepO (o : String) (v : val) (Φ : val → IProp GF) (hv : v.isPan
   iintro #Hinv HF
   iapply wp_extStep o v Φ hv
   iintro %h %σ %g Hheap Hl -
-  icases (os_local_ctx_eq σ).mp $$ Hl with Hl
+  icases (os_local_ctx_eq σ).mp $$ Hl with ⟨%HenvL, Hl⟩
   unfold osCtx osCtxF
   icases Hl with ⟨⟨%Γb, %Γm, %Γf, %Γt, %Hwc, HAb, HAm, HAf, HAt, Htok, Hv⟩, Hns, Hof, Hlk⟩
   unfold osInv
@@ -151,6 +151,8 @@ theorem wp_fs_stepO (o : String) (v : val) (Φ : val → IProp GF) (hv : v.isPan
   iframe Hheap Hwp
   isplitl [HAb HAm HAf HAt Htok Hv Hn Hof Hlk]
   · iapply (os_local_ctx_eq σ').mpr
+    isplitl []
+    · ipureintro; first | exact HenvL | (rw [fsStep_env (by assumption)]; exact HenvL) | (rw [isFsStep_env (by assumption)]; exact HenvL) | (rw [isFsStep_env (‹FsStepV _ _ _ _ _ _ _ _ _›).1]; exact HenvL)
     unfold osCtx osCtxF
     iframe Hn Hof Hlk
     iexists Γb', Γm', Γf', Γt'

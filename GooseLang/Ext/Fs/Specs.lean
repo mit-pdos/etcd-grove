@@ -120,7 +120,7 @@ theorem wp_osMeta_sizeU (e : Expr) (Φ : val → IProp GF) (h : toVal e = none) 
   iapply wp_ext_acc (X := fsExt) e Φ h
   iintro %σ %g Hl Hg
   imod H with ⟨%i, %dq, %m, Hm, Hk⟩
-  icases (os_local_ctx_eq σ).mp $$ Hl with Hl
+  icases (os_local_ctx_eq σ).mp $$ Hl with ⟨%HenvL, Hl⟩
   unfold osCtx osCtxF osMeta
   icases Hl with ⟨⟨%Γb, %Γm, %Γf, %Γt, %Hwc, HAb, HAm, HAf, HAt, Htok, Hv⟩, Hns, Hof⟩
   icases gAuth_lookup _ _ _ _ _ _ $$ HAm Hm with %Hml
@@ -130,6 +130,8 @@ theorem wp_osMeta_sizeU (e : Expr) (Φ : val → IProp GF) (h : toVal e = none) 
   imodintro
   iframe Hg Hwp
   iapply (os_local_ctx_eq σ).mpr
+  isplitl []
+  · ipureintro; first | exact HenvL | (rw [fsStep_env (by assumption)]; exact HenvL) | (rw [isFsStep_env (by assumption)]; exact HenvL) | (rw [isFsStep_env (‹FsStepV _ _ _ _ _ _ _ _ _›).1]; exact HenvL)
   unfold osCtx osCtxF
   iframe Hns Hof
   iexists Γb, Γm, Γf, Γt
@@ -209,6 +211,63 @@ theorem wp_osFdKind (fd : w64) (dq : DFrac) (d : OsFd) (hE : ↑osN ⊆ E) (Φ :
     iapply HΦ $$ Hfd
   · rw [hfd] at hn; cases hn
   · rw [hfd] at hn; cases hn
+
+/-- `Getenv(k)`: the value of `k` in the environment the program was launched with (`fsEnv k`, the
+generation's, which is the state's: `OsState.env`, which no step changes). -/
+theorem wp_osGetenv (k : GoString) (hE : ↑osN ⊆ E) (Φ : val → IProp GF) :
+    ⊢ osInv (L := L) -∗ Φ (#(fsEnv (L := L) k)) -∗
+      WP (ExternalOp fsExt.name "Getenv" (Val (#k))) @ s; E {{ Φ }} := by
+  iintro #Hinv HΦ
+  iapply wp_extStep "Getenv" (#k) Φ (by simp [val.isPanic])
+  iintro %h %σ %g Hheap Hl -
+  icases (os_local_ctx_eq σ).mp $$ Hl with ⟨%HenvL, Hl⟩
+  unfold osCtx osCtxF
+  icases Hl with ⟨⟨%Γb, %Γm, %Γf, %Γt, %Hwc, HAb, HAm, HAf, HAt, Htok, Hv⟩, Hns, Hof, Hlk⟩
+  unfold osInv
+  imod inv_acc hE $$ Hinv with ⟨Hi, Hclose⟩
+  icases Hi with >Hi
+  icases Hi with ⟨%cv, %n, Hv', Hcells⟩
+  icases gVar_agree _ _ _ _ _ $$ Hv Hv' with %Heq
+  simp only [Prod.mk.injEq] at Heq
+  obtain ⟨rfl, rfl⟩ := Heq
+  icases cellsRes_lookup h _ $$ Hheap Hcells with %Hag
+  iapply fupd_mask_intro (show (∅ : CoPset) ⊆ E \ ↑osN from Std.LawfulSet.empty_subset)
+  iintro Hclose2
+  isplitr
+  · ipureintro
+    exact FsSemOk.step_ex _ _ _ _ g _ _ _ ()
+      (fun _ _ _ _ _ h1 h2 => mapsTo_unique Hwc.1 h1 h2)
+      (.inl ⟨⟨k, rfl, rfl, rfl⟩, mapsFresh_same rfl, heapRendered_same Hwc.1 rfl rfl Hag⟩)
+  inext
+  iintro %e' %h' %σ' %g' %Hst -
+  have Hst := fsStepV_of_ne (by decide) (FsSemOk.step_sub _ _ _ _ _ _ _ _ _ Hst)
+  obtain ⟨Hst, Hfr, Hr⟩ := Hst
+  simp only [IsFsStep] at Hst
+  obtain ⟨k', hv, rfl, rfl⟩ := Hst
+  cases go.intoVal_inj hv
+  imod cells_same Hwc.1 Hwc.1 Hr Hfr rfl rfl $$ [Hheap Hcells] with ⟨Hheap, Hcells⟩
+  · iframe
+  imod Hclose2
+  imod Hclose $$ [Hv' Hcells] with -
+  · inext; iexists (cellView σ'), (GMap.size σ'.proc.inflight); iframe
+  imodintro
+  iframe Hheap
+  isplitl [HAb HAm HAf HAt Htok Hv Hns Hof Hlk]
+  · iapply (os_local_ctx_eq σ').mpr
+    isplitl []
+    · ipureintro; exact HenvL
+    unfold osCtx osCtxF
+    iframe Hns Hof Hlk
+    iexists Γb, Γm, Γf, Γt
+    iframe
+    ipureintro; exact Hwc
+  isplitl []
+  · have : (ExtInterp.globalCtx (E := fsExt) (extGlobalGS fsExt) g' : IProp GF) = iprop(True) := rfl
+    rw [this]; itrivial
+  iapply wp_value'
+  have hk : fsEnv (L := L) k = σ'.env k := congrFun HenvL k
+  rw [← hk]
+  iexact HΦ
 
 /-- `fstat(fd)`'s size, with a fraction of the file's `OsMeta`: its size, or an errno. -/
 theorem wp_osFstat (fd : w64) (dq dqm : DFrac) (d : OsFd) (m : OsMeta) (hE : ↑osN ⊆ E)
@@ -1480,7 +1539,7 @@ theorem osCell_agree (e : Expr) (htv : toVal e = none) (p : Ino) (dqm : DFrac) (
   iintro #Hinv Hm Hb Hc HΦ
   iapply wp_ext_acc (X := fsExt) e Φ htv
   iintro %σ %g Hl Hg
-  icases (os_local_ctx_eq σ).mp $$ Hl with Hl
+  icases (os_local_ctx_eq σ).mp $$ Hl with ⟨%HenvL, Hl⟩
   unfold osCtx osCtxF
   icases Hl with ⟨⟨%Γb, %Γm, %Γf, %Γt, %Hwc, HAb, HAm, HAf, HAt, Htok, Hv⟩, Hns, Hof⟩
   obtain ⟨hwf, hcoh⟩ := Hwc
@@ -1512,6 +1571,8 @@ theorem osCell_agree (e : Expr) (htv : toVal e = none) (p : Ino) (dqm : DFrac) (
   imodintro
   isplitl [HAb HAm HAf HAt Htok Hv Hns Hof]
   · iapply (os_local_ctx_eq σ).mpr
+    isplitl []
+    · ipureintro; first | exact HenvL | (rw [fsStep_env (by assumption)]; exact HenvL) | (rw [isFsStep_env (by assumption)]; exact HenvL) | (rw [isFsStep_env (‹FsStepV _ _ _ _ _ _ _ _ _›).1]; exact HenvL)
     unfold osCtx osCtxF
     iframe Hns Hof
     iexists Γb, Γm, Γf, Γt

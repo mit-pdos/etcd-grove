@@ -96,8 +96,14 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [G : GooseGlobalGS hlc GF] [L : G
 abbrev gooseOsGS : OsGS GF := extLocalGS fsExt
 
 theorem os_local_ctx_eq (st : OsState) :
-    ExtInterp.localCtx (E := fsExt) (extLocalGS fsExt) st ⊣⊢ osCtx (gooseOsGS (L := L)) st :=
+    ExtInterp.localCtx (E := fsExt) (extLocalGS fsExt) st ⊣⊢
+      iprop(⌜(gooseOsGS (L := L)).env = st.env⌝ ∗ osCtx (gooseOsGS (L := L)) st) :=
   .rfl
+
+/-- The value of the key `k` in the environment the program was launched with (`OsState.env`, the
+extension's `Getenv`): the generation's (`OsGS.env`), which the interpretation says is the state's,
+the start resources the initial state's, and a crash's the previous generation's. -/
+abbrev fsEnv (k : GoString) : GoString := (gooseOsGS (L := L)).env k
 
 /-- Byte `b` of the file `i` is `x.1` in the page cache, and its crash candidates are `x.2`. -/
 def osByte (i : Ino) (b : Nat) (dq : DFrac) (x : ByteG) : IProp GF :=
@@ -369,7 +375,7 @@ theorem wp_os_stepXF (o : String) (v : val) (Φ : val → IProp GF) (hv : v.isPa
   iintro #Hinv HF
   iapply wp_extStep o v Φ hv
   iintro %h %σ %g Hheap Hl -
-  icases (os_local_ctx_eq σ).mp $$ Hl with Hl
+  icases (os_local_ctx_eq σ).mp $$ Hl with ⟨%HenvL, Hl⟩
   unfold osCtx osCtxF
   icases Hl with ⟨⟨%Γb, %Γm, %Γf, %Γt, %Hwc, HAb, HAm, HAf, HAt, Htok, Hv⟩, Hns, Hof, Hlk⟩
   unfold osInv
@@ -403,6 +409,8 @@ theorem wp_os_stepXF (o : String) (v : val) (Φ : val → IProp GF) (hv : v.isPa
   iframe Hheap Hwp
   isplitl [HAb HAm HAf HAt Htok Hv Hns Hof Hlk]
   · iapply (os_local_ctx_eq σ').mpr
+    isplitl []
+    · ipureintro; first | exact HenvL | (rw [fsStep_env (by assumption)]; exact HenvL) | (rw [isFsStep_env (by assumption)]; exact HenvL) | (rw [isFsStep_env (‹FsStepV _ _ _ _ _ _ _ _ _›).1]; exact HenvL)
     unfold osCtx osCtxF
     isplitl [HAb HAm HAf HAt Htok Hv]
     · iexists Γb', Γm', Γf', Γt'
@@ -433,7 +441,7 @@ theorem wp_os_stepX (o : String) (v : val) (Φ : val → IProp GF) (hv : v.isPan
   iintro #Hinv HF
   iapply wp_extStep o v Φ hv
   iintro %h %σ %g Hheap Hl -
-  icases (os_local_ctx_eq σ).mp $$ Hl with Hl
+  icases (os_local_ctx_eq σ).mp $$ Hl with ⟨%HenvL, Hl⟩
   unfold osCtx osCtxF
   icases Hl with ⟨⟨%Γb, %Γm, %Γf, %Γt, %Hwc, HAb, HAm, HAf, HAt, Htok, Hv⟩, Hns, Hof, Hlk⟩
   unfold osInv
@@ -469,6 +477,8 @@ theorem wp_os_stepX (o : String) (v : val) (Φ : val → IProp GF) (hv : v.isPan
   iframe Hheap Hwp
   isplitl [HAb HAm HAf HAt Htok Hv Hns Hof Hlk]
   · iapply (os_local_ctx_eq σ').mpr
+    isplitl []
+    · ipureintro; first | exact HenvL | (rw [fsStep_env (by assumption)]; exact HenvL) | (rw [isFsStep_env (by assumption)]; exact HenvL) | (rw [isFsStep_env (‹FsStepV _ _ _ _ _ _ _ _ _›).1]; exact HenvL)
     unfold osCtx osCtxF
     isplitl [HAb HAm HAf HAt Htok Hv]
     · iexists Γb', Γm', Γf', Γt'
@@ -518,7 +528,7 @@ theorem wp_os_stepLX (o : String) (v : val) (Φ : val → IProp GF) (hv : v.isPa
   iintro #Hinv HF
   iapply wp_extStep o v Φ hv
   iintro %h %σ %g Hheap Hl -
-  icases (os_local_ctx_eq σ).mp $$ Hl with Hl
+  icases (os_local_ctx_eq σ).mp $$ Hl with ⟨%HenvL, Hl⟩
   unfold osCtx osCtxF
   icases Hl with ⟨⟨%Γb, %Γm, %Γf, %Γt, %Hwc, HAb, HAm, HAf, HAt, Htok, Hv⟩, Hns, Hof, Hlk⟩
   unfold osInv
@@ -553,6 +563,8 @@ theorem wp_os_stepLX (o : String) (v : val) (Φ : val → IProp GF) (hv : v.isPa
   iframe Hheap Hwp
   isplitl [HAb HAm HAf HAt Htok Hv Hns Hof Hlk]
   · iapply (os_local_ctx_eq σ').mpr
+    isplitl []
+    · ipureintro; first | exact HenvL | (rw [fsStep_env (by assumption)]; exact HenvL) | (rw [isFsStep_env (by assumption)]; exact HenvL) | (rw [isFsStep_env (‹FsStepV _ _ _ _ _ _ _ _ _›).1]; exact HenvL)
     unfold osCtx osCtxF
     isplitl [HAb HAm HAf HAt Htok Hv]
     · iexists Γb', Γm', Γf', Γt'
@@ -603,7 +615,7 @@ theorem wp_fs_stepMX (o : String) (v : val) (Φ : val → IProp GF) (hv : v.isPa
   iintro #Hinv HF
   iapply wp_extStep o v Φ hv
   iintro %h %σ %g Hheap Hl -
-  icases (os_local_ctx_eq σ).mp $$ Hl with Hl
+  icases (os_local_ctx_eq σ).mp $$ Hl with ⟨%HenvL, Hl⟩
   unfold osCtx osCtxF
   icases Hl with ⟨⟨%Γb, %Γm, %Γf, %Γt, %Hwc, HAb, HAm, HAf, HAt, Htok, Hv⟩, Hns, Hof, Hlk⟩
   unfold osInv
@@ -637,6 +649,8 @@ theorem wp_fs_stepMX (o : String) (v : val) (Φ : val → IProp GF) (hv : v.isPa
   iframe Hheap Hwp
   isplitl [HAb HAm HAf HAt Htok Hv Hn Hof Hlk]
   · iapply (os_local_ctx_eq σ').mpr
+    isplitl []
+    · ipureintro; first | exact HenvL | (rw [fsStep_env (by assumption)]; exact HenvL) | (rw [isFsStep_env (by assumption)]; exact HenvL) | (rw [isFsStep_env (‹FsStepV _ _ _ _ _ _ _ _ _›).1]; exact HenvL)
     unfold osCtx osCtxF
     iframe Hn Hof Hlk
     iexists Γb', Γm', Γf', Γt'
