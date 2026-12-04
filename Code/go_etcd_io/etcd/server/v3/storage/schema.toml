@@ -55,6 +55,8 @@ translate = ["!*", "UnsafeReadConsistentIndex", "ReadConsistentIndex", "UnsafeUp
   # binary's version and the migration plan it builds (migration.go's `newPlan`, `trimToMinor`,
   # `newMigrationStep`, schema.go's `schemaChangesForVersion`)
   "Validate", "unsafeValidate", "UnsafeDetectSchemaVersion", "UnsafeReadStorageVersion",
+  # (#85, 2026-12-04) the version handler's `StorageVersion`'s call: the read lock around it
+  "DetectSchemaVersion",
   "localBinaryVersion", "newPlan", "trimToMinor", "newMigrationStep", "schemaChangesForVersion",
   # (ax-codec, 2026-12-03) the lease records' write and read (lease.go: `MustUnsafePutLease`,
   # `MustUnsafeGetAllLeases` with its closure's `bytesToLeaseID`), with bodies: proved over the protobuf

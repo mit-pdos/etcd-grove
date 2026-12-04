@@ -42,7 +42,7 @@ of target, a passthrough one by the dial's default scheme (`dialDefaultPassthrou
 the dial is `dialNoErr` (insecure credentials, no per-RPC credentials, a passthrough target with a
 non-empty endpoint); the connection's `dopts.block` field, read-only, `false` (no descriptor sets it,
 and only `NewClient` writes `dopts`); and the connection's facts are released by giving up the token
-`grpcConnFresh conn (dialNoErr ds target)`, which `ClientConn.exitIdleMode` takes before (so that it
+`grpcConnFresh conn addrs (dialNoErr ds target)`, which `ClientConn.exitIdleMode` takes before (so that it
 runs on a connection nothing else holds, which cannot have been closed). (#81 group D, 7368216112,
 2026-12-03) The release is an update: as a plain wand to persistent facts it gave no exclusivity (`F ∗
 (F -∗ G) ⊢ G ∗ F`), so a client could `Close` the connection and still call `exitIdleMode` with the token. (2026-12-02,
@@ -64,8 +64,8 @@ abbrev grpc.NewClient.spec : Prop :=
       [∗list] pc ∈ credsOfDial ds, perRPCCredsOk pc Ok Q }}
     (App (App (Val (@! google_golang_org.grpc.NewClient)) (Val #target)) (Val #sl))
   {{ (conn : Loc) (err : GoInterface), RET (PairV #conn #err);
-      (⌜err = GoInterface.nil⌝ ∗ grpcConnFresh conn (dialNoErr ds target) ∗
-          (grpcConnFresh conn (dialNoErr ds target) ={↑grpcConnN}=∗
+      (⌜err = GoInterface.nil⌝ ∗ grpcConnFresh conn addrs (dialNoErr ds target) ∗
+          (grpcConnFresh conn addrs (dialNoErr ds target) ={↑grpcConnN}=∗
             grpcConn conn addrs (unaryIcsOf ds) [] Ok ∗
             connCredsOk conn (credsOfDial ds) Q ∗ grpcConnOpts conn (connOptsOf ds)) ∗
           conn.[google_golang_org.grpc.ClientConn, go!"dopts"].[google_golang_org.grpc.dialOptions,

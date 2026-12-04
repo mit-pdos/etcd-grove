@@ -1,7 +1,7 @@
 /-
 The proof of `Spec/go_etcd_io/etcd/api/v3/etcdserverpb/DeleteRangeResponse__PbModelDecode.lean`: the loop, its
-invariant `delRangeRespDecodeInto c bs = delRangeRespDecodeInto c' (bs.drop i)`, each iteration a tag
-(`pbcodec.ConsumeFieldTag`) and a value (`PbModelDecodeField`, `delRangeRespDecodeInto_step`). As
+invariant `delRangeRespDecodeW d c bs = delRangeRespDecodeW d c' (bs.drop i)` (at depth `d + 1`; `false` at 0), each iteration a tag
+(`pbcodec.ConsumeFieldTag`) and a value (`PbModelDecodeField`, `delRangeRespDecodeW_step`). As
 `walpb.Record`'s (`Record__PbModelDecode.lean`), its text with the names replaced.
 -/
 module
@@ -36,16 +36,27 @@ theorem DeleteRangeResponse.PbModelDecode.wp_proof
     (wp_DecodeField :
       DeleteRangeResponse.PbModelDecodeField.spec (GF := GF) (hG := hG)) :
     DeleteRangeResponse.PbModelDecode.spec (GF := GF) (hG := hG) := by
-  intro l c b dq bs depth hdepth
+  intro l c b dq bs depth
   wp_start as ⟨Hst, Hb⟩
   ihave %Hlen := ownSlice_len _ _ _ $$ Hb
   wp_auto
   wp_if_destruct
-  · exfalso; first | (simp at hdepth) | (rw [Hif] at hdepth; simp at hdepth)
+  · iapply HΦ
+    iframe Hb
+    iexists c
+    iframe Hst
+    ipureintro
+    simp [delRangeRespDecodeD]
   · have Hdepth := Hif
+    obtain ⟨d, hd⟩ : ∃ d, uint.nat depth = d + 1 := ⟨uint.nat depth - 1, by
+      have : uint.nat depth ≠ 0 := fun e => Hif (by word)
+      omega⟩
+    have hd1 : uint.nat depth - 1 = d := by omega
+    rw [hd]
+    simp only [delRangeRespDecodeD]
     ihave HI : (∃ (c' : DelRangeRespC) (iw : w64), "Hst" ∷ delRangeRespDecSt l c' ∗ "i" ∷ i_ptr ↦ iw ∗
         "%Hinv" ∷ ⌜uint.nat iw ≤ bs.length ∧
-          delRangeRespDecodeInto c bs = delRangeRespDecodeInto c' (bs.drop (uint.nat iw))⌝ : IProp GF) $$ [Hst i]
+          delRangeRespDecodeW d c bs = delRangeRespDecodeW d c' (bs.drop (uint.nat iw))⌝ : IProp GF) $$ [Hst i]
     · iexists c, (W64 0)
       iframe
       ipureintro
@@ -67,7 +78,7 @@ theorem DeleteRangeResponse.PbModelDecode.wp_proof
         iframe
       have hne : bs.drop (uint.nat iw) ≠ [] := by
         intro e; have := congrArg List.length e; simp at this; omega
-      have hstep := delRangeRespDecodeInto_step c' _ hne
+      have hstep := delRangeRespDecodeW_step d c' _ hne
       cases ht : EtcdGrove.Wire.readTag (2 ^ 29) (bs.drop (uint.nat iw)) with
       | none =>
         rw [ht] at Hr; subst Hr
@@ -111,13 +122,13 @@ theorem DeleteRangeResponse.PbModelDecode.wp_proof
           rw [hsu', hdrop']
           wp_auto
           wp_apply (wp_DecodeField l c' _ dq r1 num typ depth (by rw [hn2]; exact hb2)
-            (by rw [hw2]; exact hb3) hdepth) $$ [$Hst $Hb2] as %k %ok2 ⟨Hb2, HR⟩
+            (by rw [hw2]; exact hb3) (by omega)) $$ [$Hst $Hb2] as %k %ok2 ⟨Hb2, HR⟩
           ihave Hb : b ↦*{dq} bs $$ [Hb1 Hb2]
           · iapply (ownSlice_split_all (iw + n) b dq bs ⟨by word, by word⟩).2
             rw [hsu', hdrop']
             iframe
-          rw [hn2, hw2]
-          cases hrs : delRangeRespStep c' n2 w2 r1 with
+          rw [hn2, hw2, hd1]
+          cases hrs : delRangeRespStepD d c' n2 w2 r1 with
           | none =>
             rw [hrs] at hstep
             simp only
@@ -135,7 +146,7 @@ theorem DeleteRangeResponse.PbModelDecode.wp_proof
             simp only
             icases HR with ⟨%Hok2, Hst⟩
             obtain ⟨rfl, hk⟩ := Hok2
-            obtain ⟨hr2, hr2l⟩ := delRangeRespStep_drop hrs
+            obtain ⟨hr2, hr2l⟩ := delRangeRespStepD_drop d hrs
             have hi'' : uint.nat (iw + n + k) = uint.nat (iw + n) + (r1.length - r2.length) := by
               rw [hi'] at hi'le ⊢
               have := congrArg List.length hdrop'
@@ -159,7 +170,7 @@ theorem DeleteRangeResponse.PbModelDecode.wp_proof
       iapply HΦ
       iframe
       ipureintro
-      rw [Heq, hend, delRangeRespDecodeInto_nil]
+      rw [Heq, hend, delRangeRespDecodeW_nil]
       exact ⟨rfl, rfl⟩
 
 end proof
