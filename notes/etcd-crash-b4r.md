@@ -7,7 +7,7 @@ and t7's `etcd-crash-t7.md` (T7-S1, T7-M6, CS-26, GC-1).
 
 ## START HERE (R1 done, agent B4R-2, 2026-12-04; earlier START HERE: git show 3304796500)
 
-- **R1's texts compile** as drafts in `P/CrashImageK.lean` (namespace `crashK`, defs tier, nothing uses them):
+- **R1's texts compile** (fk-lean1 targeted build green 2026-12-04 12:35, `22189d051e`, no sorry/axiom) as drafts in `P/CrashImageK.lean` (namespace `crashK`, defs tier, nothing uses them):
   `srvCrashRowsK`, `walImgRow`, `bkNameF`, `bkImgRow`, `srvCrashImageAtK`/`K`, `memberRestartK`, `srvKBW`
   (+ `srvKB_of_W`), `bkOpenRow`, `srvKeepRF` (the `.restart false o` arm), `srvFilesLent`. §R1 below.
 - **c1 holds** (`imageRestAt_putRT`, `imageOk_putRT`, `metaTermOf_putRT`, `v3ConfStateIs_putRT`): every image row
