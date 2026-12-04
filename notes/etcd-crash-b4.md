@@ -4,7 +4,34 @@ Agent B4-1 of etcd-grove-03. Branch `etcd-crash-b4/2026-12-04` (off GitHub lean 
 Go read at the etcd pin of `etc/goose.py` (`d60ae0595`, clone `/shared/tmp/b4go/etcd`); paths below are under its
 `server/`. `P/` = `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/`.
 
-## START HERE (S15, agent B4-S15, 2026-12-04; S14 below)
+## START HERE (S16, agent B4-S16, 2026-12-04; S15 below)
+
+- **Built green (targeted, fk-lean1):** `WalRecsHBlank`, `WalNoSaveCrash`, `MemberSlotAlloc`; full build of 6763593cd5 green (20261204-135601-1450554); `tcb-report --check` 331/0/74, `tier-check --check` ok (204).
+- **Task 1 done:** `walHistH_crash_blank`, `memberFirst_walCrash` (now: absent ∨ `blank = true` ∗ a WAL at inc 0 with
+  `walNoSaveD`), no sorry.
+- **Gap 2 done (packet §3 entry "The slot's WAL row carries a blank WAL's facts"):** `walNoSaveD d` (H = [], cut 0,
+  `walMetaEnc id cid` metadata, sized) in `walNoSaveF`'s left arm (was `walBlank`), the right arm also says `h.md =
+  walMetaEnc id cid`; `walFilesR_splitK` gives `cut = 0`; `wal_bootResLeftD_splitK` (B) establishes it.
+- **Gap 3 recorded as hypothesis** `walNotTornBoot.law` (WalNoSaveCrash; packet §3, OPEN internal obligation, WT-1
+  route (1) later): `walCrashWal h.W W' ∗ walNoSaveF h blank ⊢ (both back) ∗ □ (walTornI (W := W') h.dir 0 -∗ False)`
+  (apply before `memberFirst_walCrash`: the WAL crash lemmas consume the crash view).
+- **Gap 1, last step proved:** `walAreaFreshA_intro`, `walAreaBlankA_intro` (+ `walFilesFactsC_noSave`,
+  `walAbsentI_walAbsent`): the area at `W'` from its pieces. **Not done:** the `walBootCrash` composition
+  (`walInv_crash` keeping `walStart`/boot files/tokens, the claims from `crashRest_treeS'`, `bootFo_of`), the data half.
+- **HARD STOP (design step false in Lean), for the coordinator:** `walAreaBlankA_intro` needs `walNamed (W := W')
+  h.dir 0`, which has **no source** when the WAL survived a crash in `Create`'s window between its rename and the
+  parent's fsync: AbsDisk's trusted `walCrash` keeps `named = false` (`Impl.lean:197-203`; `walDurFresh` has `named :=
+  false`), and only a write-mode `ReadAll`'s `"WalNamed"` step sets it. The row cannot exclude it (`hNS`'s callee
+  passes through that state), and `walAreaFreshA` needs `walAbsent`. So F0's case (B) is unprovable for that state
+  under the trusted `walAreaBlankA` (its `walFilesR` has `walNamed`). Options: (a) `walAreaBlankA` with a
+  `walFilesR` variant without `walNamed` (trusted change; Go: `bootstrap` on a blank WAL `Discard`s it, a rename that
+  needs no durable name; check the specDist proof's uses of `walNamed`); (b) a crash-boot naming step in AbsDisk
+  (trusted semantics change: a name visible after a kill is in the page cache only, a power loss may revert it, so
+  likely false); (c) F0 gives the restart image there (no). Decide before the composition.
+- Next: the decision on named; then `memberWal_crashBoot` (walInv_crash → walBootCrash, keeping the area), F0's data
+  half (S13's plan), `memberFirstL`'s rebuild. A's hypotheses unchanged (`hF0`, `hR`, `hNS`, `hServe`, `hCrashC`).
+
+### S15 (agent B4-S15, 2026-12-04)
 
 - **Full remote build of aa1a752aa0 green** (fk-lean1, 68799 jobs, report 20261204-133035-1442197): S14's DbKeep
   wiring builds everywhere (the `--leaves` of the files changed since c272034fe8 were nearly the whole tree, so the

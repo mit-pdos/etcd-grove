@@ -345,6 +345,27 @@ BootLeftS,SrvKeep}.lean`, `crash/MemberSlotAlloc.lean`.
   `wal_bootResLeftD_splitK`: the slot's data row at `e = false`.
 - Why: B4-F0's crash of the `db` file at `e = false` (`dbKeepF_crash`) needs the file in the slot, crash-aware.
 
+**The slot's WAL row carries a blank WAL's facts (B4 S16, 2026-12-04, gap 2; internal: an unproved law's (`hNS`'s)
+obligations on the slot's `.first false` content and a proved lemma's statement; no Go claim, no trusted text:
+`wal.bootResLeftD`, `walAreaBlankA`, `walFilesR` unchanged).** `etcdserver/{SrvKeep,BootLeft,WalNoSaveCrash}.lean`,
+`crash/MemberSlotAlloc.lean`.
+- `walNoSaveF h blank`'s left arm: before `∀ d, o = some d → walBlank (d.H.map toM) ∧ blank = true`; after
+  `∀ d, o = some d → walNoSaveD d ∧ blank = true`, `walNoSaveD d := d.H = [] ∧ d.cut = 0 ∧ (∃ id cid, d.metadata =
+  walMetaEnc id cid) ∧ d.sized = true` (true of `Create`'s rename window too: `walDurFresh md`, AbsDisk `Impl.lean`).
+  Right arm: before `walHistH h [] true ∗ ⌜blank = true⌝`; after `walHistH h [] true ∗ ⌜blank = true ∧ ∃ id cid,
+  h.md = walMetaEnc id cid⌝`.
+- `walFilesR_splitK` (proved): the disk fragment's part also says `d.cut = 0`. `wal_bootResLeftD_splitK` case (B)
+  establishes the new left arm from `walFilesR`'s facts.
+- Why: F0 must give `walAreaBlankA`'s `walFilesR _ id cid walFresh []` at the new generation; the old arm said nothing
+  of metadata, sizing or history beyond `walBlank`. `memberFirst_walCrash` now gives `walNoSaveD` in both arms.
+
+**Gap 3, the never-torn wand at a new generation (B4 S16, 2026-12-04; OPEN internal obligation, not trust; the
+coordinator's decision).** `walNotTornBoot.law` (`etcdserver/WalNoSaveCrash.lean`, an `abbrev … : Prop`, used by
+nothing yet): `walCrashWal h.W W' ∗ walNoSaveF h blank ⊢ (both back) ∗ □ (walTornI (W := W') h.dir 0 -∗ False)`.
+F0 takes it as a hypothesis; to be discharged by WT-1's route (1) (`/shared/tmp/coord-03/wt1-nottorn.md`: a "clean
+incarnation" ghost minted at the crash boot), scheduled after the WAL stuck-handle unit. Its premises may grow then
+(the row gains the clean ghost). Route (2) (relaxing `walAreaBlankA` to `walFilesRT`) is rejected: false of Go.
+
 ## 4. Recommendation
 
 **Route (c): no Go change now.** P4 (`member_crash_boot`) is proved over today's program from `specG_distK` (fixed, at
