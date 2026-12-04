@@ -147,9 +147,9 @@ theorem crash_safety_bounded [lctx : GoLocalContext] [sem : go.Semantics] [packa
   · -- every generation: the invariant, the boot program, and the next generation's
     intro hG _ _ Hlctx' _
     rw [Hlctx] at Hlctx'
-    obtain ⟨G, ⟨Lexts, Llctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩ := hG
+    obtain ⟨G, ⟨Lexts, Llctx, Lheap, Lgs, Lthr, Lcr⟩⟩ := hG
     subst Hlctx'
-    letI hG : HeapGS .hasLC GF := ⟨G, ⟨Lexts, Llctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩
+    letI hG : HeapGS .hasLC GF := ⟨G, ⟨Lexts, Llctx, Lheap, Lgs, Lthr, Lcr⟩⟩
     unfold bootPre
     iintro ⟨#Hos, Hgs, %m, %ko, Hsh, %hs, Hsf⟩ _
     icases DS.startFile_split (L := hG.goose_localGS) ko $$ Hsf with ⟨Hk, Hs⟩

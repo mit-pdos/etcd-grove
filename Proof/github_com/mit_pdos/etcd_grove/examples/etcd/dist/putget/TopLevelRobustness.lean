@@ -92,8 +92,8 @@ def PutgetBoot : Prop :=
     (_Hbg : etcdstart.BootGo1 name peer client id ctxs boot) (_Hfips : crypto.fips140.GodebugFips140Off)
     (σm σc : state) (_Hm : MemberFiles σm) (_Hc : ClientFiles σc)
     (_Hlp : peer.length + 1 < 2 ^ 63) (_Hlc : client.length + 1 < 2 ^ 63)
-    (_HEnv : σm.env go!"ETCD_VERIFY" = go!"")
-    (_Hbinlog : ∀ σ ∈ [σm, σc], σ.env go!"GRPC_BINARY_LOG_FILTER" = go!""),
+    (_HEnv : (extLocal Fs.fsExt σm.world).env go!"ETCD_VERIFY" = go!"")
+    (_Hbinlog : ∀ σ ∈ [σm, σc], (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!""),
     ∀ [GooseGlobalGS .hasLC putgetGF], receiptBound putgetGF ≤ putgetSteps →
       ⊢ ([∗list] a ∈ startAddrs peer client, Net.addrUnset a) ={⊤}=∗
         ∃ Ps : Nat → IProp putgetGF,

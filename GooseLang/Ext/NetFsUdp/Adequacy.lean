@@ -136,14 +136,14 @@ theorem kvraft_udp_net_localStart [L : GooseLocalGS GF] (σ : ExtsLocalState ext
 theorem kvraft_udp_fs_localStart [L : GooseLocalGS GF] (σ : ExtsLocalState exts) :
     extsLocalStart (GF := GF) σ ⊢
       Fs.osStart (extLocalGS Fs.fsExt (L := L)) (extLocal Fs.fsExt σ) :=
-  sep_elim_right.trans sep_elim_left
+  sep_elim_right.trans (sep_elim_left.trans sep_elim_right)
 
 /-- The crash resources of `[netExt, fsExt, udpExt]`: the file extension's. -/
 theorem kvraft_udp_fs_crashStart (L L' : GooseLocalGS GF) :
     extsCrashStart (GF := GF) L L' ⊢
       Fs.osCrashStart (fun _ _ => True) (extLocalGS Fs.fsExt (L := L))
         (extLocalGS Fs.fsExt (L := L')) :=
-  sep_elim_right.trans sep_elim_left
+  sep_elim_right.trans (sep_elim_left.trans sep_elim_right)
 
 end start
 
@@ -170,7 +170,6 @@ theorem kvraft_udp_dist_crash_adequacy (N T : Nat)
       threadBound kvraftUdpGF = T →
       ∀ (i : Nat) (e : Expr) (σ : state), es[i]? = some (e, σ) →
       hG.goose_localGS.goose_go_local_context = σ.goState.goLctx →
-      hG.goose_localGS.goose_env = σ.env →
       ⊢ P i hG.goose_localGS -∗ threadTok ={⊤}=∗
         WP e @ Stuckness.NotStuck; ⊤ {{ v, ⌜φ i v⌝ }} ∗
         ∀ L' : GooseLocalGS kvraftUdpGF, crashed (hC := hG.goose_localGS.goose_crashGS) -∗
@@ -188,9 +187,9 @@ theorem kvraft_udp_dist_crash_adequacy (N T : Nat)
     (fun m hm => ⟨trivial, Hfs m hm, trivial, trivial, trivial⟩) P Hstart
     (by
       -- the crash obligation's later credit is not needed
-      intro hG HN HT i e σ Hes Hlctx Henv
+      intro hG HN HT i e σ Hes Hlctx
       iintro HP Htok
-      imod Hwp HN HT i e σ Hes Hlctx Henv $$ HP Htok with ⟨Hwp, Hcrash⟩
+      imod Hwp HN HT i e σ Hes Hlctx $$ HP Htok with ⟨Hwp, Hcrash⟩
       imodintro
       iframe Hwp
       iintro %L' Hcr Hcs Hgs _

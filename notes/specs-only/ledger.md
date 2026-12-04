@@ -8,6 +8,24 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-04: the environment's specs over the Linux extension (#80, the process environment out of core GooseLang)
+
+- **Spec.** `Spec/os/Getenv.lean`, `Spec/syscall/Getenv.lean`, `Spec/syscall/envGet.lean`,
+  `Spec/go_etcd_io/etcd/client/pkg/v3/verify/IsVerificationEnabled.lean`,
+  `Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/server/proxyEnvSet.lean` (each now quantifies
+  `∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]` inside; the value read is `Fs.fsEnv k` for
+  `goEnv k`); the predicates `EtcdVerifyOff` and `noProxyEnv` (over `Fs.EnvAll`, every registration). SpecPlan:
+  unchanged.
+- **Defect.** None in the specs' meaning: the environment they read moved from core GooseLang (`state.env`,
+  `goEnv`, gone) to `fsExt` (`OsState.env`), so `Getenv` steps only with the extension; a spec that runs it must
+  name the extension.
+- **Evidence.** Upamanyu's ruling (#80, coordinator-E 7401702959, 7401730207); `notes/decisions.md`, "The process
+  environment is the Linux extension's state".
+- **Change.** As above; pre- and postconditions otherwise unchanged. Callers in a fixed bundle (`etcdNetExts`,
+  `etcdFsExts`, `NetFs.kvraftExts`) supply the instances; linking modules take them as binders (`etc/gen-link.py`
+  `EXTS`, `etc/gen-init.py` `vars`).
+- **Decision.** Coordinator-E, #80 7401879591 (plan §§1-4, 6-8) and 7401951927 (§5).
+
 ## 2026-12-04: `grpcInit` does not say what `errIllegalHeaderWrite` holds, which the server stream's `SendHeader` returns (#81 stage A11, helper sa4 of the grpc lead)
 
 - **Spec.** grpc's package fact `grpcInit` (`Proof/go_etcd_io/etcd/cache/v3/Base.lean`), read by every spec with

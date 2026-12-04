@@ -1,9 +1,10 @@
 /-
-Proof of `Spec/syscall/envGet.lean`: the trusted model of `envGet` is the step `GetEnv`
-(`wp_GetEnv`).
+Proof of `Spec/syscall/envGet.lean`: the trusted model of `envGet` is the Linux extension's `Getenv`
+(`Fs.wp_osGetenv`).
 -/
 module
 
+public import GooseLang.Ext.Fs.Specs
 public import Spec.syscall.envGet
 
 @[expose] public section
@@ -23,13 +24,10 @@ variable [sem : go.Semantics]
 variable [package_sem : _root_.Perennial.syscall.Assumptions]
 
 theorem syscall.envGet.wp_proof :
-    syscall.envGet.spec (GF := GF) (hG := hG) := fun key => by
-  have hk : (#key : val) = LitV (LitString key) := congrFun (go.intoVal_unfold GoString) key
-  have hv : (#(goEnv (GF := GF) key) : val) = LitV (LitString (goEnv (GF := GF) key)) :=
-    congrFun (go.intoVal_unfold GoString) _
-  rw [hk, hv]
+    syscall.envGet.spec (GF := GF) (hG := hG) := by
+  intro _S _ok _hX key
   wp_start
-  wp_apply wp_GetEnv
+  iapply Fs.wp_osGetenv (L := hG.goose_localGS) key
   iapply HΦ
   itrivial
 
