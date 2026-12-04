@@ -58,6 +58,9 @@ translate = ["!*", "UnsafeReadConsistentIndex", "ReadConsistentIndex", "UnsafeUp
   # (#85, 2026-12-04) the version handler's `StorageVersion`'s call: the read lock around it
   "DetectSchemaVersion",
   "localBinaryVersion", "newPlan", "trimToMinor", "newMigrationStep", "schemaChangesForVersion",
+  # (b1-schema, 2026-12-04) the two methods `newMigrationStep` calls on `schemaChanges`' values
+  # (changes.go), with their bodies, for `schema.Validate`'s proof
+  "simpleSchemaChange.upgradeAction", "simpleSchemaChange.downgradeAction",
   # (ax-codec, 2026-12-03) the lease records' write and read (lease.go: `MustUnsafePutLease`,
   # `MustUnsafeGetAllLeases` with its closure's `bytesToLeaseID`), with bodies: proved over the protobuf
   # model's `proto.Marshal`/`Unmarshal` (dispatching to leasepb's generated `PbModel*` methods) instead

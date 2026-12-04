@@ -118,15 +118,13 @@ the arguments' pure decoders and `encAdminArgs_inj`, `encApplyArgs_inj`, `encRea
    package; S1's transport can use `snapstore.ReadAll`/`NewReader`. The lab's proofs of them
    (`examples/inproc/{NewReader,Reader__Read,Reader__Close,ReadAll}.lean`) move to `snapstore`'s
    namespace in the port.
-3. **The goose select-send bug (lab D16/D22; mit-pdos/perennial#713).** goose translates a `select`
-   send case's value without converting it to the channel's element type (Perennial
-   `goose/goose.go:2448`, `ctx.expr(c.Value)`). The fork already converts explicitly at all five such
-   sends (`raft.go`'s `case r.fsmMutateCh <- interface{}(...)`, lab D16). Only their comments change:
-   they cited the lab's `verify/notes/decisions.md D16` and now cite the goose bug. The lab's other
-   instance (D22, `inproc`'s pipeline on a `chan raft.AppendFuture`) went with inproc. S1's
-   transport must convert at every select send to an interface-typed channel. The other select sends
-   in raft send a value of the element type exactly (checked: `applyCh`, `verifyCh`, ..., the
-   `chan bool`/`chan struct{}` notifications).
+3. **The goose select-send bug (lab D16/D22; mit-pdos/perennial#713), fixed in goose.** goose translated
+   a `select` send case's value without converting it to the channel's element type (Perennial
+   `goose/goose.go`'s `selectStmt`, `ctx.expr(c.Value)`). The fork converted explicitly at all five such
+   sends (`raft.go`'s `case r.fsmMutateCh <- interface{}(...)`, lab D16), and the transport's pipeline at
+   its send on a `chan raft.AppendFuture` (lab D22). With the fix (Perennial `72e8ecc4b`, the pin since
+   `c01dcf33b`: `exprIntoType` as `sendStmt`) the six explicit conversions are gone: the translation is
+   the same (only the pipeline's doc comment changed).
 
 4. **Two `fmt.Errorf` sites format explicitly** (coordinator-E for Upamanyu, #48 comment 7227641440): error text
    differs; proof-driven; no behaviour change beyond the message. Perennial's `fmt` model is stuck on `%v` of a struct
@@ -243,7 +241,7 @@ The port is step by step (`/shared/tmp/ps2/hraft/PLAN.md`, section 2; the drift 
   (`RaftRPC`): a heartbeat (upstream NetworkTransport's test) to raft's heartbeat handler on a
   goroutine of its own, the connection's waiting for its answer (S4: behavior-preserving), anything else on the consumer channel, then the wait on `RespChan`
   (buffered, so raft never blocks on an abandoned answer). A request whose wire-size bound exceeds `MaxRequest` (1 GiB, the model's frame) is refused with an error and retried by raft (S4: liveness only). The pipeline is inproc's (one goroutine,
-  in-order calls; the `raft.AppendFuture(f)` conversion at its select send: mit-pdos/perennial#713).
+  in-order calls; its select send converted explicitly until goose did, mit-pdos/perennial#713).
   InstallSnapshot reads the snapshot (`snapstore.ReadAll`) and sends its bytes in the request; the
   receiver hands raft `snapstore.NewReader` over them.
 - **`service`**: the FSM, hr3's one-register `store` (a command is its kind, an 8-byte operation id,
@@ -566,7 +564,7 @@ on the fork; `39e0c82`'s is upstream's hashicorp/raft#733, reproduced there).
 | `5faf1a9` | the raft package only (no net/TCP transports, file snapshot store, peers.json, test helpers, `InmemTransport`); hclog and go-metrics statements removed (an AST pass), with the variables, config fields and parameters only they used, and the saturation metric (floating point); MsgPack replaced by a hand-written `Configuration` encoding (`encoding.go`); `crypto/rand`, `math/rand` by `primitive.RandomUint64`; `container/list` (`leaderState.inflight`) by a slice; `sort.Sort` of the match indexes by an insertion sort; `replicate`'s and `replicateTo`'s gotos and two labeled breaks by loops with flags | Goose and Perennial: no model of hclog, go-metrics, msgpack, `container/list`, `sort.Sort` over an interface; no goto or label | none (no behavior change intended; the goto rewrite is the one that touches control flow) |
 | `39e0c82` | `appendEntries` commits only up to the index the request vouches for | upstream hashicorp/raft#733 (PR #734) | #733's (lab `follower-overcommit`, not rerun) |
 | `004dfaa` | `replicateTo` does not send an AppendEntries built across a change of term | state-machine safety | lab `deposed-leader-mixed-append` |
-| `f97e955` | explicit `interface{}` conversions at the select sends on `fsmMutateCh` | goose's select-send bug, mit-pdos/perennial#713 (no behavior change) | none |
+| `f97e955` | explicit `interface{}` conversions at the select sends on `fsmMutateCh` (reverted in-tree with Perennial pin `c01dcf33b`, which converts) | goose's select-send bug, mit-pdos/perennial#713 (no behavior change) | none |
 | `a1d5582` | `appendStats` takes the entry count as an `int` | the stripped metric's leftover (no behavior change) | none |
 | `ae71703` | the heartbeat fast path changes neither the term nor the state | upstream hashicorp/raft#695 | lab `heartbeat-fastpath-race` |
 | `4dd03b4` | `pipelineSend` does not send an AppendEntries built across a change of term | state-machine safety | lab `pipeline-mixed-append` |
@@ -595,7 +593,8 @@ differs; proof-driven; no behavior change beyond the message; each with a test t
 names the same values.
 
 In-tree since (S0): inproc's `Reader`, `NewReader`, `ReadAll`, `copyBytes` moved into
-`examples/snapstore/reader.go`; the conversions' comments cite mit-pdos/perennial#713.
+`examples/snapstore/reader.go`; the conversions' comments cited mit-pdos/perennial#713 (the conversions
+went with Perennial pin `c01dcf33b`).
 
 ## Antithesis's patches R1-R5 in the fork (#68, 2026-11-30)
 
