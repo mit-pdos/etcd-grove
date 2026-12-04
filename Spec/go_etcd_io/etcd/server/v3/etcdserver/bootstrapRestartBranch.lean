@@ -432,13 +432,14 @@ theorem bootstrapRestartContract.kept_of_core [ReceiptBoundLe GF (2 ^ 60)]
   have hc := h cfg U γ id N dir ps σ Hs i L D M a (monoNatAuthOwn γm 1 c) (fun _ => iprop(emp)) walFilesRT_opens Hvs Hvsb Hpsne Hpsnd
     Hps0 Hidps Hlog hpos hbl Hid HidOk Hdir ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h16⟩
     (fun _ => hso)
+  dsimp only at hc
   ihave Hc := hc $$ Hpkg
   unfold srvFilesRTA
   iintro Himg Hpair %Φ
   ihave Hc2 := Hc $$ Himg Hpair %Φ
   icases Hc2 with #Hc2
   iintro !> ⟨Hzap, Hfg, Hvoff, Hro, Hreg, HMc, Hfiles, Harea, Htp, Hdirs, ⟨%hsd, #Hh, Hγm⟩, Htok⟩ HΦ
-  ihave HKw : (fun _ : WalA GF => (emp : IProp GF)) a $$ []
+  ihave HKw : (emp : IProp GF) $$ []
   · iempintro
   iapply Hc2 $$ [Hzap Hfg Hvoff Hro Hreg HMc Hfiles Harea Htp Hdirs Htok HKw Hγm]
   · iframe Hzap Hfg Hvoff Hro Hreg HMc Hfiles Harea Htp Hdirs Htok HKw
@@ -513,6 +514,7 @@ theorem bootstrapRestartContract.recover_of_core [ReceiptBoundLe GF (2 ^ 60)]
   have hc := h cfg U γ id N dir ps σ Hs i D j Ls Ds M R' a (monoNatAuthOwn γm 1 c) (fun _ => iprop(emp)) walFilesRT_opens Hvs Hvsb Hpsne
     Hpsnd Hps0 Hidps Hlog Hid HidOk Hdir hmeta hbl
     ⟨h1, h2, hmeta.1, h4, h5, hbb, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h18⟩
+  dsimp only at hc
   ihave Hc := hc $$ Hpkg
   unfold srvFilesRTA
   iintro HpairD Himg Hpair %Φ
@@ -520,7 +522,7 @@ theorem bootstrapRestartContract.recover_of_core [ReceiptBoundLe GF (2 ^ 60)]
   icases Hc2 with #Hc2
   iintro !> ⟨Hzap, Hfg, Hvoff, Hro, Hreg, HMc, Hfiles, Harea, Htp, Hsh, Hdirs, ⟨%hsd, #Hh, Hγm⟩, Htok⟩ HΦ
   have hc' : c ≤ uint.nat σ.base.index' + 1 := hsd.2
-  ihave HKw : (fun _ : WalA GF => (emp : IProp GF)) a $$ []
+  ihave HKw : (emp : IProp GF) $$ []
   · iempintro
   iapply Hc2 $$ [Hzap Hfg Hvoff Hro Hreg HMc Hfiles Harea Htp Hsh Hdirs Htok HKw Hγm]
   · iframe Hzap Hfg Hvoff Hro Hreg HMc Hfiles Harea Htp Hsh Hdirs Htok HKw

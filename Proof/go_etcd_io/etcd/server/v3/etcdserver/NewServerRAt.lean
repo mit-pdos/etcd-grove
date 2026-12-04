@@ -204,6 +204,7 @@ theorem bootstrapAtR_of_restart (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
     iapply Hc $$ [Hz Hf Hv Hcr Hreg HMc Hfa Harea Htp Hsn Hdirs Hsd Htk] HΦ
     iframe
 
+omit [MemStorReg GF] in
 /-- (T7-M2, 2026-12-03; T7-M6, 2026-12-04) **The crash image's missing rows** (the crash image does not carry them yet;
 the graceful image's files row (`srvDiskImageAt`, AR-10 graceful rows) takes them: `notes/etcd-crash-t7.md` § T7-M2,
 § T7-M6). One `sorry` per row, each a producer obligation of the crash image (`srvCrashImageAt` / the crash law), stated
@@ -214,11 +215,13 @@ theorem srvCrashRows_filesRT (dd : GoString) (id : w64) (σ : StorContents) (Hs 
   -- WIP (T7-M2): nothing purged (`d.cut = 0`, `MaxWALFiles = 0`), the crash image's files as `walFilesRT`
   sorry
 
+omit [MemStorReg GF] in
 theorem srvCrashRows_areaHeld (dd : GoString) (a : WalA GF) :
     srvCrashRows (GF := GF) dd a ⊢ srvCrashRows dd a ∗ ∃ qp, walAreaHeld a qp := by
   -- WIP (T7-M2): the WAL area's share (`walAreaHeld`), a row the crash image must carry
   sorry
 
+omit [MemStorReg GF] in
 theorem srvCrashRows_restartDirs (dd : GoString) (a : WalA GF) :
     srvCrashRows (GF := GF) dd a ⊢ srvCrashRows dd a ∗ srvRestartDirs dd := by
   -- WIP (T7-M2): the data and member directories with their `.touch` claims (`srvRestartDirs`)
