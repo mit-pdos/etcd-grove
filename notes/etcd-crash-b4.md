@@ -19,6 +19,9 @@ Go read at the etcd pin of `etc/goose.py` (`d60ae0595`, clone `/shared/tmp/b4go/
   `wal.tmp`?), R2 (does a `bootOk` row pin the backend file's txid?).
 - **(D): D2** (a restart-contract case inside t7's case-2 `mb` work), text in the trusted note §5.
 - **No new `examples/osfs/semantics` example** needed (§6).
+- **Build: NOT yet confirmed.** `BootLeft.lean`/`ApiInitLeft.lean` were sent to fk-lean1 (`remote-build.sh --pin 8ca9
+  etcd-crash-b4/2026-12-04 Proof.go_etcd_io.etcd.server.v3.etcdserver.BootLeft`, commit 65a285398b); the worktree was still
+  seeding when B4-2 stopped (budget). First thing next: read `~/grove/build-etcd-crash-b4-2026-12-04.log` and fix errors.
 - **Next:** the user reviews the trusted note's §2; the Go claim (§3) to Upamanyu on #50. Then S2 (the
   `Unsaved` completeness, the raft law `bootLen ≤ σ.commit`), S3 (`memberFirstL`, `wal.bootResLeftK`).
 - The predecessor's design (B4-1) follows unchanged; §3.1's `dataAreaLeft` sketch is superseded by `BootLeft.lean`.
