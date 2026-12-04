@@ -56,6 +56,7 @@ names).
 | dir | was | what it is | headline result |
 |---|---|---|---|
 | `bbolt/bank` | `bbolttest` | bbolt's top-level test: a bank whose transfers and snapshot reads must be durable and strictly serializable across crashes (porcupine) | (in progress) |
+| `bbolt/netscw` | – | bbolt's self-checking workload over the network (project `bbolt-netscw`, main tree): a server of real bbolt (project `bbolt`) on a machine that crashes and restarts, a checker on one that never crashes running one-shot transactions and interactive sessions from goroutines it forks without end, each round's history checked by porcupine (strict serializability, durability of acknowledged commits) | `netscw_robust` (stated, not proved) |
 
 ## `lib/`: shared code
 

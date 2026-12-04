@@ -179,6 +179,9 @@ ROOTS.append('github_com.mit_pdos.etcd_grove.examples.raft.antithesis')
 ROOTS += ['github_com.mit_pdos.etcd_grove.examples.osfs.crashlog',
           'github_com.mit_pdos.etcd_grove.examples.osfs.walfs',
           'github_com.mit_pdos.etcd_grove.examples.osfs.bboltfs']
+# (2026-12-03) bbolt's self-checking workload over the network (examples/bbolt/netscw): its server
+# and checker machines' package (no package variable: fact `True`)
+ROOTS.append('github_com.mit_pdos.etcd_grove.examples.bbolt.netscw')
 # (WAL W4c, 2026-11-12, until 2026-11-15) the WAL robustness tester was a root here; it is the part
 # `WalTester/`'s now (`wt_inits`), and the WAL reaches the closure through the server
 # Packages of the closure still without a `wp_initialize'` (their facts are assumed: notes/STATUS.md,
@@ -348,6 +351,14 @@ inv['github_com.mit_pdos.etcd_grove.examples.lib.remote'] = \
     inventory('Net/Code')['github_com.mit_pdos.etcd_grove.examples.lib.remote']
 inst['github_com.mit_pdos.etcd_grove.examples.lib.remote'] = \
     [('@Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.Base', 'iprop(True)')]
+# (2026-12-03) bbolt's network workload (`examples/bbolt/netscw`, a main-tree package) calls
+# `examples/lib/scw`, the part `Net/`'s translation, with its `IsPkgInit` instance in `Net/`'s
+# `Base.lean` (`True`); its main-tree `Init.lean` is generated here over the main tree's imports, as
+# remote's.
+inv['github_com.mit_pdos.etcd_grove.examples.lib.scw'] = \
+    inventory('Net/Code')['github_com.mit_pdos.etcd_grove.examples.lib.scw']
+inst['github_com.mit_pdos.etcd_grove.examples.lib.scw'] = \
+    [('@Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.scw.Base', 'iprop(True)')]
 
 # Per-package configuration of the packages with facts or translated initializers.
 SPECIAL = {}
