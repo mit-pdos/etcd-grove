@@ -11,7 +11,7 @@ Go read at the etcd pin of `etc/goose.py` (`d60ae0595`, clone `/shared/tmp/b4go/
   osSharedInv, osAboveInv at `L'`, the perms map without the area's root, the `bootRest` claims, the crash rest at
   `D' ++ D`, `hfs` with `∀ i ∈ D' ++ D, InAreaDir`): `dataAreaLeftA0 {h.toWalA with W := W'} dd blank` (settled;
   `dataAreaLeftA0_A` gives `dataAreaLeftA`), the perms map without `dd`, crash rest at `D1 ++ (D' ++ D)`. Same `blank`
-  as the WAL row, so it pairs with the WAL case only through the row's own `blank` (S19's pairing gap still open).
+  as the WAL row; `memberWal_crashLeft`'s arms each fix `blank` as `memberAreasLeft` pairs them, so they combine.
 - **New `etcdserver/DataLeftCrash.lean`** (defs): `dataLeft0_crash` (the core: `crashRest_region'` on `dataCl`'s
   halves → `K` → `dataLeftH`; new claims from `bootRest` via `mem_bootRest_desc`; `.touch` files by `touch_crash`;
   `db` by `dbKeepF_crash`), `crashRest_take_bare` (a new-generation file from the crash rest without old resources:
@@ -22,8 +22,8 @@ Go read at the etcd pin of `etc/goose.py` (`d60ae0595`, clone `/shared/tmp/b4go/
 - **Checks:** full build + `tcb-report --check` + `tier-check --check` launched at the S22 head; results in the final
   report of B4-S22 (expected 331/0/74: nothing trusted).
 - **Next:** `memberAreas_crashLeft` (combine `memberWal_crashLeft` and `memberData_crashLeft` into `memberAreasLeft0`
-  at `L'`; needs `blank` matched per case: case (A)/(C) give `blank = false` and the data takes the row's `blank`, so
-  fine; case (B) `blank = true`); then the `e = true` db, then F0.
+  at `L'`, per case of the WAL's three arms, the arm's `⌜blank = …⌝` rewriting the data's); then the `e = true` db,
+  then F0.
 
 ## START HERE (S21, agent B4-S21, 2026-12-04; S20 below)
 
