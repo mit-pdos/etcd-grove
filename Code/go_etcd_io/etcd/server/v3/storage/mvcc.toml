@@ -123,7 +123,10 @@ translate = ["!*",
   "newKVHasher", "kvHasher.WriteKeyValue", "kvHasher.Hash",
   # (sortslice, 2026-11-24) `hashStorage.Store`, which the fork's a336e97f9 sorts with `slices.SortFunc`
   # (`cmp.Compare` on the revisions), proved over Perennial's `slices.SortFunc` spec
-  "hashStorage.Store", "hashStorageMaxSize"]
+  "hashStorage.Store", "hashStorageMaxSize",
+  # (#85 hashkv, 2026-12-04) the peer `/members/hashkv` handler's chain: `hashStorage.HashByRev`,
+  # `store.hashByRev` and `unsafeHashByRev`, over the hasher above
+  "hashStorage.HashByRev", "store.hashByRev", "unsafeHashByRev"]
 imports = ["!*", "bytes", "cmp", "context", "encoding/binary", "errors", "fmt", "hash", "hash/crc32", "math", "slices", "sync", "time",
   "go.etcd.io/etcd/pkg/v3/schedule", "go.etcd.io/etcd/pkg/v3/adt",
   "go.etcd.io/etcd/client/v3", "go.etcd.io/etcd/client/pkg/v3/verify",

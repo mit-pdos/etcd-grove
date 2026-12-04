@@ -12,6 +12,7 @@ public import Net.Proof.models_lab.jsoncodec.seqLenOf
 public import Net.Proof.models_lab.jsoncodec.seqLen
 public import Net.Proof.models_lab.jsoncodec.AppendString
 public import Net.Proof.models_lab.jsoncodec.AppendUint
+public import Net.Proof.models_lab.jsoncodec.AppendInt
 public import Net.Proof.models_lab.jsoncodec.AppendRaw
 public import Net.Proof.models_lab.jsoncodec.AppendBool
 public import Net.Proof.models_lab.jsoncodec.IsSpace
@@ -75,6 +76,11 @@ theorem jsoncodec.AppendString.wp [jsoncodec.Assumptions] :
 theorem jsoncodec.AppendUint.wp [jsoncodec.Assumptions] :
     jsoncodec.AppendUint.spec (GF := GF) (hG := hG) :=
   jsoncodec.AppendUint.wp_proof
+
+-- (#85, 2026-12-04) `AppendInt`, over `AppendUint` (etcdserverpb's `HashKVResponse` codec)
+theorem jsoncodec.AppendInt.wp [jsoncodec.Assumptions] :
+    jsoncodec.AppendInt.spec (GF := GF) (hG := hG) :=
+  jsoncodec.AppendInt.wp_proof jsoncodec.AppendUint.wp
 
 theorem jsoncodec.AppendRaw.wp [jsoncodec.Assumptions] :
     jsoncodec.AppendRaw.spec (GF := GF) (hG := hG) :=

@@ -67,6 +67,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import dataclasses
 from dataclasses import dataclass, field
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
@@ -627,7 +628,13 @@ PROJECTS = [
         # (`JSONModel*`, over models.lab/jsoncodec: the part Net/'s translation, `models.lab=Net`):
         # the member records the backend, the v2 store and the conf-change contexts hold
         jsonmodel_roots=["go.etcd.io/etcd/server/v3/etcdserver/api/membership." + t
-                         for t in ("Member", "RaftAttributes", "Attributes", "ConfigChangeContext")],
+                         for t in ("Member", "RaftAttributes", "Attributes", "ConfigChangeContext")]
+        # (#85, 2026-12-04; coordinator-E for Upamanyu, #85 7398828516 "Q2") the peer handlers' JSON:
+        # `serveVersion`'s `json.Marshal(&version.Versions{...})`, `hashKVHandler.ServeHTTP`'s
+        # `json.Unmarshal` into a `*HashKVRequest` and `json.Marshal` of a `*HashKVResponse` (whose
+        # `Header *ResponseHeader` joins the closure); notes/json-codecs-85.md
+        + ["go.etcd.io/etcd/api/v3/version.Versions"]
+        + ["go.etcd.io/etcd/api/v3/etcdserverpb." + t for t in ("HashKVRequest", "HashKVResponse")],
         # go.etcd.io/raft/v3 (etcd's go.mod: v3.7.0) is the raft above (v3.7.0 plus the
         # read-index fix), translated by the raft project: not translated here.
         lean_roots=["go.etcd.io/etcd=", "k8s.io=", "google.golang.org=", "go.uber.org=",
@@ -3413,7 +3420,11 @@ def jsonmodel_entries(proj, src, env, tmp):
     # the encoding/json model's MarshalIndent is not modelled); the workspace with models.lab
     dtmp = os.path.join(tmp, "jsonmodel-env")
     os.makedirs(dtmp, exist_ok=True)
-    denv = module_models_env(proj, src, None, dtmp)
+    # (#85, 2026-12-04) without the project's module models: the dump reflects the real types, and a
+    # module model can block a package's initialization (the protobuf model's `proto.Unmarshal` is
+    # stuck, a `select {}`, in `protodesc`'s init, which etcdserverpb's imports reach: the dump of
+    # `HashKVRequest` hung); models.lab is still added (model_files_roots)
+    denv = module_models_env(dataclasses.replace(proj, module_models=None), src, None, dtmp)
     try:
         out = jsongen.pkgmodel_files(proj.jsonmodel_roots, src, header, denv, test=False)
     except jsongen.InputError as e:
