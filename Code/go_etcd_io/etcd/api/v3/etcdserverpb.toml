@@ -44,6 +44,8 @@ translate = ["!*", "RangeRequest_SortOrder_name", "RangeRequest_SortTarget_name"
   "Metadata.GetNodeID", "Metadata.GetClusterID",
   "LeaseGrantRequest", "LeaseGrantResponse", "LeaseRevokeRequest", "LeaseCheckpointRequest",
   "LeaseCheckpoint", "LeaseCheckpointResponse",
+  # (#37 IRR step 1, 2026-12-04) the last InternalRaftRequest field type that was names-only
+  "DowngradeVersionTestRequest",
   # the lease-read plan (2026-10-31): `LeaseTimeToLive` reads its request's `ID` and `Keys`,
   # `LeaseLeases` builds its response; `leaseTimeToLive`'s contract states its response's `Header`
   "LeaseTimeToLiveRequest", "LeaseTimeToLiveResponse", "LeaseLeasesResponse", "LeaseStatus",
@@ -161,6 +163,10 @@ translate = ["!*", "RangeRequest_SortOrder_name", "RangeRequest_SortTarget_name"
   "AuthDisableRequest", "AuthStatusRequest", "AuthUserListRequest", "AuthRoleListRequest",
   # (etcd-small-3, 2026-11-23) `AlarmType.String`'s trusted model reads the enum's name table
   "AlarmType_name",
+  # (#37 S4.3 batch I, 2026-12-04) the Maintenance service's messages, for their PbCodecOk/PbOwnedOk
+  "StatusRequest", "StatusResponse", "DowngradeInfo", "DefragmentRequest", "DefragmentResponse",
+  "HashRequest", "HashResponse", "MoveLeaderRequest",
+  "MoveLeaderResponse", "SnapshotRequest", "SnapshotResponse", "DowngradeRequest", "DowngradeResponse",
   # (#37 stage S3b, 2026-12-02) the protobuf model's same-package methods (`PbModel*`, pbmodel_gen.go:
   # etc/goose.py's pbmodel_roots and overlay), with their bodies, and what they call
   "*.PbModel*",

@@ -5550,6 +5550,30 @@ _G['finish'][_j + 1:_j + 1] = ['ipersist Hhttp2ErrCodeNames', 'ipersist Shttp2Er
 _i = _G['finish'].index('iexists _; iframe HdefaultServerOptions')
 _G['finish'][_i:_i] = ['isplitl []', '· iexists _; iframe Hhttp2ErrCodeNames Shttp2ErrCodeNames']
 
+# (#81 group C, helper c7, 2026-12-04, fourth; approved by the grpc lead; ledger) and, read-only for good,
+# `errConnClosing`'s `*errorString` (with its message field, which tells it apart from a fresh `errors.New`) and
+# `ErrClientConnClosing`'s `*status.Error` (its `status.Error` post's pure part), which `exitIdleMode` and
+# `onCallBegin` return
+_G['doc'] = _G['doc'].replace('''`resolver`'s registry is frozen''', '''(#81 group C, 2026-12-04,
+fourth) `errConnClosing` holds its `*errorString` (with its message) and `ErrClientConnClosing` a non-nil
+`*status.Error` with a gRPC status, read-only for good; `resolver`'s registry is frozen''')
+assert '(#81 group C, 2026-12-04,\nfourth)' in _G['doc']
+_G['before']['errConnClosing'] = [
+    'try wp_auto',
+    'wp_apply _root_.Perennial.errors.wp_New_errorString as %xerrConnClosing ⟨#FerrConnClosing, #MerrConnClosing⟩']
+_G['before']['ErrClientConnClosing'] = [
+    'try wp_auto',
+    'wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrClientConnClosing '
+    '⟨%HneCCC, -, -, %HtyCCC, %HlCCC, -, %HgsCCC⟩',
+    '· ipureintro; simp only [google_golang_org.grpc.codes.OK]; exact fun h => absurd (go.intoVal_inj h) (by decide)']
+_j = _G['finish'].index('ipersist HEnableTracing')
+_G['finish'][_j + 1:_j + 1] = ['ipersist HerrConnClosing', 'ipersist HErrClientConnClosing']
+_i = _G['finish'].index('iexists _; iframe HdefaultServerOptions')
+_G['finish'][_i:_i] = ['isplitl []', '· iexists xerrConnClosing; iframe HerrConnClosing FerrConnClosing',
+                       'isplitl []',
+                       '· iexists _; iframe HErrClientConnClosing; ipureintro; '
+                       'exact ⟨HneCCC, HgsCCC, fun ii h => ⟨HtyCCC ii h, HlCCC ii h⟩⟩']
+
 _GIC = SPECIAL['google_golang_org.grpc.internal']
 _GIC['alloc_types'].update({'KeepaliveMinPingTime': 'w64', 'KeepaliveMinServerPingTime': 'w64',
                             'GRPCResolverSchemeExtraMetadata': 'GoString', 'UserSetDefaultScheme': 'Bool',

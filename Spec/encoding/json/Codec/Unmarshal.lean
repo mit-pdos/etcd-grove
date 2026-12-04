@@ -12,7 +12,7 @@ Lean-first (no Rocq counterpart).
 -/
 module
 
-public import Proof.encoding.json.Registry
+public import Proof.encoding.json.Elems
 
 @[expose] public section
 
@@ -35,14 +35,30 @@ variable [encoding.json.Assumptions]
 /-- `Unmarshal(data, ptr)`: by `ptr`'s dynamic type's method set, its `JSONModelUnmarshal` (jsongen's
 same-package method), else the registered codec (`unmarshalVia J F ptr`: the route's contract `J`,
 the scanner `F`): on valid JSON (`jsonValid F bs`), `J`'s decoding (`J.dec`; `err` is nil exactly
-when it decoded); else a syntax error (non-nil), with nothing decoded (`unmarshalRet`). -/
+when it decoded); else a syntax error (non-nil), with nothing decoded (`unmarshalRet`).
+And the element dispatch's pointer route (2026-12-04, `notes/json-model.md`): a `**T` (`q`, holding
+`p0`) where `*T` has the generated methods (`elemOk J F T`, at every `*T`) and `T` is a defined
+type: bytes that are not one valid JSON value are a syntax error with nothing changed; else `null`
+sets `*q` to nil, and any other value is decoded into `*q` (a new zero `T` if it is nil) by
+`*T`'s `JSONModelUnmarshal` (`ptrDec`, `ptrUnmarshalRet`). -/
 abbrev Unmarshal.spec : Prop :=
-  ∀ (J : models_lab.jsoncodec.JsonCodec GF) (F : List w8 → Bool → w64 × w64) (data : GoSlice)
-    (dq : DFrac) (bs : List w8) (ptr : GoInterface) (Ψ : Bool → IProp GF),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.encoding.json ∗ unmarshalVia J F ptr ∗
-      data ↦*{dq} bs ∗ J.dec bs ptr Ψ }}
-    (App (App (Val (@! encoding.json.Unmarshal)) (Val #data)) (Val #ptr))
-  {{ (err : GoInterface), RET #err; data ↦*{dq} bs ∗ unmarshalRet J F bs ptr Ψ err }}
+  (∀ (J : models_lab.jsoncodec.JsonCodec GF) (F : List w8 → Bool → w64 × w64) (data : GoSlice)
+      (dq : DFrac) (bs : List w8) (ptr : GoInterface) (Ψ : Bool → IProp GF),
+    {{ isPkgInit (PROP := IProp GF) pkg_id.encoding.json ∗ unmarshalVia J F ptr ∗
+        data ↦*{dq} bs ∗ J.dec bs ptr Ψ }}
+      (App (App (Val (@! encoding.json.Unmarshal)) (Val #data)) (Val #ptr))
+    {{ (err : GoInterface), RET #err; data ↦*{dq} bs ∗ unmarshalRet J F bs ptr Ψ err }}) ∧
+  (∀ (J : models_lab.jsoncodec.JsonCodec GF) (F : List w8 → Bool → w64 × w64) {V : Type}
+      [ZeroVal V] [TypedPointsto (GF := GF) V] {T : go.GoType} [IntoValTyped (GF := GF) V T]
+      (q p0 : Loc) (data : GoSlice) (dq : DFrac) (bs : List w8) (Ψ : Loc → Bool → IProp GF),
+    go.typeSetContains (go.PointerType T) encoding.json.modelElem.ty = true →
+    go.identByName (go.PointerType T) = true → scanNonSpace F →
+    {{ isPkgInit (PROP := IProp GF) pkg_id.encoding.json ∗ elemOk J F T ∗ q ↦ p0 ∗
+        data ↦*{dq} bs ∗ ptrDec (V := V) J T bs p0 Ψ }}
+      (App (App (Val (@! encoding.json.Unmarshal)) (Val #data))
+        (Val #(interface.mkOk (go.PointerType (go.PointerType T)) #q)))
+    {{ (err : GoInterface), RET #err; data ↦*{dq} bs ∗
+        ptrUnmarshalRet (V := V) J F T bs q p0 Ψ err }})
 
 end spec
 

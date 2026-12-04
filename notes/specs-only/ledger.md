@@ -8,6 +8,81 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-04: `proto.MarshalIRR` has no size premise, and its pre does not own the unknown fields `Marshal` reads (#37 IRR step 2, pb37 lead 5)
+
+- **Spec.** `proto.MarshalIRR.spec` (`Spec/google_golang_org/protobuf/proto/MarshalIRR.lean`), the axiom
+  `proto.MarshalIRR.wp_proof`; its pre `apply.internalRaftRequestIs` (`apply/InvRequest.lean`). SpecPlan: unchanged.
+- **Defect.** It is false of Go for a request whose encoding exceeds `2^48` bytes: `proto.Marshal` panics allocating
+  the buffer (`makeslice: cap out of range`). Both premises admit such a request through aliasing: a shared value
+  slice, or shared unknown fields, which `IRRModel` does not record and `internalRaftRequestIs` does not own. It is
+  latent: etcd's requests come from gRPC's bounded decode, which allocates every field afresh.
+- **Evidence.** Two Go witnesses, `notes/axiom-review/marshalirr-size.md` and `marshalirr-size-gotest/`.
+- **Change.** None now. Kept, recorded as known unsound in principle (`notes/audit.md`): no precondition on `IRRModel`
+  can exclude attack 2. The fix is #37 IRR step 2b, parked: prove the axiom from `proto.MarshalPb` over the
+  instance's `roC` with a size premise.
+- **Decision.** coordinator-E, #37 7414013505 (option (ii)), 7414077260.
+## 2026-12-04: grpc's run contracts hand the run its whole thread token, so `Serve`'s `handlersWG` units cannot be backed by tokens; the runs now hold the token without its top level (#81, S3.2 design F4, helpers f4 and f4i of the grpc lead)
+
+- **Spec.** The run contracts `grpcRunOkMd`, `grpcRunNRMd` (`Proof/google_golang_org/grpc/InvGrpcBase.lean`) and
+  `grpcStreamRunOk` (`InvGrpcStream.lean`), which `grpc.Server.Serve.spec` (an axiom) reaches through
+  `grpcServeTok` → `grpcServes`/`grpcServesEnt`; the adapters `grpcRunOkMd_of_pools`/`grpcStreamRunOk_of_pools`
+  (`InvGrpcRun.lean`); etcd's `srvLevelK` (`RevokeLevels.lean`, 5 → 6), so `srvLevels` in the premises of
+  `Serve_dist`, the other dist serve specs and the etcd examples' specs. No SpecPlan counterpart.
+- **Defect.** `Serve` runs `handlersWG.Add(1)` once per stream (`models/grpc/server.go:1008`) and forks the handler
+  goroutine, which runs the call and `Done`s at its end (`:1009-1011`). With `[ThreadBoundLe GF (2 ^ 30)]` (F3) the
+  counter is bounded only if each live handler's unit is backed by a token of the handler goroutine itself (it
+  outlives `serveStreams`, which forked it). The run contracts gave the run the goroutine's whole `threadTok` from its
+  start to its end, so no level was left to back the unit, and `Serve`'s axiom could not be proved over the model.
+- **Evidence.** S3.2 design §4.2 F4 (`/shared/tmp/zeldovich-proving-3/grpc/s6/S32-DESIGN.md`); sb1's B6 survey (the
+  `handlersWG` unit, `B6-B8-PROPOSAL.md`); the F4 design (`/shared/tmp/zeldovich-proving-3/grpc/f4/DESIGN.md`) and its
+  prototype (branch `grpc-f4/2026-12-04`, `7f9206c239`); the implementation (branch `grpc-f4i/2026-12-04`): the
+  protocol `InvGrpcHandlersWG.lean`, the new contracts implying the old ones (`grpcRunOkMdC_old`,
+  `grpcStreamRunOkC_old`, proved against the old text kept as `grpcRunOkMdWhole`/`grpcStreamRunOkWhole` in
+  `InvGrpcRun.lean`), and the adapters at the unchanged bundles.
+- **Change.** In the three run contracts, `threadTok` becomes `threadTokBelowTop` (`levelsToks 0 (T - 1) 1`, the
+  levels `0 … T - 2`; `threadTok_top : threadTok ⊣⊢ threadTokBelowTop ∗ levelTok (T - 1)`) in the precondition and the
+  postcondition; nothing else in their text. The top level, which exists for every `T` and is not level 0, is held by
+  `handlersWG`'s protocol (a shared-adder leveled join, started and pending level `T - 1`, no `Wait`:
+  `InvGrpcHandlersWG.lean`), owned by the serving server's invariant. The new contract implies the old (a run given
+  a whole token frames its top level), so `Serve`'s precondition is stronger and the axiom weaker. The adapters keep
+  the handlers' bundles (`levelTok 0 ∗ R₁ ∗ R₂ ∗ R₃`; streams also `levelTok 4`) and need `5 ≤ T` (unary) and `6 ≤ T`
+  (stream), so etcd's `srvLevelK` becomes `srvRevokeK + 2` (premises `srvLevels` stronger by one level; every
+  discharge is from `etcdThreads = 2^28` or `max m srvLevelK`, unchanged). No handler proof, no bundle and no
+  Spec file's statement changes; no top-level statement changes (their thread bounds are `2^28` or `max (n+2)
+  srvLevelK`, never smaller). Considered and not taken: `threadTokFrom 1` (the group at level 0, Perennial's
+  `tokJoinL` convention): level 0 is the run's own level in etcd (the capability interceptor's `capPool`, the
+  lessor's `lessorLvl`), so it would move those pools and change about 13 Spec statements, and would leave a future
+  handler that calls the etcd client (`clientRes = levelTok 0`) without level 0; backing units by receipts (caps the
+  covered executions at `2^31` steps); a fixed level `k ≥ 1` (a new `k < T` premise on `Serve`). SW2's single-mode
+  rework is not needed: the substitution is the same in SW2's dec-shaped text.
+- **Decision.** Design C approved by coordinator-E (#81 7411669455); an axiom review of `grpc.Server.Serve.wp_proof`
+  at the new contract is pending before landing.
+
+## 2026-12-04: `trace.isSpan` says nothing of `IsRecording`, `SetAttributes`, `SetStatus`, which otelgrpc's `HandleRPC` calls on the context's span (#81, helper isspan of the grpc lead)
+
+- **Spec.** The definition `trace.isSpan` (`Proof/go_opentelemetry_io/otel/trace/Defs.lean`), used by
+  `trace.spanCtxOk`, `trace.spanCtxOkC` (`Proof/context/LibKeysChain.lean`), and through them by `grpcRunCtx`,
+  `statsCtxOk` and `grpcStatsHandlerOk`. SpecPlan: unchanged.
+- **Defect.** `isSpan` gave a span's `End`, `AddEvent` and `RecordError` only. otelgrpc v0.71.0's `handleRPC`
+  (`stats_handler.go:327-385`) also calls `IsRecording`, `SetAttributes` and `SetStatus` on
+  `trace.SpanFromContext(ctx)`, so `grpcStatsHandlerOk`'s `HandleRPC` triple (the post of the axiom
+  `otelgrpc.NewServerHandler.wp_proof`), whose pre `statsCtxOk` holds `spanCtxOk`, admitted a context whose span
+  panics in one of them: known-unsound-in-principle, latent (`notes/audit.md`, D2's row;
+  `notes/axiom-review/otelgrpc-newserverhandler-options.md`, the caveat).
+- **Evidence.** The review of D2 (helper otelopt), #81 7401163764; otelgrpc v0.71.0 `stats_handler.go:320-448`.
+- **Change.** `isSpan` gains three persistent triples, over the translated methods' argument types:
+  `IsRecording()` `{{ True }} .. {{ (b : Bool), RET #b; True }}`; `SetAttributes(kv : GoSlice)`
+  `{{ True }} .. {{ RET #(); True }}`; `SetStatus(c : w32 (codes.Code), d : GoString)` `{{ True }} .. {{ RET #(); True }}`.
+  What moves: the posts that give an `isSpan` claim more: `traceutil.Tracer.Start` (axiom; its span `sp`, and the
+  span of `spanCtxOk ctx'`), `grpc.Server.Serve` (axiom, through `grpcRunCtx`'s `spanCtxOk` of the run contexts it
+  makes) and `otelgrpc.NewServerHandler` (axiom, through `grpcStatsHandlerOk`'s `TagRPC` post `statsCtxOk`); the
+  pres that take one claim less (their premise is stronger): `grpcStatsHandlerOk`'s `HandleRPC` (`statsCtxOk`) and
+  `trace.SpanFromContext` (`spanCtxOk`). Proved producer: `trace.isSpan_noopSpan` (noop.go's methods, translated
+  for it: `IsRecording` returns false, `SetAttributes`/`SetStatus` do nothing). No axiom added or removed; true of
+  otel's spans (`noopSpan`, `nonRecordingSpan`, the SDK's `*recordingSpan`, whose three methods return under its
+  own mutex, `trace.otelSpan`'s list).
+- **Decision.** #81 7403066840, OK'd by coordinator-E 7404037931.
+
 ## 2026-12-04: the environment's specs over the Linux extension (#80, the process environment out of core GooseLang)
 
 - **Spec.** `Spec/os/Getenv.lean`, `Spec/syscall/Getenv.lean`, `Spec/syscall/envGet.lean`,
@@ -14803,6 +14878,33 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   excluded; docstrings and `audit.md` corrected now; M7 (`notes/membership-plan.md`) stays the route to covering it.
 - **Decision.** Upamanyu via coordinator-E, #85 7398355843 (option 2 + 3). Docstring and audit row: this branch; the
   statement restatement: #84's dist step (`s4a-peer`); #85 drops the promote handler from its scope.
+## 2026-12-04: `snap.snapDirOwn`'s claim holds no directory entry (F1, `bootstrapSnapDirClean.spec`)
+
+- **Spec.** `snap.snapDirOwn` (`Proof/.../etcdserver/api/snap/Defs.lean`), the claim on the snapshot directory's
+  non-canonical names held in its invariant (`snapDirInvK`/`snapDirInvH`), reached by the axioms
+  `snap.Snapshotter.SaveDBFrom.wp_proof` and `snap.Snapshotter.ReleaseSnapDBs.wp_proof` and by `NewServerDist*`'s `Hsdo`.
+- **Defect.** The claim's history `h` is free, so the model allows a non-canonical entry of `sd` that is a directory.
+  `bootstrapSnapshot`'s `RemoveMatchFile` predicates accept such a name (`tmp*`, `db.tmp*`, `*.snap`), and Go's
+  `os.Remove` then calls `rmdir`. Every `rmdir` step of the file extension needs a claim on the child directory's names
+  (`wp_osRmdirSGen`, `wp_osRmdirS_nonempty`), which no one holds. So the `?` law `bootstrapSnapDirClean.spec` is
+  unprovable over the invariant as it stands.
+- **Evidence.** F1's proof attempt (`b1-snapclean/2026-12-04`); `GooseLang/Ext/Fs/TreeSharedMeta.lean:575`,
+  `Proof/os/RemoveAllExt.lean:33`.
+- **Proposed change.** `snapDirOwn` also states `⌜∀ b J, h.cur !! b ≠ some (.dir J)⌝`. It is true of etcd, which never
+  creates a directory inside `member/snap`: `SaveDBFrom` writes a temporary file and links it, and `ReleaseSnapDBs`
+  only removes files. It is established on a first start by the carve of the fresh, empty directory, and at a crash
+  from the old generation's claim. Each axiom that receives it says in its docstring why its post keeps it; an `axiom`
+  review covers a program that `mkdir`s inside `member/snap`.
+- **Decision.** coordinator-E, #50 7402337024 (OK, conditions: per-axiom preservation note with the Go line, an
+  `axiom` review, this entry first). The crash side, (ii): etcd-grove-03 to say whether it is theirs.
+- **Amended (same day, twice).** (1) The `h.cur` form does not survive a crash (a crash brings back a durable
+  prefix of the logged operations), so the conjunct speaks of `valAfter` (#50 7402427531, coordinator-E 7402465316;
+  the crash law takes the new generation's right raw, `snap.snapDirOwnRaw`, and gives the fact itself: 03,
+  7402458574). (2) "Every `K`" is unprovable at a first start: the extension may reuse a removed directory's
+  inode, whose claim keeps that directory's old entries. The conjunct is `backend.CrashLeaves`'s body at the
+  claim's committed bound (`∃ n, osCommitLb n ∗ …`), over every name but `.touch`. `.touch` is left out because
+  `RemoveMatchFile`'s matchers never remove it, and `bootstrapSnapDirClean.spec`'s matcher premise now says so
+  (#50 7402686018). What it means to an axiom is unchanged.
 ## 2026-12-04: base64's decoders give `DecodeString`'s error shape; the `spec_dec` chain says so (#81 stage A7, helper sa5)
 
 - **Spec.** `encoding.base64`'s package fact, its parts `stdDecBInit` and `rawStdDecInit`
@@ -14950,3 +15052,82 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   returns `Qr ∨ Qd` (`Qr` exactly when the refusal was written). Stronger for every caller (`Qd := True` recovers
   the old reading up to the dropped update).
 - **Decision.** grpc lead 5 (zeldovich-proving-3, #81), 2026-12-04.
+## 2026-12-04: `metadata.MD.Copy.spec` stated for the value receiver
+
+- **Spec.** `metadata.MD.Copy.spec` (`Spec/google_golang_org/grpc/metadata/MD__Copy.lean`, #81 stage A11; proved
+  over the real body, internal, unlinked; its callers `serverTransportStream.writeHeaderLocked` and `.WriteStatus`
+  are unlinked too; no axiom states or takes it).
+- **Defect.** Stated only for the pointer form, `l @!! *MD @!! "Copy"` with `l ↦{dl} md`: the call Goose emits for
+  an addressable `s.header.Copy()`. The client stream's `Header` and `Trailer` (`model_transport.go:756, 771`) call
+  `metadata.MD(s.header).Copy()`: the conversion is not addressable, so Goose emits the value form
+  (`MethodResolve MD.ty "Copy"` on the loaded map). The pointer form reduces to the value form by pure steps
+  (`ptr_Copy_unfold`: load, then the value method), not the other way, so the spec could not be used there.
+- **Evidence.** helper c6's survey (`grpc/c6/SURVEY.md`, row 17's rest), the translation (`Code/google_golang_org/
+  grpc/chunk0.lean`, `clientTransportStream.Header.impl`/`Trailer.impl`).
+- **Change.** The spec is the value form, `md @!! MD.ty @!! "Copy"`, the same pre and post less `l ↦{dl} md`
+  (as the SpecPlan's `MD.Copy.spec`, which is the value form). The pointer form is a lemma of it,
+  `metadata.MD.Copy.wp_ptr` (`Proof/google_golang_org/grpc/metadata/CopyPtr.lean`, a defs module: the
+  method's unfolding and the load), with exactly the old statement; the two server callers apply it to the
+  spec they take, their statements unchanged.
+- **Decision.** grpc lead 5 (zeldovich-proving-3, #81), 2026-12-04 (c7's brief).
+## 2026-12-04: `encoding/json` `Unmarshal.spec` and `unmarshalElems.spec` gain the `**T` pointer route (json-routes)
+
+- **Spec.** `_root_.Perennial.encoding.json.Unmarshal.spec` (`Spec/encoding/json/Codec/Unmarshal.lean`) and
+  `unmarshalElems.spec` (`Spec/encoding/json/Codec/unmarshalElems.lean`); new `isNull.spec`, `unmarshalPtr.spec`, and the
+  instance `EtcdGrove.encoding.json.UnmarshalMemberPtrPtr.spec` (`Spec/encoding/json/UnmarshalMemberPtrPtr.lean`).
+- **Defect.** Incomplete, not wrong: the two specs covered the method/codec route and the dispatch's no-route case only;
+  `json.Unmarshal(v, &m)` into a `**T` whose `*T` has the generated methods (`snapshotmeta.ReadMembers`) had no spec.
+- **Evidence.** The model's `unmarshalElems`/`unmarshalPtr` (`models/json`), proved over Perennial `4dcb86039`'s
+  `Value.IsNil`/`Value.Interface` of an addressable pointer.
+- **Change.** Each spec becomes a conjunction: `.1` the old triple, unchanged (its callers now apply `.1`); `.2` the
+  pointer route, pre `elemOk J F T ∗ q ↦ p0 ∗ data ↦*{dq} bs ∗ ptrDec J T bs p0 Ψ` (`Proof/encoding/json/Elems.lean`),
+  premises `*T` in `modelElem`'s type set, `identByName (*T)`, `scanNonSpace F`; post `data ↦*{dq} bs ∗
+  ptrUnmarshalRet …` (invalid bytes: an error, `*q` unchanged, the deposit back; `null`: `*q` nil; otherwise `*q` the
+  existing or a fresh `T`, with `J`'s outcome). Stronger for every caller. The slice route (`*[]*T`) will be `.3`.
+- **Decision.** Coordinator's brief (json-routes, 2026-12-04): proof work, no trusted text changed.
+## 2026-12-04: `grpcInit` gains `errConnClosing` and `ErrClientConnClosing`
+
+- **Spec.** `grpcInit` (`Proof/go_etcd_io/etcd/cache/v3/Base.lean`), grpc's package fact (`isPkgInit` of
+  `google.golang.org/grpc`), which every grpc spec's `isPkgInit` carries.
+- **Defect.** It held no fact of `errConnClosing` (`errors.New("grpc: the connection is closing")`) or
+  `ErrClientConnClosing` (`status.Error(codes.Canceled, "grpc: the client connection is closing")`), so no
+  proof could load them: `ClientConn.exitIdleMode` returns `errConnClosing` on a closed connection, and
+  `onCallBegin` returns `ErrClientConnClosing` and compares `exitIdleMode`'s error with `errConnClosing`
+  (`model_clientconn.go:203-209, 276-288`). The fresh-connection `exitIdleMode` spec never reaches the
+  closed arm; a general one does.
+- **Evidence.** helper c7 (`grpc/c7/ITEM2-STOP.md`): the translations of both functions load the two
+  globals; nothing in `Proof/`/`Spec/` mentioned them.
+- **Change.** Two read-only conjuncts, just before `defaultServerOptions`': `errConnClosing` holds its
+  `*errorString` `x` for good, with `x`'s message field `↦□` (as `errStreamDone`'s, plus the field, which
+  tells it apart from a fresh `errors.New`); `ErrClientConnClosing` holds a non-nil `*status.Error` value
+  for good with a gRPC status (exactly `errIllegalHeaderWrite`'s pure facts, from `status.Error.wp_linked`'s
+  post; its code `Canceled` is left out: `statusCodeIs` is defined after `grpcInit` in `Base.lean`, and
+  `onCallBegin`'s proof does not need it; a caller that does adds it then). Both proved from
+  their translated initializers (`etc/gen-init.py`; `Init`/`InitLinked` regenerated for the main tree and
+  QuePaxa). Stronger for every user of the fact; the users' `icases` patterns shifted accordingly.
+- **Decision.** grpc lead 5 (zeldovich-proving-3, #81), 2026-12-04 (on c7's ITEM2-STOP).
+
+## 2026-12-04 — `jsoncodec`'s decoding helpers over any bytes (json-member)
+
+- **Specs.** `models_lab.jsoncodec.{Valid,Member,String,Bool,Uint,Digits}.spec` (`Net/Spec/models_lab/jsoncodec/`),
+  and a new `FoldEq.spec`.
+- **Defect.** Each stated only the inputs dsverify-lab's proofs met: `Valid` its `true` case; `Member` a plain key
+  `"key":` with no whitespace; `String` a plain string; `Bool` a literal; `Uint` the digits of a number in range;
+  `Digits` digits in range. The total `Member.JSONModelUnmarshal` spec (#85 7413735027, B3) needs every
+  outcome on any bytes; `FoldEq` (unknown keys) had no spec.
+- **Evidence.** `jdec_Member`/`jdecMember_Member` (membership's generated decoder) call them on whatever
+  follows a key in valid JSON: whitespace, escapes, `null`, wrong kinds, case-folded keys.
+- **Change (before → after).** Before: the texts now kept as `Valid.specOk`, `….specPlain`
+  (`Net/Proof/models_lab/jsoncodec/DecPlain.lean`, derived, `Uint.specPlain` with `9 ≤ max` added). After,
+  `j := skipEnd bs i`, `c := bs[j]`, `S := scanL (bs.drop j) true`:
+  `Valid`: `RET #(decide (validL bs))`, `validL bs := (scanF bs true).1 = 0 ∧ skipEnd bs (scanL bs true).2 = len`;
+  `Member` (`i ≤ len`, `c = '"'`, `unqEnd bs (j+1) < len`): `(unqFrom bs (j+1), skipEnd bs (unqEnd bs (j+1)+1)+1)`;
+  `String` (`i ≤ len`, `c ≠ '"' → S.1 = 0`): `'"'` → `((unqFrom bs (j+1), 0), unqEnd bs (j+1)+1)`, else
+  `(("", 'n' ? 1 : 2), j+S.2)`; `Bool` (`S.1 = 0`): `((c = 't', t/f ? 0 : n ? 1 : 2), j+S.2)`;
+  `Uint` (`9 ≤ max`, `S.1 = 0`): `(uintRes c (bs.drop j).take S.2 max, j+S.2)`; `Digits` (`j ≤ len`, `9 ≤ max` or
+  the digits in range): `digitsT (b[i:j]) max` (some value: `(x, true)`; none: `(0, false)`);
+  `FoldEq`: `{{ isPkgInit strings }} … {{ r, RET #r; ⌜r = true ↔ strings.equalFold k name⌝ }}`.
+  All proved (`Net/Proof/models_lab/jsoncodec/`, `FoldEq` over Perennial's `strings.EqualFold.spec`);
+  stronger for every caller (the old forms are corollaries; callers changed by one lemma application).
+- **Decision.** json-member worker (session 94365971), 2026-12-04, as proposed on #85 7413735027 (no reply
+  yet); no trusted text changes.

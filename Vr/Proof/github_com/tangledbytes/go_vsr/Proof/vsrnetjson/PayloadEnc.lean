@@ -16,6 +16,7 @@ public import Net.Spec.models_lab.jsoncodec.AppendCompact
 public import Net.Spec.models_lab.jsoncodec.Nesting
 public import Net.Spec.models_lab.jsoncodec.AppendUint
 public import Net.Proof.models_lab.jsoncodec.Quote
+public import Net.Proof.models_lab.jsoncodec.DecPlain
 
 @[expose] public section
 
@@ -144,7 +145,7 @@ theorem vsrnet.wp_jencValue (H : vsrnet.EncSpecs (GF := GF) (hG := hG)) (b : GoS
         b' ↦* (bs ++ rs) ∗ ownSliceCap w8 b' (DFrac.own 1) ∗ x ↦*{dq} rs }} := by
   wp_start as ⟨Hb, Hcap, Hx⟩
   wp_auto
-  wp_apply (H.Valid x dq rs hsc) $$ Hx as Hx
+  wp_apply (models_lab.jsoncodec.Valid.spec_ok H.Valid x dq rs hsc) $$ Hx as Hx
   wp_apply (H.Nesting x dq rs hl) $$ Hx as Hx
   wp_if_destruct
   · exfalso; (try simp only [models_lab.jsoncodec.MaxDepth] at *); word

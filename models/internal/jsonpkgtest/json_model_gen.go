@@ -57,6 +57,12 @@ func (jr *Rec) JSONModelUnmarshal(data []byte, v any) error {
 	return err
 }
 
+// JSONModelScan is jsoncodec.Scan, for the encoding/json model's element dispatch through a *Rec
+// (model.go: a **T, a []*T, a []T), which a standard-library package cannot import itself.
+func (jr *Rec) JSONModelScan(b []byte, eof bool) (uint64, uint64) {
+	return jsoncodec.Scan(b, eof)
+}
+
 // JSONModelMarshal is encoding/json's Marshal of a Ctx (the encoding/json model's per-type
 // dispatch, model.go; a model build only).
 func (jr Ctx) JSONModelMarshal(v any) ([]byte, error) {
@@ -104,6 +110,12 @@ func (jr *Ctx) JSONModelUnmarshal(data []byte, v any) error {
 	var err error
 	jdec_Ctx(data, 0, p, &err)
 	return err
+}
+
+// JSONModelScan is jsoncodec.Scan, for the encoding/json model's element dispatch through a *Ctx
+// (model.go: a **T, a []*T, a []T), which a standard-library package cannot import itself.
+func (jr *Ctx) JSONModelScan(b []byte, eof bool) (uint64, uint64) {
+	return jsoncodec.Scan(b, eof)
 }
 
 // JSONModelMarshal is encoding/json's Marshal of a Batch (the encoding/json model's per-type
@@ -155,6 +167,12 @@ func (jr *Batch) JSONModelUnmarshal(data []byte, v any) error {
 	return err
 }
 
+// JSONModelScan is jsoncodec.Scan, for the encoding/json model's element dispatch through a *Batch
+// (model.go: a **T, a []*T, a []T), which a standard-library package cannot import itself.
+func (jr *Batch) JSONModelScan(b []byte, eof bool) (uint64, uint64) {
+	return jsoncodec.Scan(b, eof)
+}
+
 // JSONModelMarshal is encoding/json's Marshal of a token (the encoding/json model's per-type
 // dispatch, model.go; a model build only).
 func (jr token) JSONModelMarshal(v any) ([]byte, error) {
@@ -202,6 +220,67 @@ func (jr *token) JSONModelUnmarshal(data []byte, v any) error {
 	var err error
 	jdec_token(data, 0, p, &err)
 	return err
+}
+
+// JSONModelScan is jsoncodec.Scan, for the encoding/json model's element dispatch through a *token
+// (model.go: a **T, a []*T, a []T), which a standard-library package cannot import itself.
+func (jr *token) JSONModelScan(b []byte, eof bool) (uint64, uint64) {
+	return jsoncodec.Scan(b, eof)
+}
+
+// JSONModelMarshal is encoding/json's Marshal of a Member (the encoding/json model's per-type
+// dispatch, model.go; a model build only).
+func (jr Member) JSONModelMarshal(v any) ([]byte, error) {
+	x, ok := v.(Member)
+	if !ok {
+		jsoncodec.Stuck() // MODEL: not modelled (stuck): json model: JSONModelMarshal of a value of another type than Member (a method promoted through embedding)
+	}
+	b, err := jenc_Member(make([]byte, 0), x, 0)
+	if err != nil {
+		return nil, err
+	}
+	return b, nil
+}
+
+// JSONModelMarshalPtr is encoding/json's Marshal of a *Member (nil: null).
+func (jr *Member) JSONModelMarshalPtr(v any) ([]byte, error) {
+	x, ok := v.(*Member)
+	if !ok {
+		jsoncodec.Stuck() // MODEL: not modelled (stuck): json model: JSONModelMarshalPtr of a value of another type than Member (a method promoted through embedding)
+	}
+	if x == nil {
+		return jsoncodec.AppendRaw(make([]byte, 0), "null"), nil
+	}
+	b, err := jenc_Member(make([]byte, 0), *x, 0)
+	if err != nil {
+		return nil, err
+	}
+	return b, nil
+}
+
+// JSONModelUnmarshal is encoding/json's Unmarshal into a *Member: a syntax error, nothing decoded,
+// unless data is one valid JSON value with whitespace around it (as the model's Unmarshal
+// checks before a codec); an error for a nil pointer; else the decoding.
+func (jr *Member) JSONModelUnmarshal(data []byte, v any) error {
+	p, ok := v.(*Member)
+	if !ok {
+		jsoncodec.Stuck() // MODEL: not modelled (stuck): json model: JSONModelUnmarshal of a value of another type than Member (a method promoted through embedding)
+	}
+	if !jsoncodec.Valid(data) {
+		return &jsoncodec.Error{Msg: "invalid JSON input"}
+	}
+	if p == nil {
+		return &jsoncodec.Error{Msg: "Unmarshal(nil *Member)"}
+	}
+	var err error
+	jdec_Member(data, 0, p, &err)
+	return err
+}
+
+// JSONModelScan is jsoncodec.Scan, for the encoding/json model's element dispatch through a *Member
+// (model.go: a **T, a []*T, a []T), which a standard-library package cannot import itself.
+func (jr *Member) JSONModelScan(b []byte, eof bool) (uint64, uint64) {
+	return jsoncodec.Scan(b, eof)
 }
 
 // jencAny appends the encoding of v by its dynamic type (nil: null) inside d arrays and
@@ -354,6 +433,20 @@ func jencAny(b []byte, v any, d uint64) ([]byte, error) {
 			return jsoncodec.AppendRaw(b, "null"), nil
 		}
 		return jenc_token(b, *x, d)
+	case MemberID:
+		return jenc_MemberID(b, x, d)
+	case *MemberID:
+		if x == nil {
+			return jsoncodec.AppendRaw(b, "null"), nil
+		}
+		return jenc_MemberID(b, *x, d)
+	case Member:
+		return jenc_Member(b, x, d)
+	case *Member:
+		if x == nil {
+			return jsoncodec.AppendRaw(b, "null"), nil
+		}
+		return jenc_Member(b, *x, d)
 	}
 	jsoncodec.Stuck() // MODEL: not modelled (stuck): json model: encoding a value of a type the codec does not know
 	return nil, nil   // (not reached)
@@ -1461,6 +1554,201 @@ func jdecMember_token(b []byte, i uint64, key string, p *token, e *error) uint64
 		} else if st == jsoncodec.TypeErr {
 			jsonSetErr(e)
 		}
+		return k
+	}
+	return jsoncodec.ValueEnd(b, jsoncodec.SkipSpace(b, i))
+}
+
+// jenc_MemberID appends the encoding of a MemberID inside d arrays and objects, unaddressable.
+func jenc_MemberID(b []byte, v MemberID, d uint64) ([]byte, error) {
+	b = jsoncodec.AppendUint(b, uint64(v))
+	return b, nil
+}
+
+// jdec_MemberID decodes the value at b[i:] (valid JSON, after whitespace) into *p as real
+// encoding/json does; the first error is kept in *e. It returns the index after the value.
+func jdec_MemberID(b []byte, i uint64, p *MemberID, e *error) uint64 {
+	var k uint64
+	y, st, k1 := jsoncodec.Uint(b, i, 18446744073709551615)
+	k = k1
+	if st == jsoncodec.Set {
+		*p = MemberID(y)
+	} else if st == jsoncodec.TypeErr {
+		jsonSetErr(e)
+	}
+	return k
+}
+
+// jenc_Member appends the encoding of a Member inside d arrays and objects, unaddressable.
+func jenc_Member(b []byte, v Member, d uint64) ([]byte, error) {
+	if d >= jsoncodec.MaxDepth {
+		return b, jsonDepthErr()
+	}
+	var err error
+	_ = err
+	b = append(b, '{')
+	first := true
+	_ = first
+	if !first {
+		b = append(b, ',')
+	}
+	first = false
+	b = jsoncodec.AppendRaw(b, "\"id\":")
+	b = jsoncodec.AppendUint(b, uint64(v.ID))
+	if !first {
+		b = append(b, ',')
+	}
+	first = false
+	b = jsoncodec.AppendRaw(b, "\"peerURLs\":")
+	b, err = jenc_S_string(b, v.RaftAttrs.PeerURLs, d+1)
+	if err != nil {
+		return b, err
+	}
+	if bool(v.RaftAttrs.IsLearner) {
+		if !first {
+			b = append(b, ',')
+		}
+		first = false
+		b = jsoncodec.AppendRaw(b, "\"isLearner\":")
+		b = jsoncodec.AppendBool(b, bool(v.RaftAttrs.IsLearner))
+	}
+	if len(v.MemberAttrs.Name) != 0 {
+		if !first {
+			b = append(b, ',')
+		}
+		first = false
+		b = jsoncodec.AppendRaw(b, "\"name\":")
+		b = jsoncodec.AppendString(b, string(v.MemberAttrs.Name))
+	}
+	if len(v.MemberAttrs.ClientURLs) != 0 {
+		if !first {
+			b = append(b, ',')
+		}
+		first = false
+		b = jsoncodec.AppendRaw(b, "\"clientURLs\":")
+		b, err = jenc_S_string(b, v.MemberAttrs.ClientURLs, d+1)
+		if err != nil {
+			return b, err
+		}
+	}
+	return append(b, '}'), nil
+}
+
+// jdec_Member decodes the value at b[i:] (valid JSON, after whitespace) into *p as real
+// encoding/json does; the first error is kept in *e. It returns the index after the value.
+func jdec_Member(b []byte, i uint64, p *Member, e *error) uint64 {
+	j, c := jsoncodec.At(b, i)
+	if c == 'n' {
+		return j + 4
+	}
+	if c != '{' {
+		jsonSetErr(e)
+		return jsoncodec.ValueEnd(b, j)
+	}
+	empty, k := jsoncodec.Empty(b, j)
+	if empty {
+		return k
+	}
+	for {
+		key, v := jsoncodec.Member(b, k)
+		k = jdecMember_Member(b, v, key, p, e)
+		more, k2 := jsoncodec.Next(b, k)
+		k = k2
+		if !more {
+			return k
+		}
+	}
+}
+
+// jdecMember_Member decodes the value of member key at b[i:] into its field of *p (the
+// field of that JSON name, else the first, breadth-first, whose name equals it ignoring
+// case; else the value is skipped), as real encoding/json does, allocating the nil
+// embedded pointers on the field's path first; it returns the index after the value.
+func jdecMember_Member(b []byte, i uint64, key string, p *Member, e *error) uint64 {
+	if key == "id" {
+		var k uint64
+		y, st, k1 := jsoncodec.Uint(b, i, 18446744073709551615)
+		k = k1
+		if st == jsoncodec.Set {
+			p.ID = MemberID(y)
+		} else if st == jsoncodec.TypeErr {
+			jsonSetErr(e)
+		}
+		return k
+	}
+	if key == "peerURLs" {
+		var k uint64
+		k = jdec_S_string(b, i, &p.RaftAttrs.PeerURLs, e)
+		return k
+	}
+	if key == "isLearner" {
+		var k uint64
+		y, st, k1 := jsoncodec.Bool(b, i)
+		k = k1
+		if st == jsoncodec.Set {
+			p.RaftAttrs.IsLearner = bool(y)
+		} else if st == jsoncodec.TypeErr {
+			jsonSetErr(e)
+		}
+		return k
+	}
+	if key == "name" {
+		var k uint64
+		y, st, k1 := jsoncodec.String(b, i)
+		k = k1
+		if st == jsoncodec.Set {
+			p.MemberAttrs.Name = string(y)
+		} else if st == jsoncodec.TypeErr {
+			jsonSetErr(e)
+		}
+		return k
+	}
+	if key == "clientURLs" {
+		var k uint64
+		k = jdec_S_string(b, i, &p.MemberAttrs.ClientURLs, e)
+		return k
+	}
+	if jsoncodec.FoldEq(key, "id") {
+		var k uint64
+		y, st, k1 := jsoncodec.Uint(b, i, 18446744073709551615)
+		k = k1
+		if st == jsoncodec.Set {
+			p.ID = MemberID(y)
+		} else if st == jsoncodec.TypeErr {
+			jsonSetErr(e)
+		}
+		return k
+	}
+	if jsoncodec.FoldEq(key, "peerURLs") {
+		var k uint64
+		k = jdec_S_string(b, i, &p.RaftAttrs.PeerURLs, e)
+		return k
+	}
+	if jsoncodec.FoldEq(key, "isLearner") {
+		var k uint64
+		y, st, k1 := jsoncodec.Bool(b, i)
+		k = k1
+		if st == jsoncodec.Set {
+			p.RaftAttrs.IsLearner = bool(y)
+		} else if st == jsoncodec.TypeErr {
+			jsonSetErr(e)
+		}
+		return k
+	}
+	if jsoncodec.FoldEq(key, "name") {
+		var k uint64
+		y, st, k1 := jsoncodec.String(b, i)
+		k = k1
+		if st == jsoncodec.Set {
+			p.MemberAttrs.Name = string(y)
+		} else if st == jsoncodec.TypeErr {
+			jsonSetErr(e)
+		}
+		return k
+	}
+	if jsoncodec.FoldEq(key, "clientURLs") {
+		var k uint64
+		k = jdec_S_string(b, i, &p.MemberAttrs.ClientURLs, e)
 		return k
 	}
 	return jsoncodec.ValueEnd(b, jsoncodec.SkipSpace(b, i))

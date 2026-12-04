@@ -1,0 +1,213 @@
+// Package f1 checks, on the real etcd fork at the pin (d60ae05) and the target file-system
+// configuration C, the Go facts the review of snap.snapDirOwn's no-directory fact (F1) rests on.
+//
+// AXREV_DIR names a directory on configuration C (default: t.TempDir()).
+package f1
+
+import (
+	"bytes"
+	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"syscall"
+	"testing"
+
+	"go.etcd.io/etcd/client/pkg/v3/fileutil"
+	"go.etcd.io/etcd/server/v3/etcdserver/api/snap"
+	"go.etcd.io/raft/v3/raftpb"
+	"go.uber.org/zap"
+)
+
+func base(t *testing.T) string {
+	if d := os.Getenv("AXREV_DIR"); d != "" {
+		p, err := os.MkdirTemp(d, "f1-")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	return t.TempDir()
+}
+
+// snapDir makes <base>/member/snap as bootstrapSnapshot does (TouchDirAll).
+func snapDir(t *testing.T) string {
+	sd := filepath.Join(base(t), "member", "snap")
+	if err := fileutil.TouchDirAll(zap.NewNop(), sd); err != nil {
+		t.Fatal(err)
+	}
+	return sd
+}
+
+// dirs lists the directory entries of sd that are directories.
+func dirs(t *testing.T, sd string) []string {
+	es, err := os.ReadDir(sd)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []string
+	for _, e := range es {
+		if e.IsDir() {
+			out = append(out, e.Name())
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+func names(t *testing.T, sd string) []string {
+	es, err := os.ReadDir(sd)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []string
+	for _, e := range es {
+		out = append(out, e.Name())
+	}
+	return out
+}
+
+type errReader struct{}
+
+func (errReader) Read([]byte) (int, error) { return 0, errors.New("boom") }
+
+// The bodies of SaveDBFrom and ReleaseSnapDBs make no directory in member/snap, on every path:
+// a successful save, a second save of the same index (the kept file), a failing reader (the
+// temporary file removed), and a release removing some of the files.
+func TestBodiesMakeNoDirectory(t *testing.T) {
+	sd := snapDir(t)
+	s := snap.New(zap.NewNop(), sd)
+	if got := dirs(t, sd); len(got) != 0 {
+		t.Fatalf("fresh snap dir has directories %v", got)
+	}
+	for _, id := range []uint64{1, 2, 2, 7, 0x10} {
+		if _, err := s.SaveDBFrom(bytes.NewReader([]byte("image")), id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := s.SaveDBFrom(errReader{}, 9); err == nil {
+		t.Fatal("expected error")
+	}
+	t.Logf("after saves: %v", names(t, sd))
+	if err := s.ReleaseSnapDBs(&raftpb.Snapshot{Metadata: &raftpb.SnapshotMetadata{Index: ptr(uint64(7))}}); err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("after release below 7: %v", names(t, sd))
+	if got := dirs(t, sd); len(got) != 0 {
+		t.Fatalf("directories appeared: %v", got)
+	}
+	for _, n := range names(t, sd) {
+		if strings.HasPrefix(n, "tmp") {
+			t.Fatalf("temporary file left: %s", n)
+		}
+	}
+}
+
+// What the fact is for: Go's os.Remove (RemoveMatchFile's, ReleaseSnapDBs') of a matched name
+// that is an empty directory removes it (rmdir), and of a non-empty one fails, leaving it.
+// So without the fact, the model would need an rmdir step on the child's names.
+func TestRemoveOfDirectories(t *testing.T) {
+	sd := snapDir(t)
+	must(t, os.Mkdir(filepath.Join(sd, "tmpEmpty"), 0o700))
+	must(t, os.MkdirAll(filepath.Join(sd, "tmpFull", "sub"), 0o700))
+	must(t, os.Mkdir(filepath.Join(sd, "5.snap.db"), 0o700))      // non-canonical .snap.db
+	must(t, os.MkdirAll(filepath.Join(sd, "ABC.snap.db", "x"), 0o700)) // non-canonical, non-empty
+	must(t, os.Mkdir(filepath.Join(sd, "db.tmp.1"), 0o700))
+	must(t, os.Mkdir(filepath.Join(sd, "x.snap"), 0o700))
+	lg := zap.NewNop()
+	for _, mf := range []func(string) bool{
+		func(n string) bool { return strings.HasPrefix(n, "tmp") },
+		func(n string) bool { return strings.HasPrefix(strings.ToLower(n), "db.tmp") },
+		func(n string) bool { return strings.HasSuffix(strings.ToLower(n), ".snap") },
+	} {
+		err := fileutil.RemoveMatchFile(lg, sd, mf)
+		t.Logf("RemoveMatchFile: %v", err)
+	}
+	s := snap.New(lg, sd)
+	err := s.ReleaseSnapDBs(&raftpb.Snapshot{Metadata: &raftpb.SnapshotMetadata{Index: ptr(uint64(1 << 40))}})
+	t.Logf("ReleaseSnapDBs: %v", err)
+	got := dirs(t, sd)
+	t.Logf("directories left: %v", got)
+	want := []string{"ABC.snap.db", "tmpFull"}
+	if strings.Join(got, ",") != strings.Join(want, ",") {
+		t.Fatalf("left %v, want %v", got, want)
+	}
+}
+
+// The probe of a `.touch` directory (the one name the fact leaves out): TouchDirAll of the
+// existing directory fails with EISDIR and leaves `.touch` as it was; bootstrapSnapshot then
+// calls lg.Fatal (an exit).
+func TestTouchDirectoryProbe(t *testing.T) {
+	sd := snapDir(t)
+	must(t, os.MkdirAll(filepath.Join(sd, ".touch", "inner"), 0o700))
+	err := fileutil.TouchDirAll(zap.NewNop(), sd)
+	t.Logf("TouchDirAll: %v", err)
+	if !errors.Is(err, syscall.EISDIR) {
+		t.Fatalf("want EISDIR, got %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(sd, ".touch", "inner")); err != nil {
+		t.Fatalf(".touch changed: %v", err)
+	}
+	// and an empty `.touch` directory too
+	sd2 := snapDir(t)
+	must(t, os.Mkdir(filepath.Join(sd2, ".touch"), 0o700))
+	err = fileutil.TouchDirAll(zap.NewNop(), sd2)
+	if !errors.Is(err, syscall.EISDIR) {
+		t.Fatalf("want EISDIR, got %v", err)
+	}
+	if fi, err := os.Stat(filepath.Join(sd2, ".touch")); err != nil || !fi.IsDir() {
+		t.Fatalf(".touch changed: %v", err)
+	}
+}
+
+// The attack program's shape (the coordinator's case): a client mkdirs inside member/snap, then
+// the restart's cleanup runs, then the client checks the name gone. It panics in Go. A triple for
+// it would need a step of os.Mkdir on `sd/tmpX`, whose spec (os.Mkdir.specS) takes a claim on the
+// name and the whole call permission of the data directory's key; both are (in part) the
+// snapshot directory's invariant's.
+func TestMkdirAttackPanics(t *testing.T) {
+	sd := snapDir(t)
+	defer func() {
+		r := recover()
+		if r == nil {
+			t.Fatal("expected a panic")
+		}
+		t.Logf("panicked: %v", r)
+	}()
+	attack(sd)
+}
+
+func attack(sd string) {
+	if err := os.MkdirAll(filepath.Join(sd, "tmpX", "sub"), 0o700); err != nil {
+		panic(err)
+	}
+	_ = fileutil.RemoveMatchFile(zap.NewNop(), sd, func(n string) bool { return strings.HasPrefix(n, "tmp") })
+	if _, err := os.Stat(filepath.Join(sd, "tmpX")); !errors.Is(err, fs.ErrNotExist) {
+		panic("tmpX survived the restart's cleanup")
+	}
+}
+
+// SaveDBFrom's temporary file is created with O_EXCL (os.CreateTemp): a directory at a `tmp*`
+// name is never written through; a `tmp*` directory present beforehand is left as it is.
+func TestSaveDBFromBesideTmpDirectory(t *testing.T) {
+	sd := snapDir(t)
+	must(t, os.Mkdir(filepath.Join(sd, "tmpD"), 0o700))
+	s := snap.New(zap.NewNop(), sd)
+	if _, err := s.SaveDBFrom(bytes.NewReader([]byte("x")), 3); err != nil {
+		t.Fatal(err)
+	}
+	if got := dirs(t, sd); strings.Join(got, ",") != "tmpD" {
+		t.Fatalf("directories %v", got)
+	}
+}
+
+func ptr[T any](v T) *T { return &v }
+
+func must(t *testing.T, err error) {
+	t.Helper()
+	if err != nil {
+		t.Fatal(err)
+	}
+}

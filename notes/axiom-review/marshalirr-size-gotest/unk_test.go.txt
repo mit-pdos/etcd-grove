@@ -1,0 +1,41 @@
+package sizewit
+
+import (
+	"testing"
+
+	pb "go.etcd.io/etcd/api/v3/etcdserverpb"
+	"google.golang.org/protobuf/encoding/protowire"
+	"google.golang.org/protobuf/proto"
+)
+
+// The unknown-fields variant: a LeaseCheckpoint decoded with one 256 MiB unknown field (field 99,
+// bytes), then copied 2^20 times by value (the copies share the unknown-fields slice). The
+// request's model (`IRRModel.leaseCheckpoint`: each checkpoint's ID and TTL) is small; its
+// encoding is 2^20 * 256 MiB = 2^48 bytes, and proto.Marshal panics.
+func TestMarshalIRRUnknownAliased(t *testing.T) {
+	var in []byte
+	in = protowire.AppendTag(in, 99, protowire.BytesType)
+	in = protowire.AppendBytes(in, make([]byte, 1<<28))
+	var c pb.LeaseCheckpoint
+	if err := proto.Unmarshal(in, &c); err != nil {
+		t.Fatal(err)
+	}
+	in = nil
+	n := 1 << 20
+	cps := make([]*pb.LeaseCheckpoint, n)
+	for i := range cps {
+		cp := new(pb.LeaseCheckpoint)
+		*cp = c //nolint:govet // a struct copy: shares the unknown-fields slice
+		cps[i] = cp
+	}
+	r := &pb.InternalRaftRequest{LeaseCheckpoint: &pb.LeaseCheckpointRequest{Checkpoints: cps}}
+	defer func() {
+		if p := recover(); p != nil {
+			t.Logf("proto.Marshal panicked: %v", p)
+			return
+		}
+		t.Fatalf("no panic")
+	}()
+	b, err := proto.Marshal(r)
+	t.Fatalf("returned len=%d err=%v", len(b), err)
+}

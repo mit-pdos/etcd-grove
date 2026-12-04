@@ -10,6 +10,7 @@ public import Net.Spec.models_lab.jsoncodec.Valid
 public import Net.Spec.models_lab.jsoncodec.IsSpace
 public import Net.Spec.models_lab.jsoncodec.htmlByte
 public import Net.Proof.models_lab.jsoncodec.ScanString
+public import Net.Proof.models_lab.jsoncodec.DecPlain
 
 @[expose] public section
 
@@ -43,7 +44,7 @@ theorem AppendCompact.wp_proof (wp_Valid : Valid.spec (GF := GF) (hG := hG))
   ihave %Hlen := ownSlice_len $$ Hr
   have hl63 := len_lt raw rs Hlen
   wp_auto
-  wp_apply (wp_Valid raw dq rs hsc) $$ Hr as Hr
+  wp_apply (models_lab.jsoncodec.Valid.spec_ok wp_Valid raw dq rs hsc) $$ Hr as Hr
   try wp_auto
   ihave IH : iprop(∃ (i : w64) (st : Bool) (o : GoSlice),
       "i" ∷ i_ptr ↦ i ∗ "inStr" ∷ inStr_ptr ↦ st ∗ "out" ∷ out_ptr ↦ o ∗

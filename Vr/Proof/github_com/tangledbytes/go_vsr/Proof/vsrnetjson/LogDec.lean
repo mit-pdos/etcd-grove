@@ -18,6 +18,7 @@ public import Net.Spec.models_lab.jsoncodec.Next
 public import Net.Spec.models_lab.jsoncodec.String
 public import Net.Spec.models_lab.jsoncodec.QuotedUint
 public import Net.Proof.models_lab.jsoncodec.DecBase
+public import Net.Proof.models_lab.jsoncodec.DecPlain
 
 @[expose] public section
 
@@ -64,7 +65,7 @@ theorem vsrnet.wp_jdecMember_Log_0 (b : GoSlice) (dq : DFrac) (bs : List w8) (i 
         b ↦*{dq} bs ∗ p ↦ { r with Data' := str } }} := by
   wp_start as ⟨Hs, Hp⟩
   wp_auto
-  wp_apply (wp_String b dq bs i str rest hs hb) $$ Hs as Hs
+  wp_apply (models_lab.jsoncodec.String.spec_plain wp_String b dq bs i str rest hs hb) $$ Hs as Hs
   iapply HΦ; iframe
 
 include wp_QuotedUint in
@@ -163,7 +164,7 @@ theorem vsrnet.wp_jdec_Log (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64) (
   rcases Hn with ⟨rfl, hk, rfl⟩ | ⟨rfl, hk, rfl⟩ | ⟨rfl, hk, rfl⟩
   · have hm : bs.drop (uint.nat kw) = 34#8 :: (go!"data" ++ 34#8 :: 58#8 :: (V0 ++ ([44#8] ++ (M1 ++ (V1 ++ ([44#8] ++ (M2 ++ (V2 ++ ([125#8] ++ rest))))))))) := by
       rw [hk, hb1, ← hM0]; simp
-    wp_apply (wp_Member b dq bs kw go!"data" _ (by decide) hm) $$ Hs as Hs
+    wp_apply (models_lab.jsoncodec.Member.spec_plain wp_Member b dq bs kw go!"data" _ (by decide) hm) $$ Hs as Hs
     have hvz : uint.nat (W64 ((uint.nat kw + (go!"data").length + 3 : Nat) : Int)) =
         uint.nat i + 1 + 7 := by simp; word
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"data").length + 3 : Nat) : Int))) =
@@ -185,7 +186,7 @@ theorem vsrnet.wp_jdec_Log (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64) (
     ipureintro; right; left; exact ⟨rfl, by word, rfl⟩
   · have hm : bs.drop (uint.nat kw) = 34#8 :: (go!"client_id" ++ 34#8 :: 58#8 :: (V1 ++ ([44#8] ++ (M2 ++ (V2 ++ ([125#8] ++ rest)))))) := by
       rw [hk, hb4, ← hM1]; simp
-    wp_apply (wp_Member b dq bs kw go!"client_id" _ (by decide) hm) $$ Hs as Hs
+    wp_apply (models_lab.jsoncodec.Member.spec_plain wp_Member b dq bs kw go!"client_id" _ (by decide) hm) $$ Hs as Hs
     have hvz : uint.nat (W64 ((uint.nat kw + (go!"client_id").length + 3 : Nat) : Int)) =
         uint.nat i + 1 + 7 + V0.length + 1 + 12 := by simp; word
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"client_id").length + 3 : Nat) : Int))) =
@@ -207,7 +208,7 @@ theorem vsrnet.wp_jdec_Log (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64) (
     ipureintro; right; right; exact ⟨rfl, by word, rfl⟩
   · have hm : bs.drop (uint.nat kw) = 34#8 :: (go!"request_id" ++ 34#8 :: 58#8 :: (V2 ++ ([125#8] ++ rest))) := by
       rw [hk, hb7, ← hM2]; simp
-    wp_apply (wp_Member b dq bs kw go!"request_id" _ (by decide) hm) $$ Hs as Hs
+    wp_apply (models_lab.jsoncodec.Member.spec_plain wp_Member b dq bs kw go!"request_id" _ (by decide) hm) $$ Hs as Hs
     have hvz : uint.nat (W64 ((uint.nat kw + (go!"request_id").length + 3 : Nat) : Int)) =
         uint.nat i + 1 + 7 + V0.length + 1 + 12 + V1.length + 1 + 13 := by simp; word
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"request_id").length + 3 : Nat) : Int))) =

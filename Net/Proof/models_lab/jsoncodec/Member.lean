@@ -8,6 +8,7 @@ public import Net.Spec.models_lab.jsoncodec.Member
 public import Net.Spec.models_lab.jsoncodec.SkipSpace
 public import Net.Spec.models_lab.jsoncodec.Str
 public import Net.Proof.models_lab.jsoncodec.DecBase
+public import Net.Proof.models_lab.jsoncodec.StrPlain
 
 @[expose] public section
 
@@ -35,27 +36,27 @@ set_option maxHeartbeats 2000000
 
 theorem Member.wp_proof (wp_SkipSpace : SkipSpace.spec (GF := GF) (hG := hG)) (wp_Str : Str.spec (GF := GF) (hG := hG)) :
     Member.spec (GF := GF) (hG := hG) := by
-  intro b dq bs i k rest hk hb
+  intro b dq bs i hi hc hend
+  obtain ⟨j, hj⟩ : ∃ j, JsonScan.skipEnd bs (uint.nat i) = j := ⟨_, rfl⟩
+  rw [hj] at hc hend ⊢
   wp_start as Hs
   ihave %Hlen := ownSlice_len $$ Hs
   have hl63 := len_lt b bs Hlen
-  have hlen : uint.nat i + k.length + 3 ≤ bs.length := by
-    have := congrArg List.length hb; simp at this; omega
-  have h0 : bs[uint.nat i]? = some 34#8 := by
-    have := congrArg (fun l => l[0]?) hb; simp only [List.getElem?_drop] at this; simpa using this
-  have hcol : bs[uint.nat i + k.length + 2]? = some 58#8 := by
-    have := congrArg (fun l => l[k.length + 2]?) hb
-    simp only [List.getElem?_drop] at this
-    rw [show uint.nat i + k.length + 2 = uint.nat i + (k.length + 2) by omega, this]
-    simp [List.getElem?_append_right]
+  have hjlt : j < bs.length := by
+    rcases Nat.lt_or_ge j bs.length with h | h
+    · exact h
+    · rw [List.getElem?_eq_none h] at hc; cases hc
+  have hjw : uint.nat (W64 (j : Int)) = j := by word
+  have hsk := JsonScan.skipEnd_le bs (unqEnd bs (j + 1) + 1) (by omega)
   wp_auto
-  wp_apply (wp_SkipSpace_ns wp_SkipSpace b dq bs i _ h0 (by decide)) $$ Hs as Hs
-  wp_apply (wp_Str b dq bs i k (58#8 :: rest) hk (by
-    have := congrArg (List.drop 1) hb; simpa [List.drop_drop, Nat.add_comm] using this)
-    (by omega)) $$ Hs as Hs
-  wp_apply (wp_SkipSpace_ns wp_SkipSpace b dq bs _ _ (by rw [show uint.nat (W64 ((uint.nat i + 1 + k.length + 1 : Nat) : Int)) = uint.nat i + k.length + 2 by word]; exact hcol) (by decide)) $$ Hs as Hs
-  rw [show W64 ((uint.nat i + 1 + k.length + 1 : Nat) : Int) + W64 1 =
-    W64 ((uint.nat i + k.length + 3 : Nat) : Int) by word]
+  wp_apply (wp_SkipSpace b dq bs i hi) $$ Hs as Hs
+  rw [hj]
+  wp_apply (wp_Str b dq bs (W64 (j : Int)) (by rw [hjw]; exact hjlt)) $$ Hs as Hs
+  rw [hjw]
+  wp_apply (wp_SkipSpace b dq bs (W64 ((unqEnd bs (j + 1) + 1 : Nat) : Int)) (by word)) $$ Hs as Hs
+  rw [show uint.nat (W64 ((unqEnd bs (j + 1) + 1 : Nat) : Int)) = unqEnd bs (j + 1) + 1 by word]
+  rw [show W64 (JsonScan.skipEnd bs (unqEnd bs (j + 1) + 1) : Int) + W64 1 =
+    W64 ((JsonScan.skipEnd bs (unqEnd bs (j + 1) + 1) + 1 : Nat) : Int) by word]
   iapply HΦ; iexact Hs
 end proof
 

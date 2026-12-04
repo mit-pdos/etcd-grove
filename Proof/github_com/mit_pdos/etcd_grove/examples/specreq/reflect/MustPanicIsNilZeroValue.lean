@@ -33,7 +33,7 @@ theorem MustPanicIsNilZeroValue.wp_proof [HasExt reflectExt] :
   wp_auto
   wp_apply _root_.Perennial.reflect.wp_ValueOf_nil
   wp_pures
-  wp_apply (_root_.Perennial.reflect.Value.wp_IsNil.2.2 _)
+  wp_apply (_root_.Perennial.reflect.Value.wp_IsNil.2.2.1 _)
   · rw [hz, show (W64 0 &&& W64 31 : w64) = W64 0 by decide]; simp
   iintro %l Hl
   wp_pures
