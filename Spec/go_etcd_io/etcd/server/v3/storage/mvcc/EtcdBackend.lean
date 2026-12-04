@@ -38,6 +38,33 @@ open Iris Iris.BI go_etcd_io.etcd.server.v3.storage.mvcc
 
 theorem etcdStorage_inj {bk bk' : KBReal} (h : etcdStorage bk = etcdStorage bk') : bk = bk' := h
 
+section vocabG
+variable [GooseExts] [GooseInterp]
+variable {GF : BundledGFunctors} [Gg : GooseGlobalGS HasLC.hasLC GF]
+
+/-- **The backend data `D` is the image of the history `L` compacted at `c`, recording an unfinished
+compaction iff `u`** (the scheduled compaction above the finished one), **and every change of `L` was
+made by a step of the program** (round 16, the user: the receipt `⧖ (logCh L)` hidden in this
+predicate, traced from the sender's store, `mvccImage_snapshot`, through the server's image
+certificate, to the receiver's `etcdStorage_open`; persistent; opaque; on adoption: the image
+`keyImage L D` when `c = -1`, else `lean`'s restore image, with the receipt. Formerly the pure
+`imageOf`). Its obligations (the review of round
+13, `restore`, `kvstore.go:365-423`): when the scheduled compaction is above the finished one, `c`
+is the scheduled revision (the restore resumes it, so the Key bucket may be partly compacted); and
+`L`'s last revision is the largest of the Key bucket's last revision and the two compaction
+revisions. (Defined at stage 2, M2, 2026-11-05: the receipt and the image's facts,
+`Api/SnapImage.lean`'s `imageOk`.) (#84 S2, 2026-12-03: stated over the global ghost state
+`GooseGlobalGS`, which is all its body reads, so that it is one predicate on every machine of a
+distributed run and in every generation; under `[HeapGS]` the instance is `hG.goose_globalGS`.) -/
+@[no_expose] def mvccImage (D : backend.Data) (L : Log) (c : Int) (u : Bool) : IProp GF :=
+  iprop(⧖ (logCh L) ∗ ⌜snap.imageOk D L c u⌝)
+
+instance mvccImage_persistent (D : backend.Data) (L : Log) (c : Int) (u : Bool) :
+    Persistent (mvccImage (GF := GF) D L c u) := by
+  unfold mvccImage; infer_instance
+
+end vocabG
+
 section vocab
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -79,21 +106,6 @@ resource `lateW gx`, defined at stage 2, M3, 2026-11-05). -/
 M3, 2026-11-05), allocated before the backend is opened (`mvccW_alloc`). -/
 @[no_expose] def mvccWReg (gx : GName) : IProp GF := lateReg gx
 
-/-- **The backend data `D` is the image of the history `L` compacted at `c`, recording an unfinished
-compaction iff `u`** (the scheduled compaction above the finished one), **and every change of `L` was
-made by a step of the program** (round 16, the user: the receipt `⧖ (logCh L)` hidden in this
-predicate, traced from the sender's store, `mvccImage_snapshot`, through the server's image
-certificate, to the receiver's `etcdStorage_open`; persistent; opaque; on adoption: the image
-`keyImage L D` when `c = -1`, else `lean`'s restore image, with the receipt. Formerly the pure
-`imageOf`). Its obligations (the review of round
-13, `restore`, `kvstore.go:365-423`): when the scheduled compaction is above the finished one, `c`
-is the scheduled revision (the restore resumes it, so the Key bucket may be partly compacted); and
-`L`'s last revision is the largest of the Key bucket's last revision and the two compaction
-revisions. (Defined at stage 2, M2, 2026-11-05: the receipt and the image's facts,
-`Api/SnapImage.lean`'s `imageOk`.) -/
-@[no_expose] def mvccImage (D : backend.Data) (L : Log) (c : Int) (u : Bool) : IProp GF :=
-  iprop(⧖ (logCh L) ∗ ⌜snap.imageOk D L c u⌝)
-
 /-- **What the client keeps of an opened backend** after the store's part: its stop channels, its
 hook's exclusive half at `nil` (to set, or to freeze at `nil`), its other buckets' rights (lease,
 alarm, auth, membership), the reader pool (`rdPool`), the auth store's share of the reader slots
@@ -108,10 +120,6 @@ then opaque at `True`, which left the client no hook to set, no lessor and no `K
     (b : Loc) (D : backend.Data) : IProp GF :=
   iprop(backend.isStopChansE γB P b ∗ K γB ∗ backend.plHook γB func.nil ∗
     backend.rbOwn γB (backend.rbData P D) ∗ backend.rdPool γB P b ∗ backend.rdAuth γB P b)
-
-instance mvccImage_persistent (D : backend.Data) (L : Log) (c : Int) (u : Bool) :
-    Persistent (mvccImage (GF := GF) D L c u) := by
-  unfold mvccImage; infer_instance
 
 end vocab
 
@@ -129,8 +137,10 @@ receipt `⧖` and a pure fact, reads only the global ghost state (`GooseGlobalGS
 certificate from the old generation to the new one; the predicate stays sealed. -/
 theorem mvccImage_gen (G : GooseGlobalGS HasLC.hasLC GF) (L L' : GooseLocalGS GF) (D : backend.Data)
     (Lg : Log) (c : Int) (u : Bool) :
-    mvccImage (hG := ⟨G, { L with goose_go_local_context := lctx }⟩) D Lg c u ⊣⊢
-      mvccImage (hG := ⟨G, { L' with goose_go_local_context := lctx }⟩) D Lg c u :=
+    mvccImage (Gg := (⟨G, { L with goose_go_local_context := lctx }⟩ : HeapGS HasLC.hasLC GF).goose_globalGS)
+        D Lg c u ⊣⊢
+      mvccImage (Gg := (⟨G, { L' with goose_go_local_context := lctx }⟩ : HeapGS HasLC.hasLC GF).goose_globalGS)
+        D Lg c u :=
   .rfl
 
 end gen
