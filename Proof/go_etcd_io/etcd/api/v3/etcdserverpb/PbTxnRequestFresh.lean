@@ -1,6 +1,6 @@
 /-
 **`RequestOp`/`TxnRequest`: the witnesses' bookkeeping shared by their method proofs** (#37 S4.3 batch E,
-2026-12-03): a sub-message's witness out of its parent's (`reqOpSz_get_*`, `txnSz_sub_*`), after its call
+2026-12-03): new empty messages (`*DecSt_zero`); a sub-message's witness out of its parent's (`reqOpSz_get_*`, `txnSz_sub_*`), after its call
 (`reqOpSz_fresh_of`), collected over a loop (`txnSz_acc_step`); the running sums over a list. Defs tier (no
 `wp_proof`): the `PbModelSize` and `PbModelAppend` group proofs both use them.
 -/
@@ -199,6 +199,121 @@ theorem txnSz_elem_lt (xs : List ReqOpC) (j : Nat) (x : ReqOpC) (hx : xs[j]? = s
   have h1 := reqOpsSize_mem_le (List.mem_of_getElem? hx)
   have h2 := msgLen_gt (reqOpSize x)
   omega
+
+/-! ## New empty messages -/
+
+theorem rangeReqDecSt_zero (p : Loc) :
+    p ↦ (zero_val etcdserverpb.RangeRequest) ⊢ rangeReqDecSt (GF := GF) p rangeReqEmpty := by
+  iintro H
+  unfold rangeReqDecSt
+  iexists _
+  iframe H
+  simp only [rangeReqEmpty]
+  isplitr
+  · iapply ownSlice_nil
+  isplitr
+  · iapply ownSlice_nil
+  isplitr
+  · ipureintro; and_intros <;> rfl
+  isplitr
+  · iapply ownSlice_nil
+  · iapply ownSliceCap_nil
+
+theorem putReqDecSt_zero (p : Loc) :
+    p ↦ (zero_val etcdserverpb.PutRequest) ⊢ putReqDecSt (GF := GF) p putReqEmpty := by
+  iintro H
+  unfold putReqDecSt
+  iexists _
+  iframe H
+  simp only [putReqEmpty]
+  isplitr
+  · iapply ownSlice_nil
+  isplitr
+  · iapply ownSlice_nil
+  isplitr
+  · ipureintro; and_intros <;> rfl
+  isplitr
+  · iapply ownSlice_nil
+  · iapply ownSliceCap_nil
+
+theorem delRangeReqDecSt_zero (p : Loc) :
+    p ↦ (zero_val etcdserverpb.DeleteRangeRequest) ⊢ delRangeReqDecSt (GF := GF) p delRangeReqEmpty := by
+  iintro H
+  unfold delRangeReqDecSt
+  iexists _
+  iframe H
+  simp only [delRangeReqEmpty]
+  isplitr
+  · iapply ownSlice_nil
+  isplitr
+  · iapply ownSlice_nil
+  isplitr
+  · ipureintro; rfl
+  isplitr
+  · iapply ownSlice_nil
+  · iapply ownSliceCap_nil
+
+theorem cmpDecSt_zero (p : Loc) :
+    p ↦ (zero_val etcdserverpb.Compare) ⊢ cmpDecSt (GF := GF) p cmpEmpty := by
+  iintro H
+  unfold cmpDecSt
+  iexists _
+  iframe H
+  simp only [cmpEmpty, cmpTUAt]
+  isplitr
+  · iapply ownSlice_nil
+  isplitr
+  · iapply ownSlice_nil
+  isplitr
+  · ipureintro; and_intros <;> rfl
+  isplitr
+  · ipureintro; rfl
+  isplitr
+  · iapply ownSlice_nil
+  · iapply ownSliceCap_nil
+
+theorem reqOpDecSt_zero (p : Loc) :
+    p ↦ (zero_val etcdserverpb.RequestOp) ⊢ reqOpDecSt (GF := GF) p reqOpEmpty := by
+  iintro H
+  simp only [reqOpEmpty, reqOpDecSt, reqOpUDec]
+  iexists _
+  iframe H
+  isplitr
+  · ipureintro; rfl
+  isplitr
+  · iapply ownSlice_nil
+  · iapply ownSliceCap_nil
+
+theorem txnReqDecSt_zero (p : Loc) :
+    p ↦ (zero_val etcdserverpb.TxnRequest) ⊢ txnReqDecSt (GF := GF) p txnReqEmpty := by
+  iintro H
+  simp only [txnReqEmpty, txnReqDecSt, reqOpsDecSt]
+  iexists _
+  iframe H
+  isplitr
+  · iexists []
+    isplitr
+    · iapply ownSlice_nil
+    isplitr
+    · iapply ownSliceCap_nil
+    · iapply BigSepL2.bigSepL2_nil.2; itrivial
+  isplitr
+  · iexists []
+    isplitr
+    · iapply ownSlice_nil
+    isplitr
+    · iapply ownSliceCap_nil
+    · iapply reqOpsDecSt_of; iapply BigSepL2.bigSepL2_nil.2; itrivial
+  isplitr
+  · iexists []
+    isplitr
+    · iapply ownSlice_nil
+    isplitr
+    · iapply ownSliceCap_nil
+    · iapply reqOpsDecSt_of; iapply BigSepL2.bigSepL2_nil.2; itrivial
+  isplitr
+  · iapply ownSlice_nil
+  · iapply ownSliceCap_nil
 
 end lemmas
 
