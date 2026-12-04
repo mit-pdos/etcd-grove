@@ -45020,3 +45020,65 @@ proofs (`PbClusterMemberAttrSetRequestCodecOkLinked.lean`, `#print axioms`: Lean
     holds `txnReqOwnC`/`Fresh`/`DecSt`/`MergeC`/`Tree`, `PbTxnRequest.lean` `txnReqFz`/`RoC`, its decoder
     `txnReqDecodeD`), and the nested ones whose `levels` are lists (`LeaseCheckpointRequest`, `AuthUserAddRequest`,
     `AuthRoleGrantPermissionRequest`, `ClusterMemberAttrSetRequest`).
+
+## IRR step 1: the wire model of `InternalRaftRequest` (2026-12-04 · #37 IRR · branch `pb37-irr4/2026-12-04`, helper pb37-h-irr4)
+
+`InternalRaftRequest`'s wire model is proved (pure; Lean's axioms only): `PbInternalRaftRequestWire.lean` over the 31
+field descriptors of `PbInternalRaftRequestSubs.lean`. No trusted text touched (`proto.MarshalIRR`,
+`apply.irrDecodeRest`, `irrDecode`, `IRRModel`, `IrrWire` unchanged), no axiom, `sorry`, opaque, `TrustedCode` or
+premise added. Its objects file, the ten method proofs, `PbCodecOk`/`PbOwnedOk` and `Linked` are not started.
+
+- **A descriptor per field, not 31 copies of a template.** `SubW` (pure) bundles what the parent needs of a field's
+  message type: `C`, `size`, `enc` (+ `enc_length`), `empty` (+ `size_empty`), `dec d` (the field's decoder at the
+  parent's depth `d`: `txnReqDecodeD (d - 1)` for `txn`, the type's `DecodeInto` for the others), `levels`,
+  `marshals` (the type's own `PbModelC`'s, but `txn`'s: `txnReqDepth m + 1 ≤ pbRecursionLimit`), and four facts:
+  `dec_size` (decoded size at most the old one plus twice the bytes), `ok_empty`, `dec_ok` (the decoder keeps levels
+  and marshals, at the recursion limit), `dec_enc` (the round trip). The 31 instances `irrW<Field>` are proved from
+  each type's own lemmas in four shapes (flat without strings: `Merge`-style decoder; flat with strings, nested with
+  levels: `Fold`-style decoder and `Fold_valid`; `txn`). The instances are plain `def`s on purpose: as
+  `@[reducible]` simp sees through `irrWRange.enc` to `rangeReqEnc` and the generic lemmas over `S.enc` stop matching.
+  The content's fields are typed `Option irrW<Field>.C` for the same reason (`Option RangeReqC` made `Wire.optF`'s
+  implicit type `RangeReqC`, which does not unify with `?S.C`); they are definitionally the types' contents.
+- **New pure lemma** `decode_depth_aux` (`PbInternalRaftRequestSubs.lean`): a `RequestOp`/`TxnRequest` decoded at depth
+  `d` into one of nesting at most `d` has nesting at most `d`, which `txn`'s `dec_ok` needs (the decoded IRR's `txn`
+  marshals).
+- **The content** `IrrC`: `id : w64`, then one `Option` per sub-message in field-number order (named after the Go
+  fields: `range`, `put`, `deleteRange`, `txn`, `compaction`, `leaseGrant`, `leaseRevoke`, `alarm`, `leaseCheckpoint`,
+  `header`, `authEnable`, `authDisable`, `authenticate`, `authStatus`, `authUserAdd`, ..., `downgradeVersionTest`), then
+  `uf`. The tag of field `n` is `varintSize (8n + 2)` bytes (1, 2 or 3: `optLenSizeT t`), as the generated
+  `PbModelSize` adds (`n + 2` for `Header`, ...).
+- **The decoder** `irrDecodeD d c bs` (merging; `irrApplyK d` a 33-arm match), `irrDecodeC := irrDecodeD
+  pbRecursionLimit irrEmpty`. It does not model the generated decoders' refusal at depth 0 for the 30 depth-independent
+  fields; the method specs take `3 ≤ depth` (the nested field types' own specs take `2 ≤ depth`), which
+  `PbModelUnmarshal`'s `pbRecursionLimit` meets, so `irrDecodeC` is `none` exactly where `proto.Unmarshal` errs.
+- **Results** (step 2's names): `irrDecodeC : List w8 → Option IrrC`; `irrDecodeC_enc (c) (hu : irrUfValid c)
+  (hm : irrStrOk c) (hs : irrSize c < 2 ^ 63) : irrDecodeC (irrEnc c) = some c`; `irrDecodeC_valid (h : irrDecodeC bs
+  = some c) : irrUfValid c ∧ irrStrOk c`; `irrDecodeC_size : irrSize c ≤ 2 * bs.length`; `irrLevels_valid :
+  lvOk (irrLevels c) ↔ irrUfValid c`; `irrEnc_length`, `irrEnc_unfold` (field by field, `optLenEnc`), `irrStep_var`,
+  `irrStep_len`, `irrStep_unknown`, `irrApplyK_<field>` (`rfl`), `irrDecodeD_step`/`_nil` (the loop).
+- **Proof shape: no split of the 31 options, one declaration per field per block** (`irrApplyK_<f>`,
+  `irrSize_set_<f>`, `irrApplyK_size_<f>`, `irrApplyK_ok_<f>`, `irrRecs_ok_<f>`, `irrFold_mask_<f>`), each an instance
+  of a lemma generic in the field (`optLen_length`, `optLen_encFields`, `optLen_recOk`, `irrApplyK_len_size`,
+  `optLenSizeT_grow`, `optLevels_ok`). The round trip folds the records over a mask (`irrMask k c`: `c`'s first `k`
+  sub-messages), one rewrite per field, so the content stays a variable.
+- **Three Lean pitfalls found** (each cost a check): `omega` on a goal that is a 31-way disjunction of equalities
+  (`num = 3 ∨ ... ∨ num = 9900`) case-splits the negated disequalities, 2^31 (time out): close such goals by `decide`
+  after the number is a literal, and `clear` a 31-way hypothesis before an unrelated `omega`; `simp only [irrRecs]`
+  (equation-lemma generation for a 33-append definition) times out at `whnf` with the default heartbeats, which
+  `set_option maxHeartbeats ... in` does not raise (the equation lemma is made in its own context): `delta irrRecs`;
+  `decide` refuses a goal with a free variable even where it reduces (`RecOk`'s components after `subst`): `show` the
+  closed goal first.
+- **The generators** (scratch `pb37-h-irr4/py/`): `gen_subs.py` (the field table `FIELDS`: number, Go field, package,
+  type, prefix, content type, shape, marshals; `subs_head.lean`) and `gen_wire.py` (`wire_head.lean`, `wire_mid.lean`,
+  `wire_loop.lean`, `wire_size.lean`, `wire_valid.lean`).
+- **What the objects layer needs** (surveyed here, not started): every field type has `RoC`, `RoC_cells`, `Fresh`,
+  `MergeC`(+`_empty`), `Tree`, `DecSt`, `DecSt_any`; only eight have `DecSt_freeze` into `RoC` (`range`, `put`,
+  `deleteRange`, `txn`, `leaseCheckpoint`, `authUserAdd`, `authRoleGrantPermission`, `clusterMemberAttrSet`) and four
+  `DecSt_zero` (`range`, `put`, `deleteRange`, `txn`): the 23 flat types freeze their decoded object into `OwnC`, not
+  `RoC`, so IRR's owned object (its sub-messages frozen, as `ClusterMemberAttrSetRequest`'s) needs a `DecSt → RoC`
+  freeze for each (as `rangeReqDecSt_freeze`), and a `DecSt_zero` (as `rangeReqDecSt_zero`). The carrier's view of a
+  frozen sub-message can be one generic predicate over the type, `⌜p ≠ null⌝ ∗ (∃ us, p.[T, "unknownFields"] ↦□ us ∗
+  us ↦*□ c.uf) ∗ pbCells T p c.uf (size c)` (timeless; from `RoC` by `pbMsg` and `RoC_cells`; two agree on the size by
+  `ownSlice_agree` and `PbLevelCells.cells_agree`), instead of 27 new `Fz` predicates; a GF-level descriptor (`SubO`:
+  the Go type, `roC`, `roC_cells`, `decSt`, its freeze and zero, `fresh`, `mergeC`, `tree`, the method specs) would
+  carry the per-field blocks of the objects and method proofs as `SubW` does the wire's.
