@@ -890,6 +890,53 @@ Recover needs 4 (whole records) plus the round trip for names and client URLs. I
 Recover first, then until the round trip is proved, `membersOf_decode` is widened to whole records: a trusted change
 to an existing axiom, not a new one.
 
+### B3 items 1-6 (implemented, 2026-12-04; coordinator-E's "OK to 1-6", #50 7419009237)
+
+The plan below is done, except the round trip (R1-R3, `member-rt/2026-12-04`, another session) and the
+`memDecPostT` converse noted here. Branch `recover-b3/2026-12-04` (local `b3-impl`), with `origin/lean` merged.
+
+- **Item 1.** `apply.MemberM.peerNil : Bool` is its last field. `memberM0` and `ccZero` set it to `true` (the preset
+  `Member{ID: id}`), and the boot, Build and `newMember` literals set it to `false`. `ccSet`'s `peerURLs` case sets it to
+  `v.isNull` (new `membership.JVal.isNull`). `ccFold_memberMs`, `ccDecode_memberJsonM`, `ccMemberOf_memberJsonM`,
+  `memberJSON_ccDecode` and `ccMemberOf_memberJSON` take `(hpn : m.peerNil = false)`.
+- **Item 2.** `memberAt` gains `⌜mm.peerNil = true ↔ pu = slice.nil⌝`, and every destructure and rebuild carries it.
+  The producers:
+  - `newMember` gets it from `URLs.StringSlice`'s post, which now has `out ≠ slice.nil`, through `make`;
+  - the conf-change decode gets it from `jdec_S_string` part 1's post (`v.isNull ↔ s = nil`), then `ccOwn`'s third
+    conjunct, then `JSONModelUnmarshal`'s and `json.Unmarshal`'s posts;
+  - `applyConfChange` gets it from `memberAt_of_owned`, which takes `hpn`.
+
+  `make`'s non-nil slice comes from `Proof/SliceMakeNN.lean`: `wp_slice_make3_nn` and `wp_slice_make2_nn` are local
+  copies of Perennial's specs with the post the open `notes/perennial-changes.md` entry proposes, proved from the body.
+- **Item 3.** `def apply.memberEnc [GooseExts] mm := membership.memberEncB mm.peerNil mm`. The opaque is retired, and
+  `memberEnc_id_learner` stays an axiom until R3.
+- **Item 4.** `MustReadMembersFromBackend`'s post is `membership.membersReadT mp bk ∗ rp ↦$ (membersOfBk bk).2`
+  (`InvRest.lean`, section `readT`). It says:
+  - one record per `members` key;
+  - every value decodes without error under `memDecodeT ⟨id,[],false,[],[],true⟩`;
+  - each record is `memDecPostT l st`, with `st.m.id = id`.
+
+  The theorem `membersReadT_read` gives the old `membersRead mp (membersOfBk bk).1`. Its users are
+  `buildConfStateFromV3store` and `applyConfChange`; `ValidateConfigurationChange` reads through the latter. The
+  converse (`¬ st.peerNil → PeerURLs ≠ nil`, `jdec_S_string` part 2) is not proved. Nothing needs it until
+  `RaftCluster.Recover` (still an axiom) re-saves a read member under `memberAt`; the review notes that gap
+  (`member-readt-b3.md`).
+- **Item 5.** `def membership.membersOf bm br := (membersMap (bm.getD ∅), removedMap (br.getD ∅))`:
+  - `membersMap` is the fold of `memDecodeT` at `memberKey id`;
+  - `removedMap` is `true` at the removed keys.
+
+  The opaque is retired. `membersOfBk_empty` is a theorem (the axiom is removed).
+  `membersOf_decode` keeps its first two conjuncts as an axiom, and its third is the theorem `membersOf_decodeRm`.
+- **Item 6.** `ccValidOn`'s text is unchanged; the ledger's B3 entry records its new meaning and is marked decided.
+- **Landing condition.** Fresh `axiom` reviews of the read (`notes/axiom-review/member-readt-b3.md`) and of the save
+  (`member-save-b3.md`): both **survive**. The evidence:
+  - `TestMemberSaveReadT` (`examples/axiomcx/memberencnil/memberreadt_test.go`) runs 20000 random members through the
+    real `MustSaveMemberToBackend` into a real backend. It checks the raw bytes against `memberEncB`, reads them back
+    through the real `MustReadMembersFromBackend`, and compares them with a Go mirror of `memDecodeT`;
+  - `TestMemDecodeTMirror` checks the mirror against `json.Unmarshal` on 30 hand-written values.
+
+  No mismatch was found.
+
 ### Next session: implementing items 1-6 and the round trip (plan; recover-b3, stopped at the context limit)
 
 **State at the stop.**
