@@ -44855,3 +44855,44 @@ be added to core GooseLang. It's part of an OS-specific extension"; then: no new
   they take no binder.
 - **Not done here.** `crypto.fips140.godebugFips140` stays opaque (Go's runtime reads `GODEBUG` without `Getenv`; its
   docstring now says the environment lives in an OS extension). `OsFs` gets nothing (retired with #87).
+
+## The protobuf boundary's IRR step 1: `InternalRaftRequest`'s leaves (2026-12-04 · #37 IRR · branch `pb37-irr1/2026-12-04`, helper pb37-h-irr1)
+
+Step 1 of `InternalRaftRequest` (IRR): its sub-message types not yet closed get `PbCodecOk` and `PbOwnedOk`, proved and
+closed over the methods' proofs (`Pb<T>CodecOkLinked.lean`, `#print axioms`: Lean's only). No trusted text touched:
+`proto.MarshalIRR` (axiom), `apply.irrDecodeRest` (opaque), `irrDecode`, `IRRModel`, `IrrWire` unchanged; nothing
+registered; `PbCodecOk`/`PbModelC`/`PbOwned`/`PbOwnedOk` text and the trusted generators unchanged; no axiom, `sorry`,
+opaque, `TrustedCode` or premise added.
+
+- **Which types.** IRR's 32 sub-message fields (`raft_internal.proto`) name 31 types; 24 were closed by batches A-I.
+  The seven left: `RequestHeader`, `InternalAuthenticateRequest`, `LeaseCheckpointRequest` (and its element
+  `LeaseCheckpoint`), `DowngradeVersionTestRequest`, membershippb's `ClusterVersionSetRequest`,
+  `ClusterMemberAttrSetRequest` (and its sub-message `Attributes`), `DowngradeInfoSetRequest`. IRR is not recursive.
+- **Schemas.** TYPES_ETCD gets the ten (the leaves, `Attributes`, IRR itself: `EtcdPb.irrSchema`, 32 fields);
+  membershippb's types dump as leasepb's did (only their Go roots listed).
+- **The translation.** `DowngradeVersionTestRequest` was names-only (opaque struct): its name added to etcdserverpb's
+  Goose `translate` list (nothing else). membershippb's types were all translated already.
+- **Renamed** (the `PbModel*` bodies compared with the template's after renaming: equal up to source positions):
+  `DowngradeVersionTestRequest` and membershippb `ClusterVersionSetRequest` (`string ver = 1`) are
+  `AuthRoleAddRequest`'s files; `InternalAuthenticateRequest` (three strings) `AuthUserChangePasswordRequest`'s
+  (`hashedPassword` → `simple_token`); membershippb `DowngradeInfoSetRequest` (`bool enabled = 1; string ver = 2`)
+  `etcdserverpb.DowngradeInfo`'s, read from pb37-h-s43q's unlanded batch-I branch (a standalone copy: nothing of it
+  imported; if that branch's files change in review, this copy does not follow).
+- **Generated** by the flat generator (pb37-h-s43k's `genrr.py`, a type added): `LeaseCheckpoint` (`int64 ID = 1;
+  int64 remaining_TTL = 2`). Its decoded size is at most twice its bytes (genrr's `int64` bound).
+- **`LeaseCheckpointRequest`** (`repeated LeaseCheckpoint checkpoints = 1`): `LeaseLeasesResponse`'s files without the
+  `Header` (the wire model, objects, the ten method proofs and CodecOk edited, field 2 → 1); the element pieces
+  (`leaseCheckpointFz`, `_RoC_fz`, `_DecSt_freeze`) with `LeaseCheckpoint`'s two cells. With the element's factor-2
+  size bound, the parent's `DecodeInto_size`/`DecodeC_size` carry factor 2 (`leaseCheckpointReq_leaseCheckpointRec_le`,
+  as `AuthRoleGetResponse`'s permissions). In `Size`, `leaseCheckpointReqPre` is `0`. A message with only a repeated
+  message field is now a template (no `Header`).
+- **Not done** (READY-partial): `RequestHeader` (`uint64 ID = 1; string username = 2; uint64 auth_revision = 3`),
+  membershippb `Attributes` (`string name = 1; repeated string client_urls = 2`), `ClusterMemberAttrSetRequest`
+  (`uint64 member_ID = 1; Attributes member_attributes = 2`), then IRR (step 2). No flat template mixes `uint64`s and a
+  string: `Member` (`uint64`, string, two repeated strings, bool) is the nearest for `RequestHeader` (drop the
+  repeated strings, its bool a second `uint64`), but its `Fields` carry the two slices through every proof; the
+  wire model alone was converted (scratch `pb37-h-irr1/draft_RequestHeader/`, not checked). `Attributes` is
+  `Member` without `ID`, `clientURLs`, `isLearner` (renumbered); `ClusterMemberAttrSetRequest` a nested type
+  (`AuthRoleGrantPermissionRequest`'s shape, its string a `uint64`).
+- **The size-cache argument** (`etc/cachedsize-allow.txt`): each new spec listed with its template's argument,
+  unchanged; three code entries moved chunks with the retranslation.
