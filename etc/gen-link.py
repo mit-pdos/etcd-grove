@@ -787,6 +787,16 @@ EXTRA_IMPORTS["--server"] += ["Proof.go_etcd_io.raft.v3.PbEntryCodecOkLinked",
 # (bootstrap restart S1, 2026-11-29) walpb's `Snapshot.GetIndex` (no callees), which
 # `newestSnapshotEntry` takes (`=` callee)
 EXTRA_IMPORTS["--server"] += ["Proof.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot__GetIndex"]
+# (B1 bridge, 2026-12-04) the WAL Link's results at the file extension's instances, which the restart's
+# callees take as terms (`=_root_.Perennial.EtcdGrove.walfs.*`: `TouchDirAll.specExisting`, `IsDirWriteable`,
+# `wal.Exist`, `wal.Unsaved`), and the WAL decoder's environment (`wal_decEnvSupply`, `wal.Unsaved`'s premise)
+EXTRA_IMPORTS["--server"] += ["Proof.go_etcd_io.etcd.server.v3.storage.wal.Link",
+                              "Proof.go_etcd_io.etcd.server.v3.storage.wal.DecEnvSupply"]
+# (B1 bridge, 2026-12-04) `openWALFromSnapshot`'s WAL callees at the server's model (`=srvWal*_linked`)
+EXTRA_IMPORTS["--server"] += ["Proof.go_etcd_io.etcd.server.v3.etcdserver.OpenWalLinked",
+                              "Proof.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot__GetTerm"]
+# (B1, 2026-12-04) `recoverSnapshot`'s protobuf callees, proved by pb37 (`=proto.*.wp_proof_linked`)
+EXTRA_IMPORTS["--server"] += ["Proof.google_golang_org.protobuf.proto.ProtoWalSnapLinked"]
 # (pin e94f33b50, 2026-11-25) `storage.syncDir`'s callees, proofs passed as terms (`=`)
 EXTRA_IMPORTS["--server"] += ["Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir",
                               "Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.FsyncS", "Proof.os.File__SyncS"]

@@ -238,17 +238,78 @@ instance metaReader_persistent (r : GoInterfaceOk) (E : CoPset) (View : MetaCI �
     (Acc : MetaCI → IProp GF) (Tok : IProp GF) : Persistent (metaReader r E View Acc Tok) := by
   unfold metaReader; infer_instance
 
+/-- (b1-schema, 2026-12-04) `vs` is what `UnsafeRange` returns for the `storageVersion` key (limit 1): some
+values, the first (if any) readable while `Tok` is held (a fraction of it, given back with `Tok`), any bytes
+(the key is no hook's: what it holds is not constrained). -/
+def svValsA (Tok : IProp GF) (vs : GoSlice) : IProp GF :=
+  iprop(∃ ss : List GoSlice, vs ↦*□ ss ∗ (⌜ss = []⌝ ∨ ∃ (s : GoSlice) (rest : List GoSlice), ⌜ss = s :: rest⌝ ∗
+    □ (Tok -∗ ∃ (dq : DFrac) (bs : List w8), s ↦*{dq} bs ∗ (s ↦*{dq} bs -∗ Tok))))
+
+instance svValsA_persistent (Tok : IProp GF) (vs : GoSlice) : Persistent (svValsA Tok vs) := by
+  unfold svValsA; infer_instance
+
+/-- (b1-schema, 2026-12-04) **The raw read of the storage version**: `UnsafeRange` of the reader `r` on the
+`Meta` bucket's `storageVersion` key (no end key, limit 1), holding the token `Tok` (lent, given back with the
+result), returns values `svValsA`: `version.go`'s `UnsafeReadStorageVersion`, under the same `RLock` as the
+consistent-index reads (`metaReadTx`). -/
+def svRangeSpec (r : GoInterfaceOk) (Tok : IProp GF) : IProp GF :=
+  iprop(∀ (b : GoInterface) (key : GoSlice) (Φ : val → IProp GF),
+    globalAddr schema.Meta ↦□ b -∗ key ↦*□ schema.svKeyBytes -∗ Tok -∗
+    (∀ (ks vs : GoSlice), svValsA Tok vs ∗ Tok -∗ Φ (PairV #ks #vs)) -∗
+    WP (App (App (App (App (Val #(methods r.ty go!"UnsafeRange" r.v)) (Val #b)) (Val #key))
+          (Val #(slice.nil))) (Val #(W64 1))) {{ Φ }})
+
+/-- `svRangeSpec` with `G` added to the token (kept with it). -/
+theorem svRangeSpec_frame (r : GoInterfaceOk) (Tok G : IProp GF) :
+    svRangeSpec r Tok ⊢ svRangeSpec r iprop(Tok ∗ G) := by
+  iintro Hr
+  iunfold svRangeSpec at Hr
+  iunfold svRangeSpec
+  iintro %b %key %Φ #HM #Hk ⟨HT, HG⟩ HΦ
+  iapply Hr $$ %b %key %Φ HM Hk HT
+  iintro %ks %vs ⟨#Hv, HT⟩
+  iapply HΦ $$ %ks %vs
+  isplitr [HT HG]
+  · iunfold svValsA at Hv
+    iunfold svValsA
+    icases Hv with ⟨%ss, #Hss, (%h | ⟨%s, %rest, %h, #Hacc⟩)⟩
+    · iexists ss; iframe Hss; ileft; ipureintro; exact h
+    · iexists ss; iframe Hss; iright; iexists s, rest
+      isplitr
+      · ipureintro; exact h
+      iintro !> ⟨HT, HG⟩
+      icases Hacc $$ HT with ⟨%dq, %bs, Hs, Hb⟩
+      iexists dq, bs
+      iframe Hs
+      iintro Hs
+      iframe HG
+      iapply Hb $$ Hs
+  · iframe HT HG
+
+/-- (b1-schema, 2026-12-04) **The view's persistent opener**: the view `View` can always be opened at mask
+`E` and closed again (a pure view's, `pureMeta`: `BootMetaView.lean`'s `pureMeta_open_*`), so that a read whose
+continuation does not depend on what it reads (`schema.Validate`'s: only `term == 0` is tested, and either
+way it returns) needs no atomic update of the caller's. -/
+def metaViewOpen (E : CoPset) (View : MetaCI → IProp GF) : IProp GF :=
+  iprop(□ (|={⊤,E}=> ∃ m : MetaCI, View m ∗ (View m ={E,⊤}=∗ True)))
+
+instance metaViewOpen_persistent (E : CoPset) (View : MetaCI → IProp GF) :
+    Persistent (metaViewOpen E View) := by
+  unfold metaViewOpen; infer_instance
+
 /-- `rt` is a `ReadTx` whose meta keys are the view `View`, for the reader's budget token `RT`
 (as mvcc's `metaReadTx`, `InvStore.lean`): `RLock` takes `RT` and gives a token `Tok` of the locked
 read, under which its reads are `metaReader`'s (the values readable while `Tok` is held), and
 `RUnlock` takes `Tok` back for `RT`. (2026-11-29, the meta-read fix: until then `RLock` and
 `RUnlock` at `True` and the reads at no token, false of the real `readTx`: an `RUnlock` without
 `RLock` is Go's fatal `sync: RUnlock of unlocked RWMutex`, and an unlocked read races the
-write-back.) -/
+write-back.) (b1-schema, 2026-12-04, coordinator-E #50 7399376491) Under the same token, the raw read of
+the `storageVersion` key (`svRangeSpec`), for `schema.Validate`'s `UnsafeDetectSchemaVersion`. -/
 def metaReadTx (rt : GoInterfaceOk) (E : CoPset) (View : MetaCI → IProp GF) (RT : IProp GF) :
     IProp GF :=
   iprop(□ ({{ RT }} (App (Val #(methods rt.ty go!"RLock" rt.v)) (Val #()))
     {{ RET #(); ∃ Tok : IProp GF, Tok ∗ metaReader rt E View (fun _ => iprop(True)) Tok ∗
+        □ svRangeSpec rt Tok ∗
         □ ({{ Tok }} (App (Val #(methods rt.ty go!"RUnlock" rt.v)) (Val #())) {{ RET #(); RT }}) }}))
 
 instance metaReadTx_persistent (rt : GoInterfaceOk) (E : CoPset) (View : MetaCI → IProp GF)
@@ -382,6 +443,36 @@ theorem readCIAU_A (E : CoPset) (View : MetaCI → IProp GF) (Ψ : MetaCI → IP
       · itrivial
       iintro -
       iexact Hm'
+
+/-- (b1-schema, 2026-12-04) A read whose continuation holds for every state read, from the view's opener. -/
+theorem readAU_of_open (E : CoPset) (View : MetaCI → IProp GF) (Ψ : MetaCI → IProp GF) :
+    metaViewOpen E View ⊢ (∀ m, Ψ m) -∗ readAU E View Ψ := by
+  unfold metaViewOpen readAU
+  iintro #Ho HΨ
+  ihave Ho' := Ho
+  imod Ho' with ⟨%m, Hv, Hcl⟩
+  imodintro
+  iexists m
+  iframe Hv
+  iintro Hv
+  imod Hcl $$ Hv with -
+  imodintro
+  iapply HΨ
+
+/-- (b1-schema, 2026-12-04) `readCIAU` from the view's opener, for a continuation that holds of every pair. -/
+theorem readCIAU_of_open (E : CoPset) (View : MetaCI → IProp GF) (Ψ : MetaCI → IProp GF) :
+    metaViewOpen E View ⊢ (∀ m, Ψ m) -∗ readCIAU E View Ψ := by
+  iintro #Ho HΨ
+  unfold readCIAU
+  iapply readAU_of_open $$ Ho
+  iintro %m
+  by_cases h : m.1 = W64 0
+  · simp only [h, ↓reduceIte]
+    iapply HΨ
+  · simp only [h, ↓reduceIte]
+    iapply readAU_of_open $$ Ho
+    iintro %m'
+    iapply HΨ
 
 /-- A continuation that may need `A` back, given `A`. -/
 theorem acc_ite (c : Prop) [Decidable c] (A Ψ : IProp GF) :
