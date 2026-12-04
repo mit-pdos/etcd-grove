@@ -30,9 +30,11 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
-/-- **`http.Serve(pl, h)` of etcd's peer handler at the member's peer address** (see the file header): `pa` set to etcd's peer protocols of `s`'s cluster and member (`httpAddrAt γ id pa`, at a `γ` whose network payload is
-`s`'s, `γn.N = srvNet γ`: `srvNet`'s message predicate is at `γ.cl`, so `γ.cl` is `s`'s cluster), `pl` a listener open at `pa` (`netListenerOpen`, from `net.Listen` through
-`listen_au` over `httpAddrAt`'s `addrProto`), `h` etcd's peer handler of `s` (`peerHandlerOf`), `s` started
+/-- **`http.Serve(pl, h)` of etcd's peer handler at the member's peer address** (see the file header): `pa`'s HTTP
+protocol the raft protocol of `s`'s network `γn` (`httpProtoAtG pa (raftProto (netRh γn))`, the start's; #84 S4,
+2026-12-04, the minimal change for the start's new fact, track A restates this spec: until then `httpAddrAt γ id pa`,
+the opaque `httpPeerSvc γ.cl id`), at a `γ` whose network payload is `s`'s (`γn.N = srvNet γ`), `pl` a listener open
+at `pa` (`netListenerOpen`, from `net.Listen` through `listen_au` over `httpProtoAtG`'s `addrProto`), `h` etcd's peer handler of `s` (`peerHandlerOf`), `s` started
 (`isServerReqM`) and member `id` of its network (`srvNetMember`), with the handler's per-request resources
 (`httpProcSlots` of `srvServeRes`, `NewServer_dist`'s post, as the in-process `http.Serve_ok` takes them). -/
 abbrev PeerServe_dist.spec : Prop :=
@@ -42,7 +44,7 @@ abbrev PeerServe_dist.spec : Prop :=
   γn.N = srvNet γ →
   -- `pa` is the member's own peer address (its directory entry; review of 2026-11-24)
   go!"http://" ++ pa ∈ γn.dir id →
-  {{ httpAddrAt (Gg := hG.goose_globalGS) γ id pa ∗ netListenerOpen pl pa ∗ peerHandlerOf h s ∗
+  {{ http.httpProtoAtG (Gg := hG.goose_globalGS) pa (raftProto (netRh γn)) ∗ netListenerOpen pl pa ∗ peerHandlerOf h s ∗
       srvNetMember γn s id τ ∗ isServerReqM on s E ρ ∗
       ([∗list] _x ∈ List.replicate http.httpProcSlots (), srvServeRes γn τ) }}
     (App (App (Val (@! _root_.Perennial.net.http.Serve)) (Val #pl)) (Val #h))

@@ -164,20 +164,22 @@ variable {GF : BundledGFunctors} [GooseExts] [GooseSemantics] [GooseInterp] [Has
   [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
   [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS]
 
-/-- **Every member's peer address set to etcd's peer protocols of the cluster of `γ`** (persistent;
-`httpAddrAt γ m.id m.peer` for each start member `m`): `peerAddrFacts` at `S5Interim.lean`'s indexed fact. -/
-def peerAddrFactsAt (γ : SrvRaft) (ms : List ClusterMember) : IProp GF :=
-  iprop([∗list] m ∈ ms, httpAddrAt γ m.id m.peer)
+/-- **Every member's peer address set to the cluster's raft protocol** (persistent): the cluster's stream registry
+`gr` (`peerRegInv`) and, for each start member `m`, `m.peer`'s HTTP protocol the raft protocol of the cluster's
+network names at the registry `gr`, the directory `dir` and the raft names `γ` (`peerAddrG`, `S5Interim.lean`).
+(#84 S4, 2026-12-04: until then `httpAddrAt γ m.id m.peer`, the opaque `httpPeerSvc`.) -/
+def peerAddrFactsAt (gr : GName) (dir : w64 → List GoString) (γ : SrvRaft) (ms : List ClusterMember) : IProp GF :=
+  iprop(peerRegInv gr ∗ [∗list] m ∈ ms, peerAddrG gr dir γ m.peer)
 
-instance peerAddrFactsAt_persistent (γ : SrvRaft) (ms : List ClusterMember) :
-    Persistent (peerAddrFactsAt (GF := GF) γ ms) := by
+instance peerAddrFactsAt_persistent (gr : GName) (dir : w64 → List GoString) (γ : SrvRaft)
+    (ms : List ClusterMember) : Persistent (peerAddrFactsAt (GF := GF) gr dir γ ms) := by
   unfold peerAddrFactsAt; infer_instance
 
 /-- **Member `i`'s share of the cluster's start** (of the deployment `d`, at the cluster's names `c`): the
 names as the start chose them (`ClusterOk`, at the lease mode `lm`, the deployment's auth mode (#50 F7 S2 step 4),
 and at a compaction mode `cmp` and retention
 `cret` whose compactor slot the deployment's configuration meets), the cluster's facts, every member's peer address fact
-(`peerAddrFactsAt`, of `c`'s cluster), member `i`'s slice, and its client address set to serve etcd's table for its
+(`peerAddrFactsAt`, of `c`'s cluster and stream registry `c.net`), member `i`'s slice, and its client address set to serve etcd's table for its
 id at the cluster's view (`etcdAddrAt … c.view …`; O1 option B, `notes/etcd-dist-plan.md` §18.3, no publication),
 and (#50 F7, L4) its lessor and auth names (`memberNamesShare` at `c.ls id`, `c.au id`), distinct per member
 (`ClusterNames.NamesInj`). putgetK's `memberShareK` at the deployment's members. -/
@@ -186,7 +188,7 @@ def memberShareD (c : ClusterNames) (lm : lease.Mode) (d : Deployment) (ps : Lis
   iprop(∃ (cmp : Bool) (cret : Nat),
     ⌜ClusterOk c ps boot lm cmp cret d.ids d.cfg.auth ∧
       v3compactor.bootCfg d.cfg.compactorMode d.cfg.retention cmp cret ∧ c.NamesInj⌝ ∗
-    clusterFactsOf c d.cfg.auth ∗ peerAddrFactsAt c.γ (cmsD d) ∗
+    clusterFactsOf c d.cfg.auth ∗ peerAddrFactsAt c.net (dirD d) c.γ (cmsD d) ∗
     memberSliceOf c d.ids ps ctxs (LogEntry.toEntries boot 0) (d.ids.getD i (W64 0)) ∗
     etcdAddrAt ((d.members.getD i ⟨go!"", go!"", go!""⟩).client) (c.view d.cfg.auth) (d.ids.getD i (W64 0)) ∗
     memberNamesShare (c.ls (d.ids.getD i (W64 0))) (c.au (d.ids.getD i (W64 0))))

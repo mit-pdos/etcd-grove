@@ -11,8 +11,8 @@ verbatim to `ClusterStartC.lean`, so that the crash cluster start's statement im
 for the reading order.)
 
 * `memberDistFacts c d i` (persistent): what a member's generations take of the start besides `memberGen`: every
-  member's peer address set to etcd's peer protocols of the cluster (`peerAddrFactsAt`, `NewServer_dist`'s and
-  `NewServerC_dist`'s `Hpeers`) and the member's client address set to serve etcd's table at the cluster's view
+  member's peer address set to the cluster's raft protocol (`peerAddrFactsAt`, from which the member builds
+  `NewServer`'s `netHttpOk`, `netHttpOk_of_facts`, #84 S4) and the member's client address set to serve etcd's table at the cluster's view
   (`etcdAddrAt`, `Serve_dist`'s and `Serve_distR`'s). Global ghost state: every generation has them.
 * `memberPcD c d boot i L` (design §4.2's `Pc i L`): `memberPc` at the start's names and the member's data
   directory, with `memberDistFacts`.
@@ -270,9 +270,14 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
       icases HRg with ⟨#Hdf, Hcf', Hslot', Htkb, Hlc4⟩
       iunfold memberDistFacts at Hdf
       icases Hdf with ⟨#Hpaf, #Hat⟩
-      -- the member's peer address at the cluster's raft names (`srvNet` reads no registry name)
-      ihave #Hown : httpAddrAt (Gg := hG.goose_globalGS) c.γ (memberIdD d i) m.peer $$ []
-      · iapply (peerFactAt c.γ c.γ rfl d (memberIdD d i) m.peer Hdir)
+      -- (#84 S4) the member's network names (`memberNet` at the cluster's stream registry `c.net`; `srvNet` reads no
+      -- registry name) and its own peer address's protocol, from the start's peer facts
+      obtain ⟨γn, hγn⟩ : ∃ γn : NetNames etcdDistGF, γn = memberNet (hG := hG) c.net (dirD d) c.γ := ⟨_, rfl⟩
+      have Hγndir : γn.dir = dirD d := by rw [hγn]; rfl
+      have HγnN0 : γn.N = srvNet c.γ := by rw [hγn]; rfl
+      ihave #Hown : http.httpProtoAtG (Gg := hG.goose_globalGS) m.peer (raftProto (netRh γn)) $$ []
+      · rw [hγn]
+        iapply (peerFactAt c.net c.γ d (memberIdD d i) m.peer Hdir)
         iexact Hpaf
       -- the `Serve` step from `Serve_dist.specCanon` at `K = true` and every lessor name `γl` (P4-33: the
       -- `NewServer` step chooses it: fresh at a first start, the recovered lessor's at a restart)
@@ -296,7 +301,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
       -- P4's remaining goal (P4-18): the `NewServer` step at `K = true`, `γl`, from the lessor half and slot and
       -- the generation slot (P4-15 (b): open the slot, `hboot`, the keep slot by arm, `hNS`, close at booted)
       ihave HNS : server.MainLogger.nsStepC (GF := etcdDistGF) (hG := hG) true (fun _ => True) cv lg
-          (d.members.map peerOf) c.γ d (memberIdD d i) .none (c.view false) $$ [Hcf' Hslot' Htkb Hlc4]
+          (d.members.map peerOf) γn (memberIdD d i) .none (c.view false) $$ [Hcf' Hslot' Htkb Hlc4]
       · -- (P4-21) P4-15 (b): at `NewServer`'s step, with `notCrashed`, open the generation slot; the booted arm is
         -- excluded by the run's token `γb`, the crashed arm by `notCrashed`; the unbooted arm's later stripped by
         -- a credit, then P3's boot `hboot` at `⊤ \ memberGenN`
@@ -365,6 +370,15 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
             generalize hcl : cv.Cluster' = cl at Hcv
             subst Hcv
             icases Hpre with ⟨%Hsc, #Hclm, #Hsls, #Hpu, #Hcu, #Hfg, #Hfgc, #Hflc, #Hnp, Htok⟩
+            -- (#84 S4) the member's network's HTTP side, from the start's peer facts
+            have Hγn0 : γn.N = srvNet ({ (memberClD c d boot).γ with reg := r } : SrvRaft) ∧ γn.dir = dirD d :=
+              ⟨by rw [hγn]; rfl, Hγndir⟩
+            ihave #Hnet : netHttpOk γn (memberIdD d i) $$ []
+            · rw [hγn]
+              iapply netHttpOk_of_facts c.net c.γ d (memberIdD d i) (dirD_ok Hd).1
+              isplitr
+              · iexact Hpaf
+              iexact Hnp
             obtain ⟨Hcfgeq, Hfgp, Hdom⟩ := Hsc
             rw [memberCfg_off (configOf d m cl) lg cluster pu cu _ Hcls.1] at Hcfgeq
             have hdd : cfg.DataDir' = (memberCfgD d i).DataDir' := by
@@ -419,10 +433,12 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
             ihave #Hpeers : □ ∀ (pid : w64) (a : GoString),
                 ⌜pid ∈ ({ (memberClD c d boot).γ with reg := r } : SrvRaft).vs ∧ pid ≠ memberIdD d i ∧
                   go!"http://" ++ a ∈ dirD d pid⌝ -∗
-                httpAddrAt (Gg := hG.goose_globalGS) { (memberClD c d boot).γ with reg := r } pid a $$ []
+                ∃ γn' : NetNames etcdDistGF, http.httpProtoAtG (Gg := hG.goose_globalGS) a (raftProto (netRh γn')) $$ []
             · imodintro
               iintro %pid %a %ha
-              iapply (peerFactAt c.γ { (memberClD c d boot).γ with reg := r } rfl d pid a ha.2.2)
+              iexists γn
+              rw [hγn]
+              iapply (peerFactAt c.net c.γ d pid a ha.2.2)
               iexact Hpaf
             ihave #Hcci : context.isClosedchanInit (GF := etcdDistGF) $$ []
             · iapply context.isClosedchanInit_of_init
@@ -462,7 +478,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
                     CatchUp' := (configOf d m cl).CatchUp', Auth' := false } lg cluster pu cu
                   (interface.mkOk go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty.PointerType #fgp)) ⟨[httpURL m.peer], [httpURL m.client], M, iuOf (gmsD d)⟩
                 { (memberClD c d boot).γ with reg := r } (memberIdD d i) (distCtxs d) ρ E₀ (2 ^ 48 - 1) Φs
-                (dirD d) γd .none (c.au (memberIdD d i)) γl
+                γn (dirD d) γd .none (c.au (memberIdD d i)) γl
                 hraft Hγb.2 (fun h => absurd h Hnsn) hc0' hch' hlog' hkcmp
                 (show mvcc.batchLimitOk (W64 0) from ⟨by simp, by simp [mvcc.rangeLimitMax]⟩)
                 (show v3rpc.etcdMaxRequestBytesOk (uint.nat (W64 1572864)) by
@@ -566,9 +582,9 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
               isplitr
               · iexact Hkvinv
               isplitr
-              · iexact Hpeers
+              · iexact Hnet
               isplitr
-              · iexact Hnp
+              · ipureintro; exact Hγn0
               isplitr
               · ipureintro; exact Hsloc
               isplitr
@@ -591,7 +607,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
             iintro !> %srv %err Hres
             -- (P4-26) the post: the error arm as is; on success, `isServerBuiltC_of_gapK` at the stop's slot
             -- (`srvStop.slot_intro`), into `memberBuiltLK true` (the keep's phase half and row facts dropped)
-            icases Hres with (⟨⟨%Hsn, %Herr⟩, Htok, -⟩ | ⟨%Herr, Htok, %γn, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ,
+            icases Hres with (⟨⟨%Hsn, %Herr⟩, Htok, -⟩ | ⟨%Herr, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ,
               %HE, Hstk, #Hwb, Hbuilt, Hgap, Hserve, Hsv, Hmon, Hrc, #Hnm, Htokp, HServeR, #Hlsrv, -, -, -, Hkeep,
               -, -⟩)
             · iapply HΦ'
@@ -600,7 +616,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
               · ipureintro; exact Herr
               iexact Htok
             subst Herr
-            obtain ⟨HγnN, Hγndir, HEa, HEon, -, HEl⟩ := HE
+            obtain ⟨HEa, HEon, -, HEl⟩ := HE
             have hmo : E.authMode = AuthC.off.mode := authMode_off_of E HEon
             ihave Hsb := isServerBuiltC_of_gapK .off srv γA ci TM E ρ ρ.rd
                 (srvEr ρ E₀ (W64 0) (W64 0) bootKV (memberIdD d i) (srvTrKey γn γk) (srvTrStopK γk))
@@ -632,9 +648,9 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
             · ipureintro; rfl
             isplitl [Htok]
             · iexact Htok
-            iexists ρ, E₀, γn, γl
+            iexists ρ, E₀, γl
             isplitr
-            · ipureintro; exact ⟨by rw [HγnN]; rfl, Hγndir, Hkc, trivial⟩
+            · ipureintro; exact ⟨Hkc, trivial⟩
             iunfold memberBuiltLK
             iexists γA, ci, TM, E, γrn, b, memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
                 (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp), τ,
@@ -707,10 +723,12 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
             ihave #Hpeers : □ ∀ (pid : w64) (a : GoString),
                 ⌜pid ∈ ({ (memberClD c d boot).γ with reg := r } : SrvRaft).vs ∧ pid ≠ memberIdD d i ∧
                   go!"http://" ++ a ∈ dirD d pid⌝ -∗
-                httpAddrAt (Gg := hG.goose_globalGS) { (memberClD c d boot).γ with reg := r } pid a $$ []
+                ∃ γn' : NetNames etcdDistGF, http.httpProtoAtG (Gg := hG.goose_globalGS) a (raftProto (netRh γn')) $$ []
             · imodintro
               iintro %pid %a %ha
-              iapply (peerFactAt c.γ { (memberClD c d boot).γ with reg := r } rfl d pid a ha.2.2)
+              iexists γn
+              rw [hγn]
+              iapply (peerFactAt c.net c.γ d pid a ha.2.2)
               iexact Hpaf
             ihave #Hcci : context.isClosedchanInit (GF := etcdDistGF) $$ []
             · iapply context.isClosedchanInit_of_init
@@ -730,6 +748,15 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
             generalize hcl : cv.Cluster' = cl at Hcv
             subst Hcv
             icases Hpre with ⟨%Hsc, #Hclm, #Hsls, #Hpu, #Hcu, #Hfg, #Hfgc, #Hflc, #Hnp, Htok⟩
+            -- (#84 S4) the member's network's HTTP side, from the start's peer facts
+            have Hγn0 : γn.N = srvNet ({ (memberClD c d boot).γ with reg := r } : SrvRaft) ∧ γn.dir = dirD d :=
+              ⟨by rw [hγn]; rfl, Hγndir⟩
+            ihave #Hnet : netHttpOk γn (memberIdD d i) $$ []
+            · rw [hγn]
+              iapply netHttpOk_of_facts c.net c.γ d (memberIdD d i) (dirD_ok Hd).1
+              isplitr
+              · iexact Hpaf
+              iexact Hnp
             obtain ⟨Hcfgeq, Hfgp, Hdom⟩ := Hsc
             rw [memberCfg_off (configOf d m cl) lg cluster pu cu _ Hcls.1] at Hcfgeq
             have hdd : cfg.DataDir' = (memberCfgD d i).DataDir' := by
@@ -797,7 +824,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
                     CatchUp' := (configOf d m cl).CatchUp', Auth' := false } lg cluster pu cu
                   (interface.mkOk go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty.PointerType #fgp))
                 ⟨[httpURL m.peer], [httpURL m.client], M, iuOf (gmsD d)⟩
-                { (memberClD c d boot).γ with reg := r } (memberIdD d i) ρ E₀ (2 ^ 48 - 1) Φs (dirD d) .none
+                { (memberClD c d boot).γ with reg := r } (memberIdD d i) ρ E₀ (2 ^ 48 - 1) Φs γn (dirD d) .none
                 hraft Hrno Hγb.2 Hnsn hc0' hch' hlog' hkcmp
                 (show mvcc.batchLimitOk (W64 0) from ⟨by simp, by simp [mvcc.rangeLimitMax]⟩)
                 (show v3rpc.etcdMaxRequestBytesOk (uint.nat (W64 1572864)) by
@@ -903,9 +930,9 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
               isplitr
               · iexact Hkvinv
               isplitr
-              · iexact Hpeers
+              · iexact Hnet
               isplitr
-              · iexact Hnp
+              · ipureintro; exact Hγn0
               isplitr
               · ipureintro; exact Henv.authRecords
               isplitr
@@ -919,7 +946,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
             iintro !> %srv %err Hres
             -- (P4-32's plan) the error arm as is; on success `isServerBuiltC .off … (rnWalTokLM true …)` from the loop's
             -- keep-mode part and the stop's slot (`srvStop.slot_intro`), the lessor name `mvccLeases E.γ`
-            icases Hres with (⟨⟨%Hsn, %Herr⟩, Htok, -⟩ | ⟨%Herr, Htok, %γn, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ,
+            icases Hres with (⟨⟨%Hsn, %Herr⟩, Htok, -⟩ | ⟨%Herr, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ,
               %at₀, %A', %D', %HE, Hstk, Hwb, Hbuilt, Hserve, Hsv, Hmon, Hrc, Hnm, Htokp, HServeR, Hlsi, -, Hkeep, -⟩)
             · iapply HΦ'
               ileft
@@ -927,7 +954,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
               · ipureintro; exact Herr
               iexact Htok
             subst Herr
-            obtain ⟨HγnN, Hγndir, HEa, HEon, -⟩ := HE
+            obtain ⟨HEa, HEon, -⟩ := HE
             have hmo : E.authMode = AuthC.off.mode := authMode_off_of E HEon
             icases Hlsi with ⟨%recs, %ls, %mt, -, Hli⟩
             ihave Hlr : srvLeaseRd srv E .none $$ [Hli]
@@ -952,9 +979,9 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
             · ipureintro; rfl
             isplitl [Htok]
             · iexact Htok
-            iexists ρ, E₀, γn, mvcc.api.mvccLeases E.γ
+            iexists ρ, E₀, mvcc.api.mvccLeases E.γ
             isplitr
-            · ipureintro; exact ⟨by rw [HγnN]; rfl, Hγndir, Hkc, trivial⟩
+            · ipureintro; exact ⟨Hkc, trivial⟩
             iunfold memberBuiltLK
             iexists γA, ci, TM, E, γrn, b, memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
                 (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp), τ,
@@ -1000,8 +1027,8 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
           server.inCluster.wp_proof (server.serverConfig.wp_proof etcdstart.features.wp_NewDefaultServerFeatureGate)
           EtcdServer.wp_Start (net.Listen.wp_proofProto _root_.Perennial.net.Listen.wp_proof)
           NewPeerHandler_dist.wp_proof PeerServe_dist.wp_proof EtcdServer.ReadyNotify.wp_proof
-          (server.holdForever.wp_proof time.Sleep.wp_proof) Hrb48 true (fun _ => True) cv lg d i m c.γ (memberIdD d i) .none
-          (c.view false) Hwf hm Hdir hServeC) $$ [Htok HNS]
+          (server.holdForever.wp_proof time.Sleep.wp_proof) Hrb48 true (fun _ => True) cv lg d i m c.γ γn (memberIdD d i) .none
+          (c.view false) HγnN0 Hγndir Hwf hm Hdir hServeC) $$ [Htok HNS]
       · iframe; iframe #
         iExactEq Hat; rw [members_getD d i m hm, Hcls.1]
       iexact HΦ
