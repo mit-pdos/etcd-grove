@@ -47,7 +47,7 @@ theorem leaseList.wp_proof
     (wp_ErrAny : context.ErrAny.spec (GF := GF) (hG := hG))
     (wp_Leases_dist : Client_LeaseLeases_dist.spec (GF := GF) (hG := hG)) :
     leaseList.spec (GF := GF) (hG := hG) := by
-  intro π cl ep V Γ mid hAs
+  intro π cl ep V Γ mid hAs hauth
   wp_start as ⟨Hlt, #Hmc⟩
   ihave #Pctx : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
   · iPkgInit
@@ -63,7 +63,7 @@ theorem leaseList.wp_proof
   wp_apply (client.wp_WithTimeout_bg hWT wp_ErrAny hAs _) $$ []
     as %ctx %cd %cancel ⟨#Hcancel, #Hctx, #Hce, -⟩
   (try wp_auto)
-  wp_apply (wp_Leases_dist cl lp ep V Γ mid ctx cd) $$ [$Hlt] as %resp %err ⟨Hlt, Hres⟩
+  wp_apply (wp_Leases_dist cl lp ep V Γ mid ctx cd hauth) $$ [$Hlt] as %resp %err ⟨Hlt, Hres⟩
   · iframe #
   (try wp_auto)
   wp_apply Hcancel

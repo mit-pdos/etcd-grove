@@ -43,6 +43,8 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 abbrev leaseList.spec : Prop :=
   ∀ [π : NetProtoGS] (cl : Loc) (ep : GoString) (V : WEnv GF) (Γ : DistView) (mid : w64),
   errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty →
+  -- (#84 part 2, group L, 2026-12-04) an auth-off view (the lease calls' theorems need it)
+  Γ.auth = false →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client ∗
       levelTok 0 ∗ memberCli cl ep V Γ mid }}
     (App (Val (@! client.leaseList)) (Val #cl))

@@ -309,8 +309,8 @@ theorem MainReady.wp_proof
       iunfold readySpec at Hready
       wp_apply Hready
       icases (threadTok_level0 (GF := GF)).1 $$ Htok with ⟨Hlt, -⟩
-      icases Hsh with ⟨%Γ, -, Hlm⟩
-      wp_apply (hLR Γ eps epsL hV htb hAs) $$ [Hlt Hlm] as %r -
+      icases Hsh with ⟨%Γ, %HΓ, Hlm⟩
+      wp_apply (hLR Γ eps epsL hV htb hAs HΓ.1) $$ [Hlt Hlm] as %r -
       · iframe #; iframe
       iapply HΦ; ipureintro; trivial
     · wp_func_call; wp_call; wp_auto

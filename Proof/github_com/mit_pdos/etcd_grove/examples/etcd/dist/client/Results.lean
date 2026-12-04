@@ -82,9 +82,9 @@ theorem wp_RunLeaseRead [HasExt reflectExt] : RunLeaseRead.spec (GF := GF) (hG :
   RunLeaseRead.wp_proof
     (leaseReadCheck.wp_proof wp_newClientDist
       (leaseList.wp_proof context.wp_Background context.WithTimeoutBackground.wp_proof context.wp_ErrAny
-        view.Client_LeaseLeases_dist.wp_proof)
+        (view.Client_LeaseLeases_dist.wp_proof client.v3.lessor.wp_Leases))
       context.wp_Background context.WithTimeoutBackground.wp_proof context.wp_ErrAny
-      view.Client_LeaseTimeToLive_dist.wp_proof Client.Close.wp_proof)
+      (view.Client_LeaseTimeToLive_dist.wp_proof client.v3.lessor.wp_TimeToLive) Client.Close.wp_proof)
     checked.wp_proof ended.wp_proof
 
 /-- **`RunLeaseCatchup`, linked** (lease mode `mono`), at `Lease_Grant_dist` and `Lease_LeasesGranted_dist`. -/

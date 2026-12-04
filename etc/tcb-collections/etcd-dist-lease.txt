@@ -13,8 +13,6 @@ axiom Client.Close.wp_proof
 axiom WithRequireLeader.wp_proof
 axiom endpoint.RequiresCredentials.wp_proof
 axiom etcd_dist.etcdSvcRest
-axiom etcd_dist.view.Client_LeaseLeases_dist.wp_proof
-axiom etcd_dist.view.Client_LeaseTimeToLive_dist.wp_proof
 axiom grpc.ClientConn.Invoke.wp_proof
 axiom grpc.WithKeepaliveParams.wp_proof
 axiom pbAuthenticateRequestT_reg
@@ -23,6 +21,8 @@ axiom pbLeaseGrantRequestT_reg
 axiom pbLeaseGrantResponseT_reg
 axiom pbLeaseLeasesRequestT_reg
 axiom pbLeaseLeasesResponseT_reg
+axiom pbLeaseTimeToLiveRequestT_reg
+axiom pbLeaseTimeToLiveResponseT_reg
 axiom promSrvMetrics
 axiom proto.EqualStatus.wp_proof
 axiom rand.Float64.wp_proof

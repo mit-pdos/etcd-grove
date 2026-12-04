@@ -87,10 +87,6 @@ mention etcd_dist.authd.Txn_CommitOn_dist.wp_proof etcdSvc
 mention etcd_dist.authd.Txn_CommitOn_dist.wp_proof srvRaftLogInv
 mention etcd_dist.authd.WatchOn_dist.wp_proof etcdSvc
 mention etcd_dist.authd.WatchOn_dist.wp_proof srvRaftLogInv
-mention etcd_dist.view.Client_LeaseLeases_dist.wp_proof etcdSvc
-mention etcd_dist.view.Client_LeaseLeases_dist.wp_proof srvRaftLogInv
-mention etcd_dist.view.Client_LeaseTimeToLive_dist.wp_proof etcdSvc
-mention etcd_dist.view.Client_LeaseTimeToLive_dist.wp_proof srvRaftLogInv
 missing EtcdServer.Process.wp_proof
 missing EtcdServer.Put.wp_proof
 missing EtcdServer.Range.wp_proof
