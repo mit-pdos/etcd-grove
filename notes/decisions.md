@@ -44377,3 +44377,83 @@ generated (`TYPES_ETCD`). Built on batch B's gated head (`4923ef556f`), then `or
   `Event`). None is blocked by the recursion question.
 - **cachedsize allow-list**: batch A's flat argument for both types (no message field; `Compare`'s members are read
   through their wrappers' fields, no cache).
+
+## Mutually recursive functions: one proof module per recursive group (2026-12-03 · #37 S4.3 batch E · branch `pb37-s43e/2026-12-03`, helper pb37-h-s43e; coordinator-E approved option (a), #37 7395305331)
+
+**The problem** (batch C's stop, the entry above): the layout gives each Go function one proof module
+(`Proof/<pkg>/<F>.lean`, `<F>.wp_proof` taking its callees' specs as hypotheses) and a `Link` applies each
+proof to its callees' results. Functions that call each other cannot be linked that way: the generated
+`RequestOp.PbModelSize` calls `TxnRequest.PbModelSize` on its `request_txn` member, which calls
+`RequestOp.PbModelSize` on each element of `success`/`failure`, so each proof would take the other's spec
+and the `Link` would be circular. A self-recursive function (raft's `Message.PbModelSize`) is no problem:
+its proof proves its own triple by induction on the content inside one `wp_proof`.
+
+**Decision (option (a) of batch C's entry):** a mutually recursive group is proved in **one** module, by
+induction (on the content, or the decoder's depth) of the members' triples together, and that module
+declares the `wp_proof` of every member, each taking the group's callees outside the group (a joint lemma
+the members project from is `private`). Every member keeps its own spec file (`Spec/<pkg>/<F>.lean`, one
+`<F>.spec`); the group's proof module is its first member's proof file, and the other members have none.
+The groups are listed, one per line, in `etc/recursive-groups.txt` (`<group's proof file>: <other
+members>`), and this is the only exception to "a proof file proves its one function" the tools accept:
+
+- `etc/recursive_groups.py --check` (in `etc/gates.sh`'s api section; reads the sources only): every listed
+  group's proof file and every member's spec file exist, no member but the first has a proof file, and the
+  group's proof file declares, as public theorems `….wp_proof`, exactly its members';
+- `etc/gen-interface.py --layout`: a listed group's proof module must expose every member's `wp_proof`
+  (and no other name); any other proof module still exposes only its own;
+- `etc/gen-link.py`: a member's proof module (its import, and the file it reads for premises) is its
+  group's (`proof_module`, `proof_path`), so each member's result is `<T>.wp_<M> := <T>.<M>.wp_proof
+  <callees>` as for any function, its callees outside the group.
+
+*Rejected*: (b) depth-indexed specs (`spec_n`, each proof taking the other's `spec_n` for `spec_(n+1)`,
+the linking module closing `∀ n`): no layout exception, but specs a client instantiates at a bound. *Not
+taken, recorded for later*: the Löb pattern of raft's `Message.PbModelDecode`/`PbModelDecodeField`
+(this file, "Mutual recursion by Löb": one member's proof inlines the other's body, a core lemma in a defs
+module taking the first's triple as a persistent Iris proposition, so the other's `wp_proof` takes the
+first's spec and the `Link` stays acyclic). It needs no exception either, but duplicates each body's proof
+into a core lemma per member; for a group of two types and five methods the joint proof is the shorter.
+
+## The protobuf boundary's stage S4.3 batch E: `RequestOp` and `TxnRequest`, the first mutually recursive types (2026-12-03 · #37 S4.3 · branch `pb37-s43e/2026-12-03`, helpers pb37-h-s43e and pb37-h-s43e2)
+
+Continues batch C ("the mutual recursion stopped at a design question") under the layout exception above.
+`PbCodecOk` and `PbOwnedOk` proved and closed at `RequestOp` (`pbReqOpC`, `pbReqOpO`) and `TxnRequest`
+(`pbTxnReqC`, `pbTxnReqO`) in `PbTxnRequestCodecOkLinked.lean` (`#print axioms`: Lean's only). Nothing registered,
+nothing of grpc's touched; no axiom, `sorry`, opaque, `TrustedCode` or premise added;
+`PbCodecOk`/`PbModelC`/`PbOwned`/`PbOwnedOk` unchanged.
+
+- **The content** (`PbTxnRequestWire.lean`): one mutual nested inductive (`ReqOpN TxnReqC`, `TxnReqC` with
+  `List` children); size, encoding, levels by structural recursion. **The decoder is depth-indexed**
+  (`reqOpDecodeD d`, `txnReqDecodeD d`: `none` at depth 0, as the generated `PbModelDecode`; a nested message at
+  `d - 1`), so Go's recursion limit is modelled: `proto.Unmarshal` is the decoder at 10000, and the round trip
+  holds for a content nested within it (`reqOpDecodeC_enc`'s `reqOpDepth c ≤ pbRecursionLimit`). That is the
+  model's `marshals` (`pbReqOpM`, `pbTxnReqM`): Go's `Marshal` writes a deeper message, which `Unmarshal` refuses,
+  so the round-trip contracts claim nothing of it (`PbCodecOk`'s append and unmarshal clauses already take
+  `marshals`; the earlier types' `marshals` were `True` or UTF-8 validity).
+- **The objects** (`PbTxnRequest.lean`, `PbTxnRequestOwn.lean`): mutually recursive predicates by structural
+  recursion (frozen `reqOpRoC`/`txnReqRoC`, carrier views, witnesses `reqOpFresh`/`txnReqFresh`, decoding state
+  `reqOpDecSt`/`txnReqDecSt`), each list-valued one (`reqOpsRoC`, `reqOpsFresh`, `reqOpsDecSt`) a recursive
+  function with `_to`/`_of` lemmas to the `[∗list]` the proofs use (a `[∗list]` inside the mutual definition is
+  not structural). The oneof's member while decoded (`reqOpUDec`) is the interface nil or a non-nil wrapper owned
+  whole, decoded in place when the record is of the same member, else into a new wrapper and an empty message that
+  the generated `PbModelDecodeField` installs only once decoded. A decode ends with every sub-message frozen
+  (`reqOpDecSt_freezeRo`, recursively: `pbMsg_alloc` at every level), the owned object holding frozen
+  sub-messages (s4-design amendment 1). Trees: `RequestOp`'s oneof unset (as `Compare`'s), `TxnRequest`'s lists
+  of pointers to their elements' trees.
+- **The proofs, one module per recursive group** (`etc/recursive-groups.txt`): `RequestOp__PbModelSize` (both
+  `PbModelSize`s), `RequestOp__PbModelAppend`, `RequestOp__PbModelMergeFrom` by induction on the content's (the
+  source's) size: a private `*_joint : ∀ N, (∀ c, size c < N → triple c) ∧ (∀ t, size t < N → triple t)`, each
+  level's step proved as a one-function proof over the other type's triple below `N` (`reqOpSize_step`,
+  `txnReqSize_step`, ...), a sub-message's size being below its parent's; `RequestOp__PbModelDecode` (both
+  `PbModelDecode`s and both `PbModelDecodeField`s) by induction on the depth: the fields at `d + 1` over the
+  decoders at `d`, the decoders at `d + 1` over the fields at `d + 1`, the decoders at 0 failing at once. The
+  owned size variants (`wp_proofOwned`) call the frozen group's specs (a frozen member or element), so they are not
+  recursive; they sit in the group's module (`etc/recursive_groups.py` checks only `….wp_proof`s). Shared
+  bookkeeping (a sub-message's witness out of its parent's, new empty messages, the member's intro/elim) is the
+  defs module `PbTxnRequestFresh.lean`, as the import tiers require.
+- **Cost**: about 6,000 lines with the previous helper's wire and object files; the method proofs were generated
+  from batch A-C's files by scratch scripts (`/shared/tmp/zeldovich-proving-3/pb37/pb37-h-s43e2/gen/`, not checked
+  in). Each group checks in under a minute.
+- **Left**: `ResponseOp`/`TxnResponse` (their leaf responses' `PbModelDecode` specs require depth ≥ 2 and are to
+  be generalised to every depth first), then the watch types.
+- **The size-cache argument** (`etc/cachedsize-allow.txt`): DeleteRangeResponse's nested argument, by induction on
+  the content; the proof files' abbreviations restate the specs at one content.
