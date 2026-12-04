@@ -106,7 +106,6 @@ public import Proof.google_golang_org.grpc.GenericClientStream__CloseSend
 public import Proof.google_golang_org.grpc.GenericClientStream__Context
 public import Proof.google_golang_org.grpc.GenericClientStream__Recv
 public import Proof.google_golang_org.grpc.GenericClientStream__Send
-public import Proof.google_golang_org.grpc.NewClient
 public import Proof.google_golang_org.grpc.Peer
 public import Proof.google_golang_org.grpc.StaticMethod
 public import Proof.google_golang_org.grpc.WithKeepaliveParams
@@ -263,6 +262,7 @@ public import Proof.go_uber_org.zap.zapcore.CheckedEntry__Write
 public import Perennial.Proof.math.Link
 public import Perennial.Proof.context.Link
 public import Perennial.Proof.sync.atomic.Link
+public import Proof.google_golang_org.grpc.NewClientLinked
 
 @[expose] public section
 
@@ -668,10 +668,6 @@ theorem v3.wp_authority :
     EtcdGrove.authority.spec (GF := GF) (hG := hG) :=
   EtcdGrove.authority.wp_proof strings.wp_SplitN
 
-theorem grpc.wp_NewClient :
-    EtcdGrove.grpc.NewClient.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.grpc.NewClient.wp_proof
-
 theorem credentials.perRPCCredential.wp_GetRequestMetadata :
     EtcdGrove.credentials.perRPCCredential.GetRequestMetadata.spec (GF := GF) (hG := hG) :=
   EtcdGrove.credentials.perRPCCredential.GetRequestMetadata.wp_proof
@@ -690,7 +686,7 @@ theorem grpc.wp_WithPerRPCCredentials :
 
 theorem v3.Client.wp_dial [HasExt reflectExt] :
     EtcdGrove.Client.dial.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.Client.dial.wp_proof v3.Client.wp_dialSetupOpts v3.wp_authority grpc.wp_NewClient fmt.wp_SprintfArgs credentials.perRPCCredentialBundle.wp_PerRPCCredentials grpc.wp_WithPerRPCCredentials
+  EtcdGrove.Client.dial.wp_proof v3.Client.wp_dialSetupOpts v3.wp_authority EtcdGrove.grpc.wp_NewClient fmt.wp_SprintfArgs credentials.perRPCCredentialBundle.wp_PerRPCCredentials grpc.wp_WithPerRPCCredentials
 
 theorem grpc.wp_WithResolvers :
     EtcdGrove.grpc.WithResolvers.spec (GF := GF) (hG := hG) :=

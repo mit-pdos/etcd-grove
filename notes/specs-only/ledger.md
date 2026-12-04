@@ -129,8 +129,11 @@ One entry per defect, newest first, in this format:
   `Client.dial`, grpcdriver's client and QuePaxa's (no `.defaultScheme` descriptor). The spec of
   `initParsedTargetAndResolverBuilder` (new, `Spec/google_golang_org/grpc/ClientConn__initParsedTargetAndResolverBuilder.lean`)
   already takes `grpcSchemeOk d.defaultScheme'` in its resolver arm.
-- **Decision.** Pending (helper nc, branch `grpc-registry/2026-12-03`; not applied: the brief kept `NewClient`'s spec
-  text unchanged).
+- **Decision.** Applied as proposed: grpc lead under the standing rule, #81 7392126015 (helper nc2, branch
+  `grpc-newclient/2026-12-03`). `grpcSchemeOk` is `InvDial.lean`'s (a non-empty lower-case RFC 3986 scheme), which
+  `initParsedTargetAndResolverBuilder`'s spec already takes; every caller discharges it (`DialContext`: the prefix's
+  `"passthrough"`, `grpcSchemeOk_passthrough`; `clientv3`'s `Client.dial` and grpcdriver's client: no
+  `.defaultScheme` descriptor).
 
 ## 2026-12-03: `grpcInit` does not say what grpc's `logger` holds, which `NewClient` reads (#81, helper nc of the grpc lead)
 
