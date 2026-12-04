@@ -221,6 +221,7 @@ post claims something the extra outcomes break; each row says why.
 | `modelChoose` | `model_clientconn.go:318` (a fail-fast pick fails: `Unavailable`, `"connection error: desc = \"transport: Error while dialing\""`) | any fail-fast attempt | in TRANSIENT_FAILURE only, with the last dial error's text appended | `grpcInvokerOk`'s error arm: the text is no handler's or refusal's (grpc-go's longer text neither) | wider; **justified** |
 | `modelChooseAddr` | `model_clientconn.go:322` (the address an attempt dials) | any reported address | round_robin over READY subchannels of the reported addresses | the attempt goes to one of `addrs` (`isGrpcRpcs addrs`, `grpcResolverAt`'s addresses within `addrs`) | wider; **justified** |
 | `modelNoteDial` | `model_clientconn.go` (`getTransportConn`) | a no-op | (Go only: round-robin health) | none | no behavior |
+| `modelChoose` | `model_clientconn.go:135` (`eagerDial`, 2026-12-04, #81's F1: dial a reported address again) | again or stop, any number of times while the wrapper is open | pick_first reconnects its subchannel after a failure (backoff) and after an idle transition (endpointsharding's `ExitIdle`), until the subchannel is shut down (idleness, `Close`, an update without the address) | none: the eager goroutine's result is dropped; each dial needs the address's protocol to admit the client preface (`ccDialOk`) | wider; **justified** (each extra connection is a preface and a close, which the network may also cut) |
 
 No other trusted body of the model is wider than its Go comment after M1.
 

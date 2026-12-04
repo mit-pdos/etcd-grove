@@ -231,8 +231,8 @@ class MapSpecs [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
 quepaxa-plain plan §8 step 5): not a premise, built in the top-level proof from their linked proofs
 and trust-boundary axioms (`ClientConn.Invoke`, `Server.Serve`, `NewClient`'s and `exitIdleMode`'s
 under `Dial`). -/
-class GrpcSpecs [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
-    (GF : BundledGFunctors) [hG : HeapGS HasLC.hasLC GF] [go.Semantics]
+class GrpcSpecs [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext] [HasExt netExt]
+    (GF : BundledGFunctors) [hG : HeapGS HasLC.hasLC GF] [go.Semantics] [Net.NetProtoGS]
     [google_golang_org.grpc.peer.Assumptions] : Prop where
   Invoke : EtcdGrove.grpc.ClientConn.Invoke.spec (GF := GF) (hG := hG)
   Dial : EtcdGrove.grpc.Dial.spec (GF := GF) (hG := hG)
