@@ -129,7 +129,8 @@ theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
       iunfold walNoSaveF
       ileft
       iexists wi, some wd
-      iframe Hwd
+      isplitl [Hwd]
+      · iunfold WalFs.walDiskAtI at Hwd; iexact Hwd
       ipureintro
       intro d hd
       cases hd
