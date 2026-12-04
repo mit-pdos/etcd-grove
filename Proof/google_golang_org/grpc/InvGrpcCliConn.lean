@@ -492,6 +492,164 @@ theorem status.wp_Status_Err_ro [google_golang_org.grpc.internal.status.Assumpti
   iframe s Hs
   ipureintro; rfl
 
+/-- **The bytes `Write` writes**: the data frame of the message, if any, then the close frame if `last`. -/
+def cliWriteBytes (o : Option (List w8)) (last : Bool) : List w8 :=
+  (match o with | some bs => dataFrame bs | none => []) ++ (if last then closeFrame else [])
+
+/-- The data frames `Write` writes: one per message. -/
+def cliWriteCount (o : Option (List w8)) : Nat :=
+  match o with | some _ => 1 | none => 0
+
+/-- **The facts of what `Write` writes** (persistent): the message's request at the position `up`, and,
+with `last`, the up queue closed after the requests sent. -/
+def cliWriteFacts (κ : CallNames) (ent : GrpcSvcEntry GF) (up : Nat)
+    (o : Option (List w8 × ent.wq.M)) (last : Bool) (L : List ent.wq.M) : IProp GF :=
+  iprop((match o with
+      | some (bs, m) => ⌜bs.length < 2 ^ 32 ∧ protoEncodes ent.wq.ty (ent.wq.tree m) bs⌝ ∗
+          upAt (Req := ProtoWire.msg (GF := GF) ent.wq) κ.s up m
+      | none => True) ∗
+    (if last then upClosed (Req := ProtoWire.msg (GF := GF) ent.wq) κ.s L ∗
+        upLb (Req := ProtoWire.msg (GF := GF) ent.wq) κ.s L ∗
+        ⌜L.length = up + cliWriteCount (o.map Prod.fst)⌝
+     else True))
+
+instance cliWriteFacts_persistent κ ent up o last L :
+    Persistent (cliWriteFacts (GF := GF) κ ent up o last L) := by
+  unfold cliWriteFacts
+  cases o with
+  | none => cases last <;> simp only [Bool.false_eq_true, ↓reduceIte] <;> infer_instance
+  | some p => cases last <;> simp only [Bool.false_eq_true, ↓reduceIte] <;> infer_instance
+
+/-- What the client wrote, after a `Write`'s bytes with their facts. -/
+theorem cliSent_write (Svc : GrpcSvc GF) (cn : Nat) (fs : List (GoString × GoString)) (κ : CallNames)
+    (ent : GrpcSvcEntry GF) (W : List w8) (up : Nat) (o : Option (List w8 × ent.wq.M)) (last : Bool)
+    (L : List ent.wq.M) :
+    cliSent Svc cn fs κ ent W up false ∗ cliWriteFacts κ ent up o last L ⊢
+      cliSent Svc cn fs κ ent (W ++ cliWriteBytes (o.map Prod.fst) last)
+        (up + cliWriteCount (o.map Prod.fst)) last := by
+  unfold cliWriteFacts
+  iintro ⟨#Hs, Ho, Hl⟩
+  -- the data frame
+  ihave #Hs1 : cliSent Svc cn fs κ ent (W ++ (match o.map Prod.fst with | some bs => dataFrame bs | none => []))
+      (up + cliWriteCount (o.map Prod.fst)) false $$ [Ho]
+  · cases o with
+    | none => simp only [Option.map_none, cliWriteCount, List.append_nil, Nat.add_zero]; iexact Hs
+    | some p =>
+      obtain ⟨bs, m⟩ := p
+      icases Ho with ⟨%h, #Hm⟩
+      simp only [Option.map_some, cliWriteCount]
+      iapply cliSent_data Svc cn fs κ ent W up bs m h.1 h.2
+      iframe Hs Hm
+  cases last with
+  | false =>
+    simp only [cliWriteBytes, Bool.false_eq_true, ↓reduceIte, List.append_nil]
+    iexact Hs1
+  | true =>
+    simp only [cliWriteBytes, ↓reduceIte]
+    icases Hl with ⟨#H1, #H2, %hL⟩
+    rw [← List.append_assoc]
+    iapply cliSent_close Svc cn fs κ ent _ _ L hL
+    iframe Hs1 H1 H2
+
+/-- `cliSent_P` with nothing after. -/
+theorem cliSent_P0 (Svc : GrpcSvc GF) (cn : Nat) (fs : List (GoString × GoString)) (κ : CallNames)
+    (ent : GrpcSvcEntry GF) (W : List w8) (up : Nat) (cw : Bool) :
+    cliSent Svc cn fs κ ent W up cw ⊢ grpcCliP Svc cn W := by
+  iintro #H
+  ihave #HP := cliSent_P Svc cn fs κ ent W up cw [] (.inl rfl) $$ H
+  rw [List.append_nil]
+  iexact HP
+
+/-- **`Write`'s step under `s.wmu`**: from the lock's contents (the head written, `γ.hd` at `true`), the
+send side's halves (`γ.up` at `up`, `γ.cw` at `false`) and the facts of what it writes: both halves
+moved on, the accessor the `Write` takes (`write_acc` in the head's arm, `write_acc_closed` at a closed
+end), and the way back to the lock invariant, after a `Write` that wrote it all or once the end is
+closed. -/
+theorem cliWire_write_acc (Svc : GrpcSvc GF) (Pc : Proto GF) (cn : Nat)
+    (fs : List (GoString × GoString)) (κ : CallNames) (ent : GrpcSvcEntry GF) (γ : CliConnNames)
+    (W : List w8) (upL : Nat) (cwL : Bool) (up : Nat) (o : Option (List w8 × ent.wq.M)) (last : Bool)
+    (L : List ent.wq.M) :
+    dghostVar γ.hd DFrac.discard true ∗ cliWriteFacts κ ent up o last L ∗
+      dghostVar γ.up (DFrac.own (1 : Qp).half) upL ∗ dghostVar γ.cw (DFrac.own (1 : Qp).half) cwL ∗
+      dghostVar γ.up (DFrac.own (1 : Qp).half) up ∗ dghostVar γ.cw (DFrac.own (1 : Qp).half) false ∗
+      ((⌜W = clientPrefaceBytes⌝ ∗ dghostVar γ.hd (DFrac.own 1) false) ∨
+       (⌜Pc = grpcCliP Svc⌝ ∗ dghostVar γ.hd DFrac.discard true ∗ cliSent Svc cn fs κ ent W upL cwL) ∨
+       endClosedLb (Gg := hG.goose_globalGS) cn false) ⊢
+    |={⊤}=> dghostVar γ.up (DFrac.own (1 : Qp).half) (up + cliWriteCount (o.map Prod.fst)) ∗
+      dghostVar γ.cw (DFrac.own (1 : Qp).half) last ∗
+      (□ (∀ (w rs : List w8), ⌜w ++ rs = cliWriteBytes (o.map Prod.fst) last⌝ -∗
+          writeP (Gg := hG.goose_globalGS) cn false Pc W w none -∗
+        |={⊤,∅}=> ∃ st0 d, netEnd (extGlobalGS netExt (G := hG.goose_globalGS)) cn false st0 ∗
+          netDir (extGlobalGS netExt (G := hG.goose_globalGS)) cn false d ∗
+          ∀ k res d', ⌜WriteOutcome st0 d rs k res d'⌝ -∗
+            netEnd (extGlobalGS netExt (G := hG.goose_globalGS)) cn false st0 -∗
+            netDir (extGlobalGS netExt (G := hG.goose_globalGS)) cn false d' ={∅,⊤}=∗
+              writeP (Gg := hG.goose_globalGS) cn false Pc W (w ++ rs.take k) res)) ∗
+      (∀ (w : List w8) (res : Option NetErr), writeP (Gg := hG.goose_globalGS) cn false Pc W w res -∗
+        ⌜res = none → w = cliWriteBytes (o.map Prod.fst) last⌝ -∗
+        ((⌜res = none⌝ -∗ cliWireLk Svc Pc cn fs κ ent γ) ∧
+          (endClosedLb (Gg := hG.goose_globalGS) cn false -∗ cliWireLk Svc Pc cn fs κ ent γ))) := by
+  iintro ⟨#Hhd, #HF, HuL, HcL, Hu, Hc, Harm⟩
+  icombine HuL Hu gives %hu
+  obtain ⟨-, hu⟩ := hu
+  icombine HcL Hc gives %hc
+  obtain ⟨-, hc⟩ := hc
+  subst hu hc
+  ihave Hu2 := dghostVar_update_halves (upL + cliWriteCount (o.map Prod.fst)) γ.up upL upL $$ HuL Hu
+  imod Hu2 with ⟨HuL, Hu⟩
+  ihave Hc2 := dghostVar_update_halves last γ.cw false false $$ HcL Hc
+  imod Hc2 with ⟨HcL, Hc⟩
+  imodintro
+  iframe Hu Hc
+  icases Harm with (⟨-, Hpre⟩ | ⟨%hP, -, #Hs⟩ | #Hcl)
+  · icombine Hhd Hpre gives %h
+    obtain ⟨-, h⟩ := h
+    cases h
+  · subst hP
+    ihave #Hs' := cliSent_write Svc cn fs κ ent W upL o last L $$ [Hs HF]
+    · iframe Hs HF
+    ihave #HP := cliSent_P0 Svc cn fs κ ent _ _ _ $$ Hs'
+    isplitr
+    · iapply write_acc (Gg := hG.goose_globalGS) cn false (grpcCliP Svc) W _ $$ HP
+    · iintro %w %res Hwp %hres
+      isplit
+      · iintro %hr
+        have := hres hr
+        subst this
+        unfold writeP cliWireLk
+        iexists W ++ cliWriteBytes (o.map Prod.fst) last, upL + cliWriteCount (o.map Prod.fst), last
+        iframe Hwp HuL HcL
+        iright; ileft
+        isplitr
+        · ipureintro; rfl
+        iframe Hhd Hs'
+      · iintro #Hc
+        unfold writeP cliWireLk
+        iexists W ++ w, upL + cliWriteCount (o.map Prod.fst), last
+        iframe Hwp HuL HcL
+        iright; iright; iexact Hc
+  · isplitr
+    · iapply write_acc_closed (Gg := hG.goose_globalGS) cn false Pc W _ $$ Hcl
+    · iintro %w %res Hwp %_
+      isplit
+      · iintro -
+        unfold writeP cliWireLk
+        iexists W ++ w, upL + cliWriteCount (o.map Prod.fst), last
+        iframe Hwp HuL HcL
+        iright; iright; iexact Hcl
+      · iintro -
+        unfold writeP cliWireLk
+        iexists W ++ w, upL + cliWriteCount (o.map Prod.fst), last
+        iframe Hwp HuL HcL
+        iright; iright; iexact Hcl
+
+/-- A slice's contents, restated (`Write`'s bytes as `cliWriteBytes`). -/
+theorem cl_ownSlice_restate (sl : GoSlice) (l1 l2 : List w8) :
+    (sl ↦* l1 : IProp GF) ⊢ ⌜l1 = l2⌝ -∗ sl ↦* l2 := by
+  iintro H %h
+  subst h
+  iexact H
+
 end wire
 
 /-- **The state after `closeStream`** (from `σ`, not done): done, the status `st`, the trailer `trl`
