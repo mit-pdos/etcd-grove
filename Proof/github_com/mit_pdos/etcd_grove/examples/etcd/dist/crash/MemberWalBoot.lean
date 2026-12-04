@@ -14,6 +14,7 @@ module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.MemberCrash
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.BootCrash
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.WalNoSaveCrash
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.DataLeftCrash
 
 @[expose] public section
 
@@ -152,6 +153,57 @@ theorem memberWal_crashLeft (L L' : GooseLocalGS GF) (h : WalH GF) (blank : Bool
   iexists W', D'
   iframe Hleft Hjr Hall Hsh Hab Hperms Hrest
   ipureintro; exact hfs
+
+variable [go.BasicIntoValInj] in
+/-- (B4 S22, 2026-12-04) **The data directory at a first start's crash, in `wal.bootResLeftD0`'s form**: from the
+slot's data row before the backend's move (`dataKeepF h dd blank false`), the old generation's shared mode and what
+`memberWal_crashLeft` gives back at the new generation `W'` (the shared modes and `osInv` at `L'`, the call
+permissions of every root but the WAL area's, the claims on the directories given back, the crash rest with the WAL
+area's files `D'` taken, the files `D` before taken under the area too): the data directory's area in the settled
+form (`dataAreaLeftA0`, at the same `blank` as the WAL's row), the other roots' permissions, and the crash rest with
+the data directory's files taken. -/
+theorem memberData_crashLeft (L L' : GooseLocalGS GF) (h : WalH GF) (W' : WalFs.WalGS GF) (dd : GoString)
+    (blank : Bool) (Q : Fs.OsState → Fs.OsState → Prop) (V' : Fs.Hist) (D' D : List Fs.Ino) (E : CoPset)
+    (hE' : ↑Fs.osShN ⊆ E) (hr : (h.r, h.jr) ∈ h.R)
+    (hfs : Fs.TreeWf h.R V'.now ∧ V'.2 = [] ∧ ∀ i ∈ D' ++ D, WalFs.InAreaDir V'.now h.jr i) :
+    letI := h.ext; letI := h.semOk; letI := h.has;
+    ⊢ dataKeepF (hG := ⟨G, etcd_dist.atCtx L⟩) h dd blank false -∗
+      Fs.osSharedInv (L := etcd_dist.atCtx L) h.R -∗
+      Fs.osInv (L := etcd_dist.atCtx L') -∗ Fs.osSharedInv (L := etcd_dist.atCtx L') h.R -∗
+      Fs.osAboveInv (L := etcd_dist.atCtx L') -∗
+      ([∗map] r' ↦ _u ∈ GMap.delete h.r (GMap.delete [] (Fs.permMap h.R)),
+        Fs.osCallPerm (L := etcd_dist.atCtx L') r' 1) -∗
+      ([∗list] j ∈ WalFs.bootRest V'.now h.jr,
+        Fs.osNames (L := etcd_dist.atCtx L') j (.except []) (DFrac.own 1) (Fs.namesOf V' j (.except []))) -∗
+      Fs.crashRest Q (Fs.gooseOsGS (L := etcd_dist.atCtx L)) (Fs.gooseOsGS (L := etcd_dist.atCtx L'))
+        (D' ++ D) true V' ={E}=∗
+      ∃ D1 : List Fs.Ino,
+        dataAreaLeftA0 (hG := ⟨G, etcd_dist.atCtx L'⟩) { h.toWalA with W := W' } dd blank ∗
+        ([∗map] r' ↦ _u ∈ GMap.delete dd (GMap.delete h.r (GMap.delete [] (Fs.permMap h.R))),
+          Fs.osCallPerm (L := etcd_dist.atCtx L') r' 1) ∗
+        Fs.crashRest Q (Fs.gooseOsGS (L := etcd_dist.atCtx L)) (Fs.gooseOsGS (L := etcd_dist.atCtx L'))
+          (D1 ++ (D' ++ D)) true V' := by
+  letI := h.ext; letI := h.semOk; letI := h.has
+  iintro Hk #Hsi #Hos #Hsh #Hab Hperms Hall Hr
+  iunfold dataKeepF at Hk
+  icases Hk with ⟨%jd, %hd, %ms, %n, %hp, Hd, Hsub, #Hlb, Hdb⟩
+  obtain ⟨hrd, hne, hcl, hlen, hH⟩ := hp
+  imod Fs.osSharedInv_rootsOk (L := etcd_dist.atCtx L') h.R (E := E) hE' $$ Hsh with %hRok
+  have hjne : jd ≠ h.jr := fun e => hne (roots_snd_inj hRok.2.1 hrd (e ▸ hr))
+  have hD2 : ∀ i ∈ D' ++ D, ∀ j b, WalFs.TDesc V'.now jd j → V'.now.entry j b ≠ some (.file i) :=
+    fun i hi j b hdj he => not_inAreaDir_desc hfs.1 hr hrd hjne hdj he (hfs.2.2 i hi)
+  imod dataLeft0_crash (G := G) Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') (D' ++ D) V' h.R h.r dd h.jr jd hd ms
+    n blank E hE' hfs.2.1 hfs.1 hr hrd hjne hH hD2 $$ Hsi Hr Hd Hsub Hlb Hdb Hall with ⟨%D1, Hn, Hl, Hr⟩
+  imod Fs.osPathS_root (L := etcd_dist.atCtx L') h.R dd jd (DFrac.own 1) hrd hE' $$ Hsh with Hp
+  icases permRest_take (etcd_dist.atCtx L') h.R h.r dd jd hRok hrd hne $$ Hperms with ⟨Hc, Hperms⟩
+  imodintro
+  iexists D1
+  iframe Hr Hperms
+  unfold dataAreaLeftA0
+  iexists jd, Fs.namesOf V' jd (.except [])
+  isplitr [Hp Hc Hn Hl]
+  · ipureintro; exact ⟨hrd, hne, hcl, hlen, namesOf_nil_settled V' hfs.2.1 jd _⟩
+  iframe Hos Hsh Hab Hp Hc Hn Hl
 
 end walBoot
 

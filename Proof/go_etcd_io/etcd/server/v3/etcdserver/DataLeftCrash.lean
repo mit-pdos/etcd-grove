@@ -97,6 +97,19 @@ theorem namesOf_except_cur (V : Hist) (j : Ino) (b : GoString) :
   simp only
   rw [restrictN_lookup _ _ _ (by simp [NameSet.Mem]), entsOf_lookup]
 
+/-- Two roots of one directory are one (`RootsOk`'s distinct inodes). -/
+theorem roots_snd_inj {R : List (GoString × Ino)} (h : (R.map (·.2)).Nodup) {a b : GoString} {j : Ino}
+    (ha : (a, j) ∈ R) (hb : (b, j) ∈ R) : a = b := by
+  induction R with
+  | nil => cases ha
+  | cons x R ih =>
+    simp only [List.map_cons, List.nodup_cons] at h
+    rcases List.mem_cons.1 ha with e | ha <;> rcases List.mem_cons.1 hb with e' | hb
+    · rw [← e] at e'; cases e'; rfl
+    · subst e; exact absurd (List.mem_map.2 ⟨_, hb, rfl⟩) h.1
+    · subst e'; exact absurd (List.mem_map.2 ⟨_, ha, rfl⟩) h.1
+    · exact ih h.2 ha hb
+
 end pure
 
 /-! ## Claims as a list -/
@@ -187,7 +200,7 @@ theorem touch_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) 
     unfold touchLeft; iright; iexists i
     isplitr
     · ipureintro; rw [hcur, hi]
-    unfold fileStartO
+    irevert Hf; simp only [fileStartO]; iintro Hf
     iapply WalFs.osFileStart_trFile L' i f
     iexact Hf
 
@@ -199,7 +212,26 @@ theorem dataCl_names (jd : Ino) (hd : NamesH) (ms : DataSub) :
     ∀ c ∈ (dataCl jd hd ms).map (·.1), c.2.1 = .except [] := by
   rcases ms with _ | ⟨jm, hm, _ | ⟨js, hs⟩⟩ <;> simp [dataCl]
 
-variable [go.BasicIntoValInj] [sem : go.Semantics] in
+/-- **Another root's call permission**, out of what the WAL area's crash boot gives back. -/
+theorem permRest_take (L : GooseLocalGS GF) (R : Roots) (r d : GoString) (jd : Ino) (hR : RootsOk R)
+    (hd : (d, jd) ∈ R) (hne : d ≠ r) :
+    ([∗map] r' ↦ _u ∈ GMap.delete r (GMap.delete [] (permMap R)), osCallPerm (L := L) r' 1) ⊢
+      osCallPerm (L := L) (callKey R d) 1 ∗
+        [∗map] r' ↦ _u ∈ GMap.delete d (GMap.delete r (GMap.delete [] (permMap R))), osCallPerm (L := L) r' 1 := by
+  rw [callKey_eq hR hd (.inl rfl)]
+  have hne0 : ([] : GoString) ≠ d := by
+    obtain ⟨cs, hcs, -, hrc⟩ := (hR.2.2 _ hd).1
+    intro h0
+    rw [← h0] at hrc
+    cases cs with
+    | nil => exact hcs rfl
+    | cons c cs => simp [joinPath] at hrc
+  have hl : GMap.delete r (GMap.delete [] (permMap R)) !! d = some () := by
+    rw [GMap.lookup_delete_ne _ (Ne.symm hne), GMap.lookup_delete_ne _ hne0]
+    exact permMap_lookup R d (.inr ⟨jd, hd⟩)
+  exact (BigSepM.bigSepM_delete (Φ := fun r' (_ : Unit) => osCallPerm (L := L) r' 1) hl).1
+
+variable [lctx : GoLocalContext] [go.BasicIntoValInj] [sem : go.Semantics] in
 /-- (B4 S22) **The data directory at a first start's crash**: from the slot's halves of the data directory's claims
 (in `dataLeftH`'s shape at the committed bound `n`), its `db` row before the backend's move, the old generation's
 shared mode, the crash rest (the files `D` taken, none under the data directory) and the new generation's whole claims
