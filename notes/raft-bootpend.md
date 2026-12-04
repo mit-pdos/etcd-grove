@@ -94,3 +94,76 @@ and `node.ApplyConfChange` cannot express a restart part-way through the bootstr
   simple cfg` from `confAt_agree`, which needs `confAt γ v.applied v.membership`: the very disjunct a
   `bootPend` view lacks. They need etcd-grove-03's planned row carrying the view's membership (`simple cfg`
   outside the prefix arm). With that row and `bootPend_ne_full`, they would refute it.
+
+## Item 1 blocked: a step cannot re-prove `BootPend` inside `ghost_stepCDM` (2026-12-04, session c)
+
+`lean` merged (the `json` pin bump; clean, no generated file in conflict). No proof moved in this session. The
+planned route (the tie `g.cfg.cfg = c ∨ BootPend γ g c s` in `ghostRestM`, kept by every step) fails where the
+step updates `ghostRestM`: `ghost_stepCDM` (`StepGhostMode.lean`). To give `BootPend` (hence `BootFol s'`, a
+**physical** follower with an unapplied conf entry) at the new state, it has only:
+- the `StepR` witness on `rOf s g → rOf s' g'`;
+- `RInv` at both ends;
+- `DynHyp`, which is `∀ s'` at every branch (`Hdh : ∀ s', DynHypFor md m s s'`), so it holds no fact of the actual `s'`;
+- `ownRaftGhost` of `s'`. Its `ownLogGhost_boot` gives `γ.reBoot <+: fp ++ s'.log`, but no fact says the boot
+  entries are conf entries: `BootPend` would have to carry `IsConfEnt γ.reBoot[k]` itself.
+
+What it lacks:
+- **The role.** The physical pre-candidate is invisible in `toPState`, and `PreGuard` holds only of `s`. A
+  protocol candidate is refuted by `RInv.cand` (`NoConfIn` against the boot entry at `cidx ≥ base`). A leader is
+  not: `ConfI3` allows a conf entry below `pci`, and the campaign guard sits at an intermediate `StepR` state.
+- **The log.** By induction on `StepR`, "the entry at `cidx < commit` stays" needs `appAccept`'s
+  batch well-formedness (`AppKnow`, `RInv_appAccept`). That is a global fact, not a `StepR` premise, and adding a
+  `StepR` lemma that uses it would change `Protocol/`.
+
+The facts that do give `BootFol s → BootFol s'` are all in **`raft.Step.spec`'s post** (`Spec/.../raft__Step.lean`):
+- `PreCandStep`'s `RoleUp`: a physical follower leaves the role only by `hup`, with `¬ ConfUnapplied`;
+- `AppTrunc`/`LogG`/`SnapStep`: the log;
+- `StepC.commit_mono`.
+
+But the post is assembled per branch, after `ghost_stepCDM` has already produced `ghostRestM` at `s'`. Threading
+a per-site hypothesis into `ghost_step_md*` would touch about 55 call sites (`raft__Step.lean` 26, `Base.lean` 25,
+`VoteWin.lean` 3, the traced branches).
+
+**Proposed route (A): move the tie from `ghostRestM` to `ownRawNode`, as a premise of `raft.Step`.**
+- `ghostRestM`'s dyn case drops `g.cfg.cfg = c`.
+- `GMode.Pre`, `DynHyp` and `DynHypFor` take the struct's configuration `c` and carry `g.cfg.cfg = c ∨ BootFol s`.
+  `StepCD`'s second part already takes exactly this. The edit is mechanical:
+  - `DynHypFor md m` becomes `DynHypFor md c m` (about 15 signatures);
+  - `md.Pre m ents s` becomes `md.Pre c m ents s`;
+  - `ghost_stepCDM` reads the tie from `Hdh` instead of `ghostRestM`.
+- `raft.Step.spec`'s pre states it, through `GMode.Pre`. This is an internal spec, not one of the four posted
+  texts, but its statement changes, so it needs a ledger entry and the coordinator's OK first.
+- `ownRawNode` (item 2, which separates the ghost configuration `gc` from `rs.cfg` anyway) carries
+  `gc.cfg = rs.cfg ∨ BootPend γ …`, with `BootPend` physical. It holds:
+  - a follower;
+  - `applied ≤ capplied < bootLen ≤ committed`;
+  - `snap = none`;
+  - the conf entry at `capplied` in `unappliedEnts`, so that `BootFol s` follows.
+
+  After each `raft.Step` call, `RawNode.Step` and `RawNode.Advance` re-derive it from the post (`RoleUp`, the log
+  facts, `commit_mono`) and, for `MsgStorageApplyResp`, from `Advance`'s new premise
+  (`delivered.length ≤ v.applied`).
+- The other readers of `ghostRestM`'s tie take it from `ownRawNode` instead: `InvRawnode` (5),
+  `RawNodeAtScope` (7), `AdvanceAbsStep` (2), `TracedRawNodeAdvance` (6), `TracedWinGhost` (4),
+  `TracedRaftStepProp` (2), `RawNode__Bootstrap` (1). So does the snapshot update
+  (`StepGhostMode.lean` ~1773, item 4).
+
+Route (B), keeping the tie in `ghostRestM` with a weak form at `s'` (`g'.cfg.cfg = c ∨ BootFol s`, the old state),
+upgraded at `raft.Step`'s top from the post, changes `ownStepGhost` in `stepPost`/`stepPostT`/`snapPost`, which
+every branch passes through. It is no smaller than (A).
+
+**Left to do (supersedes "Next" above):**
+0. Get coordinator-E's decision on route (A): `raft.Step.spec`'s pre gains the tie through `GMode.Pre`. Write the
+   ledger entry first.
+1. Under (A): the `c` parameter of `GMode.Pre`/`DynHyp`/`DynHypFor`; `ghostRestM` without the tie;
+   `ghost_stepCDM` and the snapshot update reading it from `Hdh`.
+2. `ownRawNode` with `gc` and the `BootPend` tie. Re-derive it after `raft.Step` in `RawNode.Step`/`Advance`
+   (`RoleUp`, log facts, the `Advance` gate). Mind "Large contexts" at the ~25 unfold sites.
+3. The proofs of `RestartNode`, `RawNodeStart` (empty membership: `confchange.Restore.spec_empty`), `node.ApplyConfChange`
+   and `node.Advance` at the new texts.
+4. The `MsgSnap`/`applySnap` boot case. A restore ends `BootPend`: `c' = g'.cfg.cfg`.
+5. An empty tracker kept away from quorum use: `BootPend`'s follower clause.
+6. Raft-internal callers, `Link`/`Linked`; the etcd importers that need only `Or.inl`.
+7. The four etcd sites: after `apply-viewrow/2026-12-04` lands on `lean` (etcd-grove-03's row carrying the view's
+   `simple cfg`), move them onto it plus `bootPend_ne_full` (coordinator-E, #50 7411655765).
+8. Regenerate `RaftNoAx`/`KvRaft`, `RaftTla`, the `Link`s and gen-init; then the gates.
