@@ -1439,6 +1439,16 @@ theorem route_of_muxRoute {pats : List GoString} {R : HReq} {pat : GoString}
   · cases h
   · exact h
 
+/-- **The body of the mux's `404`** (#84 O-2, 2026-12-04): `http.NotFound`, which `ServeMux` runs for a path no
+pattern matches, is `Error(w, "404 page not found", 404)`, which writes the message with `fmt.Fprintln`
+(go1.27.3 `net/http/server.go`; `examples/premisefix/httpmux`). -/
+def notFoundBody : GoString := go!"404 page not found\n"
+
+/-- **A body of the mux's `307`** (#84 O-2, 2026-12-04): `http.Redirect` writes a body only for a `GET` (with no
+`Content-Type` set, as the mux's), `"<a href=\"" + htmlEscape(url) + "\">" + StatusText(code) + "</a>.\n"` with
+`fmt.Fprintln`, and nothing otherwise (go1.27.3 `net/http/server.go`; `examples/premisefix/httpmux`). -/
+def muxRedirBody (w : List w8) : Prop := w = [] ∨ go!"<a href=\"" <+: w
+
 /-- **A mux being built** at `m` (exclusive): its registrations so far. -/
 opaque muxOwn (m : Loc) (regs : List (GoString × GoInterface)) : IProp GF
 
@@ -1501,14 +1511,17 @@ for a path not in `ServeMux`'s clean form or the trailing-slash redirect: `muxRo
 own `404`/`307` response, which the protocol must allow (2026-10-23, rafthttp stage 6c: of those two
 statuses only, was of any). (premise-fixes-4, 2026-11-10, the round-2 premise attack's
 `http-mux-redirect-307`: until then `301` and `route`; Go 1.27 redirects with `307`, and runs no
-handler for a redirected path, `examples/premisefix/httpmux`.) -/
+handler for a redirected path, `examples/premisefix/httpmux`.) (#84 O-2, 2026-12-04: the protocol must allow
+them at the bodies Go's mux writes, `notFoundBody` and `muxRedirBody`; until then at every body, which a protocol
+constraining a path's bodies, raft's `/members` clause, cannot meet.) -/
 def mux_handlerOk_spec (H : HttpNet GF) : Prop :=
   ∀ (m : Loc) (regs : List (GoString × GoInterface)) (a : GoString) (Rs : IProp GF),
     ⊢ muxOwn (GF := GF) m regs -∗
       ([∗list] reg ∈ regs, handlerFor H a Rs (regs.map Prod.fst) reg.1 reg.2) -∗
       (□ ∀ (R : HReq) (γk : GName) (w : List w8),
         ⌜muxRoute (regs.map Prod.fst) R = none⌝ → (H.proto a).req R γk -∗
-          (H.proto a).resp R γk (W64 404) w ∗ (H.proto a).resp R γk (W64 307) w) -∗
+          (⌜w = notFoundBody⌝ → (H.proto a).resp R γk (W64 404) w) ∗
+          (⌜muxRedirBody w⌝ → (H.proto a).resp R γk (W64 307) w)) -∗
       ⌜∀ (R : HReq) (loc : GoString), muxRoute (regs.map Prod.fst) R = none →
         (H.proto a).rhdr R [] ∧ (H.proto a).rhdr R (hdrSet [] go!"Location" loc)⌝ -∗
       handlerOk H a Rs (interface.mkOk (go.GoType.PointerType

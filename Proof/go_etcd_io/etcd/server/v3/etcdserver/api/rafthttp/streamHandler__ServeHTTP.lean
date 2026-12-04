@@ -65,7 +65,7 @@ local macro "reply_error" : tactic => `(tactic| (
   · iframe Hw
     simp only [raftHttpNet]
     isplitr
-    · imodintro; iapply raftProto_resp_of <;> decide
+    · imodintro; iapply raftProto_resp_of <;> first | decide | exact Hnm
     isplitr
     · ipureintro; decide
     simp only [http.hdrsReady]
@@ -232,6 +232,7 @@ theorem rafthttp.streamHandler.ServeHTTP.wp_proof
     (hZError : zap.Error.spec (GF := GF) (hG := hG)) :
     rafthttp.streamHandler.ServeHTTP.spec (GF := GF) (hG := hG) := by
   intro Rh a γd Rs h wi r R γk rd Hhost Hpfx
+  have Hnm : R.path ≠ membersPath := streamPfx_ne_members _ Hpfx
   have Hnp : R.path ≠ probingPath := streamPfx_ne_probing _ Hpfx
   iintro #Hpkg #Hh #HR #Hreq Htk Hbody Hw Hhd %hfl HRs
   iunfold streamHandlerOk at Hh
@@ -262,7 +263,7 @@ theorem rafthttp.streamHandler.ServeHTTP.wp_proof
     wp_apply hError (raftHttpNet Rh) _ a R γk $$ [$Hw Hhd] as Hw
     · simp only [raftHttpNet]
       isplitr
-      · imodintro; iapply raftProto_resp_of <;> decide
+      · imodintro; iapply raftProto_resp_of <;> first | decide | exact Hnm
       isplitr
       · ipureintro; decide
       simp only [http.hdrsReady]
@@ -368,7 +369,7 @@ theorem rafthttp.streamHandler.ServeHTTP.wp_proof
       wp_apply hError (raftHttpNet Rh) _ a R γk $$ [$Hw Hhd] as Hw
       · simp only [raftHttpNet]
         isplitr
-        · imodintro; iapply raftProto_resp_of <;> decide
+        · imodintro; iapply raftProto_resp_of <;> first | decide | exact Hnm
         isplitr
         · ipureintro; decide
         simp only [http.hdrsReady]
@@ -384,7 +385,7 @@ theorem rafthttp.streamHandler.ServeHTTP.wp_proof
       wp_apply hError (raftHttpNet Rh) _ a R γk $$ [$Hw Hhd] as Hw
       · simp only [raftHttpNet]
         isplitr
-        · imodintro; iapply raftProto_resp_of <;> decide
+        · imodintro; iapply raftProto_resp_of <;> first | decide | exact Hnm
         isplitr
         · ipureintro; decide
         simp only [http.hdrsReady]

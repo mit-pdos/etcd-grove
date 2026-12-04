@@ -330,6 +330,243 @@ theorem putRespStep_unknown (c : PutRespC) (num wt : Nat) (bs : List w8)
     · exact absurd ((known_putResp num wt).1 hk) h
   simp only [this, Bool.false_eq_true, ite_false]
 
+/-! ## The decoding at a depth (`PbModelDecode(b, depth)` at every depth)
+
+The generated `PbModelDecodeField` decodes a sub-message's bytes by its `PbModelDecode` at `depth - 1`, which fails at
+depth 0 (`ResponseHeader`'s and `KeyValue`'s specs): at depth 1 a sub-message's record fails. `putRespDecodeD d` is
+`PbModelDecode(b, d)` (`none` at 0), `putRespStepD d` `PbModelDecodeField` at `d + 1`; from depth 2 on they are the
+depth-free `putRespDecodeInto`, `putRespStep` (`putRespDecodeD_succ_succ`, `putRespStepD_succ`). -/
+
+/-- **A known record merged at depth `d`** (`PbModelDecodeField` at `d + 1`): a sub-message's record fails at
+`d = 0` (its `PbModelDecode` at depth 0); otherwise `putRespApplyK`. -/
+def putRespApplyKD (d : Nat) (c : PutRespC) (p : Nat × Wire.FVal) : Option PutRespC :=
+  match p with
+  | (1, .len _) | (2, .len _) => if d = 0 then none else putRespApplyK c p
+  | _ => putRespApplyK c p
+
+def putRespFoldD (d : Nat) (oc : Option PutRespC) (ks : List (Nat × Wire.FVal)) : Option PutRespC :=
+  ks.foldl (fun oc p => oc.bind (putRespApplyKD d · p)) oc
+
+/-- **`bs` decoded into a `PutResponse` holding `c`** (merging), its sub-messages at depth `d`. -/
+def putRespDecodeW (d : Nat) (c : PutRespC) (bs : List w8) : Option PutRespC :=
+  (Wire.decode putRespSchema bs).bind fun p =>
+    (putRespFoldD d (some c) p.1).map fun c' => { c' with uf := c.uf ++ p.2 }
+
+/-- **`PbModelDecode(b, d)` of a `PutResponse` holding `c`**: `none` at depth 0 or where it errs. -/
+def putRespDecodeD : Nat → PutRespC → List w8 → Option PutRespC
+  | 0, _, _ => none
+  | d + 1, c, bs => putRespDecodeW d c bs
+
+/-- One record's value (`PutResponse.PbModelDecodeField` at depth `d + 1`). -/
+def putRespStepD (d : Nat) (c : PutRespC) (num wt : Nat) (bs : List w8) : Option (PutRespC × List w8) :=
+  if Wire.known putRespSchema num wt then
+    match Wire.readKnown wt bs with
+    | none => none
+    | some (v, r) => (putRespApplyKD d c (num, v)).map fun c' => (c', r)
+  else
+    (Wire.skipE 10001 num wt bs).map fun r =>
+      ({ c with uf := c.uf ++ Wire.tag num wt ++ bs.take (bs.length - r.length) }, r)
+
+theorem putRespApplyKD_pos {d : Nat} (hd : d ≠ 0) (c : PutRespC) (p : Nat × Wire.FVal) :
+    putRespApplyKD d c p = putRespApplyK c p := by
+  unfold putRespApplyKD
+  split <;> simp [hd]
+
+theorem putRespApplyKD_other (d : Nat) (c : PutRespC) (num : Nat) (v : Wire.FVal)
+    (h : ¬ ((num = 1 ∨ num = 2) ∧ v.wt = 2)) : putRespApplyKD d c (num, v) = putRespApplyK c (num, v) := by
+  unfold putRespApplyKD
+  split <;> simp_all [Wire.FVal.wt]
+
+theorem putRespApplyKD_some {d : Nat} {c c' : PutRespC} {p : Nat × Wire.FVal} (h : putRespApplyKD d c p = some c') :
+    putRespApplyK c p = some c' := by
+  by_cases hd : d = 0
+  · unfold putRespApplyKD at h
+    split at h <;> simp_all
+  · rwa [putRespApplyKD_pos hd] at h
+
+theorem putRespApplyKD_uf {d : Nat} {c c' : PutRespC} {p : Nat × Wire.FVal} (h : putRespApplyKD d c p = some c') :
+    c'.uf = c.uf := putRespApplyK_uf (putRespApplyKD_some h)
+
+theorem putRespApplyKD_setuf (d : Nat) (c : PutRespC) (u : List w8) (p : Nat × Wire.FVal) :
+    putRespApplyKD d { c with uf := u } p = (putRespApplyKD d c p).map fun c' => { c' with uf := u } := by
+  by_cases hd : d = 0
+  · unfold putRespApplyKD
+    split <;> simp_all [putRespApplyK_setuf]
+  · simp only [putRespApplyKD_pos hd]
+    exact putRespApplyK_setuf c u p
+
+theorem putRespFoldD_none (d : Nat) (ks : List (Nat × Wire.FVal)) : putRespFoldD d none ks = none := by
+  induction ks with
+  | nil => rfl
+  | cons p ks ih => simpa [putRespFoldD] using ih
+
+theorem putRespFoldD_setuf (d : Nat) (ks : List (Nat × Wire.FVal)) : ∀ (c : PutRespC) (u : List w8),
+    putRespFoldD d (some { c with uf := u }) ks = (putRespFoldD d (some c) ks).map fun c' => { c' with uf := u } := by
+  induction ks with
+  | nil => intro c u; rfl
+  | cons p ks ih =>
+    intro c u
+    simp only [putRespFoldD, List.foldl_cons, Option.bind_some]
+    rw [putRespApplyKD_setuf]
+    cases h : putRespApplyKD d c p with
+    | none =>
+      have h0 : List.foldl (fun oc p => oc.bind (putRespApplyKD d · p)) none ks = none := putRespFoldD_none d ks
+      simp [h0]
+    | some c1 =>
+      simp only [Option.map_some]
+      have := ih c1 u
+      simp only [putRespFoldD] at this
+      exact this
+
+theorem putRespFoldD_uf (d : Nat) (ks : List (Nat × Wire.FVal)) : ∀ (c c' : PutRespC),
+    putRespFoldD d (some c) ks = some c' → c'.uf = c.uf := by
+  induction ks with
+  | nil => intro c c' h; simp [putRespFoldD] at h; subst h; rfl
+  | cons p ks ih =>
+    intro c c' h
+    simp only [putRespFoldD, List.foldl_cons, Option.bind_some] at h
+    cases h1 : putRespApplyKD d c p with
+    | none =>
+      rw [h1] at h
+      have := putRespFoldD_none d ks
+      simp only [putRespFoldD] at this
+      rw [this] at h; cases h
+    | some c1 =>
+      rw [h1] at h
+      rw [ih c1 c' h, putRespApplyKD_uf h1]
+
+theorem putRespDecodeW_nil (d : Nat) (c : PutRespC) : putRespDecodeW d c [] = some c := by
+  simp [putRespDecodeW, Wire.decode_nil, putRespFoldD]
+
+theorem putRespDecodeW_step (d : Nat) (c : PutRespC) (bs : List w8) (hne : bs ≠ []) :
+    putRespDecodeW d c bs =
+      match Wire.readTag (2 ^ 29) bs with
+      | none => none
+      | some (num, wt, r) =>
+        if wt = 4 then none
+        else
+          match putRespStepD d c num wt r with
+          | none => none
+          | some (c', r') => putRespDecodeW d c' r' := by
+  unfold putRespDecodeW
+  rw [Wire.decode_step _ _ hne]
+  cases ht : Wire.readTag (2 ^ 29) bs with
+  | none => rfl
+  | some t =>
+    obtain ⟨num, wt, r⟩ := t
+    simp only
+    split
+    · rfl
+    unfold putRespStepD
+    split
+    · cases hk : Wire.readKnown wt r with
+      | none => rfl
+      | some q =>
+        obtain ⟨v, r'⟩ := q
+        simp only
+        cases ha : putRespApplyKD d c (num, v) with
+        | none =>
+          simp only [Option.map_none]
+          cases hd : Wire.decode putRespSchema r' with
+          | none => rfl
+          | some p =>
+            simp only [Option.map_some, Option.bind_some, putRespFoldD, List.foldl_cons, ha]
+            have := putRespFoldD_none d p.1
+            simp only [putRespFoldD] at this
+            simp [this]
+        | some c1 =>
+          simp only [Option.map_some]
+          cases hd : Wire.decode putRespSchema r' with
+          | none => rfl
+          | some p =>
+            simp only [Option.map_some, Option.bind_some, putRespFoldD, List.foldl_cons, ha]
+            have hu := putRespApplyKD_uf ha
+            cases hf : List.foldl (fun oc p => oc.bind (putRespApplyKD d · p)) (some c1) p.1 with
+            | none => rfl
+            | some c2 =>
+              simp only [Option.map_some, Option.some.injEq]
+              rw [hu]
+    · cases hk : Wire.skipE 10001 num wt r with
+      | none => rfl
+      | some r' =>
+        simp only [Option.map_some]
+        cases hd : Wire.decode putRespSchema r' with
+        | none => rfl
+        | some p =>
+          simp only [Option.map_some, Option.bind_some]
+          rw [putRespFoldD_setuf d p.1 c (c.uf ++ Wire.tag num wt ++ r.take (r.length - r'.length))]
+          cases hf : putRespFoldD d (some c) p.1 with
+          | none => rfl
+          | some c2 =>
+            simp only [Option.map_some, List.append_assoc]
+
+theorem putRespStepD_drop (d : Nat) {c c' : PutRespC} {num wt : Nat} {bs r : List w8}
+    (h : putRespStepD d c num wt bs = some (c', r)) :
+    r = bs.drop (bs.length - r.length) ∧ r.length ≤ bs.length := by
+  unfold putRespStepD at h
+  split at h
+  · cases hk : Wire.readKnown wt bs with
+    | none => simp [hk] at h
+    | some p =>
+      obtain ⟨v, r'⟩ := p
+      simp only [hk] at h
+      cases ha : putRespApplyKD d c (num, v) <;> simp [ha] at h
+      obtain ⟨-, rfl⟩ := h
+      exact ⟨Wire.readKnown_drop hk, Nat.le_of_lt (Wire.readKnown_suffix hk)⟩
+  · cases hk : Wire.skipE 10001 num wt bs with
+    | none => simp [hk] at h
+    | some r' =>
+      simp only [hk, Option.map_some, Option.some.injEq, Prod.mk.injEq] at h
+      obtain ⟨-, rfl⟩ := h
+      exact ⟨Wire.skip_drop hk, Wire.skip_suffix _ _ _ _ _ _ hk⟩
+
+theorem putRespApplyKD_succ (d : Nat) : putRespApplyKD (d + 1) = putRespApplyK := by
+  funext c p
+  exact putRespApplyKD_pos (Nat.succ_ne_zero d) c p
+
+theorem putRespDecodeW_succ (d : Nat) : putRespDecodeW (d + 1) = putRespDecodeInto := by
+  funext c bs
+  simp only [putRespDecodeW, putRespDecodeInto, putRespFoldD, putRespFold, putRespApplyKD_succ]
+
+/-- **From depth 2 on, the depth-free decoder.** -/
+theorem putRespDecodeD_succ_succ (d : Nat) (c : PutRespC) (bs : List w8) : putRespDecodeD (d + 2) c bs = putRespDecodeInto c bs := by
+  simp only [putRespDecodeD, putRespDecodeW_succ]
+
+theorem putRespStepD_succ (d : Nat) : putRespStepD (d + 1) = putRespStep := by
+  funext c num wt bs
+  simp only [putRespStepD, putRespStep, putRespApplyKD_succ]
+
+/-- **Any record but a sub-message's**, as at any depth. -/
+theorem putRespStepD_other (d : Nat) (c : PutRespC) (num wt : Nat) (bs : List w8)
+    (h : ¬ ((num = 1 ∨ num = 2) ∧ wt = 2)) : putRespStepD d c num wt bs = putRespStep c num wt bs := by
+  unfold putRespStepD putRespStep
+  split
+  · cases hk : Wire.readKnown wt bs with
+    | none => rfl
+    | some q =>
+      obtain ⟨v, r⟩ := q
+      have hw : v.wt = wt := by
+        unfold Wire.readKnown at hk
+        split at hk <;> simp at hk <;> obtain ⟨_, -, rfl⟩ := hk <;> rfl
+      simp only
+      rw [putRespApplyKD_other d c num v (by rw [hw]; exact h)]
+  · rfl
+
+theorem putRespStepD_len (d : Nat) (c : PutRespC) (num : Nat) (hn : num = 1 ∨ num = 2) (bs : List w8) :
+    putRespStepD d c num 2 bs =
+      match Wire.readLen bs with
+      | none => none
+      | some (body, r) => (putRespApplyKD d c (num, .len body)).map fun c' => (c', r) := by
+  unfold putRespStepD
+  have : Wire.known putRespSchema num 2 = true := (known_putResp num 2).2 (by omega)
+  simp only [this, ite_true, Wire.readKnown]
+  cases Wire.readLen bs <;> rfl
+
+theorem putRespApplyKD_zero (c : PutRespC) (num : Nat) (hn : num = 1 ∨ num = 2) (body : List w8) :
+    putRespApplyKD 0 c (num, .len body) = none := by
+  unfold putRespApplyKD
+  rcases hn with rfl | rfl <;> rfl
+
 /-! ## The decoded content's validity and size -/
 
 theorem hdrDecodeInto_size' {c c' : HdrC} {bs : List w8} (h : hdrDecodeInto c bs = some c') :
@@ -554,6 +791,110 @@ theorem putRespDecodeC_valid {bs : List w8} {c : PutRespC} (h : putRespDecodeC b
       have hv := putRespFold_valid p.1 putRespEmpty c' ⟨by simp [putRespEmpty], by simp [putRespEmpty]⟩ hf
       refine ⟨?_, hv.1, hv.2⟩
       simpa [putRespEmpty] using Wire.decode_ufWire (ks := p.1) (uf := p.2) (by rw [hd])
+
+
+theorem putRespFoldD_some (d : Nat) (ks : List (Nat × Wire.FVal)) :
+    ∀ oc x, putRespFoldD d oc ks = some x → putRespFold oc ks = some x := by
+  induction ks with
+  | nil => intro oc x h; exact h
+  | cons p ks ih =>
+    intro oc x h
+    simp only [putRespFoldD, putRespFold, List.foldl_cons] at h ⊢
+    cases oc with
+    | none =>
+      have := putRespFoldD_none d ks
+      simp only [putRespFoldD] at this
+      simp [this] at h
+    | some c =>
+      simp only [Option.bind_some] at h ⊢
+      cases ha : putRespApplyKD d c p with
+      | none =>
+        rw [ha] at h
+        have := putRespFoldD_none d ks
+        simp only [putRespFoldD] at this
+        rw [this] at h; cases h
+      | some c1 =>
+        rw [ha] at h
+        rw [putRespApplyKD_some ha]
+        exact ih _ _ h
+
+/-- **What `PbModelDecode` at a depth decodes, the depth-free decoder decodes** (it fails more, never
+differently). -/
+theorem putRespDecodeD_some {d : Nat} {c x : _} {bs : List w8} (h : putRespDecodeD d c bs = some x) :
+    putRespDecodeInto c bs = some x := by
+  rcases d with _ | d
+  · simp [putRespDecodeD] at h
+  simp only [putRespDecodeD, putRespDecodeW] at h
+  unfold putRespDecodeInto
+  cases hd : Wire.decode putRespSchema bs with
+  | none => simp [hd] at h
+  | some p =>
+    simp only [hd, Option.bind_some] at h ⊢
+    cases hf : putRespFoldD d (some c) p.1 with
+    | none => simp [hf] at h
+    | some y =>
+      rw [hf] at h
+      rw [putRespFoldD_some d p.1 _ _ hf]
+      exact h
+
+/-! ## The depth a `PutResponse` needs -/
+
+/-- **The nesting of a `PutResponse`**, itself included: 2 if it holds a sub-message, else 1 (the decoder's depth it
+needs, `putRespDecodeD_enc`). -/
+def putRespDepth (c : PutRespC) : Nat := if c.header.isSome || c.prevKv.isSome then 2 else 1
+
+theorem putRespFoldD_other (d : Nat) (ks : List (Nat × Wire.FVal))
+    (hn : ∀ p ∈ ks, ¬ ((p.1 = 1 ∨ p.1 = 2) ∧ p.2.wt = 2)) :
+    ∀ oc, putRespFoldD d oc ks = putRespFold oc ks := by
+  induction ks with
+  | nil => intro oc; rfl
+  | cons p ks ih =>
+    intro oc
+    simp only [putRespFoldD, putRespFold, List.foldl_cons] at ih ⊢
+    have e : (fun c => putRespApplyKD d c p) = (fun c => putRespApplyK c p) := by
+      funext c
+      obtain ⟨n, v⟩ := p
+      exact putRespApplyKD_other d c n v (hn _ (List.mem_cons_self ..))
+    rw [show oc.bind (putRespApplyKD d · p) = oc.bind (putRespApplyK · p) from congrArg _ e]
+    exact ih (fun q hq => hn q (List.mem_cons_of_mem _ hq)) _
+
+theorem mem_boolF_fst {n : Nat} {b : Bool} {p : Nat × Wire.FVal} (h : p ∈ boolF n b) : p.1 = n := by
+  unfold boolF at h; split at h <;> simp_all
+
+theorem mem_varF_fst {n v : Nat} {p : Nat × Wire.FVal} (h : p ∈ varF n v) : p.1 = n := by
+  unfold varF at h; split at h <;> simp_all
+
+theorem putRespRecs_other (c : PutRespC) (h : (c.header.isSome || c.prevKv.isSome) = false) :
+    ∀ p ∈ putRespRecs c, ¬ ((p.1 = 1 ∨ p.1 = 2) ∧ p.2.wt = 2) := by
+  simp only [Bool.or_eq_false_iff, Option.isSome_eq_false_iff, Option.isNone_iff_eq_none, Bool.not_eq_false',
+    List.isEmpty_iff] at h
+  obtain ⟨h1, h2⟩ := h
+  intro p hp
+  simp only [putRespRecs, h1, h2, Wire.optF, List.map_nil, List.nil_append, List.append_nil,
+    List.mem_append] at hp
+  first
+    | (simp at hp)
+    | (have := mem_varF_fst hp; omega)
+    | (rcases hp with hp | hp <;> first | (have := mem_boolF_fst hp; omega) | (have := mem_varF_fst hp; omega))
+
+/-- **`PbModelDecode` at a depth its nesting allows decodes the encoding back.** -/
+theorem putRespDecodeD_enc (d : Nat) (c : PutRespC) (hu : putRespUfValid c) (hs : putRespSize c < 2 ^ 63) (hd : putRespDepth c ≤ d) :
+    putRespDecodeD d putRespEmpty (putRespEnc c) = some c := by
+  obtain ⟨d, rfl⟩ : ∃ d', d = d' + 1 := ⟨d - 1, by unfold putRespDepth at hd; split at hd <;> omega⟩
+  rcases d with _ | d
+  · have hh : (c.header.isSome || c.prevKv.isSome) = false := by
+      unfold putRespDepth at hd
+      cases hx : (c.header.isSome || c.prevKv.isSome) <;> simp_all
+    have e := putRespDecodeC_enc c hu hs
+    simp only [putRespDecodeC, putRespDecodeInto] at e
+    simp only [putRespDecodeD, putRespDecodeW]
+    rw [← e]
+    unfold putRespEnc
+    rw [Wire.decode_encode (putRespRecs_ok c hs) hu.1]
+    simp only [Option.bind_some]
+    rw [putRespFoldD_other 0 _ (putRespRecs_other c hh)]
+  · rw [show d + 1 + 1 = d + 2 from rfl, putRespDecodeD_succ_succ]
+    exact putRespDecodeC_enc c hu hs
 
 end EtcdPb
 end EtcdGrove

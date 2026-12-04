@@ -2,7 +2,7 @@
 """Refuse an unlisted difference between a distributed-deployment interim axiom and the in-process
 spec it copies (M1, 2026-11-26; `notes/axiom-review/dist-axiom-diff.md`).
 
-The interim trust-boundary axioms of the distributed deployment (`*_dist`: `NewServer_dist`,
+The interim trust-boundary axioms of the distributed deployment (`*_dist`: until #84 S4 `NewServer_dist`,
 `KV_PutOn_dist`, `bootstrap.wp_proof_dist`, ...) restate a proved in-process spec with a few changes
 (a network fact replaced by the peer addresses', the client's handle by `kvClientAt`, ...). A copy
 drifts when its source changes later: `NewServer.specG` took `etcdURLsFit` (2026-11-24) after

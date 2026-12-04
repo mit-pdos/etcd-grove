@@ -10,6 +10,7 @@ package httpmux
 import (
 	"bufio"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"strings"
@@ -94,6 +95,64 @@ func TestServeMux(t *testing.T) {
 		}
 		if st == 301 || strings.Contains(loc, "://") {
 			t.Errorf("unexpected: %d %q", st, loc)
+		}
+	}
+}
+
+// doBody is do, returning the status and the response body.
+func doBody(t *testing.T, pats []string, method, path string) (int, string) {
+	t.Helper()
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	got := ""
+	m := http.NewServeMux()
+	for _, p := range pats {
+		m.Handle(p, h{p, &got})
+	}
+	go http.Serve(l, m)
+	c, err := net.Dial("tcp", l.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	fmt.Fprintf(c, "%s %s HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n", method, path)
+	resp, err := http.ReadResponse(bufio.NewReader(c), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	b, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return resp.StatusCode, string(b)
+}
+
+// TestMuxBodies checks the bodies of the mux's own answers (#84 O-2, 2026-12-04), which
+// http.mux_handlerOk_spec now states: the 404 is http.NotFound's "404 page not found\n" (notFoundBody),
+// whatever the method; a 307 is http.Redirect's, an HTML anchor for a GET and empty otherwise
+// (muxRedirBody). Neither is a JSON array, so neither holds a null member (membersBodyOk), e.g. for
+// bootstrap's GET /members routed nowhere by rafthttp's own mux.
+func TestMuxBodies(t *testing.T) {
+	for _, m := range []string{"GET", "POST", "PUT"} {
+		st, body := doBody(t, raftPats, m, "/members")
+		if st != 404 || body != "404 page not found\n" {
+			t.Errorf("%s /members: %d %q, want 404 %q", m, st, body, "404 page not found\n")
+		}
+	}
+	for _, p := range []string{"/raft/stream", "/raft/../members"} {
+		st, body := doBody(t, raftPats, "GET", p)
+		if st != 307 || !strings.HasPrefix(body, "<a href=\"") {
+			t.Errorf("GET %s: %d %q, want 307 and an anchor", p, st, body)
+		}
+	}
+	for _, m := range []string{"POST", "PUT"} {
+		st, body := doBody(t, raftPats, m, "/raft/stream")
+		if st != 307 || body != "" {
+			t.Errorf("%s /raft/stream: %d %q, want 307 and no body", m, st, body)
 		}
 	}
 }

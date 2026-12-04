@@ -985,11 +985,13 @@ def targetEndpoint (pt : Target) : GoString :=
 token discarded), so the connection is open; and, if `noErr`, its resolver builder is grpc's
 `passthrough` builder (a `*passthroughBuilder`) and its parsed target's endpoint is not empty and among
 `addrs` (#81 group D stage 2, ledger: the passthrough resolver reports it to the wrapper, whose addresses are
-`addrs`'), so that `exitIdleMode`'s `Build` returns no error. Not persistent: `NewClient`'s release turns the token into
+`addrs`'), so that `exitIdleMode`'s `Build` returns no error. The connection's addresses `addrs` are a
+parameter (#81's F1, 2026-12-04, ledger; until then hidden): `exitIdleMode` asks of them that they admit
+the client preface (`ccDialOk`), which the model's eager dial writes. Not persistent: `NewClient`'s release turns the token into
 the discarded one `grpcConn` holds (an update, #81 7368216112: as a plain wand to persistent facts the
 release gave no exclusivity). -/
-def grpcConnFresh (conn : Loc) (noErr : Prop) : IProp GF :=
-  iprop(∃ (γ : GrpcConnNames) (addrs : List GoString) (ics : List GoFunc)
+def grpcConnFresh (conn : Loc) (addrs : List GoString) (noErr : Prop) : IProp GF :=
+  iprop(∃ (γ : GrpcConnNames) (ics : List GoFunc)
       (dopts : List GoInterface) (Ok : IProp GF → Prop),
     grpcConnCore conn γ addrs ics dopts Ok ∗ dghostVar γ.fresh (DFrac.own 1) () ∗
     □ (⌜noErr⌝ -∗ ∃ (p : Loc) (pt : Target),

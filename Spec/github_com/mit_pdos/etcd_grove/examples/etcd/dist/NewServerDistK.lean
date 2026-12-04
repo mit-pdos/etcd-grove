@@ -83,9 +83,8 @@ abbrev NewServer.specG_distK [π : Net.NetProtoGS] (on cmp : Bool) : Prop :=
   ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft)
     (id : w64) (ctxs : List (List w8)) (ρ : ReqNames) (E₀ : apply.AEnv GF) (N : Nat)
     (Φs : w64 → w64 → List w8 → GName → IProp GF)
-    -- the URL directory (the raft network's names `γn` are the post's: the network across machines is the
-    -- peer addresses', `httpAddrAt`)
-    (dir : w64 → List GoString)
+    -- the raft network's names (#84 S4: the caller's, as `NewServer.specGAtA`'s) and the URL directory
+    (γn : NetNames GF) (dir : w64 → List GoString)
     -- (2026-10-26, D22 J2, R-loc) the member's snapshot directory's names (`SrvRaft.snapLoc`;
     -- raft's `RaftNames.reSnapLoc` until 2026-10-27)
     (γd : GName)
@@ -252,12 +251,11 @@ abbrev NewServer.specG_distK [π : Net.NetProtoGS] (on cmp : Bool) : Prop :=
       -- (D21 M2, 2026-10-19) the raft network, whose payload is the server's (`srvNet`) and
       -- directory `bootstrap`'s (until then the named premise `transportEffectsOk`); (2026-10-24,
       -- rafthttp stage 6d) its HTTP side ready (until then the member's slot, `netSlot γn id`)
-      -- (dist) in place of the in-process network's HTTP side (`netHttpOk γn id`, `γn.N = srvNet γ`,
-      -- `γn.dir = dir`): every other peer's address in the directory set to etcd's peer protocols (the start's
-      -- `http_addr_set`), and no HTTP proxy in this process (the program's check, `noProxyEnv`)
-      "#Hpeers" ∷ (□ ∀ (pid : w64) (a : GoString), ⌜pid ∈ γ.vs ∧ pid ≠ id ∧ go!"http://" ++ a ∈ dir pid⌝ -∗
-        etcd_dist.httpAddrAt (Gg := hG.goose_globalGS) γ pid a) ∗
-      "#Hnoproxy" ∷ etcd_dist.noProxyEnv ∗
+      -- (#84 S4, 2026-12-04) the network's HTTP side, as `NewServer.specGAtA`'s: the streams' registry and every
+      -- other member's host registered with raft's protocol (`netHttpOk`; the start's `peerAddrG`, set once per address
+      -- by `http.http_set_proto`), at names whose payload is the server's and directory `bootstrap`'s (until then the
+      -- peer addresses' opaque `httpAddrAt γ pid a` and `noProxyEnv`, with `γn` the post's)
+      "#Hnet" ∷ netHttpOk γn id ∗ "%Hγn" ∷ ⌜γn.N = srvNet γ ∧ γn.dir = dir⌝ ∗
       -- (2026-10-26, D22 J2, R-loc) the member's snapshot directory, empty, at the names the
       -- cluster gives the member (raft's `RaftNames.reSnapLoc` until 2026-10-27; until then `NewServer` allocated it,
       -- `snapDir_alloc`; 2026-10-27: at the server's `SrvRaft.snapLoc`). This is the ghost map's
@@ -299,7 +297,7 @@ abbrev NewServer.specG_distK [π : Net.NetProtoGS] (on cmp : Bool) : Prop :=
       ⌜err = GoInterface.nil⌝ ∗ threadTok ∗
         -- (restated, proposed) the snapshot directory's crash token (D-T7-2's, `specC`'s)
         srvSnapKeep γ id cfg.DataDir' ∗
-        ∃ (γn : NetNames GF) (γA : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
+        ∃ (γA : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
           (γrn : RNNames GF) (b : GoInterface) (γk : GName) (τ : SrvTr GF)
           (νk : WalNamesK GF) (h : WalH GF) (cid : w64) (jd J : Fs.Ino),
           -- (restated, proposed; B5 of notes/etcd-dist-d6.md) the WAL's and raft's durability keeps a first
@@ -317,7 +315,7 @@ abbrev NewServer.specG_distK [π : Net.NetProtoGS] (on cmp : Bool) : Prop :=
           -- F7, P-A1: at the caller's `γa`)
           -- (dist) the member's network names, with the in-process network's payload and directory
           -- (F2, P-L1) the member's lessor at the start's name
-          ⌜γn.N = srvNet γ ∧ γn.dir = dir ∧ envAgree E E₀ ∧ E.authOn = on ∧ (on = true → E.authMode = .on γa) ∧
+          ⌜envAgree E E₀ ∧ E.authOn = on ∧ (on = true → E.authMode = .on γa) ∧
             mvcc.api.mvccLeases E.γ = γl⌝ ∗
           -- (per-type stage B2, 2026-11-11, r5 §4.2) the raw serving stocks: the revocation's built
           -- part, the gRPC run pool's store tokens with `bemu` slots

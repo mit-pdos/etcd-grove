@@ -14,7 +14,7 @@ callees' specs (`bootstrap.wp_proof`), but at `bootstrap.spec`, which is false a
 single-process `http.HttpNet`, not the peer addresses across machines). What a proof is missing: #34's restated
 spec (`bootstrap.spec` with the round-tripper contract, of which this statement is the instance at `etcd_safe`'s
 shape), and `isMemberBootstrapped`'s GETs proved over S5's cross-machine net/http (the client side of
-`httpAddrAt`'s peer protocols), which does not exist yet. A Go model or trusted code would not be smaller: the
+`httpProtoAtG`'s raft protocol), which does not exist yet. A Go model or trusted code would not be smaller: the
 code is already translated and its first-start path proved over its callees' specs (`wp_bootstrap`, with
 #34's open callee hypotheses, B1), so a model would restate
 `bootstrap`'s whole first start (backend, WAL, cluster, raft's start) as new trusted code, where this axiom is
@@ -57,13 +57,13 @@ directory and the snapshotter, makes the round tripper (`rafthttp.NewRoundTrippe
 (`bootstrapNewClusterNoWAL`): `VerifyBootstrap` (`advertiseMatchesCluster`: this member's one URL equals its
 entry's, so `URLStringsEqual` answers `true` with no DNS, and `Sort` of a one-element slice writes nothing),
 `NewClusterFromURLsMap`, then `isMemberBootstrapped`, which sends `GET <url>/members` to each other member's
-peer URL (`http://a`, `a` set to etcd's peer protocols, `bootRTOk`; no proxy) through an `http.Client` with the
+peer URL (`http://a`, `a`'s HTTP protocol a raft network's `raftProto`, `bootRTOk`; no proxy) through an `http.Client` with the
 bootstrap timeout: a dial refused, a timeout, a body that does not parse or a member list without this member
 make it answer `false` (the boot goes on), and a list where this member has client URLs makes `bootstrap`
-return an error (`member %s has already been bootstrapped`); the answer is from etcd's peer handler of member `pid` of the cluster `γ.cl` (`httpPeerSvc`'s acceptor protocol,
-written only by `PeerServe_dist`), whose `/members` is a JSON list of members. The axiom ties `γ` to this
-configuration only by pure premises (`γ.vs` its ids), so that member may have been started from another
-configuration; the axiom needs only that the answer is etcd's: any etcd member's `/members` is
+return an error (`member %s has already been bootstrapped`); the answer keeps `raftProto`, whose `/members` clause (#84 track A, O-2) excludes a list with a `null` element (etcd's
+peer handler meets it, `NewPeerHandler_dist`). The axiom ties `γ` to this configuration only by pure premises (`γ.vs`
+its ids), so that member may have been started from another configuration; the axiom needs only that the answer
+keeps the clause, as etcd's does: any etcd member's `/members` is
 `cluster.Members()`'s `Clone`s, never `null` (`membership/cluster.go:123-131`; scratch evidence in
 `notes/axiom-review/s5-cluster-index.md`: strangers answered by a real three-member cluster boot or get "has
 already been bootstrapped", no panic). Then
@@ -75,10 +75,11 @@ and directory (`bootGo`), as #34's stage proofs check down to the callees still 
 answer that is not etcd's (a list with a `null` element) panics `bootstrap` (a nil `*Member` in
 `membership.NewClusterFromMembers`, `membership/cluster.go:101`, via `cluster_util.go:122`;
 `nonissues/etcd-bootstrap-members-null-panic.md`). The axiom relies on `bootRTOk` for both routes to such an
-answer: at a peer address only `PeerServe_dist`'s etcd peer handler writes (`httpPeerSvc` is opaque; its
-`/members` is `cluster.Members()`'s JSON, `etcdhttp/peer.go:112-120`), and no proxy redirects the GET
-(`noProxyEnv`; the transport's `Proxy` is `http.ProxyFromEnvironment`, `client/pkg/v3/transport/transport.go:42`).
-`addrOk` of each address (inside `httpAddrAt`) makes the dialed address the one named (`canonicalAddr` of a
+answer: every answer at a peer address keeps `raftProto` (#84 S4, 2026-12-04: `httpProtoAtG a (raftProto (netRh γn))`,
+set once per address by the start; until then the opaque `httpPeerSvc`, which only etcd's peer handler wrote), whose
+`/members` clause excludes a `null` element (#84 track A, O-2), and no proxy redirects the GET (`noProxyEnv`; the
+transport's `Proxy` is `http.ProxyFromEnvironment`, `client/pkg/v3/transport/transport.go:42`). `addrOk` of each
+address (inside `httpProtoAtG`'s `addrProto`) makes the dialed address the one named (`canonicalAddr` of a
 plain `http://d.d.d.d:p`). The Go test `examples/axiomcx/bootstrapdist` (at the pin) boots three members of this shape through `NewServer`:
 the first with its peers unreachable (`isMemberBootstrapped` answers `false`, the boot succeeds), the other two
 after a `GET /members` answered by the first's peer handler; one whose peer accepts and never answers (the GET
