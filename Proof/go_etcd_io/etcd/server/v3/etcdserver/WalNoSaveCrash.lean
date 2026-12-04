@@ -20,6 +20,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvKeep
 public import Proof.go_etcd_io.etcd.server.v3.storage.WalRecsHBlank
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootLeft
 
 @[expose] public section
 
@@ -91,6 +92,110 @@ theorem memberFirst_walCrash (h : WalH GF) (W' : WalFs.WalGS GF) (blank : Bool) 
       exact ⟨hd.1, hd.2.1, ⟨id, cid, hd.2.2.1.trans hm⟩, hd.2.2.2⟩
 
 end walCrash
+
+
+/-! ## Gap 1's last step: the WAL area at the new generation from its pieces (B4 S16)
+
+What `walBootCrash` (the area's invariant and resources at `W'`) and `memberFirst_walCrash` (the WAL directory) give,
+assembled into `wal.bootResLeftD`'s WAL-area disjuncts. Two inputs have no source yet (`notes/etcd-crash-b4.md`,
+START HERE S16): `walNamed (W := W') dir 0` (a WAL `Create` renamed into place, not yet fsynced into its parent, may
+survive a kill with `named = false`, `GooseLang/Ext/AbsDisk/Impl.lean`'s `walCrash`), and the never-torn wand at
+the new generation (gap 3, `walNotTornBoot`, to be discharged by WT-1's clean-incarnation ghost). -/
+
+section pureNoSave
+variable [GooseExts]
+
+/-- **A WAL `Create` wrote, nothing saved, meets a restart's facts at `walFresh` and the empty history**
+(`walFilesR`'s pure part, at the metadata's ids). -/
+theorem walFilesFactsC_noSave {d : WalDur} (hd : walNoSaveD d) :
+    ∃ id cid : w64, walFilesFactsC id cid walFresh [] d ∧ d.cut = 0 := by
+  obtain ⟨hH, hc, ⟨id, cid, hm⟩, hsz⟩ := hd
+  refine ⟨id, cid, ⟨?_, ?_, ?_, ?_, ?_, hm, hsz, ?_⟩, hc⟩
+  · rw [hH]; rfl
+  · simp [walRead, walLive, walFoldChkFrom]
+  · intro n τ' h
+    simp [walLive, walFoldChkFrom] at h
+    subst h
+    simp [walFresh, StorContents.last]
+  · intro j hj; simp at hj
+  · unfold walIdxLe; exact ⟨fun _ _ _ h => by simp at h, fun _ _ h => by simp at h⟩
+  · rw [hH]; intro hs es h; simp at h
+
+end pureNoSave
+
+section areaIntro
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+
+/-- **The never-torn wand at a new generation** (gap 3, B4 S16; the coordinator's decision 2026-12-04: a named
+hypothesis of F0, an internal obligation, not trust): for a WAL `Create` wrote and nothing saved to, found at
+incarnation `0` of a new generation's WAL names `W'` right after the crash boot, the incarnation is never recorded
+torn. To be proved by WT-1's route (1) (`/shared/tmp/coord-03/wt1-nottorn.md`: a "clean incarnation" ghost minted
+at `walBootCrash`), after the WAL stuck-handle unit. -/
+abbrev walNotTornBoot.law : Prop :=
+  ∀ (a : WalA GF) (d : WalDur), walNoSaveD d →
+    letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+    WalFs.walAreaOk walCodec walSrvMr a.R a.jr a.r ∗ WalFs.walDiskAtI a.dir 0 d ⊢
+      WalFs.walDiskAtI a.dir 0 d ∗ □ (WalFs.walTornI a.dir 0 -∗ False)
+
+/-- **`dir`, at incarnation `i`, names no WAL: `dir` names no WAL.** -/
+theorem walAbsentI_walAbsent (a : WalA GF) (dir : GoString) (i : Nat) :
+    letI := a.ext; letI := a.semOk; letI := a.has
+    WalFs.walAbsentI (W := a.W) dir i ⊢ WalFs.walAbsent (W := a.W) dir := by
+  letI := a.ext; letI := a.semOk; letI := a.has
+  unfold WalFs.walAbsentI WalFs.walDirIsI WalFs.walAbsent WalFs.walDirIs
+  iintro ⟨%M, %I, HM, HI, %h1, -⟩
+  iexists M, I
+  iframe HM HI
+  ipureintro; exact h1
+
+/-- **The fresh WAL area from its pieces** (case (A) at the new generation). -/
+theorem walAreaFreshA_intro (a : WalA GF) (dir : GoString)
+    (hp : a.dir = dir ∧ WalFs.InArea a.r a.dir go!"wal" ∧ cleanAbsPath a.r ∧ a.Sio.path a.dir) :
+    letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+    WalFs.walAreaOk walCodec walSrvMr a.R a.jr a.r ∗ WalFs.dirDurable a.r ∗
+      Fs.osPathS a.R a.r (DFrac.own 1) a.jr ∗ WalFs.walAreaRes a.jr ∗
+      Fs.osCallPerm (Fs.callKey a.R a.r) 1 ∗ WalFs.walUnlockedTok ∗ WalFs.walCrashTok ∗
+      WalFs.walAbsentI a.dir 0 ⊢
+    walAreaFreshA a dir := by
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  iintro ⟨Hok, Hdur, Hp, Hres, Hcp, Hut, Hct, Hab⟩
+  ihave Hab := walAbsentI_walAbsent a a.dir 0 $$ Hab
+  iunfold walAreaFreshA
+  isplitr [Hok Hdur Hp Hres Hcp Hut Hct Hab]
+  · ipureintro; exact hp
+  iframe Hok Hdur Hp Hres Hcp Hut Hct Hab
+
+/-- **The WAL area holding a blank WAL from its pieces** (case (B) at the new generation): the area's resources, the
+WAL directory's (`memberFirst_walCrash`'s blank case), its `walNamed`, lock token and call permission's half, and
+the never-torn wand. -/
+theorem walAreaBlankA_intro (a : WalA GF) (dir : GoString) (d : WalDur)
+    (hp : a.dir = dir ∧ WalFs.InArea a.r a.dir go!"wal" ∧ cleanAbsPath a.r ∧ a.Sio.path a.dir)
+    (hd : walNoSaveD d) :
+    letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+    WalFs.walAreaOk walCodec walSrvMr a.R a.jr a.r ∗ WalFs.dirDurable a.r ∗
+      Fs.osPathS a.R a.r (DFrac.own 1) a.jr ∗ WalFs.walAreaRes a.jr ∗
+      Fs.osCallPerm (Fs.callKey a.R a.r) (1 : Qp).half ∗ WalFs.walCrashTok ∗
+      WalFs.walDiskAtI a.dir 0 d ∗ WalFs.walNamed a.dir 0 ∗ WalFs.walUnlockedTok ∗
+      Fs.osCallPerm (Fs.callKey a.R a.dir) (1 : Qp).half ∗ □ (WalFs.walTornI a.dir 0 -∗ False) ⊢
+    walAreaBlankA a dir := by
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  obtain ⟨id, cid, hf, hc⟩ := walFilesFactsC_noSave hd
+  iintro ⟨Hok, Hdur, Hp, Hres, Hcp, Hct, Hd, Hn, Hu, Hc, #Ht⟩
+  iunfold walAreaBlankA
+  isplitr [Hok Hdur Hp Hres Hcp Hct Hd Hn Hu Hc]
+  · ipureintro; exact hp
+  isplitl [Hok Hdur Hp Hres Hcp Hct]
+  · iframe Hok Hdur Hp Hres Hcp Hct
+  iexists id, cid
+  iunfold walFilesR
+  iexists 0, d
+  iframe Hd Hn Hu Hc Ht
+  ipureintro; exact ⟨hf, hc⟩
+
+end areaIntro
 
 end EtcdGrove
 end Perennial
